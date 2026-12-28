@@ -107,7 +107,7 @@ pub fn lerpAngle(a: f32, b: f32, t: f32) f32 {
     return @floatCast(a + d * t);
 }
 
-/// tl/d3_mat.c d3_MatFromAngles: the rotation rows of the angles x, y, z (radians)
+/// d3_mat.c d3_MatFromAngles: the rotation rows of the angles x, y, z (radians)
 pub fn fromAngles(v: Vec) [3]Vec {
     const sx = @sin(@as(f64, v[0]));
     const sy = @sin(@as(f64, v[1]));

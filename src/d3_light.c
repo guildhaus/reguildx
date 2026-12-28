@@ -1,4 +1,4 @@
-/* d3_light.c -- src/d3_light.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_light.c -- Lighting of mesh objects by Direct3D 8's hardware lights: collection, flicker and materials. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

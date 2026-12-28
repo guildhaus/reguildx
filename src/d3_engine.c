@@ -1,4 +1,3 @@
-/* d3_engine.c -- src/d3_engine.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 /* d3_engine.c -- original path D:\develop\Units\d3\d3_engine.c (assert ref 0x43a939)
    0x438c30..0x43e6b0: its .data starts at 0x5fb5b0 (d3_DefaultScene) right after d3_d3d.c's strings and
    holds the d3_engine.c path, and the first functions (0x438c30..) use d3_DefaultScene; its strings end with

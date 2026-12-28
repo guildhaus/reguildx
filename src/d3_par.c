@@ -1,4 +1,4 @@
-/* d3_par.c -- src/d3_par.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_par.c -- Particle systems: particle lists, their vertex buffers, drawing, emitter callbacks and emitters. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

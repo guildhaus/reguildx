@@ -6665,7 +6665,7 @@ void sv_EndBand(void) { sv_BandActive = 0; }
 
 #ifdef REGUILD_TARGET_tl
 /* <d3dx8math.h>'s D3DXVec3Project on the game's vector and matrix (D3VECTOR / D3MATRIX) and the TL's projection
-   (src/tl/d3_d3d.c) */
+   (src/d3_d3d.c) */
 D3VECTOR *__stdcall D3DXVec3Project(D3VECTOR *out, const D3VECTOR *v, const void *viewport, const D3MATRIX *proj,
                                     const D3MATRIX *view, const D3MATRIX *world);
 extern D3MATRIX d3d_Projection;

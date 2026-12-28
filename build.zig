@@ -62,11 +62,11 @@ pub fn build(b: *std.Build) void {
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
     // ---- the C half: reguildx.exe -------------------------------------------------------------------------
-    // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in place of its
-    // namesake, REGUILD_TARGET_tl as upstream's build defines it. Upstream's GildeGold.exe (DirectDraw / Direct3D 6,
-    // REGUILD_TARGET_exe) is not built. The network game's server is Zig, linked in (below).
+    // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/ (gameSources), REGUILD_TARGET_tl as
+    // upstream's build defines it. Upstream's GildeGold.exe (DirectDraw / Direct3D 6, REGUILD_TARGET_exe) is not
+    // built. The network game's server is Zig, linked in (below).
     const c_flags = cFlags(b, debt_warnings);
-    const tl_sources = tlSources(b, listCSources(b, "src"));
+    const tl_sources = gameSources(b);
     const tl_macros: []const []const u8 = &.{"REGUILD_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe); the network (net.c, udp.c, the server) on SDL3_net the same way
@@ -699,21 +699,16 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
     return files.items;
 }
 
-/// GildeGold_TL.exe: the game's units (every .c file directly in src/; a C file moved to Zig is simply deleted), a
-/// file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c).
-fn tlSources(b: *std.Build, game_sources: []const []const u8) []const []const u8 {
-    const tl_own = listCSources(b, "src/tl");
+/// The game's units: every .c file directly in src/ (a C file moved to Zig is simply deleted), sorted, but d8_vesa.c
+/// and shp_d3d.c last: the link order lays out the code and data, and this one keeps the layout the exe has had (a
+/// change of it moves every address).
+fn gameSources(b: *std.Build) []const []const u8 {
+    const last = [_][]const u8{ "src/d8_vesa.c", "src/shp_d3d.c" };
     var files: std.ArrayList([]const u8) = .empty;
-    for (game_sources) |f| {
-        const name = std.fs.path.basename(f);
-        const replaced = for (tl_own) |t| {
-            if (std.mem.eql(u8, std.fs.path.basename(t), name)) break t;
-        } else f;
-        files.append(b.graph.arena, replaced) catch @panic("OOM");
+    for (listCSources(b, "src")) |f| {
+        if (!contains(&last, f)) files.append(b.graph.arena, f) catch @panic("OOM");
     }
-    for (tl_own) |t| {
-        if (!contains(files.items, t)) files.append(b.graph.arena, t) catch @panic("OOM");
-    }
+    files.appendSlice(b.graph.arena, &last) catch @panic("OOM");
     return files.items;
 }
 

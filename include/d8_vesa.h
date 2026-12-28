@@ -1,4 +1,4 @@
-/* d8_vesa.h -- the display layer on Direct3D 8 (src/tl/d8_vesa.c). */
+/* d8_vesa.h -- the display layer on Direct3D 8 (src/d8_vesa.c). */
 #ifndef D8_VESA_H
 #define D8_VESA_H
 #include <windows.h>

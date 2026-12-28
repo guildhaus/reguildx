@@ -1,4 +1,5 @@
-/* d3s.c -- src/d3s.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3s.c -- Object shadows: a software triangle rasterizer for shadow textures, the shadow texture cache, render
+   targets and the terrain shadow mesh. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -57,7 +58,7 @@ unsigned int d3s_TextureSizeVar;   /* tl:0xfe5a5c */
 int d3s_ShadowRadVar;               /* tl:0xfe5a60, the radius of the marked circle around each shadow pixel */
 D3SMENTRY *d3s_SpanRow_asu2;       /* tl:0xfe5a64, the span buffer (the whole map: the spans get the row) */
 
-/* the exe's rasterizer state (src/tl/d3_engine.c) */
+/* the exe's rasterizer state (src/d3_engine.c) */
 extern int d3e_EdgeXArray[4], d3s_EdgeYTbl[4], d3s_CEdge[3];
 extern int d3e_SlopeL_val, d3e_SlopeR, d3engine_SlopeC_val, d3s_nXL, d3s_XRVal, d3s_CL_ps7, d3s_Area_kz7;
 extern int d3s_SpanLength;
@@ -180,7 +181,7 @@ void d3s_LeftEdgeColor(int a, int b);
 
 /* tl:0x44b840, a shadow triangle (the exe's, tl:0x45a2e0): edges from the three points p (x, y pairs), colours c;
    the span buffer is the whole map (the spans get the row). Three spellings here are OURS-FIT (round 72, the image
-   proves the code, not the text), each against the exe's (src/d3s.c, byte there):
+   proves the code, not the text), each against the exe's (upstream's src/d3s.c, byte there):
    - the corner's e = d3_TriEdge[t][0] written in the test and again in each inner else arm, in front of the arm's
      t uses in the third one: the image keeps t in eax over the first two arms and reloads it in the third
      (tl:0x44b9de mov ecx,[t]), i.e. the first split of t is cut in the third arm (by b's esi) and not at the

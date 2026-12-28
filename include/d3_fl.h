@@ -113,7 +113,7 @@ typedef struct D3FLTILE { /* 0x64 bytes, 8 x 8 of them in D3FLMAP */
 } D3FLTILE;
 #else
 /* tl: the TL's tile (0x1f4 bytes; the TL's d3_fl loops step by 0x1f4, regions tl:0x7da0 = 0xa0 + 64 * 0x1f4) draws
-   its ground as D3DX meshes, one pair per tile type (src/tl/d3_fl.c, d3fl_BuildLayers), and its water from a vertex
+   its ground as D3DX meshes, one pair per tile type (src/d3_fl.c, d3fl_BuildLayers), and its water from a vertex
    and an index buffer of its own (d3fl_PrepareWater, d3fl_DrawWater). Names are ours. */
 typedef struct D3FLLAYER { /* 0x34 bytes, the meshes of one tile type in a tile */
   DWORD *blendAttr;  /* 0x00, "d3fl:BlendAttributes": a blend triangle's subset (1: drawn once more, added) */

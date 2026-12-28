@@ -1,4 +1,4 @@
-/* d3_d3d.c -- src/d3_d3d.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_d3d.c -- The d3 engine on the Direct3D 8 device: render options, viewport, w-buffer, textures and mipmaps. */
 /* clang-format off */
 #line 1 "D:\\develop\\Units\\d3\\d3_d3d.c"
 /* clang-format on */

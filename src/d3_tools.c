@@ -1,4 +1,3 @@
-/* d3_tools.c -- src/d3_tools.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 /* d3_tools -- the 3D engine's helper tools: camera / object placement and paths, rain, snow, particle emitters,
    sun rays (path leaked; start right after di_input.c, plausible).
    Open: ecmd.h still declares d3t_FindObject .. d3t_DeleteRain itself instead of including d3_tools.h.
@@ -19,7 +18,7 @@ struct D3OBJECT;
 #include <string.h>
 #include <windows.h>
 #include <d3d.h>
-/* d3.h declares the exe's d3_SetBlendState; the TL's (src/tl/d3_scene.c) is declared below */
+/* d3.h declares the exe's d3_SetBlendState; the TL's (src/d3_scene.c) is declared below */
 #define d3_SetBlendState d3_SetBlendState_exe
 #include "d3.h"
 #undef d3_SetBlendState
@@ -61,7 +60,7 @@ typedef struct D3TTEXVERTEX { /* 28 bytes, D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DF
 IDirect3DVertexBuffer8 *d3t_RainVB = 0;
 IDirect3DVertexBuffer8 *d3t_SnowVB = 0;
 void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided); /* tl:0x4307d0, src/tl/d3_scene.c */
+                      unsigned char twosided); /* tl:0x4307d0, src/d3_scene.c */
 
 int d3t_CamMoving = 0;                /* 0x6310e4 */
 D3PATH *d3t_CamMove = 0;              /* 0x6310e8, running camera animation */

@@ -50,13 +50,13 @@
 #include "d3_pose.h"
 #ifdef REGUILD_TARGET_tl
 #include "d8_vesa.h" /* d8_DisplayMode */
-/* what the TL's d3_ScreenToUV / d3_CornerCB use besides: the TL's projection (src/tl/d3_d3d.c), D3DX's projections
-   on the game's vector and matrix (<d3dx8math.h>'s with D3VECTOR / D3MATRIX) and d3anim_WriteVerts (src/tl/d3_anim.c) */
+/* what the TL's d3_ScreenToUV / d3_CornerCB use besides: the TL's projection (src/d3_d3d.c), D3DX's projections
+   on the game's vector and matrix (<d3dx8math.h>'s with D3VECTOR / D3MATRIX) and d3anim_WriteVerts (src/d3_anim.c) */
 extern D3MATRIX d3d_Projection;                                               /* tl:0xff7b00 */
 D3VECTOR *__stdcall D3DXVec3Project(D3VECTOR *out, const D3VECTOR *v, const void *viewport, const D3MATRIX *proj,
                                     const D3MATRIX *view, const D3MATRIX *world);
 D3VECTOR *__stdcall D3DXVec3TransformCoord(D3VECTOR *out, const D3VECTOR *v, const D3MATRIX *m);
-typedef struct D3ANIMVERT { /* an animated mesh vertex (src/tl/d3_anim.c) */
+typedef struct D3ANIMVERT { /* an animated mesh vertex (src/d3_anim.c) */
   float x, y, z;
   float nx, ny, nz;
   float u, v;
@@ -1767,7 +1767,7 @@ unsigned int d3if_SceneSwitches =
     0; /* 0x6339dc, counts the scene switches (an object of its own: 4-aligned after the byte d3if_TexturesEvicted) */
 int d3if_UnreadTail =
     0; /* 0x6339e0, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
-#ifndef REGUILD_TARGET_tl /* the TL's is d3_mir's common (src/tl/d3_mir.c, round 38) */
+#ifndef REGUILD_TARGET_tl /* the TL's is d3_mir's common (src/d3_mir.c, round 38) */
 D3PARTSYS
 d3if_ParLst; /* 0xfb95e0, the default scene's particle list head node (d3_ParHead is its next field) */
 #endif
@@ -1776,7 +1776,7 @@ D3OBJECT *
 D3FOGSET d3if_Fog[6];         /* 0xfba960 */
 D3LIGHTSET d3i_Levels_arr[7];    /* 0xfba9c0 */
 D3MIRROR d3_Mirror;           /* 0xfb9900 (d3_Unkfb9900.. in d3_engine.h) */
-#ifndef REGUILD_TARGET_tl /* the TL's is d3_light's common (src/tl/d3_light.c, round 38) */
+#ifndef REGUILD_TARGET_tl /* the TL's is d3_light's common (src/d3_light.c, round 38) */
 float d3fl_Shade[1024];       /* 0xfb9940, sun shade by -cos(angle) * 1023 */
 #endif
 struct VFSDIR *d3io_StockDirectory; /* 0xfba940, the stock object directory */

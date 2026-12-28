@@ -1,4 +1,4 @@
-/* dd_image.h -- an image of the program's own shown in the game window by the display layer (src/tl/d8_vesa.c), in
+/* dd_image.h -- an image of the program's own shown in the game window by the display layer (src/d8_vesa.c), in
    place of the game's frame: the movies' (src/sdl3/sdl3_movie.c). No platform or Direct3D types here, so that a
    caller needs neither. */
 #ifndef DD_IMAGE_H

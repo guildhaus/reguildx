@@ -156,7 +156,7 @@ void d3_ReloadMeshes(unsigned int mask, int type,
                                       int n)); /* 0x43e090, d3_engine.c */
 #ifdef REGUILD_TARGET_tl
 void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c, unsigned int size,
-                             void (*progress)(int, int, int)); /* tl:0x4325a0, src/tl/d3_engine.c */
+                             void (*progress)(int, int, int)); /* tl:0x4325a0, src/d3_engine.c */
 void d8_SetGamma(float *offset, float *gain, float *gamma);    /* tl:0x4194c0, d8_vesa.c */
 #else
 void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c,

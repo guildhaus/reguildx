@@ -8,7 +8,7 @@
      result every correct library gives alike.
    - A compile error: the other rounding functions, which dmath.zig does not have yet. Presentation that needs one
      names the runtime's on purpose, the name in parentheses, which a function-like macro does not expand:
-     `(pow)(x, y)` (src/tl/d8_vesa.c's gamma ramp). */
+     `(pow)(x, y)` (src/d8_vesa.c's gamma ramp). */
 #ifndef DMATH_H
 #define DMATH_H
 

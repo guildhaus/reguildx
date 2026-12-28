@@ -1,4 +1,3 @@
-/* d3_sm.c -- src/d3_sm.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 /* d3_sm.c -- original file name unknown; allocation tags "d3_sm:...", debug output "d3sm_...".
    Terrain height map with ground types and object shadows, sampled from a terrain.
    Extent in GildeGold.exe (inferred from .data and the call graph): 0x45db40..0x45f610.
@@ -168,7 +167,7 @@ char d3sm_BoundsCB(D3OBJECT *obj, D3VECTOR4 *box) {
    tl:0x44fa90, the TL's (below): transforms the stock object's points by the world matrix into a temporary vertex
    array ("d3sm:Points", nkeys * 0x50), works out the radius itself and rasterizes each shadow casting triangle at
    once (the exe's d3sm_Build loop body, indices from D3BGF tl:0x280) through d3s_ShadowTriangle (tl:0x44b840,
-   src/tl/d3s.c); no sort, no tri flags, the object's flags for every triangle.
+   src/d3s.c); no sort, no tri flags, the object's flags for every triangle.
    @original the cross term's parenthesized (b->gx) of the second product: the original loads b before c
    before a in all six products; VC6 ranks a parenthesized member read on its own, and only this one gives
    that operand order (the bare form loads gz first in three products). */

@@ -3614,7 +3614,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
    map cell: 7.5, 5.33 for a map narrower than 0x780; the bitmap is freed */
 
 #ifdef REGUILD_TARGET_tl
-/* shp's (src/tl/shp.c) */
+/* shp's (src/shp.c) */
 struct D2SHP *d2_GrabShape(int, int, int, int, D2SURF *, int);
 void d2_FreeShape(struct D2SHP *, void *);
 

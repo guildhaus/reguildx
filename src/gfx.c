@@ -1,4 +1,3 @@
-/* gfx.c -- src/gfx.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 /* gfx.c -- 0x476b90..0x479d00 of the "d2" 2D layer, probably D:\develop\Units\d2.v1\GFX.C (its own TU,
    not d2.c's): the item list shown next to the pointer (id / amount pairs, drawn with the pointer picture), pointer
    picture, hover and scroll wheel handling of windows, the surfaces of the item list, editing of input fields

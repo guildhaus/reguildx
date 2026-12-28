@@ -1,7 +1,7 @@
 /* dd_vesa.h -- DirectDraw display layer (D:\develop\Units\dd_vesa\Dd_vesa.c, 0x41bdd0..0x41ebc0).
    Names in quotes come from the leaked D3DCHECK texts ("dd_DD", "dd_FrontBuffer", "dd_BackBuffer",
    "dd_BitPlanes", "d3d_EnumDeviceCallback"); the rest are ours.
-   Needs <windows.h>, <ddraw.h> and <d3d.h> first. The TL has no DirectDraw (src/tl/d8_vesa.c is its display layer):
+   Needs <windows.h>, <ddraw.h> and <d3d.h> first. The TL has no DirectDraw (src/d8_vesa.c is its display layer):
    its units see the declarations without DirectDraw or DirectX 6 types only. */
 #ifndef DD_VESA_H
 #define DD_VESA_H
@@ -91,7 +91,7 @@ void dd_ReleaseSurface(LPDIRECTDRAWSURFACE4 surf);             /* 0x41e720 */
 void dd_UnlockSurface(LPDIRECTDRAWSURFACE4 surf);              /* 0x41e740 */
 #endif
 #ifdef REGUILD_TARGET_tl
-void dd_Line(int x0, int y0, int x1, int y1, DWORD color);     /* src/tl/d8_vesa.c's (d8_vesa.h) */
+void dd_Line(int x0, int y0, int x1, int y1, DWORD color);     /* src/d8_vesa.c's (d8_vesa.h) */
 #else
 void dd_Line(int x0, int y0, int x1, int y1, int color);       /* 0x41e8f0 */
 #endif

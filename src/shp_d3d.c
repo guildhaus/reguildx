@@ -37,7 +37,7 @@ typedef struct D2QUAD { /* a queued quad: two triangles and their texture (0xac 
   LPDIRECT3DTEXTURE8 tex; /* 0xa8 */
 } D2QUAD;
 
-/* surface.c's (src/tl/surface.c) and d3_scene's (src/tl/d3_scene.c) */
+/* surface.c's (src/surface.c) and d3_scene's (src/d3_scene.c) */
 D2SURF *d2_MakeSurface(D2SURF *desc, int flags);
 int d2_FreeSurface(D2SURF *s);
 int d2_LockSurface(D2SURF *s);
@@ -71,7 +71,7 @@ int d2_ShapesBegun = 0;     /* tl:0x71b938, 1 while d2_ShapeVB is the stream sou
    common (notes/vc6-data.md, "Whole-exe: the common area order"); d2_DrawAnim reads it */
 D2ANIM d2_Anims[0x30];
 
-/* shp's (src/tl/shp.c) */
+/* shp's (src/shp.c) */
 D2FILESHP *d2_GetFileShape(D2FILEBANK *bank, int i);
 extern D2QUAD d2_Quads[0x400];
 extern D2COLKEY d2_Mode5Colour;
@@ -317,7 +317,7 @@ void d2_FreeShape(D2SHP *s, D2BANK *bank) {
      (tl:0x469e20), which puts j's slot ahead of i's and atlas' at equal density, as in the image;
    - `j = 0;` in front of `first = k;`: the image stores the counter first (tl:0x46a357; `for (j = 0; ..)` behind
      first stores it after). The image proves the order; the spelling is ours.
-   The min / max loop's f->n reload: d2_GetFileShape's note (src/tl/shp.c). */
+   The min / max loop's f->n reload: d2_GetFileShape's note (src/shp.c). */
 D2BANK *d2_LoadBank(D2FILEBANK *f) {
   D2BANK *b;
   D2FILESHP *fs;

@@ -1,4 +1,3 @@
-/* d2.c -- src/d2.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 /* d2.c -- 0x4687a0..0x476b90, probably D:\develop\Units\d2.v1\D2.C (memory tag "d2:d2_LoadObj", messages
    "d2_Show", "d2_OpenInputIcon()", "d2_OpenSlider"; GFX.C of the same directory follows): the 2D GUI layer.
    The picture cache, the object list and the dirty rectangle lists; input fields and sliders; slider and
@@ -3820,10 +3819,10 @@ int pic;
 }
 /* 0x472390, creates a window; returns its index, -1 if there is no free one, 0 if a surface could not be made */
 
-/* tl:0x461f70: x, y, w read as dwords. The scan is the exe's (src/d2.c): `j = -1; for (ob ..) if (!active) { j =
-   ob; break; } i = j; if (j == -1) return j;` (tl:0x461f8f..0x461fc4). The field stores are in declaration order
-   x, y, w, h, flags (tl:0x461fea..0x462008) and drawFrames is stored before parent and backgroundState
-   (tl:0x462221..0x46223b).
+/* tl:0x461f70: x, y, w read as dwords. The scan is the exe's (upstream's src/d2.c): `j = -1; for (ob ..)
+   if (!active) { j = ob; break; } i = j; if (j == -1) return j;` (tl:0x461f8f..0x461fc4). The field stores are
+   in declaration order x, y, w, h, flags (tl:0x461fea..0x462008) and drawFrames is stored before parent and
+   backgroundState (tl:0x462221..0x46223b).
    The image's allocation (flags ebx, the zero ebp, j in its slot; ours otherwise ranks j above both, c2prio
    explain, round 61) needs x to be a register candidate referenced twice in the block from `win = ..` to
    `if (flags & 4)`, and the second reference leaves no instruction (tl:0x461fea..0x461fee is the one load and

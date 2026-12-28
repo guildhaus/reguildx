@@ -1,4 +1,4 @@
-/* ts_texture.c -- src/ts_texture.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* ts_texture.c -- The texture manager: texture slots, loading, animation and scrolling of textures. */
 #line 1 "D:\\develop\\Units\\d3\\ts_texture.c"
 struct VFSDIR;
 #include <stdio.h>
@@ -31,7 +31,7 @@ struct VFSDIR;
 
 /* engine globals used here */
 extern unsigned char d3_MipSkip;
-extern ULONG d8_RefCount; /* tl:0x1473628, the result of the last Release (src/tl/d8_vesa.c) */
+extern ULONG d8_RefCount; /* tl:0x1473628, the result of the last Release (src/d8_vesa.c) */
 char ts_PathBuf[256] = {0}; /* tl:0x661d10 */
 /* the texture scroll speeds and animation frame durations: as src/ts_texture.c (tl:0x615d70, d3_AnimDiv after it) */
 const float

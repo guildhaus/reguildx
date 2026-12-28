@@ -37,7 +37,7 @@ window without FPS= draw every frame at its tick. `d3_DrawAlpha` is the drawing'
   `D3MESH.animPrev`: each surface's animation slots' phases from before the step, and the phase the last drawing drew.
 - `D3PARTSYS.drawFrom`, `drawTick`, `drawSpan`: each particle's place before its system's last step, that step's
   `d3_Time` and the ticks it took.
-- `drawLag` of `D3SKY`, `D3TRAIN` and `D3TSNOW`, and the water's (tl/d3_fl.c `d3fl_WaterTick`, `d3fl_WaterLag`): how
+- `drawLag` of `D3SKY`, `D3TRAIN` and `D3TSNOW`, and the water's (d3_fl.c `d3fl_WaterTick`, `d3fl_WaterLag`): how
   far the drawn time was behind the effect's `d3_Time` stamp at its last frame.
 
 The setters, the steps and the drawing write them; the simulation reads none of them.
@@ -51,7 +51,7 @@ creation (`d3_InitObject`, a clone's too) and its showing (`d3if_Show`) place it
 step take nothing.
 
 A mesh drawn while alpha is below 1 whose chain (the mesh and its parents) holds an object the last step moved is
-drawn between its two tick states (tl/d3_engine.c `d3_DrawObjectCB`, src/zig/drawblend.zig). Such an object's place
+drawn between its two tick states (d3_engine.c `d3_DrawObjectCB`, src/zig/drawblend.zig). Such an object's place
 and offset go alpha of the way from `drawPrev`, its angles the shorter way round; the world matrix is composed through
 the parents as `d3_MatToWorld` does, each blended or at its tick, into `drawWorld`, and `cameraMatrix` is made from
 it. A mesh drawn so is made anew every frame, and once more at its tick when it stops. `worldMatrix`, `pos`, `matrix`,
@@ -66,15 +66,15 @@ An object is drawn at its tick (it snaps) when:
   most 4.5 units a step, the builders 6.2; a climb onto a raised floor, which eases up by a quarter of the height a
   step, is drawn along its way.
 
-The shadows take the drawn world (tl/d3s.c through `d3_DrawnWorld` and `d3_DrawnPoint`), and a blended frame projects
-a blended object's shadow anew; the mirror reflects the drawn worlds too (tl/d3_mir.c). The screen's readers (picking
+The shadows take the drawn world (d3s.c through `d3_DrawnWorld` and `d3_DrawnPoint`), and a blended frame projects
+a blended object's shadow anew; the mirror reflects the drawn worlds too (d3_mir.c). The screen's readers (picking
 `d3_GetBounds`, the screen boxes of d3_interface.c, the band selection of sv.c) take `cameraMatrix` as the last
 drawing drew it (`d3_DrawnMatrix`): a click hits what is shown.
 
 ## Animation phases
 
 A vertex animation (a walk, a gesture) is drawn between its ticks too. Each step saves every slot's phase before it
-(`animPrev`: the animation, the key frames, the sub-frame and its fraction; tl/d3_anim.c `d3anim_TickObject`), and a
+(`animPrev`: the animation, the key frames, the sub-frame and its fraction; d3_anim.c `d3anim_TickObject`), and a
 frame below 1 draws the phase alpha of the way from it to the tick's, within the key frame segment or on into the next
 (`d3anim_DrawPhase`, from `d3anim_WriteVerts`). Another animation, another direction, a segment further on or a phase
 that goes back (a loop's restart, a new start) is drawn at the tick. The slots themselves, which the simulation reads
@@ -101,13 +101,13 @@ gives the drawn ticks since, whole ticks as the original's difference of `d3_Tim
 the original did.
 
 By the drawn time, in every frame:
-- **Rain and snow** (tl/d3_tools.c `d3t_DrawRain`, `d3t_DrawSnow`): the drops and flakes fall by the drawn ticks. The
+- **Rain and snow** (d3_tools.c `d3t_DrawRain`, `d3t_DrawSnow`): the drops and flakes fall by the drawn ticks. The
   ramps of their count and wind stay on `d3_Time`: whole drops, eased over a second.
-- **The water** (tl/d3_fl.c `d3fl_UpdateWater`): the waves and the texture offsets.
-- **The sky** (tl/d3_sky.c `d3sky_Draw`): the layers' fades and drift.
-- **The sun rays** (tl/d3_tools.c `d3t_UpdateSunRays`): the fade in and out, and the turn towards the sun, 0.0002
+- **The water** (d3_fl.c `d3fl_UpdateWater`): the waves and the texture offsets.
+- **The sky** (d3_sky.c `d3sky_Draw`): the layers' fades and drift.
+- **The sun rays** (d3_tools.c `d3t_UpdateSunRays`): the fade in and out, and the turn towards the sun, 0.0002
   rad a drawn tick (the original's per frame turned the faster the more frames).
-- **Particles** (tl/d3_par.c): each system's callback runs in every drawn frame and moves its particles by
+- **Particles** (d3_par.c): each system's callback runs in every drawn frame and moves its particles by
   `d3_Time`, a tick at a time; their lifetimes and the system's end follow `d3_Time`, and an event reads that end
   (he_person.c, the effect event 0x76). A frame draws a
   particle back from its tick place by `1 - alpha` of its last step's move per tick (`par_Drawn`, from `drawFrom`). A
@@ -118,7 +118,7 @@ By the drawn time, in every frame:
 On the ticks:
 - the texture animations' frames (`tex_Animate`, the water's texture): whole frames, a flip at most a tick off;
 - the texture scroll tables (`ts_UpdateScroll`), which the Direct3D 8 renderer does not read;
-- the lights' flicker (tl/d3_light.c `d3_LightFlicker`), a step per tick between random targets;
+- the lights' flicker (d3_light.c `d3_LightFlicker`), a step per tick between random targets;
 - the screen fades and the 2D animations, whose ends the game waits for.
 
 ## The switches

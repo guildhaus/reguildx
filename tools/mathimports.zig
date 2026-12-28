@@ -11,7 +11,7 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-/// Allowed whatever the DLL: the gamma ramp's pow (tl/d8_vesa.c, presentation, `(pow)(` past dmath.h) and the CRT
+/// Allowed whatever the DLL: the gamma ramp's pow (d8_vesa.c, presentation, `(pow)(` past dmath.h) and the CRT
 /// start's __setusermatherr (mingw's crt, which hooks the math errors)
 const allowed = [_][]const u8{ "pow", "__setusermatherr" };
 

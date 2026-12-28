@@ -26,7 +26,7 @@ typedef struct
 struct IDirect3DTexture8; /* <d3d8.h> */
 struct IDirect3DSurface8;
 typedef struct D2SURF { /* tl: 0x5c bytes (d2_MakeSurface tl:0x468e70 allocates 0x5c and copies 0x17 dwords), a
-                           Direct3D 8 texture or image surface (src/tl/surface.c) */
+                           Direct3D 8 texture or image surface (src/surface.c) */
   int makeFlags;     /* 0x00, d2_MakeSurface's flags (0x10: a render target, d2_BlitPartD3D tl:0x4684e0) */
   int w;             /* 0x04 */
   int h;             /* 0x08 */

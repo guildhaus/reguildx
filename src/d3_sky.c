@@ -1,4 +1,4 @@
-/* d3_sky.c -- src/d3_sky.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_sky.c -- The sky dome and its layers. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

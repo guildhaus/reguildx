@@ -1,5 +1,5 @@
 //! include/d3.h's d3draw_Frame, d3draw_Frames and d3draw_Blend: the drawn transform between two ticks
-//! (drawblend.zig) for the C half (tl/d3_engine.c d3_DrawObjectCB). One drawing at a time, the game thread's.
+//! (drawblend.zig) for the C half (d3_engine.c d3_DrawObjectCB). One drawing at a time, the game thread's.
 
 const drawblend = @import("drawblend.zig");
 const drawprev_c = @import("drawprev_c.zig");

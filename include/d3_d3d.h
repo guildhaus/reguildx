@@ -1,4 +1,4 @@
-/* d3_d3d.c types and globals (Direct3D 6 device, render states, textures; the TL's src/tl/d3_d3d.c on Direct3D 8).
+/* d3_d3d.c types and globals (Direct3D 6 device, render states, textures; the TL's src/d3_d3d.c on Direct3D 8).
    Names in the D3DCHECK call texts are original (d3d_Device, d3d_UsedCard, dd_DD, ...); the rest are ours.
    Field names unkXXX are byte offsets whose meaning is not known yet. */
 #ifndef D3_D3D_H
@@ -16,7 +16,7 @@
 
 
 #ifdef REGUILD_TARGET_tl
-/* the TL's (src/tl/d3_d3d.c): Direct3D 8, its render options and viewport */
+/* the TL's (src/d3_d3d.c): Direct3D 8, its render options and viewport */
 #include <d3d8.h>
 
 typedef struct D3DCONFIG { /* 8 bytes (d3d_SetConfig copies 8 into d3d_Cfg) */

@@ -1,4 +1,5 @@
-/* d3_anim.c -- src/d3_anim.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_anim.c -- Vertex animations: the animation cache, animation slots per object, root motion, bone posing and path
+   animations. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -1875,7 +1876,7 @@ typedef struct D3ANIMVERT {
    (tl:0x42f122 `fcomp [ecx]; test ah, 5; jp`: max(*radius, ..)); the copy loops step v and uv before j
    (tl:0x42f664); the point loops read repeat[i] through a copy made in each case's preheader (tl:0x42f1c5 `mov
    [esp + 0x3c], ecx` from the parameter).
-   @original the slot walk's pointer is at nextFrame, as in d3_InitSurf (src/tl/d3_engine.c, byte in exe and TL):
+   @original the slot walk's pointer is at nextFrame, as in d3_InitSurf (src/d3_engine.c, byte in exe and TL):
    the image keeps esi = &s->slots[j].nextFrame (tl:0x42ee6a `lea esi, [edi + 0x32c]`, `add esi, 0x7c` at
    tl:0x42f15f) and reads data [esi + 0x64], weight [esi + 0x3c] and the slot as `lea [esi - 4]` (tl:0x42ee9f).
    With `sl = &s->slots[j]` the weight's 13 reads make its address the base (c2base: the merge is by use counts,

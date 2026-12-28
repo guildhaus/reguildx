@@ -1,4 +1,4 @@
-/* surface.c -- src/surface.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* surface.c -- 2D surfaces on Direct3D 8: creation, locking, blits, pixels, bmp loading and the render target. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +17,7 @@ typedef struct D2VERTEX { /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x1c 
 } D2VERTEX;
 int d2_SetQuad(int x, int y, int w, int h, D2VERTEX *v); /* tl:0x46a8a0 */
 extern LPDIRECT3DVERTEXBUFFER8 d2_ShapeVB;               /* tl:0x71b934 */
-/* d3_scene's TL form (tl:0x4307d0, src/tl/d3_scene.c) */
+/* d3_scene's TL form (tl:0x4307d0, src/d3_scene.c) */
 void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
                       unsigned char twosided);
 

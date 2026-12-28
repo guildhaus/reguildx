@@ -1,4 +1,3 @@
-/* d3_io_t.c -- src/d3_io_t.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 /* d3_io_t.c -- stock objects, BGF mesh loader and object / animation file loading of the d3 scene I/O ("d3_io_t:" /
    "d3_io:" allocation tags), 0x44c510..0x44e570; tag "d3_int_io:" (d3_int_io.c) is a separate TU. Its .data
    (d3io_Lod, d3_AnimDir) follows d3_int_io's literal run, and the stock-object functions' strings follow it.
@@ -577,7 +576,7 @@ ID3DXMesh *d3iot_CreateMesh(D3BGF *m) {
    d3iot_DeleteStockObject's tag, before d3iot_LoadTexSet's; d3iot_LoadTexSet / d3iot_LoadBGF alone put them behind
    their own tags): 1 when the mesh name.BGF and its texture set name.TXS both exist. The exe's copy reports a
    missing file with perror; the TL's does not: in the TL image LIBCMT's commit.obj comes before osfinfo.obj (code
-   and IAT order), so the first perror reference follows gzio's fflush (src/tl/d2.c, d2_FileReadable) */
+   and IAT order), so the first perror reference follows gzio's fflush (src/d2.c, d2_FileReadable) */
 
 int d3iot_MeshFilesExist(char *name) {
   char path[0x100];

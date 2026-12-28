@@ -17,7 +17,7 @@
                                           in the ranges (after the NAME=S,R keys are set): the groups right after
                                           it (mask, one digit per group)
      icfs FILE pads P K N SEED            K new COMDATs inserted before element P (stub functions of a source the
-                                          image lacks, e.g. the TL's src/tl/d8_vesa.c), keys (16 a, r <= a), N random
+                                          image lacks, e.g. the TL's src/d8_vesa.c), keys (16 a, r <= a), N random
                                           restarts of a hill climb: prints each better set, `hit` when every
                                           survivor is the wanted one
      icfs FILE anneal SPEC N SEED T0 T1 RESTARTS   simulated annealing over the keys and places of the knob functions

@@ -1,4 +1,4 @@
-/* d3_fl.c -- src/d3_fl.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_fl.c -- The terrain: its tile layers and water as Direct3D 8 buffers, map loading, drawing and picking. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -880,10 +880,10 @@ void d3fl_BuildLayers(D3FLMAP *map) {
 }
 /* tl:0x436740, finds the water tile type ("WASSER"), builds the water height map, its regions and the water
    strips of the tiles, their index buffers (the triangles region by region, "d3fl:TileRegions") and the size of
-   their vertex buffers (d3fl_Inflate creates them). The exe's d3fl_PrepareWater (src/d3_fl.c) with the software
-   renderer's points and polygons replaced by the index buffer; the TL's new locals are block locals of the tile
-   block, the region loops count rows with j and columns with i like the rest of the function (round 57: the
-   evidence at each place). */
+   their vertex buffers (d3fl_Inflate creates them). The exe's d3fl_PrepareWater (upstream's src/d3_fl.c) with the
+   software renderer's points and polygons replaced by the index buffer; the TL's new locals are block locals of
+   the tile block, the region loops count rows with j and columns with i like the rest of the function (round 57:
+   the evidence at each place). */
 
 void d3fl_PrepareWater(D3FLMAP *map) {
   char msg[256];

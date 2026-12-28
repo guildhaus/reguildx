@@ -4176,7 +4176,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
    two calls apart (one symbol in both arms is merged into one call). static: LINK 6 folds a static COMDAT only with
    static ones, and the exe's 0x4b70f0 is a second `ret` beside d3io_NoopCallback */
 #ifdef REGUILD_TARGET_tl
-/* the TL's hardware lights (src/tl/d3_light.c) */
+/* the TL's hardware lights (src/d3_light.c) */
 extern D3VECTOR4 d3_DiffuseColor; /* tl:0x6264a4 */
 extern D3VECTOR4 d3l_AttenConst;  /* tl:0x6264b4 */
 extern D3VECTOR4 d3l_AttenScale;  /* tl:0x6264c4 */

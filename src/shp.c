@@ -1,4 +1,4 @@
-/* shp.c -- src/shp.c for GildeGold_TL.exe: the shape functions the Direct3D 8 renderer keeps. */
+/* shp.c -- Run-length coded shapes: the shape functions the Direct3D 8 renderer keeps (shape banks are shp_d3d.c's). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -37,7 +37,7 @@ typedef struct D2QUAD { /* a queued quad: two triangles and their texture (0xac 
   LPDIRECT3DTEXTURE8 tex; /* 0xa8 */
 } D2QUAD;
 
-/* surface.c's (src/tl/surface.c) and d3_scene's (src/tl/d3_scene.c) */
+/* surface.c's (src/surface.c) and d3_scene's (src/d3_scene.c) */
 D2SURF *d2_MakeSurface(D2SURF *desc, int flags);
 int d2_FreeSurface(D2SURF *s);
 int d2_LockSurface(D2SURF *s);
@@ -69,7 +69,7 @@ int d2_ClipTop = 0;         /* tl:0x71b91c, clip top */
 unsigned int d2_LastAnimTick = 0; /* tl:0x71b920, tick of the last animation step */
 
 /* .bss */
-extern D2ANIM d2_Anims[0x30];   /* tl:0xfb62e0, shp_d3d's common (src/tl/shp_d3d.c, round 38) */
+extern D2ANIM d2_Anims[0x30];   /* tl:0xfb62e0, shp_d3d's common (src/shp_d3d.c, round 38) */
 unsigned short d2_wMaskBitHigh; /* tl:0xfb66a0 */
 int d2_LightTableExt;           /* tl:0xfb66a4 */
 D2COLKEY d2_TransparentCol;  /* tl:0xfb66a8, the colour key of the transparent pixels */
@@ -109,7 +109,7 @@ void d2_SetClipRect(int x0, int y0, int x1, int y1) {
   d2_ClipBottom = y1;
 }
 
-/* tl:0x469320, shape i of a shape file's bank. d2_LoadBank (src/tl/shp_d3d.c) calls it as an unknown function:
+/* tl:0x469320, shape i of a shape file's bank. d2_LoadBank (src/shp_d3d.c) calls it as an unknown function:
    its min / max loop reads f->n anew after each call (tl:0x469de6 `mov ax, [esi + 0x2a]`) and keeps nothing in edx
    across it, which a caller in this object would (round 22 had a dead write of bank->n here for the reload; round
    34: the object boundary gives both, the dead write is gone) */

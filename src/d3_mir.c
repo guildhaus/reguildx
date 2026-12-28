@@ -1,4 +1,4 @@
-/* d3_mir.c -- src/d3_mir.c for GildeGold_TL.exe's Direct3D 8 renderer. */
+/* d3_mir.c -- Mirrors: objects drawn a second time, mirrored at the mirror plane. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -19,7 +19,7 @@
 #include "mem.h"
 #include "ts_texture.h"
 
-/* the frame's draw records: src/tl/d3_engine.c's (the image's places, names ours) */
+/* the frame's draw records: src/d3_engine.c's (the image's places, names ours) */
 typedef struct D3RENDERREC {
   D3OBJECT *obj;
   D3MATRIX *matrix;

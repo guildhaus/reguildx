@@ -111,7 +111,7 @@ typedef struct D2SHP { /* tl: a shape as textures, 0x38 bytes ("shape", d2_NewSh
   int ntex;           /* 0x24 */
   D2SURF **tex;       /* 0x28, the textures (D2SURF.refs counts the shapes on one) */
   int ncoords;        /* 0x2c */
-  struct D2SHPCOORD *coords; /* 0x30, where each tile lies in its texture (src/tl/shp.c) */
+  struct D2SHPCOORD *coords; /* 0x30, where each tile lies in its texture (src/shp.c) */
   int tile;           /* 0x34, the size of a tile */
 } D2SHP;
 typedef struct D2BANK { /* tl: a bank of shapes, 0x20 bytes ("plyshpbank", d2_LoadBank tl:0x469ce0) */
