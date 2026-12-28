@@ -1326,13 +1326,16 @@ static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_H
 /* the election's award 0xa5: the original's was one machine's (flag 1) without a window of the event bar, which the
    port's question needs (hmt.c hmt_DecideElection) */
 static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
-/* the ransom demand 0x3e, the trial's sentences 0x5b and 0x5c, the denunciation 0x2f and the duel challenge 0x46: the
-   original made each on the machine of its character (flag 1), a computer's on its sender's */
-static const unsigned char he_OneMachineKinds[] = {HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER, HE_ANSCHWAERZEN_MSG,
-                                                   HE_BELEIDIGUNG_MSG};
-/* the pamphlet 0x35 and the blackmail 0x45: their active copy changed its record without a post (the pamphlet's
-   rounds, the blackmail's due time), which its passive copies never saw, so a network game's copies differ */
-static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG};
+/* the ransom demand 0x3e, the trial's sentences 0x5b and 0x5c, the denunciation 0x2f, the duel challenge 0x46, a
+   kontor's carousal 0x38, a healing 0x6c and a gypsy camp's show 0xa1: the original made each on the machine of its
+   character (flag 1), a computer's on its sender's */
+static const unsigned char he_OneMachineKinds[] = {HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER,
+                                                   HE_ANSCHWAERZEN_MSG, HE_BELEIDIGUNG_MSG, HE_GELAGE,
+                                                   HE_HEILEN, HE_GAUKLER_VORSTELLUNG};
+/* the pamphlet 0x35, the blackmail 0x45 and a child's university 0x5f: their active copy changed its record without a
+   post (the pamphlet's rounds, the blackmail's due time, the university's steps), which its passive copies never saw,
+   so a network game's copies differ */
+static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1501,6 +1504,38 @@ static void he_DropLoadedBlackmail(const AIJOB *e) {
     b->flags1c8 &= ~AI_CHF_BLACKMAILED;
 }
 
+/* a network game's older university 0x5f, dropped: its child loses the mark of the study offered, so that he may be
+   sent again */
+static void he_DropLoadedUniversity(const AIJOB *e) {
+  if (e->chr != AI_NO_CHAR)
+    ai_Chars[e->chr].flags1c8 &= ~AI_CHF_STUDY_OFFERED;
+}
+
+/* a network game's older healing 0x6c or show 0xa1, dropped: its workers, whose jobs still hold the loaded event id
+   here (ls.c ls_FixupAfterLoad resolves them), leave it */
+static void he_DropLoadedWorkers(const AIJOB *e) {
+  AICHAR *c;
+
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
+    if (c->id != 0xffff && c->job != 0 && (int)(intptr_t)c->job == e->id) {
+      c->job = (AIJOB *)(intptr_t)-1;
+      c->jobKind = 0;
+    }
+}
+
+/* an older trial 0x2c at its stage 0 as the port's: the hand-over's answer, which its send slot alone named, as the
+   crimes now show it: some handed over to the trial (the crime's state its id), done (he_person.c he_AllocTrial) */
+static void he_ShareLoadedTrial(AIJOB *e) {
+  int k;
+
+  if (e->stage != 0)
+    return;
+  e->offerHandle = CM_SLOT_REFUSED;
+  for (k = 0; k < 0x200; k++)
+    if (ai_Crimes[k].id != -1 && (int)ai_Crimes[k].state == e->id)
+      e->offerHandle = CM_SLOT_DONE;
+}
+
 /* a loaded blackmail 0x45 at its stage 2 holds its partners' marks (he_person.c he_ClearBlackmailMarks), which an
    older save's record did not note */
 static void he_ShareLoadedBlackmail(AIJOB *e) {
@@ -1532,6 +1567,10 @@ void he_ShareLoadedEvents(void) {
         he_TownDayDropped = 1;
       if (e->kind == HE_ERPRESSUNG)
         he_DropLoadedBlackmail(e);
+      if (e->kind == HE_UNI)
+        he_DropLoadedUniversity(e);
+      if (e->kind == HE_HEILEN || e->kind == HE_GAUKLER_VORSTELLUNG)
+        he_DropLoadedWorkers(e);
       he_FreeEvent(e);
       continue;
     }
@@ -1549,6 +1588,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedDemand(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_ANSCHWAERZEN_MSG || e->kind == HE_BELEIDIGUNG_MSG))
       he_ShareLoadedChallenge(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_PROZESS)
+      he_ShareLoadedTrial(e);
     if (e->kind == HE_ERPRESSUNG)
       he_ShareLoadedBlackmail(e);
     if (e->kind == HE_BELEIDIGUNG)
@@ -1694,8 +1735,11 @@ void he_MakeLoadedHumanEvents(void) {
 }
 
 /* a shared kind whose message asked for a run every frame (0x10) that the original's round start alone gave it (its
-   one caller of he_RunEveryFrameEvents, main.c main_BeginPlayerRound): the kidnapping's ransom 0x3d */
-static int he_RunsByRound(int kind) { return kind == HE_SPIELER_ENTFUEHRT; }
+   one caller of he_RunEveryFrameEvents, main.c main_BeginPlayerRound): the kidnapping's ransom 0x3d, a child's
+   apprenticeship 0x5e and university 0x5f */
+static int he_RunsByRound(int kind) {
+  return kind == HE_SPIELER_ENTFUEHRT || kind == HE_BERUFSAUSBILDUNG || kind == HE_UNI;
+}
 
 /* whether the record e of a shared kind is due at a minute's pass. One whose message asked for a run every frame (the
    history's comment 0x52 and the robber knights' countdown 0x51, the investment's return 0x56) is due at every

@@ -28,15 +28,18 @@ static int he_IsErrandKind(int kind) {
   case HE_GEB_RENOVIEREN:
   case HE_GEB_UPGRADEN:
   case HE_ERNTEN:
-  /* the trainings: a crime master's, a character's skill, a graveyard's */
+  /* the trainings: a crime master's, a character's skill, a graveyard's; and the healing the training window sends */
   case HE_SPIELER_TRAINIEREN:
   case HE_TALENT_SPIELER:
   case HE_FRIEDHOF_TRAINIEREN:
-  /* a graveyard's or gypsy camp's: the master's own production, grave care, the owner's decay and plunder */
+  case HE_HEILEN:
+  /* a graveyard's or gypsy camp's: the master's own production, grave care, the owner's decay and plunder, the
+     camp's show */
   case HE_MEISTER_PRODUKTION:
   case HE_GRABPFLEGE:
   case HE_HAUCH_DES_VERFALLS:
   case HE_PAKT_MIT_DEM_TOD:
+  case HE_GAUKLER_VORSTELLUNG:
   /* a computer's master exam, which the round's master machine gives */
   case HE_MEISTER_PRUEFUNG:
   /* what the crime masters (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff) look for: the kidnap, the burglary, the spying

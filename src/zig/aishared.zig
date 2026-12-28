@@ -143,6 +143,14 @@ pub const shared_kinds = [_]u8{
     0x47, // HE_BELEIDIGUNG, an insult (he_person.c he_RunInsult)
     0x4b, // HE_FURCHT_EINFLOESSEN, an intimidation (he_person.c he_RunIntimidate)
     0x6f, // HE_GELIEBTE, a lover (he_person.c he_RunLover)
+    // the education, the feasts, the trials and the meetings
+    0x5e, // HE_BERUFSAUSBILDUNG, a child's apprenticeship, run by the round (he_person.c he_RunApprenticeship)
+    0x5f, // HE_UNI, a child's university, run by the round (he_person.c he_RunUniversity)
+    0x37, // HE_FEST, a home's feast (he_person.c he_RunFeast)
+    0x38, // HE_GELAGE, a kontor's carousal (he_c.c he_RunCarousal)
+    0x2c, // HE_PROZESS, a trial (he_person.c he_RunTrial)
+    0xa0, // HE_PROZESS_SZENE, the circus tent's play (he_gypsy.c he_RunTrialScene)
+    0x2a, // HE_STAMMTISCH, an inn's regulars' table (he_person.c he_RunStammtisch)
     // the trainings, a graveyard's or gypsy camp's errands and a computer's master exam (he_errand.h)
     0x16, // HE_SPIELER_TRAINIEREN, a crime master's training (he_c.c he_RunStudy)
     0x60, // HE_TALENT_SPIELER, a character's skill training (he_person.c he_RunTraining)
@@ -153,6 +161,8 @@ pub const shared_kinds = [_]u8{
     0x8a, // HE_PAKT_MIT_DEM_TOD, the graveyard owner's plunder (he_grave.c he_RunPlunder)
     0x88, // HE_SPUK, the graveyard owner's haunting (he_grave.c he_RunHaunting)
     0x24, // HE_MEISTER_PRUEFUNG, a computer's master exam (he_c.c he_RunMasterExam)
+    0x6c, // HE_HEILEN, a character's healing in a building (he_c.c he_RunHealing)
+    0xa1, // HE_GAUKLER_VORSTELLUNG, a gypsy camp's show of up to four figures (he_gypsy.c he_RunCircusShow)
     // the graveyards' events
     0x93, // HE_FRIEDHOF_ARBEITER, the graveyards' workers, one for the town (he_grave.c he_RunGraveyardWorkers)
     0x94, // HE_FRIEDHOF_DIEBSTAHL, a graveyard worker's theft (he_grave.c he_RunGraveyardTheft)
@@ -352,6 +362,9 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x2f));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x46));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x6f));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x37));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x2c));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0xa1));
         // the message box, a tip, the plague's reaper, a transport
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));

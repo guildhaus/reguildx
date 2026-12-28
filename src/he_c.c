@@ -263,7 +263,8 @@ void he_RunDueNow(AIJOB *ev);
    gm_FindChar first), the offer events 0x2c (as the suitor or a guest (who[0], who[2], who[5]) the offer's
    crimes are handed over first, cm_SendHandOverCrimes (who[0], who[1], the event's id, 0); as the partner who[1]
    only ended), the events 0x47 (either partner), the trials 0x5e and the trial steps 0x5f (as the teacher). The port's:
-   a shared kind's record has no copy marks, and every machine ends it */
+   a shared kind's record has no copy marks, and every machine ends it; a shared offer's crimes are handed back in
+   place (gv_HandOverCrimes), as every machine runs this */
 void he_EndPersonEvents(AICHAR *p) {
   AICHAR *c = p;
   AIJOB *e;
@@ -305,12 +306,15 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_PROZESS); e != 0; e = he_NextEvent()) {
-    if ((e->opts & 1) == 0 && !he_IsActive(e))
+    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
       continue;
     a = e->offerWho[0];
     if (a == c->netId || e->offerWho[2] == c->netId ||
         e->offerWho[5] == c->netId) {
-      cm_SendHandOverCrimes(a, e->offerWho[1], e->id, 0);
+      if (he_KindShared(e->kind))
+        gv_HandOverCrimes(a, e->offerWho[1], e->id, 0);
+      else
+        cm_SendHandOverCrimes(a, e->offerWho[1], e->id, 0);
       he_EndEventNow(e);
     } else if (e->offerWho[1] == c->netId) {
       he_EndEventNow(e);
@@ -323,11 +327,11 @@ void he_EndPersonEvents(AICHAR *p) {
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_BERUFSAUSBILDUNG); e != 0; e = he_NextEvent()) {
-    if (((e->opts & 1) != 0 || he_IsActive(e)) && e->trialTeacher == c->netId)
+    if ((he_KindShared(e->kind) || (e->opts & 1) != 0 || he_IsActive(e)) && e->trialTeacher == c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_UNI); e != 0; e = he_NextEvent()) {
-    if (((e->opts & 1) != 0 || he_IsActive(e)) && e->trialStepTeacher == c->netId)
+    if ((he_KindShared(e->kind) || (e->opts & 1) != 0 || he_IsActive(e)) && e->trialStepTeacher == c->netId)
       he_EndEventNow(e);
   }
 }
@@ -4983,7 +4987,8 @@ void he_AllocCarousal(AIJOB *ev) {
    free the record, a later stage leaves it. At stage 0 the building AIJOB.from (none: freed) is looked up and the
    event character's relation to every character working there (AICHAR.bld) changes by 20 times AIJOB.ev38Amount /
    gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets the message box
-   0x19ab (the building; 0x5ec, quick jump to it); the record is freed */
+   0x19ab (the building; 0x5ec, quick jump to it); the record is freed. The port's: a shared kind, run in the events'
+   region on every machine: its sends in place, its news a notice */
 void he_RunCarousal(AIJOB *e) {
   AIJOB *x = e;
   AIBLD *b;
@@ -5008,8 +5013,7 @@ void he_RunCarousal(AIJOB *e) {
     }
     if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
       txt_Format(text, TXT_MN_GELAGE_EVENT, b);
-      he_MessageBoxQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId,
-                             text, 0, 0x5ec, b->id, -1, 0, (char *)0);
+      he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
     }
     he_FreeEvent(e);
     break;
@@ -7671,7 +7675,8 @@ void he_RunStormEvent(AIJOB *e) {
 }
 /* 0x565500, the allocation handler of the healing event 0x6c (he_RunHealing): the character AIJOB.ownerCh is sent into
    its building (the message's from) and that room, the health left is 200, the clocks are now and the next run is
-   400 minutes ahead */
+   400 minutes ahead. The port's: a shared errand (he_errand.h), its alloc in the events' region on every machine, the
+   room move in place */
 
 void he_AllocHealing(AIJOB *ev) {
   AIJOB *x = ev;
@@ -7698,7 +7703,8 @@ void he_AllocHealing(AIJOB *ev) {
    times 100.0 plus the step must stay below 100.0 (gm_HealthRatio, gm_AddHealth), else the stage advances; the due clock
    is 10 minutes ahead and the last step time is now. Stage 1 releases the character from the job (sv_MoveToGroup with no
    group) and tells its owner (news 0x1a18, the voice "_NACHRICHTEN_HS_80"), then frees the record; the stages -2 / -1 release
-   it and free it too */
+   it and free it too. The port's: a shared errand (he_errand.h), run in the events' region on every machine: its sends
+   in place, its news a notice */
 
 void he_RunHealing(AIJOB *ev) {
   AIJOB *x = ev;
@@ -7735,8 +7741,7 @@ void he_RunHealing(AIJOB *ev) {
     if (c != 0 && b != 0) {
       sv_MoveToGroup(b, 0, c->id, 0);
       txt_Format(text, TXT_MN_HEILBRUNNEN_EVENT, b, c->id);
-      he_MessageBoxQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f2,
-                             ev->from, -1, 0, "_NACHRICHTEN_HS_80");
+      he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f2, ev->from, -1, 0, "_NACHRICHTEN_HS_80");
     }
     he_FreeEvent(ev);
     return;

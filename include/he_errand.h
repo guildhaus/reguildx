@@ -7,10 +7,10 @@
    the storage slots and capacity, the renovations and upgrades), the crime masters' (the kidnap, the burglary, the
    building spying, the attack, the pickpockets, the town guard's audit, the watches, the raids, the patrols of the
    surroundings, the ambushes and the robbers' camp's robberies and protection money), the trainings (a crime
-   master's, a character's skill, a graveyard's), a graveyard's or gypsy camp's (the master's own production, grave
-   care, the owner's decay and plunder) and a computer's master exam. One record on every machine, run in the events'
-   region, freed at once where its code frees it; their handlers move their workers in place, and a freed record's
-   workers leave it in place in a network game. */
+   master's, a character's skill, a graveyard's) and the healing, a graveyard's or gypsy camp's (the master's own
+   production, grave care, the owner's decay and plunder, the camp's show) and a computer's master exam. One record
+   on every machine, run in the events' region, freed at once where its code frees it; their handlers move their
+   workers in place, and a freed record's workers leave it in place in a network game. */
 #ifndef HE_ERRAND_H
 #define HE_ERRAND_H
 

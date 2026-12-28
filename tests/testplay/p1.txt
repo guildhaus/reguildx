@@ -194,3 +194,7 @@ year 2 16:30 ROBBERY 39.0 5.0 2 expect issued
 year 2 16:32 ROBBERY 11.0 5.0 1 expect skipped
 year 2 16:56 SABOTAGE 47.0 expect issued
 year 2 16:58 SABOTAGE 50.0 expect skipped
+# The trials and meetings (docs/events.md): the player accuses player 0, a human partner, who hears of the trial; the
+# first gypsy camp's show with two of its people, its owner the second where it has one worker.
+year 1 16:04 TRIAL 0 expect issued
+year 1 16:06 SHOW 2 expect issued

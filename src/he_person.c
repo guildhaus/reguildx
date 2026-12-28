@@ -191,23 +191,23 @@ void he_RunDueNow(AIJOB *ev);
 
 /* 0x541a80, the alloc handler of the inn meeting event 0x2a (when opts bit 4 is clear): due now + 1, the meeting
    clock (+0xb0) now + 0x18 units with its minutes cleared and a random hour 0x13 .. 0x16, state 1, posts it and
-   keeps the cm slot (+0x84) */
+   keeps the cm slot (+0x84).
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's passive copies
+   left it out: its draw from the events' stream, its post in place */
 
 void he_AllocStammtisch(AIJOB *e) {
   AIJOB *m = e;
   short s;
 
-  if ((e->opts & 4) == 0) {
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 1, 0, 0);
-    m->innMeeting = ai_Time_rec;
-    gm_AddTime(&m->innMeeting, 0x18, 0, 0);
-    m->innMeeting.min = 0;
-    s = util_Random(4);
-    m->innMeeting.hour = s + 0x13;
-    m->innState = 1;
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 1, 0, 0);
+  m->innMeeting = ai_Time_rec;
+  gm_AddTime(&m->innMeeting, 0x18, 0, 0);
+  m->innMeeting.min = 0;
+  s = util_Random(4);
+  m->innMeeting.hour = s + 0x13;
+  m->innState = 1;
+  cm_SendExSetHE(0, e);
 }
 
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
@@ -221,7 +221,9 @@ void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
    every other player too), 'cler' (cleared), 'new ' (a new meeting, to every player but the owner), and 'exec'
    (the meeting is held: every member pays the owner the price of the goods 0x179 + 0x17a, and all the members and
    the owner rise in each other's relations). The port's: 'join', 'leav' and 'cler' come from the table request's
-   handler, which every machine runs (cm.c cm_ExTableRequest), so their news are notices (he_NoticeQuickjump) */
+   handler, which every machine runs (cm.c cm_ExTableRequest), 'new ' and 'exec' from the meeting's run in the events'
+   region on every machine (he_RunStammtisch), so their news are notices (he_NoticeQuickjump) and the payments and
+   relations of 'exec' apply in place */
 void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
   AICHAR *boss;
   int n;
@@ -251,15 +253,13 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       cm_SendMoveGoodsUnchecked(boss->netId, pm->netId, ai_OwnPlayer, amt);
       total += amt;
       if (AICHAR_IS_HUMAN(pm->kind))
-        he_MessageBoxQuickjump(pm->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                               "");
+        he_NoticeQuickjump(pm->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
       cm_SendRelations(boss->netId, pm->netId, 3, 1);
       cm_SendRelations(pm->netId, boss->netId, 3, 1);
     }
     if (AICHAR_IS_HUMAN(boss->kind)) {
       txt_Format(big, TXT_MN_STAMMTISCH_MB_WIRT_EXEC, inn, total);
-      he_MessageBoxQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                             "");
+      he_NoticeQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     for (i = 0; i < n; i++) {
       for (j = 0; j < n; j++) {
@@ -343,8 +343,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
       if (AICHAR_IS_HUMAN(c->kind) && c->netId != boss->netId)
-        he_MessageBoxQuickjump(c->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                               "");
+        he_NoticeQuickjump(c->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     break;
   }
@@ -354,7 +353,9 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
    who is alive, not the player and not of kind 0xf: in state 1 the meeting is announced ('new ', the state counted
    down), else when the meeting time has come it is held ('exec') (before that it waits an hour); either way the next
    meeting is planned a day ahead at a random hour 0x13 .. 0x16. Without such an owner the table is cleared once
-   ('cler' request, the state raised) and the meeting planned again */
+   ('cler' request, the state raised) and the meeting planned again.
+   The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its
+   requests and posts in place */
 void he_RunStammtisch(AIJOB *e) {
   AIJOB *m = e;
   AIBLD *bld;
@@ -366,11 +367,6 @@ void he_RunStammtisch(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   gm_FindById(&bld, 0, 0, m->innInnId);
   if (bld == 0) {
     gm_AddTime(&e->end, 0, 5, 0);
@@ -564,12 +560,15 @@ void he_RunChurchService(AIJOB *e) {
    sets the event's end clock to ai_Time_rec and the offer clock (+0xc5) to now + 0x18 units, hour 0xa, minute 0; when
    opts bit 2 is set it walks the other pending 0x2c offers of the same kind: an offer of the same figure only
    shows the news 0x1bbe and re-posts this event at once, an older one of another figure moves our clock to its
-   time; at the end the offer is created (cm_SendHandOverCrimes, +0xd4) and the event posted */
+   time; at the end the offer is created (cm_SendHandOverCrimes, +0xd4) and the event posted.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   walked the offers and handed the crimes over: its sends and post in place, its news a notice. The hand-over's
+   answer is kept in offerHandle (CM_SLOT_DONE, CM_SLOT_REFUSED), where the original kept its send slot for the run
+   to ask */
 void he_AllocTrial(AIJOB *e) {
   AIJOB *o2;
   AICHAR *q, *p;
   AIJOB *r;
-  unsigned char fl;
   char buf[0x100];
 
   q = gm_FindChar(e->offerWho[1]);
@@ -579,32 +578,34 @@ void he_AllocTrial(AIJOB *e) {
   e->offerAt.clock.hour = 0xa;
   e->offerAt.clock.min = 0;
   e->end = ai_Time_rec;
-  fl = e->opts;
-  if ((fl & 2) != 0) {
-    r = he_FindEvent(1, 0, HE_PROZESS);
-    while (r != 0) {
-      o2 = r;
-      if (o2->id != e->id && o2->offerAt.kind == e->offerAt.kind) {
-        if (o2->offerWho[0] == e->offerWho[0]) {
-          txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, p->id, q->id);
-          he_ShowNews(p->netId, p->netId, buf, 0, 0x5f5, (char *)0);
-          e->end = ai_Time_rec;
-          e->exSlot = cm_SendExSetHE(-1, e);
-          return;
-        }
-        if (e->offerAt.clock.year <= o2->offerAt.clock.year) {
-          e->offerAt.clock = o2->offerAt.clock;
-          gm_AddTime(&e->offerAt.clock, 0x18, 0, 0);
-          e->offerAt.clock.hour = 0xa;
-          e->offerAt.clock.min = 0;
-        }
+  r = he_FindEvent(1, 0, HE_PROZESS);
+  while (r != 0) {
+    o2 = r;
+    if (o2->id != e->id && o2->offerAt.kind == e->offerAt.kind) {
+      if (o2->offerWho[0] == e->offerWho[0]) {
+        txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, p->id, q->id);
+        he_Notice(p->netId, p->netId, buf, 0, 0x5f5, (char *)0);
+        e->end = ai_Time_rec;
+        cm_SendExSetHE(-1, e);
+        return;
       }
-      r = he_NextEvent();
+      if (e->offerAt.clock.year <= o2->offerAt.clock.year) {
+        e->offerAt.clock = o2->offerAt.clock;
+        gm_AddTime(&e->offerAt.clock, 0x18, 0, 0);
+        e->offerAt.clock.hour = 0xa;
+        e->offerAt.clock.min = 0;
+      }
     }
-    e->offerHandle =
-        cm_SendHandOverCrimes(e->offerWho[0], e->offerWho[1], e->id, 1);
-    e->exSlot = cm_SendExSetHE(0, e);
+    r = he_NextEvent();
   }
+  e->offerHandle = cm_GetSlotState(cm_SendHandOverCrimes(e->offerWho[0], e->offerWho[1], e->id, 1));
+  cm_SendExSetHE(0, e);
+}
+/* whether the trial's suitor hears of its answer: the original asked its active copy's machine, the suitor's home,
+   whether he is its player or the partner another machine's (0x542dd8, 0x542f7c) */
+static int he_TrialSuitorTold(AICHAR *suitor, AICHAR *partner) {
+  return AICHAR_IS_HUMAN(suitor->kind) ||
+         (AICHAR_IS_HUMAN(partner->kind) && partner != ai_HomePlayer(suitor));
 }
 /* 0x542b60, a Ghidra miss (disassembled): the run handler of the wedding offer event (see 0x542960; AIJOB.offer*). Stage 0
    waits for the answer to the offer (cm_GetSlotState of the offer handle: 1 accepted, 2 refused). Accepted: the end
@@ -612,10 +613,13 @@ void he_AllocTrial(AIJOB *e) {
    "_NACHRICHTEN_HS_15"), the guests who[3] / who[4] the news 0x1bc1 (HS_11) and who[2] / who[5] the news 0x1bc2
    (HS_12) when they are players, and the event goes on to stage 1. Refused: the suitor hears 0x1bbe and the event is
    posted again two minutes on. Stage 1 sends the wedding party (G28REC, kind 2, flags 0xa2, its 5 or 6 members, 45
-   minutes from now, hosted by the player) and posts the event again */
+   minutes from now, hosted by the player) and posts the event again.
+   The port's: a shared kind, run in the events' region on every machine: the hand-over's answer is the one its alloc
+   kept (offerHandle), its sends and posts in place, its news notices; the party is made in place with the suitor's
+   home's human its host (ai_HomePlayer), the active copy's machine's */
 void he_RunTrial(AIJOB *e) {
-  AICHAR *partner, *suitor, *g2, *g3, *g4, *g5;
-  char ok;
+  AICHAR *partner, *suitor, *g2, *g3, *g4, *g5, *host;
+  int ok;
   G28REC m;
   char buf[0x200];
 
@@ -623,16 +627,9 @@ void he_RunTrial(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
-    ok = cm_GetSlotState(e->offerHandle);
-    if (ok == CM_SLOT_PENDING)
-      return;
+    ok = e->offerHandle;
     partner = gm_FindChar(e->offerWho[1]);
     suitor = gm_FindChar(e->offerWho[0]);
     g2 = gm_FindChar(e->offerWho[2]);
@@ -644,39 +641,35 @@ void he_RunTrial(AIJOB *e) {
       if (AICHAR_IS_HUMAN(partner->kind)) {
         txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_OPFER, suitor->id, &e->end,
                    e->end.hour, g2->id, g3->id, g4->id);
-        he_ShowNews(partner->netId, partner->netId, buf, 0, 0x5f5,
-                    "_NACHRICHTEN_HS_16");
+        he_Notice(partner->netId, partner->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_16");
       }
-      if (suitor->kind == AICHAR_PLAYER || partner->kind == AICHAR_NETPLAYER) {
+      if (he_TrialSuitorTold(suitor, partner)) {
         txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_AUFG, partner->id,
                    &e->end, e->end.hour, g2->id, g3->id, g4->id);
-        he_ShowNews(suitor->netId, suitor->netId, buf, 1, 0x5f5,
-                    "_NACHRICHTEN_HS_15");
+        he_Notice(suitor->netId, suitor->netId, buf, 1, 0x5f5, "_NACHRICHTEN_HS_15");
       }
       txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_BEISITZER, suitor->id,
                  partner->id, &e->end, e->end.hour);
       if (AICHAR_IS_HUMAN(g3->kind))
-        he_ShowNews(g3->netId, g3->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
+        he_Notice(g3->netId, g3->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
       if (AICHAR_IS_HUMAN(g4->kind))
-        he_ShowNews(g4->netId, g4->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
+        he_Notice(g4->netId, g4->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
       txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_RICHTER, suitor->id,
                  partner->id, &e->end, e->end.hour);
       if (AICHAR_IS_HUMAN(g2->kind))
-        he_ShowNews(g2->netId, g2->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
+        he_Notice(g2->netId, g2->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
       if (g5 != 0 && AICHAR_IS_HUMAN(g5->kind))
-        he_ShowNews(g5->netId, g5->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
+        he_Notice(g5->netId, g5->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
       cm_SendExSetHE(1, e);
       return;
     }
-    if (ok == CM_SLOT_REFUSED) {
-      if (suitor->kind == AICHAR_PLAYER || partner->kind == AICHAR_NETPLAYER) {
-        txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, partner->id);
-        he_ShowNews(suitor->netId, suitor->netId, buf, 0, 0x5f5, 0);
-      }
-      e->end = ai_Time_rec;
-      e->end.min += 2;
-      cm_SendExSetHE(-1, e);
+    if (he_TrialSuitorTold(suitor, partner)) {
+      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, partner->id);
+      he_Notice(suitor->netId, suitor->netId, buf, 0, 0x5f5, 0);
     }
+    e->end = ai_Time_rec;
+    e->end.min += 2;
+    cm_SendExSetHE(-1, e);
     return;
   case 1:
     memset(&m, 0, sizeof(m));
@@ -692,12 +685,14 @@ void he_RunTrial(AIJOB *e) {
     m.kind = 2;
     m.flags = 0xa2;
     m.thing = -1;
-    m.host = ai_Chars[ai_PlayerId].netId;
+    suitor = gm_FindChar(e->offerWho[0]);
+    host = suitor != 0 ? ai_HomePlayer(suitor) : ai_FirstHomePlayer();
+    m.host = host != 0 ? host->netId : -1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 0, 0x2d, 0);
     cm_SendNewParty(&m);
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -854,43 +849,44 @@ void he_RunDenounceMsg(AIJOB *e) {
 }
 /* 0x5436a0, the alloc handler of the feast event 0x37 (its run handler he_RunFeast): stage 0, end clock in 0x18
    units, hour 0x14; with inviteGuests set every guest gets the invitation message 0x36 carrying the feast time and
-   event id (flag 9 for the players, else 1), then the event is posted */
+   event id (flag 9 for the players, else 1), then the event is posted.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's passive copies
+   left it out: its messages and post in place */
 
 void he_AllocFeast(AIJOB *e) {
   AIMSG msg;
   AICHAR *c;
   int *pp;
   int k;
-  unsigned char fl;
 
-  fl = e->opts;
   e->stage = 0;
-  if ((fl & 4) == 0) {
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0x18, 0, 0);
-    e->end.hour = 0x14;
-    e->end.min = 0;
-    if (e->inviteGuests == 1) {
-      pp = e->festGuests;
-      for (k = 4; k != 0; k--, pp++) {
-        c = gm_FindChar(*pp);
-        if (c != 0) {
-          msg.type = HE_FEST_MSG;
-          msg.to = c->netId;
-          msg.fromId = -1;
-          msg.arg[4] = 1;
-          msg.inviteWhen = e->end;
-          msg.arg[5] = e->id;
-          if (AICHAR_IS_HUMAN(c->kind))
-            msg.flags = 9;
-          else
-            msg.flags = 1;
-          cm_SendLongMessage(&msg);
-        }
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0x18, 0, 0);
+  e->end.hour = 0x14;
+  e->end.min = 0;
+  if (e->inviteGuests == 1) {
+    /* cleared, where the original sent the stack's leftover bytes in the unset fields: made in place on every
+       machine they would differ */
+    memset(&msg, 0, sizeof(msg));
+    pp = e->festGuests;
+    for (k = 4; k != 0; k--, pp++) {
+      c = gm_FindChar(*pp);
+      if (c != 0) {
+        msg.type = HE_FEST_MSG;
+        msg.to = c->netId;
+        msg.fromId = -1;
+        msg.arg[4] = 1;
+        msg.inviteWhen = e->end;
+        msg.arg[5] = e->id;
+        if (AICHAR_IS_HUMAN(c->kind))
+          msg.flags = 9;
+        else
+          msg.flags = 1;
+        cm_SendLongMessage(&msg);
       }
     }
-    cm_SendExSetHE(0, e);
   }
+  cm_SendExSetHE(0, e);
 }
 
 /* 0x5437c0, the run handler of the feast event: the host is the event's character, the guests and the menu /
@@ -900,7 +896,9 @@ void he_AllocFeast(AIJOB *e) {
    the host the news 0x5fd: the text 0x1787 with the cost, then one line 0x1788 per guest (0x178f + 3 * the guest's
    verdict + a random 0 .. 2); it re-posts the event, as stage 1 does. The original clears only the group's first
    4 bytes, and without a building it tests the guests of a null table (*(int *)0x1c ..) before it looks up the
-   event's own guests: both kept */
+   event's own guests: both kept.
+   The port's: a shared kind, run in the events' region on every machine: the feast's evaluation draws from the
+   events' stream and its sends apply in place, its news a notice */
 void he_RunFeast(AIJOB *e) {
   AIBLD *bld = 0;
   AIOBJ *table = 0;
@@ -913,8 +911,6 @@ void he_RunFeast(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
   gm_FindById(&bld, 0, 0, e->from);
   if (bld != 0 && (table = gm_Query(bld->objList, 1, 0, ob_SALON)) == 0) {
     e->end = ai_Time_rec;
@@ -956,7 +952,7 @@ void he_RunFeast(AIJOB *e) {
                    verdict);
         strcat(text, line);
       }
-      he_ShowNews(g.leader->netId, -1, text, 0x20, 0x5fd, "");
+      he_Notice(g.leader->netId, -1, text, 0x20, 0x5fd, "");
     }
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
@@ -3239,7 +3235,10 @@ void he_StartApprenticeship(AIJOB *e) {
    its last post is not settled. Stage 0 holds a round: the news 0x1a9b, a day on, the round's cost to the
    teacher's AP events; the third round posts the event to stage 1. Stage 1 raises the two abilities of the job's
    title group (gm_JobSlots) by 16 .. 31 each, gives the character the job and tells the teacher (the news 0x1a9c
-   with the job title, the female forms 0x5f on); without the teacher it ends now */
+   with the job title, the female forms 0x5f on); without the teacher it ends now. Its message's flag 0x10 has it run
+   at the round's start alone (he_RunEveryFrameEvents).
+   The port's: a shared kind, run by the round in the events' region on every machine (he.c he_RunRoundEvents): its
+   draws from the events' stream, its sends and posts in place, its AP event registered in place, its news a notice */
 
 void he_RunApprenticeship(AIJOB *e) {
   AIJOB *t = e;
@@ -3252,11 +3251,6 @@ void he_RunApprenticeship(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
     c = &ai_Chars[e->chr];
@@ -3291,7 +3285,7 @@ void he_RunApprenticeship(AIJOB *e) {
     txt_Format(text, TXT_CHILDREN_TRAINING_STATUS + 1, c->id,
                (c->sex != 0 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
                    t->trialJob);
-    he_ShowNews(teacher->netId, teacher->netId, text, 0, 0x5f4, (char *)0);
+    he_Notice(teacher->netId, teacher->netId, text, 0, 0x5f4, (char *)0);
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
     return;
@@ -3325,7 +3319,9 @@ void he_StartUniversity(AIJOB *e) {
    or its last post is not settled. Stage 0 is a step: both skills (ai_ApplyTrialStep) raised, the news 0x1a9e, a
    day on, the step's cost to the teacher's AP events; the fifth step moves it to stage 1. Stage 1 tells the
    teacher (the news 0x1a9f), counts the course in the teacher's player record and ends the event now; without
-   the teacher it ends now */
+   the teacher it ends now. Its message's flag 0x10 has it run at the round's start alone (he_RunEveryFrameEvents).
+   The port's: a shared kind, run by the round in the events' region on every machine (he.c he_RunRoundEvents): its
+   draws from the events' stream, its sends in place, its AP event registered in place, its news a notice */
 
 void he_RunUniversity(AIJOB *e) {
   AIJOB *t = e;
@@ -3337,11 +3333,6 @@ void he_RunUniversity(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
     c = &ai_Chars[e->chr];
@@ -3368,7 +3359,7 @@ void he_RunUniversity(AIJOB *e) {
       return;
     }
     txt_Format(text, TXT_CHILDREN_STUDY_STATUS + 1, c->id);
-    he_ShowNews(teacher->netId, teacher->netId, text, 0, 0x5f4, (char *)0);
+    he_Notice(teacher->netId, teacher->netId, text, 0, 0x5f4, (char *)0);
     fin = gm_PlayerRecord(teacher);
     if (fin != 0)
       fin->taught++;

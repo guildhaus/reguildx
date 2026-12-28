@@ -14,7 +14,9 @@ Its records are one state on every machine. docs/simulation.md has the shared re
 - **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id: the
   slots differ between machines, the ids do not. A handler may free any record, its own too. A record made during the
   pass runs from the next minute on. A record whose message asked for every frame (flag 0x10) runs at every minute's
-  pass instead. The per-frame runners leave the shared kinds out, but for a question's window.
+  pass instead, but the ransom and a child's apprenticeship and university, which run once a round at the day end's
+  message (`he_RunRoundEvents`), as only the original's round start ran them. The per-frame runners leave the shared
+  kinds out, but for a question's window.
 - **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
   (aishared.zig `sendClassOf`); a record made in place gives its slot the record. In the events' region a message of a
   kind that is not shared goes from the home of the character it names (cm.c `cm_SendEventFromHome`).
@@ -92,6 +94,14 @@ insulter's home's human for its host. The denunciation and the duel challenge ar
 challenged (a day, two hours): a denunciation unanswered, or to a computer, is decided by the original's draw; a duel
 challenge unanswered is declined. The window's own posts (a courtship's gift, an affair's end) reach every machine as
 messages.
+
+**The education, the feasts, the trials and the meetings** (a child's apprenticeship and university, a home's feast
+and its invitations, a kontor's carousal, the accusation's trial, the circus tent's play, the inn's regulars' table)
+are made by the message a window or a computer's home sends, and their rounds, payments and news run in place. The
+trial's crimes are handed over in its alloc, which keeps the answer, and handed back in place when a participant is
+released; the suitor hears the answer where he is a human or the partner another home's, as the original's machine
+told him, and the trial's party has the suitor's home's human for its host. A healing and a gypsy camp's show are
+errands: their characters leave them as an errand's workers do.
 
 ## The questions
 

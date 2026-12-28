@@ -1521,6 +1521,130 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
   }
 }
 
+int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith); /* trialwin.c */
+
+/* TRIAL: the accusation window's trial (trialwin.c ai_AccuseWindow's button, ai_OpenTrial) of the k-th culprit of the
+   player's evidence book (gv_RankCulpritsAll's order) with open crimes, as its rows list them, else, when the book
+   holds no open crime, of the k-th other player character (as INSULT's), whose crimes' hand-over is then refused;
+   from this machine, unless the player accuses in a trial already (ord.c ord_AccusationOrder) */
+static void tp_Trial(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = 0;
+  int ids[0x20], open[0x20], total[0x20];
+  int held[0x200];
+  AIJOB *ev;
+  int count, i, k, booked = 0;
+
+  for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent())
+    if (ev->offerWho[0] == me->netId) {
+      netsum_Trace("testplayer: skipped \"%s\": the player accuses in the trial %d", line, ev->id);
+      return;
+    }
+  count = gv_RankCulpritsAll(ids, open, total, me->id);
+  for (i = 0, k = st->args[0]; i < count; i++) {
+    if (open[i] == 0 || gm_FindChar(ids[i]) == 0)
+      continue;
+    booked++;
+    if (k-- == 0 && c == 0)
+      c = gm_FindChar(ids[i]);
+  }
+  if (booked == 0)
+    c = tp_Other(st->args[0], line);
+  else if (c == 0)
+    netsum_Trace("testplayer: skipped \"%s\": no culprit %d in the evidence book", line, st->args[0]);
+  if (c == 0)
+    return;
+  k = gv_HeldCrimesOf(c->netId, held, me->id);
+  netsum_Trace("testplayer: \"%s\" (character %d of kind %d, %d culprits booked, %d crimes held, event id %d)", line,
+               c->id, c->kind, booked, k, ai_EventId);
+  ai_OpenTrial(me, c, k, 0);
+}
+
+/* CAROUSAL: the carousal window's OK (lcdom.c ai_GelageWindow) at the mine, forest or quarry of any owner: the player
+   pays the amount in his currency and the carousal 0x38 follows, from this machine */
+static void tp_Carousal(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AIMSG msg;
+  int cost;
+
+  if (b == 0 || (b->type != gb_MINE && b->type != gb_WALDSTUECK && b->type != gb_STEINBRUCH)) {
+    netsum_Trace("testplayer: skipped \"%s\": no mine, forest or quarry %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  cost = gm_PlayerFactor(st->args[2], ai_OwnPlayer);
+  netsum_Trace("testplayer: \"%s\" (building %d, %d, event id %d)", line, b->id, cost, ai_EventId);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GELAGE;
+  msg.flags = 1;
+  msg.arg[0] = cost;
+  msg.to = me->netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  cm_BeginGroup("party");
+  cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, cost);
+  cm_SendLongMessage(&msg);
+  cm_EndGroup("party");
+}
+
+/* HEAL: the training window's healing row (lcdom.c ai_TrainingWindow) for the k-th worker of the player's building:
+   he leaves his job and heals there, the healing 0x6c, from this machine */
+static void tp_Heal(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AICHAR *w = b != 0 ? tp_Worker(b, st->args[2]) : 0;
+  AIMSG msg;
+
+  if (w == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no worker %d of the player's building %d.%d", line, st->args[2],
+                 st->args[0], st->args[1]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, worker %d, event id %d)", line, b->id, w->id, ai_EventId);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_HEILEN;
+  msg.to = ai_Chars[b->owner].netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 1;
+  msg.arg[0] = w->netId;
+  msg.arg[6] = -1;
+  sv_LeaveJob(w);
+  cm_SendLongMessage(&msg);
+}
+
+/* SHOW: the begging window's show (contacts2.c ai_GypsyBeggingWindow) of the first gypsy camp of any owner with up
+   to k (1 .. 4) of its people (the characters whose building it is), its owner last, as its owner's window sends the
+   selected ones: the show 0xa1, from this machine. Its worker may be gone by a run's course; its owner works there */
+static void tp_Show(const TPSTEP *st, const char *line) {
+  AIBLD *camp = 0;
+  AIMSG msg;
+  int i, n = 0;
+
+  for (i = 0; ai_lpBuildings != 0 && i < AI_MAX_BUILDINGS && camp == 0; i++)
+    if (ai_lpBuildings[i].type != gb_NULL && ai_lpBuildings[i].owner != AI_NO_CHAR &&
+        ai_BTypesPtr[ai_lpBuildings[i].type].kind == gt_ZIGEUNERLAGER)
+      camp = &ai_lpBuildings[i];
+  memset(&msg, 0, sizeof(msg));
+  for (i = 0; camp != 0 && i < AI_MAX_CHARS && n < st->args[0] && n < 4; i++)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].health != 0 && ai_Chars[i].bld == camp && i != camp->owner)
+      msg.ids[n++] = ai_Chars[i].netId;
+  if (camp != 0 && n < st->args[0] && n < 4 && ai_Chars[camp->owner].health != 0 &&
+      ai_Chars[camp->owner].bld == camp)
+    msg.ids[n++] = ai_Chars[camp->owner].netId;
+  if (n == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no gypsy camp with people (%d)", line, camp != 0 ? camp->id : -1);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (camp %d of %d, %d people, event id %d)", line, camp->id, camp->owner, n,
+               ai_EventId);
+  msg.type = HE_GAUKLER_VORSTELLUNG;
+  msg.flags = 1;
+  msg.to = ai_Chars[camp->owner].netId;
+  msg.fromId = camp->id;
+  msg.time = ai_Time_rec;
+  cm_SendLongMessage(&msg);
+}
+
 /* PROTECT: the protection money 0x62 the first robbers' camp (gt_RAEUBERLAGER) no human owns demands of the
    player's building b, with one of its free people as collector, the message ai.c ai_CalcMeisterRaeuber sends; the
    victim's question 0x63 follows from the collector's arrival */
@@ -2062,6 +2186,18 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_LATEINSULT:
     tp_LateInsult(st, line);
+    return;
+  case TP_TRIAL:
+    tp_Trial(st, line);
+    return;
+  case TP_CAROUSAL:
+    tp_Carousal(st, line);
+    return;
+  case TP_HEAL:
+    tp_Heal(st, line);
+    return;
+  case TP_SHOW:
+    tp_Show(st, line);
     return;
   case TP_OFFER:
     tp_Offer(st, line);

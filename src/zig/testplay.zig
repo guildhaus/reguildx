@@ -266,6 +266,20 @@
 //!   LATEINSULT <k>                 INSULT's letter to the k-th other player character without the panel's check
 //!                                  that neither quarrels: one sent before a quarrel began, refused on arrival
 //!
+//! The trials, feasts and meetings (docs/events.md) go out as their windows send them, from the issuing machine:
+//!
+//!   TRIAL <k>                      the accusation window's trial 0x2c of the k-th culprit (from 0) of the
+//!                                  player's evidence book with open crimes, or, with none in it, of the k-th other
+//!                                  player character (as INSULT's), whose trial ends refused; skipped while the
+//!                                  player accuses in a trial
+//!   CAROUSAL <type>.<n> <amount>   the carousal 0x38 at the mine, forest or quarry of any owner for the amount in the
+//!                                  player's currency: four hours later the player likes its workers better
+//!   HEAL <type>.<n> <k>            the healing 0x6c of the k-th worker of the player's building in it (the training
+//!                                  window's healing row): he leaves his job until he is healed
+//!   SHOW <k>                       the show 0xa1 of the first gypsy camp of any owner with up to k (1 .. 4) of its
+//!                                  people, its owner last, as its owner's begging window sends them: they perform in
+//!                                  town for coins
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -418,6 +432,10 @@ pub const commands = [_]Command{
     .{ .name = "LOVER", .sig = "v", .player = false },
     .{ .name = "ENDLOVER", .sig = "", .player = false },
     .{ .name = "LATEINSULT", .sig = "v", .player = false },
+    .{ .name = "TRIAL", .sig = "v", .player = false },
+    .{ .name = "CAROUSAL", .sig = "av", .player = false },
+    .{ .name = "HEAL", .sig = "bv", .player = false },
+    .{ .name = "SHOW", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

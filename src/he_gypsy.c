@@ -809,12 +809,11 @@ void he_RunGypsySlowdown(AIJOB *e) {
 
 int he_HasEvent9f(AICHAR *a) { return he_FindEvent(2, 0, HE_ZIGEUNER_TRAEGHEIT, 2, a->id) != 0; }
 /* 0x574120, the alloc of the event 0xa0: nothing while paused (opts & 4); start and end = now; when gm_AllowAll is set
-   the end moves 1 hour ahead, else 24 hours with the hour 0x13 + random (2); the minute 0 and the handler scheduled with 0 */
+   the end moves 1 hour ahead, else 24 hours with the hour 0x13 + random (2); the minute 0 and the handler scheduled
+   with 0. The port's: a shared kind, its alloc in the events' region on every machine, where the original's passive
+   copies left it out: its draw from the events' stream, its post in place */
 
 void he_AllocTrialScene(AIJOB *e) {
-
-  if (e->opts & 4)
-    return;
   e->start = ai_Time_rec;
   e->end = ai_Time_rec;
   if (gm_AllowAll != 0) {
@@ -824,7 +823,7 @@ void he_AllocTrialScene(AIJOB *e) {
     e->end.hour = util_Random(2) + 0x13;
   }
   e->end.min = 0;
-  e->exSlot = cm_SendExSetHE(0, e);
+  cm_SendExSetHE(0, e);
 }
 
 /* 0x5741d0, the curse event 0xa0 the building `a` sent (he_FindEvent (2, 0, 0xa0, 3, a->id): its from id), 0 when none */
@@ -839,7 +838,8 @@ AIJOB *ai_FindCurseEvent(AIBLD *a) {
    head is 32 * (15 + random(24)) / 32 * (12 + random(16)) / 32 * (10 + random(8)). Every other figure (kind below
    10) whose liking from the character (gm_Liking) is above the bar adds a head to the bonus; the character is told
    (the news 0x5fa, the text 0x41fa with the building, the heads and the sum) and gets heads * fee from the own player
-   (cm_SendMoveGoodsUnchecked). */
+   (cm_SendMoveGoodsUnchecked). The port's: in the events' region on every machine, its draw from the events' stream,
+   its payment in place, its news a notice */
 void he_TrialPayment(AIJOB *e) {
   AIJOB *t = e;
   char text[0x200];
@@ -898,7 +898,7 @@ void he_TrialPayment(AIJOB *e) {
   cnt += bonus;
   sum = cnt * fee;
   txt_Format(text, TXT_MN_THEATERSTUECK_ABRECHNUNG, bld, cnt, sum);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fa, 0);
+  he_Notice(per->netId, -1, text, 1, 0x5fa, 0);
   cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer, sum);
 }
 /* 0x5743c0, the run of the trial event 0xa0: it waits on the pending handle (cm_GetSlotState) and frees on the states
@@ -907,7 +907,9 @@ void he_TrialPayment(AIJOB *e) {
    he_MessageBoxQuickjump with the owner's character and the group's id), selects the group's scene
    (init_ObjectSceneUniverse, d3if_SelectScene), loads the theatre script (evt_Load) as the owner's own scene and runs it
    with the trial's level, then restores the scene; it clears the due minute and goes to state 1; state 1 runs the trial
-   payment (he_TrialPayment) unless paused (opts 4) and schedules the next run with cm_SendExSetHE */
+   payment (he_TrialPayment) unless paused (opts 4) and schedules the next run with cm_SendExSetHE.
+   The port's: a shared kind, run in the events' region on every machine: its post in place, the owner's news a
+   notice; the play's script is each machine's display */
 void he_RunTrialScene(AIJOB *e) {
   AIJOB *t = e;
   char text[0x400];
@@ -917,8 +919,6 @@ void he_RunTrialScene(AIJOB *e) {
   EVTSCRIPT *o;
   int sc, sc2;
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
   if (e->stage == -1 || e->stage == -2) {
     he_FreeEvent(e);
     return;
@@ -932,10 +932,7 @@ void he_RunTrialScene(AIJOB *e) {
     if (grp != 0) {
       ch = &ai_Chars[bld->owner];
       txt_Format(text, TXT_MN_THEATERSTUECK_BEGINNT, bld);
-      /* the port's: from the active copy only (seam B), where every copy sent the box; a passive copy has no end
-         of its own (the alloc returns on opts 4), so the copies run at different points of the message order */
-      if (he_IsActive(e))
-        he_MessageBoxQuickjump(ch->netId, ch->netId, text, 0, 0x5fc, bld->id, grp->objId, "", "");
+      he_NoticeQuickjump(ch->netId, ch->netId, text, 0, 0x5fc, bld->id, grp->objId, "", "");
       sc = d3_CurrentScene;
       sc2 = init_ObjectSceneUniverse(grp);
       d3if_SelectScene(sc2, 1);
@@ -951,15 +948,17 @@ void he_RunTrialScene(AIJOB *e) {
     e->stage = 1;
     return;
   }
-  if (e->stage == 1 && !(e->opts & 4)) {
+  if (e->stage == 1) {
     he_TrialPayment(e);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
   }
 }
 /* 0x574550, the alloc of the event 0xa1 (a meeting of up to four figures +0x8c ..): when one of them is in the building +0x10
    (0x505df0, +0x16c, +1) the start and the due clock +0x44 / +0x52 = now, two indices of the table 7 / 0x16 / 0xf / 0xa
    (0x505ca0 (4, out)) go to +0xc0 / +0xc2 and +0xc4 / +0xc6, the words +0xc8 .. +0xce = 0, +0xac = 0, +0xb0 / +0xb4 = 0xf0,
-   +0xbc = 0, +0xd0 = -1 and state 0; else the event is freed */
+   +0xbc = 0, +0xd0 = -1 and state 0; else the event is freed.
+   The port's: a shared errand (he_errand.h), its alloc in the events' region on every machine, its draws from the
+   events' stream */
 
 void he_AllocMeeting4(AIJOB *e) {
   AIJOB *m = e;
@@ -1010,7 +1009,8 @@ done: /* no contact object: -1 */
    or one he lacks while his inventory has 6 entries, adds its price (gm_GoodsPrice) to the income; any other he gets
    (cm_SendExSellObject, one of it). He is paid the income (cm_SendMoveGoodsUnchecked) and told (the news 0x5ff, the
    text 0x41f0 with the building around 0x41f2 (objects given) or 0x41f1 (none), both with the income). The objects
-   are read by the record's index from objs[] again (equal to the found ones while no zero lies between them). */
+   are read by the record's index from objs[] again (equal to the found ones while no zero lies between them). The
+   port's: in the events' region on every machine, its sends in place, its news a notice */
 void he_CircusShowPayout(AIJOB *e) {
   AIJOB *m = e;
   AIBLD *bld;
@@ -1068,7 +1068,7 @@ void he_CircusShowPayout(AIJOB *e) {
     txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ, m->circusIncome);
   cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer, m->circusIncome);
   txt_Format(text2, TXT_MN_BETTELN_AUSBEUTE, bld, text);
-  he_ShowNews(per->netId, -1, text2, 0, 0x5ff, 0);
+  he_Notice(per->netId, -1, text2, 0, 0x5ff, 0);
 }
 
 void he_CircusShowIncome(struct AIJOB *ev, int n); /* 0x575030 */
@@ -1082,7 +1082,9 @@ void he_CircusShowIncome(struct AIJOB *ev, int n); /* 0x575030 */
    5 minutes until every figure is at its door (sv_IsAtDoor); then with time left the show runs for 2 hours (stage 2):
    each figure with a model plays 8 of the ten circus animations at random (cm_SendChrAnim, 1 or 2 times each); with
    none left the figures leave the group, the payout runs (he_CircusShowPayout) and the event ends. Stage 2 stops the
-   figures, takes the show's income (he_CircusShowIncome), takes 120 off the time and goes back to stage 0, due now. */
+   figures, takes the show's income (he_CircusShowIncome), takes 120 off the time and goes back to stage 0, due now.
+   The port's: a shared errand (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its moves and sends in place */
 void he_RunCircusShow(AIJOB *e) {
   AIJOB *m = e;
   AIBLD *bld;
