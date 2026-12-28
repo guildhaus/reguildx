@@ -1,8 +1,9 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
-//! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS]
-//! [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S] [--netstats K]
+//! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
+//! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
+//! [--netstats K]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -77,7 +78,14 @@
 //! The games' own desync check (src/zig/server/session.zig, `Hashes`): the run fails when the server's trace has a
 //! "desync:" line or a game showed a desync (checkDesync). --desync-test K=N tests the check: player k's N-th minute's
 //! state hash is sent changed (DESYNCTEST=, include/netsum.h), and the run fails unless the server reported the
-//! hashes apart and every game showed it.
+//! hashes apart and every game showed it. --desync-state K=N makes it a real one: after player k's N-th minute its
+//! game changes a field of its state (DESYNCSTATE=, p 0 spyPaid, which the day end clears again).
+//!
+//! The desync records (include/desync.h): every game writes one into desync\ of the run directory when the server
+//! finds the hashes apart, and shows its box. With --desync-test or --desync-state the run fails unless every game
+//! wrote one for the server's minute and showed its box; netsum-diff then compares the records' folders, and with
+//! --desync-state it must name spyPaid. Without them the run fails on any record or box (checkRecords). The cost of
+//! the hashes and the detail lines each game traced last is printed.
 //!
 //! --drop K=N ends player k's game at its N-th game minute without its leave (DROP=, include/netrec.h), as a crashed
 //! or unplugged machine; k above 0, the host's process holds the server. The others play on to --minutes: the run
@@ -195,6 +203,8 @@ const Options = struct {
     fps: [max_players]?u32 = @splat(null),
     /// --desync-test K=N: player k's DESYNCTEST= (include/netsum.h)
     desync_test: [max_players]?u32 = @splat(null),
+    /// --desync-state K=N: player k's DESYNCSTATE= (include/netsum.h)
+    desync_state: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
     drop: [max_players]?u32 = @splat(null),
     /// --netstats K: player k's NETSTATS (include/netstats.h)
@@ -336,6 +346,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
             o.desync_test[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--desync-state") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
+            o.desync_state[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--drop") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDrop;
@@ -544,6 +558,7 @@ fn startGame(
     if (o.jitter[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "JITTER={d}", .{seed}));
     if (o.fps[k]) |hz| try argv.append(arena, try std.fmt.allocPrint(arena, "FPS={d}", .{hz}));
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
+    if (o.desync_state[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCSTATE={d}", .{n}));
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (k == 0) {
@@ -659,6 +674,9 @@ fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
     }
     for (0..n) |k| dir.deleteFile(io, names[k][0..lens[k]]) catch |err|
         try out.print("netsim: cannot delete {s}: {t}\n", .{ names[k][0..lens[k]], err });
+    // the games' desync records (include/desync.h): a folder of the games' own, no junction into the install
+    dir.deleteTree(io, records_dir) catch |err|
+        try out.print("netsim: cannot delete {s}: {t}\n", .{ records_dir, err });
 }
 
 fn run(
@@ -813,11 +831,17 @@ fn run(
         try out.print("netsim: single player: one log, none to compare it with\n", .{});
         break :blk 0;
     } else try compareAll(io, arena, run_dir, tools.diff, &o, out);
+    // --desync-state parts the states for real: the logs must differ (checkRecords judges where)
+    const state_test = for (o.desync_state) |d| {
+        if (d != null) break true;
+    } else false;
+    const log_code: u8 = if (state_test and code == 1) 0 else code;
     const server = try std.fmt.allocPrint(arena, "nettrace-{s}-{d}.log", .{
         if (o.solo) "solo" else "server", games.items[0].pid,
     });
     const drop_code = try checkDrops(io, arena, dir, server, out);
     const desync_code = try checkDesync(io, arena, dir, server, games.items, &o, out);
+    const record_code = try checkRecords(io, arena, dir, run_dir, tools.diff, server, games.items, &o, out);
     const leave_code = try checkDrop(io, arena, dir, server, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     try reportFrames(io, arena, dir, games.items, out);
@@ -831,8 +855,9 @@ fn run(
         try out.print(": the dumps are stall-p<k>.dmp in {s} (`zig build stacks -- <dump>`)\n", .{run_dir});
         return stalled_code;
     }
-    const checks = @max(drop_code, desync_code, leave_code, unframed_code, netstats_code, draw_code, region_code);
-    return @max(code, checks, script_code, end_code);
+    const net_checks = @max(drop_code, desync_code, record_code, leave_code);
+    const checks = @max(net_checks, unframed_code, netstats_code, draw_code, region_code);
+    return @max(log_code, checks, script_code, end_code);
 }
 
 /// the name of a crash's exit code (an NTSTATUS), null for another
@@ -1092,10 +1117,7 @@ fn checkDesync(
             try out.print("netsim: player {d} showed {d} desync line(s), the first: {s}\n", .{ k, n, first });
         }
     }
-    const forced = for (o.desync_test) |d| {
-        if (d != null) break true;
-    } else false;
-    if (forced) {
+    if (desyncForced(o)) {
         const ok = apart > 0 and shown_by_all;
         try out.print("netsim: the desync test was {s}detected and shown on every game\n", .{if (ok) "" else "not "});
         return if (ok) 0 else 1;
@@ -1233,6 +1255,119 @@ fn reportAi(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Wr
 /// the detector's lines in a game's trace
 fn regionLines(text: []const u8) usize {
     return std.mem.count(u8, text, ai_region_marker);
+}
+
+/// a desync test (--desync-test or --desync-state) was asked for
+fn desyncForced(o: *const Options) bool {
+    for (o.desync_test, o.desync_state) |t, st| if (t != null or st != null) return true;
+    return false;
+}
+
+/// the games' desync records' folder in the run directory (include/desync.h)
+const records_dir = "desync";
+/// a game's trace line when it opens its desync box (src/desync.c)
+const box_shown = "desync: box shown";
+/// a game's trace line of the time its hashes and detail lines took (src/netsum.c netsum_Cost)
+const cost_line = "netsum: cost over ";
+
+/// The games' desync records and boxes (include/desync.h), and the netsum cost each game traced last. With a desync
+/// test every game must have written a record for the server's first minute apart and shown its box; netsum-diff
+/// compares the first two players' records, and with --desync-state it must name the changed field. Without one
+/// there must be neither. 0 that holds, else 1.
+fn checkRecords(
+    io: Io,
+    arena: Allocator,
+    dir: Dir,
+    run_dir: []const u8,
+    diff_exe: []const u8,
+    server_name: []const u8,
+    games: []const Game,
+    o: *const Options,
+    out: *Io.Writer,
+) !u8 {
+    var ok = true;
+    for (games, 0..) |g, k| {
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const trace = readOptional(io, arena, dir, name) orelse "";
+        var last: ?[]const u8 = null;
+        var from: usize = 0;
+        while (std.mem.indexOfPos(u8, trace, from, cost_line)) |at| : (from = at + 1) last = lineAt(trace[at..]);
+        if (last) |l| try out.print("netsim: player {d}'s {s}\n", .{ k, l });
+    }
+    // the server's first minute apart: "desync: year 0 06:22 the hashes differ"
+    const server = readOptional(io, arena, dir, server_name) orelse "";
+    var verdict: ?[]const u8 = null;
+    if (std.mem.indexOf(u8, server, desync_apart)) |end| {
+        const start = std.mem.lastIndexOf(u8, server[0..end], desync_marker).? + desync_marker.len;
+        verdict = std.mem.trim(u8, server[start..end], " ");
+    }
+    // the records by player: the folder names end in _p<k>
+    var folders: [max_players]?[]const u8 = @splat(null);
+    var minutes: [max_players]?[]const u8 = @splat(null);
+    var count: usize = 0;
+    if (dir.openDir(io, records_dir, .{ .iterate = true })) |rd_const| {
+        var rd = rd_const;
+        defer rd.close(io);
+        var it = rd.iterate();
+        while (try it.next(io)) |e| {
+            if (e.kind != .directory) continue;
+            count += 1;
+            const p = std.mem.lastIndexOf(u8, e.name, "_p") orelse continue;
+            const k = std.fmt.parseInt(usize, e.name[p + 2 ..], 10) catch continue;
+            if (k >= max_players or folders[k] != null) continue;
+            folders[k] = try std.fmt.allocPrint(arena, "{s}/{s}", .{ records_dir, e.name });
+            const info = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "{s}/info.txt", .{folders[k].?}));
+            const key = "first differing minute: ";
+            if (info) |t| if (std.mem.indexOf(u8, t, key)) |at| {
+                minutes[k] = lineAt(t[at + key.len ..]);
+            };
+        }
+    } else |_| {}
+    var boxes: usize = 0;
+    for (games, 0..) |g, k| {
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const trace = readOptional(io, arena, dir, name) orelse "";
+        const shown = std.mem.indexOf(u8, trace, box_shown) != null;
+        if (shown) boxes += 1;
+        if (!desyncForced(o)) continue;
+        const f = folders[k] orelse "none";
+        const m = minutes[k] orelse "none";
+        const right = verdict != null and std.mem.eql(u8, m, verdict.?);
+        try out.print("netsim: player {d}'s desync record {s}, minute {s}{s}, box {s}\n", .{
+            k, f, m, if (right) "" else " (not the server's)", if (shown) "shown" else "not shown",
+        });
+        if (!right or !shown) ok = false;
+    }
+    if (!desyncForced(o)) {
+        if (count == 0 and boxes == 0) {
+            try out.print("netsim: no desync record and no desync box\n", .{});
+            return 0;
+        }
+        try out.print("netsim: {d} desync record(s) and {d} desync box(es) in a run without a desync test\n", .{
+            count, boxes,
+        });
+        return 1;
+    }
+    if (folders[0] == null or folders[1] == null) return 1;
+    const res = try std.process.run(arena, io, .{
+        .argv = &.{ diff_exe, folders[0].?, folders[1].? },
+        .cwd = .{ .path = run_dir },
+    });
+    try out.print("netsim: netsum-diff of the records:\n", .{});
+    try out.writeAll(res.stdout);
+    try out.writeAll(res.stderr);
+    const code: u8 = switch (res.term) {
+        .exited => |c| c,
+        else => 2,
+    };
+    const state = for (o.desync_state) |d| {
+        if (d != null) break true;
+    } else false;
+    // the hash test changes no state: the records agree; the state test's field is named
+    const named = std.mem.indexOf(u8, res.stdout, "spyPaid") != null;
+    const right = if (state) code == 1 and named else code == 0;
+    try out.print("netsim: the records {s}\n", .{if (right) "name what the test changed" else "do not show the test"});
+    return if (ok and right) 0 else 1;
 }
 
 /// text's first line, without its line end
@@ -1470,6 +1605,15 @@ test "parseOptions takes a player's frame rate, paced only" {
     try std.testing.expectEqual(@as(?u32, null), o.fps[1]);
     try std.testing.expectError(error.BadFps, parseOptions(arena.allocator(), &.{ "--fps", "0=0", "--pace" }));
     try std.testing.expectError(error.FpsUnpaced, parseOptions(arena.allocator(), &.{ "--fps", "0=144" }));
+}
+
+test "parseOptions takes a player's real desync" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--desync-state", "1=30" });
+    try std.testing.expectEqual(@as(?u32, 30), o.desync_state[1]);
+    try std.testing.expect(desyncForced(&o));
+    try std.testing.expect(!desyncForced(&(try parseOptions(arena.allocator(), &.{}))));
 }
 
 test "parseOptions takes a player's desync test" {

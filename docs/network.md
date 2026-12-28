@@ -229,3 +229,48 @@ Sync: ok, geprüft bis 07:17                the desync check (on the others: "Sy
 - NETSTATS on the command line starts it shown and writes its lines to the trace every 10 s ("netstats: ...", with
   the times it was drawn and its box), so that a run without a window checks it: `zig build netsim -- --netstats K`
   (tools/netsim.zig) prints each such player's last line, and fails when it wrote none.
+
+## A desync: the box and the record
+
+When the server finds the games' state hashes apart (docs/lockstep.md, the desync check), every machine gets its
+verdict (`CMSYS_DESYNC`) at the same place of the stream and plays on. Each then (src/desync.c, include/desync.h):
+
+- writes a chat line, "Desync ab 06:31 (Jahr 0): Die Spiele sind nicht mehr gleich.", and the overview shows
+  "DESYNC seit 06:31"; when they agree again, "Die Spiele sind ab 06:01 (Jahr 1) wieder gleich.";
+- writes its record, `desync\<date>_<time>_p<player>\` in the working directory (the reguildx folder):
+
+  ```
+  netsum-p1.log      the summary lines of the last minutes (include/netsum.h), from a key minute up to the verdict
+  netsum-p1.detail   the key minute's every field, then each later minute's changes
+  nettrace-p1.log    the trace's last 64 KB (kept in memory without NETTRACE too)
+  game.ini           this machine's options file
+  info.txt           the first differing minute, the player, the build's and the game data's hashes
+  ```
+
+- opens a box over the town, once per desync, which the player closes with its button; the game runs on beneath it:
+
+  ```
+  Die Spiele sind nicht mehr synchron!
+
+  Ab Jahr 0, 06:31 Uhr rechnen die Spieler mit unterschiedlichen Städten. Das Spiel läuft weiter, aber nicht mehr
+  bei allen gleich.
+
+  Jeder Rechner hat seine Daten dazu im Ordner reguildx\desync\2026-12-28_22-26-49_p1 abgelegt. Bitte packt die
+  desync-Ordner aller Spieler in ein Zip und schickt es mit einer kurzen Beschreibung an die Entwickler.
+
+                                        [Okay]
+  ```
+
+A game that parts and agrees again many times writes three records at most. The record needs no command line flag:
+every network game keeps its last 48 minutes' lines in memory (src/zig/netsum_c.zig, the ring), every 16th minute a
+key minute with all fields, so that the ring always reaches back at least 32 minutes to one. The verdict comes a minute
+or so after the first differing minute, which so is in the record. What it costs, measured over a 3000-minute game:
+the hashes alone 1.0 ms per game minute, with the ring's detail lines 3.1 ms; the ring holds some 5.5 MB. NORING on
+the command line turns the ring off (for such a measurement).
+
+Two machines' records compare like their logs: `zig build netsum-diff -- <folder> <folder>` names the first
+differing minute, its part and the fields that differ (tools/netsum_diff.zig rebuilds both states from the key
+minute). `zig build netsim -- --desync-state K=N` tests it all with a real desync: player k's game changes a field
+after its N-th minute (DESYNCSTATE=, p 0 spyPaid), and the run fails unless every game wrote its record for the
+server's minute and showed its box, and netsum-diff on the records names spyPaid. Without a desync test, a run fails
+on any record or box.

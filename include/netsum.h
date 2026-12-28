@@ -31,7 +31,10 @@
    notes (the network statistics of each round).
 
      DESYNCTEST=<n>    a test of the desync check: the n-th minute's state hash (from 1) is returned changed, the
-                       log keeps the real one (tools/netsim.zig --desync-test) */
+                       log keeps the real one (tools/netsim.zig --desync-test)
+     NORING            a network game keeps no ring of its last minutes (netsumfmt.h, desync.h): a measurement's
+     DESYNCSTATE=<n>   a real desync: after the n-th minute's hash, this machine adds 1 to the first player
+                       record's spyPaid (p 0 spyPaid), which the day end clears (tools/netsim.zig --desync-state) */
 #ifndef NETSUM_H
 #define NETSUM_H
 
@@ -40,8 +43,12 @@ void netsum_Configure(const char *cmd);
 /* the clock reached a new game minute (cm_ExTime, the server's message 0x1e, before the minute's world steps):
    hashes the state, writes the minute's line when the log is on, and returns the total */
 unsigned long long netsum_Minute(void);
-/* writes a note line ("# text") to the log, when it is on */
+/* writes a note line ("# text") to the log, when it is on, and to the ring's newest minute (netsumfmt.h) */
 void netsum_Note(const char *text);
+/* the log's first line ("# reguildx netsum 1, player <k> of <n>, network game") */
+const char *netsum_Head(void);
+/* the trace line of the time the hashes and the detail lines took so far (every 600 minutes too) */
+void netsum_Cost(void);
 /* nonzero when the log is on */
 int netsum_On(void);
 
@@ -50,6 +57,8 @@ int netsum_On(void);
    until the game clock runs (the first netsum_Minute), the steps (netsum_Trace) always. The host's server has a
    trace of its own (src/zig/server/shell.zig), nettrace-server-<process id>.log. */
 void netsum_Trace(const char *fmt, ...);
+/* the trace's last lines (64 KB, kept with or without NETTRACE) to the file at path; 0 when it cannot be written */
+int netsum_TraceTail(const char *path);
 /* a message (a G17MSG) sent (dir "send"), received ("recv"), an own copy queued to run as its echo ("echo here",
    cm.h cm_EchoHereBegin) or that echo dropped ("drop"): its type, sender, slot, sequence and first bytes */
 void netsum_TraceMsg(const char *dir, const void *msg);

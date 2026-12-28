@@ -74,6 +74,7 @@ extern GAPDATA full_data_602568[];
 #include "poker.h"
 #include "gfx.h"
 #include "netsum.h" /* the port's checksum log */
+#include "desync.h"
 #include "aishared.h" /* the port's shared region */
 #include "netrec.h" /* the port's record and replay */
 #include "netstats.h" /* the port's network overview */
@@ -3873,15 +3874,16 @@ static void cm_DesyncArrived(const int *arg) {
   int n = 0;
 
   if (arg[CMSYS_DESYNC_APART] != 0)
-    sprintf(line, "Desync detected at %02d:%02d (year %d): the games differ.", arg[CMSYS_HASH_HOUR],
+    sprintf(line, "Desync ab %02d:%02d (Jahr %d): Die Spiele sind nicht mehr gleich.", arg[CMSYS_HASH_HOUR],
             arg[CMSYS_HASH_MIN], arg[CMSYS_HASH_YEAR]);
   else
-    sprintf(line, "The games agree again at %02d:%02d (year %d).", arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN],
-            arg[CMSYS_HASH_YEAR]);
+    sprintf(line, "Die Spiele sind ab %02d:%02d (Jahr %d) wieder gleich.", arg[CMSYS_HASH_HOUR],
+            arg[CMSYS_HASH_MIN], arg[CMSYS_HASH_YEAR]);
   if (arg[CMSYS_DESYNC_APART] != 0)
     cm_GamesApart = 1;
   netsum_Trace("desync: shown: %s", line);
   netstats_Desync(arg[CMSYS_DESYNC_APART], arg[CMSYS_HASH_YEAR], arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN]);
+  desync_Arrived(arg[CMSYS_DESYNC_APART], arg[CMSYS_HASH_YEAR], arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN]);
   netsum_Note(line);
   for (p = strstr(cm_ChatLogList, "$A"); p != 0; p = strstr(p + 2, "$A"))
     n++;

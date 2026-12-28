@@ -1,5 +1,6 @@
 //! Compares the checksum logs of the machines of one network game (include/netsum.h, src/netsum.c):
-//! `zig build netsum-diff -- [--local] [--events] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
+//! `zig build netsum-diff -- [--local] [--events] [--max N] <netsum-p0.log> <netsum-p1.log> ...`; a desync
+//! record's folder (include/desync.h) in place of a log stands for the log in it.
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
 //! with the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, errand, sevt, mkt), or the first
@@ -362,7 +363,22 @@ pub fn compare(logs: []const []const Minute, o: Options) Comparison {
 }
 
 const usage = "usage: netsum-diff [--local] [--events] [--max N] [--ignore name,...] " ++
-    "<netsum-p0.log> <netsum-p1.log> ...";
+    "<netsum-p0.log | desync folder> <netsum-p1.log | desync folder> ...";
+
+/// A desync record's folder (include/desync.h) stands for the netsum-p<k>.log in it: its log and its detail
+/// begin at a key minute of the game's ring, which holds every field, so the states rebuild as from a game's start.
+/// null when p is no folder or holds no such log.
+fn logInFolder(io: Io, arena: Allocator, p: []const u8) ?[]const u8 {
+    var dir = Dir.cwd().openDir(io, p, .{ .iterate = true }) catch return null;
+    defer dir.close(io);
+    var it = dir.iterate();
+    while (it.next(io) catch return null) |e| {
+        if (e.kind != .file) continue;
+        if (std.ascii.startsWithIgnoreCase(e.name, "netsum-p") and std.ascii.endsWithIgnoreCase(e.name, ".log"))
+            return std.fs.path.join(arena, &.{ p, e.name }) catch null;
+    }
+    return null;
+}
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
@@ -401,7 +417,7 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
             i += 1;
             var it = std.mem.tokenizeScalar(u8, args[i], ',');
             while (it.next()) |name| try ignore.append(arena, name);
-        } else try paths.append(arena, args[i]);
+        } else try paths.append(arena, logInFolder(io, arena, args[i]) orelse args[i]);
     }
     if (paths.items.len < 2 or paths.items.len > 16) {
         try out.print("{s}\n", .{usage});

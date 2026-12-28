@@ -19,6 +19,7 @@ struct VFSDIR;
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netrec.h"        /* the port's fast replay */
 #include "netstats.h"      /* the port's network overview */
+#include "desync.h"
 #include "d3.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -7624,6 +7625,7 @@ l2:
   }
   sv_UpdateQuickChat();
   netstats_Frame(); /* the port's network overview (netstats.h) */
+  desync_Frame(mask); /* the port's desync notice (desync.h) */
   if (ai_GameState != 0) {
     if ((ai_GameFlags & GAME_NETWORK) != 0 && d2_FocusedInput == 0 && dii_Last == DIK_RETURN &&
         (mask & 0x2000) != 0)

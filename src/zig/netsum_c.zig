@@ -6,6 +6,7 @@ const std = @import("std");
 const netsum = @import("netsum.zig");
 const Writer = std.Io.Writer;
 const FILE = std.c.FILE;
+extern "c" fn fflush(f: *FILE) c_int;
 
 /// a row (netsum.Row) as the C half sees it
 const NSROW = opaque {};
@@ -18,7 +19,7 @@ var row: netsum.Row = .{};
 var sums: netsum.Sums = .{};
 var when_buf: [32]u8 = undefined;
 var when: []const u8 = "";
-/// per table, its entries' previous values (the detail file)
+/// per table, its entries' previous values (the detail lines)
 var prev: [netsum.table_count][]netsum.Prev = @splat(&.{});
 
 /// the row, emptied (one row: in use until the next call)
@@ -81,9 +82,10 @@ export fn ns_Mix(h: c_ulonglong, v: c_uint) callconv(.c) c_ulonglong {
 }
 
 /// a new game minute: its line start, the sums started
-export fn ns_MinuteStart(year: c_int, hour: c_uint, minute: c_int) callconv(.c) void {
-    when = netsum.formatWhen(&when_buf, year, hour, minute);
+export fn ns_MinuteStart(year: c_int, hour: c_uint, min: c_int) callconv(.c) void {
+    when = netsum.formatWhen(&when_buf, year, hour, min);
     sums = .{};
+    minuteBegin();
 }
 
 /// entry i of table t (netsum.Table), in use, into the minute's sums
@@ -101,30 +103,166 @@ export fn ns_Total() callconv(.c) c_ulonglong {
     return sums.total();
 }
 
-/// the minute's summary line to f
-export fn ns_WriteSummary(f: *FILE, rnd: c_uint, srnd: c_uint) callconv(.c) void {
-    var buf: [512]u8 = undefined;
-    var fw: FileWriter = .init(f, &buf);
-    netsum.writeSummary(&fw.writer, when, &sums, rnd, srnd) catch return;
-    fw.writer.flush() catch {};
+/// The minute's lines: its summary line and notes, its detail lines (the field changes since the last minute) and,
+/// in a key minute, every field of every entry in use (`key`), which a record can start from. ns_MinuteEnd writes
+/// them to the files and keeps them in the ring.
+const Lines = struct {
+    summary: std.ArrayList(u8) = .empty,
+    detail: std.ArrayList(u8) = .empty,
+    key: std.ArrayList(u8) = .empty,
+    is_key: bool = false,
+
+    fn clear(l: *Lines) void {
+        l.summary.clearRetainingCapacity();
+        l.detail.clearRetainingCapacity();
+        l.key.clearRetainingCapacity();
+        l.is_key = false;
+    }
+};
+
+var minute: Lines = .{};
+
+/// The last minutes' lines, in memory (docs/network.md, the desync record): a network game keeps them without any
+/// command line flag, so that a desync can write the minutes around its first differing one (ns_RingDump). A key
+/// minute every ring_key_every minutes; the ring holds ring_len, so that it always reaches back to a key minute at
+/// least ring_len - ring_key_every minutes ago.
+pub const ring_len = 48;
+pub const ring_key_every = 16;
+var ring: [ring_len]Lines = @splat(.{});
+/// the minutes pushed so far; the newest is ring[(pushed - 1) % ring_len]
+var pushed: usize = 0;
+var ring_on = false;
+
+fn gpa() std.mem.Allocator {
+    return std.heap.c_allocator;
 }
 
-/// the detail file's previous values of table t's count entries; 0 without the memory
+/// the ring on (on != 0) for this game: its minutes are kept from the next on
+export fn ns_RingOn(on: c_int) callconv(.c) void {
+    ring_on = on != 0;
+}
+
+/// whether the minute being written is a key minute (the ring's: every ring_key_every minutes)
+export fn ns_KeyMinute() callconv(.c) c_int {
+    return @intFromBool(ring_on and pushed % ring_key_every == 0);
+}
+
+/// the minute's summary line
+export fn ns_WriteSummary(rnd: c_uint, srnd: c_uint) callconv(.c) void {
+    var aw: Writer.Allocating = .fromArrayList(gpa(), &minute.summary);
+    defer minute.summary = aw.toArrayList();
+    netsum.writeSummary(&aw.writer, when, &sums, rnd, srnd) catch {};
+}
+
+/// the detail's previous values of table t's count entries; 0 without the memory
 export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
-    const p = std.heap.c_allocator.alloc(netsum.Prev, @intCast(count)) catch return 0;
+    const p = gpa().alloc(netsum.Prev, @intCast(count)) catch return 0;
     @memset(p, .{});
     prev[@intCast(t)] = p;
     return 1;
 }
 
-/// the detail file's line for the entry at place i of table t, named key, to f (r 0: the place holds none)
-export fn ns_WriteDetail(f: *FILE, t: c_int, i: c_int, key: c_int, r: ?*NSROW) callconv(.c) void {
-    var buf: [4096]u8 = undefined;
-    var fw: FileWriter = .init(f, &buf);
+/// the detail line for the entry at place i of table t, named key (r 0: the place holds none); in a key minute
+/// (ns_KeyMinute) also all its fields into the key lines
+export fn ns_WriteDetail(t: c_int, i: c_int, key: c_int, r: ?*NSROW) callconv(.c) void {
     const table: netsum.Table = @fromBackingInt(@intCast(t));
     const p = &prev[@intCast(t)][@intCast(i)];
-    netsum.writeDetail(&fw.writer, when, table, @bitCast(key), if (r) |x| rowOf(x) else null, p) catch return;
-    fw.writer.flush() catch {};
+    const x = if (r) |v| rowOf(v) else null;
+    {
+        var aw: Writer.Allocating = .fromArrayList(gpa(), &minute.detail);
+        defer minute.detail = aw.toArrayList();
+        netsum.writeDetail(&aw.writer, when, table, @bitCast(key), x, p) catch {};
+    }
+    if (minute.is_key) {
+        var fresh: netsum.Prev = .{};
+        var aw: Writer.Allocating = .fromArrayList(gpa(), &minute.key);
+        defer minute.key = aw.toArrayList();
+        netsum.writeDetail(&aw.writer, when, table, @bitCast(key), x, &fresh) catch {};
+    }
+}
+
+/// a note line ("# text") after the minute's summary line; to the log at once when it is open, and to the newest
+/// minute of the ring
+export fn ns_Note(log: ?*FILE, text: [*:0]const u8) callconv(.c) void {
+    const t = std.mem.span(text);
+    if (log) |f| {
+        put(f, "# ");
+        put(f, t);
+        put(f, "\n");
+        _ = fflush(f);
+    }
+    if (!ring_on or pushed == 0) return;
+    const l = &ring[(pushed - 1) % ring_len];
+    l.summary.appendSlice(gpa(), "# ") catch return;
+    l.summary.appendSlice(gpa(), t) catch return;
+    l.summary.append(gpa(), '\n') catch return;
+}
+
+fn put(f: *FILE, b: []const u8) void {
+    if (b.len > 0) _ = std.c.fwrite(b.ptr, 1, b.len, f);
+}
+
+/// the memory the ring's minutes hold, in bytes
+export fn ns_RingBytes() callconv(.c) c_uint {
+    var n: usize = 0;
+    for (&ring) |*l| n += l.summary.capacity + l.detail.capacity + l.key.capacity;
+    return @intCast(n);
+}
+
+/// the minute begun (ns_MinuteStart): its lines emptied, a key minute marked
+fn minuteBegin() void {
+    minute.clear();
+    minute.is_key = ns_KeyMinute() != 0;
+    // the key lines' memory (all fields, some 600 KB) stays with the key minutes only; a slot's detail memory
+    // with a day start's minute (some 100 KB) is let go too
+    if (!minute.is_key) minute.key.clearAndFree(gpa());
+    if (minute.detail.capacity > detail_keep) minute.detail.clearAndFree(gpa());
+}
+
+/// the detail memory a minute's slot keeps: a common minute's lines fit
+const detail_keep = 64 * 1024;
+
+/// the minute's end: its lines to the files that are open, and into the ring when it is on
+export fn ns_MinuteEnd(log: ?*FILE, detail: ?*FILE) callconv(.c) void {
+    if (log) |f| {
+        put(f, minute.summary.items);
+        _ = fflush(f);
+    }
+    if (detail) |f| {
+        put(f, minute.detail.items);
+        _ = fflush(f);
+    }
+    if (!ring_on) return;
+    // the slot's buffers swap with the minute's, so that both keep their memory
+    const slot = &ring[pushed % ring_len];
+    std.mem.swap(Lines, slot, &minute);
+    pushed += 1;
+}
+
+/// The ring's minutes from its oldest key minute on: the summary lines (after the header line head) to the file at
+/// log, the detail lines (the key minute's all fields, the later minutes' changes) to the file at detail. Returns
+/// the minutes written, 0 when there is no key minute or a file cannot be written.
+export fn ns_RingDump(head: [*:0]const u8, log: [*:0]const u8, detail: [*:0]const u8) callconv(.c) c_int {
+    const n = @min(pushed, ring_len);
+    var first: ?usize = null;
+    for (pushed - n..pushed) |m| {
+        if (ring[m % ring_len].is_key) {
+            first = m;
+            break;
+        }
+    }
+    const start = first orelse return 0;
+    const fl = std.c.fopen(log, "wb") orelse return 0;
+    defer _ = std.c.fclose(fl);
+    const fd = std.c.fopen(detail, "wb") orelse return 0;
+    defer _ = std.c.fclose(fd);
+    put(fl, std.mem.span(head));
+    for (start..pushed, 0..) |m, k| {
+        const l = &ring[m % ring_len];
+        put(fl, l.summary.items);
+        put(fd, if (k == 0) l.key.items else l.detail.items);
+    }
+    return @intCast(pushed - start);
 }
 
 /// reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
@@ -141,34 +279,6 @@ export fn ns_Command(cmd: [*:0]const u8, detail: *c_int, prefix: [*]u8, size: c_
     }
     return 1;
 }
-
-/// a writer to a C stream
-const FileWriter = struct {
-    file: *FILE,
-    writer: Writer,
-
-    fn init(f: *FILE, buf: []u8) FileWriter {
-        return .{ .file = f, .writer = .{ .buffer = buf, .vtable = &.{ .drain = drain } } };
-    }
-
-    fn put(f: *FILE, b: []const u8) Writer.Error!void {
-        if (b.len > 0 and std.c.fwrite(b.ptr, 1, b.len, f) != b.len) return error.WriteFailed;
-    }
-
-    fn drain(w: *Writer, data: []const []const u8, splat: usize) Writer.Error!usize {
-        const fw: *FileWriter = @alignCast(@fieldParentPtr("writer", w));
-        try put(fw.file, w.buffered());
-        w.end = 0;
-        var n: usize = 0;
-        for (data[0 .. data.len - 1]) |d| {
-            try put(fw.file, d);
-            n += d.len;
-        }
-        const pattern = data[data.len - 1];
-        for (0..splat) |_| try put(fw.file, pattern);
-        return n + pattern.len * splat;
-    }
-};
 
 test "the C layer reads the command line" {
     var detail: c_int = 0;

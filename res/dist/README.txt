@@ -22,6 +22,10 @@ folder.
 
 Network games: every player needs the same reguildx release and the same game version.
 
+If the players' games stop agreeing (a "desync"), a box says so and the game plays on. Each player's reguildx then
+holds a folder reguildx\desync\<date>_<time>_p<player> with what is needed to find the cause. Please zip the
+folders of all players and send them with a short description of what happened.
+
 Uninstall
 ---------
 Delete reguildx.exe and the reguildx folder.

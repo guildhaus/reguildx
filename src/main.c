@@ -5207,6 +5207,7 @@ void main_GameLoop(int ctl) {
     }
     main_Round++;
   }
+  netsum_Cost();
   netsum_Trace("game: ends (over %d, leave %d, frame %d, round %d, online %d, player %d kind %d, left %d)", ai_GameOver,
                ai_LeaveGame, iv, main_Round, NET_ONLINE(), ai_PlayerId,
                ai_PlayerId < 0x300 ? ai_Chars[ai_PlayerId].kind : -1, cm_LeftPlayerId);

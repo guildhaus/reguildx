@@ -64,13 +64,26 @@ void ns_SumRow(int t, int i, NSROW *r);
 void ns_SumLocal(int t, int i, NSROW *r);
 /* the minute's total: the hash of the parts every machine must agree on */
 unsigned long long ns_Total(void);
-/* the minute's summary line to f; rnd and srnd the two generators' states */
-void ns_WriteSummary(FILE *f, unsigned int rnd, unsigned int srnd);
-/* the detail file's previous values of table t's count entries; 0 without the memory */
+/* the minute's summary line, into the minute's lines; rnd and srnd the two generators' states */
+void ns_WriteSummary(unsigned int rnd, unsigned int srnd);
+/* the detail's previous values of table t's count entries; 0 without the memory */
 int ns_DetailInit(int t, int count);
-/* the detail file's line for the entry at place i of table t to f, named key (its index, an event's id); r 0: the
-   place holds none */
-void ns_WriteDetail(FILE *f, int t, int i, int key, NSROW *r);
+/* the detail line for the entry at place i of table t, named key (its index, an event's id), into the minute's
+   lines; r 0: the place holds none. In a key minute also all its fields (ns_KeyMinute) */
+void ns_WriteDetail(int t, int i, int key, NSROW *r);
+/* the ring of the last minutes' lines (netsum_c.zig): on for this game, from the next minute on */
+void ns_RingOn(int on);
+/* nonzero when the minute being written is a key minute of the ring */
+int ns_KeyMinute(void);
+/* a note line ("# text"): to log when it is open (0: none), and to the ring's newest minute */
+void ns_Note(FILE *log, const char *text);
+/* the minute's end: its lines to the files open (0: none) and into the ring */
+void ns_MinuteEnd(FILE *log, FILE *detail);
+/* the ring's minutes from its oldest key minute on: head and the summary lines to the file log, the detail lines to
+   the file detail; the minutes written, 0 for none */
+int ns_RingDump(const char *head, const char *log, const char *detail);
+/* the memory the ring's minutes hold, in bytes */
+unsigned int ns_RingBytes(void);
 /* reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
    copied to prefix (size bytes) when it has one that fits */
 int ns_Command(const char *cmd, int *detail, char *prefix, int size);

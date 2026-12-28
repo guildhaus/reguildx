@@ -29,6 +29,8 @@ To use another install, run the bootstrap again with its path.
 .toolchain\zig\zig build netreplay -- netrec-p1.rec :: replays player 1's recording, its log compared
 .toolchain\zig\zig build upnp -- 47531          :: forwards a UDP port by UPnP on this PC's router, lists it, removes it
 .toolchain\zig\zig build netsim -- --testplayer 0=tp.txt ... :: player 0 issues the commands of the script tp.txt (src/zig/testplay.zig)
+.toolchain\zig\zig build netsim -- --desync-state 1=30 ... :: a real desync at player 1's 30th minute
+.toolchain\zig\zig build netsum-diff -- desync\A_p0 desync\B_p1 :: two desync records compared
 .toolchain\zig\zig build dump -- 1234 [file]        :: a full minidump of the running game with pid 1234
 .toolchain\zig\zig build stacks -- reguildx-1234.dmp :: its threads' stacks and source lines by cdb (or a pid)
 ```

@@ -1032,11 +1032,19 @@ static int ns_Enabled;
 static int ns_Detail;
 /* DESYNCTEST=<n> (netsum.h): the n-th minute's hash is returned changed, 0 none */
 static int ns_DesyncTest;
+/* DESYNCSTATE=<n> (netsum.h): after the n-th minute's hash, a field of the state is changed, 0 none */
+static int ns_DesyncState;
 static int ns_Minutes; /* the minutes hashed */
 static char ns_Prefix[260] = "netsum";
 static FILE *ns_Log;
 static FILE *ns_DetailLog;
 static int ns_Opened; /* tried to open the files (once: a failure is not retried every minute) */
+/* the detail lines are made: for the detail file or the ring (a network game's, netsumfmt.h ns_RingOn) */
+static int ns_Details;
+/* the time the minutes took, in performance counter ticks (netsum_Cost) */
+static LONGLONG ns_CostAll, ns_CostFreq;
+/* NORING (a measurement's): a network game keeps no ring */
+static int ns_NoRing;
 
 /* fills r with entry i of table t; 0 when the entry is not in use */
 static int ns_FillRow(int t, int i, NSROW *r) {
@@ -1097,13 +1105,13 @@ static void ns_SumObjects(void) {
     r = ns_RowStart();
     ns_ObjRow(r, &ai_Objects[k], &ns_ObjPlace[k]);
     ns_SumRow(NS_T_OBJ, ai_Objects[k].objId, r);
-    if (ns_DetailLog != 0)
-      ns_WriteDetail(ns_DetailLog, NS_T_OBJ, k, ai_Objects[k].objId, r);
+    if (ns_Details)
+      ns_WriteDetail(NS_T_OBJ, k, ai_Objects[k].objId, r);
   }
-  if (ns_DetailLog != 0 && ai_Objects != 0)
+  if (ns_Details && ai_Objects != 0)
     for (k = 0; k < AI_MAX_OBJECTS; k++)
       if (!ns_ObjFound[k])
-        ns_WriteDetail(ns_DetailLog, NS_T_OBJ, k, 0, 0);
+        ns_WriteDetail(NS_T_OBJ, k, 0, 0);
 }
 
 /* the events in the order of their ids, the AI's errands and the shared kinds' events into their own tables; the
@@ -1131,35 +1139,49 @@ static void ns_SumEvents(void) {
       ns_SumLocal(t, e->id, r);
     else
       ns_SumRow(t, e->id, r);
-    if (ns_DetailLog != 0)
-      ns_WriteDetail(ns_DetailLog, t, s, e->id, r);
+    if (ns_Details)
+      ns_WriteDetail(t, s, e->id, r);
     listed[s] = (unsigned char)(1 + t);
   }
-  if (ns_DetailLog != 0)
+  if (ns_Details)
     for (s = 0; s < HE_EVENTS; s++)
       for (t = NS_T_EVT; t <= NS_T_SEVT; t++)
         if (listed[s] != 1 + t)
-          ns_WriteDetail(ns_DetailLog, t, s, 0, 0);
+          ns_WriteDetail(t, s, 0, 0);
 }
 
+/* the first minute: the ring and the detail lines for a network game, the files when the command line asks */
 static void ns_Open(void) {
   char path[300];
-  int t;
+  int t, ring = !GAME_SOLO() && !ns_NoRing;
 
   ns_Opened = 1;
+  if (ring || (ns_Enabled && ns_Detail)) {
+    for (t = 0; t < NS_TABLES; t++)
+      if (!ns_DetailInit(t, ns_Count[t]))
+        break; /* without the memory, no detail lines */
+    ns_Details = t == NS_TABLES;
+  }
+  ns_RingOn(ring && ns_Details);
+  if (!ns_Enabled)
+    return;
   sprintf(path, "%s-p%d.log", ns_Prefix, ai_NetPlayer);
   ns_Log = fopen(path, "w");
   if (ns_Log == 0)
     return;
-  fprintf(ns_Log, "# reguildx netsum 1, player %d of %d, %s\n", ai_NetPlayer, ai_NumPlayers,
-          GAME_SOLO() ? "single player" : "network game");
-  if (ns_Detail) {
-    for (t = 0; t < NS_TABLES; t++)
-      if (!ns_DetailInit(t, ns_Count[t]))
-        return; /* without the memory, no detail file */
+  fprintf(ns_Log, "%s", netsum_Head());
+  if (ns_Detail && ns_Details) {
     sprintf(path, "%s-p%d.detail", ns_Prefix, ai_NetPlayer);
     ns_DetailLog = fopen(path, "w");
   }
+}
+
+const char *netsum_Head(void) {
+  static char head[96];
+
+  sprintf(head, "# reguildx netsum 1, player %d of %d, %s\n", ai_NetPlayer, ai_NumPlayers,
+          GAME_SOLO() ? "single player" : "network game");
+  return head;
 }
 
 /* ---- the network trace ---------------------------------------------------------------------------------------- */
@@ -1168,9 +1190,26 @@ static FILE *ns_TraceFile;
 static int ns_TraceMsgs = 1; /* the messages are traced until the clock runs */
 static DWORD ns_TraceStart;
 
-void netsum_Trace(const char *fmt, ...) {
-  va_list ap;
+/* the trace's last lines, in memory without NETTRACE too (netsum_TraceTail): a ring of NS_TAIL bytes */
+#define NS_TAIL 0x10000
+static char ns_Tail[NS_TAIL];
+static unsigned int ns_TailEnd; /* the bytes written so far; the ring holds the last NS_TAIL of them */
 
+void netsum_Trace(const char *fmt, ...) {
+  char line[512];
+  va_list ap;
+  int n, k;
+
+  if (ns_TraceStart == 0)
+    ns_TraceStart = timeGetTime();
+  n = snprintf(line, sizeof(line), "%8lu ", (unsigned long)(timeGetTime() - ns_TraceStart));
+  va_start(ap, fmt);
+  k = vsnprintf(line + n, sizeof(line) - n - 1, fmt, ap);
+  va_end(ap);
+  n = k < 0 ? n : n + k < (int)sizeof(line) - 1 ? n + k : (int)sizeof(line) - 2;
+  line[n++] = '\n';
+  for (k = 0; k < n; k++)
+    ns_Tail[ns_TailEnd++ % NS_TAIL] = line[k];
   if (ns_TraceFile == 0)
     return;
   fprintf(ns_TraceFile, "%8lu ", (unsigned long)(timeGetTime() - ns_TraceStart));
@@ -1179,6 +1218,22 @@ void netsum_Trace(const char *fmt, ...) {
   va_end(ap);
   fputc('\n', ns_TraceFile);
   fflush(ns_TraceFile);
+}
+
+int netsum_TraceTail(const char *path) {
+  FILE *f = fopen(path, "wb");
+  unsigned int from = ns_TailEnd > NS_TAIL ? ns_TailEnd - NS_TAIL : 0, i;
+
+  if (f == 0)
+    return 0;
+  /* a cut first line is dropped */
+  if (from > 0)
+    while (from < ns_TailEnd && ns_Tail[from++ % NS_TAIL] != '\n')
+      ;
+  for (i = from; i < ns_TailEnd; i++)
+    fputc(ns_Tail[i % NS_TAIL], f);
+  fclose(f);
+  return 1;
 }
 
 void netsum_TraceMsg(const char *dir, const void *msg) {
@@ -1199,6 +1254,11 @@ void netsum_Configure(const char *cmd) {
 
   if (test != 0)
     ns_DesyncTest = atoi(test + strlen("DESYNCTEST="));
+  if (strstr(cmd, "NORING") != 0)
+    ns_NoRing = 1;
+  test = strstr(cmd, "DESYNCSTATE=");
+  if (test != 0)
+    ns_DesyncState = atoi(test + strlen("DESYNCSTATE="));
 
   if (strstr(cmd, "NETTRACE") != 0 && ns_TraceFile == 0) {
     char path[64];
@@ -1217,24 +1277,29 @@ void netsum_Configure(const char *cmd) {
 
 int netsum_On(void) { return ns_Enabled; }
 
-void netsum_Note(const char *text) {
-  if (ns_Log != 0) {
-    fprintf(ns_Log, "# %s\n", text);
-    fflush(ns_Log);
-  }
+void netsum_Note(const char *text) { ns_Note(ns_Log, text); }
+
+void netsum_Cost(void) {
+  if (ns_CostFreq == 0)
+    return;
+  netsum_Trace("netsum: cost over %d minutes: %.1f ms (the hashes%s%s), the ring %u KB", ns_Minutes,
+               ns_CostAll * 1000.0 / ns_CostFreq, ns_DetailLog != 0 ? ", the detail file" : "",
+               ns_Details && !ns_NoRing && !GAME_SOLO() ? ", the ring's detail lines" : "", ns_RingBytes() / 1024);
 }
 
 unsigned long long netsum_Minute(void) {
   NSROW *r;
   int t, i, used;
   unsigned long long total;
+  LARGE_INTEGER a, b;
 
   if (ns_TraceMsgs && ns_TraceFile != 0) {
     netsum_Trace("the clock runs (year %d %02u:%02d): no more message lines", ai_Time_rec.year, ai_Time_rec.hour,
                  ai_Time_rec.min);
     ns_TraceMsgs = 0;
   }
-  if (ns_Enabled && !ns_Opened)
+  QueryPerformanceCounter(&a);
+  if (!ns_Opened)
     ns_Open();
   ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
   ns_CollectCarts();
@@ -1255,23 +1320,32 @@ unsigned long long netsum_Minute(void) {
     for (i = 0; i < ns_Count[t]; i++) {
       r = ns_RowStart();
       used = ns_FillRow(t, i, r);
-      if (ns_DetailLog != 0)
-        ns_WriteDetail(ns_DetailLog, t, i, i, used ? r : 0);
+      if (ns_Details)
+        ns_WriteDetail(t, i, i, used ? r : 0);
       if (used)
         ns_SumRow(t, i, r);
     }
   }
-  if (ns_Log != 0) {
-    ns_WriteSummary(ns_Log, rng_State(), simrng_State());
-    fflush(ns_Log);
-  }
-  if (ns_DetailLog != 0)
-    fflush(ns_DetailLog);
+  ns_WriteSummary(rng_State(), simrng_State());
+  ns_MinuteEnd(ns_Log, ns_DetailLog);
   total = ns_Total();
   if (++ns_Minutes == ns_DesyncTest) {
     netsum_Trace("desync test: this minute's hash is changed (year %d %02u:%02d)", ai_Time_rec.year,
                  ai_Time_rec.hour, ai_Time_rec.min);
     total = ~total;
   }
+  if (ns_Minutes == ns_DesyncState) {
+    netsum_Trace("desync test: the first player record's spyPaid is changed (year %d %02u:%02d)", ai_Time_rec.year,
+                 ai_Time_rec.hour, ai_Time_rec.min);
+    gm_PlayerRecsArr[0].spyPaid++;
+  }
+  QueryPerformanceCounter(&b);
+  ns_CostAll += b.QuadPart - a.QuadPart;
+  if (ns_CostFreq == 0) {
+    QueryPerformanceFrequency(&a);
+    ns_CostFreq = a.QuadPart;
+  }
+  if (ns_Minutes % 600 == 0)
+    netsum_Cost();
   return total;
 }
