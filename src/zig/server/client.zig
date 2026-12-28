@@ -259,6 +259,15 @@ export fn lnk_Read(c: *Client, out: [*]u8, len: c_int) callconv(.c) c_int {
     return @intCast(n);
 }
 
+/// The link's figures for the network overview (include/netstats.h). 1: connected, 0: the connection is lost.
+export fn lnk_Stats(c: *Client, out: *link.Stats) callconv(.c) c_int {
+    sdl.SDL_LockMutex(c.lock);
+    defer sdl.SDL_UnlockMutex(c.lock);
+    const t = Client.now();
+    out.* = c.link.stats(t);
+    return @intFromBool(!c.lost(t));
+}
+
 /// Waits up to ms for bytes to read. Nonzero: they are there, or the connection is lost (the next read tells).
 export fn lnk_Wait(c: *Client, ms: c_uint) callconv(.c) c_int {
     sdl.SDL_LockMutex(c.lock);

@@ -164,6 +164,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "netsum.h" /* the port's checksum log: its command line flags */
 #include "aishared.h" /* the port's AI counts */
 #include "netrec.h" /* the port's record and replay */
+#include "netstats.h" /* the port's network overview */
 #include "rng.h"    /* rng_PresRand */
 #include "testplay.h" /* the port's scripted test player */
 #include "srv.h"      /* the port's server, linked in */
@@ -5592,6 +5593,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   /* the port's NETRECORD / REPLAY= (netrec.h): a replay starts as the recorded copy did, without the network */
   netrec_Configure(cmd);
+  netstats_Configure(cmd);
   if (netrec_Replaying() && !netrec_ReplaySolo()) {
     net = 1;
     autoHost = netrec_ReplayHost();

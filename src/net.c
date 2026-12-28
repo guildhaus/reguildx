@@ -161,6 +161,11 @@ void net_Close(void) {
     NET_Quit();
   }
 }
+int net_LinkStats(LNKSTATS *out) {
+  if (net_Conn_rec.s == INVALID_SOCKET || net_Conn_rec.s == NET_SOLO_SOCKET || netrec_Replaying())
+    return -1;
+  return lnk_Stats(net_Link(), out);
+}
 int net_WaitReadable(unsigned int ms) {
   if (net_Conn_rec.s == INVALID_SOCKET)
     return 1;

@@ -2,7 +2,7 @@
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
 //! [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS]
-//! [--port N] [--join ADDRESS] [--dump-on-stall S] [game arguments...]`
+//! [--port N] [--join ADDRESS] [--dump-on-stall S] [--netstats K] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -53,6 +53,10 @@
 //! that move it, its speed and how even its steps are; and the share of the frames that move the water and a
 //! particle. CAMTEST among them moves every game's camera by itself (a scroll each way and a flight
 //! there and back, on the wall clock) and makes smoke and earth below it at each pause, for that check.
+//!
+//! --netstats K shows player k's network overview from the start (NETSTATS, include/netstats.h), which then writes
+//! its lines to the trace every 10 s; repeatable. The last of them is printed at the end (reportNetstats), and a
+//! game that wrote none fails the run.
 //!
 //! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
 //! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.
@@ -185,6 +189,8 @@ const Options = struct {
     desync_test: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
     drop: [max_players]?u32 = @splat(null),
+    /// --netstats K: player k's NETSTATS (include/netstats.h)
+    netstats: [max_players]bool = @splat(false),
     /// --solo: a single player game (DIRECTSTART) in place of a network game
     solo: bool = false,
     /// --load NAME: the game starts from a save (single player's DIRECTLOAD=, the network host's HOSTLOAD=)
@@ -309,6 +315,11 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             const v = playerNumber(args[i]) orelse return error.BadDrop;
             if (v.k == 0 or v.n == 0) return error.BadDrop;
             o.drop[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--netstats") and has_value) {
+            i += 1;
+            const k = try std.fmt.parseInt(u32, args[i], 10);
+            if (k >= o.netstats.len) return error.BadNetstats;
+            o.netstats[k] = true;
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -490,6 +501,7 @@ fn startGame(
     if (o.fps[k]) |hz| try argv.append(arena, try std.fmt.allocPrint(arena, "FPS={d}", .{hz}));
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
+    if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (k == 0) {
         try argv.append(arena, "NOUPNP");
         if (o.loss_pct > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETLOSS={d}", .{o.loss_pct}));
@@ -765,6 +777,7 @@ fn run(
     const leave_code = try checkDrop(io, arena, dir, server, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     try reportFrames(io, arena, dir, games.items, out);
+    const netstats_code = try reportNetstats(io, arena, dir, games.items, &o, out);
     const draw_code = try reportDrawLogs(io, gpa, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
@@ -774,7 +787,8 @@ fn run(
         try out.print(": the dumps are stall-p<k>.dmp in {s} (`zig build stacks -- <dump>`)\n", .{run_dir});
         return stalled_code;
     }
-    return @max(code, drop_code, desync_code, leave_code, unframed_code, draw_code, region_code, script_code, end_code);
+    const checks = @max(drop_code, desync_code, leave_code, unframed_code, netstats_code, draw_code, region_code);
+    return @max(code, checks, script_code, end_code);
 }
 
 /// the name of a crash's exit code (an NTSTATUS), null for another
@@ -1082,6 +1096,25 @@ const shown_marker = "netrec: the window is shown ";
 /// Each game's frames inside the turns by the ticks they took, its steps and waits (for an own message's answer,
 /// for a turn not yet received): the last count its trace has
 /// (written with the detector's, src/netrec.c nr_ReportFrames); and when its window counted shown
+fn reportNetstats(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const marker = "netstats: ";
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        if (!o.netstats[k]) continue;
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const text = readOptional(io, arena, dir, name) orelse "";
+        const at = std.mem.lastIndexOf(u8, text, marker) orelse {
+            try out.print("netsim: player {d} wrote no network overview\n", .{k});
+            code = 1;
+            continue;
+        };
+        try out.print("netsim: player {d}'s last network overview ({d} in all): {s}\n", .{
+            k, std.mem.count(u8, text, marker), lineAt(text[at + marker.len ..]),
+        });
+    }
+    return code;
+}
+
 fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
     const marker = "netrec: frames by ticks taken: ";
     for (games, 0..) |g, k| {

@@ -197,3 +197,35 @@ its time; his own events stop (docs/events.md). A party whose human host left is
 message; in a scene party the host answers for the leaver's character as for a computer's (cmscene.c
 `cm_HostAnswers`). The leaver's character stays a human. A network save (the round's autosave) waits for the acks of
 the humans still in the game; the day's barriers do not wait for a machine that left.
+
+## The network overview
+
+During a network game the "^" key (left of 1; `DIK_GRAVE`) shows and hides a few lines in the screen's top left
+corner, below the top bar (src/netstats.c, include/netstats.h). All function keys are taken: F1 to F11 are the
+bookmarks, F12 their window. The key does nothing while a text input has the focus, nor in single player. The
+overview starts hidden. Its figures are taken once a second; the recent ones are those of the last 10 s:
+
+```
+Spieler1 (Host): 0 ms, 0 wdh., ok          on the host: every player's link, as the server sees it
+Spieler2: 103 ms, 0 wdh., ok
+Server: 103 ms, 0 wdh., ok                 on the others: this machine's link to the server
+Züge: 1 da, Vorlauf 4                      turns received and not yet run; the lookahead in turns
+Warten (10 s): 3x, 52 ms, längstes 20 ms   waits for a turn of a tick or more
+Senden 52,2 KB/s, Empfang 52,0 KB/s        the datagrams' bytes, heads and repeats included
+Bilder/s: 80                               frames a second
+Sync: ok, geprüft bis 07:17                the desync check (on the others: "Sync: ok"), or "DESYNC seit 07:20"
+```
+
+- A link line has the round trip (link.zig `Rtt`), the backlog's packets sent again in the last 10 s, and its state:
+  "ok", "still 1,2 s" when nothing came from the peer for half a second or more (keepalives come every 100 ms), or
+  "getrennt" when the connection is lost. On the host the rates are those of the other players' links; its own goes
+  over the loopback.
+- The host reads the server in its own process (srv.h `srv_Overview`): the server thread copies every link's figures,
+  the players' names and the latest minute the desync check judged every 250 ms. The others know only their own link,
+  and of the desync check only the verdicts the session sends (`CMSYS_DESYNC`, on a change); no message carries
+  more.
+- It is presentation only: it reads the link, netrec's turn figures (`netrec_TurnStats`) and the server's copy, and
+  sends, hashes and draws from nothing shared.
+- NETSTATS on the command line starts it shown and writes its lines to the trace every 10 s ("netstats: ...", with
+  the times it was drawn and its box), so that a run without a window checks it: `zig build netsim -- --netstats K`
+  (tools/netsim.zig) prints each such player's last line, and fails when it wrote none.

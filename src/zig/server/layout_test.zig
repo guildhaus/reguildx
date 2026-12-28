@@ -3,6 +3,8 @@
 
 const std = @import("std");
 const frame = @import("frame.zig");
+const link = @import("link.zig");
+const shell = @import("shell.zig");
 
 const Msg = frame.Msg;
 
@@ -12,6 +14,25 @@ extern const srv_layout_count: c_uint;
 
 /// The Zig value of each C name of layout_test.c besides the CMMSG_* (which are `frame.Type`'s fields).
 const zig_values = .{
+    .{ "LNKSTATS", @sizeOf(link.Stats) },
+    .{ "LNKSTATS.rttMs", @offsetOf(link.Stats, "rtt_ms") },
+    .{ "LNKSTATS.resent", @offsetOf(link.Stats, "resent") },
+    .{ "LNKSTATS.sentBytes", @offsetOf(link.Stats, "sent_bytes") },
+    .{ "LNKSTATS.receivedBytes", @offsetOf(link.Stats, "received_bytes") },
+    .{ "LNKSTATS.silentMs", @offsetOf(link.Stats, "silent_ms") },
+    .{ "LNKSTATS.window", @offsetOf(link.Stats, "window") },
+    .{ "SRVOVERVIEW", @sizeOf(shell.Overview) },
+    .{ "SRVOVERVIEW.players[1].index", @sizeOf(shell.Overview.Player) },
+    .{ "SRVOVERVIEW.players[0].host", @offsetOf(shell.Overview.Player, "host") },
+    .{ "SRVOVERVIEW.players[0].lost", @offsetOf(shell.Overview.Player, "lost") },
+    .{ "SRVOVERVIEW.players[0].name", @offsetOf(shell.Overview.Player, "name") },
+    .{ "SRVOVERVIEW.players[0].link", @offsetOf(shell.Overview.Player, "link") },
+    .{ "SRVOVERVIEW.judged", @offsetOf(shell.Overview, "judged") },
+    .{ "SRVOVERVIEW.year", @offsetOf(shell.Overview, "year") },
+    .{ "SRVOVERVIEW.hour", @offsetOf(shell.Overview, "hour") },
+    .{ "SRVOVERVIEW.min", @offsetOf(shell.Overview, "min") },
+    .{ "SRVOVERVIEW.apart", @offsetOf(shell.Overview, "apart") },
+    .{ "SRV_PLAYERS", @import("session.zig").conn_count },
     .{ "G17MSG", @sizeOf(Msg) + 2 * @sizeOf(u32) }, // the C record has the queue links after the wire bytes
     .{ "G17MSG.type", @offsetOf(Msg, "type") },
     .{ "G17MSG.size", @offsetOf(Msg, "size") },

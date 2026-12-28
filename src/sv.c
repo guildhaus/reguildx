@@ -18,6 +18,7 @@ struct VFSDIR;
 #include "gv.h"
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netrec.h"        /* the port's fast replay */
+#include "netstats.h"      /* the port's network overview */
 #include "d3.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -7579,6 +7580,7 @@ l2:
         d2_CutsceneActive == 0 && he_ActiveSlot == 0)
       sv_DrawHint();
     sv_DrawStatusText();
+    netstats_Draw();
     sv_DrawPanelPointer();
     d2_FlushQuads(0, 0, 0);
     d8_Device->lpVtbl->SetViewport(d8_Device, &d3d_Viewport);
@@ -7615,6 +7617,7 @@ l2:
     sb_SetMasterVolume((int)((float)ai_SoundOptions.sfxVolume * master));
   }
   sv_UpdateQuickChat();
+  netstats_Frame(); /* the port's network overview (netstats.h) */
   if (ai_GameState != 0) {
     if ((ai_GameFlags & GAME_NETWORK) != 0 && d2_FocusedInput == 0 && dii_Last == DIK_RETURN &&
         (mask & 0x2000) != 0)

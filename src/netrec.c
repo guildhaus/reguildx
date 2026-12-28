@@ -116,6 +116,7 @@ static unsigned int nr_FramesReported;
 static Uint64 nr_DoneAt; /* SDL_GetTicks of the TURN_DONE whose next turn has not run yet, 0 none */
 static int nr_TurnRan;
 static unsigned int nr_TurnWaits, nr_TurnWaitMs, nr_TurnWaitMax;
+static unsigned int nr_TurnWaitPeak; /* the longest since the network overview's last look (netrec_TurnStats) */
 
 /* a frame's sync, or its next turn's (more): then the frame moves to the bucket of the ticks it took in all */
 static void nr_NoteFrame(unsigned int n, unsigned int owed, unsigned int steps, int more) {
@@ -272,6 +273,8 @@ void netrec_Run(const void *msg) {
         nr_TurnWaitMs += ms;
         if (ms > nr_TurnWaitMax)
           nr_TurnWaitMax = ms;
+        if (ms > nr_TurnWaitPeak)
+          nr_TurnWaitPeak = ms;
       }
       nr_DoneAt = 0;
     }
@@ -304,6 +307,20 @@ void netrec_Run(const void *msg) {
     nr_ReportFrames();
     ai_ReportCounts();
   }
+}
+
+void netrec_TurnStats(NRTURNSTATS *out) {
+  const G17MSG *m;
+
+  out->held = 0;
+  for (m = cm_FifoRecv; m != 0; m = m->next)
+    if (nr_TurnEnd(m))
+      out->held++;
+  out->lookahead = nr_Lookahead;
+  out->waits = nr_TurnWaits;
+  out->waitMs = nr_TurnWaitMs;
+  out->peakMs = nr_TurnWaitPeak;
+  nr_TurnWaitPeak = 0;
 }
 
 unsigned int netrec_MinuteUnits(void) {

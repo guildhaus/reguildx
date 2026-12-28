@@ -4,6 +4,7 @@
 #include "cm_types.h" /* G17MSG, CMLOBBYPLAYER */
 #include "ls_types.h" /* NETHDR */
 #include "tb.h"       /* TB_TICK_MS */
+#include "srv.h"      /* SRVOVERVIEW, LNKSTATS */
 
 typedef struct SRVLAYOUT {
   const char *name; /* "G17MSG" (the size), "G17MSG.data" (a field's offset) or "CMMSG_HELLO" (a define) */
@@ -76,5 +77,11 @@ const SRVLAYOUT srv_layout[] = {
     C(CM_SENDER_SERVER), C(CM_UNSEQUENCED), C(CM_BLOCK), C(CM_RX_RECORDS), C(CM_HELLO_MAGIC), C(CM_HELLO_HOST),
     C(CM_HELLO_JOINED), C(CM_HELLO_OTHER_VERSION),
     C(NETHDR_TYPE), C(NETHDR_NEW), C(NETHDR_SAVED), C(NETHDR_SIZE),
+    SIZE(LNKSTATS), FIELD(LNKSTATS, rttMs), FIELD(LNKSTATS, resent), FIELD(LNKSTATS, sentBytes),
+    FIELD(LNKSTATS, receivedBytes), FIELD(LNKSTATS, silentMs), FIELD(LNKSTATS, window),
+    SIZE(SRVOVERVIEW), FIELD(SRVOVERVIEW, players[1].index), FIELD(SRVOVERVIEW, players[0].host),
+    FIELD(SRVOVERVIEW, players[0].lost), FIELD(SRVOVERVIEW, players[0].name), FIELD(SRVOVERVIEW, players[0].link),
+    FIELD(SRVOVERVIEW, judged), FIELD(SRVOVERVIEW, year), FIELD(SRVOVERVIEW, hour), FIELD(SRVOVERVIEW, min),
+    FIELD(SRVOVERVIEW, apart), C(SRV_PLAYERS),
 };
 const unsigned int srv_layout_count = sizeof(srv_layout) / sizeof(srv_layout[0]);

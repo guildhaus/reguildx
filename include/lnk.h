@@ -16,6 +16,15 @@ int lnk_Write(LNK *l, const void *bytes, int len);
 int lnk_Read(LNK *l, void *out, int len);
 /* waits up to ms for bytes to read; nonzero: there are, or the connection is lost */
 int lnk_Wait(LNK *l, unsigned int ms);
+/* link.zig Stats, the network overview's figures of a link (netstats.h): the counts since the connection began
+   wrap at 2^32 */
+typedef struct LNKSTATS {
+  unsigned int rttMs, resent, sentBytes, receivedBytes;
+  unsigned int silentMs; /* since the peer's last packet */
+  unsigned int window;   /* the congestion window in packets */
+} LNKSTATS;
+/* the link's figures into out; 1: connected, 0: the connection is lost */
+int lnk_Stats(LNK *l, LNKSTATS *out);
 /* the game record of the server at host:port, a join by address, which hears no LAN announcement: asks until the
    server answers or timeout_ms passed; the record's byte count in out (at most size), 0 when none came */
 int lnk_Query(const char *host, int port, int timeout_ms, void *out, int size);

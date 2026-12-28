@@ -220,6 +220,18 @@ pub const Count = struct {
     received_bytes: u64 = 0,
 };
 
+/// A link as the network overview shows it (include/lnk.h LNKSTATS, include/netstats.h). The counts wrap at 2^32:
+/// the overview reads their differences.
+pub const Stats = extern struct {
+    rtt_ms: u32,
+    resent: u32,
+    sent_bytes: u32,
+    received_bytes: u32,
+    /// since the peer's last packet: above keepalive_ms the path is stalling
+    silent_ms: u32,
+    window: u32,
+};
+
 /// One side of a connection.
 pub const Link = struct {
     nonce: u32,
@@ -297,6 +309,17 @@ pub const Link = struct {
 
     pub fn timedOut(l: *const Link, now: u64) bool {
         return now -| l.heard_ms >= timeout_ms;
+    }
+
+    pub fn stats(l: *const Link, now: u64) Stats {
+        return .{
+            .rtt_ms = l.rtt.estimate(),
+            .resent = @truncate(l.count.resent),
+            .sent_bytes = @truncate(l.count.sent_bytes),
+            .received_bytes = @truncate(l.count.received_bytes),
+            .silent_ms = @intCast(@min(now -| l.heard_ms, std.math.maxInt(u32))),
+            .window = l.cwnd,
+        };
     }
 
     /// The peer's packet of this connection (its nonce the link's), with its data.

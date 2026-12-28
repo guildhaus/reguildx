@@ -76,6 +76,7 @@ extern GAPDATA full_data_602568[];
 #include "netsum.h" /* the port's checksum log */
 #include "aishared.h" /* the port's shared region */
 #include "netrec.h" /* the port's record and replay */
+#include "netstats.h" /* the port's network overview */
 #include "pcmd.h"    /* the port's player commands as inputs */
 #include "testplay.h" /* the port's scripted test player */
 #include "simrng.h" /* the port's simulation generator */
@@ -3876,6 +3877,7 @@ static void cm_DesyncArrived(const int *arg) {
     sprintf(line, "The games agree again at %02d:%02d (year %d).", arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN],
             arg[CMSYS_HASH_YEAR]);
   netsum_Trace("desync: shown: %s", line);
+  netstats_Desync(arg[CMSYS_DESYNC_APART], arg[CMSYS_HASH_YEAR], arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN]);
   netsum_Note(line);
   for (p = strstr(cm_ChatLogList, "$A"); p != 0; p = strstr(p + 2, "$A"))
     n++;

@@ -223,6 +223,13 @@ void netrec_FramePoll(int on);
 int netrec_Held(const void *m);
 /* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget */
 void netrec_Run(const void *m);
+/* the network overview's look at the turns (netstats.h): those received and not yet run, the lookahead in turns, the
+   waits for a turn of a tick or more so far and their ms, and the longest since the last look */
+typedef struct {
+  int held, lookahead;
+  unsigned int waits, waitMs, peakMs;
+} NRTURNSTATS;
+void netrec_TurnStats(NRTURNSTATS *out);
 /* single player's place in the running minute, in its session's clock units (session.zig Solo; a minute is 60 game
    seconds times SV_CLOCK_TICKS, a tick adds sv_ClockSeconds): from the last turn of a minute, which tells its units
    (CMSYS_TURN_UNITS), and the ticks taken of it; a minute's worth when its ticks are used up and its CMMSG_TIME is due.

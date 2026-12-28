@@ -253,6 +253,36 @@ const Delayed = struct {
 
 pub const Error = error{ListenFailed} || Allocator.Error;
 
+/// The host's network overview (include/srv.h SRVOVERVIEW, include/netstats.h): what the server knows of every
+/// game's link and of the desync check, which the host's game shows. Presentation only: nothing of it goes back into
+/// the session.
+pub const Overview = extern struct {
+    players: [session.conn_count]Player = @splat(.{}),
+    /// the latest minute whose hashes the session judged (judged 1), and whether they differ from apart_since on
+    judged: i32 = 0,
+    year: i32 = 0,
+    hour: i32 = 0,
+    min: i32 = 0,
+    apart: i32 = 0,
+
+    pub const Player = extern struct {
+        /// the game's player index (session.zig Conn.index), -1: no player's slot
+        index: i32 = -1,
+        host: i32 = 0,
+        /// its connection is lost or closed
+        lost: i32 = 0,
+        name: [16]u8 = @splat(0),
+        link: link.Stats = std.mem.zeroes(link.Stats),
+    };
+};
+
+/// The server thread's copy of the overview every overview_ms, which the game's thread reads (srv_c.zig srv_Overview)
+pub const SharedOverview = struct {
+    lock: *sdl.SDL_Mutex,
+    data: Overview = .{},
+};
+const overview_ms = 250;
+
 pub const Shell = struct {
     gpa: Allocator,
     core: Session,
@@ -277,6 +307,8 @@ pub const Shell = struct {
     /// the core's phase at the last iteration: each change traces the links' counts, so that the trace shows what
     /// the upload and the fan-out cost on the network and how long they took
     phase: session.Phase = .lobby,
+    overview: ?*SharedOverview = null,
+    overview_at: u64 = 0,
 
     /// The C server's srv_Start / srv_Open: the socket on the game's port (decision 4: NETHDR.port), the core, the
     /// announcements' socket. The socket is opened here, on the game's thread, so that srv_Start fails when it
@@ -399,7 +431,34 @@ pub const Shell = struct {
             s.traceCounts(now);
         }
         s.sendAll(now);
+        s.publish(now);
         return s.core.out.stop;
+    }
+
+    fn publish(s: *Shell, now: u64) void {
+        const shared = s.overview orelse return;
+        if (now -| s.overview_at < overview_ms) return;
+        s.overview_at = now;
+        var o: Overview = .{};
+        for (s.core.conns[0..session.conn_count], s.conns[0..session.conn_count], &o.players) |*g, *c, *p| {
+            if (!g.flags.used) continue;
+            const index = g.index orelse continue;
+            p.index = index;
+            p.host = @intFromBool(g.flags.host);
+            p.lost = @intFromBool(c.peer == null or c.lost);
+            p.name = g.player.first_name;
+            if (c.peer != null) p.link = c.link.stats(now);
+        }
+        if (s.core.hashes.judged) |t| {
+            o.judged = 1;
+            o.year = t.year;
+            o.hour = t.hour;
+            o.min = t.min;
+            o.apart = @intFromBool(s.core.hashes.apart_since != null);
+        }
+        sdl.SDL_LockMutex(shared.lock);
+        shared.data = o;
+        sdl.SDL_UnlockMutex(shared.lock);
     }
 
     /// The datagrams that came (and those netsim's network releases now) to their links, then every link's packets.

@@ -35,6 +35,8 @@ const gpa = std.heap.page_allocator;
 var running: ?*sdl.SDL_Thread = null;
 /// srv_Stop's word to the running server (shell.zig Waiter)
 var quit: std.atomic.Value(bool) = .init(false);
+/// the running server's network overview (shell.zig Overview); its lock lives from srv_Start to srv_Stop
+var overview: ?shell.SharedOverview = null;
 
 /// include/ver.h: the host's build and game data, which a joining game's must equal
 extern fn ver_Get(build: *u64, data: *u64) callconv(.c) void;
@@ -57,8 +59,13 @@ export fn srv_Start(hdr: *const frame.NetHdr, forward: c_int, lookahead_ms: c_in
         sdl.NET_Quit();
         return 0;
     };
+    if (sdl.SDL_CreateMutex()) |lock| {
+        overview = .{ .lock = lock };
+        server.overview = &overview.?;
+    }
     running = sdl.SDL_CreateThreadRuntime(serverThread, "server", server, null, null) orelse {
         server.deinit();
+        dropOverview();
         sdl.NET_Quit();
         return 0;
     };
@@ -72,10 +79,27 @@ export fn srv_Stop() callconv(.c) void {
     running = null;
     quit.store(true, .release);
     sdl.SDL_WaitThread(thread, null);
+    dropOverview();
     upnp.stop();
     logPortMap();
     upnp.release();
     sdl.NET_Quit();
+}
+
+fn dropOverview() void {
+    if (overview) |o| sdl.SDL_DestroyMutex(o.lock);
+    overview = null;
+}
+
+/// The host's network overview into out (include/netstats.h). 1: a server runs in this process, 0: none (out
+/// unchanged).
+export fn srv_Overview(out: *shell.Overview) callconv(.c) c_int {
+    if (overview == null) return 0;
+    const o = &overview.?;
+    sdl.SDL_LockMutex(o.lock);
+    defer sdl.SDL_UnlockMutex(o.lock);
+    out.* = o.data;
+    return 1;
 }
 
 /// include/srv.h SRVPORTMAP

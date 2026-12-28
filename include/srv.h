@@ -5,6 +5,8 @@
 #ifndef SRV_H
 #define SRV_H
 
+#include "lnk.h" /* LNKSTATS */
+
 struct NETHDR;
 
 /* starts the server for the network game record hdr on its port, the listener open when it returns (a server still
@@ -41,6 +43,22 @@ typedef struct SRVPORTMAP {
 /* the forwarding's status into out; returns a count that changes with it. Writes the forwarding's log lines into the
    network trace and the error log */
 unsigned int srv_PortMap(SRVPORTMAP *out);
+
+/* shell.zig Overview: the host's network overview (netstats.h), what the server in its process knows of every
+   player's link and of the desync check, copied by the server's thread every 250 ms */
+#define SRV_PLAYERS 8
+typedef struct SRVOVERVIEW {
+  struct {
+    int index; /* the game's player index, -1: no player's slot */
+    int host, lost;
+    char name[16]; /* the lobby's first name, without its 0 when it fills the 16 */
+    LNKSTATS link; /* the server's end of the player's link */
+  } players[SRV_PLAYERS];
+  /* the latest minute whose hashes the server judged (judged 1), and whether they differed since an earlier one */
+  int judged, year, hour, min, apart;
+} SRVOVERVIEW;
+/* the overview into out; 1: a server runs in this process, 0: none (out unchanged) */
+int srv_Overview(SRVOVERVIEW *out);
 
 /* The port's single player on the session core (src/zig/server/solo.zig, docs/network.md, the in-process
    transport): a session of its own in the game's process and thread, which net.c talks to as to a server, minus the

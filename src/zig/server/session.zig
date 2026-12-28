@@ -338,6 +338,8 @@ const Hashes = struct {
     apart_since: ?Time = null,
     /// the minutes judged apart since apart_since
     apart_minutes: u32 = 0,
+    /// the latest minute judged, apart or not (the host's network overview, shell.zig Overview)
+    judged: ?Time = null,
 
     /// more minutes waiting means a game sends no hashes: the oldest is given up
     const max_pending = 8;
@@ -1440,6 +1442,7 @@ pub const Session = struct {
             } else first = v;
         } else true;
         const h = &s.hashes;
+        h.judged = e.when;
         if (agree) {
             const since = h.apart_since orelse return;
             try s.trace("desync: {f} the hashes agree again, after {d} minute(s) apart from {f}", .{
