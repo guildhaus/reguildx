@@ -619,7 +619,9 @@ void he_RunDomizilEvent(AIJOB *e) {
       he_Notice(e->partner1, -1, text, 1, 0x5fb, "_NACHRICHTEN_DOMIZIL_11");
     }
     if (c2 != 0) {
-      txt_Format(text, TXT_MN_SCHLEICHENDE_LAEHMUNG_EVENT_TAETER_ENDE, c->id);
+      /* fixes the original's crash (0x56f12a reads the victim's id through c, 0 once he is gone): a gone victim is
+         named as nobody */
+      txt_Format(text, TXT_MN_SCHLEICHENDE_LAEHMUNG_EVENT_TAETER_ENDE, c != 0 ? (int)c->id : AI_NO_CHAR);
       he_Notice(e->partner2, -1, text, 1, 0x5fa, 0);
     }
   }
