@@ -241,3 +241,19 @@ year 1 16:10 CAROUSAL 32.0 500 expect issued
 year 1 16:12 CAROUSAL 41.0 500 expect skipped
 year 2 14:10 HEAL 41.0 0 expect issued
 year 2 14:12 HEAL 41.0 9 expect skipped
+# The gypsy's curses, the secret room's deeds and the used goods' events (docs/events.md): the creeping paralysis
+# 0x9b from the player's secret room, whose agent does it within hours and whose end both hear two days later; a
+# second deed while it runs ends at once. The slowdown 0x9f on another player, the next morning the gypsy's fee of up
+# to 7 action points, so after the POINTS of year 1 (the fee of a curse in year 0 took the points the PROFESSION of
+# year 1 needs); the curse 0x9e late, so that its takings come after the run's end; there is no other player 9. The
+# forged evidence once the paralysis' agent is home. The used goods: the points and the people sent home, a skill
+# malus of a day; there is no used good's event 117.
+year 0 06:58 SECRETROOM 4 0 expect issued
+year 0 06:59 SECRETROOM 1 0 expect issued
+year 1 11:10 CURSE 0 5 expect issued
+year 1 11:12 CURSE 9 5 expect skipped
+year 1 16:20 USE 119 1 expect issued
+year 1 16:22 USE 130 0 expect issued
+year 1 16:24 USE 117 0 expect skipped
+year 2 10:00 SECRETROOM 2 1 expect issued
+year 2 16:50 CURSE 1 4 expect issued

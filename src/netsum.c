@@ -880,6 +880,7 @@ static const struct {
     {HE_OBJEKT_BAUEN, offsetof(AIJOB, researchAlwin)}, /* the loader's record (ls_ReadEventTables) */
     {HE_ERNTEN, offsetof(AIJOB, harvestScript)},       /* the cutscene where this machine shows the building */
     {HE_TREFFEN_SZENE, offsetof(AIJOB, meetSceneObj)}, /* the meeting's fog script */
+    {HE_EFFEKT, offsetof(AIJOB, effectObj)},           /* the effect's emitter */
 };
 
 /* a row of the errand table: an AI's errand */

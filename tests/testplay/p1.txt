@@ -198,3 +198,13 @@ year 2 16:58 SABOTAGE 50.0 expect skipped
 # first gypsy camp's show with two of its people, its owner the second where it has one worker.
 year 1 16:04 TRIAL 0 expect issued
 year 1 16:06 SHOW 2 expect issued
+# The gypsy's curses, the secret room's deeds and the used goods' events (docs/events.md): a rumour, and late the
+# skills swapped, both after the year 2 insults, as the gypsy's fee the next morning takes action points; the
+# poisoning, and once its agent is home the spy hunt; the smoke, a petty loss over hours and the event good.
+year 2 09:30 CURSE 1 1 expect issued
+year 1 16:20 SECRETROOM 1 0 expect issued
+year 1 16:24 USE 118 1 expect issued
+year 1 16:26 USE 163 0 expect issued
+year 1 16:28 USE 164 0 expect issued
+year 2 16:40 SECRETROOM 3 0 expect issued
+year 2 16:50 CURSE 0 3 expect issued

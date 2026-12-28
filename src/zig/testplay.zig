@@ -280,6 +280,22 @@
 //!                                  people, its owner last, as its owner's begging window sends them: they perform in
 //!                                  town for coins
 //!
+//! The gypsy's curses, the secret room's deeds and the used goods' events (docs/events.md) go out as their windows or
+//! a computer's use send them, from the issuing machine:
+//!
+//!   CURSE <k> <approach>           the gypsy's curse 0x9d on the k-th other player character (as INSULT's): 0 a
+//!                                  disease, 1 a rumour, 2 a worker quits, 3 his skills swapped, 4 the curse 0x9e
+//!                                  that takes his money twice, 5 a day of slower workshops 0x9f; the next morning
+//!                                  the player pays the gypsy's fee, or without the money is struck himself
+//!   SECRETROOM <way> <k>           the secret room 0x99 of the player's residence against the k-th other player
+//!                                  character, its agent walking to his residence: 1 the poisoning, 2 the forged
+//!                                  evidence, 3 the spy hunt, 4 the creeping paralysis 0x9b, whose end both hear two
+//!                                  days later; one while the player's runs ends at once
+//!   USE <kind> <k>                 the event of a used Domizil good by its kind: 118 the smoke 0x76 on the k-th
+//!                                  other player character's residence, 119 its points 0x76 and its people sent home
+//!                                  0x77, 130 the skill malus 0x82 of a day on him, 163 the petty loss 0xa3 of him,
+//!                                  164 the event good 0xa4 of the player
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -436,6 +452,9 @@ pub const commands = [_]Command{
     .{ .name = "CAROUSAL", .sig = "av", .player = false },
     .{ .name = "HEAL", .sig = "bv", .player = false },
     .{ .name = "SHOW", .sig = "v", .player = false },
+    .{ .name = "CURSE", .sig = "vv", .player = false },
+    .{ .name = "SECRETROOM", .sig = "vv", .player = false },
+    .{ .name = "USE", .sig = "vv", .player = false },
 };
 
 pub const max_steps = 256;

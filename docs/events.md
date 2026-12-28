@@ -103,6 +103,13 @@ released; the suitor hears the answer where he is a human or the partner another
 told him, and the trial's party has the suitor's home's human for its host. A healing and a gypsy camp's show are
 errands: their characters leave them as an errand's workers do.
 
+**The gypsy's curses, the secret room's deeds and the used goods' events** (the gypsy's approach 0x9d, its curse
+0x9e and slowdown 0x9f; the secret room's paralysis, poisoning, forged evidence and spy hunt 0x99 and the domicile
+0x9b; the used goods' effect 0x76, sending home 0x77 and skill bonus 0x82; the petty loss 0xa3 and the event good
+0xa4) are made by the message a window or a computer's home sends, and their rounds, payments and news run in place.
+The secret room's agent is spawned in the alloc and kept by its netId. The effect's emitter is each machine's
+display: the record ends by its time, and its emitter then lets its particles die out on its own.
+
 ## The questions
 
 A question is a shared kind whose record asks its character, a human, in a window of the event bar:

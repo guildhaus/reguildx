@@ -5971,10 +5971,40 @@ D3PARTSYS *he_CreatePointsEffect(AIBLD *o) {
   return d3t_CreateEmitter(bld->object, "punkte_nm_2", 1, *color, &v.v, 0x12c,
                            1, 50.0f, 1.0f, 2.0f, 0.5f, 0.5f);
 }
+/* the port's: the callback of an effect's emitter whose event has ended (he_RunEffectEvent): it spawns no more, and
+   once its particles have run out (flag 2) it returns 0, so that the drawing deletes it (par_Draw, par_StepAll) */
+static char he_EffectRunOutCB(D3PARTSYS *ps, unsigned long time) {
+  d3t_EmitterCB(ps, time);
+  return (ps->flags & 2) == 0;
+}
+
+/* the port's: this machine's emitter of the effect event e on its building (he_RunEffectEvent's stage 0), each
+   machine's display; none where the building has no scene object */
+static void he_ShowEffect(AIJOB *e) {
+  AIBLD *bld;
+  int scene;
+
+  gm_FindById(&bld, 0, 0, e->effectBld);
+  if (bld == 0 || bld->object == 0)
+    return;
+  scene = d3_CurrentScene;
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+  if (e->effectGood == ob_KROETENSCHLEIM)
+    e->effectObj = he_CreateSmokeEffect(bld);
+  else if (e->effectGood == ob_UNKENDUNK)
+    e->effectObj = he_CreatePointsEffect(bld);
+  d3if_SelectScene(scene, 1);
+}
+
 /* 0x54fce0, the run handler of the effect event 0x76: stage 0 creates the emitter on the building's scene object
    (he_CreateSmokeEffect for the Domizil good 0x177, he_CreatePointsEffect for 0x178, in scene 0) and goes on to 1
    (no emitter: -1); stage 1 waits for the end time effectEnd, then stops the emitter's spawning and goes to 2; stage
-   2 waits until the emitter has run out (flag 2) and ends; freed (-1 / -2) it deletes a valid emitter */
+   2 waits until the emitter has run out (flag 2) and ends; freed (-1 / -2) it deletes a valid emitter.
+   The port's: a shared kind, run in the events' region on every machine. The emitter (effectObj) is each machine's
+   display: its particles spawn per drawn frame, so its run-out came at another time on each machine and not at all
+   where the town was not drawn. The stages go by the game's time alone: a good without an effect ends at stage 0, a
+   machine without the emitter makes it again during stage 1, and stage 2 lasts one pass. The stopped emitter runs
+   out on its own (he_EffectRunOutCB) as it did while the original's stage 2 waited, so it shows as it did */
 
 void he_RunEffectEvent(AIJOB *e) {
   AIBLD *bld;
@@ -5987,28 +6017,28 @@ void he_RunEffectEvent(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    scene = d3_CurrentScene;
-    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    if (e->effectGood == ob_KROETENSCHLEIM)
-      e->effectObj = he_CreateSmokeEffect(bld);
-    else if (e->effectGood == ob_UNKENDUNK)
-      e->effectObj = he_CreatePointsEffect(bld);
-    d3if_SelectScene(scene, 1);
-    e->stage = e->effectObj != 0 ? 1 : -1;
+    if (e->effectGood != ob_KROETENSCHLEIM && e->effectGood != ob_UNKENDUNK) {
+      e->stage = -1;
+      return;
+    }
+    he_ShowEffect(e);
+    e->stage = 1;
     return;
   case 1:
     if (gm_CompareTime(&ai_Time_rec, &e->effectEnd) == 1) {
-      if (e->effectObj != 0 && mem_IsValid(e->effectObj) != 0)
+      if (e->effectObj != 0 && mem_IsValid(e->effectObj) != 0) {
         e->effectObj->spawnCount = 0;
+        e->effectObj->callback = he_EffectRunOutCB;
+      }
+      e->effectObj = 0;
       e->stage = 2;
       return;
     }
     if (e->effectObj == 0)
-      e->stage = 0;
+      he_ShowEffect(e);
     return;
   case 2:
-    if (e->effectObj == 0 || (e->effectObj->flags & 2) != 0)
-      e->stage = -1;
+    e->stage = -1;
     return;
   case -2:
   case -1:
@@ -6025,7 +6055,8 @@ void he_RunEffectEvent(AIJOB *e) {
 }
 /* 0x54fe80, the init of the send-home event 0x77 (its run handler he_RunSendHomeEvent): the due clock is now and
    homeUntil (+0xb0) is now + the minutes of the Domizil record 0x178; without that record (or without minutes) the
-   event is freed */
+   event is freed. The port's: a shared kind, made on every machine, where the original's was its user's machine's
+   alone */
 
 void he_StartSendHomeEvent(AIJOB *e) {
   G9DOMIZIL *goods;
@@ -6042,7 +6073,8 @@ void he_StartSendHomeEvent(AIJOB *e) {
 /* 0x54ff20, the run handler of the send-home event 0x77 (its init 0x54fe80): every 30 minutes until homeUntil, each
    living character standing in the building bldId and sent there (model->bldId) who has a home goes home with a
    chance of one half: its action is cleared (messages 0x47 / 0x4d) and it walks to its home object ("Unkendunk");
-   a missing building or a freed event (-1 / -2) frees it */
+   a missing building or a freed event (-1 / -2) frees it. The port's: a shared kind, run in the events' region on
+   every machine: its draws from the events' stream, its sends in place */
 
 void he_RunSendHomeEvent(AIJOB *e) {
   AIBLD *bld;
@@ -7216,20 +7248,20 @@ void he_RunConversion(AIJOB *e) {
 }
 /* 0x5527c0, the stage-0 start handler of the skill-bonus event 0x82 (its run handler 0x552820; AIJOB.skillBonus*
    hold the bonus words): unless its option 4 says it is not started yet, the due clock is now + the
-   bonus's duration (AIJOB.skillBonusHours) and the event is posted at once (its cm slot kept in exSlot) */
+   bonus's duration (AIJOB.skillBonusHours) and the event is posted at once (its cm slot kept in exSlot). The port's:
+   a shared kind, its alloc in the events' region on every machine, its post in place */
 
 void he_StartSkillBonus(AIJOB *e) {
   AIJOB *b = e;
 
-  if ((e->opts & 4) == 0) {
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, b->skillBonusHours, 0, 0);
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, b->skillBonusHours, 0, 0);
+  cm_SendExSetHE(0, e);
 }
 /* 0x552820, the run handler of the skill-bonus event 0x82 (its start handler he_StartSkillBonus): the states -1 / -2
    free the record; else, unless its option 4 says it is not started yet, the bonus is over: the due clock is set to
-   now and the event is ended with the cm slot handle -1 (the next call frees it) */
+   now and the event is ended with the cm slot handle -1 (the next call frees it). The port's: a shared kind, run in
+   the events' region on every machine, its post in place */
 
 void he_RunSkillBonus(AIJOB *e) {
   int st = e->stage;
@@ -7238,10 +7270,8 @@ void he_RunSkillBonus(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   e->end = ai_Time_rec;
-  e->exSlot = cm_SendExSetHE(-1, e);
+  cm_SendExSetHE(-1, e);
 }
 /* 0x552880, the start handler of the applicants event 0x86 (its run handler he_RunApplicants): unless its option 4
    says it is not started yet, the due clock is now at 17:00, moved a day on when it was already past 17:00; the

@@ -110,11 +110,10 @@ By the drawn time, in every frame:
 - **The sun rays** (d3_tools.c `d3t_UpdateSunRays`): the fade in and out, and the turn towards the sun, 0.0002
   rad a drawn tick (the original's per frame turned the faster the more frames).
 - **Particles** (d3_par.c): each system's callback runs in every drawn frame and moves its particles by
-  `d3_Time`, a tick at a time; their lifetimes and the system's end follow `d3_Time`, and an event reads that end
-  (he_person.c, the effect event 0x76). A frame draws a
-  particle back from its tick place by `1 - alpha` of its last step's move per tick (`par_Drawn`, from `drawFrom`). A
-  particle born in the step (dead before it), a move longer than 50 units or more than `TB_FRAME_TICKS` ticks, and
-  the blood's two systems (`d3t_BloodCB`, `ocmd_ParticleCB`), which move their particles at every call, are drawn at
+  `d3_Time`, a tick at a time; their lifetimes and the system's end follow `d3_Time`. A frame draws a particle back
+  from its tick place by `1 - alpha` of its last step's move per tick (`par_Drawn`, from `drawFrom`). A particle born
+  in the step (dead before it), a move longer than 50 units or more than `TB_FRAME_TICKS` ticks, and the blood's two
+  systems (`d3t_BloodCB`, `ocmd_ParticleCB`), which move their particles at every call, are drawn at
   their place. A system's own transform is its tick's.
 
 On the ticks:

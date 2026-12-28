@@ -1645,6 +1645,128 @@ static void tp_Show(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
+/* CURSE: the gypsy's curse window's OK (contacts2.c ai_CurseWindow) on the k-th other player character with the
+   approach (0 a disease, 1 a rumour, 2 a worker quits, 3 the skills swapped, 4 the curse 0x9e, 5 the slowdown 0x9f):
+   the player is marked, pays as at another's camp, and the approach 0x9d follows, from this machine */
+static void tp_Curse(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  int v = st->args[1];
+  AIMSG msg;
+
+  if (c == 0)
+    return;
+  cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CURSE_USED, 0);
+  cm_SendMoveGoodsUnchecked(-1, me->netId, ai_OwnPlayer, (v > 1 ? v : 1) * 32000);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ZIGEUNER_BESUCH;
+  msg.fromId = -1;
+  msg.flags = 2;
+  msg.arg[0] = v;
+  msg.arg[1] = c->netId;
+  msg.to = me->netId;
+  tp_SendDeed(line, &msg, c);
+}
+
+/* SECRETROOM: the secret room's cabinet window (cabinet.c) of the player's residence against the k-th other player
+   character by the way (1 the poisoning, 2 the forged evidence, 3 the spy hunt, 4 the creeping paralysis 0x9b) at
+   its first step: the secret room 0x99, from this machine. Its agent walks to the victim's residence; the spy hunt
+   searches the spies on the player from there */
+static void tp_SecretRoom(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[1], line);
+  AIBLD *home = me->bld2;
+  AIBLD *at;
+  AIMSG msg;
+
+  if (c == 0)
+    return;
+  at = c->bld2 != 0 ? c->bld2 : c->bld;
+  if (home == 0 || at == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no residence of the player or the victim", line);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GEHEIMRAUM;
+  msg.flags = 2;
+  msg.to = me->netId;
+  msg.fromId = home->id;
+  msg.arg[0] = at->id;
+  msg.arg[1] = home->id;
+  msg.arg[2] = st->args[0] == 3 ? -1 : (int)c->netId;
+  msg.arg[3] = -1;
+  msg.arg[4] = st->args[0];
+  msg.arg[5] = 0;
+  tp_SendDeed(line, &msg, c);
+}
+
+/* USE: the event a used Domizil good's callback sends (usegood.c, the computer's path) by its kind: 118 the toad slime
+   0x177's smoke 0x76 on the k-th other player character's residence, 119 the 0x178's points 0x76 and its people sent
+   home 0x77 there, 130 the strong beer 0x17b's skill malus 0x82 on him, 163 the petty loss 0xa3 of him, 164 the event
+   good 0xa4 of the player; from this machine */
+static void tp_Use(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[1], line);
+  AIBLD *at;
+  AIMSG msg;
+
+  if (c == 0)
+    return;
+  at = c->bld2 != 0 ? c->bld2 : c->bld;
+  memset(&msg, 0, sizeof(msg));
+  msg.fromId = -1;
+  msg.time = ai_Time_rec;
+  switch (st->args[0]) {
+  case HE_EFFEKT:
+  case HE_HEIMSCHICKEN:
+    if (at == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building of the other player %d", line, st->args[1]);
+      return;
+    }
+    msg.type = HE_EFFEKT;
+    msg.to = me->netId;
+    msg.flags = 10;
+    msg.effect.target = at->id;
+    msg.effect.good = st->args[0] == HE_EFFEKT ? ob_KROETENSCHLEIM : ob_UNKENDUNK;
+    tp_SendDeed(line, &msg, c);
+    if (st->args[0] == HE_EFFEKT)
+      return;
+    memset(&msg, 0, sizeof(msg));
+    msg.type = HE_HEIMSCHICKEN;
+    msg.to = me->netId;
+    msg.fromId = -1;
+    msg.time = ai_Time_rec;
+    msg.flags = 1;
+    msg.effect.target = at->id;
+    cm_SendLongMessage(&msg);
+    return;
+  case HE_TALENT_BONUS:
+    msg.type = HE_TALENT_BONUS;
+    msg.to = c->netId;
+    msg.flags = 2;
+    msg.skillBonus.skill1 = 3;
+    msg.skillBonus.bonus1 = -1.0f / 6.0f;
+    msg.skillBonus.skill2 = 2;
+    msg.skillBonus.bonus2 = -1.0f / 6.0f;
+    msg.skillBonus.hours = 24;
+    tp_SendDeed(line, &msg, c);
+    return;
+  case HE_KLEINER_VERLUST:
+    msg.type = HE_KLEINER_VERLUST;
+    msg.to = c->netId;
+    msg.flags = 1;
+    tp_SendDeed(line, &msg, c);
+    return;
+  case HE_EREIGNIS_WARE:
+    msg.type = HE_EREIGNIS_WARE;
+    msg.to = me->netId;
+    msg.flags = 1;
+    tp_SendDeed(line, &msg, me);
+    return;
+  }
+  netsum_Trace("testplayer: skipped \"%s\": no used good's event %d", line, st->args[0]);
+}
+
 /* PROTECT: the protection money 0x62 the first robbers' camp (gt_RAEUBERLAGER) no human owns demands of the
    player's building b, with one of its free people as collector, the message ai.c ai_CalcMeisterRaeuber sends; the
    victim's question 0x63 follows from the collector's arrival */
@@ -2198,6 +2320,15 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_SHOW:
     tp_Show(st, line);
+    return;
+  case TP_CURSE:
+    tp_Curse(st, line);
+    return;
+  case TP_SECRETROOM:
+    tp_SecretRoom(st, line);
+    return;
+  case TP_USE:
+    tp_Use(st, line);
     return;
   case TP_OFFER:
     tp_Offer(st, line);

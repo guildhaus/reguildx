@@ -419,7 +419,9 @@ int he_RegisterEventTypes9d(void) {
 /* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (AIJOB.opts & 4); both clocks AIJOB.start /
    AIJOB.end = now; the gypsy figure AIJOB.gypsyFigure (gm_FindChar): without one the event is scheduled with -1; else gv_Accuse
    (0x1c, 1, the player's netId AIJOB.netId, the figure's netId, the id of the figure's building AIBLD.bld2 ? its id : -1) and
-   the handler scheduled with 0 */
+   the handler scheduled with 0.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its accusation and post in place */
 
 void he_AllocGypsyApproach(AIJOB *e) {
   AIJOB *g = e;
@@ -428,19 +430,17 @@ void he_AllocGypsyApproach(AIJOB *e) {
   int x;
 
   e->stage = 0;
-  if (e->opts & 4)
-    return;
   e->start = ai_Time_rec;
   e->end = ai_Time_rec;
   per = gm_FindChar(g->gypsyFigure);
   if (per == 0) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   b = per->bld2;
   x = b != 0 ? b->id : -1;
   gv_Accuse(0x1c, 1, e->netId, per->netId, x);
-  e->exSlot = cm_SendExSetHE(0, e);
+  cm_SendExSetHE(0, e);
 }
 
 void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,
@@ -451,7 +451,9 @@ void he_GypsyFee(AICHAR *pl, int a); /* 0x573e30 */
    (0x4c3ae0); then exSlot = -1, the due clock AIJOB.end = now, the figure AIJOB.gypsyFigure (0x505df0) and the player record
    ai_Chars[e->chr] (0x770b80) must exist (else scheduled with -1): stage 0 calls he_GypsyApproach (player, figure, the
    approach) and retries in 24 hours with the hour 6 and the minute 15 * random (4) + 5; stage 1 calls he_GypsyFee (player,
-   the approach) and schedules -1 */
+   the approach) and schedules -1.
+   The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
+   and posts in place, its news notices */
 void he_RunGypsyApproach(AIJOB *e) {
   AIJOB *g = e;
   AICHAR *per, *pl;
@@ -460,15 +462,10 @@ void he_RunGypsyApproach(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   e->end = ai_Time_rec;
   per = gm_FindChar(g->gypsyFigure);
   if (per == 0 || ai_Chars[e->chr].id == 0xffff) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   pl = &ai_Chars[e->chr];
@@ -478,11 +475,11 @@ void he_RunGypsyApproach(AIJOB *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
     e->end.min = util_Random(4) * 0xf + 5;
-    e->exSlot = cm_SendExSetHE(1, e);
+    cm_SendExSetHE(1, e);
     return;
   case 1:
     he_GypsyFee(pl, g->gypsyApproach);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -533,7 +530,7 @@ void he_GypsyDisease(AICHAR *pl, AICHAR *per) {
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH,
              kind + TXT_NEV_ARBEITER_KRANK_TOD);
   txt_Format(text, fmt, what);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fb, voice);
+  he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
 /* 0x573820, the approach 1 of the event 0x9d (he_GypsyApproach): the standing of the character per changes: when he
    holds an office (amt_GetKind of officeKind, its column col other than 0: the district), its opinion of him falls by
@@ -569,7 +566,7 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
     fmt = TXT_MN_FLUCH_WIRKEN_EVENT_OPFER;
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 1);
   txt_Format(text, fmt, what);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fb, 0);
+  he_Notice(per->netId, -1, text, 1, 0x5fb, 0);
 }
 /* 0x573970, the approach 2 of the event 0x9d (he_GypsyApproach): the first worker (kind 0, a building, no jobId) of a
    building per owns is made to quit: the message 0x33 (the worker who quits, its run handler 0x55e1d0) to per from
@@ -611,7 +608,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
   }
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 2, ch->id, ch->bld);
   txt_Format(text, fmt, what);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fb, voice);
+  he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
 /* 0x573ae0, the approach 3 of the event 0x9d (he_GypsyApproach): of per's five skills the highest and the lowest (the
    first of each) trade places: the lowest gains their difference, the highest loses it (cm_SendAddSkill); five
@@ -652,7 +649,7 @@ void he_GypsySwapSkills(AICHAR *pl, AICHAR *per) {
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 3,
              loIdx + TXT_TALENTE, hiIdx + TXT_TALENTE);
   txt_Format(text, fmt, what);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fb, voice);
+  he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
 /* 0x573c20, the approach 4 of the event 0x9d (he_GypsyApproach): posts the message 0x9e to per (from -1; arg[0] the
    netId of the event's own character pl, -1 when that is per; arg[1] per's netId), whose event (alloc 0x573f20, run
@@ -684,7 +681,7 @@ void he_GypsyCurse(AICHAR *pl, AICHAR *per) {
   }
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 4);
   txt_Format(text, fmt, what);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fb, voice);
+  he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
 /* 0x573d30, the default approach (5 and up) of the event 0x9d (he_GypsyApproach): posts the message 0x9f to per (from
    -1), whose event (alloc 0x574060, run 0x5740d0) lasts 24 hours; while it exists per's workshops work at 0.9 of
@@ -714,7 +711,7 @@ void he_GypsySlowdown(AICHAR *pl, AICHAR *per) {
   }
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 5);
   txt_Format(text, fmt, what);
-  he_ShowNews(per->netId, -1, text, 1, 0x5fb, voice);
+  he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
 
 /* 0x573e30, the second step of the event 0x9d (state 1 of he_RunGypsyApproach): the event's own character pl pays the fee n
@@ -739,13 +736,14 @@ void he_GypsyFee(AICHAR *pl, int a) {
   if (pl->money >= n) {
     gm_SendMoneyDelta(pl->netId, -n);
     txt_Format(text, TXT_MN_FLUCH_WIRKEN_EVENT_TRIBUT, n);
-    he_ShowNews(pl->netId, -1, text, 1, 0x5fa, "_NACHRICHTEN_ZIGEUNER_00");
+    he_Notice(pl->netId, -1, text, 1, 0x5fa, "_NACHRICHTEN_ZIGEUNER_00");
   } else {
     he_GypsyApproach(pl, pl, a);
   }
 }
 /* 0x573f20, the alloc of the gypsy curse event 0x9e: stage 0, the start and the due clock AIJOB.start / AIJOB.end = now, the
-   due clock + 24 hours (0x4fe140), the hour 6 and the minute 5 + random (0x10) */
+   due clock + 24 hours (0x4fe140), the hour 6 and the minute 5 + random (0x10). The port's: a shared kind, its alloc
+   in the events' region on every machine, its draw from the events' stream */
 
 void he_AllocGypsyCurse(AIJOB *e) {
 
@@ -758,7 +756,8 @@ void he_AllocGypsyCurse(AIJOB *e) {
 }
 /* 0x573fb0, the run of the event 0x9e: -2 / -1 free; the stage + 1; the cursed character +0xb0 and the gypsy +0xac
    (gm_FindChar); the cursed one's money +0x194 (n) is taken -n and the gypsy gets n / 2 (at least 2) (gm_SendMoneyDelta);
-   while the stage stays below 2 the due clock +0x52 moves 24 hours ahead (gm_AddTime), else the event is freed */
+   while the stage stays below 2 the due clock +0x52 moves 24 hours ahead (gm_AddTime), else the event is freed. The
+   port's: a shared kind, run in the events' region on every machine, its payments in place */
 
 void he_RunGypsyCurse(AIJOB *e) {
   AIJOB *g = e;
@@ -789,7 +788,8 @@ void he_RunGypsyCurse(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x574060, the alloc of the event 0x9f: stage -1, start and end = now, the end clock + 24 hours (gm_AddTime) */
+/* 0x574060, the alloc of the event 0x9f: stage -1, start and end = now, the end clock + 24 hours (gm_AddTime). The
+   port's: a shared kind, made on every machine, where the original's was its character's machine's alone */
 
 void he_AllocGypsySlowdown(AIJOB *e) {
 
@@ -1251,7 +1251,8 @@ void he_CircusShowIncome(AIJOB *e, int n) {
   }
 }
 /* 0x575150, the alloc of the event 0xa3: stage 0, start and end = now, the end plus random (2) hours and random (0x1e)
-   minutes (gm_AddTime) */
+   minutes (gm_AddTime). The port's: a shared kind, its alloc in the events' region on every machine, its draws from
+   the events' stream */
 
 void he_AllocPettyLoss(AIJOB *e) {
 
@@ -1264,7 +1265,8 @@ void he_AllocPettyLoss(AIJOB *e) {
    (gm_FindChar): freed. Else the stage advances and the next run is due in 3 + random(3) hours; a character with money
    loses 1 + random(2) of it when a first such draw is below his money, else all of it (gm_SendMoneyDelta); one of the
    kinds 6 / 7 is told (the news 0x5fb, the text 0x1008 with the amount); past the stage 3 the event is due now (and freed then).
-   "Petty loss" is a reasoned guess from that effect. */
+   "Petty loss" is a reasoned guess from that effect. The port's: a shared kind, run in the events' region on every
+   machine: its draws from the events' stream, its payment in place, its news a notice */
 void he_RunPettyLoss(AIJOB *e) {
   char text[0x400];
   AICHAR *per;
@@ -1286,12 +1288,13 @@ void he_RunPettyLoss(AIJOB *e) {
   gm_SendMoneyDelta(per->netId, -x);
   if (AICHAR_IS_HUMAN(per->kind)) {
     txt_Format(text, TXT_OBJ_SUB_MB_OPFER_VOODOOPUPPE_ERFOLG, x);
-    he_ShowNews(per->netId, -1, text, 0, 0x5fb, 0);
+    he_Notice(per->netId, -1, text, 0, 0x5fb, 0);
   }
   if (e->stage > 3)
     e->end = ai_Time_rec;
 }
-/* 0x575320, the alloc of the event 0xa4: stage 0, start and end = now, the end plus random (0x20) hours (gm_AddTime) */
+/* 0x575320, the alloc of the event 0xa4: stage 0, start and end = now, the end plus random (0x20) hours (gm_AddTime).
+   The port's: a shared kind, its alloc in the events' region on every machine, its draw from the events' stream */
 
 void he_AllocEventGood(AIJOB *e) {
 
@@ -1307,7 +1310,8 @@ void he_EventGoodRefund(AICHAR *per); /* 0x575570 */
 
 /* 0x5753a0, the run of the event 0xa4: -2 / -1 free, also without the character +0xc (gm_FindChar); a random draw picks
    the good outcome above 0.8 (he_GiveDomizilGood), the money one above 0.4 (he_EventGoodMoney), else the refund
-   (he_EventGoodRefund); then free */
+   (he_EventGoodRefund); then free. The port's: a shared kind, run in the events' region on every machine: its draws
+   from the events' stream, its sends in place */
 void he_RunEventGood(AIJOB *e) {
   AICHAR *per;
   float r;

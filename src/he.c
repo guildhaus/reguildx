@@ -1327,15 +1327,18 @@ static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_H
    port's question needs (hmt.c hmt_DecideElection) */
 static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
 /* the ransom demand 0x3e, the trial's sentences 0x5b and 0x5c, the denunciation 0x2f, the duel challenge 0x46, a
-   kontor's carousal 0x38, a healing 0x6c and a gypsy camp's show 0xa1: the original made each on the machine of its
-   character (flag 1), a computer's on its sender's */
-static const unsigned char he_OneMachineKinds[] = {HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER,
-                                                   HE_ANSCHWAERZEN_MSG, HE_BELEIDIGUNG_MSG, HE_GELAGE,
-                                                   HE_HEILEN, HE_GAUKLER_VORSTELLUNG};
-/* the pamphlet 0x35, the blackmail 0x45 and a child's university 0x5f: their active copy changed its record without a
-   post (the pamphlet's rounds, the blackmail's due time, the university's steps), which its passive copies never saw,
-   so a network game's copies differ */
-static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI};
+   kontor's carousal 0x38, a healing 0x6c, a gypsy camp's show 0xa1, the gypsy's curse 0x9e and slowdown 0x9f, a
+   petty loss 0xa3, the event good 0xa4 and a building's people sent home 0x77: the original made each on the
+   machine of its character (flag 1), a computer's on its sender's */
+static const unsigned char he_OneMachineKinds[] = {
+    HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER, HE_ANSCHWAERZEN_MSG, HE_BELEIDIGUNG_MSG, HE_GELAGE, HE_HEILEN,
+    HE_GAUKLER_VORSTELLUNG, HE_ZIGEUNER_FLUCH, HE_ZIGEUNER_TRAEGHEIT, HE_KLEINER_VERLUST, HE_EREIGNIS_WARE,
+    HE_HEIMSCHICKEN};
+/* the pamphlet 0x35, the blackmail 0x45, a child's university 0x5f and the domicile 0x9b: their active copy changed
+   its record without a post (the pamphlet's rounds, the blackmail's due time, the university's steps), which its
+   passive copies never saw, or its passive copies ended before the alloc's post came (the domicile's, whose alloc set
+   no due time there), so a network game's copies differ */
+static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI, HE_DOMIZIL};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1536,6 +1539,17 @@ static void he_ShareLoadedTrial(AIJOB *e) {
       e->offerHandle = CM_SLOT_DONE;
 }
 
+/* an older secret room 0x99 as the port's: its agent's walk, which only its slot named, no slot; at stage 0 its
+   agent, which its spawn's slot alone named, none (it ends); the due time of the walks' waits (the stages 1 and 5),
+   which its active copy moved without a post, now on every machine */
+static void he_ShareLoadedSecretRoom(AIJOB *e) {
+  e->secretRoomWalkSlot = -1;
+  if (e->stage == 0)
+    e->secretRoomAgent = -1;
+  if (e->stage == 1 || e->stage == 5)
+    e->end = ai_Time_rec;
+}
+
 /* a loaded blackmail 0x45 at its stage 2 holds its partners' marks (he_person.c he_ClearBlackmailMarks), which an
    older save's record did not note */
 static void he_ShareLoadedBlackmail(AIJOB *e) {
@@ -1590,6 +1604,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedChallenge(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_PROZESS)
       he_ShareLoadedTrial(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_GEHEIMRAUM)
+      he_ShareLoadedSecretRoom(e);
     if (e->kind == HE_ERPRESSUNG)
       he_ShareLoadedBlackmail(e);
     if (e->kind == HE_BELEIDIGUNG)

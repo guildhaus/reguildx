@@ -192,6 +192,9 @@ void d3t_SetSnow(struct D3TSNOW *snow, int n, ...); /* 0x414c60 */
 void d3t_DrawSnow(
     struct D3TSNOW *
         Snow); /* 0x415380, per frame: eases count and wind toward their targets over */
+/* 0x4156a0, the callback of d3t_CreateEmitter's systems: spawns spawnCount particles per call, moves the others;
+   flag 2 once none is alive */
+char d3t_EmitterCB(struct D3PARTSYS *ps, unsigned long time);
 struct D3PARTSYS *d3t_CreateEmitter(
     struct D3OBJECT *obj, char *tex, char flag, unsigned long color,
     struct D3VECTOR *pos, int count, int unused, float size, float a, float b,
