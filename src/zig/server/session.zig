@@ -21,7 +21,8 @@
 //!              then the received messages (the hello, the lobby); the lobby ends at the step after the start check
 //!              passed, after that iteration's closing, as the C's do-while; then the net flags go out
 //!   upload     the check for the host's whole game, then the received messages (the host's blocks)
-//!   send_game  the next message of the game to each connection, then the received messages
+//!   send_game  the game's next messages to each connection, its queue filled to `fanout_ahead`, then the received
+//!              messages
 //!   loading    the check that every connection has sent its first message, then the received messages
 //!   game       the SYNC barrier (a sync relayed in the last step is released now), the ready gate and the clock's
 //!              tick, then the received messages into the queues, then the relay (srv_Exec): the relay's messages
@@ -54,6 +55,8 @@
 //! - The clock is the shell's 64-bit ms (the C's GetTickCount compare breaks at its wrap after 49.7 days).
 //! - The fan-out of a game with no size (another message of the host ended its upload first) sends a zero block;
 //!   the C copies it from its null buffer.
+//! - The fan-out fills each connection's queue with blocks every iteration and sleeps only a pump's time, so the
+//!   city goes at its links' rate; the C sent one block per connection and iteration and slept 15 ms every 16.
 //! - The port in the trace is the game's (NETHDR.port, decision 4), not game.ini's [Config] Port.
 //! - The trace has lines the C lacks (a failed socket, a full queue, no memory for the game), and its flags lack
 //!   the C's transfer bits SRV_RXDONE / SRV_TXFREE, which are the shell's.
@@ -85,12 +88,19 @@ pub const Slot = u8;
 
 /// SRV_ANNOUNCE_MS (divided by the TIMESCALE: a joiner's scan is as much shorter, main.c main_FindDirectGame)
 pub const announce_ms = 3000;
-/// srv_Main's Sleep per iteration (divided by the TIMESCALE in the upload's and fan-out's loops)
+/// srv_Main's Sleep per iteration (divided by the TIMESCALE in the upload's and loading's loops)
 pub const loop_ms = 15;
 /// the game loop's sleep: the port's turns go as soon as the games' TURN_DONEs allow (LOCKSTEP)
 pub const game_loop_ms = 1;
-/// the game's upload and fan-out loops sleep only every this many iterations
+/// the game's upload and loading loops sleep only every this many iterations
 pub const pace_every = 16;
+/// the load blocks a connection's send queue holds ahead in the fan-out: more than its link's buffer takes
+/// (shell.zig checks it against link.capacity), so that each iteration fills the link and the city goes at the link's
+/// rate
+pub const fanout_ahead = 512;
+/// the fan-out loop's sleep: the shell's rest pumps the links throughout, and a filled link's buffer holds more than
+/// three windows, more than a link sends in a ms at a round trip of a ms or more
+pub const fanout_loop_ms = 1;
 
 /// The save game header's flags and versions (server_main.c SRV_SAVE_*, ls.c ls_ReadSaveHeader)
 pub const save = struct {
@@ -621,7 +631,8 @@ pub const Session = struct {
                 m.view(frame.LoadSizeMsg).size = s.load.size;
                 try s.push(@intCast(i), &m);
                 pos.* = 0;
-            } else {
+            }
+            while (c.flags.send_game and c.txq.len < fanout_ahead) {
                 var m = Msg.server(.load_block);
                 if (s.load.buf) |b| {
                     if (pos.* < b.len) {
@@ -629,13 +640,14 @@ pub const Session = struct {
                         @memcpy(m.data[0..n], b[pos.*..][0..n]);
                     }
                 }
-                if (try s.pushOrWait(@intCast(i), &m)) pos.* +|= frame.block_len;
+                if (!try s.pushOrWait(@intCast(i), &m)) break;
+                pos.* +|= frame.block_len;
                 if (pos.* >= s.load.size) c.flags.send_game = false;
             }
             done = false;
         }
         try s.receiveAll();
-        s.pace();
+        s.out.sleep_ms = fanout_loop_ms;
         if (!done) return false;
         try s.endSendGame();
         return false;
@@ -1531,7 +1543,7 @@ pub const Session = struct {
         s.out.stop = true;
     }
 
-    /// the sleep of the upload and fan-out loops: every pace_every-th iteration, TIMESCALE times shorter
+    /// the sleep of the upload and loading loops: every pace_every-th iteration, TIMESCALE times shorter
     fn pace(s: *Session) void {
         s.out.sleep_ms = if (s.iteration % pace_every == 0) loop_ms / s.timescale else 0;
         s.iteration +%= 1;
@@ -2350,32 +2362,82 @@ test "the header's clock, from a plain and a gzip game; none before its version"
     try testing.expect(o.traced("no clock, starts at year 0 0:00"));
 }
 
-test "the fan-out: the size, then a block per step to every connection, the host too; a message meanwhile refused" {
+test "the fan-out: the size, then blocks to every connection, the host too, fanout_ahead queued; a message refused" {
     var t = try Test.init(2);
     defer t.deinit();
     try t.started(2);
     t.drain();
-    var game: [frame.block_len + 1]u8 = @splat(0x5a);
+    // the size and fanout_ahead - 1 blocks in the first step, the rest as the queues empty
+    var game: [(fanout_ahead + 1) * frame.block_len + 1]u8 = undefined;
+    for (&game, 0..) |*b, i| b.* = @truncate(i *% 7 +% i / frame.block_len);
     game[0 .. @sizeOf(frame.SaveHead) - 3].* = saveGame(save.newest, 3, 10, 0);
+    const blocks = (game.len + frame.block_len - 1) / frame.block_len;
     try t.upload(&game);
     try t.step();
     try testing.expectEqual(Phase.send_game, t.s.phase);
+    var got: [2][blocks * frame.block_len]u8 = undefined;
+    var n: [2]usize = @splat(0);
     for (0..2) |i| {
         try testing.expectEqual(game.len, (try t.next(@intCast(i), .load_size)).peek(frame.LoadSizeMsg).size);
+        try testing.expectEqual(fanout_ahead - 1, t.s.conns[i].txq.len);
+    }
+    // the host's queue taken, player 1's not: the host's is filled again, player 1's by one block, behind which its
+    // message is refused
+    while (t.s.nextSend(0)) |m| : (n[0] += 1) {
+        try testing.expectEqual(Type.load_block, m.kind());
+        @memcpy(got[0][n[0] * frame.block_len ..][0..frame.block_len], m.data[0..frame.block_len]);
     }
     try t.send(1, client(.chat));
     try t.step();
-    var got: [2 * frame.block_len]u8 = undefined;
-    @memcpy(got[0..frame.block_len], (try t.next(0, .load_block)).data[0..frame.block_len]);
-    _ = try t.next(1, .load_block);
-    const r = try t.next(1, .refused);
-    try testing.expectEqual(frame.unsequenced, r.idx);
+    try testing.expectEqual(blocks - n[0], t.s.conns[0].txq.len);
+    try testing.expectEqual(fanout_ahead + 1, t.s.conns[1].txq.len);
+    try testing.expectEqual(Phase.send_game, t.s.phase);
+    for (0..2) |i| while (t.s.nextSend(@intCast(i))) |m| {
+        if (m.kind() == .refused) {
+            try testing.expectEqual(1, i);
+            try testing.expectEqual(fanout_ahead, n[i]);
+            try testing.expectEqual(frame.unsequenced, m.idx);
+            continue;
+        }
+        try testing.expectEqual(Type.load_block, m.kind());
+        @memcpy(got[i][n[i] * frame.block_len ..][0..frame.block_len], m.data[0..frame.block_len]);
+        n[i] += 1;
+    };
+    try testing.expectEqual(blocks, n[0]);
+    try testing.expectEqual(fanout_ahead, n[1]);
+    try testing.expectEqual(fanout_loop_ms, t.s.out.sleep_ms);
     try t.step();
-    @memcpy(got[frame.block_len..], (try t.next(0, .load_block)).data[0..frame.block_len]);
-    try testing.expectEqualSlices(u8, &game, got[0..game.len]);
+    try testing.expectEqual(Phase.send_game, t.s.phase);
+    while (t.s.nextSend(1)) |m| : (n[1] += 1) {
+        @memcpy(got[1][n[1] * frame.block_len ..][0..frame.block_len], m.data[0..frame.block_len]);
+    }
+    try testing.expectEqual(blocks, n[1]);
+    for (got) |g| {
+        try testing.expectEqualSlices(u8, &game, g[0..game.len]);
+        try testing.expect(std.mem.allEqual(u8, g[game.len..], 0));
+    }
     try t.step();
     try testing.expectEqual(Phase.loading, t.s.phase);
     try testing.expect(t.s.conns[0].flags.loading and t.s.conns[1].flags.loading);
+}
+
+test "the fan-out of a game with no size: a zero block to every connection" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    t.drain();
+    // a message of the host before its game's size ends the upload with no game
+    try t.send(0, client(.chat));
+    try t.step();
+    try t.step();
+    try testing.expectEqual(Phase.send_game, t.s.phase);
+    for (0..2) |i| {
+        const b = try t.next(@intCast(i), .load_block);
+        try testing.expect(std.mem.allEqual(u8, b.data[0..frame.block_len], 0));
+        try t.nothing(@intCast(i));
+    }
+    try t.step();
+    try testing.expectEqual(Phase.loading, t.s.phase);
 }
 
 test "a game the header says is kept is not sent on, nor waited for" {

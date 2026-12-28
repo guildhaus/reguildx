@@ -2220,6 +2220,7 @@ void init_OpenTown(void) {
   int i, j, k;
   AIBLD *r, *q;
   int h, n, nch, m, ok;
+  int waited; /* the relations' first wait is done */
   AIBLD *geb;
   AICHAR *hc;
   AIBLD *b;
@@ -2553,6 +2554,7 @@ void init_OpenTown(void) {
   /* the port's: the population 0x6d, the bard 0x6b and the walk 0x7a are the town's records, made in place on every
      machine at the first minute (he.c he_MakeTownDay), where the original's host posted them here */
   he_PostChurchServices();
+  waited = 0;
   for (i = 0; i < 0x2ff; i++) {
     c = &ai_Chars[i];
     if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_CITIZEN ||
@@ -2567,8 +2569,16 @@ void init_OpenTown(void) {
           h = cm_SendRelations(ai_Chars[j].netId, c->netId,
                                util_Random(0x40) - 0x20, 0);
           m += 2;
-          while (h != -1 && m % 10 == 0 && cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          /* the port's: of the original's waits for every tenth answer, a round trip each and some 300 in a town,
+             only the first: it also takes the messages sent before the loop, whose handlers make characters that
+             the loop then reaches (hmt_Begin's) and seed rand(), from which the deltas are drawn. The others take
+             only relations, which nothing here reads and whose handlers draw nothing; the start's sync wait
+             (init_StartNetworkGame) takes them */
+          if (!waited && m % 10 == 0) {
+            while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
+              sv_PumpNet();
+            waited = 1;
+          }
         }
       }
     }

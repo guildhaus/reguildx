@@ -36,6 +36,11 @@ const NetHdr = frame.NetHdr;
 const Session = session.Session;
 const Slot = session.Slot;
 
+comptime {
+    // a link's buffer, filled from its queue each iteration, never waits on the fan-out's queue for blocks
+    std.debug.assert(session.fanout_ahead * Msg.max_len >= link.capacity);
+}
+
 /// udp_types.h UDP_PORT: where the games look for a server's announcement
 pub const udp_port = 12345;
 /// udp.c's UDP_BROADCAST: the limited broadcast as the C's udp_Announce sent it, on one interface. SDL3_net's own
