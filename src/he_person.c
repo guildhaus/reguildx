@@ -4101,8 +4101,6 @@ void he_StartProtection(AIJOB *e) {
    Stage 3 reports: paid, the building gets the flag 0x100, the owner pays the collector, the home building
    counts it, the news 0x1a8d, stage 4 in 48 hours; refused (0x1a8e) or else (0x1a8f), stage 4 in five minutes.
    Stage 4 shows the news 0x1a90 to both when paid and sends the collector home.
-   @original stage 2 reads the collector's model without a check (0x54b318): a collector without one crashes the
-   game, which now runs it on every machine. Kept.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its posts and sends in place, the question 0x63 made in place; its news are notices */
 
@@ -4123,7 +4121,9 @@ void he_RunProtection(AIJOB *e) {
     he_ErrandFreeCrew(e);
     return;
   }
-  if (c == 0 || b == 0 || b->owner == 0xffff) {
+  /* fixes the original's bug at 0x54b318: stage 2 read the collector's scene object unchecked, and a collector
+     without one crashed the game; it ends the event as a missing collector does */
+  if (c == 0 || b == 0 || b->owner == 0xffff || (e->stage == 2 && c->scene == 0)) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
     e->stage = -1;
