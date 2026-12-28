@@ -16,10 +16,11 @@
 //! --ignore is passed on): netsum-diff's exit code 0 the logs agree, 1 they differ, 2 an error.
 //!
 //! --record makes every game record the messages it receives (NETRECORD, include/netrec.h) to netrec-p<k>.rec in the
-//! run directory, for a replay: `zig build netreplay -- netrec-p<k>.rec` (tools/netreplay.zig). A recorded game is
-//! seeded, so that it can be run again alike: player k gets SEED=<N+k> (--seed N, default 1; the host's is the
-//! game's seed, every copy's the seed of its own rand(), include/netrec.h). --seed seeds a game without --record
-//! too; a SEED= among the game arguments is passed to every game instead.
+//! run directory, for a replay: `zig build netreplay -- netrec-p<k>.rec` (tools/netreplay.zig). A recorded or
+//! unpaced game is seeded, so that it can be run again alike: player k gets SEED=<N+k> (--seed N, default 1; the
+//! host's is the game's seed, every copy's the seed of its own rand(), include/netrec.h). An unpaced run with the
+//! same seeds and arguments is the same run, its turns and the messages in them included (docs/testing.md). --seed
+//! seeds a paced game too; a SEED= among the game arguments is passed to every game instead.
 //!
 //! --testplayer K=FILE gives player k (0 the host) the scripted test player with the script FILE (TESTPLAYER=, a path
 //! from the run directory without blanks; include/testplay.h, src/zig/testplay.zig has the format); repeatable. With
@@ -33,11 +34,11 @@
 //! --frame-sleep K=MS makes player k's every frame sleep MS milliseconds (FRAMESLEEP=, include/netrec.h), so that it
 //! runs fewer frames than the others (paced: what a slow PC's frames do to the simulation); repeatable.
 //!
-//! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each, across the turns
-//! it holds, by a pattern of SEED (JITTER=, include/netrec.h) where an unpaced frame takes one: the machines' frames
-//! differ as at different frame rates, at unpaced speed, so the logs show a simulation that follows the frames
-//! (docs/testing.md, Checking a change); repeatable, unpaced only. Each game's frames by the ticks they took, and
-//! paced its waits for a turn not yet received, are printed from its trace (reportFrames).
+//! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each, across its turns
+//! (a frame waits for those it takes), by a pattern of SEED (JITTER=, include/netrec.h) where an unpaced frame takes
+//! one: the machines' frames differ as at different frame rates, at unpaced speed, so the logs show a simulation that
+//! follows the frames (docs/testing.md, Checking a change); repeatable, unpaced only. Each game's frames by the ticks
+//! they took, and paced its waits for a turn not yet received, are printed from its trace (reportFrames).
 //!
 //! --fps K=HZ makes player k's minimised window draw HZ frames a second inside the turns (FPS=, include/netrec.h), as
 //! a shown window on a display of HZ does, whatever ticks are due; repeatable, paced only.
@@ -118,7 +119,7 @@
 //! among the game arguments goes before it). Paced, as played, also not before the lookahead's turns ahead of its wall
 //! time; unpaced (UNPACED, the default above --timescale 1; --pace / --no-pace) a frame takes one tick, so the minutes
 //! come as fast as the slowest game runs them and have the same frames whatever the PC's speed, and the games take no
-//! input. The timescale still paces the lobby and the loading.
+//! input. The timescale still paces the lobby and the loading, whose messages the server orders by slot unpaced.
 //!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
@@ -432,10 +433,11 @@ fn paceOf(o: *const Options) bool {
     return o.pace orelse (o.timescale == 1);
 }
 
-/// player k's SEED=: --seed N (default 1 with --record) plus k; none when the game arguments have their own
+/// player k's SEED=: --seed N (default 1 with --record or unpaced) plus k; none when the game arguments have their
+/// own
 fn seedOf(o: *const Options, k: usize) ?u32 {
     for (o.game_args.items) |a| if (std.ascii.startsWithIgnoreCase(a, "SEED=")) return null;
-    const base = o.seed orelse if (o.record) @as(u32, 1) else return null;
+    const base = o.seed orelse if (o.record or !paceOf(o)) @as(u32, 1) else return null;
     return base +% @as(u32, @intCast(k));
 }
 

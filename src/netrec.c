@@ -65,6 +65,7 @@ static int nr_DropMinutes;
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
 static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns to the connection's close */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
+static unsigned long nr_TurnsClock; /* d3_Time when the turns began (netrec_Clock) */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
 static int nr_Lookahead;  /* the last turn's CMSYS_TURN_LOOKAHEAD */
 static Uint64 nr_SoloDue; /* paced single player: when the last turn run's last tick was due (srv_SoloDue) */
@@ -248,7 +249,10 @@ static int nr_TurnEndFrom(const G17MSG *m) {
 int netrec_Held(const void *msg) {
   if (!nr_Budgeted)
     return 0;
-  return !netrec_Waiting() || !nr_TurnEndFrom(msg);
+  if (!netrec_Waiting() || !nr_TurnEndFrom(msg))
+    return 1;
+  /* unpaced, a turn runs in the frame that takes its ticks, not in one that took its own already as it came */
+  return !nr_Paced && nr_Lookahead > 0 && !GAME_SOLO() && nr_FrameWant == 0;
 }
 
 void netrec_Run(const void *msg) {
@@ -324,6 +328,7 @@ void netrec_EnterTurns(void) {
     return;
   nr_Budgeted = 1;
   nr_BudgetEnd = tb_Calls;
+  nr_TurnsClock = d3_Time;
   nr_Carry = 0;
   nr_Acked = 0;
   nr_TurnRan = 0;
@@ -880,6 +885,15 @@ static void nr_Begin(void) {
    (the carry, the timer's count); a replay takes what its recording took (the cap is in the recorded counts) */
 enum { NR_SYNC_POLL, NR_SYNC_FRAME, NR_SYNC_MORE };
 
+/* unpaced, the ticks a frame takes, drawn at its sync: those beyond the turn's end go to its next turns
+   (netrec_NextTurn). Without a lookahead (single player) a frame has no next turn, and one that waits draws none: its
+   pattern stays the frames' that take ticks. A replay draws them as its recording did, for the turns its frames wait
+   for (nr_AwaitTurn, netrec_Held) */
+static void nr_DrawWant(int kind, int left) {
+  if (kind == NR_SYNC_FRAME)
+    nr_FrameWant = left > 0 || nr_Lookahead > 0 ? (nr_Jitter ? nr_JitterTicks() : 1) : 0;
+}
+
 static void nr_Sync(int kind) {
   unsigned int n = 0, owed, steps;
   int frame = kind != NR_SYNC_POLL;
@@ -923,15 +937,10 @@ static void nr_Sync(int kind) {
       int left = nr_BudgetEnd - tb_Calls;
 
       InterlockedExchange(&tb_Pending, 0);
-      /* the frame's ticks, drawn once: those beyond the turn's end go to its next turns (netrec_NextTurn). Without
-         a lookahead (single player) a frame has no next turn, and one that waits draws none: its pattern stays the
-         frames' that take ticks */
-      if (kind == NR_SYNC_FRAME)
-        nr_FrameWant = left > 0 || nr_Lookahead > 0 ? (nr_Jitter ? nr_JitterTicks() : 1) : 0;
-      if (left > 0) {
+      nr_DrawWant(kind, left);
+      if (left > 0)
         n = nr_FrameWant < (unsigned int)left ? nr_FrameWant : (unsigned int)left;
-        nr_FrameWant -= n;
-      }
+      nr_FrameWant -= n;
     } else {
       n = (unsigned int)tb_Pending;
       if (frame && n > TB_FRAME_TICKS)
@@ -941,6 +950,8 @@ static void nr_Sync(int kind) {
     if (n != 0 && nr_Mode == NR_RECORD)
       nr_WriteRaw('T', nr_Syncs, &n, 4);
   } else if (nr_TickPos < nr_NTicks) {
+    if (nr_Budgeted && !nr_Paced)
+      nr_DrawWant(kind, nr_BudgetEnd - tb_Calls);
     while (nr_TickPos < nr_NTicks && nr_Ticks[nr_TickPos].poll <= nr_Syncs) {
       if (nr_Ticks[nr_TickPos].poll != nr_Syncs && nr_ClockDiffs++ == 0) {
         char buf[200];
@@ -953,6 +964,7 @@ static void nr_Sync(int kind) {
       n += nr_GetU32(nr_Ticks[nr_TickPos].data);
       nr_TickPos++;
     }
+    nr_FrameWant -= n < nr_FrameWant ? n : nr_FrameWant;
   } else
     InterlockedExchange(&tb_Pending, 0);
   nr_Syncs++;
@@ -984,7 +996,32 @@ void netrec_FramePoll(int on) { nr_InFramePoll = on; }
 
 unsigned int netrec_Frame(void) { return nr_FrameNo; }
 
+/* an unpaced network frame that still takes ticks waits for its next turn, so that it takes its ticks whenever the
+   turn arrives, and every run of the same messages has the same frames. A replay polls as its recording did, without
+   the waits */
+static int nr_AwaitTurn(unsigned int frame) {
+  if (nr_Paced || !nr_Clocked || !nr_Budgeted || GAME_SOLO() || nr_Lookahead <= 0 || frame != nr_FrameNo ||
+      nr_TurnsRun != nr_SyncTurns || nr_OwnRan || nr_FrameWant == 0 || nr_FrameTaken >= TB_FRAME_TICKS ||
+      !netrec_Waiting() || nr_InWait || nr_TurnEndFrom(cm_FifoRecv))
+    return 0;
+  nr_InWait = 1;
+  while (NET_ONLINE() && !nr_TurnEndFrom(cm_FifoRecv)) {
+    cm_FlushSendQueue();
+    cm_ReceiveMessages();
+    if (nr_TurnEndFrom(cm_FifoRecv))
+      break;
+    if (nr_Mode != NR_REPLAY) {
+      net_WaitReadable(NR_WAIT_MS);
+      SDL_PumpEvents();
+    }
+  }
+  nr_InWait = 0;
+  return nr_TurnEndFrom(cm_FifoRecv);
+}
+
 int netrec_NextTurn(unsigned int frame) {
+  if (nr_AwaitTurn(frame))
+    return 1;
   /* only the frame whose sync came last: one nested in a message's handler (a dialog, a wait) took its own ticks.
      An answer to an own message ends the frame's turns too: the wait for it goes on before the next turn's ticks,
      as when the next frame took them. Paced single player's frame goes on into the turn its poll brought: that turn
@@ -1403,8 +1440,9 @@ void netrec_Closed(void) {
 }
 
 unsigned long netrec_Clock(void) {
+  /* inside the turns from their start, not the loading's ticks, which follow the wall time */
   if (nr_Seeded)
-    return nr_LocalSeed + (unsigned long)d3_Time * 14u;
+    return nr_LocalSeed + (unsigned long)(d3_Time - (nr_Budgeted ? nr_TurnsClock : 0)) * 14u;
   return timeGetTime();
 }
 

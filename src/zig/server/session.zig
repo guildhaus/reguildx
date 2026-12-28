@@ -287,6 +287,10 @@ const Conn = struct {
     /// turn k - 1. A message the connection sent after its k-th belongs to turn batch k; batch 0, before its town is
     /// loaded, lies outside the turns
     turns_done: u32 = 0,
+    /// the SYNCs of batch 0 the relay took, and the messages received before the start flag not yet taken
+    /// (`Session.startOrder`)
+    start_syncs: u32 = 0,
+    start_queued: usize = 0,
     /// the groups the relay is inside of, and the batch of their outermost GROUP_BEGIN, which the whole group keeps
     group_depth: u32 = 0,
     group_batch: u32 = 0,
@@ -673,7 +677,8 @@ pub const Session = struct {
 
     fn startGame(s: *Session) Allocator.Error!void {
         try s.traceConns("all loaded, sends the start flag");
-        for (s.conns[0..conn_count], 0..) |c, i| {
+        for (s.conns[0..conn_count], 0..) |*c, i| {
+            c.start_queued = c.rxq.len;
             if (c.flags.used) {
                 var m = Msg.server(.netflags);
                 m.data[0] = frame.net.started;
@@ -1230,8 +1235,13 @@ pub const Session = struct {
                     } else false;
                     if (!ended) break;
                 }
+                if (c.start_queued > 0) {
+                    c.start_queued -= 1;
+                } else if (s.startOrder(i)) break;
                 var t = q.popFront().?;
                 const batch = if (c.group_depth > 0) c.group_batch else c.turns_done;
+                if (batch == 0 and t.kind() == .sys and t.peek(frame.SysMsg).kind == @backingInt(frame.Sys.sync))
+                    c.start_syncs += 1;
                 switch (t.kind()) {
                     .group_begin => {
                         if (c.group_depth == 0) c.group_batch = c.turns_done;
@@ -1252,6 +1262,22 @@ pub const Session = struct {
             }
             if (!c.flags.used) if (c.leave_due) |index| try s.announceLeave(@intCast(i), index);
         }
+    }
+
+    /// UNPACED, the start's order: batch 0 (the start, before the town is loaded) has no turns, and its messages
+    /// came as the network's timing had them, so that the ids its creations take differed from run to run. What
+    /// came before the start flag (each game's character) goes first, by slot. After it each connection's batch 0
+    /// goes in parts ended by its SYNCs, and its part j waits until every connection before it by slot has sent its
+    /// j-th SYNC or its first TURN_DONE: the parts of a barrier go by slot. A game's waits for its own message
+    /// there wait for no other game's part, and a game sends nothing at a barrier. Paced games keep the network's
+    /// order, which costs a joiner no wait.
+    fn startOrder(s: *const Session, slot: usize) bool {
+        const c = &s.conns[slot];
+        if (s.paced or (if (c.group_depth > 0) c.group_batch else c.turns_done) != 0) return false;
+        for (s.conns[0..slot]) |e| {
+            if (e.flags.live() and e.turns_done == 0 and e.start_syncs <= c.start_syncs) return true;
+        }
+        return false;
     }
 
     /// The port's: a closed connection's CMSYS_PLAYER_LEFT, made by the session after the messages it sent, in their
@@ -2534,8 +2560,8 @@ test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed conne
 test "LOCKSTEP (UNPACED): no turn before every game's first TURN_DONE (its town loaded); then the ready gate" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.paced = false;
     try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    t.s.paced = false;
     try t.step();
     try t.nothing(0);
     try t.send(0, sysMsg(.turn_done, 0));
@@ -2708,9 +2734,9 @@ test "lookahead: the ms as whole turns, rounded up; the setting is clamped; sing
 test "lookahead (UNPACED): lookahead + 1 turns go at the start, then each turn's TURN_DONE brings one more" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.paced = false;
     t.s.lookahead = 2;
     try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    t.s.paced = false;
     try t.send(0, sysMsg(.turn_done, 0));
     try t.step();
     // no turn before every game has its town, however many may be in flight
@@ -2999,27 +3025,53 @@ test "the turn order: a message after its sender's TURN_DONE goes with the turn 
     _ = try t.nextTurn(1);
 }
 
-test "the turn order: before a game's first TURN_DONE (the loading) its messages go on as they come" {
+test "the turn order: before a game's first TURN_DONE (the loading) paced messages go on as they come" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.paced = false;
     try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
     try t.send(1, seqMsg(.chat, 10));
     try t.step();
     try expectSeq(&t, 0, .chat, 10);
-    // the first game's town is there: its messages wait for the first turn's batch to close
-    try t.send(0, sysMsg(.turn_done, 0));
-    try t.send(0, seqMsg(.chat, 1));
+}
+
+test "the turn order (UNPACED): the loading's parts of a barrier go by slot; then the turns' batches" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    t.s.paced = false;
+    // the second game's part waits for the first's SYNC, its next part for the first's TURN_DONE
+    try t.send(1, seqMsg(.chat, 10));
+    try t.send(1, sysMsg(.sync, 0));
     try t.send(1, seqMsg(.chat, 11));
     try t.step();
+    try t.nothing(0);
+    try t.send(0, seqMsg(.chat, 1));
+    try t.step();
+    try expectSeq(&t, 0, .chat, 1);
+    try expectSeq(&t, 1, .chat, 1);
+    try t.nothing(0);
+    try t.send(0, sysMsg(.sync, 0));
+    try t.step();
+    try expectSeq(&t, 0, .chat, 10);
+    try t.step();
+    try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    try t.nothing(0);
+    // the first game's town is there: its messages wait for the first turn's batch to close
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(0, seqMsg(.chat, 2));
+    try t.step();
     try expectSeq(&t, 0, .chat, 11);
+    try t.nothing(0);
+    try t.send(1, seqMsg(.chat, 12));
+    try t.step();
+    try expectSeq(&t, 0, .chat, 12);
     try t.nothing(0);
     try t.send(1, sysMsg(.turn_done, 0));
     try t.step();
     _ = try t.next(0, .time);
     _ = try t.nextTurn(0);
     try t.turnDone(2);
-    try expectSeq(&t, 0, .chat, 1);
+    try expectSeq(&t, 0, .chat, 2);
     _ = try t.nextTurn(0);
 }
 

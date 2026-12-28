@@ -155,17 +155,20 @@ void netrec_AwaitMessage(void);
    that finds the budget used queues CMSYS_TURN_DONE, one per turn used; the next turn runs at once when it is
    received already (the server keeps the lookahead's turns in flight, docs/lockstep.md), and the same frame goes on
    into it (netrec_NextTurn); else a frame waits on the socket for a message, at most NR_WAIT_MS so that the frame is
-   still drawn and its input taken (UNPACED: until any message comes). Every message received after a turn runs at
-   the next one, when the budget is used up (netrec_Held): every machine runs an input at the same tick. Outside the
-   budget (the lobby, the loading) the ticks are the timer's and the messages run as they come.
+   still drawn and its input taken (UNPACED: until any message comes; a frame that still takes ticks waits on for its
+   next turn, and a turn runs only in a frame that takes its ticks, so that the frames follow from the messages).
+   Every message received after a turn runs at the next one, when the budget is used up (netrec_Held): every machine
+   runs an input at the same tick. Outside the budget (the lobby, the loading) the ticks are the timer's and the
+   messages run as they come.
    Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that the next turn runs as it comes,
    with the messages before it (a SYNC another machine waits for), though d3_Time stands */
 int netrec_Waiting(void);
 /* the count of the frames' syncs: sv_RunFrame notes its own after its sync, for netrec_NextTurn */
 unsigned int netrec_Frame(void);
 /* sv_RunFrame's poll ran the messages up to the next turn: with turns in flight (a network game's lookahead) the
-   frame takes that turn's ticks too, its timer's (UNPACED: its pattern's) up to TB_FRAME_TICKS in all, as the next
-   frame would have; nonzero when they used it up, so that the frame polls and runs the turn after it in turn.
+   frame takes that turn's ticks too, its timer's (UNPACED: its pattern's, waiting for the turn) up to TB_FRAME_TICKS
+   in all, as the next frame would have; nonzero when they used it up, so that the frame polls and runs the turn after
+   it in turn.
    Messages run where they ran between two frames, a turn's before its ticks. Not when another frame ran since the
    frame's sync (a handler's dialog or wait) or an answer to an own message ran (its wait goes on first), nor
    without a lookahead (single player's turns come one per TURN_DONE) */
@@ -216,7 +219,7 @@ void netrec_FramePoll(int on);
     netrec_result_;                                                                                                    \
   })
 /* cm_ExecCommands reaches the received message m: nonzero holds it and the ones after it, until the budget is used
-   up and the next turn is received behind it */
+   up and the next turn is received behind it; unpaced with a lookahead also until a frame takes its ticks */
 int netrec_Held(const void *m);
 /* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget */
 void netrec_Run(const void *m);
@@ -233,7 +236,8 @@ int netrec_InputOff(void);
 /* the connection is closed: a LOCKSTEP game's time base goes back to the timer (a record or replay's stays) */
 void netrec_Closed(void);
 /* the clock for a seed of this copy's own (timeGetTime()); seeded (SEED=, a record or replay) a value of the seed
-   and d3_Time, the same in a replay */
+   and d3_Time, inside the turns of the ticks since they began: the same in a replay, and in every run of the same
+   messages */
 unsigned long netrec_Clock(void);
 
 /* the replay's network (net.c): the fake connection, the next message due in this poll (copied to rx, 1; 0: none
@@ -274,13 +278,14 @@ int netrec_Draws(int level);
    docs/network.md, "A player who leaves"). A replay ignores it. */
 void netrec_DropMinute(void);
 /* The port's JITTER=<seed>, a test's: an UNPACED game's frames inside the turns take 1 to TB_FRAME_TICKS ticks each
-   (across the turns received already, netrec_NextTurn), by a pattern of the seed, where they would take one: the
+   (across its turns, which it waits for, netrec_NextTurn), by a pattern of the seed, where they would take one: the
    frames differ between the machines as at different frame rates, at unpaced speed (tools/netsim.zig --jitter
-   K=SEED; docs/testing.md, Checking a change). A paced game ignores it. A record holds the ticks taken, so a replay
-   needs no JITTER. Every game counts its frames inside the turns by the ticks they took, the simulation steps they
-   ran (the owed ones apart), the ticks without a step (paused, or a loading loop's pump) and the frames of more than
-   one tick inside a wait for an own message (cm_AwaitStep), traced with the detector's counts: "netrec: frames by
-   ticks taken: ...", which tools/netsim.zig reports. */
+   K=SEED; docs/testing.md, Checking a change). A paced game ignores it. A record holds the ticks taken; a replay
+   draws the recorded JITTER's pattern only for the turns its frames wait for. Every game counts its frames inside the
+   turns by the ticks they took, the simulation steps they ran (the owed ones apart), the ticks without a step
+   (paused, or a loading loop's pump) and the frames of more than one tick inside a wait for an own message
+   (cm_AwaitStep), traced with the detector's counts: "netrec: frames by ticks taken: ...", which tools/netsim.zig
+   reports. */
 
 /* the replay's profile (the port's): the wall time since the last mark goes to the part, the sums are noted at the
    end ("# replay: profile ...") */

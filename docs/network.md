@@ -89,7 +89,9 @@ come as fast as the games acknowledge them.
 connection has sent its (k+1)-th TURN_DONE and turn k + L has gone, then releases the batches by slot right before
 turn k + L + 1. A group keeps the batch of its outermost GROUP_BEGIN. The server reads SYNC, END_ROUND, SPEED and
 single player's TIME and CLOCK at the release, not on arrival. Not held: TURN_DONE, the messages the server consumes
-(STATE_HASH, SOLO_CLOCK) and batch 0 (the loading).
+(STATE_HASH, SOLO_CLOCK) and batch 0 (the loading). Unpaced, batch 0 goes in a fixed order too (session.zig
+`startOrder`): what came before the start flag first, by slot, then each game's parts between its SYNCs, a barrier's
+parts by slot, so that the ids the start's creations take do not follow the network's timing.
 
 **Barriers.** A turn waits only while a SYNC barrier is complete (it is released at the next step), never while a
 sync is still missing: the missing one may be a game's answer to a message that only a turn runs. The answers go to
@@ -105,7 +107,10 @@ if that has arrived, and the turn adds its ticks; later turns wait in the receiv
 - Paced, a frame takes the timer's ticks up to the budget. With turns in flight the clock stands while the game waits
   for a turn not yet received: ticks taken after such a wait would use up the turns it holds ahead, and it would wait
   at every turn from then on.
-- Unpaced, a frame takes one tick, so every machine runs the same frames per minute.
+- Unpaced, a frame takes one tick (JITTER=: its pattern's), so every machine runs the same frames per minute. A
+  frame that still takes ticks waits for its next turn, and a turn runs only in a frame that takes its ticks
+  (netrec.c `nr_AwaitTurn`, `netrec_Held`): the frames, and every message's place among them, follow from the
+  messages alone, so an unpaced run with the same seeds is the same run (docs/testing.md).
 - A paced frame waits at most `NR_WAIT_MS` for its turn and is drawn anyway; a message ends the wait at once.
 - A minimised or hidden window's frame waits for the timer's next tick or the window's input (`netrec_AwaitTick`),
   and outside the turns a loop that waits for a message waits for the connection (`netrec_AwaitMessage`): such a
