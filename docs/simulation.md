@@ -150,7 +150,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   and figures); the elections on the council cutscene's host.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
-  same slots; the round change counts them down on every machine, and the player's machine takes its entries' cost.
+  same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
+  start followed its count down, and the player's machine takes its entries' cost.
   Netsum's character rows carry each character's sums (`apIncome`, `apCost`, `apRounds`). `CMSYS_AP_EVENT` (0x4c)
   stays reserved: only an older save's message queues hold one, and its load registers it.
 

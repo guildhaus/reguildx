@@ -3195,6 +3195,11 @@ void main_RundenBeginn(void) {
   net_PrintStats();
   net_ClearStats();
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
+  /* the port's: the original counted the AP events down in main_BeginPlayerRound, which ran before this round start.
+     The grant now comes earlier, at the day end's message, so the count down comes along: after the grant it freed
+     the events the grant had just registered before the round's page could list them (the residence's bonus among
+     them), and a day's events with two rounds to run were paid at two grants */
+  he_CountDownApEvents();
   /* the port's (docs/simulation.md, the AI): on every machine for every character, its draws from the round's
      stream and its sends applied in place. The original's network game began only the characters this machine runs
      (0x47e7f0, which also leaves out the history's characters) and sent the results; its offline game began every
@@ -4553,7 +4558,7 @@ void main_BeginPlayerRound(void) {
     d2_ShowPicture(0x79d);
   }
   he_AgeCarryRecs();
-  he_CountDownApEvents();
+  /* the port's: the AP events count down in main_RundenBeginn, right before the round's grant */
   if (main_GfxOn != 0) {
     w = d2_OpenForm(0, 0, "Runden\\Spielerrunde_Beginn_NEU");
     d2_PlaceMainWindow(w, 3);
