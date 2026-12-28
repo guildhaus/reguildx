@@ -324,6 +324,7 @@ void he_AllocSecretRoom(AIJOB *e) {
   agent = (AICHAR *)cm_GetSlotValue(cm_SendSpawnCharacter(0xd, e->secretRoomHome, -1, 0x2d, 0, 0, "ASSASSIN"));
   e->secretRoomAgent = agent != 0 ? agent->netId : -1;
   e->secretRoomWalkSlot = -1;
+  e->secretRoomTries = 0;
   cm_SendExSetHE(0, e);
   return;
 taken:
@@ -529,6 +530,7 @@ void he_RunSecretRoom(AIJOB *e) {
       s->secretRoomTarget = spy->spyingAt;
       s->secretRoomSpyEvent = spy->id;
       s->secretRoomHunting = 1;
+      s->secretRoomTries = 0;
       cm_SendChrStop(agent->netId);
       cm_SendChrGotoBuilding(agent->netId, s->secretRoomTarget, -1, 0, 1,
                              "Spy Killer");
@@ -831,7 +833,7 @@ AIJOB *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
 }
 /* 0x56f740, the spy hunt's catch (he_RunSecretRoom stage 7; agent = the secret room's agent, ev = its event, spy =
    the spying event 24 it follows): -1 without a spying event, after 0x14 tries (the event's spyEvent word, counted
-   up here) or without the spy's scene character; while the spy is at least 1850 from the agent, the agent walks
+   up here; the port's: secretRoomTries) or without the spy's scene character; while the spy is at least 1850 from the agent, the agent walks
    on to the spied building (when it changed, "Spy Killer") and 0; near, the spy is caught when the spy's
    employer's skill 2 + (days + 1) * 0.5 is below the victim's skill 2 + (strength + 1) * 0.5: the spying event
    ends, both are told (texts 0x4028 / 0x4029, the news "_NACHRICHTEN_DOMIZIL_10") and 1; else -1. match-deep
@@ -847,9 +849,12 @@ int he_SecretRoomCatchSpy(AICHAR *agent, AIJOB *ev, AIJOB *spy) {
 
   if (spy == 0 || spy->kind != HE_SPIONAGE)
     return -1;
-  if ((unsigned int)s->secretRoomSpyEvent >= 0x14)
+  /* fixes the original's bug (0x56f769 .. 0x56f779 count the tries in the followed spying's event id, so a hunt
+     after an event id of 0x14 or more never caught, and one below it looked for another event at its next try): the
+     tries have their own count */
+  if ((unsigned int)s->secretRoomTries >= 0x14)
     return -1;
-  s->secretRoomSpyEvent++;
+  s->secretRoomTries++;
   spyChr = gm_FindChar(sp->spyingSpy);
   if (spyChr == 0 || spyChr->scene == 0)
     return -1;

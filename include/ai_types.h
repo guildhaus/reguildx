@@ -2102,6 +2102,8 @@ typedef struct
       int secretRoomSpyEvent; /* 0xc4, of a spy hunt the id of the spying event followed, -1: none */
       int secretRoomHunting; /* 0xc8, of a spy hunt 1 while it follows a spy, 0 while it searches */
       int secretRoomWalkSlot; /* 0xcc, the cm slot of the agent's spawn, then of its walk; -1: none */
+      int secretRoomTries; /* 0xd0, the port's: of a spy hunt the catch's tries at the spy followed
+                              (he_SecretRoomCatchSpy), where the original counted them in secretRoomSpyEvent */
     };
     struct {        /* of the tips event 0x84 (its alloc handler 0x567b80,
                        run handler 0x567c00) */

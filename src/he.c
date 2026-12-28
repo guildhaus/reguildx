@@ -1596,9 +1596,11 @@ static void he_ShareLoadedTrial(AIJOB *e) {
 
 /* an older secret room 0x99 as the port's: its agent's walk, which only its slot named, no slot; at stage 0 its
    agent, which its spawn's slot alone named, none (it ends); the due time of the walks' waits (the stages 1 and 5),
-   which its active copy moved without a post, now on every machine */
+   which its active copy moved without a post, now on every machine; a spy hunt's tries, which it counted in the
+   followed spying's id, none yet */
 static void he_ShareLoadedSecretRoom(AIJOB *e) {
   e->secretRoomWalkSlot = -1;
+  e->secretRoomTries = 0;
   if (e->stage == 0)
     e->secretRoomAgent = -1;
   if (e->stage == 1 || e->stage == 5)
