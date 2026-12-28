@@ -211,6 +211,11 @@ int cm_WaitHello(void) {
    engine's start, whose hello (main_OpenEngine's ai_InitStates) answers itself this way, and the menus */
 
 int cm_FlushSendQueue(void) {
+  /* the port's: the message the connection had no room for goes on its own too. The original's waited for another
+     message to be queued: an upload's last block that met a full connection stayed here while its game waited for
+     the server's fan-out, which waits for that block (ls_SendBlocks waits for an empty queue only) */
+  if (cm_SendFifo_ptr == 0 && net_Conn_rec.tx != 0 && net_Conn_rec.s != INVALID_SOCKET)
+    net_Send();
   if (cm_SendFifo_ptr != 0) {
     if (net_Conn_rec.s == INVALID_SOCKET) {
       while (1) {
