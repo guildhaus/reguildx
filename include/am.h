@@ -295,7 +295,7 @@ extern int
 int ai_AimCannon(struct AICHAR *p, struct AIBLD *b,
                  struct AIBLD *t);                    /* 0x4a67a0 */
 int ai_FireCannon(struct AICHAR *p, struct AIBLD *b); /* 0x4a6ae0 */
-int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player,
+int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,
                               int amount); /* 0x4c4830 */
 int amt_GetKindLevel(int v);          /* 0x4e7c40 */
 void gm_SendMoneyDelta(int a, int b); /* 0x50cc50 */

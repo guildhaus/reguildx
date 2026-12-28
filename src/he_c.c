@@ -1177,8 +1177,8 @@ void he_TransportFromHome(AIJOB *e) {
    first round stops it, puts it on the road (cm_SendCartState 1) unless the start is of the type 10, sends it to the
    goal ("Trans") and, again unless the start is of the type 10, gives it the route from the 0x44 building to the
    start (cm_SendCartRoute). Later rounds, once the cart is at the goal's door (sv_IsCartAtDoor), give it the route
-   on from the goal to the 0x44 building and write the arrival news: 0x1c3b (with 0x1c39 and the goal's player slot)
-   for a kind 0x47 goal, 0x1c3d (the start's player slot, the goal's owner and the goal) for a kind 0x47 start, else
+   on from the goal to the 0x44 building and write the arrival news: 0x1c3b (with 0x1c39 and the goal's town slot)
+   for a kind 0x47 goal, 0x1c3d (the start's town slot, the goal's owner and the goal) for a kind 0x47 start, else
    0x1c3f (the goal's owner and the goal) or, for goals of the kinds 0x1d / 0x1f, 0x1c43 (type 10) / 0x1c44 with
    the icon 0x608; the goal types 0x1e / 0x1f / 0x20 add the quick jump "_NACHRICHTEN_HS_58" / "_57" / "_56". The
    news goes to the event's character unless the transport window shows the goal, the cart is escorted (flags20
@@ -1217,14 +1217,14 @@ void he_TransportToHome(AIJOB *e) {
     if (to->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_FREMDE_STADT, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
-                 ai_PlayerSlotsArr[to->playerSlot].name);
+                 ai_Towns[to->townSlot].name);
       if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_ZU_HAUSE, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
-                 ai_PlayerSlotsArr[from->playerSlot].name, to->owner, to);
+                 ai_Towns[from->townSlot].name, to->owner, to);
       if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_60");
@@ -1436,14 +1436,14 @@ void he_TransportHomeHome(AIJOB *e) {
     if (to->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_FREMDE_STADT, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
-                 ai_PlayerSlotsArr[to->playerSlot].name);
+                 ai_Towns[to->townSlot].name);
       if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_ZU_HAUSE, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
-                 ai_PlayerSlotsArr[from->playerSlot].name, to->owner, to);
+                 ai_Towns[from->townSlot].name, to->owner, to);
       if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_60");
@@ -1496,7 +1496,7 @@ void he_TransportHomeHome(AIJOB *e) {
     2: once the route is sent: the sys message 4 for the goal one second later, the cart noise "Karrenrumpeln_r"
        when the player looks at the goal, posted with the stage 3.
     3: a quiet transport goes on to the stage 4, else to -1.
-    4: the cart unloads at its point for the player slot of a kind 0x47 goal (else the own player), stage 5.
+    4: the cart unloads at its point for the town slot of a kind 0x47 goal (else the own player), stage 5.
     5: at the building of the cart's route point that takes the load (ai_IsBuildingOpen) the cart hands it over
        (rt_LoadAtPoint) and the transport ends (-1); no such point: -1; else it waits 15 minutes.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
@@ -1608,7 +1608,7 @@ void he_RunTransport(AIJOB *e) {
     pl = ai_TownSlot;
     b = gm_BuildQuery(1, 1, t->transportGoal);
     if (b->type == gb_KONTOR)
-      pl = (char)b->playerSlot;
+      pl = (char)b->townSlot;
     rt_UnloadAtPoint(tr, pl);
     cm_SendExSetHE(5, e);
     return;
@@ -1621,7 +1621,7 @@ void he_RunTransport(AIJOB *e) {
     if (ai_IsBuildingOpen(b, 0, 0) != 0) {
       pl = ai_TownSlot;
       if (b->type == gb_KONTOR)
-        pl = (char)b->playerSlot;
+        pl = (char)b->townSlot;
       rt_LoadAtPoint(tr, pl);
       cm_SendExSetHE(-1, e);
       return;
@@ -4095,7 +4095,7 @@ void he_AllocKredit(AIJOB *e) {
   partner = gm_FindChar(l->loanPartner);
   if (AICHAR_IS_HUMAN(owner->kind)) {
     cash = 0;
-    o = gm_Query(b->objList, 1, 0, ai_PlayerSlotsArr[ai_TownSlot].moneyGood);
+    o = gm_Query(b->objList, 1, 0, ai_Towns[ai_TownSlot].moneyGood);
     if (o != 0)
       cash = o->count;
     txt_Format(text, TXT_MN_KREDITE_NEHMER_EVENTS_GENOMMEN, partner->id, b,
@@ -4360,7 +4360,7 @@ static void he_ExamPassedWindow(AIJOB *e) {
   group = gm_TitleGroup(x->examPassJob);
   left = gm_TitlesLeft(x->examPassJob) + 1;
   d2_SetForm(e->slot->win, 1);
-  io_PrintText(TXT_BERUF_URKUNDE, ai_PlayerSlotsArr[ai_TownSlot].townName,
+  io_PrintText(TXT_BERUF_URKUNDE, ai_Towns[ai_TownSlot].townName,
                &e->start, x->examPassNewJob + sexText,
                (int)((float)((left - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
                group + TXT_BERUF_BERUFSKLASSEN);
@@ -4477,7 +4477,7 @@ void he_AllocMoneyMessenger(AIJOB *e) {
 }
 /* 0x55d390, the run handler of the event type 0x27 (a payment from a player into a building): stages -2 / -1 free the
    record, a later stage leaves it; at stage 0 the building AIJOB.bldId (none: freed) gets the amount in the paying
-   player's money good (cm_SendExSellObject, the good GMPLAYERSLOT.moneyGood of the player slot AIJOB.ev27Payer), the
+   player's money good (cm_SendExSellObject, the good GMTOWN.moneyGood of the town slot AIJOB.ev27Town), the
    event character the news 0x190b (the player's name, the amount); then the record is freed. The port's: a shared
    kind, run in the events' region on every machine: the sale in place, the news a notice */
 void he_RunMoneyMessenger(AIJOB *e) {
@@ -4494,9 +4494,9 @@ void he_RunMoneyMessenger(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->bldId);
     if (b != 0) {
       txt_Format(text, TXT_MN_GELDWECHSEL_GEBER_EVENTS,
-                 ai_PlayerSlotsArr[p->ev27Payer].name, p->ev27Amount);
+                 ai_Towns[p->ev27Town].name, p->ev27Amount);
       he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5ff, (char *)0);
-      cm_SendExSellObject(b->id, -1, ai_PlayerSlotsArr[p->ev27Payer].moneyGood,
+      cm_SendExSellObject(b->id, -1, ai_Towns[p->ev27Town].moneyGood,
                           p->ev27Amount, ai_TownSlot, 0);
     }
     he_FreeEvent(e);
@@ -5690,7 +5690,7 @@ void he_RunMarketSupervisor(AIJOB *ev) {
   }
 
   for (pl = 1; pl < 4; pl++) {
-    if (ai_PlayerSlotsArr[pl].name[0] == 0)
+    if (ai_Towns[pl].name[0] == 0)
       break;
     b = gm_FindPlayerBuilding(pl);
     if (b == 0)

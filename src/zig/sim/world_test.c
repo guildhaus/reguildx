@@ -57,7 +57,7 @@ AIOBJ *ai_Objects;
 AIGOOD *ai_Goods;
 AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS];
 unsigned char ai_TownSlot;
-GMPLAYERSLOT ai_PlayerSlotsArr[GM_PLAYER_SLOTS];
+GMTOWN ai_Towns[GM_TOWNS];
 int gm_CurrencyRates[GM_CURRENCIES];
 int ai_NextObjectId;
 int f3gm_ObjectCount;

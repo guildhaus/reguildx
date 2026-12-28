@@ -89,7 +89,7 @@ typedef struct POKERUI { /* 0x70 bytes at 0x62dda0: the poker window state */
 int gm_ConvertMoney(
     int a,
     unsigned char
-        k); /* 0x5085b0, f3gm.c: a / the divisor of the player slot k, rounded */
+        k); /* 0x5085b0, f3gm.c: a / the divisor of the town slot k, rounded */
 void ai_PokerSeatPanel(
     int seat, int mode,
     int *
@@ -108,7 +108,7 @@ void ai_PokerExchange(
     int k); /* 0x4a8630, poker.c: the player exchanges card k */
 int gm_PlayerFactor(
     int a, unsigned char
-               k); /* 0x5085f0, f3gm.c: a * the factor of the player slot k */
+               k); /* 0x5085f0, f3gm.c: a * the factor of the town slot k */
 int gm_GetWorth(
     unsigned short id); /* 0x50a640, f3gm.c: the worth of the character id */
 struct AICHAR;
@@ -209,12 +209,12 @@ int sv_CheckGoodAmount(
     struct AICHAR *o, int n,
     unsigned char
         t); /* 0x521040, sv.c: 1 when the character's stock covers n of the good t (an unsigned char: the callers push the byte unextended) */
-int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player,
+int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,
                               int amount); /* 0x4c4830, cm.c */
 struct AIMSG;
 int cm_SendLongMessage(
     struct AIMSG *msg); /* 0x4c4b70, cm.c: sends a long (0xf8 bytes) message */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void sv_ButtonRow(int f, int y, int *out, int n,
                   ...); /* 0x52e350, rt.h: a row of n buttons, ids in out[] */
 void ai_ApplyVolumes(

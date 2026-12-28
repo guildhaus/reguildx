@@ -2247,7 +2247,7 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
    the goods (gm_FreeStallCapacity: what fits), else the source gives them (gm_TakeableCount); the goods grids
    ai_ProdGoods2 then ai_ProdGoods are walked, each slot with a picked amount (its check control) is priced
    when priced is set (the goods price at the market class 0xa * 1.1, else * bld->priceFactor; the modes 2 / 4
-   at the building's player slot), checked against the player's money (sv_CheckGoodAmount of the total over
+   at the building's town slot), checked against the player's money (sv_CheckGoodAmount of the total over
    factor), and a factor whose change to the total is below gm_PlayerFactor (1, player) becomes 1.0; the mode
    bits 8 / 1 need the script's consent (ai_ScriptQuery 0x29 / 0x27, 0x2a / 0x25 for a source or the warehouse,
    then ai_CampaignStep); the move goes out as cm_SendExSellObject (lagerId, the cart, the goods, n, player,
@@ -2255,7 +2255,7 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
    "RollenKurz_s_01", and the slot's control drops by n. The moves are one send group, waited for; 1 */
 
 int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
-                          AICHAR *source, float factor, unsigned char player,
+                          AICHAR *source, float factor, unsigned char town,
                           unsigned int mode) {
   float total;
   float price;
@@ -2294,21 +2294,21 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
       continue;
     if (priced != 0) {
       if (bt->kind == gt_MARKTPLATZ)
-        price = gm_GoodsPrice(slot->good, player) * 1.1;
+        price = gm_GoodsPrice(slot->good, town) * 1.1;
       else
-        price = gm_GoodsPrice(slot->good, player) * bld->priceFactor;
+        price = gm_GoodsPrice(slot->good, town) * bld->priceFactor;
       if (mode == 2 || mode == 4)
-        price = gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot);
+        price = gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot);
     } else {
       price = 0.0f;
     }
     total = n * price;
     if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], (int)(1.0f / factor * total),
-                           player) == 0)
+                           town) == 0)
       continue;
     if (slot->amount < 0)
       continue;
-    limit = gm_PlayerFactor(1, player);
+    limit = gm_PlayerFactor(1, town);
     if (abs((int)(1.0f / factor * n * price - total)) < limit)
       factor = 1.0f;
     if (mode & 8) {
@@ -2332,7 +2332,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
         ai_CampaignStep(0x25, bld, 0, slot->good);
       }
     }
-    cm_SendExSellObject(lagerId, cart->objId, slot->good, n, player,
+    cm_SendExSellObject(lagerId, cart->objId, slot->good, n, town,
                         (int)(price / factor));
     if (price != 0.0f && factor != 1.0) {
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_BONUS,
@@ -2355,16 +2355,16 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
     if (n <= 0)
       continue;
     if (priced != 0)
-      price = gm_GoodsPrice(slot->good, player) * bld->priceFactor;
+      price = gm_GoodsPrice(slot->good, town) * bld->priceFactor;
     else
       price = 0.0f;
     total = n * price;
     if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], (int)(1.0f / factor * total),
-                           player) == 0)
+                           town) == 0)
       continue;
     if (slot->amount < 0)
       continue;
-    limit = gm_PlayerFactor(1, player);
+    limit = gm_PlayerFactor(1, town);
     if (abs((int)(1.0f / factor * n * price - total)) < limit)
       factor = 1.0f;
     if (mode & 8) {
@@ -2388,7 +2388,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
         ai_CampaignStep(0x25, bld, 0, slot->good);
       }
     }
-    cm_SendExSellObject(lagerId, cart->objId, slot->good, n, player,
+    cm_SendExSellObject(lagerId, cart->objId, slot->good, n, town,
                         (int)(price / factor));
     if (price != 0.0f && factor != 1.0) {
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_BONUS,
@@ -2406,7 +2406,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
 /* 0x5af010, the transport window's goods total (388 B): every picked slot of the goods grids ai_ProdGoods2 and
    ai_ProdGoods adds its amount (its check control) times the goods price at the owner (the building's player
    slot for the kind 0x47, else ai_TownSlot), times 1.1 at the market class 0xa, else times bld->priceFactor;
-   the modes 2 / 4 take the plain price at the building's player slot instead. sv_PendingMoney becomes the
+   the modes 2 / 4 take the plain price at the building's town slot instead. sv_PendingMoney becomes the
    negated total. The second argument is not read */
 
 void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
@@ -2421,7 +2421,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
   sum = 0.0f;
   bt = &ai_BTypesPtr[bld->type];
   if (bld->type == gb_KONTOR)
-    owner = bld->playerSlot;
+    owner = bld->townSlot;
   else
     owner = ai_TownSlot;
   for (i = 0; i < 8; i++) {
@@ -2436,7 +2436,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
     else
       price = gm_GoodsPrice(slot->good, owner) * bld->priceFactor;
     if (mode == 2 || mode == 4)
-      price = gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot);
+      price = gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot);
     sum += n * price;
   }
   for (i = 0; i < 16; i++) {
@@ -2451,7 +2451,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
     else
       price = gm_GoodsPrice(slot->good, owner) * bld->priceFactor;
     if (mode == 2 || mode == 4)
-      price = gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot);
+      price = gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot);
     sum += n * price;
   }
   sv_PendingMoney = -sum;
@@ -2643,7 +2643,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     btn1 = -1;
     btn2 = -1;
     btn3 = -1;
-    owner = b->playerSlot;
+    owner = b->townSlot;
   }
   d2_SetForm(win, 0);
   if (mode == 2) {
@@ -2697,10 +2697,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   d2_SetForm(win, 3);
   if (mode == 2)
     io_PrintText(TXT_M_HANDEL_TRANSPORT_UEBERSCHRIFT + 4,
-                 ai_PlayerSlotsArr[b->playerSlot].name);
+                 ai_Towns[b->townSlot].name);
   else if (mode == 4)
     io_PrintText(TXT_M_HANDEL_TRANSPORT_UEBERSCHRIFT + 3,
-                 ai_PlayerSlotsArr[b->playerSlot].name);
+                 ai_Towns[b->townSlot].name);
   else if (sv_PanelShown != 0 && ai_PlayerBuilding == 0 &&
            ai_FallbackBuilding == 0)
     io_PrintText(sv_PanelShown->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -3243,7 +3243,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                 else
                   price = (int)(gm_GoodsPrice(item, owner) * b->priceFactor);
                 if (mode == 2 || mode == 4)
-                  price = (int)gm_GoodsPrice(item, (unsigned char)b->playerSlot);
+                  price = (int)gm_GoodsPrice(item, (unsigned char)b->townSlot);
               } else {
                 price = 0;
               }
@@ -3582,7 +3582,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   ai_CampaignStep(0x23, 0, 1, 0);
   return 0;
 }
-/* 0x5b2090, loads the town map picture "<gfx>bmp\maps\<player slot name>.bmp" of the own player (235 B,
+/* 0x5b2090, loads the town map picture "<gfx>bmp\maps\<town slot name>.bmp" of the own player (235 B,
    main_GameLoop): its pixels are converted into a new surface rt_MapSurface of the bitmap's size (d2_MakeSurface
    flags 0xb, d2_ConvertRgbTo16), ai_MapSz / ai_HMap take the size and ai_MapCellScale the pixels per
    map cell: 7.5, 5.33 for a map narrower than 0x780; the bitmap is freed */
@@ -3600,7 +3600,7 @@ void ai_LoadTownMap(void) {
     d2_FreeShape((struct D2SHP *)rt_MapSurface, 0);
     rt_MapSurface = 0;
   }
-  sprintf(path, "%sbmp\\maps\\%s.bmp", d2_szGfxDir, ai_PlayerSlotsArr[ai_TownSlot].name);
+  sprintf(path, "%sbmp\\maps\\%s.bmp", d2_szGfxDir, ai_Towns[ai_TownSlot].name);
   bmp = d2_LoadBmpSurface(path);
   if (bmp != 0) {
     rt_MapSurface = (D2SURF *)d2_GrabShape(0, 0, bmp->w, bmp->h, bmp, 0x100);
@@ -5623,7 +5623,7 @@ void ai_SellBuildingWindow(AIBLD *bld) {
   slider = d2_GetWinObj(
       win, 2,
       io_PrintText(TXT_MN_GEBAEUDE_VERKAUFEN, bld,
-                   ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME));
+                   ai_Towns[ai_TownSlot].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME));
   d2_SetObjValue(slider, (int)(value * 0.5), (int)(value * 1.5), value);
   d2_SetPointerSprite(0, 0);
   sv_RunFrame(0, 0x677c7);

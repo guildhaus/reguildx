@@ -1360,38 +1360,38 @@ void cm_SendDeleteObject(int objectId) {
 }
 /* 0x4c47e0, message 0xf: moves d of the goods / money of player c from a to b (-1: none); returns its send slot (cm_GetSlotState) */
 
-int cm_SendMoveGoods(int from, int to, unsigned char player, int amount) {
+int cm_SendMoveGoods(int from, int to, unsigned char town, int amount) {
   G17MSG m;
 
   m.moveGoods.from = from;
   m.moveGoods.to = to;
   m.type = CMMSG_MOVE_GOODS;
-  m.moveGoods.player = player;
+  m.moveGoods.town = town;
   m.moveGoods.amount = amount;
   return cm_QueueSend(&m);
 }
 /* 0x4c4830, message 0x10; returns the send slot (cm_QueueSend) */
 
-int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player, int amount) {
+int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town, int amount) {
   G17MSG m;
 
   m.moveGoods.from = from;
   m.moveGoods.to = to;
   m.type = CMMSG_MOVE_GOODS_UNCHECKED;
-  m.moveGoods.player = player;
+  m.moveGoods.town = town;
   m.moveGoods.amount = amount;
   return cm_QueueSend(&m);
 }
 /* 0x4c4880, message 0x11; returns the message's slot handle (gm_SyncMarket waits on it) */
 
-int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char player, int price) {
+int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town, int price) {
   G17MSG m;
 
   m.type = CMMSG_SELL_OBJEKT;
   m.sell.buyer = buyer;
   m.sell.seller = seller;
   m.sell.item = item;
-  m.sell.player = player;
+  m.sell.town = town;
   m.sell.count = count;
   m.sell.price = price;
   return cm_QueueSend(&m);
@@ -1927,12 +1927,12 @@ void cm_SendGoodsRecord(void *p, unsigned char k) {
 /* 0x4c5710, message 0x40: the differences of the goods record p to the player k's own record of the same item
    (gm_FindGoods), the deltas its handler 0x4cb730 adds */
 
-void cm_SendGoodsDelta(GMSTOCK *p, unsigned char player) {
+void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   G17MSG m;
   GMSTOCK t;
   GMSTOCK *o;
 
-  o = gm_FindGoods(player, p->item);
+  o = gm_FindGoods(town, p->item);
   m.type = CMMSG_GOODS_DELTA;
   t = *p;
   t.demand -= o->demand;
@@ -1942,7 +1942,7 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char player) {
   t.daily[0] -= o->daily[0];
   t.daily[1] -= o->daily[1];
   t.daily[2] -= o->daily[2];
-  m.goods.player = player;
+  m.goods.town = town;
   m.goods.item = p->item;
   m.goods.daily[0] = t.daily[0];
   m.goods.daily[1] = t.daily[1];
@@ -2478,7 +2478,7 @@ void cm_SendClearRoute(AIOBJ *o) {
   cm_QueueSend(&m);
 }
 /* 0x4c6350, check of message 0xf: 1 when the holder of its to id has less money (the currency of player
-   m->moveGoods.player) than the amount it moves */
+   m->moveGoods.town) than the amount it moves */
 
 int cm_CheckMoveGoods(G17MSG *m) {
   AIBLD *b;
@@ -2496,7 +2496,7 @@ int cm_CheckMoveGoods(G17MSG *m) {
       list = &o->list;
     else
       list = &c->inventory;
-    if (gm_SumSlotAmounts(*list, m->moveGoods.player) - m->moveGoods.amount < 0)
+    if (gm_SumSlotAmounts(*list, m->moveGoods.town) - m->moveGoods.amount < 0)
       return 1;
   }
   return 0;
@@ -2551,7 +2551,7 @@ int cm_CheckSellObject(G17MSG *m) {
       r = c;
     }
     if (m->sell.price != 0 && r != 0) {
-      if (gm_SumSlotAmounts(r->inventory, m->sell.player) <
+      if (gm_SumSlotAmounts(r->inventory, m->sell.town) <
           m->sell.count * m->sell.price)
         return 1;
     }
@@ -2968,14 +2968,14 @@ int cm_ExMoveGoods(G17MSG *m, G17STAT *s) {
   if (m->moveGoods.to != -1) {
     m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
     if (gm_TakeObjekt(m->moveGoods.to,
-                      ai_PlayerSlotsArr[m->moveGoods.player].moneyGood,
+                      ai_Towns[m->moveGoods.town].moneyGood,
                       m->moveGoods.amount) == 0)
       return 1;
   }
   if (m->moveGoods.from != -1) {
     m->moveGoods.from = cm_ResolveId((int)m, m->moveGoods.from);
     if (gm_AddObjekt(m->moveGoods.from,
-                     ai_PlayerSlotsArr[m->moveGoods.player].moneyGood,
+                     ai_Towns[m->moveGoods.town].moneyGood,
                      m->moveGoods.amount) == 0)
       return 1;
   }
@@ -2990,13 +2990,13 @@ int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
   if (m->moveGoods.to != -1) {
     m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
     gm_AddNegative(m->moveGoods.to,
-                   ai_PlayerSlotsArr[m->moveGoods.player].moneyGood,
+                   ai_Towns[m->moveGoods.town].moneyGood,
                    m->moveGoods.amount);
   }
   if (m->moveGoods.from != -1) {
     m->moveGoods.from = cm_ResolveId((int)m, m->moveGoods.from);
     gm_AddObjekt(m->moveGoods.from,
-                 ai_PlayerSlotsArr[m->moveGoods.player].moneyGood,
+                 ai_Towns[m->moveGoods.town].moneyGood,
                  m->moveGoods.amount);
   }
   if (s != 0)
@@ -3005,7 +3005,7 @@ int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
 }
 /* 0x4c70b0, handler of type 0x11, "cm_ExSellObjekt": moves count of the goods item from the seller (a building's,
    an object's or a character's list, gm_FindById) to the buyer; with a price, the buyer pays count * price in the
-   money good of the player slot to the seller (gm_TakeObjekt / gm_AddObjekt) and both book it. A store (an object of
+   money good of the town slot to the seller (gm_TakeObjekt / gm_AddObjekt) and both book it. A store (an object of
    kind 0x2a / 0x116) of the own player character gives the status text of its building and a sound */
 
 int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
@@ -3082,7 +3082,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       return 1;
     }
     if (m->sell.price != 0 && r1 != 0)
-      gm_SumSlotAmounts(r1->inventory, m->sell.player);
+      gm_SumSlotAmounts(r1->inventory, m->sell.town);
   }
   if (m->sell.buyer != -1) {
     m->sell.buyer = cm_ResolveId((int)m, m->sell.buyer);
@@ -3112,7 +3112,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     else
       o2 = gm_Query(*q, 1, 0, m->sell.item);
     if (m->sell.price != 0 && r2 != 0) {
-      if (gm_SumSlotAmounts(r2->inventory, m->sell.player) <
+      if (gm_SumSlotAmounts(r2->inventory, m->sell.town) <
           m->sell.count * m->sell.price)
         return 1;
     }
@@ -3155,7 +3155,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
         return 1;
     }
     if (m->sell.price != 0) {
-      gm_AddObjekt(r1->netId, ai_PlayerSlotsArr[m->sell.player].moneyGood,
+      gm_AddObjekt(r1->netId, ai_Towns[m->sell.town].moneyGood,
                    m->sell.count * m->sell.price);
       if (ys != 0 && ys->id == ob_IMPORTLAGER)
         r1->v1a4 += m->sell.count * m->sell.price;
@@ -3198,7 +3198,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     cm_LastObjectId = o2->objId;
   price:
     if (m->sell.price != 0 && r2 != 0) {
-      gm_TakeObjekt(r2->netId, ai_PlayerSlotsArr[m->sell.player].moneyGood,
+      gm_TakeObjekt(r2->netId, ai_Towns[m->sell.town].moneyGood,
                     m->sell.count * m->sell.price);
       if (y2 != 0 && y2->id == ob_IMPORTLAGER)
         r2->v1a0 += m->sell.count * m->sell.price;
@@ -5501,7 +5501,7 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
 int cm_ExGoodsRecord(G17MSG *m, G17STAT *s) {
   GMSTOCK *r;
 
-  r = gm_FindGoods(m->goods.player, m->goods.item);
+  r = gm_FindGoods(m->goods.town, m->goods.item);
   if (r == 0)
     return 1;
   memcpy(r, &m->data[1], sizeof(GMSTOCK));
@@ -5518,7 +5518,7 @@ int cm_ExGoodsRecord(G17MSG *m, G17STAT *s) {
 int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
   GMSTOCK *g;
 
-  g = gm_FindGoods(m->goods.player, m->goods.item);
+  g = gm_FindGoods(m->goods.town, m->goods.item);
   if (g == 0)
     return 1;
   g->daily[0] += m->goods.daily[0];

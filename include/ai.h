@@ -195,7 +195,7 @@ extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
 extern float
     ai_Rating; /* 0x6f1ba0, the smoothed game rating (statistics out[5]; the running rating ai_RatingBase follows it) */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 extern AIBLD *
     ai_MarketBuilding; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 extern AICHAR *ai_TownChar; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
@@ -323,8 +323,8 @@ int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v);                             /* 0x4c3d00 */
 void cm_BeginGroup(const char *s);                          /* 0x4c4540 */
 int cm_EndGroup(const char *s);                             /* 0x4c4580 */
-int cm_SendMoveGoods(int from, int to, unsigned char player, int amount); /* 0x4c47e0 */
-int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char player,
+int cm_SendMoveGoods(int from, int to, unsigned char town, int amount); /* 0x4c47e0 */
+int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town,
                         int price); /* 0x4c4880, cm.c */
 int cm_SendFieldDeltas(void);   /* 0x4c49a0, sends the message */
 int cm_SendRelations(int from, int to, int delta, int kind); /* 0x4c4b00 */

@@ -225,8 +225,8 @@ int rt_PutRouteMark(LCMAPWIN *win, int cart, RTPOINT *list, RTPOINT *p) {
   int index;
 
   hmap = d3_Scenes_afa5[0].hmap;
-  originX = ai_PlayerSlotsArr[ai_TownSlot].townX;
-  originY = ai_PlayerSlotsArr[ai_TownSlot].townY;
+  originX = ai_Towns[ai_TownSlot].townX;
+  originY = ai_Towns[ai_TownSlot].townY;
   b = gm_FindBuildingById(p->buildingId);
   if (b == 0)
     return -1;

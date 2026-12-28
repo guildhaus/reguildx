@@ -41,9 +41,9 @@ typedef struct
   char player[0x20]; /* 0x05, the player's name */
   char pad25[3];
   int playerWords
-      [2]; /* 0x28, the player slot's +0x40 / +0x44, its map place (GMPLAYERSLOT.mapX / mapY) */
+      [2]; /* 0x28, the town slot's +0x40 / +0x44, its map place (GMTOWN.mapX / mapY) */
   unsigned char
-      playerByte; /* 0x30, the player slot's +0x48 (GMPLAYERSLOT.maxPlayers) */
+      playerByte; /* 0x30, the town slot's +0x48 (GMTOWN.maxPlayers) */
   unsigned char players; /* 0x31, ai_NumPlayers */
   AITIME
   time; /* 0x32, ai_Time_rec (the save list shows its year / hour / minute) */

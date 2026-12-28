@@ -1484,7 +1484,8 @@ typedef struct
                 he_RunMoneyMessenger); the building is AIJOB.bldId */
       char ev27Padac[0x4];
       unsigned char
-          ev27Payer; /* 0xb0, the paying player's slot (AIMSG.payment.player; lc.c ai_MoneyExchangeWindow names it) */
+          ev27Town; /* 0xb0 (reguild: ev27Payer), the town slot (ai_Towns) whose money it pays (AIMSG.payment.town;
+                       lc.c ai_MoneyExchangeWindow names it) */
       char ev27Padb1[3];
       int ev27Amount; /* 0xb4, the amount paid */
     };
@@ -3026,7 +3027,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
          event keeps its words 0x54 further on (he.c AIJOB.ev27*) */
       int bld; /* 0x58, the bank the money goes out from (AIBLD.id) */
       unsigned char
-          player; /* 0x5c, the slot of the player it goes to (ai_PlayerSlotsArr) */
+          town; /* 0x5c (reguild: player), the town slot (ai_Towns) whose money it pays out */
       int amount; /* 0x60, the amount paid out, the messenger's fee taken */
     } payment;
     struct
@@ -3149,7 +3150,7 @@ typedef char ai_AssertAIMSG[sizeof(AIMSG) == 0xf8 ? 1 : -1];
 #define AI_GOODS_PRODUCTION_STORE 5
 #define AI_GOODS_STORE 0x11
 /* AIGOOD.type of the currencies, whose objects count a holder's money (gm_SumSlotAmounts, gm_Query's criterion 4 9);
-   a player slot's money good (GMPLAYERSLOT.moneyGood) is one */
+   a town slot's money good (GMTOWN.moneyGood) is one */
 #define AI_GOODS_MONEY 9
 /* AIOBJ.fill of a new object (gm_CreateObject): full */
 #define AI_OBJ_FULL 100

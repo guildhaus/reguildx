@@ -333,7 +333,7 @@
 //!                                  second title, as the personnel book's button sends it (without its four days on
 //!                                  the job)
 //!   MESSENGER <type>.<n> <slot> <amount>  the money messenger 0x27 of the amount of the player's money from the
-//!                                  player's bank (of any owner's numbering) to the player slot (0 .. 3), as the
+//!                                  player's bank (of any owner's numbering) to the town slot (0 .. 3), as the
 //!                                  exchange window sends it: a day later the bank gets the slot's money, the fee off
 //!   ALCHEMIST <k>                  the hire of the k-th alchemist candidate for the player's domicile, as the
 //!                                  candidates window hires him: issued at a frame, answered once he is made

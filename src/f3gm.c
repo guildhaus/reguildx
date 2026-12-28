@@ -21,9 +21,9 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 #define GAPDATA __declspec(align(1)) unsigned char
 #define GM_TABLE_A(p)                                                          \
-  (ai_PlayerSlotsArr[p].inhabitants) /* the player slot's first yearly table */
+  (ai_Towns[p].inhabitants) /* the town slot's first yearly table */
 #define GM_TABLE_B(p)                                                          \
-  (ai_PlayerSlotsArr[p].splendour) /* its second yearly table */
+  (ai_Towns[p].splendour) /* its second yearly table */
 #define GM_OBJ_PROTO_MASK                                                      \
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */
 
@@ -2982,7 +2982,7 @@ unsigned gm_TreeNodeRank(int p);
 int gm_LayoutTree(struct AIBLD *bld, struct AIOBJ *item, int w, int h);
 /* unit split: the declarations that moved to f3gmt (copies: drop what f3gm does not use) */
 extern int f3gm_ObjectCount; /* 0x6f1bdc */
-void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char player); /* 0x4c5710 */
+void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char town); /* 0x4c5710 */
 void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */
 void cm_BeginSendGroup(void);                              /* 0x4c3b30 */
 void cm_EndSendGroup(void);                                /* 0x4c3b40 */

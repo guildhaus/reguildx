@@ -67,7 +67,7 @@ int io_TrailingDigits(char *s, int n, char *out) {
    3 the profession title + names, 4 the job / rank title + first name, 5 the profession title, 6 the family
    (else the first) name, 7 first + family name, 8 / 9 the profession (9: the privilege's office from flags1cc)
    or level title + first name; c 2 makes it a genitive ("'" after s / z / ss / x, else "s"), c is also the
-   case txt_Field picks for 8 / 9. The player's own character is the player slot's name. Returns 0 for no
+   case txt_Field picks for 8 / 9. The player's own character is the town slot's name. Returns 0 for no
    character (the text TXT_MN_PERSONALBUCH_NIEMAND) */
 int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
   char A[0x100], B[0x100], C[0x100];
@@ -93,7 +93,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
   if ((char *)rec == (char *)ai_TownChar) {
-    strcpy(out, ai_PlayerSlotsArr[ai_TownSlot].name);
+    strcpy(out, ai_Towns[ai_TownSlot].name);
     if (c == 2)
       strcat(out, "'s");
     return 1;
@@ -312,7 +312,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
   if ((char *)rec == (char *)ai_TownChar) {
-    strcpy(out, ai_PlayerSlotsArr[ai_TownSlot].name);
+    strcpy(out, ai_Towns[ai_TownSlot].name);
     if (c == 2)
       strcat(out, "s");
     return 1;
@@ -732,11 +732,11 @@ int io_PrintText(intptr_t fmt, ...) {
         pos++;
         break;
       case 'w':
-        /* the argument is a player index: the city id (word +0x54) of its player slot picks the city
+        /* the argument is a player index: the city id (word +0x54) of its town slot picks the city
            name (the text pairs from txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME]) */
         strcpy(tmp, txt_Field(
                         txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME +
-                                 ai_PlayerSlotsArr[va_arg(ap, int)].moneyGood * 2],
+                                 ai_Towns[va_arg(ap, int)].moneyGood * 2],
                         1, 8));
         memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
                 strlen(buf) + 1 - pos);
@@ -1428,11 +1428,11 @@ void txt_Format(char *out, intptr_t id0, ...) {
         }
         break;
       case 'w':
-        /* the argument is a player index: the city id (word +0x54) of its player slot picks the city
+        /* the argument is a player index: the city id (word +0x54) of its town slot picks the city
            name (the text pairs from txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME]) */
         strcpy(tmp, txt_Field(
                         txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME +
-                                 ai_PlayerSlotsArr[va_arg(ap, int)].moneyGood * 2],
+                                 ai_Towns[va_arg(ap, int)].moneyGood * 2],
                         1, 8));
         memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
                 strlen(buf) + 1 - pos);

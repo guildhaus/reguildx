@@ -119,8 +119,8 @@ typedef struct
 
 typedef struct
     G17GOODSMSG { /* 0x1f bytes, the data of message 0x40 (cm_SendGoodsDelta, its handler 0x4cb730
-                     adds the deltas to the goods record gm_FindGoods(player, item)) */
-  unsigned char player; /* 0x00 */
+                     adds the deltas to the goods record gm_FindGoods(town, item)) */
+  unsigned char town; /* 0x00 (reguild: player), the town slot (ai_Towns) whose goods record it is */
   unsigned short item;  /* 0x01, GMSTOCK.item */
   int daily[3];         /* 0x03, the deltas of GMSTOCK.daily[0..2] */
   float demand;         /* 0x0f, the deltas of the floats of GMSTOCK */
@@ -263,7 +263,7 @@ typedef struct
   int from;     /* 0x00, -1: none */
   int to;       /* 0x04, -1: none */
   int objectId; /* 0x08, the next object id (the original's server's; the port's counts on every machine) */
-  unsigned char player; /* 0x0c, the player whose good / money moves */
+  unsigned char town; /* 0x0c (reguild: player), the town slot (ai_Towns) whose money good moves, not a player */
   int amount;           /* 0x0d */
 } G17MOVEGOODSMSG;
 
@@ -274,7 +274,7 @@ typedef struct
   int seller;          /* 0x04, the id they come from, -1: none */
   unsigned short item; /* 0x08, the goods prototype */
   int objectId; /* 0x0a, the next object id (the original's server's; the port's counts on every machine) */
-  unsigned char player; /* 0x0e, the player slot whose money good pays */
+  unsigned char town; /* 0x0e (reguild: player), the town slot (ai_Towns) whose money good pays */
   int count;            /* 0x0f */
   int price;            /* 0x13, per unit, 0: no payment */
 } G17SELLMSG;

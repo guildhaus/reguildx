@@ -201,7 +201,7 @@ int gm_AddObjekt(int id, int proto, int n);  /* 0x500970, hmt.h: void * n */
 int gm_AddNegative(int id, int good, int n); /* 0x500ae0 */
 extern struct AIGOOD
     *ai_Goods; /* 0x91aaf0, the goods (0x41 bytes each, the kind at 0) */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o);      /* 0x50aaf0 */
 int gm_ListStock(struct AIOBJ *l, int item);              /* 0x50ab50 */
 int gm_RemoveObject(struct AIOBJ **list, unsigned item);  /* 0x4ffff0 */
@@ -312,10 +312,10 @@ int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned ch
                      const char *family);                       /* 0x4c46d0 */
 void cm_SendTakeOverCharacter(int taker, int taken);                /* 0x4c4770 */
 void cm_SendDeleteObject(int objectId);                           /* 0x4c47b0 */
-int cm_SendMoveGoods(int from, int to, unsigned char player, int amount); /* 0x4c47e0 */
-int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player,
+int cm_SendMoveGoods(int from, int to, unsigned char town, int amount); /* 0x4c47e0 */
+int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,
                               int amount); /* 0x4c4830 */
-int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char player,
+int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town,
                         int price);            /* 0x4c4880 */
 int cm_SendMakeGoods(int objId, int item, int runs); /* 0x4c48e0 */
 int cm_SendCartRoute(int to, int from, int objId); /* 0x4c4920 */
@@ -375,7 +375,7 @@ int cm_SendHire(struct AIBLD *bld, unsigned char kind, int title,
                      int job);                                /* 0x4c55d0 */
 void cm_SendCharModel(int charId, const char *s);                /* 0x4c5690 */
 void cm_SendGoodsRecord(void *p, unsigned char k);          /* 0x4c56d0 */
-void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char player); /* 0x4c5710 */
+void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char town); /* 0x4c5710 */
 void cm_SendLoadStatistics(void *p);                             /* 0x4c5800 */
 void cm_SendUpdateSmoke(int bldId);                             /* 0x4c5840 */
 void cm_SendSkillsChanged(int charId);                           /* 0x4c5870 */

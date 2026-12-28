@@ -40,7 +40,7 @@ examples to copy; read at least two.
   only a type that holds valid values (an enum, a range type, a checked struct).
 - Add every field read to the layout table in `world_test.c`.
 - State outside the record (a table indexed by a record's field, the same on every machine) is read through `World`.
-- Money (the original's `cm_SendMoveGoods` / `cm_SendMoveGoodsUnchecked` with the player slot's money good; not
+- Money (the original's `cm_SendMoveGoods` / `cm_SendMoveGoodsUnchecked` with the town slot's money good; not
   `cm_SendMoneyDelta`, which moves action points, `AICHAR.money`): read it with `World.money(holder)`, move it with
   `World.moveMoney(payer, payee, amount)` (null: none), whose `MoneyError` joins the command's `ApplyError`; it checks
   and refuses before it writes, so a command checks its own rules first and moves money last. A holder is a player, a

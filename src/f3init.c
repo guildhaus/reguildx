@@ -123,9 +123,9 @@ int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigne
 int cm_FlushSendQueue();                     /* 0x4c3680 */
 int cm_ExecCommands();                       /* 0x4c4190 */
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
-int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char player,
+int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town,
                         int price);                             /* 0x4c4880 */
-int cm_SendMoveGoods(int from, int to, unsigned char player, int amount); /* 0x4c47e0 */
+int cm_SendMoveGoods(int from, int to, unsigned char town, int amount); /* 0x4c47e0 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
                      void *v); /* 0x4c3d90 */
 int cm_SendFieldValues(void);  /* 0x4c49e0 */
@@ -410,7 +410,7 @@ void init_FreeScenes(void) {
     i++;
   } while (i < D3_MAX_SCENES);
 }
-/* 0x50d550, the scene object callback (a function start Ghidra missed) that allocates the building for a "gb_NAME" scene object o (0x50d100 resolved the name to the building type, bits 0x2000000 in +0x48): a new instance of the type without an owner (0x501580), for the KONTOR (type 0x47) the office of the player slot whose name is the part after the last '_' of the object name (the slot number goes to +0x65, its name to +5); the object and the building are linked (+0x61 / +0x200) and "f3_init:Gebaeude des Typs %s allokiert" is the (unused) log text. An object without a state of its own takes its parent's record. */
+/* 0x50d550, the scene object callback (a function start Ghidra missed) that allocates the building for a "gb_NAME" scene object o (0x50d100 resolved the name to the building type, bits 0x2000000 in +0x48): a new instance of the type without an owner (0x501580), for the KONTOR (type 0x47) the office of the town slot whose name is the part after the last '_' of the object name (the slot number goes to +0x65, its name to +5); the object and the building are linked (+0x61 / +0x200) and "f3_init:Gebaeude des Typs %s allokiert" is the (unused) log text. An object without a state of its own takes its parent's record. */
 
 void init_AllocSceneBuilding(D3OBJECT *o) {
   char buf[0x100];
@@ -436,11 +436,11 @@ void init_AllocSceneBuilding(D3OBJECT *o) {
           u = strrchr(o->name, '_') + 1;
           strcpy(tail, u);
           for (i = 1; i < 4; i++) {
-            if (ai_PlayerSlotsArr[i].name[0] == 0)
+            if (ai_Towns[i].name[0] == 0)
               break;
-            if (stricmp(tail, ai_PlayerSlotsArr[i].name) == 0) {
-              b->playerSlot = i;
-              strcpy(b->name, ai_PlayerSlotsArr[i].name);
+            if (stricmp(tail, ai_Towns[i].name) == 0) {
+              b->townSlot = i;
+              strcpy(b->name, ai_Towns[i].name);
               break;
             }
           }
@@ -1310,7 +1310,7 @@ void init_CreateOpeningObjects(void) {
 /* 0x50f340, the market stalls of the town: for every market building (prototype 0x47) the two stall objects
    of its object list - 0x1db the sale stall, 0x1dc the purchase stall - get the number of goods in the
    city's import list (0x1db) / export list (0x1dc) (the 16 words at +0x2ac / +0x2cc of the owner city's
-   player slot) as their count field, the capacity 4, and both directions of the goods are sent to the
+   town slot) as their count field, the capacity 4, and both directions of the goods are sent to the
    clients (0x4c4880) */
 
 void init_StockMarketStalls(void) {
@@ -1320,12 +1320,12 @@ void init_StockMarketStalls(void) {
 
   b = gm_BuildQuery(1, 0, INIT_KONTOR_BUILDING);
   while (b != 0) {
-    owner = b->playerSlot;
+    owner = b->townSlot;
     st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlotsArr[owner].import[i] != 0)
+        if (ai_Towns[owner].import[i] != 0)
           n++;
       }
       cm_BeginFieldBlock(st, st->objId);
@@ -1334,10 +1334,10 @@ void init_StockMarketStalls(void) {
       cm_AddFieldDelta(4, 1, (char *)&st->count - cm_FieldObject, &n);
       cm_SendFieldDeltas();
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlotsArr[owner].import[i] != 0) {
-          cm_SendExSellObject(st->objId, -1, ai_PlayerSlotsArr[owner].import[i], 1,
+        if (ai_Towns[owner].import[i] != 0) {
+          cm_SendExSellObject(st->objId, -1, ai_Towns[owner].import[i], 1,
                               ai_TownSlot, 0);
-          cm_SendExSellObject(-1, st->objId, ai_PlayerSlotsArr[owner].import[i], 1,
+          cm_SendExSellObject(-1, st->objId, ai_Towns[owner].import[i], 1,
                               ai_TownSlot, 0);
         }
       }
@@ -1346,7 +1346,7 @@ void init_StockMarketStalls(void) {
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlotsArr[owner].export[i] != 0)
+        if (ai_Towns[owner].export[i] != 0)
           n++;
       }
       cm_BeginFieldBlock(st, st->objId);
@@ -1355,10 +1355,10 @@ void init_StockMarketStalls(void) {
       cm_AddFieldDelta(4, 1, (char *)&st->count - cm_FieldObject, &n);
       cm_SendFieldDeltas();
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlotsArr[owner].export[i] != 0) {
-          cm_SendExSellObject(st->objId, -1, ai_PlayerSlotsArr[owner].export[i], 1,
+        if (ai_Towns[owner].export[i] != 0) {
+          cm_SendExSellObject(st->objId, -1, ai_Towns[owner].export[i], 1,
                               ai_TownSlot, 0);
-          cm_SendExSellObject(-1, st->objId, ai_PlayerSlotsArr[owner].export[i], 1,
+          cm_SendExSellObject(-1, st->objId, ai_Towns[owner].export[i], 1,
                               ai_TownSlot, 0);
         }
       }
@@ -2659,7 +2659,7 @@ void init_LoadSiteScene(char *name) {
   }
 }
 /* 0x510ad0, initialises the town of the city file `city` (the start of a game): reads the city INI into the
-   player slot table (init_LoadCityINI), loads the town scene "scenes/*stadt_%s.ed3" (init_LoadTownScene) and
+   town slot table (init_LoadCityINI), loads the town scene "scenes/*stadt_%s.ed3" (init_LoadTownScene) and
    returns 1 when it does not exist, empties the offices (amt_InitTable) and the crimes (gv_ClearCrimes),
    allocates the buildings and the site names of the scene objects (init_AllocSceneBuilding /
    init_SceneNameToPrototype), inherits the owners (init_InheritOwner) and merges the 16 building site groups
@@ -2674,9 +2674,9 @@ int init_InitTown(char *city) {
   char ok;
   AIBLD *h;
   int i;
-  GMPLAYERSLOT *p;
+  GMTOWN *p;
   AICHAR *ch;
-  GMPLAYERSLOT *pc;
+  GMTOWN *pc;
   int bank;
 
   ai_NextObjectId = 1;
@@ -2733,13 +2733,13 @@ int init_InitTown(char *city) {
   }
   cm_EndSendGroup();
   i = 1;
-  p = &ai_PlayerSlotsArr[1];
+  p = &ai_Towns[1];
   do {
     if (p->moneyGood != 0)
       cm_SendMoveGoods(ai_TownChar->netId, -1, i, 200000000);
     p++;
     i++;
-  } while ((intptr_t)&p->moneyGood < (intptr_t)&ai_PlayerSlotsArr[4].moneyGood);
+  } while ((intptr_t)&p->moneyGood < (intptr_t)&ai_Towns[4].moneyGood);
   init_CreateOpeningObjects();
   cm_BeginSendGroup();
   init_StockMarketStalls();
@@ -2756,14 +2756,14 @@ int init_InitTown(char *city) {
   }
   gm_UpdatePlayers();
   i = 0;
-  pc = ai_PlayerSlotsArr;
+  pc = ai_Towns;
   do {
     if (pc->name[0] == 0)
       break;
     gm_InitPlayerRecord(i);
     pc++;
     i++;
-  } while ((intptr_t)pc < (intptr_t)&ai_PlayerSlotsArr[4]);
+  } while ((intptr_t)pc < (intptr_t)&ai_Towns[4]);
   cm_BeginSendGroup();
   gm_SyncMarket(ai_TownSlot);
   cm_EndSendGroup();
@@ -2796,7 +2796,7 @@ void init_ShowStatus(intptr_t t) {
    takes it for the start couple, 0x57bc30 is the default profile of the demo. Layout from those writers and
    from the registration message 0xc (0x4c46d0: short + 0xc, byte + 0xe, int + 0xf, sex + 0x13, faith + 0x14) */
 
-/* 0x510e50, the start of a network game for the joining or hosting player (strings "%s/AUGSBURG.NET", "scenes/*network.ed3", "\\game.INI", section "Network"): waits for the flags in 0x6f2594 (1 = host, 4 = ready), loads the city file `name` (default "gamedata/cities/AUGSBURG.NET"), writes the player names to game.INI, registers the player profile (0x4c46d0), sets up the network scene, gives each player slot its start objects (0x4fec10 / 0x4ff450). Returns 1 when the city could not be loaded, 2 when 0x520b80 fails, else 0.
+/* 0x510e50, the start of a network game for the joining or hosting player (strings "%s/AUGSBURG.NET", "scenes/*network.ed3", "\\game.INI", section "Network"): waits for the flags in 0x6f2594 (1 = host, 4 = ready), loads the city file `name` (default "gamedata/cities/AUGSBURG.NET"), writes the player names to game.INI, registers the player profile (0x4c46d0), sets up the network scene, gives each town slot its start objects (0x4fec10 / 0x4ff450). Returns 1 when the city could not be loaded, 2 when 0x520b80 fails, else 0.
    The remaining difference is the frame (0x310 against the original's 0x384): 0x74 bytes of locals are missing, every local below ini is shifted. */
 extern unsigned ai_nSeedMission;      /* 0x75e120 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924 */
@@ -2932,7 +2932,7 @@ int init_StartNetworkGame(char *name) {
   if (flags != 0) {
     init_FillMarkets(ai_TownSlot);
     for (i = 0; i < 4; i++) {
-      if (ai_PlayerSlotsArr[i].name[0] == 0)
+      if (ai_Towns[i].name[0] == 0)
         break;
       gm_SyncMarket(i);
       gm_RandomMarketShake(i);
@@ -3042,7 +3042,7 @@ int init_SetupNewGame(int n) {
       i++;
     } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
   }
-  if ((int)ai_PlayerSlotsArr[n].maxPlayers - ai_NumPlayers > 0) {
+  if ((int)ai_Towns[n].maxPlayers - ai_NumPlayers > 0) {
     tab[0] = 0x18;
     tab[1] = 0x27;
     tab[2] = 0x33;
@@ -3070,7 +3070,7 @@ int init_SetupNewGame(int n) {
         p += 0x21c;
       } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
     }
-    init_CreateOpponents((int)ai_PlayerSlotsArr[n].maxPlayers - ai_NumPlayers, 8,
+    init_CreateOpponents((int)ai_Towns[n].maxPlayers - ai_NumPlayers, 8,
                          tab);
   }
   init_OpenTown();
@@ -3262,7 +3262,7 @@ void init_LocalData(void) {
   if ((ai_GameFlags & GAME_NETSAVED) == 0) {
     gm_UpdatePlayers();
     for (i = 0; i < 4; i++) {
-      if (ai_PlayerSlotsArr[i].name[0] == 0)
+      if (ai_Towns[i].name[0] == 0)
         break;
       gm_InitPlayerRecord(i);
     }
@@ -4417,13 +4417,13 @@ int init_LoadCityINI(char *city, int slot) {
   char ini[0x104];
   int nums[64];
   char buf[0x200]; /* the neighbour names (0x40 bytes each), then the keys */
-  GMPLAYERSLOT *s;
+  GMTOWN *s;
   char *p;
   int i;
 
   if (slot == 0)
-    memset(ai_PlayerSlotsArr, 0, sizeof ai_PlayerSlotsArr);
-  s = &ai_PlayerSlotsArr[slot];
+    memset(ai_Towns, 0, sizeof ai_Towns);
+  s = &ai_Towns[slot];
   snprintf(val, sizeof(val), "%s/%s.ini", main_CitiesDir, city);
   main_GfxFile(ini, val); /* the port's: the install's below the own folder */
   GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown", val, sizeof(val),

@@ -2726,7 +2726,7 @@ void he_AllocTownFestival(AIJOB *e) {
   e->stage = 0;
 }
 /* 0x5483f0 (the Ghidra function 0x548410 starts after the free in the state -2), the run handler of event 0x53:
-   formats the news 0x10c2 (the own player slot's name text at +0x20, one of the texts 0x10c4 .. 0x10c6); every
+   formats the news 0x10c2 (the home town's name text at +0x20, one of the texts 0x10c4 .. 0x10c6); every
    living character (health >= 2) of kind 5 / 6 / 7 looks for a building of the kinds 7 / 22
    (ai_PickActionBuilding); kinds 6 / 7 get the news; with a building found it is paid 1% of its worth times
    2 .. 5 by the own player (cm_SendMoveGoodsUnchecked) and kinds 6 / 7 get the news 0x10c3 (the building, the
@@ -2750,7 +2750,7 @@ void he_RunTownFestival(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  txt_Format(news, TXT_H2_FEST, ai_PlayerSlotsArr[ai_TownSlot].townName,
+  txt_Format(news, TXT_H2_FEST, ai_Towns[ai_TownSlot].townName,
              util_Random(3) + TXT_H2_FEST_REPLACE);
   kinds.s.lo =
       (1 << 22) |
@@ -4751,7 +4751,7 @@ static void he_TitleCeremonyWindow(AIJOB *e) {
     else if (t->titleTitle != 2)
       io_PrintText(
           TXT_VERLEIHUNG_TITEL_ERHALTEN,
-          ai_PlayerSlotsArr[ai_TownSlot].townName, &e->start, c->id,
+          ai_Towns[ai_TownSlot].townName, &e->start, c->id,
           (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH : t->titleTitle + TXT_TITEL_WEIBLICH));
     else {
       if (c->sex != 0)
@@ -4759,7 +4759,7 @@ static void he_TitleCeremonyWindow(AIJOB *e) {
       else
         text = TXT_TITEL_MAENNLICH + 2;
       io_PrintText(TXT_VERLEIHUNG_TITEL_ERHALTEN + 1,
-                   ai_PlayerSlotsArr[ai_TownSlot].townName, &e->start, c->id,
+                   ai_Towns[ai_TownSlot].townName, &e->start, c->id,
                    text);
     }
     if (t->titleTitle == 2) {
@@ -6565,7 +6565,7 @@ void he_RunRanking(AIJOB *e) {
       strncpy(head.titles[i], tmp, sizeof(head.titles[i]));
       head.titles[i][0x17] = 0;
     }
-    strcpy(head.player, ai_PlayerSlotsArr[ai_TownSlot].townName);
+    strcpy(head.player, ai_Towns[ai_TownSlot].townName);
     strcpy(head.worthTitle, "Verm\xf6gen");
     strcpy(head.pointsTitle, "Gewinnpunkte");
     head.count = (unsigned char)cnt;
@@ -6999,9 +6999,9 @@ void he_RunSixGroupEvent(AIJOB *ev) {
 
   if (ev->stage == 0xc) {
     if (ev->grpMode == 0)
-      txt_Format(text, TXT_H2_AUFRUHR, ai_PlayerSlotsArr[ai_TownSlot].townName);
+      txt_Format(text, TXT_H2_AUFRUHR, ai_Towns[ai_TownSlot].townName);
     else
-      txt_Format(text, TXT_H2_AUFSTAND, ai_PlayerSlotsArr[ai_TownSlot].townName);
+      txt_Format(text, TXT_H2_AUFSTAND, ai_Towns[ai_TownSlot].townName);
     for (i = 0; i < 768; i++) {
       if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
         he_Notice(ai_Chars[i].netId, -1, text, 0x20, 0x600, "");
@@ -7066,7 +7066,7 @@ static void he_ExamQuestionWindow(AIJOB *e) {
   d2_CentreViewWindows(e->slot->win);
   d2_SetForm(e->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_H2_BELAGERUNG_START, ai_PlayerSlotsArr[ai_TownSlot].townName, e->chr);
+  io_PrintText(TXT_H2_BELAGERUNG_START, ai_Towns[ai_TownSlot].townName, e->chr);
 }
 /* 0x552090, the run handler of the master exam question 0x7e (its alloc handler he_AllocDueInTwo): the stages -1 / -2
    free it (and its slot); stage 0 opens the slot "Berufe\Messagebox_Meisterpruefung" (none: the event is freed),

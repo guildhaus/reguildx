@@ -148,13 +148,13 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
           if (t->kind == gt_MARKTPLATZ)
             price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
           else if (t->kind == gt_KONTOR)
-            price = (int)(gm_GoodsPrice(g->id, b->playerSlot) * 1.1f);
+            price = (int)(gm_GoodsPrice(g->id, b->townSlot) * 1.1f);
           else
             price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->priceFactor);
         }
         if (n > 0) {
           if (gm_CharCurrency(o, pl) < n * price) {
-            io_TownDisplayName(ai_PlayerSlotsArr[pl].name, name);
+            io_TownDisplayName(ai_Towns[pl].name, name);
             txt_Format(buf, TXT_ROUTE_CITY_NO_MONEY, name, TXT_OBJ_KARREN_GROSS_NAME, name, pl);
             he_Notice(o->netId, -1, buf, 0, 0x5ef, "");
           }

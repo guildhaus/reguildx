@@ -5341,7 +5341,7 @@ void ai_CityStatsPanel(void) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_STADTINFOS_REICHTUM_INFOS_UEBERSCHRIFT,
-               ai_PlayerSlotsArr[ai_TownSlot].townName, &ai_Time_rec);
+               ai_Towns[ai_TownSlot].townName, &ai_Time_rec);
   ord_GetStatistics(&stats);
   d2_SetForm(win, 2);
   io_PrintText(TXT_STADTINFOS_REICHTUM_INFOS_EINWOHNER, (int)ai_RatingBase);
@@ -7555,7 +7555,7 @@ void ai_Miracle(AICHAR *me, int which,
     price = (int)((util_Random(3) + 2) * (worth * 0.01));
     cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot, price);
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_MADONNA, c->id, bld,
-               c->id, price, ai_PlayerSlotsArr[ai_TownSlot].townName);
+               c->id, price, ai_Towns[ai_TownSlot].townName);
     strcat(title, text);
   } else if (which == 1) {
     int v;

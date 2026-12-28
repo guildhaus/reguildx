@@ -1210,7 +1210,7 @@ int ai_ChooseProfessionWindow(AICHAR *parent, AICHAR *child) {
 /* 0x5cf4f0, the university window "special\uni" (ai_CharInfoPanel): the player sends child to study. The three
    offers come from ai_RollStudyOffers for the player's character (per offer: the fee, the subject, the level);
    the caption 0x1a9d names the child (0x1aa0 / 0x1aa1 by sex, the id, 5); each offer is a row (y = i * 0x5a + 10)
-   of the picture 0x4c6 (interactive, style 3), the town of the player slot i + 1, the texts 0x16b7 + subject and
+   of the picture 0x4c6 (interactive, style 3), the town of the town slot i + 1, the texts 0x16b7 + subject and
    0x16b7 + level and the fee ("%T"); the third form holds the close button 0x1ba8. A click on a row sends the
    study message 0x5f to the child (flags 0x12; the player's character, the fee, the subject, the level), sets
    the child's powerFlags 0x10000 and closes the window (1); the close button or a right click closes it (0).
@@ -1236,7 +1236,7 @@ int ai_UniversityWindow(AICHAR *parent, AICHAR *child) {
     ctrl[i] = d2_WinOpenPic(0x14, i * 0x5a + 10, 0x4c6, d2_LastWindow);
     d2_Objs_ptr[ctrl[i]].interactive = 1;
     d2_Objs_ptr[ctrl[i]].style = 3;
-    txt_Format(text, (intptr_t)"%s", ai_PlayerSlotsArr[i + 1].name);
+    txt_Format(text, (intptr_t)"%s", ai_Towns[i + 1].name);
     d2_CreateWinText(0xbe, i * 0x5a + 10, text, d2_LastWindow);
     txt_Format(text, (intptr_t)"%s", offers[i].subject + TXT_TALENTE);
     d2_CreateWinText(0xbe, i * 0x5a + 0x1e, text, d2_LastWindow);

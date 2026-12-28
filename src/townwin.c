@@ -210,7 +210,7 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
 void d2_SetBackgroundTexture();
 int gm_SumListMoney(
     void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no player slot */
+        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no town slot */
 void ai_BardWindow(void);
 void ai_NoticeBoardWindow(void);
 typedef struct
@@ -457,7 +457,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_RATHAUS_BUERGERRECHT_MENUE, me->id, 16000,
-               ai_PlayerSlotsArr[ai_TownSlot].townName);
+               ai_Towns[ai_TownSlot].townName);
   d2_ClickId = -1;
   do {
     if (dm_L.rup != 0)
@@ -818,7 +818,7 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
     int limit;
 
     text = io_PrintText(TXT_MN_ZUNFTHAUS_GILDENKASSE_MENUE + 1,
-                        ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
+                        ai_Towns[ai_TownSlot].moneyGood * 2 +
                             TXT_OBJ_KEIN_OBJEKT_NAME);
     ai_AmountLimit(0x640, worth, 0x20, &limit);
     d2_SetObjValue(d2_GetWinObj(win, 1, text),
@@ -1316,14 +1316,14 @@ void ai_DonationWindow(AIBLD *bld) {
   io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU);
   if (!ok) {
     io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU + 1, ai_PlayerId,
-                 ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
+                 ai_Towns[ai_TownSlot].moneyGood * 2 +
                      TXT_OBJ_KEIN_OBJEKT_NAME);
   } else {
     int amount;
 
     v = io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU + 2, ai_PlayerId, bld->owner,
                      TXT_RELIGION_KATHOLIKEN,
-                     ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
+                     ai_Towns[ai_TownSlot].moneyGood * 2 +
                          TXT_OBJ_KEIN_OBJEKT_NAME);
     ai_AmountLimit(least, money, 0x20, &amount);
     slider = d2_GetWinObj(win, 1, v);

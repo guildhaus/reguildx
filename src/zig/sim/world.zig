@@ -1560,9 +1560,9 @@ pub const World = struct {
             .building_jobs = &c.gm_BuildingJobs,
             // the money good of the home town's slot, as the interface pays with ai_TownSlot: the city file
             // and the saves give both, the same on every machine (netsum.c's table g holds them)
-            .currency = if (c.ai_TownSlot < c.GM_PLAYER_SLOTS) c.ai_PlayerSlotsArr[c.ai_TownSlot].moneyGood else 0,
-            .currency_rate = if (c.ai_TownSlot < c.GM_PLAYER_SLOTS)
-                currencyRate(c.ai_PlayerSlotsArr[c.ai_TownSlot].moneyGood)
+            .currency = if (c.ai_TownSlot < c.GM_TOWNS) c.ai_Towns[c.ai_TownSlot].moneyGood else 0,
+            .currency_rate = if (c.ai_TownSlot < c.GM_TOWNS)
+                currencyRate(c.ai_Towns[c.ai_TownSlot].moneyGood)
             else
                 0,
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },

@@ -1031,7 +1031,7 @@ void sv_UpdateGroundplan(unsigned flags) {
     sv_GroundplanScene = d3_CurrentScene;
   }
   if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0) {
-    strcpy(name, ai_PlayerSlotsArr[ai_TownSlot].name);
+    strcpy(name, ai_Towns[ai_TownSlot].name);
     strupr(name);
     sprintf(path, "_STADTWAPPEN_%s", name);
     pic = d2_FindPic(path);
@@ -1164,7 +1164,7 @@ struct D3VECTOR;
 
 int gm_SumListMoney(
     void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no player slot */
+        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no town slot */
 /* 0x522f10, the city / time panel (the big panel at the top of the screen), only while the player's character
    is in state 6: blits the saved view shape back; a & 1 rebuilds the widgets (the shield, the money and name
    texts, the clock / compass pictures, the help captions from the text list), then every call draws the date
@@ -1359,7 +1359,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
                  sv_ButtonCompare);
     if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0) {
       if (sv_ButtonCityStats == -1) {
-        strcpy(name, ai_PlayerSlotsArr[ai_TownSlot].name);
+        strcpy(name, ai_Towns[ai_TownSlot].name);
         strupr(name);
         sprintf(arms, "_STADTWAPPEN_%s", name);
         pic = d2_FindPic(arms);
@@ -1377,7 +1377,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       } else if (sv_ButtonCityStats != -1)
         strcpy(d2_Objs_ptr[sv_ButtonCityStats].u.caption, "");
       d2_SetFont(0x56);
-      strcpy(name, ai_PlayerSlotsArr[ai_TownSlot].townName);
+      strcpy(name, ai_Towns[ai_TownSlot].townName);
       d2_DrawTextBox(d2_ScreenWidth - 0x70, 0x5d, 0x68, 0x14, d2_ScreenSurf, name,
                      8);
     } else if (sv_ButtonCityStats != -1) {
@@ -1387,7 +1387,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
     d2_SetFont(0x54);
     if (sv_ResearchClass == 0) {
       if (ai_FallbackBuilding != 0 && ai_FallbackBuilding->type == gb_KONTOR)
-        who = ai_FallbackBuilding->playerSlot;
+        who = ai_FallbackBuilding->townSlot;
       else
         who = ai_TownSlot;
       n = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, who) +
@@ -2157,8 +2157,8 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
 
   gm_ClockToDate(t, &date);
   season = sv_ClockSeason(t);
-  sv_CloudChance = ai_PlayerSlotsArr[ai_TownSlot].rainChance[season];
-  sv_SeasonClimate = ai_PlayerSlotsArr[ai_TownSlot].snowChance[season];
+  sv_CloudChance = ai_Towns[ai_TownSlot].rainChance[season];
+  sv_SeasonClimate = ai_Towns[ai_TownSlot].snowChance[season];
   if (reroll != 0) {
     if (season == 3) {
       sv_WinterWx_idx = (util_Random(100) < sv_CloudChance / 2) + 1;
@@ -3624,7 +3624,7 @@ int sv_AddPanelButton(int x, int y, char *text) {
   return w;
 }
 /* 0x528860, opens the building info panel (sv_PanelForm, "panel\infopanel_gebaeude") for the building b unless one is open:
-   the title (kind 0x47: text 0x870 and the name of the player slot b->playerSlot; else the owner's name markup, the kind's
+   the title (kind 0x47: text 0x870 and the name of the town slot b->townSlot; else the owner's name markup, the kind's
    name text 0x48e + 14 * kind and, when b has a name of its own, "$A>name<"), the building picture 0x427 + kind centred in
    the window (sv_PanelBldPic, interactive; its user record is the owner's character unless that is the player), the
    health bar (sv_PanelHealthBar, the level 0 .. 100; not for the kinds 0x47 / 0x1d / 0x57) and, unless flag 1 of
@@ -3652,7 +3652,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
       io_PrintText((intptr_t)"$Z%s$A%s", name, b->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
   } else {
     io_PrintText((intptr_t)"$Z%s$A%s", TXT_GEB_KONTOR_NAME,
-                 ai_PlayerSlotsArr[b->playerSlot].name);
+                 ai_Towns[b->townSlot].name);
   }
   d2_SetForm(sv_PanelForm, 0);
   sv_PanelBldPic = d2_WinOpenPic((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1, 0x48,
@@ -3943,7 +3943,7 @@ void sv_RefreshPanel(void) {
                      sv_PickedObject->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
     } else {
       io_PrintText((intptr_t)"$Z%s$A%s", TXT_GEB_KONTOR_NAME,
-                   ai_PlayerSlotsArr[sv_PickedObject->playerSlot].name);
+                   ai_Towns[sv_PickedObject->townSlot].name);
     }
     d2_SetObjValue(sv_PanelHealthBar, 0, 100, level);
     fl = sv_PickedObject->flags5a;

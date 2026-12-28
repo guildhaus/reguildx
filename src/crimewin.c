@@ -212,7 +212,7 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
 void d2_SetBackgroundTexture();
 int gm_SumListMoney(
     void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no player slot */
+        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no town slot */
 void ai_BardWindow(void);
 void ai_NoticeBoardWindow(void);
 typedef struct

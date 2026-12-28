@@ -3521,9 +3521,9 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
       o = gm_Query(bld->objList, 2, 0, ob_IMPORTLAGER, 6);
       if (o) {
         for (it = gm_Query(o->list, 1, 5); it; it = gm_QueryNext()) {
-          q = gm_FindGoods(bld->playerSlot, it->id);
+          q = gm_FindGoods(bld->townSlot, it->id);
           if (q && q->amount) {
-            price = gm_GoodsPrice(it->id, (unsigned char)bld->playerSlot);
+            price = gm_GoodsPrice(it->id, (unsigned char)bld->townSlot);
             diff = gm_ItemPrice(it->id, 100) - price;
             for (i = 0; i < ai_NSlots; i++)
               if (ai_Slots[i].item == it->id)
@@ -3559,11 +3559,11 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
         o2 = gm_Query(bld->objList, 2, 0, ob_IMPORTLAGER, 6);
         if (o2) {
           for (it = gm_Query(o2->list, 1, 5); it; it = gm_QueryNext()) {
-            q = gm_FindGoods(bld->playerSlot, it->id);
+            q = gm_FindGoods(bld->townSlot, it->id);
             if (q && q->amount) {
               price = gm_ItemPrice(it->id, 100);
               diff =
-                  gm_GoodsPrice(it->id, (unsigned char)bld->playerSlot) - price;
+                  gm_GoodsPrice(it->id, (unsigned char)bld->townSlot) - price;
               for (i = 0; i < ai_NEntries_pt7; i++)
                 if (ai_arEntries[i].item == it->id)
                   break;
@@ -6099,7 +6099,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                         n = min(amt, sl->buyAmount);
                         msg.amount[nB] = n;
                         if (bl->type == gb_KONTOR)
-                            exp[bl->playerSlot] = (int)(n * sl->price + exp[bl->playerSlot]);
+                            exp[bl->townSlot] = (int)(n * sl->price + exp[bl->townSlot]);
                         nB++;
                     }
                 }
@@ -6276,7 +6276,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
             n = min(amt, sl->buyAmount);
             msg.amount[nB] = n;
             if (bl->type == gb_KONTOR)
-              exp[bl->playerSlot] = (int)(n * sl->price + exp[bl->playerSlot]);
+              exp[bl->townSlot] = (int)(n * sl->price + exp[bl->townSlot]);
             nB++;
           }
         }

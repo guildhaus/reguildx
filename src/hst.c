@@ -1900,7 +1900,7 @@ void hst_LoadPlayerTexts(void) {
   }
   hst_TextFirst = -1;
   hst_TextLast = -1;
-  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_TownSlot].name);
+  sprintf(path, "historie\\text_H_%s", ai_Towns[ai_TownSlot].name);
   if (txt_FilesTbl[txt_FindFile(path)].buf == 0 && !txt_ReloadTextFile(path)) {
     hst_TextsOn = 0;
     return;
@@ -1927,7 +1927,7 @@ void hst_ResetPlayerTexts(void) {
       hst_Lists[i].e[j].token = 0xffff;
     }
   }
-  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_TownSlot].name);
+  sprintf(path, "historie\\text_H_%s", ai_Towns[ai_TownSlot].name);
   txt_FreeFile(path);
   hst_TextFirst = -1;
   hst_TextLast = -1;
@@ -2604,17 +2604,17 @@ int hst_ParseDate(int k, int mode, int *year, char *name) {
     switch (known) {
     case 0:
       txt_Format(name, (intptr_t)"%s, %i %s %i",
-                 ai_PlayerSlotsArr[ai_TownSlot].townName, date.day,
+                 ai_Towns[ai_TownSlot].townName, date.day,
                  date.month + (TXT_MONATSNAMEN - 1), date.year);
       break;
     case 1:
       txt_Format(name, (intptr_t)"%s, %s %i",
-                 ai_PlayerSlotsArr[ai_TownSlot].townName, date.month + (TXT_MONATSNAMEN - 1),
+                 ai_Towns[ai_TownSlot].townName, date.month + (TXT_MONATSNAMEN - 1),
                  date.year);
       break;
     case 2:
       txt_Format(name, (intptr_t)"%s, %i",
-                 ai_PlayerSlotsArr[ai_TownSlot].townName, date.year);
+                 ai_Towns[ai_TownSlot].townName, date.year);
       break;
     }
   }

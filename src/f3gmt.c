@@ -23,9 +23,9 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 #define GAPDATA __declspec(align(1)) unsigned char
 #define GM_TABLE_A(p)                                                          \
-  (ai_PlayerSlotsArr[p].inhabitants) /* the player slot's first yearly table */
+  (ai_Towns[p].inhabitants) /* the town slot's first yearly table */
 #define GM_TABLE_B(p)                                                          \
-  (ai_PlayerSlotsArr[p].splendour) /* its second yearly table */
+  (ai_Towns[p].splendour) /* its second yearly table */
 #define GM_OBJ_PROTO_MASK                                                      \
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */
 
@@ -262,7 +262,7 @@ int gm_LoadTables(char *root) {
   AIGOOD *g;
   unsigned char *ext;
 
-  /* every stock block: its header from the player slot (+0x68, +0xb8) and the factors 1000, its records from the template */
+  /* every stock block: its header from the town slot (+0x68, +0xb8) and the factors 1000, its records from the template */
   for (i = 0; i < 5; i++) {
     gm_StockBlocks_abu7[i].demandIndex = GM_TABLE_A(i)[0].value;
     gm_StockBlocks_abu7[i].demandFactor = 1000;
@@ -487,21 +487,21 @@ int gm_FindById(AIBLD **bld, AIOBJ **obj, AICHAR **chr, int id) {
   }
   return 0;
 }
-/* 0x4feb30, runs 0x4ff550 (player i, the clock 0x770ae0) for every used player slot (0x2f4 bytes each, from 0x7e3f40) */
+/* 0x4feb30, runs 0x4ff550 (player i, the clock 0x770ae0) for every used town slot (0x2f4 bytes each, from 0x7e3f40) */
 
 void gm_UpdatePlayers(void) {
-  GMPLAYERSLOT *p;
+  GMTOWN *p;
   int i;
 
   i = 0;
-  p = ai_PlayerSlotsArr;
+  p = ai_Towns;
   do {
     if (p->name[0] == 0)
       return;
     gm_UpdatePrices(i, &ai_Time_rec);
     p++;
     i++;
-  } while ((intptr_t)p < (intptr_t)&ai_PlayerSlotsArr[4]);
+  } while ((intptr_t)p < (intptr_t)&ai_Towns[4]);
 }
 /* 0x4feb60, resets the 0x55 goods records of the player p from the template gm_DefaultStock: copies v00c and the base stock, sets the stock (gm_GoodsStock) of the goods of the kinds 0x17 / 0x25 or else the demand (gm_GoodsDemand), the price (gm_ItemPrice of the item, 100), and the mean to the demand */
 
@@ -527,7 +527,7 @@ void gm_InitPlayerRecord(int p) {
 }
 
 int gm_FreeList(struct AIOBJ **list);                       /* 0x500140 */
-void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char player); /* 0x4c5710 */
+void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char town); /* 0x4c5710 */
 
 void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */
 void cm_BeginSendGroup(void);                              /* 0x4c3b30 */
@@ -760,7 +760,7 @@ void gm_RandomMarketShake(int unused) {
     }
   }
 }
-/* 0x4ff550, the daily price update of the player p at the clock t: the date's year and month are interpolated in the player slot's two yearly tables (GMPOINT, at +0x64 and +0xb4) into the block's two indices, each scaled by its factor / 1000; then for the 0x55 goods records the demand moves halfway to gm_GoodsDemand (not for the kinds 0x17 / 0x25), the stock is gm_GoodsStock for the own player and the base stock for the others, the price is gm_StockPrice, a record with the byte +0x40 set takes its stock as demand, and the four counters +0x10 .. +0x1c are cleared; without a network game the market syncs (gm_SyncMarket) and shakes (gm_RandomMarketShake) */
+/* 0x4ff550, the daily price update of the player p at the clock t: the date's year and month are interpolated in the town slot's two yearly tables (GMPOINT, at +0x64 and +0xb4) into the block's two indices, each scaled by its factor / 1000; then for the 0x55 goods records the demand moves halfway to gm_GoodsDemand (not for the kinds 0x17 / 0x25), the stock is gm_GoodsStock for the own player and the base stock for the others, the price is gm_StockPrice, a record with the byte +0x40 set takes its stock as demand, and the four counters +0x10 .. +0x1c are cleared; without a network game the market syncs (gm_SyncMarket) and shakes (gm_RandomMarketShake) */
 void gm_UpdatePrices(unsigned p, void *t) {
   GMDATE d;
   int year, n, k, a;
@@ -1683,7 +1683,7 @@ AIBLD *gm_FindPlayerBuilding(int p) {
 
   b = gm_BuildQuery(1, 0, gb_KONTOR);
   while (b != 0) {
-    if (b->playerSlot == p)
+    if (b->townSlot == p)
       return b;
     b = gm_BuildNext();
   }
@@ -5035,8 +5035,8 @@ struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
 
 #define PLW54(k)                                                               \
-  (ai_PlayerSlotsArr[(unsigned char)(k)]                                          \
-       .moneyGood) /* the city id of the player slot k */
+  (ai_Towns[(unsigned char)(k)]                                          \
+       .moneyGood) /* the city id of the town slot k */
 
 extern int ai_CharCount, ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll,
     ai_NextObjectId; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc, 0x6f2448, 0x61a654 */
@@ -5439,25 +5439,25 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   sprintf(buf, "----->PlayerID= %i PlayerName= %s", ai_NextObjectId, c->first);
   return (unsigned short)idx;
 }
-/* 0x5085b0, a / the divisor of the player slot k, rounded */
+/* 0x5085b0, a / the divisor of the town slot k, rounded */
 
 int gm_ConvertMoney(int a, unsigned char k) {
   return (int)((double)a / gm_CurrencyRates[PLW54(k) - GM_CURRENCY_FIRST] + 0.5);
 }
-/* 0x5085f0, a * the factor of the player slot k */
+/* 0x5085f0, a * the factor of the town slot k */
 
 int gm_PlayerFactor(int a, unsigned char k) {
   return gm_CurrencyRates[PLW54(k) - GM_CURRENCY_FIRST] * a;
 }
 /* 0x508620, the amount a scaled by the rate of the currency object i (gm_CurrencyRates; a
-   player slot's currency is the Waehrung object's prototype id at its +0x54) */
+   town slot's currency is the Waehrung object's prototype id at its +0x54) */
 
 int gm_CurrencyFactor(int a, int i) { return gm_CurrencyRates[i - GM_CURRENCY_FIRST] * a; }
 /* 0x508640, the amount a divided by the rate of the currency object i (the inverse of gm_CurrencyFactor) */
 
 int gm_CurrencyDivide(int a, int i) { return a / gm_CurrencyRates[i - GM_CURRENCY_FIRST]; }
 /* 0x508660, the sum of the amounts of the objects of the list (prototype kind 9, group 1) whose prototype word is
-   the currency object the player slot p carries at +0x54 */
+   the currency object the town slot p carries at +0x54 */
 
 int gm_SumSlotAmounts(void *list, unsigned char p) {
   int s;
@@ -5558,7 +5558,7 @@ float gm_ItemPrice(int item, unsigned char n) {
   f = n * s * 0.01f;
   return f * 2.2f;
 }
-/* 0x5089c0, the price of the goods id for the player slot p: the stored price of its stock record (GMSTOCK.price)
+/* 0x5089c0, the price of the goods id for the town slot p: the stored price of its stock record (GMSTOCK.price)
    or the base price (gm_ItemPrice at 100) when the block has no record for it */
 
 float gm_GoodsPrice(unsigned id, unsigned char p) {
@@ -5589,7 +5589,7 @@ float gm_HealthFactor(int c) {
     return 1.0f;
   return f * 0.000992063492063492 + 1.0;
 }
-/* 0x508a80, formats the amount v (converted for the player slot k, gm_ConvertMoney) into out with the unit char 0x11:
+/* 0x508a80, formats the amount v (converted for the town slot k, gm_ConvertMoney) into out with the unit char 0x11:
    "%i" below 1000, else with a '.' between every three digits, "0" for zero, a '-' in front of a negative one */
 
 void gm_FormatAmount(int v, unsigned char k, char *out) {
@@ -6258,7 +6258,7 @@ int gm_CharCurrency(AICHAR *c, signed char p) {
   int v;
 
   v = 0;
-  o = gm_Query(c->inventory, 1, 0, ai_PlayerSlotsArr[p].moneyGood);
+  o = gm_Query(c->inventory, 1, 0, ai_Towns[p].moneyGood);
   if (o)
     v = o->count;
   return v;
@@ -8196,7 +8196,7 @@ int ai_CharCount = 0;        /* 0x6f1bc0 */
 unsigned char gm_UnreadByte =
     0; /* 0x6f1bc4, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 unsigned char ai_TownSlot =
-    0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
+    0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
 AIBLD *ai_MarketBuilding =
     0; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* 0x6f1bcc */
@@ -8242,8 +8242,8 @@ AIBTYPE *ai_BTypesPtr;                 /* 0x7e3f30 */
 signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
 AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records */
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
-GMPLAYERSLOT ai_PlayerSlotsArr
-    [GM_PLAYER_SLOTS]; /* 0x7e3f40, the player slots: per player the town it plays in */
+GMTOWN ai_Towns
+    [GM_TOWNS]; /* 0x7e3f40 (reguild: ai_PlayerSlotsArr, type GMPLAYERSLOT), the region's towns from the city file: slot 0 the home town (ai_TownSlot), 1 .. 3 the other towns of the market hall's map; no player's */
 
 void gm_SaveQueries(GMQUERIES *q) {
   int i;

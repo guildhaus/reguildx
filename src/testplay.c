@@ -1899,11 +1899,11 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
 }
 
 /* MESSENGER: the money messenger (lc.c ai_MoneyMessengerWindow) of the amount of the player's own money from the
-   player's bank (found among any owner's) to the player slot, as the exchange window sends it while no messenger of
+   player's bank (found among any owner's) to the town slot, as the exchange window sends it while no messenger of
    the bank runs; from this machine */
 static void tp_Messenger(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  int good = ai_PlayerSlotsArr[ai_TownSlot].moneyGood;
+  int good = ai_Towns[ai_TownSlot].moneyGood;
   int money = b != 0 ? gm_SumSlotAmounts(b->objList, ai_TownSlot) : 0;
   AIJOB *e;
 
@@ -1911,9 +1911,9 @@ static void tp_Messenger(const TPSTEP *st, const char *line) {
     ;
   if (b == 0 || b->owner != ai_PlayerId || ai_BTypesPtr[b->type].kind != gt_GELDLEIHE || e != 0 || st->args[3] <= 0 ||
       money < st->args[3] ||
-      st->args[2] < 0 || st->args[2] > 3 || ai_PlayerSlotsArr[st->args[2]].name[0] == 0) {
+      st->args[2] < 0 || st->args[2] > 3 || ai_Towns[st->args[2]].name[0] == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no bank %d.%d of the player without a messenger that holds %d of its "
-                 "money, or no player slot %d",
+                 "money, or no town slot %d",
                  line, st->args[0], st->args[1], st->args[3], st->args[2]);
     return;
   }

@@ -770,10 +770,10 @@ int gv_ReserveGrave(GVORDER *m) {
     for (i = 0; i < gv_EntryCounts[m->size]; i++)
       e->grave[i].id = -1;
     if (m->price > 0) {
-      gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
+      gm_AddNegative(c->netId, ai_Towns[ai_TownSlot].moneyGood,
                      m->price);
       gm_AddObjekt(ai_Chars[bld->owner].netId,
-                   ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
+                   ai_Towns[ai_TownSlot].moneyGood,
                    (int)(m->price * gv_SaleShares[m->size]));
       owner = &ai_Chars[bld->owner];
       /* the port's: a human owner on every machine (ai_NotifySale's he_Notice), where its own machine sent it */
@@ -847,9 +847,9 @@ int gv_ExtendGrave(GVORDER *m) {
     return -7;
   e->until += m->years;
   if (m->price > 0) {
-    gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood, m->price);
+    gm_AddNegative(c->netId, ai_Towns[ai_TownSlot].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,
-                 ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
+                 ai_Towns[ai_TownSlot].moneyGood,
                  (int)(m->price * gv_SaleShares[m->size]));
   }
   return 0;
@@ -1182,9 +1182,9 @@ moved:
   dst->b0c = 0xff;
   src->until = 0xff;
   if (m->price > 0) {
-    gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood, m->price);
+    gm_AddNegative(c->netId, ai_Towns[ai_TownSlot].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,
-                 ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
+                 ai_Towns[ai_TownSlot].moneyGood,
                  (int)(m->price * gv_SaleShares[m->to]));
   }
   return 0;

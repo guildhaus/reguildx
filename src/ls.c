@@ -121,7 +121,7 @@ int ls_GetLanguage(void) { return ls_Language; }
 /* 0x5190b0, writes the save game name (vfs_Tfopen "wb"): remembers the path in ls_stPathSave, turns the references
    into ids (ls_RefsToIds), writes the header (ls_WriteSaveHeader, flags) and the fixed globals (the id counters, the
    clock, the own player and its character's netId, the character counters, the update block), then the writers of
-   the subsystems in this order: objects, buildings, player records, characters, player slots, offices, the scene
+   the subsystems in this order: objects, buildings, player records, characters, town slots, offices, the scene
    relink and, when (flags & 2) == 0, the graveyard, relations, statistics, avatars, the player table, parties,
    history, message queues, environment, scene records, missions, slot table, settings, walk, hmt and routes. The
    first writer that fails closes the file, turns the ids back into references (ls_IdsToRefs) and returns 0; returns
@@ -195,7 +195,7 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
   return 1;
 }
 /* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version 0x1005a (kept in ls_Version), the
-   flags (the argument), the own player's slot (its name, the two words +0x40 / +0x44, the byte +0x48), ai_NumPlayers,
+   flags (the argument), the home town's slot (its name, the two words +0x40 / +0x44, the byte +0x48), ai_NumPlayers,
    the clock, then the player's character (its texts +0x30 / +0x40, the bytes +0xc, the word +0x54, the bytes +0x164 /
    +0x166 / +0xd, its worth through gm_GetWorth / gm_ConvertMoney and the byte +9) or, without one (ai_PlayerId
    0xffff), "SCENARIO" and zero bytes (the worth word is then written uninitialized, as in the original), then
@@ -213,7 +213,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   char noText[0x10] = "SCENARIO";
   LSHDR hdr;
   int i;
-  GMPLAYERSLOT *slot;
+  GMTOWN *slot;
 
   noByte9 = noByteD = noOffice = noJob = 0;
   ref = -1;
@@ -227,7 +227,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   if (vfs_fwrite(&flags, 1, 1, f) <= 0)
     return 0;
-  slot = &ai_PlayerSlotsArr[ai_TownSlot];
+  slot = &ai_Towns[ai_TownSlot];
   strcpy(hdr.player, slot->name);
   hdr.playerWords[0] = slot->mapX;
   hdr.playerWords[1] = slot->mapY;
@@ -828,9 +828,9 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     return 1;
   /* clang-format on */
 }
-/* 0x51b340, writes the five stock blocks of gm_StockBlocks_abu7 and the four player slots of ai_PlayerSlotsArr: first the
+/* 0x51b340, writes the five stock blocks of gm_StockBlocks_abu7 and the four town slots of ai_Towns: first the
    record count 0x55, then per block its four header words and its 0x55 goods records of 0x80 bytes (each the fields
-   +0 (2 bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then per player slot of
+   +0 (2 bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then per town slot of
    0x2f4 bytes its fields in the order of the reader 0x51f080: the name (0x20), the map position +0x40 (8), +0x48,
    +0x4c, +0x50, the currency +0x54 (2), +0x58 (8), +0x60, +0x61, the ten pairs +0x64 and the ten pairs +0xb4 (8
    bytes each), +0x104, +0x105, the four words +0x108 and +0x118, +0x128, the eleven privilege bytes +0x12c, +0x137,
@@ -870,7 +870,7 @@ int ls_WritePlayerSlots(VFSFILE *f) {
     }
   }
   for (n = 0; n < 4; n++) {
-    slot = (char *)&ai_PlayerSlotsArr[n];
+    slot = (char *)&ai_Towns[n];
     LS_W(slot, 0x20)
     LS_W(slot + 0x40, 8)
     LS_W(slot + 0x48, 1)
@@ -2139,8 +2139,8 @@ int ls_ReadSceneRecords(VFSFILE *f) {
 }
 /* 0x51f080, reads what ls_WritePlayerSlots writes: the record count of the stock blocks (from version 0x10048, else
    0x3e), the five blocks of gm_StockBlocks_abu7 (four header words, then that many goods records with the fields +0 (2
-   bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four player slots of
-   ai_PlayerSlotsArr field by field (the map offset +0x2ec from version 0x10037). Finally the town text of the first
+   bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of
+   ai_Towns field by field (the map offset +0x2ec from version 0x10037). Finally the town text of the first
    slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its +0x20, the slot's own name when
    there is none. Returns 1, 0 when a read fails. */
 
@@ -2177,7 +2177,7 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     }
   }
   for (b = 0; b < 4; b++) {
-    slot = (char *)&ai_PlayerSlotsArr[b];
+    slot = (char *)&ai_Towns[b];
     LS_R(slot, 0x20)
     LS_R(slot + 0x40, 8)
     LS_R(slot + 0x48, 1)
@@ -2215,13 +2215,13 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     if (ls_Version >= 0x10037)
       LS_R(slot + 0x2ec, 8)
   }
-  sprintf(buf, "_STADTAUSWAHL_%s_INFO+0", ai_PlayerSlotsArr[0].name);
+  sprintf(buf, "_STADTAUSWAHL_%s_INFO+0", ai_Towns[0].name);
   strupr(buf);
   k = txt_FindKey(buf);
   if (k != -1)
-    strcpy(ai_PlayerSlotsArr[0].townName, txt_Ptrs[k]);
+    strcpy(ai_Towns[0].townName, txt_Ptrs[k]);
   else
-    strcpy(ai_PlayerSlotsArr[0].townName, ai_PlayerSlotsArr[0].name);
+    strcpy(ai_Towns[0].townName, ai_Towns[0].name);
   return 1;
 }
 /* 0x51f650, reads the two relation maps f3gmt_Relations_tbl / ai_RelationMem_arr (n x n bytes, a row of 0x300: n = 0x100 below 0x1003a, 0x100 below 0x10042 else 0x300; the second map from 0x10036). Returns 1 */
@@ -2767,7 +2767,7 @@ int ls_SendSaveStart(char *name) {
    (header flag bit 1) of a version up to 0x1005a, the globals as ls_LoadGame does (the id counters, the clock, the
    own player and its character, the counters, the update block, the party / crime ids
    by version), then the objects, buildings, player records and characters (the characters of kind 6 become kind
-   5), the player slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the
+   5), the town slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the
    file and frees the buffer; returns 1, 0 when a step fails. */
 
 int ls_ReceiveGame(void) {

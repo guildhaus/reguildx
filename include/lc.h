@@ -259,11 +259,11 @@ typedef struct
                    fills them, ai_ClickedExchangeRecord finds the clicked one) */
   int icon;     /* 0x00, the row's input icon (d2_WinOpenInputIcon), -1: none */
   int text;     /* 0x04, its text object (d2_CreateWinText) */
-  int name; /* 0x08, the text with the player slot's name (ai_ShowExchangeRows) */
+  int name; /* 0x08, the text with the town's name (ai_ShowExchangeRows) */
   int good; /* 0x0c, the currency good of the row (an object of the class 9 in the list,
                gm_Query(list, 1, 4, 9); its name TXT_OBJ_KEIN_OBJEKT_NAME, its icon good + 0xdf), 0: free */
   unsigned char
-      player; /* 0x10, the player slot the row names (ai_ShowExchangeRows) */
+      town; /* 0x10 (reguild: player), the town slot (ai_Towns) the row names (ai_ShowExchangeRows) */
   char pad11[3];
   int value; /* 0x14, the icon's value, the amount picked (d2_GetObjValue) */
   int available; /* 0x18, the amount the list holds in it (gm_CurrencyDivide) */
@@ -655,12 +655,12 @@ void lc_WithdrawSale(struct AIBLD *bld, struct AIJOB *sale);
 void lc_UpgradeRoom(struct AIBLD *bld, int good, int price);
 /* the bank windows' sends (lc.c): the credit offer taken by c (ai_NewCreditWindow), the message's slot; the loan paid
    back (ai_RepayLoan), its end's slot, -1 for one ended; the money messenger of the amount of the bank's money good
-   good to the player slot player (ai_MoneyMessengerWindow) */
+   good to the town slot player (ai_MoneyMessengerWindow) */
 struct ORDCREDIT;
 struct AIJOB;
 int lc_TakeCredit(struct AIBLD *bank, struct AICHAR *c, const struct ORDCREDIT *offer);
 int lc_RepayLoan(struct AIBLD *bank, struct AIJOB *loan);
-void lc_SendMoneyMessenger(struct AIBLD *bank, int good, int amount, unsigned char player);
+void lc_SendMoneyMessenger(struct AIBLD *bank, int good, int amount, unsigned char town);
 /* the offers' and the ceremonies' sends: the player's offer of the price for another master's building
    (lcdom.c ai_BuyBuildingOfferWindow), his bribe of the amount to the jailer (townwin.c ai_DungeonBribeWindow), the
    master exam of ch (lc.c ai_MasterExamWindow), the talent window's price and training (lcdom.c ai_TalentWindow) */

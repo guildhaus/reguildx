@@ -105,7 +105,7 @@ typedef struct GMSTOCK {
 } GMSTOCK;
 
 /* a player's stock block (0x2a90 bytes, five of them at gm_StockBlocks_abu7 0x7d6a60): two seasonal indices in
-   permille (gm_UpdatePrices interpolates them from the player slot's tables and scales them by their factors),
+   permille (gm_UpdatePrices interpolates them from the town slot's tables and scales them by their factors),
    then the goods records */
 typedef struct GMBLOCK {
   int demandIndex; /* 0x00, the demand index (gm_GoodsDemand scales the demand by it) */
@@ -115,14 +115,14 @@ typedef struct GMBLOCK {
   GMSTOCK goods[0x55]; /* 0x10 */
 } GMBLOCK;
 
-/* a point of a player slot's yearly tables (ten of them at ai_PlayerSlotsArr[p] + 0x64 and + 0xb4, increasing
+/* a point of a town slot's yearly tables (ten of them at ai_Towns[p] + 0x64 and + 0xb4, increasing
    years until the first that is not; gm_UpdatePrices interpolates between them by month) */
 typedef struct GMPOINT {
   int year;
   int value;
 } GMPOINT;
 
-/* an Umland entry of a player slot (0x12 bytes, eight at +0x144): a building kind of the surroundings with its
+/* an Umland entry of a town slot (0x12 bytes, eight at +0x144): a building kind of the surroundings with its
    number and up to eight object prototypes (the city file's "Umland%i" = kind, number, objects ..; init_LoadCityINI) */
 typedef struct GMUMLAND {
   unsigned char
@@ -131,10 +131,10 @@ typedef struct GMUMLAND {
   unsigned short objects[8]; /* 0x02, object prototypes (gm_FindObjectProto) */
 } GMUMLAND;
 
-#define GM_PLAYER_SLOTS 4 /* the port's: ai_PlayerSlotsArr's entries */
-/* a player slot (0x2f4 bytes, four of them at ai_PlayerSlotsArr 0x7e3f40): the town the
-   player plays in, read from its city file by init_LoadCityINI (the INI key names in quotes) */
-typedef struct GMPLAYERSLOT {
+#define GM_TOWNS 4 /* the port's: ai_Towns's entries */
+/* a town (reguild: GMPLAYERSLOT; 0x2f4 bytes, four of them at ai_Towns 0x7e3f40): the home town or one of the
+   other towns of the region, read from the city file by init_LoadCityINI (the INI key names in quotes) */
+typedef struct GMTOWN {
   char name
       [0x20]; /* 0x00, "Stadtname" (ls_WriteSaveHeader copies it into LSHDR.player and
                  writes 0x20 bytes of it) */
@@ -183,7 +183,7 @@ typedef struct GMPLAYERSLOT {
   int townX; /* 0x2ec, "KartenOffset": where the player's town lies on the town map bitmap: its
                 scene cells are drawn around it (lc.c ai_BuildTownMap, ai_MapCellToScreen's origin) */
   int townY; /* 0x2f0 */
-} GMPLAYERSLOT;
+} GMTOWN;
 
 /* a player's line of the ranking gm_RankPlayers fills (0x24 bytes; the names from its log format 0x61ac40) */
 typedef struct GMRANK {

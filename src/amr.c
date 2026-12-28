@@ -930,7 +930,7 @@ const AIREC10 *ai_FindInstrumentRecord(int key) {
   return 0;
 }
 /* 0x4948f0, rolls the three study offers (price, two subject indexes) of a character for the university: the price
-   is its worth * 0.025 split by the map distance from player slot 0's place to slots 1 .. 3, whose offer it is;
+   is its worth * 0.025 split by the map distance from town slot 0's place to slots 1 .. 3, whose offer it is;
    the first subject is fixed (4, 3, 2) and the second one of three (0 / 3 / 1, 1 / 2 / 0, 0 / 4 / 1) */
 
 void ai_RollStudyOffers(AICHAR *ch, AISTUDYOFFER *out) {
@@ -944,8 +944,8 @@ void ai_RollStudyOffers(AICHAR *ch, AISTUDYOFFER *out) {
   m = 0.0f;
   for (i = 0; i < 3; i++) {
     f[i] =
-        gm_MapDistance(ai_PlayerSlotsArr[0].mapX, ai_PlayerSlotsArr[0].mapY,
-                       ai_PlayerSlotsArr[i + 1].mapX, ai_PlayerSlotsArr[i + 1].mapY);
+        gm_MapDistance(ai_Towns[0].mapX, ai_Towns[0].mapY,
+                       ai_Towns[i + 1].mapX, ai_Towns[i + 1].mapY);
     if (f[i] > m)
       m = f[i];
     out[i].subject = t[i][0];

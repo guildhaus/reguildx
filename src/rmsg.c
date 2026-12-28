@@ -905,10 +905,10 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   cm_SendFieldDeltas();
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name);
+               ai_Towns[w->townSlot].name, ai_Towns[0].name);
   else
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name);
+               ai_Towns[0].name, ai_Towns[u->townSlot].name);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -964,10 +964,10 @@ int ai_MsgJobTime(G14MSG *m) {
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-                 ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name, s);
+                 ai_Towns[w->townSlot].name, ai_Towns[0].name, s);
     else
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-                 ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name, s);
+                 ai_Towns[0].name, ai_Towns[u->townSlot].name, s);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
@@ -1012,12 +1012,12 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
   gm_FindById(&u, 0, 0, j->transportGoal);
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name,
-               ai_PlayerSlotsArr[0].name);
+               ai_Towns[w->townSlot].name, ai_Towns[0].name,
+               ai_Towns[0].name);
   else
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name,
-               ai_PlayerSlotsArr[u->playerSlot].name);
+               ai_Towns[0].name, ai_Towns[u->townSlot].name,
+               ai_Towns[u->townSlot].name);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   return 0;
 }
@@ -1068,10 +1068,10 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-                 ai_PlayerSlotsArr[0].name);
+                 ai_Towns[0].name);
     else
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-                 ai_PlayerSlotsArr[u->playerSlot].name, v);
+                 ai_Towns[u->townSlot].name, v);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
@@ -1214,12 +1214,12 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-                 ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name, &t,
-                 ai_PlayerSlotsArr[0].name);
+                 ai_Towns[w->townSlot].name, ai_Towns[0].name, &t,
+                 ai_Towns[0].name);
     else
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-                 ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name, &t,
-                 ai_PlayerSlotsArr[u->playerSlot].name);
+                 ai_Towns[0].name, ai_Towns[u->townSlot].name, &t,
+                 ai_Towns[u->townSlot].name);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
@@ -1264,12 +1264,12 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
   gm_FindById(&u, 0, 0, j->transportGoal);
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name, s,
-               ai_PlayerSlotsArr[0].name);
+               ai_Towns[w->townSlot].name, ai_Towns[0].name, s,
+               ai_Towns[0].name);
   else
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name, s,
-               ai_PlayerSlotsArr[u->playerSlot].name);
+               ai_Towns[0].name, ai_Towns[u->townSlot].name, s,
+               ai_Towns[u->townSlot].name);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   return 0;
 }

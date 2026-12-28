@@ -1237,7 +1237,7 @@ void ai_LayoutMarketGoodsList(int view, int part, int pointer, AIBLD *bld) {
    (good 0) loses its objects; else it gets its stock bar, its icon (an input icon taking the amount when input is
    set, its style 0xca with the permission 0x200, else 0x8a; else a plain picture), the side's label (side bit 1:
    0x747 and the buy price at 0.9 of gm_GoodsPrice, bit 2: 0x746 and the sell price: the market (class 0xa) 1.1
-   times it, else the building's priceFactor; a building of kind 0x47 prices by its player slot), the progress
+   times it, else the building's priceFactor; a building of kind 0x47 prices by its town slot), the progress
    of the building's running job of the goods (job 4 / 3) as the icon's fill, the icon's and the bar's values
    (the input clamped to the amount, without the permission less the reserved part), the tooltip "%s~ %li %s"
    (name, amount, unit) and the positions of all its objects in the window */
@@ -1284,7 +1284,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
       bt = &ai_BTypesPtr[bld->type];
       gm_FormatAmount(
           (int)(bld->type == gb_KONTOR
-                    ? gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot)
+                    ? gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot)
                 : bt->kind == gt_MARKTPLATZ
                     ? gm_GoodsPrice(slot->good, ai_TownSlot) * 1.1
                     : gm_GoodsPrice(slot->good, ai_TownSlot) *
@@ -1302,7 +1302,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
     if (side & 1) {
       gm_FormatAmount(
           (int)(bld->type == gb_KONTOR
-                    ? gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot)
+                    ? gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot)
                     : gm_GoodsPrice(slot->good, ai_TownSlot) * 0.9),
           ai_TownSlot, text);
       if (slot->buyPriceText == -1)
@@ -1408,7 +1408,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
 /* 0x58ee30, fills the goods grid of the store window from the store store of the building bld: the store's level
    (AIOBJ.level.lvl1c) opens the slots of the four rows of ai_ProductionRows; each goods of the store (gm_Query 1, 5) keeps its
    slot in ai_ProdGoods (its amount refreshed) or gets the first free one; a market stall (ob_IMPORTLAGER / ob_EXPORTLAGER) takes
-   only goods the player of bld (AIBLD.playerSlot) holds (gm_FindGoods). Then every slot takes its reserved part,
+   only goods the player of bld (AIBLD.townSlot) holds (gm_FindGoods). Then every slot takes its reserved part,
    amount and stock (a stall: amount and stock of the goods the player holds), or is cleared when its goods left
    the store. A left click (with the permission GM_PERM_WORK, nothing on the pointer) on a slot's reserve button
    cycles the goods' reserve 0 .. AI_GOODS_RESERVE_QUARTERS. The port's: the new reserve goes out as the player command
@@ -1437,7 +1437,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
         if (ai_ProdGoods[i].good == 0)
           break;
       if (i < 16 && (store->id != ob_IMPORTLAGER && store->id != ob_EXPORTLAGER ||
-                     (stock = gm_FindGoods(bld->playerSlot, item->id)) == 0 ||
+                     (stock = gm_FindGoods(bld->townSlot, item->id)) == 0 ||
                      stock->amount != 0)) {
         ai_ProdGoods[i].good = item->id;
         ai_ProdGoods[i].reserved = 0;
@@ -1456,7 +1456,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
         ai_ProdGoods[i].amount = gm_ListAmount(store, item);
         ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
       } else {
-        stock = gm_FindGoods(bld->playerSlot, item->id);
+        stock = gm_FindGoods(bld->townSlot, item->id);
         if (stock != 0 && stock->amount != 0) {
           ai_ProdGoods[i].amount = gm_ListAmount(store, item);
           ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
@@ -6850,7 +6850,7 @@ void ai_DarkCornerTable(AIBLD *bld, AIOBJ *room) {
 void d2_SetBackgroundTexture();
 int gm_SumListMoney(
     void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no player slot */
+        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no town slot */
 void ai_BardWindow(void);
 void ai_NoticeBoardWindow(void);
 
@@ -6952,7 +6952,7 @@ void ai_BreweryContact(AIBLD *bld, AIOBJ *room) {
   }
 }
 /* 0x599e00, draws one goods cell at (x, y) of the window win: the cell frame 0x525, the goods' picture 0xdf + goods
-   (made interactive), the price plate 0x746 and on it the goods' price for the player slot (gm_GoodsPrice,
+   (made interactive), the price plate 0x746 and on it the goods' price for the town slot (gm_GoodsPrice,
    gm_FormatAmount) as a right-aligned text of width 0x24 in the font 0x54 (in the last window); returns the
    goods picture's object */
 
@@ -7033,11 +7033,11 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       io_PrintText(TXT_MN_LAGERHAUS_STADTINFOS_UEBERSCHRIFT);
       d2_SetForm(win, 5);
       io_PrintText(TXT_MN_LAGERHAUS_STADTINFOS_MENUE,
-                   ai_PlayerSlotsArr[city->playerSlot].name,
-                   gm_StockBlocks_abu7[city->playerSlot].demandIndex);
+                   ai_Towns[city->townSlot].name,
+                   gm_StockBlocks_abu7[city->townSlot].demandIndex);
       bg = &d2_WinsTbl[d2_Views_jzo5[win].wins[2]];
       sprintf(text, "Wappen128_ns_Stadt_%s",
-              ai_PlayerSlotsArr[city->playerSlot].name);
+              ai_Towns[city->townSlot].name);
       d2_SetBackgroundTexture(text, bg->id);
       bg->alpha = 0;
       start = d3_Time;
@@ -7052,10 +7052,10 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       n = 0;
       for (item = gm_Query(group1->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
-        stock = gm_FindGoods(city->playerSlot, item->id);
+        stock = gm_FindGoods(city->townSlot, item->id);
         if (stock != 0 && stock->amount != 0) {
           ai_DrawGoodsCell(n % 4 * 0x3c + 0xe, n / 4 * 0x50 + 0x1e,
-                           d2_LastWindow, item->id, city->playerSlot);
+                           d2_LastWindow, item->id, city->townSlot);
           n++;
         }
       }
@@ -7064,10 +7064,10 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       io_PrintText(TXT_MN_LAGERHAUS_STADTINFOS_UEBERSCHRIFT + 2);
       for (item = gm_Query(group2->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
-        stock = gm_FindGoods(city->playerSlot, item->id);
+        stock = gm_FindGoods(city->townSlot, item->id);
         if (stock != 0 && stock->amount != 0) {
           ai_DrawGoodsCell(n % 4 * 0x3c + 0xe, n / 4 * 0x50 + 0x1e,
-                           d2_LastWindow, item->id, city->playerSlot);
+                           d2_LastWindow, item->id, city->townSlot);
           n++;
         }
       }
@@ -7083,10 +7083,10 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
 }
 
 /* 0x59a3c0, the city map screen of the market hall's map table (416 B): creates the city point objects of the
-   other players (the player slots 1 .. 3, each slot's name at +0, 0x59a2c0) and names them "stadt_%s" over
+   other players (the town slots 1 .. 3, each slot's name at +0, 0x59a2c0) and names them "stadt_%s" over
    the object name (registered by 0x52e1c0); the frame pump 0x5309a0 (0x59a3c0, 0x677d7) refreshes the plates,
    asks 0x448630 (dm_L.x, dm_L.y, 0x60, 1) and opens the info window 0x599ef0 (the building, 1) of the city in
-   the clicked slot (0x501190 (1, 0, 0x47), its AIBLD.playerSlot); on exit the three objects are freed
+   the clicked slot (0x501190 (1, 0, 0x47), its AIBLD.townSlot); on exit the three objects are freed
    (0x447190) between 0x52e190 / 0x52e170, then 0x52d7a0 */
 
 void ai_MapTableScreen(void) {
@@ -7100,16 +7100,16 @@ void ai_MapTableScreen(void) {
   objs[2] = 0;
   objs[3] = 0;
   for (i = 0; i < 3; i++) {
-    objs[i] = ai_CreateCityPoint(ai_PlayerSlotsArr[i + 1].name);
-    sprintf(objs[i]->name, "stadt_%s", ai_PlayerSlotsArr[i + 1].name);
-    sv_RegisterNamePlate(objs[i]->name, ai_PlayerSlotsArr[i + 1].name, 0);
+    objs[i] = ai_CreateCityPoint(ai_Towns[i + 1].name);
+    sprintf(objs[i]->name, "stadt_%s", ai_Towns[i + 1].name);
+    sv_RegisterNamePlate(objs[i]->name, ai_Towns[i + 1].name, 0);
   }
   d2_SetPointerSprite(0, 0);
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_MapTableScreen, 0x677d7) != 0) {
     ai_ClickedObject = 0;
     for (i = 0; i < 3; i++)
-      sv_RegisterNamePlate(objs[i]->name, ai_PlayerSlotsArr[i + 1].name, 0);
+      sv_RegisterNamePlate(objs[i]->name, ai_Towns[i + 1].name, 0);
     r = d3if_Pick((float)dm_L.x, (float)dm_L.y, 0x60, 1);
     ai_PickedObject = r;
     if (dm_L.lup == 0 || r == 0) {
@@ -7121,7 +7121,7 @@ void ai_MapTableScreen(void) {
         if (ai_ClickedObject == objs[i] &&
             (rec = gm_BuildQuery(1, 0, gb_KONTOR)) != 0) {
           do {
-            if (rec->playerSlot == i + 1) {
+            if (rec->townSlot == i + 1) {
               ai_CityInfoWindow(rec, 1);
               break;
             }
@@ -7231,7 +7231,7 @@ void ai_MarketStandWindow(AIBLD *bld, int kind) {
          f3init.c reads a kind's name); the kind is computed from the slot 0x4c0, a guess */
 /* 0x59a800, the market stand listener (736 B): registers the name plates of the market's stands (the object kind
    names 0x92 .. 0x97 and 0x2db of TXT_OBJ_KEIN_OBJEKT_NAME), the notice board (kind 0x98) and the stand ob_TRIBUENE and, in
-   Nuernberg (the own player slot's city name), the three "contact_MARKTFLECKEN_0x" plates; a clicked stand opens
+   Nuernberg (the home town's city name), the three "contact_MARKTFLECKEN_0x" plates; a clicked stand opens
    ai_MarketStandWindow(market, its kind), the notice board 0x5b5690, the stand 0x5b5a20, a market fleck plate the
    window of stand 0x95 for the building its object's parent stands for */
 
@@ -7259,7 +7259,7 @@ void ai_MarketStandListener(AIBLD *market) {
   sv_RegisterNamePlate("ob_SCHWARZES_BRETT",
                        txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ob_SCHWARZES_BRETT], 0x10);
   sv_RegisterNamePlate("ob_TRIBUENE", txt_Ptrs[TXT_BARDE_CONTACT], 0x10);
-  if (strcmp(ai_PlayerSlotsArr[ai_TownSlot].name, "Nuernberg") == 0) {
+  if (strcmp(ai_Towns[ai_TownSlot].name, "Nuernberg") == 0) {
     fleck1 = sv_RegisterNamePlate(
         "contact_MARKTFLECKEN_01",
         txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + MARKET_FLECK_NAME], 0x10);
@@ -7318,8 +7318,8 @@ void ai_MarketStandListener(AIBLD *market) {
   ai_MarketStandWindow(bld, 0x95);
 }
 /* 0x59aae0, the wine cellar of the player's house (535 B): the form "locations\wohnsitz\weinkeller" with the texts
-   0x1a4c and 0x1a4d (the own player slot) and a slider over the money the cellar room (sv_PanelShown) holds,
-   up to the player's own money plus the cellar's (both converted to the own player slot's money, the windows.h
+   0x1a4c and 0x1a4d (the home town) and a slider over the money the cellar room (sv_PanelShown) holds,
+   up to the player's own money plus the cellar's (both converted to the home town's money, the windows.h
    max, which is why the conversion calls repeat); while the frame pump runs, a right click or the button 1
    closes it and the button 0 moves the difference between the slider and the cellar's money from the cellar to
    the player or back (the port's: the player command pcmd_SetCellarMoney with the slider's sum, sent when it
@@ -7528,7 +7528,7 @@ typedef struct
   AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 /* 0x59b160, the money lender's credit list "locations\geldleihe\geldleihe_Kreditaufnehmen" of the bank bank
-   (1224 B): the form with the paddings 0x18, the text 0x18c9 (the object name of the own player slot's money good);
+   (1224 B): the form with the paddings 0x18, the text 0x18c9 (the object name of the home town's money good);
    while the frame pump runs, on a rebuild the player's loans (gm_CreditEvents: all of them, then this bank's)
    become rows (a frame picture 0x75a and a child window with the text 0x18d6: amount, interest, due date) of a
    radio group, under the text 0x18cb (9 loans or more), 0x18cc (3 or more), 0x18cd (none) or 0x18ca (the owner,
@@ -7576,7 +7576,7 @@ void ai_CreditListWindow(AIBLD *bank) {
   d2_WinsTbl[d2_LastWindow].padb = 0x18;
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_KREDITE_NEHMER_UEBERSCHRIFT,
-               ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+               ai_Towns[ai_TownSlot].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   d2_SetPointerSprite(0, 0);
   while (sv_RunFrame(ai_CreditListWindow, 0x677c7) != 0) {
     if (rebuild) {
@@ -7750,10 +7750,10 @@ void ai_BorrowerLoansWindow(AIBLD *bank, int borrower) {
   sv_CameraFollow();
 }
 /* 0x59b880, the money lender's credit release window "locations\geldleihe\geldleihe_KreditFreigabe" of the bank
-   bank (587 B), for its owner: the texts 0x18e5 and 0x18e6 (the object name of the own player slot's money good),
+   bank (587 B), for its owner: the texts 0x18e5 and 0x18e6 (the object name of the home town's money good),
    whose two objects are the interest slider (AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX, at the bank's
    interest) and the money slider (up to the owner's money, at the money the bank's stock holds, both in the own
-   player slot's money); while the frame pump runs, sv_PendingMoney shows the stock minus the chosen sum; the
+   town slot's money); while the frame pump runs, sv_PendingMoney shows the stock minus the chosen sum; the
    button 0 moves the difference between the owner and the bank (the port's: the player command pcmd_SetBankStock
    with the chosen sum, sent when it changed; the original: cm_SendMoveGoods of the difference), sets the new
    interest (the port's: the player command pcmd_SetBankInterest, sent when it changed, refused unless the issuer
@@ -7775,7 +7775,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
   stock = gm_SumSlotAmounts(bank->objList, ai_TownSlot);
   d2_SetForm(win, 2);
   text = io_PrintText(TXT_MN_KREDITE_GEBER_FREIGABE + 1,
-                      ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
+                      ai_Towns[ai_TownSlot].moneyGood * 2 +
                           TXT_OBJ_KEIN_OBJEKT_NAME);
   interestCtl = d2_GetWinObj(win, 2, text);
   moneyCtl = d2_GetWinObj(win, 2, text + 1);
@@ -7809,7 +7809,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
    (951 B), for its owner: the scroll list (0x206 / 0x167) with the paddings 0xe / 0x18 / 0xe / 0xe, the text
    0x18d9 and the release button (txt_Ptrs[TXT_MN_KREDITE_GEBER_OPTIONEN + 2]); on a rebuild it frees the 16 rows, collects the bank's
    loans (gm_BuildingEvents) and their borrowers (by netId, gm_FindChar) into up to 16 ids, prints 0x18de (the
-   own player slot's money good) or 0x48d (no borrower), sorts the borrowers by name and lists each as a text
+   home town's money good) or 0x48d (no borrower), sorts the borrowers by name and lists each as a text
    0x18df (the borrower, his loans, their summed amount); the release button opens ai_CreditReleaseWindow, a
    borrower's row ai_BorrowerLoansWindow (then the list is rebuilt); a right click closes it */
 void ai_CreditGiverWindow(AIBLD *bank) {
@@ -7889,7 +7889,7 @@ void ai_CreditGiverWindow(AIBLD *bank) {
       }
       d2_SetForm(win, 2);
       io_PrintText(TXT_MN_KREDITE_GEBER_ANZEIGE_PERSONEN,
-                   ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
+                   ai_Towns[ai_TownSlot].moneyGood * 2 +
                        TXT_OBJ_KEIN_OBJEKT_NAME);
       if (count == 0)
         io_PrintText(TXT_NIEMAND);
@@ -7925,7 +7925,7 @@ void ai_CreditGiverWindow(AIBLD *bank) {
 
 /* 0x59be90, sorts the rows of the money lender's exchange window by the name of their currency good and places
    them (653 B): the rows are counted up to the last used one (a good and an icon), sorted by an exchange
-   sort on the name (the own player slot's money good as "AAAAAAAAA" first, none as "ZZZZZZZZZ" last), then each
+   sort on the name (the home town's money good as "AAAAAAAAA" first, none as "ZZZZZZZZZ" last), then each
    used row's icon and text move to the row's place in the current window (0x4c apart, the text 0x30 below) */
 void ai_SortExchangeRows(LCEXCHROW *rows) {
   char nameB[0x80];
@@ -7946,7 +7946,7 @@ void ai_SortExchangeRows(LCEXCHROW *rows) {
   }
   for (i = 0; i < n; i++) {
     for (j = i + 1; j < n; j++) {
-      own = ai_PlayerSlotsArr[ai_TownSlot].moneyGood;
+      own = ai_Towns[ai_TownSlot].moneyGood;
       if (rows[i].good == own)
         strcpy(nameA, "AAAAAAAAA");
       else if (rows[i].good == 0)
@@ -8073,7 +8073,7 @@ int ai_FillExchangeRows(AIOBJ *list, LCEXCHROW *rows, int view, int form,
 }
 /* 0x59c450, shows the rows of the money lender's exchange window that hold a good (594 B), at most 16, 0x4c apart in
    the form view / form: the good's icon (an input icon 0x82 with input, else a clickable picture), below it a centred
-   text with the good's name ("%S") and under that one with the name of the row's player slot */
+   text with the good's name ("%S") and under that one with the name of the row's town slot */
 /* the TL places every row at y (tl:0x58a4d4, 0x58a53f) */
 void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
   char text[0x80];
@@ -8108,7 +8108,7 @@ void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
     rows[i].name =
         d2_CreateWinText((d2_LastWindowPtr->w - 0xbe) >> 1, y + 0x3f,
                          "", d2_LastWindow);
-    txt_Format(text, (intptr_t)"%s", ai_PlayerSlotsArr[rows[i].player].name);
+    txt_Format(text, (intptr_t)"%s", ai_Towns[rows[i].town].name);
     d2_SetObjText(rows[i].name, text);
     d2_SetObjFont(rows[i].name, 0x54);
     d2_Objs_ptr[rows[i].name].centred = 1;
@@ -8212,7 +8212,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
   io_PrintText(TXT_MN_GELDWECHSEL_NEHMER_UEBERSCHRIFT);
   d2_SetForm(win, 2);
   io_PrintText(TXT_MN_GELDWECHSEL_NEHMER_EINLEITUNG, bank->messengerFee,
-               ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
+               ai_Towns[ai_TownSlot].moneyGood * 2 +
                    TXT_OBJ_KEIN_OBJEKT_NAME,
                bank->exchangeFee);
   d2_CopyCaption(txt_Ptrs[TXT_MN_GELDWECHSEL_NEHMER_INFOZEILE_START]);
@@ -8465,16 +8465,16 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
   }
 }
 /* 0x59d410, the money lender's money messenger window "locations\geldleihe\geldleihe_WechselGeldbote" (462 B): the
-   text 0x1909 (the amount of the good, the name of the player slot player); on the button 0 the bank pays out the
+   text 0x1909 (the amount of the good, the name of the town slot player); on the button 0 the bank pays out the
    value of the amount (gm_CurrencyFactor, cm_SendExSellObject from the bank) and sends the payment message 0x27 to
    its owner: the value less the messenger's fee (3 percent, at least one coin of the good; the port's: the bank's
    fee, lc_SendMoneyMessenger), for the slot player;
    returns 1 when it was sent, 0 when the window was closed (a right click or the button 1) */
 
-/* the port's: the window's sends, the bank bank's money messenger of the amount of the good to the player slot
+/* the port's: the window's sends, the bank bank's money messenger of the amount of the good to the town slot
    player. Its fee is the bank's (AIBLD.messengerFee), which the bank's windows tell and its owner sets: the original
    took 3 percent whatever the owner set (0x59d4dc), the lowest fee and a new bank's */
-void lc_SendMoneyMessenger(AIBLD *bank, int good, int amount, unsigned char player) {
+void lc_SendMoneyMessenger(AIBLD *bank, int good, int amount, unsigned char town) {
   AIMSG msg;
   float fee;
   int value;
@@ -8489,13 +8489,13 @@ void lc_SendMoneyMessenger(AIBLD *bank, int good, int amount, unsigned char play
   msg.flags = 1;
   msg.to = ai_Chars[bank->owner].netId;
   msg.payment.bld = bank->id;
-  msg.payment.player = player;
+  msg.payment.town = town;
   msg.payment.amount = value - fee;
   cm_SendLongMessage(&msg);
 }
 
 int ai_MoneyMessengerWindow(AIBLD *bank, int good, int amount,
-                            unsigned char player) {
+                            unsigned char town) {
   int sent;
   int win;
 
@@ -8504,13 +8504,13 @@ int ai_MoneyMessengerWindow(AIBLD *bank, int good, int amount,
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_GELDWECHSEL_GEBER_OPTIONEN_GELDBOTE, amount,
-               good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, ai_PlayerSlotsArr[player].name,
-               player);
+               good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, ai_Towns[town].name,
+               town);
   while (sv_RunFrame(ai_MoneyMessengerWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
-      lc_SendMoneyMessenger(bank, good, amount, player);
+      lc_SendMoneyMessenger(bank, good, amount, town);
       sent = 1;
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
@@ -8528,7 +8528,7 @@ void ai_ProductionContact(struct AIBLD *building, struct AIOBJ *arg);
 
 /* 0x59d5e0, the money lender's window of the bank bank for its owner, "locations\geldleihe\geldleihe_Wechsel"
    (1557 B): the bank's currency rows (its object list, form 5, as in ai_ExchangeWindow) and the rows of the
-   players (form 4: the money good of every named player slot of the four), each with a scroll pair and a count
+   players (form 4: the money good of every named town slot of the four), each with a scroll pair and a count
    text; the texts 0x1900, 0x190a when the bank holds no money (gm_SumListAmounts), the buttons 0x1906 (the fees,
    ai_ExchangeFeesWindow) and 0x3fd6 (the exchange, ai_ExchangeWindow); every frame it looks for the bank's running payment
    event 0x27 and shows the messenger fee (0x1902) and the paid player's name (0x1901) or none (0x1903); while none
@@ -8536,7 +8536,7 @@ void ai_ProductionContact(struct AIBLD *building, struct AIOBJ *arg);
    which clears the picked amounts when it sent; the player rows are enabled only while an amount is picked */
 void ai_MoneyExchangeWindow(AIBLD *bank) {
   LCEXCHROW bankRows[16];
-  LCEXCHROW playerRows[16];
+  LCEXCHROW townRows[16];
   char text[8];
   AIJOB *payment;
   int feesButton;
@@ -8559,13 +8559,13 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
   for (i = 0; i < 16; i++) {
     bankRows[i].icon = -1;
     bankRows[i].good = 0;
-    playerRows[i].icon = -1;
-    playerRows[i].good = 0;
+    townRows[i].icon = -1;
+    townRows[i].good = 0;
   }
   for (i = 0; i < 4; i++) {
-    if (ai_PlayerSlotsArr[i].name[0] != 0) {
-      playerRows[i].good = ai_PlayerSlotsArr[i].moneyGood;
-      playerRows[i].player = i;
+    if (ai_Towns[i].name[0] != 0) {
+      townRows[i].good = ai_Towns[i].moneyGood;
+      townRows[i].town = i;
     }
   }
   win = d2_OpenForm(0, 0, "locations\\geldleihe\\geldleihe_Wechsel");
@@ -8605,10 +8605,10 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
     d2_SetForm(win, 5);
     io_PrintText(TXT_MN_GELDWECHSEL_GEBER_OPTIONEN_GELDBOTE_KEIN_GELD, bank);
   }
-  ai_ShowExchangeRows(playerRows, win, 4, 0);
+  ai_ShowExchangeRows(townRows, win, 4, 0);
   for (i = 0; i < 16; i++)
-    if (playerRows[i].icon != -1)
-      d2_SetObjEnabled(playerRows[i].icon, 0);
+    if (townRows[i].icon != -1)
+      d2_SetObjEnabled(townRows[i].icon, 0);
   while (sv_RunFrame(ai_MoneyExchangeWindow, 0x677c7) != 0) {
     for (payment = he_FindEvent(1, 0, HE_GELDBOTE); payment != 0;
          payment = he_NextEvent())
@@ -8621,17 +8621,17 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
       io_PrintText(TXT_MN_GELDWECHSEL_GEBER_EINLEITUNG + 1);
     else
       io_PrintText(TXT_MN_GELDWECHSEL_GEBER_UNTERWEGS,
-                   ai_PlayerSlotsArr[payment->ev27Payer].name);
+                   ai_Towns[payment->ev27Town].name);
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     d2_ClearPointerItems();
     if (payment == 0)
       sel = ai_FillExchangeRows(bank->objList, bankRows, win, 5, 1);
-    idx = ai_ClickedExchangeRecord(playerRows);
+    idx = ai_ClickedExchangeRecord(townRows);
     if (payment == 0 && idx != -1 && sel != -1) {
       d2_ClearPointerItems();
       if (ai_MoneyMessengerWindow(bank, bankRows[sel].good, bankRows[sel].value,
-                                  playerRows[idx].player) != 0) {
+                                  townRows[idx].town) != 0) {
         d2_EndInputEdit();
         for (i = 0; i < 16; i++)
           if (bankRows[i].icon != -1)
@@ -8639,15 +8639,15 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
       }
     }
     for (i = 0; i < 16; i++) {
-      if (playerRows[i].icon != -1) {
+      if (townRows[i].icon != -1) {
         if (sel != -1)
-          d2_SetObjEnabled(playerRows[i].icon, 1);
+          d2_SetObjEnabled(townRows[i].icon, 1);
         else
-          d2_SetObjEnabled(playerRows[i].icon, 0);
+          d2_SetObjEnabled(townRows[i].icon, 0);
       }
     }
     bankCount = ai_UsedRecordCount(bankRows);
-    playerCount = ai_UsedRecordCount(playerRows);
+    playerCount = ai_UsedRecordCount(townRows);
     if (bankCount <= 4) {
       d2_EnableObject(bankUp, 0);
       d2_EnableObject(bankDown, 0);

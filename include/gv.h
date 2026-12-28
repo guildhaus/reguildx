@@ -180,7 +180,7 @@ float gv_SalvoCharge(int a, int b, int c);              /* 0x4eef50 */
 struct G9KIND;
 void gv_CannonKind(int n, struct G9KIND *out); /* 0x4ef000, am.h's record */
 void cm_SendMoneyDelta(int charId, int delta);          /* 0x4c5f60 */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void gv_BuildingCannon(struct AIBLD *o, unsigned *balls,
                        unsigned *kind); /* 0x4ef170 */
 void gv_CannonScatter(struct AIBLD *o, float *spread,

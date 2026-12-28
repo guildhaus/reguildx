@@ -288,7 +288,7 @@ void ai_PlaceMapControls(int screen, int id) {
    a building with a scene object is mapped from its scene cell (ai_MapCellToScreen), one without (a foreign city)
    is placed at once on the map edge in its side's direction (0.48 / 0.435 of the map width out from the centre)
    with its name and the owner's crest (ref54) when the owner is of kind 5 .. 7. The marks are sorted by their
-   scene row and the rest placed (the picture kind + 0x47f, named by the city or player slot); a mark that fails
+   scene row and the rest placed (the picture kind + 0x47f, named by the city or town slot); a mark that fails
    the request filter (ai_PassesMapPickFilter) is greyed out; then the crests. With the flag 4 the ambush spots
    (picture 0x550) and with 8 the building placement sites (0x54f) are added; the window scrolls to the player's
    building (else the fallback building, else the camera), clamped to the map. */
@@ -316,8 +316,8 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   int n;
 
   hm = d3_Scenes_afa5[0].hmap;
-  originX = ai_PlayerSlotsArr[ai_TownSlot].townX;
-  originY = ai_PlayerSlotsArr[ai_TownSlot].townY;
+  originX = ai_Towns[ai_TownSlot].townX;
+  originY = ai_Towns[ai_TownSlot].townY;
   for (j = 0; j < 0x100; j++) {
     m->marks[j].ctrl = -1;
     m->marks[j].bld = 0;
@@ -389,7 +389,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
                m->marks[i].ctrl);
     if (m->marks[i].bld->type == gb_KONTOR) {
       strcpy(d2_Objs_ptr[m->marks[i].ctrl].u.caption,
-             ai_PlayerSlotsArr[m->marks[i].bld->playerSlot].name);
+             ai_Towns[m->marks[i].bld->townSlot].name);
     } else {
       ai_FormatCityName((int)m->marks[i].bld,
                         d2_Objs_ptr[m->marks[i].ctrl].u.caption);
@@ -427,7 +427,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
       d2_Objs_ptr[m->marks[i].ctrl].u.capfont = 0x56;
       if (m->marks[i].bld->type == gb_KONTOR) {
         strcpy(d2_Objs_ptr[m->marks[i].ctrl].u.caption,
-               ai_PlayerSlotsArr[m->marks[i].bld->playerSlot].name);
+               ai_Towns[m->marks[i].bld->townSlot].name);
       } else {
         ai_FormatCityName((int)m->marks[i].bld,
                           d2_Objs_ptr[m->marks[i].ctrl].u.caption);
@@ -723,8 +723,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
   unsigned char kind;
 
   hm = d3_Scenes_afa5[0].hmap;
-  originX = ai_PlayerSlotsArr[ai_TownSlot].townX;
-  originY = ai_PlayerSlotsArr[ai_TownSlot].townY;
+  originX = ai_Towns[ai_TownSlot].townX;
+  originY = ai_Towns[ai_TownSlot].townY;
   d2_LastWindow = m->screen;
   d2_LastWindowPtr = &d2_WinsTbl[m->screen];
   win = d2_LastWindowPtr;
@@ -1471,7 +1471,7 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
                util_Random(3) + (p->sex != 0 ? TXT_DYNASTY_PEACE_FEMALE
                                              : TXT_DYNASTY_PEACE_MALE),
                p->id, util_Random(3) + TXT_DYNASTY_PEACE_TEXT,
-               ai_PlayerSlotsArr[ai_TownSlot].name);
+               ai_Towns[ai_TownSlot].name);
     he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }

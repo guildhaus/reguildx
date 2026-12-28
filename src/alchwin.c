@@ -181,7 +181,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   }
   if (n == 0) {
     txt_Format(msg, TXT_MN_ALCHIMISTENVERTRAG_NOT_POSSIBLE,
-               ai_PlayerSlotsArr[ai_TownSlot].name);
+               ai_Towns[ai_TownSlot].name);
     sv_MessageBoxGreen(
         (intptr_t)txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT],
         (intptr_t)msg, 0);

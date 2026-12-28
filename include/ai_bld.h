@@ -157,7 +157,7 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                         record (cm_ExSetHome) */
     };
     struct { /* the Kontor (gb_KONTOR) and the foreign cities */
-      int playerSlot; /* 0x65, its ai_PlayerSlotsArr index (sv_OpenBuildingPanel) */
+      int townSlot; /* 0x65 (reguild: playerSlot), its town's slot (ai_Towns; sv_OpenBuildingPanel) */
     };
     struct { /* the graveyards (gt_FRIEDHOF) */
       struct GVYARD *yard; /* 0x65, its graveyard record (gv.h, gv_AllocGraveyard) */

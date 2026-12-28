@@ -799,7 +799,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   for (j = 0; j < 5; j++)
     c->skills[j] = (unsigned char)(util_Random(0x2a) + 210.0f);
   c->level = 9;
-  gm_AddObjekt(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
+  gm_AddObjekt(c->netId, ai_Towns[ai_TownSlot].moneyGood,
                HMT_START_MONEY);
   /* the port's: every human player is told (he_NoticeAll), where each machine told its own (the first of kind 6) by a
      message from every machine's spawn handler */
