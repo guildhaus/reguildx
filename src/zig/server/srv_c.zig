@@ -1,4 +1,4 @@
-//! The server's exports for the game, the root of the game's server object (build.zig; docs/lockstep.md, the
+//! The server's exports for the game, the root of the game's server object (build.zig; docs/network.md, the
 //! server): srv_Start and srv_Stop (include/srv.h), with which the network host runs the server as a thread of its
 //! own process (main.c), the game's end of the game stream (client.zig, include/lnk.h), and the one message size
 //! table: cm_MessageSize and the game speeds (include/cm.h) are frame.zig's, so that the game and the server cannot

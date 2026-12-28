@@ -36,7 +36,7 @@
 //! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each, across the turns
 //! it holds, by a pattern of SEED (JITTER=, include/netrec.h) where an unpaced frame takes one: the machines' frames
 //! differ as at different frame rates, at unpaced speed, so the logs show a simulation that follows the frames
-//! (docs/lockstep.md, Checking a change); repeatable, unpaced only. Each game's frames by the ticks they took, and
+//! (docs/testing.md, Checking a change); repeatable, unpaced only. Each game's frames by the ticks they took, and
 //! paced its waits for a turn not yet received, are printed from its trace (reportFrames).
 //!
 //! --fps K=HZ makes player k's minimised window draw HZ frames a second inside the turns (FPS=, include/netrec.h), as
@@ -78,7 +78,7 @@
 //! datagram of the game stream, both ways, is lost by PCT percent, else delayed by MS and up to the spread more, so
 //! that later ones can pass it. The links (src/zig/server/link.zig) must make up for it: the logs still agree.
 //!
-//! The game port is the run's own, so that runs from two checkouts play at once (docs/lockstep.md, Checking a
+//! The game port is the run's own, so that runs from two checkouts play at once (docs/testing.md, Checking a
 //! change): the first from 7531 up that no socket of this PC holds (freePort), or --port N. It goes into every
 //! player's options file ([Network] Port). A host whose server cannot bind it after all (another run took it
 //! meanwhile) is ended and started again on the next free one.
@@ -90,7 +90,7 @@
 //!
 //! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place, its executed
 //! actions by id and its events' handler runs by kind, shared and local, are printed from its trace's last counts;
-//! a line of the shared regions' detector ("ai: shared region: ", docs/lockstep.md, the shared region) fails the run
+//! a line of the shared regions' detector ("ai: shared region: ", docs/simulation.md, the shared region) fails the run
 //! (reportAi).
 //!
 //! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
@@ -1028,7 +1028,7 @@ const ai_region_lines_max = 10;
 
 /// Each game's AI: its sends by part and message type, those applied in place in a shared region, its executed
 /// actions by id and its events' handler runs by kind (shared, local), the last count its trace has (written with
-/// the frames', src/netrec.c); then the detector of the shared regions (docs/lockstep.md, the shared region: a class
+/// the frames', src/netrec.c); then the detector of the shared regions (docs/simulation.md, the shared region: a class
 /// c send, a session message, a group left open or too long, a wait for an answer inside a region). 1 when a game's
 /// detector traced a line, else 0.
 fn reportAi(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {

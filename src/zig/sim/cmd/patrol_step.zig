@@ -1,4 +1,4 @@
-//! A watch's post (seam C, docs/lockstep.md), field by field in place of the original's whole record (cm_SendExSetHE,
+//! A watch's post (seam C, docs/simulation.md), field by field in place of the original's whole record (cm_SendExSetHE,
 //! cm.c cm_ExSetHE: the times, the stage and the record's tail), which overwrote patrolWait and so could wipe a binding
 //! to an attack (watch_bind's rule) made before it. Issued by the selection that takes guards out of a watch (sv.c
 //! sv_SendSelectedToBuilding: drop). The watch's own run (he_person.c he_AllocPatrol: the way; he_RunPatrol: its

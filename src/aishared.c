@@ -1,4 +1,4 @@
-/* The home machine and the shared region: see include/aishared.h. The port's own (docs/lockstep.md, the shared
+/* The home machine and the shared region: see include/aishared.h. The port's own (docs/simulation.md, the shared
    region). The in-place sends of a shared region are cm.c's (cm_QueueSend), the rules
    src/zig/aishared.zig's. */
 #include <stdio.h>

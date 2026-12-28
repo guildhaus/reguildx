@@ -144,7 +144,7 @@ typedef struct
 } D3LIGHTINFO;
 
 /* the port's: an object's transform before the simulation step that last moved it, for the frames drawn between
-   two ticks (src/zig/drawprev.zig, docs/lockstep.md, the blend clock). Draw-only: the simulation never reads it */
+   two ticks (src/zig/drawprev.zig, docs/drawing.md, the blend clock). Draw-only: the simulation never reads it */
 typedef struct D3DRAWPREV {
   D3VECTOR pos;    /* D3OBJECT.pos before the step's first write */
   D3VECTOR offset; /* posOffset */

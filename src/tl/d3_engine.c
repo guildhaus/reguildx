@@ -1969,7 +1969,7 @@ static void d3_StepScenes(unsigned int flags, D3OBJECTCB cb, unsigned long now, 
     }
   }
 }
-/* the port's (the fixed sim tick, docs/lockstep.md): d3_Animate's object step for one tick, by sv_SimTick
+/* the port's (the fixed sim tick, docs/simulation.md): d3_Animate's object step for one tick, by sv_SimTick
    whether or not the frame draws the world: the root motion that moves the characters and carts, the paths, the
    animations whose end the walks wait for. Every scene's objects step, as d3_Animate's `all`: a character in a
    building's scene walks whatever scene this machine shows. The shown camera is not among them (d3_StepCamera) */

@@ -114,7 +114,7 @@ pub fn build(b: *std.Build) void {
     const miniupnpc_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/server/miniupnpc_c.h"), .target = target, .optimize = optimize, .link_libc = true });
     miniupnpc_c.addIncludePath(miniupnpc_dir.path(b, "include"));
     miniupnpc_c.defineCMacro("MINIUPNP_STATICLIB", null);
-    // the network game's server, which keeps no game (src/zig/server/, docs/lockstep.md): its own object, the session
+    // the network game's server, which keeps no game (src/zig/server/, docs/network.md): its own object, the session
     // core and its shell on SDL3 and SDL3_net, without libc; the host starts and stops it (include/srv.h), and its frame
     // is the game's message size table (srv_c.zig)
     tl_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
@@ -534,7 +534,7 @@ pub fn build(b: *std.Build) void {
     const sim_test = b.addTest(.{ .name = "sim_test", .filters = test_filters, .root_module = sim_mod });
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 
-    // The Zig server's tests (src/zig/server/, docs/lockstep.md): its frame and session core, and their
+    // The Zig server's tests (src/zig/server/, docs/network.md): its frame and session core, and their
     // records and defines compared with the C compiler's (layout_test.c), with the C half's flags and macros. As the
     // sim's, on the game's own target.
     const server_test_mod = b.createModule(.{
@@ -667,7 +667,7 @@ fn savedGameDir(b: *std.Build) ?[]const u8 {
 }
 
 /// tools/bootstrap's cdb: the one beside the zig that builds (a worktree builds with its first checkout's
-/// toolchain, docs/lockstep.md), else the checkout's own, which need not exist (tools/stacks.zig says so)
+/// toolchain, docs/testing.md), else the checkout's own, which need not exist (tools/stacks.zig says so)
 fn cdbPath(b: *std.Build) []const u8 {
     const sub_path = "cdb/cdb.exe";
     if (std.fs.path.dirname(b.graph.zig_exe)) |zig_dir| if (std.fs.path.dirname(zig_dir)) |toolchain| {

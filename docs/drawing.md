@@ -1,6 +1,6 @@
 # Drawing between ticks
 
-The simulation steps in ticks of 14 ms (docs/lockstep.md, the fixed sim tick), about 71 a second; a display shows
+The simulation steps in ticks of 14 ms (docs/simulation.md, the fixed sim tick), about 71 a second; a display shows
 frames at its own rate. Each frame draws the moving objects, their vertex animations and the effects between the
 last two ticks, as far as the wall clock has come towards the next one, and moves the camera by the frame's time. All
 of it is presentation: the simulation never reads it, so the logs, the recordings and their replays are the same at

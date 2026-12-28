@@ -1,0 +1,180 @@
+# The shared simulation
+
+How the game's code runs the one shared world on every machine (docs/lockstep.md). docs/events.md has the event
+kinds that run on every machine.
+
+## The fixed sim tick
+
+A frame reads input, runs the ticks that are due (tb.c `tb_Run`, at most `TB_FRAME_TICKS` = 8) and draws the last
+tick's state. Per tick, `sv_SimTick` steps, in order: the scene objects' root motion, the animals, the scripts, the
+characters' walks, the cannon balls and the fight. It saves and restores the global query cursors (`GMQUERIES`)
+around this. The drawing between two ticks follows the frames and never feeds back (docs/drawing.md).
+
+In a session game a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
+loading) the frames move bodies by their own time and the shared steps stand. `tb_GameTicks` counts the turns' ticks
+since the game's start; the save keeps it.
+
+The rules:
+- Nothing shared runs per frame or reads frame time, the camera, the shown scene or presentation state.
+- A tick's step runs the same on every machine however many ticks a frame takes. netsim's jitter run checks this.
+
+**The walks** read nothing a machine has alone:
+- The characters step in name order, ties broken by creation (`ch_Order`), not by list slot. Random walks draw from
+  a hash of the character's name and the tick (`ch_TickKey`).
+- A body is placed on the finest terrain mesh (`CH_GROUND_LOD`), not the camera's level of detail.
+- A new cart starts behind its body's place as taken from the body's position, not from its matrix, which only a
+  drawing fills (ch.c `ch_AttachTransport`).
+- Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
+- A path search writes back the town's map as last built (`ch_SaveTownGround`), not a copy taken when the shown scene
+  changes.
+- A walk names its scene by a key (`init_SceneKey`), not a slot. A character's room moves by message (0x30, 0x2f), so
+  every machine moves the body.
+- The cutscene's speed factor slows only bodies outside the town.
+
+**Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are
+local: shared logic never reads them, and netsum's `pos` covers the town only. The idle animation of a body in the
+shown interior plays in a slot of its own beside the body's, without root motion (`CHARACTER.idle`). The head a body
+shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.picture`.
+
+**The weather**: main.c `main_EndRound` rolls the day's weather in place on every machine, rand() seeded from
+simrng's state. Readers use `sv_RainLevel`, `sv_SnowLevel`, `sv_HasRain`, `sv_HasSnow`, never the particle emitters.
+The carts' speed and the wind change in the minute step.
+
+**The scripts**: shared scripts (evt.h `evt_Share`: the construction's and the bard's, and what they start) step in
+every tick whatever the screen, ordered by id, with ids counted alike on every machine above `EVT_SHARED_IDS`, the
+clock `tb_GameTicks` and a generator each. All other scripts (interiors, cutscenes, effects, camera) are each
+machine's display: they step per frame, draw from the presentation generator and move bodies only in interiors and
+cutscene scenes.
+
+**The animals** (anm.c) are shared: town only, stepped per tick, with their own generator and step count. A network
+game always uses the highest detail's 32. They are not saved.
+
+## Seams
+
+How code that every machine runs keeps one machine's side effects to one machine.
+
+- **A. Notice.** News is a local output, never a message. Shared code shows it with he.c `he_Notice` /
+  `he_NoticeQuickjump` (Zig: `World.notice`): the box appears on the machine of the player it is for, and every
+  machine counts the event id the message would have taken. Code that runs on one machine only uses `he_ShowNews`,
+  which sends.
+- **B. A handler never sends.** A follow-up that every machine can compute is written in place by every machine (the
+  field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney`). The gates for what runs on one
+  machine (cm.h `cm_IsIssuer(s)`, he.h `he_IsActive(e)`, `cm_IsDayMaster()`) are the original's split authority; new
+  code does not use them to decide and send.
+- **C. Event field commands.** Contested event fields change by player commands with compare-and-set: the first in
+  the server's order wins, a later one is refused alike everywhere. `watch_bind` is the rule that binds a watch to an
+  attack; every attack is a shared kind and binds by it in place (`sim_BindWatchHere`), so no code issues the command.
+  `patrol_step` takes guards out of a watch, and the watch's own run steps by the same rule in place.
+  `event_answer` answers a question (docs/events.md).
+
+## The home machine and the shared region
+
+include/aishared.h describes the mechanism; the code is in src/aishared.c, cm.c and src/zig/aishared.zig.
+
+**The home.** `ai_HomeSlot(c)` is the player index the original's gates give a character: its netId share of the
+players; for a worker, or a master with a job in an owned building, its owner's; for a human, his own. A departed
+index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` asks whether this machine is the home,
+`ai_HomePlayer(c)` is the home's human, for code that read the local player. Each index's human is in
+`ai_HomeChars`.
+
+**The region.** Between `ai_SharedBegin(part)` and `ai_SharedEnd` a part of the AI runs on every machine alike:
+- Draws come from the part's stream.
+- A send is applied in place (cm.c `cm_RunHere`): its handler runs at once as another machine's message would, with
+  the query cursors kept and the region suspended.
+- Each send's slot takes its final state. A handler that gives its slot a value keeps it (`cm_KeepValue`: a hired or
+  created character, a bought object); without `cm_KeepValue` it gives none in place.
+- A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole.
+- Event searches walk the records by id (`he_FindOrdered`) and skip a network game's one-machine events.
+- A send's class comes from aishared.zig `sendClass`. A shared kind's event messages and a party record's changes
+  are plain state. An event's, a fight's or a cutscene's own message that is not sent from home, a session message,
+  a group left open and a wait for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on
+  that line.
+
+**Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, and by `cm_SendFromHome(c, msg)`, sends go from c's home
+only; on the other machines their slots are done at once. The code around a home send runs on every machine. A group
+that holds an event goes whole from home, so the payment and the event stay all-or-nothing.
+
+The AI's sends by part and type, those applied in place, the actions and the events' handler runs by kind are traced
+hourly and at the day end ("ai: sends ...", "ai: actions ...", "ai: events: ...") and printed by netsim.
+
+## The AI: what runs where
+
+Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters,
+`he_RunEvents`, the parties' decisions, the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`.
+
+- **The character pass** (ai.c `ai_MasterUpdate`) runs in the characters' region on every machine. Events, deaths,
+  grave orders and shots it creates go from home.
+- **The masters** of an owned business, a computer's or a human's (`ai_BuildingMastersShared`), run in the masters'
+  region at the minute's start. What they make that is not shared (job orders' events, hires, buys, repairs) goes
+  from home; their room moves, the workers' leaves and lazing and the money moves apply in place. Where the original
+  read the local player they read the home's human, and a human owner's production setting where it tested the
+  owner's kind. Each master starts from empty work tables. A master frees a job's workers only among the characters
+  whose job is alike everywhere (`ai_JobShared`).
+- The player's budget and order flags for a master change by player commands (`master_budget`, `work_order`).
+- **The production settings** (lcmap.c `ai_Settings`) are shared: every machine makes a human's building's record
+  when the building is made or handed to him, its seed from the masters' stream. The master letter edits its own copy
+  and sends it at its exit as the command `production_setting`.
+- **The round** runs in the round's region: `main_RundenBeginn` for every character at the day end's message,
+  the day's turn, and `main_EndRound`'s renovations and budgets after END_ROUND.
+- **The round's figures** (the round report's lines): the masters, the renovations and the goods made book them in
+  place on every machine; the windows by the command `round_spending`. At the day end's message every machine rolls
+  every human's figures into the totals (`main_CloseRoundFigures`); a booking after it goes into the next round.
+  Events and fights book their takings on the machine that runs them.
+- **On one machine**: the day master's other tasks (`CM_NET_MASTER`: the elections and offices, the round's events
+  and figures); the elections on the council cutscene's host.
+- **AP events** (ransom, pillory, apprenticeship, university, lover): a shared kind's run registers its entry in place;
+  another sends `CMSYS_AP_EVENT`, which every machine registers on arrival.
+
+**The day's turn** (main.c `main_DayIncomesTurn`, `main_DayTurn`): the day master's tasks that read and write only
+shared state run in place on every machine, in the round's region, in two parts at two barriers among the master's
+other steps. Each barrier is a sync every machine sends (`cm_SendDayBarrier`) while it draws frames; the server
+answers every machine at the same turn's start, and the answer runs the part. The master's steps send their results
+before the next barrier, so every machine sees them in the same place.
+- The first part: the worth mood, the incomes (taxes, the income histories, the clears of the round sums), the town
+  offices recalculated, the upkeep and the wages, in the original's order. Every message before the barrier is in the
+  incomes and cleared by them, every one after it is kept.
+- The second part, after the master's office check and daily event checks: the town's daily affairs
+  (docs/events.md), the citizens' daily flags, the statistics and the relations' decay.
+
+Both come before `main_EndRound` and the next day's clock.
+
+## Parties and fights
+
+**Parties** (cmscene.c, `G28REC`): a party record is the same on every machine at every message point. It comes by
+message and every change goes by message: joins, leaves, the master change, postponements, the ready, the cancel and
+the end (`CMSYS_PARTY_END`, sent by the host's machine while the host plays, else the master's). No machine drops or
+changes a party on its own. In a shared region these messages but the end apply in place: a new party takes its id
+from every machine's counter and its seed from simrng. A send applied in place never goes on the wire, and one from
+home only goes on the wire, so no change applies twice. A cutscene runs on a copy of the record, so a machine that
+still owes a run when the end arrives runs it from a kept copy.
+
+A party's decisions before its time run in the minute step on every machine (`cm_DecideParties`), in the events'
+region, by ascending id:
+- An ownerless party gets the human of the first index still playing as its host.
+- Within the hour before its time, while not ready and while its human host plays, the ready check: a human member in
+  another party postpones it by 30 minutes; a host who is no member gives way to the first human member (5 minutes);
+  then the ready, which sets the members' `partyId`; a refused ready postpones it by 30 minutes. A postponement to
+  22:00 or later goes on by 9 hours.
+- Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
+
+Per frame each machine decides only what is its own: whether it runs the party once its time has come, the run, the
+owed runs and the end (`cm_UpdateParties`).
+
+**The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
+- Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation starts at the tick after the last human
+  member's, seeds `cm_Random` with the party's seed and counts its own clock.
+- Per tick (`cm_FightStep`): the computers' orders, the winner check, every member's orders, poison, turning, bombs.
+  Its messages are made on every machine and applied at the step's end. The player's orders and the pause are
+  messages applied at the turn.
+- The holder of a cart's goods the fighters pick up is the fight's own (`cm_WareHolder`); the loot reaches every
+  machine by the end's sales.
+- No decision reads a fighter's model. One who escaped is gone by his hidden flag; the shadow dagger's holder is
+  unseen while no enemy stands within reach (`cm_Unseen`, from the bodies' positions); the display hides him by this
+  machine's viewer alone.
+- The end dialog draws from the fight's generator as the last tick left it; its result is sent by one machine. The
+  weapon loss and the start dialog's bribe and escort rolls are one machine's draws.
+- A fight between two computers' sides gets a computer host and is not fought, as in the original.
+- The fight scene's ground is saved once its map is built, on every machine of the fight.
+
+**A duel** runs on each human duellist's machine. Its hits, healing, office loss and relations go out from the host's
+machine alone (`cm_DuelBooksHere`).

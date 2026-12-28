@@ -1116,7 +1116,7 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   if (o == 0)
     return 0;
   gm_BuildQuery(1, 5, gt_MARKTPLATZ);
-  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/lockstep.md,
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PAMPHLET;
@@ -1151,7 +1151,7 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
   cm_BeginGroup("aip_ExecDrohen");
   if (util_RandomF() + gm_Mix(p, o, 4) >= 1.0f) {
     /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields
-       (docs/lockstep.md, the shared region: computed on every machine they would differ) */
+       (docs/simulation.md, the shared region: computed on every machine they would differ) */
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_DROHEN;
     msg.to = o->netId;
@@ -1174,7 +1174,7 @@ int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
   int home;
 
-  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/lockstep.md,
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&msg, 0, sizeof(msg));
   msg.to = m->arg;

@@ -1,4 +1,4 @@
-//! The AI on every machine (docs/lockstep.md, the shared region): what of it is plain rule, for
+//! The AI on every machine (docs/simulation.md, the shared region): what of it is plain rule, for
 //! src/aishared.c and src/cm.c through aishared_c.zig (include/aishared.h).
 //!
 //! - The home machine's remap: a character's home is a player index (its netId share, or its human owner's); one
@@ -40,7 +40,7 @@ pub const SendClass = enum(c_int) {
     session = 4,
 };
 
-/// The event kinds (include/ai_types.h HE_*) whose records are shared simulation (docs/lockstep.md, the shared
+/// The event kinds (include/ai_types.h HE_*) whose records are shared simulation (docs/events.md, the shared
 /// events): every machine makes them from their message without copy marks and runs their handlers in the events'
 /// region (he.c he_RunEvents, in the order of their ids), and their messages apply in place there. A kind joins by
 /// its line here once its handlers read and write only what every machine has alike.

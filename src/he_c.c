@@ -407,10 +407,10 @@ static void he_SendWatchGuards(HEDETECT *d) {
 #define HE_CAUGHT_NOT 0 /* no free watch sees it */
 #define HE_CAUGHT 1     /* a watch is bound to it: d->found, its guards sent */
 
-/* the port's (seam C, docs/lockstep.md): whether a watch catches the attack d, asked by the attack's run handler in its
-   detection stage, in place of the original's he_DetectAttack, which bound the watch in its own record and posted the
-   whole record (cm_SendExSetHE 0x400). The attack is a shared kind (he.h he_KindShared), whose run every machine makes
-   at one point of the events' region: there the watch is bound in place by watch_bind's rule (pcmd.h
+/* the port's (seam C, docs/simulation.md): whether a watch catches the attack d, asked by the attack's run handler in
+   its detection stage, in place of the original's he_DetectAttack, which bound the watch in its own record and posted
+   the whole record (cm_SendExSetHE 0x400). The attack is a shared kind (he.h he_KindShared), whose run every machine
+   makes at one point of the events' region: there the watch is bound in place by watch_bind's rule (pcmd.h
    sim_BindWatchHere), so its guards go in the same run; HE_CAUGHT with d->found, or HE_CAUGHT_NOT */
 static int he_WatchCatchesHere(HEDETECT *d) {
   if (he_DetectAttack((intptr_t)d) == 0 || sim_BindWatchHere(d->found, d->ev->id, d->ev->netId) != 0)
@@ -3460,7 +3460,7 @@ void he_RunBrawl(AIJOB *e) {
    field 0x5a is set to 2 (cm_SendSetField) and the round counter cleared; for an event shown when due (opts 2) at
    a building with a master, not of the type 0x27, every other player gets the news 0x17f4 ("_NACHRICHTEN_HS_43",
    the master, the building and the loot); a building of the kind 5 whose master is no player hands its object
-   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's (docs/lockstep.md,
+   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's (docs/simulation.md,
    seam B): the event is on every machine (message flags 2) and this handler runs on each, so each sets the mark and
    moves the money itself (sim_MoveBuildingMoney, the message's move) at the event's arrival, where every machine sent
    them and they took effect when they came back: a later copy of the move could take the list's money again once it
@@ -3514,7 +3514,7 @@ void he_AllocTheft(AIJOB *e) {
    (cm_SendExSetHE -1) and the building's field 0x5a mark taken back; every round counts up and is due again in 4 +
    random 3 hours. Stages -2 / -1 take the mark back (when the building still exists) and free the event. The port's:
    every copy reaches the end stage by the same post, so each takes the mark back in place where each sent it
-   (docs/lockstep.md, seam B) */
+   (docs/simulation.md, seam B) */
 void he_RunTheft(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *b;
@@ -7861,7 +7861,7 @@ void he_AllocDiePlayer(AIJOB *ev) {
    (obj, 0x36, 1): the animation name "bewegung/zu_boden_sinken" at +0xf0) and runs again an hour later; stage 3
    informs the owner 0x4c4e00 (netId, 1) when the event option 2 is set; then the record is freed. The port's: a
    shared kind (he.h he_KindShared), one record run in the events' region on every machine. Its stage 1 waits one run,
-   not for the script, which is each machine's display (docs/lockstep.md, the scripts), and stage 3 kills in place */
+   not for the script, which is each machine's display (docs/simulation.md, the scripts), and stage 3 kills in place */
 
 void he_RunDiePlayer(AIJOB *ev) {
   AICHAR *p, *q;
@@ -7968,7 +7968,7 @@ static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
    The port's: a shared kind (he.h he_KindShared), one record run in the events' region on every machine. Where the
    original's passive copy freed itself in stage 0 for a character without a scene body, the one record goes on to
    stage 3 as the active copy did. Stage 1 waits one run, not for the script, which is each machine's display
-   (docs/lockstep.md, the scripts). The news is a notice; the party is made in place, its id kept (the send slot is
+   (docs/simulation.md, the scripts). The news is a notice; the party is made in place, its id kept (the send slot is
    each machine's own); the inheritance, which reads the local player, and the kill after it go from the dead one's
    home (cm.h cm_HomeBegin), in the original's order */
 void he_RunKillPlayer(AIJOB *ev) {

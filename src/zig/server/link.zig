@@ -1,4 +1,4 @@
-//! The game stream's reliable link over datagrams (docs/lockstep.md, the transport): one connection's two byte
+//! The game stream's reliable link over datagrams (docs/network.md, the transport): one connection's two byte
 //! streams, ordered and complete, as deterministic lockstep over UDP sends its inputs
 //! (https://gafferongames.com/post/deterministic_lockstep/): while the unacknowledged bytes fit one packet (the game's
 //! messages), every packet carries them all and goes again each tick, so a lost packet is covered by the next one

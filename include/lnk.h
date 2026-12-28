@@ -1,4 +1,4 @@
-/* The port's game stream (src/zig/server/client.zig and link.zig, docs/lockstep.md, the transport): the game's
+/* The port's game stream (src/zig/server/client.zig and link.zig, docs/network.md, the transport): the game's
    connection to the server, a reliable ordered byte stream over UDP, which net.c reads and writes as it read and
    wrote the original's TCP socket. SDL3_net must run (NET_Init) while one is open. */
 #ifndef LNK_H

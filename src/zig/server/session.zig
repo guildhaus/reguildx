@@ -1,4 +1,4 @@
-//! The server's session core (docs/lockstep.md, the server): the rules of the server's thread (the C server's
+//! The server's session core (docs/network.md, the server): the rules of the server's thread (the C server's
 //! server_main.c and lb.c, deleted) without sockets or clock reads. The shell (shell.zig) feeds it events
 //! and carries out its outputs:
 //!
@@ -31,7 +31,7 @@
 //!              step's end instead, the turn batches and the turns in turn, as far as the games' TURN_DONEs and the
 //!              lookahead allow (docs/lockstep.md)
 //!
-//! Single player (`initSolo`, the port's: docs/lockstep.md, the in-process transport) is a session of one
+//! Single player (`initSolo`, the port's: docs/network.md, the in-process transport) is a session of one
 //! connection that the game's own thread drives (solo.zig): no lobby, its own clock rules (`Solo`).
 //!
 //! Where it deliberately differs from the C:
@@ -198,7 +198,7 @@ const Minute = struct {
     }
 };
 
-/// The port's single player on the session core (docs/lockstep.md, the in-process transport): one connection,
+/// The port's single player on the session core (docs/network.md, the in-process transport): one connection,
 /// in the game's process (solo.zig). Where its rules differ from a network game's:
 /// - No lobby, upload or fan-out: the hello's answer is followed by the start flags (host, master, started) and the
 ///   net player 0, and the game runs.
@@ -757,7 +757,7 @@ pub const Session = struct {
     }
 
     /// The port's LOCKSTEP while the clock stands (the start, the day end): a turn of ticks without a minute, so
-    /// that every machine moves the same ticks there too (docs/lockstep.md, the fixed sim tick). The
+    /// that every machine moves the same ticks there too (docs/network.md, idle turns). The
     /// first comes once every game has its town (its first TURN_DONE): the loading lies outside the turns.
     fn idleTurn(s: *Session, now: u64) Allocator.Error!void {
         s.turns_sent += 1;

@@ -1,4 +1,4 @@
-# the test player of player 2 in the run of a player who leaves (docs/lockstep.md, a player who leaves): as a
+# the test player of player 2 in the run of a player who leaves (docs/network.md, a player who leaves): as a
 # stonemason (--profession 2=58) the masonry 47.0 (f3init.c init_OpenTown), whose master runs it with the player's
 # settings until and after his game ends at its minute 200 (09:20), without its leave:
 # zig build netsim -- --players 3 --minutes 1500 --profession 0=51 --profession 1=69 --profession 2=58 --testplayer 2=../../tests/testplay/p2.txt --drop 2=200 --jitter 0=1 --jitter 1=2 MO_MONEY

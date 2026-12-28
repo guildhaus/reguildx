@@ -546,7 +546,7 @@ void he_RunTrainShare(AIJOB *e) {
 /* 0x56dd20, the alloc of the research event 0x98 (not while paused, flags +0x78 & 4): the clock +0x52 = now, the hour
    set to a random 9 .. 16 (or 13 on the next day from 20 on), +0xac = 0, +0xb0 / +0xb4 = -1, and the handler
    scheduled (0x4c4c60) into +0x84.
-   The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its draw the events' stream's */
+   The port's: a shared kind (docs/events.md, the town's daily affairs), its draw the events' stream's */
 
 void he_AllocAlchemistDay(AIJOB *e) {
   AIJOB *d = e;

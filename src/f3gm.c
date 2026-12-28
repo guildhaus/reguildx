@@ -2295,7 +2295,7 @@ void gm_DailyCharacters(void) {
   gm_PopulationStep();
   gm_NetMsgCount = 0;
 }
-/* the port's (docs/lockstep.md, the shared events): the death 0x72 is a shared kind, so where a shared region runs
+/* the port's (docs/events.md, the shared events): the death 0x72 is a shared kind, so where a shared region runs
    gm_AddHealth on every machine (a computer's use of a good, usegood.c; the town's simulations) its record is made
    in place; elsewhere it goes from the machine that runs the caller, as the original's */
 static void gm_SendDeathOf(AICHAR *c) {

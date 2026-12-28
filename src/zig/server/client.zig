@@ -1,4 +1,4 @@
-//! The game's end of the game stream (docs/lockstep.md, the transport; include/lnk.h): a datagram socket to the
+//! The game's end of the game stream (docs/network.md, the transport; include/lnk.h): a datagram socket to the
 //! server and the connection's link (link.zig). A thread of its own pumps it every pump_ms, so that the link
 //! acknowledges, resends and keeps the connection alive whatever the game's thread does (a town's loading, a long
 //! frame); the game's thread writes, reads and waits under the link's lock, and a write sends at once.

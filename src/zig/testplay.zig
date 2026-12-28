@@ -99,7 +99,7 @@
 //!                                  the tree takes action points for it
 //!
 //! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
-//! of docs/lockstep.md's fixed sim tick); they are issued at the next frame of the game screen with no window
+//! of docs/network.md's waits for an own message); they are issued at the next frame of the game screen with no window
 //! open, as a click is (one due in the same minute waits for them), and the line `testplayer: answered "<line>":
 //! <done|refused>` follows once the waits are over:
 //!
@@ -244,7 +244,7 @@
 //!                                  (as INSULT's): 0 / 2 the pillory 0x5c of one / three days, 1 / 3 the fine 0x5b
 //!                                  of 3% of his worth in one / four daily payments
 //!
-//! The questions (docs/lockstep.md, the questions) come to the player from another's feast or a robbers' camp; the
+//! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
 //!   INVITE <type>.<n> <k1> <k2>    the feast window's invitation from the player's building with its salon (lcdom.c

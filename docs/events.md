@@ -1,0 +1,146 @@
+# The shared events
+
+The original ran an event as copies: one machine's active copy decided, the others followed its posts, or only one
+machine had the record at all. An event kind is shared simulation when it is listed in aishared.zig `shared_kinds`
+(he.h `he_KindShared`); that list, with a line per kind and its handler, is the reference for which kinds are shared.
+Its records are one state on every machine. docs/simulation.md has the shared region and the seams this builds on.
+
+## The rules of a shared kind
+
+- **Made everywhere.** Its message makes the record on every machine without copy marks (cm.c
+  `cm_MakeLongMessageEvent` takes off flags 1, 2 and 4, single player too), so its handlers never see an active or
+  passive copy. Its alloc handler runs in the events' region (`AI_PART_EVENTS`). Every machine counts one event id for
+  an event message, made or not, so no two records share an id.
+- **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id: the
+  slots differ between machines, the ids do not. A handler may free any record, its own too. A record made during the
+  pass runs from the next minute on. A record whose message asked for every frame (flag 0x10) runs at every minute's
+  pass instead. The per-frame runners leave the shared kinds out, but for a question's window.
+- **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
+  (aishared.zig `sendClassOf`); a record made in place gives its slot the record. In the events' region a message of a
+  kind that is not shared goes from the home of the character it names (cm.c `cm_SendEventFromHome`).
+- **No send slot to wait for.** A record's run starts with its send slot cleared (`exSlot` -1): its sends applied in
+  place, and the slot number is each machine's own, which its send ring lends again. A slot's value is read in the run
+  that made the send.
+- **News are notices** (`he_Notice`), draws come from the events' stream, and a figure, an effect, a sound or a script
+  a record shows is each machine's display.
+- **Checked whole.** Their rows are netsum's table `sevt`, in the total.
+
+A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike: no
+`he_IsActive` gate, no local player, no per-frame run.
+
+## The kinds
+
+**The town's one records.** The accident, disease and inn simulations, the graveyard workers' event and the town's
+routines (the population, the bard, the walks, the daily routine, the market supervisor, the guard patrol, the night
+watchman) are one record each for the town, with no character, made in place on every machine where there are none
+(he.c `he_MakeTownSims`, `he_MakeGraveyardWorkers`, `he_MakeTownDay`; the ids counted as a message's). The original
+made them on one machine (the host, the day master) or one per machine. As one record they run once per minute pass
+for the town, so a patrol step, a market trade or a newcomer happens once, whatever the number of machines.
+- The simulations visit every character once a round, in a stride drawn from the events' stream, and leave out the
+  history's characters.
+- `main_EndRound` marks the day's routines due; the next minute makes them with the new day's clock. The mark is in
+  netsum's global row and the save, so the round's autosave makes them after its load.
+- Where the original's active copy looked for the host's buildings or player, these take the human of the first index
+  still playing (`ai_FirstHomePlayer`).
+- The guard patrol steps the carts by objId, whatever this machine shows. The night watchman's bell and words play
+  only where the town is shown.
+- The routine and the walks read a body's room and its action queue, which netsum keeps local: they agree with the
+  town position, which is in the total, but for an interior shown on one machine.
+
+**A human's own events**: the title period's check, the mission check, the random messages of the day and the
+journeyman one of them sends, one set per human, made in place at the weather's point for every human still playing
+(`he_MakeHumanEvents`), the random messages' number and types drawn from the events' stream. Where the original read
+its local player they read the record's human. A human who left gets no new ones, and his title check and random
+messages end unrun. Missions run in single player only. The tips and the tutorial's tour and intro stay one machine's
+presentation, local in netsum.
+
+**The deaths** (0x71, 0x72) lay the body down and kill the character in place. A stage that waited for the body's
+script waits one run instead: the script is each machine's display. The inheritance (`gm_InheritEstate`, which reads
+the local player) and the kill after it go from the dead one's home, so the grave order reaches every machine before
+the kill.
+
+**The town's and the history's events** (the day's disaster, the yearly history's text commands) post their records
+as messages, which make them on every machine. A fire's burnings are made in place; the burning building's people
+fetch water and its state falls once for the town, while its flames and sounds are each machine's display. The storm
+writes the next hours' weather. The plague's reaper is each human's display, made where he plays, its id counted on
+every machine.
+
+**The town's daily affairs** (a church's service, the applicants, the council's year, the lease auction, an
+alchemist's day) are posted in place on every machine in the day's turn (`he_PostDailyEvents`), where the original's
+day master posted them. The council's steps set the history's figures, the elections and the pending election in
+place, where the original sent `CMSYS_ELECTION`, which a region has no place for. The church service and the worth
+mood search the richest character afresh, as `gm_FindRichest`'s cache is each machine's. An alchemist's day reads only
+its residence's job order: a network game's research events are their owner's machine's.
+
+**The dark deeds** (the spying, the sabotage, the beating, the inn's dark corner), each done by a figure spawned for
+it, are made by the message a window or a computer's home sends. The figure's spawn applies in place, so the record
+keeps its netId from the alloc on. A sabotage or a beating a watch sees binds the watch in place and keeps the
+accusation's crime by its id. A crime's spies get its evidence in the order of the spyings' ids. The dark corner takes
+its proofs from the open crimes since its start, lowest crime ids first, where the original walked them from a random
+one.
+
+**The kidnapping's ransom and the trial's sentences.** The ransom (0x3d) runs once a round at the day end's message,
+after the AP events are summed (`he_RunRoundEvents`), as only the original's round start ran it; its demand (0x3e) is
+a question to a human victim and a draw for a computer. The fine and the pillory are made where the trial's message
+arrives. A trial's held participant is one a thieves' guild holds as its hostage.
+
+## The questions
+
+A question is a shared kind whose record asks its character, a human, in a window of the event bar:
+- The record waits in the stage `HE_QUESTION_ASKING` until its end. Per frame only its window runs: it opens on the
+  machine where the asked character plays, and its click (yes, no, or any other button to dismiss) sends the player
+  command `event_answer` (event id, stage, answer) and keeps the window shut until the record moves on. The window is
+  presentation: one that cannot open waits for a free slot, and the bar's room frees no shared record.
+- On arrival every machine checks the command: the record is a question, it asks the issuer's character and still
+  waits in the asking stage; a second or late answer is refused alike. It sets the answered stage and the end to the
+  clock, so the record runs at the next minute's pass.
+- The run decides in the events' region on the answer, on the time's end (the kind's rule for no answer), or, for a
+  computer asked, by its own rule from the events' stream.
+
+A question kind needs its line in `shared_kinds` and in world.zig `Question` (whose build fails on a kind that is not
+shared), its window opener (`he_SetQuestionWindow`), its click where it shows more than the answer
+(`he_SetQuestionClick`), and its run handler on the asking and the answered stages.
+
+Each question's own rule is in its run handler. Those the original asked in a box that waited for a click (the master
+exam's announcement, the election's award, the donation) ask without an end while their human plays. A dismissed
+window of the graveyards' offers refuses at once.
+
+## The errands
+
+The work orders, trainings and crimes the AI gives itself (include/he_errand.h, src/he_errand.c), a human's as a
+computer's, and the crews of the town guard and the robbers are shared kinds (`he_IsSharedErrand`): one record on
+every machine, their alloc and runs in the events' region, no posts, no copies.
+- Their sends apply in place (the goods, the hire's spawn, the plant), and a run reads a send's value in the run that
+  made it (the production's make, the sale's object, the customer spawned, an attack's fight party).
+- The room moves go by message in place; joins and leaves apply in place. A worker leaving the last job of the herbs,
+  the animals or the master's production ends it in place. An ended record is freed at once; in a network game its
+  workers leave it then, single player keeps the original's job on the freed record.
+- The player's windows move a worker into or out of a job by the command `job_move`, which every machine applies on
+  arrival; a job waiting for its first workers starts work in that move. A join is refused while the building's master
+  runs it.
+- What they send of a one-machine kind goes from its character's home: the trade watch's transports, the skill
+  training's level up, the passed exam. The trade watch reads the transports at its next run.
+- A burglary or a robbery the watch sees binds it in place by `watch_bind`'s rule, reading only the guards in the
+  town, whose bodies every machine has alike, and not the claims in flight. A fight's host is the human of the first
+  index still playing; a loot without a fight draws from the region's stream.
+- Where the original freed a job with its workers still on it (a training, a kidnap or an audit cancelled), they leave
+  it in place in every game. A character left on a freed record keeps a job that stays a freed record in a network
+  game (`he_DetachFreedJob`): the next record made in that slot differs between machines, and his next move would
+  end or recount a shared record on one machine alone.
+- The ambush's idle walks and waits draw from the events' stream once for the town, where each copy drew its own; it
+  counts only members in the town as at its place.
+- Their group's members are in netsum's total where the business's masters run on every machine, local elsewhere.
+
+**The graveyard owner's haunting** (0x88) is no errand but runs as one: its sends in place, the haunter's leave on his
+way ends it, and back home the record is kept for its years, in which its owner does not haunt that victim again.
+
+**The graveyards' events** (he_grave.c):
+- The graveyard workers' event is one record for the town. It skips a graveyard without an owner, on which the
+  original's loop hung. Its theft message names the graveyard's owner; the original's named the player's index, which
+  is no character's netId, so no theft was ever made. The theft goes on while the owner's opinion of the worker is -26
+  or below.
+- The meeting makes its fog in place; the fog's script is each machine's display, its id local in netsum.
+- The seance's pact: 72 hours later its human pays, or his descendants, else he, lose their health, in place.
+- The plunder offer and the grave lease offer are questions with the original's end (six hours, from 23:00 the next
+  noon); their answers change the grave in place (grave.c `gv_ExtendGraveHere`), as a grave order has no place in a
+  region.

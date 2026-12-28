@@ -1,4 +1,4 @@
-//! A question's answer (docs/lockstep.md, the questions): a shared kind's record asks its character, a human, in a
+//! A question's answer (docs/events.md, the questions): a shared kind's record asks its character, a human, in a
 //! window that only his machine opens (he.c he_RunQuestionWindow); its click sends this command, and every machine
 //! marks the record answered and due at the arrival, so that its run handler acts on the answer in the events'
 //! region (include/he.h HE_QUESTION_ASKING). The answer is the window's button: yes, no, or another click that

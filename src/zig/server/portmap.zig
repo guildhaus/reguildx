@@ -1,4 +1,4 @@
-//! The host's port forwarding (docs/lockstep.md, playing over the internet): while the server runs, the router
+//! The host's port forwarding (docs/network.md, playing over the internet): while the server runs, the router
 //! forwards the game port's UDP to this PC by UPnP IGD, so that players on the internet can join by address. The
 //! steps, without sockets or threads: a backend (upnp.zig on miniupnpc, a fake in the tests) talks to the router,
 //! upnp.zig's thread calls `start`, `renew` and `stop`.

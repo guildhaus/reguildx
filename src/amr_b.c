@@ -365,7 +365,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
-  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/lockstep.md,
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
   cm_SendMoneyDelta(p->netId, -s1->arg2);
@@ -544,7 +544,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
-  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/lockstep.md,
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
   cm_SendMoneyDelta(p->netId, -s1->arg2);
@@ -3359,7 +3359,7 @@ int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
 
   if (s1->kind != 7)
     return 0;
-  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/lockstep.md,
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
   m.type = HE_SPIONAGE;
@@ -5758,7 +5758,7 @@ int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2) {
 
   if (s1->kind == 7 && s2->kind == 0x17) {
     /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields
-       (docs/lockstep.md, the shared region: computed on every machine they would differ) */
+       (docs/simulation.md, the shared region: computed on every machine they would differ) */
     memset(&m, 0, sizeof(m));
     m.to = s1->ref;
     m.flags = 0x12;
@@ -5853,7 +5853,7 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_FindChar(s1->ref);
   if (c == 0)
     return 0;
-  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/lockstep.md,
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
   m.flags = 0x12;

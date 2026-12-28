@@ -12,9 +12,9 @@
 # the setup ROOM builds one (TESTSETUP, below), then the music room the musicians need; a room is built once, 25 is
 # none of a home's. 6 is no pick, two kept (-1) are no command; the joinery has no salon, so its FEAST names its first
 # object. No feast is planned, which would refuse the picks (its refusal is covered by the unit tests).
-# The dialogs' commands (docs/lockstep.md, the fixed sim tick): the joinery's store has its first slot row below the
-# type's limit (3 of 4), its second at it (2 of 2) and a capacity of 1 of 3: one slot of the first row is bought, then
-# none, the order bringing it to the limit; the capacity's upgrade is bought once, not while it runs (from 15:10:
+# The dialogs' commands (docs/network.md, waits for an own message): the joinery's store has its first slot row below
+# the type's limit (3 of 4), its second at it (2 of 2) and a capacity of 1 of 3: one slot of the first row is bought,
+# then none, the order bringing it to the limit; the capacity's upgrade is bought once, not while it runs (from 15:10:
 # player 0's FIGHT runs from 08:05, its scene up to some five hours of the clock, whose frames hold the dialogs back).
 # Only the host may quicksave. The courtship list's second candidate is courted. The joinery's production setting
 # (SETTING) is refused while it has no master, the foundry's as player 0's.
@@ -51,12 +51,12 @@
 # question 0x7e asks at once: the player invests at 10:05 (the return pays four minutes later), gives at 12:05 and takes
 # the exam at 14:10; player 0 lets the investment's three hours pass, refuses the donation and closes the exam's
 # question (p0.txt).
-# The questions (docs/lockstep.md): with its salon the player invites player 0 and a computer (the second other player
+# The questions (docs/events.md): with its salon the player invites player 0 and a computer (the second other player
 # character) to a feast; player 0 is asked and declines (p0.txt), the computer's exam decides two hours later on every
 # machine; a second invitation finds the feast planned. At the start the robbers' camp demands protection money for the
 # joinery with another of its people (p0.txt's took the first), which the player refuses at 09:05 (its collector walks
 # from a quarter of an hour to two and a half, then asks for three hours).
-# The dark deeds (docs/lockstep.md), each its window's order: the setup PIECE gives the inn 53.0 (a computer's) a dark
+# The dark deeds (docs/events.md), each its window's order: the setup PIECE gives the inn 53.0 (a computer's) a dark
 # corner, whose robbery (DARKCORNER, its owner's) walks its carrier through the town's buildings for most of a day and
 # hands the owner open crimes of others as proofs; the inn 53.1 has none. The player's saboteur blows up the building
 # 47.0 (a computer's), unless a watch catches him; 50.0 is the player's own joinery. The robbers' camp 39.0 (a

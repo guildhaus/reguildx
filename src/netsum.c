@@ -340,7 +340,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "target", c->target);
   ns_Hex(r, "flags1c8.master", c->flags1c8 & NS_CHF_MASTER);
   ns_Local(r, 1);
-  /* local until shown alike (docs/lockstep.md, netsum): the body's room, its group (a building's id) and
+  /* local until shown alike (docs/testing.md, netsum): the body's room, its group (a building's id) and
      its script's group, which the masters' AI counts its idle workers by; moved by message, but an
      interior's walks and fades take ticks only where it is shown */
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
@@ -693,7 +693,7 @@ static void ns_CollectCarts(void) {
 }
 
 /* a scene character's place in the town: 0 without a body there. A place inside a building is each machine's own
-   display (docs/lockstep.md, the fixed sim tick): a machine loads an interior only while it shows it */
+   display (docs/simulation.md, the fixed sim tick): a machine loads an interior only while it shows it */
 static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o;
 

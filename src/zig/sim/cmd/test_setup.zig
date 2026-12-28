@@ -1,9 +1,9 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
 //! PIECE, HISTORY): they put the issuing player into the preconditions of the dialogs whose waits for an own message
-//! the test player runs (docs/lockstep.md, the fixed sim tick), or the game into states the start game cannot reach,
-//! on every machine at the same message, as every command. No window issues them, only testplay.c. Refused unless the
-//! game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command line, which the
-//! session hands to every machine, so that all apply or all refuse).
+//! the test player runs (docs/network.md, waits for an own message), or the game into states the start game cannot
+//! reach, on every machine at the same message, as every command. No window issues them, only testplay.c. Refused
+//! unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command line,
+//! which the session hands to every machine, so that all apply or all refuse).
 //!
 //! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.level), at once
 //! instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points: AICHAR.money, as

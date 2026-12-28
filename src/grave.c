@@ -636,7 +636,7 @@ int gv_OrderBury(AICHAR *ch, AIBLD *bld, int v, int b) {
   return cm_SendGraveOrder(&m);
 }
 /* the port's: gv_OrderBury's burial applied in place by code that every machine runs alike, where the original sent
-   it (docs/lockstep.md, seam B); gv_BuryCharacter's result, -1 as gv_OrderBury's */
+   it (docs/simulation.md, seam B); gv_BuryCharacter's result, -1 as gv_OrderBury's */
 
 int gv_Bury(AICHAR *ch, AIBLD *bld, int v, int b) {
   GVORDER m;
@@ -808,7 +808,7 @@ int gv_OrderExtendGrave(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
   return cm_SendGraveOrder(&m);
 }
 /* the port's: gv_OrderExtendGrave's extension applied in place by code that every machine runs alike, where the
-   original sent it (docs/lockstep.md, seam B); gv_ExtendGrave's result, -1 as gv_OrderExtendGrave's */
+   original sent it (docs/simulation.md, seam B); gv_ExtendGrave's result, -1 as gv_OrderExtendGrave's */
 
 int gv_ExtendGraveHere(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
   GVORDER m;
@@ -1014,7 +1014,7 @@ int gv_OrderAdjustEntry(AIBLD *bld, int v, int b, int x) {
   return cm_SendGraveOrder(&m);
 }
 /* the port's: gv_OrderAdjustEntry's change applied in place by code that every machine runs alike, where the original
-   sent it (docs/lockstep.md, seam B); gv_AdjustEntry's result, -1 as gv_OrderAdjustEntry's */
+   sent it (docs/simulation.md, seam B); gv_AdjustEntry's result, -1 as gv_OrderAdjustEntry's */
 
 int gv_AdjustEntryHere(AIBLD *bld, int v, int b, int x) {
   GVORDER m;

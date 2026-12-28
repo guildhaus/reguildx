@@ -1,4 +1,4 @@
-/* The AI on every machine (docs/lockstep.md, the home machine and the shared region), the port's:
+/* The AI on every machine (docs/simulation.md, the home machine and the shared region), the port's:
    src/aishared.c, the in-place sends in src/cm.c, the rules in src/zig/aishared.zig.
 
    The home machine. A character's home is the player index the original's gates give it (its master's gate

@@ -1,0 +1,113 @@
+# Testing the lockstep
+
+How to check that every machine computes the same world (docs/lockstep.md).
+
+## netsum
+
+src/netsum.c hashes the state at every minute's message point (cm.c `cm_ExTime`, before the AI) in every game.
+include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and the summary line.
+
+- **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too), objects
+  (by objId), offices, player records, the global row (id counters, simrng, the AI's streams, `gameTick`, weather,
+  wind, laws, crimes, evidence as a set, history, the town's rating and statistics, ...), town positions (`pos`),
+  parties, markets, the errands (`errand`) and the shared kinds' events (`sevt`).
+- **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
+  (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
+  human's own job, the round's figures, a character's room, presentation) and rand() (`rnd`).
+- The server compares the totals (session.zig `Hashes`) and reports the first minute that differs and the first that
+  agrees again; a game that left is not waited for.
+- tools/netsum_diff.zig names the first differing field: `zig build netsum-diff -- <log> ...`.
+
+## Recording, replay and netsim
+
+- **Recording** (include/netrec.h, NETRECORD; netsim `--record`): every message the game receives and the ticks taken
+  at each sync. A single player recording also holds the profile, city, difficulty and a loaded game's save.
+  `zig build netreplay -- netrec-p<k>.rec` replays it and compares the replay's sends, state hashes included, with
+  the recorded ones. A network game loaded from a save cannot be replayed.
+- **netsim** (tools/netsim.zig, whose header documents every option) starts a network game, or with `--solo` a single
+  player game, on this PC and checks it: the netsum logs agree, the server dropped no message, no desync was traced or
+  shown, no shared-region or unframed-poll detector line, every test player line's `expect` holds. Unpaced is the
+  default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks (JITTER=), which exposes
+  simulation that follows the frames.
+
+## The test player and test setups
+
+The test player (src/zig/testplay.zig documents the script format and every command; src/testplay.c issues them)
+plays a script of commands at game times: `year <y> <hh>:<mm> <COMMAND> <args> expect <outcome>`. netsim's
+`--testplayer K=FILE` gives it to player k. The scripts are tests/testplay/p0.txt and p1.txt (the two-player run),
+p2.txt (the third player of a run with a leaver) and sp.txt (single player). Commands name things by stable
+identifiers (`<type>.<n>`, the player's n-th building of a type). Dialog commands run a dialog's button code,
+including its waits.
+
+What a computer does only by a rare draw or after years (a fight, a kidnapping, an attack, a haunting, a theft), a
+window's order of a human's crime building, a demolition and a trial's sentence, the test player sends as that
+computer's, owner's or trial host's own message from its machine: no player command.
+
+Test setups are player commands (src/zig/sim/cmd/test_setup.zig) that put the game into states a short run cannot
+reach. They apply only when the host started with TESTSETUP (netsim adds it with a test player) and are refused
+`NotTesting` elsewhere. To add one:
+1. test_setup.zig: a value in `What`, a variant in `Setup`, its `encode` / `decode`, its apply and text, and tests.
+2. src/zig/sim/sim_c.zig: an export `pcmd_Test<Name>` that issues it; its declaration in include/pcmd.h.
+3. src/zig/testplay.zig: the verb in the command table and its line in the format's documentation;
+   include/testplay.h: its `TP_` number; src/testplay.c: its cases (the setup dispatch and the call of
+   `pcmd_Test<Name>`).
+4. A script line with its `expect` in tests/testplay/, and the run that shows it applied on every machine.
+
+The scripted run does not reach, and a local experiment (forced decisions, not committed) checks instead:
+- a graveyard owner's decay and plunder, a graveyard's grave care and training, the pact's due day: send them as the
+  computer's own messages (forcing the plunder's victim, reserving a grave) and shorten the pact's time;
+- a human's ransom demand, whose kidnapping of a human succeeds by a rare draw: force it;
+- a watch whose target is gone by its message's arrival, or a watch's walk home without a guard room: send the watch
+  with a gone building's id or drop the room.
+
+## Checking a change
+
+- **The unit tests**: `.toolchain\zig\zig build test`.
+- **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts and each
+  machine's frames take 1 to 8 ticks:
+
+```bat
+.toolchain\zig\zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 ^
+  --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt ^
+  --jitter 0=1 --jitter 1=2 MO_MONEY
+```
+
+  It passes when the logs agree, the server relayed every message, no desync was reported, every script line's
+  `expect` holds and no detector line appears: the simulation follows the turns, not the frames, on every machine.
+- **Single player record and replay**: `zig build netsim -- --solo --record --minutes 1600
+  --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`. It checks single
+  player's own rules (`GAME_SOLO()`) and that its recording replays with the same sends and state hashes.
+- **A paced run** (`--pace --timescale 1 --frame-sleep 1=30`): the pacing itself (netrec.c's paced sync, the
+  catch-up, `NR_WAIT_MS`, the session's turn schedule on wall time, TIMESCALE), the window's input path and the
+  input's delay, which unpaced runs do not read.
+- **A paced run over a network delay** (`--pace --timescale 1 --latency 50`): the lookahead's turns in flight. The
+  frames' report shows the waits for a turn; `LOOKAHEAD=<ms>` among the arguments runs the same with another
+  lookahead. `--loss` and `--latency-spread` impair the server's datagrams further.
+- **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`, CAMTEST): how smoothly
+  the frames draw between ticks (docs/drawing.md, checking the drawing).
+- **A 3-player run** (`--players 3`): the homes split among more than two machines.
+- **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
+  live machine and the others play on alike. `--desync-test K=N` tests the desync check.
+- **A save** (`--load NAME`): starts from a save; network copies get `SAVETAG=P<k>`.
+- **A hang**: netsim watches every run for one (`--dump-on-stall S`, 120 s by default, 0 off). Once no game's log
+  has grown for S seconds, it dumps each game to `stall-p<k>.dmp` in the run directory, prints each one's main
+  thread with its source lines and the locals of its top frames, stops the games and ends with a "netsim: stalled"
+  line and exit code 3. The end of a run prints the logs' longest pause (under 20 s in the scripted run).
+  `zig build stacks -- <dump>` prints every thread of a dump, `zig build stacks -- <pid>` those of a running game
+  (attached noninvasively), and `zig build dump -- <pid>` writes a dump. The cdb of `.toolchain/cdb` reads them, with
+  the symbols of `zig-out/bin/reguildx.pdb`: a dump read after a rebuild has none for the game.
+- **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
+  run's game port is its own: the first free one from 7531 up (`--port N` names one); a host whose server finds the
+  port taken meanwhile starts again on the next. Each checkout stages its own `zig-out/run`, so the logs and saves
+  stay apart. A new worktree needs, before its first `zig build netsim`:
+  - `.toolchain/game-dir`, copied from the first checkout (`.toolchain/` is not in git);
+  - the first checkout's toolchain by its absolute path, e.g. `<first checkout>\.toolchain\zig\zig build netsim --
+    ...`; its packages come from the global cache on the first build;
+  - for runs alike to the first checkout's, its `zig-out/run/game.ini` copied in (staging keeps a game.ini there and
+    rewrites only its GfxPath; a fresh one is the install's, with other options).
+
+  Windows may ask once whether the worktree's reguildx.exe may use the network; netsim's games talk over the
+  loopback and run without the answer. Before a worktree is removed, its junctions go as links only
+  (`cmd /c rmdir zig-out\run\Data` and the others), never deleted recursively into the install.
+- **Another PC**: a recording made on one PC and replayed on another CPU maker or Windows version checks the
+  deterministic math across machines.

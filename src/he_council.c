@@ -378,7 +378,7 @@ int he_RegisterEventTypeA2(void) {
    minute and second 0, stage 0.
    @original the day is added to the new record's cleared clock, not to now: a record made after the year 0 runs its
    first stage at the next minute's pass, and the cycle takes its hours from its stage 4 on.
-   The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its every record run alike */
+   The port's: a shared kind (docs/events.md, the town's daily affairs), its every record run alike */
 
 void he_AllocCouncil(AIJOB *e) {
 

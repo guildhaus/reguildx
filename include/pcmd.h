@@ -99,7 +99,7 @@ int pcmd_SetProductionSetting(struct AIBLD *bld, const struct G8SETTING *view, i
    none */
 int pcmd_TownBuyout(struct AIBLD *bld);
 
-/* the watch's claim of an attack (seam C, docs/lockstep.md), which no code issues: every attack binds in place
+/* the watch's claim of an attack (seam C, docs/simulation.md), which no code issues: every attack binds in place
    (sim_BindWatchHere): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
    with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
    first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
@@ -160,7 +160,7 @@ int pcmd_TestBuildingLevel(struct AIBLD *bld, int level);
 int pcmd_TestPiece(struct AIBLD *bld, int piece);
 int pcmd_TestHistory(int command);
 
-/* not a command, the money seam for C that every machine runs alike (docs/lockstep.md, seam B): World.moveMoney
+/* not a command, the money seam for C that every machine runs alike (docs/simulation.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the
    objects of bld to the inventory of the character to (an index of ai_Chars); 0 moved, -1 refused (nothing changed:
    no such holder, too little money, the object table full) */

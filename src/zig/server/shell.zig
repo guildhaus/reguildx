@@ -1,4 +1,4 @@
-//! The server's shell (docs/lockstep.md, the server): the game stream's datagram socket and its links (link.zig),
+//! The server's shell (docs/network.md, the server): the game stream's datagram socket and its links (link.zig),
 //! the clock and the waits (SDL3) and the trace file around the session core (session.zig), on the server thread
 //! srv_c.zig starts. One iteration, in the order session.zig's doc gives:
 //!

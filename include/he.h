@@ -149,7 +149,7 @@ extern char he_OptsPathArr
 #define HE_PATROL_SET_ROUND 0x8
 #define HE_PATROL_SET_WAY 0x10
 #define HE_PATROL_SET_RELEASE 0x20 /* patrolWait back to HE_WATCH_FREE */
-/* the port's (docs/lockstep.md, the shared events): an event kind whose records are shared simulation
+/* the port's (docs/events.md, the shared events): an event kind whose records are shared simulation
    (src/zig/aishared.zig shared_kinds). Every machine makes such a record from its message without copy marks (cm.c
    cm_MakeLongMessageEvent), runs its alloc handler (he_CreateEvent) and its run handler (he_RunEvents, in the order
    of the records' ids, not their slots) in the events' region (aishared.h, AI_PART_EVENTS), where its posts and
@@ -162,17 +162,17 @@ struct AIJOB *he_EventById(int id);
    network game's machine copy of a human's own event (he_MakeLoadedHumanEvents) and of a day's routine
    (he_RemakeLoadedTownDay) */
 void he_ShareLoadedEvents(void);
-/* the port's (docs/lockstep.md, the shared events): the town's one record of each simulation (the accident 0x66,
+/* the port's (docs/events.md, the shared events): the town's one record of each simulation (the accident 0x66,
    the disease 0x70, the inn 0x68), made in place on every machine where there is none, its id counted as a
    message's */
 void he_MakeTownSims(void);
 /* after a load whose save held machine copies of the town simulations or the graveyards' workers
    (he_ShareLoadedEvents): the town's records */
 void he_RemakeLoadedTownSims(void);
-/* the port's (docs/lockstep.md, the shared events): the town's one record of the graveyards' workers 0x93, made in
+/* the port's (docs/events.md, the shared events): the town's one record of the graveyards' workers 0x93, made in
    place on every machine where there is none, its id counted as a message's */
 void he_MakeGraveyardWorkers(void);
-/* the port's (docs/lockstep.md, the town's routines): the round (main.c main_EndRound) marks the day's routines due;
+/* the port's (docs/events.md, the town's routines): the round (main.c main_EndRound) marks the day's routines due;
    the next minute (cm.c cm_ExTime) makes them in place on every machine with the new day's clock: the population
    0x6d, the bard 0x6b and the walk 0x7a where there are none, the routine 0x3a, the market supervisor 0x3b, the
    guard patrol 0xa6 and the night watchman 0x73 anew. The mark is shared state, kept by the save */
@@ -182,13 +182,13 @@ void he_SetTownDayDue(int due);
 void he_MakeTownDay(void);
 /* after a load whose save held a machine's copies of the day's routines (he_ShareLoadedEvents): the town's records */
 void he_RemakeLoadedTownDay(void);
-/* the port's (docs/lockstep.md, the shared events): each human's own events, made in place on every machine for every
+/* the port's (docs/events.md, the shared events): each human's own events, made in place on every machine for every
    human still playing at the round's end: the title period's check 0x7c and the mission check 0x4c where he has
    none, and his random messages 0x42 of the day, drawn from the events' stream */
 void he_MakeHumanEvents(void);
 /* after a load: the checks of he_MakeHumanEvents where a human has none */
 void he_MakeLoadedHumanEvents(void);
-/* the port's questions (docs/lockstep.md, the questions): a shared kind whose record asks its character, a human, in
+/* the port's questions (docs/events.md, the questions): a shared kind whose record asks its character, a human, in
    a window of the event bar. The record waits in the stage HE_QUESTION_ASKING until its end; the window opens only
    on the machine where the asked character plays, and its click is the player command event_answer
    (pcmd_EventAnswer), which on every machine sets the stage HE_QUESTION_ANSWERED + the answer and makes the record
@@ -214,7 +214,7 @@ void he_AskQuestion(struct AIJOB *ev, int hours);
 int he_AnswerQuestion(struct AIJOB *ev, int answer);
 /* the first question of the kind, by id, that asks the character `chr` (an index of ai_Chars) now; 0 none */
 struct AIJOB *he_QuestionFor(int chr, int kind);
-/* the port's gate of seam B (docs/lockstep.md): every machine runs a shared event's alloc and run handlers, so a
+/* the port's gate of seam B (docs/simulation.md): every machine runs a shared event's alloc and run handlers, so a
    follow-up that needs local state is sent by the active copy alone */
 #define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)
 int he_ShowNews(int pid, int from, char *text, int tflags, int news,
@@ -326,7 +326,7 @@ void he_TopUpCharMoney(void);
 void he_PostEvent67(void);
 void he_InnReport(void);
 void he_DailyEventChecks(void);
-/* the port's (docs/lockstep.md, the town's daily affairs): the church services 0x2b, the applicants 0x86, the council
+/* the port's (docs/events.md, the town's daily affairs): the church services 0x2b, the applicants 0x86, the council
    0xa2, the lease auction 0x67 and the alchemists' days 0x98 where they are due, posted in the day's turn on every
    machine (main.c main_DayTurn), where the original's daily checks posted them from the day master's machine */
 void he_PostDailyEvents(void);

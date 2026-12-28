@@ -1,5 +1,5 @@
 /* The AI's own errands and the crime masters' crews on every machine: see include/he_errand.h. The port's own
-   (docs/lockstep.md, the errands). */
+   (docs/events.md, the errands). */
 #include "ai.h"
 #include "cm.h"
 #include "he.h"

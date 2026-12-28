@@ -267,7 +267,7 @@ export fn pcmd_PatrolStep(
     return issue(.{ .patrol_step = f });
 }
 
-/// pcmd_PatrolStep's step for a watch of a shared kind, whose run every machine makes at one point (docs/lockstep.md,
+/// pcmd_PatrolStep's step for a watch of a shared kind, whose run every machine makes at one point (docs/simulation.md,
 /// seam C): applied in place by the command's rule. 0: applied, -1: refused or a value out of its range, nothing
 /// changed.
 export fn sim_PatrolStepHere(
@@ -424,7 +424,7 @@ export fn pcmd_TestHistory(cmd: c_int) callconv(.c) c_int {
 }
 
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
-/// from there (docs/lockstep.md, seam B): from the building's objects to the inventory of the character `to` (an
+/// from there (docs/simulation.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.
 export fn sim_MoveBuildingMoney(bld: ?*boundary.CBuilding, to: c_int, amount: c_int) callconv(.c) c_int {
     const w = world.World.game();
@@ -436,7 +436,7 @@ export fn sim_MoveBuildingMoney(bld: ?*boundary.CBuilding, to: c_int, amount: c_
     return 0;
 }
 
-/// watch_bind's rule for an attack, a shared kind, which every machine runs at one point (docs/lockstep.md, seam C):
+/// watch_bind's rule for an attack, a shared kind, which every machine runs at one point (docs/simulation.md, seam C):
 /// the watch bound in place, as the command's arrival binds it. 0: bound, -1: refused, nothing changed.
 export fn sim_BindWatchHere(watch: ?*boundary.CEvent, attack: c_int, attacker: c_int) callconv(.c) c_int {
     const e: world.Event = .{ .raw = watch orelse return -1 };

@@ -656,7 +656,7 @@ void ch_WalkRotate(CHACTION *a);            /* 0x4093d0 */
 extern float cm_SpeedFactor;                /* 0x5f1290, 1.0 */
 extern float ch_SceneSpeedFactor;           /* the port's: a running cutscene's walk speed factor, 0 for none */
 float ch_WalkSpeedFactor(const CHARACTER *ch); /* the port's: cm_SpeedFactor, or the cutscene's off the town */
-/* the port's: the character is in the town's scene, whose walks every machine steps alike (docs/lockstep.md, the
+/* the port's: the character is in the town's scene, whose walks every machine steps alike (docs/simulation.md, the
    fixed sim tick); the other scenes are each machine's display */
 int ch_InTown(const CHARACTER *ch);
 /* the port's: hides the body for what this machine shows (the people of the building it shows), but not in the town,

@@ -7438,7 +7438,7 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
    word 0x5a, and a character that can act (0x47e7f0) and is not of kind 7 sells it (one, cm_SendExSellObject);
    a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on. The port's: every
    machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice, and every
-   machine clears the flag 0x20 itself, where each sent it (docs/lockstep.md, seam B). The sale stays sent, by the
+   machine clears the flag 0x20 itself, where each sent it (docs/simulation.md, seam B). The sale stays sent, by the
    character's home machine (aishared.h): a human's own one, or for one who left the first machine still playing,
    which the kind 7 test of the original left out */
 

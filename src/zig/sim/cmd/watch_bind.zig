@@ -1,4 +1,4 @@
-//! The watch's binding to an attack (seam C, docs/lockstep.md), in place of the original's write of the watch's
+//! The watch's binding to an attack (seam C, docs/simulation.md), in place of the original's write of the watch's
 //! patrolWait and end and the post of its whole record. Every attack (he_c.c: the burglary, the sabotage, the beating,
 //! the robbery) is a shared kind, which every machine runs at one point: the watch he_DetectAttack picks binds by this
 //! rule in place (`bindHere`, sim_c.zig sim_BindWatchHere, he_c.c he_WatchCatchesHere). As a command

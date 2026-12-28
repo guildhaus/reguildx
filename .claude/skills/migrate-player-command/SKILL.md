@@ -13,7 +13,7 @@ examples to copy; read at least two.
 - Never add a mechanism where one machine decides and sends the result; what every machine can compute, every
   machine computes.
 - Tests: the unit tests and one unpaced scripted netsim run (step 6); no paced run, which only a change to the
-  pacing needs (`docs/lockstep.md`, Checking a change).
+  pacing needs (`docs/testing.md`, Checking a change).
 
 ## 1. Understand the C original
 

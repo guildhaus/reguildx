@@ -1,5 +1,5 @@
 /* rmsg.c -- The AI's message callbacks. The port's: they run in a random message's event 0x42, a shared kind, in the
-   events' region on every machine alike (docs/lockstep.md, the shared events): their draws are its stream's, their
+   events' region on every machine alike (docs/events.md, the shared events): their draws are its stream's, their
    changes apply in place and their news are notices (he_Notice, he_NoticeQuickjump), where the original's ran on
    their human's machine and sent them */
 #include <string.h>

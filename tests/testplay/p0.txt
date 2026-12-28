@@ -28,7 +28,7 @@
 # residence of the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can
 # apply. The mine 32.0 is the town's (its character STADT): a player gets a forest, quarry or mine only by the lease
 # auction from year 8 (he.c he_PostEvent67) or a fight, so no BUYOUT can apply; the town has one forest, no 30.1.
-# The dialogs' commands run the code with the waits for an own message (docs/lockstep.md, the fixed sim tick): the
+# The dialogs' commands run the code with the waits for an own message (docs/network.md, waits for an own message): the
 # host's QUICKSAVE asks the server, whose save runs on both machines; the foundry's store has both slot rows at the
 # type's limits (levels 3 and 2), so the window offers no slot, and once its master runs it the store window stays
 # shut (sv_CheckCharacterFlag); the courtship list's first candidate is courted (the player is unmarried), the second
@@ -45,7 +45,7 @@
 # apply for): player 1, whose setup gave it the record at 09:32 (a computer's holding differs from run to run). The
 # spouse is married after the courtship of 16:00 (its rounds run the next days), divorced, the player made sick and
 # the medicus paid. The FIGHT of 07:35 is against player 1 (the first other player character), at 08:05, before
-# the next lines of either player: both machines run it (docs/lockstep.md, the fight between machines). The
+# the next lines of either player: both machines run it (docs/simulation.md, the fight between machines). The
 # HOSTFIGHTs of year 1 are the player's without it in them: the first, a computer's attack on player 1, runs on player
 # 1's machine alone, its ready check having made player 1 the host (cmscene.c cm_CheckMaster); the second, between two
 # computers, gets a computer for its host and runs nowhere. The DEPOSE picks a held office: the column's others may
@@ -62,7 +62,7 @@
 # residence is no thieves' guild, and 9 is more people than a message names; nor is it a graveyard, which a haunting
 # needs: the graveyard 72.0's owner haunts the second other player character by one of its people without a job
 # (p1.txt's haunter is taken from his job), once p1.txt's second haunting of the year 2 ended, as its people are few.
-# The questions (docs/lockstep.md): player 1 invites the player to its feast at 14:05; the player declines, and the
+# The questions (docs/events.md): player 1 invites the player to its feast at 14:05; the player declines, and the
 # second answer of the same minute finds the question answered; no protection question asks it then. At the start, while
 # its people are free (later in the day they may all be out), the robbers' camp demands protection money for the
 # residence; its collector walks from a quarter of an hour to two and a half (the residence's place), then asks for

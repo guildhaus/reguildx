@@ -1,0 +1,163 @@
+# The network game
+
+The server, its transport and the lockstep clock on both its ends. docs/lockstep.md has the goal they serve.
+
+## The server
+
+The server is Zig (src/zig/server/), linked into reguildx.exe and run as an SDL thread in the host's process
+(include/srv.h `srv_Start` / `srv_Stop`). The host connects to it over UDP like any other player. When the host's game
+ends, the server stops, and the other games end too.
+
+- frame.zig: the wire records and the one message size table. The game's `cm_MessageSize` is its export, so game and
+  server cannot disagree; the server accepts a message only at its type's exact size.
+- session.zig: the session core. It has no sockets and does not read the clock: events go in, per-connection output
+  comes out. It runs the lobby, the save upload, the ready gate, the SYNC barrier, the turns, the speed and the day
+  end. Every rule has a unit test.
+- shell.zig: the socket, the links, the UDP announce, the loop and the trace `nettrace-server-<pid>.log`.
+- link.zig and client.zig: the game stream's reliable link and the game's end of it (include/lnk.h).
+- portmap.zig and upnp.zig: the router's forwarding of the game port.
+- solo.zig: single player's in-process transport; srv_c.zig: the exports for the game.
+
+The server keeps no game state. It orders messages and relays them: the sender's echo keeps its `idx`, the others get
+`idx = -1`, and `sender` is the player index (the one CMSYS_NET_PLAYER gave), not the connection's slot. A failing
+connection drops only itself.
+
+## The transport
+
+The game (net.c, udp.c) and the server use SDL3_net. The game stream is UDP on the game's port (`[Network] Port`):
+the server has one datagram socket there, IPv4 and IPv6; each game has one on a port of the system's choice. Each
+connection is a link (link.zig) that makes the two byte streams reliable and ordered, as lockstep needs its inputs:
+- A packet is a head of 28 bytes and at most 1172 bytes of the stream, 1200 in all, below any path's MTU.
+- While the unacknowledged bytes fit one packet (the game's messages), every packet carries all of them and goes
+  again every tick until acknowledged: a lost packet is covered by the next one, a tick later.
+- A larger backlog (a new game's city fan-out and the host's upload of it) goes in packets cut at fixed stream
+  offsets, a window of 16 in flight, each sent again only when its ack is overdue (RFC 6298's round-trip estimate,
+  from stamps each packet carries and echoes). The window is the only limit on a link's rate: about 190 KB/s per
+  joiner at a round trip of 100 ms.
+- The receiver keeps up to 16 packets beyond a gap until it is filled and hands the bytes on once and in order.
+- The game connects with a nonce it draws and repeats the connect every 250 ms until the server answers. A link that
+  hears nothing for 5 s is lost; the session treats it as a closed connection.
+
+The session sees only whole messages: a link with no room for the next one holds back the queue. The game's end pumps
+its link on a thread of its own (client.zig), so that it acknowledges, resends and keeps alive whatever the game's
+thread does. SDL3_net is started and ended on the game's thread only. At each change of the session's phase the
+server's trace has a `link` line per connection (datagrams, bytes, round trip).
+
+**Finding a game.** The server announces its game by UDP broadcast on port 12345 (`UDP_PORT`); the menu's search
+listens there. A join by address (the search window's direct join, IP= on the command line) asks the server itself
+with a query packet on the game port, which it answers while the lobby takes players. Only when no answer comes within
+20 s does the game fall back to the LAN's announcements: the one of the host's address and port, else the only one on
+that port.
+
+**Playing over the internet.** A joiner types "host", "host:port" or "[IPv6]:port" (address.zig). Everything goes
+over the game port, so the host's router only has to forward UDP on it:
+- While the server runs, upnp.zig (on miniupnpc) asks the router by UPnP IGD for its internet address and a
+  forwarding of the game port to this PC, leased for an hour and renewed at half its time; the next of 8 ports when
+  another PC holds it. srv_Stop removes it; a crashed game's forwarding ends with its lease.
+- The host's lobby shows the address to give the others, or why there is none, with notes in the chat on forwarding
+  by hand (lobby.c `lobby_ShowForward`). The steps log as "upnp: ..." in the network trace and the error log.
+- `[Network] UPnP=0`, or NOUPNP on the command line, leaves the router alone. netsim's host has NOUPNP: its games are
+  killed at the end, and a forwarding would stay until its lease ends.
+- A router whose own internet address is private (carrier-grade NAT, DS-Lite) cannot be reached: there is no relay
+  or NAT traversal.
+- portmap.zig's steps have unit tests on a test router; `zig build upnp -- [port]` runs them against this PC's
+  router.
+
+**The version check** (src/zig/ver.zig): the hello carries a hash of the running exe and one of the data files every
+machine's simulation reads (the vfs's choice of each, the own `reguildx\Resources` before the install's). The server
+refuses a hello whose hashes differ from the host's (`CM_HELLO_OTHER_VERSION`), and the joining game says why. Single
+player checks nothing.
+
+**Game flags**: TESTSETUP on the host's command line goes to every machine in CMSYS_NET_PLAYER's arg 1
+(`CM_GAME_TEST_SETUPS`). Single player reads its own command line; a replay takes it from the recording.
+
+## The lockstep clock
+
+**Turns.** The server splits each game minute into turns of `turn_ticks` (2) ticks. At the default speed a minute has
+55 ticks in 28 turns. A turn is `CMSYS_TURN` {ticks, index, count, lookahead}; a minute's first turn follows its
+`CMMSG_TIME`. A game's first TURN_DONE, before any turn, says that its town is loaded; turns 1 to L + 1 go once every
+game has its town.
+
+The server sends turn k + 1 + L once every TURN_DONE of turn k has arrived and, when paced, once its share of the
+minute's wall time is at most L turns away. The host's `[Network] Lookahead` (frame.zig: 112 ms by default, 56 to
+1000) is rounded up to whole turns; LOOKAHEAD=<ms> on the host's command line overrides it, and the server's trace
+names L. The minimum exists because without a turn in flight a game would run each turn in one frame and then stand.
+Paced, a minute that starts late is not caught up: after a stall the turns go as the TURN_DONEs come. Unpaced, turns
+come as fast as the games acknowledge them.
+
+**The fixed message order.** The server holds a connection's batch k (session.zig `Conn.held`) until every live
+connection has sent its (k+1)-th TURN_DONE and turn k + L has gone, then releases the batches by slot right before
+turn k + L + 1. A group keeps the batch of its outermost GROUP_BEGIN. The server reads SYNC, END_ROUND, SPEED and
+single player's TIME and CLOCK at the release, not on arrival. Not held: TURN_DONE, the messages the server consumes
+(STATE_HASH, SOLO_CLOCK) and batch 0 (the loading).
+
+**Barriers.** A turn waits only while a SYNC barrier is complete (it is released at the next step), never while a
+sync is still missing: the missing one may be a game's answer to a message that only a turn runs. The answers go to
+every game right after the batch that completed the barrier.
+
+**Idle turns.** While the clock stands (the start, the day end), turns go on without a minute (`CMSYS_TURN_IDLE`),
+acknowledged, paced and kept in flight like the minutes'. The ready gate (every END_ROUND relayed, no SYNC held) is
+checked when the next turn is due, so whether a turn is idle follows from the batches before it alone.
+
+**The game's side** (netrec.c). Inside the turns the game's time is a budget of ticks: the turns' ticks. While the
+budget has ticks left, the game runs no message. Once it is used up, the game runs the messages up to the next turn,
+if that has arrived, and the turn adds its ticks; later turns wait in the receive queue with their batches.
+- Paced, a frame takes the timer's ticks up to the budget. With turns in flight the clock stands while the game waits
+  for a turn not yet received: ticks taken after such a wait would use up the turns it holds ahead, and it would wait
+  at every turn from then on.
+- Unpaced, a frame takes one tick, so every machine runs the same frames per minute.
+- A paced frame waits at most `NR_WAIT_MS` for its turn and is drawn anyway; a message ends the wait at once.
+- A minimised or hidden window's frame waits for the timer's next tick or the window's input (`netrec_AwaitTick`),
+  and outside the turns a loop that waits for a message waits for the connection (`netrec_AwaitMessage`): such a
+  window's present does not wait for the display, so it would otherwise spin a core.
+
+**A frame across turns.** A frame goes on into the turns its game holds already (`netrec_NextTurn`), up to
+`TB_FRAME_TICKS` (8) ticks: it takes a turn's ticks, queues its TURN_DONE, runs the next turn's messages if received,
+and so on. So a frame takes 1 to 8 ticks whatever the turn's length, and a slow frame catches up instead of waiting a
+frame per turn. The order stays that of frames that each run one turn: a turn's messages before its ticks.
+- A message's handler that draws frames itself (a dialog, a scene's wait) ends the frame's turns, and so does an
+  answer to an own message, so that its wait goes on before the next turn's ticks.
+- A recording holds each sync's ticks like a frame's; the replay goes on into the next turn at the same points.
+
+The trace's "netrec: frames by ticks taken: ..." line (netsim prints it) counts the frames by their ticks and a
+network game's waits for a turn not yet received.
+
+**Waits for an own message.** An answer to a message sent during turn k comes before turn k + L + 1, so a wait lasts
+the rest of the turn and L turns more. A wait draws frames (cm.c `cm_AwaitSlot`, `cm_AwaitGroup`, `cm_AwaitStep`,
+`cm_AwaitSent`). The detector stops the game after `NR_UNFRAMED_LIMIT` polls in a row without a frame and names the
+site ("netrec: stopped: ..."); netsim fails the run. The master's day steps wait L + 1 turns each (main.c
+`main_DayStep`).
+
+**Input.** A paced game reads the window's input. Unpaced games, recordings and replays do not (`netrec_InputOff`).
+
+## Single player: the in-process transport
+
+Single player is a one-player session in the game's process (solo.zig, session.zig `initSolo`): net.c
+`net_ConnectSolo` connects to it (socket `NET_SOLO_SOCKET`, so `NET_ONLINE()` holds), and sends and receives go to
+`srv_SoloSend` / `srv_SoloRecv` / `srv_SoloWait`. There is no lobby and no socket. Message order, holds, turns, the
+day end and recording are those of a network game, without a lookahead.
+
+- **The clock** follows the game's settings. The game reports them before a TURN_DONE when they change
+  (`CMSYS_SOLO_CLOCK`): the game seconds per clock update (0 while the clock stands: paused, a scene, a cutscene, the
+  day end), the ticks per update and whether the day ends at 23:00 (not in the tutorial). The session counts ticks at
+  that rate and sends `CMMSG_TIME` when a minute is complete. A paced turn carries the ticks whose wall time has
+  passed (at most `TB_FRAME_TICKS`; a longer stall is dropped); an unpaced turn carries one tick.
+- Paced, the session's turns are the game's clock: a frame takes their ticks, not the timer's counts, whose phase is
+  not the session's.
+- Each turn tells the minute's clock units (`CMSYS_TURN_UNITS`), so a save knows its place in the minute; a loaded
+  game resumes there.
+- At 23:00 the session sends `CMSYS_DAY_END`. Pause, menus and focus loss stop the minutes; idle turns go on and
+  messages still run.
+- `GAME_SOLO()` (f3gm.h) names the rules where single player differs on purpose. A single player game sets
+  `ai_NumPlayers` to 1.
+- A path without a connection exists only for the engine's start and the menus.
+
+## A player who leaves
+
+A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one made by the session
+(`CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games mark the index in `ai_HomesLeft`, so the leaver's
+homes fall to the first index still playing (docs/simulation.md, the home machine). A question to the leaver waits out
+its time; his own events stop (docs/events.md). A party whose human host left is not readied and ends by the master's
+message; in a scene party the host answers for the leaver's character as for a computer's (cmscene.c
+`cm_HostAnswers`). The leaver's character stays a human. A network save (the round's autosave) waits for the acks of
+the humans still in the game; the day's barriers do not wait for a machine that left.

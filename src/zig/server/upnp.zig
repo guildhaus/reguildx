@@ -1,4 +1,4 @@
-//! The host's port forwarding on miniupnpc (portmap.zig's steps, docs/lockstep.md): a thread of its own from the
+//! The host's port forwarding on miniupnpc (portmap.zig's steps, docs/network.md): a thread of its own from the
 //! server's start to its stop, as finding the router and its answers take seconds that neither the game nor the
 //! server's tick may wait. Its status and its log lines are read on the game's thread (srv_c.zig), which writes the
 //! lines into the game's logs.

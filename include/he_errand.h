@@ -1,4 +1,4 @@
-/* The AI's own errands on every machine, the port's (docs/lockstep.md, the errands): src/he_errand.c.
+/* The AI's own errands on every machine, the port's (docs/events.md, the errands): src/he_errand.c.
 
    The original made the errands events of one machine (a message's flag 1, cm.c cm_MakeLongMessageEvent): the
    issuer's, which the AI reads them back on, and the crime masters' crews copies on every machine, the sender's

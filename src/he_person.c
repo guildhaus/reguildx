@@ -434,7 +434,7 @@ void he_RunStammtisch(AIJOB *e) {
 /* 0x542490, a Ghidra miss (disassembled): the event of the building `from`: sets its end clock to a day ahead at 7:00;
    with the building gone it is posted again (key -1), else a building without an object of kind 0x1b5 gets one
    (cm_SendCreateSermon, its value all -1) and the event is posted (key 0).
-   The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its sends in place. The new object's value
+   The port's: a shared kind (docs/events.md, the town's daily affairs), its sends in place. The new object's value
    is cleared: the original's left its `enabled` (paid for) the stack's, which the message carried to every machine */
 void he_AllocChurchService(AIJOB *e) {
   AIBLD *bld = 0;
@@ -3254,7 +3254,7 @@ void he_RunOffspring(AIJOB *e) {
 /* 0x5493a0, the alloc handler of the trial event (type 0x5e, the run handler 0x549430): it looks for another
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
    in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed). The port's: no post
-   (docs/lockstep.md, seam B): the event is on every machine (message flags 0x12) and this handler runs on each, so
+   (docs/simulation.md, seam B): the event is on every machine (message flags 0x12) and this handler runs on each, so
    each sets the stage the post would have (cm_ExSetHE: the stage, the times and the block as this copy has them).
    Every machine posted it in the original, and a late copy could set a running trial back to stage 0 and 0 rounds;
    the end now frees the event at the next minute on every machine, not once its post came back */
@@ -4635,7 +4635,7 @@ void he_RunAccidentSim(AIJOB *e) {
 }
 /* 0x54c870, the allocation handler of the auction event 0x67: unless the event is paused (opts 4) its due clock is
    now plus a day at 9:00, and it is posted at once (cm_SendExSetHE 0, state 0, the slot in exSlot). The port's: a
-   shared kind (docs/lockstep.md, the town's daily affairs), its post in place */
+   shared kind (docs/events.md, the town's daily affairs), its post in place */
 void he_StartLeaseAuction(AIJOB *e) {
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0x18, 0, 0);
@@ -7315,7 +7315,7 @@ void he_RunSkillBonus(AIJOB *e) {
 /* 0x552880, the start handler of the applicants event 0x86 (its run handler he_RunApplicants): unless its option 4
    says it is not started yet, the due clock is now at 17:00, moved a day on when it was already past 17:00; the
    office is unset, the highest kind looked at is 0x1b, both applicant handles are -1 and the event is posted at
-   once (its cm slot kept in exSlot). The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its post
+   once (its cm slot kept in exSlot). The port's: a shared kind (docs/events.md, the town's daily affairs), its post
    in place */
 
 void he_StartApplicants(AIJOB *e) {
