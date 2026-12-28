@@ -2195,6 +2195,7 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
   int bribeBtn;
   char buf[0x800];
   AICHAR *jailer;
+  AIJOB *ev;
   int win;
   int textId;
   int slider;
@@ -2208,7 +2209,13 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
     sv_CameraFollow();
     return;
   }
-  if (he_FindEvent(2, 0, HE_KERKER_MEISTER_BESTECHEN, 2, ai_PlayerId) != 0) {
+  /* a bribe of the player's runs: its held character is he. The original looked for one whose character, the
+     jailer it asks, was the player (0x5a3bee), which a held player's bribe never is, so he could bribe again and
+     again, paying each time */
+  for (ev = he_FindEvent(1, 0, HE_KERKER_MEISTER_BESTECHEN); ev != 0 && ev->bailHeld != ai_Chars[ai_PlayerId].netId;
+       ev = he_NextEvent())
+    ;
+  if (ev != 0) {
     txt_Format(buf, TXT_MN_KERKER_BESTECHEN_NOCH_NICHT, jailer->id);
     sv_MessageBox((intptr_t)buf, 0);
     sv_CameraFollow();
