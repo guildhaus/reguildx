@@ -30,6 +30,9 @@ The rules:
 - A walk names its scene by a key (`init_SceneKey`), not a slot. A character's room moves by message (0x30, 0x2f), so
   every machine moves the body.
 - The cutscene's speed factor slows only bodies outside the town.
+- A body that comes into the town from another scene faces the town walk queued after its move, with its walk's
+  speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays
+  on the machine that showed the interior.
 
 **Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are
 local: shared logic never reads them, and netsum's `pos` covers the town only. The idle animation of a body in the

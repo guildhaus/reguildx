@@ -316,6 +316,14 @@
 //!                                  lacks, as the room window buys it, while its rooms stay below its type's
 //!                                  extensions: five hours later it is built
 //!
+//! A building's interior is each machine's presentation (docs/simulation.md): the test player shows one on its own
+//! machine alone, as a click does, and the run checks that every machine computes the same world meanwhile and after:
+//!
+//!   VISIT <type>.<n> <minutes>     shows the main room of the building of any owner for the minutes, as the
+//!                                  player's click on it does (sv_SelectPanelObject, ai_GameFrame's entry), and
+//!                                  leaves it as the right click does; issued at a frame, answered done once left,
+//!                                  refused when it was never shown (ai_MayEnterBuilding refuses a closed one)
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -481,6 +489,7 @@ pub const commands = [_]Command{
     .{ .name = "WITHDRAW", .sig = "b", .player = false },
     .{ .name = "RESEARCH", .sig = "av", .player = false },
     .{ .name = "EXTEND", .sig = "bv", .player = false },
+    .{ .name = "VISIT", .sig = "av", .player = false, .frame = true },
 };
 
 pub const max_steps = 256;

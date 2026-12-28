@@ -2437,6 +2437,36 @@ D3OBJECT *ch_FindDummyFor(CHARACTER *ch) {
     return 0;
   return list.objs[ch_TickRandom(ch, 0, (unsigned short)list.n)];
 }
+/* the port's: a body that comes into the town from another scene takes its turn and walk state from shared data
+   alone. A building's interior is loaded only where it is shown, and there alone its walks and display scripts turn
+   the body and change its walk's speed scale (positions inside buildings are each machine's): the original carried
+   them into the town's walk. It faces the town walk queued after the move (a's next ones up to the next move), else
+   the town's z axis */
+static void ch_EnterTown(CHARACTER *ch, CHACTION *a) {
+  D3SM *h = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
+  CHACTION *w;
+  D3VECTOR4 to;
+  float dx, dz, yaw = 0.0f;
+
+  for (w = a->next; w && w->type != 0x33; w = w->next)
+    if (w->type == 0x2d && w->args[2] == D3_DEFAULT_SCENE) {
+      if (h) {
+        d3sm_GetVertex(h, w->args[0], w->args[1], &to.v);
+        dx = to.x - ch->obj->pos.x;
+        dz = to.z - ch->obj->pos.z;
+        /* a body's forward is its local z axis, the third row of d3_MatFromAngles: (-sin yaw, 0, cos yaw) */
+        if (dx != 0.0f || dz != 0.0f)
+          yaw = (float)atan2(-dx, dz);
+        if (yaw < 0.0f)
+          yaw += 6.2831855f;
+      }
+      break;
+    }
+  d3_SetObjectRotXYZ(ch->obj, 0.0f, yaw, 0.0f);
+  ch->speedScale = 1.0f;
+  ch->contactSteps = 0;
+  memset(ch->contacts, 0, sizeof ch->contacts);
+}
 /* 0x4067f0, action callback: moves the character to scene args[0] (ids args[1], args[2]) */
 
 void ch_ActMove2Universe(CHACTION *a) {
@@ -2445,6 +2475,7 @@ void ch_ActMove2Universe(CHACTION *a) {
   D3OBJECT *obj;
   D3VECTOR4 pos;
   char name[0x80];
+  int intoTown = a->args[0] == D3_DEFAULT_SCENE && !ch_InTown(ch);
 
   if (a->args[0] < 0) {
     err_Message("ch_Move2Universe(): Invalid universe (<0)!");
@@ -2492,6 +2523,8 @@ void ch_ActMove2Universe(CHACTION *a) {
       ch_SetPos(ch, &pos.v, 0);
     }
   }
+  if (intoTown)
+    ch_EnterTown(ch, a);
   ch->group = a->args[1];
   ch->scriptGroup = a->args[2];
   ch->pos.x = 0;

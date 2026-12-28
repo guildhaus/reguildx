@@ -2203,6 +2203,60 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
 static void tp_Fight(const TPSTEP *st, const char *line) {
   tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]));
 }
+/* VISIT: the building's interior shown on this machine as the player's click on it shows it (sv_SelectPanelObject,
+   ai_GameFrame's quick jump into ai_EnterBuilding / ai_EnterOwnBuilding), its main room, for the minutes; then left
+   as the right click leaves it. Presentation only: no message, and every machine must run alike whatever it shows */
+static AIBLD *tp_VisitBld;
+static unsigned int tp_VisitUntil;
+static int tp_VisitEntered;
+static char tp_VisitLine[TP_LINE_SIZE];
+
+static void tp_Visit(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIOBJ *room = 0;
+
+  if (b != 0)
+    room = gm_IsHomeType(b) ? gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
+  if (b == 0 || room == 0 || gm_IsType10(b) || (b->flags5a & 1) != 0 || st->args[2] < 1 || tp_VisitBld != 0 ||
+      ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a room to show, or one shown", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, room %d)", line, b->id, b->owner, room->objId);
+  tp_VisitBld = b;
+  tp_VisitEntered = 0;
+  tp_VisitUntil = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min) + (unsigned)st->args[2];
+  strncpy(tp_VisitLine, line, sizeof(tp_VisitLine) - 1);
+  tp_InDialog = 1;
+  sv_SelectPanelObject(b, room->objId, "");
+  tp_InDialog = 0;
+}
+
+/* at a frame of the shown building: its time over, the right click's exit (sv.c, the camera at the stored view) */
+static void tp_VisitFrame(void) {
+  AIBLD *shown = ai_PlayerBuilding != 0 ? ai_PlayerBuilding : ai_FallbackBuilding;
+
+  if (tp_VisitBld == 0)
+    return;
+  if (shown == tp_VisitBld && !tp_VisitEntered) {
+    tp_VisitEntered = 1;
+    netsum_Trace("testplayer: shows building %d", tp_VisitBld->id);
+  }
+  if (testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min) < tp_VisitUntil)
+    return;
+  if (shown == tp_VisitBld) {
+    ai_PlayerBuilding = 0;
+    ai_FallbackBuilding = 0;
+    sv_PanelShown = 0;
+    sv_PopRequest = 1;
+    return;
+  }
+  netsum_Trace("testplayer: left building %d", tp_VisitBld->id);
+  tp_Answered(tp_VisitLine, tp_VisitEntered ? CM_SLOT_DONE : CM_SLOT_REFUSED);
+  tp_VisitBld = 0;
+}
+
 static void tp_Run(const TPSTEP *st) {
   char line[TP_LINE_SIZE];
   AIBLD *b;
@@ -2519,6 +2573,9 @@ static void tp_Run(const TPSTEP *st) {
   case TP_UPGRADE:
     tp_Purchase(st, line);
     return;
+  case TP_VISIT:
+    tp_Visit(st, line);
+    return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);
     pcmd_ChooseCrest(AI_CREST_PICTURE + st->args[0]);
@@ -2558,5 +2615,7 @@ void tp_Minute(void) {
 }
 
 void tp_Frame(void) {
+  if (tp_On)
+    tp_VisitFrame();
   tp_RunDue(1);
 }
