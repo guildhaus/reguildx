@@ -613,3 +613,8 @@
 {"v":1,"id":["01MAY4S311S8YEFKMPGEC2XTNG","01MAY4QZK9ADQW2P9ASX8BX2JN"],"add.issue":{"id":"01MAY4S311M1B3HEBZJ46BY9ZZ","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"P4.B65 Original bug: the quarrel tab names a refused or declined insult's partner","rank":"ffffffffffffff2df2df2df1"}}
 {"v":1,"id":["01MAY4S313E6V8VY96WWF6JQT6","01MAY4S311S8YEFKMPGEC2XTNG"],"edit.description":{"id":"01MAY4S311M1B3HEBZJ46BY9ZZ","md":"ai_FillQuarrelTab (0x5bfa90, lcamt.c ~1550/1574) takes the first 0x47 naming the character, which can be a refused or declined insult in its last two minutes. Approved fix: skip records with insultMarks 0. Local presentation."}}
 {"v":1,"id":["01MAY4S3145HCJDGF4TZFCEDN0","01MAY4S313E6V8VY96WWF6JQT6"],"add.issue.tag":{"id":"01MAY4S311M1B3HEBZJ46BY9ZZ","tag":"01MAS5R5WZBBAGN2MNVF6GYZNQ"}}
+{"v":1,"id":["01MAY4VHMQA0MMPEWPSV4D02HD","01MAY4S3145HCJDGF4TZFCEDN0"],"add.issue.goal":{"id":"01MAY4S311M1B3HEBZJ46BY9ZZ","goal":"01MAS5MAMMDPGBZ4T6FV7C1XDZ"}}
+{"v":1,"id":["01MAY4VJ8AS238TSV7FH5JH7CJ","01MAY4VHMQA0MMPEWPSV4D02HD"],"move.node":{"id":"01MAS5PK4TM7NWGV3QXPV1TXCV","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"ffffbfffffffffffffffffff"}}
+{"v":1,"id":["01MAY4VJ8CEYW8PCX4DBF799Y9","01MAY4VJ8AS238TSV7FH5JH7CJ"],"move.node":{"id":"01MASCT6S87AGF95HTPSBAG3YK","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"ffffdfffffffffffffffffff"}}
+{"v":1,"id":["01MAY4VJ8FPECZ5JMFM9G3YTB7","01MAY4VJ8CEYW8PCX4DBF799Y9"],"move.node":{"id":"01MASCT6SWA2A5030CRB951643","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"ffffefffffffffffffffffff"}}
+{"v":1,"id":["01MAY4VJ8H5ZDGQ6KDEYTG2R0H","01MAY4VJ8FPECZ5JMFM9G3YTB7"],"move.node":{"id":"01MAY4S311M1B3HEBZJ46BY9ZZ","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"fffff7ffffffffffffffffff"}}
