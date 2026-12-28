@@ -8458,18 +8458,20 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
 /* 0x59d410, the money lender's money messenger window "locations\geldleihe\geldleihe_WechselGeldbote" (462 B): the
    text 0x1909 (the amount of the good, the name of the player slot player); on the button 0 the bank pays out the
    value of the amount (gm_CurrencyFactor, cm_SendExSellObject from the bank) and sends the payment message 0x27 to
-   its owner: the value less the messenger's fee (3 percent, at least one coin of the good), for the slot player;
+   its owner: the value less the messenger's fee (3 percent, at least one coin of the good; the port's: the bank's
+   fee, lc_SendMoneyMessenger), for the slot player;
    returns 1 when it was sent, 0 when the window was closed (a right click or the button 1) */
 
 /* the port's: the window's sends, the bank bank's money messenger of the amount of the good to the player slot
-   player */
+   player. Its fee is the bank's (AIBLD.messengerFee), which the bank's windows tell and its owner sets: the original
+   took 3 percent whatever the owner set (0x59d4dc), the lowest fee and a new bank's */
 void lc_SendMoneyMessenger(AIBLD *bank, int good, int amount, unsigned char player) {
   AIMSG msg;
   float fee;
   int value;
 
   value = gm_CurrencyFactor(amount, good);
-  fee = value * 0.03;
+  fee = value * (bank->messengerFee * 0.01);
   fee = __max(fee, gm_CurrencyFactor(1, good));
   cm_SendExSellObject(-1, bank->id, good, value, ai_OwnPlayer, 0);
   memset(&msg, 0, sizeof(msg));

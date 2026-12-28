@@ -131,7 +131,8 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                        (lc.c ai_CreditReleaseWindow sets it, the port's: by the player command
                        pcmd_SetBankInterest) */
       int messengerFee; /* 0x69, the money messenger's fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX
-                           (lc.c ai_ExchangeFeesWindow sets it, the port's: by the player command pcmd_SetBankFees) */
+                           (lc.c ai_ExchangeFeesWindow sets it, the port's: by the player command pcmd_SetBankFees;
+                           lc_SendMoneyMessenger takes it of the paid value) */
       int exchangeFee; /* 0x6d, the exchange fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX (lc.c
                           ai_ExchangeWindow takes it of the exchanged value; set as messengerFee) */
       ORDCREDIT credits[3]; /* 0x71, the credit offers kept for the player (gm_GetCreditOffers) */

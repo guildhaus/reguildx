@@ -269,7 +269,9 @@ year 0 17:32 RESEARCH 39.0 1 expect skipped
 year 0 17:34 EXTEND 4.0 0 expect issued
 year 0 17:36 EXTEND 41.0 0 expect skipped
 # The money messenger (docs/events.md): the exchange office takes money in and sends half of it to the player's own
-# slot, a day later the bank's; one runs, so a second is not sent; the rest goes back to the player.
+# slot, a day later the bank's, less the messenger's fee its owner set first (the bank is his 14.0: 10 percent, the
+# record pays 2880000 of the value 3200000); one runs, so a second is not sent; the rest goes back to the player.
+year 1 16:58 FEES 14.0 10 5 expect applied
 year 1 17:00 STOCK 14.2 200000 expect applied
 year 1 17:05 MESSENGER 14.2 0 100000 expect issued
 year 1 17:10 MESSENGER 14.2 0 100000 expect skipped
