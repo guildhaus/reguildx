@@ -498,24 +498,27 @@ static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
   ns_Bytes(r, "jobByGroup", p->jobByGroup, sizeof(p->jobByGroup));
   ns_Int(r, "savedA8", p->savedA8);
   /* the round's figures that every machine books (the masters, the windows' player command round_spending, the
-     message of the goods made, the construction's payment) and clears at the day end (main.c main_CloseRoundFigures),
-     and the totals they roll into */
+     message of the goods made, the shared events: the construction, the customers, the dark deeds, the burglaries,
+     the robberies, the pickpockets and the ransoms) and clears at the day end (main.c main_CloseRoundFigures), and
+     the totals they roll into */
   ns_Int(r, "madeValue", p->madeValue);
-  ns_Ints(r, "missionMoney3", &p->missionMoney[AI_MISSION_MONEY_MADE], AI_MISSION_MONEYS - AI_MISSION_MONEY_MADE);
   ns_Int(r, "upgradeSpent", p->upgradeSpent);
   ns_Int(r, "renovationSpent", p->renovationSpent);
   ns_Int(r, "loansRepaid", p->loansRepaid);
   ns_Int(r, "cartSpent", p->cartSpent);
   ns_Int(r, "buildPaid", p->buildPaid);
-  /* local: the figures an event or a fight books on the machine that runs it, and the totals they roll into */
-  ns_Local(r, 1);
+  ns_Int(r, "customerPaid", p->customerPaid);
+  ns_Int(r, "spyPaid", p->spyPaid);
   ns_Int(r, "burglaryTakings", p->burglaryTakings);
   ns_Int(r, "gangTakings", p->gangTakings);
-  ns_Int(r, "lootTakings", p->lootTakings);
   ns_Int(r, "ransomTakings", p->ransomTakings);
-  ns_Int(r, "spyPaid", p->spyPaid);
-  ns_Ints(r, "missionMoney", p->missionMoney, AI_MISSION_MONEY_MADE);
-  ns_Int(r, "customerPaid", p->customerPaid);
+  ns_IntsAt(r, "missionMoney", AI_MISSION_MONEY_THEFT, &p->missionMoney[AI_MISSION_MONEY_THEFT], 1);
+  ns_IntsAt(r, "missionMoney", AI_MISSION_MONEY_RANSOM, &p->missionMoney[AI_MISSION_MONEY_RANSOM],
+            AI_MISSION_MONEYS - AI_MISSION_MONEY_RANSOM);
+  /* local: a fight's loot, which it books on the machine that runs it (cmfight.c), and the total it rolls into */
+  ns_Local(r, 1);
+  ns_Int(r, "lootTakings", p->lootTakings);
+  ns_IntsAt(r, "missionMoney", AI_MISSION_MONEY_LOOT, &p->missionMoney[AI_MISSION_MONEY_LOOT], 1);
   /* local: the odds of the dice and poker games, which the round change sets on the player's own machine only (and
      only that machine's games read); not the camera at all (camAngle, camPos, camRot: each player's own view) */
   ns_Local(r, 1);

@@ -3341,7 +3341,8 @@ static AIFIN main_ReportFigures;
 
 /* the port's (docs/simulation.md, the round's figures): the original's round report (0x539870) rolled its own player's
    round figures into missionMoney and cleared them, on that machine alone, while the masters, the round's
-   renovations and the windows' player command round_spending book every player's on every machine. At the day end's
+   renovations, the shared events and the windows' player command round_spending book every player's on every
+   machine (a fight's loot on the machine that runs it, cmfight.c). At the day end's
    message every machine does it for every human's record and keeps its own player's figures for its report; a
    booking after the message goes into the next round's. The computers' records, which the original never cleared,
    are left as they were */

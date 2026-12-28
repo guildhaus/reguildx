@@ -69,7 +69,10 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   player is held: hold him by his message and bribe a human (the other player, who answers) and the jailer;
 - the alchemist's training and its end, and a place's research to its end: one research runs at a time, and each
   takes a day or more of the laboratory's day hours: start the training in place of the own research and run a day
-  longer.
+  longer;
+- a human's pickpockets' and robbery's takings (`gangTakings`, `burglaryTakings`), as no human runs a thieves' guild
+  or a robbers' camp, and the watch catches ROBBERY's gang: book the computers' takings in the first human's record
+  and let the watch miss; both values in every player's netsum detail.
 
 ## Checking a change
 
