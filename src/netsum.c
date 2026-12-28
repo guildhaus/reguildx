@@ -344,13 +344,12 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "prod", c->prodAll);
   ns_Int(r, "target", c->target);
   ns_Hex(r, "flags1c8.master", c->flags1c8 & NS_CHF_MASTER);
-  ns_Local(r, 1);
-  /* local until shown alike (docs/testing.md, netsum): the body's room, its group (a building's id) and
-     its script's group, which the masters' AI counts its idle workers by; moved by message, but an
-     interior's walks and fades take ticks only where it is shown */
+  ns_Local(r, 0);
+  /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle
+     workers by and sv_IsAtDoor reads: moved by message or an event's move in place, and an interior's walks and fades
+     take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
   ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
-  ns_Local(r, 0);
 }
 
 /* a graveyard's graves (AIBLD.yard, grave.c): changed by messages on every machine (the burials, raisings, care,

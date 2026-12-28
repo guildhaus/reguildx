@@ -7,13 +7,13 @@ How to check that every machine computes the same world (docs/lockstep.md).
 src/netsum.c hashes the state at every minute's message point (cm.c `cm_ExTime`, before the AI) in every game.
 include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and the summary line.
 
-- **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too), objects
+- **In the total**: time, characters (their rooms too), buildings (a graveyard's graves and a human's production setting too), objects
   (by objId), offices, player records, the global row (id counters, simrng, the AI's streams, `gameTick`, weather,
   wind, laws, crimes, evidence as a set, history, the town's rating and statistics, ...), town positions (`pos`),
   parties, markets, the errands (`errand`) and the shared kinds' events (`sevt`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
-  human's own job, the round's figures, a character's room, a bank's credit offers, presentation) and rand()
+  human's own job, the round's figures, a bank's credit offers, presentation) and rand()
   (`rnd`).
 - The server compares the totals (session.zig `Hashes`) and reports the first minute that differs and the first that
   agrees again; a game that left is not waited for.

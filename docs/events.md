@@ -46,8 +46,8 @@ for the town, so a patrol step, a market trade or a newcomer happens once, whate
   still playing (`ai_FirstHomePlayer`).
 - The guard patrol steps the carts by objId, whatever this machine shows. The night watchman's bell and words play
   only where the town is shown.
-- The routine and the walks read a body's room and its action queue, which netsum keeps local: they agree with the
-  town position, which is in the total, but for an interior shown on one machine.
+- The routine and the walks read a body's room, which is in netsum's total, and its shared action queue, which a
+  shown interior's display leaves alone (docs/simulation.md, the interiors).
 
 **A human's own events**: the title period's check, the mission check, the random messages of the day and the
 journeyman one of them sends, one set per human, made in place at the weather's point for every human still playing
