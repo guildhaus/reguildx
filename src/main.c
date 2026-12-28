@@ -3299,17 +3299,20 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
-/* the port's (docs/simulation.md, the day's turn): the day master's first step, the crimes' retirement, his second,
-   the round's settle of every character (main_SettleRound), his third, the characters' day (the deaths, the births
-   and their baptisms, the population), and his steps 4 to 6 but the office check, in place on every machine in the
-   round's region at the first of the day's barriers (main_AwaitDayTurn). The town offices are recalculated between the
-   incomes and the upkeep outside the region: the town building they may build goes from the day's master alone
-   (amt.c amt_FillTownOffice) */
+/* the port's (docs/simulation.md, the day's turn): the offices brought in line when the day end had no election
+   (amt_UpdateOffices; the round loop's master ran it before the round), the day master's first step, the crimes'
+   retirement, his second, the round's settle of every character (main_SettleRound), his third, the characters' day
+   (the deaths, the births and their baptisms, the population), and his steps 4 to 6 up to the office check
+   (amt_CheckOffices), with the town offices recalculated after the incomes, in place on every machine in the round's
+   region at the first of the day's barriers (main_AwaitDayTurn). The election party is the council session's, which
+   runs it and brings the offices in line at its end: a party of the kind 1 is the same on every machine */
 static void main_DayIncomesTurn(void) {
   AISHARED region;
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
+  if (cm_FindPartyOfKind(1, -1) == 0)
+    amt_UpdateOffices();
   gv_SendCrimes();
   for (i = 0; i < AI_MAX_CHARS; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0)
@@ -3318,11 +3321,10 @@ static void main_DayIncomesTurn(void) {
   gm_DailyCharacters();
   gm_UpdateWorthMood();
   gm_EndDayIncomes(3);
-  ai_SharedEnd(region);
   amt_RecalcTownOffices();
-  region = ai_SharedBegin(AI_PART_ROUND);
   gm_CharacterUpkeep();
   gm_PayAllCharacterWages();
+  amt_CheckOffices();
   ai_SharedEnd(region);
 }
 
@@ -4562,8 +4564,6 @@ void main_BeginPlayerRound(void) {
   ord_AppendStatisticsRound();
   main_AwaitDayTurn(main_DayIncomesTurn);
   if ((cm_NetFlags & CM_NET_MASTER) != 0) {
-    amt_CheckOffices();
-    main_DayStep();
     he_DailyEventChecks();
     main_Nothing();
     main_DayStep();
@@ -5195,9 +5195,9 @@ void main_GameLoop(int ctl) {
           party.time = ai_Time_rec;
           w = cm_SendNewParty(&party);
           iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
-        } else {
-          amt_UpdateOffices();
         }
+        /* the port's: without the election party every machine brings the offices in line in the round's region
+           (main_DayIncomesTurn) */
       }
       if ((ai_GameFlags & GAME_NETWORK) != 0)
         sv_NetworkSyncWait(0x24087);

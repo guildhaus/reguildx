@@ -146,8 +146,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   The shared events book theirs in place on every machine: the construction's payment, the customers' cost, the dark
   deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms. A fight books its loot
   (`lootTakings`) on the machine that runs it, and netsum keeps it and its total (`missionMoney[1]`) local.
-- **On one machine**: the day master's other tasks (`CM_NET_MASTER`: the elections and offices, the round's events
-  and figures); the elections on the council cutscene's host.
+- **On one machine**: the day master's other tasks (`CM_NET_MASTER`: the day end's election check and its council
+  party, the round's events and figures); the elections on the council cutscene's host.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
   same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
@@ -160,16 +160,19 @@ shared state run in place on every machine, in the round's region, in two parts 
 other steps. Each barrier is a sync every machine sends (`cm_SendDayBarrier`) while it draws frames; the server
 answers every machine at the same turn's start, and the answer runs the part. The master's steps send their results
 before the next barrier, so every machine sees them in the same place.
-- The first part: the crimes' retirement (`gv_SendCrimes`: the open ones counted down, the handed-over ones whose
-  trial is gone freed), the round's settle of every living character (`main_SettleRound`: its buildings' round sums,
-  stores and wear, the wages with the unhappy workers' quits 0x33 and thefts 0x34, the graveyards' turn
-  `gv_GraveyardTurn` with its grave orders in place and its notices, the town's handover of the buildings of
-  characters without a home), the characters' day
-  (`gm_DailyCharacters`: the deaths, the births with their baptisms, the population; its news notices), the worth
-  mood, the incomes (taxes, the income histories, the clears of the round sums), the town offices recalculated, the
-  upkeep and the wages, in the original's order. Every message before the barrier is in the incomes and cleared by
-  them, every one after it is kept.
-- The second part, after the master's office check and daily event checks: the founders (`he_SpawnFounders`) and
+- The first part: the offices brought in line (`amt_UpdateOffices`) unless the day end made the council's election party
+  (a party of the kind 1, which brings them in line at its end), the crimes' retirement (`gv_SendCrimes`: the open ones
+  counted down, the handed-over ones whose trial is gone freed), the round's settle of every living character
+  (`main_SettleRound`: its buildings' round sums, stores and wear, the wages with the unhappy workers' quits 0x33 and
+  thefts 0x34, the graveyards' turn `gv_GraveyardTurn` with its grave orders in place and its notices, the town's
+  handover of the buildings of characters without a home), the characters' day (`gm_DailyCharacters`: the deaths, the
+  births with their baptisms, the population; its news notices), the worth mood, the incomes (taxes, the income
+  histories, the clears of the round sums), the town offices recalculated, the upkeep, the wages and the office check
+  (`amt_CheckOffices`: the holders who no longer fit lose their office, the town offices, the deputies and the office
+  0x22 elected; a town's missing building is built in place on a site of the town scene, which a network game shows
+  alike on every machine; the news are notices), in the original's order. Every message before the barrier is in the
+  incomes and cleared by them, every one after it is kept.
+- The second part, after the master's daily event checks: the founders (`he_SpawnFounders`) and
   the councils' new members (`hmt_FillCouncils`), whose created characters a region's slot gives at once, the town's
   daily affairs (docs/events.md), the citizens' daily flags, the statistics and the relations' decay.
 

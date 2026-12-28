@@ -1851,7 +1851,10 @@ int amt_HasColumn7Holder(void) {
   return 0;
 }
 /* 0x4e8730, sends the office news 0x1c19 about the character p (its id; only of the kinds 5 .. 7) with the office title
-   v + 0x253, or v + 0x27b (0x28 more: the female titles) when p->sex is set, to the characters of the kinds 6 and 7 (the text channels 0x5fd / 0x5fe) */
+   v + 0x253, or v + 0x27b (0x28 more: the female titles) when p->sex is set, to the characters of the kinds 6 and 7
+   (the text channels 0x5fd / 0x5fe).
+   The port's: a notice to every player (he_NoticeAll, the picture HE_NEWS_OFFICE by each machine's own player), as its
+   callers run in the round's region on every machine (amt_CheckOffices) */
 
 static int amt_OfficeNewsText(char *buf, AICHAR *p, int v) {
   char k = p->kind;
@@ -1865,21 +1868,12 @@ static int amt_OfficeNewsText(char *buf, AICHAR *p, int v) {
 
 void amt_SendOfficeNews(AICHAR *p, int v) {
   char buf[512];
-  int i;
 
-  if (amt_OfficeNewsText(buf, p, v) != 0) {
-    i = 0;
-    do {
-      if (ai_Chars[i].kind == AICHAR_PLAYER)
-        he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fd, "");
-      else if (ai_Chars[i].kind == AICHAR_NETPLAYER)
-        he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fe, "");
-      i++;
-    } while (i < 768);
-  }
+  if (amt_OfficeNewsText(buf, p, v) != 0)
+    he_NoticeAll(-1, -1, buf, 0, HE_NEWS_OFFICE, "");
 }
 /* 0x4e87e0, amt_SendOfficeNews with the text 0x1c21 (no second text): the character p lost the office v (the election replaces it, or it no longer
-   fits the kind, 0x4e9260); nothing when p is 0 */
+   fits the kind, 0x4e9260); nothing when p is 0. The port's: a notice, as amt_SendOfficeNews's */
 
 static int amt_OfficeLostText(char *buf, AICHAR *p, int v) {
   char k;
@@ -1891,32 +1885,6 @@ static int amt_OfficeLostText(char *buf, AICHAR *p, int v) {
 }
 
 void amt_SendOfficeLost(AICHAR *p, int v) {
-  char buf[512];
-  int i;
-
-  if (amt_OfficeLostText(buf, p, v) != 0) {
-    i = 0;
-    do {
-      if (ai_Chars[i].kind == AICHAR_PLAYER)
-        he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fd, "");
-      else if (ai_Chars[i].kind == AICHAR_NETPLAYER)
-        he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fe, "");
-      i++;
-    } while (i < 768);
-  }
-}
-/* the port's: the news of amt_SendOfficeNews / amt_SendOfficeLost as a local output (he_NoticeAll, seam A), for code
-   that every machine runs alike. One box per player, the picture its own machine's send gave it (HE_NEWS_OFFICE),
-   where every machine sent one */
-
-static void amt_NoticeOfficeNews(AICHAR *p, int v) {
-  char buf[512];
-
-  if (amt_OfficeNewsText(buf, p, v) != 0)
-    he_NoticeAll(-1, -1, buf, 0, HE_NEWS_OFFICE, "");
-}
-
-static void amt_NoticeOfficeLost(AICHAR *p, int v) {
   char buf[512];
 
   if (amt_OfficeLostText(buf, p, v) != 0)
@@ -2144,11 +2112,12 @@ void amt_ElectKind22(void) {
    jobId lies in the town's range (up to 16): the richest by gm_GetWorth takes it, unless the holder is richer. With fewer than 3 such buildings nothing
    happens. When the town's building (kind 0x17 .. 0x1a) does not exist yet it is built for the player: the building type 0x38 / 0x3b / 0x3e / 0x41 goes on a
    free plot (ai_FindBauplaetze, a random one, else the first; none: "amt_calc_zuenfte(): could not find a free place...") with the build message 0xd
-   (cm_SendLongMessage). The name is the function's own error string at 0x60f11c. The port's: inPlace for code that
-   every machine runs alike (amt_RecalcTownOffices): the office is set and the news shown in place, and only the day's
-   master sends the town building, whose plot needs its scene and a local draw (docs/simulation.md, seam B) */
+   (cm_SendLongMessage). The name is the function's own error string at 0x60f11c. The port's: it runs in the round's
+   region on every machine (amt_CheckOffices, amt_RecalcTownOffices), so the office, the news and the town building's
+   construction apply in place; the plot comes from the town scene's build sites, which a network game shows alike on
+   every machine whatever its graphics options (lc.c ai_ShowVgObjects), and the region's draw */
 
-static void amt_FillTownOffice(unsigned int kind, int inPlace) {
+void amt_CalcZuenfte(unsigned int kind) {
   AMTREC a;
   AICHAR *cand[16];
   AIMSG m;
@@ -2263,8 +2232,7 @@ static void amt_FillTownOffice(unsigned int kind, int inPlace) {
       m.build.rot[1] = rot.y;
       m.build.rot[2] = rot.z;
       strcpy(m.build.path, name);
-      if (!inPlace || cm_IsDayMaster())
-        cm_SendLongMessage(&m);
+      cm_SendLongMessage(&m);
       return;
     }
     err_Message("amt_calc_zuenfte(): could not find a free place...");
@@ -2299,12 +2267,6 @@ static void amt_FillTownOffice(unsigned int kind, int inPlace) {
   }
   if (pick == 0 || pick == cur)
     return;
-  if (inPlace) {
-    amt_ApplyOfficeMessage(a.idx, pick, 0, 1, 0xff);
-    amt_NoticeOfficeLost(cur, kind);
-    amt_NoticeOfficeNews(pick, kind);
-    return;
-  }
   if (cur != 0) {
     amt_SendOfficeMessage(a.idx, pick, 0, 1, 0xff);
     amt_SendOfficeLost(cur, kind);
@@ -2314,12 +2276,8 @@ static void amt_FillTownOffice(unsigned int kind, int inPlace) {
   amt_SendOfficeMessage(a.idx, pick, 0, 1, 0xff);
   amt_SendOfficeNews(pick, kind);
 }
-
-void amt_CalcZuenfte(unsigned int kind) {
-  amt_FillTownOffice(kind, 0);
-}
 /* the port's: the town offices recalculated while the event HE_VERZOEGERUNG runs, in place, once on every machine in
-   the day's turn after the incomes (main.c main_DayIncomesTurn). The original did it inside
+   the round's region after the incomes (main.c main_DayIncomesTurn). The original did it inside
    amt_HasTownObject, each income query, and sent the result: on every machine at its own day end (the master's
    outside the message order), for every character (the office changed only when the message came back, so each
    call sent it again) and whenever a player opened the income panel */
@@ -2330,12 +2288,14 @@ void amt_RecalcTownOffices(void) {
   if (he_FindEvent(1, 0, HE_VERZOEGERUNG) == 0)
     return;
   for (kind = AMT_TOWN_OFFICE_FIRST; kind <= AMT_TOWN_OFFICE_LAST; kind++)
-    amt_FillTownOffice(kind, 1);
+    amt_CalcZuenfte(kind);
 }
 /* 0x4e9260, the office check run at the start of a round (main 0x53b2e0): every holder of a column-7 office (0x4e70f0: the deputies 0x1c / 0x1d,
    the town offices 0x1e .. 0x21, 0x22) whose character is gone, dead, holds another kind (+0x169) or is outside the kind's rank range
    (1 .. 6, 0x28 .. 0x2d, 0x22 .. 0x45, 0xd .. 0x12) loses the office with the kind-4 message; then, when the event 0x80 is not running,
-   the four town offices are recalculated and the deputies and the 0x22 office are elected. No return value. */
+   the four town offices are recalculated and the deputies and the 0x22 office are elected. No return value.
+   The port's: it runs in the round's region on every machine (main.c main_DayIncomesTurn), its sends and the town
+   building in place, its waits for them done at once */
 
 void amt_CheckOffices(void) {
   AMTREC list[7];

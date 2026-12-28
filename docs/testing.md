@@ -76,6 +76,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - the graveyard turn's lease offer to a human holder and its notices to a human owner, as the run's graveyard is a
   computer's and no human holds one of its graves: post the offer for a computer's grave to the first human, and the
   notices to every human.
+- the office check's news of an office won or lost, as no holder changes in the run, and a town's missing building,
+  as no town has the three buildings its office needs: give every human both notices at the check's end, and build
+  the town building without the office's candidates.
 
 ## Checking a change
 
