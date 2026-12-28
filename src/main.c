@@ -3294,15 +3294,17 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
-/* the port's (docs/simulation.md, the day's turn): the day master's steps 4 to 6 but the office check, in place on
-   every machine in the round's region at the first of the day's barriers (main_AwaitDayTurn), after the master's
-   steps 1 to 3 have arrived. The town offices are recalculated between the incomes and the upkeep outside the region:
-   the town building they may build goes from the day's master alone (amt.c amt_FillTownOffice) */
+/* the port's (docs/simulation.md, the day's turn): the day master's first step, the crimes' retirement, and his steps
+   4 to 6 but the office check, in place on every machine in the round's region at the first of the day's barriers
+   (main_AwaitDayTurn), after the master's steps 2 and 3 have arrived. The town offices are recalculated between the
+   incomes and the upkeep outside the region: the town building they may build goes from the day's master alone
+   (amt.c amt_FillTownOffice) */
 static void main_DayIncomesTurn(void) {
   AISHARED region;
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
+  gv_SendCrimes();
   gm_UpdateWorthMood();
   gm_EndDayIncomes(3);
   ai_SharedEnd(region);
@@ -4582,8 +4584,6 @@ void main_BeginPlayerRound(void) {
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
   if ((cm_NetFlags & CM_NET_MASTER) != 0) {
-    gv_SendCrimes();
-    main_DayStep();
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0)
         main_SettleRound((unsigned short)i);

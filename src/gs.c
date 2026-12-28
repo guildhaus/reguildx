@@ -624,27 +624,18 @@ int gv_FindCrime(int id) {
 }
 /* 0x4f3700, sends every crime record with message 0x23 (cm_SendRetireCrime (id, flag)): an open one (state 1) with flag 0, a
    handed-over one (state above 1: a job id) whose job he_FindEvent (1, 1, state) no longer finds with flag 1; after 32
-   sends it pumps the net until the last send's slot is done (cm_GetSlotState). */
+   sends it pumps the net until the last send's slot is done (cm_GetSlotState).
+   The port's: every machine runs it in the round's region (main.c main_DayIncomesTurn), so each retirement applies in
+   place and the search sees the shared records alone; the wait, which only paced the day master's sends, goes */
 
 void gv_SendCrimes(void) {
-  int slot, sent, i;
+  int i;
 
-  slot = -1;
-  sent = 0;
   for (i = 0; i < 0x200; i++) {
-    if (ai_Crimes[i].state == 1) {
-      slot = cm_SendRetireCrime(ai_Crimes[i].id, 0);
-      sent++;
-    } else if (ai_Crimes[i].state > 1 &&
-               he_FindEvent(1, 1, ai_Crimes[i].state) == 0) {
-      slot = cm_SendRetireCrime(ai_Crimes[i].id, 1);
-      sent++;
-    }
-    if (sent >= 0x20) {
-      cm_AwaitSlot(slot, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
-      slot = -1;
-      sent = 0;
-    }
+    if (ai_Crimes[i].state == 1)
+      cm_SendRetireCrime(ai_Crimes[i].id, 0);
+    else if (ai_Crimes[i].state > 1 && he_FindEvent(1, 1, ai_Crimes[i].state) == 0)
+      cm_SendRetireCrime(ai_Crimes[i].id, 1);
   }
 }
 /* 0x4f3780, the slot for the pair (a, b) in the table ai_Evidence (2048 pairs): -2 when it exists already, else the first free one or -1 */

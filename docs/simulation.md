@@ -159,7 +159,9 @@ shared state run in place on every machine, in the round's region, in two parts 
 other steps. Each barrier is a sync every machine sends (`cm_SendDayBarrier`) while it draws frames; the server
 answers every machine at the same turn's start, and the answer runs the part. The master's steps send their results
 before the next barrier, so every machine sees them in the same place.
-- The first part: the worth mood, the incomes (taxes, the income histories, the clears of the round sums), the town
+- The first part: the crimes' retirement (`gv_SendCrimes`: the open ones counted down, the handed-over ones whose
+  trial is gone freed; the original's first step, now after the master's settlements and daily characters), the
+  worth mood, the incomes (taxes, the income histories, the clears of the round sums), the town
   offices recalculated, the upkeep and the wages, in the original's order. Every message before the barrier is in the
   incomes and cleared by them, every one after it is kept.
 - The second part, after the master's office check and daily event checks: the town's daily affairs
