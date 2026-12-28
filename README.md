@@ -24,6 +24,7 @@ To use another install, run the bootstrap again with its path.
 .toolchain\zig\zig build dist                     :: the release zip in zig-out/dist (needs no game install)
 .toolchain\zig\zig build netsim -- --minutes 600  :: a 2-player network game on this PC, logs compared
 .toolchain\zig\zig build netsim -- --jitter 0=1 --jitter 1=2 ... :: the same, each frame 1 to 8 ticks: a frame-rate check
+.toolchain\zig\zig build netsim -- --ini 1=Gfx.details=0 ... :: the same, player 1's options file with that value
 .toolchain\zig\zig build netsim -- --record ...   :: the same, each player's messages in netrec-p<k>.rec
 .toolchain\zig\zig build netreplay -- netrec-p1.rec :: replays player 1's recording, its log compared
 .toolchain\zig\zig build upnp -- 47531          :: forwards a UDP port by UPnP on this PC's router, lists it, removes it

@@ -77,17 +77,18 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 ## Checking a change
 
 - **The unit tests**: `.toolchain\zig\zig build test`.
-- **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts and each
-  machine's frames take 1 to 8 ticks:
+- **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts, each
+  machine's frames take 1 to 8 ticks and player 1 has the low graphics options (`--ini`, its own options file):
 
 ```bat
 .toolchain\zig\zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 ^
   --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt ^
-  --jitter 0=1 --jitter 1=2 MO_MONEY
+  --jitter 0=1 --jitter 1=2 --ini 1=Gfx.details=0 --ini 1=Gfx.lod_handling=0 MO_MONEY
 ```
 
   It passes when the logs agree, the server relayed every message, no desync was reported, every script line's
-  `expect` holds and no detector line appears: the simulation follows the turns, not the frames, on every machine.
+  `expect` holds and no detector line appears: the simulation follows the turns, not the frames or a machine's own
+  options, on every machine. The graphics options once changed the town's walk map (docs/simulation.md, the walks).
 - **Single player record and replay**: `zig build netsim -- --solo --record --minutes 1600
   --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`. It checks single
   player's own rules (`GAME_SOLO()`) and that its recording replays with the same sends and state hashes.

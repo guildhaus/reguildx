@@ -1,7 +1,9 @@
 # the test player of player 0 (the host): its residence (building type 4) and, as a smith (the lobby's profession,
 # --profession 0=51), the foundry 41.0 with its cart and store (f3init.c init_OpenTown gives every player the first
 # ownerless building of its job); later, as a money lender, the exchange office 14.0 it builds
-# zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt MO_MONEY
+# zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 --testplayer 0=../../tests/testplay/p0.txt
+#   --testplayer 1=../../tests/testplay/p1.txt --jitter 0=1 --jitter 1=2 --ini 1=Gfx.details=0
+#   --ini 1=Gfx.lod_handling=0 MO_MONEY
 # (paths from the run directory zig-out/run; MO_MONEY, the original's switch, gives every player 500000 start money
 # instead of 2000, both times the player factor, f3init.c: 64000 do not pay the exchange office's 123200)
 # Each line's `expect` (src/zig/testplay.zig) is checked by the netsim. Why: the 14.0 of year 0 is a computer's exchange

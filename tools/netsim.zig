@@ -1,8 +1,9 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
-//! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
-//! [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS]
-//! [--port N] [--join ADDRESS] [--dump-on-stall S] [--netstats K] [game arguments...]`
+//! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
+//! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS]
+//! [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S] [--netstats K]
+//! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -30,6 +31,11 @@
 //! --profession K=N chooses player k's profession in the lobby: Beruf=N in its options file, a title number, of whose
 //! group the lobby gives the first title (lobby.c, as its profession chooser); repeatable. Without it the run's
 //! game.ini's Beruf holds; 0 is none, and then no workshop or bank is open to the player (f3gmt.c gm_MayTakeJob).
+//!
+//! --ini K=Section.key=value sets the key of player k's options file, as that player's own game.ini would have it
+//! (another graphics option than the others' has, e.g. --ini 1=Gfx.details=0); repeatable. Every machine computes
+//! the same world whatever its own options, and the default check gives player 1 low graphics options for it. A
+//! section the run's game.ini lacks is an error.
 //!
 //! --frame-sleep K=MS makes player k's every frame sleep MS milliseconds (FRAMESLEEP=, include/netrec.h), so that it
 //! runs fewer frames than the others (paced: what a slow PC's frames do to the simulation); repeatable.
@@ -179,6 +185,8 @@ const Options = struct {
     testplayer: [max_players]?[]const u8 = @splat(null),
     /// --profession K=N: player k's Beruf= (lobby.c)
     profession: [max_players]?u32 = @splat(null),
+    /// --ini K=Section.key=value: the values of the players' options files, in their order
+    ini: std.ArrayList(IniValue) = .empty,
     /// --frame-sleep K=MS: player k's FRAMESLEEP= (include/netrec.h)
     frame_sleep: [max_players]?u32 = @splat(null),
     /// --jitter K=SEED: player k's JITTER= (include/netrec.h)
@@ -253,6 +261,21 @@ const Tools = struct {
     env: *const std.process.Environ.Map,
 };
 
+/// --ini's value of player k's options file
+const IniValue = struct { k: usize, section: []const u8, key: []const u8, value: []const u8 };
+
+/// "K=Section.key=value" of --ini, null when malformed or k is no player
+fn parseIniValue(arg: []const u8) ?IniValue {
+    const eq = std.mem.indexOfScalar(u8, arg, '=') orelse return null;
+    const k = std.fmt.parseInt(usize, arg[0..eq], 10) catch return null;
+    if (k >= max_players) return null;
+    const rest = arg[eq + 1 ..];
+    const dot = std.mem.indexOfScalar(u8, rest, '.') orelse return null;
+    const eq2 = std.mem.indexOfScalarPos(u8, rest, dot, '=') orelse return null;
+    if (dot == 0 or eq2 == dot + 1) return null;
+    return .{ .k = k, .section = rest[0..dot], .key = rest[dot + 1 .. eq2], .value = rest[eq2 + 1 ..] };
+}
+
 fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     var o: Options = .{};
     var i: usize = 0;
@@ -293,6 +316,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadProfession;
             o.profession[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--ini") and has_value) {
+            i += 1;
+            try o.ini.append(arena, parseIniValue(args[i]) orelse return error.BadIni);
         } else if (std.mem.eql(u8, a, "--frame-sleep") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadFrameSleep;
@@ -364,6 +390,7 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     if (o.solo and (o.loss_pct > 0 or o.latency_ms > 0 or o.latency_spread_ms > 0 or o.rate_kbs > 0))
         return error.NetworkSolo;
     for (o.drop, 0..) |d, k| if (d != null and k >= o.players) return error.BadDrop;
+    for (o.ini.items) |v| if (v.k >= o.players) return error.BadIni;
     return o;
 }
 
@@ -445,18 +472,35 @@ fn setIniValue(arena: Allocator, ini: []const u8, section: []const u8, key: []co
     return out.items;
 }
 
-/// netsim-p<k>.ini: the run's game.ini with the game port, the player name Spieler<k+1>, the coat of arms k and
-/// --profession's Beruf. Each its own coat: the server gives a player whose coat is taken a free one, which the
-/// lobby then writes back to the file, so a replay of the recording (which reads the file again) would join with
-/// another coat than the recording did
-fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize, port: u16, profession: ?u32) ![]const u8 {
+/// whether the game.ini text has the section
+fn hasIniSection(ini: []const u8, section: []const u8) bool {
+    var lines = std.mem.splitScalar(u8, ini, '\n');
+    while (lines.next()) |line| {
+        const t = std.mem.trim(u8, line, " \t\r");
+        if (t.len > 1 and t[0] == '[' and std.ascii.eqlIgnoreCase(std.mem.trim(u8, t[1 .. t.len - 1], " "), section))
+            return true;
+    }
+    return false;
+}
+
+/// netsim-p<k>.ini: the run's game.ini with the game port, the player name Spieler<k+1>, the coat of arms k,
+/// --profession's Beruf and --ini's values. Each its own coat: the server gives a player whose coat is taken a free
+/// one, which the lobby then writes back to the file, so a replay of the recording (which reads the file again) would
+/// join with another coat than the recording did
+fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize, port: u16, o: *const Options) ![]const u8 {
     const ini = try dir.readFileAlloc(io, "game.ini", arena, .unlimited);
     const name = try std.fmt.allocPrint(arena, "netsim-p{d}.ini", .{k});
     const ported = try setIniValue(arena, ini, "Network", "Port", try std.fmt.allocPrint(arena, "{d}", .{port}));
     const player_name = try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1});
     const named = try setIniValue(arena, ported, "Network", "Name", player_name);
     const coat = try setIniValue(arena, named, "Network", "Wappen", try std.fmt.allocPrint(arena, "{d}", .{k}));
-    const text = if (profession) |n| try setIniValue(arena, coat, "Network", "Beruf", try std.fmt.allocPrint(arena, "{d}", .{n})) else coat;
+    var text = coat;
+    if (o.profession[k]) |n|
+        text = try setIniValue(arena, text, "Network", "Beruf", try std.fmt.allocPrint(arena, "{d}", .{n}));
+    for (o.ini.items) |v| if (v.k == k) {
+        if (!hasIniSection(text, v.section)) return error.IniSectionMissing;
+        text = try setIniValue(arena, text, v.section, v.key, v.value);
+    };
     try dir.writeFile(io, .{ .sub_path = name, .data = text });
     return name;
 }
@@ -484,7 +528,7 @@ fn startGame(
     port: u16,
     o: *const Options,
 ) !Game {
-    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, port, o.profession[k])});
+    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, port, o)});
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{
         exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NOSOUND", "NETSUMDETAIL", "NETTRACE", ini, role,
@@ -1357,6 +1401,29 @@ test "parseOptions takes the players' professions" {
     try std.testing.expectEqualStrings("MO_MONEY", o.game_args.items[0]);
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "9=51" }));
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "51" }));
+}
+
+test "parseOptions takes the players' options file values" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const o = try parseOptions(a, &.{ "--ini", "1=Gfx.details=0", "--ini", "0=Game.speed=" });
+    try std.testing.expectEqual(@as(usize, 2), o.ini.items.len);
+    try std.testing.expectEqual(@as(usize, 1), o.ini.items[0].k);
+    try std.testing.expectEqualStrings("Gfx", o.ini.items[0].section);
+    try std.testing.expectEqualStrings("details", o.ini.items[0].key);
+    try std.testing.expectEqualStrings("0", o.ini.items[0].value);
+    try std.testing.expectEqualStrings("", o.ini.items[1].value);
+    try std.testing.expectError(error.BadIni, parseOptions(a, &.{ "--ini", "2=Gfx.details=0" }));
+    try std.testing.expectError(error.BadIni, parseOptions(a, &.{ "--ini", "1=details=0" }));
+    try std.testing.expectError(error.BadIni, parseOptions(a, &.{ "--ini", "1=.details=0" }));
+    try std.testing.expectError(error.BadIni, parseOptions(a, &.{ "--ini", "1=Gfx.=0" }));
+    try std.testing.expectError(error.BadIni, parseOptions(a, &.{ "--ini", "1=Gfx.details" }));
+}
+
+test "hasIniSection finds a section in any case" {
+    try std.testing.expect(hasIniSection("[General]\r\nx=1\r\n[Gfx]\r\ndetails=2\r\n", "gfx"));
+    try std.testing.expect(!hasIniSection("[General]\nGfx=1\n", "Gfx"));
 }
 
 test "parseOptions takes a player's frame sleep" {
