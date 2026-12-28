@@ -328,6 +328,7 @@ void netrec_EnterTurns(void) {
     return;
   nr_Budgeted = 1;
   nr_BudgetEnd = tb_Calls;
+  tb_Phase = d3_Time;
   nr_TurnsClock = d3_Time;
   nr_Carry = 0;
   nr_Acked = 0;

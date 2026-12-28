@@ -138,7 +138,10 @@ if that has arrived, and the turn adds its ticks; later turns wait in the receiv
 - Unpaced, a frame takes one tick (JITTER=: its pattern's), so every machine runs the same frames per minute. A
   frame that still takes ticks waits for its next turn, and a turn runs only in a frame that takes its ticks
   (netrec.c `nr_AwaitTurn`, `netrec_Held`): the frames, and every message's place among them, follow from the
-  messages alone, so an unpaced run with the same seeds is the same run (docs/testing.md).
+  messages alone, so an unpaced run with the same seeds is the same run (docs/testing.md). The time base's tick
+  functions and `tb_AnimTick` count from the turns' start (tb.h `tb_Phase`), not from `d3_Time`'s own start, before
+  which the menus, the lobby and the loading took wall time: a scene's countdown (`cm_SceneTick`) decides when its
+  host sends the scene's next message.
 - A paced frame waits at most `NR_WAIT_MS` for its turn and is drawn anyway; a message ends the wait at once.
 - A minimised or hidden window's frame waits for the timer's next tick or the window's input (`netrec_AwaitTick`),
   and outside the turns a loop that waits for a message waits for the connection (`netrec_AwaitMessage`): such a

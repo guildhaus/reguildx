@@ -17,7 +17,7 @@ typedef void (*TBPROC)(void);
 
 typedef struct TBFUNC { /* 12 bytes */
   TBPROC proc;
-  unsigned long period; /* called when d3_Time % period == 0 */
+  unsigned long period; /* called when (d3_Time - tb_Phase) % period == 0 */
   int off;              /* nonzero: not called */
 } TBFUNC;
 
@@ -36,6 +36,11 @@ extern int tb_SlowCount;    /* 0x6333ec */
 extern TIMECAPS tb_Caps;    /* 0xfe7a80 */
 extern UINT tb_Delay;       /* 0xfe7a88 */
 extern TBFUNC tb_Functions[32]; /* 0xfe7aa0 */
+/* the port's: the d3_Time from which the tick functions' periods and tb_AnimTick count (tb_Tick), the turns' start
+   (netrec_EnterTurns); the original's counted from the timer's start. d3_Time there is each run's own (the wall
+   time of the menus, the lobby and the loading), and a scene's countdown (cm_SceneTick) decides when its host sends
+   the scene's next message, so that the same messages would give another game */
+extern unsigned long tb_Phase;
 extern volatile LONG tb_Pending; /* the port's: the timer only counts its ticks here, the game's thread runs them */
 extern HANDLE tb_TickEvent; /* the port's: set (auto-reset) at every tick counted, for a frame that waits for one */
 extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation step waits for the next frame */

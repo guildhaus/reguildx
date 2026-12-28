@@ -16,10 +16,10 @@ void tb_Tick(void) {
   tb_Calls++;
   if (!tb_Paused) {
     for (i = 0; i < 32; i++)
-      if (tb_Functions[i].proc && d3_Time % tb_Functions[i].period == 0 &&
+      if (tb_Functions[i].proc && (d3_Time - tb_Phase) % tb_Functions[i].period == 0 &&
           !tb_Functions[i].off)
         tb_Functions[i].proc();
-    if (d3_Time % 3 == 0)
+    if ((d3_Time - tb_Phase) % 3 == 0)
       tb_AnimTick++;
     if (d3_Time & 1)
       tb_OddTick++;
@@ -245,6 +245,7 @@ int tb_SlowCount = 0; /* 0x6333ec */
 TIMECAPS tb_Caps;     /* 0xfe7a80 */
 UINT tb_Delay;        /* 0xfe7a88 */
 TBFUNC tb_Functions[32];  /* 0xfe7aa0 */
+unsigned long tb_Phase = 0;
 volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it last took them */
 HANDLE tb_TickEvent = 0;
 unsigned tb_SimOwed = 0;
