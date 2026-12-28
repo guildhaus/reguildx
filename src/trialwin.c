@@ -363,7 +363,10 @@ extern AIAMOUNTTAB ai_AmountTabs[8];
    building of the class 0xf stands (gm_BuildQuery 1, 6); else nothing is sent. The judge is the holder of the office
    0xd, else one of the two judges at random; with byFaith the judge of me's faith. The holder of the office 0x11 sits
    in when neither side holds it (his seat only from three crimes on), and two assessors come from the random walk
-   (ai_PickPartnerRandomWalk, the ids already seated left out): 0x40 when one is missing, else 0x10 */
+   (ai_PickPartnerRandomWalk, the ids already seated left out): 0x40 when one is missing, else 0x10. The message is
+   cleared and carries the clock and the offer kind 0, as every trial's: fixes the original's bug, which sent it
+   (0x5cdb73) with the stack's leftovers in its time and its offer kind (AIJOB.offerAt.kind), which the alloc's check
+   of the pending trials compares (he_person.c he_AllocTrial) */
 
 int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
   unsigned short seated[4];
@@ -381,6 +384,8 @@ int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
       break;
   if (bld == 0)
     return 0x10;
+  memset(&msg, 0, sizeof(msg));
+  msg.time = ai_Time_rec;
   msg.type = HE_PROZESS;
   msg.flags = 2;
   msg.to = me->netId;
