@@ -616,6 +616,15 @@ int main_OpenScreen(int m) {
   return 1;
 }
 
+/* the port's: what the screen needs beyond main_OpenScreen, at the engine's start and again after a restart
+   (main_RestartScreen): the weather's vertex buffers, which main_ShutdownScreen releases, and the flag that the screen
+   is open, without which main_ActivateApp no longer resets a lost device. The original made both in main_OpenEngine
+   alone (tl:0x520793, tl:0x52083f) */
+static void main_ScreenReady(void) {
+  d3t_CreateSnowMipmaps();
+  main_ScreenOpen = 1;
+}
+
 #define SB_MEMORY                                                              \
   10000000 /* sb_Init's buffer size in bytes (a constant of the original) */
 #define ANIM_CACHE_BYTES 0x400000 /* 4 MB: d3anim_CacheMax is set again here */
@@ -685,7 +694,6 @@ int main_OpenEngine(void) {
   sv_InitTick();
   init_ResetSceneUniverses();
   ch_Open();
-  d3t_CreateSnowMipmaps();
   ai_Init();
   ahm_LoadPrototypes(main_HmtMode);
   if (main_HmtBuild != 0)
@@ -701,7 +709,7 @@ int main_OpenEngine(void) {
   D3_ZERO_AT(
       &init_PlayerProfileData,
       0x8c); /* the original's inline-asm clear (it makes the ebp frame) */
-  main_ScreenOpen = 1;
+  main_ScreenReady();
   evt_Init();
   evtc_Register();
   ocmd_Register();
@@ -5382,6 +5390,22 @@ void main_GfxFile(char *out, const char *rel) {
     sprintf(out, "%s%s", (char *)main_GfxPath, rel);
 }
 
+/* WinMain's restart of the screen after the options window changed the resolution (main_ScreenRestart): the screen
+   shut down and opened again in the mode m; 0 when it does not open. The original (tl:0x52b880) did not make again
+   what main_OpenEngine had made (main_ScreenReady): the first snow drew through the released buffer (a crash in
+   d3t_DrawSnow), the rain was no longer drawn, and a lost device was no longer reset */
+static int main_RestartScreen(int m) {
+  main_ShutdownScreen();
+  sv_PumpMessages();
+  if (main_OpenScreen(m) == 0)
+    return 0;
+  main_ScreenReady();
+  main_ScreenRestart = 0;
+  sv_PumpMessages();
+  netsum_Trace("main: screen restarted");
+  return 1;
+}
+
 /* 0x53ccf0, the program entry (WinMain: instance, previous, command line, show): reads game.INI (Network / Gfx / Sound / General), parses the command line (STADT=" BERUF=" IP=" PORT=" MO_MONEY FULLSCREEN DIRECTWINDOW), starts the engine
    (main_CreateWindow / main_Init / main_OpenScreen / main_OpenEngine), then runs the main menu or the direct start (a fixed player profile with the BERUF=" job) and the game loop until the program quits */
 
@@ -5625,18 +5649,18 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     return 0;
   }
   netsum_Trace("main: engine open");
+  /* the port's SCREENRESTART: the restart of a resolution change once before the first game, which a test can run
+     without the options window (docs/testing.md) */
+  if (strstr(cmd, "SCREENRESTART") != 0 && main_RestartScreen(mode) == 0) {
+    main_Exit();
+    return 0;
+  }
   do {
     if (main_DirectStart == 0 && net == 0) {
       main_Menue();
-      if (main_ScreenRestart != 0) {
-        main_ShutdownScreen();
-        sv_PumpMessages();
-        if (main_OpenScreen(mode) == 0) {
-          main_Exit();
-          return 0;
-        }
-        main_ScreenRestart = 0;
-        sv_PumpMessages();
+      if (main_ScreenRestart != 0 && main_RestartScreen(mode) == 0) {
+        main_Exit();
+        return 0;
       }
     } else if (main_DirectLoad[0] != 0) {
       strcpy(main_NetSaveName_str, main_DirectLoad);

@@ -99,6 +99,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike. `--desync-test K=N` tests the desync check.
 - **A save** (`--load NAME`): starts from a save; network copies get `SAVETAG=P<k>`.
+- **A screen restart** (`--solo --minutes 3200 SCREENRESTART`): the game restarts its screen once before the game, as
+  a resolution change in the options does (src/main.c `main_RestartScreen`); the run reaches winter's snow in year 3,
+  which draws through the weather's vertex buffers the restart makes again.
 - **A hang**: netsim watches every run for one (`--dump-on-stall S`, 120 s by default, 0 off). Once no game's log
   has grown for S seconds, it dumps each game to `stall-p<k>.dmp` in the run directory, prints each one's main
   thread with its source lines and the locals of its top frames, stops the games and ends with a "netsim: stalled"
