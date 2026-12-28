@@ -616,7 +616,9 @@ static int he_TrialSuitorTold(AICHAR *suitor, AICHAR *partner) {
    minutes from now, hosted by the player) and posts the event again.
    The port's: a shared kind, run in the events' region on every machine: the hand-over's answer is the one its alloc
    kept (offerHandle), its sends and posts in place, its news notices; the party is made in place with the suitor's
-   home's human its host (ai_HomePlayer), the active copy's machine's */
+   home's human its host (ai_HomePlayer), the active copy's machine's.
+   A gone participant at stage 0 ends it, its crimes handed back: fixes the original's bug, which read the suitor,
+   the partner and the assessors through null pointers (0x542d6d, 0x542d80 on) */
 void he_RunTrial(AIJOB *e) {
   AICHAR *partner, *suitor, *g2, *g3, *g4, *g5, *host;
   int ok;
@@ -636,6 +638,12 @@ void he_RunTrial(AIJOB *e) {
     g3 = gm_FindChar(e->offerWho[3]);
     g4 = gm_FindChar(e->offerWho[4]);
     g5 = gm_FindChar(e->offerWho[5]);
+    if (partner == 0 || suitor == 0 || g2 == 0 || g3 == 0 || g4 == 0 || (e->offerWho[5] != -1 && g5 == 0)) {
+      gv_HandOverCrimes(e->offerWho[0], e->offerWho[1], e->id, 0);
+      e->end = ai_Time_rec;
+      cm_SendExSetHE(-1, e);
+      return;
+    }
     if (ok == CM_SLOT_DONE) {
       e->end = e->offerAt.clock;
       if (AICHAR_IS_HUMAN(partner->kind)) {

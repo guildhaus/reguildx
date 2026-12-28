@@ -264,7 +264,9 @@ void he_RunDueNow(AIJOB *ev);
    crimes are handed over first, cm_SendHandOverCrimes (who[0], who[1], the event's id, 0); as the partner who[1]
    only ended), the events 0x47 (either partner), the trials 0x5e and the trial steps 0x5f (as the teacher). The port's:
    a shared kind's record has no copy marks, and every machine ends it; a shared offer's crimes are handed back in
-   place (gv_HandOverCrimes), as every machine runs this */
+   place (gv_HandOverCrimes), as every machine runs this. Any of the offer's six seats ends it with its crimes handed
+   back: fixes the original's bug, which left the assessors' (who[3], who[4]) out, so that their trial read them
+   through null pointers (he_person.c he_RunTrial), and kept the crimes held for the partner's ended one */
 void he_EndPersonEvents(AICHAR *p) {
   AICHAR *c = p;
   AIJOB *e;
@@ -309,14 +311,12 @@ void he_EndPersonEvents(AICHAR *p) {
     if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
       continue;
     a = e->offerWho[0];
-    if (a == c->netId || e->offerWho[2] == c->netId ||
-        e->offerWho[5] == c->netId) {
+    if (a == c->netId || e->offerWho[1] == c->netId || e->offerWho[2] == c->netId || e->offerWho[3] == c->netId ||
+        e->offerWho[4] == c->netId || e->offerWho[5] == c->netId) {
       if (he_KindShared(e->kind))
         gv_HandOverCrimes(a, e->offerWho[1], e->id, 0);
       else
         cm_SendHandOverCrimes(a, e->offerWho[1], e->id, 0);
-      he_EndEventNow(e);
-    } else if (e->offerWho[1] == c->netId) {
       he_EndEventNow(e);
     }
   }
