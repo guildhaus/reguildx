@@ -98,7 +98,8 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
    stock (warehouse kind 10: gm_FindMarketObject, market 0x1c: its stock 0x1dc, else gm_BuildingGoodsList's) into the
    cart, as much as the building holds and the cart takes; bought by player pl at the building's price (1.1 times the
    goods price at a warehouse or market) when the building is not the cart owner's, with a news to the owner when pl
-   cannot afford it */
+   cannot afford it. The port's: run by the transport, a shared kind, in the events' region on every machine: the news
+   a notice */
 
 void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   RTPOINT *q;
@@ -155,7 +156,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
           if (gm_CharCurrency(o, pl) < n * price) {
             io_TownDisplayName(ai_PlayerSlotsArr[pl].name, name);
             txt_Format(buf, TXT_ROUTE_CITY_NO_MONEY, name, TXT_OBJ_KARREN_GROSS_NAME, name, pl);
-            he_ShowNews(o->netId, -1, buf, 0, 0x5ef, "");
+            he_Notice(o->netId, -1, buf, 0, 0x5ef, "");
           }
           cm_SendExSellObject(ci.stall->objId, st->objId, s[0], n, pl, price);
         }

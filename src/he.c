@@ -648,6 +648,19 @@ int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int 
   netsum_Trace("notice: event %d to %d news 0x%x with a jump %s", id, pid, news, r == 0 ? "here" : "elsewhere");
   return 0;
 }
+/* the port's: the original's active copy left a news out where its machine's display showed what it told (the
+   transport window on the cart's goal). That display is each machine's, so every machine counts the event id alike,
+   and only where `pid` plays does `shown` 0 leave the box out */
+int he_NoticeQuickjumpShown(int shown, int pid, int from, char *text, int tflags, int news, int obj, int obj2,
+                            char *jump, char *text2) {
+  if (shown)
+    return he_NoticeQuickjump(pid, from, text, tflags, news, obj, obj2, jump, text2);
+  if (gm_FindChar(pid) == 0)
+    return -1;
+  cm_CountEventId(ai_EventId);
+  netsum_Trace("notice: event %d to %d news 0x%x left out", ai_EventId - 1, pid, news);
+  return 0;
+}
 
 #include <stdarg.h>
 #include <math.h>
@@ -1328,12 +1341,13 @@ static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_H
 static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
 /* the ransom demand 0x3e, the trial's sentences 0x5b and 0x5c, the denunciation 0x2f, the duel challenge 0x46, a
    kontor's carousal 0x38, a healing 0x6c, a gypsy camp's show 0xa1, the gypsy's curse 0x9e and slowdown 0x9f, a
-   petty loss 0xa3, the event good 0xa4 and a building's people sent home 0x77: the original made each on the
-   machine of its character (flag 1), a computer's on its sender's */
+   petty loss 0xa3, the event good 0xa4, a building's people sent home 0x77, a research's object 0x0c, a room upgrade
+   0x1f, a demolition 0x20 and a bought building's new master 0x6e: the original made each on the machine of its
+   character (flag 1), a computer's on its sender's */
 static const unsigned char he_OneMachineKinds[] = {
     HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER, HE_ANSCHWAERZEN_MSG, HE_BELEIDIGUNG_MSG, HE_GELAGE, HE_HEILEN,
     HE_GAUKLER_VORSTELLUNG, HE_ZIGEUNER_FLUCH, HE_ZIGEUNER_TRAEGHEIT, HE_KLEINER_VERLUST, HE_EREIGNIS_WARE,
-    HE_HEIMSCHICKEN};
+    HE_HEIMSCHICKEN, HE_OBJEKT_BAUEN, HE_GEB_RAUM_UPGRADEN, HE_GEB_ABREISSEN, HE_INIT_BETRIEB};
 /* the pamphlet 0x35, the blackmail 0x45, a child's university 0x5f and the domicile 0x9b: their active copy changed
    its record without a post (the pamphlet's rounds, the blackmail's due time, the university's steps), which its
    passive copies never saw, or its passive copies ended before the alloc's post came (the domicile's, whose alloc set
@@ -1526,6 +1540,47 @@ static void he_DropLoadedWorkers(const AIJOB *e) {
     }
 }
 
+/* a dropped room upgrade 0x1f or demolition 0x20 takes back its building's mark, which every machine got by its
+   alloc's message and which would block the building's next one */
+static void he_DropLoadedBuildingMark(const AIJOB *e) {
+  AIBLD *b;
+
+  if (e->kind == HE_GEB_RAUM_UPGRADEN && (b = gm_FindBuildingById(e->upgradeBld)) != 0)
+    b->flags5a &= ~0x80;
+  if (e->kind == HE_GEB_ABREISSEN && (b = gm_FindBuildingById(e->bldId)) != 0)
+    b->flags5a &= ~0x400;
+}
+
+/* an older transport 0xf, construction 0xd, research's object 0xc or new master 0x6e as the port's: the send slots
+   and the window it kept, which no load keeps, none. A construction that waited for its payment goes on as paid; one
+   that waited for its building ends (the building, which only its slot named, stays without a construction); one
+   past it takes the building as its `from`, which the original set on its active copy only. A new master's worker,
+   which only its slot named, none (the record ends) */
+static void he_ShareLoadedBuildWork(AIJOB *e) {
+  switch (e->kind) {
+  case HE_TRANSPORT:
+    e->transportRoute = -1;
+    e->transportSlotE8 = -1;
+    break;
+  case HE_GEBAEUDE_BAUEN:
+    e->constructSlot = -1;
+    if (e->stage == 1)
+      e->stage = 2;
+    else if (e->stage == 3)
+      e->stage = -1;
+    else if (e->stage >= 4)
+      e->from = e->constructBld;
+    break;
+  case HE_OBJEKT_BAUEN:
+    e->researchSlot = -1;
+    break;
+  case HE_INIT_BETRIEB:
+    e->newWorkerSlot = -1;
+    e->newWorkerChar = -1;
+    break;
+  }
+}
+
 /* an older trial 0x2c at its stage 0 as the port's: the hand-over's answer, which its send slot alone named, as the
    crimes now show it: some handed over to the trial (the crime's state its id), done (he_person.c he_AllocTrial) */
 static void he_ShareLoadedTrial(AIJOB *e) {
@@ -1585,6 +1640,7 @@ void he_ShareLoadedEvents(void) {
         he_DropLoadedUniversity(e);
       if (e->kind == HE_HEILEN || e->kind == HE_GAUKLER_VORSTELLUNG)
         he_DropLoadedWorkers(e);
+      he_DropLoadedBuildingMark(e);
       he_FreeEvent(e);
       continue;
     }
@@ -1606,6 +1662,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedTrial(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_GEHEIMRAUM)
       he_ShareLoadedSecretRoom(e);
+    if ((e->opts & HE_COPY_MARKS) != 0)
+      he_ShareLoadedBuildWork(e);
     if (e->kind == HE_ERPRESSUNG)
       he_ShareLoadedBlackmail(e);
     if (e->kind == HE_BELEIDIGUNG)

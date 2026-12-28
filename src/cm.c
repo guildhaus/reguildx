@@ -2780,6 +2780,7 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   b->flags5a = m->build.flags;
   if (m->build.hasBlock != 0)
     memcpy(b->kindData, m->build.block, sizeof(b->kindData));
+  cm_KeepValue(2, b);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 2;
@@ -3912,6 +3913,14 @@ void cm_ShowBuildingScene(int bld, int obj) {
   else
     init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
 }
+void cm_RebuildTownGround(void) {
+  int save = d3_CurrentScene;
+
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+  d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
+  d3if_SelectScene(save, 1);
+  ch_SaveTownGround();
+}
 extern int ai_PermsDirty; /* sv.c: the panel's building permissions are out of date */
 /* 0x4c89b0, handler of type 0x20, the system message, on a copy of it by its kind: 0 seeds the random numbers and
    sets up the weather (the port rolls it in place, main.c main_EndRound, and has no kind 0), 2 the day end request
@@ -3924,7 +3933,7 @@ extern int ai_PermsDirty; /* sv.c: the panel's building permissions are out of d
 int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
   int ret = 1;
   unsigned char kind;
-  int i, k, save;
+  int i, k;
 
   {
     G17MSG msg = *m;
@@ -3993,11 +4002,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
         ret = 2;
       break;
     case CMSYS_REBUILD_HMAP:
-      save = d3_CurrentScene;
-      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
-      d3if_SelectScene(save, 1);
-      ch_SaveTownGround();
+      cm_RebuildTownGround();
       break;
     case CMSYS_BANNERS:
       sv_ColourBanners(msg.sys.arg[0]);

@@ -330,6 +330,9 @@ int cm_SendExSysMessage(unsigned char id, void *msg);   /* 0x4c4db0 */
 /* the port's: CMSYS_BUILDING_SCENE's effect, the building bld's scene shown anew at its room obj (an objId; none:
    its outer room): each machine's display, which shared code shows in place */
 void cm_ShowBuildingScene(int bld, int obj);
+/* the port's: CMSYS_REBUILD_HMAP's effect, the town's height map built anew from the objects it shows, which shared
+   code runs in place on every machine */
+void cm_RebuildTownGround(void);
 void cm_SendKillCharacter(int a, int b);                /* 0x4c4e00 */
 int cm_SendCrime(void *crime);                              /* 0x4c4e40 */
 int cm_SendRetireCrime(int a, int b);                   /* 0x4c4e90 */

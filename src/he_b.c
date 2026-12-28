@@ -1034,9 +1034,9 @@ void he_AllocTrade(AIJOB *ev) {
 
 /* 0x56a960, the run handler of the trade event 0xb (he_AllocTrade): a cart (t->cart) of the character t->tradeChr trades
    at the building t->tradeBld. Stage -2 restarts it for the player's character. While its move or message send is still
-   open it waits a minute (the port's: no wait; its moves apply in place in the events' region, its messages 0xf go
-   from the character's home and arrive before the next minute, he.c he_RunSharedPass; the slots stay -1, and the
-   budget changes in place, which every machine's master reads alike). Without the cart or the building it is freed; a
+   open it waits a minute (the port's: no wait; its moves apply in place in the events' region, and so do its messages
+   0xf, the transport a shared kind; the slots stay -1, and the budget changes in place, which every machine's master
+   reads alike). Without the cart or the building it is freed; a
    transport event 0xf of the character for the same cart makes it wait 5 minutes (going to this building) or frees
    it. A cart not at the building (ai_CartAtBuilding, unless deferred) frees it. With nothing to sell or buy in its
    slots (at most the cart object's slot count, 3) the cargo of the cart object (0x1dd) goes into the building's
@@ -1275,7 +1275,10 @@ void he_AllocBuildObject(AIJOB *ev) {
    slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the objId of
    the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
    counted from now; stage 2 looks the object up each minute (gm_FindById) and at the end of the countdown hooks
-   its scene object into the building (init_HookObject) and frees the event */
+   its scene object into the building (init_HookObject) and frees the event. The countdown never ends: nothing counts
+   the rounds up (0x56b506 compares them, unchanged since stage 1 cleared them, with the limit 0x20).
+   The port's: a shared kind, run in the events' region on every machine: the order in place, its answer taken in the
+   run that sent it (stage 0 goes on as stage 1 at once) */
 void he_RunBuildObject(AIJOB *e) {
   AIJOB *r = e;
   AIOBJ *o;
@@ -1287,14 +1290,15 @@ void he_RunBuildObject(AIJOB *e) {
     r->researchSlot = cm_SendExSellObject(r->researchBuyer, -1, r->researchGood,
                                           1, ai_OwnPlayer, 0);
     e->stage++;
-    return;
+    /* fall through */
   case 1:
     if (cm_GetSlotState(r->researchSlot) == CM_SLOT_PENDING)
       return;
     if (cm_GetSlotState(r->researchSlot) == CM_SLOT_REFUSED)
       goto done;
     o = (AIOBJ *)cm_GetSlotValue(r->researchSlot);
-    r->researchObjId = o->objId;
+    r->researchSlot = -1;
+    r->researchObjId = o != 0 ? o->objId : -1;
     r->researchLimit = 0x20;
     r->researchRounds = 0;
     gm_AddTime(&e->end, 0, 1, 0);
@@ -1639,7 +1643,11 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
    (SpecialEvents\\Hausbau.esc), 6 deletes them once placed, 7 counts the work minutes into stages (the workers'
    script SpecialEvents\\Hausbau_2.esc from stage 2 on) and at the last one shows the building, builds its road,
    sends the news and moves the owner in; -1 / -2 tear the construction down; every stage but the waiting ones goes
-   on through the cm slot cm_SendExSetHE gives */
+   on through the cm slot cm_SendExSetHE gives.
+   The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, so the
+   payment's and the building's answers are read in the run that sent them (stage 0 goes on at 2, stage 2 at 4); its
+   news notices, the town's height map built anew in place (cm_RebuildTownGround), where the system message has no
+   place */
 void he_RunConstruction(AIJOB *e) {
   AIJOB *c = e;
   AIBLD *bld;
@@ -1649,9 +1657,8 @@ void he_RunConstruction(AIJOB *e) {
   int minutes;
   AIBUILDSITE site;
   AIVGLIST list;
-  union {
+  struct {
     char name[0x80]; /* the construction object's name "he_<id>" */
-    int msg[CMSYS_ARGS]; /* the data of the system message 0xc */
   } u;
   char text[0x200];
   AIBLD *nearest;
@@ -1663,75 +1670,41 @@ void he_RunConstruction(AIJOB *e) {
   AIBLD *home;
   AIFIN *fin;
   AIBTYPE *bt;
-  int i, size, season;
+  int i, size, season, slot;
 
   scene = d3_CurrentScene;
   bld = 0;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
       break;
-    if (!he_IsActive(e))
-      break;
     if (c->constructPayer != ai_PlayerChar->netId) {
       ch = gm_FindChar(c->constructPayer);
       if (ch == 0) {
-        e->exSlot = cm_SendExSetHE(-1, e);
+        cm_SendExSetHE(-1, e);
         break;
       }
-      c->constructSlot = cm_SendMoveGoods(-1, c->constructPayer, ai_OwnPlayer,
-                                          c->constructCarry);
+      slot = cm_SendMoveGoods(-1, c->constructPayer, ai_OwnPlayer, c->constructCarry);
       fin = gm_PlayerRecord(ch);
       if (fin != 0)
         fin->buildPaid += c->constructCarry;
     } else {
-      c->constructSlot = gm_AddToTreasury(c->constructCarry);
+      slot = gm_AddToTreasury(c->constructCarry);
     }
-    e->exSlot = cm_SendExSetHE(e->stage + 1, e);
+    c->constructSlot = -1;
+    cm_SendExSetHE(cm_GetSlotState(slot) == CM_SLOT_REFUSED ? -1 : 2, e);
     break;
-  case 1:
-    e->exSlot = -1;
-    if (e->opts & 4)
-      break;
-    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_PENDING)
-      break;
-    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_REFUSED) {
-      e->exSlot = cm_SendExSetHE(-1, e);
-      return;
-    }
-    e->exSlot = cm_SendExSetHE(e->stage + 1, e);
-    return;
   case 2:
-    if (!he_IsActive(e))
-      break;
-    c->constructSlot = cm_SendCreateBuilding((unsigned char)c->constructBldType,
-                                        c->constructPayer, 0, 1);
-    e->exSlot = cm_SendExSetHE(e->stage + 1, e);
-    return;
-  case 3:
-    e->exSlot = -1;
-    if (e->opts & 4)
-      break;
-    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_PENDING)
-      break;
-    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_REFUSED) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+    bld = (AIBLD *)cm_GetSlotValue(cm_SendCreateBuilding((unsigned char)c->constructBldType, c->constructPayer, 0, 1));
+    if (bld == 0) {
+      cm_SendExSetHE(-1, e);
       return;
     }
-    bld = (AIBLD *)cm_GetSlotValue(c->constructSlot);
-    if (bld != 0) {
-      c->constructBld = bld->id;
-      e->from = bld->id;
-      e->exSlot = cm_SendExSetHE(e->stage + 1, e);
-      return;
-    }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    c->constructBld = bld->id;
+    e->from = bld->id;
+    cm_SendExSetHE(4, e);
     return;
   case 4:
-    e->exSlot = -1;
     gm_FindById(&bld, 0, 0, c->constructBld);
     if (bld == 0) {
       e->stage = -1;
@@ -1739,7 +1712,7 @@ void he_RunConstruction(AIJOB *e) {
     }
     if (he_CreateConstruction(&c->constructRot, &c->constructPos, &bld->type,
                               c->constructModel, e) == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
       return;
     }
@@ -1759,11 +1732,10 @@ void he_RunConstruction(AIJOB *e) {
   case 5: {
     D3VECTOR v;
 
-    e->exSlot = -1;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     gm_FindById(&bld, 0, 0, c->constructBld);
     if (bld == 0 || lc_GetGebaeudeBauplatz(&site, bld) == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
       return;
     }
@@ -1786,7 +1758,7 @@ void he_RunConstruction(AIJOB *e) {
       }
     }
     if (nearest == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
       return;
     }
@@ -1815,14 +1787,13 @@ void he_RunConstruction(AIJOB *e) {
     return;
   }
   case 6:
-    e->exSlot = -1;
     gm_AddTime(&e->end, 0, 0x14, 0);
     if (c->constructPlacing != 0)
       break;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     gm_FindById(&bld, 0, 0, c->constructBld);
     if (lc_GetGebaeudeBauplatz(&site, bld) == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
       return;
     }
@@ -1898,10 +1869,8 @@ void he_RunConstruction(AIJOB *e) {
        walks put the bodies on the ground, so a machine that had not shown the stage set them at another height */
     if (c->constructStage <= c->constructStages)
       he_ShowConstruction(e);
-    if (c->constructStage == 2 && he_IsActive(e)) {
-      memset(u.msg, 0, sizeof(u.msg));
-      cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
-    }
+    if (c->constructStage == 2)
+      cm_RebuildTownGround();
     if (c->constructStage > c->constructStages) {
       D3VECTOR4 center;
       float radius;
@@ -1950,54 +1919,50 @@ void he_RunConstruction(AIJOB *e) {
         }
       }
       rd_BuildRoad(bld->object, bld->type);
-      if (he_IsActive(e)) {
-        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 1);
-        if (bld->type >= 4 && bld->type <= 7) {
-          AITIME now;
+      cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 1);
+      if (bld->type >= 4 && bld->type <= 7) {
+        AITIME now;
 
-          now = ai_Time_rec;
-          cm_BeginFieldBlock(bld, bld->id);
-          cm_AddFieldDelta(1, 0xe, AI_FIELD(AIBLD, created), &now);
-          cm_SendFieldDeltas();
-        }
-        if (ai_Chars[bld->owner].kind == AICHAR_PLAYER) {
-          if (bld->type >= 4 && bld->type <= 7) {
-            txt_Format(text, TXT_NEV_WOHNSITZ_FERTIG, bld);
-            he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, e->from, text, 1,
-                                   0x5f6, bld->id, -1, 0, "_NACHRICHTEN_HS_49");
-          } else {
-            txt_Format(text, TXT_NEV_SPIELER_UPGRADE_NEUBAU, bld);
-            he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, e->from, text, 0,
-                                   0x5f6, bld->id, -1, 0, "_NACHRICHTEN_HS_49");
-          }
-          sb_PlaySample(snd_SystemBank, "NeuesGebaeude_s", 1, 0x3f, 0x7f, 0, 0);
-        }
-        if (ai_Chars[bld->owner].kind == AICHAR_PLAYER || ai_Chars[bld->owner].kind == AICHAR_COMPUTER) {
-          for (ch = ai_Chars;
-               (intptr_t)&ch->netId < (intptr_t)&ai_Chars[0x300].netId; ch++) {
-            if (AICHAR_IS_HUMAN(ch->kind) &&
-                ch->netId != ai_Chars[bld->owner].netId) {
-              txt_Format(text, TXT_NEV_GEGNER_UPGRADE_NEUBAU, bld->owner,
-                         bld->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME);
-              he_MessageBoxQuickjump(ch->netId, -1, text, 0, 0x607, bld->id, -1,
-                                     0, "_NACHRICHTEN_HS_50");
-            }
-          }
-        }
-        memset(u.msg, 0, sizeof(u.msg));
-        cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
-        /* the port's: the owner moves in by a message (cm_SendBoss, as the building window's boss button), sent
-           here by the event's owner; the original set bld2 and called gm_MoveIntoHome on every machine when its own
-           copy of the event ended, and the copies end apart, as stage 6 waits for the placing scripts, which run by
-           frames. A lodging (only gb_ARBEITERUNTERKUNFT .. _GROSS have room in ord_KindTable) is gm_MoveIntoHome's
-           case: cm_ExSetHome checks its room on arrival. */
-        if (bld->type >= gb_HAUS && bld->type <= gb_PALAZZO) {
-          home = ai_Chars[bld->owner].bld2;
-          if (home == 0 || home->type <= bld->type)
-            cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
-        } else if (ai_BTypesPtr[bld->type].kind == gt_PERSONALWOHNUNG)
-          cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
+        now = ai_Time_rec;
+        cm_BeginFieldBlock(bld, bld->id);
+        cm_AddFieldDelta(1, 0xe, AI_FIELD(AIBLD, created), &now);
+        cm_SendFieldDeltas();
       }
+      if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
+        if (bld->type >= 4 && bld->type <= 7) {
+          txt_Format(text, TXT_NEV_WOHNSITZ_FERTIG, bld);
+          he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->from, text, 1, 0x5f6, bld->id, -1, 0,
+                             "_NACHRICHTEN_HS_49");
+        } else {
+          txt_Format(text, TXT_NEV_SPIELER_UPGRADE_NEUBAU, bld);
+          he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->from, text, 0, 0x5f6, bld->id, -1, 0,
+                             "_NACHRICHTEN_HS_49");
+        }
+        if (ai_Chars[bld->owner].kind == AICHAR_PLAYER)
+          sb_PlaySample(snd_SystemBank, "NeuesGebaeude_s", 1, 0x3f, 0x7f, 0, 0);
+      }
+      if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind) || ai_Chars[bld->owner].kind == AICHAR_COMPUTER) {
+        for (ch = ai_Chars;
+             (intptr_t)&ch->netId < (intptr_t)&ai_Chars[0x300].netId; ch++) {
+          if (AICHAR_IS_HUMAN(ch->kind) &&
+              ch->netId != ai_Chars[bld->owner].netId) {
+            txt_Format(text, TXT_NEV_GEGNER_UPGRADE_NEUBAU, bld->owner,
+                       bld->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME);
+            he_NoticeQuickjump(ch->netId, -1, text, 0, 0x607, bld->id, -1, 0, "_NACHRICHTEN_HS_50");
+          }
+        }
+      }
+      cm_RebuildTownGround();
+      /* the port's: the owner moves in by the building window's boss message (cm_SendBoss), in place; the original
+         set bld2 and called gm_MoveIntoHome on every machine when its own copy of the event ended. A lodging (only
+         gb_ARBEITERUNTERKUNFT .. _GROSS have room in ord_KindTable) is gm_MoveIntoHome's case: cm_ExSetHome checks
+         its room */
+      if (bld->type >= gb_HAUS && bld->type <= gb_PALAZZO) {
+        home = ai_Chars[bld->owner].bld2;
+        if (home == 0 || home->type <= bld->type)
+          cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
+      } else if (ai_BTypesPtr[bld->type].kind == gt_PERSONALWOHNUNG)
+        cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
       d3if_SelectScene(scene, 1);
       e->text = 0;
       he_FreeEvent(e);
@@ -2016,10 +1981,9 @@ void he_RunConstruction(AIJOB *e) {
     }
     c->constructStage = c->constructStages + 1;
     he_ShowConstruction(e);
-    if (he_IsActive(e) && bld != 0) {
+    if (bld != 0) {
       cm_SendBuildingDestroyed(bld->id);
-      memset(u.msg, 0, sizeof(u.msg));
-      cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
+      cm_RebuildTownGround();
     }
     d3if_SelectScene(scene, 1);
     he_FreeEvent(e);

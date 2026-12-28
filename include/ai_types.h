@@ -1551,7 +1551,8 @@ typedef struct
                               at it, 0 at the allocation */
       int researchLimit;  /* 0xc0, the rounds waited for that object (0x20) */
       int researchRounds; /* 0xc4, the rounds since the order (one per minute) */
-      int researchSlot; /* 0xc8, the send slot of the order (cm_SendExSellObject) */
+      int researchSlot; /* 0xc8, the send slot of the order (cm_SendExSellObject); the port's -1 once read, in the
+                           run that sent it */
     };
     struct
     { /* of the building event 0xd (he_AllocGebaeudeBauen and
@@ -1589,7 +1590,8 @@ typedef struct
       transportLastPos; /* 0xd8, the cart body's position at the last round (arrived: it did not move) */
       char transportPade4[4];
       int transportSlotE8; /* 0xe8, -1 at the start (its run handler's slot) */
-      int transportRoute; /* 0xec, the send slot of the cart's route (cm_SendCartRoute), -1 at the start */
+      int transportRoute; /* 0xec, the send slot of the cart's route (cm_SendCartRoute), -1 at the start; the
+                             port's -2 when the route was refused, else -1 (he_c.c he_SendTransportRoute) */
       unsigned char
           transportAmbushed; /* 0xf0, 1 once an ambush (he_RunAmbush) picked the transport, 0 at the start */
       unsigned char
@@ -2034,7 +2036,8 @@ typedef struct
       int constructMinutes; /* 0xc0, the work minutes per construction stage */
       int constructStages; /* 0xc4, the last construction stage (AIJOB.workTotal) */
       int constructStage; /* 0xc8, the stage reached, -1: not started (AIJOB.argc8) */
-      int constructSlot; /* 0xcc, the cm slot of the payment / the building message (cm_GetSlotState) */
+      int constructSlot; /* 0xcc, the cm slot of the payment / the building message (cm_GetSlotState); the port's
+                            -1, both read in the run that sent them */
       unsigned char
           constructPlacing; /* 0xd0, the "vg_" objects still being placed (AIJOB.buildCount) */
       char constructPadd1[3];
@@ -2106,8 +2109,9 @@ typedef struct
     };
     struct { /* of the new-worker event 0x6e (its alloc handler 0x565850,
                 run handler 0x565940) */
-      int newWorkerSlot; /* 0xac, the cm send slot of the hire message (cm_GetSlotState / cm_GetSlotValue) */
-      char newWorkerPadb0[4];
+      int newWorkerSlot; /* 0xac, the cm send slot of the hire message (cm_GetSlotState / cm_GetSlotValue); the
+                            port's -1 (newWorkerChar) */
+      int newWorkerChar; /* 0xb0, the port's: the netId of the worker the alloc hired or made in place, -1 none */
       int newWorkerBld; /* 0xb4, the id of the building that gets the worker (gm_FindBuildingById) */
       char newWorkerPadb8[4];
       int newWorkerShare; /* 0xbc, the share of the reward paid to the building's owner, 0: none */

@@ -182,6 +182,14 @@ pub const shared_kinds = [_]u8{
     0x8e, // HE_PAKT_FRIST, the seance's pact due (he_grave.c he_RunDeathDue)
     0x8b, // HE_PAKT_ANGEBOT, the plunder's offer, a question (he_grave.c he_RunPlunderOffer)
     0x92, // HE_GRABPACHT, the grave lease offer, a question (he_grave.c he_RunGraveLease)
+    // the transports, the construction, the research and a building's sale, room upgrade and demolition
+    0x0f, // HE_TRANSPORT, a cart's transport (he_c.c he_RunTransport)
+    0x0d, // HE_GEBAEUDE_BAUEN, a building's construction (he_b.c he_RunConstruction)
+    0x0c, // HE_OBJEKT_BAUEN, a research's object (he_b.c he_RunBuildObject)
+    0x1b, // HE_GEB_VERKAUFEN, a building's sale (he_c.c he_RunTheft)
+    0x6e, // HE_INIT_BETRIEB, the bought building's new master (he_c.c he_RunInitBusiness)
+    0x1f, // HE_GEB_RAUM_UPGRADEN, a room upgrade (he_c.c he_RunRoomUpgrade)
+    0x20, // HE_GEB_ABREISSEN, a building's demolition (he_c.c he_RunDemolish)
 };
 
 const shared_table: [256]bool = blk: {
@@ -379,11 +387,13 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x9d));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x99));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x82));
-        // the message box, a tip, the plague's reaper, a transport
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x0f));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x0d));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x1b));
+        // the message box, a tip, the plague's reaper
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));
-        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x0f));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place

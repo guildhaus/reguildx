@@ -210,3 +210,15 @@ year 1 16:26 USE 163 0 expect issued
 year 1 16:28 USE 164 0 expect issued
 year 2 16:40 SECRETROOM 3 0 expect issued
 year 2 16:50 CURSE 0 3 expect issued
+# The transports, a sale and a room (docs/events.md): the joinery's two carts, idle without a master, go to player 0's
+# foundry and to the residence; there is no tenth cart. The joinery is offered for sale and withdrawn before a buyer
+# can come; 30 percent is no price. The residence's rooms are full with the setups' salon and music room (EXTEND).
+year 0 16:00 TRANSPORT 50.0 0 41.0 expect issued
+year 0 16:02 TRANSPORT 50.0 1 4.0 expect issued
+year 0 16:04 TRANSPORT 50.0 9 41.0 expect skipped
+year 0 16:10 EXTEND 4.0 0 expect skipped
+year 0 16:20 SELL 50.0 30 expect skipped
+year 0 16:22 SELL 50.0 150 expect issued
+year 0 16:24 SELL 50.0 150 expect skipped
+year 0 16:40 WITHDRAW 50.0 expect issued
+year 0 16:45 WITHDRAW 50.0 expect skipped

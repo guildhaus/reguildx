@@ -5565,6 +5565,19 @@ close:
   d2_CloseView(win);
   sv_CameraFollow();
 }
+void lc_SellBuilding(AIBLD *bld, int price) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GEB_VERKAUFEN;
+  msg.fromId = -1;
+  msg.flags = 2;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.arg[0] = bld->id;
+  msg.arg[1] = gm_PlayerFactor(price, ai_OwnPlayer);
+  cm_SendLongMessage(&msg);
+}
+
 /* 0x5b6950, the building sale window "Panel\Gebaeude_Verkaufen_pergament" (ai_BuildingWindow, with the player's
    building): the text 0x17c5 (the building, the currency name 0x9a8 + 2 * the city's money good) and a price
    slider from half to one and a half of the building's equipment value (gm_EquipmentValue at its level, in the
@@ -5578,7 +5591,6 @@ void ai_SellBuildingWindow(AIBLD *bld) {
   int value;
   int slider;
   AIBLD *found;
-  AIMSG msg;
 
   bldId = bld->id;
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Verkaufen_pergament");
@@ -5600,14 +5612,7 @@ void ai_SellBuildingWindow(AIBLD *bld) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
-      memset(&msg, 0, sizeof(msg));
-      msg.type = HE_GEB_VERKAUFEN;
-      msg.fromId = -1;
-      msg.flags = 2;
-      msg.to = ai_Chars[ai_PlayerId].netId;
-      msg.arg[0] = bld->id;
-      msg.arg[1] = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
-      cm_SendLongMessage(&msg);
+      lc_SellBuilding(bld, d2_GetObjValue(slider));
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_VERKAUFEN + 1], 0);
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
@@ -5759,6 +5764,13 @@ void ai_RenovationWindow(AIBLD *bld) {
    cm_SendSetField, and the event is freed), the second button, a right click, the building gone or no longer
    enterable (flags5a 0x400) close it */
 
+/* the port's: the sale ends by its record's post, on every machine; the original freed this machine's copy, so the
+   others' copies ran on and could still find a buyer */
+void lc_WithdrawSale(AIBLD *bld, AIJOB *sale) {
+  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
+  he_SendDueNow(-1, sale);
+}
+
 void ai_WithdrawSaleWindow(AIBLD *bld) {
   int bldId;
   int win;
@@ -5786,8 +5798,7 @@ void ai_WithdrawSaleWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == withdraw) {
-        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
-        he_FreeEvent(ev);
+        lc_WithdrawSale(bld, ev);
         sv_PopRequest = 1;
       }
     } else if (d2_ClickId == 1) {
@@ -5796,6 +5807,23 @@ void ai_WithdrawSaleWindow(AIBLD *bld) {
   } while (sv_RunFrame(ai_WithdrawSaleWindow, 0x677c7) != 0);
   d2_CloseView(win);
 }
+void lc_UpgradeRoom(AIBLD *bld, int good, int price) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GEB_RAUM_UPGRADEN;
+  msg.flags = 1;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = bld->id;
+  msg.time = ai_Time_rec;
+  msg.roomUpgrade.bld = bld->id;
+  msg.roomUpgrade.good = (unsigned short)good;
+  cm_BeginGroup("room_upgrade");
+  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+  cm_SendLongMessage(&msg);
+  cm_EndGroup("room_upgrade");
+}
+
 /* 0x5b6fe0, the room upgrade window of a building (ai_BuildingWindow, ai_ManagedBuildingWindow):
    "Panel\Gebaeude_Raum_Erweitern" lists the upgrade goods its type can hold (AIBTYPE.objs of ai_Goods type 2 or 6,
    not 0xfd) with their price (text 0x17d3: the goods price times 0.5 + difficulty / 4); a click on one buys it
@@ -5897,7 +5925,6 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
     if (d2_ClickId != -1) {
       for (i = 0; i < nRows; i++) {
         if (d2_PointerObj == rows[i].pic) {
-          AIMSG msg;
           float factor;
 
           factor = ai_Difficulty * 0.25 + 0.5;
@@ -5907,19 +5934,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
                 (intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 2], 0);
           } else if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price,
                                         ai_OwnPlayer) != 0) {
-            memset(&msg, 0, sizeof(msg));
-            msg.type = HE_GEB_RAUM_UPGRADEN;
-            msg.flags = 1;
-            msg.to = ai_Chars[ai_PlayerId].netId;
-            msg.fromId = bld->id;
-            msg.time = ai_Time_rec;
-            msg.roomUpgrade.bld = bld->id;
-            msg.roomUpgrade.good = (unsigned short)rows[i].good;
-            cm_BeginGroup("room_upgrade");
-            cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                             price);
-            cm_SendLongMessage(&msg);
-            cm_EndGroup("room_upgrade");
+            lc_UpgradeRoom(bld, rows[i].good, price);
           }
           break;
         }

@@ -78,7 +78,8 @@
 # Buildings go (DEMOLISH, the owner's message of the building window: five minutes later the building is gone): the
 # town guard 45.0 (a computer's) raids the computer's joinery 50.1 a minute before that is gone, so that the raid's
 # first look whether its raider stands idle (two minutes after its start) comes after, and it ends without its target;
-# then it watches the town's transport building 68.0, which has no scene object, and the watch ends at once. After the
+# two hours later, the town guard's few people back from the raid and its master's audit, it watches the town's
+# transport building 68.0, which has no scene object, and the watch ends at once. After the
 # store window's last line it watches the player's foundry 41.0 two minutes before that is gone, the target gone under
 # the watch; then the town guard is demolished, and its raid of the residence 5.0 a minute before finds its start gone.
 # A raider walks in from wherever he stands, from a country patrol for hours: the raids come early. Its master may keep
@@ -204,7 +205,7 @@ year 2 09:05 ANSWER 70 0 expect skipped
 year 2 10:30 HAUNT 72.0 1 0 expect issued
 year 2 11:20 DEMOLISH 50.1 expect issued
 year 2 11:24 RAID 45.0 50.1 1 expect issued
-year 2 11:30 WATCH 45.0 68.0 1 expect issued
+year 2 13:30 WATCH 45.0 68.0 1 expect issued
 year 2 14:00 FEES 14.0 5 10 expect applied
 year 2 14:30 INTEREST 14.0 12 expect applied
 year 2 14:40 WORKORDER 14.2 1 0 expect refused NoWorkSettings
@@ -259,3 +260,10 @@ year 1 16:22 USE 130 0 expect issued
 year 1 16:24 USE 117 0 expect skipped
 year 2 10:00 SECRETROOM 2 1 expect issued
 year 2 16:50 CURSE 1 4 expect issued
+# A building's research and rooms (docs/events.md): the robber baron's fortress 39.0's master orders its missing room
+# from the tech tree, its owner paying (no room of the player's buildings is a research); it has no second. The
+# residence builds its next room by the evening; the foundry has none left to build.
+year 0 17:30 RESEARCH 39.0 0 expect issued
+year 0 17:32 RESEARCH 39.0 1 expect skipped
+year 0 17:34 EXTEND 4.0 0 expect issued
+year 0 17:36 EXTEND 41.0 0 expect skipped

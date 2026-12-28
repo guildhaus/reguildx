@@ -110,6 +110,19 @@ errands: their characters leave them as an errand's workers do.
 The secret room's agent is spawned in the alloc and kept by its netId. The effect's emitter is each machine's
 display: the record ends by its time, and its emitter then lets its particles die out on its own.
 
+**The transports, the construction, the research and a building's sale, room upgrade and demolition** (0xf, 0xd,
+0xc, 0x1b with its buyer's new master 0x6e, 0x1f, 0x20) are made by the message a window, a computer's home, a trade
+watch, the guard patrol or a death's estate sends, and their legs, payments and news run in place:
+- A transport's route answer is read in the run that sent it and kept as refused or not, its cart's goal dummy drawn
+  from the events' stream. Its arrival news is left out only where the news' player plays while his transport window
+  shows the goal (`he_NoticeQuickjumpShown`, the event id counted on every machine). The cart does not walk on inside a
+  home it arrives at, whose scene is loaded only where it was shown.
+- The construction pays and makes its building in one run each, its `from` is the building on every machine, and the
+  town's height map is built anew in place (`cm_RebuildTownGround`), where the original sent `CMSYS_REBUILD_HMAP`. The
+  room upgrade shows the building's scene anew in place.
+- A sale's buyer is drawn from the events' stream; the new master is hired in the alloc of 0x6e and kept by his netId.
+  The sale window's withdrawal ends the record by its post on every machine.
+
 ## The questions
 
 A question is a shared kind whose record asks its character, a human, in a window of the event bar:
@@ -144,8 +157,8 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
 - The player's windows move a worker into or out of a job by the command `job_move`, which every machine applies on
   arrival; a job waiting for its first workers starts work in that move. A join is refused while the building's master
   runs it.
-- What they send of a one-machine kind goes from its character's home: the trade watch's transports, the skill
-  training's level up, the passed exam. The trade watch reads the transports at its next run.
+- What they send of a one-machine kind goes from its character's home: the skill training's level up, the passed
+  exam. The trade watch's transports are made in place.
 - A burglary or a robbery the watch sees binds it in place by `watch_bind`'s rule, reading only the guards in the
   town, whose bodies every machine has alike, and not the claims in flight. A fight's host is the human of the first
   index still playing; a loot without a fight draws from the region's stream.

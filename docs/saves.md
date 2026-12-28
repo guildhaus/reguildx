@@ -29,13 +29,15 @@ A save holds records as its machine had them, copy marks included; a load makes 
   machine's own draws); the plague, whose copies took every change from its active copy's posts, keeps its record.
 - A network game's records with copy marks of the kinds the original made on one machine (the ransom demand, the
   fine, the pillory, the denunciation, the duel challenge, the carousal, the healing and the gypsy camp's show, whose
-  characters leave them, the gypsy's curse and slowdown, the petty loss, the event good and the sending home) or
+  characters leave them, the gypsy's curse and slowdown, the petty loss, the event good, the sending home, the
+  research, the room upgrade and the demolition, whose buildings lose their marks, and a bought building's new
+  master) or
   whose copies missed changes their active copy did not post (the pamphlet, the blackmail, whose partners lose their
   marks with it, the university, whose child may be sent again, the domicile) are dropped. Single player
   keeps them, and its denunciation or duel challenge not yet shown asks its human anew.
 - An older record that still waits for a send slot (a deed's figure, an errand's sale or spawn, a haunting's walk,
-  a council's due, a secret room's agent or walk) is let go of the slot and goes on, or ends, as the handler's
-  `he_ShareLoaded*` says. A trial
+  a council's due, a secret room's agent or walk, a transport's route, a construction's payment or building) is let
+  go of the slot and goes on, or ends, as the handler's `he_ShareLoaded*` says. A trial
   waiting for its crimes' hand-over takes the answer the crimes show: held for it, or refused.
 - An election's award with copy marks is dropped in every game: the original's was one machine's.
 - The event bar's records' handlers run once to show their windows again (ls.c `ls_FixupAfterLoad`), but a shared

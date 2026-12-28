@@ -233,6 +233,10 @@ void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
 /* the port's: he_MessageBoxQuickjump as a local output, as he_Notice (he.c) */
 int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int obj, int obj2, char *jump,
                        char *text2);
+/* he_NoticeQuickjump whose box this machine's display may leave out: `shown` 0 where `pid` plays counts its event id
+   alone (he.c) */
+int he_NoticeQuickjumpShown(int shown, int pid, int from, char *text, int tflags, int news, int obj, int obj2,
+                            char *jump, char *text2);
 
 struct AIJOB *he_CreateEvent(struct AIMSG *msg);
 void he_FreeEvent(struct AIJOB *r);

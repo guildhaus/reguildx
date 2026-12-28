@@ -1776,6 +1776,131 @@ static void tp_Use(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: skipped \"%s\": no used good's event %d", line, st->args[0]);
 }
 
+/* TRANSPORT: the transport window's order (lcdom.c ai_SendTransportOrder) of the player's building's k-th cart, which
+   stands at the building and runs no transport, to the goal (of any owner); a running order of it ends first
+   (ai_TransportOrderDue), as the window ends one; from this machine */
+static void tp_Transport(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIBLD *to = tp_AnyBuilding(st->args[3], st->args[4]);
+  AIOBJ *cart = b != 0 ? tp_Cart(b, st->args[2]) : 0;
+
+  if (cart == 0 || to == 0 || to == b || ai_CartAtBuilding(b, cart) == 0 ||
+      he_FindEvent(3, 0, HE_TRANSPORT, 2, ai_PlayerId, 3, cart->objId) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no cart %d at the player's building %d.%d without a transport, or no "
+                 "other goal %d.%d",
+                 line, st->args[2], st->args[0], st->args[1], st->args[3], st->args[4]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (object %d from building %d to %d of %d, event id %d)", line, cart->objId, b->id,
+               to->id, to->owner, ai_EventId);
+  ai_TransportOrderDue(cart);
+  ai_SendTransportOrder(ai_PlayerId, cart, b, to);
+}
+
+static AIJOB *tp_Sale(const AIBLD *b) {
+  AIJOB *e;
+
+  for (e = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); e != 0; e = he_NextEvent())
+    if (e->bldId == b->id)
+      return e;
+  return 0;
+}
+
+/* SELL / WITHDRAW: the player's building's sale 0x1b at the percent of its value (50 .. 150, the sale window's
+   slider), as ai_SellBuildingWindow sends it, while it is not for sale; its withdrawal, as ai_WithdrawSaleWindow
+   sends it, while it is; from this machine */
+static void tp_SellBuilding(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIJOB *sale = b != 0 ? tp_Sale(b) : 0;
+  int value;
+
+  if (b == 0 || (st->cmd == TP_SELL) != (sale == 0) ||
+      (st->cmd == TP_SELL && (st->args[2] < 50 || st->args[2] > 150))) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of the player %s", line, st->args[0], st->args[1],
+                 st->cmd == TP_SELL ? "not for sale, or no percent 50 .. 150" : "for sale");
+    return;
+  }
+  if (st->cmd == TP_WITHDRAW) {
+    netsum_Trace("testplayer: \"%s\" (building %d, event %d)", line, b->id, sale->id);
+    lc_WithdrawSale(b, sale);
+    return;
+  }
+  value = gm_ConvertMoney(gm_EquipmentValue(b, b->level), ai_OwnPlayer);
+  netsum_Trace("testplayer: \"%s\" (building %d, value %d, event id %d)", line, b->id, value, ai_EventId);
+  lc_SellBuilding(b, value * st->args[2] / 100);
+}
+
+/* RESEARCH: the tech tree's research (lc.c lc_BuyTech, as ai_TechTreeWindow buys it, confirmed) of the k-th goods
+   of type 6, a room, of the type of the building (of any owner: few types have such a room, a robber baron's fortress
+   one, and no player's start), which has a master, that the building lacks and has not on order, paid in goods by
+   its owner: the research event 0xc to the master; from this machine */
+static void tp_Research(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIBTYPE *bt;
+  AIJOB *o;
+  int k = st->args[2], good = 0, price, g, i;
+
+  for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BTypesPtr[b->type].nslots; i++) {
+    bt = &ai_BTypesPtr[b->type];
+    g = bt->objs[i] & 0x7fff;
+    if (g == 0 || ai_Goods[g].type != 6 || gm_Query(b->objList, 1, 0, g) != 0)
+      continue;
+    for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, b->id); o != 0 && o->researchGood != g; o = he_NextEvent())
+      ;
+    if (o == 0 && k-- == 0)
+      good = g;
+  }
+  if (good == 0 || ai_ScriptQuery(0x2b, b, 0, good) == 0 || ai_Goods[good].noSale != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a master that offers research %d paid in goods "
+                 "(goods %d)",
+                 line, st->args[0], st->args[1], st->args[2], good);
+    return;
+  }
+  price = lc_TechPrice(good);
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, goods %d, price %d, event id %d)", line, b->id, b->owner, good,
+               price, ai_EventId);
+  lc_BuyTech(b, 0, good);
+}
+
+/* EXTEND: the room upgrade 0x1f (lcdom.c ai_RoomUpgradeWindow) of the k-th room (goods of type 2 or 6) of the type of
+   the player's building that it neither has nor builds, at the window's price, while its built and building rooms
+   stay below the type's extensions; from this machine */
+static void tp_Extend(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIBTYPE *bt = b != 0 ? &ai_BTypesPtr[b->type] : 0;
+  AIOBJ *obj;
+  AIJOB *e;
+  int k = st->args[2], good = 0, rooms = 0, price = 0, g, i;
+
+  for (e = b != 0 ? he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id) : 0; e != 0; e = he_NextEvent())
+    rooms++;
+  for (obj = b != 0 ? gm_Query(b->objList, 1, 5) : 0; obj != 0; obj = gm_QueryNext())
+    if ((ai_Goods[obj->id].type == 2 || ai_Goods[obj->id].type == 6) && obj->id != ob_AUSSEN_RAUM)
+      rooms++;
+  for (i = 0; bt != 0 && good == 0 && i < 0x40; i++) {
+    g = bt->objs[i] & 0x7fff;
+    if (bt->objs[i] == 0xffff || (ai_Goods[g].type != 2 && ai_Goods[g].type != 6) || g == 0xfd ||
+        gm_Query(b->objList, 1, 0, g) != 0)
+      continue;
+    for (e = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id); e != 0 && e->upgradeGood != g; e = he_NextEvent())
+      ;
+    if (e == 0 && k-- == 0)
+      good = g;
+  }
+  if (good != 0)
+    price = (int)(gm_ItemPrice(good, 100) * (ai_Difficulty * 0.25 + 0.5));
+  if (good == 0 || rooms >= bt->extensions ||
+      gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer) < price) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of the player with a room %d to build (goods %d, "
+                 "%d rooms of %d), or not the money for %d",
+                 line, st->args[0], st->args[1], st->args[2], good, rooms, bt != 0 ? bt->extensions : 0, price);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, goods %d, price %d, event id %d)", line, b->id, good, price,
+               ai_EventId);
+  lc_UpgradeRoom(b, good, price);
+}
+
 /* PROTECT: the protection money 0x62 the first robbers' camp (gt_RAEUBERLAGER) no human owns demands of the
    player's building b, with one of its free people as collector, the message ai.c ai_CalcMeisterRaeuber sends; the
    victim's question 0x63 follows from the collector's arrival */
@@ -2339,6 +2464,19 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_USE:
     tp_Use(st, line);
+    return;
+  case TP_TRANSPORT:
+    tp_Transport(st, line);
+    return;
+  case TP_SELL:
+  case TP_WITHDRAW:
+    tp_SellBuilding(st, line);
+    return;
+  case TP_RESEARCH:
+    tp_Research(st, line);
+    return;
+  case TP_EXTEND:
+    tp_Extend(st, line);
     return;
   case TP_OFFER:
     tp_Offer(st, line);

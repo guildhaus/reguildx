@@ -864,7 +864,9 @@ int gm_LevelPayout(int v, int kind);
    skill 0x11 (gm_BuildingSkill, * 0.01 + 1), kept as speed; the cart is marked 0x40 (sent with opts bit 1) and bound
    to the event, the event's AIJOB.from is the cart. An escorted cart gets the escort kind by its goods' value
    (gm_StallGoodsList: value / 16000 + random 0 .. 1, at most 2), and the escort is paid (gm_LevelPayout, sent with
-   opts bit 1) */
+   opts bit 1).
+   The port's: a shared kind, its alloc in the events' region on every machine: its draw from the events' stream, the
+   cart's mark and the escort's pay in place */
 void he_AllocTransport(AIJOB *e) {
   AIJOB *t = e;
   AIOBJ *o;
@@ -962,14 +964,13 @@ void he_AllocTransport(AIJOB *e) {
       t->transportSpeed = ch->walkSpeed;
     }
     o->flags13 |= 0x40;
-    if (he_IsActive(e))
-      cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x40, 0);
+    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x40, 0);
     o->cart.job24 = e;
     e->from = o->objId;
     if ((o->cart.flags20 & 1) != 0) {
       gm_StallGoodsList(o, &goods);
       if (goods.value > 0) {
-        t->transportEscorts = goods.value / 16000 + simrng_Random(2); /* the port's: simrng.h */
+        t->transportEscorts = goods.value / 16000 + util_Random(2);
       } else
         t->transportEscorts = 0;
       t->transportEscorts = t->transportEscorts > 2 ? 2 : t->transportEscorts;
@@ -978,9 +979,7 @@ void he_AllocTransport(AIJOB *e) {
                 t->transportEscorts);
         o->cart.escort = (char)t->transportEscorts;
         pay = gm_LevelPayout(goods.value, o->cart.escort);
-        if (he_IsActive(e))
-          cm_SendMoveGoodsUnchecked(-1, ai_Chars[e->chr].netId, ai_OwnPlayer,
-                                    pay);
+        cm_SendMoveGoodsUnchecked(-1, ai_Chars[e->chr].netId, ai_OwnPlayer, pay);
       } else
         o->cart.escort = 0;
     }
@@ -1047,6 +1046,23 @@ struct D3OBJECT *he_SharedTransporter(struct D3OBJECT *obj) {
     return 0;
   return list.obj[simrng_Random((unsigned short)list.n)];
 }
+
+/* the port's: a transport's cart route sent in place (a shared kind's run), its slot's answer final at once and kept
+   as AIJOB.transportRoute: HE_ROUTE_REFUSED, else -1. The original kept the slot, which is each machine's number */
+#define HE_ROUTE_REFUSED -2
+static int he_SendTransportRoute(int from, int to, int cart) {
+  return cm_GetSlotState(cm_SendCartRoute(from, to, cart)) == CM_SLOT_REFUSED ? HE_ROUTE_REFUSED : -1;
+}
+
+/* the port's: whether a transport's arrival news shows, as the original's active copy read its own display: not
+   while this machine's transport window shows the goal (or for a type 10 goal, one of its market stalls in the
+   panel). Read where the news' player plays (he_NoticeQuickjumpShown) */
+static int he_ArrivalShown(AIBLD *to) {
+  return sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
+         (ai_PlayerBuilding != to && (gm_IsType10(to) == 0 || sv_PanelShown == 0 ||
+                          ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) &&
+                           sv_PanelShown->id != ob_MARKTSTAND_OKKULT)));
+}
 /* 0x5552c0, sets the cart's walk speed (its CHARACTER.walkSpeed) from the transport's speed: * 0.7 in heavy snow,
    else * 0.8 in heavy rain; a cart slowed by its breakdown (transportWeatherStage 2) * 0.8 once more.
    The port's: the weather by sv_SnowLevel / sv_RainLevel, not the emitters' particle counts (sv.c) */
@@ -1090,7 +1106,9 @@ void he_UpdateCartSpeeds(void) {
    the transport window shows the goal (or a market stall 0x92 .. 0x97 / 0x2db of a type 10 goal), the cart is
    escorted (flags20 bit 0) or the transport is quiet, with the quick jump to the goal's main object; the event is
    posted again (cm_SendExSetHE 3). The current scene is selected again at the end.
-   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds); run in the events' region on every
+   machine: its sends and post in place, its news a notice, which the window it reads leaves out only where the
+   news' player plays (he_ArrivalShown) */
 void he_TransportFromHome(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *from, *to;
@@ -1112,7 +1130,7 @@ void he_TransportFromHome(AIJOB *e) {
   if (t->transportStarted == 0) {
     cm_SendChrStop(tr->objId);
     cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 1, "Trans");
-    t->transportRoute = cm_SendCartRoute(guards->id, from->id, tr->objId);
+    t->transportRoute = he_SendTransportRoute(guards->id, from->id, tr->objId);
     t->transportStarted = 1;
   } else {
     ch = tr->sceneObj;
@@ -1121,7 +1139,7 @@ void he_TransportFromHome(AIJOB *e) {
           d3_VecEqual(&ch->obj->pos, &t->transportLastPos, 100.0f) != 0) ||
          t->transportRounds > 6)) {
       if (gm_IsType10(to) == 0) {
-        t->transportRoute = cm_SendCartRoute(to->id, guards->id, tr->objId);
+        t->transportRoute = he_SendTransportRoute(to->id, guards->id, tr->objId);
         cm_SendCartState(tr->objId, 0);
       }
       cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
@@ -1136,22 +1154,12 @@ void he_TransportFromHome(AIJOB *e) {
         else
           txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
       }
-      if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
-          (sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           (ai_PlayerBuilding != to &&
-            (gm_IsType10(to) == 0 || sv_PanelShown == 0 ||
-             ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) &&
-              sv_PanelShown->id != ob_MARKTSTAND_OKKULT)))) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
+      if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) && (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
         o = gm_BuildingMainObject(to);
-        if (o != 0)
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                                 0x608, to->id, o->objId, 0, 0);
-        else
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                                 0x608, to->id, -1, 0, 0);
+        he_NoticeQuickjumpShown(he_ArrivalShown(to), ai_Chars[e->chr].netId, tr->objId, text, 0, 0x608, to->id,
+                                o != 0 ? o->objId : -1, 0, 0);
       }
-      e->exSlot = cm_SendExSetHE(3, e);
+      cm_SendExSetHE(3, e);
     }
   }
   d3if_SelectScene(sc, 1);
@@ -1168,13 +1176,15 @@ void he_TransportFromHome(AIJOB *e) {
    the icon 0x608; the goal types 0x1e / 0x1f / 0x20 add the quick jump "_NACHRICHTEN_HS_58" / "_57" / "_56". The
    news goes to the event's character unless the transport window shows the goal, the cart is escorted (flags20
    bit 0) or the transport is quiet; the event is posted again (cm_SendExSetHE 3) and the scene selected again.
-   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds); run in the events' region on every
+   machine: its sends and post in place, its news a notice, which the window it reads leaves out only where the
+   news' player plays */
 void he_TransportToHome(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *from, *to;
   AIBTYPE *bt;
   AIOBJ *tr;
-  int sc, icon;
+  int sc, icon, shown;
   char quick[0x104];
   char text[0x400];
 
@@ -1192,28 +1202,25 @@ void he_TransportToHome(AIJOB *e) {
       cm_SendCartState(tr->objId, 1);
     cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 0, "Trans");
     if (gm_IsType10(from) == 0)
-      t->transportRoute = cm_SendCartRoute(guards->id, from->id, tr->objId);
+      t->transportRoute = he_SendTransportRoute(guards->id, from->id, tr->objId);
     t->transportStarted = 1;
   } else if (sv_IsCartAtDoor(tr, to) != 0) {
-    t->transportRoute = cm_SendCartRoute(to->id, guards->id, tr->objId);
+    shown = sv_Frames[sv_FrameDepth].cb != ai_TransportWindow || ai_FallbackBuilding != to;
+    t->transportRoute = he_SendTransportRoute(to->id, guards->id, tr->objId);
     if (to->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_FREMDE_STADT, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_PlayerSlotsArr[to->playerSlot].name);
-      if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           ai_FallbackBuilding != to) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                               0x609, to->id, -1, 0, "_NACHRICHTEN_HS_59");
+      if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
+        he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
+                                "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_ZU_HAUSE, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_PlayerSlotsArr[from->playerSlot].name, to->owner, to);
-      if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           ai_FallbackBuilding != to) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                               0x609, to->id, -1, 0, "_NACHRICHTEN_HS_60");
+      if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
+        he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
+                                "_NACHRICHTEN_HS_60");
     } else {
       bt = &ai_BTypesPtr[to->type];
       icon = 0x609;
@@ -1235,18 +1242,12 @@ void he_TransportToHome(AIJOB *e) {
         else
           txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
       }
-      if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           ai_FallbackBuilding != to) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
-        if (quick[0] != 0)
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                                 icon, to->id, -1, 0, quick);
-        else
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                                 icon, to->id, -1, 0, 0);
+      if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
+        he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, icon, to->id, -1, 0,
+                                quick[0] != 0 ? quick : 0);
       }
     }
-    e->exSlot = cm_SendExSetHE(3, e);
+    cm_SendExSetHE(3, e);
   }
   d3if_SelectScene(sc, 1);
 }
@@ -1265,7 +1266,9 @@ void he_TransportToHome(AIJOB *e) {
    a market stall 0x92 .. 0x97 / 0x2db of a type 10 goal), the cart is escorted or the transport is quiet, `at`
    becomes the goal and the event is posted again (cm_SendExSetHE 3); arrived after 6 rounds while still far from
    its last place gives the debug text "character-action not attached but target should be reached".
-   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds); run in the events' region on every
+   machine: the dummy's pick (rand(), he_RandomTransporter) from the events' stream, its sends and post in place, its
+   news a notice, which the window it reads leaves out only where the news' player plays (he_ArrivalShown) */
 void he_TransportStadtStadt(AIJOB *ev) {
   /* clang-format off */
     AIJOB *t = ev;
@@ -1327,7 +1330,7 @@ void he_TransportStadtStadt(AIJOB *ev) {
             }
             cm_SendChrWalkTo(tr->objId, px, pz, 0);
             if (gm_IsType10(from) == 0)
-                t->transportRoute = cm_SendCartRoute(guards->id, t->transportStart, t->transportCart);
+                t->transportRoute = he_SendTransportRoute(guards->id, t->transportStart, t->transportCart);
         } else
             gm_Query(0, 2, 7, 1, t->transportCart);
         d3if_SelectScene(sc, 1);
@@ -1351,28 +1354,20 @@ void he_TransportStadtStadt(AIJOB *ev) {
             cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
             if (gm_IsType10(to) == 0) {
                 cm_SendCartState(tr->objId, 0);
-                t->transportRoute = cm_SendCartRoute(to->id, guards->id, t->transportCart);
+                t->transportRoute = he_SendTransportRoute(to->id, guards->id, t->transportCart);
             }
             if (gm_IsType10(to) != 0)
                 txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
             else
                 txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
-            if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow
-                 || (ai_PlayerBuilding != to
-                     && (gm_IsType10(to) == 0 || sv_PanelShown == 0
-                         || (ai_PlayerBuilding != to
-                             && (gm_IsType10(to) == 0
-                                 || ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) && sv_PanelShown->id != ob_MARKTSTAND_OKKULT))))))
-                && (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
+            if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
                 AIOBJ *mo = gm_BuildingMainObject(to);
 
-                if (mo != 0)
-                    he_MessageBoxQuickjump(ai_Chars[ev->chr].netId, tr->objId, text, 0, 0x608, to->id, mo->objId, 0, 0);
-                else
-                    he_MessageBoxQuickjump(ai_Chars[ev->chr].netId, tr->objId, text, 0, 0x608, to->id, -1, 0, 0);
+                he_NoticeQuickjumpShown(he_ArrivalShown(to), ai_Chars[ev->chr].netId, tr->objId, text, 0, 0x608,
+                                        to->id, mo != 0 ? mo->objId : -1, 0, 0);
             }
             t->transportAt = t->transportGoal;
-            ev->exSlot = cm_SendExSetHE(3, ev);
+            cm_SendExSetHE(3, ev);
             if (ch->actions == 0 && t->transportRounds > 6 && d3_VecEqual(&ch->obj->pos, &t->transportLastPos, 100.0f) == 0)
                 sprintf(err, "he_TransportStadtStadt(): character-action not attached but target should be reached : %s",
                         txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + to->type * 14]);
@@ -1395,16 +1390,18 @@ void he_TransportStadtStadt(AIJOB *ev) {
    "_NACHRICHTEN_HS_56" .. "_60"), the event is posted again (cm_SendExSetHE 3). Not at the door after more than
    16 rounds with the cart's character idle: it is sent to the goal again and the rounds start over. The scene
    selected at the start is selected again at the end.
-   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds); run in the events' region on every
+   machine: its sends and post in place, its news a notice, which the window it reads leaves out only where the
+   news' player plays. The cart does not walk on inside the goal: the original walked it to an unset point (0x5561dc
+   reads pos, which nothing set), found in the goal's scene, which is loaded only where it was shown, and the cart's
+   place is every machine's */
 void he_TransportHomeHome(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *from, *to;
   AIBTYPE *bt;
   AIOBJ *tr;
   CHARACTER *ch;
-  D3VECTOR4 pos;
-  int sc, u, px, pz;
-  float py;
+  int sc, u, shown;
   char quick[0x104];
   char text[0x400];
 
@@ -1419,36 +1416,30 @@ void he_TransportHomeHome(AIJOB *e) {
   if (t->transportStarted == 0) {
     cm_SendChrStop(tr->objId);
     cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 1, "Trans");
-    t->transportRoute = cm_SendCartRoute(guards->id, from->id, tr->objId);
+    t->transportRoute = he_SendTransportRoute(guards->id, from->id, tr->objId);
     t->transportStarted = 1;
   } else if (sv_IsCartAtDoor(tr, to) != 0) {
-    t->transportRoute = cm_SendCartRoute(to->id, guards->id, tr->objId);
+    shown = sv_Frames[sv_FrameDepth].cb != ai_TransportWindow || ai_FallbackBuilding != to;
+    t->transportRoute = he_SendTransportRoute(to->id, guards->id, tr->objId);
     cm_RequestChrMoveToUniverse(tr->objId, to->id, -1,
                                 "dummy_TRANSPORTER_ENTRY");
     u = init_BuildingSceneUniverse(to);
     d3if_SelectScene(u, 1);
-    if (he_RandomTransporter(0) != 0 && d3_Scenes_afa5[u].hmap != 0 &&
-        d3_GetHeightAt(d3_Scenes_afa5[u].hmap, &pos.v, &px, &pz, &py) != 0)
-      cm_SendChrWalkTo(tr->objId, px, pz, u);
     cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
     if (to->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_FREMDE_STADT, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_PlayerSlotsArr[to->playerSlot].name);
-      if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           ai_FallbackBuilding != to) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                               0x609, to->id, -1, 0, "_NACHRICHTEN_HS_59");
+      if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
+        he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
+                                "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_ZU_HAUSE, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_PlayerSlotsArr[from->playerSlot].name, to->owner, to);
-      if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           ai_FallbackBuilding != to) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                               0x609, to->id, -1, 0, "_NACHRICHTEN_HS_60");
+      if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
+        he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
+                                "_NACHRICHTEN_HS_60");
     } else {
       bt = &ai_BTypesPtr[to->type];
       if (to->type == gb_WALDSTUECK)
@@ -1466,18 +1457,12 @@ void he_TransportHomeHome(AIJOB *e) {
         txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
       else
         txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
-      if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-           ai_FallbackBuilding != to) &&
-          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
-        if (quick[0] != 0)
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                                 0x609, to->id, -1, 0, quick);
-        else
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
-                                 0x609, to->id, -1, 0, 0);
+      if ((tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
+        he_NoticeQuickjumpShown(shown, ai_Chars[e->chr].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
+                                quick[0] != 0 ? quick : 0);
       }
     }
-    e->exSlot = cm_SendExSetHE(3, e);
+    cm_SendExSetHE(3, e);
   } else if (t->transportStarted != 0 && t->transportRounds > 0x10) {
     ch = tr->sceneObj;
     if (ch != 0 && ch->actions == 0) {
@@ -1506,23 +1491,21 @@ void he_TransportHomeHome(AIJOB *e) {
     3: a quiet transport goes on to the stage 4, else to -1.
     4: the cart unloads at its point for the player slot of a kind 0x47 goal (else the own player), stage 5.
     5: at the building of the cart's route point that takes the load (ai_IsBuildingOpen) the cart hands it over
-       (rt_LoadAtPoint) and the transport ends (-1); no such point: -1; else it waits 15 minutes */
+       (rt_LoadAtPoint) and the transport ends (-1); no such point: -1; else it waits 15 minutes.
+   The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
+   and posts in place, its news notices. A route's answer is read in the run that sent it (he_SendTransportRoute). A
+   leg's arrival post keeps the record due at the next minute, where the original's post took back the round's count
+   and due time; the weather's stage is set in place, not by a post of the stage 1, which took back the arrival */
 void he_RunTransport(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *market, *from, *to, *b;
   AIOBJ *tr, *c;
   RTPOINT *p;
-  HESOLDMSG m;
   int mode;
   char pl;
   float chance;
   char text[0x400];
 
-  if (he_IsActive(e) && e->exSlot != -1) {
-    if (cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-      return;
-    e->exSlot = -1;
-  }
   guards = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
   market = gm_BuildQuery(1, 0, gb_TRANSPORT_UMLAND);
   from = gm_BuildQuery(1, 1, t->transportStart);
@@ -1536,24 +1519,17 @@ void he_RunTransport(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    if (!he_IsActive(e))
-      return;
     t->transportSlotE8 = -1;
     gm_AddTime(&e->end, 0, 0, 1);
-    e->exSlot = cm_SendExSetHE(e->stage + 1, e);
+    cm_SendExSetHE(e->stage + 1, e);
     return;
   case 1: {
     AIOBJ *o;
-    AIJOB next;
 
-    if (!he_IsActive(e))
-      return;
     if (gm_CompareTime(&e->end, &ai_Time_rec) >= 0)
       return;
-    if (t->transportRoute != -1 && cm_GetSlotState(t->transportRoute) == CM_SLOT_PENDING)
-      return;
-    if (t->transportRoute != -1 && cm_GetSlotState(t->transportRoute) == CM_SLOT_REFUSED) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+    if (t->transportRoute == HE_ROUTE_REFUSED) {
+      cm_SendExSetHE(-1, e);
       break;
     }
     t->transportRoute = -1;
@@ -1571,14 +1547,15 @@ void he_RunTransport(AIJOB *e) {
     t->transportRounds++;
     e->clock60 = ai_Time_rec;
     e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 5, 0);
+    if (e->stage == 1)
+      gm_AddTime(&e->end, 0, 5, 0);
     if (t->transportRounds == 5) {
       gm_FindById(0, &o, 0, t->transportCart);
       if (util_Random(0x1e) > o->fill) {
         txt_Format(text, TXT_NEV_TRANSPORT_ZERSTOERT, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-        he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, 0);
+        he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, 0);
         cm_SendFreeObject(o->objId);
-        e->exSlot = cm_SendExSetHE(-1, e);
+        cm_SendExSetHE(-1, e);
         return;
       }
     }
@@ -1593,62 +1570,45 @@ void he_RunTransport(AIJOB *e) {
       chance -= 15.0f;
     else if (sv_RainLevel() > HE_HEAVY_RAIN)
       chance -= 10.0f;
-    /* the port's: the stage goes to every copy by the post, at one message point, and not in place first: the
-       cart's speed reads it on every machine (he_UpdateCartSpeeds) */
-    next = *e;
-    next.transportWeatherStage = 1;
+    t->transportWeatherStage = 1;
     if (util_Random(0x69) > o->fill * (float)(chance * 0.01)) {
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
           (o->cart.flags20 & 1) == 0) {
         txt_Format(text, TXT_NEV_TRANSPORT_PANNE);
-        he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x608, 0);
+        he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x608, 0);
       }
       gm_ChangeObjektZustand(o->objId, -10);
-      next.transportWeatherStage = 2;
+      t->transportWeatherStage = 2;
     }
-    e->exSlot = cm_SendExSetHE(e->stage, &next);
     return;
   }
   case 2:
     if (!e->opts & 2) /* the original's test: `!` before `&`, never true */
       return;
-    if (t->transportRoute != -1 && cm_GetSlotState(t->transportRoute) == CM_SLOT_PENDING)
-      return;
-    t->transportRoute = -1;
-    gm_BuildQuery(1, 1, t->transportGoal);
-    m.due = ai_Time_rec;
-    gm_AddTime(&m.due, 0, 0, 1);
     b = gm_BuildQuery(1, 1, t->transportGoal);
-    m.sold.bld = b->id;
-    cm_SendExSysMessage(CMSYS_BUILDING_SCENE, &m);
+    cm_ShowBuildingScene(b->id, -1);
     if (ai_PlayerBuilding == b || ai_FallbackBuilding == b)
       sb_PlaySample(snd_TransportBank, "Karrenrumpeln_r", 1, 0x3f, 0x7f, 0, 0);
-    e->exSlot = cm_SendExSetHE(3, e);
+    cm_SendExSetHE(3, e);
     return;
   case 3:
-    if (!he_IsActive(e))
-      return;
     if (t->transportQuiet != 0)
-      e->exSlot = cm_SendExSetHE(4, e);
+      cm_SendExSetHE(4, e);
     else
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
     return;
   case 4:
-    if (!he_IsActive(e))
-      return;
     pl = ai_OwnPlayer;
     b = gm_BuildQuery(1, 1, t->transportGoal);
     if (b->type == gb_KONTOR)
       pl = (char)b->playerSlot;
     rt_UnloadAtPoint(tr, pl);
-    e->exSlot = cm_SendExSetHE(5, e);
+    cm_SendExSetHE(5, e);
     return;
   case 5:
-    if (!he_IsActive(e))
-      return;
     p = rt_PointAt(tr->cart.route, tr->cart.routeIdx);
     if (p == 0 || (b = gm_FindBuildingById(p->buildingId)) == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     }
     if (ai_IsBuildingOpen(b, 0, 0) != 0) {
@@ -1656,7 +1616,7 @@ void he_RunTransport(AIJOB *e) {
       if (b->type == gb_KONTOR)
         pl = (char)b->playerSlot;
       rt_LoadAtPoint(tr, pl);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     }
     e->end = ai_Time_rec;
@@ -1665,15 +1625,15 @@ void he_RunTransport(AIJOB *e) {
   case -2:
     he_SetEventChar(e, ai_PlayerChar->id);
     if (t->transportAt == guards->id)
-      e->exSlot = cm_SendExSetHE(1, e);
+      cm_SendExSetHE(1, e);
     else if (t->transportAt == to->id)
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
     else if (t->transportAt == from->id)
-      e->exSlot = cm_SendExSetHE(1, e);
+      cm_SendExSetHE(1, e);
     return;
   case -1:
     c = gm_Query(0, 2, 7, 1, t->transportCart);
-    if (he_IsActive(e) && c != 0) {
+    if (c != 0) {
       if (util_Random(100) > 75)
         gm_ChangeObjektZustand(c->objId, -2);
       if (t->transportSlotE8 != -1)
@@ -3455,10 +3415,10 @@ void he_RunBrawl(AIJOB *e) {
    a building with a master, not of the type 0x27, every other player gets the news 0x17f4 ("_NACHRICHTEN_HS_43",
    the master, the building and the loot); a building of the kind 5 whose master is no player hands its object
    list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's (docs/simulation.md,
-   seam B): the event is on every machine (message flags 2) and this handler runs on each, so each sets the mark and
-   moves the money itself (sim_MoveBuildingMoney, the message's move) at the event's arrival, where every machine sent
-   them and they took effect when they came back: a later copy of the move could take the list's money again once it
-   was refilled, a later copy of the mark set it again after a sale had cleared it */
+   seam B): a shared kind, its alloc in the events' region on every machine, which sets the mark and moves the money
+   itself (sim_MoveBuildingMoney, the message's move), where every machine sent them and they took effect when they
+   came back: a later copy of the move could take the list's money again once it was refilled, a later copy of the
+   mark set it again after a sale had cleared it. Its draw from the events' stream, its news notices */
 void he_AllocTheft(AIJOB *e) {
   AIJOB *t = e;
   AICHAR *master = 0;
@@ -3468,7 +3428,7 @@ void he_AllocTheft(AIJOB *e) {
   char text[0x800];
 
   e->end = ai_Time_rec;
-  gm_AddTime(&e->end, simrng_Random(3) + 4, 0, 0); /* the port's: simrng.h */
+  gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
   b = gm_BuildQuery(1, 1, t->theftBld);
   if (b == 0) {
     he_FreeEvent(e);
@@ -3483,14 +3443,13 @@ void he_AllocTheft(AIJOB *e) {
   t->theftRounds = 0;
   if (b->masterId != 0xffff) {
     master = &ai_Chars[b->masterId];
-    if (master != 0 && he_IsActive(e) && b->type != gb_RAUBRITTERFESTE) {
+    if (master != 0 && b->type != gb_RAUBRITTERFESTE) {
       for (i = 0; i < 768; i++) {
         if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
             ai_Chars[i].netId != master->netId) {
           txt_Format(text, TXT_MN_GEBAEUDE_EVENT_ZU_VERKAUFEN, master->id, b,
                      t->theftLoot);
-          he_MessageBoxQuickjump(ai_Chars[i].netId, -1, text, 0, 0x5ec, b->id,
-                                 -1, "", "_NACHRICHTEN_HS_43");
+          he_NoticeQuickjump(ai_Chars[i].netId, -1, text, 0, 0x5ec, b->id, -1, "", "_NACHRICHTEN_HS_43");
         }
       }
     }
@@ -3507,8 +3466,9 @@ void he_AllocTheft(AIJOB *e) {
    theft message 0x6e (the building, the loot) goes to the event's character, the event is posted
    (cm_SendExSetHE -1) and the building's field 0x5a mark taken back; every round counts up and is due again in 4 +
    random 3 hours. Stages -2 / -1 take the mark back (when the building still exists) and free the event. The port's:
-   every copy reaches the end stage by the same post, so each takes the mark back in place where each sent it
-   (docs/simulation.md, seam B) */
+   a shared kind, run in the events' region on every machine, which takes the mark back in place where each sent it
+   (docs/simulation.md, seam B): its draws from the events' stream, its sends and posts in place, the buyer's event
+   0x6e made in place. The end's post leaves the due time as it was, as the original's post took back the round's */
 void he_RunTheft(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *b;
@@ -3517,11 +3477,6 @@ void he_RunTheft(AIJOB *e) {
   int r;
   AIMSG msg;
 
-  if (he_IsActive(e) && e->exSlot != -1) {
-    if (cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-      return;
-    e->exSlot = -1;
-  }
   switch (e->stage) {
   case 0:
     if (t->theftRounds >= 2) {
@@ -3535,8 +3490,7 @@ void he_RunTheft(AIJOB *e) {
         he_FreeEvent(e);
         return;
       }
-      if (he_IsActive(e) &&
-          (b->type != gb_RAUBRITTERFESTE ||
+      if ((b->type != gb_RAUBRITTERFESTE ||
            (b->owner != 0xffff &&
             AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)))) {
         value = (float)gm_EquipmentValue(b, b->level) + 256.0f;
@@ -3552,14 +3506,15 @@ void he_RunTheft(AIJOB *e) {
           msg.arg[2] = t->theftBld;
           msg.arg[4] = t->theftLoot;
           cm_SendLongMessage(&msg);
-          e->exSlot = cm_SendExSetHE(-1, e);
+          cm_SendExSetHE(-1, e);
           cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
+          return;
         }
       }
     }
     t->theftRounds++;
     e->end = ai_Time_rec;
-    gm_AddTime(&e->end, simrng_Random(3) + 4, 0, 0); /* the port's: simrng.h */
+    gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
     return;
   case -2:
   case -1:
@@ -3766,7 +3721,8 @@ void he_RunUpgrade(AIJOB *e) {
 }
 /* 0x55ba00, the allocation handler of the event type 0x1f: both clocks now, then the due clock 1 second later (5 hours with
    gm_AllowAll); the building +0xac (none: the record is freed) is copied to +0x10 and gets the field 0x5a / 2 / 0x80
-   while the 0x80 bit of its byte +0x5a is clear */
+   while the 0x80 bit of its byte +0x5a is clear. The port's: a shared kind, its alloc in the events' region on every
+   machine, the mark in place */
 
 void he_AllocRoomUpgrade(AIJOB *e) {
   AIBLD *b;
@@ -3791,7 +3747,9 @@ void he_AllocRoomUpgrade(AIJOB *e) {
    (cm_SendExSellObject) and its mark 0x80 is cleared; stage 1: the event character gets the news 0x1c2b about the
    good's object in the building ("_NACHRICHTEN_HS_53"; 0x60b when the building is no kind 6 and its master is a
    kind 1 character with AI_WORK_ORDER_ACTIVE, else 0x606), a home type sends the sys message 4 (HESOLDMSG: the
-   building, its object of key 4 = 2), and the event is freed. Stages -2 / -1 clear the mark and free the event */
+   building, its object of key 4 = 2), and the event is freed. Stages -2 / -1 clear the mark and free the event.
+   The port's: a shared kind, run in the events' region on every machine: its sends in place, its news a notice, the
+   building's scene shown anew in place (cm_ShowBuildingScene), where the system message has no place */
 
 void he_RunRoomUpgrade(AIJOB *e) {
   AIJOB *g = e;
@@ -3801,7 +3759,6 @@ void he_RunRoomUpgrade(AIJOB *e) {
   AIBTYPE *bt;
   int news;
   char text[0x400];
-  HESOLDMSG msg;
 
   news = 0x606;
   switch (e->stage) {
@@ -3826,17 +3783,12 @@ void he_RunRoomUpgrade(AIJOB *e) {
           if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
             news = 0x60b;
         }
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId,
-                               text, 0, news, b->id, o->objId, 0,
-                               "_NACHRICHTEN_HS_53");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, news, b->id, o->objId, 0,
+                           "_NACHRICHTEN_HS_53");
       }
       if (gm_IsHomeType(b)) {
         q = gm_Query(b->objList, 1, 4, 2);
-        msg.due = ai_Time_rec;
-        gm_AddTime(&msg.due, 0, 0, 1);
-        msg.sold.bld = b->id;
-        msg.sold.objId = q->objId;
-        cm_SendExSysMessage(CMSYS_BUILDING_SCENE, &msg);
+        cm_ShowBuildingScene(b->id, q->objId);
       }
     }
     he_FreeEvent(e);
@@ -3851,7 +3803,8 @@ void he_RunRoomUpgrade(AIJOB *e) {
   }
 }
 /* 0x55bd20, the allocation handler of the demolition event 0x20 (he_RunDemolish): the building (AIJOB.bldId, when
-   found) gets the message 0x5a / 2 / 0x400, the due clock is now */
+   found) gets the message 0x5a / 2 / 0x400, the due clock is now. The port's: a shared kind, its alloc in the events'
+   region on every machine, the mark in place */
 
 void he_AllocDemolish(AIJOB *e) {
   AIBLD *b;
@@ -3866,7 +3819,8 @@ void he_AllocDemolish(AIJOB *e) {
    when it has a model and sent home (gm_CharacterHome: to its home object, else into the building), the due
    clock is set 5 minutes from now. Stage 1: unless the building is of the kind 0xf, every other player (kind 6 / 7,
    not the owner) gets the news 0x1c52 (0x5ed, "_NACHRICHTEN_HS_67") and the building is destroyed
-   (cm_SendBuildingDestroyed); the event is freed. Stages -2 / -1 free the event */
+   (cm_SendBuildingDestroyed); the event is freed. Stages -2 / -1 free the event.
+   The port's: a shared kind, run in the events' region on every machine: its sends in place, its news notices */
 
 void he_RunDemolish(AIJOB *e) {
   AIBLD *b;
@@ -3904,7 +3858,7 @@ void he_RunDemolish(AIJOB *e) {
         c = &ai_Chars[i];
         if (AICHAR_IS_HUMAN(c->kind) && c->id != b->owner) {
           txt_Format(text, TXT_NEV_GEBAEUDE_ZERSTOERT, b->owner, b);
-          he_ShowNews(c->netId, -1, text, 0, 0x5ed, "_NACHRICHTEN_HS_67");
+          he_Notice(c->netId, -1, text, 0, 0x5ed, "_NACHRICHTEN_HS_67");
         }
       }
       cm_SendBuildingDestroyed(b->id);
@@ -7764,12 +7718,15 @@ void he_RunHealing(AIJOB *ev) {
 /* 0x565850, the allocation handler of the new-worker event 0x6e (AIJOB.newWorker*): no building bld: the record is freed;
    a building of type kind 2 creates a character (cm_SendCreateCharacter kind 2, 0x16 + random(5), the title of
    group random(12) + 1 rank 1), the others ask for a worker of the type's last job (the last nonzero of jobs[],
-   cm_SendHire with the type's rank title2); slot is the message's send slot; the due clock is now */
+   cm_SendHire with the type's rank title2); slot is the message's send slot; the due clock is now.
+   The port's: a shared kind, its alloc in the events' region on every machine: its draws from the events' stream, the
+   hire or creation in place, whose worker it keeps by his netId (newWorkerChar), where the original kept the slot */
 void he_AllocInitBusiness(AIJOB *ev) {
   AIJOB *w = ev;
   AIBLD *b;
   AIBTYPE *t;
-  int i, title;
+  AICHAR *c;
+  int i, title, slot;
   int job = 0;
 
   b = gm_FindBuildingById(w->newWorkerBld);
@@ -7785,15 +7742,23 @@ void he_AllocInitBusiness(AIJOB *ev) {
         break;
       }
     }
-    w->newWorkerSlot = cm_SendHire(b, AICHAR_FOREMAN, t->title2, job);
+    slot = cm_SendHire(b, AICHAR_FOREMAN, t->title2, job);
   } else {
     title = gm_TitleNumber(util_Random(12) + 1, GM_TITLE_FIRST_RANK);
-    w->newWorkerSlot = cm_SendCreateCharacter(AICHAR_MASTER, -1, -1, util_Random(5) + 0x16,
-                                              -1, title, 0, 2);
+    slot = cm_SendCreateCharacter(AICHAR_MASTER, -1, -1, util_Random(5) + 0x16, -1, title, 0, 2);
   }
+  c = (AICHAR *)cm_GetSlotValue(slot);
+  w->newWorkerSlot = -1;
+  w->newWorkerChar = c != 0 ? c->netId : -1;
   ev->end = ai_Time_rec;
 }
-/* 0x565940, the run handler of the new-worker event 0x6e: when the hire message's slot (0xac) is done, its value (the new worker) and the building (0xb4) are taken; the building's master (0x25, a character index) gets the ownership message 0x38 and the worker the reward (0x4c47e0 with gm_PlayerFactor (0xbb8, ai_OwnPlayer)); with a share (0xbc) the master (kinds 6 / 7 get the news 0x17e6) also gets it and the worker is sent to its place ("InitBetrieb"); the record is always freed, stages -1 / -2 free it */
+/* 0x565940, the run handler of the new-worker event 0x6e: when the hire message's slot (0xac) is done, its value (the
+   new worker) and the building (0xb4) are taken; the building's master (0x25, a character index) gets the ownership
+   message 0x38 and the worker the reward (0x4c47e0 with gm_PlayerFactor (0xbb8, ai_OwnPlayer)); with a share (0xbc)
+   the master (kinds 6 / 7 get the news 0x17e6) also gets it and the worker is sent to its place ("InitBetrieb"); the
+   record is always freed, stages -1 / -2 free it.
+   The port's: a shared kind, run in the events' region on every machine: the worker its alloc kept, its sends in
+   place, its news a notice */
 
 void he_RunInitBusiness(AIJOB *ev) {
   AIJOB *w = ev;
@@ -7808,11 +7773,12 @@ void he_RunInitBusiness(AIJOB *ev) {
   if (st >= 0) {
     if (st != 0)
       return;
-    if (cm_GetSlotState(w->newWorkerSlot) == CM_SLOT_PENDING)
-      return;
-    r = (AICHAR *)cm_GetSlotValue(w->newWorkerSlot);
+    r = gm_FindChar(w->newWorkerChar);
     o = gm_FindBuildingById(w->newWorkerBld);
     if (r != 0 && o != 0) {
+      /* the port's: the master before the ownership, which now applies in place; the original read him after its
+         message (0x565a22), so a building without a master read past ai_Chars and paid the share there */
+      own = o->masterId != 0xffff ? &ai_Chars[o->masterId] : 0;
       if (o->masterId != 0xffff)
         cm_SendOwnership(o->id, ai_Chars[o->masterId].netId, r->netId);
       else
@@ -7820,13 +7786,11 @@ void he_RunInitBusiness(AIJOB *ev) {
       cm_SendMoveGoods(r->netId, -1, ai_OwnPlayer,
                        gm_PlayerFactor(0xbb8, ai_OwnPlayer));
       if (w->newWorkerShare != 0) {
-        own = &ai_Chars[o->masterId];
         if (own != 0) {
           if (AICHAR_IS_HUMAN(own->kind)) {
             txt_Format(text, TXT_MN_GEBAEUDE_EVENT_VERKAUFT, o, r->id,
                        w->newWorkerShare);
-            he_MessageBoxQuickjump(own->netId, -1, text, 0, 0x5ec, o->id, -1, 0,
-                                   "_NACHRICHTEN_HS_30");
+            he_NoticeQuickjump(own->netId, -1, text, 0, 0x5ec, o->id, -1, 0, "_NACHRICHTEN_HS_30");
           }
           cm_SendMoveGoods(own->netId, -1, ai_OwnPlayer, w->newWorkerShare);
         }

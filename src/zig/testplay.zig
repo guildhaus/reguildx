@@ -301,6 +301,21 @@
 //!                                  0x77, 130 the skill malus 0x82 of a day on him, 163 the petty loss 0xa3 of him,
 //!                                  164 the event good 0xa4 of the player
 //!
+//! A building's transports, sale, research and rooms go out as their windows send them, from the issuing machine:
+//!
+//!   TRANSPORT <type>.<n> <k> <type>.<n>  the transport 0xf of the k-th cart of the player's building, standing there
+//!                                  without a transport, to the second building (of any owner), as the transport
+//!                                  window orders it (lcdom.c ai_SendTransportOrder)
+//!   SELL <type>.<n> <percent>      the sale 0x1b of the player's building at 50 .. 150 percent of its value, as the
+//!                                  sale window offers it: from its third round a buyer may come (the event 0x6e)
+//!   WITHDRAW <type>.<n>            the withdrawal of the player's building's sale, as its window withdraws it
+//!   RESEARCH <type>.<n> <k>        the tech tree's research 0xc of the k-th room (goods of type 6) the building (of
+//!                                  any owner: a robber baron's fortress has one) lacks, paid in goods by its owner,
+//!                                  which its master orders
+//!   EXTEND <type>.<n> <k>          the room upgrade 0x1f of the k-th room (goods of type 2 or 6) the player's building
+//!                                  lacks, as the room window buys it, while its rooms stay below its type's
+//!                                  extensions: five hours later it is built
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -461,6 +476,11 @@ pub const commands = [_]Command{
     .{ .name = "SECRETROOM", .sig = "vv", .player = false },
     .{ .name = "USE", .sig = "vv", .player = false },
     .{ .name = "PEACE", .sig = "" },
+    .{ .name = "TRANSPORT", .sig = "bva", .player = false },
+    .{ .name = "SELL", .sig = "bv", .player = false },
+    .{ .name = "WITHDRAW", .sig = "b", .player = false },
+    .{ .name = "RESEARCH", .sig = "av", .player = false },
+    .{ .name = "EXTEND", .sig = "bv", .player = false },
 };
 
 pub const max_steps = 256;

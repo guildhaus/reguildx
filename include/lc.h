@@ -648,6 +648,11 @@ int lc_BuyStoreCapacity(struct AIBLD *bld, struct AIOBJ *store);
 #define LC_CART_KINDS 3
 int lc_CartPrice(int kind);
 void lc_BuyCart(struct AIBLD *bld, int kind);
+/* the building windows' sends (lcdom.c): the sale of bld for the price (ai_SellBuildingWindow), its withdrawal
+   (ai_WithdrawSaleWindow) and the room upgrade of the goods good paid at the price (ai_RoomUpgradeWindow) */
+void lc_SellBuilding(struct AIBLD *bld, int price);
+void lc_WithdrawSale(struct AIBLD *bld, struct AIJOB *sale);
+void lc_UpgradeRoom(struct AIBLD *bld, int good, int price);
 /* ai_RenovationWindow's buttons: a quarter, half or all of the points bld lacks; the part's cost and points, and the
    renovation the player pays from his own money */
 #define LC_RENOVATE_QUARTER 0
@@ -759,6 +764,10 @@ int ai_BuildingHasItem(
 int ai_CartAtBuilding(
     struct AIBLD *bld,
     struct AIOBJ *cart); /* 0x5ae8e0, whether the cart is at its building */
+/* the transport window's (lcdom.c): a running transport of the cart due now, and the order of the cart from one
+   building to another for the character who, its escort's fee */
+void ai_TransportOrderDue(struct AIOBJ *cart);
+int ai_SendTransportOrder(unsigned int who, struct AIOBJ *cart, struct AIBLD *from, struct AIBLD *to);
 unsigned short ai_DomizilGoodInRange(
     int from,
     int to); /* 0x5a9f10, a Domizil entry whose rank lies in from .. to */
