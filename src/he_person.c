@@ -705,8 +705,8 @@ void he_RunTrial(AIJOB *e) {
 /* 0x543020, the alloc handler of the quarrel event 0x2e between the figures partner1 (+0xac) and partner2 (+0xb0):
    re-posts the event in 0x30 units, takes 0x14 relation points of partner2 towards partner1, tells partner1 (news
    0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.bld2) id of
-   partner2, else of partner1. @original a gone partner posts the end and reads on through the null pointer
-   (0x54306c, 0x5430db). Kept.
+   partner2, else of partner1. A gone partner ends it at once: fixes the original's bug, which posted the end and
+   read on through the null pointer (0x54306c, 0x5430db).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its posts and sends in place, its news a notice */
 
@@ -722,6 +722,7 @@ void he_AllocThreat(AIJOB *e) {
   if (a == 0 || b == 0) {
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
+    return;
   }
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0x30, 0, 0);
@@ -2107,8 +2108,8 @@ void he_RunRaid(AIJOB *e) {
    minutes. With +0xb4 set (id3) it runs a day and a player b hears the news 0x1e18 (code -4); else it runs four
    days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), a's
    relation to b gets 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
-   random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag and
-   cm_SendMoneyDelta(a, code).
+   random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag (the
+   record's blackmailMarks) and cm_SendMoneyDelta(a, code).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place, its news notices; a human a counts the
    mission event, where the active copy counted its own player */
@@ -2167,14 +2168,30 @@ void he_AllocBlackmail(AIJOB *e) {
   }
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILER, 0);
   cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILED, 0);
+  e->blackmailMarks = 1;
   cm_SendMoneyDelta(a->netId, code);
 }
+/* the partners of the blackmail e lose their marks (flags1c8 0x100 / 0x200), if e set them and has not cleared them
+   yet. Fixes the original's bug: its end (0x5470fa) cleared them even when e was refused because a partner was
+   marked already, which took the marks of the blackmail still running */
+static void he_ClearBlackmailMarks(AIJOB *e) {
+  AICHAR *a, *b;
+
+  if (e->blackmailMarks == 0)
+    return;
+  e->blackmailMarks = 0;
+  a = gm_FindChar(e->partner1);
+  if (a != 0)
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
+  b = gm_FindChar(e->partner2);
+  if (b != 0)
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
+}
 /* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocBlackmail): at stage 2
-   (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200); with both found the outcome id3 tells:
-   1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else a's relation to b drops by 0x68 and b hears
-   0x1d5d, a player a's news 0x1d5c goes to b as well; the event ends in two minutes. Stage -1 / -2 (left) clears
-   the flags (when started) and frees the event.
-   @original a human a's news 0x1d5c goes to b (0x54708e), a never hears it. Kept.
+   (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200, he_ClearBlackmailMarks); with both
+   found the outcome id3 tells: 1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else a's relation to b
+   drops by 0x68 and b hears 0x1d5d, a player a hears 0x1d5c; the event ends in two minutes. Stage -1 / -2 (left)
+   clears the flags (those the record still holds) and frees the event.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, its news
    notices */
 void he_RunBlackmail(AIJOB *e) {
@@ -2183,12 +2200,9 @@ void he_RunBlackmail(AIJOB *e) {
 
   switch (e->stage) {
   case 2:
+    he_ClearBlackmailMarks(e);
     a = gm_FindChar(e->partner1);
-    if (a != 0)
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
     b = gm_FindChar(e->partner2);
-    if (b != 0)
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
     if (a != 0 && b != 0) {
       if (e->id3 == 1) {
         if (AICHAR_IS_HUMAN(b->kind)) {
@@ -2207,10 +2221,11 @@ void he_RunBlackmail(AIJOB *e) {
                      a->id);
           he_Notice(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
         }
+        /* fixes the original's bug: the news went to b (0x54708e), so a never heard it */
         if (AICHAR_IS_HUMAN(a->kind)) {
           txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_TAETER_ERPRESSUNG_BEENDET,
                      b->id);
-          he_Notice(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
+          he_Notice(a->netId, a->netId, text, 0, 0x5fb, (char *)0);
         }
       }
     }
@@ -2220,12 +2235,7 @@ void he_RunBlackmail(AIJOB *e) {
     return;
   case -1:
   case -2:
-    a = gm_FindChar(e->partner1);
-    if (a != 0)
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
-    b = gm_FindChar(e->partner2);
-    if (b != 0)
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
+    he_ClearBlackmailMarks(e);
     he_FreeEvent(e);
     return;
   }

@@ -256,7 +256,8 @@
 //!   PAMPHLET <k>                   the pamphlet 0x35 about the k-th other player character: for a day it changes
 //!                                  his relations with the town's people
 //!   BLACKMAIL <k> <variant>        the blackmail 0x45 of the k-th other player character: 0 the blackmail order's
-//!                                  (four days), 1 / 2 the council's / the church's refused interrogation's (a day)
+//!                                  (four days; skipped while the player blackmails), 1 / 2 the council's / the
+//!                                  church's refused interrogation's (a day)
 //!   INTIMIDATE <k>                 the intimidation 0x4b of the k-th other player character, for 2 action points
 //!   LOVER <k>                      the mistress window's lover 0x6f, the k-th (from 0, in the character table's
 //!                                  order) living townsperson of the other sex whom nobody keeps: the player pays

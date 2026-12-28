@@ -1203,8 +1203,8 @@ static void tp_Pamphlet(const TPSTEP *st, const char *line) {
 }
 
 /* BLACKMAIL: the blackmail 0x45 of the k-th other player character: variant 0 the blackmail order's once its roll
-   passed (lcamt.c), 1 / 2 the refused interrogation's of the council or the church (trialwin.c
-   ai_SendInterrogationRefusal) */
+   passed (lcamt.c), which is not offered while the player blackmails (ord.c ord_BlackmailBuildingOrder), 1 / 2 the
+   refused interrogation's of the council or the church (trialwin.c ai_SendInterrogationRefusal) */
 static void tp_Blackmail(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *c = tp_Other(st->args[0], line);
@@ -1214,6 +1214,10 @@ static void tp_Blackmail(const TPSTEP *st, const char *line) {
     return;
   if (st->args[1] < 0 || st->args[1] > 2) {
     netsum_Trace("testplayer: skipped \"%s\": no variant %d", line, st->args[1]);
+    return;
+  }
+  if (st->args[1] == 0 && (me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player blackmails already", line);
     return;
   }
   memset(&msg, 0, sizeof(msg));

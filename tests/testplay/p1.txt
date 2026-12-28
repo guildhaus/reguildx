@@ -66,11 +66,11 @@
 # character, a human) and a computer (the second): threat letters, which end two days later, after the run; 9 is no
 # other player. A denunciation of the computer to player 0, who believes it (p0.txt), and one of player 0 to the
 # computer, who decides by a draw; the culprit is not the judge. A pamphlet about player 0 for a day. A blackmail of the
-# computer for four days, then the church's of player 0, refused, as the player blackmails already: its end takes the
-# player's mark (the original's, kept), while player 0's of the player (p0.txt) runs its day. An intimidation of player
-# 0, two affairs with the town's first two free people of the other sex, and the first one ended at noon, the second
-# paying daily. In the year 2 player 0 insults the player (p0.txt), whose duel challenge the player takes up: the duel
-# would be the next morning, after the run.
+# computer for four days, then the church's of player 0, refused, as the player blackmails already: its end leaves the
+# player's mark, so no blackmail order is offered after it; player 0's of the player (p0.txt) runs its day. An
+# intimidation of player 0, two affairs with the town's first two free people of the other sex, and the first one
+# ended at noon, the second paying daily. In the year 2 player 0 insults the player (p0.txt), whose duel challenge
+# the player takes up: the duel would be the next morning, after the run.
 year 0 06:04 PROTECT 50.0 expect issued
 year 0 06:05 PIECE 72.0 508 expect applied
 year 0 06:07 PIECE 72.0 516 expect applied
@@ -165,6 +165,7 @@ year 1 10:20 PAMPHLET 0 expect issued
 year 1 10:30 BLACKMAIL 1 0 expect issued
 year 1 10:32 BLACKMAIL 0 2 expect issued
 year 1 10:34 BLACKMAIL 0 3 expect skipped
+year 1 10:38 BLACKMAIL 1 0 expect skipped
 year 1 10:40 INTIMIDATE 0 expect issued
 year 1 10:50 LOVER 0 expect issued
 year 1 10:52 LOVER 1 expect issued

@@ -1502,6 +1502,13 @@ static void he_DropLoadedBlackmail(const AIJOB *e) {
     b->flags1c8 &= ~AI_CHF_BLACKMAILED;
 }
 
+/* a loaded blackmail 0x45 at its stage 2 holds its partners' marks (he_person.c he_ClearBlackmailMarks), which an
+   older save's record did not note */
+static void he_ShareLoadedBlackmail(AIJOB *e) {
+  if (e->stage == 2)
+    e->blackmailMarks = 1;
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1536,6 +1543,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedDemand(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_ANSCHWAERZEN_MSG || e->kind == HE_BELEIDIGUNG_MSG))
       he_ShareLoadedChallenge(e);
+    if (e->kind == HE_ERPRESSUNG)
+      he_ShareLoadedBlackmail(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }

@@ -1310,6 +1310,13 @@ typedef struct
                       least 32000) / 640 */
         };
         struct
+        { /* 0xac, of the blackmail event 0x45 (partner1 / partner2, id3; he_person.c he_AllocBlackmail) */
+          char padblackmail[0xc];
+          int blackmailMarks; /* 0xb8, the port's: 1 while the partners' marks (flags1c8 0x100 / 0x200) are this
+                                 record's, set by its alloc: one refused because a partner was marked already
+                                 leaves those of the other blackmail; 0 in its message */
+        };
+        struct
         { /* 0xac, of the patrol event 0x43 ("STREIFE_INIT"; alloc handler 0x545670, run
              handler 0x545840) */
           int patrolTarget; /* 0xac, the id of the target building */
