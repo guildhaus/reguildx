@@ -143,6 +143,19 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
                    only: the original wrote it into the owner's AICHAR.picture */
   int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
+  /* the port's: a building's interior as each machine's presentation (docs/simulation.md, interiors) */
+  struct CHACTION *pres;   /* this machine's own actions of a body in a building, run while it has no shared one */
+  struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
+  int local; /* created by this machine's display (a script that is not shared, a stand-in): its actions are its own */
+  int ghost; /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
+  int presOn; /* a presentation action runs or ran on the body since it rested; presSaved holds what it changed */
+  struct {
+    unsigned short flags;
+    signed char lastActionFrame;
+    unsigned char contactSteps, pathState;
+    float speedScale;
+    struct CHCONTACT contacts[16];
+  } presSaved;
 } CHARACTER;
 #define CH_IDLE_NONE 0
 #define CH_IDLE_STAND 1 /* stehen/stehen_newnoise */
@@ -297,7 +310,8 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
   unsigned char
       func2Frame; /* 0x08, the slot frame func2 is called at (ch_AddActionCB) */
   unsigned char type; /* 0x09, index into ch_ActDefinitionsTbl; '-' (0x2d): walk */
-  char pad0a[0x2];
+  unsigned char list;  /* the port's: the character's queue it is in, CH_LIST_* */
+  unsigned char moves; /* the port's: a parked walk's scene changes queued before it (0x33, 0x34) */
   int count; /* 0x0c, updates so far */
   unsigned char
       started; /* 0x10, set once the action's initial wait for a free slot is over
@@ -316,7 +330,7 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     CHACTION *next; /* 0x28 */
     int nextIdx;    /* 0x28, the same */
   };
-  char pad2c[0x4];
+  int presScene;    /* 0x2c, the port's: a presentation action's scene: it is dropped once the body left it */
   union {           /* 0x30 */
     int args[0x30]; /* from ch_InsertAction's varargs */
     struct {        /* fade actions (0x38): the time the fade started */
@@ -468,6 +482,37 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 /* clang-format on */
 
 #define CH_QUEUE 2000
+/* the port's (docs/simulation.md, interiors): the queues of a character, CHACTION.list */
+#define CH_LIST_SHARED 0 /* CHARACTER.actions */
+#define CH_LIST_PRES 1   /* CHARACTER.pres */
+#define CH_LIST_PARKED 2 /* CHARACTER.parked */
+#define CH_PRES_QUEUE 2000
+extern CHACTION *ch_PresQueue; /* the pool of the presentation's actions and the local characters' */
+/* the scene slot is a building's or a room's (init_SceneKey), whose walks take no shared time */
+int ch_IsInterior(int slot);
+/* the running code is this machine's display: a script that is not shared, or ch_PresBegin's */
+int ch_Display(void);
+void ch_PresBegin(void);
+void ch_PresEnd(void);
+/* the character has actions the running code waits for: the shared ones, and in the display its presentation's */
+int ch_Busy(const CHARACTER *ch);
+/* the head of the queue the running code acts on: the presentation's for the display's, else the shared one */
+CHACTION *ch_ViewHead(CHARACTER *ch);
+/* the body's flags without what its presentation changed (ls_WriteSceneCharacter) */
+unsigned short ch_SharedFlags(const CHARACTER *ch);
+/* the queue a new action of ch goes to (CH_LIST_*), and a cleared entry appended to it from its pool */
+int ch_ActionList(const CHARACTER *ch);
+CHACTION *ch_NewActionIn(CHARACTER *ch, int list);
+/* a walk (type, args) of the shared code in a building, parked instead (0 where it cannot be shown) */
+int ch_ParksWalkOf(const CHARACTER *ch, unsigned int type, const int *args);
+CHACTION *ch_ParkWalk(CHARACTER *ch, unsigned int type, const int *args);
+/* a shared action of a shared body in a building: its walk or fade takes no time */
+int ch_SharedInBuilding(const CHACTION *a);
+/* this machine shows the body's building and room */
+int ch_ShownHere(const CHARACTER *ch);
+void ch_ShowFadeIn(CHARACTER *ch);
+/* a shared move takes the body from the scene from to the scene to (ch_ActMove2Universe) */
+void ch_LeaveScene(CHARACTER *ch, int from, int to);
 
 extern CHACTION *ch_Queue;      /* 0x631050 */
 extern CHACTDEF ch_ActDefinitionsTbl[64]; /* 0x1469700 */

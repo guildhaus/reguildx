@@ -140,6 +140,7 @@ year 0 15:15 STORESLOT 50.0 1 expect skipped
 year 0 15:20 STORESLOT 50.0 2 expect skipped
 year 0 15:25 STORECAP 50.0 expect issued
 year 0 15:30 STORECAP 50.0 expect skipped
+year 0 15:32 VISIT 50.0 900 expect issued
 year 0 15:35 CART 50.0 0 expect applied
 year 0 15:37 CART 50.0 3 expect skipped
 year 0 15:40 CONDITION 4.0 60 expect applied

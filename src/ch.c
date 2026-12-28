@@ -28,6 +28,7 @@
 #include "vfs.h"
 #include "chc.h"
 #include "anm.h" /* anm_Index */
+#include "f3init.h" /* init_SceneKey */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -380,6 +381,9 @@ int ch_Delete(CHARACTER *ch) {
       ch_List[i] = 0;
       ch->id = -1;
       ch_ClearActions(ch);
+      for (i = 0; i < 16; i++)
+        if (ch_Fades[i].ch == ch)
+          ch_Fades[i].ch = 0;
       if (ch->obj) {
         cur = -1;
         ch_ReleaseMorph(ch);
@@ -1228,15 +1232,191 @@ CHACTION *ch_GetFreeQueueEntry(void) {
     return 0;
   return &ch_Queue[i - 1];
 }
+
+/* the port's (docs/simulation.md, interiors): a building's interior is each machine's presentation. Its scene is
+   loaded only where it was shown, and there alone its walks took time, its display scripts queued actions on the
+   shared bodies and its fades lasted. The shared queue steps none of them: a walk the shared code queues inside a
+   building is parked (CHARACTER.parked) and shown where the building is, the display's actions go to the body's
+   presentation queue (CHARACTER.pres), which runs while the shared one is empty and gives way to it, and the
+   characters this machine's display creates take their actions from a pool of their own */
+CHACTION *ch_PresQueue;
+static int ch_PresDepth;
+
+static CHACTION *ch_GetFreePresEntry(void) {
+  int i;
+
+  for (i = 0; i < CH_PRES_QUEUE; i++)
+    if (!ch_PresQueue[i].func)
+      return &ch_PresQueue[i];
+  return 0;
+}
+
+static int ch_InPresPool(const CHACTION *a) {
+  return ch_PresQueue && a >= ch_PresQueue && a < ch_PresQueue + CH_PRES_QUEUE;
+}
+
+int ch_IsInterior(int slot) { return slot > 0 && init_SceneKey(slot) >= INIT_SCENE_KEY_BUILDING; }
+
+int ch_Display(void) { return ch_PresDepth > 0 || (evt_Cur && !evt_IsShared(evt_Cur)); }
+
+void ch_PresBegin(void) { ch_PresDepth++; }
+
+void ch_PresEnd(void) { ch_PresDepth--; }
+
+/* a shared body in a building: a fight's copies (flag 0x8000) run the fight's own walks */
+static int ch_SharedInterior(const CHARACTER *ch) {
+  return !ch->local && !(ch->flags.all & 0x8000) && ch_IsInterior(d3t_SceneIndex(ch->scene));
+}
+
+static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInterior(ch); }
+
+int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch->pres && ch_Display()); }
+
+CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch->pres : CH_ACTIONS(ch); }
+
+/* the flag bits a presentation action sets and the shared code reads: holdAnim, the walk mark, sitting, fading and
+   the fade-in's wait */
+#define CH_PRES_FLAGS (0x02 | 0x08 | 0x10 | 0x40 | CH_NOFADE)
+
+unsigned short ch_SharedFlags(const CHARACTER *ch) {
+  if (!ch->presOn)
+    return ch->flags.all;
+  return (ch->flags.all & ~CH_PRES_FLAGS) | (ch->presSaved.flags & CH_PRES_FLAGS);
+}
+
+static CHACTION **ch_ListHead(CHARACTER *ch, int list) {
+  if (list == CH_LIST_PRES)
+    return &ch->pres;
+  if (list == CH_LIST_PARKED)
+    return &ch->parked;
+  return &CH_ACTIONS(ch);
+}
+
+/* the action ch_Update runs on the body: the shared one, else its presentation's */
+static CHACTION *ch_Running(CHARACTER *ch) { return CH_ACTIONS(ch) ? CH_ACTIONS(ch) : ch->pres; }
+
+static void ch_Unlink(CHACTION *a) {
+  CHACTION **head = ch_ListHead(a->ch, a->list);
+
+  if (a->prev)
+    a->prev->next = a->next;
+  else if (a->ch)
+    *head = a->next;
+  if (a->next)
+    a->next->prev = a->prev;
+  a->prev = 0;
+  a->next = 0;
+}
+
+static void ch_Append(CHARACTER *ch, int list, CHACTION *a) {
+  CHACTION **head = ch_ListHead(ch, list), *p;
+
+  a->ch = ch;
+  a->list = list;
+  a->next = 0;
+  a->prev = 0;
+  if (!*head) {
+    *head = a;
+    return;
+  }
+  for (p = *head; p->next; p = p->next)
+    ;
+  p->next = a;
+  a->prev = p;
+}
+
+static void ch_FreeList(CHARACTER *ch, int list) {
+  CHACTION *a;
+
+  while ((a = *ch_ListHead(ch, list))) {
+    if ((a->type == '-' || a->type == 0x3a) && a->u.walk.path) {
+      mem_Free(a->u.walk.path);
+      a->u.walk.path = 0;
+    }
+    ch_RemoveAction(a);
+  }
+}
+
+/* the scene changes of the shared queue before the action before (all of them for 0); *scene gets the body's
+   scene at that point */
+static int ch_MovesBefore(CHARACTER *ch, CHACTION *before, int *scene) {
+  CHACTION *p;
+  int n = 0;
+
+  *scene = d3t_SceneIndex(ch->scene);
+  for (p = CH_ACTIONS(ch); p && p != before; p = p->next)
+    if (p->type == 0x33) {
+      n++;
+      *scene = p->args[0];
+    } else if (p->type == 0x34) {
+      n++;
+      *scene = p->u.obj.scene;
+    }
+  return n;
+}
+
+/* a walk of the shared code inside a building: parked (CH_LIST_PARKED) where the scene is loaded and the walk could
+   be shown, dropped else; never in the shared queue */
+static int ch_ParksWalk(const CHARACTER *ch, unsigned int type, int scene) {
+  return (type == 0x2d || type == 0x3a) && !ch->local && !(ch->flags.all & 0x8000) && ch_IsInterior(scene);
+}
+
+static CHACTION *ch_Park(CHARACTER *ch, CHACTION *before, unsigned int type, const int *args) {
+  CHACTION *a;
+  int scene, moves;
+
+  if (type != 0x2d || d3_Scenes_afa5[args[2]].dirty)
+    return 0;
+  moves = ch_MovesBefore(ch, before, &scene);
+  if (scene != args[2] || !(a = ch_GetFreePresEntry()))
+    return 0;
+  memset(a, 0, sizeof(*a));
+  a->func = ch_ActDefinitionsTbl[type].func;
+  a->type = type;
+  a->args[0] = args[0];
+  a->args[1] = args[1];
+  a->args[2] = args[2];
+  a->moves = moves > 255 ? 255 : moves;
+  a->presScene = args[2];
+  ch_Append(ch, CH_LIST_PARKED, a);
+  return a;
+}
+
+int ch_ActionList(const CHARACTER *ch) { return ch_Routed(ch) ? CH_LIST_PRES : CH_LIST_SHARED; }
+
+int ch_ParksWalkOf(const CHARACTER *ch, unsigned int type, const int *args) {
+  return ch_ParksWalk(ch, type, args[2]);
+}
+
+CHACTION *ch_ParkWalk(CHARACTER *ch, unsigned int type, const int *args) { return ch_Park(ch, 0, type, args); }
+
+int ch_SharedInBuilding(const CHACTION *a) { return a->list == CH_LIST_SHARED && ch_SharedInterior(a->ch); }
+
+CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
+  CHACTION *a = list != CH_LIST_SHARED || ch->local ? ch_GetFreePresEntry() : ch_GetFreeQueueEntry();
+
+  if (!a) {
+    err_Message("ch_InsertAction(): Could not ch_GetFreeQueueEntry()");
+    return 0;
+  }
+  memset(a, 0, sizeof(*a));
+  ch_Append(ch, list, a);
+  if (list == CH_LIST_PRES)
+    a->presScene = d3t_SceneIndex(ch->scene);
+  ch_CheckQueue(ch, a);
+  return a;
+}
+
 /* 0x4047a0, unlinks the action from its character's queue and frees it */
 
 int ch_RemoveAction(CHACTION *a) {
-  CHACTION *prev, *next;
+  CHACTION *prev, *next, **head;
 
   if (!a)
     return 0;
-  if (!a->next && a->ch && a == CH_ACTIONS(a->ch)) {
-    CH_ACTIONS(a->ch) = 0;
+  head = a->ch ? ch_ListHead(a->ch, a->list) : 0;
+  if (!a->next && a->ch && a == *head) {
+    *head = 0;
   } else {
     prev = a->prev;
     if (prev)
@@ -1245,12 +1425,13 @@ int ch_RemoveAction(CHACTION *a) {
     if (next)
       next->prev = prev;
     if (!prev && a->ch)
-      CH_ACTIONS(a->ch) = next;
+      *head = next;
   }
   memset(a, 0, sizeof(*a));
   return 1;
 }
-/* 0x404810, removes every action of the character's queue, freeing the path of a walk action */
+/* 0x404810, removes every action of the character's queue, freeing the path of a walk action. The port's: and its
+   presentation's */
 
 int ch_ClearActions(CHARACTER *ch) {
   CHACTION *a;
@@ -1262,6 +1443,8 @@ int ch_ClearActions(CHARACTER *ch) {
     }
     ch_RemoveAction(a);
   }
+  ch_FreeList(ch, CH_LIST_PRES);
+  ch_FreeList(ch, CH_LIST_PARKED);
   return 1;
 }
 /* 0x404860, consistency checks of the queue */
@@ -1270,24 +1453,26 @@ void ch_CheckQueue(CHARACTER *ch, CHACTION *a) {
   /* clang-format off */
     CHACTION *p;
 
-    if (a != CH_ACTIONS(ch)) {
+    if (a != *ch_ListHead(ch, a->list)) {
         if (!a->prev)
             __debugbreak();
         if (a->next && a->next->prev != a)
             __debugbreak();
     }
-    for (p = CH_ACTIONS(ch); p; p = p->next)
+    for (p = *ch_ListHead(ch, a->list); p; p = p->next)
         if (p->next && p->next->ch != ch)
             __debugbreak();
   /* clang-format on */
 }
-/* 0x4048b0, queues action type before the action "before"; the action's arguments follow */
+/* 0x4048b0, queues action type before the action "before"; the action's arguments follow. The port's: in before's
+   queue and pool; a shared walk inside a building is parked */
 
 CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
                           ...) {
   int arg0;
   CHACTION *a, *prev;
   int i, x, z, s;
+  int v[0x30];
   va_list args;
 
   if (!before)
@@ -1296,11 +1481,19 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
     arg0 = type;
     type = 0;
   }
-  a = ch_GetFreeQueueEntry();
+  va_start(args, type);
+  for (i = 0; i < ch_ActDefinitionsTbl[type].nargs; i++)
+    v[i] = va_arg(args, int);
+  va_end(args);
+  if (before->list == CH_LIST_SHARED && type == 0x2d && ch_ParksWalk(ch, type, v[2]))
+    return ch_Park(ch, before, type, v);
+  a = before->list != CH_LIST_SHARED || ch_InPresPool(before) ? ch_GetFreePresEntry() : ch_GetFreeQueueEntry();
   if (!a) {
     err_Message("ch_InsertAction(): Could not ch_GetFreeQueueEntry()");
     return 0;
   }
+  a->list = before->list;
+  a->presScene = before->presScene;
   prev = before->prev;
   before->prev = a;
   a->prev = prev;
@@ -1308,14 +1501,13 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
   if (prev)
     prev->next = a;
   else
-    CH_ACTIONS(before->ch) = a;
+    *ch_ListHead(before->ch, before->list) = a;
   a->func = ch_ActDefinitionsTbl[type].func;
   a->ch = ch;
   a->type = type;
   a->count = 0;
-  va_start(args, type);
   for (i = 0; i < ch_ActDefinitionsTbl[a->type].nargs; i++)
-    a->args[i] = va_arg(args, int);
+    a->args[i] = v[i];
   if (type == 0x33) {
     if (!a->args[0] && a->args[1] != -1 || a->args[0] && a->args[1] == -1) {
       err_Message("ch_InsertAction(): move2universe: invalid combination of "
@@ -1375,6 +1567,20 @@ int ch_PlaceOnGround(CHARACTER *ch, int force) {
   return type;
 }
 /* 0x404b90, runs the first action of the queue */
+
+static void ch_RunAction(CHARACTER *ch, CHACTION *a) {
+  D3ANIMSLOT *s;
+
+  if (a && a->ch && a->func) {
+    a->func(a);
+    a->count++;
+    if (a->func2 && (s = ch->slot) && !ch->next &&
+        CH_FRAME(ch) != s->flags.b[0] && s->frame >= a->func2Frame) {
+      a->func2(a);
+      CH_FRAME(ch) = ch->slot->flags.b[0];
+    }
+  }
+}
 
 int ch_UpdateAction(CHARACTER *ch) {
   CHACTION *a;
@@ -1793,11 +1999,182 @@ static void ch_EndIdle(CHARACTER *ch) {
   ch->idle = CH_IDLE_NONE;
 }
 
+/* the port's presentation of a building's interior (docs/simulation.md, interiors; ch_PresQueue) */
+
+int ch_ShownHere(const CHARACTER *ch) {
+  return ch_CurrentGroup == ch->group && ch_CurrentScriptGroup == ch->scriptGroup;
+}
+
+/* fades the body in over 50 time units without an action (ch_UpdateFades) */
+void ch_ShowFadeIn(CHARACTER *ch) {
+  D3TEXFLAGS f;
+  int i, k = -1;
+
+  for (i = 0; i < 16; i++)
+    if (ch_Fades[i].ch == ch || (k < 0 && !ch_Fades[i].ch))
+      k = i;
+  if (k < 0 || !ch->obj->info)
+    return;
+  ch_Fades[k].ch = ch;
+  ch_Fades[k].in = 1;
+  ch_Fades[k].start = ch_Time;
+  ch_SetVisible(ch, 1);
+  memset(&f, 0, sizeof(f));
+  f.b[0] = 1;
+  d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
+  ch->flags.fading = 1;
+}
+
+/* drops the presentation's actions and, when one ran, what it did to the body's animation and to the flags and walk
+   state the shared code reads: the body is as it is where its building is not shown */
+static void ch_PresStop(CHARACTER *ch) {
+  D3ANIMSLOT *s = ch->slot;
+
+  ch_FreeList(ch, CH_LIST_PRES);
+  if (!ch->presOn)
+    return;
+  if (s && s != ch->sitSlot && s->data && ch->obj->material)
+    d3_ReleaseTexture(&ch->obj->material->surf[0], s->data->name);
+  ch->slot = 0;
+  if (ch->next) {
+    ch->next->refs--;
+    ch->next = 0;
+  }
+  ch_ReleaseMorph(ch);
+  if (ch->turnAnim) {
+    d3anim_FreePath(ch->obj);
+    ch->turnAnim = 0;
+  }
+  ch_ReleaseSit(ch);
+  ch->flags.all = ch_SharedFlags(ch);
+  ch->lastActionFrame = ch->presSaved.lastActionFrame;
+  ch->contactSteps = ch->presSaved.contactSteps;
+  ch->pathState = ch->presSaved.pathState;
+  ch->speedScale = ch->presSaved.speedScale;
+  memcpy(ch->contacts, ch->presSaved.contacts, sizeof ch->contacts);
+  ch->presOn = 0;
+}
+
+/* the presentation's next action, once the body rests from its shared ones; dropped when the body left its scene */
+static void ch_UpdatePres(CHARACTER *ch) {
+  CHACTION *a = ch->pres;
+
+  if (a->presScene != d3t_SceneIndex(ch->scene)) {
+    ch_PresStop(ch);
+    return;
+  }
+  if (!ch->presOn) {
+    if (ch->slot || ch->next || ch->morph || (ch->flags.all & 0x12))
+      return;
+    ch->presSaved.flags = ch->flags.all;
+    ch->presSaved.lastActionFrame = ch->lastActionFrame;
+    ch->presSaved.contactSteps = ch->contactSteps;
+    ch->presSaved.pathState = ch->pathState;
+    ch->presSaved.speedScale = ch->speedScale;
+    memcpy(ch->presSaved.contacts, ch->contacts, sizeof ch->contacts);
+    ch->presOn = 1;
+  }
+  ch_RunAction(ch, a);
+}
+
+/* the shared queue is done: the parked walks in the body's scene are shown on it, the others dropped */
+static void ch_Unpark(CHARACTER *ch) {
+  CHACTION *a;
+  int scene = d3t_SceneIndex(ch->scene);
+
+  while ((a = ch->parked)) {
+    if (a->moves || a->args[2] != scene || d3_Scenes_afa5[scene].dirty) {
+      ch_RemoveAction(a);
+      continue;
+    }
+    ch_Unlink(a);
+    ch_Append(ch, CH_LIST_PRES, a);
+  }
+}
+
+/* a shared move takes the body from the scene from to the scene to: the parked walks queued before it are a
+   stand-in's in the shown building, which walks them from the body's place and fades out; the later ones count it */
+void ch_LeaveScene(CHARACTER *ch, int from, int to) {
+  CHACTION *a, *next, *walks = 0, *last = 0;
+  CHARACTER *g;
+  D3TEXFLAGS f;
+  int cur, i;
+
+  if (from == to) {
+    for (a = ch->parked; a; a = a->next)
+      if (a->moves)
+        a->moves--;
+    return;
+  }
+  ch_PresStop(ch);
+  /* a fade-in shown beside the queue ends here: its end shows the body, whose visibility the town's walks read */
+  for (i = 0; i < 16; i++)
+    if (ch_Fades[i].ch == ch) {
+      ch_Fades[i].ch = 0;
+      memset(&f, 0, sizeof(f));
+      f.b[0] = 0xff;
+      d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
+      ch->flags.fading = 0;
+    }
+  for (a = ch->parked; a; a = next) {
+    next = a->next;
+    if (a->moves) {
+      a->moves--;
+      continue;
+    }
+    if (a->args[2] != from) {
+      ch_RemoveAction(a);
+      continue;
+    }
+    ch_Unlink(a);
+    if (last)
+      last->next = a;
+    else
+      walks = a;
+    a->prev = last;
+    last = a;
+  }
+  g = 0;
+  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch->flags.hidden &&
+      ch->obj->info) {
+    cur = d3_CurrentScene;
+    d3if_SelectScene(from, 1);
+    g = ch_Create(ch->name, &ch->obj->pos);
+    d3if_SelectScene(cur, 1);
+  }
+  if (!g) {
+    while ((a = walks)) {
+      walks = a->next;
+      a->list = CH_LIST_SHARED;
+      a->ch = 0;
+      a->prev = a->next = 0;
+      ch_RemoveAction(a);
+    }
+    return;
+  }
+  g->local = 1;
+  g->ghost = 1;
+  _snprintf(g->obj->name, 0x3f, "ghost_%s", ch->obj->name);
+  g->group = ch->group;
+  g->scriptGroup = ch->scriptGroup;
+  g->walkSpeed = ch->walkSpeed;
+  g->texSet = ch->texSet;
+  d3if_SelectTextureSet(g->obj, &g->obj->material->surf[0], g->texSet, 1);
+  d3_SetObjectRot(g->obj, &ch->obj->rotation);
+  if (ch->handObject[0])
+    ch_SetHandObject(g, 2, ch->handObject);
+  while ((a = walks)) {
+    walks = a->next;
+    ch_Append(g, CH_LIST_SHARED, a);
+  }
+  ch_AddAction(g, 0x38, 0);
+}
+
 /* 0x405310, per frame: runs the characters' actions (the port's: per tick, in ch_Order's order) */
 
 int ch_Update(void) {
   int i;
-  CHACTION *act;
+  CHACTION *act, *pres;
   D3SM *h;
   int x, z;
   float y;
@@ -1830,11 +2207,19 @@ int ch_Update(void) {
       if (animal)
         prev = anm_RngBegin();
       act = CH_ACTIONS(ch_List[i]);
-      if (ch_List[i]->idle > 0 && (act || ch_List[i]->slot || ch_List[i]->next || ch_List[i]->morph))
+      /* the presentation gives way to the shared actions, and shows the parked walks once they are done */
+      if (act && ch_List[i]->presOn)
+        ch_PresStop(ch_List[i]);
+      if (!act && ch_List[i]->parked)
+        ch_Unpark(ch_List[i]);
+      pres = ch_List[i]->pres;
+      if (ch_List[i]->idle > 0 && (act || pres || ch_List[i]->slot || ch_List[i]->next || ch_List[i]->morph))
         ch_EndIdle(ch_List[i]);
       ch_CheckAniMorph(ch_List[i]);
       if (act) {
         ch_UpdateAction(ch_List[i]);
+      } else if (pres) {
+        ch_UpdatePres(ch_List[i]);
       } else if ((ch_List[i]->scene == d3_DefaultScene || ch_InTown(ch_List[i])) &&
                  !(ch_List[i]->flags.all & 0x32) &&
                  !(ch_List[i]->flags.all & 0x8000) && !ch_List[i]->transport) {
@@ -1853,9 +2238,9 @@ int ch_Update(void) {
       if (ch_List[i]->lowPolyBody)
         ch_UpdateLowPoly(ch_List[i]);
       /* the original's test: the body in the shown interior, drawn (not culled) at the last drawing */
-      if (!act && ch_List[i]->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene && d3_CurrentScene &&
-          !ch_List[i]->slot && !ch_List[i]->next && !ch_List[i]->morph && ch_List[i]->flags.idlePending &&
-          !ch_List[i]->flags.holdAnim && !(ch_List[i]->obj->material->flags & 0x40))
+      if (!act && !pres && ch_List[i]->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene &&
+          d3_CurrentScene && !ch_List[i]->slot && !ch_List[i]->next && !ch_List[i]->morph &&
+          ch_List[i]->flags.idlePending && !ch_List[i]->flags.holdAnim && !(ch_List[i]->obj->material->flags & 0x40))
         ch_StartIdle(ch_List[i]);
       if (ch_List[i] && ch_List[i]->scene != ch_List[i]->obj->scene)
         err_Message("ch_Update(): invalid c->universe!");
@@ -1863,6 +2248,9 @@ int ch_Update(void) {
         anm_RngEnd(prev);
     }
   }
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i] && ch_List[i]->ghost && !CH_ACTIONS(ch_List[i]))
+      ch_Delete(ch_List[i]);
   ch_UpdateFades();
   ch_LastUpdate = d3_Time;
   return 1;
@@ -1874,7 +2262,10 @@ int ch_StopActions(CHARACTER *ch) {
 
   if (!ch)
     return 0;
-  a = CH_ACTIONS(ch);
+  /* the port's: the display stops the presentation's actions, the shared code the shared ones and the parked walks */
+  if (!ch_Routed(ch))
+    ch_FreeList(ch, CH_LIST_PARKED);
+  a = ch_ViewHead(ch);
   if (!a)
     return 0;
   a->stop = 1;
@@ -2052,7 +2443,8 @@ void ch_ActStandUp(CHACTION *a) {
 int ch_StandUp(CHARACTER *ch, char *name) {
   CHACTION *a;
 
-  if (!(ch->flags.all & 0x10))
+  /* the port's: the shared code sees the body as its presentation found it */
+  if (!((ch_Routed(ch) ? ch->flags.all : ch_SharedFlags(ch)) & 0x10))
     return 0;
   a = ch_NewAction(ch);
   if (!a)
@@ -2100,7 +2492,8 @@ void ch_ActUsingGate(CHACTION *a) {
               ch->scene, obj);
   }
   d3if_SelectScene(cur, 1);
-  if (ch->obj->type != 1)
+  /* the port's: a shared body's fade whatever its model's state here */
+  if (ch->obj->type != 1 || ch_SharedInterior(ch))
     ch_InsertAction(ch, a, 0x38, 0);
   b = ch_InsertAction(ch, a, 0x33, a->u.obj.scene, a->u.obj.group,
                       a->moveScriptGroup);
@@ -2494,6 +2887,8 @@ void ch_ActMove2Universe(CHACTION *a) {
     ch_RemoveAction(a);
     return;
   }
+  if (a->list == CH_LIST_SHARED)
+    ch_LeaveScene(ch, d3t_SceneIndex(ch->scene), a->args[0]);
   if (!ch_MoveToScene(ch, &d3_Scenes_afa5[a->args[0]])) {
     err_Message("ch_Move2Universe(): Could not change universe...");
     ch_RemoveAction(a);
@@ -2927,7 +3322,7 @@ int ch_GetWaypoints(D3SM *h, CHARACTER *ch, CHWAYPT *out) {
   int x, z, i, n;
   CHPATHPT *c;
 
-  a = CH_ACTIONS(ch);
+  a = ch_Running(ch);
   if (ch->transport) {
     ch_PosToCell(ch_PathMap, &ch->transport->obj->pos, &out->x, &out->z);
     out->flags = 8;
@@ -3007,7 +3402,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
      steps * m by that (notes/vc6-matching.md, "Operand order of commutative ops"): mov ebx,[steps]; imul
      ebx,eax. Without it the product is formed in m's register. */
   int res = 0, m = 2;
-  CHACTION *a = CH_ACTIONS(ch);
+  CHACTION *a = ch_Running(ch);
   int scene = d3t_SceneIndex(ch->scene);
   D3SM *h;
   int steps, cx, cz, tx, tz, bx, bz, gx, gz;
@@ -3038,7 +3433,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
   for (i = 0; i < n; i++) {
     if (res & 1)
       break;
-    oa = CH_ACTIONS(others[i]);
+    oa = ch_Running(others[i]);
     for (k = 0; k < 16; k++)
       if (ch->contacts[k].ch == others[i] && ch->contacts[k].flags & 1)
         break;
@@ -3123,7 +3518,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
       if (ch->speedScale < 0.5)
         ch->speedScale = 0.5f;
       for (i = 0; i < n; i++) {
-        oa = CH_ACTIONS(others[i]);
+        oa = ch_Running(others[i]);
         if (oa && oa->type == '-' && oa->u.walk.path &&
             oa->u.walk.retryAt == -1) {
           r = steps;
@@ -3144,7 +3539,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         }
       }
       for (i = 0; i < n; i++) {
-        oa = CH_ACTIONS(others[i]);
+        oa = ch_Running(others[i]);
         if (oa && oa->type == '-' && oa->u.walk.path &&
             oa->u.walk.retryAt == -1) {
           if (d3_GetHeightAt(h, &others[i]->obj->pos, &gx, &gz, &y))
@@ -3165,7 +3560,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
             ch_SetGroundDiamond(gx, gz, scene, 0xd, steps * 2);
         }
       }
-      a = CH_ACTIONS(ch);
+      a = ch_Running(ch);
       if (d3_GetHeightAt(h, &a->ch->obj->pos, &sx, &sz, &y)) {
         last = min(a->u.walk.cur + 16, a->u.walk.pathLen - 1);
         nrest = 0;

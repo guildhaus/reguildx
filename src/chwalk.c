@@ -452,7 +452,8 @@ void ch_ActWalk(CHACTION *a) {
     a->count = 0;
   }
   if (!a->count) {
-    if (ch->scene->dirty) {
+    /* the port's: a shared walk in a building takes no time, as where its scene is not loaded (ch.c ch_PresQueue) */
+    if (ch->scene->dirty || ch_SharedInBuilding(a)) {
       ch_RemoveAction(a);
       return;
     }
@@ -572,7 +573,7 @@ void ch_ActWalkCells(CHACTION *a) {
         memset(ch->contacts, 0, sizeof ch->contacts);
         x = a->args[0];
         z = a->args[1];
-        if (d3t_SceneIndex(ch->scene) != a->args[2]) {
+        if (d3t_SceneIndex(ch->scene) != a->args[2] || ch_SharedInBuilding(a)) {
             ch_RemoveAction(a);
             return;
         }
@@ -921,11 +922,13 @@ void ch_ActWalk2RndDummy(CHACTION *a) {
       d3_PointToWorld(obj, &obj->pos, &pos.v);
       if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
         w = ch_InsertAction(a->ch, a, 0x2d, x, z, scene);
-        w->u.walk.flags |= CH_WALK_DEST;
-        w->u.walk.dest.x = pos.x;
-        w->u.walk.dest.y = pos.y;
-        w->u.walk.dest.z = pos.z;
-        strcpy(w->why, "Walk2RndDummy");
+        if (w) {
+          w->u.walk.flags |= CH_WALK_DEST;
+          w->u.walk.dest.x = pos.x;
+          w->u.walk.dest.y = pos.y;
+          w->u.walk.dest.z = pos.z;
+          strcpy(w->why, "Walk2RndDummy");
+        }
       }
     }
     ch_RemoveAction(a);
@@ -947,10 +950,12 @@ void ch_WalkToObjectTurn(CHARACTER *ch, D3OBJECT *obj) {
   ang = d3_VecAngle(&d3_ZAxis.v, &dir.v);
   if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
     a = ch_AddAction(ch, 0x2d, x, z, d3t_SceneIndex(obj->scene));
-    a->u.walk.flags |= CH_WALK_DEST;
-    a->u.walk.dest.x = pos.x;
-    a->u.walk.dest.y = pos.y;
-    a->u.walk.dest.z = pos.z;
+    if (a) {
+      a->u.walk.flags |= CH_WALK_DEST;
+      a->u.walk.dest.x = pos.x;
+      a->u.walk.dest.y = pos.y;
+      a->u.walk.dest.z = pos.z;
+    }
     ch_AddAction(ch, 7, (int)(-ang * 180.0 / 3.1415927f), 1);
   }
 }
@@ -975,6 +980,18 @@ void ch_ActFade(CHACTION *a) {
   D3TEXFLAGS g;
 
   if (!a->count) {
+    /* the port's: a shared body's fade in a building ends at once on every machine; where the building is shown, a
+       fade-in is shown beside the queue (ch_ShowFadeIn) and a fade-out by the stand-in of its move (ch_LeaveScene) */
+    if (ch_SharedInBuilding(a)) {
+      if (ch->obj->info && ch_ShownHere(ch)) {
+        if (a->args[0])
+          ch_ShowFadeIn(ch);
+      } else if (ch->group != -1)
+        ch_SetVisible(ch, 0);
+      else
+        ch_SetVisible(ch, a->args[0]);
+      goto done;
+    }
     if (!ch->obj->info)
       goto done;
     if ((ch_CurrentGroup != ch->group || ch_CurrentScriptGroup != ch->scriptGroup) && !ch_InTown(ch)) {
@@ -1059,6 +1076,10 @@ int ch_Open(void) {
   ch_Queue = mem_Alloc(CH_QUEUE * sizeof(CHACTION), "ch:Open:ActionQueue");
   if (!ch_Queue)
     return 0;
+  ch_PresQueue = mem_Alloc(CH_PRES_QUEUE * sizeof(CHACTION), "ch:Open:PresQueue");
+  if (!ch_PresQueue)
+    return 0;
+  memset(ch_PresQueue, 0, CH_PRES_QUEUE * sizeof(CHACTION));
   memset(ch_ActDefinitionsTbl, 0, sizeof(ch_ActDefinitionsTbl));
   memset(ch_List, 0, sizeof(ch_List));
   ch_DeclareAction(7, (CHACTFUNC)ch_ActTurn, 1, "bewegung/dreh_90_rechts", 2);
@@ -1100,12 +1121,21 @@ void ch_Close(void) {
       }
     }
   }
+  for (i = 0; ch_PresQueue && i < CH_PRES_QUEUE; i++)
+    if ((ch_PresQueue[i].type == '-' || ch_PresQueue[i].type == 0x3a) && ch_PresQueue[i].u.walk.path) {
+      mem_Free(ch_PresQueue[i].u.walk.path);
+      ch_PresQueue[i].u.walk.path = 0;
+    }
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i])
       ch_Delete(ch_List[i]);
   if (ch_Queue) {
     mem_Free(ch_Queue);
     ch_Queue = 0;
+  }
+  if (ch_PresQueue) {
+    mem_Free(ch_PresQueue);
+    ch_PresQueue = 0;
   }
 }
 /* 0x40b240, deletes every live character and empties ch_List (ls_LoadGame clears the old game with it) */
@@ -1122,53 +1152,36 @@ void ch_DeleteAll(void) {
 }
 /* 0x40b270, a cleared queue entry appended to the character's queue */
 
-CHACTION *ch_NewAction(CHARACTER *ch) {
-  CHACTION *a, *p;
-
-  a = ch_GetFreeQueueEntry();
-  if (!a) {
-    err_Message("ch_InsertAction(): Could not ch_GetFreeQueueEntry()");
-    return 0;
-  }
-  memset(a, 0, sizeof(*a));
-  if (!CH_ACTIONS(ch))
-    CH_ACTIONS(ch) = a;
-  else {
-    for (p = CH_ACTIONS(ch); p->next; p = p->next)
-      ;
-    p->next = a;
-    a->prev = p;
-  }
-  a->ch = ch;
-  a->count = 0;
-  a->func = 0;
-  a->next = 0;
-  a->started = 0;
-  ch_CheckQueue(ch, a);
-  return a;
-}
+CHACTION *ch_NewAction(CHARACTER *ch) { return ch_NewActionIn(ch, ch_ActionList(ch)); }
 /* 0x40b2f0, appends action type to the character's queue; the action's arguments follow */
 
 CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
   /* clang-format off */
     CHACTION *a;
-    int i;
+    int i, list;
+    int v[0x30];
     va_list args;
 
     if (!ch)
         return 0;
     if (!ch_ActDefinitionsTbl[type].func)
         type = 0;
-    a = ch_NewAction(ch);
+    va_start(args, type);
+    for (i = 0; i < ch_ActDefinitionsTbl[type].nargs; i++)
+        v[i] = va_arg(args, int);
+    va_end(args);
+    list = ch_ActionList(ch);
+    if (list == CH_LIST_SHARED && ch_ParksWalkOf(ch, type, v))
+        return ch_ParkWalk(ch, type, v);
+    a = ch_NewActionIn(ch, list);
     if (!a)
         return 0;
     a->func = ch_ActDefinitionsTbl[type].func;
     a->type = type;
     a->ch = ch;
     a->count = 0;
-    va_start(args, type);
     for (i = 0; i < ch_ActDefinitionsTbl[a->type].nargs; i++)
-        a->args[i] = va_arg(args, int);
+        a->args[i] = v[i];
     a->next = 0;
     a->started = 0;
     if (type == 0x33) {
@@ -1224,6 +1237,10 @@ void ch_ClearSceneCallbacks(D3SCENE *scene) {
     if (ch_Queue[i].type && ch_Queue[i].func && ch_Queue[i].ch &&
         ch_Queue[i].ch->scene == scene && ch_Queue[i].func2)
       ch_Queue[i].func2 = 0;
+  }
+  for (i = 0; i < CH_PRES_QUEUE; i++) {
+    if (ch_PresQueue[i].func && ch_PresQueue[i].ch && ch_PresQueue[i].ch->scene == scene && ch_PresQueue[i].func2)
+      ch_PresQueue[i].func2 = 0;
   }
 }
 /* 0x40b530, attaches the sitting animation at its last frame */

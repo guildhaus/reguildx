@@ -695,12 +695,14 @@ CHACTION *ls_ActionAt(int n) {
 int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   float zero[7];
   char blank[0x40];
+  /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue) */
+  unsigned short flags = ch_SharedFlags(c);
 
   LS_W(&c->id, 4)
   LS_W(c->name, 0x20)
   LS_W(&c->group, 4)
   LS_W(&c->scriptGroup, 4)
-  LS_W(&c->flags, 2)
+  LS_W(&flags, 2)
   LS_W(c->fullname, 0x30)
   LS_W(c->body, 0x40)
   if (c->scene != 0 && c->scene->dirty == 0) {
@@ -726,7 +728,7 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     memset(blank + 1, 0, 0x3f);
     LS_W(blank, 0x40)
   }
-  if (c->sitSlot != 0 && c->sitSlot != c->slot && c->sitSlot->data != 0) {
+  if (c->sitSlot != 0 && c->sitSlot != c->slot && c->sitSlot->data != 0 && !c->presOn) {
     if (vfs_fwrite(c->sitSlot->data->name, 1, 0x40, f) != 0x40)
       return 0;
   } else {

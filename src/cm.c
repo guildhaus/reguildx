@@ -4565,7 +4565,7 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
   int i = 0;
   AIOBJ *obj = 0;
   AIBLD *b = 0;
-  int save;
+  int save, inside;
 
   sprintf(buf, "sp_%i", m->place.netId);
   p = ch_FindByName(buf);
@@ -4586,20 +4586,34 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
     return 2;
   if (d3_Scenes_afa5[i].dirty != 0)
     return 3;
+  /* the port's: in a building the walk is each machine's presentation (ch.c ch_PresQueue), shown where the body is in
+     the loaded scene; the result is the one of the machines that have not loaded it */
+  inside = ch_IsInterior(i) && !(p->flags.all & 0x8000);
+  if (inside && d3t_SceneIndex(p->scene) != i)
+    return 3;
+  if (inside)
+    ch_PresBegin();
   if (m->place.name[0] != 0) {
     d3if_SelectScene(i, 1);
     o = d3_FindObject(0, 0x160, 0, m->place.name);
     d3if_SelectScene(save, 1);
-    if (o == 0)
-      return 4;
-    ch_StandUp(p, "sitzend/aufstehen");
-    r = ch_WalkToObject(p, o);
-    if (r != 0)
-      strcpy(r->why, "cm_ExChrWalkToDummy");
+    if (o != 0) {
+      ch_StandUp(p, "sitzend/aufstehen");
+      r = ch_WalkToObject(p, o);
+      if (r != 0)
+        strcpy(r->why, "cm_ExChrWalkToDummy");
+    }
   } else {
+    o = 0;
     ch_StandUp(p, "sitzend/aufstehen");
     ch_AddAction(p, 0x39, i);
   }
+  if (inside) {
+    ch_PresEnd();
+    return 3;
+  }
+  if (m->place.name[0] != 0 && o == 0)
+    return 4;
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -5864,11 +5878,13 @@ int cm_ExObjCell(G17MSG *m, G17STAT *s) {
   if (s != 0) {
     r = ch_AddAction(p, 0x2d, m->objCell.x, m->objCell.z,
                      d3t_SceneIndex(p->scene));
-    r->u.walk.flags |=
-        2; /* 0x2: the walk names its target (no reader names the bit) */
-    if (q != 0) {
-      strcpy(r->u.walk.tname, m->objCell.name2);
-      r->u.walk.flags |= CH_WALK_TARGET;
+    /* the port's: none for a walk in a building that this machine cannot show (ch.c ch_PresQueue) */
+    if (r != 0) {
+      r->u.walk.flags |= 2; /* 0x2: the walk names its target (no reader names the bit) */
+      if (q != 0) {
+        strcpy(r->u.walk.tname, m->objCell.name2);
+        r->u.walk.flags |= CH_WALK_TARGET;
+      }
     }
     s->state = CM_SLOT_DONE;
     s->kind = 0;

@@ -39,6 +39,24 @@ local: shared logic never reads them, and netsum's `pos` covers the town only. T
 shown interior plays in a slot of its own beside the body's, without root motion (`CHARACTER.idle`). The head a body
 shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.picture`.
 
+What a shared body does inside a building (a building's or a room's scene, `ch_IsInterior`) takes no shared time, as
+on a machine that never loaded the scene; the machine that shows the building shows it (ch.c ch_PresQueue):
+- A walk the shared code queues there is parked (`CHARACTER.parked`), never stepped by the shared queue. A parked walk
+  in the body's scene becomes its presentation once the shared queue is done. One queued before a move out of the
+  shown building is walked by a stand-in (`CHARACTER.ghost`, a local copy of the body) that fades out, while the body
+  is already where the move took it.
+- Its fades end at once. Where the building is shown, a fade-in runs beside the queue (`ch_ShowFadeIn`).
+- The 0x2f message's walk to a room's object is presentation alone; its result is that of the unloaded scene.
+- The display's actions on the body (scripts that are not shared, `ch_Display`) go to its presentation queue
+  (`CHARACTER.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
+  its actions are dropped and the body's animation, sitting, flags and walk state are as they were before it began.
+  The shared code and the saves see the body without it (`ch_SharedFlags`); the display's scripts wait for both
+  queues (`ch_Busy`).
+- The presentation's actions and those of the characters the display creates (`CHARACTER.local`) come from a pool of
+  their own (`ch_PresQueue`), not the shared queue's.
+
+A fight's copies (flag 0x8000) and the scenes of no building (fights, cutscenes) keep their walks.
+
 **The weather**: main.c `main_EndRound` rolls the day's weather in place on every machine, rand() seeded from
 simrng's state. Readers use `sv_RainLevel`, `sv_SnowLevel`, `sv_HasRain`, `sv_HasSnow`, never the particle emitters.
 The carts' speed and the wind change in the minute step.

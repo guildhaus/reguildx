@@ -37,8 +37,11 @@ int chc_CreateCharacter(char **name, float *x, float *y, float *z) {
   if (!ch)
     evt_Error(evt_Cur, evt_Cur->pc,
               "CreateCharacter(): Could not load character");
-  else
+  else {
     ch->scriptGroup = evt_Cur->group;
+    /* the port's: a figure of this machine's display (ch.c ch_PresQueue) */
+    ch->local = ch_Display();
+  }
   return (int)ch;
 }
 /* 0x40ba90, CreateCharacterAtDummy(mesh, dummy, name): creates the character at the dummy's world
@@ -68,6 +71,7 @@ int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy, char **name) {
     d3_SetObjectRot(ch->obj, &rot);
     d3_SetObjectPos(ch->obj, &pos.v);
     ch->scriptGroup = evt_Cur->group;
+    ch->local = ch_Display();
   } else
     evt_Error(evt_Cur, evt_Cur->pc,
               "CreateCharacterAtDummy(): Could not load character");
@@ -80,7 +84,7 @@ int chc_KillCharacter(CHARACTER **ch) { return ch_Delete(*ch); }
 
 int chc_WalkToDummy(CHARACTER **ch, D3OBJECT **dummy) {
   if (evt_CurCall && evt_CurCall->fn == chc_WalkToDummy) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_WalkToDummy;
       return 0;
     }
@@ -102,7 +106,7 @@ int chc_WalkToDummy(CHARACTER **ch, D3OBJECT **dummy) {
 
 int chc_WalkToDummyRotate(CHARACTER **ch, D3OBJECT **dummy) {
   if (evt_CurCall && evt_CurCall->fn == chc_WalkToDummyRotate) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_WalkToDummyRotate;
       return 0;
     }
@@ -125,7 +129,7 @@ int chc_WalkToDummyRotate(CHARACTER **ch, D3OBJECT **dummy) {
 
 int chc_WalkToDummyRotateVerified(CHARACTER **ch, D3OBJECT **dummy, int *dist) {
   if (evt_CurCall && evt_CurCall->fn == chc_WalkToDummyRotateVerified) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_WalkToDummyRotateVerified;
       return 0;
     }
@@ -151,7 +155,7 @@ int chc_WalkToDummyRotateVerified(CHARACTER **ch, D3OBJECT **dummy, int *dist) {
 
 int chc_WalkToDummyVerified(CHARACTER **ch, D3OBJECT **dummy, int *dist) {
   if (evt_CurCall && evt_CurCall->fn == chc_WalkToDummyVerified) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_WalkToDummyVerified;
       return 0;
     }
@@ -176,7 +180,7 @@ int chc_WalkToDummyVerified(CHARACTER **ch, D3OBJECT **dummy, int *dist) {
 
 int chc_PlayAnimation(CHARACTER **ch, char **name, int *n) {
   if (evt_CurCall && evt_CurCall->fn == chc_PlayAnimation) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_PlayAnimation;
       return 0;
     }
@@ -214,7 +218,7 @@ int chc_PlayAnimationSound(CHARACTER **ch, char **name, int *n, int *frame,
   CHACTION *a;
 
   if (evt_CurCall && evt_CurCall->fn == chc_PlayAnimationSound) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_PlayAnimationSound;
       return 0;
     }
@@ -252,7 +256,7 @@ int chc_PlayAnimationScript(CHARACTER **ch, char **name, int *n, int *frame,
   CHACTION *a;
 
   if (evt_CurCall && evt_CurCall->fn == chc_PlayAnimationScript) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_PlayAnimationScript;
       return 0;
     }
@@ -304,7 +308,7 @@ int chc_PlayAnimationScriptInt(CHARACTER **ch, char **name, int *n, int *frame,
   CHACTION *a;
 
   if (evt_CurCall && evt_CurCall->fn == chc_PlayAnimationScriptInt) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_PlayAnimationScriptInt;
       return 0;
     }
@@ -348,7 +352,7 @@ int chc_GetCharacterHandle(char **name) {
 
 int chc_TakeObject(CHARACTER **ch, char **name, int *frame, D3OBJECT **obj) {
   if (evt_CurCall && evt_CurCall->fn == chc_TakeObject) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_TakeObject;
       return 0;
     }
@@ -372,7 +376,7 @@ int chc_TakeObject(CHARACTER **ch, char **name, int *frame, D3OBJECT **obj) {
 int chc_TakeObjectLeft(CHARACTER **ch, char **name, int *frame,
                        D3OBJECT **obj) {
   if (evt_CurCall && evt_CurCall->fn == chc_TakeObjectLeft) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_TakeObjectLeft;
       return 0;
     }
@@ -400,7 +404,7 @@ int chc_TakeObjectScript(CHARACTER **ch, char **name, int *n, D3OBJECT **obj,
   CHACTION *a;
 
   if (evt_CurCall && evt_CurCall->fn == chc_TakeObjectScript) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_TakeObjectScript;
       return 0;
     }
@@ -444,7 +448,7 @@ int chc_DropObject(CHARACTER **ch, char **name, int *frame, char **obj) {
   if (*obj && !d3_FindObject(0, 0x40, (D3OBJECT *)*obj, 0))
     return 1;
   if (evt_CurCall && evt_CurCall->fn == chc_DropObject) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_DropObject;
       return 0;
     }
@@ -465,7 +469,7 @@ int chc_DropObjectLeft(CHARACTER **ch, char **name, int *frame, char **obj) {
   if (*obj && !d3_FindObject(0, 0x40, (D3OBJECT *)*obj, 0))
     return 1;
   if (evt_CurCall && evt_CurCall->fn == chc_DropObjectLeft) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_DropObjectLeft;
       return 0;
     }
@@ -480,7 +484,7 @@ int chc_DropObjectLeft(CHARACTER **ch, char **name, int *frame, char **obj) {
 
 int chc_SitDown(CHARACTER **ch, char **name) {
   if (evt_CurCall && evt_CurCall->fn == chc_SitDown) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_SitDown;
       return 0;
     }
@@ -501,7 +505,7 @@ int chc_SitDownAtOnce(CHARACTER **ch, char **name) {
   CHACTION *a;
 
   if (evt_CurCall && evt_CurCall->fn == chc_SitDownAtOnce) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_SitDownAtOnce;
       return 0;
     }
@@ -522,7 +526,7 @@ int chc_SitDownAtOnce(CHARACTER **ch, char **name) {
 
 int chc_GetUp(CHARACTER **ch, char **name) {
   if (evt_CurCall && evt_CurCall->fn == chc_GetUp) {
-    if ((*ch)->actions) {
+    if (ch_Busy(*ch)) {
       evt_Cur->waitfn = chc_GetUp;
       return 0;
     }
@@ -589,7 +593,7 @@ int chc_CharacterIdle(CHARACTER **ch) {
     evt_Error(evt_Cur, evt_Cur->pc, "CharacterIdle(): Invalid character");
     return 0;
   }
-  return (*ch)->actions == 0;
+  return !ch_Busy(*ch);
 }
 /* 0x40cbe0, StopCharacter(ch): removes all actions of the character (ch_StopActions); 0, also after an error */
 
@@ -611,7 +615,7 @@ int chc_KillCharacterAnimations(CHARACTER **ch) {
               "DeleteCharacterAnimations(): Invalid character");
     return 0;
   }
-  if (a = (*ch)->actions) {
+  if (a = ch_ViewHead(*ch)) {
     a->stop = 1;
     while (a->next)
       ch_RemoveAction(a->next);
@@ -642,7 +646,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
         found = ch_List[i];
         break;
       }
-      a = ch_List[i]->actions;
+      a = ch_List[i]->actions ? ch_List[i]->actions : ch_Display() ? ch_List[i]->pres : 0;
       if (a && a->type == '-' &&
           d3_VecEqual(&a->u.walk.tpos, &pos.v, (float)*dist)) {
         found = ch_List[i];
