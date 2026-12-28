@@ -514,7 +514,6 @@ typedef struct
   char pad27[0x1];
 } D3TRI;
 
-void d3_TransformSurf(D3OBJECT *obj);        /* 0x43d7c0 */
 char d3_RelightObject(struct D3OBJECT *obj); /* 0x453280 */
 void d3_LocalToWorld(struct D3OBJECT *obj, const struct D3VECTOR *in,
                      struct D3VECTOR *out); /* 0x458c10 */

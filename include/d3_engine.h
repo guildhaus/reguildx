@@ -46,7 +46,6 @@ extern const int d3_TriEdge
 extern struct D3SKY *d3_Sky;      /* 0x633dd4, d3_sky.c (D3SKY, d3_sky.h) */
 extern int d3s_NumUVs;            /* 0xfb925c */
 extern int d3s_CntVerts;          /* 0xfb9220 */
-extern int d3_ClipExtraTris;      /* 0x63346c */
 #include "d3_types.h"
 extern unsigned int d3_SortCount_cnt; /* 0xfc2dcc */
 extern int d3_TriCnt_val;           /* 0xfc7b60 */
@@ -73,13 +72,10 @@ void d3fl_FreeTiles(struct D3FLMAP *map); /* 0x441db0, d3_fl.c */
 
 /* d3_engine.c functions referenced before their definition */
 D3SURF *d3_SelectSurf(D3OBJECT *obj);                      /* 0x43a000 */
-void d3_DrawSortedD3D(void);                               /* 0x43a7d0 */
-void d3_DrawSortedSW(void);                                /* 0x43b080 */
 void d3_UpdateAll(unsigned char full);                     /* 0x43b6e0 */
 void d3_LinkTop(D3OBJECT *obj);                            /* 0x43ca20 */
 void d3_SetCamera(D3OBJECT *obj);                          /* 0x43cbe0 */
 void d3_FreeSurf(D3SURF *s);                               /* 0x43cc90 */
-void d3_DeflateObject(D3OBJECT *obj);                      /* 0x43da00 */
 
 /* ---- round 2 (0x439000..0x43e000) ---- */
 /* view and fog state */
@@ -127,7 +123,6 @@ struct D3BGF *d3io_LoadObject(
 
 extern char d3_EditorMode; /* 0x633438, editor / tool mode (reasoned guess) */
 extern float d3_flInvFarZ;   /* 0xfc2dd4, 1 / d3_flFarZ */
-extern char d3_LightsChanged; /* 0x633b14 */
 char d3s_FreeLightCB(
     D3OBJECT *obj,
     D3OBJECT *light); /* 0x45cd60, d3s.c, d3_ForEachObject callback */
@@ -137,8 +132,6 @@ void d3_FreeMesh(D3OBJECT *obj);      /* 0x43cd80 */
 
 extern float d3_WHalf; /* 0xfe75f8 */
 extern float d3_HalfH_val; /* 0xfe75b8 */
-extern int
-    d3_ViewBottomEffect_val; /* 0xfe73a4, the view's bottom edge (h + y) as 16.16 fixed (d3_SetViewport) */
 void d3d_SetViewport(float fov, float aspect, float w, float h, float x, float y, float zn,
                      float zf); /* tl:0x430310, the TL's sets the projection too */
 void d3_SetupFrustum(
@@ -150,10 +143,6 @@ void d3_UpdateWorldMatrix(struct D3OBJECT *obj, struct D3OBJECT *camera,
 void d3_PointToRef(struct D3OBJECT *obj, struct D3OBJECT *ref,
                    struct D3VECTOR *in, struct D3VECTOR *out); /* 0x458b20 */
 
-typedef struct D3TEXMAP { /* d3_SetObjectAlpha: a texture and its replacement */
-  struct TSTEXTURE *from;
-  struct TSTEXTURE *to;
-} D3TEXMAP;
 struct TSTEXTURE;
 struct TSTEXTURE *tex_ReleaseAlias(struct TSTEXTURE *tex,
                                    char group); /* 0x461610, ts_texture.c */
@@ -200,12 +189,6 @@ extern float d3_fZMax; /* 0xfc5338 */
 extern int d3_ObjectsTested; /* 0x633494, objects tested / drawn */
 extern int d3_ObjectsDrawn;  /* 0x633498 */
 extern unsigned int
-    d3_LightKeysCulled; /* 0x633b08, light keys this frame spent on culled lights */
-extern unsigned int
-    d3_LightKeysVisible; /* 0x633b0c, light keys this frame spent on visible lights */
-extern unsigned int
-    d3_LightGeneration; /* 0x633b10, lightmap generation, D3MESH::lightGeneration holds the one drawn */
-extern unsigned int
     d3_LightKeyBudgetCulled; /* 0x5fcc6c, per-frame key budget for culled lights */
 extern unsigned int
     d3_LightKeyBudgetVisible; /* 0x5fcc70, per-frame key budget for visible lights */
@@ -218,7 +201,6 @@ struct D3SURF;
 struct D3MATRIX;
 void d3_TransformVerts(struct D3OBJECT *obj, struct D3SURF *info,
                        struct D3MATRIX *m); /* 0x459300 */
-void d3_ProjectMesh(D3OBJECT *obj);        /* 0x438f60 */
 
 /* float to int in the current rounding mode (the original's fistp) */
 __inline void d3_FtoI(int *dst, float f){
@@ -230,7 +212,6 @@ __inline void d3_FtoI(int *dst, float f){
 
 /* ---- round 3 (worker d3_left) ---- */
 extern int d3_TexSwitches_val; /* 0xfe75b4 */
-char dd_LockNoWait(void);      /* 0x41df80, dd_vesa.c */
 extern D3VECTOR4
     d3engine_Frustum[5]; /* 0xfc2960, corner directions of the view, then (0, 0, 1) */
 #ifndef DATA_VIEWS_H
@@ -284,18 +265,11 @@ extern D3CLIPSTATE d3_stStateClip; /* 0xfc5060 */
 #define d3_Planes (d3_stStateClip.planes)
 extern D3OBJECT d3e_TopHead_rec;                  /* 0xfc5100, list start marker */
 extern struct D3DCONFIG d3_DefaultD3DConfig; /* 0x5fb5b4 */
-extern unsigned char dd_BBitsVal, dd_cGBits,
-    dd_BitsR; /* 0x1464fbd, 0x1463580, 0x1463570 */
 extern float
-    d3engine_XAngleHalf; /* 0xfe7600, atan2(d3_WHalf, d3_ScaleXVal) (d3_Init), no reader */
+    d3engine_XAngleHalf; /* 0xfe7600 (tl:0xff7ac4), atan2(d3_WHalf, d3_ScaleXVal) (d3_Init), no reader */
 extern float
-    d3_YAngHalf; /* 0xfe75bc, atan2(d3_HalfH_val, d3e_ScaleY) (d3_Init), no reader */
+    d3_YAngHalf; /* 0xfe75bc (tl:0xff7ab8), atan2(d3_HalfH_val, d3e_ScaleY) (d3_Init), no reader */
 void d3io_NoopCallback(void *t);                       /* 0x44ee40 */
-char dd_Init(int mode, int bpp, HWND parent, int unk); /* 0x41cfb0, dd_vesa.c */
-void dd_SetClipRect(int left, int top, int right,
-                    int bottom); /* 0x41d190, dd_vesa.c */
-char dd_SetMode(int xres, int yres, int bpp, int mode, HWND wnd, int notused,
-                char triple);                    /* 0x41d2e0, dd_vesa.c */
 struct D3DCONFIG;
 void d3d_SetConfig(struct D3DCONFIG *c); /* 0x436560, d3_d3d.c */
 void d3d_SetWBuffer(char w);             /* 0x437060, d3_d3d.c */
@@ -308,7 +282,6 @@ extern int d3_TextureBytes_az7;    /* 0xfc2dc0, texture bytes used this frame */
 extern float ts_ScrollV[32], ts_ScrollUTbl[32]; /* 0xfb9120, 0xfb90a0 */
 /* 0x63345d: the first byte of d3_NoTextures (d3.h), read as a byte */
 D3OBJECT *d3_SpawnObject(int type, char *name); /* 0x43c570 */
-void d3_AllocObjectPolys(D3SURF *info);         /* 0x43cc10 */
 void d3_AddObjectDrawData(D3OBJECT *obj);       /* 0x43cfb0 */
 /* Copy (D3_COPY_AT in d3_d3d.h). */
 #define D3E_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
@@ -346,7 +319,6 @@ char d3_DrawObjectCB(D3OBJECT *obj);             /* 0x43a160 */
 void par_Draw(D3PARTSYS *ps); /* 0x455a90 */
 struct D3SKY;
 char d3sky_Draw(struct D3SKY *s);        /* 0x45d500 */
-void d3_DrawSorted(void);                /* 0x43b600 */
 void ts_UpdateScroll(unsigned long now); /* 0x460cb0 */
 
 #include "d3_event.h" /* the event tables ("d3e:"), d3_event.c */
@@ -366,8 +338,6 @@ char d3_ForEachObject2(
     void (*cb)(
         D3OBJECT *obj)); /* 0x438e60; cb's result is not read: the callers pass
 their char / int returning callbacks (ls_HookBuildingCB, init_TextureSetHook ..) cast to void (*)(D3OBJECT *) */
-void d3_ClipMesh(D3CLIP mask, D3VERTEX *v, int nverts, D3TRI *t,
-                 int ntris);                           /* 0x439a60 */
 void d3_AppendSibling(D3OBJECT *first, D3OBJECT *obj); /* 0x43cb20 */
 void d3_SetAlpha(
     D3OBJECT *obj,

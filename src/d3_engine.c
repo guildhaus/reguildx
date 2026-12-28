@@ -828,13 +828,13 @@ void d3_SetObjectRotXYZ(D3OBJECT *obj, float x, float y, float z) {
 /* 0x43b950, sets the view rectangle, the depth range and the projection scale. d3engine_ScreenH_val / d3_ScreenW_ey6
    (0xfc2df0, 0xfc2df4) are the int screen height / width last set (every caller passes d2_ScreenWidth,
    d2_ScreenHVar or d3engine_CfgInfo.w, d3engine_CfgInfo.h); they are write-only - this function's change check
-   compares them and d3_SetFogRange / d3_SetFog pass them back unchanged. d3_ViewBottomEffect_val is the bottom edge
-   as 16.16 fixed, the float at 0xfc2ddc a scale set to 1 (a reasoned guess: neither has a reader). */
+   compares them and d3_SetFogRange / d3_SetFog pass them back unchanged. The exe's also stores the bottom edge
+   (h + y) as 16.16 fixed at 0xfe73a4 and a scale set to 1 at 0xfc2ddc (a reasoned guess: neither has a reader). */
 
 extern float d3e_AspectF; /* tl:0xfe7918, below */
 
 void d3_SetViewport(float w, float h, float x, float y, float zn, float zf,
-                    float scale, int a, int b) { /* tl:0x431ee0, no d3_ViewBottomEffect_val / 0xfc2ddc / cleared
+                    float scale, int a, int b) { /* tl:0x431ee0, no 0xfe73a4 / 0xfc2ddc / cleared
                                     flags; the projection goes to the device (d3d_SetViewport) after the frustum;
                                     scale stored after the aspect (the store between moves the whole store block) */
   int left, top, right, bottom;
@@ -2111,7 +2111,6 @@ float d3_FogEnd2_ay6;                 /* 0xfc5340 */
 float d3_MinZ_val;                    /* 0xfc5344 */
 float d3_ScaleXVal;                  /* 0xfc5348, projection */
 int d3_TriCnt_val;                  /* 0xfc7b60 */
-int d3_ViewBottomEffect_val;              /* 0xfe73a4 */
 float d3_ViewX_py9;                   /* 0xfe73a8 */
 float d3_fZNear;                   /* 0xfe73b4 */
 float d3e_ZSavedFar;               /* 0xfe73bc, d3_flFarZ while the fog is off */
@@ -2139,6 +2138,4 @@ int d3s_nXL;     /* 0xfc5334 */
 int d3s_XRVal;     /* 0xfc533c */
 D3SCENE d3_Scenes_afa5[D3_MAX_SCENES]; /* 0xfd7ba0 */
 int d3s_SpanLength;                  /* 0xfe73a0 */
-unsigned short *d3s_Dst16_py7;        /* 0xfe73b0 */
 int d3s_Area_kz7;                     /* 0xfe73b8 */
-int d3s_Fill;                     /* 0xfe75ac */
