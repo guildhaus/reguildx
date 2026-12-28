@@ -608,6 +608,9 @@ void gm_ChooseHeadIcon(struct AICHAR *c); /* 0x4fb890 */
 void gm_SetJob(int i, unsigned n);        /* 0x504790 */
 
 extern char cm_ChatLogList[]; /* 0x75fba0 */
+/* the port's: nonzero once the server has said that the games differ (CMSYS_DESYNC), on every machine at the same
+   message; it stays set, as a game that agrees again may still differ where the hash does not look */
+extern int cm_GamesApart;
 
 void cm_PlaceFighter(struct AICHAR *c, struct D3VECTOR *pos,
                      struct D3VECTOR *rot, int v); /* 0x4cc720 */

@@ -92,6 +92,11 @@ pub const announce_ms = 3000;
 pub const loop_ms = 15;
 /// the game loop's sleep: the port's turns go as soon as the games' TURN_DONEs allow (LOCKSTEP)
 pub const game_loop_ms = 1;
+/// The port's: a SYNC barrier of games that differ (Hashes.ever_apart) is released after this long without all its
+/// syncs. Games apart can run different scenes (cmscene.c: other votes, each with a sync of its own), so one game
+/// can wait at a barrier for a sync the other never sends, and both stand for good: the clock waits for the barrier,
+/// the other game for the clock. Never in games that agree
+pub const apart_sync_ms = 10_000;
 /// the game's upload and loading loops sleep only every this many iterations
 pub const pace_every = 16;
 /// the load blocks a connection's send queue holds ahead in the fan-out: more than its link's buffer takes
@@ -340,6 +345,8 @@ const Hashes = struct {
     apart_minutes: u32 = 0,
     /// the latest minute judged, apart or not (the host's network overview, shell.zig Overview)
     judged: ?Time = null,
+    /// set at the first minute apart and kept: games that agree again can still differ where the hash does not look
+    ever_apart: bool = false,
 
     /// more minutes waiting means a game sends no hashes: the oldest is given up
     const max_pending = 8;
@@ -401,6 +408,8 @@ pub const Session = struct {
     solo: ?Solo = null,
     /// the port's desync check (`Hashes`)
     hashes: Hashes = .{},
+    /// since when a SYNC barrier waits for a game's sync (apart_sync_ms)
+    sync_wait_since: ?u64 = null,
     /// the port's turn order: the next turn batch to release (`release`); batch 0 is relayed as it comes
     next_batch: u32 = 1,
     /// the turns sent since the game began, the idle ones too: turn n follows batch n - 1 - lookahead
@@ -697,7 +706,9 @@ pub const Session = struct {
     fn gameStep(s: *Session, now: u64) Allocator.Error!bool {
         s.out.sleep_ms = game_loop_ms;
         if (!s.ready) try s.traceChanges(&s.traced_game, "game");
-        const wait = s.anyConn("sync", true) and s.anyConn("sync", false);
+        const partial = s.anyConn("sync", true) and s.anyConn("sync", false);
+        if (!partial) s.sync_wait_since = null;
+        const wait = partial and !try s.syncGivenUp(now);
         if (!wait) for (s.conns[0..conn_count], 0..) |*c, i| {
             if (c.flags.live() and c.flags.sync) {
                 c.flags.sync = false;
@@ -737,6 +748,19 @@ pub const Session = struct {
         // a minute that waited only for the hash of a connection closed since is complete now
         try s.compareHashes();
         return false;
+    }
+
+    /// A partial SYNC barrier of games apart that has waited apart_sync_ms: it is released as complete
+    fn syncGivenUp(s: *Session, now: u64) Allocator.Error!bool {
+        const since = s.sync_wait_since orelse {
+            s.sync_wait_since = now;
+            return false;
+        };
+        if (!s.hashes.ever_apart or now - since < apart_sync_ms) return false;
+        try s.trace("desync: the games differ, a sync barrier released after {d} ms without every game's sync", .{
+            now - since,
+        });
+        return true;
     }
 
     /// The next turn may go: every game has its town (its first TURN_DONE), and fewer than lookahead + 1 turns
@@ -1345,10 +1369,20 @@ pub const Session = struct {
             return s.trace("drops: type {d} of connection {d}, no handler", .{ t.type, t.sender });
         }
         if (t.kind() == .sys) {
+            const c = &s.conns[slot];
+            // A connection holds one sync. Games that differ can pair their syncs apart, so that a game's day
+            // barrier (cm.c cm_SendDayBarrier, which does not wait) follows its own sync still held; the next
+            // replacing it would leave that game waiting for its answer for good. Never in games that agree
+            const is_sync = @as(frame.Sys, @fromBackingInt(t.peek(frame.SysMsg).kind)) == .sync;
+            if (is_sync and c.flags.used and c.flags.sync and s.hashes.ever_apart) {
+                try s.trace("desync: the games differ, connection {d}'s held sync released by its next", .{slot});
+                const m = c.sync;
+                try s.push(slot, &m);
+            }
             s.noteSys(slot, t);
             switch (@as(frame.Sys, @fromBackingInt(t.peek(frame.SysMsg).kind))) {
                 .sync => {
-                    s.conns[slot].sync = t.*;
+                    c.sync = t.*;
                     return;
                 },
                 .turn_done, .solo_clock => return,
@@ -1455,6 +1489,7 @@ pub const Session = struct {
         if (h.apart_since != null) return;
         h.apart_since = e.when;
         h.apart_minutes = 1;
+        h.ever_apart = true;
         try s.out.trace.print(s.gpa, "desync: {f} the hashes differ:", .{When{ .t = e.when }});
         for (e.hash, 0..) |x, i| {
             if (x) |v| try s.out.trace.print(s.gpa, " [{d}] {x:0>16}", .{ i, v });
@@ -3086,6 +3121,52 @@ test "the turn order: paced too, the loading's part of a game waits for the SYNC
     try t.send(0, sysMsg(.sync, 0));
     try t.step();
     try expectSeq(&t, 0, .chat, 10);
+}
+
+test "the SYNC barrier: games apart get one released after apart_sync_ms without the missing sync, others never" {
+    for ([_]bool{ false, true }) |apart| {
+        var t = try Test.init(2);
+        defer t.deinit();
+        t.s.paced = false;
+        try t.running(2);
+        t.s.hashes.ever_apart = apart;
+        try t.send(0, sysMsg(.sync, 0));
+        try t.step();
+        try t.turnDone(2);
+        try t.step();
+        try testing.expect(t.s.conns[0].flags.sync);
+        t.now += apart_sync_ms - loop_ms;
+        try t.step();
+        try testing.expectEqual(!apart, t.s.conns[0].flags.sync);
+        const line = "desync: the games differ, a sync barrier released after 10000 ms without every game's sync\n";
+        try testing.expectEqual(apart, std.mem.indexOf(u8, t.s.out.trace.items, line) != null);
+    }
+}
+
+test "the SYNC barrier: games apart answer a held sync when its connection sends the next" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(2);
+    t.s.hashes.ever_apart = true;
+    var s0 = sysMsg(.sync, 0);
+    s0.idx = 41;
+    try t.send(0, s0);
+    try t.step();
+    try t.turnDone(2);
+    for (0..2) |i| {
+        _ = try t.nextTurn(@intCast(i));
+        try t.nothing(@intCast(i));
+    }
+    var s1 = sysMsg(.sync, 0);
+    s1.idx = 42;
+    try t.send(0, s1);
+    try t.turnDone(2);
+    const m = try t.next(0, .sys);
+    try testing.expectEqual(41, m.idx);
+    try testing.expect(t.s.conns[0].flags.sync);
+    try testing.expectEqual(42, t.s.conns[0].sync.idx);
+    try testing.expect(t.traced("desync: the games differ, connection 0's held sync released by its next\n"));
 }
 
 test "the turn order (UNPACED): the loading's parts of a barrier go by slot; then the turns' batches" {

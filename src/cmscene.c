@@ -78,6 +78,7 @@ extern GAPDATA full_data_602568[];
 #include "poker.h"
 #include "gfx.h"
 #include "rt.h"
+#include "netsum.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -4290,6 +4291,20 @@ int cm_PartyAnswered(G28REC *party) {
   }
   return ok;
 }
+/* the port's: cm_PartyAnswered for cm_RunSceneParty's waits, from the scene tick start on. Games that differ may run
+   different votes (other office holders, other applicants): a member's answer that the other machine never sends
+   would hold this machine in the wait and the other at its next sync, both for good. Once the server has said
+   that the games differ (cm_GamesApart), the wait ends when every member had his answer time and more; never in
+   a synced game */
+static int cm_PartyWaitOver(G28REC *party, int start) {
+  if (cm_PartyAnswered(party) != 0)
+    return 1;
+  if (cm_GamesApart == 0 || cm_SceneTicks - start <= (party->used + 2) * cm_SceneDuration)
+    return 0;
+  netsum_Trace("cm: party %d (kind %d): the games differ, the wait for its members' answers is given up", party->id,
+               party->kind);
+  return 1;
+}
 /* 0x4e37a0, shows the texts of the scene party m: every one of its used members' cutscene records
    (cm_CutInfos) that is valid and not yet announced (recvFlag) gets its text printed in the party's
    window, separated by "$A" */
@@ -4335,7 +4350,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
   CMCUTTYPEMSG msg;
   CMCUTINFO rec;
   CMCUTINFO next;
-  int saved, i, me, prev, h;
+  int saved, i, me, prev, h, start;
   AICHAR *c;
   void (*cb)();
 
@@ -4423,7 +4438,8 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           break;
         }
       }
-      while (cm_PartyAnswered(party) == 0) {
+      start = cm_SceneTicks;
+      while (cm_PartyWaitOver(party, start) == 0) {
         cm_ShowPartyTexts(party);
         sv_SetStatusText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
         sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
@@ -4440,7 +4456,8 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
       }
       if (me != -1)
         prev = cm_PrevPartyMember(party, me);
-      while (cm_PartyAnswered(party) == 0) {
+      start = cm_SceneTicks;
+      while (cm_PartyWaitOver(party, start) == 0) {
         cm_ShowPartyTexts(party);
         sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
         if (me != -1 && (me == 0 || cm_CutInfos[prev].valid == 1) &&

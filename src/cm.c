@@ -3863,6 +3863,8 @@ static void cm_SendStateHash(unsigned long long hash) {
 /* cm_ExChat's rule: the log is cleared once it holds more than this many lines */
 #define CM_CHAT_LOG_LINES 5
 
+int cm_GamesApart = 0;
+
 /* the port's: CMSYS_DESYNC's handler, the server's verdict on the players' state hashes of a minute: a line in the
    chat log, which the quick chat strip shows for a moment and the chat console keeps */
 static void cm_DesyncArrived(const int *arg) {
@@ -3876,6 +3878,8 @@ static void cm_DesyncArrived(const int *arg) {
   else
     sprintf(line, "The games agree again at %02d:%02d (year %d).", arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN],
             arg[CMSYS_HASH_YEAR]);
+  if (arg[CMSYS_DESYNC_APART] != 0)
+    cm_GamesApart = 1;
   netsum_Trace("desync: shown: %s", line);
   netstats_Desync(arg[CMSYS_DESYNC_APART], arg[CMSYS_HASH_YEAR], arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN]);
   netsum_Note(line);

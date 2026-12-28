@@ -151,6 +151,7 @@ int he_RegisterEventTypeA2();
 #include "mission.h"
 #include "rmsg.h"
 #include "aishared.h" /* the port's: a human who left the game */
+#include "netsum.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
@@ -892,6 +893,12 @@ void he_AllocTransport(AIJOB *e) {
   gm_FindById(0, &o, 0, t->transportCart);
   if (o == 0)
     goto fail;
+  /* the port's: another object under the cart's id (a desynced game's) has no cart man, which the original took
+     as given and crashed on (sceneObj below); never in a synced game */
+  if (o->sceneObj == 0) {
+    netsum_Trace("he: transport event %d: object %d has no cart man, the event is dropped", e->id, t->transportCart);
+    goto fail;
+  }
   to = gm_BuildQuery(1, 1, t->transportGoal);
   if (to == 0)
     goto fail;
@@ -3879,6 +3886,13 @@ void he_AllocBuyBuilding(AIJOB *e) {
   AIBLD *b;
 
   b = gm_FindBuildingById(e->bldId);
+  /* the port's: a building another machine has and this one has not (a desynced game's), which the original
+     crashed on; never in a synced game */
+  if (b == 0) {
+    netsum_Trace("he: building purchase event %d: no building %d, the event is dropped", e->id, e->bldId);
+    he_FreeEvent(e);
+    return;
+  }
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, util_Random(10) + 10, 0);
   cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x200, 0);

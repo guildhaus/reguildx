@@ -146,6 +146,7 @@ int he_RegisterEventTypeA2();
 #include "amt.h"
 #include "mission.h"
 #include "rmsg.h"
+#include "netsum.h"
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
@@ -1100,6 +1101,12 @@ void he_RunTrade(AIJOB *ev) {
     return;
   }
   cargo = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+  /* the port's: another object under the cart's id (a desynced game's) has no cargo area, which the original took
+     as given and crashed on; never in a synced game */
+  if (cargo == 0) {
+    netsum_Trace("he: trade event %d: object %d has no cargo, the event is dropped", ev->id, t->cart);
+    goto done;
+  }
   slots = cargo->level.lvl1c < 3 ? cargo->level.lvl1c : 3;
   found = 0;
   for (i = 0; found == 0 && i < slots; i++) {
