@@ -263,18 +263,24 @@ float ahm_PlaceFactor(AICHAR *c, int id) {
 /* 0x4eb180, the research state of the object o: the first research event (kinds 4, 0x95 .. 0x97) of the event list 0x53e400 (1, 3, *(o + 1)) decides: 4 (only with
    flag: *a = 0, *f = 0.0), 1 (the share of the research done in *f, 0 .. 1), 2 / 3 (the same, with the recipe / share id (+0xb0) in *a); 0 when there is none.
    The clamp is max(min(share, 1), 0) written out (each operand evaluated twice, as a MIN / MAX macro pair expands); the share lives in a stack slot,
-   case 0x95 in its own variable (the original keeps it in the dead `a` argument slot, 0x96 / 0x97 in the `o` slot). */
+   case 0x95 in its own variable (the original keeps it in the dead `a` argument slot, 0x96 / 0x97 in the `o` slot).
+   The port's: the first by id, not by slot: the records are shared, in other slots on each machine */
+
+static int ahm_IsStateKind(const AIJOB *ev) {
+  return ev->kind == HE_ALCHIMIST_NEUES_REZEPT || ev->kind == HE_ALCHIMIST_REZEPT_VERBESSERN ||
+         ev->kind == HE_ALCHIMIST_TRAINIEREN || ev->kind == HE_PRODUKTION;
+}
 
 int ahm_ResearchState(AIBLD *o, int *a, float *f, int flag) {
-  AIJOB *ev;
+  AIJOB *ev, *first = 0;
   float s, v;
 
-  ev = he_FindEvent(1, 3, o->id);
-  while (ev != 0) {
+  for (ev = he_FindEvent(1, 3, o->id); ev != 0; ev = he_NextEvent())
+    if (ahm_IsStateKind(ev) && (first == 0 || ev->id < first->id))
+      first = ev;
+  ev = first;
+  if (ev != 0) {
     switch (ev->kind) {
-    default:
-      ev = he_NextEvent();
-      break;
     case HE_ALCHIMIST_NEUES_REZEPT:
       s = ((float)ev->recipeTotal - (float)ev->recipeLeft) /
           (float)ev->recipeTotal;
@@ -306,17 +312,15 @@ int ahm_ResearchState(AIBLD *o, int *a, float *f, int flag) {
   return 0;
 }
 /* 0x4eb410, restarts the research events (kinds 0x95 .. 0x97) of the object o: the due clock (+0x52) is set to the game clock ai_Time_rec and the event is told
-   (0x4c4c60, -2) */
+   (0x4c4c60, -2). The port's: the end goes with the post (he_SendDueNow), the window's end of shared records */
 
 void ahm_RescheduleResearch(AIBLD *o) {
   AIJOB *ev;
 
   ev = he_FindEvent(1, 3, o->id);
   while (ev != 0) {
-    if (0x95 <= ev->kind && ev->kind <= 0x97) {
-      ev->end = ai_Time_rec;
-      cm_SendExSetHE(-2, ev);
-    }
+    if (0x95 <= ev->kind && ev->kind <= 0x97)
+      he_SendDueNow(-2, ev);
     ev = he_NextEvent();
   }
 }

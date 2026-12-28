@@ -675,6 +675,19 @@ void lc_FireWorker(AIBLD *bld, AICHAR *c) {
   cm_SendLongMessage(&msg);
 }
 
+void lc_PromoteWorker(AIBLD *bld, AICHAR *c) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_BEFOERDERN;
+  msg.flags = 2;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = bld->id;
+  msg.time = ai_Time_rec;
+  msg.arg[0] = c->netId;
+  cm_SendLongMessage(&msg);
+}
+
 /* 0x5aab80, the personnel book of the building bld (ob_PERSONALBUCH, the book model model; 5511 B): four pages
    ("Buch\Personalbuch_1" .. _4, the thieves' guild classes 4 / 0x13 / 0x10 their own first page). Page 1 holds
    the wage slider (AIBLD.wageRate AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX), the workers' treatment list (AIBLD.workRate, the texts 0x1a2e ..
@@ -1142,14 +1155,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
                      TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN_FEEDBACK_WEIBLICH,
                      c->id, bt->title + TXT_PERSONAL_WEIBLICH, a, b);
         if (sv_MessageBox((intptr_t)text2, 0) != 0) {
-          memset(&msg, 0, sizeof(msg));
-          msg.type = HE_BEFOERDERN;
-          msg.flags = 2;
-          msg.to = ai_Chars[ai_PlayerId].netId;
-          msg.fromId = bld->id;
-          msg.time = ai_Time_rec;
-          msg.arg[0] = c->netId;
-          cm_SendLongMessage(&msg);
+          lc_PromoteWorker(bld, c);
           for (k = 0; k < 3; k++) {
             d2_SetForm(book->views[k], 2);
             io_PrintText((intptr_t)"$C");
@@ -1531,14 +1537,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
         txt_Format(text, TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN + 2, 4);
         sv_MessageBox((intptr_t)text, 0);
       } else {
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_BEFOERDERN;
-        msg.flags = 2;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
-        msg.arg[0] = c->netId;
-        cm_SendLongMessage(&msg);
+        lc_PromoteWorker(bld, c);
         sel = -1;
       }
     }

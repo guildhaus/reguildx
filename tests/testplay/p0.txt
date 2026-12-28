@@ -268,3 +268,18 @@ year 0 17:30 RESEARCH 39.0 0 expect issued
 year 0 17:32 RESEARCH 39.0 1 expect skipped
 year 0 17:34 EXTEND 4.0 0 expect issued
 year 0 17:36 EXTEND 41.0 0 expect skipped
+# The money messenger (docs/events.md): the exchange office takes money in and sends half of it to the player's own
+# slot, a day later the bank's; one runs, so a second is not sent; the rest goes back to the player.
+year 1 17:00 STOCK 14.2 200000 expect applied
+year 1 17:05 MESSENGER 14.2 0 100000 expect issued
+year 1 17:10 MESSENGER 14.2 0 100000 expect skipped
+year 1 17:15 STOCK 14.2 0 expect applied
+# The alchemist's research (docs/events.md): of title level 5 the player may build a domicile (75), done by noon; it
+# hires the first candidate for it, not a second; the alchemist researches a new recipe (0x95) in his laboratory by
+# day, no training while it runs: the recipe drawn, it takes some 1100 to 1500 minutes of work, done by the evening of
+# year 2 or after the run's end (docs/testing.md has the place's research and the training).
+year 1 09:14 BUILD 75 0 expect issued
+year 1 13:00 ALCHEMIST 0 expect issued
+year 1 13:05 ALCHEMIST 0 expect skipped
+year 1 13:30 ALCHEMY 0 0 expect issued
+year 1 13:35 ALCHEMY 2 0 expect skipped

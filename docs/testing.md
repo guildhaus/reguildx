@@ -13,7 +13,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   parties, markets, the errands (`errand`) and the shared kinds' events (`sevt`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
-  human's own job, the round's figures, a character's room, presentation) and rand() (`rnd`).
+  human's own job, the round's figures, a character's room, a bank's credit offers, presentation) and rand()
+  (`rnd`).
 - The server compares the totals (session.zig `Hashes`) and reports the first minute that differs and the first that
   agrees again; a game that left is not waited for.
 - tools/netsum_diff.zig names the first differing field: `zig build netsum-diff -- <log> ...`.
@@ -63,7 +64,10 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   computer's own messages (forcing the plunder's victim, reserving a grave) and shorten the pact's time;
 - a human's ransom demand, whose kidnapping of a human succeeds by a rare draw: force it;
 - a watch whose target is gone by its message's arrival, or a watch's walk home without a guard room: send the watch
-  with a gone building's id or drop the room.
+  with a gone building's id or drop the room;
+- the alchemist's training and its end, and a place's research to its end: one research runs at a time, and each
+  takes a day or more of the laboratory's day hours: start the training in place of the own research and run a day
+  longer.
 
 ## Checking a change
 

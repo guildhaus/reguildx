@@ -1342,17 +1342,20 @@ static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
 /* the ransom demand 0x3e, the trial's sentences 0x5b and 0x5c, the denunciation 0x2f, the duel challenge 0x46, a
    kontor's carousal 0x38, a healing 0x6c, a gypsy camp's show 0xa1, the gypsy's curse 0x9e and slowdown 0x9f, a
    petty loss 0xa3, the event good 0xa4, a building's people sent home 0x77, a research's object 0x0c, a room upgrade
-   0x1f, a demolition 0x20 and a bought building's new master 0x6e: the original made each on the machine of its
-   character (flag 1), a computer's on its sender's */
+   0x1f, a demolition 0x20, a bought building's new master 0x6e, a master's hire 0x07, a money messenger 0x27, the
+   staff's dismissal 0x31, quitting 0x33 and theft 0x34 and the alchemist's research 0x95 .. 0x97: the original made
+   each on the machine of its character (flag 1), a computer's on its sender's */
 static const unsigned char he_OneMachineKinds[] = {
     HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER, HE_ANSCHWAERZEN_MSG, HE_BELEIDIGUNG_MSG, HE_GELAGE, HE_HEILEN,
     HE_GAUKLER_VORSTELLUNG, HE_ZIGEUNER_FLUCH, HE_ZIGEUNER_TRAEGHEIT, HE_KLEINER_VERLUST, HE_EREIGNIS_WARE,
-    HE_HEIMSCHICKEN, HE_OBJEKT_BAUEN, HE_GEB_RAUM_UPGRADEN, HE_GEB_ABREISSEN, HE_INIT_BETRIEB};
-/* the pamphlet 0x35, the blackmail 0x45, a child's university 0x5f and the domicile 0x9b: their active copy changed
-   its record without a post (the pamphlet's rounds, the blackmail's due time, the university's steps), which its
-   passive copies never saw, or its passive copies ended before the alloc's post came (the domicile's, whose alloc set
-   no due time there), so a network game's copies differ */
-static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI, HE_DOMIZIL};
+    HE_HEIMSCHICKEN, HE_OBJEKT_BAUEN, HE_GEB_RAUM_UPGRADEN, HE_GEB_ABREISSEN, HE_INIT_BETRIEB,
+    HE_MEISTER_EINSTELLEN, HE_GELDBOTE, HE_ENTLASSEN, HE_PERSONAL_KUENDIGEN, HE_PERSONAL_STEHLEN,
+    HE_ALCHIMIST_NEUES_REZEPT, HE_ALCHIMIST_REZEPT_VERBESSERN, HE_ALCHIMIST_TRAINIEREN};
+/* the pamphlet 0x35, the blackmail 0x45, a child's university 0x5f, the domicile 0x9b and the credit 0x23: their
+   active copy changed its record without a post (the pamphlet's rounds, the blackmail's due time, the university's
+   steps, the credit's days left), which its passive copies never saw, or its passive copies ended before the alloc's
+   post came (the domicile's, whose alloc set no due time there), so a network game's copies differ */
+static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI, HE_DOMIZIL, HE_KREDIT};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1452,6 +1455,15 @@ static void he_ShareLoadedErrand(AIJOB *e) {
       e->stage = 1;
     break;
   }
+}
+
+/* single player's older master hire 0x07 or promotion 0x32 as the port's: a hire waiting for its spawn, which its
+   slot alone named, spawns anew; a promotion's rank drop slot, which no load keeps, none */
+static void he_ShareLoadedStaff(AIJOB *e) {
+  if (e->kind == HE_MEISTER_EINSTELLEN && e->stage == 2)
+    e->stage = 1;
+  if (e->kind == HE_BEFOERDERN)
+    e->dropSlot = -1;
 }
 
 /* an older save's dark deed as the port's: the send slots it kept, which no load keeps, none. A sabotage's, a
@@ -1666,6 +1678,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedSecretRoom(e);
     if ((e->opts & HE_COPY_MARKS) != 0)
       he_ShareLoadedBuildWork(e);
+    if ((e->opts & HE_COPY_MARKS) != 0)
+      he_ShareLoadedStaff(e);
     if (e->kind == HE_ERPRESSUNG)
       he_ShareLoadedBlackmail(e);
     if (e->kind == HE_BELEIDIGUNG)
@@ -1810,18 +1824,21 @@ void he_MakeLoadedHumanEvents(void) {
   ai_SharedEnd(region);
 }
 
-/* a shared kind whose message asked for a run every frame (0x10) that the original's round start alone gave it (its
+/* a shared record whose message asked for a run every frame (0x10) that the original's round start alone gave it (its
    one caller of he_RunEveryFrameEvents, main.c main_BeginPlayerRound): the kidnapping's ransom 0x3d, a child's
-   apprenticeship 0x5e and university 0x5f */
-static int he_RunsByRound(int kind) {
-  return kind == HE_SPIELER_ENTFUEHRT || kind == HE_BERUFSAUSBILDUNG || kind == HE_UNI;
+   apprenticeship 0x5e and university 0x5f, a running credit 0x23. An ended credit (paid back by its post, its partner
+   gone) runs at the next minute, which frees it, where the original's borrower freed his own at once (lc.c
+   ai_RepayLoan) */
+static int he_RunsByRound(const AIJOB *e) {
+  return e->kind == HE_SPIELER_ENTFUEHRT || e->kind == HE_BERUFSAUSBILDUNG || e->kind == HE_UNI ||
+         (e->kind == HE_KREDIT && e->stage == 0);
 }
 
 /* whether the record e of a shared kind is due at a minute's pass. One whose message asked for a run every frame (the
    history's comment 0x52 and the robber knights' countdown 0x51, the investment's return 0x56) is due at every
    minute's pass, one that runs by the round at none */
 static int he_SharedDue(const AIJOB *e) {
-  if (he_RunsByRound(e->kind))
+  if (he_RunsByRound(e))
     return 0;
   return (e->opts & HE_OPT_EVERY_FRAME) != 0 || gm_CompareTime(&ai_Time_rec, &e->end) > 0;
 }
@@ -1855,7 +1872,7 @@ static void he_RunSharedPass(int round) {
   for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
     e = &he_Evts[i];
     if (e->kind != 0 && (unsigned char)e->kind < HE_KINDS && he_KindShared(e->kind) && e->id < below &&
-        he_RunsByRound(e->kind) == round) {
+        he_RunsByRound(e) == round) {
       he_SharedPass[n].id = e->id;
       he_SharedPass[n].slot = i;
       n++;

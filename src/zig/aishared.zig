@@ -190,6 +190,17 @@ pub const shared_kinds = [_]u8{
     0x6e, // HE_INIT_BETRIEB, the bought building's new master (he_c.c he_RunInitBusiness)
     0x1f, // HE_GEB_RAUM_UPGRADEN, a room upgrade (he_c.c he_RunRoomUpgrade)
     0x20, // HE_GEB_ABREISSEN, a building's demolition (he_c.c he_RunDemolish)
+    // the credits, the staff's events and the alchemist's research
+    0x23, // HE_KREDIT, a credit, its interest and payback run by the round (he_c.c he_RunKredit)
+    0x27, // HE_GELDBOTE, a money messenger's payment (he_c.c he_RunMoneyMessenger)
+    0x07, // HE_MEISTER_EINSTELLEN, a master's hire (he_c.c he_RunHireMaster)
+    0x31, // HE_ENTLASSEN, a dismissal (he_c.c he_RunDismissal)
+    0x32, // HE_BEFOERDERN, a promotion (he_c.c he_RunPromotion)
+    0x33, // HE_PERSONAL_KUENDIGEN, a worker who quits (he_c.c he_RunWorkerQuits)
+    0x34, // HE_PERSONAL_STEHLEN, a worker who steals (he_c.c he_RunWorkerTheft)
+    0x95, // HE_ALCHIMIST_NEUES_REZEPT, the alchemist's new recipe (he_recipe.c he_RunRecipeResearch)
+    0x96, // HE_ALCHIMIST_REZEPT_VERBESSERN, the alchemist's research of a place (he_recipe.c he_RunResearchRecipe)
+    0x97, // HE_ALCHIMIST_TRAINIEREN, the alchemist's training of a share (he_recipe.c he_RunTrainShare)
 };
 
 const shared_table: [256]bool = blk: {
@@ -390,6 +401,9 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x0f));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x0d));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x1b));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x23));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x31));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x96));
         // the message box, a tip, the plague's reaper
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));

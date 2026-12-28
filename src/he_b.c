@@ -246,14 +246,15 @@ struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
 float gm_TitlePeriodServed(int n, struct AITIME *out);
 
 /* 0x568aa0, ends every started loan event 0x23 (he_EndEventNow) whose partner (AIJOB.loanPartner, the other party's
-   netId) is the character c: gm_ReleaseCharacter calls it before the character is released */
+   netId) is the character c: gm_ReleaseCharacter calls it before the character is released. The original's test
+   of the copy marks (opts & 3) picked the active copy; a shared record is every machine's, without marks */
 
 void he_EndKind23Events(AICHAR *rec) {
   AICHAR *c = rec;
   AIJOB *e;
 
   for (e = he_FindEvent(1, 0, HE_KREDIT); e != 0; e = he_NextEvent()) {
-    if ((e->opts & 3) != 0 && e->loanPartner == c->netId)
+    if (e->loanPartner == c->netId)
       he_EndEventNow(e);
   }
 }

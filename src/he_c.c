@@ -747,7 +747,10 @@ void he_RunHireWorker(AIJOB *e) {
    job, title 0 (ai_PermsDirty), and with hires left one is counted: it pays the cost (cm_SendMoveGoodsUnchecked) to
    the event's character, a player character (kind 6 / 7) gets the news 0x1bb1; it walks to the target object's
    entrance ("dummy_EINGANG"; target 0: the building's main room object, -1: its 0xfd object); with hires left
-   stage 1 again 10 .. 19 minutes later, else the event is freed */
+   stage 1 again 10 .. 19 minutes later, else the event is freed.
+   The port's: a shared kind, run in the events' region on every machine: the spawn applies in place and its
+   character is kept as hirePerson in the run that sent it (the slot is each machine's number), its sends in place,
+   its news notices */
 void he_RunHireMaster(AIJOB *e) {
   AIJOB *h = e;
   AIBLD *b;
@@ -776,14 +779,15 @@ void he_RunHireMaster(AIJOB *e) {
     bt = &ai_BTypesPtr[b->type];
     if (cost > gm_GetGoodsValue(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD + 1, b);
-      he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2,
-                             b->id, h->hireTarget, 0, 0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2, b->id, h->hireTarget, 0, 0);
       he_FreeEvent(e);
       return;
     }
     for (i = 0; i < 1; i++) {
       if (h->hireCount[i] > 0) {
-        h->hireSlot = cm_SendHire(b, AICHAR_FOREMAN, 0, bt->jobs[h->hireJob]);
+        p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_FOREMAN, 0, bt->jobs[h->hireJob]));
+        h->hireSlot = -1;
+        h->hirePerson = p != 0 ? p->netId : HE_NO_CUSTOMER;
         break;
       }
     }
@@ -792,22 +796,18 @@ void he_RunHireMaster(AIJOB *e) {
     e->stage = e->stage + 1;
     return;
   case 2:
-    if (cm_GetSlotState(h->hireSlot) == CM_SLOT_PENDING)
-      return;
-    p = (AICHAR *)cm_GetSlotValue(h->hireSlot);
+    p = h->hirePerson != HE_NO_CUSTOMER ? gm_FindChar(h->hirePerson) : 0;
     if (p == 0) {
-      he_ShowNews(ai_Chars[e->chr].netId, -1, "Einwohnerlimit erreicht!", 0,
-                  0x5f8, 0);
+      he_Notice(ai_Chars[e->chr].netId, -1, "Einwohnerlimit erreicht!", 0, 0x5f8, 0);
       he_FreeEvent(e);
       return;
     }
     ai_PermsDirty = 1;
-    h->hirePerson = p->netId;
     b = gm_BuildQuery(1, 1, e->from);
     if (b == 0)
       break;
     bt = &ai_BTypesPtr[b->type];
-    n = (AICHAR *)cm_GetSlotValue(h->hireSlot);
+    n = p;
     n->jobId = bt->jobs[h->hireJob];
     n->title = 0;
     for (i = 0; i < 1; i++) {
@@ -817,8 +817,8 @@ void he_RunHireMaster(AIJOB *e) {
         h->hireCount[i]--;
         if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
           txt_Format(text, TXT_NEV_MEISTER_PLUS, cost, p->id, b);
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x5f2,
-                                 b->id, h->hireTarget, 0, "_NACHRICHTEN_HS_03");
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x5f2, b->id, h->hireTarget, 0,
+                             "_NACHRICHTEN_HS_03");
         }
         cm_SendMoveGoodsUnchecked(p->netId, ai_Chars[e->chr].netId,
                                   ai_OwnPlayer, cost);
@@ -4020,7 +4020,9 @@ void he_RunBuyBuilding(AIJOB *ev) {
    due clock is now, the payback date is days days from now at 8:00, daysLeft = days. A posted event (opts 2) whose
    building has a player owner (kind 6 / 7) gives the owner the news 0x18d7 (the partner, the building, amount,
    interest, days, the building's money: its object of the player's moneyGood) and reports the owner for the law
-   0xe with the interest (gv_Accuse) */
+   0xe with the interest (gv_Accuse).
+   The port's: a shared kind, its alloc in the events' region on every machine: the news a notice, the report's draws
+   from the events' stream and its crime in place */
 
 void he_AllocKredit(AIJOB *e) {
   AIJOB *l = e;
@@ -4038,7 +4040,7 @@ void he_AllocKredit(AIJOB *e) {
   l->loanDue.sec = 0;
   l->loanDaysLeft = l->loanDays;
   b = gm_BuildQuery(1, 1, e->bldId);
-  if (b == 0 || !he_IsActive(e))
+  if (b == 0)
     return;
   owner = &ai_Chars[b->owner];
   partner = gm_FindChar(l->loanPartner);
@@ -4049,7 +4051,7 @@ void he_AllocKredit(AIJOB *e) {
       cash = o->count;
     txt_Format(text, TXT_MN_KREDITE_NEHMER_EVENTS_GENOMMEN, partner->id, b,
                l->loanAmount, l->loanInterest, l->loanDays, TXT_QUARTAL, cash);
-    he_MessageBoxQuickjump(owner->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
+    he_NoticeQuickjump(owner->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
     gv_Accuse(0xe, l->loanInterest, owner->netId, l->loanPartner, b->id);
   }
 }
@@ -4061,7 +4063,10 @@ void he_AllocKredit(AIJOB *e) {
    debug text "he_RunKredit(): Could not find GebaeudeId '%i'" and frees the event. Once daysLeft runs out the
    partner pays the amount back (ai_LiquidateAssets; the news 0x18e9, or 0x18ea with "_NACHRICHTEN_HS_69" when
    short), a player owner gets the news 0x18d8, and the event is freed. Stages -2 / -1 tell the owner 0x18e7 when
-   the partner is gone and free the event */
+   the partner is gone and free the event.
+   The port's: a shared kind, run in the events' region on every machine, its stage 0 by the round (he.c
+   he_RunRoundEvents), as the original's round start alone ran it (flag 0x10), an ended one at the next minute: its
+   sends and post in place, its news notices */
 
 void he_RunKredit(AIJOB *e) {
   AIJOB *l = e;
@@ -4074,52 +4079,39 @@ void he_RunKredit(AIJOB *e) {
   char text2
       [0x800]; /* reasoned: the original's frame 0xc8c holds 0x400 more than the three buffers use */
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
-    if (he_IsActive(e)) {
-      b = gm_BuildQuery(1, 1, e->bldId);
-      if (b != 0) {
-        partner = gm_FindChar(l->loanPartner);
-        owner = &ai_Chars[b->owner];
-        if (partner == 0) {
-          txt_Format(text, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loanAmount);
-          he_ShowNews(owner->netId, -1, text, 0, 0x5ff, 0);
-          e->exSlot = cm_SendExSetHE(-1, e);
-          return;
-        }
-        due = l->loanAmount * (l->loanInterest * 0.01);
-        value = gm_GetGoodsValue(partner);
-        if (value < due) {
-          n = (int)due;
-          txt_Format(text2, TXT_MN_KREDITE_EVENTS_ZINS_PFAENDUNG, n);
-          paid = ai_LiquidateAssets(b->id, partner, n, text2);
-          cm_SendRoundInterest(b, paid); /* the port's: on every machine (cm.c) */
-          if (AICHAR_IS_HUMAN(owner->kind))
-            he_ShowNews(l->loanPartner, -1, text2, 0, 0x5ff, 0);
-        } else {
-          cm_SendMoveGoodsUnchecked(b->id, l->loanPartner, ai_OwnPlayer,
-                                    (int)due);
-          cm_SendRoundInterest(b, (int)due); /* the port's: on every machine (cm.c) */
-        }
-      } else {
-        sprintf(dbg, "he_RunKredit(): Could not find GebaeudeId '%i'",
-                e->bldId);
-        he_FreeEvent(e);
+    b = gm_BuildQuery(1, 1, e->bldId);
+    if (b != 0) {
+      partner = gm_FindChar(l->loanPartner);
+      owner = &ai_Chars[b->owner];
+      if (partner == 0) {
+        txt_Format(text, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loanAmount);
+        he_Notice(owner->netId, -1, text, 0, 0x5ff, 0);
+        cm_SendExSetHE(-1, e);
         return;
       }
+      due = l->loanAmount * (l->loanInterest * 0.01);
+      value = gm_GetGoodsValue(partner);
+      if (value < due) {
+        n = (int)due;
+        txt_Format(text2, TXT_MN_KREDITE_EVENTS_ZINS_PFAENDUNG, n);
+        paid = ai_LiquidateAssets(b->id, partner, n, text2);
+        cm_SendRoundInterest(b, paid); /* the port's: on every machine (cm.c) */
+        if (AICHAR_IS_HUMAN(owner->kind))
+          he_Notice(l->loanPartner, -1, text2, 0, 0x5ff, 0);
+      } else {
+        cm_SendMoveGoodsUnchecked(b->id, l->loanPartner, ai_OwnPlayer, (int)due);
+        cm_SendRoundInterest(b, (int)due); /* the port's: on every machine (cm.c) */
+      }
+    } else {
+      sprintf(dbg, "he_RunKredit(): Could not find GebaeudeId '%i'", e->bldId);
+      he_FreeEvent(e);
+      return;
     }
     if (--l->loanDaysLeft >= 0)
       return;
-    b = gm_BuildQuery(1, 1, e->bldId);
-    if (b == 0)
-      break;
     owner = &ai_Chars[b->owner];
-    partner = gm_FindChar(l->loanPartner);
-    if (!he_IsActive(e))
-      break;
     value = gm_GetGoodsValue(partner);
     if (value < l->loanAmount)
       txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_PFAENDUNG, l->loanAmount);
@@ -4127,13 +4119,12 @@ void he_RunKredit(AIJOB *e) {
       txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_FAELLIG, l->loanAmount);
     ai_LiquidateAssets(b->id, partner, l->loanAmount, text);
     if (value < l->loanAmount)
-      he_ShowNews(l->loanPartner, -1, text, 0, 0x5ff, "_NACHRICHTEN_HS_69");
+      he_Notice(l->loanPartner, -1, text, 0, 0x5ff, "_NACHRICHTEN_HS_69");
     else
-      he_ShowNews(l->loanPartner, -1, text, 0, 0x5ff, "");
+      he_Notice(l->loanPartner, -1, text, 0, 0x5ff, "");
     if (AICHAR_IS_HUMAN(owner->kind)) {
-      txt_Format(text2, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, partner->id, b,
-                 l->loanAmount);
-      he_ShowNews(owner->netId, -1, text2, 0, 0x5ff, 0);
+      txt_Format(text2, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, partner->id, b, l->loanAmount);
+      he_Notice(owner->netId, -1, text2, 0, 0x5ff, 0);
     }
     he_FreeEvent(e);
     return;
@@ -4145,7 +4136,7 @@ void he_RunKredit(AIJOB *e) {
       owner = &ai_Chars[b->owner];
       if (partner == 0) {
         txt_Format(text2, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loanAmount);
-        he_ShowNews(owner->netId, -1, text2, 0, 0x5ff, 0);
+        he_Notice(owner->netId, -1, text2, 0, 0x5ff, 0);
       }
     }
     break;
@@ -4437,7 +4428,8 @@ void he_AllocMoneyMessenger(AIJOB *e) {
 /* 0x55d390, the run handler of the event type 0x27 (a payment from a player into a building): stages -2 / -1 free the
    record, a later stage leaves it; at stage 0 the building AIJOB.bldId (none: freed) gets the amount in the paying
    player's money good (cm_SendExSellObject, the good GMPLAYERSLOT.moneyGood of the player slot AIJOB.ev27Payer), the
-   event character the news 0x190b (the player's name, the amount); then the record is freed */
+   event character the news 0x190b (the player's name, the amount); then the record is freed. The port's: a shared
+   kind, run in the events' region on every machine: the sale in place, the news a notice */
 void he_RunMoneyMessenger(AIJOB *e) {
   AIJOB *p = e;
   AIBLD *b;
@@ -4453,7 +4445,7 @@ void he_RunMoneyMessenger(AIJOB *e) {
     if (b != 0) {
       txt_Format(text, TXT_MN_GELDWECHSEL_GEBER_EVENTS,
                  ai_PlayerSlotsArr[p->ev27Payer].name, p->ev27Amount);
-      he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5ff, (char *)0);
+      he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5ff, (char *)0);
       cm_SendExSellObject(b->id, -1, ai_PlayerSlotsArr[p->ev27Payer].moneyGood,
                           p->ev27Amount, ai_OwnPlayer, 0);
     }
@@ -4646,10 +4638,13 @@ void he_RunHarvest(AIJOB *e) {
    leaves it. At stage 0 the worker AIJOB.dismissWorker (missing or dead: stage -1) loses its building (AICHAR.bld is sent
    as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 - the liking when that is
    above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to its home object, else
-   into the building); the record is freed */
+   into the building); the record is freed.
+   The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is the
+   one the worker had before his field cleared it */
 void he_RunDismissal(AIJOB *ev) {
   AIJOB *d = ev;
   AICHAR *c;
+  AIBLD *b;
   int drop = 0;
   int homeBld, homeObj;
 
@@ -4665,13 +4660,13 @@ void he_RunDismissal(AIJOB *ev) {
       return;
     }
     drop = 0;
-    if (c->bld != 0) {
+    if ((b = c->bld) != 0) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValue(4, 1, (char *)&c->bld - cm_FieldObject, &drop);
       cm_SendFieldValues();
-      if (gm_Opinion(c->bld->owner, c->id) > -30)
-        drop = -30 - gm_Opinion(c->bld->owner, c->id);
-      cm_SendRelations(ai_Chars[c->bld->owner].netId, c->netId, drop, 1);
+      if (gm_Opinion(b->owner, c->id) > -30)
+        drop = -30 - gm_Opinion(b->owner, c->id);
+      cm_SendRelations(ai_Chars[b->owner].netId, c->netId, drop, 1);
     }
     cm_SendCharClear(c->netId, 0, 0);
     cm_SendCharHalt(c->netId);
@@ -4691,7 +4686,8 @@ void he_RunDismissal(AIJOB *ev) {
 /* 0x55dd70, the allocation handler of the event type 0x32 (the promotion, its run handler 0x55de30): when another record of
    the type 0x32 is already running for the same figure (+0xac) this one is freed; else +0xb0 = -1, the due clock is now + 1
    second and a figure that does not exist frees the record; a record with the option bit 2 sends the field 0x1cc / 4 /
-   HE_PROMOTION_BIT to the figure */
+   HE_PROMOTION_BIT to the figure. The port's: a shared kind, its alloc in the events' region on every machine, the
+   field in place */
 
 void he_AllocPromotion(AIJOB *j) {
   AIJOB *e;
@@ -4711,8 +4707,7 @@ void he_AllocPromotion(AIJOB *j) {
     he_FreeEvent(j);
     return;
   }
-  if (he_IsActive(j))
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, HE_PROMOTION_BIT, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, HE_PROMOTION_BIT, 0);
 }
 /* 0x55de30, the run handler of the promotion event 0x32 (its alloc handler he_AllocPromotion), by its stage (the jump
    table 0x55e168 after the code); it waits for the event's send slot, needs the character AIJOB.promoteCh (missing: freed)
@@ -4721,7 +4716,11 @@ void he_AllocPromotion(AIJOB *j) {
    is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene character runs. Stage 3, once it
    runs none: the scene character is made anew in its scene at its place and angles (gm_CreateCharModel, keeping its
    groups and the object in its right hand) and plays "Effekte/befoerdern.esc" there. Stages 2 / 3 without a scene
-   character and 3 / -2 / -1 end the event: with the option 2 HE_PROMOTION_BIT is cleared again, the record is freed */
+   character and 3 / -2 / -1 end the event: with the option 2 HE_PROMOTION_BIT is cleared again, the record is freed.
+   The port's: a shared kind, run in the events' region on every machine: the rank drop, the post and the field in
+   place, no wait for their slots. The script stage 3 waited for is each machine's display, whose "exit" function the
+   stop of stage 2 ran (evt.c evt_Stop): one still running is stopped for good, so that every machine makes the model
+   anew in the same run */
 void he_RunPromotion(AIJOB *e) {
   AICHAR *c;
   AIBLD *b;
@@ -4732,8 +4731,6 @@ void he_RunPromotion(AIJOB *e) {
   D3VECTOR4 pos;
   D3VECTOR4 rot;
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
   c = gm_FindChar(e->promoteCh);
   if (c == 0) {
     he_FreeEvent(e);
@@ -4744,22 +4741,16 @@ void he_RunPromotion(AIJOB *e) {
     return;
   switch (e->stage) {
   case 0:
-    if (he_IsActive(e))
-      e->dropSlot = gm_DropRank(c);
+    gm_DropRank(c);
+    e->dropSlot = -1;
     e->stage++;
     return;
   case 1:
-    if ((e->opts & 4) != 0)
-      return;
-    if (e->dropSlot != -1 && cm_GetSlotState(e->dropSlot) == CM_SLOT_PENDING)
-      return;
-    e->dropSlot = -1;
-    e->exSlot = cm_SendExSetHE(2, e);
+    cm_SendExSetHE(2, e);
     return;
   case 2:
     if (c->scene == 0) {
-      if (he_IsActive(e))
-        cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
       he_FreeEvent(e);
       return;
     }
@@ -4768,8 +4759,8 @@ void he_RunPromotion(AIJOB *e) {
     e->stage++;
     return;
   case 3:
-    if (c->scene->scriptId != -1)
-      return;
+    if (c->scene != 0 && c->scene->scriptId != -1)
+      evt_Stop(evt_FindById(c->scene->scriptId));
     if (c->scene != 0) {
       int saved = d3_CurrentScene;
       int scene = d3t_SceneIndex(c->scene->scene);
@@ -4811,14 +4802,12 @@ void he_RunPromotion(AIJOB *e) {
       }
       d3if_SelectScene(saved, 1);
     }
-    if (he_IsActive(e))
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
     he_FreeEvent(e);
     return;
   case -2:
   case -1:
-    if (he_IsActive(e))
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
     he_FreeEvent(e);
     return;
   }
@@ -4841,7 +4830,9 @@ void he_AllocWorkerQuits(AIJOB *ev) {
    whose owner it likes -26 or less (gm_Opinion), else the record is freed. It is cleared and halted, loses its building
    (AICHAR.bld sent as 0) and is sent home (gm_CharacterHome: to its home object, else into the building; the walk tag
    "Entlassen"); the owner's liking of it drops by 5 and the owner gets the message box 0x1bac (the character, the
-   building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the record is freed */
+   building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the record is freed.
+   The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is the
+   one the worker had before his field cleared it, its news a notice */
 void he_RunWorkerQuits(AIJOB *ev) {
   AICHAR *c;
   AIBLD *b;
@@ -4857,7 +4848,7 @@ void he_RunWorkerQuits(AIJOB *ev) {
     break;
   case 0:
     c = gm_FindChar(ev->ownerCh);
-    if (c == 0 || c->bld == 0 || gm_Opinion(c->bld->owner, c->id) > -26) {
+    if (c == 0 || (b = c->bld) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(ev);
       return;
     }
@@ -4873,12 +4864,10 @@ void he_RunWorkerQuits(AIJOB *ev) {
         cm_SendChrGotoBuilding(c->netId, homeBld, -1, 0, 1, "Entlassen");
     }
     v = -5;
-    cm_SendRelations(ai_Chars[c->bld->owner].netId, c->netId, v, 1);
-    o = gm_BuildingMainObject(c->bld);
-    txt_Format(text, TXT_NEV_ARBEITER_MINUS, c->id, c->bld);
-    b = c->bld;
-    he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f2, b->id,
-                           o->objId, 0, "_NACHRICHTEN_HS_01");
+    cm_SendRelations(ai_Chars[b->owner].netId, c->netId, v, 1);
+    o = gm_BuildingMainObject(b);
+    txt_Format(text, TXT_NEV_ARBEITER_MINUS, c->id, b);
+    he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f2, b->id, o->objId, 0, "_NACHRICHTEN_HS_01");
     he_FreeEvent(ev);
     break;
   }
@@ -4889,7 +4878,9 @@ void he_RunWorkerQuits(AIJOB *ev) {
    object 0x2a, else 0x116; up to 0x20 goods of its list) is picked at random and taken out of the store
    (cm_SendExSellObject to nobody, one piece); the event character gets the message box 0x1bb9 (the building, the
    good's name 0x9a8 + 2 * good, its price; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_09");
-   the record is freed (reasoned: a theft, from the dislike and the good leaving the store unpaid) */
+   the record is freed (reasoned: a theft, from the dislike and the good leaving the store unpaid).
+   The port's: a shared kind, run in the events' region on every machine: the pick from the events' stream, the sale
+   in place, the news a notice */
 void he_RunWorkerTheft(AIJOB *e) {
   AICHAR *c;
   AIBLD *b;
@@ -4923,8 +4914,7 @@ void he_RunWorkerTheft(AIJOB *e) {
         cm_SendExSellObject(-1, store->objId, g->id, 1, ai_OwnPlayer, 0);
         txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, c->bld, TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->id,
                    price);
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5f2,
-                               b->id, o->objId, 0, "_NACHRICHTEN_HS_09");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5f2, b->id, o->objId, 0, "_NACHRICHTEN_HS_09");
       }
     }
     he_FreeEvent(e);

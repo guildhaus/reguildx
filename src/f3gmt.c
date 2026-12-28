@@ -6367,7 +6367,8 @@ AIBLD *gm_ObjectBuilding(AIOBJ *o) {
 }
 /* 0x50a150, collects into out (up to 9) the running credit events (kind 0x23) of the character slot c (their
    charId +0xb0 is its netId), only of the building bld when it is not 0 (their bldId +0xac is its id);
-   returns their number */
+   returns their number. The port's: not an ended one, which the next minute frees (he_c.c he_RunKredit), so that a
+   loan paid back leaves the lists when its post arrives, as the original's local free took it from its own list */
 
 int gm_CreditEvents(int c, AIBLD *bld, AIJOB **out) {
   int n;
@@ -6376,7 +6377,7 @@ int gm_CreditEvents(int c, AIBLD *bld, AIJOB **out) {
   n = 0;
   ev = he_FindEvent(1, 0, HE_KREDIT);
   while (ev != 0 && n < 9) {
-    if (ev->loanPartner == ai_Chars[c].netId &&
+    if (ev->loanPartner == ai_Chars[c].netId && ev->stage >= 0 &&
         (bld == 0 || ev->bldId == bld->id)) {
       out[n] = ev;
       n++;
@@ -6385,7 +6386,9 @@ int gm_CreditEvents(int c, AIBLD *bld, AIJOB **out) {
   }
   return n;
 }
-/* 0x50a1c0, collects into out (up to 9) the events of the kind 0x23 whose building belongs to the owner (AIBLD.owner), only of the building b when b is not 0 and of the character slot c when c is not 0xffff; returns their number */
+/* 0x50a1c0, collects into out (up to 9) the events of the kind 0x23 whose building belongs to the owner
+   (AIBLD.owner), only of the building b when b is not 0 and of the character slot c when c is not 0xffff; returns
+   their number. The port's: not an ended one (gm_CreditEvents) */
 
 int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, AIJOB **out) {
   int n;
@@ -6396,7 +6399,7 @@ int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, AIJOB **out) {
   ev = he_FindEvent(1, n, 0x23);
   while (ev != 0 && n < 9) {
     bl = gm_BuildQuery(1, 1, ev->bldId);
-    if (bl != 0 && bl->owner == owner && (b == 0 || b == bl) &&
+    if (bl != 0 && bl->owner == owner && ev->stage >= 0 && (b == 0 || b == bl) &&
         (c == 0xffff || ai_Chars[c].netId == ev->loanPartner)) {
       out[n++] = ev;
     }

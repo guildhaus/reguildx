@@ -14,9 +14,9 @@ Its records are one state on every machine. docs/simulation.md has the shared re
 - **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id: the
   slots differ between machines, the ids do not. A handler may free any record, its own too. A record made during the
   pass runs from the next minute on. A record whose message asked for every frame (flag 0x10) runs at every minute's
-  pass instead, but the ransom and a child's apprenticeship and university, which run once a round at the day end's
-  message (`he_RunRoundEvents`), as only the original's round start ran them. The per-frame runners leave the shared
-  kinds out, but for a question's window.
+  pass instead, but the ransom, a child's apprenticeship and university and a credit, which run once a round at the
+  day end's message (`he_RunRoundEvents`), as only the original's round start ran them. The per-frame runners leave
+  the shared kinds out, but for a question's window.
 - **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
   (aishared.zig `sendClassOf`); a record made in place gives its slot the record. In the events' region a message of a
   kind that is not shared goes from the home of the character it names (cm.c `cm_SendEventFromHome`).
@@ -71,8 +71,8 @@ every machine.
 alchemist's day) are posted in place on every machine in the day's turn (`he_PostDailyEvents`), where the original's
 day master posted them. The council's steps set the history's figures, the elections and the pending election in
 place, where the original sent `CMSYS_ELECTION`, which a region has no place for. The church service and the worth
-mood search the richest character afresh, as `gm_FindRichest`'s cache is each machine's. An alchemist's day reads only
-its residence's job order: a network game's research events are their owner's machine's.
+mood search the richest character afresh, as `gm_FindRichest`'s cache is each machine's. An alchemist's day reads
+the research in his laboratory, its first record by id (ahm.c `ahm_ResearchState`).
 
 **The dark deeds** (the spying, the sabotage, the beating, the inn's dark corner), each done by a figure spawned for
 it, are made by the message a window or a computer's home sends. The figure's spawn applies in place, so the record
@@ -122,6 +122,22 @@ watch, the guard patrol or a death's estate sends, and their legs, payments and 
   room upgrade shows the building's scene anew in place.
 - A sale's buyer is drawn from the events' stream; the new master is hired in the alloc of 0x6e and kept by his netId.
   The sale window's withdrawal ends the record by its post on every machine.
+
+**The credits, the staff's events and the alchemist's research** (a credit 0x23, the money messenger 0x27, a master's
+hire 0x07, a promotion 0x32, a dismissal 0x31, a worker who quits 0x33 or steals 0x34, the alchemist's new recipe
+0x95, a place's research 0x96 and a share's training 0x97) are made by the message a window, a computer's home, the
+round's settlement, a random message or a gypsy's curse sends, and their rounds, payments and news run in place:
+- A credit runs by the round at the day end's message (`he_RunRoundEvents`), as only the original's round start ran
+  it (flag 0x10); an ended one (paid back, its partner gone) is freed at the next minute. The payback window ends it by
+  its post and waits for it, and the credit lists leave out an ended one, so a loan is paid back once. A bank's offers
+  are the interface's, drawn outside the simulation for its machine's player (netsum local).
+- A master's spawn is read in the run that sent it and kept by his netId.
+- A promotion drops the rank, posts its stage and makes the model anew in place, on every machine in the same run:
+  the body's script, each machine's display, is stopped for good where its exit still runs.
+- A dismissal or a worker who quits sees his building as it was before his field cleared it.
+- A theft's good and a research's recipe are drawn from the events' stream. The research events are errands: the
+  alchemist joins the laboratory's group in place and leaves it as an errand's workers do. The order's comment of the
+  selected workers plays on the machine whose player ordered it.
 
 ## The questions
 

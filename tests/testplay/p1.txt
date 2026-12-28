@@ -223,3 +223,14 @@ year 0 16:22 SELL 50.0 150 expect issued
 year 0 16:24 SELL 50.0 150 expect skipped
 year 0 16:40 WITHDRAW 50.0 expect issued
 year 0 16:45 WITHDRAW 50.0 expect skipped
+# The credits and the staff (docs/events.md): the player takes the smallest credit the computer's exchange office
+# 14.0 offers (it makes three) and pays it back the next day, once its post has ended it there: a second payback finds
+# none; its second credit runs on, its interest due each round. The joinery's first worker is promoted, not again
+# while his promotion runs (the four days on the job the book asks for are left out).
+year 0 12:10 CREDIT 14.0 0 expect issued
+year 0 12:12 CREDIT 14.0 9 expect skipped
+year 1 11:00 PROMOTE 50.0 0 expect issued
+year 1 11:02 PROMOTE 50.0 0 expect skipped
+year 1 12:20 REPAY 14.0 expect issued
+year 1 12:30 REPAY 14.0 expect skipped
+year 1 12:40 CREDIT 14.0 1 expect issued

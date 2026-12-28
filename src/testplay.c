@@ -25,6 +25,7 @@
 #include "aishared.h"
 #include "ch.h" /* CHARACTER, a character's scene: its group */
 #include "he.h" /* the questions */
+#include "ahm.h" /* the alchemist */
 
 /* the action points of the threat letter (lcdom.c), the denunciation (ai_DenounceWindow) and the intimidation
    (lcamt.c) */
@@ -1830,6 +1831,161 @@ static void tp_SellBuilding(const TPSTEP *st, const char *line) {
   lc_SellBuilding(b, value * st->args[2] / 100);
 }
 
+/* CREDIT: the credit window's choice (lc.c ai_NewCreditWindow) of the k-th offer with an amount that the bank (of
+   any owner but the player) makes the player, while the player holds fewer than three loans there (the credit list's
+   button), its offer slot marked taken as the window marks it; from this machine */
+static void tp_Credit(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIJOB *loans[9];
+  ORDCREDIT offers[3];
+  int k = st->args[2], i;
+
+  if (b == 0 || ai_BTypesPtr[b->type].kind != gt_GELDLEIHE || b->owner == AI_NO_CHAR || b->owner == ai_PlayerId ||
+      gm_CreditEvents(ai_PlayerId, b, loans) >= 3) {
+    netsum_Trace("testplayer: skipped \"%s\": no bank %d.%d of another owner with fewer than 3 loans of the player",
+                 line, st->args[0], st->args[1]);
+    return;
+  }
+  memset(offers, 0, sizeof(offers));
+  gm_GetCreditOffers(b, &ai_Chars[ai_PlayerId], 3, offers);
+  for (i = 0; i < 3 && (offers[i].amount <= 0 || k-- > 0); i++)
+    ;
+  if (i == 3) {
+    netsum_Trace("testplayer: skipped \"%s\": bank %d offers no credit %d", line, b->id, st->args[2]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (bank %d of %d, amount %d, term %d, interest %d, event id %d)", line, b->id,
+               b->owner, offers[i].amount, offers[i].term, offers[i].interest, ai_EventId);
+  lc_TakeCredit(b, &ai_Chars[ai_PlayerId], &offers[i]);
+  b->credits[i].amount = -1;
+}
+
+/* REPAY: the credit list's payback (lc.c ai_RepayLoan, confirmed) of the player's first loan at the bank (of any
+   owner), while the player has its amount; from this machine */
+static void tp_Repay(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIJOB *loans[9];
+  int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer);
+
+  if (b == 0 || gm_CreditEvents(ai_PlayerId, b, loans) == 0 || money < loans[0]->loanAmount) {
+    netsum_Trace("testplayer: skipped \"%s\": no loan of the player at building %d.%d that its %d money pay",
+                 line, st->args[0], st->args[1], money);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (bank %d, event %d, amount %d of %d money)", line, b->id, loans[0]->id,
+               loans[0]->loanAmount, money);
+  lc_RepayLoan(b, loans[0]);
+}
+
+/* PROMOTE: the personnel book's promotion (lcdom.c lc_PromoteWorker) of the k-th worker of the player's building,
+   one of the type's second title (the book's button) in the building, without the book's four days on the job, which
+   the run's days do not bring; not while his promotion runs; from this machine */
+static void tp_Promote(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AICHAR *c = b != 0 ? tp_Worker(b, st->args[2]) : 0;
+  AIJOB *e;
+
+  for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != c->netId; e = he_NextEvent())
+    ;
+  if (c == 0 || c->title != ai_BTypesPtr[b->type].title2 || (c->scene != 0 && c->scene->group != b->id) || e != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no worker %d of the second title in the player's building %d.%d "
+                 "without a promotion",
+                 line, st->args[2], st->args[0], st->args[1]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, worker %d, job days %d, event id %d)", line, b->id, c->netId,
+               c->jobDays, ai_EventId);
+  lc_PromoteWorker(b, c);
+}
+
+/* MESSENGER: the money messenger (lc.c ai_MoneyMessengerWindow) of the amount of the player's own money from the
+   player's bank (found among any owner's) to the player slot, as the exchange window sends it while no messenger of
+   the bank runs; from this machine */
+static void tp_Messenger(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  int good = ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood;
+  int money = b != 0 ? gm_SumSlotAmounts(b->objList, ai_OwnPlayer) : 0;
+  AIJOB *e;
+
+  for (e = he_FindEvent(1, 0, HE_GELDBOTE); e != 0 && b != 0 && e->bldId != b->id; e = he_NextEvent())
+    ;
+  if (b == 0 || b->owner != ai_PlayerId || ai_BTypesPtr[b->type].kind != gt_GELDLEIHE || e != 0 || st->args[3] <= 0 ||
+      money < st->args[3] ||
+      st->args[2] < 0 || st->args[2] > 3 || ai_PlayerSlotsArr[st->args[2]].name[0] == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no bank %d.%d of the player without a messenger that holds %d of its "
+                 "money, or no player slot %d",
+                 line, st->args[0], st->args[1], st->args[3], st->args[2]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (bank %d, %d of %d money, event id %d)", line, b->id, st->args[3], money,
+               ai_EventId);
+  lc_SendMoneyMessenger(b, good, st->args[3], (unsigned char)st->args[2]);
+}
+
+/* the player's first domicile (a building of the class gt_DOMIZIL) with its alchemist record, 0: none */
+static AIBLD *tp_Domicile(void) {
+  AIBLD *b;
+  int i;
+
+  for (i = 0; (b = tp_OwnBuilding(gb_DOMIZIL, i)) != 0 || (b = tp_OwnBuilding(gb_BURG, i)) != 0 ||
+              (b = tp_OwnBuilding(gb_SCHLOSS, i)) != 0;
+       i++)
+    if (b->ahm != 0)
+      return b;
+  return 0;
+}
+
+/* ALCHEMIST: the candidates window's hire (alchwin.c ai_AlchemistHire, confirmed) of the k-th candidate of the walk's
+   steps for the player's domicile without an alchemist, at the candidate's price, while the player has it; issued at
+   a frame, as the hire waits for the creation's answer */
+static void tp_Alchemist(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Domicile();
+  AHMSTEP *step = 0;
+  int k = st->args[0], i, value, money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer);
+
+  for (i = 0; i < 3 && step == 0; i++)
+    if (ahm_WalkStep(i)->on != 0 && k-- == 0)
+      step = ahm_WalkStep(i);
+  if (b == 0 || ahm_OwnerChar(b) != 0 || step == 0 || money < (value = ahm_StepValue(step))) {
+    netsum_Trace("testplayer: skipped \"%s\": no domicile of the player without an alchemist, or no candidate %d "
+                 "that its %d money pay",
+                 line, st->args[0], money);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, price %d of %d money)", line, b->id, value, money);
+  tp_InDialog = 1;
+  tp_Answered(line, ai_AlchemistSendHire(b, step, value) ? CM_SLOT_DONE : CM_SLOT_REFUSED);
+  tp_InDialog = 0;
+}
+
+/* ALCHEMY: the alchemist's windows' research of the player's domicile with its alchemist and laboratory while none
+   runs: 0 the own research 0x95 (ai_AlchemistSendResearchStart), 1 the research 0x96 of the k-th place
+   (ai_AlchemistSendRecipeResearch, while a recipe is left), 2 the training 0x97 of the k-th share (0 .. 2,
+   ai_AlchemistTrainShareWindow's first answer); from this machine */
+static void tp_Alchemy(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Domicile();
+  AICHAR *c = b != 0 ? ahm_OwnerChar(b) : 0;
+  AHMREC *rec = b != 0 ? b->ahm : 0;
+  int what = st->args[0], k = st->args[1], a;
+  float f;
+
+  if (c == 0 || gm_Query(b->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER) == 0 || ahm_ResearchState(b, &a, &f, 0) != 0 ||
+      what < 0 || what > 2 || (what == 1 && (k < 0 || k >= 6 || rec->slots[k].id == 0 || ahm_RandomRecipe(c) == 0)) ||
+      (what == 2 && (k < 0 || k > 2))) {
+    netsum_Trace("testplayer: skipped \"%s\": no domicile of the player with an alchemist and laboratory without a "
+                 "research, or no research %d of %d",
+                 line, what, k);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, alchemist %d, event id %d)", line, b->id, c->netId, ai_EventId);
+  if (what == 0)
+    ai_AlchemistSendResearchStart(b, rec);
+  else if (what == 1)
+    ai_AlchemistSendRecipeResearch(b, rec, k);
+  else
+    ai_AlchemistSendTrainShare(b, rec, k);
+}
+
 /* RESEARCH: the tech tree's research (lc.c lc_BuyTech, as ai_TechTreeWindow buys it, confirmed) of the k-th goods
    of type 6, a room, of the type of the building (of any owner: few types have such a room, a robber baron's fortress
    one, and no player's start), which has a master, that the building lacks and has not on order, paid in goods by
@@ -2575,6 +2731,24 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_VISIT:
     tp_Visit(st, line);
+    return;
+  case TP_CREDIT:
+    tp_Credit(st, line);
+    return;
+  case TP_REPAY:
+    tp_Repay(st, line);
+    return;
+  case TP_PROMOTE:
+    tp_Promote(st, line);
+    return;
+  case TP_MESSENGER:
+    tp_Messenger(st, line);
+    return;
+  case TP_ALCHEMIST:
+    tp_Alchemist(st, line);
+    return;
+  case TP_ALCHEMY:
+    tp_Alchemy(st, line);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

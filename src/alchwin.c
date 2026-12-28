@@ -293,10 +293,22 @@ void ai_AlchemistCandidates(AIBLD *obj) {
    creation is posted (ahm_SendCreateAlchemist) and its slot awaited (the frame pump while cm_GetSlotState
    is 0); a slot that did not end in state 1 answers 0. On success the step is cleared, the price moved from
    the player (cm_SendMoveGoods) and 1 answered */
+/* the port's: the hire once confirmed, for the test player as well */
+int ai_AlchemistSendHire(AIBLD *obj, AHMSTEP *step, int value) {
+  int slot = ahm_SendCreateAlchemist(obj, step);
+
+  while (slot != -1 && !cm_GetSlotState(slot))
+    sv_RunFrame(0, 0x20007);
+  if (cm_GetSlotState(slot) != CM_SLOT_DONE)
+    return 0;
+  ahm_ClearStep(step);
+  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, value);
+  return 1;
+}
+
 int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
   char text[0x200];
   AICHAR *owner;
-  int slot;
 
   owner = ahm_OwnerChar(obj);
   if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], value, ai_OwnPlayer)) {
@@ -306,17 +318,8 @@ int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
       txt_Format(text, TXT_MN_ALCHIMISTENVERTRAG_EINSTELLEN,
                  txt_Ptrs[TXT_AHM_VN_BEGIN + step->x],
                  txt_Ptrs[TXT_AHM_NN_BEGIN + step->y]);
-      if (sv_MessageBox((intptr_t)text, 1)) {
-        slot = ahm_SendCreateAlchemist(obj, step);
-        while (slot != -1 && !cm_GetSlotState(slot))
-          sv_RunFrame(0, 0x20007);
-        if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
-          ahm_ClearStep(step);
-          cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                           value);
-          return 1;
-        }
-      }
+      if (sv_MessageBox((intptr_t)text, 1))
+        return ai_AlchemistSendHire(obj, step, value);
     }
   }
   return 0;
@@ -818,6 +821,23 @@ void ai_AlchemistWindow(AIBLD *obj) {
    from the building, to the owner character, the game clock, arg[0] the record's id, arg[1] the share, arg[4] a
    random duration 1000 .. 66535) and closes the window; the second answer and the right mouse button close it.
    Answers 1 */
+
+/* the port's: the window's first answer, the training 0x97 of the share idx of the alchemist object obj (record rec) */
+void ai_AlchemistSendTrainShare(AIBLD *obj, AHMREC *rec, int idx) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ALCHIMIST_TRAINIEREN;
+  msg.flags = 1;
+  msg.to = ai_Chars[obj->owner].netId;
+  msg.fromId = obj->id;
+  msg.time = ai_Time_rec;
+  msg.arg[0] = rec->id;
+  msg.arg[4] = util_Random(0x5a0) + 1000;
+  msg.arg[1] = idx;
+  cm_SendLongMessage(&msg);
+}
+
 int ai_AlchemistTrainShareWindow(AIBLD *obj, AHMREC *rec, int idx) {
 
   int win;
@@ -853,18 +873,7 @@ int ai_AlchemistTrainShareWindow(AIBLD *obj, AHMREC *rec, int idx) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == t1) {
-        AIMSG msg;
-
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_ALCHIMIST_TRAINIEREN;
-        msg.flags = 1;
-        msg.to = ai_Chars[obj->owner].netId;
-        msg.fromId = obj->id;
-        msg.time = ai_Time_rec;
-        msg.arg[0] = rec->id;
-        msg.arg[4] = util_Random(0x5a0) + 1000;
-        msg.arg[1] = idx;
-        cm_SendLongMessage(&msg);
+        ai_AlchemistSendTrainShare(obj, rec, idx);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == t2) {
         sv_PopRequest = 1;

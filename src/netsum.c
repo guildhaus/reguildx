@@ -446,7 +446,15 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   case gb_SCHLOSS:
     break;
   default:
-    ns_Ints(r, "data", words, 12);
+    if (ai_BTypesPtr[b->type].kind == gt_GELDLEIHE) {
+      /* a bank's credit offers (0x71) are the interface's, drawn outside the simulation for its machine's player
+         (f3gmt.c gm_GetCreditOffers) */
+      ns_Ints(r, "data", words, 3);
+      ns_Local(r, 1);
+      ns_IntsAt(r, "data", 3, words + 3, 9);
+      ns_Local(r, 0);
+    } else
+      ns_Ints(r, "data", words, 12);
     break;
   }
   ns_Hex(r, "workSet.flags", b->workSet.flags);

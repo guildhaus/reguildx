@@ -305,7 +305,8 @@ void he_AllocRecipeResearch(AIJOB *e) {
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
       he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
-      snd_PlayFavourComment();
+      if (e->chr == ai_PlayerId)
+        snd_PlayFavourComment();
       return;
     }
   }
@@ -320,7 +321,11 @@ void ai_DomizilMessage(struct AICHAR *to, struct AICHAR *c, struct AIOBJ *obj,
    (gm_DayStartHours .. gm_DayEndHours) it waits an hour, the work clock restarted; stage 1 finishes: the Domizil
    message about the recipe to the event's character, the recipe added (ahm_SendAddPlace), the alchemist out of the
    laboratory group, the event freed; while the laboratory (room 0x24b of the character's building) is busy it waits
-   15 minutes; stage 0 takes the minutes worked off the minutes left and goes on in 5 minutes, at none left stage 1 */
+   15 minutes; stage 0 takes the minutes worked off the minutes left and goes on in 5 minutes, at none left stage 1.
+   The port's for the three research events 0x95 .. 0x97: shared errands (he_errand.h), alloc and runs in the events'
+   region on every machine: the recipe's draw from the events' stream, the room moves and the record's sends in
+   place, the Domizil messages notices; the order's comment of the selected workers is the display of the machine
+   whose player ordered it */
 void he_RunRecipeResearch(AIJOB *e) {
   AIJOB *r = e;
   AICHAR *c;
@@ -389,6 +394,7 @@ void he_AllocResearchRecipe(AIJOB *e) {
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
         he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+        if (e->chr == ai_PlayerId)
         snd_PlayFavourComment();
         return;
       }
@@ -481,7 +487,8 @@ void he_AllocTrainShare(AIJOB *e) {
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
       he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
-      snd_PlayFavourComment();
+      if (e->chr == ai_PlayerId)
+        snd_PlayFavourComment();
       return;
     }
   }
@@ -586,10 +593,8 @@ int he_RoomBusy(AIBLD *b, unsigned short kind) {
    0.25 .. 0.5 above the record's value runs the laboratory scene he_LabIncident with the research state
    (ahm_ResearchState), otherwise the value changes by the state: 1 -0.1 .. -0.2, 2 -0.1 .. -0.25, 3 / 4 -0.1 .. -0.3,
    none +0.05 .. +0.2 (ahm_SendAddValue); then the event goes on (cm_SendExSetHE 0).
-   The port's: it runs in the events' region on every machine, its sends in place, the incident's news notices. A
-   network game's research events 0x95 .. 0x97 are their owner's machine's (flag 1), which a shared search does not
-   see: the state is the job order's alone there, as the original's day master saw it for any other machine's
-   alchemist */
+   The port's: it runs in the events' region on every machine, its sends in place, the incident's news notices; the
+   research events 0x95 .. 0x97 it reads are shared as well */
 void he_RunAlchemistDay(AIJOB *e) {
   AIJOB *d = e;
   AICHAR *c;

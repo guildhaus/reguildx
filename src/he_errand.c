@@ -33,6 +33,10 @@ static int he_IsErrandKind(int kind) {
   case HE_TALENT_SPIELER:
   case HE_FRIEDHOF_TRAINIEREN:
   case HE_HEILEN:
+  /* the alchemist's research and training in his laboratory, which the alchemist's day reads back */
+  case HE_ALCHIMIST_NEUES_REZEPT:
+  case HE_ALCHIMIST_REZEPT_VERBESSERN:
+  case HE_ALCHIMIST_TRAINIEREN:
   /* a graveyard's or gypsy camp's: the master's own production, grave care, the owner's decay and plunder, the
      camp's show */
   case HE_MEISTER_PRODUKTION:

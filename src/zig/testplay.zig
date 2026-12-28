@@ -324,6 +324,23 @@
 //!                                  leaves it as the right click does; issued at a frame, answered done once left,
 //!                                  refused when it was never shown (ai_MayEnterBuilding refuses a closed one)
 //!
+//! The credits and the staff's events go out as their windows send them, from the issuing machine:
+//!
+//!   CREDIT <type>.<n> <k>          the credit 0x23 of the k-th offer the bank of another owner makes the player, as
+//!                                  the credit window takes it: its sum paid out, the interest due by the round
+//!   REPAY <type>.<n>               the payback of the player's first loan at the bank, as the credit list pays it
+//!   PROMOTE <type>.<n> <k>         the promotion 0x32 of the k-th worker of the player's building, one of the type's
+//!                                  second title, as the personnel book's button sends it (without its four days on
+//!                                  the job)
+//!   MESSENGER <type>.<n> <slot> <amount>  the money messenger 0x27 of the amount of the player's money from the
+//!                                  player's bank (of any owner's numbering) to the player slot (0 .. 3), as the
+//!                                  exchange window sends it: a day later the bank gets the slot's money, the fee off
+//!   ALCHEMIST <k>                  the hire of the k-th alchemist candidate for the player's domicile, as the
+//!                                  candidates window hires him: issued at a frame, answered once he is made
+//!   ALCHEMY <what> <k>             the alchemist's research in the player's domicile's laboratory, as its windows send
+//!                                  it while none runs: 0 his own research 0x95, 1 the research 0x96 of the k-th place,
+//!                                  2 the training 0x97 of the k-th share (0 .. 2); he works in the laboratory by day
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -490,6 +507,12 @@ pub const commands = [_]Command{
     .{ .name = "RESEARCH", .sig = "av", .player = false },
     .{ .name = "EXTEND", .sig = "bv", .player = false },
     .{ .name = "VISIT", .sig = "av", .player = false, .frame = true },
+    .{ .name = "CREDIT", .sig = "av", .player = false },
+    .{ .name = "REPAY", .sig = "a", .player = false },
+    .{ .name = "PROMOTE", .sig = "bv", .player = false },
+    .{ .name = "MESSENGER", .sig = "avv", .player = false },
+    .{ .name = "ALCHEMIST", .sig = "v", .player = false, .frame = true },
+    .{ .name = "ALCHEMY", .sig = "vv", .player = false },
 };
 
 pub const max_steps = 256;

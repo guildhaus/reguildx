@@ -653,6 +653,14 @@ void lc_BuyCart(struct AIBLD *bld, int kind);
 void lc_SellBuilding(struct AIBLD *bld, int price);
 void lc_WithdrawSale(struct AIBLD *bld, struct AIJOB *sale);
 void lc_UpgradeRoom(struct AIBLD *bld, int good, int price);
+/* the bank windows' sends (lc.c): the credit offer taken by c (ai_NewCreditWindow), the message's slot; the loan paid
+   back (ai_RepayLoan), its end's slot, -1 for one ended; the money messenger of the amount of the bank's money good
+   good to the player slot player (ai_MoneyMessengerWindow) */
+struct ORDCREDIT;
+struct AIJOB;
+int lc_TakeCredit(struct AIBLD *bank, struct AICHAR *c, const struct ORDCREDIT *offer);
+int lc_RepayLoan(struct AIBLD *bank, struct AIJOB *loan);
+void lc_SendMoneyMessenger(struct AIBLD *bank, int good, int amount, unsigned char player);
 /* ai_RenovationWindow's buttons: a quarter, half or all of the points bld lacks; the part's cost and points, and the
    renovation the player pays from his own money */
 #define LC_RENOVATE_QUARTER 0
@@ -666,9 +674,10 @@ void lc_Renovate(struct AIBLD *bld, int points, int cost);
 int lc_TechPrice(int good);
 int lc_BuyTech(struct AIBLD *b, struct AIOBJ *rec, int good);
 /* the personnel books' buttons (lcdom.c): the hire of the applicant row row (its running hire marked, else the hire's
-   order with the hire's room room, flag and title) and the fire of c */
+   order with the hire's room room, flag and title), the fire of c and his promotion */
 void lc_HireWorker(struct AIBLD *bld, int row, struct AIOBJ *room, int flag, int title);
 void lc_FireWorker(struct AIBLD *bld, struct AICHAR *c);
+void lc_PromoteWorker(struct AIBLD *bld, struct AICHAR *c);
 /* the production window's parts (lc.c ai_ProductionWindow): its columns' goods, goods[0 .. n) and the kinds of
    room's goods not among them (each once, at most LC_PRODUCTION_COLUMNS), their count; the text of the box refusing
    the order of good (no room in store for a batch, an input short), 0 none; and the job of good of bld, found or

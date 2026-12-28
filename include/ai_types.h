@@ -1536,8 +1536,9 @@ typedef struct
       int hireCount
           [1]; /* 0xb0, the hires left (he_RunHireWorker' loops over one count) */
       int hireTarget; /* 0xb4, the objId the hired character walks to; 0: the building's main room, -1: its 0xfd object */
-      int hireSlot;   /* 0xb8, the spawn's send slot */
-      int hirePerson; /* 0xbc, the netId of the hired character */
+      int hireSlot;   /* 0xb8, the spawn's send slot; the port's -1 (he_c.c he_RunHireMaster reads the spawn in the
+                         run that sent it) */
+      int hirePerson; /* 0xbc, the netId of the hired character, HE_NO_CUSTOMER: none spawned */
     };
     struct
     { /* of the research event 0xc (its alloc 0x56b380, run handler
@@ -1938,7 +1939,8 @@ typedef struct
     };
     struct { /* of the promotion event 0x32 (he_AllocPromotion / he_RunPromotion) */
       int promoteCh; /* 0xac, the netId of the character promoted (gm_FindChar) */
-      int dropSlot; /* 0xb0, the cm slot handle gm_DropRank leaves, -1: none (he_AllocPromotion sets -1) */
+      int dropSlot; /* 0xb0, the cm slot handle gm_DropRank leaves, -1: none (he_AllocPromotion sets -1); the port's
+                       -1, the drop applied in place */
     };
     struct { /* of the protection question event 0x63 (he_RunProtectionAsk) */
       int protectionAskEvent; /* 0xac, the id of the protection money event 0x62 it answers (he_FindEvent(1, 1, id)) */

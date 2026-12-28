@@ -7382,11 +7382,31 @@ typedef struct
    master and the bank); a click on a row takes that credit: the AI message 0x23 to the bank's owner (the amount,
    term and interest at arg[2] / arg[3] / arg[5]), the sum paid to the player (cm_SendMoveGoodsUnchecked), the
    window waits for the message to go out, shows the text 0x18d4 and marks the bank's offer slot taken (-1);
-   a right click or the button 1 closes it */
+   a right click or the button 1 closes it. The offers and their kept slots are this machine's, drawn outside the
+   simulation: the credit taken is the message's (lc_TakeCredit) */
+
+/* the port's: the credit offer `offer` of the bank bank taken by the character c: the sum paid to it and the credit
+   event 0x23 posted to the bank's owner. Returns the message's slot */
+int lc_TakeCredit(AIBLD *bank, AICHAR *c, const ORDCREDIT *offer) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_KREDIT;
+  msg.to = ai_Chars[bank->owner].netId;
+  msg.fromId = bank->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 0x12;
+  msg.arg[0] = bank->id;
+  msg.arg[1] = c->netId;
+  msg.arg[2] = offer->amount;
+  msg.arg[3] = offer->term;
+  msg.arg[5] = offer->interest;
+  cm_SendMoveGoodsUnchecked(c->netId, bank->id, ai_OwnPlayer, offer->amount);
+  return cm_SendLongMessage(&msg);
+}
 
 void ai_NewCreditWindow(AIBLD *bank) {
   CREDITROW rows[3];
-  AIMSG msg;
   ORDCREDIT offers[3];
   int win;
   int i;
@@ -7427,20 +7447,7 @@ void ai_NewCreditWindow(AIBLD *bank) {
     if (d2_ClickId == D2CLICK_TEXT) {
       for (i = 0; i < 3; i++) {
         if (rows[i].offer.amount != 0 && d2_PointerObj == rows[i].obj) {
-          memset(&msg, 0, sizeof(msg));
-          msg.type = HE_KREDIT;
-          msg.to = ai_Chars[bank->owner].netId;
-          msg.fromId = bank->id;
-          msg.time = ai_Time_rec;
-          msg.flags = 0x12;
-          msg.arg[0] = bank->id;
-          msg.arg[1] = ai_Chars[ai_PlayerId].netId;
-          msg.arg[2] = rows[i].offer.amount;
-          msg.arg[3] = rows[i].offer.term;
-          msg.arg[5] = rows[i].offer.interest;
-          cm_SendMoveGoodsUnchecked(ai_Chars[ai_PlayerId].netId, bank->id,
-                                    ai_OwnPlayer, rows[i].offer.amount);
-          handle = cm_SendLongMessage(&msg);
+          handle = lc_TakeCredit(bank, &ai_Chars[ai_PlayerId], &rows[i].offer);
           while (cm_GetSlotState(handle) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
           d2_EnableViewObjects(win, 0);
@@ -7467,12 +7474,12 @@ void d2_ScrollWindowBy();
    asked with the text 0x18d5 (the amount); when the bank is given, the borrower has the amount in the own player
    slot's money and the player confirms, the amount moves between the bank and the borrower (cm_SendMoveGoods),
    the borrower's record counts it as repaid (AIFIN.loansRepaid), the bank's owner gets the news 0x18d8 unless it
-   is of kind 5, and the loan event is freed */
+   is of kind 5, and the loan event is freed. The port's: the loan ends on every machine by its post (lc_RepayLoan),
+   which the window waits for, so that the list it rebuilds no longer holds it */
 void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
-  char news[0x200];
   char text[0x400];
   AICHAR *borrower;
-  AICHAR *owner;
+  int handle;
 
   borrower = gm_FindChar(loan->loanPartner);
   txt_Format(text, TXT_MN_KREDITE_NEHMER_TILGEN, loan->loanAmount);
@@ -7482,16 +7489,28 @@ void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
     return;
   if (sv_MessageBox((intptr_t)text, 1) == 0)
     return;
-  owner = &ai_Chars[bank->owner];
+  handle = lc_RepayLoan(bank, loan);
+  while (handle != -1 && cm_GetSlotState(handle) == CM_SLOT_PENDING)
+    sv_RunFrame(0, 0x677c7);
+}
+
+/* the port's: the loan `loan` of the bank bank paid back by its borrower: the sum moved, booked as repaid, the news
+   0x18d8 to a human owner and the loan ended (stage -1) on every machine. Returns the end's slot, -1 for a loan
+   already ended */
+int lc_RepayLoan(AIBLD *bank, AIJOB *loan) {
+  char news[0x200];
+  AICHAR *borrower = gm_FindChar(loan->loanPartner);
+  AICHAR *owner = &ai_Chars[bank->owner];
+
+  if (loan->stage != 0 || borrower == 0)
+    return -1;
   cm_SendMoveGoods(bank->id, loan->loanPartner, ai_OwnPlayer, loan->loanAmount);
   pcmd_BookSpending(AI_SPENT_REPAID, loan->loanAmount); /* the port's: a player command (pcmd.h) */
   if (owner->kind != AICHAR_COMPUTER) {
-    txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank,
-               loan->loanAmount);
-    he_MessageBoxQuickjump(owner->netId, -1, news, 0, 0x5ec, bank->id, -1, 0,
-                           0);
+    txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank, loan->loanAmount);
+    he_MessageBoxQuickjump(owner->netId, -1, news, 0, 0x5ec, bank->id, -1, 0, 0);
   }
-  he_FreeEvent(loan);
+  return he_SendDueNow(HE_STAGE_ENDED, loan);
 }
 typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
@@ -8441,11 +8460,31 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
    value of the amount (gm_CurrencyFactor, cm_SendExSellObject from the bank) and sends the payment message 0x27 to
    its owner: the value less the messenger's fee (3 percent, at least one coin of the good), for the slot player;
    returns 1 when it was sent, 0 when the window was closed (a right click or the button 1) */
-int ai_MoneyMessengerWindow(AIBLD *bank, int good, int amount,
-                            unsigned char player) {
+
+/* the port's: the window's sends, the bank bank's money messenger of the amount of the good to the player slot
+   player */
+void lc_SendMoneyMessenger(AIBLD *bank, int good, int amount, unsigned char player) {
   AIMSG msg;
   float fee;
   int value;
+
+  value = gm_CurrencyFactor(amount, good);
+  fee = value * 0.03;
+  fee = __max(fee, gm_CurrencyFactor(1, good));
+  cm_SendExSellObject(-1, bank->id, good, value, ai_OwnPlayer, 0);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GELDBOTE;
+  msg.fromId = -1;
+  msg.flags = 1;
+  msg.to = ai_Chars[bank->owner].netId;
+  msg.payment.bld = bank->id;
+  msg.payment.player = player;
+  msg.payment.amount = value - fee;
+  cm_SendLongMessage(&msg);
+}
+
+int ai_MoneyMessengerWindow(AIBLD *bank, int good, int amount,
+                            unsigned char player) {
   int sent;
   int win;
 
@@ -8460,19 +8499,7 @@ int ai_MoneyMessengerWindow(AIBLD *bank, int good, int amount,
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
-      value = gm_CurrencyFactor(amount, good);
-      fee = value * 0.03;
-      fee = __max(fee, gm_CurrencyFactor(1, good));
-      cm_SendExSellObject(-1, bank->id, good, value, ai_OwnPlayer, 0);
-      memset(&msg, 0, sizeof(msg));
-      msg.type = HE_GELDBOTE;
-      msg.fromId = -1;
-      msg.flags = 1;
-      msg.to = ai_Chars[bank->owner].netId;
-      msg.payment.bld = bank->id;
-      msg.payment.player = player;
-      msg.payment.amount = value - fee;
-      cm_SendLongMessage(&msg);
+      lc_SendMoneyMessenger(bank, good, amount, player);
       sent = 1;
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {

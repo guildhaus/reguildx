@@ -266,6 +266,8 @@ void ai_AlchemistCandidates(
 int ai_AlchemistHire(
     struct AIBLD *obj, struct AHMSTEP *step,
     int value); /* 0x57c560, hires the candidate step (ROUGH) */
+/* the port's: that hire once confirmed: the creation awaited, then paid; 1 when hired */
+int ai_AlchemistSendHire(struct AIBLD *obj, struct AHMSTEP *step, int value);
 int ai_AlchemistSendRecipeResearch(
     struct AIBLD *obj, struct AHMREC *rec,
     int slot); /* 0x57cde0, starts the research of the place slot (message 0x96) */
@@ -276,6 +278,8 @@ int ai_AlchemistSendResearchStart(
 int ai_AlchemistTrainShareWindow(
     struct AIBLD *obj, struct AHMREC *rec,
     int idx); /* 0x57dc50, the share research window of the share idx */
+/* the port's: that window's training (message 0x97) of the share idx */
+void ai_AlchemistSendTrainShare(struct AIBLD *obj, struct AHMREC *rec, int idx);
 int ai_AlchemistFundWindow(
     struct AIBLD *obj,
     struct AHMREC *rec); /* 0x57de60, the money window (rec unread) */
