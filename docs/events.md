@@ -84,6 +84,15 @@ after the AP events are summed (`he_RunRoundEvents`), as only the original's rou
 a question to a human victim and a draw for a computer. The fine and the pillory are made where the trial's message
 arrives. A trial's held participant is one a thieves' guild holds as its hostage.
 
+**The quarrels and deeds between two characters** (the threat, the denunciation, the pamphlet, the courtship, the
+blackmail, the insult and its duel challenge, the intimidation, the lover) are made by the message a window or a
+computer's home sends, and their rounds, payments and ends run in place. A character's release (`gm_ReleaseCharacter`)
+ends its courtships, affairs, blackmails and insults in place on every machine. The insult's fight party has the
+insulter's home's human for its host. The denunciation and the duel challenge are questions to a human judge or
+challenged (a day, two hours): a denunciation unanswered, or to a computer, is decided by the original's draw; a duel
+challenge unanswered is declined. The window's own posts (a courtship's gift, an affair's end) reach every machine as
+messages.
+
 ## The questions
 
 A question is a shared kind whose record asks its character, a human, in a window of the event bar:

@@ -4847,10 +4847,10 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    (pick - the partner's b00d) / 9 * 3 + 0.5 clamped to 0 .. 3 (a round due when the rounds are reached: an hour on),
    posts the event again (cm_SendExSetHE), pays pairPrice (cm_SendMoveGoods) and tells the partner's answer 0x1cf9
    (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2. The
-   port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, the slot in the record
-   (he_RunCourtship waits on it); the original wrote them into the record first. A computer's ask runs on every
-   machine (aip.c ai_CheckVisitAction in the character pass's region): its courtship goes from its
-   home machine (cm_SendFromHome) */
+   port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, which every machine
+   applies on its arrival; the original wrote them into the record first and kept the slot there, which its
+   he_RunCourtship waited on. A computer's ask runs on every machine (aip.c ai_CheckVisitAction in the character
+   pass's region): its courtship goes from its home machine (cm_SendFromHome) */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int state;
@@ -4984,7 +4984,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
             gm_AddTime(&sent.end, 0, 1, 0);
           }
           sent.pairDrawn = 0;
-          ev->exSlot = cm_SendExSetHE(0, &sent);
+          cm_SendExSetHE(0, &sent);
           cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
           sv_MessageBox((intptr_t)answer, 0);
           sv_PopRequest = 1;
@@ -4994,7 +4994,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
                    gm_FindChar(partner)->id);
         sent = *ev;
         sent.pairDrawn = 0;
-        ev->exSlot = cm_SendExSetHE(0, &sent);
+        cm_SendExSetHE(0, &sent);
         sv_MessageBox((intptr_t)closing, 0);
         sv_PopRequest = 1;
       }

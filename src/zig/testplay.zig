@@ -244,6 +244,25 @@
 //!                                  (as INSULT's): 0 / 2 the pillory 0x5c of one / three days, 1 / 3 the fine 0x5b
 //!                                  of 3% of his worth in one / four daily payments
 //!
+//! The quarrels and deeds between two characters (docs/events.md) go out as their windows send them, from the
+//! issuing machine, where a window would first ask for evidence or a roll:
+//!
+//!   THREAT <k>                     the threat letter 0x2e to the k-th other player character (as INSULT's), for 2
+//!                                  action points: he likes the player less, and two days later the player hears
+//!                                  that it ended
+//!   DENOUNCE <k> <j>               the denunciation 0x2f of the k-th other player character to the j-th, its judge,
+//!                                  for 3 action points: a human judge is asked for a day (ANSWER), a computer
+//!                                  decides by a draw
+//!   PAMPHLET <k>                   the pamphlet 0x35 about the k-th other player character: for a day it changes
+//!                                  his relations with the town's people
+//!   BLACKMAIL <k> <variant>        the blackmail 0x45 of the k-th other player character: 0 the blackmail order's
+//!                                  (four days), 1 / 2 the council's / the church's refused interrogation's (a day)
+//!   INTIMIDATE <k>                 the intimidation 0x4b of the k-th other player character, for 2 action points
+//!   LOVER <k>                      the mistress window's lover 0x6f, the k-th (from 0, in the character table's
+//!                                  order) living townsperson of the other sex whom nobody keeps: the player pays
+//!                                  daily
+//!   ENDLOVER                       the mistress window's end of the player's first running affair
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -261,7 +280,9 @@
 //!                                  investment 0x55, 126 the exam offer's question 0x7e, which HISTORY brings; 165
 //!                                  the election's award 0xa5, which the council's elections bring from the year 6;
 //!                                  139 the plunder offer 0x8b and 146 the grave lease offer 0x92, which OFFER and
-//!                                  LEASE bring; 62 the ransom demand 0x3e to a kidnapped player)
+//!                                  LEASE bring; 62 the ransom demand 0x3e to a kidnapped player; 47 the
+//!                                  denunciation 0x2f, which DENOUNCE brings, and 70 the duel challenge 0x46, which
+//!                                  a human's INSULT brings)
 //!                                  that asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
 //!                                  skipped when none asks. Issued in the minute as the other windows' commands are:
 //!                                  no wait, and a scene's frames (a fight's) do not hold it back
@@ -386,6 +407,13 @@ pub const commands = [_]Command{
     .{ .name = "DARKCORNER", .sig = "a", .player = false },
     .{ .name = "ROBBERY", .sig = "aav", .player = false },
     .{ .name = "SENTENCE", .sig = "vv", .player = false },
+    .{ .name = "THREAT", .sig = "v", .player = false },
+    .{ .name = "DENOUNCE", .sig = "vv", .player = false },
+    .{ .name = "PAMPHLET", .sig = "v", .player = false },
+    .{ .name = "BLACKMAIL", .sig = "vv", .player = false },
+    .{ .name = "INTIMIDATE", .sig = "v", .player = false },
+    .{ .name = "LOVER", .sig = "v", .player = false },
+    .{ .name = "ENDLOVER", .sig = "", .player = false },
 };
 
 pub const max_steps = 256;
@@ -722,6 +750,13 @@ test "a computer's message: two buildings and a count, or one building" {
     const sentence = try Script.parseLine("year 0 11:00 sentence 1 3");
     try std.testing.expect(!commands[@intCast(sentence.cmd - 1)].player);
     try std.testing.expectEqualStrings("year 0 11:00 SENTENCE 1 3", try format(&buf, sentence));
+    const denounce = try Script.parseLine("year 0 11:10 denounce 1 0");
+    try std.testing.expect(!commands[@intCast(denounce.cmd - 1)].player);
+    try std.testing.expectEqualStrings("year 0 11:10 DENOUNCE 1 0", try format(&buf, denounce));
+    const endlover = try Script.parseLine("year 0 11:20 EndLover");
+    try std.testing.expectEqual(@as(c_int, 0), endlover.nargs);
+    try std.testing.expectEqualStrings("year 0 11:20 ENDLOVER", try format(&buf, endlover));
+    try std.testing.expectError(error.MissingArgument, Script.parseLine("year 0 11:30 BLACKMAIL 1"));
     const sabotage = try Script.parseLine("year 2 17:30 Sabotage 47.0");
     try std.testing.expect(!commands[@intCast(sabotage.cmd - 1)].player);
     try std.testing.expectEqualStrings("year 2 17:30 SABOTAGE 47.0", try format(&buf, sabotage));

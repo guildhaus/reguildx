@@ -705,46 +705,46 @@ void he_RunTrial(AIJOB *e) {
 /* 0x543020, the alloc handler of the quarrel event 0x2e between the figures partner1 (+0xac) and partner2 (+0xb0):
    re-posts the event in 0x30 units, takes 0x14 relation points of partner2 towards partner1, tells partner1 (news
    0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.bld2) id of
-   partner2, else of partner1 */
+   partner2, else of partner1. @original a gone partner posts the end and reads on through the null pointer
+   (0x54306c, 0x5430db). Kept.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its posts and sends in place, its news a notice */
 
 void he_AllocThreat(AIJOB *e) {
   AICHAR *a, *b;
   AIBLD *t;
   int id;
   char buf[0x200];
-  unsigned char fl;
 
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
-  fl = e->opts;
   e->exSlot = -1;
-  if ((fl & 2) != 0) {
-    if (a == 0 || b == 0) {
-      e->end = ai_Time_rec;
-      cm_SendExSetHE(-1, e);
-    }
+  if (a == 0 || b == 0) {
     e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0x30, 0, 0);
-    cm_SendExSetHE(0, e);
-    cm_SendRelations(b->netId, a->netId, -20, 1);
-    if (AICHAR_IS_HUMAN(a->kind)) {
-      txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_OPFER, b->id, b->id);
-      he_ShowNews(a->netId, -1, buf, 0, 0x5fb, "");
-    }
-    t = b->bld2;
-    id = -1;
-    if (t != 0) {
-      id = t->id;
-    } else {
-      t = a->bld2;
-      if (t != 0)
-        id = t->id;
-    }
-    gv_Accuse(0x13, 1, e->partner2, e->partner1, id);
+    cm_SendExSetHE(-1, e);
   }
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0x30, 0, 0);
+  cm_SendExSetHE(0, e);
+  cm_SendRelations(b->netId, a->netId, -20, 1);
+  if (AICHAR_IS_HUMAN(a->kind)) {
+    txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_OPFER, b->id, b->id);
+    he_Notice(a->netId, -1, buf, 0, 0x5fb, "");
+  }
+  t = b->bld2;
+  id = -1;
+  if (t != 0) {
+    id = t->id;
+  } else {
+    t = a->bld2;
+    if (t != 0)
+      id = t->id;
+  }
+  gv_Accuse(0x13, 1, e->partner2, e->partner1, id);
 }
 /* 0x543180, the run handler of the quarrel event 0x2e: tells partner2 (news 0x175d, message 0x5fa) when its option 2
-   is set, then re-posts the event in one unit (stage 0 only); a missing partner ends it at the current time */
+   is set, then re-posts the event in one unit (stage 0 only); a missing partner ends it at the current time.
+   The port's: a shared kind, run in the events' region on every machine: its posts in place, its news a notice */
 
 void he_RunThreat(AIJOB *e) {
   AICHAR *a, *b;
@@ -754,105 +754,103 @@ void he_RunThreat(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (b == 0 || a == 0) {
     e->end = ai_Time_rec;
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   if (e->stage == 0) {
-    if (he_IsActive(e)) {
-      txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_ENDE, a->id);
-      he_ShowNews(b->netId, -1, buf, 0, 0x5fa, (char *)0);
-    }
+    txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_ENDE, a->id);
+    he_Notice(b->netId, -1, buf, 0, 0x5fa, (char *)0);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
   }
 }
 /* tl:0x5318e0, the run handler of the event types 0x29 / 0x2f / 0x25 (the master exam event's init): sets the
    event's end clock (AIJOB.end) to ai_Time_rec, so it is due at once */
 void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
-/* 0x5432f0, a Ghidra miss (disassembled): the run handler of the master exam event ("Meisterpruefung") of the three
-   characters who[0] (the master), who[1] (the one told) and who[2] (the candidate); gone ones end it, and a candidate
-   who is no player skips to stage 2. Stage 0 opens the window "Berufe\Messagebox_Meisterpruefung" (news 0x5ec) with
-   the text 0x1763 and the voice "_NACHRICHTEN_HS_20", due in a day. Stage 1 waits for the answer in that window
-   (d2_ClickId 0: passed, 1: failed) or for the due time (then stage 2). Stage 2 decides by chance
-   (gm_Mix(who[1], who[0], 4) + a random 0 .. 1 below 1: failed). Passed: who[1] hears 0x1764 and the master's
-   relation to the candidate drops by 20; failed: 0x1765 and who[1] and the candidate drop by 15 each way */
+/* the port's: the denunciation 0x2f's alloc in the events' region on every machine: due now (he_RunDueNow, the
+   original's), and a human judge (offerWho[2]) is asked for a day, as the original's window waited from its
+   opening */
+static void he_AllocDenounce(AIJOB *e) {
+  AICHAR *judge = gm_FindChar(e->offerWho[2]);
+
+  he_RunDueNow(e);
+  if (judge != 0 && AICHAR_IS_HUMAN(judge->kind))
+    he_AskQuestion(e, 0x18);
+}
+
+/* 0x5432f0's stage 0, the window of the denunciation 0x2f (he.h HEWINDOW): "Berufe\Messagebox_Meisterpruefung"
+   (news 0x5ec) with the text 0x1763 (the denouncer, the culprit) and the voice "_NACHRICHTEN_HS_20" */
+static void he_DenounceWindow(AIJOB *e) {
+  AICHAR *p = gm_FindChar(e->offerWho[0]);
+  AICHAR *q = gm_FindChar(e->offerWho[1]);
+
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
+  if (e->slot == 0 || p == 0 || q == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  io_PrintText(TXT_MN_ANSCHWAERZEN_EVENT_MITTLER, q->id, p->id);
+  snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_20", 0);
+}
+
+/* the judge r believes the denouncer q (the answer 0x1764 to q, the culprit p's relation to r drops by 20), or not
+   (0x1765, q and r drop by 15 each way) */
+static void he_DenounceDecided(AICHAR *p, AICHAR *q, AICHAR *r, int believed) {
+  char buf[0x100];
+
+  txt_Format(buf, TXT_MN_ANSCHWAERZEN_EVENT_ANTWORT + !believed, r->id, p->id);
+  he_Notice(q->netId, q->netId, buf, 0, 0x5fa, 0);
+  if (believed) {
+    cm_SendRelations(p->netId, r->netId, -20, 1);
+    return;
+  }
+  cm_SendRelations(q->netId, r->netId, -15, 1);
+  cm_SendRelations(r->netId, q->netId, -15, 1);
+}
+
+/* 0x5432f0, a Ghidra miss (disassembled): the run handler of the denunciation event 0x2f (its init he_RunDueNow) of
+   the culprit offerWho[0] (p), the denouncer offerWho[1] (q) and the judge offerWho[2] (r); gone ones end it, and a
+   judge who is no player skips to stage 2. Stage 0 opens the window "Berufe\Messagebox_Meisterpruefung" (news
+   0x5ec) with the text 0x1763 and the voice "_NACHRICHTEN_HS_20", due in a day. Stage 1 waits for the answer in that
+   window (d2_ClickId 0: believed, 1: not) or for the due time (then stage 2). Stage 2 decides by chance
+   (gm_Mix(q, p, 4) + a random 0 .. 1 below 1: not believed). Believed: q hears 0x1764 and p's relation to r drops by
+   20; not: 0x1765 and q and r drop by 15 each way.
+   The port's: a shared question (he.h HE_QUESTION_ASKING) to a human judge, its window he_DenounceWindow, its click
+   the command event_answer; this handler runs in the events' region on every machine: the answer decides as the
+   original's buttons did, another click ends it, the day's end decides by chance; its draws from the events' stream,
+   its sends in place, its news notices */
 void he_RunDenounceMsg(AIJOB *e) {
   AICHAR *p, *q, *r;
   float f;
-  char buf[0x100];
 
   p = gm_FindChar(e->offerWho[0]);
   q = gm_FindChar(e->offerWho[1]);
   r = gm_FindChar(e->offerWho[2]);
   if (e->stage == -2 || p == 0 || q == 0 || r == 0) {
     he_FreeEvent(e);
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
     return;
   }
   if (e->stage == -1 || !AICHAR_IS_HUMAN(r->kind))
     e->stage = 2;
   switch (e->stage) {
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    he_DenounceDecided(p, q, r, 1);
+    break;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    he_DenounceDecided(p, q, r, 0);
+    break;
   case 0:
-    he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_SetForm(e->slot->win, 0);
-    io_PrintText(TXT_MN_ANSCHWAERZEN_EVENT_MITTLER, q->id, p->id);
-    e->start = ai_Time_rec;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0x18, 0, 0);
-    snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_20", 0);
-    e->stage++;
-    return;
-  case 1:
-    if (gm_CompareTime(&ai_Time_rec, &e->end) > 0) {
-      he_ReleaseSlot(e);
-      e->stage = 2;
-      return;
-    }
-    if (gfx_ClickedForm != e->slot->win || d2_ClickId == -1)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      txt_Format(buf, TXT_MN_ANSCHWAERZEN_EVENT_ANTWORT, r->id, p->id);
-      he_ShowNews(q->netId, q->netId, buf, 0, 0x5fa, 0);
-      cm_SendRelations(p->netId, r->netId, -20, 1);
-    } else if (d2_ClickId == 1) {
-      txt_Format(buf, TXT_MN_ANSCHWAERZEN_EVENT_ANTWORT + 1, r->id, p->id);
-      he_ShowNews(q->netId, q->netId, buf, 0, 0x5fa, 0);
-      cm_SendRelations(q->netId, r->netId, -15, 1);
-      cm_SendRelations(r->netId, q->netId, -15, 1);
-    }
-    he_ReleaseSlot(e);
-    he_FreeEvent(e);
-    return;
+  case HE_QUESTION_ASKING:
   case 2:
     f = gm_Mix(q, p, 4);
-    if (util_RandomF() + f >= 1.0f) {
-      txt_Format(buf, TXT_MN_ANSCHWAERZEN_EVENT_ANTWORT, r->id, p->id);
-      he_ShowNews(q->netId, q->netId, buf, 0, 0x5fa, 0);
-      cm_SendRelations(p->netId, r->netId, -20, 1);
-    } else {
-      txt_Format(buf, TXT_MN_ANSCHWAERZEN_EVENT_ANTWORT + 1, r->id, p->id);
-      he_ShowNews(q->netId, q->netId, buf, 0, 0x5fa, 0);
-      cm_SendRelations(q->netId, r->netId, -15, 1);
-      cm_SendRelations(r->netId, q->netId, -15, 1);
-    }
-    he_FreeEvent(e);
-    return;
+    he_DenounceDecided(p, q, r, util_RandomF() + f >= 1.0f);
+    break;
   }
+  he_FreeEvent(e);
 }
 /* 0x5436a0, the alloc handler of the feast event 0x37 (its run handler he_RunFeast): stage 0, end clock in 0x18
    units, hour 0x14; with inviteGuests set every guest gets the invitation message 0x36 carrying the feast time and
@@ -1131,17 +1129,18 @@ void he_RunFeastInvitation(AIJOB *e) {
    (gv_Accuse 3, 1 with the collector and the character's home building), the round robin over all 0x300 characters
    starts at a random one with a random stride, and the character's skill 4 is kept. A collector holding the good
    0x15c re-posts it and tells of the claim (ai_ShowTributeClaimNews), else ai_ShowTributeCollectNews and the event is
-   posted with key 0 */
+   posted with key 0.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its draws from the events' stream, its sends and posts in place, its news notices (ai_NoticeTributeClaim
+   tells both humans where they play, where the original's test told its own machine's player alone) */
 void he_AllocPamphlet(AIJOB *e) {
   AICHAR *coll;
   int n = 0;
 
-  if (e->opts & 4)
-    return;
   coll = gm_FindChar(e->tributeChr);
   if (coll == 0) {
     e->end = ai_Time_rec;
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   if (he_FindEvent(1, 0, HE_PAMPHLET) != 0) {
@@ -1150,7 +1149,7 @@ void he_AllocPamphlet(AIJOB *e) {
     while (he_NextEvent() != 0);
     if (n > 4) {
       e->end = ai_Time_rec;
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       ai_ShowTributeDelayedNews(&ai_Chars[e->chr]);
       return;
     }
@@ -1169,12 +1168,12 @@ void he_AllocPamphlet(AIJOB *e) {
   e->tributeLeft = 0x300;
   if (ai_InventoryHas(coll, ob_SCHUTZKREUZ) != 0) {
     e->end = ai_Time_rec;
-    e->exSlot = cm_SendExSetHE(-1, e);
-    ai_ShowTributeClaimNews(coll, &ai_Chars[e->chr]);
+    cm_SendExSetHE(-1, e);
+    ai_NoticeTributeClaim(coll, &ai_Chars[e->chr]);
     return;
   }
   ai_ShowTributeCollectNews(coll);
-  e->exSlot = cm_SendExSetHE(0, e);
+  cm_SendExSetHE(0, e);
 }
 
 /* ---- drafted out of address order (the big 0x53f6b0 / 0x541b40 / 0x5437c0 are still missing above this point; move the functions below into address order when those exist) ---- */
@@ -1185,7 +1184,8 @@ void he_AllocPamphlet(AIJOB *e) {
    tributeStride mod 0x300): each living one (id not 0xffff, health above 0) of a kind below 10 other than the
    collector gets the relation change 1 - 10 * gm_Mix2(tributeSkill, its skill 4) from him, doubled while the
    event's character holds the good 0x2c5. While tributeEnd is later than now the next round is due in an hour,
-   else the event is re-posted a minute later */
+   else the event is re-posted a minute later.
+   The port's: a shared kind, run in the events' region on every machine: its sends and posts in place */
 void he_RunPamphlet(AIJOB *ev) {
   AIJOB *e = ev;
   AICHAR *coll, *owner;
@@ -1199,9 +1199,6 @@ void he_RunPamphlet(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  if ((e->opts & 4) || (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING))
-    return;
-  e->exSlot = -1;
   if (coll == 0) {
     gm_AddTime(&e->end, 0, 1, 0);
     cm_SendExSetHE(-1, ev);
@@ -1227,7 +1224,7 @@ void he_RunPamphlet(AIJOB *ev) {
     return;
   }
   gm_AddTime(&e->end, 0, 1, 0);
-  e->exSlot = cm_SendExSetHE(-1, ev);
+  cm_SendExSetHE(-1, ev);
 }
 /* 0x544550, draws the three picks of the pair event 0x41 for the partners a and b (its handlers 0x544630 /
    0x544840): twelve values from half a's level (gm_CharLevel) on, shuffled; the first three go to pairPick with the
@@ -1252,20 +1249,20 @@ void he_DrawPairPicks(AIJOB *e, AICHAR *a, AICHAR *b) {
    partner2 must exist and be of different sex, else it is re-posted two minutes later. Their relatives[0] links are
    cleared (sent as field deltas); while another courtship names partner1 as its partner2 it is re-posted two minutes
    later as well. Else its first round is due tomorrow at 8:00, the rounds start at 0 of 0x5c6620(partner1,
-   partner2), the picks are drawn (he_DrawPairPicks) and it is posted with key 0 */
+   partner2), the picks are drawn (he_DrawPairPicks) and it is posted with key 0.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its draws from the events' stream, its sends and posts in place */
 void he_AllocCourtship(AIJOB *e) {
   AICHAR *a, *b;
   AIJOB *r;
 
   e->stage = 0;
-  if (!he_IsActive(e))
-    return;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (a == 0 || b == 0 || a->sex == b->sex) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   if (a->relatives[0] != -1) {
@@ -1286,7 +1283,7 @@ void he_AllocCourtship(AIJOB *e) {
     if (r->partner2 == a->netId) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     }
   }
@@ -1300,7 +1297,6 @@ void he_AllocCourtship(AIJOB *e) {
   e->pairDrawn = 0;
   he_DrawPairPicks(e, a, b);
   e->pairDone = 0;
-  e->exSlot = -1;
   cm_SendExSetHE(0, e);
 }
 
@@ -1318,7 +1314,12 @@ unsigned int ai_MarriageTest(int param_1, int param_2);
    get the flag 0x40000) and posts it with key 5. Stage 4 re-posts it. Stage 5: when they are each other's
    relatives[0], both relations go to 0x7f, a player or kind 5 a hears 0x1d31 and the partner of sex 1 gets f07c 1.1,
    b's reserved grave entry is ordered, and the wedding party (G28REC kind 6, flags 0xb2, two hours on, between 7 and
-   22 o'clock) is sent with the event posted with key 4; else a player a hears the family text again */
+   22 o'clock) is sent with the event posted with key 4; else a player a hears the family text again.
+   The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
+   and posts in place (the grave entry's order as gv_SetGraveHolderHere), its news notices. Where the original's active
+   copy read its own player, it reads a human a (AICHAR_IS_HUMAN), and the wedding party's host is a's home's human
+   (ai_HomePlayer), the active copy's machine's. The interface's posts (lcamt.c ai_CourtshipWindow) reach every
+   machine as messages */
 void he_RunCourtship(AIJOB *e) {
   AICHAR *a, *b;
   unsigned int r;
@@ -1328,42 +1329,35 @@ void he_RunCourtship(AIJOB *e) {
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (e->stage == -1 || e->stage == -2) {
-    if (he_IsActive(e)) {
-      if (b != 0 && (b->flags1c8 & AI_CHF_COURTING) && a == 0)
-        cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
-      else if (a != 0 && (a->flags1c8 & AI_CHF_COURTING) && b == 0)
-        cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
-    }
+    if (b != 0 && (b->flags1c8 & AI_CHF_COURTING) && a == 0)
+      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+    else if (a != 0 && (a->flags1c8 & AI_CHF_COURTING) && b == 0)
+      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
     he_FreeEvent(e);
   } else {
-    if (e->opts & 4)
-      return;
     if (a == 0 || b == 0 || a->sex == b->sex) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     }
-    if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-      return;
-    e->exSlot = -1;
     switch (e->stage) {
     case 0:
       r = ai_MarriageTest(e->partner1, e->partner2);
       if (r == -0x405) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0, 2, 0);
-        e->exSlot = cm_SendExSetHE(-1, e);
+        cm_SendExSetHE(-1, e);
         txt_Format(gave, TXT_WERBUNG_SPIELER_GEFAENGNIS, b->id);
-        he_ShowNews(a->netId, a->netId, gave, 1, 0x5f4, 0);
+        he_Notice(a->netId, a->netId, gave, 1, 0x5f4, 0);
         return;
       }
       if (r == -0x406) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0, 2, 0);
-        e->exSlot = cm_SendExSetHE(-1, e);
+        cm_SendExSetHE(-1, e);
         txt_Format(gave, TXT_WERBUNG_PARTNER_GEFAENGNIS, b->id);
-        he_ShowNews(a->netId, a->netId, gave, 1, 0x5f4, 0);
+        he_Notice(a->netId, a->netId, gave, 1, 0x5f4, 0);
         return;
       }
       if (r == -0x400 || r == -0x401 || r == -0x402) {
@@ -1371,7 +1365,7 @@ void he_RunCourtship(AIJOB *e) {
         break;
       }
       if (r == -0x403) {
-        if (a->kind == AICHAR_PLAYER) {
+        if (AICHAR_IS_HUMAN(a->kind)) {
           AICHAR *c1, *c2;
           char line[0x200];
 
@@ -1397,13 +1391,13 @@ void he_RunCourtship(AIJOB *e) {
             txt_Format(line + strlen(line),
                        TXT_PA_WERBUNG_EVENT_ABLEHNUNG_WEITER, b->id);
           }
-          he_ShowNews(a->netId, a->netId, line, 1, 0x5f4, 0);
+          he_Notice(a->netId, a->netId, line, 1, 0x5f4, 0);
         }
         e->end = ai_Time_rec;
         break;
       }
       if (r == 0) {
-        if (a->kind == AICHAR_PLAYER) {
+        if (AICHAR_IS_HUMAN(a->kind)) {
           AICHAR *c1;
           char line[0x200];
 
@@ -1428,7 +1422,7 @@ void he_RunCourtship(AIJOB *e) {
             txt_Format(line + strlen(line),
                        TXT_PA_WERBUNG_EVENT_ABLEHNUNG_WEITER, b->id);
           }
-          he_ShowNews(a->netId, a->netId, line, 1, 0x5f4, 0);
+          he_Notice(a->netId, a->netId, line, 1, 0x5f4, 0);
         }
         e->end = ai_Time_rec;
         break;
@@ -1440,16 +1434,16 @@ void he_RunCourtship(AIJOB *e) {
       if (e->pairRound >= e->pairRounds) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0, 2, 0);
-        e->exSlot = cm_SendExSetHE(1, e);
+        cm_SendExSetHE(1, e);
         return;
       }
-      if (a->kind == AICHAR_PLAYER) {
+      if (AICHAR_IS_HUMAN(a->kind)) {
         char line[0x200];
 
         txt_Format(line, TXT_PA_WERBUNG_EVENT_WERBUNG);
         txt_Format(line + strlen(line), TXT_PA_WERBUNG_EVENT_WERBUNG + 1, b->id,
                    TXT_QUARTAL, e->pairRounds - e->pairRound, TXT_QUARTAL);
-        he_ShowNews(a->netId, a->netId, line, 0, 0x5f4, 0);
+        he_Notice(a->netId, a->netId, line, 0, 0x5f4, 0);
       } else if (a->kind == AICHAR_COMPUTER) {
         e->pairRound += (char)util_Random(2) + 1;
       } else if ((short)util_Random(4) == 0) {
@@ -1460,7 +1454,6 @@ void he_RunCourtship(AIJOB *e) {
       e->end.hour = 8;
       e->pairDrawn = 1;
       he_DrawPairPicks(e, a, b);
-      e->exSlot = -1;
       cm_SendExSetHE(0, e);
       return;
     case 1:
@@ -1477,13 +1470,13 @@ void he_RunCourtship(AIJOB *e) {
       cm_EndGroup("werbung");
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(5, e);
+      cm_SendExSetHE(5, e);
       return;
     case 5:
       /* each other's relatives[0]: the original tests both, bitwise (and edx, eax; test dl, 1) */
       if (!((a->relatives[0] == b->netId) & (b->relatives[0] == a->netId) &
             1)) {
-        if (a->kind == AICHAR_PLAYER) {
+        if (AICHAR_IS_HUMAN(a->kind)) {
           AICHAR *c1, *c2;
           char line[0x200];
 
@@ -1510,13 +1503,13 @@ void he_RunCourtship(AIJOB *e) {
             txt_Format(line + strlen(line),
                        TXT_PA_WERBUNG_EVENT_ABLEHNUNG_WEITER, b->id);
           }
-          he_ShowNews(a->netId, a->netId, line, 1, 0x5f4, 0);
+          he_Notice(a->netId, a->netId, line, 1, 0x5f4, 0);
         }
         e->end = ai_Time_rec;
         break;
       }
       {
-        AICHAR *who;
+        AICHAR *who, *host;
         AIBLD *yard;
         GVENTRY *entry;
         G28REC party;
@@ -1525,21 +1518,21 @@ void he_RunCourtship(AIJOB *e) {
                          1);
         cm_SendRelations(b->netId, a->netId, 0x7f - f3gmt_Relations_tbl[b->id][a->id],
                          1);
-        if (a->kind == AICHAR_PLAYER || a->kind == AICHAR_COMPUTER) {
+        if (AICHAR_IS_HUMAN(a->kind) || a->kind == AICHAR_COMPUTER) {
           who = a;
           if (a->sex != 1)
             who = b;
           txt_Format(news, TXT_PA_WERBUNG_EVENT_ZUSAGE, b->id);
-          he_ShowNews(a->netId, a->netId, news, 0, 0x5f4, 0);
+          he_Notice(a->netId, a->netId, news, 0, 0x5f4, 0);
           cm_SendFloatDelta(who->netId, 0x7c, 1.1f - who->pregnancy);
         }
         if (gv_FindReservedEntry(b, &yard, &entry) != 0)
-          gv_OrderSetGraveHolder(0, yard, entry->size,
-                                 gv_EntryIndex(yard->yard, entry));
+          gv_SetGraveHolderHere(0, yard, entry->size, gv_EntryIndex(yard->yard, entry));
         MEM_ZERO(&party, sizeof(party));
         party.members[0] = a->netId;
         party.members[1] = b->netId;
-        party.host = ai_Chars[ai_PlayerId].netId;
+        host = ai_HomePlayer(a);
+        party.host = host != 0 ? host->netId : -1;
         party.kind = 6;
         party.flags = 0xb2;
         party.thing = -1;
@@ -1555,20 +1548,19 @@ void he_RunCourtship(AIJOB *e) {
         }
         e->end = party.time;
         e->pairDone = 1;
-        e->exSlot = -1;
         cm_SendExSetHE(4, e);
         cm_SendNewParty(&party);
         return;
       }
     case 4:
       gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     default:
       return;
     }
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
   }
 }
 /* 0x5455e0, the alloc handler of the random-message event 0x42 (ai_PostRandomMessages wraps a random message in
@@ -2116,7 +2108,10 @@ void he_RunRaid(AIJOB *e) {
    days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), a's
    relation to b gets 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
    random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag and
-   cm_SendMoneyDelta(a, code) */
+   cm_SendMoneyDelta(a, code).
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its draws from the events' stream, its sends and posts in place, its news notices; a human a counts the
+   mission event, where the active copy counted its own player */
 void he_AllocBlackmail(AIJOB *e) {
   AICHAR *a, *b;
   char text[0x100];
@@ -2127,15 +2122,13 @@ void he_AllocBlackmail(AIJOB *e) {
 
   e->end = ai_Time_rec;
   e->stage = 2;
-  if (!he_IsActive(e))
-    return;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (a == 0 || (a->flags1c8 & AI_CHF_BLACKMAILER) != 0 || b == 0 ||
       (b->flags1c8 & AI_CHF_BLACKMAILED) != 0) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   if (e->id3 != 0) {
@@ -2143,7 +2136,7 @@ void he_AllocBlackmail(AIJOB *e) {
     e->end.min = 0;
     if (AICHAR_IS_HUMAN(b->kind)) {
       txt_Format(text, TXT_PA_STADTRAT_EINFLUSS_EVENT_OPFER, a->id);
-      he_ShowNews(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_04");
+      he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_04");
     }
     code = -4;
   } else {
@@ -2152,7 +2145,7 @@ void he_AllocBlackmail(AIJOB *e) {
     code = -2;
     if (AICHAR_IS_HUMAN(b->kind)) {
       txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_ERPRESST, a->id, a->id);
-      he_ShowNews(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_21");
+      he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_21");
     }
     place = -1;
     home = a->bld2;
@@ -2169,7 +2162,7 @@ void he_AllocBlackmail(AIJOB *e) {
     gm_Shuffled(n < 0x10 ? n : 0x10, pick);
     for (i = 0; i < 3 && n != 0; i++, n--)
       cm_SendDropEvidence(crimes[pick[i]], a->netId, 0);
-    if (a->kind == AICHAR_PLAYER)
+    if (AICHAR_IS_HUMAN(a->kind))
       ai_CountMissionEvent(a, 0xb);
   }
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILER, 0);
@@ -2180,15 +2173,16 @@ void he_AllocBlackmail(AIJOB *e) {
    (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200); with both found the outcome id3 tells:
    1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else a's relation to b drops by 0x68 and b hears
    0x1d5d, a player a's news 0x1d5c goes to b as well; the event ends in two minutes. Stage -1 / -2 (left) clears
-   the flags (when started) and frees the event */
+   the flags (when started) and frees the event.
+   @original a human a's news 0x1d5c goes to b (0x54708e), a never hears it. Kept.
+   The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, its news
+   notices */
 void he_RunBlackmail(AIJOB *e) {
   AICHAR *a, *b;
   char text[0x100];
 
   switch (e->stage) {
   case 2:
-    if (!he_IsActive(e))
-      return;
     a = gm_FindChar(e->partner1);
     if (a != 0)
       cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
@@ -2199,55 +2193,57 @@ void he_RunBlackmail(AIJOB *e) {
       if (e->id3 == 1) {
         if (AICHAR_IS_HUMAN(b->kind)) {
           txt_Format(text, TXT_PA_STADTRAT_EINFLUSS_EVENT_OPFER + 1, a->id);
-          he_ShowNews(b->netId, -1, text, 0, 0x5fb, (char *)0);
+          he_Notice(b->netId, -1, text, 0, 0x5fb, (char *)0);
         }
       } else if (e->id3 == 2) {
         if (AICHAR_IS_HUMAN(b->kind)) {
           txt_Format(text, TXT_PA_KIRCHE_EINFLUSS_EVENT_OPFER + 1, a->id);
-          he_ShowNews(b->netId, -1, text, 0, 0x5fb, (char *)0);
+          he_Notice(b->netId, -1, text, 0, 0x5fb, (char *)0);
         }
       } else {
         cm_SendRelations(a->netId, b->netId, -0x68, 1);
         if (AICHAR_IS_HUMAN(b->kind)) {
           txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_OPFER_ERPRESSUNG_BEENDET,
                      a->id);
-          he_ShowNews(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
+          he_Notice(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
         }
         if (AICHAR_IS_HUMAN(a->kind)) {
           txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_TAETER_ERPRESSUNG_BEENDET,
                      b->id);
-          he_ShowNews(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
+          he_Notice(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
         }
       }
     }
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   case -1:
   case -2:
-    if (he_IsActive(e)) {
-      a = gm_FindChar(e->partner1);
-      if (a != 0)
-        cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
-      b = gm_FindChar(e->partner2);
-      if (b != 0)
-        cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
-    }
+    a = gm_FindChar(e->partner1);
+    if (a != 0)
+      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
+    b = gm_FindChar(e->partner2);
+    if (b != 0)
+      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
     he_FreeEvent(e);
     return;
   }
 }
 /* 0x547170, the alloc handler of the duel challenge event 0x46 (its run handler he_RunDuelChallenge): the start and
-   the due clock are now, the event runs two units later */
+   the due clock are now, the event runs two units later. The port's: in the events' region on every machine, the
+   challenged asked for those two hours (he.h HE_QUESTION_ASKING), as the original's window waited from its opening */
 
 void he_AllocDuelChallenge(AIJOB *e) {
 
   e->start = ai_Time_rec;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 2, 0, 0);
+  he_AskQuestion(e, 2);
 }
-/* 0x5471e0, the duel intro: lets both duellists (p2 / p3, 0x4c4a60 flag 0x400) hear the news 0x1d83 / 0x1d82 (messages 0x5fa / 0x5fb, "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00" for the first) and posts the event (state 2) */
+/* 0x5471e0, the duel intro: lets both duellists (p2 / p3, 0x4c4a60 flag 0x400) hear the news 0x1d83 / 0x1d82
+   (messages 0x5fa / 0x5fb, "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00" for the first) and posts the event (state 2). The
+   port's: in the events' region on every machine, its sends and post in place, its news notices */
 
 void he_DuelAccepted(AIJOB *e, AICHAR *p2, AICHAR *p3) {
   char buf[1024];
@@ -2257,13 +2253,13 @@ void he_DuelAccepted(AIJOB *e, AICHAR *p2, AICHAR *p3) {
   if (AICHAR_IS_HUMAN(p2->kind)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, p3->id, &e->end,
                p3->id);
-    he_ShowNews(p2->netId, p2->netId, buf, 0, 0x5fa,
-                "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
+    he_Notice(p2->netId, p2->netId, buf, 0, 0x5fa,
+              "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
   }
   if (AICHAR_IS_HUMAN(p3->kind)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_OPFER_JA, p2->id, &e->end, p2->id);
-    he_ShowNews(p3->netId, -1, buf, 0, 0x5fb,
-                "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
+    he_Notice(p3->netId, -1, buf, 0, 0x5fb,
+              "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
   }
   cm_SendExSetHE(2, e);
 }
@@ -2273,7 +2269,8 @@ void he_DuelAccepted(AIJOB *e, AICHAR *p2, AICHAR *p3) {
    event ev it runs for): a player p hears the news 0x1d81 (0x1d68 + 1 for a q of sex 1) and both lose the flag
    0x400 (flags1c8); q's district (the district of its office, else a random 1 .. 3) loses
    9 + 8 * p's skill 4 + random(8) of its opinion of q (amt_ChangeDistrictOpinion, district 0 without an office),
-   p's relation to q drops by 0x14, and ev ends now */
+   p's relation to q drops by 0x14, and ev ends now. The port's: in the events' region on every machine, its draws
+   from the events' stream, its sends and post in place, its news a notice */
 void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
   char text[0x400];
   AMTKIND office;
@@ -2286,7 +2283,7 @@ void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
     else
       txt = TXT_PA_BELEIDIGUNG_MENU_SEINENIHREN;
     txt_Format(text, TXT_PA_BELEIDIGUNG_EVENT_TAETER_NEIN, q->id, q->id, txt);
-    he_ShowNews(p->netId, p->netId, text, 0, 0x5fb, (char *)0);
+    he_Notice(p->netId, p->netId, text, 0, 0x5fb, (char *)0);
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
     cm_SendSetField(q->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
   }
@@ -2302,6 +2299,36 @@ void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
   ev->end = ai_Time_rec;
   cm_SendExSetHE(-1, ev);
 }
+
+/* 0x547430's stage 0, the window of the duel challenge 0x46 (he.h HEWINDOW): "Special\Beleidigung" (news 0x5ec), the
+   sound "NeueMessage_s_01" (unless the game state is 2), the heading 0x1d6c, the challenger's special-amount row
+   (ai_AmountRowStatus / ai_DrawAmountRow, its control clickable) and the challenge 0x1d6b */
+static void he_DuelChallengeWindow(AIJOB *e) {
+  AIJOB *duel = he_FindEvent(1, 1, e->duelDuelId);
+  AICHAR *p = duel != 0 ? gm_FindChar(duel->partner1) : 0;
+  LCAMOUNTROW row; /* p's special-amount row */
+
+  if (p == 0)
+    return;
+  he_OpenEventSlot(e, 0, 0, "Special\\Beleidigung", 0x5ec);
+  if (e->slot == 0)
+    return;
+  if (ai_GameState != 2)
+    sb_PlaySample(snd_SystemBank, "NeueMessage_s_01", 1, 0x3f, 0x7f, 0, 0);
+  d2_SetForm(e->slot->win, 1);
+  io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER_UEBERSCHRIFT);
+  d2_SetForm(e->slot->win, 2);
+  row.rec = p;
+  if (ai_AmountRowStatus(&row) != 0) {
+    ai_DrawAmountRow(d2_LastWindowPtr->w / 2 - 0x28, 0, d2_LastWindow, &row);
+    d2_Objs_ptr[row.ctl[0]].interactive = 1;
+    d2_Objs_ptr[row.ctl[0]].style = 3;
+    d2_Objs_ptr[row.ctl[0]].user = row.rec;
+  }
+  d2_SetForm(e->slot->win, 3);
+  io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, duel->duelNewsArg1, p->id, duel->duelNewsArg2, p->id);
+}
+
 /* 0x547430, a Ghidra miss (disassembled): the run handler of the duel challenge event 0x46 (its alloc handler
    0x547170): duelId names the duel event, its partner1 the challenger p, partner2 the challenged q. With the
    stage -1 / -2 or the duel, p or q gone both events end (the slot released, the duel posted -1). Stage 0 opens
@@ -2309,11 +2336,13 @@ void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
    state is 2), prints the news 0x1d6c, p's special-amount row (ai_AmountRowStatus / ai_DrawAmountRow, its control
    clickable) and the news 0x1d6b; the answer is due in two hours. Stage 1: past that time, or with the second
    choice, q declines (he_DuelDeclined); the first choice accepts (he_DuelAccepted); then the slot is released and
-   the event freed */
+   the event freed.
+   The port's: a shared question (he.h HE_QUESTION_ASKING), its window he_DuelChallengeWindow, its click the command
+   event_answer; this handler runs in the events' region on every machine: the answer accepts or declines as the
+   original's choices did, another click ends it alone, the two hours' end declines */
 void he_RunDuelChallenge(AIJOB *e) {
   AIJOB *duel;
   AICHAR *q = 0, *p = 0;
-  LCAMOUNTROW row; /* p's special-amount row */
 
   duel = he_FindEvent(1, 1, e->duelDuelId);
   if (duel != 0) {
@@ -2321,8 +2350,6 @@ void he_RunDuelChallenge(AIJOB *e) {
     p = gm_FindChar(duel->partner1);
   }
   if (e->stage == -1 || e->stage == -2 || duel == 0 || q == 0 || p == 0) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
     if (duel != 0) {
       duel->end = ai_Time_rec;
       cm_SendExSetHE(-1, duel);
@@ -2331,51 +2358,15 @@ void he_RunDuelChallenge(AIJOB *e) {
     return;
   }
   switch (e->stage) {
-  case 0:
-    he_OpenEventSlot(e, 0, 0, "Special\\Beleidigung", 0x5ec);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    if (ai_GameState != 2)
-      sb_PlaySample(snd_SystemBank, "NeueMessage_s_01", 1, 0x3f, 0x7f, 0, 0);
-    d2_SetForm(e->slot->win, 1);
-    io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER_UEBERSCHRIFT);
-    d2_SetForm(e->slot->win, 2);
-    row.rec = p;
-    if (ai_AmountRowStatus(&row) != 0) {
-      ai_DrawAmountRow(d2_LastWindowPtr->w / 2 - 0x28, 0, d2_LastWindow, &row);
-      d2_Objs_ptr[row.ctl[0]].interactive = 1;
-      d2_Objs_ptr[row.ctl[0]].style = 3;
-      d2_Objs_ptr[row.ctl[0]].user = row.rec;
-    }
-    d2_SetForm(e->slot->win, 3);
-    io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, duel->duelNewsArg1, p->id,
-                 duel->duelNewsArg2, p->id);
-    e->start = ai_Time_rec;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 2, 0, 0);
-    e->stage++;
-    return;
-  case 1:
-    if (gm_CompareTime(&ai_Time_rec, &e->end) > 0) {
-      he_DuelDeclined(duel, p, q);
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    if (gfx_ClickedForm != e->slot->win)
-      return;
-    if (d2_ClickId == -1)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT)
-      he_DuelAccepted(duel, p, q);
-    else if (d2_ClickId == 1)
-      he_DuelDeclined(duel, p, q);
-    he_ReleaseSlot(e);
-    he_FreeEvent(e);
-    return;
+  case HE_QUESTION_ASKING:
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    he_DuelDeclined(duel, p, q);
+    break;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    he_DuelAccepted(duel, p, q);
+    break;
   }
+  he_FreeEvent(e);
 }
 /* 0x547750, a Ghidra miss (disassembled): the alloc handler of the insult event 0x47 (its run handler 0x547ba0),
    partner1 (a) insults partner2 (b): it is due the next day at 6:30 (no cm slot yet). Once started (opts 2): when
@@ -2385,7 +2376,10 @@ void he_RunDuelChallenge(AIJOB *e) {
    challenge (he_RunDuelChallenge) -> 1, both in a quarrel. Else b answers by itself: with util_RandomF() +
    gm_Mix(b, a, 3) of 1 or more it challenges (both in a quarrel, a player a hears the duel intro news 0x1d83)
    -> 2; below, it declines as he_DuelDeclined does (a hears 0x1d81, b's district's opinion and b's relation to a
-   drop) and the event ends in two minutes */
+   drop) and the event ends in two minutes.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its draws from the events' stream, its sends and posts in place, the challenge 0x46 made in place, its news
+   notices */
 void he_AllocInsult(AIJOB *e) {
   AICHAR *a, *b;
   AMTKIND office;
@@ -2397,15 +2391,13 @@ void he_AllocInsult(AIJOB *e) {
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 6;
   e->end.min = 0x1e;
-  if (!he_IsActive(e))
-    return;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (a == 0 || b == 0) {
     if ((a->flags1c8 & AI_CHF_QUARREL) != 0 || (b->flags1c8 & AI_CHF_QUARREL) != 0) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     }
   }
@@ -2430,7 +2422,7 @@ void he_AllocInsult(AIJOB *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
     e->end.min = 0x1e;
-    e->exSlot = cm_SendExSetHE(1, e);
+    cm_SendExSetHE(1, e);
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
     return;
@@ -2447,10 +2439,9 @@ void he_AllocInsult(AIJOB *e) {
 
       txt_Format(text, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, b->id, &e->end,
                  b->id);
-      he_ShowNews(a->netId, a->netId, text, 0, 0x5fa,
-                  "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
+      he_Notice(a->netId, a->netId, text, 0, 0x5fa, "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
     }
-    e->exSlot = cm_SendExSetHE(2, e);
+    cm_SendExSetHE(2, e);
     return;
   }
   district = 0;
@@ -2463,7 +2454,7 @@ void he_AllocInsult(AIJOB *e) {
     else
       txt = TXT_PA_BELEIDIGUNG_MENU_SEINENIHREN;
     txt_Format(text, TXT_PA_BELEIDIGUNG_EVENT_TAETER_NEIN, b->id, b->id, txt);
-    he_ShowNews(a->netId, a->netId, text, 0, 0x5fa, (char *)0);
+    he_Notice(a->netId, a->netId, text, 0, 0x5fa, (char *)0);
   }
   if (b->officeKind != 0) {
     if (amt_FindOffice(b, &office, &seat) != 0)
@@ -2477,24 +2468,21 @@ void he_AllocInsult(AIJOB *e) {
   cm_SendRelations(b->netId, a->netId, -0x14, 1);
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, 2, 0);
-  e->exSlot = cm_SendExSetHE(-1, e);
+  cm_SendExSetHE(-1, e);
 }
 /* 0x547ba0, a Ghidra miss (disassembled): the run handler of the insult event 0x47 (he_AllocInsult), once its cm
    slot is answered: stage 2 (the insulted challenged) posts a fight party of kind 4 between partner1 (a) and
    partner2 (b) half an hour from now (G28REC, held by the player's character, flags 0xa2); stages 2 and 1 (a
    player's challenge sent, he_RunDuelChallenge goes on) take the quarrel flag 0x400 (flags1c8) from both and end
    the event in two minutes; stage -1 / -2 (left) does the same when it was started and frees the event; all only
-   once started (opts 2) */
+   once started (opts 2).
+   The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, the fight
+   party made in place with a's home's human its host (ai_HomePlayer), the active copy's machine's */
 void he_RunInsult(AIJOB *e) {
-  AICHAR *a, *b;
+  AICHAR *a, *b, *host;
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 2:
-    if (!he_IsActive(e))
-      return;
     a = gm_FindChar(e->partner1);
     b = gm_FindChar(e->partner2);
     if (a != 0) {
@@ -2502,7 +2490,8 @@ void he_RunInsult(AIJOB *e) {
         G28REC party;
 
         memset(&party, 0, sizeof(party));
-        party.host = ai_Chars[ai_PlayerId].netId;
+        host = ai_HomePlayer(a);
+        party.host = host != 0 ? host->netId : -1;
         party.members[0] = a->netId;
         party.kind = 4;
         party.flags = 0xa2;
@@ -2520,11 +2509,9 @@ void he_RunInsult(AIJOB *e) {
       cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   case 1:
-    if (!he_IsActive(e))
-      return;
     a = gm_FindChar(e->partner1);
     b = gm_FindChar(e->partner2);
     if (a != 0)
@@ -2533,21 +2520,19 @@ void he_RunInsult(AIJOB *e) {
       cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   case -2:
   case -1:
-    if (he_IsActive(e)) {
-      a = gm_FindChar(e->partner1);
-      b = gm_FindChar(e->partner2);
-      if (a != 0)
-        cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
-      if (b != 0)
-        cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
-    }
+    a = gm_FindChar(e->partner1);
+    b = gm_FindChar(e->partner2);
+    if (a != 0)
+      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    if (b != 0)
+      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    e->end = ai_Time_rec;
+    gm_AddTime(&e->end, 0, 2, 0);
+    cm_SendExSetHE(-1, e);
     he_FreeEvent(e);
     return;
   }
@@ -2611,32 +2596,29 @@ void he_RunGeselle(AIJOB *e) {
 /* 0x548110, the alloc / start handler of the insult news event 0x4b (its run handler he_RunIntimidate): an event
    not started yet (opts 4 clear) gets the end clock 0x18 units ahead; once it is due (opts 2) both partners are
    looked up, a gone one ends it with the clock copied (posted -1), and for a player partner (kind 6 / 7) the news
-   0x1d64 about partner1 goes to partner2's netId; the event is then posted (state 0) */
+   0x1d64 about partner1 goes to partner2's netId; the event is then posted (state 0).
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its posts in place, its news a notice */
 
 void he_AllocIntimidate(AIJOB *e) {
   char text[0x400];
   AICHAR *a, *b;
 
   e->exSlot = -1;
-  if ((e->opts & 4) == 0) {
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0x18, 0, 0);
+  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->partner1);
+  if (a == 0 || b == 0) {
     e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0x18, 0, 0);
-    if (he_IsActive(e)) {
-      b = gm_FindChar(e->partner2);
-      a = gm_FindChar(e->partner1);
-      if (a == 0 || b == 0) {
-        e->end = ai_Time_rec;
-        cm_SendExSetHE(-1, e);
-        return;
-      }
-      if (AICHAR_IS_HUMAN(b->kind)) {
-        txt_Format(text, TXT_PA_FURCHT_EINFLOESSEN_EVENT_OPFER, a->id, &e->end,
-                   a->id);
-        he_ShowNews(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
-      }
-    }
-    cm_SendExSetHE(0, e);
+    cm_SendExSetHE(-1, e);
+    return;
   }
+  if (AICHAR_IS_HUMAN(b->kind)) {
+    txt_Format(text, TXT_PA_FURCHT_EINFLOESSEN_EVENT_OPFER, a->id, &e->end, a->id);
+    he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
+  }
+  cm_SendExSetHE(0, e);
 }
 
 void gm_ChangeRelationToJobs(unsigned short a, int b);
@@ -2647,24 +2629,20 @@ int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float h
 
 /* 0x548230, the run handler of the insult news event (type 0x4b, whose start handler is 0x548110): a pending cm
    slot still in state 0 keeps it; a freed state (-2) ends it, a negative one frees it, and in state 0 with opts
-   bit 2 it is posted again two minutes later (the end time = the clock now, cm_SendExSetHE) */
+   bit 2 it is posted again two minutes later (the end time = the clock now, cm_SendExSetHE).
+   The port's: a shared kind, run in the events' region on every machine: its post in place */
 void he_RunIntimidate(AIJOB *e) {
   int st;
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
   st = e->stage;
-  e->exSlot = -1;
   if (st < -2)
     return;
   if (st >= 0) {
     if (st != 0)
       return;
-    if (!he_IsActive(e))
-      return;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   he_FreeEvent(e);
@@ -5422,22 +5400,22 @@ void he_RunPopulation(AIJOB *e) {
    (bit 4), the due clock is the clock now + a day and the event is posted at once. A gone lover or one already kept
    (AICHAR flag 0x800000) ends it (posted -1); else the lover is marked kept (cm_SendSetField 0x1c8 bit 0x800000), the
    keeper's relation to it falls by 0x32, the rounds / the daily pay / the spare id are set (0 / 2 / -1) and the event
-   is posted with the key 2 */
+   is posted with the key 2.
+   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
+   ran it: its group and posts in place */
 void he_StartLover(AIJOB *e) {
   AIJOB *l = e;
   AICHAR *lover = gm_FindChar(l->loverLover);
   AICHAR *keeper = gm_FindChar(l->loverKeeper);
 
-  if ((e->opts & 4) != 0)
-    return;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, 1, 0);
   if (lover == 0) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   if ((lover->flags1c8 & HE_LOVER_FLAG) != 0) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   cm_BeginGroup("Alloc_Geliebte");
@@ -5447,19 +5425,21 @@ void he_StartLover(AIJOB *e) {
   l->loverRounds = 0;
   l->loverPay = 2;
   e->loverAffairYear = -1;
-  e->exSlot = cm_SendExSetHE(2, e);
+  cm_SendExSetHE(2, e);
 }
 /* 0x54e890, the run handler of the lover event ("Geliebte"): stage 2 waits for the posting (cm_GetSlotState: 1 goes
    on, 2 ends it); while the keeper lives, every day the keeper pays the lover (an AP event of -pay with the news
    0xb4 / 0xb5 by the lover's sex) and the rounds count up; stage 1 or a dead keeper ends the affair (the lover's
    flag 0x800000 cleared, at stage 1 the relation falls by (2 + rounds) * 5); stage -2 frees it with the relation
-   -(8 + rounds) * 5 */
+   -(8 + rounds) * 5.
+   The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, so stage 2
+   goes on as the posting done, and the AP event registered in place (he_AddApEventShared). The mistress window's
+   posts (lc.c ai_MistressAffairWindow, stages 1 and 3) reach every machine as messages */
 
 void he_RunLover(AIJOB *e) {
   char text[0x200];
   AIJOB *l = e;
   AICHAR *lover, *keeper;
-  int h;
 
   lover = gm_FindChar(l->loverLover);
   keeper = gm_FindChar(l->loverKeeper);
@@ -5468,10 +5448,6 @@ void he_RunLover(AIJOB *e) {
     return;
   }
   if (e->stage == -2) {
-    if ((e->opts & 4) != 0) {
-      he_FreeEvent(e);
-      return;
-    }
     if (lover != 0) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
       if (keeper != 0)
@@ -5481,26 +5457,14 @@ void he_RunLover(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   if (lover == 0) {
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
   if (e->stage == 2) {
-    h = cm_GetSlotState(e->exSlot);
-    if (h == CM_SLOT_PENDING)
-      return;
-    if (h == CM_SLOT_DONE) {
-      gm_AddTime(&e->end, 0, 2, 0);
-      cm_SendExSetHE(0, e);
-      return;
-    }
-    if (h == CM_SLOT_REFUSED) {
-      gm_AddTime(&e->end, 0, 2, 0);
-      cm_SendExSetHE(-1, e);
-    }
+    gm_AddTime(&e->end, 0, 2, 0);
+    cm_SendExSetHE(0, e);
     return;
   }
   if (keeper != 0 && keeper->health != 0) {
@@ -5509,7 +5473,7 @@ void he_RunLover(AIJOB *e) {
       cm_SendRelations(keeper->netId, lover->netId, (-2 - l->loverRounds) * 5,
                        1);
       gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      cm_SendExSetHE(-1, e);
       return;
     }
     if (e->stage == 3) {
@@ -5524,12 +5488,12 @@ void he_RunLover(AIJOB *e) {
     he_AddApEventShared(e->chr, text, -l->loverPay, 0);
     l->loverRounds++;
     gm_AddTime(&e->end, 0x18, 0, 0);
-    e->exSlot = cm_SendExSetHE(0, e);
+    cm_SendExSetHE(0, e);
     return;
   }
   cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
   gm_AddTime(&e->end, 0, 2, 0);
-  e->exSlot = cm_SendExSetHE(-1, e);
+  cm_SendExSetHE(-1, e);
 }
 /* 0x54eb80, a Ghidra miss: the figure record test of the street simulation: alive, kind below 10, and (0x47e840 or
    0x47e7f0 non zero). The original's two gates chose this machine's copy of the simulation and could pick two
@@ -7538,8 +7502,9 @@ int he_RegisterEventTypes22(void) {
     return 1;
   if (he_SetEventHandlers(HE_DROHEN, he_AllocThreat, he_RunThreat) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_ANSCHWAERZEN_MSG, he_RunDueNow, he_RunDenounceMsg) != 0)
+  if (he_SetEventHandlers(HE_ANSCHWAERZEN_MSG, he_AllocDenounce, he_RunDenounceMsg) != 0)
     return 1;
+  he_SetQuestionWindow(HE_ANSCHWAERZEN_MSG, he_DenounceWindow);
   if (he_SetEventHandlers(HE_BUCH_SCHREIBEN, he_FreeEventNow, he_FreeEventNow) != 0)
     return 1;
   if (he_SetEventHandlers(HE_FEST, he_AllocFeast, he_RunFeast) != 0)
@@ -7564,6 +7529,7 @@ int he_RegisterEventTypes22(void) {
   if (he_SetEventHandlers(HE_BELEIDIGUNG_MSG, he_AllocDuelChallenge, he_RunDuelChallenge) !=
       0)
     return 1;
+  he_SetQuestionWindow(HE_BELEIDIGUNG_MSG, he_DuelChallengeWindow);
   if (he_SetEventHandlers(HE_BELEIDIGUNG, he_AllocInsult, he_RunInsult) != 0)
     return 1;
   if (he_SetEventHandlers(HE_RANDOM_GESELLE, he_AllocGeselle, he_RunGeselle) != 0)

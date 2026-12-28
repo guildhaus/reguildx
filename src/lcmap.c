@@ -1369,7 +1369,8 @@ void ai_ShowOfficeNews(AICHAR *holder, AICHAR *ownerRec) {
 /* 0x5a8d00, the tribute event's news that it has to wait (64 B, a Ghidra-missed start, called from 0x544070;
    a reasoned guess at the text's meaning): for a character of the kinds 6 / 7 the text 0x20bd (no values) into
    ai_NewsText, shown to its netId (he_ShowNews, kind 0x5ec); nothing for another kind. Its only caller is the
-   tribute / levy event's init when more than 4 of its events already run and the event is posted again */
+   tribute / levy event's init when more than 4 of its events already run and the event is posted again. The port's:
+   a notice, as that init runs on every machine */
 
 void ai_ShowTributeDelayedNews(AICHAR *rec) {
   AICHAR *c;
@@ -1377,13 +1378,13 @@ void ai_ShowTributeDelayedNews(AICHAR *rec) {
   c = rec;
   if (AICHAR_IS_HUMAN(c->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_KEIN_PLATZ);
-    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
+    he_Notice(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
   }
 }
 /* 0x5a8d40, the tribute collector's news (31 B, a reasoned guess at the text's meaning): for a character of the
    kinds 6 / 7 the text 0x20be (no values) into ai_NewsText, shown to its netId (he_ShowNews, kind 0x5fb);
    nothing for another kind. Its only caller is the tribute / levy event's init (0x544070), for the collector when
-   it lacks the 0x15c item */
+   it lacks the 0x15c item. The port's: a notice, as that init runs on every machine */
 
 void ai_ShowTributeCollectNews(AICHAR *rec) {
   AICHAR *c;
@@ -1391,7 +1392,7 @@ void ai_ShowTributeCollectNews(AICHAR *rec) {
   c = rec;
   if (AICHAR_IS_HUMAN(c->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_OPFER);
-    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5fb, "");
+    he_Notice(c->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
 }
 /* 0x5a8d80, the tribute collector's two messages (133 B, a Ghidra-missed start from 0x544070; a reasoned guess at

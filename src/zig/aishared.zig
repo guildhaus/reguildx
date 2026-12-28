@@ -133,6 +133,16 @@ pub const shared_kinds = [_]u8{
     0x19, // HE_SABOTAGE, a building's sabotage (he_c.c he_RunSabotage)
     0x1a, // HE_PRUEGEL, a character's beating (he_c.c he_RunBrawl)
     0x74, // HE_DUNKLE_ECKE, an inn's dark corner (he_person.c he_RunDarkCorner)
+    // the quarrels and deeds between two characters
+    0x2e, // HE_DROHEN, a threat letter (he_person.c he_RunThreat)
+    0x2f, // HE_ANSCHWAERZEN_MSG, a denunciation, a question to its judge (he_person.c he_RunDenounceMsg)
+    0x35, // HE_PAMPHLET, a pamphlet (he_person.c he_RunPamphlet)
+    0x41, // HE_WERBUNG, a courtship (he_person.c he_RunCourtship)
+    0x45, // HE_ERPRESSUNG, a blackmail (he_person.c he_RunBlackmail)
+    0x46, // HE_BELEIDIGUNG_MSG, an insult's duel challenge, a question (he_person.c he_RunDuelChallenge)
+    0x47, // HE_BELEIDIGUNG, an insult (he_person.c he_RunInsult)
+    0x4b, // HE_FURCHT_EINFLOESSEN, an intimidation (he_person.c he_RunIntimidate)
+    0x6f, // HE_GELIEBTE, a lover (he_person.c he_RunLover)
     // the trainings, a graveyard's or gypsy camp's errands and a computer's master exam (he_errand.h)
     0x16, // HE_SPIELER_TRAINIEREN, a crime master's training (he_c.c he_RunStudy)
     0x60, // HE_TALENT_SPIELER, a character's skill training (he_person.c he_RunTraining)
@@ -339,6 +349,9 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x62));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x3d));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x5b));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x2f));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x46));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x6f));
         // the message box, a tip, the plague's reaper, a transport
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));

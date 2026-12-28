@@ -1327,9 +1327,13 @@ static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_H
 /* the election's award 0xa5: the original's was one machine's (flag 1) without a window of the event bar, which the
    port's question needs (hmt.c hmt_DecideElection) */
 static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
-/* the ransom demand 0x3e and the trial's sentences 0x5b and 0x5c: the original made each on the machine of its
-   character (flag 1), a computer's on its sender's */
-static const unsigned char he_OneMachineKinds[] = {HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER};
+/* the ransom demand 0x3e, the trial's sentences 0x5b and 0x5c, the denunciation 0x2f and the duel challenge 0x46: the
+   original made each on the machine of its character (flag 1), a computer's on its sender's */
+static const unsigned char he_OneMachineKinds[] = {HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER, HE_ANSCHWAERZEN_MSG,
+                                                   HE_BELEIDIGUNG_MSG};
+/* the pamphlet 0x35 and the blackmail 0x45: their active copy changed its record without a post (the pamphlet's
+   rounds, the blackmail's due time), which its passive copies never saw, so a network game's copies differ */
+static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1353,7 +1357,7 @@ static int he_LoadedCopyDropped(const AIJOB *e) {
       HE_KIND_IN(e->kind, he_AwardKinds))
     return 1;
   if (HE_KIND_IN(e->kind, he_TownDayKinds) || HE_KIND_IN(e->kind, he_HistoryKinds) ||
-      HE_KIND_IN(e->kind, he_OneMachineKinds))
+      HE_KIND_IN(e->kind, he_OneMachineKinds) || HE_KIND_IN(e->kind, he_UnpostedKinds))
     return !GAME_SOLO();
   return HE_KIND_IN(e->kind, he_HumanKinds) && (!GAME_SOLO() || HE_KIND_IN(e->kind, he_RecastKinds));
 }
@@ -1479,6 +1483,25 @@ static void he_ShareLoadedDemand(AIJOB *e) {
     e->stage = HE_QUESTION_ASKING;
 }
 
+/* single player's older denunciation 0x2f or duel challenge 0x46 to a human as the port's question: the original's
+   stage 0 opened the window, due in a day / two hours from then, that its stage 1, HE_QUESTION_ASKING, waited on */
+static void he_ShareLoadedChallenge(AIJOB *e) {
+  if (e->stage == 0 && e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+    he_AskQuestion(e, e->kind == HE_ANSCHWAERZEN_MSG ? 0x18 : 2);
+}
+
+/* a network game's older blackmail 0x45, dropped: its partners' marks go with it, so that both may blackmail and be
+   blackmailed again */
+static void he_DropLoadedBlackmail(const AIJOB *e) {
+  AICHAR *a = gm_FindChar(e->partner1);
+  AICHAR *b = gm_FindChar(e->partner2);
+
+  if (a != 0)
+    a->flags1c8 &= ~AI_CHF_BLACKMAILER;
+  if (b != 0)
+    b->flags1c8 &= ~AI_CHF_BLACKMAILED;
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1494,6 +1517,8 @@ void he_ShareLoadedEvents(void) {
         he_GraveyardWorkersDropped = 1;
       if (HE_KIND_IN(e->kind, he_TownDayKinds))
         he_TownDayDropped = 1;
+      if (e->kind == HE_ERPRESSUNG)
+        he_DropLoadedBlackmail(e);
       he_FreeEvent(e);
       continue;
     }
@@ -1509,6 +1534,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedOffer(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_LOESEGELD)
       he_ShareLoadedDemand(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_ANSCHWAERZEN_MSG || e->kind == HE_BELEIDIGUNG_MSG))
+      he_ShareLoadedChallenge(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
@@ -2915,11 +2942,14 @@ void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
     sv_MoveToGroup(o, it, c, e);
 }
 /* 0x541200, sets the end clock (AIJOB.end) of the event record to ai_Time_rec and posts it again when its opts bit 2
-   (post when due) is set */
+   (post when due) is set. The port's: a shared kind's record, which every machine ends alike where this runs (a
+   character's release, f3gmt.c gm_ReleaseCharacter), ends in place, as its post would have */
 
 void he_EndEventNow(AIJOB *r) {
   r->end = ai_Time_rec;
-  if (he_IsActive(r))
+  if (he_KindShared(r->kind))
+    r->stage = HE_STAGE_ENDED;
+  else if (he_IsActive(r))
     cm_SendExSetHE(-1, r);
 }
 /* the port's: posts the event e with the stage key and its end at the clock now (cm_SendExSetHE) and returns the

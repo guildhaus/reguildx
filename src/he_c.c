@@ -263,7 +263,8 @@ void he_RunDueNow(AIJOB *ev);
    free slot) takes part in: the pair events 0x41, 0x6f and 0x45 (either partner; the other one is looked up with
    gm_FindChar first), the offer events 0x2c (as the suitor or a guest (who[0], who[2], who[5]) the offer's
    crimes are handed over first, cm_SendHandOverCrimes (who[0], who[1], the event's id, 0); as the partner who[1]
-   only ended), the events 0x47 (either partner), the trials 0x5e and the trial steps 0x5f (as the teacher) */
+   only ended), the events 0x47 (either partner), the trials 0x5e and the trial steps 0x5f (as the teacher). The port's:
+   a shared kind's record has no copy marks, and every machine ends it */
 void he_EndPersonEvents(AICHAR *p) {
   AICHAR *c = p;
   AIJOB *e;
@@ -272,7 +273,7 @@ void he_EndPersonEvents(AICHAR *p) {
   if (c == 0 || c->id == 0xffff)
     return;
   for (e = he_FindEvent(1, 0, HE_WERBUNG); e != 0; e = he_NextEvent()) {
-    if ((e->opts & 1) == 0 && !he_IsActive(e))
+    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
       continue;
     if (e->partner1 == c->netId) {
       gm_FindChar(e->partner2);
@@ -283,7 +284,7 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_GELIEBTE); e != 0; e = he_NextEvent()) {
-    if ((e->opts & 1) == 0 && !he_IsActive(e))
+    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
       continue;
     if (e->partner1 == c->netId) {
       gm_FindChar(e->partner2);
@@ -294,7 +295,7 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_ERPRESSUNG); e != 0; e = he_NextEvent()) {
-    if ((e->opts & 1) == 0 && !he_IsActive(e))
+    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
       continue;
     if (e->partner1 == c->netId) {
       gm_FindChar(e->partner2);
@@ -317,7 +318,7 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_BELEIDIGUNG); e != 0; e = he_NextEvent()) {
-    if ((e->opts & 1) == 0 && !he_IsActive(e))
+    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
       continue;
     if (e->partner1 == c->netId || e->partner2 == c->netId)
       he_EndEventNow(e);

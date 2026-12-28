@@ -26,6 +26,16 @@
 #include "ch.h" /* CHARACTER, a character's scene: its group */
 #include "he.h" /* the questions */
 
+/* the action points of the threat letter (lcdom.c), the denunciation (ai_DenounceWindow) and the intimidation
+   (lcamt.c) */
+#define TP_THREAT_COST 2
+#define TP_DENOUNCE_COST 3
+#define TP_INTIMIDATE_COST 2
+/* the pamphlet's text variants (lcdom.c: util_Random(0x1d)) */
+#define TP_PAMPHLET_VARIANTS 0x1d
+/* AICHAR.flags1c8's mark of a kept lover (he.c HE_LOVER_FLAG) */
+#define TP_KEPT 0x800000
+
 int tp_SetupsOn;
 static int tp_On;
 static int tp_NetIdTraced;
@@ -1108,6 +1118,193 @@ static void tp_Sentence(const TPSTEP *st, const char *line) {
   gv_PassSentence(c, st->args[1], 0, 0, 0);
 }
 
+/* the k-th other player character (tp_OtherPlayer), else 0 and the line traced as skipped */
+static AICHAR *tp_Other(int k, const char *line) {
+  AICHAR *c = tp_OtherPlayer(k);
+
+  if (c == 0)
+    netsum_Trace("testplayer: skipped \"%s\": no other player %d", line, k);
+  return c;
+}
+
+/* a quarrel's or deed's message from the player to the character `to` about `about`, as its window sends it, from
+   this machine */
+static void tp_SendDeed(const char *line, AIMSG *msg, const AICHAR *about) {
+  msg->time = ai_Time_rec;
+  netsum_Trace("testplayer: \"%s\" (character %d of kind %d, event id %d)", line, about->id, about->kind, ai_EventId);
+  cm_SendLongMessage(msg);
+}
+
+/* THREAT: the threat window's letter 0x2e (lcdom.c) to the k-th other player character once its roll passed, for its
+   2 action points */
+static void tp_Threat(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  AIMSG msg;
+
+  if (c == 0 || !tp_Affords(line, TP_THREAT_COST, 0))
+    return;
+  cm_SendMoneyDelta(me->netId, -TP_THREAT_COST);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_DROHEN;
+  msg.to = c->netId;
+  msg.fromId = -1;
+  msg.flags = 2;
+  msg.arg[0] = c->netId;
+  msg.arg[1] = me->netId;
+  tp_SendDeed(line, &msg, c);
+}
+
+/* DENOUNCE: the denunciation window's message 0x2f (lcdom.c ai_DenounceWindow) of the k-th other player character to
+   the j-th, the judge, for its 3 action points */
+static void tp_Denounce(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  AICHAR *judge = tp_Other(st->args[1], line);
+  AIMSG msg;
+
+  if (c == 0 || judge == 0)
+    return;
+  if (c == judge) {
+    netsum_Trace("testplayer: skipped \"%s\": the culprit is the judge", line);
+    return;
+  }
+  if (!tp_Affords(line, TP_DENOUNCE_COST, 0))
+    return;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ANSCHWAERZEN_MSG;
+  msg.to = judge->netId;
+  msg.fromId = judge->netId;
+  msg.flags = 9;
+  msg.arg[0] = c->netId;
+  msg.arg[1] = me->netId;
+  msg.arg[2] = judge->netId;
+  tp_SendDeed(line, &msg, judge);
+  cm_SendMoneyDelta(me->netId, -TP_DENOUNCE_COST);
+}
+
+/* PAMPHLET: the pamphlet window's message 0x35 (lcdom.c) about the k-th other player character */
+static void tp_Pamphlet(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  AIMSG msg;
+
+  if (c == 0)
+    return;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_PAMPHLET;
+  msg.to = me->netId;
+  msg.fromId = me->netId;
+  msg.flags = 2;
+  msg.pamphlet.when = ai_Time_rec;
+  msg.pamphlet.variant = (unsigned char)(st->args[0] % TP_PAMPHLET_VARIANTS);
+  msg.pamphlet.about = c->netId;
+  tp_SendDeed(line, &msg, c);
+}
+
+/* BLACKMAIL: the blackmail 0x45 of the k-th other player character: variant 0 the blackmail order's once its roll
+   passed (lcamt.c), 1 / 2 the refused interrogation's of the council or the church (trialwin.c
+   ai_SendInterrogationRefusal) */
+static void tp_Blackmail(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  AIMSG msg;
+
+  if (c == 0)
+    return;
+  if (st->args[1] < 0 || st->args[1] > 2) {
+    netsum_Trace("testplayer: skipped \"%s\": no variant %d", line, st->args[1]);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ERPRESSUNG;
+  msg.to = me->netId;
+  msg.fromId = st->args[1] == 0 ? (int)me->netId : -1;
+  msg.flags = 2;
+  msg.arg[0] = me->netId;
+  msg.arg[1] = c->netId;
+  msg.arg[2] = st->args[1];
+  tp_SendDeed(line, &msg, c);
+}
+
+/* INTIMIDATE: the intimidation order's message 0x4b (lcamt.c) to the k-th other player character, for its 2 action
+   points */
+static void tp_Intimidate(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  AIMSG msg;
+
+  if (c == 0 || !tp_Affords(line, TP_INTIMIDATE_COST, 0))
+    return;
+  cm_SendMoneyDelta(me->netId, -TP_INTIMIDATE_COST);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_FURCHT_EINFLOESSEN;
+  msg.to = me->netId;
+  msg.fromId = me->netId;
+  msg.flags = 2;
+  msg.arg[0] = me->netId;
+  msg.arg[1] = c->netId;
+  tp_SendDeed(line, &msg, c);
+}
+
+/* LOVER's pick: the k-th (from 0, in the character table's order) living townsperson of the other sex (a worker, a
+   foreman, a master, a citizen or a founder) whom nobody keeps; 0 none */
+static AICHAR *tp_LoverPick(int k) {
+  AICHAR *c;
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    c = &ai_Chars[i];
+    if (c->id == AI_NO_CHAR || c->health == 0 || c->kind >= AICHAR_COMPUTER || c->sex == ai_Chars[ai_PlayerId].sex ||
+        (c->flags1c8 & TP_KEPT) != 0)
+      continue;
+    if (k-- == 0)
+      return c;
+  }
+  return 0;
+}
+
+/* LOVER: the mistress window's message 0x6f (lc.c ai_MistressWindow, its pick confirmed) from the player's residence
+   for the k-th townsperson (tp_LoverPick) */
+static void tp_Lover(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_LoverPick(st->args[0]);
+  AIMSG msg;
+
+  if (c == 0 || me->bld2 == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no townsperson %d or no residence", line, st->args[0]);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GELIEBTE;
+  msg.to = me->netId;
+  msg.fromId = me->bld2->id;
+  msg.flags = 2;
+  msg.arg[0] = me->netId;
+  msg.arg[1] = c->netId;
+  tp_SendDeed(line, &msg, c);
+}
+
+/* ENDLOVER: the mistress window's first button (lc.c ai_MistressAffairWindow, confirmed) for the player's first
+   affair by id that runs (stage 0): the affair ends */
+static void tp_EndLover(const char *line) {
+  AIJOB *e, *first = 0;
+  AIJOB ended;
+
+  for (e = he_FindEvent(1, 0, HE_GELIEBTE); e != 0; e = he_NextEvent())
+    if (e->loverKeeper == (int)ai_Chars[ai_PlayerId].netId && e->stage == 0 && (first == 0 || e->id < first->id))
+      first = e;
+  if (first == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no affair of the player runs", line);
+    return;
+  }
+  ended = *first;
+  ended.end = ai_Time_rec;
+  ended.loverAffairYear = ai_Time_rec.year;
+  netsum_Trace("testplayer: \"%s\" (event %d)", line, first->id);
+  cm_SendExSetHE(1, &ended);
+}
+
 /* the k-th other player character (tp_OtherPlayer) when a human, else 0 and the line traced as skipped */
 static AICHAR *tp_OtherHuman(int k, const char *line) {
   AICHAR *c = tp_OtherPlayer(k);
@@ -1814,6 +2011,27 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_SENTENCE:
     tp_Sentence(st, line);
+    return;
+  case TP_THREAT:
+    tp_Threat(st, line);
+    return;
+  case TP_DENOUNCE:
+    tp_Denounce(st, line);
+    return;
+  case TP_PAMPHLET:
+    tp_Pamphlet(st, line);
+    return;
+  case TP_BLACKMAIL:
+    tp_Blackmail(st, line);
+    return;
+  case TP_INTIMIDATE:
+    tp_Intimidate(st, line);
+    return;
+  case TP_LOVER:
+    tp_Lover(st, line);
+    return;
+  case TP_ENDLOVER:
+    tp_EndLover(line);
     return;
   case TP_OFFER:
     tp_Offer(st, line);
