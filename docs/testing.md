@@ -29,6 +29,10 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   shown, no shared-region or unframed-poll detector line, every test player line's `expect` holds. Unpaced is the
   default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks (JITTER=), which exposes
   simulation that follows the frames.
+- **Reproducible runs**: an unpaced run is seeded (`--seed N`, 1 by default), and its frames, turns and messages
+  follow from the messages alone (docs/network.md, the game's side), so the same command line gives the same run on
+  this PC, its desyncs and script outcomes included; `--seed` and `--jitter` vary it. Only the logs' ends differ,
+  where netsim stops the games, and the network notes (`#` lines).
 
 ## The test player and test setups
 
@@ -36,8 +40,8 @@ The test player (src/zig/testplay.zig documents the script format and every comm
 plays a script of commands at game times: `year <y> <hh>:<mm> <COMMAND> <args> expect <outcome>`. netsim's
 `--testplayer K=FILE` gives it to player k. The scripts are tests/testplay/p0.txt and p1.txt (the two-player run),
 p2.txt (the third player of a run with a leaver) and sp.txt (single player). Commands name things by stable
-identifiers (`<type>.<n>`, the player's n-th building of a type). Dialog commands run a dialog's button code,
-including its waits.
+identifiers (`<type>.<n>`, the player's n-th building of a type in the order they were built). Dialog commands run
+a dialog's button code, including its waits.
 
 What a computer does only by a rare draw or after years (a fight, a kidnapping, an attack, a haunting, a theft), a
 window's order of a human's crime building, a demolition and a trial's sentence, the test player sends as that

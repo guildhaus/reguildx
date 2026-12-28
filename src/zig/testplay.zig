@@ -28,8 +28,9 @@
 //! The time is the game clock (ai_Time_rec, as the checksum log prints it): a command is issued at the first clock
 //! minute at or after it. The commands are semantic, the player's intent, never raw messages, and name things by what
 //! stays the same between runs and builds: a building as `<type>.<n>`, the player's own n-th building (from 0, in the
-//! building table's order) of the building type <type> (AIBLD.type), not by its id; where a command says "of any
-//! owner", the n-th of all buildings of the type, so that a script can try what the game offers its owner only.
+//! order they were built, by their ids; the table's order puts a new building into a free slot) of the building type
+//! <type> (AIBLD.type), not by its id; where a command says "of any owner", the n-th of all buildings of the type, so
+//! that a script can try what the game offers its owner only.
 //! Names match in any case.
 //!
 //!   WAGE <type>.<n> <percent>      the wage of the building, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (the personnel
@@ -166,6 +167,9 @@
 //!                                  SPENDE_ANSEHEN HST_DONATION (22: the donation's question 0x54 to the first eight
 //!                                  humans from 12 o'clock) or BETEILIGUNG HST_PARTICIPATION (23: the investment's
 //!                                  question 0x55 to them from 10 o'clock, its return 0x56 on a yes)
+//!   PEACE                          the player's quarrels end: the insults 0x47 naming it and their duel challenges
+//!                                  0x46, at the next minute, as a character's release ends them; a computer's insult
+//!                                  the run brings would keep the insult order from the panel for a day
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -194,8 +198,8 @@
 //!   ATTACK <type>.<n> <type>.<n> <k>  the attack 0x49 on the second building by the first (of any owner, a thieves'
 //!                                  guild or a town guard) with up to k (1 .. 8) of its free people
 //!   RAID <type>.<n> <type>.<n> <k>  the raid 0x44 on the second building by the first (of any owner, a town guard)
-//!                                  with up to k (1 .. 6) of its free people, then of those on a watch or a country
-//!                                  patrol, as the town guard's raid window sends it (crimewin.c
+//!                                  with up to k (1 .. 6) of its free people, then of those on a watch, a country
+//!                                  patrol or training in it, as the town guard's raid window sends it (crimewin.c
 //!                                  ai_CityWatchCrewWindow, the people the player selected), which only a human's
 //!                                  town guard has
 //!   HAUNT <type>.<n> <k> <busy>    the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
@@ -213,7 +217,8 @@
 //!                                  that message to the owner: a piece of a good of the graveyard's store is lost
 //!   WATCH <type>.<n> <type>.<n> <k>  the watch 0x43 of the second building (of any owner) by the first (of any
 //!                                  owner, a town guard) with up to k (1 .. 4) of its free people, then of those on
-//!                                  a watch or a country patrol, as a human's city watch window sends it (crimewin.c
+//!                                  a watch, a country patrol or training in it, as a human's city watch window
+//!                                  sends it (crimewin.c
 //!                                  ai_CityWatchWindow)
 //!   DEMOLISH <type>.<n>            the demolition 0x20 of the building of any owner, as its owner's building window
 //!                                  sends it (lcdom.c): its people are sent home, five minutes later it is gone
@@ -225,9 +230,9 @@
 //!                                  as its owner's dark corner window sends it (lc.c ai_DarkCornerTable): a carrier
 //!                                  walks the town and brings the owner proofs of others' crimes
 //!   ROBBERY <type>.<n> <type>.<n> <k>  the robbery 0x75 of the second building by the first (of any owner, a robbers'
-//!                                  camp) with up to k (1 .. 8) of its free people, then of those on an ambush but its
-//!                                  owner, as the camp's robbery window sends it (lc.c, the people the player
-//!                                  selected), which only a human's camp has
+//!                                  camp) with up to k (1 .. 8) of its free people, then of those on an ambush or
+//!                                  training in it but its owner, as the camp's robbery window sends it (lc.c, the
+//!                                  people the player selected), which only a human's camp has
 //!
 //! A graveyard's offers, the seance's pact and a trial's sentence go out as their messages would, from the issuing
 //! machine: a lease runs out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by
@@ -455,6 +460,7 @@ pub const commands = [_]Command{
     .{ .name = "CURSE", .sig = "vv", .player = false },
     .{ .name = "SECRETROOM", .sig = "vv", .player = false },
     .{ .name = "USE", .sig = "vv", .player = false },
+    .{ .name = "PEACE", .sig = "" },
 };
 
 pub const max_steps = 256;

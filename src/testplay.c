@@ -78,34 +78,32 @@ void tp_Configure(const char *file) {
   tp_On = n > 0;
 }
 
-/* the player's own n-th building (in the building table's order) of the building type type, 0: none */
-static AIBLD *tp_OwnBuilding(int type, int n) {
-  int i;
+/* the n-th building (by its id: the order they were built in) of the building type type, the player's own (own) or
+   of any owner, 0: none. Not by the table's order: a building built in the run takes the first free slot, the one
+   a demolished building left, so that it would come before the others of its type at random */
+static AIBLD *tp_NthBuilding(int type, int n, int own) {
+  AIBLD *b, *best = 0;
+  int i, after = -1;
 
-  if (ai_lpBuildings == 0 || ai_PlayerId == AI_NO_CHAR)
+  if (ai_lpBuildings == 0 || (own && ai_PlayerId == AI_NO_CHAR))
     return 0;
-  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
-    if (ai_lpBuildings[i].type == gb_NULL || ai_lpBuildings[i].owner != ai_PlayerId || (int)ai_lpBuildings[i].type != type)
-      continue;
-    if (n-- == 0)
-      return &ai_lpBuildings[i];
+  for (; n >= 0; n--, after = best->id) {
+    best = 0;
+    for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+      b = &ai_lpBuildings[i];
+      if (b->type != gb_NULL && (int)b->type == type && (!own || b->owner == ai_PlayerId) && b->id > after &&
+          (best == 0 || b->id < best->id))
+        best = b;
+    }
+    if (best == 0)
+      return 0;
   }
-  return 0;
+  return best;
 }
 
-static AIBLD *tp_AnyBuilding(int type, int n) {
-  int i;
+static AIBLD *tp_OwnBuilding(int type, int n) { return tp_NthBuilding(type, n, 1); }
 
-  if (ai_lpBuildings == 0)
-    return 0;
-  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
-    if (ai_lpBuildings[i].type == gb_NULL || (int)ai_lpBuildings[i].type != type)
-      continue;
-    if (n-- == 0)
-      return &ai_lpBuildings[i];
-  }
-  return 0;
-}
+static AIBLD *tp_AnyBuilding(int type, int n) { return tp_NthBuilding(type, n, 0); }
 
 /* the building's k-th cart as the personnel book's cart list has them (lcdom.c ai_ShowBldCarts): by its home
    building, wherever it is. A building's object list holds the carts standing in it; one on its way stands in the
@@ -648,6 +646,10 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
     pcmd_TestHistory(st->args[0]);
     return;
+  case TP_PEACE:
+    netsum_Trace("testplayer: \"%s\" (flags 0x%x)", line, me->flags1c8);
+    pcmd_TestPeace();
+    return;
   }
 }
 
@@ -680,15 +682,15 @@ void tp_RunHistory(int command) {
 
 /* up to n people of b into ids as its master picks them (ai.c AI_FILL_IDS: titled, no job), wherever they stand
    (the master takes those standing in it: at the day's start they come from their homes); with busy, then
-   those on a watch, then those on a country patrol, whom a town guard's windows send as the player selected them
-   (crimewin.c): its master may keep all of them on these all day, the patrol's out of the town. -1 for the rest of
-   TP_CREW_IDS; their count */
+   those on a watch, then those on a country patrol, then those training in it (he_c.c he_AllocStudy), whom a town
+   guard's windows send as the player selected them (crimewin.c): its master may keep all of them on these for
+   hours, the patrol's out of the town. -1 for the rest of TP_CREW_IDS; their count */
 static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
-  static const int jobs[] = {0, HE_STREIFE, HE_UMLAND_PATROL};
+  static const int jobs[] = {0, HE_STREIFE, HE_UMLAND_PATROL, HE_SPIELER_TRAINIEREN};
   const AICHAR *c;
   int i, pass, k = 0;
 
-  for (pass = 0; pass < (busy ? 3 : 1); pass++) {
+  for (pass = 0; pass < (busy ? (int)(sizeof(jobs) / sizeof(jobs[0])) : 1); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
       if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || !c->title)
@@ -703,16 +705,20 @@ static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
 }
 
 /* ROBBERY's gang: up to n of b's people as tp_Crew picks them, then those on an ambush, whom a camp's master may keep
-   on it all day (the robbery window sends whom the player selected), but its owner; their count */
+   on it all day, then those training in it, for hours (the robbery window sends whom the player selected), but its
+   owner; their count */
 static int tp_Gang(const AIBLD *b, int n, int *ids) {
+  static const int jobs[] = {HE_UEBERFALL, HE_SPIELER_TRAINIEREN};
   const AICHAR *c;
-  int i, k = tp_Crew(b, n, 0, ids);
+  int i, pass, k = tp_Crew(b, n, 0, ids);
 
-  for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
-    c = &ai_Chars[i];
-    if (c->id != AI_NO_CHAR && c->health != 0 && c->bld == b && c->title && i != b->owner && c->job != 0 &&
-        c->job->kind == HE_UEBERFALL)
-      ids[k++] = c->netId;
+  for (pass = 0; pass < (int)(sizeof(jobs) / sizeof(jobs[0])); pass++) {
+    for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
+      c = &ai_Chars[i];
+      if (c->id != AI_NO_CHAR && c->health != 0 && c->bld == b && c->title && i != b->owner && c->job != 0 &&
+          c->job->kind == jobs[pass])
+        ids[k++] = c->netId;
+    }
   }
   return k;
 }
@@ -784,7 +790,9 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     n = tp_Crew(from, st->args[4], st->cmd == TP_RAID, msg.ids);
   if (n == 0) {
     netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free%s", line, from->id,
-                 st->cmd == TP_RAID ? " or on a watch or patrol" : st->cmd == TP_ROBBERY ? " or on an ambush" : "");
+                 st->cmd == TP_RAID      ? " or on a watch, patrol or training"
+                 : st->cmd == TP_ROBBERY ? " or on an ambush or training"
+                                         : "");
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d of %d against building %d of %d, %d people, event id %d)", line,
@@ -816,7 +824,8 @@ static void tp_Watch(const TPSTEP *st, const char *line) {
   }
   n = tp_Crew(from, st->args[4], 1, ids);
   if (n == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free or on a watch or patrol", line, from->id);
+    netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free or on a watch, patrol or training", line,
+                 from->id);
     return;
   }
   memset(&msg, 0, sizeof(msg));
@@ -2244,6 +2253,7 @@ static void tp_Run(const TPSTEP *st) {
   case TP_CONDITION:
   case TP_PIECE:
   case TP_HISTORY:
+  case TP_PEACE:
     tp_Setup(st, line);
     return;
   case TP_KIDNAP:

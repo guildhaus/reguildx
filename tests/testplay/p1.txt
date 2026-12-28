@@ -60,8 +60,8 @@
 # corner, whose robbery (DARKCORNER, its owner's) walks its carrier through the town's buildings for most of a day and
 # hands the owner open crimes of others as proofs; the inn 53.1 has none. The player's saboteur blows up the building
 # 47.0 (a computer's), unless a watch catches him; 50.0 is the player's own joinery. The robbers' camp 39.0 (a
-# computer's) robs the building 5.0 with one or two of its people on an ambush (ROBBERY): a watch that sees the gang at
-# the door catches it, else it breaks in; 11.0 is no camp.
+# computer's) robs the building 5.0 with one or two of its people, free, on an ambush or training (ROBBERY): a watch
+# that sees the gang at the door catches it, else it breaks in; 11.0 is no camp.
 # The quarrels and deeds (docs/events.md), each as its window sends it, against player 0 (the first other player
 # character, a human) and a computer (the second): threat letters, which end two days later, after the run; 9 is no
 # other player. A denunciation of the computer to player 0, who believes it (p0.txt), and one of player 0 to the
@@ -72,7 +72,8 @@
 # ended at noon, the second paying daily. In the year 2 player 0 insults the player (p0.txt), whose duel challenge
 # the player takes up: the duel would be the next morning, after the run. The player's insult letter of player 0,
 # sent as if before that quarrel began (LATEINSULT), is refused on arrival, as both quarrel; its end leaves their
-# quarrel's marks, so the panel offers no insult after it.
+# quarrel's marks, so the panel offers no insult after it. Before it the player ends the quarrels a computer's insult
+# may have brought it (PEACE), as player 0 does.
 year 0 06:04 PROTECT 50.0 expect issued
 year 0 06:05 PIECE 72.0 508 expect applied
 year 0 06:07 PIECE 72.0 516 expect applied
@@ -177,6 +178,7 @@ year 1 14:02 DARKCORNER 53.0 expect issued
 year 1 14:04 DARKCORNER 53.1 expect skipped
 year 2 10:00 HAUNT 72.0 0 1 expect issued
 year 2 11:00 THEFT 72.0 expect issued
+year 2 08:58 PEACE expect applied
 year 2 09:02 LATEINSULT 0 expect issued
 year 2 09:10 INSULT 0 expect skipped
 year 2 09:20 ANSWER 70 0 expect applied

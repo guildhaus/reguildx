@@ -1,9 +1,9 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
-//! PIECE, HISTORY): they put the issuing player into the preconditions of the dialogs whose waits for an own message
-//! the test player runs (docs/network.md, waits for an own message), or the game into states the start game cannot
-//! reach, on every machine at the same message, as every command. No window issues them, only testplay.c. Refused
-//! unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command line,
-//! which the session hands to every machine, so that all apply or all refuse).
+//! PIECE, HISTORY, PEACE): they put the issuing player into the preconditions of the dialogs whose waits for an own
+//! message the test player runs (docs/network.md, waits for an own message), or the game into states the start game
+//! cannot reach, on every machine at the same message, as every command. No window issues them, only testplay.c.
+//! Refused unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command
+//! line, which the session hands to every machine, so that all apply or all refuse).
 //!
 //! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.level), at once
 //! instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points: AICHAR.money, as
@@ -23,6 +23,8 @@
 //! history: the yearly history's text command (World.runHistory), which a run's history texts may never hold; its
 //! events (the conversion 0x81, the delay 0x80, the exam offer 0x7f, the donation 0x54, the investment 0x55) are
 //! shared kinds.
+//! peace: the player's quarrels end (World.endQuarrels), so that a computer's insult the run may bring before the
+//! player's own insult does not take its order from the panel (ord.c ord_BlackmailContactOrder: not in a quarrel).
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -41,6 +43,7 @@ pub const What = enum(i32) {
     building_level,
     piece,
     history,
+    peace,
 };
 
 pub const Setup = union(What) {
@@ -53,12 +56,13 @@ pub const Setup = union(What) {
     building_level: BuildingLevel,
     piece: Piece,
     history: world.HistoryCommand,
+    peace,
 };
 
 pub const BuildingLevel = struct { building: world.BuildingId, level: world.BuildingLevel };
 pub const Piece = struct { building: world.BuildingId, piece: world.BuildingPiece };
 
-// ---- the wire: [0] what, [1] its value (sickness: none, 0), [2] the building of building_level and piece (the
+// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_level and piece (the
 // others: 0) ----------------------------------------------------------------------------------------------------------
 
 pub const arg_count = 3;
@@ -84,6 +88,7 @@ fn value(ts: TestSetup) i32 {
         .building_level => |v| v.level.level,
         .piece => |v| @backingInt(v.piece),
         .history => |v| @backingInt(v),
+        .peace => 0,
     };
 }
 
@@ -106,6 +111,7 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
             .piece = std.enums.fromInt(world.BuildingPiece, v) orelse return error.BadValue,
         } },
         .history => .{ .history = std.enums.fromInt(world.HistoryCommand, v) orelse return error.BadValue },
+        .peace => if (v == 0) .peace else return error.BadValue,
     } };
 }
 
@@ -130,7 +136,7 @@ pub const ApplyError = error{
 pub const Effect = struct {
     player: world.Player,
     /// what the setup changed, as it was (spouse, owner: a netId, -1 none); home_room: the residence's id; history:
-    /// none, 0
+    /// none, 0; peace: the insults ended
     before: i32,
     office: ?world.Office = null,
     /// home_room's room, piece's piece
@@ -197,6 +203,7 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             w.runHistory(k);
             return .{ .player = p, .before = 0 };
         },
+        .peace => return .{ .player = p, .before = w.endQuarrels(p) },
     }
 }
 
@@ -236,6 +243,7 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
             @backingInt(v.piece), e.before, @backingInt(e.room.?.id()),
         }),
         .history => |k| try out.print("history command {d}", .{@backingInt(k)}),
+        .peace => try out.print("quarrels ended: {d}", .{e.before}),
     }
 }
 
@@ -292,6 +300,7 @@ test "encode and decode: a round trip" {
         .{ .history = .siege_start },
         .{ .history = .donation },
         .{ .history = .participation },
+        .peace,
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -300,7 +309,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.history) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.peace) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1, 0 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -310,6 +319,7 @@ test "decode: refuses garbage, clamps the action points" {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, office, v, 0 }));
     }
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.sickness), 1, 0 }));
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.peace), 1, 0 }));
     const no_room = @backingInt(world.HomeRoom.salon) - 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room, 0 }));
     // a room is no piece; the history command between the two
@@ -504,6 +514,32 @@ test "apply: a history command runs, refused without the setups on" {
     const w = sim_apply.testWorld(&off).w;
     try expectRefused(&off, &w, p623, setupCmd(.{ .history = .faith_change }), error.NotTesting);
     try testing.expectEqual(@as(?world.HistoryCommand, null), off.historyRun());
+}
+
+test "apply: the player's insults and their duel challenges end, the others' stay" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const now: world.Time = .{ .year = 2, .hour = 8, .min = 58, .sec = 0 };
+    t.setClock(now);
+    // a computer's insult of the player, asking the player; the player's of the other player; one of two others
+    const theirs = t.addInsult(0, 50, @backingInt(partner_id), 623, 1, true);
+    const own = t.addInsult(2, 52, 623, 624, 2, false);
+    const others = t.addInsult(3, 53, 624, @backingInt(partner_id), 1, false);
+    const e = try sim_apply.apply(&s.w, p623, setupCmd(.peace));
+    try testing.expectEqual(@as(i32, 2), e.test_setup.before);
+    const challenge = s.w.event(@fromBackingInt(@as(i32, 51))).?;
+    for ([_]world.Event{ theirs, challenge, own }) |q| {
+        try testing.expectEqual(@backingInt(world.PatrolStage.ended), q.stage());
+        try testing.expectEqual(now, q.end());
+    }
+    try testing.expectEqual(@as(i32, 1), others.stage());
+}
+
+test "apply: peace without a quarrel changes nothing" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const e = try sim_apply.apply(&s.w, p623, setupCmd(.peace));
+    try testing.expectEqual(@as(i32, 0), e.test_setup.before);
 }
 
 test "apply: refused without the setups on" {

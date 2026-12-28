@@ -159,6 +159,7 @@ int pcmd_TestHomeRoom(int room);
 int pcmd_TestBuildingLevel(struct AIBLD *bld, int level);
 int pcmd_TestPiece(struct AIBLD *bld, int piece);
 int pcmd_TestHistory(int command);
+int pcmd_TestPeace(void);
 
 /* not a command, the money seam for C that every machine runs alike (docs/simulation.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

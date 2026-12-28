@@ -1980,6 +1980,31 @@ pub const World = struct {
         return null;
     }
 
+    /// The quarrels of p end as a character's release ends them (he_c.c's events of a released character, he.c
+    /// he_EndEventNow): the insults 0x47 naming p and their duel challenges 0x46, ended and due now, so that their
+    /// runs in the events' region take the quarrel marks (flags1c8 0x400) and free them, the challenge's question
+    /// with it. The count of the insults.
+    pub fn endQuarrels(w: World, p: Player) i32 {
+        const me: i32 = @bitCast(@backingInt(p.netId()));
+        const t = w.now();
+        var n: i32 = 0;
+        for (w.events) |*e| {
+            if (e.kind != c.HE_BELEIDIGUNG) continue;
+            if (cField(e, "partner1").* != me and cField(e, "partner2").* != me) continue;
+            for (w.events) |*q| {
+                if (q.kind == c.HE_BELEIDIGUNG_MSG and cField(q, "duelDuelId").* == e.id) endNow(q, t);
+            }
+            endNow(e, t);
+            n += 1;
+        }
+        return n;
+    }
+
+    fn endNow(e: *c.AIJOB, t: Time) void {
+        e.stage = c.HE_STAGE_ENDED;
+        (Event{ .raw = e }).setEnd(t);
+    }
+
     /// The game clock, the same on every machine: a command reads it at its arrival.
     pub fn now(w: World) Time {
         return if (w.clock) |t| .of(t.*) else .of(.{});
@@ -2320,6 +2345,20 @@ pub const TestWorld = struct {
     /// Record i as the question of the kind to the character for_net_id, waiting for the answer.
     pub fn addQuestion(t: *TestWorld, i: usize, id: i32, kind: Question, for_net_id: u32) Event {
         t.events[i] = .{ .kind = @backingInt(kind), .id = id, .netId = @bitCast(for_net_id), .stage = question_asking };
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// Record i as the insult (HE_BELEIDIGUNG) of b by a (netIds) at the stage, and with challenge, record i + 1 as
+    /// its duel challenge (HE_BELEIDIGUNG_MSG) asking b.
+    pub fn addInsult(t: *TestWorld, i: usize, id: i32, a: u32, b: u32, stage: i32, challenge: bool) Event {
+        t.events[i] = .{ .kind = c.HE_BELEIDIGUNG, .id = id, .netId = @bitCast(a), .stage = stage };
+        cField(&t.events[i], "partner1").* = @bitCast(a);
+        cField(&t.events[i], "partner2").* = @bitCast(b);
+        if (challenge) {
+            const kind = c.HE_BELEIDIGUNG_MSG;
+            t.events[i + 1] = .{ .kind = kind, .id = id + 1, .netId = @bitCast(b), .stage = question_asking };
+            cField(&t.events[i + 1], "duelDuelId").* = id;
+        }
         return .{ .raw = &t.events[i] };
     }
 
