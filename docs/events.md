@@ -68,7 +68,7 @@ writes the next hours' weather. The plague's reaper is each human's display, mad
 every machine.
 
 **The town's daily affairs** (a church's service, the applicants, the council's year, the lease auction, an
-alchemist's day) are posted in place on every machine in the day's turn (`he_PostDailyEvents`), where the original's
+alchemist's day) are posted in place on every machine in the day's turn (`he_DailyEventChecks`), where the original's
 day master posted them. The council's steps set the history's figures, the elections and the pending election in
 place, where the original sent `CMSYS_ELECTION`, which a region has no place for. The church service and the worth
 mood search the richest character afresh, as `gm_FindRichest`'s cache is each machine's. An alchemist's day reads

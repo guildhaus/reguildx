@@ -72,7 +72,6 @@ int ai_CommandParticipation(G12ROW *row, int slot, char *fmt);   /* 0x4b1950 */
 void hst_ResetLists(void);                                       /* 0x4b1f30 */
 
 /* declared in other units' headers before (moved to the owner) */
-extern int hst_SeedPending;      /* 0xf83650 */
 void hst_YearlyHistory(int cmd); /* 0x4b3960, the yearly history */
 void hst_LoadPlayerTexts(void);  /* 0x4b1d20, loads the player texts */
 void hst_ResetPlayerTexts(void); /* 0x4b1e40, resets the player texts */

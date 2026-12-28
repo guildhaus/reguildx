@@ -22,7 +22,6 @@ typedef unsigned int SOCKET; /* <winsock.h>, for net.h (as ai.c) */
 #include "sv.h"
 #include "tr.h"
 #include "main.h" /* main_AutoPlay */
-#include "netrec.h"
 #include "d2.h"
 #include "gfx.h"
 /* clang-format off */
@@ -2787,19 +2786,10 @@ void hst_LastYearCmdDialog(int cmd) {
 }
 
 /* 0x4b3960, the yearly history: tells the others (message 5 with the tick count) in a network game, waits
-   while hst_SeedPending, then shows the history dialog of hst_TextsOn (1: texts, 2: texts and commands) */
+   while hst_SeedPending, then shows the history dialog of hst_TextsOn (1: texts, 2: texts and commands).
+   The port's: without the seed and its wait. The day master's seed gave every machine's rand() the same sequence for
+   the texts' picks, but a network game's texts are off, and rand() is each machine's own generator (netrec.h) */
 void hst_YearlyHistory(int cmd) {
-  int msg[CMSYS_ARGS];
-
-  if (cm_NetFlags & CM_NET_MASTER) {
-    msg[0] = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
-    cm_SendExSysMessage(CMSYS_SEED, msg);
-  }
-  while (hst_SeedPending != 0) {
-    if (net_Conn_rec.closed != 0)
-      return;
-    cm_AwaitStep(SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
-  }
   if (net_Conn_rec.closed == 0 && hst_TextsOn != 0) {
     if (hst_TextsOn == 1)
       hst_LastYearDialog();
@@ -2810,4 +2800,3 @@ void hst_YearlyHistory(int cmd) {
 
 char hst_KeyArray[0x20];  /* 0xf83520, the key to look for */
 G12ROW hst_Lists[4]; /* 0xf83540 */
-int hst_SeedPending; /* 0xf83650 */

@@ -431,7 +431,8 @@ void ord_GetMessageRecord(ORDMSGREC *out) {
   memcpy(out, &ord_MessageRecord, 0x24);
 }
 /* 0x4f9190, sends the message 0x4c5e80 built from the record 0x91b480 with its fields replaced by
-   (a, 0, ai_Time_rec, b, c, 0, d, 0, 0) and the tag 'init' at +0x24: the first frame of a game */
+   (a, 0, ai_Time_rec, b, c, 0, d, 0, 0) and the tag 'init' at +0x24: the first frame of a game. The port's: applied in
+   place (ord_HandleMessageRecord), as every machine runs it in the day's turn (main.c main_DayTurn) */
 
 void ord_InitMessageRecord(int a, float b, float c, float d) {
   ORDINITMSG m;
@@ -447,7 +448,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
   m.record.limit = d;
   m.record.phase = 0;
   m.record.stage = 0;
-  cm_SendMessageRecord(&m);
+  ord_HandleMessageRecord(&m);
 }
 
 /* 0x4f9220, advances the message event record 0x91b480 (ORDMSGREC): disabled it does nothing; idle (phase 0) it
@@ -455,7 +456,9 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
    picks the next phase from a 16-entry table chosen by the stage (stage 0 goes straight to phase 3, stage 4 resets
    the stage), sends the long message 0x59 / 0x4e / 0x50 to the player (character ai_TownChar, gm_AddTime later)
    and finally the whole record (message 0x4c5e80, tag 'set '); running, it returns while he_FindEvent (1, 0, the
-   phase's event) exists, else clears the phase and the accumulator. */
+   phase's event) exists, else clears the phase and the accumulator.
+   The port's: every machine runs it in the day's turn (main.c main_DayTurn), its draws from the round's stream, the
+   disaster's message and the record in place */
 void ord_UpdateMessageEvent(void) {
   ORDMSGREC r;
   ORDINITMSG out;
@@ -546,7 +549,7 @@ void ord_UpdateMessageEvent(void) {
   }
   ORD_COPY3(&out, &r, 0x24);
   out.tag = 'set ';
-  cm_SendMessageRecord(&out);
+  ord_HandleMessageRecord(&out);
 }
 /* 0x4f9710, the handler of the message 0x4c5e80 sends (0x4f9190): the tag at +0x24 'init' / 'set ' (stored
    byte-swapped, as the message carries it) copies the 9 ints to the record 0x91b480 (1); 'dsbl' / 'enbl' clear /
@@ -1200,7 +1203,7 @@ void gm_UpdateWorthMood(void) {
   int i, k, sum, cnt, avg, a, v;
   float q, lim;
 
-  /* the port's: a fresh search, alike on every machine (main.c main_DayIncomesTurn). The cache is each machine's own:
+  /* the port's: a fresh search, alike on every machine (main.c main_DayIncomes). The cache is each machine's own:
      the richest of that machine's first search in the game year (a tavern's, a price's); the original's single
      player game ran this at the new year's 6:00, its cache then a year old */
   gm_RichestChar = 0;
@@ -1300,7 +1303,7 @@ void gm_EndDayIncomes(unsigned flags) {
     if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
       ai_lpBuildings[i].loot = 0;
   }
-  /* the port's: main.c main_DayIncomesTurn runs amt_RecalcTownOffices right after, where the original's offline game
+  /* the port's: main.c main_DayIncomes runs amt_RecalcTownOffices right after, where the original's offline game
      ran it inside the incomes */
 }
 /* 0x4fad60, finds the richest character (the highest gm_GetWorth of the used records of kind < 10 that are alive),
@@ -2255,7 +2258,7 @@ float gm_HealthRatio(AICHAR *c) {
    +2); then every active character of a kind below 10 or 0x14 runs gm_DailyCharacterStep, and one whose age
    w00a has reached f020 - 1 and that has a model gets the model "stallbursche_MANN" / "magd_FRAU" by its sex;
    then the population step.
-   The port's: every machine runs it in the round's region at the day's first barrier (main.c main_DayIncomesTurn):
+   The port's: every machine runs it in the round's region at the day's barrier (main.c main_DayIncomes):
    its sends, the created characters and the deaths in place, its draws from the round's stream */
 
 void gm_DailyCharacters(void) {

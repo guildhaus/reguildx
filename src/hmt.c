@@ -645,7 +645,7 @@ void hmt_DecideElection(void) {
    new characters (cm_SendCreateCharacter type 3) until each council has two: rank 7, the council's office kind
    as the previous office (0x167), money (1 + rand) * 0.5 * gv_RankWorth[7] and the council bits (the third
    council also those of one of the other two). The port's: every machine runs it in the round's region at the day's
-   second barrier (main.c main_DayTurn), each new member created in place and read from the region's slot */
+   barrier (main.c main_DayTurn), each new member created in place and read from the region's slot */
 
 void hmt_FillCouncils(void) {
   int rank;

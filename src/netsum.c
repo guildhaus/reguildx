@@ -643,7 +643,9 @@ static void ns_GlobRow(NSROW *r) {
   ns_Float(r, "ratingBase", -1, ai_RatingBase);
   ns_Float(r, "ratingRate", -1, ord_RatingRate);
   ns_Hex(r, "statistics", ns_Fnv32(&ord_StatisticsInfo, sizeof(ord_StatisticsInfo)));
-  /* the income sums' histories, which the day's incomes move on every machine (main.c main_DayIncomesTurn) */
+  /* the town's disasters' record, which the day's turn moves on every machine (f3gm.c ord_UpdateMessageEvent) */
+  ns_Hex(r, "disasters", ns_Fnv32(&ord_MessageRecord, sizeof(ord_MessageRecord)));
+  /* the income sums' histories, which the day's incomes move on every machine (main.c main_DayIncomes) */
   ns_Hex(r, "incomeHistory", ns_Fnv32(gm_IncomeHistory, sizeof(gm_IncomeHistory)));
 }
 

@@ -79,6 +79,10 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - the office check's news of an office won or lost, as no holder changes in the run, and a town's missing building,
   as no town has the three buildings its office needs: give every human both notices at the check's end, and build
   the town building without the office's candidates.
+- the day's disasters (the plague, the fire, the storm), as the record's sum stays below its limit in the run: let it
+  pass the limit every day and pick the next one in turn; an inn's report to its owner, as no human owns an inn: send
+  it to the first human; the dark corner's clear and the regulars' table's leave, as the run's inns have neither:
+  send both for every inn (they apply in place, refused for the missing object).
 
 ## Checking a change
 

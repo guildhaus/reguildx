@@ -933,7 +933,7 @@ typedef struct
 #define CMSYS_BUILDING_SCENE 4  /* shows a building's scene: arg[CMSYS_SCENE_BLD] the building, arg[CMSYS_SCENE_OBJ] its room */
 #define CMSYS_SCENE_BLD 0
 #define CMSYS_SCENE_OBJ 1
-#define CMSYS_SEED 5  /* seeds the random numbers (hst_YearlyHistory): arg[0] */
+#define CMSYS_SEED 5  /* seeds rand(): arg[0] (the original's yearly history; none sent) */
 #define CMSYS_NUM_PLAYERS 6  /* ai_NumPlayers: b */
 #define CMSYS_NET_PLAYER 7  /* ai_NetPlayer, the player index of the receiver (the server's, by connection) */
 #define CMSYS_NET_PLAYER_INDEX 0

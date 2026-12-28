@@ -3306,10 +3306,10 @@ void main_DayEndArrived(void) {
    (amt_UpdateOffices; the round loop's master ran it before the round), the day master's first step, the crimes'
    retirement, his second, the round's settle of every character (main_SettleRound), his third, the characters' day
    (the deaths, the births and their baptisms, the population), and his steps 4 to 6 up to the office check
-   (amt_CheckOffices), with the town offices recalculated after the incomes, in place on every machine in the round's
-   region at the first of the day's barriers (main_AwaitDayTurn). The election party is the council session's, which
-   runs it and brings the offices in line at its end: a party of the kind 1 is the same on every machine */
-static void main_DayIncomesTurn(void) {
+   (amt_CheckOffices), with the town offices recalculated after the incomes. The election party is the council
+   session's, which runs it and brings the offices in line at its end: a party of the kind 1 is the same on every
+   machine */
+static void main_DayIncomes(void) {
   AISHARED region;
   int i;
 
@@ -3331,21 +3331,29 @@ static void main_DayIncomesTurn(void) {
   ai_SharedEnd(region);
 }
 
-/* the port's (docs/simulation.md, the day's turn): the town's daily affairs of the day master's daily event checks,
-   his rank-ups (gv_CheckRankUps), the citizens' flags, the statistics, the founders, the relations' decay, the
-   councils and, last in the original's day, the figures' update with the computers' master exams
-   (main_UpdateFigures), in place on every machine in the round's region at the second of the day's barriers, after
-   the master's other steps have arrived, in the original's order: the founders and the councils' new members come
-   after the rank-ups, which leave them for the next day */
+/* the port's (docs/simulation.md, the day's turn): the day master's steps of the original's day, in place on every
+   machine in the round's region at the day's barrier (main_AwaitDayTurn), in the original's order: the incomes
+   (main_DayIncomes), the daily event checks, the rank-ups (gv_CheckRankUps), the citizens' flags, the statistics, the
+   town's disasters (ord_UpdateMessageEvent), the founders, the relations' decay, the councils and, last in the
+   original's day, the figures' update with the computers' master exams (main_UpdateFigures). The founders and the
+   councils' new members come after the rank-ups, which leave them for the next day */
 static void main_DayTurn(void) {
   AISHARED region;
+  ORDMSGREC rec;
   int i;
 
+  main_DayIncomes();
   region = ai_SharedBegin(AI_PART_ROUND);
-  he_PostDailyEvents();
+  he_DailyEventChecks();
+  main_Nothing();
   gv_CheckRankUps();
   ai_RollCharFlags();
   ord_UpdateStatistics();
+  ord_GetMessageRecord(&rec);
+  if (rec.enabled == -1)
+    ord_InitMessageRecord(1, 1.0f, 0.5f, (float)(10.0 - (4 - ai_Difficulty) * 2.5));
+  else
+    ord_UpdateMessageEvent();
   he_SpawnFounders();
   for (i = 0; i < AI_MAX_CHARS; i++)
     cm_SendRelations(-1, ai_Chars[i].netId, 0, 3);
@@ -3719,7 +3727,6 @@ void main_EndRound(void) {
         ai_Chars[k].kind == AICHAR_SPAWNED && ai_Chars[k].job == 0)
       cm_SendKillCharacter(ai_Chars[k].netId, 1);
   }
-  hst_SeedPending = 1;
   amt_TellOpenOffices(&ai_Chars[ai_PlayerId]);
   snd_FadeMusic(1.0f, 2000);
 }
@@ -4159,7 +4166,7 @@ void main_UpdateFigures(void) {
    pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / workRate, lets the
    unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
    sv_PumpNet and Sleep(20) every 0x20 messages.
-   The port's: it runs for every character in the round's region on every machine (main_DayIncomesTurn), so its
+   The port's: it runs for every character in the round's region on every machine (main_DayIncomes), so its
    sends apply in place and its draws come from the region's stream, without the pauses */
 void main_SettleRound(unsigned short pl) {
   int sum[0x15]; /* gm_BuildingBalance's summary (0x15 ints) */
@@ -4467,20 +4474,8 @@ void main_SettleRound(unsigned short pl) {
   }
 }
 
-/* the port's: a pause between the master's day steps, which the original gave a second's tenth (sv_PumpNet, Sleep) to
-   bring the answers to its sends in, so that the next step reads their changes. Inside the turns they come with the
-   next turn: it waits for them, drawing the frames of the sync wait before */
-static void main_DayStep(void) {
-  if (netrec_Budgeted()) {
-    cm_AwaitSent(SV_FRAME_ROUND_WAIT);
-    return;
-  }
-  sv_PumpNet();
-  Sleep(100);
-}
-
-/* the port's (docs/simulation.md, the day's turn): every machine's barrier after a part of the day master's steps; each
-   machine's own sync comes back at the same turn's start once every machine still playing sent one, and runs turn
+/* the port's (docs/simulation.md, the day's turn): every machine's barrier for the day's steps; each machine's own
+   sync comes back at the same turn's start once every machine still playing sent one, and runs turn
    there (cm.c CMSYS_SYNC) */
 static void main_AwaitDayTurn(void (*turn)(void)) {
   int w;
@@ -4490,9 +4485,7 @@ static void main_AwaitDayTurn(void (*turn)(void)) {
 }
 
 /* 0x53b2e0, starts the player's round: dumps every character and clears its round flags, takes the kind 6 one as the player, a random CD check loop (main_CheckCD, text 0x79), the parties, the round intro page, the alchemists' plants and the kind 7 buildings, then the daily steps of the world (each followed by sv_PumpNet / Sleep(100), main_SettleRound for every living character) or only the income histories when this machine is not the master; the goal fanfare and the outro, the yearly history.
-   The port's: the worth mood, the incomes and their histories, the upkeep, the wages, the town's daily affairs of
-   the daily event checks, the citizens' flags, the statistics and the relations run in the day's turn on every
-   machine (main_DayIncomesTurn, main_DayTurn), at two barriers among the master's steps */
+   The port's: the daily steps run in the day's turn on every machine (main_DayTurn), at the day's barrier */
 void main_BeginPlayerRound(void) {
   int cur = -1;
   int sv = snd_AmbientOn;
@@ -4500,7 +4493,6 @@ void main_BeginPlayerRound(void) {
   AIBLD *b;
   AIBTYPE *bt;
   GMDATE date;
-  ORDMSGREC rec;
   char buf[256];
 
   ord_CountGridObjects();
@@ -4570,19 +4562,6 @@ void main_BeginPlayerRound(void) {
   }
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
-  main_AwaitDayTurn(main_DayIncomesTurn);
-  if ((cm_NetFlags & CM_NET_MASTER) != 0) {
-    he_DailyEventChecks();
-    main_Nothing();
-    main_DayStep();
-    ord_GetMessageRecord(&rec);
-    if (rec.enabled == -1)
-      ord_InitMessageRecord(1, 1.0f, 0.5f,
-                            (float)(10.0 - (4 - ai_Difficulty) * 2.5));
-    else
-      ord_UpdateMessageEvent();
-    main_DayStep();
-  }
   main_AwaitDayTurn(main_DayTurn);
   for (i = 0; i < 0x300; i++)
     ai_Chars[i].goodsMask = 0;
@@ -4604,12 +4583,10 @@ void main_BeginPlayerRound(void) {
       main_PlayOutro();
       ai_GameOver = 1;
     }
-    if (main_GfxOn != 0 && ai_GameOver == 0) {
-      if ((cm_NetFlags & CM_NET_MASTER) == 0)
-        hst_YearlyHistory(0);
-      else
-        hst_YearlyHistory(1);
-    }
+    /* the port's: a network game's history is off (main_GameLoop), so its text commands run only where one
+       machine plays */
+    if (main_GfxOn != 0 && ai_GameOver == 0)
+      hst_YearlyHistory(GAME_SOLO());
   }
   snd_AmbientOn = (unsigned char)sv;
 }
@@ -5201,7 +5178,7 @@ void main_GameLoop(int ctl) {
           iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
         }
         /* the port's: without the election party every machine brings the offices in line in the round's region
-           (main_DayIncomesTurn) */
+           (main_DayIncomes) */
       }
       if ((ai_GameFlags & GAME_NETWORK) != 0)
         sv_NetworkSyncWait(0x24087);

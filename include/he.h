@@ -323,11 +323,10 @@ void he_TopUpCharMoney(void);
 
 void he_PostEvent67(void);
 void he_InnReport(void);
+/* the town's daily affairs (docs/events.md: the church services 0x2b, the applicants 0x86, the council 0xa2, the lease
+   auction 0x67, the alchemists' days 0x98) and the inns' day, in the day's turn on every machine (main.c
+   main_DayTurn) */
 void he_DailyEventChecks(void);
-/* the port's (docs/events.md, the town's daily affairs): the church services 0x2b, the applicants 0x86, the council
-   0xa2, the lease auction 0x67 and the alchemists' days 0x98 where they are due, posted in the day's turn on every
-   machine (main.c main_DayTurn), where the original's daily checks posted them from the day master's machine */
-void he_PostDailyEvents(void);
 /* an older network save's council 0xa2 (he_council.c): a passive copy whose alloc set nothing (opts 4) and that its
    first post has not reached takes the due its active copy's alloc gave it at the same start */
 void he_ShareLoadedCouncil(struct AIJOB *e);

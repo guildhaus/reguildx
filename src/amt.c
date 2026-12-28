@@ -2277,7 +2277,7 @@ void amt_CalcZuenfte(unsigned int kind) {
   amt_SendOfficeNews(pick, kind);
 }
 /* the port's: the town offices recalculated while the event HE_VERZOEGERUNG runs, in place, once on every machine in
-   the round's region after the incomes (main.c main_DayIncomesTurn). The original did it inside
+   the round's region after the incomes (main.c main_DayIncomes). The original did it inside
    amt_HasTownObject, each income query, and sent the result: on every machine at its own day end (the master's
    outside the message order), for every character (the office changed only when the message came back, so each
    call sent it again) and whenever a player opened the income panel */
@@ -2294,7 +2294,7 @@ void amt_RecalcTownOffices(void) {
    the town offices 0x1e .. 0x21, 0x22) whose character is gone, dead, holds another kind (+0x169) or is outside the kind's rank range
    (1 .. 6, 0x28 .. 0x2d, 0x22 .. 0x45, 0xd .. 0x12) loses the office with the kind-4 message; then, when the event 0x80 is not running,
    the four town offices are recalculated and the deputies and the 0x22 office are elected. No return value.
-   The port's: it runs in the round's region on every machine (main.c main_DayIncomesTurn), its sends and the town
+   The port's: it runs in the round's region on every machine (main.c main_DayIncomes), its sends and the town
    building in place, its waits for them done at once */
 
 void amt_CheckOffices(void) {

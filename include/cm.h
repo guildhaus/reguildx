@@ -272,7 +272,7 @@ void cm_EchoHereEnd(void);
    inside the turns it only sends: the answers wait for the next turn anyway, and a poll there takes no ticks */
 void cm_PumpSends(void);
 /* the port's: a day's barrier (docs/simulation.md, the day's turn), a sync whose answer runs turn on arrival (main.c
-   main_DayIncomesTurn, main_DayTurn); its send slot */
+   main_DayTurn); its send slot */
 int cm_SendDayBarrier(void (*turn)(void));
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
@@ -553,7 +553,6 @@ extern int ai_Evidence
 extern CRIME ai_Crimes[0x200];    /* 0x91f700, the crime records */
 extern CMCUTINFO cm_CutInfos[16]; /* 0x92cae0, the cutscene (fight) records */
 extern int cm_DayEndRequest;      /* 0xf31144 */
-extern int hst_SeedPending;       /* 0xf83650 */
 struct D3SM;
 struct D3FLMAP;
 void d3sm_Build(

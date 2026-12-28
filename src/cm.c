@@ -4017,7 +4017,6 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_SEED:
       util_Seed(msg.sys.arg[0]);
-      hst_SeedPending = 0;
       break;
     case CMSYS_GAME_SEED:
       util_Seed(msg.sys.arg[0]);

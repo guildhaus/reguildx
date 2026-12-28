@@ -146,8 +146,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   The shared events book theirs in place on every machine: the construction's payment, the customers' cost, the dark
   deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms. A fight books its loot
   (`lootTakings`) on the machine that runs it, and netsum keeps it and its total (`missionMoney[1]`) local.
-- **On one machine**: the day master's other tasks (`CM_NET_MASTER`: the day end's election check and its council
-  party, the round's events); the elections on the council cutscene's host.
+- **On one machine**: the day master's election check at the day end and its council party (`CM_NET_MASTER`); the
+  elections on the council cutscene's host.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
   same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
@@ -155,32 +155,33 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   Netsum's character rows carry each character's sums (`apIncome`, `apCost`, `apRounds`). `CMSYS_AP_EVENT` (0x4c)
   stays reserved: only an older save's message queues hold one, and its load registers it.
 
-**The day's turn** (main.c `main_DayIncomesTurn`, `main_DayTurn`): the day master's tasks that read and write only
-shared state run in place on every machine, in the round's region, in two parts at two barriers among the master's
-other steps. Each barrier is a sync every machine sends (`cm_SendDayBarrier`) while it draws frames; the server
-answers every machine at the same turn's start, and the answer runs the part. The master's steps send their results
-before the next barrier, so every machine sees them in the same place.
-- The first part: the offices brought in line (`amt_UpdateOffices`) unless the day end made the council's election party
-  (a party of the kind 1, which brings them in line at its end), the crimes' retirement (`gv_SendCrimes`: the open ones
-  counted down, the handed-over ones whose trial is gone freed), the round's settle of every living character
-  (`main_SettleRound`: its buildings' round sums, stores and wear, the wages with the unhappy workers' quits 0x33 and
-  thefts 0x34, the graveyards' turn `gv_GraveyardTurn` with its grave orders in place and its notices, the town's
-  handover of the buildings of characters without a home), the characters' day (`gm_DailyCharacters`: the deaths, the
-  births with their baptisms, the population; its news notices), the worth mood, the incomes (taxes, the income
-  histories, the clears of the round sums), the town offices recalculated, the upkeep, the wages and the office check
-  (`amt_CheckOffices`: the holders who no longer fit lose their office, the town offices, the deputies and the office
-  0x22 elected; a town's missing building is built in place on a site of the town scene, which a network game shows
-  alike on every machine; the news are notices), in the original's order. Every message before the barrier is in the
-  incomes and cleared by them, every one after it is kept.
-- The second part, after the master's daily event checks, in the original's order: the town's daily affairs
-  (docs/events.md), the rank-ups (`gv_CheckRankUps`: a ceremony 0x69 for a human, the level for any other, the
-  citizenship's news a notice), the citizens' daily flags, the statistics, the founders (`he_SpawnFounders`), the
-  relations' decay, the councils' new members (`hmt_FillCouncils`), whose created characters a region's slot gives at
-  once, and the figures (`main_UpdateFigures`: the days in the job, the computers' master exams 0x24, the bankrupt
-  masters' health), the original's round end. The founders and the councils' new members come after the rank-ups, which
-  leave them for the next day.
+**The day's turn** (main.c `main_DayTurn`): the original day master's daily steps run in place on every machine, in
+the round's region, at the day's barrier. The barrier is a sync every machine sends (`cm_SendDayBarrier`) while it
+draws frames; the server answers every machine at the same turn's start, and the answer runs the turn. A machine that
+left takes no part, and the others run the day's steps without it.
+- The incomes (`main_DayIncomes`): the offices brought in line (`amt_UpdateOffices`) unless the day end made the
+  council's election party (a party of the kind 1, which brings them in line at its end), the crimes' retirement
+  (`gv_SendCrimes`: the open ones counted down, the handed-over ones whose trial is gone freed), the round's settle of
+  every living character (`main_SettleRound`: its buildings' round sums, stores and wear, the wages with the unhappy
+  workers' quits 0x33 and thefts 0x34, the graveyards' turn `gv_GraveyardTurn` with its grave orders in place and its
+  notices, the town's handover of the buildings of characters without a home), the characters' day
+  (`gm_DailyCharacters`: the deaths, the births with their baptisms, the population; its news notices), the worth mood,
+  the incomes (taxes, the income histories, the clears of the round sums), the town offices recalculated, the upkeep,
+  the wages and the office check (`amt_CheckOffices`: the holders who no longer fit lose their office, the town offices,
+  the deputies and the office 0x22 elected; a town's missing building is built in place on a site of the town scene,
+  which a network game shows alike on every machine; the news are notices), in the original's order. Every message
+  before the barrier is in the incomes and cleared by them, every one after it is kept.
+- Then, in the original's order, the daily event checks (`he_DailyEventChecks`: the town's daily affairs,
+  docs/events.md, and the inns' day: the dark corner's clear, the regulars' table left by the dead, the owner's inn
+  report as a notice), the rank-ups (`gv_CheckRankUps`: a ceremony 0x69 for a human, the level for any other, the
+  citizenship's news a notice), the citizens' daily flags, the statistics, the town's disasters
+  (`ord_UpdateMessageEvent`: the record's draws, the plague, fire or storm made in place), the founders
+  (`he_SpawnFounders`), the relations' decay, the councils' new members (`hmt_FillCouncils`), whose created characters a
+  region's slot gives at once, and the figures (`main_UpdateFigures`: the days in the job, the computers' master exams
+  0x24, the bankrupt masters' health), the original's round end. The founders and the councils' new members come after
+  the rank-ups, which leave them for the next day.
 
-Both come before `main_EndRound` and the next day's clock.
+The turn comes before `main_EndRound` and the next day's clock.
 
 ## Parties and fights
 

@@ -85,7 +85,7 @@ pub const shared_kinds = [_]u8{
     0x7d, // HE_AUFRUHR, the riot or uprising (he_person.c he_RunSixGroupEvent)
     0x7f, // HE_MEISTER_PRUEFUNG_ANGEBOT, the siege's exam offer (he_person.c he_RunExamOffer)
     0x7e, // HE_MEISTER_PRUEFUNG_FRAGE, the exam offer's question (he_person.c he_RunExamQuestion)
-    // the town's daily affairs, posted in the day's turn (he.c he_PostDailyEvents)
+    // the town's daily affairs, posted in the day's turn (he.c he_DailyEventChecks)
     0x2b, // HE_GOTTESDIENST, a church's service (he_person.c he_RunChurchService)
     0x86, // HE_BEWERBER, the applicants for an office (he_person.c he_RunApplicants)
     0xa2, // HE_HANSE_POLITIK, the council's year: the history's figures and the elections (he_council.c he_RunCouncil)

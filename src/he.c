@@ -1331,7 +1331,7 @@ static const unsigned char he_HistoryKinds[] = {
     HE_EVT_KOMMENTARE,         HE_EVT_STADTFEST,   HE_EVT_SPENDE,               HE_EVT_BETEILIGUNG_MSG,
     HE_EVT_BETEILIGUNG,        HE_EVT_SOELDNER_PLUENDERN, HE_EVT_SOELDNER_MARODIEREN, HE_AUFRUHR,
     HE_MEISTER_PRUEFUNG_ANGEBOT, HE_MEISTER_PRUEFUNG_FRAGE};
-/* the town's daily affairs (he_PostDailyEvents): a network game's copies were made on every machine from the day
+/* the town's daily affairs (he_DailyEventChecks): a network game's copies were made on every machine from the day
    master's message to his player (flag 2), his copy active and the others following its posts, which carry what
    the handlers keep; they are kept as the town's */
 static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_HANSE_POLITIK, HE_ALCHIMIST_LABOR,
@@ -2160,7 +2160,7 @@ void he_PostEvent7a(void) { HE_ONCE(0x7a) }
 /* 0x53f190, posts the church service event 0x2b (HE_GOTTESDIENST) for every church (gt_KIRCHE) that has none yet (the message's fromId is the
    building); once one building has its event, the rest of the walk posts nothing. The port's: the town's record, of
    no character, where the original's went to its machine's player; in the day's turn it is made in place
-   (he_PostDailyEvents) */
+   (he_DailyEventChecks) */
 void he_PostChurchServices(void) {
   AIMSG m;
   int found = 0;
@@ -2522,7 +2522,7 @@ char cm_EventNames[115][0x20] = {
    x = year / 4 + 1; for each chosen kind it creates a founder character paid twice the value of the player's first
    building of the kind (or of the building kind) (reasoned: the character of kind 4 that he_TopUpCharMoney keeps in
    money, its title from the kind's group).
-   The port's: every machine runs it in the round's region at the day's second barrier (main.c main_DayTurn), each
+   The port's: every machine runs it in the round's region at the day's barrier (main.c main_DayTurn), each
    founder created in place and read from the region's slot. The player whose buildings count with nobody's is the
    town's character "STADT" (ai_TownChar), the same on every machine */
 void he_SpawnFounders(void) {
@@ -3011,12 +3011,10 @@ void he_InnReport(void) {
         guests = b->guests;
         if ((double)served / guests < 0.5) {
           txt_Format(buf1, TXT_MN_VERZEHR_EVENT, b, guests, b->takings);
-          he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, buf1, 0, 0x5fc,
-                                 b->id, -1, 0, "_NACHRICHTEN_HS_82");
+          he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, buf1, 0, 0x5fc, b->id, -1, 0, "_NACHRICHTEN_HS_82");
         } else {
           txt_Format(buf2, TXT_MN_VERZEHR_ERGEBNIS, b, guests, b->takings);
-          he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, buf2, 0, 0x5fc,
-                                 b->id, -1, 0, "");
+          he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, buf2, 0, 0x5fc, b->id, -1, 0, "");
         }
       }
       cm_BeginFieldBlock(b, b->id);
@@ -3029,19 +3027,16 @@ void he_InnReport(void) {
     }
   }
 }
-/* 0x540fe0, the daily event checks. The port's: the day master's are the inns'; the town's daily affairs are
-   he_PostDailyEvents' */
+/* 0x540fe0, the daily event checks: the town's daily affairs (docs/events.md) and the inns' day. The port's: in place
+   on every machine in the day's turn (main.c main_DayTurn), where the original's day master ran them */
 
 void he_DailyEventChecks(void) {
-  he_ClearInnDarkCorner();
-  he_InnStaffLeave();
-  he_InnReport();
-}
-
-void he_PostDailyEvents(void) {
   he_PostChurchServices();
   he_PostPlayerEvents86a2();
   he_PostEvent67();
+  he_ClearInnDarkCorner();
+  he_InnStaffLeave();
+  he_InnReport();
   he_PostWorkshopEvents98();
 }
 /* 0x541010, posts the message 0x3a (from -1, flag 1) to the player's character. The port's (as he_PostEvent3b,

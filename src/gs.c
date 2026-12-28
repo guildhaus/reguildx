@@ -625,7 +625,7 @@ int gv_FindCrime(int id) {
 /* 0x4f3700, sends every crime record with message 0x23 (cm_SendRetireCrime (id, flag)): an open one (state 1) with flag 0, a
    handed-over one (state above 1: a job id) whose job he_FindEvent (1, 1, state) no longer finds with flag 1; after 32
    sends it pumps the net until the last send's slot is done (cm_GetSlotState).
-   The port's: every machine runs it in the round's region (main.c main_DayIncomesTurn), so each retirement applies in
+   The port's: every machine runs it in the round's region (main.c main_DayIncomes), so each retirement applies in
    place and the search sees the shared records alone; the wait, which only paced the day master's sends, goes */
 
 void gv_SendCrimes(void) {
