@@ -1,4 +1,4 @@
-/* dd_vesa_types.h -- the records and mode numbers of the DirectDraw display layer (dd_vesa.h), for the units
+/* dd_vesa_types.h -- the records of the DirectDraw display layer (dd_vesa.h), for the units
    that use them without its functions (d3_interface.c reads d3d_UsedCard's D3DCARD). Needs <windows.h> and <d3d.h>;
    the TL's has no D3DCARD (no DirectX 6). */
 #ifndef DD_VESA_TYPES_H
@@ -6,25 +6,8 @@
 #include <windows.h> /* Win32 types */
 #include <d3d.h>     /* Direct3D / DirectDraw types */
 
-/* ddvesa_Mode_val: how the frame gets to the screen */
-#define DD_GDI 0 /* DIB section blitted with BitBlt */
-#define DD_WINDOW                                                              \
-  1 /* windowed DirectDraw, back buffer blitted to the front buffer */
-#define DD_WINDOWMEM                                                           \
-  2 /* same, drawing into dd_MemBuff which is copied to the back buffer */
-#define DD_FULLSCREEN 3 /* exclusive mode, page flipping */
-#define DD_FULLMEM 4    /* same with dd_MemBuff */
-
 typedef struct
-    DDDEVICE {   /* 0x214 bytes, one per DirectDraw driver, 8 at dd_Devices_ay7 */
-  GUID *guid;    /* NULL = primary display driver, else &guiddata */
-  GUID guiddata; /* 0x04 */
-  char desc[0x100]; /* 0x14 */
-  char name[0x100]; /* 0x114 */
-} DDDEVICE;
-
-typedef struct
-    D3DCARDINFO { /* 0x2c bytes, the device description condensed by d3d_GetDeviceInfo */
+    D3DCARDINFO { /* 0x2c bytes, the device description condensed (d3d_GetDeviceInfo 0x41c080) */
   unsigned char alphablend : 1; /* 0x00 bit 0, alpha gouraud or flat blending */
   unsigned char stipple
       : 1; /* bit 1, alpha stippling or a stipple raster (only asked without alphablend) */

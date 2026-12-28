@@ -1,4 +1,4 @@
-/* shp_bank.h -- what d2.h / unk_47ab30.h lack for 0x47c5e0..0x47d960 (in unk_47ab30.c and shp_asm.c since round 20; the shape part
+/* shp_bank.h -- what d2.h / unk_47ab30.h lack for 0x47c5e0..0x47d960 (in unk_47ab30.c since round 20; the shape part
    continued: adding a shape to a bank, drawing shapes of a bank, animated shapes, the shape drawing loops written
    in inline assembly). Names are ours. */
 #ifndef SHP_BANK_H

@@ -699,18 +699,12 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
     return files.items;
 }
 
-/// The units directly in src/ the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
-/// place), d3_shade (d3_light's in the TL), dd_color (d8_vesa's), surf and shp_asm (DirectDraw surface scaling and the
-/// 8-bit shape blitters: no code, data or caller in the TL).
-const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/surf.c", "src/shp_asm.c" };
-
 /// GildeGold_TL.exe: the game's units (every .c file directly in src/; a C file moved to Zig is simply deleted), a
-/// file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c), without tl_dropped.
+/// file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c).
 fn tlSources(b: *std.Build, game_sources: []const []const u8) []const []const u8 {
     const tl_own = listCSources(b, "src/tl");
     var files: std.ArrayList([]const u8) = .empty;
     for (game_sources) |f| {
-        if (contains(&tl_dropped, f)) continue;
         const name = std.fs.path.basename(f);
         const replaced = for (tl_own) |t| {
             if (std.mem.eql(u8, std.fs.path.basename(t), name)) break t;
