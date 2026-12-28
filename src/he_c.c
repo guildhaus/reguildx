@@ -7676,7 +7676,8 @@ void he_RunStormEvent(AIJOB *e) {
 /* 0x565500, the allocation handler of the healing event 0x6c (he_RunHealing): the character AIJOB.ownerCh is sent into
    its building (the message's from) and that room, the health left is 200, the clocks are now and the next run is
    400 minutes ahead. The port's: a shared errand (he_errand.h), its alloc in the events' region on every machine, the
-   room move in place */
+   room move in place. A gone character frees it: fixes the original's bug, which read him through a null pointer
+   (0x56553f) */
 
 void he_AllocHealing(AIJOB *ev) {
   AIJOB *x = ev;
@@ -7686,6 +7687,10 @@ void he_AllocHealing(AIJOB *ev) {
 
   f = 0;
   c = gm_FindChar(x->healCharId);
+  if (c == 0) {
+    he_FreeEvent(ev);
+    return;
+  }
   b = gm_FindBuildingById(ev->from);
   if (x->healRoom != -1)
     f = gm_FindObjectInst(x->healRoom);
