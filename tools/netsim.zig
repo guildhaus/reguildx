@@ -3,7 +3,7 @@
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
 //! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
-//! [--netstats K]
+//! [--netstats K] [--crash-test K=N] [--crash-stack K=N]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -86,6 +86,13 @@
 //! wrote one for the server's minute and showed its box; netsum-diff then compares the records' folders, and with
 //! --desync-state it must name spyPaid. Without them the run fails on any record or box (checkRecords). The cost of
 //! the hashes and the detail lines each game traced last is printed.
+//!
+//! The crash records (include/crash.h): a game that crashes writes one into crash\ of the run directory, a
+//! minidump and crash.txt; its box is not shown (MINIMIZED). The run names each record this run left
+//! (crashReport), and fails when a game that ended with a crash's code left none. --crash-test K=N makes player
+//! k's game read through a null pointer at its N-th game minute (CRASHTEST=), --crash-stack K=N overflow its stack
+//! there (CRASHSTACK=): both fail the run (checkEnds, exit code 4) and name the record, whose dump `zig build stacks`
+//! reads.
 //!
 //! --drop K=N ends player k's game at its N-th game minute without its leave (DROP=, include/netrec.h), as a crashed
 //! or unplugged machine; k above 0, the host's process holds the server. The others play on to --minutes: the run
@@ -205,6 +212,10 @@ const Options = struct {
     desync_test: [max_players]?u32 = @splat(null),
     /// --desync-state K=N: player k's DESYNCSTATE= (include/netsum.h)
     desync_state: [max_players]?u32 = @splat(null),
+    /// --crash-test K=N: player k's CRASHTEST= (include/crash.h)
+    crash_test: [max_players]?u32 = @splat(null),
+    /// --crash-stack K=N: player k's CRASHSTACK= (include/crash.h)
+    crash_stack: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
     drop: [max_players]?u32 = @splat(null),
     /// --netstats K: player k's NETSTATS (include/netstats.h)
@@ -350,6 +361,16 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
             o.desync_state[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--crash-test") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadCrashTest;
+            if (v.n == 0) return error.BadCrashTest;
+            o.crash_test[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--crash-stack") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadCrashTest;
+            if (v.n == 0) return error.BadCrashTest;
+            o.crash_stack[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--drop") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDrop;
@@ -560,6 +581,8 @@ fn startGame(
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (o.desync_state[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCSTATE={d}", .{n}));
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
+    if (o.crash_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHTEST={d}", .{n}));
+    if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (k == 0) {
         try argv.append(arena, "NOUPNP");
@@ -693,6 +716,7 @@ fn run(
     var dir = try Dir.cwd().openDir(io, run_dir, .{ .iterate = true });
     defer dir.close(io);
     try deleteOldLogs(io, dir, out);
+    const old_crashes = try crashRecords(io, arena, dir);
 
     var games: std.ArrayList(Game) = .empty;
     defer for (games.items) |*g| g.stop(io);
@@ -826,6 +850,7 @@ fn run(
     for (games.items) |*g| g.stop(io);
     try out.print("netsim: the logs' longest pause: {d} s\n", .{longest_pause_s});
     const end_code = try checkEnds(io, arena, dir, games.items, &o, timed_out, out);
+    const crash_code = try crashReport(io, arena, dir, run_dir, old_crashes, games.items, &o, out);
 
     const code = if (o.solo) blk: {
         try out.print("netsim: single player: one log, none to compare it with\n", .{});
@@ -857,7 +882,66 @@ fn run(
     }
     const net_checks = @max(drop_code, desync_code, record_code, leave_code);
     const checks = @max(net_checks, unframed_code, netstats_code, draw_code, region_code);
-    return @max(log_code, checks, script_code, end_code);
+    return @max(log_code, checks, script_code, end_code, crash_code);
+}
+
+/// the crash records' folders in crash\ of the run directory (include/crash.h)
+fn crashRecords(io: Io, arena: Allocator, dir: Dir) ![]const []const u8 {
+    var names: std.ArrayList([]const u8) = .empty;
+    var cd = dir.openDir(io, crash_dir, .{ .iterate = true }) catch return names.items;
+    defer cd.close(io);
+    var it = cd.iterate();
+    while (try it.next(io)) |e| if (e.kind == .directory) try names.append(arena, try arena.dupe(u8, e.name));
+    return names.items;
+}
+
+/// Names each crash record this run left (those not in old) with its dump's size, and its crash.txt's exception
+/// line. A record is a network game's player's by its name's _p<k>, a single player game's has none. ended_code
+/// when a game ended with a crash's code and left no record, or a record is there whose game did not crash; else 0.
+fn crashReport(
+    io: Io,
+    arena: Allocator,
+    dir: Dir,
+    run_dir: []const u8,
+    old: []const []const u8,
+    games: []const Game,
+    o: *const Options,
+    out: *Io.Writer,
+) !u8 {
+    var code: u8 = 0;
+    var found: [max_players]bool = @splat(false);
+    var records: usize = 0;
+    for (try crashRecords(io, arena, dir)) |name| {
+        const seen = for (old) |n| {
+            if (std.mem.eql(u8, n, name)) break true;
+        } else false;
+        if (seen) continue;
+        records += 1;
+        const k: usize = if (o.solo) 0 else if (std.mem.lastIndexOf(u8, name, "_p")) |at|
+            std.fmt.parseInt(usize, name[at + 2 ..], 10) catch max_players
+        else
+            max_players;
+        const crashed = k < games.len and games[k].exit_code != null and games[k].exit_code.? != 0;
+        if (k < max_players) found[k] = true;
+        const dump = try std.fmt.allocPrint(arena, "{s}/{s}/reguildx.dmp", .{ crash_dir, name });
+        const size = if (dir.statFile(io, dump, .{})) |st| st.size else |_| 0;
+        const text = try std.fmt.allocPrint(arena, "{s}/{s}/crash.txt", .{ crash_dir, name });
+        const txt = readOptional(io, arena, dir, text) orelse "";
+        const exc = if (std.mem.indexOf(u8, txt, "exception: ")) |at| lineAt(txt[at..]) else "no crash.txt";
+        try out.print("netsim: crash record {s}\\{s}\\{s}: reguildx.dmp {d} KB, {s}\n", .{
+            run_dir, crash_dir, name, size / 1024, exc,
+        });
+        if (!crashed) {
+            code = ended_code;
+            try out.print("netsim: crash record {s} without a crashed game\n", .{name});
+        }
+    }
+    for (games, 0..) |g, k| if (g.exit_code) |c| if (crashName(c) != null and !found[k]) {
+        code = ended_code;
+        try out.print("netsim: player {d} (pid {d}) crashed and left no crash record\n", .{ k, g.pid });
+    };
+    if (records == 0 and code == 0) try out.print("netsim: no crash record\n", .{});
+    return code;
 }
 
 /// the name of a crash's exit code (an NTSTATUS), null for another
@@ -870,6 +954,7 @@ fn crashName(code: u32) ?[]const u8 {
         0xC0000374 => "heap corruption",
         0xC0000409 => "fail fast (a stack buffer overrun or abort)",
         0x80000003 => "breakpoint",
+        0xE0000001 => "panic or abort (include/crash.h CRASH_PANIC)",
         else => null,
     };
 }
@@ -1265,6 +1350,8 @@ fn desyncForced(o: *const Options) bool {
 
 /// the games' desync records' folder in the run directory (include/desync.h)
 const records_dir = "desync";
+/// the crash records' folder in the run directory (include/crash.h)
+const crash_dir = "crash";
 /// a game's trace line when it opens its desync box (src/desync.c)
 const box_shown = "desync: box shown";
 /// a game's trace line of the time its hashes and detail lines took (src/netsum.c netsum_Cost)
@@ -1623,6 +1710,15 @@ test "parseOptions takes a player's desync test" {
     try std.testing.expectEqual(@as(?u32, null), o.desync_test[0]);
     try std.testing.expectEqual(@as(?u32, 200), o.desync_test[1]);
     try std.testing.expectError(error.BadDesyncTest, parseOptions(arena.allocator(), &.{ "--desync-test", "1" }));
+}
+
+test "parseOptions takes a player's crash tests" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--crash-test", "1=30", "--crash-stack", "0=5" });
+    try std.testing.expectEqual(@as(?u32, 30), o.crash_test[1]);
+    try std.testing.expectEqual(@as(?u32, 5), o.crash_stack[0]);
+    try std.testing.expectError(error.BadCrashTest, parseOptions(arena.allocator(), &.{ "--crash-test", "1=0" }));
 }
 
 test "parseOptions takes a player's drop, never the host's" {

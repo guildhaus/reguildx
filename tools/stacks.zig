@@ -53,6 +53,7 @@ pub fn dump(io: Io, arena: Allocator, dump_exe: []const u8, pid: u32, path: []co
 }
 
 // cdb's output between these lines is kept: before them it greets, after them it unloads
+const mark_exception = "@@exception";
 const mark_stacks = "@@stacks";
 const mark_locals = "@@locals";
 const mark_end = "@@end";
@@ -74,8 +75,10 @@ pub fn write(
         return false;
     };
     var cmds: std.ArrayList(u8) = .empty;
-    try cmds.print(arena, ".echo {s}; {s}; .echo {s}; ~0s", .{
-        mark_stacks, if (scope == .all) "~*kn" else "~0kn", mark_locals,
+    // a crash record's dump (include/crash.h) holds the exception: its record and the crashed thread's stack as the
+    // exception left it (the thread itself now waits in the handler); another dump has none, and .ecxr fails
+    try cmds.print(arena, ".echo {s}; .exr -1; .ecxr; kn 64; .echo {s}; {s}; .echo {s}; ~0s; .ecxr", .{
+        mark_exception, mark_stacks, if (scope == .all) "~*kn" else "~0kn", mark_locals,
     });
     for (0..searched_frames) |k| try cmds.print(arena, "; .frame 0x{x}; dv /t", .{k});
     // a noninvasive attach ends with a detach, which resumes the game
@@ -87,7 +90,15 @@ pub fn write(
         .dump => |path| try argv.appendSlice(arena, &.{ "-z", path }),
         .pid => |pid| try argv.appendSlice(arena, &.{ "-pv", "-p", try std.fmt.allocPrint(arena, "{d}", .{pid}) }),
     }
-    try argv.appendSlice(arena, &.{ "-y", sym_dir, "-lines", "-noshell", "-c", cmds.items });
+    // a dump's own folder first: a release's crash record goes with that release's reguildx.pdb (zig build dist)
+    const sym_path = switch (target) {
+        .dump => |path| if (std.fs.path.dirname(path)) |d|
+            try std.fmt.allocPrint(arena, "{s};{s}", .{ d, sym_dir })
+        else
+            sym_dir,
+        .pid => sym_dir,
+    };
+    try argv.appendSlice(arena, &.{ "-y", sym_path, "-lines", "-noshell", "-c", cmds.items });
 
     var child_env = try env.clone(arena);
     // only the game's symbols: a symbol server in these would make cdb fetch the system's over the network
@@ -108,10 +119,18 @@ pub fn write(
         try out.print("stacks: cdb failed ({any}):\n{s}{s}", .{ res.term, res.stdout, res.stderr });
         return false;
     };
+    const exception = crashed(between(text, mark_exception, mark_stacks) orelse "");
+    if (exception) |e| {
+        try out.writeAll("the exception and the crashed thread's stack:\n");
+        try out.writeAll(e);
+        try out.writeAll("every thread's stack now:\n");
+    }
     try out.writeAll(stacks);
     const frames = try gameFrames(arena, between(text, mark_locals, mark_end) orelse "", local_frames);
     if (frames.len > 0) {
-        try out.print("the locals of thread 0's top {d} frames in the game:\n", .{frames.len});
+        try out.print("the locals of {s}'s top {d} frames in the game:\n", .{
+            if (exception != null) "the crashed thread" else "thread 0", frames.len,
+        });
         for (frames) |f| try out.writeAll(f);
     }
     return true;
@@ -126,6 +145,14 @@ fn normalize(arena: Allocator, text: []const u8) ![]const u8 {
         n += 1;
     };
     return buf[0..n];
+}
+
+/// .exr's and .ecxr's output when the dump holds an exception: a frame line follows its context
+fn crashed(text: []const u8) ?[]const u8 {
+    if (std.mem.indexOf(u8, text, "ExceptionCode:") == null) return null;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| if (isFrameLine(line)) return text;
+    return null;
 }
 
 /// the lines after the line `from` and before the line `to` (cdb echoes them on their own lines)

@@ -6,5 +6,7 @@
 
 /* this game's hashes, computed at the first call */
 void ver_Get(unsigned long long *build, unsigned long long *data);
+/* the same if ver_Get computed them already (a network game's hello), else 0: reads no file (the crash record's) */
+int ver_Cached(unsigned long long *build, unsigned long long *data);
 
 #endif

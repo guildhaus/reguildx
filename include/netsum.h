@@ -59,6 +59,8 @@ int netsum_On(void);
 void netsum_Trace(const char *fmt, ...);
 /* the trace's last lines (64 KB, kept with or without NETTRACE) to the file at path; 0 when it cannot be written */
 int netsum_TraceTail(const char *path);
+/* the trace's last lines copied into buf, at most size bytes (no allocation: the crash handler's); their length */
+unsigned int netsum_TraceTailCopy(char *buf, unsigned int size);
 /* a message (a G17MSG) sent (dir "send"), received ("recv"), an own copy queued to run as its echo ("echo here",
    cm.h cm_EchoHereBegin) or that echo dropped ("drop"): its type, sender, slot, sequence and first bytes */
 void netsum_TraceMsg(const char *dir, const void *msg);

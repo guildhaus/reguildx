@@ -33,4 +33,5 @@ To use another install, run the bootstrap again with its path.
 .toolchain\zig\zig build netsum-diff -- desync\A_p0 desync\B_p1 :: two desync records compared
 .toolchain\zig\zig build dump -- 1234 [file]        :: a full minidump of the running game with pid 1234
 .toolchain\zig\zig build stacks -- reguildx-1234.dmp :: its threads' stacks and source lines by cdb (or a pid)
+.toolchain\zig\zig build netsim -- --crash-test 1=30 :: player 1 crashes at its 30th minute: a crash\ record
 ```

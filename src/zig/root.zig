@@ -7,6 +7,20 @@
 //! use (`extern fn`), or through `@cImport` of an include/ header.
 
 const builtin = @import("builtin");
+const std = @import("std");
+
+/// A panic ends in the game's crash record (include/crash.h crash_Panic): the default ends with exit code 3 and
+/// leaves none.
+pub const panic = if (builtin.is_test)
+    std.debug.FullPanic(std.debug.defaultPanic)
+else
+    std.debug.FullPanic(crashPanic);
+
+fn crashPanic(msg: []const u8, _: ?usize) noreturn {
+    crash_Panic(msg.ptr, @intCast(@min(msg.len, 0xffff)));
+    unreachable;
+}
+extern fn crash_Panic(msg: [*]const u8, len: c_uint) callconv(.c) noreturn;
 
 /// The compression (vfs.zig; tests/zio_test.zig tests it).
 pub const zio = @import("zio.zig");

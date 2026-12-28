@@ -79,6 +79,7 @@ extern GAPDATA full_data_602568[];
 #include "netrec.h" /* the port's record and replay */
 #include "netstats.h" /* the port's network overview */
 #include "pcmd.h"    /* the port's player commands as inputs */
+#include "crash.h" /* the port's crash record's test hooks */
 #include "testplay.h" /* the port's scripted test player */
 #include "simrng.h" /* the port's simulation generator */
 #define CM_KEEPER_FLAG                                                                               \
@@ -3907,6 +3908,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     cm_SendStateHash(netsum_Minute());
     netrec_DropMinute(); /* the port's DROP= test (netrec.h), off unless given */
     tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
+    crash_Minute(); /* the port's CRASHTEST= / CRASHSTACK= (crash.h) */
     /* the port's: the wind (shot.c) by the minute it now shows, here on every machine at the minute's message point;
        sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
     ai_UpdateWind();

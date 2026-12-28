@@ -127,8 +127,30 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   violation`, or `netsim: player 1 (pid …) quit on its own at … (game minute 61 of 120)` for a clean exit before
   `--minutes`, or `… reached only game minute M of N by the timeout`. A `--drop` game's exit 0 at its minute, a game
   closed without `--minutes` and the games netsim stops at the end pass (`netsim: every game played to its end`).
-  netreplay prints the replay's whole exit code too (`exit code 0xC0000005 (a crash)`). netsim writes no dump of a
-  crash; `zig build dump` takes one of a running game.
+  netreplay prints the replay's whole exit code too (`exit code 0xC0000005 (a crash)`).
+- **A crash record** (include/crash.h, src/crash.c): every game, a player's too, catches an unhandled exception in any
+  thread, a Zig panic (the three Zig objects' `panic`) and the C runtime's `abort()`, and writes
+  `crash\<date>_<time>[_p<player>]\` in its working directory (the reguildx folder; zig-out/run in netsim):
+  - `reguildx.dmp`, a minidump (dbghelp's MiniDumpWriteDump, loaded at the start): every thread's stack and the
+    memory its frames point to, and the exe's globals (the game's state) without the heap and without the DLLs' data,
+    about 17 MB (33 MB after a stack overflow); a full dump is some 650 MB;
+  - `crash.txt`: the exception, its address and module with the offset, a panic's message, the exe and its link
+    time, the build's and the game data's hashes (once the game has computed them), the game minute, single player or
+    the network game's player, then the trace's last 64 KB (include/netsum.h);
+  - in a network game `netsum-p<k>.log` and `.detail`, the netsum ring's last minutes as in a desync record.
+
+  The handler writes from a thread of its own (a stack overflow leaves the crashed thread a page) out of static
+  buffers, shows a German box with the folder (not with MINIMIZED, so never in netsim, nor with NOCRASHBOX) and ends
+  the process with the exception's code (a panic's and abort's 0xE0000001). The last 5 records are kept.
+  `CRASHTEST=<n>` reads through a null pointer at the game's n-th game minute, `CRASHSTACK=<n>` overflows the stack
+  there; netsim passes them as `--crash-test K=N` and `--crash-stack K=N`. Such a run fails with exit code 4 and
+  names the record (`netsim: crash record <run dir>\crash\2026-12-28_22-58-10_p1: reguildx.dmp 16646 KB, exception:
+  0xC0000005 access violation at 0x005AAC72, thread 33828`); a game that crashed without one, or a record without a
+  crashed game, fails it too, and a run without a crash prints `netsim: no crash record`. `zig build stacks --
+  <dump>` prints the exception, the crashed thread's stack as the exception left it with its source lines and its
+  frames' locals, then every thread. It takes the symbols from the dump's folder first, then zig-out/bin: a player's
+  record is read with the reguildx.pdb of its release, which `zig build dist` writes beside the zip (keep it with the
+  release); its crash.txt's link time tells the build.
 - **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
   run's game port is its own: the first free one from 7531 up (`--port N` names one); a host whose server finds the
   port taken meanwhile starts again on the next. Each checkout stages its own `zig-out/run`, so the logs and saves

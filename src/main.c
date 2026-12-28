@@ -171,6 +171,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "srv.h"      /* the port's server, linked in */
 #include "lnk.h"      /* the port's join by address: lnk_ParseAddress, lnk_Query */
 #include "assets.h"   /* the port's patched archives */
+#include "crash.h"    /* the port's crash record */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -391,6 +392,7 @@ int main_Init(void) {
     err_Dir[strlen(err_Dir) - 1] = 0;
   }
   err_Init(main_Exit, d3io_NoopCallback, main_Window, 0x10);
+  crash_Install();
   mem_Init(48000);
   tr_startup(0x80);
   sprintf(dir, "%sgamedata\\Screenshots", (char *)main_GfxPath);
@@ -5543,6 +5545,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
      copies tools/netsim.zig and tools/netreplay.zig start do not cover the user's windows */
   if (strstr(cmd, "MINIMIZED") != 0)
     main_Minimized = 1;
+  crash_Configure(cmd); /* the port's crash record (crash.h); its box is not shown with MINIMIZED */
   /* the port's SEED=<n>: the host's seed of the game (the missions' and the simulation's generator, simrng.zig)
      instead of the clock's, for reproducible runs */
   if (main_UnquotedArg(cmd, "SEED=", num, sizeof(num))) {

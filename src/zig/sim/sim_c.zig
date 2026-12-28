@@ -10,6 +10,19 @@ const arrive = @import("arrive.zig");
 const WatchBind = @import("cmd/watch_bind.zig");
 const PatrolStep = @import("cmd/patrol_step.zig");
 
+/// A panic ends in the game's crash record (include/crash.h crash_Panic): the default ends with exit code 3 and
+/// leaves none.
+pub const panic = if (@import("builtin").is_test)
+    std.debug.FullPanic(std.debug.defaultPanic)
+else
+    std.debug.FullPanic(crashPanic);
+
+fn crashPanic(msg: []const u8, _: ?usize) noreturn {
+    crash_Panic(msg.ptr, @intCast(@min(msg.len, 0xffff)));
+    unreachable;
+}
+extern fn crash_Panic(msg: [*]const u8, len: c_uint) callconv(.c) noreturn;
+
 export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());

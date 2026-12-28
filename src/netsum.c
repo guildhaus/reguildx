@@ -1220,6 +1220,19 @@ void netsum_Trace(const char *fmt, ...) {
   fflush(ns_TraceFile);
 }
 
+unsigned int netsum_TraceTailCopy(char *buf, unsigned int size) {
+  unsigned int from = ns_TailEnd > NS_TAIL ? ns_TailEnd - NS_TAIL : 0, n = 0;
+
+  if (from > 0)
+    while (from < ns_TailEnd && ns_Tail[from++ % NS_TAIL] != '\n')
+      ;
+  if (ns_TailEnd - from > size)
+    from = ns_TailEnd - size;
+  while (from < ns_TailEnd)
+    buf[n++] = ns_Tail[from++ % NS_TAIL];
+  return n;
+}
+
 int netsum_TraceTail(const char *path) {
   FILE *f = fopen(path, "wb");
   unsigned int from = ns_TailEnd > NS_TAIL ? ns_TailEnd - NS_TAIL : 0, i;

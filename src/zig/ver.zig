@@ -124,8 +124,19 @@ fn verGet(build: *u64, data: *u64) callconv(.c) void {
     data.* = v.data;
 }
 
+/// include/ver.h: the hashes if a call of ver_Get computed them, without reading a file
+fn verCached(build: *u64, data: *u64) callconv(.c) c_int {
+    const v = cached orelse return 0;
+    build.* = v.build;
+    data.* = v.data;
+    return 1;
+}
+
 comptime {
-    if (!builtin.is_test) @export(&verGet, .{ .name = "ver_Get" });
+    if (!builtin.is_test) {
+        @export(&verGet, .{ .name = "ver_Get" });
+        @export(&verCached, .{ .name = "ver_Cached" });
+    }
 }
 
 // ---- tests ------------------------------------------------------------------------------------------------------

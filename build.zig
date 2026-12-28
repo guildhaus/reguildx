@@ -310,6 +310,9 @@ pub fn build(b: *std.Build) void {
         .install_subdir = "dist",
     });
     dist.dependOn(&install_dist.step);
+    // the release's symbols, not in the zip: a player's crash record (include/crash.h) is read with them, beside its
+    // dump (`zig build stacks -- <dump>` looks in the dump's folder first)
+    dist.dependOn(&b.addInstallFile(game_exe.getEmittedPdb(), "dist/reguildx.pdb").step);
     dist.dependOn(&mathimports_run.step);
 
     // ---- upnp: the router checked with the host's port forwarding (src/zig/server/upnp_check.zig) -------------
