@@ -4169,7 +4169,9 @@ void he_RunKredit(AIJOB *e) {
     if (b != 0) {
       partner = gm_FindChar(l->loanPartner);
       owner = &ai_Chars[b->owner];
-      if (partner == 0) {
+      /* a dead partner whose body is kept (gm_KillSpieler mode 0) is found as well: the original told the owner
+         only of a removed one (0x55ca95), so the death of a kept one freed his loan unsaid */
+      if (partner == 0 || partner->kind == AICHAR_DEAD) {
         txt_Format(text2, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loanAmount);
         he_Notice(owner->netId, -1, text2, 0, 0x5ff, 0);
       }
