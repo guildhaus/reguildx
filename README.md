@@ -10,7 +10,7 @@ Windows only, with The Guild Gold German Edition installed. From the repository 
 tools\bootstrap.cmd "C:\Program Files\GOG Galaxy\Games\The Guild Gold"
 ```
 
-This installs the complete toolchain into `.toolchain`´and saves the game's path in `.toolchain/game-dir` (no admin rights,
+This installs the complete toolchain into `.toolchain` and saves the game's path in `.toolchain/game-dir` (no admin rights,
 nothing outside the repository; the install is only read).
 
 To use another install, run the bootstrap again with its path.
