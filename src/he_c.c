@@ -6207,7 +6207,10 @@ void he_RunRansomDemand(AIJOB *ev) {
 
   victim = gm_FindChar(x->ransomDemandVictim);
   master = gm_FindChar(x->ransomDemandMaster);
-  if (victim == 0 || master == 0) {
+  /* fixes the original's bug at 0x5614c0: it paid without checking that the victim was still held, so a human who
+     left a demand standing past a round's end got a second one and could pay twice. A demand ends once its victim
+     is no longer held; stage 3 still ends the kidnapping its payment released */
+  if (victim == 0 || master == 0 || (victim->heldRounds == 0 && ev->stage != 3)) {
     he_FreeEvent(ev);
     return;
   }
