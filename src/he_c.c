@@ -7776,9 +7776,15 @@ void he_RunInitBusiness(AIJOB *ev) {
     r = gm_FindChar(w->newWorkerChar);
     o = gm_FindBuildingById(w->newWorkerBld);
     if (r != 0 && o != 0) {
-      /* the port's: the master before the ownership, which now applies in place; the original read him after its
-         message (0x565a22), so a building without a master read past ai_Chars and paid the share there */
-      own = o->masterId != 0xffff ? &ai_Chars[o->masterId] : 0;
+      /* the port's: the master before the ownership, which now applies in place. Fixes the original's bug at
+         0x565a22: it read him after its message, so a building without a master read past ai_Chars and paid the
+         share there; such a building's share and news go to the record's character, the seller */
+      if (o->masterId != 0xffff)
+        own = &ai_Chars[o->masterId];
+      else
+        own = ev->chr != AI_NO_CHAR && ai_Chars[ev->chr].id != AI_NO_CHAR
+                  ? &ai_Chars[ev->chr]
+                  : 0;
       if (o->masterId != 0xffff)
         cm_SendOwnership(o->id, ai_Chars[o->masterId].netId, r->netId);
       else
