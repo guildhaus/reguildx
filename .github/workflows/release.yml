@@ -1,5 +1,7 @@
 # A pushed tag v* builds the release zip (zig build dist, README.md "Install a release") and attaches it to the
-# tag's GitHub release. No game install here: the zip holds only the exe, SDL3, files of ours and licences.
+# tag's GitHub release, with the exe's symbols beside it: reguildx-<tag>.pdb, which reads a player's crash record
+# (docs/testing.md, a crash record). No game install here: the zip holds only the exe, SDL3, files of ours and
+# licences.
 name: release
 
 on:
@@ -38,6 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: >-
-          gh release create "$TAG" "zig-out/dist/reguildx-$TAG.zip"
-          --verify-tag --title "reguildx $TAG" --notes-file res/dist/README.txt
+        run: |
+          cp zig-out/dist/reguildx.pdb "zig-out/dist/reguildx-$TAG.pdb"
+          gh release create "$TAG" "zig-out/dist/reguildx-$TAG.zip" "zig-out/dist/reguildx-$TAG.pdb" \
+            --verify-tag --title "reguildx $TAG" --notes-file res/dist/README.txt
