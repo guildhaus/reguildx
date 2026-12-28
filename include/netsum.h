@@ -50,7 +50,8 @@ int netsum_On(void);
    until the game clock runs (the first netsum_Minute), the steps (netsum_Trace) always. The host's server has a
    trace of its own (src/zig/server/shell.zig), nettrace-server-<process id>.log. */
 void netsum_Trace(const char *fmt, ...);
-/* a message (a G17MSG) sent (dir "send") or received ("recv"): its type, sender, slot, sequence and first bytes */
+/* a message (a G17MSG) sent (dir "send"), received ("recv"), an own copy queued to run as its echo ("echo here",
+   cm.h cm_EchoHereBegin) or that echo dropped ("drop"): its type, sender, slot, sequence and first bytes */
 void netsum_TraceMsg(const char *dir, const void *msg);
 
 #endif

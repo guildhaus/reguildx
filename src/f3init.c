@@ -2220,7 +2220,6 @@ void init_OpenTown(void) {
   int i, j, k;
   AIBLD *r, *q;
   int h, n, nch, m, ok;
-  int waited; /* the relations' first wait is done */
   AIBLD *geb;
   AICHAR *hc;
   AIBLD *b;
@@ -2554,7 +2553,6 @@ void init_OpenTown(void) {
   /* the port's: the population 0x6d, the bard 0x6b and the walk 0x7a are the town's records, made in place on every
      machine at the first minute (he.c he_MakeTownDay), where the original's host posted them here */
   he_PostChurchServices();
-  waited = 0;
   for (i = 0; i < 0x2ff; i++) {
     c = &ai_Chars[i];
     if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_CITIZEN ||
@@ -2569,16 +2567,8 @@ void init_OpenTown(void) {
           h = cm_SendRelations(ai_Chars[j].netId, c->netId,
                                util_Random(0x40) - 0x20, 0);
           m += 2;
-          /* the port's: of the original's waits for every tenth answer, a round trip each and some 300 in a town,
-             only the first: it also takes the messages sent before the loop, whose handlers make characters that
-             the loop then reaches (hmt_Begin's) and seed rand(), from which the deltas are drawn. The others take
-             only relations, which nothing here reads and whose handlers draw nothing; the start's sync wait
-             (init_StartNetworkGame) takes them */
-          if (!waited && m % 10 == 0) {
-            while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
-              sv_PumpNet();
-            waited = 1;
-          }
+          while (h != -1 && m % 10 == 0 && cm_GetSlotState(h) == CM_SLOT_PENDING)
+            sv_PumpNet();
         }
       }
     }
@@ -3035,6 +3025,9 @@ int init_SetupNewGame(int n) {
       sv_PumpNet();
     }
   }
+  /* the port's: the setup's own messages run here as their echoes would (cm.h cm_EchoHereBegin), so its waits below
+     for them take no round trip; each still runs at the wait the original's echo ran at, among the same draws */
+  cm_EchoHereBegin();
   init_StartNewGame(
       0); /* the original call pushes one argument (0x511422), which the callee does not read */
   if (main_StartHouseCheat != 0) {
@@ -3087,6 +3080,7 @@ int init_SetupNewGame(int n) {
     if (o != 0)
       cm_SendMoveGoodsUnchecked(o->objId, -1, ai_OwnPlayer, 480000);
   }
+  cm_EchoHereEnd();
   return 1;
 }
 /* 0x5115b0, d3_ForEachObject callback of init_StripTorches: collects o into the list when its name contains

@@ -678,8 +678,11 @@ pub const Session = struct {
 
     fn startGame(s: *Session) Allocator.Error!void {
         try s.traceConns("all loaded, sends the start flag");
+        // what came before the flag goes ahead of it, so that a game past the flag has run every other game's
+        // messages of before it, and the start's order (`startOrder`) holds back all after it
+        for (s.conns[0..conn_count]) |*c| c.start_queued = c.rxq.len;
+        try s.relay();
         for (s.conns[0..conn_count], 0..) |*c, i| {
-            c.start_queued = c.rxq.len;
             if (c.flags.used) {
                 var m = Msg.server(.netflags);
                 m.data[0] = frame.net.started;
@@ -1265,16 +1268,17 @@ pub const Session = struct {
         }
     }
 
-    /// UNPACED, the start's order: batch 0 (the start, before the town is loaded) has no turns, and its messages
-    /// came as the network's timing had them, so that the ids its creations take differed from run to run. What
-    /// came before the start flag (each game's character) goes first, by slot. After it each connection's batch 0
-    /// goes in parts ended by its SYNCs, and its part j waits until every connection before it by slot has sent its
-    /// j-th SYNC or its first TURN_DONE: the parts of a barrier go by slot. A game's waits for its own message
-    /// there wait for no other game's part, and a game sends nothing at a barrier. Paced games keep the network's
-    /// order, which costs a joiner no wait.
+    /// The start's order: batch 0 (the start, before the town is loaded) has no turns, and its messages came as the
+    /// network's timing had them, so that the ids its creations take differed from run to run. What came before the
+    /// start flag (each game's character) goes ahead of the flag, by slot (`startGame`). After it each connection's
+    /// batch 0 goes in parts ended by its SYNCs, and its part j waits until every connection before it by slot has
+    /// sent its j-th SYNC or its first TURN_DONE: the parts of a barrier go by slot. A game's waits for its own
+    /// message there wait for no other game's part, and a game sends nothing at a barrier. So no other game's message
+    /// comes between the host's first part, its new game's setup, whose own messages its game runs without their
+    /// echoes (cm.h cm_EchoHereBegin).
     fn startOrder(s: *const Session, slot: usize) bool {
         const c = &s.conns[slot];
-        if (s.paced or (if (c.group_depth > 0) c.group_batch else c.turns_done) != 0) return false;
+        if ((if (c.group_depth > 0) c.group_batch else c.turns_done) != 0) return false;
         for (s.conns[0..slot]) |e| {
             if (e.flags.live() and e.turns_done == 0 and e.start_syncs <= c.start_syncs) return true;
         }
@@ -2456,7 +2460,7 @@ test "a game the header says is kept is not sent on, nor waited for" {
     for (0..2) |i| try testing.expectEqual(frame.net.started, (try t.next(@intCast(i), .netflags)).data[0]);
 }
 
-test "loading: the start flag once every connection sent a message, which is relayed in the game" {
+test "loading: the start flag once every connection sent a message, which goes ahead of the flag" {
     var t = try Test.init(2);
     defer t.deinit();
     try t.started(2);
@@ -2472,10 +2476,9 @@ test "loading: the start flag once every connection sent a message, which is rel
     try t.step();
     try t.step();
     try testing.expectEqual(Phase.game, t.s.phase);
+    _ = try t.next(0, .chat);
+    _ = try t.next(0, .chat);
     _ = try t.next(0, .netflags);
-    try t.step();
-    _ = try t.next(0, .chat);
-    _ = try t.next(0, .chat);
 }
 
 test "LOCKSTEP (UNPACED): a turn once every connection's TURN_DONE is in, at the step's end; none is relayed" {
@@ -3070,11 +3073,14 @@ test "the turn order: a message after its sender's TURN_DONE goes with the turn 
     _ = try t.nextTurn(1);
 }
 
-test "the turn order: before a game's first TURN_DONE (the loading) paced messages go on as they come" {
+test "the turn order: paced too, the loading's part of a game waits for the SYNC of the games before it" {
     var t = try Test.init(2);
     defer t.deinit();
     try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
     try t.send(1, seqMsg(.chat, 10));
+    try t.step();
+    try t.nothing(0);
+    try t.send(0, sysMsg(.sync, 0));
     try t.step();
     try expectSeq(&t, 0, .chat, 10);
 }

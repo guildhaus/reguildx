@@ -30,6 +30,18 @@ once. The host uploads its game (ls.c), paced only by its link:
   server takes the version, the flags and the clock; every machine loads its own save (docs/saves.md).
 
 The start flag follows, a new game's once every game has sent a message after the city, a loaded game's at once.
+What the games sent before it goes ahead of it.
+
+**The new game's setup** (f3init.c `init_SetupNewGame`) is the host's alone: it makes the town's characters,
+buildings, offices and relations by messages, and reads back what their handlers made (a created character, an
+office's holder), so it waits for its own messages many times, and some of their handlers seed rand(), from which it
+draws. Every echo would cost a round trip, so its own messages run on the host from a copy, put into its receive list
+as it sends them (cm.c `cm_EchoHereBegin`): each runs at the host's next receive, where its echo would have run, and
+the server's echo of it is dropped on arrival. The other games run the messages from the stream as ever. This holds
+because no other message can come between: the setup first waits for the answers to the host's earlier messages,
+and the start's order keeps every other game's messages after the start flag behind the host's first SYNC, which
+follows the setup. A single player game's setup does the same on its in-process session. The trace names the copies
+`echo here` and the dropped echoes `drop`.
 
 ## The transport
 
@@ -98,9 +110,10 @@ come as fast as the games acknowledge them.
 connection has sent its (k+1)-th TURN_DONE and turn k + L has gone, then releases the batches by slot right before
 turn k + L + 1. A group keeps the batch of its outermost GROUP_BEGIN. The server reads SYNC, END_ROUND, SPEED and
 single player's TIME and CLOCK at the release, not on arrival. Not held: TURN_DONE, the messages the server consumes
-(STATE_HASH, SOLO_CLOCK) and batch 0 (the loading). Unpaced, batch 0 goes in a fixed order too (session.zig
-`startOrder`): what came before the start flag first, by slot, then each game's parts between its SYNCs, a barrier's
-parts by slot, so that the ids the start's creations take do not follow the network's timing.
+(STATE_HASH, SOLO_CLOCK) and batch 0 (the loading). Batch 0 goes in a fixed order too (session.zig `startOrder`):
+what came before the start flag first, by slot, ahead of the flag, then each game's parts between its SYNCs, a
+barrier's parts by slot, so that the ids the start's creations take do not follow the network's timing, and the
+host's setup has the stream to itself (the start).
 
 **Barriers.** A turn waits only while a SYNC barrier is complete (it is released at the next step), never while a
 sync is still missing: the missing one may be a game's answer to a message that only a turn runs. The answers go to

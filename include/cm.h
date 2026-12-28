@@ -261,6 +261,13 @@ int cm_AwaitGroup(unsigned mask);
 /* until the answer to the last message this machine queued is in, and with it the answers to all before it (the
    server sends a machine's messages back in their order); its state */
 int cm_AwaitSent(unsigned mask);
+/* The port's: between these, each message this machine sends that the server sends back runs here from a copy, as its
+   echo would, at the next receive, and the server's echo is dropped (docs/network.md, the start): the host's new-game
+   setup, which then waits no round trip for its own messages. It holds only while no other game's message can come
+   in between: Begin waits for the answers to the messages before it, and the server holds the other games' messages
+   of the start until the host's first SYNC (session.zig `startOrder`). */
+void cm_EchoHereBegin(void);
+void cm_EchoHereEnd(void);
 /* the original's pump between bursts of sends in the day end's steps (sv_PumpNet), which kept the send queue short;
    inside the turns it only sends: the answers wait for the next turn anyway, and a poll there takes no ticks */
 void cm_PumpSends(void);

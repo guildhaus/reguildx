@@ -100,6 +100,10 @@ typedef struct
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
 } CMGRENADE;
+/* the port's echoes run here (cm_EchoHereBegin): a slot whose echo ran from a copy, so that the server's is dropped */
+static unsigned char cm_EchoedHere[CM_SEND_SLOTS];
+static int cm_EchoHereOn;
+
 /* 0x4c3480, init of the message layer: chains the 0x2000 receive records into the free list, empties the queues,
    sets the 0x8000 send states to idle, points the net receive at cm_RecvMsg and says hello to the server
    (cm_SendHello / cm_WaitHello; the net is closed when no answer comes) */
@@ -129,6 +133,7 @@ void ai_InitStates(void) {
     cm_TxStates_tbl[i].idx = -1;
     cm_TxStates_tbl[i].state = CM_SLOT_DONE;
   }
+  memset(cm_EchoedHere, 0, sizeof(cm_EchoedHere));
   net_Conn_rec.rx = (NETPKT *)&cm_RecvMsg;
   cm_SendHello();
   if (cm_WaitHello() != 0)
@@ -161,6 +166,7 @@ void ai_ResetMessages(void) {
     cm_TxStates_tbl[i].idx = -1;
     cm_TxStates_tbl[i].state = CM_SLOT_DONE;
   }
+  memset(cm_EchoedHere, 0, sizeof(cm_EchoedHere));
 }
 /* 0x4c3600, sends message 3 (0xa03ef57c, 0). The port's: with this game's build and game data (ver.h) */
 
@@ -262,6 +268,7 @@ int cm_QueueSplit(void) {
     last = m;
     cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
     cm_TxStates_tbl[i].idx = i;
+    cm_EchoedHere[i] = 0;
     if (cm_SendFifo_ptr != 0) {
       for (p = cm_SendFifo_ptr; p->next != 0; p = p->next)
         ;
@@ -582,6 +589,31 @@ int cm_SendFromHome(const struct AICHAR *c, AIMSG *msg) {
   return r;
 }
 
+/* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
+   zero after them, by the sender's player index */
+static void cm_EchoHere(const G17MSG *m) {
+  G17MSG e;
+
+  while (1) {
+    memset(&e, 0, sizeof(e));
+    memcpy(&e, m, m->size);
+    e.sender = (unsigned char)ai_NetPlayer;
+    cm_EchoedHere[m->idx & (CM_SEND_SLOTS - 1)] = 1;
+    netsum_TraceMsg("echo here", &e);
+    if (cm_EnqueueReceived(&e) != 0 || m->next7 == 0)
+      return;
+    m = &cm_SendRing[m->next7 & (CM_SEND_SLOTS - 1)];
+  }
+}
+
+void cm_EchoHereBegin(void) {
+  cm_AwaitSent(0);
+  /* without a connection the sends go straight into the receive list (cm_FlushSendQueue) */
+  cm_EchoHereOn = net_Conn_rec.s != INVALID_SOCKET;
+}
+
+void cm_EchoHereEnd(void) { cm_EchoHereOn = 0; }
+
 /* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use. The
    port's: inside a shared region applied in place (cm_SendShared); on a machine that is not the sends' home
    (cm_HomeBegin) left to the home machine, its slot done at once */
@@ -624,6 +656,7 @@ int cm_QueueSend(G17MSG *src) {
     cm_LastSent = (int)i;
   cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
   cm_TxStates_tbl[i].idx = i;
+  cm_EchoedHere[i] = 0;
   p = cm_SendFifo_ptr;
   if (p != 0) {
     while (p->next != 0)
@@ -637,6 +670,9 @@ int cm_QueueSend(G17MSG *src) {
   m->next = 0;
   if (cm_SplitLenMsg != 0)
     m->next7 = cm_QueueSplit();
+  /* a message the server sends back (cm_LastSent's), but a SYNC: it is answered at its barrier's release */
+  if (cm_EchoHereOn && (int)i == cm_LastSent && !(src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC))
+    cm_EchoHere(m);
   return i;
 }
 /* 0x4c3ae0, the state of slot h, -1: no slot */
@@ -967,10 +1003,14 @@ int(cm_ReceiveMessages)(void) {
       }
     }
     do {
+      int here = cm_RecvMsg.idx != CM_UNSEQUENCED && cm_EchoedHere[cm_RecvMsg.idx & (CM_SEND_SLOTS - 1)];
+
       cm_RecvCount++;
-      netsum_TraceMsg("recv", &cm_RecvMsg); /* the port's network trace (netsum.h) */
-      netrec_Received(&cm_RecvMsg);         /* the port's record (netrec.h) */
-      if (cm_EnqueueReceived(&cm_RecvMsg) != 0)
+      netsum_TraceMsg(here ? "drop" : "recv", &cm_RecvMsg); /* the port's network trace (netsum.h) */
+      netrec_Received(&cm_RecvMsg);                         /* the port's record (netrec.h) */
+      if (here)
+        cm_EchoedHere[cm_RecvMsg.idx & (CM_SEND_SLOTS - 1)] = 0;
+      else if (cm_EnqueueReceived(&cm_RecvMsg) != 0)
         return 1;
       net_Conn_rec.rx = (NETPKT *)&cm_RecvMsg;
       net_Recv();
