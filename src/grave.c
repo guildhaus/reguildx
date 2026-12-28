@@ -1054,19 +1054,34 @@ int gv_AdjustEntry(GVORDER *m) {
 }
 /* 0x4f0d70, the message 0x4c60b0 type 6 (graveyard id -1, object id +1 of o, value x at +0x13); -1 when o is 0 */
 
+static void gv_NewDeadOrder(GVORDER *m, AIBLD *bld, int x) {
+  m->size = 0;
+  m->entry = 0;
+  m->years = 0;
+  m->type = 6;
+  m->chr = -1;
+  m->bld = bld->id;
+  m->price = x;
+}
+
 int gv_OrderNewDead(AIBLD *bld, int x) {
   GVORDER m;
 
   if (bld == 0)
     return -1;
-  m.size = 0;
-  m.entry = 0;
-  m.years = 0;
-  m.type = 6;
-  m.chr = -1;
-  m.bld = bld->id;
-  m.price = x;
+  gv_NewDeadOrder(&m, bld, x);
   return cm_SendGraveOrder(&m);
+}
+/* the port's: gv_OrderNewDead's change applied in place, as gv_AdjustEntryHere; gv_AddNewDead's result, -1 as
+   gv_OrderNewDead's */
+
+int gv_NewDeadHere(AIBLD *bld, int x) {
+  GVORDER m;
+
+  if (bld == 0)
+    return -1;
+  gv_NewDeadOrder(&m, bld, x);
+  return gv_AddNewDead(&m);
 }
 /* 0x4f0dd0, graveyard order type 6 (p: +8 the object id, +0x13 the number): makes that many new dead (0x4ef9c0); 0 when some were made, else -4 */
 
@@ -1578,7 +1593,9 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
    for the owner, offered to a player (message 0x92, AIMSG.lease), paid by a character with enough money (0.44 of
    gm_CharCurrency above gv_LeasePrice), else the entry is freed. At the end the graveyard gets 1 .. 2 new dead while
    fewer than 4 graves are in use (gv_OrderNewDead), and a player owner is told the paid leases (ai_TellGravesPaid)
-   and the angered holders (ai_TellGraveNeglect) */
+   and the angered holders (ai_TellGraveNeglect).
+   The port's: it runs in the round's region on every machine (main.c main_SettleRound), so its orders apply in place
+   (the ...Here functions) and it has no answer to wait for */
 
 void gv_GraveyardTurn(AIBLD *bld) {
   AICHAR *pl;
@@ -1586,25 +1603,18 @@ void gv_GraveyardTurn(AIBLD *bld) {
   GVENTRY *e;
   GVGRAVE *g;
   GVYARD *yard;
-  int h, rounds, nrel, paid, sum;
+  int nrel, paid, sum;
   int k, t, size, price, share;
   float f;
 
   pl = 0;
-  rounds = 0;
   nrel = 0;
   paid = 0;
   sum = 0;
-  h = -1;
   if (bld->owner != 0xffff && bld->owner != ai_PlayerChar->id)
     pl = &ai_Chars[bld->owner];
   e = gv_FindEntry(0, bld, 0, gv_EntryIsUsed, 0xff);
   while (e != 0) {
-    if (rounds >= 0x40 && h != -1) {
-      cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
-      rounds = 0;
-      h = -1;
-    }
     c = gm_FindChar(e->id);
     if (c == 0) {
       size = e->size;
@@ -1615,12 +1625,11 @@ void gv_GraveyardTurn(AIBLD *bld) {
           t = (int)(f * (gv_GraveWear[e->size] * ((float)e->b0c / 255.0f)));
           if (t <= 0 || ((gv_EntryIndex(bld->yard, e) ^ ai_Time_rec.year) & 1) != 0)
             goto next;
-          h = gv_OrderAdjustEntry(bld, e->size, gv_EntryIndex(bld->yard, e),
-                                  -t);
-          goto counted;
+          gv_AdjustEntryHere(bld, e->size, gv_EntryIndex(bld->yard, e), -t);
+          goto next;
         }
       }
-      h = gv_OrderSetGraveHolder(0, bld, size, gv_EntryIndex(bld->yard, e));
+      gv_SetGraveHolderHere(0, bld, size, gv_EntryIndex(bld->yard, e));
     } else {
       AIMSG m;
 
@@ -1629,23 +1638,20 @@ void gv_GraveyardTurn(AIBLD *bld) {
       t = (int)(f * (gv_GraveWear[size] * ((float)e->b0c / 255.0f)));
       if (t > 0 &&
           ((gv_EntryIndex((yard = bld->yard), e) ^ ai_Time_rec.year) & 1) == 0) {
-        h = gv_OrderAdjustEntry(bld, size, gv_EntryIndex(yard, e), -t);
-        rounds++;
+        gv_AdjustEntryHere(bld, size, gv_EntryIndex(yard, e), -t);
       }
       if (pl == 0)
         goto next;
       if (c != pl && ai_Time_rec.year % 4 == (c->netId & 3) &&
           (float)e->b0c / 255.0f < 0.66f) {
-        h = cm_SendRelations(pl->netId, c->netId, -5 - util_Random(0x10), 1);
-        rounds++;
+        cm_SendRelations(pl->netId, c->netId, -5 - util_Random(0x10), 1);
         nrel++;
       }
       if (e->until != ai_Time_rec.year)
         goto next;
-      h = price = gv_LeasePrice(c, e->b0c, e->size, 0, &share);
+      price = gv_LeasePrice(c, e->b0c, e->size, 0, &share);
       if (c == pl) {
-        h = gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(bld->yard, e),
-                                10, 0);
+        gv_ExtendGraveHere(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, 0);
       } else if (AICHAR_IS_HUMAN(c->kind)) {
         memset(&m, 0, sizeof(m));
         m.to = c->netId;
@@ -1658,26 +1664,21 @@ void gv_GraveyardTurn(AIBLD *bld) {
         m.lease.entry = (unsigned char)gv_EntryIndex(bld->yard, e);
         m.lease.price = price;
         m.lease.years = 10;
-        h = cm_SendLongMessage(&m);
+        cm_SendLongMessage(&m);
       } else if ((int)(gm_CharCurrency(c, ai_OwnPlayer) * 0.44f) > price) {
-        h = gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(bld->yard, e),
-                                10, price);
-        rounds++;
+        gv_ExtendGraveHere(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, price);
         paid++;
         sum += share;
         goto next;
       } else {
-        h = gv_OrderSetGraveHolder(0, bld, e->size,
-                                   gv_EntryIndex(bld->yard, e));
+        gv_SetGraveHolderHere(0, bld, e->size, gv_EntryIndex(bld->yard, e));
       }
     }
-  counted:
-    rounds++;
   next:
     e = gv_FindEntry(0, bld, e, gv_EntryIsUsed, 0xff);
   }
   if (gv_GravesInUse(bld) < 4)
-    gv_OrderNewDead(bld, util_Random(2) + 1);
+    gv_NewDeadHere(bld, util_Random(2) + 1);
   if (pl != 0 && AICHAR_IS_HUMAN(pl->kind)) {
     if (paid > 0)
       ai_TellGravesPaid(pl, (int)bld, paid, sum);

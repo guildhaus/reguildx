@@ -1703,7 +1703,7 @@ void ai_GypsyDeliveryText(AICHAR *from, int n, AICHAR **to,
 }
 /* 0x5a9690, tells a player character that relatives were angered by neglected graves (69 B): for a kind 6 / 7
    character the text 0x4154 with the building, shown to its netId (event 0x5fc); gv_GraveyardTurn sends it when
-   the turn lowered the relations */
+   the turn lowered the relations. The port's: he_Notice, as the turn runs in the round's region on every machine */
 
 void ai_TellGraveNeglect(AICHAR *plRec, int bld) {
   AICHAR *pl;
@@ -1711,7 +1711,7 @@ void ai_TellGraveNeglect(AICHAR *plRec, int bld) {
   pl = plRec;
   if (AICHAR_IS_HUMAN(pl->kind)) {
     txt_Format(ai_NewsText, TXT_NEV_GRAB_ZUSTAND, bld);
-    he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
+    he_Notice(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
   }
 }
 /* 0x5a96e0, the news of a grave sale to the graveyard's owner (159 B): for an owner of the kinds 6 / 7, the text
@@ -1740,7 +1740,7 @@ void ai_NotifySale(AICHAR *owner, AICHAR *buyer, int bld, int size, int price,
 /* 0x5a9780, tells a player character that its graves were leased (94 B): for a kind 6 / 7 character the text
    0x4151 with the building, the number of paid leases, the singular / plural text (0x4152 for exactly one paid
    lease, 0x4153 otherwise) and the owner's total share, shown to its netId (event 0x5fc); its only caller is
-   gv_GraveyardTurn, when it paid leases (paid > 0) */
+   gv_GraveyardTurn, when it paid leases (paid > 0). The port's: he_Notice, as ai_TellGraveNeglect's */
 
 void ai_TellGravesPaid(AICHAR *plRec, int bld, int paid, int sum) {
   AICHAR *pl;
@@ -1749,7 +1749,7 @@ void ai_TellGravesPaid(AICHAR *plRec, int bld, int paid, int sum) {
   if (AICHAR_IS_HUMAN(pl->kind)) {
     txt_Format(ai_NewsText, TXT_NEV_GRAB_RENT_LONGER_COMMON, bld, paid,
                (paid != 1) + (TXT_NEV_GRAB_RENT_LONGER_COMMON + 1), sum);
-    he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
+    he_Notice(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
   }
 }
 /* 0x5a97e0, the news of a grave lease extended, to the graveyard's owner (159 B, he_AnswerGraveLease): as

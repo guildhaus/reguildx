@@ -3299,10 +3299,10 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
-/* the port's (docs/simulation.md, the day's turn): the day master's first step, the crimes' retirement, his third,
-   the characters' day (the deaths, the births and their baptisms, the population), and his steps 4 to 6 but the
-   office check, in place on every machine in the round's region at the first of the day's barriers
-   (main_AwaitDayTurn), after the master's second step has arrived. The town offices are recalculated between the
+/* the port's (docs/simulation.md, the day's turn): the day master's first step, the crimes' retirement, his second,
+   the round's settle of every character (main_SettleRound), his third, the characters' day (the deaths, the births
+   and their baptisms, the population), and his steps 4 to 6 but the office check, in place on every machine in the
+   round's region at the first of the day's barriers (main_AwaitDayTurn). The town offices are recalculated between the
    incomes and the upkeep outside the region: the town building they may build goes from the day's master alone
    (amt.c amt_FillTownOffice) */
 static void main_DayIncomesTurn(void) {
@@ -3311,15 +3311,14 @@ static void main_DayIncomesTurn(void) {
 
   region = ai_SharedBegin(AI_PART_ROUND);
   gv_SendCrimes();
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0)
+      main_SettleRound((unsigned short)i);
+  }
   gm_DailyCharacters();
   gm_UpdateWorthMood();
   gm_EndDayIncomes(3);
   ai_SharedEnd(region);
-  /* main_SettleRound clears these on the day's master alone, in place */
-  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
-    ai_lpBuildings[i].roundInterest = 0;
-    ai_lpBuildings[i].round51 = 0;
-  }
   amt_RecalcTownOffices();
   region = ai_SharedBegin(AI_PART_ROUND);
   gm_CharacterUpkeep();
@@ -4149,17 +4148,17 @@ void main_UpdateFigures(void) {
    kind 0 / 0xd go to the player (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingState -2 .. -4 with 69 percent). Then every building of pl
    pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / workRate, lets the
    unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
-   sv_PumpNet and Sleep(20) every 0x20 messages */
+   sv_PumpNet and Sleep(20) every 0x20 messages.
+   The port's: it runs for every character in the round's region on every machine (main_DayIncomesTurn), so its
+   sends apply in place and its draws come from the region's stream, without the pauses */
 void main_SettleRound(unsigned short pl) {
   int sum[0x15]; /* gm_BuildingBalance's summary (0x15 ints) */
-  int cnt;
   int n;
   AIBLD *c;
   AIBLD *p;
   AIOBJ *o;
   AICHAR *ps;
 
-  cnt = 0;
   c = ai_lpBuildings;
   {
     for (n = 0; n < 0x100; n++, c++) {
@@ -4173,13 +4172,11 @@ void main_SettleRound(unsigned short pl) {
         if ((c->flags5a & 0x800) || (c->flags5a & 0x1000) ||
             (c->flags5a & 0x2000)) {
           cm_SendSetField(c->id, 0x5a, 2, 0, 0x3800);
-          cnt++;
         }
         kind = bt->kind;
         if (kind == 4 || kind == 0x10 || kind == 0x13) {
           o = gm_Query(c->objList, 1, 0, 0xca);
           while (o != 0) {
-            cnt++;
             if (o->report.know <= 5)
               cm_SendMoveObject(c->id, -1, o->objId);
             else {
@@ -4208,10 +4205,8 @@ void main_SettleRound(unsigned short pl) {
             cm_AddFieldValue(4, 1, (char *)&c->plants + i * 12 - cm_FieldObject,
                              &zero);
           cm_SendFieldValues();
-          cnt++;
           if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
               gm_GetGoodsValue(&ai_Chars[pl]) < 160000) {
-            cnt++;
             cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_OwnPlayer,
                              (unsigned char)bt->level * 16000);
           }
@@ -4220,7 +4215,6 @@ void main_SettleRound(unsigned short pl) {
             AICHAR *m = gm_FindCharacterByMaster(c);
 
             if (m == 0) {
-              cnt++;
               cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BTypesPtr[c->type].jobs[0]);
             } else if ((m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
               AIWORKSET ws;
@@ -4255,7 +4249,6 @@ void main_SettleRound(unsigned short pl) {
         if (ai_Chars[pl].kind == AICHAR_SPAWNED || ai_Chars[pl].kind == AICHAR_WORKER ||
             ai_Chars[pl].netId == -1) {
           cm_SendOwnership(c->id, MAIN_ME->netId, MAIN_ME->netId);
-          cnt++;
           kind = bt->kind;
           if (kind != 0xd && kind != 0xc && kind != 0xb) {
             AIMSG
@@ -4269,7 +4262,6 @@ void main_SettleRound(unsigned short pl) {
             msg2.arg[0] = c->id;
             msg2.arg[1] = gm_EquipmentValue(c, c->level);
             cm_SendLongMessage(&msg2);
-            cnt++;
             for (i = 0; i < 0x300; i++) {
               if (ai_Chars[i].bld == c) {
                 memset(&msg2, 0, sizeof(msg2));
@@ -4280,7 +4272,6 @@ void main_SettleRound(unsigned short pl) {
                 msg2.time = ai_Time_rec;
                 msg2.arg[0] = ai_Chars[i].netId;
                 cm_SendLongMessage(&msg2);
-                cnt++;
               }
             }
           }
@@ -4292,7 +4283,6 @@ void main_SettleRound(unsigned short pl) {
             int d = util_Random(3) + 2;
 
             gm_ChangeBuildingState(c, -d);
-            cnt++;
           }
         }
       }
@@ -4314,7 +4304,6 @@ void main_SettleRound(unsigned short pl) {
         if (r != 0) {
           cm_SendMoveGoodsUnchecked(r->netId, ps->netId, ai_OwnPlayer,
                                     ahm_ObjectValue(p));
-          cnt++;
         }
       } else {
         int workers
@@ -4339,13 +4328,11 @@ void main_SettleRound(unsigned short pl) {
                   if (q->bld2 != 0) {
                     o = gm_HomeObject(q->bld2);
                     if (o != 0 && o->objId != -1) {
-                      cnt++;
                       gm_PlaceOnStage(q->netId, q->bld2->id, o->objId, 0, 0);
                     }
                   } else {
                     o = gm_BuildingMainObject(p);
                     if (o != 0 && o->objId != -1) {
-                      cnt++;
                       gm_PlaceOnStage(q->netId, p->id, o->objId, 0, 0);
                     }
                   }
@@ -4355,7 +4342,6 @@ void main_SettleRound(unsigned short pl) {
                   cm_SendMoveGoodsUnchecked(
                       ai_Chars[workers[1 + pass * 12 + j]].netId,
                       ai_Chars[pl].netId, ai_OwnPlayer, wage);
-                cnt++;
                 if (p->wageRate < 100 && gm_Opinion(pl, q->id) > -0x78) {
                   m = (100 - p->wageRate) / 3;
                   if (m < 1)
@@ -4379,13 +4365,11 @@ void main_SettleRound(unsigned short pl) {
                   rel -= (signed char)m;
                 }
                 if (rel != 0) {
-                  cnt++;
                   cm_SendRelations(ai_Chars[pl].netId, q->netId, rel, 0);
                 }
                 cm_BeginFieldBlock(q, q->netId);
                 cm_AddFieldDelta(4, 1, 0x19c, &wage);
                 cm_SendFieldDeltas();
-                cnt++;
                 m = gm_Opinion(pl, q->id) + rel;
                 if (m < -0x1a) {
                   if (-(int)(util_Random(0x4a)) < m) {
@@ -4414,7 +4398,6 @@ void main_SettleRound(unsigned short pl) {
                       gm_AddTime(&msg1.time, util_Random(6) + 4, 0, 0);
                       cm_SendLongMessage(&msg1);
                     }
-                    cnt++;
                   }
                   if (q->title == 2 || q->title == 1 || q->title == 0x13 ||
                       q->title == 0x14 || q->title == 0x10 || q->title == 0xf) {
@@ -4430,7 +4413,6 @@ void main_SettleRound(unsigned short pl) {
                       cm_AddFieldDelta(1, 1, (char *)&q->skills[3] - cm_FieldObject,
                                        &lower);
                     cm_SendFieldDeltas();
-                    cnt++;
                   }
                 }
               }
@@ -4450,18 +4432,12 @@ void main_SettleRound(unsigned short pl) {
               cm_BeginFieldBlock(q, q->netId);
               cm_AddFieldDelta(4, 1, 0x19c, &wage2);
               cm_SendFieldDeltas();
-              cnt += 2;
             }
           }
         }
       }
     }
     p = gm_BuildNext();
-  }
-  if (cnt > 0x20) {
-    cm_PumpSends();
-    Sleep(0x14);
-    cnt = 0;
   }
   p = gm_BuildQuery(1, 4, pl);
   while (p != 0) {
@@ -4470,21 +4446,14 @@ void main_SettleRound(unsigned short pl) {
 
       if (sum[0xc] != 0 && (o = gm_Query(p->objList, 2, 6, 0, 0xe8)) != 0 &&
           (v = gm_SumListAmounts(o->list, ai_OwnPlayer)) > 0) {
-        cnt++;
         cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_OwnPlayer, v);
       }
       if (sum[0xf] != 0 && (o = gm_Query(p->objList, 1, 0, 0xf0)) != 0 &&
           (v = gm_SumListAmounts(o->list, ai_OwnPlayer)) > 0) {
-        cnt++;
         cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_OwnPlayer, v);
       }
     }
     p = gm_BuildNext();
-    if (cnt > 0x20) {
-      cm_PumpSends();
-      Sleep(0x14);
-      cnt = 0;
-    }
   }
 }
 
@@ -4591,13 +4560,6 @@ void main_BeginPlayerRound(void) {
   }
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
-  if ((cm_NetFlags & CM_NET_MASTER) != 0) {
-    for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0)
-        main_SettleRound((unsigned short)i);
-    }
-    main_DayStep();
-  }
   main_AwaitDayTurn(main_DayIncomesTurn);
   if ((cm_NetFlags & CM_NET_MASTER) != 0) {
     amt_CheckOffices();

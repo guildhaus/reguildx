@@ -73,6 +73,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - a human's pickpockets' and robbery's takings (`gangTakings`, `burglaryTakings`), as no human runs a thieves' guild
   or a robbers' camp, and the watch catches ROBBERY's gang: book the computers' takings in the first human's record
   and let the watch miss; both values in every player's netsum detail.
+- the graveyard turn's lease offer to a human holder and its notices to a human owner, as the run's graveyard is a
+  computer's and no human holds one of its graves: post the offer for a computer's grave to the first human, and the
+  notices to every human.
 
 ## Checking a change
 

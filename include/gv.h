@@ -246,6 +246,7 @@ int gv_OrderAdjustEntry(struct AIBLD *o, int v, int b, int x); /* 0x4f0c20 */
 int gv_AdjustEntryHere(struct AIBLD *o, int v, int b, int x); /* the port's: gv_OrderAdjustEntry applied in place */
 int gv_AdjustEntry(GVORDER *m);                                /* 0x4f0c80 */
 int gv_OrderNewDead(struct AIBLD *o, int x);                   /* 0x4f0d70 */
+int gv_NewDeadHere(struct AIBLD *o, int x);                    /* the port's: gv_OrderNewDead applied in place */
 int gv_AddNewDead(struct GVORDER *m);                          /* 0x4f0dd0 */
 int gv_OrderMoveGrave(struct AICHAR *c, int to, struct AIBLD *o, int from,
                       int entry, int price); /* 0x4f0e80 */

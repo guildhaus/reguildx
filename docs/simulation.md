@@ -161,7 +161,10 @@ other steps. Each barrier is a sync every machine sends (`cm_SendDayBarrier`) wh
 answers every machine at the same turn's start, and the answer runs the part. The master's steps send their results
 before the next barrier, so every machine sees them in the same place.
 - The first part: the crimes' retirement (`gv_SendCrimes`: the open ones counted down, the handed-over ones whose
-  trial is gone freed; the original's first step, now after the master's settlements), the characters' day
+  trial is gone freed), the round's settle of every living character (`main_SettleRound`: its buildings' round sums,
+  stores and wear, the wages with the unhappy workers' quits 0x33 and thefts 0x34, the graveyards' turn
+  `gv_GraveyardTurn` with its grave orders in place and its notices, the town's handover of the buildings of
+  characters without a home), the characters' day
   (`gm_DailyCharacters`: the deaths, the births with their baptisms, the population; its news notices), the worth
   mood, the incomes (taxes, the income histories, the clears of the round sums), the town offices recalculated, the
   upkeep and the wages, in the original's order. Every message before the barrier is in the incomes and cleared by
