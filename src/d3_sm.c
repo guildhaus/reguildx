@@ -351,6 +351,9 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
 
   if (!h || h->size <= 0 || !h->data)
     return;
+  /* the port's: the ground table made afresh for each build. The original kept it by the terrain's address, which a
+     later terrain can take when an earlier one is freed (the menu's, a game's before), with other materials */
+  d3sm_Last = 0;
 /* the TL's (tl:0x450350): world space, nothing transformed here, no busy count */
   box[0].x = 1e10f;
   box[0].y = 1e10f;
@@ -359,6 +362,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
   box[1].y = -1e10f;
   box[1].z = -1e10f;
   d3_ForEachObject(d3_DefaultScene, 0, 0x40, (D3OBJECTCB)d3sm_BoundsCB, box);
+  h->stamp = 0;
   if (h->entries) {
     D3_ZERO(h->entries, h->size * h->size * sizeof(D3SMENTRY));
     for (i = 0, e = h->entries; i < h->size * h->size; i++, e++)
@@ -459,6 +463,7 @@ D3SM *d3sm_Create(D3FLMAP *t, int size, int mask) {
 
   if (size) {
     h = mem_Alloc(sizeof(D3SM), "d3_sm:Create");
+    h->stamp = 0;
     h->mask = mask;
     h->size = abs(size);
     h->data = mem_Alloc(h->size * h->size, "d3_sm:CreateHeight");

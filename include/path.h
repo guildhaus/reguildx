@@ -27,7 +27,7 @@ extern unsigned char path_TestFlag; /* 0x1460aa8 */
 extern float
     path_Tbl1Sel; /* 0x1460aac, path_Tab1[type], written per search, never read */
 extern unsigned short path_Cnt_val; /* 0x1460ab0 */
-extern short path_Stamp;          /* 0x1460ab2 */
+extern short path_Stamp;          /* 0x1460ab2, the running search's stamp (path_Find) */
 extern unsigned short path_Goal;  /* 0x1460ab4 */
 extern unsigned short path_Start; /* 0x1460ab6 */
 extern float

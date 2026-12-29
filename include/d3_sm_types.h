@@ -7,7 +7,7 @@
 typedef struct D3SMENTRY { /* 0x1c bytes, one per height map cell */
   int type; /* 0x00, ground type, index into d3sm_GroundNames (0xd = border) and path.c's
                terrain cost table */
-  short stamp; /* 0x04, path_Stamp of the search that touched the cell */
+  short stamp; /* 0x04, the stamp of the search that touched the cell (D3SM.stamp) */
   short pad06;
   float f;             /* 0x08, the search's g + h */
   float g;             /* 0x0c */
@@ -26,7 +26,7 @@ typedef struct
   int size;            /* 0x20, cells per side (path.c: a power of two) */
   D3SMENTRY *entries;  /* 0x24 */
   unsigned char *data; /* 0x28, heights */
-  int pad2c;
+  int stamp; /* 0x2c, the port's: the stamp of the last path search on this map (path.c), 0 after a build */
   int mask; /* 0x30, object shadow mask (D3OBJECT.stateFlags >> 2 & 3), tested as a byte */
 } D3SM;
 

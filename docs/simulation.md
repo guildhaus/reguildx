@@ -31,6 +31,11 @@ The rules:
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
 - A path search writes back the town's map as last built (`ch_SaveTownGround`), not a copy taken when the shown scene
   changes.
+- A path search marks the cells it reaches with its map's own stamp (path.c `path_NextStamp`), counted from the map's
+  build and cleared before it comes round: the original's one counter ran through the interiors' searches too, which
+  are each machine's, and a cell that still held a stamp come round counted as reached.
+- A walk map's ground types come from a table made at each build (d3_sm.c `d3sm_Build`), not kept by the terrain's
+  address, which a later terrain can take.
 - A walk names its scene by a key (`init_SceneKey`), not a slot. A character's room moves by message (0x30, 0x2f), so
   every machine moves the body.
 - A walk's animation steps its root motion alike whoever loaded it first into the machine's cache, a display script

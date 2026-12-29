@@ -1,6 +1,23 @@
 /* path.c -- A* path search on a square grid, also bidirectional. */
+#include <limits.h>
 #include <stdlib.h>
 #include "path.h"
+
+/* the port's: the stamp of a search on map. Each map counts its own searches, so that a search of the town's map
+   finds the same stamps on every machine whatever searches ran in the interiors each machine shows; the original's
+   one counter ran through all maps and came round, and a cell that still held the new search's stamp counted as
+   reached by it. The stamps go from 1 after the map's build, which clears its cells to 0, and are cleared again
+   before they come round */
+static short path_NextStamp(D3SM *map) {
+  int i;
+
+  if (++map->stamp > SHRT_MAX) {
+    for (i = 0; i < map->size * map->size; i++)
+      map->entries[i].stamp = 0;
+    map->stamp = 1;
+  }
+  return (short)map->stamp;
+}
 
 /* 0x424f30, finds a path on map from (sx, sy) to (ex, ey) for the mover type, with the search path_Mode selects;
    writes at most out->max cells (x, y) from the node the search returns back along the parents and returns that node, 0xffff
@@ -11,6 +28,7 @@ unsigned short path_Find(PATHOUT *out, D3SM *map, int sx, int sy, int ex,
 
   if (map && ex <= map->size && ey <= map->size && ex >= 0 && ey >= 0) {
     out->count = 0;
+    path_Stamp = path_NextStamp(map);
     if (path_Mode) {
       start = path_Search1(map, sx, sy, ex, ey, type);
       if (start != 0xffff)
@@ -72,7 +90,6 @@ unsigned short path_Search2(D3SM *map, int sx, int sy, short ex, int ey,
   path_Start = (sy << path_Shift) + sx;
   a = path_Start;
   path_Goal = (short)(ey << path_Shift) + ex;
-  path_Stamp++;
   PATH_INITNODE(&map->entries[a], 5);
   if (path_Start == path_Goal)
     return a;
@@ -149,7 +166,6 @@ unsigned short path_Search1(D3SM *map, int sx, int sy, short ex, int ey,
   path_Start = (sy << path_Shift) + sx;
   a = path_Start;
   path_Goal = (short)(ey << path_Shift) + ex;
-  path_Stamp++;
   PATH_INITNODE(&map->entries[a], 5);
   if (path_Start == path_Goal)
     return a;
@@ -306,7 +322,7 @@ unsigned char path_TestFlag; /* 0x1460aa8 */
 float
     path_Tbl1Sel; /* 0x1460aac, path_Tab1[type], written per search, never read */
 unsigned short path_Cnt_val; /* 0x1460ab0 */
-short path_Stamp;          /* 0x1460ab2 */
+short path_Stamp;          /* 0x1460ab2, the running search's stamp (path_Find) */
 unsigned short path_Goal;  /* 0x1460ab4 */
 unsigned short path_Start; /* 0x1460ab6 */
 float
