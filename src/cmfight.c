@@ -4317,8 +4317,11 @@ static void cm_FightQuick(G28REC *a) {
     if (id != -1 && (ch = gm_FindChar(id)) != 0)
       cm_FightWeaponLoss(ch);
   }
+  /* @original the attackers' loop looked up gm_FindChar(a->fight.defenders[i]): the defender of the same index was
+     rolled for again and no attacker at all */
   for (i = 0; i < 16; i++) {
-    if (a->fight.attackers[i] != -1 && (ch = gm_FindChar(a->fight.defenders[i])) != 0)
+    id = a->fight.attackers[i];
+    if (id != -1 && (ch = gm_FindChar(id)) != 0)
       cm_FightWeaponLoss(ch);
   }
   if (a->fight.flags & 2) {
