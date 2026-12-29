@@ -207,10 +207,10 @@ char map_Pick(D3FLMAP *map, D3VECTOR *pos, char lod, int *x, int *y,
 extern const D3VECTOR4 d3_ZAxis; /* 0x5ebb74, (0, 0, 1) */
 extern float d3fl_Shade[1024];   /* 0xfb9940, sun shade by -cos(angle) * 1023 */
 /* float to int in the current rounding mode (the original's fistp), as d3_FtoI in d3_engine.h */
-__inline void d3fl_FtoI(int *dst, float f) {
+static inline void d3fl_FtoI(int *dst, float f) {
   *dst = (int)lrintf(f);
 }
-__inline void d3fl_FtoI2(float f, int *dst) {
+static inline void d3fl_FtoI2(float f, int *dst) {
   *dst = (int)lrintf(f);
 }
 struct TSTEXTURE *tex_Find(char *name); /* 0x45f980, ts_texture.c  */

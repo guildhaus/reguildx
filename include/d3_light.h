@@ -48,7 +48,7 @@ extern D3VECTOR4 d3_AmbientColor; /* 0x5fcc78, ambient light colour */
 extern const D3VECTOR4 d3_ZAxis; /* 0x5ebb74, (0, 0, 1) */
 
 /* float to int in the current rounding mode (the original's fistp), as d3_FtoI in d3_engine.h but float first */
-__inline void d3l_FtoI2(float f, int *dst) {
+static inline void d3l_FtoI2(float f, int *dst) {
   *dst = (int)lrintf(f);
 }
 

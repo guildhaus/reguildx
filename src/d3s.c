@@ -68,7 +68,7 @@ extern unsigned char *d3s_Dst;
    span functions' are ours. */
 
 /* float to int in the current rounding mode (the original's fistp), the exe's (tl:0x44ba62: fld, mov edx, fistp [edx]) */
-__inline void d3s_FtoI(int *dst, float f) {
+static inline void d3s_FtoI(int *dst, float f) {
   *dst = (int)lrintf(f);
 }
 

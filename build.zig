@@ -19,8 +19,9 @@ const omit_frame_pointer = false;
 
 pub fn build(b: *std.Build) void {
     const target = b.resolveTargetQuery(.{ .cpu_arch = .x86, .os_tag = .windows, .abi = .gnu });
-    // The Zig half's mode. Default safe: it keeps its safety checks (bounds, overflow) at full speed.
-    const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the Zig half's optimization mode (default: safe)") orelse .safe;
+    // The game's mode, both halves'. Default safe: the Zig half keeps its safety checks (bounds, overflow) at full
+    // speed; the C half is optimized alike, without UBSan (cModule).
+    const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the game's optimization mode (default: safe)") orelse .safe;
 
     // SDL3's MinGW development package: build.zig.zon's, or another one
     const sdl3_dir: std.Build.LazyPath = if (b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: build.zig.zon's)")) |dir|
@@ -82,7 +83,7 @@ pub fn build(b: *std.Build) void {
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
-    const game_mod = cModule(b, target, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
+    const game_mod = cModule(b, target, optimize, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
     game_mod.addIncludePath(b.path("include/dx8"));
     game_mod.addIncludePath(sdl3_include);
     game_mod.addIncludePath(sdl3_net_include);
@@ -711,9 +712,9 @@ fn contains(list: []const []const u8, s: []const u8) bool {
     return false;
 }
 
-/// miniupnpc's library, static, with the system libraries it calls (Winsock, iphlpapi's GetBestRoute). -O2 without
-/// UBSan's traps, as the C half (cModule): its read of GetAdaptersAddresses' records in a malloc'd buffer is
-/// misaligned for their 8-byte fields on x86, which x86 reads, and the trap would end the game.
+/// miniupnpc's library, static, with the system libraries it calls (Winsock, iphlpapi's GetBestRoute). -O2 in every
+/// mode, without UBSan's traps as the C half (cModule): its read of GetAdaptersAddresses' records in a malloc'd
+/// buffer is misaligned for their 8-byte fields on x86, which x86 reads, and the trap would end the game.
 fn miniupnpcLibrary(b: *std.Build, target: std.Build.ResolvedTarget, dir: std.Build.LazyPath) *std.Build.Step.Compile {
     const mod = b.createModule(.{
         .target = target,
@@ -741,21 +742,23 @@ fn concat(b: *std.Build, lists: []const []const []const u8) []const []const u8 {
 }
 
 /// A C module of the game: the C half's settings and its sources (paths from the project root).
-fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []const u8, sources: []const []const u8) *std.Build.Module {
+fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, flags: []const []const u8, sources: []const []const u8) *std.Build.Module {
     const mod = b.createModule(.{
         .target = target,
-        // C is always -O2, whatever the Zig half's mode: helpers declared plain `__inline` in a header (d3_FtoI,
-        // d3s_MulShr16, ...) have no out-of-line definition, so they link only when every call is inlined. And
-        // zig's safe/debug modes would add UBSan traps, which decompiled C trips.
-        .optimize = .fast,
+        .optimize = optimize,
         .link_libc = true,
         .strip = false,
+        // zig's safe and debug modes would add UBSan traps, which the decompiled C trips
         .sanitize_c = .off,
         .stack_protector = false,
         .omit_frame_pointer = omit_frame_pointer,
     });
     mod.addIncludePath(b.path("include"));
-    mod.addCSourceFiles(.{ .root = b.path("."), .files = sources, .flags = flags });
+    // Outside Debug as the C half was before it followed the mode: no assert, no mingw fortify, so a player's build
+    // does not newly abort on an overflow the decompiled code may have. Debug keeps both to find them.
+    const release: []const []const u8 = &.{ "-DNDEBUG", "-U_FORTIFY_SOURCE" };
+    const all = if (optimize == .debug) flags else concat(b, &.{ flags, release });
+    mod.addCSourceFiles(.{ .root = b.path("."), .files = sources, .flags = all });
     return mod;
 }
 

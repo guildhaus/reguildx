@@ -37,7 +37,7 @@ extern float d3_FogFactor;         /* 0xfc2948 */
 /* ---- from 0x439000 on ---- */
 
 /* D3OBJECT fields not in d3.h's declaration */
-__inline D3OBJBITS *d3_ObjBits(D3OBJECT *obj) { return &obj->bits; }
+static inline D3OBJBITS *d3_ObjBits(D3OBJECT *obj) { return &obj->bits; }
 #define D3_OBJBITS(o) (*d3_ObjBits(o))
 
 extern const int d3_TriEdge
@@ -200,7 +200,7 @@ struct D3SURF;
 struct D3MATRIX;
 
 /* float to int in the current rounding mode (the original's fistp) */
-__inline void d3_FtoI(int *dst, float f){
+static inline void d3_FtoI(int *dst, float f) {
   *dst = (int)lrintf(f);
 }
 
