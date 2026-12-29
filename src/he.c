@@ -1841,11 +1841,13 @@ void he_MakeLoadedHumanEvents(void) {
 /* a shared record whose message asked for a run every frame (0x10) that the original's round start alone gave it (its
    one caller of he_RunEveryFrameEvents, main.c main_BeginPlayerRound): the kidnapping's ransom 0x3d, a child's
    apprenticeship 0x5e and university 0x5f, a running credit 0x23, the robber knights' countdown 0x51, the history's
-   comment 0x52 and the investment's return 0x56. An ended credit (paid back by its post, its partner gone) runs at
-   the next minute, which frees it, where the original's borrower freed his own at once (lc.c ai_RepayLoan) */
+   comment 0x52, the investment's return 0x56 and a computer's master exam 0x24. An ended credit (paid back by its
+   post, its partner gone) runs at the next minute, which frees it, where the original's borrower freed his own at
+   once (lc.c ai_RepayLoan) */
 static int he_RunsByRound(const AIJOB *e) {
   return e->kind == HE_SPIELER_ENTFUEHRT || e->kind == HE_BERUFSAUSBILDUNG || e->kind == HE_UNI ||
          e->kind == HE_EVT_RAUBRITTER || e->kind == HE_EVT_KOMMENTARE || e->kind == HE_EVT_BETEILIGUNG ||
+         e->kind == HE_MEISTER_PRUEFUNG ||
          (e->kind == HE_KREDIT && e->stage == 0);
 }
 

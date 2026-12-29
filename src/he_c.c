@@ -4185,6 +4185,7 @@ void he_RunKredit(AIJOB *e) {
    character AIJOB.ownerCh is found, a player character (kind 6 / 7) gets the long message 0x26 (to and arg[0] the
    character, from -1, now, flags 9), the character's job becomes jobId - 1 (cm_SendSetJob) and the event is freed.
    Stages -2 / -1 free the event.
+   Its message's flag 0x10 has it run once a round (he.c he_RunRoundEvents), so it counts rounds.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: the job and the passed exam
    0x26, a shared question, in place. A human's job goes only by the 0x26, which notes his job at its first run: the
    original's job here as well came first, so the 0x26 promoted him a second time */
