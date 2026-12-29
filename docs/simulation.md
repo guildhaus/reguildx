@@ -33,6 +33,8 @@ The rules:
   changes.
 - A walk names its scene by a key (`init_SceneKey`), not a slot. A character's room moves by message (0x30, 0x2f), so
   every machine moves the body.
+- A walk's animation steps its root motion alike whoever loaded it first into the machine's cache, a display script
+  too (ch.c `ch_WalkAnim`).
 - The cutscene's speed factor slows only bodies outside the town.
 - A body that comes into the town from another scene faces the town walk queued after its move, with its walk's
   speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays

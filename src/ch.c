@@ -847,6 +847,19 @@ int ch_AnimDone(CHARACTER *ch) {
     return 1;
   return 0;
 }
+/* the port's: whether anim is a walk, whose animation loads with its root motion relative to the frames. The cache
+   finds a name whatever its case and slashes, and its first load decides for every body of that model, so the test
+   ignores them too: the original's ch_PreloadAnims tested the name before turning its slashes, ch_AttachAni by case,
+   and a display script's PreloadAnimation of "bewegung\gehen" loaded the walk without it on its machine alone, whose
+   bodies then walked the town's shared walks otherwise */
+static int ch_WalkAnim(const char *anim) {
+  char buf[0x40];
+
+  snprintf(buf, sizeof(buf), "%s", anim);
+  vfs_ToSlashes(buf);
+  return !strcmpi(buf, "bewegung/gehen") || !strcmpi(buf, "bewegung/karren_ziehen");
+}
+
 /* 0x403b00, loads the animation the character switches to next (ch_CheckAniMorph) */
 
 D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
@@ -862,9 +875,7 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
   sprintf(name, "%s_%s", anim, ch->body);
   vfs_ToSlashes(name);
   a = d3_FindAnim(name);
-  if (!strcmpi(anim, "bewegung/gehen") ||
-      !strcmpi(anim, "bewegung/karren_ziehen"))
-    walk = 1;
+  walk = ch_WalkAnim(anim);
   if (!a)
     ch->next = d3_LoadAnimStream(path, name, walk);
   else
@@ -1044,10 +1055,7 @@ void ch_PreloadAnims(CHARACTER *ch, int n, ...) {
   for (i = 0; i < n; i++) {
     anim = va_arg(ap, char *);
     if (*anim) {
-      walk = 0;
-      if (!strcmpi(anim, "bewegung/gehen") ||
-          !strcmpi(anim, "bewegung/karren_ziehen"))
-        walk = 1;
+      walk = ch_WalkAnim(anim);
       sprintf(path, "character/%s/%s_%s.baf", ch->body, anim, ch->body);
       sprintf(name, "%s_%s", anim, ch->body);
       vfs_ToSlashes(name);
@@ -1129,13 +1137,8 @@ D3ANIMSLOT *ch_AttachAni(CHARACTER *ch, char *name, unsigned char loop) {
     f.u.bits.f10 = 1;
     f.b = 1;
     f.a = 1;
-    if (!d3_FindAnim(buf)) {
-      if (strcmp(name, "bewegung/gehen") &&
-          strcmp(name, "bewegung/karren_ziehen"))
-        d3_LoadAnimStream(file, buf, 0);
-      else
-        d3_LoadAnimStream(file, buf, 1);
-    }
+    if (!d3_FindAnim(buf))
+      d3_LoadAnimStream(file, buf, ch_WalkAnim(name));
     s = d3anim_StartAnim(&ch->obj->material->surf[0], buf, f.anim);
     if (!s) {
       sprintf(msg, "ch_AttachAni(): Could not attach ani: %s", name);
