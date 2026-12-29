@@ -252,3 +252,6 @@ year 2 17:10 ANSWER 33 1 expect applied
 year 2 15:30 SCENE 5 1 30 expect issued
 year 2 18:00 SCENE 0 0 30 expect issued
 year 2 18:30 SCENE 11 0 30 expect issued
+# The player's death, insured, late in the day: the test player plays on 3000 ticks after the question shows. His
+# revival restores his health, so the kill event two hours later lets him live, and the day's round report has him.
+year 0 20:40 DEATH 0 3000 0 expect issued

@@ -3541,10 +3541,27 @@ static int cm_EstateParty = -1;
 
 /* the death's bookings, from cm_RunDeath (0x4e1250), when the run opens: its outcome, the revival without the
    question, the forfeit */
+/* the insurance revives the dead person a: his life, and that it is used.
+   @original cm_RunDeath (0x4e1220) left his health at the 0 his death set (gm_AddHealth 0x4fbe90 zeroes a human's
+   before his kill event), so two hours later the kill event (he_RunKillPlayer 0x565db0, stage 7: health > 0) took
+   him for dead, killed him and left the estate to his successor; it is 100 again, as a computer's revival keeps it */
+static void cm_ReviveInsured(AICHAR *a) {
+  float life = 100.0f;
+  int zero = 0;
+  char health = 100;
+
+  cm_BeginFieldBlock(a, a->netId);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
+  cm_SendFieldDeltas();
+  cm_BeginFieldBlock(a, a->netId);
+  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, health), &health);
+  cm_SendFieldValues();
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
+}
 static void cm_OpenDeath(G28REC *m) {
   AICHAR *a = gm_FindChar(m->members[0]);
-  float life = 100.0f;
-  int kin, zero = 0;
+  int kin;
 
   if (a == 0)
     return;
@@ -3552,11 +3569,7 @@ static void cm_OpenDeath(G28REC *m) {
     m->variant = CM_DEATH_ASK;
   else if ((a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0) {
     m->variant = CM_DEATH_REVIVED;
-    cm_BeginFieldBlock(a, a->netId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
-    cm_SendFieldDeltas();
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
+    cm_ReviveInsured(a);
   } else if ((ai_GameFlags & GAME_SINGLE) != 0)
     m->variant = CM_DEATH_OVER;
   else {
@@ -3582,18 +3595,13 @@ static int cm_HeirEligible(const AICHAR *a, int heir) {
    death's event finds the successor (he_c.c he_RunKillPlayer) */
 static void cm_ResolveDeath(G28REC *m) {
   AICHAR *a = gm_FindChar(m->members[0]);
-  float life = 100.0f;
-  int zero = 0, heir;
+  int heir;
 
   if (a == 0 || m->variant != CM_DEATH_ASK)
     return;
-  if (cm_DeathInsured(a) && cm_PartyAnswer(m, CM_DEATH_REVIVE) == 1) {
-    cm_BeginFieldBlock(a, a->netId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
-    cm_SendFieldDeltas();
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
-  } else if ((heir = cm_PartyAnswer(m, CM_DEATH_HEIR)) != CM_NO_ANSWER) {
+  if (cm_DeathInsured(a) && cm_PartyAnswer(m, CM_DEATH_REVIVE) == 1)
+    cm_ReviveInsured(a);
+  else if ((heir = cm_PartyAnswer(m, CM_DEATH_HEIR)) != CM_NO_ANSWER) {
     if (cm_HeirEligible(a, heir))
       cm_SendTakeOverCharacter(a->netId, heir);
     else
