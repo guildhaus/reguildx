@@ -45,6 +45,12 @@ int ls_LoadGame(
     int kind); /* 0x51c950, kind is not read (main passes 1 / 2, f3init 5) */
 /* the port's: ls_LoadGame of a save game in memory (a replay's recorded save, netrec.h) */
 int ls_LoadGameMemory(unsigned char *data, unsigned int size);
+/* the port's: a network game loaded from the host's save (data, size bytes) with the local trailer of this machine's
+   own copy, the save own (docs/saves.md): its player and view; 0 when own has none */
+int ls_LoadNetworkGame(unsigned char *data, unsigned int size, char *own);
+/* the port's: the header of this machine's save name with its own view (the local trailer) in hd; its player's
+   character, -1 when the save has no trailer or cannot be read */
+int ls_ReadOwnSave(char *name, LSHDR *hd);
 int ls_ReadSaveHeader(struct VFSFILE *f, LSHDR *h);    /* 0x51cee0 */
 int ls_LoadScene(struct VFSFILE *f);                   /* 0x51d2d0 */
 int ls_ReadObjects(struct VFSFILE *f);                 /* 0x51d3d0 */
@@ -67,8 +73,8 @@ int ls_ReadEnvironment(struct VFSFILE *f);             /* 0x5205f0 */
 int ls_FixupAfterLoad(void);                           /* 0x5206b0 */
 int ls_SendGame(char *name);                           /* 0x520a30 */
 int ls_ReceiveGame(void);                              /* 0x520b80 */
-/* the port's: a loaded network game's upload, the save's LS_SAVE_START bytes */
-int ls_SendSaveStart(char *name);
+/* the port's: waits until the game the host uploads is in cm_LoadBuf (cm_dwLoadSize bytes) */
+void ls_AwaitGame(void);
 
 #ifndef DATA_VIEWS_H
 #endif

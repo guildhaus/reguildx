@@ -2899,11 +2899,21 @@ int init_StartNetworkGame(char *name) {
   }
   return 0;
 }
-/* 0x5112d0, the client's side of a network game: names gamedata/network/<saveName>.SAV / .SRV, sends its .SRV when the host asks, waits for the host's flags, then loads the .SAV the host sent (ls_LoadGame, 5) and the local data. Returns 1 when the .SRV could not be read, else 0. */
+/* 0x5112d0, a network game loaded from gamedata/network/<saveName>.SAV: waits for the net flags, then the game, loads
+   it and the local data. The original's host sent its .SRV and every machine loaded its own .SAV, and nothing made
+   them alike; the port's host uploads its .SAV, which the server sends on to every game, the host's too, and every
+   machine loads it (ls_LoadNetworkGame) with its own save's player and view (the local trailer). Returns 1 when
+   the own save has no player of this machine's (no local trailer, docs/saves.md) or the host's cannot be read,
+   else 0 */
 int init_JoinNetworkGame(int saveName) {
-  char a[0x104], b[0x104];
+  char a[0x104];
+  LSHDR own;
+  int player;
 
   main_NetSavePath(a, (char *)saveName, "SAV");
+  player = ls_ReadOwnSave(a, &own);
+  if (player < 0)
+    return 1;
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
   /* the port's: as init_StartNetworkGame (a saved game sends no seed: the generator keeps this one) */
   simrng_Seed(0);
@@ -2915,12 +2925,16 @@ int init_JoinNetworkGame(int saveName) {
   } while (cm_NetFlags == 0);
   netsum_Trace("start: net flags 0x%x", cm_NetFlags);
   if ((cm_NetFlags & CM_NET_HOST) != 0) {
+    init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SEND]);
+    if (ls_SendGame(a) == 0)
+      return 1;
+  }
+  init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_RECIEVE]);
+  ls_AwaitGame();
+  /* after the game is in: the server refuses a message of a game it is still sending the game to */
+  if ((cm_NetFlags & CM_NET_HOST) != 0) {
     int args[CMSYS_ARGS];
 
-    main_NetSavePath(b, (char *)saveName, "SRV");
-    /* the port's: only the header's start, the one part the server reads; every machine loads its own .SAV */
-    if (ls_SendSaveStart(b) == 0)
-      return 1;
     args[0] = ai_NumPlayers;
     cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
   }
@@ -2930,8 +2944,11 @@ int init_JoinNetworkGame(int saveName) {
     sv_PumpNet();
   }
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_LADETEXT + 2]); /* "Szenario wird geladen." */
-  netsum_Trace("start: loads %s", a);
-  ls_LoadGame(a, 5);
+  netsum_Trace("start: loads the host's game for the character %d of %s", player, a);
+  ls_LoadNetworkGame((unsigned char *)cm_LoadBuf, cm_dwLoadSize, a);
+  if (cm_LoadBuf != 0)
+    mem_Free(cm_LoadBuf);
+  cm_LoadBuf = 0;
   netsum_Trace("start: loaded, sync wait");
   sv_NetworkSyncWait(0x24087);
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT_LOCAL]);

@@ -26,10 +26,11 @@ connection drops only itself.
 once. The host uploads its game (ls.c), paced only by its link:
 - A new game: the city file, which the server sends on to every game as fast as each link takes it (session.zig
   `fanout_ahead`); each loads it (`ls_ReceiveGame`).
-- A loaded game: only its .SRV's header up to the clock (`ls_SendSaveStart`, `LS_SAVE_START` bytes), from which the
-  server takes the version, the flags and the clock; every machine loads its own save (docs/saves.md).
+- A loaded game: the host's .SAV, sent on the same way; every machine loads it (docs/saves.md, network saves). Its
+  header has no network start flag (session.zig `save.network`).
 
-The start flag follows, a new game's once every game has sent a message after the city, a loaded game's at once.
+The server takes the version and the clock from the game's header. The start flag follows, a new game's once every
+game has sent a message after the city, a loaded game's once it is sent on: each loads it after the flag.
 What the games sent before it goes ahead of it.
 
 **The new game's setup** (f3init.c `init_SetupNewGame`) is the host's alone: it makes the town's characters,

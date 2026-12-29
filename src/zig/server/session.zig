@@ -109,10 +109,10 @@ pub const fanout_loop_ms = 1;
 
 /// The save game header's flags and versions (server_main.c SRV_SAVE_*, ls.c ls_ReadSaveHeader)
 pub const save = struct {
-    /// a network start: the original's ls_ReceiveGame read the game only with it
+    /// a network start, a new game's city: the original's ls_ReceiveGame read the game only with it. Without it the
+    /// game is a saved one, whose games load it at the start flag (f3init.c init_JoinNetworkGame), which goes out
+    /// once it is sent on
     pub const network = 2;
-    /// the server does not pass the game on
-    pub const kept = 4;
     pub const oldest = 0x10013;
     pub const newest = 0x1005a;
     /// the header holds the clock from this version on, and the player count before it from has_players on
@@ -397,6 +397,8 @@ pub const Session = struct {
         buf: ?[]u8 = null,
     } = .{},
     save_flags: u8 = 0,
+    /// the host's game is a saved one: a header without the network start (`save.network`)
+    saved_game: bool = false,
     clock: Time = std.mem.zeroes(Time),
     ready: bool = false,
     next_clock: u64 = 0,
@@ -628,11 +630,6 @@ pub const Session = struct {
     }
 
     fn sendGameStep(s: *Session) Allocator.Error!bool {
-        if (s.save_flags & save.kept != 0) {
-            for (s.conns[0..conn_count]) |*c| c.flags.send_game = false;
-            try s.endSendGame();
-            return false;
-        }
         var done = true;
         for (s.conns[0..conn_count], 0..) |*c, i| {
             if (!c.flags.send_game) continue;
@@ -670,7 +667,7 @@ pub const Session = struct {
         s.load.buf = null;
         s.load.size = 0;
         s.load.received = 0;
-        if (s.save_flags & save.kept != 0) return s.startGame();
+        if (s.saved_game) return s.startGame();
         for (s.conns[0..conn_count]) |*c| {
             if (c.flags.used) {
                 c.flags.loading = true;
@@ -1606,6 +1603,7 @@ pub const Session = struct {
         defer g.close() catch {};
         const head = readSaveHead(g);
         s.save_flags = head.flags;
+        s.saved_game = head.version != 0 and head.flags & save.network == 0;
         if (head.clock) |t| s.clock = t;
         try s.trace("the host's game: version 0x{x}, flags 0x{x}, {s} year {d} {d}:{s}{d:0>2}", .{
             @as(u32, @bitCast(head.version)),
@@ -1680,8 +1678,7 @@ fn readSaveHead(g: *zio.Gz) SaveStart {
     var flags: [@sizeOf(@FieldType(H, "flags"))]u8 = undefined;
     if (!readAll(g, &flags)) return r;
     r.flags = flags[0];
-    if (r.flags & save.network == 0 or r.version < save.oldest or r.version > save.newest or
-        r.version < save.has_clock) return r;
+    if (r.version < save.oldest or r.version > save.newest or r.version < save.has_clock) return r;
     var skip: [
         @sizeOf(@FieldType(H, "player")) + @sizeOf(@FieldType(H, "player_words")) +
             @sizeOf(@FieldType(H, "player_byte")) + @sizeOf(@FieldType(H, "players"))
@@ -2482,20 +2479,23 @@ test "the fan-out of a game with no size: a zero block to every connection" {
     try testing.expectEqual(Phase.loading, t.s.phase);
 }
 
-test "a game the header says is kept is not sent on, nor waited for" {
-    // a loaded game's host uploads its header's start alone, plain, in one block (ls.c ls_SendSaveStart)
+test "a saved game (no network start in its header) is sent on, the start flag behind it, not waited for" {
     var t = try Test.init(2);
     defer t.deinit();
     try t.started(2);
     t.drain();
     var game: [frame.block_len]u8 = @splat(0);
     game[0 .. @sizeOf(frame.SaveHead) - 3].* = saveGame(save.newest, 3, 10, 0);
-    game[4] |= save.kept;
+    game[4] = 5;
     try t.upload(&game);
-    try t.step();
+    for (0..3) |_| try t.step();
     try testing.expectEqual(Phase.game, t.s.phase);
     try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 0, .sec = 0 }, t.s.clock);
-    for (0..2) |i| try testing.expectEqual(frame.net.started, (try t.next(@intCast(i), .netflags)).data[0]);
+    for (0..2) |i| {
+        try testing.expectEqual(frame.block_len, (try t.next(@intCast(i), .load_size)).peek(frame.LoadSizeMsg).size);
+        try testing.expectEqualSlices(u8, &game, (try t.next(@intCast(i), .load_block)).data[0..frame.block_len]);
+        try testing.expectEqual(frame.net.started, (try t.next(@intCast(i), .netflags)).data[0]);
+    }
 }
 
 test "loading: the start flag once every connection sent a message, which goes ahead of the flag" {

@@ -869,13 +869,12 @@ int main_HostNetworkGame(void) {
 static int main_SetupHostSaved(void) {
   LSHDR hdr;
   char path[260];
-  VFSFILE *f;
 
   main_NetSavePath(path, main_NetSaveName_str, "SAV");
-  f = vfs_Tfopen(path, "rb", vfs_Root);
-  if (f == 0)
+  /* the port's: the header with this machine's player (the save's local trailer, docs/saves.md) */
+  ls_ReadOwnSave(path, &hdr);
+  if (hdr.version == 0)
     return 0;
-  ls_ReadSaveHeader(f, &hdr);
   ai_NumPlayers = hdr.players;
   strcpy(main_NetHost, "127.0.0.1");
   ai_GameFlags |= (GAME_HOST | GAME_NETSAVED);
@@ -898,7 +897,6 @@ static int main_SetupHostSaved(void) {
     cm_JoinChar.char0c = hdr.char0c;
     cm_JoinChar.char54 = hdr.char54;
   }
-  vfs_fclose(f);
   return 1;
 }
 
@@ -968,19 +966,13 @@ int d2_RemoveWindowObjects();
 static void main_JoinSaved(const UDPSERVER *rec) {
   LSHDR joined;
   char path[260];
-  VFSFILE *fp;
 
   strcpy(ai_CityName, rec->info.game.name);
   strcpy(main_NetSaveName_str, rec->info.game.save);
   strcpy(ls_stPathSave.net.save, rec->info.game.save);
   ai_GameFlags |= GAME_NETSAVED;
   main_NetSavePath(path, main_NetSaveName_str, "SAV");
-  memset(&joined, 0, sizeof(LSHDR));
-  fp = vfs_Tfopen(path, "rb", vfs_Root);
-  if (fp != 0) {
-    ls_ReadSaveHeader(fp, &joined);
-    vfs_fclose(fp);
-  }
+  ls_ReadOwnSave(path, &joined); /* the port's: with this machine's player (the save's local trailer) */
   memset(&cm_JoinChar, 0, sizeof(CMJOIN));
   cm_JoinChar.char164 = joined.char164;
   cm_JoinChar.char09 = joined.char09;

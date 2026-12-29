@@ -1670,28 +1670,48 @@ int ls_LoadGameMemory(unsigned char *data, unsigned int size) {
     return 0;
   return ls_LoadGameFile(h);
 }
-/* the port's: the save's bytes are read whole first, for the local trailer at their end (ls_FindLocal) */
-static int ls_LoadGameFile(VFSFILE *f) {
+/* the save's bytes in the open file f, inflated, which it closes: a malloc'd buffer of *size bytes, 0 without */
+static unsigned char *ls_ReadWhole(VFSFILE *f, unsigned int *size) {
   unsigned char *data = 0, *grown;
-  unsigned int size = 0, cap = 0, got;
-  VFSFILE *h;
-  int ok = 0;
+  unsigned int cap = 0, got;
 
+  *size = 0;
   for (;;) {
-    if (cap - size < 0x10000) {
+    if (cap - *size < 0x10000) {
       cap = cap != 0 ? cap * 2 : 0x400000;
       grown = (unsigned char *)realloc(data, cap);
       if (grown == 0)
         break;
       data = grown;
     }
-    got = vfs_fread(data + size, 1, (int)(cap - size), f);
-    if (got == 0 || got > cap - size)
+    got = vfs_fread(data + *size, 1, (int)(cap - *size), f);
+    if (got == 0 || got > cap - *size)
       break;
-    size += got;
+    *size += got;
   }
   vfs_fclose(f);
-  ls_FindLocal(data, size);
+  return data;
+}
+
+/* the port's: a network game loaded in its session (ls_LoadNetworkGame) keeps the session's queues: what the
+   session sent before the load (the host's player count, ahead of the start flag) waits in them, and the save's are
+   a new connection's (ls_WriteResetQueues) */
+static int ls_InSession;
+
+/* the port's: a network game loaded from the host's save takes the trailer of this machine's own (ls_LoadNetworkGame),
+   which ls_FindLocal found there: the host's is the host's view */
+static int ls_OwnLocal;
+
+/* the port's: the save's bytes are read whole first, for the local trailer at their end (ls_FindLocal) */
+static int ls_LoadGameFile(VFSFILE *f) {
+  unsigned char *data;
+  unsigned int size;
+  VFSFILE *h;
+  int ok = 0;
+
+  data = ls_ReadWhole(f, &size);
+  if (!ls_OwnLocal)
+    ls_FindLocal(data, size);
   h = data != 0 && size != 0 ? vfs_MemOpen(data, size, "rn") : 0;
   if (h != 0)
     ok = ls_LoadGameFrom(h);
@@ -1699,10 +1719,30 @@ static int ls_LoadGameFile(VFSFILE *f) {
   free(data);
   return ok;
 }
-/* the trailer's player, his view and his machine's kinds of the humans, over the shared part's (ls_View) */
-static void ls_ApplyLocalHeader(void) {
-  LSHDR *hd = &ls_LoadedHeader;
+int ls_LoadNetworkGame(unsigned char *data, unsigned int size, char *own) {
+  unsigned char *local;
+  unsigned int n;
+  VFSFILE *f;
+  int ok = 0;
 
+  f = vfs_Tfopen(own, "rb", vfs_Root);
+  if (f == 0)
+    return 0;
+  local = ls_ReadWhole(f, &n);
+  if (ls_FindLocal(local, n) != 0) {
+    ls_OwnLocal = 1;
+    ls_InSession = 1;
+    ok = ls_LoadGameMemory(data, size);
+    ls_InSession = 0;
+    ls_OwnLocal = 0;
+  }
+  ls_HasLocal = 0;
+  free(local);
+  return ok;
+}
+
+/* the trailer's player and his view over the header hd's (the shared part's, ls_View) */
+static void ls_ApplyLocalHeader(LSHDR *hd) {
   memcpy(hd->charText1, ls_Local.charText1, sizeof(hd->charText1));
   memcpy(hd->charText2, ls_Local.charText2, sizeof(hd->charText2));
   hd->char164 = ls_Local.char164;
@@ -1752,6 +1792,31 @@ static void ls_ApplyLocalPlayer(void) {
       c->kind = c - ai_Chars == ai_PlayerId ? AICHAR_PLAYER : AICHAR_NETPLAYER;
 }
 
+int ls_ReadOwnSave(char *name, LSHDR *hd) {
+  unsigned char *data;
+  unsigned int size;
+  VFSFILE *f, *h;
+  int player = -1;
+
+  memset(hd, 0, sizeof(*hd));
+  f = vfs_Tfopen(name, "rb", vfs_Root);
+  if (f == 0)
+    return -1;
+  data = ls_ReadWhole(f, &size);
+  ls_FindLocal(data, size);
+  h = data != 0 && size != 0 ? vfs_MemOpen(data, size, "rn") : 0;
+  if (h != 0) {
+    if (ls_ReadSaveHeader(h, hd) != 0 && ls_HasLocal) {
+      ls_ApplyLocalHeader(hd);
+      player = ls_Local.playerId;
+    }
+    vfs_fclose(h);
+  }
+  ls_HasLocal = 0;
+  free(data);
+  return player;
+}
+
 static int ls_LoadGameFrom(VFSFILE *h) {
   gm_ResetCharacters();
   ch_DeleteAll();
@@ -1767,7 +1832,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
     goto close;
   if (ls_HasLocal)
-    ls_ApplyLocalHeader();
+    ls_ApplyLocalHeader(&ls_LoadedHeader);
   if (ls_Version >= 0x10022)
     LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
@@ -2901,9 +2966,31 @@ static void ls_TakeQueuedApEvents(void) {
 }
 /* 0x520310, reads cm's message queues, the counterpart of ls_WriteMessageQueues 0x51c560: the 0x2000 records of cm_RecvPool and the heads cm_RecvQueue / cm_RecvFree, then (all 0x8000 cm_SendStates reset first: free, idx -1, value 0) the records of cm_SendRing (0x2000 of them before version 0x1003c, 0x8000 from it) and its head cm_SendQueue, cm_LastSeq, as many states of cm_SendStates, the group bounds cm_GroupFirstSeq / cm_GroupEndSeq and the three ids cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. The records' prev / next and the heads are saved as record indices (-1 for none) and turned back into pointers. Returns 1, 0 when a read fails. */
 
+static int ls_SkipMessageQueues(VFSFILE *f) {
+  G17MSG m;
+  G17STAT st;
+  int i, n;
+
+  for (i = 0; i < 0x2000 + 2; i++)
+    LS_R(&m, i < 0x2000 ? sizeof(G17MSG) : 4)
+  n = ls_Version >= 0x1003c ? 0x8000 : 0x2000;
+  for (i = 0; i < n + 2; i++)
+    LS_R(&m, i < n ? sizeof(G17MSG) : 4)
+  for (i = 0; i < n; i++)
+    LS_R(&st, sizeof(G17STAT))
+  LS_R(&n, 4)
+  LS_R(&n, 4)
+  LS_R(&cm_LastCharId, 4)
+  LS_R(&cm_LastBuildingId, 4)
+  LS_R(&cm_LastObjectId, 4)
+  return 1;
+}
+
 int ls_ReadMessageQueues(VFSFILE *f) {
   int i, n;
 
+  if (ls_InSession)
+    return ls_SkipMessageQueues(f);
   for (i = 0; i < 0x2000; i++) {
     LS_R(&cm_RxPoolArr[i], sizeof(G17MSG))
     LS_MSG_SET(cm_RxPoolArr[i].prev, cm_RxPoolArr[i].prevIdx, cm_RxPoolArr)
@@ -3150,25 +3237,6 @@ int ls_SendGame(char *name) {
   return 1;
 }
 
-/* the port's: a loaded network game's upload, the start of the save `name`'s header up to its clock (LS_SAVE_START
-   bytes, decompressed) in one block: the server reads only its version, flags and clock (session.zig
-   readSaveStart), and every machine loads its own save. Returns 1, 0 when the file cannot be read */
-int ls_SendSaveStart(char *name) {
-  VFSFILE *fh;
-  char buf[0x80];
-  int n;
-
-  fh = vfs_Tfopen(name, "rb", vfs_Root);
-  if (fh == 0)
-    return 0;
-  memset(buf, 0, sizeof(buf));
-  n = vfs_fread(buf, 1, LS_SAVE_START, fh);
-  vfs_fclose(fh);
-  if (n <= 0)
-    return 0;
-  ls_SendBlocks(buf, sizeof(buf));
-  return 1;
-}
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until
    cm_LoadBuf holds all cm_dwLoadSize bytes, opens it as a memory file, reads its header and, only for a network start
    (header flag bit 1) of a version up to 0x1005a, the globals as ls_LoadGame does (the id counters, the clock, the
@@ -3177,26 +3245,28 @@ int ls_SendSaveStart(char *name) {
    5), the town slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the
    file and frees the buffer; returns 1, 0 when a step fails. */
 
+void ls_AwaitGame(void) {
+  /* the port's network trace (netsum.h): the arrival, every 2 s */
+  unsigned long next = timeGetTime();
+
+  while (cm_LoadBuf == 0 || cm_LoadReceived < cm_dwLoadSize) {
+    if (timeGetTime() >= next) {
+      netsum_Trace("load: %s, %u of %u bytes", cm_LoadBuf != 0 ? "receiving" : "no buffer yet",
+                   (unsigned)cm_LoadReceived, (unsigned)cm_dwLoadSize);
+      next = timeGetTime() + 2000;
+    }
+    sv_PumpMessages();
+    sv_PumpNet();
+  }
+  netsum_Trace("load: %u bytes in", (unsigned)cm_dwLoadSize);
+}
+
 int ls_ReceiveGame(void) {
   VFSFILE *h;
   LSHDR hdr;
   int i;
 
-  {
-    /* the port's network trace (netsum.h): the arrival, every 2 s */
-    unsigned long next = timeGetTime();
-
-    while (cm_LoadBuf == 0 || cm_LoadReceived < cm_dwLoadSize) {
-      if (timeGetTime() >= next) {
-        netsum_Trace("load: %s, %u of %u bytes", cm_LoadBuf != 0 ? "receiving" : "no buffer yet",
-                     (unsigned)cm_LoadReceived, (unsigned)cm_dwLoadSize);
-        next = timeGetTime() + 2000;
-      }
-      sv_PumpMessages();
-      sv_PumpNet();
-    }
-    netsum_Trace("load: %u bytes in, reads them", (unsigned)cm_dwLoadSize);
-  }
+  ls_AwaitGame();
   h = vfs_MemOpen(cm_LoadBuf, cm_dwLoadSize, "rb");
   if (h == 0) {
     mem_Free(cm_LoadBuf);

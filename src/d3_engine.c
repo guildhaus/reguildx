@@ -1826,29 +1826,23 @@ void d3_Render(unsigned int mask, char flag) {
   }
 }
 unsigned int d3_RenderUs = 0;
-char d3_ObjectsByTick = 0;
 
 /* the types d3_Animate steps besides its mask's: 3, 1 and 2 (d3_TypeInMask) */
 #define D3_ANIM_TYPES 0x181
 /* the types of d3_Frame's mask that d3if_ClearView passes: 4, the meshes */
 #define D3_ANIM_MESHES 0x40
-/* d3anim_StepObject's ctx bit: an object of another scene than the current one, no texture frame */
-#define D3_ANIM_OTHER_SCENE 0x80000000u
-
-/* d3_Animate's object step over the default scene and (all) every other scene */
-static void d3_StepScenes(unsigned int flags, D3OBJECTCB cb, unsigned long now, char all) {
+/* the object step over the default scene and every other scene, as the original's d3_Animate with `all` */
+static void d3_StepScenes(unsigned int flags, D3OBJECTCB cb, unsigned long now) {
   int i;
   D3OBJECT *o;
 
   d3_ForEachObject(d3_DefaultScene, 0, flags, cb, (void *)now);
-  if (all) {
-    for (i = 0; i < D3_MAX_SCENES; i++) {
-      if (i != d3_CurrentScene && (o = d3_Scenes_afa5[i].first) && o != &d3engine_ObjEnd) {
-        do {
-          d3_ForEachObject(d3_DefaultScene, o, flags, cb, (void *)(now | D3_ANIM_OTHER_SCENE));
-          o = o->next;
-        } while (o != &d3engine_ObjEnd);
-      }
+  for (i = 0; i < D3_MAX_SCENES; i++) {
+    if (i != d3_CurrentScene && (o = d3_Scenes_afa5[i].first) && o != &d3engine_ObjEnd) {
+      do {
+        d3_ForEachObject(d3_DefaultScene, o, flags, cb, (void *)now);
+        o = o->next;
+      } while (o != &d3engine_ObjEnd);
     }
   }
 }
@@ -1862,26 +1856,26 @@ void d3_StepObjects(void) {
     d3_Busy = 0;
   if (d3_EngineReady && !d3_Busy) {
     d3_Busy = 1;
-    d3_StepScenes(D3_ANIM_MESHES | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_TickObject, d3_Time, 1);
+    d3_StepScenes(D3_ANIM_MESHES | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_TickObject, d3_Time);
     d3_Busy--;
   }
 }
-/* the port's: the shown camera's flight while the objects step per tick, by the frame's time, as the original's
+/* the port's: the shown camera's flight, by the frame's time, as the original's
    d3_Animate moved it: nothing the simulation reads follows the camera, and by ticks it would stand in the frames
    between two ticks */
 void d3_StepCamera(float ticks) {
   if (d3_Busy < 0)
     d3_Busy = 0;
-  if (d3_ObjectsByTick && d3_EngineReady && !d3_Busy && d3_pCamera && d3_pCamera->path) {
+  if (d3_EngineReady && !d3_Busy && d3_pCamera && d3_pCamera->path) {
     d3_Busy = 1;
     d3anim_StepCamera(d3_pCamera, ticks);
     d3_Busy--;
   }
 }
-/* 0x43e4d0, animates the objects of the default scene (and of all other scenes); the port's: while they step per
-   tick (d3_ObjectsByTick) only their textures, by the time */
+/* 0x43e4d0, animates the objects of the default scene (and of all other scenes); the port's: only their textures,
+   by the time: the objects step per tick (d3_StepObjects), the camera by the frame's time (d3_StepCamera) */
 
-void d3_Animate(unsigned int mask, char anim, char tick, char all) {
+void d3_Animate(unsigned int mask, char anim, char tick) {
   unsigned long now;
   unsigned int n, dt, fr = 0; /* @original: the unused 0 ranks fr before dt */
 
@@ -1892,10 +1886,7 @@ void d3_Animate(unsigned int mask, char anim, char tick, char all) {
     if (anim) {
       now = d3_Time;
       ts_UpdateScroll(now);
-      if (d3_ObjectsByTick)
-        d3_ForEachObject(d3_DefaultScene, 0, mask, (D3OBJECTCB)d3anim_AnimateTexture, (void *)now);
-      else
-        d3_StepScenes(mask | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_StepObject, now, all);
+      d3_ForEachObject(d3_DefaultScene, 0, mask, (D3OBJECTCB)d3anim_AnimateTexture, (void *)now);
       n = ++d3_Fps60Frames;
       dt = now - d3_Fps60Time;
       fr = tb_Delay;
@@ -1925,7 +1916,7 @@ void d3_Frame(unsigned int mask, char flag, char tick) {
   d3_TriCnt_val = 0;
   d3_VertexCount = 0;
   d3_DrawnVerts_ari3 = 0;
-  d3_Animate(mask, flag, tick, 1);
+  d3_Animate(mask, flag, tick);
 }
 
 void par_FreeBuffers(void);         /* tl:0x447bf0, d3_par.c */

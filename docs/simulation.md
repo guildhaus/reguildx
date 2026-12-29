@@ -11,7 +11,8 @@ characters' walks, the cannon balls and the fight. It saves and restores the glo
 around this. The drawing between two ticks follows the frames and never feeds back (docs/drawing.md).
 
 In a session game a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
-loading) the frames move bodies by their own time and the shared steps stand. `tb_GameTicks` counts the turns' ticks
+loading) nothing steps, the bodies stand too: a loaded game's are on their way, and a frame's time is each machine's
+own. `tb_GameTicks` counts the turns' ticks
 since the game's start; the save keeps it.
 
 The rules:

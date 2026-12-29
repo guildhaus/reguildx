@@ -54,9 +54,9 @@ extern D3OBJECT *d3if_MegaCam;
 /* the port's: d3_WriteObject writes what every machine has alike (a save's shared part, ls.c): the shown camera at
    the origin (its place is the local trailer's), a light as its first day-time key sets it, where its blend
    followed this machine's frames and the random phase of its lamp (sv.c sv_UpdateSkyPhase), and an object on a path
-   (a windmill's sails) at the path's start: the path is at another place on each machine, or has ended on one,
-   as its time ran in the frames of each machine's loading, before the turns (sv.c d3_ObjectsByTick); and an angle
-   less its whole turns, which an ended path leaves as many as that machine's paths turned (d3_anim.c) */
+   (a windmill's sails) at the path's start: the path is at another place on each machine, or has ended on one, as
+   what starts it again is not alike everywhere; and an angle less its whole turns, which an ended path leaves as
+   many as that machine's paths turned (d3_anim.c) */
 char d3_SaveShared;
 
 static float d3_LessTurns(float a) {

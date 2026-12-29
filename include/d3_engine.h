@@ -286,8 +286,7 @@ void d3_AddObjectDrawData(D3OBJECT *obj);       /* 0x43cfb0 */
 /* ---- round 3, worker d3_engine2 (0x43e090..0x43eab0) ---- */
 extern int d3_Busy; /* 0x633b04, nesting guard of d3_Render/d3_Animate */
 /* the port's (the fixed sim tick, docs/simulation.md): the objects step per tick (d3_StepObjects), d3_Animate only
-   animates the textures; else d3_Animate steps them by the frame's time as the original did */
-extern char d3_ObjectsByTick;
+   animates the textures, where the original stepped them by the frame's time */
 void d3_StepObjects(void);
 /* the port's: the shown camera's flight by the frame's time, ticks of it (sv_RunFrame, tb_FrameTicks) */
 void d3_StepCamera(float ticks);

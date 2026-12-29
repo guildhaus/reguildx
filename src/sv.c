@@ -7355,10 +7355,6 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   sv_InFrameSync = inSync;
   frame = netrec_Frame();
-  /* the port's: the bodies move per tick wherever the ticks run steps; outside them (a LOCKSTEP game's lobby and
-     loading, each machine's own ticks, before the town has turns) the frames move them by their time as the original
-     did */
-  d3_ObjectsByTick = (char)netrec_SimTicks();
   di_GetMouse();
   if (cb != 0) {
     if (sv_Frames[sv_FrameDepth].cb != cb)
@@ -7448,10 +7444,6 @@ l64:
   }
   if (r == 0 || sv_QuickJump.panelFlag != 0)
     ai_FrameWait++;
-  /* the port's: inside the ticks' steps the scripts step per tick (sv_SimTick); outside them (a LOCKSTEP game's
-     lobby and loading) the frames step those that are not shared, the shared ones stand, as the animals do */
-  if ((mask & SV_FRAME_SCRIPTS) != 0 && !d3_ObjectsByTick)
-    evt_StepLocal();
   netrec_Prof(NR_PROF_LOGIC); /* the port's replay profile (netrec.h) */
   netrec_AwaitDraw();
   tb_FrameAlpha();
@@ -7483,14 +7475,10 @@ l64:
     ch_CurrentGroup = c->id;
   }
   /* tl:0x51f0ab: the characters, then the wind (ai_UpdateWind) and the cannon balls (gv_UpdateEffects); the exe
-     had them the other way round. The port's: the wind changes in the minute step (cm.c cm_ExTime), the balls fly
-     per tick (sv_SimTick); outside the ticks' steps (a LOCKSTEP game's lobby and loading) there is no game yet */
-  if (sv_CharsOn != 0 && !d3_ObjectsByTick) {
-    sv_NextTickKey();
-    ch_UpdatePositions();
-    ch_Update();
-    ch_SyncObjectOffsets();
-  }
+     had them the other way round. The port's: the characters walk and the balls fly per tick (sv_SimTick), the
+     scripts step there too, the wind changes in the minute step (cm.c cm_ExTime). Outside the ticks' steps (a
+     LOCKSTEP game's lobby and loading) all stand: a loaded game's bodies are on their way, and a frame's time is
+     each machine's own */
   if ((mask & 0x4000) != 0 && ai_Time_rec.hour != sv_WeatherHourState)
     sv_UpdateWeather();
   if (main_WeatherSound != 0)

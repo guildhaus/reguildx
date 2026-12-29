@@ -472,26 +472,18 @@ char tex_Animate(D3OBJECT *obj, unsigned int time); /* 0x460b90 */
 
 /* the shared 1.0f both paths' key fractions are subtracted from (the original loads it from memory) */
 
-/* tl:0x42ba40, the per-object animation step (d3_ForEachObject callback, ctx = d3_Time, | 0x80000000 in the
-   second pass): steps the three vertex animation slots of every active control of the mesh material, then
-   the object's path animation (hermite through the keys). The TL's has no relighting at the end (the exe's
-   d3_RelightObjectFrame of the shown frame when a slot or the path ran past the light time). */
+/* tl:0x42ba40 (d3anim_StepObject, 0x432750), the per-object animation step (d3_ForEachObject callback, ctx = d3_Time,
+   | 0x80000000 in the second pass), whose body is d3anim_Step, by one tick in the port (d3anim_TickObject): steps
+   the three vertex animation slots of every active control of the mesh material, then the object's path animation
+   (hermite through the keys). The TL's has no relighting at the end (the exe's d3_RelightObjectFrame of the shown
+   frame when a slot or the path ran past the light time). */
 static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second);
 static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth);
 
-char d3anim_StepObject(D3OBJECT *obj, void *ctx) {
-  unsigned int now = (unsigned int)ctx & 0x7fffffff;
-  unsigned int dt = now - obj->animTime;
-
-  obj->animTime = now;
-  if (dt == 0)
-    return 1;
-  return d3anim_Step(obj, now, dt, ((unsigned int)ctx >> 31) & 1);
-}
-/* the port's (the fixed sim tick, docs/simulation.md): one tick's step of d3anim_StepObject (ctx = d3_Time), by
-   one tick whatever animTime says: each of the steps a poll owes moves one tick at the same d3_Time, and the first
-   step after a stretch the frames animated (a LOCKSTEP game's lobby and loading, each machine's own ticks) moves
-   one tick, not that stretch's. The textures are the frame's (d3anim_AnimateTexture) */
+/* the port's (the fixed sim tick, docs/simulation.md): one tick's step (ctx = d3_Time), by one tick whatever
+   animTime says: each of the steps a poll owes moves one tick at the same d3_Time, and the first step after a
+   stretch without steps (a LOCKSTEP game's lobby and loading) moves one tick, not that stretch's. The textures are
+   the frame's (d3anim_AnimateTexture) */
 char d3anim_TickObject(D3OBJECT *obj, void *ctx) {
   unsigned int now = (unsigned int)ctx & 0x7fffffff;
   D3MESH *m = obj->material;
@@ -523,8 +515,8 @@ void d3anim_StepCamera(D3OBJECT *obj, float dt) {
   obj->animTime = d3_Time;
   d3anim_StepPath(obj, dt, 1);
 }
-/* the port's: the texture frame of d3anim_StepObject's first pass, by the time alone (ctx = d3_Time), per frame
-   while the objects step per tick (d3_ObjectsByTick) */
+/* the port's: the texture frame of the original's step's first pass, by the time alone (ctx = d3_Time), per frame
+   (d3_Animate): the objects step per tick */
 char d3anim_AnimateTexture(D3OBJECT *obj, void *ctx) {
   if (obj->material && obj->info && !(obj->material->flags & 0x40) && obj->type == 4)
     tex_Animate(obj, (unsigned int)ctx);

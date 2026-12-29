@@ -1677,8 +1677,6 @@ void evt_StepTick(int locals) {
     evt_StepRunning(0);
 }
 
-void evt_StepLocal(void) { evt_StepRunning(0); }
-
 unsigned int evt_SharedDigest(int *count) {
   unsigned int sum = 0;
   int i;

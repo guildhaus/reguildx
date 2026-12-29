@@ -364,8 +364,6 @@ int evt_IsShared(const EVTSCRIPT *sc);
 unsigned int evt_Clock(const EVTSCRIPT *sc);
 /* one tick's step: the shared scripts, then, with locals, the others */
 void evt_StepTick(int locals);
-/* the scripts that are not shared, for a frame where the ticks run no steps */
-void evt_StepLocal(void);
 /* the running shared scripts' count and a sum of their ids and generators, whatever their slots (netsum.c) */
 unsigned int evt_SharedDigest(int *count);
 
