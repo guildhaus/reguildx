@@ -289,7 +289,7 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
       d2_SetObjValue(bar, 0, 500, d3_Time - t0);
     if ((flags & 4) && d3_Time > t0 + 500)
       sv_PopRequest = 1;
-    if (tp_ClicksBox()) /* the port's scripted test player (testplay.h) */
+    if (tp_ClicksBox() || main_RejoinClicks()) /* the port's scripted test player (testplay.h), REJOIN= (main.h) */
       sv_PopRequest = 1;
   }
   sv_MessageBoxOpen = 0;
@@ -7617,6 +7617,7 @@ l2:
     if (ai_GameState != 0) {
       ai_SlotKeys();
       tp_Frame(); /* the port's scripted test player's dialogs, where a click on the panel opens one (testplay.h) */
+      main_RejoinFrame(); /* the port's REJOIN= test (main.h) */
     }
     if (ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].health <= 0) {
       if (d2_ClickId != -1 && (d2_PointerObj == sv_ButtonPrivileges ||

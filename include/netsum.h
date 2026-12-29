@@ -18,6 +18,8 @@
                        a row of the animals' and scripts' generators; party the scene parties by record; e the
                        events by their id; m the markets' stock blocks and goods records; f the fight)
 
+   A second game in the same process (main.h REJOIN=) writes <prefix>-p<player>-2.log and .detail.
+
    tools/netsum_diff.zig compares the logs of the machines of one game (zig build netsum-diff -- <log> <log> ...).
 
    The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
@@ -43,6 +45,11 @@ void netsum_Configure(const char *cmd);
 /* the clock reached a new game minute (cm_ExTime, the server's message 0x1e, before the minute's world steps):
    hashes the state, writes the minute's line when the log is on, and returns the total */
 unsigned long long netsum_Minute(void);
+/* the game ended (main_EndGame): the files closed, the detail lines and the ring dropped, the exact positions off */
+void netsum_EndGame(void);
+/* nonzero: the positions in pos by their bits, not by steps of 1/64 (the host's [Network] ExactPositions or
+   EXACTPOS: a game flag, the same on every machine, src/cm.c), so that a last-bit difference shows at its minute */
+extern int netsum_ExactPositions;
 /* writes a note line ("# text") to the log, when it is on, and to the ring's newest minute (netsumfmt.h) */
 void netsum_Note(const char *text);
 /* the log's first line ("# reguildx netsum 1, player <k> of <n>, network game") */

@@ -702,7 +702,17 @@ static void ns_PartyRow(NSROW *r, const G28REC *p) {
 static AIOBJ *ns_Carts[NS_MAX_CARTS];
 static int ns_NCarts;
 
-static int ns_Step(float v) { return (int)floorf(v * NS_POS_STEPS + 0.5f); }
+int netsum_ExactPositions;
+
+static int ns_Step(float v) {
+  int bits;
+
+  if (netsum_ExactPositions) {
+    memcpy(&bits, &v, sizeof(bits));
+    return bits;
+  }
+  return (int)floorf(v * NS_POS_STEPS + 0.5f);
+}
 
 static int ns_CartOrder(const void *a, const void *b) {
   int x = (*(AIOBJ *const *)a)->objId, y = (*(AIOBJ *const *)b)->objId;
@@ -1066,6 +1076,7 @@ static char ns_Prefix[260] = "netsum";
 static FILE *ns_Log;
 static FILE *ns_DetailLog;
 static int ns_Opened; /* tried to open the files (once: a failure is not retried every minute) */
+static int ns_Session; /* the games this process played before this one: the second's files are <prefix>-p<k>-2 */
 /* the detail lines are made: for the detail file or the ring (a network game's, netsumfmt.h ns_RingOn) */
 static int ns_Details;
 /* the time the minutes took, in performance counter ticks (netsum_Cost) */
@@ -1179,6 +1190,13 @@ static void ns_SumEvents(void) {
           ns_WriteDetail(t, s, 0, 0);
 }
 
+static void ns_FileName(char *path, const char *ext) {
+  if (ns_Session == 0)
+    sprintf(path, "%s-p%d.%s", ns_Prefix, ai_NetPlayer, ext);
+  else
+    sprintf(path, "%s-p%d-%d.%s", ns_Prefix, ai_NetPlayer, ns_Session + 1, ext);
+}
+
 /* the first minute: the ring and the detail lines for a network game, the files when the command line asks */
 static void ns_Open(void) {
   char path[300];
@@ -1194,15 +1212,31 @@ static void ns_Open(void) {
   ns_RingOn(ring && ns_Details);
   if (!ns_Enabled)
     return;
-  sprintf(path, "%s-p%d.log", ns_Prefix, ai_NetPlayer);
+  ns_FileName(path, "log");
   ns_Log = fopen(path, "w");
   if (ns_Log == 0)
     return;
   fprintf(ns_Log, "%s", netsum_Head());
   if (ns_Detail && ns_Details) {
-    sprintf(path, "%s-p%d.detail", ns_Prefix, ai_NetPlayer);
+    ns_FileName(path, "detail");
     ns_DetailLog = fopen(path, "w");
   }
+}
+
+void netsum_EndGame(void) {
+  if (!ns_Opened)
+    return;
+  if (ns_Log != 0)
+    fclose(ns_Log);
+  if (ns_DetailLog != 0)
+    fclose(ns_DetailLog);
+  ns_Log = 0;
+  ns_DetailLog = 0;
+  ns_DetailReset();
+  ns_Details = 0;
+  ns_Opened = 0;
+  ns_Session++;
+  netsum_ExactPositions = 0;
 }
 
 const char *netsum_Head(void) {

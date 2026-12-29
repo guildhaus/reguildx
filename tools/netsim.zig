@@ -3,7 +3,7 @@
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
 //! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
-//! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N]
+//! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N] [--rejoin N]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -108,6 +108,13 @@
 //! or unplugged machine; k above 0, the host's process holds the server. The others play on to --minutes: the run
 //! fails unless the server made the dropped player's leave and every other game took it (checkDrop). The logs are
 //! compared over the minutes all have, and those of the games that played on over theirs.
+//!
+//! --rejoin N plays a second game in the same processes (REJOIN=, include/main.h): at the first game's N-th minute
+//! its host asks for the network quicksave, leaves 15 minutes later, and every game goes back to the main menu,
+//! where the host loads the quicksave and the others join it again. The second game's logs are
+//! netsum-p<k>-2.log; --minutes counts them, and both games' logs are compared. EXACTPOS among the game arguments
+//! makes every log hash the bodies' positions by their bits (include/netsum.h), which shows a last-bit difference at
+//! its minute.
 //!
 //! --loss PCT, --latency MS and --latency-spread MS put a network between the server and every game (NETLOSS=,
 //! NETLATENCY=, NETSPREAD= on the host, whose process holds the server; src/zig/server/shell.zig `Impair`): each
@@ -248,6 +255,8 @@ const Options = struct {
     join: ?[]const u8 = null,
     /// --dump-on-stall S: the seconds without a log's growth that are a hang; 0 none
     dump_on_stall_s: u32 = default_dump_on_stall_s,
+    /// --rejoin N: every game's REJOIN= (include/main.h), a second game in the same processes
+    rejoin: ?u32 = null,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -424,6 +433,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--dump-on-stall") and has_value) {
             i += 1;
             o.dump_on_stall_s = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--rejoin") and has_value) {
+            i += 1;
+            o.rejoin = try std.fmt.parseInt(u32, args[i], 10);
+            if (o.rejoin == 0) return error.BadRejoin;
         } else if (std.mem.eql(u8, a, "--solo")) {
             o.solo = true;
         } else if (std.mem.eql(u8, a, "--load") and has_value) {
@@ -442,6 +455,8 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     if (o.solo and (o.loss_pct > 0 or o.latency_ms > 0 or o.latency_spread_ms > 0 or o.rate_kbs > 0))
         return error.NetworkSolo;
     for (o.drop, 0..) |d, k| if (d != null and k >= o.players) return error.BadDrop;
+    // the second game is a network game's, which nobody leaves on the way
+    if (o.rejoin != null) for (o.drop) |d| if (o.solo or d != null) return error.BadRejoin;
     for (o.ini.items) |v| if (v.k >= o.players) return error.BadIni;
     return o;
 }
@@ -602,6 +617,7 @@ fn startGame(
     if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
     if (o.anim_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "ANIMTEST={d}", .{n}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
+    if (o.rejoin) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "REJOIN={d}", .{n}));
     if (k == 0) {
         try argv.append(arena, "NOUPNP");
         if (o.loss_pct > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETLOSS={d}", .{o.loss_pct}));
@@ -817,7 +833,7 @@ fn run(
         }
         @memset(minutes, 0);
         for (0..o.players) |k| {
-            const name = try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k});
+            const name = try logName(arena, k, o.rejoin != null);
             if (readOptional(io, gpa, dir, name)) |text| {
                 defer gpa.free(text);
                 minutes[k] = std.mem.count(u8, text, "\n");
@@ -1105,7 +1121,7 @@ fn checkEnds(
 ) !u8 {
     var code: u8 = 0;
     for (games, 0..) |g, k| {
-        const log = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k})) orelse "";
+        const log = readOptional(io, arena, dir, try logName(arena, k, o.rejoin != null)) orelse "";
         const minutes = std.mem.count(u8, log, "\n");
         const last = lastLine(log);
         const stamp = "year 0 06:01".len;
@@ -1158,6 +1174,11 @@ fn dumpStalled(
     }
 }
 
+/// player k's checksum log, the second game's with --rejoin (include/netsum.h)
+fn logName(arena: Allocator, k: usize, second: bool) ![]const u8 {
+    return std.fmt.allocPrint(arena, "netsum-p{d}{s}.log", .{ k, if (second) "-2" else "" });
+}
+
 /// the fewest minutes of the logs of the games that play on (a dropped game's log stops)
 fn leastMinutes(minutes: []const usize, o: *const Options) usize {
     var least: ?usize = null;
@@ -1176,10 +1197,16 @@ fn compareAll(io: Io, arena: Allocator, run_dir: []const u8, diff_exe: []const u
         try every.append(arena, k);
         if (o.drop[k] == null) try on.append(arena, k);
     }
-    const code = try compareLogs(io, arena, run_dir, diff_exe, o, every.items, out);
+    if (o.rejoin != null) {
+        try out.print("netsim: the first game:\n", .{});
+        const first = try compareLogs(io, arena, run_dir, diff_exe, o, every.items, false, out);
+        try out.print("netsim: the second game:\n", .{});
+        return @max(first, try compareLogs(io, arena, run_dir, diff_exe, o, every.items, true, out));
+    }
+    const code = try compareLogs(io, arena, run_dir, diff_exe, o, every.items, false, out);
     if (on.items.len == every.items.len or on.items.len < 2) return code;
     try out.print("netsim: the games that played on:\n", .{});
-    return @max(code, try compareLogs(io, arena, run_dir, diff_exe, o, on.items, out));
+    return @max(code, try compareLogs(io, arena, run_dir, diff_exe, o, on.items, false, out));
 }
 
 /// the server's line for a lost connection's leave (src/zig/server/session.zig announceLeave) and a game's when it
@@ -1240,12 +1267,13 @@ fn compareLogs(
     diff_exe: []const u8,
     o: *const Options,
     players: []const usize,
+    second: bool,
     out: *Io.Writer,
 ) !u8 {
     var dargv: std.ArrayList([]const u8) = .empty;
     try dargv.append(arena, diff_exe);
     if (o.ignore) |ig| try dargv.appendSlice(arena, &.{ "--ignore", ig });
-    for (players) |k| try dargv.append(arena, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k}));
+    for (players) |k| try dargv.append(arena, try logName(arena, k, second));
     try out.print("netsim: compares the logs in {s}\n", .{run_dir});
     try out.flush();
     // its output through ours: a child's own stdout did not reliably show under `zig build`
@@ -1630,7 +1658,7 @@ fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *con
             code = @max(code, 2);
             continue;
         };
-        const log = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k}));
+        const log = readOptional(io, arena, dir, try logName(arena, k, o.rejoin != null));
         const end = if (log) |l| check.lastLogTime(l) else null;
         const lines = try check.scriptLines(arena, text);
         const m = try check.matchIssuer(arena, lines, trace, end);

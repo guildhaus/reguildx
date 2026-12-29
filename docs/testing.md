@@ -120,6 +120,15 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike. `--desync-test K=N` tests the desync check.
 - **A save** (`--load NAME`): starts from a save; network copies get `SAVETAG=P<k>`.
+- **A second game in the same processes** (`--rejoin 240 --minutes 300 EXACTPOS`, with the scripted run's other
+  options): at the first game's 240th minute its host asks for the network quicksave and leaves 15 minutes later as
+  the options menu leaves; every game goes back to the main menu, where the host loads the quicksave as the network
+  menu's saved game and the others join it again by address (REJOIN=, include/main.h). The second game's logs are
+  netsum-p<k>-2.log; both games' logs agree. What a game leaves behind in its process (a counter, a cache, a buffer)
+  shows here and not in a fresh process's `--load`.
+- **Exact positions** (EXACTPOS among the game arguments, or the host's `[Network] ExactPositions=1`): every
+  machine's netsum hashes the bodies' positions by their bits, not by steps of 1/64, so that the first minute of a
+  last-bit difference is the first that differs (a game flag, the host's, include/netsum.h).
 - **A screen restart** (`--solo --minutes 3200 SCREENRESTART`): the game restarts its screen once before the game, as
   a resolution change in the options does (src/main.c `main_RestartScreen`); the run reaches winter's snow in year 3,
   which draws through the weather's vertex buffers the restart makes again.

@@ -13,10 +13,11 @@ struct NETHDR;
    running is stopped first); with forward nonzero (and without NOUPNP on the command line) it asks the router by
    UPnP to forward the port to this PC while it runs (src/zig/server/upnp.zig). lookahead_ms: the wall time of the
    turns the server keeps in flight beyond the next, rounded up to whole turns (docs/lockstep.md, turns),
-   SRV_LOOKAHEAD_DEFAULT for the server's default; LOOKAHEAD=<ms> on the command line goes before it. 1: started, 0:
-   not */
+   SRV_LOOKAHEAD_DEFAULT for the server's default; LOOKAHEAD=<ms> on the command line goes before it.
+   exact_positions nonzero (the host's [Network] ExactPositions; EXACTPOS on the command line too): every machine's
+   netsum hashes the positions by their bits (netsum.h). 1: started, 0: not */
 #define SRV_LOOKAHEAD_DEFAULT (-1)
-int srv_Start(const struct NETHDR *hdr, int forward, int lookahead_ms);
+int srv_Start(const struct NETHDR *hdr, int forward, int lookahead_ms, int exact_positions);
 /* stops the server and waits for its thread's end, the forwarding removed; nothing when none runs */
 void srv_Stop(void);
 

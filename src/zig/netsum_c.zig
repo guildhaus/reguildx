@@ -162,6 +162,23 @@ export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
     return 1;
 }
 
+/// the game's end: the detail's previous values freed and the ring emptied, so that the next game in the process
+/// starts its lines afresh (its first minute writes every field, its ring holds none of this game's minutes)
+export fn ns_DetailReset() callconv(.c) void {
+    for (&prev) |*p| {
+        if (p.len > 0) gpa().free(p.*);
+        p.* = &.{};
+    }
+    for (&ring) |*l| {
+        l.summary.clearAndFree(gpa());
+        l.detail.clearAndFree(gpa());
+        l.key.clearAndFree(gpa());
+        l.is_key = false;
+    }
+    pushed = 0;
+    ring_on = false;
+}
+
 /// the detail line for the entry at place i of table t, named key (r 0: the place holds none); in a key minute
 /// (ns_KeyMinute) also all its fields into the key lines
 export fn ns_WriteDetail(t: c_int, i: c_int, key: c_int, r: ?*NSROW) callconv(.c) void {

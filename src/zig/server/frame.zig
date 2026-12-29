@@ -287,6 +287,9 @@ pub const net_player_arg = struct {
 pub const game_flag = struct {
     /// the test player's setups apply (TESTSETUP on the host's command line; testplay.h tp_SetupsOn)
     pub const test_setups: i32 = 1;
+    /// netsum hashes the bodies' positions by their bits (EXACTPOS on the host's command line or its [Network]
+    /// ExactPositions; include/netsum.h netsum_ExactPositions)
+    pub const exact_positions: i32 = 2;
 };
 
 /// CMSYS_DESYNC_*: the args of the port's CMSYS_DESYNC after its minute

@@ -3798,6 +3798,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
        on: the state as the messages before this one in the server's order left it */
     cm_SendStateHash(netsum_Minute());
     netrec_DropMinute(); /* the port's DROP= test (netrec.h), off unless given */
+    main_RejoinMinute(); /* the port's REJOIN= test (main.h), off unless given */
     tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
     crash_Minute(); /* the port's CRASHTEST= / CRASHSTACK= (crash.h) */
     /* the port's: the wind (shot.c) by the minute it now shows, here on every machine at the minute's message point;
@@ -3917,6 +3918,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       ai_NetPlayer = msg.sys.arg[CMSYS_NET_PLAYER_INDEX];
       /* the port's: the game's flags are the host's, alike on every machine (the session's) */
       tp_SetupsOn = (msg.sys.arg[CMSYS_NET_PLAYER_FLAGS] & CM_GAME_TEST_SETUPS) != 0;
+      netsum_ExactPositions = (msg.sys.arg[CMSYS_NET_PLAYER_FLAGS] & CM_GAME_EXACT_POSITIONS) != 0;
       break;
     case CMSYS_NUM_PLAYERS:
       ai_NumPlayers = *(unsigned char *)msg.sys.arg;

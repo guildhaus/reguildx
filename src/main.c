@@ -906,6 +906,113 @@ static int main_SetupHostSaved(void) {
    the network game record ls_stPathSave.net (its save name and party table) and cm_GameNet from it, the host 127.0.0.1, the network flags 0x50 and the joined character cm_JoinChar
    (version >= 0x10054: the second text and two more fields); returns 1 on success */
 int main_JoinNetworkGame(void) { return ai_JoinGameWindow() != 0 && main_SetupHostSaved(); }
+
+/* the port's REJOIN=<n> (main.h) */
+enum {
+  MAIN_REJOIN_OFF,
+  MAIN_REJOIN_FIRST,  /* the first game, until its n-th minute */
+  MAIN_REJOIN_SAVE,   /* its host's quicksave is due */
+  MAIN_REJOIN_SAVED,  /* the host waits for the minute of its leave */
+  MAIN_REJOIN_LEAVE,  /* the host's leave is due */
+  MAIN_REJOIN_ENDED,  /* the first game ends */
+  MAIN_REJOIN_MENU,   /* the menu's choice is due */
+  MAIN_REJOIN_SECOND, /* the second game */
+};
+#define MAIN_REJOIN_LEAVE_MINUTES 15
+#define MAIN_REJOIN_TRIES 10
+/* the wall time in the menu before its choice: the host's server comes up after its own menu, the others' join after
+   it, as the players did */
+#define MAIN_REJOIN_HOST_MS 500
+#define MAIN_REJOIN_JOIN_MS 3000
+static int main_RejoinStage;
+static int main_RejoinAt;
+static int main_RejoinMinutes;
+static int main_RejoinLeaveAt;
+static int main_RejoinHost;
+static int main_RejoinTries;
+static int main_RejoinSecondMinutes;
+static unsigned main_RejoinMenuAt;
+
+void main_RejoinMinute(void) {
+  if (main_RejoinStage == MAIN_REJOIN_SECOND) {
+    main_RejoinSecondMinutes++;
+    return;
+  }
+  if (main_RejoinStage == MAIN_REJOIN_OFF || main_RejoinStage >= MAIN_REJOIN_ENDED)
+    return;
+  main_RejoinMinutes++;
+  if ((ai_GameFlags & GAME_HOST) == 0)
+    return;
+  if (main_RejoinStage == MAIN_REJOIN_FIRST && main_RejoinMinutes >= main_RejoinAt)
+    main_RejoinStage = MAIN_REJOIN_SAVE;
+  else if (main_RejoinStage == MAIN_REJOIN_SAVED && main_RejoinMinutes >= main_RejoinLeaveAt)
+    main_RejoinStage = MAIN_REJOIN_LEAVE;
+}
+
+void main_RejoinFrame(void) {
+  int r;
+
+  if ((ai_GameFlags & (GAME_NETWORK | GAME_HOST)) != (GAME_NETWORK | GAME_HOST))
+    return;
+  if (main_RejoinStage == MAIN_REJOIN_SAVE && ai_HasQuicksavePlayer() != 0) {
+    main_RejoinStage = MAIN_REJOIN_SAVED;
+    main_RejoinLeaveAt = main_RejoinMinutes + MAIN_REJOIN_LEAVE_MINUTES;
+    r = ai_Quicksave();
+    netsum_Trace("rejoin: the host's quicksave at its minute %d: %s", main_RejoinMinutes,
+                 r == CM_SLOT_DONE ? "done" : "not done");
+  } else if (main_RejoinStage == MAIN_REJOIN_LEAVE) {
+    main_RejoinStage = MAIN_REJOIN_ENDED;
+    netsum_Trace("rejoin: the host leaves the game at its minute %d", main_RejoinMinutes);
+    /* ai_OptionsMenu's leave, confirmed */
+    cm_AwaitSlot(cm_SendPlayerId(), SV_FRAME_WAIT);
+    ai_GameOver = 1;
+    sv_PopTo(main_GameLoop);
+  }
+}
+
+/* the box of the first game's end ("Ein Spieler hat die Partie verlassen"), which the players clicked away */
+int main_RejoinClicks(void) {
+  return main_RejoinStage != MAIN_REJOIN_OFF && main_RejoinStage != MAIN_REJOIN_SECOND && ai_GameOver != 0;
+}
+
+/* a game ended: 1 when the menu is to run once more for the second game */
+static int main_RejoinNext(void) {
+  if (main_RejoinStage == MAIN_REJOIN_OFF)
+    return 0;
+  if (main_RejoinStage == MAIN_REJOIN_SECOND) {
+    if (main_RejoinSecondMinutes > 0 || main_RejoinHost || ++main_RejoinTries >= MAIN_REJOIN_TRIES)
+      return 0;
+    netsum_Trace("rejoin: the join found no game, try %d", main_RejoinTries + 1);
+  } else
+    main_RejoinHost = (ai_GameFlags & GAME_HOST) != 0;
+  main_RejoinStage = MAIN_REJOIN_MENU;
+  main_RejoinMenuAt = timeGetTime() + (main_RejoinHost ? MAIN_REJOIN_HOST_MS : MAIN_REJOIN_JOIN_MS);
+  return 1;
+}
+
+/* the menu's choice for the second game, as its buttons make it: the network menu's saved game (main_JoinNetworkGame
+   with the quicksave picked) on the host, the search window's join by address on the others; 1 when made */
+static int main_RejoinChoose(void) {
+  if (main_RejoinStage != MAIN_REJOIN_MENU || timeGetTime() < main_RejoinMenuAt)
+    return 0;
+  main_RejoinStage = MAIN_REJOIN_SECOND;
+  ai_MissionMode = -2;
+  if (main_RejoinHost) {
+    ai_GameFlags = GAME_NETWORK;
+    strcpy(main_NetSaveName_str, "QUICKSAVE");
+    if (!main_SetupHostSaved()) {
+      netsum_Trace("rejoin: no network quicksave");
+      ai_GameFlags = 0;
+      main_QuitProgram = 1;
+      return 1;
+    }
+  } else {
+    ai_GameFlags = (GAME_NEW | GAME_NETWORK);
+    memset(&cm_GameNet, 0, sizeof(cm_GameNet));
+  }
+  netsum_Trace("rejoin: the menu's choice, game flags 0x%x", ai_GameFlags);
+  return 1;
+}
 /* 0x532c30, the "Menu\CHOOSENETWORK_IP" dialog: asks for the host address (the INI value [Network] Host, default 127.0.0.1), stores the entered address in 0x75e1c0 and in the INI file 0x75e480; returns 1 when
    confirmed. The port's: the address may name a host on the internet and its port ("host:port", main_JoinAddress) */
 
@@ -1360,6 +1467,8 @@ void main_Menue(void) {
   dii_Last = 0;
   msx_SetFadeTime(2000);
   do {
+    if (main_RejoinChoose()) /* the port's REJOIN= (main.h) */
+      sv_PopRequest = 1;
     d2_MenuNavigate(grp);
     if (again != 0) {
       d2_ShowPicture(0x797);
@@ -3011,6 +3120,7 @@ void main_EndGame(void) {
   ai_FreePicture();
   anm_Free();
   ai_ResetMessages();
+  netsum_EndGame();
   udp_Exit();
   net_Close();
   /* the port's: the host's server ends with its game (the others' connections close), where the original's ran on
@@ -4589,7 +4699,8 @@ void main_GameLoop(int ctl) {
       /* the port's: the router forwards the game port while the server runs ([Network] UPnP, default on); the
          turns in flight are the host's [Network] Lookahead, in ms */
       iv = srv_Start(&ls_stPathSave.net, GetPrivateProfileIntA("Network", "UPnP", 1, ai_OptionsFileArray),
-                     GetPrivateProfileIntA("Network", "Lookahead", SRV_LOOKAHEAD_DEFAULT, ai_OptionsFileArray));
+                     GetPrivateProfileIntA("Network", "Lookahead", SRV_LOOKAHEAD_DEFAULT, ai_OptionsFileArray),
+                     GetPrivateProfileIntA("Network", "ExactPositions", 0, ai_OptionsFileArray));
       netsum_Trace("host: server start %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
       if (iv == 0) {
         sv_FrameMask = 0x66087;
@@ -5284,6 +5395,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   if (strstr(cmd, "AUTOPLAY") != 0)
     main_AutoPlay = 1;
+  if (main_UnquotedArg(cmd, "REJOIN=", num, sizeof(num)) && atoi(num) > 0 && net != 0) {
+    main_RejoinAt = atoi(num);
+    main_RejoinStage = MAIN_REJOIN_FIRST;
+  }
   /* the port's MINIMIZED: the window starts minimised and does not take the focus (main_CreateWindow), so that the
      copies tools/netsim.zig and tools/netreplay.zig start do not cover the user's windows */
   if (strstr(cmd, "MINIMIZED") != 0)
@@ -5431,7 +5546,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
         main_GameLoop(0);
       } while (ai_LeaveGame != 0);
     }
-    if (main_DirectStart != 0 || net != 0)
+    if (main_RejoinNext()) {
+      net = 0;
+      autoHost = 0;
+      autoHostLoad = 0;
+    } else if (main_DirectStart != 0 || net != 0)
       main_QuitProgram = 1;
     sv_PopRequest = 0;
     sv_FrameDepth = 0;

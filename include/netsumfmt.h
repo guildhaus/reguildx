@@ -71,6 +71,8 @@ int ns_DetailInit(int t, int count);
 /* the detail line for the entry at place i of table t, named key (its index, an event's id), into the minute's
    lines; r 0: the place holds none. In a key minute also all its fields (ns_KeyMinute) */
 void ns_WriteDetail(int t, int i, int key, NSROW *r);
+/* the game's end: the detail's previous values and the ring's minutes dropped, for the next game in the process */
+void ns_DetailReset(void);
 /* the ring of the last minutes' lines (netsum_c.zig): on for this game, from the next minute on */
 void ns_RingOn(int on);
 /* nonzero when the minute being written is a key minute of the ring */

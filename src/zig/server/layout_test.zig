@@ -114,6 +114,7 @@ const zig_values = .{
     .{ "CMSYS_NET_PLAYER_INDEX", frame.net_player_arg.index },
     .{ "CMSYS_NET_PLAYER_FLAGS", frame.net_player_arg.flags },
     .{ "CM_GAME_TEST_SETUPS", frame.game_flag.test_setups },
+    .{ "CM_GAME_EXACT_POSITIONS", frame.game_flag.exact_positions },
     .{ "CMSYS_SYNC", @backingInt(frame.Sys.sync) },
     .{ "CMSYS_SPEED", @backingInt(frame.Sys.speed) },
     .{ "CMSYS_PLAYER_LEFT", @backingInt(frame.Sys.player_left) },

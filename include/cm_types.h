@@ -939,6 +939,7 @@ typedef struct
 #define CMSYS_NET_PLAYER_INDEX 0
 #define CMSYS_NET_PLAYER_FLAGS 1 /* the port's: the game's flags CM_GAME_*, the host's, the same for every machine */
 #define CM_GAME_TEST_SETUPS 1    /* the test player's setups apply (testplay.h tp_SetupsOn) */
+#define CM_GAME_EXACT_POSITIONS 2 /* netsum hashes the positions by their bits (netsum.h netsum_ExactPositions) */
 #define CMSYS_MISSION_PARTNER 8  /* takes ai_MissionPartner: arg[0] the partner's netId */
 #define CMSYS_MISSION_MODE 9  /* ai_MissionMode (b) and its seed arg[CMSYS_MISSION_SEED] */
 #define CMSYS_MISSION_SEED 1

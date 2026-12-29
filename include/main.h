@@ -100,6 +100,14 @@ extern int main_AutoPlay; /* the port's AUTOPLAY command line option: the lobby 
                             (tools/netsim.zig) */
 extern int main_Minimized; /* the port's MINIMIZED command line option: the game window starts minimised and does not
                              take the focus (main_CreateWindow; tools/netsim.zig, tools/netreplay.zig) */
+/* The port's REJOIN=<n>, a test's: a second network game in the same process, as players who go back to the menu
+   and meet again (tools/netsim.zig --rejoin). At the first game's n-th minute its host asks for the network
+   quicksave and leaves the game 15 minutes later as the options menu leaves it; the game ends on every machine. Each
+   process then runs the main menu once more, where the host loads that save as the network menu's saved game and
+   the others join it by address again. A join that finds no game tries again from the menu. */
+void main_RejoinMinute(void); /* cm_ExTime, every game minute */
+void main_RejoinFrame(void);  /* the game screen's frame (sv.c, where the test player's dialogs run) */
+int main_RejoinClicks(void);  /* nonzero while a box between the games is to be clicked away (sv_MessageBox) */
 extern int
     main_DirectStart; /* 0x6f2434, nonzero: WinMain skips the main menu and starts the single player game at once */
 extern int

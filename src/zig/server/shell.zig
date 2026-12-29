@@ -65,6 +65,8 @@ pub const Options = struct {
     /// TESTSETUP: the test player's setups apply in the game (frame.game_flag.test_setups); the host's word, which
     /// the session hands to every machine
     test_setups: bool = false,
+    /// EXACTPOS: netsum hashes the positions by their bits (frame.game_flag.exact_positions), the host's word too
+    exact_positions: bool = false,
     /// netsim's network: NETLOSS=<percent>, NETLATENCY=<ms>, NETSPREAD=<ms>, NETRATE=<KB/s>
     impair: Impair = .{},
     /// not NOUPNP: the router is asked to forward the game port (upnp.zig); netsim's games leave the router alone
@@ -85,6 +87,7 @@ pub const Options = struct {
             // the whole line as the game read it (main.c's strstr), not the truncated copy: netsim's lines with their
             // paths can be longer
             .test_setups = std.mem.indexOf(u8, cmd_line, "TESTSETUP") != null,
+            .exact_positions = std.mem.indexOf(u8, cmd_line, "EXACTPOS") != null,
         };
         if (number(line, "TIMESCALE=")) |n| o.timescale = @max(1, n);
         if (number(line, "NETLOSS=")) |n| o.impair.loss_pct = @min(n, Impair.all);
@@ -102,7 +105,8 @@ pub const Options = struct {
 
     /// the game's flags (frame.game_flag) of these options
     pub fn gameFlags(o: Options) i32 {
-        return if (o.test_setups) frame.game_flag.test_setups else 0;
+        const setups = if (o.test_setups) frame.game_flag.test_setups else 0;
+        return setups | if (o.exact_positions) frame.game_flag.exact_positions else 0;
     }
 
     /// atoi's leading digits (a sign, then digits; anything else ends them), 0 without any
@@ -713,6 +717,8 @@ test "the options: TESTSETUP as the game read it, the game's flag" {
     try testing.expect(o.test_setups);
     try testing.expectEqual(frame.game_flag.test_setups, o.gameFlags());
     try testing.expect(!Options.parse("x.exe testsetup").test_setups);
+    const both = frame.game_flag.test_setups | frame.game_flag.exact_positions;
+    try testing.expectEqual(both, Options.parse("x.exe TESTSETUP EXACTPOS").gameFlags());
 }
 
 test "the options: netsim's network, the loss at most all" {
