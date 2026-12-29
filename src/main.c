@@ -3067,6 +3067,9 @@ void main_StartGame(void) {
   tb_GameTicks = 0;
   sv_ResetTickKey();
   he_AgeCarryRecs();
+  /* the port's: the goods reserves' walk (lcdom.c lc_UpdateGoodsReserves) begins at the first character on every
+     machine, also in a process that played a game before; it is in no save */
+  lc_Settings.reserveCursor = 0;
   gv_ClearCrimes();
   ord_ResetStatistics();
   main_BookObject = d3io_LoadObjectRef("Buch", "Buch");

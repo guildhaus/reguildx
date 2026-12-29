@@ -126,7 +126,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "menu.h"
 #include "sv.h"
 #include "sv_quickjump.h"
-#include "aishared.h" /* the used-up good's home */
+#include "aishared.h" /* the goods reserves' shared region */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -7432,9 +7432,18 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
    word 0x5a, and a character that can act (0x47e7f0) and is not of kind 7 sells it (one, cm_SendExSellObject);
    a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on. The port's: every
    machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice, and every
-   machine clears the flag 0x20 itself, where each sent it (docs/simulation.md, seam B). The sale stays sent, by the
-   character's home machine (aishared.h): a human's own one, or for one who left the first machine still playing,
-   which the kind 7 test of the original left out */
+   machine clears the flag 0x20 itself, where each sent it (docs/simulation.md, seam B). It runs in the characters'
+   shared region, so every machine takes the used-up goods out of every character's inventory in place (aishared.h),
+   where the original's machine sold its own player's and the AI's it ran, for one who left the game as well, which
+   the kind 7 test of the original left out. The sales go after the character's inventory is walked: one in place
+   takes the good out of the list the walk follows */
+/* the used-up goods of one character, at most one per object of its inventory that the walk reaches */
+#define LC_RESERVE_SALES 0x100
+
+typedef struct LCUSEDUP {
+  int owner; /* AIOBJ.ownerId, the seller */
+  int good;  /* AIOBJ.id */
+} LCUSEDUP;
 
 void lc_UpdateGoodsReserves(void) {
   char text[0x400];
@@ -7443,14 +7452,20 @@ void lc_UpdateGoodsReserves(void) {
   AIBLD *bld;
   int i;
   int cursor;
+  LCUSEDUP sold[LC_RESERVE_SALES];
+  int n;
+  int k;
+  AISHARED region;
 
   if (ai_PlayerId >= 0x300)
     return;
+  region = ai_SharedBegin(AI_PART_CHARS);
   gm_MinutesBetween(&lc_Settings.reserveTime, &ai_Time_rec);
   cursor = lc_Settings.reserveCursor;
   for (i = cursor; i < cursor + 0x20 && i < 0x300; i++) {
     if (ai_Chars[i].id == 0xffff)
       continue;
+    n = 0;
     o = gm_Query(ai_Chars[i].inventory, 1, 5);
     if (o != 0) {
       do {
@@ -7477,17 +7492,22 @@ void lc_UpdateGoodsReserves(void) {
             if (bld != 0)
               bld->flags5a &= ~AIBLD_FL_UNKENDUNK;
           }
-          if (ai_IsHome(&ai_Chars[i]) && !AI_IS_HISTORY_CHAR(&ai_Chars[i]))
-            cm_SendExSellObject(-1, o->ownerId, o->id, 1, ai_TownSlot, 0);
+          if (!AI_IS_HISTORY_CHAR(&ai_Chars[i]) && n < LC_RESERVE_SALES) {
+            sold[n].owner = o->ownerId;
+            sold[n++].good = o->id;
+          }
         } else if (o->good.active != 0) {
           o->good.active = 0;
         }
       } while ((o = gm_QueryNext()) != 0);
     }
+    for (k = 0; k < n; k++)
+      cm_SendExSellObject(-1, sold[k].owner, sold[k].good, 1, ai_TownSlot, 0);
     cursor = lc_Settings.reserveCursor;
   }
   lc_Settings.reserveTime = ai_Time_rec;
   lc_Settings.reserveCursor = (i + 1) % 0x300;
+  ai_SharedEnd(region);
 }
 /* 0x5ba980, asks whether the player uses the inventory good o (the inventory panel's click on a Domizil good):
    the form "panel\useobj" prints text 0xfe3 (its name and rank) when the good's mask leaves the player's
