@@ -3554,16 +3554,15 @@ void ai_LoadTownMap(void) {
    copied in as its filter, flags, the title name or "") and runs it until the pick: flags 4 offers the
    ambush spots (a click on a spot control hands its object to cb, or ends the window without one), flags 8 the
    building placement sites (a click picks the ai_PlacementSites entry and ends the window), and a click on a
-   building mark picks the building (flags 1) or runs ai_LawSelectionEntry on it (flags 2, which calls cb
-   itself); with flags 1 the picked building goes to cb (with the window disabled meanwhile), without a cb the
-   pick ends the window. The right button closes it. Returns the pick (0: none) after the campaign step 0xd
+   building mark picks the building (flags 1), which goes to cb (with the window disabled meanwhile); without a cb
+   the pick ends the window. The right button closes it. Returns the pick (0: none) after the campaign step 0xd
    and ai_CloseMapWindow. The record is 0x27ac bytes in the original's 0x27b0-byte frame (ai_OpenTownMap stores
-   the background tile at +0x27a8). The fifth argument is not read. cb is old-style: its callbacks take (the picked
-   building, the building) for flags 1 (lc.c's windows: AIBLD *place, AIBLD *target) and (the spot, the spot) for
-   flags 4 (char *); both calls push two dwords and read no result (0x5b22f6 / 0x5b248f) */
+   the background tile at +0x27a8). The fifth argument is not read. The original's one old-style callback took (the
+   picked building, the building) for flags 1 and (the spot, the spot) for flags 4, its result unread (0x5b22f6 /
+   0x5b248f); the port's gives each kind its own (ai_MapPickSpot for the spots). The original's flags 2 ran the law
+   selection (0x5c4100, its character choice 0x5c3bb0) on the building, which no caller asks for */
 
-void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, void (*cb)(),
-                 int unused) {
+static void *lc_MapPickRun(unsigned int flags, AMOUNTCFG *req, char *name, LCMAPPICK cb, LCSPOTPICK spotCb) {
   LCMAPWIN map;
   void *picked;
   int i;
@@ -3579,7 +3578,7 @@ void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, void (*cb)(),
     strcpy(map.name, "");
   ai_OpenTownMap(&map);
   ai_BuildTownMap(&map);
-  while (sv_RunFrame((void (*)())ai_MapPick, 0x677c7) != 0) {
+  while (sv_RunFrame(ai_MapPick, 0x677c7) != 0) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     ai_MapScrollEnabled = d2_FocusedInput == 0;
@@ -3589,10 +3588,10 @@ void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, void (*cb)(),
         for (i = 0; i < 0x10; i++) {
           if (map.spotCtrls[i] != -1 && d2_PointerObj == map.spotCtrls[i]) {
             picked = d2_Objs_ptr[map.spotCtrls[i]].user;
-            if (picked != 0 && cb != 0) {
+            if (picked != 0 && spotCb != 0) {
               d2_SetViewEnabled(map.view, 0);
               d2_EnableObject(d2_WinsTbl[map.screen].parent, 0);
-              cb(picked, picked);
+              spotCb(picked, picked);
               d2_SetViewEnabled(map.view, 1);
               d2_EnableObject(d2_WinsTbl[map.screen].parent, 1);
             } else {
@@ -3615,28 +3614,15 @@ void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, void (*cb)(),
       if (d2_PointerObj == -1 || d2_PointerObj != map.marks[i].ctrl ||
           dm_L.lclick == 0)
         continue;
-      picked = 0;
-      if (flags & 1) {
-        picked = map.marks[i].bld;
-      } else if (flags & 2) {
-        d2_SetViewEnabled(map.view, 0);
-        d2_EnableObject(d2_WinsTbl[map.screen].parent, 0);
-        /* clang-format off */
-        picked = ai_LawSelectionEntry(map.marks[i].bld, req, name, (void (*)(AICHAR *, AIBLD *))cb);  /* @original: flags 2 (no caller in this build) hands the old-style callback to the law selection, which calls it with the character and the building */
-        /* clang-format on */
-        d2_EnableObject(d2_WinsTbl[map.screen].parent, 1);
-        d2_SetViewEnabled(map.view, 1);
-      } else {
+      if ((flags & 1) == 0)
         continue;
-      }
+      picked = map.marks[i].bld;
       if (picked == 0)
         continue;
       if (cb == 0) {
         sv_PopRequest = 1;
         break;
       }
-      if (flags & 2)
-        continue;
       d2_SetViewEnabled(map.view, 0);
       d2_EnableObject(d2_WinsTbl[map.screen].parent, 0);
       cb(picked, map.marks[i].bld);
@@ -3649,6 +3635,12 @@ void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, void (*cb)(),
   ai_CloseMapWindow(&map);
   return picked;
 }
+
+void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, LCMAPPICK cb, int unused) {
+  return lc_MapPickRun(flags, req, name, cb, 0);
+}
+
+void *ai_MapPickSpot(char *name, LCSPOTPICK cb) { return lc_MapPickRun(4, 0, name, 0, cb); }
 /* 0x5b2530, the new storage slot window "Handel\Handel_Lager_Neuer_Slot" of the store obj in the building bld
    (384 B, ai_StorageWindow): the caption 0x10b; a store of type 0x116 offers one upgrade (0x10e) while level is
    below the type's max116, else the text 0x111; the others offer the first slot (0x10c) while level is below
@@ -4145,7 +4137,7 @@ void ai_ShowWindowRow(AIWINDOWROW *row);
 /* 0x5b3630, the sabotage window "misc\perga_rolle" (ai_RobberContact's map pick callback, with the picked
    building target; nothing for none or an ownerless one). @original: the body reads its first parameter as a
    character (he_NoEvent4bPair / 2ePair / 88Pair with it, its id word at +0 for the texts 0x1704 / 0x409f), the
-   (character, building) call of ai_MapPick's flags 2 (ai_LawSelectionEntry), but ai_RobberContact registers it
+   (character, building) call of ai_MapPick's flags 2 (the law selection 0x5c4100), but ai_RobberContact registers it
    with flags 1 (push 1 at 0x596510), whose call passes the picked building as both arguments (0x5b23b5,
    0x5b248f): the game's own mismatch, kept (byte). The price is 2 % of the player's worth
    plus 5 % of the building's equipment value (gm_EquipmentValue 100), halved when the order 0x1b reports the flag
@@ -4157,7 +4149,8 @@ void ai_ShowWindowRow(AIWINDOWROW *row);
    building, the price; in the cm group "sabotage") and tells it with the text 0x1701, a right click or the
    button 1 close it. Returns 1 once the sabotage was ordered, else 0 */
 
-int ai_SabotageCallback(AICHAR *ch, AIBLD *target) {
+int ai_SabotageCallback(AIBLD *place, AIBLD *target) {
+  AICHAR *ch = (AICHAR *)place; /* @original: the building read as a character, see above */
   int ordered;
   int price;
   int win;

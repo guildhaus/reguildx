@@ -333,7 +333,7 @@ void sv_FitForm(
 void sv_ResetScreenClip(
     void); /* 0x520f20, sv.c: resets the screen clip and the scene state */
 void sv_PopTo(
-    void (*v)()); /* 0x52fb50, sv.c: pops the screen stack to the record whose
+    const void *v); /* 0x52fb50, sv.c (sv.h SVSCREEN): pops the screen stack to the record whose
        first word is v (sets sv_PopRequest to its distance) */
 int cm_SendPlayerId(
     void); /* 0x4c3f90, cm.c: sends message 0x13 with the local player's

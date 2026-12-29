@@ -1803,7 +1803,7 @@ EVTSCRIPT *ai_SeanceRitual(AIBLD *rec, GVSEANCE *ev) {
           i++;
         }
       }
-    } while (sv_RunFrame((void (*)())ai_SeanceRitual, 0x743c7) != 0);
+    } while (sv_RunFrame(ai_SeanceRitual, 0x743c7) != 0);
   }
   d2_CloseView(win);
   return script;

@@ -80,11 +80,13 @@ typedef struct
   int pad24;
 } SVMEMBERROW;
 
+/* a screen's identity on the frame stack: the function whose loop runs the screen. Nothing calls it through this:
+   sv_RunFrame and sv_PopTo only compare and keep it, so the functions of every signature share one key type */
+typedef const void *SVSCREEN;
+
 typedef struct
     SVFRAME { /* 8 bytes, an entry of the frame stack sv_Frames (sv.c sv_RunFrame: "MASTER()") */
-  void (
-      *cb)(); /* 0x00, the frame callback registered at this depth (a function of any
-                 type: sv_RunFrame only compares and keeps it) */
+  SVSCREEN cb; /* 0x00, the screen registered at this depth */
   char pad04[4];
 } SVFRAME;
 

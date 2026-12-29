@@ -192,7 +192,7 @@ void sv_BookBack(SVBOOK *bk);                                   /* 0x52fa00 */
 int sv_CreateScrollForm(void);                                  /* 0x52fa10 */
 void sv_DestroyScrollForm(void);                                /* 0x52fa90 */
 void sv_ScrollFormAnimate(void);                                /* 0x52fad0 */
-void sv_PopTo(void (*v)());                                     /* 0x52fb50 */
+void sv_PopTo(SVSCREEN v);                                      /* 0x52fb50 */
 int sv_PumpMessages(void);                                      /* 0x52fb80 */
 void sv_NetworkSyncWait(unsigned fl);                           /* 0x52fc10 */
 void sv_BroadcastText(unsigned fl, char *t);                    /* 0x52fcf0 */
@@ -217,7 +217,7 @@ int sv_RainLevel(void);
 int sv_SnowLevel(void);
 void sv_AdvanceGame(void);                                      /* 0x5307f0 */
 void sv_SetScreenCenter(unsigned fl);                           /* 0x530900 */
-int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
+int sv_RunFrame(SVSCREEN cb, unsigned mask);                    /* 0x5309a0 */
 /* sv_RunFrame's mask bits the port names: the network (sends, receives, runs the messages; every 7 ticks, every
    frame while the turns are used up) */
 #define SV_FRAME_NET 0x20000

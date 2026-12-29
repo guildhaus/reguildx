@@ -1525,8 +1525,7 @@ void ai_WatchPlanStart(AIBLD *building) {
   if (sv_CheckCharacterFlag(building) != 0 || building == 0)
     return;
   sv_OpenPlayerBar(building, 0);
-  ai_MapPick(4, 0, txt_Ptrs[TXT_MN_STADTWACHE_UMLAND_STADTUEBERSICHT],
-             ai_WatchPlanWindow, 0);
+  ai_MapPickSpot(txt_Ptrs[TXT_MN_STADTWACHE_UMLAND_STADTUEBERSICHT], ai_WatchPlanWindow);
   sv_ClosePlayerBar();
   sv_ClearSelection();
 }

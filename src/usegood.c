@@ -251,16 +251,6 @@ typedef struct
               LCAMOUNTROW *rows);
 } AIAMOUNTTAB;
 extern AIAMOUNTTAB ai_AmountTabs[]; /* 0x62d148, the eight tabs */
-typedef struct
-    LCPICKROW { /* 0x20 bytes, one character row of ai_PickBuildingChar */
-  int icon;     /* 0x00, the row's picture object 0x5db, the click target */
-  int portrait; /* 0x04, the character's portrait (gm_Portrait) */
-  int name;     /* 0x08, the name text */
-  int bar;      /* 0x0c, the liking slider (disabled: a bar) */
-  int pad10;
-  int id; /* 0x14, the character id */
-  int pad18[2];
-} LCPICKROW;
 typedef struct LCFAMILYBOX { /* 0x10 bytes, one box of the family tree window */
   unsigned short id; /* 0x00, the character id, 0xffff: the box is empty */
   short pad02;

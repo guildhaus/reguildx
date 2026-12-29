@@ -218,7 +218,7 @@ int lobby_Screen(void) {
       sv_PopRequest = 1;
     } else if (cm_LobbyAllReady() != 0) {
       sv_PopRequest = 1;
-    } else if (main_AutoPlay != 0 && autoReady == 0 && sv_Frames[sv_FrameDepth].cb == (void (*)())lobby_Screen) {
+    } else if (main_AutoPlay != 0 && autoReady == 0 && sv_Frames[sv_FrameDepth].cb == lobby_Screen) {
       /* the port's AUTOPLAY (main.h): ready once, as if the ready button were pressed. Not before the lobby's
          first frame: the pop request of all ready would come before sv_RunFrame registered the lobby, which then
          returns at once and leaves the request to the next screen (the game's round loop ended on it) */

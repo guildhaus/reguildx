@@ -844,8 +844,13 @@ struct D3OBJECT *ai_CreateCityPoint(
 void ai_LoadTownMap(
     void); /* 0x5b2090, loads the town map picture of the own player */
 int ai_OpenTransportBuy(struct AIBLD *building); /* 0x5af1c0 */
-void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, void (*cb)(),
-                 int unused);               /* 0x5b2180 */
+/* ai_MapPick's callback: the picked building and the building of its mark (the same); its result is not read */
+typedef int (*LCMAPPICK)(struct AIBLD *place, struct AIBLD *target);
+/* ai_MapPickSpot's: the picked spot's name, twice */
+typedef int (*LCSPOTPICK)(char *spot, char *place);
+void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, LCMAPPICK cb,
+                 int unused);                     /* 0x5b2180 */
+void *ai_MapPickSpot(char *name, LCSPOTPICK cb); /* the port's: ai_MapPick with flags 4, the ambush spots */
 void ai_OpenRobberBribe(struct AIBLD *bld); /* 0x5b4bf0 */
 int ai_DrohbriefWindow(struct AIBLD *bld);  /* 0x5b4fb0 */
 void ai_LeftAlignedText(char *text, int x, int y, int w,
@@ -859,10 +864,6 @@ ai_SpecialAmountWindow(struct AMOUNTCFG *filter, char *caption, int tab,
                        int (*pick)(struct AICHAR *, int)); /* 0x5c0970 */
 int ai_PassesMapPickFilter(struct AICHAR *me, struct AMOUNTCFG *cfg,
                            struct AIBLD *bld); /* 0x5c39a0 */
-struct AICHAR *ai_LawSelectionEntry(struct AIBLD *bld, struct AMOUNTCFG *filter,
-                                    char *text,
-                                    void (*cb)(struct AICHAR *,
-                                               struct AIBLD *)); /* 0x5c4100 */
 int ai_GiftWindow(struct AICHAR *giver, struct AICHAR *chr);     /* 0x5c6050 */
 void ai_HandleMapKey(void);     /* 0x591170, a key of the map window */
 void ai_InventoryPanel(void);   /* 0x5bac10, the inventory panel */

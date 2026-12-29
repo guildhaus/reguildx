@@ -58,7 +58,7 @@ extern int di_MinX;
 extern int d3t_BoxCornerIdx;   /* 0x5f3418 (d3_tools.c) */
 extern int gm_CntNodeTree;
 
-extern int ai_SabotageCallback();
+int ai_SabotageCallback(AIBLD *place, AIBLD *target);
 
 extern GAPDATA full_data_602568[];
 extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
@@ -2255,7 +2255,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
           result = 0;
         }
       }
-    } while (sv_RunFrame((void (*)())lc_GebaeudeAusrichten, 0x657c7) != 0);
+    } while (sv_RunFrame(lc_GebaeudeAusrichten, 0x657c7) != 0);
     if (result == 0) {
       d3if_Delete(model);
       strcpy(out, "");
@@ -3902,7 +3902,7 @@ void ai_InformationContact(AIBLD *building) {
    the selection; the second button (0x1a96) and a right click close it. Returns 1 once the ambush was ordered,
    else 0 */
 
-int ai_BreakInCallback(char *place) {
+int ai_BreakInCallback(char *place, char *same) {
   AIMSG msg;
   int win;
   int order;
@@ -3970,9 +3970,7 @@ int ai_BreakInCallback(char *place) {
 void ai_BreakInWindow(AIBLD *building) {
   if (sv_CheckCharacterFlag(building) == 0) {
     sv_OpenPlayerBar(building, 0);
-    ai_MapPick(4, 0,
-               txt_Ptrs[TXT_MN_RAEUBER_TRANSPORTER_UEBERFALL_STADTUEBERSICHT],
-               ai_BreakInCallback, 0);
+    ai_MapPickSpot(txt_Ptrs[TXT_MN_RAEUBER_TRANSPORTER_UEBERFALL_STADTUEBERSICHT], ai_BreakInCallback);
     sv_ClosePlayerBar();
     sv_ClearSelection();
   }
@@ -4196,7 +4194,7 @@ void ai_OpenBribe(AIBLD *building) {
    first button posts the spy message 0x40 (the target, the guild building, up to eight selected characters as
    ids, flags 1; the text 0x19e3 when nobody is selected), the second button and a right click close it */
 
-void ai_BriberyWindow(AIBLD *place, AIBLD *target) {
+int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   AIMSG msg;
   AIOBJ *reports[0x10];
   char limitText[0x100];
@@ -4216,11 +4214,11 @@ void ai_BriberyWindow(AIBLD *place, AIBLD *target) {
 
   uncovered = 0;
   if (target == 0 || target->owner == 0xffff)
-    return;
+    return 0;
   if (he_NoProtectionEvent(target) == 0) {
     txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_EVENT, target->owner, target);
     sv_MessageBox((intptr_t)text, uncovered);
-    return;
+    return 0;
   }
   type = &ai_BTypesPtr[target->type];
   n = 0;
@@ -4244,7 +4242,7 @@ void ai_BriberyWindow(AIBLD *place, AIBLD *target) {
     txt_Format(limitText, TXT_MN_DIEBESGILDE_SPIONAGE_MB_ZUVIEL, n,
                ai_FallbackBuilding);
     sv_MessageBox((intptr_t)limitText, 0);
-    return;
+    return 0;
   }
   ch = &ai_Chars[target->owner];
   win = d2_OpenForm(0, 0, "misc\\Bestechung");
@@ -4284,6 +4282,7 @@ void ai_BriberyWindow(AIBLD *place, AIBLD *target) {
       sv_PopRequest = 1;
   } while (sv_RunFrame(ai_BriberyWindow, 0x677c7) != 0);
   d2_CloseView(win);
+  return 0;
 }
 /* 0x594b10, opens the spying map pick (150 B): when the character of the building is free (sv_CheckCharacterFlag
    0x520fe0 is 0) and the building is not 0, the 0x50-byte config is zeroed (flags +4 = 0x400, +0x4c = 0x727,
@@ -4318,7 +4317,7 @@ void ai_OpenSpying(AIBLD *building) {
    flags 1) and takes 1 off the player's money (gm_SendMoneyDelta), or shows the text 0x1a79 when nobody is
    selected; the second button and a right click close it. Clears the selection at the end */
 
-void ai_RaidWindow(AIBLD *place, AIBLD *target) {
+int ai_RaidWindow(AIBLD *place, AIBLD *target) {
   AIMSG msg;
   char text[0x400];
   int win;
@@ -4329,11 +4328,11 @@ void ai_RaidWindow(AIBLD *place, AIBLD *target) {
   int i;
 
   if (target == 0 || target->owner == 0xffff)
-    return;
+    return 0;
   if (he_NoProtectionEvent(target) == 0) {
     txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_EVENT, target->owner, target);
     sv_MessageBox((intptr_t)text, 0);
-    return;
+    return 0;
   }
   win = d2_OpenForm(0, 0, "locations\\raeuberlager\\raubzug");
   d2_CentreViewWindows(win);
@@ -4371,6 +4370,7 @@ void ai_RaidWindow(AIBLD *place, AIBLD *target) {
   } while (sv_RunFrame(ai_RaidWindow, 0x677c7) != 0);
   d2_CloseView(win);
   sv_ClearSelection();
+  return 0;
 }
 /* 0x594db0, opens the raid map pick (158 B): as ai_OpenSpying (the character flag 0x520fe0, the 0x50-byte config
    zeroed with +4 = 0x400, +0x4c = 0x727, +0x10 = 6) but +8 = 0xa07443a0, +0xc = 1, the prompt 0x1a83
@@ -9627,16 +9627,6 @@ typedef struct
               LCAMOUNTROW *rows);
 } AIAMOUNTTAB;
 extern AIAMOUNTTAB ai_AmountTabs[]; /* 0x62d148, the eight tabs */
-typedef struct
-    LCPICKROW { /* 0x20 bytes, one character row of ai_PickBuildingChar */
-  int icon;     /* 0x00, the row's picture object 0x5db, the click target */
-  int portrait; /* 0x04, the character's portrait (gm_Portrait) */
-  int name;     /* 0x08, the name text */
-  int bar;      /* 0x0c, the liking slider (disabled: a bar) */
-  int pad10;
-  int id; /* 0x14, the character id */
-  int pad18[2];
-} LCPICKROW;
 typedef struct LCFAMILYBOX { /* 0x10 bytes, one box of the family tree window */
   unsigned short id; /* 0x00, the character id, 0xffff: the box is empty */
   short pad02;

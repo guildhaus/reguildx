@@ -6875,7 +6875,7 @@ void sv_ScrollFormAnimate(void) {
 }
 /* 0x52fb50, requests popping the frame stack down to the frame whose callback is cb: sets sv_PopRequest to its distance from the top sv_FrameDepth (nothing when cb is not on the stack) */
 
-void sv_PopTo(void (*cb)()) {
+void sv_PopTo(SVSCREEN cb) {
   int i;
 
   for (i = sv_FrameDepth; i >= 0; i--) {
@@ -7333,9 +7333,9 @@ int sv_SimTick(void) {
    mask of the parts to run (param_2: 1 input, 4 resize, 0x10 objects, 0x20 speech, 0x40 world, 0x100 left click, 0x1000 names, 0x2000 main buttons, 0x4000 weather, 0x10000 paused, 0x100000 modal, ..); returns 1
    while the caller's screen is the top screen, 0 when it must end. The Esc key (mask 0x2000) opens the options menu with the music / sfx volumes lowered to a third
    and restores them after it. */
-extern void (*sv_FrameCb)();
+extern SVSCREEN sv_FrameCb;
 extern int d2_HintAllowed; /* tl:0x628090, gfx.c */
-int sv_RunFrame(void (*cb)(), unsigned mask) {
+int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   int r, i, inSync, more;
   unsigned frame;
   AIBLD *c;
@@ -7948,7 +7948,7 @@ unsigned char sv_OtherSelected =
     0; /* 0x6f2338, nonzero: a selection of another kind is held (reasoned: like sv_SelectedModel it keeps sv_UpdatePanel from the default panel, and it blocks the object pick 0x52adb0) */
 int sv_ResearchClass = 0; /* 0x6f233c */
 char sv_LampSwitches = 0; /* 0x6f2340 */
-void (*sv_FrameCb)() = 0;    /* 0x6f234c, tl:0x71d824, the callback of the frame running (the TL's sv_RunFrame stores
+SVSCREEN sv_FrameCb = 0;     /* 0x6f234c, tl:0x71d824, the callback of the frame running (the TL's sv_RunFrame stores
                                 it, tl:0x51ee6c; no reader survives; nothing in the exe refers to it, its size there
                                 from the neighbours' addresses) */
 char sv_MessageBoxOpen = 0;      /* 0x6f2350 */
