@@ -1002,3 +1002,4 @@
 {"v":1,"id":["01MB0NDN1DY1RH8A36NWCGK6S7","01MB0MD2PWG1SQK8B2QRSES65G"],"add.issue":{"id":"01MB0NDN1D3Z2DTV082YAHVMJZ","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"Remove \"Dead Code\" that was only added for the byte matching","rank":"ffffffffffffffff96f96f95"}}
 {"v":1,"id":["01MB0NDZ9YKW81NN0KTFQVX4X6","01MB0NDN1DY1RH8A36NWCGK6S7"],"edit.description":{"id":"01MB0NDN1D3Z2DTV082YAHVMJZ","md":"- Data that is not used"}}
 {"v":1,"id":["01MB0NFAREYWNM5BYX0NEF0727","01MB0NDZ9YKW81NN0KTFQVX4X6"],"edit.description":{"id":"01MB0NDN1D3Z2DTV082YAHVMJZ","md":"- Data that is not used\n- Functions that are unused and removed by linker\n- Dead if blocks only there to match bytes in functions\n- Other related code"}}
+{"v":1,"id":["01MB0NP7PBY5CY9BV6NFVE94C0","01MB0NFAREYWNM5BYX0NEF0727"],"add.issue":{"id":"01MB0NP7PANQ4Y5CYE7MAMPRTP","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"reguildx does not properly support steam version","rank":"ffffffffffffffffcb7cb7ca"}}
