@@ -136,10 +136,7 @@ void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
 char *itoa(int, char *, int);
 struct AICHAR;
 struct D3VECTOR;
-int ls_GetLanguage();
-int d2_CountPointerItems();
 struct D3OBJECT;
-char *strstr();
 struct D3OBJECT;
 struct D3VECTOR;
 struct D3OBJECT;
@@ -154,7 +151,6 @@ void ai_PamphletWindow(struct AIBLD *bld);
 void ai_FeastWindow(AIBLD *bld, AIOBJ *table);
 void ai_DenounceWindow(AIBLD *bld);
 void ai_EvidenceBookWindow(struct AIBLD *bld);
-void d2_CreateScrollButtons();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
   int obj; /* 0x000, its window object, -1 while the action is not allowed (ai_DuelAcceptAction) */
   int kind; /* 0x004, the action: 2 another die, 3 stop, 4 answer (AGDUEL.kind1) */
@@ -162,7 +158,6 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
   char text
       [0x100]; /* 0x00c, its caption (0x1880 / 0x1881 with the raise amount, 0x1882) */
 } LCDUELBTN;
-void d2_SetBackgroundTexture();
 void ai_BardWindow(void);
 void ai_NoticeBoardWindow(void);
 typedef struct
@@ -171,8 +166,6 @@ typedef struct
   int obj;         /* 0x0c, the row's window object (d2_GetWinObj) */
   int index;       /* 0x10, the offer's slot in the bank's credits[] */
 } CREDITROW;
-int d2_RemoveWindow();
-void d2_ScrollWindowBy();
 typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
@@ -192,7 +185,6 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_Top5Window();
 
 /* unit split: the definitions of lc the functions of lcdom use */
 int ai_UpdateMarketGoodsList(AIOBJ *stall, AIOBJ *market);

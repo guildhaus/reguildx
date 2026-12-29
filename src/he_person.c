@@ -3531,7 +3531,6 @@ void he_BeginPlague(AIJOB *e) {
 }
 
 void ai_PlagueMessage(struct AICHAR *c, void *bld);
-float util_RandomF2();
 /* 0x549f70, the alloc handler of the plague event 0x59 ("Pest", he_RunPlague): opts bit 2 leaves it alone; another
    running 0x59 event (skipping itself) ends it at the clock now, posted as failed (cm_SendExSetHE -1, its slot
    kept); else it starts at stage 5 with the due clock at its start clock, its slot -1, and is posted (5) */
@@ -3939,7 +3938,6 @@ void he_RunGang(AIJOB *e) {
   }
 }
 
-int ls_GetLanguage(); /* 0x5190a0 */
 
 /* the protection question's time to answer (the original's stage 0 of 0x54ae60); the stage of the protection
    money event 0x62 that waits for the answer and its answer then (he_RunProtection's stage 2 for a player owner) */
@@ -7326,9 +7324,6 @@ void he_RunApplicants(AIJOB *e) {
   cm_SendExSetHE(1, e);
 }
 
-int ai_TutorialOpenIntro();
-int ai_TutorialTick();
-int ai_TutorialCloseIntro();
 
 /* 0x552b90, the alloc handler of the tutorial intro event 0x87: makes the record the tutorial's host (0x578120);
    when the tutorial is not running the record is freed, else it starts in stage 0 */

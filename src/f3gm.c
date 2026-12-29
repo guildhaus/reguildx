@@ -223,7 +223,7 @@ void ord_RebuildGridSums(void) {
   }
 }
 
-float gm_IncomeRating();        /* 0x4f9ec0 */
+float gm_IncomeRating(void);        /* 0x4f9ec0 */
 
 /* 0x4f8ae0, the statistics of the characters and buildings into the 10-dword record out (floats but for the ints
    out[4], out[7], out[8]): counts the characters of kind 0 / 1 and their two buildings (bld / bld2), adds 1.0 to
@@ -1044,7 +1044,7 @@ int gm_CharacterIncomes(unsigned id, GMINCOME *out, unsigned char flags) {
 }
 
 struct AMTKIND;
-void gm_ShiftLoyalty();                                  /* 0x4fb0e0 */
+void gm_ShiftLoyalty(void);                                  /* 0x4fb0e0 */
 
 /* 0x4fa580, the upkeep of the characters: rate = gm_PlayerFactor (0xe - the decision 5's value, the own player); for
    every character in use of the kind 0 with a home (bld2): in debt (gm_GetGoodsValue negative), one without a

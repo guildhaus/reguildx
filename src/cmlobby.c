@@ -110,7 +110,7 @@ int cm_LobbyHelloValue;     /* 0x9367d4, the hello answer's second value */
 
 /* 0x4cd350, a free slot of the eight CMLOBBYPLAYER records of cm_LobbyPlayersArr (id 0), 0: none */
 
-CMLOBBYPLAYER *cm_LobbyFreeRecord() {
+CMLOBBYPLAYER *cm_LobbyFreeRecord(void) {
   int i = 0;
   CMLOBBYPLAYER *p;
 

@@ -37,7 +37,6 @@ extern GAPDATA full_data_623594[];
 
 extern GAPDATA full_data_62a634[];
 
-void sv_CameraFollow();
 struct SBSAMPLE;
 
 extern TUTSTATE *const ai_Tutorial;

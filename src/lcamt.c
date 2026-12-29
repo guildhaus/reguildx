@@ -144,8 +144,6 @@ extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
   0x400000 /* not kind 5, working for a master (ai_WorksForMaster) */
 #define PF_KIND0 0x800000  /* kind 0 */
 #define PF_ONE_OF 0xf00000 /* one of these must hold */
-void d2_CreateScrollButtons();
-int d2_RemoveWindowObjects();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
   int obj; /* 0x000, its window object, -1 while the action is not allowed (ai_DuelAcceptAction) */
   int kind; /* 0x004, the action: 2 another die, 3 stop, 4 answer (AGDUEL.kind1) */
@@ -182,7 +180,6 @@ typedef struct
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
-void ai_Top5Window();
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 #pragma pack(push, 1)
@@ -702,7 +699,6 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
   return 0;
 }
 
-int amt_HasColumn7Holder();
 
 #define LC_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8 bit 23: has a keeper (he.c HE_LOVER_FLAG, cm.c CM_KEEPER_FLAG) */

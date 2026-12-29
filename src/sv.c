@@ -1545,7 +1545,6 @@ void sv_CountGroupMembers(AIJOB *g) {
   } while (i != 0);
 }
 
-char *strstr(); /* 0x5de6b0, strstr (LIBC; as ls.c) */
 
 /* sv_MoveToGroup's: the scene of the room it of building o that the model of ch is sent to, -1 for none: by day
    (gm_DayStartHours .. gm_DayEndHours of the season) or in a building of kind 4 / 0x13 / 0x1d, when the model is in
@@ -3247,7 +3246,6 @@ void sv_FlyCameraToObject(AIBLD *b) {
   sv_SelectedModel = b->object;
 }
 
-int stricmp();                   /* 0x5eaa30 (_strcmpi) */
 
 /* 0x527bb0, puts the camera directly 600 units back along its view from the building b's 3D object (its centre,
    the terrain's mean height plus the zoom height, pulled in by the object's height range): the stored view
@@ -3782,7 +3780,6 @@ void sv_OpenCartPanel(AIOBJ *c) {
 }
 
 extern char *ai_Unk7662c0p;
-int d2_RemoveWindowObjects();                                     /* 0x472d20 */
 void ai_TechTreeWindow(struct AIBLD *param_1, int param_2);       /* 0x591bf0 */
 int sv_PickNothing(
     AICHAR *c,
@@ -4188,7 +4185,6 @@ int sv_ReturnZero(void) { return 0; }
 
 /* ---- layout 2026-10-23 (session 5): drafts of the functions after 0x52a050 (ROUGH: absolute-address macros for the globals not declared above) ---- */
 
-int ls_GetLanguage();                                 /* 0x5190a0 */
 
 /* 0x52a050, the per-frame update of the info panel (not while the player bar is open or before the game runs):
    enables the transport button unless the selected building holds the objects 0x2a / 0x116; with the 0x2000 frame
@@ -6892,8 +6888,6 @@ void sv_PopTo(SVSCREEN cb) {
 
 int sv_PumpMessages(void) { return sdl3_PumpEvents(); }
 
-int cm_FlushSendQueue();                              /* 0x4c3680 */
-int cm_ExecCommands();                                /* 0x4c4190 */
 
 /* 0x52fc10, the network sync wait screen: sends the "sv_NetworkSync" message (0x4c4db0 (0xe, text)) and runs the message loop (0x5309a0 (0, fl | 0x300000)) until the answer arrives (0x4c3ae0); after 1.5 s
    (0x5dc ms) it shows the waiting dialog (0x521900 (0x143a3a8 = the text)); fl is the key mask kept in 0x760638 */
@@ -7051,7 +7045,6 @@ struct D3TSNOW;
 struct D3TRAIN;
 struct D3SKYLAYER;
 void d3sky_SetLayerTex(struct D3SKYLAYER *l, char *name); /* 0x45d9f0 */
-struct D3OBJECT *d3t_CreateSunRays();               /* 0x417190 */
 
 /* 0x5301a0, applies the weather of the clock's hour (sv_WeatherHour) from sv_Weather: the snow / rain emitters get the hour's clouds (rain under snow only on odd
    clouds, a fifth), the strongest clouds c of the hour and its two neighbours drive the emitters' drift against the wind and, with the wind strength, the sky:

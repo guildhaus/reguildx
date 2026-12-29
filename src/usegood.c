@@ -171,7 +171,6 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_Top5Window();
 #pragma pack(push, 1)
 typedef struct
     G9DOMIZILROW { /* a row of the Domizil personnel book: 0x5aa0d0 creates its controls,

@@ -168,7 +168,6 @@ void lc_PlayerInJail(void);
 extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
 int ai_SearchResourceWindow(AIBLD *bld);
 int ai_ExtractResourceWindow(AIBLD *bld);
-void d2_CreateScrollButtons();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
   int obj; /* 0x000, its window object, -1 while the action is not allowed (ai_DuelAcceptAction) */
   int kind; /* 0x004, the action: 2 another die, 3 stop, 4 answer (AGDUEL.kind1) */
@@ -202,7 +201,6 @@ typedef struct
 int ai_PickNothing(
     AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
-void ai_Top5Window();
 
 /* unit split: the definitions of lc the functions of crimewin use */
 void ai_LayoutProdGoodsList(int view, int part, int pointer, AIBLD *bld);

@@ -115,12 +115,9 @@ extern int ai_Rivals
     []; /* 0x75e160, the difficulty level 0 .. 4 of each opponent (the seven globals ai_Rivals .. opponent_g of the options 0x5d4c70 / 0x5d5640 and of the selection menu 0x537040) */
 void cm_BeginSendGroup(void); /* 0x4c3b30 */
 void cm_EndSendGroup(void);   /* 0x4c3b40 */
-int cm_SendGroupState();      /* 0x4c3b50 */
 int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigned short age,
                            int bldId, unsigned char job, unsigned char title,
                            unsigned char a8); /* 0x4c4650 */
-int cm_FlushSendQueue();                     /* 0x4c3680 */
-int cm_ExecCommands();                       /* 0x4c4190 */
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
 int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town,
                         int price);                             /* 0x4c4880 */

@@ -1139,7 +1139,6 @@ int ocmd_SetParticlePos(D3PARTSYS **ps, int *x, int *y, int *z) {
 /* ---- 0x40f960.. (worker sndreg) ---- */
 /* handlers registered by ocmd_Register; defined above by workers ocmd / ocmd2 (prototypes here are
    address placeholders, the orchestrator reconciles them with the real definitions) */
-int ocmd_StopCameraFlight(); /* 0x40eea0 */
 
 /* 0x40f960, registers the object script commands of the engine: every ocmd_ handler with its script name,
    its return type and its argument types through evt_ImportCommand (0x42b5b0) */

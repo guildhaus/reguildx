@@ -181,7 +181,6 @@ typedef struct
   float x, y, z;
   int w;
 } CANNONROT;
-void ai_ShotTableReset();
 struct SBBANK;
 
 /* unit split: the definitions of sv_t the functions of svgrave use */
@@ -1207,7 +1206,6 @@ void ai_SlotKeys(void) {
   }
 }
 
-void ai_ApplyOptions();
 
 /* 0x589cf0, the speed keys each frame (264 B): the game speed ai_OptionSpeed in steps of 40, v = (int)(speed / 40 +
    0.5f); dii_Last 0 = none and the panel flag sv_QuickJump.panelFlag == 1 return at once; the key DIK_S takes a screenshot

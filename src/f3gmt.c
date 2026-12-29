@@ -93,7 +93,6 @@ extern struct D2COLKEY
 
 /* unit split: the declarations of f3gm before the moved functions */
 struct AMTKIND;
-void gm_ShiftLoyalty();                                  /* 0x4fb0e0 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
                      void *v);                 /* 0x4c3d90 */
 int cm_SendFieldValues(void);                  /* 0x4c49e0 */
@@ -106,7 +105,6 @@ int gm_SexForTitle(int x);                 /* 0x503f50 */
 extern int gm_ClassBuildingTbl[32];
 extern int gm_GoodBld[732];
 extern GMSTOCK gm_DefaultStock[0x55];
-void util_Randomize();                /* 0x42ec80 */
 
 /* unit split: the definitions of f3gm the functions of f3gmt use */
 void gm_ShiftLoyalty(void);

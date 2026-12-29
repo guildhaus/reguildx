@@ -142,7 +142,6 @@ extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
   0x400000 /* not kind 5, working for a master (ai_WorksForMaster) */
 #define PF_KIND0 0x800000  /* kind 0 */
 #define PF_ONE_OF 0xf00000 /* one of these must hold */
-void d2_CreateScrollButtons();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
   int obj; /* 0x000, its window object, -1 while the action is not allowed (ai_DuelAcceptAction) */
   int kind; /* 0x004, the action: 2 another die, 3 stop, 4 answer (AGDUEL.kind1) */
@@ -173,7 +172,6 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_Top5Window();
 #pragma pack(push, 1)
 typedef struct
     G9DOMIZILROW { /* a row of the Domizil personnel book: 0x5aa0d0 creates its controls,

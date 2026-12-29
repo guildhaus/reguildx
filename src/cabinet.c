@@ -40,7 +40,6 @@ extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
-void sv_CameraFollow();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -211,7 +210,6 @@ typedef struct
   int w;
 } CANNONROT;
 float ai_CannonPitchRatio(CANNONSCENE *sc);
-void ai_ShotTableReset();
 struct SBBANK;
 
 /* unit split: the definitions of svcannon the functions of cabinet use */

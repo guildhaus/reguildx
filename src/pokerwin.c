@@ -100,7 +100,6 @@ extern int cm_SaveAcks
             save name hash, -1 when empty (message 0x10 fills the first free) */
 struct AIBLD;
 struct AIOBJ;
-int d2_RemoveWindow();
 typedef struct AIREQ {
   unsigned short id;  /* +0x00 */
   unsigned char kind; /* +0x02 */
@@ -117,7 +116,6 @@ typedef struct CONTACTREQ {
 } CONTACTREQ;
 extern struct D2PIC *d2_Pics; /* 0x6ed918, d2.h: D2PIC * */
 struct AITIME;
-unsigned short ai_PokerStep();
 
 G10GAME
 ai_PokerState; /* 0x6f3500 .. 0x6f35c0, the poker game state (poker.c steps it) */

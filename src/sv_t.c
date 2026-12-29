@@ -36,16 +36,6 @@ extern GAPDATA full_data_623594[];
 
 extern GAPDATA full_data_62a634[];
 
-void ai_TutorialHideText2();
-void ai_TutorialProgressSlider();
-int ai_TutorialShowRunText();
-int ai_TutorialIntroAnswered();
-int ai_TutorialStepForm();
-int ai_TutorialStepClicked();
-void ai_TutorialShowText2();
-void sv_CameraFollow();
-void ai_TutorialShowText();
-void ai_TutorialHideText();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -1675,7 +1665,6 @@ void ai_TutorialClearHost(void) {
 
 int ai_TutorialOff(void) { return !ai_TutorialOn; }
 
-void ai_TutorialStop();
 
 /* 0x578180, starts the tutorial (called from 0x53bb20): -3 while it runs, -2 when no chapter is played; the run
    chain ai_TutorialRuns is built from the main intro, the chain of every chapter played (ai_TutorialChapterOn /
@@ -1867,7 +1856,6 @@ typedef struct
   float x, y, z;
   int w;
 } CANNONROT;
-void ai_ShotTableReset();
 struct SBBANK;
 char ai_ShotCallbackArg
     [0x40]; /* 0x6fa020, the argument gv_SetEffectCallback stores with the shot callback ai_ShotTableStore (ai_CannonScene); never read by the code, its type is unknown; it runs to the tutorial state record at 0x6fa060 */

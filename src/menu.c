@@ -1056,7 +1056,6 @@ extern int cm_SaveAcks
             save name hash, -1 when empty (message 0x10 fills the first free) */
 struct AIBLD;
 struct AIOBJ;
-int d2_RemoveWindow();
 
 /* unit split: the declarations that moved to contacts2 (copies: drop what menu does not use) */
 extern struct D2PIC *d2_Pics; /* 0x6ed918, d2.h: D2PIC * */

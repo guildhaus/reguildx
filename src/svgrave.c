@@ -39,7 +39,6 @@ extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
-void sv_CameraFollow();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -183,7 +182,6 @@ typedef struct
   float x, y, z;
   int w;
 } CANNONROT;
-void ai_ShotTableReset();
 struct SBBANK;
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
@@ -1717,7 +1715,6 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   return r;
 }
 
-int sb_IsInit();
 
 /* 0x5859c0, the seance ritual of the seance kinds (rec unused, ev the seance window's result): rolls the eight
    formula texts (ai_SeanceRollFormulas from txt 0x40d7), opens "Locations\Friedhof\Seance2" and starts the script
@@ -1825,7 +1822,6 @@ void ai_SeanceRollFormulas(int n, int *ids, int *variants, int base) {
   }
 }
 
-float util_RandomF();
 
 /* 0x585cb0, the seance kind 1, the ghost of the dead person (rec = the graveyard, ev = the seance window's
    result): the dead person's voice (snd_VoiceVariant), the ritual (ai_SeanceRitual), then the outcome: the ghost

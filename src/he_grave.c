@@ -86,7 +86,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #define HE_WALK_BUILDINGS                                                      \
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
-int he_RegisterEventTypes88();
 
 #include "ls.h"
 #include "f3init.h"
@@ -166,7 +165,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
-int ls_GetLanguage(); /* 0x5190a0 */
 typedef struct
     HEINN { /* he_RunInnSim's list of the inns (he_FindGuestInn walks it, 12 bytes each) */
   AIBLD

@@ -86,7 +86,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #define HE_WALK_BUILDINGS                                                      \
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
-int he_RegisterEventTypeA2();
 
 #include "ls.h"
 #include "f3init.h"
@@ -326,11 +325,11 @@ void he_ShareLoadedCouncil(AIJOB *e) {
   e->end.hour = HE_COUNCIL_HOUR;
 }
 
-void hmt_Update();           /* 0x4ace40, hmt_Update */
-void hmt_Begin();            /* 0x4ad0a0, hmt_Begin */
-void hmt_Election();         /* 0x4ad1c0, hmt_Election */
+void hmt_Update(void);           /* 0x4ace40, hmt_Update */
+void hmt_Begin(void);            /* 0x4ad0a0, hmt_Begin */
+void hmt_Election(void);         /* 0x4ad1c0, hmt_Election */
 void hmt_ClearOffices(void); /* 0x4ad510 */
-void hmt_DecideElection();   /* 0x4ad580 */
+void hmt_DecideElection(void);   /* 0x4ad580 */
 
 /* 0x5732d0, the run of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4); the
    stage 0 .. 4 picks the step, each schedules the next state with 0x4c4c60: 0 hmt_Update and +2 hours, 1 hmt_Begin and

@@ -215,7 +215,6 @@ void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
                          int sel, int mask);
 int ai_CannonFireCheck(CANNONSCENE *sc);
 void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
-void sv_RedrawScreen();
 
 extern char ai_ShotCallbackArg[0x40];
 
@@ -823,7 +822,7 @@ void ai_CannonShotResults(CANNONSCENE *sc) {
   }
 }
 
-float ai_GetDefaultEffectScale();
+float ai_GetDefaultEffectScale(void);
 float ai_CannonPitchRatio(CANNONSCENE *sc);
 
 /* 0x57f890, the cannon control panel: rec = the building record, sc = the scene, run = its effect slot. The two
@@ -1003,7 +1002,7 @@ void ai_CannonSwitchAnim(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run, int sel,
   sc->now = d3_Time;
 }
 
-void ai_ShotTableReset();
+void ai_ShotTableReset(void);
 struct SBBANK;
 
 /* 0x580160, fires the cannon: sc = the scene, rec = the building record. The two sliders give the cannon kind a

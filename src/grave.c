@@ -223,7 +223,7 @@ int gv_EntryIndex(GVYARD *g, GVENTRY *e) {
 }
 /* 0x4ef710, 1 when the entry b is held by the character a (GVENTRY.w08 == AICHAR.w050) and the holder is not 0x7fff */
 
-int gv_EntryHeldBy(AICHAR *a, GVENTRY *e) {
+int gv_EntryHeldBy(void *a, GVENTRY *e) {
   AICHAR *ch = a;
   unsigned short v;
 
@@ -232,27 +232,28 @@ int gv_EntryHeldBy(AICHAR *a, GVENTRY *e) {
     return 1;
   return 0;
 }
-/* 0x4ef740, 1 when the +4 words of a and b are equal */
+/* 0x4ef740, 1 when the +4 word of a (the callers' character or entry) equals the entry's id */
 
-int gv_EntrySameId(int *a, int *b) { return b[1] == a[1]; }
-/* 0x4ef760, 1 when the +4 word of b is -1 */
+int gv_EntrySameId(void *a, GVENTRY *e) { return e->id == ((int *)a)[1]; }
+/* 0x4ef760 */
 
-int gv_EntryIsFree(int *a, int *b) { return b[1] == -1; }
-/* 0x4ef770, 1 when the +4 word of b is not -1 */
+int gv_EntryIsFree(void *a, GVENTRY *e) { return e->id == -1; }
+/* 0x4ef770 */
 
-int gv_EntryIsUsed(int *a, int *b) { return b[1] != -1; }
-/* 0x4ef780, 1 when the id a[0] is in the table (+0x10, 0x44 bytes per entry, gv_EntryCounts[b[0]] of them) of the entry b */
+int gv_EntryIsUsed(void *a, GVENTRY *e) { return e->id != -1; }
+/* 0x4ef780, 1 when the id a[0] is in the grave table of the entry e (0x44 bytes per grave, gv_EntryCounts[e->size]
+   of them) */
 
-int gv_EntryHasId(int *a, int *b) {
+int gv_EntryHasId(void *a, GVENTRY *e) {
   int i, n;
   int *p;
 
   i = 0;
-  n = gv_EntryCounts[b[0]];
+  n = gv_EntryCounts[e->size];
   if (n > 0) {
-    p = (int *)b[4];
+    p = (int *)e->grave;
     do {
-      if (*p == a[0])
+      if (*p == *(int *)a)
         return 1;
       i++;
       p += 0x11;
@@ -265,7 +266,7 @@ int gv_EntryHasId(int *a, int *b) {
    ends after gv_ListEntries<l>[level] entries (0xff: gv_EntryCount); 0 when none or the size is not open (gv_SizeOpen).
    after walks as the cursor (the original keeps the two in one register) */
 
-GVENTRY *gv_FindEntry(void *a, AIBLD *bld, GVENTRY *after, int (*cb)(), int l) {
+GVENTRY *gv_FindEntry(void *a, AIBLD *bld, GVENTRY *after, GVENTRYTEST cb, int l) {
   AIBTYPE *bt;
   GVYARD *g;
   GVENTRY *end;

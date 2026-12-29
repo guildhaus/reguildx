@@ -621,8 +621,6 @@ void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
   }
 }
 
-int ls_GetLanguage();
-int d2_CountPointerItems();
 void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
                      unsigned char side, AIBLD *bld);
 
@@ -1601,7 +1599,6 @@ void ai_PumpFrames(int unused) {
   } while (r != 0);
 }
 
-char *strstr();
 
 /* 0x58f640, the building name of a kind id (83 B): ai_BuildNames holds 15 groups of 0x50 bytes (the 12 kind ids
    after the 0x20-byte name); the name of the matching id is copied to out (inlined strcpy); 1 when found, 0 else */
@@ -5668,7 +5665,6 @@ void ai_EspionageAmountMenu(AIBLD *bld) {
   sv_CameraFollow();
 }
 
-int ai_TutorialOff();
 void ai_EvidenceBookWindow(struct AIBLD *bld);
 
 /* 0x5973f0, the suicide window of the residence (the SELBSTMORD plate; the form "locations\wohnsitz\weinkeller",
@@ -5771,8 +5767,6 @@ void ai_StudyContact(AIBLD *bld, AIOBJ *room) {
   }
 }
 
-void d2_CreateScrollButtons();
-int d2_RemoveWindowObjects();
 
 /* 0x5976a0, the tavern rules window "locations\Wirtshaus\WS_regeln" (210 B): the form is opened and centred,
    fitted to the screen (sv_FitForm), the pointer hidden, then the frames 2 / 3 / 1 / 2 with the scroll buttons
@@ -6832,7 +6826,6 @@ void ai_DarkCornerTable(AIBLD *bld, AIOBJ *room) {
   sv_CameraFollow();
 }
 
-void d2_SetBackgroundTexture();
 int gm_SumListMoney(
     void *
         list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no town slot */
@@ -7432,9 +7425,7 @@ void ai_NewCreditWindow(AIBLD *bank) {
   d2_CloseView(win);
 }
 
-int d2_RemoveWindow();
 void gm_SortCharsByName(int n, int *ids, int flag);
-void d2_ScrollWindowBy();
 
 /* 0x59b030, pays back the loan loan of the bank bank (300 B): the borrower (gm_FindChar of the loan's partner) is
    asked with the text 0x18d5 (the amount); when the bank is given, the borrower has the amount in the own player
@@ -9565,7 +9556,6 @@ typedef struct
 int ai_PickNothing(
     AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
-void ai_Top5Window();
 /* unit split: the functions of townwin the rest of lc uses */
 void ai_Top5Window(void);
 

@@ -194,13 +194,15 @@ extern struct AIBTYPE *ai_BTypesPtr;           /* 0x7e3f30, the building types *
 struct GVENTRY *gv_ListEntry(struct GVYARD *r, int i,
                              unsigned char n);           /* 0x4ef570 */
 int gv_EntryIndex(struct GVYARD *g, struct GVENTRY *e);  /* 0x4ef6b0 */
-int gv_EntryHeldBy(struct AICHAR *a, struct GVENTRY *b); /* 0x4ef710 */
-int gv_EntrySameId(int *a, int *b);                      /* 0x4ef740 */
-int gv_EntryIsFree(int *a, int *b);                      /* 0x4ef760 */
-int gv_EntryIsUsed(int *a, int *b);                      /* 0x4ef770 */
-int gv_EntryHasId(int *a, int *b);                       /* 0x4ef780 */
+/* gv_FindEntry's test of an entry against its argument a */
+typedef int (*GVENTRYTEST)(void *a, struct GVENTRY *e);
+int gv_EntryHeldBy(void *a, struct GVENTRY *e); /* 0x4ef710, a: the AICHAR */
+int gv_EntrySameId(void *a, struct GVENTRY *e); /* 0x4ef740 */
+int gv_EntryIsFree(void *a, struct GVENTRY *e); /* 0x4ef760 */
+int gv_EntryIsUsed(void *a, struct GVENTRY *e); /* 0x4ef770 */
+int gv_EntryHasId(void *a, struct GVENTRY *e);  /* 0x4ef780 */
 struct GVENTRY *gv_FindEntry(void *a, struct AIBLD *bld, struct GVENTRY *after,
-                             int (*cb)(), int l);          /* 0x4ef7c0 */
+                             GVENTRYTEST cb, int l);         /* 0x4ef7c0 */
 struct GVENTRY *gv_LoadGraveyard(struct AIBLD *o, int *e); /* 0x4ef900 */
 GVGRAVE *gv_RandomGrave(struct AIBLD *o);                  /* 0x4ef930 */
 extern const int gv_EntryCounts[]; /* 0x5ee054, entries per kind */

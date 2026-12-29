@@ -162,7 +162,6 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_Top5Window();
 
 /* unit split: the definitions of lc the functions of lcmap use */
 void ai_Top5Window(void);

@@ -401,7 +401,6 @@ void main_ShutdownEngine(void) {
   mov_Exit();
 }
 
-int sv_PumpMessages();
 /* the screen mode that makes a full screen window (main_CreateWindow tl:0x520966, main_OpenScreen tl:0x5201ba) */
 #define MAIN_MODE_FULLSCREEN 0
 /* d8_vesa.h's, not included: pick's n is an int here as main_PickMode's (d8_vesa.h: UINT), whose loop compares
@@ -960,7 +959,6 @@ int main_EnterHostAddress(void) {
    "Host" option) and its record into cm_GameNet and, for a saved game, the city, the save name and the joined
    character cm_JoinChar from the save's header (as main_JoinNetworkGame); btn[2] opens main_EnterHostAddress.
    Returns 1 when a game was chosen. */
-int d2_RemoveWindowObjects();
 /* the port's, main_SearchNetworkGame's join of the saved game rec (out of it, for main_FindDirectGame too): the
    city, the save name, GAME_NETSAVED and the joined character cm_JoinChar from this machine's own save's header */
 static void main_JoinSaved(const UDPSERVER *rec) {

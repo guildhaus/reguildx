@@ -125,7 +125,6 @@ struct AIOBJ;
 void ai_TradeSearchWindow(
     struct AIBLD *bld,
     struct AIOBJ *room); /* 0x595480, lc.c: "HANDEL\HANDEL_SUCHEN" */
-int d2_RemoveWindow();
 
 /* unit split: the definitions of menu the functions of contacts2 use */
 void ai_LeaveGameScreen(void);

@@ -131,7 +131,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 struct D3VECTOR;
 struct AICHAR;
 struct D3VECTOR;
-int ls_GetLanguage();
 struct D3OBJECT;
 struct D3OBJECT;
 struct D3VECTOR;
@@ -151,7 +150,6 @@ typedef struct
   int obj;         /* 0x0c, the row's window object (d2_GetWinObj) */
   int index;       /* 0x10, the offer's slot in the bank's credits[] */
 } CREDITROW;
-void d2_ScrollWindowBy();
 typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
@@ -169,7 +167,6 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_Top5Window();
 
 /* unit split: the definitions of lc the functions of lcmap use */
 void ai_Top5Window(void);

@@ -512,7 +512,6 @@ int d2_RemoveWindowObjects(
 void d2_RedrawView(int view);        /* 0x474e80 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924, the screen surface (d2.c) */
 void gm_FormatAmount(int v, unsigned char k, char *out); /* 0x508a80 */
-int ls_GetLanguage(); /* 0x5190a0, the language number */
 /* @original why: io_PrintText computes the window's byte offset once, before its first test, keeps it in a slot
    over the whole loop and addresses every field as [o + d2_WinsTbl.field] (as d2_CreateScrollButtons, d2.c);
    a D2WIN * adds the base, the index form d2_WinsTbl[win] factors args[n] into (win * 0xf1 + n) * 4. */
