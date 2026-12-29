@@ -6756,16 +6756,17 @@ void he_PlayGestures(AICHAR *c) {
 
 int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId, int *objId);
 
-/* 0x551780, steps a character's walk through town (a slot of the walk event 0x5512c0): a character that is gone
-   frees the slot; one whose building is gone looks for the next one at once; else it waits until it is at the
-   building's door, a character whose scene model stands in a building is held there (bit 0x1000 of field 0x1c8
-   cleared, its hour noted) until the next hour, then released (the bit set, cm_SendCharHalt); a walk with more
-   stages than 10 less the budget (2 + a random 0 .. 5 + the weather) ends (state 4); every budget / 2 + 1 stages it
-   plays an animation (he_PlayGestures) instead of walking on. The next building: above an even roll one of the up to
-   0x20 inns (gm_BuildQuery 1, 5, 0x16) the one he_PickNearBuilding picks (none picked: the walk keeps its
-   building), else the next of the 0x100 buildings in steps of the slot's step whose kind is in HE_WALK_BUILDINGS; the
-   character is sent there (cm_SendChrGotoBuilding "Sim Politicians", its flag 0 for the kinds 0x16 / 7 / 0xf, else
-   1). The original looked the picked inn up and dropped it, so the walk went to its own building again */
+/* 0x551780, steps a character's walk through town (a slot of the walk event 0x5512c0): a character that is gone frees
+   the slot; one whose building is gone looks for the next one at once; else it waits until it is at the building's
+   door, a character whose scene model stands in a building is held there (bit 0x1000 of field 0x1c8 cleared, its hour
+   noted) until the hour after the next begins, then released (the bit set, cm_SendCharHalt); a walk with more stages
+   than 10 less the budget (2 + a random 0 .. 5 + the weather) ends (state 4); every budget / 2 + 1 stages it plays an
+   animation (he_PlayGestures) instead of walking on. The next building: above an even roll one of the up to 0x20 inns
+   (gm_BuildQuery 1, 5, 0x16) the one he_PickNearBuilding picks (none picked: the walk keeps its building), else the
+   next of the 0x100 buildings in steps of the slot's step whose kind is in HE_WALK_BUILDINGS; the character is sent
+   there (cm_SendChrGotoBuilding "Sim Politicians", its flag 0 for the kinds 0x16 / 7 / 0xf, else 1).
+   The original looked the picked inn up and dropped it, so the walk went to its own building again, and its hold
+   never held: the hour's byte was signed, so its test for 0xff failed and each step released the character */
 void he_StepWalk(HEWALKSLOT *s) {
   AIBLD *b = 0;
   int held;
@@ -6802,7 +6803,7 @@ void he_StepWalk(HEWALKSLOT *s) {
       s->state |= 0x40;
       held = 1;
       if (hour == 0xff) {
-        s->holdHour = (signed char)ai_Time_rec.hour;
+        s->holdHour = (unsigned char)ai_Time_rec.hour;
         cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_SENT_TO_WORK);
         return;
       }

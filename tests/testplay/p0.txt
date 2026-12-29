@@ -241,14 +241,14 @@ year 2 16:40 MEDICUS expect issued
 year 2 16:45 MEDICUS expect skipped
 # The trials, feasts and meetings (docs/events.md): the player accuses a computer (TRIAL 1), whose crimes it may hold
 # evidence of or not, so the trial is held the next morning or ends refused; there is no other player 9. The carousal
-# at the town's mine; the joinery is none. The foundry's first worker heals in it, healthy at once (in year 1: a
-# computer's office may expel him later); it has no 10th.
+# at the town's mine; the joinery is none. The foundry's first worker heals in it, healthy at once, in the morning, as
+# a computer's office may expel him later in the day; it has no 10th.
 year 1 16:00 TRIAL 1 expect issued
 year 1 16:02 TRIAL 9 expect skipped
 year 1 16:10 CAROUSAL 32.0 500 expect issued
 year 1 16:12 CAROUSAL 41.0 500 expect skipped
-year 1 16:20 HEAL 41.0 0 expect issued
-year 1 16:22 HEAL 41.0 9 expect skipped
+year 1 08:20 HEAL 41.0 0 expect issued
+year 1 08:22 HEAL 41.0 9 expect skipped
 # The gypsy's curses, the secret room's deeds and the used goods' events (docs/events.md): the creeping paralysis
 # 0x9b from the player's secret room, whose agent does it within hours and whose end both hear two days later; a
 # second deed while it runs ends at once. The slowdown 0x9f on another player, the next morning the gypsy's fee of up

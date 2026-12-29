@@ -1102,10 +1102,8 @@ typedef struct HEWALKSLOT {
   unsigned char
       step; /* 0xa, the step through ai_lpBuildings (a random ai_RandomStrides entry) */
   unsigned char bldIndex; /* 0xb, the ai_lpBuildings index of the building */
-                          /* clang-format off */
-    signed char holdHour;               /* 0xc, the hour the character was held at, 0xff none (@original: signed, so
-                                           he_StepWalk's test of the sign-extended byte for 0xff never holds) */
-                          /* clang-format on */
+  unsigned char holdHour; /* 0xc, the hour the character was held at, 0xff none (@original: signed, so
+                             he_StepWalk's test of the sign-extended byte for 0xff never held) */
   unsigned char pad[3];
 } HEWALKSLOT;
 typedef struct
