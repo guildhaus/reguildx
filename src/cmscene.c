@@ -2641,7 +2641,7 @@ static void cm_AskTrial(G28REC *p) {
    each duellist cheats (cm_DuelRoundDialog), then up to three rounds (cm_DuelChooseRound). What they bring, the shots
    and the rolls, is settled at the phase's end with the run's generator, a turn after the other in cm_RunDuel's order,
    each shot in its turn (the original's landed when its animation reached it); the bookings come as it goes (the hits)
-   and at its end (cm_ResolveDuel). Its cutscene shows the log */
+   and at its end (cm_ResolveDuel). Its cutscene shows each phase as it is settled and asks the next in it */
 #define CM_DUEL_ROUNDS 3
 enum { CM_DUEL_MISS = -1, CM_DUEL_SKIPPED = -2 };
 /* a shot's outcome: CM_DUEL_MISS, the damage of a hit, or CM_DUEL_SANK + 0 (a miss) or + damage + 1 (a hit) when the
@@ -2680,13 +2680,107 @@ static const CMDUELLOG *cm_DuelLogOf(int party) {
       return &cm_DuelLogs[i];
   return 0;
 }
-/* the duel's cutscene: the logged outcome of the turn it shows, by side (cm_DuelRound, cm_DuelShotAction) */
-/* the scene ticks the cutscene waits where the original's asked (cm_RunSceneParty): its walks and shots go on */
-#define CM_DUEL_SHOWN_ASK 4
-static const CMDUELLOG *cm_DuelShown;
+#define CM_MS_TICKS(ms) (((ms) + TB_TICK_MS - 1) / TB_TICK_MS)
+/* the duel's dialogs' time: cm_DialogTimer(dlg, cm_SceneDuration * 0x4b) with the cutscenes' cm_SceneDuration 10 */
+#define CM_DUEL_TICKS (10 * 0x4b)
+/* the scene before a phase's question as cm_RunDuel plays it, in cm_SceneTick's periods unless noted: the intro's
+   three voices (sprache_german\addon\duell_neu.sbf: 4.11, 7.98 and 7.15 s) each waited out in steps of up to 2
+   periods, then 4; the cheats 6; a round each turn's waits in cm_DuelRound (a shot or an insult 2 + 4, a roll 4)
+   and the doctor's 5 when both won theirs. A phase's deadline adds it, so that its question gets the dialog's whole
+   time after the scene showed what came before */
+#define CM_DUEL_INTRO_TICKS (CM_MS_TICKS(4110 + 7980 + 7150) + (3 * 2 + 4) * CM_SCENE_TICK_TICKS)
+
+static unsigned cm_DuelSceneTicks(const CMDUELRUN *d, int phase) {
+  int i = phase - 2, s, n = 0, won[2];
+
+  if (phase == 0)
+    return CM_DUEL_INTRO_TICKS;
+  if (phase == 1)
+    return 6 * CM_SCENE_TICK_TICKS;
+  for (s = 0; s < 2; s++) {
+    won[s] = (d->pick[i][s] == 2 || d->pick[i][s] == 3) && d->turn[i][s] == 1;
+    if (d->turn[i][s] != CM_DUEL_SKIPPED)
+      n += d->pick[i][s] == 3 ? 4 : 6;
+  }
+  if (won[0] && won[1])
+    n += 5;
+  return (unsigned)n * CM_SCENE_TICK_TICKS;
+}
+
+/* the duel's cutscene: the shared run as it shows it, the run's state while it is open, its log after its end, and
+   the outcome of the turn it shows, by side (cm_DuelRound, cm_DuelShotAction) */
+static CMDUELLOG cm_DuelShownLog;
+static const CMDUELLOG *cm_DuelShown = &cm_DuelShownLog;
 static int cm_DuelShownRound;
 static int cm_DuelShownShot[2]; /* the outcome of each side's shot queued last */
 static int cm_DuelSide(const AICHAR *c) { return c == cm_DuelLeftPtr ? 0 : 1; }
+
+/* cm_DuelShown brought up to date: the phases of the duel id settled so far, all once it ended; -1 when it is
+   neither open nor logged (cm_DuelShown as it was) */
+static int cm_DuelSettled(int id) {
+  G28REC *p = cm_PartyById(id);
+  const CMDUELLOG *log;
+
+  if (p != 0 && cm_RunStillOpen(p, id)) {
+    cm_DuelShownLog.party = id;
+    cm_DuelShownLog.office = 0;
+    cm_DuelShownLog.d = *cm_DuelOf(p);
+    return cm_PartyRuns[p - cm_Parties_arr].phase;
+  }
+  if ((log = cm_DuelLogOf(id)) == 0)
+    return -1;
+  cm_DuelShownLog = *log;
+  return CM_DUEL_ROUNDS + 1;
+}
+
+/* the original's question of the duel's phase k in its scene (cm_RunSceneParty), on the machine of a duellist it
+   asks while that phase is open: his pick (the dialog's default when its time ran out); then the scene runs on until
+   the phase is settled. The shared run waits for no scene: a phase that ends closes its question (cm_CloseQuestion),
+   and a scene behind it shows what was settled */
+static void cm_DuelAskInScene(int id, int k) {
+  G28REC *p = cm_PartyById(id);
+  const CMPARTYRUN *r;
+  AICHAR *me = &ai_Chars[ai_PlayerId], *cut;
+  CMCUTINFO ci;
+  int slot, runs, settled;
+
+  if (p != 0 && cm_RunStillOpen(p, id) && (r = &cm_PartyRuns[p - cm_Parties_arr])->phase == k) {
+    for (slot = 0; slot < 2 && (((r->asked & ~r->answered) >> slot & 1) == 0 || p->members[slot] != me->netId);
+         slot++)
+      ;
+    if (slot < 2) {
+      netsum_Trace("duel: party %d asks phase %d here at tick %u", id, k, tb_GameTicks);
+      memset(&ci, 0, sizeof(ci));
+      ci.playerId = me->netId;
+      if (tp_ClicksCutscene())
+        ci.duel.round = k == 0 ? 1 : 4; /* the test player cheats, then shoots */
+      else if (cm_QuestionBegin(id)) {
+        cut = cm_CutChar;
+        runs = cm_ScenePartyRuns;
+        cm_CutChar = me;
+        cm_ScenePartyRuns = k;
+        cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
+        cm_SceneTimedOut = 0;
+        cm_DuelAskPlayer(&ci, k == 0 ? 0 : p);
+        cm_CutChar = cut;
+        cm_ScenePartyRuns = runs;
+        if (cm_QuestionOpen())
+          cm_QuestionEnd();
+        else
+          slot = 2;
+      } else
+        slot = 2;
+      if (slot < 2)
+        cm_SendPartyInput(p, slot, ci.duel.round, -1, slot);
+    }
+  }
+  while ((settled = cm_DuelSettled(id)) >= 0 && settled <= k) {
+    cm_UpdateDamagePops();
+    cm_ShowPartyTexts(cm_CurrentFight);
+    if (sv_RunFrame(0, cm_DialogFrameFlags | 0x8000) == 0)
+      break;
+  }
+}
 
 /* 0x4de4b0, the sink-to-ground action's callback (cm_DuelSinkDown): a blood puddle "ub_Blutlache" turned at random at
    the character's place, as cm_FallDownAction without the sound */
@@ -2899,9 +2993,9 @@ void cm_RunDuel(G28REC *m) {
     w = 0;
     a = gm_FindChar(m->members[0]);
     b = gm_FindChar(m->members[1]);
-    /* the port's: the duel was settled by its shared run (cm_NextDuel, cm_ResolveDuel); the scene shows its log */
-    cm_DuelShown = cm_DuelLogOf(m->id);
-    if (a == 0 || b == 0 || cm_DuelShown == 0 || cm_DuelShown->d.called || cm_SkipEvents != 0)
+    /* the port's: the duel is settled by its shared run (cm_NextDuel, cm_ResolveDuel), a phase after the other;
+       the scene shows each as it comes (cm_DuelAskInScene) */
+    if (a == 0 || b == 0 || cm_DuelSettled(m->id) < 0 || cm_DuelShown->d.called || cm_SkipEvents != 0)
       return;
     netsum_Trace("duel: party %d shown, %d against %d", m->id, a->netId, b->netId);
     v = m->variant;
@@ -2975,8 +3069,7 @@ void cm_RunDuel(G28REC *m) {
   cm_WaitTicks(4);
   io_PrintText((intptr_t)"$C");
   snd_PlayVoice(-7, 0, "_DUELL_INTRO_BEGRUESSUNG_RUECKEN", -1);
-  /* the port's: the question's time, in which the original's scene ran on (cm_RunSceneParty) */
-  cm_WaitTicks(CM_DUEL_SHOWN_ASK);
+  cm_DuelAskInScene(m->id, 0);
 
   /* a cheater (round 1) walks to his cheat mark, and his second shoots at the other */
   if (cm_DuelShown->d.cheat[0])
@@ -3020,8 +3113,10 @@ void cm_RunDuel(G28REC *m) {
 
   /* the rounds */
   cm_DuelOver = 0;
-  for (i = 0; i < cm_DuelShown->d.rounds; i++) {
-    cm_WaitTicks(CM_DUEL_SHOWN_ASK);
+  for (i = 0; i < CM_DUEL_ROUNDS; i++) {
+    cm_DuelAskInScene(m->id, i + 1);
+    if (i >= cm_DuelShown->d.rounds)
+      break;
     cm_DuelShownRound = i;
     cm_DuelLeftInsultWon = cm_DuelShown->d.pick[i][0] == 2 && cm_DuelShown->d.turn[i][0] == 1;
     cm_DuelRightInsultWon = cm_DuelShown->d.pick[i][1] == 2 && cm_DuelShown->d.turn[i][1] == 1;
@@ -3277,9 +3372,6 @@ void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx) {
     cm_DuelChooseRound(r, m);
 }
 
-/* the duel's dialogs' time: cm_DialogTimer(dlg, cm_SceneDuration * 0x4b) with the cutscenes' cm_SceneDuration 10 */
-#define CM_DUEL_TICKS (10 * 0x4b)
-
 /* the life ratio of the duellist s as cm_RunDuel's copy has it (gm_HealthRatio) */
 static float cm_DuelRatio(const G28REC *m, const CMDUELRUN *d, int s) {
   AICHAR copy = *gm_FindChar(m->members[s]);
@@ -3467,38 +3559,6 @@ static void cm_ResolveDuel(G28REC *m) {
   cm_SendRelations(c[1]->netId, c[0]->netId, 0xf, 1);
 }
 
-/* the duel's question of the open phase on the machine of a duellist it asks: his pick (the dialog's default when
-   its time ran out) */
-static void cm_AskDuel(G28REC *p) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
-  AICHAR *me = &ai_Chars[ai_PlayerId], *cut;
-  CMCUTINFO ci;
-  int id = p->id, slot, runs;
-
-  for (slot = 0; slot < 2 && ((r->asked >> slot & 1) == 0 || p->members[slot] != me->netId); slot++)
-    ;
-  if (slot == 2)
-    return;
-  memset(&ci, 0, sizeof(ci));
-  ci.playerId = me->netId;
-  if (tp_ClicksCutscene())
-    ci.duel.round = r->phase == 0 ? 1 : 4; /* the test player cheats, then shoots */
-  else {
-    if (!cm_QuestionBegin(id))
-      return;
-    cut = cm_CutChar;
-    runs = cm_ScenePartyRuns;
-    cm_CutChar = me;
-    cm_ScenePartyRuns = r->phase;
-    cm_DuelAskPlayer(&ci, p);
-    cm_CutChar = cut;
-    cm_ScenePartyRuns = runs;
-    if (!cm_QuestionOpen())
-      return;
-    cm_QuestionEnd();
-  }
-  cm_SendPartyInput(p, slot, ci.duel.round, -1, slot);
-}
 /* 0x4e0010, the run function of scene kind 0, the picture show: loads the scene "cutscene_toby.ed3", runs the party
    twice (its members' texts, the kind's callbacks are the noop) and leaves the scene.
    The port's: the show runs shared (cm_SharedKinds) and books nothing; its party rounds are left out, as their
@@ -6205,7 +6265,6 @@ typedef struct CMSHAREDKIND {
      generator; 1 when another phase follows (r->phase set to it), 0 when the run ends. 0 none: one phase */
   int (*next)(G28REC *p, CMPARTYRUN *r);
 } CMSHAREDKIND;
-#define CM_MS_TICKS(ms) (((ms) + TB_TICK_MS - 1) / TB_TICK_MS)
 /* a question's time in the council, the trial and the auction: the original's dialogs there closed themselves after
    1500 of d3_Time's ticks, 21 s (cm_AskDeposeVote, cm_AskElectVote, cm_TrialAskPlayer, cm_AuctionAskPlayer:
    cm_DialogTimer) */
@@ -6254,12 +6313,13 @@ static unsigned cm_TrialAsked(G28REC *p, unsigned *ticks) {
       asked |= 1u << i;
   return asked;
 }
-/* a duel's phase asks each duellist while he plays, 10.5 s */
+/* a duel's phase asks each duellist while he plays, 10.5 s after its scene showed the phase before */
 static unsigned cm_DuelAsked(G28REC *p, unsigned *ticks) {
   unsigned asked = 0;
   int s;
 
-  *ticks = CM_DUEL_TICKS + CM_ANSWER_MARGIN_TICKS;
+  *ticks = cm_DuelSceneTicks(cm_DuelOf(p), cm_PartyRuns[p - cm_Parties_arr].phase) + CM_DUEL_TICKS +
+           CM_ANSWER_MARGIN_TICKS;
   if (cm_DuelOf(p)->called)
     return 0;
   for (s = 0; s < 2; s++)
@@ -6307,11 +6367,20 @@ static void cm_AskInCutscene(G28REC *p) {
   if (cm_SharedOwed(p))
     cm_RunParty(p);
 }
+/* the duel's cutscene on a duellist's machine while its run is open, once: it asks there in phases (cm_RunDuel) */
+static int cm_DuelScenePlayed = -1;
+
+static void cm_AskDuel(G28REC *p) {
+  if (cm_DuelScenePlayed == p->id || !cm_SharedOwed(p))
+    return;
+  cm_DuelScenePlayed = p->id;
+  cm_RunParty(p);
+}
 static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
     [0] = {cm_ResolveNothing, 0, 0, 0, 1},
     [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1},
     [2] = {cm_ResolveTrial, cm_TrialAsked, cm_OpenTrial, cm_AskTrial, 1, cm_NextTrial},
-    [CM_PARTY_DUEL] = {cm_ResolveDuel, cm_DuelAsked, cm_OpenDuel, cm_AskDuel, 1, cm_NextDuel},
+    [CM_PARTY_DUEL] = {cm_ResolveDuel, cm_DuelAsked, cm_OpenDuel, cm_AskDuel, 0, cm_NextDuel},
     [5] = {cm_ResolveExecution, 0, 0, 0, 1},
     [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
     [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0},

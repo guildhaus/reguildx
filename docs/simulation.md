@@ -229,7 +229,9 @@ the game's ticks (`tb_GameTicks`), so that the answer time is the same at every 
   judge and the assessors, and the judge's sentence, each of a human playing; the auction's are its rounds (at most
   5), each human bidder still in who can pay the price asked for his bid;
 - the duel: a phase each of its questions (`cm_NextDuel`): each duellist playing is asked whether he cheats, then in
-  up to three rounds whether he insults, dodges or shoots, 750 ticks each (10.5 s, the dialogs' time). A phase's shots
+  up to three rounds whether he insults, dodges or shoots, 750 ticks each (10.5 s, the dialogs' time) after the
+  scene before the question as it plays: the intro (2075 ticks), the cheats (420) or the round before (its turns'
+  waits, at most 1190 ticks, `cm_DuelSceneTicks`). A phase's shots
   and rolls are settled at its end in the order of the original's turns, a shot in its turn (the original's landed
   when its animation reached it, which the scene's frames decided), its hit taken at once; the cheaters' seconds'
   shots come at the end of the first phase, and a duellist down ends the duel;
@@ -253,7 +255,9 @@ bid, also when its last round had none, 9/10 to the town's chest and 1/10 to the
 ownership, price and year; without a winner the town keeps it), and the duel's (the score healed fivefold to each who
 did not cheat, the loser's office lost with every player's notice of it, both relations +15). The birth's and the
 death's cutscenes ask (the child's name; whether the insured plays on, else the heir the family tree picks, whose
-take-over is the answer), so they are shown while the run is open; the death's party stays until the end, so its event's
+take-over is the answer), so they are shown while the run is open; so is the duel's, which shows each phase as it is
+settled and asks the next after it, as the original's scene did (`cm_DuelAskInScene`); a scene behind its run asks
+nothing more and shows what was settled. The death's party stays until the end, so its event's
 estate handover (he_c.c) waits for the answer. The other cutscenes are presentation after the end, on each machine that
 would have run them (`cm_PartyOwed`; the council's on every member's), from a copy. The sale's relations are applied
 once, where every machine of the original ran it and sent them. The run's stage, deadline, humans asked, those done and
@@ -292,4 +296,4 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 - The fight scene's ground is saved once its map is built, on every machine of the fight.
 
 **A duel** runs shared (`cm_SharedKinds`, below in the parties), its cutscene shown on each human duellist's machine
-from the log.
+while it runs.
