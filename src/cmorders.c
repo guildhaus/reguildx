@@ -94,7 +94,7 @@ typedef struct
 /* unit split: the declarations of cm before the moved functions */
 
 extern struct D3OBJECT *cm_PointList[32];
-extern AICHAR cm_FightersTbl[32];
+extern AICHAR *cm_FightersTbl;
 extern int cm_CharInfoWindows[32];
 
 /* declarations of cmfight between its functions that the moved functions read */
@@ -275,8 +275,8 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             other = 0;
             n = cm_FightRecord->used;
             for (i = 0; i < n; i++) {
-              if (cm_FightRecord->members[i] != -1 && rec != &cm_CutInfos[i]) {
-                other = &cm_CutInfos[i];
+              if (cm_FightRecord->members[i] != -1 && rec != &cm_FightCuts[i]) {
+                other = &cm_FightCuts[i];
                 break;
               }
             }
@@ -286,8 +286,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             if (st == 0) {
               item = cm_CharWeaponItem(x);
               if (item != 0 && item->weapon.usesLeft > 0) {
-                if (CM_FIGHT_SENDER)
-                  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+                cm_FightMarkFought(c);
                 e->orderSlot = cm_OrderAttack(other, x, c, 0, 0);
               }
             }
@@ -323,8 +322,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       strike:
         if (c->scene->actions == 0) {
           if (k->kind == AI_WEAPON_KIND_THROWS && p->kill != 0) {
-            if (CM_FIGHT_SENDER)
-              cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+            cm_FightMarkFought(c);
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;
             m.state = 0;
@@ -336,8 +334,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
               p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
             p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
           } else {
-            if (CM_FIGHT_SENDER)
-              cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+            cm_FightMarkFought(c);
             p->orderSlot = cm_SendFightCommand(c, 2, p);
           }
         }
@@ -505,15 +502,16 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
 /* 0x4d88c0, the fight loop: starts one of two fight tracks, then runs until the fight ends (cm_FightWinner / cm_FightSettled): the pause
    toggle (DIK_SPACE) with the character animations and the "pause" text, the frame of the UI, and every 0x15e timer calls
    the characters' fight-AI (0x4d2f80) and the fighters' commands (0x4d76a0). Ends with the end-of-fight code 0x4d6b70.
-   The port's: the loop is the fight's display and its player's input; it tells the others it runs (CMSYS_FIGHT_READY),
-   and the fight's simulation (cm_FightTick) runs the AI, the orders and the winner per tick from the turn every
-   member's loop runs, until it is over. The pause goes as a message (CMSYS_FIGHT_PAUSE), the ambience's pick is drawn
-   from the presentation generator (the original's rand()) */
+   The port's: the loop is the fight's display and its player's input (a, the player's shared fight record); the
+   fight's simulation (cm_FightTick) runs the AI, the orders and the winner per tick on every machine until it is
+   over. The pause goes as a message (CMSYS_FIGHT_PAUSE), the ambience's pick is drawn from the presentation
+   generator (the original's rand()) */
 
 void cm_FightLoop(CMCUTINFO *a, int ctx) {
   int arg[CMSYS_ARGS];
+  int id = cm_Sim.partyId;
   /* the port's: the frame's view of the record: its player's orders change the record by their messages alone, at
-     a turn (the single player's is the record itself, cm_RunSceneParty, which cm_CutEntrySlot would change) */
+     a turn */
   CMCUTINFO view;
 
   cm_CollectSceneChars();
@@ -523,15 +521,15 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_1.mp3", 0xb);
   else
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_2.mp3", 0xb);
-  cm_FightPaused = 0;
-  memset(arg, 0, sizeof(arg));
-  arg[CMSYS_PARTY_ID] = cm_CurrentFight->id;
-  arg[CMSYS_FIGHT_MEMBER] = ai_Chars[ai_PlayerId].netId;
-  cm_SendExSysMessage(CMSYS_FIGHT_READY, arg);
-  while (sv_RunFrame(cm_FightLoop, 0xfd6c6) != 0 && cm_FightSettled == 0) {
+  while (sv_RunFrame(cm_FightLoop, 0xfd6c6) != 0) {
+    /* the fight's end pops this frame, which takes the request (an end before the pop leaves none to the next) */
+    if (!cm_FightIsShared(id) || cm_Sim.phase == CM_FIGHT_OVER) {
+      sv_PopRequest = 1;
+      continue;
+    }
     if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE && cm_Sim.phase == CM_FIGHT_RUNNING) {
       memset(arg, 0, sizeof(arg));
-      arg[CMSYS_PARTY_ID] = cm_CurrentFight->id;
+      arg[CMSYS_PARTY_ID] = id;
       cm_SendExSysMessage(CMSYS_FIGHT_PAUSE, arg);
       sv_SetStatusText("");
     }
@@ -541,22 +539,8 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
       view = *a;
       cm_FightFrame(&view);
     }
-    if (cm_Sim.phase == CM_FIGHT_OVER)
-      sv_PopRequest = 1;
   }
   cm_CloseFightUI();
-}
-/* 0x4d8b10, the fight member callback (kind 3, cm_KindsArr[].askPlayer: a the member record, ctx the party's
-   context): on the first run of the scene party only the fight result (cm_FightResult), on the later runs the
-   fight loop, which gets the callback's two arguments (VC6 tail-jumps to it; the one-argument cm_FightResult
-   call is not a tail call because the callee's argument count differs from the caller's) */
-
-void cm_FightMember(CMCUTINFO *a, void *ctx) {
-  if (cm_ScenePartyRuns == 0) {
-    cm_FightResult(a);
-    return;
-  }
-  cm_FightLoop(a, (int)(intptr_t)ctx);
 }
 /* 0x4d8b30, clears the 16 ints at 0x92ca80 */
 

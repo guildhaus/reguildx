@@ -2,17 +2,16 @@
 //! `zig build netsum-diff -- [--local] [--max N] <netsum-p0.log> <netsum-p1.log> ...`; a desync
 //! record's folder (include/desync.h) in place of a log stands for the log in it.
 //!
-//! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
-//! with the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, evt, errand, sevt, mkt), or the
-//! first whose fight differs where both machines run one (fight, not in the total: its part not empty in both). Where a
+//! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported with
+//! the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, evt, errand, sevt, mkt, fight). Where a
 //! log has its .detail file next to it, both states are rebuilt up to that minute from the field changes and the
-//! entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building, "obj 5001
-//! kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object holding it,
-//! the next of its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the town,
-//! "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays with its
-//! place in AIJOB: "tail[3] +0xb8"), "er 1234 kind=0x4" one of the AI's errands, as an event, "se 1234 kind=0x80" an
-//! event of a shared kind, "m 87" a market's goods record (its block times 86, then the record + 1), "f 0" the
-//! fight's simulation and "f 1" .. "f 32" its fighters' copies (only where both machines have them).
+//! entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building, "obj 5001 kind=12"
+//! an object by its objId with its kind (its fields, its container inBld / inChr, the object holding it, the next of
+//! its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the town, "party 2" a scene
+//! party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays with its place in AIJOB:
+//! "tail[3] +0xb8"), "er 1234 kind=0x4" one of the AI's errands, as an event, "se 1234 kind=0x80" an event of a shared
+//! kind, "m 87" a market's goods record (its block times 86, then the record + 1), "f 0" the first fight slot's
+//! simulation and "f 1" .. "f 32" its fighters' copies, "f 33" the next slot's.
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local. An entry whose fields are all local (a news box) is local too.
 //!
@@ -30,34 +29,13 @@ const Allocator = std.mem.Allocator;
 /// the log's format, as the game writes it (src/zig/netsum.zig)
 const netsum = @import("netsum");
 
-/// the parts of the summary line, in its order (fight not in the total: compared by fightDiffers)
+/// the parts of the summary line, in its order
 pub const shared_parts = netsum.part_names;
 
 /// what is judged: the parts and fields left aside (--ignore)
 pub const Options = struct {
     ignore: []const []const u8 = &.{},
 };
-
-/// whether a part of the summary line is judged by its value (the fight is weighed by fightDiffers)
-fn judged(part: []const u8) bool {
-    const table = std.meta.stringToEnum(netsum.Table, part) orelse return true;
-    return table.inTotal();
-}
-
-/// the fight's part differs where both machines run a fight (its part not empty): a fight's machines step it alike,
-/// the others have none. nfight counts the outcomes of the fights run here too, which only loc holds (src/netsum.c)
-fn fightDiffers(a: Minute, b: Minute) bool {
-    const fight = @tagName(netsum.Table.fight);
-    if (!hasFight(a) or !hasFight(b)) return false;
-    return !std.mem.eql(u8, a.value(fight), b.value(fight));
-}
-
-fn hasFight(m: Minute) bool {
-    var empty: [16]u8 = undefined;
-    const v = m.value(@tagName(netsum.Table.fight));
-    _ = std.fmt.bufPrint(&empty, "{x:0>16}", .{netsum.fnv64_basis}) catch unreachable;
-    return v.len > 0 and !std.mem.eql(u8, v, &empty);
-}
 
 /// one summary line: its minute ("year <y> <hh>:<mm>", as written) and its key=value pairs
 pub const Minute = struct {
@@ -191,8 +169,6 @@ fn diffEntry(arena: Allocator, out: *std.ArrayList(Difference), key: []const u8,
         const label = entryLabel(key, fa, fb);
         for (out.items[start..]) |*d| d.label = label;
     }
-    // a fight's entries are its machines' alone (netsum.Table.inTotal)
-    if ((fa == null or fb == null) and std.mem.startsWith(u8, key, comptime netsum.Table.fight.tag() ++ " ")) return;
     const a = fa orelse {
         const b = fb orelse return;
         return out.append(arena, .{ .entry = key, .field = null, .a = "-", .b = "in use", .local = allLocal(b) });
@@ -314,13 +290,12 @@ fn differs(a: Minute, b: Minute, o: Options) bool {
     const any_part = for (o.ignore) |name| {
         if (isPart(name)) break true;
     } else false;
-    const fight_counts = !ignored(@tagName(netsum.Table.fight), o.ignore) and fightDiffers(a, b);
-    if (!any_part) return fight_counts or !std.mem.eql(u8, a.total, b.total);
+    if (!any_part) return !std.mem.eql(u8, a.total, b.total);
     for (shared_parts) |part| {
-        if (!judged(part) or ignored(part, o.ignore)) continue;
+        if (ignored(part, o.ignore)) continue;
         if (!std.mem.eql(u8, a.value(part), b.value(part))) return true;
     }
-    return fight_counts;
+    return false;
 }
 
 pub fn compare(logs: []const []const Minute, o: Options) Comparison {
@@ -455,12 +430,7 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         const v0 = m0.value(part);
         for (logs[1..], 1..) |log, li| {
             const m = log[c.first_diff_index[li]];
-            const fight = std.mem.eql(u8, part, @tagName(netsum.Table.fight));
-            const apart = if (judged(part))
-                !std.mem.eql(u8, m.value(part), v0)
-            else
-                fight and fightDiffers(m0, m);
-            if (apart) {
+            if (!std.mem.eql(u8, m.value(part), v0)) {
                 try out.print(" {s}", .{part});
                 break;
             }
@@ -610,34 +580,6 @@ test "compare finds the first minute whose total differs, across a missing minut
     try t.expectEqual(@as(usize, 3), c.first_diff_index[0]);
     try t.expectEqual(@as(usize, 2), c.first_diff_index[1]);
     try t.expectEqualStrings("year 1 08:02", c.first_local.?);
-}
-
-test "compare weighs the fight only where both machines run one" {
-    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const a = try parseLog(arena,
-        \\year 1 08:00 total=aa fight=cbf29ce484222325 nfight=0
-        \\year 1 08:01 total=bb fight=2 nfight=3
-        \\year 1 08:02 total=cc fight=3 nfight=3
-        \\year 1 08:03 total=dd fight=cbf29ce484222325 nfight=1
-    );
-    const b = try parseLog(arena,
-        \\year 1 08:00 total=aa fight=cbf29ce484222325 nfight=0
-        \\year 1 08:01 total=bb fight=2 nfight=3
-        \\year 1 08:02 total=cc fight=4 nfight=3
-        \\year 1 08:03 total=dd fight=5 nfight=3
-    );
-    // a machine of no fight, but with an outcome of an earlier one (in loc, counted in nfight)
-    const non_member = try parseLog(arena,
-        \\year 1 08:00 total=aa fight=cbf29ce484222325 nfight=0
-        \\year 1 08:01 total=bb fight=cbf29ce484222325 nfight=1
-        \\year 1 08:02 total=cc fight=cbf29ce484222325 nfight=1
-        \\year 1 08:03 total=dd fight=cbf29ce484222325 nfight=1
-    );
-    try t.expectEqualStrings("year 1 08:02", compare(&.{ a, b }, .{}).first_diff.?);
-    try t.expect(compare(&.{ a, b }, .{ .ignore = &.{"fight"} }).first_diff == null);
-    try t.expect(compare(&.{ b, non_member }, .{}).first_diff == null);
 }
 
 test "replay and diffStates name the entry and field, local ones marked" {

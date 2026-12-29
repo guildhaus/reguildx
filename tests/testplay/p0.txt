@@ -48,15 +48,15 @@
 # apply for): player 1, whose setup gave it the record at 09:32 (a computer's holding differs from run to run). The
 # spouse is married after the courtship of 16:00 (its rounds run the next days), divorced, the player made sick and
 # the medicus paid. The FIGHT of 07:35 is against player 1 (the first other player character), at 08:05, before
-# the next lines of either player: both machines run it (docs/simulation.md, the fight between machines). The
-# HOSTFIGHTs of year 1 are the player's without it in them: the first, a computer's attack on player 1, runs on player
-# 1's machine alone, its ready check having made player 1 the host (cmscene.c cm_CheckMaster); the second, between two
-# computers, gets a computer for its host and runs nowhere. The DUEL of year 1 17:30 is against player 1, at 18:00,
-# after either player's last line of the day: it runs shared, a phase each question both test players answer. The
-# DEPOSE picks a held office: the column's others may stand open or contested after the day's elections, which differ
-# from run to run. The CONDITIONs run down two computers' buildings (5.0, character 22's; 4.1, character 26's), so that
-# the round's end renovates them (main.c main_EndRound: a level below a roll of 90), which the run's two years do not
-# bring by themselves; 101 is no level.
+# the next lines of either player: every machine runs it (docs/simulation.md, the fight between machines). The
+# HOSTFIGHTs of year 1 are the player's without it in them: the first, a computer's attack on player 1, runs on every
+# machine too, shown on player 1's; the second, between two computers, is decided at once by strength; the third, the
+# same as the first, still runs at 23:00: the day ends, and its autosave is written, after it. The DUEL of
+# year 1 17:30 is against player 1, at 18:00, after either player's last line of the day: it runs shared, a phase
+# each question both test players answer. The DEPOSE picks a held office: the column's others may stand open or
+# contested after the day's elections, which differ from run to run. The CONDITIONs run down two computers' buildings
+# (5.0, character 22's; 4.1, character 26's), so that the round's end renovates them (main.c main_EndRound: a level
+# below a roll of 90), which the run's two years do not bring by themselves; 101 is no level.
 # The computers' jobs a short run does not bring (src/zig/testplay.zig, KIDNAP, ATTACK, HAUNT): the setup PIECE gives
 # the thieves' guild 11.0 (a computer's, the town's only one) the prison its kidnapping needs, once; a residence's
 # class holds no piece. The guild then kidnaps the owner of 5.0 (a computer) with one of its people and attacks the
@@ -206,6 +206,7 @@ year 1 10:22 ANSWER 47 0 expect skipped
 year 1 10:31 BLACKMAIL 0 1 expect issued
 year 1 11:00 HOSTFIGHT 1 0 expect issued
 year 1 13:00 HOSTFIGHT 1 2 expect issued
+year 1 20:30 HOSTFIGHT 1 0 expect issued
 year 1 17:30 DUEL 0 expect issued
 year 2 08:58 PEACE expect applied
 year 2 09:00 INSULT 0 expect issued
@@ -296,12 +297,12 @@ year 1 13:05 ALCHEMIST 0 expect skipped
 year 1 13:30 ALCHEMY 0 0 expect issued
 year 1 13:35 ALCHEMY 2 0 expect skipped
 # The ceremonies and offers (docs/events.md, the questions): a title's ceremony 0x69 asks every human, each title
-# once its day comes: the player closes the ceremony of a computer's citizenship (11:25), in year 2 the one of another
+# once its day comes: the player closes the ceremony of a computer's citizenship (11:32), in year 2 the one of another
 # citizenship (no) and then his own of the title 6 the day's end gave him (yes), which he holds from 06:01 on every
 # machine; the others stay open. He trains his talent 2 (26, one action point) once, which five hours later reaches
 # its first level, and closes its ceremony 0x6a; he offers three times its value for the other player's home, whose
 # offer 0x21 asks him at once (p1.txt refuses), not twice.
-year 1 11:30 ANSWER 105 0 expect applied
+year 1 11:35 ANSWER 105 0 expect applied
 year 2 06:10 ANSWER 105 1 expect applied
 year 2 06:12 ANSWER 105 0 expect applied
 year 2 08:00 TALENT 2 expect issued

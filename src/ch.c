@@ -49,6 +49,9 @@ void ch_HideForView(CHARACTER *ch) {
 }
 
 float ch_WalkSpeedFactor(const CHARACTER *ch) {
+  /* a fight's body (cmfight.c, flag 0x8000) walks on every machine, where the original's walked in its cutscene */
+  if (ch->flags.all & 0x8000)
+    return CM_SCENE_SPEED_FACTOR;
   if (ch_SceneSpeedFactor != 0.0f && !ch_InTown(ch))
     return ch_SceneSpeedFactor;
   return cm_SpeedFactor;
@@ -65,6 +68,9 @@ int ch_DirtyX0 = 256;     /* 0x5f12a8, changed ground rectangle */
 int ch_DirtyZ0 = 256;     /* 0x5f12ac */
 
 extern unsigned char ch_achPathnameBuf[1024];
+/* cmfight.c: a fight's own ground (ch_RestoreGround) and its bodies' action callbacks */
+int *cm_FightGround(const struct D3SM *hmap);
+void cm_FightActionCB(struct CHACTION *a);
 extern int ch_arGround0[65536];
 extern int ch_arGround1[65536];
 extern CHFADE ch_Fades[16];
@@ -311,7 +317,7 @@ void ch_SyncObjectOffsets(void) {
 
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && ch->flags.dirty && ch->scene == d3_DefaultScene)
+    if (ch && ch->flags.dirty && (ch->scene == d3_DefaultScene || (ch->flags.all & 0x8000)))
       d3_SetObject078(ch->obj, &ch->offset);
   }
 }
@@ -325,7 +331,8 @@ void ch_UpdatePositions(void) {
 
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && ch->flags.dirty && ch->scene == d3_DefaultScene) {
+    /* the port's: a fight's body (flag 0x8000) on every machine, the original's fight being the shown scene */
+    if (ch && ch->flags.dirty && (ch->scene == d3_DefaultScene || (ch->flags.all & 0x8000))) {
       pos.x = ch->obj->pos.x + ch->offset.x;
       pos.y = ch->obj->pos.y + ch->offset.y;
       pos.z = ch->obj->pos.z + ch->offset.z;
@@ -1558,7 +1565,7 @@ static void ch_RunAction(CHARACTER *ch, CHACTION *a) {
     a->count++;
     if (a->func2 && (s = ch->slot) && !ch->next &&
         CH_FRAME(ch) != s->flags.b[0] && s->frame >= a->func2Frame) {
-      a->func2(a);
+      cm_FightActionCB(a);
       CH_FRAME(ch) = ch->slot->flags.b[0];
     }
   }
@@ -1576,7 +1583,7 @@ int ch_UpdateAction(CHARACTER *ch) {
     a->count++;
     if (a->func2 && (s = ch->slot) && !ch->next &&
         CH_FRAME(ch) != s->flags.b[0] && s->frame >= a->func2Frame) {
-      a->func2(a);
+      cm_FightActionCB(a);
       CH_FRAME(ch) = ch->slot->flags.b[0];
     }
   }
@@ -1683,6 +1690,8 @@ void ch_SaveGround(struct D3SM *hmap) {
 
   if (d3_Scenes_afa5[0].hmap == hmap)
     buf = ch_arGround0;
+  else if (cm_FightGround(hmap) != 0)
+    return; /* the port's: a fight's, saved once as built (cmfight.c) */
   else if (d3_DefaultScene->hmap == hmap)
     buf = ch_arGround1;
   else
@@ -1712,6 +1721,8 @@ void ch_RestoreGround(struct D3SM *hmap) {
 
   if (d3_Scenes_afa5[0].hmap == hmap)
     buf = ch_arGround0;
+  else if ((buf = cm_FightGround(hmap)) != 0)
+    ;
   else if (d3_DefaultScene->hmap == hmap)
     buf = ch_arGround1;
   else
@@ -1738,7 +1749,7 @@ int ch_SetGroundDiamond(int x, int z, unsigned char scene, int type, int r) {
   int d, xx, zz, x1, z1;
 
   h = d3_Scenes_afa5[scene].hmap;
-  if (d3_Scenes_afa5[0].hmap != h && d3_DefaultScene->hmap != h)
+  if (d3_Scenes_afa5[0].hmap != h && d3_DefaultScene->hmap != h && cm_FightGround(h) == 0)
     return 0;
   if (!h)
     return 0;

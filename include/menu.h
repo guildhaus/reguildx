@@ -371,6 +371,7 @@ int ai_LoadWind(
     struct VFSFILE *f); /* 0x5dc0c0, reads the wind option from a save game */
 void ai_SaveNetworkGame(
     char *saveName, char *name); /* 0x5d7530, the network game's save screen */
+void ai_NetSaveAcked(int netId, unsigned int hash); /* the port's: a player's ack of the last network save */
 int ai_ListFiles(char *dirPath, const char *ext,
                  FILEREC *records); /* 0x5d33b0, the file selector's list */
 

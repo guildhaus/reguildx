@@ -285,22 +285,35 @@ shared state, so a replay holds alike.
 Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
 come, the run, the owed runs and the end (`cm_UpdateParties`).
 
-**The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
-- Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation starts at the tick after the last human
-  member's, seeds `cm_Random` with the party's seed and counts its own clock. A machine takes the readies of a fight
-  whose record lists its player.
-- Per tick (`cm_FightStep`): the computers' orders, the winner check, every member's orders, poison, turning, bombs.
-  Its messages are made on every machine and applied at the step's end. The player's orders and the pause are
-  messages applied at the turn.
+**The fight between machines** (cmfight.c): a fight runs shared on every machine (`cm_SharedKinds`, kind 3).
+- Its run opens in the minute step. A fight without a human member playing is decided at once by strength, in place
+  (`cm_FightQuick`). Else the fight takes one of `CM_FIGHTS` slots (one per human player: a human is in one ready
+  party at a time) and is built headless in a free scene slot: its walk map, its bodies (flag 0x8000), its cells.
+  With no slot free the run waits unopened, the party kept.
+- Phase 0 is the start dialog: every human member playing is asked, until the intro's length, 120 s and a margin
+  have passed (`CM_FIGHT_INTRO_MS`); the attacker's 1 settles, a raided defender's 10 / 50 / 90 offers that share.
+  At its end every machine draws the offer's acceptance and the computer defender's escort roll from the run's
+  generator and books the loot in place (`cm_FightSettle`).
+- Phase 1 is the fight, which keeps the run open until it is over (`CMSHAREDKIND.busy`). Per tick (`cm_FightTick`)
+  every running fight steps in its own scene with its own generator (`cm_FightEnter`): the computers' orders (a
+  human's who left the game too), the winner check, every member's orders, poison, turning, bombs. Its messages
+  are made on every machine and applied at the step's end. The player's orders and the pause are messages applied
+  at the turn, in their fight. A fight body's action callback runs in its fight's state (`cm_FightActionCB`); its
+  walk is stepped and avoids the others as a body of the shown scene, at the cutscene's speed (ch.c
+  `ch_WalkSpeedFactor`).
+- At the run's end every machine carries the fighters' health back in place and drops the scene, unless it shows it.
+- The globals of the original's one fight hold one fight at a time (`cm_FightSwitch`): the one whose code runs, else
+  the one this machine shows, else none.
+- A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the
+  start dialog's phase), the dialog as its answer, the fight loop, the end dialog and the outro.
 - The holder of a cart's goods the fighters pick up is the fight's own (`cm_WareHolder`); the loot reaches every
   machine by the end's sales.
 - No decision reads a fighter's model. One who escaped is gone by his hidden flag; the shadow dagger's holder is
   unseen while no enemy stands within reach (`cm_Unseen`, from the bodies' positions); the display hides him by this
   machine's viewer alone.
 - The end dialog draws from the fight's generator as the last tick left it; its result is sent by one machine. The
-  weapon loss and the start dialog's bribe and escort rolls are one machine's draws.
-- A fight between two computers' sides gets a computer host and is not fought, as in the original.
-- The fight scene's ground is saved once its map is built, on every machine of the fight.
+  weapon loss is one machine's draws.
+- Each fight's ground is saved once its map is built, in a buffer of its own (`cm_FightGround`).
 
 **A duel** runs shared (`cm_SharedKinds`, below in the parties), its cutscene shown on each human duellist's machine
 while it runs.

@@ -232,8 +232,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask);                    /* 0x5309a0 */
 #define SV_FRAME_WAIT 0x20007
 /* modal: no right click, hover pick, picked objects or panel buttons */
 #define SV_FRAME_MODAL 0x100000
-/* sv_RunFrame's tail starts no requested network save and no notice's broadcast (both wait in frames themselves):
-   they wait for a frame without it */
+/* sv_RunFrame's tail starts no notice's broadcast (which waits in frames itself): it waits for a frame without it */
 #define SV_FRAME_NOSAVE 0x200000
 /* the original's bits of a sync wait's frame (sv_NetworkSyncWait, sv_BroadcastText) */
 #define SV_FRAME_SYNC (SV_FRAME_MODAL | SV_FRAME_NOSAVE)

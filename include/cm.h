@@ -915,9 +915,6 @@ extern struct D3BGF *cm_BootsObject;           /* 0x6f0d5c */
 extern float cm_CellFightScale;                /* 0x935d00 */
 extern float cm_DefenseFactor;                 /* 0x60cb58 */
 
-void cm_EndFightScene(
-    G28REC *
-        rec); /* 0x4d1a10, ends the fight scene of a fight record (cm_SetupFightScene its counterpart) */
 void cm_PlaceFighters(
     int *ids,
     char *
@@ -989,7 +986,6 @@ void cm_FightPortraits(int *ids, int x, int y); /* 0x4d4340 */
 int cm_FightStartDialog(G28REC *a);             /* 0x4d4540 */
 void cm_FightEndDialog(G28REC *a);              /* 0x4d4d70 */
 int cm_CheckFight(G28REC *a);                   /* 0x4d60b0 */
-void cm_FightResult(struct CMCUTINFO *r);       /* 0x4d6930 */
 void cm_FightFrame(struct CMCUTINFO *r);        /* 0x4d6970 */
 void cm_BuildFightUI(
     struct CMCUTINFO *a);    /* 0x4d6a50, a: the member record, unused */
@@ -1025,8 +1021,6 @@ int cm_MessageBox(
     intptr_t id,
     int flags); /* 0x4e5470, a message box for the text id with the flags (see cm.c) */
 int gm_CartGoodsList(struct AIOBJ *c, struct AIGOODSLIST *out); /* 0x50aa00 */
-extern int cm_FightSettled;                                   /* 0x6f0cf8 */
-extern int cm_FightLootValue;                                 /* 0x6f0cfc */
 extern struct D2WIN
     *d2_LastWindowPtr; /* 0x6ed980, window created last (d2.c) */
 
@@ -1039,12 +1033,12 @@ extern int cm_OrderTicksVal;             /* 0x92bec0 */
 void cm_RunCutOrders(CMCUTINFO *rec); /* 0x4d76a0 */
 
 extern int cm_FightPaused; /* 0x6f0ce4, fight paused */
-/* the port's: the fight's shared simulation (docs/simulation.md, the fight between machines):
-   every machine that runs the fight steps it per tick alike (cm_FightTick), from the turn the last member's
-   CMSYS_FIGHT_READY arrives until a winner or the deadline */
+/* the port's: the fight's shared simulation (docs/simulation.md, the fight between machines): every machine builds
+   the fight when its party's run opens (cm_FightOpen) and steps it per tick alike (cm_FightTick) from the start
+   dialog's end (cm_FightBegin) until a winner or the deadline. One fight at a time */
 typedef enum {
-  CM_FIGHT_NONE,    /* no fight scene on this machine */
-  CM_FIGHT_SETUP,   /* the scene is set up, the members' readies not all in */
+  CM_FIGHT_NONE,    /* no fight built */
+  CM_FIGHT_SETUP,   /* built, the start dialog's phase open */
   CM_FIGHT_RUNNING, /* the simulation steps */
   CM_FIGHT_OVER     /* decided: nothing more is taken */
 } CMFIGHTPHASE;
@@ -1059,26 +1053,58 @@ typedef struct CMFIGHTWARE {
 } CMFIGHTWARE;
 typedef struct CMFIGHTSIM {
   CMFIGHTPHASE phase;
-  int partyId;
-  unsigned int clock;          /* the simulation's ticks since its start */
-  unsigned int ordersAt;       /* the clock of the computers' next orders (cm_GiveFightOrders) */
-  int ready[CM_FIGHT_MEMBERS]; /* the netIds of the members whose loop runs, -1 */
-  unsigned int endRng;         /* the end's draws (cmfight.c cm_EndRandom): the fight's generator at the last tick */
+  int partyId;           /* the last fight built, kept after its end for its presentation */
+  unsigned int clock;    /* the simulation's ticks since its start */
+  unsigned int ordersAt; /* the clock of the computers' next orders (cm_GiveFightOrders) */
+  int settled;           /* the start dialog settled it: no fight */
+  int loot;              /* the start dialog's loot (cm_FightLootValue): -1 a refused offer */
+  int scene;             /* this machine's scene slot of the fight, -1 none */
+  int shown;             /* this machine shows the fight: its scene and bodies stay until its presentation ends */
+  unsigned int endRng;   /* the end's draws (cmfight.c cm_EndRandom): the fight's generator at the last tick */
   int nWares;
   CMFIGHTWARE wares[CM_FIGHT_WARES];
 } CMFIGHTSIM;
 extern CMFIGHTSIM cm_Sim;
+/* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_CutInfos */
+extern CMCUTINFO *cm_FightCuts;
+extern struct AICHAR *cm_FightersTbl; /* the fighters' copies of the fight the globals hold */
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its
    effects, applied on this machine at the step's end, as every machine of the fight makes them (cm_FightQueue) */
 extern int cm_FightLocal;
 int cm_FightQueue(G17MSG *m);
 void cm_FightFlush(void);
-/* this machine sends the fight's changes of the real characters and objects (AI_CHF_FOUGHT, a used item's uses): the
-   fight owner's, as every machine of the fight runs the blows alike */
-#define CM_FIGHT_SENDER (cm_CutChar->netId == cm_FightOwner)
 void cm_FightTick(void);
-int cm_FightReadyArrived(const int *arg); /* CMSYS_FIGHT_READY's handler: 0 when it is not for this machine's fight */
-int cm_FightPauseArrived(const int *arg); /* CMSYS_FIGHT_PAUSE's handler, as cm_FightReadyArrived */
+int cm_FightPauseArrived(const int *arg); /* CMSYS_FIGHT_PAUSE's handler: 0 when it is not for the fight */
+int cm_FightIsShared(int partyId);        /* 1 while the party's fight is built */
+/* the fight's shared run (cmscene.c cm_SharedKinds[CM_PARTY_FIGHT]), on every machine */
+int cm_FightOpen(G28REC *a); /* its opening: 1 when it is built and asks its start dialog, 0 when it ended at once */
+int cm_FightSettle(G28REC *a, const int *answers); /* the start dialog's end: 1 when settled (no fight) */
+void cm_FightBegin(G28REC *a);                     /* the simulation runs from this tick */
+int cm_FightBusy(const G28REC *a);                 /* 1 while its simulation has not ended */
+void cm_FightClose(G28REC *a);                     /* its end: the health carried back, the scene left */
+int cm_FightCanOpen(void);                         /* a fight's slot is free */
+/* a fight is built (its run open): no save then, as the original made none during a fight (docs/saves.md) */
+int cm_FightsRunning(void);
+void cm_FightResetAll(void); /* a new or loaded game */
+void cm_FightMarkFought(struct AICHAR *c);         /* the fighter's character fought (AI_CHF_FOUGHT) */
+int cm_FightSelectParty(int id); /* the globals hold the fight of the party id: 1, else 0 */
+void cm_FightSelectRest(void);   /* the globals hold the fight this machine shows */
+/* a message of the party id's fight runs with its state, generator and scene: -1 for none, else the value for
+   cm_FightLeaveParty, which ends it */
+int cm_FightEnterParty(int id, int *scene);
+void cm_FightLeaveParty(int was, int scene);
+#define CM_FIGHTS 8 /* the fights at once: MAIN_NET_PLAYERS_MAX (cmfight.c) */
+int cm_FightSelectSlot(int k, unsigned int *rng); /* netsum: the globals hold the fight slot k's; 1 when built */
+int *cm_FightGround(const struct D3SM *hmap); /* a fight's walk map's ground as built (ch_RestoreGround), else 0 */
+void cm_FightActionCB(struct CHACTION *a);   /* a fight body's action callback, with its fight's state */
+/* the fight's countdown in cm_SceneTick's periods (the original's cm_SceneDuration for it) */
+#define CM_FIGHT_TIME 200
+/* the fight's intro cutscene (cutscenes\kampf\Kampf_Intro_Fluege.esc) as it plays */
+#define CM_FIGHT_INTRO_MS 20000
+int cm_HumanPlaying(const struct AICHAR *c); /* cmscene.c: a human whose player plays */
+void cm_AnswerParty(int id, int slot, int value, int mask); /* cmscene.c: an answer while the party's run is open */
+void cm_AnswerDone(int id);   /* cmscene.c: this machine's player is done with the party's questions */
+int cm_FightAsking(int id);   /* cmscene.c: the fight's start dialog is open */
 void cm_RunFightCommand(int cmd, CMCUTENTRY *slot); /* message 0x55's command, without the sender's placement */
 /* cm_SceneTick's period (cmscene.c tb_OpenFunction): a scene's countdown (cm_SceneDuration) counts these */
 #define CM_SCENE_TICK_TICKS 0x46
@@ -1086,7 +1112,6 @@ void cm_RunFightCommand(int cmd, CMCUTENTRY *slot); /* message 0x55's command, w
 extern int cm_ScenePartyRuns;                          /* 0x6f0d7c */
 struct MSXTRACK *msx_PlayAmbient(char *name, int vol); /* 0x4243f0 */
 void cm_FightLoop(struct CMCUTINFO *a, int ctx);       /* 0x4d88c0 */
-void cm_FightMember(struct CMCUTINFO *a, void *ctx); /* 0x4d8b10, the cm_KindsArr[].askPlayer callback */
 
 extern struct CHARACTER *cm_SceneChars[16]; /* 0x92ca80 */
 extern unsigned int cm_FightStart; /* 0x6f0da4, fight start (d3_Time) */
@@ -1244,6 +1269,7 @@ void cm_RunDeath(G28REC *m);           /* 0x4e1250 */
 int gm_GetWorth(unsigned short id);       /* 0x50a640 */
 void d2_SetObjEnabled(int obj, int on);   /* 0x475e40 */
 void cm_SetViewEnabled(int view, int on); /* 0x4e2bd0 */
+int cm_StopGroupScripts(void);            /* 0x4e2dc0 */
 void cm_WaitGroupScripts(void);           /* 0x4e2e00 */
 void snd_EndSpecialTrack(void);           /* 0x4c2480 */
 extern struct D3TRAIN *cm_SceneRain;      /* 0x6f0dbc */

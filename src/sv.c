@@ -7324,7 +7324,6 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   float master;
   unsigned u5;
   unsigned names;
-  char name[0x104], tmp[0x104];
   RNGSTREAM rng;
 
   sv_FrameMask = mask;
@@ -7414,6 +7413,10 @@ l64:
      frame's ticks (netrec.h) */
   if ((mask & 0x20000) != 0 && ((unsigned)d3_Time > (unsigned)cm_nStepNextNet || netrec_Waiting())) {
     fpenv_Fix(); /* the port's: the messages and the ticks in the simulation's floating point modes (fpenv.h) */
+    /* the messages and the turns' ticks draw from the game's rand(), as the pump's above: not from a scope of a
+       presentation these frames run in (cmscene.c cm_AskOpenParties), which ran a message's draws on its machine
+       alone */
+    rng = rng_StreamBegin(rng_Stream());
     do {
       cm_FlushSendQueue();
       netrec_FramePoll(1);
@@ -7425,6 +7428,7 @@ l64:
       more = netrec_NextTurn(frame); /* its ticks are the frame's: they step (sv_SimTick) */
       sv_InFrameSync = inSync;
     } while (more);
+    rng_StreamEnd(rng);
     cm_nStepNextNet = d3_Time + 7;
   }
   if (r == 0 || sv_QuickJump.panelFlag != 0)
@@ -7664,17 +7668,6 @@ l2:
     ai_MissionCompleteSequence(0x65fff);
     sv_SetClockOff(0);
     sv_InMissionComplete = 0;
-  }
-  if (cm_RequestedSaveName[0] != 0 && (sv_FrameMask & SV_FRAME_NOSAVE) == 0) {
-    if (cm_RequestedSaveSlot == 1)
-      strcpy(name, "QUICKSAVE");
-    else if (cm_RequestedSaveSlot == 0)
-      strcpy(name, "AUTOSAVE");
-    else
-      sprintf(name, "GILDE_SAVEGAME_%i", cm_RequestedSaveSlot);
-    strcpy(tmp, cm_RequestedSaveName);
-    cm_RequestedSaveName[0] = 0;
-    ai_SaveNetworkGame(name, tmp);
   }
   if ((unsigned)cm_NoticeCount > 0 && (sv_FrameMask & SV_FRAME_NOSAVE) == 0) {
     cm_NoticeCount--;

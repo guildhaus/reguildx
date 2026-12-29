@@ -2103,10 +2103,7 @@ int cm_SendCutEntry(int playerId, CMCUTENTRY *entry) {
 
   m.type = CMMSG_CUT_ENTRY;
   m.cutEntry.playerId = playerId;
-  if (cm_CurrentFight != 0)
-    m.cutEntry.fightId = cm_CurrentFight->id;
-  else
-    m.cutEntry.fightId = -1;
+  m.cutEntry.fightId = cm_Sim.partyId; /* the port's: the shared fight's, which a machine need not show */
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
@@ -2117,10 +2114,7 @@ int cm_SendCutEntryUpdate(int playerId, CMCUTENTRY *entry) {
 
   m.type = CMMSG_CUT_ENTRY_UPDATE;
   m.cutEntry.playerId = playerId;
-  if (cm_CurrentFight != 0)
-    m.cutEntry.fightId = cm_CurrentFight->id;
-  else
-    m.cutEntry.fightId = -1;
+  m.cutEntry.fightId = cm_Sim.partyId; /* the port's: the shared fight's, which a machine need not show */
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
@@ -2151,7 +2145,7 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMCUTENTRY *f) {
   D3OBJECT *b;
   AICHAR *t;
 
-  m.fight.fight = cm_CurrentFight->id;
+  m.fight.fight = cm_Sim.partyId;
   m.type = CMMSG_FIGHT_COMMAND;
   m.fight.cmd = (unsigned char)cmd;
   m.fight.slot = *f;
@@ -3789,6 +3783,28 @@ static void cm_DesyncArrived(const int *arg) {
 /* 0x4c88a0, handler of type 0x1e: the server's game time (an AITIME); when it is later than ours, the clock moves
    on and the world's steps run (events, the rating base, the characters, the goods reserves, the master carts) */
 
+/* the port's: a network save is written at the message point its request runs at, or while a fight is built at the
+   first minute without one, the same on every machine: the original wrote it at each machine's next game frame and
+   saved during no fight, its fight's state being its machines' alone (docs/saves.md) */
+static void cm_ReleaseSave(void) {
+  char file[0x40];
+
+  if (cm_RequestedSaveName[0] == 0)
+    return;
+  if (cm_FightsRunning()) {
+    netsum_Trace("save: %s held, a fight runs", cm_RequestedSaveName);
+    return;
+  }
+  if (cm_RequestedSaveSlot == 1)
+    strcpy(file, "QUICKSAVE");
+  else if (cm_RequestedSaveSlot == 0)
+    strcpy(file, "AUTOSAVE");
+  else
+    sprintf(file, "GILDE_SAVEGAME_%i", cm_RequestedSaveSlot);
+  ai_SaveNetworkGame(file, cm_RequestedSaveName);
+  cm_RequestedSaveName[0] = 0;
+}
+
 int cm_ExTime(G17MSG *m, G17STAT *s) {
   int part;
 
@@ -3833,6 +3849,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     }
     lc_UpdateGoodsReserves();
     sv_MarkMasterCarts();
+    cm_ReleaseSave();
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;
@@ -3959,7 +3976,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       i = 0;
       do
         cm_RequestedSaveName[i] = ((char *)&msg.sys.arg[1])[i];
-      while (((char *)&msg.sys.arg[1])[i++] != 0);
+      while (((char *)&msg.sys.arg[1])[i++] != 0 && i < 0x40);
+      cm_RequestedSaveName[0x3f] = 0;
+      cm_ReleaseSave();
       break;
     case CMSYS_SAVE_ACK:
       for (i = 0; i < 8; i++) {
@@ -3969,6 +3988,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
           break;
         }
       }
+      ai_NetSaveAcked(msg.sys.arg[CMSYS_SAVE_ACK_CHAR], (unsigned int)msg.sys.arg[CMSYS_SAVE_ACK_HASH]);
       break;
     case CMSYS_PARTY_NOTICE:
       if (ai_PlayerId != AI_NO_CHAR) {
@@ -4009,9 +4029,8 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       if (cm_PartyAnswerArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
       break;
-    case CMSYS_FIGHT_READY: /* the port's */
-      if (cm_FightReadyArrived(msg.sys.arg) == 0)
-        ret = CM_SLOT_REFUSED;
+    case CMSYS_FIGHT_READY: /* the port's: an older recording's, which the fight's shared start replaced */
+      ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_FIGHT_PAUSE: /* the port's */
       if (cm_FightPauseArrived(msg.sys.arg) == 0)
@@ -5830,13 +5849,13 @@ int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
   CMCUTINFO *rec;
   CMCUTENTRY *r;
   AICHAR *c;
-  int i;
+  int i, was, scene;
 
-  if (cm_PartyIsOurs(m->cutEntry.fightId) == 0)
+  if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_CutInfos[i].playerId == m->cutEntry.playerId) {
-      rec = &cm_CutInfos[i];
+    if (cm_FightCuts[i].playerId == m->cutEntry.playerId) {
+      rec = &cm_FightCuts[i];
       c = cm_FindFighter(m->cutEntry.entry.charId);
       if (c == 0)
         c = gm_FindChar(m->cutEntry.entry.charId);
@@ -5849,6 +5868,7 @@ int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
       break;
     }
   }
+  cm_FightLeaveParty(was, scene);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 8;
@@ -5862,13 +5882,13 @@ int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
 
 int cm_ExCutEntryUpdate(G17MSG *m, G17STAT *s) {
   CMCUTENTRY *r;
-  int i;
+  int i, was, scene;
 
-  if (cm_PartyIsOurs(m->cutEntry.fightId) == 0)
+  if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_CutInfos[i].playerId == m->cutEntry.playerId) {
-      r = cm_CutEntrySlot(&cm_CutInfos[i],
+    if (cm_FightCuts[i].playerId == m->cutEntry.playerId) {
+      r = cm_CutEntrySlot(&cm_FightCuts[i],
                           cm_FindFighter(m->cutEntry.entry.charId));
       if (r->state == m->cutEntry.entry.state) {
         if (r->state != 2 || r->stateArg == m->cutEntry.entry.stateArg)
@@ -5877,6 +5897,7 @@ int cm_ExCutEntryUpdate(G17MSG *m, G17STAT *s) {
       break;
     }
   }
+  cm_FightLeaveParty(was, scene);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 8;
@@ -6062,13 +6083,15 @@ void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
 
 int cm_ExFightCommand(G17MSG *m, G17STAT *s) {
   AICHAR *c;
+  int was, scene;
 
-  if (cm_CurrentFight == 0 || cm_CurrentFight->id != m->fight.fight)
+  if ((was = cm_FightEnterParty(m->fight.fight, &scene)) == -1)
     return 1;
   c = cm_FindFighter(m->fight.slot.charId);
   if (c != 0 && c->health != 0 && (m->fight.cmd == 2 || m->fight.cmd == 6 || m->fight.cmd == 3))
     cm_PlaceFighter(c, &m->fight.pos, &m->fight.rot, m->fight.health);
   cm_RunFightCommand(m->fight.cmd, &m->fight.slot);
+  cm_FightLeaveParty(was, scene);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 8;
@@ -6141,7 +6164,7 @@ void cm_FightFlush(void) {
       cm_ExObjCell(m, &own);
       break;
     case CMMSG_FIGHT_COMMAND:
-      if (cm_CurrentFight != 0 && cm_CurrentFight->id == m->fight.fight)
+      if (cm_FightIsShared(m->fight.fight))
         cm_RunFightCommand(m->fight.cmd, &m->fight.slot);
       break;
     }
@@ -6676,7 +6699,7 @@ extern unsigned short cm_DisabledObjsArr[768];
 extern CMKIND cm_KindsArr[12];
 extern char cm_SceneState[1152];
 extern struct D3OBJECT *cm_PointList[32];
-extern AICHAR cm_FightersTbl[32];
+extern AICHAR *cm_FightersTbl;
 extern int cm_CharInfoWindows[32];
 extern unsigned int cm_LobbyLst[9];
 extern unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE];

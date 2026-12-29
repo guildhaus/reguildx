@@ -262,7 +262,6 @@ _Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
 static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
 /* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.first */
 #define CM_BIRTH_NAME_SLOTS 4
-static void cm_AnswerParty(int id, int slot, int value, int mask);
 static int cm_QuestionBegin(int id);
 static int cm_QuestionOpen(void);
 static void cm_QuestionEnd(void);
@@ -990,7 +989,7 @@ static void cm_CouncilApplicants(const AMTOFFICE *o, int ids[4]) {
     ids[n] = -1;
 }
 /* a human whose machine still plays */
-static int cm_HumanPlaying(const AICHAR *c) { return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c); }
+int cm_HumanPlaying(const AICHAR *c) { return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c); }
 /* the run is resolved where the world went on meanwhile (a network game's clock runs while the members answer): a
    voter, holder, challenger or applicant who died or whose human left by then takes no part */
 static int cm_CouncilPresent(const AICHAR *c) {
@@ -1259,7 +1258,6 @@ static int cm_CouncilQuestions(AICHAR *c, CMCOUNCILQ q[6]) {
   return 0;
 }
 
-static void cm_AnswerDone(int id);
 
 /* the session's questions on the machine of a player whose character holds an office of a decided column, each
    answer sent as it is given, then that he is done; a question the run has closed for is not asked */
@@ -5685,8 +5683,6 @@ void cm_ResumeSceneChars(void) {
       ch_PauseAnim(*pp, 0);
   }
 }
-/* the original's cm_SpeedFactor while a cutscene runs: its characters walk slowly (ch_SceneSpeedFactor) */
-#define CM_SCENE_SPEED_FACTOR 0.6f
 
 /* 0x4e4060, runs the scene party m, the main function of the cutscenes: clears the scene state cm_SceneState and decides
    whether the scene is only skipped (cm_SkipEvents: flags 2 with no player's character among the members in the local run,
@@ -6266,6 +6262,7 @@ typedef struct CMSHAREDKIND {
   /* a kind that asks in phases: takes the open phase's answers when it is due, with cm_Random on the run's
      generator; 1 when another phase follows (r->phase set to it), 0 when the run ends. 0 none: one phase */
   int (*next)(G28REC *p, CMPARTYRUN *r);
+  int (*busy)(const G28REC *p); /* 1 while its phase waits for more than its answers (a fight's simulation); 0 none */
 } CMSHAREDKIND;
 /* a question's time in the council, the trial and the auction: the original's dialogs there closed themselves after
    1500 of d3_Time's ticks, 21 s (cm_AskDeposeVote, cm_AskElectVote, cm_TrialAskPlayer, cm_AuctionAskPlayer:
@@ -6378,10 +6375,53 @@ static void cm_AskDuel(G28REC *p) {
   cm_DuelScenePlayed = p->id;
   cm_RunParty(p);
 }
+/* a fight's start dialog: the scene's intro (Kampf_Intro_Fluege, as it plays) before it. The original's dialog had no
+   limit; a shared run cannot wait for good: 2 minutes */
+#define CM_FIGHT_INTRO_TICKS CM_MS_TICKS(CM_FIGHT_INTRO_MS)
+/* a fight's run: phase 0 its start dialog, asking every human member playing (the attacker and a raided defender
+   answer, the others go on), phase 1 the fight, which waits for its simulation's end (cm_FightBusy) */
+static unsigned cm_FightAsked(G28REC *p, unsigned *ticks) {
+  unsigned asked = 0;
+  int i;
+
+  if (cm_PartyRuns[p - cm_Parties_arr].phase != 0) {
+    *ticks = CM_FIGHT_TIME * CM_SCENE_TICK_TICKS + CM_ANSWER_MARGIN_TICKS;
+    return 0;
+  }
+  *ticks = CM_FIGHT_INTRO_TICKS + CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
+  if (!cm_FightIsShared(p->id))
+    return 0;
+  for (i = 0; i < p->used && i < CM_PARTY_ANSWERS; i++)
+    if (p->members[i] != -1 && cm_HumanPlaying(gm_FindChar(p->members[i])))
+      asked |= 1u << i;
+  return asked;
+}
+static void cm_OpenFight(G28REC *p) { cm_FightOpen(p); }
+
+static int cm_NextFight(G28REC *p, CMPARTYRUN *r) {
+  if (r->phase != 0 || cm_FightSettle(p, r->answers))
+    return 0;
+  cm_FightBegin(p);
+  r->phase = 1;
+  return 1;
+}
+static void cm_ResolveFight(G28REC *p) { cm_FightClose(p); }
+
+/* the fight's cutscene on a member's machine while its run is open, once: it asks the start dialog there */
+static int cm_FightScenePlayed = -1;
+
+static void cm_AskFight(G28REC *p) {
+  if (cm_FightScenePlayed == p->id || !cm_FightIsShared(p->id) ||
+      cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) == 0)
+    return;
+  cm_FightScenePlayed = p->id;
+  cm_RunParty(p);
+}
 static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
     [0] = {cm_ResolveNothing, 0, 0, 0, 1},
     [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1},
     [2] = {cm_ResolveTrial, cm_TrialAsked, cm_OpenTrial, cm_AskTrial, 1, cm_NextTrial},
+    [CM_PARTY_FIGHT] = {cm_ResolveFight, cm_FightAsked, cm_OpenFight, cm_AskFight, 0, cm_NextFight, cm_FightBusy},
     [CM_PARTY_DUEL] = {cm_ResolveDuel, cm_DuelAsked, cm_OpenDuel, cm_AskDuel, 0, cm_NextDuel},
     [5] = {cm_ResolveExecution, 0, 0, 0, 1},
     [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
@@ -6430,14 +6470,14 @@ static void cm_SendPartyAnswer(const G28REC *p, int slot, int value, int mask) {
   cm_SendPartyInput(p, slot, value, mask, CM_NO_SLOT);
 }
 /* the answer to the party id from its cutscene, which runs on a copy: sent while its run is open */
-static void cm_AnswerParty(int id, int slot, int value, int mask) {
+void cm_AnswerParty(int id, int slot, int value, int mask) {
   G28REC *p = cm_PartyById(id);
 
   if (p != 0 && cm_RunStillOpen(p, id))
     cm_SendPartyAnswer(p, slot, value, mask);
 }
 /* this machine's player is done with the questions of the party id: his answer slot, while its run is open */
-static void cm_AnswerDone(int id) {
+void cm_AnswerDone(int id) {
   G28REC *p = cm_PartyById(id);
   int slot;
 
@@ -6550,7 +6590,9 @@ static void cm_ArmRun(G28REC *p, CMPARTYRUN *r) {
 static void cm_EndRun(G28REC *p, CMPARTYRUN *r) {
   int i, owed, idx = (int)(p - cm_Parties_arr);
 
-  owed = cm_SharedOwed(p) && (cm_SharedKinds[p->kind].shownAtEnd || cm_AskedHere[idx] != p->id);
+  /* a fight is shown while it runs (cm_AskFight), one decided at once nowhere, as the original's remote end */
+  owed = p->kind != CM_PARTY_FIGHT && cm_SharedOwed(p) &&
+         (cm_SharedKinds[p->kind].shownAtEnd || cm_AskedHere[idx] != p->id);
   netsum_Trace("party %d (kind %d) resolves at tick %u%s, %x of %x done", p->id, p->kind, tb_GameTicks,
                owed ? ", shown here" : "", r->answered & r->asked, r->asked);
   cm_SharedKinds[p->kind].resolve(p);
@@ -6572,6 +6614,9 @@ static void cm_StepPartyRun(G28REC *p) {
 
   if (r->stage == CM_RUN_NONE) {
     if (p->used == 0 || (p->flags & 4) || gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
+      return;
+    /* every fight's slot taken (cmfight.c CM_FIGHTS): it waits for one */
+    if (p->kind == CM_PARTY_FIGHT && !cm_FightCanOpen())
       return;
     r->id = p->id;
     r->stage = CM_RUN_OPEN;
@@ -6597,6 +6642,8 @@ static int cm_RunDue(const G28REC *p) {
   int i;
 
   if (!cm_RunStillOpen(p, p->id) || cm_SharedKinds[p->kind].asked == 0)
+    return 0;
+  if (cm_SharedKinds[p->kind].busy != 0 && cm_SharedKinds[p->kind].busy(p))
     return 0;
   if ((int)(tb_GameTicks - r->deadline) >= 0)
     return 1;
@@ -6649,6 +6696,12 @@ void cm_PartyRunsTick(void) {
     cm_EndRun(p, r);
   }
   ai_SharedEnd(region);
+}
+
+int cm_FightAsking(int id) {
+  G28REC *p = cm_PartyById(id);
+
+  return p != 0 && p->kind == CM_PARTY_FIGHT && cm_RunStillOpen(p, id) && cm_PartyRuns[p - cm_Parties_arr].phase == 0;
 }
 
 int cm_PartyRunsHold(void) {
@@ -6734,6 +6787,7 @@ void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
   memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
+  cm_FightResetAll();
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     if (w[i][1] == CM_RUN_NONE || (p = cm_PartyById(w[i][0])) == 0)
       continue;
@@ -7012,13 +7066,14 @@ int cm_RemovePartyMember(int id, int who) {
       }
     }
   }
-  if (cm_CurrentFight != 0 && cm_CurrentFight->id == id) {
+  if (cm_FightSelectParty(id)) {
     for (i = 0; i < 16; i++) {
-      if (cm_CutInfos[i].playerId == who) {
-        cm_CutInfos[i].playerId = -1;
+      if (cm_FightCuts[i].playerId == who) {
+        cm_FightCuts[i].playerId = -1;
         break;
       }
     }
+    cm_FightSelectRest();
   }
   return 1;
 }
@@ -7169,6 +7224,7 @@ void cm_InitScenes(void) {
   memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
   memset(cm_PartyChecks, 0, sizeof(cm_PartyChecks));
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
+  cm_FightResetAll();
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
   memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
@@ -7180,7 +7236,7 @@ void cm_InitScenes(void) {
                        cm_SessionAskAI, 0, 0);
   cm_RegisterSceneKind(2, cm_RunTrial, cm_TrialAskPlayer, cm_TrialAskAI,
                        cm_CheckTrial, 0);
-  cm_RegisterSceneKind(3, cm_RunFight, cm_FightMember, 0, cm_CheckFight, 1);
+  cm_RegisterSceneKind(3, cm_RunFight, cm_AskNobody, 0, cm_CheckFight, 1);
   cm_RegisterSceneKind(4, cm_RunDuel, cm_DuelAskPlayer, cm_DuelAskAI,
                        cm_DuelAftermath, 0);
   cm_RegisterSceneKind(5, cm_RunExecution, 0, 0, cm_ExecutionAftermath, 0);

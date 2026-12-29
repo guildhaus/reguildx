@@ -119,8 +119,6 @@ int cm_FightButton = -1;           /* 0x60cb68 */
 struct D3OBJECT *cm_PointList[32]; /* 0x930380 */
 CMPORTRAIT cm_arPortraits[6];        /* 0x930400 */
 G18POP cm_DamagePops_arr[16];          /* 0x9304c0 */
-AICHAR cm_FightersTbl
-    [32]; /* 0x930600, the fight copies of the characters in the fight */
 char cm_ScratchFight
     [0x1000]; /* 0x934980, cleared by the fight setup (cm_SetupFightScene); no other reader known */
 struct D3OBJECT *cm_FlagObjects[32]; /* 0x935980 */
@@ -134,8 +132,6 @@ AICHAR *cm_FightDefender = 0; /* 0x6f0ce8, the defending side's leader */
 AICHAR *cm_FightAttacker = 0; /* 0x6f0cec, the attacking side's leader */
 D3OBJECT *cm_PickMarker = 0;  /* 0x6f0cf0 */
 AICHAR *cm_FightWinner = 0;   /* 0x6f0cf4 */
-int cm_FightSettled = 0;      /* 0x6f0cf8 */
-int cm_FightLootValue = 0;    /* 0x6f0cfc */
 G28REC *cm_FightRecord = 0;                 /* 0x6f0d04 */
 int cm_SelectedCount = 0;                   /* 0x6f0d08 */
 struct SBBANK *cm_FightSounds = 0;          /* 0x6f0d0c */
@@ -161,6 +157,36 @@ int cm_FlagObjectCount = 0;                 /* 0x6f0d58 */
 struct D3BGF *cm_BootsObject = 0;           /* 0x6f0d5c */
 int cm_PointCount = 0;                      /* 0x6f0d60 */
 int cm_FightForm = 0;                       /* 0x6f0d64 */
+
+/* the port's: the fight's sounds and texts are its display, played where it is shown alone (cm_Sim.shown) */
+static void cm_FightSample(struct SBBANK *bank, char *name, int a, int b, int c, int d, int e) {
+  if (cm_Sim.shown)
+    sb_PlaySample(bank, name, a, b, c, d, e);
+}
+static void cm_FightVoice(int id, struct SBBANK *bank, char *name, int a, unsigned int b) {
+  if (cm_Sim.shown)
+    snd_QueueVoice(id, bank, name, a, b);
+}
+static void cm_FightStatus(char *text) {
+  if (cm_Sim.shown)
+    sv_SetStatusText(text);
+}
+/* the port's: a fighter's character fought (AI_CHF_FOUGHT), set in place on every machine, where the original's
+   fight owner sent it */
+void cm_FightMarkFought(AICHAR *c) {
+  AICHAR *k = gm_FindChar(c->netId);
+
+  if (k != 0)
+    k->flags1c8 |= AI_CHF_FOUGHT;
+}
+/* the port's: a shot or a throw of the fighter c uses up one of its weapon item's uses, in place on every machine,
+   where the original's fight owner sent it */
+static void cm_FightUseWeapon(AICHAR *c) {
+  AIOBJ *item = cm_CharWeaponItem(c);
+
+  if (item != 0)
+    item->weapon.usesLeft--;
+}
 
 /* 0x4cd9d0, the weapon record (AIWEAPON) of the ten at ai_WeaponRecords with the goods item id id, 0: none */
 
@@ -249,6 +275,140 @@ typedef struct CMOUTCOME {
 } CMOUTCOME;
 static CMOUTCOME cm_Outcome = {0, -1};            /* the fight running here */
 static CMOUTCOME cm_Outcomes[CM_PARTY_RECORDS]; /* the fights run here, by their party's record */
+
+/* the port's: the fights built (docs/simulation.md, the fight between machines), each with the state the original
+   kept in globals for its one fight. A fight with a scene has a human member playing, who is in one ready party at a
+   time (cmscene.c cm_DecideParty), so there are at most MAIN_NET_PLAYERS_MAX at once. The globals hold one fight's
+   state at a time (cm_FightSwitch): the one whose code runs, else the one this machine shows */
+_Static_assert(CM_FIGHTS == MAIN_NET_PLAYERS_MAX, "a fight for each human player");
+typedef struct CMFIGHT {
+  CMFIGHTSIM sim;
+  G28REC rec; /* cm_FightRecord: the party record as the fight opened, its gone characters dropped */
+  AICHAR fighters[32];
+  CMCUTINFO cuts[CM_FIGHT_MEMBERS];
+  AICHAR *sceneChars[32];
+  AICHAR *attacker, *defender, *winner;
+  unsigned int rng; /* cm_Random's generator (cut_RandomState) while the fight's code runs */
+  D3OBJECT *flags[32];
+  int nFlags;
+  CMBOMB bombs[32];
+  CMGRENADE grenades[32];
+  float cellScale, defenseFactor;
+  int paused, orderTicks, attackerRole, defenderRole;
+  unsigned int autoAt[32];
+  CMOUTCOME outcome;
+  struct D3BGF *boots;
+  int *ground; /* its walk map's ground types as built (cm_FightGround) */
+} CMFIGHT;
+/* and the globals while they hold no fight (CM_FIGHTS): the other cutscenes' (ai_SceneCharsEntries, ..) */
+static CMFIGHT cm_Fights[CM_FIGHTS + 1];
+AICHAR *cm_FightersTbl = cm_Fights[CM_FIGHTS].fighters; /* 0x930600, the fight copies of the characters in the fight */
+CMCUTINFO *cm_FightCuts = cm_Fights[CM_FIGHTS].cuts;
+static int cm_FightCur = CM_FIGHTS; /* the fight the globals hold */
+static int cm_FightDepth;    /* cm_FightEnter's nesting */
+static unsigned int cm_OutsideRng; /* cut_RandomState outside the fights' code */
+static int cm_FightNext;     /* the slot the next fight looks for a free one from: round the slots, so that one
+                                still shown after its end is taken again last */
+#define CM_AUTOFIGHT_SLOTS 32
+static unsigned int cm_AutoFightAt[CM_AUTOFIGHT_SLOTS];
+
+static void cm_FightStore(CMFIGHT *f, int rng) {
+  f->sim = cm_Sim;
+  memcpy(f->sceneChars, ai_SceneCharsEntries, sizeof(f->sceneChars));
+  f->attacker = cm_FightAttacker;
+  f->defender = cm_FightDefender;
+  f->winner = cm_FightWinner;
+  memcpy(f->flags, cm_FlagObjects, sizeof(f->flags));
+  f->nFlags = cm_FlagObjectCount;
+  memcpy(f->bombs, cm_Bombs, sizeof(f->bombs));
+  memcpy(f->grenades, cm_GrenadesArr, sizeof(f->grenades));
+  f->cellScale = cm_CellFightScale;
+  f->defenseFactor = cm_DefenseFactor;
+  f->paused = cm_FightPaused;
+  f->orderTicks = cm_OrderTicksVal;
+  f->attackerRole = cm_AttackerRole;
+  f->defenderRole = cm_DefenderRole;
+  memcpy(f->autoAt, cm_AutoFightAt, sizeof(f->autoAt));
+  f->outcome = cm_Outcome;
+  f->boots = cm_BootsObject;
+  if (rng)
+    f->rng = cut_RandomState;
+}
+static void cm_FightLoad(CMFIGHT *f, int rng) {
+  cm_Sim = f->sim;
+  memcpy(ai_SceneCharsEntries, f->sceneChars, sizeof(f->sceneChars));
+  cm_FightAttacker = f->attacker;
+  cm_FightDefender = f->defender;
+  cm_FightWinner = f->winner;
+  memcpy(cm_FlagObjects, f->flags, sizeof(f->flags));
+  cm_FlagObjectCount = f->nFlags;
+  memcpy(cm_Bombs, f->bombs, sizeof(f->bombs));
+  memcpy(cm_GrenadesArr, f->grenades, sizeof(f->grenades));
+  cm_CellFightScale = f->cellScale;
+  cm_DefenseFactor = f->defenseFactor;
+  cm_FightPaused = f->paused;
+  cm_OrderTicksVal = f->orderTicks;
+  cm_AttackerRole = f->attackerRole;
+  cm_DefenderRole = f->defenderRole;
+  memcpy(cm_AutoFightAt, f->autoAt, sizeof(f->autoAt));
+  cm_Outcome = f->outcome;
+  cm_BootsObject = f->boots;
+  cm_FightRecord = &f->rec;
+  cm_FightersTbl = f->fighters;
+  cm_FightCuts = f->cuts;
+  if (rng)
+    cut_RandomState = f->rng;
+}
+/* the globals hold the fight k's state; rng: inside cm_FightEnter, where cut_RandomState is the fight's generator */
+static void cm_FightSwitch(int k, int rng) {
+  if (k == cm_FightCur)
+    return;
+  cm_FightStore(&cm_Fights[cm_FightCur], rng);
+  cm_FightCur = k;
+  cm_FightLoad(&cm_Fights[k], rng);
+}
+/* the fight k's code runs: its state and its generator; cm_FightLeave(the result) ends it */
+static int cm_FightEnter(int k) {
+  int was = cm_FightCur;
+
+  if (cm_FightDepth++ == 0) {
+    cm_OutsideRng = cut_RandomState;
+    cm_FightSwitch(k, 0);
+    cut_RandomState = cm_Fights[k].rng;
+  } else
+    cm_FightSwitch(k, 1);
+  return was;
+}
+static void cm_FightLeave(int was) {
+  if (--cm_FightDepth == 0) {
+    cm_Fights[cm_FightCur].rng = cut_RandomState;
+    cut_RandomState = cm_OutsideRng;
+    cm_FightSwitch(was, 0);
+  } else
+    cm_FightSwitch(was, 1);
+}
+/* the fight of the party id, -1 none */
+static int cm_FightOfParty(int id) {
+  int k;
+
+  if (id == -1)
+    return -1;
+  for (k = 0; k < CM_FIGHTS; k++) {
+    const CMFIGHTSIM *s = k == cm_FightCur ? &cm_Sim : &cm_Fights[k].sim;
+
+    if (s->phase != CM_FIGHT_NONE && s->partyId == id)
+      return k;
+  }
+  return -1;
+}
+int cm_FightIsShared(int partyId) { return cm_FightOfParty(partyId) != -1; }
+static void cm_FightSaveGround(CMFIGHT *f, const D3SM *h) {
+  int i;
+
+  f->ground = mem_Alloc(h->size * h->size * (int)sizeof(int), "cm:FightGround");
+  for (i = 0; i < h->size * h->size; i++)
+    f->ground[i] = h->entries[i].type;
+}
 
 static void cm_OutcomeBegin(const G28REC *a) {
   memset(&cm_Outcome, 0, sizeof(cm_Outcome));
@@ -418,7 +578,7 @@ CMCUTENTRY *cm_CutEntrySlot(CMCUTINFO *rec, AICHAR *c) {
   return 0;
 }
 /* 0x4cdf80, the entry (CMCUTENTRY) of the character c in the first cm_FightRecord[0x30] cutscene records
-   (cm_CutInfos), 0: none */
+   (cm_FightCuts), 0: none */
 
 CMCUTENTRY *cm_FightCutEntry(AICHAR *c) {
   int n = cm_FightRecord->used;
@@ -426,7 +586,7 @@ CMCUTENTRY *cm_FightCutEntry(AICHAR *c) {
   int i, j;
 
   for (i = 0; i < n; i++) {
-    r = &cm_CutInfos[i];
+    r = &cm_FightCuts[i];
     for (j = 0; j < 16; j++) {
       if (r->entries[j].charId == c->netId)
         return &r->entries[j];
@@ -610,7 +770,7 @@ int cm_UpdateBombs(void) {
     b.y = 0.0f;
     b.z = 38.0f;
     b.w = 0;
-    sb_PlaySample(cm_BombSounds, "Explosion_s", 1, 0x3f, 0x7f, 0, 0);
+    cm_FightSample(cm_BombSounds, "Explosion_s", 1, 0x3f, 0x7f, 0, 0);
     col.r = 0xc0;
     col.g = 0xc0;
     col.b = 0xc0;
@@ -778,7 +938,7 @@ int cm_UpdateGrenades(void) {
       d3fl_MakeDivide(d3_Terrain);
       d3fl_MakeLight(d3_Terrain);
     }
-    sb_PlaySample(cm_BombSounds, "Explosion_s", 1, 0x3f, 0x7f, 0, 0);
+    cm_FightSample(cm_BombSounds, "Explosion_s", 1, 0x3f, 0x7f, 0, 0);
     for (j = 0; j < 32; j++) {
       if (ai_SceneCharsEntries[j] == 0)
         continue;
@@ -841,6 +1001,9 @@ static void cm_SetWareHolder(const AIOBJ *q, int holder) {
 }
 /* 0x4ceb80, waits for the event id to end, then stops it */
 
+/* the party whose fight's intro plays (cm_FightIntro), -1 none */
+static int cm_IntroOf = -1;
+
 void cm_WaitEventStop(int id) {
   EVTSCRIPT *e;
 
@@ -849,6 +1012,9 @@ void cm_WaitEventStop(int id) {
   if (sv_RunFrame(0, 0x7d6c6) != 0) {
     do {
       if (dm_L.rup != 0 || dii_Last != 0)
+        break;
+      /* the port's: the fight's start dialog is over on every machine (its time ran out or all answered) */
+      if (cm_IntroOf != -1 && !cm_FightAsking(cm_IntroOf))
         break;
       if (evt_FindById(id) == 0)
         return;
@@ -920,6 +1086,8 @@ void cm_UpdateCharInfoWins(CMCUTINFO *a) {
 void cm_ShowDamage(AICHAR *c, int v, int kind) {
   int i;
 
+  if (!cm_Sim.shown)
+    return;
   for (i = 0; i < 16; i++) {
     if (cm_DamagePops_arr[i].v != 0)
       continue;
@@ -1446,10 +1614,10 @@ void cm_ClickSceneChar(void) {
         cm_ClearMarks();
         o->selected = 1;
         if (o->side == cm_FightAttacker)
-          snd_QueueVoice(o->id, cm_AttackerClickVoices,
+          cm_FightVoice(o->id, cm_AttackerClickVoices,
                          "_ARBEITER_KOMMENTARE_KLICK", -1, 0);
         else
-          snd_QueueVoice(o->id, cm_DefenderClickVoices,
+          cm_FightVoice(o->id, cm_DefenderClickVoices,
                          "_ARBEITER_KOMMENTARE_KLICK", -1, 0);
         sel = ai_PickedObject;
       }
@@ -1506,7 +1674,7 @@ int cm_OrderAttack(CMCUTINFO *rec, AICHAR *c, AICHAR *tgt, int x, int z) {
   } else if (w->id == ob_PISTOLE || w->id == ob_ARMBRUST) {
     item = cm_CharWeaponItem(c);
     if (item != 0 && item->weapon.usesLeft <= 0) {
-      sv_SetStatusText(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_KEINE_MUNITION]);
+      cm_FightStatus(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_KEINE_MUNITION]);
       return -1;
     }
     order.charId = ch->netId;
@@ -1517,7 +1685,7 @@ int cm_OrderAttack(CMCUTINFO *rec, AICHAR *c, AICHAR *tgt, int x, int z) {
   } else if (w->id == ob_BOMBE) {
     item = cm_CharWeaponItem(c);
     if (item != 0 && item->weapon.usesLeft <= 0) {
-      sv_SetStatusText(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_KEINE_BOMBEN]);
+      cm_FightStatus(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_KEINE_BOMBEN]);
       return -1;
     }
     order.charId = ch->netId;
@@ -1528,7 +1696,7 @@ int cm_OrderAttack(CMCUTINFO *rec, AICHAR *c, AICHAR *tgt, int x, int z) {
   } else if (w->id == ob_TOPFGRANATE) {
     item = cm_CharWeaponItem(c);
     if (item != 0 && item->weapon.usesLeft <= 0) {
-      sv_SetStatusText(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_KEINE_GRANATEN]);
+      cm_FightStatus(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_KEINE_GRANATEN]);
       return -1;
     }
     order.stateArg = 0;
@@ -1711,7 +1879,7 @@ char cm_OrderClick(CMCUTINFO *rec, AICHAR *c) {
         cm_SendCutEntry(rec->playerId, &order);
         ret = 1;
       } else
-        sv_SetStatusText(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_NOT_VALID]);
+        cm_FightStatus(txt_Ptrs[TXT_K_WEITERE_MELDUNGEN_NOT_VALID]);
     }
   }
   return ret;
@@ -1813,16 +1981,9 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
       cm_FightersTbl[i].scene->walkSpeed = w->speed * 0.2857142857142857;
       sprintf(cm_FightersTbl[i].scene->obj->name, "cmb_%i", cm_FightersTbl[i].netId);
       item = cm_CharWeaponItem(c);
-      /* the port's: the original reset the item on every machine that shows the fight, which is only the members'
-         (cm_ExecCutscene): a field message from the fight's owner, who decides it (cm_HitAction counts the uses
-         down the same way) */
-      if (item != 0 && cm_FightOwner == ai_Chars[ai_PlayerId].netId) {
-        int uses = w->kind == AI_WEAPON_KIND_THROWS ? AI_WEAPON_THROWS : AI_WEAPON_SHOTS;
-
-        cm_BeginFieldBlock(item, item->objId);
-        cm_AddFieldValues(4, 1, (unsigned short)((char *)&item->weapon.usesLeft - cm_FieldObject), &uses);
-        cm_SendFieldValues();
-      }
+      /* the port's: in place on every machine; the original reset it on every machine that showed the fight */
+      if (item != 0)
+        item->weapon.usesLeft = w->kind == AI_WEAPON_KIND_THROWS ? AI_WEAPON_THROWS : AI_WEAPON_SHOTS;
       return &cm_FightersTbl[i];
     }
   }
@@ -1967,9 +2128,24 @@ char cm_ClearKind3MaskCB(D3OBJECT *o) {
 #define CM_FIGHT_FRAME 0x7d6c6
 /* the port's: the fight's frame for its wait while the scene is half built (no fighters yet): without the world and
    the scripts, which would draw and run the scene ahead of them */
-#define CM_FIGHT_SETUP_FRAME (CM_FIGHT_FRAME & ~(SV_FRAME_WORLD | SV_FRAME_SCRIPTS))
-static void cm_FightTakeParty(int id);
 
+char d3if_ClearScene(int index); /* 0x447e60 */
+/* the port's: the fight's scene on every machine, whatever it shows: loaded into a free slot (cm_Sim.scene), which
+   is selected while the fight's code runs, its floor at the highest detail whatever the graphics options.
+   cm_LoadEventScene's display (the fade, the scene's scripts, the textures' precache) is the showing machine's
+   (cm_FightShowScene) */
+static void cm_FightLoadScene(char *name) {
+  char path[0x80];
+
+  cm_Sim.scene = d3t_FindFreeScene();
+  d3if_SelectScene(cm_Sim.scene, 1);
+  sprintf(path, "scenes/*%s", name);
+  d3_LoadScene(path, 0, 0);
+  if (d3_Terrain != 0) {
+    d3_Terrain->lod = 1;
+    d3fl_SetShift(d3_Terrain, 0, 1);
+  }
+}
 /* 0x4d0fa0, sets up the fight scene for the fight record rec: the scenario "Kampfszenario_<place>.ed3" by the flags or
    the type of the defender's building (cm_LoadEventScene; a robbers' camp gets a 15 cells wide border), the fight
    tables cleared, the weapon sounds (kampf\*.sbf), the voices of both sides by their roles (cm_FightRole), the boots
@@ -1992,102 +2168,55 @@ void cm_SetupFightScene(G28REC *rec) {
   AIBTYPE *t;
   signed char *p;
 
-  cm_FightTakeParty(rec->id);
-  cm_Sim.phase = CM_FIGHT_SETUP;
+  char *scene = "Kampfszenario_BERGPASS.ed3";
+
   cm_Sim.nWares = 0;
   border = 10;
   if (rec->fight.flags & 1) {
     if (rec->fight.flags & 8)
-      cm_LoadEventScene("Kampfszenario_STADT.ed3");
+      scene = ("Kampfszenario_STADT.ed3");
     else
-      cm_LoadEventScene("Kampfszenario_BERGPASS.ed3");
+      scene = ("Kampfszenario_BERGPASS.ed3");
   } else if (rec->fight.flags & 4) {
-    cm_LoadEventScene("Kampfszenario_BERGPASS.ed3");
+    scene = ("Kampfszenario_BERGPASS.ed3");
   } else {
     b = gm_BuildQuery(1, 1, rec->thing);
     if (gm_IsCountrySite(b) != 0) {
       t = &ai_BTypesPtr[b->type];
       if (t->kind == gt_RAEUBERLAGER) {
-        cm_LoadEventScene("Kampfszenario_RAEUBERLAGER.ed3");
+        scene = ("Kampfszenario_RAEUBERLAGER.ed3");
         border = 15;
       } else if (t->kind == gt_STEINBRUCH)
-        cm_LoadEventScene("Kampfszenario_STEINBRUCH.ed3");
+        scene = ("Kampfszenario_STEINBRUCH.ed3");
       else if (t->kind == gt_WALDSTUECK)
-        cm_LoadEventScene("Kampfszenario_WALDSTUECK.ed3");
+        scene = ("Kampfszenario_WALDSTUECK.ed3");
       else if (t->kind == gt_MINE)
-        cm_LoadEventScene("Kampfszenario_MINE.ed3");
+        scene = ("Kampfszenario_MINE.ed3");
     } else if (ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE) {
       if (ai_BTypesPtr[b->type].level == 1)
-        cm_LoadEventScene("Kampfszenario_SCHMUGGLERLOCH.ed3");
+        scene = ("Kampfszenario_SCHMUGGLERLOCH.ed3");
       else if (ai_BTypesPtr[b->type].level == 2)
-        cm_LoadEventScene("Kampfszenario_UNTERSCHLUPF.ed3");
+        scene = ("Kampfszenario_UNTERSCHLUPF.ed3");
       else if (ai_BTypesPtr[b->type].level == 3)
-        cm_LoadEventScene("Kampfszenario_DIEBESGILDE.ed3");
+        scene = ("Kampfszenario_DIEBESGILDE.ed3");
     } else if (ai_BTypesPtr[b->type].kind == gt_STADTWACHE) {
       if (ai_BTypesPtr[b->type].level == 1)
-        cm_LoadEventScene("Kampfszenario_STADTWACHE_KLEIN.ed3");
+        scene = ("Kampfszenario_STADTWACHE_KLEIN.ed3");
       else if (ai_BTypesPtr[b->type].level == 2)
-        cm_LoadEventScene("Kampfszenario_STADTWACHE_MITTEL.ed3");
+        scene = ("Kampfszenario_STADTWACHE_MITTEL.ed3");
       else if (ai_BTypesPtr[b->type].level == 3)
-        cm_LoadEventScene("Kampfszenario_STADTWACHE_GROSS.ed3");
+        scene = ("Kampfszenario_STADTWACHE_GROSS.ed3");
     }
   }
+  cm_FightLoadScene(scene);
   sc = d3_DefaultScene->hmap;
   cm_ApplySeason();
-  if (d3_Terrain != 0) {
-    d3_Scenes_afa5[d3_CurrentScene].sky = d3_Scenes_afa5[0].sky;
-    d3_Sky = d3_Scenes_afa5[0].sky;
-    sv_UpdateWeather();
-    d3sky_Init(d3_Sky, 1);
-  }
-  memset(cm_CharInfoWindows, -1, 32 * sizeof(int));
-  for (i = 0; i < 16; i++) {
-    cm_DamagePops_arr[i].h = -1;
-    cm_DamagePops_arr[i].v = 0;
-    cm_DamagePops_arr[i].c = 0;
-  }
   memset(cm_ScratchFight, 0, sizeof(cm_ScratchFight));
   memset(cm_Bombs, 0, sizeof(cm_Bombs));
   memset(cm_GrenadesArr, 0, sizeof(cm_GrenadesArr));
-  memset(cm_FightersTbl, 0, sizeof(cm_FightersTbl));
+  memset(cm_FightersTbl, 0, 32 * sizeof(AICHAR));
   for (i = 0; i < 32; i++)
     cm_FightersTbl[i].id = 0xffff;
-  for (i = 0; i < 6; i++)
-    cm_arPortraits[i].win = -1;
-  cm_FightSounds = sb_LoadSampleBank("kampf.sbf", 1);
-  cm_CrossbowSounds = sb_LoadSampleBank("kampf\\armbrust.sbf", 1);
-  cm_BombSounds = sb_LoadSampleBank("kampf\\bombeundtopf.sbf", 1);
-  cm_DaggerSounds = sb_LoadSampleBank("kampf\\dolche.sbf", 1);
-  cm_PistolSounds = sb_LoadSampleBank("kampf\\pistole.sbf", 1);
-  cm_SwordSounds = sb_LoadSampleBank("kampf\\schwerter.sbf", 1);
-  b = gm_BuildQuery(1, 1, rec->fight.attackerBld);
-  if (b != 0)
-    cm_AttackerRole = cm_FightRole(b);
-  if (cm_AttackerRole == 2) {
-    CM_LOAD_VOICES(Attacker, "DIEBE");
-  } else if (cm_AttackerRole == 1) {
-    CM_LOAD_VOICES(Attacker, "RAEUBER");
-  } else if (cm_AttackerRole == 0) {
-    CM_LOAD_VOICES(Attacker, "SOELDNER");
-  }
-  b = gm_BuildQuery(1, 1, rec->thing);
-  if (b != 0)
-    cm_DefenderRole = cm_FightRole(b);
-  if (cm_DefenderRole != cm_AttackerRole) {
-    if (cm_DefenderRole == 2) {
-      CM_LOAD_VOICES(Defender, "DIEBE");
-    } else if (cm_DefenderRole == 1) {
-      CM_LOAD_VOICES(Defender, "RAEUBER");
-    } else if (cm_DefenderRole == 0) {
-      CM_LOAD_VOICES(Defender, "SOELDNER");
-    }
-  } else {
-    cm_DefenderClickVoices = cm_AttackerClickVoices;
-    cm_DefenderAttackVoices = cm_AttackerAttackVoices;
-    cm_DefenderOrderVoices = cm_AttackerOrderVoices;
-    cm_DefenderTauntVoices = cm_AttackerTauntVoices;
-    cm_DefenderPainVoices = cm_AttackerPainVoices;
-  }
   cm_BootsObject = d3io_LoadObjectRef("ub_STIEFEL", "ub_STIEFEL");
   if (sc == 0) {
     d3_DefaultScene->hmap =
@@ -2095,20 +2224,17 @@ void cm_SetupFightScene(G28REC *rec) {
     sc = d3_DefaultScene->hmap;
   }
   cm_CellFightScale = sc->cell.x * 1.1;
-  sv_ScrollSpeed = 0.15f;
-  sv_CameraEaseOn = 0;
   cm_FightRecord = rec;
   cm_PlaceFlagObjects();
   cm_FightAttacker = gm_FindChar(rec->members[0]);
   cm_FightDefender = gm_FindChar(rec->members[1]);
-  if (ai_Chars[ai_PlayerId].netId == cm_FightOwner && (rec->fight.flags & 1)) {
-    cm_BeginSendGroup();
+  /* the port's: in place on every machine (the fight's run, in the events' region), where the fight's owner sent
+     it and waited */
+  if (rec->fight.flags & 1) {
     for (i = 0; i < 3; i++) {
       if (rec->fight.carts[i] != -1)
         cm_SendExSellObject(-2, -1, ob_DOLCH, 1, ai_TownSlot, 0);
     }
-    cm_EndSendGroup();
-    cm_AwaitGroup(CM_FIGHT_SETUP_FRAME);
   }
   for (i = 0; i < 16; i++) {
     if (rec->fight.attackers[i] != -1) {
@@ -2199,79 +2325,14 @@ void cm_SetupFightScene(G28REC *rec) {
     }
   }
   /* the port's: the ground the fighters' path searches restore (ch_RestoreGround) is the built map's, saved here on
-     every machine of the fight. The original's ch_Update saved it at its first frame in a scene other than the last
-     saved one (the town's is not counted): a machine whose last fight or cutscene had taken the same scene slot
+     every machine, the fight's own. The original's ch_Update saved it at its first frame in a scene other than the
+     last saved one (the town's is not counted): a machine whose last fight or cutscene had taken the same scene slot
      kept that one's ground, and the machines fought apart */
-  ch_SaveGround(sc);
-  ch_Saved1 = d3_DefaultScene;
+  cm_FightSaveGround(&cm_Fights[cm_FightCur], sc);
   if (b != 0)
     cm_DefenseFactor = (float)gm_BuildingSkill(b, 6, 1) + 1.4f;
   else
     cm_DefenseFactor = 1.0f;
-}
-/* 0x4d1a10, ends the fight scene of the fight record rec (the counterpart of cm_SetupFightScene): fades to black, unloads
-   the sound banks and voices (the defender's only when its role differs), deletes the flag objects cm_FlagObjects and
-   the boots object; every fighter with a scene character carries the health lost in the fight back to its character
-   (gm_AddHealth, not for the kind 0xb ones; only in the own fight or without a network connection) and loses the scene
-   character; then the scroll speed, the sky, the scene and the caption are put back */
-
-void cm_EndFightScene(G28REC *rec) {
-  AICHAR *k;
-  int i;
-
-  cm_Sim.phase = CM_FIGHT_NONE;
-  cm_FadeToBlack();
-  if (cm_PickMarker != 0) {
-    d3if_Delete(cm_PickMarker);
-    cm_PickMarker = 0;
-  }
-  sb_UnloadSampleBank(cm_FightSounds);
-  sb_UnloadSampleBank(cm_CrossbowSounds);
-  sb_UnloadSampleBank(cm_BombSounds);
-  sb_UnloadSampleBank(cm_DaggerSounds);
-  sb_UnloadSampleBank(cm_PistolSounds);
-  sb_UnloadSampleBank(cm_SwordSounds);
-  sb_UnloadSampleBank(cm_AttackerClickVoices);
-  sb_UnloadSampleBank(cm_AttackerAttackVoices);
-  sb_UnloadSampleBank(cm_AttackerOrderVoices);
-  sb_UnloadSampleBank(cm_AttackerTauntVoices);
-  sb_UnloadSampleBank(cm_AttackerPainVoices);
-  if (cm_AttackerRole != cm_DefenderRole) {
-    sb_UnloadSampleBank(cm_DefenderClickVoices);
-    sb_UnloadSampleBank(cm_DefenderAttackVoices);
-    sb_UnloadSampleBank(cm_DefenderOrderVoices);
-    sb_UnloadSampleBank(cm_DefenderTauntVoices);
-    sb_UnloadSampleBank(cm_DefenderPainVoices);
-  }
-  for (i = 0; i < cm_FlagObjectCount; i++)
-    d3if_Delete(cm_FlagObjects[i]);
-  if (cm_BootsObject != 0) {
-    d3io_ReleaseObject(cm_BootsObject);
-    cm_BootsObject = 0;
-  }
-  for (i = 0; i < 32; i++) {
-    if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0) {
-      /* the port's GAME_SOLO: single player's one machine takes every fight's health, on its session too */
-      k = gm_FindChar(cm_FightersTbl[i].netId);
-      if (k != 0 && k->kind != AICHAR_GUARD)
-        cm_OutcomeHealth(k, cm_FightersTbl[i].v024 - k->v024);
-      if (rec->host == ai_Chars[ai_PlayerId].netId || GAME_SOLO()) {
-        if (k->kind != AICHAR_GUARD)
-          gm_AddHealth(k->id, cm_FightersTbl[i].v024 - k->v024);
-      }
-      ch_Delete(cm_FightersTbl[i].scene);
-      cm_FightersTbl[i].scene = 0;
-    }
-  }
-  sv_ScrollSpeed = 1.0f;
-  if (d3_Terrain != 0) {
-    d3_Sky = 0;
-    d3_Scenes_afa5[d3_CurrentScene].sky = 0;
-  }
-  cm_LeaveEventScene();
-  snd_EndSpecialTrack();
-  sv_CameraEaseOn = 1;
-  d2_CopyCaption("");
 }
 /* 0x4d1c20, places the fighters ids[16] (-1 = none) of one side of the fight (side "OFF" / "DEF") on the ground of the
    scene: a fighter with a ranged weapon (the goods 0x174 0x176 0x15e 0x160) at the next dummy "dummy_<side>_FERN_%02i",
@@ -2332,6 +2393,7 @@ void cm_PlaceFighters(int *ids, char *side) {
 
 void cm_FightIntro(char *a) {
   int r;
+  unsigned t;
   EVTSCRIPT *s;
 
   d2_CutsceneActive = 1;
@@ -2353,8 +2415,12 @@ void cm_FightIntro(char *a) {
   sv_UpdateSkyPhase(&ai_Time_rec);
   s = evt_Load("cutscenes\\kampf\\Kampf_Intro_Fluege.esc");
   if (s != 0) {
+    t = tb_GameTicks;
     evt_RunScript(s);
+    cm_IntroOf = cm_Sim.partyId;
     cm_WaitEventStop(s->id);
+    cm_IntroOf = -1;
+    netsum_Trace("fight: party %d's intro took %u ticks", cm_Sim.partyId, tb_GameTicks - t);
   }
   d2_CutsceneActive = 0;
 }
@@ -2942,7 +3008,7 @@ float cm_OrderRating(AICHAR *c, int order) {
    the fight record) their orders: once per fighter an order 0 .. 5 is drawn (util_RandomF against
    cm_OrderChancesFor) and given (AICHAR.formation) to the fighter still without a new order rated best for it
    (cm_OrderRating), a fighter holding an order already only on a second roll above 0.25; then each fighter carries
-   out its order (cm_CarryOutOrder, with the leader's cutscene record cm_CutInfos). The port's: the order is drawn from
+   out its order (cm_CarryOutOrder, with the leader's cutscene record cm_FightCuts). The port's: the order is drawn from
    the fight's generator (cm_RandomFloat), as every machine of the fight gives the orders alike (cm_FightTick); the
    original drew rand() on each member's machine */
 
@@ -2962,7 +3028,7 @@ void cm_GiveFightOrders(AICHAR *side) {
   row = cm_OrderChancesFor(side);
   for (i = 0; i < cm_FightRecord->used; i++) {
     if (cm_FightRecord->members[i] == side->netId) {
-      cut = &cm_CutInfos[i];
+      cut = &cm_FightCuts[i];
       break;
     }
   }
@@ -3082,7 +3148,7 @@ void cm_FallDownAction(CHACTION *a) {
   rot.y = 0;
   rot.z = 0;
   rot.y = (float)(cm_Random(0x168) * 3.14159274f * 0.005555555555555556);
-  sb_PlaySample(0, "Koerperfaellt", 1, 0x3f, 0x7f, 0, 0);
+  cm_FightSample(0, "Koerperfaellt", 1, 0x3f, 0x7f, 0, 0);
   b = d3_CreateObject(0, &a->ch->obj->pos, &rot, "ub_Blutlache");
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
@@ -3105,7 +3171,7 @@ int cm_CheckDeath(AICHAR *c) {
     strcpy(a->u.name, "kampf/todumfallen");
     c->health = 0;
     c->scene->obj->kind = 0;
-    sb_PlaySample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
+    cm_FightSample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
     if (cm_Random(100) > 50) {
       c->v024 = (int)(-(int)c->f01c - 20.0);
       txt_Format(buf, TXT_K_C2C_EVENTS_PHASE_2_STIRBT, c->id);
@@ -3120,21 +3186,11 @@ int cm_CheckDeath(AICHAR *c) {
       c->fightWare = 0;
       cm_SetWareHolder(cm_ObjectOwner(ware), cm_FightDefender->id);
     }
-    sv_SetStatusText(buf);
+    cm_FightStatus(buf);
     return 1;
   }
   return 0;
 }
-
-#define G19_FIGHTER_SYNC(ch)                                                   \
-  r = cm_CharWeaponItem(ch);                                                   \
-  if (r != 0) {                                                                \
-    int vv = -1;                                                               \
-    cm_BeginFieldBlock(r, r->objId);                                           \
-    cm_AddFieldValues(                                                         \
-        4, 1, (unsigned short)((char *)&r->weapon.usesLeft - cm_FieldObject), &vv);   \
-    cm_SendFieldDeltas();                                                      \
-  }
 
 /* 0x4d3550, the hit action of the fight (queued on the hitter, a's hit record): a hit counts only while the victim's
    body is within the range of the hitter's weapon; a used-up weapon item of the player's fight is synced (its uses
@@ -3164,16 +3220,8 @@ void cm_HitAction(CHACTION *a) {
     damage = 0;
     ok = 0;
   }
-  if (cm_CutChar->netId == cm_FightOwner && (hw->kind == AI_WEAPON_KIND_SHOTS || hw->kind == AI_WEAPON_KIND_THROWS)) {
-    item = cm_CharWeaponItem(hitter);
-    if (item != 0) {
-      int v = -1;
-      cm_BeginFieldBlock(item, item->objId);
-      cm_AddFieldValues(
-          4, 1, (unsigned short)((char *)&item->weapon.usesLeft - cm_FieldObject), &v);
-      cm_SendFieldDeltas();
-    }
-  }
+  if (hw->kind == AI_WEAPON_KIND_SHOTS || hw->kind == AI_WEAPON_KIND_THROWS)
+    cm_FightUseWeapon(hitter);
   /* the port's: a blow that lands once the fight is decided (cm_Sim) does nothing more; the original's counted until
      each machine left the fight's scene at its own frame */
   if (cm_Sim.phase != CM_FIGHT_RUNNING)
@@ -3186,32 +3234,32 @@ void cm_HitAction(CHACTION *a) {
       cm_ShowDamage(victim, damage, 2);
     if (rnd > 8) {
       if (a->hit.sideId != cm_FightAttacker->netId)
-        snd_QueueVoice(victim->id, cm_AttackerPainVoices, "_K_C2C_SCHMERZ", -1,
+        cm_FightVoice(victim->id, cm_AttackerPainVoices, "_K_C2C_SCHMERZ", -1,
                        500);
       else
-        snd_QueueVoice(victim->id, cm_DefenderPainVoices, "_K_C2C_SCHMERZ", -1,
+        cm_FightVoice(victim->id, cm_DefenderPainVoices, "_K_C2C_SCHMERZ", -1,
                        500);
     } else if (rnd > 5)
-      sb_PlaySample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
+      cm_FightSample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
   }
   if (victim->health != 0 && hitter->health != 0 && ok != 0) {
     if (hw->id == ob_RAPIER || hw->id == ob_GROSSSCHWERT) {
       if (damage != 0)
-        sb_PlaySample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
+        cm_FightSample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
       else
-        sb_PlaySample(cm_SwordSounds, "Daneben_s", 1, 0x3f, 0x7f, 0, 0);
+        cm_FightSample(cm_SwordSounds, "Daneben_s", 1, 0x3f, 0x7f, 0, 0);
     } else if (hw->id == ob_DOLCH || hw->id == ob_GIFTDOLCH || hw->id == ob_SCHATTENDOLCH) {
       if (damage != 0)
-        sb_PlaySample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
+        cm_FightSample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
       else
-        sb_PlaySample(cm_DaggerSounds, "Daneben_s", 1, 0x3f, 0x7f, 0, 0);
+        cm_FightSample(cm_DaggerSounds, "Daneben_s", 1, 0x3f, 0x7f, 0, 0);
     } else if (hw->id == ob_PISTOLE)
-      sb_PlaySample(cm_PistolSounds, "schuss_s", 1, 0x3f, 0x7f, 0, 0);
+      cm_FightSample(cm_PistolSounds, "schuss_s", 1, 0x3f, 0x7f, 0, 0);
     else if (hw->id == ob_ARMBRUST) {
       if (damage != 0)
-        sb_PlaySample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
+        cm_FightSample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
     } else if (hw->id == 0)
-      sb_PlaySample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
+      cm_FightSample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
     if (cm_CheckDeath(victim) == 0) {
       if (damage != 0) {
         d3t_CreateBlood(victim->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
@@ -3224,7 +3272,7 @@ void cm_HitAction(CHACTION *a) {
           victim->health = 4;
           txt_Format(buf, TXT_K_C2C_EVENTS_PHASE_2_GIFTDOLCH, vw->text054,
                      victim->id);
-          sv_SetStatusText(buf);
+          cm_FightStatus(buf);
         }
       } else if (victim->scene->actions == 0 ||
                  victim->scene->actions->type == 0x3b) {
@@ -3246,10 +3294,9 @@ void cm_LayBombAction(CHACTION *ev) {
 
   k = cm_CharWeapon(att);
   cm_LayBomb(&att->scene->obj->pos);
-  sb_PlaySample(cm_BombSounds, "ZuendschnurBrennt_l_01", 3, 0x3f, 0x7f, 0, 0);
-  if (cm_CutChar->netId == cm_FightOwner && (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS)) {
-    G19_FIGHTER_SYNC(att);
-  }
+  cm_FightSample(cm_BombSounds, "ZuendschnurBrennt_l_01", 3, 0x3f, 0x7f, 0, 0);
+  if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS)
+    cm_FightUseWeapon(att);
 }
 /* 0x4d3a30, a bomb event: for the player's side the thrower's used weapon item is synced (its uses field -1),
    then a grenade (cm_ThrowGrenade, 0x4ce5d0) is thrown from the thrower's body to the cell aimed at */
@@ -3259,9 +3306,7 @@ void cm_ThrowBombAction(CHACTION *ev) {
   AICHAR *att = b->bomb.thrower;
   AIOBJ *r;
 
-  if (cm_CutChar->netId == cm_FightOwner) {
-    G19_FIGHTER_SYNC(att);
-  }
+  cm_FightUseWeapon(att);
   cm_ThrowGrenade(&att->scene->obj->pos, b->bomb.x, b->bomb.y);
 }
 /* 0x4d3ac0, a fighter's cheer (fight command 1, cm_FightSlotCheer with "gestik/jubeln"): the cheering character's
@@ -3346,11 +3391,11 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
     n = cm_FightRecord->used;
     for (i = 0; i < n && cm_FightRecord->members[i] == -1; i++)
       ;
-    slot = cm_CutEntrySlot(&cm_CutInfos[i], winner);
+    slot = cm_CutEntrySlot(&cm_FightCuts[i], winner);
     entry = *slot;
     entry.charId = winner->netId;
     entry.state = 5;
-    cm_SendCutEntry(cm_CutInfos[i].playerId, &entry);
+    cm_SendCutEntry(cm_FightCuts[i].playerId, &entry);
   }
   return winner;
 }
@@ -3546,10 +3591,14 @@ void cm_FightPortraits(int *ids, int x, int y) {
    settled yet: a player defender sees the carts' loot (cm_LootList, their value at 10 / 50 / 80 per cent) and picks the
    share 10 / 50 / 90 (taken when random 10 .. 99 is at most it, else refused), or the AI side picks one at random when
    it fights no defenders or its random 0 .. 4 is above the escort. The loot goes through cm_LootCarts into
-   cm_FightLootValue (-1: refused), cm_FightSettled = 1 when it was taken. Returns 1 when the fight goes on. */
+   cm_FightLootValue (-1: refused), cm_FightSettled = 1 when it was taken. Returns 1 when the fight goes on.
+   The port's: the dialog of this machine's player alone, while the start dialog's phase of the fight's run is open;
+   it returns his answer (cm_FightSettle, which draws on every machine): the attacker's 1 settles, the defender's
+   10 / 50 / 90 offers that share */
 
 int cm_FightStartDialog(G28REC *a) {
-  int res = 1;
+  int mine = ai_Chars[ai_PlayerId].netId;
+  int res = 0;
   int st = 0;
   int line = 0;
   int win, role, i, n, r, v, sel, k, total;
@@ -3563,12 +3612,11 @@ int cm_FightStartDialog(G28REC *a) {
 
   win = d2_OpenForm(0, 0, "cutscenes\\combat_start");
   d2_PlaceMainWindow(win, 3);
-  cm_FightSettled = 0;
   place = gm_BuildQuery(1, 1, a->thing);
   home = gm_BuildQuery(1, 1, a->fight.attackerBld);
   role = cm_FightRole(home);
   d2_SetForm(win, 1);
-  if (cm_FightAttacker->kind == 6) {
+  if (cm_FightAttacker->kind == 6 && cm_FightAttacker->netId == mine) {
     if (a->fight.flags & 2) {
       io_PrintText(TXT_K_B1_EVENT_LOCATION, role + TXT_K_ALLGEMEIN_ORGAS, home,
                    cm_FightDefender->id, place);
@@ -3620,21 +3668,18 @@ int cm_FightStartDialog(G28REC *a) {
     while (sv_RunFrame(cm_FightStartDialog, 0x7d6c6)) {
       if (dm_L.rup != 0) {
         sv_PopRequest = 1;
-        cm_FightSettled = 1;
-        res = 0;
+        res = 1;
       }
       if (d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) { /* the port's AUTOPLAY: the fight's text, it is fought */
-        res = 1;
+        res = 0;
         sv_PopRequest = 1;
       } else if (d2_ClickId == 1) {
-        cm_FightSettled = 1;
-        res = 0;
+        res = 1;
         sv_PopRequest = 1;
       }
     }
   }
-  if ((a->fight.flags & 1) && cm_FightDefender->kind == 6 &&
-      cm_FightSettled == 0) {
+  if ((a->fight.flags & 1) && cm_FightDefender->kind == 6 && cm_FightDefender->netId == mine) {
     AIGOODSLIST rc = {0};
 
     total = 0;
@@ -3695,8 +3740,7 @@ int cm_FightStartDialog(G28REC *a) {
     if (line == 0)
       d2_EnableObject(b4, 0);
     while (sv_RunFrame(cm_FightStartDialog, 0x7d6c6)) {
-      /* the port's AUTOPLAY: the right click, which closes the robbery's offer and the fight goes on (as the fight
-         button: the caller does not read res) */
+      /* the port's AUTOPLAY: the right click, which closes the robbery's offer, and the fight goes on */
       if (dm_L.rup != 0 || main_AutoPlay != 0) {
         sv_PopRequest = 1;
         res = 0;
@@ -3715,50 +3759,8 @@ int cm_FightStartDialog(G28REC *a) {
           st = 50;
         else if (sel == b3)
           st = 90;
-        if (util_Random(0x5a) + 10 <= st) {
-          home = gm_BuildQuery(1, 1, a->fight.attackerBld);
-          txt_Format(tb, TXT_K_B2A_EVENT_VERTEIDIGER_FLUCHT_GELINGT);
-          cm_MessageBox((intptr_t)tb, 0);
-          fv = (float)(st * 0.01);
-          sv_PopRequest = 1;
-          res = 0;
-          cm_FightSettled = 1;
-          cm_FightLootValue = cm_LootCarts(
-              cm_FightRecord, home, cm_FightAttacker, cm_FightDefender, fv);
-        } else {
-          txt_Format(tc, TXT_K_B2A_EVENT_VERTEIDIGER_FLUCHT_MISSLINGT);
-          cm_MessageBox((intptr_t)tc, 0);
-          sv_PopRequest = 1;
-          res = 1;
-        }
-      }
-    }
-  } else if ((a->fight.flags & 1) && cm_FightDefender->kind != 6 &&
-             cm_FightSettled == 0) {
-    n = 0;
-    for (i = 0; i < 16; i++) {
-      if (a->fight.defenders[i] != -1)
-        n++;
-    }
-    if (n == 0 || util_Random(5) > a->fight.escort) {
-      st = 0;
-      r = util_Random(4);
-      if (r == 0)
-        st = 10;
-      else if (r == 1)
-        st = 90;
-      else if (r >= 2)
-        st = 50;
-      if (util_Random(0x5a) + 10 <= st) {
-        home = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        fv = (float)(st * 0.01);
-        res = 0;
-        cm_FightSettled = 1;
-        cm_FightLootValue = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker,
-                                         cm_FightDefender, fv);
-      } else {
-        cm_FightLootValue = -1;
-        res = 1;
+        sv_PopRequest = 1;
+        res = st;
       }
     }
   }
@@ -4236,55 +4238,24 @@ int cm_CheckFight(G28REC *a) {
   }
   return 1;
 }
-/* the port's: the fight is settled on every machine of the fight when one human member settled it in his start
-   dialog (his record's result 0, cm_FightResult). The original settled it on the settler's machine alone, whose
-   fight loop then ended while the others' fought on (and the fight owner's fight was the one that counted) */
-static void cm_FightSettledByAny(G28REC *a) {
-  AICHAR *c;
-  int i;
-
-  for (i = 0; i < a->used; i++) {
-    if (a->members[i] == -1 || cm_CutInfos[i].playerId == -1 || cm_CutInfos[i].valid == 0)
-      continue;
-    c = gm_FindChar(a->members[i]);
-    if (c != 0 && AICHAR_IS_HUMAN(c->kind) && cm_CutInfos[i].result == 0)
-      cm_FightSettled = 1;
-  }
-}
-/* 0x4d63e0, a fight starts (a: the fight record): characters that are gone are dropped from both id lists, a cart
-   without goods or no defender ends it (bad = 2); with the player present (0x6f0d8c == 0) the fight scene is built and
-   fought (cm_SetupFightScene .. cm_FightIntro, the party run by cm_RunSceneParty), cm_FightStartDialog settles the
-   loot and cm_FightEndDialog shows the end, else (remote) it is decided at once by strength (sum of cm_FightStrength +
-   random 30 per side, every fighter loses up to 20 * random 10 health) and the loot goes through cm_LootStock /
-   cm_LootCarts. */
-
-void cm_RunFight(G28REC *a) {
-  char buf[0x800];
+/* 0x4d63e0's start: a fight's characters that are gone are dropped from both id lists; 0 when a cart has no goods
+   left, no attacker is left or the attacker's building is gone, as the original's fight then ended at once */
+static int cm_FightAdmit(G28REC *a) {
   AIGOODSLIST rc;
-  int bad = 0, nb, seed, i, id, sa, sb, r;
-  AIBLD *c;
-  AIOBJ *p, *box;
-  AICHAR *win;
-  AIBLD *e1, *e2;
-  AICHAR *ch;
-  AIBLD *bld;
+  AIOBJ *p;
+  int bad = 0, nb = 0, i, id;
 
-  seed = cut_GetRandSeed();
-  nb = 0;
   for (i = 0; i < 16; i++) {
     id = a->fight.defenders[i];
-    if (id != -1 && gm_FindChar(id) == 0) {
-      bad = 1;
+    if (id != -1 && gm_FindChar(id) == 0)
       a->fight.defenders[i] = -1;
-    }
   }
   for (i = 0; i < 16; i++) {
     id = a->fight.attackers[i];
     if (id != -1) {
-      if (gm_FindChar(id) == 0) {
-        bad = 1;
+      if (gm_FindChar(id) == 0)
         a->fight.attackers[i] = -1;
-      } else
+      else
         nb++;
     }
   }
@@ -4302,72 +4273,25 @@ void cm_RunFight(G28REC *a) {
       }
     }
   }
-  if (gm_BuildQuery(1, 1, a->fight.attackerBld) == 0 || bad == 2 || nb == 0)
-    return;
+  return gm_BuildQuery(1, 1, a->fight.attackerBld) != 0 && bad != 2 && nb != 0;
+}
+/* 0x4d63e0's remote end: the fight decided at once by strength (the sum of cm_FightStrength and up to 29 per side),
+   every fighter losing up to 180 health, the loser's weapons taken and the loot through cm_LootStock / cm_LootCarts.
+   The port's: a fight without a human member playing, in place on every machine (the fight's run, in the events'
+   region, its draws the region's); the original's ran on its host's machine, a computer host's on none */
+static void cm_FightQuick(G28REC *a) {
+  AICHAR *win, *ch;
+  AIBLD *c, *e1, *e2;
+  AICHAR *attacker = cm_FightAttacker, *defender = cm_FightDefender;
+  CMOUTCOME outcome = cm_Outcome;
+  int sa = 0, sb = 0, i, id, r;
+
   cm_OutcomeBegin(a);
-  if (cm_SkipEvents == 0) {
-    cm_SceneDuration = 200;
-    cm_FightOwner = a->host;
-    cm_SetupFightScene(a);
-    cm_CollectSceneChars();
-    cm_PlaceFighters(a->fight.attackers, "OFF");
-    cm_PlaceFighters(a->fight.defenders, "DEF");
-    cm_FightIntro((char *)a);
-    if (cm_FightFixedLight != 0)
-      d3_SetLightSet(2, 0, 1.0f, 1);
-    else
-      sv_UpdateSkyPhase(&ai_Time_rec);
-    cm_FightWinner = 0;
-    cm_FightSettled = 0;
-    cm_FightLootValue = 0;
-    cm_FightStartDialog(a);
-    cut_RandSeed(seed);
-    cm_CollectSceneChars();
-    cm_CollectSceneChars();
-    cm_RunSceneParty(a, 0);
-    cm_FightSettledByAny(a);
-    if (cm_FightWinner == 0 && cm_FightSettled == 0)
-      cm_RunSceneParty(a, 0);
-    if (cm_FightSettled == 0) {
-      for (i = 0; i < 16; i++) {
-        if (cm_DamagePops_arr[i].h != -1)
-          d2_RemoveObj(cm_DamagePops_arr[i].h);
-        cm_DamagePops_arr[i].h = -1;
-        cm_DamagePops_arr[i].v = 0;
-        cm_DamagePops_arr[i].c = 0;
-      }
-      cm_FightEndDialog(a);
-      cm_FightOutro((char *)a);
-    } else if (cm_FightLootValue != 0 && cm_FightAttacker->kind == 6) {
-      box = 0;
-      bld = gm_BuildQuery(1, 1, cm_FightRecord->fight.attackerBld);
-      if (bld != 0)
-        box = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
-      if (cm_FightLootValue > 0) {
-        if (box == 0)
-          txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_GELINGT,
-                     cm_FightLootValue);
-        else
-          txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_GELINGT + 1,
-                     cm_FightLootValue);
-      } else
-        txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_MISSLINGT);
-      cm_MessageBox((intptr_t)buf, 0x10);
-    }
-    cm_Outcome.winner = cm_FightWinner != 0 ? cm_FightWinner->netId : -1;
-    cm_Outcome.loot = cm_FightLootValue;
-    cm_EndFightScene(a);
-    cm_OutcomeDone();
-    return;
-  }
-  sa = 0;
-  sb = 0;
   cm_FightAttacker = gm_FindChar(a->members[0]);
   cm_FightDefender = gm_FindChar(a->members[1]);
   for (i = 0; i < 16; i++) {
     id = a->fight.defenders[i];
-    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->health != 0 &&
-        ch->health != 4) {
+    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->health != 0 && ch->health != 4) {
       sa = (int)(cm_FightStrength(ch) + sa);
       r = util_Random(10);
       gm_AddHealth(ch->id, -r * 20);
@@ -4376,8 +4300,7 @@ void cm_RunFight(G28REC *a) {
   }
   for (i = 0; i < 16; i++) {
     id = a->fight.attackers[i];
-    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->health != 0 &&
-        ch->health != 4) {
+    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->health != 0 && ch->health != 4) {
       sb = (int)(cm_FightStrength(ch) + sb);
       r = util_Random(10);
       gm_AddHealth(ch->id, -r * 20);
@@ -4395,8 +4318,7 @@ void cm_RunFight(G28REC *a) {
       cm_FightWeaponLoss(ch);
   }
   for (i = 0; i < 16; i++) {
-    if (a->fight.attackers[i] != -1 &&
-        (ch = gm_FindChar(a->fight.defenders[i])) != 0)
+    if (a->fight.attackers[i] != -1 && (ch = gm_FindChar(a->fight.defenders[i])) != 0)
       cm_FightWeaponLoss(ch);
   }
   if (a->fight.flags & 2) {
@@ -4405,103 +4327,463 @@ void cm_RunFight(G28REC *a) {
       e2 = gm_BuildQuery(1, 1, a->thing);
       cm_LootStock(e2, e1, cm_FightAttacker, cm_FightDefender);
     }
-  } else if (!(a->fight.flags & 4) && (a->fight.flags & 1) &&
-             win == cm_FightAttacker) {
+  } else if (!(a->fight.flags & 4) && (a->fight.flags & 1) && win == cm_FightAttacker) {
     c = gm_BuildQuery(1, 1, a->fight.attackerBld);
     cm_LootCarts(a, c, cm_FightAttacker, cm_FightDefender, 100.0f);
   }
   cm_OutcomeDone();
+  /* the globals hold a fight's state (cm_FightSwitch), which this one has none of */
+  cm_FightAttacker = attacker;
+  cm_FightDefender = defender;
+  cm_Outcome = outcome;
 }
-/* 0x4d6930, the result of the fight in the record r (+0x354 / +0x358): 0x6f0cf8 set -> 0 and the ransom 0x6f0cfc, else 1 */
+/* 1 when one of the fight's members is a human playing: the fight is fought, else decided at once (cm_FightQuick) */
+static int cm_FightHasHuman(const G28REC *a) {
+  int i;
 
-void cm_FightResult(CMCUTINFO *r) {
-  if (cm_FightSettled != 0) {
-    r->result = 0;
-    r->lootValue = cm_FightLootValue;
-  } else
-    r->result = 1;
+  for (i = 0; i < a->used; i++)
+    if (a->members[i] != -1 && cm_HumanPlaying(gm_FindChar(a->members[i])))
+      return 1;
+  return 0;
 }
-CMFIGHTSIM cm_Sim = {CM_FIGHT_NONE, -1};
+/* the slot a new fight takes, -1 none free */
+static int cm_FightFreeSlot(void) {
+  int i, k;
 
+  for (i = 0; i < CM_FIGHTS; i++) {
+    k = (cm_FightNext + i) % CM_FIGHTS;
+    /* a fight that ended keeps its scene while a member's machine still shows it (its end dialog) */
+    if ((k == cm_FightCur ? cm_Sim.scene : cm_Fights[k].sim.scene) < 0 &&
+        (k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) == CM_FIGHT_NONE)
+      return k;
+  }
+  return -1;
+}
+int cm_FightCanOpen(void) { return cm_FightFreeSlot() != -1; }
 
-/* the ticks of the fight's simulation between two orders of one fighter by the autoplay (cm_AutoFight): its orders
-   take a turn to arrive */
-#define CM_AUTOFIGHT_TICKS 0x46
-static unsigned int cm_AutoFightAt[32];
+int cm_FightsRunning(void) {
+  int k;
 
-/* the computers' first orders (cm_GiveFightOrders) and their period, in ticks of the fight's simulation: the
-   original's fight loop gave them 0x1a4 - 0x15e timer calls after its start, then every 0x1a4 */
+  for (k = 0; k < CM_FIGHTS; k++)
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) != CM_FIGHT_NONE)
+      return 1;
+  return 0;
+}
+
+/* the globals at rest hold the fight this machine shows, else none */
+static void cm_FightRest(void) {
+  int k;
+
+  for (k = 0; k < CM_FIGHTS; k++)
+    if ((k == cm_FightCur ? cm_Sim.shown : cm_Fights[k].sim.shown) != 0) {
+      cm_FightSwitch(k, 0);
+      return;
+    }
+  cm_FightSwitch(CM_FIGHTS, 0);
+}
+/* the ground types of a fight's walk map as built, which its path searches restore (ch.c ch_RestoreGround), 0 for a
+   map that is no fight's: each fight keeps its own, apart from the shown scene's (ch_arGround1) */
+int *cm_FightGround(const struct D3SM *hmap) {
+  int k, idx;
+
+  for (k = 0; k < CM_FIGHTS; k++) {
+    idx = k == cm_FightCur ? cm_Sim.scene : cm_Fights[k].sim.scene;
+    if (idx >= 0 && cm_Fights[k].ground != 0 && d3_Scenes_afa5[idx].hmap == hmap)
+      return cm_Fights[k].ground;
+  }
+  return 0;
+}
+/* the fight's bodies and scene go, on this machine (the fight selected) */
+static void cm_FightDropScene(CMFIGHT *f) {
+  int i;
+
+  for (i = 0; i < 32; i++) {
+    if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0) {
+      ch_Delete(cm_FightersTbl[i].scene);
+      cm_FightersTbl[i].scene = 0;
+    }
+  }
+  if (cm_BootsObject != 0) {
+    d3io_ReleaseObject(cm_BootsObject);
+    cm_BootsObject = 0;
+  }
+  if (f->ground != 0) {
+    mem_Free(f->ground);
+    f->ground = 0;
+  }
+  if (cm_Sim.scene >= 0) {
+    if (ch_Saved1 == &d3_Scenes_afa5[cm_Sim.scene])
+      ch_Saved1 = 0;
+    if (d3_Scenes_afa5[cm_Sim.scene].hmap != 0) {
+      d3sm_Destroy(d3_Scenes_afa5[cm_Sim.scene].hmap);
+      d3_Scenes_afa5[cm_Sim.scene].hmap = 0;
+    }
+    d3if_ClearScene(cm_Sim.scene);
+    cm_Sim.scene = -1;
+  }
+  cm_FlagObjectCount = 0;
+  memset(ai_SceneCharsEntries, 0, sizeof(ai_SceneCharsEntries));
+}
+/* builds the fight of the party record a (the fight selected) in its scene, which is selected meanwhile */
+static void cm_FightBuild(CMFIGHT *f, const G28REC *a) {
+  int cur = d3_CurrentScene, i, q;
+
+  memset(&cm_Sim, 0, sizeof(cm_Sim));
+  cm_Sim.phase = CM_FIGHT_SETUP;
+  cm_Sim.partyId = a->id;
+  cm_Sim.scene = -1;
+  f->rec = *a;
+  cm_FightRecord = &f->rec;
+  cm_FightWinner = 0;
+  cm_FightPaused = 0;
+  memset(cm_AutoFightAt, 0, sizeof(cm_AutoFightAt));
+  cm_OutcomeBegin(a);
+  cm_SetupFightScene(&f->rec);
+  cm_CollectSceneChars();
+  cm_PlaceFighters(f->rec.fight.attackers, "OFF");
+  cm_PlaceFighters(f->rec.fight.defenders, "DEF");
+  cm_CollectSceneChars();
+  for (i = 0; i < CM_FIGHT_MEMBERS; i++) {
+    memset(&cm_FightCuts[i], 0, sizeof(CMCUTINFO));
+    cm_FightCuts[i].playerId = i < f->rec.used ? f->rec.members[i] : -1;
+    for (q = 0; q < 16; q++)
+      cm_FightCuts[i].entries[q].charId = -1;
+  }
+  d3if_SelectScene(cur, 1);
+}
+int cm_FightOpen(G28REC *a) {
+  int k, was;
+
+  if (!cm_FightAdmit(a))
+    return 0;
+  if (!cm_FightHasHuman(a)) {
+    cm_FightQuick(a);
+    return 0;
+  }
+  k = cm_FightFreeSlot();
+  if (k == -1)
+    return 0;
+  cm_FightNext = (k + 1) % CM_FIGHTS;
+  cm_Fights[k].rng = a->seed;
+  was = cm_FightEnter(k);
+  cm_FightBuild(&cm_Fights[k], a);
+  netsum_Trace("fight: party %d built in slot %d, scene %d", a->id, k, cm_Sim.scene);
+  cm_FightLeave(was);
+  cm_FightRest();
+  return 1;
+}
+/* 0x4d4540's draws (cm_FightStartDialog), with the answers of its human members (by member slot: the attacker's 1
+   settles, the raided defender's 10 / 50 / 90 offers that share of the carts' goods, anything else fights). The
+   port's: on every machine at the start dialog's end, cm_Random on the party's run's generator; the original drew on
+   each member's machine (rand()) and that machine settled */
+int cm_FightSettle(G28REC *a, const int *answers) {
+  AIBLD *home;
+  int k, n, i, r, st, settled = 0, loot = 0;
+
+  k = cm_FightOfParty(a->id);
+  if (k == -1)
+    return 1;
+  cm_FightSwitch(k, 0);
+  if (cm_HumanPlaying(cm_FightAttacker) && answers[0] == 1)
+    settled = 1;
+  else if (cm_FightRecord->fight.flags & 1) {
+    home = gm_BuildQuery(1, 1, cm_FightRecord->fight.attackerBld);
+    if (cm_HumanPlaying(cm_FightDefender)) {
+      st = answers[1];
+      if ((st == 10 || st == 50 || st == 90) && (int)cm_Random(0x5a) + 10 <= st) {
+        settled = 1;
+        loot = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker, cm_FightDefender, (float)(st * 0.01));
+      }
+    } else {
+      for (n = 0, i = 0; i < 16; i++)
+        if (cm_FightRecord->fight.defenders[i] != -1)
+          n++;
+      if (n == 0 || (int)cm_Random(5) > cm_FightRecord->fight.escort) {
+        r = cm_Random(4);
+        st = r == 0 ? 10 : r == 1 ? 90 : 50;
+        if ((int)cm_Random(0x5a) + 10 <= st) {
+          settled = 1;
+          loot = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker, cm_FightDefender, (float)(st * 0.01));
+        } else
+          loot = -1;
+      }
+    }
+  }
+  cm_Sim.settled = settled;
+  cm_Sim.loot = loot;
+  cm_Outcome.loot = loot;
+  netsum_Trace("fight: party %d's start dialog: %s, loot %d", a->id, settled ? "settled" : "fought", loot);
+  cm_FightRest();
+  return settled;
+}
+/* the original's fight loop gave the computers their first orders 0x1a4 - 0x15e timer calls after its start, then
+   every 0x1a4 */
 #define CM_FIGHT_FIRST_ORDERS (0x1a4 - 0x15e)
 #define CM_FIGHT_ORDERS_TICKS 0x1a4
 
-/* the readies of the party id's fight: a new party's drop the old ones */
-static void cm_FightTakeParty(int id) {
-  int i;
+void cm_FightBegin(G28REC *a) {
+  int k = cm_FightOfParty(a->id);
 
-  if (cm_Sim.partyId == id)
+  if (k == -1)
     return;
-  cm_Sim.partyId = id;
-  for (i = 0; i < CM_FIGHT_MEMBERS; i++)
-    cm_Sim.ready[i] = -1;
+  cm_FightSwitch(k, 0);
+  cm_Sim.phase = CM_FIGHT_RUNNING;
+  cm_Sim.clock = 0;
+  cm_Sim.ordersAt = CM_FIGHT_FIRST_ORDERS;
+  cm_Fights[k].rng = a->seed;
+  netsum_Trace("fight: party %d runs", a->id);
+  cm_FightRest();
 }
+int cm_FightBusy(const G28REC *a) {
+  int k = cm_FightOfParty(a->id);
 
-/* by the fight's members (cm_PartyIsOurs). A computers' fight's host (ai_FirstHomePlayer) is no member, and no ready
-   is awaited from him (cm_FightAllReady) */
-int cm_FightReadyArrived(const int *arg) {
-  int i;
+  return k != -1 && (k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) == CM_FIGHT_RUNNING;
+}
+/* 0x4d1a10's bookings: every fighter's health lost in the fight goes back to its character (not a town guard's).
+   The port's: in place on every machine at the fight's end; the original's host sent it */
+void cm_FightClose(G28REC *a) {
+  AICHAR *k;
+  int f = cm_FightOfParty(a->id), i;
 
-  if (cm_PartyIsOurs(arg[CMSYS_PARTY_ID]) == 0)
-    return 0;
-  cm_FightTakeParty(arg[CMSYS_PARTY_ID]);
-  for (i = 0; i < CM_FIGHT_MEMBERS; i++) {
-    if (cm_Sim.ready[i] == arg[CMSYS_FIGHT_MEMBER])
-      return 1;
-    if (cm_Sim.ready[i] == -1) {
-      cm_Sim.ready[i] = arg[CMSYS_FIGHT_MEMBER];
-      return 1;
+  if (f == -1)
+    return;
+  cm_FightSwitch(f, 0);
+  if (cm_Sim.phase == CM_FIGHT_RUNNING || cm_Sim.phase == CM_FIGHT_OVER) {
+    for (i = 0; i < 32; i++) {
+      if (cm_FightersTbl[i].id == 0xffff || cm_FightersTbl[i].scene == 0)
+        continue;
+      k = gm_FindChar(cm_FightersTbl[i].netId);
+      if (k != 0 && k->kind != AICHAR_GUARD) {
+        cm_OutcomeHealth(k, cm_FightersTbl[i].v024 - k->v024);
+        gm_AddHealth(k->id, cm_FightersTbl[i].v024 - k->v024);
+      }
+      ch_StopActions(cm_FightersTbl[i].scene);
     }
   }
-  return 1;
+  cm_Outcome.winner = cm_FightWinner != 0 ? cm_FightWinner->netId : -1;
+  cm_OutcomeDone();
+  netsum_Trace("fight: party %d ends%s", a->id, cm_Sim.shown ? ", shown here" : "");
+  if (!cm_Sim.shown)
+    cm_FightDropScene(&cm_Fights[f]);
+  cm_Sim.phase = CM_FIGHT_NONE;
+  cm_FightRest();
+}
+/* a new or loaded game: no fight, an old game's scenes emptied */
+void cm_FightResetAll(void) {
+  int k;
+
+  cm_FightSwitch(CM_FIGHTS, 0);
+  for (k = 0; k < CM_FIGHTS; k++) {
+    if (cm_Fights[k].sim.scene > 0)
+      d3if_ClearScene(cm_Fights[k].sim.scene);
+    if (cm_Fights[k].ground != 0)
+      mem_Free(cm_Fights[k].ground);
+    cm_Fights[k].ground = 0;
+    cm_Fights[k].sim.phase = CM_FIGHT_NONE;
+    cm_Fights[k].sim.partyId = -1;
+    cm_Fights[k].sim.scene = -1;
+    cm_Fights[k].sim.shown = 0;
+  }
+  cm_Sim.phase = CM_FIGHT_NONE;
+  cm_Sim.partyId = -1;
+  cm_Sim.scene = -1;
+  cm_Sim.shown = 0;
+  cm_FightNext = 0;
+  cm_FightDepth = 0;
 }
 
-int cm_FightPauseArrived(const int *arg) {
-  AICHAR *o;
+/* the fight's scene as this machine shows it (cm_LoadEventScene's display and 0x4d0fa0's sounds): the scene selected
+   for the cutscene, its sky, its scripts, the weapons' sounds and both sides' voices by their roles */
+static void cm_FightShowScene(G28REC *rec) {
+  AIBLD *b;
   int i;
 
-  if (cm_Sim.phase != CM_FIGHT_RUNNING || cm_Sim.partyId != arg[CMSYS_PARTY_ID])
-    return 0;
-  cm_FightPaused = cm_FightPaused == 0;
-  for (i = 0; i < 32; i++) {
-    o = ai_SceneCharsEntries[i];
-    if (o != 0 && o->scene->scene == d3_DefaultScene)
-      ch_PauseAnim(o->scene, cm_FightPaused);
+  d3if_SelectScene(cm_Sim.scene, 0);
+  if (d3_Terrain != 0) {
+    d3_Scenes_afa5[d3_CurrentScene].sky = d3_Scenes_afa5[0].sky;
+    d3_Sky = d3_Scenes_afa5[0].sky;
+    sv_UpdateWeather();
+    d3sky_Init(d3_Sky, 1);
   }
-  return 1;
+  if (gm_ClockSeason(&ai_Time_rec) == 3)
+    sv_UpdateSkyColors();
+  cm_SceneDepth++;
+  evt_NoGroup = -2;
+  if (d3_DefaultScene->events != 0 && d3_DefaultScene->events[4].fn != 0)
+    d3_DefaultScene->events[4].fn(d3_DefaultScene, 4, d3_DefaultScene->events[4].name, 0);
+  cm_SceneEnterScript = evt_LastId;
+  d3if_Prerender(1);
+  if (cm_SceneFade != 0) {
+    d2_ReleaseFade(cm_SceneFade);
+    cm_SceneFade = 0;
+  }
+  d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 0xa);
+  memset(cm_CharInfoWindows, -1, 32 * sizeof(int));
+  cm_InitDamagePops();
+  for (i = 0; i < 6; i++)
+    cm_arPortraits[i].win = -1;
+  cm_FightSounds = sb_LoadSampleBank("kampf.sbf", 1);
+  cm_CrossbowSounds = sb_LoadSampleBank("kampf\\armbrust.sbf", 1);
+  cm_BombSounds = sb_LoadSampleBank("kampf\\bombeundtopf.sbf", 1);
+  cm_DaggerSounds = sb_LoadSampleBank("kampf\\dolche.sbf", 1);
+  cm_PistolSounds = sb_LoadSampleBank("kampf\\pistole.sbf", 1);
+  cm_SwordSounds = sb_LoadSampleBank("kampf\\schwerter.sbf", 1);
+  b = gm_BuildQuery(1, 1, rec->fight.attackerBld);
+  if (b != 0)
+    cm_AttackerRole = cm_FightRole(b);
+  if (cm_AttackerRole == 2) {
+    CM_LOAD_VOICES(Attacker, "DIEBE");
+  } else if (cm_AttackerRole == 1) {
+    CM_LOAD_VOICES(Attacker, "RAEUBER");
+  } else if (cm_AttackerRole == 0) {
+    CM_LOAD_VOICES(Attacker, "SOELDNER");
+  }
+  b = gm_BuildQuery(1, 1, rec->thing);
+  if (b != 0)
+    cm_DefenderRole = cm_FightRole(b);
+  if (cm_DefenderRole != cm_AttackerRole) {
+    if (cm_DefenderRole == 2) {
+      CM_LOAD_VOICES(Defender, "DIEBE");
+    } else if (cm_DefenderRole == 1) {
+      CM_LOAD_VOICES(Defender, "RAEUBER");
+    } else if (cm_DefenderRole == 0) {
+      CM_LOAD_VOICES(Defender, "SOELDNER");
+    }
+  } else {
+    cm_DefenderClickVoices = cm_AttackerClickVoices;
+    cm_DefenderAttackVoices = cm_AttackerAttackVoices;
+    cm_DefenderOrderVoices = cm_AttackerOrderVoices;
+    cm_DefenderTauntVoices = cm_AttackerTauntVoices;
+    cm_DefenderPainVoices = cm_AttackerPainVoices;
+  }
+  sv_ScrollSpeed = 0.15f;
+  sv_CameraEaseOn = 0;
 }
+/* 0x4d1a10's display: the fade to black, the sound banks and voices unloaded, the scene left; the bodies and the
+   scene go with it where the fight has ended meanwhile, else at its end */
+static void cm_FightHideScene(int k) {
+  EVTSCRIPT *e;
 
-/* every human member of the fight (cm_RemovePartyMember drops a leaver) has its loop running: by the party record
-   alone, which every machine changes alike, not by the cutscene records (cm_CutInfos), which this machine's scene
-   party sets up at its own frame */
-static int cm_FightAllReady(void) {
-  AICHAR *c;
-  int i, j;
-
-  for (i = 0; i < cm_FightRecord->used; i++) {
-    if (cm_FightRecord->members[i] == -1)
-      continue;
-    c = gm_FindChar(cm_FightRecord->members[i]);
-    if (c == 0 || !AICHAR_IS_HUMAN(c->kind))
-      continue;
-    for (j = 0; j < CM_FIGHT_MEMBERS && cm_Sim.ready[j] != c->netId; j++)
-      ;
-    if (j == CM_FIGHT_MEMBERS)
-      return 0;
+  cm_FadeToBlack();
+  if (cm_SceneEnterScript != -1 && (e = evt_FindById(cm_SceneEnterScript)) != 0)
+    evt_Stop(e);
+  if (d3_DefaultScene->events != 0 && d3_DefaultScene->events[5].fn != 0)
+    d3_DefaultScene->events[5].fn(d3_DefaultScene, 5, d3_DefaultScene->events[5].name, 0);
+  cm_StopGroupScripts();
+  cm_WaitGroupScripts();
+  if (cm_PickMarker != 0) {
+    d3if_Delete(cm_PickMarker);
+    cm_PickMarker = 0;
   }
-  return 1;
+  sb_UnloadSampleBank(cm_FightSounds);
+  sb_UnloadSampleBank(cm_CrossbowSounds);
+  sb_UnloadSampleBank(cm_BombSounds);
+  sb_UnloadSampleBank(cm_DaggerSounds);
+  sb_UnloadSampleBank(cm_PistolSounds);
+  sb_UnloadSampleBank(cm_SwordSounds);
+  sb_UnloadSampleBank(cm_AttackerClickVoices);
+  sb_UnloadSampleBank(cm_AttackerAttackVoices);
+  sb_UnloadSampleBank(cm_AttackerOrderVoices);
+  sb_UnloadSampleBank(cm_AttackerTauntVoices);
+  sb_UnloadSampleBank(cm_AttackerPainVoices);
+  if (cm_AttackerRole != cm_DefenderRole) {
+    sb_UnloadSampleBank(cm_DefenderClickVoices);
+    sb_UnloadSampleBank(cm_DefenderAttackVoices);
+    sb_UnloadSampleBank(cm_DefenderOrderVoices);
+    sb_UnloadSampleBank(cm_DefenderTauntVoices);
+    sb_UnloadSampleBank(cm_DefenderPainVoices);
+  }
+  sv_ScrollSpeed = 1.0f;
+  if (d3_Terrain != 0) {
+    d3_Sky = 0;
+    d3_Scenes_afa5[d3_CurrentScene].sky = 0;
+  }
+  cm_SceneDepth--;
+  d3anim_FreePath(d3_pCamera);
+  d3t_CamMove = 0;
+  d3t_CamMoving = 0;
+  d3if_SelectScene(cm_StoredScene, 1);
+  cm_FightSwitch(k, 0);
+  cm_Sim.shown = 0;
+  if (cm_Sim.phase == CM_FIGHT_NONE)
+    cm_FightDropScene(&cm_Fights[k]);
+  snd_EndSpecialTrack();
+  sv_CameraEaseOn = 1;
+  d2_CopyCaption("");
+}
+/* the member slot of this machine's player in the fight's record, -1 none */
+static int cm_FightMySlot(const G28REC *a) {
+  int i;
+
+  for (i = 0; i < a->used; i++)
+    if (a->members[i] != -1 && a->members[i] == ai_Chars[ai_PlayerId].netId)
+      return i;
+  return -1;
+}
+/* 0x4d63e0, a fight (a: the fight record) shown on a member's machine: the scene, the intro, the start dialog, the
+   fight, the end dialog and the outro. The port's: every machine runs the fight (cm_FightOpen .. cm_FightClose, the
+   party's shared run); this is its presentation, which catches up with it: the start dialog's answer goes out as an
+   input while its phase is open, the fight loop shows the simulation while it runs, and what is past is skipped */
+void cm_RunFight(G28REC *a) {
+  char buf[0x800];
+  AIOBJ *box;
+  AIBLD *bld;
+  int k = cm_FightOfParty(a->id), me = cm_FightMySlot(a), id = a->id, answer = 0;
+
+  if (k == -1 || me == -1)
+    return;
+  cm_FightSwitch(k, 0);
+  cm_Sim.shown = 1;
+  cm_SceneDuration = CM_FIGHT_TIME;
+  cm_FightOwner = a->host;
+  cm_FightShowScene(cm_FightRecord);
+  cm_FightIntro((char *)a);
+  if (cm_FightFixedLight != 0)
+    d3_SetLightSet(2, 0, 1.0f, 1);
+  else
+    sv_UpdateSkyPhase(&ai_Time_rec);
+  if (cm_FightAsking(id)) {
+    answer = cm_FightStartDialog(cm_FightRecord);
+    cm_AnswerParty(id, me, answer, -1);
+  }
+  cm_AnswerDone(id);
+  while (cm_FightIsShared(id) && cm_Sim.phase == CM_FIGHT_SETUP && sv_RunFrame(0, CM_FIGHT_FRAME))
+    ;
+  if (cm_Sim.settled && me == 1 && answer >= 10) {
+    txt_Format(buf, TXT_K_B2A_EVENT_VERTEIDIGER_FLUCHT_GELINGT);
+    cm_MessageBox((intptr_t)buf, 0);
+  } else if (!cm_Sim.settled && me == 1 && answer >= 10) {
+    txt_Format(buf, TXT_K_B2A_EVENT_VERTEIDIGER_FLUCHT_MISSLINGT);
+    cm_MessageBox((intptr_t)buf, 0);
+  }
+  if (cm_Sim.settled) {
+    if (cm_Sim.loot != 0 && me == 0 && cm_FightAttacker->kind == AICHAR_PLAYER) {
+      box = 0;
+      bld = gm_BuildQuery(1, 1, cm_FightRecord->fight.attackerBld);
+      if (bld != 0)
+        box = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      if (cm_Sim.loot > 0)
+        txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_GELINGT + (box != 0), cm_Sim.loot);
+      else
+        txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_MISSLINGT);
+      cm_MessageBox((intptr_t)buf, 0x10);
+    }
+  } else if (cm_Sim.phase == CM_FIGHT_RUNNING || cm_Sim.phase == CM_FIGHT_OVER) {
+    /* cm_RunSceneParty's member turn, which the fight's loop ran in */
+    cm_CutChar = gm_FindChar(a->members[me]);
+    cm_PartyTurn = me;
+    cm_CollectSceneChars();
+    cm_FightLoop(&cm_FightCuts[me], 0);
+    cm_FightSwitch(k, 0);
+    cm_ClearDamagePops();
+    cm_FightEndDialog(cm_FightRecord);
+    cm_FightOutro((char *)a);
+  }
+  cm_FightHideScene(k);
+  cm_FightRest();
 }
 /* the original's fight loop frame (cm_FightLoop) without its display: the computers' orders when due, the winner,
-   the members' orders (the last two the original's on the fight owner's machine alone), then the poison, the fighters'
-   turn and the bombs, which the port ran per tick already */
+   the members' orders, then the poison, the fighters' turn and the bombs */
 static void cm_FightStep(void) {
   AICHAR *o;
   int i;
@@ -4511,7 +4793,8 @@ static void cm_FightStep(void) {
       if (cm_FightRecord->members[i] == -1)
         continue;
       o = gm_FindChar(cm_FightRecord->members[i]);
-      if (o != 0 && !AICHAR_IS_HUMAN(o->kind))
+      /* the port's: a human who left the game leaves his side to the computer's orders, as a computer's */
+      if (o != 0 && !cm_HumanPlaying(o))
         cm_GiveFightOrders(o);
     }
     cm_Sim.ordersAt = cm_Sim.clock + CM_FIGHT_ORDERS_TICKS;
@@ -4519,47 +4802,122 @@ static void cm_FightStep(void) {
   cm_CheckFightWinner(cm_FightRecord);
   for (i = 0; i < cm_FightRecord->used; i++) {
     if (cm_FightRecord->members[i] != -1)
-      cm_RunCutOrders(&cm_CutInfos[i]);
+      cm_RunCutOrders(&cm_FightCuts[i]);
   }
   cm_PoisonStep();
   cm_TurnFighters();
   cm_UpdateBombs();
   cm_UpdateGrenades();
 }
-/* the port's (the fight between machines, docs/simulation.md): the fight's simulation in the
-   tick's step (sv_SimTick). The original ran it in the fight loop's frames, the orders and the winner on the fight
-   owner's machine, which sent their effects, and the blows' damage on each machine by its own draws: the members saw
-   other fights, and the health that left the fight was the owner's at its frame. Here every machine of the fight
-   runs it alike: it starts at the turn the last member's CMSYS_FIGHT_READY arrived, with the fight's generator at the
-   party's seed, steps per tick (not while the single player's pause holds it) and ends at the same tick on every
-   machine, with a winner or at the countdown's end (cm_SceneDuration of cm_SceneTick's periods); the effects of its
-   orders are applied at the step's end (cm_FightFlush) */
+/* the port's (the fight between machines, docs/simulation.md): each running fight's simulation in the tick's step
+   (sv_SimTick), in its scene with its own generator. The original ran it in the fight loop's frames on the fight's
+   machines, the orders and the winner on the fight owner's, which sent their effects, and the blows' damage on each
+   machine by its own draws. It ends with a winner or at the countdown's end (CM_FIGHT_TIME of cm_SceneTick's
+   periods); the effects of its orders are applied at the step's end (cm_FightFlush) */
 void cm_FightTick(void) {
-  if (cm_Sim.phase == CM_FIGHT_SETUP && cm_CurrentFight != 0 && cm_FightAllReady()) {
-    cm_Sim.phase = CM_FIGHT_RUNNING;
-    cm_Sim.clock = 0;
-    cm_Sim.ordersAt = CM_FIGHT_FIRST_ORDERS;
-    cut_RandSeed(cm_CurrentFight->seed);
-    memset(cm_AutoFightAt, 0, sizeof(cm_AutoFightAt));
-    netsum_Trace("fight: party %d runs", cm_Sim.partyId);
+  int k, was, cur;
+
+  for (k = 0; k < CM_FIGHTS; k++) {
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) != CM_FIGHT_RUNNING)
+      continue;
+    was = cm_FightEnter(k);
+    if (!cm_FightPaused) {
+      cur = d3_CurrentScene;
+      d3if_SelectScene(cm_Sim.scene, 1);
+      cm_FightLocal = 1;
+      if (cm_FightWinner == 0)
+        cm_FightStep();
+      cm_FightFlush();
+      cm_FightLocal = 0;
+      d3if_SelectScene(cur, 1);
+      cm_Sim.clock++;
+      if (cm_FightWinner != 0 || cm_Sim.clock >= (unsigned int)CM_FIGHT_TIME * CM_SCENE_TICK_TICKS) {
+        cm_Sim.phase = CM_FIGHT_OVER;
+        cm_Sim.endRng = cut_GetRandSeed();
+        netsum_Trace("fight: party %d over at %u ticks, winner %d", cm_Sim.partyId, cm_Sim.clock,
+                     cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
+      }
+    }
+    cm_FightLeave(was);
   }
-  if (cm_Sim.phase != CM_FIGHT_RUNNING || cm_FightPaused)
-    return;
-  cm_FightLocal = 1;
-  if (cm_FightWinner == 0)
-    cm_FightStep();
-  cm_FightFlush();
-  cm_FightLocal = 0;
-  cm_Sim.clock++;
-  if (cm_FightWinner != 0 || cm_Sim.clock >= (unsigned int)cm_SceneDuration * CM_SCENE_TICK_TICKS) {
-    cm_Sim.phase = CM_FIGHT_OVER;
-    cm_Sim.endRng = cut_GetRandSeed();
-    netsum_Trace("fight: party %d over at %u ticks, winner %d", cm_Sim.partyId, cm_Sim.clock,
-                 cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
-  }
+  cm_FightRest();
 }
+/* a fight body's action callback (ch.c), with its fight's state, generator and scene */
+void cm_FightActionCB(CHACTION *a) {
+  int k, idx = d3t_SceneIndex(a->ch->scene), was, cur;
+
+  for (k = 0; k < CM_FIGHTS; k++)
+    if (idx >= 0 && (k == cm_FightCur ? cm_Sim.scene : cm_Fights[k].sim.scene) == idx)
+      break;
+  if (k == CM_FIGHTS) {
+    a->func2(a);
+    return;
+  }
+  cur = d3_CurrentScene;
+  was = cm_FightEnter(k);
+  d3if_SelectScene(idx, 1);
+  a->func2(a);
+  d3if_SelectScene(cur, 1);
+  cm_FightLeave(was);
+}
+/* the fight of a party's message (a cut entry, a fight command, the pause) selected: 0 for none */
+int cm_FightSelectParty(int id) {
+  int k = cm_FightOfParty(id);
+
+  if (k == -1)
+    return 0;
+  cm_FightSwitch(k, 0);
+  return 1;
+}
+void cm_FightSelectRest(void) { cm_FightRest(); }
+
+int cm_FightEnterParty(int id, int *scene) {
+  int k = cm_FightOfParty(id), was;
+
+  if (k == -1)
+    return -1;
+  *scene = d3_CurrentScene;
+  was = cm_FightEnter(k);
+  d3if_SelectScene(cm_Sim.scene, 1);
+  return was;
+}
+void cm_FightLeaveParty(int was, int scene) {
+  d3if_SelectScene(scene, 1);
+  cm_FightLeave(was);
+  if (cm_FightDepth == 0)
+    cm_FightRest();
+}
+
+int cm_FightSelectSlot(int k, unsigned int *rng) {
+  cm_FightSwitch(k, 0);
+  *rng = cm_Fights[k].rng;
+  return cm_Sim.phase != CM_FIGHT_NONE;
+}
+
+int cm_FightPauseArrived(const int *arg) {
+  AICHAR *o;
+  int i;
+
+  if (cm_FightSelectParty(arg[CMSYS_PARTY_ID]) == 0)
+    return 0;
+  if (cm_Sim.phase == CM_FIGHT_RUNNING) {
+    cm_FightPaused = cm_FightPaused == 0;
+    for (i = 0; i < 32; i++) {
+      o = ai_SceneCharsEntries[i];
+      if (o != 0)
+        ch_PauseAnim(o->scene, cm_FightPaused);
+    }
+  }
+  cm_FightRest();
+  return 1;
+}
+CMFIGHTSIM cm_Sim = {CM_FIGHT_NONE, -1};
+
+/* the ticks of the fight's simulation between two orders of one fighter by the autoplay (cm_AutoFight): its orders
+   take a turn to arrive */
+#define CM_AUTOFIGHT_TICKS 0x46
 /* the port's AUTOPLAY in the fight (main_AutoPlay): each living fighter of the player's side without an order in the
-   record (cm_CutInfos: the network player's r is the copy his answer started with) is ordered to attack its nearest
+   record (cm_FightCuts: the network player's r is the copy his answer started with) is ordered to attack its nearest
    enemy (cm_NearestEnemy), as a click on it would (cm_OrderClick) */
 static void cm_AutoFight(CMCUTINFO *r) {
   CMCUTINFO *live = 0;
@@ -4569,8 +4927,8 @@ static void cm_AutoFight(CMCUTINFO *r) {
   if (main_AutoPlay == 0 || cm_Sim.phase != CM_FIGHT_RUNNING || cm_FightWinner != 0)
     return;
   for (i = 0; i < CM_FIGHT_MEMBERS && live == 0; i++) {
-    if (cm_CutInfos[i].playerId == r->playerId)
-      live = &cm_CutInfos[i];
+    if (cm_FightCuts[i].playerId == r->playerId)
+      live = &cm_FightCuts[i];
   }
   if (live == 0)
     return;
@@ -4685,10 +5043,10 @@ void cm_FighterAct(CMCUTENTRY *f) {
         ((x = c->scene->actions) == 0 || x->type == 0x2d || x->type == 0x3a)) {
       if (rng_PresRandom(10) > 8) {
         if (side->netId == cm_FightAttacker->netId)
-          snd_QueueVoice(c->id, cm_AttackerAttackVoices, "_K_C2C_ANGRIFF", -1,
+          cm_FightVoice(c->id, cm_AttackerAttackVoices, "_K_C2C_ANGRIFF", -1,
                          500);
         else
-          snd_QueueVoice(c->id, cm_DefenderAttackVoices, "_K_C2C_ANGRIFF", -1,
+          cm_FightVoice(c->id, cm_DefenderAttackVoices, "_K_C2C_ANGRIFF", -1,
                          500);
       }
       lands = f->kill;
@@ -4745,7 +5103,7 @@ void cm_FighterAct(CMCUTENTRY *f) {
     for (s = k->anim, d = ev->u.name; (*d++ = *s++) != 0;)
       ;
     ch_AddAction(c->scene, 0x3b, cm_Random(0x1e) + 0x8c);
-    sb_PlaySample(cm_BombSounds, "topfwerfen_s", 1, 0x3f, 0x7f, 0, 0);
+    cm_FightSample(cm_BombSounds, "topfwerfen_s", 1, 0x3f, 0x7f, 0, 0);
     f->charId = -1;
     f->state = 0;
   }
@@ -4827,7 +5185,7 @@ void cm_FightSlotWinner(CMCUTENTRY *f) {
   c = gm_FindChar(f->charId);
   cm_FightWinner = c;
   txt_Format(buf, TXT_K_WEITERE_MELDUNGEN_GIBT_AUF, c->id);
-  sv_SetStatusText(buf);
+  cm_FightStatus(buf);
 }
 /* 0x4d7190, the escape flag of a fighter action f: the escape dummy named by f gets the fighter as its owner (the
    fighter marked fled, text 0x11b8); when the owner changes the old flag is deleted and a new "ub_FLUCHTFLAGGE" object
@@ -4849,7 +5207,7 @@ void cm_PlantEscapeFlag(CMCUTENTRY *f) {
       c = cm_FindFighter(f->charId);
       c->scene->flags.fled = 1;
       txt_Format(buf, TXT_K_WEITERE_MELDUNGEN_EROBERT_FELD, c->id);
-      sv_SetStatusText(buf);
+      cm_FightStatus(buf);
     }
     if (o->owner != c) {
       if (o->flagObj != 0) {
@@ -4945,8 +5303,8 @@ int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
       other = 0;
       n = cm_FightRecord->used;
       for (i = 0; i < n; i++) {
-        if (cm_FightRecord->members[i] != -1 && rec != &cm_CutInfos[i]) {
-          other = &cm_CutInfos[i];
+        if (cm_FightRecord->members[i] != -1 && rec != &cm_FightCuts[i]) {
+          other = &cm_FightCuts[i];
           break;
         }
       }
@@ -4959,8 +5317,7 @@ int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
           e->orderSlot = cm_OrderAttack(other, g, c, 0, 0);
       }
     }
-    if (CM_FIGHT_SENDER)
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+    cm_FightMarkFought(c);
     return cm_SendFightCommand(c, 2, &s);
   }
   {

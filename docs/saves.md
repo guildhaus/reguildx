@@ -100,11 +100,15 @@ trailer. What else each machine has its own way is written alike:
 
 ## Network saves
 
-Each machine of a network game saves its own copy (`Gamedata\network\<name>[-<SAVETAG>].SAV`). Before the
-files are written, every machine writes its .SAV to memory and sends the hash of its shared part with its
-`CMSYS_SAVE_ACK` (options.c `ai_SaveNetworkGame`); a hash apart from the own one is traced ("save: ... differs"). The
-round's autosave waits for the acks of the humans still in the game. netsim compares the saves of every run
-(tools/netsim.zig `checkSaves`).
+Each machine of a network game saves its own copy (`Gamedata\network\<name>[-<SAVETAG>].SAV`), at the message point
+the request runs at (`CMSYS_SAVE_REQUEST`, cm.c `cm_ReleaseSave`), the same on every machine, whatever it shows then.
+Each writes its .SAV to memory and sends the hash of its shared part with its `CMSYS_SAVE_ACK` (options.c
+`ai_SaveNetworkGame`), then writes the files; a hash apart from the own one is traced ("save: ... differs"). No
+machine waits for the acks. netsim compares the saves of every run (tools/netsim.zig `checkSaves`).
+
+No save holds a running fight, as the original saved during none: a network save requested while a fight is built
+(the round's autosave, the host's save from the menu) is held on every machine and written at the first minute
+without one, and a quicksave is refused then (options.c `ai_HasQuicksavePlayer`, `ai_Quicksave`).
 
 A network game loads the host's .SAV on every machine (f3init.c `init_JoinNetworkGame`): the host uploads it, the
 server sends it on to every game, the host's too (docs/network.md, the start), and each loads its shared part with

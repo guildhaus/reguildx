@@ -20,10 +20,8 @@
    the shared kinds' events (table sevt, he.h he_KindShared) are tables of their own; all three in the total.
    The markets (table mkt): the town markets and their goods records (gm_Markets: demand, stock, prices).
    The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
-   The fight (table fight): the simulation of this machine's fight scene and its fighters' copies, and the outcomes
-   of the fights run here, by their party's record until another party takes it, which only the fight's machines
-   have: in the summary line, not in the total (netsum_diff compares it where both logs have it); the outcomes in loc
-   (netsum_diff --local).
+   The fight (table fight): each running fight's simulation and its fighters' copies, which every machine steps, and
+   the outcomes of the fights, by their party's record until another party takes it.
    Not covered yet: the scene / walking state of the 3D engine. */
 #include <limits.h>
 #include <math.h>
@@ -844,31 +842,29 @@ static int ns_FillPos(NSROW *r, int i) {
 
 /* ---- the fight ------------------------------------------------------------------------------------------------- */
 
-/* the fight's copies of its fighters (cmfight.c) */
-extern AICHAR cm_FightersTbl[32];
-/* the fight table's entries: its simulation, the fighters' copies, then the outcomes by party record, from
-   NS_FIGHT_OUTCOMES: in loc alone, since each fight's are its machines' (the fight's part is weighed where two
-   machines each run a fight, which need not be the same ones) */
-#define NS_FIGHT_OUTCOMES (1 + 32)
+/* the fight table's entries: per fight slot (cmfight.c) its simulation and its fighters' copies, then the outcomes by
+   party record from NS_FIGHT_OUTCOMES */
+#define NS_FIGHT_ROWS (1 + 32)
+#define NS_FIGHT_OUTCOMES (CM_FIGHTS * NS_FIGHT_ROWS)
 #define NS_FIGHT_ENTRIES (NS_FIGHT_OUTCOMES + CM_PARTY_RECORDS)
 
-/* the fight's simulation on this machine (cmfight.c cm_Sim), which only the fight's machines run: its clock, the
-   fight's generator, the members' orders (cm_CutInfos' entries, by their bytes) and the goods' holders in it */
-static int ns_FightRow(NSROW *r) {
+/* a fight's simulation (cmfight.c cm_Sim): its clock, its generator, its members' orders (their records' entries, by
+   their bytes) and the goods' holders in it */
+static int ns_FightRow(NSROW *r, unsigned int rng) {
   int i, n;
 
-  if (cm_Sim.phase != CM_FIGHT_RUNNING && cm_Sim.phase != CM_FIGHT_OVER)
-    return 0;
   ns_Int(r, "party", cm_Sim.partyId);
   ns_Int(r, "phase", cm_Sim.phase);
   ns_Uint(r, "clock", cm_Sim.clock);
   ns_Uint(r, "ordersAt", cm_Sim.ordersAt);
-  ns_Hex(r, "rng", cut_RandomState);
+  ns_Hex(r, "rng", rng);
   ns_Int(r, "winner", cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
   ns_Int(r, "paused", cm_FightPaused);
+  ns_Int(r, "settled", cm_Sim.settled);
+  ns_Int(r, "loot", cm_Sim.loot);
   n = cm_FightRecord != 0 ? cm_FightRecord->used : 0;
   for (i = 0; i < n && i < CM_FIGHT_MEMBERS; i++)
-    ns_Hex(r, "orders", ns_Fnv32(cm_CutInfos[i].entries, sizeof(cm_CutInfos[i].entries)));
+    ns_Hex(r, "orders", ns_Fnv32(cm_FightCuts[i].entries, sizeof(cm_FightCuts[i].entries)));
   for (i = 0; i < cm_Sim.nWares; i++) {
     ns_Int(r, "ware", cm_Sim.wares[i].objId);
     ns_Int(r, "holder", cm_Sim.wares[i].holder);
@@ -881,9 +877,7 @@ static int ns_FightRow(NSROW *r) {
 static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   const D3OBJECT *o;
 
-  if (cm_Sim.phase != CM_FIGHT_RUNNING && cm_Sim.phase != CM_FIGHT_OVER)
-    return 0;
-  if (c->scene == 0 || (o = c->scene->obj) == 0)
+  if (c->id == 0xffff || c->scene == 0 || (o = c->scene->obj) == 0)
     return 0;
   ns_Int(r, "netId", c->netId);
   ns_Uint(r, "health", c->health);
@@ -898,9 +892,18 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "yaw", ns_Step(o->rotation.y));
   return 1;
 }
+/* the fight slot's row i (0 its simulation, else a fighter) */
+static int ns_FightSlotRow(NSROW *r, int k, int i) {
+  unsigned int rng;
+  int used;
 
-/* the outcome of the fight of the party record slot, where it ran: what every machine of the fight books alike, and
-   the weapons the fight's owner alone takes */
+  used = cm_FightSelectSlot(k, &rng) && (i == 0 ? ns_FightRow(r, rng) : ns_FighterRow(r, &cm_FightersTbl[i - 1]));
+  cm_FightSelectRest();
+  return used;
+}
+
+/* the outcome of the fight of the party record slot: what every machine books alike; the weapons the fight's owner
+   alone takes are the end dialog's (cm_FightEndDialog), not in it */
 static int ns_OutcomeRow(NSROW *r, int slot) {
   const int *health, *lost;
   int head[5];
@@ -911,7 +914,7 @@ static int ns_OutcomeRow(NSROW *r, int slot) {
   ns_Int(r, "winner", head[1]);
   ns_Int(r, "loot", head[2]);
   ns_Ints(r, "health", health, 2 * head[3]);
-  ns_Ints(r, "lost", lost, head[4]);
+  (void)lost;
   return 1;
 }
 
@@ -1122,7 +1125,7 @@ static int ns_FillRow(int t, int i, NSROW *r) {
   case NS_T_FIGHT:
     if (i >= NS_FIGHT_OUTCOMES)
       return ns_OutcomeRow(r, i - NS_FIGHT_OUTCOMES);
-    return i == 0 ? ns_FightRow(r) : ns_FighterRow(r, &cm_FightersTbl[i - 1]);
+    return ns_FightSlotRow(r, i / NS_FIGHT_ROWS, i % NS_FIGHT_ROWS);
   }
   return 0;
 }
@@ -1399,9 +1402,7 @@ unsigned long long netsum_Minute(void) {
       used = ns_FillRow(t, i, r);
       if (ns_Details)
         ns_WriteDetail(t, i, i, used ? r : 0);
-      if (used && t == NS_T_FIGHT && i >= NS_FIGHT_OUTCOMES)
-        ns_SumLocal(t, i, r);
-      else if (used)
+      if (used)
         ns_SumRow(t, i, r);
     }
   }

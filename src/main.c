@@ -3045,6 +3045,7 @@ void main_StartGame(void) {
   ai_InitBookmarks();
   init_ResetSceneUniverses();
   cm_InitScenes();
+  cm_RequestedSaveName[0] = 0; /* the port's: a save request still held (cm.c cm_ReleaseSave) was the last game's */
 }
 /* 0x537f40, "end of a game": the reverse of 0x537de0: plates / hints cleared, the tick callback removed, the sound banks and the weather emitters (0x76061c / 0x760618 / the sky layers 0x760620 ..) freed, the
    modules shut down (0x4b1e40, 0x4b39f0, 0x53d590 / 0x53d9b0 / 0x53d5d0, sv's 0x5223c0, 0x503e80, 0x4fe7f0 / 0x4fe830, the objects 0x1468ae0 ..), and the selection state cleared */
@@ -4697,11 +4698,10 @@ void main_GameLoop(int ctl) {
       io_PrintText(TXT_NETWORK_START);
       sv_RunFrame(0, 0x24087);
       /* the port's: the router forwards the game port while the server runs ([Network] UPnP, default on); the
-         turns in flight are the host's [Network] Lookahead, in ms; with its [Network] ExactPositions (default on)
-         every machine's netsum hashes the positions by their bits */
+         turns in flight are the host's [Network] Lookahead, in ms */
       iv = srv_Start(&ls_stPathSave.net, GetPrivateProfileIntA("Network", "UPnP", 1, ai_OptionsFileArray),
                      GetPrivateProfileIntA("Network", "Lookahead", SRV_LOOKAHEAD_DEFAULT, ai_OptionsFileArray),
-                     GetPrivateProfileIntA("Network", "ExactPositions", 1, ai_OptionsFileArray));
+                     GetPrivateProfileIntA("Network", "ExactPositions", 0, ai_OptionsFileArray));
       netsum_Trace("host: server start %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
       if (iv == 0) {
         sv_FrameMask = 0x66087;

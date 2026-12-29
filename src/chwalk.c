@@ -166,9 +166,11 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
   D3OBJECT *o;
   CHARACTER *others[16];
 
+  /* the port's: a fight's body (flag 0x8000) too, which walks on every machine where the original's fight was the
+     shown scene (cmfight.c) */
   if (ch->contactSteps < 1 && (ch->kind & 1) &&
       (!ch->slot || !ch->slot->stopped) &&
-      (d3_DefaultScene == ch->scene || ch->scene == d3_Scenes_afa5)) {
+      (d3_DefaultScene == ch->scene || ch->scene == d3_Scenes_afa5 || (ch->flags.all & 0x8000))) {
     if ((n = ch_FindNear300(ch, others))) {
       r = ch_GetNewPath(ch, n, others);
       if (r > 0) {
@@ -1005,7 +1007,7 @@ void ch_ActFade(CHACTION *a) {
     t = 0.0f;
   else if (!(t < 1.0f))
     t = 1.0f;
-  if ((ch->scene == d3_DefaultScene || ch_InTown(ch)) && a->args[0] &&
+  if ((ch->scene == d3_DefaultScene || ch_InTown(ch) || (ch->flags.all & 0x8000)) && a->args[0] &&
       !(ch->flags.all & CH_NOFADE) && t < 0.1 &&
       ch_FindNear(ch, others, 30.0f)) {
     CHACT_FSTART(a) = (float)(ch_Time - 1);

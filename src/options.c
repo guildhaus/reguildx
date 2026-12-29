@@ -915,16 +915,16 @@ void ai_LoadScreenImage(char *path) {
   vfs_fclose(h);
 }
 /* 0x5d73e0, is there a character that can be quicksaved (78 B): 0 -> no game (ai_GameState 0x6f25ac
-   == 0); otherwise walks the character records (ai_Chars + 2, stride 0x21c) for a living player (kind
-   6 / 7) that belongs to a scene party (partyId != -1); 0 if found, 1 when the walk passes
-   the last record (its kind byte at 0x7d5f82) */
+   == 0, the port's: or a fight is built, cm_FightsRunning); otherwise walks the character records (ai_Chars + 2,
+   stride 0x21c) for a living player (kind 6 / 7) that belongs to a scene party (partyId != -1); 0 if found, 1 when
+   the walk passes the last record (its kind byte at 0x7d5f82) */
 
 int ai_HasQuicksavePlayer(void) {
   AICHAR *p;
   int r;
 
   r = 1;
-  if (ai_GameState == 0)
+  if (ai_GameState == 0 || cm_FightsRunning())
     r = 0;
   else {
     p = ai_Chars;
@@ -967,10 +967,9 @@ int ai_Quicksave(void) {
     rec.slot = 1;
     strcpy(rec.name, "QUICKSAVE");
     msg = cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &rec);
-    /* the port's: the save the request starts waits for the game screen's frame, as behind the original's poll */
     return cm_AwaitSlot(msg, SV_FRAME_WAIT | SV_FRAME_NOSAVE);
   }
-  if ((flags & 0x80) != 0)
+  if ((flags & 0x80) != 0 || cm_FightsRunning())
     return CM_SLOT_NONE;
   sv_SetStatusText("Quicksave");
   sv_RunFrame(0, 0x657c7);
@@ -992,42 +991,30 @@ int ai_Quicksave(void) {
    and .SAV (flag 5) saves (ls_SaveGame) and clears the status line. Void; outside a network game it only
    clears the slots. */
 
-/* the port's: every human still in the game has acknowledged the save, where the original waited for as many acks as
-   humans. A player who left acks no more, while his character stays a human: the round's autosave waited for him,
-   and the next day end found the round loop still here. ai_NumPlayers keeps him (the homes' count). A leave during
-   the wait ends it alike on every machine: the acks and the leave run at the same message points */
-static int ai_SaveAcked(void) {
-  const AICHAR *c;
-  int i, acks = 0, humans = 0;
-
-  for (i = 0; i < AI_MAX_CHARS; i++) {
-    c = &ai_Chars[i];
-    if (c->id != 0xffff && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c))
-      humans++;
-  }
-  for (i = 0; i < CM_SAVE_ACKS; i++)
-    if (cm_SaveAcks[i][0] != -1 && ((c = gm_FindChar(cm_SaveAcks[i][0])) == 0 || !ai_HumanLeft(c)))
-      acks++;
-  return acks >= humans;
-}
-
 #define AI_NETSAVE_MAX 0x4000000 /* the port's: a network save's bytes in memory, inflated (about 9 MB) */
 
+/* the port's: this machine's hash of the last network save, which the others' acks are compared with */
+static unsigned int ai_NetSaveHash;
+
+/* the port's: written at a message point on every machine alike (cm.c cm_ReleaseSave), so the saves agree without
+   the original's waits: its sync broadcasts and its poll for every human's ack. The acks only check the hashes
+   (ai_NetSaveAcked). The .SAV is the bytes hashed: written to memory, not to Gamedata\network\<saveName>.SAV first,
+   as copies of the game in one directory (netsim) wrote and read the one file at once */
 void ai_SaveNetworkGame(char *saveName, char *name) {
   char path[MAX_PATH];
   int rec[CMSYS_ARGS];
   VFSFILE *h;
   unsigned int hash = 0;
   AICHAR *c;
-  int i, n;
+  int i, n = 0;
   unsigned char *buf;
 
-  sv_FrameMask |= 0x20000;
-  for (i = 0; i < CM_SAVE_ACKS; i++)
+  for (i = 0; i < CM_SAVE_ACKS; i++) {
     cm_SaveAcks[i][0] = -1;
+    cm_SaveAcks[i][1] = 0;
+  }
   if ((ai_GameFlags & GAME_NETWORK) == 0)
     return;
-  sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
   ai_NumPlayers = 0;
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
@@ -1038,37 +1025,38 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   ls_SaveSlot = cm_RequestedSaveSlot;
   ai_LoadScreenImage("Gamedata/cities/standard.scr");
   /* the port's: the hash is the whole save's, its shared part (ls.c ls_SharedSize), which every machine writes alike;
-     the original hashed only the header, which held each machine's own player. Written to memory, not to
-     Gamedata\network\<saveName>.SAV: copies of the game in one directory (netsim) wrote and read the one file at
-     once */
+     the original hashed only the header, which held each machine's own player */
   buf = (unsigned char *)malloc(AI_NETSAVE_MAX);
   h = buf != 0 ? vfs_MemOpen(buf, AI_NETSAVE_MAX, "wn") : 0;
   if (h != 0) {
     i = ls_SaveGameTo(h, name, 5);
     n = vfs_fclose(h);
-    if (i != 0 && n > 0 && n < AI_NETSAVE_MAX)
+    if (i == 0 || n <= 0 || n >= AI_NETSAVE_MAX)
+      n = 0;
+    else
       hash = util_Hash(buf, ls_SharedSize(buf, (unsigned int)n));
     netsum_Trace("save: %s, %d bytes, hash %08x", saveName, n, hash);
   }
-  free(buf);
+  ai_NetSaveHash = hash;
   memset(rec, 0, sizeof(rec));
   rec[CMSYS_SAVE_ACK_CHAR] = ai_Chars[ai_PlayerId].netId;
   rec[CMSYS_SAVE_ACK_HASH] = hash;
   cm_SendExSysMessage(CMSYS_SAVE_ACK, rec);
-  /* the port's: the acks come with a later turn, so the wait draws the frames of the save's own sync waits
-     (sv_BroadcastText) in place of the original's polls, and ends at the frame that ran the last ack (the original
-     polled once more) */
-  while (!ai_SaveAcked())
-    cm_AwaitStep(sv_FrameMask | SV_FRAME_SYNC);
-  for (i = 0; i < CM_SAVE_ACKS; i++)
-    if (cm_SaveAcks[i][0] != -1 && (unsigned int)cm_SaveAcks[i][1] != hash)
-      netsum_Trace("save: %d's hash %08x differs", cm_SaveAcks[i][0], (unsigned int)cm_SaveAcks[i][1]);
-  sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
   main_NetSavePath(path, saveName, "SRV");
   ls_SaveGame(path, name, 6);
   main_NetSavePath(path, saveName, "SAV");
-  ls_SaveGame(path, name, 5);
-  sv_SetStatusText("");
+  if (n > 0 && (h = vfs_Tfopen(path, "wb", vfs_Root)) != 0) {
+    vfs_fwrite(buf, (unsigned int)n, 1, h);
+    vfs_fclose(h);
+  } else
+    ls_SaveGame(path, name, 5);
+  free(buf);
+}
+
+/* the port's: a player's ack of the last network save (cm.c, CMSYS_SAVE_ACK) */
+void ai_NetSaveAcked(int netId, unsigned int hash) {
+  if (netId != ai_Chars[ai_PlayerId].netId && hash != ai_NetSaveHash)
+    netsum_Trace("save: %d's hash %08x differs", netId, hash);
 }
 
 /* the callees of the front-end stretch (their units' headers are not included here, so their

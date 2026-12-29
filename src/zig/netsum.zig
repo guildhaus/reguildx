@@ -6,8 +6,7 @@
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
 //! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
-//! errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=" (the total without the fight,
-//! Table.inTotal).
+//! errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=".
 //! A detail line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element
 //! as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry
 //! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand, sevt: the
@@ -158,8 +157,8 @@ pub const Table = enum(u8) {
     sevt,
     /// the markets: the town markets (gm_Markets) and their goods records with the prices
     mkt,
-    /// the fight's simulation of this machine's fight scene (cmfight.c cm_Sim) and its fighters' copies: only the
-    /// fight's machines have it, so it is not in the total (inTotal); netsum_diff compares it where both logs have it
+    /// the fights (cmfight.c): each one's simulation and its fighters' copies, which every machine runs, and the
+    /// outcomes by party record
     fight,
 
     /// the table's tag in the detail file
@@ -189,11 +188,6 @@ pub const Table = enum(u8) {
             .mkt => "item",
             else => null,
         };
-    }
-
-    /// whether every machine has the table alike, its part in the total
-    pub fn inTotal(t: Table) bool {
-        return t != .fight;
     }
 };
 
@@ -253,9 +247,7 @@ pub const Sums = struct {
     /// the hash of the parts every machine must agree on
     pub fn total(s: *const Sums) u64 {
         var h: u64 = fnv64_basis;
-        for (s.part, 0..) |p, k| {
-            if (@as(Table, @fromBackingInt(@intCast(k))).inTotal()) h = mix64(h, p);
-        }
+        for (s.part) |p| h = mix64(h, p);
         return h;
     }
 };
@@ -684,14 +676,13 @@ test "a summary line reads back as its sums" {
     try testing.expectEqual(fnv64_basis, s.part[@backingInt(Table.off)]);
 }
 
-test "the fight is not in the total, its count in the line" {
+test "the fight is in the total, its count in the line" {
     var r: Row = .{};
     r.int("clock", 5);
     var a: Sums = .{};
     const b: Sums = .{};
     a.add(.fight, 0, &r);
-    try testing.expectEqual(b.total(), a.total());
-    try testing.expect(a.part[@backingInt(Table.fight)] != b.part[@backingInt(Table.fight)]);
+    try testing.expect(b.total() != a.total());
     var buf: [512]u8 = undefined;
     var w: Writer = .fixed(&buf);
     try writeSummary(&w, "year 0 08:00", &a, 0, 0);

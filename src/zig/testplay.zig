@@ -192,7 +192,7 @@
 //!                                  FIGHT's), the attack led by the first: the player hosts it without being in it, as
 //!                                  a machine hosts the game's own attacks of a computer; its ready check makes the
 //!                                  first human member its host (cmscene.c cm_CheckMaster), without one a computer
-//!                                  member, whose fight no machine runs
+//!                                  member; every machine runs it, a fight of computers decided at once
 //!   DUEL <k>                       half an hour later a duel against the k-th other living player character (as
 //!                                  FIGHT's), the party an insult's challenge taken up posts (he_person.c
 //!                                  he_RunInsult), the player its host and its first duellist; it runs shared
