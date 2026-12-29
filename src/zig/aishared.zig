@@ -5,10 +5,11 @@
 //!   that left the game is replaced by the first that is still in it, which every game names alike.
 //! - What a send does inside a shared region (cm.c cm_QueueSend): the message classes of the plan's map. A message
 //!   whose handler changes plain state, answers or presents is applied in place on every machine, a party record's
-//!   changes too (its records are alike on every machine); one that makes or changes an event or a fight, or a
-//!   cutscene's own (class c), exists on one machine's word, so in a region it is refused (it must go from the home
-//!   machine, cm_HomeBegin), unless it makes or changes an event of a shared kind (`shared_kinds`), which every
-//!   machine runs alike; the session's own messages have no place in the AI, but for a party's postponement.
+//!   changes and a graveyard's orders too (their records are alike on every machine); one that makes or changes an
+//!   event or a fight, or a cutscene's own (class c), exists on one machine's word, so in a region it is refused (it
+//!   must go from the home machine, cm_HomeBegin), unless it makes or changes an event of a shared kind
+//!   (`shared_kinds`), which every machine runs alike; the session's own messages have no place in the AI, but for a
+//!   party's postponement.
 
 const std = @import("std");
 const frame = @import("server/frame.zig");
@@ -244,9 +245,6 @@ pub fn sendClass(t: frame.Type) SendClass {
         .damage,
         .fight_command,
         .message_record,
-        .grave_order,
-        .grave_move,
-        .raise_dead,
         .shots,
         => .event,
         .none,
@@ -331,6 +329,10 @@ pub fn sendClass(t: frame.Type) SendClass {
         .spy_report,
         .create_alchemist,
         .alchemist_order,
+        // a graveyard's records (grave.c): its entries and graves, a raised dead made as a hire's character
+        .grave_order,
+        .grave_move,
+        .raise_dead,
         // a party record's changes (cmscene.c): its id comes from every machine's counter, its seed from simrng
         .new_party,
         .add_party_member,
@@ -441,7 +443,9 @@ test "the shared kinds' table holds each listed kind and no other" {
 test "every type with a handler has a class, the events and the session's apart from the in-place ones" {
     try testing.expectEqual(SendClass.event, sendClass(.long_message));
     try testing.expectEqual(SendClass.event, sendClass(.set_he));
-    try testing.expectEqual(SendClass.event, sendClass(.grave_order));
+    try testing.expectEqual(SendClass.event, sendClass(.shots));
+    for ([_]frame.Type{ .grave_order, .grave_move, .raise_dead }) |t|
+        try testing.expectEqual(SendClass.in_place, sendClass(t));
     try testing.expectEqual(SendClass.event, sendClass(.fight_command));
     try testing.expectEqual(SendClass.in_place, sendClass(.money_delta));
     try testing.expectEqual(SendClass.in_place, sendClass(.field_deltas));

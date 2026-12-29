@@ -65,6 +65,7 @@ int gm_IsUnderAge(unsigned short id); /* 0x4fd7e0 */
 #include "err.h"
 #include "f3init.h"
 #include "he.h"
+#include "aishared.h" /* the port's: ai_InShared */
 #include "main.h"
 #include "mem.h"
 #include "sv.h"
@@ -2685,8 +2686,12 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
   cm_BeginGroup("buy_building");
   if (bl->masterId != 0xffff) {
     txt_Format(buf, TXT_MN_GEBAEUDE_EVENT_VERKAUFT, bl, ch->id, price);
-    he_MessageBoxQuickjump(ai_Chars[bl->masterId].netId, -1, buf, 0, 0x5ff,
-                           bl->id, -1, 0, "_NACHRICHTEN_HS_30");
+    /* the port's: a computer's purchase runs in the character pass's region on every machine (amr_b.c), where
+       the news is a notice (seam A); a player's is his window's */
+    if (ai_InShared())
+      he_NoticeQuickjump(ai_Chars[bl->masterId].netId, -1, buf, 0, 0x5ff, bl->id, -1, 0, "_NACHRICHTEN_HS_30");
+    else
+      he_MessageBoxQuickjump(ai_Chars[bl->masterId].netId, -1, buf, 0, 0x5ff, bl->id, -1, 0, "_NACHRICHTEN_HS_30");
     cm_SendMoveGoodsUnchecked(ai_Chars[bl->masterId].netId, buyer, ai_TownSlot,
                               price);
     cm_SendOwnership(bl->id, ch->netId, ch->netId);
@@ -4691,6 +4696,15 @@ int cm_SendMoveObject(int a, int b, int c);        /* 0x4c5010 */
 #define ORD_F1C8_ANEW                                                          \
   0x800000 /* flags1c8 bit 23, set for a character that starts anew (gm_ForfeitEstate) */
 
+/* the port's: a death's inheritance runs in a shared region on every machine (he_c.c he_RunKillPlayer, lcamt.c
+   ai_ExpelWorkerWindow's computer branch), where its news are notices (seam A); a player's expulsion is his window's */
+static void gm_EstateNews(int pid, char *text, int tflags, int news, char *text2) {
+  if (ai_InShared())
+    he_Notice(pid, -1, text, tflags, news, text2);
+  else
+    he_ShowNews(pid, -1, text, tflags, news, text2);
+}
+
 /* 0x506890, the inheritance of the character dead by the heir heir (he.c's succession: the successor, or the player's
    character when there is none): dead is buried in the grave entry it holds (gv_OrderBury) and a heir that is not the
    player takes the entry over when it is dead's own (gv_OrderSetGraveHolder); every building of dead (gm_BuildQuery
@@ -4731,6 +4745,9 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
       taken = 1;
     }
     if (heir == ai_TownChar && k != 2 && (s->flags5a & 1) == 0) {
+      /* the port's: cleared, where the original sent the stack's leftovers; every machine makes the sale's record
+         from its own message */
+      memset(&m, 0, sizeof(m));
       m.type = HE_GEB_VERKAUFEN;
       m.to = ai_TownChar->netId;
       m.fromId = -1;
@@ -4775,7 +4792,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
         c = &ai_Chars[i];
         if (AICHAR_IS_HUMAN(c->kind) && c->netId != dead->netId) {
           txt_Format(t1, TXT_NEV_DYNASTIE_TOD, dead->id);
-          he_ShowNews(c->netId, -1, t1, 0, 0x5fe, "_NACHRICHTEN_HS_70");
+          gm_EstateNews(c->netId, t1, 0, 0x5fe, "_NACHRICHTEN_HS_70");
         }
       }
       return;
@@ -4785,7 +4802,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
         if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
             ai_Chars[i].relatives[j] == dead->netId) {
           txt_Format(t1, TXT_NEV_DYNASTIE_MITGLIED_TOD, dead->id);
-          he_ShowNews(ai_Chars[i].netId, -1, t1, 0, 0x5f4,
+          gm_EstateNews(ai_Chars[i].netId, t1, 0, 0x5f4,
                       "_NACHRICHTEN_HS_63");
           i = 0x300;
         }
@@ -4812,7 +4829,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
   }
   txt_Format(t1, TXT_NEV_ERBE + 2, gm_CharSumAmounts(dead));
   strcat(t2, t1);
-  he_ShowNews(heir->netId, -1, t2, 1, 0x5ff, "_NACHRICHTEN_HS_63");
+  gm_EstateNews(heir->netId, t2, 1, 0x5ff, "_NACHRICHTEN_HS_63");
 }
 /* 0x506e70, the character c forfeits its estate after a lost fight (cm.c 0x4e1250 / 0x4e1700; the name is a reasoned
    guess): of the buildings c is master of (gm_BuildQuery (1, 3, id)) it keeps its home (bld2) and the most valuable one

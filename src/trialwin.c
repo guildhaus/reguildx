@@ -107,6 +107,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "am.h"
 #include "amt.h"
 #include "gv.h"
+#include "aishared.h" /* the port's: ai_HomePlayer */
 #include "hst.h"
 #include "hmt.h"
 #include "mission.h"
@@ -366,7 +367,10 @@ extern AIAMOUNTTAB ai_AmountTabs[8];
    (ai_PickPartnerRandomWalk, the ids already seated left out): 0x40 when one is missing, else 0x10. The message is
    cleared and carries the clock and the offer kind 0, as every trial's: fixes the original's bug, which sent it
    (0x5cdb73) with the stack's leftovers in its time and its offer kind (AIJOB.offerAt.kind), which the alloc's check
-   of the pending trials compares (he_person.c he_AllocTrial) */
+   of the pending trials compares (he_person.c he_AllocTrial). The port's: a computer's accusation runs on every
+   machine (aip.c ai_CheckVisitAction and ai_CheckLeisureAction in the character pass's region), the draws of the
+   judge and the assessors with it, and the trial applies in place; its sender is me's home's human (aishared.h
+   ai_HomePlayer), the player the original's deciding machine read */
 
 int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
   unsigned short seated[4];
@@ -389,7 +393,7 @@ int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
   msg.type = HE_PROZESS;
   msg.flags = 2;
   msg.to = me->netId;
-  msg.fromId = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = ai_HomePlayer(me)->netId;
   msg.arg[0] = me->netId;
   msg.arg[1] = target->netId;
   seated[0] = target->id;
@@ -519,16 +523,6 @@ int ai_AccuseWindow(AICHAR *me, AICHAR *culprit) {
   d2_CloseView(win);
   return 0;
 }
-/* the port's: a computer's trial (the AI's asks below) is an event, so it goes from the computer's home machine; the
-   accusation runs on every machine (aip.c ai_CheckVisitAction in the character pass's region), the
-   faith's accusation too (aip.c ai_CheckLeisureAction), the draws of the judge and the assessors with them */
-static int ai_OpenTrialFromHome(AICHAR *me, AICHAR *target, int n, int byFaith) {
-  int home = cm_HomeBegin(me);
-  int r = ai_OpenTrial(me, target, n, byFaith);
-
-  cm_HomeEnd(home);
-  return r;
-}
 /* 0x5cde90, the accusation order's ask (ord_AccusationOrder, kind 3): me accuses a character it holds evidence of.
    The AI (not kind 6 / 7) names him in m->target: the trial opens (ai_OpenTrial) unless me or he holds the office
    0xd, he is unknown or me holds none of his crimes (0x60). A player gets the evidence book "privillegien\
@@ -562,7 +556,7 @@ int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
         m->target, ids, me->id); /* the original keeps the count in open[0] */
     if (open[0] == 0)
       return 0x60;
-    return ai_OpenTrialFromHome(me, ch, open[0], 0);
+    return ai_OpenTrial(me, ch, open[0], 0);
   }
   win = d2_OpenForm(0, 0, "privillegien\\Beweise_Sichten");
   d2_CentreViewWindows(win);
@@ -652,7 +646,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
         m->target, ids, me->id); /* the original keeps the count in open[0] */
     if (open[0] == 0)
       return 0x60;
-    return ai_OpenTrialFromHome(me, ch, open[0], 1);
+    return ai_OpenTrial(me, ch, open[0], 1);
   }
   win = d2_OpenForm(0, 0, "privillegien\\Beweise_Sichten");
   d2_CentreViewWindows(win);
@@ -1007,7 +1001,7 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
    "privillegien\verhoer" (the text 0x1e17 with the holder's id and the price 4): the first button, when me can
    pay 4 (sv_CheckMoney), sends the message and waits for its slot (0x91); the second or a right click closes it
    (2). The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
-   ai_ExecuteUseOffice), so its message, an event, goes from me's home machine */
+   ai_ExecuteUseOffice), its message, an event, applied in place */
 
 int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   AICHAR *ch;
@@ -1018,7 +1012,6 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   int no;
   int slot;
   int ret;
-  int home;
 
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
@@ -1030,9 +1023,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (ch->officeKind == 0)
       return 0x60;
-    home = cm_HomeBegin(me);
     ai_SendInterrogationRefusal(me, ch, 1);
-    cm_HomeEnd(home);
     return 0x10;
   }
   ret = 2;
@@ -1088,7 +1079,6 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   int no;
   int slot;
   int ret;
-  int home;
 
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
@@ -1100,9 +1090,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (ch->officeKind == 0)
       return 0x60;
-    home = cm_HomeBegin(me);
     ai_SendInterrogationRefusal(me, ch, 2);
-    cm_HomeEnd(home);
     return 0x10;
   }
   ret = 2;

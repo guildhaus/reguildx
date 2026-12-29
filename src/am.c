@@ -152,11 +152,11 @@ ok:
 }
 /* 0x48e370, execute of action 0x40 "Build Domizil": on a building (kind 4) pays 0.3 of the value of the building
    kind s1->ref for the upgrade with message 0x1e, else builds (ai_ExecBuildBuilding). The port's: every
-   machine runs it in the character pass's region; the upgrade's group and the construction go from p's home machine */
+   machine runs it in the character pass's region; the upgrade's group and the construction apply in place */
 
 int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AIMSG msg;
-  int v, home;
+  int v;
 
   if (s2->kind == 4) {
     memset(&msg, 0, sizeof(msg));
@@ -166,16 +166,14 @@ int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     msg.flags = 1;
     msg.time = ai_Time_rec;
     msg.car = s2->ref;
-    home = cm_HomeBegin(p);
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
-    cm_HomeEnd(home);
     return 0x40;
   }
-  return ai_ExecBuildBuildingFromHome(p, s1, s2) ? 0x40 : 0;
+  return ai_ExecBuildBuilding(p, s1, s2) ? 0x40 : 0;
 }
 /* 0x48e470, the decide of the AI method "UseSecretRoom" (0x41): a character of kind 3 takes no part; a
    master (its class 0x1e building found by p->id) without the cabinet object 0x266 wants one built
@@ -368,8 +366,7 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
 }
 /* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The port's:
    every machine runs it in the character pass's region (the building's walk from its stream), the
-   payments applied in place; the secret room's event (flag 2) goes from p's home machine, no group with them in the
-   original */
+   payments and the secret room's event (flag 2) applied in place, no group with them in the original */
 
 int ai_ExecSecretRoom(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   switch (s1->arg2) {
@@ -424,7 +421,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
     msg.car = v;
   }
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   return 1;
 }
 /* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the amount of s1 in money, message 0x99 to the character of s1 */
@@ -466,7 +463,7 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
     msg.car = v;
   }
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   return 1;
 }
 /* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the goods amount of s2 and the money of s1, message 0x99 to the character of s1 */
@@ -509,7 +506,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
     msg.car = v;
   }
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   return 1;
 }
 /* 0x48ef10, execute of "UseSecretRoom" (0x41), way 3: pays the goods amount of s2, message 0x99 to no character (ch -1), building by ai_PickActionBuilding */
@@ -541,7 +538,7 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   m.s.hi = 0;
   ai_PickActionBuilding(p, 0, m.q, 0, 100.0f, &v);
   msg.car = v;
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   return 1;
 }
 /* 0x48f010, decide kind 0x42: a master without a second level object wants one, or a building to pair
@@ -696,11 +693,11 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   return 0x43;
 }
 /* 0x48f500, execute of action 0x43. The port's: every machine runs it in the character pass's region;
-   the upgrade's group and the construction go from p's home machine */
+   the upgrade's group and the construction apply in place */
 
 int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
-  int v, home;
+  int v;
 
   if (s2->kind == 4) {
     memset(&msg, 0, sizeof(msg));
@@ -710,16 +707,14 @@ int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {
     msg.flags = 1;
     msg.time = ai_Time_rec;
     msg.arg[0] = s2->ref;
-    home = cm_HomeBegin(p);
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
-    cm_HomeEnd(home);
     return 0x43;
   }
-  return ai_ExecBuildBuildingFromHome(p, s1, s2) ? 0x43 : 0;
+  return ai_ExecBuildBuilding(p, s1, s2) ? 0x43 : 0;
 }
 /* 0x48f600, decide of action 0x48 "UseAlchemistryItems": of the 15 alchemy items 0x2b8..0x2c6 the character holds, uses a random usable one (on a partner chain for the first six, on a building for the seventh), or wants a random missing one bought (year 20+, rank above 4, one year in eight) */
 

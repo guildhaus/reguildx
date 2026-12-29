@@ -356,15 +356,12 @@ extern AIAMOUNTTAB ai_AmountTabs[8];
 
 /* the port's (docs/simulation.md, the AI): a computer's use of a good (amr_b.c's and am.c's executes) runs in the
    character pass's shared region on every machine, so its news are notices where the told player plays (he.h
-   he_Notice) and its events go from the user's home machine (cm.h cm_SendFromHome); a player's use is his window's
-   (lcdom.c ai_UseGoodWindow), on his own machine, as the original's */
+   he_Notice) and its events apply in place, their messages cleared where the original sent the stack's leftovers,
+   as every machine makes the record from its own; a player's use is his window's (lcdom.c ai_UseGoodWindow), on his
+   own machine, as the original's */
 typedef int (*UGNEWS)(int pid, int from, char *text, int tflags, int news, char *text2);
 
 static UGNEWS ug_News(const AICHAR *user) { return user->kind == AICHAR_PLAYER ? he_ShowNews : he_Notice; }
-
-static int ug_SendEvent(const AICHAR *user, AIMSG *msg) {
-  return user->kind == AICHAR_PLAYER ? cm_SendLongMessage(msg) : cm_SendFromHome(user, msg);
-}
 
 /* 0x5cf820, the use-object panel (form "panel\useobj" 0x62d010): opens the form, page 1, prints
    text through the "%s" 0x5f8318, and pumps frames until the right mouse button (dm_L.rup) or a pop request
@@ -395,7 +392,7 @@ void ai_UseObjPanel(char *text) {
    (kind 6) whose callback did not report the use sees the panel, with the text 0xfe8 (rank + 1) on effect.
    Returns the callback's result (1 without one). The port's: a computer's use runs on every machine in
    the character pass's region, its fields, sale and crimes applied in place, its callbacks' news and events by
-   ug_News / ug_SendEvent */
+   ug_News */
 
 int ai_UseGood(AICHAR *ch, G8USE *use) {
   char text[0x800];
@@ -530,6 +527,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
       AIMSG msg;
 
       id = &bld->id;
+      memset(&msg, 0, sizeof(msg));
       msg.to = ch->netId;
       msg.type = HE_EFFEKT;
       msg.fromId = -1;
@@ -558,6 +556,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
       AIMSG msg;
 
       id = &bld->id;
+      memset(&msg, 0, sizeof(msg));
       msg.to = ch->netId;
       msg.type = HE_EFFEKT;
       msg.fromId = -1;
@@ -565,7 +564,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
       msg.flags = 10;
       msg.effect.target = *id;
       msg.effect.good = 0x177;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       cm_BeginFieldBlock(use->obj, use->obj->objId);
       cm_AddFieldDelta(
           4, 1,
@@ -620,6 +619,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
         AIMSG msg;
 
         D3_ZERO(&msg, sizeof(msg));
+        memset(&msg, 0, sizeof(msg));
         msg.to = ch->netId;
         msg.type = HE_EFFEKT;
         msg.fromId = -1;
@@ -636,6 +636,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
            D3_ZERO after each send has cleared, so its other fields are 0 */
         AIMSG msg;
 
+        memset(&msg, 0, sizeof(msg));
         msg.to = ch->netId;
         msg.type = HE_HEIMSCHICKEN;
         msg.fromId = -1;
@@ -668,6 +669,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
       AIMSG msg;
 
       D3_ZERO(&msg, sizeof(msg));
+      memset(&msg, 0, sizeof(msg));
       msg.to = ch->netId;
       msg.type = HE_EFFEKT;
       msg.fromId = -1;
@@ -676,7 +678,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
       id = &bld->id;
       msg.effect.target = *id;
       msg.effect.good = 0x178;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       D3_ZERO(&msg, sizeof(msg));
     }
     {
@@ -684,13 +686,14 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
          D3_ZERO after each send has cleared, so its other fields are 0 */
       AIMSG msg;
 
+      memset(&msg, 0, sizeof(msg));
       msg.to = ch->netId;
       msg.type = HE_HEIMSCHICKEN;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 1;
       msg.effect.target = *id;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
     }
     cm_BeginFieldBlock(use->obj, use->obj->objId);
     cm_AddFieldDelta(
@@ -734,6 +737,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
     target = ai_AmountMenu(&cfg, text, 0, 0);
     if (target != 0) {
       AIMSG msg;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
@@ -754,6 +758,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
     target = gm_FindChar(use->target);
     if (target != 0) {
       AIMSG msg;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
@@ -763,7 +768,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
       msg.skillBonus.skill2 = 2;
       msg.skillBonus.bonus2 = -1.0f / 6.0f;
       msg.skillBonus.hours = 24;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_STARKBIER_ERFOLG);
         he_Notice(target->netId, -1, news, 0, 0x5fb, 0);
@@ -802,6 +807,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
     target = ai_AmountMenu(&cfg, text, 0, 0);
     if (target != 0) {
       AIMSG msg;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
@@ -824,6 +830,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
       /* the port's: fixes the original's missing skill message (0x5d066b sends only the news), so a computer's
          Schädelbrand had no effect while a player target was told it worked */
       AIMSG msg;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
@@ -833,7 +840,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
       msg.skillBonus.skill2 = 4;
       msg.skillBonus.bonus2 = -1.0f / 3.0f;
       msg.skillBonus.hours = 24;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_SCHAEDELBRAND_ERFOLG);
         he_Notice(target->netId, -1, news, 0, 0x5fb, 0);
@@ -1415,12 +1422,11 @@ done:
    walks the running tribute events 0x35 (0x53e400 (1, 0, 0x35) / 0x53e300) and, for each whose collector
    ev->tributeChr is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
    and sends the event with its end time ai_Time_rec (he_SendDueNow, -1; the original set the end in the record
-   first, 0x4c4c60). Returns 1. The port's: a computer's claim tells by notices and posts the event
-   from its home machine (ug_News) */
+   first, 0x4c4c60). Returns 1. The port's: a computer's claim tells by notices (ug_News) and posts the event in
+   place */
 
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
   AIJOB *ev;
-  int home;
 
   ev = he_FindEvent(1, 0, HE_PAMPHLET);
   while (ev != 0) {
@@ -1430,9 +1436,7 @@ int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
         he_SendDueNow(-1, ev);
       } else {
         ai_NoticeTributeClaim(ch, &ai_Chars[ev->chr]);
-        home = cm_HomeBegin(ch);
         he_SendDueNow(-1, ev);
-        cm_HomeEnd(home);
       }
     }
     ev = he_NextEvent();
@@ -1893,6 +1897,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
     target = ai_AmountMenu(&cfg, text, 0, 0);
     if (target != 0) {
       AIMSG msg;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
@@ -1916,6 +1921,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
     target = gm_FindChar(use->target);
     if (target != 0) {
       AIMSG msg;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
@@ -1924,7 +1930,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
       msg.skillBonus.bonus1 = -0.35f;
       msg.skillBonus.skill2 = 5;
       msg.skillBonus.hours = 48;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_DUNKLER_VERFALL);
         he_Notice(target->netId, -1, news, 0, 0x5fb, 0);
@@ -2122,12 +2128,13 @@ int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
 int ai_UseEventGood(AICHAR *ch, G8USE *use) {
   AIMSG msg;
 
+  memset(&msg, 0, sizeof(msg));
   msg.to = ch->netId;
   msg.type = HE_EREIGNIS_WARE;
   msg.fromId = -1;
   msg.time = ai_Time_rec;
   msg.flags = 1;
-  ug_SendEvent(ch, &msg);
+  cm_SendLongMessage(&msg);
   return 1;
 }
 /* 0x5d2f90, the use callback of the Domizil good 0x298 (the twin of the heating good 0x2b2, the +0x14
@@ -2194,12 +2201,13 @@ int ai_UseGoodPettyLoss(AICHAR *ch, G8USE *use) {
   {
     AIMSG msg;
 
+    memset(&msg, 0, sizeof(msg));
     msg.type = HE_KLEINER_VERLUST;
     msg.to = target->netId;
     msg.fromId = -1;
     msg.time = ai_Time_rec;
     msg.flags = 1;
-    ug_SendEvent(ch, &msg);
+    cm_SendLongMessage(&msg);
   }
   if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->id, &index);
@@ -2229,6 +2237,7 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
     } skill;
   } m;
 
+  memset(&m, 0, sizeof(m));
   m.msg.type = HE_TALENT_BONUS;
   m.msg.to = ch->netId;
   m.msg.fromId = -1;
@@ -2238,7 +2247,8 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
   m.skill.skill2 = 4;
   m.skill.bonus2 = 1.0f / 6.0f;
   m.skill.hours = 0x18;
-  ug_SendEvent(ch, &m.msg);
+  cm_SendLongMessage(&m.msg);
+  memset(&m, 0, sizeof(m));
   m.msg.type = HE_TALENT_BONUS;
   m.msg.to = ch->netId;
   m.msg.fromId = -1;
@@ -2248,7 +2258,7 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
   m.skill.skill2 = 2;
   m.skill.bonus2 = -1.0f / 6.0f;
   m.skill.hours = 0x18;
-  ug_SendEvent(ch, &m.msg);
+  cm_SendLongMessage(&m.msg);
   return 1;
 }
 #define LC_F1CC_DISTRUST                                                       \

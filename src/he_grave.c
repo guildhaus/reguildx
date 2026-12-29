@@ -1180,9 +1180,8 @@ void he_AllocGraveCare(AIJOB *e) {
    0xff. An ended job hands the whole care to the grave (gv_OrderAdjustEntry) and tells a player master who is
    not at work of it (the text 0x4126 / 0x411e, the voice "_NACHRICHTEN_FRIEDHOF_02"); the worker leaves the
    group and the event is freed.
-   The port's: a shared kind (he_errand.h), run in the events' region on every machine: the care handed to the
-   grave in place (gv_AdjustEntryHere, as a grave order has no place in a region), its other sends in place, its
-   news a notice */
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its sends, the grave's
+   care too, in place, its news a notice */
 void he_RunGraveCare(AIJOB *e) {
   AIJOB *g = e;
   char text[0x400];
@@ -1238,7 +1237,7 @@ void he_RunGraveCare(AIJOB *e) {
     return;
   n = (int)g->graveCareCare;
   if (entry != 0 && n > 0) {
-    gv_AdjustEntryHere(bld, g->graveCareSize, g->graveCareEntry, n);
+    gv_OrderAdjustEntry(bld, g->graveCareSize, g->graveCareEntry, n);
     if (w != 0) {
       master = gm_FindCharacterByMaster(bld);
       txt_Format(text, TXT_MN_GRABPFLEGE_EVENT_ENDE,
@@ -1737,7 +1736,7 @@ void he_ExamCancelled(struct AIJOB *ev);    /* 0x5729c0 */
    the building (+0xac) is a graveyard (ai_BTypesPtr kind 0x1d), it extends the lease of the character (+0xc) on it
    (gv_OrderExtendGrave: size +0xb0, entry +0xb4, years +0xbc, price +0xb8); when that character is not the building's
    owner and its kind is 6 / 7, the owner is told (ai_ShowGraveOrderExtended with the size's sale share of the price).
-   The port's: the extension in place (grave.c gv_ExtendGraveHere), as he_RunGraveLease runs in the events' region */
+   The port's: the extension applies in place, as he_RunGraveLease runs in the events' region */
 void he_AnswerGraveLease(AIJOB *e) {
   AIJOB *l = e;
   AIBLD *bld;
@@ -1750,7 +1749,7 @@ void he_AnswerGraveLease(AIJOB *e) {
   per = gm_FindChar(e->netId);
   if (per == 0)
     return;
-  gv_ExtendGraveHere(per, bld, l->graveSize, l->graveEntry, l->graveLeaseYears, l->graveLeasePrice);
+  gv_OrderExtendGrave(per, bld, l->graveSize, l->graveEntry, l->graveLeaseYears, l->graveLeasePrice);
   if (per == &ai_Chars[bld->owner])
     return;
   if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
@@ -1763,8 +1762,7 @@ void he_AnswerGraveLease(AIJOB *e) {
    answer's building (0x501190 (1, 1, bldId)) is of the kind 0x1d (a graveyard), the grave order is freed
    (0x4f0900 (0, building, graveSize, graveEntry)) and the owner of the building is told of the character
    (0x5a9880 (the owner record, the character, the building, graveSize)).
-   The port's: the grave freed in place (grave.c gv_SetGraveHolderHere), as he_RunGraveLease runs in the events'
-   region */
+   The port's: the grave freed in place, as he_RunGraveLease runs in the events' region */
 
 void he_ExamCancelled(AIJOB *e) {
   AIBLD *bld = gm_BuildQuery(1, 1, e->bldId);
@@ -1772,7 +1770,7 @@ void he_ExamCancelled(AIJOB *e) {
 
   if (bld == 0 || ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return;
-  gv_SetGraveHolderHere(0, bld, e->graveSize, e->graveEntry);
+  gv_OrderSetGraveHolder(0, bld, e->graveSize, e->graveEntry);
   per = gm_FindChar(e->netId);
   if (per != 0)
     ai_ShowGraveOrderCancelled(&ai_Chars[bld->owner], per, (int)bld,

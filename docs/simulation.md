@@ -108,17 +108,20 @@ index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` ask
   the query cursors kept and the region suspended.
 - Each send's slot takes its final state. A handler that gives its slot a value keeps it (`cm_KeepValue`: a hired or
   created character, a bought object); without `cm_KeepValue` it gives none in place.
-- A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole.
+- A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole. A group its
+  handlers send (an event's alloc runs a region of its own) is held behind it.
 - Event searches walk the records by id (`he_FindOrdered`) and skip a network game's records of the kinds that are
   not shared (the news boxes, each machine's display).
-- A send's class comes from aishared.zig `sendClass`. A shared kind's event messages and a party record's changes
-  are plain state. An event's, a fight's or a cutscene's own message that is not sent from home, a session message,
-  a group left open and a wait for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on
-  that line.
+- A send's class comes from aishared.zig `sendClass`. A shared kind's event messages, a party record's changes and
+  a graveyard's orders (its entries' leases, holders and care, a burial, a raised dead) are plain state. An event's,
+  a fight's or a cutscene's own message that is not sent from home, a session message, a group left open and a wait
+  for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on that line.
 
-**Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, and by `cm_SendFromHome(c, msg)`, sends go from c's home
-only; on the other machines their slots are done at once. The code around a home send runs on every machine. A group
-that holds an event goes whole from home, so the payment and the event stay all-or-nothing.
+**Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, sends go from c's home only; on the other machines their
+slots are done at once. The code around a home send runs on every machine. Only a fight's or a cutscene's own
+messages go so: a computer's cannon balls (gv.c `gv_FireShots`), whose landing reads the town's scene objects and
+whose damage the machine that sent them decides. Everything else a region sends, the events with their payments in
+one group, applies in place; its news are notices.
 
 The AI's sends by part and type, those applied in place, the actions and the events' handler runs by kind are traced
 hourly and at the day end ("ai: sends ...", "ai: actions ...", "ai: events: ...") and printed by netsim.
@@ -128,14 +131,13 @@ hourly and at the day end ("ai: sends ...", "ai: actions ...", "ai: events: ..."
 Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters,
 `he_RunEvents`, the parties' decisions, the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`.
 
-- **The character pass** (ai.c `ai_MasterUpdate`) runs in the characters' region on every machine. Events, deaths,
-  grave orders and shots it creates go from home.
+- **The character pass** (ai.c `ai_MasterUpdate`) runs in the characters' region on every machine. The events,
+  deaths and grave orders it creates apply in place; its cannon balls go from home.
 - **The masters** of an owned business, a computer's or a human's (`ai_BuildingMastersShared`), run in the masters'
-  region at the minute's start. What they make that is not shared (job orders' events, hires, buys, repairs) goes
-  from home; their room moves, the workers' leaves and lazing and the money moves apply in place. Where the original
-  read the local player they read the home's human, and a human owner's production setting where it tested the
-  owner's kind. Each master starts from empty work tables. A master frees a job's workers only among the characters
-  whose job is alike everywhere (`ai_JobShared`).
+  region at the minute's start. What they make (job orders' events, hires, buys, repairs, room moves, the workers'
+  leaves and lazing, the money moves) applies in place. Where the original read the local player they read the home's
+  human, and a human owner's production setting where it tested the owner's kind. Each master starts from empty work
+  tables. A master frees a job's workers only among the characters whose job is alike everywhere (`ai_JobShared`).
 - The player's budget and order flags for a master change by player commands (`master_budget`, `work_order`).
 - **The production settings** (lcmap.c `ai_Settings`) are shared: every machine makes a human's building's record
   when the building is made or handed to him, its seed from the masters' stream. The master letter edits its own copy
@@ -191,9 +193,9 @@ The turn comes before `main_EndRound` and the next day's clock.
 message and every change goes by message: joins, leaves, the master change, postponements, the ready, the cancel and
 the end (`CMSYS_PARTY_END`, sent by the host's machine while the host plays, else the master's). No machine drops or
 changes a party on its own. In a shared region these messages but the end apply in place: a new party takes its id
-from every machine's counter and its seed from simrng. A send applied in place never goes on the wire, and one from
-home only goes on the wire, so no change applies twice. A cutscene runs on a copy of the record, so a machine that
-still owes a run when the end arrives runs it from a kept copy.
+from every machine's counter and its seed from simrng. A send applied in place never goes on the wire, so no change
+applies twice. A cutscene runs on a copy of the record, so a machine that still owes a run when the end arrives runs
+it from a kept copy.
 
 A party's decisions before its time run in the minute step on every machine (`cm_DecideParties`), in the events'
 region, by ascending id:

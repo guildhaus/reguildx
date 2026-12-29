@@ -4,8 +4,8 @@
    The home machine. A character's home is the player index the original's gates give it (its master's gate
    0x47dd90, the job's 0x47e8b0, the worker's 0x47e840): its netId share of the players; for a worker or a job in an
    owned building its owner's; a human's his own index. One that left the game falls to the first index still in it
-   (ai_LiveSlot). What still is one machine's after a part runs on every machine (an event's message of a kind that
-   is not shared, he.h he_KindShared) goes from the home machine only (cm_HomeBegin).
+   (ai_LiveSlot). What still is one machine's after a part runs on every machine (a fight's or a cutscene's own
+   message: gv.c's cannon balls) goes from the home machine only (cm_HomeBegin).
 
    The shared region. Between ai_SharedBegin(part) and ai_SharedEnd a part of the AI runs on every machine alike: its
    draws come from the part's stream (simrng.h, rng.h rng_StreamBegin), and a send (cm.c cm_QueueSend) is applied in

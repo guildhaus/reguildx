@@ -1321,7 +1321,7 @@ unsigned int ai_MarriageTest(int param_1, int param_2);
    b's reserved grave entry is ordered, and the wedding party (G28REC kind 6, flags 0xb2, two hours on, between 7 and
    22 o'clock) is sent with the event posted with key 4; else a player a hears the family text again.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
-   and posts in place (the grave entry's order as gv_SetGraveHolderHere), its news notices. Where the original's active
+   and posts in place (the grave entry's order too), its news notices. Where the original's active
    copy read its own player, it reads a human a (AICHAR_IS_HUMAN), and the wedding party's host is a's home's human
    (ai_HomePlayer), the active copy's machine's. The interface's posts (lcamt.c ai_CourtshipWindow) reach every
    machine as messages */
@@ -1532,7 +1532,7 @@ void he_RunCourtship(AIJOB *e) {
           cm_SendFloatDelta(who->netId, 0x7c, 1.1f - who->pregnancy);
         }
         if (gv_FindReservedEntry(b, &yard, &entry) != 0)
-          gv_SetGraveHolderHere(0, yard, entry->size, gv_EntryIndex(yard->yard, entry));
+          gv_OrderSetGraveHolder(0, yard, entry->size, gv_EntryIndex(yard->yard, entry));
         MEM_ZERO(&party, sizeof(party));
         party.members[0] = a->netId;
         party.members[1] = b->netId;

@@ -807,7 +807,9 @@ found:
 
 /* the port's: a ball (message 0x67, class c in aishared.zig) goes from the firing character's home
    machine: a computer's shot is decided on every machine in the character pass's region (aicannon.c ai_FireCannon),
-   a player's in his window (svcannon.c) on his own machine, as the original's */
+   a player's in his window (svcannon.c) on his own machine, as the original's. It cannot apply in place: its landing
+   reads the town's scene objects (gv_ExplodeShot), and its damage is sent by the machine whose answer started it
+   (gv_StartShot's status record), which a ball started in place has on no machine */
 static int gv_SendShotFromHome(const AICHAR *ch, GVSHOTMSG *m) {
   int home;
   int r;

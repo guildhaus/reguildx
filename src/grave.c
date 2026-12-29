@@ -807,16 +807,6 @@ int gv_OrderExtendGrave(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
     return -1;
   return cm_SendGraveOrder(&m);
 }
-/* the port's: gv_OrderExtendGrave's extension applied in place by code that every machine runs alike, where the
-   original sent it (docs/simulation.md, seam B); gv_ExtendGrave's result, -1 as gv_OrderExtendGrave's */
-
-int gv_ExtendGraveHere(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
-  GVORDER m;
-
-  if (gv_ExtendOrder(&m, ch, bld, v, b, s, x) == 0)
-    return -1;
-  return gv_ExtendGrave(&m);
-}
 /* 0x4f0770, graveyard order type 2 (GVORDER m): extends the lease of the entry m->entry of the size m->size of the graveyard
    building m->bld by m->years (GVENTRY.until); with a price the character m->chr pays it (gm_AddNegative) and the owner
    gets the size's share of it (gv_SaleShares, gm_AddObjekt). Returns 0, or a negative reason as gv_BuryCharacter (-7 no
@@ -877,16 +867,6 @@ int gv_OrderSetGraveHolder(AICHAR *c, AIBLD *o, int size, int entry) {
   if (gv_HolderOrder(&m, c, o, size, entry) == 0)
     return -1;
   return cm_SendGraveOrder(&m);
-}
-/* the port's: gv_OrderSetGraveHolder's change applied in place, as gv_ExtendGraveHere; gv_SetGraveHolder's result, -1
-   as gv_OrderSetGraveHolder's */
-
-int gv_SetGraveHolderHere(AICHAR *c, AIBLD *o, int size, int entry) {
-  GVORDER m;
-
-  if (gv_HolderOrder(&m, c, o, size, entry) == 0)
-    return -1;
-  return gv_SetGraveHolder(&m);
 }
 /* 0x4f0970, graveyard order type 3 (GVORDER m, sent by gv_OrderSetGraveHolder): makes the character m->chr the holder of
    the entry m->entry of the size m->size of the graveyard building m->bld (GVENTRY.id its netId, GVENTRY.w08 its
@@ -1013,16 +993,6 @@ int gv_OrderAdjustEntry(AIBLD *bld, int v, int b, int x) {
     return -1;
   return cm_SendGraveOrder(&m);
 }
-/* the port's: gv_OrderAdjustEntry's change applied in place by code that every machine runs alike, where the original
-   sent it (docs/simulation.md, seam B); gv_AdjustEntry's result, -1 as gv_OrderAdjustEntry's */
-
-int gv_AdjustEntryHere(AIBLD *bld, int v, int b, int x) {
-  GVORDER m;
-
-  if (gv_AdjustOrder(&m, bld, v, b, x) == 0)
-    return -1;
-  return gv_AdjustEntry(&m);
-}
 /* 0x4f0c80, graveyard order type 5 (GVORDER m, sent by gv_OrderAdjustEntry): adds m->price (here a signed delta) to the
    byte GVENTRY.b0c of the entry m->entry of the size m->size of the graveyard building m->bld, clamped to 0 .. 0xff.
    Returns 0, or a negative reason as gv_BuryCharacter (-7 no such entry) */
@@ -1071,17 +1041,6 @@ int gv_OrderNewDead(AIBLD *bld, int x) {
     return -1;
   gv_NewDeadOrder(&m, bld, x);
   return cm_SendGraveOrder(&m);
-}
-/* the port's: gv_OrderNewDead's change applied in place, as gv_AdjustEntryHere; gv_AddNewDead's result, -1 as
-   gv_OrderNewDead's */
-
-int gv_NewDeadHere(AIBLD *bld, int x) {
-  GVORDER m;
-
-  if (bld == 0)
-    return -1;
-  gv_NewDeadOrder(&m, bld, x);
-  return gv_AddNewDead(&m);
 }
 /* 0x4f0dd0, graveyard order type 6 (p: +8 the object id, +0x13 the number): makes that many new dead (0x4ef9c0); 0 when some were made, else -4 */
 
@@ -1595,7 +1554,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
    fewer than 4 graves are in use (gv_OrderNewDead), and a player owner is told the paid leases (ai_TellGravesPaid)
    and the angered holders (ai_TellGraveNeglect).
    The port's: it runs in the round's region on every machine (main.c main_SettleRound), so its orders apply in place
-   (the ...Here functions) and it has no answer to wait for */
+   and it has no answer to wait for */
 
 void gv_GraveyardTurn(AIBLD *bld) {
   AICHAR *pl;
@@ -1625,11 +1584,11 @@ void gv_GraveyardTurn(AIBLD *bld) {
           t = (int)(f * (gv_GraveWear[e->size] * ((float)e->b0c / 255.0f)));
           if (t <= 0 || ((gv_EntryIndex(bld->yard, e) ^ ai_Time_rec.year) & 1) != 0)
             goto next;
-          gv_AdjustEntryHere(bld, e->size, gv_EntryIndex(bld->yard, e), -t);
+          gv_OrderAdjustEntry(bld, e->size, gv_EntryIndex(bld->yard, e), -t);
           goto next;
         }
       }
-      gv_SetGraveHolderHere(0, bld, size, gv_EntryIndex(bld->yard, e));
+      gv_OrderSetGraveHolder(0, bld, size, gv_EntryIndex(bld->yard, e));
     } else {
       AIMSG m;
 
@@ -1638,7 +1597,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
       t = (int)(f * (gv_GraveWear[size] * ((float)e->b0c / 255.0f)));
       if (t > 0 &&
           ((gv_EntryIndex((yard = bld->yard), e) ^ ai_Time_rec.year) & 1) == 0) {
-        gv_AdjustEntryHere(bld, size, gv_EntryIndex(yard, e), -t);
+        gv_OrderAdjustEntry(bld, size, gv_EntryIndex(yard, e), -t);
       }
       if (pl == 0)
         goto next;
@@ -1651,7 +1610,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
         goto next;
       price = gv_LeasePrice(c, e->b0c, e->size, 0, &share);
       if (c == pl) {
-        gv_ExtendGraveHere(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, 0);
+        gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, 0);
       } else if (AICHAR_IS_HUMAN(c->kind)) {
         memset(&m, 0, sizeof(m));
         m.to = c->netId;
@@ -1666,19 +1625,19 @@ void gv_GraveyardTurn(AIBLD *bld) {
         m.lease.years = 10;
         cm_SendLongMessage(&m);
       } else if ((int)(gm_CharCurrency(c, ai_TownSlot) * 0.44f) > price) {
-        gv_ExtendGraveHere(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, price);
+        gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, price);
         paid++;
         sum += share;
         goto next;
       } else {
-        gv_SetGraveHolderHere(0, bld, e->size, gv_EntryIndex(bld->yard, e));
+        gv_OrderSetGraveHolder(0, bld, e->size, gv_EntryIndex(bld->yard, e));
       }
     }
   next:
     e = gv_FindEntry(0, bld, e, gv_EntryIsUsed, 0xff);
   }
   if (gv_GravesInUse(bld) < 4)
-    gv_NewDeadHere(bld, util_Random(2) + 1);
+    gv_OrderNewDead(bld, util_Random(2) + 1);
   if (pl != 0 && AICHAR_IS_HUMAN(pl->kind)) {
     if (paid > 0)
       ai_TellGravesPaid(pl, (int)bld, paid, sum);

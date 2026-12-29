@@ -4845,7 +4845,7 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, which every machine
    applies on its arrival; the original wrote them into the record first and kept the slot there, which its
    he_RunCourtship waited on. A computer's ask runs on every machine (aip.c ai_CheckVisitAction in the character
-   pass's region): its courtship goes from its home machine (cm_SendFromHome) */
+   pass's region): its courtship applies in place */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int state;
@@ -4897,7 +4897,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       msg.time = ai_Time_rec;
       msg.arg[0] = ch->netId;
       msg.arg[1] = p->netId;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       return 0x10;
     }
     return 0x20;
@@ -5906,7 +5906,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
    culprit with powerFlags 0x200 gives the text 0x1d52, fewer than 3 open evidences the text 0x1d51, else the
    blackmail window ai_BlackmailWindow (closing this one once it sent) and the result 0x92; else 0x20. The AI's ask
    runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its blackmail
-   goes from me's home machine (cm_SendFromHome), the relations are applied in place */
+   and the relations apply in place */
 
 int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
   int win;
@@ -5945,7 +5945,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
       msg.time = ai_Time_rec;
       msg.arg[0] = me->netId;
       msg.arg[1] = victim->netId;
-      cm_SendFromHome(me, &msg);
+      cm_SendLongMessage(&msg);
       return 0x10;
     }
     cm_SendRelations(me->netId, victim->netId, -26, 1);
@@ -6105,7 +6105,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
    menu (mode 0x400, kind 6, the gypsy filter, the caption 0x1d66) with the letter window ai_BlackmailContactWindow
    as its pick callback: 0x81 when the picked character is marked (powerFlags 0x400) afterwards, else 2. The AI's
    ask runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its letter
-   goes from me's home machine (cm_SendFromHome), the payment is applied in place */
+   and the payment apply in place */
 
 int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
   int ret;
@@ -6135,7 +6135,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
       msg.letter.text1 = text1;
       msg.letter.text2 = text2;
       msg.letter.victim = victim->netId;
-      cm_SendFromHome(me, &msg);
+      cm_SendLongMessage(&msg);
     }
     cm_SendMoneyDelta(me->netId, -2);
     return 0x10;
@@ -6210,7 +6210,7 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
    to it as ai_IntimidateWindow does: 0x10. A player picks the victim in the amount menu (mode 0x400, kind 6, the
    gypsy filter, the caption 0x1d61) with ai_IntimidateWindow as its pick callback: 1 when one was picked, else 0.
    The AI's ask runs on every machine (aip.c ai_CheckVisitAction in the character pass's region):
-   the payment is applied in place, the message goes from me's home machine (cm_SendFromHome) */
+   the payment and the message apply in place */
 
 int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
   int ret;
@@ -6233,7 +6233,7 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
       msg.time = ai_Time_rec;
       msg.arg[1] = victim->netId;
       msg.arg[0] = me->netId;
-      cm_SendFromHome(me, &msg);
+      cm_SendLongMessage(&msg);
     }
     return 0x10;
   } else {
@@ -6675,7 +6675,7 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
    then 2. The port's: the ended event's end and spyingUntil go in its message only; the original wrote them into
    the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message.
    The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
-   ai_ExecuteUseOffice), the payment applied in place; the spies' ends and messages go from me's home machine */
+   ai_ExecuteUseOffice), the payment, the spies' ends and messages applied in place */
 
 int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   AIMSG msg;
@@ -6689,7 +6689,6 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   int cancel;
   int caught;
   int ret;
-  int home;
 
   ret = 2;
   if (!AICHAR_IS_HUMAN(me->kind)) {
@@ -6702,7 +6701,6 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.flags = 2;
     msg.time = ai_Time_rec;
     cm_SendMoneyDelta(me->netId, -4);
-    home = cm_HomeBegin(me);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->spyingVictim == me->netId) {
         ret |= 0x10;
@@ -6714,7 +6712,6 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
         cm_SendLongMessage(&msg);
       }
     }
-    cm_HomeEnd(home);
     return ret;
   }
   win = d2_OpenForm(0, 0, "privillegien\\gegenspionage");
@@ -7111,7 +7108,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
    (sv_CheckMoney), does it for a kind 0 worker in that building from a random start (none: only the payment) and
    tells 0x1dde: 0x81; the second button or a right click close it with 0. The port's: every machine
    runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag
-   applied in place, the news by he_Notice; the estate and the death go from me's home machine */
+   applied in place, the news by he_Notice; the estate and the death too (f3gmt.c gm_InheritEstate) */
 
 int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   AICHAR *holder;
@@ -7161,10 +7158,8 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
       he_Notice(ai_Chars[bld->owner].netId, ai_Chars[bld->owner].netId, news, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
     /* the port's: the estate goes before the death, whose sends hold events (the grave orders, the news) */
-    h = cm_HomeBegin(me);
     gm_InheritEstate(target, ai_TownChar);
     cm_SendKillCharacter(target->netId, 1);
-    cm_HomeEnd(h);
     return 0x10;
   }
   memset(&cfg, 0, sizeof(cfg));

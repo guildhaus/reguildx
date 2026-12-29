@@ -3443,7 +3443,7 @@ void main_EndRound(void) {
   CHARACTER *fig;
   CHACTION *act;
   int season;
-  int win, r, k, home;
+  int win, r, k;
   AISHARED region;
   CHARACTER *scene;
   int weight;
@@ -3606,7 +3606,7 @@ void main_EndRound(void) {
   }
   /* the port's (docs/simulation.md, the AI): the renovations and the buildings' budgets on every machine for
      every character, at the sync wait's message point, the draws from the round's stream; a renovation's payment
-     and event go as one group from the character's home machine (aishared.h), as its event needs one sender */
+     and event apply in place as one group (aishared.h) */
   region = ai_SharedBegin(AI_PART_ROUND);
   k = 0;
   do {
@@ -3648,12 +3648,10 @@ void main_EndRound(void) {
               msg.arg[1] = 10;
               msg.to = ai_Chars[k].netId;
               msg.arg[0] = b->id;
-              home = cm_HomeBegin(&ai_Chars[k]);
               cm_BeginGroup("renovieren");
               cm_SendMoveGoods(-1, ai_Chars[k].netId, ai_TownSlot, (int)cost);
               cm_SendLongMessage(&msg);
               cm_EndGroup("renovieren");
-              cm_HomeEnd(home);
               fin = gm_PlayerRecord(&ai_Chars[k]);
               if (fin != 0)
                 fin->renovationSpent = (int)(fin->renovationSpent + cost);

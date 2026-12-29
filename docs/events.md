@@ -61,9 +61,8 @@ messages end unrun. Missions run in single player only. The tips and the tutoria
 presentation, local in netsum.
 
 **The deaths** (0x71, 0x72) lay the body down and kill the character in place. A stage that waited for the body's
-script waits one run instead: the script is each machine's display. The inheritance (`gm_InheritEstate`, which reads
-the local player) and the kill after it go from the dead one's home, so the grave order reaches every machine before
-the kill.
+script waits one run instead: the script is each machine's display. The inheritance (`gm_InheritEstate`) and the kill
+after it apply in place in that order, so the grave order finds the dead one; its news are notices.
 
 **The town's and the history's events** (the day's disaster, the yearly history's text commands) post their records
 as messages, which make them on every machine. A fire's burnings are made in place; the burning building's people
@@ -79,7 +78,7 @@ mood search the richest character afresh, as `gm_FindRichest`'s cache is each ma
 the research in his laboratory, its first record by id (ahm.c `ahm_ResearchState`).
 
 **The dark deeds** (the spying, the sabotage, the beating, the inn's dark corner), each done by a figure spawned for
-it, are made by the message a window or a computer's home sends. The figure's spawn applies in place, so the record
+it, are made by the message a window or a computer's AI sends. The figure's spawn applies in place, so the record
 keeps its netId from the alloc on. A sabotage or a beating a watch sees binds the watch in place and keeps the
 accusation's crime by its id. A crime's spies get its evidence in the order of the spyings' ids. The dark corner takes
 its proofs from the open crimes since its start, lowest crime ids first, where the original walked them from a random
@@ -92,16 +91,16 @@ arrives. A trial's held participant is one a thieves' guild holds as its hostage
 
 **The quarrels and deeds between two characters** (the threat, the denunciation, the pamphlet, the courtship, the
 blackmail, the insult and its duel challenge, the intimidation, the lover) are made by the message a window or a
-computer's home sends, and their rounds, payments and ends run in place. A character's release (`gm_ReleaseCharacter`)
-ends its courtships, affairs, blackmails and insults in place on every machine. The insult's fight party has the
-insulter's home's human for its host. The denunciation and the duel challenge are questions to a human judge or
-challenged (a day, two hours): a denunciation unanswered, or to a computer, is decided by the original's draw; a duel
-challenge unanswered is declined. The window's own posts (a courtship's gift, an affair's end) reach every machine as
-messages.
+computer's AI sends, and their rounds, payments and ends run in place. A character's release
+(`gm_ReleaseCharacter`) ends its courtships, affairs, blackmails and insults in place on every machine. The insult's
+fight party has the insulter's home's human for its host. The denunciation and the duel challenge are questions to a
+human judge or challenged (a day, two hours): a denunciation unanswered, or to a computer, is decided by the original's
+draw; a duel challenge unanswered is declined. The window's own posts (a courtship's gift, an affair's end) reach every
+machine as messages.
 
 **The education, the feasts, the trials and the meetings** (a child's apprenticeship and university, a home's feast
 and its invitations, a kontor's carousal, the accusation's trial, the circus tent's play, the inn's regulars' table)
-are made by the message a window or a computer's home sends, and their rounds, payments and news run in place. The
+are made by the message a window or a computer's AI sends, and their rounds, payments and news run in place. The
 trial's crimes are handed over in its alloc, which keeps the answer, and handed back in place when a participant is
 released; the suitor hears the answer where he is a human or the partner another home's, as the original's machine
 told him, and the trial's party has the suitor's home's human for its host. A healing and a gypsy camp's show are
@@ -110,12 +109,12 @@ errands: their characters leave them as an errand's workers do.
 **The gypsy's curses, the secret room's deeds and the used goods' events** (the gypsy's approach 0x9d, its curse
 0x9e and slowdown 0x9f; the secret room's paralysis, poisoning, forged evidence and spy hunt 0x99 and the domicile
 0x9b; the used goods' effect 0x76, sending home 0x77 and skill bonus 0x82; the petty loss 0xa3 and the event good
-0xa4) are made by the message a window or a computer's home sends, and their rounds, payments and news run in place.
+0xa4) are made by the message a window or a computer's AI sends, and their rounds, payments and news run in place.
 The secret room's agent is spawned in the alloc and kept by its netId. The effect's emitter is each machine's
 display: the record ends by its time, and its emitter then lets its particles die out on its own.
 
 **The transports, the construction, the research and a building's sale, room upgrade and demolition** (0xf, 0xd,
-0xc, 0x1b with its buyer's new master 0x6e, 0x1f, 0x20) are made by the message a window, a computer's home, a trade
+0xc, 0x1b with its buyer's new master 0x6e, 0x1f, 0x20) are made by the message a window, a computer's AI, a trade
 watch, the guard patrol or a death's estate sends, and their legs, payments and news run in place:
 - A transport's route answer is read in the run that sent it and kept as refused or not, its cart's goal dummy drawn
   from the events' stream. Its arrival news is left out only where the news' player plays while his transport window
@@ -129,7 +128,7 @@ watch, the guard patrol or a death's estate sends, and their legs, payments and 
 
 **The credits, the staff's events and the alchemist's research** (a credit 0x23, the money messenger 0x27, a master's
 hire 0x07, a promotion 0x32, a dismissal 0x31, a worker who quits 0x33 or steals 0x34, the alchemist's new recipe
-0x95, a place's research 0x96 and a share's training 0x97) are made by the message a window, a computer's home, the
+0x95, a place's research 0x96 and a share's training 0x97) are made by the message a window, a computer's AI, the
 round's settlement, a random message or a gypsy's curse sends, and their rounds, payments and news run in place:
 - A credit runs by the round at the day end's message (`he_RunRoundEvents`), as only the original's round start ran
   it (flag 0x10); an ended one (paid back, its partner gone) is freed at the next minute. The payback window ends it by
@@ -210,5 +209,4 @@ way ends it, and back home the record is kept for its years, in which its owner 
 - The meeting makes its fog in place; the fog's script is each machine's display, its id local in netsum.
 - The seance's pact: 72 hours later its human pays, or his descendants, else he, lose their health, in place.
 - The plunder offer and the grave lease offer are questions with the original's end (six hours, from 23:00 the next
-  noon); their answers change the grave in place (grave.c `gv_ExtendGraveHere`), as a grave order has no place in a
-  region.
+  noon); their answers' grave orders apply in place.

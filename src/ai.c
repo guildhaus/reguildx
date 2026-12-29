@@ -304,7 +304,7 @@ AICHAR *ai_FindPartner(AICHAR *c) {
    partner logic run. The port's (docs/simulation.md, the shared region): the hire, the partner search and the choice of
    the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
    the original ran them on the machine its master gate (0x47dd90) names. Carrying the action out follows in the
-   region; what of it is an event's goes from the character's home machine (cm_HomeBegin) */
+   region, its sends applied in place too */
 
 void ai_MasterUpdate(AICHAR *c) {
   AIBLD *b;
@@ -1143,7 +1143,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
         msg.arg[0] = ch->bld->id;
         msg.arg[1] = a->objId;
         msg.arg[2] = c->objId;
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
         break;
       }
     }
@@ -1512,7 +1512,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
         msg.patrol.guards[k] = -1;
       if (msg.patrol.guards[0] == -1)
         return;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       return;
     }
     r = 2;
@@ -1585,7 +1585,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
         }
       }
       if (msg.arg[0] != -1)
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
     } else
       r = 2;
   }
@@ -1621,7 +1621,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   for (; k < 6; k++)
     msg.ids[k] = -1;
   if (msg.ids[0] != -1 && cnt >= 2)
-    cm_SendFromHome(ch, &msg);
+    cm_SendLongMessage(&msg);
   if (0) {
     /* @original disabled code, its text ours: the town and check searches in a plain ai_Grid[i][j] form. The
        original had more IL than the cell walks above; this volume (4+ blocks of C1 temporaries) lifts the
@@ -1810,7 +1810,7 @@ spy:
         }
         for (; k < 8; k++)
           msg.ids[k] = -1;
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
         return 1;
       }
     }
@@ -1861,7 +1861,7 @@ report:
         for (; k < 8; k++)
           msg.ids[k] = -1;
         if (msg.ids[0] != -1) {
-          cm_SendFromHome(ch, &msg);
+          cm_SendLongMessage(&msg);
           ch->target = -1;
         }
         return 1;
@@ -2059,7 +2059,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
         t = min(n, 8);
         AI_FILL_IDS(t)
         if (msg.ids[0] != -1) {
-          cm_SendFromHome(ch, &msg);
+          cm_SendLongMessage(&msg);
           ch->target = -1;
         }
         return;
@@ -2092,7 +2092,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       msg.arg[1] = ch->bld->id;
       t = min(n, 8);
       AI_FILL_IDS(t)
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       return;
     }
     sprintf(buf,
@@ -2165,7 +2165,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       t = min(n, util_Random(3) + 1);
       AI_FILL_IDS(t)
       if (msg.ids[0] != -1) {
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
         ch->target = -1;
       }
       return;
@@ -2187,7 +2187,7 @@ pick:
   t = min(n, 8);
   AI_FILL_IDS(t)
   if (msg.ids[0] != -1)
-    cm_SendFromHome(ch, &msg);
+    cm_SendLongMessage(&msg);
 }
 /* 0x482f00, ai_CalcMeisterRaeuber: the robber master (the Wache message names the guard master's room). k is
    zeroed at the top and not again before the protect-money pick: that loop starts from it as the original does
@@ -2343,7 +2343,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       }
       if (msg.arg[0] == -1)
         return;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
       return;
     }
   } else if (r < 1)
@@ -2377,7 +2377,7 @@ lauer:
   for (; t < 8; t++)
     msg.ids[t] = -1;
   if (msg.ids[0] != -1 && k >= 2)
-    cm_SendFromHome(ch, &msg);
+    cm_SendLongMessage(&msg);
 }
 /* 0x4836a0, the bank master's step (building kind 5, ai_RunSharedMasters), once a round (flags1c8 bit 3): steers
    the bank's interest towards the bank rate of the decision table (record 0xe, AIDEC.cur; by 1 while it is more than
@@ -2582,7 +2582,7 @@ void ai_StartBuildingWork(AICHAR *ch) {
         msg.graveWork.size = p->size;
         msg.graveWork.index = gv_EntryIndex(ch->bld->yard, p);
         msg.ids[0] = f->netId;
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
       }
     }
   }
@@ -4130,7 +4130,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.flags = 2;
           msg.time = ai_Time_rec;
           msg.arg[0] = ai_Chars[i].netId;
-          cm_SendFromHome(ch, &msg);
+          cm_SendLongMessage(&msg);
         }
       }
       n = 0;
@@ -4172,7 +4172,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.hireRoom = -1;
           msg.hireFlag = 1;
           msg.hireTitle = ai_BTypesPtr[ch->bld->type].title2;
-          cm_SendFromHome(ch, &msg);
+          cm_SendLongMessage(&msg);
           ch->budget -= v;
         }
       }
@@ -4190,7 +4190,6 @@ void ai_OfferGrave(AICHAR *ch) {
   AIBLD *bld;
   unsigned int fl;
   int i, n;
-  int home;
 
   if (ai_Time_rec.hour == 7 || ai_Time_rec.hour == 0xc || ai_Time_rec.hour == 0x12) {
     fl = ch->flags1b4;
@@ -4209,9 +4208,7 @@ void ai_OfferGrave(AICHAR *ch) {
         if (n < ai_BTypesPtr[bld->type].k231 + ai_BTypesPtr[bld->type].k232) {
           if (n == 0 ||
               (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
-            home = cm_HomeBegin(ch);
             gv_SendGrave(ch->bld);
-            cm_HomeEnd(home);
           }
         }
       }
@@ -4221,8 +4218,7 @@ void ai_OfferGrave(AICHAR *ch) {
   }
 }
 /* 0x487fb0, buys a renovation of the building or an upgrade of the workshop (a human's business only). The port's:
-   each payment and its event go as one group from the master's home machine (aishared.h), as the event needs one
-   sender */
+   each payment and its event apply in place as one group (aishared.h) */
 
 void ai_BuyUpgrade(AICHAR *ch) {
   AIBLD *bld;
@@ -4235,7 +4231,6 @@ void ai_BuyUpgrade(AICHAR *ch) {
   unsigned int flags;
   int i, cost, ret;
   int first;
-  int home;
 
   ret = 0;
   first = 0xfd;
@@ -4268,13 +4263,11 @@ void ai_BuyUpgrade(AICHAR *ch) {
       msg.flags = 1;
       msg.arg[0] = ch->bld->id;
       msg.arg[1] = 100 - ch->bld->level;
-      home = cm_HomeBegin(ch);
       cm_BeginGroup("renovieren");
       cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                        (int)f);
       cm_SendLongMessage(&msg);
       cm_EndGroup("renovieren");
-      cm_HomeEnd(home);
       fin = gm_PlayerRecord(&ai_Chars[ch->bld->owner]);
       if (fin)
         fin->renovationSpent = (int)(fin->renovationSpent + f);
@@ -4330,19 +4323,18 @@ void ai_BuyUpgrade(AICHAR *ch) {
       fin = gm_PlayerRecord(&ai_Chars[ch->bld->masterId]);
       if (fin)
         fin->upgradeSpent += cost;
-      home = cm_HomeBegin(ch);
       cm_BeginGroup("upgrade_meister_ai");
       cm_SendMoveGoods(-1, ai_Chars[ch->bld->masterId].netId, ai_TownSlot,
                        cost);
       cm_SendLongMessage(&msg2);
       cm_EndGroup("upgrade_meister_ai");
-      cm_HomeEnd(home);
       ch->budget -= cost;
     }
   }
   ch->flags1c8 |= AI_CHF_MASTER_DONE;
 }
-/* 0x4884b0, buys more slots of the building */
+/* 0x4884b0, buys more slots of the building. The port's: in the masters' region on every machine, its group applied
+   in place and the owner's news, the group's last message in the original, a notice once the group is applied */
 
 void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   AICHAR *c = ch;
@@ -4351,8 +4343,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   AIMSG msg;
   char buf[1024];
   int a, d, ma, mb, x, y;
-  int cnt, r;
-  int home;
+  int cnt, r, end;
 
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE) && (int)util_Random(100) >= n) {
     a = b->level.lvl1c;
@@ -4379,10 +4370,10 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       msg.arg[2] = y != 0;
       cnt = msg.arg[2] + msg.arg[1];
       msg.arg[3] = 1;
-      home = cm_HomeBegin(c);
       cm_BeginGroup("AI-Slots");
       cm_SendLongMessage(&msg);
       cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_TownSlot, 8000);
+      end = cm_EndGroup("AI-Slots");
       switch (ls_GetLanguage()) {
       case 0:
         if (cnt == 1)
@@ -4397,12 +4388,10 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
           txt_Format(buf, TXT_NEV_LAGER_MEISTER + 1, c->id, c->bld, cnt);
         break;
       }
-      he_MessageBoxQuickjump(ai_Chars[c->bld->owner].netId,
-                             ai_Chars[c->bld->owner].netId, buf, 0, 0x60b,
-                             c->bld->id, -1, 0, 0);
+      if (cm_GetSlotState(end) == CM_SLOT_DONE)
+        he_NoticeQuickjump(ai_Chars[c->bld->owner].netId, ai_Chars[c->bld->owner].netId, buf, 0, 0x60b, c->bld->id,
+                           -1, 0, 0);
       c->budget += cnt * -8000;
-      cm_EndGroup("AI-Slots");
-      cm_HomeEnd(home);
       c->flags1c8 |= AI_CHF_MASTER_DONE;
     }
   }
@@ -4412,7 +4401,6 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
 void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
   AICHAR *c = ch;
   AIMSG msg;
-  int home;
 
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE)) {
     if ((int)util_Random(100) >= n) {
@@ -4427,14 +4415,12 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
         msg.arg[0] = b->objId;
         msg.arg[1] = 1;
         msg.arg[3] = 1;
-        home = cm_HomeBegin(c);
         cm_BeginGroup("AI-kapazit\344t");
         cm_SendLongMessage(&msg);
         cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_TownSlot,
                          0x3200);
         c->budget += -0x3200;
         cm_EndGroup("AI-kapazit\344t");
-        cm_HomeEnd(home);
         c->flags1c8 |= AI_CHF_MASTER_DONE;
       }
     }
@@ -4535,7 +4521,7 @@ void ai_SendJobOrders(AIINFO *info) {
         msg.arg[3] = k;
         msg.arg[0] = info->ch->bld->id;
         msg.arg[1] = ai_Chars[i].netId;
-        cm_SendFromHome(info->ch, &msg);
+        cm_SendLongMessage(&msg);
         info->z2++;
       }
     }
@@ -4568,7 +4554,7 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     msg.goodsOrder.count = (unsigned char)msg.nIds;
     if (msg.nIds != 0 && msg.goodsOrder.item != 0) {
-      cm_SendFromHome(info->ch, &msg);
+      cm_SendLongMessage(&msg);
       info->z1++;
       return;
     }
@@ -4614,7 +4600,7 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     msg.goodsOrder.count = (unsigned char)msg.nIds;
     if (msg.nIds != 0 && msg.goodsOrder.item != 0) {
-      cm_SendFromHome(info->ch, &msg);
+      cm_SendLongMessage(&msg);
       info->z1++;
       return;
     }
@@ -4646,7 +4632,7 @@ void ai_SendJobOrders(AIINFO *info) {
         }
       }
       if (msg.nIds != 0 && msg.itemId != 0) {
-        cm_SendFromHome(info->ch, &msg);
+        cm_SendLongMessage(&msg);
         info->z1++;
         return;
       }
@@ -4689,7 +4675,7 @@ void ai_SendJobOrders(AIINFO *info) {
         msg.arg[5] = info->b->objId;
         msg.arg[4] = info->c->objId;
       }
-      cm_SendFromHome(info->ch, &msg);
+      cm_SendLongMessage(&msg);
     } else {
       if (info->n1 <= 1 || info->z1 != 0)
         total = info->n2 / info->n1 + info->z2;
@@ -4844,12 +4830,12 @@ void ai_SendFreeThieves(AICHAR *ch) {
             if (ai_Chars[i].skills[3] < ai_Chars[i].skills[2]) {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 3;
-              cm_SendFromHome(c, &msg);
+              cm_SendLongMessage(&msg);
               n--;
             } else {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 2;
-              cm_SendFromHome(c, &msg);
+              cm_SendLongMessage(&msg);
               n--;
             }
             ai_Chars[i].flags1c8 |= AI_CHF_STAFF_CHECKED;
@@ -4904,19 +4890,19 @@ void ai_SendFreeSpies(AICHAR *ch) {
               ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[0] = ai_Chars[i].netId;
               msg.arg[1] = 1;
-              cm_SendFromHome(ch, &msg);
+              cm_SendLongMessage(&msg);
               n--;
             } else {
               msg.arg[1] = 2;
               if (ai_Chars[i].skills[2] < ai_Chars[i].skills[4]) {
                 msg.arg[0] = ai_Chars[i].netId;
                 ai_Chars[i].flags1b4 &= ~0x10;
-                cm_SendFromHome(ch, &msg);
+                cm_SendLongMessage(&msg);
               } else {
                 msg.arg[0] = ai_Chars[i].netId;
                 ai_Chars[i].flags1b4 &= ~0x10;
                 msg.arg[1] = 4;
-                cm_SendFromHome(ch, &msg);
+                cm_SendLongMessage(&msg);
               }
               n--;
             }
@@ -5032,7 +5018,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
           msg.n = own->id;
           msg.ch = ch->bld->id;
           msg.jobId = -1;
-          cm_SendFromHome(ch, &msg);
+          cm_SendLongMessage(&msg);
           sprintf(buf,
                   "ai_MeisterCollectTrans(): Verlorener Transporter wird von "
                   "%s nach %s geschickt",
@@ -5132,7 +5118,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
   }
 }
 /* 0x48a380, the unload order of the stolen goods carts of a master's building. The port's: a master of an owned
-   business (ai_MasterShared) orders in the masters' shared region on every machine, the order from its home machine;
+   business (ai_MasterShared) orders in the masters' shared region on every machine, the order applied in place;
    the original's gate was its job's machine (0x47e8b0) */
 
 void ai_UnloadCarts(AICHAR *ch) {
@@ -5160,7 +5146,7 @@ void ai_UnloadCarts(AICHAR *ch) {
         msg.repair.car = id;
         msg.repair.cost = 0;
         msg.repair.n = 100 - fill;
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
       }
     }
     ai_SharedEnd(region);
@@ -5314,7 +5300,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         msg.repair.mode = 5;
         msg.repair.cost = 0;
         msg.repair.n = 100 - car->fill;
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
         car = gm_QueryNext();
         continue;
       }
@@ -5613,7 +5599,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.n = n;
           msg.ch = ch->netId;
           if (!ai_TradeMsgOff) {
-            cm_SendFromHome(ch, &msg);
+            cm_SendLongMessage(&msg);
             ai_TradeMsgCount++;
           }
         }
@@ -5725,7 +5711,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         msg.repair.mode = 5;
         msg.repair.cost = 0;
         msg.repair.n = 100 - car->fill;
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
         car = gm_QueryNext();
         continue;
       }
@@ -5991,7 +5977,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.n = n;
           msg.ch = ch->netId;
           if (!ai_TradeMsgOff) {
-            cm_SendFromHome(ch, &msg);
+            cm_SendLongMessage(&msg);
             ai_TradeMsgCount++;
           }
         }
@@ -6039,7 +6025,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.repair.mode = 5;
             msg.repair.cost = 0;
             msg.repair.n = 100 - car->fill;
-            cm_SendFromHome(ch, &msg);
+            cm_SendLongMessage(&msg);
         } else {
             memset(&msg, 0, sizeof(msg));
             if (ai_WorkLoad() > ai_WorkLimit())
@@ -6149,7 +6135,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.n = n;
             msg.ch = ch->netId;
             if (!ai_TradeMsgOff) {
-                cm_SendFromHome(ch, &msg);
+                cm_SendLongMessage(&msg);
                 ai_TradeMsgCount++;
             }
         }
@@ -6193,7 +6179,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.repair.mode = 5;
       msg.repair.cost = 0;
       msg.repair.n = 100 - car->fill;
-      cm_SendFromHome(ch, &msg);
+      cm_SendLongMessage(&msg);
     } else {
       memset(&msg, 0, sizeof(msg));
       if (ai_WorkLoad() > ai_WorkLimit())
@@ -6311,7 +6297,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.n = n;
       msg.ch = ch->netId;
       if (!ai_TradeMsgOff) {
-        cm_SendFromHome(ch, &msg);
+        cm_SendLongMessage(&msg);
         ai_TradeMsgCount++;
       }
     }

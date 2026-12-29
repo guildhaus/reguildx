@@ -1085,12 +1085,11 @@ int ai_DecideCharPair(AICHAR *p, AIARG *in, AIARG *m) {
 }
 /* 0x4aa940, execute callback "aip_ExecPamphlet": p spreads a pamphlet about the character of m (message 0x35). The
    port's: every machine runs it in the character pass's region (the variant from its stream); the
-   pamphlet (an event) goes from p's home machine */
+   pamphlet (an event) applies in place */
 
 int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
   AICHAR *o;
-  int home;
 
   if (m->kind != 7)
     return 0;
@@ -1108,28 +1107,24 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   msg.pamphlet.when = ai_Time_rec;
   msg.pamphlet.variant = (unsigned char)util_Random(0x1d);
   msg.pamphlet.about = o->netId;
-  home = cm_HomeBegin(p);
   cm_BeginGroup("aip_ExecPamphlet");
   cm_SendLongMessage(&msg);
   cm_EndGroup("aip_ExecPamphlet");
-  cm_HomeEnd(home);
   return 1;
 }
 /* 0x4aaa10, execute callback "aip_ExecDrohen": p threatens the character of m (message 0x2e, by chance after
    0x504e20). The port's: every machine runs it in the character pass's region (the chance from its
-   stream); the group, the threat (an event) with its cost, goes whole from p's home machine */
+   stream); the group, the threat (an event) with its cost, applies in place whole */
 
 int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
   AICHAR *o;
-  int home;
 
   if (m->kind != 7)
     return 0;
   o = gm_FindChar(m->ref);
   if (o == 0)
     return 0;
-  home = cm_HomeBegin(p);
   cm_BeginGroup("aip_ExecDrohen");
   if (util_RandomF() + gm_Mix(p, o, 4) >= 1.0f) {
     /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields
@@ -1145,16 +1140,14 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
   }
   cm_SendMoneyDelta(p->netId, -2);
   cm_EndGroup("aip_ExecDrohen");
-  cm_HomeEnd(home);
   return 1;
 }
 /* 0x4aaae0, execute callback "aip_ExecAnschwaerzen": p denounces the character of m to the one at m + 8
    (message 0x2f). The port's: every machine runs it in the character pass's region; the group, the
-   denunciation (an event) with its cost, goes whole from p's home machine */
+   denunciation (an event) with its cost, applies in place whole */
 
 int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
-  int home;
 
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
@@ -1167,12 +1160,10 @@ int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   msg.fromId = -1;
   msg.flags = 1;
   msg.time = ai_Time_rec;
-  home = cm_HomeBegin(p);
   cm_BeginGroup("aip_ExecAnschwaerzen");
   cm_SendLongMessage(&msg);
   cm_SendMoneyDelta(p->netId, -3);
   cm_EndGroup("aip_ExecAnschwaerzen");
-  cm_HomeEnd(home);
   return 1;
 }
 /* 0x4aab90, which of b and c character p trusts more (liking 0.66, skill 4 0.34): 1 b, 0 c, 2 neither (within
@@ -1289,7 +1280,7 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
 }
 /* 0x4aafb0, execute callback of 0x49ee20 (a of kind 4, b of kind 1): message 0x74 to p from the character
    a->ref (arg[1]) about b->ref (arg[2]); p pays 1 (gm_SendMoneyDelta -1). The port's: the robbery (an
-   event, flag 2) goes from p's home machine, the payment, no group with it in the original, is applied in place */
+   event, flag 2) and the payment, no group with it in the original, are applied in place */
 
 int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
   AIMSG msg;
@@ -1302,7 +1293,7 @@ int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
   msg.time = ai_Time_rec;
   msg.arg[1] = a->ref;
   msg.arg[2] = b->ref;
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   gm_SendMoneyDelta(p->netId, -1);
   return 1;
 }
@@ -1603,7 +1594,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
 }
 /* 0x4ab9f0, execute callback of action 0x45 "Verfluchen": p is flagged (0x1cc bit 4), pays, and the curse goes
    out (message 0x9d: strength, victim). The port's: every machine runs it in the character pass's
-   region (aishared.h); the curse's event goes from p's home machine */
+   region (aishared.h); the curse's event applies in place */
 
 int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
@@ -1618,7 +1609,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   msg.flags = 2;
   msg.arg[0] = m->ref2;
   msg.arg[1] = m->ref;
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   return 0x45;
 }
 /* 0x4abac0, decide callback of action 0x46 "Theater": p (money > 1, not of kind 3) picks its theatre (a building
@@ -1683,7 +1674,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
 }
 /* 0x4abc60, execute callback of action 0x46 "Theater": p pays m->arg2 and puts on the play in building m->ref
    (message 0xa0, length m->ref2). The port's: every machine runs it in the character pass's region
-   (aishared.h); the play's event goes from p's home machine */
+   (aishared.h); the play's event applies in place */
 
 int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
@@ -1696,7 +1687,7 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   msg.time = ai_Time_rec;
   msg.flags = 2;
   msg.arg[0] = m->ref2;
-  cm_SendFromHome(p, &msg);
+  cm_SendLongMessage(&msg);
   return 0x46;
 }
 /* 0x4abd00, decide callback of action 0x47 "Ehrerbietung": p (money >= 2, not flagged 0x20, not of kind 3) with a

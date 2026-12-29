@@ -231,22 +231,16 @@ int gv_ReserveGrave(GVORDER *m);                  /* 0x4f0490 */
 int gv_OrderExtendGrave(struct AICHAR *c, struct AIBLD *o, int v, int b,
                         short s, int x); /* 0x4f0700 */
 int gv_ExtendGrave(GVORDER *m);          /* 0x4f0770 */
-int gv_ExtendGraveHere(struct AICHAR *c, struct AIBLD *o, int v, int b, short s,
-                       int x); /* the port's: gv_OrderExtendGrave applied in place */
 int gv_OrderSetGraveHolder(struct AICHAR *c, struct AIBLD *o, int size,
                            int entry); /* 0x4f0900 */
 int gv_SetGraveHolder(GVORDER *m);     /* 0x4f0970 */
-int gv_SetGraveHolderHere(struct AICHAR *c, struct AIBLD *o, int size,
-                          int entry); /* the port's: gv_OrderSetGraveHolder applied in place */
 int gv_OrderOpenSize(struct AICHAR *c, struct AIBLD *o,
                      int size);                                /* 0x4f0a90 */
 int gm_AddObjekt(int id, int proto, int n);                    /* 0x500970 */
 int gv_OpenSize(GVORDER *m);                                   /* 0x4f0af0 */
 int gv_OrderAdjustEntry(struct AIBLD *o, int v, int b, int x); /* 0x4f0c20 */
-int gv_AdjustEntryHere(struct AIBLD *o, int v, int b, int x); /* the port's: gv_OrderAdjustEntry applied in place */
 int gv_AdjustEntry(GVORDER *m);                                /* 0x4f0c80 */
 int gv_OrderNewDead(struct AIBLD *o, int x);                   /* 0x4f0d70 */
-int gv_NewDeadHere(struct AIBLD *o, int x);                    /* the port's: gv_OrderNewDead applied in place */
 int gv_AddNewDead(struct GVORDER *m);                          /* 0x4f0dd0 */
 int gv_OrderMoveGrave(struct AICHAR *c, int to, struct AIBLD *o, int from,
                       int entry, int price); /* 0x4f0e80 */

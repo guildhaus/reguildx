@@ -364,6 +364,9 @@ typedef struct CMSHAREDMSG {
 } CMSHAREDMSG;
 
 static CMSHAREDMSG cm_SharedGroup[CM_SHARED_GROUP_MAX];
+/* where the open group's messages start: a group's handlers can run regions of their own (an event's alloc) whose
+   groups are held behind it while it is applied */
+static int cm_SharedGroupBase;
 static int cm_SharedGroupLen = CM_NO_GROUP;
 static int cm_SharedGroupSlot;  /* its GROUP_BEGIN's */
 static int cm_SharedGroupFails; /* a message it could not hold or must not apply: refused whole at its end */
@@ -454,24 +457,27 @@ static void cm_SetHereSlot(int slot, int r) {
 static int cm_SharedGroupEnd(void) {
   int end = cm_TakeSlot(CM_SLOT_PENDING);
   int ok = cm_SharedGroupFails == 0;
+  int base = cm_SharedGroupBase, n = cm_SharedGroupLen, begin = cm_SharedGroupSlot;
   int i, r;
   CMSHAREDMSG *g;
 
-  for (i = 0; ok && i < cm_SharedGroupLen; i++) {
-    g = &cm_SharedGroup[i];
+  cm_SharedGroupLen = CM_NO_GROUP;
+  cm_SharedGroupBase = base + n;
+  for (i = 0; ok && i < n; i++) {
+    g = &cm_SharedGroup[base + i];
     if (cm_RunHere(&g->m, g->text, g->textLen, 1) != 0)
       ok = 0;
   }
   if (!ok)
     cm_KeepValue(0, 0);
-  for (i = 0; i < cm_SharedGroupLen; i++) {
-    g = &cm_SharedGroup[i];
+  for (i = 0; i < n; i++) {
+    g = &cm_SharedGroup[base + i];
     r = ok ? cm_RunHere(&g->m, g->text, g->textLen, 0) : 1;
     cm_SetHereSlot(g->slot, r);
   }
-  cm_TxStates_tbl[cm_SharedGroupSlot].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+  cm_SharedGroupBase = base;
+  cm_TxStates_tbl[begin].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
   cm_TxStates_tbl[end].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
-  cm_SharedGroupLen = CM_NO_GROUP;
   return end;
 }
 
@@ -552,13 +558,13 @@ static int cm_SendShared(G17MSG *src) {
     return slot;
   }
   slot = cm_TakeSlot(CM_SLOT_PENDING);
-  if (cm_SharedGroupLen == CM_SHARED_GROUP_MAX) {
+  if (cm_SharedGroupBase + cm_SharedGroupLen == CM_SHARED_GROUP_MAX) {
     ai_SharedRefused("a group too long to hold", src->type);
     cm_TakeLongText(0);
     cm_SharedGroupFails++;
     return slot;
   }
-  g = &cm_SharedGroup[cm_SharedGroupLen++];
+  g = &cm_SharedGroup[cm_SharedGroupBase + cm_SharedGroupLen++];
   g->m = *src;
   g->slot = slot;
   g->textLen = cm_TakeLongText(g->text);
@@ -573,14 +579,6 @@ int cm_HomeBegin(const struct AICHAR *c) {
 }
 
 void cm_HomeEnd(int prev) { cm_Home = prev; }
-
-int cm_SendFromHome(const struct AICHAR *c, AIMSG *msg) {
-  int prev = cm_HomeBegin(c);
-  int r = cm_SendLongMessage(msg);
-
-  cm_HomeEnd(prev);
-  return r;
-}
 
 /* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
    zero after them, by the sender's player index */

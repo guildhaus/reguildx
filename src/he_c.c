@@ -7988,15 +7988,11 @@ void he_AllocKillPlayer(AIJOB *ev) {
   x->killParty = -1;
   ev->exSlot = -1;
 }
-/* the port's: he_RunKillPlayer's inheritance of dead by heir and dead's kill, from dead's home. gm_InheritEstate
-   reads the local player (the heir of stage 5, the class 2 buildings' owner); the grave order it sends names dead,
-   whom a kill applied before it could have removed */
+/* the port's: he_RunKillPlayer's inheritance of dead by heir, then dead's kill: the grave order the inheritance
+   sends names dead, whom the kill can remove */
 static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
-  int home = cm_HomeBegin(dead);
-
   gm_InheritEstate(dead, heir);
   cm_SendKillCharacter(dead->netId, gm_MayRemoveChar(dead));
-  cm_HomeEnd(home);
 }
 /* 0x565db0, the run handler of the kill-player event 0x72 (AIJOB.kill*; alloc handler he_AllocKillPlayer): stages -1 / -2 and
    a character gone free the record; while the character is in a scene party (partyId, not in stage 6) the next run
@@ -8014,8 +8010,7 @@ static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
    original's passive copy freed itself in stage 0 for a character without a scene body, the one record goes on to
    stage 3 as the active copy did. Stage 1 waits one run, not for the script, which is each machine's display
    (docs/simulation.md, the scripts). The news is a notice; the party is made in place, its id kept (the send slot is
-   each machine's own); the inheritance, which reads the local player, and the kill after it go from the dead one's
-   home (cm.h cm_HomeBegin), in the original's order */
+   each machine's own); the inheritance and the kill after it apply in place, in the original's order */
 void he_RunKillPlayer(AIJOB *ev) {
   AIJOB *x = ev;
   AICHAR *p, *h;
