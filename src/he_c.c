@@ -7507,7 +7507,7 @@ void he_RunBurn(AIJOB *ev) {
             x->burnHelpers[k] = c->netId;
             /* the effect of the original's cm_SendCharClear (cm.c cm_ExChangePlayerHe) in place: its message names
                the helper's job, a kind that is not shared, so it would go from his home after the walk below */
-            sv_MoveToGroup(c->bld, 0, c->id, 0);
+            sv_SetJobHere(c->id, 0);
             cm_SendChrStop(x->burnHelpers[k]);
             cm_SendChrGotoBuilding(x->burnHelpers[k], n->id, -1, 0, 1, "Brand");
             cm_SendChrAnim(x->burnHelpers[k], "arbeit/schoepfen",

@@ -5597,7 +5597,9 @@ int cm_ExDecisionValue(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4cb940, message 0x47 (cm_SendCharClear): moves the character out of its group (sv_MoveToGroup) to the
-   message's room, unless its id is 0xffff; an id gm_FindChar does not find is an error */
+   message's room, unless its id is 0xffff; an id gm_FindChar does not find is an error. The port's: he leaves his
+   job in place (sv_SetJobHere), as cm_ExKillCharacter's, where sv_MoveToGroup sent the job kind from every machine
+   that ran it; the room every sender gives is 0 (a pointer, not a thing a message can carry) */
 
 int cm_ExChangePlayerHe(G17MSG *m, G17STAT *s) {
   AICHAR *c;
@@ -5606,7 +5608,7 @@ int cm_ExChangePlayerHe(G17MSG *m, G17STAT *s) {
   if (c == 0)
     err_Message("cm_ExChangePlayerHe(): invalid sp->id");
   if (c->id != 0xffff)
-    sv_MoveToGroup(c->bld, m->clear.room, c->id, 0);
+    sv_SetJobHere(c->id, 0);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
