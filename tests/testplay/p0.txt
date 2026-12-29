@@ -207,6 +207,9 @@ year 1 10:31 BLACKMAIL 0 1 expect issued
 year 1 11:00 HOSTFIGHT 1 0 expect issued
 year 1 13:00 HOSTFIGHT 1 2 expect issued
 year 1 20:30 HOSTFIGHT 1 0 expect issued
+# The fights' ends: the guards' fight pays its bounty; a computers' fight with a sure weapon loss; captures whose end
+# dialog robs (2), riots (3) or keeps honour (0), the quarry 31.0 too, which offers no possession; the thieves' guild
+# 11.0 taken (1), then taken back by its computer, whose job it is: the later AICAPTURE finds no such building.
 year 0 22:30 GUARDFIGHT 0 expect issued
 year 1 14:00 LOSSFIGHT 1 2 expect issued
 year 2 09:10 CAPTURE 5.0 2 expect issued
@@ -215,6 +218,7 @@ year 2 10:10 CAPTURE 5.0 3 expect issued
 year 2 10:40 CAPTURE 39.0 0 expect issued
 year 1 18:30 CAPTURE 11.0 1 expect issued
 year 1 19:30 AICAPTURE expect issued
+year 1 23:30 AICAPTURE expect skipped
 year 1 17:30 DUEL 0 expect issued
 year 2 08:58 PEACE expect applied
 year 2 09:00 INSULT 0 expect issued

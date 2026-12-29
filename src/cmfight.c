@@ -4058,14 +4058,17 @@ void cm_FightFinish(G28REC *p, int answer) {
       cm_Outcome.endValue = total;
     }
   } else if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker) {
-    /* the computer's choice: its own job's building kept as it is (0), else by chance honour (1), the robbery
-       (2) or the riot (3) */
+    /* the computer's choice: its own job's building taken (0), else by chance honour (1), the robbery (2) or the
+       riot (3) */
     k = 0;
     if (!gm_TitleJob(cm_FightAttacker->id, gm_BuildingJob(bt->kind)) || bt->kind == gt_MINE ||
         bt->kind == gt_STEINBRUCH || bt->kind == gt_WALDSTUECK)
       k = cm_Random(3) + 1;
     e->choice = k;
-    if (k == 2)
+    /* @original 0 only showed the news that the computer takes the building into possession; its owner stayed */
+    if (k == 0)
+      cm_SendOwnership(ca->id, cm_FightAttacker->netId, cm_FightAttacker->netId);
+    else if (k == 2)
       cm_FightRob(e, a, ca, obj);
     else if (k == 3)
       gm_ChangeBuildingCondition(ca, 0x14 - cm_Random(0x14));
