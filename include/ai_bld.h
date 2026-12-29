@@ -96,7 +96,8 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
   int budget; /* 0x39, the money the building may spend this round: main_EndRound spreads its owner's goods value (x 75) over the buildings by AIBTYPE.level (2 / 4 / 8 shares, capped) and copies it to the AICHAR.budget of the local jobs; ai.c buys up to it */
   int wageRate; /* 0x3d, the percent of the job wages its workers get, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
   int treatment; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c
-                    ai_PersonnelBook); main_SettleRound (0x53a520) compares it with 100 as if it were a percent */
+                    ai_PersonnelBook); main_SettleRound moves the workers' opinion of the owner by it: 0 / 1 raise it,
+                    3 / 4 lower it */
   int storePriceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
                          price * rate * 0.01f); 100 from the creation on, never written otherwise */
   float

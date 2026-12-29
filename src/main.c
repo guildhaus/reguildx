@@ -4167,17 +4167,14 @@ void main_SettleRound(unsigned short pl) {
                   if (m >= 1)
                     rel = (signed char)m;
                 }
-                if (p->treatment < 100 && gm_Opinion(pl, q->id) > -0x78) {
-                  m = (p->treatment - 100) / 5;
-                  if (m < 1)
-                    m = 1;
-                  rel += (signed char)m;
-                } else if (p->treatment > 100 && gm_Opinion(pl, q->id) < 100) {
-                  m = (100 - p->treatment) / 5;
-                  if (m < 1)
-                    m = 1;
-                  rel -= (signed char)m;
-                }
+                /* @original 0x53a520 compared the treatment (0 .. 4) with 100 as if it were a percent like
+                   wageRate, so every round raised the opinion by 1 whatever the treatment. A lax one raises it and
+                   a harsh one lowers it, as the workers' relations in the work events go (he_b.c: 2 - treatment),
+                   within the bounds the original pairs with wageRate */
+                if (p->treatment < 2 && gm_Opinion(pl, q->id) < 100)
+                  rel += 1;
+                else if (p->treatment > 2 && gm_Opinion(pl, q->id) > -0x78)
+                  rel -= 1;
                 if (rel != 0) {
                   cm_SendRelations(ai_Chars[pl].netId, q->netId, rel, 0);
                 }
