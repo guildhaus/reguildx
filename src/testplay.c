@@ -44,6 +44,11 @@ static int tp_NetIdTraced;
 /* the step taken from the script and not run yet: one that runs at a frame (testplay_AtFrame), due in a minute */
 static TPSTEP tp_Due;
 static int tp_HasDue;
+/* the game minutes a dialog's step waits for the game screen's frame (a screen above it: the player's own duel or
+   scene, a window) before the test player traces that it waits, once: the netsim's check names the cause of a
+   step the run's end found waiting */
+#define TP_SCREEN_WAIT 5
+static int tp_DueWaitTraced;
 /* a step runs a dialog's code, which waits for its answer and runs the network meanwhile: the steps due then wait
    for the next frame, as a player's clicks wait for the dialog */
 static int tp_InDialog;
@@ -3238,6 +3243,7 @@ static void tp_Run(const TPSTEP *st) {
 static void tp_RunDue(int frame) {
   TPSTEP st;
   unsigned int now;
+  char line[TP_LINE_SIZE];
 
   if (!tp_On || ai_PlayerId == AI_NO_CHAR || tp_InDialog)
     return;
@@ -3246,11 +3252,18 @@ static void tp_RunDue(int frame) {
     if (!tp_HasDue && !testplay_Next(now, &tp_Due))
       return;
     tp_HasDue = 1;
-    if (!frame && testplay_AtFrame(tp_Due.cmd))
+    if (!frame && testplay_AtFrame(tp_Due.cmd)) {
+      if (!tp_DueWaitTraced && now >= tp_Due.time + TP_SCREEN_WAIT) {
+        tp_DueWaitTraced = 1;
+        if (testplay_Format(&tp_Due, line, sizeof(line)) >= 0)
+          netsum_Trace("testplayer: waits for the game screen: \"%s\"", line);
+      }
       return;
+    }
     if (tp_QuicksaveWaits(&tp_Due, now))
       return;
     tp_HasDue = 0;
+    tp_DueWaitTraced = 0;
     st = tp_Due;
     /* the issuer of the player commands' outcome lines (pcmd: ... by <net id>), by which the netsim finds them
        (tools/testplay_check.zig) */

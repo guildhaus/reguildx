@@ -327,3 +327,8 @@ year 2 12:00 SCENE 2 2 20 expect issued
 # DUEL's), the player's shooting skill the highest: the test player's hit downs it, and it loses its office, every
 # player told by a notice.
 year 2 19:00 OFFICEDUEL 0 expect issued
+# A dialog after the player's death (MARKETBUY as p1.txt's, at the third stand, whose goods the inventory takes then;
+# the money taken by MONEY): the frame commands run on. Before the duel: its scene holds the game screen on this
+# machine, and so every frame command, from its start at 19:30 until it ends.
+year 2 18:40 MONEY 0 expect applied
+year 2 18:41 MARKETBUY 2 0 1 expect issued

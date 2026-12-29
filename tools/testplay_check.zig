@@ -72,6 +72,9 @@ pub const Got = union(enum) {
     not_reached,
     /// its time passed, yet the test player never traced it
     missing,
+    /// a dialog's: its time passed, and the test player traced that it waited for the game screen's frame (a
+    /// screen above it, as the player's own duel) until the run ended: the trace line
+    waiting: []const u8,
     /// sent, but its outcome had not arrived when the run ended (a dialog's: its waits had not ended)
     pending,
     /// a dialog's waits ended with another answer than done: the trace line
@@ -103,6 +106,8 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
     var arrived: usize = 0;
     // the dialog's line whose waits run
     var answering: ?usize = null;
+    // the test player's line that the next line waits for the game screen
+    var waiting: ?[]const u8 = null;
     var it = std.mem.splitScalar(u8, trace, '\n');
     while (it.next()) |raw| {
         const line = std.mem.trimEnd(u8, raw, "\r");
@@ -117,6 +122,13 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
                 const state = answerOf(rest[answered_prefix.len..], lines[k].formatted) orelse continue;
                 results[k] = .{ .got = if (std.mem.eql(u8, state, "done")) .issued else .{ .unanswered = line[at..] } };
                 answering = null;
+                continue;
+            }
+            if (std.mem.startsWith(u8, rest, waits_prefix)) {
+                const quoted = rest[waits_prefix.len..];
+                if (next < lines.len and lines[next].step != null and
+                    std.mem.eql(u8, std.mem.trim(u8, quoted, "\""), lines[next].formatted))
+                    waiting = line[at..];
                 continue;
             }
             const skipped = std.mem.startsWith(u8, rest, skipped_prefix);
@@ -136,6 +148,7 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
             // step after a BUILD)
             current = if (skipped or !cmd.player) null else next;
             next += 1;
+            waiting = null;
             continue;
         }
         const at = std.mem.indexOf(u8, line, pcmd_prefix) orelse continue;
@@ -158,12 +171,17 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
     for (sent.items) |s| if (s) |k| {
         results[k] = .{ .got = .pending };
     };
-    for (lines[next..], results[next..]) |l, *r| {
+    for (lines[next..], results[next..], next..) |l, *r, k| {
         const step = l.step orelse {
             r.* = .{ .got = .unparsed };
             continue;
         };
-        r.* = .{ .got = if (end != null and step.time < end.? and m.problem == null) .missing else .not_reached };
+        r.* = .{ .got = if (end == null or step.time >= end.? or m.problem != null)
+            .not_reached
+        else if (k == next and waiting != null)
+            .{ .waiting = waiting.? }
+        else
+            .missing };
     }
     return m;
 }
@@ -172,6 +190,7 @@ const tp_prefix = "testplayer: ";
 const net_id_prefix = "net id ";
 const skipped_prefix = "skipped ";
 const answered_prefix = "answered ";
+const waits_prefix = "waits for the game screen: ";
 
 /// the answer's state of a test player's `answered "<line>": <state>` after its prefix, when it is of the
 /// formatted line
@@ -248,7 +267,7 @@ pub fn verdict(expect: ?Outcome, got: Got) Verdict {
     const e = expect orelse return .failed;
     return switch (got) {
         .not_reached, .pending => .not_reached,
-        .missing, .unanswered => .failed,
+        .missing, .waiting, .unanswered => .failed,
         .applied => if (e == .applied) .expected else .failed,
         .refused => |p| if (e == .refused and std.mem.eql(u8, e.refused, parseOutcome(p).?.refused.?)) .expected else .failed,
         .not_issued => if (e == .not_issued) .expected else .failed,
@@ -276,6 +295,7 @@ pub fn writeGot(w: *std.Io.Writer, got: Got) std.Io.Writer.Error!void {
         .unparsed => try w.writeAll("unparsed"),
         .not_reached => try w.writeAll("not reached"),
         .missing => try w.writeAll("missing: its time passed, the test player did not trace it"),
+        .waiting => |p| try w.print("missing: its time passed, a screen above the game's held it ({s})", .{p}),
         .pending => try w.writeAll("sent, its outcome had not arrived"),
         .unanswered => |p| try w.print("issued, answered otherwise ({s})", .{p}),
     }
@@ -458,6 +478,18 @@ test "the issuer's outcomes on another machine, in their order" {
     const o = try outcomesOf(arena.allocator(), other, 623);
     try testing.expectEqual(@as(usize, 2), o.len);
     try testing.expectEqualStrings("pcmd: labour by 623 building 468 (house, owner 1): wage 100 -> 120, treatment 2 -> 2", o[1]);
+}
+
+test "a dialog's line that waited for the game screen until the run ended" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const lines = try scriptLines(a, "year 2 20:01 MARKETBUY 1 0 1 expect issued\nyear 2 20:02 COURT 0 expect issued\n");
+    const trace = "  1 testplayer: waits for the game screen: \"year 2 20:01 MARKETBUY 1 0 1\"\n";
+    const m = try matchIssuer(a, lines, trace, testplay.timeKey(2, 20, 30));
+    try testing.expectEqualStrings(trace[4 .. trace.len - 1], m.results[0].got.waiting);
+    try testing.expectEqual(Got.missing, m.results[1].got);
+    try testing.expectEqual(Verdict.failed, verdict(lines[0].expect, m.results[0].got));
 }
 
 test "a trace whose test player lines are not the script's" {

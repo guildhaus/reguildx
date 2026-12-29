@@ -43,7 +43,9 @@ plays a script of commands at game times: `year <y> <hh>:<mm> <COMMAND> <args> e
 `--testplayer K=FILE` gives it to player k. The scripts are tests/testplay/p0.txt and p1.txt (the two-player run),
 p2.txt (the third player of a run with a leaver) and sp.txt (single player). Commands name things by stable
 identifiers (`<type>.<n>`, the player's n-th building of a type in the order they were built). Dialog commands run
-a dialog's button code, including its waits. `VISIT` shows a building's interior on the test player's machine alone,
+a dialog's button code, including its waits, at a frame of the game screen: a screen above it (the player's own duel
+or scene) holds them, as it holds a player's clicks. One still held five game minutes after its time is traced
+(`testplayer: waits for the game screen`), and netsim names it when the run ends first. `VISIT` shows a building's interior on the test player's machine alone,
 as a click does: netsim otherwise loads no interior, and an interior is each machine's presentation.
 
 What a computer does only by a rare draw or after years (a fight, a kidnapping, an attack, a haunting, a theft), a
