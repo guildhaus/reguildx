@@ -11,9 +11,7 @@
 #include "d3_types.h" /* D3COLOR, for d3_tools.h */
 #include "d3_tools.h"
 #include "data_views.h"
-#define GAPDATA __declspec(align(1)) unsigned char
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "amt_types.h"
 #include "ls.h"
 #include "ahm.h"

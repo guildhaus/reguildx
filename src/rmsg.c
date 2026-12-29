@@ -26,7 +26,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0x600c00 /* the ai_PassesPartnerFilter bits of the 0x15 / 0x16 messages: underage (0x400), office +0x166/+0x169 (0x800), kind 5 (0x200000) or works for a master (0x400000) */
 #define AI_PARTNER_FILTER_MINOR_SERVANT_MALE                                   \
   0x600c01 /* as AI_PARTNER_FILTER_MINOR_SERVANT and a male candidate: bit 0 rejects sex 1 (AICHAR.sex 0 male / 1 female) */
-#define GAPDATA __declspec(align(1)) unsigned char
 
 /* 0x4b6480, message 0: c gets a reward of 1..3 % of 0x50a640 */
 

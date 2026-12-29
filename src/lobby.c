@@ -14,25 +14,8 @@
 #include "lobby.h"
 #include "di_input.h"
 #include "data_views.h"
-#define GAPDATA __declspec(align(1)) unsigned char
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 extern char ai_OptionsFileArray[288];
-extern GAPDATA full_data_602568[];
-extern GAPDATA full_data_6230f8[];
-extern GAPDATA full_data_623108[];
-extern GAPDATA full_data_623110[];
-extern GAPDATA full_data_623594[];
-extern GAPDATA full_data_6240cc[];
-extern GAPDATA full_data_6240e0[];
-extern GAPDATA full_data_6250d0[];
-extern GAPDATA full_data_6250e4[];
-extern GAPDATA full_data_6250ec[];
-extern GAPDATA full_data_6250f8[];
-extern GAPDATA full_data_625100[];
-extern GAPDATA full_data_62510c[];
-extern GAPDATA full_data_60ea78[];
-extern GAPDATA full_data_629188[];
 #include "f3init_types.h"
 #include "f3init.h"
 #include "net.h"

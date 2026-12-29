@@ -26,20 +26,12 @@ void he_NoHandlerB(
 #include "di_input.h"
 #include "evt.h"
 #include "data_views.h"
-#define GAPDATA __declspec(align(1)) unsigned char
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 extern const unsigned __int64 gypsyFilter; /* 0x5eed68, lcmap.c */
 #include "menu_types.h"
-extern GAPDATA full_data_602568[];
-extern GAPDATA full_data_5ff710[];
 
-extern GAPDATA full_data_5f320c[];
-extern GAPDATA full_data_5fe7d0[];
-extern GAPDATA full_data_60d0d4[];
 extern struct G16TRACKHANDLES snd_TrackHandles;
 extern struct D3TRAIN *d3t_RainCur;
-extern GAPDATA full_data_5f1890[];
 extern int ai_PermsDirty;
 
 #include "sv_types.h"
@@ -87,7 +79,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #define HE_WALK_PARTNERS2 0x402c20
 #define HE_WALK_BUILDINGS                                                      \
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
-
 
 #include "ls.h"
 #include "f3init.h"
@@ -1498,7 +1489,6 @@ int he_ConstructionStage(AIJOB *ev) {
   d3if_SelectScene(scene, 1);
   return best;
 }
-
 
 /* 0x627e98, the construction models of the building types (he_b.c's he_CreateConstruction): the types of each record, then
    its scaffolding model; the record with type 0 ends the table and names the model for the types not listed */

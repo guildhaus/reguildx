@@ -13,28 +13,10 @@ struct D3SKY;
 #include "evt.h"
 #include "data_views.h"
 #include "ai.h"
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-extern GAPDATA full_data_5f1890[];
-extern GAPDATA full_data_624204[];
-extern GAPDATA full_data_602568[];
 
 #include "f3init_types.h"
-extern GAPDATA full_data_6024f8[];
 
 extern float d3s_QuadUVArr[6];
-extern GAPDATA full_data_5fea38[];
-
-extern GAPDATA full_data_5f36e0[];
-
-extern GAPDATA full_data_62a450[];
-extern GAPDATA full_data_62a464[];
-
-extern GAPDATA full_data_60c7b8[];
-extern GAPDATA full_data_623594[];
-
-extern GAPDATA full_data_62a634[];
 
 struct SBSAMPLE;
 
@@ -1664,7 +1646,6 @@ void ai_TutorialClearHost(void) {
 /* 0x578170, the tutorial-off predicate (14 B): 1 while the tutorial does not run (ai_TutorialOn clear), else 0 */
 
 int ai_TutorialOff(void) { return !ai_TutorialOn; }
-
 
 /* 0x578180, starts the tutorial (called from 0x53bb20): -3 while it runs, -2 when no chapter is played; the run
    chain ai_TutorialRuns is built from the main intro, the chain of every chapter played (ai_TutorialChapterOn /

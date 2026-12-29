@@ -1,5 +1,4 @@
 /* lc.c -- The production, trade and location windows of the game screen. */
-#define GAPDATA __declspec(align(1)) unsigned char
 
 /* lc.c --the production / trade windows and the tavern / location / money lender / Rathaus windows
    (0x58bbd0 .. 0x5d33b0): the
@@ -44,8 +43,6 @@ struct D3SM;
 #include "d3_light.h"
 #include "data_views.h"
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-extern GAPDATA full_data_62b038[];
 extern float gm_DayStartHours[];
 extern float gm_DayEndHours[];
 #include "d2_types.h"
@@ -60,9 +57,7 @@ extern int gm_CntNodeTree;
 
 int ai_SabotageCallback(AIBLD *place, AIBLD *target);
 
-extern GAPDATA full_data_602568[];
 extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
-
 
 extern int ai_PermsDirty;
 
@@ -70,34 +65,16 @@ extern int ai_PermsDirty;
 
 #include "menu_types.h"
 
-extern GAPDATA full_data_627978[];
-
 extern char cm_EventNames[115][0x20];
 #include "am_types.h"
 #include "lcdom.h"
 
 extern int ai_DomizilCount;
 
-extern GAPDATA full_data_60ea68[];
-
-extern GAPDATA full_data_60d568[];
-
-extern GAPDATA full_data_60c28c[];
-
-extern GAPDATA full_data_60d224[];
-
-extern GAPDATA full_data_625380[];
-extern GAPDATA full_data_62bdc8[];
-extern GAPDATA full_data_62bde4[];
-extern GAPDATA full_data_62be00[];
-
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
 #include "ai_bld.h" /* AIBLD, AIBTYPE */
-extern GAPDATA full_data_5fe7d0[];
-
-extern GAPDATA full_data_624204[];
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
@@ -1598,7 +1575,6 @@ void ai_PumpFrames(int unused) {
     r = sv_RunFrame(ai_PumpFrames, 0x67fff);
   } while (r != 0);
 }
-
 
 /* 0x58f640, the building name of a kind id (83 B): ai_BuildNames holds 15 groups of 0x50 bytes (the 12 kind ids
    after the 0x20-byte name); the name of the matching id is copied to out (inlined strcpy); 1 when found, 0 else */
@@ -5766,7 +5742,6 @@ void ai_StudyContact(AIBLD *bld, AIOBJ *room) {
     r = sv_RunFrame(ai_StudyContact, 0x67fff);
   }
 }
-
 
 /* 0x5976a0, the tavern rules window "locations\Wirtshaus\WS_regeln" (210 B): the form is opened and centred,
    fitted to the screen (sv_FitForm), the pointer hidden, then the frames 2 / 3 / 1 / 2 with the scroll buttons

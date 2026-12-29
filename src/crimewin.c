@@ -1,6 +1,5 @@
 /* crimewin.c -- Crime and law enforcement windows: burglary, espionage, attacks, kidnapping, the thieves' guild and
    the city watch. */
-#define GAPDATA __declspec(align(1)) unsigned char
 
 /* lc.c --the production / trade windows and the tavern / location / money lender / Rathaus windows
    (0x58bbd0 .. 0x5d33b0): the
@@ -46,8 +45,6 @@ struct D3SM;
 #include "d3_light.h"
 #include "data_views.h"
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-extern GAPDATA full_data_62b038[];
 extern float gm_DayStartHours[];
 extern float gm_DayEndHours[];
 #include "d2_types.h"
@@ -60,16 +57,11 @@ extern int di_MinX;
 extern int d3t_BoxCornerIdx;   /* 0x5f3418 (d3_tools.c) */
 extern int gm_CntNodeTree;
 
-extern GAPDATA full_data_602568[];
-
-
 extern int ai_PermsDirty;
 
 #include "ai_types.h"
 
 #include "menu_types.h"
-
-extern GAPDATA full_data_627978[];
 
 extern char cm_EventNames[115][0x20];
 #include "am_types.h"
@@ -77,26 +69,10 @@ extern char cm_EventNames[115][0x20];
 
 extern int ai_DomizilCount;
 
-extern GAPDATA full_data_60ea68[];
-
-extern GAPDATA full_data_60d568[];
-
-extern GAPDATA full_data_60c28c[];
-
-extern GAPDATA full_data_60d224[];
-
-extern GAPDATA full_data_625380[];
-extern GAPDATA full_data_62bdc8[];
-extern GAPDATA full_data_62bde4[];
-extern GAPDATA full_data_62be00[];
-
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
 #include "ai_bld.h" /* AIBLD, AIBTYPE */
-extern GAPDATA full_data_5fe7d0[];
-
-extern GAPDATA full_data_624204[];
 
 struct AMTREC; /* file-scope tag for the prototypes below */
 

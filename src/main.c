@@ -40,12 +40,10 @@
 #include "f3gm_carry.h" /* GMCARRYREC, gm_CarryRecs */
 #include "ls.h"  /* ls_SavePath (LSSAVE, its NETHDR), the save game functions */
 #include "udp.h" /* udp_FindServers, UDPSERVER */
-#define GAPDATA __declspec(align(1)) unsigned char
 
 /* the loading form's frame function (tb_OpenFunction): nothing to do */
 static void main_Nothing(void) {}
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 extern int main_Inactive; /* 0x6f2584, 1 while the app is deactivated */
 /* clang-format off */
 extern unsigned char ai_GfxResolution;  /* 0x6f2f94 (menu.c: OPTIONBYTES): @original main_OpenScreen reads it as a byte object (0x531d43 mov al, byte ptr [0x6f2f94]); through the 4-byte union VC6 loads the dword and masks it (.word & 0xff, and eax, 0xff) or, as .byte[0], keeps the stores in memory (mov byte [x], 1 where the original holds al): main_OpenScreen / WinMain fall to draft */
@@ -59,16 +57,12 @@ extern int di_MaxX;
 extern char main_GamePath[];
 extern int main_TextureDivider;
 #include "cm_types.h"
-extern GAPDATA full_data_5f320c[];
 extern int main_TextReopen;
 extern int main_HmtMode;
 extern int main_HmtBuild;
 extern char main_AppDir[];
 #include "f3init_types.h"
-extern GAPDATA full_data_5f1084[];
 extern char ai_OptionsFileArray[288];
-
-extern GAPDATA full_data_602568[];
 
 extern unsigned char hst_TextsOn;
 extern int ai_Rivals[7];
@@ -90,7 +84,6 @@ extern struct SBBANK *main_BankWind; /* 0x75e630, the wind sound bank */
 extern int ai_NextCharNumber;
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
-extern GAPDATA full_data_6024e4[];
 
 extern char main_MoviePath[0x104]; /* 0x624798, the movie directory */
 extern int main_Movie;             /* 0x6f241c, the playing movie's id */
@@ -5428,7 +5421,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
 }
 
 /* ---- full-link gap data (tools/full_addrs.py) ---- */
-#define GAPDATA __declspec(align(1)) unsigned char
 int main_GfxOn =
     1; /* 0x624560, nonzero when the round change shows its pages and fades (main_EndRound, main_RoundReport and main_BeginPlayerRound test it) */
 int main_AutoSaveOn =

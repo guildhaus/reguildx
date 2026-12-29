@@ -30,12 +30,6 @@ struct VFSDIR;
 #include "testplay.h" /* the port's scripted test player */
 #include "sv.h"
 #include "sv_quickjump.h"
-#define ALIGN1                                                                 \
-  __declspec(align(                                                            \
-      1)) /* a 1-aligned container: the original packs the block at an odd address */
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 
 #include "menu_types.h"
 #include "ai_types.h"
@@ -44,11 +38,9 @@ struct VFSDIR;
 
 extern int hst_KeyNext;
 
-extern GAPDATA full_data_623240[];
 extern int ai_PermsDirty;
 extern float d3s_QuadUVArr[6];
 
-extern GAPDATA full_data_602568[];
 extern char cm_ChatLogList[2048];
 
 extern int main_Inactive;
@@ -1544,7 +1536,6 @@ void sv_CountGroupMembers(AIJOB *g) {
     i--;
   } while (i != 0);
 }
-
 
 /* sv_MoveToGroup's: the scene of the room it of building o that the model of ch is sent to, -1 for none: by day
    (gm_DayStartHours .. gm_DayEndHours of the season) or in a building of kind 4 / 0x13 / 0x1d, when the model is in
@@ -3246,7 +3237,6 @@ void sv_FlyCameraToObject(AIBLD *b) {
   sv_SelectedModel = b->object;
 }
 
-
 /* 0x527bb0, puts the camera directly 600 units back along its view from the building b's 3D object (its centre,
    the terrain's mean height plus the zoom height, pulled in by the object's height range): the stored view
    sv_CamPos_arr / sv_ViewRotEntries and the player's camera record get the new position, b becomes sv_PickedObject;
@@ -4184,7 +4174,6 @@ void sv_ClosePanel(void) {
 int sv_ReturnZero(void) { return 0; }
 
 /* ---- layout 2026-10-23 (session 5): drafts of the functions after 0x52a050 (ROUGH: absolute-address macros for the globals not declared above) ---- */
-
 
 /* 0x52a050, the per-frame update of the info panel (not while the player bar is open or before the game runs):
    enables the transport button unless the selected building holds the objects 0x2a / 0x116; with the 0x2000 frame
@@ -6887,7 +6876,6 @@ void sv_PopTo(SVSCREEN cb) {
 /* 0x52fb80, pumps the game window's events (sdl3_PumpEvents); returns 1 */
 
 int sv_PumpMessages(void) { return sdl3_PumpEvents(); }
-
 
 /* 0x52fc10, the network sync wait screen: sends the "sv_NetworkSync" message (0x4c4db0 (0xe, text)) and runs the message loop (0x5309a0 (0, fl | 0x300000)) until the answer arrives (0x4c3ae0); after 1.5 s
    (0x5dc ms) it shows the waiting dialog (0x521900 (0x143a3a8 = the text)); fl is the key mask kept in 0x760638 */

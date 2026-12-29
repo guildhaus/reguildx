@@ -29,20 +29,12 @@ void he_NoHandler(
 #include "evt.h"
 #include "tb.h"
 #include "data_views.h"
-#define GAPDATA __declspec(align(1)) unsigned char
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 extern const unsigned __int64 gypsyFilter; /* 0x5eed68, lcmap.c */
 #include "menu_types.h"
-extern GAPDATA full_data_602568[];
-extern GAPDATA full_data_5ff710[];
 
-extern GAPDATA full_data_5f320c[];
-extern GAPDATA full_data_5fe7d0[];
-extern GAPDATA full_data_60d0d4[];
 extern G16TRACKHANDLES snd_TrackHandles;
 extern struct D3TRAIN *d3t_RainCur;
-extern GAPDATA full_data_5f1890[];
 extern int ai_PermsDirty;
 
 #include "sv_types.h"
@@ -3938,7 +3930,6 @@ void he_RunGang(AIJOB *e) {
   }
 }
 
-
 /* the protection question's time to answer (the original's stage 0 of 0x54ae60); the stage of the protection
    money event 0x62 that waits for the answer and its answer then (he_RunProtection's stage 2 for a player owner) */
 #define HE_PROTECTION_ASK_HOURS 3
@@ -7323,7 +7314,6 @@ void he_RunApplicants(AIJOB *e) {
   e->end = ai_Time_rec;
   cm_SendExSetHE(1, e);
 }
-
 
 /* 0x552b90, the alloc handler of the tutorial intro event 0x87: makes the record the tutorial's host (0x578120);
    when the tutorial is not running the record is freed, else it starts in stage 0 */

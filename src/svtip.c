@@ -15,28 +15,10 @@ struct D3SKY;
 #include "evt.h"
 #include "data_views.h"
 #include "ai.h"
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-extern GAPDATA full_data_5f1890[];
-extern GAPDATA full_data_624204[];
-extern GAPDATA full_data_602568[];
 
 #include "f3init_types.h"
-extern GAPDATA full_data_6024f8[];
 
 extern float d3s_QuadUVArr[6];
-extern GAPDATA full_data_5fea38[];
-
-extern GAPDATA full_data_5f36e0[];
-
-extern GAPDATA full_data_62a450[];
-extern GAPDATA full_data_62a464[];
-
-extern GAPDATA full_data_60c7b8[];
-extern GAPDATA full_data_623594[];
-
-extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
@@ -1205,7 +1187,6 @@ void ai_SlotKeys(void) {
       ai_SetBookmark(i);
   }
 }
-
 
 /* 0x589cf0, the speed keys each frame (264 B): the game speed ai_OptionSpeed in steps of 40, v = (int)(speed / 40 +
    0.5f); dii_Last 0 = none and the panel flag sv_QuickJump.panelFlag == 1 return at once; the key DIK_S takes a screenshot

@@ -14,28 +14,10 @@ struct D3SKY;
 #include "evt.h"
 #include "data_views.h"
 #include "ai.h"
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-extern GAPDATA full_data_5f1890[];
-extern GAPDATA full_data_624204[];
-extern GAPDATA full_data_602568[];
 
 #include "f3init_types.h"
-extern GAPDATA full_data_6024f8[];
 
 extern float d3s_QuadUVArr[6];
-extern GAPDATA full_data_5fea38[];
-
-extern GAPDATA full_data_5f36e0[];
-
-extern GAPDATA full_data_62a450[];
-extern GAPDATA full_data_62a464[];
-
-extern GAPDATA full_data_60c7b8[];
-extern GAPDATA full_data_623594[];
-
-extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
@@ -1715,7 +1697,6 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   return r;
 }
 
-
 /* 0x5859c0, the seance ritual of the seance kinds (rec unused, ev the seance window's result): rolls the eight
    formula texts (ai_SeanceRollFormulas from txt 0x40d7), opens "Locations\Friedhof\Seance2" and starts the script
    "LOCATIONS\KRYPTA\SEANCE_KRYPTA.esc" with the names of the player's character and of the dead person ("%s %s",
@@ -1821,7 +1802,6 @@ void ai_SeanceRollFormulas(int n, int *ids, int *variants, int base) {
     base += 6;
   }
 }
-
 
 /* 0x585cb0, the seance kind 1, the ghost of the dead person (rec = the graveyard, ev = the seance window's
    result): the dead person's voice (snd_VoiceVariant), the ritual (ai_SeanceRitual), then the outcome: the ghost

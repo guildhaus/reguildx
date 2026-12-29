@@ -19,7 +19,6 @@ struct AICHAR;
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-#define GAPDATA __declspec(align(1)) unsigned char
 #define GM_TABLE_A(p)                                                          \
   (ai_Towns[p].inhabitants) /* the town slot's first yearly table */
 #define GM_TABLE_B(p)                                                          \
@@ -28,7 +27,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */
 
 #include "am_types.h"
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "d3_types.h"
 #include "amt_types.h"
 

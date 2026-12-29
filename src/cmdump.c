@@ -20,10 +20,6 @@ struct D3SKY;
 #include "evt.h"
 #include "data_views.h"
 #include "menu_types.h"
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-extern GAPDATA full_data_602568[];
 
 /* the block at 0x936420 is 0x24 bytes: the count then the eight player states at +4 (one object, so the
    0x24-byte memset / memcpy in 0x4cd580 and 0x4cdxx cannot run over a neighbour that LINK placed there) */
