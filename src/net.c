@@ -233,17 +233,17 @@ complete:
       if (net_Conn_rec.rx->seq == cm_LastSyncCount)
         sprintf(buf,
                 "nt_Recv(): Received a Command with Count == cm_LastSyncCount, "
-                "cmd->Count is %li, LastRequCnt is %li",
+                "cmd->Count is %i, LastRequCnt is %i",
                 cmd->seq, cm_LastSyncCount);
       else if (net_Conn_rec.rx->type == CMMSG_SYS && net_Conn_rec.rx->cmd == CMSYS_SYNC)
         sprintf(
             buf,
-            "nt_Recv(): Received Sync, cmd->Count is %li, LastRequCnt is %li",
+            "nt_Recv(): Received Sync, cmd->Count is %i, LastRequCnt is %i",
             cmd->seq, net_SequenceVar);
       else {
         sprintf(buf,
-                "nt_Recv(): Lost a Command, cmd->Count is %li, "
-                "nt_LastRequCount is %li",
+                "nt_Recv(): Lost a Command, cmd->Count is %i, "
+                "nt_LastRequCount is %i",
                 cmd->seq, net_SequenceVar);
         net_SequenceVar = net_Conn_rec.rx->seq;
       }

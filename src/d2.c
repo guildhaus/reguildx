@@ -608,7 +608,7 @@ void d2_DrawInput(int idx, D2SURF *surf) {
     in->ndigits = n;
     if (flags & 4) {
       if (in->mult * in->value < 1000)
-        sprintf(text, "%li g", in->mult * in->value);
+        sprintf(text, "%i g", in->mult * in->value);
       else if (in->mult * in->value < 1000000)
         sprintf(text, "%.1f kg", in->mult * in->value * 0.001);
       else

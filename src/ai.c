@@ -348,7 +348,7 @@ void ai_MasterUpdate(AICHAR *c) {
             v = b->type;
             cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[v].title2, ai_BTypesPtr[v].jobs[0]);
             sprintf(buf,
-                    "%li:%02li - %s stellt Meister f\xfc"
+                    "%i:%02i - %s stellt Meister f\xfc"
                     "r '%s' ein",
                     ai_Time_rec.hour, ai_Time_rec.min, c->first, b->name);
           }
@@ -513,11 +513,11 @@ static void ai_EvaluateMaster(AICHAR *c) {
   if (c == ai_MasterLogged) {
     sprintf(buf, "Evaluation von Meister %s in %s beginnt...",
             ai_MasterLogged->first, ai_MasterLogged->bld->name);
-    sprintf(buf, "Aktuelles Budget: %li", ai_MasterLogged->budget);
+    sprintf(buf, "Aktuelles Budget: %i", ai_MasterLogged->budget);
     sprintf(buf,
             "Tats\xe4"
             "chlich verf\xfc"
-            "gbares Budget: %li",
+            "gbares Budget: %i",
             gm_GetGoodsValue(&ai_Chars[c->bld->owner]));
   }
   if (c->bld->owner == c->id)
@@ -4916,7 +4916,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
     if (ch->flags1b4 & 0x80)
       return;
     ch->flags1b4 |= 0x80;
-    sprintf(buf, "ai_MeisterCollectTrans(): Check um %li:%li Uhr", ai_Time_rec.hour,
+    sprintf(buf, "ai_MeisterCollectTrans(): Check um %i:%i Uhr", ai_Time_rec.hour,
             ai_Time_rec.min);
     n = 0;
     n136 = 0;
@@ -4995,7 +4995,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                          (int)gm_ItemPrice(ob_KARREN_GROSS, 100));
         cm_SendExSellObject(ch->bld->id, -1, ob_KARREN_GROSS, 1, ai_TownSlot, 0);
         sprintf(buf,
-                "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
+                "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
                 ai_Time_rec.hour, ai_Time_rec.min, ch->bld->name);
         ch->flags1c8 |= AI_CHF_MASTER_DONE;
@@ -5015,7 +5015,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                          (int)gm_ItemPrice(item, 100));
         cm_SendExSellObject(ch->bld->id, -1, item, 1, ai_TownSlot, 0);
         sprintf(buf,
-                "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
+                "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
                 ai_Time_rec.hour, ai_Time_rec.min, ch->bld->name);
         ch->flags1c8 |= AI_CHF_MASTER_DONE;
@@ -5051,7 +5051,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                        (int)gm_ItemPrice(ob_KARREN_MITTEL, 100));
       cm_SendExSellObject(ch->bld->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
       sprintf(buf,
-              "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
+              "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
               "Transporter f\xfcr %s gekauft",
               ai_Time_rec.hour, ai_Time_rec.min, ch->bld->name);
       ch->flags1c8 |= AI_CHF_MASTER_DONE;
@@ -5143,7 +5143,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
               if (ch == ai_MasterLogged)
                 sprintf(buf,
-                        "Verkauf von %li Einheiten %s, weil der Preis f\xfcr "
+                        "Verkauf von %i Einheiten %s, weil der Preis f\xfcr "
                         "den Boss ok ist",
                         ai_arEntries[i].amount,
                         ai_Goods[ai_arEntries[i].item].name);
@@ -5155,7 +5155,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
               if (ch == ai_MasterLogged)
                 sprintf(buf,
-                        "Verkauf wegen guter Gewinnspanne von %li Einheiten %s",
+                        "Verkauf wegen guter Gewinnspanne von %i Einheiten %s",
                         ai_arEntries[i].sellAmount,
                         ai_Goods[ai_arEntries[i].item].name);
             }
@@ -5174,7 +5174,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             ai_arEntries[i].sellAmount = min(n, ai_arEntries[i].amount);
             v += n * k;
             if (ch == ai_MasterLogged)
-              sprintf(buf, "Notverkauf von %li Einheiten %s",
+              sprintf(buf, "Notverkauf von %i Einheiten %s",
                       ai_arEntries[i].sellAmount,
                       ai_Goods[ai_arEntries[i].item].name);
           }
@@ -5189,7 +5189,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 min(ai_arEntries[i].sellAmount, ai_arEntries[i].amount);
             if (ch == ai_MasterLogged)
               sprintf(buf,
-                      "Notverkauf von %li Einheiten %s wegen \xfc"
+                      "Notverkauf von %i Einheiten %s wegen \xfc"
                       "berf\xfc"
                       "lltem Lager",
                       ai_arEntries[i].sellAmount,
@@ -5274,7 +5274,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             continue;
           sprintf(
               buf,
-              "ai_MeisterTrade(): Von Auto in \"%s\" %li Einheiten %s entladen",
+              "ai_MeisterTrade(): Von Auto in \"%s\" %i Einheiten %s entladen",
               ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
           s = NULL;
           for (m = 0; !s && m < 128; m++) {
@@ -5330,7 +5330,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                     (!(ai_Slots[m].flags & 2) || ai_Slots[m].rank > s->rank)) {
                   sprintf(buf,
                           "ai_MeisterTrade(): Fake-Verkauf aus Lager in \"%s\" "
-                          "von %li Einheiten %s",
+                          "von %i Einheiten %s",
                           ch->bld->name, stA.amount[j],
                           ai_Goods[stA.item[j]].name);
                   sprintf(
@@ -5363,7 +5363,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           if (rec.amount[i]) {
             sprintf(buf,
                     "ai_MeisterTrade(): Fake-Verkauf aus Auto in \"%s\" von "
-                    "%li Einheiten %s",
+                    "%i Einheiten %s",
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
@@ -5474,7 +5474,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             continue;
           if (!gm_FindMarketObject(ai_Slots[i].item)) {
             sprintf(buf,
-                    "ai_MeisterTrade(): Fake-Verkauf in \"%s\" von %li "
+                    "ai_MeisterTrade(): Fake-Verkauf in \"%s\" von %i "
                     "Einheiten %s, weil kein Marktlager",
                     ch->bld->name, ai_Slots[i].sellAmount,
                     ai_Goods[ai_Slots[i].item].name);
@@ -5526,7 +5526,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             }
             for (k = 0; k < 3; k++) {
               if (msg.item[k + 3])
-                sprintf(buf, "Einkauf von %li Einheiten %s", msg.amount[k],
+                sprintf(buf, "Einkauf von %i Einheiten %s", msg.amount[k],
                         ai_Goods[msg.item[k + 3]].name);
             }
           }
@@ -5593,7 +5593,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
             if (ch == ai_MasterLogged)
               sprintf(
-                  buf, "Verkauf wegen guter Gewinnspanne von %li Einheiten %s",
+                  buf, "Verkauf wegen guter Gewinnspanne von %i Einheiten %s",
                   ai_arEntries[i].sellAmount, ai_Goods[ai_arEntries[i].item].name);
           }
         }
@@ -5610,7 +5610,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             ai_arEntries[i].sellAmount = min(n, ai_arEntries[i].amount);
             v += n * k;
             if (ch == ai_MasterLogged)
-              sprintf(buf, "Notverkauf von %li Einheiten %s",
+              sprintf(buf, "Notverkauf von %i Einheiten %s",
                       ai_arEntries[i].sellAmount,
                       ai_Goods[ai_arEntries[i].item].name);
           }
@@ -5625,7 +5625,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 min(ai_arEntries[i].sellAmount, ai_arEntries[i].amount);
             if (ch == ai_MasterLogged)
               sprintf(buf,
-                      "Notverkauf von %li Einheiten %s wegen \xfc"
+                      "Notverkauf von %i Einheiten %s wegen \xfc"
                       "berf\xfc"
                       "lltem Lager",
                       ai_arEntries[i].sellAmount,
@@ -5682,7 +5682,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           if (!rec.item[i])
             continue;
           sprintf(buf,
-                  "ai_MeisterTradeAllgemein(): Von Auto in \"%s\" %li "
+                  "ai_MeisterTradeAllgemein(): Von Auto in \"%s\" %i "
                   "Einheiten %s entladen",
                   ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
           s = NULL;
@@ -5741,7 +5741,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                     (!(ai_Slots[m].flags & 2) || ai_Slots[m].rank > s->rank)) {
                   sprintf(buf,
                           "ai_MeisterTradeAllgemein(): Fake-Verkauf aus Lager "
-                          "in \"%s\" von %li Einheiten %s",
+                          "in \"%s\" von %i Einheiten %s",
                           ch->bld->name, stA.amount[j],
                           ai_Goods[stA.item[j]].name);
                   sprintf(
@@ -5774,7 +5774,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           if (rec.amount[i]) {
             sprintf(buf,
                     "ai_MeisterTradeAllgemein(): Fake-Verkauf aus Auto in "
-                    "\"%s\" von %li Einheiten %s",
+                    "\"%s\" von %i Einheiten %s",
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
@@ -5850,7 +5850,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             continue;
           if (!gm_FindMarketObject(ai_Slots[i].item)) {
             sprintf(buf,
-                    "ai_MeisterTrade(): Fake-Verkauf in \"%s\" von %li "
+                    "ai_MeisterTrade(): Fake-Verkauf in \"%s\" von %i "
                     "Einheiten %s, weil kein Marktlager",
                     ch->bld->name, ai_Slots[i].sellAmount,
                     ai_Goods[ai_Slots[i].item].name);
@@ -5904,7 +5904,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             }
             for (k = 0; k < 3; k++) {
               if (msg.item[k + 3])
-                sprintf(buf, "Einkauf von %li Einheiten %s", msg.amount[k],
+                sprintf(buf, "Einkauf von %i Einheiten %s", msg.amount[k],
                         ai_Goods[msg.item[k + 3]].name);
             }
           }
@@ -5983,7 +5983,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
             for (i = 0; i < rec.n; i++) {
                 if (rec.item[i]) {
-                    sprintf(buf, "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %li Einheiten %s entladen",
+                    sprintf(buf, "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i Einheiten %s entladen",
                             ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
                     hit = NULL;
                     for (m = 0; !hit && m < 128; m++) {
@@ -5991,7 +5991,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                             hit = &ai_Slots[m];
                     }
                     if (rec.amount[i]) {
-                        sprintf(buf, "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %li Einheiten %s",
+                        sprintf(buf, "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %i Einheiten %s",
                                 ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
                         sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
                                 (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
@@ -6138,7 +6138,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       for (i = 0; i < rec.n; i++) {
         if (rec.item[i]) {
           sprintf(buf,
-                  "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %li "
+                  "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i "
                   "Einheiten %s entladen",
                   ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
           hit = NULL;
@@ -6149,7 +6149,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
           if (rec.amount[i]) {
             sprintf(buf,
                     "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in "
-                    "\"%s\" von %li Einheiten %s",
+                    "\"%s\" von %i Einheiten %s",
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,

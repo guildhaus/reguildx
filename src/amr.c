@@ -1196,11 +1196,11 @@ int am_RegisterMethod(AIACT *a, int ini) {
   if (act->id > 0 && act->id < 0x49) {
     if (ini != 0) {
       for (i = 0; i < 4; i++) {
-        sprintf(key, "ShortDesire%li", i + 1);
+        sprintf(key, "ShortDesire%i", i + 1);
         if (GetPrivateProfileStringA(act->name, key, "", val, sizeof(val),
                                      ai_ActionIniPathTbl) != 0) {
           act->w1[i].k = (unsigned char)ai_GetDesireByName(val);
-          sprintf(key, "ShortChange%li", i + 1);
+          sprintf(key, "ShortChange%i", i + 1);
           GetPrivateProfileStringA(act->name, key, "", val, sizeof(val),
                                    ai_ActionIniPathTbl);
           act->w1[i].w = (float)atof(val);
@@ -1208,11 +1208,11 @@ int am_RegisterMethod(AIACT *a, int ini) {
           act->w1[i].k = 0xff;
           act->w1[i].w = 0.0f;
         }
-        sprintf(key, "LongDesire%li", i + 1);
+        sprintf(key, "LongDesire%i", i + 1);
         if (GetPrivateProfileStringA(act->name, key, "", val, sizeof(val),
                                      ai_ActionIniPathTbl) != 0) {
           act->w2[i].k = (unsigned char)ai_GetDesireByName(val);
-          sprintf(key, "LongChange%li", i + 1);
+          sprintf(key, "LongChange%i", i + 1);
           GetPrivateProfileStringA(act->name, key, "", val, sizeof(val),
                                    ai_ActionIniPathTbl);
           act->w2[i].w = (float)atof(val);

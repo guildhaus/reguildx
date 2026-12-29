@@ -2862,7 +2862,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             d2_Objs_ptr[ctl].captionX = -1;
             d2_Objs_ptr[ctl].captionY = 0;
             d2_Objs_ptr[ctl].centred = 1;
-            sprintf(d2_Objs_ptr[ctl].u.caption, "%s~ %li %s",
+            sprintf(d2_Objs_ptr[ctl].u.caption, "%s~ %i %s",
                     txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * goods.item[k]],
                     n - v, txt_Ptrs[TXT_MISC_STUFF_PIECES]);
             break;
@@ -7204,7 +7204,7 @@ int ai_UpdateInventoryWindow(void) {
     }
     value = d2_GetObjValue(ai_InvSlots_tbl[i].ctl);
     d2_SetObjValue(ai_InvSlots_tbl[i].ctl, 0, ai_InvSlots_tbl[i].obj->count, value);
-    sprintf(d2_Objs_ptr[ai_InvSlots_tbl[i].ctl].u.caption, "%s~ %li %s",
+    sprintf(d2_Objs_ptr[ai_InvSlots_tbl[i].ctl].u.caption, "%s~ %i %s",
             txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ai_InvSlots_tbl[i].obj->id],
             ai_InvSlots_tbl[i].obj->count, txt_Ptrs[TXT_MISC_STUFF_PIECES + 1]);
     use = ai_FindUsableGood(ai_InvSlots_tbl[i].obj->id);
@@ -7243,7 +7243,7 @@ int ai_UpdateInventoryWindow(void) {
         d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].captionX = -1;
         d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].captionY = 0;
         sprintf(d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].u.caption,
-                "%s~ %li St\xfc"
+                "%s~ %i St\xfc"
                 "ck",
                 txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ai_InvSlots_tbl[k].obj->id],
                 ai_InvSlots_tbl[k].obj->count);

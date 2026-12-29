@@ -1147,7 +1147,7 @@ void he_RunTrade(AIJOB *ev) {
             cm_SendExSellObject(cargo->objId, store->objId, g->id, n, ai_TownSlot, price);
           if (chr != 0 && chr->bld != 0)
             sprintf(buf,
-                    "Meister %s (%s) kauft f\xfcr %li Credits (hat %li) %li "
+                    "Meister %s (%s) kauft f\xfcr %i Credits (hat %i) %i "
                     "Einheiten %s",
                     chr->first, chr->bld->name, price * n, left, n,
                     (&ai_Goods[g->id])->name);

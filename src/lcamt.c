@@ -7254,8 +7254,7 @@ void ai_Miracle(AICHAR *me, int which,
     txt_Format(line, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_GESUNDHEIT + 1);
     sprintf(healed, "%s%s%s", title, text, line);
     txt_Format(line, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_GESUNDHEIT + 2);
-    sprintf(unhealed, "%s%s", title, text,
-            line); /* sic: the original's format drops the line */
+    sprintf(unhealed, "%s%s", title, text); /* sic: the original's format drops the line it passes */
     strcat(title, text);
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];

@@ -1104,7 +1104,7 @@ void d3_DisposeObject(D3OBJECT *obj) {
     scene = obj->scene;
     idx = -1;
     if (d3_DefaultScene != scene) {
-      sprintf(msg, "d3_DisposeObject(): invalid universe by object %s", obj);
+      sprintf(msg, "d3_DisposeObject(): invalid universe by object %s", obj->name);
       idx = (unsigned int)((char *)scene - (char *)d3_Scenes_afa5) / sizeof(D3SCENE);
       d3if_SelectScene(idx, 1);
     }
@@ -1609,7 +1609,7 @@ char d3_GetBounds(D3OBJECT *obj, D3OBJECT *camera, D3VECTOR *center,
 char d3_DeflateScene(unsigned int flags) {
   char msg[0x100];
 
-  sprintf(msg, "du %i %s (%i df: %i) -> %i", d3_FrameCount, d3_DefaultScene,
+  sprintf(msg, "du %i %s (%i df: %i) -> %i", d3_FrameCount, d3_DefaultScene->name,
           d3_CurrentScene, d3_SceneFlags, flags);
   if (d3_Terrain) { /* tl:0x4337b8: the terrain only, the objects keep their geometry (Direct3D 8 buffers) */
     if (flags & 2)
@@ -1627,7 +1627,7 @@ char d3_DeflateScene(unsigned int flags) {
 char d3_InflateScene(unsigned int flags) {
   char msg[0x100];
 
-  sprintf(msg, "iu %i %s (%i df: %i) -> %i", d3_FrameCount, d3_DefaultScene,
+  sprintf(msg, "iu %i %s (%i df: %i) -> %i", d3_FrameCount, d3_DefaultScene->name,
           d3_CurrentScene, d3_SceneFlags, flags);
   if (d3_Terrain) { /* tl:0x433828: the terrain only, as d3_DeflateScene */
     d3fl_Inflate(d3_Terrain);

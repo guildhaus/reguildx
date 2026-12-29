@@ -1331,7 +1331,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
     d2_Objs_ptr[slot->check].style = 0x22;
     d2_Objs_ptr[slot->check].captionX = 4;
     d2_Objs_ptr[slot->check].captionY = 0;
-    sprintf(d2_Objs_ptr[slot->check].u.caption, "%s~ %li %s",
+    sprintf(d2_Objs_ptr[slot->check].u.caption, "%s~ %i %s",
             txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * slot->good], slot->amount,
             txt_Ptrs[TXT_MISC_STUFF_PIECES]);
     if (slot->check >= 0)
@@ -2027,8 +2027,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   if (n == 0) {
     sprintf(buf,
             "lc_GebaeudeAusrichten(): Could not find any 3D-Object-Group "
-            "fitting this building...",
-            path);
+            "fitting this building...");
     err_Message(buf);
     return 0;
   }

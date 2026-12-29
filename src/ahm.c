@@ -388,7 +388,7 @@ int ahm_LoadIni(void) {
   if (ai_PlayerPrototypes == 0)
     goto fail2;
   for (i = 0; i < ai_PlayerPrototypeCount; i++) {
-    sprintf(sec, "PLR_%li", i);
+    sprintf(sec, "PLR_%i", i);
     GetPrivateProfileStringA(sec, "ATTR0", "42", buf, sizeof(buf), ini);
     ai_PlayerPrototypes[i].plr.attr[0] = ahm_ClampAttr(buf);
     GetPrivateProfileStringA(sec, "ATTR1", "42", buf, sizeof(buf), ini);
@@ -430,7 +430,7 @@ int ahm_LoadIni(void) {
     return 0;
   }
   for (i = 0; i < ai_RecipePrototypeCount; i++) {
-    sprintf(sec, "RCP_%li", i);
+    sprintf(sec, "RCP_%i", i);
     GetPrivateProfileStringA(sec, "ATTR0", "50", buf, sizeof(buf), ini);
     ai_RecipePrototypes[i].rcp.a = ahm_ClampShare(buf);
     GetPrivateProfileStringA(sec, "ATTR1", "25", buf, sizeof(buf), ini);

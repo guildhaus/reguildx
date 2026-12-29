@@ -1181,7 +1181,7 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
     drop->pos.x = vel.x * dt + drop->pos.x + move.x + o.x;
     if (drop->pos.x < -1000.0 || drop->pos.x > 1000.0) {
       char buf[128];
-      sprintf(buf, "Drop %li: X is %f", i, drop->pos.x);
+      sprintf(buf, "Drop %i: X is %f", i, drop->pos.x);
       sprintf(buf, "    Rain->WindX: %f    Rain->WindZ: %f", rain->windx,
               rain->windz);
       drop->pos.x = 0.0f;
@@ -1195,7 +1195,7 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
     drop->pos.y += (vel.y * dt + move.y + o.y);
     if (drop->pos.y < -1000.0 || drop->pos.y > 1000.0) {
       char buf[128];
-      sprintf(buf, "Drop %li: Y is %f", i, drop->pos.y);
+      sprintf(buf, "Drop %i: Y is %f", i, drop->pos.y);
       sprintf(buf, "    Rain->WindX: %f    Rain->WindZ: %f", rain->windx,
               rain->windz);
       drop->pos.y = 0.0f;
@@ -1209,7 +1209,7 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
     drop->pos.z += vel.z * dt + move.z * 2.0f;
     if (drop->pos.z < -1000.0 || drop->pos.z > 1000.0) {
       char buf[128];
-      sprintf(buf, "Drop %li: Z is %f", i, drop->pos.z);
+      sprintf(buf, "Drop %i: Z is %f", i, drop->pos.z);
       sprintf(buf, "    Rain->WindX: %f    Rain->WindZ: %f", rain->windx,
               rain->windz);
       drop->pos.z = 0.0f;

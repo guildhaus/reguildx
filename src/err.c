@@ -185,7 +185,7 @@ LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
                   WriteFile(log, "READ ", 5, &n, NULL);
                 else
                   WriteFile(log, "WRITE ", 6, &n, NULL);
-                sprintf(text, "0x%08X",
+                sprintf(text, "0x%08lX",
                         ep->ExceptionRecord->ExceptionInformation[1]);
                 WriteFile(log, text, strlen(text), &n, NULL);
                 WriteFile(log, crlf, 2, &n, NULL);
@@ -465,10 +465,10 @@ void err_Log(char *file, int line, char *text, int channel) {
   }
   if (err_Flags & ERR_LOG) {
     if (err_Flags & ERR_TIME)
-      sprintf(err_Buffer, "Time:%8lu\tModule '%s':\tLine:%lu:\t%s", timeGetTime(),
+      sprintf(err_Buffer, "Time:%8lu\tModule '%s':\tLine:%u:\t%s", timeGetTime(),
               file, line, text);
     else
-      sprintf(err_Buffer, "tModule '%s':\tLine:%lu:\t%s", file, line, text);
+      sprintf(err_Buffer, "tModule '%s':\tLine:%u:\t%s", file, line, text);
     err_Write(err_Buffer, err_Flags, channel);
   }
 }

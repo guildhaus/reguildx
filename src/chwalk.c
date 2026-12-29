@@ -114,7 +114,7 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
 
   ch->next = 0;
   if (ch->morph) {
-    sprintf(name, "morph_%i", ch);
+    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
     d3_ReleaseTexture(&ch->obj->material->surf[0], name);
     ad = d3_FindAnim(name);
     d3anim_Release(ad, 1);
@@ -392,7 +392,7 @@ void ch_WalkRotate(CHACTION *a) {
         ch->slot->stopped = 1;
       sprintf(buf,
               "ch_WalkOnPathRotation(): Have missed my treshhold... %s [%f %f]",
-              a->ch->obj, a->u.walk.end.x, a->u.walk.end.z);
+              a->ch->obj->name, a->u.walk.end.x, a->u.walk.end.z);
     }
   }
 }
@@ -543,7 +543,7 @@ void ch_ActWalkCells(CHACTION *a) {
     }
     if (!a->count) {
         if (ch->morph) {
-            sprintf(name, "morph_%i", ch);
+            sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
             d3_ReleaseTexture(&ch->obj->material->surf[0], name);
             ad = d3_FindAnim(name);
             d3anim_Release(ad, 1);
@@ -589,7 +589,7 @@ void ch_ActWalkCells(CHACTION *a) {
         if (restart) {
             ch->next = 0;
             if (ch->morph) {
-                sprintf(name, "morph_%i", ch);
+                sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
                 d3_ReleaseTexture(&ch->obj->material->surf[0], name);
                 ad = d3_FindAnim(name);
                 d3anim_Release(ad, 1);
@@ -831,7 +831,7 @@ next:
                 ch_SetPos(a->ch, &a->u.walk.end, 0);
             if (ch->slot)
                 ch->slot->stopped = 1;
-            sprintf(name, "ch_WalkOnPath(): Have missed my treshhold... %s [%f %f]", a->ch->obj,
+            sprintf(name, "ch_WalkOnPath(): Have missed my treshhold... %s [%f %f]", a->ch->obj->name,
                     a->u.walk.end.x, a->u.walk.end.z);
         }
     }

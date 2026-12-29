@@ -884,7 +884,7 @@ void ch_StopAnim(CHARACTER *ch) {
   D3ANIMSLOT *s;
 
   if (ch->slot) {
-    sprintf(name, "morph_%i", ch);
+    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
     if (!d3_FindAnim(name)) {
       if (obj->info &&
           d3anim_CreateMorphAnim(obj->info->mesh, ch->slot->data,
@@ -918,7 +918,7 @@ void ch_ReleaseMorph(CHARACTER *ch) {
   D3ANIMDATA *a;
 
   if (ch->morph) {
-    sprintf(name, "morph_%i", ch);
+    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
     d3_ReleaseTexture(&ch->obj->material->surf[0], name);
     a = d3_FindAnim(name);
     d3anim_Release(a, 1);
@@ -950,7 +950,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   if (ch->morph) {
     if (!(ch->morph->flags.b[1] & 0x20))
       return;
-    sprintf(name, "morph_%i", ch);
+    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
     d3_ReleaseTexture(&obj->material->surf[0], name);
     a = d3_FindAnim(name);
     d3anim_Release(a, 1);
@@ -962,7 +962,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   if (!ch->morph && ch->slot) {
     s = ch->slot;
     i = ch->next->first != -1 ? ch->next->first : 0;
-    sprintf(name, "morph_%i", ch);
+    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
     a = ch->slot->data;
     n = ch->next->frames[i].time - a->frames[ch->slot->frame].time;
     n = (n + a->frames[a->nframes - 1].time) / 2;
@@ -1007,7 +1007,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     f.b = 0;
     f.a = 0;
     if (!d3_FindAnim(ch->next->name)) {
-      sprintf(msg, "character/%s/%s.baf", ch->body, ch->next->name, ch->body);
+      sprintf(msg, "character/%s/%s.baf", ch->body, ch->next->name);
       d3_LoadAnimStream(msg, ch->next->name, 0);
     }
     ch->slot =
@@ -2451,7 +2451,7 @@ void ch_ActUsingGate(CHACTION *a) {
     else
       sprintf(buf,
               "UsingGate: d3sm_3D2SuperMap() failed... scene:%s   object:%s",
-              ch->scene, obj);
+              ch->scene->name, obj->name);
   }
   d3if_SelectScene(cur, 1);
   /* the port's: a shared body's fade whatever its model's state here */
@@ -3613,7 +3613,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   char name[0x60];
 
   if (ch->morph) {
-    sprintf(name, "morph_%i", ch);
+    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
     d3_ReleaseTexture(&ch->obj->material->surf[0], name);
     ad = d3_FindAnim(name);
     d3anim_Release(ad, 1);

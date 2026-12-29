@@ -288,7 +288,7 @@ void snd_UpdateRain(void) {
 /* stops locust sound s with log text t */
 #define SND_STOPLOG(s, t)                                                      \
   if ((s) != 0) {                                                              \
-    sprintf(snd_LocustLog, (t), (s));                                          \
+    sprintf(snd_LocustLog, (t), (unsigned)(uintptr_t)(s));                     \
     sb_Stop((s), 0);                                                           \
     (s)->delay = 0;                                                            \
     (s) = 0;                                                                   \
@@ -354,13 +354,13 @@ void snd_UpdateAnimals(void) {
         sprintf(snd_LocustLog,
                 "About to trigger hpLocusts ! Handlevalue before triggering is "
                 "%x, loopCount is %d.",
-                snd_Locusts, snd_Locusts != 0 ? snd_Locusts->loops : 0);
+                (unsigned)(uintptr_t)snd_Locusts, snd_Locusts != 0 ? snd_Locusts->loops : 0);
         snd_Locusts = sb_PlaySample(
             0, "Grillen_l", rng_PresRand() % snd_Animals[snd_AnimalSeason][1].count + 2,
             0x3f, (int)(h * snd_Animals[snd_AnimalSeason][1].vol * 127.0f), 0,
             0);
         sprintf(snd_LocustLog, "hpLocusts triggered ! Handlevalue is %x",
-                snd_Locusts);
+                (unsigned)(uintptr_t)snd_Locusts);
       }
       if (snd_AnimalSeason == 1) {
         if (snd_LocustsPerm == 0) {
@@ -368,19 +368,19 @@ void snd_UpdateAnimals(void) {
               0, "Grillen_l", 0, 0x3f,
               (int)(snd_Animals[1][1].vol * h * 127.0f) >> 1, 0, 0);
           sprintf(snd_LocustLog, "hpLocustsPerm triggered ! Handlevalue is %x",
-                  snd_LocustsPerm);
+                  (unsigned)(uintptr_t)snd_LocustsPerm);
         } else {
           sb_SetVolume(snd_LocustsPerm,
                        (int)(snd_Animals[1][1].vol * h * 127.0f) >> 1);
           sprintf(snd_LocustLog,
                   "hpLocustsPerm volume adjusted ! Handlevalue is %x",
-                  snd_LocustsPerm);
+                  (unsigned)(uintptr_t)snd_LocustsPerm);
         }
       } else if (snd_LocustsPerm != 0) {
         sprintf(snd_LocustLog,
                 "hpLocustsPerm stopped, reason: s_season != GM_SUMMER ! "
                 "Handlevalue is %x",
-                snd_LocustsPerm);
+                (unsigned)(uintptr_t)snd_LocustsPerm);
         sb_Stop(snd_LocustsPerm, 0);
         snd_LocustsPerm = 0;
         snd_LocustsPerm->delay =
@@ -389,7 +389,7 @@ void snd_UpdateAnimals(void) {
     } else if (n <= 100 && snd_AnimalSeason != 3) {
       sprintf(snd_LocustLog,
               "Adjusting Volume for hpLocusts (%x) and hpLocustsPerm (%x) !",
-              snd_Locusts, snd_LocustsPerm);
+              (unsigned)(uintptr_t)snd_Locusts, (unsigned)(uintptr_t)snd_LocustsPerm);
       if (snd_LocustsPerm != 0)
         sb_SetVolume(snd_LocustsPerm,
                      (int)(h * snd_Animals[snd_AnimalSeason][1].vol * 127.0f) >>
@@ -925,7 +925,7 @@ struct SBSAMPLE *snd_FindVoiceSample(int id, struct SBBANK *bank, char *text,
     }
     sprintf(buf, "%s%s", text, sfx);
   } else {
-    sprintf(buf, text);
+    strcpy(buf, text); /* @original: sprintf(buf, text); the sample names hold no '%' */
   }
   if (isvar != 0 && var >= 0) {
     s = sb_GetVariation(bank, buf, var);

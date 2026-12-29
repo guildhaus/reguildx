@@ -837,7 +837,7 @@ int io_PrintText(intptr_t fmt, ...) {
       case 'I':
         if (dig != -1) {
           v = va_arg(ap, int);
-          sprintf(fmtbuf, "%0%ii", dig);
+          strcpy(fmtbuf, "%ii"); /* as above */
           sprintf(tmp, fmtbuf, v);
           memmove(&buf[pos + strlen(tmp) - 3], &buf[pos],
                   strlen(buf) + 1 - pos);
@@ -1340,9 +1340,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
           v = va_arg(ap, int);
           if (v > 1 || v == 0)
             plural = 1;
-          sprintf(
-              fmtbuf, "%0%ii",
-              dig); /* as the original: "%0%" is a '%', the format becomes "%ii" */
+          strcpy(fmtbuf, "%ii"); /* @original: sprintf(fmtbuf, "%0%ii", dig): "%0%" is a '%', dig unused */
           sprintf(tmp, fmtbuf, v);
           memmove(&buf[pos + strlen(tmp) - 3], &buf[pos],
                   strlen(buf) + 1 - pos);
