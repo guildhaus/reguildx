@@ -2720,15 +2720,16 @@ void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx) {
     cm_DuelChooseRound(r, m);
 }
 /* 0x4e0010, the run function of scene kind 0, the picture show: loads the scene "cutscene_toby.ed3", runs the party
-   twice (its members' texts, the kind's callbacks are the noop) and leaves the scene */
+   twice (its members' texts, the kind's callbacks are the noop) and leaves the scene.
+   The port's: the show runs shared (cm_SharedKinds) and books nothing; its party rounds are left out, as their
+   answers are the noop's and each round's exchange of them waited for machines that do not show it */
 
 void cm_RunPictureShow(G28REC *m) {
   cm_LoadEventScene("cutscene_toby.ed3");
-  cm_RunSceneParty(m, 0);
-  cm_RunSceneParty(m, 0);
   cm_WaitTicks(5);
   cm_LeaveEventScene();
 }
+static void cm_ResolveNothing(G28REC *m) {}
 /* 0x4e0040, the execution's aftermath (the fourth callback of the execution event, cm_RegisterSceneKind kind 5 with the scene
    0x4e01e0) for the delinquent m->members[0]: unless m->quiet is set, the delinquent's player (kinds 6 / 7) gets the note
    text 0x11c5 + TXT_CUTSCENES_MB_HINRICHTUNG_DORTHIN; then every player's character among the other members gets the note text 0x11c8 with
@@ -2781,7 +2782,8 @@ int cm_ExecutionAftermath(G28REC *m) {
    cm_StartSceneRain(500)), the track "ArmerDelinquent", the four names (members [1], [0], [2], [3], a random name for one
    not found) to "hinrichtung-create", the intro; at the host's player the delinquent's health goes down by (f01c + 5);
    the way's scene, the pause dur[way], the exit scene; then cm_StopSceneRain unless the weather was fair (w 0, as the
-   original tests it), the sky destroyed. Nothing when the delinquent is not found */
+   original tests it), the sky destroyed. Nothing when the delinquent is not found.
+   The port's: the health is cm_ResolveExecution's, on every machine at the party's shared end */
 
 void cm_RunExecution(G28REC *m) {
   int w = cm_Random(3);
@@ -2820,8 +2822,6 @@ void cm_RunExecution(G28REC *m) {
   cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-create.esc", buf);
   cm_WaitEvent(cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-intro.esc",
                                 ""));
-  if (m->host == ai_Chars[ai_PlayerId].netId)
-    gm_AddHealth(v->id, (int)-(v->f01c + 5.0f));
   switch (m->variant) {
   case 0:
     cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-kopf.esc",
@@ -2852,6 +2852,13 @@ void cm_RunExecution(G28REC *m) {
   cm_LeaveEventScene();
   d2_CutsceneActive = 0;
   cm_EndSpecialTrack();
+}
+/* the execution's booking, from cm_RunExecution (0x4e01e0), where the host's machine took it after the intro */
+static void cm_ResolveExecution(G28REC *m) {
+  AICHAR *v = gm_FindChar(m->members[0]);
+
+  if (v != 0)
+    gm_AddHealth(v->id, (int)-(v->f01c + 5.0f));
 }
 /* 0x4e0580, the check function of the wedding (scene kind 6, run function 0x4e0770) for its party m: of its two
    members m->members[0] / [1] the first gets the note text 0x11c3 naming the second (cm_SendPartyNote) when both exist
@@ -3095,7 +3102,9 @@ int cm_CheckBirth(G28REC *m) {
    (random 0 / 1, + 2 for a girl, + 4 when members[0] has sex 1), 2 .. 5 screams "_GEBURT_GESCHREI" with random delays; then the
    view "cutscenes\\geburt" with the text 0x1aae (a boy) / 0x1aaf and the name box ("$L%t" with the child's first name,
    15 characters) until Enter or the box losing the focus gives a non-empty name, the frames end or the tutorial runs; the
-   name box's text is sent as the child's first name (16 bytes at +0x30). Nothing when one of them is not found */
+   name box's text is sent as the child's first name (16 bytes at +0x30). Nothing when one of them is not found.
+   The port's: the child's kind is cm_ResolveBirth's, on every machine at the party's shared end; the name stays the
+   showing player's answer, sent */
 
 void cm_RunBirth(G28REC *m) {
   char name[0x10];
@@ -3107,14 +3116,6 @@ void cm_RunBirth(G28REC *m) {
   b = gm_FindChar(m->members[1]);
   if (a == 0 || b == 0)
     return;
-  {
-    int kind;
-
-    kind = 8;
-    cm_BeginFieldBlock(b, b->netId);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &kind);
-    cm_SendFieldDeltas();
-  }
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
   bank = cm_LoadVoiceBank("GEBURT.sbf", 0);
@@ -3134,9 +3135,10 @@ void cm_RunBirth(G28REC *m) {
         cm_QueueVoice(-8, bank, "_GEBURT", cm_Random(2) + 6, 0);
     }
     if (cm_RunSceneTicksOrClick(0x3e8, 0, 0) == 0) {
+      /* the scream's delay was util_Random's, the town's generator: it is the party's, as the other draws */
       for (k = cm_Random(4) + 2; k > 0; k--)
         cm_QueueVoice(-8, bank, "_GEBURT_GESCHREI", cm_Random(5),
-                      util_Random(0x800) + 0x3e8);
+                      cm_Random(0x800) + 0x3e8);
       cm_RunSceneTicksOrClick(0x1b58, 0, 0);
     }
   }
@@ -3173,6 +3175,53 @@ void cm_RunBirth(G28REC *m) {
   cm_EndSpecialTrack();
   d2_CutsceneActive = 0;
 }
+/* the birth's booking, from cm_RunBirth (0x4e0f70): the child becomes a child (kind 8) */
+static void cm_ResolveBirth(G28REC *m) {
+  AICHAR *b = gm_FindChar(m->members[1]);
+  int kind = 8;
+
+  if (gm_FindChar(m->members[0]) == 0 || b == 0)
+    return;
+  cm_BeginFieldBlock(b, b->netId);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &kind);
+  cm_SendFieldDeltas();
+}
+/* the death's outcomes (G28REC.variant, cm_ResolveDeath) */
+enum {
+  CM_DEATH_ASK,     /* an adult relative: the player is asked (the insurance) or picks the heir */
+  CM_DEATH_REVIVED, /* the insurance revived the person without asking */
+  CM_DEATH_OVER,    /* a single player game ends */
+  CM_DEATH_FORFEIT  /* the estate is forfeited, the person starts anew */
+};
+/* the forfeit's announcement for its party's cutscene, made on every machine by cm_ResolveDeath */
+static char cm_EstateText[0x1fb8];
+static int cm_EstateParty = -1;
+
+/* the death's bookings, from cm_RunDeath (0x4e1250): its outcome, the revival without the question, the forfeit */
+static void cm_ResolveDeath(G28REC *m) {
+  AICHAR *a = gm_FindChar(m->members[0]);
+  float life = 100.0f;
+  int kin, zero = 0;
+
+  if (a == 0)
+    return;
+  if (gm_HasAdultRelative(a, &kin) != 0)
+    m->variant = CM_DEATH_ASK;
+  else if ((a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0) {
+    m->variant = CM_DEATH_REVIVED;
+    cm_BeginFieldBlock(a, a->netId);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
+    cm_SendFieldDeltas();
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
+  } else if ((ai_GameFlags & GAME_SINGLE) != 0)
+    m->variant = CM_DEATH_OVER;
+  else {
+    m->variant = CM_DEATH_FORFEIT;
+    gm_ForfeitEstate(a, cm_EstateText, 1);
+    cm_EstateParty = m->id;
+  }
+}
 /* 0x4e1220, the check of the death scene (kind 8): 1 when the health (gm_CharacterHealth) of the dying m->members[0] is
    not above 0 */
 
@@ -3189,11 +3238,13 @@ int cm_DeathSceneCheck(G28REC *m) {
    play on is asked (text 0x40fb): yes revives the person (f01c 100, v024 0, the flag 2), no (or another person) opens the
    family tree with TXT_CUT_TOD; without one such a person is told (0x40fc) and revived all the same; else in a
    game of the flag 8 the game is over (text 0x1ab4 with relatives, 0x1ab3 without, back to main_GameLoop); else the
-   estate is forfeited (gm_ForfeitEstate) and its text shown */
+   estate is forfeited (gm_ForfeitEstate) and its text shown.
+   The port's: which of them is cm_ResolveDeath's (m->variant), on every machine at the party's shared end, as are the
+   revival without the question and the forfeit; the question and the family tree stay the showing player's
+   answers, sent */
 
 void cm_RunDeath(G28REC *m) {
   char buf[0x400];
-  char estate[0x1fb8];
   AICHAR *a = gm_FindChar(m->members[0]);
   int hours[6] = {8, 10, 12, 15, 18, 20};
   int stage, i, sc;
@@ -3243,7 +3294,7 @@ void cm_RunDeath(G28REC *m) {
   }
   sb_PlaySample(0, "GLOCKEN_r", 1, 0x3f, 0x7f, 0, 0);
   d2_CutsceneActive = 0;
-  if (gm_HasAdultRelative(a, &kin) != 0) {
+  if (m->variant == CM_DEATH_ASK) {
     revive = 0;
     if ((a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0) {
       txt_Format(buf, TXT_MN_VERSICHERUNG_TOT, TXT_MN_VERSICHERUNG_UEBERSCHRIFT,
@@ -3265,21 +3316,12 @@ void cm_RunDeath(G28REC *m) {
       cm_SendFieldDeltas();
       cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
     }
-  } else if ((a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0) {
-    int zero;
-    float life;
-
-    zero = 0;
-    life = 100.0f;
+  } else if (m->variant == CM_DEATH_REVIVED) {
     txt_Format(buf, TXT_MN_VERSICHERUNG_TOT_AUTOMATISCH,
                TXT_MN_VERSICHERUNG_UEBERSCHRIFT, a->id);
     cm_MessageBox((intptr_t)buf, 0x10);
-    cm_BeginFieldBlock(a, a->netId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
-    cm_SendFieldDeltas();
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
-  } else if ((ai_GameFlags & GAME_SINGLE) != 0) {
+  } else if (m->variant == CM_DEATH_OVER) {
+    gm_HasAdultRelative(a, &kin);
     a->health = 0;
     ai_GameOver = 1;
     if (kin != 0)
@@ -3288,10 +3330,8 @@ void cm_RunDeath(G28REC *m) {
       txt_Format(buf, TXT_CUT_TOD + 1, a->id);
     cm_MessageBox((intptr_t)buf, 0);
     sv_PopTo(main_GameLoop);
-  } else {
-    gm_ForfeitEstate(a, estate, 1);
-    cm_MessageBox((intptr_t)estate, 0x10);
-  }
+  } else if (cm_EstateParty == m->id)
+    cm_MessageBox((intptr_t)cm_EstateText, 0x10);
   cm_FadeToBlack();
   cm_StopScript(sc);
   cm_WaitEvent(sc);
@@ -3307,12 +3347,12 @@ void cm_RunDeath(G28REC *m) {
    "sky_dunkel_01" and "cutscenes\\pleite\\enter_Pleite.esc" (given the light set as text); unless a click ends a pause:
    the voices "_PLEITE_HS" 0 .. 2, the rain (250), the voices 3 .. 5. Then the text 0x1ab1 (0x3fda in a game of the flag 4)
    with the person's name as a message; in a game of the flag 8 the game is over (back to main_GameLoop), else the estate is
-   forfeited (gm_ForfeitEstate, its text not shown) */
+   forfeited (gm_ForfeitEstate, its text not shown).
+   The port's: the forfeit is cm_ResolveBankruptcy's, on every machine at the party's shared end */
 
 void cm_RunBankruptcy(G28REC *m) {
   char stagetext[0x100];
   char buf[0x200];
-  char estate[0x1fb8];
   AICHAR *a = gm_FindChar(m->members[0]);
   int hours[6] = {8, 10, 12, 15, 18, 20};
   int i, stage, sc;
@@ -3369,9 +3409,16 @@ void cm_RunBankruptcy(G28REC *m) {
     a->health = 0;
     ai_GameOver = 1;
     sv_PopTo(main_GameLoop);
-    return;
   }
-  gm_ForfeitEstate(a, estate, 0);
+}
+/* the bankruptcy's booking, from cm_RunBankruptcy (0x4e1700): a network game's bankrupt forfeits the estate (a single
+   player game ends in the cutscene) */
+static void cm_ResolveBankruptcy(G28REC *m) {
+  char estate[0x1fb8];
+  AICHAR *a = gm_FindChar(m->members[0]);
+
+  if (a != 0 && (ai_GameFlags & GAME_SINGLE) == 0)
+    gm_ForfeitEstate(a, estate, 0);
 }
 /* 0x4e19a0, the check function of the auction (scene kind 10, run function 0x4e1a80) for its party m: the auctioned
    building m->auction.building and its start price m->auction.price go into the text 0x3fd9, joined with
@@ -3745,12 +3792,13 @@ void cm_AuctionAskAI(CMCUTINFO *r, void *ctx) {
 /* 0x4e2860, the run function of scene kind 11, the sale of the object m->thing (of the seller m->members[0] to the
    buyers m->members[1 .. 4]): the scene of the object (gm_FindById, cm_ShowObjectScene with the place id 0x17), or
    "ob_SALON.ed3" when it has none; a pause of 5 ticks, then every buyer and the seller raise their relation to each
-   other by 10 (cm_SendRelations, both ways) */
+   other by 10 (cm_SendRelations, both ways).
+   The port's: the relations are cm_ResolveSale's, on every machine at the party's shared end, once: the original's
+   every machine ran the sale (it has no check) and sent them */
 
 void cm_RunSale(G28REC *m) {
   AIBLD *o;
-  int f, i;
-  int *p;
+  int f;
 
   f = 0;
   cm_PlaySpecialTrack(0);
@@ -3762,18 +3810,22 @@ void cm_RunSale(G28REC *m) {
     cm_LoadEventScene("ob_SALON.ed3");
   }
   cm_WaitTicks(5);
-  p = &m->members[1];
-  for (i = 0; i < 4; i++, p++) {
-    if (*p != -1) {
-      cm_SendRelations(m->members[0], *p, 10, 1);
-      cm_SendRelations(*p, m->members[0], 10, 1);
-    }
-  }
   if (f != 0) {
     cm_FadeToBlack();
     cm_LeaveEventScene();
   }
   cm_EndSpecialTrack();
+}
+/* the sale's bookings, from cm_RunSale (0x4e2860) */
+static void cm_ResolveSale(G28REC *m) {
+  int i;
+
+  for (i = 1; i <= 4; i++) {
+    if (m->members[i] != -1) {
+      cm_SendRelations(m->members[0], m->members[i], 10, 1);
+      cm_SendRelations(m->members[i], m->members[0], 10, 1);
+    }
+  }
 }
 
 /* 0x4e2910, shows the scene of the object o (a building record) for the place id: when o is the current building
@@ -5107,13 +5159,16 @@ static G28REC *cm_NextPartyById(int after, int below) {
    members' answers until its deadline (the original's answer time; then a member's default answer) and in the step
    after resolves it in place and ends it. Its cutscene is presentation only, run from a copy (cm_OwedParties) where
    the original ran it (cm_PartyOwed). The kinds that run so are cm_SharedKinds'; the others still end by
-   CMSYS_PARTY_END after a machine's cutscene. */
+   CMSYS_PARTY_END after a machine's cutscene. A shared kind's cutscene may still ask its player what the original
+   asked there and send the answer (a child's name, a death's heir), until those become the run's answers. */
 typedef struct CMSHAREDKIND {
   void (*resolve)(G28REC *p); /* the party's bookings, from the original's run function */
   int answerMinutes;
 } CMSHAREDKIND;
 static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
-    [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0},
+    [0] = {cm_ResolveNothing, 0},     [5] = {cm_ResolveExecution, 0}, [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0},
+    [7] = {cm_ResolveBirth, 0},       [8] = {cm_ResolveDeath, 0},     [9] = {cm_ResolveBankruptcy, 0},
+    [11] = {cm_ResolveSale, 0},
 };
 
 int cm_RunsShared(const G28REC *p) {

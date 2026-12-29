@@ -207,12 +207,15 @@ region, by ascending id:
   22:00 or later goes on by 9 hours.
 - Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
 
-A party of a kind that runs shared (`cm_SharedKinds`: the wedding) is then run in the same step on every machine
-(`cm_StepPartyRun`): once its time has passed it opens, with a deadline of the kind's answer time (the members'
-answers are taken until then); in the step after the deadline its bookings apply in place (the kind's resolve
-function, split from the original's run function) and the party ends, with no end message. Its cutscene is
-presentation only: a machine that would have run it (`cm_PartyOwed`) keeps a copy and shows it from its frames. The
-run's stage, deadline and answers are saved.
+A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the execution, the wedding, the birth, the
+death, the bankruptcy and the sale) is then run in the same step on every machine (`cm_StepPartyRun`): once its time
+has passed it opens, with a deadline of the kind's answer time (the members' answers are taken until then); in the
+step after the deadline its bookings apply in place (the kind's resolve function, split from the original's run
+function) and the party ends, with no end message. A death's outcome (the question, the revival, the game's end, the
+forfeit) is decided there too, and the sale's relations are applied once, where every machine of the original ran it
+and sent them. Its cutscene is presentation, except for what it still asks its player and sends (a child's name, a
+death's heir or insurance): a machine that would have run it (`cm_PartyOwed`) keeps a copy and shows it from its
+frames. The run's stage, deadline and answers are saved.
 
 Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
 come, the run, the owed runs and the end (`cm_UpdateParties`).

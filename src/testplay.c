@@ -2503,6 +2503,42 @@ static void tp_Wedding(const TPSTEP *st, const char *line) {
                partner->netId, n);
   cm_SendNewParty(&party);
 }
+/* SCENE: a party of a kind that asks nobody (cmscene.c cm_SharedKinds) in m minutes, the player its host: 0 the
+   picture show, 5 the execution of the k-th courtship candidate witnessed by the player (quiet: the aftermath sends
+   no notes), 11 the sale of nothing (thing -1) by the player to that candidate */
+static void tp_Scene(const TPSTEP *st, const char *line) {
+  AICHAR *other = 0;
+  G28REC party;
+  int kind = st->args[0], n = 0;
+
+  if (kind != 0 && kind != 5 && kind != 11) {
+    netsum_Trace("testplayer: skipped \"%s\": kind %d", line, kind);
+    return;
+  }
+  memset(&party, 0, sizeof(party));
+  party.host = ai_Chars[ai_PlayerId].netId;
+  party.members[0] = ai_Chars[ai_PlayerId].netId;
+  party.used = 1;
+  if (kind != 0) {
+    other = tp_Candidate(st->args[1], &n);
+    if (other == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": %d candidates", line, n);
+      return;
+    }
+    party.members[kind == 5 ? 0 : 1] = other->netId;
+    party.members[kind == 5 ? 1 : 0] = ai_Chars[ai_PlayerId].netId;
+    party.used = 2;
+  }
+  party.kind = (unsigned char)kind;
+  party.quiet = 1;
+  party.flags = TP_FIGHT_FLAGS;
+  party.thing = -1;
+  party.time = ai_Time_rec;
+  gm_AddTime(&party.time, 0, st->args[2], 0);
+  netsum_Trace("testplayer: \"%s\" (%u and %d of %d candidates)", line, ai_Chars[ai_PlayerId].netId,
+               other != 0 ? (int)other->netId : -1, n);
+  cm_SendNewParty(&party);
+}
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
 static void tp_Fight(const TPSTEP *st, const char *line) {
   tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]));
@@ -2868,6 +2904,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_WEDDING:
     tp_Wedding(st, line);
+    return;
+  case TP_SCENE:
+    tp_Scene(st, line);
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);
