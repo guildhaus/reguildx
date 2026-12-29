@@ -2733,7 +2733,10 @@ typedef struct
     { /* of a cart (gm_Query kind 0x1d) */
       int bldId; /* 0x1c, the id of its building (main_EndRound looks it up with gm_BuildQuery(1, 1, id)) */
       unsigned int
-          flags20; /* 0x20, bit 1 (2) is cleared for the carts of the current building when the selection resets (sv_ResetSelection) */
+          flags20; /* 0x20, bit 0: a master of its building works on an order, the cart is his (sv_MarkMasterCarts
+                      sets it each minute): its transport's escorts come from the goods' value, a market goal is
+                      the nearest market, no arrival news, no patrol, and the transport window keeps the player's
+                      escort, route and sending off it (he_c.c, lcdom.c); no other bit is set */
       struct AIJOB *
           job24; /* 0x24, a job whose cartBld names a building (sv_RefreshPanel prints that building's kind; reasoned: the job the cart runs) */
       signed char

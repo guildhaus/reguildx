@@ -4539,12 +4539,14 @@ void sv_HoverPick(void) {
     sv_HoverLast = ai_PickedObject;
   }
 }
-/* 0x52adb0, resets the selection (item, object, model, sv_SelectedExtra) and clears the bit 2 of the carts (kind 0x1d) of the building ai_FallbackBuilding; without a player building (ai_PlayerBuilding) and without a fallback it
-   takes the first one gm_BuildQuery(1, 0, 0x44) finds. The player-building arm tests the global itself before the
-   common test of b (the original tests the value twice there) */
+/* 0x52adb0, resets the selection (item, object, model, sv_SelectedExtra) and sv_OtherSelected when there is a
+   building ai_FallbackBuilding; without a player building (ai_PlayerBuilding) and without a fallback it takes the
+   first one gm_BuildQuery(1, 0, 0x44) finds. The player-building arm tests the global itself before the common test
+   of b (the original tests the value twice there). @original then cleared bit 1 (2) of AIOBJ.cart.flags20 of the
+   building's carts (kind 0x1d): nothing sets or reads that bit, and the field is shared, so one machine's interface
+   must not write it */
 void sv_ResetSelection(void) {
   AIBLD *b;
-  AIOBJ *o;
 
   sv_SelectedItemObj = 0;
   sv_PickedObject = 0;
@@ -4562,12 +4564,6 @@ void sv_ResetSelection(void) {
   if (b == 0)
     return;
   sv_OtherSelected = 0;
-  o = gm_Query(b->objList, 1, 5);
-  while (o != 0) {
-    if (ai_Goods[o->id].type == 0x1d)
-      o->cart.flags20 &= ~2u;
-    o = gm_QueryNext();
-  }
 }
 /* 0x52ae40, clears the group selection: the focus 0x7662c0, 0x6f2304, the selected flag (+0x21c stride: +0x188 of the character records at 0x770d08) and 0x6f2334 */
 

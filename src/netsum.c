@@ -209,8 +209,9 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
   ns_Uint(r, "fill", o->fill);
   ns_Hex(r, "flags13", (unsigned char)o->flags13);
   if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART) {
-    /* a cart: its data holds pointers (job24, route) and a selection bit (flags20) */
+    /* a cart: its data holds pointers (job24, route) */
     ns_Int(r, "cartBld", o->cart.bldId);
+    ns_Hex(r, "flags20", (unsigned char)o->cart.flags20);
     ns_Int(r, "job24", (int)ns_JobId(o->cart.job24));
     ns_Int(r, "escort", o->cart.escort);
     ns_Int(r, "routeIdx", o->cart.routeIdx);
