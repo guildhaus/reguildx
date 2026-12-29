@@ -288,7 +288,7 @@ struct SBSAMPLE;
 #include "d3_sm.h"
 
 typedef struct CHACTION CHACTION;
-typedef int (*CHACTFUNC)(CHACTION *a);
+typedef void (*CHACTFUNC)(CHACTION *a);
 typedef void (*CHACTCB)(
     CHACTION *a); /* func2: its result is not read (ch_UpdateAction) */
 

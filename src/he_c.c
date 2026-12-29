@@ -134,7 +134,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "netsum.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-#define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
 /* clang-format on */
 int gm_SumListMoney(
     void *

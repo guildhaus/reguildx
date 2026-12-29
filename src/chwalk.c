@@ -1068,24 +1068,24 @@ int ch_Open(void) {
   memset(ch_PresQueue, 0, CH_PRES_QUEUE * sizeof(CHACTION));
   memset(ch_ActDefinitionsTbl, 0, sizeof(ch_ActDefinitionsTbl));
   memset(ch_List, 0, sizeof(ch_List));
-  ch_DeclareAction(7, (CHACTFUNC)ch_ActTurn, 1, "bewegung/dreh_90_rechts", 2);
-  ch_DeclareAction(0, (CHACTFUNC)ch_ActAnimOnce, 1, "", 0);
-  ch_DeclareAction(0x17, (CHACTFUNC)ch_ActPlay, 1, "", 0);
-  ch_DeclareAction(0x2d, (CHACTFUNC)ch_ActWalk, 1, "bewegung/gehen", 3);
-  ch_DeclareAction(0x3a, (CHACTFUNC)ch_ActWalkCells, 1, "bewegung/gehen", 3);
-  ch_DeclareAction(0x39, (CHACTFUNC)ch_ActWalk2RndDummy, 1, "", 1);
-  ch_DeclareAction(0x2e, (CHACTFUNC)ch_ActPlay, 1, "", 1);
-  ch_DeclareAction(0x2f, (CHACTFUNC)ch_ActSitDown, 1, "", 0);
-  ch_DeclareAction(0x30, (CHACTFUNC)ch_ActStandUp, 1, "", 0);
-  ch_DeclareAction(0x31, (CHACTFUNC)ch_ActTakingObject, 1, "", 0);
-  ch_DeclareAction(0x32, (CHACTFUNC)ch_ActDroppingObject, 1, "", 0);
-  ch_DeclareAction(0x33, (CHACTFUNC)ch_ActMove2Universe, 1, "", 3);
-  ch_DeclareAction(0x35, (CHACTFUNC)ch_ActTurnTo, 1, "", 1);
-  ch_DeclareAction(0x36, (CHACTFUNC)ch_ActPlayOnce, 1, "", 0);
-  ch_DeclareAction(0x37, (CHACTFUNC)ch_ActSetVisible, 1, "", 1);
-  ch_DeclareAction(0x38, (CHACTFUNC)ch_ActFade, 1, "", 1);
-  ch_DeclareAction(0x3b, (CHACTFUNC)ch_ActWait, 1, "", 1);
-  ch_DeclareAction(0x34, (CHACTFUNC)ch_ActUsingGate, 1, "", 5);
+  ch_DeclareAction(7, ch_ActTurn, 1, "bewegung/dreh_90_rechts", 2);
+  ch_DeclareAction(0, ch_ActAnimOnce, 1, "", 0);
+  ch_DeclareAction(0x17, ch_ActPlay, 1, "", 0);
+  ch_DeclareAction(0x2d, ch_ActWalk, 1, "bewegung/gehen", 3);
+  ch_DeclareAction(0x3a, ch_ActWalkCells, 1, "bewegung/gehen", 3);
+  ch_DeclareAction(0x39, ch_ActWalk2RndDummy, 1, "", 1);
+  ch_DeclareAction(0x2e, ch_ActPlay, 1, "", 1);
+  ch_DeclareAction(0x2f, ch_ActSitDown, 1, "", 0);
+  ch_DeclareAction(0x30, ch_ActStandUp, 1, "", 0);
+  ch_DeclareAction(0x31, ch_ActTakingObject, 1, "", 0);
+  ch_DeclareAction(0x32, ch_ActDroppingObject, 1, "", 0);
+  ch_DeclareAction(0x33, ch_ActMove2Universe, 1, "", 3);
+  ch_DeclareAction(0x35, ch_ActTurnTo, 1, "", 1);
+  ch_DeclareAction(0x36, ch_ActPlayOnce, 1, "", 0);
+  ch_DeclareAction(0x37, ch_ActSetVisible, 1, "", 1);
+  ch_DeclareAction(0x38, ch_ActFade, 1, "", 1);
+  ch_DeclareAction(0x3b, ch_ActWait, 1, "", 1);
+  ch_DeclareAction(0x34, ch_ActUsingGate, 1, "", 5);
   memset(ch_Fades, 0, sizeof(ch_Fades));
   ch_PathMap = ch_MapAlloc(60.0f);
   return 1;
@@ -1179,7 +1179,7 @@ CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
         }
     }
     ch_CheckQueue(ch, a);
-    if (a->func == (CHACTFUNC)ch_ActAnimOnce)
+    if (a->func == ch_ActAnimOnce)
         a->args[0] = a->type;
     return a;
   /* clang-format on */
@@ -1210,7 +1210,7 @@ CHACTION *ch_AddActionCB(CHARACTER *ch, CHACTCB func2, unsigned char frame,
   a->started = 0;
   a->func2 = func2;
   a->func2Frame = frame;
-  if (a->func == (CHACTFUNC)ch_ActAnimOnce)
+  if (a->func == ch_ActAnimOnce)
     a->args[0] = a->type;
   return a;
 }

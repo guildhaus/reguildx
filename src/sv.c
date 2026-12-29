@@ -5231,13 +5231,13 @@ void sv_MarkMasterCarts(void) {
     }
   }
 }
-/* 0x52c4a0, releases the speech bubble of the object o (the ch field of its sv_BubblesArray record) */
+/* 0x52c4a0, releases the speech bubble of the character ch (the ch field of its sv_BubblesArray record) */
 
-void sv_ReleaseBubble(int o) {
+void sv_ReleaseBubble(CHARACTER *ch) {
   int i;
 
   for (i = 0; i < 0x40; i++) {
-    if ((int)sv_BubblesArray[i].ch == o) {
+    if (sv_BubblesArray[i].ch == ch) {
       sv_BubblesArray[i].ch = 0;
       return;
     }
@@ -5276,7 +5276,7 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
   b->time = d3_Time;
   b->ch = ch;
   b->text = text;
-  ch->onDelete = (void (*)(struct CHARACTER *))sv_ReleaseBubble;
+  ch->onDelete = sv_ReleaseBubble;
   if (name != 0)
     strcpy(b->name, name);
   else

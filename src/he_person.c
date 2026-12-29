@@ -139,7 +139,6 @@ int he_RegisterEventTypes22(void);
 #include "aishared.h" /* the port's: a human who left the game */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-#define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
 /* clang-format on */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
@@ -4962,7 +4961,7 @@ void he_RunInnSim(AIJOB *e) {
       continue;
     price1 = (int)(gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_TownSlot) * 1.5);
     price2 = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_TownSlot) * 1.5);
-    guests = util_RandomInt(4) + 3;
+    guests = util_Random(4) + 3;
     wealth = gm_GetGoodsValue(&ai_Chars[i]);
     lim = price1 > price2 ? price1 : price2;
     if ((float)wealth > (float)lim * 0.65f && inns[idx].drink1 != 0 &&

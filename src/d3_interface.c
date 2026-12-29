@@ -185,7 +185,8 @@ char d3if_Show(D3OBJECT *obj, char show) {
 }
 /* 0x447260, d3_ForEachObject callback of d3if_ShowTree (the same as d3if_Show, without the type 6 test) */
 
-char d3if_ShowCB(D3OBJECT *obj, char show) {
+char d3if_ShowCB(D3OBJECT *obj, void *ctx) {
+  char show = (char)(uintptr_t)ctx;
   char buf[64];
   char *p, *q;
 
@@ -217,7 +218,7 @@ char d3if_ShowCB(D3OBJECT *obj, char show) {
 
 char d3if_ShowTree(D3OBJECT *obj, char show) {
   if (obj) {
-    d3_ForEachObject(d3_DefaultScene, obj, 0x3ff, (D3OBJECTCB)d3if_ShowCB,
+    d3_ForEachObject(d3_DefaultScene, obj, 0x3ff, d3if_ShowCB,
                      (void *)(uintptr_t)(unsigned char)show);
     return 1;
   }

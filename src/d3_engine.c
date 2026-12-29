@@ -728,7 +728,9 @@ void d3_SetFog(float start, float end, D3COLOR color) { /* tl:0x431b70: on every
 }
 /* 0x43b670, d3_ForEachObject callback of d3_UpdateObject: marks an object for an update. */
 
-char d3_MarkDirtyCB(D3OBJECT *obj, unsigned char full) { /* tl:0x431c60, the TL's flag bits */
+char d3_MarkDirtyCB(D3OBJECT *obj, void *ctx) { /* tl:0x431c60, the TL's flag bits */
+  unsigned char full = (unsigned char)(uintptr_t)ctx;
+
   obj->state |= 4;
   if (full)
     obj->stateFlags &= ~D3OF_WORLDCURRENT;
@@ -739,13 +741,13 @@ char d3_MarkDirtyCB(D3OBJECT *obj, unsigned char full) { /* tl:0x431c60, the TL'
    bit 2, and with full also the world matrix bit). */
 
 void d3_UpdateObject(D3OBJECT *obj, unsigned char full) {
-  d3_ForEachObject(d3_DefaultScene, obj, 0x1ff, (D3OBJECTCB)d3_MarkDirtyCB,
+  d3_ForEachObject(d3_DefaultScene, obj, 0x1ff, d3_MarkDirtyCB,
                    (void *)(uintptr_t)full);
 }
 /* 0x43b6e0, marks all objects of the default scene for an update. */
 
 void d3_UpdateAll(unsigned char full) {
-  d3_ForEachObject(d3_DefaultScene, 0, 0x1ff, (D3OBJECTCB)d3_MarkDirtyCB,
+  d3_ForEachObject(d3_DefaultScene, 0, 0x1ff, d3_MarkDirtyCB,
                    (void *)(uintptr_t)full);
   if (d3_Sky)
     d3sky_Init(d3_Sky, 0);
@@ -1693,7 +1695,9 @@ void d3_ReloadMeshes(unsigned int mask, int type,
    (on) and the type 6 ones back to type 5; the light is updated either way and a switched-off one gets
    animTime = d3_Time, a switched-on one loses its light records. */
 
-char d3_ToggleRLightCB(D3OBJECT *obj, char on) {
+char d3_ToggleRLightCB(D3OBJECT *obj, void *ctx) {
+  char on = (char)(uintptr_t)ctx;
+
   if (on) {
     if (obj->type == 5 && obj->name[0] == 'r') {
       obj->type = 6;
@@ -1710,7 +1714,7 @@ char d3_ToggleRLightCB(D3OBJECT *obj, char on) {
    scene. */
 
 void d3_SetRLights(unsigned char on) {
-  d3_ForEachObject(d3_DefaultScene, 0, 6, (D3OBJECTCB)d3_ToggleRLightCB,
+  d3_ForEachObject(d3_DefaultScene, 0, 6, d3_ToggleRLightCB,
                    (void *)(uintptr_t)on);
   d3_LightInvalidate(1);
 }

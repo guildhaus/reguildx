@@ -1358,10 +1358,12 @@ void he_PlaceGebaeudeObject(struct D3OBJECT *o, AIJOB *ev) {
 }
 /* 0x56b750, scene callback: appends the object o to the list (0x40 entries, the count at +0x104); true while there is room */
 
-char he_CollectChild(int o, int *list) {
-  list[list[0x41] + 1] = o;
-  list[0x41]++;
-  return list[0x41] < 0x40;
+char he_CollectChild(D3OBJECT *o, void *ctx) {
+  HECHILDLIST *list = ctx;
+
+  list->items[list->count] = o;
+  list->count++;
+  return list->count < 0x40;
 }
 
 /* 0x56b780, shows the construction stage of the building event ev on its scene object "he_<id>" (in the default
@@ -1391,7 +1393,7 @@ void he_ShowConstruction(AIJOB *ev) {
   if (c->constructStage == -1 && obj != 0) {
     list.count = 0;
     list.root = obj;
-    d3_ForEachObject(d3_DefaultScene, obj, 0x2c0, (D3OBJECTCB)he_CollectChild,
+    d3_ForEachObject(d3_DefaultScene, obj, 0x2c0, he_CollectChild,
                      &list);
     for (i = 0; i < list.count; i++) {
       o = list.items[i];
@@ -1406,7 +1408,7 @@ void he_ShowConstruction(AIJOB *ev) {
   } else if (c->constructStage < c->constructStages && obj != 0) {
     list.count = 0;
     list.root = obj;
-    d3_ForEachObject(d3_DefaultScene, obj, 0x2c0, (D3OBJECTCB)he_CollectChild,
+    d3_ForEachObject(d3_DefaultScene, obj, 0x2c0, he_CollectChild,
                      &list);
     for (i = 0; i < list.count; i++) {
       o = list.items[i];
@@ -1471,7 +1473,7 @@ int he_ConstructionStage(AIJOB *ev) {
   list.root = d3_FindObject(0, 0x1c0, 0, name);
   list.count = 0;
   d3_ForEachObject(d3_DefaultScene, list.root, 0x2c0,
-                   (D3OBJECTCB)he_CollectChild, &list);
+                   he_CollectChild, &list);
   for (i = 1; i < list.count; i++) {
     n = 0;
     list.items[i]->mask = 0;

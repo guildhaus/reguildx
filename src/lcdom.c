@@ -4566,7 +4566,7 @@ void ai_EvidenceBookWindow(AIBLD *bld) {
   d2_CloseView(win);
   sv_CameraFollow();
 }
-int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b);
+int ai_BribeAmountCB(AICHAR *ch, int n);
 
 /* 0x5b4820, the bribe window "misc\perga_rolle" (ai_OpenRobberBribe's amount menu callback, with the picked
    character ch): the text 0x174d (ch, the player's currency) with a money slider (up to 0.078 % of the two
@@ -4576,11 +4576,11 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b);
    to the player rises by amount * (6 with the flag 0x800 of the player's flags1cc, else 4) * 500 / the two worths
    (cm_SendRelations, the slot waited for), a player character ch (kind 6 / 7) gets the news 0x1751, and the
    bribe is a crime (gv_Accuse law 0x10). Returns 1 once the bribe was given, else 0.
-   @original: a and b are never passed (the menu calls pick(ch, 0)); the original declares them: parameters get
+   @original declares two more parameters a and b, never passed (the menu calls pick(ch, 0)): parameters get
    their symbol ids in reverse order, so ch is id 4, and the hash of ch->id then sorts each
    gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id) with the player's call first */
 
-int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
+int ai_BribeAmountCB(AICHAR *ch, int n) {
   int given;
   int win;
   int text;
@@ -4598,8 +4598,6 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
   char news[0x400];
 
   (void)n;
-  (void)a;
-  (void)b;
   given = 0;
   if (ch == 0)
     return 0;
@@ -4676,7 +4674,7 @@ void ai_OpenRobberBribe(AIBLD *bld) {
   cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
   cfg.classMask[0] = 0;
   txt_Format(text, TXT_MN_BESTECHEN_2D_AUSWAHL);
-  ai_AmountMenu(&cfg, text, 0, (int (*)(AICHAR *, int))ai_BribeAmountCB);
+  ai_AmountMenu(&cfg, text, 0, ai_BribeAmountCB);
   sv_CameraFollow();
 }
 /* 0x5b4c60, the threatening letter window "misc\perga_rolle" (ai_DrohbriefWindow's amount menu callback, with the

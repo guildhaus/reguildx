@@ -523,7 +523,7 @@ typedef struct GVPICK {
    size loop's sizeBtns[i] into the walking pointer (lea ebp,[esp+0x6c] / add ebp,4) as the original; w.x directly
    keeps the scaled index and the whole loop's allocation moves */
 void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
-                    void (*cb)(AIBLD *rec, GVPICK *pick)) {
+                    int (*cb)(AIBLD *rec, GVPICK *pick)) {
   int redraw;
   int j;
   int detailRow;
@@ -2482,7 +2482,7 @@ void ai_GraveCareContact(AIBLD *rec) {
   if (sv_CheckCharacterFlag(rec) != 0)
     return;
   ai_GraveWindow(0, rec, txt_Ptrs[TXT_MN_GRABPFLEGE_UEBERSCHRIFT], 1,
-                 (void (*)(AIBLD *, GVPICK *))ai_GraveCare);
+                 ai_GraveCare);
   sv_CameraFollow();
 }
 /* 0x587340, the graveyard "GEHILFEN_ERSCHAFFEN" contact (47 B): when no character of the graveyard's staff shows
@@ -2493,7 +2493,7 @@ void ai_GraveCareContact(AIBLD *rec) {
 void ai_GraveHelperContact(AIBLD *rec) {
   if (sv_CheckCharacterFlag(rec) == 0)
     ai_GraveWindow(0, rec, txt_Ptrs[TXT_MN_GEHILFEN_ERSCHAFFEN_UEBERSCHRIFT], 0,
-                   (void (*)(AIBLD *, GVPICK *))ai_GraveRaiseHelper);
+                   ai_GraveRaiseHelper);
   sv_CameraFollow();
 }
 /* 0x587370, the graveyard contact VERSICHERUNG (the insurance) for the graveyard rec: the player bar, the form

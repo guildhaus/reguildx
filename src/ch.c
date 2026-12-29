@@ -2286,7 +2286,7 @@ int ch_QueueAnim(CHARACTER *ch, char *name, int n) {
   a->args[0] = n;
   a->ch = ch;
   a->count = 0;
-  a->func = (CHACTFUNC)ch_ActPlay;
+  a->func = ch_ActPlay;
   a->type = 0x2e;
   a->speed = 1.0f;
   a->next = 0;
@@ -2304,7 +2304,7 @@ CHACTION *ch_QueueAnimSpeed(CHARACTER *ch, char *name, int n, float speed) {
   if (!a)
     return 0;
   a->args[0] = n;
-  a->func = (CHACTFUNC)ch_ActPlay;
+  a->func = ch_ActPlay;
   a->type = 0x2e;
   a->speed = 1.0f;
   a->next = 0;
@@ -2351,7 +2351,7 @@ CHACTION *ch_SitDown(CHARACTER *ch, char *name) {
     return 0;
   a->ch = ch;
   a->count = 0;
-  a->func = (CHACTFUNC)ch_ActSitDown;
+  a->func = ch_ActSitDown;
   a->type = 0x2f;
   a->next = 0;
   a->started = 0;
@@ -2413,7 +2413,7 @@ int ch_StandUp(CHARACTER *ch, char *name) {
     return 0;
   a->ch = ch;
   a->count = 0;
-  a->func = (CHACTFUNC)ch_ActStandUp;
+  a->func = ch_ActStandUp;
   a->type = 0x30;
   a->next = 0;
   a->started = 0;
@@ -2471,7 +2471,7 @@ CHACTION *ch_UseGate(CHARACTER *ch, char *name, char *gate, int scene,
 
   if (!a)
     return 0;
-  a->func = (CHACTFUNC)ch_ActUsingGate;
+  a->func = ch_ActUsingGate;
   a->type = 0x34;
   strcpy(a->u.obj.name, name);
   strcpy(a->u.obj.name2, gate);
@@ -2530,7 +2530,7 @@ int ch_TakeObject(CHARACTER *ch, char *name, D3OBJECT *obj, int frame) {
     a->ch = ch;
     a->args[0] = frame;
     a->count = 0;
-    a->func = (CHACTFUNC)ch_ActTakingObject;
+    a->func = ch_ActTakingObject;
     a->type = 0x31;
     a->next = 0;
     a->started = 0;
@@ -2554,7 +2554,7 @@ int ch_TakeObject1(CHARACTER *ch, char *name, D3OBJECT *obj, int frame) {
     a->ch = ch;
     a->args[0] = frame;
     a->count = 0;
-    a->func = (CHACTFUNC)ch_ActTakingObject;
+    a->func = ch_ActTakingObject;
     a->type = 0x31;
     a->next = 0;
     a->started = 0;
@@ -2620,7 +2620,7 @@ int ch_DropObject(CHARACTER *ch, char *name, char *obj, int frame) {
   a->ch = ch;
   a->args[0] = frame;
   a->count = 0;
-  a->func = (CHACTFUNC)ch_ActDroppingObject;
+  a->func = ch_ActDroppingObject;
   a->type = 0x32;
   a->next = 0;
   a->started = 0;
@@ -2646,7 +2646,7 @@ int ch_DropObject1(CHARACTER *ch, char *name, char *obj, int frame) {
   a->ch = ch;
   a->args[0] = frame;
   a->count = 0;
-  a->func = (CHACTFUNC)ch_ActDroppingObject;
+  a->func = ch_ActDroppingObject;
   a->type = 0x32;
   a->next = 0;
   a->started = 0;

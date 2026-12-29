@@ -318,6 +318,8 @@ int init_SceneNameToPrototype(D3OBJECT *o) {
   }
   return 0;
 }
+/* the port's: init_SceneNameToPrototype as a d3_ForEachObject2 callback, which has no result */
+static void init_SceneNameToPrototypeCB(D3OBJECT *o) { init_SceneNameToPrototype(o); }
 /* 0x50d350, the destroy callback of a scene object: removes its gfx infos and it from the quad tree d3_QuadTree */
 
 void init_SceneObjectDestroyCB(D3OBJECT *o) {
@@ -551,7 +553,7 @@ void init_LoadObjectScene(int n) {
     if (d3_LoadScene(buf, 0, cb) != 0) {
       d3if_SelectScene(d3_CurrentScene, 0);
       d3_ForEachObject2(d3_DefaultScene, 0, 0x1e0,
-                        (void (*)(D3OBJECT *))init_SceneNameToPrototype);
+                        init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       init_ObjectUniverse[n] = uni;
       d3if_SelectScene(save, 0);
@@ -571,7 +573,7 @@ void init_LoadObjectScene(int n) {
       ch_GetSceneHMap(d3_DefaultScene);
       d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
       d3_ForEachObject2(d3_DefaultScene, 0, 0x1e0,
-                        (void (*)(D3OBJECT *))init_SceneNameToPrototype);
+                        init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       /* the original compares the walk pointer as an int (jl): a plain pointer compare would be jb */
       for (q = ch_List; (int)q < (int)(ch_List + INIT_CHARACTER_COUNT); q++) {
@@ -687,7 +689,7 @@ void init_LoadBuildingScene(int k) {
         init_SetDetailLevel(d3_Terrain, 1);
       d3if_SelectScene(d3_CurrentScene, 0);
       d3_ForEachObject2(d3_DefaultScene, 0, 0x160,
-                        (void (*)(D3OBJECT *))init_SceneNameToPrototype);
+                        init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       *slot = uni;
       d3if_SelectScene(save, 0);
@@ -729,7 +731,7 @@ void init_LoadBuildingScene(int k) {
       ch_GetSceneHMap(d3_DefaultScene);
       d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
       d3_ForEachObject2(d3_DefaultScene, 0, 0x160,
-                        (void (*)(D3OBJECT *))init_SceneNameToPrototype);
+                        init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       for (q = ch_List; (int)q < (int)(ch_List + INIT_CHARACTER_COUNT); q++) {
         co = *q;
@@ -2637,7 +2639,7 @@ int init_InitTown(char *city) {
   gv_ClearCrimes();
   d3_ForEachObject2(d3_DefaultScene, 0, 0x140, init_AllocSceneBuilding);
   d3_ForEachObject2(d3_DefaultScene, 0, 0x40,
-                    (void (*)(D3OBJECT *))init_SceneNameToPrototype);
+                    init_SceneNameToPrototypeCB);
   d3_ForEachObject2(d3_DefaultScene, 0, 0x20, init_InheritOwner);
   init_LoadSiteScene("bk_BRUNNEN");
   init_LoadSiteScene("bk_GEFAENGNIS");
@@ -3131,13 +3133,12 @@ void init_PrepareTownScene(void) {
 }
 /* 0x511810, scene object callback: an object of the type 0 / 1 / 3 / 4 (+0x220) gets the flag 4 in +0x213 */
 
-int init_FlagTreeObject(D3OBJECT *o) {
+void init_FlagTreeObject(D3OBJECT *o) {
   int t;
 
   t = o->kind;
   if (t == 3 || t == 4 || t == 1 || t == 0)
     o->flags |= D3OF_INQUAD;
-  return t;
 }
 /* 0x511840, frees and re-creates the quad tree 0x6f1c28 from the scene's objects (0x511810) */
 
@@ -3147,7 +3148,7 @@ void init_RecreateQuadTree(void) {
     d3_QuadTree = 0;
   }
   d3_ForEachObject2(d3_DefaultScene, 0, 0x40,
-                    (void (*)(D3OBJECT *))init_FlagTreeObject);
+                    init_FlagTreeObject);
   d3_QuadTree = d3q_Create(0, 0x40, 8, 7);
 }
 /* 0x511890, gives every building of the class 6 (not the type 0x1c) a name: the names of its kind (the 0xc names at 0x143b400 + 0x38 per kind) that no building uses yet, up to 0x20 characters ("Building name too long: %s" is the error text), one picked at random into the building's name field (+5). The original returns nothing (no eax at the end; init_LocalData ignores it) */
@@ -3897,6 +3898,8 @@ char init_TextureSetHook(D3OBJECT *o) {
   }
   return 1;
 }
+/* the port's: init_TextureSetHook as a d3_ForEachObject2 callback, which has no result */
+static void init_TextureSetHookCB(D3OBJECT *o) { init_TextureSetHook(o); }
 /* 0x512e80, the scene callback (a function start Ghidra missed) for the objects of a building b whose state is not 2 / 3 / 4 and whose name does not start with "pfl_" / "vg_" / "!vg_": registers (0x446f30) the object with its list for every slot 0 .. (the building kind's rank byte (+0x247) - 1, + 1 for the type 2) */
 
 char init_BuildingTextureSetHook(D3OBJECT *o, void *ctx) {
@@ -4012,7 +4015,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     if (gm_IsHomeType(b) != 0) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_PlantTextureSetHook);
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                        (void (*)(D3OBJECT *))init_TextureSetHook);
+                        init_TextureSetHookCB);
     }
     if (b->type == gb_WALDSTUECK && slot == 0xfd)
       veg_ShowPlants(b->plants);
@@ -4272,7 +4275,7 @@ void init_AfterTownLoad(void) {
       init_TextureSet = 3;
     d3_ForEachObject2(d3_DefaultScene, 0, 0xe0, init_PlantTextureSetHook);
     d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                      (void (*)(D3OBJECT *))init_TextureSetHook);
+                      init_TextureSetHookCB);
     init_NoRoomNoOp(); /* the town's light (tl:0x501b55) */
     if (d3_DefaultScene != 0) {
       events = d3_DefaultScene->events;

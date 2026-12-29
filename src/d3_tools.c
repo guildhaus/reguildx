@@ -2037,7 +2037,7 @@ D3PARTSYS *d3t_CreateSmoke(void *parent, D3VECTOR *pos, int count, float size,
 /* 0x416550, callback of d3t_CreateEarth.
 Clods are thrown up once, bounce on the ground at v00.w and fade out. */
 
-int d3t_EarthCB(D3PARTSYS *ps, unsigned long time) {
+char d3t_EarthCB(D3PARTSYS *ps, unsigned long time) {
   D3PARTICLE *p;
   D3COLORU c;
   unsigned int frames;
@@ -2124,7 +2124,7 @@ D3PARTSYS *d3t_CreateEarth(void *parent, D3VECTOR *pos, int count, float size,
   flags.b[0] = 0x7f;
   flags.b[2] |= 2;
   ps = par_Create(count, "Erdbrocken_an0", flags, size, parent,
-                  (D3PARTCB)d3t_EarthCB);
+                  d3t_EarthCB);
   if (ps) {
     par_SetPos(ps, pos);
     ps->v00.x = a;

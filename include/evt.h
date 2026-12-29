@@ -79,7 +79,8 @@ typedef struct EVTFUNC { /* 0x14c bytes, function defined in a script */
 
 /* an engine command as stored: the engine calls it back as fn0 .. fn7 by its argument count, each argument a
    pointer to its 4-byte cell; the commands declare the cells as the types their argtype says (char *, float, the
-   script's object pointers), so the command's own type is erased once, at evt_ImportCommand */
+   script's object pointers), so the command's own type is erased once, at evt_ImportCommand, through
+   void (*)(void), which the compiler takes as any function's type */
 typedef int (*EVTCMD)(void);
 
 typedef struct EVTBUILTIN { /* engine function callable from scripts */
@@ -349,7 +350,7 @@ EVTBUILTIN *evt_FindBuiltin(
 int evt_ImportCommand(
     char *name, EVTCMD fn, int rettype, int nargs,
     ...); /* 0x42b5b0, registers the engine function fn under name (at most 0x1f chars) with its return type and argument types from the varargs; reports a too long or duplicate name and a full table; returns 1 when registered, 0 on error */
-#define evt_ImportCommand(name, fn, ...) (evt_ImportCommand)(name, (EVTCMD)(fn), __VA_ARGS__)
+#define evt_ImportCommand(name, fn, ...) (evt_ImportCommand)(name, (EVTCMD)(void (*)(void))(fn), __VA_ARGS__)
 int evt_StartScript(
     void *obj, int id, char *name,
     int arg); /* 0x42b6c0, loads and runs the script name and stores its id (or -1) in evt_LastId, which it returns; obj, id and arg are unused */
