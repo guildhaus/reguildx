@@ -1537,8 +1537,7 @@ void he_RunTransport(AIJOB *e) {
     return;
   }
   case 2:
-    if (!e->opts & 2) /* the original's test: `!` before `&`, never true */
-      return;
+    /* @original: if (!e->opts & 2) return; `!` binds before `&`, so it never returns */
     b = gm_BuildQuery(1, 1, t->transportGoal);
     cm_ShowBuildingScene(b->id, -1);
     if (ai_PlayerBuilding == b || ai_FallbackBuilding == b)

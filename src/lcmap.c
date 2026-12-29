@@ -459,25 +459,24 @@ int ai_OpenTownMap(LCMAPWIN *m) {
   d2_LastWindow = m->screen;
   d2_LastWindowPtr->bgImage = rt_MapSurface;
   d2_SetForm(m->view, 0);
+  /* @original: the title tests below are m->name != 0, of an array, so always true */
   if (m->req.option4c == 0) {
     if (m->flags & 4)
       ai_PlaceMapControls(d2_LastWindow, 0x727);
     else if (m->flags & 2)
       ai_PlaceMapControls(d2_LastWindow, 0x72b);
-    else if ((m->flags & 1) && m->name != 0)
+    else if (m->flags & 1)
       ai_PlaceMapControls(d2_LastWindow, 0x723);
-    else if ((m->flags & 8) && m->name != 0)
+    else if (m->flags & 8)
       ai_PlaceMapControls(d2_LastWindow, 0x723);
     else
       ai_PlaceMapControls(d2_LastWindow, 0x71f);
   } else {
     ai_PlaceMapControls(d2_LastWindow, m->req.option4c);
   }
-  if (m->name != 0) {
-    d2_SetForm(m->view, 1);
-    d2_RaiseWindow(d2_LastWindow);
-    io_PrintText((intptr_t)m->name);
-  }
+  d2_SetForm(m->view, 1);
+  d2_RaiseWindow(d2_LastWindow);
+  io_PrintText((intptr_t)m->name);
   if (m->flags & 0x10) {
     d2_SetForm(m->view, 2);
     d2_RaiseWindow(d2_LastWindow);

@@ -430,8 +430,8 @@ void d2_FlushDirty(void) {}
 void d2_AddShape(int x, int y, int w, int h, D2VIEW *buf) {
   int i;
 
-/* tl:0x459c16: the test is of viewTex's address (never 0) */
-  if (buf->active && &buf->viewTex) {
+/* tl:0x459c16 also tests viewTex's address, never 0 */
+  if (buf->active) {
     if (x > d2_ClipRight)
       x = d2_ClipRight;
     if (x & 1) {
@@ -5091,21 +5091,20 @@ void d2_CloseView(int view) {
   D2VIEW *v;
   int i;
 
-  if (view <= 0x30 || view >= 1) {
-    v = &d2_Views_jzo5[view];
+  /* @original: the range test view <= 0x30 || view >= 1 is always true */
+  v = &d2_Views_jzo5[view];
 /* the TL tests it through v */
-    if (v->active) {
-      for (i = d2_Views_jzo5[view].nwins - 1; i >= 0; i--)
-        d2_RemoveWindow(d2_Views_jzo5[view].wins[i]);
+  if (v->active) {
+    for (i = d2_Views_jzo5[view].nwins - 1; i >= 0; i--)
+      d2_RemoveWindow(d2_Views_jzo5[view].wins[i]);
 /* tl:0x46539c: each view surface and its texture surface */
-      for (i = 0; i < 2; i++) {
-        if ((&v->viewSurf)[i])
-          d2_FreeSurface((&v->viewSurf)[i]);
-        if ((&v->viewTex)[i])
-          d2_FreeSurface((&v->viewTex)[i]);
-      }
-      memset(v, 0, sizeof(D2VIEW));
+    for (i = 0; i < 2; i++) {
+      if ((&v->viewSurf)[i])
+        d2_FreeSurface((&v->viewSurf)[i]);
+      if ((&v->viewTex)[i])
+        d2_FreeSurface((&v->viewTex)[i]);
     }
+    memset(v, 0, sizeof(D2VIEW));
   }
 }
 /* 0x475980, value of an input / slider / counter object; -1 if it has none */

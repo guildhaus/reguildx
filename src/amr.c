@@ -1222,11 +1222,10 @@ int am_RegisterMethod(AIACT *a, int ini) {
         }
       }
       /* an action without any need it changes is reported (the message is only formatted);
-         the compare with -1 of the zero-extended kind is always true, as in the original */
+         the original also compares the zero-extended kind with -1, always true */
       found = 0;
       for (i = 0; !found && i < 4; i++) {
-        if ((act->w1[i].k != -1 && act->w1[i].w != 0.0f) ||
-            (act->w2[i].k != -1 && act->w2[i].w != 0.0f))
+        if (act->w1[i].w != 0.0f || act->w2[i].w != 0.0f)
           found = 1;
       }
       if (!found)

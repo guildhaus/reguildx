@@ -2945,8 +2945,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
             }
             while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x657c7);
-          } else if (rec != 0 &&
-                     (!rec->id == 0xfd || ai_FallbackBuilding != 0)) {
+          } else if (rec != 0 && ai_FallbackBuilding != 0) { /* @original: also !rec->id == 0xfd, never true */
             /* held already: select it on the panel */
             strcpy(name, good->name);
             strupr(name);

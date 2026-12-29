@@ -711,7 +711,7 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind != 0xffff && ai_Chars[i].bld == b &&
+    if (ai_Chars[i].bld == b && /* @original: also kind != 0xffff, always true of the byte */
         ai_Chars[i].title != 0)
       a[k++] = &ai_Chars[i];
   }
@@ -756,7 +756,7 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind != 0xffff && ai_Chars[i].bld == b &&
+    if (ai_Chars[i].bld == b && /* @original: also kind != 0xffff, always true of the byte */
         ai_Chars[i].title != 0)
       a[k++] = &ai_Chars[i];
   }
@@ -804,7 +804,7 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
   w = -1;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind != 0xffff && ai_Chars[i].bld == b &&
+    if (ai_Chars[i].bld == b && /* @original: also kind != 0xffff, always true of the byte */
         ai_Chars[i].title != 0)
       w = i;
   }
