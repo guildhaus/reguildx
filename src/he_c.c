@@ -2844,6 +2844,7 @@ void he_RunSabotage(AIJOB *e) {
         if (x->sabotageBlasts == 0) {
           AIMSG msg;
 
+          memset(&msg, 0, sizeof(msg));
           msg.type = HE_EVT_BRAND;
           msg.fromId = -1;
           msg.flags = 2;

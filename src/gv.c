@@ -720,6 +720,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
       if (hit == 0)
         continue;
       if (arg->recs[i].mode == 1) {
+        memset(&msg, 0, sizeof(msg));
         msg.type = HE_EVT_BRAND;
         if (hit->owner == 0xffff)
           msg.to = ai_TownChar->netId;
