@@ -484,7 +484,10 @@ test "a dialog's line that waited for the game screen until the run ended" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const lines = try scriptLines(a, "year 2 20:01 MARKETBUY 1 0 1 expect issued\nyear 2 20:02 COURT 0 expect issued\n");
+    const lines = try scriptLines(
+        a,
+        "year 2 20:01 MARKETBUY 1 0 1 expect issued\nyear 2 20:02 COURT 0 expect issued\n",
+    );
     const trace = "  1 testplayer: waits for the game screen: \"year 2 20:01 MARKETBUY 1 0 1\"\n";
     const m = try matchIssuer(a, lines, trace, testplay.timeKey(2, 20, 30));
     try testing.expectEqualStrings(trace[4 .. trace.len - 1], m.results[0].got.waiting);

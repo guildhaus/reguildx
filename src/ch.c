@@ -1831,8 +1831,8 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
   return 1;
 }
 /* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
-   other ties by their creation (CHARACTER.birth), rebuilt by ch_Update for its step. A machine gives a new character the
-   first free slot, and its own characters (a cutscene's) take slots too, so the slots of the shared ones come in
+   other ties by their creation (CHARACTER.birth), rebuilt by ch_Update for its step. A machine gives a new character
+   the first free slot, and its own characters (a cutscene's) take slots too, so the slots of the shared ones come in
    another order on each machine; a character's step reads the steps of those before it (their walks, contacts and
    waits), and the neighbours (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on
    every machine */

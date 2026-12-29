@@ -45,8 +45,8 @@ p2.txt (the third player of a run with a leaver) and sp.txt (single player). Com
 identifiers (`<type>.<n>`, the player's n-th building of a type in the order they were built). Dialog commands run
 a dialog's button code, including its waits, at a frame of the game screen: a screen above it (the player's own duel
 or scene) holds them, as it holds a player's clicks. One still held five game minutes after its time is traced
-(`testplayer: waits for the game screen`), and netsim names it when the run ends first. `VISIT` shows a building's interior on the test player's machine alone,
-as a click does: netsim otherwise loads no interior, and an interior is each machine's presentation.
+(`testplayer: waits for the game screen`), and netsim names it when the run ends first. `VISIT` shows a building's
+interior on the test player's machine alone, as a click does: netsim otherwise loads no interior, and an interior is each machine's presentation.
 
 What a computer does only by a rare draw or after years (a fight, a kidnapping, an attack, a haunting, a theft), a
 window's order of a human's crime building, a demolition and a trial's sentence, the test player sends as that
