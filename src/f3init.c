@@ -3477,11 +3477,11 @@ void init_SyncSceneObjects(D3OBJECT *o) {
                   ia = -1;
                   ib = -1;
                   bt = &ai_BTypesPtr[ai_pSceneBldg->type];
-                  for (i = 0; i < bt->nslots; i++) {
-                    if ((bt->objs[i] & 0x7fff) != 0) {
-                      if (a == (bt->objs[i] & 0x7fff))
+                  for (i = 0; i < bt->objCount; i++) {
+                    if ((bt->treeObjects[i] & 0x7fff) != 0) {
+                      if (a == (bt->treeObjects[i] & 0x7fff))
                         ia = i;
-                      else if (b == (bt->objs[i] & 0x7fff))
+                      else if (b == (bt->treeObjects[i] & 0x7fff))
                         ib = i;
                     }
                   }

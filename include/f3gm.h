@@ -39,7 +39,7 @@ int gm_TitleJobGroup(
 int gm_TitleJob(
     int i,
     int p); /* 0x5044b0, the job byte of the character i in the title group p, 0 when none */
-int gm_IsType10(struct AIBLD *b);   /* 0x5024f0, 1 for the town market */
+int gm_IsMarketplace(struct AIBLD *b);   /* 0x5024f0, 1 for the town market */
 int gm_IsHomeType(struct AIBLD *b); /* 0x502520, 1 for a home type */
 struct AICHAR *gm_FindCharacterByMaster(
     struct AIBLD *

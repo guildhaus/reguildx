@@ -2778,7 +2778,7 @@ void ai_LawBookInfoWindow(int textId, int lawText) {
 
 void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
                              AIBLD *bld, int charId, AIWORKSET set,
-                             int *factorCtrl, G8SETTAIL *setting) {
+                             int *factorCtrl, AIPRODSETTINGTAIL *setting) {
   int ctrl, text;
   unsigned int on;
   AIBTYPE *type;
@@ -2962,7 +2962,7 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
    object's user data, interactive, checked while the slot is not locked) into locks[i] and the weight slider
    (0 .. 100, the slot's weight, disabled while locked) into sliders[i]; an empty slot gives -1 in both */
 
-void ai_ShowSettingGoods(int win, G8SLOT *slots, int *sliders, int *locks) {
+void ai_ShowSettingGoods(int win, AIPRODSLOT *slots, int *sliders, int *locks) {
   int i;
   int pic;
 
@@ -3014,11 +3014,11 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   static const unsigned int orders[AI_WORK_ORDERS] = {AI_WORK_ORDER_ACTIVE, AI_WORK_ORDER_STAFF,
                                                       AI_WORK_ORDER_CARTS, AI_WORK_ORDER_UPGRADES};
   int hasSetting;
-  G8SETTING view;
-  G8SETTING was;
+  AIPRODSETTING view;
+  AIPRODSETTING was;
   int factor;
   int factorWas;
-  G8SLOT *slots;
+  AIPRODSLOT *slots;
   int budget;
   int budgetCtrl;
   int factorCtrl;
@@ -3055,7 +3055,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   set = ch->workSet;
   if (ai_MasterLetterPage == 0)
     ai_ShowWorkSettingsPage(win, &budgetCtrl, &budget, checks, bld, ch->id,
-                            ch->workSet, &factorCtrl, (G8SETTAIL *)slots);
+                            ch->workSet, &factorCtrl, (AIPRODSETTINGTAIL *)slots);
   else
     ai_ShowSettingGoods(win, slots, sliders, locks);
   if (hasSetting) {
@@ -3102,7 +3102,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
       if (ai_MasterLetterPage == 1) {
         if (d2_PointerObj == workTab) {
           ai_ShowWorkSettingsPage(win, &budgetCtrl, &budget, checks, bld,
-                                  ch->id, set, &factorCtrl, (G8SETTAIL *)slots);
+                                  ch->id, set, &factorCtrl, (AIPRODSETTINGTAIL *)slots);
           ai_MasterLetterPage = 0;
           d2_PointerObj = -1;
         } else {
@@ -3139,7 +3139,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
                 pcmd_SetWorkOrder(bld, orders[i], on);
               ai_ShowWorkSettingsPage(win, &budgetCtrl, &budget, checks, bld,
                                       ch->id, set, &factorCtrl,
-                                      (G8SETTAIL *)slots);
+                                      (AIPRODSETTINGTAIL *)slots);
               d2_PointerObj = -1;
             }
           }

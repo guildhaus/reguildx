@@ -46,9 +46,9 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AITIME, sec),
     SIM_SIZE(AMTREC),         SIM_FIELD(AMTREC, office),  SIM_FIELD(AMTREC, holder), SIM_FIELD(AMTREC, kind),
     SIM_FIELD(AMTREC, state), SIM_FIELD(AMTREC, challenger),
-    SIM_SIZE(G8SETTING),      SIM_FIELD(G8SETTING, bldId), SIM_FIELD(G8SETTING, rotate), SIM_FIELD(G8SETTING, slots),
-    SIM_FIELD(G8SETTING, factor), SIM_FIELD(G8SETTING, next),
-    SIM_SIZE(G8SLOT),         SIM_FIELD(G8SLOT, good),    SIM_FIELD(G8SLOT, weight), SIM_FIELD(G8SLOT, lock),
+    SIM_SIZE(AIPRODSETTING), SIM_FIELD(AIPRODSETTING, bldId), SIM_FIELD(AIPRODSETTING, rotate),
+    SIM_FIELD(AIPRODSETTING, slots), SIM_FIELD(AIPRODSETTING, factor), SIM_FIELD(AIPRODSETTING, next),
+    SIM_SIZE(AIPRODSLOT), SIM_FIELD(AIPRODSLOT, good), SIM_FIELD(AIPRODSLOT, weight), SIM_FIELD(AIPRODSLOT, lock),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
@@ -70,14 +70,14 @@ AIJOB he_Evts[HE_EVENTS];
 AITIME ai_Time_rec;
 int tp_SetupsOn;
 AMTREC amt_Table_tbl[AMT_OFFICES];
-G8SETTING *ai_Settings;
+AIPRODSETTING *ai_Settings;
 
 void *ai_ProdSetting(AIBLD *bld) {
   (void)bld;
   return 0;
 }
 
-G8SETTING *ai_FindSetting(int id) {
+AIPRODSETTING *ai_FindSetting(int id) {
   (void)id;
   return 0;
 }

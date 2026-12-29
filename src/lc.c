@@ -1955,7 +1955,7 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]) {
    a random model of names[] follows the mouse over the height map (d3sm_Pick) or the map window's pick
    (DIK_M, the building icon or the compass), snaps to the nearest site (ai_FindNearestObject, turned by
    ai_ObjectAngle; green 0x40c040 on a site, red 0xc04040 off it), and a left release on a site asks the
-   confirmation (text 0x17ef: the cost, the name, AIBTYPE.v243); returns the chosen site object and copies the
+   confirmation (text 0x17ef: the cost, the name, AIBTYPE.buildDays); returns the chosen site object and copies the
    picked model name names[idx] to out (out = "" and 0 when none was chosen) */
 /* Open (tl): scheduling of the head: the TL loads hmap after the pushes and the kind's byte into dl before its
    compare with 2 (tl:0x57e0ba mov dl; cmp dl, 2), ours compares memory (3 bytes shorter); the rest is that shift. */
@@ -2221,7 +2221,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
         type = ai_BTypesPtr + kind;
         i = gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind);
         txt_Format(text, TXT_MN_GEBAEUDE_BAUEN_MB, i, kind * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME,
-                   type->v243);
+                   type->buildDays);
         if (sv_MessageBox((intptr_t)text, 1) != 0) {
           sv_PopRequest = 1;
           result = cur;
@@ -2691,7 +2691,7 @@ void ai_GameFrame(void) {
           (perm & 1) != 0 && (b->flags5a & 1) == 0) {
         if (gm_IsHomeType(b) != 0 && ai_ScriptQuery(0x1b, b, 0, 0) == 1)
           ai_EnterOwnBuilding(b);
-        else if (gm_IsType10(b) == 0 &&
+        else if (gm_IsMarketplace(b) == 0 &&
                  ai_ScriptQuery(0x19, b, 0, ai_PanelRoom(b)) == 1)
           ai_EnterBuilding(b, ai_PanelRoom(b));
       }
@@ -2706,13 +2706,13 @@ void ai_GameFrame(void) {
         if ((b->flags5a & 1) != 0) {
           sv_QuickJump.panelFlag = 0;
         } else {
-          if (b->object != 0 && gm_IsType10(b) == 0)
+          if (b->object != 0 && gm_IsMarketplace(b) == 0)
             sv_CameraToObject(b);
           if (gm_IsHomeType(b) != 0) {
             ai_EnterOwnBuilding(b);
-          } else if (gm_IsType10(b) == 0) {
+          } else if (gm_IsMarketplace(b) == 0) {
             ai_EnterBuilding(b, ai_PanelRoom(b));
-          } else if (gm_IsType10(b) != 0) {
+          } else if (gm_IsMarketplace(b) != 0) {
             sv_FlyCameraToObject(b);
             sv_QuickJump.panelFlag = 0;
           }

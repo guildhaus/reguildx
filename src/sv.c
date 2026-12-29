@@ -498,7 +498,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     old = sv_PanelShown;
     oldv = ai_FrameWait;
     ai_SetPanelRoom(o, sv_QuickJump.record->id);
-    if (gm_IsHomeType(o) == 0 && gm_IsType10(o) == 0) {
+    if (gm_IsHomeType(o) == 0 && gm_IsMarketplace(o) == 0) {
       sv_PanelShown = sv_QuickJump.record;
       sv_QuickJump.panelFlag = 0;
       ai_FrameWait = 0;
@@ -964,10 +964,10 @@ loaded:
       } else {
         obj = 0;
         for (slot = 0; slot < 0x40; slot++) {
-          if (bt->objs[slot] == 0xffff)
+          if (bt->treeObjects[slot] == 0xffff)
             continue;
-          g = &ai_Goods[bt->objs[slot] & 0x7fff];
-          id = bt->objs[slot] & 0x7fff;
+          g = &ai_Goods[bt->treeObjects[slot] & 0x7fff];
+          id = bt->treeObjects[slot] & 0x7fff;
           if ((g->type == 2 || g->type == 6) && id != 0xfd) {
             if (cnt == i) {
               obj = gm_Query(b->objList, 1, 0, id);
@@ -1068,10 +1068,10 @@ void sv_UpdateGroundplan(unsigned flags) {
                 }
             } else {
               for (slot = 0; slot < 0x40; slot++) {
-                if (bt->objs[slot] == 0xffff)
+                if (bt->treeObjects[slot] == 0xffff)
                   continue;
-                g = &ai_Goods[bt->objs[slot] & 0x7fff];
-                id = bt->objs[slot] & 0x7fff;
+                g = &ai_Goods[bt->treeObjects[slot] & 0x7fff];
+                id = bt->treeObjects[slot] & 0x7fff;
                 if ((g->type == 2 || g->type == 6) && id != 0xfd) {
                   if (cnt == i) {
                     obj = gm_Query(b->objList, 1, 0, id);
@@ -1098,10 +1098,10 @@ void sv_UpdateGroundplan(unsigned flags) {
             bt = &ai_BTypesPtr[b->type];
             cnt = 0;
             for (slot = 0; slot < 0x40; slot++) {
-              if (bt->objs[slot] == 0xffff)
+              if (bt->treeObjects[slot] == 0xffff)
                 continue;
-              g = &ai_Goods[bt->objs[slot] & 0x7fff];
-              id = bt->objs[slot] & 0x7fff;
+              g = &ai_Goods[bt->treeObjects[slot] & 0x7fff];
+              id = bt->treeObjects[slot] & 0x7fff;
               if ((g->type == 2 || g->type == 6) && id != 0xfd) {
                 if (cnt == i) {
                   obj = gm_Query(b->objList, 1, 0, id);

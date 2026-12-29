@@ -223,7 +223,7 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
    ai_MasterLetterSettings) */
 static void tp_Setting(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  G8SETTING view;
+  AIPRODSETTING view;
   int place = st->args[2];
 
   if (b == 0 || !ai_SettingView(b, &view)) {
@@ -533,8 +533,8 @@ static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
   int first = 0;
   int good, i;
 
-  for (i = 0; i < bt->nslots; i++) {
-    good = bt->objs[i] & 0x7fff;
+  for (i = 0; i < bt->objCount; i++) {
+    good = bt->treeObjects[i] & 0x7fff;
     if (good == 0)
       continue;
     if (ai_Goods[good].type == 2 || ai_Goods[good].type == 6)
@@ -2092,9 +2092,9 @@ static void tp_Research(const TPSTEP *st, const char *line) {
   AIJOB *o;
   int k = st->args[2], good = 0, price, g, i;
 
-  for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BTypesPtr[b->type].nslots; i++) {
+  for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BTypesPtr[b->type].objCount; i++) {
     bt = &ai_BTypesPtr[b->type];
-    g = bt->objs[i] & 0x7fff;
+    g = bt->treeObjects[i] & 0x7fff;
     if (g == 0 || ai_Goods[g].type != 6 || gm_Query(b->objList, 1, 0, g) != 0)
       continue;
     for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, b->id); o != 0 && o->researchGood != g; o = he_NextEvent())
@@ -2116,7 +2116,7 @@ static void tp_Research(const TPSTEP *st, const char *line) {
 
 /* EXTEND: the room upgrade 0x1f (lcdom.c ai_RoomUpgradeWindow) of the k-th room (goods of type 2 or 6) of the type of
    the player's building that it neither has nor builds, at the window's price, while its built and building rooms
-   stay below the type's extensions; from this machine */
+   stay below the type's maxRooms; from this machine */
 static void tp_Extend(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
   AIBTYPE *bt = b != 0 ? &ai_BTypesPtr[b->type] : 0;
@@ -2130,8 +2130,8 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
     if ((ai_Goods[obj->id].type == 2 || ai_Goods[obj->id].type == 6) && obj->id != ob_AUSSEN_RAUM)
       rooms++;
   for (i = 0; bt != 0 && good == 0 && i < 0x40; i++) {
-    g = bt->objs[i] & 0x7fff;
-    if (bt->objs[i] == 0xffff || (ai_Goods[g].type != 2 && ai_Goods[g].type != 6) || g == 0xfd ||
+    g = bt->treeObjects[i] & 0x7fff;
+    if (bt->treeObjects[i] == 0xffff || (ai_Goods[g].type != 2 && ai_Goods[g].type != 6) || g == 0xfd ||
         gm_Query(b->objList, 1, 0, g) != 0)
       continue;
     for (e = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id); e != 0 && e->upgradeGood != g; e = he_NextEvent())
@@ -2141,11 +2141,11 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
   }
   if (good != 0)
     price = (int)(gm_ItemPrice(good, 100) * (ai_Difficulty * 0.25 + 0.5));
-  if (good == 0 || rooms >= bt->extensions ||
+  if (good == 0 || rooms >= bt->maxRooms ||
       gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot) < price) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of the player with a room %d to build (goods %d, "
                  "%d rooms of %d), or not the money for %d",
-                 line, st->args[0], st->args[1], st->args[2], good, rooms, bt != 0 ? bt->extensions : 0, price);
+                 line, st->args[0], st->args[1], st->args[2], good, rooms, bt != 0 ? bt->maxRooms : 0, price);
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d, goods %d, price %d, event id %d)", line, b->id, good, price,
@@ -2739,7 +2739,7 @@ static void tp_Visit(const TPSTEP *st, const char *line) {
 
   if (b != 0)
     room = gm_IsHomeType(b) ? gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
-  if (b == 0 || room == 0 || gm_IsType10(b) || (b->flags5a & 1) != 0 || st->args[2] < 1 || tp_VisitBld != 0 ||
+  if (b == 0 || room == 0 || gm_IsMarketplace(b) || (b->flags5a & 1) != 0 || st->args[2] < 1 || tp_VisitBld != 0 ||
       ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a room to show, or one shown", line, st->args[0],
                  st->args[1]);

@@ -2675,7 +2675,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       if (gm_Query(src->objList, 2, 1, rows[i].cart->objId, 3,
                    ai_PlayerId) != 0 &&
           rows[i].job == 0 &&
-          (gm_IsType10(bld) == 0 ||
+          (gm_IsMarketplace(bld) == 0 ||
            ai_CartAtBuilding(bld, rows[i].cart) != 0))
         continue;
       if (rows[i].pic != -1) {
@@ -2710,7 +2710,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       if (cart == 0)
         break;
       d2_SetForm(win, 2);
-      if (gm_IsType10(bld) == 0 || ai_CartAtBuilding(bld, cart) != 0) {
+      if (gm_IsMarketplace(bld) == 0 || ai_CartAtBuilding(bld, cart) != 0) {
         for (j = 0; j < 16; j++)
           if (rows[j].cart != 0 && rows[j].cart->objId == cart->objId)
             break;
@@ -3614,8 +3614,9 @@ void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, LCMAPPICK cb, i
 void *ai_MapPickSpot(char *name, LCSPOTPICK cb) { return lc_MapPickRun(4, 0, name, 0, cb); }
 /* 0x5b2530, the new storage slot window "Handel\Handel_Lager_Neuer_Slot" of the store obj in the building bld
    (384 B, ai_StorageWindow): the caption 0x10b; a store of type 0x116 offers one upgrade (0x10e) while level is
-   below the type's max116, else the text 0x111; the others offer the first slot (0x10c) while level is below
-   min0 (else 0x110) and the second (0x10d) while level2 is below min1 (else 0x111); the closing text 0x10f.
+   below the type's generalStoreLevelMax, else the text 0x111; the others offer the first slot (0x10c) while level is
+   below storeLevel0Max (else 0x110) and the second (0x10d) while level2 is below storeLevel1Max (else 0x111); the
+   closing text 0x10f.
    Returns 1 for the first offer, 2 for the second, 0 when closed (the button 1 or the right button) */
 
 int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
@@ -3635,21 +3636,21 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
   d2_CentreViewWindows(win);
   io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN);
   if (obj->id != ob_LAGERFLAECHE_ALLGEMEIN) {
-    if (level >= bt->min0)
+    if (level >= bt->storeLevel0Max)
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 5);
     else
       first = d2_GetWinObj(
           win, 0,
           io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 1,
                        0x1f40));
-    if (level2 >= bt->min1)
+    if (level2 >= bt->storeLevel1Max)
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 6);
     else
       second = d2_GetWinObj(
           win, 0,
           io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 2,
                        0x1f40));
-  } else if (level >= bt->max116) {
+  } else if (level >= bt->generalStoreLevelMax) {
     io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 6);
   } else {
     txt = io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 3,
@@ -3708,9 +3709,9 @@ int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
 
   if (row == LC_STORE_ROW_FIRST)
     return store->level.lvl1c + (order != 0 ? order->slotOrder1c : 0) <
-           (store->id == ob_LAGERFLAECHE_ALLGEMEIN ? bt->max116 : bt->min0);
+           (store->id == ob_LAGERFLAECHE_ALLGEMEIN ? bt->generalStoreLevelMax : bt->storeLevel0Max);
   return store->id != ob_LAGERFLAECHE_ALLGEMEIN &&
-         store->level.lvl1d + (order != 0 ? order->slotOrder1d : 0) < bt->min1;
+         store->level.lvl1d + (order != 0 ? order->slotOrder1d : 0) < bt->storeLevel1Max;
 }
 
 int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
@@ -3766,9 +3767,9 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
    listeners of the production buildings, kontors and stores): the store is the list's object of type 0x2a or
    0x116 (the list: the given one, else the list of the room object 2 of the building, else its objList), else
    the building's own 0x2a. Each frame it shows the store's two slot levels (lvl1c / lvl1d) against the type's
-   limits (min0 / min1, max116 for a 0x116 store) with the slot orders running (event 0x12: slotOrder1c /
-   slotOrder1d), the price 0x1f40 and the store's capacity level (count, text 0x107 + it, the price 0x3200).
-   The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with the slot wait)
+   limits (storeLevel0Max / storeLevel1Max, generalStoreLevelMax for a 0x116 store) with the slot orders running (event
+   0x12: slotOrder1c / slotOrder1d), the price 0x1f40 and the store's capacity level (count, text 0x107 + it, the price
+   0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with the slot wait)
    counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1: the
    first slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200, message 0x13) after
    the confirmation 0x113. The buttons grey out at the limits; at capacity 3 with both slots full the text
@@ -3816,7 +3817,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
     d2_SetForm(win, 2);
     if (store->id != ob_LAGERFLAECHE_ALLGEMEIN) {
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH, store->level.lvl1c,
-                   bt->min0);
+                   bt->storeLevel0Max);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots1 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 2,
@@ -3824,7 +3825,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       else
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 4, store->level.lvl1d,
-                   bt->min1);
+                   bt->storeLevel1Max);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots2 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 2,
@@ -3833,7 +3834,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
     } else {
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH_ALLGEMEIN,
-                   store->level.lvl1c, bt->max116);
+                   store->level.lvl1c, bt->generalStoreLevelMax);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH_ALLGEMEIN + 1,
                    0x1f40);
       if (slots1 != 0)
@@ -3870,10 +3871,10 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       }
     }
     if (store->id != ob_LAGERFLAECHE_ALLGEMEIN) {
-      lim1 = bt->min0;
+      lim1 = bt->storeLevel0Max;
       if (slots1 != 0)
         lim1 -= slots1->slotOrder1c;
-      lim2 = bt->min1;
+      lim2 = bt->storeLevel1Max;
       if (slots2 != 0)
         lim2 -= slots2->slotOrder1d;
       if (store->level.lvl1c >= lim1 && store->level.lvl1d >= lim2 && btn0 != -1) {
@@ -3882,7 +3883,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       }
     } else {
       lim2 = 0;
-      lim1 = bt->max116;
+      lim1 = bt->generalStoreLevelMax;
       if (slots1 != 0)
         lim1 -= slots1->slotOrder1c;
       if (store->level.lvl1c >= lim1 && btn0 != -1) {
@@ -5757,10 +5758,10 @@ void lc_UpgradeRoom(AIBLD *bld, int good, int price) {
 }
 
 /* 0x5b6fe0, the room upgrade window of a building (ai_BuildingWindow, ai_ManagedBuildingWindow):
-   "Panel\Gebaeude_Raum_Erweitern" lists the upgrade goods its type can hold (AIBTYPE.objs of ai_Goods type 2 or 6,
-   not 0xfd) with their price (text 0x17d3: the goods price times 0.5 + difficulty / 4); a click on one buys it
+   "Panel\Gebaeude_Raum_Erweitern" lists the upgrade goods its type can hold (AIBTYPE.treeObjects of ai_Goods type 2 or
+   6, not 0xfd) with their price (text 0x17d3: the goods price times 0.5 + difficulty / 4); a click on one buys it
    (message 0x1f "room_upgrade", the price moved from the player) while the built and running upgrades stay below
-   AIBTYPE.extensions (else the message box 0x17d0); a running upgrade event 0x1f fills its picture by its progress
+   AIBTYPE.maxRooms (else the message box 0x17d0); a running upgrade event 0x1f fills its picture by its progress
    (text 0x17d1), a built one is marked (text 0x17d2); text 0x17cf shows the upgrades left */
 
 void ai_RoomUpgradeWindow(AIBLD *bld) {
@@ -5803,8 +5804,8 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
   for (i = 0; i < 0x40; i++) {
     if (nRows >= 32)
       break;
-    if (type->objs[i] != 0xffff) {
-      good = type->objs[i] & 0x7fff;
+    if (type->treeObjects[i] != 0xffff) {
+      good = type->treeObjects[i] & 0x7fff;
       g = &ai_Goods[good];
       if ((g->type == 2 || g->type == 6) && good != 0xfd) {
         rows[nRows].good = good;
@@ -5861,7 +5862,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
 
           factor = ai_Difficulty * 0.25 + 0.5;
           price = (int)(gm_ItemPrice(rows[i].good, 100) * factor);
-          if (running + built >= type->extensions) {
+          if (running + built >= type->maxRooms) {
             sv_MessageBox(
                 (intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 2], 0);
           } else if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price,
@@ -5900,7 +5901,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
     }
     d2_SetForm(win, 3);
     io_PrintText(TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 1, bld,
-                 type->extensions - running - built, TXT_MN_GEBAEUDE_RAEUME_ERWEITERN_RAUM);
+                 type->maxRooms - running - built, TXT_MN_GEBAEUDE_RAEUME_ERWEITERN_RAUM);
   } while (sv_RunFrame(ai_RoomUpgradeWindow, 0x657c7) != 0);
   d2_CloseView(win);
 }
@@ -6480,7 +6481,7 @@ void ai_BuildingWindow(AIBLD *bld) {
         if (type->kind != gt_BRUNNEN && type->kind != gt_STATUE)
           techBtn = d2_GetWinObj(
               win, 1, io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_ERWEITERN));
-        if (type->extensions > 1)
+        if (type->maxRooms > 1)
           roomBtn = d2_GetWinObj(win, 1,
                                  io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_RAEUME));
         else
@@ -6695,7 +6696,7 @@ void ai_ManagedBuildingWindow(AIBLD *bld) {
       if (type->kind != gt_BRUNNEN)
         techBtn = d2_GetWinObj(win, 1,
                                io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_ERWEITERN));
-      if (type->extensions > 1)
+      if (type->maxRooms > 1)
         roomBtn =
             d2_GetWinObj(win, 1, io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_RAEUME));
       upgradeBtn =

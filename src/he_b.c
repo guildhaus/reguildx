@@ -1689,7 +1689,7 @@ void he_RunConstruction(AIJOB *e) {
       c->constructMinutes = 10;
     } else {
       c->constructStages = he_ConstructionStage(e);
-      c->constructMinutes = (unsigned)(bt->v243 * 0x3fc) / c->constructStages;
+      c->constructMinutes = (unsigned)(bt->buildDays * 0x3fc) / c->constructStages;
     }
     c->constructStage = 0;
     gm_AddTime(&e->end, 0, 1, 0);

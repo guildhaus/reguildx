@@ -576,7 +576,7 @@ pub const SettingFactor = struct {
 /// A building's production setting (lcmap.c, the chain ai_Settings): the goods its master draws his next product by
 /// (ai_DrawSettingGood) and the factor he sells at (ai.c ai_SettingFactor).
 pub const ProductionSetting = struct {
-    raw: *c.G8SETTING,
+    raw: *c.AIPRODSETTING,
 
     /// 0: an empty place
     pub fn good(s: ProductionSetting, i: usize) i32 {
@@ -1637,12 +1637,12 @@ pub const World = struct {
     /// what World.giveOffice runs; the tests' worlds write the record and the holder's office kind only
     give_office: *const fn (Office, Player) void = giveOfficeFields,
     /// the head of the production settings chain (lcmap.c ai_Settings); null: none
-    settings: ?*[*c]c.G8SETTING = null,
+    settings: ?*[*c]c.AIPRODSETTING = null,
     /// what World.makeProductionSetting runs; the tests' worlds link spare_setting
-    make_setting: *const fn (World, Building) ?*c.G8SETTING = linkSpareSetting,
+    make_setting: *const fn (World, Building) ?*c.AIPRODSETTING = linkSpareSetting,
     /// what World.moveToJob runs; the tests' worlds write the job and its kind only
     move_to_job: *const fn (Person, ?Event) void = jobFields,
-    spare_setting: ?*c.G8SETTING = null,
+    spare_setting: ?*c.AIPRODSETTING = null,
     /// what World.runHistory runs; the tests' worlds keep the command in history_log
     run_history: *const fn (World, HistoryCommand) void = logHistory,
     history_log: ?*?HistoryCommand = null,
@@ -1697,13 +1697,13 @@ pub const World = struct {
         l.* = k;
     }
 
-    fn gameMakeSetting(_: World, b: Building) ?*c.G8SETTING {
+    fn gameMakeSetting(_: World, b: Building) ?*c.AIPRODSETTING {
         _ = c.ai_ProdSetting(b.raw);
         return c.ai_FindSetting(b.raw.id);
     }
 
     /// spare_setting for b at the chain's head, as ai_ProdSetting links a new one: for the tests, which have no C game
-    fn linkSpareSetting(w: World, b: Building) ?*c.G8SETTING {
+    fn linkSpareSetting(w: World, b: Building) ?*c.AIPRODSETTING {
         const s = w.spare_setting orelse return null;
         const head = w.settings orelse return null;
         s.bldId = b.raw.id;
@@ -1715,7 +1715,7 @@ pub const World = struct {
     /// As lcmap.c ai_FindSetting finds it by the building's id.
     pub fn productionSetting(w: World, b: Building) ?ProductionSetting {
         const head = w.settings orelse return null;
-        var s: ?*c.G8SETTING = head.*;
+        var s: ?*c.AIPRODSETTING = head.*;
         while (s) |r| : (s = r.next) {
             if (r.bldId == b.raw.id) return .{ .raw = r };
         }
@@ -2319,9 +2319,9 @@ pub const TestWorld = struct {
     clock: c.AITIME = .{},
     test_setups: bool = false,
     offices: [4]c.AMTREC = @splat(.{ .holder = Office.no_owner, .challenger = Office.no_owner }),
-    settings: [2]c.G8SETTING = @splat(.{}),
-    settings_head: [*c]c.G8SETTING = null,
-    spare_setting: ?*c.G8SETTING = null,
+    settings: [2]c.AIPRODSETTING = @splat(.{}),
+    settings_head: [*c]c.AIPRODSETTING = null,
+    spare_setting: ?*c.AIPRODSETTING = null,
     history_run: ?HistoryCommand = null,
 
     /// the currency of the test worlds, a money good of the city files
@@ -2843,7 +2843,7 @@ test "the records' sizes and field offsets are the C compiler's" {
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
         .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN }, .{ "AIJOB", c.AIJOB },
         .{ "AITIME", c.AITIME },   .{ "AMTREC", c.AMTREC },
-    } ++ .{ .{ "G8SETTING", c.G8SETTING }, .{ "G8SLOT", c.G8SLOT } };
+    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);

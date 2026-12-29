@@ -383,7 +383,7 @@ static void ns_Yard(NSROW *r, const GVYARD *g) {
 /* a human's building's production setting (lcmap.c): made on every machine and changed by the player's command
    (pcmd.h pcmd_SetProductionSetting); its seed moves by the master's draws (ai.c), on every machine */
 static void ns_Setting(NSROW *r, const AIBLD *b) {
-  const G8SETTING *s = ai_FindSetting(b->id);
+  const AIPRODSETTING *s = ai_FindSetting(b->id);
   int goods[AI_SETTING_SLOTS];
   int weights[AI_SETTING_SLOTS];
   unsigned int locks;

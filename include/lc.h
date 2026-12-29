@@ -6,7 +6,7 @@ struct VFSFILE;
 
 #include "am_types.h" /* G9DOMIZIL, the Domizil table's entry (ai_DomizilTable) */
 #include "ai_types.h" /* AITIME, the goods-reserve clock (LCSETTINGS.reserveTime) */
-#include "ai_bld.h"   /* G8SETTING, the production settings */
+#include "ai_bld.h"   /* AIPRODSETTING, the production settings */
 #include "portable.h" /* intptr_t: a text id or a string in one parameter */
 
 struct AIBLD;

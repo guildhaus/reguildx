@@ -753,7 +753,7 @@ void ai_CloseMapWindow(LCMAPWIN *m) {
 /* 0x5a8340, the record's random in [0, 1) (68 B): the LCG at +4 (0x41c64e6d, 0x3039) advanced, then its high
    word modulo 0x7fff scaled by 1 / 0x7fff (0x5eb8f8) */
 
-float ai_SettingRandom(G8SETTING *rec) {
+float ai_SettingRandom(AIPRODSETTING *rec) {
   rec->seed = rec->seed * 0x41c64e6d + 0x3039;
   return (float)((unsigned int)(unsigned short)(rec->seed >> 16) % 0x7fff) *
          0.00003051851f;
@@ -761,7 +761,7 @@ float ai_SettingRandom(G8SETTING *rec) {
 /* 0x5a8390, the recursive free of a production setting chain (32 B): the next setting at +0x48 is freed first,
    then the record (mem_Free) */
 
-void ai_FreeSettingChain(G8SETTING *rec) {
+void ai_FreeSettingChain(AIPRODSETTING *rec) {
   if (rec->next != 0)
     ai_FreeSettingChain(rec->next);
   mem_Free(rec);
@@ -771,7 +771,7 @@ void ai_FreeSettingChain(G8SETTING *rec) {
    14; then the weights of the used slots are stepped by one, slot after slot round the seven, until they sum to
    100 (a weight stays within 0 .. 100) */
 
-void ai_FillSettingWeights(AIBLD *bld, G8SETTING *rec) {
+void ai_FillSettingWeights(AIBLD *bld, AIPRODSETTING *rec) {
   const G7GRP *grp;
   unsigned int sum;
   int count;
@@ -831,8 +831,8 @@ void ai_FillSettingWeights(AIBLD *bld, G8SETTING *rec) {
 /* 0x5a84b0, the production setting of an id (27 B): the chain ai_Settings (0x6f26c0) walked by the next at
    +0x48, the record whose id at +0 is the argument, else 0 */
 
-G8SETTING *ai_FindSetting(int id) {
-  G8SETTING *s;
+AIPRODSETTING *ai_FindSetting(int id) {
+  AIPRODSETTING *s;
 
   s = ai_Settings;
   while (s != 0) {
@@ -870,8 +870,8 @@ const G7GRP *ai_FindItemGroup(AIBLD *bld) {
 /* 0x5a8540, the slot table of a building's setting (31 B): the chain ai_Settings (0x6f26c0) walked by the next at
    +0x48, the record whose building id at +0 is the argument: its seven slots at +0xc; else 0 */
 
-G8SLOT *ai_FindSettingSlots(int bldId) {
-  G8SETTING *s;
+AIPRODSLOT *ai_FindSettingSlots(int bldId) {
+  AIPRODSETTING *s;
 
   s = ai_Settings;
   while (s != 0) {
@@ -896,15 +896,15 @@ static int ai_SettingSeed(void) {
    returned; 0 without a group or memory */
 
 void *ai_ProdSetting(AIBLD *bld) {
-  G8SETTING *rec;
-  G8SLOT *slots;
+  AIPRODSETTING *rec;
+  AIPRODSLOT *slots;
 
   if (ai_Settings == 0) {
     if (ai_FindItemGroup(bld) == 0)
       return 0;
-    rec = (G8SETTING *)mem_Alloc(sizeof(G8SETTING), "hp_AddProdSetting");
+    rec = (AIPRODSETTING *)mem_Alloc(sizeof(AIPRODSETTING), "hp_AddProdSetting");
     if (rec != 0) {
-      D3_ZERO_AT(rec, sizeof(G8SETTING));
+      D3_ZERO_AT(rec, sizeof(AIPRODSETTING));
       rec->bldId = bld->id;
       rec->seed = ai_SettingSeed();
       rec->factor = 1.0f;
@@ -919,10 +919,10 @@ void *ai_ProdSetting(AIBLD *bld) {
     return slots;
   if (ai_FindItemGroup(bld) == 0)
     return 0;
-  rec = (G8SETTING *)mem_Alloc(sizeof(G8SETTING), "hp_AddProdSetting");
+  rec = (AIPRODSETTING *)mem_Alloc(sizeof(AIPRODSETTING), "hp_AddProdSetting");
   if (rec == 0)
     return 0;
-  D3_ZERO_AT(rec, sizeof(G8SETTING));
+  D3_ZERO_AT(rec, sizeof(AIPRODSETTING));
   rec->bldId = bld->id;
   rec->seed = ai_SettingSeed();
   rec->factor = 1.0f;
@@ -934,8 +934,8 @@ void *ai_ProdSetting(AIBLD *bld) {
 /* the port's: the master letter's own copy of bld's setting (pcmd.h pcmd_SetProductionSetting): the record, else
    one as ai_ProdSetting would make it, its seed left out (the command makes the record on arrival); 0 for a building
    without goods */
-int ai_SettingView(AIBLD *bld, G8SETTING *view) {
-  G8SETTING *rec = ai_FindSetting(bld->id);
+int ai_SettingView(AIBLD *bld, AIPRODSETTING *view) {
+  AIPRODSETTING *rec = ai_FindSetting(bld->id);
 
   if (rec != 0) {
     *view = *rec;
@@ -955,8 +955,8 @@ int ai_SettingView(AIBLD *bld, G8SETTING *view) {
    freed (mem_Free); -1 when the building has none */
 
 int ai_FreeProdSetting(int bldId) {
-  G8SETTING *prev;
-  G8SETTING *s;
+  AIPRODSETTING *prev;
+  AIPRODSETTING *s;
 
   prev = 0;
   s = ai_Settings;
@@ -987,7 +987,7 @@ void ai_SetSettingWeight(AIBLD *bld, int good, unsigned char weight) {
 
 /* the port's: ai_SetSettingWeight's rule on the record rec, which the master letter keeps as its own copy until it
    sends the setting (lcamt.c ai_MasterLetterSettings, pcmd.h) */
-void ai_SpreadSettingWeight(G8SETTING *rec, int good, unsigned char weight) {
+void ai_SpreadSettingWeight(AIPRODSETTING *rec, int good, unsigned char weight) {
   int total;
   int count;
   int slot;
@@ -1034,7 +1034,7 @@ void ai_SpreadSettingWeight(G8SETTING *rec, int good, unsigned char weight) {
    (ai_FindSetting, 0x5a84b0) has its slots refilled from the building's goods (ai_FillSettingWeights), if it exists */
 
 void ai_RefreshProdSetting(AIBLD *b) {
-  G8SETTING *rec;
+  AIPRODSETTING *rec;
 
   rec = ai_FindSetting(b->id);
   if (rec != 0)
@@ -1045,8 +1045,8 @@ void ai_RefreshProdSetting(AIBLD *b) {
    good of the first slot over it; 0 when the building has no setting */
 
 int ai_DrawSettingGood(AIBLD *bld) {
-  G8SETTING *rec;
-  G8SLOT *p;
+  AIPRODSETTING *rec;
+  AIPRODSLOT *p;
   AIBLD *b;
   int i;
   int draw;
@@ -1078,11 +1078,11 @@ int ai_DrawSettingGood(AIBLD *bld) {
    returns (= the record's +0x44), else the shared 1.0f (ai_FloatOne, 0x5eb780) */
 
 float ai_SettingFactor(AIBLD *bld) {
-  G8SETTAIL *t;
+  AIPRODSETTINGTAIL *t;
   AIBLD *b;
 
   b = bld;
-  t = (G8SETTAIL *)ai_FindSettingSlots(b->id);
+  t = (AIPRODSETTINGTAIL *)ai_FindSettingSlots(b->id);
   if (t != 0)
     return t->factor;
   return 1.0f;
@@ -1091,7 +1091,7 @@ float ai_SettingFactor(AIBLD *bld) {
    returns, when the building has a setting */
 
 void ai_SetSettingFactor(AIBLD *bld, float factor) {
-  G8SETTING *rec;
+  AIPRODSETTING *rec;
   AIBLD *b;
 
   b = bld;
@@ -1112,7 +1112,7 @@ void ai_FreeSettings(void) {
    1 done, 0 on a write error */
 
 int ai_SaveSettings(void *f) {
-  G8SETTING *s;
+  AIPRODSETTING *s;
   int n;
   int i;
 
@@ -1146,8 +1146,8 @@ int ai_SaveSettings(void *f) {
    good and weight read back in chain order; 1 done, 0 on a read or memory error (the chain freed again) */
 
 int ai_LoadSettings(VFSFILE *f) {
-  G8SETTING *rec;
-  G8SETTING *s;
+  AIPRODSETTING *rec;
+  AIPRODSETTING *s;
   int n;
   int i;
 
@@ -1155,12 +1155,12 @@ int ai_LoadSettings(VFSFILE *f) {
   if (ls_Read(&n, sizeof(n), 1, f) == 0)
     return 0;
   for (i = 0; i < n; i++) {
-    rec = (G8SETTING *)mem_Alloc(sizeof(G8SETTING), "hp_LoadProdSetting");
+    rec = (AIPRODSETTING *)mem_Alloc(sizeof(AIPRODSETTING), "hp_LoadProdSetting");
     if (rec == 0) {
       ai_FreeSettings();
       return 0;
     }
-    D3_ZERO_AT(rec, sizeof(G8SETTING));
+    D3_ZERO_AT(rec, sizeof(AIPRODSETTING));
     rec->bldId = -1;
     if (ai_Settings != 0)
       rec->next = ai_Settings;
@@ -1800,7 +1800,7 @@ int ai_DragStartX =
     0; /* 0x6f26b4, the mouse position (dm_L) the drag began at */
 int ai_DragStartY = 0; /* 0x6f26b8 */
 int ai_Dragging = 0;   /* 0x6f26bc, 1 while the town map is dragged */
-G8SETTING *ai_Settings =
+AIPRODSETTING *ai_Settings =
     0; /* 0x6f26c0, the head of the production settings chain (the "hp_" records, 0x4c each), 0: none; ai_FindSetting / ai_FindSettingSlots walk it, ai_ProdSetting links and unlinks, ai_SaveSettings / ai_LoadSettings write and read it */
 char ai_NewsText[1024] = {
     0}; /* 0x6f26c8, the shared text buffer of the unit's news messages: txt_Format writes the text into it, he_ShowNews shows it */

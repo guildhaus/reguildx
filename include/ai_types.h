@@ -1632,9 +1632,9 @@ typedef struct
          slotOrder1c / slotOrder1d) */
       int slotOrderObj; /* 0xac, the objId of the workshop object (gm_FindById) */
       int slotOrder1c; /* 0xb0, the number of first-kind slots it adds (the type 0x12 message ai_BuySlots
-                          posts), added to AIOBJ.level.lvl1c and checked against AIBTYPE.min0 */
+                          posts), added to AIOBJ.level.lvl1c and checked against AIBTYPE.storeLevel0Max */
       int slotOrder1d; /* 0xb4, the number of second-kind slots it adds, added to AIOBJ.level.lvl1d and
-                          checked against AIBTYPE.min1 (ai_BuySlots) */
+                          checked against AIBTYPE.storeLevel1Max (ai_BuySlots) */
     };
     struct { /* of the store extension event 19 (he_AllocSlotOrderStore /
                 he_RunStoreExtension) */

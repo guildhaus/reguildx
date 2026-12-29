@@ -531,7 +531,7 @@ int ai_CondOldBuilding(AICHAR *c, G13TYPE *t) {
   return 0;
 }
 /* 0x4b4760, mission condition: c has three buildings of the building type of its job (gm_BuildingTypeOfJob
-   of AICHAR.jobId +0x164) that stock every needed good of their type's list (AIBTYPE.objs +0x23 of the
+   of AICHAR.jobId +0x164) that stock every needed good of their type's list (AIBTYPE.treeObjects +0x23 of the
    0x24d-byte records at ai_BTypesPtr, bit 15 = flag) */
 
 int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
@@ -548,8 +548,8 @@ int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
        b = gm_BuildNext()) {
     ok = 1;
     bt = &ai_BTypesPtr[b->type];
-    for (j = 0; j < 0x40 && bt->objs[j] != 0; j++) {
-      if (!gm_Query(b->objList, 2, 6, 0, bt->objs[j] & 0x7fff)) {
+    for (j = 0; j < 0x40 && bt->treeObjects[j] != 0; j++) {
+      if (!gm_Query(b->objList, 2, 6, 0, bt->treeObjects[j] & 0x7fff)) {
         ok = 0;
         break;
       }

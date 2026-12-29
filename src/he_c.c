@@ -1012,7 +1012,7 @@ static int he_SendTransportRoute(int from, int to, int cart) {
    panel). Read where the news' player plays (he_NoticeQuickjumpShown) */
 static int he_ArrivalShown(AIBLD *to) {
   return sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
-         (ai_PlayerBuilding != to && (gm_IsType10(to) == 0 || sv_PanelShown == 0 ||
+         (ai_PlayerBuilding != to && (gm_IsMarketplace(to) == 0 || sv_PanelShown == 0 ||
                           ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) &&
                            sv_PanelShown->id != ob_MARKTSTAND_OKKULT)));
 }
@@ -1091,18 +1091,18 @@ void he_TransportFromHome(AIJOB *e) {
         ((ch->scene == &d3_Scenes_afa5[0] &&
           d3_VecEqual(&ch->obj->pos, &t->transportLastPos, 100.0f) != 0) ||
          t->transportRounds > 6)) {
-      if (gm_IsType10(to) == 0) {
+      if (gm_IsMarketplace(to) == 0) {
         t->transportRoute = he_SendTransportRoute(to->id, guards->id, tr->objId);
         cm_SendCartState(tr->objId, 0);
       }
       cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
-      if (gm_IsType10(to) != 0)
+      if (gm_IsMarketplace(to) != 0)
         txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
       else {
         if (bt->kind != gt_FRIEDHOF && bt->kind != gt_ZIGEUNERLAGER)
           txt_Format(text, TXT_NEV_TRANSPORT_UMLAND_ZU_HAUSE, 1,
                      TXT_NEV_TRANSPORT_ISTSIND, from, to->owner, to);
-        else if (gm_IsType10(to) != 0)
+        else if (gm_IsMarketplace(to) != 0)
           txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
         else
           txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
@@ -1151,10 +1151,10 @@ void he_TransportToHome(AIJOB *e) {
     return;
   if (t->transportStarted == 0) {
     cm_SendChrStop(tr->objId);
-    if (gm_IsType10(from) == 0)
+    if (gm_IsMarketplace(from) == 0)
       cm_SendCartState(tr->objId, 1);
     cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 0, "Trans");
-    if (gm_IsType10(from) == 0)
+    if (gm_IsMarketplace(from) == 0)
       t->transportRoute = he_SendTransportRoute(guards->id, from->id, tr->objId);
     t->transportStarted = 1;
   } else if (sv_IsCartAtDoor(tr, to) != 0) {
@@ -1190,7 +1190,7 @@ void he_TransportToHome(AIJOB *e) {
                    TXT_NEV_TRANSPORT_ISTSIND, to->owner, to);
       else {
         icon = 0x608;
-        if (gm_IsType10(to) != 0)
+        if (gm_IsMarketplace(to) != 0)
           txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
         else
           txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
@@ -1250,7 +1250,7 @@ void he_TransportStadtStadt(AIJOB *ev) {
             d3_PointToWorld(o, &o->pos, &pos.v);
         else
             d3_PointToWorld(to->object, &to->object->pos, &pos.v);
-        if (gm_IsType10(from) != 0)
+        if (gm_IsMarketplace(from) != 0)
             tr = gm_Query(guards->objList, 1, 1, t->transportCart);
         else
             tr = gm_Query(from->objList, 1, 1, t->transportCart);
@@ -1267,7 +1267,7 @@ void he_TransportStadtStadt(AIJOB *ev) {
             t->transportLastPos.x = pos.x;
             t->transportLastPos.y = pos.y;
             t->transportLastPos.z = pos.z;
-            if (gm_IsType10(from) == 0) {
+            if (gm_IsMarketplace(from) == 0) {
                 if (from->object != 0) {
                     o = he_RandomTransporter(from->object);
                     if (o != 0)
@@ -1282,7 +1282,7 @@ void he_TransportStadtStadt(AIJOB *ev) {
                 cm_SendCartState(tr->objId, 1);
             }
             cm_SendChrWalkTo(tr->objId, px, pz, 0);
-            if (gm_IsType10(from) == 0)
+            if (gm_IsMarketplace(from) == 0)
                 t->transportRoute = he_SendTransportRoute(guards->id, t->transportStart, t->transportCart);
         } else
             gm_Query(0, 2, 7, 1, t->transportCart);
@@ -1305,11 +1305,11 @@ void he_TransportStadtStadt(AIJOB *ev) {
         }
         if (ch->actions == 0 && (d3_VecEqual(&ch->obj->pos, &t->transportLastPos, 300.0f) != 0 || t->transportRounds > 6)) {
             cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
-            if (gm_IsType10(to) == 0) {
+            if (gm_IsMarketplace(to) == 0) {
                 cm_SendCartState(tr->objId, 0);
                 t->transportRoute = he_SendTransportRoute(to->id, guards->id, t->transportCart);
             }
-            if (gm_IsType10(to) != 0)
+            if (gm_IsMarketplace(to) != 0)
                 txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
             else
                 txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
@@ -1406,7 +1406,7 @@ void he_TransportHomeHome(AIJOB *e) {
       if (bt->kind != gt_FRIEDHOF && bt->kind != gt_ZIGEUNERLAGER)
         txt_Format(text, TXT_NEV_TRANSPORT_UMLAND_AUSSENLOCATION, 1,
                    TXT_NEV_TRANSPORT_ISTSIND, to->owner, to);
-      else if (gm_IsType10(to) != 0)
+      else if (gm_IsMarketplace(to) != 0)
         txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
       else
         txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
@@ -1897,10 +1897,10 @@ void he_RunMessageBox(AIJOB *e) {
    allocated by he_AllocSlotOrderStore). Stage 0 goes on to 1. Stage 1, once due: with the workshop object (gm_FindById) and
    the event's building (AIJOB.from; either gone: the event is freed), one slot a round is added: of the first
    kind (lvl1c) while add1c lasts, then of the second (lvl1d) while add1d lasts, each only below the building
-   type's limit (AIBTYPE.min0 / min1; an object of type 0x116 has max116 for both), as a field delta of 1. Both
-   counts done: the news 0x1bba (the building) goes to the event's character with the quick jump to the
-   building's main object (icon 0x5f6, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and the event is freed;
-   else the next round is due in 15 minutes. Stages -2 / -1 free the event */
+   type's limit (AIBTYPE.storeLevel0Max / storeLevel1Max; an object of type 0x116 has generalStoreLevelMax for both), as
+   a field delta of 1. Both counts done: the news 0x1bba (the building) goes to the event's character with the quick
+   jump to the building's main object (icon 0x5f6, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and the
+   event is freed; else the next round is due in 15 minutes. Stages -2 / -1 free the event */
 void he_RunSlotOrder(AIJOB *e) {
   AIJOB *s = e;
   AIOBJ *o, *q;
@@ -1926,10 +1926,10 @@ void he_RunSlotOrder(AIJOB *e) {
       break;
     bt = &ai_BTypesPtr[b->type];
     if (o->id != ob_LAGERFLAECHE_ALLGEMEIN) {
-      lim0 = bt->min0;
-      lim1 = bt->min1;
+      lim0 = bt->storeLevel0Max;
+      lim1 = bt->storeLevel1Max;
     } else {
-      lim0 = bt->max116;
+      lim0 = bt->generalStoreLevelMax;
       lim1 = lim0;
     }
     if (s->slotOrder1c > 0) {
@@ -3589,7 +3589,7 @@ int he_BuildingMarks(AIBLD *b, int marks) {
 }
 /* 0x55b720, the allocation handler of the building event 0x1e (run handler he_RunUpgrade, which clears the mark
    and tells the master; reasoned: the upgrade to the next building type): started and due now; without the
-   building (AIJOB.bldId) the event is freed; it lasts 30 minutes with gm_AllowAll, else a day per v243 the next
+   building (AIJOB.bldId) the event is freed; it lasts 30 minutes with gm_AllowAll, else a day per buildDays the next
    type has more than this one (at least a day); the building is the event's place; a building already marked
    0x40 in its field 0x5a frees the event, else the mark is set (cm_SendSetField) */
 void he_AllocUpgrade(AIJOB *e) {
@@ -3606,7 +3606,7 @@ void he_AllocUpgrade(AIJOB *e) {
   }
   if (gm_AllowAll == 0) {
     bt = &ai_BTypesPtr[b->type];
-    hours = (bt[1].v243 - bt->v243) * 24;
+    hours = (bt[1].buildDays - bt->buildDays) * 24;
     if (hours <= 0)
       hours = 24;
     gm_AddTime(&e->end, hours, 0, 0);
@@ -7228,7 +7228,7 @@ void he_AllocFire(AIJOB *ev) {
 
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
     t = &ai_BTypesPtr[b->type];
-    if (gm_IsHomeType(b) == 0 && gm_IsType10(b) == 0 && b->object != 0 &&
+    if (gm_IsHomeType(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0 &&
         t->kind != gt_BRUNNEN)
       list[n++] = b;
   }
@@ -7614,7 +7614,7 @@ void he_AllocStorm(AIJOB *ev) {
   n = 0;
   k = 1;
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (gm_IsHomeType(b) == 0 && gm_IsType10(b) == 0 && b->object != 0)
+    if (gm_IsHomeType(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
       list[n++ & 0xffff] = b;
   }
   for (i = 1; i < 0x10; i++)
@@ -8885,7 +8885,7 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     wait = 0;
   }
   if (sv_IsCartAtDoor(c, at) != 0 &&
-      (gm_IsType10(at) == 0 || c->ownerId == he_PatrolBuilding->id)) {
+      (gm_IsMarketplace(at) == 0 || c->ownerId == he_PatrolBuilding->id)) {
     count = rt_PointCount(c->cart.route);
     n = c->cart.routeIdx + 1;
     if (n >= count)

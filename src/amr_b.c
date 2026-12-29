@@ -915,7 +915,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIOBJ *obj;
   AIBLD *bld;
   AICHAR *c, *owner;
-  AIBTX *t;
+  AIBTYPE *t;
   int i, v;
   unsigned short k;
   AIGOOD *g;
@@ -938,20 +938,20 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       bld = gm_FindBuildingById(obj->ownerId);
       if (!bld)
         return 0;
-      t = &AI_BTX[bld->type];
-      for (i = 0; i < t->n; i++)
-        if ((t->k[i] & 0x7fff) == obj->id)
+      t = &ai_BTypesPtr[bld->type];
+      for (i = 0; i < t->objCount; i++)
+        if ((t->treeObjects[i] & 0x7fff) == obj->id)
           break;
-      if (i >= t->n)
+      if (i >= t->objCount)
         return 0;
-      for (i++; i < t->n; i++)
-        if ((t->k[i] & 0x7fff) == o1->ref)
+      for (i++; i < t->objCount; i++)
+        if ((t->treeObjects[i] & 0x7fff) == o1->ref)
           break;
-      if (i >= t->n)
+      if (i >= t->objCount)
         return 0;
-      if (t->p[i].a && !gm_Query(obj->list, 1, 0, t->p[i].a))
+      if (t->treeNeeds[i][0] && !gm_Query(obj->list, 1, 0, t->treeNeeds[i][0]))
         return 0;
-      k = t->p[i].b;
+      k = t->treeNeeds[i][1];
       if (k && !gm_Query(obj->list, 1, 0, k))
         return 0;
     }
@@ -961,15 +961,15 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return 0;
     if (gm_Query(bld->objList, 1, 0, o1->ref))
       return 0;
-    t = &AI_BTX[bld->type];
-    for (i = 0; i < t->n; i++)
-      if ((t->k[i] & 0x7fff) == o1->ref)
+    t = &ai_BTypesPtr[bld->type];
+    for (i = 0; i < t->objCount; i++)
+      if ((t->treeObjects[i] & 0x7fff) == o1->ref)
         break;
-    if (i >= t->n)
+    if (i >= t->objCount)
       return 0;
-    if (t->p[i].a && !gm_Query(bld->objList, 1, 0, t->p[i].a))
+    if (t->treeNeeds[i][0] && !gm_Query(bld->objList, 1, 0, t->treeNeeds[i][0]))
       return 0;
-    k = t->p[i].b;
+    k = t->treeNeeds[i][1];
     if (k && !gm_Query(bld->objList, 1, 0, k))
       return 0;
   } else if (o2->kind == 7) {
@@ -1048,7 +1048,7 @@ int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
 
 int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIBLD *bld;
-  AIBTX *t;
+  AIBTYPE *t;
   AIOBJ *o;
   AIJOB *j;
   AICHAR *c;
@@ -1076,16 +1076,16 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     v = (int)(v * o1->fvalue);
   if (v < (int)gm_GoodsPrice(o1->ref, ai_TownSlot))
     return 0;
-  t = &AI_BTX[bld->type];
+  t = &ai_BTypesPtr[bld->type];
   n = 0;
   for (o = gm_Query(bld->objList, 1, 4, 2); o; o = gm_QueryNext())
     if (o->id != ob_AUSSEN_RAUM)
       n++;
-  if (n >= t->maxObjects)
+  if (n >= t->maxRooms)
     return 0;
   for (j = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, bld->id); j; j = he_NextEvent())
     n++;
-  return n >= t->maxObjects ? 0 : 14;
+  return n >= t->maxRooms ? 0 : 14;
 }
 /* 0x497c80, execute of 0x497af0. The port's: every machine runs it in the character pass's region; the
    purchase is applied in place, its room made on every machine at the same point, so its objects' ids agree */
@@ -1249,7 +1249,7 @@ found:
   else
     ok[3] = 0;
   if (p->bld2) {
-    n = AI_BTX[p->bld2->type].level;
+    n = ai_BTypesPtr[p->bld2->type].level;
     for (i = 0; i <= n - 1; i++)
       ok[i] = 0;
   }
@@ -1582,7 +1582,7 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
 int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIARG t1 = {0}, t2 = {0}, s1 = {0}, s2 = {0};
-  AIBTX *bt;
+  AIBTYPE *bt;
   AIBLD *bl;
   AIJOB *j;
   int i, tot, cnt, ones, sel, maxn, lim, k, n, v, r, h;
@@ -1607,7 +1607,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   s2.arg = 0;
   for (i = 0; i < 0x100; i++) {
     if (ai_lpBuildings[i].type && ai_lpBuildings[i].owner == p->id) {
-      bt = &AI_BTX[ai_lpBuildings[i].type];
+      bt = &ai_BTypesPtr[ai_lpBuildings[i].type];
       k = gm_BuildingJob(bt->kind);
       if (k > 0 && k < 0x10) {
         tot += bt->level;
@@ -1620,7 +1620,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (tot &&
       (!p->bld2 ||
        (p->bld2->type != gb_PALAZZO &&
-        (float)(AI_BTX[p->bld2->type].level - AI_BTX[4].level + 1) / tot <
+        (float)(ai_BTypesPtr[p->bld2->type].level - ai_BTypesPtr[4].level + 1) / tot <
             0.33f))) {
     AI_ZERO(&t1, sizeof(t1));
     AI_ZERO(&t1, sizeof(t1));
@@ -1636,7 +1636,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   for (i = 0; i < 0x100; i++) {
     bl = &ai_lpBuildings[i];
     if (bl->type && bl->owner == p->id && !he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE)) {
-      bt = &AI_BTX[bl->type];
+      bt = &ai_BTypesPtr[bl->type];
       if (bt->level < bt->maxLevel) {
         k = gm_BuildingJob(bt->kind);
         r = gm_TitleJob(p->id, k);
@@ -1713,7 +1713,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     s1.kind = 0;
     s2.kind = 0;
     for (bl = gm_BuildQuery(1, 5, k); s1.kind == 0 && bl; bl = gm_BuildNext()) {
-      if (AI_BTX[bl->type].level <= h && (bl->flags5a & 2)) {
+      if (ai_BTypesPtr[bl->type].level <= h && (bl->flags5a & 2)) {
         for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j; j = he_NextEvent()) {
           if (j->bldId == bl->id) {
             v = j->salePrice;

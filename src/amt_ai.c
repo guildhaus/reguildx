@@ -719,8 +719,8 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
   list = b->objList;
   t = &ai_BTypesPtr[b->type];
   cart = 0;
-  for (i = 0; i < t->nslots; i++) {
-    g = &ai_Goods[t->objs[i] & 0x7fff];
+  for (i = 0; i < t->objCount; i++) {
+    g = &ai_Goods[t->treeObjects[i] & 0x7fff];
     if (g->type == '!')
       continue;
     if (g->type == 2 || g->type == 6) {
@@ -730,7 +730,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
       for (o = gm_Query(b->objList, 1, 4, 2); o != 0; o = gm_QueryNext()) {
         if (o->id != ob_AUSSEN_RAUM)
           n++;
-        if (o->id == (t->objs[i] & 0x7fff)) {
+        if (o->id == (t->treeObjects[i] & 0x7fff)) {
           list = o->list;
           found = 1;
           cart = o;
@@ -738,13 +738,13 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
         }
       }
       /* @original 0x4a5540: read as name[0x20], the byte after the name */
-      if (n >= t->extensions || found)
+      if (n >= t->maxRooms || found)
         continue;
       o = gm_Query(b->objList, 1, 4, 6);
       while (1) {
         if (!o)
           break;
-        if (o->id == (t->objs[i] & 0x7fff)) {
+        if (o->id == (t->treeObjects[i] & 0x7fff)) {
           list = o->list;
           found = 1;
           cart = o;
@@ -752,15 +752,15 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
         }
         o = gm_QueryNext();
       }
-      if (n >= t->extensions || found)
+      if (n >= t->maxRooms || found)
         continue;
     }
-    if (gm_Query(list, 1, 0, t->objs[i] & 0x7fff) == 0 &&
-        (t->parents[i][0] == 0 ||
-         gm_Query(list, 1, 0, t->parents[i][0]) != 0) &&
-        (t->parents[i][1] == 0 ||
-         gm_Query(list, 1, 0, t->parents[i][1]) != 0)) {
-      *item = t->objs[i] & 0x7fff;
+    if (gm_Query(list, 1, 0, t->treeObjects[i] & 0x7fff) == 0 &&
+        (t->treeNeeds[i][0] == 0 ||
+         gm_Query(list, 1, 0, t->treeNeeds[i][0]) != 0) &&
+        (t->treeNeeds[i][1] == 0 ||
+         gm_Query(list, 1, 0, t->treeNeeds[i][1]) != 0)) {
+      *item = t->treeObjects[i] & 0x7fff;
       if (cart != 0) {
         *obj = cart->objId;
         return 1;

@@ -92,7 +92,7 @@ int pcmd_SetMasterBudget(struct AIBLD *bld, int budget);
    factor in percent (taken into AI_SETTING_FACTOR_MIN .. AI_SETTING_FACTOR_MAX, below 0 kept), set into bld's setting
    on arrival, which is made first where bld has none; refused unless the issuer owns bld, it has a master and work
    settings, and the weights keep the setting's goods and their sum. The send slot, -1: none */
-int pcmd_SetProductionSetting(struct AIBLD *bld, const struct G8SETTING *view, int factor);
+int pcmd_SetProductionSetting(struct AIBLD *bld, const struct AIPRODSETTING *view, int factor);
 
 /* the building window's sale of a forest, quarry or mine bld to the town: on arrival the owner is paid half of its
    earnings and daySum, the town becomes its master and owner, the price is added to its earnings; the send slot, -1:

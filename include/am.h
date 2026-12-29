@@ -146,31 +146,6 @@ int gm_GetWorth(unsigned short id);                   /* 0x50a640 */
 /* ai.h declares he_FindEvent with five arguments; 0x496b10 calls it with three */
 
 /* 0x497660..0x49a0a0 (round 22, hv4): more action callbacks */
-#pragma pack(push, 1)
-typedef struct
-    AIBTX { /* 0x24d bytes, an AIBTYPE (ai.h) as these callbacks read it */
-  unsigned char kind; /* 0x000 */
-  char pad001[0x20];
-  unsigned char
-      maxObjects; /* 0x021, the most objects the building type holds: ai_DecideBuyRoom
-                     counts the object list and the running 0x1f orders against it */
-  unsigned char n;      /* 0x022, entries in k */
-  unsigned short k[64]; /* 0x023, goods (low 15 bits) */
-  struct {
-    unsigned short a; /* 0x0a3 */
-    unsigned short b; /* 0x0a5 */
-  } p[64];            /* 0x0a3, per entry of k: two more goods */
-  char pad1a3[0xa4];
-  unsigned char level;    /* 0x247, a count (level): ai.h AIBTYPE.level */
-  unsigned char maxLevel; /* 0x248, its maximum: ai.h AIBTYPE.maxLevel */
-  char pad249[4];
-} AIBTX;
-
-#pragma pack(pop)
-
-typedef char ai_AssertAIBTX[sizeof(AIBTX) == 0x24d ? 1 : -1];
-
-#define AI_BTX ((AIBTX *)ai_BTypesPtr)
 /* ai.h declares gm_BuildQuery with two arguments, am.h above with three */
 
 int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1,

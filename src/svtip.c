@@ -402,7 +402,7 @@ int ai_OpenBuildingTooltip(int idx) {
     io_PrintText(TXT_TOOLTIP_GEBAEUDE_LEVEL, roman[bt->level]);
     io_PrintText(TXT_TOOLTIP_GEBAEUDE_KOSTENUNDBAUZEIT,
                  gm_BuildingKindCost(&ai_Chars[ai_PlayerId], idx));
-    io_PrintText(TXT_TOOLTIP_GEBAEUDE_KOSTENUNDBAUZEIT + 1, bt->v243);
+    io_PrintText(TXT_TOOLTIP_GEBAEUDE_KOSTENUNDBAUZEIT + 1, bt->buildDays);
   }
   return view;
 }
@@ -621,9 +621,9 @@ int ai_OpenUpgradeTooltip(int idx) {
     if (item->type != 2 && item->type != 6) {
       bt = ai_BTypesPtr + bld->type;
       for (i = 0; i < 0x40; i++) {
-        if ((bt->objs[i] & 0x7fff) == idx) {
-          cls = bt->objClass[i];
-          value = bt->objValue[i];
+        if ((bt->treeObjects[i] & 0x7fff) == idx) {
+          cls = bt->treeSkill[i];
+          value = bt->treeSkillValue[i];
           if (cls != 0 && cls != -1 && cls != 0xff) {
             io_PrintText(TXT_TOOLTIP_OBJEKTE_AUSWIRKUNGEN);
             if (cls == 3)

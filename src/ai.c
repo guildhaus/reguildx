@@ -4216,16 +4216,16 @@ void ai_BuyUpgrade(AICHAR *ch) {
     }
   }
   bt = &ai_BTypesPtr[ch->bld->type];
-  for (i = 0; i < bt->nslots; i++) {
+  for (i = 0; i < bt->objCount; i++) {
     if (ret)
       break;
-    if ((bt->objs[i] & 0x7fff) != 0) {
-      g = &ai_Goods[bt->objs[i] & 0x7fff];
+    if ((bt->treeObjects[i] & 0x7fff) != 0) {
+      g = &ai_Goods[bt->treeObjects[i] & 0x7fff];
       if (g->type == 2 || g->type == 6)
-        first = bt->objs[i] & 0x7fff;
+        first = bt->treeObjects[i] & 0x7fff;
       else if (first != 0xfd &&
-               !gm_Query(ch->bld->objList, 2, 6, 0, bt->objs[i] & 0x7fff))
-        ret = bt->objs[i] & 0x7fff;
+               !gm_Query(ch->bld->objList, 2, 6, 0, bt->treeObjects[i] & 0x7fff))
+        ret = bt->treeObjects[i] & 0x7fff;
     }
   }
   if (!ret) {
@@ -4233,16 +4233,16 @@ void ai_BuyUpgrade(AICHAR *ch) {
        != 0xfd), so its gm_Query branch runs only after a type 2 / 6 slot good whose id is 0xfd */
     i = 0;
     first = 0;
-    for (; i < bt->nslots; i++) {
+    for (; i < bt->objCount; i++) {
       if (ret)
         break;
-      if ((bt->objs[i] & 0x7fff) != 0) {
-        g = &ai_Goods[bt->objs[i] & 0x7fff];
+      if ((bt->treeObjects[i] & 0x7fff) != 0) {
+        g = &ai_Goods[bt->treeObjects[i] & 0x7fff];
         if (g->type == 2 || g->type == 6)
-          first = bt->objs[i] & 0x7fff;
+          first = bt->treeObjects[i] & 0x7fff;
         else if (first == 0xfd &&
-                 !gm_Query(ch->bld->objList, 2, 6, 0, bt->objs[i] & 0x7fff))
-          ret = bt->objs[i] & 0x7fff;
+                 !gm_Query(ch->bld->objList, 2, 6, 0, bt->treeObjects[i] & 0x7fff))
+          ret = bt->treeObjects[i] & 0x7fff;
       }
     }
     if (!ret)
@@ -4295,9 +4295,9 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       d += job->slotOrder1d;
     }
     bld = c->bld;
-    mb = ai_BTypesPtr[bld->type].min1;
+    mb = ai_BTypesPtr[bld->type].storeLevel1Max;
     y = mb - d;
-    ma = ai_BTypesPtr[bld->type].min0;
+    ma = ai_BTypesPtr[bld->type].storeLevel0Max;
     x = ma - a;
     if ((0 < x || 0 < y) && c->budget >= 24000) {
       memset(&msg, 0, sizeof(msg));

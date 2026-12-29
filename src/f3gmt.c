@@ -219,8 +219,8 @@ void gm_InitBuildingTables(void) {
       run++;
     }
     k = 0;
-    if (bt->nslots > 0) {
-      for (slot = bt->objs; k < bt->nslots; k++, slot++) {
+    if (bt->objCount > 0) {
+      for (slot = bt->treeObjects; k < bt->objCount; k++, slot++) {
         if (*slot != 0xffff) {
           u = *slot & 0x7fff;
           base = gm_ClassBuildingTbl[ai_Goods[u].cls];
@@ -239,7 +239,7 @@ void gm_InitBuildingTables(void) {
       gm_GoodBld[i] = gm_ClassBuildingTbl[ai_Goods[i].cls];
   }
 }
-/* 0x4fe570, loads the building and object tables of the data path root: resets the player records at 0x7d6a64 (stride 0xaa4 ints, each gets the 0xaa0 ints 0x6178c8), allocates the building prototypes (0xca78 = 0x58 * 0x24d, "f3_gm:lpGebaeudePROT") and instances (0xa900, "..INST"), reads "<root>A_Geb.dat" (0x58 records of 0x24d bytes), the object prototypes (0xb9dc = 0x2dc * 0x41, "..PROT"), instances (0x14f218) and "<root>A_Obj.dat"; builds the lookup tables (0x4fe370, 0x503e80) and adds the count of the flagged (bit 15) objects of the kinds 2 / 6 (except 0xfd) to each building type's extensions. Returns 0, or -1 .. -6 for the failed step. */
+/* 0x4fe570, loads the building and object tables of the data path root: resets the player records at 0x7d6a64 (stride 0xaa4 ints, each gets the 0xaa0 ints 0x6178c8), allocates the building prototypes (0xca78 = 0x58 * 0x24d, "f3_gm:lpGebaeudePROT") and instances (0xa900, "..INST"), reads "<root>A_Geb.dat" (0x58 records of 0x24d bytes), the object prototypes (0xb9dc = 0x2dc * 0x41, "..PROT"), instances (0x14f218) and "<root>A_Obj.dat"; builds the lookup tables (0x4fe370, 0x503e80) and adds the count of the flagged (bit 15) objects of the kinds 2 / 6 (except 0xfd) to each building type's maxRooms. Returns 0, or -1 .. -6 for the failed step. */
 
 int gm_LoadTables(char *root) {
   char path[512];
@@ -290,7 +290,7 @@ int gm_LoadTables(char *root) {
   for (i = 0; i < AI_BUILDING_TYPES; i++) {
     cnt = 0;
     for (n = 0; n < 0x40; n++) {
-      u = ai_BTypesPtr[i].objs[n];
+      u = ai_BTypesPtr[i].treeObjects[n];
       if (u != 0xffff) {
         id = u & 0x7fff;
         g = (&ai_Goods[id]);
@@ -301,7 +301,7 @@ int gm_LoadTables(char *root) {
     /* the TL adds through the field's address, loaded and stored by one register (lea eax, [edi + edx + 0x21]
        at tl:0x4ec991). Ours: the pointer local; the plain += gives the image's code only at a few declaration
        counts in front (3, 5, 12 .. of 64), the pointer at most of them (not 5, 8 of 0 .. 12) */
-    ext = &ai_BTypesPtr[i].extensions;
+    ext = &ai_BTypesPtr[i].maxRooms;
     *ext += cnt;
   }
   util_Randomize();
@@ -1878,7 +1878,7 @@ void gm_StockBuildingObjects(AIBLD *b) {
     }
   }
 }
-/* 0x5014b0, sets the capacities of the objects of building b from its kind record (bytes +0x23d / +0x23e / +0x23f): the object 0x2a gets cap[0] = the first, cap[1] = the second (each at least 2), or cap[0] = the third when the first two are 0; the object 0x116 gets the third in cap[0] in that case */
+/* 0x5014b0, sets the capacities of the objects of building b from its kind record (storeCap0 / storeCap1 / generalStoreCap): the object 0x2a gets cap[0] = the first, cap[1] = the second (each at least 2), or cap[0] = the third when the first two are 0; the object 0x116 gets the third in cap[0] in that case */
 
 void gm_SetCapacities(AIBLD *b) {
   AIBTYPE *k;
@@ -1887,16 +1887,16 @@ void gm_SetCapacities(AIBLD *b) {
   k = &ai_BTypesPtr[b->type];
   o = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6);
   if (o != 0) {
-    if (k->roomCap0 == 0 && k->roomCap1 == 0 && k->roomCapOnly != 0) {
-      o->cap[0] = k->roomCapOnly;
+    if (k->storeCap0 == 0 && k->storeCap1 == 0 && k->generalStoreCap != 0) {
+      o->cap[0] = k->generalStoreCap;
     } else {
-      o->cap[0] = k->roomCap0 < 2 ? 2 : k->roomCap0;
-      o->cap[1] = k->roomCap1 < 2 ? 2 : k->roomCap1;
+      o->cap[0] = k->storeCap0 < 2 ? 2 : k->storeCap0;
+      o->cap[1] = k->storeCap1 < 2 ? 2 : k->storeCap1;
     }
   }
   o = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
-  if (o != 0 && k->roomCap0 == 0 && k->roomCap1 == 0 && k->roomCapOnly != 0)
-    o->cap[0] = k->roomCapOnly;
+  if (o != 0 && k->storeCap0 == 0 && k->storeCap1 == 0 && k->generalStoreCap != 0)
+    o->cap[0] = k->generalStoreCap;
 }
 
 /* 0x501580, creates a building of the kind k for the owner own (a character slot, 0xffff none) in the next free instance (gm_FindFreeBuilding): a new id (ai_NextObjectId), the owner and master words, the start values (budget 0x7d00, wage rate 100, level 100, price factor 1.0, no smoke effect), a player's production setting (ai_ProdSetting), a name picked at random from the up to 12 names of its kind that no building has yet (the kind's own name when none is free; "Building name too long: %s" is the unused error text), the objects of its prototype (the rooms of the kinds 2 / 6 by gm_AllocRaum, the others while no room came before), its main room and the per-kind extras: the creation time and the owner's netId for the kinds 4 .. 7, -1 for 0xb .. 0xd, 10 / 3 / 5 for 0xe .. 0x10, the object 0x1b5 for 0x14 .. 0x16, the "f3_gm:PlantMap" of 0x1e, the price factor 0.8 of 0x1e .. 0x20, the graveyard of 0x48 .. 0x4a, the "AHM_INFO" block of 0x4b .. 0x4d; then the capacities and the kind's stock (gm_SetCapacities, gm_StockBuildingObjects). Returns the building, 0 when there are no tables or no free instance */
@@ -1984,7 +1984,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   if (n != 0)
     strcpy(b->name, t.names[simrng_Random(n)]); /* the port's: simrng.h */
   for (i = 0; i < 0x40; i++) {
-    u = bt->objs[i];
+    u = bt->treeObjects[i];
     if (u == 0)
       break;
     if (u != 0xffff) {
@@ -2116,8 +2116,8 @@ AIOBJ *gm_BuildingMainObject(AIBLD *b) {
       o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
     else {
       for (i = 0; i < 0x40; i++) {
-        if (bt->objs[i] != 0xffff) {
-          id = bt->objs[i] & 0x7fff;
+        if (bt->treeObjects[i] != 0xffff) {
+          id = bt->treeObjects[i] & 0x7fff;
           g = (&ai_Goods[id]);
           if (g->type == 2 && id != 0xfd)
             return gm_Query(b->objList, 1, 0, id);
@@ -2135,8 +2135,8 @@ AIOBJ *gm_BuildingMainObject(AIBLD *b) {
       o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
     if (o == 0) {
       for (i = 0; i < 0x40; i++) {
-        if (bt->objs[i] != 0xffff) {
-          id = bt->objs[i] & 0x7fff;
+        if (bt->treeObjects[i] != 0xffff) {
+          id = bt->treeObjects[i] & 0x7fff;
           g = (&ai_Goods[id]);
           if (g->type == 2 && id != 0xfd)
             return gm_Query(b->objList, 1, 0, id);
@@ -2222,7 +2222,7 @@ AIBLD *gm_NearestBuilding(AIBLD *b, unsigned kind) {
     p = gm_BuildQuery(1, 6);
     while (p != 0) {
       k = (unsigned char *)ai_BTypesPtr + p->type * 0x24d;
-      if (gm_IsHomeType(p) == 0 && gm_IsType10(p) == 0 &&
+      if (gm_IsHomeType(p) == 0 && gm_IsMarketplace(p) == 0 &&
           (o = p->object) != 0 && p != b && *k == kind) {
         d3_PointToWorld(o, &o->pos, &v1.v);
         d3_PointToWorld(b->object, &b->object->pos, &v2.v);
@@ -2241,7 +2241,7 @@ AIBLD *gm_NearestBuilding(AIBLD *b, unsigned kind) {
   }
   return 0;
 }
-/* 0x501f60, the building of the kind kind nearest to the building b (by the scene positions of their objects) among those without an owner, as gm_NearestBuilding (0x501e40) but owner 0xffff only: of the query (1, 6), not a home (gm_IsHomeType), not of type 10 (gm_IsType10), with a scene object, not b itself. Returns it, 0 when there is none */
+/* 0x501f60, the building of the kind kind nearest to the building b (by the scene positions of their objects) among those without an owner, as gm_NearestBuilding (0x501e40) but owner 0xffff only: of the query (1, 6), not a home (gm_IsHomeType), not of type 10 (gm_IsMarketplace), with a scene object, not b itself. Returns it, 0 when there is none */
 
 AIBLD *gm_NearestFreeBuilding(AIBLD *p, unsigned kind) {
   AIBLD *b = p;
@@ -2253,7 +2253,7 @@ AIBLD *gm_NearestFreeBuilding(AIBLD *p, unsigned kind) {
   r = 0;
   q = gm_BuildQuery(1, 6);
   while (q != 0) {
-    if (gm_IsHomeType(q) == 0 && gm_IsType10(q) == 0 && (o = q->object) != 0 &&
+    if (gm_IsHomeType(q) == 0 && gm_IsMarketplace(q) == 0 && (o = q->object) != 0 &&
         q != b && q->type == kind && q->owner == 0xffff) {
       dx = o->pos.x - b->object->pos.x;
       dy = o->pos.y - b->object->pos.y;
@@ -2405,7 +2405,7 @@ int gm_MayTakeJob(int k, int c) {
 }
 /* 0x5024f0, 1 when the building b is of the type 10 (the town market) */
 
-int gm_IsType10(AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_MARKTPLATZ; }
+int gm_IsMarketplace(AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_MARKTPLATZ; }
 /* 0x502520, 1 when the building b is a home (the types 0xb, 0xc, 0xd, 0x10, 0x1c, 0x1d, 0x1f) */
 
 int gm_IsHomeType(AIBLD *b) {
@@ -2720,10 +2720,10 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
   o = gm_CreateObject(b->id, n, 1);
   bp = &ai_BTypesPtr[b->type];
   i = 0;
-  for (q = bp->objs; (*q & 0x7fff) != n; q++)
+  for (q = bp->treeObjects; (*q & 0x7fff) != n; q++)
     i++;
   for (i++; i < 0x40; i++) {
-    w = bp->objs[i];
+    w = bp->treeObjects[i];
     if (w == 0)
       break;
     if (w != 0xffff) {
@@ -2738,22 +2738,22 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
   if (g != 0) {
     g->ownerId = b->id;
     g->count = 2;
-    if (bp->roomCap0 == 0 && bp->roomCap1 == 0 && bp->roomCapOnly != 0)
-      g->cap[0] = bp->roomCapOnly;
+    if (bp->storeCap0 == 0 && bp->storeCap1 == 0 && bp->generalStoreCap != 0)
+      g->cap[0] = bp->generalStoreCap;
     else {
-      g->cap[0] = bp->roomCap0 < 2 ? 2 : bp->roomCap0;
-      g->cap[1] = bp->roomCap1 < 2 ? 2 : bp->roomCap1;
+      g->cap[0] = bp->storeCap0 < 2 ? 2 : bp->storeCap0;
+      g->cap[1] = bp->storeCap1 < 2 ? 2 : bp->storeCap1;
     }
   }
   g = gm_Query(o->list, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
   if (g != 0) {
     g->ownerId = o->objId;
     g->count = 2;
-    if (bp->roomCap0 == 0 && bp->roomCap1 == 0 && bp->roomCapOnly != 0)
-      g->cap[0] = bp->roomCapOnly < 6 ? 6 : bp->roomCapOnly;
+    if (bp->storeCap0 == 0 && bp->storeCap1 == 0 && bp->generalStoreCap != 0)
+      g->cap[0] = bp->generalStoreCap < 6 ? 6 : bp->generalStoreCap;
     else {
-      g->cap[0] = bp->roomCap0 < 6 ? 6 : bp->roomCap0;
-      g->cap[1] = bp->roomCap1 < 6 ? 6 : bp->roomCap1;
+      g->cap[0] = bp->storeCap0 < 6 ? 6 : bp->storeCap0;
+      g->cap[1] = bp->storeCap1 < 6 ? 6 : bp->storeCap1;
     }
   }
   if ((o->id >= 0x92 && o->id <= 0x97) || o->id == ob_MARKTSTAND_OKKULT) {
@@ -5485,8 +5485,8 @@ int gm_SumSlotAmounts(void *list, unsigned char p) {
   }
   return s;
 }
-/* 0x5086b0, the value of the goods n: the two base values of the building type that makes it (gm_GoodBld; the
-   bytes +0x233 / +0x234 of its type record) times 896 / 720, times its production time per unit of a run
+/* 0x5086b0, the value of the goods n: the two base values of the building type that makes it (gm_GoodBld; its
+   titleWage0 / titleWage1, +0x233 / +0x234) times 896 / 720, times its production time per unit of a run
    (workTime / batch) */
 
 float gm_ObjectValue(int n) {
@@ -5496,7 +5496,7 @@ float gm_ObjectValue(int n) {
 
   f = 0.0f;
   i = 0;
-  t = (unsigned char *)ai_BTypesPtr + gm_GoodBld[n] * 0x24d + 0x233;
+  t = &ai_BTypesPtr[gm_GoodBld[n]].titleWage0;
   for (; i < 2; i++)
     f += t[i] * 896.0f * 0.0013888888888888887;
   return f * (&ai_Goods[n])->workTime / (&ai_Goods[n])->batch;
@@ -5505,21 +5505,21 @@ float gm_ObjectValue(int n) {
 
 float gm_JobWage(AICHAR *c, int k, int a, int b) {
   float f;
-  char *p;
+  AIBTYPE *p;
 
   f = 0.0f;
-  p = (char *)ai_BTypesPtr + k * 0x24d;
+  p = &ai_BTypesPtr[k];
   if (a != -1)
-    f = (unsigned char)p[0x229 + a] * 0x380;
+    f = (&p->jobWage0)[a] * 0x380;
   else if (b != -1)
-    f = (unsigned char)p[0x233 + b] * 0x380;
+    f = (&p->titleWage0)[b] * 0x380;
   if (AICHAR_IS_HUMAN(c->kind))
     f = (1.0 - (2 - ai_Difficulty) * 0.25) * f;
   return f;
 }
 /* 0x5087f0, the price of n pieces of the goods item: cached in the prototype (price, the price / 32 of 100 pieces;
    x 1.5 for the class 3). Else computed and cached: the base value (4.0 without a building type that makes it, else
-   the two values of its type record +0x233, as gm_ObjectValue) times half its production time per unit
+   the two values of its type record titleWage0 / titleWage1, as gm_ObjectValue) times half its production time per unit
    (workTime / batch); the goods of type 0x17 return that x 2.2 uncached; else the prices of the goods it is made of
    (in[], up to 4, each need[] / batch of them; 0xffff is reported as missing) are added */
 
@@ -5538,12 +5538,11 @@ float gm_ItemPrice(int item, unsigned char n) {
     return f;
   }
   rate = (float)g->workTime / ((g->batch == 0) + g->batch);
-  t = (unsigned char *)ai_BTypesPtr +
-      gm_GoodBld[item] * 0x24d; /* its building type's record */
+  t = &ai_BTypesPtr[gm_GoodBld[item]].titleWage0;
   if (gm_GoodBld[item] != 0) {
     f = 0.0f;
     for (i = 0; i < 2; i++)
-      f += t[0x233 + i] * 896.0f * 0.0013888888888888887;
+      f += t[i] * 896.0f * 0.0013888888888888887;
   } else
     f = 4.0f;
   s = rate * (f * 0.5);
@@ -5672,15 +5671,15 @@ int gm_ListObjectsAfter(AIBLD *b, AIOBJ *proto, int *out) {
 
   n = 0;
   bt = &ai_BTypesPtr[b->type];
-  for (i = 0; i < bt->nslots; i++)
-    if ((unsigned short)(bt->objs[i] & 0x7fff) == proto->id)
+  for (i = 0; i < bt->objCount; i++)
+    if ((unsigned short)(bt->treeObjects[i] & 0x7fff) == proto->id)
       break;
-  if (i >= bt->nslots)
+  if (i >= bt->objCount)
     return 0;
   for (i++; i < 0x40; i++) {
-    if (bt->objs[i] == 0)
+    if (bt->treeObjects[i] == 0)
       break;
-    id = bt->objs[i] & 0x7fff;
+    id = bt->treeObjects[i] & 0x7fff;
     g = (&ai_Goods[id]);
     if (g->type == 2 || g->type == 6)
       break;
@@ -5909,12 +5908,12 @@ int gm_BuildingSkill(AIBLD *b, unsigned k, int flag) {
   s = 0;
   kind = &ai_BTypesPtr[b->type];
   i = 0;
-  slot = kind->objs;
+  slot = kind->treeObjects;
   do {
     proto = *slot & 0x7fff;
-    if (proto != 0 && kind->objClass[i] == k) {
+    if (proto != 0 && kind->treeSkill[i] == k) {
       if (gm_Query(b->objList, 2, 6, 0, proto))
-        s += kind->objValue[i];
+        s += kind->treeSkillValue[i];
     }
     i++;
     slot++;
@@ -5935,10 +5934,10 @@ int gm_BuildingKindSkill(int kind, unsigned k) {
   i = 0;
   p = &ai_BTypesPtr[kind];
   s = 0;
-  slot = p->objs;
+  slot = p->treeObjects;
   do {
-    if ((*slot & 0x7fff) != 0 && p->objClass[s] == k)
-      i += p->objValue[s];
+    if ((*slot & 0x7fff) != 0 && p->treeSkill[s] == k)
+      i += p->treeSkillValue[s];
     s++;
     slot++;
   } while (s < 0x40);
@@ -6116,7 +6115,7 @@ int gm_EquipmentValue(AIBLD *b, int level) {
   t = &ai_BTypesPtr[b->type];
   value = t->baseValue * 0xf00;
   i = 0;
-  w = &t->objs[1];
+  w = &t->treeObjects[1];
   do {
     if (w[-1] == 0)
       break;
@@ -6176,7 +6175,7 @@ int gm_BuildingKindValue(int kind) {
 
   t = &ai_BTypesPtr[kind];
   value = t->baseValue * 0xf00;
-  p = t->objs;
+  p = t->treeObjects;
   i = 0;
   do {
     w = *p;
@@ -7013,19 +7012,19 @@ int gm_LayoutTree(AIBLD *bld, AIOBJ *item, int w, int h) {
   RTNODE tmp;
 
   bt = &ai_BTypesPtr[bld->type];
-  for (n = 0; n < bt->nslots; n++)
-    if ((bt->objs[n] & 0x7fff) == item->id)
+  for (n = 0; n < bt->objCount; n++)
+    if ((bt->treeObjects[n] & 0x7fff) == item->id)
       break;
-  if (n >= bt->nslots)
+  if (n >= bt->objCount)
     return 1;
   gm_CntNodeTree = 0;
-  for (n++; n < bt->nslots; n++) {
-    g = (&ai_Goods[bt->objs[n] & 0x7fff]);
+  for (n++; n < bt->objCount; n++) {
+    g = (&ai_Goods[bt->treeObjects[n] & 0x7fff]);
     if (g->type == 2 || g->type == 6)
       break;
-    gm_TreeNodes[gm_CntNodeTree].id = bt->objs[n] & 0x7fff;
-    gm_TreeNodes[gm_CntNodeTree].p1 = bt->parents[n][0];
-    gm_TreeNodes[gm_CntNodeTree].p2 = bt->parents[n][1];
+    gm_TreeNodes[gm_CntNodeTree].id = bt->treeObjects[n] & 0x7fff;
+    gm_TreeNodes[gm_CntNodeTree].p1 = bt->treeNeeds[n][0];
+    gm_TreeNodes[gm_CntNodeTree].p2 = bt->treeNeeds[n][1];
     gm_TreeNodes[gm_CntNodeTree].rank = 0xffff;
     gm_TreeNodes[gm_CntNodeTree].x = 0;
     gm_TreeNodes[gm_CntNodeTree].y = 0;

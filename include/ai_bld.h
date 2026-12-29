@@ -180,27 +180,30 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
       [0x20]; /* 0x001, the type's name: its models "gb_<NAME>[_A..].ogr" (cm_ExGebUpgrade,
                  amt_ExecGebaeudeBauen), its ground plan "riss_<name>.bmp" (sv.c) */
   unsigned char
-      extensions; /* 0x021, how many room upgrades a building of the type takes (lc.c
-                     ai_RoomUpgradeWindow: the built and running ones count against it) */
-  unsigned char nslots; /* 0x022, the entries of objs used (gm_LayoutTree) */
-  unsigned short objs
-      [0x40]; /* 0x023, the objects the type can hold, goods ids (bit 15 = flag; f3gm.c 0x509300) */
-  unsigned short parents
+      maxRooms; /* 0x021, the most rooms a building of the type holds: the data's value plus the type's flagged
+                   room objects (gm_LoadTables); lc.c ai_RoomUpgradeWindow and ai_DecideBuyRoom count the
+                   built and running ones against it */
+  unsigned char objCount; /* 0x022, the entries of treeObjects used (gm_LayoutTree) */
+  unsigned short treeObjects
+      [0x40]; /* 0x023, the type's tech tree objects, goods ids (bit 15 = present from the start: gm_CreateBuilding,
+                 gm_AllocRaum; f3gm.c 0x509300) */
+  unsigned short treeNeeds
       [0x40]
-      [2]; /* 0x0a3, the two goods each of objs needs first (gm_LayoutTree's tree) */
-  unsigned char objClass
-      [0x40]; /* 0x1a3, per object its effect class (0x509300 sums by it) */
-  unsigned char objValue[0x40]; /* 0x1e3, per object its effect value */
+      [2]; /* 0x0a3, the two goods each of treeObjects needs first (gm_LayoutTree's tree) */
+  unsigned char treeSkill
+      [0x40]; /* 0x1a3, per tree object the skill or effect it raises (gm_BuildingSkill sums by it; 3 = AP) */
+  unsigned char treeSkillValue[0x40]; /* 0x1e3, per tree object the amount it adds to that skill */
   unsigned char jobs
       [6]; /* 0x223, the six job ids of the kind, 0-terminated (f3gm.c gm_PermissionBits scans them for a job;
               he_RunHireMaster gives the hired character jobs[i]) */
-  unsigned char k229; /* 0x229 .. 0x22e and 0x233 .. 0x23c: no reader read yet (single bytes: the declaration
-                         count of the units, period 64, stays as before the overlays went) */
-  unsigned char k22a; /* 0x22a */
-  unsigned char k22b; /* 0x22b */
-  unsigned char k22c; /* 0x22c */
-  unsigned char k22d; /* 0x22d */
-  unsigned char k22e; /* 0x22e */
+  unsigned char jobWage0; /* 0x229 .. 0x22e, per job (jobs[i]) its wage factor (gm_JobWage: x 0x380); single
+                             bytes, not an array: the declaration count of the units, period 64, stays as before
+                             the overlays went */
+  unsigned char jobWage1; /* 0x22a */
+  unsigned char jobWage2; /* 0x22b */
+  unsigned char jobWage3; /* 0x22c */
+  unsigned char jobWage4; /* 0x22d */
+  unsigned char jobWage5; /* 0x22e */
   unsigned char
       title; /* 0x22f, the title rank of the type's first job (f3gm_types.h GMBTYPE.title:
                 f3gm.c's worker lists take the characters whose AICHAR.title is this) */
@@ -208,8 +211,9 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
       title2; /* 0x230, the title rank of the type's second job (cm_SendHire asks a worker of it) */
   unsigned char k231; /* 0x231 */
   unsigned char k232; /* 0x232 */
-  unsigned char k233; /* 0x233 */
-  unsigned char k234; /* 0x234 */
+  unsigned char titleWage0; /* 0x233, the wage factor of title (gm_JobWage); also the goods value's base
+                               (gm_ObjectValue, gm_ItemPrice) */
+  unsigned char titleWage1; /* 0x234, the wage factor of title2 (gm_JobWage) */
   unsigned char k235; /* 0x235 */
   unsigned char k236; /* 0x236 */
   unsigned char k237; /* 0x237 */
@@ -219,16 +223,18 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
   unsigned char k23b; /* 0x23b */
   unsigned char k23c; /* 0x23c */
   unsigned char
-      roomCap0; /* 0x23d, the room's first capacity: of its object 0x2a cap[0], of 0x116 too (at least 2 / 6;
-                   f3gmt.c gm_AllocRaum, gm_SetCapacities) */
-  unsigned char roomCap1; /* 0x23e, the second capacity (cap[1]) */
+      storeCap0; /* 0x23d, the store's first capacity: of its object 0x2a cap[0], of 0x116 too (at least 2 / 6;
+                    f3gmt.c gm_AllocRaum, gm_SetCapacities) */
+  unsigned char storeCap1; /* 0x23e, the store's second capacity (cap[1]) */
   unsigned char
-      roomCapOnly; /* 0x23f, the one capacity (cap[0]) when roomCap0 and roomCap1 are 0 */
-  unsigned char min0; /* 0x240 */
-  unsigned char min1; /* 0x241 */
+      generalStoreCap; /* 0x23f, the general store's (0x116) one capacity (cap[0]) when storeCap0 and storeCap1
+                          are 0 */
+  unsigned char storeLevel0Max; /* 0x240, the highest first slot level of the store (lvl1c; he_RunSlotOrder) */
+  unsigned char storeLevel1Max; /* 0x241, the highest second slot level (lvl1d) */
   unsigned char
-      max116; /* 0x242, the limit of both slot levels for an object of type 0x116 (he_RunSlotOrder) */
-  int v243; /* 0x243, a value the type's tooltip shows (ai_OpenBuildingTooltip, text 0x29) */
+      generalStoreLevelMax; /* 0x242, the limit of both slot levels for an object of type 0x116 (he_RunSlotOrder) */
+  int buildDays; /* 0x243, the build time in days (the tooltip ai_OpenBuildingTooltip, text 0x29; he_b.c's
+                    construction and upgrade times) */
   unsigned char
       level; /* 0x247, the type's level 1 .. 3 (am.h AIBTYPEX: a count (level)); main_EndRound weighs a building's budget share 2 / 4 / 8 by it */
   unsigned char
@@ -250,38 +256,38 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
 #define AI_SETTING_SLOTS 7
 /* the weights of a setting's used slots sum to it (lcmap.c ai_FillSettingWeights), a slot's weight lies within it */
 #define AI_SETTING_WEIGHT_TOTAL 100
-/* the weight factor of a production setting in percent (G8SETTAIL.factor * 100): the master letter's slider (lcamt.c
-   ai_ShowWorkSettingsPage) */
+/* the weight factor of a production setting in percent (AIPRODSETTINGTAIL.factor * 100): the master letter's slider
+   (lcamt.c ai_ShowWorkSettingsPage) */
 #define AI_SETTING_FACTOR_MIN 0x32
 #define AI_SETTING_FACTOR_MAX 0x96
-typedef struct G8SLOT { /* one slot of a setting (stride 8) */
+typedef struct AIPRODSLOT { /* one slot of a setting (stride 8) */
   int good;             /* +0x00, the good id of the slot */
   unsigned char
       weight; /* +0x04, the slot's weight in percent (ai_FillSettingWeights sums the seven to 100) */
   unsigned char
       lock; /* +0x05, 1 when the row is locked (ai_MasterLetterSettings toggles it) */
   char pad06[2];
-} G8SLOT;
+} AIPRODSLOT;
 typedef struct
-    G8SETTING { /* 0x4c bytes, a production setting record (the next at +0x48) */
-  int bldId; /* +0x00, the id of the building it is for (G8BLD.id; the chain's key, ai_FindSetting /
+    AIPRODSETTING { /* 0x4c bytes, a production setting record (the next at +0x48) */
+  int bldId; /* +0x00, the id of the building it is for (AIBLD.id; the chain's key, ai_FindSetting /
                 ai_FindSettingSlots) */
   int seed;  /* +0x04, the LCG state of the record's random */
   unsigned char
       rotate; /* +0x08, the rotation index ai_SetSettingWeight advances */
   char pad09[3];
-  G8SLOT slots[AI_SETTING_SLOTS]; /* +0x0c, the good slots (ai_FindSettingSlots returns this table) */
+  AIPRODSLOT slots[AI_SETTING_SLOTS]; /* +0x0c, the good slots (ai_FindSettingSlots returns this table) */
   float
       factor; /* +0x44, the weight factor (1.0f at creation, ai_SettingFactor) */
-  struct G8SETTING *
+  struct AIPRODSETTING *
       next; /* +0x48, the next setting of the chain (ai_FreeSettingChain frees it first) */
-} G8SETTING;
+} AIPRODSETTING;
 typedef struct
-    G8SETTAIL { /* the tail a setting's slot table points at: the seven slots, then the factor */
-  G8SLOT slots[AI_SETTING_SLOTS];
+    AIPRODSETTINGTAIL { /* the tail a setting's slot table points at: the seven slots, then the factor */
+  AIPRODSLOT slots[AI_SETTING_SLOTS];
   float
       factor; /* +0x38 of the table (= +0x44 of the record), ai_SettingFactor */
-} G8SETTAIL;
-extern G8SETTING *
+} AIPRODSETTINGTAIL;
+extern AIPRODSETTING *
     ai_Settings; /* 0x6f26c0, the head of the production settings chain, 0: none */
 #endif
