@@ -1208,7 +1208,7 @@ char d3fl_LightCB(D3OBJECT *obj, void *ctx) {
       d3fl_FtoI2(f * map->ambient[2] + d3_AmbientColor.z, (int *)&bc);        \
       bc = (unsigned char)min(0xff, bc);                                       \
     }                                                                          \
-    v->color = ((vi) & 0xff000000) + ((rc << 8) + gc << 8) + bc;               \
+    v->color = ((vi) & 0xff000000) + (((rc << 8) + gc) << 8) + bc;             \
     v->u = ((D3FLUV *)map->lightofs)[idx].u;                                   \
     v->v = ((D3FLUV *)map->lightofs)[idx].v;                                   \
   }

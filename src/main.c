@@ -2392,7 +2392,7 @@ int main_ChooseHistory(void) {
 D3OBJECT *ai_CreateCityPoint(char *city) {
   char upper[0x100];
   char name[0x100];
-  D3VECTOR4 v = {0, 0, 0, 0};
+  D3VECTOR4 v = {{{0, 0, 0}}, 0};
   D3OBJECT *obj;
 
   strcpy(upper, city);

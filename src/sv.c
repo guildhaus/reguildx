@@ -6620,7 +6620,7 @@ void sv_BookKeys(SVBOOK *bk) {
    use of i there keeps it the loop's basic IV: i lives in a frame slot, i + 1 is one CSE temp in ebx for both
    sprintf and the latch, and the constant 0 gets ebx in the entry (with `count > 2` VC6 strength-reduces i + 1 into
    an IV that takes ebx, and the frame is 4 bytes smaller). */
-SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...) {
+SVBOOK *sv_OpenBook(char *model, char *at, int n, ...) {
   SVBOOK *bk;
   int i, j, count;
   char top[0x60], bottom[0x60];
@@ -6647,7 +6647,7 @@ SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...) {
   bk->page = 0;
   bk->btnNext = -1;
   bk->btnPrev = -1;
-  count = n;
+  count = (signed char)n;
   va_start(ap, n);
   for (i = 0; i < count; i++) {
     bk->views[i] = d2_LoadView(0, 0, va_arg(ap, char *));
@@ -7795,10 +7795,10 @@ SVSKYKEY sv_SkyKeysAlt[7] = {
     {{255.0f, 175.0f, 58.0f}, 414.0f},  {{204.0f, 192.0f, 181.0f}, 419.0f},
     {{133.0f, 112.0f, 255.0f}, 472.0f}}; /* 0x623c50, the same for the lights with objectFlags 0x10 */
 SVLEVELCOLOR sv_LevelAmbient[7] = {
-    {{26.0f, 15.0f, 71.0f}, 0.0f}, {{23.0f, 34.0f, 55.0f}, 0.0f},
-    {{68.0f, 51.0f, 43.0f}, 0.0f}, {{99.0f, 78.0f, 40.0f}, 0.0f},
-    {{71.0f, 56.0f, 37.0f}, 0.0f}, {{34.0f, 22.0f, 52.0f}, 0.0f},
-    {{26.0f, 15.0f, 71.0f}, 0.0f}}; /* 0x623cc0, the ambient colours of the 7 light levels */
+    {{{{26.0f, 15.0f, 71.0f}}}, 0.0f}, {{{{23.0f, 34.0f, 55.0f}}}, 0.0f},
+    {{{{68.0f, 51.0f, 43.0f}}}, 0.0f}, {{{{99.0f, 78.0f, 40.0f}}}, 0.0f},
+    {{{{71.0f, 56.0f, 37.0f}}}, 0.0f}, {{{{34.0f, 22.0f, 52.0f}}}, 0.0f},
+    {{{{26.0f, 15.0f, 71.0f}}}, 0.0f}}; /* 0x623cc0, the ambient colours of the 7 light levels */
 SVSKYKEY sv_SkyKeysWinter[7] = {
     {{116.0f, 131.0f, 255.0f}, 273.0f}, {{108.0f, 143.0f, 200.0f}, 302.0f},
     {{125.0f, 177.0f, 160.0f}, 321.0f}, {{142.0f, 199.0f, 221.0f}, 341.0f},
@@ -7810,10 +7810,10 @@ SVSKYKEY sv_SkyKeysWinterAlt[7] = {
     {{136.0f, 129.0f, 144.0f}, 336.0f}, {{154.0f, 192.0f, 206.0f}, 311.0f},
     {{133.0f, 112.0f, 255.0f}, 316.0f}}; /* 0x623da0 */
 SVLEVELCOLOR sv_LevelAmbientWinter[7] = {
-    {{17.0f, 15.0f, 71.0f}, 0.0f}, {{14.0f, 27.0f, 58.0f}, 0.0f},
-    {{14.0f, 22.0f, 58.0f}, 0.0f}, {{20.0f, 32.0f, 55.0f}, 0.0f},
-    {{20.0f, 24.0f, 61.0f}, 0.0f}, {{20.0f, 12.0f, 46.0f}, 0.0f},
-    {{17.0f, 15.0f, 71.0f}, 0.0f}}; /* 0x623e10, the ambient colours in winter weather */
+    {{{{17.0f, 15.0f, 71.0f}}}, 0.0f}, {{{{14.0f, 27.0f, 58.0f}}}, 0.0f},
+    {{{{14.0f, 22.0f, 58.0f}}}, 0.0f}, {{{{20.0f, 32.0f, 55.0f}}}, 0.0f},
+    {{{{20.0f, 24.0f, 61.0f}}}, 0.0f}, {{{{20.0f, 12.0f, 46.0f}}}, 0.0f},
+    {{{{17.0f, 15.0f, 71.0f}}}, 0.0f}}; /* 0x623e10, the ambient colours in winter weather */
 int sv_LampPhase = -1;              /* 0x623e80 */
 int sv_LoadSlider =
     -1; /* 0x623e84, the object handle of the scene load's progress slider (sv_SceneLoadProgress), -1: none */

@@ -218,7 +218,7 @@ char d3if_ShowCB(D3OBJECT *obj, char show) {
 char d3if_ShowTree(D3OBJECT *obj, char show) {
   if (obj) {
     d3_ForEachObject(d3_DefaultScene, obj, 0x3ff, (D3OBJECTCB)d3if_ShowCB,
-                     (void *)(unsigned char)show);
+                     (void *)(uintptr_t)(unsigned char)show);
     return 1;
   }
   return 0;
@@ -255,7 +255,6 @@ char d3if_Reload(D3OBJECT *obj, char *name) {
 
 void d3if_Reset(void) {
   int i;
-  D3LIGHTSET *l;
 
   while (d3_TopFirst != &d3engine_ObjEnd)
     d3_DisposeObject(d3_TopFirst);

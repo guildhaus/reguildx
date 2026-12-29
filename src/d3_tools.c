@@ -677,7 +677,7 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
   D3HQUERY q;
   D3OBJECT *parent;
 
-  if (parent = obj->parent) {
+  if ((parent = obj->parent)) {
     d3_SetParent(obj, 0);
     d3_SetObjectRotXYZ(obj, 0, obj->rotation.y, 0);
   } else
@@ -917,7 +917,7 @@ int d3t_MoveCameraPath(int time, int n, ...) {
   keys[0].time = step;
   k = 1;
   for (i = 0; i < count; i++) {
-    if (o = objs[i]) {
+    if ((o = objs[i])) {
       if (o->D3OF_SAVEDPOSE_B & D3OF_SAVEDPOSE) {
         keys[k].pos.x = o->savedPos.x;
         keys[k].pos.y = o->savedPos.y;
@@ -963,7 +963,7 @@ D3PATH *d3t_MoveObjectPath(D3OBJECT *obj, int time, int n, D3OBJECT **path) {
   keys[0].pos.z = 0.0f;
   keys[0].time = step;
   for (i = 0, k = 1; i < n; i++) {
-    if (o = path[i]) {
+    if ((o = path[i])) {
       d3_PointToWorld(o, &o->pos, &keys[k].pos.v);
       keys[k - 1].time = step;
       /* @original an equal redefinition: emits nothing, makes step's loop piece eax so the scratch rover lines up as in the original */
@@ -1121,7 +1121,7 @@ void d3t_SetRain(D3TRAIN *rain, int n, ...) {
    slot order they disturb. See notes/vc6-matching.md. */
 
 void d3t_UpdateRain(D3TRAIN *rain, float dt) {
-  D3VECTOR4 d, o, move, wind, fall = {0.0f, -0.75f}, vel;
+  D3VECTOR4 d, o, move, wind, fall = {{{0.0f, -0.75f}}}, vel;
   D3MATRIX m;
   float ex, ey, ez, wx, wz;
   float hw, hh, size, cx, cy, scale, f;
@@ -1397,10 +1397,6 @@ D3TSNOW *d3t_CreateSnow(int count) {
    the texture cache and rebuilds the other scenes' tile maps; null snow is ignored. */
 
 void d3t_FreeSnow(D3TSNOW *snow) {
-  unsigned int i;
-  int s;
-  TSTEXTURE *tex;
-
   if (snow) {
     tex_Release(snow->Texture);
     if (snow->flakes) {
@@ -1418,7 +1414,6 @@ void d3t_SetSnow(D3TSNOW *snow, int n, ...) {
   va_list ap;
   int arg;
   int i, j, cmd, cap;
-  float f;
   D3TSNOWFLAKE *flakes, *flake;
 
   va_start(ap, n);
@@ -1477,7 +1472,7 @@ void d3t_SetSnow(D3TSNOW *snow, int n, ...) {
 does (the vel vector per flake). fall's initializer (0, -1, 0) puts it below wind on the stack. */
 
 void d3t_UpdateSnow(D3TSNOW *snow, float dt) {
-  D3VECTOR4 d, o, move, wind, fall = {0.0f, -1.0f, 0.0f}, vel;
+  D3VECTOR4 d, o, move, wind, fall = {{{0.0f, -1.0f, 0.0f}}}, vel;
   D3MATRIX m;
   float ex, ey, ez, wx, wz;
   float hw, hh, size, cx, cy, f, s;
@@ -1765,7 +1760,7 @@ D3PARTSYS *d3t_CreateEmitter(D3OBJECT *obj, char *tex, char flag,
   if (obj && obj->info && obj->info->mesh) {
     flags.all = 0;
     flags.b[0] = 0x7f;
-    flags.b[2] = flag & 1 | 2;
+    flags.b[2] = (flag & 1) | 2;
     ps = par_Create(count, tex, flags, size, obj, d3t_EmitterCB);
     if (ps) {
       par_SetPos(ps, &d3_Origin.v);
@@ -2026,12 +2021,6 @@ D3PARTSYS *d3t_CreateSmoke(void *parent, D3VECTOR *pos, int count, float size,
       p->r = (rng_PresRand() & mask) + color.r;
       p->g = (rng_PresRand() & mask) + color.g;
       p->b = (rng_PresRand() & mask) + color.b;
-      /* @original three label nodes in this block: VC6 schedules a straight block in pieces of 81 nodes, and
-         the original's cut falls three nodes before ours (now loaded after rand() & 7 and the delay, i
-         incremented before the delay store); no ordinary spelling of the body moves it */
-    lbl_r:
-    lbl_g:
-    lbl_b:
       p->time = (rng_PresRand() & 7) + i * delay + now;
     }
   }

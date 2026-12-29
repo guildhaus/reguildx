@@ -104,10 +104,10 @@ void d3_MakeBasis(D3VECTOR *dir, float roll, D3MATRIX *m) {
 
 /* the engine's axes and origin, read-only (.rdata): 4-float vectors (D3VECTOR4, w = 0), 16 bytes each as the
    original's slots (0x5ebb74..0x5ebbb4, every fourth float 0); the code reads x, y, z only */
-const D3VECTOR4 d3_ZAxis = {0.0f, 0.0f, 1.0f, 0.0f};  /* 0x5ebb74, (0, 0, 1) */
-const D3VECTOR4 d3_XAxis = {1.0f, 0.0f, 0.0f, 0.0f};  /* 0x5ebb84, (1, 0, 0) */
-const D3VECTOR4 d3_YAxis = {0.0f, 1.0f, 0.0f, 0.0f};  /* 0x5ebb94, (0, 1, 0) */
-const D3VECTOR4 d3_Origin = {0.0f, 0.0f, 0.0f, 0.0f}; /* 0x5ebba4, (0, 0, 0) */
+const D3VECTOR4 d3_ZAxis = {{{0.0f, 0.0f, 1.0f}}, 0.0f};  /* 0x5ebb74, (0, 0, 1) */
+const D3VECTOR4 d3_XAxis = {{{1.0f, 0.0f, 0.0f}}, 0.0f};  /* 0x5ebb84, (1, 0, 0) */
+const D3VECTOR4 d3_YAxis = {{{0.0f, 1.0f, 0.0f}}, 0.0f};  /* 0x5ebb94, (0, 1, 0) */
+const D3VECTOR4 d3_Origin = {{{0.0f, 0.0f, 0.0f}}, 0.0f}; /* 0x5ebba4, (0, 0, 0) */
 /* the zero rotation d3_CreateObject gets from gv.c / sv_t.c: 12 bytes (d3_MatToAngles' double literal follows at
    0x5ebbc0) */
-const D3VECTOR d3_ZeroRot = {0.0f, 0.0f, 0.0f}; /* 0x5ebbb4, (0, 0, 0) */
+const D3VECTOR d3_ZeroRot = {{{0.0f, 0.0f, 0.0f}}}; /* 0x5ebbb4, (0, 0, 0) */

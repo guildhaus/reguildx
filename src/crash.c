@@ -310,9 +310,12 @@ static int crash_TestNull(void) {
 }
 
 /* CRASHSTACK's: an unbounded recursion, each call holding a page the optimiser cannot drop */
-static int crash_TestRecurse(int depth) {
+static int crash_TestRecurse(volatile int depth) {
   volatile char page[4096];
 
+  /* never true, but the compiler cannot know that of a volatile */
+  if (depth < 0)
+    return 0;
   page[0] = (char)depth;
   page[sizeof(page) - 1] = (char)(depth + 1);
   return crash_TestRecurse(depth + 1) + page[0] + page[sizeof(page) - 1];

@@ -536,11 +536,11 @@ void d2_DrawFrame(D2INPUT *dlg, void *arg) {
   D2OBJ *o = &d2_Objs_ptr[dlg->obj];
   void *pic = d2_GetPic(d2_FramePic);
   D2SHP *f0 = d2_GetFrame(pic, 0);
-  D2SHP *f1 = d2_GetFrame(pic, 1);
   D2SHP *f3;
   int x, y;
   char buf[24];
 
+  d2_GetFrame(pic, 1);
   d2_GetFrame(pic, 2);
   f3 = d2_GetFrame(pic, 3);
   x = o->x - 0x20;

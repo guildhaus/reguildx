@@ -25,8 +25,9 @@ extern volatile unsigned long d3_Time; /* 0x6333cc, see d3.h */
 
 extern LARGE_INTEGER msx_Last;
 
-/* 0x423770, the render thread's loop: updates the scene at about 20 Hz until msx_Quit, then deletes the lock */
-void msx_Thread(void) {
+/* 0x423770, the render thread's loop: updates the scene at about 20 Hz until msx_Quit, then deletes the lock (the
+   original's is a void (void) function cast to the thread routine) */
+DWORD WINAPI msx_Thread(LPVOID arg) {
   LARGE_INTEGER now;
 
   while (!msx_Quit) {
@@ -41,6 +42,7 @@ void msx_Thread(void) {
     Sleep(23);
   }
   DeleteCriticalSection(&msx_LockInfo);
+  return 0;
 }
 /* 0x423830, opens the music and ambient drivers, the timer and the mixer thread; 0 ok, -1 on failure
    (the music driver is closed again) */
@@ -57,7 +59,7 @@ int msx_Init(int a, int b, int c) {
       msx_Driver = 0;
       return -1;
     }
-    if (!CreateThread(NULL, 0, (LPTHREAD_START_ROUTINE)msx_Thread, NULL, 0,
+    if (!CreateThread(NULL, 0, msx_Thread, NULL, 0,
                       &id)) {
       sfx_CloseDigOutput(msx_Driver);
       msx_Driver = 0;
@@ -294,7 +296,7 @@ void msx_Update(void) {
           t->curvol = t->volume;
         } else {
           t->curvol = (t->pos - t->fadepos) * t->volume / dur;
-          if (abs(t->volume - t->curvol) < 2) {
+          if (abs((int)(t->volume - t->curvol)) < 2) {
             t->fademode = 0;
             t->curvol = t->volume;
           }

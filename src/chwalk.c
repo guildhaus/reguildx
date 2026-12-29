@@ -997,7 +997,7 @@ void ch_ActFade(CHACTION *a) {
     if (ch->lowPolyBody)
       d3_SetObjectAlpha(ch->lowPolyBody, ch->lowPolyBody->info, g);
     CHACT_FSTART(a) = (float)(ch_Time - 1);
-    ch->flags.all = ch->flags.all & ~CH_NOFADE | 0x40;
+    ch->flags.all = (ch->flags.all & ~CH_NOFADE) | 0x40;
   }
   t = a->args[0] ? ((float)ch_Time - CHACT_FSTART(a)) * 0.02f
                  : 1.0f - ((float)ch_Time - CHACT_FSTART(a)) * 0.02f;

@@ -1131,7 +1131,6 @@ int gv_MoveGrave(GVMOVE *m) {
         break;
     }
   }
-moved:
   dst->id = src->id;
   src->id = -1;
   dst->w08 = src->w08;

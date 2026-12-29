@@ -89,7 +89,7 @@ const float ai_CameraPitchMax =
 const float ai_CameraPitchZero =
     0.0f; /* 0x5eec7c, the level camera: (zero - min) is the range the camera pitch moves in */
 const D3VECTOR4 ai_WimpelPos = {
-    -70.0f, -50.0f, 120.0f,
+    {{-70.0f, -50.0f, 120.0f}},
     0.0f}; /* 0x5eec80, the wimpel's place on the cannon base (16 bytes: the next named constant is at 0x5eec90) */
 const float ai_CannonSwitchMs =
     90.0f; /* 0x5eec94, the length of each half of the barrel switch (ms, ai_CannonSwitchAnim) */

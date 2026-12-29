@@ -254,7 +254,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
   ord_RebuildGridSums();
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id == 0xffff || c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN)
+    if (c->id == 0xffff || (c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN))
       continue;
     cnt++;
     if (c->bld != 0) {

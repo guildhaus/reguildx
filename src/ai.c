@@ -189,7 +189,7 @@ AICHAR *ai_FindPartner(AICHAR *c) {
     for (i = 0; i < 768; i++) {
       o = &ai_Chars[i];
       id = c->id;
-      if (i != id && o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER ||
+      if ((i != id && o->kind == AICHAR_PLAYER) || o->kind == AICHAR_NETPLAYER ||
           (ai_WorksForMaster(o) && (o->officeKind || o->secondOffice))) {
         d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0));
         if (ai_RelationMem_arr[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
@@ -278,9 +278,6 @@ AICHAR *ai_FindPartner(AICHAR *c) {
     cm_AddFieldDelta(1, 1, 0x218, &a);
     cm_SendFieldDeltas();
     p = 0;
-  /* @original a label (no goto reaches it) closes the block: without it VC6 cross-jumps this tail into the
-     k == 1 one (the original keeps both, with this p = 0 last) */
-  done:;
   } else {
     /* one or two steps further; past the third the two have met */
     if (c->b215 <= 3) {
@@ -665,8 +662,6 @@ void ai_EvaluateProduction(AICHAR *ch) {
         break;
       }
     }
-  out: /* @original: an unused label (a block boundary in VC6's IL: the loop's exits join here, which gives the
-          constant 0 the original's register pieces at the top) */
     ch->flags1b4 &= ~0x100;
   }
   if (found)
@@ -2912,8 +2907,6 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
       }
     }
   }
-random: /* @original: an unused label (a block boundary in VC6's IL where the setting-good block's exits join;
-           it gives b's reload in the lvl1c / lvl1d tests the original's edx / ecx copy) */
   for (i = 0; i < 32; i++)
     info.perm[i] = i;
   i = 0;
@@ -4860,6 +4853,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
   }
 }
 
+/* @original: the fake sales pass their price as a double to the last %i; no one reads the text */
 #define SELL_FMT "cm_RequestSellObjekt(%i, %i, %i, %i, %i, %i)"
 
 /* 0x489a70, a master hands a weapon out of a slot to a character of his building. The port's: each character in
@@ -5336,7 +5330,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                   sprintf(
                       buf, SELL_FMT, -1, b->objId, stA.item[j], stA.amount[j],
                       ai_TownSlot,
-                      (double)(int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
+                      (int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
                   cm_SendExSellObject(
                       -1, b->objId, stA.item[j], stA.amount[j], ai_TownSlot,
                       (int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
@@ -5367,7 +5361,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
-                    (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+                    (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
             cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i],
                                 ai_TownSlot,
                                 (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
@@ -5747,7 +5741,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                   sprintf(
                       buf, SELL_FMT, -1, b->objId, stA.item[j], stA.amount[j],
                       ai_TownSlot,
-                      (double)(int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
+                      (int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
                   cm_SendExSellObject(
                       -1, b->objId, stA.item[j], stA.amount[j], ai_TownSlot,
                       (int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
@@ -5778,7 +5772,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
-                    (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+                    (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
             cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i],
                                 ai_TownSlot,
                                 (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
@@ -5994,7 +5988,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                         sprintf(buf, "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %i Einheiten %s",
                                 ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
                         sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
-                                (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+                                (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
                         cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
                                      (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
                         ch->budget += gm_GoodsPrice(rec.item[i], ai_TownSlot);
@@ -6153,7 +6147,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
-                    (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+                    (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
             cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i],
                                 ai_TownSlot,
                                 (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));

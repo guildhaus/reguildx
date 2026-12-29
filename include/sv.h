@@ -3,6 +3,8 @@
 #ifndef SV_H
 #define SV_H
 struct AIOBJ;
+struct AIBLD;
+struct AICHAR;
 #include "portable.h" /* intptr_t: a text id or a string in one parameter */
 
 #include "sv_types.h"
@@ -183,7 +185,7 @@ void sv_UpdateBand(void);                                       /* 0x52eee0 */
 void sv_UpdateBandLed(void);                                    /* 0x52f0d0 */
 void sv_DrawRubberBand(void);                                   /* 0x52f2c0 */
 void sv_BookKeys(SVBOOK *bk);                                   /* 0x52f340 */
-SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...); /* 0x52f360 */
+SVBOOK *sv_OpenBook(char *model, char *at, int n, ...); /* 0x52f360, n a signed char */
 void sv_CloseBook(SVBOOK *bk);                                  /* 0x52f530 */
 void sv_UpdateBook(SVBOOK *bk);                                 /* 0x52f600 */
 int sv_TurnBook(SVBOOK *bk, signed char dir);                   /* 0x52f710 */

@@ -586,7 +586,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
 /* 0x403070, name is <...>_<body>[_<variant>] */
 
 int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
-  D3VECTOR4 rot = {0.0f, 0.0f, 0.0f, 0.0f};
+  D3VECTOR4 rot = {{{0.0f, 0.0f, 0.0f}}, 0.0f};
   char buf[0x100];
   char msg[0x200];
   char *p, *q;
@@ -707,7 +707,7 @@ CHTRANSPORT *ch_AttachTransport(CHARACTER *ch, D3OBJECT *obj) {
   d3_SetObjectPos(obj, &pos.v);
   d3_SetObjectRot(obj, &ch->obj->rotation);
   obj->flags &= ~D3OF_INQUAD;
-  obj->stateFlags = obj->stateFlags & ~D3OF_TRANSIENT2 | D3OF_TRANSIENT1;
+  obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
   obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   ch->transport = t;
   t->reserved14 = 0;
@@ -798,7 +798,7 @@ done:
 
 D3ANIMSLOT *ch_AttachMotion(CHARACTER *ch, int motion) {
   CHANIMFLAGS f;
-  D3ANIMSLOT *s;
+  D3ANIMSLOT *s = NULL; /* path is never empty */
   char name[0x110];
   char path[0x110];
   char msg[0x200];
@@ -2931,8 +2931,8 @@ int ch_ThinPath(CHARACTER *ch, PATHOUT *path, CHPATHPT *out, D3SM *map) {
 void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
   D3OBJECT **slot = 0;
   int cur;
-  D3VECTOR4 pos = {0.0f, 0.0f, 0.0f, 0.0f};
-  D3VECTOR rot = {0.0f, 0.0f, 0.0f};
+  D3VECTOR4 pos = {{{0.0f, 0.0f, 0.0f}}, 0.0f};
+  D3VECTOR rot = {{{0.0f, 0.0f, 0.0f}}};
 
   if (hand == 1)
     slot = &ch->leftHand;

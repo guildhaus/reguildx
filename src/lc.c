@@ -1408,7 +1408,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
       for (i = 0; i < 16; i++)
         if (ai_ProdGoods[i].good == 0)
           break;
-      if (i < 16 && (store->id != ob_IMPORTLAGER && store->id != ob_EXPORTLAGER ||
+      if (i < 16 && ((store->id != ob_IMPORTLAGER && store->id != ob_EXPORTLAGER) ||
                      (stock = gm_FindGoods(bld->townSlot, item->id)) == 0 ||
                      stock->amount != 0)) {
         ai_ProdGoods[i].good = item->id;

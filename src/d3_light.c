@@ -23,11 +23,11 @@ void d3_DirToRef(struct D3OBJECT *obj, struct D3OBJECT *ref, const D3VECTOR4 *v,
 void d3_PointToRef(struct D3OBJECT *obj, struct D3OBJECT *ref, D3VECTOR *v, D3VECTOR *out);      /* tl:0x44ad00 */
 extern const D3VECTOR4 d3_ZAxis; /* tl:0x615c40, (0, 0, 1) */
 
-D3VECTOR4 d3_AmbientColor = {200.0f, 200.0f, 200.0f, 0.0f}; /* tl:0x626494, the ambient colour (r, g, b) */
-D3VECTOR4 d3_DiffuseColor = {1.0f, 1.0f, 1.0f, 0.0f}; /* tl:0x6264a4, the material's diffuse colour (d3_SetMaterial;
+D3VECTOR4 d3_AmbientColor = {{{200.0f, 200.0f, 200.0f}}, 0.0f}; /* tl:0x626494, the ambient colour (r, g, b) */
+D3VECTOR4 d3_DiffuseColor = {{{1.0f, 1.0f, 1.0f}}, 0.0f}; /* tl:0x6264a4, the material's diffuse colour (d3_SetMaterial;
                                                         init_ShowBuildingScene sets it) */
-D3VECTOR4 d3l_AttenConst = {0.0f, 0.0f, 1.0f, 0.0f}; /* tl:0x6264b4, a point light's attenuation 0 .. 2 */
-D3VECTOR4 d3l_AttenScale = {0.0f, 0.0f, 1.0f, 0.0f}; /* tl:0x6264c4, the same per unit of its atten */
+D3VECTOR4 d3l_AttenConst = {{{0.0f, 0.0f, 1.0f}}, 0.0f}; /* tl:0x6264b4, a point light's attenuation 0 .. 2 */
+D3VECTOR4 d3l_AttenScale = {{{0.0f, 0.0f, 1.0f}}, 0.0f}; /* tl:0x6264c4, the same per unit of its atten */
 float d3l_DirScale = 3.9215688e-06f;                  /* tl:0x6264d4, a directional light's power to diffuse */
 float d3l_PointScale = 0.039215688f;                  /* tl:0x6264d8, a point light's */
 char d3l_Enabled = 1;                                 /* tl:0x6264dc, d3_LightSetup sets lights */

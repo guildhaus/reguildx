@@ -739,13 +739,13 @@ char d3_MarkDirtyCB(D3OBJECT *obj, unsigned char full) { /* tl:0x431c60, the TL'
 
 void d3_UpdateObject(D3OBJECT *obj, unsigned char full) {
   d3_ForEachObject(d3_DefaultScene, obj, 0x1ff, (D3OBJECTCB)d3_MarkDirtyCB,
-                   (void *)full);
+                   (void *)(uintptr_t)full);
 }
 /* 0x43b6e0, marks all objects of the default scene for an update. */
 
 void d3_UpdateAll(unsigned char full) {
   d3_ForEachObject(d3_DefaultScene, 0, 0x1ff, (D3OBJECTCB)d3_MarkDirtyCB,
-                   (void *)full);
+                   (void *)(uintptr_t)full);
   if (d3_Sky)
     d3sky_Init(d3_Sky, 0);
   if (d3_Terrain)
@@ -1707,7 +1707,7 @@ char d3_ToggleRLightCB(D3OBJECT *obj, char on) {
 
 void d3_SetRLights(unsigned char on) {
   d3_ForEachObject(d3_DefaultScene, 0, 6, (D3OBJECTCB)d3_ToggleRLightCB,
-                   (void *)on);
+                   (void *)(uintptr_t)on);
   d3_LightInvalidate(1);
 }
 /* tl:0x433ad0, end of a frame: counts it (the TL keeps no lights-changed flag and no shadow object buffers) */

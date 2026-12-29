@@ -211,9 +211,9 @@ char d3sm_ShadowCB(D3OBJECT *obj, D3SM *h) {
     if (!(obj->stateFlags & D3OF_WORLDCURRENT))
       d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
     pts = mem_Alloc(s->nkeys * sizeof(D3VERTEX), "d3sm:Points");
-    fl = (!(h->mask & (obj->stateFlags >> D3OF_TRANSIENT_SH & 3)) | ((obj->stateFlags & D3OF_S5) == D3OF_S5) << 1)
-             << 1 |
-         (obj->stateFlags & D3OF_BLOCKED) == D3OF_BLOCKED;
+    fl = ((!(h->mask & ((obj->stateFlags >> D3OF_TRANSIENT_SH) & 3)) | (((obj->stateFlags & D3OF_S5) == D3OF_S5) << 1))
+          << 1) |
+         ((obj->stateFlags & D3OF_BLOCKED) == D3OF_BLOCKED);
     radius = (int)(50.0f / h->cell.x + 0.5f) / 4;
     if (radius <= 4) {
       if (radius < 1)

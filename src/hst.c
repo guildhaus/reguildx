@@ -1334,7 +1334,7 @@ int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot, char *fmt) {
   if (strlen(s) < 4)
     return 0;
   s += 3;
-  tolower((int)(s + 1)); /* sic: a pointer */
+  (void)tolower((int)(s + 1)); /* sic: a pointer */
   v = gm_FindObjectProto(s);
   if (v == 0)
     return 0;
@@ -1866,7 +1866,7 @@ int ai_CommandInventoryPlus(G12ROW *row, int k, char *fmt) {
     s = fmt + 1;
     if (strlen(s) >= 4) {
       s += 3;
-      tolower((int)(s + 1)); /* sic: a pointer */
+      (void)tolower((int)(s + 1)); /* sic: a pointer */
       v = gm_FindObjectProto(s);
       if (v != 0) {
         cm_SendExSellObject(c->netId, -1, v, 1, ai_TownSlot, 0);

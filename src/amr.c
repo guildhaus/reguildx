@@ -253,7 +253,7 @@ int ai_DuelSetAction(AGDUEL *d, AICHAR *c, int k) {
 void ai_DuelThrow(AGDUEL *d, AICHAR *c, int k) {
   unsigned char *t, *n, lvl;
   float f, r, roll;
-  int i, j, sum, w, m, best, a, b, g, extra, h;
+  int i, j, sum, w = 0, m, best, a, b, g = 0, extra, h; /* ag_Chance's rows end in 1.0: g and w are always set */
   short sv;
 
   if (c == d->side1.ch) {

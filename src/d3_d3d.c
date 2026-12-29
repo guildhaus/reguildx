@@ -61,7 +61,7 @@ void d3d_SetConfig(D3DCONFIG *c) {
   d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_RANGEFOGENABLE, TRUE);
   d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_FOGVERTEXMODE, D3DFOG_LINEAR);
   d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ALPHAFUNC, D3DCMP_GREATER);
-  if (c && c->filter || d3d_Filter) {
+  if ((c && c->filter) || d3d_Filter) {
     d8_Device->lpVtbl->SetTextureStageState(d8_Device, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
     d8_Device->lpVtbl->SetTextureStageState(d8_Device, 0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
     d8_Device->lpVtbl->SetTextureStageState(d8_Device, 0, D3DTSS_MINFILTER, D3DTEXF_ANISOTROPIC);

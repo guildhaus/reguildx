@@ -469,7 +469,7 @@ void ts_UpdateScroll(unsigned long time) {
   float f, s;
   int i;
 
-  if (dt = time - ts_LastClock) {
+  if ((dt = time - ts_LastClock)) {
     f = (float)dt;
     ts_LastClock = time;
     for (i = 1; i < 16; i++) {

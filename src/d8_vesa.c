@@ -233,9 +233,9 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
     } else {
       best = 0x40000000;
       for (i = 0; i < d8_Adapters[adapter].nModes; i++) {
-        d = (abs(mode.Height - d8_Adapters[adapter].modes[i].Height) +
-             abs(mode.Width - d8_Adapters[adapter].modes[i].Width)) * 4 +
-            abs(mode.Format - d8_Adapters[adapter].modes[i].Format);
+        d = (abs((int)(mode.Height - d8_Adapters[adapter].modes[i].Height)) +
+             abs((int)(mode.Width - d8_Adapters[adapter].modes[i].Width))) * 4 +
+            abs((int)(mode.Format - d8_Adapters[adapter].modes[i].Format));
         if (d < best) {
           best = d;
           sel = i;
