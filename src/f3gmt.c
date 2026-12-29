@@ -3410,7 +3410,8 @@ int gm_FirstTitleNumber(int x) {
   }
   return 0;
 }
-/* 0x504350, the group of the title number n (1 .. 6 and 0x28 .. 0x2d: 7; 0x23 .. 0x27: 2; 0x2e .. 0x33: 3; 0x3a .. 0x3f: 4; 0x40 .. 0x45: 5), 0 else */
+/* 0x504350, the group of the title number n (1 .. 6 and 0x28 .. 0x2d: 7; 0x23 .. 0x27: 2; 0x2e .. 0x33: 3; 0x3a ..
+   0x3f: 4; 0x40 .. 0x45: 5; 0xd .. 0x12: 6), 0 else */
 
 int gm_TitleNumberGroup(int n) {
   if (n >= 1 && n <= 6)
@@ -3425,7 +3426,10 @@ int gm_TitleNumberGroup(int n) {
     return 4;
   if (n >= 0x40 && n <= 0x45)
     return 5;
-  if (n >= 0xd && n <= 6) /* never true: the original's range is empty */
+  /* the port's: the original tests n >= 0xd && n <= 6, an empty range. The other ranges are whole job groups'
+     titles (gm_TitleNumber), and 0xd is the first title of the group 7 (0xd .. 0x12, gm_TitleGroups); the 6
+     repeats the first range's end */
+  if (n >= 0xd && n <= 0x12)
     return 6;
   return 0;
 }
