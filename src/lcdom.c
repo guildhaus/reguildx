@@ -6853,7 +6853,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
 /* 0x5b9730, the plant bar of a building with a vegetation map (ai_WoodKontorContact's panel button): the ground
    type named "PFLANZBAR" of the terrain map and the plant goods (type 0x17) of the building's main room give the
    bar "Misc\PlantBar" one picture per plant (a radio group, keys 'N' / 'J' step it); the chosen plant's model
-   "<data>vegetation/*pfl_<NAME>_04.ogr", half transparent, follows the mouse over the terrain (map_PickScreen),
+   "<data>vegetation/" "*pfl_<NAME>_04.ogr", half transparent, follows the mouse over the terrain (map_PickScreen),
    uncoloured where it fits on that ground (veg_Fits), red where not; a left release there plants it (cm_SetPlant,
    waiting for the answer), pays half its price for 100 (at least 0x400) and drops the new plant's model onto the
    ground; a right release closes the bar */

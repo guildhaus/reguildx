@@ -1,8 +1,8 @@
 /* dik.h -- the game's key codes: the PC keyboard's scan codes (set 1, 0x80 added for the extended keys) under
    DirectInput's DIK_* names. kb_Down / kb_Hit_str are indexed by them, dii_Last holds one; src/sdl3/sdl3_input.c
    maps SDL's keys to them. */
-#ifndef DIK_H
-#define DIK_H
+#ifndef DIK_H_INCLUDED
+#define DIK_H_INCLUDED
 
 #define DIK_ESCAPE 0x01
 #define DIK_1 0x02

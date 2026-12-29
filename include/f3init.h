@@ -8,7 +8,7 @@
 #include "rd_types.h"     /* G15BK */
 #include "portable.h"     /* intptr_t: a text id or a string in one parameter */
 struct AIBLD;
-struct AIBLD;
+struct AIOBJ;
 struct D3OBJECT;
 
 int init_SceneNameToPrototype(struct D3OBJECT *o);               /* 0x50d100 */

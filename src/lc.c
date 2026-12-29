@@ -1917,7 +1917,7 @@ void ai_DropObjectAt(struct D3OBJECT *obj, struct D3VECTOR *target) {
 char *strupr(char *);
 struct D3OBJECT;
 
-/* the port's: lc_GebaeudeAusrichten's models of the building kind kind, "<data>gebaeude/*GB_<NAME>.ogr" and
+/* the port's: lc_GebaeudeAusrichten's models of the building kind kind, "<data>gebaeude/" "*GB_<NAME>.ogr" and
    "..._A" on while the vfs holds them, into names (LC_MODELS at most); their count */
 int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]) {
   char buf[0x100];
@@ -1946,7 +1946,7 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]) {
 
 /* 0x58ff00, lets the player place a building of the kind kind (2709 B; the name of its own error strings): a
    kind of class 2 the player already owns (build query 2, 4, the player, 5, 2) asks first (text 0x17f2 with the
-   kind's name text 14 * kind + 0x48e); the models "<data>gebaeude/*GB_<NAME>.ogr" and "..._A .. _Z..." that the vfs
+   kind's name text 14 * kind + 0x48e); the models "<data>gebaeude/" "*GB_<NAME>.ogr" and "..._A .. _Z..." that the vfs
    holds go to names[]; the "bk_" sites of the building name (ai_FindBauplaetze) become ai_PlacementSites and get a
    banner each (sp_BAU_WIMPEL, coloured 0xc0a080, animated); the banner nearest to the camera starts the loop:
    a random model of names[] follows the mouse over the height map (d3sm_Pick) or the map window's pick

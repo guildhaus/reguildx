@@ -8,6 +8,7 @@ struct D2SURF;
 #include "d2_types.h" /* D2SURF */
 #include "d3.h"       /* the D3 records and typedefs this header names */
 struct D2RGB;
+struct ID3DXRenderToSurface;
 
 /* the TL keeps these two as the records of a shape file (D2FILESHP / D2FILEBANK, d2_LoadBank tl:0x469ce0 reads
    them); its own D2SHP / D2BANK follow below */

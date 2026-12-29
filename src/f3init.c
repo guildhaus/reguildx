@@ -461,7 +461,8 @@ void init_InheritOwner(D3OBJECT *o) {
   for (par = o->parent; o->owner == 0 && par != 0; par = par->parent)
     o->owner = par->owner;
 }
-/* 0x50d6d0, loads the town scene "scenes/*stadt_%s.ed3" (name n) into the current scene; the callback 0x50d730 adjusts its lights. 0 when it does not exist */
+/* 0x50d6d0, loads the town scene "scenes/" "*stadt_%s.ed3" (name n) into the current scene; the callback 0x50d730
+   adjusts its lights. 0 when it does not exist */
 
 char init_LoadTownScene(char *n) {
   char buf[0x100];
@@ -495,7 +496,7 @@ void init_AdjustSceneLights(D3OBJECT *o) {
     }
   }
 }
-/* 0x50d7f0, loads (or reloads) the scene of the object prototype n ("scenes/*ob_%s.ed3") into a free scene slot
+/* 0x50d7f0, loads (or reloads) the scene of the object prototype n ("scenes/" "*ob_%s.ed3") into a free scene slot
    (d3t_FindFreeScene), registers the callbacks 0x50d100 / 0x50d730 on it; for an already loaded slot that is
    flagged dirty (D3SCENE.dirty) it rebuilds the scene and re-places its characters: at their stored position when
    that is the origin, else at the dummy of their transport (or the object's own dummy, "dummy_EINGANG" /
@@ -625,7 +626,7 @@ int init_BuildingKindName(int k, char *out) {
   } while (c);
   return 1;
 }
-/* 0x50dc30, loads (or reloads) the scene of the building kind k ("scenes/*gb_%s.ed3", the name
+/* 0x50dc30, loads (or reloads) the scene of the building kind k ("scenes/" "*gb_%s.ed3", the name
    init_BuildingKindName) into a free scene slot (kept per building class in init_BuildingUniverse); the callbacks
    0x50d100 / 0x50d730 are registered on it. Like init_LoadObjectScene for the object scenes, plus the detail level
    update of the current terrain (init_SetDetailLevel). A failed load selects the saved scene back in its own
@@ -2604,7 +2605,7 @@ void init_LoadSiteScene(char *name) {
   }
 }
 /* 0x510ad0, initialises the town of the city file `city` (the start of a game): reads the city INI into the
-   town slot table (init_LoadCityINI), loads the town scene "scenes/*stadt_%s.ed3" (init_LoadTownScene) and
+   town slot table (init_LoadCityINI), loads the town scene "scenes/" "*stadt_%s.ed3" (init_LoadTownScene) and
    returns 1 when it does not exist, empties the offices (amt_InitTable) and the crimes (gv_ClearCrimes),
    allocates the buildings and the site names of the scene objects (init_AllocSceneBuilding /
    init_SceneNameToPrototype), inherits the owners (init_InheritOwner) and merges the 16 building site groups
@@ -2741,7 +2742,7 @@ void init_ShowStatus(intptr_t t) {
    takes it for the start couple, 0x57bc30 is the default profile of the demo. Layout from those writers and
    from the registration message 0xc (0x4c46d0: short + 0xc, byte + 0xe, int + 0xf, sex + 0x13, faith + 0x14) */
 
-/* 0x510e50, the start of a network game for the joining or hosting player (strings "%s/AUGSBURG.NET", "scenes/*network.ed3", "\\game.INI", section "Network"): waits for the flags in 0x6f2594 (1 = host, 4 = ready), loads the city file `name` (default "gamedata/cities/AUGSBURG.NET"), writes the player names to game.INI, registers the player profile (0x4c46d0), sets up the network scene, gives each town slot its start objects (0x4fec10 / 0x4ff450). Returns 1 when the city could not be loaded, 2 when 0x520b80 fails, else 0.
+/* 0x510e50, the start of a network game for the joining or hosting player (strings "%s/AUGSBURG.NET", "scenes/" "*network.ed3", "\\game.INI", section "Network"): waits for the flags in 0x6f2594 (1 = host, 4 = ready), loads the city file `name` (default "gamedata/cities/AUGSBURG.NET"), writes the player names to game.INI, registers the player profile (0x4c46d0), sets up the network scene, gives each town slot its start objects (0x4fec10 / 0x4ff450). Returns 1 when the city could not be loaded, 2 when 0x520b80 fails, else 0.
    The remaining difference is the frame (0x310 against the original's 0x384): 0x74 bytes of locals are missing, every local below ini is shifted. */
 extern unsigned ai_nSeedMission;      /* 0x75e120 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924 */

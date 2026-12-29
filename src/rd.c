@@ -177,7 +177,7 @@ void veg_GrowPlants(G15PLANT *p) {
   }
   veg_ShowPlants(p);
 }
-/* 0x4bc940, loads plant q's model ("%svegetation/*pfl_<type>_0<n>[_FALL].ogr"), names it "_ID<id>" and places it
+/* 0x4bc940, loads plant q's model ("%svegetation/" "*pfl_<type>_0<n>[_FALL].ogr"), names it "_ID<id>" and places it
    on the height map (origin + x * axisx + z * axisz + height * axisy). */
 
 void veg_LoadModel(G15PLANT *q, int fall) {
