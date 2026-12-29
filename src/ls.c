@@ -3272,7 +3272,7 @@ int ls_ReceiveGame(void) {
   int i;
 
   ls_AwaitGame();
-  h = vfs_MemOpen(cm_LoadBuf, cm_dwLoadSize, "rb");
+  h = vfs_MemOpen((unsigned char *)cm_LoadBuf, cm_dwLoadSize, "rb");
   if (h == 0) {
     mem_Free(cm_LoadBuf);
     cm_LoadBuf = 0;

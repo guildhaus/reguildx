@@ -893,7 +893,7 @@ void cm_PlaceFighters(
     int *ids,
     char *
         side); /* 0x4d1c20, places the fighters of one side of the fight at their dummies */
-int cm_FadeToBlack(void);           /* 0x4e3060 */
+void cm_FadeToBlack(void);           /* 0x4e3060 */
 void cm_LeaveEventScene(void);      /* 0x4e30c0 */
 void d2_CopyCaption(char *caption); /* 0x478870 */
 char ch_FindFreeCell(struct D3SM *h, struct D3VECTOR *from, struct D3VECTOR *to,
@@ -1101,15 +1101,15 @@ int amt_GetColumnOffices(int col, int max, struct AMTREC *out); /* 0x4e6fc0 */
 void d2_SetViewEnabled(int view, int on);                       /* 0x475590 */
 struct SBSAMPLE *cm_QueueVoice(int id, struct SBBANK *bank, char *text, int var,
                                unsigned int delay); /* 0x4e32d0 */
-int cm_RunSceneTicks(int a);                        /* 0x4e3570 */
+void cm_RunSceneTicks(int a);                        /* 0x4e3570 */
 int amt_SendOfficeMessage(unsigned char a, struct AICHAR *b, struct AICHAR *c,
                           int d, unsigned char e); /* 0x4e6680 */
 int cm_StartEventArg(char *name, char *cmd);       /* 0x4e2c30 */
-int cm_WaitEvent(int a);                           /* 0x4e2c70 */
+void cm_WaitEvent(int a);                           /* 0x4e2c70 */
 int cm_UnloadVoiceBank(
     struct SBBANK *
         a); /* 0x4e3290, drops the reference of the voice bank a (0 in the replay mode) */
-int cm_WaitEventFull(int a);                        /* 0x4e2d40 */
+void cm_WaitEventFull(int a);                        /* 0x4e2d40 */
 void cm_EndSpecialTrack(void);                      /* 0x4e3640 */
 void ai_CampaignStep(int a, void *b, int c, int d); /* 0x576040 */
 void cm_RunCouncilSession(G28REC *a);               /* 0x4d8e20 */
@@ -1147,7 +1147,7 @@ extern unsigned char
     cm_DuelRightRollWon; /* 0x6f0dad, the right duellist won the roll round */
 struct CMCUTINFO *cm_CutInfoById(
     int id); /* 0x4e50e0, the cutscene record cm_CutInfos whose playerId is id; 0 without */
-int cm_WaitTicks(int a);                        /* 0x4e3420 */
+void cm_WaitTicks(int a);                        /* 0x4e3420 */
 void cm_SinkDownAction(struct CHACTION *a);     /* 0x4de4b0 */
 int cm_DuelSinkDown(struct AICHAR *c, int dmg); /* 0x4de530 */
 void cm_DuelRound(struct AICHAR *a, struct AICHAR *b,
@@ -1161,7 +1161,7 @@ int cm_DuelVariant(int n);                                  /* 0x4de610 */
 void cm_DuelShotAction(struct CHACTION *a);                 /* 0x4de640 */
 extern struct AICHAR *cm_DuelRightPtr;                         /* 0x92bca0 */
 void cm_DuelOutcome(G28REC *m);                             /* 0x4debe0 */
-int cm_ResetCutInfos(G28REC *party);                        /* 0x4e36a0 */
+void cm_ResetCutInfos(G28REC *party);                        /* 0x4e36a0 */
 char d3_SetFogSet(unsigned int a, unsigned int b, float t); /* 0x44a170 */
 int cm_StartScript(
     char *
@@ -1169,7 +1169,7 @@ int cm_StartScript(
 struct SBSAMPLE *cm_PlayVoice(
     int id, struct SBBANK *bank, char *text,
     int var); /* 0x4e32b0, plays the voice sample of speaker id in bank (text, var pick the sample); 0 in the replay mode */
-int cm_StopScript(int a);   /* 0x4e2d90 */
+void cm_StopScript(int a);   /* 0x4e2d90 */
 void cm_RunDuel(G28REC *m); /* 0x4ded10 */
 
 int cm_DuelAftermath(G28REC *m);                  /* 0x4dfa20 */
@@ -1185,10 +1185,10 @@ void cm_RunPictureShow(G28REC *m);              /* 0x4e0010 */
 int cm_ExecutionAftermath(G28REC *m); /* 0x4e0040 */
 
 void cm_CreateSceneSky(char *tex); /* 0x4e32f0 */
-int cm_StartSceneRain(
+void cm_StartSceneRain(
     int a); /* 0x4e33d0, remembers the result of 0x413b30(a) in 0x6f0dbc */
-int cm_StopSceneRain(void);      /* 0x4e33f0 */
-int cm_DestroySceneSky(void);    /* 0x4e3390 */
+void cm_StopSceneRain(void);      /* 0x4e33f0 */
+void cm_DestroySceneSky(void);    /* 0x4e3390 */
 void cm_RunExecution(G28REC *m); /* 0x4e01e0 */
 int cm_CheckWedding(G28REC *m);  /* 0x4e0580 */
 int cm_EndWedding(void *arg);    /* 0x4e06d0 */
@@ -1226,7 +1226,7 @@ extern struct D3SKY
 struct D3SKY;
 struct D3SKYLAYER;
 void d3sky_DeleteLayer(struct D3SKY *s, struct D3SKYLAYER *l); /* 0x45d800 */
-int cm_ShowPartyTexts(G28REC *party);                          /* 0x4e37a0 */
+void cm_ShowPartyTexts(G28REC *party);                          /* 0x4e37a0 */
 int cm_PartyAnswered(G28REC *party);                           /* 0x4e3750 */
 int cm_PrevPartyMember(G28REC *party, int n);                  /* 0x4e3800 */
 struct D3SKY;

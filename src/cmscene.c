@@ -3880,7 +3880,7 @@ int cm_StartEventArg(char *name, char *cmd) {
 }
 /* 0x4e2c70, runs the frame wait (0x5309a0, flag 0x8000) and 0x4284a0(a) until it says 0 */
 
-int cm_WaitEvent(int a) {
+void cm_WaitEvent(int a) {
   if (cm_SkipEvents == 0) {
     if (sv_RunFrame(0, cm_DialogFrameFlags | 0x8000) != 0) {
       do {
@@ -3914,7 +3914,7 @@ int cm_WaitEventOrClick(int a, int (*cb)(void *), void *arg) {
 }
 /* 0x4e2d40, 0x4e2c70 with the frame wait flags 0x79706 */
 
-int cm_WaitEventFull(int a) {
+void cm_WaitEventFull(int a) {
   if (cm_SkipEvents == 0) {
     if (sv_RunFrame(0, 0x79706) != 0) {
       do {
@@ -3926,13 +3926,13 @@ int cm_WaitEventFull(int a) {
 }
 /* 0x4e2d90, 0x429e90 of what 0x4284a0 finds */
 
-int cm_StopScript(int a) {
+void cm_StopScript(int a) {
   EVTSCRIPT *r;
 
   if (cm_SkipEvents == 0) {
     r = evt_FindById(a);
     if (r != 0)
-      return evt_Stop(r);
+      evt_Stop(r);
   }
 }
 /* 0x4e2dc0, evt_Stop of every used script of evt_Scripts (128) that runs (flags bit 1) for the group -2 */
@@ -4017,7 +4017,7 @@ void cm_LoadEventScene(char *name) {
 }
 /* 0x4e3060, fades the screen to black ("BLACK", 0x5a ticks) and waits until the fade has reached its end flag (+0 & 4) */
 
-int cm_FadeToBlack(void) {
+void cm_FadeToBlack(void) {
   if (cm_SkipEvents == 0) {
     cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
     if (!(cm_SceneFade->flags & 4)) {
@@ -4142,7 +4142,7 @@ void cm_CreateSceneSky(char *tex) {
 }
 /* 0x4e3390, releases the scene's sound / object slot 0x6f0db8 (0x45d800 first when 0x6f0db4 is set) */
 
-int cm_DestroySceneSky(void) {
+void cm_DestroySceneSky(void) {
   if (cm_SkipEvents == 0) {
     if (cm_SkyLayer != 0)
       d3sky_DeleteLayer(cm_SceneSky, cm_SkyLayer);
@@ -4152,13 +4152,13 @@ int cm_DestroySceneSky(void) {
 }
 /* 0x4e33d0, remembers the result of 0x413b30(a) in 0x6f0dbc */
 
-int cm_StartSceneRain(int a) {
+void cm_StartSceneRain(int a) {
   if (cm_SkipEvents == 0)
     cm_SceneRain = d3t_CreateRain(a);
 }
 /* 0x4e33f0, frees the thing 0x4e33d0 remembered */
 
-int cm_StopSceneRain(void) {
+void cm_StopSceneRain(void) {
   if (cm_SkipEvents == 0) {
     d3t_DeleteRain(cm_SceneRain);
     cm_SceneRain = 0;
@@ -4166,7 +4166,7 @@ int cm_StopSceneRain(void) {
 }
 /* 0x4e3420, runs the scene for a ticks (frame wait with the flag 0x8000): the end sets the stop flag 0x6f22a0 */
 
-int cm_WaitTicks(int a) {
+void cm_WaitTicks(int a) {
   int start;
 
   start = cm_SceneTicks;
@@ -4210,7 +4210,7 @@ int cm_RunSceneTicksOrClick(int ticks, int (*cb)(void *), void *arg) {
 }
 /* 0x4e3570, runs the scene for a ticks of 14 ms (d3_Time based): the end sets the stop flag 0x6f22a0 */
 
-int cm_RunSceneTicks(int a) {
+void cm_RunSceneTicks(int a) {
   int start;
   double lim;
 
@@ -4255,7 +4255,7 @@ void cm_ApplySeason(void) {
    text, and the member's netId m->members[j] as its playerId (-1 without a party); for a fight (kind 3) the 16 entries
    of each of the first m->used records whose playerId is set are freed (charId -1, state 0) */
 
-int cm_ResetCutInfos(G28REC *party) {
+void cm_ResetCutInfos(G28REC *party) {
   int j, i, q;
 
   for (j = 0; j < 16; j++) {
@@ -4318,7 +4318,7 @@ static int cm_PartyWaitOver(G28REC *party, int start) {
    (cm_CutInfos) that is valid and not yet announced (recvFlag) gets its text printed in the party's
    window, separated by "$A" */
 
-int cm_ShowPartyTexts(G28REC *party) {
+void cm_ShowPartyTexts(G28REC *party) {
   CMCUTINFO *s;
   int i;
 
@@ -4522,7 +4522,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
 /* 0x4e3fe0, switches the scene mode on: stops the clock (sv_SetClockOff), then pauses the
    animation of every character of ch_List whose flags bit 4 (+0x8c) is not set */
 
-int cm_PauseSceneChars(void) {
+void cm_PauseSceneChars(void) {
   CHARACTER **pp;
 
   sv_SetClockOff(1);
@@ -4533,7 +4533,7 @@ int cm_PauseSceneChars(void) {
 }
 /* 0x4e4020, the reverse: the characters with the bit 4 get ch_PauseAnim(ch, 0) */
 
-int cm_ResumeSceneChars(void) {
+void cm_ResumeSceneChars(void) {
   CHARACTER **pp;
 
   sv_SetClockOff(0);
