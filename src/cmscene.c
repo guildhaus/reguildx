@@ -243,6 +243,9 @@ void cm_TallyStack(int a, int b, int c) {
 /* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.first */
 #define CM_BIRTH_NAME_SLOTS 4
 static void cm_AnswerParty(int id, int slot, int value, int mask);
+static int cm_QuestionBegin(int id);
+static int cm_QuestionOpen(void);
+static void cm_QuestionEnd(void);
 /* the port's: a council session's outcome, which every machine settles in place when the party's run ends
    (cm_ResolveCouncil) and which its cutscene shows (cm_RunCouncilSession): per column the offices and voters it
    began with and its votes in order */
@@ -1177,7 +1180,7 @@ static void cm_AskCouncil(G28REC *a) {
       ;
     if (i == n || amt_IsColumnDecided(cm_SessionColumns[k]) == 0)
       continue;
-    for (j = 0; j < n && cm_RunStillOpen(a, id); j++) {
+    for (j = 0; j < n; j++) {
       memset(&req, 0, sizeof(req));
       if (amt_HasDeposalVote(cm_SessionColumns[k], &o[j]) != 0) {
         req.mode = 1;
@@ -1187,6 +1190,8 @@ static void cm_AskCouncil(G28REC *a) {
           continue;
         /* the test player clicks the first button at once */
         click = 0;
+        if (!cm_QuestionBegin(id))
+          return;
         res = tp_ClicksCutscene() ? 0 : cm_AskDeposeVote(me, gm_FindChar(req.ids[0]), gm_FindChar(req.ids[1]), &click);
       } else if (o[j].state == 3 && o[j].cnt != 0 && amt_CanTakeOffice(me, o[j].kind) != 0) {
         req.mode = 2;
@@ -1200,11 +1205,16 @@ static void cm_AskCouncil(G28REC *a) {
         for (i = napp; i < 4; i++)
           req.ids[i] = -1;
         click = 0;
+        if (!cm_QuestionBegin(id))
+          return;
         res = tp_ClicksCutscene() ? req.ids[0] : cm_AskElectVote(o[j].idx, me, req.ids, &click);
       } else
         continue;
+      if (!cm_QuestionOpen())
+        return;
+      cm_QuestionEnd();
       nib = cm_SessionNibble(&req, res, click);
-      if (nib != CM_SESSION_NONE && cm_RunStillOpen(a, id))
+      if (nib != CM_SESSION_NONE)
         cm_SendPartyAnswer(a, slot, nib << (j * 4), CM_SESSION_NONE << (j * 4));
     }
     return;
@@ -3393,6 +3403,9 @@ void cm_RunBirth(G28REC *m) {
       cm_RunSceneTicksOrClick(0x1b58, 0, 0);
     }
   }
+  /* past the deadline the child keeps the name it has (b->first), which the box showed */
+  if (!cm_QuestionBegin(m->id))
+    goto named;
   view = d2_OpenForm(0, 0, "cutscenes\\geburt");
   d2_CentreViewWindows(view);
   d2_SetForm(view, 1);
@@ -3411,10 +3424,13 @@ void cm_RunBirth(G28REC *m) {
         break;
       d2_FocusInput(box);
     }
-  } while (sv_RunFrame(0, cm_DialogFrameFlags) != 0 && cm_TutorialActive == 0);
-  for (k = 0; k < CM_BIRTH_NAME_SLOTS; k++)
-    cm_AnswerParty(m->id, k, ((int *)name)[k], -1);
+  } while (sv_RunFrame(0, cm_DialogFrameFlags) != 0 && cm_TutorialActive == 0 && cm_QuestionOpen());
+  if (cm_QuestionOpen())
+    for (k = 0; k < CM_BIRTH_NAME_SLOTS; k++)
+      cm_AnswerParty(m->id, k, ((int *)name)[k], -1);
+  cm_QuestionEnd();
   d2_CloseView(view);
+named:
   cm_FadeToBlack();
   cm_StopScript(sc);
   cm_WaitEvent(sc);
@@ -3593,7 +3609,7 @@ void cm_RunDeath(G28REC *m) {
   }
   sb_PlaySample(0, "GLOCKEN_r", 1, 0x3f, 0x7f, 0, 0);
   d2_CutsceneActive = 0;
-  if (m->variant == CM_DEATH_ASK) {
+  if (m->variant == CM_DEATH_ASK && cm_QuestionBegin(m->id)) {
     revive = 0;
     if (cm_DeathInsured(a)) {
       txt_Format(buf, TXT_MN_VERSICHERUNG_TOT, TXT_MN_VERSICHERUNG_UEBERSCHRIFT,
@@ -3602,12 +3618,14 @@ void cm_RunDeath(G28REC *m) {
       revive = tp_ClicksCutscene() ? 1 : cm_MessageBox((intptr_t)buf, 0x10);
       cm_AnswerParty(m->id, CM_DEATH_REVIVE, revive != 0, -1);
     }
-    if (revive == 0) {
+    /* past the deadline the death's event picks the heir (he_c.c) */
+    if (revive == 0 && cm_QuestionOpen()) {
       cm_HeirParty = m->id;
       ai_FamilyTreeWindow(ai_Chars[ai_PlayerId].netId, 0xa,
                           (intptr_t)txt_Ptrs[TXT_CUT_TOD], cm_DialogFrameFlags);
       cm_HeirParty = -1;
     }
+    cm_QuestionEnd();
   } else if (m->variant == CM_DEATH_REVIVED) {
     txt_Format(buf, TXT_MN_VERSICHERUNG_TOT_AUTOMATISCH,
                TXT_MN_VERSICHERUNG_UEBERSCHRIFT, a->id);
@@ -5546,6 +5564,37 @@ static void cm_AnswerParty(int id, int slot, int value, int mask) {
 static int cm_AskedHere[CM_PARTY_RECORDS];
 static int cm_AskingNow;
 
+/* the party whose question this machine's player has open (cm_QuestionBegin), -1 none, and the frame depth its
+   dialogs start above */
+static int cm_QuestionParty = -1;
+static int cm_QuestionDepth;
+
+/* a question is asked only while its party's run is open: 0 when it has ended */
+static int cm_QuestionBegin(int id) {
+  G28REC *p = cm_PartyById(id);
+
+  if (p == 0 || !cm_RunStillOpen(p, id))
+    return 0;
+  cm_QuestionParty = id;
+  cm_QuestionDepth = sv_FrameDepth;
+  return 1;
+}
+/* 0 once its run ended: its dialogs were closed then (cm_CloseQuestion), the answer that counted is the default */
+static int cm_QuestionOpen(void) { return cm_QuestionParty != -1; }
+
+static void cm_QuestionEnd(void) { cm_QuestionParty = -1; }
+
+/* the run of the party p ends: a question of it still open here has its dialogs closed (the frames above its
+   start popped), so that the player does not answer into nothing; the cutscene goes on with what counted */
+static void cm_CloseQuestion(const G28REC *p) {
+  if (p->id != cm_QuestionParty)
+    return;
+  if (sv_FrameDepth - cm_QuestionDepth > sv_PopRequest)
+    sv_PopRequest = sv_FrameDepth - cm_QuestionDepth;
+  cm_QuestionParty = -1;
+  netsum_Trace("party %d: its question here closed at the deadline", p->id);
+}
+
 /* the questions of the open runs, asked once per run on this machine (the kind's ask), presentation as the
    cutscenes shown after an end: their draws leave the game's rand() alone */
 static void cm_AskOpenParties(void) {
@@ -5621,6 +5670,7 @@ static void cm_StepPartyRun(G28REC *p) {
     if (i < CM_PARTY_RECORDS)
       cm_OwedParties[i] = *p;
   }
+  cm_CloseQuestion(p);
   memset(r, 0, sizeof(*r));
   cm_EndParty(p->id);
 }
