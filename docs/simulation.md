@@ -207,8 +207,15 @@ region, by ascending id:
   22:00 or later goes on by 9 hours.
 - Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
 
-Per frame each machine decides only what is its own: whether it runs the party once its time has come, the run, the
-owed runs and the end (`cm_UpdateParties`).
+A party of a kind that runs shared (`cm_SharedKinds`: the wedding) is then run in the same step on every machine
+(`cm_StepPartyRun`): once its time has passed it opens, with a deadline of the kind's answer time (the members'
+answers are taken until then); in the step after the deadline its bookings apply in place (the kind's resolve
+function, split from the original's run function) and the party ends, with no end message. Its cutscene is
+presentation only: a machine that would have run it (`cm_PartyOwed`) keeps a copy and shows it from its frames. The
+run's stage, deadline and answers are saved.
+
+Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
+come, the run, the owed runs and the end (`cm_UpdateParties`).
 
 **The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
 - Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation starts at the tick after the last human

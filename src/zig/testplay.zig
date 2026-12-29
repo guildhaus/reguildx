@@ -187,6 +187,11 @@
 //!   DUEL <k>                       half an hour later a duel against the k-th other living player character (as
 //!                                  FIGHT's), the party an insult's challenge taken up posts (he_person.c
 //!                                  he_RunInsult), the player its host and its first duellist
+//!   WEDDING <k> <m>                m minutes later the wedding of the player and its k-th courtship candidate (as
+//!                                  SPOUSE's), the party an accepted courtship posts (he_person.c), the player its
+//!                                  host: it runs shared (cmscene.c cm_StepPartyRun), shown on the player's
+//!                                  machine, where the test player clicks it away at its first wait, as it does
+//!                                  every cutscene shown for presentation alone (testplay.h tp_ClicksCutscene)
 //!
 //! The computers' jobs a short run does not bring go out as their own message would, from the issuing machine (no
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
@@ -542,6 +547,7 @@ pub const commands = [_]Command{
     .{ .name = "DUEL", .sig = "v", .player = false },
     .{ .name = "AFFAIR", .sig = "" },
     .{ .name = "GIFT", .sig = "v" },
+    .{ .name = "WEDDING", .sig = "vv", .player = false },
 };
 
 pub const max_steps = 256;

@@ -9,7 +9,8 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   this tick.
 - `RGXSTAT1`, length first, so a later version appends and an older reader skips the rest: simrng's state, rand()'s
   state, `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's streams,
-  `ai_HomeChars`, whether the day's town routines are due and the applicants' next sex. A save without it loads with
+  `ai_HomeChars`, whether the day's town routines are due, the applicants' next sex and the parties' shared runs
+  (each by its party's id: stage, deadline, answers). A save without it loads with
   simrng seeded 0, the streams unseeded and the homes taken from the netId share; one whose block ends early leaves
   the missing parts at those defaults.
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,

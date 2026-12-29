@@ -510,6 +510,19 @@ int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
 int cm_EndParty(int id);                        /* ends the party id here: 0 when there is none */
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
 int cm_PartyEndArrived(const int *arg);         /* CMSYS_PARTY_END's */
+int cm_RunsShared(const struct G28REC *p);      /* 1 when the party resolves in place on every machine */
+/* the shared run's stage of the party p (0 none), and its deadline when it has one */
+int cm_PartyRunStage(const struct G28REC *p, AITIME *deadline);
+/* the shared runs in a save (ls.c's game state block): per party record its id, stage, deadline and answers */
+#define CM_PARTY_RUN_WORDS 22
+void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]);
+void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]);
+/* this machine's stage with the party p (netsum, local): not done with, done, its end sent; 3 a run owed */
+int cm_PartyStageHere(const struct G28REC *p);
+/* the outcome of the fight of the party record slot run here, until another party takes the record (cmfight.c):
+   0 none, else its head (party, winner, loot, the counts of the health pairs and of the weapons lost), the pairs
+   (netId, health added) and the netIds whose weapons were lost */
+int cm_FightOutcome(int slot, int *head, const int **health, const int **lost);
 struct G28REC *cm_RunningCopy(int id);          /* the copy the party id's cutscene runs on here, 0 without */
 /* 1 when this machine's player is a member of the party id: of the cutscene running here, else of the shared
    record while none runs. A machine's own part of a party's cutscene (its readies, its cut entries) goes by it, not

@@ -2357,6 +2357,8 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
 #define TP_FIGHT_FLAGS 0xa2
 #define TP_FIGHT_PASS 4
 #define TP_FIGHT_DELAY 0x1e
+/* a wedding's flags, as an accepted courtship's party (he_person.c) */
+#define TP_WEDDING_FLAGS 0xb2
 #define TP_RESIDENCE 4
 /* ai_KindBChars' length */
 #define TP_GUARDS 8
@@ -2473,6 +2475,32 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d)", line, ai_Chars[ai_PlayerId].netId,
                ai_Chars[ai_PlayerId].kind, other->netId, other->kind);
+  cm_SendNewParty(&party);
+}
+/* WEDDING: the wedding of the player and the k-th courtship candidate (tp_Candidate) in m minutes, the party of an
+   accepted courtship (he_person.c), the player its host */
+static void tp_Wedding(const TPSTEP *st, const char *line) {
+  AICHAR *partner;
+  G28REC party;
+  int n;
+
+  partner = tp_Candidate(st->args[0], &n);
+  if (partner == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": %d candidates", line, n);
+    return;
+  }
+  memset(&party, 0, sizeof(party));
+  party.host = ai_Chars[ai_PlayerId].netId;
+  party.members[0] = ai_Chars[ai_PlayerId].netId;
+  party.members[1] = partner->netId;
+  party.kind = CM_PARTY_WEDDING;
+  party.flags = TP_WEDDING_FLAGS;
+  party.thing = -1;
+  party.used = 2;
+  party.time = ai_Time_rec;
+  gm_AddTime(&party.time, 0, st->args[1], 0);
+  netsum_Trace("testplayer: \"%s\" (%u and %u of %d candidates)", line, ai_Chars[ai_PlayerId].netId,
+               partner->netId, n);
   cm_SendNewParty(&party);
 }
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
@@ -2838,6 +2866,9 @@ static void tp_Run(const TPSTEP *st) {
   case TP_DUEL:
     tp_Duel(st, line);
     return;
+  case TP_WEDDING:
+    tp_Wedding(st, line);
+    return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);
     return;
@@ -2925,6 +2956,8 @@ static void tp_RunDue(int frame) {
 void tp_Minute(void) {
   tp_RunDue(0);
 }
+
+int tp_ClicksCutscene(void) { return tp_On; }
 
 void tp_Frame(void) {
   if (tp_On)

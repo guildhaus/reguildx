@@ -646,13 +646,14 @@ static void ns_GlobRow(NSROW *r) {
   ns_Hex(r, "incomeHistory", ns_Fnv32(gm_IncomeHistory, sizeof(gm_IncomeHistory)));
 }
 
-/* this machine's stage with the party p (cmscene.c CM_CHECK_*: not done with, done, its end sent; 3 a run owed) */
-int cm_PartyStageHere(const G28REC *p);
-
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
-   the port's shared lifetime); done is whether this machine runs the cutscene, window the form it shows it in, stage
-   how far this machine is with it */
+   the port's shared lifetime); run is its shared run's stage (cm_PartyRunStage) and deadline (in minutes from year
+   0's start, 0 none), done whether this machine runs the cutscene, window the form it shows it in, stage how far
+   this machine is with it */
 static void ns_PartyRow(NSROW *r, const G28REC *p) {
+  AITIME deadline;
+  int run;
+
   ns_Int(r, "id", p->id);
   ns_Uint(r, "kind", p->kind);
   ns_Int(r, "host", p->host);
@@ -670,6 +671,9 @@ static void ns_PartyRow(NSROW *r, const G28REC *p) {
   ns_Hex(r, "seed", p->seed);
   /* the kind's payload from +0x7c (the union: a fight's sides and carts, an auction, a wedding's offer) */
   ns_Ints(r, "kindData", &p->eventId, (int)((sizeof(G28REC) - offsetof(G28REC, eventId)) / sizeof(int)));
+  run = cm_PartyRunStage(p, &deadline);
+  ns_Int(r, "run", run);
+  ns_Int(r, "deadline", run != 0 ? (deadline.year * 24 + deadline.hour) * 60 + deadline.min : 0);
   ns_Local(r, 1);
   ns_Int(r, "done", p->done);
   ns_Int(r, "window", p->window);
@@ -829,10 +833,6 @@ extern AICHAR cm_FightersTbl[32];
    machines each run a fight, which need not be the same ones) */
 #define NS_FIGHT_OUTCOMES (1 + 32)
 #define NS_FIGHT_ENTRIES (NS_FIGHT_OUTCOMES + CM_PARTY_RECORDS)
-/* the outcome of the fight of the party record slot run here, until another party takes the record (cmfight.c): its
-   party, winner, loot and the counts of the health pairs (netId, health added) and of the netIds whose weapons were
-   lost; 0 none */
-int cm_FightOutcome(int slot, int *head, const int **health, const int **lost);
 
 /* the fight's simulation on this machine (cmfight.c cm_Sim), which only the fight's machines run: its clock, the
    fight's generator, the members' orders (cm_CutInfos' entries, by their bytes) and the goods' holders in it */

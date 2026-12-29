@@ -77,6 +77,8 @@ extern GAPDATA full_data_602568[];
 #include "gfx.h"
 #include "rt.h"
 #include "netsum.h"
+#include "rng.h"
+#include "testplay.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -2888,6 +2890,22 @@ int cm_CheckWedding(G28REC *m) {
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
   return 0;
 }
+/* the wedding's bookings, from cm_RunWedding (0x4e0770): the players' characters count the mission event 0x28, both
+   are no longer courting */
+static void cm_ResolveWedding(G28REC *m) {
+  AICHAR *a, *b;
+
+  a = gm_FindChar(m->members[0]);
+  b = gm_FindChar(m->members[1]);
+  if (a == 0 || b == 0)
+    return;
+  if (a->kind == AICHAR_PLAYER)
+    ai_CountMissionEvent(a, 0x28);
+  if (b->kind == AICHAR_PLAYER)
+    ai_CountMissionEvent(b, 0x28);
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+  cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+}
 typedef struct
     CMWEDDING { /* the wedding's state (cm_RunWedding), ended by cm_EndWedding */
   int scene;    /* the speech scene (cm_StartEventArg), -1 none */
@@ -2942,7 +2960,9 @@ int cm_EndWedding(void *arg) {
    "KIRCHE_HOCHZEIT.ed3", the track "Hochzeit", the sample bank "ADDON\\HOCHZEIT_NEU.sbf", the scenes hochzeit-create (the
    names "a b 1") / -intro and the speeches -reden1 .. -reden4 with their texts 0x1aa9 .. 0x1aad and voices, the pauses
    between; st holds the scene, the view, the bank and the voice for cm_EndWedding. A click ends it at once through
-   cm_EndWedding. The original returned cm_EndWedding's result, which its caller does not read */
+   cm_EndWedding. The original returned cm_EndWedding's result, which its caller does not read.
+   The port's: what the wedding books is cm_ResolveWedding's, on every machine at the party's shared end; this is its
+   presentation alone */
 
 void cm_RunWedding(G28REC *m) {
   CMWEDDING st;
@@ -2956,14 +2976,8 @@ void cm_RunWedding(G28REC *m) {
   b = gm_FindChar(m->members[1]);
   if (b == 0)
     return;
-  if (a->kind == AICHAR_PLAYER)
-    ai_CountMissionEvent(a, 0x28);
-  if (b->kind == AICHAR_PLAYER)
-    ai_CountMissionEvent(b, 0x28);
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
-  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
-  cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
   ha = gm_CharNameRecord(a->id);
   hb = gm_CharNameRecord(b->id);
   if (a->sex == 0)
@@ -3876,6 +3890,12 @@ int cm_WaitEvent(int a) {
     }
   }
 }
+/* the port's: a cutscene runs for presentation alone (cm_RunOwedParties) */
+static int cm_Presenting;
+
+/* the port's: the test player's click on such a cutscene (testplay.h tp_ClicksCutscene) */
+static int cm_TestClick(void) { return cm_Presenting && tp_ClicksCutscene(); }
+
 /* 0x4e2cc0, like 0x4e2c70, but ends with the callback cb(arg) and 1 as soon as 0x14673a0 is set */
 
 int cm_WaitEventOrClick(int a, int (*cb)(void *), void *arg) {
@@ -3884,7 +3904,7 @@ int cm_WaitEventOrClick(int a, int (*cb)(void *), void *arg) {
   while (sv_RunFrame(0, cm_DialogFrameFlags | 0x8000) != 0) {
     if (evt_FindById(a) == 0)
       return 0;
-    if (dm_L.rup != 0) {
+    if (dm_L.rup != 0 || cm_TestClick()) {
       if (cb != 0)
         return cb(arg);
       return 1;
@@ -4174,7 +4194,7 @@ int cm_RunSceneTicksOrClick(int ticks, int (*cb)(void *), void *arg) {
     return 0;
   if (sv_RunFrame(cm_RunSceneTicks, cm_DialogFrameFlags | 0x8000) != 0) {
     do {
-      if (dm_L.rup != 0) {
+      if (dm_L.rup != 0 || cm_TestClick()) {
         if (cb != 0)
           res = cb(arg);
         else
@@ -4990,13 +5010,24 @@ int cm_PartyStageHere(const G28REC *p) {
 /* the port's: the cutscenes owed (cm_OwedParties), as the original ran them from its own record after the others
    dropped theirs */
 static void cm_RunOwedParties(void) {
+  unsigned int *rng;
   int i;
 
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     if (cm_OwedParties[i].id == -1)
       continue;
     sv_QuickJump.panelFlag = 0;
-    cm_RunParty(&cm_OwedParties[i]);
+    if (cm_RunsShared(&cm_OwedParties[i])) {
+      /* presentation only, on some machines: its draws leave the game's rand() alone (sv_RunFrame's ticks draw
+         from it still) */
+      rng = rng_ScopeBegin(rng_PresState());
+      cm_Presenting = 1;
+      cm_RunParty(&cm_OwedParties[i]);
+      cm_Presenting = 0;
+      rng_ScopeEnd(rng);
+      netsum_Trace("party %d (kind %d) shown", cm_OwedParties[i].id, cm_OwedParties[i].kind);
+    } else
+      cm_RunParty(&cm_OwedParties[i]);
     cm_OwedParties[i].id = -1;
   }
 }
@@ -5072,10 +5103,83 @@ static G28REC *cm_NextPartyById(int after, int below) {
   return best;
 }
 
-/* the port's: the parties' decisions (cm_DecideParty) in the minute step, in the events' region on every machine
-   (cm.c cm_ExTime), by ascending id as the shared events run: their requests apply in place at once, where the
-   original's owner sent them per frame and waited for each answer. A party made during the pass is decided from the
-   next minute on. */
+/* The port's shared run of a party: every machine opens it in the minute step once its time has passed, takes the
+   members' answers until its deadline (the original's answer time; then a member's default answer) and in the step
+   after resolves it in place and ends it. Its cutscene is presentation only, run from a copy (cm_OwedParties) where
+   the original ran it (cm_PartyOwed). The kinds that run so are cm_SharedKinds'; the others still end by
+   CMSYS_PARTY_END after a machine's cutscene. */
+typedef struct CMSHAREDKIND {
+  void (*resolve)(G28REC *p); /* the party's bookings, from the original's run function */
+  int answerMinutes;
+} CMSHAREDKIND;
+static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
+    [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0},
+};
+
+int cm_RunsShared(const G28REC *p) {
+  return p->kind < CM_SCENE_KINDS && cm_SharedKinds[p->kind].resolve != 0;
+}
+
+/* the run of each party record, shared (saved: ls.c's game state block) */
+enum {
+  CM_RUN_NONE, /* its time has not come */
+  CM_RUN_OPEN  /* answers are taken until the deadline */
+};
+typedef struct CMPARTYRUN {
+  int id; /* the party's while not CM_RUN_NONE: a record ended or taken since drops it */
+  int stage;
+  AITIME deadline;
+  int answers[16]; /* by member, CM_NO_ANSWER none yet */
+} CMPARTYRUN;
+_Static_assert(CM_PARTY_RUN_WORDS == 6 + 16, "cm_SavePartyRuns' layout");
+#define CM_NO_ANSWER (-1)
+static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
+
+static CMPARTYRUN *cm_RunOf(const G28REC *p) {
+  CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+
+  if (r->id != p->id)
+    memset(r, 0, sizeof(*r));
+  return r;
+}
+
+/* the party p's run in the minute step, in the events' region */
+static void cm_StepPartyRun(G28REC *p) {
+  CMPARTYRUN *r = cm_RunOf(p);
+  int i, owed;
+
+  if (r->stage == CM_RUN_NONE) {
+    if (p->used == 0 || (p->flags & 5) || gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
+      return;
+    r->id = p->id;
+    r->stage = CM_RUN_OPEN;
+    r->deadline = ai_Time_rec;
+    gm_AddTime(&r->deadline, 0, cm_SharedKinds[p->kind].answerMinutes, 0);
+    for (i = 0; i < 16; i++)
+      r->answers[i] = CM_NO_ANSWER;
+    netsum_Trace("party %d (kind %d) opens, its answers until %02d:%02d", p->id, p->kind, r->deadline.hour,
+                 r->deadline.min);
+    return;
+  }
+  if (gm_CompareTime(&ai_Time_rec, &r->deadline) <= 0)
+    return;
+  owed = cm_PartyOwed(p);
+  netsum_Trace("party %d (kind %d) resolves%s", p->id, p->kind, owed ? ", shown here" : "");
+  cm_SharedKinds[p->kind].resolve(p);
+  if (owed) {
+    for (i = 0; i < CM_PARTY_RECORDS && cm_OwedParties[i].id != -1; i++)
+      ;
+    if (i < CM_PARTY_RECORDS)
+      cm_OwedParties[i] = *p;
+  }
+  memset(r, 0, sizeof(*r));
+  cm_EndParty(p->id);
+}
+
+/* the port's: the parties' decisions (cm_DecideParty) and shared runs (cm_StepPartyRun) in the minute step, in the
+   events' region on every machine (cm.c cm_ExTime), by ascending id as the shared events run: their requests apply in
+   place at once, where the original's owner sent them per frame and waited for each answer. A party made during the
+   pass is decided from the next minute on. */
 void cm_DecideParties(void) {
   int below = ai_NextPartyId, after = -1;
   AISHARED region;
@@ -5085,8 +5189,57 @@ void cm_DecideParties(void) {
   while ((p = cm_NextPartyById(after, below)) != 0) {
     after = p->id;
     cm_DecideParty(p);
+    if (p->id == after && cm_RunsShared(p))
+      cm_StepPartyRun(p);
   }
   ai_SharedEnd(region);
+}
+
+int cm_PartyRunStage(const G28REC *p, AITIME *deadline) {
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+
+  if (r->id != p->id || r->stage == CM_RUN_NONE)
+    return CM_RUN_NONE;
+  *deadline = r->deadline;
+  return r->stage;
+}
+
+/* a run as the save holds it: id, stage, the deadline's year, hour, minute and second, the answers */
+void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]) {
+  const CMPARTYRUN *r;
+  int i;
+
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
+    r = &cm_PartyRuns[i];
+    w[i][0] = r->id;
+    w[i][1] = r->stage;
+    w[i][2] = r->deadline.year;
+    w[i][3] = r->deadline.hour;
+    w[i][4] = r->deadline.min;
+    w[i][5] = r->deadline.sec;
+    memcpy(&w[i][6], r->answers, sizeof(r->answers));
+  }
+}
+
+/* after the party records (ls_ReadParties packs them from the first record on): each run goes to its party's */
+void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]) {
+  CMPARTYRUN *r;
+  G28REC *p;
+  int i;
+
+  memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
+    if (w[i][1] == CM_RUN_NONE || (p = cm_PartyById(w[i][0])) == 0)
+      continue;
+    r = &cm_PartyRuns[p - cm_Parties_arr];
+    r->id = w[i][0];
+    r->stage = w[i][1];
+    r->deadline.year = w[i][2];
+    r->deadline.hour = (unsigned short)w[i][3];
+    r->deadline.min = w[i][4];
+    r->deadline.sec = w[i][5];
+    memcpy(r->answers, &w[i][6], sizeof(r->answers));
+  }
 }
 
 /* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties_arr (used, not flags 1 / 4), after their decisions
@@ -5116,7 +5269,7 @@ int cm_UpdateParties(void) {
       cm_PartyDoneHere(p, chk);
       continue;
     }
-    if (p->used == 0 || (p->flags & 5))
+    if (p->used == 0 || (p->flags & 5) || cm_RunsShared(p))
       continue;
     soon = p->time;
     gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
@@ -5150,7 +5303,7 @@ int cm_UpdateParties(void) {
   return 0;
 }
 /* the pending scene party with the smallest id (used, id not -1, flags 1), as the original's 0x4e4f40; the port's:
-   without the parties this machine is done with */
+   without the parties this machine is done with and those that run shared */
 static G28REC *cm_NextPendingParty(void) {
   G28REC *p, *best;
   CMPARTYCHECK *k;
@@ -5160,7 +5313,7 @@ static G28REC *cm_NextPendingParty(void) {
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     p = &cm_Parties_arr[i];
     k = &cm_PartyChecks[i];
-    if (p->used == 0 || p->id == -1 || (p->flags & 1) == 0)
+    if (p->used == 0 || p->id == -1 || (p->flags & 1) == 0 || cm_RunsShared(p))
       continue;
     if (k->id == p->id && (k->stage == CM_CHECK_DONE || k->stage == CM_CHECK_ENDED))
       continue;
@@ -5497,6 +5650,7 @@ void cm_InitScenes(void) {
 
   memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
   memset(cm_PartyChecks, 0, sizeof(cm_PartyChecks));
+  memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     cm_Parties_arr[i].id = -1;
     cm_OwedParties[i].id = -1;

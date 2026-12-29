@@ -7328,12 +7328,17 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   unsigned u5;
   unsigned names;
   char name[0x104], tmp[0x104];
+  RNGSTREAM rng;
 
   sv_FrameMask = mask;
   inSync = sv_InFrameSync;
   sv_InFrameSync = 1;
   netrec_AwaitTick();
+  /* the ticks draw from the game's rand(), not from a scope a presentation running these frames began (cmscene.c
+     cm_RunOwedParties) */
+  rng = rng_StreamBegin(rng_Stream());
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
+  rng_StreamEnd(rng);
   sv_InFrameSync = inSync;
   frame = netrec_Frame();
   di_GetMouse();

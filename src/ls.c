@@ -1424,11 +1424,14 @@ typedef struct LSSTATE {
   int townDayDue;
   /* appended: the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant), shared state */
   int applicantFlip;
+  /* appended: the scene parties' shared runs (cmscene.c cm_SavePartyRuns) */
+  int partyRuns[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS];
 } LSSTATE;
-/* what a save of the block's first, second and third version holds */
+/* what a save of the block's first, second, third and fifth version holds */
 #define LS_STATE_V1 offsetof(LSSTATE, ai)
 #define LS_STATE_V2 offsetof(LSSTATE, aiMore)
 #define LS_STATE_V3 offsetof(LSSTATE, townDayDue)
+#define LS_STATE_V5 offsetof(LSSTATE, partyRuns)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
@@ -1449,6 +1452,7 @@ static int ls_WriteGameState(VFSFILE *f) {
   memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
   s.townDayDue = he_TownDayIsDue();
   s.applicantFlip = amt_Flip;
+  cm_SavePartyRuns(s.partyRuns);
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1603,7 +1607,8 @@ static int ls_FindLocal(const unsigned char *data, unsigned int size) {
    as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
    netId shares stand in, aishared.c); one of its second version has the streams of the first parts only, the later
    parts' start unseeded; one before its fourth version has the day's town routines made; one before its fifth
-   version draws the next applicant's sex (amt.h AMT_FLIP_DRAW) */
+   version draws the next applicant's sex (amt.h AMT_FLIP_DRAW); one before its sixth has no party's shared run
+   begun (cmscene.c: a party past its time opens at the next minute) */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1617,6 +1622,7 @@ static void ls_ReadGameState(VFSFILE *h) {
     netrec_SetMinuteUnits(0);
     he_SetTownDayDue(0);
     amt_Flip = AMT_FLIP_DRAW;
+    cm_LoadPartyRuns(s.partyRuns);
     return;
   }
   simrng_Set(s.simState, s.simInc, s.simDraws);
@@ -1640,7 +1646,8 @@ static void ls_ReadGameState(VFSFILE *h) {
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
   he_SetTownDayDue(s.townDayDue);
-  amt_Flip = n >= sizeof(s) ? s.applicantFlip : AMT_FLIP_DRAW;
+  amt_Flip = n >= LS_STATE_V5 ? s.applicantFlip : AMT_FLIP_DRAW;
+  cm_LoadPartyRuns(s.partyRuns);
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }

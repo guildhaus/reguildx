@@ -309,3 +309,7 @@ year 2 08:02 TALENT 2 expect skipped
 year 2 13:10 ANSWER 106 0 expect applied
 year 2 17:00 BUYOFFER 4.0 300 expect issued
 year 2 17:02 BUYOFFER 4.0 300 expect skipped
+# The wedding of the player and its first courtship candidate, a party that runs shared on every machine (cmscene.c
+# cm_StepPartyRun): its time the next morning's 06:00, so that it opens in that day's first minute, before the day's
+# save, and ends in the second; shown on this machine alone, which the test player clicks away.
+year 1 22:30 WEDDING 0 450 expect issued
