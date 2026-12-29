@@ -1001,3 +1001,4 @@
 {"v":1,"id":["01MB0MD2PWG1SQK8B2QRSES65G","01MB0MBYMMCZHWZP9CGHDM7YGP"],"edit.description":{"id":"01MB0MBYMKGFP1T2H4PY1FD5X9","md":"Setting mouse speeds to a low value makes the mouse cursor not react at all when moving the mouse slowly."}}
 {"v":1,"id":["01MB0NDN1DY1RH8A36NWCGK6S7","01MB0MD2PWG1SQK8B2QRSES65G"],"add.issue":{"id":"01MB0NDN1D3Z2DTV082YAHVMJZ","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"Remove \"Dead Code\" that was only added for the byte matching","rank":"ffffffffffffffff96f96f95"}}
 {"v":1,"id":["01MB0NDZ9YKW81NN0KTFQVX4X6","01MB0NDN1DY1RH8A36NWCGK6S7"],"edit.description":{"id":"01MB0NDN1D3Z2DTV082YAHVMJZ","md":"- Data that is not used"}}
+{"v":1,"id":["01MB0NFAREYWNM5BYX0NEF0727","01MB0NDZ9YKW81NN0KTFQVX4X6"],"edit.description":{"id":"01MB0NDN1D3Z2DTV082YAHVMJZ","md":"- Data that is not used\n- Functions that are unused and removed by linker\n- Dead if blocks only there to match bytes in functions\n- Other related code"}}
