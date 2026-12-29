@@ -44,7 +44,7 @@ extern int
     main_ClockScale; /* 0x6248b4, 100: the game seconds of a clock update per speed step (sv_ClockSeconds) */
 extern char main_CitiesDir
     [128]; /* 0x6248b8, "gamedata/cities": the folder of the city files */
-extern unsigned char main_GfxPath
+extern char main_GfxPath
     [264]; /* 0x624588, the GfxPath option of game.INI (default \project\gfx\): the vfs root and the base of the city ini / save paths */
 extern char main_BaseGfxPath[264]; /* the port's: the install's GfxPath, read below main_GfxPath (main_OwnDir) */
 extern char main_NetHost

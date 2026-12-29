@@ -100,7 +100,7 @@ extern unsigned char ai_GfxResolution;  /* 0x6f2f94 (menu.c: OPTIONBYTES): @orig
 /* clang-format on */
 extern struct SCREENMODE ai_ScreenModes[];
 
-extern unsigned char main_GfxPath[];
+extern char main_GfxPath[];
 extern char main_OwnDir[MAX_PATH];
 
 void main_EndGame(void);
@@ -376,17 +376,17 @@ int main_Init(void) {
   crash_Install();
   mem_Init(48000);
   tr_startup(0x80);
-  sprintf(dir, "%sgamedata\\Screenshots", (char *)main_GfxPath);
+  sprintf(dir, "%sgamedata\\Screenshots", main_GfxPath);
   CreateDirectoryA(dir, 0);
   if (main_BaseGfxPath[0] != 0) {
     /* the port's: its patched archives made from the install's (assets.h) */
-    if (assets_Write((char *)main_GfxPath, main_BaseGfxPath, msg, sizeof(msg)) == 0) {
+    if (assets_Write(main_GfxPath, main_BaseGfxPath, msg, sizeof(msg)) == 0) {
       snprintf(dir, sizeof(dir), "assets: %s\n", msg);
       err_Write(dir, ERR_LOG, 1);
     }
-    vfs_InitBase((char *)main_GfxPath, main_BaseGfxPath, 0);
+    vfs_InitBase(main_GfxPath, main_BaseGfxPath, 0);
   } else
-    vfs_Init((char *)main_GfxPath, 0);
+    vfs_Init(main_GfxPath, 0);
   tb_Init(TB_TICK_MS, 0);
   return 1;
 }
@@ -5077,17 +5077,17 @@ static void main_SetupOwnDir(void) {
 static void main_SetupOwnResources(void) {
   char path[MAX_PATH];
 
-  strcpy(main_BaseGfxPath, (char *)main_GfxPath);
-  snprintf((char *)main_GfxPath, sizeof(main_BaseGfxPath) /* main_GfxPath's too */, "%sResources\\", main_OwnDir);
-  CreateDirectoryA((char *)main_GfxPath, 0);
+  strcpy(main_BaseGfxPath, main_GfxPath);
+  snprintf(main_GfxPath, sizeof(main_BaseGfxPath) /* main_GfxPath's too */, "%sResources\\", main_OwnDir);
+  CreateDirectoryA(main_GfxPath, 0);
   /* main_Init's screenshot folder is made below it */
-  snprintf(path, sizeof(path), "%sgamedata", (char *)main_GfxPath);
+  snprintf(path, sizeof(path), "%sgamedata", main_GfxPath);
   CreateDirectoryA(path, 0);
 }
 
 void main_GfxFile(char *out, const char *rel) {
   if (vfs_GetPath((char *)rel, vfs_Root, 0, out) == 0)
-    sprintf(out, "%s%s", (char *)main_GfxPath, rel);
+    sprintf(out, "%s%s", main_GfxPath, rel);
 }
 
 /* WinMain's restart of the screen after the options window changed the resolution (main_ScreenRestart): the screen
@@ -5443,7 +5443,7 @@ signed char ai_MissionMode =
     -2; /* 0x624580, the mission kind chosen (5: one mission only, -1: none) */
 int main_AmbientSoundOn =
     1; /* 0x624584, the [Sound] ambient key of game.INI (WinMain stores it; no reader in the image) */
-unsigned char main_GfxPath[264] = {
+char main_GfxPath[264] = {
     0x5c, 0x70, 0x72, 0x6f, 0x6a, 0x65, 0x63, 0x74, 0x5c, 0x67,
     0x66, 0x78, 0x5c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

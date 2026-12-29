@@ -92,11 +92,11 @@ D3BGF *d3_FindBGF(char *path, char *name, char *texnames, int ntexsets,
         bio_rd_s(f, mt.name[2]);
         bio_rd_s(f, mt.name[1]);
         bio_rd_c(f, (char *)&mt.kind);
-        bio_rd_c(f, &mt.c1);
-        bio_rd_c(f, &mt.c2);
+        bio_rd_c(f, (char *)&mt.c1);
+        bio_rd_c(f, (char *)&mt.c2);
         bio_rd_c(f, &mt.pad4);
-        bio_rd_c(f, &mt.c8);
-        bio_rd_c(f, &mt.c9);
+        bio_rd_c(f, (char *)&mt.c8);
+        bio_rd_c(f, (char *)&mt.c9);
         fl.all = 0;
         fl.s.b0 = 0xff;
         if (mt.kind > 0) {

@@ -7718,7 +7718,7 @@ in the panel picture by ai_GfxResolution (sv_BuildScreenLayout tl:0x5101b4, sv_U
 float sv_FramesPerTick = 30.0f; /* 0x62378c */
 int sv_TickFrames =
     30; /* 0x623790, the frames drawn since the last timer tick (counted by the frame loop) */
-char sv_GroundplanColours[] =
+unsigned char sv_GroundplanColours[] =
     "\377\376\005\005%\377\377/"
     "\021\005\377\030\3746\343\377\231\005\005\377\366z\005\005\266W\377<"
     "\005P\031H\005\013\304^\305\005g\357\234\231\005\010r"; /* 0x623794, the table of */

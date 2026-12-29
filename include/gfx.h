@@ -99,7 +99,7 @@ void d2_MouseUpdate(void);   /* 0x4784c0, mouse handling of the gui */
 int d2_AddHitRect(int x, int y, int w, int h,
                   int user);            /* 0x478890, adds a hit rectangle */
 void d2_RemoveHitRect(int i);           /* 0x4788f0 */
-int d2_CompareColour(char *a, char *b); /* 0x478930 */
+int d2_CompareColour(const unsigned char *a, const unsigned char *b); /* 0x478930 */
 void d2_SetColour(unsigned char *c, unsigned char r, unsigned char g,
                   unsigned char b);     /* 0x478960 */
 unsigned int d2_GetBmpSize(char *name); /* 0x478980, size of a bmp */

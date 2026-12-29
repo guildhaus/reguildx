@@ -55,13 +55,14 @@ int io_TrailingDigits(char *s, int n, char *out) {
   return i;
 }
 
-#define G30_ENDS_S(p)                                                          \
-  ((p)[strlen(p) - 1] == 's' || (p)[strlen(p) - 1] == 'z' ||                   \
-   (p)[strlen(p) - 1] == '\xdf' ||                                             \
-   (p)[strlen(p) - 1] ==                                                       \
-       'x') /* the sharp s: on an unsigned char record name the original compares the zero-extended byte with -0x21, never equal */
-#define CH_NAME(r) ((r) + 0x30)   /* the first name */
-#define CH_FAMILY(r) ((r) + 0x40) /* the family name */
+#define G30_ENDS_S(p)                                                                                          \
+  ((p)[strlen(p) - 1] == 's' || (p)[strlen(p) - 1] == 'z' || (p)[strlen(p) - 1] == '\xdf' ||                    \
+   (p)[strlen(p) - 1] == 'x')
+/* G30_ENDS_S of a record's name: @original the name is an unsigned char there, so the sharp s (the zero-extended
+   byte against -0x21) never matches */
+#define G30_REC_ENDS_S(p) ((p)[strlen(p) - 1] == 's' || (p)[strlen(p) - 1] == 'z' || (p)[strlen(p) - 1] == 'x')
+#define CH_NAME(r) ((char *)(r) + 0x30)   /* the first name */
+#define CH_FAMILY(r) ((char *)(r) + 0x40) /* the family name */
 /* 0x5143d0, writes the name of the character id (0xfffe: the empty record with the default first name
    TXT_TITEL_MAENNLICH + 2) into out in the form kind: 1 the first name, 2 the level title + first + family name,
    3 the profession title + names, 4 the job / rank title + first name, 5 the profession title, 6 the family
@@ -154,7 +155,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
       sprintf(out, "%s", CH_NAME(rec));
     }
     if (c == 2) {
-      if (G30_ENDS_S(CH_FAMILY(rec)))
+      if (G30_REC_ENDS_S(CH_FAMILY(rec)))
         strcat(out, "'");
       else
         strcat(out, "s");
@@ -174,7 +175,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
     else
       sprintf(out, "%s", CH_NAME(rec));
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         strcat(out, "'");
       else
         strcat(out, "s");
@@ -195,7 +196,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
     break;
   case 7:
     if (c == 2) {
-      if (G30_ENDS_S(CH_FAMILY(rec))) {
+      if (G30_REC_ENDS_S(CH_FAMILY(rec))) {
         if (*CH_FAMILY(rec))
           sprintf(out, "%s %s'", CH_NAME(rec), CH_FAMILY(rec));
         else
@@ -227,7 +228,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
                        rec[0x166]],
               c, 4));
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         sprintf(A, "%s'", CH_NAME(rec));
       else
         sprintf(A, "%ss", CH_NAME(rec));
@@ -268,7 +269,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
                        v],
               c, 4));
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         sprintf(A, "%s'", CH_NAME(rec));
       else
         sprintf(A, "%ss", CH_NAME(rec));
@@ -321,7 +322,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
   case 1:
     strcpy(out, CH_NAME(rec));
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         strcat(out, "'");
       else
         strcat(out, "s");
@@ -362,7 +363,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
       sprintf(out, "%s", CH_NAME(rec));
     }
     if (c == 2) {
-      if (G30_ENDS_S(CH_FAMILY(rec)))
+      if (G30_REC_ENDS_S(CH_FAMILY(rec)))
         strcat(out, "'");
       else
         strcat(out, "s");
@@ -385,7 +386,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
                         1, 4),
               CH_NAME(rec));
     } else if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         sprintf(out, "%s'", CH_NAME(rec));
       else
         sprintf(out, "%ss", CH_NAME(rec));
@@ -393,7 +394,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
       sprintf(out, "%s", CH_NAME(rec));
     }
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         strcat(out, "'");
       else
         strcat(out, "s");
@@ -414,7 +415,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
     break;
   case 7:
     if (c == 2) {
-      if (G30_ENDS_S(CH_FAMILY(rec))) {
+      if (G30_REC_ENDS_S(CH_FAMILY(rec))) {
         if (*CH_FAMILY(rec))
           sprintf(out, "%s$A%s'", CH_NAME(rec), CH_FAMILY(rec));
         else
@@ -446,7 +447,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
                        rec[0x166]],
               1, 4));
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         sprintf(A, "%s'", CH_NAME(rec));
       else
         sprintf(A, "%ss", CH_NAME(rec));
@@ -485,7 +486,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
                        v],
               c, 4));
     if (c == 2) {
-      if (G30_ENDS_S(CH_NAME(rec)))
+      if (G30_REC_ENDS_S(CH_NAME(rec)))
         sprintf(A, "%s'", CH_NAME(rec));
       else
         sprintf(A, "%ss", CH_NAME(rec));

@@ -164,10 +164,10 @@ void bgi_MatFlags2(void *f, BGIRD *c) {
 }
 /* 0x44f2d0, binary-format record 0xd: reads the current material's c8 byte (0xc8) */
 
-void bgi_MatC8(void *f, BGIRD *c) { bio_rd_c(f, &BGI_M(c).c8); }
+void bgi_MatC8(void *f, BGIRD *c) { bio_rd_c(f, (char *)&BGI_M(c).c8); }
 /* 0x44f300, binary-format record 0xe: reads the current material's c9 byte (0xc9) */
 
-void bgi_MatC9(void *f, BGIRD *c) { bio_rd_c(f, &BGI_M(c).c9); }
+void bgi_MatC9(void *f, BGIRD *c) { bio_rd_c(f, (char *)&BGI_M(c).c9); }
 /* 0x44f330, binary-format record 0xf: reads the current material's u scale (su) */
 
 void bgi_MatSu(void *f, BGIRD *c) { bio_rd_i(f, &BGI_M(c).su); }

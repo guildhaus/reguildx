@@ -34,7 +34,7 @@ int d2_MaxTexSize = 0x100; /* tl:0x6280d4 */
 LPD3DXRENDERTOSURFACE d2_RenderTarget = NULL; /* tl:0x71b90c, d2_InitRenderTarget's (256 x 256, the screen's format) */
 
 /* tl:0x467fd0, 0 if the two colours are equal, else 1 */
-int d2_CompareColour(char *a, char *b) {
+int d2_CompareColour(const unsigned char *a, const unsigned char *b) {
   if (a[0] == b[0] && a[1] == b[1] && a[2] == b[2])
     return 0;
   return 1;
