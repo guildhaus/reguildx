@@ -6322,9 +6322,9 @@ void ai_PlagueMessageAll(void);
 
 /* 0x5509f0, the allocation handler of the reaper event ("Sensenmann"): due now; from reaperNext it walks the 0x100
    buildings by reaperStep (mod 0x100) for the next one in use whose kind is in the 64-bit mask 0x1807c4110 (as the
-   plague event, he_RunPlague), notes where the next walk starts, and flies the reaper to it (reaperTo, read even when
-   none was found) by creating its object; nothing found or no object: the record is freed. Posted again 15 minutes
-   later */
+   plague event, he_RunPlague), notes where the next walk starts, and flies the reaper to it (reaperTo) by creating its
+   object; nothing found or no object: the record is freed (the original read on through the freed record and, with
+   none found, the null building). Posted again 15 minutes later */
 void he_StartReaper(AIJOB *e) {
   char text[0x200];
   AIBLD *o;
@@ -6351,13 +6351,16 @@ void he_StartReaper(AIJOB *e) {
     k = (k + e->reaperStep) % 0x100;
   } while (n != 0);
   e->reaperNext = (e->reaperStep + k) % 0x100;
-  if (o == 0)
+  if (o == 0) {
     he_FreeEvent(e);
-  else
-    txt_Format(text, (intptr_t)"EvtSensenmann: next target = %G", o);
+    return;
+  }
+  txt_Format(text, (intptr_t)"EvtSensenmann: next target = %G", o);
   e->reaperTo = o->id;
-  if (he_CreateReaper(e) == 0)
+  if (he_CreateReaper(e) == 0) {
     he_FreeEvent(e);
+    return;
+  }
   gm_AddTime(&e->end, 0, 0xf, 0);
 }
 /* 0x550b60, the run handler of the reaper event ("Sensenmann"): freed (-1 / -2) it deletes the reaper object, stops
