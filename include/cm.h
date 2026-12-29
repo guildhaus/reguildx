@@ -394,13 +394,11 @@ void cm_SendCharHalt(int charId);       /* 0x4c5b90 */
 int cm_SendObjCell(const char *s, int x, int z, const char *s2); /* 0x4c5bc0 */
 int cm_SendCutEntry(int playerId, struct CMCUTENTRY *entry);                /* 0x4c5c40 */
 int cm_SendCutEntryUpdate(int playerId, struct CMCUTENTRY *entry);          /* 0x4c5ca0 */
-void cm_SendDamage(int netId, int damage, int health);                         /* 0x4c5d00 */
 void cm_SendScriptMessage(void *p);                              /* 0x4c5d40 */
 int cm_SendTableRequest(G17TABLEMSG *p);                         /* 0x4c5d80 */
 int cm_SendFightCommand(struct AICHAR *c, int cmd,
                         CMCUTENTRY *f); /* 0x4c5dc0 */
 struct ORDINITMSG;
-void cm_SendMessageRecord(struct ORDINITMSG *p); /* 0x4c5e80 */
 void cm_SendChrDelete(int charId);                /* 0x4c5ec0 */
 void cm_SendCancelParty(int partyId);              /* 0x4c5ef0 */
 int cm_SendCutsceneReady(

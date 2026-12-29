@@ -96,7 +96,6 @@ typedef struct
 extern struct D3OBJECT *cm_PointList[32];
 extern AICHAR cm_FightersTbl[32];
 extern int cm_CharInfoWindows[32];
-extern int cm_UnreadBss;
 
 /* declarations of cmfight between its functions that the moved functions read */
 

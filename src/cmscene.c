@@ -13,8 +13,6 @@
 #include "cmscene.h"
 #include "d2.h"
 #include "d3.h"
-void cm_SceneNothing(
-    void); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
 
 struct D3SKYLAYER;
 struct D3SKY;
@@ -237,23 +235,6 @@ void cm_TallyStack(int a, int b, int c) {
     d2_WinOpenPic((short)((cm_TallyAbstain * 5 + 0x28) * 2), 0x2f, 0x4df, d2_LastWindow);
     cm_TallyAbstain++;
   }
-}
-/* unlinked, removed by /OPT:REF: the first user of "handwerker3_MANN" and "buerger2_MANN" (cmscene's strings
-   right after cm_DrawFightTime's "%2i : %2i : %3i ms", before cm_RunCouncilSession's "cutscenes\sitzungen\.."; their
-   only surviving user is cm_RunAuction, which picks the same models for its unnamed bidders): the model name of a
-   scene extra into buf (k < 0: drawn). The body is ours; its spelling (the model through one local) is chosen for the
-   declaration count of what follows it: with it cm_RunTrial (tl:0x4c9a20, a reload order at +0x16ac that follows
-   the ordinals mod 64) is byte in the TL, the exe is equal either way */
-void cm_RandomCitizenModel(char *buf, int k) {
-  char *name;
-
-  if (k < 0)
-    k = cm_Random(2);
-  if (k == 1)
-    name = "buerger2_MANN";
-  else
-    name = "handwerker3_MANN";
-  strcpy(buf, name);
 }
 /* 0x4d8e20, plays a council session (the run function of scene kind 1; a: its party record, saved on entry and put back at
    the end). For each of the six columns of offices (6 .. 1: the sittings Wohnsitz, Kirche, Rat, Diebe, Wache, Zunft) it takes
@@ -810,7 +791,7 @@ void cm_RunCouncilSession(G28REC *a) {
 /* 0x4da9e0, the vote dialog "cutscenes\\sitzungen" (buttons from the text 0x12c6): the answer of the player's choice; *out the click */
 
 int cm_AskDeposeVote(AICHAR *a, AICHAR *b, AICHAR *c, int *out) {
-  int v, b1, b2, b3, dlg, r;
+  int v, b1, b3, dlg, r;
   int tmp[1];
 
   *out = 0;
@@ -1230,11 +1211,6 @@ void cm_RunTrial(G28REC *m) {
   plan.mode = 0;
   ncrimes = gv_FindCrimesByState(m->crimeState, crimeIds);
   plan.crimes = (unsigned char)ncrimes;
-  /* @original this disabled line is ours: the original has text here that leaves no code; its
-     C1 ids move the strcpy(pathEnd, files[sel]) sum's temporary over the 0x400 key wrap (c2ids:
-     temp#3fe -> 0x420, the store [edx+eax]) and settle the reload order at the torture join */
-  if (0)
-    io_PrintText(TXT_PROZESS_3, c1->id, ncrimes);
   c0 = gm_FindChar(m->members[0]);
   if (c0 == 0)
     return;
@@ -4356,7 +4332,6 @@ static int cm_HostAnswers(const AICHAR *c) { return !AICHAR_IS_HUMAN(c->kind) ||
 
 void cm_RunSceneParty(G28REC *party, void *ctx) {
   CMCUTTYPEMSG msg;
-  CMCUTINFO rec;
   CMCUTINFO next;
   int saved, i, me, prev, h, start;
   AICHAR *c;
@@ -4644,22 +4619,6 @@ void cm_ExecCutscene(G28REC *m) {
     sv_ClearSelection();
     d2_ClearPointerItems();
     sv_ResetScreenClip();
-    /* @original a disabled trace of the scene's start. Its text is ours, not recovered: the TL image addresses
-       the loop below as [index + d2_Objs_ptr] (tl:0x4d253c, the exe [d2_Objs_ptr + index]), which needs about
-       two blocks of C1 ids more in front of it (the rule in notes/vc6-matching.md, "Operand order of
-       commutative ops"); statements that leave no code are where the TL's text had them. */
-    if (0) {
-      sprintf(buf, "cutscene: flags %x, members %d, camera %f %f %f, rotation %f %f %f", party->flags,
-              party->used, pos[0], pos[1], pos[2], rot[0], rot[1], rot[2]);
-      for (i = 0; i < party->used; i++) {
-        c = gm_FindChar(party->members[i]);
-        sprintf(buf, "cutscene member %d: %d (%s)", i, party->members[i], c != 0 ? c->first : "-");
-      }
-      for (i = 0; i < 0x300; i++)
-        if (d2_Objs_ptr[i].type != 0)
-          sprintf(buf, "cutscene: object %d, type %d, disabled %d", i, d2_Objs_ptr[i].type,
-                  d2_Objs_ptr[i].disabled);
-    }
     d2_TitleCopyArr[0] = 0;
     for (i = 0, shown = 0; i < 0x300; i++) {
       if (d2_Objs_ptr[i].type != 0 && d2_Objs_ptr[i].disabled == 0) {
@@ -5176,24 +5135,8 @@ int cm_UpdateParties(void) {
   }
   return 0;
 }
-/* 0x4e4f40, the pending scene party with the smallest id (used, id not -1, flags 1): its record (cm_PartyById), 0 without */
-
-G28REC *cm_FirstPendingParty(void) {
-  int i;
-  unsigned int best;
-
-  best = (unsigned int)-1;
-  for (i = 0; i < 96; i++) {
-    if (cm_Parties_arr[i].used != 0 && cm_Parties_arr[i].id != -1 &&
-        (cm_Parties_arr[i].flags & 1) != 0 &&
-        best >= (unsigned int)cm_Parties_arr[i].id)
-      best = cm_Parties_arr[i].id;
-  }
-  if (best != (unsigned int)-1)
-    return cm_PartyById(best);
-  return 0;
-}
-/* the port's: cm_FirstPendingParty without the parties this machine is done with */
+/* the pending scene party with the smallest id (used, id not -1, flags 1), as the original's 0x4e4f40; the port's:
+   without the parties this machine is done with */
 static G28REC *cm_NextPendingParty(void) {
   G28REC *p, *best;
   CMPARTYCHECK *k;
@@ -5212,7 +5155,7 @@ static G28REC *cm_NextPendingParty(void) {
   }
   return best;
 }
-/* 0x4e4f80, runs all pending parties (cm_FirstPendingParty) of the player pl that he is a member of: his
+/* 0x4e4f80, runs all pending parties (cm_NextPendingParty) of the player pl that he is a member of: his
    partyId holds the id of the party while it runs (cm_ExecCutscene), every party is dropped (cm_ClearParty)
    and the field is sent back (cm_AddFieldValue / cm_SendFieldValues); 1 when one ran.
    The port's: the link is left alone. The original wrote it on this machine alone for the run and sent the old
@@ -5431,18 +5374,6 @@ double cm_RandomFloat(void) {
           (float)((cut_RandomState >> 16) % 0x7fffu) * 3.0518509e-5f);
   return (float)((cut_RandomState >> 16) % 0x7fffu) * 3.0518509e-5f;
 }
-/* unlinked, removed by /OPT:REF: the first user of "pfl_", "vg_" and "!vg_" (cmscene's strings after
-   cm_RandomFloat's, before cm_MessageBox's; their first surviving users are f3init's scene callbacks): 1 when
-   obj is a plant or vegetation object of the scene that hangs on no per-vertex-lit parent (as ai_VgFilter tests
-   it). The body is ours; its size class (raw 112 bytes) belongs to the /OPT:ICF survivor fit
-   (notes/vc6-data.md, "Whole-exe: ICF survivors (s18)") */
-
-int cm_IsVegetation(D3OBJECT *o) {
-  if (o->parent != 0 && o->parent->kind == 1)
-    return 0;
-  return strncmp(o->name, "pfl_", 4) == 0 || strncmp(o->name, "vg_", 3) == 0 ||
-         strncmp(o->name, "!vg_", 4) == 0;
-}
 /* 0x4e53e0, the progress of the dialog dlg: with c set the clock 0x6333cc and the duration a are stored (and the window cleared, 0x475e40);
    else the left percent of the duration is the value; the slider (0x475cb0, 0 .. 100) is set to it, returned */
 
@@ -5572,7 +5503,3 @@ void cm_InitScenes(void) {
   cm_RegisterSceneKind(11, cm_RunSale, 0, 0, 0, 0);
   cm_ResetCutInfos(0);
 }
-
-/* unlinked: an empty function; LINK folds it (/OPT:ICF) into d3io_NoopCallback, 0x44ee40, where the original's
-   calls of it in the scene runner (no push) point */
-void cm_SceneNothing(void) {}

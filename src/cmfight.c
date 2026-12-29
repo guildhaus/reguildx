@@ -12,12 +12,6 @@
 #include "cmfight.h"
 #include "d2.h"
 #include "d3.h"
-struct D3SKYLAYER;
-struct D3SKY;
-struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
-                                     D3TEXFLAGS flags, float scale,
-                                     float offset, float vscale,
-                                     float voffset); /* 0x45d880 */
 #include "d3_tools.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -142,8 +136,6 @@ D3OBJECT *cm_PickMarker = 0;  /* 0x6f0cf0 */
 AICHAR *cm_FightWinner = 0;   /* 0x6f0cf4 */
 int cm_FightSettled = 0;      /* 0x6f0cf8 */
 int cm_FightLootValue = 0;    /* 0x6f0cfc */
-int cm_UnreadBss =
-    0; /* 0x6f0d00, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 G28REC *cm_FightRecord = 0;                 /* 0x6f0d04 */
 int cm_SelectedCount = 0;                   /* 0x6f0d08 */
 struct SBBANK *cm_FightSounds = 0;          /* 0x6f0d0c */
@@ -448,10 +440,6 @@ int ai_LedSelectBits(int idx, AICHAR *c) {
     r = 0x800;
   if (gm_AllowAll != 0)
     r = 0x800;
-  if (0)
-    /* clang-format off */
-    ai_PickedObject = 0;   /* @original dead code: VC6 counts this leaf as writing ai_PickedObject (cm_UpdatePointer reloads it after each call); no code */
-  /* clang-format on */
   return r;
 }
 /* 0x4ce1b0, the distance of the character c's model to the object o (x / z) */
@@ -2581,7 +2569,6 @@ D3OBJECT *cm_NearestConquerPoint(AICHAR *c) {
   float best;
   D3OBJECT *res;
   D3OBJECT *body, *o;
-  void *owner;
   float d, dx, dy, dz;
   int i;
 
@@ -2973,7 +2960,6 @@ void cm_CarryOutOrder(CMCUTINFO *rec, AICHAR *c) {
   D3OBJECT *o;
   int x, y;
   float h;
-  float v[4];
 
   if (c != 0 && c->scene != 0) {
     if (c->health == 0)
@@ -4216,14 +4202,13 @@ static void cm_FightSettledByAny(G28REC *a) {
 void cm_RunFight(G28REC *a) {
   char buf[0x800];
   AIRECIPE rc;
-  int bad = 0, nb, seed, i, id, sa, sb, w, n, r;
+  int bad = 0, nb, seed, i, id, sa, sb, r;
   AIBLD *c;
   AIOBJ *p, *box;
   AICHAR *win;
   AIBLD *e1, *e2;
   AICHAR *ch;
   AIBLD *bld;
-  int *e;
 
   seed = cut_GetRandSeed();
   nb = 0;

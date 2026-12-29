@@ -703,7 +703,7 @@ typedef struct
 } G17OBJCELLMSG;
 
 typedef struct
-    G17DAMAGEMSG { /* 12 bytes, the data of message 0x52 (cm_SendDamage sends, its handler 0x4cc330
+    G17DAMAGEMSG { /* 12 bytes, the data of message 0x52 (0x4c5d00 sends, its handler 0x4cc330
                       shows the damage and takes it from the fighter's health) */
   int netId;  /* 0x00, the fighter (cm_FindFighter) */
   int damage; /* 0x04, taken from its health */
@@ -1107,7 +1107,7 @@ typedef struct
     GVSHOTMSG
     shots; /* 0x10, message 0x67 (cm_SendShots; cm_ExShots starts it) */
     ORDINITMSG
-    record; /* 0x10, message 0x56 (cm_SendMessageRecord): ord.c's message record */
+    record; /* 0x10, message 0x56 (0x4c5e80's, no sender in the port): ord.c's message record */
     G17CHARCLEARMSG clear;         /* 0x10, message 0x47 */
     G17SETJOBMSG setJob;           /* 0x10, message 0x48 */
     G17OBJIDMSG freeObject;        /* 0x10, message 0x4a */

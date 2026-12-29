@@ -12,12 +12,6 @@
 #include "ver.h"
 #include "d2.h"
 #include "d3.h"
-struct D3SKYLAYER;
-struct D3SKY;
-struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
-                                     D3TEXFLAGS flags, float scale,
-                                     float offset, float vscale,
-                                     float voffset); /* 0x45d880 */
 #include "d3_tools.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -1958,72 +1952,6 @@ void cm_SendUpdateSmoke(int bldId) {
 /* 0x4c5870, queues the message 0x43 with a character's netId (sent after its skills were raised: he_RunTraining,
    the trial step picks of lc; reasoned, the receiver not read) */
 
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place are ours
-   (between cm_SendUpdateSmoke and cm_SendSkillsChanged), the minimum that has the fitted key (256, 32):
-   25 stores through p, 32 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_cm_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-  gm_GoodBld[27] = a;
-  gm_GoodBld[28] = a;
-  gm_GoodBld[29] = a;
-  gm_GoodBld[30] = a;
-  gm_GoodBld[31] = a;
-}
 void cm_SendSkillsChanged(int charId) {
   G17MSG m;
 
@@ -2190,17 +2118,6 @@ int cm_SendCutEntryUpdate(int playerId, CMCUTENTRY *entry) {
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
-/* 0x4c5d00, message 0x52 */
-
-void cm_SendDamage(int netId, int damage, int health) {
-  G17MSG m;
-
-  m.damage.netId = netId;
-  m.type = CMMSG_DAMAGE;
-  m.damage.damage = damage;
-  m.damage.health = health;
-  cm_QueueSend(&m);
-}
 /* 0x4c5d40, message 0x53 (0x14 bytes of p) */
 
 void cm_SendScriptMessage(void *p) {
@@ -2248,15 +2165,6 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMCUTENTRY *f) {
     }
   }
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
-}
-/* 0x4c5e80, message 0x56 (0x28 bytes of p) */
-
-void cm_SendMessageRecord(ORDINITMSG *p) {
-  G17MSG m;
-
-  m.type = CMMSG_MESSAGE_RECORD;
-  memcpy(m.data, p, 0x28);
-  cm_QueueSend(&m);
 }
 /* 0x4c5ec0, sends message 0x57: its handler (0x4cc920) deletes the scene character (+0x184) of character a */
 
@@ -5000,14 +4908,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     }
   }
   d3if_SelectScene(save, 1);
-  /* @original: disabled text (ours, it leaves no code) standing for C1 expression volume the original has
-     after the first gate copy: it takes the C1 temporaries to 27 blocks (optimizer ids 0x340 -> 0x360), so
-     the shared strcpy delta (r->why - m->go.reason) sorts behind the gate copy's source and in front of the
-     home branch's (c2ids; one to three such lines are not enough, four to 29 all match) */
-  if (0) {
-    sprintf(buf, "cm_ExChrGotoBuilding(): %i -> %i", p->group, to->id);
-    err_Message(buf);
-  }
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 7;
@@ -5972,8 +5872,8 @@ int cm_ExCutEntryUpdate(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cc330, handler of message 0x52 (cm_SendDamage): shows the damage on the fighter and takes it from its v024
-   (the decaying value sent as field 0x24), then sets its health to the message's */
+/* 0x4cc330, handler of message 0x52 (0x4c5d00's, no sender in the port): shows the damage on the fighter and takes it
+   from its v024 (the decaying value sent as field 0x24), then sets its health to the message's */
 
 int cm_ExDamage(G17MSG *m, G17STAT *s) {
   AICHAR *r;
@@ -6236,8 +6136,9 @@ void cm_FightFlush(void) {
   }
   cm_FightQueuedN = 0;
 }
-/* 0x4cc8e0, handler of message 0x56 (cm_SendMessageRecord): hands the message record to ord_HandleMessageRecord
-   ('init' / 'set ' copy it into ord_MessageRecord, 'dsbl' / 'enbl' toggle its enabled flag); 1 when refused */
+/* 0x4cc8e0, handler of message 0x56 (0x4c5e80's, no sender in the port): hands the message record to
+   ord_HandleMessageRecord ('init' / 'set ' copy it into ord_MessageRecord, 'dsbl' / 'enbl' toggle its enabled flag); 1
+   when refused */
 
 int cm_ExMessageRecord(G17MSG *m, G17STAT *s) {
   if (s != 0) {
