@@ -18,9 +18,10 @@ region and the seams this builds on.
 - **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id: the
   slots differ between machines, the ids do not. A handler may free any record, its own too. A record made during the
   pass runs from the next minute on. A record whose message asked for every frame (flag 0x10) runs at every minute's
-  pass instead, but the ransom, a child's apprenticeship and university and a credit, which run once a round at the
-  day end's message (`he_RunRoundEvents`), as only the original's round start ran them. The per-frame runners leave
-  the shared kinds out, but for a question's window.
+  pass instead, but the ransom, a child's apprenticeship and university, a credit, the robber knights' countdown, the
+  history's comment and the investment's return, which run once a round at the day end's message
+  (`he_RunRoundEvents`), as only the original's round start ran them. The per-frame runners leave the shared kinds
+  out, but for a question's window.
 - **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
   (aishared.zig `sendClassOf`); a record made in place gives its slot the record. A message of a kind that is not
   shared is refused in a region: news are notices.

@@ -110,8 +110,8 @@ extern char he_OptsPathArr
    a shared question's window only (he.c he_RunQuickList) */
 #define HE_OPT_IN_BAR 0x8
 /* AIJOB.opts 0x10: its run handler runs whatever its due clock, at the round's start (he_RunEveryFrameEvents, whose
-   one caller is main.c main_BeginPlayerRound); a shared kind's record runs at every minute's pass instead, the
-   ransom's once a round (he.c he_RunSharedPass) */
+   one caller is main.c main_BeginPlayerRound); a shared kind's record runs once a round too (he.c he_RunsByRound,
+   he_RunSharedPass) */
 #define HE_OPT_EVERY_FRAME 0x10
 /* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)

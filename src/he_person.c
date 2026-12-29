@@ -2677,7 +2677,8 @@ void he_RunIntimidate(AIJOB *e) {
   he_FreeEvent(e);
 }
 /* 0x548300, the run handler of the countdown event 0x51 (he_AllocNextDay): while the stage is 0 it counts the
-   event's byte +0xac down and returns; at 0 (or in the state -2) it frees the event */
+   event's byte +0xac down and returns; at 0 (or in the state -2) it frees the event. Its message's flag 0x10 has it
+   run once a round (he.c he_RunRoundEvents), so it counts rounds */
 
 void he_RunRobberKnights(AIJOB *e) {
   AIJOB *c = e;
@@ -2704,7 +2705,7 @@ void he_AllocComment(AIJOB *e) {
   gm_AddTime(&e->end, 0x18, 0, 0);
 }
 /* 0x548380, the run handler of the history comment event 0x52 (he_AllocComment): it frees the record in the
-   stage 0 or -2 */
+   stage 0 or -2, at the next round (its message's flag 0x10, he.c he_RunRoundEvents) */
 
 void he_RunComment(AIJOB *e) {
 
@@ -2892,8 +2893,9 @@ void he_AllocNextDay(AIJOB *e) {
 /* 0x5489b0, a Ghidra miss: the run handler of the payment event 0x56: stage -2 frees it; at stage 0 it counts
    wait down, then rolls random(0x100) against the character's first skill / 2 + 64: below it the character gets
    twice the amount (the news 0x10b5), else half of it (the news 0x10b6), both by cm_SendMoveGoods from the own
-   player; then frees the event. The port's: in the events' region on every machine, at every minute's pass where the
-   original's ran at every frame (flag 0x10, he.c he_SharedDue), its payment in place and its news notices */
+   player; then frees the event. Its message's flag 0x10 has it run once a round, so it waits rounds. The port's: in
+   the events' region on every machine, at the round's pass (he.c he_RunRoundEvents), its payment in place and its
+   news notices */
 
 void he_RunInvestmentReturn(AIJOB *e) {
   AIJOB *p = e;
