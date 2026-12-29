@@ -2335,6 +2335,7 @@ void cm_RunDuel(G28REC *m) {
       cm_DuelOutcome(m);
       return;
     }
+    netsum_Trace("duel: party %d runs, %d against %d", m->id, a->netId, b->netId);
     cm_ResetCutInfos(m);
     v = m->variant;
     cm_LoadEventScene(sc[v]);
@@ -2484,11 +2485,13 @@ void cm_RunDuel(G28REC *m) {
       w = &cb;
     else
       w = &ca;
+    netsum_Trace("duel: party %d over, %d down", m->id, w->netId);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_DUELL_INTRO_C5B, w->id, w->id);
     cm_WaitTicks(5);
   } else {
+    netsum_Trace("duel: party %d over, a draw", m->id);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_DUELL_INTRO_C5A);

@@ -2413,6 +2413,30 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
                gm_FindChar(party.fight.defenders[0])->bld->id);
   cm_SendNewParty(&party);
 }
+/* DUEL: the duel of the player and the k-th other player character (tp_OtherPlayer) in half an hour, the party of
+   a challenge taken up (he_person.c he_RunInsult), sent by the host's message as the fights' */
+static void tp_Duel(const TPSTEP *st, const char *line) {
+  AICHAR *other = tp_OtherPlayer(st->args[0]);
+  G28REC party;
+
+  if (other == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no such player", line);
+    return;
+  }
+  memset(&party, 0, sizeof(party));
+  party.host = ai_Chars[ai_PlayerId].netId;
+  party.members[0] = ai_Chars[ai_PlayerId].netId;
+  party.members[1] = other->netId;
+  party.kind = CM_PARTY_DUEL;
+  party.flags = TP_FIGHT_FLAGS;
+  party.thing = -1;
+  party.used = 2;
+  party.time = ai_Time_rec;
+  gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
+  netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d)", line, ai_Chars[ai_PlayerId].netId,
+               ai_Chars[ai_PlayerId].kind, other->netId, other->kind);
+  cm_SendNewParty(&party);
+}
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
 static void tp_Fight(const TPSTEP *st, const char *line) {
   tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]));
@@ -2768,6 +2792,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_HOSTFIGHT:
     tp_SendFight(line, tp_OtherPlayer(st->args[0]), tp_OtherPlayer(st->args[1]));
+    return;
+  case TP_DUEL:
+    tp_Duel(st, line);
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);
