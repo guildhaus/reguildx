@@ -1111,8 +1111,8 @@ int gm_CharacterWages(
   int extra;
 
   res = 0;
-  out->job = ai_Chars[id].officeKind;
-  out->job2 = ai_Chars[id].secondOffice;
+  out->office = ai_Chars[id].officeKind;
+  out->secondOffice = ai_Chars[id].secondOffice;
   f = ai_Chars[id].flags1cc;
   if (f & 0x1000)
     k = 0x26;
@@ -1124,10 +1124,10 @@ int gm_CharacterWages(
     k = 0x24;
   else
     k = (f & 0x200) ? 0x23 : 0;
-  out->kind = k;
-  out->amount = 0;
-  out->amount2 = 0;
-  out->amount3 = 0;
+  out->sideOffice = k;
+  out->salary = 0;
+  out->secondSalary = 0;
+  out->sideSalary = 0;
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
       ai_Chars[id].health > 0 &&
       (ai_Chars[id].officeKind != 0 || ai_Chars[id].secondOffice != 0 ||
@@ -1135,11 +1135,11 @@ int gm_CharacterWages(
     gv_GetTableRecord(0xf, &rec);
     pay = amt_Pay[rec.cur];
     amt_GetKind(ai_Chars[id].secondOffice, &kind);
-    out->amount2 = (int)(kind.salary * 32 * pay);
+    out->secondSalary = (int)(kind.salary * 32 * pay);
     amt_GetKind(ai_Chars[id].officeKind, &kind);
-    out->amount = (int)(kind.salary * 32 * pay);
-    amt_GetKind(out->kind, &kind);
-    out->amount3 = (int)(kind.salary * 32 * pay);
+    out->salary = (int)(kind.salary * 32 * pay);
+    amt_GetKind(out->sideOffice, &kind);
+    out->sideSalary = (int)(kind.salary * 32 * pay);
     res = 1;
     if (flag != 0) {
       b = gm_FirstBuilding(1);
@@ -1147,16 +1147,16 @@ int gm_CharacterWages(
         return 0;
       if (gm_Query(b->objList, 2, 6, 0, 0x115) == 0)
         return 0;
-      if (out->amount != 0) {
-        cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->amount);
+      if (out->salary != 0) {
+        cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->salary);
         gm_NetMsgCount++;
       }
-      if (out->amount2 != 0) {
-        cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->amount2);
+      if (out->secondSalary != 0) {
+        cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->secondSalary);
         gm_NetMsgCount++;
       }
-      if (out->amount3 != 0) {
-        cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->amount3);
+      if (out->sideSalary != 0) {
+        cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->sideSalary);
         gm_NetMsgCount++;
       }
       if (ai_Chars[id].kind == AICHAR_CITIZEN) {

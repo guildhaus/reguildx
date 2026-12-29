@@ -945,7 +945,7 @@ extern char *txt_Ptrs[0x4800]; /* 0x143a1c0, each text in its file's buffer */
 #define TXT_ZM_POLITIK_PARFUMEUR_MB_OPFER_FEHLSCHLAG                           \
   0x1685 /* "$Z$[Eine Intrige gegen Euch scheitert!$]$2A$BJemand versu..." */
 #define TXT_ZM_ALREADY_USED                                                    \
-  0x1686 /* "Ihr habt diese Massnahme in diesem Jahr bereits benutzt..."; the town hall's guild power is used already (amt_CanUseMayorPower2 returns -1) */
+  0x1686 /* "Ihr habt diese Massnahme in diesem Jahr bereits benutzt..."; the town hall's guild power is used already (amt_CanUseMayorShare returns -1) */
 #define TXT_PLAYERSET_CMD 0x1687            /* "%ia[Wichtige Personen...]" */
 #define TXT_PLAYERSET_CLASS 0x1688          /* "Familie" */
 #define TXT_PLAYERSET_FAMILY_HEAD 0x1690    /* "Eure Familie" */

@@ -1165,7 +1165,7 @@ void he_RunGraveCare(AIJOB *e) {
     g->graveCareSince = ai_Time_rec;
     if (g->graveCareLeft <= 0)
       e->stage = -1;
-    if (entry->b0c + (int)g->graveCareCare >= 0xff)
+    if (entry->care + (int)g->graveCareCare >= 0xff)
       e->stage = -1;
   }
   if (e->stage < -2 || e->stage >= 0)

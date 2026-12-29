@@ -5227,7 +5227,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   if (a != 0)
     return 0;
-  if (amt_CanUseMayorPower2(p) != 1)
+  if (amt_CanUseMayorShare(p) != 1)
     return 0;
   v = (int)max(gm_GetWorth(p->id) * 0.01f, 160.0f);
   if (v > (int)(gm_CharCurrency(p, ai_TownSlot) * 0.22f))
@@ -5382,7 +5382,7 @@ int ai_PickDislikedColumn(AICHAR *p) {
     if (n >= 3) {
       sum = 0.0f;
       for (t = 0; t < n; t++)
-        sum += gm_Liking(p->id, gm_FindChar(list[t].owner)->id, 1);
+        sum += gm_Liking(p->id, gm_FindChar(list[t].holder)->id, 1);
       if (sum / (float)n < 66.0f)
         return order[i];
     }
@@ -5441,13 +5441,13 @@ int ai_PickLikedColumn(AICHAR *p) {
     n = amt_GetColumnOfficesOwned(order[d], 6, seat);
     if (n >= 3) {
       for (i = 0; i < n - 1; i++) {
-        if (seat[i].owner == (int)p->netId || seat[i].owner == -1)
+        if (seat[i].holder == (int)p->netId || seat[i].holder == -1)
           continue;
-        c1 = gm_FindChar(seat[i].owner);
+        c1 = gm_FindChar(seat[i].holder);
         for (j = i + 1; j < n && c1 != 0; j++) {
-          if (seat[j].owner == (int)p->netId || seat[j].owner == -1)
+          if (seat[j].holder == (int)p->netId || seat[j].holder == -1)
             continue;
-          c2 = gm_FindChar(seat[j].owner);
+          c2 = gm_FindChar(seat[j].holder);
           if (c2 == 0)
             continue;
           sum = gm_Liking(c2->id, c1->id, 1) +
@@ -5474,7 +5474,7 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   if (a != 0)
     return 0;
-  if (amt_CanUseMayorPower3(p) != 1)
+  if (amt_CanUseMayorPower(p) != 1)
     return 0;
   k = p->secondOffice;
   if (k == 0x1e) {

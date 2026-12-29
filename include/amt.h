@@ -75,7 +75,7 @@ int amt_CheckOfficeMessage(struct AMTMSG *m);      /* 0x4e6710 */
 
 int amt_ExecuteOfficeMessage(AMTMSG *p); /* 0x4e67a0 */
 /* the port's: the test setup's office (src/zig/sim/cmd/test_setup.zig, through World.giveOffice) on every machine
-   alike: the office record office (AMTREC.idx) held by owner, as an election's owner message runs it
+   alike: the office record office (AMTREC.office) held by owner, as an election's owner message runs it
    (amt_SendOfficeOwner); amt_ExecuteOfficeMessage's result, -1 for no such record */
 int amt_GiveOffice(unsigned char office, struct AICHAR *owner);
 void amt_SetEventOwner(int id);          /* 0x4e6b40 */
@@ -93,7 +93,7 @@ int amt_GetColumnOffices(int col, int max, AMTREC *out); /* 0x4e6fc0 */
 
 int amt_GetColumnOfficesOwned(int col, int max,
                               struct AMTREC *out);        /* 0x4e7040 */
-int amt_GetColumn7Offices(int all, int max, AMTREC *out); /* 0x4e70f0 */
+int amt_GetTownOffices(int all, int max, AMTREC *out); /* 0x4e70f0 */
 int amt_GetOfficeCandidates(struct AICHAR *c, int n,
                             struct AMTCAND *out); /* 0x4e7150 */
 int amt_GetOfficeCandidatesFull(struct AICHAR *c, int n, AMTCAND *out,
@@ -116,22 +116,23 @@ int amt_CheckOfficeColumns(void);                 /* 0x4e8160 */
 int amt_IsColumnDecided(int col);                 /* 0x4e83b0 */
 int amt_HasDeposalVote(int col, AMTREC *r);       /* 0x4e8530 */
 void amt_UpdateOffices(void);                     /* 0x4e85d0 */
-int amt_HasColumn7Holder(void);                   /* 0x4e86e0 */
+int amt_HasTownOfficeHolder(void);                   /* 0x4e86e0 */
 void amt_SendOfficeNews(struct AICHAR *p, int v); /* 0x4e8730 */
 void amt_SendOfficeLost(struct AICHAR *p, int v); /* 0x4e87e0 */
 void amt_ElectDeputies(void);                     /* 0x4e88a0 */
 void amt_ElectKind22(void);                       /* 0x4e8c20 */
 
-void amt_CalcZuenfte(unsigned int kind);     /* 0x4e8dc0 */
-/* the town offices amt_CalcZuenfte fills, the mayors of the four towns */
+void amt_ElectGuildMasters(unsigned int kind);     /* 0x4e8dc0 */
+/* the town offices amt_ElectGuildMasters fills, the mayors of the four towns */
 #define AMT_TOWN_OFFICE_FIRST 0x1e
 #define AMT_TOWN_OFFICE_LAST 0x21
-void amt_RecalcTownOffices(void); /* the port's: amt_CalcZuenfte in place on every machine under HE_VERZOEGERUNG */
+/* the port's: amt_ElectGuildMasters in place on every machine under HE_VERZOEGERUNG */
+void amt_RecalcTownOffices(void);
 void amt_CheckOffices(void);                 /* 0x4e9260 */
 int amt_HasTownObject(int k);                /* 0x4e9400 */
 int amt_MayorBonusStep(struct AICHAR *c);    /* 0x4e94a0 */
-int amt_CanUseMayorPower2(struct AICHAR *c); /* 0x4e94e0 */
-int amt_CanUseMayorPower3(struct AICHAR *c); /* 0x4e95a0 */
+int amt_CanUseMayorShare(struct AICHAR *c); /* 0x4e94e0 */
+int amt_CanUseMayorPower(struct AICHAR *c); /* 0x4e95a0 */
 
 struct G8REQ;                                                   /* am.h */
 int amt_ExecutePriceMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */

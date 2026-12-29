@@ -5141,7 +5141,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->v1f0 = av->id;
       c->jobId = av->jobId;
       c->sex = av->sex;
-      c->faith = av->b00c;
+      c->faith = av->faith;
       strcpy(c->first, av->name);
       strcpy(c->family, av->title);
       strcpy(c->ownName, av->ownName);

@@ -236,12 +236,12 @@ typedef struct
   unsigned char job;  /* 0x0e */
   int ref54;          /* 0x0f, the new character's AICHAR.ref54 */
   unsigned char a8;   /* 0x13, gm_CreateCharacter's last argument */
-  unsigned char b00c; /* 0x14, the new character's AICHAR.faith */
+  unsigned char faith; /* 0x14, the new character's AICHAR.faith */
   char first[0x10];   /* 0x15, its first name */
   char family
       [0x10]; /* 0x25, its family name (also its player record's and its relatives[1]'s) */
   int seed; /* 0x35, rand() when not connected, the port's leaves it (the handler seeds with the misaligned dword
-               at 0x12: ref54's top byte, a8, b00c and first[0]) */
+               at 0x12: ref54's top byte, a8, faith and first[0]) */
 } G17NAMEDCHARMSG;
 typedef char declpad_sizeG17NAMEDCHARMSG[sizeof(G17NAMEDCHARMSG) == 0x39 ? 1 : -1];
 
@@ -475,7 +475,7 @@ typedef struct
     CMSESSIONREQ { /* 0x1c bytes, the request of a council session vote that cm_RunSceneParty hands to the
                       member callbacks (cm_SessionAskPlayer) */
   int mode;        /* 0x00, 1: deposition, 2: election */
-  unsigned char office; /* 0x04, the office's index (AMTREC.idx) */
+  unsigned char office; /* 0x04, the office's index (AMTREC.office) */
   char pad05[3];
   int kind; /* 0x08, the office kind */
   int ids

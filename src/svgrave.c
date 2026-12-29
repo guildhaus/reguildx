@@ -443,10 +443,10 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
       }
     }
     io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_OWNER, buf);
-    txt_Format(buf, (intptr_t)"AD %i", e->until + 0x578);
+    txt_Format(buf, (intptr_t)"AD %i", e->leaseEnd + 0x578);
     io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_PAIDUNTIL,
                  buf);
-    txt_Format(buf, (intptr_t)"%i %%", (int)(100.0f * (e->b0c / 255.0f)));
+    txt_Format(buf, (intptr_t)"%i %%", (int)(100.0f * (e->care / 255.0f)));
     io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_STATUS, buf);
     if (flag == 1) {
       w->slider =
@@ -463,12 +463,12 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
    1 .. 9) as a text id on top of the male 0x253 / female 0x27b base of the office titles by his sex, then his
    first and family name ("%s %s %s" 0x623594), or just the two names ("%s %s" 0x60c7b8) */
 void ai_GraveDeadName(GVGRAVE *e, char *out) {
-  if (e->v2c) {
+  if (e->office) {
     if (e->sex == 0)
-      txt_Format(out, (intptr_t)"%s %s %s", e->v2c + TXT_AEMTER_MAENNLICH,
+      txt_Format(out, (intptr_t)"%s %s %s", e->office + TXT_AEMTER_MAENNLICH,
                  e->first, e->family);
     else
-      txt_Format(out, (intptr_t)"%s %s %s", e->v2c + TXT_AEMTER_WEIBLICH,
+      txt_Format(out, (intptr_t)"%s %s %s", e->office + TXT_AEMTER_WEIBLICH,
                  e->first, e->family);
     return;
   }
@@ -478,18 +478,18 @@ void ai_GraveDeadName(GVGRAVE *e, char *out) {
    +0x30 / +0x34 as text ids (their male v30 + 0x114 / nameId + 0x130 or female + 0x11e / + 0x18f forms by g->sex;
    txt_Format's "%s" takes a text id), both as "%s, %s", one alone, or an empty line */
 void ai_GraveDeadDescription(GVGRAVE *g, char *out) {
-  if (g->v30 && g->nameId) {
+  if (g->titleLevel && g->nameId) {
     if (g->sex == 0)
-      txt_Format(out, (intptr_t)"%s, %s", g->v30 + TXT_TITEL_MAENNLICH,
+      txt_Format(out, (intptr_t)"%s, %s", g->titleLevel + TXT_TITEL_MAENNLICH,
                  g->nameId + TXT_BERUFE_MAENNLICH);
     else
-      txt_Format(out, (intptr_t)"%s, %s", g->v30 + TXT_TITEL_WEIBLICH,
+      txt_Format(out, (intptr_t)"%s, %s", g->titleLevel + TXT_TITEL_WEIBLICH,
                  g->nameId + TXT_BERUFE_WEIBLICH);
-  } else if (g->v30) {
+  } else if (g->titleLevel) {
     if (g->sex == 0)
-      txt_Format(out, (intptr_t)"%s", g->v30 + TXT_TITEL_MAENNLICH);
+      txt_Format(out, (intptr_t)"%s", g->titleLevel + TXT_TITEL_MAENNLICH);
     else
-      txt_Format(out, (intptr_t)"%s", g->v30 + TXT_TITEL_WEIBLICH);
+      txt_Format(out, (intptr_t)"%s", g->titleLevel + TXT_TITEL_WEIBLICH);
   } else if (g->nameId) {
     if (g->sex == 0)
       txt_Format(out, (intptr_t)"%s", g->nameId + TXT_BERUFE_MAENNLICH);
@@ -737,10 +737,10 @@ void ai_RentGraveDetail(GVDETAILWIN *w) {
   io_PrintText((intptr_t)"$C");
   txt_Format(buf, (intptr_t)"%1N3", ai_Chars[ai_PlayerId].id);
   io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_OWNER, buf);
-  txt_Format(buf, (intptr_t)"AD %i", e->until + 0x578);
+  txt_Format(buf, (intptr_t)"AD %i", e->leaseEnd + 0x578);
   io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_PAIDUNTIL,
                buf);
-  txt_Format(buf, (intptr_t)"%i %%", (int)(100.0f * (e->b0c / 255.0f)));
+  txt_Format(buf, (intptr_t)"%i %%", (int)(100.0f * (e->care / 255.0f)));
   io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_STATUS, buf);
 }
 /* 0x583b70, opens the graveyard detail window (209 B): w = the window (GVDETAILWIN, its entry set), title

@@ -554,8 +554,8 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
     i = util_Random(cnt);
     n = cnt;
     do {
-      if ((int)p->netId != offices[i].owner &&
-          (q = gm_FindChar(offices[i].owner)) != 0) {
+      if ((int)p->netId != offices[i].holder &&
+          (q = gm_FindChar(offices[i].holder)) != 0) {
         liking = gm_Liking(p->id, q->id, 1);
         if (liking < util_Random(30) + 40.0f)
           break;

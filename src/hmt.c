@@ -366,13 +366,13 @@ void hmt_Update(void) {
 
   year = ai_Time_rec.year + 0x578;
   if (amt_GetFirstOffice(0x26, &ev) && amt_GetFirstOffice(0x27, &ps)) {
-    ce = gm_FindChar(ev.owner);
-    cp = gm_FindChar(ps.owner);
-    if (ev.owner != -1 && hmt_CurrentEvent != -1) {
+    ce = gm_FindChar(ev.holder);
+    cp = gm_FindChar(ps.holder);
+    if (ev.holder != -1 && hmt_CurrentEvent != -1) {
       r = hmt_Find(hmt_CurrentEvent, &kind);
       if (r != 0 && r->end <= year) {
-        amt_SendOfficeMessage(ev.idx, 0, 0, 1, 0xff);
-        cm_SendKillCharacter(ev.owner, 1);
+        amt_SendOfficeMessage(ev.office, 0, 0, 1, 0xff);
+        cm_SendKillCharacter(ev.holder, 1);
         if (ce != 0) {
           txt_Format(text, TXT_NEW_KAISER_TOD, ce->id);
           for (i = 0; i < 768; i++) {
@@ -382,11 +382,11 @@ void hmt_Update(void) {
         }
       }
     }
-    if (ps.owner != -1 && hmt_CurrentPerson != -1) {
+    if (ps.holder != -1 && hmt_CurrentPerson != -1) {
       r = hmt_Find(hmt_CurrentPerson, &kind);
       if (r != 0 && r->end <= year) {
-        amt_SendOfficeMessage(ps.idx, 0, 0, 1, 0xff);
-        cm_SendKillCharacter(ps.owner, 1);
+        amt_SendOfficeMessage(ps.office, 0, 0, 1, 0xff);
+        cm_SendKillCharacter(ps.holder, 1);
         if (cp != 0) {
           txt_Format(text, TXT_NEW_PAPST_TOD, cp->id);
           for (i = 0; i < 768; i++) {
@@ -430,13 +430,13 @@ void hmt_Begin(void) {
 
   year = ai_Time_rec.year + 0x578;
   if (amt_GetFirstOffice(0x26, &ev) && amt_GetFirstOffice(0x27, &ps)) {
-    if (ev.owner == -1 && hmt_Event != -1) {
+    if (ev.holder == -1 && hmt_Event != -1) {
       r = hmt_Find(hmt_Event, &kind);
       if (r != 0 && r->begin <= year)
         cm_SendCreateCharacter(AICHAR_NEW_HISTEVENT, hmt_Event, -1, util_Random(8) + 0x19, -1,
                                0, 0, 0);
     }
-    if (ps.owner == -1 && hmt_Person != -1) {
+    if (ps.holder == -1 && hmt_Person != -1) {
       r = hmt_Find(hmt_Person, &kind);
       if (r != 0 && r->begin <= year)
         cm_SendCreateCharacter(AICHAR_NEW_HISTPERSON, hmt_Person, -1, util_Random(8) + 0x19, -1,
@@ -558,8 +558,8 @@ void hmt_ClearOffices(void) {
     m = ai_Time_rec.year % 4;
     if (m != 0) {
       type = hmt_ElectionObjTypes[m - 1];
-      if (amt_GetFirstOffice(type, &o) && gm_FindChar(o.owner) != 0)
-        amt_SendOfficeMessage(o.idx, 0, 0, 1, 0xff);
+      if (amt_GetFirstOffice(type, &o) && gm_FindChar(o.holder) != 0)
+        amt_SendOfficeMessage(o.office, 0, 0, 1, 0xff);
     }
   }
 }
@@ -615,7 +615,7 @@ void hmt_DecideElection(void) {
           }
         }
         if (win != 0) {
-          amt_SendOfficeMessage(o.idx, win, 0, 1, 0xff);
+          amt_SendOfficeMessage(o.office, win, 0, 1, 0xff);
           if (win->kind == AICHAR_PLAYER || win->kind == AICHAR_NETPLAYER || win->kind == AICHAR_COMPUTER) {
             AIMSG msg;
 

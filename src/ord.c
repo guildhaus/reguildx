@@ -126,7 +126,7 @@ int ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f4f20, an order handler (c the character, m the message, kind 1 or 3): characters of level 3 or more: 4; a player (+2 = 6) with kind 3 gets the text 0x1d34 (level + 0x114, + 10 with +9) shown through 0x4f8200; kind 1 writes text 0x1d33 into m + 0x14; 1 for other kinds, else 2 */
 
-int ord_LevelOrder(AICHAR *c, ORDMSG *m) {
+int ord_ResidenceHouseOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
   int r, ok;
 
@@ -232,7 +232,7 @@ int ord_BlackmailBuildingOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f5200, an order handler (c the character, m the message, kind 1 or 3) for level 3 (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d5f (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1d5e into m + 0x14; else 2 */
 
-int ord_Level3Order(AICHAR *c, ORDMSG *m) {
+int ord_ResidenceTownHouseOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -284,7 +284,7 @@ int ord_BlackmailContactOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f53c0, an order handler (c the character, m the message, kind 1 or 3) for level 4 (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d85 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1d84 into m + 0x14; else 2 */
 
-int ord_Level4Order(AICHAR *c, ORDMSG *m) {
+int ord_ResidenceVillaOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -306,7 +306,7 @@ int ord_Level4Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f54a0, an order handler (c the character, m the message, kind 1 or 3) for level 4 (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d87 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1d86 into m + 0x14; else 2 */
 
-int ord_Level4Order2(AICHAR *c, ORDMSG *m) {
+int ord_Bodyguard1Order(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -328,7 +328,7 @@ int ord_Level4Order2(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f5580, an order handler (c the character, m the message, kind 1 or 3) for levels 4 .. 5 (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d89 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1d88 into m + 0x14; else 2 */
 
-int ord_Level4To5Order(AICHAR *c, ORDMSG *m) {
+int ord_Credit50Order(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -351,7 +351,7 @@ int ord_Level4To5Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f5660, an order handler (c the character, m the message, kind 1 or 3) for level 5 and up (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d8b (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1d8a into m + 0x14; else 2 */
 
-int ord_Level5UpOrder(AICHAR *c, ORDMSG *m) {
+int ord_ResidencePalazzoOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -371,7 +371,7 @@ int ord_Level5UpOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f5730, an order handler (c the character, m the message, kind 1 or 3) for level 5 and up (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d8d (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1d8c into m + 0x14; else 2 */
 
-int ord_Level5UpOrder2(AICHAR *c, ORDMSG *m) {
+int ord_Bodyguard2Order(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -425,7 +425,7 @@ int ord_DivorceOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f58e0, an order handler (c the character, m the message, kind 1 or 3) for level 6 and up (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d93 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1d92 into m + 0x14; else 2 */
 
-int ord_Level6UpOrder(AICHAR *c, ORDMSG *m) {
+int ord_Credit100Order(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -446,7 +446,7 @@ int ord_Level6UpOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f59b0, an order handler (c the character, m the message, kind 1 or 3) for level 6 and up (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1d95 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1d94 into m + 0x14; else 2 */
 
-int ord_Level6UpOrder2(AICHAR *c, ORDMSG *m) {
+int ord_ShorterCourtshipOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -488,13 +488,13 @@ int ord_WageReportOrder(AICHAR *c, ORDMSG *m) {
     txt_Format(buf, (intptr_t)"$Z%s$N", TXT_PP_AMTSEINKOMMEN_LISTE);
     if (c->officeKind != 0)
       txt_Format(buf + strlen(buf), TXT_PP_AMTSEINKOMMEN_HILFE,
-                 c->officeKind + base, o.amount);
+                 c->officeKind + base, o.salary);
     if (c->secondOffice != 0)
       txt_Format(buf + strlen(buf), TXT_PP_AMTSEINKOMMEN_HILFE,
-                 c->secondOffice + base, o.amount2);
-    if (o.kind != 0)
-      txt_Format(buf + strlen(buf), TXT_PP_AMTSEINKOMMEN_HILFE, o.kind + base,
-                 o.amount3);
+                 c->secondOffice + base, o.secondSalary);
+    if (o.sideOffice != 0)
+      txt_Format(buf + strlen(buf), TXT_PP_AMTSEINKOMMEN_HILFE, o.sideOffice + base,
+                 o.sideSalary);
     ord_PrivilegeDialog(buf, 1, 0x657c7);
   } else if (m->kind == 1 && c->kind == AICHAR_PLAYER)
     txt_Format(m->text, (intptr_t)"%s", TXT_PP_AMTSEINKOMMEN_LISTE);
@@ -628,7 +628,7 @@ int ord_LawOrder2(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f60b0, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1da0 (0x25e, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1d9f into m + 0x14; else 2 */
 
-int ord_Job11Order(AICHAR *c, ORDMSG *m) {
+int ord_LeaseShareOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -649,7 +649,7 @@ int ord_Job11Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6180, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1da2 (0x253 + the job, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1da1 into m + 0x14; else 2 */
 
-int ord_JobMultiOrder(AICHAR *c, ORDMSG *m) {
+int ord_ImmunityOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -671,7 +671,7 @@ int ord_JobMultiOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6270, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1da4 (0x26f, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1da3 into m + 0x14; else 2 */
 
-int ord_Job28Order(AICHAR *c, ORDMSG *m) {
+int ord_CheapStealthTrainingOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -693,7 +693,7 @@ int ord_Job28Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6340, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1da6 (0x270, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1da5 into m + 0x14; else 2 */
 
-int ord_Job29Order(AICHAR *c, ORDMSG *m) {
+int ord_CheapFightTrainingOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -714,7 +714,7 @@ int ord_Job29Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6410, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1da8 (0x275, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1da7 into m + 0x14; else 2 */
 
-int ord_Job34Order(AICHAR *c, ORDMSG *m) {
+int ord_CheapRhetoricTrainingOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -734,7 +734,7 @@ int ord_Job34Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f64e0, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1daa (0x253 + the job, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1da9 into m + 0x14; else 2 */
 
-int ord_JobRangeOrder(AICHAR *c, ORDMSG *m) {
+int ord_CheapCraftTrainingOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x200];
 
   if (m->kind != 3 && m->kind != 1)
@@ -756,7 +756,7 @@ int ord_JobRangeOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f65c0, an order handler (c, m; kinds 1 / 3) for the characters of one kind of job (+0x166 / +0x169 tested at the top; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1dac (0x253 + the job, + 0x28 with +9) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1dab into m + 0x14; else 2 */
 
-int ord_JobMultiOrder2(AICHAR *c, ORDMSG *m) {
+int ord_CheapFoulDeedsOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x400];
 
   if (m->kind != 3 && m->kind != 1)
@@ -845,7 +845,7 @@ int ord_CounterEspionageOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f68d0, an order handler (c, m; kinds 1 / 3) for one job (+0x166; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1dbc ((c[9] != 0 ? 0x28c : 0x264)) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1dbb into m + 0x14; else 2 */
 
-int ord_Job17Order(AICHAR *c, ORDMSG *m) {
+int ord_FakeTortureOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x400];
 
   if (m->kind != 3 && m->kind != 1)
@@ -867,7 +867,7 @@ int ord_Job17Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f69a0, an order handler (c, m; kinds 1 / 3) for one job (+0x166; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1dbe ((c[9] != 0 ? 0x28c : 0x264)) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1dbd into m + 0x14; else 2 */
 
-int ord_Job17Order2(AICHAR *c, ORDMSG *m) {
+int ord_EarlyReleaseOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x400];
 
   if (m->kind != 3 && m->kind != 1)
@@ -889,7 +889,7 @@ int ord_Job17Order2(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6a70, an order handler (c, m; kinds 1 / 3) for one job (+0x166; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1dc0 (c->id) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1dbf into m + 0x14; else 2 */
 
-int ord_JobMultiOrder4(AICHAR *c, ORDMSG *m) {
+int ord_CheapBuildingOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x400];
 
   if (m->kind != 3 && m->kind != 1)
@@ -943,7 +943,7 @@ int ord_MisappropriationOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6c60, an order handler (c, m; kinds 1 / 3) for one job (+0x166; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1dc5 (c->id) shown through 0x4f8200 (mode 2); kind 1 writes text 0x1dc4 into m + 0x14; else 2 */
 
-int ord_Job10Order(AICHAR *c, ORDMSG *m) {
+int ord_TownBuilding1Order(AICHAR *c, ORDMSG *m) {
   char buf[0x800];
 
   if (m->kind != 3 && m->kind != 1)
@@ -962,7 +962,7 @@ int ord_Job10Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f6d30, an order handler (c, m; kinds 1 / 3) for one job (+0x166; others: 1): a player (+2 = 6) with kind 3 gets the text 0x1dc7 (c->id) shown through 0x4f8200 (mode 2); kind 1 writes text 0x1dc6 into m + 0x14; else 2 */
 
-int ord_Job15Order(AICHAR *c, ORDMSG *m) {
+int ord_TownBuilding2Order(AICHAR *c, ORDMSG *m) {
   char buf[0x800];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1051,7 +1051,7 @@ int ord_HatredOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f7000, an order handler (c, m; kinds 1 / 3) for the jobs 0x17 / 0x13 (+0x166): a player (+2 = 6) with kind 3 gets the text 0x1dd5 (0x253 + the job, + 0x28 with +9) shown through 0x4f8200 (mode 1); kind 1 writes text 0x1dd4 into m + 0x14; else 2 */
 
-int ord_JobMultiOrder3(AICHAR *c, ORDMSG *m) {
+int ord_SpymasterOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x400];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1244,7 +1244,7 @@ int ord_PenanceOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f75e0, an order handler (c, m; kinds 1 / 3 and the answers 2 / 4) like 0x4f66b0 for the job(s) 0x12, 0x16 (+0x166 of c; of m[0x87] for 2 / 4, where c needs the flag 0x100 of +0x1c8): runs 0x5ce1a0, a player's text 0x1dec (m + 0x14), 9 with the flag 0x200, 0xa for 4 / 2, else 2 */
 
-int ord_SpyTargetFlagOrder(AICHAR *c, ORDMSG *m) {
+int ord_SummonInquisitorOrder(AICHAR *c, ORDMSG *m) {
   AICHAR *t;
   unsigned char j;
 
@@ -1314,7 +1314,7 @@ int ord_MiracleOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f77d0, an order handler (c, m; kind 1 or 3) for level 7 (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1e02 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e01 into m + 0x14; else 2 */
 
-int ord_Level7Order(AICHAR *c, ORDMSG *m) {
+int ord_CheapRestorationDukeOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1337,7 +1337,7 @@ int ord_Level7Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f78b0, an order handler (c, m; kind 1 or 3) for level 8 (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1e04 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e03 into m + 0x14; else 2 */
 
-int ord_Level8Order(AICHAR *c, ORDMSG *m) {
+int ord_CheapRestorationPrinceOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1360,7 +1360,7 @@ int ord_Level8Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f7990, an order handler (c, m; kind 1 or 3) for level 9 and up (c[0xd]; above: 4, below: 1); a player (+2 = 6) with kind 3 gets the text 0x1e06 (level + 0x114, + 10 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e05 into m + 0x14; else 2 */
 
-int ord_Level9UpOrder(AICHAR *c, ORDMSG *m) {
+int ord_CheapRestorationImperialPrinceOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1453,7 +1453,7 @@ int ord_DismissalOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f7ca0, an order handler (c, m; kinds 1 / 3) for characters with the flag 0x800 of +0x1cc: a player (+2 = 6) with kind 3 gets the text 0x1e12 (0x278, + 0x28 with +9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e11 into m + 0x14; else 2 */
 
-int ord_Flag800Order(AICHAR *c, ORDMSG *m) {
+int ord_CheapBribeOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1473,7 +1473,7 @@ int ord_Flag800Order(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f7d70, an order handler (c, m; kinds 1 / 3) for characters with the flag 0x800 of +0x1cc: a player (+2 = 6) with kind 3 gets the text 0x1e14 (0x278, + 0x28 with +9, extra argument 0x16b9) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e13 into m + 0x14; else 2 */
 
-int ord_Flag800Order2(AICHAR *c, ORDMSG *m) {
+int ord_MasterSneakOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1515,7 +1515,7 @@ int ord_InterrogationOrder2(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f7ef0, an order handler (c, m; kinds 1 / 3) for characters with the flag 0x200 of +0x1cc: a player (+2 = 6) with kind 3 gets the text 0x1e1b (0x276, + 0x28 with +9, extra argument 0x16ba) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e1a into m + 0x14; else 2 */
 
-int ord_Flag200Order(AICHAR *c, ORDMSG *m) {
+int ord_WarlordOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1559,7 +1559,7 @@ int ord_InterrogationOrder3(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f8070, an order handler (c, m; kinds 1 / 3) for characters with the flag 0x400 of +0x1cc: a player (+2 = 6) with kind 3 gets the text 0x1e22 (0x277, + 0x28 with +9, extra argument 0x16bb) shown through 0x4f8200 (mode 0); kind 1 writes text 0x1e21 into m + 0x14; else 2 */
 
-int ord_Flag400Order(AICHAR *c, ORDMSG *m) {
+int ord_MasterOratorOrder(AICHAR *c, ORDMSG *m) {
   char buf[0x100];
 
   if (m->kind != 3 && m->kind != 1)
@@ -1601,62 +1601,62 @@ int ord_DismissWorkerOrder(AICHAR *c, ORDMSG *m) {
 }
 int (*ord_OrderHandlers[0x3a])(AICHAR *c, ORDMSG *m) = {
     ord_ApplyForOffice,
-    ord_LevelOrder,
+    ord_ResidenceHouseOrder,
     ord_MedicusOrder,
     ord_AccusationOrder,
     ord_BlackmailBuildingOrder,
-    ord_Level3Order,
+    ord_ResidenceTownHouseOrder,
     ord_ChangeProfessionOrder,
     ord_IntimidateOrder,
     ord_BlackmailContactOrder,
-    ord_Level4Order,
-    ord_Level4Order2,
-    ord_Level4To5Order,
-    ord_Level5UpOrder,
-    ord_Level5UpOrder2,
+    ord_ResidenceVillaOrder,
+    ord_Bodyguard1Order,
+    ord_Credit50Order,
+    ord_ResidencePalazzoOrder,
+    ord_Bodyguard2Order,
     ord_DivorceOrder,
-    ord_Level6UpOrder,
-    ord_Level6UpOrder2,
+    ord_Credit100Order,
+    ord_ShorterCourtshipOrder,
     ord_WageReportOrder,
     ord_DismissOfficeOrder,
     ord_LawOrder,
     ord_LawOrder2,
-    ord_Job11Order,
-    ord_JobMultiOrder,
-    ord_Job28Order,
-    ord_Job29Order,
-    ord_Job34Order,
-    ord_JobRangeOrder,
-    ord_JobMultiOrder2,
+    ord_LeaseShareOrder,
+    ord_ImmunityOrder,
+    ord_CheapStealthTrainingOrder,
+    ord_CheapFightTrainingOrder,
+    ord_CheapRhetoricTrainingOrder,
+    ord_CheapCraftTrainingOrder,
+    ord_CheapFoulDeedsOrder,
     ord_BewitchOrder,
     ord_CounterEspionageOrder,
-    ord_Job17Order,
-    ord_Job17Order2,
-    ord_JobMultiOrder4,
+    ord_FakeTortureOrder,
+    ord_EarlyReleaseOrder,
+    ord_CheapBuildingOrder,
     ord_MisappropriationOrder,
-    ord_Job10Order,
-    ord_Job15Order,
+    ord_TownBuilding1Order,
+    ord_TownBuilding2Order,
     ord_SeatSwapOrder,
     ord_HatredOrder,
-    ord_JobMultiOrder3,
+    ord_SpymasterOrder,
     ord_HearingOrder,
     ord_ExpelWorkerOrder,
     ord_ConvertOrder,
     ord_PeaceOrder,
     ord_PenanceOrder,
-    ord_SpyTargetFlagOrder,
+    ord_SummonInquisitorOrder,
     ord_MiracleOrder,
-    ord_Level7Order,
-    ord_Level8Order,
-    ord_Level9UpOrder,
+    ord_CheapRestorationDukeOrder,
+    ord_CheapRestorationPrinceOrder,
+    ord_CheapRestorationImperialPrinceOrder,
     ord_InterrogationOrder,
     ord_DismissalOrder,
-    ord_Flag800Order,
-    ord_Flag800Order2,
+    ord_CheapBribeOrder,
+    ord_MasterSneakOrder,
     ord_InterrogationOrder2,
-    ord_Flag200Order,
+    ord_WarlordOrder,
     ord_InterrogationOrder3,
-    ord_Flag400Order,
+    ord_MasterOratorOrder,
     ord_DismissWorkerOrder}; /* 0x611768, the order handler of each order number (ord.c's .data block: the table, then its strings 0x611850..) */
 /* 0x4f81c0, the order dispatcher: the handler number id (below 0x3a, else 0x40) of the table 0x611768 (0x4f4e20 .. 0x4f8140, one per order) runs on the character c (0x40 without one, 1 for a character whose kind +2 is 10 or more) and the message m */
 

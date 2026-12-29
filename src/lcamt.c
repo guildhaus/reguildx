@@ -864,7 +864,7 @@ struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text) {
 /* 0x5bea50, the special-amount list window "special\amt2" (1655 B): the caption (the kind's name 0x12b2 + kind, or
    the text 0xa0 with the viewing character), the subcaption caption or caption2, and up to 8 rows: the kind 0 the
    first characters of the kinds 6 / 7 / 5, the kinds 1 .. 6 the six offices of the column kind, 7 the six of
-   amt_GetColumn7Offices, 8 the five of the column 8 (another kind or no row: the window closes at once and returns
+   amt_GetTownOffices, 8 the five of the column 8 (another kind or no row: the window closes at once and returns
    0). Each row gets its corner icons (ai_AmountRowStatus), then ai_ShowAmountRows (kinds 0 / 7) or ai_ShowOfficeRows
    draws them from the viewpoint of the viewing character or the player. Holding the right button on a row's slider
    views the list as that character; a click on a row's frame chooses its character: without pick the window closes
@@ -928,19 +928,19 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
       } else if (kind > 0 && kind < 7) {
         n = amt_GetColumnOffices(kind, 6, seats);
         for (i = 0; i < n; i++) {
-          rows[i].rec = gm_FindChar(seats[i].owner);
+          rows[i].rec = gm_FindChar(seats[i].holder);
           rows[i].office = seats[i].kind;
         }
       } else if (kind == 7) {
-        n = amt_GetColumn7Offices(0, 6, seats7);
+        n = amt_GetTownOffices(0, 6, seats7);
         for (i = 0; i < n; i++) {
-          rows[i].rec = gm_FindChar(seats7[i].owner);
+          rows[i].rec = gm_FindChar(seats7[i].holder);
           rows[i].office = seats7[i].kind;
         }
       } else if (kind == 8) {
         n = amt_GetColumnOffices(kind, 5, seats8);
         for (i = 0; i < n; i++) {
-          rows[i].rec = gm_FindChar(seats8[i].owner);
+          rows[i].rec = gm_FindChar(seats8[i].holder);
           rows[i].office = seats8[i].kind;
         }
       } else {
@@ -2146,7 +2146,7 @@ struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
    tabbed window's button (the text 0x1687, its object in form 3) and nine picture buttons, each named by its
    kind's text txt_Ptrs[TXT_KAMMER_NAME_NOMINATIV + kind] in the order 0, 8, 6, 4, 5, 1, 2, 3, 7; the second (kind 8) takes no
    clicks when cfg->lockSecond is set, the last (kind 7) only while someone holds a column 7 office
-   (amt_HasColumn7Holder). A click on a picture opens the kind's list (ai_SpecialAmountListWindow), on the
+   (amt_HasTownOfficeHolder). A click on a picture opens the kind's list (ai_SpecialAmountListWindow), on the
    button the tabbed window (ai_SpecialAmountWindow, the last tab), the menu disabled meanwhile; a character
    chosen there closes the menu too unless pick decides or cfg->option14 has bit 4; a right release closes it.
    Returns the chosen character record (0: none); prompt is not read */
@@ -2203,7 +2203,7 @@ struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt,
   d2_SetPointerSprite(0, 0);
   d2_ClickId = -1;
   do {
-    if (amt_HasColumn7Holder() == 0) {
+    if (amt_HasTownOfficeHolder() == 0) {
       d2_Objs_ptr[btn[8]].interactive = 0;
       d2_Objs_ptr[btn[8]].style = 0;
     } else {
@@ -2239,7 +2239,7 @@ struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt,
 }
 /* 0x5c1500, the office list of one amount kind "special\amt2" (1394 B), the callback of the Rathaus office info
    menu (ai_OpenAmountKindMenu): the caption (the kind's name 0x12b2 + kind, or the text 0xa0 with the viewing
-   character) and the offices of the column kind (1 .. 6 and 8: amt_GetColumnOffices, 7: amt_GetColumn7Offices,
+   character) and the offices of the column kind (1 .. 6 and 8: amt_GetColumnOffices, 7: amt_GetTownOffices,
    up to 6) as rows with their holders (gm_FindChar), the corner icons written in line as in
    ai_SpecialAmountListWindow, drawn by ai_ShowOfficeRows (ai_ShowAmountRows for the kinds 0 / 7) with their
    frames and sliders enabled. Another kind, or no office, returns at once (the window stays open). Holding the
@@ -2287,13 +2287,13 @@ void ai_AmountListWindow(int kind) {
       if ((kind > 0 && kind < 7) || kind == 8) {
         n = amt_GetColumnOffices(kind, 6, seats);
         for (i = 0; i < n; i++) {
-          rows[i].rec = gm_FindChar(seats[i].owner);
+          rows[i].rec = gm_FindChar(seats[i].holder);
           rows[i].office = seats[i].kind;
         }
       } else if (kind == 7) {
-        n = amt_GetColumn7Offices(0, 6, seats7);
+        n = amt_GetTownOffices(0, 6, seats7);
         for (i = 0; i < n; i++) {
-          rows[i].rec = gm_FindChar(seats7[i].owner);
+          rows[i].rec = gm_FindChar(seats7[i].holder);
           rows[i].office = seats7[i].kind;
         }
       } else {
@@ -2560,8 +2560,8 @@ void ai_AgendaOfficeList(int kind) {
   for (i = 0; i < n; i++) {
     if (seats[i].state != 2)
       continue;
-    holder = gm_FindChar(seats[i].owner);
-    other = gm_FindChar(seats[i].x14);
+    holder = gm_FindChar(seats[i].holder);
+    other = gm_FindChar(seats[i].challenger);
     if (holder != 0 && other != 0) {
       listed |= 1;
       io_PrintText(TXT_TAGESORDNUNG_ABSETZEN + 1, other->id, holder->id,
@@ -6203,7 +6203,7 @@ int lc_EmbezzleSum(AICHAR *owner) {
   ORDWAGES wages = {0};
 
   gm_CharacterWages(owner->id, 0, &wages);
-  return (int)(wages.amount * ((float)(util_Random(0xb0) + 0x19) * 0.005f));
+  return (int)(wages.salary * ((float)(util_Random(0xb0) + 0x19) * 0.005f));
 }
 
 /* the port's (lc.h) */
@@ -6218,7 +6218,7 @@ int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
 
 /* 0x5ca860, the embezzlement order's ask "privillegien\unterschlagung" (kinds 3 / 4) for the character me: the office
    holder owner (me for kind 3, m->partner for kind 4; none or another kind: 0x60) embezzles (25 .. 200) * 0.005 of
-   its wage (gm_CharacterWages' ORDWAGES.amount). The AI (not kind 6) needs 4 AP (else 0x20): the sum is paid to
+   its wage (gm_CharacterWages' ORDWAGES.salary). The AI (not kind 6) needs 4 AP (else 0x20): the sum is paid to
    me (cm_SendMoveGoodsUnchecked from -1), me pays 4 and owner's flag 0x400000 (powerFlags) is set: 0. A player gets the
    window with the offer 0x1dc2 (me's id); button 0, me paying 4 (sv_CheckActionPoints), does the same, waits for the
    flag's send and shows the text 0x1dc3 with the sum: 0x90; button 1 or the right button close it */
@@ -7322,7 +7322,7 @@ void ai_Miracle(AICHAR *me, int which,
     c = &ai_Chars[(unsigned short)id];
     if (amt_FindOffice(c, &kind, &office) == 0)
       return;
-    amt_SendOfficeMessage(office.idx, 0, 0, 4, 0xff);
+    amt_SendOfficeMessage(office.office, 0, 0, 4, 0xff);
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_UMNACHTUNG, c->id,
                c->id, c->id);
     strcat(title, text);

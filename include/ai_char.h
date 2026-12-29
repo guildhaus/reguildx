@@ -164,7 +164,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                 the church donation reaches the characters of the owner's faith (lc.c) */
   unsigned char
       level; /* 0x00d, the level the level orders test (gv.h ord.c), 1 .. 2 (gv: kept in a
-                grave as GVGRAVE.v30) */
+                grave as GVGRAVE.titleLevel) */
   char pad00e[2];
   float
       f010; /* 0x010, start values set by the character creators (ahm_CreateAlchemist, gv_RaiseDead) */
@@ -186,7 +186,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                  read as one number (*(unsigned int *)first) are gm_BirthDate's seed for the birthday */
   char family[0x10]; /* 0x040, the family name (GVGRAVE.family) */
   unsigned short
-      w050; /* 0x050, must equal the grave entry's GVENTRY.w08 to be buried there (gv_BuryCharacter);
+      w050; /* 0x050, must equal the grave entry's GVENTRY.familyId to be buried there (gv_BuryCharacter);
                a running number (ai_NextCharNumber; the start couple get the
                player's, main_CreateStartCouple) */
   char pad052[2];

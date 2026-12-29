@@ -1580,14 +1580,14 @@ int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt) {
   (void)slot;
   if (*fmt != '-')
     return 0;
-  if (amt_GetFirstOffice(0x1e, &o) && o.owner != -1)
-    amt_SendOfficeMessage(o.idx, 0, 0, 4, 0xff);
-  if (amt_GetFirstOffice(0x1f, &o) && o.owner != -1)
-    amt_SendOfficeMessage(o.idx, 0, 0, 4, 0xff);
-  if (amt_GetFirstOffice(0x20, &o) && o.owner != -1)
-    amt_SendOfficeMessage(o.idx, 0, 0, 4, 0xff);
-  if (amt_GetFirstOffice(0x21, &o) && o.owner != -1)
-    amt_SendOfficeMessage(o.idx, 0, 0, 4, 0xff);
+  if (amt_GetFirstOffice(0x1e, &o) && o.holder != -1)
+    amt_SendOfficeMessage(o.office, 0, 0, 4, 0xff);
+  if (amt_GetFirstOffice(0x1f, &o) && o.holder != -1)
+    amt_SendOfficeMessage(o.office, 0, 0, 4, 0xff);
+  if (amt_GetFirstOffice(0x20, &o) && o.holder != -1)
+    amt_SendOfficeMessage(o.office, 0, 0, 4, 0xff);
+  if (amt_GetFirstOffice(0x21, &o) && o.holder != -1)
+    amt_SendOfficeMessage(o.office, 0, 0, 4, 0xff);
   atoi(fmt + 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_VERZOEGERUNG;

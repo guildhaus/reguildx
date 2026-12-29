@@ -6,13 +6,13 @@
 
 /* the wage record of gm_CharacterWages (0x4fa700): the two profession ids, the wage kind and the three amounts */
 typedef struct ORDWAGES {
-  unsigned char job;  /* 0x000, the profession id (character +0x166) */
-  unsigned char job2; /* 0x001, the second profession id (character +0x169) */
-  unsigned char kind; /* 0x002, the wage kind 0x23 .. 0x27 */
+  unsigned char office;       /* 0x000, AICHAR.officeKind (+0x166) */
+  unsigned char secondOffice; /* 0x001, AICHAR.secondOffice (+0x169) */
+  unsigned char sideOffice;   /* 0x002, the side office 0x23 .. 0x27 (AICHAR.flags1cc 0x200 .. 0x2000) */
   char pad003;
-  int amount;  /* 0x004, the wage of the first profession */
-  int amount2; /* 0x008, the wage of the second profession */
-  int amount3; /* 0x00c, the wage of the kind */
+  int salary;       /* 0x004, the salary of the office */
+  int secondSalary; /* 0x008, the salary of the second office */
+  int sideSalary;   /* 0x00c, the salary of the side office */
 } ORDWAGES;
 
 typedef struct
@@ -20,10 +20,10 @@ typedef struct
   int size; /* 0x00, the list (grave size) 0 .. 3 it belongs to */
   int id;   /* 0x04, -1 when free */
   unsigned short
-      w08; /* 0x08, 0xffff when free (0x7fff for a new dead person) */
+      familyId; /* 0x08, the holding family's AICHAR.w050, 0xffff when free (0x7fff for the town's dead) */
   unsigned short
-      until; /* 0x0a, ai_Time_rec.year + 5 at the burial (a guess: the year the grave runs out) */
-  unsigned char b0c; /* 0x0c, 0xff for a new dead person */
+      leaseEnd; /* 0x0a, the year the lease runs out: ai_Time_rec.year + 5 at the burial, later the lease's years */
+  unsigned char care; /* 0x0c, the grave's care 0 .. 255 (the care order), 0xff for a new dead person */
   char pad0d[3];
   struct GVGRAVE
       *grave; /* 0x10, its grave record (0x44 << size bytes) in GVYARD.graves */
@@ -95,7 +95,7 @@ typedef struct
       office; /* 0x1c, the office kind (AICHAR.officeKind) the decision belongs to (gv_FindTableRecord) */
   unsigned char
       officeNo; /* 0x1d, the decision's number within that office (1, 2, ..) */
-  signed char b1e; /* 0x1e, -1 or 0 .. 0x11 in the table */
+  signed char voice; /* 0x1e, the accuser's voice line of the law in the trial ("_PROZESS_GESETZ"), -1 none */
   char pad1f;
   int (*fn)(
       struct AICHAR *p, int id,
@@ -172,7 +172,7 @@ typedef struct
   int size; /* 0x0c, the grave size (GVYARD.lists index) */
   unsigned char entry; /* 0x10, the entry of that list, 0xff for none */
   short
-      years; /* 0x11, type 1: years added to ai_Time_rec.year for the entry's GVENTRY.until */
+      years; /* 0x11, type 1: years added to ai_Time_rec.year for the entry's GVENTRY.leaseEnd */
   int price; /* 0x13, type 1: the price (> 0: the owner's money changes) */
   int objId; /* 0x17, ai_NextObjectId, filled by the handler when the game is networked */
   int seed; /* 0x1b, a rand() the handler fills otherwise */

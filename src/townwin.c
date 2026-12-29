@@ -832,7 +832,7 @@ int ai_GuildGiftCallback(AIBLD *place, AIBLD *bld) {
   d2_CloseView(win);
   return 1;
 }
-/* 0x5a0f10, the guild master's gift power (guild hall level 2): when amt_CanUseMayorPower2 allows the player its second step,
+/* 0x5a0f10, the guild master's gift power (guild hall level 2): when amt_CanUseMayorShare allows the player its second step,
    the map pick (flags 1, mode -1, the building class filter 0x1007d4190, kind 6, option 0x727, the prompt
    TXT_ZM_AUFWIEGELN_UEBERSCHRIFT) with ai_GuildGiftCallback; TXT_ZM_ALREADY_USED when the power is used already, else
    sv_CheckActionPoints's message for the 5 the player lacks */
@@ -842,7 +842,7 @@ void ai_GuildGiftEntry(AIBLD *building) {
   int r;
 
   (void)building;
-  r = amt_CanUseMayorPower2(&ai_Chars[ai_PlayerId]);
+  r = amt_CanUseMayorShare(&ai_Chars[ai_PlayerId]);
   if (r != 1) {
     if (r == -1)
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_ZM_ALREADY_USED], 0);
@@ -1085,7 +1085,7 @@ void ai_GuildLevel3PowerCB(int column) {
     }
   }
 }
-/* 0x5a17b0, the guild master's third power (guild hall level 3): when amt_CanUseMayorPower3 allows it (else
+/* 0x5a17b0, the guild master's third power (guild hall level 3): when amt_CanUseMayorPower allows it (else
    TXT_ZM_ALREADY_USED, or sv_CheckActionPoints's message for the 8 the player lacks), by the player's second office:
    0x1e picks a character (ai_AmountMenu, mode 0xc00, kind 6, the prompt TXT_ZM_POLITIK_PARFUMEUR_UEBERSCHRIFT) for
    ai_GuildLevel3RequestCB; 0x1f / 0x21 pick a column (ai_AmountKindMenu) for ai_GuildLevel2RequestCB, 0x20 one for
@@ -1096,7 +1096,7 @@ void ai_GuildLevel3Entry(void) {
   unsigned char office;
   int r;
 
-  r = amt_CanUseMayorPower3(&ai_Chars[ai_PlayerId]);
+  r = amt_CanUseMayorPower(&ai_Chars[ai_PlayerId]);
   if (r != 1) {
     if (r == -1)
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_ZM_ALREADY_USED], 0);
@@ -1133,7 +1133,7 @@ void ai_GuildLevel2Listener(AIBLD *building, AIOBJ *room) {
   (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GuildLevel2Listener, 0x67fff) != 0) {
-    if (amt_CanUseMayorPower2(&ai_Chars[ai_PlayerId]) != 0)
+    if (amt_CanUseMayorShare(&ai_Chars[ai_PlayerId]) != 0)
       c = sv_RegisterNamePlate("contact_ZUNFTLEVEL2",
                                txt_Ptrs[TXT_ZM_AUFWIEGELN_INFOZEILE], 0x16);
     if (ai_ClickedObject != 0 && ai_ClickedObject == c)
@@ -1166,7 +1166,7 @@ void ai_GuildLevel3Listener(AIBLD *building, AIOBJ *room) {
     kasse = sv_RegisterNamePlate(
         "ob_ZUNFTKASSE", txt_Ptrs[TXT_MN_ZUNFTHAUS_GILDENKASSE_INFOZEILE],
         0x16);
-    r = amt_CanUseMayorPower3(&ai_Chars[ai_PlayerId]);
+    r = amt_CanUseMayorPower(&ai_Chars[ai_PlayerId]);
     if (r != 0 && id != 0)
       level3 = sv_RegisterNamePlate("contact_ZUNFTLEVEL3", txt_Ptrs[id], 0x16);
     if (ai_ClickedObject != 0) {
@@ -2137,7 +2137,7 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
   (void)bld;
   if (amt_GetFirstOffice(0x11, &office) == 0)
     return;
-  jailer = gm_FindChar(office.owner);
+  jailer = gm_FindChar(office.holder);
   if (jailer == 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_KERKER_BESTECHEN_KEIN_MEISTER], 0);
     sv_CameraFollow();

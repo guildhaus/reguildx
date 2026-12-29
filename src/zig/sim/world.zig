@@ -1522,15 +1522,15 @@ pub const Office = struct {
     raw: *c.AMTREC,
 
     pub fn index(o: Office) u8 {
-        return o.raw.idx;
+        return o.raw.office;
     }
 
     /// the holder's netId; null: none
     pub fn owner(o: Office) ?NetId {
-        return if (o.raw.owner == no_owner) null else @fromBackingInt(@as(u32, @bitCast(o.raw.owner)));
+        return if (o.raw.holder == no_owner) null else @fromBackingInt(@as(u32, @bitCast(o.raw.holder)));
     }
 
-    /// AMTREC.owner's none (amt_InitTable)
+    /// AMTREC.holder's none (amt_InitTable)
     const no_owner: c_int = -1;
 };
 
@@ -1730,13 +1730,13 @@ pub const World = struct {
     }
 
     fn gameGiveOffice(o: Office, p: Player) void {
-        _ = c.amt_GiveOffice(o.raw.idx, p.raw);
+        _ = c.amt_GiveOffice(o.raw.office, p.raw);
     }
 
     /// of what amt_GiveOffice does, the record's owner and state and the holder's office kind: for the tests, which
     /// have no C game
     fn giveOfficeFields(o: Office, p: Player) void {
-        o.raw.owner = @bitCast(p.raw.netId);
+        o.raw.holder = @bitCast(p.raw.netId);
         o.raw.state = c.AMT_OFFICE_HELD;
         p.raw.officeKind = o.raw.kind;
     }
@@ -2318,7 +2318,7 @@ pub const TestWorld = struct {
     events: [4]c.AIJOB = @splat(.{}),
     clock: c.AITIME = .{},
     test_setups: bool = false,
-    offices: [4]c.AMTREC = @splat(.{ .owner = Office.no_owner, .x14 = Office.no_owner }),
+    offices: [4]c.AMTREC = @splat(.{ .holder = Office.no_owner, .challenger = Office.no_owner }),
     settings: [2]c.G8SETTING = @splat(.{}),
     settings_head: [*c]c.G8SETTING = null,
     spare_setting: ?*c.G8SETTING = null,
@@ -2371,11 +2371,11 @@ pub const TestWorld = struct {
     /// Record i as an office of the kind without an owner, open for applications (amt_InitTable).
     pub fn addOffice(t: *TestWorld, i: usize, index: u8, kind: OfficeKind) Office {
         t.offices[i] = .{
-            .idx = index,
-            .owner = Office.no_owner,
+            .office = index,
+            .holder = Office.no_owner,
             .kind = kind.kind,
             .state = office_open,
-            .x14 = Office.no_owner,
+            .challenger = Office.no_owner,
         };
         return .{ .raw = &t.offices[i] };
     }
@@ -2384,7 +2384,7 @@ pub const TestWorld = struct {
     const office_open = 3;
 
     pub fn setOfficeOwner(_: *TestWorld, o: Office, p: Player) void {
-        o.raw.owner = @bitCast(p.raw.netId);
+        o.raw.holder = @bitCast(p.raw.netId);
         o.raw.state = c.AMT_OFFICE_HELD;
     }
 

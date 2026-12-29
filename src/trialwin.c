@@ -498,7 +498,7 @@ int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
   d2_CloseView(win);
   return ret;
 }
-/* 0x5ce1a0, the accusation by faith (ord_SpyTargetFlagOrder, the jobs 0x12 / 0x16): ai_AccusationWindow's twin
+/* 0x5ce1a0, the accusation by faith (ord_SummonInquisitorOrder, the jobs 0x12 / 0x16): ai_AccusationWindow's twin
    whose trial is held by the judge of me's faith (ai_OpenTrial byFaith 1). The AI (not kind 6 / 7) names the
    culprit in m->target: the trial opens unless me or he holds the office 0xd, he is unknown or me holds none of
    his crimes (0x60). A player gets the evidence book "privillegien\Beweise_Sichten" (one amount row per culprit,
@@ -607,19 +607,19 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
   col = amt_KindColumn(ch->officeKind);
   n = amt_GetColumnOffices(col, 6, offices);
   for (i = 0; i < n; i++) {
-    if (offices[i].owner == -1)
+    if (offices[i].holder == -1)
       continue;
-    if ((int)ch->netId == offices[i].owner) {
-      cm_SendRelations(me->netId, offices[i].owner, 100, 1);
+    if ((int)ch->netId == offices[i].holder) {
+      cm_SendRelations(me->netId, offices[i].holder, 100, 1);
       if (AICHAR_IS_HUMAN(ch->kind)) {
         txt_Format(text, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_1, me->id);
         show(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_05");
       }
     } else {
-      holder = gm_FindChar(offices[i].owner);
+      holder = gm_FindChar(offices[i].holder);
       if (holder == 0)
         continue;
-      cm_SendRelations(me->netId, offices[i].owner, -20, 1);
+      cm_SendRelations(me->netId, offices[i].holder, -20, 1);
       if (AICHAR_IS_HUMAN(holder->kind)) {
         txt_Format(news, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_2, me->id, ch->id,
                    me->id);
@@ -737,7 +737,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == click1) {
-        amt_SendOfficeMessage(out.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
+        amt_SendOfficeMessage(out.office, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
                               0xff);
         ret = 0x90;
         sv_PopRequest = 1;
@@ -755,7 +755,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
 int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
   int slot;
 
-  amt_SendOfficeMessage(office->idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
+  amt_SendOfficeMessage(office->office, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
   gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
   slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
@@ -805,7 +805,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (amt_GetFirstOffice(ch->officeKind, &office) == 0)
       return 0x40;
-    amt_SendOfficeMessage(office.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
+    amt_SendOfficeMessage(office.office, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
                           0xff);
     gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);

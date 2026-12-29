@@ -71,7 +71,7 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
     for (; i < n; i++) {
       if (rec[i].state == 2) {
         cnt++;
-        if (rec[i].owner == id)
+        if (rec[i].holder == id)
           return 0;
       }
     }
@@ -79,7 +79,7 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
       return 0;
   }
   for (i = 0; i < n; i++)
-    who[i] = gm_FindChar(rec[i].owner);
+    who[i] = gm_FindChar(rec[i].holder);
   for (i = n; i < 6; i++)
     who[i] = 0;
   r = util_Random(6);
@@ -621,7 +621,7 @@ int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   }
   n = amt_GetColumnOffices(4, 6, rec);
   for (i = 0; i < n; i++)
-    who[i] = gm_FindChar(rec[i].owner);
+    who[i] = gm_FindChar(rec[i].holder);
   for (i = n; i < 6; i++)
     who[i] = 0;
   r = util_Random(6);
@@ -670,7 +670,7 @@ int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   }
   n = amt_GetColumnOffices(5, 6, rec);
   for (i = 0; i < n; i++)
-    who[i] = gm_FindChar(rec[i].owner);
+    who[i] = gm_FindChar(rec[i].holder);
   for (i = n; i < 6; i++)
     who[i] = 0;
   r = util_Random(6);

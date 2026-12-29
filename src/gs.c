@@ -1284,7 +1284,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
       party.flags = 0xa2;
     cm_SendNewParty(&party);
     if (amt_FindOffice(c, &kind, &office) != 0)
-      amt_SendOfficeMessage(office.idx, 0, 0, 3, 0xff);
+      amt_SendOfficeMessage(office.office, 0, 0, 3, 0xff);
     break;
   }
 }

@@ -353,7 +353,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
 /* a graveyard's graves (AIBLD.yard, grave.c): changed by messages on every machine (the burials, raisings, care,
    leases), read by its master (ai.c ai_EvaluateProductionGraveyard) on every machine. The entries without their grave
    pointer, by the GVENTRY fields; the grave records whole (no pointers) */
-#define NS_YARD_ENTRY_FIELDS 5   /* size, id, w08, until, b0c */
+#define NS_YARD_ENTRY_FIELDS 5   /* size, id, familyId, leaseEnd, care */
 #define NS_YARD_MIX 16777619u     /* the FNV prime, which mixes one entry's hash into the next */
 
 static void ns_Yard(NSROW *r, const GVYARD *g) {
@@ -371,9 +371,9 @@ static void ns_Yard(NSROW *r, const GVYARD *g) {
   for (i = 0, e = g->entries; i < gv_EntryTotals[g->kind]; i++, e++) {
     fields[0] = e->size;
     fields[1] = e->id;
-    fields[2] = e->w08;
-    fields[3] = e->until;
-    fields[4] = e->b0c;
+    fields[2] = e->familyId;
+    fields[3] = e->leaseEnd;
+    fields[4] = e->care;
     h = h * NS_YARD_MIX + ns_Fnv32(fields, sizeof(fields));
   }
   ns_Hex(r, "yard.entries", h);
@@ -477,12 +477,12 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
 }
 
 static void ns_OfficeRow(NSROW *r, const AMTREC *o) {
-  ns_Uint(r, "idx", o->idx);
-  ns_Int(r, "owner", o->owner);
+  ns_Uint(r, "office", o->office);
+  ns_Int(r, "holder", o->holder);
   ns_Uint(r, "kind", o->kind);
-  ns_Int(r, "cnt", o->cnt);
+  ns_Int(r, "applicants", o->applicants);
   ns_Uint(r, "state", o->state);
-  ns_Int(r, "x14", o->x14);
+  ns_Int(r, "challenger", o->challenger);
 }
 
 static void ns_PlayerRow(NSROW *r, const AIFIN *p) {

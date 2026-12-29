@@ -3766,11 +3766,11 @@ void main_RoundReport(void) {
                                          : TXT_AEMTER_MAENNLICH;
       if (ai_Chars[ai_PlayerId].officeKind != 0)
         io_PrintText(TXT_ARM_EINKOMMEN, ai_Chars[ai_PlayerId].officeKind + t,
-                     wages.amount);
+                     wages.salary);
       if (ai_Chars[ai_PlayerId].secondOffice != 0)
         io_PrintText(TXT_ARM_EINKOMMEN, ai_Chars[ai_PlayerId].secondOffice + t,
-                     wages.amount2);
-      t = wages.amount + wages.amount2;
+                     wages.secondSalary);
+      t = wages.salary + wages.secondSalary;
       net += t;
       income += t;
     }

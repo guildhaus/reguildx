@@ -109,7 +109,7 @@ G6RING *ai_NextNearRingEntry(void) {
   do {                                                                         \
     n = amt_GetColumnOfficesOwned((col), 6, list);                             \
     for (j = 0; j < n; j++) {                                                  \
-      guard if ((cond) && (o = (AICHAR *)gm_FindChar(list[j].owner)) != 0 &&   \
+      guard if ((cond) && (o = (AICHAR *)gm_FindChar(list[j].holder)) != 0 &&   \
                 o != p) {                                                      \
         ai_NearRing[cnt].flags = (f);                                          \
         ai_NearRing[cnt].dist = gm_Liking(o->id, p->id, 1);                    \

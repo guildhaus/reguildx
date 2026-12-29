@@ -2223,10 +2223,10 @@ static AICHAR *tp_OfficeOfColumn(int k) {
     return 0;
   n = amt_GetColumnOfficesOwned(kind.col, AMT_OFFICES, recs);
   for (i = 0; i < n; i++) {
-    if (recs[i].owner == (int)ai_Chars[ai_PlayerId].netId || recs[i].state != AMT_OFFICE_HELD)
+    if (recs[i].holder == (int)ai_Chars[ai_PlayerId].netId || recs[i].state != AMT_OFFICE_HELD)
       continue;
     if (k-- == 0)
-      return gm_FindChar(recs[i].owner);
+      return gm_FindChar(recs[i].holder);
   }
   return 0;
 }
@@ -2300,20 +2300,22 @@ static void tp_Order(const TPSTEP *st, const char *line) {
                    me->officeKind);
       return;
     }
-    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.idx, office.kind);
+    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.office,
+                 office.kind);
     TP_DIALOG(line, lc_DeposeOffice(me, me, ch));
     return;
   case TP_DISMISS:
     if (!tp_Offered(line, LC_ORDER_DISMISSAL) || !tp_Affords(line, LC_DISMISSAL_COST, 0))
       return;
     /* by the record, not the holder: the table's kinds are fixed, its holders differ from run to run */
-    ch = st->args[0] >= 0 && st->args[0] < AMT_OFFICES ? gm_FindChar(amt_Table_tbl[st->args[0]].owner) : 0;
+    ch = st->args[0] >= 0 && st->args[0] < AMT_OFFICES ? gm_FindChar(amt_Table_tbl[st->args[0]].holder) : 0;
     if (ch == 0 || ch == me || amt_Table_tbl[st->args[0]].state != AMT_OFFICE_HELD) {
       netsum_Trace("testplayer: skipped \"%s\": the office %d is held by no other", line, st->args[0]);
       return;
     }
     office = amt_Table_tbl[st->args[0]];
-    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.idx, office.kind);
+    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.office,
+                 office.kind);
     TP_DIALOG(line, lc_DismissOfficeHolder(me, &office));
     return;
   }

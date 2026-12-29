@@ -6979,11 +6979,11 @@ void he_RunSixGroupEvent(AIJOB *ev) {
   n = amt_GetColumnOffices(col, 6, offices);
   for (k = 0; k < n; k++) {
     o = &offices[k];
-    p = gm_FindChar(o->owner);
+    p = gm_FindChar(o->holder);
     if (p != 0 && amt_GetKind(o->kind, &kind) != 0) {
       if (ev->grpMode == 1 && (kind.level == 9 || kind.level == 6) &&
           util_Random(3) != 0)
-        amt_SendOfficeMessage(o->idx, 0, 0, 4, 0xff);
+        amt_SendOfficeMessage(o->office, 0, 0, 4, 0xff);
       if (p->kind != AICHAR_CITIZEN) {
         hit = 0;
         for (i = 0; i < 768; i++) {

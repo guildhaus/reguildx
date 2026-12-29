@@ -207,7 +207,7 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
     }
 }
 
-/// AICHAR.relatives' and AMTREC.owner's none
+/// AICHAR.relatives' and AMTREC.holder's none
 const none: i32 = -1;
 
 fn netIdOrNone(id: ?world.NetId) i32 {

@@ -219,14 +219,15 @@ int gv_EntryIndex(GVYARD *g, GVENTRY *e) {
     return e - g->lists[3];
   return -1;
 }
-/* 0x4ef710, 1 when the entry b is held by the character a (GVENTRY.w08 == AICHAR.w050) and the holder is not 0x7fff */
+/* 0x4ef710, 1 when the entry b is held by the character a (GVENTRY.familyId == AICHAR.w050) and the holder is not
+   0x7fff */
 
 int gv_EntryHeldBy(void *a, GVENTRY *e) {
   AICHAR *ch = a;
   unsigned short v;
 
   v = ch->w050;
-  if (e->w08 == v && v != 0x7fff)
+  if (e->familyId == v && v != 0x7fff)
     return 1;
   return 0;
 }
@@ -364,16 +365,16 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
       e->grave->id = ai_NextObjectId;
       ai_NextObjectId++;
       e->id = e->grave->id;
-      e->w08 = 0x7fff;
-      e->until = (unsigned short)(ai_Time_rec.year + 5);
-      e->b0c = 0xff;
+      e->familyId = 0x7fff;
+      e->leaseEnd = (unsigned short)(ai_Time_rec.year + 5);
+      e->care = 0xff;
       for (k = 0; k < 5; k++)
         e->grave->traits[k] =
             (unsigned char)(int)((float)simrng_Random(8) * 21.0f + 42.0f);
-      e->grave->v2c = simrng_Random(9) + 1;
-      e->grave->v30 = simrng_Random(2) + 1;
+      e->grave->office = simrng_Random(9) + 1;
+      e->grave->titleLevel = simrng_Random(2) + 1;
       e->grave->nameId = simrng_Random(0x5e) + 1;
-      e->grave->year = ai_Time_rec.year - simrng_Random(4) - 1;
+      e->grave->burialYear = ai_Time_rec.year - simrng_Random(4) - 1;
       e->grave->sex = simrng_Random(2);
       strncpy(e->grave->family,
               txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + simrng_Random(0x95)], 0xf);
@@ -462,13 +463,13 @@ GVYARD *gv_AllocGraveyard(AIBLD *bld) {
         e->size = 0;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       for (i = 0; i < 4; i++, gr += 2, e++) {
         e->size = 1;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       bld->yard = g;
       return g;
@@ -480,19 +481,19 @@ GVYARD *gv_AllocGraveyard(AIBLD *bld) {
         e->size = 0;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       for (i = 0; i < 6; i++, gr += 2, e++) {
         e->size = 1;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       for (i = 0; i < 2; i++, gr += 4, e++) {
         e->size = 2;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       bld->yard = g;
       return g;
@@ -504,25 +505,25 @@ GVYARD *gv_AllocGraveyard(AIBLD *bld) {
         e->size = 0;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       for (i = 0; i < 8; i++, gr += 2, e++) {
         e->size = 1;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       for (i = 0; i < 4; i++, gr += 4, e++) {
         e->size = 2;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       for (i = 0; i < 2; i++, gr += 8, e++) {
         e->size = 3;
         e->grave = gr;
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
       bld->yard = g;
       return g;
@@ -571,27 +572,27 @@ GVYARD *gv_GrowGraveyard(AIBLD *bld) {
       for (i = 0; i < n[0]; i++) {
         nw->lists[0][i].size = old->lists[0][i].size;
         nw->lists[0][i].id = old->lists[0][i].id;
-        nw->lists[0][i].w08 = old->lists[0][i].w08;
-        nw->lists[0][i].until = old->lists[0][i].until;
-        nw->lists[0][i].b0c = old->lists[0][i].b0c;
+        nw->lists[0][i].familyId = old->lists[0][i].familyId;
+        nw->lists[0][i].leaseEnd = old->lists[0][i].leaseEnd;
+        nw->lists[0][i].care = old->lists[0][i].care;
       }
     }
     if (old->lists[1] != 0) {
       for (i = 0; i < n[1]; i++) {
         nw->lists[1][i].size = old->lists[1][i].size;
         nw->lists[1][i].id = old->lists[1][i].id;
-        nw->lists[1][i].w08 = old->lists[1][i].w08;
-        nw->lists[1][i].until = old->lists[1][i].until;
-        nw->lists[1][i].b0c = old->lists[1][i].b0c;
+        nw->lists[1][i].familyId = old->lists[1][i].familyId;
+        nw->lists[1][i].leaseEnd = old->lists[1][i].leaseEnd;
+        nw->lists[1][i].care = old->lists[1][i].care;
       }
     }
     if (old->lists[2] != 0) {
       for (i = 0; i < n[2]; i++) {
         nw->lists[2][i].size = old->lists[2][i].size;
         nw->lists[2][i].id = old->lists[2][i].id;
-        nw->lists[2][i].w08 = old->lists[2][i].w08;
-        nw->lists[2][i].until = old->lists[2][i].until;
-        nw->lists[2][i].b0c = old->lists[2][i].b0c;
+        nw->lists[2][i].familyId = old->lists[2][i].familyId;
+        nw->lists[2][i].leaseEnd = old->lists[2][i].leaseEnd;
+        nw->lists[2][i].care = old->lists[2][i].care;
       }
     }
     nw->open[0] = old->open[0];
@@ -651,10 +652,10 @@ int gv_Bury(AICHAR *ch, AIBLD *bld, int v, int b) {
   return gv_BuryCharacter((int *)&m);
 }
 /* 0x4f0240, graveyard order (p: +4 the character, +8 the graveyard building, +0xc the grave size, +0x10 the entry): buries
-   the dead character in the graves of that entry, in the first free grave or else the one buried longest ago (GVGRAVE.year):
+   the dead character in the graves of that entry, in the first free grave or else the one buried longest ago (GVGRAVE.burialYear):
    its id, names, skills, offices, sex and portrait and the burial year (ai_Time_rec); returns 0, or a negative reason: -1 no
    building or one without owner or the town's (ai_TownChar), -2 no graveyard, -3 no graveyard record, -4 the size is not open,
-   -6 no character, -7 no such entry or its w08 is not the character's AICHAR.w050 */
+   -6 no character, -7 no such entry or its familyId is not the character's AICHAR.w050 */
 
 int gv_BuryCharacter(int *p) {
   AIBLD *bld;
@@ -682,7 +683,7 @@ int gv_BuryCharacter(int *p) {
     return -6;
   list = p[3];
   e = gv_ListEntry(g, list, (unsigned char)p[4]);
-  if (e == 0 || e->w08 != c->w050)
+  if (e == 0 || e->familyId != c->w050)
     return -7;
   lst = e->grave;
   best = lst;
@@ -693,7 +694,7 @@ int gv_BuryCharacter(int *p) {
       best = &lst[i];
       break;
     }
-    if (best->year > lst[i].year)
+    if (best->burialYear > lst[i].burialYear)
       best = &lst[i];
   }
   best->id = c->netId;
@@ -710,11 +711,11 @@ int gv_BuryCharacter(int *p) {
     *d++ = ch;
   } while (ch != 0);
   memcpy(best->traits, c->skills, sizeof(best->traits));
-  best->v2c = c->prevOffice;
-  best->v30 = c->level;
+  best->office = c->prevOffice;
+  best->titleLevel = c->level;
   best->nameId = c->jobId;
   best->sex = c->sex;
-  best->year = ai_Time_rec.year;
+  best->burialYear = ai_Time_rec.year;
   best->icon = c->picture;
   return 0;
 }
@@ -769,9 +770,9 @@ int gv_ReserveGrave(GVORDER *m) {
     if (e == 0)
       return -7;
     e->id = c->netId;
-    e->w08 = c->w050;
-    e->until = m->years + (unsigned short)ai_Time_rec.year;
-    e->b0c = 0xff;
+    e->familyId = c->w050;
+    e->leaseEnd = m->years + (unsigned short)ai_Time_rec.year;
+    e->care = 0xff;
     for (i = 0; i < gv_EntryCounts[m->size]; i++)
       e->grave[i].id = -1;
     if (m->price > 0) {
@@ -812,10 +813,10 @@ int gv_OrderExtendGrave(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
     return -1;
   return cm_SendGraveOrder(&m);
 }
-/* 0x4f0770, graveyard order type 2 (GVORDER m): extends the lease of the entry m->entry of the size m->size of the graveyard
-   building m->bld by m->years (GVENTRY.until); with a price the character m->chr pays it (gm_AddNegative) and the owner
-   gets the size's share of it (gv_SaleShares, gm_AddObjekt). Returns 0, or a negative reason as gv_BuryCharacter (-7 no
-   such entry) */
+/* 0x4f0770, graveyard order type 2 (GVORDER m): extends the lease of the entry m->entry of the size m->size of the
+   graveyard building m->bld by m->years (GVENTRY.leaseEnd); with a price the character m->chr pays it (gm_AddNegative)
+   and the owner gets the size's share of it (gv_SaleShares, gm_AddObjekt). Returns 0, or a negative reason as
+   gv_BuryCharacter (-7 no such entry) */
 
 int gv_ExtendGrave(GVORDER *m) {
   AIBLD *bld;
@@ -840,7 +841,7 @@ int gv_ExtendGrave(GVORDER *m) {
   e = gv_ListEntry(g, m->size, m->entry);
   if (e == 0)
     return -7;
-  e->until += m->years;
+  e->leaseEnd += m->years;
   if (m->price > 0) {
     gm_AddNegative(c->netId, ai_Towns[ai_TownSlot].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,
@@ -874,7 +875,7 @@ int gv_OrderSetGraveHolder(AICHAR *c, AIBLD *o, int size, int entry) {
   return cm_SendGraveOrder(&m);
 }
 /* 0x4f0970, graveyard order type 3 (GVORDER m, sent by gv_OrderSetGraveHolder): makes the character m->chr the holder of
-   the entry m->entry of the size m->size of the graveyard building m->bld (GVENTRY.id its netId, GVENTRY.w08 its
+   the entry m->entry of the size m->size of the graveyard building m->bld (GVENTRY.id its netId, GVENTRY.familyId its
    AICHAR.w050), or frees the entry when m->chr is -1 (-1 / 0xffff). Returns 0, or a negative reason as gv_BuryCharacter
    (-6 no such character, -7 no such entry) */
 
@@ -909,7 +910,7 @@ int gv_SetGraveHolder(GVORDER *m) {
   e = gv_ListEntry(g, m->size, m->entry);
   if (e == 0)
     return -7;
-  e->w08 = key;
+  e->familyId = key;
   e->id = id;
   return 0;
 }
@@ -999,7 +1000,7 @@ int gv_OrderAdjustEntry(AIBLD *bld, int v, int b, int x) {
   return cm_SendGraveOrder(&m);
 }
 /* 0x4f0c80, graveyard order type 5 (GVORDER m, sent by gv_OrderAdjustEntry): adds m->price (here a signed delta) to the
-   byte GVENTRY.b0c of the entry m->entry of the size m->size of the graveyard building m->bld, clamped to 0 .. 0xff.
+   byte GVENTRY.care of the entry m->entry of the size m->size of the graveyard building m->bld, clamped to 0 .. 0xff.
    Returns 0, or a negative reason as gv_BuryCharacter (-7 no such entry) */
 
 int gv_AdjustEntry(GVORDER *m) {
@@ -1022,9 +1023,9 @@ int gv_AdjustEntry(GVORDER *m) {
   e = gv_ListEntry(bld->yard, size, m->entry);
   if (e == 0)
     return -7;
-  v = e->b0c + m->price;
+  v = e->care + m->price;
   v = v <= 0 ? 0 : v;
-  e->b0c = (unsigned char)(v >= 0xff ? 0xff : v);
+  e->care = (unsigned char)(v >= 0xff ? 0xff : v);
   return 0;
 }
 /* 0x4f0d70, the message 0x4c60b0 type 6 (graveyard id -1, object id +1 of o, value x at +0x13); -1 when o is 0 */
@@ -1080,7 +1081,7 @@ int gv_OrderMoveGrave(AICHAR *c, int to, AIBLD *o, int from, int entry,
   return cm_SendGraveMove(&m);
 }
 /* 0x4f0ed0, runs a grave move (GVMOVE m, message 0x61, sent by gv_OrderMoveGrave): the entry m->entry of the size m->from
-   of the graveyard building m->bld, held by the character m->chr (GVENTRY.w08 == AICHAR.w050), moves to the first free
+   of the graveyard building m->bld, held by the character m->chr (GVENTRY.familyId == AICHAR.w050), moves to the first free
    entry of the size m->to (gv_FindEntry, gv_EntryIsFree): its dead (GVGRAVE records in use) are packed into the free
    records of the new entry and cleared at the old one; the holder goes over, the new lease runs to ai_Time_rec.year + 10.
    With a price the character pays it and the owner gets the target size's share (gv_SaleShares). Returns 0, or a
@@ -1113,7 +1114,7 @@ int gv_MoveGrave(GVMOVE *m) {
   if (gv_SizeOpen(bld->yard, from) == 0)
     return -4;
   src = gv_ListEntry(bld->yard, from, m->entry);
-  if (src == 0 || src->w08 != c->w050)
+  if (src == 0 || src->familyId != c->w050)
     return -7;
   s = src->grave;
   n = gv_EntryCounts[from];
@@ -1139,11 +1140,11 @@ int gv_MoveGrave(GVMOVE *m) {
   }
   dst->id = src->id;
   src->id = -1;
-  dst->w08 = src->w08;
-  src->w08 = 0xffff;
-  dst->until = (unsigned short)(ai_Time_rec.year + 10);
-  dst->b0c = 0xff;
-  src->until = 0xff;
+  dst->familyId = src->familyId;
+  src->familyId = 0xffff;
+  dst->leaseEnd = (unsigned short)(ai_Time_rec.year + 10);
+  dst->care = 0xff;
+  src->leaseEnd = 0xff;
   if (m->price > 0) {
     gm_AddNegative(c->netId, ai_Towns[ai_TownSlot].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,
@@ -1295,7 +1296,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
           } while (n < gv_EntryCounts[m->size]);
         }
         e->id = -1;
-        e->w08 = 0xffff;
+        e->familyId = 0xffff;
       }
     cleared:
       memset(q, 0, sizeof(GVGRAVE));
@@ -1408,9 +1409,9 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
         return 0;
       if (vfs_fwrite(z->traits, sizeof(z->traits), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->v2c, sizeof(z->v2c), 1, f) == 0)
+      if (vfs_fwrite(&z->office, sizeof(z->office), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->v30, sizeof(z->v30), 1, f) == 0)
+      if (vfs_fwrite(&z->titleLevel, sizeof(z->titleLevel), 1, f) == 0)
         return 0;
       if (vfs_fwrite(&z->nameId, sizeof(z->nameId), 1, f) == 0)
         return 0;
@@ -1418,7 +1419,7 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
         return 0;
       if (vfs_fwrite(&z->icon, sizeof(z->icon), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->year, sizeof(z->year), 1, f) == 0)
+      if (vfs_fwrite(&z->burialYear, sizeof(z->burialYear), 1, f) == 0)
         return 0;
       i++;
       z++;
@@ -1432,11 +1433,11 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
         return 0;
       if (vfs_fwrite(&e->id, sizeof(e->id), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&e->w08, sizeof(e->w08), 1, f) == 0)
+      if (vfs_fwrite(&e->familyId, sizeof(e->familyId), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&e->until, sizeof(e->until), 1, f) == 0)
+      if (vfs_fwrite(&e->leaseEnd, sizeof(e->leaseEnd), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&e->b0c, 1, 1, f) == 0)
+      if (vfs_fwrite(&e->care, 1, 1, f) == 0)
         return 0;
       idx = e->grave - g->graves;
       if (vfs_fwrite(&idx, sizeof(idx), 1, f) == 0)
@@ -1482,9 +1483,9 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
         return 0;
       if (ls_Read(z->traits, sizeof(z->traits), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->v2c, sizeof(z->v2c), 1, f) == 0)
+      if (ls_Read(&z->office, sizeof(z->office), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->v30, sizeof(z->v30), 1, f) == 0)
+      if (ls_Read(&z->titleLevel, sizeof(z->titleLevel), 1, f) == 0)
         return 0;
       if (ls_Read(&z->nameId, sizeof(z->nameId), 1, f) == 0)
         return 0;
@@ -1492,7 +1493,7 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
         return 0;
       if (ls_Read(&z->icon, sizeof(z->icon), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->year, sizeof(z->year), 1, f) == 0)
+      if (ls_Read(&z->burialYear, sizeof(z->burialYear), 1, f) == 0)
         return 0;
       i++;
       z++;
@@ -1506,11 +1507,11 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
         return 0;
       if (ls_Read(&e->id, sizeof(e->id), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->w08, sizeof(e->w08), 1, f) == 0)
+      if (ls_Read(&e->familyId, sizeof(e->familyId), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->until, sizeof(e->until), 1, f) == 0)
+      if (ls_Read(&e->leaseEnd, sizeof(e->leaseEnd), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->b0c, 1, 1, f) == 0)
+      if (ls_Read(&e->care, 1, 1, f) == 0)
         return 0;
       if (ls_Read(&idx, sizeof(idx), 1, f) == 0)
         return 0;
@@ -1552,7 +1553,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
    b0c / 255 * gv_GraveWear[size] * (random + 1) / 2 (gv_OrderAdjustEntry, on every other turn by the entry's parity);
    a held entry wears the same way. With an owner that is not the player: a holder other than the owner whose grave
    is in bad care (below 0.66) loses relation to the owner (cm_SendRelations -5 .. -20, by the year and the holder's
-   netId); when the lease runs out (GVENTRY.until == the year) it is renewed for 10 years (gv_OrderExtendGrave): free
+   netId); when the lease runs out (GVENTRY.leaseEnd == the year) it is renewed for 10 years (gv_OrderExtendGrave): free
    for the owner, offered to a player (message 0x92, AIMSG.lease), paid by a character with enough money (0.44 of
    gm_CharCurrency above gv_LeasePrice), else the entry is freed. At the end the graveyard gets 1 .. 2 new dead while
    fewer than 4 graves are in use (gv_OrderNewDead), and a player owner is told the paid leases (ai_TellGravesPaid)
@@ -1585,7 +1586,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
         g = &e->grave[k];
         if (g->id != -1) {
           f = (util_RandomF() + 1.0f) * 0.5f;
-          t = (int)(f * (gv_GraveWear[e->size] * ((float)e->b0c / 255.0f)));
+          t = (int)(f * (gv_GraveWear[e->size] * ((float)e->care / 255.0f)));
           if (t <= 0 || ((gv_EntryIndex(bld->yard, e) ^ ai_Time_rec.year) & 1) != 0)
             goto next;
           gv_OrderAdjustEntry(bld, e->size, gv_EntryIndex(bld->yard, e), -t);
@@ -1598,7 +1599,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
 
       f = (util_RandomF() + 1.0f) * 0.5f;
       size = e->size;
-      t = (int)(f * (gv_GraveWear[size] * ((float)e->b0c / 255.0f)));
+      t = (int)(f * (gv_GraveWear[size] * ((float)e->care / 255.0f)));
       if (t > 0 &&
           ((gv_EntryIndex((yard = bld->yard), e) ^ ai_Time_rec.year) & 1) == 0) {
         gv_OrderAdjustEntry(bld, size, gv_EntryIndex(yard, e), -t);
@@ -1606,13 +1607,13 @@ void gv_GraveyardTurn(AIBLD *bld) {
       if (pl == 0)
         goto next;
       if (c != pl && ai_Time_rec.year % 4 == (c->netId & 3) &&
-          (float)e->b0c / 255.0f < 0.66f) {
+          (float)e->care / 255.0f < 0.66f) {
         cm_SendRelations(pl->netId, c->netId, -5 - util_Random(0x10), 1);
         nrel++;
       }
-      if (e->until != ai_Time_rec.year)
+      if (e->leaseEnd != ai_Time_rec.year)
         goto next;
-      price = gv_LeasePrice(c, e->b0c, e->size, 0, &share);
+      price = gv_LeasePrice(c, e->care, e->size, 0, &share);
       if (c == pl) {
         gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, 0);
       } else if (AICHAR_IS_HUMAN(c->kind)) {
@@ -1660,7 +1661,7 @@ GVENTRY *gv_FindWornEntry(AIBLD *bld, unsigned char m) {
       gm_Query(bld->objList, 2, 4, 0x1f8, 6) != 0) {
     for (e = gv_FindEntry(0, bld, 0, gv_EntryIsUsed, 0xff); e != 0;
          e = gv_FindEntry(0, bld, e, gv_EntryIsUsed, 0xff)) {
-      if (e->b0c < m && (best == 0 || e->b0c < best->b0c))
+      if (e->care < m && (best == 0 || e->care < best->care))
         best = e;
     }
     return best;
@@ -1669,7 +1670,7 @@ GVENTRY *gv_FindWornEntry(AIBLD *bld, unsigned char m) {
 }
 /* 0x4f2330, the price of a grave lease for the character c (its id) in a grave of the size kind: its worth in the player's
    money (gm_GetWorth, gm_ConvertMoney) clamped to 10000 .. 1000000, log10 of it squared * 100, times 0.25 / 0.5 / 0.75 for the
-   sizes 0 .. 2; unless flag, also times (0.3 + 0.7 * care / 255) * 0.75 with care the entry's GVENTRY.b0c. Returns the price
+   sizes 0 .. 2; unless flag, also times (0.3 + 0.7 * care / 255) * 0.75 with care the entry's GVENTRY.care. Returns the price
    in the player's terms (gm_PlayerFactor) and stores the owner's share of it (gv_SaleShares[kind]) in *out */
 
 int gv_LeasePrice(AICHAR *c, unsigned char care, int kind, int flag, int *out) {

@@ -1311,7 +1311,7 @@ int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned ch
   m.named.job = job;
   m.named.ref54 = coat;
   m.named.a8 = sex;
-  m.named.b00c = faith;
+  m.named.faith = faith;
   strncpy(m.named.first, first, sizeof(m.named.first));
   strncpy(m.named.family, family, sizeof(m.named.family));
   return cm_QueueSend(&m);
@@ -2794,7 +2794,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
     t->camAngle = -1.0f; /* the server has no camera */
   }
   ai_Chars[k].ref54 = m->named.ref54;
-  ai_Chars[k].faith = m->named.b00c;
+  ai_Chars[k].faith = m->named.faith;
   /* the port's: the human of the sender's player index, every machine's table alike (aishared.h) */
   ai_SetHomeChar(m->sender, (int)ai_Chars[k].netId);
   if (s != 0) {

@@ -29,12 +29,12 @@ typedef struct
   unsigned char
       traits[5]; /* 0x24, five values 42 .. 189 (random 0 .. 7 * 21 + 42) */
   char pad29[3];
-  int v2c;    /* 0x2c, 1 .. 9 */
-  int v30;    /* 0x30, 1 .. 2 */
+  int office;     /* 0x2c, the dead one's office kind (AICHAR.prevOffice; 1 .. 9 for the town's dead) */
+  int titleLevel; /* 0x30, the dead one's title level (AICHAR.level; 1 .. 2 for the town's dead) */
   int nameId; /* 0x34, 1 .. 0x5e, the id of its gm_NameRecord */
   int sex; /* 0x38, 0 male, 1 female (picks the first-name list and the gm_NameRecord table) */
   int icon; /* 0x3c, 0x639 + one of the name record's four words +0x34 (0xff: none) */
-  int year; /* 0x40, a year 1 .. 4 before the burial (ai_Time_rec.year), a guess: the year of death */
+  int burialYear; /* 0x40, the year of the burial (gv_BuryCharacter; 1 .. 4 years back for the town's dead) */
 } GVGRAVE;
 typedef struct
     GVYARD { /* 0x24 bytes, the graveyard record of a kind 0x1d building (AIBLD.yard; gv_AllocGraveyard) */
@@ -75,7 +75,7 @@ typedef struct
       [3]; /* 0x2c, the mood triples (AICHAR.mood; gv_AllocAvatar sets the second of each to the first * 0.001) */
   unsigned char jobId; /* 0xd4, AICHAR.jobId */
   unsigned char sex;   /* 0xd5, AICHAR.sex */
-  unsigned char b00c;  /* 0xd6, AICHAR.faith */
+  unsigned char faith; /* 0xd6, AICHAR.faith */
   char ownName[0x1b];  /* 0xd7, AICHAR.ownName, the head name */
   unsigned char
       used; /* 0xf2, 1 while the record is in use (gv_AllocAvatar), 0 free */
@@ -357,7 +357,7 @@ void gv_SentenceText(struct AICHAR *c, int a, char *out); /* 0x4f48f0 */
 int ord_ApplyForOffice(struct AICHAR *c, ORDMSG *m); /* 0x4f4e20 */
 struct AIJOB *he_NextEvent(void);                         /* 0x53e300 */
 
-int ord_LevelOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */
+int ord_ResidenceHouseOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */
 int ord_ChangeProfessionOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f4ff0 */
 void ord_PrivilegeDialog(char *text, int mode,
                         int arg); /* 0x4f8200, the privilege dialog */
@@ -383,30 +383,30 @@ int ord_BlackmailContactOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f5350 */
 int ord_DismissOfficeOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f5c30 */
 int ord_LawOrder(struct AICHAR *c, ORDMSG *m);               /* 0x4f5d50 */
 int ord_LawOrder2(struct AICHAR *c, ORDMSG *m);              /* 0x4f5f00 */
-int ord_Level3Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f5200 */
-int ord_Level4Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f53c0 */
-int ord_Level4Order2(struct AICHAR *c, ORDMSG *m);           /* 0x4f54a0 */
-int ord_Level4To5Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f5580 */
-int ord_Level5UpOrder(struct AICHAR *c, ORDMSG *m);          /* 0x4f5660 */
-int ord_Level5UpOrder2(struct AICHAR *c, ORDMSG *m);         /* 0x4f5730 */
-int ord_Level6UpOrder(struct AICHAR *c, ORDMSG *m);          /* 0x4f58e0 */
-int ord_Level6UpOrder2(struct AICHAR *c, ORDMSG *m);         /* 0x4f59b0 */
+int ord_ResidenceTownHouseOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f5200 */
+int ord_ResidenceVillaOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f53c0 */
+int ord_Bodyguard1Order(struct AICHAR *c, ORDMSG *m);           /* 0x4f54a0 */
+int ord_Credit50Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f5580 */
+int ord_ResidencePalazzoOrder(struct AICHAR *c, ORDMSG *m);          /* 0x4f5660 */
+int ord_Bodyguard2Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f5730 */
+int ord_Credit100Order(struct AICHAR *c, ORDMSG *m);          /* 0x4f58e0 */
+int ord_ShorterCourtshipOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f59b0 */
 
-int ord_Job11Order(struct AICHAR *c, ORDMSG *m);     /* 0x4f60b0 */
-int ord_JobMultiOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f6180 */
-int ord_Job28Order(struct AICHAR *c, ORDMSG *m);     /* 0x4f6270 */
-int ord_Job29Order(struct AICHAR *c, ORDMSG *m);     /* 0x4f6340 */
-int ord_Job34Order(struct AICHAR *c, ORDMSG *m);     /* 0x4f6410 */
-int ord_JobRangeOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f64e0 */
-int ord_JobMultiOrder2(struct AICHAR *c, ORDMSG *m); /* 0x4f65c0 */
+int ord_LeaseShareOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f60b0 */
+int ord_ImmunityOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f6180 */
+int ord_CheapStealthTrainingOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f6270 */
+int ord_CheapFightTrainingOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f6340 */
+int ord_CheapRhetoricTrainingOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f6410 */
+int ord_CheapCraftTrainingOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f64e0 */
+int ord_CheapFoulDeedsOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f65c0 */
 
 int ord_BewitchOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f66b0 */
 
-int ord_Job17Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f68d0 */
-int ord_Job17Order2(struct AICHAR *c, ORDMSG *m);           /* 0x4f69a0 */
-int ord_JobMultiOrder4(struct AICHAR *c, ORDMSG *m);        /* 0x4f6a70 */
-int ord_Job10Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f6c60 */
-int ord_Job15Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f6d30 */
+int ord_FakeTortureOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f68d0 */
+int ord_EarlyReleaseOrder(struct AICHAR *c, ORDMSG *m);           /* 0x4f69a0 */
+int ord_CheapBuildingOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f6a70 */
+int ord_TownBuilding1Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f6c60 */
+int ord_TownBuilding2Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f6d30 */
 int ord_CounterEspionageOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f67c0 */
 int ord_MisappropriationOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f6b40 */
 
@@ -417,17 +417,17 @@ int ord_ExpelWorkerOrder(struct AICHAR *c, ORDMSG *m);   /* 0x4f7200 */
 int ord_ConvertOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7300 */
 int ord_PeaceOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f7400 */
 int ord_PenanceOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f74f0 */
-int ord_SpyTargetFlagOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f75e0 */
-int ord_JobMultiOrder3(struct AICHAR *c, ORDMSG *m);     /* 0x4f7000 */
+int ord_SummonInquisitorOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f75e0 */
+int ord_SpymasterOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f7000 */
 
 int ord_MiracleOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f76e0 */
-int ord_Level7Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f77d0 */
-int ord_Level8Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f78b0 */
-int ord_Level9UpOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7990 */
-int ord_Flag800Order(struct AICHAR *c, ORDMSG *m);        /* 0x4f7ca0 */
-int ord_Flag800Order2(struct AICHAR *c, ORDMSG *m);       /* 0x4f7d70 */
-int ord_Flag200Order(struct AICHAR *c, ORDMSG *m);        /* 0x4f7ef0 */
-int ord_Flag400Order(struct AICHAR *c, ORDMSG *m);        /* 0x4f8070 */
+int ord_CheapRestorationDukeOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f77d0 */
+int ord_CheapRestorationPrinceOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f78b0 */
+int ord_CheapRestorationImperialPrinceOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7990 */
+int ord_CheapBribeOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f7ca0 */
+int ord_MasterSneakOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7d70 */
+int ord_WarlordOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f7ef0 */
+int ord_MasterOratorOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f8070 */
 int ord_InterrogationOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f7a60 */
 int ord_DismissalOrder(struct AICHAR *c, ORDMSG *m);      /* 0x4f7b80 */
 int ord_InterrogationOrder2(struct AICHAR *c, ORDMSG *m); /* 0x4f7e40 */
