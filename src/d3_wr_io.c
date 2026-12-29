@@ -305,8 +305,8 @@ void d3_SaveScene(char *name, VFSFILE *f) {
     bio_wr_f(out, 0.0f); /* tl:0x43e736: the TL has no grey level (no software lighting); the field stays, 0 */
     /* the port's: shared, the day's light as its first set sets it, as the lights' (d3_WriteObject): the blend
        between the sets followed each machine's frames (d3_SetLightSet) */
-    bio_wr_v3(out, d3_SaveShared ? &d3i_Levels_arr[0].amb : &d3_AmbientColor);
-    bio_wr_v3(out, d3_SaveShared ? &d3i_Levels_arr[0].sun : &d3_SunColor);
+    bio_wr_v3(out, d3_SaveShared ? &d3i_Levels_arr[0].amb : &d3_AmbientColor.v);
+    bio_wr_v3(out, d3_SaveShared ? &d3i_Levels_arr[0].sun : &d3_SunColor.v);
     bio_wr_i(out, d3_DefaultScene->mapSize);
     bio_wr_i(out, d3_SaveShared ? (int)d3i_Levels_arr[0].fog[0].col.col : (int)d3_fog_color.col);
     bio_wr_f(out, d3_SaveShared ? d3i_Levels_arr[0].fog[0].start : d3_FogBegin1);

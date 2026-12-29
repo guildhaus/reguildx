@@ -1402,7 +1402,7 @@ void gv_CheckRankUps(void) {
    law's AIDEC.guilt) * 1600 into *price, the culprit's id into *culprit, the law into *law; 1 when the crime exists, its
    law carries guilt and the culprit exists, else 0 */
 
-int gv_EvidencePrice(int id, AICHAR *seller, int *price, short *culprit,
+int gv_EvidencePrice(int id, AICHAR *seller, int *price, unsigned short *culprit,
                      unsigned *law) {
   int i;
   AICHAR *ch;

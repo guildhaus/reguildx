@@ -140,7 +140,7 @@ void gm_SetTime(AITIME *c, unsigned char hour, unsigned char min,
 }
 /* 0x4fe210, compares two clocks: -1 when a is earlier, 1 when later, 0 when equal */
 
-int gm_CompareTime(AITIME *a, AITIME *b) {
+int gm_CompareTime(const AITIME *a, const AITIME *b) {
   int x, y;
 
   if (a->year < b->year)

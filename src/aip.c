@@ -1273,7 +1273,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   int money, n, tries;
   int price;
   unsigned int x;
-  short who;
+  unsigned short who;
   unsigned int k;
   AIBLD *bld;
   AIOBJ *o;
@@ -1306,7 +1306,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
           if (gv_EvidencePrice(o->corner.recs[k], &ai_Chars[bld->owner], &price, &who,
                                &x) != 0 &&
               !(money * 0.05f < price)) {
-            amt_GetKind(ai_Chars[(unsigned short)who].officeKind, &kind);
+            amt_GetKind(ai_Chars[who].officeKind, &kind);
             if (util_Random(12) > kind.level)
               return 0;
             if (util_RandomF() < 0.5f) {

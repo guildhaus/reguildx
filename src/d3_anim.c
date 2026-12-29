@@ -1627,7 +1627,7 @@ ID3DXMesh *d3anim_CreateAnimMesh(D3BGF *m) {
 }
 /* tl:0x42eac0, stops the animation name. */
 
-void d3_ReleaseTexture(D3SURF *ctl, char *name) {
+void d3_ReleaseTexture(D3SURF *ctl, const char *name) {
   D3OBJECT *obj;
   int i;
 

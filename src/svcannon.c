@@ -848,7 +848,7 @@ void ai_CannonPanel(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run) {
   a = d2_GetObjValue(sc->kindSlider);
   b = d2_GetObjValue(sc->speedSlider);
   c = gv_SalvoCharge(a, b, 1);
-  gv_BuildingCannon(rec, (unsigned *)&sc->maxSel, (unsigned *)&sc->kind);
+  gv_BuildingCannon(rec, &sc->maxSel, &sc->kind);
   n = sc->kind;
   if (n < a)
     a = n;

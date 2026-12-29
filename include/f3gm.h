@@ -345,7 +345,7 @@ JOBTALENTS gm_GetJobTalents(
 struct AITIME;
 void gm_AddTime(struct AITIME *c, int hours, int mins, int secs); /* 0x4fe140 */
 struct AITIME;
-int gm_CompareTime(struct AITIME *a, struct AITIME *b); /* 0x4fe210 */
+int gm_CompareTime(const struct AITIME *a, const struct AITIME *b); /* 0x4fe210 */
 struct AITIME;
 int gm_MinutesBetween(
     struct AITIME *a,

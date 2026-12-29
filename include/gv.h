@@ -181,8 +181,7 @@ struct G9KIND;
 void gv_CannonKind(int n, struct G9KIND *out); /* 0x4ef000, am.h's record */
 void cm_SendMoneyDelta(int charId, int delta);          /* 0x4c5f60 */
 extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
-void gv_BuildingCannon(struct AIBLD *o, unsigned *balls,
-                       unsigned *kind); /* 0x4ef170 */
+void gv_BuildingCannon(struct AIBLD *o, int *balls, int *kind); /* 0x4ef170 */
 void gv_CannonScatter(struct AIBLD *o, float *spread,
                       float *speedSpread);  /* 0x4ef260 */
 float gv_CannonItemFactor(struct AIBLD *o); /* 0x4ef330 */
@@ -304,7 +303,7 @@ int gv_CheckSentence(struct AICHAR *c, unsigned k);             /* 0x4f4420 */
 struct AICHAR *gm_FindChar(int id);                             /* 0x505df0 */
 
 void gv_CheckRankUps(void); /* 0x4f4d10 */
-int gv_EvidencePrice(int id, struct AICHAR *seller, int *price, short *culprit,
+int gv_EvidencePrice(int id, struct AICHAR *seller, int *price, unsigned short *culprit,
                      unsigned *law);            /* 0x4f4d30 */
 void gv_CheckRankUp(unsigned i);                /* 0x4f4970 */
 int gm_CharLevel(unsigned short id, int again); /* 0x505e60 */
@@ -360,7 +359,7 @@ struct AIJOB *he_NextEvent(void);                         /* 0x53e300 */
 
 int ord_LevelOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */
 int ord_ChangeProfessionOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f4ff0 */
-int ord_PrivilegeDialog(char *text, int mode,
+void ord_PrivilegeDialog(char *text, int mode,
                         int arg); /* 0x4f8200, the privilege dialog */
 
 int gv_SetTableRecord(struct AICHAR *c, int i, int v); /* 0x4f2750 */

@@ -147,7 +147,7 @@ int gm_FindById(struct AIBLD **bld, struct AIOBJ **obj, struct AICHAR **chr,
                 int id);            /* 0x4fea50, out: three object views */
 void main_GameLoop(int ctl);        /* 0x53bb20 */
 struct AICHAR *gm_FindChar(int id); /* 0x505df0, ai.h: AICHAR * */
-int gm_CompareTime(AITIME *a, AITIME *b);  /* 0x4fe210 */
+int gm_CompareTime(const AITIME *a, const AITIME *b); /* 0x4fe210 */
 struct AIBLD *gm_FindBuildingById(int id); /* 0x502020, ai.h: AIBLD * */
 int gm_IsHomeType(struct AIBLD *bld);      /* 0x502520 */
 struct AIOBJ *

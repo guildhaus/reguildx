@@ -22,6 +22,7 @@
 
 extern int main_QuitProgram;
 void main_ActivateApp(int active);
+struct SFXDRIVER;
 void sfx_Reacquire(struct SFXDRIVER *d, void *hwnd, unsigned int msg);
 
 SDL_Window *sdl3_Window = NULL;

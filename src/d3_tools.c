@@ -1615,7 +1615,7 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
   d3_SetBlendState(0x7f, 1, 0, 0, 0);
   d8_Device->lpVtbl->SetVertexShader(d8_Device, D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
   d8_Device->lpVtbl->SetStreamSource(d8_Device, 0, d3t_SnowVB, sizeof(D3TTEXVERTEX));
-  d8_Device->lpVtbl->SetTexture(d8_Device, 0, Snow->Texture->d3dtex);
+  d8_Device->lpVtbl->SetTexture(d8_Device, 0, (IDirect3DBaseTexture8 *)Snow->Texture->d3dtex);
 
   n = 0;
   flake = Snow->flakes;

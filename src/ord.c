@@ -1671,7 +1671,7 @@ int ord_DispatchOrder(int id, AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f8200, a privilege dialog: loads the form privillegien\\prv_small (mode 0), prv_big (1) or prv_very_big, shows the text, then waits through 0x5309a0 (this function as its callback, arg its argument), setting the flag 0x6f22a0 while the redraw flag 0x14673a0 is set; closes the form */
 
-int ord_PrivilegeDialog(char *text, int mode, int arg) {
+void ord_PrivilegeDialog(char *text, int mode, int arg) {
   int v;
 
   if (mode == 0)

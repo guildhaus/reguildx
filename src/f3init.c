@@ -2965,7 +2965,7 @@ int init_SetupNewGame(int n) {
   unsigned long t;
   char *p;
   int i;
-  unsigned tab[8];
+  int tab[8];
   AIOBJ *o;
   AIBLD *b;
 

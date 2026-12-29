@@ -87,7 +87,7 @@ int gv_CannonCost(AICHAR *o, int a, int b, int d, int *n, int *price) {
    0x265, else 1 with 0x263, else 0 (the salvo has *balls + 1 balls, am.c 0x4a67a0); *kind = 4 with 0x264, 3 with 0x262, 2 with
    0x25e, 1 with 0x25a, else 0 (the cannon kind of gv_CannonKind / gv_CannonCost) */
 
-void gv_BuildingCannon(AIBLD *o, unsigned *balls, unsigned *kind) {
+void gv_BuildingCannon(AIBLD *o, int *balls, int *kind) {
   AIBLD *bld = o;
 
   *kind = 0;
