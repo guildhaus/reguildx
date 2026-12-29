@@ -2374,6 +2374,11 @@ void cm_RunDuel(G28REC *m) {
     err_Message("cut_MainDuell(): Could not create character");
     return;
   }
+  /* the port's: the copies' bodies get names of their own, as a fight's (cmfight.c cm_AddFighter). Named
+     "sp_<netId>" as the duellists' bodies in the world, they were found for the messages that move those
+     (ch_FindByName, the first of the name) on the duel's machines alone */
+  sprintf(ca.scene->obj->name, "cmb_%i", ca.netId);
+  sprintf(cb.scene->obj->name, "cmb_%i", cb.netId);
   ch_SetHandObject(ca.scene, 2, "ob_PISTOLE");
   ca.scene->pathType = 4;
   ch_SetHandObject(cb.scene, 2, "ob_PISTOLE");
