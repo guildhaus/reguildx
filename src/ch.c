@@ -794,6 +794,8 @@ done:
   ch->transport->pos.y = body->pos.y;
   ch->transport->pos.z = body->pos.z;
 }
+static int ch_WalkAnim(const char *anim);
+
 /* 0x403950, loads and attaches action motion <motion> of the character's body (0 when it cannot be attached) */
 
 D3ANIMSLOT *ch_AttachMotion(CHARACTER *ch, int motion) {
@@ -815,8 +817,10 @@ D3ANIMSLOT *ch_AttachMotion(CHARACTER *ch, int motion) {
     f.u.c.b0 = 0;
     f.b = 0;
     f.a = 1;
+    /* @original loaded every motion relative; the declared ones are walks and the turn, which ch_ActTurn loads
+       itself. The cache keeps the first load's for every loader (ch_WalkAnim) */
     if (!d3_FindAnim(name))
-      d3_LoadAnimStream(path, name, 1);
+      d3_LoadAnimStream(path, name, ch_WalkAnim(ch_ActDefinitionsTbl[motion].name));
     s = d3anim_StartAnim(&ch->obj->material->surf[0], name, f.anim);
     if (!s) {
       sprintf(msg, "ch_AttachMotion(): Could not attach ani: %s", path);
@@ -886,6 +890,15 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
   ch->next->refs++;
   return ch->next;
 }
+/* the port's: frees a morph that found no free slot. The original left it in the cache, unplayed, until a full
+   cache dropped it, which each machine's frames decide; meanwhile ch_StopAnim, which finds it by its name, did
+   nothing */
+static void ch_DropMorph(const char *name) {
+  D3ANIMDATA *a = d3_FindAnim((char *)name);
+
+  if (a && a->refs == 0)
+    d3anim_Release(a, 1);
+}
 /* 0x403c10, ends the current animation, blending from its frame into a morph */
 
 void ch_StopAnim(CHARACTER *ch) {
@@ -912,7 +925,8 @@ void ch_StopAnim(CHARACTER *ch) {
             ch->morph->timeout = -1;
           else
             ch->morph->timeout = ch_MorphTimeout;
-        }
+        } else
+          ch_DropMorph(name);
       }
       s = ch->slot;
       if (!s->data->relative && (s->flags.b[4] & 3))
@@ -993,7 +1007,8 @@ void ch_CheckAniMorph(CHARACTER *ch) {
             ch->morph->timeout = -1;
           else
             ch->morph->timeout = ch_MorphTimeout;
-        }
+        } else
+          ch_DropMorph(name);
       } else
         ch->morph = 0;
     }
@@ -1017,9 +1032,10 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     ch->next->refs--;
     f.b = 0;
     f.a = 0;
+    /* @original reloaded it not relative: a walk that the cache had dropped then stepped otherwise (ch_WalkAnim) */
     if (!d3_FindAnim(ch->next->name)) {
       sprintf(msg, "character/%s/%s.baf", ch->body, ch->next->name);
-      d3_LoadAnimStream(msg, ch->next->name, 0);
+      d3_LoadAnimStream(msg, ch->next->name, ch->next->relative);
     }
     ch->slot =
         d3anim_StartAnim(&obj->material->surf[0], ch->next->name, f.anim);

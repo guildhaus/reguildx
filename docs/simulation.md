@@ -34,7 +34,9 @@ The rules:
 - A walk names its scene by a key (`init_SceneKey`), not a slot. A character's room moves by message (0x30, 0x2f), so
   every machine moves the body.
 - A walk's animation steps its root motion alike whoever loaded it first into the machine's cache, a display script
-  too (ch.c `ch_WalkAnim`).
+  too, and whenever a full cache dropped it: every loader of a body's animation decides by its name (ch.c
+  `ch_WalkAnim`). A morph that finds no free slot is freed at once (`ch_DropMorph`), not left for the cache, which
+  each machine's frames empty.
 - The cutscene's speed factor slows only bodies outside the town.
 - A body that comes into the town from another scene faces the town walk queued after its move, with its walk's
   speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays
