@@ -7300,8 +7300,10 @@ int sv_SimTick(void) {
     ch_SyncObjectOffsets();
     ch_TickStep = 0;
   }
-  if (inGame)
+  if (inGame) {
     gv_UpdateEffects();
+    cm_PartyRunsTick();
+  }
   cm_FightTick();
   gm_RestoreQueries(&queries);
   d3draw_EndStep();

@@ -180,8 +180,9 @@ day end and recording are those of a network game, without a lookahead.
 
 - **The clock** follows the game's settings. The game reports them before a TURN_DONE when they change
   (`CMSYS_SOLO_CLOCK`): the game seconds per clock update (0 while the clock stands: paused, a scene, a cutscene, the
-  day end), the ticks per update and whether the day ends at 23:00 (not in the tutorial). The session counts ticks at
-  that rate and sends `CMMSG_TIME` when a minute is complete. A paced turn carries the ticks whose wall time has
+  day end, the open run of a council, a birth or a death, docs/simulation.md), the ticks per update and whether the
+  day ends at 23:00 (not in the tutorial). The session counts ticks at that rate and sends `CMMSG_TIME` when a minute
+  is complete. A paced turn carries the ticks whose wall time has
   passed (at most `TB_FRAME_TICKS`; a longer stall is dropped); an unpaced turn carries one tick.
 - Paced, the session's turns are the game's clock: a frame takes their ticks, not the timer's counts, whose phase is
   not the session's.

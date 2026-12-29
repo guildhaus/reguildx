@@ -647,12 +647,12 @@ static void ns_GlobRow(NSROW *r) {
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
-   the port's shared lifetime); run is its shared run's stage (cm_PartyRunStage) and deadline (in minutes from year
-   0's start, 0 none), done whether this machine runs the cutscene, window the form it shows it in, stage how far
-   this machine is with it */
+   the port's shared lifetime); run is its shared run's stage (cm_PartyRunStage), deadline its tick, asked and
+   answered the answer slots it waits for and those done, answers its answers (all 0 without a run), done whether
+   this machine runs the cutscene, window the form it shows it in, stage how far this machine is with it */
 static void ns_PartyRow(NSROW *r, const G28REC *p) {
-  AITIME deadline;
-  int run;
+  CMRUNSTATE run;
+  int stage;
 
   ns_Int(r, "id", p->id);
   ns_Uint(r, "kind", p->kind);
@@ -671,9 +671,12 @@ static void ns_PartyRow(NSROW *r, const G28REC *p) {
   ns_Hex(r, "seed", p->seed);
   /* the kind's payload from +0x7c (the union: a fight's sides and carts, an auction, a wedding's offer) */
   ns_Ints(r, "kindData", &p->eventId, (int)((sizeof(G28REC) - offsetof(G28REC, eventId)) / sizeof(int)));
-  run = cm_PartyRunStage(p, &deadline);
-  ns_Int(r, "run", run);
-  ns_Int(r, "deadline", run != 0 ? (deadline.year * 24 + deadline.hour) * 60 + deadline.min : 0);
+  stage = cm_PartyRunStage(p, &run);
+  ns_Int(r, "run", stage);
+  ns_Uint(r, "deadline", run.deadline);
+  ns_Hex(r, "asked", run.asked);
+  ns_Hex(r, "answered", run.answered);
+  ns_Ints(r, "answers", run.answers, (int)(sizeof(run.answers) / sizeof(run.answers[0])));
   ns_Local(r, 1);
   ns_Int(r, "done", p->done);
   ns_Int(r, "window", p->window);

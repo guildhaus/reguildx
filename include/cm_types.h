@@ -1022,12 +1022,14 @@ typedef struct
 #define CMSYS_AP_INCOME 1
 #define CMSYS_AP_COST 2
 #define CMSYS_AP_NAME 3 /* the name's bytes from this arg on (HEAPEVENT.name) */
-/* the port's: a player's answer to a party's shared run (cmscene.c cm_SendPartyAnswer), after CMSYS_PARTY_ID: the
+/* the port's: a player's answer to a party's shared run (cmscene.c cm_SendPartyInput), after CMSYS_PARTY_ID: the
    bits CMSYS_ANSWER_MASK of the answer slot CMSYS_ANSWER_SLOT become CMSYS_ANSWER_VALUE's */
 #define CMSYS_PARTY_ANSWER 0x4d
 #define CMSYS_ANSWER_SLOT 1
 #define CMSYS_ANSWER_VALUE 2
 #define CMSYS_ANSWER_MASK 3
+/* 1 + the answer slot whose human is done with the run's questions, 0 none (and CMSYS_ANSWER_SLOT may be -1) */
+#define CMSYS_ANSWER_DONE 4
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

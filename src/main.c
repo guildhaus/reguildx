@@ -3147,12 +3147,17 @@ void main_DayEndArrived(void) {
 /* the office elections, the original's master's at the day's end (main_GameLoop): the columns without a human are
    elected (amt_CheckOfficeColumns), and one with a human gets the council session, a party (kind 1) of every
    player's character. The port's: in the day's turn on every machine, its host the first player still playing (the
-   original's: the master's own); the session runs shared (cmscene.c cm_ResolveCouncil) */
+   original's: the master's own); the session runs shared (cmscene.c cm_ResolveCouncil). A network game's clock runs
+   while the members vote, so a day may end in a session: it gets no second one, its own end elects */
 static void main_DayElections(void) {
   G28REC party;
   AICHAR *host;
   int i, n;
 
+  if (cm_FindPartyOfKind(1, -1) != 0) {
+    netsum_Trace("main: the day's elections wait for the council still in session");
+    return;
+  }
   if (amt_CheckOfficeColumns() == 0)
     return;
   memset(&party, 0, sizeof(party));

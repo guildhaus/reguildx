@@ -2539,8 +2539,16 @@ static void tp_Scene(const TPSTEP *st, const char *line) {
                other != 0 ? (int)other->netId : -1, n);
   cm_SendNewParty(&party);
 }
-/* DEATH: the insurance (he_grave.c's flag 1 of flags1cc), the k-th courtship candidate as the first child
-   (relatives[3]), then the death as gm_AddHealth deals it (the death's event, he_c.c, posts its party) */
+/* the ticks the test player waits before it answers a death's question, and the heir it picks (-1 none) */
+static unsigned tp_DeathDelay;
+static int tp_Heir = -1;
+
+unsigned tp_AnswerDelay(void) { return tp_DeathDelay; }
+int tp_DeathHeir(void) { return tp_Heir; }
+
+/* DEATH: unless the heir is picked, the insurance (he_grave.c's flag 1 of flags1cc); the k-th courtship candidate
+   as the first child (relatives[3]), then the death as gm_AddHealth deals it (the death's event, he_c.c, posts its
+   party) */
 static void tp_Death(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *child;
@@ -2553,11 +2561,19 @@ static void tp_Death(const TPSTEP *st, const char *line) {
   }
   netsum_Trace("testplayer: \"%s\" (%u, child %u of %d candidates, flags1cc 0x%x)", line, me->netId, child->netId,
                n, me->flags1cc);
-  cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
+  tp_DeathDelay = (unsigned)st->args[1];
+  tp_Heir = st->args[2] != 0 ? (int)child->netId : -1;
+  if (tp_Heir == -1)
+    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
   cm_BeginFieldBlock(me, me->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[3]), &child->netId);
   cm_SendFieldValues();
   gm_AddHealth(me->id, -0x7fff);
+}
+/* SPEED: the network game's speed level, as the player's speed keys set it (cm_SetSpeedLevel) */
+static void tp_Speed(const TPSTEP *st, const char *line) {
+  netsum_Trace("testplayer: \"%s\" (from %u)", line, cm_GetSpeedLevel());
+  cm_SetSpeedLevel((unsigned)st->args[0]);
 }
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
 static void tp_Fight(const TPSTEP *st, const char *line) {
@@ -2930,6 +2946,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_DEATH:
     tp_Death(st, line);
+    return;
+  case TP_SPEED:
+    tp_Speed(st, line);
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);

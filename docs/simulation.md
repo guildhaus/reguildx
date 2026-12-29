@@ -164,8 +164,8 @@ draws frames; the server answers every machine at the same turn's start, and the
 left takes no part, and the others run the day's steps without it.
 - The incomes (`main_DayIncomes`): the elections, the original master's at the day end (`main_DayElections`: the
   columns without a human elected, `amt_CheckOfficeColumns`, else the council's party of the kind 1 of every player's
-  character, its host the first player still playing), the offices brought in line (`amt_UpdateOffices`) unless
-  there is a council (which brings them in line at its end), the crimes' retirement
+  character, its host the first player still playing; none while a council still runs), the offices brought in line
+  (`amt_UpdateOffices`) unless there is a council (which brings them in line at its end), the crimes' retirement
   (`gv_SendCrimes`: the open ones counted down, the handed-over ones whose trial is gone freed), the round's settle of
   every living character (`main_SettleRound`: its buildings' round sums, stores and wear, the wages with the unhappy
   workers' quits 0x33 and thefts 0x34, the graveyards' turn `gv_GraveyardTurn` with its grave orders in place and its
@@ -208,22 +208,40 @@ region, by ascending id:
 - Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
 
 A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the council, the execution, the wedding, the
-birth, the death, the bankruptcy and the sale) is then run in the same step on every machine (`cm_StepPartyRun`): once
-its time has passed it opens, with a deadline of the kind's answer time (the original dialogs' time, in game minutes),
-and the bookings that need no answer apply (the kind's open function: the child's kind, the death's outcome with its
-revival or forfeit); in the step after the deadline the rest apply in place (the kind's resolve function, split from
-the original's run function) and the party ends, with no end message. What the original asked a player in the cutscene
-is asked while the run is open, on the machine of the player who answers (the kind's ask, `cm_AskOpenParties`): his
-answers go out as inputs (`CMSYS_PARTY_ANSWER`, 0x4d: bits of an answer slot) that every machine takes into the run
-until its end and drops after; a member without an answer gets the original's default (a council vote: what his own
-judgement gives, as the dialog's timeout proposed it). The council's votes are a nibble per office of the voter's
-slot, the ties and draws come from the party's seed, and its outcome is logged for the cutscene (`cm_SessionLog`). The
-birth's and the death's cutscenes ask (the child's name; whether the insured plays on, else the heir the family tree
-picks, whose take-over is the answer), so they are shown while the run is open; the death's party stays until the
-deadline, so its event's estate handover (he_c.c) waits for the answer. The other cutscenes are presentation after the
-end, on each machine that would have run them (`cm_PartyOwed`; the council's on every member's), from a copy. The
-sale's relations are applied once, where every machine of the original ran it and sent them. The run's stage, deadline
-and answers are saved.
+birth, the death, the bankruptcy and the sale) is then run on every machine (`cm_StepPartyRun`): once its time has
+passed it opens, and the bookings that need no answer apply (the kind's open function: the child's kind, the death's
+outcome with its revival or forfeit). At its end the rest apply in place (the kind's resolve function, split from the
+original's run function) and the party ends, with no end message. A kind that asks nothing ends in the minute step
+after its opening. The council, the birth and the death ask: their run fixes at its opening the humans it asks (an
+answer slot each, `CMPARTYRUN.asked`) and a deadline in the game's ticks (`tb_GameTicks`), so that the answer time is
+the same at every game speed:
+- the council: each human member still playing whose office's column has votes for him (`cm_CouncilQuestions`), 1500
+  ticks (21 s, the original vote dialogs' time) per vote of the most asked one, at most 6;
+- the death and the birth: their host (the dead person, the parent), the cutscene before the question as it plays
+  (2647 and 1036 ticks) and 120 s (8572 ticks), where the original's question had no limit;
+- each with 72 ticks (1 s, the longest lookahead) for the answer's way.
+
+What the original asked a player in the cutscene is asked while the run is open, on the machine of the player who
+answers (the kind's ask, `cm_AskOpenParties`): his answers go out as inputs (`CMSYS_PARTY_ANSWER`, 0x4d: bits of an
+answer slot, or that his slot is done) that every machine takes into the run until its end and drops after. A run that
+asks ends in a tick's step (`cm_PartyRunsTick`, in the events' region) at the first tick at which every human it asks
+is done or has left the game, or its deadline has passed; a member without an answer gets the original's default (a
+council vote: what his own judgement gives, as the dialog's timeout proposed it). A question still open on a machine
+then is closed. The council's votes are a nibble per office of the voter's slot, the ties and draws come from the
+party's seed, and its outcome is logged for the cutscene (`cm_SessionLog`). The birth's and the death's cutscenes ask
+(the child's name; whether the insured plays on, else the heir the family tree picks, whose take-over is the answer),
+so they are shown while the run is open; the death's party stays until the end, so its event's estate handover (he_c.c)
+waits for the answer. The other cutscenes are presentation after the end, on each machine that would have run them
+(`cm_PartyOwed`; the council's on every member's), from a copy. The sale's relations are applied once, where every
+machine of the original ran it and sent them. The run's stage, deadline, humans asked, those done and answers are
+saved and in netsum's party rows.
+
+A network game's clock runs while a run waits, so the world goes on: a voter, holder, challenger or applicant who died
+or whose human left by the end takes no part in the council (a vote for such an applicant counts as none), a day end
+in a council's session makes no second one, and an heir picked who died or is no longer one the family tree offers
+(a living child older than 10) leaves the death's event to find the successor. Single player's clock stands while
+such a run is open (`cm_PartyRunsHold`, in the clock its game reports, docs/network.md), as the original's stood in
+those cutscenes: one player waits for nobody, and the hold follows the shared state, so a replay holds alike.
 
 Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
 come, the run, the owed runs and the end (`cm_UpdateParties`).

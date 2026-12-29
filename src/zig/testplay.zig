@@ -196,9 +196,13 @@
 //!                                  run shared as WEDDING's: 0 the picture show of the player, 5 the execution of
 //!                                  its k-th courtship candidate (the player a witness, no notes), 11 the sale of
 //!                                  nothing by the player to that candidate; another kind is skipped
-//!   DEATH <k>                      the player dies insured with his k-th courtship candidate as an adult child, so
-//!                                  that his death's cutscene asks whether he plays on (cmscene.c cm_RunDeath): the
-//!                                  test player does, the answer the death's party takes (cm_ResolveDeath)
+//!   DEATH <k> <ticks> <heir>       the player dies with his k-th courtship candidate as an adult child, so that his
+//!                                  death's cutscene asks (cmscene.c cm_RunDeath): heir 0, insured, whether he plays
+//!                                  on, which the test player does; 1, not insured, whom he takes over in the family
+//!                                  tree: the test player picks that child. It answers <ticks> game ticks after the
+//!                                  question shows, the answer the death's party takes (cm_ResolveDeath) unless its
+//!                                  deadline came first
+//!   SPEED <level>                  the network game's speed level 0 .. 4, as the speed keys set it
 //!
 //! The computers' jobs a short run does not bring go out as their own message would, from the issuing machine (no
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
@@ -556,7 +560,8 @@ pub const commands = [_]Command{
     .{ .name = "GIFT", .sig = "v" },
     .{ .name = "WEDDING", .sig = "vv", .player = false },
     .{ .name = "SCENE", .sig = "vvv", .player = false },
-    .{ .name = "DEATH", .sig = "v", .player = false },
+    .{ .name = "DEATH", .sig = "vvv", .player = false },
+    .{ .name = "SPEED", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

@@ -360,13 +360,17 @@ void netrec_EnterTurns(void) {
    server's minutes follow, sent when it changed. The game seconds a clock update adds at the speed of the options,
    the keys or the advance to the day end; none while the clock stands: paused (tb_Paused: the pause, the menus, the
    events' and the tutorial's pauses, the focus lost), switched off (a scene, a cutscene, the day end) or at 23:00
-   (sv_ClockRunning); and whether the day ends at 23:00 (not in the tutorial, whose clock runs on) */
+   (sv_ClockRunning), or held by the shared run of a council, a birth or a death (cm_PartyRunsHold), as the
+   original's clock stood in their cutscenes and questions: one player waits for nobody else, and the hold follows
+   the shared state alone, so that a replay sends the same; and whether the day ends at 23:00 (not in the tutorial,
+   whose clock runs on) */
 static void nr_ReportSoloClock(void) {
   int args[CMSYS_ARGS];
   int seconds = sv_ClockSeconds();
 
   memset(args, 0, sizeof(args));
-  args[CMSYS_SOLO_CLOCK_SECONDS] = tb_Paused == 0 && sv_ClockRunning() ? (seconds > 0 ? seconds : 1) : 0;
+  args[CMSYS_SOLO_CLOCK_SECONDS] =
+      tb_Paused == 0 && sv_ClockRunning() && !cm_PartyRunsHold() ? (seconds > 0 ? seconds : 1) : 0;
   args[CMSYS_SOLO_CLOCK_UPDATE_TICKS] = SV_CLOCK_TICKS;
   args[CMSYS_SOLO_CLOCK_DAY_END] = (ai_GameFlags & GAME_TUTORIAL) == 0;
   if (nr_SoloClockSent && memcmp(args, nr_SoloClock, sizeof(nr_SoloClock)) == 0)

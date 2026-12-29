@@ -958,23 +958,51 @@ static int cm_AnswerSlot(const G28REC *p, int netId) {
   return -1;
 }
 
+/* the applicants of the office o an election lists, as the original's session took them: the first o->cnt (at
+   most 4) characters by slot that applied for its kind, -1 after them */
+static void cm_CouncilApplicants(const AMTREC *o, int ids[4]) {
+  int i, n;
+
+  for (i = 0, n = 0; i < 768 && n < o->cnt && n < 4; i++)
+    if (ai_Chars[i].appliedOffice == o->kind)
+      ids[n++] = ai_Chars[i].netId;
+  for (; n < 4; n++)
+    ids[n] = -1;
+}
+/* a human whose machine still plays */
+static int cm_HumanPlaying(const AICHAR *c) { return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c); }
+/* the run is resolved where the world went on meanwhile (a network game's clock runs while the members answer): a
+   voter, holder, challenger or applicant who died or whose human left by then takes no part */
+static int cm_CouncilPresent(const AICHAR *c) {
+  return c != 0 && c->kind != AICHAR_DEAD && c->health > 0 && (!AICHAR_IS_HUMAN(c->kind) || !ai_HumanLeft(c));
+}
+
 /* the voter c's answer to the vote req on the j-th office of his column (CMSESSIONREQ, CMCUTINFO.session's
    answer, *click its click): his player's, a nibble per office of the run's answer of his slot (CM_SESSION_NONE:
    none), else what his own judgement gives (cm_SessionAskAI), which the original's dialog proposed when its time
-   ran out. -1: no vote (an observer, or without an office) */
+   ran out. An election's nibble is an index into asked, the applicants as the question listed them: a vote for
+   one who is no longer among req's counts as none. -1: no vote (an observer, or without an office) */
 #define CM_SESSION_NONE 0xf
-static int cm_SessionAnswer(const G28REC *p, AICHAR *c, CMSESSIONREQ *req, int j, int *click) {
+static int cm_SessionAnswer(const G28REC *p, AICHAR *c, CMSESSIONREQ *req, const int *asked, int j, int *click) {
   CMCUTINFO r;
-  int slot, v;
+  int slot, v, i, id;
 
   *click = -1;
   if (c->officeKind == 0 || c->heldRounds > 0 || (req->mode == 2 && amt_CanTakeOffice(c, req->kind) == 0))
     return -1;
-  if (AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c) && (slot = cm_AnswerSlot(p, c->netId)) != -1) {
+  if (cm_HumanPlaying(c) && (slot = cm_AnswerSlot(p, c->netId)) != -1) {
     v = (cm_PartyAnswer(p, slot) >> (j * 4)) & CM_SESSION_NONE;
     if (v != CM_SESSION_NONE) {
       *click = v >> 2;
-      return req->mode == 1 ? v & 3 : req->ids[v & 3];
+      if (req->mode == 1)
+        return v & 3;
+      id = asked[v & 3];
+      for (i = 0; i < 4 && (id == -1 || req->ids[i] != id); i++)
+        ;
+      if (i < 4)
+        return req->ids[i];
+      *click = -1;
+      return -1;
     }
   }
   memset(&r, 0, sizeof(r));
@@ -996,7 +1024,7 @@ static void cm_ResolveCouncil(G28REC *a) {
   AICHAR *holders[6], *applicants[4];
   AICHAR *c, *holder, *challenger;
   unsigned int seed;
-  int tally[3], votes[4];
+  int tally[3], votes[4], asked[4];
   int k, n, nh, i, j, e, left, nvoters, napp, best, win, tie, r;
 
   memset(&cm_SessionLog, 0, sizeof(cm_SessionLog));
@@ -1010,7 +1038,7 @@ static void cm_ResolveCouncil(G28REC *a) {
     n = col->n = amt_GetColumnOffices(col->kind, 6, o);
     for (i = 0, nh = 0; i < n; i++) {
       c = gm_FindChar(o[i].owner);
-      if (c != 0 && c->heldRounds == 0) {
+      if (cm_CouncilPresent(c) && c->heldRounds == 0) {
         col->holderIdx[nh] = i;
         col->holders[nh] = c->netId;
         holders[nh++] = c;
@@ -1031,7 +1059,7 @@ static void cm_ResolveCouncil(G28REC *a) {
       left--;
       holder = gm_FindChar(o[j].owner);
       challenger = gm_FindChar(o[j].x14);
-      if (holder == 0 || challenger == 0)
+      if (!cm_CouncilPresent(holder) || !cm_CouncilPresent(challenger))
         continue;
       v = &col->votes[col->nvotes++];
       v->mode = 1;
@@ -1044,7 +1072,7 @@ static void cm_ResolveCouncil(G28REC *a) {
       req.ids[2] = req.ids[3] = -1;
       tally[0] = tally[1] = tally[2] = 0;
       for (i = 0; i < nh; i++) {
-        v->answer[i] = cm_SessionAnswer(a, holders[i], &req, j, &v->click[i]);
+        v->answer[i] = cm_SessionAnswer(a, holders[i], &req, req.ids, j, &v->click[i]);
         if ((unsigned)v->answer[i] < 3)
           tally[v->answer[i]]++;
       }
@@ -1081,10 +1109,11 @@ static void cm_ResolveCouncil(G28REC *a) {
       for (i = 0, nvoters = 0; i < nh; i++)
         if (amt_CanTakeOffice(holders[i], req.kind) != 0 && holders[i]->heldRounds == 0)
           nvoters++;
-      for (i = 0, napp = 0; i < 768 && napp < o[j].cnt && napp < 4; i++)
-        if (ai_Chars[i].appliedOffice == o[j].kind) {
-          applicants[napp] = &ai_Chars[i];
-          req.ids[napp++] = ai_Chars[i].netId;
+      cm_CouncilApplicants(&o[j], asked);
+      for (i = 0, napp = 0; i < 4; i++)
+        if (asked[i] != -1 && cm_CouncilPresent(c = gm_FindChar(asked[i]))) {
+          applicants[napp] = c;
+          req.ids[napp++] = c->netId;
         }
       if (napp == 0)
         continue;
@@ -1104,7 +1133,7 @@ static void cm_ResolveCouncil(G28REC *a) {
       } else {
         votes[0] = votes[1] = votes[2] = votes[3] = 0;
         for (i = 0; i < nh; i++) {
-          v->answer[i] = cm_SessionAnswer(a, holders[i], &req, j, &v->click[i]);
+          v->answer[i] = cm_SessionAnswer(a, holders[i], &req, asked, j, &v->click[i]);
           for (e = 0; e < napp; e++)
             if (v->answer[i] != -1 && req.ids[e] == v->answer[i]) {
               votes[e]++;
@@ -1162,63 +1191,90 @@ static int cm_SessionNibble(const CMSESSIONREQ *req, int answer, int click) {
 static void cm_SendPartyAnswer(const G28REC *p, int slot, int value, int mask);
 static int cm_RunStillOpen(const G28REC *p, int id);
 
-/* the session's questions on the machine of a player whose character holds an office of a decided column, as the
-   original's session asked them (cm_SessionAskPlayer: the deposition dialog, then the election dialog), each answer
-   sent as it is given; a question the run has closed for is not asked */
-static void cm_AskCouncil(G28REC *a) {
+/* a vote the session asks a holder for: the office's index j in his column, and its request */
+typedef struct CMCOUNCILQ {
+  int j;
   CMSESSIONREQ req;
-  AMTREC o[6];
-  AICHAR *me = &ai_Chars[ai_PlayerId];
-  int id = a->id, slot, k, n, i, j, napp, res, click, nib;
+} CMCOUNCILQ;
 
-  slot = cm_AnswerSlot(a, me->netId);
-  if (slot == -1 || me->officeKind == 0 || me->heldRounds > 0)
-    return;
+/* the votes the session asks the character c for, as the original's session asked a player (cm_SessionAskPlayer):
+   in the decided column he holds an office of, per office its deposition (the deposition dialog) or its election
+   of 2 or more applicants he may vote in (the election dialog); their count, at most 6 */
+static int cm_CouncilQuestions(AICHAR *c, CMCOUNCILQ q[6]) {
+  AMTREC o[6];
+  CMSESSIONREQ *req;
+  int k, n, i, j, nq = 0;
+
+  if (c->officeKind == 0 || c->heldRounds > 0)
+    return 0;
   for (k = 0; k < 6; k++) {
     n = amt_GetColumnOffices(cm_SessionColumns[k], 6, o);
-    for (i = 0; i < n && o[i].owner != me->netId; i++)
+    for (i = 0; i < n && o[i].owner != c->netId; i++)
       ;
     if (i == n || amt_IsColumnDecided(cm_SessionColumns[k]) == 0)
       continue;
     for (j = 0; j < n; j++) {
-      memset(&req, 0, sizeof(req));
+      req = &q[nq].req;
+      memset(req, 0, sizeof(*req));
       if (amt_HasDeposalVote(cm_SessionColumns[k], &o[j]) != 0) {
-        req.mode = 1;
-        req.ids[0] = o[j].owner;
-        req.ids[1] = o[j].x14;
-        if (gm_FindChar(req.ids[0]) == 0 || gm_FindChar(req.ids[1]) == 0)
+        req->mode = 1;
+        req->ids[0] = o[j].owner;
+        req->ids[1] = o[j].x14;
+        if (gm_FindChar(req->ids[0]) == 0 || gm_FindChar(req->ids[1]) == 0)
           continue;
-        /* the test player clicks the first button at once */
-        click = 0;
-        if (!cm_QuestionBegin(id))
-          return;
-        res = tp_ClicksCutscene() ? 0 : cm_AskDeposeVote(me, gm_FindChar(req.ids[0]), gm_FindChar(req.ids[1]), &click);
-      } else if (o[j].state == 3 && o[j].cnt != 0 && amt_CanTakeOffice(me, o[j].kind) != 0) {
-        req.mode = 2;
-        req.office = o[j].idx;
-        req.kind = o[j].kind;
-        for (i = 0, napp = 0; i < 768 && napp < o[j].cnt && napp < 4; i++)
-          if (ai_Chars[i].appliedOffice == o[j].kind)
-            req.ids[napp++] = ai_Chars[i].netId;
-        if (napp < 2)
+      } else if (o[j].state == 3 && o[j].cnt != 0 && amt_CanTakeOffice(c, o[j].kind) != 0) {
+        req->mode = 2;
+        req->office = o[j].idx;
+        req->kind = o[j].kind;
+        cm_CouncilApplicants(&o[j], req->ids);
+        if (req->ids[1] == -1)
           continue;
-        for (i = napp; i < 4; i++)
-          req.ids[i] = -1;
-        click = 0;
-        if (!cm_QuestionBegin(id))
-          return;
-        res = tp_ClicksCutscene() ? req.ids[0] : cm_AskElectVote(o[j].idx, me, req.ids, &click);
       } else
         continue;
-      if (!cm_QuestionOpen())
-        return;
-      cm_QuestionEnd();
-      nib = cm_SessionNibble(&req, res, click);
-      if (nib != CM_SESSION_NONE)
-        cm_SendPartyAnswer(a, slot, nib << (j * 4), CM_SESSION_NONE << (j * 4));
+      q[nq++].j = j;
     }
-    return;
+    return nq;
   }
+  return 0;
+}
+
+static void cm_AnswerDone(int id);
+
+/* the session's questions on the machine of a player whose character holds an office of a decided column, each
+   answer sent as it is given, then that he is done; a question the run has closed for is not asked */
+static void cm_AskCouncil(G28REC *a) {
+  CMCOUNCILQ q[6];
+  CMSESSIONREQ *req;
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *holder, *challenger;
+  int id = a->id, slot, k, n, res, click, nib;
+
+  slot = cm_AnswerSlot(a, me->netId);
+  if (slot == -1)
+    return;
+  n = cm_CouncilQuestions(me, q);
+  for (k = 0; k < n; k++) {
+    req = &q[k].req;
+    holder = gm_FindChar(req->ids[0]);
+    challenger = gm_FindChar(req->ids[1]);
+    if (req->mode == 1 && (holder == 0 || challenger == 0))
+      continue;
+    if (!cm_QuestionBegin(id))
+      return;
+    /* the test player clicks the first button at once */
+    click = 0;
+    if (req->mode == 1)
+      res = tp_ClicksCutscene() ? 0 : cm_AskDeposeVote(me, holder, challenger, &click);
+    else
+      res = tp_ClicksCutscene() ? req->ids[0] : cm_AskElectVote(req->office, me, req->ids, &click);
+    if (!cm_QuestionOpen())
+      return;
+    cm_QuestionEnd();
+    nib = cm_SessionNibble(req, res, click);
+    if (nib != CM_SESSION_NONE)
+      cm_SendPartyAnswer(a, slot, nib << (q[k].j * 4), CM_SESSION_NONE << (q[k].j * 4));
+  }
+  cm_AnswerDone(id);
 }
 /* 0x4daf80, the check function of the trial (scene kind 2, run function 0x4db700) for its party p: the six participants
    (members[0 .. 4], members[5] only with six or more) must exist, not be of kind 0xf and be alive, and one held (heldRounds)
@@ -3425,9 +3481,11 @@ void cm_RunBirth(G28REC *m) {
       d2_FocusInput(box);
     }
   } while (sv_RunFrame(0, cm_DialogFrameFlags) != 0 && cm_TutorialActive == 0 && cm_QuestionOpen());
-  if (cm_QuestionOpen())
+  if (cm_QuestionOpen()) {
     for (k = 0; k < CM_BIRTH_NAME_SLOTS; k++)
       cm_AnswerParty(m->id, k, ((int *)name)[k], -1);
+    cm_AnswerDone(m->id);
+  }
   cm_QuestionEnd();
   d2_CloseView(view);
 named:
@@ -3509,9 +3567,19 @@ static void cm_OpenDeath(G28REC *m) {
 }
 /* the insured person may play on: asked whether he does (cm_RunDeath) */
 static int cm_DeathInsured(const AICHAR *a) { return (a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0; }
+/* the heir the family tree (ai_FamilyTreeWindow's flags 0xa) lets the player of a pick: a living child of a
+   (relatives[3..7]) of a kind below the town's staff and older than 10; the world goes on while he picks */
+static int cm_HeirEligible(const AICHAR *a, int heir) {
+  const AICHAR *h = gm_FindChar(heir);
+  int k;
+
+  for (k = 3; k < 8 && a->relatives[k] != heir; k++)
+    ;
+  return k < 8 && h != 0 && h->kind < AICHAR_FIRST_SPECIAL && h->health > 0 && h->age > 10;
+}
 /* and at the end the player's answers to the question: the revival (slot CM_DEATH_REVIVE 1), else the heir he
-   picked in the family tree (slot CM_DEATH_HEIR, his netId), whom he takes over; without one the death's event
-   finds the successor */
+   picked in the family tree (slot CM_DEATH_HEIR, his netId), whom he takes over while he still may; else the
+   death's event finds the successor (he_c.c he_RunKillPlayer) */
 static void cm_ResolveDeath(G28REC *m) {
   AICHAR *a = gm_FindChar(m->members[0]);
   float life = 100.0f;
@@ -3525,17 +3593,31 @@ static void cm_ResolveDeath(G28REC *m) {
     cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
     cm_SendFieldDeltas();
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
-  } else if ((heir = cm_PartyAnswer(m, CM_DEATH_HEIR)) != CM_NO_ANSWER && gm_FindChar(heir) != 0)
-    cm_SendTakeOverCharacter(a->netId, heir);
+  } else if ((heir = cm_PartyAnswer(m, CM_DEATH_HEIR)) != CM_NO_ANSWER) {
+    if (cm_HeirEligible(a, heir))
+      cm_SendTakeOverCharacter(a->netId, heir);
+    else
+      netsum_Trace("party %d: the heir %d picked is no longer one", m->id, heir);
+  }
 }
 /* the party whose heir the family tree picks (cm_RunDeath), -1 none: its take-over is the answer */
 static int cm_HeirParty = -1;
 
 int cm_TakeOverAnswered(int taken) {
-  if (cm_HeirParty == -1)
+  /* the run's own take-over, which may end it while the family tree is still open */
+  if (cm_HeirParty == -1 || ai_InShared())
     return 0;
   cm_AnswerParty(cm_HeirParty, CM_DEATH_HEIR, taken, -1);
   return 1;
+}
+/* the test player's answer to a question, after the delay its script gave in the game's ticks: 1 when the question
+   is still open then */
+static int cm_TestAnswerWait(void) {
+  unsigned start = tb_GameTicks;
+
+  while (cm_QuestionOpen() && tb_GameTicks - start < tp_AnswerDelay() && sv_RunFrame(0, cm_DialogFrameFlags) != 0)
+    ;
+  return cm_QuestionOpen();
 }
 /* 0x4e1220, the check of the death scene (kind 8): 1 when the health (gm_CharacterHealth) of the dying m->members[0] is
    not above 0 */
@@ -3614,16 +3696,25 @@ void cm_RunDeath(G28REC *m) {
     if (cm_DeathInsured(a)) {
       txt_Format(buf, TXT_MN_VERSICHERUNG_TOT, TXT_MN_VERSICHERUNG_UEBERSCHRIFT,
                  a->id);
-      /* the test player plays on */
-      revive = tp_ClicksCutscene() ? 1 : cm_MessageBox((intptr_t)buf, 0x10);
+      /* the test player plays on, after its delay */
+      if (tp_ClicksCutscene())
+        revive = cm_TestAnswerWait();
+      else
+        revive = cm_MessageBox((intptr_t)buf, 0x10);
       cm_AnswerParty(m->id, CM_DEATH_REVIVE, revive != 0, -1);
     }
-    /* past the deadline the death's event picks the heir (he_c.c) */
+    /* past the deadline the death's event picks the heir (he_c.c); the test player picks its script's, after its
+       delay */
     if (revive == 0 && cm_QuestionOpen()) {
-      cm_HeirParty = m->id;
-      ai_FamilyTreeWindow(ai_Chars[ai_PlayerId].netId, 0xa,
-                          (intptr_t)txt_Ptrs[TXT_CUT_TOD], cm_DialogFrameFlags);
-      cm_HeirParty = -1;
+      if (tp_ClicksCutscene()) {
+        if (cm_TestAnswerWait())
+          cm_AnswerParty(m->id, CM_DEATH_HEIR, tp_DeathHeir(), -1);
+      } else {
+        cm_HeirParty = m->id;
+        ai_FamilyTreeWindow(ai_Chars[ai_PlayerId].netId, 0xa, (intptr_t)txt_Ptrs[TXT_CUT_TOD],
+                            cm_DialogFrameFlags);
+        cm_HeirParty = -1;
+      }
     }
     cm_QuestionEnd();
   } else if (m->variant == CM_DEATH_REVIVED) {
@@ -3642,6 +3733,7 @@ void cm_RunDeath(G28REC *m) {
     sv_PopTo(main_GameLoop);
   } else if (cm_EstateParty == m->id)
     cm_MessageBox((intptr_t)cm_EstateText, 0x10);
+  cm_AnswerDone(m->id);
   cm_FadeToBlack();
   cm_StopScript(sc);
   cm_WaitEvent(sc);
@@ -5465,26 +5557,67 @@ static G28REC *cm_NextPartyById(int after, int below) {
   return best;
 }
 
-/* The port's shared run of a party: every machine opens it in the minute step once its time has passed, takes the
-   members' answers until its deadline (the original's answer time; then a member's default answer) and in the step
-   after resolves it in place and ends it. Its cutscene is presentation only, run from a copy (cm_OwedParties) where
-   the original ran it (cm_PartyOwed). The kinds that run so are cm_SharedKinds'; the others still end by
-   CMSYS_PARTY_END after a machine's cutscene. What the original asked a player in the cutscene is asked while the
-   run is open, on the machine of the player who answers (the kind's ask), and goes out as an input
+/* The port's shared run of a party: every machine opens it in the minute step once its time has passed and takes
+   the members' answers until it ends, then resolves it in place (a member without an answer gets his default) and
+   ends it. A kind that asks nothing ends in the minute step after the opening. A kind that asks waits for the humans
+   it asks, fixed at the opening, and ends in a tick's step (cm_PartyRunsTick) once each is done or its deadline in
+   the game's ticks has passed, whatever the game's speed. Its cutscene is presentation only, run from a copy
+   (cm_OwedParties) where the original ran it (cm_PartyOwed). The kinds that run so are cm_SharedKinds'; the others
+   still end by CMSYS_PARTY_END after a machine's cutscene. What the original asked a player in the cutscene is asked
+   while the run is open, on the machine of the player who answers (the kind's ask), and goes out as an input
    (CMSYS_PARTY_ANSWER) that every machine takes into the run's answers; a kind that asks in its cutscene shows it
    then, not after the end. */
 typedef struct CMSHAREDKIND {
   void (*resolve)(G28REC *p); /* the party's bookings, from the original's run function */
-  int answerMinutes;          /* the answers' time in game minutes, for the original's dialogs' */
-  void (*open)(G28REC *p);    /* the bookings that need no answer, when the run opens; 0 none */
-  void (*ask)(G28REC *p);     /* the questions, on a machine whose player answers; 0 none */
-  int shownAtEnd;             /* 1: the cutscene is shown after the end, 0: ask shows it */
+  /* the answer slots of the humans the kind asks, a bit each, and *ticks their time; 0 none: no question */
+  unsigned (*asked)(G28REC *p, unsigned *ticks);
+  void (*open)(G28REC *p); /* the bookings that need no answer, when the run opens; 0 none */
+  void (*ask)(G28REC *p);  /* the questions, on a machine whose player answers; 0 none */
+  int shownAtEnd;          /* 1: the cutscene is shown after the end, 0: ask shows it */
 } CMSHAREDKIND;
-/* the council's answer time: its dialogs had 1.5 s each, some 2 minutes at the default speed's 770 ms a minute
-   (src/zig/server/frame.zig speed_ticks), for at most 6 votes; the birth's and the death's: their cutscenes before
-   the question, some 40 s, and the question had no time limit */
-#define CM_COUNCIL_ANSWER_MINUTES 15
-#define CM_CUTSCENE_ANSWER_MINUTES 90
+#define CM_MS_TICKS(ms) (((ms) + TB_TICK_MS - 1) / TB_TICK_MS)
+/* a council vote's time: the original's vote dialogs closed themselves after 1500 of d3_Time's ticks, 21 s
+   (cm_AskDeposeVote, cm_AskElectVote: cm_DialogTimer) */
+#define CM_VOTE_TICKS 0x5dc
+/* the cutscenes before their question, as cm_RunDeath and cm_RunBirth play them unless a click ends a pause: their
+   pauses in ms (cm_RunSceneTicksOrClick) and the death's fog in ticks; 2647 and 1036 ticks */
+#define CM_DEATH_SCENE_TICKS (CM_MS_TICKS(0xbb8 + 0x2af8 + 0x2cec) + 0x339)
+#define CM_BIRTH_SCENE_TICKS CM_MS_TICKS(0x1964 + 0x3e8 + 0x1b58)
+/* the death's and the birth's questions had no limit in the original, where single player's clock stood and the
+   network game's session waited for them; a shared run cannot wait for good: 2 minutes */
+#define CM_QUESTION_TICKS CM_MS_TICKS(120000)
+/* an answer's way to every machine: at most the longest lookahead (src/zig/server/frame.zig lookahead_max_ms) */
+#define CM_ANSWER_MARGIN_TICKS CM_MS_TICKS(1000)
+
+/* the council asks each human member the votes of his column (cm_CouncilQuestions), 21 s each, all of them by the
+   time the most asked one has answered his */
+static unsigned cm_CouncilAsked(G28REC *p, unsigned *ticks) {
+  CMCOUNCILQ q[6];
+  AICHAR *c;
+  unsigned asked = 0;
+  int i, n, most = 0;
+
+  for (i = 0; i < p->used && i < CM_PARTY_ANSWERS; i++) {
+    c = gm_FindChar(p->members[i]);
+    if (!cm_HumanPlaying(c) || (n = cm_CouncilQuestions(c, q)) == 0)
+      continue;
+    asked |= 1u << i;
+    if (n > most)
+      most = n;
+  }
+  *ticks = (unsigned)most * CM_VOTE_TICKS + CM_ANSWER_MARGIN_TICKS;
+  return asked;
+}
+/* the death and the birth ask their host (members[0]: the dead person, the parent) in the cutscene, which is done
+   when its question is (cm_AnswerDone) */
+static unsigned cm_DeathAsked(G28REC *p, unsigned *ticks) {
+  *ticks = CM_DEATH_SCENE_TICKS + CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
+  return cm_HumanPlaying(gm_FindChar(p->members[0])) ? 1u : 0u;
+}
+static unsigned cm_BirthAsked(G28REC *p, unsigned *ticks) {
+  *ticks = CM_BIRTH_SCENE_TICKS + CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
+  return cm_HumanPlaying(gm_FindChar(p->members[0])) ? 1u : 0u;
+}
 /* a shared run's cutscene is this machine's: a pending party's (flags 1, the council's, which the original ran at
    the round's start, ai_RunPendingParties) for each member, another's as cm_PartyOwed */
 static int cm_SharedOwed(G28REC *p) {
@@ -5499,11 +5632,11 @@ static void cm_AskInCutscene(G28REC *p) {
 }
 static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
     [0] = {cm_ResolveNothing, 0, 0, 0, 1},
-    [1] = {cm_ResolveCouncil, CM_COUNCIL_ANSWER_MINUTES, 0, cm_AskCouncil, 1},
+    [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1},
     [5] = {cm_ResolveExecution, 0, 0, 0, 1},
     [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
-    [7] = {cm_ResolveBirth, CM_CUTSCENE_ANSWER_MINUTES, cm_OpenBirth, cm_AskInCutscene, 0},
-    [8] = {cm_ResolveDeath, CM_CUTSCENE_ANSWER_MINUTES, cm_OpenDeath, cm_AskInCutscene, 0},
+    [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0},
+    [8] = {cm_ResolveDeath, cm_DeathAsked, cm_OpenDeath, cm_AskInCutscene, 0},
     [9] = {cm_ResolveBankruptcy, 0, 0, 0, 1},
     [11] = {cm_ResolveSale, 0, 0, 0, 1},
 };
@@ -5515,15 +5648,18 @@ int cm_RunsShared(const G28REC *p) {
 /* the run of each party record, shared (saved: ls.c's game state block) */
 enum {
   CM_RUN_NONE, /* its time has not come */
-  CM_RUN_OPEN  /* answers are taken until the deadline */
+  CM_RUN_OPEN  /* answers are taken until the end */
 };
 typedef struct CMPARTYRUN {
   int id; /* the party's while not CM_RUN_NONE: a record ended or taken since drops it */
   int stage;
-  AITIME deadline;
-  int answers[16]; /* by member, CM_NO_ANSWER none yet */
+  unsigned deadline; /* a kind that asks: the game's tick (tb_GameTicks) its answers are taken until */
+  unsigned asked;    /* the answer slots it waits for, a bit each */
+  unsigned answered; /* those done */
+  int answers[CM_PARTY_ANSWERS]; /* by slot, CM_NO_ANSWER none yet */
 } CMPARTYRUN;
 _Static_assert(CM_PARTY_RUN_WORDS == 6 + CM_PARTY_ANSWERS, "cm_SavePartyRuns' layout");
+_Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
 static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
 
 /* the run's answer of the slot while it is open, CM_NO_ANSWER else */
@@ -5540,9 +5676,10 @@ static int cm_RunStillOpen(const G28REC *p, int id) {
 
   return p->id == id && r->id == id && r->stage == CM_RUN_OPEN;
 }
-/* a player's answer to the open run of the party p: the bits mask of its answer slot become value's, on every
-   machine when the input arrives (cm_PartyAnswerArrived) */
-static void cm_SendPartyAnswer(const G28REC *p, int slot, int value, int mask) {
+/* a player's input to the open run of the party p, on every machine when it arrives (cm_PartyAnswerArrived): the
+   bits mask of the answer slot become value's (slot CM_NO_SLOT: none), and with done the answer slot done is done */
+#define CM_NO_SLOT (-1)
+static void cm_SendPartyInput(const G28REC *p, int slot, int value, int mask, int done) {
   int arg[CMSYS_ARGS];
 
   memset(arg, 0, sizeof(arg));
@@ -5550,8 +5687,12 @@ static void cm_SendPartyAnswer(const G28REC *p, int slot, int value, int mask) {
   arg[CMSYS_ANSWER_SLOT] = slot;
   arg[CMSYS_ANSWER_VALUE] = value;
   arg[CMSYS_ANSWER_MASK] = mask;
-  netsum_Trace("party %d: answer %d sent, %08x of %08x", p->id, slot, value, mask);
+  arg[CMSYS_ANSWER_DONE] = done + 1;
+  netsum_Trace("party %d: answer %d sent, %08x of %08x, %d done", p->id, slot, value, mask, done);
   cm_SendExSysMessage(CMSYS_PARTY_ANSWER, arg);
+}
+static void cm_SendPartyAnswer(const G28REC *p, int slot, int value, int mask) {
+  cm_SendPartyInput(p, slot, value, mask, CM_NO_SLOT);
 }
 /* the answer to the party id from its cutscene, which runs on a copy: sent while its run is open */
 static void cm_AnswerParty(int id, int slot, int value, int mask) {
@@ -5559,6 +5700,14 @@ static void cm_AnswerParty(int id, int slot, int value, int mask) {
 
   if (p != 0 && cm_RunStillOpen(p, id))
     cm_SendPartyAnswer(p, slot, value, mask);
+}
+/* this machine's player is done with the questions of the party id: his answer slot, while its run is open */
+static void cm_AnswerDone(int id) {
+  G28REC *p = cm_PartyById(id);
+  int slot;
+
+  if (p != 0 && cm_RunStillOpen(p, id) && (slot = cm_AnswerSlot(p, ai_Chars[ai_PlayerId].netId)) != -1)
+    cm_SendPartyInput(p, CM_NO_SLOT, 0, 0, slot);
 }
 /* the party id each record's questions were asked for here (cm_AskOpenParties), -1 none */
 static int cm_AskedHere[CM_PARTY_RECORDS];
@@ -5617,17 +5766,25 @@ static void cm_AskOpenParties(void) {
     rng_ScopeEnd(rng);
   }
 }
-/* an answer's arrival: taken while the run is open; after its end, or for a run that is not, it is dropped */
+/* an input's arrival: taken while the run is open; after its end, or for a run that is not, it is dropped */
 int cm_PartyAnswerArrived(const int *arg) {
   G28REC *p = cm_PartyById(arg[CMSYS_PARTY_ID]);
   CMPARTYRUN *r;
-  int slot = arg[CMSYS_ANSWER_SLOT];
+  int slot = arg[CMSYS_ANSWER_SLOT], done = arg[CMSYS_ANSWER_DONE] - 1;
 
-  if (p == 0 || !cm_RunStillOpen(p, p->id) || slot < 0 || slot >= CM_PARTY_ANSWERS)
+  if (p == 0 || !cm_RunStillOpen(p, p->id) || slot >= CM_PARTY_ANSWERS || done >= CM_PARTY_ANSWERS ||
+      (slot < 0 && done < 0))
     return 0;
   r = &cm_PartyRuns[p - cm_Parties_arr];
-  r->answers[slot] = (r->answers[slot] & ~arg[CMSYS_ANSWER_MASK]) | (arg[CMSYS_ANSWER_VALUE] & arg[CMSYS_ANSWER_MASK]);
-  netsum_Trace("party %d: answer %d is %08x", p->id, slot, r->answers[slot]);
+  if (slot >= 0) {
+    r->answers[slot] =
+        (r->answers[slot] & ~arg[CMSYS_ANSWER_MASK]) | (arg[CMSYS_ANSWER_VALUE] & arg[CMSYS_ANSWER_MASK]);
+    netsum_Trace("party %d: answer %d is %08x", p->id, slot, r->answers[slot]);
+  }
+  if (done >= 0) {
+    r->answered |= 1u << done;
+    netsum_Trace("party %d: answer slot %d done, %x of %x", p->id, done, r->answered & r->asked, r->asked);
+  }
   return 1;
 }
 
@@ -5639,30 +5796,23 @@ static CMPARTYRUN *cm_RunOf(const G28REC *p) {
   return r;
 }
 
-/* the party p's run in the minute step, in the events' region */
-static void cm_StepPartyRun(G28REC *p) {
-  CMPARTYRUN *r = cm_RunOf(p);
-  int i, owed;
+/* the humans a kind asks and their deadline, from the shared state as it is now */
+static void cm_ArmRun(G28REC *p, CMPARTYRUN *r) {
+  unsigned ticks = 0;
 
-  if (r->stage == CM_RUN_NONE) {
-    if (p->used == 0 || (p->flags & 4) || gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
-      return;
-    r->id = p->id;
-    r->stage = CM_RUN_OPEN;
-    r->deadline = ai_Time_rec;
-    gm_AddTime(&r->deadline, 0, cm_SharedKinds[p->kind].answerMinutes, 0);
-    for (i = 0; i < 16; i++)
-      r->answers[i] = CM_NO_ANSWER;
-    netsum_Trace("party %d (kind %d) opens, its answers until %02d:%02d", p->id, p->kind, r->deadline.hour,
-                 r->deadline.min);
-    if (cm_SharedKinds[p->kind].open != 0)
-      cm_SharedKinds[p->kind].open(p);
-    return;
-  }
-  if (gm_CompareTime(&ai_Time_rec, &r->deadline) <= 0)
-    return;
-  owed = cm_SharedKinds[p->kind].shownAtEnd && cm_SharedOwed(p);
-  netsum_Trace("party %d (kind %d) resolves%s", p->id, p->kind, owed ? ", shown here" : "");
+  r->asked = cm_SharedKinds[p->kind].asked != 0 ? cm_SharedKinds[p->kind].asked(p, &ticks) : 0;
+  r->answered = 0;
+  r->deadline = tb_GameTicks + ticks;
+}
+
+/* the run ends: the bookings in place, the cutscene owed where it is shown after the end or was not shown while
+   the run was open, a question still open here closed */
+static void cm_EndRun(G28REC *p, CMPARTYRUN *r) {
+  int i, owed, idx = (int)(p - cm_Parties_arr);
+
+  owed = cm_SharedOwed(p) && (cm_SharedKinds[p->kind].shownAtEnd || cm_AskedHere[idx] != p->id);
+  netsum_Trace("party %d (kind %d) resolves at tick %u%s, %x of %x done", p->id, p->kind, tb_GameTicks,
+               owed ? ", shown here" : "", r->answered & r->asked, r->asked);
   cm_SharedKinds[p->kind].resolve(p);
   if (owed) {
     for (i = 0; i < CM_PARTY_RECORDS && cm_OwedParties[i].id != -1; i++)
@@ -5673,6 +5823,77 @@ static void cm_StepPartyRun(G28REC *p) {
   cm_CloseQuestion(p);
   memset(r, 0, sizeof(*r));
   cm_EndParty(p->id);
+}
+
+/* the party p's run in the minute step, in the events' region */
+static void cm_StepPartyRun(G28REC *p) {
+  CMPARTYRUN *r = cm_RunOf(p);
+  int i;
+
+  if (r->stage == CM_RUN_NONE) {
+    if (p->used == 0 || (p->flags & 4) || gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
+      return;
+    r->id = p->id;
+    r->stage = CM_RUN_OPEN;
+    for (i = 0; i < CM_PARTY_ANSWERS; i++)
+      r->answers[i] = CM_NO_ANSWER;
+    if (cm_SharedKinds[p->kind].open != 0)
+      cm_SharedKinds[p->kind].open(p);
+    cm_ArmRun(p, r);
+    netsum_Trace("party %d (kind %d) opens at tick %u, asks %x until tick %u", p->id, p->kind, tb_GameTicks,
+                 r->asked, r->deadline);
+    return;
+  }
+  if (cm_SharedKinds[p->kind].asked == 0)
+    cm_EndRun(p, r);
+}
+
+/* a run of a kind that asks is due to end: every human asked is done or has left the game since, or its deadline
+   has passed */
+static int cm_RunDue(const G28REC *p) {
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  unsigned waits;
+  int i;
+
+  if (!cm_RunStillOpen(p, p->id) || cm_SharedKinds[p->kind].asked == 0)
+    return 0;
+  if ((int)(tb_GameTicks - r->deadline) >= 0)
+    return 1;
+  waits = r->asked & ~r->answered;
+  for (i = 0; i < CM_PARTY_ANSWERS; i++)
+    if ((waits >> i & 1) != 0 && cm_HumanPlaying(gm_FindChar(p->members[i])))
+      return 0;
+  return 1;
+}
+
+void cm_PartyRunsTick(void) {
+  int below = ai_NextPartyId, after = -1, i;
+  AISHARED region;
+  G28REC *p;
+
+  for (i = 0; i < CM_PARTY_RECORDS && !cm_RunDue(&cm_Parties_arr[i]); i++)
+    ;
+  if (i == CM_PARTY_RECORDS)
+    return;
+  region = ai_SharedBegin(AI_PART_EVENTS);
+  while ((p = cm_NextPartyById(after, below)) != 0) {
+    after = p->id;
+    if (cm_RunDue(p))
+      cm_EndRun(p, &cm_PartyRuns[p - cm_Parties_arr]);
+  }
+  ai_SharedEnd(region);
+}
+
+int cm_PartyRunsHold(void) {
+  const G28REC *p;
+  int i;
+
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
+    p = &cm_Parties_arr[i];
+    if (cm_RunStillOpen(p, p->id) && cm_SharedKinds[p->kind].asked != 0)
+      return 1;
+  }
+  return 0;
 }
 
 /* the port's: the parties' decisions (cm_DecideParty) and shared runs (cm_StepPartyRun) in the minute step, in the
@@ -5694,34 +5915,41 @@ void cm_DecideParties(void) {
   ai_SharedEnd(region);
 }
 
-int cm_PartyRunStage(const G28REC *p, AITIME *deadline) {
+int cm_PartyRunStage(const G28REC *p, CMRUNSTATE *s) {
   const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
 
+  memset(s, 0, sizeof(*s));
   if (r->id != p->id || r->stage == CM_RUN_NONE)
     return CM_RUN_NONE;
-  *deadline = r->deadline;
+  s->deadline = r->deadline;
+  s->asked = r->asked;
+  s->answered = r->answered;
+  memcpy(s->answers, r->answers, sizeof(s->answers));
   return r->stage;
 }
 
-/* a run as the save holds it: id, stage, the deadline's year, hour, minute and second, the answers */
-void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]) {
+/* a run as the save holds it: id, stage, 4 words 0 (a minute deadline in the block's sixth version, which a load
+   leaves), the answers; and in t its tick deadline, the slots asked and those done */
+void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS]) {
   const CMPARTYRUN *r;
   int i;
 
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     r = &cm_PartyRuns[i];
+    memset(w[i], 0, sizeof(w[i]));
     w[i][0] = r->id;
     w[i][1] = r->stage;
-    w[i][2] = r->deadline.year;
-    w[i][3] = r->deadline.hour;
-    w[i][4] = r->deadline.min;
-    w[i][5] = r->deadline.sec;
     memcpy(&w[i][6], r->answers, sizeof(r->answers));
+    t[i][0] = r->deadline;
+    t[i][1] = r->asked;
+    t[i][2] = r->answered;
   }
 }
 
-/* after the party records (ls_ReadParties packs them from the first record on): each run goes to its party's */
-void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]) {
+/* after the party records (ls_ReadParties packs them from the first record on): each run goes to its party's. A run
+   of a save without t gets its humans asked and its deadline from the loaded game, as if it opened now */
+void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
+                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS]) {
   CMPARTYRUN *r;
   G28REC *p;
   int i;
@@ -5734,11 +5962,15 @@ void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS]) {
     r = &cm_PartyRuns[p - cm_Parties_arr];
     r->id = w[i][0];
     r->stage = w[i][1];
-    r->deadline.year = w[i][2];
-    r->deadline.hour = (unsigned short)w[i][3];
-    r->deadline.min = w[i][4];
-    r->deadline.sec = w[i][5];
     memcpy(r->answers, &w[i][6], sizeof(r->answers));
+    if (t != 0) {
+      r->deadline = t[i][0];
+      r->asked = t[i][1];
+      r->answered = t[i][2];
+    } else
+      cm_ArmRun(p, r);
+    netsum_Trace("load: party %d's run asks %x (%x done) until tick %u%s", p->id, r->asked, r->answered, r->deadline,
+                 t != 0 ? "" : ", from the load");
   }
 }
 
