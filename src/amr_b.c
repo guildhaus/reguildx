@@ -4681,6 +4681,10 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   float m;
 
   (void)f;
+  /* @original 0x49eec0: ai_ChooseAction asks every action's decide with a 0, and this one answered only for 0x33,
+     so "Kredit Nehmen" never ran as an action of its own; a 0 is that top-level ask for this action */
+  if (a == 0)
+    a = 0x33;
   lim[0] = ai_RandomStrides[util_Random(0x10)];
   if (p->kind == AICHAR_CITIZEN)
     return 0;
