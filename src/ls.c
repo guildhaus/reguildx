@@ -116,9 +116,7 @@ static unsigned char ls_SharedKind(const AICHAR *c) {
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
 
-void he_FreeEvents(); /* 0x53d590 */
-
-char *strstr(); /* 0x5de6b0, strstr-like (the "hozfaeller" misspelling check) */
+void he_FreeEvents(void); /* 0x53d590 */
 
 /* 0x519010, the language number of the name s (case-insensitive, one of the five of the table 0x5ee978), 0xffff when unknown; kept in 0x62364c */
 

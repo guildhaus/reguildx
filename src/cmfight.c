@@ -522,7 +522,7 @@ CMBOMB *cm_LayBomb(D3VECTOR *p) {
    and explosion effects at its position) and hurts every scene character within 170.0 by a random weapon damage (0x174)
    scaled by its life value and the distance; returns the number of used slots */
 
-int cm_UpdateBombs() {
+int cm_UpdateBombs(void) {
   int cnt;
   AIWEAPON *w;
   CMBOMB *rec;
@@ -669,7 +669,7 @@ CMGRENADE *cm_ThrowGrenade(D3VECTOR *p, int x, int y) {
    vertex by a random weapon damage (0x176) scaled by its life value and the distance; returns the number of used
    slots */
 
-int cm_UpdateGrenades() {
+int cm_UpdateGrenades(void) {
   int cnt;
   AIWEAPON *w;
   struct D3SM *g;
@@ -804,7 +804,7 @@ void cm_WaitEventStop(int id) {
 }
 /* 0x4cec00, closes the 32 windows of cm_CharInfoWindows */
 
-void cm_CloseCharInfoWins() {
+void cm_CloseCharInfoWins(void) {
   int *p;
 
   for (p = cm_CharInfoWindows; (int)p < (int)(cm_CharInfoWindows + 0x20); p++) {
@@ -942,7 +942,7 @@ void cm_ClearDamagePops(void) {
 }
 /* 0x4cefe0, closes the fight view (cm_FightView) and marks it closed (-1) */
 
-void cm_CloseFightView() {
+void cm_CloseFightView(void) {
   if (cm_FightView != -1) {
     d2_CloseView(cm_FightView);
     cm_FightView = -1;
@@ -1028,7 +1028,7 @@ static void cm_TurnFighters(void) {
    hiding here is the drawing alone, by this machine's viewer; the fight finds him by cm_Unseen. A holder gone from
    the fight stays hidden (the original showed him again) */
 
-void cm_UpdateSceneChars() {
+void cm_UpdateSceneChars(void) {
   AICHAR *c, *d;
   AIWEAPON *w;
   D3TEXFLAGS col;
@@ -1146,7 +1146,7 @@ void cm_DrawScrollArrows(void) {
    a character it does not see (or with DIK_RSHIFT down), "sp_ESCAPE" 0x1c, "sp_CONQUER" 0x1b, "WARE" 0xe;
    cm_HoverObject keeps the object the look was decided for */
 
-void cm_UpdatePointer() {
+void cm_UpdatePointer(void) {
   int i, n = 0, cur = 0x23;
   AICHAR *c;
   AIWEAPON *w;
@@ -1231,7 +1231,7 @@ void cm_UpdatePointer() {
    show the selection, the name with the health in percent ("%1N1 %i%"), the picture of the weapon (replaced when the
    weapon changed) and, for a kind 1 / 2 weapon, the count left; cm_SelectedCount counts the selected ones */
 
-void cm_UpdatePortraits() {
+void cm_UpdatePortraits(void) {
   char buf[0x100];
   int i;
   AICHAR *c;
@@ -1298,7 +1298,7 @@ void cm_UpdatePortraits() {
    (when the character has a weapon), the portrait (checkable), the name text and the value bar of skill 3; then
    cm_UpdatePortraits fills them */
 
-void cm_BuildPortraits() {
+void cm_BuildPortraits(void) {
   AICHAR *c;
   AIWEAPON *w;
   int i, n, x;
@@ -1351,7 +1351,7 @@ void cm_BuildPortraits() {
 }
 /* 0x4cfe70, removes the portrait boxes cm_arPortraits[6] again */
 
-void cm_ClosePortraits() {
+void cm_ClosePortraits(void) {
   int i;
   int t;
 
@@ -1368,7 +1368,7 @@ void cm_ClosePortraits() {
    selected standing scene character is marked (AICHAR.selected) and gets the click comment "_ARBEITER_KOMMENTARE_KLICK" from
    the attacker's or the defender's voice bank (by its building); the picked object becomes ai_ClickedObject. */
 
-void cm_ClickSceneChar() {
+void cm_ClickSceneChar(void) {
   AICHAR *t = cm_CutChar;
   AICHAR *c, *o, **pp;
   D3OBJECT *sel;
@@ -1836,7 +1836,7 @@ char cm_CreateDummyFlag(D3OBJECT *obj, void *ctx) {
 }
 /* 0x4d0ca0, walks the objects of the scene with the callback 0x4d0a80 (the flag dummies) */
 
-void cm_PlaceFlagObjects() {
+void cm_PlaceFlagObjects(void) {
   cm_FlagObjectCount = 0;
   d3_ForEachObject(d3_DefaultScene, 0, 0x100, cm_CreateDummyFlag, 0);
 }

@@ -94,13 +94,13 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
 int he_RegisterEventTypes22(void);
-int he_RegisterEventTypes02();
-int he_RegisterEventTypes03();
-int he_RegisterEventTypes88();
-int he_RegisterEventTypes95();
-int he_RegisterEventTypes99();
-int he_RegisterEventTypes9d();
-int he_RegisterEventTypeA2();
+int he_RegisterEventTypes02(void);
+int he_RegisterEventTypes03(void);
+int he_RegisterEventTypes88(void);
+int he_RegisterEventTypes95(void);
+int he_RegisterEventTypes99(void);
+int he_RegisterEventTypes9d(void);
+int he_RegisterEventTypeA2(void);
 
 #include "ls.h"
 #include "f3init.h"
