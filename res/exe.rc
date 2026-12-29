@@ -1,6 +1,0 @@
-// exe: the resource script, drafted from the image's resource directory. RC reads the files it names
-// from build-cmake/res/exe/, which the build extracts from the user's original (CMakeLists.txt,
-// sha256 checked): no byte of them is committed.
-
-LANGUAGE 7, 1
-101 ICON "icon_101.ico"

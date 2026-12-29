@@ -22,7 +22,6 @@ pub fn build(b: *std.Build) void {
     // The Zig half's mode. Default safe: it keeps its safety checks (bounds, overflow) at full speed.
     const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the Zig half's optimization mode (default: safe)") orelse .safe;
 
-    const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
     // SDL3's MinGW development package: build.zig.zon's, or another one
     const sdl3_dir: std.Build.LazyPath = if (b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: build.zig.zon's)")) |dir|
         b.graph.cwdRelativePath(dir)
@@ -69,7 +68,7 @@ pub fn build(b: *std.Build) void {
     // ---- the C half: reguildx.exe -------------------------------------------------------------------------
     // The game: the units in src/ (gameSources), the original's GildeGold_TL.exe on Direct3D 8. The network game's
     // server is Zig, linked in (below).
-    const c_flags = cFlags(b, debt_warnings);
+    const c_flags = cFlags(b);
     const game_sources = gameSources(b);
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe); the network (net.c, udp.c, the server) on SDL3_net the same way
@@ -616,7 +615,7 @@ fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.Optim
 
 /// The C half's flags: the port's float rules, and dialect crutches inherited from the MSVC 6 original (each one a
 /// modernization item).
-fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
+fn cFlags(b: *std.Build) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.graph.arena, &.{
         "-std=gnu17",
@@ -638,16 +637,8 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
         // a replay of a recorded network game: the messages built on the stack carry no leftovers, include/netrec.h)
         "-ftrivial-auto-var-init=zero",
         "-fno-auto-import", // extern data is addressed directly (no .refptr indirection: no data comes from a DLL)
-        // Loose typing MSVC 6 accepted with a warning; modern clang rejects it by default.
-        "-Wno-error=incompatible-pointer-types",
-        "-Wno-error=return-mismatch",
         "-g",
         "-gdwarf",
-    }) catch @panic("OOM");
-    if (!debt_warnings) flags.appendSlice(b.graph.arena, &.{
-        "-Wno-deprecated-non-prototype",
-        "-Wno-incompatible-pointer-types",
-        "-Wno-incompatible-function-pointer-types",
     }) catch @panic("OOM");
     return flags.items;
 }
