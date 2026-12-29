@@ -1590,10 +1590,12 @@ void he_RunRandomMessage(AIJOB *e) {
 /* 0x545670, a Ghidra miss (disassembled): the alloc handler of the patrol event 0x43, once it is started (opts bit
    4 clear): the start clock is now; of the buildings of kind 6 (gm_BuildQuery 1, 6) up to 8 with a scene object,
    other than the target and the start and not of type 0x47, within 950 of the target's object are collected, and
-   up to four of them in a random order (gm_Shuffled) become its way (patrolWay, else -1); prints the
+   up to four of them in a random order (gm_Shuffled) become its way (patrolWay, -1 the rest); prints the
    "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0.
    The port's: a shared kind (he_errand.h), its alloc in the events' region on every machine: the way drawn from the
-   events' stream and set as a patrol step in place (pcmd.h sim_PatrolStepHere) */
+   events' stream and set as a patrol step in place (pcmd.h sim_PatrolStepHere). Without a building near the target
+   the way is all -1 and the patrol stays at it: the original kept its message's words there, 0 from a computer's,
+   a way through building 0 */
 void he_AllocPatrol(AIJOB *e) {
   AIBLD *target, *b;
   D3OBJECT *p, *q;
@@ -1635,13 +1637,13 @@ void he_AllocPatrol(AIJOB *e) {
         cand[n++] = b->id;
     }
   }
+  memset(way, -1, sizeof(way));
   if (n != 0) {
-    memset(way, -1, sizeof(way));
     gm_Shuffled((unsigned char)n, pick);
     for (k = 0; k < n && k < 4; k++)
       way[k] = cand[pick[k]];
-    sim_PatrolStepHere(e, HE_PATROL_SET_WAY, 0, 0, 0, 0, 0, 0, 0, way);
   }
+  sim_PatrolStepHere(e, HE_PATROL_SET_WAY, 0, 0, 0, 0, 0, 0, 0, way);
   sprintf(buf, "STREIFE_INIT: Target: %i, Way: %i, %i, %i, %i, Start: %i",
           e->patrolTarget, e->patrolWay[0], e->patrolWay[1], e->patrolWay[2],
           e->patrolWay[3], e->patrolStart);
