@@ -305,6 +305,7 @@ struct AIOBJ *gm_FindMarketObject(int id);              /* 0x500ec0 */
 int gm_FreeCapacity(struct AIOBJ *l, int id, int n);    /* 0x50ab80 */
 struct AIOBJ *gm_GetGebaeudeHauptraum(struct AIBLD *b); /* 0x501ce0 */
 int gm_CharCash(struct AICHAR *c);                 /* 0x509e60 */
+int gm_StallValue(struct AIBLD *b);                 /* 0x509f80 */
 float gm_GoodsPrice(unsigned id, unsigned char p);      /* 0x5089c0 */
 float gm_ItemPrice(int item, unsigned char n);          /* 0x5087f0 */
 float gm_Liking(unsigned a, unsigned b, int c);         /* 0x50c550 */

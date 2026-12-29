@@ -5555,7 +5555,10 @@ float gm_ItemPrice(int item, unsigned char n) {
     if (g->in[i] == 0)
       break;
     if (g->in[i] != 0xffff)
-      s = gm_ItemPrice(g->in[i], n) * g->need[i] / g->batch + s;
+      /* @original took the parts' price for n pieces, so that the cached price followed the n of the first call
+         (an equipment's fill in a worth window on one machine, 100 in the AI's on another): the port's parts are
+         priced per 100 pieces, as the cache holds them */
+      s = gm_ItemPrice(g->in[i], 100) * g->need[i] / g->batch + s;
     else
       sprintf(
           buf,

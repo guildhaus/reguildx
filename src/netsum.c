@@ -242,6 +242,40 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 #define NS_CHF_STAFF AI_CHF_STAFF_CHECKED
 #define NS_CHF_MASTER (AI_CHF_MASTER_DONE | AI_CHF_DEPOSITS_ORDERED)
 
+/* the humans' worth (gm_GetWorth: cash, and per owned building its equipment's value at its condition and its
+   stall's goods) and the parts, by character and building slot; -1 none. Taken with the global searches' cursors kept
+   (gm_SaveQueries), as the minute's message can come inside a search. The prices' cache it may fill holds the same
+   value whoever fills it first (f3gmt.c gm_ItemPrice) */
+static int ns_Worths[AI_MAX_CHARS], ns_Cash[AI_MAX_CHARS];
+static int ns_Equip[AI_MAX_BUILDINGS], ns_Stall[AI_MAX_BUILDINGS];
+
+static void ns_CollectWorth(void) {
+  GMQUERIES q;
+  AICHAR *c;
+  AIBLD *b;
+  int i;
+
+  for (i = 0; i < AI_MAX_BUILDINGS; i++)
+    ns_Equip[i] = ns_Stall[i] = -1;
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    ns_Worths[i] = ns_Cash[i] = -1;
+  if (ai_lpBuildings == 0 || ai_Goods == 0)
+    return;
+  gm_SaveQueries(&q);
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    c = &ai_Chars[i];
+    if (c->id == AI_NO_CHAR || !AICHAR_IS_HUMAN(c->kind))
+      continue;
+    ns_Worths[i] = gm_GetWorth((unsigned short)i);
+    ns_Cash[i] = gm_CharCash(c);
+    for (b = gm_BuildQuery(1, 3, i); b != 0; b = gm_BuildNext()) {
+      ns_Equip[b - ai_lpBuildings] = gm_EquipmentValue(b, b->condition);
+      ns_Stall[b - ai_lpBuildings] = gm_StallValue(b);
+    }
+  }
+  gm_RestoreQueries(&q);
+}
+
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "id", c->id);
   /* a human player is kind 6 on its own machine and 7 on the others: one kind here, the raw one local (ownKind) */
@@ -348,6 +382,12 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
      take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
   ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
+  /* a human's worth (gm_GetWorth) as the dynasties' window shows it: his cash here, his buildings' parts in their
+     rows (ns_Worth) */
+  if (AICHAR_IS_HUMAN(c->kind)) {
+    ns_Int(r, "worth", ns_Worths[c - ai_Chars]);
+    ns_Int(r, "worth.cash", ns_Cash[c - ai_Chars]);
+  }
 }
 
 /* a graveyard's graves (AIBLD.yard, grave.c): changed by messages on every machine (the burials, raisings, care,
@@ -469,6 +509,10 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "budget", b->budget);
   ns_Setting(r, b);
   ns_Uint(r, "mainRoom", b->mainRoom);
+  if (ns_Equip[b - ai_lpBuildings] != -1) {
+    ns_Int(r, "worth.equip", ns_Equip[b - ai_lpBuildings]);
+    ns_Int(r, "worth.stall", ns_Stall[b - ai_lpBuildings]);
+  }
   /* local: the production scroll position, the chimney smoke effect */
   ns_Local(r, 1);
   ns_Int(r, "prodScroll", b->prodScroll);
@@ -1567,6 +1611,7 @@ unsigned long long netsum_Minute(void) {
   ns_CollectBodies();
   ns_CollectObjects();
   ns_CollectApEvents();
+  ns_CollectWorth();
   for (t = 0; t < NS_TABLES; t++) {
     if (t == NS_T_EVT) {
       ns_SumEvents();
