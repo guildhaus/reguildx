@@ -45,6 +45,8 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   AICHAR *o, *c;
   int k, id, n, cnt, i, j, r;
 
+  (void)a;
+  (void)in;
   o = 0;
   if (ctx->kind == 1) {
     if (p->appliedOffice != 0)
@@ -128,6 +130,8 @@ int ai_DecideTableValue(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   AIDEC dec;
   int v;
 
+  (void)a;
+  (void)in;
   if (gv_GetTableRecord(ctx->law, &dec) != 0) {
     if (dec.fn(p, (unsigned char)dec.id, &v) != 0 && v != dec.cur &&
         v >= dec.min && v <= dec.max) {
@@ -147,6 +151,9 @@ int ai_DecidePartnerOtherSex(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   int flags;
   unsigned short id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if (p->money < 3)
     return 0;
   flags = p->sex != 0 ? PARTNER_FLAGS_SEX1 : PARTNER_FLAGS_SEX0;
@@ -162,11 +169,21 @@ int ai_DecidePartnerOtherSex(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 /* 0x4a8bf0, eval callback: one in four */
 
 int ai_EvalOneInFour(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
+  (void)a;
+  (void)p;
+  (void)ctx;
+  (void)in;
+  (void)m;
   return util_Random(4) == 0;
 }
 /* 0x4a8c10, eval callback: always */
 
 int ai_AlwaysTrue(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
+  (void)a;
+  (void)p;
+  (void)ctx;
+  (void)in;
+  (void)m;
   return 1;
 }
 /* 0x4a8c20, eval callback: true one time in four when it is p's slot (netId & 3 = year % 4 and netId & 7 =
@@ -175,6 +192,10 @@ int ai_AlwaysTrue(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 int ai_EvalOwnTimeSlot(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
+  (void)m;
   id = p->netId;
   if ((id & 3) == ai_Time_rec.year % 4 && (id & 7) == ai_Time_rec.hour % 8)
     return util_Random(4) == 0;
@@ -186,6 +207,9 @@ int ai_DecideTwoNearChars(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags[2];
   unsigned short id[2];
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   flags[0] = PARTNER_FLAGS_ANY;
   flags[1] = PARTNER_FLAGS_ANY;
   if (ai_PickPartnerChain(p, 2, flags, 0, (float)util_Random(0x40), id) == 0)
@@ -201,6 +225,9 @@ int ai_DecideNearChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if (p->money < 3)
     return 0;
   flags = PARTNER_FLAGS_ANY;
@@ -228,6 +255,9 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   } mask; /* the class mask, set by halves: VC6 keeps
           them in esi / edi for both calls */
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   mask.h.lo = 0x807d4190;
   mask.h.hi = 1;
   /* @original k unset without a partner: its garbage id found no building, so the decision failed */
@@ -264,6 +294,10 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 /* 0x4a8ee0, eval callback: two in three if p's jobId is of kind 7, else one in four */
 
 int ai_EvalTitleGroup7(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
+  (void)a;
+  (void)ctx;
+  (void)in;
+  (void)m;
   if (gm_TitleGroup(p->jobId) == 7 && util_Random(3) != 0)
     return 1;
   return util_Random(4) == 0;
@@ -277,6 +311,9 @@ int ai_DecideUnfriendlyPair(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   unsigned short id[2];
   float l1, l2;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   flags[0] = PARTNER_FLAGS_ANY;
   flags[1] = PARTNER_FLAGS_ANY;
   if (ai_PickPartnerChain(p, 2, flags, 33.0f, (float)util_Random(0x18) + 77.0f,
@@ -297,6 +334,9 @@ int ai_DecideUnfriendlyPair(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 int ai_EvalGraveCount(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int n, k;
 
+  (void)a;
+  (void)ctx;
+  (void)m;
   if (p->money < 2)
     return 0;
   n = gv_CountOwnedGraves(p->netId);
@@ -319,6 +359,9 @@ int ai_DecideAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   AICHAR *o;
   unsigned char k;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   lim = util_Random(4) + 2;
   if (p->officeKind != 13) {
     n = gv_RankCulprits(ids, cnt, p->id);
@@ -347,6 +390,10 @@ int ai_DecideAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 /* 0x4a9150, eval callback: p with money >= 8 in its year of four (netId % 4 = the year % 4), one in four */
 
 int ai_EvalOwnYearTurn(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
+  (void)a;
+  (void)ctx;
+  (void)in;
+  (void)m;
   if (p->money >= 8 && p->netId % 4 == ai_Time_rec.year % 4 && util_Random(4) == 0)
     return 1;
   return 0;
@@ -361,6 +408,9 @@ int ai_DecideSuitor(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   unsigned int n;
   unsigned int fl;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if (ai_Time_rec.year % 4 == p->netId % 4 && gm_FindChar(p->relatives[0]) == 0) {
     for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
       if (r->partner2 == p->netId)
@@ -388,6 +438,9 @@ int ai_DecideCloseAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   AICHAR *o;
   unsigned char k;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   lim = util_Random(8) + 5;
   if (p->officeKind != 13) {
     n = gv_RankCulprits(ids, cnt, p->id);
@@ -424,6 +477,9 @@ int ai_DecideOfficeAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   int n, i, j;
   AICHAR *o;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if (p->money >= 2 && (p->flags1c8 & AI_CHF_BLACKMAILER) == 0) {
     n = gv_RankCulprits(ids, cnt, p->id);
     if (n > 0) {
@@ -454,6 +510,9 @@ int ai_DecideAcceptedChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if (p->money < 2)
     return 0;
   flags = PARTNER_FLAGS_ANY;
@@ -473,6 +532,9 @@ int ai_DecideUnflaggedChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if (p->money >= 3 && (p->flags1c8 & AI_CHF_QUARREL) == 0) {
     flags = PARTNER_FLAGS_ANY;
     if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x20) + 18.0f,
@@ -493,6 +555,9 @@ int ai_DecideFarChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if ((p->flags1cc & AI_CHF2_INTERROGATED) != 0)
     return 0;
   flags = PARTNER_FLAGS_ANY_OFFICE;
@@ -510,6 +575,9 @@ int ai_DecideCloseChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
 
+  (void)a;
+  (void)ctx;
+  (void)in;
   if ((p->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
     return 0;
   if (p->money < 8)
@@ -535,6 +603,8 @@ int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   int id, n, i;
   unsigned int r;
 
+  (void)a;
+  (void)in;
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0)
     return 0x20;
   if (p->money < 4)
@@ -582,6 +652,8 @@ int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   int id, n, i;
   unsigned int r;
 
+  (void)a;
+  (void)in;
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0)
     return 0x20;
   if (p->money < 4)
@@ -629,6 +701,7 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   int n1, n2, i, k, kind, side, r;
   AIJOB *j;
 
+  (void)c;
   memset(&ctx, 0, sizeof(ctx));
   n2 = 0;
   ctx.partner = 0;
@@ -822,6 +895,7 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   int n1, n2, i, k, kind, side, r;
   AIJOB *j;
 
+  (void)c;
   memset(&ctx, 0, sizeof(ctx));
   n2 = 0;
   ctx.partner = 0;
@@ -964,6 +1038,7 @@ int ai_PickPamphletTarget(AICHAR *p, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
 
+  (void)in;
   k = 0;
   if (p->money < 1)
     return 0;
@@ -1024,6 +1099,7 @@ int ai_DecideCharPair(AICHAR *p, AIARG *in, AIARG *m) {
   unsigned short id, id2;
   float f;
 
+  (void)in;
   ids[0] = 0xffff;
   ids[1] = 0xffff;
   ids[2] = 0xffff;
@@ -1054,6 +1130,7 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
   AICHAR *o;
 
+  (void)in;
   if (m->kind != 7)
     return 0;
   o = gm_FindChar(m->ref);
@@ -1083,6 +1160,7 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
   AICHAR *o;
 
+  (void)in;
   if (m->kind != 7)
     return 0;
   o = gm_FindChar(m->ref);
@@ -1112,6 +1190,7 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
 int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
 
+  (void)in;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&msg, 0, sizeof(msg));
@@ -1507,6 +1586,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   AIBLD *b, *best;
   AICHAR *o;
 
+  (void)o2;
   v = gm_TitleJob(p->id, 0xe);
   bestv = 0;
   best = 0;
@@ -1562,6 +1642,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
 int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
 
+  (void)s2;
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CURSE_USED, 0);
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, -m->arg2);
   memset(&msg, 0, sizeof(msg));
@@ -1586,6 +1667,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   AIBLD *b, *best;
   AIBTYPE *bt;
 
+  (void)o2;
   v = gm_TitleJob(p->id, 0xe);
   k = 0;
   if ((a == 0x46 || a == 0) && c == 0 && v != 0 && p->kind != AICHAR_CITIZEN &&
@@ -1642,6 +1724,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
 int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
 
+  (void)s2;
   gm_SendMoneyDelta(p->netId, -m->arg2);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
@@ -1665,6 +1748,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   AIBLD *b;
   AICHAR *o;
 
+  (void)o2;
   v = gm_TitleJob(p->id, 0xe);
   flags = 0;
   if ((p->flags1cc & AI_CHF2_HOMAGE_USED) != 0 || p->money < 2)
@@ -1700,6 +1784,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
 int ai_ExecEhrerbietung(AICHAR *p, AIARG *m, AIARG *s2) {
   AICHAR *o;
 
+  (void)s2;
   o = gm_FindChar(m->ref);
   if (o == 0)
     return 0;

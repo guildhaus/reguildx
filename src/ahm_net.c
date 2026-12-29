@@ -329,6 +329,7 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   AHMSLOT *q;
   int i;
 
+  (void)m;
   c = gm_FindChar(rec->id);
   if (c != 0) {
     sp = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);

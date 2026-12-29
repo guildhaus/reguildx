@@ -575,6 +575,7 @@ void ai_PlanSlots(AICHAR *ch, AIOBJ *b) {
   AIOBJ *x;
   AIOBJ *o;
 
+  (void)ch;
   for (i = 0; i < ai_NSlots; i++) {
     s = &ai_Slots[i];
     if (!(s->flags & 0x20) && !(s->flags & 0x200) && s->pending == 0 &&
@@ -3940,6 +3941,7 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
   int *p;
   int i, j, k, n, sum, id, found, item;
 
+  (void)obj;
   n = ai_NSlots;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == ch->bld &&

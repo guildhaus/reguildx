@@ -129,6 +129,9 @@ int(evt_ImportCommand)(char *name, EVTCMD fn, int rettype, int nargs, ...) {
 int evt_StartScript(void *obj, int id, char *name, int arg) {
   EVTSCRIPT *sc;
 
+  (void)obj;
+  (void)id;
+  (void)arg;
   sc = evt_Load(name);
   if (sc) {
     evt_RunScript(sc);
@@ -141,6 +144,9 @@ int evt_StartScript(void *obj, int id, char *name, int arg) {
 
 int (*evt_GetStartScript(void *obj, int id, char *name))(void *obj, int id,
                                                          char *name, int arg) {
+  (void)obj;
+  (void)id;
+  (void)name;
   return evt_StartScript;
 }
 /* 0x42b710, resets evt_NoGroup to -1 */

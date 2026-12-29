@@ -196,6 +196,7 @@ int ai_RandomMissionType(int kind) {
 G13MIS *ai_NewMission(int owner, int type, int x) {
   int i;
 
+  (void)x;
   if (ai_MissionMode == 5) {
     ai_Missions[0].type = type;
     ai_Missions[0].owner = owner;
@@ -538,6 +539,7 @@ int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
   AIBTYPE *bt;
   int k, n, j, ok;
 
+  (void)t;
   k = gm_BuildingTypeOfJob(c->jobId);
   if (k == 0)
     return 0;
@@ -622,6 +624,7 @@ int ai_CondCharShare(AICHAR *c, G13TYPE *t) {
 int ai_CondCharHoldsKinds(AICHAR *c, G13TYPE *t) {
   G13STAT s;
 
+  (void)t;
   ai_CharBuildingShare(c, 0x13, &s);
   if (s.v < 1.0f)
     return 0;
@@ -639,6 +642,7 @@ int ai_CondCharHoldsKinds(AICHAR *c, G13TYPE *t) {
 int ai_CondCharHoldsThreeOfEach(AICHAR *c, G13TYPE *t) {
   G13STAT s;
 
+  (void)t;
   ai_CharBuildingShare(c, 0x15, &s);
   if (s.n < 3 || s.v < 1.0f)
     return 0;
@@ -673,6 +677,7 @@ int ai_PlayerHeldBuildings(AICHAR *c, G13TYPE *t) {
   G13STAT s;
   int n;
 
+  (void)c;
   ai_PlayerShare(0x15, &s);
   if (s.n > 0 && s.v < 1.0f)
     return 0;
@@ -704,6 +709,7 @@ int ai_PlayerHeldBuildings(AICHAR *c, G13TYPE *t) {
 int ai_CondPlayerHeldKindsTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
   G13STAT s;
 
+  (void)c;
   ai_PlayerShare(0x0b, &s);
   if (s.n > 0 && s.v < 1.0f)
     return ai_TimedCondition(m, 0, t->threshold);
@@ -720,6 +726,7 @@ int ai_CondPlayerHeldKindsTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
 int ai_CondPlayerShare(AICHAR *c, G13TYPE *t) {
   G13STAT s;
 
+  (void)c;
   ai_PlayerShare(0, &s);
   if (t->goal * 0.01f <= s.v)
     return 1;
@@ -731,6 +738,8 @@ int ai_CondPlayerShare(AICHAR *c, G13TYPE *t) {
 int ai_CondDecisionSumZero(AICHAR *c, G13TYPE *t) {
   int rec[12];
 
+  (void)c;
+  (void)t;
   if (ord_WeightedRecordSum(rec) == 0.0f)
     return 1;
   return 0;
@@ -744,6 +753,7 @@ struct ORDSTATS;
 int ai_CondRatingBaseTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
   ORDSTATS e;
 
+  (void)c;
   if (ai_Time_rec.year < 10)
     return 0;
   ord_GetStatistics(&e);
@@ -758,6 +768,8 @@ int ai_CondRatingBaseTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
 int ai_CondTownDecline(AICHAR *c, G13TYPE *t) {
   ORDSTATS e;
 
+  (void)c;
+  (void)t;
   if (ord_GetStatistics(&e) > 0.1)
     return 0;
   if (e.col[3] < 0.3f)
@@ -774,6 +786,8 @@ int ai_CondTownDecline(AICHAR *c, G13TYPE *t) {
 int ai_CondPlayerHoldsNoBuilding(AICHAR *c, G13TYPE *t) {
   AIBLD *b;
 
+  (void)c;
+  (void)t;
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
     if (b->owner != 0xffff && ai_Chars[b->owner].kind == AICHAR_COMPUTER)
       return 0;
@@ -1074,6 +1088,7 @@ void ai_MissionEndDialog(int id) {
 
 /* 0x4b5950, sets ai_GameOver and runs 0x53bb20 through 0x52fb50 */
 void ai_QuitGame(int x) {
+  (void)x;
   ai_GameOver = 1;
   sv_PopTo(main_GameLoop);
 }

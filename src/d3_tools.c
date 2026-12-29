@@ -998,6 +998,7 @@ D3PATH *d3t_MoveObjectPath(D3OBJECT *obj, int time, int n, D3OBJECT **path) {
    starts tl:0x413710), the /OPT:ICF survivor that main_Init's callback, gm_ReleaseCharacter and the TL's other empty
    functions reach (17 calls); the TL builds no software geometry (no d3_InflateObject in its d3_engine). */
 void d3t_InflateObjectTree(D3OBJECT *obj) {
+  (void)obj;
 }
 /* 0x413b30, allocates and initialises the rain system for count drops: the D3TRAIN and its drop
    list, the counts, wind vectors and times from d3_Time, the saved camera pose, and per drop a random
@@ -1762,6 +1763,7 @@ D3PARTSYS *d3t_CreateEmitter(D3OBJECT *obj, char *tex, char flag,
   D3PARTSYS *ps = 0;
   D3TEXFLAGS flags;
 
+  (void)unused;
   if (obj && obj->info && obj->info->mesh) {
     flags.all = 0;
     flags.b[0] = 0x7f;
@@ -1988,6 +1990,7 @@ D3PARTSYS *d3t_CreateSmoke(void *parent, D3VECTOR *pos, int count, float size,
 
   int i;
 
+  (void)unused;
   flags.all = 0;
   flags.b[0] = 0x7f;
   flags.b[2] |= 2;
@@ -2171,6 +2174,7 @@ void d3t_CreateSnowMipmaps(void) { d3t_CreateWeatherBuffers(); }
 /* 0x417150, fades the sun rays out: SunFade = -1 from now; keeps b in d3t_SunFadeOutArg (sv_WeatherFrame passes
    the rays object and 1; nothing reads the value) */
 void d3t_FadeOutSunRays(D3OBJECT *unused, int b) {
+  (void)unused;
   d3t_SunFade = -1;
   d3t_SunFadeStart = d3_Time;
   d3t_SunFadeOutArg = b;
@@ -2178,6 +2182,7 @@ void d3t_FadeOutSunRays(D3OBJECT *unused, int b) {
 /* 0x417170, fades the sun rays in: SunFade = 1 from now, d3t_SunFadeOutArg cleared */
 
 void d3t_FadeInSunRays(D3OBJECT *unused) {
+  (void)unused;
   d3t_SunFade = 1;
   d3t_SunFadeStart = d3_Time;
   d3t_SunFadeOutArg = 0;

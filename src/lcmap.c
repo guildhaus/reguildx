@@ -1464,6 +1464,7 @@ void ai_PlagueMessage(AICHAR *c, void *bld) {
   char local[64];
   int v;
 
+  (void)bld;
   v = util_Random(2);
   if (AICHAR_IS_HUMAN(c->kind)) {
     sprintf(local, "_KATASTROPHE_PEST_HS_0%i", v + 3);

@@ -68,6 +68,7 @@ int ai_DecideLawSeverity(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n, r;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
@@ -107,6 +108,7 @@ int ai_DecideLaw1(AICHAR *p, int a, int *out) {
   float f, x, u, v, w, g;
   int t, n, r;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
@@ -154,6 +156,7 @@ int ai_DecideLaw1(AICHAR *p, int a, int *out) {
 int ai_DecideStateReligion(AICHAR *p, int a, int *out) {
   AIDEC d;
 
+  (void)a;
   gv_GetTableRecord(2, &d);
   if (p->faith == 0 && d.cur == 1) {
     if (p->loyalty < 0.4f)
@@ -183,6 +186,7 @@ int ai_DecideLaw3(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
@@ -213,6 +217,7 @@ int ai_DecideLaw4(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int n;
 
+  (void)a;
   gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
@@ -239,6 +244,7 @@ int ai_DecideUpkeepRate(AICHAR *p, int a, int *out) {
   AIDEC d;
   int n, t;
 
+  (void)a;
   n = min((int)((3.0f - p->mood[3][0]) * 5.0f), 4);
   t = gm_TitleGroup(p->jobId);
   if ((t == 8 || t == 9) && n > 1)
@@ -256,6 +262,7 @@ int ai_DecideBuildingCost(AICHAR *p, int a, int *out) {
   AIDEC d;
   int n;
 
+  (void)a;
   n = min((int)((p->mood[3][0] - 2.0f) * 5.0f), 4);
   gv_GetTableRecord(6, &d);
   if (n != d.cur) {
@@ -270,6 +277,7 @@ int ai_DecideLaw7(AICHAR *p, int a, int *out) {
   AIDEC d;
   int n;
 
+  (void)a;
   gm_TitleGroup(p->jobId);
   n = min((int)((p->mood[3][0] - 2.0f) * 5.0f), 4);
   n = max(1, n);
@@ -289,6 +297,7 @@ int ai_DecideIncomeTaxRate(AICHAR *p, int a, int *out) {
   float f;
   int t, n, m, k;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   if (ai_Time_rec.year >= 4) {
     gv_GetTableRecord(9, &d);
@@ -329,6 +338,7 @@ int ai_DecideGuildTaxRate(AICHAR *p, int a, int *out) {
   float f;
   int t, n, m, k;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   k = 0;
   if (ai_Time_rec.year >= 10) {
@@ -377,6 +387,7 @@ int ai_DecideChurchTaxRate(AICHAR *p, int a, int *out) {
   AIDEC d;
   int t, n, k;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   gv_GetTableRecord(11, &d);
   k = d.max - d.min;
@@ -403,6 +414,7 @@ int ai_DecideTradeTaxRate(AICHAR *p, int a, int *out) {
   AIDEC d;
   int t, k;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   if (ai_Time_rec.year >= 4) {
     gv_GetTableRecord(12, &d);
@@ -426,6 +438,7 @@ int ai_DecideInheritanceTaxRate(AICHAR *p, int a, int *out) {
   float x;
   int k, n;
 
+  (void)a;
   x = max(min((3.0f - p->mood[3][0]) * (p->f01c / 700.0f), 1.0f), 0.0f);
   gv_GetTableRecord(13, &d);
   k = d.max - d.min;
@@ -442,6 +455,7 @@ int ai_DecideBankRate(AICHAR *p, int a, int *out) {
   AIDEC d;
   int t, k;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   if (ai_Time_rec.year >= 4) {
     gv_GetTableRecord(14, &d);
@@ -466,6 +480,8 @@ int ai_DecideOfficePayRate(AICHAR *p, int a, int *out) {
   AIOBJ *o;
   int m, k, n;
 
+  (void)p;
+  (void)a;
   if (ai_Time_rec.year < 4)
     return 0;
   gv_GetTableRecord(15, &d);
@@ -500,6 +516,7 @@ int ai_DecideGuiltWeights(AICHAR *p, int a, int *out) {
   float x, u, w;
   int t;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   x = max(p->mood[6][0] - 2.0, p->mood[7][0] - 2.0);
   u = (p->mood[9][0] - 2.0) * p->mood[9][2];
@@ -529,6 +546,7 @@ int ai_DecideGoodsGuiltWeights(AICHAR *p, int a, int *out) {
   float x, u, w;
   int t;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   x = (float)(p->mood[10][0] - 2.0);
   u = (p->mood[9][0] - 2.0) * p->mood[9][2];
@@ -556,6 +574,7 @@ int ai_DecideTrankGuiltWeights(AICHAR *p, int a, int *out) {
   float x, u, w;
   int t;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   x = (float)(p->mood[10][0] - 2.0);
   u = (p->mood[9][0] - 2.0) * p->mood[9][2];
@@ -583,6 +602,7 @@ int ai_DecideThreatenGuiltWeights(AICHAR *p, int a, int *out) {
   float f, x, u, w;
   int n;
 
+  (void)a;
   gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
@@ -609,6 +629,7 @@ int ai_DecideLaw20(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int n;
 
+  (void)a;
   gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
@@ -636,6 +657,7 @@ int ai_DecideBeatUpGuiltWeights(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int n;
 
+  (void)a;
   gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
@@ -663,6 +685,7 @@ int ai_DecideBlackmailGuiltWeights(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
@@ -693,6 +716,7 @@ int ai_DecideLaw23(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
@@ -723,6 +747,7 @@ int ai_DecideSabotageGuiltWeights(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
@@ -751,6 +776,7 @@ int ai_DecideLaw25(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
@@ -781,6 +807,7 @@ int ai_DecideLaw26(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
@@ -812,6 +839,7 @@ int ai_DecideLaw8(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int n, i, found, own;
 
+  (void)a;
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -869,6 +897,7 @@ int ai_DecideLaw27(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
@@ -899,6 +928,7 @@ int ai_DecideLaw28(AICHAR *p, int a, int *out) {
   float f, x, u, v, w;
   int t, n;
 
+  (void)a;
   t = gm_TitleGroup(p->jobId);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);

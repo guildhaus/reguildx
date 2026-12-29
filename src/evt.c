@@ -289,6 +289,7 @@ char *evt_FindLogic(char *s, char *op, char *end) {
   char *p = s;
   int n = 0;
 
+  (void)op;
   if (*s != '&' && s[1] != '&' && *s != '|' && s[1] != '|')
     for (; p < end && *p != ')' && *p != ';' && *p != '(' && *p != '{'; p++) {
       if (*p == '&' && p[1] == '&')

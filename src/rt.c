@@ -163,6 +163,7 @@ int rt_PutRouteMark(LCMAPWIN *win, int cart, RTPOINT *list, RTPOINT *p) {
   int o;
   int index;
 
+  (void)cart;
   hmap = d3_Scenes_afa5[0].hmap;
   originX = ai_Towns[ai_TownSlot].townX;
   originY = ai_Towns[ai_TownSlot].townY;
@@ -215,6 +216,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
   int i;
   int o;
 
+  (void)x;
   ret = def;
   t = &ai_BTypesPtr[b->type];
   w = d2_OpenForm(0, 0, "misc\\routing_choose_good_enhanced");
@@ -320,6 +322,7 @@ int rt_ChooseRouteGood(int x, RTPOINT *p) {
   int goods[24];
   RTPOINT *q;
 
+  (void)x;
   ret = 0;
   n = 0;
   for (q = p; q != 0; q = q->next) {
@@ -388,6 +391,7 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
   int n;
   int o;
 
+  (void)x;
   ret = def;
   first = 1;
   last = -1;

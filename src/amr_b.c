@@ -163,39 +163,66 @@ void ai_RollCharFlags(void) {
    and b == 0 it offers its own action id 6, else 0 */
 
 int ai_DecideDummyRighteousness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
+  (void)p;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   return b ? 0 : 6;
 }
 /* 0x495fc0, execute of the dummy action "DummyRechtschaffenheit" (6): returns the action id 6, no other effect */
 
-int ai_ExecuteDummyRighteousness(AICHAR *p, AIARG *s1, AIARG *s2) { return 6; }
+int ai_ExecuteDummyRighteousness(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 6;
+}
 /* 0x495fd0, decide of the dummy action "DummySicherheit" (7): with no sub-action running (a == 0)
    and b == 0 it offers its own action id 7, else 0 */
 
 int ai_DecideDummySafety(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
+  (void)p;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   return b ? 0 : 7;
 }
 /* 0x495ff0, execute of the dummy action "DummySicherheit" (7): returns the action id 7, no other effect */
 
-int ai_ExecuteDummySafety(AICHAR *p, AIARG *s1, AIARG *s2) { return 7; }
+int ai_ExecuteDummySafety(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 7;
+}
 /* 0x496000, decide of the dummy action "DummyFortpflanzung" (8): with no sub-action running (a == 0)
    and b == 0 it offers its own action id 8, else 0 */
 
 int ai_DecideDummyProcreation(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
+  (void)p;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   return b ? 0 : 8;
 }
 /* 0x496020, execute of the dummy action "DummyFortpflanzung" (8): returns the action id 8, no other effect */
 
-int ai_ExecuteDummyProcreation(AICHAR *p, AIARG *s1, AIARG *s2) { return 8; }
+int ai_ExecuteDummyProcreation(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 8;
+}
 /* 0x496030, decide of the dummy action "DummyUnversehrtheit" (1): with no sub-action running (a == 0)
    and b == 0 it offers its own action id 1, else 0 */
 
 int ai_DecideDummyHealth(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
+  (void)p;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   return b == 0;
@@ -204,24 +231,40 @@ int ai_DecideDummyHealth(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    and b == 0 it offers its own action id 2, else 0 */
 
 int ai_DecideDummyJob(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
+  (void)p;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   return b ? 0 : 2;
 }
 /* 0x496070, execute of the dummy action "DummyBeruf" (2): returns the action id 2, no other effect */
 
-int ai_ExecuteDummyJob(AICHAR *p, AIARG *s1, AIARG *s2) { return 2; }
+int ai_ExecuteDummyJob(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 2;
+}
 /* 0x496080, decide of the dummy action "DummyVergnuegen" (3): with no sub-action running (a == 0)
    and b == 0 it offers its own action id 3, else 0 */
 
 int ai_DecideDummyPleasure(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
+  (void)p;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   return b ? 0 : 3;
 }
 /* 0x4960a0, execute of the dummy action "DummyVergnuegen" (3): returns the action id 3, no other effect */
 
-int ai_ExecuteDummyPleasure(AICHAR *p, AIARG *s1, AIARG *s2) { return 3; }
+int ai_ExecuteDummyPleasure(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 3;
+}
 /* 0x4960b0, decide of action 4: a random affordable skill below 252 to train (o1 kind 0xe, ref the skill, arg2 the price), else first the building it needs */
 
 int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
@@ -233,6 +276,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   unsigned int i;
   int count, k, v, id, r;
 
+  (void)a;
   count = 5;
   ids[0] = 0x3a;
   ids[1] = 0x1a;
@@ -366,6 +410,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
+  (void)s2;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
@@ -390,6 +435,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   unsigned int i;
   int best, second, ka, kb, k, v, id, r, sum;
 
+  (void)a;
   best = 0;
   second = 0;
   ids[0] = 0x3a;
@@ -545,6 +591,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
+  (void)s2;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
@@ -642,6 +689,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   float g, best, hi;
   int m, lim, n, j, bi, lo, hi2, r;
 
+  (void)a;
   if (b)
     return 0;
   if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
@@ -853,6 +901,7 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    pass's region (aishared.h): the application's group is checked and applied in place */
 
 int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)s2;
   if (s1->kind != 10)
     return 0;
   /* the port's: fixes the original's test of the result as nonzero (0x49764d: `neg eax; sbb eax, eax; and eax, 0xa`),
@@ -871,6 +920,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   unsigned short k;
   AIGOOD *g;
 
+  (void)p;
   if (b != 1 || o1->kind != 2 || ai_Goods[o1->ref].noSale ||
       ai_Goods[o1->ref].type == 2)
     return 0;
@@ -959,6 +1009,7 @@ int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o, *it;
   int id, price;
 
+  (void)p;
   if (s2->kind == 1) {
     o = gm_FindObjectInst(s2->ref);
     if (!o)
@@ -1003,6 +1054,7 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AICHAR *c;
   int v, n;
 
+  (void)a;
   if (p->kind == AICHAR_CITIZEN)
     return 0;
   if (b != 1)
@@ -1041,6 +1093,7 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteBuyRoom(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIBLD *bld;
 
+  (void)p;
   bld = gm_FindBuildingById(s2->ref);
   if (!bld)
     return 0;
@@ -1057,6 +1110,8 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   float lim, f;
   int i, d, v;
 
+  (void)a;
+  (void)b;
   if (o1->kind == 0) {
     d = util_Random(0x24) + 0x23;
     best = 0;
@@ -1140,6 +1195,7 @@ int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   unsigned int lo, hi;
   int i, n, lim, r;
 
+  (void)a;
   if (p->kind == AICHAR_CITIZEN)
     return 0;
   memset(&buf, 0, sizeof(buf));
@@ -1268,6 +1324,7 @@ found:
 int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIJOB *j;
 
+  (void)s2;
   if (s1->kind != 4)
     return 0;
   for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j != 0; j = he_NextEvent()) {
@@ -1492,6 +1549,7 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int item, cart;
   int r;
 
+  (void)a;
   if (p->kind == AICHAR_CITIZEN)
     return 0;
   if (f == 0 && o1->kind != 0)
@@ -1777,6 +1835,9 @@ int ai_DecideUpgradeBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_DecideVisitMedicus(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ORDMSG buf;
 
+  (void)b;
+  (void)o1;
+  (void)o2;
   if (a)
     return 0;
   memset(&buf, 0, sizeof(buf));
@@ -1788,6 +1849,8 @@ int ai_DecideVisitMedicus(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteVisitMedicus(AICHAR *p, AIARG *s1, AIARG *s2) {
   ORDMSG buf;
 
+  (void)s1;
+  (void)s2;
   memset(&buf, 0, sizeof(buf));
   buf.kind = 1;
   return ord_DispatchOrder(2, p, &buf) == 2 ? 0x16 : 0;
@@ -1817,6 +1880,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   float g;
   int m, x, v, r;
 
+  (void)a;
   m = gm_CharCurrency(p, ai_TownSlot);
   if (!b) {
     if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
@@ -1915,6 +1979,7 @@ int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
   AIBLD *bl;
 
+  (void)s2;
   if (s1->kind != 4)
     return 0;
   bl = gm_FindBuildingById(s1->ref);
@@ -1965,6 +2030,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   float g, t;
   int m, flags, v, r;
 
+  (void)a;
   m = gm_CharCurrency(p, ai_TownSlot);
   if (!b) {
     memset(&buf, 0, sizeof(buf));
@@ -2058,6 +2124,7 @@ int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
   AICHAR *c;
 
+  (void)s2;
   if (s1->kind != 7)
     return 0;
   c = gm_FindChar(s1->ref);
@@ -2088,6 +2155,8 @@ int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
 int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   int m;
 
+  (void)a;
+  (void)o2;
   if (b != 1) {
     if (b != 0)
       return 0;
@@ -2120,6 +2189,8 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
   int i, n;
   int rank;
 
+  (void)s1;
+  (void)s2;
   b = gm_BuildQuery(1, 5, gt_RATHAUS);
   rank = 2;
   if (b == 0)
@@ -2165,6 +2236,7 @@ int ai_DecideSaveAps(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIACT *act;
   int r, k;
 
+  (void)a;
   if (f != 0)
     return 0;
   s1.arg = 1;
@@ -2193,7 +2265,12 @@ refuse:
 }
 /* 0x49a380, execute callback 0x1a */
 
-int ai_ExecuteSaveAps(AICHAR *p, AIARG *s1, AIARG *s2) { return 0x1a; }
+int ai_ExecuteSaveAps(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0x1a;
+}
 /* 0x49a390, decide callback of "UseObject (Military)" (0x1b): for one of the character's buildings of the kinds in
    mask 0x90010 (ai_PickActionBuilding) whose workers average at least 6 - a random 0..3 in AICHAR.b1c5, the good
    0x161: with fewer than six goods and none usable, the sub-action 0x1c to get it from the character (weight
@@ -2513,6 +2590,7 @@ int ai_ExecuteUseApsObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
+  (void)s2;
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
@@ -2604,6 +2682,7 @@ int ai_ExecuteUseEducationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
+  (void)s2;
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
@@ -2694,6 +2773,7 @@ int ai_ExecuteUseHealthObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
+  (void)s2;
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
@@ -3149,6 +3229,7 @@ int ai_ExecuteUseSafetyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
+  (void)s2;
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
@@ -3190,6 +3271,9 @@ int ai_EvalUsePerfume(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 /* 0x49c170, decide callback 0x23 */
 
 int ai_DecideUsePerfume(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
+  (void)a;
+  (void)p;
+  (void)o2;
   if (o1->kind == 1 && f == 3)
     return 0x23;
   return 0;
@@ -3251,6 +3335,9 @@ int ai_EvalUseTrank(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 /* 0x49c3c0, decide callback 0x24 */
 
 int ai_DecideUseTrank(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
+  (void)a;
+  (void)p;
+  (void)o2;
   if (o1->kind == 1 && f == 4)
     return 0x24;
   return 0;
@@ -3302,6 +3389,7 @@ int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   float w;
   AICHAR *c;
 
+  (void)a;
   flags = AI_CHAIN_SPY;
   r = util_Random(3);
   money = gm_CharCurrency(p, ai_TownSlot);
@@ -3334,6 +3422,7 @@ int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
+  (void)s2;
   if (s1->kind != 7)
     return 0;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
@@ -3362,6 +3451,7 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
   AIOBJ *obj;
   int money;
 
+  (void)a;
   if (f == 2 && s1->kind == 2) {
     bld = gm_FindMarketObject(s1->ref);
     if (bld != 0) {
@@ -3401,6 +3491,7 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIBLD *b;
   AIBLD *list[8];
 
+  (void)a;
   if (f == 0 && (p->netId & 3) == ai_Time_rec.year % 4 &&
       (p->netId & 7) == (int)ai_Time_rec.hour % 8) {
     guilt = gv_CulpritGuilt(p->netId);
@@ -3545,6 +3636,7 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AICHAR *c;
   int r;
 
+  (void)a;
   if (f == 0) {
     if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
       s1.arg = 1;
@@ -3638,6 +3730,7 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG t2 = {0};
   int r;
 
+  (void)a;
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_PAMPHLETS) || util_Random(4) == 0)) {
     if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
@@ -3702,6 +3795,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG s2 = {0};
   int r;
 
+  (void)a;
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_DENOUNCED) || util_Random(8) == 0)) {
     if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
@@ -4585,6 +4679,7 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int i, n, h, j, best;
   float m;
 
+  (void)f;
   lim[0] = ai_RandomStrides[util_Random(0x10)];
   if (p->kind == AICHAR_CITIZEN)
     return 0;
@@ -4970,6 +5065,7 @@ noop:
 int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2) {
   G17TABLEMSG r;
 
+  (void)s2;
   if (s1->arg == 'join') {
     r.op = s1->arg;
     r.charId = p->netId;
@@ -5015,6 +5111,7 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int j, g, i, lo, hi, d;
   float v;
 
+  (void)o2;
   mlo = AI_WORKSHOP_KINDS;
   mhi = AI_WORKSHOP_KINDS_HI;
   if (a == 0 && f == 0 && amt_MayorBonusStep(p) == 1) {
@@ -5099,6 +5196,7 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
 
+  (void)s2;
   if (s1->kind == 0x15) {
     r.kind = 3;
     r.a = s1->ref;
@@ -5118,6 +5216,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIBLD *y;
   int i;
 
+  (void)o2;
   if (f != 0)
     return 0;
   if (a != 0)
@@ -5153,6 +5252,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
 
+  (void)s2;
   if (s1->kind == 4) {
     r.kind = 2;
     r.a = s1->ref;
@@ -5363,6 +5463,7 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   unsigned char k;
   int n;
 
+  (void)o2;
   if (f != 0)
     return 0;
   if (a != 0)
@@ -5398,6 +5499,7 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
 
+  (void)s2;
   if (s1->kind != 7 && s1->kind != 0x16)
     return 0;
   r.kind = s1->arg2;

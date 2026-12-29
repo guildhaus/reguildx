@@ -288,6 +288,7 @@ void ai_GuildCashWindow(AIBLD *bld) {
 void ai_TownCashContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *c;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_TownCashContact, 0x67fff) != 0) {
     if (ai_Chars[ai_PlayerId].officeKind != 0)
@@ -312,6 +313,8 @@ void ai_TownHallContact(AIBLD *building, AIOBJ *room) {
   D3OBJECT *amt = 0;
   D3OBJECT *clicked;
 
+  (void)building;
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_TownHallContact, 0x67fff) != 0) {
     if (ai_RunAllowsContact(0x200) == 1)
@@ -650,6 +653,7 @@ void ai_LawBookContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *recht = 0;
   D3OBJECT *c;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_LawBookContact, 0x67fff) != 0) {
     if (ai_RunAllowsContact(0x1000) == 1) {
@@ -789,6 +793,7 @@ int ai_GuildGiftCallback(AIBLD *place, AIBLD *bld) {
   int id;
   int giveBtn;
 
+  (void)place;
   fee = (int)max(gm_GetWorth(ai_Chars[ai_PlayerId].id) * 0.01f, 160.0f);
   if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], fee, ai_TownSlot) == 0)
     return 0;
@@ -836,6 +841,7 @@ void ai_GuildGiftEntry(AIBLD *building) {
   AMOUNTCFG pick;
   int r;
 
+  (void)building;
   r = amt_CanUseMayorPower2(&ai_Chars[ai_PlayerId]);
   if (r != 1) {
     if (r == -1)
@@ -876,6 +882,7 @@ void ai_GuildLevel1Window(AIBLD *building) {
   int job;
   int id;
 
+  (void)building;
   r = amt_MayorBonusStep(&ai_Chars[ai_PlayerId]);
   if (r != 1) {
     if (r == -1)
@@ -962,6 +969,7 @@ int ai_GuildLevel3RequestCB(AICHAR *pick, int n) {
   int id;
   int ok = 0;
 
+  (void)n;
   win = d2_OpenForm(0, 0, "LOCATIONS\\ZUNFTHAUS\\LEVEL3");
   d2_CentreViewWindows(win);
   d2_SetPointerSprite(0, 0);
@@ -1122,6 +1130,7 @@ void ai_GuildLevel3Entry(void) {
 void ai_GuildLevel2Listener(AIBLD *building, AIOBJ *room) {
   D3OBJECT *c = 0;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GuildLevel2Listener, 0x67fff) != 0) {
     if (amt_CanUseMayorPower2(&ai_Chars[ai_PlayerId]) != 0)
@@ -1144,6 +1153,7 @@ void ai_GuildLevel3Listener(AIBLD *building, AIOBJ *room) {
   int r;
   char c;
 
+  (void)room;
   c = ai_Chars[ai_PlayerId].secondOffice;
   if (c == 0x1e)
     id = TXT_ZM_POLITIK_PARFUMEUR_INFOZEILE;
@@ -1175,6 +1185,7 @@ void ai_GuildLevel3Listener(AIBLD *building, AIOBJ *room) {
 void ai_GuildLevel1Listener(AIBLD *building, AIOBJ *room) {
   D3OBJECT *c = 0;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GuildLevel1Listener, 0x67fff) != 0) {
     if (amt_MayorBonusStep(&ai_Chars[ai_PlayerId]) != 0)
@@ -1316,6 +1327,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
   float x;
   AICHAR *me;
 
+  (void)room;
   buyBtn = -1;
   price = 0;
   graves = gv_CountOwnedGraves(ai_Chars[ai_PlayerId].netId);
@@ -1404,6 +1416,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
   int i;
   char buf[0x200];
 
+  (void)room;
   price = (int)(gm_GetWorth(ai_PlayerId) * 0.01f);
   if (bld == 0 || bld->owner == 0xffff)
     return;
@@ -1663,6 +1676,7 @@ void ai_ConfessionWindow(AIBLD *bld) {
 void ai_ConfessionListener(AIBLD *building, AIOBJ *room) {
   D3OBJECT *c = 0;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_ConfessionListener, 0x67fff) != 0) {
     if ((ai_BuildingPerms & GM_PERM_WORK) == 0)
@@ -1917,6 +1931,7 @@ void ai_ProductionWriteContact(AIBLD *building, AIOBJ *room) {
   D3OBJECT *personalbuch = 0;
   D3OBJECT *transport = 0;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_ProductionWriteContact, 0x67fff) != 0) {
     ai_MarketContact(building);
@@ -2072,6 +2087,7 @@ void ai_DungeonPlanWindow(AIBLD *bld) {
 void ai_DungeonContact(AIBLD *building, AIOBJ *room) {
   D3OBJECT *plan;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_DungeonContact, 0x67fff) != 0) {
     plan = sv_RegisterNamePlate("ob_KERKERPLAN",
@@ -2118,6 +2134,7 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
   int slider;
   int money;
 
+  (void)bld;
   if (amt_GetFirstOffice(0x11, &office) == 0)
     return;
   jailer = gm_FindChar(office.owner);
@@ -2167,6 +2184,7 @@ void ai_DungeonBribeListener(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *bribe = 0;
   int mask;
 
+  (void)room;
   sv_ReleaseNamePlates();
   mask = ai_Chars[ai_PlayerId].heldRounds > 0 ? 0x677ff : 0x67fff;
   while (sv_RunFrame(ai_DungeonBribeListener, mask) != 0) {
@@ -2183,6 +2201,8 @@ void ai_DungeonBribeListener(AIBLD *bld, AIOBJ *room) {
 /* 0x5a3ef0, an empty listener (28 B): the pump 0x5309a0 (this, 0x67fff) until it returns 0 */
 
 void ai_DungeonEmptyListener(AIBLD *building, AIOBJ *room) {
+  (void)building;
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_DungeonEmptyListener, 0x67fff) != 0)
     ;

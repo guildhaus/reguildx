@@ -2324,6 +2324,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
   AIBTYPE *bt;
   float sum;
 
+  (void)factor;
   sum = 0.0f;
   bt = &ai_BTypesPtr[bld->type];
   if (bld->type == gb_KONTOR)
@@ -3606,6 +3607,7 @@ static void *lc_MapPickRun(unsigned int flags, AMOUNTCFG *req, char *name, LCMAP
 }
 
 void *ai_MapPick(unsigned int flags, AMOUNTCFG *req, char *name, LCMAPPICK cb, int unused) {
+  (void)unused;
   return lc_MapPickRun(flags, req, name, cb, 0);
 }
 
@@ -3986,6 +3988,8 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
   AIJOB *ev;
   ORDMSG arg;
 
+  (void)bld;
+  (void)room;
   pics[0] = 0x25e;
   pics[1] = 0x264;
   pics[2] = 0x26a;
@@ -4247,6 +4251,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
   AIMSG msg;
   char text[0x400];
 
+  (void)unused;
   ordered = 0;
   running = 0;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_SPIONAGE); ev != 0;
@@ -4350,6 +4355,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
   char text[0x400];
   ORDMSG arg;
 
+  (void)n;
   ok = -1;
   ordered = 0;
   memset(&arg, 0, sizeof(arg));
@@ -4503,6 +4509,7 @@ void ai_EvidenceBookWindow(AIBLD *bld) {
   int total[0x20];
   LCAMOUNTROW rows[0x20];
 
+  (void)bld;
   me = &ai_Chars[ai_PlayerId];
   win = d2_OpenForm(0, 0, "privillegien\\Beweise_Sichten");
   d2_CentreViewWindows(win);
@@ -4590,6 +4597,9 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
   AIWINDOWROW row;
   char news[0x400];
 
+  (void)n;
+  (void)a;
+  (void)b;
   given = 0;
   if (ch == 0)
     return 0;
@@ -4659,6 +4669,7 @@ void ai_OpenRobberBribe(AIBLD *bld) {
   AMOUNTCFG cfg;
   char text[0x100];
 
+  (void)bld;
   memset(&cfg, 0, sizeof(cfg));
   cfg.mode = 0x40400;
   cfg.kind = 6;
@@ -4689,6 +4700,7 @@ int ai_DrohbriefAmountCB(AICHAR *ch, int unused) {
   AIWINDOWROW row;
   AIMSG msg;
 
+  (void)unused;
   sent = 0;
   if (ch == 0)
     return 0;
@@ -4772,6 +4784,7 @@ int ai_DrohbriefAmountCB(AICHAR *ch, int unused) {
 int ai_DrohbriefWindow(AIBLD *bld) {
   AMOUNTCFG cfg;
 
+  (void)bld;
   memset(&cfg, 0, sizeof(cfg));
   cfg.mode = 0x400;
   cfg.kind = 6;
@@ -4879,6 +4892,7 @@ int ai_PamphletAmountCB(AICHAR *ch, int unused) {
   AIMSG msg;
   char note[0x400];
 
+  (void)unused;
   sent = 0;
   if (ch == 0)
     return 0;
@@ -7556,6 +7570,7 @@ void ai_EquipRowsInit(
   int i, k;
   AIEQUIPROW *row;
 
+  (void)bld;
   for (i = 0; i < 0x20; i++) {
     row = &ai_EquipLines[i];
     row->ch = 0;

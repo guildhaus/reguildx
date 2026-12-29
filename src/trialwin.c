@@ -713,6 +713,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
   int i;
   int ret;
 
+  (void)m;
   ch = chp;
   ret = 0x22;
   if (!AICHAR_IS_HUMAN(ch->kind))
@@ -1099,6 +1100,7 @@ int ai_UniversityWindow(AICHAR *parent, AICHAR *child) {
   int i;
   int ret;
 
+  (void)parent;
   ai_RollStudyOffers(&ai_Chars[ai_PlayerId], offers);
   win = d2_OpenForm(0, 0, "special\\uni");
   d2_CentreViewWindows(win);

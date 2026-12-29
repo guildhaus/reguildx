@@ -758,6 +758,7 @@ void ai_UnlockRoomWindow(AIBLD *rec, AIOBJ *room) {
   int k;
   int zero;
 
+  (void)rec;
   price = room->room.unlockPrice;
   win = d2_OpenForm(0, 0, "Locations\\Domizil\\kabinett");
   d2_SetPointerSprite(0, 0);

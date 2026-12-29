@@ -1190,6 +1190,9 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
   AMTKIND kind;
   int i, k;
 
+  (void)judge;
+  (void)assessor1;
+  (void)assessor2;
   worth = gm_GetWorth(c->id);
   switch (a) {
   case 0:

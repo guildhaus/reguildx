@@ -35,6 +35,7 @@ int bgi_ReadId(void *f) {
 int bgi_Find(int id, BGIENT *t, int n) {
   int i;
 
+  (void)n;
   for (i = 0; i < 0x40; i++, t++) {
     if (id == t->id)
       return i;
@@ -88,12 +89,16 @@ void bgi_Parse(void *f, BGIENT *t, int n, BGIRD *c) {
 }
 /* 0x44f000, next material */
 
-void bgi_NextMat(void *f, BGIRD *c) { c->cur++; }
+void bgi_NextMat(void *f, BGIRD *c) {
+  (void)f;
+  c->cur++;
+}
 /* 0x44f010, an int that is not used */
 
 void bgi_SkipInt(void *f, BGIRD *c) {
   int t = 0;
 
+  (void)c;
   bio_rd_i(f, &t);
 }
 /* 0x44f030, binary-format record 7: stores the first bitmap name of the current material (file extension
@@ -224,6 +229,7 @@ void bgi_PolyUV(void *f, BGIRD *c) {
 void bgi_SkipInt3(void *f, BGIRD *c) {
   int i, t;
 
+  (void)c;
   for (i = 0; i < 3; i++)
     bio_rd_i(f, &t);
 }
@@ -288,6 +294,7 @@ void bgi_Points(void *f, BGIRD *c) {
 void bgi_SkipStr(void *f, BGIRD *c) {
   char buf[256];
 
+  (void)c;
   bio_rd_s(f, buf);
 }
 /* 0x44f790, chunk 0x16 of the object block: reads one int that is not used */
@@ -295,6 +302,7 @@ void bgi_SkipStr(void *f, BGIRD *c) {
 void bgi_SkipInt2(void *f, BGIRD *c) {
   int t;
 
+  (void)c;
   bio_rd_i(f, &t);
 }
 /* 0x44f7a0, two flag bits */
@@ -311,6 +319,7 @@ void bgi_Flags(void *f, BGIRD *c) {
 void bgi_SkipDword(void *f, BGIRD *c) {
   int t;
 
+  (void)c;
   vfs_fread(&t, sizeof(t), 1, f);
 }
 /* 0x44f7f0, the attachment points: byte, name, byte, vector, byte, vector each */

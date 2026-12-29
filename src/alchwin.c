@@ -837,6 +837,7 @@ int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
   int v;
   int done;
 
+  (void)rec;
   done = 0;
   points = ahm_ObjectValue(obj);
   tenth = points / 10;
@@ -901,6 +902,7 @@ int ai_AlchemistRescheduleWindow(AIBLD *obj, AHMREC *rec) {
   int v;
   int done;
 
+  (void)rec;
   done = 0;
   owner = ahm_OwnerChar(obj);
   if (!owner)

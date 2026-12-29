@@ -235,10 +235,16 @@ int gv_EntryHeldBy(void *a, GVENTRY *e) {
 int gv_EntrySameId(void *a, GVENTRY *e) { return e->id == ((int *)a)[1]; }
 /* 0x4ef760 */
 
-int gv_EntryIsFree(void *a, GVENTRY *e) { return e->id == -1; }
+int gv_EntryIsFree(void *a, GVENTRY *e) {
+  (void)a;
+  return e->id == -1;
+}
 /* 0x4ef770 */
 
-int gv_EntryIsUsed(void *a, GVENTRY *e) { return e->id != -1; }
+int gv_EntryIsUsed(void *a, GVENTRY *e) {
+  (void)a;
+  return e->id != -1;
+}
 /* 0x4ef780, 1 when the id a[0] is in the grave table of the entry e (0x44 bytes per grave, gv_EntryCounts[e->size]
    of them) */
 

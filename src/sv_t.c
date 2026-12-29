@@ -1107,6 +1107,7 @@ int ai_MarkerChapter5Step2(int mode) {
   unsigned short room;
   int r;
 
+  (void)mode;
   if (sv_PanelShown) {
     room = sv_PanelShown->id;
     r = room;
@@ -1118,7 +1119,10 @@ int ai_MarkerChapter5Step2(int mode) {
 /* 0x577320, the chapter 3 step 6 marker: the tutorial's goalDone flag (0 nothing, 1 the event kind 0x25 with the
    step word 0x155, 2 the building of the table byte 0xa visited) */
 
-int ai_MarkerChapter3Step6(int mode) { return ai_Tutorial->goalDone; }
+int ai_MarkerChapter3Step6(int mode) {
+  (void)mode;
+  return ai_Tutorial->goalDone;
+}
 /* 0x577330, a transition callback on the goalDone flag: it is raised to 1 by the kind 0x28 (step word 0x155), to 2
    by the kind 0x27 (0x1d0) and to 3 by the kind 0x24 on the player's building (table byte 0x12, owner =
    ai_PlayerId), each when the flag already reaches the previous level (1) and the step fits; the kinds 0x1a /
@@ -1157,6 +1161,7 @@ int ai_MarkerChapter3Step8(int mode) {
   int r;
   int done;
 
+  (void)mode;
   if (sv_PanelShown) {
     room = sv_PanelShown->id;
     r = room;

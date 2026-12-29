@@ -725,6 +725,7 @@ float ord_StatisticsRating(int *rec) {
   AIDEC ra;
   AIDEC rb;
 
+  (void)rec;
   gv_GetTableRecord(0, &ra);
   gv_GetTableRecord(1, &rb);
   return (float)(4 - ra.cur) * 0.25f * 0.75 + (1 - rb.cur) * 0.25;
@@ -2700,6 +2701,7 @@ AIBLD *gm_FindHome(int unused, AIBLD *o) {
   AIBLD *list[16];
   int n;
 
+  (void)unused;
   pick = 0;
   best = 1e+08f;
   ord_GetKindRecord(1, &pickKind);

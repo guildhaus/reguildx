@@ -629,6 +629,9 @@ int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt, char *out) {
   AIBLD *b;
   AIOBJ *o;
 
+  (void)mode;
+  (void)row;
+  (void)k;
   b = gm_FirstBuilding(1);
   if (b == 0)
     return 0;
@@ -976,6 +979,8 @@ int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt, char *out) {
 int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   if (atoi(fmt + 1) > 0) {
@@ -1001,6 +1006,9 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_MEISTER_PRUEFUNG_ANGEBOT;
   msg.time = ai_Time_rec;
@@ -1023,6 +1031,9 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
 int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_AUFRUHR;
   msg.to = ai_TownChar->netId;
@@ -1043,6 +1054,9 @@ int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
 int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_GROSS_BRAND;
   msg.to = ai_TownChar->netId;
@@ -1061,6 +1075,9 @@ int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
 int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_WIRBELSTURM;
   msg.to = ai_TownChar->netId;
@@ -1078,6 +1095,8 @@ int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
    to or from that stock (0x4c4830) */
 
 int ai_CommandCityTreasury(G12ROW *row, int slot, char *fmt) {
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   {
@@ -1134,6 +1153,8 @@ int ai_CommandWealthTax(G12ROW *row, int slot, char *fmt) {
   float f;
   int i, n, w;
 
+  (void)row;
+  (void)slot;
   bld = gm_FirstBuilding(1);
   if (bld == 0)
     return 0;
@@ -1224,6 +1245,7 @@ int ai_CommandOfficeStanding(G12ROW *row, int k, char *fmt) {
 int ai_CommandKillPlayer(G12ROW *row, int k, char *fmt) {
   AICHAR *c;
 
+  (void)fmt;
   if (row != 0 && k < 8 && (c = gm_FindChar(row->e[k].id)) != 0) {
     gm_AddHealth(c->id, (int)-(gm_CharacterHealth(c) + 1.0f));
     return 1;
@@ -1328,6 +1350,8 @@ int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot, char *fmt) {
   char *s;
   int v, i;
 
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   s = fmt + 1;
@@ -1350,6 +1374,8 @@ int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot, char *fmt) {
    "-RECHTSPRECHUNG_HAERTE_n" / "-AEMTEREINKOMMEN_n": sets the AI decision 0 / 15 to n, clamped to its range
    (refused out of range when its byte 1 is set) */
 int ai_CommandLaw(G12ROW *row, int slot, char *fmt) {
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   {
@@ -1385,6 +1411,8 @@ int ai_CommandLaw(G12ROW *row, int slot, char *fmt) {
    range. Sic: after the sign word it skips the length of the sign name with its own index. */
 
 int ai_CommandLawChange(G12ROW *row, int slot, char *fmt) {
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   {
@@ -1447,6 +1475,8 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
   int rel, i, p, m, n, cnt;
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
   i = 0;
   if (*fmt != '-')
     return 0;
@@ -1524,6 +1554,9 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
 int ai_CommandRiot(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_AUFRUHR;
   msg.to = ai_TownChar->netId;
@@ -1543,6 +1576,8 @@ int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt) {
   AMTREC o;
   AIMSG msg;
 
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   if (amt_GetFirstOffice(0x1e, &o) && o.owner != -1)
@@ -1578,6 +1613,8 @@ int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
   int i, j, s;
   GMSTOCK *p;
 
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   {
@@ -1657,6 +1694,9 @@ int ai_CommandMercenariesPlunder(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   t = ai_Time_rec;
   memset(&msg, 0, sizeof(msg));
   t.min = 0;
@@ -1682,6 +1722,9 @@ int ai_CommandMercenariesMaraud(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   t = ai_Time_rec;
   memset(&msg, 0, sizeof(msg));
   t.min = 0;
@@ -1710,6 +1753,8 @@ int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
   char d;
   int n;
 
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   p = fmt + 1;
@@ -1739,6 +1784,9 @@ int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i, n;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   t = ai_Time_rec;
   t.hour = 12;
   t.min = 0;
@@ -1765,6 +1813,9 @@ int ai_CommandParticipation(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i, n;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   t = ai_Time_rec;
   t.hour = 10;
   t.min = 0;
@@ -1802,6 +1853,9 @@ int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
   char name[16];
   int pos;
 
+  (void)row;
+  (void)slot;
+  (void)fmt;
   pos = hst_KeyNext;
   if (hst_KeyFirst <= -1 &&
       (hst_KeyNext < hst_KeyFirst || hst_KeyNext >= hst_KeyLast))
@@ -1838,6 +1892,8 @@ int ai_CommandPlague(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int n;
 
+  (void)row;
+  (void)slot;
   if (*fmt != '-')
     return 0;
   n = atoi(fmt + 1);

@@ -104,7 +104,10 @@ int agi_CheckBitmap(char *name, char report) {
    and agi_Bitmap0 (`mov eax, [esp + 8]; inc dword [eax + 8]; ret`, AGICTX.cur), the /OPT:ICF survivor that
    agi_TabMat (tl:0x625af0 + 0x10) and d3_io_b's table reach; the name is ours. */
 
-void agi_NextMat(void *unused, AGICTX *c) { c->cur++; }
+void agi_NextMat(void *unused, AGICTX *c) {
+  (void)unused;
+  c->cur++;
+}
 /* 0x44e6f0, text-format line handler: stores the quoted first bitmap name of the current material
    (file extension stripped) and checks that bitmap */
 
@@ -112,6 +115,7 @@ void agi_Bitmap0(void *unused, AGICTX *c) {
   char *s = AGI_TOK(agi_SepQuote);
   char *dot = strrchr(s, '.');
 
+  (void)unused;
   if (dot)
     *dot = 0;
   strcpy(AGI_M(c).name[0], s);
@@ -124,6 +128,7 @@ void agi_Bitmap1(void *unused, AGICTX *c) {
   char *s = AGI_TOK(agi_SepQuote);
   char *dot = strrchr(s, '.');
 
+  (void)unused;
   if (dot)
     *dot = 0;
   strcpy(AGI_M(c).name[1], s);
@@ -136,6 +141,7 @@ void agi_Bitmap2(void *unused, AGICTX *c) {
   char *s = AGI_TOK(agi_SepQuote);
   char *dot = strrchr(s, '.');
 
+  (void)unused;
   if (dot)
     *dot = 0;
   strcpy(AGI_M(c).name[2], s);
@@ -147,6 +153,7 @@ void agi_Bitmap2(void *unused, AGICTX *c) {
 void agi_Blend(void *unused, AGICTX *c) {
   char *s = AGI_TOK(agi_SepQuote);
 
+  (void)unused;
   AGI_M(c).mode = 0;
   if (!strcmp(s, "MIX")) {
     AGI_M(c).mode = 1;

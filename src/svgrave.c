@@ -353,6 +353,7 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
   int y;
   int k;
 
+  (void)rec;
   saved = 0;
   e = w->rows[w->sel].entry;
   items = w->items;
@@ -864,6 +865,7 @@ int ai_GraveSizeEnable(AIBLD *rec, int from, unsigned char entry, int *btns,
   int first;
   int any;
 
+  (void)entry;
   any = 0;
   first = -1;
   for (i = 0; i < from + 1; i++) {
@@ -1641,6 +1643,7 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   int kind;
   int r;
 
+  (void)unused;
   r = 0;
   out->cost = 0;
   out->kind = 0;
@@ -1718,6 +1721,7 @@ EVTSCRIPT *ai_SeanceRitual(AIBLD *rec, GVSEANCE *ev) {
   int k; /* the formula's offset from txt 0x40d7: its pair (/ 6) and variant (% 6) */
   unsigned int t;
 
+  (void)rec;
   ai_SeanceRollFormulas(8, ids, variants, 0x40d7);
   win = d2_OpenForm(0, 0, "Locations\\Friedhof\\Seance2");
   d2_SetPointerSprite(0, 0);
@@ -2102,6 +2106,7 @@ void ai_GraveyardSchlag(AIBLD *unused) {
   AICHAR *c;
   EVTSCRIPT *script;
 
+  (void)unused;
   c = ai_PickedChar;
   if (c != 0 && (c->flags1b4 & 1) != 0 && dm_L.lup != 0) {
     ai_EndCharExtra(c, 1);
@@ -2843,6 +2848,7 @@ void ai_GraveyardChatter(AIBLD *unused) {
   AICHAR **slot;
   EVTSCRIPT *script;
 
+  (void)unused;
   y = 0;
   cnt = 0;
   a = 0;

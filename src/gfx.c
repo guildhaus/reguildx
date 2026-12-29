@@ -109,6 +109,8 @@ void d2_DrawPointer(D2SURF *surf, int x, int y, int a, int b) {
   char buf[0x40];
   char *s, *d;
 
+  (void)a;
+  (void)b;
   if (d2_CutsceneActive == 0) {
     c0 = d2_ClipLeft;
     c1 = d2_ClipTop;
@@ -179,6 +181,7 @@ int d2_DrawMousePointer(int x, int y) {
 /* 0x476f80, sets (pic != 0) or removes the sprite of the pointer */
 
 void d2_SetPointerSprite(int a, int pic) {
+  (void)a;
   if (pic != 0) {
     if (d2_PointerSprite != -1) {
       d2_FreeAnim(d2_PointerSprite);

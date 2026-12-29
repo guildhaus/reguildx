@@ -882,4 +882,7 @@ void chc_Register(void) {
 
 /* unlinked: the script command "PreloadSitMesh" (a character), which preloads nothing in this build and returns 0;
    LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in chc_Register points */
-int chc_PreloadSitMesh(CHARACTER **ch) { return 0; }
+int chc_PreloadSitMesh(CHARACTER **ch) {
+  (void)ch;
+  return 0;
+}

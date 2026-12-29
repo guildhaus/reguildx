@@ -367,6 +367,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
    pays the character ch 2 money with gm_SendMoneyDelta (message 0x5a, the netId at +4); returns 1. */
 
 int ai_UseGoodAddMoney(AICHAR *ch, G8USE *use) {
+  (void)use;
   gm_SendMoneyDelta(ch->netId, 2);
   return 1;
 }
@@ -670,7 +671,11 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
    image holds `mov eax, 1; ret` here between ai_UseGoodWeakenSkills (0x17b) and ai_UseGoodWeakenSkills2 (0x17d), the
    survivor of the `return 1` fold group (/OPT:ICF) that ai_RegisterBaseActions stores and ai_DecideLeisureAction
    calls. The exe folds its copy away (no address); there lcdom.c keeps it at its file's end */
-int ai_UseGoodNoEffect(AICHAR *ch, G8USE *use) { return 1; }
+int ai_UseGoodNoEffect(AICHAR *ch, G8USE *use) {
+  (void)ch;
+  (void)use;
+  return 1;
+}
 /* 0x5d0530, the use callback of the Domizil good 0x17d (reached through its table entry +0x14), the twin of
    ai_UseGoodWeakenSkills: a player (kind 6) picks the target character with the same special-amount menu (prompt
    0x9c) and sends it the skill-bonus message 0x82: skill 0 loses 1/6 and skill 4 loses 1/3 for 24 hours (flags
@@ -747,6 +752,7 @@ int ai_UseGoodCureAilment(AICHAR *ch, G8USE *use) {
   unsigned int f;
   int mask;
 
+  (void)use;
   f = ch->ailments;
   if (f != 0) {
     mask = 0;
@@ -1316,6 +1322,7 @@ done:
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
   AIJOB *ev;
 
+  (void)use;
   ev = he_FindEvent(1, 0, HE_PAMPHLET);
   while (ev != 0) {
     if ((int)ch->netId == ev->tributeChr) {
@@ -1624,6 +1631,7 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
    other kind needs 3 money silently; then the money delta -3 (0x50cc50, ch->netId) and 1, 0 otherwise. */
 
 int ai_UsePayGood(AICHAR *ch, G8USE *use) {
+  (void)use;
   if (ch->kind == AICHAR_PLAYER) {
     if (sv_CheckMoney(ch, 3) == 0)
       return 0;
@@ -2015,6 +2023,7 @@ int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
 int ai_UseEventGood(AICHAR *ch, G8USE *use) {
   AIMSG msg;
 
+  (void)use;
   memset(&msg, 0, sizeof(msg));
   msg.to = ch->netId;
   msg.type = HE_EREIGNIS_WARE;
@@ -2123,6 +2132,7 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
     } skill;
   } m;
 
+  (void)use;
   memset(&m, 0, sizeof(m));
   m.msg.type = HE_TALENT_BONUS;
   m.msg.to = ch->netId;

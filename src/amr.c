@@ -707,11 +707,17 @@ int ai_PlanWorth(AIPLAN *q) {
 /* 0x4941b0, the AI accuser's answer to the trial's torture question (request kind 1 of the trial's ask-AI callback
    cm_TrialAskAI): a coin toss, 1 to torture the accused */
 
-int ai_DecideTorture(AIPLAN *q) { return util_Random(2) != 0; }
+int ai_DecideTorture(AIPLAN *q) {
+  (void)q;
+  return util_Random(2) != 0;
+}
 /* 0x4941d0, the AI accuser's pick of the torture instrument (request kind 2 of cm_TrialAskAI): a random 0 .. 6, the
    index of the seven instruments (plan.instrument) */
 
-int ai_DecideTortureInstrument(AIPLAN *q) { return util_Random(7); }
+int ai_DecideTortureInstrument(AIPLAN *q) {
+  (void)q;
+  return util_Random(7);
+}
 /* 0x4941e0, the torturer's mercy in the trial (request kind 3 of the trial's ask-AI callback cm_TrialAskAI):
    the torturer (c28) gives in (1) when he likes the accused (c18) by more than 20 over the accuser (c14), goes on
    (0) when he likes the accuser by more than 20 more, and tosses a coin between; with no torturer 1 */
@@ -1406,16 +1412,36 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
 
 /* unlinked: the "DummyUnversehrtheit" execute callback returns 1; LINK folds it (/OPT:ICF) into ai_AlwaysTrue, 0x4a8c10,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_DummyHealthExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 1; }
+int ai_DummyHealthExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 1;
+}
 
 /* unlinked: the "Wohnsitz upgraden (Credits)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 0; }
+int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0;
+}
 
 /* unlinked: the "Betrieb upgraden (Credits)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 0; }
+int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0;
+}
 
 /* unlinked: the "Buergermeister upgrade" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 0; }
+int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0;
+}

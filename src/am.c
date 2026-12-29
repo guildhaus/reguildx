@@ -555,6 +555,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     __int64 q;
   } m;
 
+  (void)b;
   if (p->kind == AICHAR_CITIZEN)
     return 0;
   if (a != 0x42 && a != 0)
@@ -935,21 +936,53 @@ int ai_RegisterBuildingActions(int a) {
 
 /* unlinked: the "Use Seance" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterGraveActions points */
-int ai_SeanceDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) { return 0; }
+int ai_SeanceDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
+  (void)a;
+  (void)p;
+  (void)f;
+  (void)o1;
+  (void)o2;
+  return 0;
+}
 /* unlinked: the "Use Seance" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterGraveActions points */
-int ai_SeanceExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 0; }
+int ai_SeanceExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0;
+}
 /* unlinked: the "Objekt kaufen (AP)" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040;
    two distinct symbols, as the original stores both callbacks as immediates (one symbol is loaded once into eax) */
 int ai_BuyObjectApDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
+  (void)a;
+  (void)p;
+  (void)f;
+  (void)o1;
+  (void)o2;
   return 0;
 }
 /* unlinked: the "Objekt kaufen (AP)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040 */
-int ai_BuyObjectApExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 0; }
+int ai_BuyObjectApExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0;
+}
 /* unlinked: the "Betrieb upgraden (AP)" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040;
    two distinct symbols, as the original stores both callbacks as immediates (one symbol is loaded once into eax) */
 int ai_UpgradeBusinessApDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
+  (void)a;
+  (void)p;
+  (void)f;
+  (void)o1;
+  (void)o2;
   return 0;
 }
 /* unlinked: the "Betrieb upgraden (AP)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040 */
-int ai_UpgradeBusinessApExec(AICHAR *p, AIARG *s1, AIARG *s2) { return 0; }
+int ai_UpgradeBusinessApExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+  (void)p;
+  (void)s1;
+  (void)s2;
+  return 0;
+}

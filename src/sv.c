@@ -2048,6 +2048,7 @@ struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
 void sv_OpenPlayerBar(AIBLD *a, char k) {
   int s, f, i;
 
+  (void)a;
   if (sv_PlayerBarForm != -1)
     return;
   sv_PlayerBarKind = k;
@@ -2121,6 +2122,7 @@ char sv_SetSkyLightColors(D3OBJECT *o, void *ctx) {
   SVSKYKEY *t;
   int i;
 
+  (void)ctx;
   if (sv_WinterWx_idx == 0)
     t = (o->objectFlags & D3OF_KEEPDIR) ? sv_SkyKeysAlt : sv_SkyKeys;
   else
@@ -8030,7 +8032,11 @@ struct D3TRAIN *
 int sv_FrameMask; /* 0x760638 */
 /* unlinked: the item button's amount-menu pick callback (sv_UpdatePanel), which picks nothing (returns 0); LINK
    folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in sv_UpdatePanel points */
-int sv_PickNothing(AICHAR *c, int n) { return 0; }
+int sv_PickNothing(AICHAR *c, int n) {
+  (void)c;
+  (void)n;
+  return 0;
+}
 
 /* the port's: sv_MoveToGroup for code that runs on one machine (the job's AI, ai.c ai_SendJobOrders; the alloc
    handler of an event on one machine, he.c he_MoveToGroup; the windows' room move, sv_SendToJob). The original

@@ -407,6 +407,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
   int left;
   LCAMOUNTROW *row;
 
+  (void)win;
   cols[0] = -1;
   cols[1] = -1;
   cols[2] = -1;
@@ -552,6 +553,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
   int office;
   unsigned int flags;
 
+  (void)win;
   if (kind == 1 || kind == 2 || kind == 3) {
     rows[0].x = 0xca;
     rows[1].x = 0xca;
@@ -744,6 +746,7 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
   int frameY;
   int cx;
 
+  (void)win;
   cx = d2_Pics[0x5da].w / 2 + x;
   frameY = y + 0x1c;
   row->ctl[0] = d2_WinOpenPic(x, frameY, 0x5da, d2_LastWindow);
@@ -803,6 +806,7 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
 int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
   int cx;
 
+  (void)win;
   cx = d2_Pics[0x5da].w / 2 + x;
   row->ctl[0] = d2_WinOpenPic(x, y, 0x5da, d2_LastWindow);
   row->ctl[1] = -1;
@@ -2837,6 +2841,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
 void ai_MasterLetterNoticeWindow(AIBLD *bld) {
   int win;
 
+  (void)bld;
   win = d2_OpenForm(0, 0, "berufe\\_meisterbrief_1");
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
@@ -2858,6 +2863,7 @@ void ai_MasterLetterNoticeWindow(AIBLD *bld) {
 void ai_MasterLetterKindWindow(AIBLD *bld) {
   int win;
 
+  (void)bld;
   win = d2_OpenForm(0, 0, "berufe\\_meisterbrief_1");
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
@@ -3237,6 +3243,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
   int any;
   float liking;
 
+  (void)unused;
   if (me == id)
     goto reject;
   if (ai_Chars[id].id == 0xffff)
@@ -4497,6 +4504,7 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
   int gap;
   int i;
 
+  (void)m;
   result = 2;
   ai_FindCandidateIds(ch, &n, ids);
   win = d2_OpenForm(0, 0, "privillegien\\werbung1");
@@ -4708,6 +4716,7 @@ int ai_PlotRatingBaseChart(ORDSTATS stats, int width, int height) {
   int i;
   float unit;
 
+  (void)stats;
   scale = (width - 0x69) / 16;
   top = -1;
   limits[0] = 500;
@@ -5361,6 +5370,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   int no;
   int slot;
 
+  (void)m;
   ret = 2;
   if (!AICHAR_IS_HUMAN(ch->kind)) {
     if (ch->money < LC_MEDICUS_COST)
@@ -5451,6 +5461,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   int price;
   float worth;
 
+  (void)m;
   none = -1;
   done = 0;
   if (!AICHAR_IS_HUMAN(ch->kind)) {
@@ -5753,6 +5764,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
   unsigned short text1;
   unsigned short text2;
 
+  (void)n;
   ret = 0;
   if ((ch->flags1c8 & AI_CHF_QUARREL) != 0) {
     txt_Format(text, TXT_PA_BELEIDIGUNG_TAETER_HAT_DUELL, ch->id);
@@ -5862,6 +5874,7 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
   int win;
   int ret;
 
+  (void)n;
   ret = 0;
   win = d2_OpenForm(0, 0, "privillegien\\furcht_einfloessen");
   d2_SetPointerSprite(0, 0);
@@ -6276,6 +6289,7 @@ int ai_BewitchWindow(AICHAR *ch, int n) {
   int gain;
   int done;
 
+  (void)n;
   done = 0;
   if (ai_Chars[ai_PlayerId].sex == ch->sex) {
     if (ai_Chars[ai_PlayerId].sex == 0)
@@ -6385,6 +6399,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   int caught;
   int ret;
 
+  (void)m;
   ret = 2;
   if (!AICHAR_IS_HUMAN(me->kind)) {
     if (me->money < 4)
@@ -7058,6 +7073,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
   AICHAR *c;
   char text[0x100];
 
+  (void)m;
   if (me->kind != AICHAR_PLAYER) {
     int faith;
     unsigned char skill;
@@ -7403,6 +7419,7 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
   int win;
   int ret;
 
+  (void)m;
   ch = chp;
 
   if (!AICHAR_IS_HUMAN(ch->kind)) {
@@ -7484,6 +7501,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
   int obj;
   int cost;
 
+  (void)m;
   if (me->kind == AICHAR_PLAYER) {
     ret = 0;
     ai_CampaignStep(9, 0, 0, 0);

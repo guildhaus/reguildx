@@ -301,6 +301,7 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
 char d8_DeviceDialog(int unused, HWND parent) {
   HINSTANCE lib;
 
+  (void)unused;
   if (d8_NumAdapters > 0 && (lib = LoadLibrary("d8_resource.dll")) != NULL) {
     DialogBoxParam(lib, MAKEINTRESOURCE(101), parent, d8_DlgProc, 0);
     FreeLibrary(lib);
@@ -319,6 +320,7 @@ BOOL CALLBACK d8_DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
   D3DDISPLAYMODE *mode;
   char *s;
 
+  (void)lp;
   switch (msg) {
   case WM_COMMAND:
     switch (LOWORD(wp)) {

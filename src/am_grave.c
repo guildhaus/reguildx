@@ -137,6 +137,7 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
 int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   AIMSG msg;
 
+  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_SPUK;
   msg.flags = 2;
@@ -192,6 +193,7 @@ done:
 int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   AIMSG msg;
 
+  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TREFFEN;
   msg.flags = 2;
@@ -258,6 +260,7 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
 int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   AIMSG msg;
 
+  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_HAUCH_DES_VERFALLS;
   msg.flags = 1;
@@ -277,6 +280,7 @@ int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
 int ai_DecideGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   AICHAR *c;
 
+  (void)p;
   o1->arg2 = 3;
   o1->ref2 = b->id;
   if (!gm_Query(b->objList, 2, 0, ob_ENGELSSTATUE, 6))
@@ -294,6 +298,7 @@ int ai_DecideGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
 int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   AIMSG msg;
 
+  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PAKT_MIT_DEM_TOD;
   msg.flags = 1;

@@ -30,6 +30,7 @@ extern LARGE_INTEGER msx_Last;
 DWORD WINAPI msx_Thread(LPVOID arg) {
   LARGE_INTEGER now;
 
+  (void)arg;
   while (!msx_Quit) {
     if (!QueryPerformanceCounter(&now))
       msx_Exit();

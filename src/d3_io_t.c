@@ -855,6 +855,7 @@ D3BGF *d3iot_LoadBGF(char *path, char *name, char *texnames, int ntexsets,
 /* 0x44df20, radius of the mesh behind an object info (the first argument is not used) */
 
 float d3iot_GetRadius(D3OBJECT *obj, D3SURF *info) {
+  (void)obj;
   if (info && info->mesh)
     return info->mesh->radius;
   return 0.0f;

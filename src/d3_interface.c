@@ -373,6 +373,7 @@ void d3if_PrecacheCB(D3OBJECT *obj);
 void d3if_Prerender(char map) {
   unsigned int i;
 
+  (void)map;
   for (i = 0; i < d3_TexCount; i++)
     tst_Textures[i].bits &= 0xbf;
   d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3if_PrecacheCB);

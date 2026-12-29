@@ -268,6 +268,7 @@ void d2_BankAddShape(D2SHP *s, D2BANK *bank) {
 void d2_FreeShape(D2SHP *s, D2BANK *bank) {
   int i;
 
+  (void)bank;
   for (i = 0; i < s->ntex; i++) {
     s->tex[i]->refs--;
     if (s->tex[i]->refs <= 0) {
@@ -1134,10 +1135,14 @@ void d2_DrawTexNow(int x, int y, int w, int h, LPDIRECT3DTEXTURE8 tex, float alp
 }
 
 /* tl:0x46bb30, draws a shape (surf: unused, the shape is queued) */
-int d2_ShpBlit(int x, int y, D2SURF *surf, D2SHP *s) { return d2_DrawShp(x, y, s, 1.0f, 200, 200, 200) != 0; }
+int d2_ShpBlit(int x, int y, D2SURF *surf, D2SHP *s) {
+  (void)surf;
+  return d2_DrawShp(x, y, s, 1.0f, 200, 200, 200) != 0;
+}
 
 /* tl:0x46bb70, draws shape i of a bank; 1 if drawn */
 int d2_DrawShape(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
+  (void)surf;
   if (bank == 0)
     return 0;
   return d2_DrawShp(x, y, bank->frames[i], 1.0f, 200, 200, 200) != 0;
@@ -1145,6 +1150,7 @@ int d2_DrawShape(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
 
 /* tl:0x46bbc0, draws shape i of a bank dark (the shadows) */
 int d2_DrawShapeMode2(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
+  (void)surf;
   if (bank == 0)
     return 0;
   return d2_DrawShp(x, y, bank->frames[i], 1.0f, 0x80, 0x80, 0x80) != 0;
@@ -1152,6 +1158,7 @@ int d2_DrawShapeMode2(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
 
 /* tl:0x46bc10, draws shape i of a bank scaled; its (last) quad */
 D2QUAD *d2_DrawShapeScaled(int x, int y, D2SURF *surf, D2BANK *bank, int i, float scale) {
+  (void)surf;
   if (bank == 0)
     return 0;
   return d2_DrawShp(x, y, bank->frames[i], scale, 200, 200, 200);
@@ -1169,6 +1176,7 @@ int d2_DrawShapeScaledLit(int x, int y, D2SURF *surf, D2BANK *bank, int i, float
 
 /* tl:0x46bca0, draws shape i of a bank at full brightness */
 int d2_DrawShapeMode3(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
+  (void)surf;
   if (bank == 0)
     return 0;
   return d2_DrawShp(x, y, bank->frames[i], 1.0f, 0xff, 0xff, 0xff) != 0;
@@ -1176,6 +1184,7 @@ int d2_DrawShapeMode3(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
 
 /* tl:0x46bcf0, draws shape i of a bank in the mode 5 colour */
 int d2_DrawShapeMode5(int x, int y, D2SURF *surf, D2BANK *bank, int i) {
+  (void)surf;
   if (bank == 0)
     return 0;
   return d2_DrawShp(x, y, bank->frames[i], 1.0f, d2_Mode5Colour.r, d2_Mode5Colour.g, d2_Mode5Colour.b) != 0;

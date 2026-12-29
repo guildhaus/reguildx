@@ -301,7 +301,9 @@ int ai_MsgPayPct1to3Type0c(G14MSG *m) {
 /* 0x4b70f0, does nothing. static: the exe keeps this `ret` beside the identical d3io_NoopCallback (0x44ee40); LINK 6
    /OPT:ICF folds static COMDATs only with static ones (zlib's local tr_static_init and f3init's empty calls land here) */
 
-static void ai_MsgNoOp(AICHAR *c) {}
+static void ai_MsgNoOp(AICHAR *c) {
+  (void)c;
+}
 /* 0x4b7100, message 0x0d: c pays 2..4 % of its worth (0x50a640), skipped with item 0x290 */
 
 int ai_MsgPayPct2to4Type0d(G14MSG *m) {
@@ -1166,7 +1168,10 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
 }
 /* 0x4b9810, message without effect (the unused table slots) */
 
-int ai_MsgUnusedSlot(G14MSG *m) { return 0x400; }
+int ai_MsgUnusedSlot(G14MSG *m) {
+  (void)m;
+  return 0x400;
+}
 /* 0x4b9820, message 0x29: as 0x24 (0x4b8f70), the text also gets tomorrow's date (skipped with item 0x290) */
 
 int ai_MsgJobEndDateType29(G14MSG *m) {
@@ -1969,4 +1974,7 @@ unsigned int ai_NextRandom(unsigned int n) {
 
 /* unlinked: the callback of message 0x2d, which does nothing and returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero,
    0x52a040, where the original's ai_MsgCallbacks[0x2d] points */
-int ai_MsgNothingType2d(G14MSG *m) { return 0; }
+int ai_MsgNothingType2d(G14MSG *m) {
+  (void)m;
+  return 0;
+}

@@ -1483,6 +1483,7 @@ void d2_DrawRaw(int obj, D2SURF *surf) {
   RECT r;
   struct D2QUAD *q;
 
+  (void)surf;
   r.left = 0;
   r.right = ((D2SURF *)o->u.raw)->texW;
   r.top = 0;
@@ -2436,6 +2437,7 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
   D2OBJ *o;
   D2SHP *g;
   D2BANK *gfont;
+  (void)a;
   int (*draw)(int, int, D2SURF *, D2BANK *, int); /* the glyph an int: the image zero-extends c for draw too
                                                     (tl:0x45f102 and esi, 0xff; tl:0x45f12e push esi) */
   int pos, gap, extra, saved, total, start, glyph, i, j, k, hl, savedflags, font;
@@ -5576,6 +5578,7 @@ void d2_ReleaseFade(D2FADE *f) {
 void d2_DrawFade(D2FADE *f, D2SURF *surf) {
   float e, a;
 
+  (void)surf;
   e = (float)(tb_Calls - f->start);
   if (tb_Calls - f->last > 3)
     e = (float)(int)(f->last + 3) - (int)f->start;

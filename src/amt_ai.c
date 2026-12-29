@@ -360,6 +360,9 @@ int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
   float d1, d2;
   int k, found;
 
+  (void)f;
+  (void)x;
+  (void)y;
   *a = 0.0f;
   *b = 0.0f;
   act = &ai_Actions[i];
@@ -404,6 +407,9 @@ int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
   float d1;
   int k, found;
 
+  (void)f;
+  (void)x;
+  (void)y;
   *a = 0.0f;
   *b = 0.0f;
   act = &ai_Actions[i];
@@ -595,6 +601,8 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
   int k, r;
   D3OBJECT *site;
 
+  (void)a;
+  (void)b;
   memset(&q, 0, sizeof(q));
   q.kind = 1;
   if (s1->kind != 5)
@@ -703,6 +711,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
   int n, i, found;
   AIGOOD *g;
 
+  (void)f;
   list = b->objList;
   t = &ai_BTypesPtr[b->type];
   cart = 0;

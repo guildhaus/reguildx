@@ -1320,6 +1320,8 @@ void d3fl_MakeLight(D3FLMAP *map) {
 /* tl:0x438210, resets a tile's level of detail and, without water strips, its water */
 
 void d3fl_InitTile(D3FLTILE *t, unsigned int n, unsigned char shift) {
+  (void)n;
+  (void)shift;
   t->lodLevel = 0xff;
   t->lodDelay = 0;
   t->nextLod = 0;

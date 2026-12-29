@@ -165,12 +165,21 @@ int evtc_Dummy(void) { return 1; }
 
 /* unlinked: the script command "Print" (a string, printed nowhere in this build), which returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the
    original's reference in evtc_Register points */
-int evtc_Print(char **s) { return 0; }
+int evtc_Print(char **s) {
+  (void)s;
+  return 0;
+}
 
 /* unlinked: the script command "PrintInt" (an int, printed nowhere), which returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the
    original's reference in evtc_Register points */
-int evtc_PrintInt(int *n) { return 0; }
+int evtc_PrintInt(int *n) {
+  (void)n;
+  return 0;
+}
 
 /* unlinked: the script command "PrintFloat" (a float, printed nowhere), which returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the
    original's reference in evtc_Register points */
-int evtc_PrintFloat(float *f) { return 0; }
+int evtc_PrintFloat(float *f) {
+  (void)f;
+  return 0;
+}

@@ -57,6 +57,9 @@ int d3e_NoHandler(
 /* 0x43e6b0, default for d3e_Resolve: the handler of an event, by name */
 
 D3EVHANDLER d3e_DefaultResolve(void *obj, int id, char *name) {
+  (void)obj;
+  (void)id;
+  (void)name;
   return &d3e_NoHandler;
 }
 
@@ -205,4 +208,10 @@ void d3e_LoadSceneEvents(void *f) {
 
 /* unlinked: the handler d3e_DefaultResolve gives every event (returns 1); LINK folds it (/OPT:ICF) into ai_AlwaysTrue,
    0x4a8c10, where the original's reference in d3e_DefaultResolve points */
-int d3e_NoHandler(void *obj, int id, char *name, int arg) { return 1; }
+int d3e_NoHandler(void *obj, int id, char *name, int arg) {
+  (void)obj;
+  (void)id;
+  (void)name;
+  (void)arg;
+  return 1;
+}

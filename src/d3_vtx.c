@@ -156,6 +156,7 @@ D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *mat) {
   int i;
   D3VERTEX *v;
 
+  (void)obj;
   if (info->nkeys == 0)
     return 0;
   if (info->active) {

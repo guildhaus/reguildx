@@ -776,6 +776,7 @@ void init_StartNewGame(int unused) {
   int money;
   int w1, w2;
 
+  (void)unused;
   rand(); /* the first random value of the game is dropped */
   c = &ai_Chars[0];
   do {
@@ -995,6 +996,7 @@ int init_CreateStartCharacters(int unused) {
   char msg5;
   char c;
 
+  (void)unused;
   gm_Shuffle(4, t);
   gm_Shuffle(4, t + 4);
   gm_Shuffle(4, t + 8);
@@ -3086,6 +3088,7 @@ void init_RebuildQuadTree(void) {
 char init_TownBuildingHook(D3OBJECT *o, void *ctx) {
   char *p;
 
+  (void)ctx;
   if (strncmp(o->name, "gb_", 3) != 0)
     return 1;
   if (o->pickBytes[3] == 2)
@@ -4205,6 +4208,7 @@ void init_SetDetailLevel(D3FLMAP *s, char f) {
 void init_LeaveTownScene(void *bld) {
   EVTSCRIPT *h;
 
+  (void)bld;
   d3_ForEachObject2(d3_DefaultScene, 0, 0xa0, init_SoundObjectFreeHook);
   init_StopTownSounds();
   d3_LightKeyBudgetVisible = 0x400;

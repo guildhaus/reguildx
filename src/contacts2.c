@@ -152,6 +152,7 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
   int pump;
   int i;
 
+  (void)n;
   rec = &ai_Chars[ai_PlayerId];
   wnd = d2_OpenForm(0, 0, "locations\\schneider\\plausch");
   found = gv_FindAccused(&ai_Chars[ai_PlayerId], 4, ids, &count);
@@ -213,6 +214,8 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
 void ai_TailorContact(AIBLD *building, AIOBJ *arg) {
   AMOUNTCFG req;
 
+  (void)building;
+  (void)arg;
   if ((ai_Chars[ai_PlayerId].flags1cc & AI_CHF2_CHAT_HELD) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_PLAUSCH_HALTEN_BEREITS_ANGEWENDET],
                   4);

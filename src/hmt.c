@@ -532,6 +532,7 @@ void hmt_SendElectionMessage(int v) { hmt_SetPendingElection(v); }
 float hmt_Score(AICHAR *c, AICHAR *obj, int type, int twice) {
   float rel, age, t1, t2, w1, w2;
 
+  (void)type;
   rel = gm_Liking(c->id, obj->id, 1) * 0.01f;
   if (twice)
     rel = rel + rel;
@@ -730,6 +731,7 @@ void hmt_FillCouncils(void) {
 int hmt_Load(void *f, int version) {
   int ok = 0;
 
+  (void)version;
   if (ls_Read(&hmt_CurrentPerson, sizeof(hmt_CurrentPerson), 1, f) && ls_Read(&hmt_Person, sizeof(hmt_Person), 1, f) &&
       ls_Read(&hmt_CurrentEvent, sizeof(hmt_CurrentEvent), 1, f) && ls_Read(&hmt_Event, sizeof(hmt_Event), 1, f) &&
       ls_Read(&hmt_PendingElection, sizeof(hmt_PendingElection), 1, f))
@@ -770,6 +772,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   HMTREC *r;
   int i, j, k;
 
+  (void)unk;
   if (type == 0x15) {
     c->flags1cc |= AI_CHF2_HISTEVENT;
     amt_SetEventOwner(c->netId);

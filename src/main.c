@@ -709,6 +709,8 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
   char title[0x80];
   int w, h, nw, nh;
 
+  (void)inst;
+  (void)unused;
   main_BuildVersionString(ls_stPathSave.version);
   sprintf(title, " %s", ls_stPathSave.version);
   SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
@@ -1822,6 +1824,7 @@ int main_ChooseFamily(int unused) {
   D3VECTOR4 camPos; /* the 4th float is unused here */
   D3VECTOR camDir;
 
+  (void)unused;
   memset(&main_Family_gw7, 0, sizeof(main_Family_gw7));
   for (k = 0; k < 6; k++)
     main_Family_gw7.group[k] = -1;
@@ -2415,6 +2418,7 @@ D3OBJECT *ai_CreateCityPoint(char *city) {
 int main_CharacterIntro(int unused) {
   int r, f, t, b1, b2, g;
 
+  (void)unused;
   r = 0;
   f = d2_OpenForm(0, 0, "menu\\choosecharacter_intro");
   d2_CentreViewWindows(f);
@@ -2547,6 +2551,7 @@ int main_ChooseCity(int unused, int host) {
   char name[0x40], objName[0x100];
   LSHDR hdr;
 
+  (void)unused;
   ret = 0;
   tower = 0;
   last = 0;
@@ -2768,6 +2773,7 @@ void main_LoadingScreen(void) {
 void main_SetLoadProgress(int unused, int pct) {
   int b;
 
+  (void)unused;
   if (init_StatusForm != -1) {
     d2_SetForm(init_StatusForm, 0);
     d2_SetForm(init_StatusForm, 1);
@@ -5119,6 +5125,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   OSVERSIONINFOA vi;
   char bm[0x100];
 
+  (void)prev;
   main_pInstance = hInst;
   vi.dwOSVersionInfoSize = 0x94;
   GetVersionExA(&vi);

@@ -217,6 +217,7 @@ int ai_PokerFindPair(int *hand, int shown, int skip, int *out) {
   int cnt[6];
   int s, g, i, k, n, best;
 
+  (void)hand;
   for (s = 1; s < 3; s++) {
     best = 0;
     g = 0;

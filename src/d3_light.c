@@ -92,6 +92,7 @@ void d3_LightUpdate(void) {
 /* tl:0x446620, rebuilds the terrain light map (on: the exe's, unread) */
 
 void d3_LightInvalidate(unsigned char on) {
+  (void)on;
   d3_Busy++;
   if (d3_Terrain)
     d3fl_MakeLight(d3_Terrain);

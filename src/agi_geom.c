@@ -37,46 +37,55 @@ extern AGIENT agi_TabObj[5];
 /* 0x44e8d0, text-format line handler: reads the current material's b1 byte from the next token */
 
 void agi_MatB1(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).b1 = atoi(AGI_TOK(agi_SepSpace));
 }
 /* 0x44e910, text-format line handler: reads the current material's b2 byte from the next token */
 
 void agi_MatB2(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).b2 = atoi(AGI_TOK(agi_SepSpace));
 }
 /* 0x44e950, text-format line handler: reads the current material's b4 byte from the next token */
 
 void agi_MatB4(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).b4 = atoi(AGI_TOK(agi_SepSpace));
 }
 /* 0x44e990, text-format line handler: reads the current material's b8 byte from the next token */
 
 void agi_MatB8(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).b8 = atoi(AGI_TOK(agi_SepSpace));
 }
 /* 0x44e9d0, text-format line handler: reads the current material's f[0] float from the next token */
 
 void agi_MatF0(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).f[0] = atof(AGI_TOK(agi_SepSpace));
 }
 /* 0x44ea10, text-format line handler: reads the current material's f[1] float from the next token */
 
 void agi_MatF1(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).f[1] = atof(AGI_TOK(agi_SepSpace));
 }
 /* 0x44ea50, text-format line handler: reads the current material's f[2] float from the next token */
 
 void agi_MatF2(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).f[2] = atof(AGI_TOK(agi_SepSpace));
 }
 /* 0x44ea90, text-format line handler: reads the current material's f[3] float from the next token */
 
 void agi_MatF3(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).f[3] = atof(AGI_TOK(agi_SepSpace));
 }
 /* 0x44ead0, text-format line handler: reads the current material's f[4] float from the next token */
 
 void agi_MatF4(void *unused, AGICTX *c) {
+  (void)unused;
   AGI_M(c).f[4] = atof(AGI_TOK(agi_SepSpace));
 }
 /* 0x44eb10, number of materials */
@@ -84,6 +93,7 @@ void agi_MatF4(void *unused, AGICTX *c) {
 void agi_Materials(void *unused, AGICTX *c) {
   int n = atoi(AGI_TOK(agi_SepSpace));
 
+  (void)unused;
   c->nmats = n;
   c->cur = 0;
   if (n > 0)
@@ -95,6 +105,7 @@ void agi_Materials(void *unused, AGICTX *c) {
 void agi_PolyVerts(void *unused, AGICTX *c) {
   char *t;
 
+  (void)unused;
   t = AGI_TOK(agi_SepSpace);
   c->polys[c->polyidx].v[0] = atoi(t) + c->ptbase;
   t = AGI_TOK(agi_SepSpace);
@@ -107,6 +118,7 @@ void agi_PolyVerts(void *unused, AGICTX *c) {
 void agi_PolyUV(void *unused, AGICTX *c) {
   int i;
 
+  (void)unused;
   for (i = 0; i < 3; i++)
     c->polys[c->polyidx].uv[i][0] = atof(AGI_TOK(agi_SepSpace));
   for (i = 0; i < 3; i++)
@@ -117,6 +129,7 @@ void agi_PolyUV(void *unused, AGICTX *c) {
 void agi_PolyMat(void *unused, AGICTX *c) {
   char *t = AGI_TOK(agi_SepSpace);
 
+  (void)unused;
   c->polys[c->polyidx].tex = -1;
   c->polys[c->polyidx].mat = atoi(t);
   c->polyidx++;
@@ -124,6 +137,7 @@ void agi_PolyMat(void *unused, AGICTX *c) {
 /* 0x44ecb0, ends an object: its polygons and points count for the following objects */
 
 void agi_EndObject(void *unused, AGICTX *c) {
+  (void)unused;
   c->polybase += c->npoly;
   c->npoly = 0;
   c->ptbase += c->npts;
@@ -133,6 +147,7 @@ void agi_EndObject(void *unused, AGICTX *c) {
    context (the field the binary reader's chunk 0x18 fills) */
 
 void agi_GeomInt(void *unused, AGICTX *c) {
+  (void)unused;
   c->geomInt = atoi(AGI_TOK(agi_SepSpace));
 }
 /* 0x44ed00, number of points of an object; allocates the point buffer once */
@@ -140,6 +155,7 @@ void agi_GeomInt(void *unused, AGICTX *c) {
 void agi_NumPoints(void *unused, AGICTX *c) {
   int n = atoi(AGI_TOK(agi_SepSpace));
 
+  (void)unused;
   c->npts = n;
   if (n > 0 && !c->pts) {
     c->ptidx = 0;
@@ -152,6 +168,7 @@ void agi_NumPoints(void *unused, AGICTX *c) {
 void agi_NumPolys(void *unused, AGICTX *c) {
   int n = atoi(AGI_TOK(agi_SepSpace));
 
+  (void)unused;
   c->npoly = n;
   if (n > 0 && !c->polys) {
     c->polyidx = 0;
@@ -177,11 +194,14 @@ void agi_Points(void *f, AGICTX *c) {
 /* 0x44ee40, empty body: the no-op default used wherever a triangle / picture callback is required
    (the exe's software triangle fillers at 0xfe75e0, skipped picture types), called with different signatures */
 
-void d3io_NoopCallback(void *t) {}
+void d3io_NoopCallback(void *t) {
+  (void)t;
+}
 /* 0x44ee50, "LOCAL" / "ANIM" keyword of the text format */
 void agi_Kind(void *unused, char *out) {
   char *tok = strtok(0, agi_SepSpace);
 
+  (void)unused;
   *out = 0;
   if (!strcmp(tok, "LOCAL")) {
     *out = 1;

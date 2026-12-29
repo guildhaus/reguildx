@@ -206,6 +206,7 @@ int ai_BurglaryWindow(AIBLD *place, AIBLD *bld) {
   int n;
   int i;
 
+  (void)place;
   done = 0;
   if (bld == 0)
     return 0;
@@ -319,6 +320,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   AIJOB *ev;
   AICHAR *ch;
 
+  (void)place;
   bld = 0;
   uncovered = 0;
   done = 0;
@@ -544,6 +546,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
   AICHAR *ch;
   AIJOB *ev;
 
+  (void)place;
   done = 0;
   win = d2_OpenForm(0, 0, "locations\\diebesgilde\\taschendiebstahl");
   d2_SetPointerSprite(0, 0);
@@ -710,6 +713,7 @@ void ai_ThievesGuildListener(AIBLD *building, AIOBJ *room) {
   AIBLD *bld;
   AIBTYPE *type;
 
+  (void)room;
   sv_ReleaseNamePlates();
   bld = building;
   type = ai_BTypesPtr + bld->type;
@@ -771,6 +775,8 @@ void ai_ThievesGuildListener(AIBLD *building, AIOBJ *room) {
    0x5309a0 (this, 0x67fff) until it returns 0 */
 
 void ai_ThievesGuildEmptyListener(AIBLD *building, AIOBJ *room) {
+  (void)building;
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_ThievesGuildEmptyListener, 0x67fff) != 0)
     ;
@@ -788,6 +794,7 @@ void ai_StorageContact(AIBLD *building, AIOBJ *room) {
   D3OBJECT *regeneration = 0;
   D3OBJECT *click;
 
+  (void)room;
   sv_ReleaseNamePlates();
   if (sv_RunFrame(ai_StorageContact, 0x67fff) == 0)
     return;
@@ -826,6 +833,7 @@ void ai_TrainingContact(AIBLD *building, AIOBJ *room) {
   D3OBJECT *ziel = 0;
   D3OBJECT *nacht = 0;
 
+  (void)room;
   sv_ReleaseNamePlates();
   if (sv_RunFrame(ai_TrainingContact, 0x67fff) == 0)
     return;
@@ -869,6 +877,7 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
   int n;
   int i;
 
+  (void)unused;
   done = 0;
   if (victim == 0)
     return 0;
@@ -1243,6 +1252,7 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
   int n;
   int i;
 
+  (void)place;
   if (target == 0)
     return 0;
   for (i = 0; i < 0x300; i++)
@@ -1340,6 +1350,7 @@ int ai_CityWatchCrewWindow(AIBLD *place, AIBLD *target) {
   int selected;
   int i;
 
+  (void)place;
   done = 0;
   if (target == 0)
     return 0;
@@ -1437,6 +1448,7 @@ int ai_WatchPlanWindow(char *spot, char *place) {
   AICHAR *ch;
   AIBLD *bld;
 
+  (void)spot;
   if (place == 0)
     return 0;
   for (i = 0; i < 0x300; i++)
@@ -1520,6 +1532,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
   AICHAR **p;
   AIMSG msg;
 
+  (void)place;
   if (bld == 0)
     return 0;
   for (i = 0; i < 0x300; i++) {
@@ -1623,6 +1636,7 @@ void ai_CityWatchListener(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *meister = 0;
   int r;
 
+  (void)room;
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_CityWatchListener, 0x67fff);
   while (r != 0) {
@@ -1676,6 +1690,7 @@ void ai_GuildHallListener(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *pergament = 0;
   int r;
 
+  (void)room;
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_GuildHallListener, 0x67fff);
   while (r != 0) {
@@ -1721,6 +1736,7 @@ void ai_TrainingRoomListener(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *nacht = 0;
   D3OBJECT *regeneration = 0;
 
+  (void)room;
   sv_ReleaseNamePlates();
   if (sv_RunFrame(ai_TrainingRoomListener, 0x67fff) == 0)
     return;

@@ -314,6 +314,7 @@ int d2_BlitPartMode(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2S
   unsigned int len;
   unsigned char *bs, *bd;
 
+  (void)mode;
   if (y < dst->top) {
     sy = sy + (dst->top - y);
     h = h + (y - dst->top);

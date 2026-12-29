@@ -292,6 +292,7 @@ int ai_RegisterSaveSlot(int count, SAVESLOTVIEW *slots, int slot,
                         FILEREC *req) {
   char *name;
 
+  (void)count;
   name = req->name;
   if (strcmpi(name, "QUICKSAVE") == 0)
     slot = 1;

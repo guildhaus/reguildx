@@ -492,6 +492,7 @@ void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
   float total;
   AIRECIPE list;
 
+  (void)unused;
   bld = 0;
   if (ai_PlayerBuilding != 0)
     bld = ai_PlayerBuilding;
@@ -631,6 +632,7 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
   char buf[0x20];
   AIRECIPE list;
 
+  (void)store;
   bld = 0;
   if (ai_PlayerBuilding != 0)
     bld = ai_PlayerBuilding;
@@ -1571,6 +1573,7 @@ void ai_MarketContact(AIBLD *b) {
 void ai_PumpFrames(int unused) {
   int r;
 
+  (void)unused;
   do {
     r = sv_RunFrame(ai_PumpFrames, 0x67fff);
   } while (r != 0);
@@ -3884,6 +3887,7 @@ int ai_BreakInCallback(char *place, char *same) {
   AIJOB *ev;
   AIBLD *bld;
 
+  (void)same;
   ev = 0;
   if (place == 0)
     return 0;
@@ -3967,6 +3971,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
   AIJOB *ev;
   AIBLD *bld;
 
+  (void)place;
   result = 0;
   win = d2_OpenForm(0, 0, "locations\\diebesgilde\\taschendiebstahl");
   d2_SetPointerSprite(0, 0);
@@ -4071,6 +4076,7 @@ int ai_BribeCallback(AIBLD *place, AIBLD *target) {
   int i;
   AIJOB *ev;
 
+  (void)place;
   if (target == 0)
     return 0;
   for (ev = he_FindEvent(1, 0, HE_SCHUTZGELD); ev != 0; ev = he_NextEvent())
@@ -4183,6 +4189,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   AIJOB *ev;
   AICHAR *ch;
 
+  (void)place;
   uncovered = 0;
   if (target == 0 || target->owner == 0xffff)
     return 0;
@@ -4298,6 +4305,7 @@ int ai_RaidWindow(AIBLD *place, AIBLD *target) {
   int n;
   int i;
 
+  (void)place;
   if (target == 0 || target->owner == 0xffff)
     return 0;
   if (he_NoProtectionEvent(target) == 0) {
@@ -4513,6 +4521,7 @@ void ai_SmithyContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *transport;
   D3OBJECT *personal;
 
+  (void)room;
   lager = 0;
   schmieden = 0;
   transport = 0;
@@ -4583,6 +4592,7 @@ void ai_CarpenterContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *meister;
   D3OBJECT *personal;
 
+  (void)room;
   meister = 0;
   lager = 0;
   tischler = 0;
@@ -4972,6 +4982,8 @@ void ai_PerfumeryContact(AIBLD *building, AIOBJ *room) {
 void ai_IdleContact(AIBLD *building, AIOBJ *room) {
   int r;
 
+  (void)building;
+  (void)room;
   sv_ReleaseNamePlates();
   do {
     r = sv_RunFrame(ai_IdleContact, 0x67fff);
@@ -5080,6 +5092,7 @@ void ai_StonecutterContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *transport;
   D3OBJECT *personal;
 
+  (void)room;
   lager = 0;
   transport = 0;
   steinmetz = 0;
@@ -5288,6 +5301,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
   char text[0x200];
   char ask[0x200];
 
+  (void)player;
   evId = ev->id;
   netId = ch->netId;
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\geliebte2");
@@ -5504,6 +5518,7 @@ void ai_MistressContact(AIBLD *building, AIOBJ *room) {
   int r;
   D3OBJECT *geliebte;
 
+  (void)room;
   r = sv_RunFrame(ai_MistressContact, 0x67fff);
   while (r != 0) {
     geliebte = sv_RegisterNamePlate("contact_GELIEBTE",
@@ -5552,6 +5567,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
   AITIME left;
   char text[0x100];
 
+  (void)bld;
   ch = &ai_Chars[ai_PlayerId];
   next = gm_TitlesLeft(ch->jobId) + 1;
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\meisterpruefung");
@@ -5629,6 +5645,7 @@ void ai_EspionageAmountMenu(AIBLD *bld) {
   AMOUNTCFG cfg;
   char text[0x80];
 
+  (void)bld;
   memset(&cfg, 0, sizeof(cfg));
   cfg.mode = 0x400;
   cfg.kind = 6;
@@ -5651,6 +5668,7 @@ void ai_SuicideWindow(AIBLD *bld) {
   int relatives;
   AICHAR *ch;
 
+  (void)bld;
   ch = &ai_Chars[ai_PlayerId];
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\weinkeller");
   d2_CentreViewWindows(win);
@@ -6105,6 +6123,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
   int i;
   AGDUEL duel = {0};
 
+  (void)bld;
   leave = 1;
   ctlPlay = -1;
   ctlLeave = -1;
@@ -6848,6 +6867,7 @@ void ai_BreweryContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *meister;
   D3OBJECT *transport;
 
+  (void)room;
   brauen = 0;
   lager = 0;
   transport = 0;
@@ -6931,6 +6951,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
   int n;
   double alpha;
 
+  (void)unused;
   if (city->type != gb_KONTOR)
     return;
   corner = d3_FindObject(0, 0x100, 0, "dummy_Kartentisch_RECHTS_UNTEN");
@@ -7076,6 +7097,7 @@ void ai_MapTableContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *meister = 0;
   D3OBJECT *kartentisch = 0;
 
+  (void)room;
   obj = d3_FindObject(0, 0xc0, 0, "ob_KARTENTISCH_germ");
   if (obj != 0)
     d3if_ShowTree(obj, 0);
@@ -7294,6 +7316,8 @@ void ai_WineCellarWindow(void) {
 void ai_WineCellarContact(AIBLD *building, AIOBJ *room) {
   D3OBJECT *c;
 
+  (void)building;
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_WineCellarContact, 0x67fff) != 0) {
     c = sv_RegisterNamePlate("contact_WEINSCHRANK",
@@ -8644,6 +8668,7 @@ void ai_MoneyLenderInfoWindow(AICHAR *ch, int n) {
   int win;
   int i;
 
+  (void)n;
   rebuild = 1;
   page = 1;
   if (ch == 0)
@@ -8736,6 +8761,7 @@ void ai_FortuneOverview(AIBLD *bld) {
   AMOUNTCFG cfg;
   char text[0x40];
 
+  (void)bld;
   memset(&cfg, 0, sizeof(cfg));
   cfg.mode = 0x400;
   cfg.kind = 6;
@@ -8760,6 +8786,7 @@ void ai_MoneyLenderContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *wechsel;
   D3OBJECT *kredite;
 
+  (void)room;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_MoneyLenderContact, 0x67fff) != 0) {
     wechsel = sv_RegisterNamePlate(
@@ -9536,7 +9563,11 @@ void ai_Top5Window(void);
 
 /* unlinked: the special-amount list's pick callback of the office applicants' column, which picks nothing (returns
    0); LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in ai_OfficeApplicantsWindow points */
-int ai_PickNothing(AICHAR *c, int n) { return 0; }
+int ai_PickNothing(AICHAR *c, int n) {
+  (void)c;
+  (void)n;
+  return 0;
+}
 
 /* unit split: the functions of lcdom the rest of lc uses */
 /* unit split: the declarations that moved to lcdom (copies: drop what lc does not use) */

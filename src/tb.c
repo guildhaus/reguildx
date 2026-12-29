@@ -35,6 +35,11 @@ void tb_Tick(void) {
    the original ran tb_Tick's work here, on the timer's thread */
 void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                            DWORD dw2) {
+  (void)id;
+  (void)msg;
+  (void)user;
+  (void)dw1;
+  (void)dw2;
   if (tb_Busy)
     return;
   tb_Busy = 1;

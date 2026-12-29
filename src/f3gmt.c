@@ -174,6 +174,7 @@ void gm_ClockToDate(AITIME *c, GMDATE *d) {
 /* 0x4fe310, a forward to 0x4fe140 with the first two arguments left out (the second is unused) */
 
 void gm_AddTime2(AITIME *c, int unused, int hours, int mins, int secs) {
+  (void)unused;
   gm_AddTime(c, hours, mins, secs);
 }
 /* 0x4fe330, the season (word at +2 modulo 4) of a calendar record */
@@ -728,6 +729,7 @@ void gm_RandomMarketShake(int unused) {
   unsigned k;
   GMSTOCK *g;
 
+  (void)unused;
   if (util_Random(2) != 0) {
     for (n = util_Random(2); n > 0; n--) {
       k = util_Random(0x54);
@@ -2483,6 +2485,7 @@ void gm_ShowSlotObjects(AIBLD *unused, AIOBJ *scene, int c) {
   int i, k, v;
   unsigned char *s;
 
+  (void)unused;
   if (sv_PanelShown == scene) {
     s = (unsigned char *)&ai_Chars[c] + 0x80;
     for (k = 0, i = 0; k < 0x1e; k += 6, s++, i++) {
@@ -6206,6 +6209,7 @@ int gm_SumListAmounts(void *list, unsigned char p) {
   int s;
   AIOBJ *o;
 
+  (void)p;
   s = 0;
   o = gm_Query(list, 1, 4, 9);
   while (o) {
@@ -6661,6 +6665,7 @@ int gm_ListAmountById(AIOBJ *l, int id) {
 /* 0x50ab50, the stock a list object l holds: (amount + 2) * 5 for the stall 0x1dd, 0x50 for 3, else 0x14 per amount */
 
 int gm_ListStock(AIOBJ *l, int id) {
+  (void)id;
   if (l->id == ob_LAGERFLAECHE_TRANSPORT)
     return (l->count + 2) * 5;
   if (l->count == 3)

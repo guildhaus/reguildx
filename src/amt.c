@@ -1433,6 +1433,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
   AMTREC *p;
   int why; /* the out values (what decided the vote), unread */
 
+  (void)unused;
   pending = 0;
   for (i = 0; i < n; i++) {
     if (recs[i].state == 2)

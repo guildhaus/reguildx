@@ -626,6 +626,7 @@ char d3_DrawObject(D3OBJECT *obj, void *unused) {
   char lit;
   int i;
 
+  (void)unused;
   if (s->mesh && s->mesh->dxMesh && obj->material) {
     float r;
     mesh = d3anim_GetMesh(s, &r);
@@ -879,6 +880,8 @@ void d3_SetViewport(float w, float h, float x, float y, float zn, float zf,
 char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
   DWORD lights;
 
+  (void)wnd;
+  (void)unk;
   d3_EditorMode = 0;
   D3E_COPY_AT(&d3engine_CfgInfo, cfg, sizeof(D3INITCFG));
   if (d3engine_CfgInfo.viewW + d3engine_CfgInfo.viewX > (float)d3engine_CfgInfo.w)
@@ -1009,6 +1012,7 @@ void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c, 
   unsigned int i;
   unsigned int max;
 
+  (void)b;
   d3s_FreeAll();
   for (i = 0; i < D3_MAX_SCENES; i++) {
     if (i != cur && d3_Scenes_afa5[i].first) {
@@ -1730,6 +1734,7 @@ void d3_Render(unsigned int mask, char flag) {
   D3RENDERREC *g, *r;
   TSTEXTURE *tex;
 
+  (void)mask;
   if (d3_Busy < 0)
     d3_Busy = 0;
   if (d3_EngineReady && !d3_Busy && d3_pCamera) {

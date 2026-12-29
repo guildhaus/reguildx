@@ -99,6 +99,7 @@ void d3s_DrawSpans(int rows, int w, unsigned char flags, char top, int y0) {
   char marked;
   D3SSPANFN span;
 
+  (void)top;
   fill = 0;
   marked = (flags & 5) != 0;
   if (marked && !(flags & 1))
@@ -129,6 +130,7 @@ void d3s_SpanFillMark(int u, int step, int fill, int n, unsigned char *dst, D3SM
   int i, yy, xx, d;
   unsigned char v;
 
+  (void)step;
   for (i = 0; i < n; i++, dst++) {
     v = u >> 16;
     if (v >= *dst) {
@@ -149,6 +151,13 @@ void d3s_SpanFill(int u, int step, int fill, int n, unsigned char *dst, D3SMENTR
   int i;
   unsigned char c;
 
+  (void)step;
+  (void)fill;
+  (void)row;
+  (void)x;
+  (void)y;
+  (void)w;
+  (void)radius;
   for (i = 0; i < n; i++, dst++) {
     c = (unsigned char)(u >> 16);
     if (c >= *dst)
@@ -161,6 +170,7 @@ void d3s_SpanMark(int u, int step, int fill, int n, unsigned char *dst, D3SMENTR
                   int radius) {
   int i, yy, xx, d;
 
+  (void)step;
   for (i = 0; i < n; i++, dst++) {
     if ((unsigned char)(u >> 16) >= *dst) {
       for (yy = max(0, y - radius); yy <= min(w - 1, y + radius); yy++) {
@@ -344,6 +354,7 @@ struct TSTEXTURE *d3s_CacheTexture(D3MESHSUB *slot, signed char flag, int size,
   D3SCENT *c, *best;
   unsigned int i, oldest;
 
+  (void)unused;
   best = 0;
   oldest = time;
   for (i = 0, c = d3s_Cache; i < d3s_CacheCount; i++, c++) {
@@ -646,6 +657,7 @@ float d3s_GetGround(D3OBJECT *obj, D3SURF *info, D3OBJECT *light) {
   int i;
   char found;
 
+  (void)light;
   y = 0.0f;
   found = 0;
   d3_DrawnPoint(obj, &pos.v); /* the port's: where the drawing put it */
