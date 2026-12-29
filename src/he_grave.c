@@ -13,9 +13,6 @@ struct D3SM;
 #include <ctype.h>
 #include <stdlib.h>
 #include "he.h"
-void he_NoHandlerB(
-    struct AIJOB *
-        ev); /* unlinked, defined at the end of the unit: the empty handler of the event types without one */
 #include "he_b.h"
 #include "he_grave.h"
 #include "hmt_types.h"

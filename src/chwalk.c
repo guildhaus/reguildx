@@ -73,12 +73,6 @@ extern int ch_arGround0[65536];
 extern int ch_arGround1[65536];
 extern CHFADE ch_Fades[16];
 
-/* unit split: the declarations of ch before the moved functions */
-int ch_CreateLowPolyBody(CHARACTER *ch); /* unlinked, below */
-
-/* unit split: the definitions of ch the functions of chwalk use */
-int ch_CreateLowPolyBody(CHARACTER *ch);
-
 /* 0x408ab0, plays a step sound for the ground type when the walk animation reaches a step frame */
 
 void ch_WalkSound(CHACTION *a, int ground) {

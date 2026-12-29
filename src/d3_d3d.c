@@ -197,7 +197,3 @@ void d3d_CreateTexture(unsigned int size, D3DFORMAT format, DWORD usage, LPDIREC
   }
   D3DXCreateTexture(d8_Device, size, size, mips + 1, usage, format, !(usage & D3DUSAGE_RENDERTARGET), tex);
 }
-/* unlinked: d3_d3d's exit, empty in the TL (the device and its objects are d8_vesa's; the exe's d3d_Exit releases its
-   Direct3D 6 device here, at the end of its file); LINK folds it (/OPT:ICF) into the empty functions' survivor, which
-   d3_Shutdown's tail call reaches (tl:0x432592, the image's d3t_InflateObjectTree). Its place in the file is the exe's */
-void d3d_Exit(void) {}

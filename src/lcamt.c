@@ -3767,19 +3767,10 @@ AICHAR *ai_PickBuildingChar(AIBLD *bld, AMOUNTCFG *cfg, char *caption,
   return result;
 }
 
-/* unlinked: the selection entry of a building with a research class, an empty stub in this build that returns 0;
-   LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's tail jump in ai_LawSelectionEntry
-   points. Defined above its caller as in the original: VC6 tail-calls it with the class stored over the first
-   argument (mov [esp+4],edx; jmp), which it does only for a callee whose body it has seen */
-AICHAR *ai_ResearchSelectionEntry(int cls, AMOUNTCFG *filter, char *text,
-                                  void (*cb)(AICHAR *, AIBLD *)) {
-  return 0;
-}
-
 /* 0x5c4100, the law selection entry of the map pick 0x5b2180: the picked building record; when its kind has a
-   research class (0x50b090) it returns the research selection entry of that class (ai_ResearchSelectionEntry, 0
-   in this build), else it opens the law selection window 0x5c3bb0 (param_2 the filter, param_3 the caption
-   text, param_4 the pick callback) */
+   research class (0x50b090) it returns 0 (the original's research selection entry is an empty stub), else it
+   opens the law selection window 0x5c3bb0 (param_2 the filter, param_3 the caption text, param_4 the pick
+   callback) */
 AICHAR *ai_LawSelectionEntry(AIBLD *bld, AMOUNTCFG *filter, char *text,
                              void (*cb)(AICHAR *, AIBLD *)) {
   int cls;
@@ -3787,7 +3778,7 @@ AICHAR *ai_LawSelectionEntry(AIBLD *bld, AMOUNTCFG *filter, char *text,
   if (bld == 0)
     return 0;
   if (gm_ResearchClass(bld->type, &cls) != 0)
-    return ai_ResearchSelectionEntry(cls, filter, text, cb);
+    return 0;
   return ai_PickBuildingChar(bld, filter, text, cb);
 }
 

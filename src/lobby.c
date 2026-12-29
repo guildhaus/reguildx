@@ -16,9 +16,6 @@
 #include "data_views.h"
 #define GAPDATA __declspec(align(1)) unsigned char
 
-void lobby_Nothing(
-    void); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
-
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 extern char ai_OptionsFileArray[288];
 extern GAPDATA full_data_602568[];
@@ -875,6 +872,3 @@ void lobby_ShowChat(void) {
   }
 }
 
-/* unlinked: an empty function; LINK folds it (/OPT:ICF) into d3io_NoopCallback, 0x44ee40, where the original's
-   calls of it in lobby_Screen (no push) point */
-void lobby_Nothing(void) {}

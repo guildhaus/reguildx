@@ -24,10 +24,6 @@
 extern struct ID3DXRenderToSurface *d2_RenderTarget; /* tl:0x71b90c, surface.c; before shp.h (through shp_bank.h), so
                                                      that d2_FlushQuads' parameter names this file-scope tag */
 #include "shp_bank.h"
-void d2_DrawNothing(
-    int x, int y, D2SURF *surf,
-    void *
-        data); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
 
 #include "data_views.h"
 #include "ch.h"
@@ -5751,6 +5747,3 @@ void d2_ClearInput(void) {
   dii_Last = 0;
 }
 
-/* unlinked: an empty function; LINK folds it (/OPT:ICF) into d3io_NoopCallback, 0x44ee40, where the original's
-   calls of it for the object type 0x11 in d2_DrawObject / d2_DrawAll (x, y, surface, data) point */
-void d2_DrawNothing(int x, int y, D2SURF *surf, void *data) {}

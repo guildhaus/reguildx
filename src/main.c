@@ -42,8 +42,8 @@
 #include "udp.h" /* udp_FindServers, UDPSERVER */
 #define GAPDATA __declspec(align(1)) unsigned char
 
-void main_Nothing(
-    void); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
+/* the loading form's frame function (tb_OpenFunction): nothing to do */
+static void main_Nothing(void) {}
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 extern int main_Inactive; /* 0x6f2584, 1 while the app is deactivated */
@@ -3049,7 +3049,6 @@ void main_StartGame(void) {
   sv_PanelShown = 0;
   ai_PlayerBuilding = 0;
   ai_FallbackBuilding = 0;
-  main_Nothing();
   anm_Alloc();
   ch_Reset();
   ai_InitBookmarks();
@@ -3306,7 +3305,6 @@ static void main_DayTurn(void) {
   main_DayIncomes();
   region = ai_SharedBegin(AI_PART_ROUND);
   he_DailyEventChecks();
-  main_Nothing();
   gv_CheckRankUps();
   ai_RollCharFlags();
   ord_UpdateStatistics();
@@ -5915,6 +5913,3 @@ INIT_PLAYER init_PlayerProfileData; /* 0x75e5a0 */
 char ai_aDataPathname[608];          /* 0x75dca0, the data path */
 LSSAVE ls_stPathSave;             /* 0x75e640 */
 
-/* unlinked: an empty function; LINK folds it (/OPT:ICF) into d3io_NoopCallback, 0x44ee40, where the original's
-   calls of it in main_RunTitle .. main_GameLoop (no push) point; the loading form registers it with tb_OpenFunction */
-void main_Nothing(void) {}

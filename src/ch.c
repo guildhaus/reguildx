@@ -450,7 +450,6 @@ CHARACTER *ch_FindByObject(D3OBJECT *obj) {
       return ch_List[i];
   return 0;
 }
-int ch_CreateLowPolyBody(CHARACTER *ch); /* unlinked, below */
 /* 0x402af0, 0/1 create the low-poly bodies, 2 deletes them */
 
 void ch_SetLowPoly(unsigned char mode) {
@@ -469,7 +468,6 @@ void ch_SetLowPoly(unsigned char mode) {
           ch->lowPolyBody = 0;
         }
       } else if ((mode == 0 || mode == 1) && !ch->lowPolyBody) {
-        ch_CreateLowPolyBody(ch);
         ch_UpdateLowPoly(ch);
       }
     }
@@ -594,11 +592,6 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
   if (ch->lowPolyBody->type != 1)
     d3if_Show(ch->lowPolyBody, 0);
 }
-/* unlinked: returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's call in
-   ch_SetLowPoly points (0x402b6b: push esi; call). The name is a guess from the call site: it would create the
-   missing low-poly body before ch_UpdateLowPoly shows it. The TL image keeps this copy of its /OPT:ICF group at
-   0x402da0, between ch_UpdateLowPoly (0x402910) and ch_CreateMesh (0x402db0), so ch.c defines it here (round 39) */
-int ch_CreateLowPolyBody(CHARACTER *ch) { return 0; }
 /* 0x403070, name is <...>_<body>[_<variant>] */
 
 int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {

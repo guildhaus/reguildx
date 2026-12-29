@@ -994,7 +994,6 @@ void d3_Shutdown(void) { /* tl:0x4323a0: no shadow object, mirror or sort buffer
     tex_Exit();
     d3_ShadeReset();
     d3io_StockDirectory = 0;
-    d3d_Exit();
   }
 }
 /* tl:0x4325a0 (the exe's 0x43c4e0), applies the graphics options. The TL's form: the shadow maps of every

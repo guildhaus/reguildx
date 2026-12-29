@@ -27,8 +27,6 @@
 #include "sblib.h"
 #include "sv.h"
 #include "d2.h"
-void d2_ScrolledNotify(
-    int win); /* unlinked, defined at the end of the unit (an empty body above its caller would let VC6 drop the call) */
 /* clang-format off */
 void d2_MoveObj(int x, int y, int obj);  /* 0x46cda0, @original: d2.c defines it with short x, y (d2.h does not declare it, cm.h is not included); this unit pushes int coordinates (movsx) */
 /* clang-format on */
@@ -873,8 +871,6 @@ void d2_MouseUpdate(void) {
       line = w->scrollY / d2_FontHeight_val;
       w->firstline = line;
       w->textPos = w->lines[line];
-      if (w->scrollY != w->appliedScrollY)
-        d2_ScrolledNotify(win);
     }
   }
 }
@@ -969,6 +965,3 @@ int d2_TextCursorSprite =
     -1;                 /* 0x5febe8, sprite of the text cursor, -1: none */
 /* the TL holds no slider (d2_SliderInput tl:0x466d40) */
 
-/* unlinked: an empty function; LINK folds it (/OPT:ICF) into d3io_NoopCallback, 0x44ee40, where the original's call
-   of it in d2_MouseUpdate (a dragged scroll bar moved the window's text: the window index pushed) points */
-void d2_ScrolledNotify(int win) {}
