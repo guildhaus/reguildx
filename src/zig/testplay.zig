@@ -138,10 +138,11 @@
 //!                                  trialwin.c lc_DismissOfficeHolder): before 14 o'clock the office is open for
 //!                                  applications
 //!   MARKETBUY <s> <k> <n>          n of the k-th (from 0) goods in store that the inventory takes of the s-th
-//!                                  market stand (0 .. 6, the stand panel's buttons' order) of the home town's market
-//!                                  dropped on the player's inventory (the stand's transport window, lcdom.c
-//!                                  ai_TransportWindow mode 9: ai_TransportFromLager); the box of its money check,
-//!                                  short of the price, clicked away
+//!                                  market stand (0 .. 6, the stand panel's buttons' order; the next one that has
+//!                                  them in its place) of the home town's market dropped on the player's inventory
+//!                                  (the stand's transport window, lcdom.c ai_TransportWindow mode 9:
+//!                                  ai_TransportFromLager); the box of its money check, short of the price, clicked
+//!                                  away
 //!
 //! Each dialog runs only where the privileges panel offers its order (ord.c ord_DispatchOrder's list query) and the
 //! window would go on (the action points, the money): skipped otherwise. The setups put the player into the dialogs'

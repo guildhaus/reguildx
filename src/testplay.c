@@ -377,30 +377,36 @@ static const int tp_MarketStands[] = {0x95, 0x92, 0x93, 0x94, 0x97, 0x96, 0x2db}
    (tp_ClicksBox) */
 static void tp_MarketBuy(const TPSTEP *st, const char *line) {
   AIBLD *b = ai_MarketBuilding;
-  AIOBJ *stand = 0, *market = 0, *stall = 0;
+  AIOBJ *stand = 0, *market, *stall = 0;
   LCPRODSLOT *slot = 0;
-  int k = st->args[1];
-  int form, i, state;
+  int form, i, n, k, state, any = 0;
 
-  if (b != 0 && st->args[0] >= 0 && st->args[0] < TP_MARKET_STANDS)
-    stand = gm_Query(b->objList, 2, 0, tp_MarketStands[st->args[0]], 6);
-  if (stand != 0) {
-    market = gm_Query(stand->list, 2, 0, ob_POTENTIAL, 6);
+  /* the stands' goods the inventory takes sell out late in a run, each by chance: the next stand stands in */
+  for (n = 0; n < TP_MARKET_STANDS && slot == 0 && b != 0 && st->args[0] >= 0 && st->args[0] < TP_MARKET_STANDS &&
+              st->args[2] >= 1;
+       n++) {
+    stand = gm_Query(b->objList, 2, 0, tp_MarketStands[(st->args[0] + n) % TP_MARKET_STANDS], 6);
+    if (stand == 0 || (market = gm_Query(stand->list, 2, 0, ob_POTENTIAL, 6)) == 0)
+      continue;
     if ((stall = gm_Query(stand->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0)
       stall = gm_Query(stand->list, 1, 4, AI_GOODS_STORE);
+    if (stall == 0)
+      continue;
+    any = 1;
+    ai_InitProductionTables();
+    ai_UpdateMarketGoodsList(stall, market);
+    for (k = st->args[1], i = 0; i < 16 && slot == 0; i++)
+      if (ai_ProdGoods[i].good != 0 && ai_ProdGoods[i].amount > 0 &&
+          gm_TakeableCount(&ai_Chars[ai_PlayerId], ai_ProdGoods[i].good, 1) > 0 && k-- == 0)
+        slot = &ai_ProdGoods[i];
   }
-  if (market == 0 || stall == 0 || st->args[2] < 1) {
+  if (!any) {
     netsum_Trace("testplayer: skipped \"%s\": no market stand %d with goods", line, st->args[0]);
     return;
   }
-  ai_InitProductionTables();
-  ai_UpdateMarketGoodsList(stall, market);
-  for (i = 0; i < 16 && slot == 0; i++)
-    if (ai_ProdGoods[i].good != 0 && ai_ProdGoods[i].amount > 0 &&
-        gm_TakeableCount(&ai_Chars[ai_PlayerId], ai_ProdGoods[i].good, 1) > 0 && k-- == 0)
-      slot = &ai_ProdGoods[i];
   if (slot == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": stand %d has fewer goods the inventory takes", line, stand->objId);
+    netsum_Trace("testplayer: skipped \"%s\": no stand from %d has enough goods the inventory takes", line,
+                 st->args[0]);
     return;
   }
   form = d2_OpenForm(0, 0, "Handel\\Handel_Transport");
