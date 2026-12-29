@@ -141,6 +141,19 @@ int pcmd_BookSpending(int kind, int amount);
    slot, -1: none (also for an answer that is none of HE_ANSWER_*) */
 int pcmd_EventAnswer(struct AIJOB *ev, int stage, int answer);
 
+/* the courtship window's buttons (lcamt.c ai_CourtshipWindow): the gift 0 .. 2 of the issuer's courtship ev's round,
+   or -1 the close button. On arrival every machine, while the round still waits for its gift (HE_COURTSHIP_ROUNDS,
+   pairDrawn), takes the gift's price from the issuer, counts its rounds (HE_COURTSHIP_GIFT_*; the gift that reaches
+   the rounds makes the courtship due HE_COURTSHIP_GIFT_MINUTES on) and closes the round; refused unless the issuer
+   courts in ev and has the price. The send slot, -1: none (also for another gift) */
+int pcmd_CourtshipGift(struct AIJOB *ev, int gift);
+/* the mistress window's buttons (lc.c ai_MistressAffairWindow) on the lover event ev the issuer keeps: its end (the
+   stage HE_LOVER_ENDING, due now), and once a year the affair against her (the stage HE_LOVER_AFFAIR, for
+   HE_LOVER_AFFAIR_COST action points); both stamp the year. Refused once the affair is no longer running (an affair
+   still ends). The send slot, -1: none */
+int pcmd_LoverEnd(struct AIJOB *ev);
+int pcmd_LoverAffair(struct AIJOB *ev);
+
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only in a game whose host
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level
    AI_LEVEL_FIRST .. AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character

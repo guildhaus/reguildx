@@ -5307,9 +5307,10 @@ void ai_FeastContact(AIBLD *bld, AIOBJ *room) {
    loverAffairYear against the year of ai_Time_rec), picks a character in the amount menu (mode 0x20400, the gypsy
    filter, kind 6; title 0x1a5a), asks (0x1a5b) and, the player paying 2, sends the event with the year stamped
    (cm_SendExSetHE 3), takes the 2 off the player's money and lowers the picked character's relation to her by 0x21
-   (player: the player's record). The port's: the end and the year go in the messages only; the original stamped
-   them into the record first, so that the owner's he_RunLover could run a day's round (the keeper's pay, a post of
-   its own) before the message came, or not, by how fast it came */
+   (player: the player's record). The port's: both buttons are player commands (pcmd.h pcmd_LoverEnd,
+   pcmd_LoverAffair) that set only the stage, the end, the year and the action points on arrival; the original sent
+   the whole record, stamped first, which could undo a day's round its run had counted meanwhile. The relation goes
+   once the affair is done */
 
 void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
   int win;
@@ -5370,11 +5371,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
           else
             txt_Format(text, TXT_MN_GELIEBTE_MB_CANCEL + 1, ch->id);
           if (sv_MessageBox((intptr_t)text, 1) != 0) {
-            AIJOB ended = *ev;
-
-            ended.end = ai_Time_rec;
-            ended.loverAffairYear = ai_Time_rec.year;
-            slot = cm_SendExSetHE(1, &ended);
+            slot = pcmd_LoverEnd(ev); /* the port's: the end and the year (pcmd.h) */
             if (slot != -1)
               do {
                 if (cm_GetSlotState(slot) != CM_SLOT_PENDING)
@@ -5399,13 +5396,14 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
             txt_Format(ask, TXT_MN_GELIEBTE_VERFEINDEN + 1, 2, ch->id,
                        pick->id);
             if (sv_MessageBox((intptr_t)ask, 1) != 0 &&
-                sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
-              AIJOB stamped = *ev;
-
-              stamped.loverAffairYear = ai_Time_rec.year;
-              cm_SendExSetHE(3, &stamped);
-              gm_SendMoneyDelta(player->netId, -2);
-              cm_SendRelations(pick->netId, ch->netId, -0x21, 1);
+                sv_CheckMoney(&ai_Chars[ai_PlayerId], HE_LOVER_AFFAIR_COST) != 0) {
+              /* the port's: the stage, the year and the action points (pcmd.h); the relation once it is done */
+              slot = pcmd_LoverAffair(ev);
+              if (slot != -1)
+                while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+                  sv_RunFrame(0, 0x20007);
+              if (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_DONE)
+                cm_SendRelations(pick->netId, ch->netId, -0x21, 1);
               sv_PopRequest = 1;
             }
           }

@@ -1339,24 +1339,45 @@ static void tp_Lover(const TPSTEP *st, const char *line) {
   tp_SendDeed(line, &msg, c);
 }
 
-/* ENDLOVER: the mistress window's first button (lc.c ai_MistressAffairWindow, confirmed) for the player's first
-   affair by id that runs (stage 0): the affair ends */
-static void tp_EndLover(const char *line) {
+/* the player's first event of the kind by id whose first partner (the courting one, a lover's keeper) is the player,
+   in the stage when stage is not -1; 0 none */
+static AIJOB *tp_OwnPairEvent(int kind, int stage) {
   AIJOB *e, *first = 0;
-  AIJOB ended;
 
-  for (e = he_FindEvent(1, 0, HE_GELIEBTE); e != 0; e = he_NextEvent())
-    if (e->loverKeeper == (int)ai_Chars[ai_PlayerId].netId && e->stage == 0 && (first == 0 || e->id < first->id))
+  for (e = he_FindEvent(1, 0, kind); e != 0; e = he_NextEvent())
+    if (e->partner1 == (int)ai_Chars[ai_PlayerId].netId && (stage == -1 || e->stage == stage) &&
+        (first == 0 || e->id < first->id))
       first = e;
-  if (first == 0) {
+  return first;
+}
+
+/* ENDLOVER / AFFAIR: the mistress window's buttons (lc.c ai_MistressAffairWindow, confirmed) for the player's first
+   affair by id that runs: the affair ends, or the affair against her */
+static void tp_LoverButton(int command, const char *line) {
+  AIJOB *e = tp_OwnPairEvent(HE_GELIEBTE, HE_LOVER_RUNNING);
+
+  if (e == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no affair of the player runs", line);
     return;
   }
-  ended = *first;
-  ended.end = ai_Time_rec;
-  ended.loverAffairYear = ai_Time_rec.year;
-  netsum_Trace("testplayer: \"%s\" (event %d)", line, first->id);
-  cm_SendExSetHE(1, &ended);
+  netsum_Trace("testplayer: \"%s\" (event %d)", line, e->id);
+  if (command == TP_ENDLOVER)
+    pcmd_LoverEnd(e);
+  else
+    pcmd_LoverAffair(e);
+}
+
+/* GIFT: the courtship window's gift button k, or -1 its close button (lcamt.c ai_CourtshipWindow), for the player's
+   first courtship by id, whatever its round's state */
+static void tp_Gift(const TPSTEP *st, const char *line) {
+  AIJOB *e = tp_OwnPairEvent(HE_WERBUNG, -1);
+
+  if (e == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player courts nobody", line);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (event %d)", line, e->id);
+  pcmd_CourtshipGift(e, st->args[0]);
 }
 
 /* the k-th other player character (tp_OtherPlayer) when a human, else 0 and the line traced as skipped */
@@ -2748,7 +2769,11 @@ static void tp_Run(const TPSTEP *st) {
     tp_Lover(st, line);
     return;
   case TP_ENDLOVER:
-    tp_EndLover(line);
+  case TP_AFFAIR:
+    tp_LoverButton(st->cmd, line);
+    return;
+  case TP_GIFT:
+    tp_Gift(st, line);
     return;
   case TP_LATEINSULT:
     tp_LateInsult(st, line);

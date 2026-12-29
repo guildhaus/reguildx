@@ -4842,10 +4842,10 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    (pick - the partner's b00d) / 9 * 3 + 0.5 clamped to 0 .. 3 (a round due when the rounds are reached: an hour on),
    posts the event again (cm_SendExSetHE), pays pairPrice (cm_SendMoveGoods) and tells the partner's answer 0x1cf9
    (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2. The
-   port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, which every machine
-   applies on its arrival; the original wrote them into the record first and kept the slot there, which its
-   he_RunCourtship waited on. A computer's ask runs on every machine (aip.c ai_CheckVisitAction in the character
-   pass's region): its courtship applies in place */
+   port's: the gift and the close button are the player command courtship_gift (pcmd.h pcmd_CourtshipGift), which
+   every machine applies on its arrival to the round's fields alone; the original's post of the whole record could
+   undo a change its run made meanwhile. A computer's ask runs on every machine (aip.c ai_CheckVisitAction in the
+   character pass's region): its courtship applies in place */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int state;
@@ -4859,13 +4859,11 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int btns
       [9]; /* the gift buttons and the close button in [0 .. 3]; the original's frame holds nine */
   AIJOB *ev;
-  AIJOB sent;
   AICHAR *p;
   char answer[0x200];
   char closing[0x200];
   int i;
   int gain;
-  char rounds;
   int r;
 
   state = 1;
@@ -4956,12 +4954,9 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       if (i < 3) {
         price = prices[i];
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot)) {
-          rounds = 0;
           p = gm_FindChar(partner);
           left = picks[i] - level;
-          gain = (int)(max(left * 0.11111111f, 0.0f) * 3.0f + 0.5f);
-          if (gain > 0)
-            rounds = min(gain, 3);
+          gain = (int)(max(left * HE_COURTSHIP_GIFT_SCALE, 0.0f) * HE_COURTSHIP_GIFT_ROUNDS + 0.5f);
           if (gain <= 0)
             r = util_Random(5);
           else if (gain == 1)
@@ -4972,24 +4967,14 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
             r = util_Random(3) + 0xc;
           txt_Format(answer, TXT_PA_WERBUNG_EVENT_WERBUNG + 6, p->id,
                      r + TXT_PA_WERBUNG_EVENT_WERBUNG_KOMMENTAR_GESCHENK);
-          sent = *ev;
-          sent.pairRound += rounds;
-          if (sent.pairRound >= sent.pairRounds) {
-            sent.end = ai_Time_rec;
-            gm_AddTime(&sent.end, 0, 1, 0);
-          }
-          sent.pairDrawn = 0;
-          cm_SendExSetHE(0, &sent);
-          cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, price);
+          pcmd_CourtshipGift(ev, i); /* the port's: the gift's price, rounds and end (pcmd.h) */
           sv_MessageBox((intptr_t)answer, 0);
           sv_PopRequest = 1;
         }
       } else if (i == 3) {
         txt_Format(closing, TXT_PA_WERBUNG_EVENT_WERBUNG + 7,
                    gm_FindChar(partner)->id);
-        sent = *ev;
-        sent.pairDrawn = 0;
-        cm_SendExSetHE(0, &sent);
+        pcmd_CourtshipGift(ev, -1); /* the port's: the round closed (pcmd.h) */
         sv_MessageBox((intptr_t)closing, 0);
         sv_PopRequest = 1;
       }

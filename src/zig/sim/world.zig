@@ -1051,6 +1051,35 @@ pub const question_asking: i32 = c.HE_QUESTION_ASKING;
 /// an answered question's stage, plus the answer
 pub const question_answered: i32 = c.HE_QUESTION_ANSWERED;
 
+/// One of a courtship round's gifts (AIJOB.pairPick / pairPrice), the courtship window's buttons.
+pub const PairGift = struct {
+    index: u8,
+
+    pub const count = @typeInfo(CFieldType(c.AIJOB, "pairPick")).array.len;
+
+    pub fn fromInt(v: i32) ?PairGift {
+        if (v < 0 or v >= count) return null;
+        return .{ .index = @intCast(v) };
+    }
+};
+
+/// A courtship's stage of its rounds, in which a gift is paid; a gift's rounds and their scale (include/he.h
+/// HE_COURTSHIP_*).
+pub const courtship_rounds: i32 = c.HE_COURTSHIP_ROUNDS;
+pub const courtship_gift_scale: f32 = c.HE_COURTSHIP_GIFT_SCALE;
+pub const courtship_gift_rounds: i8 = c.HE_COURTSHIP_GIFT_ROUNDS;
+pub const courtship_gift_minutes: u8 = c.HE_COURTSHIP_GIFT_MINUTES;
+/// the action points an affair against a lover costs
+pub const lover_affair_cost: i32 = c.HE_LOVER_AFFAIR_COST;
+
+/// The stages of the lover event (include/he.h HE_LOVER_*).
+pub const LoverStage = enum(i32) {
+    running = c.HE_LOVER_RUNNING,
+    ending = c.HE_LOVER_ENDING,
+    starting = c.HE_LOVER_STARTING,
+    affair = c.HE_LOVER_AFFAIR,
+};
+
 pub const Event = struct {
     raw: *c.AIJOB,
 
@@ -1172,6 +1201,72 @@ pub const Event = struct {
 
     /// a way point without a building
     pub const no_building: i32 = -1;
+
+    pub fn isCourtship(e: Event) bool {
+        return e.raw.kind == c.HE_WERBUNG;
+    }
+
+    pub fn isLover(e: Event) bool {
+        return e.raw.kind == c.HE_GELIEBTE;
+    }
+
+    /// a pair event's first partner (AIJOB.partner1): the courting character
+    pub fn partner1(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "partner1").*)));
+    }
+
+    /// a pair event's second partner (AIJOB.partner2): the courted character
+    pub fn partner2(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "partner2").*)));
+    }
+
+    /// the character who keeps a lover and pays her
+    pub fn loverKeeper(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "loverKeeper").*)));
+    }
+
+    /// a courtship's rounds held and the rounds it takes
+    pub fn pairRound(e: Event) i8 {
+        return cField(e.raw, "pairRound").*;
+    }
+
+    pub fn pairRounds(e: Event) i8 {
+        return cField(e.raw, "pairRounds").*;
+    }
+
+    pub fn setPairRound(e: Event, v: i8) void {
+        cField(e.raw, "pairRound").* = v;
+    }
+
+    /// whether a courtship's round drew its gifts and waits for one
+    pub fn pairDrawn(e: Event) bool {
+        return cField(e.raw, "pairDrawn").* != 0;
+    }
+
+    pub fn setPairDrawn(e: Event, v: bool) void {
+        cField(e.raw, "pairDrawn").* = @intFromBool(v);
+    }
+
+    pub fn pairPick(e: Event, g: PairGift) u8 {
+        return cField(e.raw, "pairPick")[g.index];
+    }
+
+    pub fn pairPrice(e: Event, g: PairGift) i32 {
+        return cField(e.raw, "pairPrice")[g.index];
+    }
+
+    /// the year of a lover's last affair (AIJOB.loverAffairYear), -1 none
+    pub fn loverAffairYear(e: Event) i32 {
+        return cField(e.raw, "loverAffairYear").*;
+    }
+
+    pub fn setLoverAffairYear(e: Event, year: i32) void {
+        cField(e.raw, "loverAffairYear").* = year;
+    }
+
+    pub fn setLoverStage(e: Event, v: LoverStage) void {
+        e.raw.stage = @backingInt(v);
+    }
 };
 
 /// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record, and
@@ -1380,6 +1475,10 @@ pub const Person = struct {
 
     pub fn sex(q: Person) u8 {
         return q.raw.sex;
+    }
+
+    pub fn level(q: Person) u8 {
+        return q.raw.level;
     }
 
     /// the husband or wife (AICHAR.relatives[0]); null: none
@@ -2365,6 +2464,44 @@ pub const TestWorld = struct {
             cField(&t.events[i + 1], "duelDuelId").* = id;
         }
         return .{ .raw = &t.events[i] };
+    }
+
+    /// Record i as the courtship (HE_WERBUNG) of a by b (netIds) in its rounds, held of rounds, a round's gifts drawn
+    /// with the picks and prices.
+    pub fn addCourtship(
+        t: *TestWorld,
+        i: usize,
+        id: i32,
+        a: u32,
+        b: u32,
+        held: i8,
+        rounds: i8,
+        picks: [PairGift.count]u8,
+        prices: [PairGift.count]i32,
+    ) Event {
+        t.events[i] = .{ .kind = c.HE_WERBUNG, .id = id, .netId = @bitCast(a), .stage = c.HE_COURTSHIP_ROUNDS };
+        const r = &t.events[i];
+        cField(r, "partner1").* = @bitCast(a);
+        cField(r, "partner2").* = @bitCast(b);
+        cField(r, "pairRound").* = held;
+        cField(r, "pairRounds").* = rounds;
+        cField(r, "pairDrawn").* = 1;
+        cField(r, "pairPick").* = picks;
+        cField(r, "pairPrice").* = prices;
+        return .{ .raw = r };
+    }
+
+    /// Record i as the lover b (netId) that a keeps, running, without an affair yet.
+    pub fn addLover(t: *TestWorld, i: usize, id: i32, a: u32, b: u32) Event {
+        t.events[i] = .{ .kind = c.HE_GELIEBTE, .id = id, .netId = @bitCast(a), .stage = c.HE_LOVER_RUNNING };
+        cField(&t.events[i], "loverKeeper").* = @bitCast(a);
+        cField(&t.events[i], "loverLover").* = @bitCast(b);
+        cField(&t.events[i], "loverAffairYear").* = -1;
+        return .{ .raw = &t.events[i] };
+    }
+
+    pub fn setLevel(_: *TestWorld, q: Person, v: u8) void {
+        q.raw.level = v;
     }
 
     /// Record i as an event of another kind, a burglary (HE_EINBRUCH).

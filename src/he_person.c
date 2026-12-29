@@ -5422,7 +5422,7 @@ void he_StartLover(AIJOB *e) {
   l->loverRounds = 0;
   l->loverPay = 2;
   e->loverAffairYear = -1;
-  cm_SendExSetHE(2, e);
+  cm_SendExSetHE(HE_LOVER_STARTING, e);
 }
 /* 0x54e890, the run handler of the lover event ("Geliebte"): stage 2 waits for the posting (cm_GetSlotState: 1 goes
    on, 2 ends it); while the keeper lives, every day the keeper pays the lover (an AP event of -pay with the news
@@ -5431,7 +5431,8 @@ void he_StartLover(AIJOB *e) {
    -(8 + rounds) * 5.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, so stage 2
    goes on as the posting done, and the AP event registered in place (he_AddApEvent). The mistress window's
-   posts (lc.c ai_MistressAffairWindow, stages 1 and 3) reach every machine as messages */
+   buttons (lc.c ai_MistressAffairWindow, stages 1 and 3) reach every machine as player commands (pcmd.h
+   pcmd_LoverEnd, pcmd_LoverAffair) */
 
 void he_RunLover(AIJOB *e) {
   char text[0x200];
@@ -5459,13 +5460,13 @@ void he_RunLover(AIJOB *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  if (e->stage == 2) {
+  if (e->stage == HE_LOVER_STARTING) {
     gm_AddTime(&e->end, 0, 2, 0);
-    cm_SendExSetHE(0, e);
+    cm_SendExSetHE(HE_LOVER_RUNNING, e);
     return;
   }
   if (keeper != 0 && keeper->health != 0) {
-    if (e->stage == 1) {
+    if (e->stage == HE_LOVER_ENDING) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
       cm_SendRelations(keeper->netId, lover->netId, (-2 - l->loverRounds) * 5,
                        1);
@@ -5473,9 +5474,9 @@ void he_RunLover(AIJOB *e) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    if (e->stage == 3) {
+    if (e->stage == HE_LOVER_AFFAIR) {
       e->end = ai_Time_rec;
-      cm_SendExSetHE(0, e);
+      cm_SendExSetHE(HE_LOVER_RUNNING, e);
       return;
     }
     if (lover->sex == 1)
@@ -5485,7 +5486,7 @@ void he_RunLover(AIJOB *e) {
     he_AddApEvent(e->chr, text, -l->loverPay, 0);
     l->loverRounds++;
     gm_AddTime(&e->end, 0x18, 0, 0);
-    cm_SendExSetHE(0, e);
+    cm_SendExSetHE(HE_LOVER_RUNNING, e);
     return;
   }
   cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);

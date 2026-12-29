@@ -9,6 +9,7 @@ const command = @import("command.zig");
 const arrive = @import("arrive.zig");
 const WatchBind = @import("cmd/watch_bind.zig");
 const PatrolStep = @import("cmd/patrol_step.zig");
+const Lover = @import("cmd/lover.zig");
 
 /// A panic ends in the game's crash record (include/crash.h crash_Panic): the default ends with exit code 3 and
 /// leaves none.
@@ -359,6 +360,31 @@ export fn pcmd_EventAnswer(event: ?*boundary.CEvent, stage: c_int, answer: c_int
         return -1;
     };
     return issue(.{ .event_answer = .{ .event = e.id(), .stage = stage, .answer = a } });
+}
+
+export fn pcmd_CourtshipGift(event: ?*boundary.CEvent, gift: c_int) callconv(.c) c_int {
+    const e: world.Event = .{ .raw = event orelse return -1 };
+    const id: c_int = @backingInt(e.id());
+    boundary.trace("pcmd: issue courtship gift event %d gift %d", id, gift);
+    const g: ?world.PairGift = if (gift < 0) null else world.PairGift.fromInt(gift) orelse {
+        boundary.trace("pcmd: courtship gift event %d not issued: no gift", id);
+        return -1;
+    };
+    return issue(.{ .courtship_gift = .{ .event = e.id(), .gift = g } });
+}
+
+export fn pcmd_LoverEnd(event: ?*boundary.CEvent) callconv(.c) c_int {
+    return issueLover(event, .end);
+}
+
+export fn pcmd_LoverAffair(event: ?*boundary.CEvent) callconv(.c) c_int {
+    return issueLover(event, .affair);
+}
+
+fn issueLover(event: ?*boundary.CEvent, action: Lover.Action) c_int {
+    const e: world.Event = .{ .raw = event orelse return -1 };
+    boundary.trace("pcmd: issue lover event %d %s", @as(c_int, @backingInt(e.id())), @tagName(action).ptr);
+    return issue(.{ .lover = .{ .event = e.id(), .action = action } });
 }
 
 export fn pcmd_TestLevel(level: c_int) callconv(.c) c_int {

@@ -271,7 +271,12 @@
 //!   LOVER <k>                      the mistress window's lover 0x6f, the k-th (from 0, in the character table's
 //!                                  order) living townsperson of the other sex whom nobody keeps: the player pays
 //!                                  daily
-//!   ENDLOVER                       the mistress window's end of the player's first running affair
+//!   ENDLOVER                       the mistress window's end of the player's first running affair (the player
+//!                                  command lover)
+//!   AFFAIR                         the mistress window's affair against the lover of the player's first running
+//!                                  affair (the player command lover; the relation the window lowers is left out)
+//!   GIFT <k>                       the courtship window's gift k (0 .. 2) of the player's courtship, -1 its close
+//!                                  button (the player command courtship_gift)
 //!   LATEINSULT <k>                 INSULT's letter to the k-th other player character without the panel's check
 //!                                  that neither quarrels: one sent before a quarrel began, refused on arrival
 //!
@@ -509,7 +514,7 @@ pub const commands = [_]Command{
     .{ .name = "BLACKMAIL", .sig = "vv", .player = false },
     .{ .name = "INTIMIDATE", .sig = "v", .player = false },
     .{ .name = "LOVER", .sig = "v", .player = false },
-    .{ .name = "ENDLOVER", .sig = "", .player = false },
+    .{ .name = "ENDLOVER", .sig = "" },
     .{ .name = "LATEINSULT", .sig = "v", .player = false },
     .{ .name = "TRIAL", .sig = "v", .player = false },
     .{ .name = "CAROUSAL", .sig = "av", .player = false },
@@ -535,6 +540,8 @@ pub const commands = [_]Command{
     .{ .name = "EXAM", .sig = "", .player = false },
     .{ .name = "TALENT", .sig = "v", .player = false },
     .{ .name = "DUEL", .sig = "v", .player = false },
+    .{ .name = "AFFAIR", .sig = "" },
+    .{ .name = "GIFT", .sig = "v" },
 };
 
 pub const max_steps = 256;

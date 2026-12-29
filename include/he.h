@@ -132,6 +132,22 @@ extern char he_OptsPathArr
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */
 #define HE_WATCH_BIND_MINUTES 8
+/* the stages of the lover event HE_GELIEBTE (he_person.c he_RunLover): its daily pay, its end that the mistress window
+   asks, its first post (he_StartLover) and the affair against her that the window pays for (lc.c
+   ai_MistressAffairWindow), whose run at her next due time pays her day again at once */
+#define HE_LOVER_RUNNING 0
+#define HE_LOVER_ENDING 1
+#define HE_LOVER_STARTING 2
+#define HE_LOVER_AFFAIR 3
+/* the action points the affair costs */
+#define HE_LOVER_AFFAIR_COST 2
+/* the courtship event HE_WERBUNG's stage of its rounds (he_person.c he_RunCourtship), in which a human pays a round's
+   gift (lcamt.c ai_CourtshipWindow): the gift's pick above the partner's level counts (pick - level) * SCALE * ROUNDS
+   + 0.5 rounds, at most ROUNDS, and the gift that reaches the rounds makes the courtship due MINUTES on */
+#define HE_COURTSHIP_ROUNDS 0
+#define HE_COURTSHIP_GIFT_SCALE 0.11111111f
+#define HE_COURTSHIP_GIFT_ROUNDS 3
+#define HE_COURTSHIP_GIFT_MINUTES 1
 /* the stages of a watch (he_person.c he_RunPatrol); HE_PATROL_BOUND is no stored stage: a bound watch's run takes it
    whatever its stage (the original's cm_SendExSetHE posted it as a byte, 0) */
 #define HE_PATROL_TARGET 0  /* to the target building */
