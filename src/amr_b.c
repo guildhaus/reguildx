@@ -1116,10 +1116,11 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     d = util_Random(0x24) + 0x23;
     best = 0;
     bl = ai_lpBuildings;
+    /* @original 0x497cf0: shifted by kinds 32 and 33 too, which x86 counts as 0 and 1, both not in the mask */
     for (i = 0; i < 0x100; i++, bl++) {
       if (bl->type && bl->masterId == p->id &&
           !he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE) &&
-          ((1 << ai_BTypesPtr[bl->type].kind) & AI_REPAIR_KINDS) &&
+          ai_BTypesPtr[bl->type].kind < 32 && ((1 << ai_BTypesPtr[bl->type].kind) & AI_REPAIR_KINDS) &&
           bl->level < d) {
         d = bl->level;
         best = bl;
@@ -4704,9 +4705,10 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     lim[3] = (int)(m * 25600.0f);
     i = 0x100;
     j = util_Random(0x100);
+    /* @original 0x49eec0: shifted by kinds 32 and 33 too, which x86 counts as 0 and 1, both not in the mask */
     for (;;) {
       own = &ai_lpBuildings[j];
-      if (own->type != 0 && own->owner == p->id &&
+      if (own->type != 0 && own->owner == p->id && ai_BTypesPtr[own->type].kind < 32 &&
           ((1 << ai_BTypesPtr[own->type].kind) & AI_CREDIT_KINDS) &&
           own->budget < lim[ai_BTypesPtr[own->type].level])
         break;

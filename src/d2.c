@@ -5093,7 +5093,10 @@ void d2_CloseView(int view) {
   D2VIEW *v;
   int i;
 
-  /* @original: the range test view <= 0x30 || view >= 1 is always true */
+  /* @original 0x4758f0: the range test view <= 0x30 || view >= 1 is always true, so a joiner's game loop, which
+     closes the view -1 it never opened, read the record before the array */
+  if (view < 0 || view >= 0x30)
+    return;
   v = &d2_Views_jzo5[view];
 /* the TL tests it through v */
   if (v->active) {

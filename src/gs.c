@@ -1307,7 +1307,7 @@ void gv_SentenceText(AICHAR *c, int a, char *out) {
   }
 }
 /* 0x4f4970, the rank check of the character slot i (in use, kind 1 .. 9, alive): when his worth (gm_GetWorth) exceeds
-   the threshold gv_RankWorth [rank + 1] (at most [10]) his rank AICHAR.level rises. From rank 1 only with the item 0x110
+   the threshold gv_RankWorth [rank + 1] (at most [9]) his rank AICHAR.level rises. From rank 1 only with the item 0x110
    in the building (5, 0xf): field 0x1c8 gets 0x4000 (cm_SendSetField) and a player's character the news 0x161d
    ("_NACHRICHTEN_HS_25"), the rank itself is not raised here. Below rank 9 the new rank goes to a player's character as
    the message 0x69 (flags 9, due at 7 o'clock), to any other one as the field 0xd; the rise of a kind 5 / 6 / 7 character
@@ -1330,8 +1330,9 @@ void gv_CheckRankUp(unsigned i) {
   worth = gm_GetWorth(i);
   rank = c->level;
   next = rank + 1;
-  if (next > 10)
-    next = 10;
+  /* @original 0x4f4970: capped at 10, past the table; rank 9 and up rise no further, so the value is unused */
+  if (next > 9)
+    next = 9;
   if (worth > gv_RankWorth[next] && rank == 1) {
     bld = gm_BuildQuery(rank, 5, gt_RATHAUS);
     if (bld == 0)

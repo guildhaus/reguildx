@@ -310,16 +310,14 @@ D3ANIMDATA *d3_LoadBinaryAnimStream(char *path, char *name, char relative) {
           stream->frames[frame].packed =
               mem_Alloc(nv * 3, "d3_io_b:d3_LoadBinaryAnimation(tp_"
                                 "veranimstream->framedata->wpoints)");
+          /* @original 0x44f8c0: a flat axis (v 0) packed 0 / 0, whose conversion gave 0 */
           for (pt = 0; pt < nv; pt++) {
             w.x = stream->frames[frame].pos[pt].x - mn.x;
             w.y = stream->frames[frame].pos[pt].y - mn.y;
             w.z = stream->frames[frame].pos[pt].z - mn.z;
-            stream->frames[frame].packed[pt * 3] =
-                (unsigned char)((w.x * 255.0f) / v.x);
-            stream->frames[frame].packed[pt * 3 + 1] =
-                (unsigned char)((w.y * 255.0f) / v.y);
-            stream->frames[frame].packed[pt * 3 + 2] =
-                (unsigned char)((w.z * 255.0f) / v.z);
+            stream->frames[frame].packed[pt * 3] = v.x != 0.0f ? (unsigned char)((w.x * 255.0f) / v.x) : 0;
+            stream->frames[frame].packed[pt * 3 + 1] = v.y != 0.0f ? (unsigned char)((w.y * 255.0f) / v.y) : 0;
+            stream->frames[frame].packed[pt * 3 + 2] = v.z != 0.0f ? (unsigned char)((w.z * 255.0f) / v.z) : 0;
           }
           mem_Free(stream->frames[frame].pos);
           stream->frames[frame].pos = 0;

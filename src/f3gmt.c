@@ -249,11 +249,12 @@ int gm_LoadTables(char *root) {
   AIGOOD *g;
   unsigned char *ext;
 
-  /* every stock block: its header from the town slot (+0x68, +0xb8) and the factors 1000, its records from the template */
+  /* every stock block: its header from the town slot (+0x68, +0xb8) and the factors 1000, its records from the template
+     @original 0x4fe570: the fifth block's town is past the four, the first character's record, still zero here */
   for (i = 0; i < 5; i++) {
-    gm_StockBlocks_abu7[i].demandIndex = GM_TABLE_A(i)[0].value;
+    gm_StockBlocks_abu7[i].demandIndex = i < GM_TOWNS ? GM_TABLE_A(i)[0].value : 0;
     gm_StockBlocks_abu7[i].demandFactor = 1000;
-    gm_StockBlocks_abu7[i].indexB = GM_TABLE_B(i)[0].value;
+    gm_StockBlocks_abu7[i].indexB = i < GM_TOWNS ? GM_TABLE_B(i)[0].value : 0;
     gm_StockBlocks_abu7[i].factorB = 1000;
     memcpy(gm_StockBlocks_abu7[i].goods, gm_DefaultStock,
            sizeof(gm_StockBlocks_abu7[i].goods));

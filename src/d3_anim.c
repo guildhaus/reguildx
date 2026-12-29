@@ -1271,15 +1271,14 @@ D3ANIMDATA *d3anim_CreateMorphAnim(D3BGF *mesh, D3ANIMDATA *src,
         a->frames[1].scale.x = d.x * (1.0f / 255.0f);
         a->frames[1].scale.y = d.y * (1.0f / 255.0f);
         a->frames[1].scale.z = d.z * (1.0f / 255.0f);
+        /* @original tl:0x42d1a0: a flat axis (d 0) packed 0 / 0, whose conversion gave 0 */
         for (i = 0; i < a->nverts; i++) {
           v.x = tmp[i].x - mn.x;
           v.y = tmp[i].y - mn.y;
           v.z = tmp[i].z - mn.z;
-          a->frames[1].packed[i * 3] = (unsigned char)((v.x * 255.0f) / d.x);
-          a->frames[1].packed[i * 3 + 1] =
-              (unsigned char)((v.y * 255.0f) / d.y);
-          a->frames[1].packed[i * 3 + 2] =
-              (unsigned char)((v.z * 255.0f) / d.z);
+          a->frames[1].packed[i * 3] = d.x != 0.0f ? (unsigned char)((v.x * 255.0f) / d.x) : 0;
+          a->frames[1].packed[i * 3 + 1] = d.y != 0.0f ? (unsigned char)((v.y * 255.0f) / d.y) : 0;
+          a->frames[1].packed[i * 3 + 2] = d.z != 0.0f ? (unsigned char)((v.z * 255.0f) / d.z) : 0;
         }
         mem_Free(tmp);
       }

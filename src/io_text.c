@@ -571,8 +571,10 @@ int io_PrintText(intptr_t fmt, ...) {
   } else {
     strcpy(buf, (char *)fmt);
   }
+  /* @original 0x515960: an article token at the text's start leaves pos -1 for the loop's next character, and the
+     token test read buf[-1] first */
   for (pos = 0; pos < (int)strlen(buf) && pos <= 0x17d0; pos++) {
-    while (buf[pos] == '%' || buf[pos] == '$' || buf[pos] == '{') {
+    while (pos >= 0 && (buf[pos] == '%' || buf[pos] == '$' || buf[pos] == '{')) {
       pos++;
       dig = buf[pos] - '0';
       if (dig >= 0 && dig <= 9)
@@ -1213,8 +1215,10 @@ void txt_Format(char *out, intptr_t id0, ...) {
   } else {
     strcpy(buf, (char *)id0);
   }
+  /* @original 0x5176d0: an article token at the text's start leaves pos -1 for the loop's next character, and the
+     token test read buf[-1] first */
   for (pos = 0; pos < (int)strlen(buf) && pos <= 0x17d0; pos++) {
-    while (buf[pos] == '%' || buf[pos] == '$' || buf[pos] == '{') {
+    while (pos >= 0 && (buf[pos] == '%' || buf[pos] == '$' || buf[pos] == '{')) {
       pos++;
       dig = buf[pos] - '0';
       if (dig >= 0) {

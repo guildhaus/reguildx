@@ -17,8 +17,8 @@ extern char d3d_ZEnabled;                          /* tl:0x661319, d3_d3d */
 extern int d3_Busy;                                /* tl:0x6619f4 */
 
 D3SKY *d3_Sky = 0; /* tl:0x661ce0 */
-D3COLORU d3sky_Colors
-    [6]; /* tl:0xfe5a20, the sky colour of each day-time light set (d3_SetLightSet blends [set] and [(set + 1) % 7]: set 6 reads the dword after the array) */
+D3COLORU d3sky_Colors[7]; /* tl:0xfe5a20, the sky colour of each day-time light set (d3_SetLightSet blends [set] and
+                              [(set + 1) % 7]) */
 /* tl:0x44e5c0, draws one sky layer: sets its texture and blend, places, tints and maps the dome's visible vertices
    in the vertex buffer, then draws the indices d3sky_Build left. The rows count with y and the vertex index is
    i = y * D3SKY_COLS + x in the column loop (round 21): the vertex offset and the direction pointer are then
@@ -403,7 +403,8 @@ void d3sky_Destroy(D3SKY *s) {
     mem_Free(s);
   }
 }
-/* tl:0x44f340, stores the six sky colours of the light sets in d3sky_Colors (dark blue, then rose, light gray, white, light gray, rose) */
+/* tl:0x44f340, stores the sky colours of the light sets in d3sky_Colors (dark blue, then rose, light gray, white,
+   light gray, rose, black) */
 
 void d3sky_InitColors(void) {
   d3sky_Colors[0].col = D3SKY_COLOR0;
@@ -412,6 +413,8 @@ void d3sky_InitColors(void) {
   d3sky_Colors[3].col = D3SKY_COLOR_CENTER;
   d3sky_Colors[4].col = D3SKY_COLOR_INNER;
   d3sky_Colors[5].col = D3SKY_COLOR_EDGE;
+  /* @original 0x449de0: d3_SetLightSet's seventh set read the dword after the six, d3s_LodTexSize's 1 */
+  d3sky_Colors[6].col = D3SKY_COLOR6;
 }
 /* tl:0x44f380, destroys the current sky and clears it */
 

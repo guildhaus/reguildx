@@ -8,13 +8,14 @@
 #define D3SKY_ROWS 6
 #define D3SKY_COLS 8
 
-/* the six values d3sky_InitColors stores in d3sky_Colors, the sky colour (B, G, R) of the day-time light sets
-   d3_SetLightSet blends: 0 dark blue, 1 .. 5 run rose, light gray, white and back */
+/* the values d3sky_InitColors stores in d3sky_Colors, the sky colour (B, G, R) of the day-time light sets
+   d3_SetLightSet blends: 0 dark blue, 1 .. 5 run rose, light gray, white and back, 6 black */
 /* opaque (d3sky_InitColors tl:0x44f340) */
 #define D3SKY_COLOR0 0xff000040
 #define D3SKY_COLOR_EDGE 0xffe08080
 #define D3SKY_COLOR_INNER 0xffe0e0e0
 #define D3SKY_COLOR_CENTER 0xffffffff
+#define D3SKY_COLOR6 0x00000001
 
 typedef struct
     D3SKYVERTEX { /* 0x20 bytes, a D3TLVERTEX whose specular colour holds flags */
@@ -82,7 +83,7 @@ void d3sky_FadeLayer(D3SKY *s, D3SKYLAYER *l, unsigned char alpha,
 void d3sky_SetLayerSpeed(D3SKY *s, D3SKYLAYER *l, float speed); /* 0x45d960 */
 extern D3SKY *d3_Sky;                                           /* 0x633dd4 */
 extern D3COLORU
-    d3sky_Colors[6];   /* 0xfb91c0, the sky colour of each day-time light set */
+    d3sky_Colors[7];   /* 0xfb91c0, the sky colour of each day-time light set */
 void d3sky_Free(void); /* 0x45db20 */
 void d3sky_InitColors(void); /* 0x45dae0 */
 

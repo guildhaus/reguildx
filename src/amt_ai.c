@@ -387,15 +387,18 @@ int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
     if (act->w2[k].k == p->sel && act->w2[k].w > 0.0f)
       found = 1;
   }
+  /* @original 0x4a49a0: an unused slot (k 0xff, weight 0) read mood[255], past the character, and added its 0 */
   for (k = 0; k < 4; k++) {
-    *a = (act->w1[k].k == p->sel
-              ? act->w1[k].w / d1 * p->mood[act->w1[k].k][2]
-              : act->w1[k].w / d2 * p->mood[act->w1[k].k][2]) +
-         *a;
-    *b = (act->w2[k].k == p->sel
-              ? act->w2[k].w / d1 * p->mood[act->w2[k].k][2]
-              : act->w2[k].w / d2 * p->mood[act->w2[k].k][2]) +
-         *b;
+    if (act->w1[k].k != 0xff)
+      *a = (act->w1[k].k == p->sel
+                ? act->w1[k].w / d1 * p->mood[act->w1[k].k][2]
+                : act->w1[k].w / d2 * p->mood[act->w1[k].k][2]) +
+           *a;
+    if (act->w2[k].k != 0xff)
+      *b = (act->w2[k].k == p->sel
+                ? act->w2[k].w / d1 * p->mood[act->w2[k].k][2]
+                : act->w2[k].w / d2 * p->mood[act->w2[k].k][2]) +
+           *b;
   }
   return found;
 }
@@ -479,13 +482,14 @@ int ai_EvalGuiltWeights(float *a, float *b, int i, AICHAR *p, AIDEC *dec) {
     if (act->w2[k].k == p->sel && act->w2[k].w > 0.0f)
       found = 1;
   }
+  /* @original 0x4a4c10: an unused slot (k 0xff, weight 0) read mood[255], past the character, and added its 0 */
   for (k = 0; k < 4; k++) {
     if (act->w1[k].w > 0.0f)
       *a = (act->w1[k].k == p->sel
                 ? p->mood[act->w1[k].k][2] * act->w1[k].w / (d1 + rank)
                 : p->mood[act->w1[k].k][2] * act->w1[k].w / (d2 + rank)) +
            *a;
-    else
+    else if (act->w1[k].k != 0xff)
       *a = (act->w1[k].k == p->sel ? act->w1[k].w / d1 : act->w1[k].w / d2) *
                p->mood[act->w1[k].k][2] +
            *a;
@@ -494,7 +498,7 @@ int ai_EvalGuiltWeights(float *a, float *b, int i, AICHAR *p, AIDEC *dec) {
                 ? p->mood[act->w2[k].k][2] * act->w2[k].w / (d1 + rank)
                 : p->mood[act->w2[k].k][2] * act->w2[k].w / (d2 + rank)) +
            *b;
-    else
+    else if (act->w2[k].k != 0xff)
       *b = (act->w2[k].k == p->sel ? act->w2[k].w / d1 : act->w2[k].w / d2) *
                p->mood[act->w2[k].k][2] +
            *b;
@@ -733,7 +737,8 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
           break;
         }
       }
-      if (n >= (unsigned char)t->name[0x20] || found)
+      /* @original 0x4a5540: read as name[0x20], the byte after the name */
+      if (n >= t->extensions || found)
         continue;
       o = gm_Query(b->objList, 1, 4, 6);
       while (1) {
@@ -747,7 +752,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
         }
         o = gm_QueryNext();
       }
-      if (n >= (unsigned char)t->name[0x20] || found)
+      if (n >= t->extensions || found)
         continue;
     }
     if (gm_Query(list, 1, 0, t->objs[i] & 0x7fff) == 0 &&
