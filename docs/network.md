@@ -296,7 +296,7 @@ first. COST
 The pos rows hold what the walks read besides a body's place (include/netsum.h, src/netsum.c `ns_WalkRow`): its other
 angles and offset, `hidden` (the walks step around the bodies not hidden), its contacts by name and their flags with
 `contactSteps` and `speedScale` (the last path search's), the running walk action (`w.path` the path's cells hashed,
-`w.cur`, `w.end*`, `w.dist`, `w.angle`, `w.retries`, `w.retryAge`, `w.flags`), the animation slot that moves it
+`w.cur`, `w.end*`, `w.dist`, `w.angle`, `w.retries`, `w.retryWait`, `w.flags`), the animation slot that moves it
 (`anim`, `frame`, `subFrame`, `frameTime`, `speed`, `stop*`, `stopRadius`), the morph and the next animation, the
 turn's path animation (`turn.*`) and a cart's pulled object. All of it is shared and in the total, so that a
 difference is reported at its minute; local are the flags word (its low-poly and fade bits are the drawing's) and

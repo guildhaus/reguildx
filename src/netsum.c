@@ -813,8 +813,10 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Float(r, "w.angle", -1, a->u.walk.angle);
     ns_Int(r, "w.started", a->u.walk.started);
     ns_Int(r, "w.retries", a->u.walk.retries);
-    /* by its age: ch_Time counts from each machine's start */
-    ns_Int(r, "w.retryAge", a->u.walk.retryAt == -1 ? -1 : ch_Time - a->u.walk.retryAt);
+    /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200), not its time: ch_Time counts
+       from each machine's start, and outside the turns (the day end) by each machine's frames */
+    k = a->u.walk.retryAt == -1 ? -1 : a->u.walk.retryAt + (a->type == 0x2d ? 225 : 200) - ch_Time;
+    ns_Int(r, "w.retryWait", k < -1 ? 0 : k);
     ns_Hex(r, "w.flags", (unsigned int)a->u.walk.flags);
     ns_Float(r, "w.speed", -1, a->speed);
   }

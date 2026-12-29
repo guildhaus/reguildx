@@ -346,6 +346,24 @@ void ch_UpdatePositions(void) {
     }
   }
 }
+/* the port's: what a contact (CHARACTER.contacts) to a deleted body holds instead of its address. The original left
+   the address, which ch_GetNewPath compares with the bodies it meets: a body created later at that address (each
+   machine's allocations, its display's bodies too, decide which) then counted as met on one machine alone. Never a
+   body, and not 0, which ends the contacts' loops there */
+static CHARACTER ch_GoneContact;
+
+static void ch_DropContacts(const CHARACTER *gone) {
+  int i, k;
+
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i] != 0)
+      for (k = 0; k < 16; k++) {
+        if (ch_List[i]->contacts[k].ch == gone)
+          ch_List[i]->contacts[k].ch = &ch_GoneContact;
+        if (ch_List[i]->presSaved.contacts[k].ch == gone)
+          ch_List[i]->presSaved.contacts[k].ch = &ch_GoneContact;
+      }
+}
 /* 0x4028a0, deletes a character: takes it out of the list, releases its objects and frees it (1: deleted) */
 
 int ch_Delete(CHARACTER *ch) {
@@ -357,6 +375,7 @@ int ch_Delete(CHARACTER *ch) {
       ;
     if (i < CH_MAX) {
       ch_List[i] = 0;
+      ch_DropContacts(ch);
       ch->id = -1;
       ch_ClearActions(ch);
       for (i = 0; i < 16; i++)
