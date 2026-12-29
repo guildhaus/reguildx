@@ -60,6 +60,7 @@ int d2_NumSurfs = 0;        /* tl:0x71b92c, the shapes' textures */
 int d2_TexMem = 0;          /* tl:0x71b930, their memory (D2SURF.memSize) */
 LPDIRECT3DVERTEXBUFFER8 d2_ShapeVB = 0; /* tl:0x71b934 */
 int d2_ShapesBegun = 0;     /* tl:0x71b938, 1 while d2_ShapeVB is the stream source */
+D2QUAD d2_Quads[0x400];     /* tl:0x14f6f40, the quad queue */
 
 /* common tl:0xfb62e0: the image has d2_Anims first in front of shp's commons (d2_wMaskBitHigh tl:0xfb66a0 ..), and
    the exe's shp group orders the two the other way round (0xf8a11c / 0xf8a520): in the TL it is this object's
@@ -68,7 +69,6 @@ D2ANIM d2_Anims[0x30];
 
 /* shp's (src/shp.c) */
 D2FILESHP *d2_GetFileShape(D2FILEBANK *bank, int i);
-extern D2QUAD d2_Quads[0x400];
 extern D2COLKEY d2_Mode5Colour;
 
 /* tl:0x469560, plans the textures for n parts of w x h: about sqrt(n) parts a row in a power of two (at most

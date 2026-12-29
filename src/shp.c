@@ -54,7 +54,7 @@ D2COLKEY d2_TransparentCol;  /* tl:0xfb66a8, the colour key of the transparent p
 unsigned int d2_Mode5Color;     /* tl:0xfb66ac, colour twice, 16 bit */
 D2COLKEY d2_Mode5Colour;        /* tl:0xfb66b0, the colour of mode 5 shapes */
 int d2_PalDepth;                /* tl:0xfb66b4 */
-extern D2QUAD d2_Quads[0x400]; /* tl:0x14f6f40, bmp's common (src/bmp.c) */
+extern D2QUAD d2_Quads[0x400]; /* tl:0x14f6f40 (src/shp_d3d.c) */
 
 /* tl:0x469280, sets the colour format: no light table and a fixed high-bit mask in the TL */
 int d2_SetColourFormat(int external, int paletteDepth) {

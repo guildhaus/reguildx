@@ -250,11 +250,3 @@ unsigned char bmp_Load(char *path, unsigned char *data, unsigned char *pal,
 fail:
   return 0;
 }
-/* The TL's d2_Quads (shp_d3d's quad queue, 0x400 quads of 0xac bytes; tl:0x14f6f40). The image puts it last among
-   the game's commons, after udp's group (udp_Broadcast tl:0x14f6f20, udp_Local tl:0x14f6f30) and before the library
-   members' commons (rsqrt_nr's statics tl:0x1521f40). LINK gives a common to the first object in link order with a
-   tentative definition of it and lays the groups out in reverse link order (notes/vc6-data.md, "Whole-exe: the
-   common area order"), so its owner is one of the three objects before udp: bio, bio_rw or bmp, none of which has
-   another common (all three give the same image). Which of them, and the form, are ours (see
-   notes/vc6-data.md, "Whole-exe: the common area order"): a tentative definition of the queue's size here; shp_d3d declares it extern. */
-unsigned char d2_Quads[0x400][0xac];

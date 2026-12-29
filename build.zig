@@ -67,10 +67,10 @@ pub fn build(b: *std.Build) void {
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
     // ---- the C half: reguildx.exe -------------------------------------------------------------------------
-    // The game: the units in src/ (gameSources), the original's GildeGold_TL.exe on Direct3D 8. The network game's
-    // server is Zig, linked in (below).
+    // The game: every .c file directly in src/ (a C file moved to Zig is simply deleted), the original's
+    // GildeGold_TL.exe on Direct3D 8. The network game's server is Zig, linked in (below).
     const c_flags = cFlags(b);
-    const game_sources = gameSources(b);
+    const game_sources = listCSources(b, "src");
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe); the network (net.c, udp.c, the server) on SDL3_net the same way
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" };
@@ -153,8 +153,6 @@ pub fn build(b: *std.Build) void {
         .win32_manifest = b.path("res/reguildx.exe.manifest"),
     });
     game_exe.subsystem = .windows;
-    // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
-    game_exe.linker_dynamicbase = false;
     b.installArtifact(game_exe);
     // The deterministic math's check (tools/mathimports.zig): the linked exe imports none of the C runtime's math but
     // the gamma ramp's pow, whatever unit, C or Zig, called it
@@ -692,24 +690,6 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
         }
     }
     return files.items;
-}
-
-/// The game's units: every .c file directly in src/ (a C file moved to Zig is simply deleted), sorted, but d8_vesa.c
-/// and shp_d3d.c last: the link order lays out the code and data, and this one keeps the layout the exe has had (a
-/// change of it moves every address).
-fn gameSources(b: *std.Build) []const []const u8 {
-    const last = [_][]const u8{ "src/d8_vesa.c", "src/shp_d3d.c" };
-    var files: std.ArrayList([]const u8) = .empty;
-    for (listCSources(b, "src")) |f| {
-        if (!contains(&last, f)) files.append(b.graph.arena, f) catch @panic("OOM");
-    }
-    files.appendSlice(b.graph.arena, &last) catch @panic("OOM");
-    return files.items;
-}
-
-fn contains(list: []const []const u8, s: []const u8) bool {
-    for (list) |x| if (std.mem.eql(u8, x, s)) return true;
-    return false;
 }
 
 /// miniupnpc's library, static, with the system libraries it calls (Winsock, iphlpapi's GetBestRoute). -O2 in every
