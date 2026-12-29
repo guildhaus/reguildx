@@ -1222,11 +1222,11 @@ void he_AllocEventGood(AIJOB *e) {
 }
 
 void he_GiveDomizilGood(AICHAR *per); /* 0x575430 */
-void he_EventGoodMoney(AICHAR *per);  /* 0x575540 */
+void he_EventGoodAp(AICHAR *per);  /* 0x575540 */
 void he_EventGoodRefund(AICHAR *per); /* 0x575570 */
 
 /* 0x5753a0, the run of the event 0xa4: -2 / -1 free, also without the character +0xc (gm_FindChar); a random draw picks
-   the good outcome above 0.8 (he_GiveDomizilGood), the money one above 0.4 (he_EventGoodMoney), else the refund
+   the good outcome above 0.8 (he_GiveDomizilGood), the AP one above 0.4 (he_EventGoodAp), else the refund
    (he_EventGoodRefund); then free. The port's: a shared kind, run in the events' region on every machine: its draws
    from the events' stream, its sends in place */
 void he_RunEventGood(AIJOB *e) {
@@ -1244,7 +1244,7 @@ void he_RunEventGood(AIJOB *e) {
   if (r > (0.800000012f))
     he_GiveDomizilGood(per);
   else if (r > (0.400000006f))
-    he_EventGoodMoney(per);
+    he_EventGoodAp(per);
   else
     he_EventGoodRefund(per);
   he_FreeEvent(e);
@@ -1278,7 +1278,7 @@ void he_GiveDomizilGood(AICHAR *per) {
 }
 /* 0x575540, the middle outcome of the event 0xa4: the character +4 is credited 3 + random (4) AP (gm_SendApDelta) */
 
-void he_EventGoodMoney(AICHAR *per) {
+void he_EventGoodAp(AICHAR *per) {
   gm_SendApDelta(per->netId, util_Random(4) + 3);
 }
 /* 0x575570, the low outcome of the event 0xa4: the character +4 is credited the price of good 0x2b7 (gm_GoodsPrice)

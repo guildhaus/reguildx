@@ -2102,7 +2102,7 @@ void he_CircusShowIncome(struct AIJOB *ev, int n); /* 0x575030 */
 unsigned short
 ai_RandomDomizilGoodNotIn(int param_1, unsigned short *param_2); /* 0x5a9e90 */
 void he_GiveDomizilGood(AICHAR *per); /* 0x575430 */
-void he_EventGoodMoney(AICHAR *per);  /* 0x575540 */
+void he_EventGoodAp(AICHAR *per);  /* 0x575540 */
 void he_EventGoodRefund(AICHAR *per); /* 0x575570 */
 /* unit split: the functions of he_gypsy the rest of he_b uses */
 void he_GypsyApproach(AICHAR *pl, AICHAR *per, int a);
@@ -2115,7 +2115,7 @@ void he_GypsySlowdown(AICHAR *pl, AICHAR *per);
 void he_GypsyFee(AICHAR *pl, int a);
 void he_CircusShowIncome(AIJOB *e, int n);
 void he_GiveDomizilGood(AICHAR *per);
-void he_EventGoodMoney(AICHAR *per);
+void he_EventGoodAp(AICHAR *per);
 void he_EventGoodRefund(AICHAR *per);
 
 /* unlinked: the empty alloc / run handler of the event types without one; LINK folds it (/OPT:ICF) into

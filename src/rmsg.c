@@ -821,9 +821,9 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
   }
   return 0;
 }
-/* 0x4b8870, message 0x20: c (money at least 2..4) loses that much money (0x50cc50; not with item 0x290) */
+/* 0x4b8870, message 0x20: c (AP at least 2..4) loses that many AP (0x50cc50; not with item 0x290) */
 
-int ai_MsgLoseMoney2to4Type20(G14MSG *m) {
+int ai_MsgLoseAp2to4Type20(G14MSG *m) {
   AICHAR *c;
   int s;
   char buf[0x200];
@@ -843,7 +843,7 @@ int ai_MsgLoseMoney2to4Type20(G14MSG *m) {
 }
 /* 0x4b8950, message 0x21: c gains 3..5 AP (0x50cc50; the text gets 0x5085f0(1, ai_TownSlot) and the amount) */
 
-int ai_MsgGainMoney3to5Type21(G14MSG *m) {
+int ai_MsgGainAp3to5Type21(G14MSG *m) {
   AICHAR *c;
   int s;
   char buf[0x200];
@@ -1924,7 +1924,7 @@ G14CB ai_MsgCallbacks[0x45] = {                                                 
     ai_MsgPayPct1to3Count2to16Type14, ai_MsgPartnerRelation4to10Type15, ai_MsgPartnerRelation6to14Type16, ai_MsgPartnerRelation6to18Type17,
     ai_MsgBuildingOwnerRelationsType18, ai_MsgOfficeGroupRelationsType19, ai_MsgPartnerRelationMinus6to14Type1a, ai_MsgPartnerRelationMinus10to38Type1b,
     ai_MsgPartnerRelationMinus4to18Type1c, ai_MsgWorkerHealthLossType1d, ai_MsgWorkerKilledType1e, ai_MsgWorkerOwnHealthLossType1f,
-    ai_MsgLoseMoney2to4Type20, ai_MsgGainMoney3to5Type21, ai_MsgCartFillDropType22, ai_MsgJobTime,
+    ai_MsgLoseAp2to4Type20, ai_MsgGainAp3to5Type21, ai_MsgCartFillDropType22, ai_MsgJobTime,
     ai_MsgJobEndPlayerType24, ai_MsgJobEndPayType25, ai_MsgJobBothEndsType26, ai_MsgJobBothEndsType27,
     ai_MsgUnusedSlot, ai_MsgJobEndDateType29, ai_MsgJobEndValueType2a, ai_MsgWorkerStop,
     ai_MsgWorkerTitleType2c, ai_MsgNothingType2d, ai_MsgFreeBuildingObjectType2e, ai_MsgWorkerAddSkillType2f,
