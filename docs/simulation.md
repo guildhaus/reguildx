@@ -158,8 +158,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   place on every machine; the windows by the command `round_spending`. At the day end's message every machine rolls
   every human's figures into the totals (`main_CloseRoundFigures`); a booking after it goes into the next round.
   The shared events book theirs in place on every machine: the construction's payment, the worker hires' cost, the dark
-  deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms. A fight books its loot
-  (`lootTakings`) on the machine that runs it, and netsum keeps it and its total (`missionMoney[1]`) local.
+  deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms, and a fight's loot
+  (`lootTakings`, its total `missionMoney[1]`) at the fight's end.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
   same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
@@ -301,7 +301,11 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
   at the turn, in their fight. A fight body's action callback runs in its fight's state (`cm_FightActionCB`); its
   walk is stepped and avoids the others as a body of the shown scene, at the cutscene's speed (ch.c
   `ch_WalkSpeedFactor`).
-- At the run's end every machine carries the fighters' health back in place and drops the scene, unless it shows it.
+- Phase 2 follows a won capture whose attacker is a human (`cm_FightCaptures`): he is asked what becomes of the
+  building until 120 s and a margin have passed; without an answer the box's 0 (escape) applies.
+- At the run's end every machine books the end in place (`cm_FightFinish`), drawing from the run's generator: the
+  weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
+  bounty. Then it carries the fighters' health back and drops the scene, unless it shows it.
 - The globals of the original's one fight hold one fight at a time (`cm_FightSwitch`): the one whose code runs, else
   the one this machine shows, else none.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the
@@ -311,8 +315,7 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 - No decision reads a fighter's model. One who escaped is gone by his hidden flag; the shadow dagger's holder is
   unseen while no enemy stands within reach (`cm_Unseen`, from the bodies' positions); the display hides him by this
   machine's viewer alone.
-- The end dialog draws from the fight's generator as the last tick left it; its result is sent by one machine. The
-  weapon loss is one machine's draws.
+- The end dialog shows the booked end (`cm_FightEndDialog`); on the attacker's machine it asks phase 2's question.
 - Each fight's ground is saved once its map is built, in a buffer of its own (`cm_FightGround`).
 
 **A duel** runs shared (`cm_SharedKinds`, below in the parties), its cutscene shown on each human duellist's machine

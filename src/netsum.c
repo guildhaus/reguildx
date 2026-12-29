@@ -540,8 +540,8 @@ static void ns_PlayerRow(NSROW *r, const AIPLAYERREC *p) {
   ns_Int(r, "savedA8", p->savedA8);
   /* the round's figures that every machine books (the masters, the windows' player command round_spending, the
      message of the goods made, the shared events: the construction, the worker hires, the dark deeds, the burglaries,
-     the robberies, the pickpockets and the ransoms) and clears at the day end (main.c main_CloseRoundFigures), and
-     the totals they roll into */
+     the robberies, the pickpockets, the ransoms and the fights' loot) and clears at the day end (main.c
+     main_CloseRoundFigures), and the totals they roll into */
   ns_Int(r, "madeValue", p->madeValue);
   ns_Int(r, "upgradeSpent", p->upgradeSpent);
   ns_Int(r, "renovationSpent", p->renovationSpent);
@@ -553,13 +553,8 @@ static void ns_PlayerRow(NSROW *r, const AIPLAYERREC *p) {
   ns_Int(r, "burglaryTakings", p->burglaryTakings);
   ns_Int(r, "gangTakings", p->gangTakings);
   ns_Int(r, "ransomTakings", p->ransomTakings);
-  ns_IntsAt(r, "missionMoney", AI_MISSION_MONEY_THEFT, &p->missionMoney[AI_MISSION_MONEY_THEFT], 1);
-  ns_IntsAt(r, "missionMoney", AI_MISSION_MONEY_RANSOM, &p->missionMoney[AI_MISSION_MONEY_RANSOM],
-            AI_MISSION_MONEYS - AI_MISSION_MONEY_RANSOM);
-  /* local: a fight's loot, which it books on the machine that runs it (cmfight.c), and the total it rolls into */
-  ns_Local(r, 1);
   ns_Int(r, "lootTakings", p->lootTakings);
-  ns_IntsAt(r, "missionMoney", AI_MISSION_MONEY_LOOT, &p->missionMoney[AI_MISSION_MONEY_LOOT], 1);
+  ns_IntsAt(r, "missionMoney", 0, p->missionMoney, AI_MISSION_MONEYS);
   /* local: the odds of the dice and poker games, which the round change sets on the player's own machine only (and
      only that machine's games read); not the camera at all (camAngle, camPos, camRot: each player's own view) */
   ns_Local(r, 1);
@@ -1083,11 +1078,10 @@ static int ns_FightSlotRow(NSROW *r, int k, int i) {
   return used;
 }
 
-/* the outcome of the fight of the party record slot: what every machine books alike; the weapons the fight's owner
-   alone takes are the end dialog's (cm_FightEndDialog), not in it */
+/* the outcome of the fight of the party record slot: what every machine books alike */
 static int ns_OutcomeRow(NSROW *r, int slot) {
   const int *health, *lost;
-  int head[5];
+  int head[7];
 
   if (cm_FightOutcome(slot, head, &health, &lost) == 0)
     return 0;
@@ -1095,7 +1089,9 @@ static int ns_OutcomeRow(NSROW *r, int slot) {
   ns_Int(r, "winner", head[1]);
   ns_Int(r, "loot", head[2]);
   ns_Ints(r, "health", health, 2 * head[3]);
-  (void)lost;
+  ns_Ints(r, "lost", lost, head[4]);
+  ns_Int(r, "end", head[5]);
+  ns_Int(r, "endValue", head[6]);
   return 1;
 }
 

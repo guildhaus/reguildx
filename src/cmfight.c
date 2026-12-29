@@ -69,6 +69,7 @@ extern GAPDATA full_data_602568[];
 #include "rng.h"
 #include "netsum.h"
 #include "aishared.h" /* ai_InShared */
+#include "testplay.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define d3sm_PickK ((int (*)(D3SM *, int, int, int *, int *))d3sm_Pick)  /* 0x45f2b0 (d3_sm.c: char d3sm_Pick(D3SM *, int, int, int *, int *)): @original this unit's callers read an int result (byte-matched cm_UpdatePointer 0x4cf73a: and eax, 0xff after the call) */
@@ -252,17 +253,22 @@ AIOBJ *cm_CharWeaponItem(AICHAR *c) {
 void cm_DiscardWeapons(AICHAR *c) {
   AICHAR *ch = c;
   AIOBJ *q;
-  int id;
+  int ids[32][2], n = 0, i;
 
-  for (q = gm_Query(ch->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
-    id = q->id;
-    if (ai_FindWeaponRecord(id) != 0)
-      cm_SendExSellObject(-1, ch->netId, id, q->count, ai_TownSlot, 0);
+  /* the port's: the weapons listed first, as the sales apply in place and take an item the walk is at */
+  for (q = gm_Query(ch->inventory, 1, 5); q != 0 && n < 32; q = gm_QueryNext()) {
+    if (ai_FindWeaponRecord(q->id) != 0) {
+      ids[n][0] = q->id;
+      ids[n][1] = q->count;
+      n++;
+    }
   }
+  for (i = 0; i < n; i++)
+    cm_SendExSellObject(-1, ch->netId, ids[i][0], ids[i][1], ai_TownSlot, 0);
 }
-/* the port's: what a fight run here booked, for netsum's fight table, by its party's record until another party takes
-   the record (cm_FightOutcome): its winner, the start dialog's loot, each fighter's health carried back and the
-   weapons lost */
+/* the port's: what a fight booked, for netsum's fight table, by its party's record until another party takes the
+   record (cm_FightOutcome): its winner, the start dialog's loot, each fighter's health carried back, the weapons lost
+   and the end's choice and value */
 typedef struct CMOUTCOME {
   int set; /* 0: none */
   int party;
@@ -272,7 +278,11 @@ typedef struct CMOUTCOME {
   int health[2 * 32]; /* netId, the health added */
   int nLost;
   int lost[32]; /* netIds */
+  int end;      /* the capture's choice, -1 none */
+  int endValue; /* the loot, robbery or bounty the end booked */
 } CMOUTCOME;
+static unsigned int cm_LossRandom(unsigned int n);
+static void cm_FightRest(void);
 static CMOUTCOME cm_Outcome = {0, -1};            /* the fight running here */
 static CMOUTCOME cm_Outcomes[CM_PARTY_RECORDS]; /* the fights run here, by their party's record */
 
@@ -414,6 +424,7 @@ static void cm_OutcomeBegin(const G28REC *a) {
   memset(&cm_Outcome, 0, sizeof(cm_Outcome));
   cm_Outcome.party = a->id;
   cm_Outcome.winner = -1;
+  cm_Outcome.end = -1;
 }
 
 static void cm_OutcomeHealth(const AICHAR *c, int added) {
@@ -445,13 +456,16 @@ int cm_FightOutcome(int slot, int *head, const int **health, const int **lost) {
   head[2] = o->loot;
   head[3] = o->nHealth;
   head[4] = o->nLost;
+  head[5] = o->end;
+  head[6] = o->endValue;
   *health = o->health;
   *lost = o->lost;
   return 1;
 }
 /* 0x4cdb80, after a fight, of a character c with the flag 0x20000000: with the chance c->b1c5 in 10 its weapons are
    taken (cm_DiscardWeapons), b1c5 is negated and the owner of its building (a character of kind 6 / 7) gets the news
-   0x1bca naming the weapon; returns 1. Else b1c5 becomes 1, the flag is cleared; returns 0 */
+   0x1bca naming the weapon; returns 1. Else b1c5 becomes 1, the flag is cleared; returns 0. The port's: in place on
+   every machine, the news a notice; the weapon is named before it goes, which the original's message left */
 
 char cm_FightWeaponLoss(AICHAR *ch) {
   char buf[0x800];
@@ -463,23 +477,20 @@ char cm_FightWeaponLoss(AICHAR *ch) {
 
   if (c != 0 && (c->flags1c8 & AI_CHF_FOUGHT) != 0) {
     neg = c->b1c5;
-    if (util_Random(10) < (unsigned char)neg) {
+    if (cm_LossRandom(10) < (unsigned char)neg) {
       v = -neg;
       if (cm_Outcome.party != -1 && cm_Outcome.nLost < 32)
         cm_Outcome.lost[cm_Outcome.nLost++] = c->netId;
+      w = cm_CharWeapon(c);
       cm_DiscardWeapons(c);
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(1, 1, (char *)&c->b1c5 - cm_FieldObject, &v);
       cm_SendFieldDeltas();
       if (c->bld != 0 && c->bld->owner != 0xffff) {
         owner = &ai_Chars[c->bld->owner];
-        if (AICHAR_IS_HUMAN(owner->kind)) {
-          w = cm_CharWeapon(c);
-          if (w->id != 0) {
-            txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id,
-                       c->bld);
-            he_ShowNews(owner->netId, -1, buf, 0, 0x5f2, 0);
-          }
+        if (AICHAR_IS_HUMAN(owner->kind) && w->id != 0) {
+          txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id, c->bld);
+          he_Notice(owner->netId, -1, buf, 0, 0x5f2, 0);
         }
       }
       return 1;
@@ -1014,7 +1025,7 @@ void cm_WaitEventStop(int id) {
       if (dm_L.rup != 0 || dii_Last != 0)
         break;
       /* the port's: the fight's start dialog is over on every machine (its time ran out or all answered) */
-      if (cm_IntroOf != -1 && !cm_FightAsking(cm_IntroOf))
+      if (cm_IntroOf != -1 && !cm_FightAsking(cm_IntroOf, CM_FIGHT_PHASE_START))
         break;
       if (evt_FindById(id) == 0)
         return;
@@ -3769,90 +3780,383 @@ int cm_FightStartDialog(G28REC *a) {
   return res;
 }
 
-/* the port's: a draw of the fight's end (cm_FightEndDialog: the loot's share and counts, the computer's outcome, the
-   damage to the building), from the fight's generator as the simulation's last tick left it (cm_Sim.endRng), on a copy.
-   Every machine of the fight would draw the same at whatever frame its dialog runs, and the fight's generator stays
-   alike on all of them; each outcome's dialog runs on one machine, which sends its result. The original drew from
-   the fight's generator (the computer's outcome util_Random) at that machine's frame */
-static unsigned int cm_EndRandom(unsigned int n) {
-  unsigned int fight = cut_GetRandSeed();
-  unsigned int r;
+/* the port's: the end's outcome as every machine booked it (cm_FightFinish), which the end dialog shows on the members'
+   machines: the bookings move the carts' and the stores' goods at once, where the original's dialog listed them before
+   its owner's messages moved them */
+#define CM_END_GOODS 48
+typedef struct CMFIGHTEND {
+  int booked;
+  int choice;                   /* the capture: the attacker's (cm_MessageBox's n) or the computer's k; -1 none */
+  int money;                    /* the robbery's share of the defender's money */
+  int nGoods;                   /* the robbery's goods: id, count */
+  int goods[CM_END_GOODS][2];
+  int nCart;                    /* the carts' goods before the end: id, count, holder (cm_WareHolder) */
+  int cart[CM_END_GOODS][3];
+} CMFIGHTEND;
+static CMFIGHTEND cm_FightEnds[CM_FIGHTS + 1];
 
-  cut_RandSeed(cm_Sim.endRng);
-  r = cm_Random(n);
-  cm_Sim.endRng = cut_GetRandSeed();
-  cut_RandSeed(fight);
+/* the side 0x4d4d70 names (side): by cm_FightWinner, which holds the side left without fighters, else the one with
+   more fighters standing */
+static AICHAR *cm_FightSide(const G28REC *a) {
+  AICHAR *c;
+  int i, na = 0, nb = 0;
+
+  if (cm_FightWinner != 0)
+    return cm_FightWinner == cm_FightAttacker ? cm_FightDefender : cm_FightAttacker;
+  for (i = 0; i < 16; i++) {
+    if (a->fight.defenders[i] != -1) {
+      c = cm_FindFighter(a->fight.defenders[i]);
+      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
+        na++;
+    }
+  }
+  for (i = 0; i < 16; i++) {
+    if (a->fight.attackers[i] != -1) {
+      c = cm_FindFighter(a->fight.attackers[i]);
+      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
+        nb++;
+    }
+  }
+  return nb > na ? cm_FightAttacker : cm_FightDefender;
+}
+/* the building a won fight of the flags 2 took, 0 none */
+static AIBLD *cm_FightTaken(const G28REC *a) {
+  if (!(a->fight.flags & 2) || cm_FightSide(a) != cm_FightAttacker)
+    return 0;
+  return gm_BuildQuery(1, 1, a->thing);
+}
+/* a wood, a mine or a quarry, which the capture's box offers no possession of */
+static int cm_NoPossession(const AIBLD *ca) {
+  return ca->type == gb_WALDSTUECK || ca->type == gb_MINE || ca->type == gb_STEINBRUCH;
+}
+
+int cm_FightCaptures(G28REC *a) {
+  int k = cm_FightOfParty(a->id), r;
+
+  if (k == -1)
+    return 0;
+  cm_FightSwitch(k, 0);
+  r = (cm_Sim.phase == CM_FIGHT_OVER && cm_FightTaken(cm_FightRecord) != 0 &&
+       AICHAR_IS_HUMAN(cm_FightAttacker->kind) && cm_HumanPlaying(cm_FightAttacker));
+  cm_FightRest();
   return r;
 }
-/* 0x4d4d70, the end of a fight (a: the fight record, its flags say how it was fought): the weapons the fighters lose
-   (cm_FightWeaponLoss, by the fight's owner), the side picked (side: by cm_FightWinner, else the side with more
-   fighters standing), the dialog "cutscenes\combat_end" with that side's text (0x1189 .. 0x118f), the portrait rows of
-   both sides with their roles (0x1191, 0x1193, cm_FightPortraits), then by the kind of the fight: the loot of the
-   carts (flags 1: cm_LootList, the goods moved to the attacker's building), the capture of the target building
-   (flags 2, the player attacking: texts 0x119f .. 0x11a3 offer four outcomes: 1 the building is taken, 2 a share of
-   money and goods is taken, 3 the attacker gains face, 0 the town guards are called, 0x11a4 .. 0x11a7), the bars of
-   the defenders of a building of kind 0x13 (flags 4: their health, the money for the wounded) or the AI's capture
-   (flags 2, the AI attacking: the same outcomes by random) */
-void cm_FightEndDialog(G28REC *a) {
-  char ba[0x800];
-  char bb[0x400];
-  char tc[0x400];
-  char tmp[0x100];
-  AIOBJ *obj, *ob, *q, *p;
-  AICHAR *side, *c, *ch;
-  AIBLD *b, *ca;
-  AIBTYPE *bt;
-  AIPLAYERREC *rec;
-  int win, i, n, role, v, cnt, total, na, nb, id, k;
-  int h, row, col, px, py;
-  int wait = 0;
 
-  obj = 0;
-  role = 0;
-  d2_CopyCaption("");
-  sv_SetStatusText("");
+/* the goods of the list (its cursor) into ids: id, count, the owner; at most CM_END_GOODS. The bookings move them in
+   place, which takes a good the list is walked by out of it */
+static int cm_ListGoods(AIOBJ *list, int ids[CM_END_GOODS][3]) {
+  AIOBJ *q;
+  int n = 0;
+
+  for (q = gm_Query(list, 1, 5); q != 0 && n < CM_END_GOODS; q = gm_QueryNext()) {
+    ids[n][0] = q->id;
+    ids[n][1] = q->count;
+    ids[n][2] = q->ownerId;
+    n++;
+  }
+  return n;
+}
+/* the robbery of 0x4d4d70 (the attacker's choice 2, the computer's k 2): a share of the defender's money (7 .. 12 %
+   of it, at most 0x9c400) and of each good of the taken building's store (80 .. 99 %) go to the attacker's store obj */
+static void cm_FightRob(CMFIGHTEND *e, const G28REC *a, AIBLD *ca, AIOBJ *obj) {
+  int ids[CM_END_GOODS][3];
+  AIPLAYERREC *rec;
+  AIBLD *b;
+  AIOBJ *ob;
+  int v, cnt, i, n;
+
+  ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  if (ob == 0)
+    ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+  v = gm_CharCash(cm_FightDefender);
+  v = v < 0x9c400 ? v : 0x9c400;
+  v = (int)((float)((double)cm_Random(0x32) * 0.001 + 0.07) * (v < 0 ? 0 : v));
+  e->money = v;
+  cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId, ai_TownSlot, v);
+  if (ob != 0 && obj != 0) {
+    n = cm_ListGoods(ob->list, ids);
+    for (i = 0; i < n; i++) {
+      cnt = (int)(((double)(cm_Random(0x14) + 0x50) * 0.01) * ids[i][1]);
+      if (cnt < 1)
+        cnt = 1;
+      e->goods[e->nGoods][0] = ids[i][0];
+      e->goods[e->nGoods][1] = cnt;
+      e->nGoods++;
+      cm_SendExSellObject(obj->objId, ob->objId, ids[i][0], cnt, ai_TownSlot, 0);
+      v = (int)(gm_GoodsPrice(ids[i][0], ai_TownSlot) * cnt + v);
+    }
+  }
+  rec = gm_PlayerRecord(cm_FightAttacker);
+  if (rec != 0)
+    rec->lootTakings += v;
   if (a->fight.attackerBld != -1) {
     b = gm_BuildQuery(1, 1, a->fight.attackerBld);
+    cm_SendRoundIncome(b, v);
+  }
+  cm_Outcome.endValue += v;
+}
+/* honour (the choice 0, the box's TXT_K_D4_EHRE): every guard (title groups 10 .. 12) gets the attacker's relation 6 */
+static void cm_FightHonour(void) {
+  AICHAR *ch;
+  int i, k;
+
+  for (i = 0; i < 0x300; i++) {
+    ch = &ai_Chars[i];
+    if (ch->id != 0xffff && ch->health != 0 && ((k = gm_TitleGroup(ch->jobId)) == 10 || k == 11 || k == 12))
+      cm_SendRelations(cm_FightAttacker->netId, ch->netId, 6, 1);
+  }
+}
+
+/* the bounty of a defender of the guards' fight (flags 4): his skill's share of 40, in the town's money, if he died */
+static int cm_FightBounty(const AICHAR *c) {
+  int h = 0;
+
+  if (c->health == 0) {
+    h = (int)(c->skills[3] * 0.023809524f + 1.0f);
+    h = gm_PlayerFactor(h * 40, ai_TownSlot);
+  }
+  return h;
+}
+
+/* weapon loss's draws: the run's generator at a fight's end (cm_FightFinish), else the region's stream */
+static int cm_LossByRun;
+static unsigned int cm_LossRandom(unsigned int n) {
+  return cm_LossByRun ? cm_Random(n) : util_Random((unsigned short)n);
+}
+
+/* 0x4d4d70's bookings: the weapons lost, then by the kind of the fight the carts' loot (flags 1), the attacker's
+   capture (flags 2: answer, the box's value), the guards' bounty (flags 4) or the computer's capture (flags 2).
+   The port's: in place on every machine at the fight run's end, the draws from the run's generator; the original's
+   dialog booked them on each member's machine, the moves and the weapons by the fight's owner, the loot by the
+   attacker's machine, the computer's choice by the defender's, each drawing on its own */
+void cm_FightFinish(G28REC *p, int answer) {
+  int ids[CM_END_GOODS][3];
+  CMFIGHTEND *e;
+  G28REC *a;
+  AICHAR *side, *c;
+  AIBLD *b, *ca;
+  AIBTYPE *bt;
+  AIOBJ *obj = 0, *q, *cart;
+  AIPLAYERREC *rec;
+  int f = cm_FightOfParty(p->id), i, j, n, id, k, v, total;
+
+  if (f == -1)
+    return;
+  cm_FightSwitch(f, 0);
+  a = cm_FightRecord;
+  e = &cm_FightEnds[f];
+  memset(e, 0, sizeof(*e));
+  e->choice = -1;
+  if (cm_Sim.phase != CM_FIGHT_OVER) {
+    cm_FightRest();
+    return;
+  }
+  cm_LossByRun = 1;
+  for (i = 0; i < 16; i++) {
+    id = a->fight.defenders[i];
+    if (id != -1 && (c = gm_FindChar(id)) != 0)
+      cm_FightWeaponLoss(c);
+  }
+  for (i = 0; i < 16; i++) {
+    id = a->fight.attackers[i];
+    if (id != -1 && (c = gm_FindChar(id)) != 0)
+      cm_FightWeaponLoss(c);
+  }
+  cm_LossByRun = 0;
+  if (a->fight.attackerBld != -1 && (b = gm_BuildQuery(1, 1, a->fight.attackerBld)) != 0) {
     obj = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (obj == 0)
       obj = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
   }
-  if (cm_FightOwner == ai_Chars[ai_PlayerId].netId) {
-    for (i = 0; i < 16; i++) {
-      id = a->fight.defenders[i];
-      if (id != -1 && (c = gm_FindChar(id)) != 0)
-        cm_FightWeaponLoss(c);
-    }
-    for (i = 0; i < 16; i++) {
-      id = a->fight.attackers[i];
-      if (id != -1 && (c = gm_FindChar(id)) != 0)
-        cm_FightWeaponLoss(c);
-    }
-  }
-  if (cm_FightWinner == 0) {
-    na = 0;
-    for (i = 0; i < 16; i++) {
-      id = a->fight.defenders[i];
-      if (id != -1) {
-        c = cm_FindFighter(id);
-        if (c->health != 0 && c->health != 4 && !cm_Gone(c))
-          na++;
+  side = cm_FightSide(a);
+  ca = gm_BuildQuery(1, 1, a->thing);
+  b = gm_BuildQuery(1, 1, a->fight.attackerBld);
+  bt = ca != 0 ? &ai_BTypesPtr[ca->type] : b != 0 ? &ai_BTypesPtr[b->type] : 0;
+  if (a->fight.flags & 1) {
+    /* the carts: all their goods to the attacker's store when he won, else those his fighters hold */
+    for (i = 0; i < 3; i++) {
+      if (a->fight.carts[i] == -1)
+        continue;
+      cart = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
+      cart = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+      for (q = gm_Query(cart->list, 1, 5); q != 0 && e->nCart < CM_END_GOODS; q = gm_QueryNext()) {
+        e->cart[e->nCart][0] = q->id;
+        e->cart[e->nCart][1] = q->count;
+        e->cart[e->nCart][2] = cm_WareHolder(q);
+        e->nCart++;
       }
     }
-    nb = 0;
-    for (i = 0; i < 16; i++) {
-      id = a->fight.attackers[i];
-      if (id != -1) {
-        c = cm_FindFighter(id);
-        if (c->health != 0 && c->health != 4 && !cm_Gone(c))
-          nb++;
-      }
+    if (AICHAR_IS_HUMAN(cm_FightAttacker->kind)) {
+      for (v = 0, i = 0; i < e->nCart; i++)
+        if (side == cm_FightAttacker || e->cart[i][2] == cm_FightAttacker->id)
+          v = (int)(gm_GoodsPrice(e->cart[i][0], ai_TownSlot) * e->cart[i][1] + v);
+      rec = gm_PlayerRecord(cm_FightAttacker);
+      if (rec != 0)
+        rec->lootTakings += v;
+      if (b != 0)
+        cm_SendRoundIncome(b, v);
+      cm_Outcome.endValue += v;
     }
+    for (i = 0; i < 3; i++) {
+      if (a->fight.carts[i] == -1 || obj == 0)
+        continue;
+      cart = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
+      cart = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+      n = 0;
+      for (q = gm_Query(cart->list, 1, 5); q != 0 && n < CM_END_GOODS; q = gm_QueryNext()) {
+        if (side == cm_FightAttacker || cm_WareHolder(q) == cm_FightAttacker->id) {
+          gm_ObjectBuildingOwner(q);
+          ids[n][0] = q->id;
+          ids[n][1] = q->count;
+          ids[n][2] = q->ownerId;
+          n++;
+        }
+      }
+      for (j = 0; j < n; j++)
+        cm_SendExSellObject(obj->objId, ids[j][2], ids[j][0], ids[j][1], ai_TownSlot, 0);
+    }
+  } else if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker && AICHAR_IS_HUMAN(cm_FightAttacker->kind)) {
+    /* the attacker's choice: 1 the building taken, 2 the robbery, 3 the riot, 0 honour, as the box gives it */
+    n = answer >= 0 && answer <= 4 ? answer : 0;
+    if (cm_NoPossession(ca))
+      n++;
+    e->choice = n;
+    if (n == 1) {
+      if (bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER)
+        ai_CountMissionEvent(cm_FightAttacker, 0x1c);
+      cm_SendOwnership(ca->id, cm_FightAttacker->netId, cm_FightAttacker->netId);
+    } else if (n == 2)
+      cm_FightRob(e, a, ca, obj);
+    else if (n == 3)
+      gm_ChangeBuildingCondition(ca, 0x14 - cm_Random(0x14));
+    else if (n == 0)
+      cm_FightHonour();
+  } else if (a->fight.flags & 4) {
+    /* the defenders of the guards' fight: those standing leave their building, the dead are paid for */
+    if (b != 0 && ai_BTypesPtr[b->type].kind == gt_STADTWACHE && side == cm_FightAttacker) {
+      total = 0;
+      for (i = 0; i < 16; i++) {
+        id = a->fight.defenders[i];
+        if (id == -1)
+          continue;
+        c = cm_FindFighter(id);
+        if (c->health > 0) {
+          int z = 0;
+
+          cm_BeginFieldBlock(c, c->netId);
+          cm_AddFieldValue(4, 1, (char *)&c->bld - cm_FieldObject, &z);
+          cm_SendFieldDeltas();
+        }
+        total += cm_FightBounty(c);
+      }
+      if (total != 0) {
+        cm_SendMoveGoods(cm_FightAttacker->netId, -1, ai_TownSlot, total);
+        cm_SendRoundIncome(b, total);
+      }
+      cm_Outcome.endValue = total;
+    }
+  } else if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker) {
+    /* the computer's choice: its own job's building kept as it is (0), else by chance honour (1), the robbery
+       (2) or the riot (3) */
+    k = 0;
+    if (!gm_TitleJob(cm_FightAttacker->id, gm_BuildingJob(bt->kind)) || bt->kind == gt_MINE ||
+        bt->kind == gt_STEINBRUCH || bt->kind == gt_WALDSTUECK)
+      k = cm_Random(3) + 1;
+    e->choice = k;
+    if (k == 2)
+      cm_FightRob(e, a, ca, obj);
+    else if (k == 3)
+      gm_ChangeBuildingCondition(ca, 0x14 - cm_Random(0x14));
+    else if (k == 1)
+      cm_FightHonour();
   }
-  side = cm_FightWinner == 0
-             ? (nb > na ? cm_FightAttacker : cm_FightDefender)
-             : (cm_FightWinner == cm_FightAttacker ? cm_FightDefender
-                                                   : cm_FightAttacker);
+  cm_Outcome.end = e->choice;
+  e->booked = 1;
+  netsum_Trace("fight: party %d's end booked: choice %d, value %d", p->id, e->choice, cm_Outcome.endValue);
+  cm_FightRest();
+}
+
+/* 0x4d4090's cells for the end's carts (CMFIGHTEND.cart, mode as cm_LootList's) */
+static void cm_EndLootList(const CMFIGHTEND *e, int x, int y, int mode) {
+  char buf[0x100];
+  int i, j = 0, px, py, t, t2;
+
+  for (i = 0; i < e->nCart; i++) {
+    if (mode != 0 && !(mode == 1 && e->cart[i][2] == ai_PlayerId) && !(mode == 2 && e->cart[i][2] != ai_PlayerId))
+      continue;
+    px = x + (j % 5) * 120;
+    py = y + (j / 5) * 96;
+    d2_WinOpenPic(px, py, 0x525, d2_LastWindow);
+    d2_WinOpenPic(px, py, e->cart[i][0] + 0xdf, d2_LastWindow);
+    t = d2_CreateWinText(px - 0x10, py - 0xf, "", d2_LastWindow);
+    d2_Objs_ptr[t].font = 0x56;
+    d2_Objs_ptr[t].w = 0x50;
+    d2_Objs_ptr[t].centred = 1;
+    sprintf(buf, "%i ", e->cart[i][1]);
+    strcat(buf, txt_Ptrs[TXT_MISC_STUFF_PIECES]);
+    d2_SetObjText(t, buf);
+    t2 = d2_CreateWinText(px - 0x10, py + 0x34, "", d2_LastWindow);
+    d2_Objs_ptr[t2].font = 0x56;
+    d2_Objs_ptr[t2].w = 0x50;
+    d2_Objs_ptr[t2].centred = 1;
+    txt_Format(buf, (intptr_t)"%T", (int)gm_GoodsPrice(e->cart[i][0], ai_TownSlot) * e->cart[i][1]);
+    d2_SetObjText(t2, buf);
+    j++;
+  }
+}
+/* the robbery's text: the money and each good's count */
+static void cm_EndRobText(const CMFIGHTEND *e, char *tc) {
+  char tmp[0x100];
+  int i;
+
+  txt_Format(tc, (intptr_t)"$Z%T$A", e->money);
+  for (i = 0; i < e->nGoods; i++) {
+    sprintf(tmp, "%i %s$A", e->goods[i][1], txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * e->goods[i][0]]);
+    strcat(tc, tmp);
+  }
+}
+/* the capture's feedback: fb the text after 0x11a4 (0 the building taken, 1 the robbery, 2 the riot, 3 the honour) */
+static void cm_EndFeedback(int fb, AIBLD *ca, int win, const CMFIGHTEND *e) {
+  char tc[0x400];
+
+  if (fb < 0)
+    return;
+  memset(tc, 0, sizeof(tc));
+  if (fb == 3)
+    txt_Format(tc, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id, cm_FightAttacker->id);
+  else
+    txt_Format(tc, TXT_K_D4_FEEDBACK + fb, cm_FightAttacker->id, ca);
+  if (main_AutoPlay == 0 && !tp_ClicksCutscene()) /* the port's AUTOPLAY and test player: no click needed */
+    cm_MessageBox((intptr_t)tc, 0);
+  if (fb == 1) {
+    cm_EndRobText(e, tc);
+    d2_SetForm(win, 1);
+    io_PrintText((intptr_t)tc);
+  }
+}
+
+/* 0x4d4d70, the end of a fight (a: the fight record, its flags say how it was fought): the side picked
+   (cm_FightSide), the dialog "cutscenes\combat_end" with that side's text (0x1189 .. 0x118f), the portrait rows of
+   both sides with their roles (0x1191, 0x1193, cm_FightPortraits), then by the kind of the fight: the loot of the
+   carts (flags 1, cm_LootList), the capture of the target building (flags 2, the player attacking: texts 0x119f ..
+   0x11a3 offer the building taken, the robbery, the riot or the honour, their feedback 0x11a4 .. 0x11a7), the bars of
+   the defenders of a building of kind 0x13 (flags 4: their health, the money for the wounded) or the computer's
+   capture (flags 2, the computer attacking). The port's: its display; the player's capture is the answer of the
+   run's capture phase while it is open, and the bookings (cm_FightFinish) are shown once every machine has made them */
+void cm_FightEndDialog(G28REC *a) {
+  char ba[0x800];
+  char bb[0x400];
+  char tc[0x400];
+  CMFIGHTEND *e = &cm_FightEnds[cm_FightCur];
+  AICHAR *side, *c;
+  AIBLD *b, *ca;
+  int win, n, role, v, total, id, h, row, col, px, py, party = cm_Sim.partyId;
+  int wait = 0;
+
+  role = 0;
+  d2_CopyCaption("");
+  sv_SetStatusText("");
+  side = cm_FightSide(a);
   win = d2_OpenForm(0, 0, "cutscenes\\combat_end");
   d2_PlaceMainWindow(win, 3);
   d2_SetForm(win, 2);
@@ -3861,31 +4165,22 @@ void cm_FightEndDialog(G28REC *a) {
   if (ai_Chars[ai_PlayerId].netId == side->netId) {
     if (side == cm_FightDefender) {
       if (a->fight.flags & 1) {
-        io_PrintText(TXT_K_D1_VERTEIDIGER_SIEG, cm_FightDefender->id,
-                     cm_FightAttacker->id);
+        io_PrintText(TXT_K_D1_VERTEIDIGER_SIEG, cm_FightDefender->id, cm_FightAttacker->id);
         io_PrintText(TXT_K_D1_VERTEIDIGER_SIEG_TRANSPORT);
       } else
-        io_PrintText(TXT_K_D1_VERTEIDIGER_SIEG, cm_FightDefender->id,
-                     cm_FightAttacker->id);
-    } else if (a->fight.flags & 1)
-      /* @original the same text both ways: VC6 merges the arms, the flags load stays ahead of the defender
-         test */
-      io_PrintText(TXT_K_D1_ANGREIFER_SIEG, cm_FightAttacker->id,
-                   cm_FightDefender->id);
-    else
-      io_PrintText(TXT_K_D1_ANGREIFER_SIEG, cm_FightAttacker->id,
-                   cm_FightDefender->id);
+        io_PrintText(TXT_K_D1_VERTEIDIGER_SIEG, cm_FightDefender->id, cm_FightAttacker->id);
+    } else
+      io_PrintText(TXT_K_D1_ANGREIFER_SIEG, cm_FightAttacker->id, cm_FightDefender->id);
   } else if (side == cm_FightAttacker) {
-    io_PrintText(TXT_K_D1_VERTEIDIGER_NIEDERLAGE, cm_FightDefender->id,
-                 cm_FightAttacker->id);
+    io_PrintText(TXT_K_D1_VERTEIDIGER_NIEDERLAGE, cm_FightDefender->id, cm_FightAttacker->id);
     if (a->fight.flags & 1) {
-      p = gm_Query(0, 2, 7, 1, a->fight.carts[0]);
-      if (p->cart.job24 != 0 && gm_FindBuildingById(p->cart.job24->transportGoal) != 0)
+      AIOBJ *p = gm_Query(0, 2, 7, 1, a->fight.carts[0]);
+
+      if (p != 0 && p->cart.job24 != 0 && gm_FindBuildingById(p->cart.job24->transportGoal) != 0)
         io_PrintText(TXT_K_D1_VERTEIDIGER_NIEDERLAGE_TRANSPORT);
     }
   } else
-    io_PrintText(TXT_K_D1_ANGREIFER_NIEDERLAGE, cm_FightAttacker->id,
-                 cm_FightDefender->id);
+    io_PrintText(TXT_K_D1_ANGREIFER_NIEDERLAGE, cm_FightAttacker->id, cm_FightDefender->id);
   while (sv_RunFrame(cm_FightEndDialog, 0x7d6c6)) {
     if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) /* the port's AUTOPLAY */
       sv_PopRequest = 1;
@@ -3894,30 +4189,13 @@ void cm_FightEndDialog(G28REC *a) {
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_K_D2);
   b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-  bt = &ai_BTypesPtr[b->type];
-  if (bt->kind == gt_STADTWACHE)
-    role = 0;
-  else if (bt->kind == gt_RAEUBERLAGER)
-    role = 1;
-  else if (bt->kind == gt_DIEBESGILDE)
-    role = 2;
-  io_PrintText(TXT_K_D2 + 2, cm_FightAttacker->id,
-               role + TXT_K_ALLGEMEIN_ORGAS);
+  role = b != 0 ? cm_FightRole(b) : 0;
+  io_PrintText(TXT_K_D2 + 2, cm_FightAttacker->id, role + TXT_K_ALLGEMEIN_ORGAS);
   cm_FightPortraits(a->fight.attackers, 0, 100);
   ca = gm_BuildQuery(1, 1, a->thing);
-  if (ca != 0) {
-    bt = &ai_BTypesPtr[ca->type];
-    if (bt->kind == gt_STADTWACHE)
-      role = 0;
-    else if (bt->kind == gt_RAEUBERLAGER)
-      role = 1;
-    else if (bt->kind == gt_DIEBESGILDE)
-      role = 2;
-  } else
-    role = 0;
+  role = ca != 0 ? cm_FightRole(ca) : 0;
   io_PrintText((intptr_t)"$7A");
-  io_PrintText(TXT_K_D2 + 2, cm_FightDefender->id,
-               role + TXT_K_ALLGEMEIN_ORGAS);
+  io_PrintText(TXT_K_D2 + 2, cm_FightDefender->id, role + TXT_K_ALLGEMEIN_ORGAS);
   cm_FightPortraits(a->fight.defenders, 0, 0x12c);
   while (sv_RunFrame(cm_FightEndDialog, 0x7d6c6)) {
     if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) /* the port's AUTOPLAY */
@@ -3926,47 +4204,11 @@ void cm_FightEndDialog(G28REC *a) {
   d2_SetForm(win, 1);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_K_D3);
-  if (a->fight.flags & 1) {
-    /* the carts: the loot list, the goods moved to the attacker's building */
-    if (ai_PlayerId == cm_FightDefender->id)
-      cm_LootList(0x24, 0x32, 2);
-    else if (ai_PlayerId == cm_FightAttacker->id) {
-      if (side == cm_FightAttacker)
-        v = cm_LootList(0x24, 0x32, 0);
-      else
-        v = cm_LootList(0x24, 0x32, 1);
-      rec = gm_PlayerRecord(cm_FightAttacker);
-      if (rec != 0)
-        rec->lootTakings += v;
-      if (a->fight.attackerBld != -1) {
-        b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        cm_SendRoundIncome(b, v); /* the port's: on every machine (cm.c); only the attacker's machine runs this */
-      }
-    }
-    for (i = 0; i < 3; i++) {
-      id = a->fight.carts[i];
-      if (id == -1)
-        continue;
-      p = gm_Query(0, 2, 7, 1, id);
-      p = gm_Query(p->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-      for (q = gm_Query(p->list, 1, 5); q != 0; q = gm_QueryNext()) {
-        if (side == cm_FightAttacker || cm_WareHolder(q) == cm_FightAttacker->id) {
-          if (obj != 0 && cm_FightOwner == ai_Chars[ai_PlayerId].netId) {
-            gm_ObjectBuildingOwner(q);
-            cm_SendExSellObject(obj->objId, q->ownerId, q->id, q->count,
-                                ai_TownSlot, 0);
-          }
-          gm_GoodsPrice(q->id, ai_TownSlot);
-        }
-      }
-    }
-    wait = 1;
-  } else if ((a->fight.flags & 2) && side == cm_FightAttacker &&
-             side->id == ai_PlayerId) {
-    /* the player took the building: four outcomes to choose */
-    ca = gm_BuildQuery(1, 1, a->thing);
+  if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker && side->id == ai_PlayerId &&
+      cm_FightAsking(party, CM_FIGHT_PHASE_CAPTURE) && cm_QuestionBegin(party)) {
+    /* the player took the building: his choice */
     txt_Format(ba, TXT_K_D4, ca, cm_FightAttacker->id, ca);
-    if (ca->type != gb_WALDSTUECK && ca->type != gb_MINE && ca->type != gb_STEINBRUCH) {
+    if (!cm_NoPossession(ca)) {
       txt_Format(bb, TXT_K_D4_BESITZ, ca->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME);
       strcat(ba, bb);
     }
@@ -3976,195 +4218,61 @@ void cm_FightEndDialog(G28REC *a) {
     strcat(ba, bb);
     txt_Format(bb, TXT_K_D4_EHRE);
     strcat(ba, bb);
-    n = cm_MessageBox((intptr_t)ba, 0x11);
-    if (ca->type == gb_WALDSTUECK || ca->type == gb_MINE || ca->type == gb_STEINBRUCH)
-      n++;
-    if (n == 1) {
-      /* the building is taken */
-      bt = &ai_BTypesPtr[ca->type];
-      if (bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER)
-        ai_CountMissionEvent(cm_FightAttacker, 0x1c);
-      cm_SendOwnership(ca->id, cm_FightAttacker->netId,
-                       cm_FightAttacker->netId);
-      txt_Format(ba, TXT_K_D4_FEEDBACK, cm_FightAttacker->id, ca);
-      cm_MessageBox((intptr_t)ba, 0);
-    } else if (n == 2) {
-      /* a share of the defender's money (5 .. 7 %, at most 0x9c400) and of the goods of the building's store
-         (80 .. 99 %) goes to the attacker */
-      strcpy(tc, "");
-      memset(tc + 1, 0, 0x3ff);
-      txt_Format(tc, TXT_K_D4_FEEDBACK + 1, cm_FightAttacker->id, ca);
-      cm_MessageBox((intptr_t)tc, 0);
-      ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE);
-      if (ob == 0)
-        ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
-      v = gm_CharCash(cm_FightDefender);
-      v = v < 0x9c400 ? v : 0x9c400;
-      v = (int)((float)((double)cm_EndRandom(0x32) * 0.001 + 0.07) *
-                (v < 0 ? 0 : v));
-      txt_Format(tc, (intptr_t)"$Z%T$A", v);
-      cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId,
-                       ai_TownSlot, v);
-      if (ob != 0 && obj != 0) {
-        for (q = gm_Query(ob->list, 1, 5); q != 0; q = gm_QueryNext()) {
-          cnt = (int)(((double)(cm_EndRandom(0x14) + 0x50) * 0.01) * q->count);
-          if (cnt < 1)
-            cnt = 1;
-          sprintf(tmp, "%i %s$A", cnt,
-                  txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id]);
-          strcat(tc, tmp);
-          if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-            cm_SendExSellObject(obj->objId, ob->objId, q->id, cnt, ai_TownSlot,
-                                0);
-          v = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * cnt + v);
-        }
-      }
-      d2_SetForm(win, 1);
-      io_PrintText((intptr_t)tc);
-      rec = gm_PlayerRecord(cm_FightAttacker);
-      if (rec != 0)
-        rec->lootTakings += v;
-      if (a->fight.attackerBld != -1) {
-        b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        cm_SendRoundIncome(b, v); /* the port's: on every machine (cm.c); only the attacker's machine runs this */
-      }
-      wait = 1;
-    } else if (n == 3) {
-      strcpy(tc, "");
-      memset(tc + 1, 0, 0x3ff);
-      txt_Format(tc, TXT_K_D4_FEEDBACK + 2, cm_FightAttacker->id, ca);
-      cm_MessageBox((intptr_t)tc, 0);
-      if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-        gm_ChangeBuildingCondition(ca, 0x14 - cm_EndRandom(0x14));
-    } else if (n == 0) {
-      /* the town guards are called: every guard (title groups 10 .. 12) turns against the attacker */
-      txt_Format(ba, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id,
-                 cm_FightAttacker->id);
-      cm_MessageBox((intptr_t)ba, 0);
-      for (i = 0; i < 0x300; i++) {
-        ch = &ai_Chars[i];
-        if (ch->id != 0xffff && ch->health != 0 &&
-            ((k = gm_TitleGroup(ch->jobId)) == 10 || k == 11 || k == 12))
-          cm_SendRelations(cm_FightAttacker->netId, ch->netId, 6, 1);
-      }
+    n = tp_ClicksCutscene() ? tp_CaptureChoice(ca->id) : cm_MessageBox((intptr_t)ba, 0x11);
+    if (cm_QuestionOpen()) {
+      cm_AnswerParty(party, 0, n, -1);
+      cm_AnswerDone(party);
+      cm_QuestionEnd();
     }
+  }
+  while (!e->booked && cm_FightIsShared(party) && sv_RunFrame(0, CM_FIGHT_FRAME))
+    ;
+  if (a->fight.flags & 1) {
+    /* the carts: the loot list */
+    if (ai_PlayerId == cm_FightDefender->id)
+      cm_EndLootList(e, 0x24, 0x32, 2);
+    else if (ai_PlayerId == cm_FightAttacker->id)
+      cm_EndLootList(e, 0x24, 0x32, side == cm_FightAttacker ? 0 : 1);
+    wait = 1;
+  } else if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker && side->id == ai_PlayerId) {
+    n = e->choice;
+    cm_EndFeedback(n == 1 ? 0 : n == 2 ? 1 : n == 3 ? 2 : n == 0 ? 3 : -1, ca, win, e);
+    wait = n == 2;
   } else if (a->fight.flags & 4) {
     /* the defenders of a building of kind 0x13: their bars, the wounded paid for */
-    b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-    if (ai_BTypesPtr[b->type].kind == gt_STADTWACHE) {
+    if (b != 0 && ai_BTypesPtr[b->type].kind == gt_STADTWACHE) {
       total = 0;
       for (v = 0; v < 16; v++) {
         id = a->fight.defenders[v];
-        if (id != -1) {
-          c = cm_FindFighter(id);
-          col = v % 4;
-          row = v / 4 + 1;
-          px = col * 80 + 0x30;
-          py = row * 100;
-          d2_WinOpenPic(px, py, 0x5db, d2_LastWindow);
-          d2_WinOpenPic(px + 2, py, gm_Portrait(c), d2_LastWindow);
-          sv_ValueBar(px, py + 0x3c, c->skills[3], 0x4eb);
-          h = 0;
-          if (c->health == 0) {
-            h = (int)(c->skills[3] * 0.023809524f + 1.0f);
-            d2_WinOpenPic(px + 6, py + 6, 0x3b, d2_LastWindow);
-            h = gm_PlayerFactor(h * 40, ai_TownSlot);
-          }
-          if (side == cm_FightAttacker) {
-            if (c->health > 0) {
-              int z = 0;
-
-              cm_BeginFieldBlock(c, c->netId);
-              cm_AddFieldValue(4, 1, (char *)&c->bld - cm_FieldObject, &z);
-              cm_SendFieldDeltas();
-            }
-            txt_Format(tmp, (intptr_t)"%T", h);
-            if (h != 0)
-              d2_CreateWinText(px, py + 0x50, tmp, d2_LastWindow);
-            total += h;
-          }
+        if (id == -1)
+          continue;
+        c = cm_FindFighter(id);
+        col = v % 4;
+        row = v / 4 + 1;
+        px = col * 80 + 0x30;
+        py = row * 100;
+        d2_WinOpenPic(px, py, 0x5db, d2_LastWindow);
+        d2_WinOpenPic(px + 2, py, gm_Portrait(c), d2_LastWindow);
+        sv_ValueBar(px, py + 0x3c, c->skills[3], 0x4eb);
+        h = cm_FightBounty(c);
+        if (c->health == 0)
+          d2_WinOpenPic(px + 6, py + 6, 0x3b, d2_LastWindow);
+        if (side == cm_FightAttacker) {
+          txt_Format(tc, (intptr_t)"%T", h);
+          if (h != 0)
+            d2_CreateWinText(px, py + 0x50, tc, d2_LastWindow);
+          total += h;
         }
       }
-      /* the port's: the bounty is paid and booked by one machine, the attacking player's, else (the attacker no
-         player's) the defender's, the only one that runs this then. Every machine of the fight paid it, and booked it
-         only in its own roundIncome */
-      if (total != 0 && cm_FightAttacker->kind != AICHAR_NETPLAYER)
-        cm_SendMoveGoods(cm_FightAttacker->netId, -1, ai_TownSlot, total);
-      else if (ai_PlayerId == cm_FightAttacker->id)
+      if (total == 0 && ai_PlayerId == cm_FightAttacker->id)
         io_PrintText(TXT_K_WEITERE_MELDUNGEN_KEIN_KOPFGELD);
-      if (a->fight.attackerBld != -1 && cm_FightAttacker->kind != AICHAR_NETPLAYER) {
-        b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        cm_SendRoundIncome(b, total); /* the port's: on every machine (cm.c) */
-      }
       wait = 1;
     }
-  } else if ((a->fight.flags & 2) && side == cm_FightAttacker &&
-             cm_FightAttacker->kind != 6 && cm_FightAttacker->kind != 7) {
-    /* the AI took the building: the outcome by random (a guard's or a job's building of its own always) */
-    k = 0;
-    if (!gm_TitleJob(cm_FightAttacker->id, gm_BuildingJob(bt->kind)) ||
-        bt->kind == gt_MINE || bt->kind == gt_STEINBRUCH || bt->kind == gt_WALDSTUECK)
-      k = cm_EndRandom(3) + 1;
-    if (k == 0) {
-      txt_Format(bb, TXT_K_D4_FEEDBACK, cm_FightAttacker->id, ca);
-      cm_MessageBox((intptr_t)bb, 0);
-    } else if (k == 2) {
-      strcpy(tc, "");
-      memset(tc + 1, 0, 0x3ff);
-      txt_Format(tc, TXT_K_D4_FEEDBACK + 1, cm_FightAttacker->id, ca);
-      cm_MessageBox((intptr_t)tc, 0);
-      p = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE);
-      if (p == 0)
-        p = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
-      v = gm_CharCash(cm_FightDefender);
-      v = v < 0x9c400 ? v : 0x9c400;
-      v = (int)((float)((double)cm_EndRandom(0x32) * 0.001 + 0.07) *
-                (v < 0 ? 0 : v));
-      txt_Format(tc, (intptr_t)"$Z%T$A", v);
-      cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId,
-                       ai_TownSlot, v);
-      if (p != 0 && obj != 0) {
-        for (q = gm_Query(p->list, 1, 5); q != 0; q = gm_QueryNext()) {
-          n = (int)(((double)(cm_EndRandom(0x14) + 0x50) * 0.01) * q->count);
-          if (n < 1)
-            n = 1;
-          sprintf(tmp, "%i %s$A", n,
-                  txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id]);
-          strcat(tc, tmp);
-          if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-            cm_SendExSellObject(obj->objId, p->objId, q->id, n, ai_TownSlot,
-                                0);
-          v = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * n + v);
-        }
-      }
-      d2_SetForm(win, 1);
-      io_PrintText((intptr_t)tc);
-      rec = gm_PlayerRecord(cm_FightAttacker);
-      if (rec != 0)
-        rec->lootTakings += v;
-      if (a->fight.attackerBld != -1) {
-        b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        cm_SendRoundIncome(b, v); /* the port's: on every machine (cm.c); only the defender's machine runs this */
-      }
-      wait = 1;
-    } else if (k == 3) {
-      strcpy(tc, "");
-      memset(tc + 1, 0, 0x3ff);
-      txt_Format(tc, TXT_K_D4_FEEDBACK + 2, cm_FightAttacker->id, ca);
-      cm_MessageBox((intptr_t)tc, 0);
-      if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-        gm_ChangeBuildingCondition(ca, 0x14 - cm_EndRandom(0x14));
-    } else if (k == 1) {
-      txt_Format(bb, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id,
-                 cm_FightAttacker->id);
-      cm_MessageBox((intptr_t)bb, 0);
-      for (i = 0; i < 0x300; i++) {
-        ch = &ai_Chars[i];
-        if (ch->id != 0xffff && ch->health != 0 &&
-            ((k = gm_TitleGroup(ch->jobId)) == 10 || k == 11 || k == 12))
-          cm_SendRelations(cm_FightAttacker->netId, ch->netId, 6, 1);
-      }
-    }
+  } else if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker) {
+    /* the computer took the building: its choice */
+    n = e->choice;
+    cm_EndFeedback(n == 0 ? 0 : n == 1 ? 3 : n == 2 ? 1 : n == 3 ? 2 : -1, ca, win, e);
+    wait = n == 2;
   }
   while (wait && sv_RunFrame(cm_FightEndDialog, 0x7d6c6)) {
     if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) /* the port's AUTOPLAY */
@@ -4440,6 +4548,7 @@ static void cm_FightBuild(CMFIGHT *f, const G28REC *a) {
   cm_FightWinner = 0;
   cm_FightPaused = 0;
   memset(cm_AutoFightAt, 0, sizeof(cm_AutoFightAt));
+  memset(&cm_FightEnds[f - cm_Fights], 0, sizeof(cm_FightEnds[0]));
   cm_OutcomeBegin(a);
   cm_SetupFightScene(&f->rec);
   cm_CollectSceneChars();
@@ -4591,6 +4700,7 @@ void cm_FightResetAll(void) {
   cm_Sim.partyId = -1;
   cm_Sim.scene = -1;
   cm_Sim.shown = 0;
+  memset(cm_FightEnds, 0, sizeof(cm_FightEnds));
   cm_FightNext = 0;
   cm_FightDepth = 0;
 }
@@ -4745,7 +4855,7 @@ void cm_RunFight(G28REC *a) {
     d3_SetLightSet(2, 0, 1.0f, 1);
   else
     sv_UpdateSkyPhase(&ai_Time_rec);
-  if (cm_FightAsking(id)) {
+  if (cm_FightAsking(id, CM_FIGHT_PHASE_START)) {
     answer = cm_FightStartDialog(cm_FightRecord);
     cm_AnswerParty(id, me, answer, -1);
   }
@@ -4836,7 +4946,6 @@ void cm_FightTick(void) {
       cm_Sim.clock++;
       if (cm_FightWinner != 0 || cm_Sim.clock >= (unsigned int)CM_FIGHT_TIME * CM_SCENE_TICK_TICKS) {
         cm_Sim.phase = CM_FIGHT_OVER;
-        cm_Sim.endRng = cut_GetRandSeed();
         netsum_Trace("fight: party %d over at %u ticks, winner %d", cm_Sim.partyId, cm_Sim.clock,
                      cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
       }

@@ -2491,16 +2491,41 @@ static int tp_Guards(int *ids) {
   return n;
 }
 
-/* a fight the player hosts, as a gathering's fight starts (he_person.c, the attack's variant 4: the mountain pass,
-   no building at stake) in half an hour: the town guards (AICHAR_GUARD, whose health the fight does not carry back)
-   attack, led by lead from the player's residence (4.0), workers of one building defend, led by other. The party goes
+/* the forced fight's variants: in the mountain pass, no building at stake (FIGHT, HOSTFIGHT), its fighters having
+   fought, sure to lose their weapons when it ends (LOSSFIGHT: cmfight.c cm_FightWeaponLoss, AICHAR.b1c5 10 in 10), on a
+   building (G28REC.fight.flags 2) without defenders, which its attackers take at once (CAPTURE, AICAPTURE), and the
+   pass's fight from the guards' building, which makes it theirs, against defenders wounded to a twentieth of their
+   life (GUARDFIGHT) */
+enum { TP_FIGHT_PLAIN, TP_FIGHT_WORN, TP_FIGHT_CAPTURE, TP_FIGHT_GUARDS };
+/* the choices the test player makes in CAPTURE's end dialogs (cm_MessageBox's value), by their target building's
+   id, the last first */
+#define TP_CAPTURES 8
+static int tp_Captures[TP_CAPTURES][2];
+static int tp_NextCapture;
+/* the guards' building (gt_STADTWACHE), 0 none */
+static AIBLD *tp_GuardHouse(void) {
+  int i;
+
+  for (i = 0; i < AI_MAX_BUILDINGS; i++)
+    if (ai_lpBuildings[i].type != gb_NULL && ai_BTypesPtr[ai_lpBuildings[i].type].kind == gt_STADTWACHE)
+      return &ai_lpBuildings[i];
+  return 0;
+}
+
+/* a fight the player hosts, as a gathering's fight starts (he_person.c, the attack's variant 4) in half an hour: the
+   town guards (AICHAR_GUARD, whose health the fight does not carry back) attack, led by lead from home (else the
+   player's residence, 4.0), workers of one building defend, led by other; a capture's target is target. The party goes
    out by the host's message, as theirs */
-static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *other) {
+static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *other, int kind, AIBLD *home,
+                         AIBLD *target) {
   G28REC party;
-  AIBLD *home = tp_OwnBuilding(TP_RESIDENCE, 0);
-  AICHAR *guard;
+  AICHAR *guard, *c;
+  AIBLD *house = kind == TP_FIGHT_GUARDS ? tp_GuardHouse() : 0;
+  unsigned char sure = 10;
   int i, na, nd;
 
+  if (home == 0)
+    home = tp_OwnBuilding(TP_RESIDENCE, 0);
   if (home == 0 || lead == 0 || other == 0 || lead == other) {
     netsum_Trace("testplayer: skipped \"%s\": no residence or no such players", line);
     return;
@@ -2513,14 +2538,14 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   }
   na = tp_Guards(party.fight.attackers);
   guard = na != 0 ? gm_FindChar(party.fight.attackers[0]) : 0;
-  nd = tp_Defenders(guard != 0 ? guard->bld : 0, party.fight.defenders);
-  if (na == 0 || nd == 0) {
+  nd = kind == TP_FIGHT_CAPTURE ? 0 : tp_Defenders(guard != 0 ? guard->bld : 0, party.fight.defenders);
+  if (na == 0 || (nd == 0 && kind != TP_FIGHT_CAPTURE) || (kind == TP_FIGHT_GUARDS && house == 0)) {
     netsum_Trace("testplayer: skipped \"%s\": %d guards, %d workers of one building", line, na, nd);
     return;
   }
   party.kind = CM_PARTY_FIGHT;
   party.flags = TP_FIGHT_FLAGS;
-  party.thing = -1;
+  party.thing = target != 0 ? target->id : -1;
   party.used = 2;
   party.variant = TP_FIGHT_PASS;
   party.host = ai_Chars[ai_PlayerId].netId;
@@ -2528,12 +2553,30 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   party.members[1] = other->netId;
   for (i = 0; i < 3; i++)
     party.fight.carts[i] = -1;
-  party.fight.attackerBld = home->id;
+  party.fight.attackerBld = house != 0 ? house->id : home->id;
+  if (kind == TP_FIGHT_CAPTURE)
+    party.fight.flags = 2;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
-  netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d, %d guards, %d workers of building %d)", line,
-               lead->netId, lead->kind, other->netId, other->kind, na, nd,
-               gm_FindChar(party.fight.defenders[0])->bld->id);
+  netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d, %d guards, %d workers, flags %d, target %d)", line,
+               lead->netId, lead->kind, other->netId, other->kind, na, nd, party.fight.flags, party.thing);
+  if (kind == TP_FIGHT_WORN || kind == TP_FIGHT_GUARDS) {
+    for (i = 0; i < 32; i++) {
+      int id = i < 16 ? party.fight.attackers[i] : party.fight.defenders[i - 16];
+
+      if (id == -1 || (c = gm_FindChar(id)) == 0)
+        continue;
+      if (kind == TP_FIGHT_GUARDS) {
+        if (i >= 16)
+          gm_AddHealth(c->id, (int)(gm_CharacterBaseHealth(c) * 0.05f - gm_CharacterHealth(c)));
+        continue;
+      }
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+      cm_BeginFieldBlock(c, c->netId);
+      cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, b1c5), &sure);
+      cm_SendFieldValues();
+    }
+  }
   cm_SendNewParty(&party);
 }
 /* OFFICEDUEL's opponent: the k-th living citizen or computer player free to go that holds an office, the weakest
@@ -2804,7 +2847,83 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
 }
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
 static void tp_Fight(const TPSTEP *st, const char *line) {
-  tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]));
+  tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]),
+               st->cmd == TP_GUARDFIGHT ? TP_FIGHT_GUARDS : TP_FIGHT_PLAIN, 0, 0);
+}
+/* CAPTURE: the player attacks the building of any owner but him, its owner defending, and makes the choice in its
+   end dialog */
+static void tp_SendCapture(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+
+  if (b == 0 || b->owner == 0xffff || b->owner == ai_PlayerId) {
+    netsum_Trace("testplayer: skipped \"%s\": no such building of another owner", line);
+    return;
+  }
+  tp_Captures[tp_NextCapture][0] = b->id;
+  tp_Captures[tp_NextCapture][1] = st->args[2];
+  tp_NextCapture = (tp_NextCapture + 1) % TP_CAPTURES;
+  tp_SendFight(line, &ai_Chars[ai_PlayerId], &ai_Chars[b->owner], TP_FIGHT_CAPTURE, 0, b);
+}
+/* AICAPTURE's attack: a human's building of the lowest id whose job the title of a computer player character holds,
+   no wood, mine or quarry (*b), the first such computer (*c) and its building of the lowest id (*home); 0 none */
+static int tp_AiCapture(AIBLD **b, AICHAR **c, AIBLD **home) {
+  AIBLD *o;
+  int i, j, k, kind;
+
+  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+    *b = &ai_lpBuildings[i];
+    if ((*b)->type == gb_NULL || (*b)->owner == 0xffff || !AICHAR_IS_HUMAN(ai_Chars[(*b)->owner].kind))
+      continue;
+    kind = ai_BTypesPtr[(*b)->type].kind;
+    if (kind == gt_MINE || kind == gt_STEINBRUCH || kind == gt_WALDSTUECK)
+      continue;
+    for (j = 0; j < AI_MAX_CHARS; j++) {
+      *c = &ai_Chars[j];
+      if ((*c)->id == AI_NO_CHAR || (*c)->kind != AICHAR_COMPUTER || (*c)->health == 0 ||
+          !gm_TitleJob((*c)->id, gm_BuildingJob(kind)))
+        continue;
+      for (*home = 0, k = 0; k < AI_MAX_BUILDINGS; k++) {
+        o = &ai_lpBuildings[k];
+        if (o->type != gb_NULL && o->owner == j && (*home == 0 || o->id < (*home)->id))
+          *home = o;
+      }
+      if (*home != 0)
+        return 1;
+    }
+  }
+  return 0;
+}
+
+/* the minutes AICAPTURE waits after its time for its attack: the capture that gives a human such a building may
+   start late, its fight waiting for the player's other parties */
+#define TP_AICAPTURE_WAIT 120
+
+static int tp_AiCaptureWaits(const TPSTEP *st, unsigned int now) {
+  AIBLD *b, *home;
+  AICHAR *c;
+
+  return st->cmd == TP_AICAPTURE && now < st->time + TP_AICAPTURE_WAIT && !tp_AiCapture(&b, &c, &home);
+}
+
+/* AICAPTURE: tp_AiCapture's attack, its computer's choice made at the fight's end */
+static void tp_SendAiCapture(const char *line) {
+  AIBLD *b, *home;
+  AICHAR *c;
+
+  if (tp_AiCapture(&b, &c, &home))
+    tp_SendFight(line, c, &ai_Chars[b->owner], TP_FIGHT_CAPTURE, home, b);
+  else
+    netsum_Trace("testplayer: skipped \"%s\": no computer holds the job of a human's building", line);
+}
+int tp_CaptureChoice(int building) {
+  int i, k;
+
+  for (i = 1; i <= TP_CAPTURES; i++) {
+    k = (tp_NextCapture + TP_CAPTURES - i) % TP_CAPTURES;
+    if (tp_Captures[k][0] == building)
+      return tp_Captures[k][1];
+  }
+  return 0;
 }
 /* VISIT: the building's interior shown on this machine as the player's click on it shows it (sv_SelectPanelObject,
    ai_GameFrame's quick jump into ai_EnterBuilding / ai_EnterOwnBuilding), its main room, for the minutes; then left
@@ -3161,10 +3280,19 @@ static void tp_Run(const TPSTEP *st) {
     tp_Order(st, line);
     return;
   case TP_FIGHT:
+  case TP_GUARDFIGHT:
     tp_Fight(st, line);
     return;
   case TP_HOSTFIGHT:
-    tp_SendFight(line, tp_OtherPlayer(st->args[0]), tp_OtherPlayer(st->args[1]));
+  case TP_LOSSFIGHT:
+    tp_SendFight(line, tp_OtherPlayer(st->args[0]), tp_OtherPlayer(st->args[1]),
+                 st->cmd == TP_LOSSFIGHT ? TP_FIGHT_WORN : TP_FIGHT_PLAIN, 0, 0);
+    return;
+  case TP_CAPTURE:
+    tp_SendCapture(st, line);
+    return;
+  case TP_AICAPTURE:
+    tp_SendAiCapture(line);
     return;
   case TP_DUEL:
   case TP_OFFICEDUEL:
@@ -3266,7 +3394,7 @@ static void tp_RunDue(int frame) {
       }
       return;
     }
-    if (tp_QuicksaveWaits(&tp_Due, now))
+    if (tp_QuicksaveWaits(&tp_Due, now) || tp_AiCaptureWaits(&tp_Due, now))
       return;
     tp_HasDue = 0;
     tp_DueWaitTraced = 0;

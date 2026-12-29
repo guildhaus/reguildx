@@ -262,9 +262,6 @@ _Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
 static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
 /* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.first */
 #define CM_BIRTH_NAME_SLOTS 4
-static int cm_QuestionBegin(int id);
-static int cm_QuestionOpen(void);
-static void cm_QuestionEnd(void);
 /* the port's: a council session's outcome, which every machine settles in place when the party's run ends
    (cm_ResolveCouncil) and which its cutscene shows (cm_RunCouncilSession): per column the offices and voters it
    began with and its votes in order */
@@ -6379,14 +6376,19 @@ static void cm_AskDuel(G28REC *p) {
    limit; a shared run cannot wait for good: 2 minutes */
 #define CM_FIGHT_INTRO_TICKS CM_MS_TICKS(CM_FIGHT_INTRO_MS)
 /* a fight's run: phase 0 its start dialog, asking every human member playing (the attacker and a raided defender
-   answer, the others go on), phase 1 the fight, which waits for its simulation's end (cm_FightBusy) */
+   answer, the others go on), phase 1 the fight, which waits for its simulation's end (cm_FightBusy), phase 2 the end
+   dialog's capture, asking the attacker. The original's end dialog had no limit either: 2 minutes */
 static unsigned cm_FightAsked(G28REC *p, unsigned *ticks) {
   unsigned asked = 0;
-  int i;
+  int i, phase = cm_PartyRuns[p - cm_Parties_arr].phase;
 
-  if (cm_PartyRuns[p - cm_Parties_arr].phase != 0) {
+  if (phase == CM_FIGHT_PHASE_RUN) {
     *ticks = CM_FIGHT_TIME * CM_SCENE_TICK_TICKS + CM_ANSWER_MARGIN_TICKS;
     return 0;
+  }
+  if (phase == CM_FIGHT_PHASE_CAPTURE) {
+    *ticks = CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
+    return cm_HumanPlaying(gm_FindChar(p->members[0])) ? 1u : 0u;
   }
   *ticks = CM_FIGHT_INTRO_TICKS + CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
   if (!cm_FightIsShared(p->id))
@@ -6399,11 +6401,19 @@ static unsigned cm_FightAsked(G28REC *p, unsigned *ticks) {
 static void cm_OpenFight(G28REC *p) { cm_FightOpen(p); }
 
 static int cm_NextFight(G28REC *p, CMPARTYRUN *r) {
-  if (r->phase != 0 || cm_FightSettle(p, r->answers))
-    return 0;
-  cm_FightBegin(p);
-  r->phase = 1;
-  return 1;
+  if (r->phase == CM_FIGHT_PHASE_START) {
+    if (cm_FightSettle(p, r->answers))
+      return 0;
+    cm_FightBegin(p);
+    r->phase = CM_FIGHT_PHASE_RUN;
+    return 1;
+  }
+  if (r->phase == CM_FIGHT_PHASE_RUN && cm_FightCaptures(p)) {
+    r->phase = CM_FIGHT_PHASE_CAPTURE;
+    return 1;
+  }
+  cm_FightFinish(p, r->phase == CM_FIGHT_PHASE_CAPTURE ? r->answers[0] : CM_NO_ANSWER);
+  return 0;
 }
 static void cm_ResolveFight(G28REC *p) { cm_FightClose(p); }
 
@@ -6495,7 +6505,7 @@ static int cm_QuestionParty = -1;
 static int cm_QuestionDepth;
 
 /* a question is asked only while its party's run is open: 0 when it has ended */
-static int cm_QuestionBegin(int id) {
+int cm_QuestionBegin(int id) {
   G28REC *p = cm_PartyById(id);
 
   if (p == 0 || !cm_RunStillOpen(p, id))
@@ -6505,9 +6515,9 @@ static int cm_QuestionBegin(int id) {
   return 1;
 }
 /* 0 once its run ended: its dialogs were closed then (cm_CloseQuestion), the answer that counted is the default */
-static int cm_QuestionOpen(void) { return cm_QuestionParty != -1; }
+int cm_QuestionOpen(void) { return cm_QuestionParty != -1; }
 
-static void cm_QuestionEnd(void) { cm_QuestionParty = -1; }
+void cm_QuestionEnd(void) { cm_QuestionParty = -1; }
 
 /* the run of the party p ends: a question of it still open here has its dialogs closed (the frames above its
    start popped), so that the player does not answer into nothing; the cutscene goes on with what counted */
@@ -6698,10 +6708,11 @@ void cm_PartyRunsTick(void) {
   ai_SharedEnd(region);
 }
 
-int cm_FightAsking(int id) {
+int cm_FightAsking(int id, int phase) {
   G28REC *p = cm_PartyById(id);
 
-  return p != 0 && p->kind == CM_PARTY_FIGHT && cm_RunStillOpen(p, id) && cm_PartyRuns[p - cm_Parties_arr].phase == 0;
+  return p != 0 && p->kind == CM_PARTY_FIGHT && cm_RunStillOpen(p, id) &&
+         cm_PartyRuns[p - cm_Parties_arr].phase == phase;
 }
 
 int cm_PartyRunsHold(void) {

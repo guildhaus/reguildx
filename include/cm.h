@@ -548,9 +548,9 @@ void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
                       const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
 /* this machine's stage with the party p (netsum, local): not done with, done, its end sent; 3 a run owed */
 int cm_PartyStageHere(const struct G28REC *p);
-/* the outcome of the fight of the party record slot run here, until another party takes the record (cmfight.c):
-   0 none, else its head (party, winner, loot, the counts of the health pairs and of the weapons lost), the pairs
-   (netId, health added) and the netIds whose weapons were lost */
+/* the outcome of the fight of the party record slot, until another party takes the record (cmfight.c): 0 none, else
+   its head (party, winner, loot, the counts of the health pairs and of the weapons lost, the end's choice and value),
+   the pairs (netId, health added) and the netIds whose weapons were lost */
 int cm_FightOutcome(int slot, int *head, const int **health, const int **lost);
 struct G28REC *cm_RunningCopy(int id);          /* the copy the party id's cutscene runs on here, 0 without */
 /* 1 when this machine's player is a member of the party id: of the cutscene running here, else of the shared
@@ -1060,7 +1060,6 @@ typedef struct CMFIGHTSIM {
   int loot;              /* the start dialog's loot (cm_FightLootValue): -1 a refused offer */
   int scene;             /* this machine's scene slot of the fight, -1 none */
   int shown;             /* this machine shows the fight: its scene and bodies stay until its presentation ends */
-  unsigned int endRng;   /* the end's draws (cmfight.c cm_EndRandom): the fight's generator at the last tick */
   int nWares;
   CMFIGHTWARE wares[CM_FIGHT_WARES];
 } CMFIGHTSIM;
@@ -1079,6 +1078,13 @@ int cm_FightIsShared(int partyId);        /* 1 while the party's fight is built 
 /* the fight's shared run (cmscene.c cm_SharedKinds[CM_PARTY_FIGHT]), on every machine */
 int cm_FightOpen(G28REC *a); /* its opening: 1 when it is built and asks its start dialog, 0 when it ended at once */
 int cm_FightSettle(G28REC *a, const int *answers); /* the start dialog's end: 1 when settled (no fight) */
+int cm_FightCaptures(G28REC *a); /* the fight's end asks its attacker what he does with the building taken */
+/* the end dialog's bookings, from the run's generator; answer: the capture's (cm_MessageBox's value), -1 none */
+void cm_FightFinish(G28REC *a, int answer);
+/* the phases of a fight's run */
+#define CM_FIGHT_PHASE_START 0   /* the start dialog */
+#define CM_FIGHT_PHASE_RUN 1     /* the simulation */
+#define CM_FIGHT_PHASE_CAPTURE 2 /* the end dialog's capture */
 void cm_FightBegin(G28REC *a);                     /* the simulation runs from this tick */
 int cm_FightBusy(const G28REC *a);                 /* 1 while its simulation has not ended */
 void cm_FightClose(G28REC *a);                     /* its end: the health carried back, the scene left */
@@ -1104,7 +1110,12 @@ void cm_FightActionCB(struct CHACTION *a);   /* a fight body's action callback, 
 int cm_HumanPlaying(const struct AICHAR *c); /* cmscene.c: a human whose player plays */
 void cm_AnswerParty(int id, int slot, int value, int mask); /* cmscene.c: an answer while the party's run is open */
 void cm_AnswerDone(int id);   /* cmscene.c: this machine's player is done with the party's questions */
-int cm_FightAsking(int id);   /* cmscene.c: the fight's start dialog is open */
+int cm_FightAsking(int id, int phase); /* cmscene.c: the fight's run asks in its phase */
+/* cmscene.c: a question of the party id is open on this machine from cm_QuestionBegin (0: its run ended) to
+   cm_QuestionEnd; the run's phase end closes its dialogs (cm_QuestionOpen 0 then) */
+int cm_QuestionBegin(int id);
+int cm_QuestionOpen(void);
+void cm_QuestionEnd(void);
 void cm_RunFightCommand(int cmd, CMCUTENTRY *slot); /* message 0x55's command, without the sender's placement */
 /* cm_SceneTick's period (cmscene.c tb_OpenFunction): a scene's countdown (cm_SceneDuration) counts these */
 #define CM_SCENE_TICK_TICKS 0x46
