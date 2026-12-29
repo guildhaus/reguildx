@@ -87,6 +87,11 @@
 //! --desync-state it must name spyPaid. Without them the run fails on any record or box (checkRecords). The cost of
 //! the hashes and the detail lines each game traced last is printed.
 //!
+//! The network saves (docs/saves.md): every machine writes the same shared part, its own view only in the local
+//! trailer behind it. Each save the run wrote, <name>-P0.SAV / .SRV in Gamedata\network (main_NetSavePath), is
+//! inflated with every other player's copy (a --drop game's left out), the trailers cut off, and compared: the run
+//! fails when they differ (checkSaves).
+//!
 //! The crash records (include/crash.h): a game that crashes writes one into crash\ of the run directory, a
 //! minidump and crash.txt; its box is not shown (MINIMIZED). The run names each record this run left
 //! (crashReport), and fails when a game that ended with a crash's code left none. --crash-test K=N makes player
@@ -717,6 +722,7 @@ fn run(
     defer dir.close(io);
     try deleteOldLogs(io, dir, out);
     const old_crashes = try crashRecords(io, arena, dir);
+    const old_saves = try saveTimes(io, arena, dir);
 
     var games: std.ArrayList(Game) = .empty;
     defer for (games.items) |*g| g.stop(io);
@@ -874,6 +880,7 @@ fn run(
     const draw_code = try reportDrawLogs(io, gpa, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
+    const save_code = if (o.solo) 0 else try checkSaves(io, gpa, arena, dir, old_saves, &o, out);
     if (stalled) {
         try out.print("netsim: stalled at game minutes", .{});
         for (minutes, 0..) |m, k| try out.print(" p{d}={d}", .{ k, m });
@@ -881,8 +888,100 @@ fn run(
         return stalled_code;
     }
     const net_checks = @max(drop_code, desync_code, record_code, leave_code);
-    const checks = @max(net_checks, unframed_code, netstats_code, draw_code, region_code);
+    const checks = @max(net_checks, unframed_code, netstats_code, draw_code, region_code, save_code);
     return @max(log_code, checks, script_code, end_code, crash_code);
+}
+
+/// the network saves' folder in the run directory (Gamedata\network, the vfs root Resources)
+const saves_dir = "Resources/gamedata/network";
+/// the local trailer's end (src/ls.c ls_LocalTag): its length (u32), then this tag
+const local_tag = "RGXLOCL1";
+
+const SaveTime = struct { name: []const u8, mtime: i96 };
+
+/// the network saves there before the run, with their times: those the run did not write again are not compared
+fn saveTimes(io: Io, arena: Allocator, dir: Dir) ![]const SaveTime {
+    var list: std.ArrayList(SaveTime) = .empty;
+    var saves = dir.openDir(io, saves_dir, .{ .iterate = true }) catch return list.items;
+    defer saves.close(io);
+    var it = saves.iterate();
+    while (try it.next(io)) |e| {
+        if (e.kind != .file) continue;
+        const st = saves.statFile(io, e.name, .{}) catch continue;
+        try list.append(arena, .{ .name = try arena.dupe(u8, e.name), .mtime = st.mtime.nanoseconds });
+    }
+    return list.items;
+}
+
+fn writtenNow(io: Io, saves: Dir, old: []const SaveTime, name: []const u8) bool {
+    const st = saves.statFile(io, name, .{}) catch return false;
+    for (old) |s| if (std.ascii.eqlIgnoreCase(s.name, name)) return s.mtime != st.mtime.nanoseconds;
+    return true;
+}
+
+/// a save's bytes inflated (a gzip file, the vfs's), without the local trailer
+fn sharedPart(io: Io, gpa: Allocator, saves: Dir, name: []const u8) ![]u8 {
+    const raw = try saves.readFileAlloc(io, name, gpa, .unlimited);
+    defer gpa.free(raw);
+    var in: Io.Reader = .fixed(raw);
+    var window: [std.compress.flate.max_window_len]u8 = undefined;
+    var dec: std.compress.flate.Decompress = .init(&in, .gzip, &window);
+    const data = try dec.reader.allocRemaining(gpa, .unlimited);
+    const foot = local_tag.len + 4;
+    if (data.len < foot or !std.mem.eql(u8, data[data.len - local_tag.len ..], local_tag)) return data;
+    const len = std.mem.readInt(u32, data[data.len - foot ..][0..4], .little);
+    if (len > data.len - foot) return data;
+    return gpa.realloc(data, data.len - foot - len);
+}
+
+/// The network saves the run wrote, each player's against player 0's (the module comment): 0 alike, 1 one differs or
+/// is missing
+fn checkSaves(
+    io: Io,
+    gpa: Allocator,
+    arena: Allocator,
+    dir: Dir,
+    old: []const SaveTime,
+    o: *const Options,
+    out: *Io.Writer,
+) !u8 {
+    var saves = dir.openDir(io, saves_dir, .{ .iterate = true }) catch {
+        try out.print("netsim: no network saves\n", .{});
+        return 0;
+    };
+    defer saves.close(io);
+    var code: u8 = 0;
+    var compared: usize = 0;
+    var it = saves.iterate();
+    while (try it.next(io)) |e| {
+        if (e.kind != .file) continue;
+        const dash = std.mem.indexOf(u8, e.name, "-P0.") orelse continue;
+        if (!writtenNow(io, saves, old, e.name)) continue;
+        const base = e.name[0..dash];
+        const ext = e.name[dash + 4 ..];
+        const first = try sharedPart(io, gpa, saves, e.name);
+        defer gpa.free(first);
+        for (1..o.players) |k| {
+            if (o.drop[k] != null) continue;
+            const name = try std.fmt.allocPrint(arena, "{s}-P{d}.{s}", .{ base, k, ext });
+            if (!writtenNow(io, saves, old, name)) {
+                try out.print("netsim: the save {s} was not written\n", .{name});
+                code = 1;
+                continue;
+            }
+            const other = try sharedPart(io, gpa, saves, name);
+            defer gpa.free(other);
+            compared += 1;
+            if (std.mem.eql(u8, first, other)) continue;
+            const at = std.mem.indexOfDiff(u8, first, other) orelse 0;
+            try out.print("netsim: the saves {s} and {s} differ: {d} and {d} bytes, the first difference at {d}\n", .{
+                e.name, name, first.len, other.len, at,
+            });
+            code = 1;
+        }
+    }
+    if (code == 0) try out.print("netsim: the network saves agree ({d} compared)\n", .{compared});
+    return code;
 }
 
 /// the crash records' folders in crash\ of the run directory (include/crash.h)

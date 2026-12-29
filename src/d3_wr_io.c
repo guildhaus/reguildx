@@ -51,11 +51,48 @@ extern D3OBJECT *d3if_MegaCam;
    sibling, recursively ("wr_object"); the mirror of rd_object (d3_int_io.c). Floats go out with bio_wr_i as
    their bit patterns (the ...Bits union members). */
 
+/* the port's: d3_WriteObject writes what every machine has alike (a save's shared part, ls.c): the shown camera at
+   the origin (its place is the local trailer's), a light as its first day-time key sets it, where its blend
+   followed this machine's frames and the random phase of its lamp (sv.c sv_UpdateSkyPhase), and an object on a path
+   (a windmill's sails) at the path's start: the path is at another place on each machine, or has ended on one,
+   as its time ran in the frames of each machine's loading, before the turns (sv.c d3_ObjectsByTick); and an angle
+   less its whole turns, which an ended path leaves as many as that machine's paths turned (d3_anim.c) */
+char d3_SaveShared;
+
+static float d3_LessTurns(float a) {
+  const float circle = 6.2831855f;
+
+  return a - circle * floorf(a / circle + 0.5f);
+}
+
+/* the path's start: its first key over the pose the path started from (d3_io_t.c d3_LoadObjectAnim), but not about
+   an axis the keys turn: a path started again before the last one ended starts from where that one was, which is
+   each machine's */
+static void d3_PathStart(const D3PATH *p, D3VECTOR *pos, D3VECTOR *rot) {
+  const D3PATHKEY *k0 = &p->keys[0];
+  int axes = 0, i;
+
+  for (i = 1; i < p->nkeys; i++)
+    axes |= (p->keys[i].rot.x != k0->rot.x) | (p->keys[i].rot.y != k0->rot.y) << 1 |
+            (p->keys[i].rot.z != k0->rot.z) << 2;
+  pos->x = p->pos.x + k0->pos.x;
+  pos->y = p->pos.y + k0->pos.y;
+  pos->z = p->pos.z + k0->pos.z;
+  rot->x = (axes & 1 ? 0.0f : p->rot.x) + k0->rot.x;
+  rot->y = (axes & 2 ? 0.0f : p->rot.y) + k0->rot.y;
+  rot->z = (axes & 4 ? 0.0f : p->rot.z) + k0->rot.z;
+}
+
 void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
+  static const D3VECTOR4 origin;
+  const D3LIGHTKEY *k0;
   char buf[256];
   char *p;
   D3OBJECT *c;
   int type, i;
+  int shared = d3_SaveShared && obj == d3if_MegaCam;
+  const D3PATH *path = d3_SaveShared && obj->path != 0 && obj->path->nkeys > 0 ? obj->path : 0;
+  D3VECTOR pos, rot;
 
   bio_wr_c(f, obj->flagBits.sceneSaved);
   if (obj->flagBits.sceneSaved) {
@@ -92,8 +129,17 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
         bio_wr_i(f, 0);
     case 2:
     case 3:
-      bio_wr_v3(f, &obj->pos);
-      bio_wr_v3(f, &obj->rotation);
+      pos = shared ? origin.v : obj->pos;
+      rot = shared ? origin.v : obj->rotation;
+      if (path != 0 && !shared)
+        d3_PathStart(path, &pos, &rot);
+      if (d3_SaveShared) {
+        rot.x = d3_LessTurns(rot.x);
+        rot.y = d3_LessTurns(rot.y);
+        rot.z = d3_LessTurns(rot.z);
+      }
+      bio_wr_v3(f, &pos);
+      bio_wr_v3(f, &rot);
       bio_wr_c(f, obj->flagBits.savedPose);
       if (obj->flagBits.savedPose) {
         bio_wr_v3(f, &obj->savedPos);
@@ -117,12 +163,22 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
     case 8:
       bio_wr_c(f, 1); /* no b5 in the TL (above) */
       bio_wr_c(f, obj->flagBits.keepDir);
-      bio_wr_i(f, obj->rangeBits);
-      bio_wr_i(f, obj->powerBits);
-      bio_wr_i(f, obj->attenBits);
-      bio_wr_v3(f, &obj->lightColor);
-      bio_wr_v3(f, &obj->pos);
-      bio_wr_v3(f, &obj->rotation);
+      if (d3_SaveShared && obj->light) {
+        k0 = &obj->light->keys[0];
+        bio_wr_i(f, k0->rangeBits);
+        bio_wr_i(f, k0->intensityBits);
+        bio_wr_i(f, k0->attenBits);
+        bio_wr_v3(f, &k0->color);
+        bio_wr_v3(f, &k0->pos);
+        bio_wr_v3(f, &k0->rot);
+      } else {
+        bio_wr_i(f, obj->rangeBits);
+        bio_wr_i(f, obj->powerBits);
+        bio_wr_i(f, obj->attenBits);
+        bio_wr_v3(f, &obj->lightColor);
+        bio_wr_v3(f, &obj->pos);
+        bio_wr_v3(f, &obj->rotation);
+      }
       bio_wr_i(f, obj->light->flickerBits);
       bio_wr_i(f, obj->light->interval);
       for (i = 0; i < 7; i++) {
@@ -220,6 +276,21 @@ int d3_SceneVersion(unsigned int version) {
     return 6;
   return version < 0x3a6c00a1 ? 0 : 4;
 }
+/* the port's: shared, a group's head that writes no more than that it is not saved, nor any object or event after
+   it: the display's own (a gfx info's model, he.c he_CreateGfxObject, a body) are such heads, made on one machine */
+static int d3_SavesNothing(const D3OBJECT *obj) {
+  const D3OBJECT *c;
+
+  if (!d3_SaveShared || obj->flagBits.sceneSaved || obj->events != 0)
+    return 0;
+  for (c = obj->child; c; c = c->next)
+    if (c->D3OF_SCENESAVED_B & D3OF_SCENESAVED)
+      return 0;
+  for (c = obj->next; c; c = c->next)
+    if ((c->state & 1) != 1 && (c->D3OF_SCENESAVED_B & D3OF_SCENESAVED))
+      return 0;
+  return 1;
+}
 /* 0x44aa10, writes the scene (into f, or into the new file name) */
 
 void d3_SaveScene(char *name, VFSFILE *f) {
@@ -232,12 +303,14 @@ void d3_SaveScene(char *name, VFSFILE *f) {
     bio_wr_i(out, 0x3a6c00bb);
     bio_wr_s(out, d3if_MegaCam->name);
     bio_wr_f(out, 0.0f); /* tl:0x43e736: the TL has no grey level (no software lighting); the field stays, 0 */
-    bio_wr_v3(out, &d3_AmbientColor);
-    bio_wr_v3(out, &d3_SunColor);
+    /* the port's: shared, the day's light as its first set sets it, as the lights' (d3_WriteObject): the blend
+       between the sets followed each machine's frames (d3_SetLightSet) */
+    bio_wr_v3(out, d3_SaveShared ? &d3i_Levels_arr[0].amb : &d3_AmbientColor);
+    bio_wr_v3(out, d3_SaveShared ? &d3i_Levels_arr[0].sun : &d3_SunColor);
     bio_wr_i(out, d3_DefaultScene->mapSize);
-    bio_wr_i(out, d3_fog_color.col);
-    bio_wr_f(out, d3_FogBegin1);
-    bio_wr_f(out, d3_FogEnd2_ay6);
+    bio_wr_i(out, d3_SaveShared ? (int)d3i_Levels_arr[0].fog[0].col.col : (int)d3_fog_color.col);
+    bio_wr_f(out, d3_SaveShared ? d3i_Levels_arr[0].fog[0].start : d3_FogBegin1);
+    bio_wr_f(out, d3_SaveShared ? d3i_Levels_arr[0].fog[0].end : d3_FogEnd2_ay6);
     for (k = 0; k < 7; k++) {
       bio_wr_v3(out, &d3i_Levels_arr[k].amb);
       bio_wr_v3(out, &d3i_Levels_arr[k].sun);
@@ -249,10 +322,11 @@ void d3_SaveScene(char *name, VFSFILE *f) {
     }
     n = 0;
     for (o = d3_TopFirst; o != &d3engine_ObjEnd; o = d3_NextGroup(o))
-      n++;
+      n += !d3_SavesNothing(o);
     bio_wr_i(out, n);
     for (o = d3_TopFirst; o != &d3engine_ObjEnd; o = d3_NextGroup(o))
-      d3_WriteObject(out, o);
+      if (!d3_SavesNothing(o))
+        d3_WriteObject(out, o);
     bio_wr_c(out, d3_Terrain != 0);
     if (d3_Terrain)
       d3_WriteMap(out, d3_Terrain);

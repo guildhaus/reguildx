@@ -2,8 +2,10 @@
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "vfs.h"
+#include "netsum.h"
 #include "di_input.h"
 #include "f3snd.h"
 #include "tb.h"
@@ -1009,15 +1011,16 @@ static int ai_SaveAcked(void) {
   return acks >= humans;
 }
 
+#define AI_NETSAVE_MAX 0x4000000 /* the port's: a network save's bytes in memory, inflated (about 9 MB) */
+
 void ai_SaveNetworkGame(char *saveName, char *name) {
   char path[MAX_PATH];
-  LSHDR hdr;
   int rec[CMSYS_ARGS];
   VFSFILE *h;
   unsigned int hash = 0;
   AICHAR *c;
   int i, n;
-  static unsigned char hdrBuf[0x10000]; /* the port's: the save header in memory (about 0xe200 bytes) */
+  unsigned char *buf;
 
   sv_FrameMask |= 0x20000;
   for (i = 0; i < CM_SAVE_ACKS; i++)
@@ -1034,22 +1037,20 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   strcpy(ls_stPathSave.path, name);
   ls_SaveSlot = cm_RequestedSaveSlot;
   ai_LoadScreenImage("Gamedata/cities/standard.scr");
-  /* the port's: the header is written to and read back from memory, not Gamedata\network\<saveName>.SAV (the
-     .SAV save below replaces that file anyway): copies of the game in one directory (netsim) wrote and read the one
-     file at once, so a copy could hash another's header, and a replay's hash differed from the recording's */
-  n = 0;
-  h = vfs_MemOpen(hdrBuf, sizeof(hdrBuf), "wn");
+  /* the port's: the hash is the whole save's, its shared part (ls.c ls_SharedSize), which every machine writes alike;
+     the original hashed only the header, which held each machine's own player. Written to memory, not to
+     Gamedata\network\<saveName>.SAV: copies of the game in one directory (netsim) wrote and read the one file at
+     once */
+  buf = (unsigned char *)malloc(AI_NETSAVE_MAX);
+  h = buf != 0 ? vfs_MemOpen(buf, AI_NETSAVE_MAX, "wn") : 0;
   if (h != 0) {
-    ls_WriteSaveHeader(h, 5);
+    i = ls_SaveGameTo(h, name, 5);
     n = vfs_fclose(h);
+    if (i != 0 && n > 0 && n < AI_NETSAVE_MAX)
+      hash = util_Hash(buf, ls_SharedSize(buf, (unsigned int)n));
+    netsum_Trace("save: %s, %d bytes, hash %08x", saveName, n, hash);
   }
-  h = n > 0 ? vfs_MemOpen(hdrBuf, (unsigned int)n, "rn") : 0;
-  memset(&hdr, 0, sizeof(hdr)); /* the port's: the hash takes the bytes the reader leaves (pad25), the stack's */
-  if (h != 0) {
-    ls_ReadSaveHeader(h, &hdr);
-    hash = util_Hash((unsigned char *)&hdr, 0x78);
-    vfs_fclose(h);
-  }
+  free(buf);
   memset(rec, 0, sizeof(rec));
   rec[CMSYS_SAVE_ACK_CHAR] = ai_Chars[ai_PlayerId].netId;
   rec[CMSYS_SAVE_ACK_HASH] = hash;
@@ -1059,6 +1060,9 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
      polled once more) */
   while (!ai_SaveAcked())
     cm_AwaitStep(sv_FrameMask | SV_FRAME_SYNC);
+  for (i = 0; i < CM_SAVE_ACKS; i++)
+    if (cm_SaveAcks[i][0] != -1 && (unsigned int)cm_SaveAcks[i][1] != hash)
+      netsum_Trace("save: %d's hash %08x differs", cm_SaveAcks[i][0], (unsigned int)cm_SaveAcks[i][1]);
   sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
   main_NetSavePath(path, saveName, "SRV");
   ls_SaveGame(path, name, 6);

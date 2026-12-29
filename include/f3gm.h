@@ -304,6 +304,10 @@ struct GMSTOCK *gm_FindGoods(int p, unsigned id);       /* 0x4ffc40 */
 struct AIOBJ *gm_FindMarketObject(int id);              /* 0x500ec0 */
 int gm_FreeCapacity(struct AIOBJ *l, int id, int n);    /* 0x50ab80 */
 struct AIOBJ *gm_GetGebaeudeHauptraum(struct AIBLD *b); /* 0x501ce0 */
+/* the port's: each building's main room as gm_CreateBuilding chose it, by its slot in ai_lpBuildings: AIBLD.mainRoom
+   also takes the room this machine's panel entered last (lc.c ai_EnterBuilding), which is its own (ls.c, the save's
+   shared part) */
+extern unsigned short gm_SharedMainRoom[];
 int gm_GetGoodsValue(struct AICHAR *c);                 /* 0x509e60 */
 float gm_GoodsPrice(unsigned id, unsigned char p);      /* 0x5089c0 */
 float gm_ItemPrice(int item, unsigned char n);          /* 0x5087f0 */

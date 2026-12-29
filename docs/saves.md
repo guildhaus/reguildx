@@ -12,6 +12,16 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   `ai_HomeChars`, whether the day's town routines are due and the applicants' next sex. A save without it loads with
   simrng seeded 0, the streams unseeded and the homes taken from the netId share; one whose block ends early leaves
   the missing parts at those defaults.
+- The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
+  then its length (u32) and the tag `RGXLOCL1` as the file's last 12 bytes, so that a reader finds it from the end
+  (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's
+  header fields (name, worth and the rest `main.c` reads for the join), the building and room its view showed, every
+  player record's camera and odds of the dice and poker games (`AIFIN.duelBias`, `tavernChance`, `pokerChance`, which
+  only the player's own machine sets), each building's room its panel entered last (`AIBLD.mainRoom`, lc.c
+  `ai_EnterBuilding`), the banks' offers (`AIBLD.credits`, kept for the machine's player, f3gmt.c
+  `gm_GetCreditOffers`), the shown camera, the quick list's function keys and the message boxes (`HE_MESSAGEBOX`,
+  made only where their player plays). A load reads the save whole first and lays the trailer over
+  the shared part; a save without one loads as written.
 
 The upgrade effect's mark lives in f3init.c's table while the game runs (`init_MarkUpgrade`); the save writes it into
 flags13 (0xa0) as the original did, and a load moves it back out.
@@ -50,9 +60,41 @@ A save holds records as its machine had them, copy marks included; a load makes 
 
 A load restarts every walk and action, the animals and the scripts.
 
+## The shared part
+
+Every machine of a network game writes the same shared part. It is written as the machine of the first human still
+playing (`ai_FirstHomePlayer`) has the game: his character is the header's player and the saved `ai_PlayerId`, he is
+`AICHAR_PLAYER` and the other humans `AICHAR_NETPLAYER`. A load gives its own machine's player and kinds back from the
+trailer. What else each machine has its own way is written alike:
+- the header's view: no building and no room (-1); the player records' cameras: zero; their odds: the day's start
+  values (0.5, 1, 1); a building's main room: the one its creation chose (`gm_SharedMainRoom`); the banks' offers:
+  none;
+- the events: the shared ones in the order of their ids, not of their slots; the message boxes go to the trailer;
+- a cart's job (a pointer into `he_Evts`): 0;
+- the quick list: none;
+- the message queues, in a network game: as a new connection has them (cm.c `ai_ResetMessages`), the last made ids
+  kept; a loaded network game starts a new session;
+- the bodies (`CHARACTER`): their ids are their places in the save's order (the characters' bodies, then the carts'),
+  not their `ch_List` slots, which each machine takes in its own order (ch.c `ch_Born`); a character's model refers
+  to them so;
+- a body's position, unless it is in the town's scene: zero, as for one whose building is not loaded (which buildings
+  are loaded is each machine's); its fourth position float: 0 (it is `D3OBJECT.flickerEnd`); a body of a building:
+  hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`);
+- the actions: in the order of their bodies and of each body's queue, their links and bodies as indices of that
+  order, the free records after them; what an action's start sets again is 0: a walk's path and target and its
+  retry's time (-1), a fade's start;
+- the scene (d3_wr_io.c `d3_SaveShared`): the shown camera at the origin; the day's light and fog and every light as
+  the first set and key set them (the blend follows each machine's frames, a lamp its random phase); an object on a
+  path (a windmill's sails) at the path's start, at its first key's angle about an axis the keys turn; an object's
+  angles less their whole turns (an ended path leaves those its machine's paths turned); no group head that is the
+  display's own (a gfx info's model, a body) and saves nothing.
+
 ## Network saves
 
-Each machine of a network game saves and loads its own copy (`Gamedata\network\<name>[-<SAVETAG>].SAV`). The round's
-autosave waits for the acks of the humans still in the game. A loaded network game's host sends the server only the
+Each machine of a network game saves and loads its own copy (`Gamedata\network\<name>[-<SAVETAG>].SAV`). Before the
+files are written, every machine writes its .SAV to memory and sends the hash of its shared part with its
+`CMSYS_SAVE_ACK` (options.c `ai_SaveNetworkGame`); a hash apart from the own one is traced ("save: ... differs"). The
+round's autosave waits for the acks of the humans still in the game. netsim compares the saves of every run
+(tools/netsim.zig `checkSaves`). A loaded network game's host sends the server only the
 start of its .SRV's header, for the clock (docs/network.md, the start). A network game loaded from a save cannot be
 replayed (docs/testing.md).

@@ -84,11 +84,33 @@ extern char hst_KeyArray
 #include "rng.h"
 #include "netrec.h" /* netrec_MinuteUnits */
 #include "aishared.h" /* the port's: the homes in the save */
+#include "d3_wr_io.h" /* the port's: the scene's shared part */
 
 static int ls_WriteGameTicks(VFSFILE *f);
 static void ls_ReadGameTicks(VFSFILE *h);
 static int ls_WriteGameState(VFSFILE *f);
 static void ls_ReadGameState(VFSFILE *h);
+static int ls_WriteLocal(VFSFILE *f);
+static int ls_WriteNoBookmarks(VFSFILE *f);
+static void ls_NumberBodies(void);
+
+/* the port's (docs/saves.md, the shared part and the local trailer): a save's shared part is the same on every
+   machine of a network game, written as the machine of the first human still playing (ai_FirstHomePlayer) has it:
+   his character is the header's player and ai_PlayerId, the humans' kinds his machine's. This machine's own view of
+   the game (its player, the camera, the message boxes, the quick list) follows in the local trailer */
+static int ls_View = AI_NO_CHAR;
+
+static int ls_ViewOf(void) {
+  AICHAR *c = ai_FirstHomePlayer();
+
+  return c != 0 ? (int)(c - ai_Chars) : ai_PlayerId;
+}
+/* a human's kind as the view's machine has it */
+static unsigned char ls_SharedKind(const AICHAR *c) {
+  if (!AICHAR_IS_HUMAN(c->kind))
+    return c->kind;
+  return c - ai_Chars == ls_View ? AICHAR_PLAYER : AICHAR_NETPLAYER;
+}
 
 /* he_EventTop: view of ai_EventId (tools/data_views.py) */
 extern AIJOB he_Evts
@@ -129,14 +151,21 @@ int ls_GetLanguage(void) { return ls_Language; }
 
 int ls_SaveGame(char *name, char *path, unsigned flags) {
   VFSFILE *f;
+  int ok;
 
   f = vfs_Tfopen(name, "wb", vfs_Root);
   if (f == 0)
     return 0;
+  ok = ls_SaveGameTo(f, path, flags);
+  vfs_fclose(f);
+  return ok;
+}
+
+int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   strcpy(ls_stPathSave.path, path);
   ls_RefsToIds();
+  ls_NumberBodies();
   if (ls_WriteSaveHeader(f, flags) == 0) {
-    vfs_fclose(f);
     ls_IdsToRefs();
     return 0;
   }
@@ -154,7 +183,6 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
   vfs_fwrite(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f);
 #define LS_STEP(fn)                                                            \
   if (fn(f) == 0) {                                                            \
-    vfs_fclose(f);                                                             \
     ls_IdsToRefs();                                                            \
     return 0;                                                                  \
   }
@@ -177,20 +205,20 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
     LS_STEP(ls_WriteEnvironment)
     LS_STEP(ls_WriteSceneRecords)
     LS_STEP(ai_SaveMissions)
-    LS_STEP(ai_SaveBookmarks)
+    LS_STEP(ls_WriteNoBookmarks)
     LS_STEP(ai_SaveSettings)
     LS_STEP(ahm_SaveWalk)
     LS_STEP(hmt_Save)
     LS_STEP(rt_SaveRoutes)
     LS_STEP(ls_WriteGameTicks)
     LS_STEP(ls_WriteGameState)
+    LS_STEP(ls_WriteLocal)
     /* @original the full save ends with its own copy of the closing return: with one shared return VC6
        cross-jumps all the failure blocks into one tail, the original keeps one per step */
-    vfs_fclose(f);
     ls_IdsToRefs();
     return 1;
   }
-  vfs_fclose(f);
+  LS_STEP(ls_WriteLocal)
   ls_IdsToRefs();
   return 1;
 }
@@ -217,6 +245,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
 
   noByte9 = noByteD = noOffice = noJob = 0;
   ref = -1;
+  ls_View = ls_ViewOf();
   shot = (unsigned char *)mem_Alloc(0xe100, "ls:tmp");
   memset(&hdr, 0, sizeof(hdr)); /* the port's: the player name is written as 0x20 bytes, the stack's after its end;
                                     the network save's acknowledgement hashes them (ai_SaveNetworkGame), so a replay's
@@ -243,25 +272,26 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   if (vfs_fwrite(&ai_Time_rec, sizeof(ai_Time_rec), 1, f) <= 0)
     return 0;
-  if (ai_PlayerId != AI_NO_CHAR) {
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x30, 0x10, 1, f) <= 0)
+  /* the port's: the view's character (ls_View), the player's in the local trailer */
+  if (ls_View != AI_NO_CHAR) {
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x30, 0x10, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x40, 0x10, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x40, 0x10, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0xc, 1, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0xc, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x54, 4, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x54, 4, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x164, 1, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x164, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x166, 1, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x166, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0xd, 1, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0xd, 1, 1, f) <= 0)
       return 0;
-    worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
+    worth = gm_ConvertMoney(gm_GetWorth(ls_View), ai_TownSlot);
     if (vfs_fwrite(&worth, sizeof(worth), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 9, 1, 1, f) <= 0)
+    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 9, 1, 1, f) <= 0)
       return 0;
   } else {
     if (vfs_fwrite(noText, sizeof(noText), 1, f) <= 0)
@@ -279,17 +309,9 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   }
   if (vfs_fwrite(&ls_SaveSlot, 1, 1, f) <= 0)
     return 0;
-  if (ai_PlayerBuilding != 0)
-    ref = ai_PlayerBuilding->id;
-  else if (ai_FallbackBuilding != 0)
-    ref = ai_FallbackBuilding->id;
-  else
-    ref = -1;
+  /* the port's: where this machine's view is, the building and the room, goes into the local trailer */
+  ref = -1;
   vfs_fwrite(&ref, sizeof(ref), 1, f);
-  if (sv_PanelShown != 0)
-    ref = sv_PanelShown->objId;
-  else
-    ref = -1;
   vfs_fwrite(&ref, sizeof(ref), 1, f);
   for (i = 0; i < 8; i++)
     vfs_fwrite(&cm_SaveAcks[i][1], sizeof(cm_SaveAcks[i][1]), 1, f);
@@ -378,7 +400,9 @@ int ls_RelinkScene(VFSFILE *f) {
     if (b->type != 0 && b->object != 0)
       b->object->owner = (void *)b->id;
   }
+  d3_SaveShared = 1;
   d3_SaveScene(0, f);
+  d3_SaveShared = 0;
   for (k = 0; k < 0x100; k++) {
     b = &ai_lpBuildings[k];
     if (b->type != 0 && b->object != 0)
@@ -396,7 +420,7 @@ static int ls_UpgradeMarkable(const AIOBJ *o) { return ai_Goods != 0 && ai_Goods
 int ls_WriteObjects(VFSFILE *f) {
   int n = 0;
   int i;
-  AIOBJ *o;
+  AIOBJ *o, kind;
   signed char flags13;
 
   for (i = 0; i < 0x5008; i++) {
@@ -417,12 +441,18 @@ int ls_WriteObjects(VFSFILE *f) {
       if (ls_UpgradeMarkable(o) && init_UpgradeMarked(o->objId))
         flags13 |= AI_OBJ_UPGRADE_MARK;
       LS_W(&flags13, 1)
-      LS_W(&o->cart.bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
+      kind = *o;
+      /* the port's: a cart's job is a pointer into he_Evts, whose slots are each machine's; the reader drops it */
+      if (ai_Goods[o->id].type == 0x1d)
+        kind.cart.job24 = 0;
+      LS_W(&kind.cart.bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
     }
   }
   return 1;
 }
 /* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_lpBuildings), then each field by field (+0 .. +0x5c, then by type: 0x1e its 64 vegetation records at AIBLD.plants, 0x48 .. 0x4a gv_WriteGraveyard, 0x4b .. 0x4d ahm_WriteRecord, the others the 0x30 bytes at +0x65), the work settings at +0x99; at the end the building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0 when a write fails */
+
+static int ls_IsBank(const AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_GELDLEIHE; }
 
 int ls_WriteBuildings(VFSFILE *f) {
   int n = 0, off, i, j;
@@ -446,7 +476,7 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(b->name, 0x20)
       LS_W(&b->masterId, 2)
       LS_W(&b->owner, 2)
-      LS_W(&b->mainRoom, 2)
+      LS_W(&gm_SharedMainRoom[b - ai_lpBuildings], 2) /* the port's: its own in the local trailer */
       LS_W(&b->saved2b, 4)
       LS_W(&b->saved2f, 1)
       LS_W(&b->side, 1)
@@ -479,6 +509,14 @@ int ls_WriteBuildings(VFSFILE *f) {
       } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
         if (ahm_WriteRecord(f, b) == 0)
           return 0;
+      } else if (ls_IsBank(b)) {
+        char data[0x30];
+
+        /* the port's: the offers a bank keeps are for this machine's player (f3gmt.c gm_GetCreditOffers), in
+           the local trailer */
+        memcpy(data, b->kindData, sizeof(data));
+        memset(data + offsetof(AIBLD, credits) - offsetof(AIBLD, kindData), 0, sizeof(b->credits));
+        LS_W(data, 0x30)
       } else {
         LS_W(b->kindData, 0x30)
       }
@@ -499,7 +537,13 @@ int ls_WriteBuildings(VFSFILE *f) {
    0x51db00): each record's fields, buildPaid .. officeSentences only when ls_Version is 0x10014 or later. Returns 1,
    0 when a write fails. */
 
+/* the port's: the odds of the dice and poker games (AIFIN.duelBias, tavernChance, pokerChance) are the player's own
+   machine's, which only sets them (main.c, the day's start, to these); the shared part has these, the local trailer
+   the machine's */
+static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
+
 int ls_WritePlayerRecords(VFSFILE *f) {
+  static const char noCam[0x10];
   int k;
 
   for (k = 0; k < 0x10; k++) {
@@ -520,18 +564,19 @@ int ls_WritePlayerRecords(VFSFILE *f) {
     LS_W(&gm_PlayerRecsArr[k].cartSpent, 4)
     if (ls_Version >= 0x10014) {
       LS_W(&gm_PlayerRecsArr[k].buildPaid, 4)
-      LS_W(&gm_PlayerRecsArr[k].duelBias, 4)
-      LS_W(&gm_PlayerRecsArr[k].tavernChance, 4)
+      LS_W(&ls_DayOdds[0], 4)
+      LS_W(&ls_DayOdds[1], 4)
       LS_W(&gm_PlayerRecsArr[k].missionMoney[4], 4)
       LS_W(&gm_PlayerRecsArr[k].taught, 4)
       LS_W(&gm_PlayerRecsArr[k].saved68, 4)
       LS_W(&gm_PlayerRecsArr[k].officeSentences, 4)
     }
-    LS_W(&gm_PlayerRecsArr[k].pokerChance, 4)
+    LS_W(&ls_DayOdds[2], 4)
     LS_W(gm_PlayerRecsArr[k].jobByGroup, 0x11)
-    LS_W(&gm_PlayerRecsArr[k].camAngle, 4)
-    LS_W(&gm_PlayerRecsArr[k].camPos, 0x10)
-    LS_W(&gm_PlayerRecsArr[k].camRot, 0xc)
+    /* the port's: a player's camera is his machine's, in the local trailer */
+    LS_W(noCam, 4)
+    LS_W(noCam, 0x10)
+    LS_W(noCam, 0xc)
     LS_W(&gm_PlayerRecsArr[k].savedA8, 4)
     LS_W(&gm_PlayerRecsArr[k].saved70, 4)
   }
@@ -542,7 +587,33 @@ int ls_WritePlayerRecords(VFSFILE *f) {
    characters of ai_KindBChars as netIds (-1 for none), then each used record field by field (the building, job and
    scene pointers as their ids, ref54 and picture less their bases 0x59a / 0x639). Returns 1, 0 when a write fails. */
 
+/* the port's: the bodies saved (ls_WriteSceneRecords), in their order there, and their ids in the save: their places
+   in it. The ids, ch_List's slots, are each machine's (ch.c ch_Born) */
+static CHARACTER *ls_BodyList[CH_MAX];
+static int ls_BodyIds[CH_MAX];
+static int ls_Bodies;
+
+static void ls_NumberBodies(void) {
+  CHARACTER *c;
+  int i;
+
+  for (i = 0; i < CH_MAX; i++)
+    ls_BodyIds[i] = -1;
+  ls_Bodies = 0;
+  for (i = 0; i < 768 + 0x5008; i++) {
+    if (i < 768)
+      c = ai_Chars[i].scene;
+    else
+      c = ai_Goods[ai_Objects[i - 768].id].type == 0x1d ? ai_Objects[i - 768].sceneObj : 0;
+    if (c != 0 && ls_BodyIds[c->id] == -1 && ls_Bodies < CH_MAX) {
+      ls_BodyIds[c->id] = ls_Bodies;
+      ls_BodyList[ls_Bodies++] = c;
+    }
+  }
+}
+
 int ls_WriteCharacters(VFSFILE *f) {
+  unsigned char kind;
   int none;
   int model;
   int cnt;
@@ -550,7 +621,7 @@ int ls_WriteCharacters(VFSFILE *f) {
   AICHAR *c;
 
   none = -1;
-  LS_W(&ai_PlayerId, 2)
+  LS_W(&ls_View, 2) /* the port's: the view's (ls_View), as the humans' kinds below */
   cnt = 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff)
@@ -582,7 +653,8 @@ int ls_WriteCharacters(VFSFILE *f) {
     if (c->id != 0xffff) {
       LS_W(&c->id, 2)
       LS_W(&c->partyId, 4)
-      LS_W(&c->kind, 1)
+      kind = ls_SharedKind(c);
+      LS_W(&kind, 1)
       LS_W(&c->netId, 4)
       LS_W(&c->health, 1)
       LS_W(&c->sex, 1)
@@ -659,7 +731,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->v1f0, 4)
       LS_W(&c->b1c5, 1)
       if (c->scene != 0)
-        model = c->scene->id;
+        model = ls_BodyIds[c->scene->id];
       else
         model = -1;
       LS_W(&model, 4)
@@ -697,16 +769,36 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   char blank[0x40];
   /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue) */
   unsigned short flags = ch_SharedFlags(c);
+  int id = ls_BodyIds[c->id];
+  /* the port's: a body of a building is shown only where its building is (chwalk.c ch_ActFade): written hidden, as
+     on the machines that do not show it */
+  int away = !ch_InTown(c) && c->group != -1;
+  unsigned char type = away ? 1 : c->obj->type;
 
-  LS_W(&c->id, 4)
+  if (away) {
+    CHARACTER hid;
+
+    hid.flags.all = flags;
+    hid.flags.hidden = 1;
+    flags = hid.flags.all;
+  }
+
+  LS_W(&id, 4)
   LS_W(c->name, 0x20)
   LS_W(&c->group, 4)
   LS_W(&c->scriptGroup, 4)
   LS_W(&flags, 2)
   LS_W(c->fullname, 0x30)
   LS_W(c->body, 0x40)
-  if (c->scene != 0 && c->scene->dirty == 0) {
-    LS_W(&c->obj->pos, 0x10)
+  /* the port's: a body in a building's or a room's scene as in one not loaded: which of them are loaded is each
+     machine's (f3init.c init_ObjectUniverse) */
+  if (ch_InTown(c) && c->scene->dirty == 0) {
+    D3VECTOR4 pos;
+
+    /* the port's: the fourth float, D3OBJECT.flickerEnd, is not the character's and not alike on every machine */
+    pos.v = c->obj->pos;
+    pos.w = 0.0f;
+    LS_W(&pos, 0x10)
     LS_W(&c->obj->rotation, 0xc)
   } else {
     zero[0] = 0.0f;
@@ -719,7 +811,7 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     LS_W(zero, 0x10)
     LS_W(&zero[3], 0xc)
   }
-  LS_W(&c->obj->type, 1)
+  LS_W(&type, 1)
   LS_W(&owner, 4)
   if (c->rightHand != 0) {
     LS_W(c->rightHand->name, 0x40)
@@ -747,6 +839,8 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
    the saved fields, and at the end the indices turned back into pointers. Returns 1, 0 when a write fails */
 int ls_WriteSceneRecords(VFSFILE *f) {
   /* clang-format off */
+    static CHACTION *ls_Actions[CH_QUEUE];
+    static int ls_ActionOrder[CH_QUEUE];
     int cnt = 0, i;
     int n;
     CHACTION *a;
@@ -781,49 +875,45 @@ int ls_WriteSceneRecords(VFSFILE *f) {
                 return 0;
         }
     }
-    for (i = 0; i < CH_QUEUE; i++) {
-        a = &ch_Queue[i];
-        if (a->type != 0) {
-            a->chIdx = a->ch->id;
-            a->prevIdx = ls_ActionIndex(a->prev);
-            a->nextIdx = ls_ActionIndex(a->next);
-        } else {
-            memset(a, 0, sizeof(CHACTION));
-        }
-    }
+    /* the port's: the actions in the order of their bodies here and of each body's queue, their links and bodies as
+       indices of that order, and the free records after them: the slots are each machine's (ch.c ch_Born) */
+    n = 0;
+    for (i = 0; i < CH_QUEUE; i++)
+        ls_ActionOrder[i] = -1;
+    for (i = 0; i < ls_Bodies; i++)
+        for (a = ls_BodyList[i]->actions; a != 0 && n < CH_QUEUE; a = a->next)
+            if (a >= ch_Queue && a < &ch_Queue[CH_QUEUE] && ls_ActionOrder[a - ch_Queue] == -1) {
+                ls_Actions[n] = a;
+                ls_ActionOrder[a - ch_Queue] = n++;
+            }
     for (i = 0; i < CH_QUEUE; i++) {
         flag = 0;
         memset(&rec, 0, sizeof(rec));
-        a = &ch_Queue[i];
-        n = a->chIdx;
-        if (n >= 0 && n < CH_MAX) {
-            c = ch_List[n];
-            if (mem_IsValid(c) == 0)
-                __debugbreak();
-            if (c != 0 && c->obj->owner != 0) {
-                flag = a->type;
-                rec = *a;
-                LS_W(&flag, 1)
-            } else {
-                LS_W(&flag, 1)
-            }
-            LS_W(&rec.count, 4)
-            LS_W(&rec.ch, 4)
-            LS_W(&rec.args[0], 0x20)
-            LS_W(&rec.args[8], 0x20)
-            LS_W(rec.u.name, 0xa0)
-            LS_W(&rec.stop, 1)
-            LS_W(&rec.prevIdx, 4)
-            LS_W(&rec.nextIdx, 4)
+        if (i < n && ls_Actions[i]->ch->obj->owner != 0) {
+            a = ls_Actions[i];
+            flag = a->type;
+            rec = *a;
+            rec.chIdx = ls_BodyIds[a->ch->id];
+            rec.prevIdx = a->prev != 0 ? ls_ActionOrder[a->prev - ch_Queue] : -1;
+            rec.nextIdx = a->next != 0 ? ls_ActionOrder[a->next - ch_Queue] : -1;
+            /* what the action's start sets again (the reader clears count): a walk's path and target, this
+               machine's allocations, and its retry's time and a fade's start, this machine's clock (ch_Time) */
+            if (rec.type == '-') {
+                rec.u.walk.path = 0;
+                rec.u.walk.target = 0;
+                rec.u.walk.retryAt = -1;
+            } else if (rec.type == 0x38)
+                rec.fstart = 0.0f;
         }
-    }
-    for (i = 0; i < CH_QUEUE; i++) {
-        a = &ch_Queue[i];
-        if (a->type != 0) {
-            a->ch = ch_List[a->chIdx];
-            a->prev = ls_ActionAt(a->prevIdx);
-            a->next = ls_ActionAt(a->nextIdx);
-        }
+        LS_W(&flag, 1)
+        LS_W(&rec.count, 4)
+        LS_W(&rec.chIdx, 4)
+        LS_W(&rec.args[0], 0x20)
+        LS_W(&rec.args[8], 0x20)
+        LS_W(rec.u.name, 0xa0)
+        LS_W(&rec.stop, 1)
+        LS_W(&rec.prevIdx, 4)
+        LS_W(&rec.nextIdx, 4)
     }
     return 1;
   /* clang-format on */
@@ -987,48 +1077,67 @@ int ls_WriteAvatars(void *f) { return gv_WriteAvatars(f); }
    bytes from +0xac); then the used carried-goods records (gm_CarryRecords, ref != 0: the id of the event ref points to,
    ttl, hasValue, owner, value, spec, data) and the used AP events (he_ApEvents with income, cost or a name). The
    reader is 0x51fb90. Returns 1, 0 when a write fails */
-int ls_WriteEventTables(VFSFILE *f) {
-  int i;
-  int n;
+static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
   int k;
   int zero;
-  AIJOB *job;
 
-  n = 0;
-  for (i = 0; i < 0x400; i++) {
-    if (he_Evts[i].kind != 0)
-      n++;
+  LS_W(&job->kind, 1)
+  LS_W(&job->id, 4)
+  LS_W(&job->chr, 2)
+  LS_W(&job->netId, 4)
+  LS_W(&job->from, 4)
+  LS_W(job->words14, 0x30)
+  LS_W(&job->start, 0xe)
+  LS_W(&job->end, 0xe)
+  LS_W(&job->clock60, 0xe)
+  LS_W(&job->stage, 4)
+  LS_W(&job->opts, 1)
+  for (k = 0; k < 8; k++) {
+    LS_W(&job->ids[k], 4)
   }
+  if (job->text != 0 && job->textSize != 0) {
+    LS_W(&job->textSize, 4)
+    LS_W(job->text, job->textSize)
+  } else {
+    zero = 0;
+    LS_W(&zero, 4)
+  }
+  LS_W(job->tail, 0xa0)
+  return 1;
+}
+/* the port's: a message box (he.c he_Notice) is made only where its player plays, so it is this machine's: in the
+   local trailer, and the shared records take other slots on each machine */
+static int ls_IsLocalEvent(const AIJOB *job) { return job->kind == HE_MESSAGEBOX; }
+
+static int ls_EventIdCmp(const void *a, const void *b) {
+  unsigned int i = (*(AIJOB *const *)a)->id, j = (*(AIJOB *const *)b)->id;
+
+  return i < j ? -1 : i > j;
+}
+/* the used records of he_Evts that are shared (local 0) or this machine's (local 1), by their ids: their count */
+static int ls_EventsById(AIJOB **out, int local) {
+  int i, n = 0;
+
+  for (i = 0; i < 0x400; i++)
+    if (he_Evts[i].kind != 0 && ls_IsLocalEvent(&he_Evts[i]) == local)
+      out[n++] = &he_Evts[i];
+  qsort(out, n, sizeof(out[0]), ls_EventIdCmp);
+  return n;
+}
+
+int ls_WriteEventTables(VFSFILE *f) {
+  static AIJOB *jobs[0x400];
+  int i;
+  int n;
+
+  /* the port's: the shared records in the order of their ids, not of their slots */
+  n = ls_EventsById(jobs, 0);
   LS_W(&n, 4)
   i = 0xa0; /* the size of each record's tail from +0xac */
   LS_W(&i, 4)
-  for (i = 0; i < 0x400; i++) {
-    if (he_Evts[i].kind == 0)
-      continue;
-    job = &he_Evts[i];
-    LS_W(&job->kind, 1)
-    LS_W(&job->id, 4)
-    LS_W(&job->chr, 2)
-    LS_W(&job->netId, 4)
-    LS_W(&job->from, 4)
-    LS_W(job->words14, 0x30)
-    LS_W(&job->start, 0xe)
-    LS_W(&job->end, 0xe)
-    LS_W(&job->clock60, 0xe)
-    LS_W(&job->stage, 4)
-    LS_W(&job->opts, 1)
-    for (k = 0; k < 8; k++) {
-      LS_W(&job->ids[k], 4)
-    }
-    if (job->text != 0 && job->textSize != 0) {
-      LS_W(&job->textSize, 4)
-      LS_W(job->text, job->textSize)
-    } else {
-      zero = 0;
-      LS_W(&zero, 4)
-    }
-    LS_W(job->tail, 0xa0)
-  }
+  for (i = 0; i < n; i++)
+    if (ls_WriteEvent(f, jobs[i]) == 0)
+      return 0;
 
   n = 0;
   for (i = 0; i < 0x100; i++) {
@@ -1134,11 +1243,49 @@ int ls_WriteHistory(VFSFILE *f) {
    cm_GroupEndSeqNo and the three ids cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. Returns 1, 0 when a write
    fails. The reader is 0x520310. */
 
+/* the port's: a network game's queues as a new connection has them (cm.c ai_ResetMessages): a machine's sends and
+   receives are its own, and a loaded network game starts a new session */
+static int ls_WriteResetQueues(VFSFILE *f) {
+  G17MSG m;
+  G17STAT st;
+  int i, none = -1, zero = 0;
+
+  memset(&m, 0, sizeof(m));
+  for (i = 0; i < CM_RX_RECORDS; i++) {
+    m.type = CMMSG_NONE;
+    m.prevIdx = i - 1;
+    m.nextIdx = i < CM_RX_RECORDS - 1 ? i + 1 : -1;
+    LS_W(&m, sizeof(G17MSG))
+  }
+  LS_W(&none, 4)
+  LS_W(&zero, 4)
+  memset(&m, 0, sizeof(m));
+  m.prevIdx = -1;
+  m.nextIdx = -1;
+  for (i = 0; i < CM_SEND_SLOTS; i++)
+    LS_W(&m, sizeof(G17MSG))
+  LS_W(&none, 4)
+  LS_W(&zero, 4)
+  memset(&st, 0, sizeof(st));
+  st.idx = -1;
+  st.state = CM_SLOT_DONE;
+  for (i = 0; i < CM_SEND_SLOTS; i++)
+    LS_W(&st, sizeof(G17STAT))
+  LS_W(&zero, 4)
+  LS_W(&zero, 4)
+  LS_W(&cm_LastCharId, 4)
+  LS_W(&cm_LastBuildingId, 4)
+  LS_W(&cm_LastObjectId, 4)
+  return 1;
+}
+
 int ls_WriteMessageQueues(VFSFILE *f) {
   int idx;
   G17MSG m;
   int i;
 
+  if (ai_GameFlags & GAME_NETWORK)
+    return ls_WriteResetQueues(f);
   for (i = 0; i < 0x2000; i++) {
     m = cm_RxPoolArr[i];
     idx = LS_MSG_INDEX(cm_RxPoolArr[i].prev, cm_RxPoolArr);
@@ -1310,6 +1457,149 @@ static int ls_WriteGameState(VFSFILE *f) {
   LS_W(&s, sizeof(s))
   return 1;
 }
+/* the port's local trailer (docs/saves.md): this machine's view of the game, behind the shared part. Its length and
+   its tag end the file, so that a reader finds it from there (ls_FindLocal) and a comparison of the machines' saves
+   leaves it out */
+static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
+
+typedef struct LSLOCALREC { /* a player record's camera (AIFIN.camAngle .. camRot) and odds (ls_DayOdds) */
+  float angle;
+  D3VECTOR4 pos;
+  D3VECTOR rot;
+  float duelBias, tavernChance, pokerChance;
+} LSLOCALREC;
+
+typedef struct LSLOCAL {
+  int playerId;                          /* ai_PlayerId */
+  char charText1[0x10], charText2[0x10]; /* the header's fields of this machine's player (LSHDR) */
+  unsigned char char164, char166, char0d, char0c, char09, pad[3];
+  int char54, worth;
+  int startBuilding, startObject; /* the header's view: the building and the room shown */
+  LSLOCALREC recs[0x10];
+  D3VECTOR camPos; /* the shown camera (d3if_MegaCam) */
+  D3VECTOR camRot;
+  AIBOOKMARK books[11]; /* the quick list's function keys (svtip.c) */
+  int blds;             /* the LSLOCALBLD records that follow */
+  int boxes;            /* the message boxes after them, as the event table's records (ls_WriteEvent) */
+} LSLOCAL;
+
+typedef struct LSLOCALBLD { /* a building's own view: its panel's room (AIBLD.mainRoom) and, a bank's, the offers
+                               kept for this machine's player (AIBLD.credits) */
+  int id;
+  unsigned short mainRoom;
+  unsigned short pad;
+  ORDCREDIT credits[3];
+} LSLOCALBLD;
+
+/* the trailer of the save being loaded (ls_LoadGame), its boxes' records behind it */
+static LSLOCAL ls_Local;
+static const LSLOCALBLD *ls_LocalBlds;
+static const unsigned char *ls_LocalBoxes;
+static unsigned int ls_LocalBoxesSize;
+static int ls_HasLocal;
+
+/* the quick list in the save's place: none, its keys in the local trailer */
+static int ls_WriteNoBookmarks(VFSFILE *f) {
+  int n = 0;
+
+  LS_W(&n, 4)
+  return 1;
+}
+
+static int ls_WriteLocal(VFSFILE *f) {
+  static AIJOB *boxes[0x400];
+  LSLOCAL l;
+  AICHAR *c;
+  long start = vfs_ftell(f);
+  unsigned int len;
+  int k, n;
+
+  memset(&l, 0, sizeof(l));
+  l.playerId = ai_PlayerId;
+  if (ai_PlayerId != AI_NO_CHAR) {
+    c = &ai_Chars[ai_PlayerId];
+    memcpy(l.charText1, (char *)c + 0x30, 0x10);
+    memcpy(l.charText2, (char *)c + 0x40, 0x10);
+    l.char164 = *((unsigned char *)c + 0x164);
+    l.char166 = *((unsigned char *)c + 0x166);
+    l.char0d = *((unsigned char *)c + 0xd);
+    l.char0c = *((unsigned char *)c + 0xc);
+    l.char09 = *((unsigned char *)c + 9);
+    memcpy(&l.char54, (char *)c + 0x54, 4);
+    l.worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
+  }
+  if (ai_PlayerBuilding != 0)
+    l.startBuilding = ai_PlayerBuilding->id;
+  else
+    l.startBuilding = ai_FallbackBuilding != 0 ? ai_FallbackBuilding->id : -1;
+  l.startObject = sv_PanelShown != 0 ? sv_PanelShown->objId : -1;
+  for (k = 0; k < 0x10; k++) {
+    l.recs[k].angle = gm_PlayerRecsArr[k].camAngle;
+    l.recs[k].pos = gm_PlayerRecsArr[k].camPos;
+    l.recs[k].rot = gm_PlayerRecsArr[k].camRot;
+    l.recs[k].duelBias = gm_PlayerRecsArr[k].duelBias;
+    l.recs[k].tavernChance = gm_PlayerRecsArr[k].tavernChance;
+    l.recs[k].pokerChance = gm_PlayerRecsArr[k].pokerChance;
+  }
+  if (d3if_MegaCam != 0) {
+    l.camPos = d3if_MegaCam->pos;
+    l.camRot = d3if_MegaCam->rotation;
+  }
+  memcpy(l.books, ai_Bookmarks, sizeof(l.books));
+  for (k = 0; k < 0x100; k++)
+    if (ai_lpBuildings[k].type != 0)
+      l.blds++;
+  n = ls_EventsById(boxes, 1);
+  l.boxes = n;
+  LS_W(&l, sizeof(l))
+  for (k = 0; k < 0x100; k++)
+    if (ai_lpBuildings[k].type != 0) {
+      LSLOCALBLD bld;
+
+      memset(&bld, 0, sizeof(bld));
+      bld.id = ai_lpBuildings[k].id;
+      bld.mainRoom = ai_lpBuildings[k].mainRoom;
+      if (ls_IsBank(&ai_lpBuildings[k]))
+        memcpy(bld.credits, ai_lpBuildings[k].credits, sizeof(bld.credits));
+      LS_W(&bld, sizeof(bld))
+    }
+  for (k = 0; k < n; k++)
+    if (ls_WriteEvent(f, boxes[k]) == 0)
+      return 0;
+  len = (unsigned int)(vfs_ftell(f) - start);
+  LS_W(&len, sizeof(len))
+  LS_W(ls_LocalTag, sizeof(ls_LocalTag))
+  return 1;
+}
+unsigned int ls_SharedSize(const unsigned char *data, unsigned int size) {
+  unsigned int len;
+
+  if (size < sizeof(ls_LocalTag) + sizeof(len) ||
+      memcmp(data + size - sizeof(ls_LocalTag), ls_LocalTag, sizeof(ls_LocalTag)) != 0)
+    return size;
+  memcpy(&len, data + size - sizeof(ls_LocalTag) - sizeof(len), sizeof(len));
+  if (len > size - sizeof(ls_LocalTag) - sizeof(len))
+    return size;
+  return size - sizeof(ls_LocalTag) - sizeof(len) - len;
+}
+/* the local trailer of the save's bytes data (ls_LocalTag and the length at their end) into ls_Local; 0 without */
+static int ls_FindLocal(const unsigned char *data, unsigned int size) {
+  unsigned int shared = data != 0 ? ls_SharedSize(data, size) : size;
+  unsigned int len = size - shared - sizeof(ls_LocalTag) - sizeof(unsigned int);
+
+  ls_HasLocal = 0;
+  if (shared == size || len < sizeof(LSLOCAL))
+    return 0;
+  memcpy(&ls_Local, data + shared, sizeof(LSLOCAL));
+  if (ls_Local.blds < 0 || ls_Local.blds > 0x100 ||
+      len < sizeof(LSLOCAL) + ls_Local.blds * sizeof(LSLOCALBLD))
+    return 0;
+  ls_LocalBlds = (const LSLOCALBLD *)(data + shared + sizeof(LSLOCAL));
+  ls_LocalBoxes = (const unsigned char *)(ls_LocalBlds + ls_Local.blds);
+  ls_LocalBoxesSize = len - sizeof(LSLOCAL) - ls_Local.blds * sizeof(LSLOCALBLD);
+  ls_HasLocal = 1;
+  return 1;
+}
 /* the generators from the save's end. A save without them (the original's, the port's before) starts the
    simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
    as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
@@ -1362,13 +1652,15 @@ static void ls_ReadGameState(VFSFILE *h) {
    end the town scene is prepared and the save path kept in ls_stPathSave. Returns 1 */
 static int ls_LoadGameFrom(VFSFILE *h);
 
+static int ls_LoadGameFile(VFSFILE *f);
+
 int ls_LoadGame(char *name, int kind) {
   VFSFILE *h;
 
   h = vfs_Tfopen(name, "rb", vfs_Root);
   if (h == 0)
     return 0;
-  return ls_LoadGameFrom(h);
+  return ls_LoadGameFile(h);
 }
 
 int ls_LoadGameMemory(unsigned char *data, unsigned int size) {
@@ -1376,7 +1668,87 @@ int ls_LoadGameMemory(unsigned char *data, unsigned int size) {
 
   if (h == 0)
     return 0;
-  return ls_LoadGameFrom(h);
+  return ls_LoadGameFile(h);
+}
+/* the port's: the save's bytes are read whole first, for the local trailer at their end (ls_FindLocal) */
+static int ls_LoadGameFile(VFSFILE *f) {
+  unsigned char *data = 0, *grown;
+  unsigned int size = 0, cap = 0, got;
+  VFSFILE *h;
+  int ok = 0;
+
+  for (;;) {
+    if (cap - size < 0x10000) {
+      cap = cap != 0 ? cap * 2 : 0x400000;
+      grown = (unsigned char *)realloc(data, cap);
+      if (grown == 0)
+        break;
+      data = grown;
+    }
+    got = vfs_fread(data + size, 1, (int)(cap - size), f);
+    if (got == 0 || got > cap - size)
+      break;
+    size += got;
+  }
+  vfs_fclose(f);
+  ls_FindLocal(data, size);
+  h = data != 0 && size != 0 ? vfs_MemOpen(data, size, "rn") : 0;
+  if (h != 0)
+    ok = ls_LoadGameFrom(h);
+  ls_HasLocal = 0;
+  free(data);
+  return ok;
+}
+/* the trailer's player, his view and his machine's kinds of the humans, over the shared part's (ls_View) */
+static void ls_ApplyLocalHeader(void) {
+  LSHDR *hd = &ls_LoadedHeader;
+
+  memcpy(hd->charText1, ls_Local.charText1, sizeof(hd->charText1));
+  memcpy(hd->charText2, ls_Local.charText2, sizeof(hd->charText2));
+  hd->char164 = ls_Local.char164;
+  hd->char166 = ls_Local.char166;
+  hd->char0d = ls_Local.char0d;
+  hd->char0c = ls_Local.char0c;
+  hd->char09 = ls_Local.char09;
+  hd->char54 = ls_Local.char54;
+  hd->worth = ls_Local.worth;
+  hd->startBuilding = ls_Local.startBuilding;
+  hd->startObject = ls_Local.startObject;
+}
+
+static void ls_ApplyLocalBuildings(void) {
+  AIBLD *b;
+  int k;
+
+  for (k = 0; k < ls_Local.blds; k++) {
+    LSLOCALBLD bld;
+
+    memcpy(&bld, &ls_LocalBlds[k], sizeof(bld));
+    b = gm_FindBuildingById(bld.id);
+    if (b == 0)
+      continue;
+    b->mainRoom = bld.mainRoom;
+    if (ls_IsBank(b))
+      memcpy(b->credits, bld.credits, sizeof(b->credits));
+  }
+}
+
+static void ls_ApplyLocalPlayer(void) {
+  AICHAR *c;
+  int k;
+
+  for (k = 0; k < 0x10; k++) {
+    gm_PlayerRecsArr[k].camAngle = ls_Local.recs[k].angle;
+    gm_PlayerRecsArr[k].camPos = ls_Local.recs[k].pos;
+    gm_PlayerRecsArr[k].camRot = ls_Local.recs[k].rot;
+    gm_PlayerRecsArr[k].duelBias = ls_Local.recs[k].duelBias;
+    gm_PlayerRecsArr[k].tavernChance = ls_Local.recs[k].tavernChance;
+    gm_PlayerRecsArr[k].pokerChance = ls_Local.recs[k].pokerChance;
+  }
+  ai_PlayerId = (unsigned short)ls_Local.playerId;
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
+    if (c->id != 0xffff && AICHAR_IS_HUMAN(c->kind))
+      c->kind = c - ai_Chars == ai_PlayerId ? AICHAR_PLAYER : AICHAR_NETPLAYER;
 }
 
 static int ls_LoadGameFrom(VFSFILE *h) {
@@ -1393,6 +1765,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
       !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
     goto close;
+  if (ls_HasLocal)
+    ls_ApplyLocalHeader();
   if (ls_Version >= 0x10022)
     LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
@@ -1408,14 +1782,22 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_CLOSEFAIL
   if (ls_ReadBuildings(h) == 0)
     LS_CLOSEFAIL
+  if (ls_HasLocal)
+    ls_ApplyLocalBuildings();
   if (ls_ReadPlayerRecords(h) == 0)
     LS_CLOSEFAIL
   if (ls_ReadCharacters(h) == 0)
     LS_CLOSEFAIL
+  if (ls_HasLocal)
+    ls_ApplyLocalPlayer();
   if (ls_ReadPlayerSlots(h) == 0 ||
       (ls_Version >= 0x10045 && amt_LoadAemter(h, ls_Version) == 0) ||
       ls_LoadScene(h) == 0)
     goto close;
+  if (ls_HasLocal && d3if_MegaCam != 0) {
+    d3_SetObjectPos(d3if_MegaCam, &ls_Local.camPos);
+    d3_SetObjectRot(d3if_MegaCam, &ls_Local.camRot);
+  }
   if ((ls_LoadedHeader.flags & 2) != 0) { /* a map-only save ends here */
     vfs_fclose(h);
     ai_JudgeCatholic = 0;
@@ -1458,6 +1840,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_LOADFAIL
   if (ls_Version >= 0x10029 && ai_LoadBookmarks(h) == 0)
     LS_LOADFAIL
+  if (ls_HasLocal)
+    memcpy(ai_Bookmarks, ls_Local.books, sizeof(ls_Local.books));
   if (ls_Version >= 0x10047 && ai_LoadSettings(h) == 0)
     LS_LOADFAIL
   if (ls_Version >= 0x10049 && ahm_LoadWalk(h) == 0)
@@ -1649,6 +2033,7 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->masterId, 2)
     LS_R(&b->owner, 2)
     LS_R(&b->mainRoom, 2)
+    gm_SharedMainRoom[k] = b->mainRoom;
     LS_R(&b->saved2b, 4)
     LS_R(&b->saved2f, 1)
     LS_R(&b->side, 1)
@@ -2312,10 +2697,80 @@ int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
    used gm_CarryRecords records and the used he_ApEvents (counter, key, income, cost and name). Returns 1, 0 when a
    read fails */
 
-int ls_ReadEventTables(VFSFILE *f) {
-  int n, size2, i, idx;
-  AIJOB *rec;
+/* one record of the event table into he_Evts[idx]: listed in he_QuickList when flagged 8, counted */
+static int ls_ReadEvent(VFSFILE *f, int idx, int size2) {
+  AIJOB *rec = &he_Evts[idx];
   char *tb;
+
+  LS_R(&rec->kind, 1)
+  LS_R(&rec->id, 4)
+  LS_R(&rec->chr, 2)
+  LS_R(&rec->netId, 4)
+  LS_R(&rec->from, 4)
+  LS_R(rec->words14, 0x30)
+  LS_R(&rec->start, 0xe)
+  LS_R(&rec->end, 0xe)
+  LS_R(&rec->clock60, 0xe)
+  LS_R(&rec->stage, 4)
+  LS_R(&rec->opts, 1)
+  if (ls_Version >= 0x1002f) {
+    int i;
+
+    for (i = 0; i < 8; i++)
+      LS_R(&rec->ids[i], 4)
+  }
+  rec->text = 0;
+  rec->textSize = 0;
+  LS_R(&rec->textSize, 4)
+  if (rec->textSize != 0) {
+    tb = (char *)mem_Alloc(0x400, "messagebox");
+    rec->text = tb;
+    if (ls_Read(tb, rec->textSize, 1, f) == 0)
+      return 0;
+  }
+  if (rec->kind == HE_OBJEKT_BAUEN) {
+    LS_R(&rec->cart, size2)
+    rec->researchAlwin = (char *)mem_Alloc(0x58, "f3_alwin_t:d");
+  } else if (rec->kind == HE_GEBAEUDE_BAUEN) {
+    LS_R(&rec->cart, size2)
+    rec->buildWbc = -1;
+    if (rec->stage == 6)
+      rec->constructPlacing = 0;
+    /* the port's: the scripts are not saved, and the shared ones' ids count anew in each game (evt.c
+       evt_Share), so the saved id could name another script, which the construction's end then stopped; none
+       playing, the next stage starts the builders' script again, which the original's stale id kept away */
+    rec->constructScript = -1;
+  } else if (rec->kind == HE_BARDE) {
+    LS_R(&rec->cart, size2)
+    rec->bardScript = -1; /* the port's: as the construction's */
+  } else {
+    LS_R(&rec->cart, size2)
+  }
+  if ((rec->opts & 8) != 0) {
+    he_QuickList[he_QuickTop] = rec;
+    he_QuickTop++;
+  }
+  he_EventCnt++;
+  return 1;
+}
+/* the message boxes of the local trailer (ls_WriteLocal) behind the records read */
+static int ls_ReadLocalBoxes(void) {
+  VFSFILE *f;
+  int i, ok = 1;
+
+  if (!ls_HasLocal || ls_Local.boxes <= 0)
+    return 1;
+  f = vfs_MemOpen((unsigned char *)ls_LocalBoxes, ls_LocalBoxesSize, "rn");
+  if (f == 0)
+    return 0;
+  for (i = 0; i < ls_Local.boxes && ok && he_EventCnt < HE_EVENTS; i++)
+    ok = ls_ReadEvent(f, he_EventCnt, 0xa0);
+  vfs_fclose(f);
+  return ok;
+}
+
+int ls_ReadEventTables(VFSFILE *f) {
+  int n, size2, i;
 
   he_FreeEvents();
   LS_R(&n, 4)
@@ -2323,59 +2778,11 @@ int ls_ReadEventTables(VFSFILE *f) {
   he_EventTop = 0;
   he_QuickTop = 0;
   he_EventCnt = 0;
-  if (n > 0) {
-    do {
-      idx = he_EventCnt;
-      rec = &he_Evts[idx];
-      LS_R(&rec->kind, 1)
-      LS_R(&rec->id, 4)
-      LS_R(&rec->chr, 2)
-      LS_R(&rec->netId, 4)
-      LS_R(&rec->from, 4)
-      LS_R(rec->words14, 0x30)
-      LS_R(&rec->start, 0xe)
-      LS_R(&rec->end, 0xe)
-      LS_R(&rec->clock60, 0xe)
-      LS_R(&rec->stage, 4)
-      LS_R(&rec->opts, 1)
-      if (ls_Version >= 0x1002f) {
-        for (i = 0; i < 8; i++)
-          LS_R(&rec->ids[i], 4)
-      }
-      rec->text = 0;
-      rec->textSize = 0;
-      LS_R(&rec->textSize, 4)
-      if (rec->textSize != 0) {
-        tb = (char *)mem_Alloc(0x400, "messagebox");
-        rec->text = tb;
-        if (ls_Read(tb, rec->textSize, 1, f) == 0)
-          return 0;
-      }
-      if (rec->kind == HE_OBJEKT_BAUEN) {
-        LS_R(&rec->cart, size2)
-        rec->researchAlwin = (char *)mem_Alloc(0x58, "f3_alwin_t:d");
-      } else if (rec->kind == HE_GEBAEUDE_BAUEN) {
-        LS_R(&rec->cart, size2)
-        rec->buildWbc = -1;
-        if (rec->stage == 6)
-          rec->constructPlacing = 0;
-        /* the port's: the scripts are not saved, and the shared ones' ids count anew in each game (evt.c
-           evt_Share), so the saved id could name another script, which the construction's end then stopped; none
-           playing, the next stage starts the builders' script again, which the original's stale id kept away */
-        rec->constructScript = -1;
-      } else if (rec->kind == HE_BARDE) {
-        LS_R(&rec->cart, size2)
-        rec->bardScript = -1; /* the port's: as the construction's */
-      } else {
-        LS_R(&rec->cart, size2)
-      }
-      if ((rec->opts & 8) != 0) {
-        he_QuickList[he_QuickTop] = rec;
-        he_QuickTop++;
-      }
-      he_EventCnt++;
-    } while (he_EventCnt < n);
-  }
+  while (he_EventCnt < n)
+    if (ls_ReadEvent(f, he_EventCnt, size2) == 0)
+      return 0;
+  if (ls_ReadLocalBoxes() == 0)
+    return 0;
   he_EventTop = he_EventCnt;
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {

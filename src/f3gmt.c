@@ -1898,6 +1898,13 @@ void gm_SetCapacities(AIBLD *b) {
 }
 
 /* 0x501580, creates a building of the kind k for the owner own (a character slot, 0xffff none) in the next free instance (gm_FindFreeBuilding): a new id (ai_NextObjectId), the owner and master words, the start values (budget 0x7d00, wage rate 100, level 100, price factor 1.0, no smoke effect), a player's production setting (ai_ProdSetting), a name picked at random from the up to 12 names of its kind that no building has yet (the kind's own name when none is free; "Building name too long: %s" is the unused error text), the objects of its prototype (the rooms of the kinds 2 / 6 by gm_AllocRaum, the others while no room came before), its main room and the per-kind extras: the creation time and the owner's netId for the kinds 4 .. 7, -1 for 0xb .. 0xd, 10 / 3 / 5 for 0xe .. 0x10, the object 0x1b5 for 0x14 .. 0x16, the "f3_gm:PlantMap" of 0x1e, the price factor 0.8 of 0x1e .. 0x20, the graveyard of 0x48 .. 0x4a, the "AHM_INFO" block of 0x4b .. 0x4d; then the capacities and the kind's stock (gm_SetCapacities, gm_StockBuildingObjects). Returns the building, 0 when there are no tables or no free instance */
+unsigned short gm_SharedMainRoom[AI_MAX_BUILDINGS];
+
+static void gm_SetMainRoom(AIBLD *b, unsigned short id) {
+  b->mainRoom = id;
+  gm_SharedMainRoom[b - ai_lpBuildings] = id;
+}
+
 AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   AIBLD *b;
   AIBTYPE *base;
@@ -1937,7 +1944,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   ai_NextObjectId++;
   b->masterId = own;
   b->owner = own;
-  b->mainRoom = 0;
+  gm_SetMainRoom(b, 0);
   b->saved2b = 0;
   b->saved2f = 0;
   b->objList = 0;
@@ -2007,14 +2014,14 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   s = gm_Query(b->objList, 1, 4, 2);
   while (s != 0) {
     if (s->id != ob_AUSSEN_RAUM) {
-      b->mainRoom = s->id;
+      gm_SetMainRoom(b, s->id);
       break;
     }
     s = gm_QueryNext();
   }
   s = gm_GetGebaeudeHauptraum(b);
   if (s != 0)
-    b->mainRoom = s->id;
+    gm_SetMainRoom(b, s->id);
   if (gm_IsHomeType(b) != 0)
     b->travel30 = 0x1388;
   switch (k) {
@@ -2090,7 +2097,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     info->id = -1;
   }
   if (b->type == gb_RATHAUS)
-    b->mainRoom = ob_RATHAUS_HALLE;
+    gm_SetMainRoom(b, ob_RATHAUS_HALLE);
   gm_SetCapacities(b);
   gm_BuildingClass(b->type);
   gm_StockBuildingObjects(b);

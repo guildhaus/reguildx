@@ -12,6 +12,10 @@ struct CHACTION;
 int ls_LanguageOf(char *s);                                /* 0x519010 */
 int ls_GetLanguage(void);                                  /* 0x5190a0 */
 int ls_SaveGame(char *name, char *path, unsigned flags);   /* 0x5190b0 */
+/* the port's: ls_SaveGame into the open file f, which the caller closes; 0 on a failed write */
+int ls_SaveGameTo(struct VFSFILE *f, char *path, unsigned flags);
+/* the port's: the length of a save's shared part, its bytes before the local trailer (docs/saves.md) */
+unsigned int ls_SharedSize(const unsigned char *data, unsigned int size);
 int ls_WriteSaveHeader(struct VFSFILE *f, unsigned flags); /* 0x5194c0 */
 void ls_RefsToIds(void);                                   /* 0x519a00 */
 void ls_IdsToRefs(void);                                   /* 0x519aa0 */
