@@ -966,6 +966,7 @@ extern D3VECTOR d3t_PlaceTarget;     /* 0x1466620, camera target position */
 extern D3VECTOR d3t_PlaceAngs;     /* 0x1466630, camera target angles */
 void d3anim_FreePath(D3OBJECT *obj); /* 0x433b10 */
 void d3anim_PathBase(D3OBJECT *obj, D3VECTOR *pos, D3VECTOR *rot);
+void d3anim_DropPath(D3OBJECT *obj, const D3VECTOR *pos, const D3VECTOR *rot);
 char d3if_Delete(D3OBJECT *obj);     /* 0x447190, d3_interface.h */
 struct D3OBJECT *d3_FindObject(struct D3OBJECT *a, int flags,
                                struct D3OBJECT *c, char *name); /* 0x449690 */

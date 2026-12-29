@@ -84,12 +84,14 @@ trailer. What else each machine has its own way is written alike:
   hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`);
 - the actions: in the order of their bodies and of each body's queue, their links and bodies as indices of that
   order, the free records after them; what an action's start sets again is 0: a walk's path and target and its
-  retry's time (-1) for both walk kinds, and every stamp of the machine's clock: a fade's start, a wait's start
-  (ls.c `ls_ClearLocalAction`);
+  retry's time (-1) for both walk kinds, every stamp of the machine's clock: a fade's start, a wait's start, and
+  every scene universe, an index of the machine's loaded scenes: a building change's (`'3'`) and its walk to a
+  dummy's (0x39), which the reader takes from the building again (ls.c `ls_ClearLocalAction`);
 - the scene (d3_wr_io.c `d3_SaveShared`): the shown camera at the origin; the day's light and fog and every light as
   the first set and key set them (the blend follows each machine's frames, a lamp its random phase); an object on a
   path (a windmill's sails) at its pose before its first path (d3_anim.c `d3anim_PathBase`), as on a machine whose
-  scripts never moved it; an object's angles less their whole turns; no group head that is the display's own (a gfx
+  scripts never moved it (a path given up without a new one, on a hidden object, puts it back there:
+  `d3anim_DropPath`); an object's angles less their whole turns; no group head that is the display's own (a gfx
   info's model, a body) and saves nothing.
 
 ## Network saves

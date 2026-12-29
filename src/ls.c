@@ -848,6 +848,12 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   case 0x3b:
     rec->args[1] = 0;
     break;
+  case '3':
+  case 0x39:
+    /* a scene universe: the order of this machine's loaded scenes; the reader takes it again */
+    rec->args[0] = 0;
+    rec->u.scene.universe = 0;
+    break;
   }
 }
 /* 0x51aff0, writes the scene records: the count and the scene characters of ai_Chars (ls_WriteSceneCharacter, owner
@@ -2422,9 +2428,9 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
    0x135 / 0x136, a cart model "ob_KARREN_klein / mittel / GROSS" with the texture set of its keeper; hidden
    characters stay hidden. Then the action records of ch_Queue (0x300, from version 0x10044 0x500, from 0x10058 2000) and their links:
    the character, prev / next and the function of the action type; an action without prev becomes its character's
-   queue head ("invalid stockptr" without one), '3' actions get their scene universe, walks are reset; an action
-   with a broken link ("invalid next or prev-action pointer") is unlinked and cleared. Returns 1, 0 when a read
-   fails. */
+   queue head ("invalid stockptr" without one), '3' actions get their scene universe (0x39 the one of its '3'),
+   walks are reset; an action with a broken link ("invalid next or prev-action pointer") is unlinked and cleared.
+   Returns 1, 0 when a read fails. */
 
 int ls_ReadSceneRecords(VFSFILE *f) {
   int n, i, j, saved, uni;
@@ -2438,7 +2444,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   D3OBJECT *cart;
   unsigned char colour;
   unsigned char type;
-  CHACTION *a;
+  CHACTION *a, *w;
   char buf[0x80], file[0x104], path[0x104];
 
   n = 0;
@@ -2600,6 +2606,12 @@ int ls_ReadSceneRecords(VFSFILE *f) {
           uni = 0;
         }
         a->u.scene.universe = a->args[0] = uni;
+      } else if (a->type == 0x39) {
+        /* the port's: its scene is its '3''s before it (cm.c cm_ExChrGotoBuilding), else the one its body is in
+           (cm_ExChrWalkToDummy), whose universe the writer cleared */
+        for (w = a->prev; w != 0 && w->type != '3'; w = w->prev)
+          ;
+        a->args[0] = w != 0 ? w->args[0] : d3t_SceneIndex(a->ch->scene);
       } else if (a->type == '-' || a->type == 0x3a) {
         /* the port's: the walk on cells too, whose path the writer cleared as well */
         a->u.walk.retryAt = -1;

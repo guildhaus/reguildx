@@ -90,7 +90,8 @@
 //! The network saves (docs/saves.md): every machine writes the same shared part, its own view only in the local
 //! trailer behind it. Each save the run wrote, <name>-P0.SAV / .SRV in Gamedata\network (main_NetSavePath), is
 //! inflated with every other player's copy (a --drop game's left out), the trailers cut off, and compared: the run
-//! fails when they differ (checkSaves).
+//! fails when they differ (checkSaves), and both copies are kept in savediff\ of the run directory, as the next run
+//! writes the saves again.
 //!
 //! The crash records (include/crash.h): a game that crashes writes one into crash\ of the run directory, a
 //! minidump and crash.txt; its box is not shown (MINIMIZED). The run names each record this run left
@@ -977,11 +978,23 @@ fn checkSaves(
             try out.print("netsim: the saves {s} and {s} differ: {d} and {d} bytes, the first difference at {d}\n", .{
                 e.name, name, first.len, other.len, at,
             });
+            keepSaves(io, dir, saves, &.{ e.name, name }, out) catch |err|
+                try out.print("netsim: the differing saves were not kept: {t}\n", .{err});
             code = 1;
         }
     }
     if (code == 0) try out.print("netsim: the network saves agree ({d} compared)\n", .{compared});
     return code;
+}
+
+/// the differing saves' copies, kept for a look (savediff_dir; the next run writes the saves again)
+const savediff_dir = "savediff";
+
+fn keepSaves(io: Io, dir: Dir, saves: Dir, names: []const []const u8, out: *Io.Writer) !void {
+    var keep = try dir.createDirPathOpen(io, savediff_dir, .{});
+    defer keep.close(io);
+    for (names) |name| try Dir.copyFile(saves, name, keep, name, io, .{});
+    try out.print("netsim: kept in {s}\\\n", .{savediff_dir});
 }
 
 /// the crash records' folders in crash\ of the run directory (include/crash.h)

@@ -973,7 +973,7 @@ D3PATH *d3_LoadObjectAnim(char *file, D3OBJECT *obj, char reload) {
   D3PATHKEY **keys;
   D3VECTOR basePos, baseRot;
   int i;
-  int n;
+  int n, had = obj->path != 0;
 
   d3anim_PathBase(obj, &basePos, &baseRot);
   if (obj->path != 0)
@@ -1017,6 +1017,8 @@ D3PATH *d3_LoadObjectAnim(char *file, D3OBJECT *obj, char reload) {
     }
     vfs_fclose(f);
   }
+  if (p == 0 && had)
+    d3anim_DropPath(obj, &basePos, &baseRot);
   obj->path = p;
   obj->animTime = d3_Time;
   return p;
