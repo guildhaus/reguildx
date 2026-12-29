@@ -8161,8 +8161,9 @@ static int he_NightWatchCalls(void) { return util_Random(10) > 7; }
    announces ("_NACHTWAECHTER_ANKUENDIGUNGEN", the morning time 7 / 8 / autumn 8 / 9, random(10) > 7: a morning
    saying); the next run at the evening hour. Stage 1 the same for the evening hour (19 / 20 / autumn 20 / 21, the
    evening saying); the next run at 22:30. Stage 2 at 22:30 .. 22:49 rings the bell and (switch byte 1, random(10) > 7)
-   "_NACHTWAECHTER_NACHTS_ENDE", then frees the record. A stage still waiting sets its due clock to now and adds a
-   second to the game clock ai_Time_rec (gm_AddTime on ai_Time_rec, not on the due clock) */
+   "_NACHTWAECHTER_NACHTS_ENDE", then frees the record. A stage still waiting sets its due clock to now.
+   The original's waiting stage also added a second to the game clock ai_Time_rec (gm_AddTime on it, not on the due
+   clock); the port leaves the clock to the minutes */
 void he_RunNightWatch(AIJOB *ev) {
   AIJOB *x = ev;
   int season, calls, saying, speak;
@@ -8265,7 +8266,6 @@ void he_RunNightWatch(AIJOB *ev) {
   default:
     return;
   }
-  gm_AddTime(&ai_Time_rec, 0, 0, 1);
 }
 /* 0x566830, the run handler of the robbery event 0x75 ("Raubzug", AIJOB.robbery*; alloc handler he_AllocDueInOne), the
    burglary's twin (he_RunBurglary): the gang is AIJOB.ids. Stage 0 sends the gang to the target ("Raubzug"; no target:
