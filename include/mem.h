@@ -37,12 +37,6 @@ typedef struct
   struct MPOOL *next; /* 0x0c */
 } MPOOL;
 
-typedef struct MPOOLITER {
-  MPOOL *pool;
-  int index; /* 0x04 */
-  int left;  /* 0x08, used slots not visited yet in pool */
-} MPOOLITER;
-
 extern MEMGROUP mem_Main;   /* 0x1461400, "_main_:", head of the group list */
 extern MEMENTRY *mem_Table; /* 0x6323a0 */
 extern int mem_Max;         /* 0x632384, entries in mem_Table */
@@ -61,8 +55,6 @@ void mem_Dump(char *filter);                                  /* 0x422750 */
 void mem_Exit(void);                                          /* 0x422910 */
 void *pool_Alloc(MPOOL **pool, unsigned int size, int count); /* 0x422a20 */
 void pool_Free(struct MPOOL **pool, void *ptr);               /* 0x422b30 */
-void *pool_Next(MPOOLITER *it);                               /* 0x422ba0 */
-void *pool_First(struct MPOOL *pool, struct MPOOLITER *it);   /* 0x422c30 */
 void pool_Destroy(struct MPOOL **pool);                       /* 0x422c60 */
 
 #endif

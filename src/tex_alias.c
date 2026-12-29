@@ -52,7 +52,6 @@ struct TSTEXTURE *tex_Load(char *name, TSFLAGS flags, unsigned char opts,
                            unsigned char fmt); /* 0x4605c0 */
 
 extern int ts_ReloadDone;
-extern int ts_UnreadBss;
 extern TSTEXTURE *tst_Textures;
 extern unsigned int ts_MaxHiCol_val;
 extern unsigned int ts_CacheUsed_val;

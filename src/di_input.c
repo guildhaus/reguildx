@@ -142,17 +142,6 @@ void di_ClearAxes(void) {
   di_C[6] = 0;
 }
 
-/* formats the message into a local buffer and outputs nothing */
-void di_Error(int unk, int hr, char *fmt, ...) {
-  char buf[1024];
-  char *p;
-  va_list ap;
-
-  va_start(ap, fmt);
-  p = buf + wsprintf(buf, fmt, ap);
-  wsprintf(p, "\n\nError = %08x", hr);
-}
-
 /* the full screen's mouse (flags without 4) is relative while acquired */
 int di_AcquireMouse(int on) {
   if (!di_Open)

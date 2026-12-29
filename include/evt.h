@@ -331,8 +331,6 @@ int evt_ResumeCall(
 void evt_Step(
     EVTSCRIPT *
         sc); /* 0x42ada0, one step of script sc: pushes evt_Cur on evt_StackArray (max 32), makes sc current, resumes a waiting builtin and runs its statements while the character's groups match sc->group (selecting sc->scene when ownScene or exiting, then restoring it); pops evt_Cur */
-void evt_StepAll(
-    void); /* 0x42aef0, steps every running script of the 128 slots once; clears evt_Cur */
 void evt_Shutdown(
     void); /* 0x42af30, unloads every loaded script and frees the builtin, command-line, console, log and script tables; no return */
 void evt_UnloadAll(

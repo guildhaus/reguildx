@@ -73,9 +73,6 @@ float d3iot_GetRadius(D3OBJECT *obj, D3SURF *info); /* 0x44df20 */
 
 struct D3OBJECT;
 struct D3SURF;
-void d3_TransformNormals(
-    struct D3OBJECT *obj,
-    struct D3SURF *info);              /* 0x4598d0, stock object callback */
 extern char d3_AnimDir[];              /* 0x5fbf80, "animations/" */
 extern volatile unsigned long d3_Time; /* 0x6333cc, milliseconds (tb.c) */
 

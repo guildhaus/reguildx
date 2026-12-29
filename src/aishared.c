@@ -112,8 +112,6 @@ int ai_PartBegin(int part) {
 
 void ai_PartEnd(int prev) { ai_CurPart = prev; }
 
-int ai_CurrentPart(void) { return ai_CurPart; }
-
 AISHARED ai_SharedBegin(int part) {
   AISHARED prev;
 

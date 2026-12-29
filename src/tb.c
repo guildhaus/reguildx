@@ -206,28 +206,6 @@ int tb_CloseFunction(TBPROC proc) {
     }
   return 0;
 }
-/* 0x42ea10, switches the timer callback of proc off (off != 0) or on; 1 when proc is registered. */
-
-int tb_SetFunctionOff(TBPROC proc, int off) {
-  int i;
-
-  for (i = 0; i < 32; i++)
-    if (tb_Functions[i].proc == proc) {
-      tb_Functions[i].off = off;
-      return 1;
-    }
-  return 0;
-}
-/* 0x42ea50, tells whether proc is switched off in the timer; 0 for an unregistered proc. */
-
-int tb_IsFunctionOff(TBPROC proc) {
-  int i;
-
-  for (i = 0; i < 32; i++)
-    if (tb_Functions[i].proc == proc)
-      return tb_Functions[i].off != 0;
-  return 0;
-}
 
 MMRESULT tb_Timer = {0}; /* 0x6333c8 */
 volatile unsigned long d3_Time =

@@ -1627,19 +1627,6 @@ void evt_Step(EVTSCRIPT *sc) {
     evt_StackArray[evt_Depth] = 0;
   }
 }
-/* 0x42aef0 */
-
-void evt_StepAll(void) {
-  int i;
-
-  for (i = 0; i < 128; i++) {
-    if (evt_Scripts[i].flags & 1) {
-      evt_Cur = &evt_Scripts[i];
-      evt_Step(evt_Cur);
-    }
-  }
-  evt_Cur = 0;
-}
 
 void evt_Share(EVTSCRIPT *sc) {
   int i = sc - evt_Scripts;

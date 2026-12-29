@@ -23,7 +23,6 @@ float d3d_Far = -1.0f;    /* tl:0x624f04 */
 float d3d_Fov = -1.0f;    /* tl:0x624f08 */
 float d3d_Aspect = -1.0f; /* tl:0x624f0c */
 unsigned char d3d_zbuffer = 1; /* tl:0x624f10, z buffer on (d3_BeginScene) */
-int d3d_UnreadBss[2] = {0};    /* tl:0x661310, as the exe's: no instruction refers to it */
 unsigned char d3_MipSkip = 0;  /* tl:0x661318 */
 char d3d_ZEnabled = 0;         /* tl:0x661319, w buffer on (d3d_SetWBuffer) */
 unsigned char d3d_balpha = 0;  /* tl:0x66131a */

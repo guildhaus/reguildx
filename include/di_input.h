@@ -36,7 +36,6 @@ unsigned char kb_FindKey(int shift, int ctrl, int alt, signed char code);
 void di_SetMouseSpeed(int offset); /* di_MouseSpeed = 1.0 + offset / 256 */
 void di_ClearButtons(void);
 void di_ClearAxes(void);
-void di_Error(int unk, int hr, char *fmt, ...);
 int di_AcquireMouse(int on);
 int di_AcquireKeyboard(int on);
 int di_Init(HWND hwnd, HINSTANCE hinst, unsigned int flags); /* flags 1 full screen, 2 mouse background, 4 cursor */

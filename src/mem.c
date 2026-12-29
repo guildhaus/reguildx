@@ -300,51 +300,6 @@ void pool_Free(MPOOL **pool, void *ptr) {
   }
 }
 
-/* 0x422ba0, returns the next used slot (the record after its in-use flag) of the pool chain walked by it, 0 at
-   the end: it resumes at it->index, scans for a used slot, and moves to the next block when the pool's used slots
-   are spent. The scan is `while (1) { if (*slot) break; ... }`: a plain while would be rotated by VC6. */
-void *pool_Next(MPOOLITER *it) {
-  int i, size;
-  int *slot;
-
-  if (it && it->pool) {
-    do {
-      size = it->pool->size;
-      i = it->index;
-      if (it->left == 0)
-        it->left = it->pool->used;
-      slot = (int *)((char *)(it->pool + 1) + i * size);
-      if (it->left > 0) {
-        while (1) {
-          if (*slot)
-            break;
-          i++;
-          slot = (int *)((char *)slot + size);
-        }
-        if (--it->left <= 0) {
-          it->pool = it->pool->next;
-          it->index = 0;
-          it->left = 0;
-        } else
-          it->index = i + 1;
-        return slot + 1;
-      }
-      it->pool = it->pool->next;
-    } while (it->pool);
-  }
-  return NULL;
-}
-/* 0x422c30, initialise it for pool and return the first used slot (pool_Next), NULL without pool or it */
-
-void *pool_First(MPOOL *pool, MPOOLITER *it) {
-  if (pool && it) {
-    it->pool = pool;
-    it->index = 0;
-    it->left = 0;
-    return pool_Next(it);
-  }
-  return NULL;
-}
 /* 0x422c60, free every block of the pool chain and clear *pool */
 
 void pool_Destroy(MPOOL **pool) {

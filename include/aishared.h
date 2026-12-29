@@ -76,7 +76,6 @@ int ai_HumanLeft(const struct AICHAR *h);
 /* the part the AI code runs in (AI_PART_*, simrng.h; AI_PART_NONE outside), for its counts; returns the one before */
 int ai_PartBegin(int part);
 void ai_PartEnd(int prev);
-int ai_CurrentPart(void);
 
 typedef struct AISHARED {
   int part;

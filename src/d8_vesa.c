@@ -617,22 +617,6 @@ DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b) {
     c = (b << 24) | (g << 16) | (r << 8);
   return c;
 }
-/* splits the packed color c of the display format into r / g / b */
-void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b) {
-  if (d8_DisplayMode.Format == D3DFMT_R5G6B5) {
-    *r = (unsigned char)(((c >> 11) & 0x1f) << 3);
-    *g = (unsigned char)(((c >> 5) & 0x3f) << 2);
-    *b = (unsigned char)((c & 0x1f) << 3);
-  } else if (d8_DisplayMode.Format == D3DFMT_X1R5G5B5) {
-    *r = (unsigned char)(((c >> 10) & 0x1f) << 3);
-    *g = (unsigned char)(((c >> 5) & 0x1f) << 3);
-    *b = (unsigned char)((c & 0x1f) << 3);
-  } else if (d8_DisplayMode.Format == D3DFMT_A8R8G8B8 || d8_DisplayMode.Format == D3DFMT_X8R8G8B8) {
-    *b = (unsigned char)(c >> 24);
-    *g = (unsigned char)(c >> 16);
-    *r = (unsigned char)(c >> 8);
-  }
-}
 /* draws tex (tw x th) over the rectangle x, y, w, h of the render target with the filter f; the -0.5 puts texel
    centres on pixel centres */
 static void d8_ScalerQuad(LPDIRECT3DTEXTURE8 tex, float x, float y, float w, float h, D3DTEXTUREFILTERTYPE f) {

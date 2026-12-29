@@ -54,7 +54,6 @@ void d8_ApplyGamma(void);
 void d8_RestoreObjects(void);
 HRESULT d8_TestCooperativeLevel(void);
 DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b);
-void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b);
 void dd_Flip(void);
 
 #endif

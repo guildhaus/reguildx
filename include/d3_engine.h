@@ -198,8 +198,6 @@ void d3s_UpdateObjectAt(D3OBJECT *obj); /* 0x45ca60, d3s.c */
 struct D3OBJECT;
 struct D3SURF;
 struct D3MATRIX;
-void d3_TransformVerts(struct D3OBJECT *obj, struct D3SURF *info,
-                       struct D3MATRIX *m); /* 0x459300 */
 
 /* float to int in the current rounding mode (the original's fistp) */
 __inline void d3_FtoI(int *dst, float f){

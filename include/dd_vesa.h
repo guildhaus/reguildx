@@ -7,7 +7,5 @@
 void dd_Exit(void);    /* 0x41be00 */
 void dd_Flip(void);   /* 0x41e390 */
 DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b); /* 0x41e670 */
-void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g,
-                 unsigned char *b);                            /* 0x41e6d0 */
 void dd_Line(int x0, int y0, int x1, int y1, DWORD color);     /* src/d8_vesa.c's (d8_vesa.h) */
 #endif

@@ -93,7 +93,5 @@ int tb_Init(UINT delay, int oneshot);                   /* 0x42e8c0 */
 void tb_Exit(void);                                     /* 0x42e940 */
 int tb_OpenFunction(TBPROC proc, unsigned long period); /* 0x42e970 */
 int tb_CloseFunction(TBPROC proc);                      /* 0x42e9d0 */
-int tb_SetFunctionOff(TBPROC proc, int off);            /* 0x42ea10 */
-int tb_IsFunctionOff(TBPROC proc);                      /* 0x42ea50 */
 
 #endif

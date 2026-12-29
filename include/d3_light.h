@@ -68,9 +68,6 @@ void d3_RelightObjects(
     D3OBJECT *
         obj); /* 0x453580, recomputes the vertex colours of the selected objects */
 void d3_RelightObjectFrame(D3OBJECT *obj, struct D3ANIMFRAME *f); /* 0x4535b0 */
-void d3_FrameNormals(
-    D3OBJECT *obj, D3SURF *info,
-    struct D3ANIMFRAME *f); /* 0x459980, f: key frame (d3_anim.h) */
 char d3_ForEachObject2(D3SCENE *scene, D3OBJECT *obj, unsigned int mask,
                        void (*cb)(D3OBJECT *obj)); /* 0x438e60 */
 struct D3FLMAP;
