@@ -1390,20 +1390,6 @@ char d3_SetFogSet(unsigned int a, unsigned int b, float t) {
   }
   return 0;
 }
-/* unlinked, removed by /OPT:REF: the first user of 256.0f and 100.0f (d3_interface's literals after
-   d3_ScreenToUV's 1e-7, before d3_io_t's -pi/2; their first surviving users are he and d2): the end of the
-   current fog in percent of the 256 units the fog sets reach at most */
-
-int d3_FogEndPercent(void) {
-  float end;
-
-  if (d3o_FogSet < 0)
-    return 100;
-  end = d3if_Fog[d3o_FogSet].end * d3o_FogScale;
-  if (end > 256.0f)
-    end = 256.0f;
-  return (int)(end * 100.0f) / 256;
-}
 
 /* d3if_SceneState0 / d3if_SceneState1 are defined in d3_engine.c, after d3_DefaultD3DConfig (0x5fb5c0 /
    0x5fb5c4, that unit's data) */

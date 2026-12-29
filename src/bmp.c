@@ -251,46 +251,6 @@ unsigned char bmp_Load(char *path, unsigned char *data, unsigned char *pal,
 fail:
   return 0;
 }
-/* unlinked, removed by /OPT:REF: the first user of "wbn" in bmp's strings: writes a bottom-up 8-bit bitmap from
-   top-down data and a 256-entry RGB palette */
-
-unsigned char bmp_Save8(char *path, int w, int h, unsigned char *data,
-                        unsigned char *pal) {
-  struct {
-    BITMAPINFOHEADER bmiHeader;
-    RGBQUAD bmiColors[256];
-  } bi;
-  BITMAPFILEHEADER bf;
-  VFSFILE *f;
-  int i, y;
-
-  BMP_ZERO(&bi, sizeof(bi));
-  BMP_ZERO(&bf, sizeof(bf));
-  bf.bfType = 0x4d42;
-  bf.bfOffBits = sizeof(bf) + sizeof(bi);
-  bf.bfSize = w * h + sizeof(bf) + sizeof(bi);
-  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi.bmiHeader.biWidth = w;
-  bi.bmiHeader.biHeight = h;
-  bi.bmiHeader.biPlanes = 1;
-  bi.bmiHeader.biBitCount = 8;
-  bi.bmiHeader.biCompression = BI_RGB;
-  bi.bmiHeader.biClrUsed = 256;
-  for (i = 0; i < 256; i++) {
-    bi.bmiColors[i].rgbRed = pal[i * 3];
-    bi.bmiColors[i].rgbGreen = pal[i * 3 + 1];
-    bi.bmiColors[i].rgbBlue = pal[i * 3 + 2];
-  }
-  f = vfs_Tfopen(path, "wbn", vfs_Root);
-  if (!f)
-    return 0;
-  vfs_fwrite(&bf, sizeof(bf), 1, f);
-  vfs_fwrite(&bi, sizeof(bi), 1, f);
-  for (y = h - 1; y >= 0; y--)
-    vfs_fwrite(data + y * w, w, 1, f);
-  vfs_fclose(f);
-  return 1;
-}
 /* The TL's d2_Quads (shp_d3d's quad queue, 0x400 quads of 0xac bytes; tl:0x14f6f40). The image puts it last among
    the game's commons, after udp's group (udp_Broadcast tl:0x14f6f20, udp_Local tl:0x14f6f30) and before the library
    members' commons (rsqrt_nr's statics tl:0x1521f40). LINK gives a common to the first object in link order with a

@@ -177,25 +177,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
 #define ai_CityName (ai_aDataPathname + 0x220)  /* 0x75dec0, the name of the chosen city (0x40 bytes inside ai_aDataPathname's block: game.INI [General] Stadt, main_ChooseCity) */
 /* clang-format on */
-/* unlinked, removed by /OPT:REF: IAT order (three USER32 and three GDI32 imports pulled after mov's ShowWindow and
-   dd_vesa's CreateCompatibleDC, before this unit's UnregisterClassA and GetStockObject; notes/vc6-data.md, s28).
-   Which six imports and the body are ours: paints text into the window's update region. The six parameters
-   are part of main_RoundReport's tie-break (s21): with two to five it is 2 bytes off; its size class (raw 160..192)
-   belongs to the /OPT:ICF survivor fit (s29). The TL's form paints no text: the TL image's hint/name strings
-   (.idata$6, LINK's pull order) put SetTextColor and SetBkMode after LIBCMT's imports, pulled by D3DX8's font code,
-   not in the game's GDI32 batch after GetStockObject, so no game object of the TL names them; and its Rich header
-   counts one import member fewer (Import0 x224) than this function with TextOutA gives (x225) */
-void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col) {
-  PAINTSTRUCT ps;
-
-  if (wnd == 0 || text == 0)
-    return;
-  if (len < 0)
-    len = strlen(text);
-  BeginPaint(wnd, &ps);
-  FillRect(ps.hdc, &ps.rcPaint, (HBRUSH)(COLOR_WINDOW + 1));
-  EndPaint(wnd, &ps);
-}
 /* 0x531670, destroys the game window (sdl3_DestroyWindow) */
 
 void main_DestroyWindow(void) {
@@ -2537,29 +2518,6 @@ int main_ChooseHistory(void) {
   else
     ai_GameFlags = 0;
   return ret;
-}
-/* unlinked, removed by /OPT:REF: the first user of "%ia[%s]", "sonstiges\wimpel_STADTTURM.baf", "sp_STADTTURM",
-   "dummy_Kartentisch_RECHTS_UNTEN", "sonstiges\STADTPUNKT_ANM_K.baf" and "sp_STADTPUNKT_K" (main's strings after
-   "Startmenu/B_Persoenliches.esc", before "menu\choosecharacter_intro"; their first surviving users are
-   main_ChooseCity, lc's map table and city points, lcamt's option lines): the city of the map table at pos, its
-   point and its tower, the tower moved to the table's corner, and a button with its name in the form win */
-
-int main_ShowTableCity(int win, D3VECTOR *pos, char *name) {
-  D3VECTOR rot;
-  D3OBJECT *o;
-
-  rot.x = 0;
-  rot.y = 0;
-  rot.z = 0;
-  o = d3_CreateObject(0, pos, &rot, "sp_STADTPUNKT_K");
-  d3t_PlayAnim(o, "sonstiges\\STADTPUNKT_ANM_K.baf", 1);
-  o = d3_FindObject(0, 0x100, 0, "dummy_Kartentisch_RECHTS_UNTEN");
-  if (o != 0)
-    d3_PointToWorld(o, &o->pos, pos);
-  o = d3_CreateObject(0, pos, &rot, "sp_STADTTURM");
-  o->objectFlags |= D3OF_SHADOWCASTER;
-  d3t_PlayAnim(o, "sonstiges\\wimpel_STADTTURM.baf", 1);
-  return d2_GetWinObj(win, 0, io_PrintText((intptr_t)"%ia[%s]", name));
 }
 /* tl:0x5252c0, ai_CreateCityPoint as the TL has it (247 B): in main's code between main_ChooseHistory and
    main_CharacterIntro (the exe's is lc's, 0x59a2c0); the TL's ai_MapTableScreen (tl:0x588423) and main_ChooseCity

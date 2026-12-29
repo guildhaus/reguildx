@@ -34,15 +34,6 @@ void bio_wr_s(VFSFILE *f, char *s) { vfs_fwrite(s, strlen(s) + 1, 1, f); }
 /* 0x401240, writes a 4-byte value */
 
 void bio_wr_i(VFSFILE *f, int i) { vfs_fwrite(&i, sizeof(i), 1, f); }
-/* unlinked, removed by /OPT:REF: the first float to int conversion of the game (LIBC's fpinit.obj and ftol.obj,
-   loaded right after bio's strrchr, before udp's fprintf): reads a 4-byte float and returns it times scale as an
-   int (a fixed-point value) */
-int bio_rd_fi(VFSFILE *f, float scale) {
-  float x;
-
-  vfs_fread(&x, sizeof(x), 1, f);
-  return (int)(x * scale);
-}
 /* 0x401260, reads three 4-byte values (a vector, as raw bits) */
 
 void bio_rd_v3(VFSFILE *f, void *v) {

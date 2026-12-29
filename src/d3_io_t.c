@@ -572,25 +572,6 @@ ID3DXMesh *d3iot_CreateMesh(D3BGF *m) {
   d8_RefCount = mesh->lpVtbl->Release(mesh);
   return out;
 }
-/* unlinked, removed by /OPT:REF: the first user of ".TXS" and ".BGF" (d3_io_t's strings after
-   d3iot_DeleteStockObject's tag, before d3iot_LoadTexSet's; d3iot_LoadTexSet / d3iot_LoadBGF alone put them behind
-   their own tags): 1 when the mesh name.BGF and its texture set name.TXS both exist. The exe's copy reports a
-   missing file with perror; the TL's does not: in the TL image LIBCMT's commit.obj comes before osfinfo.obj (code
-   and IAT order), so the first perror reference follows gzio's fflush (src/d2.c, d2_FileReadable) */
-
-int d3iot_MeshFilesExist(char *name) {
-  char path[0x100];
-
-  strcpy(path, name);
-  strcat(path, ".BGF");
-  if (!file_Exists(path))
-    return 0;
-  strcpy(path, name);
-  strcat(path, ".TXS");
-  if (!file_Exists(path))
-    return 0;
-  return 1;
-}
 /* 0x44d1f0, reads the texture set (.TXS) of a mesh: w x h names of 0x40 bytes */
 
 void d3iot_LoadTexSet(char *name, char **out, int *w, int *h) {
@@ -876,16 +857,6 @@ float d3iot_GetRadius(D3OBJECT *obj, D3SURF *info) {
   if (info && info->mesh)
     return info->mesh->radius;
   return 0.0f;
-}
-/* unlinked, removed by /OPT:REF: the first user of 512.0f and 0.0015625f (d3_io_t's literals after d3iot_LoadBGF's
-   -pi/2, before d3_io_a's data; their first surviving users are f3gmt and he): the part of a 640-pixel wide
-   screen the mesh behind info covers at dist (512: the projection's focal length). Its size class (raw 64..144)
-   belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, s29) */
-
-float d3iot_ScreenSize(D3SURF *info, float dist) {
-  if (!info || dist <= 0)
-    return 0;
-  return d3iot_GetRadius(0, info) * 512.0f / dist * 0.0015625f;
 }
 /* 0x44df40, loads an object file (name + ".bgf") and links it into the stock list */
 

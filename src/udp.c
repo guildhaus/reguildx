@@ -145,29 +145,3 @@ int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max
   NET_Quit();
   return n;
 }
-/* unlinked, removed by /OPT:REF: the first rand call of the game (LIBC's rand.obj, loaded after udp's fprintf,
-   before ch's sprintf): a tag for a server query, random and different per socket. The body is ours; its size class (raw 16, 2 relocations) belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, s19) */
-int udp_Query(void) {
-  return rand() + (int)(uintptr_t)udp_Socket;
-}
-/* unlinked, removed by /OPT:REF: IAT order (WS2_32: one import pulled after udp's WSAGetLastError and after this
-   unit's first gethostbyname, before net's getsockopt; notes/vc6-data.md, s28). Which import (gethostname) and
-   the body are ours: the addresses of this host (the port's: SDL3_net's, the IPv4 ones). Its size class
-   (raw >= 96) belongs to the /OPT:ICF survivor fit */
-int udp_LocalAddresses(unsigned long *out, int max) {
-  NET_Address **addrs;
-  const void *bytes;
-  int i, len, n = 0;
-
-  if (!NET_Init())
-    return 0;
-  addrs = NET_GetLocalAddresses(NULL);
-  for (i = 0; addrs != NULL && addrs[i] != NULL && n < max; i++) {
-    bytes = NET_GetAddressBytes(addrs[i], &len);
-    if (bytes != NULL && len == UDP_IPV4_LEN)
-      memcpy(&out[n++], bytes, UDP_IPV4_LEN);
-  }
-  NET_FreeLocalAddresses(addrs);
-  NET_Quit();
-  return n;
-}

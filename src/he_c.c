@@ -8959,12 +8959,6 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     cm_SendLongMessage(&m);
   }
 }
-/* unlinked, removed by /OPT:REF: the first user of 1850.0f (he's last literal, before he_b's data; its first
-   surviving user is he_SecretRoomCatchSpy): how far the character a stands beyond 1850 from the object o (< 0:
-   near). The body is ours; its size class (raw 32, 2 relocations) belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, s19) */
-float he_CharsNear(AICHAR *a, D3OBJECT *o) {
-  return cm_CharObjDistXZ(a, o) - 1850.0f;
-}
 static int he_PatrolCartOrder(const void *a, const void *b) {
   int x = (*(AIOBJ *const *)a)->objId, y = (*(AIOBJ *const *)b)->objId;
 

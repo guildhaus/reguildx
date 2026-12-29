@@ -2011,10 +2011,6 @@ char d3_ResetDevice(void) {
   }
   return ret;
 }
-/* unlinked, removed by /OPT:REF: the first user of 40.0f in the TL's d3_engine (tl:0x615b98, the unit's last
-   literal, after d3_ClipBox's 1e10f; its first surviving users are game units, tl:0x48215f). What it did is not
-   known: the function, its name and its place after d3_ResetDevice are ours, the minimal user of the literal */
-float d3_Unlinked40(void) { return 40.0f; }
 /* 0x5eba80, per triangle vertex i: [i][0] the next vertex, [i][1] the previous one (the edge opposite i);
    d3s.c and d3_sm.c read it, its .rdata lies between vfs.c's and d3_fl.c's, among this unit's constants */
 const int d3_TriEdge[3][2] = {{1, 2}, {2, 0}, {0, 1}};

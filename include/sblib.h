@@ -121,12 +121,6 @@ void sb_SetMasterVolume(
 void sb_SetLoops(struct SBSAMPLE *s,
                  int loops); /* 0x427390, sets the loop count of sample s */
 int sb_IsInit(void);         /* 0x4273c0 */
-int sb_LoadBankList(
-    char *); /* unlinked, removed by /OPT:REF (see sblib.c). The prototype is ours: the units that include this
-                header need one more declaration here to keep their code (without it VC6 schedules
-                sv_LoadGroundplan 0x5224a0, ai_CharInfoPanel 0x5c5310 and, in tl, cm_RunTrial / he_RunBurglary
-                differently); with the parameter named, other functions (ai_TutorialInitChapter3 0x579570,
-                ai_TradeSearchWindow 0x595480) move instead */
 
 extern unsigned int sb_FadeTime;     /* 0x5f8140 */
 extern unsigned int sb_StopTime;     /* 0x5f8144 */

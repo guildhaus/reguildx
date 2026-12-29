@@ -437,23 +437,6 @@ void err_Exit(void) {
   err_Hwnd = 0;
   err_Flags = 0;
 }
-/* unlinked, removed by /OPT:REF: the first user of "ERROR-Handler has not been started..." and "Error!" (before
-   err_Message's "Message:" / "MESSAGE: %s\n"; err_Message alone puts its own two first): 1 when the error handler
-   runs, else the warning box and the program's end. The exit call is server.dll's evidence: LIBCMT's crt0dat.obj
-   sits in its image right after err_Init's time.obj (.text 0x10018be3 _cinit / 0x10018c10 _exit, .bss 0x100320a0
-   after time's) and before gzio's dosmap.obj, so an external of err.obj after time (err_Init's first CRT call)
-   pulled it, and exit is the one of crt0dat's names an error handler calls; crt0dat's own externals (_lock) then
-   bring mlock.obj before tidtable.obj, as in the image. The exe loads LIBC's crt0dat before err.obj's externals */
-
-int err_CheckStarted(void) {
-  if (!err_Started) {
-    MessageBox(NULL, "ERROR-Handler has not been started...", "Error!",
-               MB_SETFOREGROUND | MB_ICONEXCLAMATION);
-    exit(1);
-    return 0;
-  }
-  return 1;
-}
 /* 0x4222b0, server:0x10003430, reports a plain message: logs it in the on channels and shows it in a message box when
    ERR_MSGBOX is set; warns when the error handler has not been started */
 

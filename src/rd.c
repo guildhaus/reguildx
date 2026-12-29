@@ -262,13 +262,6 @@ void veg_HidePlants(G15PLANT *p) {
       d3if_ShowTree(p[i].obj, 0);
   }
 }
-/* unlinked, removed by /OPT:REF: the first user of "!bk_" and "bk_" (rd's strings after the vegetation's
-   "pfl_%s_0%i.ogr", before rd_BuildRoad's; their first surviving user is f3init's site scan): 1 when obj is a
-   building site, its name "bk_..." or "!bk_..." */
-
-int rd_IsBauplatz(struct D3OBJECT *obj) {
-  return strnicmp(obj->name, "bk_", 3) == 0 || strnicmp(obj->name, "!bk_", 4) == 0;
-}
 
 G15TREE veg_Types[] = {{ob_KIEFER, "TANNE", 3, 1, 4, 0},
                        {ob_BUCHE, "BUCHE", 5, 1, 4, 0},

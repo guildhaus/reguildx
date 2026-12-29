@@ -4504,12 +4504,6 @@ void ai_CriminalContact(AIBLD *bld) {
     r = sv_RunFrame(ai_CriminalContact, 0x67fff);
   }
 }
-/* unlinked, removed by /OPT:REF: the first user of "Handel\Handel_Transport" (lc's string between the criminal
-   contact listener's "contact_AUSRUESTEN" and ai_FarTradeContact's "VERKAUF"; its only surviving user is lcdom's
-   ai_TransportWindow): opens the transport form by itself. The body is ours */
-void ai_OpenTransportForm(void) {
-  d2_OpenForm(0, 0, "Handel\\Handel_Transport");
-}
 /* 0x5950e0, the contact listener of the long-distance trade building (kind 0x47): it releases the name plates and
    pumps the frame (sv_RunFrame, this, mask 0x67fff) while its screen stays on top; every frame it registers the
    FERNEINKAUF plate (text TXT_HILFE_FERNEINKAUF) and the VERKAUF plate (TXT_HILFE_VERKAUF), runs the trade checks
@@ -6971,16 +6965,6 @@ int ai_DrawGoodsCell(int x, int y, int win, int goods, int slot) {
   d2_Objs_ptr[obj].font = 0x54;
   d2_Objs_ptr[obj].rightAligned = 1;
   return pic;
-}
-/* unlinked, removed by /OPT:REF: the first user of the double 1/750 (lc's literal between lc_GebaeudeAusrichten's
-   and ai_CityInfoWindow's; its first surviving user is lcdom's ai_TrainingWindow): the alpha of a window fading in
-   since start, 1/750 per millisecond up to max, as the city windows compute it */
-
-float ai_WindowFadeAlpha(unsigned long start, double max) {
-  double alpha;
-
-  alpha = (d3_Time - start) * 0.0013333333333333333;
-  return (float)(alpha < max ? alpha : max);
 }
 
 /* 0x599ef0, the "Handel\Handel_Stadtinfo" city window (976 B): for a city record (kind 'G', 0x47: its player

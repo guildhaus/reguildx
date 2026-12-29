@@ -162,23 +162,6 @@ struct D3SM *ch_GetSceneHMap(D3SCENE *scene) {
   }
   return h;
 }
-/* unlinked, removed by /OPT:REF: the first user of 1.0f in ch's literal pool (the pool starts 1.0f, 255.0f, then
-   ch_UpdateFades' 0.0f / 0.02f; ch_UpdateFades alone puts 1.0f behind 0.0f): sets the alpha of a character, its
-   transport and low-poly body; a = 0..1 */
-
-void ch_SetAlpha(CHARACTER *ch, float a) {
-  D3TEXFLAGS f;
-
-  memset(&f, 0, sizeof(f));
-  f.b[2] &= 0xfe;
-  f.b[0] = (unsigned char)(a * 255.0f);
-  d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
-  if (ch->transport)
-    d3_SetObjectAlpha(ch->transport->obj, ch->transport->obj->info, f);
-  if (ch->lowPolyBody)
-    d3_SetObjectAlpha(ch->lowPolyBody, ch->lowPolyBody->info, f);
-  ch->flags.fading = a < 1.0f;
-}
 /* 0x4022e0, fades characters in or out over 50 time units */
 
 void ch_UpdateFades(void) {
@@ -272,20 +255,6 @@ void ch_SetPos(CHARACTER *ch, D3VECTOR *pos, int relight) {
   }
   if (ch->lowPolyBody)
     ch_UpdateLowPoly(ch);
-}
-/* unlinked, removed by /OPT:REF: the first user of 3.0f in ch's literal pool (between ch_UpdateFades' and
-   ch_UpdateLowPoly's literals; ch_PlaceTransport is the first surviving user): moves a character to (x, z), 3
-   units above its height, and lets ch_PlaceOnGround put it on the ground. The body is ours; its size class (raw
-   80 bytes) belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, "Whole-exe: ICF survivors (s18)") */
-
-void ch_SetPosXZ(CHARACTER *ch, float x, float z) {
-  D3VECTOR pos;
-
-  pos.x = x;
-  pos.y = ch->obj->pos.y + 3.0f;
-  pos.z = z;
-  ch_SetPos(ch, &pos, 1);
-  ch_PlaceOnGround(ch, 1);
 }
 /* 0x402640, puts the character at the object's position, turned the way the object faces */
 
@@ -2710,45 +2679,6 @@ int ch_DropObject1(CHARACTER *ch, char *name, char *obj, int frame) {
   else
     a->u.obj.name2[0] = 0;
   return 1;
-}
-/* unlinked, removed by /OPT:REF: the first user of 0.4f in ch's literal pool (after ch_GetCamera's 15.0, before
-   ch_ActTurnTo's 57.29578f; ch_WalkRotate is the first surviving user): slows the character's walk animation down
-   by amount 0..1 towards the lowest speed scale, its running animations with it. The body is ours (0.4f is its only
-   new literal); its size class (raw 288..352) belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, s19;
-   refitted in s28 and s29) */
-void ch_SlowDown(CHARACTER *ch, float amount) {
-  float old = ch->speedScale, s = old, r;
-
-  if (amount <= 0.0f)
-    return;
-  if (amount > 1.0f)
-    amount = 1.0f;
-  if (s > 1.0f)
-    s = 1.0f;
-  if (s < 0.4f)
-    s = 0.4f;
-  s -= (s - 0.4f) * amount;
-  if (s > 0.4f && amount < 1.0f)
-    ch->speedScale = s;
-  else
-    ch->speedScale = 0.4f;
-  /* the running animations follow at once (the walk update sets slot->speed from speedScale): their speed and
-     sub-frame time scale with it */
-  if (old > 0.0f) {
-    r = ch->speedScale / old;
-    if (ch->slot) {
-      ch->slot->speed *= r;
-      ch->slot->frameTime *= r;
-    }
-    if (ch->sitSlot) {
-      ch->sitSlot->speed *= r;
-      ch->sitSlot->frameTime *= r;
-    }
-    if (ch->morph) {
-      ch->morph->speed *= r;
-      ch->morph->frameTime *= r;
-    }
-  }
 }
 /* 0x406210, action callback: turns towards the object args[0] */
 

@@ -282,14 +282,6 @@ int chc_PlayAnimationScript(CHARACTER **ch, char **name, int *n, int *frame,
     evt_Cur->waitfn = chc_PlayAnimationScript;
   return 0;
 }
-/* unlinked, removed by /OPT:REF: the first atof and errno of the game (LIBC's atof.obj and crt0dat.obj, loaded
-   right after chc's strncpy, before d3_tools' chkstk): the number at the running script's
-   position. The body is ours; its size class (raw 32, 3 relocations) belongs to the /OPT:ICF survivor fit
-   (notes/vc6-data.md, s19; refitted in s28: 32 with 3 or 4 relocations) */
-double chc_ArgFloat(void) {
-  errno = 0;
-  return atof(evt_Cur->pc);
-}
 /* 0x40c1d0, the same with an int argument for the script */
 
 void chc_AniScriptIntCB(CHACTION *a) {
