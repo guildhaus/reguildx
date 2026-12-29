@@ -138,16 +138,17 @@ int ai_ExecuteAction(int i) {
 
 /* 0x495ee0, rolls the daily flags of every kind-3 character: bit 1 of flags1e8 (0x1e8) is always set,
    bits 2, 4, 8 and 0x10 are drawn at random, and the word is sent to the players (cm_BeginFieldBlock /
-   cm_AddFieldDelta); bits 2, 4 and 8 gate that character's leisure actions (am.c 0x4960b0, 0x4965b0) */
+   cm_AddFieldDelta); bits 2, 4 and 8 gate that character's leisure actions (am.c 0x4960b0, 0x4965b0).
+   The port's: each citizen's word starts afresh, where the original's carried the bits drawn for the ones before */
 void ai_RollCharFlags(void) {
   AICHAR *c;
   unsigned int f;
   int i;
 
-  f = AI_CHF3_ROLLED;
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->kind == AICHAR_CITIZEN) {
+      f = AI_CHF3_ROLLED;
       f |= util_Random(2) ? AI_CHF3_MAY_FOUL : 0;
       f |= util_Random(3) ? AI_CHF3_MAY_DEFAME : 0;
       f |= util_Random(3) ? AI_CHF3_MAY_TRAIN3 : 0;
