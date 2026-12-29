@@ -401,6 +401,8 @@ void d2_SliderInput(void) {
         v = (int)((px - f0->w - o->x) * ((float)d / len) + mn + 0.5f);
       else if (fl & 1)
         v = (int)((o->h - f0->h + o->y - py) * ((float)d / len) + mn + 0.5f);
+      else
+        v = o->u.s.value;
       if (v < mn)
         v = mn;
       else if ((fl & 0x10) && v > v2)

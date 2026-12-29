@@ -775,6 +775,8 @@ int chc_AttachObject(CHARACTER **ch, char **where, char **obj) {
     hand = 2;
   else if (!strcmp((char *)where, "d3_Head"))
     hand = 3;
+  else
+    return 1; /* @original went on with no slot, which ch_SetHandObject writes through */
   ch_SetHandObject(*ch, hand, *obj);
   return 1;
 }

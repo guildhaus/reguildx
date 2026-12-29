@@ -170,6 +170,7 @@ void d3d_LoadTexture(char *name, D3DFORMAT format, LPDIRECT3DTEXTURE8 *tex, int 
     *tex = 0;
   }
   size = w * h * 4 + 0x1036;
+  n = 0;
   buf = mem_Alloc(size, "d3d:LoadTexture");
   f = vfs_Tfopen(name, "rb", vfs_Root);
   if (f) {

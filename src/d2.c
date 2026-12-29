@@ -5583,6 +5583,8 @@ void d2_DrawFade(D2FADE *f, D2SURF *surf) {
     a = e / (float)(int)f->dur;
   else if (f->flags & 2)
     a = 1.0f - e / (float)(int)f->dur;
+  else
+    a = 0.0f;
   if (!(a > 0.0f))
     a = 0.0f;
   else if (!(a < 1.0f))

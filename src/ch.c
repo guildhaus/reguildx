@@ -1114,7 +1114,7 @@ D3ANIMSLOT *ch_AttachAni(CHARACTER *ch, char *name, unsigned char loop) {
   char file[272];
   char buf[272];
   CHANIMFLAGS f;
-  D3ANIMSLOT *s;
+  D3ANIMSLOT *s = 0;
 
   vfs_ToSlashes(name);
   sprintf(file, "character/%s/%s_%s.baf", ch->body, name, ch->body);

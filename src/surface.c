@@ -445,12 +445,14 @@ int d2_ClearSurface(D2SURF *surf) {
 }
 
 /* tl:0x468c20, reads the colour of the pixel (x, y) of the locked surf into rgb[0..2] (r, g, b): 3 bytes for 24 bpp,
-   the bytes 2 / 1 / 0 of the pixel for 32 bpp; 15 / 16 bpp and any other depth leave r / g / b unset */
+   the bytes 2 / 1 / 0 of the pixel for 32 bpp; 15 / 16 bpp and any other depth give black (the original left r / g / b
+   unset) */
 void d2_GetPixelColour(int x, int y, D2SURF *surf, unsigned char *rgb) {
   unsigned char r, g, b;
   unsigned char *p;
   unsigned int bytes = surf->bpp >> 3;
 
+  r = g = b = 0;
   switch (surf->bpp) {
   case 0xf:
   case 0x10:

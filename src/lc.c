@@ -9409,6 +9409,8 @@ void ai_RunObjectRoom(AIOBJ *room) {
   view.rot.z = sv_ViewRotEntries.z;
   sv_ResetSelection();
   sv_ClearSelection();
+  borderX = sv_BorderViewX;
+  borderY = sv_BorderViewY;
   universe = init_ObjectUniverse[room->id];
   if (universe != -2) {
     if (universe == -1 || d3_Scenes_afa5[universe].dirty != 0) {
@@ -9434,8 +9436,6 @@ void ai_RunObjectRoom(AIOBJ *room) {
     sv_ViewRotEntries.x = d3_pCamera->rotation.x;
     sv_ViewRotEntries.y = d3_pCamera->rotation.y;
     sv_ViewRotEntries.z = d3_pCamera->rotation.z;
-    borderX = sv_BorderViewX;
-    borderY = sv_BorderViewY;
     sv_BorderViewX = 0;
     sv_BorderViewY = 0;
   }

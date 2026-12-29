@@ -257,6 +257,7 @@ void d3iot_CalcBounds(D3BGF *m) {
   D3VECTOR4 mn, mx;
 
   r = 0.0f;
+  d = 0.0f;
   n = m->nverts;
   if (n > 0) {
     v = m->verts;
