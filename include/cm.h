@@ -510,6 +510,8 @@ int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
 int cm_EndParty(int id);                        /* ends the party id here: 0 when there is none */
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
 int cm_PartyEndArrived(const int *arg);         /* CMSYS_PARTY_END's */
+int cm_PartyAnswerArrived(const int *arg);      /* CMSYS_PARTY_ANSWER's: 0 when the run is not open */
+int cm_TakeOverAnswered(int taken); /* 1: a death's family tree picked the heir taken, its party's answer */
 int cm_RunsShared(const struct G28REC *p);      /* 1 when the party resolves in place on every machine */
 /* the shared run's stage of the party p (0 none), and its deadline when it has one */
 int cm_PartyRunStage(const struct G28REC *p, AITIME *deadline);

@@ -151,8 +151,6 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   The shared events book theirs in place on every machine: the construction's payment, the customers' cost, the dark
   deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms. A fight books its loot
   (`lootTakings`) on the machine that runs it, and netsum keeps it and its total (`missionMoney[1]`) local.
-- **On one machine**: the day master's election check at the day end and its council party (`CM_NET_MASTER`); the
-  elections on the council cutscene's host.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
   same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
@@ -164,8 +162,10 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 the round's region, at the day's barrier. The barrier is a sync every machine sends (`cm_SendDayBarrier`) while it
 draws frames; the server answers every machine at the same turn's start, and the answer runs the turn. A machine that
 left takes no part, and the others run the day's steps without it.
-- The incomes (`main_DayIncomes`): the offices brought in line (`amt_UpdateOffices`) unless the day end made the
-  council's election party (a party of the kind 1, which brings them in line at its end), the crimes' retirement
+- The incomes (`main_DayIncomes`): the elections, the original master's at the day end (`main_DayElections`: the
+  columns without a human elected, `amt_CheckOfficeColumns`, else the council's party of the kind 1 of every player's
+  character, its host the first player still playing), the offices brought in line (`amt_UpdateOffices`) unless
+  there is a council (which brings them in line at its end), the crimes' retirement
   (`gv_SendCrimes`: the open ones counted down, the handed-over ones whose trial is gone freed), the round's settle of
   every living character (`main_SettleRound`: its buildings' round sums, stores and wear, the wages with the unhappy
   workers' quits 0x33 and thefts 0x34, the graveyards' turn `gv_GraveyardTurn` with its grave orders in place and its
@@ -207,15 +207,23 @@ region, by ascending id:
   22:00 or later goes on by 9 hours.
 - Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
 
-A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the execution, the wedding, the birth, the
-death, the bankruptcy and the sale) is then run in the same step on every machine (`cm_StepPartyRun`): once its time
-has passed it opens, with a deadline of the kind's answer time (the members' answers are taken until then); in the
-step after the deadline its bookings apply in place (the kind's resolve function, split from the original's run
-function) and the party ends, with no end message. A death's outcome (the question, the revival, the game's end, the
-forfeit) is decided there too, and the sale's relations are applied once, where every machine of the original ran it
-and sent them. Its cutscene is presentation, except for what it still asks its player and sends (a child's name, a
-death's heir or insurance): a machine that would have run it (`cm_PartyOwed`) keeps a copy and shows it from its
-frames. The run's stage, deadline and answers are saved.
+A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the council, the execution, the wedding, the
+birth, the death, the bankruptcy and the sale) is then run in the same step on every machine (`cm_StepPartyRun`): once
+its time has passed it opens, with a deadline of the kind's answer time (the original dialogs' time, in game minutes),
+and the bookings that need no answer apply (the kind's open function: the child's kind, the death's outcome with its
+revival or forfeit); in the step after the deadline the rest apply in place (the kind's resolve function, split from
+the original's run function) and the party ends, with no end message. What the original asked a player in the cutscene
+is asked while the run is open, on the machine of the player who answers (the kind's ask, `cm_AskOpenParties`): his
+answers go out as inputs (`CMSYS_PARTY_ANSWER`, 0x4d: bits of an answer slot) that every machine takes into the run
+until its end and drops after; a member without an answer gets the original's default (a council vote: what his own
+judgement gives, as the dialog's timeout proposed it). The council's votes are a nibble per office of the voter's
+slot, the ties and draws come from the party's seed, and its outcome is logged for the cutscene (`cm_SessionLog`). The
+birth's and the death's cutscenes ask (the child's name; whether the insured plays on, else the heir the family tree
+picks, whose take-over is the answer), so they are shown while the run is open; the death's party stays until the
+deadline, so its event's estate handover (he_c.c) waits for the answer. The other cutscenes are presentation after the
+end, on each machine that would have run them (`cm_PartyOwed`; the council's on every member's), from a copy. The
+sale's relations are applied once, where every machine of the original ran it and sent them. The run's stage, deadline
+and answers are saved.
 
 Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
 come, the run, the owed runs and the end (`cm_UpdateParties`).

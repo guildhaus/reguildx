@@ -2539,6 +2539,26 @@ static void tp_Scene(const TPSTEP *st, const char *line) {
                other != 0 ? (int)other->netId : -1, n);
   cm_SendNewParty(&party);
 }
+/* DEATH: the insurance (he_grave.c's flag 1 of flags1cc), the k-th courtship candidate as the first child
+   (relatives[3]), then the death as gm_AddHealth deals it (the death's event, he_c.c, posts its party) */
+static void tp_Death(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *child;
+  int n;
+
+  child = tp_Candidate(st->args[0], &n);
+  if (child == 0 || me->health == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": %d candidates, health %d", line, n, me->health);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (%u, child %u of %d candidates, flags1cc 0x%x)", line, me->netId, child->netId,
+               n, me->flags1cc);
+  cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
+  cm_BeginFieldBlock(me, me->netId);
+  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[3]), &child->netId);
+  cm_SendFieldValues();
+  gm_AddHealth(me->id, -0x7fff);
+}
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
 static void tp_Fight(const TPSTEP *st, const char *line) {
   tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]));
@@ -2907,6 +2927,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_SCENE:
     tp_Scene(st, line);
+    return;
+  case TP_DEATH:
+    tp_Death(st, line);
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);

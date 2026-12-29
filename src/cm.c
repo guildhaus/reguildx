@@ -1321,6 +1321,9 @@ int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned ch
 void cm_SendTakeOverCharacter(int taker, int taken) {
   G17MSG m;
 
+  /* the port's: the heir a death's family tree picks is that party's answer (cmscene.c cm_ResolveDeath) */
+  if (cm_TakeOverAnswered(taken))
+    return;
   m.type = CMMSG_TAKE_OVER_CHARACTER;
   m.takeover.taker = taker;
   m.takeover.taken = taken;
@@ -3995,6 +3998,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_PARTY_END: /* the port's */
       if (cm_PartyEndArrived(msg.sys.arg) == 0)
+        ret = CM_SLOT_REFUSED;
+      break;
+    case CMSYS_PARTY_ANSWER: /* the port's */
+      if (cm_PartyAnswerArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_FIGHT_READY: /* the port's */

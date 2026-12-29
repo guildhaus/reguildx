@@ -196,6 +196,9 @@
 //!                                  run shared as WEDDING's: 0 the picture show of the player, 5 the execution of
 //!                                  its k-th courtship candidate (the player a witness, no notes), 11 the sale of
 //!                                  nothing by the player to that candidate; another kind is skipped
+//!   DEATH <k>                      the player dies insured with his k-th courtship candidate as an adult child, so
+//!                                  that his death's cutscene asks whether he plays on (cmscene.c cm_RunDeath): the
+//!                                  test player does, the answer the death's party takes (cm_ResolveDeath)
 //!
 //! The computers' jobs a short run does not bring go out as their own message would, from the issuing machine (no
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
@@ -553,6 +556,7 @@ pub const commands = [_]Command{
     .{ .name = "GIFT", .sig = "v" },
     .{ .name = "WEDDING", .sig = "vv", .player = false },
     .{ .name = "SCENE", .sig = "vvv", .player = false },
+    .{ .name = "DEATH", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

@@ -3144,6 +3144,31 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
+/* the office elections, the original's master's at the day's end (main_GameLoop): the columns without a human are
+   elected (amt_CheckOfficeColumns), and one with a human gets the council session, a party (kind 1) of every
+   player's character. The port's: in the day's turn on every machine, its host the first player still playing (the
+   original's: the master's own); the session runs shared (cmscene.c cm_ResolveCouncil) */
+static void main_DayElections(void) {
+  G28REC party;
+  AICHAR *host;
+  int i, n;
+
+  if (amt_CheckOfficeColumns() == 0)
+    return;
+  memset(&party, 0, sizeof(party));
+  for (i = 0, n = 0; i < 0x300; i++)
+    if (ai_Chars[i].kind == AICHAR_PLAYER || ai_Chars[i].kind == AICHAR_NETPLAYER)
+      party.members[n++] = ai_Chars[i].netId;
+  host = ai_FirstHomePlayer();
+  party.host = host != 0 ? host->netId : -1;
+  party.used = (unsigned char)n;
+  party.kind = 1;
+  party.flags = 0x61;
+  party.thing = -1;
+  party.time = ai_Time_rec;
+  cm_SendNewParty(&party);
+}
+
 /* the port's (docs/simulation.md, the day's turn): the offices brought in line when the day end had no election
    (amt_UpdateOffices; the round loop's master ran it before the round), the day master's first step, the crimes'
    retirement, his second, the round's settle of every character (main_SettleRound), his third, the characters' day
@@ -3156,6 +3181,7 @@ static void main_DayIncomes(void) {
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
+  main_DayElections();
   if (cm_FindPartyOfKind(1, -1) == 0)
     amt_UpdateOffices();
   gv_SendCrimes();
@@ -4916,33 +4942,7 @@ void main_GameLoop(int ctl) {
         cm_SendTime(&night);
         sv_SetClockOff(0);
       }
-      if ((cm_NetFlags & CM_NET_MASTER) != 0) {
-        /* the office elections: a party (kind 1) of every player (the host the kind 6 one) */
-        if (amt_CheckOfficeColumns() != 0) {
-          memset(&party, 0, sizeof(party));
-          n = 0;
-          for (i = 0; i < 0x300; i++) {
-            if (ai_Chars[i].kind == AICHAR_PLAYER) {
-              party.host = ai_Chars[i].netId;
-              party.members[n] = ai_Chars[i].netId;
-              n++;
-            } else if (ai_Chars[i].kind == AICHAR_NETPLAYER) {
-              party.members[n] = ai_Chars[i].netId;
-              n++;
-            }
-          }
-          party.used = (unsigned char)n;
-          sv_FrameMask = 0x24087;
-          party.kind = 1;
-          party.flags = 0x61;
-          party.thing = -1;
-          party.time = ai_Time_rec;
-          w = cm_SendNewParty(&party);
-          iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
-        }
-        /* the port's: without the election party every machine brings the offices in line in the round's region
-           (main_DayIncomes) */
-      }
+      /* the port's: the office elections are the day's turn's on every machine (main_DayElections) */
       if ((ai_GameFlags & GAME_NETWORK) != 0)
         sv_NetworkSyncWait(0x24087);
       main_BeginPlayerRound();
