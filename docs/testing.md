@@ -157,6 +157,17 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   record is read with the reguildx.pdb of its release, which `zig build dist` writes beside the zip and the release
   workflow attaches to the GitHub release as `reguildx-<tag>.pdb` (saved as reguildx.pdb in the record's folder);
   its crash.txt's link time tells the build.
+- **A sanitizer build** (`-Dsanitize`, e.g. `zig build netsim -Dsanitize -- ...` or `zig build run -Dsanitize`):
+  the game's C with clang's UBSan and the stack protector; the default build has neither. A failed check does not
+  stop the game: src/sanitize/ubsan.c writes each check site once to `ubsan-<pid>.log` in the game's working
+  directory (zig-out/run in netsim): its file, line and column, what failed (the index and the array, the shift, the
+  float and the type it did not fit), then the frames that reached it by name and source line, from
+  zig-out/bin/reguildx.pdb. Not checked is what the C flags define or x86 does alike: signed overflow (`-fwrapv`),
+  null (`-fno-delete-null-pointer-checks`), alignment (packed records), pointer overflow (LLVM fails some units with
+  it next to the bounds check). A smashed stack ends the game with a crash record, whose stack (`zig build stacks`)
+  names the function. The run plays as the default build: its netsum logs agree with a default run's. Some sites
+  are the decompiled code's own forms, not wrong accesses: a loop's end as a field address of the element after an
+  array (`&ai_Chars[768].kind`), a 2D array read through its first row.
 - **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
   run's game port is its own: the first free one from 7531 up (`--port N` names one); a host whose server finds the
   port taken meanwhile starts again on the next. Each checkout stages its own `zig-out/run`, so the logs and saves

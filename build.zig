@@ -22,6 +22,9 @@ pub fn build(b: *std.Build) void {
     // The game's mode, both halves'. Default safe: the Zig half keeps its safety checks (bounds, overflow) at full
     // speed; the C half is optimized alike, without UBSan (cModule).
     const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the game's optimization mode (default: safe)") orelse .safe;
+    // the game's C with UBSan's checks and the stack protector (cModule, docs/testing.md): a build for finding bugs
+    const sanitize_help = "the game's C with UBSan and the stack protector (default: off)";
+    const sanitize = b.option(bool, "sanitize", sanitize_help) orelse false;
 
     // SDL3's MinGW development package: build.zig.zon's, or another one
     const sdl3_dir: std.Build.LazyPath = if (b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: build.zig.zon's)")) |dir|
@@ -83,7 +86,7 @@ pub fn build(b: *std.Build) void {
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
-    const game_mod = cModule(b, target, optimize, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
+    const game_mod = cModule(b, target, optimize, sanitize, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
     game_mod.addIncludePath(b.path("include/dx8"));
     game_mod.addIncludePath(sdl3_include);
     game_mod.addIncludePath(sdl3_net_include);
@@ -722,15 +725,23 @@ fn concat(b: *std.Build, lists: []const []const []const u8) []const []const u8 {
 }
 
 /// A C module of the game: the C half's settings and its sources (paths from the project root).
-fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, flags: []const []const u8, sources: []const []const u8) *std.Build.Module {
+fn cModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    sanitize: bool,
+    flags: []const []const u8,
+    sources: []const []const u8,
+) *std.Build.Module {
     const mod = b.createModule(.{
         .target = target,
         .optimize = optimize,
         .link_libc = true,
         .strip = false,
-        // zig's safe and debug modes would add UBSan traps, which the decompiled C trips
-        .sanitize_c = .off,
-        .stack_protector = false,
+        // zig's safe and debug modes would add UBSan traps, which end the game at the first. -Dsanitize takes zig's
+        // runtime mode, whose link drops the clang runtime the objects name, and replaces its handlers (ubsan.c)
+        .sanitize_c = if (sanitize) .full else .off,
+        .stack_protector = sanitize,
         .omit_frame_pointer = omit_frame_pointer,
     });
     mod.addIncludePath(b.path("include"));
@@ -738,9 +749,30 @@ fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
     // does not newly abort on an overflow the decompiled code may have. Debug keeps both to find them.
     const release: []const []const u8 = &.{ "-DNDEBUG", "-U_FORTIFY_SOURCE" };
     const all = if (optimize == .debug) flags else concat(b, &.{ flags, release });
-    mod.addCSourceFiles(.{ .root = b.path("."), .files = sources, .flags = all });
+    mod.addCSourceFiles(.{
+        .root = b.path("."),
+        .files = sources,
+        .flags = if (sanitize) concat(b, &.{ all, ubsan_flags }) else all,
+    });
+    // the checks' handlers: each failed check is logged once and the game goes on (src/sanitize/ubsan.c)
+    if (sanitize) mod.addCSourceFiles(.{
+        .root = b.path("."),
+        .files = &.{"src/sanitize/ubsan.c"},
+        .flags = &.{ "-std=gnu23", "-fno-sanitize=all" },
+    });
     return mod;
 }
+
+/// -Dsanitize's UBSan checks, each reported and gone on from. Not those the C half's flags define (cFlags) or that
+/// x86 reads alike: signed overflow (-fwrapv; shift-base goes with it), null (-fno-delete-null-pointer-checks),
+/// alignment (x86 reads misaligned data, and the original's records are packed); nor function and vptr, C++'s and
+/// this target's none. Nor pointer-overflow: with the array bounds' check LLVM fails on some units ("64-bit offset
+/// calculated but target is 32-bit"), and the bounds find more.
+const ubsan_flags: []const []const u8 = &.{
+    "-fsanitize=undefined",
+    "-fno-sanitize=signed-integer-overflow,null,alignment,function,vptr,pointer-overflow",
+    "-fsanitize-recover=all",
+};
 
 /// GUID-only libraries mingw ships as source: zig has their sources but no prebuilt archive.
 fn addGuidLibs(b: *std.Build, mod: *std.Build.Module) void {
