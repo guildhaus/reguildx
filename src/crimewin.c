@@ -300,7 +300,6 @@ int ai_BurglaryWindow(AIBLD *place, AIBLD *bld) {
 void ai_BurglaryStart(AIBLD *building) {
   AMOUNTCFG req;
   char buf[0x80];
-  int i;
 
   if (sv_CheckCharacterFlag(building) != 0)
     return;
@@ -429,7 +428,6 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
 
 void ai_EspionageStart(AIBLD *bld) {
   AMOUNTCFG req;
-  int i;
   char buf[0x400];
 
   if (sv_CheckCharacterFlag(bld) != 0)
@@ -642,7 +640,6 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
 
 void ai_AttackStart(AIBLD *building) {
   AMOUNTCFG req;
-  int i;
 
   memset(&req, 0, sizeof(req));
   req.mode = 0x400;
@@ -1335,7 +1332,6 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
 
 void ai_PatrolStart(AIBLD *building) {
   AMOUNTCFG req;
-  int i;
   int r;
 
   r = sv_CheckCharacterFlag(building);
@@ -1434,7 +1430,6 @@ int ai_CityWatchCrewWindow(AIBLD *place, AIBLD *target) {
 
 void ai_RaidStart(AIBLD *building) {
   AMOUNTCFG req;
-  int i;
 
   if (sv_CheckCharacterFlag(building) != 0)
     return;

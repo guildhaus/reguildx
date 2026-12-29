@@ -1439,7 +1439,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
                           ...) {
   int arg0;
   CHACTION *a, *prev;
-  int i, x, z, s;
+  int i;
   int v[0x30];
   va_list args;
 

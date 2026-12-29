@@ -449,14 +449,11 @@ int d2_ClearSurface(D2SURF *surf) {
 void d2_GetPixelColour(int x, int y, D2SURF *surf, unsigned char *rgb) {
   unsigned char r, g, b;
   unsigned char *p;
-  unsigned short c;
   unsigned int bytes = surf->bpp >> 3;
 
   switch (surf->bpp) {
   case 0xf:
   case 0x10:
-    c = surf->bits[surf->pitch * y + x]; /* ours: a case of its own in the image's jump table (tl:0x468cc8) whose
-                                            code is gone; a dead read of the pixel keeps it (the exe splits it) */
     break;
   case 0x18:
     r = surf->bytes[(surf->pitch * y + x) * bytes];

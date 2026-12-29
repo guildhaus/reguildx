@@ -989,7 +989,6 @@ int ai_GuildLevel3RequestCB(AICHAR *pick, int n) {
   int win;
   int id;
   int ok = 0;
-  int r;
 
   win = d2_OpenForm(0, 0, "LOCATIONS\\ZUNFTHAUS\\LEVEL3");
   d2_CentreViewWindows(win);

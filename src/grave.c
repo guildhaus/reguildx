@@ -1375,7 +1375,7 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
   GVYARD *g;
   GVGRAVE *z;
   GVENTRY *e;
-  int i, n, idx;
+  int i, idx;
 
   g = bld->yard;
   if (g == 0)

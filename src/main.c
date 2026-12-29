@@ -1011,7 +1011,6 @@ int main_SearchNetworkGame(int saved) {
   VFSFILE *fp;
   unsigned ts;
   int ret, redraw, ok, f, btn[4], h, n, i, k, list, obj, sel, y;
-  char c;
 
   ret = 0;
   redraw = 1;
@@ -2680,8 +2679,6 @@ int main_ChooseCity(int unused, int host) {
   FILEREC recs[64];
   char name[0x40], objName[0x100];
   LSHDR hdr;
-  char *s, *d;
-  char c;
 
   ret = 0;
   tower = 0;
@@ -2954,11 +2951,9 @@ void main_CloseLoadingScreen(void) {
    "sprache\") into the table 0x75df20 (0x80 slots); returns 1 when done, 0 on errors (a message box "main_PreloadSound(): Could not open sound-definition!") */
 int main_PreloadSound(char *f) {
   struct SBBANK **slot;
-  int *line;
   FILE *fp;
   char *q, *inc;
   char buf[0x100];
-  int i;
 
   memset(main_SoundBanksArray, 0, sizeof(main_SoundBanksArray));
   fp = fopen(f, "rt");
@@ -4695,7 +4690,6 @@ static void main_FindDirectGame(const char *host, int port) {
    game ends with the network error / player left message */
 void main_GameLoop(int ctl) {
   int iv, i, n, w, len;
-  char *text;
   union { /* one buffer: the CD prompt's text, the tutorial message, the autosave request */
     char text[0x100];
     AIMSG msg;

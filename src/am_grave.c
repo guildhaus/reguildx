@@ -374,7 +374,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AICHAR *q;
   AIBLD *list[8];
   GVENTRY *r, *r2;
-  int n, i, k, v, m, t2;
+  int n, i, k, v, m;
 
   r = 0;
   if (b != 0 || a != 0 || p->w050 == 0x7fff)

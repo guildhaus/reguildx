@@ -7652,7 +7652,6 @@ void he_AllocStorm(AIJOB *ev) {
    hours, which the original wrote past late in the day */
 
 void he_RunStormEvent(AIJOB *e) {
-  AIBLD *b;
   int i;
 
   switch (e->stage) {

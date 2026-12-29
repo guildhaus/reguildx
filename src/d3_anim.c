@@ -790,7 +790,7 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
   D3ANIMSLOT *s;
   D3ANIMDATA *data;
   int i, j, n, last, limit, nframes, half, endFrame;
-  char done, released;
+  char done;
   float acc;
 
   if (obj->material) {
@@ -984,11 +984,9 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
               }
             }
           }
-          released = 0;
           if (done) {
             s->flags.b[8] &= ~2;
             if (!(s->flags.b[1] & 8)) {
-              released = 1;
               if (!data->relative)
                 d3anim_ApplyRootMotion(obj, s, s->lastFrame, endFrame, s->turn);
               d3_ReleaseTexture(&obj->material->surf[i], (char *)data);

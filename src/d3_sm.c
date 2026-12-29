@@ -342,15 +342,10 @@ void d3sm_Replace(D3SM *h, int from, int to) {
    world matrices it reads do not depend on the camera (d3_UpdateWorldMatrix) */
 
 void d3sm_Build(D3SM *h, D3FLMAP *t) {
-  D3VECTOR4 pos;
-  D3VECTOR rot;
-  float uv[3][2];
-  unsigned char hs[3];
   D3VECTOR4 box[2];
-  float f, lo, hi;
+  float f;
   int top, bot;
-  int i, j, k, radius, last;
-  D3TRI *tri;
+  int i, k;
   D3SMENTRY *e;
 
   if (!h || h->size <= 0 || !h->data)

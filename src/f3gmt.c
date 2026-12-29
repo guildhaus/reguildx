@@ -1259,7 +1259,6 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   D3OBJECT *cart;
   CHARACTER *model;
   AICHAR *owner;
-  char *name;
   unsigned char set;
   int found;
 
@@ -1646,7 +1645,6 @@ int gm_CollectOffers(int goods) {
 
 AIOBJ *gm_FindMarketObject(int id) {
   AIOBJ *l[8];
-  AIOBJ *o;
   int i;
 
   if (ai_MarketBuilding != 0) {
@@ -6735,7 +6733,6 @@ int gm_FreeCapacity(AIOBJ *s, int id, int n) {
 
 int gm_FreeStallCapacity(AIOBJ *s, int id, int n) {
   AIOBJ *o;
-  AIGOOD *g;
   int stock, cnt;
 
   stock = gm_ListStock(s, id);
@@ -6746,14 +6743,8 @@ int gm_FreeStallCapacity(AIOBJ *s, int id, int n) {
     return stock - o->count;
   }
   cnt = 0;
-  for (o = gm_Query(s->list, 1, 5); o != 0; o = gm_QueryNext()) {
-    /* @original: an unused goods record per object (gm_FreeCapacity's group count without its tests); the
-       dead g leaves no code but makes cnt outrank stock for the callee-saved registers; no plain spelling
-       found (for-init / while / else-block like gm_FreeCapacity's: shape 32; cap <= cnt, cap - cnt <= 0,
-       an early return in the loop, a ternary tail, held in cnt or stock -= count: all further) */
-    g = &ai_Goods[o->id];
+  for (o = gm_Query(s->list, 1, 5); o != 0; o = gm_QueryNext())
     cnt++;
-  }
   if (cnt >= s->cap[0])
     return 0;
   if (stock < n)

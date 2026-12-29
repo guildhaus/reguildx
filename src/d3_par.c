@@ -294,7 +294,6 @@ void par_Draw(D3PARTSYS *ps) {
   PARPOINT *v;
   float size;
   int i, k, n, cnt;
-  unsigned int j;
 
   if (ps->callback)
     par_TakeFrom(ps);

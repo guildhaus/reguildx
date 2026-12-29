@@ -1526,7 +1526,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIBTX *bt;
   AIBLD *bl;
   AIJOB *j;
-  int i, tot, cnt, ones, sel, maxn, lim, k, n, v, r, d, h;
+  int i, tot, cnt, ones, sel, maxn, lim, k, n, v, r, h;
 
   tot = 0;
   ones = 0;
@@ -1585,7 +1585,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
           n = gm_TitlesLeft(r);
           n = n / 2 + n % 2;
           if (n > bt->level && k != gt_KIRCHE) {
-            int v1, d1;
+            int v1;
 
             v1 = (int)(gm_BuildingKindValue(bl->type + 1) * 0.3f);
             if (lim < v1) {
@@ -1632,7 +1632,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   s2.ref = 0;
   s2.arg = 0;
   if (ai_CanBuildType(0, p, b, &s1, &s2, 1)) {
-    int v2, d2;
+    int v2;
 
     v2 = gm_BuildingKindCost(p, s1.ref);
     if (lim < v2) {
@@ -4108,7 +4108,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIOBJ *o;
   LARGE_INTEGER m;
   ORDSTATS d;
-  int x, w, z, r, money, act, v;
+  int x, w, z, r, money, act;
   signed char lvl;
 
   m.LowPart = 0x8000;

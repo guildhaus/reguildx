@@ -425,13 +425,11 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
                       LCAMOUNTROW *rows, AICHAR *viewer) {
   int cols[3];
   int col;
-  int colY;
   char text[0x100];
   int ncols;
   int step;
   int i;
   int j;
-  int off;
   int x;
   int y;
   int left;
@@ -2991,7 +2989,6 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
 
 void ai_ShowSettingGoods(int win, G8SLOT *slots, int *sliders, int *locks) {
   int i;
-  int y;
   int pic;
 
   d2_SetForm(win, 1);
@@ -3751,9 +3748,6 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
   int half;
   int w;
   int h;
-  int x;   /* x, t and mid are unused: the declaration set of ai_CharInfoPanel below counts them */
-  short t; /* the exe's temporary for the x of the sibling / children rows before their text served both */
-  int mid;
   int lo;
   int hi;
   int i;

@@ -697,7 +697,7 @@ void d2_SetQuadAlpha(D2VERTEX *v, unsigned char a) {
    did not add it. */
 D2QUAD *d2_QueueShape(int x, int y, D2SHP *s, float scale) {
   D2QUAD *q;
-  float du, dv, uw, vh, wf, hf, z, rhw;
+  float du, dv, uw, vh, wf, hf, z;
   int w, h, tw;
 
   q = 0;

@@ -573,7 +573,7 @@ static NRBYTYPE nr_SentByType[0x100];
 static unsigned char *nr_Data; /* the whole file */
 static NRREC *nr_Recv, *nr_Sent, *nr_Ticks;
 static int nr_NRecv, nr_NSent, nr_NTicks;
-static int nr_RecvPos, nr_SentPos, nr_TickPos;
+static int nr_RecvPos, nr_TickPos;
 static unsigned int nr_GameFlags, nr_Players;
 /* the comparison of the replay's own sends with the recorded ones: by kind of difference, the sends that differ
    at all, the poll of the first; the recorded sends the replay did not make (at its end) */

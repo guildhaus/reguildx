@@ -639,7 +639,6 @@ int evt_If(void) {
 void evt_Include(void) {
   EVTTOKEN t;
   EVTSCRIPT *sc;
-  char *msg;
   int i;
 
   evt_GetToken(evt_Cur->pc, &t);

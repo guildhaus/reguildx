@@ -1168,7 +1168,6 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   int nWorkers;
   int halfH;
   int bonusButton;
-  AIMSG msg;
   G9DOMIZILROW rows[12];
   char masterText[0x60];
   char hireText[0x80];
@@ -2496,7 +2495,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   int pic;
   int i, j, k, n, v, ok;
   int changed;
-  int x, y, stock, rowH;
+  int x, y, stock;
   int match, notFull, item, ctl, max, price, fee, empty,
       maxEmpty, limit;
   float applied, total, sellPrice, loadPrice, unit;
@@ -4013,7 +4012,6 @@ void lc_TrainTalent(int talent, int price) {
    training message 0x60 (AIMSG.training, as am.c's ai_ExecuteTrainSkill) */
 
 void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
-  AIMSG msg;
   int pics[5];
   int orders[5];
   int discount;
@@ -7622,7 +7620,6 @@ int ai_UpdateEquipRows(int view, int form) {
   AICHAR **sc;
   AIEQUIPROW *row;
   AIOBJ *item;
-  AICHAR *ch;
   int r;
   int i;
   int group;

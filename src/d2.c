@@ -705,7 +705,6 @@ int d2_OpenInputIcon(int x, int y, int icon, unsigned char flags) {
   int obj;
   D2INPUT *in;
   D2PIC *ic;
-  int sh;
   int n, v;
   char fmt[8];
   char buf[16];
@@ -914,11 +913,9 @@ int d2_WinOpenInput(int x, int y, int w, int h, unsigned char flags, int win) {
 int d2_OpenSlider(int x, int y, int len, int p4, int p5, int pic,
                   unsigned int flags) {
   int obj;
-  int i, cnt;
+  int cnt;
   int mw, mh;
   D2PIC *ic0, *ic1, *ic3;
-  D2BANK *frame;
-  D2SURF desc;
 
   obj = d2_NewObject();
   ic1 = &d2_Pics[pic + 1];
@@ -2826,7 +2823,7 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
 void d2_ScrollWindow(int win) {
   D2WIN *w = &d2_WinsTbl[win];
   D2OBJ *o;
-  int i, id, v, f;
+  int i, id, f;
 
   if (w->scrollRemY < 0) {
     w->scrollY -= w->scrollStep;
@@ -3552,7 +3549,7 @@ D2SURF *surf;
   int saved;
   D2WIN *w = &d2_WinsTbl[win];
   D2WIN *w2;
-  int i, ob, in, v, n, p, pw, ph, sw, sh, k;
+  int i, ob, in, v, n, p, pw, ph, sw, sh;
   char buf[32];
   void *pic;
 
@@ -3967,7 +3964,6 @@ int d2_CreateChildWindow(int x, int y, int pw, int h,
                          unsigned int flags, int win) {
   D2WIN *w = &d2_WinsTbl[win];
   int n;
-  int ww, hh;
 
   if (!w->active)
     return -1;
@@ -4196,7 +4192,7 @@ int d2_WinOpenPic(int x, int y, int pic, int win) {
 
 int d2_WinOpenPicStyled(int x, int y, int pic, int win, int a) {
   D2WIN *w = &d2_WinsTbl[win];
-  int obj, bw, bh;
+  int obj;
 
   if (!w->active)
     return -1;
@@ -5262,7 +5258,7 @@ int d2_InputStep(D2INPUT *in) {
 void d2_SetObjValue(int obj, ...) {
   D2OBJ *o;
   D2INPUT *in;
-  int k, mn, mx, v;
+  int k, v;
   unsigned int fl;
   va_list ap;
   int a, b, c, d;

@@ -638,7 +638,7 @@ int init_BuildingKindName(int k, char *out) {
    tail). */
 
 void init_LoadBuildingScene(int k) {
-  int save, uni, n, o, cls;
+  int save, uni, n, cls;
   struct D3OBJECT *d;
   int changed;
   D2FADE *bx;
@@ -2956,12 +2956,10 @@ int init_JoinNetworkGame(int saveName) {
 int init_SetupNewGame(int n) {
   unsigned long t;
   char *p;
-  int i, d;
+  int i;
   unsigned tab[8];
-  unsigned *q;
   AIOBJ *o;
   AIBLD *b;
-  int *pi;
 
   /* single player's own seed (the port's GAME_SOLO: on its in-process session too); a network game's host sends its
      seed with the mission mode. The port's: through the session as CMSYS_GAME_SEED, whose handler seeds rand() and
@@ -3314,8 +3312,6 @@ void init_GiveFirstPlayerBuildings(void) {
 
 int init_ObjectSceneUniverse(AIOBJ *p) {
   int uni;
-  char *d, *s;
-  char c;
 
   if (init_ObjectUniverse[p->id] == -1) {
     if (p == sv_PanelShown) {
@@ -3971,12 +3967,11 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
   CHARACTER *t;
   AICHAR *c;
   struct D3OBJECT *d;
-  int season, cls, i, uni, limit, k;
+  int season, i, uni, limit, k;
   unsigned short proto;
   char *p;
 
   season = gm_ClockSeason(&ai_Time_rec);
-  cls = gm_BuildingClass(b->type);
   p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   o = gm_Query(b->objList, 1, 0, slot);
   if (o == 0 || (proto = o->id) == 0xfd) {

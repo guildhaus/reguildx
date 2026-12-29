@@ -21,21 +21,6 @@ extern AICHAR ai_Chars[768]; /* 0x770b80, the characters (f3gmt.c) */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the function masks its argument to 16 bits (0x42ec00: test si,si; and esi,0xffff) and the shuffler passes the count through mov cx,WORD PTR ds:0x6f0e28 (0x4eadd8), so this TU's callers were compiled against the 16-bit parameter and result; every calling unit declares it so) */
 /* clang-format on */
 
-/* unit split: the declarations of ahm before the moved functions */
-#define ahm_min(a, b) (((a) < (b)) ? (a) : (b))
-#define ahm_max(a, b) (((a) > (b)) ? (a) : (b))
-static __inline int ahm_ClampAttr(char *s) {
-  int v;
-  v = atoi(s);
-  v = v & ((v <= 0) - 1);
-  if (v >= 0xfc)
-    v = 0xfc;
-  return v;
-}
-static __inline double ahm_ClampShare(char *s) {
-  return ahm_min(ahm_max(atof(s) * 0.01, 0.0), 1.0);
-}
-
 /* 0x4ec490, posts the type 99 message (0x4c6170) that makes the alchemist building o (kind 0x1e) create its owner character from the walk step s: o's id, the
    step's prototype entry, the step's name indexes x / y and the +8 of the recipe entry whose id is the prototype's place id (ahm_FindRecipe); -1 when there is no
    such recipe entry. The prototype is copied with its union assignment: that is what makes VC6 hold the entry's address in a register (lea [s+4]). */

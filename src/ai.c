@@ -375,7 +375,7 @@ void ai_MasterUpdate(AICHAR *c) {
 void ai_UpdateCharacters(void) {
   AITIME now;
   AICHAR *c;
-  int n, count, idx, whole, t;
+  int n, count, idx, whole;
   float f;
   char buf[1024];
 
@@ -439,7 +439,6 @@ void ai_UpdateCharacters(void) {
    at 0x1b4 (the flags, budget, product and target) and sets AI_WORK_ORDER_ACTIVE */
 
 void ai_ResetJob(AICHAR *c) {
-  unsigned int *f;
 
   if ((c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) && c->jobId) {
     memset(&c->flags1b4, 0, 16);
@@ -1383,7 +1382,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   char buf[1024];
   char *name;
   int gx, gy; /* the grid cell of a building (ord_GetGridCell) */
-  int i, j, c, k, n, cnt, total, idle, half, found, guard;
+  int i, c, k, n, cnt, total, idle, half, found, guard;
   int r;
   unsigned char kind;
 
@@ -1652,7 +1651,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   AIJOB *job;
   AIBTYPE *bt;
   char *name;
-  int i, j, k, c, r, t;
+  int i, j, k, c, t;
   float max, v, w, bestw;
   AIMSG msg;
   char buf[1024];
@@ -4287,7 +4286,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   AIMSG msg;
   char buf[1024];
   int a, d, ma, mb, x, y;
-  int cnt, r, end;
+  int cnt, end;
 
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE) && (int)util_Random(100) >= n) {
     a = b->level.lvl1c;

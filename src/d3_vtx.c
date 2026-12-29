@@ -21,7 +21,7 @@ void d3_EnvMapCoords(D3OBJECT *obj, D3SURF *part) {
   D3MATRIX m;
   D3VECTOR4 b;
   D3VECTOR4 nv;
-  int n, i, k;
+  int n, i;
   D3ANIMSLOT *slot;
   D3ANIMFRAME *fr;
   D3VERTEX *v;

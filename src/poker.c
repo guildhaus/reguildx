@@ -38,7 +38,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 int ai_PokerStart(AICHAR *p, G10GAME *g) {
   double d;
   int i, j, k;
-  G10CARD *c;
   AICHAR *n;
 
   ai_PokerTab = 0;

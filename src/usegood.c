@@ -2026,7 +2026,6 @@ done:
 
 int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
-  int i;
   AIBLD *bld;
 
   if (ch->kind == AICHAR_PLAYER) {
@@ -2070,7 +2069,6 @@ int ai_UseEventGood(AICHAR *ch, G8USE *use) {
 
 int ai_UseGoodStaffBonus(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
-  int i;
   AIBLD *bld;
 
   if (ch->kind == AICHAR_PLAYER) {

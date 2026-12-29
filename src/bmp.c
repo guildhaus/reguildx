@@ -47,7 +47,6 @@ unsigned char bmp_Load(char *path, unsigned char *data, unsigned char *pal,
   unsigned char *buf = 0;
   unsigned char *bpal = 0;
   unsigned char *tmp;
-  unsigned char *top, *bot;
   unsigned char rle[2];
   VFSFILE *f;
   char is24, want24, load, getpal;

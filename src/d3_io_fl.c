@@ -21,12 +21,11 @@
 D3BGF *d3_FindBGF(char *path, char *name, char *texnames, int ntexsets,
                   int ntex) {
   int a = 0;
-  int b;
   D3BGF *m = 0;
   char kept = 0;
   void *f;
   int *pn;
-  int cnt, off2, idx, j, c;
+  int cnt, off2, idx, j;
   int cb;
   D3VECTOR4 t;
   D3BGFMAT mt;
@@ -153,7 +152,6 @@ void d3_CalcNormals(D3BGF *m) {
   float *v;
   D3BGFPOLY *p;
   D3VECTOR4 s;
-  D3VECTOR *nrm;
   D3BGFVERT *vt;
 
   p = m->polys;
@@ -262,7 +260,6 @@ void d3_CalcBounds(D3BGF *m) {
 
 int d3_FLChunkSize(D3BGF *m, D3BGFDESC *d) {
   int sz, n, i;
-  char *p;
 
   sz = 0x18;
   if (m->nverts > 0)

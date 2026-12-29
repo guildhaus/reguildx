@@ -349,7 +349,6 @@ int ai_ProductionWindow(AIBLD *bld) {
   AIJOB *job;
   int i;
   LCPRODCOL *col;
-  AICHAR *ch;
 
   first = 1;
   if (sv_CheckCharacterFlag(bld) != 0)
@@ -2327,7 +2326,6 @@ void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model)
    lc_GebaeudeAusrichten places it and the build message 0xd (the kind, its cost, the site's position and angles,
    the model) is sent; the right button closes the window */
 void ai_ConstructionWindow(void) {
-  AIMSG msg;
   AIBTYPE *type;
   char amount[0x80];    /* the cost text of a kind */
   char model[MAX_PATH]; /* the model lc_GebaeudeAusrichten picked */

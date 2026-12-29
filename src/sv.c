@@ -4198,7 +4198,7 @@ int ls_GetLanguage();                                 /* 0x5190a0 */
 void sv_UpdatePanel(void) {
   AIBLD *b, *sel;
   AIBTYPE *bt;
-  int cls, i, perms;
+  int cls, perms;
   struct AIOBJ *room;
   AMOUNTCFG st;
 
@@ -7060,10 +7060,6 @@ void sv_UpdateWeather(void) {
   float wx, wy, w;
   int c, k;
   SVSKYREC *sky;
-  /* clang-format off */
-  struct D3TRAIN *rain = d3t_RainCur;  /* @original: unused; naming d3t_RainCur before sv_WeatherHourState
-                                                         makes VC6 reload it first after the rain call (esi before ecx) */
-  /* clang-format on */
 
   sv_WeatherHourState = ai_Time_rec.hour;
   if (d3t_SnowfallCurrent != 0)
