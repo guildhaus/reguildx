@@ -1044,8 +1044,7 @@ void cm_RunFightCommand(int cmd, CMCUTENTRY *slot); /* message 0x55's command, w
 extern int cm_ScenePartyRuns;                          /* 0x6f0d7c */
 struct MSXTRACK *msx_PlayAmbient(char *name, int vol); /* 0x4243f0 */
 void cm_FightLoop(struct CMCUTINFO *a, int ctx);       /* 0x4d88c0 */
-void cm_FightMember(struct CMCUTINFO *a,
-                    int ctx); /* 0x4d8b10, the cm_KindsArr[].askPlayer callback */
+void cm_FightMember(struct CMCUTINFO *a, void *ctx); /* 0x4d8b10, the cm_KindsArr[].askPlayer callback */
 
 extern struct CHARACTER *cm_SceneChars[16]; /* 0x92ca80 */
 extern unsigned int cm_FightStart; /* 0x6f0da4, fight start (d3_Time) */
@@ -1119,7 +1118,7 @@ int cm_AskDeposeVote(struct AICHAR *a, struct AICHAR *b, struct AICHAR *c,
                      int *out); /* 0x4da9e0 */
 int cm_AskElectVote(unsigned char office, struct AICHAR *b, int *ids,
                     int *click);                         /* 0x4dab50 */
-void cm_SessionAskPlayer(CMCUTINFO *r, CMSESSIONREQ *m); /* 0x4dada0 */
+void cm_SessionAskPlayer(CMCUTINFO *r, void *ctx); /* 0x4dada0, ctx: the CMSESSIONREQ */
 
 extern int cm_DuelOver;            /* 0x6f0d94 */
 extern struct AICHAR *cm_DuelLeftPtr; /* 0x92bca4 */
@@ -1166,8 +1165,8 @@ void cm_DuelChooseRound(
     CMCUTINFO *,
     G28REC
         *); /* 0x4dfdd0, the duel round dialog of the party scene (r, the duel record m) */
-void cm_DuelAskAI(CMCUTINFO *r);                /* 0x4dff80 */
-void cm_DuelAskPlayer(CMCUTINFO *r, G28REC *m); /* 0x4dfff0 */
+void cm_DuelAskAI(CMCUTINFO *r, void *ctx);      /* 0x4dff80 */
+void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx);  /* 0x4dfff0, ctx: the party */
 void cm_RunPictureShow(G28REC *m);              /* 0x4e0010 */
 
 int cm_ExecutionAftermath(G28REC *m); /* 0x4e0040 */
@@ -1183,7 +1182,7 @@ int cm_EndWedding(void *arg);    /* 0x4e06d0 */
 int cm_RunSceneTicksOrClick(int ticks, int (*cb)(void *),
                             void *arg);                       /* 0x4e3490 */
 int cm_WaitEventOrClick(int a, int (*cb)(void *), void *arg); /* 0x4e2cc0 */
-int cm_RunWedding(G28REC *m);                                 /* 0x4e0770 */
+void cm_RunWedding(G28REC *m);                                /* 0x4e0770 */
 
 int cm_CheckBirth(G28REC *m); /* 0x4e0e90 */
 extern struct D2INPUT

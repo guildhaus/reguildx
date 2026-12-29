@@ -889,7 +889,8 @@ int cm_AskElectVote(unsigned char office, AICHAR *b, int *ids, int *click) {
    election among the applicants m->ids (cm_AskElectVote, when the character may take the office). The answer and its click
    go to r's session fields, r's text is cleared */
 
-void cm_SessionAskPlayer(CMCUTINFO *r, CMSESSIONREQ *m) {
+void cm_SessionAskPlayer(CMCUTINFO *r, void *ctx) {
+  CMSESSIONREQ *m = ctx;
   AICHAR *c, *holder, *challenger;
   int res, click;
 
@@ -924,7 +925,8 @@ void cm_SessionAskPlayer(CMCUTINFO *r, CMSESSIONREQ *m) {
    character decides itself: mode 1 the one of holder and challenger it trusts more (ai_TrustedOfTwo), mode 2 the applicant
    it trusts most (ai_TrustedOfFour); the answer and its click go to r's session fields, r's text is cleared */
 
-void cm_SessionAskAI(CMCUTINFO *r, CMSESSIONREQ *m) {
+void cm_SessionAskAI(CMCUTINFO *r, void *ctx) {
+  CMSESSIONREQ *m = ctx;
   AICHAR *c, *holder, *challenger;
   int res, click;
 
@@ -1785,7 +1787,8 @@ void cm_RunTrial(G28REC *m) {
    assessor (ids[2] .. ids[4], 0x1529 ..), 5 the judge's sentence of three by the plan's rank (0x1532 / 0x1533, the ones
    gv_CheckSentence refuses disabled), 6 the accused's confession (0x1512). Without a click the default stays */
 
-void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
+void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
+  AIPLAN *m = ctx;
   char prices[7] = {8, 10, 12, 15, 18, 21, 24};
   int btn[7]; /* the instrument buttons */
   int order[7];
@@ -1970,7 +1973,8 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
    r->playerId is the one the plan asks, the character answers its mode 0 .. 6 by the decision functions 0x494020 ..
    0x4946c0 and the answer goes to r->session.answer (mode 0 the plea's amount into r->session.amount too) */
 
-void cm_TrialAskAI(CMCUTINFO *r, AIPLAN *m) {
+void cm_TrialAskAI(CMCUTINFO *r, void *ctx) {
+  AIPLAN *m = ctx;
   AICHAR *c;
   int id, res;
 
@@ -2684,7 +2688,7 @@ void cm_DuelChooseRound(CMCUTINFO *r, G28REC *m) {
    question of cm_DuelRoundDialog (1 / 0 by a roll of 10 > 7), else the choice of cm_DuelChooseRound (4 with 50 %, 2 with
    35 %, 3 with 15 %) */
 
-void cm_DuelAskAI(CMCUTINFO *r) {
+void cm_DuelAskAI(CMCUTINFO *r, void *ctx) {
   int n;
 
   if (cm_ScenePartyRuns == 0) {
@@ -2705,7 +2709,9 @@ void cm_DuelAskAI(CMCUTINFO *r) {
 /* 0x4dfff0, the player's round of the duel (the player's callback of the scene kind 4): the round dialog
    cm_DuelRoundDialog without the party scene, else the party's choice cm_DuelChooseRound */
 
-void cm_DuelAskPlayer(CMCUTINFO *r, G28REC *m) {
+void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx) {
+  G28REC *m = ctx;
+
   if (cm_ScenePartyRuns == 0)
     cm_DuelRoundDialog(r, m);
   else
@@ -2921,11 +2927,11 @@ int cm_EndWedding(void *arg) {
 }
 
 #define WED_STEP(ms)                                                           \
-  if ((r = cm_RunSceneTicksOrClick((ms), cm_EndWedding, &st)) != 0)            \
-  return r /* a pause; a click ends the wedding */
+  if (cm_RunSceneTicksOrClick((ms), cm_EndWedding, &st) != 0)                  \
+  return /* a pause; a click ends the wedding */
 #define WED_WAIT()                                                             \
-  if ((r = cm_WaitEventOrClick(st.scene, cm_EndWedding, &st)) != 0)            \
-  return r /* waits for the speech scene st.scene */
+  if (cm_WaitEventOrClick(st.scene, cm_EndWedding, &st) != 0)                  \
+  return /* waits for the speech scene st.scene */
 #define WED_VOICE(tag)                                                         \
   st.voice = cm_PlayVoice(-7, st.bank, (tag), 0);                              \
   while (sb_IsPlaying(st.voice) != 0) {                                        \
@@ -2936,17 +2942,14 @@ int cm_EndWedding(void *arg) {
    "KIRCHE_HOCHZEIT.ed3", the track "Hochzeit", the sample bank "ADDON\\HOCHZEIT_NEU.sbf", the scenes hochzeit-create (the
    names "a b 1") / -intro and the speeches -reden1 .. -reden4 with their texts 0x1aa9 .. 0x1aad and voices, the pauses
    between; st holds the scene, the view, the bank and the voice for cm_EndWedding. A click ends it at once through
-   cm_EndWedding (its result returned); no result set when one of the couple is not found (a bare return) */
+   cm_EndWedding. The original returned cm_EndWedding's result, which its caller does not read */
 
-int cm_RunWedding(G28REC *m) {
+void cm_RunWedding(G28REC *m) {
   CMWEDDING st;
   char buf[0x100];
   AICHAR *a, *b, *t;
   GMHEAD *ha, *hb;
-  int r;
 
-  /* @original both guards are a bare `return;` in this int function: no return value is set, eax still
-     holds the find's 0 (the guards je straight into the main exit; `return 0` gives each an epilogue copy) */
   a = gm_FindChar(m->members[0]);
   if (a == 0)
     return;
@@ -3045,7 +3048,7 @@ int cm_RunWedding(G28REC *m) {
   io_PrintText((intptr_t)"$C");
   WED_WAIT();
   st.scene = -1;
-  return cm_EndWedding(&st);
+  cm_EndWedding(&st);
 }
 /* 0x4e0e90, the check function of the birth (scene kind 7, run function 0x4e0f70) for its party m: the mother
    m->members[0] and the father m->members[1]; when the mother's partner (her relatives[0]) exists and is not dead
@@ -3634,7 +3637,8 @@ void cm_RunAuction(G28REC *m) {
    both in the player's money, gm_ConvertMoney), before the timer slider runs out (cm_DialogTimer, 1500 ms): button 0 bids
    (r->session.click = 1, the answer the box's value back in the game's money), button 1 passes */
 
-void cm_AuctionAskPlayer(CMCUTINFO *r, CMAUCTION *m) {
+void cm_AuctionAskPlayer(CMCUTINFO *r, void *ctx) {
+  CMAUCTION *m = ctx;
   AICHAR *c;
   int i, price, worth, lim, lo, hi, view, t, box, dlg;
 
@@ -3688,7 +3692,8 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, CMAUCTION *m) {
    below a random 0 .. 1, gives no bid; else r->session.click = 1 and the bid is the price plus a random part of the margin
    (at most the price again) scaled by m->countdown / 10, plus its remainder modulo 32 */
 
-void cm_AuctionAskAI(CMCUTINFO *r, CMAUCTION *m) {
+void cm_AuctionAskAI(CMCUTINFO *r, void *ctx) {
+  CMAUCTION *m = ctx;
   AICHAR *c;
   float lim;
   int i, price, v, x;
@@ -4335,7 +4340,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
   CMCUTINFO next;
   int saved, i, me, prev, h, start;
   AICHAR *c;
-  void (*cb)();
+  CMASK cb;
 
   saved = cut_GetRandSeed();
   cm_ResetCutInfos(party);
@@ -5461,11 +5466,13 @@ int cm_MessageBox(intptr_t id, int flags) {
   d2_CloseView(win);
   return ret;
 }
+/* the picture show's member callback: it asks nobody (the original's 0x44ee40, an empty function of the engine) */
+static void cm_AskNobody(CMCUTINFO *r, void *ctx) {}
 /* 0x4e5730, registers the scene kind: the run function (+0), the callbacks of the members of the kind 6 (+4) and of the others (+8), the check (+0x10) and
    the flag +0xc (1: cm_RunSceneParty asks the members all at once, 0: one after the other) */
 
-void cm_RegisterSceneKind(int kind, void (*run)(), void (*cb4)(), void (*cb8)(),
-                          int (*check)(), char flag) {
+void cm_RegisterSceneKind(int kind, void (*run)(G28REC *), CMASK cb4, CMASK cb8, int (*check)(G28REC *),
+                          char flag) {
   cm_KindsArr[kind].run = run;
   cm_KindsArr[kind].askPlayer = cb4;
   cm_KindsArr[kind].askOther = cb8;
@@ -5485,7 +5492,7 @@ void cm_InitScenes(void) {
     cm_Parties_arr[i].id = -1;
     cm_OwedParties[i].id = -1;
   }
-  cm_RegisterSceneKind(0, cm_RunPictureShow, d3io_NoopCallback, 0, 0, 0);
+  cm_RegisterSceneKind(0, cm_RunPictureShow, cm_AskNobody, 0, 0, 0);
   cm_RegisterSceneKind(1, cm_RunCouncilSession, cm_SessionAskPlayer,
                        cm_SessionAskAI, 0, 0);
   cm_RegisterSceneKind(2, cm_RunTrial, cm_TrialAskPlayer, cm_TrialAskAI,

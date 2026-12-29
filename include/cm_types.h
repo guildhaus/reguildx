@@ -1282,20 +1282,19 @@ typedef struct G28REC {
 } G28REC;
 typedef char cm_AssertG28REC[sizeof(G28REC) == 0x114 ? 1 : -1];
 
-/* a scene kind (cm_KindsArr, 0x92c500, 12 of 0x14 bytes, filled by cm_RegisterSceneKind); the functions are old-style
-   function pointers: the kinds' functions take their own record types (G28REC * or the fight's view, the ask callbacks'
-   context CMSESSIONREQ *, AIPLAN *, CMAUCTION * ..), the dispatch passes the party and the context through */
+/* a member's ask callback of a scene kind: his record and cm_RunSceneParty's context, which is the kind's own
+   (CMSESSIONREQ *, AIPLAN *, CMAUCTION *, the party ..) */
+typedef void (*CMASK)(CMCUTINFO *r, void *ctx);
+
+/* a scene kind (cm_KindsArr, 0x92c500, 12 of 0x14 bytes, filled by cm_RegisterSceneKind) */
 typedef struct CMKIND {
-  void (*run)(); /* 0x00, the scene, called with the party (cm_ExecCutscene) */
-  void (
-      *askPlayer)(); /* 0x04, (CMCUTINFO *, the context): asks a player's character (kind 6), cm_RunSceneParty */
-  void (
-      *askOther)(); /* 0x08, (CMCUTINFO *, the context): asks the other members */
+  void (*run)(G28REC *party); /* 0x00, the scene (cm_ExecCutscene) */
+  CMASK askPlayer;            /* 0x04, asks a player's character (kind 6), cm_RunSceneParty */
+  CMASK askOther;             /* 0x08, asks the other members */
   signed char
       allAtOnce; /* 0x0c, 1: cm_RunSceneParty asks the members all at once, 0: one after the other */
   char pad0d[3];
-  int (
-      *check)(); /* 0x10, called with the party: 0 cancels it (cm_UpdateParties), 0: none */
+  int (*check)(G28REC *party); /* 0x10, 0 cancels the party (cm_UpdateParties), 0: none */
 } CMKIND;
 typedef char cm_AssertCMKIND[sizeof(CMKIND) == 0x14 ? 1 : -1];
 

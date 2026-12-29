@@ -551,12 +551,12 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
    fight loop, which gets the callback's two arguments (VC6 tail-jumps to it; the one-argument cm_FightResult
    call is not a tail call because the callee's argument count differs from the caller's) */
 
-void cm_FightMember(CMCUTINFO *a, int ctx) {
+void cm_FightMember(CMCUTINFO *a, void *ctx) {
   if (cm_ScenePartyRuns == 0) {
     cm_FightResult(a);
     return;
   }
-  cm_FightLoop(a, ctx);
+  cm_FightLoop(a, (int)(intptr_t)ctx);
 }
 /* 0x4d8b30, clears the 16 ints at 0x92ca80 */
 
