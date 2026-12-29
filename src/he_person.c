@@ -6763,10 +6763,10 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId, int *objId);
    cleared, its hour noted) until the next hour, then released (the bit set, cm_SendCharHalt); a walk with more
    stages than 10 less the budget (2 + a random 0 .. 5 + the weather) ends (state 4); every budget / 2 + 1 stages it
    plays an animation (he_PlayGestures) instead of walking on. The next building: above an even roll one of the up to
-   0x20 inns (gm_BuildQuery 1, 5, 0x16) the one he_PickNearBuilding picks (only looked up by gm_FindBuildingById, the
-   walk keeps its building), else the next of the 0x100 buildings in steps of
-   the slot's step whose kind is in HE_WALK_BUILDINGS; the character is sent there (cm_SendChrGotoBuilding
-   "Sim Politicians", its flag 0 for the kinds 0x16 / 7 / 0xf, else 1) */
+   0x20 inns (gm_BuildQuery 1, 5, 0x16) the one he_PickNearBuilding picks (none picked: the walk keeps its
+   building), else the next of the 0x100 buildings in steps of the slot's step whose kind is in HE_WALK_BUILDINGS; the
+   character is sent there (cm_SendChrGotoBuilding "Sim Politicians", its flag 0 for the kinds 0x16 / 7 / 0xf, else
+   1). The original looked the picked inn up and dropped it, so the walk went to its own building again */
 void he_StepWalk(HEWALKSLOT *s) {
   AIBLD *b = 0;
   int held;
@@ -6844,7 +6844,7 @@ void he_StepWalk(HEWALKSLOT *s) {
         e = gm_BuildNext();
       } while (e != 0);
       if (n != 0 && he_PickNearBuilding(c, n, inns, &bldId, &objId) != 0)
-        gm_FindBuildingById(bldId);
+        b = gm_FindBuildingById(bldId);
     }
   } else {
     /* the budget is the step from here, held the buildings left */

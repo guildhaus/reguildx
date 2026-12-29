@@ -5240,7 +5240,8 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
    each one without the flag 1 of flags5a, with a 3D object and the character's own building (bld2) placed, scores
    1 - its distance to that building / the largest such distance (at least 0.01) plus 0.0125 times its skill 9
    (gm_BuildingSkill); the best one (the first when none beats -1) gives *bldId its id and *objId its object 0x120's
-   id; 1 when that building has a 3D object */
+   id; 1 when that building has a 3D object. The original scored the others from an uninitialized distance, which
+   differs between machines; the port gives them no distance's share */
 int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
                         int *objId) {
   float maxDist = 0.01f;
@@ -5252,6 +5253,7 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
   int i, pick = 0;
 
   for (i = 0; i < n; i++) {
+    score[i] = -1.0f;
     if ((blds[i]->flags5a & 1) == 0 && blds[i]->object != 0 && c->bld2 != 0 &&
         c->bld2->object != 0) {
       a = blds[i]->object;
@@ -5267,7 +5269,7 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
   }
   for (i = 0; i < n; i++) {
     score[i] = (float)(gm_BuildingSkill(blds[i], 9, 1) * 0.0125 +
-                       (1.0f - score[i] / maxDist));
+                       (score[i] < 0.0f ? 0.0f : 1.0f - score[i] / maxDist));
     if (best < score[i]) {
       best = score[i];
       pick = i;
