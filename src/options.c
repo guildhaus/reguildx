@@ -1282,7 +1282,7 @@ void ai_PauseGame(void) {
   int flags;
   int r;
 
-  flags = sv_FrameMask & ~0x2000 | 0x100000;
+  flags = (sv_FrameMask & ~0x2000) | 0x100000;
   tb_Paused = 1;
   sv_SetStatusText("Pause");
   ai_GameState = 0;

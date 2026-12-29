@@ -169,7 +169,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
   if (ch->contactSteps < 1 && (ch->kind & 1) &&
       (!ch->slot || !ch->slot->stopped) &&
       (d3_DefaultScene == ch->scene || ch->scene == d3_Scenes_afa5)) {
-    if (n = ch_FindNear300(ch, others)) {
+    if ((n = ch_FindNear300(ch, others))) {
       r = ch_GetNewPath(ch, n, others);
       if (r > 0) {
         if (ch->slot) {
@@ -1173,7 +1173,7 @@ CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
     if (type == 0x33) {
         if (a->args[1] != -1 && a->args[2] == -1)
             __debugbreak();
-        if (!a->args[0] && a->args[1] != -1 || a->args[0] && a->args[1] == -1) {
+        if ((!a->args[0] && a->args[1] != -1) || (a->args[0] && a->args[1] == -1)) {
             ch_RemoveAction(a);
             return 0;
         }

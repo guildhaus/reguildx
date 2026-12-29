@@ -203,7 +203,7 @@ unsigned short path_Expand(D3SM *map, unsigned short head) {
   self = head;
   cur = &map->entries[head];
   head = cur->next;
-  cur->flags = cur->flags & 0xfe | 2;
+  cur->flags = (cur->flags & 0xfe) | 2;
   if (head != 0xffff)
     map->entries[head].prev = cur->prev;
   for (dir = 0; dir < 8; dir++) {
@@ -240,7 +240,7 @@ unsigned short path_Expand(D3SM *map, unsigned short head) {
       if (nb->stamp != path_Stamp || !(nb->flags & 2)) {
         nb->stamp = path_Stamp;
         nb->flags &= ~2;
-        nb->flags = nb->flags & ~path_TestFlag | 1;
+        nb->flags = (nb->flags & ~path_TestFlag) | 1;
         nb->flags |= path_SetFlag;
         if (head == 0xffff) {
           nb->prev = 0xffff;

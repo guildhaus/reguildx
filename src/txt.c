@@ -357,7 +357,7 @@ int txt_OpenText(char *file, int header) {
     memset(line, 0, sizeof(line));
     fgets(line, sizeof(line), f);
     if (!strstr(line, "//")) {
-      if (p = strstr(line, "#outputpath")) {
+      if ((p = strstr(line, "#outputpath"))) {
         p = strchr(p, '"');
         if (!p) {
           mem_Free(txt_Buffer);
@@ -374,7 +374,7 @@ int txt_OpenText(char *file, int header) {
         *q = 0;
         strcpy(txt_BinaryPathStr, p);
       }
-      if (p = strstr(line, "#headerfile")) {
+      if ((p = strstr(line, "#headerfile"))) {
         p = strchr(p, '"');
         if (!p) {
           mem_Free(txt_Buffer);
@@ -391,7 +391,7 @@ int txt_OpenText(char *file, int header) {
         *q = 0;
         strcpy(txt_HeaderName, p);
       }
-      if (p = strstr(line, "#include")) {
+      if ((p = strstr(line, "#include"))) {
         p = strchr(p, '"');
         if (!p) {
           mem_Free(txt_Buffer);

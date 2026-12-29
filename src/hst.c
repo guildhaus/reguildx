@@ -178,8 +178,8 @@ int ai_TokenBishop(int mode, G12ROW *row, int k, char *fmt, char *out) {
       return 0;
   } else {
     i = 0;
-    while (!(ai_IsLivingCharacter((unsigned short)i) &&
-                 ai_Chars[i].officeKind == 0x1a ||
+    while (!((ai_IsLivingCharacter((unsigned short)i) &&
+                 ai_Chars[i].officeKind == 0x1a) ||
              ai_Chars[i].officeKind == 0x15)) {
       if (++i >= 768)
         return 0;

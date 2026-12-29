@@ -526,7 +526,7 @@ void init_LoadObjectScene(int n) {
   cb = 0;
   changed = 0;
   if (ai_GameState != 0 && !(ai_FrameWait > 0)) {
-    fl = sv_FrameMask & 0xfffffff7 | 0x100080;
+    fl = (sv_FrameMask & 0xfffffff7) | 0x100080;
     bx = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0x32, 1);
     k = (unsigned char)bx->flags;
     while ((k & 4) == 0) {
@@ -659,7 +659,7 @@ void init_LoadBuildingScene(int k) {
   if (*slot == -1) {
     if (ai_GameState != 0 &&
         (ai_FrameWait <= 0 || sv_QuickJump.panelFlag != 0)) {
-      fl = sv_FrameMask & 0xfffffff7 | 0x80;
+      fl = (sv_FrameMask & 0xfffffff7) | 0x80;
       bx = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0x32,
                         1);
       n = (unsigned char)bx->flags;
@@ -701,7 +701,7 @@ void init_LoadBuildingScene(int k) {
       return;
     }
     if (ai_GameState != 0 && !(ai_FrameWait > 0)) {
-      fl = sv_FrameMask & 0xfffffff7 | 0x80;
+      fl = (sv_FrameMask & 0xfffffff7) | 0x80;
       bx = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0x32,
                         1);
       n = (unsigned char)bx->flags;

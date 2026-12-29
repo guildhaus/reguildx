@@ -269,7 +269,7 @@ D3SKYLAYER *d3sky_CreateLayer(D3SKY *s, int first, char *tex, D3TEXFLAGS flags,
   D3SKYLAYER *p;
 
   if (s && tex) {
-    if (l = mem_Alloc(sizeof(D3SKYLAYER), "d3_sky:CreateLayer")) {
+    if ((l = mem_Alloc(sizeof(D3SKYLAYER), "d3_sky:CreateLayer"))) {
       l->scale = scale;
       l->offset = offset;
       l->speed = 0;

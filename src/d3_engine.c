@@ -1326,7 +1326,7 @@ void d3_InitObject(D3OBJECT *obj) {
      bitfield writes) give the keys loop's address order (tl:0x432e70, [eax + ebx - 4]) */
   obj->objectFlags &= D3OF_SHADOWFAKE | D3OF_MIRRORED | D3OF_ALPHAALIAS | D3OF_S0;
   obj->stateFlags &= ~(D3OF_TRANSIENT | D3OF_BLOCKED | D3OF_S5);
-  obj->state = obj->state & 8 | D3OF_SCENESAVED | D3OF_RECLIP | 5;
+  obj->state = (obj->state & 8) | D3OF_SCENESAVED | D3OF_RECLIP | 5;
   obj->flags &= ~D3OF_LOD;
   obj->type = 1;
   obj->kind = 0;
@@ -1450,7 +1450,7 @@ D3OBJECT *d3_CloneObject(D3OBJECT *src) {
         d3_AttachMesh(obj, 0, src->material->surf[0].mesh->name);
     }
     obj->objectFlags &= ~D3OF_MIRRORED; /* tl:0x4332d0: the shadow fake bit is copied */
-    obj->state = obj->state & 0xfc | 4;
+    obj->state = (obj->state & 0xfc) | 4;
     d3_SetObjectPos(obj, &obj->pos);
     d3_SetObjectRot(obj, &obj->rotation);
   }
@@ -1793,7 +1793,7 @@ void d3_Render(unsigned int mask, char flag) {
         d3_SetBlendState(r->flags.b[0], (tex->bits & 1) * 2 | (r->flags.b[2] & 1), r->color,
                          (r->flags.b[2] >> 1) & 1, (tex->bits >> 3) & 1);
         if (!(tex->bits & 8) && ((r->subset >> 27) & 1) != (cull == D3DCULL_CW)) {
-          cull = (~r->subset & 0x8000000 | 0x10000000) >> 27;
+          cull = ((~r->subset & 0x8000000) | 0x10000000) >> 27;
           d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CULLMODE, cull);
         }
         r->mesh->lpVtbl->DrawSubset(r->mesh, r->subset & 0x7ffffff);

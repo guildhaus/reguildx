@@ -125,7 +125,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   if (b == 0)
     return;
   t = &ai_BTypesPtr[b->type];
-  if (t->kind != gt_MARKTPLATZ && t->kind != gt_KONTOR && !gm_BuildingGoodsList(b, &bi, 0) ||
+  if ((t->kind != gt_MARKTPLATZ && t->kind != gt_KONTOR && !gm_BuildingGoodsList(b, &bi, 0)) ||
       !gm_StallGoodsList(c, &ci))
     return;
   s = q->loadSlots;

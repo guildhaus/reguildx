@@ -190,7 +190,7 @@ AICHAR *ai_FindPartner(AICHAR *c) {
       o = &ai_Chars[i];
       id = c->id;
       if (i != id && o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER ||
-          ai_WorksForMaster(o) && (o->officeKind || o->secondOffice)) {
+          (ai_WorksForMaster(o) && (o->officeKind || o->secondOffice))) {
         d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0));
         if (ai_RelationMem_arr[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
                 bestf &&
@@ -1240,7 +1240,7 @@ check:
         } else {
           o2 = gm_Query(c->list, 1, 0, ai_arEntries[i].item);
           if (!o2 || o2->count < ai_Goods[ai_arEntries[i].item].batch)
-            ai_arEntries[i].flags = ai_arEntries[i].flags & ~8 | 0x10;
+            ai_arEntries[i].flags = (ai_arEntries[i].flags & ~8) | 0x10;
         }
       } else {
         for (k = 0; k < 4; k++) {

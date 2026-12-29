@@ -895,9 +895,9 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
   for (i = 0; i < 2; i++)
     ai_ProdRows2[i].slots = rows2[store->level.lvl1d][i];
   for (item = gm_Query(store->list, 1, 5); item != 0; item = gm_QueryNext()) {
-    if (value == 2 && ai_Goods[item->id].type == 0x17 ||
-        value != 2 && (ai_Goods[item->id].type == 0x17 ||
-                       ai_Goods[item->id].type == 0x25)) {
+    if ((value == 2 && ai_Goods[item->id].type == 0x17) ||
+        (value != 2 && (ai_Goods[item->id].type == 0x17 ||
+                       ai_Goods[item->id].type == 0x25))) {
       for (i = 0; i < 16; i++)
         if (ai_ProdGoods[i].good == item->id)
           break;

@@ -122,16 +122,16 @@ int qnt_Build(unsigned char *rgb, unsigned int n) {
       qnt_Level[5][i].total = c;
       j = i >> 2;
       qnt_Level[5][i].r =
-          (((((j & 0x1000 | i & 0x800) >> 2 | i & 0x100) >> 2 | i & 0x20) >> 1 |
+          ((((((j & 0x1000) | (i & 0x800)) >> 2 | (i & 0x100)) >> 2 | (i & 0x20)) >> 1 |
             (i & 4) << 1) +
            4) *
           c;
-      qnt_Level[5][i].g = ((((j & 0x800 | i & 0x400) >> 2 | i & 0x80) >> 2 |
-                            (i & 2) << 2 | i & 0x10) +
+      qnt_Level[5][i].g = (((((j & 0x800) | (i & 0x400)) >> 2 | (i & 0x80)) >> 2 |
+                            (i & 2) << 2 | (i & 0x10)) +
                            4) *
                           c;
-      qnt_Level[5][i].b = ((((j & 0x400 | i & 0x200) >> 2 | i & 0x40) >> 1 |
-                            ((i & 1) << 2 | i & 8) << 1) +
+      qnt_Level[5][i].b = (((((j & 0x400) | (i & 0x200)) >> 2 | (i & 0x40)) >> 1 |
+                            ((i & 1) << 2 | (i & 8)) << 1) +
                            4) *
                           c;
       idx = i;
@@ -243,17 +243,17 @@ int qnt_Map(unsigned char *rgb, unsigned char *out, int w, int h, int dither) {
       for (i = 0; i < 0x8000; i++)
         if (qnt_Level[5][i].count)
           lut[i] = qnt_Nearest(
-              (unsigned char)(i >> 7) & 0x80 | (unsigned char)((i & 4) << 1) |
-                  (unsigned char)(i >> 1) & 0x10 |
-                  (unsigned char)(i >> 3) & 0x20 |
-                  (unsigned char)(i >> 5) & 0x40,
-              (unsigned char)(i >> 6) & 0x80 | (unsigned char)(i >> 4) & 0x40 |
-                  (unsigned char)(i >> 2) & 0x20 |
-                  (unsigned char)((i & 2) << 2) | (unsigned char)i & 0x10,
-              (unsigned char)(((i & 1) << 2 | i & 8) << 1) |
-                  (unsigned char)(i >> 1) & 0x20 |
-                  (unsigned char)(i >> 3) & 0x40 |
-                  (unsigned char)(i >> 5) & 0x80);
+              ((unsigned char)(i >> 7) & 0x80) | (unsigned char)((i & 4) << 1) |
+                  ((unsigned char)(i >> 1) & 0x10) |
+                  ((unsigned char)(i >> 3) & 0x20) |
+                  ((unsigned char)(i >> 5) & 0x40),
+              ((unsigned char)(i >> 6) & 0x80) | ((unsigned char)(i >> 4) & 0x40) |
+                  ((unsigned char)(i >> 2) & 0x20) |
+                  (unsigned char)((i & 2) << 2) | ((unsigned char)i & 0x10),
+              (unsigned char)(((i & 1) << 2 | (i & 8)) << 1) |
+                  ((unsigned char)(i >> 1) & 0x20) |
+                  ((unsigned char)(i >> 3) & 0x40) |
+                  ((unsigned char)(i >> 5) & 0x80));
       for (i = 0; i < n; i++) {
         out[i] = lut[qnt_R[rgb[0]] + qnt_B[rgb[2]] + qnt_G[rgb[1]]];
         rgb += 3;
@@ -303,10 +303,10 @@ int qnt_Map(unsigned char *rgb, unsigned char *out, int w, int h, int dither) {
           cur[1] = 0;
           cur[0] = 0;
           for (x = 0; x < w; x++) {
-            r = cl[rgb[0] + (prev[0] + 8 >> 4)];
-            g = cl[rgb[1] + (prev[1] + 8 >> 4)];
-            b = cl[rgb[2] + (prev[2] + 8 >> 4)];
-            k = ((r & 0xf8) << 5 | g & 0xf8) << 2 | b >> 3;
+            r = cl[rgb[0] + ((prev[0] + 8) >> 4)];
+            g = cl[rgb[1] + ((prev[1] + 8) >> 4)];
+            b = cl[rgb[2] + ((prev[2] + 8) >> 4)];
+            k = ((r & 0xf8) << 5 | (g & 0xf8)) << 2 | b >> 3;
             if (cache[k] < 0)
               cache[k] = qnt_Nearest(r, g, b);
             *out = (unsigned char)cache[k];

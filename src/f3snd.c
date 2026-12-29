@@ -783,9 +783,9 @@ void snd_UpdateMusic(void) {
     b2 = ai_FallbackBuilding;
     room = sv_PanelShown;
     if (!(t - snd_LastDecision > 40000 && trk != snd_SpecialTrack &&
-          (ai_PlayerBuilding != 0 && snd_TrackBuilding != ai_PlayerBuilding ||
-           b2 != 0 && snd_TrackBuilding != b2 ||
-           ai_PlayerBuilding == 0 && b2 == 0 && snd_TrackBuilding != 0)) &&
+          ((ai_PlayerBuilding != 0 && snd_TrackBuilding != ai_PlayerBuilding) ||
+           (b2 != 0 && snd_TrackBuilding != b2) ||
+           (ai_PlayerBuilding == 0 && b2 == 0 && snd_TrackBuilding != 0))) &&
         (snd_TrackRoom == room || snd_TrackBuilding == 0 ||
          ai_BTypesPtr[snd_TrackBuilding->type].kind != gt_WOHNUNG))
       return;

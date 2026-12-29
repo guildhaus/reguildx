@@ -134,7 +134,7 @@ char d3anim_MapBones(D3OBJECT *obj) {
   if (obj && (mat = obj->material)) {
     for (i = 0; i < 3; i++) {
       bs = &mat->surf[0].slots[i];
-      if (anim = bs->data) {
+      if ((anim = bs->data)) {
         bs->mapAll = -1;
         n = 0;
         for (k = 0; n < 4 && k < anim->nbones; k++) {
@@ -184,7 +184,7 @@ void d3anim_PoseBones(D3OBJECT *obj) {
       D3_ZERO(acc, sizeof(acc));
       for (k = 0; k < 3; k++) {
         s = &obj->material->surf[0].slots[k];
-        if (data = s->data) {
+        if ((data = s->data)) {
           D3VECTOR4 v;
 
           for (b = 0; b < 4; b++) {
@@ -1095,7 +1095,7 @@ D3PATH *d3anim_CreatePath(D3OBJECT *obj, D3ANIMFLAGS f, int nkeys,
     p->maxStep = 100;
     p->fadeEnd = 1.0f;
     p->flags.b[1] &= ~0x20;
-    p->flags.b[8] = p->flags.b[8] & ~0x20 | 0x10;
+    p->flags.b[8] = (p->flags.b[8] & ~0x20) | 0x10;
     p->frameTime = 0;
     p->keys = mem_Alloc(nkeys * sizeof(D3PATHKEY), "d3_int:CrObjAnimFrameData");
     D3PATH_COPY(p->keys, keys, p->nkeys * sizeof(D3PATHKEY));
@@ -1425,7 +1425,7 @@ D3ANIMSLOT *d3anim_StartAnim(D3SURF *ctl, char *name, D3ANIMFLAGS f) {
       }
       s->flags = f;
       s->flags.b[1] &= ~0x20;
-      s->flags.b[8] = s->flags.b[8] & ~0x48 | 0x10;
+      s->flags.b[8] = (s->flags.b[8] & ~0x48) | 0x10;
       if (f.b[0] == 1)
         s->flags.b[1] |= 0x10;
       s->attachFirst = s->attachLast = s->attachBone = -1;

@@ -600,9 +600,9 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
     return 0;
   }
   strcpy(buf, name);
-  if (p = strrchr(buf, '_')) {
+  if ((p = strrchr(buf, '_'))) {
     p++;
-    if (q = strrchr(p, '_'))
+    if ((q = strrchr(p, '_')))
       *q = 0;
     strcpy(ch->body, p);
     p[-1] = 0;
@@ -1398,7 +1398,7 @@ int ch_RemoveAction(CHACTION *a) {
 int ch_ClearActions(CHARACTER *ch) {
   CHACTION *a;
 
-  while (a = CH_ACTIONS(ch)) {
+  while ((a = CH_ACTIONS(ch))) {
     if (a->type == '-' && a->u.walk.path) {
       mem_Free(a->u.walk.path);
       a->u.walk.path = 0;
@@ -1471,7 +1471,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
   for (i = 0; i < ch_ActDefinitionsTbl[a->type].nargs; i++)
     a->args[i] = v[i];
   if (type == 0x33) {
-    if (!a->args[0] && a->args[1] != -1 || a->args[0] && a->args[1] == -1) {
+    if ((!a->args[0] && a->args[1] != -1) || (a->args[0] && a->args[1] == -1)) {
       err_Message("ch_InsertAction(): move2universe: invalid combination of "
                   "ids and universeindex");
       ch_RemoveAction(a);
@@ -1515,7 +1515,7 @@ int ch_PlaceOnGround(CHARACTER *ch, int force) {
     pos.z = obj->pos.z;
     if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
       type = h->entries[h->size * z + x].type;
-      if (force || type != 0 && type != 0xd) {
+      if (force || (type != 0 && type != 0xd)) {
         if (ch->scene->map)
           map_Pick(ch->scene->map, &pos.v, CH_GROUND_LOD, &x, &z, &y);
         if (!d3t_SceneIndex(ch->scene))
@@ -2798,7 +2798,7 @@ void ch_ActMove2Universe(CHACTION *a) {
     ch_RemoveAction(a);
     return;
   }
-  if (!a->args[0] && a->args[1] != -1 || a->args[0] && a->args[1] == -1) {
+  if ((!a->args[0] && a->args[1] != -1) || (a->args[0] && a->args[1] == -1)) {
     if (!a->args[0] && a->args[1] != -1)
       err_Message(
           "ch_Move2Universe(): invalid combination of ids and universeindex "
@@ -2850,8 +2850,8 @@ void ch_ActMove2Universe(CHACTION *a) {
   ch->pos.z = 0;
   ch_SetVisible(ch, 1);
   if (cur == a->args[0]) {
-    if (ch->group != -1 && ch_CurrentGroup != ch->group ||
-        ch_CurrentScriptGroup != -1 && ch_CurrentScriptGroup != ch->scriptGroup)
+    if ((ch->group != -1 && ch_CurrentGroup != ch->group) ||
+        (ch_CurrentScriptGroup != -1 && ch_CurrentScriptGroup != ch->scriptGroup))
       ch_SetVisible(ch, 0);
   }
   if (a->next && a->next->type == 0x38)
@@ -2880,7 +2880,7 @@ int ch_FollowGround(CHACTION *a) {
     pos.z = obj->pos.z;
     if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
       type = h->entries[h->size * z + x].type;
-      if (type && type != 13 || ch->scene->map) {
+      if ((type && type != 13) || ch->scene->map) {
         obj = ch->obj;
         if (ch->scene->map) {
           map_Pick(ch->scene->map, &obj->pos, CH_GROUND_LOD, &x, &z, &y2);

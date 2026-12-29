@@ -911,7 +911,7 @@ void ai_PokerNpcSetStake(void) {
           ai_PokerTab->stake;
     else
       ai_PokerTab->stake2 =
-          util_Random(ai_PokerTab->money - ai_PokerTab->stake >> 1) +
+          util_Random((ai_PokerTab->money - ai_PokerTab->stake) >> 1) +
           ai_PokerTab->stake;
   }
 }

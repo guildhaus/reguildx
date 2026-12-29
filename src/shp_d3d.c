@@ -159,7 +159,7 @@ int d2_DecodeShape32(int x, int y, D2FILESHP *s, D2SURF *surf) {
         n = r->n;
         p = (unsigned char *)(r + 1);
         for (i = 0; i < n; i++) {
-          if (r->n >= 4 && i == 0 || i == n - 1)
+          if ((r->n >= 4 && i == 0) || i == n - 1)
             line[i * 4 + 3] = 0xc0;
           else
             line[i * 4 + 3] = 0xff;

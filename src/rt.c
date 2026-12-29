@@ -348,7 +348,7 @@ int rt_ChooseRouteGood(int x, RTPOINT *p) {
   d2_Objs_ptr[o].interactive = 1;
   d2_Objs_ptr[o].style = 3;
   while (sv_RunFrame(rt_ChooseRouteGood, 0x657c7)) {
-    if (dm_L.rup != 0 || ret != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || ret != 0 || (d2_ClickId != -1 && d2_PointerObj == ok))
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
       for (i = 0; i < n + 1; i++) {
@@ -416,7 +416,7 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
   d2_RadioSelect(g, 0);
   d2_ClearInput();
   for (;;) {
-    if (dm_L.rup != 0 || ret != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || ret != 0 || (d2_ClickId != -1 && d2_PointerObj == ok))
       sv_PopRequest = 1;
     if (d2_arRadios[g].sel != last || first) {
       d2_SetForm(w, 2);
@@ -617,7 +617,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
     }
   }
   while (sv_RunFrame(rt_EditPointDialog, 0x657c7)) {
-    if (dm_L.rup != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || (d2_ClickId != -1 && d2_PointerObj == ok))
       sv_PopRequest = 1;
     if (rt_EditRoute == 0 || del == -1 || rt_PointCount(rt_EditRoute) > 1)
       d2_SetObjEnabled(del, 1);
@@ -754,7 +754,7 @@ void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 3],
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 4]);
   while (sv_RunFrame(rt_CartSettingsDialog, 0x657c7)) {
-    if (dm_L.rup != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || (d2_ClickId != -1 && d2_PointerObj == ok))
       sv_PopRequest = 1;
     d2_SetForm(w, 4);
     io_PrintText(c->cart.patrolOn + (TXT_ROUTING_SETTINGS_ACTIVE + 2));

@@ -213,7 +213,7 @@ int ocmd_SetAngle(D3OBJECT **obj, float *x, float *y, float *z) {
 int ocmd_MoveObject(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
   D3OBJECT *o;
 
-  if (o = *obj) {
+  if ((o = *obj)) {
     d3t_PlaceObject(o, (float)*x, (float)*y, (float)*z, o->rotation.x,
                     o->rotation.y, o->rotation.z, *time, 0);
     return 0;
@@ -227,7 +227,7 @@ int ocmd_MoveObject(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
 int ocmd_RotateObject(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
   D3OBJECT *o;
 
-  if (o = *obj) {
+  if ((o = *obj)) {
     d3t_PlaceObject(o, o->pos.x, o->pos.y, o->pos.z, *x * OCMD_DEG,
                     *y * OCMD_DEG, *z * OCMD_DEG, *time, 0);
     return (int)obj;
@@ -241,7 +241,7 @@ int ocmd_RotateObject(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
 int ocmd_MoveObjectRelative(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
   D3OBJECT *o;
 
-  if (o = *obj) {
+  if ((o = *obj)) {
     d3t_PlaceObject(o, *x + o->pos.x, *y + o->pos.y, *z + o->pos.z,
                     o->rotation.x, o->rotation.y, o->rotation.z, *time, 0);
     return 0;
@@ -257,7 +257,7 @@ int ocmd_RotateObjectRelative(D3OBJECT **obj, int *x, int *y, int *z,
                               int *time) {
   D3OBJECT *o;
 
-  if (o = *obj) {
+  if ((o = *obj)) {
     d3t_PlaceObject(
         o, o->pos.x, o->pos.y, o->pos.z, *x * OCMD_DEG + o->rotation.x,
         *y * OCMD_DEG + o->rotation.y, *z * OCMD_DEG + o->rotation.z, *time, 0);

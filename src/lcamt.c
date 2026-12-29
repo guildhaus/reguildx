@@ -3823,7 +3823,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       for (i = 0; i < 6; i++) {
         if (row[i].id != 0xffff) {
           d2_Objs_ptr[row[i].ctrl].interactive =
-              (flags & 1) && (flags & 0xc) == 0 || (flags & 0x10) ? 1 : 0;
+              ((flags & 1) && (flags & 0xc) == 0) || (flags & 0x10) ? 1 : 0;
           txt_Format(rowText, (intptr_t)"%1N7", row[i].id);
           ai_CentredText(rowText, row[i].x, row[i].y + h + 3, 0x50, 0x56);
           if (row[i].id == ch->id)
@@ -3846,9 +3846,9 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       for (i = 0; i < 5; i++) {
         if (children[i].id != 0xffff) {
           d2_Objs_ptr[children[i].ctrl].interactive =
-              (flags & 1) && (flags & 0xc) == 0 ||
-                      (flags & 2) && (flags & 8) &&
-                          ai_Chars[children[i].id].age > 10
+              ((flags & 1) && (flags & 0xc) == 0) ||
+                      ((flags & 2) && (flags & 8) &&
+                          ai_Chars[children[i].id].age > 10)
                   ? 1
                   : 0;
           txt_Format(childText, (intptr_t)"%1N7", children[i].id);
@@ -4154,10 +4154,10 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
         win, 4,
         io_PrintText(TXT_SPIELERINFO_OPTIONSZEILE_SPIELER_WECHSELN, chr->id));
   } else {
-    if (ai_Chars[ai_PlayerId].sex == 0 &&
-            chr->relatives[1] == ai_Chars[ai_PlayerId].netId ||
-        ai_Chars[ai_PlayerId].sex == 1 &&
-            chr->relatives[2] == ai_Chars[ai_PlayerId].netId) {
+    if ((ai_Chars[ai_PlayerId].sex == 0 &&
+            chr->relatives[1] == ai_Chars[ai_PlayerId].netId) ||
+        (ai_Chars[ai_PlayerId].sex == 1 &&
+            chr->relatives[2] == ai_Chars[ai_PlayerId].netId)) {
       if (chr->jobId == 0) {
         if (he_FindEvent(2, 2, chr->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
             chr->f020 <= chr->age + 4) {

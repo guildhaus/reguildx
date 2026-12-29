@@ -344,7 +344,7 @@ int d2_BlitPartMode(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2S
     return 0;
   dstLocked = dst->locked;
   srcLocked = src->locked;
-  if ((dst->tex != 0 && src->tex != 0 || dst->surf != 0 && src->surf != 0) && dst->manualBlit == 0 &&
+  if (((dst->tex != 0 && src->tex != 0) || (dst->surf != 0 && src->surf != 0)) && dst->manualBlit == 0 &&
       src->manualBlit == 0) {
     if (d2_BlitPartD3D(sx, sy, w, h, src, x, y, dst) == 0)
       return 0;

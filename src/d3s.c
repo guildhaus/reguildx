@@ -77,7 +77,7 @@ void d3s_RightEdge(int a, int b) {
   int dy = d3s_EdgeYTbl[b] - d3s_EdgeYTbl[a];
 
   if (dy < 0x10000)
-    d3e_SlopeR = d3e_EdgeXArray[b] - d3e_EdgeXArray[a] * (0x40000000 / dy) >> 14;
+    d3e_SlopeR = (d3e_EdgeXArray[b] - d3e_EdgeXArray[a] * (0x40000000 / dy)) >> 14;
   else
     d3e_SlopeR = (int)(((__int64)d3e_EdgeXArray[b] - d3e_EdgeXArray[a]) * 0x10000 / dy);
   d3s_XRVal = d3e_EdgeXArray[a] + ((((d3s_EdgeYTbl[a] + 0xffff) & ~0xffff) - d3s_EdgeYTbl[a]) * d3e_SlopeR >> 16);
@@ -111,8 +111,8 @@ void d3s_DrawSpans(int rows, int w, unsigned char flags, char top, int y0) {
   } else
     span = d3s_SpanFill;
   for (row = 0; row < rows; row++) {
-    x0 = d3s_nXL + 0xffff >> 16;
-    if ((d3s_SpanLength = (d3s_XRVal + 0xffff >> 16) - x0) > 0)
+    x0 = (d3s_nXL + 0xffff) >> 16;
+    if ((d3s_SpanLength = ((d3s_XRVal + 0xffff) >> 16) - x0) > 0)
       span(d3s_CL_ps7 + (((x0 << 16) - d3s_nXL) * d3s_Area_kz7 >> 16), d3s_Area_kz7, fill, d3s_SpanLength,
            d3s_Dst + x0, d3s_SpanRow_asu2, x0, row + y0, w, d3s_ShadowRadVar);
     d3s_nXL += d3e_SlopeL_val;
@@ -251,24 +251,24 @@ void d3s_ShadowTriangle(float *p, unsigned char *c, unsigned char *dst, int pitc
         d3s_LeftEdgeColor(l, b);
         if (d3s_EdgeYTbl[e] - d3s_EdgeYTbl[d] > 0) {
           d3s_RightEdge(d, e);
-          y = minY + 0xffff >> 16;
+          y = (minY + 0xffff) >> 16;
           d3s_Dst = dst + y * pitch;
           d3s_SpanRow_asu2 = base;
           d3s_ShadowRadVar = radius;
           left = d3s_EdgeYTbl[b] < d3s_EdgeYTbl[e];
           if (left)
-            n = (d3s_EdgeYTbl[b] + 0xffff >> 16) - y;
+            n = ((d3s_EdgeYTbl[b] + 0xffff) >> 16) - y;
           else
-            n = (d3s_EdgeYTbl[e] + 0xffff >> 16) - y;
-          d3s_DrawSpans(n, pitch, flags, 1, minY + 0xffff >> 16);
+            n = ((d3s_EdgeYTbl[e] + 0xffff) >> 16) - y;
+          d3s_DrawSpans(n, pitch, flags, 1, (minY + 0xffff) >> 16);
           if (d3s_EdgeYTbl[b] != d3s_EdgeYTbl[e]) {
             y += n;
             if (left) {
               d3s_LeftEdgeColor(b, e);
-              i = (d3s_EdgeYTbl[e] + 0xffff >> 16) - (d3s_EdgeYTbl[b] + 0xffff >> 16);
+              i = ((d3s_EdgeYTbl[e] + 0xffff) >> 16) - ((d3s_EdgeYTbl[b] + 0xffff) >> 16);
             } else {
               d3s_RightEdge(e, b);
-              i = (d3s_EdgeYTbl[b] + 0xffff >> 16) - (d3s_EdgeYTbl[e] + 0xffff >> 16);
+              i = ((d3s_EdgeYTbl[b] + 0xffff) >> 16) - ((d3s_EdgeYTbl[e] + 0xffff) >> 16);
             }
             d3s_DrawSpans(i, pitch, flags, 0, y);
           }
@@ -286,8 +286,8 @@ void d3s_LeftEdgeColor(int a, int b) {
 
   if (dy < 0x10000) {
     q = 0x40000000 / dy;
-    d3e_SlopeL_val = d3e_EdgeXArray[b] - d3e_EdgeXArray[a] * q >> 14;
-    d3engine_SlopeC_val = d3s_CEdge[b] - d3s_CEdge[a] * q >> 14;
+    d3e_SlopeL_val = (d3e_EdgeXArray[b] - d3e_EdgeXArray[a] * q) >> 14;
+    d3engine_SlopeC_val = (d3s_CEdge[b] - d3s_CEdge[a] * q) >> 14;
   } else {
     d3e_SlopeL_val = (int)(((__int64)d3e_EdgeXArray[b] - d3e_EdgeXArray[a]) * 0x10000 / dy);
     d3engine_SlopeC_val = (int)(((__int64)d3s_CEdge[b] - d3s_CEdge[a]) * 0x10000 / dy);
@@ -426,7 +426,7 @@ void d3s_FreeSlot(D3MESHSUB *slot) {
   D3SCENT *c;
 
   if (slot->tex) {
-    if (c = slot->cache) {
+    if ((c = slot->cache)) {
       c->owner = 0;
       c->tex = 0;
       c->size = 0;

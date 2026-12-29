@@ -842,10 +842,10 @@ void d3fl_PrepareWater(D3FLMAP *map) {
         for (i = 0; i < map->size; i++) {
           /* the water corners of the quad as bits: (i, j) 8, (i, j + 1) 4, (i + 1, j) 2, (i + 1, j + 1) 1 */
           q = map->types[map->size * j + i] == map->watertype;
-          q = q * 2 | map->types[((j + 1) & map->mask) * map->size + i] ==
-                          map->watertype;
-          q = q * 2 | map->types[map->size * j + ((i + 1) & map->mask)] ==
-                          map->watertype;
+          q = q * 2 | (map->types[((j + 1) & map->mask) * map->size + i] ==
+                          map->watertype);
+          q = q * 2 | (map->types[map->size * j + ((i + 1) & map->mask)] ==
+                          map->watertype);
           q *= 2;
           switch (q |
                   (unsigned char)(map->types[((j + 1) & map->mask) * map->size +
@@ -900,7 +900,7 @@ void d3fl_PrepareWater(D3FLMAP *map) {
           if (!(tex = tex_Find("EF_WASS_06A_2T_W_AN0"))) {
             f.all = 0;
             f.b[0] = 0xac;
-            if (tex = tex_Load("EF_WASS_06A_2T_W_AN0", f, 0, 0))
+            if ((tex = tex_Load("EF_WASS_06A_2T_W_AN0", f, 0, 0)))
               tex_Reload(tex);
           }
           for (j = first; j < map->nregions; j++) {
@@ -1380,7 +1380,7 @@ int d3fl_LoadTexture(D3FLMAP *map, char *name, int idx) {
       if (tex_FindFile(buf)) {
         f.all = 0;
         f.b[0] = 0xff;
-        if (map->tex[k] = tex_Load(buf, f, 0, 0)) {
+        if ((map->tex[k] = tex_Load(buf, f, 0, 0))) {
           tex_Reload(map->tex[k]);
           return k;
         }

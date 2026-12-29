@@ -607,7 +607,7 @@ int chc_KillCharacterAnimations(CHARACTER **ch) {
               "DeleteCharacterAnimations(): Invalid character");
     return 0;
   }
-  if (a = ch_ViewHead(*ch)) {
+  if ((a = ch_ViewHead(*ch))) {
     a->stop = 1;
     while (a->next)
       ch_RemoveAction(a->next);

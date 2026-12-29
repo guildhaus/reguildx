@@ -7201,7 +7201,7 @@ void sv_AdvanceGame(void) {
   sp = ai_OptionSpeed;
   if (ai_RunAllows(8) != 0) {
     ai_CampaignStep(0xb, 0, 0, 0);
-    mask = mask & 0xffffc3e7 | 0xc0;
+    mask = (mask & 0xffffc3e7) | 0xc0;
     sv_Advancing = 1;
     ai_OptionSpeed = 0x2ee;
     cm_SpeedFactor = 4.9375f;

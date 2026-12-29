@@ -485,7 +485,7 @@ void d3_AddFLChunk(char *path, char weld) {
           out,
           ((desc.mats[i].c3 << 4 | desc.mats[i].c6) * 2 | desc.mats[i].c5) * 2 |
               desc.mats[i].c2);
-      bio_wr_c(out, desc.mats[i].c7 & 0xfe | desc.mats[i].pad4);
+      bio_wr_c(out, (desc.mats[i].c7 & 0xfe) | desc.mats[i].pad4);
       bio_wr_c(out, desc.mats[i].c8);
       bio_wr_c(out, desc.mats[i].c9);
     }
