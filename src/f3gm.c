@@ -1547,8 +1547,9 @@ GMHEAD *gm_CharNameRecord(int id) {
         gm_OwnNameHeadsTbl[gm_OwnNameHeadLast].heads[i] = v - 0x639;
       return &gm_OwnNameHeadsTbl[gm_OwnNameHeadLast];
     }
+    /* the port's: by the netId, where the original drew rand(), each machine's own in a message's handler */
     if (ai_Chars[id].kind == AICHAR_SPAWN_SPY)
-      return gm_SpyHeads + util_Random(3);
+      return gm_SpyHeads + (unsigned int)ai_Chars[id].netId % 3;
     if (ai_Chars[id].jobId != 0) {
       if (ai_Chars[id].sex == 0)
         p = gm_JobHeadsMale;
@@ -1800,10 +1801,12 @@ int gm_Portrait(const AICHAR *c) {
 /* 0x4fbb80, creates the model of the character c (its model, ch_Create with the model name of its head record)
    in the scene scene: at the dummy named dummy of the object group obj when there is one (in world
    coordinates), else at p (the zero vector when p is 0; no model at all when p and ori are both 0), named
-   "sp_<netId>", its body linked back to c (owner, pickId = id | 0x3000000) and turned to ori when given; copies
-   the model name to c's own head name and chooses the variant and the body's portrait (gm_ShowHeadIcon; the original
-   chose c's picture, gm_ChooseHeadIcon). The current scene is selected again at the end. Returns the model (0 when
-   scene is negative). */
+   "sp_<netId>", its body linked back to c (owner, pickId = id | 0x3000000) and turned to ori when given; chooses
+   the variant and the body's portrait (gm_ShowHeadIcon; the original chose c's picture, gm_ChooseHeadIcon). The
+   current scene is selected again at the end. Returns the model (0 when scene is negative).
+   The original also copied the model name to c's own head name (ownName), shared state, from every model it made:
+   a window's local model (the hostage cell) wrote it on one machine. The port's shared callers write it
+   (gm_TakeOwnName) */
 
 CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
                               D3OBJECT *obj, char *dummy) {
@@ -1813,7 +1816,7 @@ CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
   D3VECTOR *o, *src;
   D3OBJECT *it;
   GMHEAD *rec;
-  char *name, *s, *d;
+  char *name;
   CHARACTER *m;
 
   saved = d3_CurrentScene;
@@ -1849,10 +1852,6 @@ CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
       c->scene->obj->pickId = c->id | 0x3000000;
       if (ori != 0)
         d3_SetObjectRot(c->scene->obj, ori);
-      s = name;
-      d = c->ownName;
-      while ((*d++ = *s++) != 0)
-        ;
       gm_SelectModelVariant(c);
       gm_ShowHeadIcon(c);
     }
@@ -1868,6 +1867,18 @@ done:
    else "dummy_EINGANG") at p turned to ori; it preloads "bewegung/gehen", gets a and b as its group and
    script group, and is hidden when the shown building (ai_PlayerBuilding / ai_FallbackBuilding) is another (the
    port's: not at a door in the town, ch_HideForView). Returns the model or 0. */
+
+/* the port's: the model name of c's head record becomes its own head name, as the original's model creation copied it
+   (gm_CreateCharModel); called by the shared code that makes a character's model, after it, whether this machine's
+   model is made or not */
+void gm_TakeOwnName(AICHAR *c) {
+  GMHEAD *rec = gm_CharNameRecord(c->id);
+
+  if (rec == 0)
+    return;
+  strncpy(c->ownName, rec->name, sizeof(c->ownName) - 1);
+  c->ownName[sizeof(c->ownName) - 1] = 0;
+}
 
 CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
   int saved;
@@ -1903,6 +1914,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
             gm_CreateCharModel(c, sc, p, ori, 0, "dummy_EINGANG");
         } else
           gm_CreateCharModel(c, sc, 0, 0, o->object, "dummy_TUER");
+        gm_TakeOwnName(c);
         if (c->scene != 0)
           ch_PreloadAnims(c->scene, 1, "bewegung/gehen");
         d3if_SelectScene(saved, 1);

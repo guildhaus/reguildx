@@ -4834,6 +4834,7 @@ void he_RunPromotion(AIJOB *e) {
       c->scene = 0;
       c->ownName[0] = 0;
       c->scene = gm_CreateCharModel(c, scene, &pos.v, &rot.v, 0, 0);
+      gm_TakeOwnName(c);
       if (c->scene != 0) {
         c->scene->group = group;
         c->scene->scriptGroup = scriptGroup;

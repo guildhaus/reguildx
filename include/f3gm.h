@@ -146,6 +146,7 @@ struct GMHEAD *gm_NameRecord(
     int kind,
     int id); /* 0x4fb330, the name record (0x44 bytes, the name at +4) with the id in the table of the sex kind (0 / 1), or the first free one */
 struct GMHEAD *gm_CharNameRecord(int id); /* 0x4fb390 */
+void gm_TakeOwnName(struct AICHAR *c);
 struct CHARACTER *gm_CreateCharModel(struct AICHAR *c, int scene,
                                      struct D3VECTOR *p, struct D3VECTOR *ori,
                                      struct D3OBJECT *obj,
