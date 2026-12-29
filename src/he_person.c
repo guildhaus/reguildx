@@ -2575,8 +2575,10 @@ void he_AllocGeselle(AIJOB *e) {
   int slot;
 
   gm_FindById(&b, 0, 0, g->geselleBldId);
-  if (b == 0)
+  if (b == 0) {
     he_FreeEvent(e);
+    return;
+  }
   t = &ai_BTypesPtr[b->type];
   slot = cm_SendHire(b, AICHAR_WORKER, t->title, 0);
   c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
@@ -2603,8 +2605,10 @@ void he_RunGeselle(AIJOB *e) {
   gm_AddTime(&e->end, 0, 4, 0);
   gm_FindById(&bld, 0, 0, e->geselleBldId);
   gm_FindById(0, 0, &chr, e->geselleChrId);
-  if (e->stage == -2 || bld == 0)
+  if (e->stage == -2 || bld == 0) {
     he_FreeEvent(e);
+    return;
+  }
   if (e->stage == 0) {
     c = e->geselleHired != -1 ? gm_FindChar(e->geselleHired) : 0;
     if (c != 0) {
