@@ -74,7 +74,7 @@ extern G17MSG cm_SendRing[];
 #include "gv_types.h"
 #include "ai_bld.h" /* AIBLD, AIBTYPE */
 
-struct AMTREC; /* file-scope tag for the prototypes below */
+struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 

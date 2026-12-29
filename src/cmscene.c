@@ -284,7 +284,7 @@ typedef struct CMSESSIONCOL {
   int kind;
   int decided; /* 0: amt_ElectOffices settled it, without the session */
   int n;
-  AMTREC offices[6];
+  AMTOFFICE offices[6];
   int nh;
   int holders[6];   /* the voters' netIds */
   int holderIdx[6]; /* their office's index in offices[] */
@@ -322,7 +322,7 @@ void cm_RunCouncilSession(G28REC *a) {
       "sitzungen_flug_rat.esc",      "sitzungen_flug_diebe.esc",
       "sitzungen_flug_wache.esc",    "sitzungen_flug_zunft.esc"};
   G28REC saved;
-  AMTREC offices[6];
+  AMTOFFICE offices[6];
   AICHAR *present[8]; /* the party's characters at the start */
   AICHAR *
       holders[6]; /* the column's office holders who are not held: the voters */
@@ -833,7 +833,7 @@ int cm_AskDeposeVote(AICHAR *a, AICHAR *b, AICHAR *c, int *out) {
    pick ai_TrustedOfFour proposes. *click is cleared; -1 when the office, its kind or every applicant is missing */
 
 int cm_AskElectVote(unsigned char office, AICHAR *b, int *ids, int *click) {
-  AMTREC rec;
+  AMTOFFICE rec;
   AMTKIND kind;
   AICHAR
   *cand[4]; /* first the office's applicants, then the characters of ids */
@@ -980,7 +980,7 @@ static int cm_AnswerSlot(const G28REC *p, int netId) {
 
 /* the applicants of the office o an election lists, as the original's session took them: the first o->applicants (at
    most 4) characters by slot that applied for its kind, -1 after them */
-static void cm_CouncilApplicants(const AMTREC *o, int ids[4]) {
+static void cm_CouncilApplicants(const AMTOFFICE *o, int ids[4]) {
   int i, n;
 
   for (i = 0, n = 0; i < 768 && n < o->applicants && n < 4; i++)
@@ -1040,7 +1040,7 @@ static void cm_ResolveCouncil(G28REC *a) {
   CMSESSIONREQ req;
   CMSESSIONCOL *col;
   CMSESSIONVOTE *v;
-  AMTREC *o;
+  AMTOFFICE *o;
   AICHAR *holders[6], *applicants[4];
   AICHAR *c, *holder, *challenger;
   unsigned int seed;
@@ -1222,7 +1222,7 @@ typedef struct CMCOUNCILQ {
    in the decided column he holds an office of, per office its deposition (the deposition dialog) or its election
    of 2 or more applicants he may vote in (the election dialog); their count, at most 6 */
 static int cm_CouncilQuestions(AICHAR *c, CMCOUNCILQ q[6]) {
-  AMTREC o[6];
+  AMTOFFICE o[6];
   CMSESSIONREQ *req;
   int k, n, i, j, nq = 0;
 
@@ -3527,7 +3527,7 @@ static void cm_ResolveDuel(G28REC *m) {
   CMDUELLOG *log = &cm_DuelLogs[cm_DuelLogNext];
   AICHAR *c[2], *w, *h;
   AMTKIND kind;
-  AMTREC office;
+  AMTOFFICE office;
   char text[0x400];
   int s, i;
 

@@ -50,7 +50,7 @@ extern G17MSG cm_SendRing[];
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
-struct AMTREC; /* file-scope tag for the prototypes below */
+struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 
@@ -333,8 +333,9 @@ void ai_CreatePersonnelRow(int x, int y, G9DOMIZILROW *row) {
 }
 /* 0x5aa1f0, fills the personnel book row row with the worker ch (700 B): the worker's portrait (+0x18c) as the
    icon, its name in the first text control, the opinion slider; a worker without a job (jobId 0) gets the status
-   line by the owner's title against the building type's two job titles (AIBTYPE.title2 / title): with v174 the
-   texts 0x1a39 / 0x1a3a after it, else 0x1a3b / 0x1a3c; with bars the skills [3] / [2] as value bars; the slider
+   line by its staff kind against the building type's two (AIBTYPE.apprenticeKind / journeymanKind): with v174 the
+   texts 0x1a39 / 0x1a3a after it ("Lehrlingsjahre" / "Gesellenjahre"), else 0x1a3b / 0x1a3c ("Lehrling" /
+   "Geselle"); with bars the skills [3] / [2] as value bars; the slider
    shows the player's opinion of the owner (gm_Opinion, -128 .. 127 as 0 .. 100) */
 
 void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
@@ -357,17 +358,17 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   d2_Objs_ptr[row->pic].user = ch;
   v = ch->jobDays;
   if (v != 0 && ch->jobId == 0) {
-    if (row->ch->title == bt->title2)
+    if (row->ch->title == bt->apprenticeKind)
       txt_Format(text, (intptr_t)"%i %s", v, TXT_MN_PERSONALBUCH_QUARTALE);
-    else if (row->ch->title == bt->title)
+    else if (row->ch->title == bt->journeymanKind)
       txt_Format(text, (intptr_t)"%i %s", v, TXT_MN_PERSONALBUCH_QUARTALE + 1);
     d2_SetObjText(row->name, text);
     d2_Objs_ptr[row->name].centred = 1;
     d2_Objs_ptr[row->name].w = 0xa0;
   } else if (ch->jobId == 0) {
-    if (row->ch->title == bt->title2)
+    if (row->ch->title == bt->apprenticeKind)
       txt_Format(text, (intptr_t)"%s", TXT_MN_PERSONALBUCH_QUARTALE + 2);
-    else if (row->ch->title == bt->title)
+    else if (row->ch->title == bt->journeymanKind)
       txt_Format(text, (intptr_t)"%s", TXT_MN_PERSONALBUCH_QUARTALE + 3);
     d2_SetObjText(row->name, text);
     d2_Objs_ptr[row->name].centred = 1;
@@ -1029,7 +1030,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
           hireButton =
               d2_GetWinObj(rows[i].view, 2,
                            io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN,
-                                        cost, bt->title2 + TXT_PERSONAL_MAENNLICH));
+                                        cost, bt->apprenticeKind + TXT_PERSONAL_MAENNLICH));
         } else if (rows[i].state == 1) {
           d2_SetForm(rows[i].view, 2);
           io_PrintText((intptr_t)"$C");
@@ -1037,7 +1038,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
               d2_GetWinObj(rows[i].view, 2,
                            io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_ENTLASSEN,
                                         rows[i].ch->id));
-          if (rows[i].ch->title == bt->title2)
+          if (rows[i].ch->title == bt->apprenticeKind)
             promoteButton = d2_GetWinObj(
                 rows[i].view, 2,
                 io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN,
@@ -1046,7 +1047,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       }
     }
     if (d2_PointerObj == hireButton && sel != -1) {
-      lc_HireWorker(bld, sel, sv_PanelShown, 1, bt->title2);
+      lc_HireWorker(bld, sel, sv_PanelShown, 1, bt->apprenticeKind);
       sel = -1;
       for (k = 0; k < 3; k++) {
         d2_SetForm(book->views[k], 2);
@@ -1079,11 +1080,11 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
         if (c->sex == 0)
           txt_Format(text2,
                      TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN_FEEDBACK_MAENNLICH,
-                     c->id, bt->title + TXT_PERSONAL_MAENNLICH, a, b);
+                     c->id, bt->journeymanKind + TXT_PERSONAL_MAENNLICH, a, b);
         else
           txt_Format(text2,
                      TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN_FEEDBACK_WEIBLICH,
-                     c->id, bt->title + TXT_PERSONAL_WEIBLICH, a, b);
+                     c->id, bt->journeymanKind + TXT_PERSONAL_WEIBLICH, a, b);
         if (sv_MessageBox((intptr_t)text2, 0) != 0) {
           lc_PromoteWorker(bld, c);
           for (k = 0; k < 3; k++) {
@@ -1412,7 +1413,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
               d2_GetWinObj(rows[i].view, 2,
                            io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_ENTLASSEN,
                                         rows[i].ch->id));
-          if (rows[i].ch->title == bt->title2)
+          if (rows[i].ch->title == bt->apprenticeKind)
             promoteButton = d2_GetWinObj(
                 rows[i].view, 2,
                 io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN,

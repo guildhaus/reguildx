@@ -1505,7 +1505,7 @@ pub const Person = struct {
     }
 };
 
-/// An office kind (AMTREC.kind, AICHAR.officeKind): an index of amt_Kinds, not 0 (none).
+/// An office kind (AMTOFFICE.kind, AICHAR.officeKind): an index of amt_Kinds, not 0 (none).
 pub const OfficeKind = struct {
     kind: u8,
 
@@ -1517,9 +1517,9 @@ pub const OfficeKind = struct {
     }
 };
 
-/// An office record of amt's table (AMTREC, amt_Table_tbl).
+/// An office record of amt's table (AMTOFFICE, amt_Table_tbl).
 pub const Office = struct {
-    raw: *c.AMTREC,
+    raw: *c.AMTOFFICE,
 
     pub fn index(o: Office) u8 {
         return o.raw.office;
@@ -1530,7 +1530,7 @@ pub const Office = struct {
         return if (o.raw.holder == no_owner) null else @fromBackingInt(@as(u32, @bitCast(o.raw.holder)));
     }
 
-    /// AMTREC.holder's none (amt_InitTable)
+    /// AMTOFFICE.holder's none (amt_InitTable)
     const no_owner: c_int = -1;
 };
 
@@ -1633,7 +1633,7 @@ pub const World = struct {
     notice_log: ?*NoticeLog = null,
     /// whether the test player's setups apply (testplay.h tp_SetupsOn: the game flag of the host's TESTSETUP)
     test_setups: bool = false,
-    offices: []c.AMTREC = &.{},
+    offices: []c.AMTOFFICE = &.{},
     /// what World.giveOffice runs; the tests' worlds write the record and the holder's office kind only
     give_office: *const fn (Office, Player) void = giveOfficeFields,
     /// the head of the production settings chain (lcmap.c ai_Settings); null: none
@@ -2318,7 +2318,7 @@ pub const TestWorld = struct {
     events: [4]c.AIJOB = @splat(.{}),
     clock: c.AITIME = .{},
     test_setups: bool = false,
-    offices: [4]c.AMTREC = @splat(.{ .holder = Office.no_owner, .challenger = Office.no_owner }),
+    offices: [4]c.AMTOFFICE = @splat(.{ .holder = Office.no_owner, .challenger = Office.no_owner }),
     settings: [2]c.AIPRODSETTING = @splat(.{}),
     settings_head: [*c]c.AIPRODSETTING = null,
     spare_setting: ?*c.AIPRODSETTING = null,
@@ -2380,7 +2380,7 @@ pub const TestWorld = struct {
         return .{ .raw = &t.offices[i] };
     }
 
-    /// AMTREC.state of an office open for applications (amt.h amt_GetOfficeCandidates)
+    /// AMTOFFICE.state of an office open for applications (amt.h amt_GetOfficeCandidates)
     const office_open = 3;
 
     pub fn setOfficeOwner(_: *TestWorld, o: Office, p: Player) void {
@@ -2840,9 +2840,9 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIJOB", c.AIJOB }, .{ "AITIME", c.AITIME },
-        .{ "AMTREC", c.AMTREC },
+        .{ "AIBLD", c.AIBLD },         .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AIBTYPE", c.AIBTYPE },     .{ "AIGOOD", c.AIGOOD }, .{ "AIJOB", c.AIJOB }, .{ "AITIME", c.AITIME },
+        .{ "AMTOFFICE", c.AMTOFFICE },
     } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT }, .{ "AIPLAYERREC", c.AIPLAYERREC } };
     var checked: usize = 0;
     for (entries) |e| {

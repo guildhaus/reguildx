@@ -1185,7 +1185,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
   unsigned char b;
   int worth;
   AIMSG m;
-  AMTREC office;
+  AMTOFFICE office;
   G28REC party;
   AMTKIND kind;
   int i, k;

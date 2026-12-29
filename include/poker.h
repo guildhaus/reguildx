@@ -3,7 +3,7 @@
 #ifndef POKER_H
 #define POKER_H
 
-struct AMTREC;
+struct AMTOFFICE;
 #include "am.h"
 struct AICHAR;
 struct AMTKIND;

@@ -11,7 +11,7 @@ struct VFSFILE;
 
 struct AIBLD;
 struct AIOBJ;
-struct AMTREC;
+struct AMTOFFICE;
 struct D2SURF;
 struct AIOBJ;
 struct D3SCENE;
@@ -732,7 +732,7 @@ int lc_DeposeOffice(struct AICHAR *me, struct AICHAR *owner, struct AICHAR *ch);
 /* the applicants window's apply button (townwin.c ai_OfficeApplicantsWindow) of me for the office kind office */
 int lc_ApplyForOffice(struct AICHAR *me, unsigned int office);
 /* the dismissal's first button (trialwin.c ai_DismissalHandler): me has the office record office freed */
-int lc_DismissOfficeHolder(struct AICHAR *me, struct AMTREC *office);
+int lc_DismissOfficeHolder(struct AICHAR *me, struct AMTOFFICE *office);
 int ai_InventoryHas(struct AICHAR *ch, int id);              /* 0x5ba6b0 */
 void ai_ObjectAngle(void *out_, struct D3OBJECT *plot);      /* 0x58fd90 */
 void ai_ObjectPosition(struct D3VECTOR *out,

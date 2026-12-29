@@ -44,7 +44,7 @@ extern const float gm_MoodRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;
-struct AMTREC;
+struct AMTOFFICE;
 struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
@@ -539,10 +539,10 @@ int he_RoomBusy(AIBLD *b, unsigned short kind) {
 /* 0x56de10, the run handler of the alchemist's daily laboratory event 0x98 (alloc he_AllocAlchemistDay; the character
    AIJOB.netId): stages -1 / -2 free it, a paused event (opts & 4) waits; without the character or its alchemist record
    the event is ended through cm_SendExSetHE (-1); it is due again next year at a random hour of the next season's
-   day hours and a random quarter hour; a pending bonus adds 0.25 .. 0.5 to the record's value; else a roll of
-   0.25 .. 0.5 above the record's value runs the laboratory scene he_LabIncident with the research state
+   day hours and a random quarter hour; a pending bonus adds 0.25 .. 0.5 to the alchemist's contentment; else a roll of
+   0.25 .. 0.5 above the contentment runs the laboratory scene he_LabIncident with the research state
    (ahm_ResearchState), otherwise the value changes by the state: 1 -0.1 .. -0.2, 2 -0.1 .. -0.25, 3 / 4 -0.1 .. -0.3,
-   none +0.05 .. +0.2 (ahm_SendAddValue); then the event goes on (cm_SendExSetHE 0).
+   none +0.05 .. +0.2 (ahm_SendAddContentment); then the event goes on (cm_SendExSetHE 0).
    The port's: it runs in the events' region on every machine, its sends in place, the incident's news notices; the
    research events 0x95 .. 0x97 it reads are shared as well */
 void he_RunAlchemistDay(AIJOB *e) {
@@ -572,13 +572,13 @@ void he_RunAlchemistDay(AIJOB *e) {
       (int)gm_DayStartHours[season];
   e->end.min = util_Random(4) * 15;
   if (d->ahmDayBonus != 0) {
-    ahm_SendAddValue(c, (util_RandomF() + 1.0f) * 0.25f);
+    ahm_SendAddContentment(c, (util_RandomF() + 1.0f) * 0.25f);
     d->ahmDayBonus = 0;
     cm_SendExSetHE(0, e);
     return;
   }
   state = ahm_ResearchState(c->bld, &id, &done, 1);
-  if ((util_RandomF() + 1.0f) * 0.25f > rec->value) {
+  if ((util_RandomF() + 1.0f) * 0.25f > rec->contentment) {
     he_LabIncident(c, e, c->bld, state);
     cm_SendExSetHE(0, e);
     return;
@@ -598,7 +598,7 @@ void he_RunAlchemistDay(AIJOB *e) {
     delta = util_RandomF() * 0.15f + 0.05f;
     break;
   }
-  ahm_SendAddValue(c, delta);
+  ahm_SendAddContentment(c, delta);
   cm_SendExSetHE(0, e);
 }
 

@@ -344,7 +344,7 @@ void ai_MasterUpdate(AICHAR *c) {
           }
           if (gm_BuildingClass(b->type) != 6 && !found) {
             v = b->type;
-            cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[v].title2, ai_BTypesPtr[v].jobs[0]);
+            cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[v].apprenticeKind, ai_BTypesPtr[v].jobs[0]);
             sprintf(buf,
                     "%i:%02i - %s stellt Meister f\xfc"
                     "r '%s' ein",
@@ -4034,8 +4034,8 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
    0x40, cleared at any other hour): for a building of another owner than a player (kind 6 / 7), or a player's whose
    master's flags1b4 has AI_WORK_ORDER_STAFF, it tells the owner (message 0x32 from the building) the titled
    characters of the building whose job days (v174) have reached 4, counts the building's titled characters plus the
-   nonzero ware counters of its kind 6 sales-tour event, and hires a title-1 worker (message 6 from the building,
-   arg[1] 1, arg[0] the type's title byte title2) when the count is below the type's k231 + k232 - the existing staff
+   nonzero ware counters of its kind 6 sales-tour event, and hires an apprentice (message 6 from the building,
+   arg[1] 1, arg[0] the type's apprenticeKind) when the count is below the type's k231 + k232 - the existing staff
    (flags1c8 bit 8), the master's budget and a random 0x48 roll permitting; the hire costs gm_JobCost(owner, type, -1,
    1), taken from the master's budget */
 
@@ -4063,7 +4063,7 @@ void ai_UpdateStaff(AICHAR *ch) {
       bt = &ai_BTypesPtr[ch->bld->type];
       for (i = 0; i < 768; i++) {
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == ch->bld &&
-            ai_Chars[i].title != 0 && ai_Chars[i].title == bt->title2 &&
+            ai_Chars[i].title != 0 && ai_Chars[i].title == bt->apprenticeKind &&
             ai_Chars[i].jobDays >= 4) {
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_BEFOERDERN;
@@ -4113,7 +4113,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           gm_IsCountrySite(ch->bld);
           msg.hireRoom = -1;
           msg.hireFlag = 1;
-          msg.hireTitle = ai_BTypesPtr[ch->bld->type].title2;
+          msg.hireTitle = ai_BTypesPtr[ch->bld->type].apprenticeKind;
           cm_SendLongMessage(&msg);
           ch->budget -= v;
         }

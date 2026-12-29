@@ -4,7 +4,7 @@
 #ifndef AMT_TYPES_H
 #define AMT_TYPES_H
 
-typedef struct AMTREC { /* 0x18 bytes, one office of the table 0x925120 */
+typedef struct AMTOFFICE { /* 0x18 bytes, one office of the table 0x925120 */
   unsigned char office; /* 0x00, its number (AMTMSG.office, CMSESSIONREQ.office) */
   char pad01[3];
   int holder;         /* 0x04, the holder's netId or -1 */
@@ -15,8 +15,8 @@ typedef struct AMTREC { /* 0x18 bytes, one office of the table 0x925120 */
   char pad11[3];
   int challenger; /* 0x14, the challenger's netId while a deposition is pending (state 2,
                      amt_SendOfficeCandidates), -1 */
-} AMTREC;
-#define AMT_OFFICE_HELD 1 /* AMTREC.state of an office with its owner (amt_SendOfficeOwner) */
+} AMTOFFICE;
+#define AMT_OFFICE_HELD 1 /* AMTOFFICE.state of an office with its owner (amt_SendOfficeOwner) */
 
 typedef struct
     AMTKIND { /* 0x18 bytes, a kind of office (the table 0x60ed58, 30 records) */
@@ -50,7 +50,7 @@ typedef struct
     AMTMSG { /* the office message of amt_SendOfficeMessage (0x4e6680): 15 bytes, the data
                 of message 0x45 (cm_SendOfficeRecord) */
   unsigned char
-      office; /* 0x00, the office (compared with AMTREC.office as a byte) */
+      office; /* 0x00, the office (compared with AMTOFFICE.office as a byte) */
   int owner;  /* 0x01, the new owner's netId or -1 */
   unsigned char state; /* 0x05, the office's new state */
   unsigned char code;  /* 0x06, the code (0xff: none; amt_CheckOfficeMessage) */
@@ -61,7 +61,7 @@ typedef struct
     AMTTRADE { /* the swap message (10 bytes), the data of message 0x5c (cm_SendTradeMessage,
                   amt_SendOfficeSwap) */
   int id;             /* 0x00, the requester's netId */
-  unsigned char office1, office2; /* 0x04, the two offices (AMTREC.office) */
+  unsigned char office1, office2; /* 0x04, the two offices (AMTOFFICE.office) */
   int apPrice;                    /* 0x06, the AP the requester pays, 6 (amt_ExecuteSwapMessage) */
 } AMTTRADE;
 #pragma pack(pop)

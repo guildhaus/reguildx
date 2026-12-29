@@ -227,15 +227,18 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
   unsigned char jobWage4; /* 0x22d */
   unsigned char jobWage5; /* 0x22e */
   unsigned char
-      title; /* 0x22f, the title rank of the type's first job (f3gm_types.h GMBTYPE.title:
-                f3gm.c's worker lists take the characters whose AICHAR.title is this) */
+      journeymanKind; /* 0x22f, the staff kind of the type's journeymen (AICHAR.title, TXT_PERSONAL_MAENNLICH + it:
+                         "Schmiedegeselle", the personnel book's "Geselle"); f3gm.c's worker lists take the
+                         characters of this kind */
   unsigned char
-      title2; /* 0x230, the title rank of the type's second job (cm_SendHire asks a worker of it) */
+      apprenticeKind; /* 0x230, the staff kind of its apprentices ("Schmiedelehrling", the personnel book's
+                         "Lehrling"): a hire asks for one, and one with 4 years served (jobDays) is promoted
+                         (ai_UpdateStaff, HE_BEFOERDERN) */
   unsigned char k231; /* 0x231 */
   unsigned char k232; /* 0x232 */
-  unsigned char titleWage0; /* 0x233, the wage factor of title (gm_JobWage); also the goods value's base
-                               (gm_ObjectValue, gm_ItemPrice) */
-  unsigned char titleWage1; /* 0x234, the wage factor of title2 (gm_JobWage) */
+  unsigned char journeymanWage; /* 0x233, the wage factor of journeymanKind (gm_JobWage); also the goods value's
+                                   base (gm_ObjectValue, gm_ItemPrice) */
+  unsigned char apprenticeWage; /* 0x234, the wage factor of apprenticeKind (gm_JobWage) */
   unsigned char k235; /* 0x235 */
   unsigned char k236; /* 0x236 */
   unsigned char k237; /* 0x237 */

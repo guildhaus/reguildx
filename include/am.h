@@ -6,7 +6,7 @@
 #define AM_H
 struct SHOTREC;
 
-struct AMTREC;
+struct AMTOFFICE;
 struct D3OBJECT;
 struct D3VECTOR;
 struct AMTCAND;
@@ -255,7 +255,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p);                     /* 0x493ea0 */
 int gm_ConvertMoney(int a, unsigned char k);                    /* 0x5085b0 */
 int gm_PlayerFactor(int a, unsigned char k);                    /* 0x5085f0 */
 int amt_GetKind(int k, struct AMTKIND *out);                    /* 0x4e6f80 */
-int amt_GetColumnOffices(int col, int max, struct AMTREC *out); /* 0x4e6fc0 */
+int amt_GetColumnOffices(int col, int max, struct AMTOFFICE *out); /* 0x4e6fc0 */
 
 /* ai.h declares gm_FindById for another use; here it fills an int and takes three more */
 
@@ -440,10 +440,10 @@ int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x498a80 */
 int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1,
                               AIARG *o2); /* 0x498b80 */
 int amt_GetColumnOfficesOwned(int col, int max,
-                              struct AMTREC *out); /* 0x4e7040 */
+                              struct AMTOFFICE *out); /* 0x4e7040 */
 
 int amt_FindOffice(struct AICHAR *c, struct AMTKIND *kind,
-                   struct AMTREC *office); /* 0x4e6030 */
+                   struct AMTOFFICE *office); /* 0x4e6030 */
 
 /* ---- 0x49a0a0..0x4a16f0 (was unk_49a0a0.h) ---- */
 /* G8USE (20 bytes, ai_UseGood's request) is in am_types.h */

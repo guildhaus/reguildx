@@ -85,7 +85,10 @@ typedef struct GMSTOCK {
   int v00c; /* 0x0c, copied from the template (gm_InitMarket); 0, 40, 80 or -1 there */
   int daily[4]; /* 0x10, four counters gm_UpdateMarket clears every day */
   float demand; /* 0x20, the amount the market wants (gm_GoodsDemand) */
-  float mean;   /* 0x24, the mean amount */
+  float currentDemand; /* 0x24, the demand of the day: the market supervisor raises it while the goods are missing
+                          or unsold and lowers it after sales (he_c.c), the history's NACHFRAGE command and the
+                          mayor's price power set it as a share of demand; the price follows currentDemand / demand
+                          (gm_StockPrice), a raw material's stock too (gm_GoodsStock) */
   unsigned char
       offer; /* 0x28, another town's offer counter: random 0 .. 0xff, then + 0x18 .. 0x1f per market sync; up to 0x80 the good is offered (gm_SyncMarket) */
   char pad29[3];

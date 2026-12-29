@@ -1573,7 +1573,7 @@ int ai_CommandRiot(HSTLIST *row, int slot, char *fmt) {
 /* 0x4b1060, the GILDENSITZE_BRACH text command (callback 0x601b50[17]): frees the holders of the offices
    0x1e..0x21 (0x4e6680) and sends message 0x80 (arg 4), today 8:00 */
 int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt) {
-  AMTREC o;
+  AMTOFFICE o;
   AIMSG msg;
 
   (void)row;
@@ -1653,7 +1653,7 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
 
           if (r != 0 && r->id != 0) {
             e = gm_Markets[ai_TownSlot].goods[i];
-            e.mean = (f + 1.0f) * e.demand;
+            e.currentDemand = (f + 1.0f) * e.demand;
             e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
             cm_SendGoodsRecord(&e, ai_TownSlot);
           }
@@ -1665,7 +1665,7 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
         p = &gm_Markets[ai_TownSlot].goods[i];
         if (p->item != 0 && p->traded != 0 && ai_Goods[p->item].type == 8) {
           e = *p;
-          e.mean = (f + 1.0f) * e.demand;
+          e.currentDemand = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
           cm_SendGoodsRecord(&e, ai_TownSlot);
         }
@@ -1676,7 +1676,7 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
         p = &gm_Markets[ai_TownSlot].goods[i];
         if (p->item != 0 && p->traded != 0 && ai_Goods[p->item].type == 0x20) {
           e = *p;
-          e.mean = (f + 1.0f) * e.demand;
+          e.currentDemand = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
           cm_SendGoodsRecord(&e, ai_TownSlot);
         }

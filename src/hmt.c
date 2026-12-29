@@ -357,7 +357,7 @@ int hmt_Exit(void) {
 
 void hmt_Update(void) {
   int year;
-  AMTREC ev, ps;
+  AMTOFFICE ev, ps;
   AICHAR *ce, *cp;
   HMTREC *r;
   int kind;
@@ -424,7 +424,7 @@ HMTREC *hmt_Find(int idx, int *kind) {
 
 void hmt_Begin(void) {
   int year;
-  AMTREC ev, ps;
+  AMTOFFICE ev, ps;
   HMTREC *r;
   int kind;
 
@@ -552,7 +552,7 @@ float hmt_Score(AICHAR *c, AICHAR *obj, int type, int twice) {
 
 void hmt_ClearOffices(void) {
   int m, type;
-  AMTREC o;
+  AMTOFFICE o;
 
   if (ai_Time_rec.year >= 4) {
     m = ai_Time_rec.year % 4;
@@ -573,7 +573,7 @@ void hmt_ClearOffices(void) {
 
 void hmt_DecideElection(void) {
   HMTCAND cand[4];
-  AMTREC o;
+  AMTOFFICE o;
   float best;
   int type;
   unsigned int bit;

@@ -531,7 +531,7 @@ void ai_DuelNextPhase(AGDUEL *d) {
 /* 0x493be0, sets object o's target (field 0x1e) for its owner p: an office holder (sel 7) picks a colleague of his office column he dislikes, sel 10 a partner from the random walk; without one the target is cleared to -1 (always for sel 3 / 4, else two times in three) */
 
 int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
-  AMTREC offices[6];
+  AMTOFFICE offices[6];
   AMTKIND kind;
   AICHAR *q;
   int r, n, cnt, i;

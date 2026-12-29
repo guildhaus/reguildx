@@ -78,7 +78,7 @@ extern G17MSG cm_SendRing[];
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
-struct AMTREC; /* file-scope tag for the prototypes below */
+struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 

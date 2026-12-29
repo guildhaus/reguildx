@@ -44,7 +44,7 @@ extern const float gm_MoodRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;
-struct AMTREC;
+struct AMTOFFICE;
 struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;

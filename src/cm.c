@@ -1917,7 +1917,7 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   m.type = CMMSG_GOODS_DELTA;
   t = *p;
   t.demand -= o->demand;
-  t.mean -= o->mean;
+  t.currentDemand -= o->currentDemand;
   t.demandCarry -= o->demandCarry;
   t.price -= o->price;
   t.daily[0] -= o->daily[0];
@@ -1929,7 +1929,7 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   m.goods.daily[1] = t.daily[1];
   m.goods.daily[2] = t.daily[2];
   m.goods.demand = t.demand;
-  m.goods.mean = t.mean;
+  m.goods.currentDemand = t.currentDemand;
   m.goods.demandCarry = t.demandCarry;
   m.goods.price = t.price;
   cm_QueueSend(&m);
@@ -5408,7 +5408,7 @@ int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
   g->daily[1] += m->goods.daily[1];
   g->daily[2] += m->goods.daily[2];
   g->demand += m->goods.demand;
-  g->mean += m->goods.mean;
+  g->currentDemand += m->goods.currentDemand;
   g->demandCarry += m->goods.demandCarry;
   g->price += m->goods.price;
   if (s != 0) {
@@ -6512,8 +6512,8 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
     return -2;
   o = &m->ahmOrder;
   switch ((unsigned int)o->tag) {
-  case AHM_CMD_ADD_VALUE:
-    r = ahm_AddValue(o, c->bld->ahm);
+  case AHM_CMD_ADD_CONTENTMENT:
+    r = ahm_AddContentment(o, c->bld->ahm);
     break;
   case AHM_CMD_DELETE:
     g = c->bld;

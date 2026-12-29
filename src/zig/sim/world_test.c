@@ -44,8 +44,8 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AIJOB, pairPrice), SIM_FIELD(AIJOB, loverKeeper), SIM_FIELD(AIJOB, loverAffairYear),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
     SIM_FIELD(AITIME, sec),
-    SIM_SIZE(AMTREC),         SIM_FIELD(AMTREC, office),  SIM_FIELD(AMTREC, holder), SIM_FIELD(AMTREC, kind),
-    SIM_FIELD(AMTREC, state), SIM_FIELD(AMTREC, challenger),
+    SIM_SIZE(AMTOFFICE), SIM_FIELD(AMTOFFICE, office), SIM_FIELD(AMTOFFICE, holder), SIM_FIELD(AMTOFFICE, kind),
+    SIM_FIELD(AMTOFFICE, state), SIM_FIELD(AMTOFFICE, challenger),
     SIM_SIZE(AIPRODSETTING), SIM_FIELD(AIPRODSETTING, bldId), SIM_FIELD(AIPRODSETTING, rotate),
     SIM_FIELD(AIPRODSETTING, slots), SIM_FIELD(AIPRODSETTING, factor), SIM_FIELD(AIPRODSETTING, next),
     SIM_SIZE(AIPRODSLOT), SIM_FIELD(AIPRODSLOT, good), SIM_FIELD(AIPRODSLOT, weight), SIM_FIELD(AIPRODSLOT, lock),
@@ -69,7 +69,7 @@ AICHAR *ai_TownChar;
 AIJOB he_Evts[HE_EVENTS];
 AITIME ai_Time_rec;
 int tp_SetupsOn;
-AMTREC amt_Table_tbl[AMT_OFFICES];
+AMTOFFICE amt_Table_tbl[AMT_OFFICES];
 AIPRODSETTING *ai_Settings;
 
 void *ai_ProdSetting(AIBLD *bld) {

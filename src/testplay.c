@@ -514,7 +514,7 @@ static void tp_Staff(const TPSTEP *st, const char *line) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
-    lc_HireWorker(b, st->args[2], gm_BuildingMainObject(b), 1, ai_BTypesPtr[b->type].title2);
+    lc_HireWorker(b, st->args[2], gm_BuildingMainObject(b), 1, ai_BTypesPtr[b->type].apprenticeKind);
     return;
   }
   worker = tp_Worker(b, st->args[2]);
@@ -1926,7 +1926,8 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
 
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != c->netId; e = he_NextEvent())
     ;
-  if (c == 0 || c->title != ai_BTypesPtr[b->type].title2 || (c->scene != 0 && c->scene->group != b->id) || e != 0) {
+  if (c == 0 || c->title != ai_BTypesPtr[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
+      e != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no worker %d of the second title in the player's building %d.%d "
                  "without a promotion",
                  line, st->args[2], st->args[0], st->args[1]);
@@ -2215,7 +2216,7 @@ static void tp_Answer(const TPSTEP *st, const char *line) {
    order refuses another (lcamt.c ai_DismissOfficeAsk), and which ones an election has open or contested differs from
    run to run */
 static AICHAR *tp_OfficeOfColumn(int k) {
-  AMTREC recs[AMT_OFFICES];
+  AMTOFFICE recs[AMT_OFFICES];
   AMTKIND kind;
   int n;
   int i;
@@ -2246,7 +2247,7 @@ static void tp_Order(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *ch;
   AMTKIND kind;
-  AMTREC office;
+  AMTOFFICE office;
   char text[LC_MEDICUS_TEXT];
   unsigned short text1;
   unsigned short text2;

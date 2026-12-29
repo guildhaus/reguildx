@@ -15,7 +15,7 @@ struct SBBANK;
 struct SBSAMPLE;
 struct AITIME;
 struct D2FADE;
-struct AMTREC;
+struct AMTOFFICE;
 struct D2SURF;
 struct D2BANK;
 struct AMTKIND;
@@ -1126,7 +1126,7 @@ typedef struct
 extern struct D2PIC *d2_Pics;                                   /* 0x6ed918 */
 struct SBBANK *cm_LoadVoiceBank(char *name, int a);             /* 0x4e3270 */
 void cm_PlaySpecialTrack(char *a);                              /* 0x4e3620 */
-int amt_GetColumnOffices(int col, int max, struct AMTREC *out); /* 0x4e6fc0 */
+int amt_GetColumnOffices(int col, int max, struct AMTOFFICE *out); /* 0x4e6fc0 */
 void d2_SetViewEnabled(int view, int on);                       /* 0x475590 */
 struct SBSAMPLE *cm_QueueVoice(int id, struct SBBANK *bank, char *text, int var,
                                unsigned int delay); /* 0x4e32d0 */
@@ -1152,7 +1152,7 @@ int ai_TrustedOfFour(unsigned char k, struct AICHAR *p, int *ids,
                      int *out); /* 0x4aad30, poker.c */
 int amt_GetOffice(
     unsigned char i,
-    struct AMTREC
+    struct AMTOFFICE
         *out); /* 0x4e6f30, amt.c (this unit calls it through amt_GetOfficeI) */
 int amt_GetKind(int k, struct AMTKIND *out); /* 0x4e6f80 */
 

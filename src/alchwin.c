@@ -595,7 +595,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
   d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, gm_Portrait(owner), w.win2);
   w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32, 0,
                               100, 0x75, 0x42, d2_LastWindow);
-  d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
+  d2_SetObjValue(w.slider, 0, 100, (int)(rec->contentment * 100.0f));
   txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
   u = d2_CreateWinText(0, 0, line, w.win2);
   n = w.win2;
@@ -678,7 +678,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
                     k);
       w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32,
                                   0, 100, 0x75, 0x42, d2_LastWindow);
-      d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
+      d2_SetObjValue(w.slider, 0, 100, (int)(rec->contentment * 100.0f));
       txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
       r = d2_CreateWinText(0, 0, line, k);
       d2_Objs_ptr[r].w = d2_WinsTbl[k].w;
@@ -821,8 +821,8 @@ int ai_AlchemistTrainShareWindow(AIBLD *obj, AHMREC *rec, int idx) {
    object's value (ahm_ObjectValue) and its tenth, the talent 3 of the owning character (ahm_Talent; no owner
    answers 0 at once), the text 0x403a with an input field (d2_GetWinObj) set to the range tenth .. value with
    the tenth preset, each converted to the player's money (gm_ConvertMoney), and the answers 0x403b. The first answer takes the field's amount (gm_PlayerFactor) from
-   the player's character when sv_CheckGoodAmount agrees: the value is raised by amount / object value * talent
-   * 0.75 (ahm_SendAddValue, the float passed by value), the amount is moved from the player (cm_SendMoveGoods)
+   the player's character when sv_CheckGoodAmount agrees: the contentment is raised by amount / object value * talent
+   * 0.75 (ahm_SendAddContentment, the float passed by value), the amount is moved from the player (cm_SendMoveGoods)
    and the window closes with the answer 1; the second answer and the right mouse button close it. The window
    closes with 0 when the owner is gone */
 int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
@@ -875,7 +875,7 @@ int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
       if (d2_PointerObj == ok) {
         v = gm_PlayerFactor(d2_GetObjValue(field), ai_TownSlot);
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], v, ai_TownSlot)) {
-          ahm_SendAddValue(owner, (float)v / (float)points * share * 0.75f);
+          ahm_SendAddContentment(owner, (float)v / (float)points * share * 0.75f);
           done = 1;
           sv_PopRequest = 1;
           cm_SendMoveGoods(owner->netId, ai_Chars[ai_PlayerId].netId,

@@ -2,7 +2,7 @@
 #ifndef UNK_4AC140_H
 #define UNK_4AC140_H
 
-struct AMTREC;
+struct AMTOFFICE;
 struct AICHAR;
 #include "am.h"
 #include "vfs.h"

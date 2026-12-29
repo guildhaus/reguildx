@@ -51,7 +51,7 @@ extern const float gm_MoodRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;
-struct AMTREC;
+struct AMTOFFICE;
 struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
@@ -2296,7 +2296,7 @@ static void he_ClearInsultMarks(AIJOB *e) {
 void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
   char text[0x400];
   AMTKIND office;
-  AMTREC seat;
+  AMTOFFICE seat;
   int district = 0, txt;
 
   if (AICHAR_IS_HUMAN(p->kind)) {
@@ -2406,7 +2406,7 @@ void he_RunDuelChallenge(AIJOB *e) {
 void he_AllocInsult(AIJOB *e) {
   AICHAR *a, *b;
   AMTKIND office;
-  AMTREC seat;
+  AMTOFFICE seat;
   int place, district, amt;
 
   e->exSlot = -1;
@@ -2564,7 +2564,7 @@ void he_AllocGeselle(AIJOB *e) {
     return;
   }
   t = &ai_BTypesPtr[b->type];
-  slot = cm_SendHire(b, AICHAR_WORKER, t->title, 0);
+  slot = cm_SendHire(b, AICHAR_WORKER, t->journeymanKind, 0);
   c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
   g->geselleHired = c != 0 ? (int)c->netId : -1;
   e->end = ai_Time_rec;
@@ -6955,9 +6955,9 @@ void he_InitSixGroupEvent(AIJOB *e) {
    posted to */
 void he_RunSixGroupEvent(AIJOB *ev) {
   AMTKIND kind;
-  AMTREC offices[6];
+  AMTOFFICE offices[6];
   char text[0x800];
-  AMTREC *o;
+  AMTOFFICE *o;
   int col;
   AICHAR *p, *c;
   int n, i, k, hit;

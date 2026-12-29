@@ -124,7 +124,7 @@ typedef struct
   unsigned short item;  /* 0x01, GMSTOCK.item */
   int daily[3];         /* 0x03, the deltas of GMSTOCK.daily[0..2] */
   float demand;         /* 0x0f, the deltas of the floats of GMSTOCK */
-  float mean;           /* 0x13 */
+  float currentDemand;  /* 0x13 */
   float demandCarry;            /* 0x17 */
   float price;          /* 0x1b */
 } G17GOODSMSG;
@@ -475,7 +475,7 @@ typedef struct
     CMSESSIONREQ { /* 0x1c bytes, the request of a council session vote that cm_RunSceneParty hands to the
                       member callbacks (cm_SessionAskPlayer) */
   int mode;        /* 0x00, 1: deposition, 2: election */
-  unsigned char office; /* 0x04, the office's index (AMTREC.office) */
+  unsigned char office; /* 0x04, the office's index (AMTOFFICE.office) */
   char pad05[3];
   int kind; /* 0x08, the office kind */
   int ids

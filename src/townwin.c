@@ -73,7 +73,7 @@ extern G17MSG cm_SendRing[];
 #include "gv_types.h"
 #include "ai_bld.h" /* AIBLD, AIBTYPE */
 
-struct AMTREC; /* file-scope tag for the prototypes below */
+struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 
@@ -466,7 +466,7 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
   int colWidth;
   int outs[3];
   AICHAR *chars[4];
-  AMTREC rec;
+  AMTOFFICE rec;
   LCAMOUNTROW rows[4];
   int n;
   int k;
@@ -2124,7 +2124,7 @@ void lc_BribeJailer(AICHAR *jailer, int amount) {
    the amount back in base money, gm_PlayerFactor) goes in the group "kerkermeister_bestechen" with the payment
    (cm_SendMoveGoods) */
 void ai_DungeonBribeWindow(AIBLD *bld) {
-  AMTREC office;
+  AMTOFFICE office;
   int bribeBtn;
   char buf[0x800];
   AICHAR *jailer;

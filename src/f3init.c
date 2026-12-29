@@ -30,7 +30,7 @@ extern AICHAR
     ai_Chars[768]; /* 0x770b80, the characters (ai.h is not included here) */
 extern AISTORE gm_Offers_xx7[]; /* 0x7e4b20 */
 
-#include "amt_types.h" /* AMTREC, AMTKIND: the office and office kind records (amt_GetOffice / amt_GetKind) */
+#include "amt_types.h" /* AMTOFFICE, AMTKIND: the office and office kind records (amt_GetOffice / amt_GetKind) */
 
 /* the player record view (ai.h's AIPLAYERREC, 0xac bytes, gm_PlayerRecsArr): the camera fields this unit reads */
 
@@ -127,16 +127,16 @@ int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
 int cm_SendFieldValues(void);  /* 0x4c49e0 */
 int amt_GetOffice(
     unsigned char i,
-    struct AMTREC *
-        out); /* 0x4e6f30, amt.c: copies the office i to out (an AMTREC, 0x18 bytes) */
+    struct AMTOFFICE *
+        out); /* 0x4e6f30, amt.c: copies the office i to out (an AMTOFFICE, 0x18 bytes) */
 int amt_GetKind(
     int k,
     struct AMTKIND *
         out); /* 0x4e6f80, amt.c: copies the office kind k to out (an AMTKIND, 0x18 bytes) */
 int amt_GetFirstOffice(
     unsigned int k,
-    struct AMTREC *
-        out); /* 0x4e6ec0, amt.c: copies the first office of the kind k to out (an AMTREC) */
+    struct AMTOFFICE *
+        out); /* 0x4e6ec0, amt.c: copies the first office of the kind k to out (an AMTOFFICE) */
 int amt_SendOfficeOwner(char a, struct AICHAR *b,
                         unsigned char c); /* 0x4e6650, amt.c */
 void gm_AgeCharacter(
@@ -931,7 +931,7 @@ void init_CreateOpponents(int n, int m, int *list) {
 }
 /* 0x50e5a0, lays out the n offices of the list ids (the office indexes, a byte each) in a row: every office x
    is the slot table tab[] (24 39 51 63 69 18 57 6 12 30 75 94 88 81 45, a back-and-forth of the 232-wide row)
-   minus half the level of the office's kind (amt_GetOffice -> the AMTREC kind at +8, amt_GetKindLevel), written
+   minus half the level of the office's kind (amt_GetOffice -> the AMTOFFICE kind at +8, amt_GetKindLevel), written
    to out[i]; the slot index starts at a random one and wraps through the table. Returns nothing (the
    one caller ignores eax; the idiv's quotient is a by-product of the % 15). */
 
@@ -940,7 +940,7 @@ void init_PlaceOffices(int n, int *out, int *ids) {
   unsigned s;
   int *q;
   int w;
-  AMTREC rec;
+  AMTOFFICE rec;
 
   tab[0] = 0x18;
   tab[1] = 0x27;
@@ -991,7 +991,7 @@ int init_CreateStartCharacters(int unused) {
   int out[30];
   AICHAR *f0[30];
   AICHAR *ch, *q, *u, *v;
-  AMTREC rec, ob1, ob2, ob3;
+  AMTOFFICE rec, ob1, ob2, ob3;
   AMTKIND kind;
   int i, n, k, j, h, w;
   int msg3;
@@ -2335,9 +2335,9 @@ void init_OpenTown(void) {
       cm_SendFieldDeltas();
       cl = &ai_BTypesPtr[b->type];
       cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
-      cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].title2, cl->jobs[0]);
-      cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title, 0);
-      cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title, 0);
+      cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].apprenticeKind, cl->jobs[0]);
+      cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].journeymanKind, 0);
+      cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].journeymanKind, 0);
       cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
       cnt[i]++;
     }
@@ -2345,13 +2345,13 @@ void init_OpenTown(void) {
   main_SetLoadProgress(0, 0x5f);
   b = gm_BuildQuery(2, 4, 0xffff, 5, gt_RAEUBERLAGER);
   if (b != 0) {
-    h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].title2, 0x2d);
+    h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].apprenticeKind, 0x2d);
     while (cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
     hc = cm_GetSlotValue(h);
     cm_SendOwnership(b->id, hc->netId, hc->netId);
-    cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title, 0);
-    cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title2, 0);
+    cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].journeymanKind, 0);
+    cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].apprenticeKind, 0);
     cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
     cnt[0x10]++;
   }
@@ -2371,7 +2371,7 @@ void init_OpenTown(void) {
             break;
           }
         }
-        h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].title2, w);
+        h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].apprenticeKind, w);
         while (cm_GetSlotState(h) == CM_SLOT_PENDING)
           sv_PumpNet();
         hc = cm_GetSlotValue(h);
@@ -2384,10 +2384,10 @@ void init_OpenTown(void) {
         }
         if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
           if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
-            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
-            cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->journeymanKind, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->apprenticeKind, 0);
           } else {
-            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->journeymanKind, 0);
           }
         }
         cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
@@ -2442,13 +2442,13 @@ void init_OpenTown(void) {
         (ai_Chars[o].kind == AICHAR_COMPUTER || ai_Chars[o].kind == AICHAR_FOUNDER)) {
       if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
         if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
-          cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
-          cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
+          cm_SendHire(b, AICHAR_WORKER, cl->journeymanKind, 0);
+          cm_SendHire(b, AICHAR_WORKER, cl->apprenticeKind, 0);
         } else {
-          cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+          cm_SendHire(b, AICHAR_WORKER, cl->journeymanKind, 0);
         }
       }
-      cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].title2,
+      cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].apprenticeKind,
                        ai_BTypesPtr[b->type].jobs[0]);
       cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
       init_Betrieb(b);

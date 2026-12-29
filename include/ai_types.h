@@ -2076,7 +2076,7 @@ typedef struct
     struct
     { /* of the alchemist's daily laboratory event 0x98 (he_AllocAlchemistDay /
          he_RunAlchemistDay) */
-      int ahmDayBonus; /* 0xac, nonzero: the next run adds a bonus to the alchemist record's value
+      int ahmDayBonus; /* 0xac, nonzero: the next run adds a bonus to the alchemist's contentment
                       instead of the roll (0 at the start; he_LabIncident sets it to the mishap it ran) */
       int ahmDayPayloadB0; /* 0xb0, a kind-specific payload word the alloc clears to -1 (none); no handler of
                           event 0x98 reads it, cm_SendExSetHE sends it in the event's data block */
@@ -2914,7 +2914,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
          a row, 7 the building's master; the event keeps the words 0x54 further on
          (AIJOB.hireTitle, workerHireRequests) */
       unsigned char
-          hireTitle; /* 0x58, of 6 the title rank hired (AIBTYPE.title2), of 7 0 */
+          hireTitle; /* 0x58, of 6 the staff kind hired (AIBTYPE.apprenticeKind), of 7 0 */
       unsigned char hireFlag; /* 0x59, of 6: 1 */
       union {
         struct {

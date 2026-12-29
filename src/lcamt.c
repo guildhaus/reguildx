@@ -47,7 +47,7 @@ extern G17MSG cm_SendRing[];
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
-struct AMTREC; /* file-scope tag for the prototypes below */
+struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 
@@ -876,9 +876,9 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
                                           int (*pick)(AICHAR *, int)) {
   int viewing;
   LCAMOUNTROW rows[8];
-  AMTREC seats8[5];
-  AMTREC seats[6];
-  AMTREC seats7[6];
+  AMTOFFICE seats8[5];
+  AMTOFFICE seats[6];
+  AMTOFFICE seats7[6];
   AICHAR *chosen;
   AICHAR *viewer;
   AICHAR *c;
@@ -2251,8 +2251,8 @@ void ai_AmountListWindow(int kind) {
   int viewing;
   int win;
   LCAMOUNTROW rows[8];
-  AMTREC seats7[6];
-  AMTREC seats[6];
+  AMTOFFICE seats7[6];
+  AMTOFFICE seats[6];
   AICHAR *c;
   AIJOB *ev;
   float health;
@@ -2526,7 +2526,7 @@ void ai_AgendaOfficeList(int kind) {
   int n;
   int count;
   AICHAR *group[4];
-  AMTREC seats[6];
+  AMTOFFICE seats[6];
   AICHAR *holder;
   AICHAR *other;
   AICHAR *c;
@@ -6140,7 +6140,7 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
     return 0x60;
   if (me->kind != AICHAR_PLAYER) {
     AMTKIND kind;
-    AMTREC office;
+    AMTOFFICE office;
 
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -6157,7 +6157,7 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
     return 0x10;
   } else {
     AMOUNTCFG cfg;
-    AMTREC office;
+    AMTOFFICE office;
     AMTKIND kind;
     char text[0x100];
     char caption2[0x100];
@@ -7313,7 +7313,7 @@ void ai_Miracle(AICHAR *me, int which,
     int flags;
     int id;
     AMTKIND kind;
-    AMTREC office;
+    AMTOFFICE office;
 
     flags = LC_MIRACLE_PICK_FLAGS3;
     if (ai_FindPartnersRandomWalk(me, 1, &flags, 0.0f, 100.0f,

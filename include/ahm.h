@@ -15,8 +15,8 @@ struct AICHAR;
   'aadR' /* adds a recipe from the recipe table (0x4ecb30) */
 #define AHM_CMD_SET_RECIPE                                                      \
   'aSRc' /* sets the progress of a recipe (0x4ecd10) */
-#define AHM_CMD_ADD_VALUE                                                      \
-  'aSmS' /* adds to the value at +4 of the record (0x4ecdb0) */
+#define AHM_CMD_ADD_CONTENTMENT                                                      \
+  'aSmS' /* adds to the alchemist's contentment (0x4ecdb0) */
 #define AHM_CMD_DELETE 'FirE' /* deletes the alchemist (0x4ece60) */
 #define AHM_CMD_REMOVE_RECIPE 'asdR' /* removes a recipe (0x4ecbc0) */
 typedef union AHMSEED { /* 0x6f0ddc, the seed of the CRT generator (its low word is saved) */
@@ -147,8 +147,8 @@ int ahm_RemoveRecipe(AHMORDER *m, struct AHMREC *rec,
                     struct AIBLD *o);                         /* 0x4ecbc0 */
 int ahm_SendSetRecipeProgress(struct AICHAR *c, int id, float v); /* 0x4ecc30 */
 int ahm_SetRecipeProgress(AHMORDER *m, struct AHMREC *rec);       /* 0x4ecd10 */
-int ahm_SendAddValue(struct AICHAR *c, float v);              /* 0x4ecd50 */
-int ahm_AddValue(AHMORDER *m, struct AHMREC *rec);            /* 0x4ecdb0 */
+int ahm_SendAddContentment(struct AICHAR *c, float v);              /* 0x4ecd50 */
+int ahm_AddContentment(AHMORDER *m, struct AHMREC *rec);            /* 0x4ecdb0 */
 int ahm_SendDelete(struct AICHAR *c);                         /* 0x4ece10 */
 int ahm_WriteRecord(void *f, struct AIBLD *o);                /* 0x4ecf10 */
 int ahm_ReadRecord(

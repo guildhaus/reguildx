@@ -5279,7 +5279,7 @@ AICHAR *ai_PickLeastLikedRival(AICHAR *p) {
   int n, i;
   AICHAR *list[5];
   AMTKIND kind;
-  AMTREC office;
+  AMTOFFICE office;
 
   if (p->officeKind == 0) {
     amt_GetKind(p->prevOffice, &kind);
@@ -5340,7 +5340,7 @@ int ai_PickDislikedColumn(AICHAR *p) {
   int order[6];
   unsigned int k;
   AMTKIND kind;
-  AMTREC list[6];
+  AMTOFFICE list[6];
   float sum;
   int i, n, t, a, b;
 
@@ -5396,7 +5396,7 @@ int ai_PickDislikedColumn(AICHAR *p) {
 int ai_PickLikedColumn(AICHAR *p) {
   int order[6];
   AMTKIND kind;
-  AMTREC seat[6];
+  AMTOFFICE seat[6];
   AICHAR *c1, *c2;
   unsigned int k;
   int i, j, n, d, cnt, t, x, y;

@@ -1522,9 +1522,9 @@ void sv_CountGroupMembers(AIJOB *g) {
       c = gm_FindChar(*p);
       if (c != 0 && c->bld != 0) {
         b = &ai_BTypesPtr[c->bld->type];
-        if (c->title == b->title) {
+        if (c->title == b->journeymanKind) {
           g->rank1Count++;
-        } else if (c->title == b->title2) {
+        } else if (c->title == b->apprenticeKind) {
           g->rank2Count++;
         } else if (b->kind == gt_DOMIZIL) {
           if (ahm_HasRecord(c) != 0)
@@ -1866,8 +1866,8 @@ void sv_UpdateMemberList(AIBLD *g) {
         ai_Chars[i].health == 0)
       continue;
     if (sv_PlayerBarKind == 0) {
-      if (!((ai_Chars[i].title == bt->title ||
-             ai_Chars[i].title == bt->title2) &&
+      if (!((ai_Chars[i].title == bt->journeymanKind ||
+             ai_Chars[i].title == bt->apprenticeKind) &&
             ai_Chars[i].jobId == 0))
         continue;
     } else if (sv_PlayerBarKind == 1) {

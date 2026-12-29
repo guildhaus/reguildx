@@ -40,7 +40,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   AMTKIND info, info2;
-  AMTREC rec[6];
+  AMTOFFICE rec[6];
   AICHAR *who[6];
   AICHAR *o, *c;
   int k, id, n, cnt, i, j, r;
@@ -598,7 +598,7 @@ int ai_DecideCloseChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 
 int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
                             AIARG *m) {
-  AMTREC rec[6];
+  AMTOFFICE rec[6];
   AICHAR *who[6];
   AICHAR *o;
   int id, n, i;
@@ -647,7 +647,7 @@ int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 
 int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
                             AIARG *m) {
-  AMTREC rec[6];
+  AMTOFFICE rec[6];
   AICHAR *who[6];
   AICHAR *o;
   int id, n, i;
@@ -1247,7 +1247,7 @@ int ai_TrustedOfTwo(AICHAR *p, AICHAR *b, AICHAR *c, int *k) {
 int ai_TrustedOfFour(unsigned char k, AICHAR *p, int *ids, int *out) {
   float sc[4];
   AICHAR *c[4];
-  AMTREC info;
+  AMTOFFICE info;
   float f, best;
   int tie, bi, i, r, found;
 

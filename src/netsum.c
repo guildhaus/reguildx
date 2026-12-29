@@ -165,19 +165,19 @@ static void ns_CollectObjects(void) {
 
 /* each character's AP events summed by their character slot (HEAPEVENT.chr, he.c he_SumApEvents), and the rounds its
    used entries have left (he_CountDownApEvents frees an entry at 0) */
-static int ns_ApIncome[AI_MAX_CHARS], ns_ApCost[AI_MAX_CHARS], ns_ApRounds[AI_MAX_CHARS];
+static int ns_ApIncome[AI_MAX_CHARS], ns_ApEventCost[AI_MAX_CHARS], ns_ApRounds[AI_MAX_CHARS];
 
 static void ns_CollectApEvents(void) {
   const HEAPEVENT *e;
 
   memset(ns_ApIncome, 0, sizeof(ns_ApIncome));
-  memset(ns_ApCost, 0, sizeof(ns_ApCost));
+  memset(ns_ApEventCost, 0, sizeof(ns_ApEventCost));
   memset(ns_ApRounds, 0, sizeof(ns_ApRounds));
   for (e = he_ApEvents; e < he_ApEvents + sizeof(he_ApEvents) / sizeof(he_ApEvents[0]); e++) {
     if (e->chr < 0 || e->chr >= AI_MAX_CHARS)
       continue;
     ns_ApIncome[e->chr] += e->apIncome;
-    ns_ApCost[e->chr] += e->cost;
+    ns_ApEventCost[e->chr] += e->cost;
     if (e->apIncome != 0 || e->cost != 0 || e->name[0] != 0)
       ns_ApRounds[e->chr] += e->roundsLeft;
   }
@@ -284,9 +284,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "apPerRound", c->apPerRound);
   ns_Int(r, "ap", c->actionPoints);
   /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `ap` on every machine, and
-     its player's machine takes their cost at the round change (main_BeginPlayerRound) */
+     its player's machine takes their cost, money, at the round change (main_BeginPlayerRound) */
   ns_Int(r, "apIncome", ns_ApIncome[c - ai_Chars]);
-  ns_Int(r, "apCost", ns_ApCost[c - ai_Chars]);
+  ns_Int(r, "apEventCost", ns_ApEventCost[c - ai_Chars]);
   ns_Int(r, "apRounds", ns_ApRounds[c - ai_Chars]);
   ns_Int(r, "spent198", c->spent198);
   ns_Int(r, "wage", c->wage);
@@ -476,7 +476,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Local(r, 0);
 }
 
-static void ns_OfficeRow(NSROW *r, const AMTREC *o) {
+static void ns_OfficeRow(NSROW *r, const AMTOFFICE *o) {
   ns_Uint(r, "office", o->office);
   ns_Int(r, "holder", o->holder);
   ns_Uint(r, "kind", o->kind);
@@ -1021,7 +1021,7 @@ static int ns_FillMarket(NSROW *r, int i) {
   ns_Int(r, "v00c", g->v00c);
   ns_Ints(r, "daily", g->daily, (int)(sizeof(g->daily) / sizeof(g->daily[0])));
   ns_Float(r, "demand", -1, g->demand);
-  ns_Float(r, "mean", -1, g->mean);
+  ns_Float(r, "currentDemand", -1, g->currentDemand);
   ns_Uint(r, "offer", g->offer);
   ns_Float(r, "demandCarry", -1, g->demandCarry);
   ns_Int(r, "baseStock", g->baseStock);

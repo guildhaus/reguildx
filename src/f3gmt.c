@@ -512,7 +512,7 @@ void gm_InitMarket(int p) {
     else
       g->demand = (float)gm_GoodsDemand(p, i);
     g->price = gm_ItemPrice(g->item, 100);
-    g->mean = g->demand;
+    g->currentDemand = g->demand;
   }
 }
 
@@ -739,10 +739,10 @@ void gm_RandomMarketShake(int unused) {
       if (g->item != 0 && g->traded != 0) {
         rec = *g;
         if (util_Random(1) != 0) {
-          rec.mean = rec.demand * 1.5;
+          rec.currentDemand = rec.demand * 1.5;
           rec.price = gm_ItemPrice(g->item, 100) * 1.5;
         } else {
-          rec.mean = rec.demand * 0.5;
+          rec.currentDemand = rec.demand * 0.5;
           rec.price = gm_ItemPrice(g->item, 100) * 0.5;
         }
         cm_SendGoodsDelta(&rec, ai_TownSlot);
@@ -857,7 +857,7 @@ int gm_GoodsDemand(int p, int i) {
 }
 /* 0x4ff950, the stock of the goods record i of the town p: 0.5 times the sum over its four production groups
    of the group's factor taken once per building of the group (gm_BuildQuery(1, 5, group) / gm_BuildNext), scaled
-   by mean / demand when the mean is not 0; 0 when the record's first group is unset */
+   by currentDemand / demand when currentDemand is not 0; 0 when the record's first group is unset */
 
 int gm_GoodsStock(int p, int i) {
   int sum;
@@ -880,11 +880,11 @@ int gm_GoodsStock(int p, int i) {
     }
   }
   sum = (int)(sum * 0.5);
-  if (g->mean != 0.0f)
-    sum = (int)(g->mean / g->demand * sum);
+  if (g->currentDemand != 0.0f)
+    sum = (int)(g->currentDemand / g->demand * sum);
   return sum;
 }
-/* 0x4ffa10, the price of the goods record n of the town p: the base price (gm_ItemPrice, 100) when no market object holds the good (gm_FindMarketObject, for another town the kind 0x1db object of its building, gm_FindTownKontor); else a factor mean / demand, times demand / the market's count of the good (at least 1) when that count is above the demand and the good is not of the kind 0x17, clamped to 0.25 .. 5.0, and the price moves 0.4 of the way from the stored price to the base price times the factor; a record without a stored price (<= 0) gets the base price, at least 512 */
+/* 0x4ffa10, the price of the goods record n of the town p: the base price (gm_ItemPrice, 100) when no market object holds the good (gm_FindMarketObject, for another town the kind 0x1db object of its building, gm_FindTownKontor); else a factor currentDemand / demand, times demand / the market's count of the good (at least 1) when that count is above the demand and the good is not of the kind 0x17, clamped to 0.25 .. 5.0, and the price moves 0.4 of the way from the stored price to the base price times the factor; a record without a stored price (<= 0) gets the base price, at least 512 */
 float gm_StockPrice(int p, int n) {
   unsigned id;
   char *good;
@@ -905,7 +905,7 @@ float gm_StockPrice(int p, int n) {
     o = gm_Query(mk->list, 1, 0, id);
     if (o != 0)
       count = (float)o->count;
-    ratio = gm_Markets[p].goods[n].mean / gm_Markets[p].goods[n].demand;
+    ratio = gm_Markets[p].goods[n].currentDemand / gm_Markets[p].goods[n].demand;
     cur = gm_Markets[p].goods[n].price;
     t = ratio * (count > gm_Markets[p].goods[n].demand && *good != 0x17
                      ? (float)(gm_Markets[p].goods[n].demand /
@@ -5489,7 +5489,7 @@ int gm_SumSlotAmounts(void *list, unsigned char p) {
   return s;
 }
 /* 0x5086b0, the value of the goods n: the two base values of the building type that makes it (gm_GoodBld; its
-   titleWage0 / titleWage1, +0x233 / +0x234) times 896 / 720, times its production time per unit of a run
+   journeymanWage / apprenticeWage, +0x233 / +0x234) times 896 / 720, times its production time per unit of a run
    (workTime / batch) */
 
 float gm_ObjectValue(int n) {
@@ -5499,7 +5499,7 @@ float gm_ObjectValue(int n) {
 
   f = 0.0f;
   i = 0;
-  t = &ai_BTypesPtr[gm_GoodBld[n]].titleWage0;
+  t = &ai_BTypesPtr[gm_GoodBld[n]].journeymanWage;
   for (; i < 2; i++)
     f += t[i] * 896.0f * 0.0013888888888888887;
   return f * (&ai_Goods[n])->workTime / (&ai_Goods[n])->batch;
@@ -5515,16 +5515,16 @@ float gm_JobWage(AICHAR *c, int k, int a, int b) {
   if (a != -1)
     f = (&p->jobWage0)[a] * 0x380;
   else if (b != -1)
-    f = (&p->titleWage0)[b] * 0x380;
+    f = (&p->journeymanWage)[b] * 0x380;
   if (AICHAR_IS_HUMAN(c->kind))
     f = (1.0 - (2 - ai_Difficulty) * 0.25) * f;
   return f;
 }
 /* 0x5087f0, the price of n pieces of the goods item: cached in the prototype (price, the price / 32 of 100 pieces;
    x 1.5 for the class 3). Else computed and cached: the base value (4.0 without a building type that makes it, else
-   the two values of its type record titleWage0 / titleWage1, as gm_ObjectValue) times half its production time per unit
-   (workTime / batch); the goods of type 0x17 return that x 2.2 uncached; else the prices of the goods it is made of
-   (in[], up to 4, each need[] / batch of them; 0xffff is reported as missing) are added */
+   the two values of its type record journeymanWage / apprenticeWage, as gm_ObjectValue) times half its production
+   time per unit (workTime / batch); the goods of type 0x17 return that x 2.2 uncached; else the prices of the goods it
+   is made of (in[], up to 4, each need[] / batch of them; 0xffff is reported as missing) are added */
 
 float gm_ItemPrice(int item, unsigned char n) {
   AIGOOD *g;
@@ -5541,7 +5541,7 @@ float gm_ItemPrice(int item, unsigned char n) {
     return f;
   }
   rate = (float)g->workTime / ((g->batch == 0) + g->batch);
-  t = &ai_BTypesPtr[gm_GoodBld[item]].titleWage0;
+  t = &ai_BTypesPtr[gm_GoodBld[item]].journeymanWage;
   if (gm_GoodBld[item] != 0) {
     f = 0.0f;
     for (i = 0; i < 2; i++)
@@ -7716,7 +7716,7 @@ float gm_StaffFactor(AIBLD *b, int n, int *ids) {
       id = ids[i];
       if (id != -1 && (c = gm_FindChar(id)) != 0) {
         sum += gm_HealthRatio(c);
-        if (t->title == c->title)
+        if (t->journeymanKind == c->title)
           fit = fit + 0.3;
         cnt++;
       }

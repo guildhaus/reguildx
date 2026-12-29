@@ -12,15 +12,15 @@ struct AICHAR;
 /* the same with a pointer variable or `&global` as the destination */
 #define AI_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
-#include "amt_types.h"        /* AMTREC, AMTKIND */
+#include "amt_types.h"        /* AMTOFFICE, AMTKIND */
 #define AMT_OFFICES 42 /* the office records of amt_Table_tbl */
 #define AMT_KINDS 40   /* the office kinds of amt_Kinds, 0 none */
-extern AMTREC amt_Table_tbl[AMT_OFFICES]; /* 0x925120 */
+extern AMTOFFICE amt_Table_tbl[AMT_OFFICES]; /* 0x925120 */
 extern AMTKIND amt_Kinds[AMT_KINDS];      /* 0x60ed58 */
 extern const float amt_Pay[]; /* 0x5edfbc */
 extern float amt_Rates[];     /* 0x60ec90, 7 floats per row */
 int amt_FindOffice(struct AICHAR *c, struct AMTKIND *kind,
-                   struct AMTREC *office);                  /* 0x4e6030 */
+                   struct AMTOFFICE *office);                  /* 0x4e6030 */
 int amt_GetOfficeRate(struct AICHAR *c, int x, float *out); /* 0x4e60b0 */
 
 void amt_InitTable(void);   /* 0x4e5cd0 */
@@ -75,7 +75,7 @@ int amt_CheckOfficeMessage(struct AMTMSG *m);      /* 0x4e6710 */
 
 int amt_ExecuteOfficeMessage(AMTMSG *p); /* 0x4e67a0 */
 /* the port's: the test setup's office (src/zig/sim/cmd/test_setup.zig, through World.giveOffice) on every machine
-   alike: the office record office (AMTREC.office) held by owner, as an election's owner message runs it
+   alike: the office record office (AMTOFFICE.office) held by owner, as an election's owner message runs it
    (amt_SendOfficeOwner); amt_ExecuteOfficeMessage's result, -1 for no such record */
 int amt_GiveOffice(unsigned char office, struct AICHAR *owner);
 void amt_SetEventOwner(int id);          /* 0x4e6b40 */
@@ -85,15 +85,15 @@ int amt_SendOfficeSwap(struct AICHAR *requester, struct AICHAR *b,
 int amt_ExecuteSwapMessage(AMTTRADE *m);                 /* 0x4e6c50 */
 int amt_ClearOffices(struct AICHAR *c);                  /* 0x4e6d80 */
 void amt_ClearOfficesIfAll(struct AICHAR *c, int all);   /* 0x4e6e20 */
-int amt_GetFirstOffice(unsigned int k, AMTREC *out);     /* 0x4e6ec0 */
+int amt_GetFirstOffice(unsigned int k, AMTOFFICE *out);     /* 0x4e6ec0 */
 int amt_KindColumn(int k);                               /* 0x4e6f10 */
-int amt_GetOffice(unsigned char i, AMTREC *out);         /* 0x4e6f30 */
+int amt_GetOffice(unsigned char i, AMTOFFICE *out);         /* 0x4e6f30 */
 int amt_GetKind(int k, struct AMTKIND *out);             /* 0x4e6f80 */
-int amt_GetColumnOffices(int col, int max, AMTREC *out); /* 0x4e6fc0 */
+int amt_GetColumnOffices(int col, int max, AMTOFFICE *out); /* 0x4e6fc0 */
 
 int amt_GetColumnOfficesOwned(int col, int max,
-                              struct AMTREC *out);        /* 0x4e7040 */
-int amt_GetTownOffices(int all, int max, AMTREC *out); /* 0x4e70f0 */
+                              struct AMTOFFICE *out);        /* 0x4e7040 */
+int amt_GetTownOffices(int all, int max, AMTOFFICE *out); /* 0x4e70f0 */
 int amt_GetOfficeCandidates(struct AICHAR *c, int n,
                             struct AMTCAND *out); /* 0x4e7150 */
 int amt_GetOfficeCandidatesFull(struct AICHAR *c, int n, AMTCAND *out,
@@ -110,17 +110,17 @@ int amt_CreateApplicant(int k);                 /* 0x4e7aa0 */
 int amt_InitApplicant(struct AICHAR *c, int k); /* 0x4e7b60 */
 int amt_GetKindLevel(
     int k); /* 0x4e7c40, int not unsigned int: the original's callers use the result signed (f3init 0x50e5a0 divides it with sar, am.c 0x4a3af0 compares with jge) */
-void amt_ElectOffices(int unused, int n, AMTREC *recs); /* 0x4e7c60 */
+void amt_ElectOffices(int unused, int n, AMTOFFICE *recs); /* 0x4e7c60 */
 
 int amt_CheckOfficeColumns(void);                 /* 0x4e8160 */
 int amt_IsColumnDecided(int col);                 /* 0x4e83b0 */
-int amt_HasDeposalVote(int col, AMTREC *r);       /* 0x4e8530 */
+int amt_HasDeposalVote(int col, AMTOFFICE *r);       /* 0x4e8530 */
 void amt_UpdateOffices(void);                     /* 0x4e85d0 */
 int amt_HasTownOfficeHolder(void);                   /* 0x4e86e0 */
 void amt_SendOfficeNews(struct AICHAR *p, int v); /* 0x4e8730 */
 void amt_SendOfficeLost(struct AICHAR *p, int v); /* 0x4e87e0 */
 void amt_ElectDeputies(void);                     /* 0x4e88a0 */
-void amt_ElectKind22(void);                       /* 0x4e8c20 */
+void amt_ElectTownPreacher(void);                 /* 0x4e8c20 */
 
 void amt_ElectGuildMasters(unsigned int kind);     /* 0x4e8dc0 */
 /* the town offices amt_ElectGuildMasters fills, the mayors of the four towns */

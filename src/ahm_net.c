@@ -129,7 +129,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
     o->ahm = mem_Alloc(sizeof(AHMREC), "ahm_AllocAhmInfo");
   memset(o->ahm, 0, sizeof(AHMREC));
   o->ahm->alchemist = c->netId;
-  o->ahm->value = ((float)m->proto.plr.attr[3] * 0.003968254f + 1.0f) * 0.5f;
+  o->ahm->contentment = ((float)m->proto.plr.attr[3] * 0.003968254f + 1.0f) * 0.5f;
   o->ahm->talents[0] = m->proto.plr.attr[0];
   o->ahm->talents[1] = m->proto.plr.attr[1];
   o->ahm->talents[2] = m->proto.plr.attr[2];
@@ -287,26 +287,26 @@ int ahm_SetRecipeProgress(AHMORDER *m, AHMREC *rec) {
 }
 /* 0x4ecd50, the message 'SmSa' (0x4c61b0) of the character c with the value v; -1 when c has no object */
 
-int ahm_SendAddValue(AICHAR *c, float v) {
+int ahm_SendAddContentment(AICHAR *c, float v) {
   AHMORDER m;
 
   if (ahm_HasRecord(c) == 0)
     return -1;
   AHM_ZERO6(&m);
-  m.tag = AHM_CMD_ADD_VALUE;
+  m.tag = AHM_CMD_ADD_CONTENTMENT;
   m.charId = c->netId;
   m.value.f = v;
   return cm_SendCommand(&m);
 }
-/* 0x4ecdb0, server:0x1000b680, the 'SmSa' handler: adds m->value.f to the value at +4 of the record rec, clamped to 0 .. 1 (the windows.h min / max macros on the sum in a local; the 0.0f / 1.0f are the pooled literals ai_FloatZero / ai_FloatOne) */
+/* 0x4ecdb0, server:0x1000b680, the 'SmSa' handler: adds m->value.f to the contentment of the record rec, clamped to 0 .. 1 (the windows.h min / max macros on the sum in a local; the 0.0f / 1.0f are the pooled literals ai_FloatZero / ai_FloatOne) */
 
-int ahm_AddValue(AHMORDER *m, AHMREC *rec) {
+int ahm_AddContentment(AHMORDER *m, AHMREC *rec) {
   AHMREC *r = rec;
   float f;
 
-  f = m->value.f + r->value;
+  f = m->value.f + r->contentment;
   f = min(max(f, 0.0f), 1.0f);
-  r->value = f;
+  r->contentment = f;
   return 1;
 }
 /* 0x4ece10, the message 'ErFi' (cm_SendCommand) of the character c; -1 when c has no object */
@@ -366,7 +366,7 @@ int ahm_WriteRecord(void *f, AIBLD *o) {
     r = &blank;
   if (vfs_fwrite(&r->alchemist, sizeof(r->alchemist), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&r->value, sizeof(r->value), 1, f) <= 0)
+  if (vfs_fwrite(&r->contentment, sizeof(r->contentment), 1, f) <= 0)
     return 0;
   if (vfs_fwrite(&r->talents[0], 1, 1, f) <= 0)
     return 0;
@@ -393,7 +393,7 @@ int ahm_ReadRecord(void *f, AIBLD *o) {
 
   if (ls_Read(&rec.alchemist, sizeof(rec.alchemist), 1, f) == 0)
     return 0;
-  if (ls_Read(&rec.value, sizeof(rec.value), 1, f) == 0)
+  if (ls_Read(&rec.contentment, sizeof(rec.contentment), 1, f) == 0)
     return 0;
   if (ls_Read(&rec.talents[0], 1, 1, f) == 0)
     return 0;

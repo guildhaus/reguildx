@@ -45,7 +45,7 @@ extern G17MSG cm_SendRing[];
 #include "gv_types.h"
 #include "ai_bld.h" /* AIBLD, AIBTYPE */
 
-struct AMTREC; /* file-scope tag for the prototypes below */
+struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 
@@ -596,7 +596,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
 
 void ai_Interrogate(AICHAR *me, AICHAR *ch,
                     int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
-  AMTREC offices[6];
+  AMTOFFICE offices[6];
   char text[0x200];
   char news[0x200];
   AICHAR *holder;
@@ -705,7 +705,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
 
 int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
   AICHAR *ch;
-  AMTREC out;
+  AMTOFFICE out;
   int win;
   int text;
   int click1;
@@ -752,7 +752,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
   }
 }
 /* the port's (lc.h) */
-int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
+int lc_DismissOfficeHolder(AICHAR *me, AMTOFFICE *office) {
   int slot;
 
   amt_SendOfficeMessage(office->office, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
@@ -765,7 +765,7 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
    0x5cec9a): a man's was always the text 0x253 (TXT_AEMTER_MAENNLICH, no office added), a woman's 0x27b plus her
    officeKind read after the dismissal's office message, which the player's branch had awaited (officeKind 0 then)
    and the AI's applies in place */
-static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
+static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTOFFICE *office) {
   return (ch->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + office->kind;
 }
 
@@ -785,7 +785,7 @@ static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
 int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   AICHAR *ch;
   AMOUNTCFG cfg;
-  AMTREC office;
+  AMTOFFICE office;
   char text[0x200];
   int win;
   int t;

@@ -178,7 +178,7 @@ float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
 /* 0x4e6030, the office of the character c (the table 0x925120, first 30 records, found by the id +4): copies the record to *office and the record of its kind
    (0x60ed58, 0x18 bytes) to *kind; 1 when found (c exists, +0x166 non-zero) */
 
-int amt_FindOffice(AICHAR *c, AMTKIND *kind, AMTREC *office) {
+int amt_FindOffice(AICHAR *c, AMTKIND *kind, AMTOFFICE *office) {
   int i, r;
 
   r = 0;
@@ -284,7 +284,7 @@ int amt_ApplyForOffice(AICHAR *c, unsigned int kind) {
 
 int amt_CheckApplication(AMTAPP *m) {
   AICHAR *c;
-  AMTREC *p;
+  AMTOFFICE *p;
   int i, j;
 
   c = gm_FindChar(m->id);
@@ -407,7 +407,7 @@ int amt_SendOfficeFree(char a) {
 
 int amt_SendOfficeCandidates(AICHAR *c, AICHAR *x) {
   AMTKIND k;
-  AMTREC o;
+  AMTOFFICE o;
 
   if (amt_FindOffice(c, &k, &o) == 0)
     return -1;
@@ -427,7 +427,7 @@ int amt_SendOfficeOwner(char a, AICHAR *b, unsigned char c) {
 
 static int amt_OfficeMessage(AMTMSG *m, unsigned char a, AICHAR *b, AICHAR *c, int d, unsigned char e) {
   int i, netIdB, netIdC;
-  AMTREC *p;
+  AMTOFFICE *p;
 
   netIdB = -1;
   netIdC = -1;
@@ -483,7 +483,7 @@ int amt_GiveOffice(unsigned char office, AICHAR *owner) {
    executed (amt_ExecuteOfficeMessage) */
 
 int amt_CheckOfficeMessage(AMTMSG *m) {
-  AMTREC *q;
+  AMTOFFICE *q;
   int i;
 
   if (m->code != 0xff) {
@@ -526,7 +526,7 @@ int amt_ExecuteOfficeMessage(AMTMSG *p) {
   AICHAR *c, *o, *x;
   unsigned int m, f;
   unsigned char k;
-  AMTREC *q;
+  AMTOFFICE *q;
 
   i = 0;
   owner = -1;
@@ -682,7 +682,7 @@ void amt_SetPersonOwner(int id) {
 
 int amt_SendOfficeSwap(AICHAR *requester, AICHAR *b, AICHAR *c) {
   AMTKIND k1, k2;
-  AMTREC o1, o2;
+  AMTOFFICE o1, o2;
   AMTTRADE m;
 
   if (requester != 0 && b != 0 && c != 0) {
@@ -705,7 +705,7 @@ int amt_SendOfficeSwap(AICHAR *requester, AICHAR *b, AICHAR *c) {
 
 int amt_ExecuteSwapMessage(AMTTRADE *m) {
   AICHAR *c, *o1, *o2;
-  AMTREC *p, *p1, *p2;
+  AMTOFFICE *p, *p1, *p2;
   int i, j, t;
 
   c = gm_FindChar(m->id);
@@ -820,7 +820,7 @@ void amt_ClearOfficesIfAll(AICHAR *c, int all) {
 }
 /* 0x4e6ec0, copies the first office of the kind k to *out; 1 when there is one */
 
-int amt_GetFirstOffice(unsigned int k, AMTREC *out) {
+int amt_GetFirstOffice(unsigned int k, AMTOFFICE *out) {
   int i;
 
   for (i = 0; i < 42; i++) {
@@ -841,7 +841,7 @@ int amt_KindColumn(int k) {
 }
 /* 0x4e6f30, copies the office with the index i to *out; 1 when there is one */
 
-int amt_GetOffice(unsigned char i, AMTREC *out) {
+int amt_GetOffice(unsigned char i, AMTOFFICE *out) {
   int n;
 
   for (n = 0; n < 42; n++) {
@@ -865,7 +865,7 @@ int amt_GetKind(int k, AMTKIND *out) {
 }
 /* 0x4e6fc0, collects up to max offices of the column col (1 .. 6: the first 30 records, 8: all 42), from the last backwards, into out; returns their number */
 
-int amt_GetColumnOffices(int col, int max, AMTREC *out) {
+int amt_GetColumnOffices(int col, int max, AMTOFFICE *out) {
   int n, i, top;
 
   if (col == 0)
@@ -893,7 +893,7 @@ int amt_GetColumnOffices(int col, int max, AMTREC *out) {
 /* 0x4e7040, collects up to max offices of the column col (1 .. 6: the first 30 records, 5: all 42) that have an owner who exists, from the last backwards, into out;
    returns their number */
 
-int amt_GetColumnOfficesOwned(int col, int max, AMTREC *out) {
+int amt_GetColumnOfficesOwned(int col, int max, AMTOFFICE *out) {
   int n, i, top;
 
   if (col == 0)
@@ -922,7 +922,7 @@ int amt_GetColumnOfficesOwned(int col, int max, AMTREC *out) {
    forward; a record is taken when its kind's column is 7 and, with `all` 0, when it has an owner (-1 = free; the yearly check 0x4e9260 passes all 1). Writes the
    records and returns their number (0 .. max); the scan stops at max */
 
-int amt_GetTownOffices(int all, int max, AMTREC *out) {
+int amt_GetTownOffices(int all, int max, AMTOFFICE *out) {
   int n, i;
 
   n = 0;
@@ -1086,7 +1086,7 @@ AICHAR *amt_GetOfficeHolder(int k) {
    event's office); 0 when there is none. The election hmt_Election uses it as the reference object (hmt_Score) of the year's office type */
 
 AICHAR *amt_GetSuperiorOfficeHolder(int k) {
-  AMTREC o;
+  AMTOFFICE o;
 
   if (k == 0x24) {
     if (amt_GetFirstOffice(0x27, &o) != 0)
@@ -1123,7 +1123,7 @@ int amt_CanTakeOffice(AICHAR *c, int k) {
 
 int amt_GetOfficeApplicants(int k, int n, AICHAR **out) {
   AMTKIND a;
-  AMTREC list[6];
+  AMTOFFICE list[6];
   int cnt, m, i;
   AICHAR *c;
 
@@ -1152,7 +1152,7 @@ int amt_GetOfficeApplicants(int k, int n, AICHAR **out) {
 
 int amt_GetEligibleOffices(AICHAR *c, int n, int *out) {
   AMTKIND a;
-  AMTREC list[6];
+  AMTOFFICE list[6];
   int m, i, cnt, want, id, level;
 
   if (c->officeKind == 0)
@@ -1265,13 +1265,13 @@ int ai_Evidence[0x800][2];               /* 0x91b6e0 */
 CRIME ai_Crimes
     [0x200]; /* 0x91f700, the crime records (0x2d bytes each) up to 0x925100 */
 GVCANNON gv_Cannon;   /* 0x925100, the cannon scene state */
-AMTREC amt_Table_tbl[42]; /* 0x925120 */
+AMTOFFICE amt_Table_tbl[42]; /* 0x925120 */
 
 /* 0x4e78a0, the highest office kind <= k (at most 0x1b) that is open for applications (state 3) and has at most one
    applicant, so that another one can still apply; 0 when there is none. The two-person event 0x552920 asks it for the office
    whose two new characters it creates and applies for */
 int amt_GetOpenOffice(int k) {
-  AMTREC o;
+  AMTOFFICE o;
 
   if (k == 0)
     return 0;
@@ -1415,14 +1415,14 @@ int amt_GetKindLevel(int k) {
   amt_GetKind(k, &a);
   return a.level;
 }
-/* 0x4e7c60, settles the n offices of the list recs (a table of records as AMTREC): the offices in the state 2 (two candidates: the owner and the challenger) are
+/* 0x4e7c60, settles the n offices of the list recs (a table of records as AMTOFFICE): the offices in the state 2 (two candidates: the owner and the challenger) are
    decided by the votes of the other office holders (ai_TrustedOfTwo gives 0 / 1 / 2 per voter; opinions change by cm_SendRelations), the offices in the state 3
    (applications, the applicants are the first up to 4 characters whose appliedOffice is the office kind) by their votes (ai_TrustedOfFour), a tie by chance; each
    result is sent with amt_SendOfficeMessage and waited for. The first parameter is not used.
    The port's: this file's waits (cm_AwaitSlot) draw the council session's frames (cm_RunCouncilSession) inside
    the turns and poll as before outside them (the day end, main.c), where the scene's frame mask goes unused. */
 
-void amt_ElectOffices(int unused, int n, AMTREC *recs) {
+void amt_ElectOffices(int unused, int n, AMTOFFICE *recs) {
   int pending, i, j, m, k, r, left;
   AICHAR *cand[4];
   int ids[4];
@@ -1430,7 +1430,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
   int best, bi, id, v, s;
   int tie;
   AICHAR *o, *x, *c;
-  AMTREC *p;
+  AMTOFFICE *p;
   int why; /* the out values (what decided the vote), unread */
 
   (void)unused;
@@ -1593,7 +1593,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
 int amt_CheckOfficeColumns(void) {
   unsigned int fl[6];
   int cols[6];
-  AMTREC list[6];
+  AMTOFFICE list[6];
   int ret, i, n, j, r, k;
   AICHAR *a, *b;
 
@@ -1664,7 +1664,7 @@ int amt_CheckOfficeColumns(void) {
 
 int amt_IsColumnDecided(int col) {
   unsigned int f;
-  AMTREC list[6];
+  AMTOFFICE list[6];
   int n, j, k;
   AICHAR *a, *b;
 
@@ -1711,8 +1711,8 @@ int amt_IsColumnDecided(int col) {
 }
 /* 0x4e8530, 1 when the office r (state 2) of the column col has two valid candidates and its x14 character is in the list of the column */
 
-int amt_HasDeposalVote(int col, AMTREC *r) {
-  AMTREC list[6];
+int amt_HasDeposalVote(int col, AMTOFFICE *r) {
+  AMTOFFICE list[6];
   int n, j;
   AICHAR *a, *b;
 
@@ -1833,7 +1833,7 @@ void amt_SendOfficeLost(AICHAR *p, int v) {
    and the new one the office news (amt_SendOfficeNews). No return value, messages only. */
 
 void amt_ElectDeputies(void) {
-  AMTREC a, b;
+  AMTOFFICE a, b;
   AICHAR *cand[16];
   AIBLD *it;
   AICHAR *cur, *pick, *cp, *ch;
@@ -1960,13 +1960,15 @@ void amt_ElectDeputies(void) {
     }
   }
 }
-/* 0x4e8c20, elects the office of the kind 0x22: the candidates are the owner characters (AIBLD.owner) of the buildings of type 7 with the rank 13 .. 18
-   (the job group 7 of gm_TitleGroup), each character once, found through the build query 0x501190; when at least 3 were seen, the richest (gm_GetWorth
-   0x50a640) replaces the holder of the office. The old holder gets the lost-office news (amt_SendOfficeLost), the new one the office news 0x22. No return
-   value, messages only. */
+/* 0x4e8c20, elects the town preacher, the office of the kind 0x22 ("Stadtprediger", TXT_AEMTER_MAENNLICH + 0x22;
+   the cathedral chapter's honorary office for the most successful priest, TXT_AEMTERINFOS + 66): the candidates are
+   the owner characters (AIBLD.owner) of the churches (class 7) with the rank 13 .. 18 (the job group 7 of
+   gm_TitleGroup), each character once, found through the build query 0x501190; when at least 3 were seen, the
+   richest (gm_GetWorth 0x50a640) replaces the holder of the office. The old holder gets the lost-office news
+   (amt_SendOfficeLost), the new one the office news 0x22. No return value, messages only. */
 
-void amt_ElectKind22(void) {
-  AMTREC a;
+void amt_ElectTownPreacher(void) {
+  AMTOFFICE a;
   AICHAR *cand[16];
   AIBLD *it;
   AICHAR *cur, *pick, *cp, *ch;
@@ -2054,7 +2056,7 @@ void amt_ElectKind22(void) {
    every machine whatever its graphics options (lc.c ai_ShowVgObjects), and the region's draw */
 
 void amt_ElectGuildMasters(unsigned int kind) {
-  AMTREC a;
+  AMTOFFICE a;
   AICHAR *cand[16];
   AIMSG m;
   char buf[128], name[128];
@@ -2234,8 +2236,8 @@ void amt_RecalcTownOffices(void) {
    building in place, its waits for them done at once */
 
 void amt_CheckOffices(void) {
-  AMTREC list[7];
-  AMTREC *p;
+  AMTOFFICE list[7];
+  AMTOFFICE *p;
   int n, r, lo, hi;
   AICHAR *c;
 
@@ -2290,7 +2292,7 @@ void amt_CheckOffices(void) {
     amt_ElectGuildMasters(0x21);
   }
   amt_ElectDeputies();
-  amt_ElectKind22();
+  amt_ElectTownPreacher();
 }
 /* 0x4e9400, 1 when the town object of the title group k (1 .. 3, 5: the buildings 0x18, 0x19, 0x1a, 0x17) exists and is not flagged
    (+0x5a bit 0); with the net flag 0x80 set it recalculates the four town offices instead and returns 0 (the income collector 0x4fa4b0)
@@ -2494,14 +2496,14 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
               p = gm_FindGoods(ai_TownSlot, id);
               if (p != 0) {
                 rec = *p;
-                rec.mean = rec.demand * f;
+                rec.currentDemand = rec.demand * f;
                 rec.price = gm_GoodsValue(ai_TownSlot, id);
                 cm_SendGoodsDelta(&rec, ai_TownSlot);
                 m->good1 = id;
                 p = gm_FindGoods(ai_TownSlot, id2);
                 if (p != 0) {
                   rec = *p;
-                  rec.mean = rec.demand * f;
+                  rec.currentDemand = rec.demand * f;
                   rec.price = gm_GoodsValue(ai_TownSlot, id2);
                   cm_SendGoodsDelta(&rec, ai_TownSlot);
                   m->good2 = id2;
@@ -2617,8 +2619,8 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
   int ret, n, dmg, i, j, ci, id, found;
   char kind;
   AICHAR *t;
-  AMTREC o;
-  AMTREC list[6];
+  AMTOFFICE o;
+  AMTOFFICE list[6];
   AMTKIND k;
   char msg[1024], msg2[1024];
 
@@ -2809,7 +2811,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
    character c, except c's own office */
 
 void amt_ChangeDistrictOpinion(AICHAR *c, int d, int v) {
-  AMTREC list[6];
+  AMTOFFICE list[6];
   int n, i;
 
   if (d >= 1 && d <= 7) {
@@ -2826,7 +2828,7 @@ void amt_ChangeDistrictOpinion(AICHAR *c, int d, int v) {
    character c; 0 when there is none */
 
 float amt_GetDistrictLiking(AICHAR *c, int d) {
-  AMTREC list[6];
+  AMTOFFICE list[6];
   float sum;
   int n, i, cnt;
   AICHAR *o;

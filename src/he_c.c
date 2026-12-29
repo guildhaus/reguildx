@@ -47,7 +47,7 @@ extern const float gm_MoodRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;
-struct AMTREC;
+struct AMTOFFICE;
 struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
@@ -5499,14 +5499,14 @@ void he_AllocMarket(AIJOB *ev) {
    (he_SetEventChar) and stage 0. Stage 0 tops the player's money up to 5120000 and walks the goods of the town markets
    (GMSTOCK, a copy each, sent back as a delta with cm_SendGoodsDelta), scaled by the minutes passed / 60 and 1 / 14:
    the own player's market goods (kinds 0x25 / 0x17) by their market object (gm_FindMarketObject; none: the debug
-   text "Could not find markt-lager") buy (below half the stock in store) or sell (above three quarters), the mean
-   drifting with the stock; its other goods sell the whole units of the accumulated demandCarry (a third, at least 1,
-   not with the game flag 0x80) or buy 1 .. 3 a quarter of the time; the other players' buildings (1 .. 3, up to the
-   first empty slot) sell from their object 0x1db and buy into 0x1dc. Each mean is kept between a quarter (at least 1)
-   and three times the demand and reset by a random roll when it strays beyond 1.5 / 2.5 times or below 0.4 / 0.8 times
-   of it; the price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an
-   hour. The port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends in place, where the
-   original's ran on the day master's machine */
+   text "Could not find markt-lager") buy (below half the stock in store) or sell (above three quarters), the current
+   demand drifting with the stock; its other goods sell the whole units of the accumulated demandCarry (a third, at
+   least 1, not with the game flag 0x80) or buy 1 .. 3 a quarter of the time; the other players' buildings (1 .. 3, up
+   to the first empty slot) sell from their object 0x1db and buy into 0x1dc. Each current demand is kept between a
+   quarter (at least 1) and three times the demand and reset by a random roll when it strays beyond 1.5 / 2.5 times or
+   below 0.4 / 0.8 times of it; the price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed,
+   else it is due in an hour. The port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends in
+   place, where the original's ran on the day master's machine */
 void he_RunMarketSupervisor(AIJOB *ev) {
   GMSTOCK *rec;
   GMSTOCK s;
@@ -5573,26 +5573,26 @@ void he_RunMarketSupervisor(AIJOB *ev) {
       f = 1.0f;
     if (inStore < s.stock * 0.5) {
       s.daily[0] = (int)(s.daily[0] + f);
-      if (s.mean > s.demand * 0.5)
+      if (s.currentDemand > s.demand * 0.5)
         cm_SendExSellObject(o->objId, -1, s.item, (int)f, ai_TownSlot, 0);
-      s.mean += (float)(s.stock * (1.0f / 14) * (minutes * (1.0 / 60))) * 0.8f;
+      s.currentDemand += (float)(s.stock * (1.0f / 14) * (minutes * (1.0 / 60))) * 0.8f;
     } else if (inStore > s.stock * 0.75) {
       f = (float)(s.stock * (1.0f / 14) * (minutes * (1.0 / 60)));
-      s.mean = s.mean - f * 0.6f;
-      s.mean = (float)(s.mean > s.demand * 0.25 ? s.mean : s.demand * 0.25);
-      if (1.0f > s.mean)
-        s.mean = 1.0f;
+      s.currentDemand = s.currentDemand - f * 0.6f;
+      s.currentDemand = (float)(s.currentDemand > s.demand * 0.25 ? s.currentDemand : s.demand * 0.25);
+      if (1.0f > s.currentDemand)
+        s.currentDemand = 1.0f;
       if (1.0f > f)
         f = 1.0f;
       cm_SendExSellObject(-1, o->objId, s.item, (int)f, ai_TownSlot, 0);
       s.daily[1] = (int)(s.daily[1] + f);
     }
-    if (s.demand * 1.5f < s.mean) {
-      if (util_RandomF() > (s.demand * 1.5f) / s.mean)
-        s.mean = s.demand * 0.4f;
-    } else if (s.demand * 0.4f > s.mean) {
-      if (util_RandomF() > s.mean / (s.demand * 0.4f))
-        s.mean = s.demand * 1.5f;
+    if (s.demand * 1.5f < s.currentDemand) {
+      if (util_RandomF() > (s.demand * 1.5f) / s.currentDemand)
+        s.currentDemand = s.demand * 0.4f;
+    } else if (s.demand * 0.4f > s.currentDemand) {
+      if (util_RandomF() > s.currentDemand / (s.demand * 0.4f))
+        s.currentDemand = s.demand * 1.5f;
     }
     if (util_Random(100) > 10 || ai_Time_rec.hour == 12)
       s.price = gm_StockPrice(ai_TownSlot, i);
@@ -5630,29 +5630,29 @@ void he_RunMarketSupervisor(AIJOB *ev) {
       n = amount;
     amount = min(k, n);
     if (amount != 0) {
-      s.mean = s.mean - g * 0.6f;
+      s.currentDemand = s.currentDemand - g * 0.6f;
       s.daily[1] += amount;
-      s.mean = (float)(s.mean > 1.0 ? s.mean : 1.0);
+      s.currentDemand = (float)(s.currentDemand > 1.0 ? s.currentDemand : 1.0);
       k = (int)(amount * 0.33);
       if (k < 1)
         k = 1;
       if ((ai_GameFlags & GAME_TUTORIAL) == 0)
         cm_SendExSellObject(-1, o->objId, s.item, k, ai_TownSlot, 0);
     } else {
-      s.mean += g * 0.8f;
+      s.currentDemand += g * 0.8f;
       if (util_RandomF() < 0.25) {
         k = util_Random(3) + 1;
         cm_SendExSellObject(o->objId, -1, s.item, k, ai_TownSlot, 0);
-        s.mean += k * g * 0.6f;
+        s.currentDemand += k * g * 0.6f;
       }
-      s.mean = (float)(s.mean < s.demand * 3.0 ? s.mean : s.demand * 3.0);
+      s.currentDemand = (float)(s.currentDemand < s.demand * 3.0 ? s.currentDemand : s.demand * 3.0);
     }
-    if (s.demand * 1.5f < s.mean) {
-      if (util_RandomF() > (s.demand * 1.5f) / s.mean)
-        s.mean = amount > s.demand * 0.5 ? s.demand * 0.4f : s.demand * 0.8f;
-    } else if (s.demand * 0.4f > s.mean) {
-      if (util_RandomF() > s.mean / (s.demand * 0.4f))
-        s.mean = amount == 0 ? s.demand * 1.5f : s.demand * 1.2f;
+    if (s.demand * 1.5f < s.currentDemand) {
+      if (util_RandomF() > (s.demand * 1.5f) / s.currentDemand)
+        s.currentDemand = amount > s.demand * 0.5 ? s.demand * 0.4f : s.demand * 0.8f;
+    } else if (s.demand * 0.4f > s.currentDemand) {
+      if (util_RandomF() > s.currentDemand / (s.demand * 0.4f))
+        s.currentDemand = amount == 0 ? s.demand * 1.5f : s.demand * 1.2f;
     }
     if (util_Random(100) > 10 || ai_Time_rec.hour == 12)
       s.price = gm_StockPrice(ai_TownSlot, i);
@@ -5696,20 +5696,20 @@ void he_RunMarketSupervisor(AIJOB *ev) {
         }
       }
       if (have < g) {
-        s.mean = (float)(s.mean + (g - have) * 0.4);
-        s.mean = (float)(s.mean < s.demand * 3.0 ? s.mean : s.demand * 3.0);
+        s.currentDemand = (float)(s.currentDemand + (g - have) * 0.4);
+        s.currentDemand = (float)(s.currentDemand < s.demand * 3.0 ? s.currentDemand : s.demand * 3.0);
       } else {
-        s.mean = (float)(s.mean - g * 0.5);
-        s.mean = (float)(s.mean > s.demand * 0.25 ? s.mean : s.demand * 0.25);
-        if (1.0f > s.mean)
-          s.mean = 1.0f;
+        s.currentDemand = (float)(s.currentDemand - g * 0.5);
+        s.currentDemand = (float)(s.currentDemand > s.demand * 0.25 ? s.currentDemand : s.demand * 0.25);
+        if (1.0f > s.currentDemand)
+          s.currentDemand = 1.0f;
       }
-      if (s.demand * 2.5f < s.mean) {
-        if (util_RandomF() > (s.demand * 2.5f) / s.mean)
-          s.mean = s.demand * 0.8f;
-      } else if (s.demand * 0.8f > s.mean) {
-        if (util_RandomF() > s.mean / (s.demand * 0.8f))
-          s.mean = s.demand * 2.5f;
+      if (s.demand * 2.5f < s.currentDemand) {
+        if (util_RandomF() > (s.demand * 2.5f) / s.currentDemand)
+          s.currentDemand = s.demand * 0.8f;
+      } else if (s.demand * 0.8f > s.currentDemand) {
+        if (util_RandomF() > s.currentDemand / (s.demand * 0.8f))
+          s.currentDemand = s.demand * 2.5f;
       }
       if (util_Random(100) > 75)
         s.price = gm_StockPrice(pl, i);
@@ -5734,15 +5734,15 @@ void he_RunMarketSupervisor(AIJOB *ev) {
       have = gm_ListAmount(st, q);
       if (have < s2.demand * 0.5) {
         cm_SendExSellObject(st->objId, -1, s2.item, (int)f, ai_TownSlot, 0);
-        s2.mean += (g * 0.5);
-        s2.mean =
-            (float)(s2.mean < s2.demand * 3.0 ? s2.mean : s2.demand * 3.0);
+        s2.currentDemand += (g * 0.5);
+        s2.currentDemand =
+            (float)(s2.currentDemand < s2.demand * 3.0 ? s2.currentDemand : s2.demand * 3.0);
       } else {
-        s2.mean = (float)(s2.mean - g * 0.1);
-        s2.mean =
-            (float)(s2.mean > s2.demand * 0.25 ? s2.mean : s2.demand * 0.25);
-        if (1.0f > s2.mean)
-          s2.mean = 1.0f;
+        s2.currentDemand = (float)(s2.currentDemand - g * 0.1);
+        s2.currentDemand =
+            (float)(s2.currentDemand > s2.demand * 0.25 ? s2.currentDemand : s2.demand * 0.25);
+        if (1.0f > s2.currentDemand)
+          s2.currentDemand = 1.0f;
       }
       if (util_Random(100) > 75)
         s2.price = gm_StockPrice(pl, i);
@@ -7776,7 +7776,7 @@ void he_RunHealing(AIJOB *ev) {
 /* 0x565850, the allocation handler of the new-worker event 0x6e (AIJOB.newWorker*): no building bld: the record is freed;
    a building of type kind 2 creates a character (cm_SendCreateCharacter kind 2, 0x16 + random(5), the title of
    group random(12) + 1 rank 1), the others ask for a worker of the type's last job (the last nonzero of jobs[],
-   cm_SendHire with the type's rank title2); slot is the message's send slot; the due clock is now.
+   cm_SendHire with the type's apprenticeKind); slot is the message's send slot; the due clock is now.
    The port's: a shared kind, its alloc in the events' region on every machine: its draws from the events' stream, the
    hire or creation in place, whose worker it keeps by his netId (newWorkerChar), where the original kept the slot */
 void he_AllocInitBusiness(AIJOB *ev) {
@@ -7800,7 +7800,7 @@ void he_AllocInitBusiness(AIJOB *ev) {
         break;
       }
     }
-    slot = cm_SendHire(b, AICHAR_FOREMAN, t->title2, job);
+    slot = cm_SendHire(b, AICHAR_FOREMAN, t->apprenticeKind, job);
   } else {
     title = gm_TitleNumber(util_Random(12) + 1, GM_TITLE_FIRST_RANK);
     slot = cm_SendCreateCharacter(AICHAR_MASTER, -1, -1, util_Random(5) + 0x16, -1, title, 0, 2);

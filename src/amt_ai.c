@@ -131,7 +131,7 @@ G6RING *ai_NextNearRingEntry(void) {
 void ai_FillNearRing(AICHAR *c) {
   AICHAR *p = c;
   AMTKIND kind;
-  AMTREC list[6];
+  AMTOFFICE list[6];
   int cnt, n, j, i, g, step;
   unsigned int f;
   unsigned char k;
