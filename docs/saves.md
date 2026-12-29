@@ -89,10 +89,10 @@ trailer. What else each machine has its own way is written alike:
   dummy's (0x39), which the reader takes from the building again (ls.c `ls_ClearLocalAction`);
 - the scene (d3_wr_io.c `d3_SaveShared`): the shown camera at the origin; the day's light and fog and every light as
   the first set and key set them (the blend follows each machine's frames, a lamp its random phase); an object on a
-  path (a windmill's sails) at its pose before its first path (d3_anim.c `d3anim_PathBase`), as on a machine whose
-  scripts never moved it (a path given up without a new one, on a hidden object, puts it back there:
-  `d3anim_DropPath`); an object's angles less their whole turns; no group head that is the display's own (a gfx
-  info's model, a body) and saves nothing.
+  path as one machine's presentation (a windmill's sails, which scripts that are not shared turn), now or before, at
+  its pose before its first such path (d3_anim.c `d3anim_KeepBase`), as on a machine whose scripts never moved it: a
+  path frees itself at its end, and a turn started during another ends where that one was; an object's angles less
+  their whole turns; no group head that is the display's own (a gfx info's model, a body) and saves nothing.
 
 ## Network saves
 

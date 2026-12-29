@@ -993,20 +993,19 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
   d3anim_StepPath(obj, (float)dt, 0);
   return 1;
 }
-/* the port's: the object's pose before its first path (D3PATH.basePos), its pose now without one */
+/* the port's: the object's pose before its first path (D3OBJECT.basePos), its pose now before one */
 void d3anim_PathBase(D3OBJECT *obj, D3VECTOR *pos, D3VECTOR *rot) {
-  *pos = obj->path ? obj->path->basePos : obj->pos;
-  *rot = obj->path ? obj->path->baseRot : obj->rotation;
+  *pos = obj->hasBase ? obj->basePos : obj->pos;
+  *rot = obj->hasBase ? obj->baseRot : obj->rotation;
 }
-/* the port's: a path given up without a new one (an object hidden, d3if_Show's type 1, or an animation file that
-   does not load) puts the object back at its pose before its first path, which a save writes for an object on a
-   path; the original left it where the path had moved it, which is where one machine's presentation (a script's
-   turns, an effect's) took it */
-void d3anim_DropPath(D3OBJECT *obj, const D3VECTOR *pos, const D3VECTOR *rot) {
-  D3VECTOR p = *pos, r = *rot;
-
-  d3_SetObjectPos(obj, &p);
-  d3_SetObjectRot(obj, &r);
+/* the port's: a path that is one machine's presentation (a script that is not shared, an animation the game's
+   display starts) keeps the object's pose before its first such path, which a save writes */
+void d3anim_KeepBase(D3OBJECT *obj) {
+  if (obj->hasBase)
+    return;
+  obj->basePos = obj->pos;
+  obj->baseRot = obj->rotation;
+  obj->hasBase = 1;
 }
 /* tl:0x42cd40, frees the object's path animation (its keys, then the D3PATH) and clears obj->path */
 
@@ -1099,16 +1098,12 @@ void d3path_Init(D3PATH *p) {
 D3PATH *d3anim_CreatePath(D3OBJECT *obj, D3ANIMFLAGS f, int nkeys,
                           D3ANIMKEY *keys) {
   D3PATH *p = 0;
-  D3VECTOR basePos, baseRot;
-  int i, had = obj->path != 0;
+  int i;
 
-  d3anim_PathBase(obj, &basePos, &baseRot);
   if (obj->path)
     d3anim_FreePath(obj);
   if (obj->type == 4 || obj->type == 3) {
     p = mem_Alloc(sizeof(D3PATH), "d3_int:CreateObjAnim");
-    p->basePos = basePos;
-    p->baseRot = baseRot;
     p->nkeys = nkeys;
     p->flags = f;
     p->maxStep = 100;
@@ -1137,8 +1132,7 @@ D3PATH *d3anim_CreatePath(D3OBJECT *obj, D3ANIMFLAGS f, int nkeys,
       p->next = d3anim_NextFrame(p->flags, p->key, 0, p->key, p->key);
     }
     d3path_Init(p);
-  } else if (had)
-    d3anim_DropPath(obj, &basePos, &baseRot);
+  }
   obj->path = p;
   obj->animTime = d3_Time;
   return p;

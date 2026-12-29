@@ -207,6 +207,12 @@ int ocmd_SetAngle(D3OBJECT **obj, float *x, float *y, float *z) {
             "ecmd_SetAngle: Could not find object to set the angle...");
   return 0;
 }
+/* the port's: a script that is not shared moves or turns an object as one machine's presentation: a save writes it
+   at its pose before (d3anim_KeepBase) */
+static void ocmd_PathStarts(D3OBJECT *o) {
+  if (!evt_IsShared(evt_Cur))
+    d3anim_KeepBase(o);
+}
 /* 0x40db30, moves *obj to (*x, *y, *z) over *time, keeping its angles (d3t_PlaceObject); 0, a NULL object is a
    script error */
 
@@ -214,6 +220,7 @@ int ocmd_MoveObject(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
   D3OBJECT *o;
 
   if ((o = *obj)) {
+    ocmd_PathStarts(o);
     d3t_PlaceObject(o, (float)*x, (float)*y, (float)*z, o->rotation.x,
                     o->rotation.y, o->rotation.z, *time, 0);
     return 0;
@@ -228,6 +235,7 @@ int ocmd_RotateObject(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
   D3OBJECT *o;
 
   if ((o = *obj)) {
+    ocmd_PathStarts(o);
     d3t_PlaceObject(o, o->pos.x, o->pos.y, o->pos.z, *x * OCMD_DEG,
                     *y * OCMD_DEG, *z * OCMD_DEG, *time, 0);
     return (int)obj;
@@ -242,6 +250,7 @@ int ocmd_MoveObjectRelative(D3OBJECT **obj, int *x, int *y, int *z, int *time) {
   D3OBJECT *o;
 
   if ((o = *obj)) {
+    ocmd_PathStarts(o);
     d3t_PlaceObject(o, *x + o->pos.x, *y + o->pos.y, *z + o->pos.z,
                     o->rotation.x, o->rotation.y, o->rotation.z, *time, 0);
     return 0;
@@ -258,6 +267,7 @@ int ocmd_RotateObjectRelative(D3OBJECT **obj, int *x, int *y, int *z,
   D3OBJECT *o;
 
   if ((o = *obj)) {
+    ocmd_PathStarts(o);
     d3t_PlaceObject(
         o, o->pos.x, o->pos.y, o->pos.z, *x * OCMD_DEG + o->rotation.x,
         *y * OCMD_DEG + o->rotation.y, *z * OCMD_DEG + o->rotation.z, *time, 0);

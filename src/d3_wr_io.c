@@ -53,10 +53,10 @@ extern D3OBJECT *d3if_MegaCam;
 
 /* the port's: d3_WriteObject writes what every machine has alike (a save's shared part, ls.c): the shown camera at
    the origin (its place is the local trailer's), a light as its first day-time key sets it, where its blend
-   followed this machine's frames and the random phase of its lamp (sv.c sv_UpdateSkyPhase), and an object on a path
-   (a windmill's sails) at its pose before its first path (d3anim_PathBase): what starts its paths (a script's
-   turns) is not alike everywhere, so one machine has moved it and another not at all; and an angle less its whole
-   turns */
+   followed this machine's frames and the random phase of its lamp (sv.c sv_UpdateSkyPhase), and an object that one
+   machine's presentation moved on a path (a windmill's sails, turned by scripts that are not shared) at its pose
+   before its first such path (d3anim_PathBase): a path frees itself at its end, and a turn started during another
+   ends where that one was, so one machine has moved it and another not at all; and an angle less its whole turns */
 char d3_SaveShared;
 
 static float d3_LessTurns(float a) {
@@ -73,7 +73,6 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
   D3OBJECT *c;
   int type, i;
   int shared = d3_SaveShared && obj == d3if_MegaCam;
-  int path = d3_SaveShared && obj->path != 0;
   D3VECTOR pos, rot;
 
   bio_wr_c(f, obj->flagBits.sceneSaved);
@@ -113,7 +112,7 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
     case 3:
       pos = shared ? origin.v : obj->pos;
       rot = shared ? origin.v : obj->rotation;
-      if (path && !shared)
+      if (d3_SaveShared && !shared)
         d3anim_PathBase(obj, &pos, &rot);
       if (d3_SaveShared) {
         rot.x = d3_LessTurns(rot.x);

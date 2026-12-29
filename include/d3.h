@@ -254,6 +254,10 @@ struct D3OBJECT {
                (d3if_PickCB: p->mask && !(obj->mask & p->mask)); 1 for the sun rays,
                -1 / 0 from the loader */
   D3DRAWPREV drawPrev; /* the port's, after the original's fields, which keep their offsets */
+  /* the port's: the pose before the object's first path (d3anim_PathBase), kept after a path that ends frees itself
+     (d3anim_StepPath) or another replaces it: a save's shared part writes it (d3_wr_io.c) */
+  D3VECTOR basePos, baseRot;
+  unsigned char hasBase;
 };
 typedef char d3_chk_drawprev[offsetof(D3OBJECT, drawPrev) == offsetof(D3OBJECT, mask) + 4 ? 1 : -1];
 typedef char d3_chk_drawprev_size[sizeof(void *) != 4 || sizeof(D3DRAWPREV) == 48 ? 1 : -1]; /* drawprev.zig's */
@@ -600,8 +604,6 @@ typedef struct
   float frameTime; /* 0x3c, sub-frame time accumulator (d3anim_StepObject's
                       `acc - (int)acc`; d3path_Init clears it) */
   D3PATHKEY *keys; /* 0x40 */
-  D3VECTOR basePos; /* the port's: the object's pose before its first path, which every path that replaces one keeps */
-  D3VECTOR baseRot;
 } D3PATH;
 
 struct D3ANIMDATA;          /* d3_anim.h: a cached vertex animation */
@@ -966,7 +968,7 @@ extern D3VECTOR d3t_PlaceTarget;     /* 0x1466620, camera target position */
 extern D3VECTOR d3t_PlaceAngs;     /* 0x1466630, camera target angles */
 void d3anim_FreePath(D3OBJECT *obj); /* 0x433b10 */
 void d3anim_PathBase(D3OBJECT *obj, D3VECTOR *pos, D3VECTOR *rot);
-void d3anim_DropPath(D3OBJECT *obj, const D3VECTOR *pos, const D3VECTOR *rot);
+void d3anim_KeepBase(D3OBJECT *obj);
 char d3if_Delete(D3OBJECT *obj);     /* 0x447190, d3_interface.h */
 struct D3OBJECT *d3_FindObject(struct D3OBJECT *a, int flags,
                                struct D3OBJECT *c, char *name); /* 0x449690 */
