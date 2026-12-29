@@ -2152,7 +2152,7 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
    1643 B, ai_TransportWindow): without a source object the warehouse lagerId (gm_Query kind 7 by id) takes
    the goods (gm_FreeStallCapacity: what fits), else the source gives them (gm_TakeableCount); the goods grids
    ai_ProdGoods2 then ai_ProdGoods are walked, each slot with a picked amount (its check control) is priced
-   when priced is set (the goods price at the market class 0xa * 1.1, else * bld->priceFactor; the modes 2 / 4
+   when priced is set (the goods price at the market class 0xa * 1.1, else * bld->storePriceFactor; the modes 2 / 4
    at the building's town slot), checked against the player's money (sv_CheckGoodAmount of the total over
    factor), and a factor whose change to the total is below gm_PlayerFactor (1, player) becomes 1.0; the mode
    bits 8 / 1 need the script's consent (ai_ScriptQuery 0x29 / 0x27, 0x2a / 0x25 for a source or the warehouse,
@@ -2202,7 +2202,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
       if (bt->kind == gt_MARKTPLATZ)
         price = gm_GoodsPrice(slot->good, town) * 1.1;
       else
-        price = gm_GoodsPrice(slot->good, town) * bld->priceFactor;
+        price = gm_GoodsPrice(slot->good, town) * bld->storePriceFactor;
       if (mode == 2 || mode == 4)
         price = gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot);
     } else {
@@ -2261,7 +2261,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
     if (n <= 0)
       continue;
     if (priced != 0)
-      price = gm_GoodsPrice(slot->good, town) * bld->priceFactor;
+      price = gm_GoodsPrice(slot->good, town) * bld->storePriceFactor;
     else
       price = 0.0f;
     total = n * price;
@@ -2311,7 +2311,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
 }
 /* 0x5af010, the transport window's goods total (388 B): every picked slot of the goods grids ai_ProdGoods2 and
    ai_ProdGoods adds its amount (its check control) times the goods price at the owner (the building's player
-   slot for the kind 0x47, else ai_TownSlot), times 1.1 at the market class 0xa, else times bld->priceFactor;
+   slot for the kind 0x47, else ai_TownSlot), times 1.1 at the market class 0xa, else times bld->storePriceFactor;
    the modes 2 / 4 take the plain price at the building's town slot instead. sv_PendingMoney becomes the
    negated total. The second argument is not read */
 
@@ -2341,7 +2341,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
     if (bt->kind == gt_MARKTPLATZ)
       price = gm_GoodsPrice(slot->good, owner) * 1.1;
     else
-      price = gm_GoodsPrice(slot->good, owner) * bld->priceFactor;
+      price = gm_GoodsPrice(slot->good, owner) * bld->storePriceFactor;
     if (mode == 2 || mode == 4)
       price = gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot);
     sum += n * price;
@@ -2356,7 +2356,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
     if (bt->kind == gt_MARKTPLATZ)
       price = gm_GoodsPrice(slot->good, owner) * 1.1;
     else
-      price = gm_GoodsPrice(slot->good, owner) * bld->priceFactor;
+      price = gm_GoodsPrice(slot->good, owner) * bld->storePriceFactor;
     if (mode == 2 || mode == 4)
       price = gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot);
     sum += n * price;
@@ -2410,7 +2410,7 @@ typedef struct
    click on a cart picture selects it (or, with the goods list shown, moves the picked goods into it,
    ai_TransportFromLager); dropping goods on the window or the inventory child window moves them
    between the cart, the store and the player's inventory (cm_SendExSellObject, the price at the market class
-   0.9, else the building's priceFactor, a random 1 in 4 times the health factor). The send button picks the
+   0.9, else the building's storePriceFactor, a random 1 in 4 times the health factor). The send button picks the
    destination on the map (ai_MapPick 0x11) and orders every selected cart there (ai_TransportOrderDue,
    ai_SendTransportOrder; their escort fees summed in the text 0xe3), the repair button refills the selected
    carts (gm_ItemPrice of the cart * 0.008 per missing percent, the message 0x10), the others buy or sell
@@ -3021,7 +3021,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
               if (market)
                 sellPrice = gm_GoodsPrice(item, owner) * 0.9;
               else
-                sellPrice = gm_GoodsPrice(item, owner) * b->priceFactor;
+                sellPrice = gm_GoodsPrice(item, owner) * b->storePriceFactor;
             } else {
               sellPrice = 0.0f;
             }
@@ -3084,7 +3084,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             if (market)
               loadPrice = gm_GoodsPrice(item, owner) * 0.9;
             else
-              loadPrice = gm_GoodsPrice(item, owner) * b->priceFactor;
+              loadPrice = gm_GoodsPrice(item, owner) * b->storePriceFactor;
           } else {
             loadPrice = 0.0f;
           }
@@ -3148,7 +3148,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                 if (market)
                   price = (int)(gm_GoodsPrice(item, owner) * 0.9);
                 else
-                  price = (int)(gm_GoodsPrice(item, owner) * b->priceFactor);
+                  price = (int)(gm_GoodsPrice(item, owner) * b->storePriceFactor);
                 if (mode == 2 || mode == 4)
                   price = (int)gm_GoodsPrice(item, (unsigned char)b->townSlot);
               } else {

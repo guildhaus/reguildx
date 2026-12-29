@@ -4357,7 +4357,7 @@ void main_BeginPlayerRound(void) {
       b->daySum = 0;
     b = gm_BuildNext();
   }
-  gm_UpdatePlayers();
+  gm_UpdateMarkets();
   ord_AppendStatisticsRound();
   main_AwaitDayTurn(main_DayTurn);
   for (i = 0; i < 0x300; i++)

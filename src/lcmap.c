@@ -227,8 +227,8 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   int n;
 
   hm = d3_Scenes_afa5[0].hmap;
-  originX = ai_Towns[ai_TownSlot].townX;
-  originY = ai_Towns[ai_TownSlot].townY;
+  originX = ai_Towns[ai_TownSlot].mapOffsetX;
+  originY = ai_Towns[ai_TownSlot].mapOffsetY;
   for (j = 0; j < 0x100; j++) {
     m->marks[j].ctrl = -1;
     m->marks[j].bld = 0;
@@ -612,8 +612,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
   unsigned char kind;
 
   hm = d3_Scenes_afa5[0].hmap;
-  originX = ai_Towns[ai_TownSlot].townX;
-  originY = ai_Towns[ai_TownSlot].townY;
+  originX = ai_Towns[ai_TownSlot].mapOffsetX;
+  originY = ai_Towns[ai_TownSlot].mapOffsetY;
   d2_LastWindow = m->screen;
   d2_LastWindowPtr = &d2_WinsTbl[m->screen];
   win = d2_LastWindowPtr;

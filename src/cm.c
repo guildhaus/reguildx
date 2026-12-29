@@ -1918,7 +1918,7 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   t = *p;
   t.demand -= o->demand;
   t.mean -= o->mean;
-  t.f2c -= o->f2c;
+  t.demandCarry -= o->demandCarry;
   t.price -= o->price;
   t.daily[0] -= o->daily[0];
   t.daily[1] -= o->daily[1];
@@ -1930,7 +1930,7 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   m.goods.daily[2] = t.daily[2];
   m.goods.demand = t.demand;
   m.goods.mean = t.mean;
-  m.goods.f2c = t.f2c;
+  m.goods.demandCarry = t.demandCarry;
   m.goods.price = t.price;
   cm_QueueSend(&m);
 }
@@ -5409,7 +5409,7 @@ int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
   g->daily[2] += m->goods.daily[2];
   g->demand += m->goods.demand;
   g->mean += m->goods.mean;
-  g->f2c += m->goods.f2c;
+  g->demandCarry += m->goods.demandCarry;
   g->price += m->goods.price;
   if (s != 0) {
     s->state = CM_SLOT_DONE;

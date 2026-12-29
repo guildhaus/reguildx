@@ -125,7 +125,7 @@ typedef struct
   int daily[3];         /* 0x03, the deltas of GMSTOCK.daily[0..2] */
   float demand;         /* 0x0f, the deltas of the floats of GMSTOCK */
   float mean;           /* 0x13 */
-  float f2c;            /* 0x17 */
+  float demandCarry;            /* 0x17 */
   float price;          /* 0x1b */
 } G17GOODSMSG;
 

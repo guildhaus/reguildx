@@ -1211,7 +1211,7 @@ void ai_LayoutMarketGoodsList(int view, int part, int pointer, AIBLD *bld) {
    (good 0) loses its objects; else it gets its stock bar, its icon (an input icon taking the amount when input is
    set, its style 0xca with the permission 0x200, else 0x8a; else a plain picture), the side's label (side bit 1:
    0x747 and the buy price at 0.9 of gm_GoodsPrice, bit 2: 0x746 and the sell price: the market (class 0xa) 1.1
-   times it, else the building's priceFactor; a building of kind 0x47 prices by its town slot), the progress
+   times it, else the building's storePriceFactor; a building of kind 0x47 prices by its town slot), the progress
    of the building's running job of the goods (job 4 / 3) as the icon's fill, the icon's and the bar's values
    (the input clamped to the amount, without the permission less the reserved part), the tooltip "%s~ %li %s"
    (name, amount, unit) and the positions of all its objects in the window */
@@ -1262,7 +1262,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
                 : bt->kind == gt_MARKTPLATZ
                     ? gm_GoodsPrice(slot->good, ai_TownSlot) * 1.1
                     : gm_GoodsPrice(slot->good, ai_TownSlot) *
-                          bld->priceFactor),
+                          bld->storePriceFactor),
           ai_TownSlot, text);
       if (slot->priceText == -1)
         slot->priceText = d2_CreateWinText(slot->x + 0x10, slot->y + 0x40, text,
@@ -1382,8 +1382,8 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
 /* 0x58ee30, fills the goods grid of the store window from the store store of the building bld: the store's level
    (AIOBJ.level.lvl1c) opens the slots of the four rows of ai_ProductionRows; each goods of the store (gm_Query 1, 5) keeps its
    slot in ai_ProdGoods (its amount refreshed) or gets the first free one; a market stall (ob_IMPORTLAGER / ob_EXPORTLAGER) takes
-   only goods the player of bld (AIBLD.townSlot) holds (gm_FindGoods). Then every slot takes its reserved part,
-   amount and stock (a stall: amount and stock of the goods the player holds), or is cleared when its goods left
+   only the goods its town's market trades (AIBLD.townSlot, gm_FindGoods). Then every slot takes its reserved part,
+   amount and stock (a stall: amount and stock of the goods its town's market trades), or is cleared when its goods left
    the store. A left click (with the permission GM_PERM_WORK, nothing on the pointer) on a slot's reserve button
    cycles the goods' reserve 0 .. AI_GOODS_RESERVE_QUARTERS. The port's: the new reserve goes out as the player command
    pcmd_SetGoodsReserve and is set on arrival (refused unless the issuer works the store's building); the original
@@ -1412,7 +1412,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
           break;
       if (i < 16 && ((store->id != ob_IMPORTLAGER && store->id != ob_EXPORTLAGER) ||
                      (stock = gm_FindGoods(bld->townSlot, item->id)) == 0 ||
-                     stock->amount != 0)) {
+                     stock->traded != 0)) {
         ai_ProdGoods[i].good = item->id;
         ai_ProdGoods[i].reserved = 0;
         ai_ProdGoods[i].amount = 0;
@@ -1431,7 +1431,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
         ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
       } else {
         stock = gm_FindGoods(bld->townSlot, item->id);
-        if (stock != 0 && stock->amount != 0) {
+        if (stock != 0 && stock->traded != 0) {
           ai_ProdGoods[i].amount = gm_ListAmount(store, item);
           ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
         }
@@ -6931,7 +6931,7 @@ int ai_DrawGoodsCell(int x, int y, int win, int goods, int slot) {
 /* 0x599ef0, the "Handel\Handel_Stadtinfo" city window (976 B): for a city record (kind 'G', 0x47: its player
    slot at +0x65) it places the camera at "dummy_Kartentisch_RECHTS_UNTEN" and, while the frame pump 0x5309a0
    (this, 0x677c7) runs, shows the window once: the paddings 0x18 / 0x18 / 0x1c / 0xb, the texts 0x1a11 and
-   0x1a14 (the city's name and its stock block's demand index), the coat of arms "Wappen128_ns_Stadt_%s" as the
+   0x1a14 (the city's name and its market's inhabitants), the coat of arms "Wappen128_ns_Stadt_%s" as the
    background, then the goods of the city's two production groups (0x1db, 0x1dc) the city holds, each a goods
    cell (ai_DrawGoodsCell) in a 4-column grid under the texts 0x1a12 / 0x1a13; the background fades in over
    650 ms up to the alpha 0.35; a right click closes it, and the camera returns to "ob_KARTENTISCH" */
@@ -6978,7 +6978,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       d2_SetForm(win, 5);
       io_PrintText(TXT_MN_LAGERHAUS_STADTINFOS_MENUE,
                    ai_Towns[city->townSlot].name,
-                   gm_StockBlocks_abu7[city->townSlot].demandIndex);
+                   gm_Markets[city->townSlot].inhabitants);
       bg = &d2_WinsTbl[d2_Views_jzo5[win].wins[2]];
       sprintf(text, "Wappen128_ns_Stadt_%s",
               ai_Towns[city->townSlot].name);
@@ -6997,7 +6997,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       for (item = gm_Query(group1->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
         stock = gm_FindGoods(city->townSlot, item->id);
-        if (stock != 0 && stock->amount != 0) {
+        if (stock != 0 && stock->traded != 0) {
           ai_DrawGoodsCell(n % 4 * 0x3c + 0xe, n / 4 * 0x50 + 0x1e,
                            d2_LastWindow, item->id, city->townSlot);
           n++;
@@ -7009,7 +7009,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       for (item = gm_Query(group2->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
         stock = gm_FindGoods(city->townSlot, item->id);
-        if (stock != 0 && stock->amount != 0) {
+        if (stock != 0 && stock->traded != 0) {
           ai_DrawGoodsCell(n % 4 * 0x3c + 0xe, n / 4 * 0x50 + 0x1e,
                            d2_LastWindow, item->id, city->townSlot);
           n++;

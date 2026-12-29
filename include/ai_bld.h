@@ -97,11 +97,12 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
   int wageRate; /* 0x3d, the percent of the job wages its workers get, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
   int treatment; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c
                     ai_PersonnelBook); main_SettleRound (0x53a520) compares it with 100 as if it were a percent */
-  int priceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
-                    price * rate * 0.01f); saved and loaded (ls_WriteBuildings) */
+  int storePriceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
+                         price * rate * 0.01f); 100 from the creation on, never written otherwise */
   float
-      priceFactor; /* 0x49, the factor on the goods price a trade cart pays when it buys here (he_RunTrade; a
-                      market (AIBTYPE.kind 0xa) asks 1.1 instead) */
+      storePriceFactor; /* 0x49, the factor on the goods price of the goods taken out of the building's store: a
+                           trade cart's purchase (he_RunTrade), the transport window, gm_CollectOffers (a market
+                           (AIBTYPE.kind 0xa) asks 1.1 instead) */
   int roundIncome; /* 0x4d, the round's takings: the value of the goods made (cm.c), the loot, ransoms and
                        protection money brought home (he.c, cmfight.c); gm_BuildingBalance shows it (its
                        out[0x12]); cleared at every round settlement (main_SettleRound) and day end

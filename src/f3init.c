@@ -174,7 +174,7 @@ int init_TownSoundCount = 0; /* 0x6f1c34 */
 extern char ai_Unk7e3f40_[];
 extern char ai_OptionsFileArray[288]; /* main.c: the options file (game.INI or INI=) */
 
-void gm_InitPlayerRecord(int p);           /* 0x4feb60, f3gm.c */
+void gm_InitMarket(int p);           /* 0x4feb60, f3gm.c */
 struct MISSION;
 struct MISSION *ai_NewRandomMission(int owner, int kind,
                                    int x); /* 0x4b3c10, mission.h */
@@ -2616,7 +2616,7 @@ void init_LoadSiteScene(char *name) {
    (init_LoadSiteScene). Then it creates the bank (character kind 10, named "STADT", 200000000 for every player
    slot in use), the opening objects and stalls (init_CreateOpeningObjects / init_StockMarketStalls), hands the
    type 0x1c buildings to the players (gm_AssignBuilding), updates and initialises the player records
-   (gm_UpdatePlayers / gm_InitPlayerRecord) and syncs the market (gm_SyncMarket). At the end the display scene
+   (gm_UpdateMarkets / gm_InitMarket) and syncs the market (gm_SyncMarket). At the end the display scene
    is selected again and the shadow map of the terrain (0x40 / 0x80 cells) is built (d3sm_Create) and stored in
    the scene (hmap). Every step waits for the network group. Returns 0. */
 
@@ -2704,13 +2704,13 @@ int init_InitTown(char *city) {
     gm_AssignBuilding(h, ai_TownChar->id, ai_TownChar->id);
     h = gm_BuildNext();
   }
-  gm_UpdatePlayers();
+  gm_UpdateMarkets();
   i = 0;
   pc = ai_Towns;
   do {
     if (pc->name[0] == 0)
       break;
-    gm_InitPlayerRecord(i);
+    gm_InitMarket(i);
     pc++;
     i++;
   } while ((intptr_t)pc < (intptr_t)&ai_Towns[4]);
@@ -3215,11 +3215,11 @@ void init_LocalData(void) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if ((ai_GameFlags & GAME_NETSAVED) == 0) {
-    gm_UpdatePlayers();
+    gm_UpdateMarkets();
     for (i = 0; i < 4; i++) {
       if (ai_Towns[i].name[0] == 0)
         break;
-      gm_InitPlayerRecord(i);
+      gm_InitMarket(i);
     }
   }
   n = 2;
@@ -3260,7 +3260,7 @@ void init_FillMarkets(int p) {
   AIOBJ *m;
 
   i = 0x55;
-  g = &gm_StockBlocks_abu7[p].goods[0];
+  g = &gm_Markets[p].goods[0];
   do {
     pr = (char *)ai_Goods + g->item * 0x41;
     m = gm_FindMarketObject(g->item);
@@ -4361,7 +4361,7 @@ int init_LoadCityINI(char *city, int slot) {
   s->language = atoi(val);
   GetPrivateProfileStringA("A - ALLGEMEIN", "KartenOffset", "0, 0", val, sizeof(val),
                            ini);
-  init_ParseNumberList(val, &s->townX, 2);
+  init_ParseNumberList(val, &s->mapOffsetX, 2);
   if (slot == 0) {
     int n;
 

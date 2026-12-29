@@ -64,7 +64,7 @@ typedef struct GMDISEASE {
 } GMDISEASE;
 
 /* one of the four production groups of a goods record: the goods' building group and the amount one of its
-   buildings adds to the player's stock (gm_GoodsStock) */
+   buildings adds to the town's stock (gm_GoodsStock) */
 typedef struct GMSTOCKGROUP {
   unsigned char
       group; /* 0x00, the building group (gm_BuildQuery(1, 5, group) finds its buildings) */
@@ -72,24 +72,28 @@ typedef struct GMSTOCKGROUP {
   float factor; /* 0x04, the amount one building of the group adds */
 } GMSTOCKGROUP;
 
-/* a player's goods record (0x80 bytes; 0x55 of them at 0x7d6a70 + player * 0x2a90, gm_StockBlocks_abu7 + 0x10; the
-   template gm_DefaultStock has the same layout) */
+/* a town market's record of one goods (0x80 bytes; 0x55 of them at 0x7d6a70 + town * 0x2a90, gm_Markets + 0x10;
+   the template gm_DefaultStock has the same layout) */
 typedef struct GMSTOCK {
   unsigned short item; /* 0x00, the goods prototype (an ai_Goods index) */
   char pad02[2];
-  int amount; /* 0x04, the amount the player holds */
+  int traded; /* 0x04, 1 while the market trades the goods: the home town's while a building of the town holds it in
+                 its store or needs it for one it holds (gm_SyncMarket, gm_RefreshGoodsLists), another town's while
+                 its offer counter is up to 0x80; the market supervisor trades only these (he_c.c) */
   float
-      rate; /* 0x08, the demand per unit of the rating (player 0) or of the block's demand index (gm_GoodsDemand) */
-  int v00c; /* 0x0c, copied from the template (gm_InitPlayerRecord); 0, 40, 80 or -1 there */
-  int daily[4]; /* 0x10, four counters gm_UpdatePrices clears every day */
+      rate; /* 0x08, the demand per unit of the rating (town 0) or of the market's inhabitants (gm_GoodsDemand) */
+  int v00c; /* 0x0c, copied from the template (gm_InitMarket); 0, 40, 80 or -1 there */
+  int daily[4]; /* 0x10, four counters gm_UpdateMarket clears every day */
   float demand; /* 0x20, the amount the market wants (gm_GoodsDemand) */
   float mean;   /* 0x24, the mean amount */
   unsigned char
-      offer; /* 0x28, another player's offer counter: random 0 .. 0xff, then + 0x18 .. 0x1f per market sync; up to 0x80 the good is offered (gm_SyncMarket) */
+      offer; /* 0x28, another town's offer counter: random 0 .. 0xff, then + 0x18 .. 0x1f per market sync; up to 0x80 the good is offered (gm_SyncMarket) */
   char pad29[3];
   float
-      f2c; /* 0x2c, a float sent with the other deltas of message 0x40 (cm_SendGoodsDelta; meaning unknown) */
-  int baseStock; /* 0x30, the default stock (from the template; gm_UpdatePrices gives it to the players other than the own one as +0x34) */
+      demandCarry; /* 0x2c, the demand's fraction of a unit carried to the next run of the market supervisor (he_c.c
+                      adds demand / 14 per hour and takes the whole units out) */
+  int baseStock; /* 0x30, the default stock (from the template; gm_UpdateMarket gives it to the towns other than the
+                    home town as +0x34) */
   int stock;     /* 0x34, the stock of the kinds 0x17 / 0x25 (gm_GoodsStock) */
   float price;   /* 0x38, the stored price (gm_ItemPrice of the item, 100) */
   unsigned short
@@ -99,24 +103,25 @@ typedef struct GMSTOCK {
     GMSTOCKGROUP
     groups[4]; /* 0x40, the four production groups (gm_GoodsStock) */
     unsigned char
-        demandIsStock; /* 0x40, set: gm_UpdatePrices takes the stock as the demand */
+        demandIsStock; /* 0x40, set: gm_UpdateMarket takes the stock as the demand */
   };
   char pad60[0x20];
 } GMSTOCK;
 
-/* a player's stock block (0x2a90 bytes, five of them at gm_StockBlocks_abu7 0x7d6a60): two seasonal indices in
-   permille (gm_UpdatePrices interpolates them from the town slot's tables and scales them by their factors),
-   then the goods records */
-typedef struct GMBLOCK {
-  int demandIndex; /* 0x00, the demand index (gm_GoodsDemand scales the demand by it) */
-  int demandFactor; /* 0x04, its factor in permille */
-  int indexB;  /* 0x08, the index of the second table (no other reader known) */
-  int factorB; /* 0x0c, its factor in permille */
+/* a town's market (0x2a90 bytes, five of them at gm_Markets 0x7d6a60, by town slot): the town's inhabitants and
+   splendour (gm_UpdateMarket interpolates them from the town's yearly tables GMTOWN.inhabitants / splendour and
+   scales them by their factors), then the goods records */
+typedef struct GMMARKET {
+  int inhabitants; /* 0x00, the town's inhabitants at the date ("Einwohner_%i"; gm_GoodsDemand scales the demand by
+                      it) */
+  int inhabitantsFactor; /* 0x04, its factor in permille */
+  int splendour;  /* 0x08, the town's splendour at the date ("Prunk_%i"; no other reader) */
+  int splendourFactor; /* 0x0c, its factor in permille */
   GMSTOCK goods[0x55]; /* 0x10 */
-} GMBLOCK;
+} GMMARKET;
 
 /* a point of a town slot's yearly tables (ten of them at ai_Towns[p] + 0x64 and + 0xb4, increasing
-   years until the first that is not; gm_UpdatePrices interpolates between them by month) */
+   years until the first that is not; gm_UpdateMarket interpolates between them by month) */
 typedef struct GMPOINT {
   int year;
   int value;
@@ -141,7 +146,7 @@ typedef struct GMTOWN {
   char townName
       [0x20]; /* 0x20, the town's name the datelines print before the date (hst.c's
                  "%s, %i %s %i", the statistics panel's text 0x1f0e with ai_Time_rec) */
-  int mapX; /* 0x40, "KartenPosition": the player's place on the map (am.c 0x4948f0 measures */
+  int mapX; /* 0x40, "KartenPosition": the town's place on the map (am.c 0x4948f0 measures */
   int mapY; /* 0x44   gm_MapDistance from it to the other slots' places; the save header keeps both) */
   signed char
       maxPlayers; /* 0x48, "MaxPlayer" (saved in the save header, LSHDR.playerByte; signed: init_SetupNewGame reads it with movsx) */
@@ -150,14 +155,14 @@ typedef struct GMTOWN {
   int historyStart; /* 0x4c, "HistorieStart" (the year) */
   int historyEnd;   /* 0x50, "HistorieEnde" */
   unsigned short
-      moneyGood; /* 0x54, "Waehrung": the good the player's money is counted in (cm.c 0x4c70b0 pays a
+      moneyGood; /* 0x54, "Waehrung": the good the town's money is counted in (cm.c 0x4c70b0 pays a
                     sale's price with gm_AddObjekt / gm_TakeObjekt of it) */
   char pad056[0xa];
   unsigned char land;     /* 0x60, "Land" */
   unsigned char language; /* 0x61, "Sprache" */
   char pad062[2];
   GMPOINT inhabitants
-      [10]; /* 0x64, "Einwohner_%i" (year, value): the yearly tables gm_UpdatePrices interpolates */
+      [10]; /* 0x64, "Einwohner_%i" (year, value): the yearly tables gm_UpdateMarket interpolates */
   GMPOINT splendour[10]; /* 0xb4, "Prunk_%i" */
   char pad104[4];
   int rainChance[4]; /* 0x108, "Regenwahrscheinlichkeit" per season */
@@ -180,9 +185,9 @@ typedef struct GMTOWN {
   unsigned short
       import[16]; /* 0x2ac, "Import" (the KONTOR goods, object prototypes) */
   unsigned short export[16]; /* 0x2cc, "Export" */
-  int townX; /* 0x2ec, "KartenOffset": where the player's town lies on the town map bitmap: its
+  int mapOffsetX; /* 0x2ec, "KartenOffset": where the town lies on the town map bitmap: its
                 scene cells are drawn around it (lc.c ai_BuildTownMap, ai_MapCellToScreen's origin) */
-  int townY; /* 0x2f0 */
+  int mapOffsetY; /* 0x2f0 */
 } GMTOWN;
 
 /* a player's line of the ranking gm_RankPlayers fills (0x24 bytes; the names from its log format 0x61ac40) */

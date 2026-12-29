@@ -156,7 +156,7 @@ pub const Table = enum(u8) {
     /// the events of the shared kinds (include/he.h he_KindShared): one record on every machine, without copies,
     /// run alike in the events' region; out of evt by their kind, in the same row and in the total
     sevt,
-    /// the markets: the stock blocks (gm_StockBlocks_abu7) and their goods records with the prices
+    /// the markets: the town markets (gm_Markets) and their goods records with the prices
     mkt,
     /// the fight's simulation of this machine's fight scene (cmfight.c cm_Sim) and its fighters' copies: only the
     /// fight's machines have it, so it is not in the total (inTotal); netsum_diff compares it where both logs have it

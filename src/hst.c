@@ -1647,12 +1647,12 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
     switch (j) {
     case 0:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
-        if (p->item != 0 && p->amount != 0) {
+        p = &gm_Markets[ai_TownSlot].goods[i];
+        if (p->item != 0 && p->traded != 0) {
           AIWEAPON *r = ai_FindWeaponRecord(p->item);
 
           if (r != 0 && r->id != 0) {
-            e = gm_StockBlocks_abu7[ai_TownSlot].goods[i];
+            e = gm_Markets[ai_TownSlot].goods[i];
             e.mean = (f + 1.0f) * e.demand;
             e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
             cm_SendGoodsRecord(&e, ai_TownSlot);
@@ -1662,8 +1662,8 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
       break;
     case 1:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
-        if (p->item != 0 && p->amount != 0 && ai_Goods[p->item].type == 8) {
+        p = &gm_Markets[ai_TownSlot].goods[i];
+        if (p->item != 0 && p->traded != 0 && ai_Goods[p->item].type == 8) {
           e = *p;
           e.mean = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
@@ -1673,8 +1673,8 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
       break;
     case 2:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
-        if (p->item != 0 && p->amount != 0 && ai_Goods[p->item].type == 0x20) {
+        p = &gm_Markets[ai_TownSlot].goods[i];
+        if (p->item != 0 && p->traded != 0 && ai_Goods[p->item].type == 0x20) {
           e = *p;
           e.mean = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);

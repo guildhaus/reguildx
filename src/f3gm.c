@@ -19,9 +19,9 @@ struct AICHAR;
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-#define GM_TABLE_A(p)                                                          \
+#define GM_INHABITANTS_TABLE(p)                                                          \
   (ai_Towns[p].inhabitants) /* the town slot's first yearly table */
-#define GM_TABLE_B(p)                                                          \
+#define GM_SPLENDOUR_TABLE(p)                                                          \
   (ai_Towns[p].splendour) /* its second yearly table */
 #define GM_OBJ_PROTO_MASK                                                      \
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */

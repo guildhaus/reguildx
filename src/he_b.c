@@ -1137,7 +1137,7 @@ void he_RunTrade(AIJOB *ev) {
             price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1);
           else
             price =
-                (int)(gm_GoodsPrice(g->id, ai_TownSlot) * bld->priceFactor);
+                (int)(gm_GoodsPrice(g->id, ai_TownSlot) * bld->storePriceFactor);
           n = min((unsigned int)t->tradeBuyAmount[i],
                   gm_ListAmount(store, g) -
                       ((unsigned)gm_ListStock(store, g->id) * g->reserve / AI_GOODS_RESERVE_QUARTERS));

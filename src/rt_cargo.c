@@ -84,7 +84,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
               price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
             else
               price =
-                  (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->priceFactor);
+                  (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->storePriceFactor);
           }
           if (gm_CharCurrency(o, pl) >= price * n)
             cm_SendExSellObject(st->objId, ci.stall->objId, s[0], n, pl, price);
@@ -150,7 +150,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
           else if (t->kind == gt_KONTOR)
             price = (int)(gm_GoodsPrice(g->id, b->townSlot) * 1.1f);
           else
-            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->priceFactor);
+            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->storePriceFactor);
         }
         if (n > 0) {
           if (gm_CharCurrency(o, pl) < n * price) {

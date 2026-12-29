@@ -483,8 +483,8 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(&b->budget, 4)
       LS_W(&b->wageRate, 4)
       LS_W(&b->treatment, 4)
-      LS_W(&b->priceRate, 4)
-      LS_W(&b->priceFactor, 4)
+      LS_W(&b->storePriceRate, 4)
+      LS_W(&b->storePriceFactor, 4)
       LS_W(&b->roundIncome, 4)
       LS_W(&b->round51, 4)
       LS_W(&b->roundInterest, 4)
@@ -935,8 +935,8 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     return 1;
   /* clang-format on */
 }
-/* 0x51b340, writes the five stock blocks of gm_StockBlocks_abu7 and the four town slots of ai_Towns: first the
-   record count 0x55, then per block its four header words and its 0x55 goods records of 0x80 bytes (each the fields
+/* 0x51b340, writes the five town markets of gm_Markets and the four town slots of ai_Towns: first the
+   record count 0x55, then per market its four header words and its 0x55 goods records of 0x80 bytes (each the fields
    +0 (2 bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then per town slot of
    0x2f4 bytes its fields in the order of the reader 0x51f080: the name (0x20), the map position +0x40 (8), +0x48,
    +0x4c, +0x50, the currency +0x54 (2), +0x58 (8), +0x60, +0x61, the ten pairs +0x64 and the ten pairs +0xb4 (8
@@ -949,22 +949,22 @@ int ls_WritePlayerSlots(VFSFILE *f) {
   int j;
   char *rec;
   char *slot;
-  GMBLOCK *b;
+  GMMARKET *b;
 
   n = 0x55;
   if (vfs_fwrite(&n, sizeof(n), 1, f) <= 0)
     return 0;
   for (n = 0; n < 5; n++) {
-    b = &gm_StockBlocks_abu7[n];
-    LS_W(&b->demandIndex, 4)
-    LS_W(&b->demandFactor, 4)
-    LS_W(&b->indexB, 4)
-    LS_W(&b->factorB, 4)
+    b = &gm_Markets[n];
+    LS_W(&b->inhabitants, 4)
+    LS_W(&b->inhabitantsFactor, 4)
+    LS_W(&b->splendour, 4)
+    LS_W(&b->splendourFactor, 4)
     for (j = 0; j < 0x55; j++) {
       GMSTOCK *s = &b->goods[j];
 
       LS_W(&s->item, 2)
-      LS_W(&s->amount, 4)
+      LS_W(&s->traded, 4)
       LS_W(&s->rate, 4)
       LS_W(&s->v00c, 4)
       LS_W(&s->demand, 4)
@@ -973,7 +973,7 @@ int ls_WritePlayerSlots(VFSFILE *f) {
       LS_W(&s->stock, 4)
       LS_W(&s->price, 4)
       LS_W(&s->marketKind, 2)
-      LS_W(&s->f2c, 4)
+      LS_W(&s->demandCarry, 4)
     }
   }
   for (n = 0; n < 4; n++) {
@@ -2123,12 +2123,12 @@ char ls_ClearObjectFlag(D3OBJECT *o) {
   return 1;
 }
 /* 0x51d550, reads the buildings ai_lpBuildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
-   AIBLD records the fields (treatment above 4 is reset to 2; priceFactor from 0x10028, the round sums from 0x10057, a
-   dropped int below 0x10032), for the type 0x1e a new vegetation map ("f3g:PlantMap", 64 records, their objects 0),
-   for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard / ahm_ReadRecord; below
-   0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes; then the work settings
-   (below 0x10043: cleared, target -1, flag bit 0 set), travel30 = 5000 and no smoke effect; at the end the building
-   sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
+   AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from
+   0x10057, a dropped int below 0x10032), for the type 0x1e a new vegetation map ("f3g:PlantMap", 64 records, their
+   objects 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
+   ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes; then
+   the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travel30 = 5000 and no smoke effect; at the
+   end the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
 
 int ls_ReadBuildings(VFSFILE *f) {
   int n, k, i, j;
@@ -2158,9 +2158,9 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->treatment, 4)
     if (b->treatment > 4)
       b->treatment = 2;
-    LS_R(&b->priceRate, 4)
+    LS_R(&b->storePriceRate, 4)
     if (ls_Version >= 0x10028)
-      LS_R(&b->priceFactor, 4)
+      LS_R(&b->storePriceFactor, 4)
     if (ls_Version < 0x10032)
       LS_R(&dummy, 4)
     if (ls_Version >= 0x10057) {
@@ -2644,8 +2644,8 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   } while (i < CH_QUEUE);
   return 1;
 }
-/* 0x51f080, reads what ls_WritePlayerSlots writes: the record count of the stock blocks (from version 0x10048, else
-   0x3e), the five blocks of gm_StockBlocks_abu7 (four header words, then that many goods records with the fields +0 (2
+/* 0x51f080, reads what ls_WritePlayerSlots writes: the record count of the town markets (from version 0x10048, else
+   0x3e), the five markets of gm_Markets (four header words, then that many goods records with the fields +0 (2
    bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of
    ai_Towns field by field (the map offset +0x2ec from version 0x10037). Finally the town text of the first
    slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its +0x20, the slot's own name when
@@ -2654,7 +2654,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
 int ls_ReadPlayerSlots(VFSFILE *f) {
   int n;
   int b, j, k;
-  GMBLOCK *blk;
+  GMMARKET *blk;
   char *slot;
   char buf[0x100];
 
@@ -2662,16 +2662,16 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
   if (ls_Version >= 0x10048)
     LS_R(&n, 4)
   for (b = 0; b < 5; b++) {
-    blk = &gm_StockBlocks_abu7[b];
-    LS_R(&blk->demandIndex, 4)
-    LS_R(&blk->demandFactor, 4)
-    LS_R(&blk->indexB, 4)
-    LS_R(&blk->factorB, 4)
+    blk = &gm_Markets[b];
+    LS_R(&blk->inhabitants, 4)
+    LS_R(&blk->inhabitantsFactor, 4)
+    LS_R(&blk->splendour, 4)
+    LS_R(&blk->splendourFactor, 4)
     for (j = 0; j < n; j++) {
       GMSTOCK *s = &blk->goods[j];
 
       LS_R(&s->item, 2)
-      LS_R(&s->amount, 4)
+      LS_R(&s->traded, 4)
       LS_R(&s->rate, 4)
       LS_R(&s->v00c, 4)
       LS_R(&s->demand, 4)
@@ -2680,7 +2680,7 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
       LS_R(&s->stock, 4)
       LS_R(&s->price, 4)
       LS_R(&s->marketKind, 2)
-      LS_R(&s->f2c, 4)
+      LS_R(&s->demandCarry, 4)
     }
   }
   for (b = 0; b < 4; b++) {

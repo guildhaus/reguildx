@@ -21,10 +21,10 @@ struct AICHAR;
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-#define GM_TABLE_A(p)                                                          \
-  (ai_Towns[p].inhabitants) /* the town slot's first yearly table */
-#define GM_TABLE_B(p)                                                          \
-  (ai_Towns[p].splendour) /* its second yearly table */
+#define GM_INHABITANTS_TABLE(p)                                                          \
+  (ai_Towns[p].inhabitants) /* the town slot's yearly inhabitants */
+#define GM_SPLENDOUR_TABLE(p)                                                          \
+  (ai_Towns[p].splendour) /* its yearly splendour */
 #define GM_OBJ_PROTO_MASK                                                      \
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */
 
@@ -36,7 +36,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 extern int gm_CntNodeTree;
 void gm_FreeObjectExtra(struct AIOBJ *o);
 unsigned short gm_ObjectOwnerNo(struct AIOBJ *o);
-void gm_UpdatePrices(unsigned p, void *t);
+void gm_UpdateMarket(unsigned p, void *t);
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 struct
@@ -249,15 +249,16 @@ int gm_LoadTables(char *root) {
   AIGOOD *g;
   unsigned char *ext;
 
-  /* every stock block: its header from the town slot (+0x68, +0xb8) and the factors 1000, its records from the template
-     @original 0x4fe570: the fifth block's town is past the four, the first character's record, still zero here */
+  /* every market: its inhabitants and splendour from the town slot (+0x68, +0xb8) and the factors 1000, its records
+     from the template
+     @original 0x4fe570: the fifth market's town is past the four, the first character's record, still zero here */
   for (i = 0; i < 5; i++) {
-    gm_StockBlocks_abu7[i].demandIndex = i < GM_TOWNS ? GM_TABLE_A(i)[0].value : 0;
-    gm_StockBlocks_abu7[i].demandFactor = 1000;
-    gm_StockBlocks_abu7[i].indexB = i < GM_TOWNS ? GM_TABLE_B(i)[0].value : 0;
-    gm_StockBlocks_abu7[i].factorB = 1000;
-    memcpy(gm_StockBlocks_abu7[i].goods, gm_DefaultStock,
-           sizeof(gm_StockBlocks_abu7[i].goods));
+    gm_Markets[i].inhabitants = i < GM_TOWNS ? GM_INHABITANTS_TABLE(i)[0].value : 0;
+    gm_Markets[i].inhabitantsFactor = 1000;
+    gm_Markets[i].splendour = i < GM_TOWNS ? GM_SPLENDOUR_TABLE(i)[0].value : 0;
+    gm_Markets[i].splendourFactor = 1000;
+    memcpy(gm_Markets[i].goods, gm_DefaultStock,
+           sizeof(gm_Markets[i].goods));
   }
   ai_BTypesPtr = (AIBTYPE *)mem_Alloc(AI_BUILDING_TYPES * sizeof(AIBTYPE), "f3_gm:lpGebaeudePROT");
   if (ai_BTypesPtr == 0)
@@ -476,9 +477,9 @@ int gm_FindById(AIBLD **bld, AIOBJ **obj, AICHAR **chr, int id) {
   }
   return 0;
 }
-/* 0x4feb30, runs 0x4ff550 (player i, the clock 0x770ae0) for every used town slot (0x2f4 bytes each, from 0x7e3f40) */
+/* 0x4feb30, runs 0x4ff550 (town i, the clock 0x770ae0) for every used town slot (0x2f4 bytes each, from 0x7e3f40) */
 
-void gm_UpdatePlayers(void) {
+void gm_UpdateMarkets(void) {
   GMTOWN *p;
   int i;
 
@@ -487,21 +488,21 @@ void gm_UpdatePlayers(void) {
   do {
     if (p->name[0] == 0)
       return;
-    gm_UpdatePrices(i, &ai_Time_rec);
+    gm_UpdateMarket(i, &ai_Time_rec);
     p++;
     i++;
   } while ((intptr_t)p < (intptr_t)&ai_Towns[4]);
 }
-/* 0x4feb60, resets the 0x55 goods records of the player p from the template gm_DefaultStock: copies v00c and the base stock, sets the stock (gm_GoodsStock) of the goods of the kinds 0x17 / 0x25 or else the demand (gm_GoodsDemand), the price (gm_ItemPrice of the item, 100), and the mean to the demand */
+/* 0x4feb60, resets the 0x55 goods records of the town p from the template gm_DefaultStock: copies v00c and the base stock, sets the stock (gm_GoodsStock) of the goods of the kinds 0x17 / 0x25 or else the demand (gm_GoodsDemand), the price (gm_ItemPrice of the item, 100), and the mean to the demand */
 
-void gm_InitPlayerRecord(int p) {
+void gm_InitMarket(int p) {
   int i;
   GMSTOCK *g;
   GMSTOCK *t;
   char *pc;
 
   for (i = 0; i < 0x55; i++) {
-    g = &gm_StockBlocks_abu7[p].goods[i];
+    g = &gm_Markets[p].goods[i];
     t = &gm_DefaultStock[i];
     pc = (char *)ai_Goods + g->item * 0x41;
     g->v00c = t->v00c;
@@ -524,7 +525,7 @@ void cm_EndSendGroup(void);                                /* 0x4c3b40 */
 int cm_AwaitSlot(int h, unsigned mask);                    /* the port's (cm.h) */
 int cm_AwaitGroup(unsigned mask);
 
-/* the goods record n (0x80 bytes) of the player p */
+/* the goods record n (0x80 bytes) of the town p */
 
 void gm_SyncMarket(unsigned p);
 
@@ -532,7 +533,7 @@ void gm_SyncMarket(unsigned p);
    day end's frames, outside them (the start) it polls as the original did */
 #define GM_WAIT(h) cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT)
 
-/* 0x4fec10, the market sync of the player p (group 1, 5, 10 is the market building ai_MarketBuilding): for the own player the amount flag of every goods record is set when a building other than kind 10 holds the good in its store (0xff object) or needs it for one it holds (the four needs at +0x2e of its ai_Goods record); then every record is synced with the market object of its marketKind (its store created first with cm_SendExSellObject when missing): a flagged good the store lacks is requested (one), an unflagged one it has is sold with its count; each record goes to the server (cm_SendGoodsRecord), and the goods count of the market objects 0x92 .. 0x97, 0x2db raises the level byte +0x1c of their kind 0x11 object. For another player: the goods its two market objects (0x1db / 0x1dc) hold get the offer counter (random, then + 0x18 .. 0x1f per call; offered up to 0x80) and are sent in one group */
+/* 0x4fec10, the market sync of the town p (group 1, 5, 10 is the market building ai_MarketBuilding): for the home town the traded flag of every goods record is set when a building other than kind 10 holds the good in its store (0xff object) or needs it for one it holds (the four needs at +0x2e of its ai_Goods record); then every record is synced with the market object of its marketKind (its store created first with cm_SendExSellObject when missing): a flagged good the store lacks is requested (one), an unflagged one it has is sold with its count; each record goes to the server (cm_SendGoodsRecord), and the goods count of the market objects 0x92 .. 0x97, 0x2db raises the level byte +0x1c of their kind 0x11 object. For another town: the goods its two market objects (0x1db / 0x1dc) hold get the offer counter (random, then + 0x18 .. 0x1f per call; offered up to 0x80) and are sent in one group */
 void gm_SyncMarket(unsigned p) {
   int list[8];
   GMSTOCK rec;
@@ -553,10 +554,10 @@ void gm_SyncMarket(unsigned p) {
   ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
   if (ai_MarketBuilding == 0)
     return;
-  stock = gm_StockBlocks_abu7[p].goods;
+  stock = gm_Markets[p].goods;
   if (p == ai_TownSlot) {
     for (i = 0; i < 0x55; i++)
-      stock[i].amount = 0;
+      stock[i].traded = 0;
     b = gm_BuildQuery(1, 6);
     while (b != 0) {
       if (ai_BTypesPtr[b->type].kind != gt_MARKTPLATZ) {
@@ -565,13 +566,13 @@ void gm_SyncMarket(unsigned p) {
           {
             g = &stock[i];
             if (g->item != 0 && gm_Query(o->list, 1, 0, g->item) != 0) {
-              g->amount = 1;
+              g->traded = 1;
               gp = &ai_Goods[g->item];
               for (j = 0; j < 0x55; j++) {
                 g2 = &stock[j];
                 for (k = 0; k < 4; k++)
                   if (g2->item == gp->in[k])
-                    g2->amount = 1;
+                    g2->traded = 1;
               }
             }
           }
@@ -581,7 +582,7 @@ void gm_SyncMarket(unsigned p) {
     }
     for (i = 0; i < 0x55; i++) {
       rec = stock[i];
-      g = &gm_StockBlocks_abu7[p].goods[i];
+      g = &gm_Markets[p].goods[i];
       o = gm_Query(ai_MarketBuilding->objList, 1, 0, g->marketKind);
       if (o != 0) {
         o2 = gm_Query(o->list, 1, 0, ob_POTENTIAL);
@@ -590,7 +591,7 @@ void gm_SyncMarket(unsigned p) {
           GM_WAIT(h);
           o2 = (AIOBJ *)cm_GetSlotValue(h);
         }
-        if (g->amount != 0) {
+        if (g->traded != 0) {
           m = gm_Query(o2->list, 1, 0, g->item);
           if (m == 0) {
             h = cm_SendExSellObject(o2->objId, -1, g->item, 1, ai_TownSlot, 0);
@@ -628,7 +629,7 @@ void gm_SyncMarket(unsigned p) {
     }
     return;
   }
-  b = gm_FindPlayerBuilding(p);
+  b = gm_FindTownKontor(p);
   if (b != 0 && (a1 = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6)) != 0 &&
       (o2 = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6)) != 0) {
     cm_BeginSendGroup();
@@ -643,9 +644,9 @@ void gm_SyncMarket(unsigned p) {
             rec.offer = (unsigned char)util_Random(0xff);
           else
             rec.offer += util_Random(8) + 0x18;
-          rec.amount = rec.offer <= 0x80;
+          rec.traded = rec.offer <= 0x80;
         } else
-          rec.amount = 0;
+          rec.traded = 0;
         cm_SendGoodsRecord(&rec, p);
       }
     }
@@ -653,7 +654,7 @@ void gm_SyncMarket(unsigned p) {
     cm_AwaitGroup(SV_FRAME_ROUND_WAIT); /* the port's: as GM_WAIT */
   }
 }
-/* 0x4ff190, refreshes the goods lists of the own player p (as the first part of gm_SyncMarket): clears the amount flag of the 0x55 goods records, flags the goods a building of the town (group (1, 6), not kind 10) holds in its store (its 0xff object) and the goods those need (the four words at +0x2e of the ai_Goods record), creates the flagged goods missing in the store of their market object (marketKind) there (gm_CreateObject), and sets the level byte +0x1c of the kind 0x11 object of the market objects 0x92 .. 0x97 / 0x2db to their goods count */
+/* 0x4ff190, refreshes the goods lists of the home town p (as the first part of gm_SyncMarket): clears the traded flag of the 0x55 goods records, flags the goods a building of the town (group (1, 6), not kind 10) holds in its store (its 0xff object) and the goods those need (the four words at +0x2e of the ai_Goods record), creates the flagged goods missing in the store of their market object (marketKind) there (gm_CreateObject), and sets the level byte +0x1c of the kind 0x11 object of the market objects 0x92 .. 0x97 / 0x2db to their goods count */
 void gm_RefreshGoodsLists(unsigned p) {
   int list[8];
   GMSTOCK *stock, *g, *g2;
@@ -673,11 +674,11 @@ void gm_RefreshGoodsLists(unsigned p) {
   ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
   if (ai_MarketBuilding == 0)
     return;
-  stock = gm_StockBlocks_abu7[p].goods;
+  stock = gm_Markets[p].goods;
   if (p != ai_TownSlot)
     return;
   for (i = 0; i < 0x55; i++)
-    stock[i].amount = 0;
+    stock[i].traded = 0;
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
     if (ai_BTypesPtr[b->type].kind != gt_MARKTPLATZ) {
@@ -685,13 +686,13 @@ void gm_RefreshGoodsLists(unsigned p) {
       for (i = 0; o != 0 && i < 0x55; i++) {
         g = &stock[i];
         if (g->item != 0 && gm_Query(o->list, 1, 0, g->item) != 0) {
-          g->amount = 1;
+          g->traded = 1;
           gp = &ai_Goods[g->item];
           for (j = 0; j < 0x55; j++) {
             g2 = &stock[j];
             for (k = 0; k < 4; k++)
               if (g2->item == gp->in[k])
-                g2->amount = 1;
+                g2->traded = 1;
           }
         }
       }
@@ -703,7 +704,7 @@ void gm_RefreshGoodsLists(unsigned p) {
     o = gm_Query(ai_MarketBuilding->objList, 1, 0, g->marketKind);
     if (o != 0) {
       o = gm_Query(o->list, 1, 0, ob_POTENTIAL);
-      if (g->amount != 0 && gm_Query(o->list, 1, 0, g->item) == 0)
+      if (g->traded != 0 && gm_Query(o->list, 1, 0, g->item) == 0)
         gm_CreateObject(o->objId, g->item, 1);
     }
   }
@@ -722,7 +723,7 @@ void gm_RefreshGoodsLists(unsigned p) {
     }
   }
 }
-/* 0x4ff450, a random market shake: with chance 1 / 2, 0 .. 1 times (0x2 draws) a random goods record of the own player (of the first 0x54) that is in use and held gets a copy whose mean is the demand raised by 1.5 or halved, and whose price is the item's price (gm_ItemPrice, 100) scaled the same; the copy goes to cm_SendGoodsDelta for the own player */
+/* 0x4ff450, a random market shake: with chance 1 / 2, 0 .. 1 times (0x2 draws) a random goods record of the home town (of the first 0x54) that is in use and held gets a copy whose mean is the demand raised by 1.5 or halved, and whose price is the item's price (gm_ItemPrice, 100) scaled the same; the copy goes to cm_SendGoodsDelta for the home town */
 
 void gm_RandomMarketShake(int unused) {
   GMSTOCK rec;
@@ -734,8 +735,8 @@ void gm_RandomMarketShake(int unused) {
   if (util_Random(2) != 0) {
     for (n = util_Random(2); n > 0; n--) {
       k = util_Random(0x54);
-      g = &gm_StockBlocks_abu7[ai_TownSlot].goods[k];
-      if (g->item != 0 && g->amount != 0) {
+      g = &gm_Markets[ai_TownSlot].goods[k];
+      if (g->item != 0 && g->traded != 0) {
         rec = *g;
         if (util_Random(1) != 0) {
           rec.mean = rec.demand * 1.5;
@@ -749,8 +750,8 @@ void gm_RandomMarketShake(int unused) {
     }
   }
 }
-/* 0x4ff550, the daily price update of the player p at the clock t: the date's year and month are interpolated in the town slot's two yearly tables (GMPOINT, at +0x64 and +0xb4) into the block's two indices, each scaled by its factor / 1000; then for the 0x55 goods records the demand moves halfway to gm_GoodsDemand (not for the kinds 0x17 / 0x25), the stock is gm_GoodsStock for the own player and the base stock for the others, the price is gm_StockPrice, a record with the byte +0x40 set takes its stock as demand, and the four counters +0x10 .. +0x1c are cleared; without a network game the market syncs (gm_SyncMarket) and shakes (gm_RandomMarketShake) */
-void gm_UpdatePrices(unsigned p, void *t) {
+/* 0x4ff550, the daily price update of the town p at the clock t: the date's year and month are interpolated in the town slot's two yearly tables (GMPOINT, at +0x64 and +0xb4) into the market's inhabitants and splendour, each scaled by its factor / 1000; then for the 0x55 goods records the demand moves halfway to gm_GoodsDemand (not for the kinds 0x17 / 0x25), the stock is gm_GoodsStock for the home town and the base stock for the others, the price is gm_StockPrice, a record with the byte +0x40 set takes its stock as demand, and the four counters +0x10 .. +0x1c are cleared; without a network game the market syncs (gm_SyncMarket) and shakes (gm_RandomMarketShake) */
+void gm_UpdateMarket(unsigned p, void *t) {
   GMDATE d;
   int year, n, k, a;
   int i;
@@ -759,78 +760,78 @@ void gm_UpdatePrices(unsigned p, void *t) {
   gm_ClockToDate(t, &d);
   year = d.year;
   for (n = 0; n < 9; n++)
-    if (GM_TABLE_A(p)[n].year >= GM_TABLE_A(p)[n + 1].year)
+    if (GM_INHABITANTS_TABLE(p)[n].year >= GM_INHABITANTS_TABLE(p)[n + 1].year)
       break;
   if (n >= 9)
     n = 9;
   for (k = 0; k < n; k++)
-    if (GM_TABLE_A(p)[k].year >= year)
+    if (GM_INHABITANTS_TABLE(p)[k].year >= year)
       break;
   if (k >= n - 1)
-    gm_StockBlocks_abu7[p].demandIndex = GM_TABLE_A(p)[n - 1].value;
-  else if (year == GM_TABLE_A(p)[k].year) {
-    gm_StockBlocks_abu7[p].demandIndex = GM_TABLE_A(p)[k].value;
-    gm_StockBlocks_abu7[p].demandIndex +=
-        (d.month + (year - GM_TABLE_A(p)[k].year) * 12) *
-        (GM_TABLE_A(p)[k + 1].value - GM_TABLE_A(p)[k].value) /
-        ((GM_TABLE_A(p)[k + 1].year - GM_TABLE_A(p)[k].year) * 12);
+    gm_Markets[p].inhabitants = GM_INHABITANTS_TABLE(p)[n - 1].value;
+  else if (year == GM_INHABITANTS_TABLE(p)[k].year) {
+    gm_Markets[p].inhabitants = GM_INHABITANTS_TABLE(p)[k].value;
+    gm_Markets[p].inhabitants +=
+        (d.month + (year - GM_INHABITANTS_TABLE(p)[k].year) * 12) *
+        (GM_INHABITANTS_TABLE(p)[k + 1].value - GM_INHABITANTS_TABLE(p)[k].value) /
+        ((GM_INHABITANTS_TABLE(p)[k + 1].year - GM_INHABITANTS_TABLE(p)[k].year) * 12);
   } else if (k > 0) {
-    gm_StockBlocks_abu7[p].demandIndex = GM_TABLE_A(p)[k - 1].value;
-    gm_StockBlocks_abu7[p].demandIndex +=
-        (d.month + (year - GM_TABLE_A(p)[k - 1].year) * 12) *
-        (GM_TABLE_A(p)[k].value - GM_TABLE_A(p)[k - 1].value) /
-        ((GM_TABLE_A(p)[k].year - GM_TABLE_A(p)[k - 1].year) * 12);
+    gm_Markets[p].inhabitants = GM_INHABITANTS_TABLE(p)[k - 1].value;
+    gm_Markets[p].inhabitants +=
+        (d.month + (year - GM_INHABITANTS_TABLE(p)[k - 1].year) * 12) *
+        (GM_INHABITANTS_TABLE(p)[k].value - GM_INHABITANTS_TABLE(p)[k - 1].value) /
+        ((GM_INHABITANTS_TABLE(p)[k].year - GM_INHABITANTS_TABLE(p)[k - 1].year) * 12);
   } else
-    gm_StockBlocks_abu7[p].demandIndex = GM_TABLE_A(p)[0].value;
-  gm_StockBlocks_abu7[p].demandIndex =
-      gm_StockBlocks_abu7[p].demandFactor * gm_StockBlocks_abu7[p].demandIndex / 1000;
+    gm_Markets[p].inhabitants = GM_INHABITANTS_TABLE(p)[0].value;
+  gm_Markets[p].inhabitants =
+      gm_Markets[p].inhabitantsFactor * gm_Markets[p].inhabitants / 1000;
   for (n = 0; n < 9; n++)
-    if (GM_TABLE_B(p)[n].year >= GM_TABLE_B(p)[n + 1].year)
+    if (GM_SPLENDOUR_TABLE(p)[n].year >= GM_SPLENDOUR_TABLE(p)[n + 1].year)
       break;
   if (n >= 9)
     n = 9;
   for (k = 0; k < n; k++)
-    if (GM_TABLE_B(p)[k].year >= year)
+    if (GM_SPLENDOUR_TABLE(p)[k].year >= year)
       break;
   if (k >= n - 1)
-    gm_StockBlocks_abu7[p].indexB = GM_TABLE_B(p)[n - 1].value;
+    gm_Markets[p].splendour = GM_SPLENDOUR_TABLE(p)[n - 1].value;
   else {
-    if (year == GM_TABLE_B(p)[k].year)
-      a = (d.month + (year - GM_TABLE_B(p)[k].year) * 12) *
-              (GM_TABLE_B(p)[k + 1].value - GM_TABLE_B(p)[k].value) /
-              ((GM_TABLE_B(p)[k + 1].year - GM_TABLE_B(p)[k].year) * 12) +
-          GM_TABLE_B(p)[k].value;
+    if (year == GM_SPLENDOUR_TABLE(p)[k].year)
+      a = (d.month + (year - GM_SPLENDOUR_TABLE(p)[k].year) * 12) *
+              (GM_SPLENDOUR_TABLE(p)[k + 1].value - GM_SPLENDOUR_TABLE(p)[k].value) /
+              ((GM_SPLENDOUR_TABLE(p)[k + 1].year - GM_SPLENDOUR_TABLE(p)[k].year) * 12) +
+          GM_SPLENDOUR_TABLE(p)[k].value;
     else if (k > 0)
-      a = (d.month + (year - GM_TABLE_B(p)[k - 1].year) * 12) *
-              (GM_TABLE_B(p)[k].value - GM_TABLE_B(p)[k - 1].value) /
-              ((GM_TABLE_B(p)[k].year - GM_TABLE_B(p)[k - 1].year) * 12) +
-          GM_TABLE_B(p)[k - 1].value;
+      a = (d.month + (year - GM_SPLENDOUR_TABLE(p)[k - 1].year) * 12) *
+              (GM_SPLENDOUR_TABLE(p)[k].value - GM_SPLENDOUR_TABLE(p)[k - 1].value) /
+              ((GM_SPLENDOUR_TABLE(p)[k].year - GM_SPLENDOUR_TABLE(p)[k - 1].year) * 12) +
+          GM_SPLENDOUR_TABLE(p)[k - 1].value;
     else
-      a = GM_TABLE_B(p)[0].value;
-    gm_StockBlocks_abu7[p].indexB = a;
+      a = GM_SPLENDOUR_TABLE(p)[0].value;
+    gm_Markets[p].splendour = a;
   }
-  gm_StockBlocks_abu7[p].indexB =
-      gm_StockBlocks_abu7[p].factorB * gm_StockBlocks_abu7[p].indexB / 1000;
+  gm_Markets[p].splendour =
+      gm_Markets[p].splendourFactor * gm_Markets[p].splendour / 1000;
   for (i = 0; i < 0x55; i++) {
-    g = (&ai_Goods[gm_StockBlocks_abu7[p].goods[i].item]);
+    g = (&ai_Goods[gm_Markets[p].goods[i].item]);
     if (g->type != 0x17 && g->type != 0x25) {
       a = gm_GoodsDemand(p, i);
-      gm_StockBlocks_abu7[p].goods[i].demand =
-          (float)(((float)a - gm_StockBlocks_abu7[p].goods[i].demand) * 0.5 +
-                  gm_StockBlocks_abu7[p].goods[i].demand);
+      gm_Markets[p].goods[i].demand =
+          (float)(((float)a - gm_Markets[p].goods[i].demand) * 0.5 +
+                  gm_Markets[p].goods[i].demand);
     }
     if (p == ai_TownSlot)
-      gm_StockBlocks_abu7[p].goods[i].stock = gm_GoodsStock(p, i);
+      gm_Markets[p].goods[i].stock = gm_GoodsStock(p, i);
     else
-      gm_StockBlocks_abu7[p].goods[i].stock = gm_StockBlocks_abu7[p].goods[i].baseStock;
-    gm_StockBlocks_abu7[p].goods[i].price = gm_StockPrice(p, i);
-    if (gm_StockBlocks_abu7[p].goods[i].demandIsStock != 0)
-      gm_StockBlocks_abu7[p].goods[i].demand =
-          (float)gm_StockBlocks_abu7[p].goods[i].stock;
-    gm_StockBlocks_abu7[p].goods[i].daily[0] = 0;
-    gm_StockBlocks_abu7[p].goods[i].daily[1] = 0;
-    gm_StockBlocks_abu7[p].goods[i].daily[3] = 0;
-    gm_StockBlocks_abu7[p].goods[i].daily[2] = 0;
+      gm_Markets[p].goods[i].stock = gm_Markets[p].goods[i].baseStock;
+    gm_Markets[p].goods[i].price = gm_StockPrice(p, i);
+    if (gm_Markets[p].goods[i].demandIsStock != 0)
+      gm_Markets[p].goods[i].demand =
+          (float)gm_Markets[p].goods[i].stock;
+    gm_Markets[p].goods[i].daily[0] = 0;
+    gm_Markets[p].goods[i].daily[1] = 0;
+    gm_Markets[p].goods[i].daily[3] = 0;
+    gm_Markets[p].goods[i].daily[2] = 0;
   }
   /* single player's market syncs and shakes every day, a network game's not: the port's GAME_SOLO keeps it so on
      single player's in-process session */
@@ -839,22 +840,22 @@ void gm_UpdatePrices(unsigned p, void *t) {
     gm_RandomMarketShake(p);
   }
 }
-/* 0x4ff8c0, the market demand of the goods record i of the player p: 0 for the goods kinds 0x17 / 0x25; for player 0 the rating (ai_RatingBase) times the record's rate * 0.0025, rounded; for the others the block's demand index times the rate * 0.0005 */
+/* 0x4ff8c0, the market demand of the goods record i of the town p: 0 for the goods kinds 0x17 / 0x25; for town 0 the rating (ai_RatingBase) times the record's rate * 0.0025, rounded; for the others the market's inhabitants times the rate * 0.0005 */
 
 int gm_GoodsDemand(int p, int i) {
   char *good;
 
-  good = (char *)ai_Goods + gm_StockBlocks_abu7[p].goods[i].item * 0x41;
+  good = (char *)ai_Goods + gm_Markets[p].goods[i].item * 0x41;
   if (*good != 0x17 && *good != 0x25) {
     if (p == 0)
-      return (int)(ai_RatingBase * gm_StockBlocks_abu7[0].goods[i].rate * 0.0025 +
+      return (int)(ai_RatingBase * gm_Markets[0].goods[i].rate * 0.0025 +
                    0.5);
-    return (int)(gm_StockBlocks_abu7[p].demandIndex *
-                 gm_StockBlocks_abu7[p].goods[i].rate * 0.0005);
+    return (int)(gm_Markets[p].inhabitants *
+                 gm_Markets[p].goods[i].rate * 0.0005);
   }
   return 0;
 }
-/* 0x4ff950, the stock of the goods record i of the player p: 0.5 times the sum over its four production groups
+/* 0x4ff950, the stock of the goods record i of the town p: 0.5 times the sum over its four production groups
    of the group's factor taken once per building of the group (gm_BuildQuery(1, 5, group) / gm_BuildNext), scaled
    by mean / demand when the mean is not 0; 0 when the record's first group is unset */
 
@@ -866,7 +867,7 @@ int gm_GoodsStock(int p, int i) {
   AIBLD *o;
 
   sum = 0;
-  g = &gm_StockBlocks_abu7[p].goods[i];
+  g = &gm_Markets[p].goods[i];
   s = g->groups;
   if (s->group == 0)
     return 0;
@@ -883,7 +884,7 @@ int gm_GoodsStock(int p, int i) {
     sum = (int)(g->mean / g->demand * sum);
   return sum;
 }
-/* 0x4ffa10, the price of the goods record n of the player p: the base price (gm_ItemPrice, 100) when no market object holds the good (gm_FindMarketObject, for another player the kind 0x1db object of its building, gm_FindPlayerBuilding); else a factor mean / demand, times demand / the market's count of the good (at least 1) when that count is above the demand and the good is not of the kind 0x17, clamped to 0.25 .. 5.0, and the price moves 0.4 of the way from the stored price to the base price times the factor; a record without a stored price (<= 0) gets the base price, at least 512 */
+/* 0x4ffa10, the price of the goods record n of the town p: the base price (gm_ItemPrice, 100) when no market object holds the good (gm_FindMarketObject, for another town the kind 0x1db object of its building, gm_FindTownKontor); else a factor mean / demand, times demand / the market's count of the good (at least 1) when that count is above the demand and the good is not of the kind 0x17, clamped to 0.25 .. 5.0, and the price moves 0.4 of the way from the stored price to the base price times the factor; a record without a stored price (<= 0) gets the base price, at least 512 */
 float gm_StockPrice(int p, int n) {
   unsigned id;
   char *good;
@@ -894,39 +895,39 @@ float gm_StockPrice(int p, int n) {
   double f;
   float t;
 
-  id = gm_StockBlocks_abu7[p].goods[n].item;
+  id = gm_Markets[p].goods[n].item;
   good = (char *)ai_Goods + id * 0x41;
   mk = gm_FindMarketObject(id);
-  if (mk == 0 && p != ai_TownSlot && (b = gm_FindPlayerBuilding(p)) != 0)
+  if (mk == 0 && p != ai_TownSlot && (b = gm_FindTownKontor(p)) != 0)
     mk = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
   count = 0.0f;
   if (mk != 0) {
     o = gm_Query(mk->list, 1, 0, id);
     if (o != 0)
       count = (float)o->count;
-    ratio = gm_StockBlocks_abu7[p].goods[n].mean / gm_StockBlocks_abu7[p].goods[n].demand;
-    cur = gm_StockBlocks_abu7[p].goods[n].price;
-    t = ratio * (count > gm_StockBlocks_abu7[p].goods[n].demand && *good != 0x17
-                     ? (float)(gm_StockBlocks_abu7[p].goods[n].demand /
+    ratio = gm_Markets[p].goods[n].mean / gm_Markets[p].goods[n].demand;
+    cur = gm_Markets[p].goods[n].price;
+    t = ratio * (count > gm_Markets[p].goods[n].demand && *good != 0x17
+                     ? (float)(gm_Markets[p].goods[n].demand /
                                (count < 1.0 ? 1.0 : count))
                      : 1.0f);
     t = max(t, 0.25);
     f = min(t, 5.0);
     r = ((float)f * gm_ItemPrice(id, 100) - cur) * 0.4f +
-        gm_StockBlocks_abu7[p].goods[n].price;
-    if (gm_StockBlocks_abu7[p].goods[n].price <= 0.0f)
+        gm_Markets[p].goods[n].price;
+    if (gm_Markets[p].goods[n].price <= 0.0f)
       return max(512.0f, gm_ItemPrice(id, 100));
     return r;
   }
   return gm_ItemPrice(id, 100);
 }
-/* 0x4ffbf0, the 0x4ffa10 value of the goods record of the player p with the word at +0 equal to id (0x55 records of 0x80 bytes), -1 when there is none */
+/* 0x4ffbf0, the 0x4ffa10 value of the goods record of the town p with the word at +0 equal to id (0x55 records of 0x80 bytes), -1 when there is none */
 float gm_GoodsValue(int p, unsigned id) {
   int i;
   GMSTOCK *q;
 
   i = 0;
-  q = gm_StockBlocks_abu7[p].goods;
+  q = gm_Markets[p].goods;
   do {
     if (q->item == id)
       return gm_StockPrice(p, i);
@@ -935,17 +936,17 @@ float gm_GoodsValue(int p, unsigned id) {
   } while (i < 0x55);
   return -1.0f;
 }
-/* 0x4ffc40, the goods record of the player p with the word at +0 equal to id, 0 when none */
+/* 0x4ffc40, the goods record of the town p with the word at +0 equal to id, 0 when none */
 
 GMSTOCK *gm_FindGoods(int p, unsigned id) {
   int i;
   GMSTOCK *q;
 
   i = 0;
-  q = gm_StockBlocks_abu7[p].goods;
+  q = gm_Markets[p].goods;
   do {
     if (q->item == id)
-      return &gm_StockBlocks_abu7[p].goods[i];
+      return &gm_Markets[p].goods[i];
     i++;
     q++;
   } while (i < 0x55);
@@ -1631,7 +1632,7 @@ int gm_CollectOffers(int goods) {
   }
   for (i = 0; i < f3gmt_NOffers_cnt; i++)
     gm_Offers_xx7[i].price =
-        gm_GoodsPrice(goods, ai_TownSlot) * gm_Offers_xx7[i].bld->priceFactor;
+        gm_GoodsPrice(goods, ai_TownSlot) * gm_Offers_xx7[i].bld->storePriceFactor;
   for (i = 0; i < f3gmt_NOffers_cnt; i++) {
     for (j = i + 1; j < f3gmt_NOffers_cnt; j++) {
       if (gm_Offers_xx7[j].price > gm_Offers_xx7[i].price) {
@@ -1667,7 +1668,7 @@ AIOBJ *gm_FindMarketObject(int id) {
 }
 /* 0x501000, the building of the type 0x47 (group (1, 0, 0x47)) whose int at +0x65 is the player p, 0 when none */
 
-AIBLD *gm_FindPlayerBuilding(int p) {
+AIBLD *gm_FindTownKontor(int p) {
   AIBLD *b;
 
   b = gm_BuildQuery(1, 0, gb_KONTOR);
@@ -1948,8 +1949,8 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   b->budget = 0x7d00;
   b->wageRate = 100;
   b->treatment = 2;
-  b->priceRate = 100;
-  b->priceFactor = 1.0f;
+  b->storePriceRate = 100;
+  b->storePriceFactor = 1.0f;
   b->condition = 100;
   b->smokeEffect = -1;
   /* the port's: every human's (kind 6 on his machine, 7 on the others), so that every machine has the setting */
@@ -2051,12 +2052,12 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
       b->plants[i].obj = 0;
     }
     b->travel30 = 100;
-    b->priceFactor = 0.8f;
+    b->storePriceFactor = 0.8f;
     break;
   case gb_STEINBRUCH:
   case gb_MINE:
     b->travel30 = 100;
-    b->priceFactor = 0.8f;
+    b->storePriceFactor = 0.8f;
     break;
   case gb_SCHAENKE:
   case gb_WIRTSHAUS:
@@ -2759,7 +2760,7 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
     }
   }
   if ((o->id >= 0x92 && o->id <= 0x97) || o->id == ob_MARKTSTAND_OKKULT) {
-    s = gm_StockBlocks_abu7[ai_TownSlot].goods;
+    s = gm_Markets[ai_TownSlot].goods;
     g = gm_Query(o->list, 1, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (g != 0) {
       g->cap[0] = 0xc;
@@ -2772,7 +2773,7 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
     cnt = 0;
     t = gm_DefaultStock;
     for (j = 0; j < 0x55; j++) {
-      if (s[j].marketKind == o->id && s[j].amount != 0 && cnt < 0x10) {
+      if (s[j].marketKind == o->id && s[j].traded != 0 && cnt < 0x10) {
         gm_CreateObject(bi->objId, t[j].item, 1);
         cnt++;
       }
@@ -5578,10 +5579,10 @@ float gm_GoodsPrice(unsigned id, unsigned char p) {
   GMSTOCK *r;
 
   i = 0;
-  r = gm_StockBlocks_abu7[p].goods;
+  r = gm_Markets[p].goods;
   do {
     if (r->item == id)
-      return gm_StockBlocks_abu7[p].goods[i].price;
+      return gm_Markets[p].goods[i].price;
     i++;
     r++;
   } while (i < 0x55);
@@ -7422,7 +7423,7 @@ int gm_Opinion(int a, int b) {
   return f3gmt_Relations_tbl[a][b];
 }
 
-extern GMBLOCK gm_StockBlocks_abu7[5];
+extern GMMARKET gm_Markets[5];
 extern AISTORE gm_Offers_xx7[88];
 /* 0x50c550, how much the character a likes the character b, 0 .. 100 (100 for the same character, 50 when one of them is
    none (0xffff)): the sum of the skill (gm_BuildingSkill) of a's own building, of the first kind 1 building when a's
@@ -7810,7 +7811,7 @@ GMDISEASE gm_Diseases[10] = {{0, 0.0f, 1},   {1, 40.0f, 16}, {2, 15.0f, 16},
                              {6, 8.0f, 8},   {7, 5.0f, 8},   {8, 3.0f, 4},
                              {9, 12.0f, 16}}; /* 0x617850, the disease kinds */
 /* clang-format off */
-GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods records (gm_InitPlayerRecord, gm_AllocRaum) */
+GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods records (gm_InitMarket, gm_AllocRaum) */
     { .item = ob_BESCHLAG, .rate = 5.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE,
       .groups = { { 18, { 0 }, 12.0f }, { 21, { 0 }, 12.0f }, { 7, { 0 }, 6.0f } } },
     { .item = ob_SILBERRING, .rate = 6.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
@@ -8249,8 +8250,8 @@ RTNODE gm_TreeNodes[64]; /* 0x76fde0, the family records ( */
 int gm_TechTreeView; /* 0x770af0, the view of the tech tree form (gm_TechTreeWindow) */
 unsigned short gm_aStartRankTree[64]; /* 0x770b00 */
 int gm_CntNodeTree; /* 0x7d6a40, the number of family records */
-GMBLOCK gm_StockBlocks_abu7
-    [5]; /* 0x7d6a60, the five stock blocks (four header ints, then 0x55 goods records of 0x80 bytes) */
+GMMARKET gm_Markets
+    [5]; /* 0x7d6a60, the five town markets (four header ints, then 0x55 goods records of 0x80 bytes) */
 struct AIOBJ *ai_Objects; /* 0x7e3f34, the object instances (AIOBJ, ai.h) */
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */

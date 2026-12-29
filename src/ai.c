@@ -3462,7 +3462,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
       if (o) {
         for (it = gm_Query(o->list, 1, 5); it; it = gm_QueryNext()) {
           q = gm_FindGoods(bld->townSlot, it->id);
-          if (q && q->amount) {
+          if (q && q->traded) {
             price = gm_GoodsPrice(it->id, (unsigned char)bld->townSlot);
             diff = gm_ItemPrice(it->id, 100) - price;
             for (i = 0; i < ai_NSlots; i++)
@@ -3500,7 +3500,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
         if (o2) {
           for (it = gm_Query(o2->list, 1, 5); it; it = gm_QueryNext()) {
             q = gm_FindGoods(bld->townSlot, it->id);
-            if (q && q->amount) {
+            if (q && q->traded) {
               price = gm_ItemPrice(it->id, 100);
               diff =
                   gm_GoodsPrice(it->id, (unsigned char)bld->townSlot) - price;
@@ -3548,9 +3548,9 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
       if (o) {
         for (it = gm_Query(o->list, 1, 5); it; it = gm_QueryNext()) {
           q = gm_FindGoods(ai_TownSlot, it->id);
-          if (q && q->amount) {
+          if (q && q->traded) {
             price =
-                gm_GoodsPrice(it->id, ai_TownSlot) * bld->priceRate * 0.01f;
+                gm_GoodsPrice(it->id, ai_TownSlot) * bld->storePriceRate * 0.01f;
             diff = gm_ItemPrice(it->id, 100) - price;
             for (i = 0; i < ai_NSlots; i++)
               if (ai_Slots[i].item == it->id)

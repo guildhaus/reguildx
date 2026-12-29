@@ -18,7 +18,7 @@
    differ between machines: a news box takes one where its human plays only); its pointers local. A news box
    (HE_OPT_TARGET_ONLY) exists on one machine by design: all of its row local. The AI's errands (table errand) and
    the shared kinds' events (table sevt, he.h he_KindShared) are tables of their own; all three in the total.
-   The markets (table mkt): the stock blocks and their goods records (gm_StockBlocks_abu7: demand, stock, prices).
+   The markets (table mkt): the town markets and their goods records (gm_Markets: demand, stock, prices).
    The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
    The fight (table fight): the simulation of this machine's fight scene and its fighters' copies, and the outcomes
    of the fights run here, by their party's record until another party takes it, which only the fight's machines
@@ -424,8 +424,8 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "saved35", b->saved35);
   ns_Int(r, "wageRate", b->wageRate);
   ns_Int(r, "treatment", b->treatment);
-  ns_Int(r, "priceRate", b->priceRate);
-  ns_Float(r, "priceFactor", -1, b->priceFactor);
+  ns_Int(r, "storePriceRate", b->storePriceRate);
+  ns_Float(r, "storePriceFactor", -1, b->storePriceFactor);
   ns_Int(r, "roundIncome", b->roundIncome);
   ns_Int(r, "round51", b->round51);
   ns_Int(r, "roundInterest", b->roundInterest);
@@ -992,38 +992,38 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
 
 /* ---- the markets ----------------------------------------------------------------------------------------------- */
 
-/* gm_StockBlocks_abu7's blocks (f3gmt.c; gm_LoadTables fills five, one more than the town slots) */
+/* gm_Markets's markets (f3gmt.c; gm_LoadTables fills five, one more than the town slots) */
 #define NS_STOCK_BLOCKS 5
-#define NS_STOCK_GOODS ((int)(sizeof(gm_StockBlocks_abu7[0].goods) / sizeof(GMSTOCK)))
-#define NS_STOCK_GROUPS ((int)(sizeof(gm_StockBlocks_abu7[0].goods[0].groups) / sizeof(GMSTOCKGROUP)))
+#define NS_STOCK_GOODS ((int)(sizeof(gm_Markets[0].goods) / sizeof(GMSTOCK)))
+#define NS_STOCK_GROUPS ((int)(sizeof(gm_Markets[0].goods[0].groups) / sizeof(GMSTOCKGROUP)))
 
-/* entry i of the market table: per block its indices, then its goods records that are in use */
+/* entry i of the market table: per market its inhabitants and splendour, then its goods records that are in use */
 static int ns_FillMarket(NSROW *r, int i) {
-  const GMBLOCK *b = &gm_StockBlocks_abu7[i / (1 + NS_STOCK_GOODS)];
+  const GMMARKET *b = &gm_Markets[i / (1 + NS_STOCK_GOODS)];
   const GMSTOCK *g;
   int groups[NS_STOCK_GROUPS];
   float factors[NS_STOCK_GROUPS];
   int k = i % (1 + NS_STOCK_GOODS);
 
   if (k == 0) {
-    ns_Int(r, "demandIndex", b->demandIndex);
-    ns_Int(r, "demandFactor", b->demandFactor);
-    ns_Int(r, "indexB", b->indexB);
-    ns_Int(r, "factorB", b->factorB);
+    ns_Int(r, "inhabitants", b->inhabitants);
+    ns_Int(r, "inhabitantsFactor", b->inhabitantsFactor);
+    ns_Int(r, "splendour", b->splendour);
+    ns_Int(r, "splendourFactor", b->splendourFactor);
     return 1;
   }
   g = &b->goods[k - 1];
   if (g->item == 0)
     return 0;
   ns_Uint(r, "item", g->item);
-  ns_Int(r, "amount", g->amount);
+  ns_Int(r, "traded", g->traded);
   ns_Float(r, "rate", -1, g->rate);
   ns_Int(r, "v00c", g->v00c);
   ns_Ints(r, "daily", g->daily, (int)(sizeof(g->daily) / sizeof(g->daily[0])));
   ns_Float(r, "demand", -1, g->demand);
   ns_Float(r, "mean", -1, g->mean);
   ns_Uint(r, "offer", g->offer);
-  ns_Float(r, "f2c", -1, g->f2c);
+  ns_Float(r, "demandCarry", -1, g->demandCarry);
   ns_Int(r, "baseStock", g->baseStock);
   ns_Int(r, "stock", g->stock);
   ns_Float(r, "price", -1, g->price);

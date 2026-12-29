@@ -5493,17 +5493,17 @@ void he_AllocMarket(AIJOB *ev) {
 /* 0x55fa90, the run handler "he_RunMarktSupervisor" of the market event 0x3b (its alloc handler he_AllocMarket):
    without a market building, or past 20:00, the record is freed; it runs once per new minute count since its last
    run (AIJOB.clock60). Stages below -2 and above 0 do nothing; -2 / -1 give it the player's character
-   (he_SetEventChar) and stage 0. Stage 0 tops the player's money up to 5120000 and walks the goods of the stock blocks
+   (he_SetEventChar) and stage 0. Stage 0 tops the player's money up to 5120000 and walks the goods of the town markets
    (GMSTOCK, a copy each, sent back as a delta with cm_SendGoodsDelta), scaled by the minutes passed / 60 and 1 / 14:
    the own player's market goods (kinds 0x25 / 0x17) by their market object (gm_FindMarketObject; none: the debug
    text "Could not find markt-lager") buy (below half the stock in store) or sell (above three quarters), the mean
-   drifting with the stock; its other goods sell the whole units of the accumulated f2c (a third, at least 1, not
-   with the game flag 0x80) or buy 1 .. 3 a quarter of the time; the other players' buildings (1 .. 3, up to the first empty slot) sell from
-   their object 0x1db and buy into 0x1dc. Each mean is kept between a quarter (at least 1) and three times the
-   demand and reset by a random roll when it strays beyond 1.5 / 2.5 times or below 0.4 / 0.8 times of it; the
-   price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an hour. The
-   port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends in place, where the original's ran
-   on the day master's machine */
+   drifting with the stock; its other goods sell the whole units of the accumulated demandCarry (a third, at least 1,
+   not with the game flag 0x80) or buy 1 .. 3 a quarter of the time; the other players' buildings (1 .. 3, up to the
+   first empty slot) sell from their object 0x1db and buy into 0x1dc. Each mean is kept between a quarter (at least 1)
+   and three times the demand and reset by a random roll when it strays beyond 1.5 / 2.5 times or below 0.4 / 0.8 times
+   of it; the price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an
+   hour. The port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends in place, where the
+   original's ran on the day master's machine */
 void he_RunMarketSupervisor(AIJOB *ev) {
   GMSTOCK *rec;
   GMSTOCK s;
@@ -5543,12 +5543,12 @@ void he_RunMarketSupervisor(AIJOB *ev) {
 
   for (i = 0; i < 0x55; i++) {
 
-    rec = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
+    rec = &gm_Markets[ai_TownSlot].goods[i];
     if (rec->item == 0)
       continue;
     good = ai_Goods + rec->item;
     s = *rec;
-    if (rec->amount == 0 || (good->type != 0x25 && good->type != 0x17))
+    if (rec->traded == 0 || (good->type != 0x25 && good->type != 0x17))
       continue;
     o = gm_FindMarketObject(s.item);
     if (o == 0) {
@@ -5597,11 +5597,11 @@ void he_RunMarketSupervisor(AIJOB *ev) {
   }
 
   for (i = 0; i < 0x55; i++) {
-    rec = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
+    rec = &gm_Markets[ai_TownSlot].goods[i];
     if (rec->item == 0)
       continue;
     good = ai_Goods + rec->item;
-    if (rec->amount == 0 || good->type == 0x25 || good->type == 0x17)
+    if (rec->traded == 0 || good->type == 0x25 || good->type == 0x17)
       continue;
     s = *rec;
     o = gm_FindMarketObject(s.item);
@@ -5615,10 +5615,10 @@ void he_RunMarketSupervisor(AIJOB *ev) {
     util_Random(10);
     g = (float)(s.demand * (1.0f / 14) * (minutes * (1.0 / 60)));
     if (g != 0.0f)
-      s.f2c += g;
-    if (s.f2c >= 1.0f) {
-      n = (int)s.f2c;
-      s.f2c = s.f2c - n;
+      s.demandCarry += g;
+    if (s.demandCarry >= 1.0f) {
+      n = (int)s.demandCarry;
+      s.demandCarry = s.demandCarry - n;
     } else {
       n = 0;
     }
@@ -5659,7 +5659,7 @@ void he_RunMarketSupervisor(AIJOB *ev) {
   for (pl = 1; pl < 4; pl++) {
     if (ai_Towns[pl].name[0] == 0)
       break;
-    b = gm_FindPlayerBuilding(pl);
+    b = gm_FindTownKontor(pl);
     if (b == 0)
       continue;
     st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
@@ -5668,7 +5668,7 @@ void he_RunMarketSupervisor(AIJOB *ev) {
     for (i = 0; i < 0x55; i++) {
       int have;
 
-      s = gm_StockBlocks_abu7[pl].goods[i];
+      s = gm_Markets[pl].goods[i];
       if (s.item == 0)
         continue;
       q = gm_Query(st->list, 1, 0, s.item);
@@ -5676,10 +5676,10 @@ void he_RunMarketSupervisor(AIJOB *ev) {
         continue;
       have = gm_ListAmount(st, q);
       g = (float)(s.demand * (1.0f / 14) * (minutes * (1.0 / 60)));
-      s.f2c += g;
-      if (s.f2c >= 1.0f) {
-        n = (int)s.f2c;
-        s.f2c = s.f2c - n;
+      s.demandCarry += g;
+      if (s.demandCarry >= 1.0f) {
+        n = (int)s.demandCarry;
+        s.demandCarry = s.demandCarry - n;
       } else {
         n = 0;
       }
@@ -5719,7 +5719,7 @@ void he_RunMarketSupervisor(AIJOB *ev) {
       GMSTOCK s2;
       int have;
 
-      s2 = gm_StockBlocks_abu7[pl].goods[i];
+      s2 = gm_Markets[pl].goods[i];
       if (s2.item == 0)
         continue;
       q = gm_Query(st->list, 1, 0, s2.item);
