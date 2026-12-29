@@ -357,7 +357,9 @@ void d3sm_Replace(D3SM *h, int from, int to) {
    which C2 makes one CSE temporary each (its home [ebp + 0xc], t's slot). The image's `fld [ebp + 0xc]; fadd
    [corner[2]]` (tl:0x45053e / 0x45054d / 0x45055c) is that temporary loaded first: a CSE temporary's hash
    ((id << 6) & 0xffff, optimizer ids) outranks the corner pieces, where the exe's named ax (id 0xc0 on this text)
-   sorted below corner[2].x (0xc6). */
+   sorted below corner[2].x (0xc6).
+   The port's: built without a camera too, where the original's returned: the town's walk map is shared, and the
+   world matrices it reads do not depend on the camera (d3_UpdateWorldMatrix) */
 
 void d3sm_Build(D3SM *h, D3FLMAP *t) {
   D3VECTOR4 pos;
@@ -371,7 +373,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
   D3TRI *tri;
   D3SMENTRY *e;
 
-  if (!h || h->size <= 0 || !h->data || !d3_pCamera)
+  if (!h || h->size <= 0 || !h->data)
     return;
 /* the TL's (tl:0x450350): world space, nothing transformed here, no busy count */
   box[0].x = 1e10f;

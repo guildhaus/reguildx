@@ -319,6 +319,17 @@ int ch_Count(int scene, int all) {
   }
   return n;
 }
+/* the port's: ch_Count(0, 0) for shared code: the town's characters that are not hidden (ch_SetVisible). The body's
+   type 1 that ch_Count reads is also the low-poly swap's (ch_UpdateLowPoly), by the camera's distance, so a count
+   by it differed between machines */
+int ch_CountVisibleInTown(void) {
+  int i, n = 0;
+
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i] && ch_InTown(ch_List[i]) && !ch_List[i]->flags.hidden)
+      n++;
+  return n;
+}
 /* 0x402720, the same, counting only characters at pos */
 
 int ch_CountAt(int scene, int all, D3VECTOR *pos, float eps) {

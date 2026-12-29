@@ -5345,7 +5345,7 @@ void he_RunRoutine(AIJOB *ev) {
           he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
         if (gm_IsHomeType(c->bld) == 0 && c->bld->object != 0) {
           if (ai_Chars[c->bld->owner].kind != AICHAR_PLAYER &&
-              ai_Chars[c->bld->owner].kind != AICHAR_NETPLAYER && ch_Count(0, 0) < 0x20) {
+              ai_Chars[c->bld->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
             b = gm_FindBuildingById(c->scene->group);
             dist = 0.0f;
             if (b != 0 && b->object != 0) {

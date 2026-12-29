@@ -1861,11 +1861,12 @@ static void d3_StepScenes(unsigned int flags, D3OBJECTCB cb, unsigned long now, 
 /* the port's (the fixed sim tick, docs/simulation.md): d3_Animate's object step for one tick, by sv_SimTick
    whether or not the frame draws the world: the root motion that moves the characters and carts, the paths, the
    animations whose end the walks wait for. Every scene's objects step, as d3_Animate's `all`: a character in a
-   building's scene walks whatever scene this machine shows. The shown camera is not among them (d3_StepCamera) */
+   building's scene walks whatever scene this machine shows. The shown camera is not among them (d3_StepCamera), and
+   a machine without one steps them too, where d3_Animate waits for a camera: the steps are shared */
 void d3_StepObjects(void) {
   if (d3_Busy < 0)
     d3_Busy = 0;
-  if (d3_EngineReady && !d3_Busy && d3_pCamera) {
+  if (d3_EngineReady && !d3_Busy) {
     d3_Busy = 1;
     d3_StepScenes(D3_ANIM_MESHES | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_TickObject, d3_Time, 1);
     d3_Busy--;
