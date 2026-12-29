@@ -2633,7 +2633,7 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
                     unsigned int flags) {
   char lines[16][0x60];
 /* the glyph passed as an int, as to d2_DrawShapeMode2 / 3 (tl:0x45f4ec pushes the same register) */
-  int (*draw)(int, int, void *, void *, int);
+  int (*draw)(int, int, D2SURF *, D2BANK *, int);
   D2SHP *g;
   char *sp, *p;
   int lw, len, pos, ln, wd, x0, y0, bx, bw, bh, vis, sw, yy, k, wl,

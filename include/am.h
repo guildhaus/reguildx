@@ -81,8 +81,8 @@ int ai_DecideLaw27(AICHAR *p, int a, int *out); /* 0x492d50, decision 27 */
 int ai_DecideLaw28(AICHAR *p, int a, int *out); /* 0x492e90, decision 28 */
 
 int am_RegisterMethod(AIACT *act, int a); /* 0x495520, registers an action */
-int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, void *x,
-                       void *y);                    /* 0x4a49a0 */
+int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+                       struct AIARG *y);                    /* 0x4a49a0 */
 struct AICHAR *amt_GetOfficeHolder(int k);          /* 0x4e7510 */
 int amt_GetOwnedOfficePay(void);                    /* 0x4ea990 */
 unsigned char ord_GetRatingByte(int k);             /* 0x4f97a0 */
@@ -575,8 +575,8 @@ int ai_DecideUsePrivileges(int a, AICHAR *p, int f, AIARG *o1,
 int ai_ExecuteUsePrivileges(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d7d0 */
 struct ORDSTATS;
 float ord_GetStatistics(struct ORDSTATS *o); /* 0x4f9e00 */
-int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, void *x,
-                       void *y); /* 0x4a4ae0, as in unk_4a3af0.h */
+int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+                       struct AIARG *y); /* 0x4a4ae0, as in unk_4a3af0.h */
 int ai_EvalMayor(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                  AIARG *o2); /* 0x49d7f0 */
 int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1,

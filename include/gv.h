@@ -353,7 +353,7 @@ void gv_PassSentence(struct AICHAR *c, int a, struct AICHAR *judge,
                      struct AICHAR *assessor2);           /* 0x4f4460 */
 void gv_SentenceText(struct AICHAR *c, int a, char *out); /* 0x4f48f0 */
 
-unsigned ord_ApplyForOffice(struct AICHAR *c, ORDMSG *m); /* 0x4f4e20 */
+int ord_ApplyForOffice(struct AICHAR *c, ORDMSG *m); /* 0x4f4e20 */
 struct AIJOB *he_NextEvent(void);                         /* 0x53e300 */
 
 int ord_LevelOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */

@@ -82,7 +82,7 @@ gm_CharStatistics; /* 0x91b500, the character statistics (gm_CountCharacters fil
    (not handled) or 2
    */
 
-unsigned ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
+int ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
   AIJOB *ev;
   AICHAR *ch;
   AICHAR *p;

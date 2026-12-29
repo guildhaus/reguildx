@@ -494,7 +494,9 @@ int ocmd_DetachAnimFromAll(char **pattern) {
 /* ---- 0x40e560.. (worker ocmd2) ---- */
 
 /* 0x40e560, d3_ForEachObject callback of SelectAllTextureSets */
-char ocmd_SelectTextureSetCB(D3OBJECT *obj, OCMDTEXSEL *ctx) {
+char ocmd_SelectTextureSetCB(D3OBJECT *obj, void *arg) {
+  OCMDTEXSEL *ctx = arg;
+
   if (obj->info) {
     if (strstr(obj->name, ctx->name))
       d3if_SelectTextureSet(obj, obj->info, ctx->set, 1);

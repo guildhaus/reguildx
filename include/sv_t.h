@@ -212,7 +212,7 @@ int ai_MarkerChapter3Step6(int mode);    /* 0x577320, the flag S+0x38 */
 int ai_QueryChapter3Step8(TUTEVENT *p);  /* 0x577330, transition callback */
 int ai_MarkerChapter3Step8(int mode);    /* 0x5773f0, fight kind + flag */
 int ai_QueryChapter3Step10(TUTEVENT *p); /* 0x577450, step predicate */
-int ai_StepShownChapter3Step4(
+void ai_StepShownChapter3Step4(
     void); /* 0x577490, releases the pending id S+0x50 */
 void ai_HookChapter3Intro(int arg); /* 0x5774d0, posts a record message */
 void ai_HookChapter5Intro(int arg); /* 0x577540, posts a record message */

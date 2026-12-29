@@ -60,7 +60,7 @@ MMRESULT sdl3_timeEndPeriod(UINT period) {
   return TIMERR_NOERROR;
 }
 
-static Uint64 SDLCALL sdl3_TimerTick(void *data, SDL_TimerID id, Uint64 interval) {
+static Uint32 SDLCALL sdl3_TimerTick(void *data, SDL_TimerID id, Uint32 interval) {
   SDL3TIMER *t = data;
 
   (void)interval;

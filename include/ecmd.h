@@ -97,7 +97,7 @@ struct D3TRAIN;
 struct D3TRAIN *d3t_CreateRain(int count); /* 0x413b30 */
 
 char ocmd_SelectTextureSetCB(D3OBJECT *obj,
-                             OCMDTEXSEL *ctx); /* 0x40e560, ForEach callback */
+                             void *arg); /* 0x40e560, D3OBJECTCB of an OCMDTEXSEL */
 int ocmd_SelectAllTextureSets(char **name, int *set); /* 0x40e5a0 */
 int ocmd_SetNoTextures(int *on);                      /* 0x40e620 */
 int ocmd_SetLightSet(int *set);                       /* 0x40e640 */

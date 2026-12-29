@@ -1211,14 +1211,13 @@ int ai_QueryChapter3Step10(TUTEVENT *p) {
   return 0;
 }
 /* 0x577490, releases the pending step argument (stepArg): with the step 2 through sv_BookForward, with the step 3
-   through sv_BookBack; returns 0 */
+   through sv_BookBack */
 
-int ai_StepShownChapter3Step4(void) {
+void ai_StepShownChapter3Step4(void) {
   if (ai_Tutorial->step == 2 && ai_Tutorial->stepArg)
     sv_BookForward(ai_Tutorial->stepArg);
   else if (ai_Tutorial->step == 3 && ai_Tutorial->stepArg)
     sv_BookBack(ai_Tutorial->stepArg);
-  return 0;
 }
 /* 0x5774d0, when `arg` is 0 and the building 0x6f2308 is not already of the table byte 0x12: finds a record
    (0x501190 (1, 5, 0x12)), picks 0x4ffe90 (r+0x5d, 1, 0, 0x74) and passes it (0x521960 (r, q+2, 0x631090)) */

@@ -354,8 +354,8 @@ int ai_GetDesireByName(char *s) {
 }
 /* 0x4a49a0, eval callback: the action's weights against the moods */
 
-int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, void *x,
-                       void *y) {
+int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+                       struct AIARG *y) {
   AIACT *act;
   float d1, d2;
   int k, found;
@@ -398,8 +398,8 @@ int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, void *x,
 }
 /* 0x4a4ae0, eval callback: only the weights of the current need count */
 
-int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, void *x,
-                       void *y) {
+int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+                       struct AIARG *y) {
   AIACT *act;
   float d1;
   int k, found;

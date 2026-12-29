@@ -3386,7 +3386,8 @@ void sv_MoveCameraToView(void) {
    "dummy_FAHNE" it creates the banner object "sp_WIMPEL" in b's model scene at the dummy's world position, turned by pi
    around the y axis, coloured for the owner like 0x528290 (texture set 'f' + the owner's ref54 byte, kind 4), starts its
    animation "sonstiges\sp_WIMPEL.baf" and sets its flags (stateFlags 0x44 on, 8 off; objectFlags 2 off); returns 1 */
-char sv_CreateBannerCB(D3OBJECT *part, AIBLD *b) {
+char sv_CreateBannerCB(D3OBJECT *part, void *arg) {
+  AIBLD *b = arg;
   D3VECTOR rot;
   D3VECTOR4 pos;
   D3MATRIX m;
@@ -3418,7 +3419,9 @@ char sv_CreateBannerCB(D3OBJECT *part, AIBLD *b) {
    sets its texture set to 'f' + the low byte of its owner's character ref54 (the owner's colour) when the owner
    is valid; returns 1 */
 
-char sv_ColourBannerCB(D3OBJECT *o, AIBLD *b) {
+char sv_ColourBannerCB(D3OBJECT *o, void *arg) {
+  AIBLD *b = arg;
+
   if (stricmp(o->name, "sp_WIMPEL") == 0) {
     if (b->owner != 0xffff)
       d3if_SelectTextureSet(

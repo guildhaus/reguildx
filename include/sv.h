@@ -108,8 +108,8 @@ void sv_FlyCameraToModel(struct D3OBJECT *m); /* 0x527e90 */
 void sv_MoveCameraToView(void);               /* 0x528140 */
 struct D3OBJECT;
 struct AIBLD;
-char sv_CreateBannerCB(struct D3OBJECT *part, struct AIBLD *b); /* 0x528180 */
-char sv_ColourBannerCB(struct D3OBJECT *o, struct AIBLD *b);    /* 0x528290 */
+char sv_CreateBannerCB(struct D3OBJECT *part, void *arg); /* 0x528180, D3OBJECTCB of an AIBLD */
+char sv_ColourBannerCB(struct D3OBJECT *o, void *arg);    /* 0x528290, D3OBJECTCB of an AIBLD */
 void sv_CreateBanners(struct AIBLD *b);                         /* 0x5282f0 */
 void sv_ColourBanners(int c);                                   /* 0x528390 */
 struct AIBLD;
