@@ -5991,7 +5991,8 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                             hit = &ai_Slots[m];
                     }
                     if (rec.amount[i]) {
-                        sprintf(buf, "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %i Einheiten %s",
+                        sprintf(buf,
+                                "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %i Einheiten %s",
                                 ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
                         sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
                                 (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));

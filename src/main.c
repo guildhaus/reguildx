@@ -112,12 +112,19 @@ void ai_ClearTurnTable(
 int main_PreloadSound(char *f); /* 0x537c70 */
 int main_ChooseCity(
     int unused,
-    int host); /* 0x537230, the player setup / city choice of a new game ("Menu\CHOOSECITY", the start menu page "Startmenu/A_Stadtwahl.esc"; host = 1 for a network host (the list of ".NET" files, else ".CTY"): lists the city files
-"gamedata/cities/" "*" (0x5d33b0: up to 64 records of 0x210 bytes, the path at +0x109), reads each header (0x51cee0, an LSHDR: +5 the name, from which the city point is created (ai_CreateCityPoint, its dummy "dummy_<NAME>"), +0x30 slotByte the player limit; diff[i] = limit - players (0x62489c)),
-creates the name object of the city (0x59a2c0 "stadt_<name>", the text plate 0x52e1c0 from the table 0x143a1c0 by the key "_STADTAUSWAHL_<NAME>_INFO+0" (0x42e770)), puts the city tower "sp_STADTTURM" (0x446e10,
-"sonstiges\wimpel_STADTTURM.baf") over the picked city (the pick object 0x448630 with a name starting with "stadt_" selects: sel; the default is the object of the 5th city) and shows its description
-("_STADTAUSWAHL_<NAME>_BESCHR+0"); the buttons: ok (or enter / 0x1c) goes on to main_ChooseDifficulty and main_ChooseHistory (host: ends at once), the second button opens the opponent
-selection main_ChooseOpponents (diff of the picked city); returns 1 when a game was set up (the second parameter is the host flag, the first unused) */
+    int host); /* 0x537230, the player setup / city choice of a new game ("Menu\CHOOSECITY", the start menu page
+       "Startmenu/A_Stadtwahl.esc"; host = 1 for a network host (the list of ".NET" files, else ".CTY"): lists the city
+       files "gamedata/cities/" "*" (0x5d33b0: up to 64 records of 0x210 bytes, the path at +0x109), reads each header
+       (0x51cee0, an LSHDR: +5 the name, from which the city point is created (ai_CreateCityPoint, its dummy
+       "dummy_<NAME>"), +0x30 slotByte the player limit; diff[i] = limit - players (0x62489c)), creates the name object
+       of the city (0x59a2c0 "stadt_<name>", the text plate 0x52e1c0 from the table 0x143a1c0 by the key
+       "_STADTAUSWAHL_<NAME>_INFO+0" (0x42e770)), puts the city tower "sp_STADTTURM" (0x446e10,
+       "sonstiges\wimpel_STADTTURM.baf") over the picked city (the pick object 0x448630 with a name starting with
+       "stadt_" selects: sel; the default is the object of the 5th city) and shows its description
+       ("_STADTAUSWAHL_<NAME>_BESCHR+0"); the buttons: ok (or enter / 0x1c) goes on to main_ChooseDifficulty and
+       main_ChooseHistory (host: ends at once), the second button opens the opponent selection main_ChooseOpponents
+       (diff of the picked city); returns 1 when a game was set up (the second parameter is the host flag, the first
+       unused) */
 struct D3OBJECT;
 void main_FreeSoundBanks(void); /* 0x537db0 */
 
@@ -745,9 +752,10 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
   }
   return 1;
 }
-/* 0x532700, starts a city game: the scene / lists are reset, the town `name` is initialised, the city file "gamedata/cities/<name>.CTY" (".NET" for a network game: net != 0) is written through ls_SaveGame
-   after the game clock is set to the start (year 0, hour 6, minute 0), the characters, buildings and objects are cleared and the scene "scenes/" "*ChooseCity.ed3" (language 0) or
-   "scenes/" "*ChooseCity_Europa.ed3" is loaded */
+/* 0x532700, starts a city game: the scene / lists are reset, the town `name` is initialised, the city file
+   "gamedata/cities/<name>.CTY" (".NET" for a network game: net != 0) is written through ls_SaveGame after the game
+   clock is set to the start (year 0, hour 6, minute 0), the characters, buildings and objects are cleared and the scene
+   "scenes/" "*ChooseCity.ed3" (language 0) or "scenes/" "*ChooseCity_Europa.ed3" is loaded */
 
 void main_StartCityGame(char *name, int net) {
   char path[260];
@@ -2534,12 +2542,18 @@ void main_ChooseOpponents(int n) {
     ai_Rivals[i] = d2_GetObjValue(ids[i]);
   d2_CloseView(f);
 }
-/* 0x537230, the player setup / city choice of a new game ("Menu\CHOOSECITY", the start menu page "Startmenu/A_Stadtwahl.esc"; host = 1 for a network host (the list of ".NET" files, else ".CTY"): lists the city files
-   "gamedata/cities/" "*" (0x5d33b0: up to 64 records of 0x210 bytes, the path at +0x109), reads each header (0x51cee0, an LSHDR: +5 the name, from which the city point is created (ai_CreateCityPoint, its dummy "dummy_<NAME>"), +0x30 slotByte the player limit; diff[i] = limit - players (0x62489c)),
-   creates the name object of the city (0x59a2c0 "stadt_<name>", the text plate 0x52e1c0 from the table 0x143a1c0 by the key "_STADTAUSWAHL_<NAME>_INFO+0" (0x42e770)), puts the city tower "sp_STADTTURM" (0x446e10,
-   "sonstiges\wimpel_STADTTURM.baf") over the picked city (the pick object 0x448630 with a name starting with "stadt_" selects: sel; the default is the object of the 5th city) and shows its description
-   ("_STADTAUSWAHL_<NAME>_BESCHR+0"); the buttons: ok (or enter / 0x1c) goes on to main_ChooseDifficulty and main_ChooseHistory (host: ends at once), the second button opens the opponent
-   selection main_ChooseOpponents (diff of the picked city); returns 1 when a game was set up (the second parameter is the host flag, the first unused) */
+/* 0x537230, the player setup / city choice of a new game ("Menu\CHOOSECITY", the start menu page
+   "Startmenu/A_Stadtwahl.esc"; host = 1 for a network host (the list of ".NET" files, else ".CTY"): lists the city
+   files "gamedata/cities/" "*" (0x5d33b0: up to 64 records of 0x210 bytes, the path at +0x109), reads each header
+   (0x51cee0, an LSHDR: +5 the name, from which the city point is created (ai_CreateCityPoint, its dummy
+   "dummy_<NAME>"), +0x30 slotByte the player limit; diff[i] = limit - players (0x62489c)), creates the name object of
+   the city (0x59a2c0 "stadt_<name>", the text plate 0x52e1c0 from the table 0x143a1c0 by the key
+   "_STADTAUSWAHL_<NAME>_INFO+0" (0x42e770)), puts the city tower "sp_STADTTURM" (0x446e10,
+   "sonstiges\wimpel_STADTTURM.baf") over the picked city (the pick object 0x448630 with a name starting with "stadt_"
+   selects: sel; the default is the object of the 5th city) and shows its description ("_STADTAUSWAHL_<NAME>_BESCHR+0");
+   the buttons: ok (or enter / 0x1c) goes on to main_ChooseDifficulty and main_ChooseHistory (host: ends at once), the
+   second button opens the opponent selection main_ChooseOpponents (diff of the picked city); returns 1 when a game was
+   set up (the second parameter is the host flag, the first unused) */
 
 int main_ChooseCity(int unused, int host) {
   int ret, cap, n, i, k, f1, f2, ok, opp, out[2];
