@@ -4131,7 +4131,8 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
   return ret == CM_SLOT_REFUSED;
 }
 /* 0x4c8de0, handler of type 0x21: kills the character the message names (its netId) with its mode
-   (cm_SendKillCharacter), after stopping the event script it runs */
+   (cm_SendKillCharacter), after stopping the event script it runs. The port's: he leaves his job in place
+   (sv_SetJobHere), where the original's sv_MoveToGroup sent the job kind from every machine that ran it */
 
 int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
   int ok = 0;
@@ -4142,7 +4143,7 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
   c = gm_FindChar(m->kill.netId);
   if (c != 0) {
     ok = 1;
-    sv_MoveToGroup(0, 0, c->id, 0);
+    sv_SetJobHere(c->id, 0);
     if (c->scene != 0 && c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
     gm_KillSpieler(c->id, m->kill.mode);
