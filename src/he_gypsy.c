@@ -226,8 +226,8 @@ void he_AllocPlunder(struct AIJOB *ev);           /* 0x5706e0 */
 void he_RunPlunder(struct AIJOB *ev);             /* 0x5707a0 */
 void he_AllocPlunderOfferLease(struct AIJOB *ev); /* 0x572860 */
 void he_RunPlunderOffer(struct AIJOB *ev);        /* 0x570cc0 */
-void he_AllocDeathDue(struct AIJOB *ev);          /* 0x571990 */
-void he_RunDeathDue(struct AIJOB *ev);            /* 0x5719e0 */
+void he_AllocPactDue(struct AIJOB *ev);          /* 0x571990 */
+void he_RunPactDue(struct AIJOB *ev);            /* 0x5719e0 */
 void he_AllocGraveTraining(struct AIJOB *ev);     /* 0x571ac0 */
 void he_RunGraveTraining(struct AIJOB *ev);       /* 0x571c30 */
 void he_AllocMeeting(struct AIJOB *ev);           /* 0x571f60 */
@@ -250,8 +250,8 @@ void he_AllocGypsyCurse(struct AIJOB *ev);    /* 0x573f20 */
 void he_RunGypsyCurse(struct AIJOB *ev);      /* 0x573fb0 */
 void he_AllocGypsySlowdown(struct AIJOB *ev); /* 0x574060 */
 void he_RunGypsySlowdown(struct AIJOB *ev);   /* 0x5740d0 */
-void he_AllocTrialScene(struct AIJOB *ev);    /* 0x574120 */
-void he_RunTrialScene(struct AIJOB *ev);      /* 0x5743c0 */
+void he_AllocTheaterPlay(struct AIJOB *ev);    /* 0x574120 */
+void he_RunTheaterPlay(struct AIJOB *ev);      /* 0x5743c0 */
 void he_AllocMeeting4(struct AIJOB *ev);      /* 0x574550 */
 void he_RunCircusShow(struct AIJOB *ev);      /* 0x5748d0 */
 void he_AllocPettyLoss(struct AIJOB *ev);     /* 0x575150 */
@@ -286,8 +286,8 @@ void he_AllocMasterWork(AIJOB *e);
 void he_RunMasterWork(AIJOB *e);
 void he_AllocGraveCare(AIJOB *e);
 void he_RunGraveCare(AIJOB *e);
-void he_AllocDeathDue(AIJOB *e);
-void he_RunDeathDue(AIJOB *e);
+void he_AllocPactDue(AIJOB *e);
+void he_RunPactDue(AIJOB *e);
 void he_AllocGraveTraining(AIJOB *e);
 void he_RunGraveTraining(AIJOB *e);
 void he_AllocMeeting(AIJOB *e);
@@ -306,7 +306,7 @@ void he_RunCouncil(AIJOB *e);
 
 /* 0x5733c0, registers the event types 0x9d .. 0xa1, 0xa3 and 0xa4 (called by 0x53d4b0): the pairs
    (he_AllocGypsyApproach, he_RunGypsyApproach), (he_AllocGypsyCurse, he_RunGypsyCurse),
-   (he_AllocGypsySlowdown, he_RunGypsySlowdown), (he_AllocTrialScene, he_RunTrialScene),
+   (he_AllocGypsySlowdown, he_RunGypsySlowdown), (he_AllocTheaterPlay, he_RunTheaterPlay),
    (he_AllocMeeting4, he_RunCircusShow), (he_AllocPettyLoss, he_RunPettyLoss) and (he_AllocEventGood, he_RunEventGood),
    then the type text 0x50f of 0xa1 (0x52b350); 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypes9d(void) {
@@ -315,7 +315,7 @@ int he_RegisterEventTypes9d(void) {
     if (he_SetEventHandlers(HE_ZIGEUNER_FLUCH, he_AllocGypsyCurse, he_RunGypsyCurse) == 0) {
       if (he_SetEventHandlers(HE_ZIGEUNER_TRAEGHEIT, he_AllocGypsySlowdown,
                               he_RunGypsySlowdown) == 0) {
-        if (he_SetEventHandlers(HE_PROZESS_SZENE, he_AllocTrialScene, he_RunTrialScene) ==
+        if (he_SetEventHandlers(HE_THEATERSTUECK, he_AllocTheaterPlay, he_RunTheaterPlay) ==
             0) {
           if (he_SetEventHandlers(HE_GAUKLER_VORSTELLUNG, he_AllocMeeting4, he_RunCircusShow) ==
               0) {
@@ -730,7 +730,7 @@ int he_HasEvent9f(AICHAR *a) { return he_FindEvent(2, 0, HE_ZIGEUNER_TRAEGHEIT, 
    with 0. The port's: a shared kind, its alloc in the events' region on every machine, where the original's passive
    copies left it out: its draw from the events' stream, its post in place */
 
-void he_AllocTrialScene(AIJOB *e) {
+void he_AllocTheaterPlay(AIJOB *e) {
   e->start = ai_Time_rec;
   e->end = ai_Time_rec;
   if (gm_AllowAll != 0) {
@@ -743,21 +743,22 @@ void he_AllocTrialScene(AIJOB *e) {
   cm_SendExSetHE(0, e);
 }
 
-/* 0x5741d0, the curse event 0xa0 the building `a` sent (he_FindEvent (2, 0, 0xa0, 3, a->id): its from id), 0 when none */
+/* 0x5741d0, the theatre play 0xa0 the building `a` sent (he_FindEvent (2, 0, 0xa0, 3, a->id): its from id), 0 when
+   none */
 
-AIJOB *ai_FindCurseEvent(AIBLD *a) {
-  return he_FindEvent(2, 0, HE_PROZESS_SZENE, 3, a->id);
+AIJOB *ai_FindTheaterPlay(AIBLD *a) {
+  return he_FindEvent(2, 0, HE_THEATERSTUECK, 3, a->id);
 }
-/* 0x5741f0, the trial payment of the event 0xa0 (state 1 of he_RunTrialScene): the building from (gm_FindById) and the
-   character netId (gm_FindChar) must exist. By the building's trial kind (gm_TrialBuildingKind) and the trial's level
-   the bar (the liking a figure needs) and a bonus count are: kind 3: 40 + 20 / 10 / 0 and 10 / 20 / 25 for a level
-   below 4 / below 7 / else; kind 2: 50 + 10 / 0 and 10 / 15 for a level below 4 / else; else 70 and 10. The fee per
+/* 0x5741f0, the takings of the theatre play 0xa0 (state 1 of he_RunTheaterPlay): the building from (gm_FindById) and
+   the character netId (gm_FindChar) must exist. By the tent's level (gm_TheaterLevel) and the play (theaterPlay)
+   the bar (the liking a figure needs) and a bonus count are: level 3: 40 + 20 / 10 / 0 and 10 / 20 / 25 for a play
+   below 4 / below 7 / else; level 2: 50 + 10 / 0 and 10 / 15 for a play below 4 / else; else 70 and 10. The fee per
    head is 32 * (15 + random(24)) / 32 * (12 + random(16)) / 32 * (10 + random(8)). Every other figure (kind below
    10) whose liking from the character (gm_Liking) is above the bar adds a head to the bonus; the character is told
    (the news 0x5fa, the text 0x41fa with the building, the heads and the sum) and gets heads * fee from the own player
    (cm_SendMoveGoodsUnchecked). The port's: in the events' region on every machine, its draw from the events' stream,
    its payment in place, its news a notice */
-void he_TrialPayment(AIJOB *e) {
+void he_TheaterTakings(AIJOB *e) {
   AIJOB *t = e;
   char text[0x200];
   AIBLD *bld;
@@ -771,16 +772,16 @@ void he_TrialPayment(AIJOB *e) {
   per = gm_FindChar(e->netId);
   if (per == 0)
     return;
-  kind = gm_TrialBuildingKind(bld);
+  kind = gm_TheaterLevel(bld);
   if (kind == 3) {
     int add, adj;
 
     add = 0;
     adj = 0;
-    if (t->trialCaseLevel < 4) {
+    if (t->theaterPlay < 4) {
       add = 0x14;
       adj = -0xf;
-    } else if (t->trialCaseLevel < 7) {
+    } else if (t->theaterPlay < 7) {
       add = 0xa;
       adj = -5;
     }
@@ -792,7 +793,7 @@ void he_TrialPayment(AIJOB *e) {
 
     add = 0;
     adj = 0;
-    if (t->trialCaseLevel < 4) {
+    if (t->theaterPlay < 4) {
       add = 0xa;
       adj = -5;
     }
@@ -818,16 +819,16 @@ void he_TrialPayment(AIJOB *e) {
   he_Notice(per->netId, -1, text, 1, 0x5fa, 0);
   cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot, sum);
 }
-/* 0x5743c0, the run of the trial event 0xa0: it waits on the pending handle (cm_GetSlotState) and frees on the states
+/* 0x5743c0, the run of the theatre play 0xa0: it waits on the pending handle (cm_GetSlotState) and frees on the states
    -1 / -2; state 0 finds the building (gm_FindBuildingById, its from) and its group object (gm_Query, the prototype
    0x27f), puts the due clock 2 hours ahead (gm_AddTime), and with a group shows the text 0x4205 (txt_Format,
    he_MessageBoxQuickjump with the owner's character and the group's id), selects the group's scene
    (init_ObjectSceneUniverse, d3if_SelectScene), loads the theatre script (evt_Load) as the owner's own scene and runs it
-   with the trial's level, then restores the scene; it clears the due minute and goes to state 1; state 1 runs the trial
-   payment (he_TrialPayment) unless paused (opts 4) and schedules the next run with cm_SendExSetHE.
+   with the play, then restores the scene; it clears the due minute and goes to state 1; state 1 runs the takings
+   (he_TheaterTakings) unless paused (opts 4) and schedules the next run with cm_SendExSetHE.
    The port's: a shared kind, run in the events' region on every machine: its post in place, the owner's news a
    notice; the play's script is each machine's display */
-void he_RunTrialScene(AIJOB *e) {
+void he_RunTheaterPlay(AIJOB *e) {
   AIJOB *t = e;
   char text[0x400];
   AIBLD *bld;
@@ -857,7 +858,7 @@ void he_RunTrialScene(AIJOB *e) {
       if (o != 0) {
         o->group = grp->objId;
         o->ownScene = 1;
-        evt_RunScriptArgs(o, 1, t->trialCaseLevel);
+        evt_RunScriptArgs(o, 1, t->theaterPlay);
       }
       d3if_SelectScene(sc, 1);
     }
@@ -866,7 +867,7 @@ void he_RunTrialScene(AIJOB *e) {
     return;
   }
   if (e->stage == 1) {
-    he_TrialPayment(e);
+    he_TheaterTakings(e);
     cm_SendExSetHE(-1, e);
   }
 }
@@ -914,7 +915,7 @@ done: /* no contact object: -1 */
   m->circusObjs[1] = 0;
   m->circusObjs[0] = 0;
   m->circusIncome = 0;
-  m->circusRoom = 0xf0;
+  m->circusTimeLeft = 0xf0;
   m->circusStop = 0xf0;
   m->circusStart = 0;
   m->circusBld = -1;
@@ -1026,7 +1027,7 @@ void he_RunCircusShow(AIJOB *e) {
   }
   if (e->stage == 0) {
     place = -1;
-    if (m->circusRoom > 0) {
+    if (m->circusTimeLeft > 0) {
       bld = he_FindMeetingRoom(e);
       viaRoom = 1;
       m->circusStart++;
@@ -1078,7 +1079,7 @@ void he_RunCircusShow(AIJOB *e) {
         return;
       }
     }
-    if (m->circusRoom <= 0) {
+    if (m->circusTimeLeft <= 0) {
       for (i = 0; i < n; i++)
         sv_MoveToGroup(0, 0, pers[i]->id, 0);
       he_CircusShowPayout(e);
@@ -1102,7 +1103,7 @@ void he_RunCircusShow(AIJOB *e) {
     for (i = 0; i < n; i++)
       cm_SendChrStop(pers[i]->netId);
     he_CircusShowIncome(e, n);
-    m->circusRoom -= 0x78;
+    m->circusTimeLeft -= 0x78;
     e->end = ai_Time_rec;
     e->stage = 0;
   }

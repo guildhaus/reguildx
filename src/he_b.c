@@ -391,7 +391,7 @@ void he_AllocProduktion(AIJOB *ev) {
   v = (float)g[id].workTime;
   ev->end = ev->start;
   ev->workClock = ev->start;
-  p->productionAmount = v;
+  p->productionWorkLeft = v;
   p->productionAmount2 = v;
   gm_AddTime(&ev->end, 0, 0, 1);
   p->productionSlot = HE_PRODUCTION_NONE;
@@ -578,7 +578,7 @@ void he_RunProduktion(AIJOB *ev) {
              : 0.0f;
     if ((bld->marks & AIBLD_FL_UNKENDUNK) && ai_BuildingHasItem(bld, 0x178))
       f = f * 0.5;
-    if (p->productionCounter >= 60) {
+    if (p->productionMinutes >= 60) {
       n = 0;
       sum = 0;
       for (i = 0; i < 8; i++) {
@@ -610,11 +610,11 @@ void he_RunProduktion(AIJOB *ev) {
       }
       sv_CountGroupMembers(ev);
       p->productionRate = (gm_MeanLiking(bld->owner, 8, ev->ids) - 0.5) * 0.25;
-      p->productionCounter = 0;
+      p->productionMinutes = 0;
     }
     n = gm_WorkMinutesBetween(&ev->workClock, &ai_Time_rec, 0);
     if (n > 0)
-      p->productionCounter += n;
+      p->productionMinutes += n;
     f = ((bld->marks & AIBLD_FL_STAFF_BONUS ? f + 0.1f : f) + p->productionRate +
          (bld->treatment - 2) * 0.1) *
         p->productionStaff;
@@ -659,13 +659,13 @@ void he_RunProduktion(AIJOB *ev) {
       }
       while (gm_CompareTime(&ev->end, &ai_Time_rec) < 0) {
         g = (&ai_Goods[p->productionGood]);
-        p->productionAmount = p->productionAmount -
+        p->productionWorkLeft = p->productionWorkLeft -
                               gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
                                   (ev->rank1Count * 1.3f + ev->rank2Count) * f;
         units = 0;
-        while (p->productionAmount <= 0.0f) {
-          p->productionAmount = g->workTime + p->productionAmount;
-          p->productionAmount2 = p->productionAmount;
+        while (p->productionWorkLeft <= 0.0f) {
+          p->productionWorkLeft = g->workTime + p->productionWorkLeft;
+          p->productionAmount2 = p->productionWorkLeft;
           units++;
         }
         if (units != 0)
@@ -860,12 +860,12 @@ void he_RunNewDepositSearch(AIJOB *ev) {
       break;
     if (gm_CompareTime(&ev->end, &ai_Time_rec) >= 0)
       return;
-    gm_FindById(&bld, 0, 0, s->search9Bld);
+    gm_FindById(&bld, 0, 0, s->newDepositBld);
     if (bld == 0) {
       ev->stage = -1;
       return;
     }
-    gm_FindById(0, &src, 0, s->search9Source);
+    gm_FindById(0, &src, 0, s->newDepositSource);
     for (found = gm_Query(src->list, 1, 4, 0x17); found != 0;
          found = gm_QueryNext()) {
       if (found->count == 1)
@@ -893,7 +893,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
       g = (&ai_Goods[found->id]);
       amount = (util_Random(g->batch * 30) + g->batch * 30) *
                (ev->rank1Count + ev->rank2Count);
-      cm_SendExSellObject(s->search9Store, -1, found->id, amount, ai_TownSlot,
+      cm_SendExSellObject(s->newDepositStore, -1, found->id, amount, ai_TownSlot,
                           0);
       txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
                  found->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
@@ -978,7 +978,7 @@ void he_AllocTrade(AIJOB *ev) {
   msg.arg[0] = p->cart;
   msg.arg[1] = ev->from;
   msg.arg[2] = p->tradeBld;
-  msg.jobId = ev->id;
+  msg.postingEvent = ev->id;
   if (gm_FindObjectInst(p->cart) != 0) {
     if (ev->flags != 0)
       gm_AddTime(&ev->end, 1, 0x1e, 0);
@@ -1199,11 +1199,11 @@ void he_RunTrade(AIJOB *ev) {
   m.flags = 2;
   m.to = ai_Chars[ev->chr].netId;
   m.time = ai_Time_rec;
-  m.car = cart->objId;
-  m.n = bld->id;
-  m.ch = t->tradeBld;
-  m.jobId = ev->id;
-  if (m.n == m.ch) {
+  m.cart = cart->objId;
+  m.startBld = bld->id;
+  m.target = t->tradeBld;
+  m.postingEvent = ev->id;
+  if (m.startBld == m.target) {
     gm_AddTime(&ev->end, 0, 5, 0);
     return;
   }
@@ -1635,7 +1635,7 @@ void he_RunConstruction(AIJOB *e) {
   EVTSCRIPT *sc;
   AICHAR *ch;
   AIBLD *home;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   AIBTYPE *bt;
   int i, size, season, slot;
 

@@ -183,8 +183,8 @@ struct AIBLD;
 unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
                                   struct AIBLD *a5, unsigned a6, int a7,
                                   int a8); /* 0x507690 */
-struct AIFIN;
-struct AIFIN *gm_PlayerRecord(struct AICHAR *ch); /* 0x506430 */
+struct AIPLAYERREC;
+struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *ch); /* 0x506430 */
 unsigned gm_TakeOverCharacter(int a, int b);      /* 0x5064d0 */
 int gv_FindHeldEntry(void *a, struct AIBLD **o,
                      struct GVENTRY **e); /* 0x4f2540 */
@@ -1024,7 +1024,7 @@ int io_PrintText(intptr_t fmt, ...);           /* 0x515960 */
 int cm_MessageBox(
     intptr_t id,
     int flags); /* 0x4e5470, a message box for the text id with the flags (see cm.c) */
-int gm_StallGoodsList(struct AIOBJ *c, struct AIRECIPE *out); /* 0x50aa00 */
+int gm_CartGoodsList(struct AIOBJ *c, struct AIGOODSLIST *out); /* 0x50aa00 */
 extern int cm_FightSettled;                                   /* 0x6f0cf8 */
 extern int cm_FightLootValue;                                 /* 0x6f0cfc */
 extern struct D2WIN

@@ -1,7 +1,7 @@
 F:AISLOT.item
 F:AIENTRY.item
 F:GMSTOCK.item
-F:AIRECIPE.item[]
+F:AIGOODSLIST.item[]
 F:AIGOOD.in[]
 F:LCPRODSLOT.good
 F:G17SELLMSG.item

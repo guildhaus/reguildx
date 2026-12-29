@@ -222,8 +222,9 @@ void he_RunDueNow(AIJOB *ev);
    free slot) takes part in: the pair events 0x41, 0x6f and 0x45 (either partner; the other one is looked up with
    gm_FindChar first), the offer events 0x2c (as the suitor or a guest (who[0], who[2], who[5]) the offer's
    crimes are handed over first, cm_SendHandOverCrimes (who[0], who[1], the event's id, 0); as the partner who[1]
-   only ended), the events 0x47 (either partner), the trials 0x5e and the trial steps 0x5f (as the teacher). The port's:
-   every machine ends them, the offer's crimes handed back in place (gv_HandOverCrimes), as every machine runs this.
+   only ended), the events 0x47 (either partner), the apprenticeships 0x5e and the university courses 0x5f (as the
+   parent). The port's: every machine ends them, the offer's crimes handed back in place (gv_HandOverCrimes), as every
+   machine runs this.
    Any of the offer's six seats ends it with its crimes handed back: fixes the original's bug, which left the
    assessors' (who[3], who[4]) out, so that their trial read them through null pointers (he_person.c he_RunTrial),
    and kept the crimes held for the partner's ended one */
@@ -274,11 +275,11 @@ void he_EndPersonEvents(AICHAR *p) {
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_BERUFSAUSBILDUNG); e != 0; e = he_NextEvent()) {
-    if (e->trialTeacher == (int)c->netId)
+    if (e->apprenticeParent == (int)c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_UNI); e != 0; e = he_NextEvent()) {
-    if (e->trialStepTeacher == (int)c->netId)
+    if (e->universityParent == (int)c->netId)
       he_EndEventNow(e);
   }
 }
@@ -575,7 +576,7 @@ void he_AllocHire(AIJOB *ev) {
    waits for the spawn: none ("Einwohnerlimit erreicht!", the population limit) frees the event; else the worker
    (workerHired) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
    stage 3 an hour later. Stage 3 books one: the worker pays the job cost (cm_SendMoveGoodsUnchecked) to the
-   event's character, whose player record counts it (AIFIN.customerPaid), a player character (kind 6 / 7)
+   event's character, whose player record counts it (AIPLAYERREC.customerPaid), a player character (kind 6 / 7)
    gets the news 0x1bab (0x60c when the building's master is a character with AI_WORK_ORDER_ACTIVE, else 0x5f2); with
    hires left stage 1 again after 30 .. 39 minutes, else the event is freed */
 void he_RunHireWorker(AIJOB *e) {
@@ -583,7 +584,7 @@ void he_RunHireWorker(AIJOB *e) {
   AIBLD *b;
   AICHAR *p, *m, *owner;
   AIOBJ *o;
-  AIFIN *f;
+  AIPLAYERREC *f;
   int i, cost;
   char text[0x400];
 
@@ -810,7 +811,7 @@ int gm_LevelPayout(int v, int kind);
    from its load (fill * 0.01 * 0.5 + 0.9, -0.4 for the cart 0x136, +0.3 for 0x135) times the driver building's
    skill 0x11 (gm_BuildingSkill, * 0.01 + 1), kept as speed; the cart is marked 0x40 (sent with opts bit 1) and bound
    to the event, the event's AIJOB.from is the cart. An escorted cart gets the escort kind by its goods' value
-   (gm_StallGoodsList: value / 16000 + random 0 .. 1, at most 2), and the escort is paid (gm_LevelPayout, sent with
+   (gm_CartGoodsList: value / 16000 + random 0 .. 1, at most 2), and the escort is paid (gm_LevelPayout, sent with
    opts bit 1).
    The port's: a shared kind, its alloc in the events' region on every machine: its draw from the events' stream, the
    cart's mark and the escort's pay in place */
@@ -823,7 +824,7 @@ void he_AllocTransport(AIJOB *e) {
   int site1, site2, k, skill, pay;
   float mind, dist, dx, dy, dz;
   D3VECTOR4 p1, p2; /* d3_PointToWorld writes past the vector */
-  AIRECIPE goods;
+  AIGOODSLIST goods;
   char text[0x100];
 
   site1 = 0;
@@ -868,13 +869,13 @@ void he_AllocTransport(AIJOB *e) {
         r = he_FindEvent(1, 1, t->transportOrder);
         if (r != 0) {
           for (k = 0; k < 3; k++) {
-            if (r->orderStopsC4[k] == to->id)
-              r->orderStopsC4[k] = best->id;
-            if (r->orderStopsB8[k] == to->id)
-              r->orderStopsB8[k] = best->id;
+            if (r->orderBuyBld[k] == to->id)
+              r->orderBuyBld[k] = best->id;
+            if (r->orderSellBld[k] == to->id)
+              r->orderSellBld[k] = best->id;
           }
-          if (r->orderBld == to->id)
-            r->orderBld = best->id;
+          if (r->orderGoalBld == to->id)
+            r->orderGoalBld = best->id;
         }
       }
       t->transportGoal = best->id;
@@ -921,7 +922,7 @@ void he_AllocTransport(AIJOB *e) {
     o->cart.job24 = e;
     e->from = o->objId;
     if ((o->cart.flags20 & 1) != 0) {
-      gm_StallGoodsList(o, &goods);
+      gm_CartGoodsList(o, &goods);
       if (goods.value > 0) {
         t->transportEscorts = goods.value / 16000 + util_Random(2);
       } else
@@ -2575,7 +2576,7 @@ void he_RunSabotage(AIJOB *e) {
 
   switch (e->stage) {
   case 0: {
-    AIFIN *fin;
+    AIPLAYERREC *fin;
 
     c = gm_FindChar(x->sabotageSaboteur);
     if (c != 0) {
@@ -2807,7 +2808,7 @@ void he_RunSabotage(AIJOB *e) {
           msg.type = HE_EVT_BRAND;
           msg.fromId = -1;
           msg.flags = 2;
-          msg.extraFlag = 0;
+          msg.ownerNews = 0;
           bt = &ai_BTypesPtr[b->type];
           msg.to = ai_Chars[e->chr].netId;
           msg.time = ai_Time_rec;
@@ -2965,7 +2966,7 @@ void he_RunSpying(AIJOB *e) {
   AIJOB *s = e;
   AIBLD *bld = 0;
   AICHAR *c;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   unsigned lo, hi;
   int n, idx;
   AIBTYPE *bt;
@@ -3175,7 +3176,7 @@ void he_RunBrawl(AIJOB *e) {
     e->stage = -2;
   switch (e->stage) {
   case 0: {
-    AIFIN *fin;
+    AIPLAYERREC *fin;
 
     c = gm_FindChar(br->brawlThug);
     if (c != 0) {
@@ -6148,7 +6149,7 @@ static void he_RansomDemandWindow(AIJOB *ev) {
    found (he_RunRansomDemand) */
 static void he_PayRansom(AIJOB *ev, AICHAR *victim, AICHAR *master, AIBLD *b, int newsFrom) {
   AIJOB *x = ev;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   char text[0x200];
   int none = -1, bld, obj;
 
@@ -6314,7 +6315,7 @@ void he_RunBurglary(AIJOB *ev) {
   AICHAR *c, *owner, *master = 0, *guard;
   AIJOB *w;
   AIJOB *patrol;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   CRIME *cr;
   char text[0x200];
   char line[0x100];
@@ -6605,10 +6606,10 @@ void he_RunBurglary(AIJOB *ev) {
    actions done, then sets the spying time: the target's rank * 120 * 252 / the spies' mean skill 2 points (at least 1),
    by their number, at most 2880 minutes (no spy: freed). Stage 2 brings them back to their building and writes the
    report (message 0x5e, HESPYREPORT): a tenth of the owner's worth (at most 1.6 million), the price of the target's
-   stall goods, its skill 7 and the knowledge: n * the mean skill 2 points (at least 42) / 4 by the target's rank,
-   + a random -2 .. 1, within 2 .. 100; a player master (kind 6 / 7) without a character of the building with the
-   flag 1 (+0x1b4) gets the message box 0x19f8 ("_NACHRICHTEN_HS_78", a quick jump to the main object). The record is
-   freed. Stages -2 / -1 send the spies back and free it.
+   store goods, its skill 7 (its burglary protection) and the knowledge: n * the mean skill 2 points (at least 42) / 4
+   by the target's rank, + a random -2 .. 1, within 2 .. 100; a player master (kind 6 / 7) without a character of the
+   building with the flag 1 (+0x1b4) gets the message box 0x19f8 ("_NACHRICHTEN_HS_78", a quick jump to the main
+   object). The record is freed. Stages -2 / -1 send the spies back and free it.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draw from the events'
    stream, its sends (the report too) in place, its news a notice */
 void he_RunBuildingSpying(AIJOB *ev) {
@@ -6741,8 +6742,8 @@ void he_RunBuildingSpying(AIJOB *ev) {
         know = 2;
       rec.when = ai_Time_rec;
       rec.bld = b->id;
-      rec.goods = worth;
-      rec.skill = gm_BuildingSkill(b, 7, 1);
+      rec.goodsValue = worth;
+      rec.burglaryProtection = gm_BuildingSkill(b, 7, 1);
       rec.know = know;
       cm_SendSpyReport(g, &rec);
     }
@@ -6877,7 +6878,7 @@ void he_RunAmbush(AIJOB *ev) {
     busy = he_FindEvent(1, 0, HE_EVT_RAUBRITTER);
     t = he_FindEvent(1, 0, HE_TRANSPORT);
     for (; all != 0 && o != 0 && t != 0 && n < 3; t = he_NextEvent()) {
-      AIRECIPE goods;
+      AIGOODSLIST goods;
       CHARACTER *task;
 
       if (t->transportAmbushed != 0 || t->chr == ev->chr ||
@@ -6891,7 +6892,7 @@ void he_RunAmbush(AIJOB *ev) {
       task = cart->sceneObj;
       if (d3_VecEqual(&task->obj->pos, &pos.v, 1500.0f) != 0)
         nearby = 1;
-      gm_StallGoodsList(cart, &goods);
+      gm_CartGoodsList(cart, &goods);
       value = goods.value;
       if (value <= 0)
         continue;
@@ -7326,7 +7327,7 @@ void he_RunFire(AIJOB *ev) {
           m.flags = 2;
           m.arg[0] = c->id;
           m.arg[1] = 0x19;
-          m.extraFlag = 1;
+          m.ownerNews = 1;
           m.srcEvent = ev->id;
           cm_SendLongMessage(&m);
         }
@@ -8279,7 +8280,7 @@ void he_RunRobbery(AIJOB *ev) {
   int n = 0;
   AIJOB *w;
   AIJOB *patrol;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   CRIME *cr;
 
   char names[3][64] = {"gestik/mit_faust_droh", "gestikg/herranwinken",
@@ -8916,9 +8917,9 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     m.to = owner->netId;
     m.flags = 2;
     m.time = ai_Time_rec;
-    m.car = c->objId;
-    m.n = bld->id;
-    m.ch = at->id;
+    m.cart = c->objId;
+    m.startBld = bld->id;
+    m.target = at->id;
     m.flag9e = 1;
     cm_SendLongMessage(&m);
   }

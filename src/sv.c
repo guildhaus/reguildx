@@ -2831,7 +2831,7 @@ extern float sv_ZoomStartHeight, sv_ZoomStartAngle, sv_ZoomStartTurn,
    record. Returns the activity: sv_MouseCamActive - wheel down + wheel up + sv_ZoomTurnOn */
 int sv_MouseCamera(void) {
   D3OBJECT *cam;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   float z, f2, ang, lo, hi;
   double k;       /* the drag scale: the scroll speed option / 16.5 */
   D3VECTOR4 zpos; /* the camera position of the zoom and turn */
@@ -3120,7 +3120,7 @@ int sv_DrawLogCamera(char *out) {
 }
 
 int sv_UpdateCamera(void) {
-  AIFIN *rec;
+  AIPLAYERREC *rec;
 
   if (d3_pCamera != 0 && tb_Paused == 0) {
     if (sv_BandActive == 0 && ai_DragWindow == -1) {
@@ -3175,7 +3175,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
   float step, dx, dy, dz, len;
   D3OBJECT *obj;
   D3OBJECT *cam;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   const float *ax = (const float *)&d3_ZAxis;
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 
@@ -3252,7 +3252,7 @@ void sv_CameraToObject(AIBLD *b) {
   float h;      /* the pull-in factor */
   double t;     /* the mean terrain height there */
   D3OBJECT *obj;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   const float *ax = (const float *)&d3_ZAxis;
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 

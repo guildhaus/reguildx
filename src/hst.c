@@ -1019,7 +1019,7 @@ int ai_CommandSiegeStart(HSTLIST *row, int slot, char *fmt) {
   for (i = 0; i < 0x300; i++) {
     if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
       msg.to = ai_Chars[i].netId;
-      msg.car = ai_Chars[i].netId;
+      msg.arg[0] = ai_Chars[i].netId;
       cm_SendLongMessage(&msg);
     }
   }
@@ -1039,7 +1039,7 @@ int ai_CommandUprising(HSTLIST *row, int slot, char *fmt) {
   msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.flags = 1;
-  msg.car = 1;
+  msg.arg[0] = 1;
   msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
@@ -1537,11 +1537,11 @@ int ai_CommandFaithChange(HSTLIST *row, int slot, char *fmt) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_BEKEHRUNG;
   msg.to = ai_TownChar->netId;
-  msg.ch = rel;
+  msg.arg[2] = rel;
   msg.fromId = -1;
   msg.flags = 2;
-  msg.car = n;
-  msg.n = m;
+  msg.arg[0] = n;
+  msg.arg[1] = m;
   msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
@@ -1562,7 +1562,7 @@ int ai_CommandRiot(HSTLIST *row, int slot, char *fmt) {
   msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.flags = 1;
-  msg.car = 0;
+  msg.arg[0] = 0;
   msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
@@ -1594,7 +1594,7 @@ int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt) {
   msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.flags = 2;
-  msg.car = 4;
+  msg.arg[0] = 4;
   msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
@@ -1871,7 +1871,7 @@ int ai_CommandComments(HSTLIST *row, int slot, char *fmt) {
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_EVT_KOMMENTARE;
       msg.to = ai_TownChar->netId;
-      msg.car = pos - hst_KeyFirst;
+      msg.arg[0] = pos - hst_KeyFirst;
       msg.fromId = -1;
       msg.flags = 0x12;
       cm_SendLongMessage(&msg);
@@ -1901,7 +1901,7 @@ int ai_CommandPlague(HSTLIST *row, int slot, char *fmt) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_PEST;
   msg.to = ai_TownChar->netId;
-  msg.car = n;
+  msg.arg[0] = n;
   msg.fromId = -1;
   msg.flags = 2;
   msg.time = ai_Time_rec;

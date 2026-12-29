@@ -1921,7 +1921,7 @@ int gm_LevelPayout(int v, int kind);
    cart kinds as a radio group (the texts 0xd8, the frame 0x70b / 0x741) and the buy button 0xdb, captioned 0xda
    with the chosen kind's name (0xc10 + 2 * kind) and price (gm_ItemPrice of the item 0x134 + kind). Buying asks
    0xd9 (the price and the name in the order of the language), pays the price (cm_SendMoveGoodsUnchecked), counts
-   it in the player's record (AIFIN.cartSpent) and moves the item to the building (cm_SendExSellObject), then
+   it in the player's record (AIPLAYERREC.cartSpent) and moves the item to the building (cm_SendExSellObject), then
    closes; the frame pump is sv_RunFrame (this, 0x677c7) */
 
 int lc_CartPrice(int kind) { return (int)gm_ItemPrice(ob_KARREN + kind, 100); }
@@ -2057,7 +2057,7 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
                           AIBLD *to) {
   int fee = 0;
   AIMSG msg;
-  AIRECIPE goods;
+  AIGOODSLIST goods;
   AIJOB *ev;
 
   ev = he_FindEvent(2, 3, cart->objId, 0, HE_MESSAGEBOX);
@@ -2074,14 +2074,14 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
     msg.flags = 2;
     msg.time = ai_Time_rec;
     gm_AddTime(&msg.time, 0, 0, 1);
-    msg.car = cart->objId;
-    msg.n = from->id;
-    msg.ch = to->id;
+    msg.cart = cart->objId;
+    msg.startBld = from->id;
+    msg.target = to->id;
     msg.dst[5] = cart->cart.escort;
     lc_Settings.escort = (char)msg.dst[5];
     cm_SendLongMessage(&msg);
     if (cart->cart.escort != 0) {
-      gm_StallGoodsList(cart, &goods);
+      gm_CartGoodsList(cart, &goods);
       fee = gm_LevelPayout(goods.value, cart->cart.escort);
       cm_SendMoveGoodsUnchecked(-1, ai_Chars[who].netId, ai_TownSlot, fee);
     }
@@ -2389,7 +2389,7 @@ typedef struct
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
   int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
-  AIRECIPE goods; /* 0x20, not read by the window */
+  AIGOODSLIST goods; /* 0x20, not read by the window */
   int goodsCtl
       [3]; /* 0xd8, per goods slot its input icon (the goods' icon + 0xdf), -1: none */
   int goodsPic[3]; /* 0xe4, per goods slot its stock slider, -1: none */
@@ -2406,7 +2406,7 @@ typedef struct
    escort picture whose click cycles AIOBJ.cart.escort 0 .. AI_CART_ESCORTS - 1, not for a cart a master uses
    (flags20 bit 0; the port's: the player command pcmd_SetCartEscort, refused unless the issuer owns the cart; the
    original: the field value 0x28), and the route label that opens rt_EditCartRoute), a row per cart with its
-   goods (gm_StallGoodsList) as input icons and sliders; the running transport events 0xf mark their carts. A
+   goods (gm_CartGoodsList) as input icons and sliders; the running transport events 0xf mark their carts. A
    click on a cart picture selects it (or, with the goods list shown, moves the picked goods into it,
    ai_TransportFromLager); dropping goods on the window or the inventory child window moves them
    between the cart, the store and the player's inventory (cm_SendExSellObject, the price at the market class
@@ -2425,7 +2425,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIBLD *src = bld;
   AIOBJ *picked = 0;
   int slotX[3][3] = {{0x51, 0, 0}, {0x30, 0x71, 0}, {0x11, 0x52, 0x93}};
-  AIRECIPE goods = {0};
+  AIGOODSLIST goods = {0};
   int listShown = 0;
   int market = 0;
   int priced = 0;
@@ -2773,8 +2773,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       c = rows[i].cart;
       if (c == 0)
         continue;
-      gm_StallGoodsList(c, &goods);
-      for (j = 0; j < goods.n; j++) {
+      gm_CartGoodsList(c, &goods);
+      for (j = 0; j < goods.capacity; j++) {
         if (rows[i].goodsCtl[j] != -1) {
           if (listShown)
             d2_Objs_ptr[rows[i].goodsCtl[j]].clickDisabled = 1;
@@ -2826,9 +2826,9 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         d2_Objs_ptr[rows[i].pic].highlighted = 1;
       else
         d2_Objs_ptr[rows[i].pic].highlighted = 0;
-      gm_StallGoodsList(c, &goods);
+      gm_CartGoodsList(c, &goods);
       d2_SetForm(win, 2);
-      for (j = 0; j < goods.n; j++) {
+      for (j = 0; j < goods.capacity; j++) {
         match = -1;
         for (k = 0; k < goods.count; k++) {
           if (rows[i].goodsCtl[j] != -1 && goods.item[k] != 0 &&
@@ -2848,14 +2848,14 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       for (k = 0; k < goods.count; k++) {
         if (goods.item[k] == 0)
           continue;
-        for (j = 0; j < goods.n; j++) {
+        for (j = 0; j < goods.capacity; j++) {
           if (rows[i].goodsCtl[j] != -1 &&
               d2_Objs_ptr[rows[i].goodsCtl[j]].pic == goods.item[k] + 0xdf) {
             ctl = rows[i].goodsCtl[j];
             v = d2_GetObjValue(ctl);
             if (v > 0)
               changed = 1;
-            max = goods.max[k];
+            max = goods.limit[k];
             d2_SetObjValue(ctl, 0, goods.amount[k], v);
             n = goods.amount[k];
             d2_SetObjValue(rows[i].goodsPic[j], 0, max, n - v);
@@ -2869,11 +2869,11 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             break;
           }
         }
-        if (j < goods.n)
+        if (j < goods.capacity)
           continue;
-        for (j = 0; j < goods.n; j++) {
+        for (j = 0; j < goods.capacity; j++) {
           if (rows[i].goodsCtl[j] == -1) {
-            stock = gm_ListStock(goods.stall, goods.item[k]);
+            stock = gm_ListStock(goods.store, goods.item[k]);
             x = slotX[rows[i].cart->id - 0x134][j] - d2_WinsTbl[d2_LastWindow].x +
                 d2_Objs_ptr[rows[i].pic].x;
             y = (d2_Pics[0x5e2].h + 0x16) * i + 0x1e;
@@ -3740,10 +3740,10 @@ static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *
   msg.to = ai_Chars[bld->owner].netId;
   msg.fromId = bld->id;
   msg.flags = 1;
-  msg.n = n;
-  msg.ch = second;
+  msg.arg[1] = n;
+  msg.arg[2] = second;
   msg.time = ai_Time_rec;
-  msg.car = store->objId;
+  msg.arg[0] = store->objId;
   cm_SendLongMessage(&msg);
   return CM_SLOT_DONE;
 }
@@ -4573,7 +4573,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n);
    character ch): the text 0x174d (ch, the player's currency) with a money slider (up to 0.078 % of the two
    characters' worth together, ai_AmountLimit against the player's goods value, in the player's currency) and the
    give button, the text 0x174e with the cancel button, the row of the player's talent 2. Give, when the player
-   has the amount: it goes on the player's record (AIFIN.spyPaid) and to ch (cm_SendMoveGoods), the relation of ch
+   has the amount: it goes on the player's record (AIPLAYERREC.spyPaid) and to ch (cm_SendMoveGoods), the relation of ch
    to the player rises by amount * (6 with the flag 0x800 of the player's flags1cc, else 4) * 500 / the two worths
    (cm_SendRelations, the slot waited for), a player character ch (kind 6 / 7) gets the news 0x1751, and the
    bribe is a crime (gv_Accuse law 0x10). Returns 1 once the bribe was given, else 0.

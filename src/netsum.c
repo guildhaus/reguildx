@@ -485,8 +485,8 @@ static void ns_OfficeRow(NSROW *r, const AMTREC *o) {
   ns_Int(r, "challenger", o->challenger);
 }
 
-static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
-  ns_Uint(r, "w00", p->w00);
+static void ns_PlayerRow(NSROW *r, const AIPLAYERREC *p) {
+  ns_Uint(r, "familyId", p->familyId);
   ns_Str(r, "family", p->family, sizeof(p->family));
   ns_Int(r, "taught", p->taught);
   ns_Int(r, "saved68", p->saved68);

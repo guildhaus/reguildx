@@ -184,7 +184,7 @@ typedef struct
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
   int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
-  AIRECIPE goods; /* 0x20, not read by the window */
+  AIGOODSLIST goods; /* 0x20, not read by the window */
   int goodsCtl
       [3]; /* 0xd8, per goods slot its input icon (the goods' icon + 0xdf), -1: none */
   int goodsPic[3]; /* 0xe4, per goods slot its stock slider, -1: none */
@@ -825,7 +825,7 @@ int ai_UseGoodHalveWorkerValue(AICHAR *ch, G8USE *use) {
 done:
   return ret;
 }
-/* 0x5d08c0, raises a skill of the character ch by a trial step (he.c's trial event calls it for both of its
+/* 0x5d08c0, raises a skill of the character ch by a trial step (the university event 0x5f calls it for both of its
    skills): skill 0 .. 4 (>= 5 -> 0); a skill value n of 252 or more -> 0. With x = (252 - n) / 252 and
    y = 0.6x + 0.2 the amount is (1 - y + util_RandomF() * y) * 42x + 1, cut so that n + amount stays at 252; a
    nonzero amount goes out with cm_SendAddSkill (the netId, the skill, the amount). Returns 1. */

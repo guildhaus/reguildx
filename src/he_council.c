@@ -221,8 +221,8 @@ void he_AllocPlunder(struct AIJOB *ev);           /* 0x5706e0 */
 void he_RunPlunder(struct AIJOB *ev);             /* 0x5707a0 */
 void he_AllocPlunderOfferLease(struct AIJOB *ev); /* 0x572860 */
 void he_RunPlunderOffer(struct AIJOB *ev);        /* 0x570cc0 */
-void he_AllocDeathDue(struct AIJOB *ev);          /* 0x571990 */
-void he_RunDeathDue(struct AIJOB *ev);            /* 0x5719e0 */
+void he_AllocPactDue(struct AIJOB *ev);          /* 0x571990 */
+void he_RunPactDue(struct AIJOB *ev);            /* 0x5719e0 */
 void he_AllocGraveTraining(struct AIJOB *ev);     /* 0x571ac0 */
 void he_RunGraveTraining(struct AIJOB *ev);       /* 0x571c30 */
 void he_AllocMeeting(struct AIJOB *ev);           /* 0x571f60 */
@@ -267,8 +267,8 @@ void he_AllocMasterWork(AIJOB *e);
 void he_RunMasterWork(AIJOB *e);
 void he_AllocGraveCare(AIJOB *e);
 void he_RunGraveCare(AIJOB *e);
-void he_AllocDeathDue(AIJOB *e);
-void he_RunDeathDue(AIJOB *e);
+void he_AllocPactDue(AIJOB *e);
+void he_RunPactDue(AIJOB *e);
 void he_AllocGraveTraining(AIJOB *e);
 void he_RunGraveTraining(AIJOB *e);
 void he_AllocMeeting(AIJOB *e);

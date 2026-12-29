@@ -150,7 +150,7 @@ pub const shared_kinds = [_]u8{
     0x37, // HE_FEST, a home's feast (he_person.c he_RunFeast)
     0x38, // HE_GELAGE, a kontor's carousal (he_c.c he_RunCarousal)
     0x2c, // HE_PROZESS, a trial (he_person.c he_RunTrial)
-    0xa0, // HE_PROZESS_SZENE, the circus tent's play (he_gypsy.c he_RunTrialScene)
+    0xa0, // HE_THEATERSTUECK, the circus tent's play (he_gypsy.c he_RunTheaterPlay)
     0x2a, // HE_STAMMTISCH, an inn's regulars' table (he_person.c he_RunStammtisch)
     // the trainings, a graveyard's or gypsy camp's errands and a computer's master exam (he_errand.h)
     0x16, // HE_SPIELER_TRAINIEREN, a crime master's training (he_c.c he_RunStudy)
@@ -180,7 +180,7 @@ pub const shared_kinds = [_]u8{
     0x94, // HE_FRIEDHOF_DIEBSTAHL, a graveyard worker's theft (he_grave.c he_RunGraveyardTheft)
     0x90, // HE_TREFFEN, a meeting, the fog (he_grave.c he_RunMeeting)
     0x91, // HE_TREFFEN_SZENE, the meeting's fog script (he_grave.c he_RunMeetingScene)
-    0x8e, // HE_PAKT_FRIST, the seance's pact due (he_grave.c he_RunDeathDue)
+    0x8e, // HE_PAKT_FRIST, the seance's pact due (he_grave.c he_RunPactDue)
     0x8b, // HE_PAKT_ANGEBOT, the plunder's offer, a question (he_grave.c he_RunPlunderOffer)
     0x92, // HE_GRABPACHT, the grave lease offer, a question (he_grave.c he_RunGraveLease)
     // the transports, the construction, the research and a building's sale, room upgrade and demolition

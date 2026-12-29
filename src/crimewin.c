@@ -494,7 +494,7 @@ void ai_SpyReportsWindow(AIBLD *bld) {
                 io_PrintText(TXT_MN_DIEBESGILDE_INFORMATIONEN_MENUE,
                              target->type + 0x427, target->owner, target,
                              &o->report.when, values[0], values[1],
-                             o->report.know, o->report.skill));
+                             o->report.know, o->report.burglaryProtection));
             rows[nRows] = row;
             d2_Objs_ptr[row].user = target;
             if (radio == -1) {

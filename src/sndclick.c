@@ -136,12 +136,12 @@ void snd_PlayFavourComment(void) {
 }
 /* 0x4c2f30, plays the greeting of the character a's building: the player's favour for the building's owner
    (gm_Liking / 33) picks "_SCHLECHTE_GUNST" (0), "_MITTLERE_GUNST" (1) or "_GUTE_GUNST" (2 and up); with the
-   building's goods list empty (AIRECIPE.count 0) the variation is 3, else the random r. a is the character's
+   building's goods list empty (AIGOODSLIST.count 0) the variation is 3, else the random r. a is the character's
    scene record (CHARACTER). */
 
 void ai_FavourComment(CHARACTER *a) {
   int x;
-  AIRECIPE out;
+  AIGOODSLIST out;
   unsigned int r;
   AICHAR *c;
   AIBLD *g;

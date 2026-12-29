@@ -454,7 +454,7 @@ pub const Crest = enum(u3) {
     }
 };
 
-/// A title number (AICHAR.jobId, AIBTYPE.jobs, AIFIN.jobByGroup), whose group gm_TitleGroup gives.
+/// A title number (AICHAR.jobId, AIBTYPE.jobs, AIPLAYERREC.jobByGroup), whose group gm_TitleGroup gives.
 pub const Title = enum(u8) {
     /// no job
     none = 0,
@@ -1323,10 +1323,10 @@ fn isAnonymous(field: []const u8) bool {
     return std.mem.startsWith(u8, field, "unnamed_");
 }
 
-/// A player's record of the round's figures (AIFIN), which every machine clears at the day end (main.c
+/// A player's record of the round's figures (AIPLAYERREC), which every machine clears at the day end (main.c
 /// main_CloseRoundFigures).
 pub const RoundFigures = struct {
-    raw: *c.AIFIN,
+    raw: *c.AIPLAYERREC,
 
     pub fn spent(r: RoundFigures, kind: Spending) i32 {
         return r.line(kind).*;
@@ -1612,7 +1612,7 @@ pub const World = struct {
     building_types: []const c.AIBTYPE = &.{},
     objects: []c.AIOBJ = &.{},
     object_types: []const c.AIGOOD = &.{},
-    player_records: []c.AIFIN = &.{},
+    player_records: []c.AIPLAYERREC = &.{},
     title_groups: []const u8 = &.{},
     building_jobs: []const u8 = &.{},
     /// the object prototype the money is counted in; 0: none
@@ -2270,7 +2270,7 @@ pub const World = struct {
         return .{ .raw = w.playerRecord(p) orelse return null };
     }
 
-    fn playerRecord(w: World, p: Player) ?*c.AIFIN {
+    fn playerRecord(w: World, p: Player) ?*c.AIPLAYERREC {
         // as f3gmt.c gm_PlayerRecord
         const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
         if (!kind.isPlayerCharacter() or p.raw.w050 & c.AI_PLAYER_RECORD == 0) return null;
@@ -2308,7 +2308,7 @@ pub const TestWorld = struct {
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
     objects: [8]c.AIOBJ = @splat(.{}),
     object_types: [object_types]c.AIGOOD = @splat(.{}),
-    player_records: [c.AI_PLAYER_RECORDS]c.AIFIN = @splat(.{}),
+    player_records: [c.AI_PLAYER_RECORDS]c.AIPLAYERREC = @splat(.{}),
     title_groups: [c.GM_TITLES]u8 = @splat(0),
     building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
     next_object_id: c_int = first_object_id,
@@ -2841,9 +2841,9 @@ test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN }, .{ "AIJOB", c.AIJOB },
-        .{ "AITIME", c.AITIME },   .{ "AMTREC", c.AMTREC },
-    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIJOB", c.AIJOB }, .{ "AITIME", c.AITIME },
+        .{ "AMTREC", c.AMTREC },
+    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT }, .{ "AIPLAYERREC", c.AIPLAYERREC } };
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);

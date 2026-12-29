@@ -1167,7 +1167,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 
 int ai_ExecuteRepairBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
 
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_GEB_RENOVIEREN;
@@ -4881,7 +4881,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG s2 = {0};
   int cnt[17];
   int own[17];
-  AIFIN *q;
+  AIPLAYERREC *q;
   AIJOB *j;
   AIBTYPE *bt;
   int money, k, n, r, c, x, y;
@@ -5767,7 +5767,7 @@ int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
 
 int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AICHAR *c, *best;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   unsigned char k;
   int m, price, q, n; /* m: the relatives' index, then the random title group */
 
@@ -5929,11 +5929,11 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.flags = 0x12;
   m.type = HE_UNI;
   m.to = c->netId;
-  m.study.ch = p->netId;
+  m.study.parent = p->netId;
   m.study.subject = (unsigned char)s2->ref;
   m.fromId = -1;
   m.study.level = (unsigned char)s2->arg2;
-  m.study.child = s1->arg2;
+  m.study.price = s1->arg2;
   cm_SendLongMessage(&m);
   cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STUDY_OFFERED, 0);
   return 0x3b;

@@ -157,7 +157,7 @@ typedef struct
       buildingCount; /* 0x14, 0x4f8ae0 adds 1.0 per building object of the cell */
 } AIGRID;
 
-extern AIFIN gm_PlayerRecsArr
+extern AIPLAYERREC gm_PlayerRecsArr
     [AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records (gm_PlayerRecord finds a character's) */
 /* the port's: the original's switches of gm_TitleGroup and gm_BuildingJob as tables (gm_jobs.c, the game's and the
    server's), which the sim reads as well (src/zig/sim/world.zig) */
@@ -359,7 +359,7 @@ int gm_BuildingClass(
 struct AIBLD *gm_FindBuildingById(int id);           /* 0x502020 */
 struct AICHAR *gm_FindChar(int id);                  /* 0x505df0 */
 int gm_CharLevel(unsigned short id, int again);      /* 0x505e60, f3gm.c */
-struct AIFIN *gm_PlayerRecord(struct AICHAR *ch);    /* 0x506430 */
+struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *ch);    /* 0x506430 */
 float gm_ItemPrice(int item, unsigned char n);       /* 0x5087f0 */
 float gm_GoodsPrice(unsigned id, unsigned char p);   /* 0x5089c0, a price */
 int gm_EquipmentValue(struct AIBLD *b, int condition);   /* 0x509b10 */

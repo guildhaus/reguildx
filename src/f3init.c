@@ -32,7 +32,7 @@ extern AISTORE gm_Offers_xx7[]; /* 0x7e4b20 */
 
 #include "amt_types.h" /* AMTREC, AMTKIND: the office and office kind records (amt_GetOffice / amt_GetKind) */
 
-/* the player record view (ai.h's AIFIN, 0xac bytes, gm_PlayerRecsArr): the camera fields this unit reads */
+/* the player record view (ai.h's AIPLAYERREC, 0xac bytes, gm_PlayerRecsArr): the camera fields this unit reads */
 
 /* stdlib min / max (the body ai.h defines; f3init does not include ai.h yet) */
 #ifndef min
@@ -4234,7 +4234,7 @@ void init_LeaveTownScene(void *bld) {
    sky (sv_UpdateSkyPhase) and the prerender (the map only when no scene switch evicted the textures) */
 
 void init_AfterTownLoad(void) {
-  AIFIN *cam;
+  AIPLAYERREC *cam;
   AICHAR *c;
   D3EVENT *events;
   int phase;

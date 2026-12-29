@@ -3031,7 +3031,7 @@ void main_RundenBeginn(void) {
   char b1[0x100], b2[0x100], b3[0x100], b0[0x100];
   char hdr[0x100] = "";
   AICHAR *ch;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   AIBLD *r;
   char *e;
   int i, k, m, t;
@@ -3236,7 +3236,7 @@ static void main_DayTurn(void) {
 }
 
 /* the port's: this machine's player's round figures, taken at the day end for its round report */
-static AIFIN main_ReportFigures;
+static AIPLAYERREC main_ReportFigures;
 
 /* the port's (docs/simulation.md, the round's figures): the original's round report (0x539870) rolled its own player's
    round figures into missionMoney and cleared them, on that machine alone, while the masters, the round's
@@ -3247,7 +3247,7 @@ static AIFIN main_ReportFigures;
    are left as they were */
 void main_CloseRoundFigures(void) {
   unsigned int done = 0;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   int slot, i;
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
@@ -3309,7 +3309,7 @@ void main_EndRound(void) {
   short rid;
   AITIME clk, wx;
   D2FADE *fade;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   AIBLD *b = 0;
   AIOBJ *obj;
   CHARACTER *fig;
@@ -3602,10 +3602,10 @@ void main_EndRound(void) {
 }
 /* 0x539870, the end of the round report of the player: the bookkeeping page (BLACK fade, the scroll form
    sv_CreateScrollForm, the loop 0x5309a0 until a click or Enter): the character's wage and goods bought, the
-   round record's (AIFIN, gm_PlayerRecord) costs and incomes (texts 0x2005 .. 0x204e), the balance of every
+   round record's (AIPLAYERREC, gm_PlayerRecord) costs and incomes (texts 0x2005 .. 0x204e), the balance of every
    building the player owns or masters (gm_BuildingBalance), the interest of the loans its banks gave and of its
    own loans (the loan events, interest * 0.01 * amount, truncated per step), the office wages and the other
-   incomes (GMINCOME); then the round parts are rolled into AIFIN.missionMoney and cleared (the port's: at the
+   incomes (GMINCOME); then the round parts are rolled into AIPLAYERREC.missionMoney and cleared (the port's: at the
    day end, main_CloseRoundFigures). When the balance goes
    negative (gm_IsBankrupt) a bankruptcy scene party (kind 9) runs */
 
@@ -3618,7 +3618,7 @@ void main_RoundReport(void) {
   AIJOB *loans[9];
   ORDWAGES wages;
   D2FADE *fade;
-  AIFIN *fin, *fig;
+  AIPLAYERREC *fin, *fig;
   AIBLD *b;
   AIJOB *o;
   int iv, cash, v, t, win, nrow, i, j, k;

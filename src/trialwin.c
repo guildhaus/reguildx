@@ -185,7 +185,7 @@ typedef struct
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
   int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
-  AIRECIPE goods; /* 0x20, not read by the window */
+  AIGOODSLIST goods; /* 0x20, not read by the window */
   int goodsCtl
       [3]; /* 0xd8, per goods slot its input icon (the goods' icon + 0xdf), -1: none */
   int goodsPic[3]; /* 0xe4, per goods slot its stock slider, -1: none */
@@ -1139,10 +1139,10 @@ int ai_UniversityWindow(AICHAR *parent, AICHAR *child) {
             msg.type = HE_UNI;
             msg.to = child->netId;
             msg.fromId = -1;
-            msg.study.ch = ai_Chars[ai_PlayerId].netId;
+            msg.study.parent = ai_Chars[ai_PlayerId].netId;
             msg.study.subject = offers[i].subject;
             msg.study.level = offers[i].level;
-            msg.study.child = offers[i].price;
+            msg.study.price = offers[i].price;
             cm_SendLongMessage(&msg);
             cm_SendSetField(child->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STUDY_OFFERED, 0);
             ret = 1;

@@ -165,7 +165,7 @@ int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     msg.fromId = s2->ref;
     msg.flags = 1;
     msg.time = ai_Time_rec;
-    msg.car = s2->ref;
+    msg.arg[0] = s2->ref;
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
@@ -405,21 +405,21 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.flags = 2;
-  msg.ch = c->netId;
-  msg.dst[0] = -1;
-  msg.n = msg.fromId;
-  msg.dst[1] = 4;
-  msg.dst[2] = 0;
+  msg.arg[2] = c->netId;
+  msg.arg[3] = -1;
+  msg.arg[1] = msg.fromId;
+  msg.arg[4] = 4;
+  msg.arg[5] = 0;
   if (c->bld2)
-    msg.car = c->bld2->id;
+    msg.arg[0] = c->bld2->id;
   else if (c->bld)
-    msg.car = c->bld->id;
+    msg.arg[0] = c->bld->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
     m.s.hi = 0;
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
-    msg.car = v;
+    msg.arg[0] = v;
   }
   cm_SendLongMessage(&msg);
   return 1;
@@ -447,21 +447,21 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.flags = 2;
-  msg.ch = c->netId;
-  msg.n = s1->ref2;
-  msg.dst[0] = -1;
-  msg.dst[1] = 1;
-  msg.dst[2] = s2->arg2;
+  msg.arg[2] = c->netId;
+  msg.arg[1] = s1->ref2;
+  msg.arg[3] = -1;
+  msg.arg[4] = 1;
+  msg.arg[5] = s2->arg2;
   if (c->bld2)
-    msg.car = c->bld2->id;
+    msg.arg[0] = c->bld2->id;
   else if (c->bld)
-    msg.car = c->bld->id;
+    msg.arg[0] = c->bld->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
     m.s.hi = 0;
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
-    msg.car = v;
+    msg.arg[0] = v;
   }
   cm_SendLongMessage(&msg);
   return 1;
@@ -490,21 +490,21 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.flags = 2;
-  msg.ch = c->netId;
-  msg.n = s1->ref2;
-  msg.dst[0] = -1;
-  msg.dst[1] = 2;
-  msg.dst[2] = s2->arg2;
+  msg.arg[2] = c->netId;
+  msg.arg[1] = s1->ref2;
+  msg.arg[3] = -1;
+  msg.arg[4] = 2;
+  msg.arg[5] = s2->arg2;
   if (c->bld2)
-    msg.car = c->bld2->id;
+    msg.arg[0] = c->bld2->id;
   else if (c->bld)
-    msg.car = c->bld->id;
+    msg.arg[0] = c->bld->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
     m.s.hi = 0;
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
-    msg.car = v;
+    msg.arg[0] = v;
   }
   cm_SendLongMessage(&msg);
   return 1;
@@ -526,18 +526,18 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.to = p->netId;
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
-  msg.dst[2] = s2->arg2;
+  msg.arg[5] = s2->arg2;
   msg.type = HE_GEHEIMRAUM;
   msg.flags = 2;
-  msg.ch = -1;
-  msg.dst[0] = -1;
-  msg.dst[1] = 3;
+  msg.arg[2] = -1;
+  msg.arg[3] = -1;
+  msg.arg[4] = 3;
   v = -1;
-  msg.n = msg.fromId;
+  msg.arg[1] = msg.fromId;
   m.s.lo = 0x7b4c4a0;
   m.s.hi = 0;
   ai_PickActionBuilding(p, 0, m.q, 0, 100.0f, &v);
-  msg.car = v;
+  msg.arg[0] = v;
   cm_SendLongMessage(&msg);
   return 1;
 }

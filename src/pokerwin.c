@@ -215,7 +215,7 @@ int ai_PokerGame(void) {
   char text[0x100];
   int lastPhase;
   unsigned short mask;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   int worth, form;
   char *s, c;
   int d;

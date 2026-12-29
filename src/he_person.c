@@ -2769,7 +2769,8 @@ void he_RunTownFestival(AIJOB *ev) {
 #define HE_DONATION_NO_RELATION (-6)
 /* the investment offer's time to answer (the original's due clock, its start + 3 hours) */
 #define HE_INVESTMENT_ASK_HOURS 3
-/* the investment's return 0x56 message's AIMSG.fee.what: the runs it waits before it pays (AIJOB.paymentWait) */
+/* the investment's return 0x56 message's AIMSG.investment.wait: the runs it waits before it pays
+   (AIJOB.investmentWait) */
 #define HE_INVESTMENT_RETURN_WAIT 4
 
 /* the window of the donation 0x54 (he.h HEWINDOW): the news 0x10b1 with the character and the fee */
@@ -2827,7 +2828,7 @@ static void he_InvestmentOfferWindow(AIJOB *e) {
     return;
   d2_SetForm(e->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_H2_BETEILIGUNG, e->chr, e->examPayFee);
+  io_PrintText(TXT_H2_BETEILIGUNG, e->chr, e->investmentFee);
 }
 /* 0x548790, a Ghidra miss: the run handler of the investment offer event 0x55 (the BETEILIGUNG text command, hst.c
    ai_CommandParticipation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
@@ -2850,18 +2851,18 @@ void he_RunInvestmentOffer(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    e->examPayFee = (int)(gm_GetWorth(e->chr) * HE_INVESTMENT_SHARE);
+    e->investmentFee = (int)(gm_GetWorth(e->chr) * HE_INVESTMENT_SHARE);
     he_AskQuestion(e, HE_INVESTMENT_ASK_HOURS);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoodsUnchecked(ai_TownChar->netId, c->netId, ai_TownSlot, e->examPayFee);
+    cm_SendMoveGoodsUnchecked(ai_TownChar->netId, c->netId, ai_TownSlot, e->investmentFee);
     memset(&m, 0, sizeof(m));
     m.type = HE_EVT_BETEILIGUNG;
     m.fromId = -1;
     m.to = c->netId;
     m.flags = 0x11;
-    m.fee.what = HE_INVESTMENT_RETURN_WAIT;
-    m.fee.amount = e->examPayFee;
+    m.investment.wait = HE_INVESTMENT_RETURN_WAIT;
+    m.investment.amount = e->investmentFee;
     cm_SendLongMessage(&m);
     break;
   }
@@ -2892,21 +2893,21 @@ void he_RunInvestmentReturn(AIJOB *e) {
   }
   if (e->stage != 0)
     return;
-  if (p->paymentWait > 0) {
-    p->paymentWait--;
+  if (p->investmentWait > 0) {
+    p->investmentWait--;
     return;
   }
   r = util_Random(0x100);
   if (r < ai_Chars[e->chr].skills[0] * 0.5 + 64.0) {
-    txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->paymentAmount * 2);
+    txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->investmentStake * 2);
     he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_TownSlot,
-                     p->paymentAmount * 2);
+                     p->investmentStake * 2);
   } else {
-    txt_Format(text, TXT_H2_BETEILIGUNG + 2, (int)(p->paymentAmount * 0.5f));
+    txt_Format(text, TXT_H2_BETEILIGUNG + 2, (int)(p->investmentStake * 0.5f));
     he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_TownSlot,
-                     (int)(p->paymentAmount * 0.5f));
+                     (int)(p->investmentStake * 0.5f));
   }
   he_FreeEvent(e);
 }
@@ -3077,8 +3078,8 @@ void he_RunFinePayment(AIJOB *e) {
         return;
       cm_SendMoveGoods(-1, ai_Chars[e->chr].netId, ai_TownSlot,
                        e->punishAmount);
-      e->punishDays = e->punishDays - 1;
-      if (e->punishDays != 0) {
+      e->punishPaymentsLeft = e->punishPaymentsLeft - 1;
+      if (e->punishPaymentsLeft != 0) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0x18, 0, 0);
         return;
@@ -3101,8 +3102,8 @@ void he_RunPilloryPunishment(AIJOB *e) {
       if (st != 0)
         return;
       he_AddApEvent(e->chr, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishAmount, 0);
-      e->punishDays = e->punishDays - 1;
-      if (e->punishDays != 0) {
+      e->punishPaymentsLeft = e->punishPaymentsLeft - 1;
+      if (e->punishPaymentsLeft != 0) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0x18, 0, 0);
         return;
@@ -3118,7 +3119,7 @@ void he_AllocOffspring(AIJOB *e) {
   AIJOB *s = e;
 
   e->stage = 0;
-  s->offspringChance = 0;
+  s->offspringProgress = 0;
 }
 /* 0x549120, a Ghidra miss (disassembled): the run handler of the offspring event 0x5d: frees it when the character or
    its partner (relatives[0]) is dead or at stage -2. Stage 0 counts the living children (relatives[3..7]); with all
@@ -3143,7 +3144,7 @@ void he_RunOffspring(AIJOB *e) {
   }
   if (e->stage != 0) {
     if (e->stage == 1) {
-      if (s->offspringChance >= 3.0) {
+      if (s->offspringProgress >= 3.0) {
         if (c->kind == AICHAR_PLAYER) {
           G28REC party;
 
@@ -3159,7 +3160,7 @@ void he_RunOffspring(AIJOB *e) {
           gm_AddTime(&party.time, 0, 0x1e, 0);
           cm_SendNewParty(&party);
         }
-        s->offspringChance = 0;
+        s->offspringProgress = 0;
         if (c->bld2 != 0)
           home = c->bld2->id;
         if (c->sex == 0)
@@ -3169,7 +3170,7 @@ void he_RunOffspring(AIJOB *e) {
         e->stage = 0;
         e->end.year += util_Random(8) + 1;
       } else {
-        s->offspringChance += 1.0;
+        s->offspringProgress += 1.0;
         e->end.year++;
       }
     }
@@ -3185,22 +3186,23 @@ void he_RunOffspring(AIJOB *e) {
     }
     f = (5.0f - n) * 0.2f;
     f = f * f;
-    odds = f * s->offspringChance;
+    odds = f * s->offspringProgress;
     if (util_RandomF() + (1.0f - f) < odds) {
       e->stage = 1;
       e->end.year++;
-      s->offspringChance = 0;
+      s->offspringProgress = 0;
     } else
-      s->offspringChance += f * 0.1;
+      s->offspringProgress += f * 0.1;
   }
 }
-/* 0x5493a0, the alloc handler of the trial event (type 0x5e, the run handler 0x549430): it looks for another
+/* 0x5493a0, the alloc handler of the apprenticeship (type 0x5e, the run handler 0x549430): it looks for another
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
-   in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed). The port's: no post
-   (docs/simulation.md, seam B): the event is on every machine (message flags 0x12) and this handler runs on each, so
-   each sets the stage the post would have (cm_ExSetHE: the stage, the times and the block as this copy has them).
-   Every machine posted it in the original, and a late copy could set a running trial back to stage 0 and 0 rounds;
-   the end now frees the event at the next minute on every machine, not once its post came back */
+   in state 0 with apprenticeRounds cleared and is posted, else it ends at the clock now (posted as failed). The
+   port's: no post (docs/simulation.md, seam B): the event is on every machine (message flags 0x12) and this handler
+   runs on each, so each sets the stage the post would have (cm_ExSetHE: the stage, the times and the block as this
+   copy has them). Every machine posted it in the original, and a late copy could set a running apprenticeship back to
+   stage 0 and 0 rounds; the end now frees the event at the next minute on every machine, not once its post came
+   back */
 
 void he_StartApprenticeship(AIJOB *e) {
   AIJOB *found = he_FindEvent(2, 0, HE_BERUFSAUSBILDUNG, 2, e->chr);
@@ -3217,14 +3219,14 @@ void he_StartApprenticeship(AIJOB *e) {
     } while (found != 0);
   }
   e->stage = 0;
-  e->trialRounds = 0;
+  e->apprenticeRounds = 0;
 }
-/* 0x549430, a Ghidra miss (disassembled): the run handler of the trial event 0x5e (the character e->chr's trial
-   with the teacher, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started or
+/* 0x549430, a Ghidra miss (disassembled): the run handler of the apprenticeship 0x5e (the child e->chr learning a
+   job, paid by the parent, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started or
    its last post is not settled. Stage 0 holds a round: the news 0x1a9b, a day on, the round's cost to the
-   teacher's AP events; the third round posts the event to stage 1. Stage 1 raises the two abilities of the job's
-   title group (gm_JobSlots) by 16 .. 31 each, gives the character the job and tells the teacher (the news 0x1a9c
-   with the job title, the female forms 0x5f on); without the teacher it ends now. Its message's flag 0x10 has it run
+   parent's AP events; the third round posts the event to stage 1. Stage 1 raises the two abilities of the job's
+   title group (gm_JobSlots) by 16 .. 31 each, gives the character the job and tells the parent (the news 0x1a9c
+   with the job title, the female forms 0x5f on); without the parent it ends now. Its message's flag 0x10 has it run
    at the round's start alone (he_RunEveryFrameEvents).
    The port's: a shared kind, run by the round in the events' region on every machine (he.c he_RunRoundEvents): its
    draws from the events' stream, its sends and posts in place, its AP event registered in place, its news a notice */
@@ -3232,7 +3234,7 @@ void he_StartApprenticeship(AIJOB *e) {
 void he_RunApprenticeship(AIJOB *e) {
   AIJOB *t = e;
   char text[0x100];
-  AICHAR *c, *teacher;
+  AICHAR *c, *parent;
   int skillA, skillB;
   unsigned char raise;
 
@@ -3243,45 +3245,45 @@ void he_RunApprenticeship(AIJOB *e) {
   switch (e->stage) {
   case 0:
     c = &ai_Chars[e->chr];
-    teacher = gm_FindChar(t->trialTeacher);
-    if (teacher == 0) {
+    parent = gm_FindChar(t->apprenticeParent);
+    if (parent == 0) {
       e->end = ai_Time_rec;
       cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, TXT_CHILDREN_TRAINING_STATUS, c->id);
-    e->trialRounds++;
+    e->apprenticeRounds++;
     e->end.hour += 0x18;
-    cm_SendExSetHE(e->trialRounds >= 3, e);
-    he_AddApEvent(teacher->id, text, 0, -t->trialCost);
+    cm_SendExSetHE(e->apprenticeRounds >= 3, e);
+    he_AddApEvent(parent->id, text, 0, -t->apprenticeCost);
     return;
   case 1:
     c = &ai_Chars[e->chr];
-    gm_JobSlots(gm_TitleGroup(t->trialJob), &skillA, &skillB);
+    gm_JobSlots(gm_TitleGroup(t->apprenticeJob), &skillA, &skillB);
     cm_BeginFieldBlock(c, c->netId);
     raise = (unsigned char)(util_Random(0x10) + 0x10);
     cm_AddFieldValues(1, 1, skillA + 0x80, &raise); /* 0x80: AICHAR.skills */
     raise = (unsigned char)(util_Random(0x10) + 0x10);
     cm_AddFieldValues(1, 1, skillB + 0x80, &raise);
     cm_SendFieldDeltas();
-    cm_SendSetJob(c->netId, t->trialJob);
-    teacher = gm_FindChar(t->trialTeacher);
-    if (teacher == 0) {
+    cm_SendSetJob(c->netId, t->apprenticeJob);
+    parent = gm_FindChar(t->apprenticeParent);
+    if (parent == 0) {
       e->end = ai_Time_rec;
       cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, TXT_CHILDREN_TRAINING_STATUS + 1, c->id,
                (c->sex != 0 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
-                   t->trialJob);
-    he_Notice(teacher->netId, teacher->netId, text, 0, 0x5f4, (char *)0);
+                   t->apprenticeJob);
+    he_Notice(parent->netId, parent->netId, text, 0, 0x5f4, (char *)0);
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
     return;
   }
 }
-/* 0x5496f0, the alloc handler of the next trial step event (type 0x5f, the run handler 0x549770), like the
-   trial's own alloc handler 0x5493a0 without the posting: it looks for another running 0x5f event of its player
+/* 0x5496f0, the alloc handler of the university event (type 0x5f, the run handler 0x549770), like the
+   apprenticeship's alloc handler 0x5493a0 without the posting: it looks for another running 0x5f event of its player
    (he_FindEvent (2, 0, 0x5f, 2, chr), skipping itself); none: the event starts in state 0 with its step count
    cleared, else it ends at the clock now (posted as failed; the port's: no post, the stage set on every machine, as
    he_StartApprenticeship) */
@@ -3301,22 +3303,22 @@ void he_StartUniversity(AIJOB *e) {
     } while (found != 0);
   }
   e->stage = 0;
-  e->trialSteps = 0;
+  e->universitySteps = 0;
 }
-/* 0x549770, a Ghidra miss (disassembled): the run handler of the next trial step event 0x5f (the character e->chr
-   taught by the teacher, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started
+/* 0x549770, a Ghidra miss (disassembled): the run handler of the university event 0x5f (the child e->chr
+   paid for by the parent, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started
    or its last post is not settled. Stage 0 is a step: both skills (ai_ApplyTrialStep) raised, the news 0x1a9e, a
-   day on, the step's cost to the teacher's AP events; the fifth step moves it to stage 1. Stage 1 tells the
-   teacher (the news 0x1a9f), counts the course in the teacher's player record and ends the event now; without
-   the teacher it ends now. Its message's flag 0x10 has it run at the round's start alone (he_RunEveryFrameEvents).
+   day on, the step's cost to the parent's AP events; the fifth step moves it to stage 1. Stage 1 tells the
+   parent (the news 0x1a9f), counts the course in the parent's player record and ends the event now; without
+   the parent it ends now. Its message's flag 0x10 has it run at the round's start alone (he_RunEveryFrameEvents).
    The port's: a shared kind, run by the round in the events' region on every machine (he.c he_RunRoundEvents): its
    draws from the events' stream, its sends in place, its AP event registered in place, its news a notice */
 
 void he_RunUniversity(AIJOB *e) {
   AIJOB *t = e;
   char text[0x100];
-  AICHAR *c, *teacher;
-  AIFIN *fin;
+  AICHAR *c, *parent;
+  AIPLAYERREC *fin;
 
   if (e->stage == -2 || e->stage == -1) {
     he_FreeEvent(e);
@@ -3325,31 +3327,31 @@ void he_RunUniversity(AIJOB *e) {
   switch (e->stage) {
   case 0:
     c = &ai_Chars[e->chr];
-    teacher = gm_FindChar(t->trialStepTeacher);
-    if (teacher == 0) {
+    parent = gm_FindChar(t->universityParent);
+    if (parent == 0) {
       e->end = ai_Time_rec;
       cm_SendExSetHE(-1, e);
       return;
     }
-    ai_ApplyTrialStep(c, t->trialStepSkill[0]);
-    ai_ApplyTrialStep(c, t->trialStepSkill[1]);
+    ai_ApplyTrialStep(c, t->universitySkills[0]);
+    ai_ApplyTrialStep(c, t->universitySkills[1]);
     txt_Format(text, TXT_CHILDREN_STUDY_STATUS, c->id);
-    e->trialSteps++;
-    e->stage = e->trialSteps >= 5;
+    e->universitySteps++;
+    e->stage = e->universitySteps >= 5;
     e->end.hour += 0x18;
-    he_AddApEvent(teacher->id, text, 0, -t->trialStepCost);
+    he_AddApEvent(parent->id, text, 0, -t->universityCost);
     return;
   case 1:
     c = &ai_Chars[e->chr];
-    teacher = gm_FindChar(t->trialStepTeacher);
-    if (teacher == 0) {
+    parent = gm_FindChar(t->universityParent);
+    if (parent == 0) {
       e->end = ai_Time_rec;
       cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, TXT_CHILDREN_STUDY_STATUS + 1, c->id);
-    he_Notice(teacher->netId, teacher->netId, text, 0, 0x5f4, (char *)0);
-    fin = gm_PlayerRecord(teacher);
+    he_Notice(parent->netId, parent->netId, text, 0, 0x5f4, (char *)0);
+    fin = gm_PlayerRecord(parent);
     if (fin != 0)
       fin->taught++;
     e->end = ai_Time_rec;
@@ -3788,7 +3790,7 @@ void he_RunGang(AIJOB *e) {
   AIBLD *s, *b, *o;
   AIBTYPE *bt;
   AIOBJ *room;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   int dt, idx, i, k, n, r, lvl, loot, sum, v, amt, tries, kind, diff;
   union {
     int kinds[5];   /* the building kinds to pick from */
@@ -5398,7 +5400,7 @@ void he_StartLover(AIJOB *e) {
   cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, HE_LOVER_FLAG, 0);
   cm_SendRelations(keeper->netId, lover->netId, 0x32, 1);
   cm_EndGroup("Alloc_Geliebte AI");
-  l->loverRounds = 0;
+  l->loverDays = 0;
   l->loverPay = 2;
   e->loverAffairYear = -1;
   cm_SendExSetHE(HE_LOVER_STARTING, e);
@@ -5428,7 +5430,7 @@ void he_RunLover(AIJOB *e) {
     if (lover != 0) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
       if (keeper != 0)
-        cm_SendRelations(keeper->netId, lover->netId, (-8 - l->loverRounds) * 5,
+        cm_SendRelations(keeper->netId, lover->netId, (-8 - l->loverDays) * 5,
                          1);
     }
     he_FreeEvent(e);
@@ -5447,7 +5449,7 @@ void he_RunLover(AIJOB *e) {
   if (keeper != 0 && keeper->health != 0) {
     if (e->stage == HE_LOVER_ENDING) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
-      cm_SendRelations(keeper->netId, lover->netId, (-2 - l->loverRounds) * 5,
+      cm_SendRelations(keeper->netId, lover->netId, (-2 - l->loverDays) * 5,
                        1);
       gm_AddTime(&e->end, 0, 2, 0);
       cm_SendExSetHE(-1, e);
@@ -5463,7 +5465,7 @@ void he_RunLover(AIJOB *e) {
     else
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE + 1, lover->id);
     he_AddApEvent(e->chr, text, -l->loverPay, 0);
-    l->loverRounds++;
+    l->loverDays++;
     gm_AddTime(&e->end, 0x18, 0, 0);
     cm_SendExSetHE(HE_LOVER_RUNNING, e);
     return;
@@ -5778,7 +5780,7 @@ void he_RunDarkCorner(AIJOB *e) {
     }
     if (d->darkCornerSteps <= 0) {
       cm_SendChrStop(c->netId);
-      cm_SendChrGotoBuilding(c->netId, bld->id, d->darkCornerAmount, 0, 0,
+      cm_SendChrGotoBuilding(c->netId, bld->id, d->darkCornerRoom, 0, 0,
                              "Dunkle Ecke");
       e->exSlot = cm_SendExSetHE(3, e);
       return;
@@ -5819,10 +5821,10 @@ void he_RunDarkCorner(AIJOB *e) {
     }
     if (d->darkCornerLoot != 0) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
     } else {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
     }
     e->exSlot = cm_SendExSetHE(-1, e);
     break;
@@ -5856,10 +5858,10 @@ void he_RunDarkCorner(AIJOB *e) {
     }
     if (d->darkCornerLoot != 0) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
     } else {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
     }
     e->end = ai_Time_rec;
     e->exSlot = cm_SendExSetHE(-1, e);

@@ -228,8 +228,8 @@ void he_AllocPlunder(struct AIJOB *ev);           /* 0x5706e0 */
 void he_RunPlunder(struct AIJOB *ev);             /* 0x5707a0 */
 void he_AllocPlunderOfferLease(struct AIJOB *ev); /* 0x572860 */
 void he_RunPlunderOffer(struct AIJOB *ev);        /* 0x570cc0 */
-void he_AllocDeathDue(struct AIJOB *ev);          /* 0x571990 */
-void he_RunDeathDue(struct AIJOB *ev);            /* 0x5719e0 */
+void he_AllocPactDue(struct AIJOB *ev);          /* 0x571990 */
+void he_RunPactDue(struct AIJOB *ev);            /* 0x5719e0 */
 void he_AllocGraveTraining(struct AIJOB *ev);     /* 0x571ac0 */
 void he_RunGraveTraining(struct AIJOB *ev);       /* 0x571c30 */
 void he_AllocMeeting(struct AIJOB *ev);           /* 0x571f60 */
@@ -277,8 +277,8 @@ int he_RegisterEventTypes88(void) {
             if (he_SetEventHandlers(HE_PAKT_ANGEBOT, he_AllocPlunderOffer, he_RunPlunderOffer) == 0) {
               if (he_SetEventHandlers(HE_GRABPFLEGE, he_AllocGraveCare,
                                       he_RunGraveCare) == 0) {
-                if (he_SetEventHandlers(HE_PAKT_FRIST, he_AllocDeathDue,
-                                        he_RunDeathDue) == 0) {
+                if (he_SetEventHandlers(HE_PAKT_FRIST, he_AllocPactDue,
+                                        he_RunPactDue) == 0) {
                   if (he_SetEventHandlers(HE_FRIEDHOF_TRAINIEREN, he_AllocGraveTraining,
                                           he_RunGraveTraining) == 0) {
                     if (he_SetEventHandlers(HE_TREFFEN, he_AllocMeeting,
@@ -824,7 +824,7 @@ void he_PlunderFailNews(int *a, AICHAR *c) {
 static int he_PlunderOfferHolds(AIJOB *e) {
   AIJOB *d = e;
 
-  return gm_FindChar(d->plunderDealDeal[0]) != 0 && !(ai_Chars[e->chr].flags1cc & 1);
+  return gm_FindChar(d->plunderOffer[0]) != 0 && !(ai_Chars[e->chr].flags1cc & 1);
 }
 /* the port's alloc handler of the plunder offer 0x8b: he_AllocPlunderOfferLease's due clock, until which its human
    is asked (the original's stage 0, which the window's per-frame run took at once); one that no longer holds ends at
@@ -841,7 +841,7 @@ static void he_AllocPlunderOffer(AIJOB *e) {
    voice */
 static void he_PlunderOfferWindow(AIJOB *e) {
   AIJOB *d = e;
-  AICHAR *client = gm_FindChar(d->plunderDealDeal[0]);
+  AICHAR *client = gm_FindChar(d->plunderOffer[0]);
 
   if (client == 0)
     return;
@@ -851,7 +851,7 @@ static void he_PlunderOfferWindow(AIJOB *e) {
   d2_CentreViewWindows(e->slot->win);
   d2_SetForm(e->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_MN_UI_VERSICHERUNG, client->id, d->plunderDealDeal[3]);
+  io_PrintText(TXT_MN_UI_VERSICHERUNG, client->id, d->plunderOffer[3]);
   snd_QueueVoice(-7, 0, "_NACHRICHTEN_FRIEDHOF_09", -1, 0);
 }
 /* 0x570cc0, the run handler of the plunder offer 0x8b (he_RunPlunder sends it to a player victim; its words over
@@ -872,12 +872,12 @@ void he_RunPlunderOffer(AIJOB *e) {
   if (he_PlunderOfferHolds(e)) {
     switch (e->stage) {
     case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-      he_PlunderTakePrice(d->plunderDealDeal, &ai_Chars[e->chr]);
+      he_PlunderTakePrice(d->plunderOffer, &ai_Chars[e->chr]);
       break;
     case HE_QUESTION_ASKING:
     case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
     case HE_QUESTION_ANSWERED + HE_ANSWER_DISMISS:
-      he_PlunderFailNews(d->plunderDealDeal, &ai_Chars[e->chr]);
+      he_PlunderFailNews(d->plunderOffer, &ai_Chars[e->chr]);
       break;
     }
   }
@@ -1094,7 +1094,7 @@ void he_AllocGraveCare(AIJOB *e) {
     if (bld != 0) {
       grp = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
       he_MoveToGroup(e, bld, grp, per->id);
-      p->graveCareCare = 0.0f;
+      p->graveCareDone = 0.0f;
       p->graveCareLeft = 0x1fe;
       p->graveCareSince = ai_Time_rec;
       e->end = ai_Time_rec;
@@ -1158,19 +1158,19 @@ void he_RunGraveCare(AIJOB *e) {
     x = (float)(4 - entry->size) * minutes * 0.1f;
     if ((w->title == 0x1b || w->title == 0x1c) && (w->flags1b4 & 1))
       x *= 0.25f;
-    g->graveCareCare += x;
+    g->graveCareDone += x;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 5, 0);
     g->graveCareLeft -= minutes;
     g->graveCareSince = ai_Time_rec;
     if (g->graveCareLeft <= 0)
       e->stage = -1;
-    if (entry->care + (int)g->graveCareCare >= 0xff)
+    if (entry->care + (int)g->graveCareDone >= 0xff)
       e->stage = -1;
   }
   if (e->stage < -2 || e->stage >= 0)
     return;
-  n = (int)g->graveCareCare;
+  n = (int)g->graveCareDone;
   if (entry != 0 && n > 0) {
     gv_OrderAdjustEntry(bld, g->graveCareSize, g->graveCareEntry, n);
     if (w != 0) {
@@ -1187,13 +1187,13 @@ void he_RunGraveCare(AIJOB *e) {
   he_FreeEvent(e);
 }
 /* 0x571990, the alloc of the death-due event 0x8e: the due clock (AIJOB.end) = now + 0x48 hours, stage 0 */
-void he_AllocDeathDue(AIJOB *e) {
+void he_AllocPactDue(AIJOB *e) {
 
   e->end = ai_Time_rec;
   e->stage = 0;
   gm_AddTime(&e->end, 0x48, 0, 0);
 }
-/* 0x5719e0, the run handler of the event 0x8e (alloc he_AllocDeathDue: due 72 hours after its start; a reasoned
+/* 0x5719e0, the run handler of the event 0x8e (alloc he_AllocPactDue: due 72 hours after its start; a reasoned
    guess from what it does: the due day of a pact with death): only at the stages -2 .. 0. The event's character
    (netId) pays the price (`price`, cm_SendMoveGoods to nobody) when its money (gm_CharCurrency) is above it;
    else every living relative of relatives[3..7] (the descendants ai_DecideUseDynastyObject walks) loses 1001
@@ -1201,7 +1201,7 @@ void he_AllocDeathDue(AIJOB *e) {
    unpaid path, as the original does: once in the branch, once at the end).
    The port's: a shared kind, made from the seance's message on every machine (svgrave.c ai_SeanceSacrifice) and run
    in the events' region there: its payment and the health in place */
-void he_RunDeathDue(AIJOB *e) {
+void he_RunPactDue(AIJOB *e) {
   AIJOB *d = e;
   AICHAR *ch, *r;
   int i, found, money;
@@ -1211,8 +1211,8 @@ void he_RunDeathDue(AIJOB *e) {
   ch = gm_FindChar(e->netId);
   if (ch != 0) {
     money = gm_CharCurrency(ch, ai_TownSlot);
-    if (money > d->deathDuePrice)
-      cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, d->deathDuePrice);
+    if (money > d->pactDuePrice)
+      cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, d->pactDuePrice);
     else {
       found = 0;
       for (i = 0; i < 5; i++) {
@@ -1685,19 +1685,19 @@ void he_AnswerGraveLease(AIJOB *e) {
   per = gm_FindChar(e->netId);
   if (per == 0)
     return;
-  gv_OrderExtendGrave(per, bld, l->graveSize, l->graveEntry, l->graveLeaseYears, l->graveLeasePrice);
+  gv_OrderExtendGrave(per, bld, l->graveLeaseSize, l->graveLeaseEntry, l->graveLeaseYears, l->graveLeasePrice);
   if (per == &ai_Chars[bld->owner])
     return;
   if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
     return;
-  n = (int)((float)l->graveLeasePrice * gv_SaleShares[l->graveSize]);
-  ai_ShowGraveOrderExtended(&ai_Chars[bld->owner], per, (int)bld, l->graveSize,
+  n = (int)((float)l->graveLeasePrice * gv_SaleShares[l->graveLeaseSize]);
+  ai_ShowGraveOrderExtended(&ai_Chars[bld->owner], per, (int)bld, l->graveLeaseSize,
                             l->graveLeasePrice, n);
 }
 /* 0x5729c0, the master exam cancelled (the answer "no" of the exam window, its due time over): when the
    answer's building (0x501190 (1, 1, bldId)) is of the kind 0x1d (a graveyard), the grave order is freed
-   (0x4f0900 (0, building, graveSize, graveEntry)) and the owner of the building is told of the character
-   (0x5a9880 (the owner record, the character, the building, graveSize)).
+   (0x4f0900 (0, building, graveLeaseSize, graveLeaseEntry)) and the owner of the building is told of the character
+   (0x5a9880 (the owner record, the character, the building, graveLeaseSize)).
    The port's: the grave freed in place, as he_RunGraveLease runs in the events' region */
 
 void he_ExamCancelled(AIJOB *e) {
@@ -1706,11 +1706,11 @@ void he_ExamCancelled(AIJOB *e) {
 
   if (bld == 0 || ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return;
-  gv_OrderSetGraveHolder(0, bld, e->graveSize, e->graveEntry);
+  gv_OrderSetGraveHolder(0, bld, e->graveLeaseSize, e->graveLeaseEntry);
   per = gm_FindChar(e->netId);
   if (per != 0)
     ai_ShowGraveOrderCancelled(&ai_Chars[bld->owner], per, (int)bld,
-                               e->graveSize);
+                               e->graveLeaseSize);
 }
 /* the port's alloc handler of the grave lease offer 0x92: he_AllocPlunderOfferLease's due clock, until which its
    human is asked (the original's stage 0, which the window's per-frame run took at once) */

@@ -3358,7 +3358,7 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
 /* 0x4d3d10, loot of a won fight: a random share (0.07 + 0.001 * 0 .. 49 of the loser's goods value 0x509e60, at
    most 0x9c400) is moved from the loser's record to the winner's (money message 0x4c47e0), then each object of the
    loser's stock (0x4ffe90 list 1) is moved to the winner (0x4c4880, 80 .. 99 % of its count) and its price added; the
-   value goes to the winner's record (0x506430, AIFIN.lootTakings) */
+   value goes to the winner's record (0x506430, AIPLAYERREC.lootTakings) */
 /* the loot's draw: the fight's generator, but in a shared region (an attack of a shared kind's, he_c.c he_RunAttack,
    which loots without a fight) the region's stream: the fight's generator is its members' machines' alone */
 static unsigned int cm_LootRandom(unsigned int n) {
@@ -3367,7 +3367,7 @@ static unsigned int cm_LootRandom(unsigned int n) {
 
 int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
   AIOBJ *oa, *ob, *q;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   int cnt, v;
 
   oa = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
@@ -3395,10 +3395,10 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
 /* 0x4d3ea0, the loot of the carts of a won fight: for each of the 3 cart ids (G28REC.carts), the goods of the
    cart (0x4ffe90 chains) go to the winner (0x4c4880, at least 1, f of the count; a free pick-up with b == 0) and their
    price is added; with no winner record half of the value goes to the money message 0x4c47e0; the value goes to the
-   record of the attacker side (0x506430, AIFIN.lootTakings) */
+   record of the attacker side (0x506430, AIPLAYERREC.lootTakings) */
 int cm_LootCarts(G28REC *a, AIBLD *b, AICHAR *d, AICHAR *t, float f) {
   AIOBJ *ob, *q, *p;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   int cnt, i;
   int dmg = 0;
   float x;
@@ -3635,7 +3635,7 @@ int cm_FightStartDialog(G28REC *a) {
   }
   if ((a->fight.flags & 1) && cm_FightDefender->kind == 6 &&
       cm_FightSettled == 0) {
-    AIRECIPE rc = {0};
+    AIGOODSLIST rc = {0};
 
     total = 0;
     for (i = 0; i < 3; i++) {
@@ -3671,7 +3671,7 @@ int cm_FightStartDialog(G28REC *a) {
       if (n != -1) {
         bld = gm_FindObjectInst(n);
         if (bld != 0) {
-          gm_StallGoodsList(bld, &rc);
+          gm_CartGoodsList(bld, &rc);
           for (k = 0; k < rc.count; k++)
             total =
                 (int)(gm_GoodsPrice(rc.item[k], ai_TownSlot) * rc.amount[k] +
@@ -3800,7 +3800,7 @@ void cm_FightEndDialog(G28REC *a) {
   AICHAR *side, *c, *ch;
   AIBLD *b, *ca;
   AIBTYPE *bt;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   int win, i, n, role, v, cnt, total, na, nb, id, k;
   int h, row, col, px, py;
   int wait = 0;
@@ -4173,12 +4173,12 @@ void cm_FightEndDialog(G28REC *a) {
 }
 /* 0x4d60b0, the check of the fight scene (cm_InitScenes registers it for kind 3) and its opening lines (a: the fight
    record): 0 when a leader is missing or both are the same, a cart is gone or its goods are worth nothing
-   (gm_StallGoodsList's value) or the attacker's building is gone; else for both leaders one party note each by the
+   (gm_CartGoodsList's value) or the attacker's building is gone; else for both leaders one party note each by the
    kind of the fight (flags 1: texts 0x11e0 / 0x11e1, 2: 0x11e3 / 0x11e4 with the role of the attacker's building and
    the target building, 4: 0x11e6 / 0x11e7), the kind's closing text (0x11e2 / 0x11e5 / 0x11e8) appended; 1 */
 int cm_CheckFight(G28REC *a) {
   char buf[0x400];
-  AIRECIPE rc;
+  AIGOODSLIST rc;
   int i, role;
   AIOBJ *cart;
   AICHAR *ca, *cb;
@@ -4200,7 +4200,7 @@ int cm_CheckFight(G28REC *a) {
         cart = gm_FindObjectInst(a->fight.carts[i]);
         if (cart == 0)
           return 0;
-        gm_StallGoodsList(cart, &rc);
+        gm_CartGoodsList(cart, &rc);
         if (rc.value <= 0)
           return 0;
       }
@@ -4260,7 +4260,7 @@ static void cm_FightSettledByAny(G28REC *a) {
 
 void cm_RunFight(G28REC *a) {
   char buf[0x800];
-  AIRECIPE rc;
+  AIGOODSLIST rc;
   int bad = 0, nb, seed, i, id, sa, sb, r;
   AIBLD *c;
   AIOBJ *p, *box;
@@ -4294,7 +4294,7 @@ void cm_RunFight(G28REC *a) {
       if (id != -1) {
         p = gm_FindObjectInst(id);
         if (p != 0) {
-          gm_StallGoodsList(p, &rc);
+          gm_CartGoodsList(p, &rc);
           if (rc.value > 0)
             continue;
         }

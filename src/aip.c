@@ -1658,7 +1658,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   return 0x45;
 }
 /* 0x4abac0, decide callback of action 0x46 "Theater": p (money > 1, not of kind 3) picks its theatre (a building
-   of kind 0x1f holding object 0x27f, no curse event on it; the bigger one, cap 2: 7, else 4), a roll r below that
+   of kind 0x1f holding object 0x27f, no theatre play on it; the bigger one, cap 2: 7, else 4), a roll r below that
    size capped by its money (2: 4, 3: 7, 4 and more: 10) and from r a play length (below 4: 2, below 7: 3, else
    4), into m (kind 7: the building, r, the length) */
 
@@ -1679,7 +1679,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
       if (b->type != 0 && b->owner == p->id) {
         bt = &ai_BTypesPtr[b->type];
         if (bt->kind == gt_ZIGEUNERLAGER && gm_Query(b->objList, 2, 6, 0, ob_ZIRKUSZELT) != 0 &&
-            ai_FindCurseEvent(b) == 0) {
+            ai_FindTheaterPlay(b) == 0) {
           if (best == 0) {
             k = bt->level != 2 ? 4 : 7;
             best = b;
@@ -1730,7 +1730,7 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.fromId = m->ref;
-  msg.type = HE_PROZESS_SZENE;
+  msg.type = HE_THEATERSTUECK;
   msg.time = ai_Time_rec;
   msg.flags = 2;
   msg.arg[0] = m->ref2;

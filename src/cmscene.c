@@ -2537,7 +2537,7 @@ static void cm_ResolveTrial(G28REC *m) {
   AICHAR *c0, *c1, *c2, *c3, *c4, *c5;
   int crimeIds[32], list[32];
   int i, n, fee;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
 
   cm_TrialLogNext = (cm_TrialLogNext + 1) % 4;
   log->party = m->id;

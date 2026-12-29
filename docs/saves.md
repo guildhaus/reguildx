@@ -21,9 +21,9 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   then its length (u32) and the tag `RGXLOCL2` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's
   header fields (name, worth and the rest `main.c` reads for the join), the building and room its view showed, every
-  player record's camera and odds of the dice and poker games (`AIFIN.duelBias`, `tavernChance`, `pokerChance`, which
-  only the player's own machine sets), each building's room its panel shows (lc.c `ai_PanelRoom`; the original kept
-  it in `AIBLD.mainRoom`, which the port leaves to shared code), the banks' offers (`AIBLD.credits`, kept for the
+  player record's camera and odds of the dice and poker games (`AIPLAYERREC.duelBias`, `tavernChance`, `pokerChance`,
+  which only the player's own machine sets), each building's room its panel shows (lc.c `ai_PanelRoom`; the original
+  kept it in `AIBLD.mainRoom`, which the port leaves to shared code), the banks' offers (`AIBLD.credits`, kept for the
   machine's player, f3gmt.c `gm_GetCreditOffers`), the shown camera, the quick list's function keys, the message
   boxes (`HE_MESSAGEBOX`, made only where their player plays) and rand()'s state, which the presentation and the
   machine's other own draws move on it alone. A load reads the save whole first and lays the trailer over the shared

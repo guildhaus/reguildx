@@ -47,8 +47,8 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   int k;
   int n;
   int price;
-  AIRECIPE ci;
-  AIRECIPE bi;
+  AIGOODSLIST ci;
+  AIGOODSLIST bi;
 
   if (c->cart.route == 0)
     return;
@@ -60,7 +60,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   if (*t != 10 && *t != 0x1c && !gm_BuildingGoodsList(b, &bi, 0))
     return;
   o = gm_ObjectBuildingOwner(c);
-  if (!gm_StallGoodsList(c, &ci))
+  if (!gm_CartGoodsList(c, &ci))
     return;
   s = q->unloadSlots;
   for (k = 3; k != 0; k--) {
@@ -70,12 +70,12 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
       else if (*t == 0x1c)
         st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
       else
-        st = bi.stall;
-      g = gm_Query(ci.stall->list, 1, 0, s[0]);
+        st = bi.store;
+      g = gm_Query(ci.store->list, 1, 0, s[0]);
       if (g != 0) {
         n = s[1];
-        if (n >= gm_ListAmount(ci.stall, g))
-          n = gm_ListAmount(ci.stall, g);
+        if (n >= gm_ListAmount(ci.store, g))
+          n = gm_ListAmount(ci.store, g);
         n = gm_FreeCapacity(st, s[0], n);
         if (n > 0) {
           price = 0;
@@ -87,7 +87,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
                   (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->storePriceFactor);
           }
           if (gm_CharCurrency(o, pl) >= price * n)
-            cm_SendExSellObject(st->objId, ci.stall->objId, s[0], n, pl, price);
+            cm_SendExSellObject(st->objId, ci.store->objId, s[0], n, pl, price);
         }
       }
     }
@@ -112,9 +112,9 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   int k;
   int n;
   int price;
-  AIRECIPE bi = {0};
+  AIGOODSLIST bi = {0};
   char name[0x80];
-  AIRECIPE ci = {0};
+  AIGOODSLIST ci = {0};
   char buf[0x400];
 
   if (c->cart.route == 0)
@@ -126,7 +126,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
     return;
   t = &ai_BTypesPtr[b->type];
   if ((t->kind != gt_MARKTPLATZ && t->kind != gt_KONTOR && !gm_BuildingGoodsList(b, &bi, 0)) ||
-      !gm_StallGoodsList(c, &ci))
+      !gm_CartGoodsList(c, &ci))
     return;
   s = q->loadSlots;
   for (k = 3; k != 0; k--) {
@@ -137,13 +137,13 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
       else if (t->kind == gt_KONTOR)
         st = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
       else
-        st = bi.stall;
+        st = bi.store;
       g = gm_Query(st->list, 1, 0, s[0]);
       if (g != 0) {
         n = s[1];
         if (n >= gm_ListAmount(st, g))
           n = gm_ListAmount(st, g);
-        n = gm_FreeCapacity(ci.stall, s[0], n);
+        n = gm_FreeCapacity(ci.store, s[0], n);
         if (b->owner != o->id) {
           if (t->kind == gt_MARKTPLATZ)
             price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
@@ -158,7 +158,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
             txt_Format(buf, TXT_ROUTE_CITY_NO_MONEY, name, TXT_OBJ_KARREN_GROSS_NAME, name, pl);
             he_Notice(o->netId, -1, buf, 0, 0x5ef, "");
           }
-          cm_SendExSellObject(ci.stall->objId, st->objId, s[0], n, pl, price);
+          cm_SendExSellObject(ci.store->objId, st->objId, s[0], n, pl, price);
         }
       }
     }

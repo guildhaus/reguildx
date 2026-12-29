@@ -2766,7 +2766,7 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
 
 int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   AICHAR *c;
-  AIFIN *t;
+  AIPLAYERREC *t;
   AICHAR *r;
   unsigned int k;
   int type;
@@ -2785,7 +2785,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   c = &ai_Chars[k];
   t = gm_PlayerRecord(c);
   if (t != 0) {
-    t->w00 = ai_Chars[k].w050;
+    t->familyId = ai_Chars[k].w050;
     strncpy(t->family, m->named.family, sizeof(t->family));
     strncpy(ai_Chars[k].family, m->named.family, sizeof(ai_Chars[k].family));
     r = gm_FindChar(ai_Chars[k].relatives[1]);
@@ -3138,7 +3138,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
    room for the output allow (state kind 8: none); the inputs leave y's list (an emptied one is removed) and are
    booked as used (GMSTOCK.daily[1]), the output joins it (a new object: kind 6 of the state when that fails; one
    more in a store 0x2a; reserve AI_GOODS_RESERVE_QUARTERS for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7) and is booked as
-   made (GMSTOCK.daily[0]); its price value goes to the building's round sum and the owner's AIFIN.madeValue */
+   made (GMSTOCK.daily[0]); its price value goes to the building's round sum and the owner's AIPLAYERREC.madeValue */
 
 int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIOBJ *y;
@@ -3149,7 +3149,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
   GMSTOCK *st;
   AIBLD *b;
-  AIFIN *f;
+  AIPLAYERREC *f;
   int i, v;
 
   m->make.objId = cm_ResolveId((int)m, m->make.objId);
@@ -6361,8 +6361,8 @@ found:
   r = q;
   r->report.when = m->spy.rep.when;
   r->report.bld = m->spy.rep.bld;
-  r->report.goods = m->spy.rep.goods;
-  r->report.skill = m->spy.rep.skill;
+  r->report.goodsValue = m->spy.rep.goodsValue;
+  r->report.burglaryProtection = m->spy.rep.burglaryProtection;
   r->report.know = r->report.know + m->spy.rep.know;
   if (r->report.know > 0x64)
     v = 0x64;

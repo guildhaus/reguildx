@@ -33,9 +33,9 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AIGOOD),         SIM_FIELD(AIGOOD, type),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs),
-    SIM_SIZE(AIFIN),          SIM_FIELD(AIFIN, jobByGroup), SIM_FIELD(AIFIN, upgradeSpent),
-    SIM_FIELD(AIFIN, renovationSpent), SIM_FIELD(AIFIN, loansRepaid), SIM_FIELD(AIFIN, spyPaid),
-    SIM_FIELD(AIFIN, cartSpent),
+    SIM_SIZE(AIPLAYERREC),          SIM_FIELD(AIPLAYERREC, jobByGroup), SIM_FIELD(AIPLAYERREC, upgradeSpent),
+    SIM_FIELD(AIPLAYERREC, renovationSpent), SIM_FIELD(AIPLAYERREC, loansRepaid), SIM_FIELD(AIPLAYERREC, spyPaid),
+    SIM_FIELD(AIPLAYERREC, cartSpent),
     SIM_SIZE(AIJOB),          SIM_FIELD(AIJOB, kind),     SIM_FIELD(AIJOB, id),      SIM_FIELD(AIJOB, netId),
     SIM_FIELD(AIJOB, from),   SIM_FIELD(AIJOB, end),    SIM_FIELD(AIJOB, stage),   SIM_FIELD(AIJOB, patrolWay),
     SIM_FIELD(AIJOB, patrolGuards), SIM_FIELD(AIJOB, patrolWait), SIM_FIELD(AIJOB, patrolStep),
@@ -57,7 +57,7 @@ AIBLD *ai_lpBuildings;
 AIBTYPE *ai_BTypesPtr;
 AIOBJ *ai_Objects;
 AIGOOD *ai_Goods;
-AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS];
+AIPLAYERREC gm_PlayerRecsArr[AI_PLAYER_RECORDS];
 unsigned char ai_TownSlot;
 GMTOWN ai_Towns[GM_TOWNS];
 int gm_CurrencyRates[GM_CURRENCIES];

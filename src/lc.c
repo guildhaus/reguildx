@@ -490,7 +490,7 @@ void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
   int worst;
   int amount;
   float total;
-  AIRECIPE list;
+  AIGOODSLIST list;
 
   (void)unused;
   bld = 0;
@@ -630,7 +630,7 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
   int hour;
   int cls;
   char buf[0x20];
-  AIRECIPE list;
+  AIGOODSLIST list;
 
   (void)store;
   bld = 0;
@@ -6095,7 +6095,7 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
       [0x100]; /* 0x00c, its caption (0x1880 / 0x1881 with the raise amount, 0x1882) */
 } LCDUELBTN;
 /* 0x598170, the tavern dice game window: the intro window "locations\wirtshaus\WSIntro" invites the player when
-   util_RandomF() is below the character's AIFIN.tavernChance, after 11 o'clock and with a worth of at least 10000
+   util_RandomF() is below the character's AIPLAYERREC.tavernChance, after 11 o'clock and with a worth of at least 10000
    (0x1876, the buttons rules 0x1877 / play 0x1878 / leave 0x1879; else 0x1875), lowering the chance each visit;
    playing picks the stake (0x187a / 0x187b / 0x187c: 1, 2, 4, ai_DuelStart) and shows it (0x187e when the player
    throws first, else 0x187d), then the game window "locations\wirtshaus\WS": both sides throw (ai_DuelAct,
@@ -6107,7 +6107,7 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
 
 void ai_TavernDiceWindow(AIBLD *bld) {
   AICHAR *pc = &ai_Chars[ai_PlayerId];
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   AGDUELSIDE *mine;
   AGDUELSIDE *other;
   int money;
@@ -7427,7 +7427,7 @@ void gm_SortCharsByName(int n, int *ids, int flag);
 /* 0x59b030, pays back the loan loan of the bank bank (300 B): the borrower (gm_FindChar of the loan's partner) is
    asked with the text 0x18d5 (the amount); when the bank is given, the borrower has the amount in the own player
    slot's money and the player confirms, the amount moves between the bank and the borrower (cm_SendMoveGoods),
-   the borrower's record counts it as repaid (AIFIN.loansRepaid), the bank's owner gets the news 0x18d8 unless it
+   the borrower's record counts it as repaid (AIPLAYERREC.loansRepaid), the bank's owner gets the news 0x18d8 unless it
    is of kind 5, and the loan event is freed. The port's: the loan ends on every machine by its post (lc_RepayLoan),
    which the window waits for, so that the list it rebuilds no longer holds it */
 void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
@@ -9611,7 +9611,7 @@ typedef struct
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
   int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
-  AIRECIPE goods; /* 0x20, not read by the window */
+  AIGOODSLIST goods; /* 0x20, not read by the window */
   int goodsCtl
       [3]; /* 0xd8, per goods slot its input icon (the goods' icon + 0xdf), -1: none */
   int goodsPic[3]; /* 0xe4, per goods slot its stock slider, -1: none */

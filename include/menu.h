@@ -112,7 +112,7 @@ int gm_PlayerFactor(
 int gm_GetWorth(
     unsigned short id); /* 0x50a640, f3gm.c: the worth of the character id */
 struct AICHAR;
-struct AIFIN *gm_PlayerRecord(
+struct AIPLAYERREC *gm_PlayerRecord(
     struct AICHAR *
         c); /* 0x506430, f3gm.c: the player record of a character (kinds 5 / 6 / 7), 0 else */
 extern POKERUI ai_PokerUi; /* 0x62dda0 */
@@ -184,15 +184,15 @@ int gm_MinutesBetween(
     struct AITIME *a,
     struct AITIME
         *b); /* 0x4fe280, f3gm.c: the minutes from clock a to clock b */
-struct AIJOB *ai_FindCurseEvent(
+struct AIJOB *ai_FindTheaterPlay(
     struct AIBLD *
-        a); /* 0x5741d0, he.c: the pending curse event of the building (as poker.h) */
+        a); /* 0x5741d0, he.c: the pending theatre play of the building (as poker.h) */
 int gm_CurseObjectCount(
     struct AIBLD *
         b); /* 0x50cfd0, f3gm.c: 2 + the objects 0x274 / 0x27e / 0x28e / 0x291 of the building (as poker.h) */
-int gm_CurseTargetCount(
+int gm_TheaterPlayCount(
     struct AIBLD *
-        b); /* 0x50d0b0, f3gm.c: counts from the objects 0x284 / 0x289 of the building */
+        b); /* 0x50d0b0, f3gm.c: the plays the tent offers, by its manuscripts and books */
 extern const int
     ai_CardBack; /* 0x5ed1bc, poker.c: the picture offset of the card back (another unit's constant: the original loads it from memory) */
 extern const unsigned __int64
@@ -255,9 +255,10 @@ void ai_HomageWindow(
 void ai_CurseWindow(
     struct AIBLD *
         building); /* 0x5d8c90, the curse window ("_WAHRSAGERIN_FLUCH_0%d"; no result: every exit ends in a call) */
-void ai_CurseTargetWindow(
+void ai_TheaterWindow(
     struct AIBLD *
-        building); /* 0x5d90e0, the curse victim / share picker (no result: every exit ends in a call) */
+        building); /* 0x5d90e0, the theatre window: the play and the rehearsals' progress (no result: every exit ends
+                      in a call) */
 int ai_PokerGame(void); /* 0x5da030, the poker game window */
 
 /* The save / load windows and the three option screens of the options menu 0x5d7770 (defined in address

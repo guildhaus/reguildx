@@ -467,7 +467,7 @@ int ai_CountMissionEvent(AICHAR *c, int ev) {
    comes from saved data, ls_WritePlayerRecords saves it only for ls_Version > 0x10013); the name follows the
    field it reads, like ai_CondMissionMoney1 */
 int ai_CondMissionMoney3(AICHAR *c, G13TYPE *t) {
-  AIFIN *f = gm_PlayerRecord(c);
+  AIPLAYERREC *f = gm_PlayerRecord(c);
 
   if (f == 0)
     return 0;
@@ -563,7 +563,7 @@ int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
 /* 0x4b4830, mission condition (types 20 / 25 / 36): two of the player record's saved money statistics (0x2c +
    0x34) converted to player money are above t->goal */
 int ai_CondMissionMoney02(AICHAR *c, G13TYPE *t) {
-  AIFIN *f = gm_PlayerRecord(c);
+  AIPLAYERREC *f = gm_PlayerRecord(c);
 
   if (f == 0)
     return 0;
@@ -574,7 +574,7 @@ int ai_CondMissionMoney02(AICHAR *c, G13TYPE *t) {
    (0x30), converted to player money, is above t->goal. The statistic's category is unknown (no writer in the
    build, it comes from saved data); the name follows the field it reads, like ai_CondMissionMoney02 */
 int ai_CondMissionMoney1(AICHAR *c, G13TYPE *t) {
-  AIFIN *f = gm_PlayerRecord(c);
+  AIPLAYERREC *f = gm_PlayerRecord(c);
 
   if (f == 0)
     return 0;
@@ -585,7 +585,7 @@ int ai_CondMissionMoney1(AICHAR *c, G13TYPE *t) {
    comes from saved data); the name follows the field it reads, like ai_CondMissionMoney1 */
 
 int ai_CondMissionMoney4(AICHAR *c, G13TYPE *t) {
-  AIFIN *f = gm_PlayerRecord(c);
+  AIPLAYERREC *f = gm_PlayerRecord(c);
 
   if (f == 0)
     return 0;

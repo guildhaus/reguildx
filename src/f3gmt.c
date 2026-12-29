@@ -3146,17 +3146,17 @@ void gm_KillSpieler(int c, int mode) {
             netId);
   }
 }
-/* 0x503e80, resets the character state: kills every one of the 0x300 characters for good (gm_KillSpieler mode 2), clears the 16 player records gm_PlayerRecsArr (AIFIN, the first word 0xffff: free) and the three counters ai_CharCount / ai_NextCharNumber / ai_NextPlayerNumber */
+/* 0x503e80, resets the character state: kills every one of the 0x300 characters for good (gm_KillSpieler mode 2), clears the 16 player records gm_PlayerRecsArr (AIPLAYERREC, the first word 0xffff: free) and the three counters ai_CharCount / ai_NextCharNumber / ai_NextPlayerNumber */
 void gm_ResetCharacters(void) {
   int i;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
 
   for (i = 0; i < 0x300; i++)
     gm_KillSpieler(i, 2);
   for (i = 0; i < 0x10; i++) {
     rec = &gm_PlayerRecsArr[i];
-    memset(rec, 0, sizeof(AIFIN));
-    rec->w00 = 0xffff;
+    memset(rec, 0, sizeof(AIPLAYERREC));
+    rec->familyId = 0xffff;
   }
   ai_CharCount = 0;
   ai_NextCharNumber = 0;
@@ -3486,7 +3486,7 @@ int gm_TitleNumber(int a, int r) {
 /* 0x5044b0, the job byte (+0x164) of the character i when its group (0x504ad0) is p, else the byte of the job record of the character (0x506430, +0x74 + p) or 0 */
 
 int gm_TitleJob(int i, int p) {
-  AIFIN *rec; /* the job record: a job byte per group (jobByGroup) */
+  AIPLAYERREC *rec; /* the job record: a job byte per group (jobByGroup) */
 
   if (gm_TitleGroup((unsigned char)ai_Chars[i].jobId) == p)
     return (unsigned char)ai_Chars[i].jobId;
@@ -3553,7 +3553,7 @@ float gm_TitlePeriodServed(int n, AITIME *out) {
 /* 0x504790, sets the job byte (+0x164) of the character i to n: a changed job clears the int +0x174; for a player or priest (kinds 5 / 6 / 7) the old job is stored in the job record (0x506430, +0x74 + the group of the old job) and the new one when it is lower or the slot empty (flag 0x6f2318) */
 
 void gm_SetJob(int i, unsigned n) {
-  AIFIN *rec; /* the job record: a job byte per group (jobByGroup) */
+  AIPLAYERREC *rec; /* the job record: a job byte per group (jobByGroup) */
   int k;
 
   if (n != ai_Chars[i].jobId)
@@ -4546,10 +4546,10 @@ void gm_RankPlayers(int *count, GMRANK *out) {
             (double)r->reputation, (double)r->talents, (double)r->office);
   }
 }
-/* 0x506430, the player record (gm_PlayerRecsArr, AIFIN) of the character c: for the kinds 5 / 6 / 7 whose
+/* 0x506430, the player record (gm_PlayerRecsArr, AIPLAYERREC) of the character c: for the kinds 5 / 6 / 7 whose
    w050 has AI_PLAYER_RECORD set its bits AI_PLAYER_RECORD_SLOT are the slot; 0 for any other character */
 
-AIFIN *gm_PlayerRecord(AICHAR *c) {
+AIPLAYERREC *gm_PlayerRecord(AICHAR *c) {
   AICHAR *ch = c;
   int slot;
 
@@ -4599,7 +4599,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   int worth, group, job, left;
   unsigned i, k;
   short j;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   GMHEAD *head;
   AIBLD *bl;
   AIOBJ *o;
@@ -5083,7 +5083,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   AICHAR *p1;
   AICHAR *p2;
   GVAVATAR *av;
-  AIFIN *rec;
+  AIPLAYERREC *rec;
   float f, a, l, life, rr;
   unsigned char *t;
   char buf[0x400];
@@ -5398,7 +5398,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       rec = gm_PlayerRecord(c);
       if (rec != 0) {
         rec->camAngle = -1.0f;
-        rec->w00 = c->w050;
+        rec->familyId = c->w050;
       }
       if (type == AICHAR_NETPLAYER || type == AICHAR_COMPUTER) {
         /* the first cart texture set AI_CREST_PICTURE .. + AI_CRESTS - 1 no character uses */
@@ -5565,7 +5565,7 @@ float gm_ItemPrice(int item, unsigned char n) {
   g->price = (int)(s * 0.06875f);
   /* the port's: the cached price from the first call on. The computed value differs from it (the cache is
      truncated, class 3 not x 1.5), so a price differed by which machine had asked for it before (the AI, a
-     panel): cm_ExMakeGoods books it on every machine (AIBLD.roundIncome, AIFIN.madeValue) */
+     panel): cm_ExMakeGoods books it on every machine (AIBLD.roundIncome, AIPLAYERREC.madeValue) */
   if (g->price != 0)
     return gm_ItemPrice(item, n);
   f = n * s * 0.01f;
@@ -6016,57 +6016,57 @@ int gm_FixedWorkMinutesBetween(AITIME *a, AITIME *b) {
   y = (int)GM_MIN(GM_MAX(360.0f, y), 1380.0f);
   return (acc - y) + x;
 }
-/* 0x5098a0, the goods list of the building b (ai.h AIRECIPE): out (0x2e ints) is cleared, then gets the capacity
+/* 0x5098a0, the goods list of the building b (ai.h AIGOODSLIST): out (0x2e ints) is cleared, then gets the capacity
    (out[0]), the number of entries (out[1]), per entry its stock (out[2 + n], gm_ListStock), the goods id (the words
-   from out[0x12]) and its amount (out[0x1a + n], gm_ListAmount); out[0x2d] the stall object. The stall is the
+   from out[0x12]) and its amount (out[0x1a + n], gm_ListAmount); out[0x2d] the store object. The store is the
    building's object 0x2a, else 0x116 (the market). kind 0: the goods that are not of the types 0x17 / 0x25, the
    capacity its cap[1] (of a market the larger of both caps); else those goods, the capacity its cap[0], and nothing
-   for a market. Every goods of a market counts. 0 when the building has no object 0xfd or no stall */
+   for a market. Every goods of a market counts. 0 when the building has no object 0xfd or no store */
 
-int gm_BuildingGoodsList(AIBLD *bld, AIRECIPE *out, int kind) {
-  AIOBJ *stall, *o;
+int gm_BuildingGoodsList(AIBLD *bld, AIGOODSLIST *out, int kind) {
+  AIOBJ *store, *o;
   AIGOOD *g;
   int cap;
 
   memset(out, 0, sizeof(*out));
   if (gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM) == 0)
     return 0;
-  stall = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
-  if (stall == 0 && (stall = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) == 0)
+  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  if (store == 0 && (store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) == 0)
     return 0;
   if (kind != 0) {
-    if (stall->id == ob_LAGERFLAECHE_ALLGEMEIN)
+    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN)
       return 0;
-    out->n = stall->cap[0];
+    out->capacity = store->cap[0];
   } else {
-    cap = stall->cap[1];
-    out->n = cap;
-    if (stall->id == ob_LAGERFLAECHE_ALLGEMEIN)
-      out->n = GM_MAX(cap, (int)stall->cap[0]);
+    cap = store->cap[1];
+    out->capacity = cap;
+    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN)
+      out->capacity = GM_MAX(cap, (int)store->cap[0]);
   }
-  o = gm_Query(stall->list, 1, 5);
+  o = gm_Query(store->list, 1, 5);
   while (o) {
     g = (&ai_Goods[o->id]);
     if (((g->type == 0x17 || g->type == 0x25) && kind != 0) ||
         ((g->type != 0x17 && g->type != 0x25) && kind == 0) ||
-        stall->id == ob_LAGERFLAECHE_ALLGEMEIN) {
-      out->amount[out->count] = gm_ListAmount(stall, o);
-      out->max[out->count] = gm_ListStock(stall, o->id);
+        store->id == ob_LAGERFLAECHE_ALLGEMEIN) {
+      out->amount[out->count] = gm_ListAmount(store, o);
+      out->limit[out->count] = gm_ListStock(store, o->id);
       out->item[out->count] = o->id;
       out->count++;
     }
     o = gm_QueryNext();
   }
-  out->stall = stall;
+  out->store = store;
   return 1;
 }
-/* 0x5099e0, the goods list of the building b as gm_BuildingGoodsList (the same out record, stall, capacity and
+/* 0x5099e0, the goods list of the building b as gm_BuildingGoodsList (the same out record, store, capacity and
    market rules), with another goods filter: kind != 0 lists only the goods of type 0x17, kind 0 all others, and a
    market gets no exception (f3snd.c uses it for the building classes 0x1e .. 0x20) */
 
-int gm_BuildingGoodsList17(AIBLD *b, AIRECIPE *out, int kind) {
+int gm_BuildingGoodsList17(AIBLD *b, AIGOODSLIST *out, int kind) {
   AIBLD *bld;
-  AIOBJ *stall, *o;
+  AIOBJ *store, *o;
   AIGOOD *g;
   int cap;
 
@@ -6074,31 +6074,31 @@ int gm_BuildingGoodsList17(AIBLD *b, AIRECIPE *out, int kind) {
   memset(out, 0, sizeof(*out));
   if (gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM) == 0)
     return 0;
-  stall = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
-  if (stall == 0 && (stall = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) == 0)
+  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  if (store == 0 && (store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) == 0)
     return 0;
   if (kind != 0) {
-    if (stall->id == ob_LAGERFLAECHE_ALLGEMEIN)
+    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN)
       return 0;
-    out->n = stall->cap[0];
+    out->capacity = store->cap[0];
   } else {
-    cap = stall->cap[1];
-    out->n = cap;
-    if (stall->id == ob_LAGERFLAECHE_ALLGEMEIN)
-      out->n = GM_MAX(cap, (int)stall->cap[0]);
+    cap = store->cap[1];
+    out->capacity = cap;
+    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN)
+      out->capacity = GM_MAX(cap, (int)store->cap[0]);
   }
-  o = gm_Query(stall->list, 1, 5);
+  o = gm_Query(store->list, 1, 5);
   while (o) {
     g = (&ai_Goods[o->id]);
     if ((g->type == 0x17 && kind != 0) || (g->type != 0x17 && kind == 0)) {
-      out->amount[out->count] = gm_ListAmount(stall, o);
-      out->max[out->count] = gm_ListStock(stall, o->id);
+      out->amount[out->count] = gm_ListAmount(store, o);
+      out->limit[out->count] = gm_ListStock(store, o->id);
       out->item[out->count] = o->id;
       out->count++;
     }
     o = gm_QueryNext();
   }
-  out->stall = stall;
+  out->store = store;
   return 1;
 }
 /* 0x509b10, the value of the building b at the condition (percent): its type's base value x 0xf00 plus the price (gm_ItemPrice) of its equipment: each object of the type's list of the kinds 2 / 6 that the building holds, and the objects listed after it (up to the next kind 2 / 6) held inside that one; the sum times condition / 100 */
@@ -6617,32 +6617,32 @@ int gm_LevelPayout(int v, int level) {
     fee = (int)(v * 0.15f);
   return (int)(fee + 0.5);
 }
-/* 0x50aa00, the goods list of the stall object 0x1dd held by the object c, in gm_BuildingGoodsList's out record:
-   out[0] the stall's capacity (lvl1c), out[1] the number of entries, per entry its stock (gm_ListStock) at
+/* 0x50aa00, the goods list of the cart c: its transport store (the object 0x1dd), in gm_BuildingGoodsList's out record:
+   out[0] the store's capacity (lvl1c), out[1] the number of entries, per entry its stock (gm_ListStock) at
    out[2 + n], its item at the shorts from out[0x12], its count at out[0x1a + n]; out[0x2a] / [0x2b] the stock and
-   count sums, out[0x2c] the goods' value (gm_ItemPrice at 100 times the count), out[0x2d] the stall; 0 when c
-   holds no stall */
+   count sums, out[0x2c] the goods' value (gm_ItemPrice at 100 times the count), out[0x2d] the store; 0 when c
+   holds no store */
 
-int gm_StallGoodsList(AIOBJ *c, AIRECIPE *out) {
-  AIOBJ *stall, *o;
+int gm_CartGoodsList(AIOBJ *c, AIGOODSLIST *out) {
+  AIOBJ *store, *o;
 
   memset(out, 0, sizeof(*out));
-  stall = gm_Query(c->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-  if (stall == 0)
+  store = gm_Query(c->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+  if (store == 0)
     return 0;
-  o = gm_Query(stall->list, 1, 5);
-  out->n = stall->level.lvl1c;
+  o = gm_Query(store->list, 1, 5);
+  out->capacity = store->level.lvl1c;
   while (o) {
     out->amount[out->count] = o->count;
-    out->max[out->count] = gm_ListStock(stall, o->id);
-    out->stockSum += out->max[out->count];
+    out->limit[out->count] = gm_ListStock(store, o->id);
+    out->stockSum += out->limit[out->count];
     out->amountSum += o->count;
     out->item[out->count] = o->id;
     out->count++;
     out->value = (int)(gm_ItemPrice(o->id, 100) * o->count + out->value);
     o = gm_QueryNext();
   }
-  out->stall = stall;
+  out->store = store;
   return 1;
 }
 /* 0x50aaf0, the amount of the object o in the list object l: minus one for the stall objects 0x2a / 0x116 / 0x1db / 0x1dc (the stall itself) */
@@ -7770,10 +7770,10 @@ int gm_CurseObjectCount(AIBLD *b) {
     n = n + 1;
   return n;
 }
-/* 0x50d060, the trial building's kind (the trial of the event 0xa0, 0x5741f0): 1, plus one for each of the
-   trial objects it holds (the 0x285 gives 2, the 0x288 one more, so 3 with both) */
+/* 0x50d060, the circus tent's level for the theatre play's takings (he_TheaterTakings): 1, plus one for each of the
+   seats it holds (the stool ob_ZIGEUNER_SCHEMEL gives 2, the cushion ob_LIEGEKISSEN one more, so 3 with both) */
 
-int gm_TrialBuildingKind(AIBLD *b) {
+int gm_TheaterLevel(AIBLD *b) {
   AIBLD *bld;
   int n;
 
@@ -7785,10 +7785,11 @@ int gm_TrialBuildingKind(AIBLD *b) {
     n = n + 1;
   return n;
 }
-/* 0x50d0b0, the number of curse victims the building b offers (the range of the strength slider of the curse
-   target window, 0x5d90e0): 4, 7 with the curse object 0x284, plus 3 with the 0x289 */
+/* 0x50d0b0, the number of plays the circus tent b offers (the range of the theatre window's play slider,
+   ai_TheaterWindow): 4, 7 with the manuscript collection ob_MANUSKRIPTSAMMLUNG, plus 3 with the book pile
+   ob_BUECHERSTAPEL */
 
-int gm_CurseTargetCount(AIBLD *bld) {
+int gm_TheaterPlayCount(AIBLD *bld) {
   int n;
 
   n = 4;
@@ -8265,7 +8266,7 @@ AITIME ai_Time_rec;                     /* 0x770ae0, the game clock */
 AICHAR ai_Chars[AI_MAX_CHARS];               /* 0x770b80, the characters */
 AIBTYPE *ai_BTypesPtr;                 /* 0x7e3f30 */
 signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
-AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records */
+AIPLAYERREC gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records */
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
 GMTOWN ai_Towns
     [GM_TOWNS]; /* 0x7e3f40 (reguild: ai_PlayerSlotsArr, type GMPLAYERSLOT), the region's towns from the city file: slot 0 the home town (ai_TownSlot), 1 .. 3 the other towns of the market hall's map; no player's */

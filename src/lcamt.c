@@ -195,7 +195,7 @@ typedef struct
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
   int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
-  AIRECIPE goods; /* 0x20, not read by the window */
+  AIGOODSLIST goods; /* 0x20, not read by the window */
   int goodsCtl
       [3]; /* 0xd8, per goods slot its input icon (the goods' icon + 0xdf), -1: none */
   int goodsPic[3]; /* 0xe4, per goods slot its stock slider, -1: none */
@@ -1315,16 +1315,16 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   return n;
 }
-/* 0x5bf7c0, the fill of the special-amount window's wedding tab (tab 4, 717 B): the weddings (the offer events 0x2c)
-   me takes part in whose six characters exist (the last guest may be missing). With max 0 it counts their
-   characters (5 or 6 per wedding); else it fills rows with the characters of the soonest such wedding at most 200
-   years ahead (LCAMOUNTROW.rec, x2c the role: 0 the suitor, 1 the partner, 2, 3, 3, 4 the guests; x34 the event's
-   id), up to max of them, each with the corner icons (ai_AmountRowStatus) and the partner filter filter
-   (ai_PassesPartnerFilter, pickable); returns the count */
+/* 0x5bf7c0, the fill of the special-amount window's trial tab (tab 4, 717 B): the trials (the events 0x2c) me takes
+   part in whose six characters exist (the torturer may be missing). With max 0 it counts their characters (5 or 6
+   per trial); else it fills rows with the characters of the soonest such trial at most 200 years ahead
+   (LCAMOUNTROW.rec, x2c the role, TXT_PLAYERSET_COURT_MISCMALE + it: 0 the accuser, 1 the accused, 2 the judge, 3, 3
+   the assessors, 4 the torturer; x34 the event's id), up to max of them, each with the corner icons
+   (ai_AmountRowStatus) and the partner filter filter (ai_PassesPartnerFilter, pickable); returns the count */
 
-unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
-  AICHAR *guests[6];
+  AICHAR *seats[6];
   int roles[6];
   AIJOB *ev;
   AICHAR *c;
@@ -1380,48 +1380,48 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     mine = 0;
     if (ev->trialAt.clock.year - ai_Time_rec.year > soonest)
       continue;
-    guests[0] = gm_FindChar(ev->trialSeats[0]);
-    if (guests[0] == 0)
+    seats[0] = gm_FindChar(ev->trialSeats[0]);
+    if (seats[0] == 0)
       continue;
     roles[0] = 0;
-    if (guests[0] == me)
+    if (seats[0] == me)
       mine = 1;
-    guests[1] = gm_FindChar(ev->trialSeats[1]);
-    if (guests[1] == 0)
+    seats[1] = gm_FindChar(ev->trialSeats[1]);
+    if (seats[1] == 0)
       continue;
     roles[1] = 1;
-    if (guests[1] == me)
+    if (seats[1] == me)
       mine = 1;
-    guests[2] = gm_FindChar(ev->trialSeats[2]);
-    if (guests[2] == 0)
+    seats[2] = gm_FindChar(ev->trialSeats[2]);
+    if (seats[2] == 0)
       continue;
     roles[2] = 2;
-    if (guests[2] == me)
+    if (seats[2] == me)
       mine = 1;
-    guests[3] = gm_FindChar(ev->trialSeats[3]);
-    if (guests[3] == 0)
+    seats[3] = gm_FindChar(ev->trialSeats[3]);
+    if (seats[3] == 0)
       continue;
     roles[3] = 3;
-    if (guests[3] == me)
+    if (seats[3] == me)
       mine = 1;
-    guests[4] = gm_FindChar(ev->trialSeats[4]);
-    if (guests[4] == 0)
+    seats[4] = gm_FindChar(ev->trialSeats[4]);
+    if (seats[4] == 0)
       continue;
     roles[4] = 3;
-    if (guests[4] == me)
+    if (seats[4] == me)
       mine = 1;
-    guests[5] = gm_FindChar(ev->trialSeats[5]);
-    if (guests[5] != 0) {
+    seats[5] = gm_FindChar(ev->trialSeats[5]);
+    if (seats[5] != 0) {
       roles[5] = 4;
-      if (guests[5] == me)
+      if (seats[5] == me)
         mine = 1;
     }
     if (!mine)
       continue;
     soonest = ev->trialAt.clock.year - ai_Time_rec.year;
     for (j = 0, k = 0; j < 6 && (unsigned int)j < max; j++) {
-      if (guests[j] != 0) {
-        rows[k].rec = guests[j];
+      if (seats[j] != 0) {
+        rows[k].rec = seats[j];
         rows[k].x2c = roles[j];
         rows[k].x34 = ev->id;
         ai_AmountRowStatus(&rows[k]);
@@ -1766,14 +1766,14 @@ int ai_ShowLoversTab(int view, int page, int scrollPage, unsigned int n,
   d2_WinsTbl[d2_LastWindow].visible = 0x70;
   return 1;
 }
-/* 0x5c03e0, the rows of the special-amount window's wedding tab (tab 4, 367 B): with n rows, switches to the page
-   (ai_AmountPageSwitch view, page, scrollPage) and centres the heading at the top: the suitor's name (rows[0],
-   "%1N3"), the text txt_Ptrs[TXT_PLAYERSET_COURT_HEAD] and the partner's name (rows[1]); then draws each row (ai_AmountRow
-   at 0x4b, 0x52 + 0x70 per row, titled) with its role text txt_Ptrs[TXT_PLAYERSET_COURT_MISCMALE + x2c] right aligned beside it;
-   enables the rows' sliders, restores the page's scroll offset and sets its scroll step 0x70; returns 1 (0 without
-   rows) */
+/* 0x5c03e0, the rows of the special-amount window's trial tab (tab 4, 367 B): with n rows, switches to the page
+   (ai_AmountPageSwitch view, page, scrollPage) and centres the heading at the top: the accuser's name (rows[0],
+   "%1N3"), the text txt_Ptrs[TXT_PLAYERSET_COURT_HEAD] ("vs.") and the accused's name (rows[1]); then draws each row
+   (ai_AmountRow at 0x4b, 0x52 + 0x70 per row, titled) with its role text txt_Ptrs[TXT_PLAYERSET_COURT_MISCMALE + x2c]
+   right aligned beside it; enables the rows' sliders, restores the page's scroll offset and sets its scroll step 0x70;
+   returns 1 (0 without rows) */
 
-int ai_ShowWeddingTab(int view, int page, int scrollPage, unsigned int n,
+int ai_ShowTrialTab(int view, int page, int scrollPage, unsigned int n,
                       LCAMOUNTROW *rows) {
   int saved;
   char name[0x100];
@@ -7600,7 +7600,7 @@ AIAMOUNTTAB ai_AmountTabs[8] = {       /* 0x62d148, one table: 8 rows of 0x14 {i
     { 1, 0, -1, ai_FillFriendsTab, ai_ShowFriendsTab },
     { 2, 0, -1, ai_FillEnemiesTab, ai_ShowEnemiesTab },
     { 3, 0, -1, ai_FillLoversTab, ai_ShowLoversTab },
-    { 4, 0, -1, ai_FillWeddingTab, ai_ShowWeddingTab },
+    { 4, 0, -1, ai_FillTrialTab, ai_ShowTrialTab },
     { 5, 0, -1, ai_FillQuarrelTab, ai_ShowQuarrelTab },
     { 6, 0, -1, ai_FillCandidacyTab, ai_ShowCandidacyTab },
     { 7, 0, -1, ai_FillOfficeTab, ai_ShowOfficeTab },

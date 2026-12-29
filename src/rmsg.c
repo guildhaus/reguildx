@@ -1940,7 +1940,7 @@ unsigned int ai_RandomSeed = 0; /* 0x6f0730, random seed of the messages */
 
 unsigned int ai_NextRandom(unsigned int n);
 
-/* 0x4bb720, posts 0..n random messages for character id (AIMSG type 0x42, aiMsg.car = id and aiMsg.type = a random
+/* 0x4bb720, posts 0..n random messages for character id (AIMSG type 0x42, aiMsg.chr = id and aiMsg.type = a random
    message type 0 .. 0x44); returns the number; reseeds ai_RandomSeed with timeGetTime(). The port's: it runs in the
    events' region on every machine (he.c he_MakeHumanEvents), so the number and the types are drawn from its stream
    and the messages apply in place; ai_NextRandom, the original's generator here, reseeded from each machine's
@@ -1958,7 +1958,7 @@ int ai_PostRandomMessages(int n, int id) {
   msg.flags = 1;
   for (i = k; i > 0; i--) {
     msg.aiMsg.type = util_Random(0x45);
-    msg.aiMsg.car = id;
+    msg.aiMsg.chr = id;
     cm_SendLongMessage(&msg);
   }
   return k;

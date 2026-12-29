@@ -714,7 +714,7 @@ test "an ignored part: the minutes compared by the other parts, its entries not 
     const c = compare(&.{ a, b }, .{});
     try t.expectEqualStrings("year 1 08:00", c.first_diff.?);
     try t.expectEqualStrings("year 1 08:01", compare(&.{ a, b }, .{ .ignore = &.{"plr"} }).first_diff.?);
-    const at_plr: Difference = .{ .entry = "p 3", .field = "w00", .a = "1", .b = "2", .local = false };
+    const at_plr: Difference = .{ .entry = "p 3", .field = "familyId", .a = "1", .b = "2", .local = false };
     try t.expect(!counts(at_plr, .{ .ignore = &.{"plr"} }));
     try t.expect(counts(at_plr, .{ .ignore = &.{"bld"} }));
     try t.expect(counts(.{ .entry = "pos 3", .field = "x", .a = "1", .b = "2", .local = false }, .{}));

@@ -532,13 +532,13 @@ int ls_WriteBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51a1a0, writes the 16 player records gm_PlayerRecsArr (AIFIN, 0xac bytes each; the counterpart of the reader
+/* 0x51a1a0, writes the 16 player records gm_PlayerRecsArr (AIPLAYERREC, 0xac bytes each; the counterpart of the reader
    0x51db00): each record's fields, buildPaid .. officeSentences only when ls_Version is 0x10014 or later. Returns 1,
    0 when a write fails. */
 
-/* the port's: the odds of the dice and poker games (AIFIN.duelBias, tavernChance, pokerChance) are the player's own
-   machine's, which only sets them (main.c, the day's start, to these); the shared part has these, the local trailer
-   the machine's */
+/* the port's: the odds of the dice and poker games (AIPLAYERREC.duelBias, tavernChance, pokerChance) are the player's
+   own machine's, which only sets them (main.c, the day's start, to these); the shared part has these, the local
+   trailer the machine's */
 static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
 
 int ls_WritePlayerRecords(VFSFILE *f) {
@@ -546,7 +546,7 @@ int ls_WritePlayerRecords(VFSFILE *f) {
   int k;
 
   for (k = 0; k < 0x10; k++) {
-    LS_W(&gm_PlayerRecsArr[k].w00, 2)
+    LS_W(&gm_PlayerRecsArr[k].familyId, 2)
     LS_W(gm_PlayerRecsArr[k].family, 0x10)
     LS_W(&gm_PlayerRecsArr[k].burglaryTakings, 4)
     LS_W(&gm_PlayerRecsArr[k].spyPaid, 4)
@@ -1490,7 +1490,7 @@ static int ls_WriteGameState(VFSFILE *f) {
 static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '2'};
 static const char ls_LocalTag1[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
 
-typedef struct LSLOCALREC { /* a player record's camera (AIFIN.camAngle .. camRot) and odds (ls_DayOdds) */
+typedef struct LSLOCALREC { /* a player record's camera (AIPLAYERREC.camAngle .. camRot) and odds (ls_DayOdds) */
   float angle;
   D3VECTOR4 pos;
   D3VECTOR rot;
@@ -2225,13 +2225,13 @@ int ls_ReadBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51db00, reads the 16 player records gm_PlayerRecsArr (AIFIN, 0xac bytes each; the counterpart of the writer 0x51a1a0): the fields, each version gated (spyPaid from 0x1002c, buildPaid .. officeSentences from 0x10014, pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046) jobByGroup bytes from 0x10015, saved70 from 0x10018). Returns 1, 0 when a read fails. */
+/* 0x51db00, reads the 16 player records gm_PlayerRecsArr (AIPLAYERREC, 0xac bytes each; the counterpart of the writer 0x51a1a0): the fields, each version gated (spyPaid from 0x1002c, buildPaid .. officeSentences from 0x10014, pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046) jobByGroup bytes from 0x10015, saved70 from 0x10018). Returns 1, 0 when a read fails. */
 
 int ls_ReadPlayerRecords(VFSFILE *f) {
   int k, i, n;
 
   for (k = 0; k < 0x10; k++) {
-    LS_R(&gm_PlayerRecsArr[k].w00, 2)
+    LS_R(&gm_PlayerRecsArr[k].familyId, 2)
     LS_R(gm_PlayerRecsArr[k].family, 0x10)
     LS_R(&gm_PlayerRecsArr[k].burglaryTakings, 4)
     if (ls_Version >= 0x1002c)

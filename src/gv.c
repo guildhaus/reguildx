@@ -729,7 +729,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
         msg.flags = 2;
         msg.arg[0] = hit->id;
         msg.arg[1] = (int)arg->recs[i].value;
-        msg.extraFlag = 1;
+        msg.ownerNews = 1;
         cm_SendLongMessage(&msg);
       } else if (arg->recs[i].mode == 2) {
         dmg = (char)(int)-arg->recs[i].value;

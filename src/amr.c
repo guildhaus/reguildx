@@ -164,7 +164,7 @@ unsigned int ai_MakeDuelOpponent(unsigned int k) {
    from the player record's first bias, phase 1; 0 for another character kind or a bad k */
 
 int ai_DuelStart(AICHAR *p, AGDUEL *d, int k) {
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   unsigned int stats;
   int m, r;
   double x;

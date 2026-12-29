@@ -580,24 +580,25 @@ void ai_CurseWindow(AIBLD *building) {
   d2_CloseView(form);
   sv_CameraFollow();
 }
-/* 0x5d90e0, the curse target picker "Locations\zigeuner\blutrache" (1216 B): the building is the gypsy house. A clock is
-   made for the next day (the game time + 24 hours, the hour 21 + a random 0 / 1, the minute 0). The form has two sliders: the
-   share (progress of a running curse, 0 .. 100, drawn as a wide bar at the top) and the victim (0 .. gm_CurseTargetCount - 1,
-   the strength of the new curse) and two buttons 0x41f6 / 0x41f7. Every 0x8c ms or when the victim value changes the state is
-   rebuilt: with no running curse (ai_FindCurseEvent of the building is 0) the clock is made again, the share bar goes back to 0
-   and the text 0x41f5 shows the strength class (2 for a value below 4, 3 for 4 .. 6, 4 above) with the victim name 0x41fb + the
-   value and the due clock; with a running curse the clock is its due time (two hours later while it is not yet done), the share
-   is the minutes from its start to now over those to the due time (at most 1, times 100) and the text 0x41f8 (the victim
-   0x41fb + its id) or 0x41f9 (done) is shown. The buttons are enabled and the victim slider is used only without a running
-   curse, the share bar only with one. The right mouse button and the second button leave; the first button pays the class
-   (sv_CheckActionPoints, gm_SendApDelta) and sends the message 0xa0 (the building id, the game time, arg 0 = the
-   strength, flags 2) with cm_SendLongMessage. The pump ends with d2_CloseView and the camera follow. */
+/* 0x5d90e0, the theatre window (TXT_MN_THEATERSTUECK_*) in the form "Locations\zigeuner\blutrache" (1216 B): the
+   building is the circus tent. A clock is made for the next day (the game time + 24 hours, the hour 21 + a random
+   0 / 1, the minute 0). The form has two sliders: the share (the progress of the running play's rehearsals, 0 .. 100,
+   drawn as a wide bar at the top) and the play (0 .. gm_TheaterPlayCount - 1) and two buttons 0x41f6 / 0x41f7. Every
+   0x8c ms or when the play slider's value changes the state is rebuilt: with no running play (ai_FindTheaterPlay of the
+   building is 0) the clock is made again, the share bar goes back to 0 and the text 0x41f5 shows the AP price (2 for a
+   value below 4, 3 for 4 .. 6, 4 above) with the play's title 0x41fb + the value and the due clock; with a running play
+   the clock is its due time (two hours later while it is not yet done), the share is the minutes from its start to now
+   over those to the due time (at most 1, times 100) and the text 0x41f8 (the title 0x41fb + its play) or 0x41f9 (on
+   stage) is shown. The buttons are enabled and the play slider is used only without a running play, the share bar only
+   with one. The right mouse button and the second button leave; the first button pays the price (sv_CheckActionPoints,
+   gm_SendApDelta) and sends the message 0xa0 (the building id, the game time, arg 0 = the play, flags 2) with
+   cm_SendLongMessage. The pump ends with d2_CloseView and the camera follow. */
 
-void ai_CurseTargetWindow(AIBLD *building) {
+void ai_TheaterWindow(AIBLD *building) {
   AIMSG msg;
   AITIME when;
   int ids[2]; /* the two buttons */
-  int share, victim, form;
+  int share, play, form;
   int value, cls;
   unsigned tick;
   AIJOB *ev;
@@ -620,16 +621,16 @@ void ai_CurseTargetWindow(AIBLD *building) {
                            0x75, 0x42, d2_LastWindow);
   d2_SetObjValue(share, 0, 100, 0);
   d2_SetForm(form, 2);
-  victim = d2_WinOpenSlider(0x57, 7, 200, 0, 100, 0x7b, 2, d2_LastWindow);
-  gm_CurseTargetCount(building);
-  d2_SetObjValue(victim, 0, gm_CurseTargetCount(building) - 1, 0, 1);
+  play = d2_WinOpenSlider(0x57, 7, 200, 0, 100, 0x7b, 2, d2_LastWindow);
+  gm_TheaterPlayCount(building);
+  d2_SetObjValue(play, 0, gm_TheaterPlayCount(building) - 1, 0, 1);
   d2_SetForm(form, 3);
   sv_ButtonRow(d2_LastWindow, 0, ids, 2, txt_Ptrs[TXT_MN_THEATERSTUECK_CMD],
                txt_Ptrs[TXT_MN_THEATERSTUECK_CMD + 1]);
   do {
-    if (d3_Time > tick + 0x8c || d2_GetObjValue(victim) != value) {
+    if (d3_Time > tick + 0x8c || d2_GetObjValue(play) != value) {
       tick = d3_Time;
-      ev = ai_FindCurseEvent(building);
+      ev = ai_FindTheaterPlay(building);
       if (ev != 0) {
         when = ev->end;
         when.hour += ev->stage ? 0 : 2;
@@ -650,12 +651,12 @@ void ai_CurseTargetWindow(AIBLD *building) {
         if (ev->stage == 0)
           io_PrintText(TXT_MN_THEATERSTUECK_BEREITS_ANGEWENDET,
                        TXT_MN_THEATERSTUECK_UEBERSCHRIFT,
-                       ev->trialCaseLevel + TXT_MN_THEATERSTUECK_HEAD, &when);
+                       ev->theaterPlay + TXT_MN_THEATERSTUECK_HEAD, &when);
         else
           io_PrintText(TXT_MN_THEATERSTUECK_BEREITS_ANGEWENDET + 1,
                        TXT_MN_THEATERSTUECK_UEBERSCHRIFT);
       } else {
-        value = d2_GetObjValue(victim);
+        value = d2_GetObjValue(play);
         if (value < 4)
           cls = 2;
         else
@@ -668,7 +669,7 @@ void ai_CurseTargetWindow(AIBLD *building) {
       d2_SetObjEnabled(ids[1], ev == 0);
       d2_SetForm(form, 2);
       d2_EnableObject(share, ev != 0);
-      d2_EnableObject(victim, ev == 0);
+      d2_EnableObject(play, ev == 0);
     }
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
@@ -677,7 +678,7 @@ void ai_CurseTargetWindow(AIBLD *building) {
         if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], cls) == 1) {
           gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -cls);
           memset(&msg, 0, sizeof(msg));
-          msg.type = HE_PROZESS_SZENE;
+          msg.type = HE_THEATERSTUECK;
           msg.flags = 2;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = building->id;
@@ -690,7 +691,7 @@ void ai_CurseTargetWindow(AIBLD *building) {
         sv_PopRequest = 1;
       }
     }
-  } while (sv_RunFrame(ai_CurseTargetWindow, 0x677c7) != 0);
+  } while (sv_RunFrame(ai_TheaterWindow, 0x677c7) != 0);
   d2_CloseView(form);
   sv_CameraFollow();
 }
@@ -891,8 +892,8 @@ void ai_CurseContact(AIBLD *buildingArg) {
   }
 }
 /* 0x5d9b90, the theatre / card game contact listener (127 B): building the building.
-   contact_THEATERSTUECK 0x62dd20 (TXT_MN_THEATERSTUECK_INFOZEILE 0x144a98c, 0x16) opens the curse target picker
-   0x5d90e0 (ai_CurseTargetWindow), contact_KARTENSPIEL 0x62dd0c (TXT_MN_KARTENSPIEL_INFOZEILE 0x144aa9c,
+   contact_THEATERSTUECK 0x62dd20 (TXT_MN_THEATERSTUECK_INFOZEILE 0x144a98c, 0x16) opens the theatre window
+   0x5d90e0 (ai_TheaterWindow), contact_KARTENSPIEL 0x62dd0c (TXT_MN_KARTENSPIEL_INFOZEILE 0x144aa9c,
    0x16) the poker game 0x5da030 (ai_PokerGame), between sv_ReleaseNamePlates calls and the pump
    0x5309a0 (this function, 0x67fff). */
 
@@ -912,7 +913,7 @@ void ai_TheatreContact(AIBLD *building) {
     clicked = ai_ClickedObject;
     if (clicked != 0) {
       if (clicked == theater)
-        ai_CurseTargetWindow(building);
+        ai_TheaterWindow(building);
       else if (clicked == karten)
         ai_PokerGame();
     }

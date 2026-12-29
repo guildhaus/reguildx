@@ -1972,10 +1972,11 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     for (o = gm_Query(ch->bld->objList, 1, 0, ob_WEIHPLAKETTE_1); o; o = gm_QueryNext())
       if (o->report.bld == best->id)
         break;
-    /* a report on the building that knows enough (reportKnow 0x5f, or a random 0 .. 19 plus twice its guard): break in */
+    /* a report on the building that knows enough (reportKnow 0x5f, or a random 0 .. 19 plus twice its burglary
+       protection): break in */
     if (o &&
         (o->report.know >= 0x5f ||
-         !((float)o->report.know < util_Random(20) + o->report.skill * 2.0f))) {
+         !((float)o->report.know < util_Random(20) + o->report.burglaryProtection * 2.0f))) {
       for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->bld->id); job;
            job = he_NextEvent())
         if (job->targetBld == best->id)
@@ -3075,7 +3076,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
   AIOBJ *o;
   AIJOB *job;
   void *p;
-  AIRECIPE rec;
+  AIGOODSLIST rec;
   AIENTRY tmp;
   unsigned short g;
   char kind;
@@ -3250,8 +3251,8 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     p = gm_FindObjectInst(job->cart);
     if (!p)
       continue;
-    gm_StallGoodsList(p, &rec);
-    for (k = 0; k < rec.n; k++) {
+    gm_CartGoodsList(p, &rec);
+    for (k = 0; k < rec.capacity; k++) {
       g = rec.item[k];
       if (!g)
         continue;
@@ -3345,7 +3346,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
 
 void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
   AIJOB *job;
-  AIRECIPE rec;
+  AIGOODSLIST rec;
   void *p;
   unsigned short id;
   int i, j, k, found;
@@ -3403,8 +3404,8 @@ void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
     p = gm_FindObjectInst(job->cart);
     if (!p)
       continue;
-    gm_StallGoodsList(p, &rec);
-    for (i = 0; i < rec.n; i++) {
+    gm_CartGoodsList(p, &rec);
+    for (i = 0; i < rec.capacity; i++) {
       id = rec.item[i];
       if (id != 0) {
         found = 0;
@@ -3448,7 +3449,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
   GMSTOCK *q;
   AIJOB *job;
   void *p;
-  AIRECIPE rec;
+  AIGOODSLIST rec;
   AIENTRY etmp;
   AISLOT stmp;
   int i, j, k, m, found;
@@ -3629,8 +3630,8 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
        job = he_NextEvent()) {
     p = gm_FindObjectInst(job->cart);
     if (p) {
-      gm_StallGoodsList(p, &rec);
-      for (i = 0; i < rec.n; i++) {
+      gm_CartGoodsList(p, &rec);
+      for (i = 0; i < rec.capacity; i++) {
         if (rec.item[i]) {
           found = 0;
           for (k = 0; !found && k < 3; k++) {
@@ -4165,7 +4166,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
   AIBLD *bld;
   AIBTYPE *bt;
   AIOBJ *o;
-  AIFIN *fin;
+  AIPLAYERREC *fin;
   AIGOOD *g;
   AIMSG msg, msg2;
   float f;
@@ -4956,10 +4957,10 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
           msg.flags = 2;
           msg.fromId = -1;
           msg.time = ai_Time_rec;
-          msg.car = t->objId;
-          msg.n = own->id;
-          msg.ch = ch->bld->id;
-          msg.jobId = -1;
+          msg.cart = t->objId;
+          msg.startBld = own->id;
+          msg.target = ch->bld->id;
+          msg.postingEvent = -1;
           cm_SendLongMessage(&msg);
           sprintf(buf,
                   "ai_MeisterCollectTrans(): Verlorener Transporter wird von "
@@ -5110,7 +5111,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   AIOBJ *car, *market, *o;
   AISLOT *s;
   AIJOB *job;
-  AIRECIPE stA, rec, stB;
+  AIGOODSLIST stA, rec, stB;
   AIMSG msg;
   char buf[1024];
   unsigned short it;
@@ -5264,12 +5265,12 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.item[k + 3] = 0;
           msg.dst[k + 3] = -1;
         }
-        gm_StallGoodsList(car, &rec);
+        gm_CartGoodsList(car, &rec);
         market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         if (!market)
           market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         sold = 0;
-        for (i = 0; i < rec.n; i++) {
+        for (i = 0; i < rec.capacity; i++) {
           if (!rec.item[i])
             continue;
           sprintf(
@@ -5283,12 +5284,12 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           }
           if (s && (s->flags & 2)) {
             found = 0;
-            for (j = 0; !found && j < stA.n; j++) {
+            for (j = 0; !found && j < stA.capacity; j++) {
               if (stA.item[j] == rec.item[i]) {
                 sprintf(buf,
                         "ai_MeisterTrade(): %s ist in \"%s\" schon vorhanden",
                         ai_Goods[rec.item[i]].name, ch->bld->name);
-                n = min(rec.amount[i], stA.max[j] - stA.amount[j]);
+                n = min(rec.amount[i], stA.limit[j] - stA.amount[j]);
                 if (n) {
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
                           n, ai_TownSlot, 0);
@@ -5302,7 +5303,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 found = 1;
               }
             }
-            for (j = 0; !found && j < stA.n; j++) {
+            for (j = 0; !found && j < stA.capacity; j++) {
               if (!stA.item[j]) {
                 sprintf(buf,
                         "ai_MeisterTrade(): \"%s\" hat leeren Slot f\xfcr %s",
@@ -5322,7 +5323,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 found = 1;
               }
             }
-            for (j = 0; !found && j < stA.n; j++) {
+            for (j = 0; !found && j < stA.capacity; j++) {
               if (found)
                 continue;
               for (m = 0; !found && m < 128; m++) {
@@ -5376,7 +5377,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             rec.amount[i] = 0;
           }
         }
-        for (i = 0; nsell < 3 && i < stA.n; i++) {
+        for (i = 0; nsell < 3 && i < stA.capacity; i++) {
           it = stA.item[i];
           if (!it)
             continue;
@@ -5391,7 +5392,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           }
           if (!found) {
             int lim = gm_ListStock(market, it);
-            for (j = 0; stA.amount[i] && j < rec.n; j++) {
+            for (j = 0; stA.amount[i] && j < rec.capacity; j++) {
               if (!rec.item[j] || rec.item[j] == stA.item[i]) {
                 v = min(lim, stA.amount[i]);
                 sprintf(buf, SELL_FMT, market->objId, b->objId, stA.item[i], v,
@@ -5412,7 +5413,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             }
           }
         }
-        for (i = 0; nsell < 3 && i < stB.n; i++) {
+        for (i = 0; nsell < 3 && i < stB.capacity; i++) {
           it = stB.item[i];
           if (!it)
             continue;
@@ -5427,7 +5428,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           }
           if (!found) {
             int lim = gm_ListStock(market, it);
-            for (j = 0; stB.amount[i] && j < rec.n; j++) {
+            for (j = 0; stB.amount[i] && j < rec.capacity; j++) {
               if (!rec.item[j] || rec.item[j] == stB.item[i]) {
                 v = min(lim, stB.amount[i]);
                 sprintf(buf, SELL_FMT, market->objId, b->objId, stB.item[i], v,
@@ -5453,7 +5454,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           if (!ai_arEntries[i].sellAmount)
             continue;
           lim = gm_ListStock(market, ai_arEntries[i].item);
-          for (j = 0; ai_arEntries[i].sellAmount && j < rec.n; j++) {
+          for (j = 0; ai_arEntries[i].sellAmount && j < rec.capacity; j++) {
             if (!rec.item[j] || rec.item[j] == ai_arEntries[i].item) {
               v = min(lim, ai_arEntries[i].sellAmount);
               sprintf(buf, SELL_FMT, market->objId, b->objId,
@@ -5488,7 +5489,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             ai_Slots[i].sellAmount = 0;
           } else {
             int lim = gm_ListStock(market, ai_Slots[i].item);
-            for (j = 0; ai_Slots[i].sellAmount && j < rec.n; j++) {
+            for (j = 0; ai_Slots[i].sellAmount && j < rec.capacity; j++) {
               if (!rec.item[j] || rec.item[j] == ai_Slots[i].item) {
                 v = min(lim, ai_Slots[i].sellAmount);
                 sprintf(buf, SELL_FMT, market->objId, b->objId,
@@ -5538,9 +5539,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.fromId = ch->bld->id;
           msg.time = ai_Time_rec;
           msg.flags = 1;
-          msg.car = car->objId;
-          msg.n = n;
-          msg.ch = ch->netId;
+          msg.cart = car->objId;
+          msg.startBld = n;
+          msg.target = ch->netId;
           if (!ai_TradeMsgOff) {
             cm_SendLongMessage(&msg);
             ai_TradeMsgCount++;
@@ -5567,7 +5568,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
   AIOBJ *car, *market, *o;
   AISLOT *s;
   AIJOB *job;
-  AIRECIPE stA, rec;
+  AIGOODSLIST stA, rec;
   AIMSG msg;
   char buf[1024];
   unsigned short it;
@@ -5675,10 +5676,10 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.item[k + 3] = 0;
           msg.dst[k + 3] = -1;
         }
-        gm_StallGoodsList(car, &rec);
+        gm_CartGoodsList(car, &rec);
         market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         sold = 0;
-        for (i = 0; i < rec.n; i++) {
+        for (i = 0; i < rec.capacity; i++) {
           if (!rec.item[i])
             continue;
           sprintf(buf,
@@ -5692,13 +5693,13 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           }
           if (s && (s->flags & 2)) {
             found = 0;
-            for (j = 0; !found && j < stA.n; j++) {
+            for (j = 0; !found && j < stA.capacity; j++) {
               if (stA.item[j] == rec.item[i]) {
                 sprintf(buf,
                         "ai_MeisterTradeAllgemein(): %s ist in \"%s\" schon "
                         "vorhanden",
                         ai_Goods[rec.item[i]].name, ch->bld->name);
-                n = min(rec.amount[i], stA.max[j] - stA.amount[j]);
+                n = min(rec.amount[i], stA.limit[j] - stA.amount[j]);
                 if (n) {
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
                           n, ai_TownSlot, 0);
@@ -5712,7 +5713,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 found = 1;
               }
             }
-            for (j = 0; !found && j < stA.n; j++) {
+            for (j = 0; !found && j < stA.capacity; j++) {
               if (!stA.item[j]) {
                 sprintf(buf,
                         "ai_MeisterTradeAllgemein(): \"%s\" hat leeren Slot "
@@ -5733,7 +5734,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 found = 1;
               }
             }
-            for (j = 0; !found && j < stA.n; j++) {
+            for (j = 0; !found && j < stA.capacity; j++) {
               if (found)
                 continue;
               for (m = 0; !found && m < 128; m++) {
@@ -5787,7 +5788,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             rec.amount[i] = 0;
           }
         }
-        for (i = 0; nsell < 3 && i < stA.n; i++) {
+        for (i = 0; nsell < 3 && i < stA.capacity; i++) {
           it = stA.item[i];
           if (!it)
             continue;
@@ -5802,7 +5803,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           }
           if (!found) {
             lim = gm_ListStock(market, it);
-            for (j = 0; stA.amount[i] && j < rec.n; j++) {
+            for (j = 0; stA.amount[i] && j < rec.capacity; j++) {
               if (!rec.item[j] || rec.item[j] == stA.item[i]) {
                 n = min(lim, stA.amount[i]);
                 sprintf(buf, SELL_FMT, market->objId, b->objId, stA.item[i], n,
@@ -5827,7 +5828,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           if (!ai_arEntries[i].sellAmount)
             continue;
           stock = gm_ListStock(market, ai_arEntries[i].item);
-          for (j = 0; ai_arEntries[i].sellAmount && j < rec.n; j++) {
+          for (j = 0; ai_arEntries[i].sellAmount && j < rec.capacity; j++) {
             if (!rec.item[j] || rec.item[j] == ai_arEntries[i].item) {
               n = ai_arEntries[i].sellAmount;
               if (stock < n)
@@ -5864,7 +5865,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             ai_Slots[i].sellAmount = 0;
           } else {
             stock = gm_ListStock(market, ai_Slots[i].item);
-            for (j = 0; ai_Slots[i].sellAmount && j < rec.n; j++) {
+            for (j = 0; ai_Slots[i].sellAmount && j < rec.capacity; j++) {
               if (!rec.item[j] || rec.item[j] == ai_Slots[i].item) {
                 n = ai_Slots[i].sellAmount;
                 if (stock < n)
@@ -5916,9 +5917,9 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.fromId = ch->bld->id;
           msg.time = ai_Time_rec;
           msg.flags = 1;
-          msg.car = car->objId;
-          msg.n = n;
-          msg.ch = ch->netId;
+          msg.cart = car->objId;
+          msg.startBld = n;
+          msg.target = ch->netId;
           if (!ai_TradeMsgOff) {
             cm_SendLongMessage(&msg);
             ai_TradeMsgCount++;
@@ -5939,7 +5940,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
 int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
   /* clang-format off */
     AIMSG msg;
-    AIRECIPE stA, rec;
+    AIGOODSLIST stA, rec;
     AIOBJ *car, *market;
     AISLOT *hit;
     AIBLD *bl;
@@ -5979,9 +5980,9 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                 msg.item[i + 3] = 0;
                 msg.dst[i + 3] = -1;
             }
-            gm_StallGoodsList(car, &rec);
+            gm_CartGoodsList(car, &rec);
             market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-            for (i = 0; i < rec.n; i++) {
+            for (i = 0; i < rec.capacity; i++) {
                 if (rec.item[i]) {
                     sprintf(buf, "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i Einheiten %s entladen",
                             ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
@@ -6053,7 +6054,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             for (i = 0; nA < 3 && i < ai_NEntries_pt7 && ai_arEntries[i].margin <= 0.0f; i++) {
                 if (msg.dst[3] == ai_arEntries[i].bld->id && ai_arEntries[i].buyAmount) {
                     amt = gm_ListStock(market, ai_arEntries[i].item);
-                    for (m = 0; m < rec.n; m++) {
+                    for (m = 0; m < rec.capacity; m++) {
                         if (!rec.item[m]) {
                             sprintf(buf, SELL_FMT, market->objId, b->objId, ai_arEntries[i].item,
                                     min(amt, ai_arEntries[i].buyAmount), ai_TownSlot, 0);
@@ -6075,9 +6076,9 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.fromId = ch->bld->id;
             msg.time = ai_Time_rec;
             msg.flags = 1;
-            msg.car = car->objId;
-            msg.n = n;
-            msg.ch = ch->netId;
+            msg.cart = car->objId;
+            msg.startBld = n;
+            msg.target = ch->netId;
             if (!ai_TradeMsgOff) {
                 cm_SendLongMessage(&msg);
                 ai_TradeMsgCount++;
@@ -6096,7 +6097,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
 
 int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
   AIMSG msg;
-  AIRECIPE stA, rec;
+  AIGOODSLIST stA, rec;
   AIOBJ *car, *market;
   AISLOT *hit;
   AIBLD *bl;
@@ -6134,9 +6135,9 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
         msg.item[i + 3] = 0;
         msg.dst[i + 3] = -1;
       }
-      gm_StallGoodsList(car, &rec);
+      gm_CartGoodsList(car, &rec);
       market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-      for (i = 0; i < rec.n; i++) {
+      for (i = 0; i < rec.capacity; i++) {
         if (rec.item[i]) {
           sprintf(buf,
                   "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i "
@@ -6177,7 +6178,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
            i++) {
         if (msg.dst[3] == ai_arEntries[i].bld->id && ai_arEntries[i].buyAmount) {
           amt = gm_ListStock(market, ai_arEntries[i].item);
-          for (m = 0; m < rec.n; m++) {
+          for (m = 0; m < rec.capacity; m++) {
             if (!rec.item[m]) {
               sprintf(buf, SELL_FMT, market->objId, b->objId,
                       ai_arEntries[i].item, min(amt, ai_arEntries[i].buyAmount),
@@ -6237,9 +6238,9 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.fromId = ch->bld->id;
       msg.time = ai_Time_rec;
       msg.flags = 1;
-      msg.car = car->objId;
-      msg.n = n;
-      msg.ch = ch->netId;
+      msg.cart = car->objId;
+      msg.startBld = n;
+      msg.target = ch->netId;
       if (!ai_TradeMsgOff) {
         cm_SendLongMessage(&msg);
         ai_TradeMsgCount++;

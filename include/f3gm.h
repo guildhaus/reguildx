@@ -91,7 +91,7 @@ struct AICHAR;
 int gm_CureUpperDisease(
     struct AICHAR *
         c); /* 0x505ad0, cures one of the diseases 6, 7, 8, 3 of the character; the kind or 0 */
-int gm_CurseTargetCount(struct AIBLD *b); /* 0x50d0b0 */
+int gm_TheaterPlayCount(struct AIBLD *b); /* 0x50d0b0 */
 int gm_Season(struct GMDATE *d);          /* 0x4fe330 */
 struct AICHAR;
 int gm_CatchMinorDisease(
@@ -170,7 +170,7 @@ struct AICHAR *gm_SpawnCharacter(unsigned char flags, int p2, int p3,
                                  struct AIBLD *p6);      /* 0x4fddb0 */
 void gm_CountCharacters(void);                           /* 0x4fdfd0 */
 struct AIOBJ *gm_AllocRaum(struct AIBLD *b, unsigned n); /* 0x5031b0 */
-int gm_BuildingGoodsList17(struct AIBLD *b, struct AIRECIPE *out,
+int gm_BuildingGoodsList17(struct AIBLD *b, struct AIGOODSLIST *out,
                            int kind);      /* 0x5099e0 */
 extern GMCHARSTATS gm_CharStatistics; /* 0x91b500 */
 struct ORDWAGES;
@@ -246,7 +246,7 @@ int gm_GetWorth(unsigned short id);                           /* 0x50a640 */
 int gm_BuildingKindValue(int kind);                           /* 0x509d30 */
 int gm_ConvertMoney(int a, unsigned char k);                  /* 0x5085b0 */
 int gm_BuildingJob(int t);                                    /* 0x5048e0 */
-int gm_StallGoodsList(struct AIOBJ *c, struct AIRECIPE *out); /* 0x50aa00 */
+int gm_CartGoodsList(struct AIOBJ *c, struct AIGOODSLIST *out); /* 0x50aa00 */
 int gm_SumSlotAmounts(void *list, unsigned char p);           /* 0x508660 */
 int gm_CharLevel(
     unsigned short id,
@@ -274,14 +274,14 @@ void gm_RankPlayers(
 float gm_JobCost(struct AICHAR *c, int k, int a, int b); /* 0x50cd40 */
 struct AIOBJ *gm_QueryNext(void);                        /* 0x4ffcc0 */
 int gm_OwnerWorth(struct AIBLD *b, int flag);            /* 0x509c80 */
-struct AIFIN *gm_PlayerRecord(struct AICHAR *c);         /* 0x506430 */
+struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *c);         /* 0x506430 */
 int gm_Opinion(int a, int b);                            /* 0x50c520 */
 extern int f3gmt_NOffers_cnt;                                   /* 0x7e3f3c */
 float gm_ObjectValue(int n);                             /* 0x5086b0 */
 int gm_ListStock(struct AIOBJ *l, int id);               /* 0x50ab50 */
 int gm_ListAmountById(struct AIOBJ *l, int id);          /* 0x50ab20 */
 int gm_BuildingClass(int kind);                          /* 0x501d80 */
-int gm_BuildingGoodsList(struct AIBLD *b, struct AIRECIPE *out,
+int gm_BuildingGoodsList(struct AIBLD *b, struct AIGOODSLIST *out,
                          int kind);                          /* 0x5098a0 */
 int gm_BuildingCondition(struct AIBLD *b);                       /* 0x508d70 */
 int gm_BuildingRank(struct AIBLD *b);                        /* 0x5090b0 */
@@ -379,7 +379,7 @@ int gm_JobSlots(int job, int *a, int *b);             /* 0x504100 */
 int gm_LikingChance(int a, int b, int c, int d);      /* 0x50b290 */
 struct AICHAR;
 int gm_MayRemoveChar(struct AICHAR *c);    /* 0x5075c0 */
-int gm_TrialBuildingKind(struct AIBLD *b); /* 0x50d060 */
+int gm_TheaterLevel(struct AIBLD *b); /* 0x50d060 */
 void gm_StatisticsScreen(void); /* 0x4f9e30, the city statistics screen */
 struct AITIME;
 void gm_ClockToDate(
