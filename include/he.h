@@ -436,6 +436,8 @@ int he_SeenShared(const struct AIJOB *e);
 /* the port's: he_FindEvent of the kind (key 0) walked by the records' id outside a shared region too (he_NextEvent
    goes on so): for a message's handler that walks a shared kind's records with an effect of its order */
 struct AIJOB *he_FindKindById(int kind);
+/* the same for the character's records (key 2, the index) of the kind */
+struct AIJOB *he_FindCharKindById(int chr, int kind);
 extern int
     he_LastSlot; /* 0x625718, the highest slot index given an event (he_OpenEventSlot), -1 = none; sv_UpdateCityPanel places the bar's end by it */
 extern int

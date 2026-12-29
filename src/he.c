@@ -991,6 +991,15 @@ AIJOB *he_FindKindById(int kind) {
   return e;
 }
 
+AIJOB *he_FindCharKindById(int chr, int kind) {
+  AIJOB *e;
+
+  he_FindById = 1;
+  e = he_FindEvent(2, HE_FIND_CHR, chr, HE_FIND_KIND, kind);
+  he_FindById = 0;
+  return e;
+}
+
 /* 0x53e4e0, spreads the gfx infos over the object `obj` (at most 0x20) on a circle around its position: radius 100 (0 for
    a single one), each at half its own height above obj's top */
 void he_SpreadGfxInfos(D3OBJECT *obj) {

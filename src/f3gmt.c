@@ -3764,7 +3764,9 @@ float gm_Mix2(float u, float v) {
    is 1), plus 0x5ba6b0 (c, 0x15a) / 6 for the skill 3, minus a penalty from the six counters of the word +0x2c
    (a jump table over the skills: fields at bits 4 / 8 / 12 / 17 / 20 / 25 times 0.0333 / 0.0555 / 0.1667), plus
    0.5 when the skill's privilege bit of flags1cc (0x800 / 0x200 / 0x400 for the skills 2 / 3 / 4) is set;
-   clamped to 0 .. 1 and scaled by 0.5 (0.75) when 0x56f3b0 (c) is 0 and 0x5ba6b0 (c, 0x2c4) is 0 (else) */
+   clamped to 0 .. 1 and scaled by 0.5 (0.75) when 0x56f3b0 (c) is 0 and 0x5ba6b0 (c, 0x2c4) is 0 (else).
+   The port's: the bonuses are added by the records' ids, which every machine shares, where the original's order of
+   their slots, outside a shared region each machine's own, could round a sum of three or more otherwise */
 float gm_GetSkill(AICHAR *c, int skill) {
   AICHAR *ch;
   AIJOB *it;
@@ -3778,7 +3780,7 @@ float gm_GetSkill(AICHAR *c, int skill) {
   s = ch->skills[skill] * 0.003968254f;
   if (skill != 1) {
     acc = 0.0f;
-    it = he_FindEvent(2, 2, ch->id, 0, HE_TALENT_BONUS);
+    it = he_FindCharKindById(ch->id, HE_TALENT_BONUS);
     while (it != 0) {
       if (it->skillBonusSkill1 == skill)
         acc = acc + it->skillBonusAdd1;
