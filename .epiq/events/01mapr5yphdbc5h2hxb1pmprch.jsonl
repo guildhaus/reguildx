@@ -1386,3 +1386,5 @@
 {"v":1,"id":["01MB20FFVFGWTTA2C6V4CYCA14","01MB20FFTDR2J3J72HT7W46KV3"],"add.issue":{"id":"01MB20FFVFEZZGPRH2DDPZ0Z7T","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","name":"B66 Original bug: a computer's capture for its own job says it takes the building but doesn't","rank":"fffffffff7ffffffffffffff"}}
 {"v":1,"id":["01MB20FFVGA799RHYQ3N7HHM86","01MB20FFVFGWTTA2C6V4CYCA14"],"edit.description":{"id":"01MB20FFVFEZZGPRH2DDPZ0Z7T","md":"cm_FightEndDialog, the computer's capture with k=0 (its own job's building): the news says it takes it into possession, but no ownership is sent. Approved by the user 2026-12-29: the computer takes the building, as the news says."}}
 {"v":1,"id":["01MB20FFVH3N4W40B30FNZWJ21","01MB20FFVGA799RHYQ3N7HHM86"],"add.issue.tag":{"id":"01MB20FFVFEZZGPRH2DDPZ0Z7T","tag":"01MAS5R5WZBBAGN2MNVF6GYZNQ"}}
+{"v":1,"id":["01MB20FMZW0BCEYR91JM7KG6C1","01MB20FFVH3N4W40B30FNZWJ21"],"add.issue.goal":{"id":"01MB20FFSXBN0XSY0PMGJE1EJK","goal":"01MAS64HTHF48C2WZ0Z5TKM306"}}
+{"v":1,"id":["01MB20FN13E84JA91G9HHT19V0","01MB20FMZW0BCEYR91JM7KG6C1"],"add.issue.goal":{"id":"01MB20FFVFEZZGPRH2DDPZ0Z7T","goal":"01MAS64HTHF48C2WZ0Z5TKM306"}}
