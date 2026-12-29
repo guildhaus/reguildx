@@ -1523,7 +1523,7 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
   return 1;
 }
 /* 0x4f1d50, counts the raised dead persons of the graveyard building o (kind 0x14 characters whose bld is o) into *n
-   (n may be 0); returns 1 while they are fewer than the building type's places k231 + k232, 0 when it is full, -1 for
+   (n may be 0); returns 1 while they are fewer than its type's staff places, 0 when it is full, -1 for
    a building that is no graveyard (kind 0x1d) or has no GVYARD */
 
 int gv_RoomForRaised(AIBLD *bld, int *n) {
@@ -1537,7 +1537,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
     return -1;
   if (bld->yard == 0)
     return -1;
-  places = t->k232 + t->k231;
+  places = t->staffPlaces1 + t->staffPlaces0;
   cnt = 0;
   for (c = ai_Chars; c < ai_Chars + 768; c++) {
     if (c->id != 0xffff && c->kind == AICHAR_UNDEAD && c->bld == bld)

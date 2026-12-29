@@ -1370,7 +1370,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
   return 0;
 }
 /* 0x4ba0c0, message 0x2e: frees the main object of one of c's class-1 / 2 buildings. One of those buildings is
-   picked, and when at least 2 of its kind-0 workers (fewer than k231 + k232 of the building type) all have a
+   picked, and when at least 2 of its kind-0 workers (fewer than its type's staff places) all have a
    gm_Liking (c, worker, 1) of at least a 0x19..0x2c roll, an AIMSG type 0x4a (free object) names the building
    (id, fromId, n), c, the object gm_BuildingMainObject (0x501b50) gives and the news text 0x12e7 + 0x2e, to the
    local player ai_PlayerId; the receive side (cm.c 0x4cbb90) finds that object and frees it (f3gm.c 0x5034b0).
@@ -1403,7 +1403,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
     if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b) {
       if (gm_Liking(c->id, i, 1) < r)
         goto none;
-      if (++k >= t->k231 + t->k232)
+      if (++k >= t->staffPlaces0 + t->staffPlaces1)
         goto none;
     }
   }

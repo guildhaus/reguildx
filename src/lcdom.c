@@ -624,7 +624,7 @@ void lc_PromoteWorker(AIBLD *bld, AICHAR *c) {
    the wage slider (AIBLD.wageRate AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX), the workers' treatment list (AIBLD.treatment, the texts 0x1a2e ..
    0x1a32; not for the guild classes), the bonus button 0x1a20 and, but for the classes 5 / 9, the master's row
    (the text 0x1a2d above it); pages 2 .. 4 hold up to 12 worker rows, two columns and two rows a page, as many as
-   the type has places (AIBTYPE.k231 + k232), all of them in one radio group. Then the cart list
+   the type has places (AIBTYPE.staffPlaces0 + staffPlaces1), all of them in one radio group. Then the cart list
    (ai_ShowBldCarts) and the frame pump (sv_RunFrame, this, 0x677c7): every frame the carts, the book and its
    keys (right / left turn the page); on page 1 a changed wage is sent as the field 0x3d, the balance line 0x1a2c
    is printed and the master's row follows the building's master (gm_FindCharacterByMaster). A click on a row
@@ -773,7 +773,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   j = 0;
   vp = &book->views[1];
   for (i = 0, pg = 1; i < 12; i++) {
-    if (i >= bt->k232 + bt->k231)
+    if (i >= bt->staffPlaces1 + bt->staffPlaces0)
       break;
     r = j / 2;
     if (r >= 2) {
@@ -1111,7 +1111,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
 /* 0x5ac110, the mercenary book of the building bld (ob_SOELDNERBUCH, the book model model; 3819 B): the
    personnel book's sibling for the mercenaries (the contact 0x592320): four pages ("Buch\Soeldnerbuch_1",
    "Buch\Personalbuch_2" .. _4), the bonus button 0x1a20 on page 1, up to 12 mercenary rows on pages 2 .. 4 (two
-   columns, two rows a page, as many as AIBTYPE.k231 + k232), their pictures in one radio group; the rows'
+   columns, two rows a page, as many as its type's staff places), their pictures in one radio group; the rows'
    controls are made and freed here (only the first six entry controls). Every frame (sv_RunFrame, this,
    0x677c7) the book and its keys, the bonus on page 1 (ai_AskBonusAmount split over the mercenaries, the group
    "pay_worker"), and the rows refilled from gm_ListWorkers' third list (the characters without a job): a new
@@ -1212,7 +1212,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   pg = 1;
   vp = &book->views[1];
   for (i = 0; i < 12; i++) {
-    if (i >= bt->k232 + bt->k231)
+    if (i >= bt->staffPlaces1 + bt->staffPlaces0)
       break;
     r = j / 2;
     if (r >= 2) {
@@ -1604,7 +1604,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
   pg = 1;
   vp = &book->views[1];
   for (i = 0; i < 12; i++) {
-    if (i >= bt->k232 + bt->k231)
+    if (i >= bt->staffPlaces1 + bt->staffPlaces0)
       break;
     r = j / 2;
     if (r >= 2) {

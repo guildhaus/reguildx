@@ -234,8 +234,9 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
       apprenticeKind; /* 0x230, the staff kind of its apprentices ("Schmiedelehrling", the personnel book's
                          "Lehrling"): a hire asks for one, and one with 4 years served (jobDays) is promoted
                          (ai_UpdateStaff, HE_BEFOERDERN) */
-  unsigned char k231; /* 0x231 */
-  unsigned char k232; /* 0x232 */
+  /* the staff places, summed by every reader; nothing tells the two apart */
+  unsigned char staffPlaces0; /* 0x231 */
+  unsigned char staffPlaces1; /* 0x232 */
   unsigned char journeymanWage; /* 0x233, the wage factor of journeymanKind (gm_JobWage); also the goods value's
                                    base (gm_ObjectValue, gm_ItemPrice) */
   unsigned char apprenticeWage; /* 0x234, the wage factor of apprenticeKind (gm_JobWage) */

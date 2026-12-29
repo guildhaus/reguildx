@@ -4035,7 +4035,7 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
    master's flags1b4 has AI_WORK_ORDER_STAFF, it tells the owner (message 0x32 from the building) the titled
    characters of the building whose job days (v174) have reached 4, counts the building's titled characters plus the
    nonzero ware counters of its kind 6 sales-tour event, and hires an apprentice (message 6 from the building,
-   arg[1] 1, arg[0] the type's apprenticeKind) when the count is below the type's k231 + k232 - the existing staff
+   arg[1] 1, arg[0] the type's apprenticeKind) when the count is below its type's staff places - the existing staff
    (flags1c8 bit 8), the master's budget and a random 0x48 roll permitting; the hire costs gm_JobCost(owner, type, -1,
    1), taken from the master's budget */
 
@@ -4091,7 +4091,7 @@ void ai_UpdateStaff(AICHAR *ch) {
         }
       }
       t = ch->bld->type;
-      if (n < ai_BTypesPtr[t].k231 + ai_BTypesPtr[t].k232) {
+      if (n < ai_BTypesPtr[t].staffPlaces0 + ai_BTypesPtr[t].staffPlaces1) {
         oc = &ai_Chars[ch->bld->owner];
         v = (int)gm_JobCost(oc, t, -1, 1);
         if (n != 0) {
@@ -4124,7 +4124,7 @@ void ai_UpdateStaff(AICHAR *ch) {
 /* 0x487ea0, the undertaker's production step: at the clock's hours 7, 12 and 18 (once each: flags1b4 bit 0x40,
    cleared at any other hour), for a building of another owner than a player (kind 6 / 7), or a player's whose
    master's flags1b4 has AI_WORK_ORDER_STAFF, it offers a grave of the building (gv_SendGrave of a random grave)
-   when the building's titled characters are fewer than the type's k231 + k232 staff limits; an existing titled
+   when the building's titled characters are fewer than its type's staff places; an existing titled
    staff (flags1c8 bit 8, unless there is none) and a random 0x48 roll against (0x12 - the count) * 2 can cancel the
    offer */
 
@@ -4147,7 +4147,7 @@ void ai_OfferGrave(AICHAR *ch) {
               ai_Chars[i].title != 0)
             n++;
         }
-        if (n < ai_BTypesPtr[bld->type].k231 + ai_BTypesPtr[bld->type].k232) {
+        if (n < ai_BTypesPtr[bld->type].staffPlaces0 + ai_BTypesPtr[bld->type].staffPlaces1) {
           if (n == 0 ||
               (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
             gv_SendGrave(ch->bld);
