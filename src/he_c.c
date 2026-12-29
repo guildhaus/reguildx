@@ -4186,7 +4186,8 @@ void he_RunKredit(AIJOB *e) {
    character, from -1, now, flags 9), the character's job becomes jobId - 1 (cm_SendSetJob) and the event is freed.
    Stages -2 / -1 free the event.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: the job and the passed exam
-   0x26, a shared question, in place */
+   0x26, a shared question, in place. A human's job goes only by the 0x26, which notes his job at its first run: the
+   original's job here as well came first, so the 0x26 promoted him a second time */
 
 void he_RunMasterExam(AIJOB *e) {
   AIJOB *w = e;
@@ -4207,8 +4208,8 @@ void he_RunMasterExam(AIJOB *e) {
         msg.time = ai_Time_rec;
         msg.arg[0] = e->ownerCh;
         cm_SendLongMessage(&msg);
-      }
-      cm_SendSetJob(c->netId, c->jobId - 1);
+      } else
+        cm_SendSetJob(c->netId, c->jobId - 1);
       he_FreeEvent(e);
     }
     return;
@@ -4315,9 +4316,21 @@ void he_RunMasterExamNotice(AIJOB *ev) {
 }
 /* 0x55ce00, the allocation handler of the passed master exam event 0x26: the event 0x25 record of the same character
    is ended (stage -1), the due clock is now. The port's: the announcement 0x25 is a shared question, which ends
-   itself once the exam is passed (he_RunMasterExamNotice) */
+   itself once the exam is passed (he_RunMasterExamNotice). A second exam of a character whose first is still
+   pending is freed: the exam window's test for a pending one cannot see a message still on its way, so two sends
+   of it would promote him twice */
 
-void he_AllocMasterExamPass(AIJOB *e) { e->end = ai_Time_rec; }
+void he_AllocMasterExamPass(AIJOB *e) {
+  int i;
+
+  for (i = 0; i <= he_EventTop; i++)
+    if (&he_Evts[i] != e && (unsigned char)he_Evts[i].kind == HE_MEISTER_BESTANDEN &&
+        he_Evts[i].ownerCh == e->ownerCh) {
+      he_FreeEvent(e);
+      return;
+    }
+  e->end = ai_Time_rec;
+}
 /* the passed exam e still holds: its character a human still in the game */
 static int he_ExamPassedHolds(AIJOB *e) {
   AICHAR *own = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
