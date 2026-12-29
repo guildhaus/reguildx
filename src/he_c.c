@@ -4281,7 +4281,8 @@ static void he_ExamNoticeWindow(AIJOB *ev) {
 }
 
 /* 0x55cc10's stage 1, the click on the announcement's window (he.h HECLICK): yes selects the object of the kind 0x13
-   of the character's home bld2 in the panel (sv_SelectPanelObject) */
+   of the character's home bld2 in the panel (sv_SelectPanelObject), a home without one (the original read it
+   unchecked) selects nothing */
 static void he_ExamNoticeClick(AIJOB *ev, int answer) {
   AICHAR *c;
   AIOBJ *o;
@@ -4291,7 +4292,8 @@ static void he_ExamNoticeClick(AIJOB *ev, int answer) {
   c = gm_FindChar(ev->ownerCh);
   if (c != 0 && c->bld2 != 0) {
     o = gm_Query((void *)c->bld2->objList, 2, 0, ob_ARBEITSZIMMER, 6);
-    sv_SelectPanelObject(c->bld2, o->objId, "");
+    if (o != 0)
+      sv_SelectPanelObject(c->bld2, o->objId, "");
   }
 }
 
