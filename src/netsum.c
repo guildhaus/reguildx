@@ -322,9 +322,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
      shared parts and its social actions), hashed by row */
   ns_Hex(r, "relations", ns_Fnv32(f3gmt_Relations_tbl[c - ai_Chars], sizeof(f3gmt_Relations_tbl[0])));
   ns_Hex(r, "relationMem", ns_Fnv32(ai_RelationMem_arr[c - ai_Chars], sizeof(ai_RelationMem_arr[0])));
-  /* the scene party it is in: written by messages (the ready, the end; cmscene.c); the pending
-     parties' run at the day end sets a player's own until its message puts it back (ai_RunPendingParties), while no
-     minute runs */
+  /* the scene party it is in: written by messages (the ready, the end; cmscene.c) */
   ns_Int(r, "partyId", c->partyId);
   /* local: the raw kind */
   ns_Local(r, 1);

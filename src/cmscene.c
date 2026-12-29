@@ -4987,6 +4987,12 @@ G28REC *cm_RunningCopy(int id) {
     return &cm_RunRecord;
   return 0;
 }
+
+int cm_PartyIsOurs(int id) {
+  G28REC *p = cm_CurrentFight != 0 ? cm_CurrentFight : cm_PartyById(id);
+
+  return p != 0 && p->id == id && cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) != 0;
+}
 /* the port's: 1 when this machine would still run the party p's cutscene (cm_UpdateParties' decision, without its
    writes) */
 static int cm_PartyOwed(G28REC *p) {
@@ -5208,16 +5214,18 @@ static G28REC *cm_NextPendingParty(void) {
 }
 /* 0x4e4f80, runs all pending parties (cm_FirstPendingParty) of the player pl that he is a member of: his
    partyId holds the id of the party while it runs (cm_ExecCutscene), every party is dropped (cm_ClearParty)
-   and the field is sent back (cm_AddFieldValue / cm_SendFieldValues); 1 when one ran */
+   and the field is sent back (cm_AddFieldValue / cm_SendFieldValues); 1 when one ran.
+   The port's: the link is left alone. The original wrote it on this machine alone for the run and sent the old
+   one back after it, which brought back the link to a party ended meanwhile; what read it for the run goes by the
+   running cutscene (cm_PartyIsOurs) */
 
 char ai_RunPendingParties(int pl) {
   G28REC *p;
   CMPARTYCHECK *chk;
   char ret;
-  int save, id;
+  int id;
 
   ret = 0;
-  save = ai_Chars[pl].partyId;
   /* the port's: done with here instead of dropped (the shared lifetime, above); their ends come later */
   while ((p = cm_NextPendingParty()) != 0) {
     id = p->id;
@@ -5225,17 +5233,12 @@ char ai_RunPendingParties(int pl) {
     chk->id = id;
     chk->stage = CM_CHECK_DONE;
     if (cm_IsPartyMember(ai_Chars[pl].netId, p) != 0) {
-      ai_Chars[pl].partyId = id;
       cm_RunParty(p);
-      ai_Chars[pl].partyId = -1;
       ret = 1;
     }
     if (p->id == id)
       cm_PartyDoneHere(p, chk);
   }
-  cm_BeginFieldBlock(&ai_Chars[pl], ai_Chars[pl].netId);
-  cm_AddFieldValue(4, 1, (char *)&ai_Chars[pl].partyId - cm_FieldObject, &save);
-  cm_SendFieldValues();
   return ret;
 }
 /* 0x4e5050, the used party of the kind a with the thing b: its record, 0 without */

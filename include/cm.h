@@ -513,6 +513,10 @@ int cm_EndParty(int id);                        /* ends the party id here: 0 whe
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
 int cm_PartyEndArrived(const int *arg);         /* CMSYS_PARTY_END's */
 struct G28REC *cm_RunningCopy(int id);          /* the copy the party id's cutscene runs on here, 0 without */
+/* 1 when this machine's player is a member of the party id: of the cutscene running here, else of the shared
+   record while none runs. A machine's own part of a party's cutscene (its readies, its cut entries) goes by it, not
+   by the player's link (AICHAR.partyId), which the party's messages write on every machine */
+int cm_PartyIsOurs(int id);
 void ord_AddGridAmount(int who, unsigned char kind, int *px,
                        int *py);  /* 0x4f8460, gv.h (ord.c) */
 void ord_AdvanceRatingBase(void); /* 0x4f9c00, ord.c */

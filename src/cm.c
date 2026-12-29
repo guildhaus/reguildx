@@ -5909,7 +5909,8 @@ int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
 /* 0x4cc1b0, handler of message 0x50: when the message's fight is our player's party, the entry m->cutEntry.entry is
    stored into the cutscene record of player m->cutEntry.playerId, in the slot of its character (a fighter or any
    character; cm_CutEntrySlot finds or takes the slot); an entry of state 0 frees the slot again (charId -1). Returns 1
-   for a message of another fight, else 0 */
+   for a message of another fight, else 0. The port's: our player's party is the one he is a member of here
+   (cm_PartyIsOurs); the original's was his link (AICHAR.partyId), which its day end wrote on this machine alone */
 
 int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
   CMCUTINFO *rec;
@@ -5917,7 +5918,7 @@ int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
   AICHAR *c;
   int i;
 
-  if (m->cutEntry.fightId != ai_Chars[ai_PlayerId].partyId)
+  if (cm_PartyIsOurs(m->cutEntry.fightId) == 0)
     return 1;
   for (i = 0; i < 16; i++) {
     if (cm_CutInfos[i].playerId == m->cutEntry.playerId) {
@@ -5949,7 +5950,7 @@ int cm_ExCutEntryUpdate(G17MSG *m, G17STAT *s) {
   CMCUTENTRY *r;
   int i;
 
-  if (m->cutEntry.fightId != ai_Chars[ai_PlayerId].partyId)
+  if (cm_PartyIsOurs(m->cutEntry.fightId) == 0)
     return 1;
   for (i = 0; i < 16; i++) {
     if (cm_CutInfos[i].playerId == m->cutEntry.playerId) {

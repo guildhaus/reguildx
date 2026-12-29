@@ -7379,10 +7379,12 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
     if (sv_Frames[sv_FrameDepth].cb != cb)
       di_ClearButtons();
     if (ai_PlayerId != AI_NO_CHAR) {
+      /* the port's: his party is the cutscene running here, else his link, which the original's day end set for
+         its run on this machine alone (cmscene.c ai_RunPendingParties) */
       if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
            ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
           ai_Chars[ai_PlayerId].health == 0 && sv_FrameDepth > sv_FrameBase &&
-          (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0 &&
+          ((party = cm_CurrentFight) != 0 || (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0) &&
           party->kind == 8 && (mask & 0x10000) == 0) {
         sv_PopRequest = sv_FrameDepth - sv_FrameBase;
         sv_SetStatusText(txt_Ptrs[TXT_ABOUT_TO_DIE]);
