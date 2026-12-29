@@ -495,7 +495,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     }
   } else if (sv_QuickJump.record != sv_PanelShown) {
     if (o == cur && gm_IsHomeType(cur) != 0) {
-      o->mainRoom = sv_QuickJump.record->id;
+      ai_SetPanelRoom(o, sv_QuickJump.record->id);
       if (sv_PanelShown != 0) {
         sv_PopRequest = (sv_FrameDepth - sv_FrameBase) + 1;
         return;
@@ -505,7 +505,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     }
     old = sv_PanelShown;
     oldv = ai_FrameWait;
-    o->mainRoom = sv_QuickJump.record->id;
+    ai_SetPanelRoom(o, sv_QuickJump.record->id);
     if (gm_IsHomeType(o) == 0 && gm_IsType10(o) == 0) {
       sv_PanelShown = sv_QuickJump.record;
       sv_QuickJump.panelFlag = 0;
@@ -4225,7 +4225,7 @@ void sv_UpdatePanel(void) {
         perms = gm_PermissionBits(ai_PlayerId, ai_FallbackBuilding, 0, 0);
       else {
         room = gm_Query(ai_FallbackBuilding->objList, 1, 0,
-                        ai_FallbackBuilding->mainRoom);
+                        ai_PanelRoom(ai_FallbackBuilding));
         perms = gm_PermissionBits(ai_PlayerId, 0, room, 0);
       }
     } else {
@@ -4235,7 +4235,7 @@ void sv_UpdatePanel(void) {
     }
     sv_PanelPerms = perms;
     if (ai_PlayerBuilding != 0 && (sv_PanelPerms & 0x10) != 0)
-      ai_TechTreeWindow(ai_PlayerBuilding, ai_PlayerBuilding->mainRoom);
+      ai_TechTreeWindow(ai_PlayerBuilding, ai_PanelRoom(ai_PlayerBuilding));
     else if (ai_FallbackBuilding != 0 && sv_PanelShown == 0)
       ai_BuildingWindow(ai_FallbackBuilding);
     else if (ai_FallbackBuilding != 0 && (sv_PanelPerms & 0x10) != 0)
@@ -5922,7 +5922,7 @@ void sv_HandleRightClick(unsigned fl) {
       if (sv_ClickedContact != 0 && ai_SelectedCount == 0 &&
           sv_OtherSelected == 0) {
         sb_PlaySample(snd_RoomBank, "RaumWechseln_s", 1, 0x3f, 0x7f, 0, 0);
-        ai_PlayerBuilding->mainRoom = sv_ClickedContact->id;
+        ai_SetPanelRoom(ai_PlayerBuilding, sv_ClickedContact->id);
         sv_PopRequest = sv_FrameDepth - sv_FrameBase + 1;
         d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
         d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);

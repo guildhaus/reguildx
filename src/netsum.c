@@ -466,9 +466,9 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
      character's (main.c main_EndRound) */
   ns_Int(r, "budget", b->budget);
   ns_Setting(r, b);
-  /* local: the panel's room and production scroll position, the chimney smoke effect */
-  ns_Local(r, 1);
   ns_Uint(r, "mainRoom", b->mainRoom);
+  /* local: the production scroll position, the chimney smoke effect */
+  ns_Local(r, 1);
   ns_Int(r, "prodScroll", b->prodScroll);
   ns_Int(r, "smokeEffect", b->smokeEffect);
   ns_Local(r, 0);

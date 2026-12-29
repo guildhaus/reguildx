@@ -3703,7 +3703,7 @@ void init_PlayGraveyardSound(AIBLD *bld) {
 
   gm_ClockSeason(&ai_Time_rec);
   if (bld != 0) {
-    if (gm_IsHomeType(bld) != 0 && bld->mainRoom == ob_AUSSEN_RAUM && bld->type == gb_WALDSTUECK)
+    if (gm_IsHomeType(bld) != 0 && ai_PanelRoom(bld) == ob_AUSSEN_RAUM && bld->type == gb_WALDSTUECK)
       init_PlayTownSound("AesteKnacken_s", 0x50, 8000);
   }
 }

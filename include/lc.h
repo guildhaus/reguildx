@@ -796,6 +796,10 @@ int ai_UpdateProdGoodsList(struct AIBLD *bld,
                            struct AIOBJ *store);                /* 0x58d720 */
 void ai_MarketStandListener(struct AIBLD *market);              /* 0x59a800 */
 void ai_EnterBuilding(struct AIBLD *b, int mainRoom);           /* 0x59e420 */
+/* the port's: the room a building's panel shows, this machine's own (lc.c) */
+unsigned short ai_PanelRoom(const struct AIBLD *b);
+void ai_SetPanelRoom(const struct AIBLD *b, unsigned short room);
+void ai_ResetPanelRooms(void);
 void ai_EnterOwnBuilding(struct AIBLD *b);                      /* 0x59ee40 */
 void ai_TownCashContact(struct AIBLD *bld, struct AIOBJ *room); /* 0x59fca0 */
 void ai_TownHallContact(struct AIBLD *building,

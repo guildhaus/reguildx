@@ -3794,8 +3794,8 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
   if (cm_SkipEvents != 0)
     return;
   b = o;
-  if ((ai_PlayerBuilding == b && b->mainRoom == id) ||
-      (ai_FallbackBuilding == b && b->mainRoom == id)) {
+  if ((ai_PlayerBuilding == b && ai_PanelRoom(b) == id) ||
+      (ai_FallbackBuilding == b && ai_PanelRoom(b) == id)) {
     if (cm_CurrentFight->flags & 0x20) {
       d2_ClearSurface(d2_ScreenSurf);
     }

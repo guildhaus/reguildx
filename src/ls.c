@@ -476,7 +476,7 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(b->name, 0x20)
       LS_W(&b->masterId, 2)
       LS_W(&b->owner, 2)
-      LS_W(&gm_SharedMainRoom[b - ai_lpBuildings], 2) /* the port's: its own in the local trailer */
+      LS_W(&b->mainRoom, 2)
       LS_W(&b->saved2b, 4)
       LS_W(&b->saved2f, 1)
       LS_W(&b->side, 1)
@@ -1483,10 +1483,10 @@ typedef struct LSLOCAL {
   int boxes;            /* the message boxes after them, as the event table's records (ls_WriteEvent) */
 } LSLOCAL;
 
-typedef struct LSLOCALBLD { /* a building's own view: its panel's room (AIBLD.mainRoom) and, a bank's, the offers
+typedef struct LSLOCALBLD { /* a building's own view: its panel's room (lc.c ai_PanelRoom) and, a bank's, the offers
                                kept for this machine's player (AIBLD.credits) */
   int id;
-  unsigned short mainRoom;
+  unsigned short panelRoom;
   unsigned short pad;
   ORDCREDIT credits[3];
 } LSLOCALBLD;
@@ -1558,7 +1558,7 @@ static int ls_WriteLocal(VFSFILE *f) {
 
       memset(&bld, 0, sizeof(bld));
       bld.id = ai_lpBuildings[k].id;
-      bld.mainRoom = ai_lpBuildings[k].mainRoom;
+      bld.panelRoom = ai_PanelRoom(&ai_lpBuildings[k]);
       if (ls_IsBank(&ai_lpBuildings[k]))
         memcpy(bld.credits, ai_lpBuildings[k].credits, sizeof(bld.credits));
       LS_W(&bld, sizeof(bld))
@@ -1727,7 +1727,8 @@ static void ls_ApplyLocalBuildings(void) {
     b = gm_FindBuildingById(bld.id);
     if (b == 0)
       continue;
-    b->mainRoom = bld.mainRoom;
+    if (bld.panelRoom != b->mainRoom)
+      ai_SetPanelRoom(b, bld.panelRoom);
     if (ls_IsBank(b))
       memcpy(b->credits, bld.credits, sizeof(b->credits));
   }
@@ -2033,7 +2034,6 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->masterId, 2)
     LS_R(&b->owner, 2)
     LS_R(&b->mainRoom, 2)
-    gm_SharedMainRoom[k] = b->mainRoom;
     LS_R(&b->saved2b, 4)
     LS_R(&b->saved2f, 1)
     LS_R(&b->side, 1)

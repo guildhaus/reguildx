@@ -64,7 +64,8 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                    buildings up by it, am.c 0x497cf0; the upgrade message goes to it) */
   unsigned short owner; /* 0x27, index into ai_Chars */
   unsigned short
-      mainRoom; /* 0x29, the room (scene record) the building's panel opens with: sv_UpdatePanel passes it to ai_TechTreeWindow where it passes sv_PanelShown->type for a shown room (reasoned) */
+      mainRoom; /* 0x29, the building's main room (scene record), as its creation chose it; the original also kept the
+                   room its panel showed here, the port's own on each machine (lc.c ai_PanelRoom) */
   int saved2b; /* 0x2b, saved and loaded whole (ls_WriteBuildings); no reader read yet */
   unsigned char
       saved2f; /* 0x2f, saved and loaded (ls_WriteBuildings); no reader read yet */

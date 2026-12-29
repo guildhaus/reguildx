@@ -2517,7 +2517,7 @@ void ai_HandleMapKey(void) {
           sv_FlyCameraToObject(p);
           return;
         }
-        sv_SelectPanelObject(p, p->mainRoom, "");
+        sv_SelectPanelObject(p, ai_PanelRoom(p), "");
       } else {
         u = gm_PermissionBits(ai_PlayerId, p, 0, 0);
         if (u & 1) {
@@ -2717,8 +2717,8 @@ void ai_GameFrame(void) {
         if (gm_IsHomeType(b) != 0 && ai_ScriptQuery(0x1b, b, 0, 0) == 1)
           ai_EnterOwnBuilding(b);
         else if (gm_IsType10(b) == 0 &&
-                 ai_ScriptQuery(0x19, b, 0, b->mainRoom) == 1)
-          ai_EnterBuilding(b, b->mainRoom);
+                 ai_ScriptQuery(0x19, b, 0, ai_PanelRoom(b)) == 1)
+          ai_EnterBuilding(b, ai_PanelRoom(b));
       }
     }
     if (ai_MarketBuilding != 0)
@@ -2727,7 +2727,7 @@ void ai_GameFrame(void) {
       /* the building the info panel picked */
       b = sv_QuickJump.object;
       if (sv_QuickJump.record != 0) {
-        b->mainRoom = sv_QuickJump.record->id;
+        ai_SetPanelRoom(b, sv_QuickJump.record->id);
         if ((b->flags5a & 1) != 0) {
           sv_QuickJump.panelFlag = 0;
         } else {
@@ -2736,7 +2736,7 @@ void ai_GameFrame(void) {
           if (gm_IsHomeType(b) != 0) {
             ai_EnterOwnBuilding(b);
           } else if (gm_IsType10(b) == 0) {
-            ai_EnterBuilding(b, b->mainRoom);
+            ai_EnterBuilding(b, ai_PanelRoom(b));
           } else if (gm_IsType10(b) != 0) {
             sv_FlyCameraToObject(b);
             sv_QuickJump.panelFlag = 0;
@@ -8847,9 +8847,9 @@ void ai_SwitchRoom(int index, unsigned room) {
       if (p == 0)
         return;
     }
-    ai_PlayerBuilding->mainRoom = p->id;
+    ai_SetPanelRoom(ai_PlayerBuilding, p->id);
   } else
-    ai_PlayerBuilding->mainRoom = room;
+    ai_SetPanelRoom(ai_PlayerBuilding, room);
   sv_PopRequest = (sv_FrameDepth - sv_FrameBase) + 1;
   d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
   d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
@@ -8935,10 +8935,33 @@ typedef struct SVSAVEDVIEW {
   D3VECTOR rot;
 } SVSAVEDVIEW;
 
+/* the port's: the room each building's panel shows, which the original kept in AIBLD.mainRoom: this machine's
+   presentation sets it (ai_EnterBuilding, the panel's room buttons), so it is its own, by the building's slot and
+   for its id; a building's panel without one shows its main room (AIBLD.mainRoom, shared code's) */
+static struct {
+  int id;
+  char set;
+  unsigned short room;
+} ai_PanelRooms[AI_MAX_BUILDINGS];
+
+unsigned short ai_PanelRoom(const AIBLD *b) {
+  int k = (int)(b - ai_lpBuildings);
+
+  return ai_PanelRooms[k].set && ai_PanelRooms[k].id == b->id ? ai_PanelRooms[k].room : b->mainRoom;
+}
+void ai_SetPanelRoom(const AIBLD *b, unsigned short room) {
+  int k = (int)(b - ai_lpBuildings);
+
+  ai_PanelRooms[k].id = b->id;
+  ai_PanelRooms[k].set = 1;
+  ai_PanelRooms[k].room = room;
+}
+void ai_ResetPanelRooms(void) { memset(ai_PanelRooms, 0, sizeof(ai_PanelRooms)); }
+
 /* 0x59e420, enters the building b at its room mainRoom (0: from the town): when ai_MayEnterBuilding refuses, nothing
    happens; else the town view is saved, the entry sound played ("EigenesGebaeudeBetreten_s" at the player's own
    building, "FremdesGeschaeftBetreten_s" at another's) and the building's voices loaded; then per frame the
-   room b->objList holds for b->mainRoom (gm_Query) is shown: a room of another universe is loaded (its scene
+   room b->objList holds for ai_PanelRoom(b) (gm_Query) is shown: a room of another universe is loaded (its scene
    reloaded when dirty), selected and set up for the building (the camera at its saved place, at a foreign
    building of class 1 / 8 at its view 5), the scene's event 4 fired, and the room's handler runs (the switch on
    its kind: the contact listeners and windows of this unit); after it the scene's event 5, the waiting scripts and
@@ -8966,7 +8989,7 @@ void ai_EnterBuilding(AIBLD *b, int mainRoom) {
   sv_ClearSelection();
   scene = d3_CurrentScene;
   sv_LastRoom = 0;
-  b->mainRoom = (unsigned short)mainRoom;
+  ai_SetPanelRoom(b, (unsigned short)mainRoom);
   view.pos.x = sv_CamPos_arr.x;
   view.pos.y = sv_CamPos_arr.y;
   view.pos.z = sv_CamPos_arr.z;
@@ -8982,11 +9005,11 @@ void ai_EnterBuilding(AIBLD *b, int mainRoom) {
     sb_PlaySample(snd_RoomBank, "FremdesGeschaeftBetreten_s", 1, 0x3f, 0x7f, 0,
                   0);
   strcpy(ch_StepSample, "normal_s");
-  gm_Query(b->objList, 1, 0, b->mainRoom);
+  gm_Query(b->objList, 1, 0, ai_PanelRoom(b));
   snd_LoadBuildingVoices(b);
   do {
     sv_FrameBase = sv_FrameDepth + 1;
-    room = gm_Query(b->objList, 1, 0, b->mainRoom);
+    room = gm_Query(b->objList, 1, 0, ai_PanelRoom(b));
     if (room != 0) {
       universe = init_ObjectUniverse[room->id];
       if (universe != -2) {
@@ -9004,12 +9027,12 @@ void ai_EnterBuilding(AIBLD *b, int mainRoom) {
         evt_NoGroup = room->objId;
         ch_CurrentGroup = b->id;
         ch_CurrentScriptGroup = room->objId;
-        b->mainRoom = room->id;
+        ai_SetPanelRoom(b, room->id);
         d3if_SelectScene(init_ObjectUniverse[room->id], 0);
         d3_InflateScene(3);
         d3_ForEachObject2(d3_DefaultScene, 0, 0xe0, d3s_ResetShadows);
         init_SetCharacterAnimations(b);
-        init_ShowBuildingScene(ai_PlayerBuilding, ai_PlayerBuilding->mainRoom);
+        init_ShowBuildingScene(ai_PlayerBuilding, ai_PanelRoom(ai_PlayerBuilding));
         init_FinishBuildingScene(ai_PlayerBuilding, sv_PanelShown);
         d3_SetObjectPos(d3_pCamera, &d3_pCamera->savedPos);
         d3_SetObjectRot(d3_pCamera, &d3_pCamera->savedRot);
@@ -9392,10 +9415,10 @@ void ai_EnterOwnBuilding(AIBLD *b) {
 }
 /* 0x59f410, runs the room object room of the building the player is in (ai_FallbackBuilding, entered through
    ai_EnterOwnBuilding): the town view and the border scroll are saved; a room with a universe of its own is loaded
-   (when new or dirty), becomes the building's mainRoom, is selected and set up (the scene's event 4, the camera at
-   its saved place); the room's handler runs with the ambient sounds off (the switch on its kind, ai_PumpFrames for
-   the others); after it the saved script is stopped, the scene's event 5 fired, the building goes back to its room
-   0xfd (gm_Query: its object of kind 6) and the view and border scroll are restored */
+   (when new or dirty), becomes the building's panel room (ai_PanelRoom), is selected and set up (the scene's event
+   4, the camera at its saved place); the room's handler runs with the ambient sounds off (the switch on its kind,
+   ai_PumpFrames for the others); after it the saved script is stopped, the scene's event 5 fired, the building goes
+   back to its room 0xfd (gm_Query: its object of kind 6) and the view and border scroll are restored */
 
 void ai_RunObjectRoom(AIOBJ *room) {
   int scene;
@@ -9429,7 +9452,7 @@ void ai_RunObjectRoom(AIOBJ *room) {
       init_LoadObjectScene(room->id);
       d2_CutsceneActive = 0;
     }
-    ai_FallbackBuilding->mainRoom = room->id;
+    ai_SetPanelRoom(ai_FallbackBuilding, room->id);
     d3if_SelectScene(init_ObjectUniverse[room->id], 0);
     d3_InflateScene(3);
     init_ShowBuildingScene(ai_FallbackBuilding, room->id);
@@ -9515,7 +9538,7 @@ void ai_RunObjectRoom(AIOBJ *room) {
   d3_DeflateScene(3);
   d3if_SelectScene(scene, 0);
   sv_PanelShown = 0;
-  ai_FallbackBuilding->mainRoom = ob_AUSSEN_RAUM;
+  ai_SetPanelRoom(ai_FallbackBuilding, ob_AUSSEN_RAUM);
   evt_NoGroup = 0;
   ch_CurrentGroup = ai_FallbackBuilding->id;
   home = gm_Query(ai_FallbackBuilding->objList, 2, 6, 0, ob_AUSSEN_RAUM);

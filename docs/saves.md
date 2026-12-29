@@ -17,11 +17,11 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's
   header fields (name, worth and the rest `main.c` reads for the join), the building and room its view showed, every
   player record's camera and odds of the dice and poker games (`AIFIN.duelBias`, `tavernChance`, `pokerChance`, which
-  only the player's own machine sets), each building's room its panel entered last (`AIBLD.mainRoom`, lc.c
-  `ai_EnterBuilding`), the banks' offers (`AIBLD.credits`, kept for the machine's player, f3gmt.c
-  `gm_GetCreditOffers`), the shown camera, the quick list's function keys and the message boxes (`HE_MESSAGEBOX`,
-  made only where their player plays). A load reads the save whole first and lays the trailer over
-  the shared part; a save without one loads as written.
+  only the player's own machine sets), each building's room its panel shows (lc.c `ai_PanelRoom`; the original kept
+  it in `AIBLD.mainRoom`, which the port leaves to shared code), the banks' offers (`AIBLD.credits`, kept for the
+  machine's player, f3gmt.c `gm_GetCreditOffers`), the shown camera, the quick list's function keys and the message
+  boxes (`HE_MESSAGEBOX`, made only where their player plays). A load reads the save whole first and lays the trailer
+  over the shared part; a save without one loads as written.
 
 The upgrade effect's mark lives in f3init.c's table while the game runs (`init_MarkUpgrade`); the save writes it into
 flags13 (0xa0) as the original did, and a load moves it back out.
@@ -67,8 +67,7 @@ playing (`ai_FirstHomePlayer`) has the game: his character is the header's playe
 `AICHAR_PLAYER` and the other humans `AICHAR_NETPLAYER`. A load gives its own machine's player and kinds back from the
 trailer. What else each machine has its own way is written alike:
 - the header's view: no building and no room (-1); the player records' cameras: zero; their odds: the day's start
-  values (0.5, 1, 1); a building's main room: the one its creation chose (`gm_SharedMainRoom`); the banks' offers:
-  none;
+  values (0.5, 1, 1); the banks' offers: none;
 - the events: the shared ones in the order of their ids, not of their slots; the message boxes go to the trailer;
 - a cart's job (a pointer into `he_Evts`): 0;
 - the quick list: none;

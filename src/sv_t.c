@@ -718,8 +718,10 @@ void ai_HookChapter2Step2(int arg) {
   if (arg)
     return;
   b = gm_BuildQuery(1, 5, gt_RATHAUS);
-  if (b)
+  if (b) {
     b->mainRoom = ob_RATHAUS_HALLE;
+    ai_SetPanelRoom(b, ob_RATHAUS_HALLE);
+  }
 }
 /* 0x5768d0, the kind 0x19 with a record whose word is 0x10e moves the pending state to 0xb (1), else 3 */
 
