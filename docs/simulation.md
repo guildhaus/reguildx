@@ -234,7 +234,9 @@ the game's ticks (`tb_GameTicks`), so that the answer time is the same at every 
   waits, at most 1190 ticks, `cm_DuelSceneTicks`). A phase's shots
   and rolls are settled at its end in the order of the original's turns, a shot in its turn (the original's landed
   when its animation reached it, which the scene's frames decided), its hit taken at once; the cheaters' seconds'
-  shots come at the end of the first phase, and a duellist down ends the duel;
+  shots come at the end of the first phase. The hit that takes a duellist under a fifth of his life downs him, which
+  ends the duel (the original checked before the hit: the next shot at him downed him, also a miss, and that hit's
+  damage was not taken);
 - each with 72 ticks (1 s, the longest lookahead) for the answer's way.
 
 What the original asked a player in the cutscene is asked while the run is open, on the machine of the player who

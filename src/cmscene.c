@@ -2644,8 +2644,7 @@ static void cm_AskTrial(G28REC *p) {
    and at its end (cm_ResolveDuel). Its cutscene shows each phase as it is settled and asks the next in it */
 #define CM_DUEL_ROUNDS 3
 enum { CM_DUEL_MISS = -1, CM_DUEL_SKIPPED = -2 };
-/* a shot's outcome: CM_DUEL_MISS, the damage of a hit, or CM_DUEL_SANK + 0 (a miss) or + damage + 1 (a hit) when the
-   target sank (cm_DuelSinkDown: the hit's damage not taken off) */
+/* a shot's outcome: CM_DUEL_MISS, the damage of a hit, or CM_DUEL_SANK + the damage of a hit that downed the target */
 #define CM_DUEL_SANK 0x1000
 typedef struct CMDUELRUN {
   int v024[2];                      /* the duellists' life offsets, as cm_RunDuel's copies take the hits */
@@ -2797,7 +2796,9 @@ void cm_SinkDownAction(CHACTION *a) {
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
 /* 0x4de530, a fighter whose life (0x4fc8e0) is under 0.2 sinks to the ground ("bewegung/zu_boden_sinken"): 1.
-   The port's: whether he sinks is the duel's shared run's (cm_DuelShot), dmg its logged shot */
+   The port's: whether he sinks is the duel's shared run's (cm_DuelShot), dmg its logged shot. @original the check
+   came before the shot's damage: the hit that took him under 0.2 did not down him, the next shot at him did, a miss
+   too, its damage not taken */
 
 int cm_DuelSinkDown(AICHAR *c, int dmg) {
   AICHAR *ch = c;
@@ -2848,7 +2849,7 @@ void cm_DuelShotAction(CHACTION *a) {
   tg = a->shot.target;
   /* the port's: the shot's outcome is the shared run's (cm_DuelShot), as cm_RunDuel / cm_DuelRound queued it */
   shot = cm_DuelShownShot[cm_DuelSide(a->shot.shooter)];
-  dmg = shot >= CM_DUEL_SANK ? shot - CM_DUEL_SANK - 1 : shot;
+  dmg = shot >= CM_DUEL_SANK ? shot - CM_DUEL_SANK : shot;
   hit = dmg >= 0;
   if (hit) {
     if (tg == cm_DuelLeftPtr)
@@ -3447,15 +3448,16 @@ static int cm_DuelShot(const G28REC *m, CMDUELRUN *d, int s, const int insult[2]
       dmg = (int)(dmg * 0.75f);
     d->score[t] = (unsigned char)(d->score[t] + dmg);
   }
-  if (cm_DuelRatio(m, d, t) < 0.2) {
-    d->over = 1;
-    return CM_DUEL_SANK + (hit ? dmg + 1 : 0);
-  }
   if (!hit)
     return CM_DUEL_MISS;
   b = (float)(tg->f01c * 0.01 * dmg);
   d->v024[t] = (int)(d->v024[t] - b);
   gm_AddHealth(tg->id, (int)-b);
+  /* @original cm_DuelSinkDown checked the life before the hit (see there) */
+  if (cm_DuelRatio(m, d, t) < 0.2) {
+    d->over = 1;
+    return CM_DUEL_SANK + dmg;
+  }
   return dmg;
 }
 

@@ -324,5 +324,6 @@ year 2 07:01 AUCTION 30.0 3000 expect issued
 # the first other player, votes and sentences with their first buttons, the computers as their callback decides.
 year 2 12:00 SCENE 2 2 20 expect issued
 # The player's duel against the weakest citizen or computer that holds an office, wounded (OFFICEDUEL, run shared as
-# DUEL's): the test player's cheat downs it, and it loses its office, every player told by a notice.
+# DUEL's), the player's shooting skill the highest: the test player's hit downs it, and it loses its office, every
+# player told by a notice.
 year 2 19:00 OFFICEDUEL 0 expect issued

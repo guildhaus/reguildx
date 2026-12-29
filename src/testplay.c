@@ -2490,6 +2490,7 @@ static AICHAR *tp_OfficeHolder(int k) {
 static void tp_Duel(const TPSTEP *st, const char *line) {
   AICHAR *other = st->cmd == TP_OFFICEDUEL ? tp_OfficeHolder(st->args[0]) : tp_OtherPlayer(st->args[0]);
   G28REC party;
+  unsigned char best = 0xff;
 
   if (other == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no such player", line);
@@ -2506,9 +2507,14 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
   /* OFFICEDUEL's office holder is wounded to a twentieth of his life (gm_AddHealth's field delta, the message a hit
-     sends), so that the first shot at him, a hit or not, downs him (cm_DuelSinkDown) after the half hour's healing */
-  if (st->cmd == TP_OFFICEDUEL)
+     sends), so that a hit downs him (cm_DuelShot) after the half hour's healing; the player's shooting skill is the
+     highest (a field value), so that one of his shots hits (0.8 each) */
+  if (st->cmd == TP_OFFICEDUEL) {
     gm_AddHealth(other->id, (int)(gm_CharacterBaseHealth(other) * 0.05f - gm_CharacterHealth(other)));
+    cm_BeginFieldBlock(&ai_Chars[ai_PlayerId], ai_Chars[ai_PlayerId].netId);
+    cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, skills[3]), &best);
+    cm_SendFieldValues();
+  }
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d)", line, ai_Chars[ai_PlayerId].netId,
                ai_Chars[ai_PlayerId].kind, other->netId, other->kind);
   cm_SendNewParty(&party);

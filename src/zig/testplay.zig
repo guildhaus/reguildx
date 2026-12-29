@@ -191,7 +191,8 @@
 //!                                  shoot every round
 //!   OFFICEDUEL <k>                 the same duel against the k-th living citizen or computer player that holds an
 //!                                  office, the weakest first, wounded to a twentieth of its life by the message a
-//!                                  hit sends: the first shot at it downs it, and it loses the office
+//!                                  hit sends, the player's shooting skill the highest: a hit downs it, and it loses
+//!                                  the office
 //!   WEDDING <k> <m>                m minutes later the wedding of the player and its k-th courtship candidate (as
 //!                                  SPOUSE's), the party an accepted courtship posts (he_person.c), the player its
 //!                                  host: it runs shared (cmscene.c cm_StepPartyRun), shown on the player's
