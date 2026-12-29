@@ -567,6 +567,10 @@ extern unsigned int ch_TickKey; /* the port's: the tick's key of the characters'
 extern int ch_TickStep; /* the port's: nonzero while ch_Update runs as the tick's step (sv_SimTick) */
 unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
 unsigned int ch_Birth(const CHARACTER *ch); /* the port's: CHARACTER.birth */
+/* the port's: the characters in the order of the last step (ch_Update's): their count, and the k-th, 0 when it was
+   deleted since or its slot holds another */
+int ch_OrderCount(void);
+CHARACTER *ch_OrderAt(int k);
 /* the port's: the cache name of ch's morph animation into name (16 bytes or more) */
 void ch_MorphName(const CHARACTER *ch, char *name);
 /* the port's DRAWLOG= (netrec.h): the first n of the town's shown walkers in the step's order into buf, their first

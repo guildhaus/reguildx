@@ -86,6 +86,17 @@ void ns_MinuteEnd(FILE *log, FILE *detail);
 int ns_RingDump(const char *head, const char *log, const char *detail);
 /* the memory the ring's minutes hold, in bytes */
 unsigned int ns_RingBytes(void);
+/* the tick ring (netsum_c.zig): a sim step's town bodies, kept with the ring of minutes (netsum.h netsum_Tick). A
+   step begins (step: the game's steps from its start or its load), its bodies in the step's order (name: the
+   body's D3OBJECT name, chr its ai_Chars index or -1, v its place and angles x y z, rotation x y z), its end */
+void ns_TickBegin(unsigned int step, int year, unsigned int hour, int min);
+void ns_TickBody(const char *name, int chr, const float v[6]);
+void ns_TickEnd(void);
+/* the ring's ticks from the minute two before the given one on to the file path, after the header line head; the
+   ticks written, 0 for none */
+int ns_TickDump(const char *path, const char *head, int year, int hour, int min);
+/* the memory the tick ring holds, in bytes */
+unsigned int ns_TickBytes(void);
 /* reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
    copied to prefix (size bytes) when it has one that fits */
 int ns_Command(const char *cmd, int *detail, char *prefix, int size);

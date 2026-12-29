@@ -441,6 +441,110 @@ pub fn formatFloat(buf: *[float_len]u8, x: f32) []const u8 {
     return w.buffered();
 }
 
+// ---- the ticks (a desync record's netsum-p<k>.ticks, src/zig/netsum_c.zig's tick ring) ------------------------------
+
+/// a town body at a tick: its key (bodyKey) and its place and angles (x y z, rotation x y z) by their bits
+pub const TickBody = struct {
+    key: u32,
+    v: [6]u32,
+};
+
+pub const tick_fields = [_][]const u8{ "x", "y", "z", "rx", "ry", "rz" };
+
+/// a body's key at every tick and on every machine: its name's FNV-32 with its rank among the bodies of that name in
+/// the step's order (ch.c ch_Order), as a shared script's figures share a name and their slots are each machine's
+pub fn bodyKey(name_hash: u32, nth: u32) u32 {
+    return name_hash ^ (nth *% 0x9e3779b1);
+}
+
+/// the tick's hash of its bodies, in the step's order
+pub fn tickHash(bodies: []const TickBody) u64 {
+    var h: u64 = fnv64_basis;
+    for (bodies) |b| {
+        h = mix(h, b.key);
+        for (b.v) |v| h = mix(h, v);
+    }
+    return h;
+}
+
+/// "tick <step> year <y> <hh>:<mm> total=<16 hex> bodies=<n>"
+pub fn writeTickHead(w: *Writer, step: u32, when: []const u8, total: u64, n: usize) Writer.Error!void {
+    try w.print("tick {d} {s} total={x:0>16} bodies={d}\n", .{ step, when, total, n });
+}
+
+/// " <key 8 hex> x y z rx ry rz", the floats as %.9g
+pub fn writeTickBody(w: *Writer, b: TickBody) Writer.Error!void {
+    try w.print(" {x:0>8}", .{b.key});
+    for (b.v) |v| {
+        var buf: [float_len]u8 = undefined;
+        try w.print(" {s}", .{formatFloat(&buf, @bitCast(v))});
+    }
+    try w.writeByte('\n');
+}
+
+/// " <key 8 hex> -": the body is gone
+pub fn writeTickGone(w: *Writer, key: u32) Writer.Error!void {
+    try w.print(" {x:0>8} -\n", .{key});
+}
+
+/// a ticks file's tick: its head and its bodies, all of them (the file writes a tick's changes since the one before)
+pub const Tick = struct {
+    /// the sim step (src/netsum.c netsum_Tick)
+    step: u32,
+    when: []const u8,
+    total: u64,
+    bodies: std.AutoArrayHashMapUnmanaged(u32, [6]u32) = .empty,
+};
+
+pub const Ticks = struct {
+    ticks: []Tick,
+    names: std.AutoHashMapUnmanaged(u32, []const u8),
+
+    pub fn name(t: Ticks, key: u32) []const u8 {
+        return t.names.get(key) orelse "?";
+    }
+};
+
+/// reads a ticks file: its names and its ticks, each with all its bodies (the lines' changes applied)
+pub fn parseTicks(arena: std.mem.Allocator, text: []const u8) !Ticks {
+    var list: std.ArrayList(Tick) = .empty;
+    var names: std.AutoHashMapUnmanaged(u32, []const u8) = .empty;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |raw| {
+        const line = std.mem.trimEnd(u8, raw, "\r");
+        if (std.mem.startsWith(u8, line, "body ")) {
+            var it = std.mem.tokenizeScalar(u8, line[5..], ' ');
+            const key = std.fmt.parseInt(u32, it.next() orelse continue, 16) catch continue;
+            try names.put(arena, key, it.rest());
+        } else if (std.mem.startsWith(u8, line, "tick ")) {
+            var it = std.mem.tokenizeScalar(u8, line[5..], ' ');
+            const n = std.fmt.parseInt(u32, it.next() orelse continue, 10) catch continue;
+            const rest = it.rest();
+            const sp = std.mem.indexOf(u8, rest, " total=") orelse continue;
+            var t: Tick = .{ .step = n, .when = rest[0..sp], .total = 0 };
+            var fields = std.mem.tokenizeScalar(u8, rest[sp + 1 ..], ' ');
+            const total = fields.next() orelse continue;
+            t.total = std.fmt.parseInt(u64, total["total=".len..], 16) catch continue;
+            if (list.items.len > 0) t.bodies = try list.items[list.items.len - 1].bodies.clone(arena);
+            try list.append(arena, t);
+        } else if (std.mem.startsWith(u8, line, " ") and list.items.len > 0) {
+            const t = &list.items[list.items.len - 1];
+            var it = std.mem.tokenizeScalar(u8, line, ' ');
+            const key = std.fmt.parseInt(u32, it.next() orelse continue, 16) catch continue;
+            const first = it.next() orelse continue;
+            if (std.mem.eql(u8, first, "-")) {
+                _ = t.bodies.orderedRemove(key);
+                continue;
+            }
+            var v: [6]u32 = undefined;
+            v[0] = @bitCast(std.fmt.parseFloat(f32, first) catch continue);
+            for (v[1..]) |*x| x.* = @bitCast(std.fmt.parseFloat(f32, it.next() orelse "0") catch 0);
+            try t.bodies.put(arena, key, v);
+        }
+    }
+    return .{ .ticks = list.items, .names = names };
+}
+
 // ---- reading the lines (tools/netsum_diff.zig) ----------------------------------------------------------------------
 
 /// a line's minute prefix: "year <y> <hh>:<mm>" and the rest after it; null when the line has none
@@ -783,4 +887,29 @@ test "parseCommand reads the flags and the prefix" {
     try testing.expectEqualStrings("REPLAY", parseCommand("NETSUMDETAIL NETSUM=REPLAY MULTI").prefix.?);
     try testing.expectEqualStrings("END", parseCommand("NETSUM=END").prefix.?);
     try testing.expectEqualStrings("OPEN", parseCommand("NETSUM=\"OPEN").prefix.?);
+}
+
+test "a ticks file reads back as its ticks, each with all its bodies" {
+    var buf: [1024]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    const a: TickBody = .{ .key = bodyKey(fnv32("sp_1"), 0), .v = @bitCast([6]f32{ 1.5, 2, 3, 0, 1.25, 0 }) };
+    const b: TickBody = .{ .key = bodyKey(fnv32("sp_1"), 1), .v = @bitCast([6]f32{ -4, 5, 6, 0, 0.1, 0 }) };
+    try w.print("body {x:0>8} sp_1 c3\n", .{a.key});
+    try writeTickHead(&w, 7, "year 0 19:37", tickHash(&.{ a, b }), 2);
+    try writeTickBody(&w, a);
+    try writeTickBody(&w, b);
+    try writeTickHead(&w, 8, "year 0 19:37", tickHash(&.{a}), 1);
+    try writeTickGone(&w, b.key);
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const t = try parseTicks(arena.allocator(), w.buffered());
+    try testing.expectEqual(@as(usize, 2), t.ticks.len);
+    try testing.expectEqual(@as(u32, 8), t.ticks[1].step);
+    try testing.expectEqualStrings("year 0 19:37", t.ticks[1].when);
+    try testing.expectEqual(tickHash(&.{a}), t.ticks[1].total);
+    try testing.expectEqual(@as(usize, 2), t.ticks[0].bodies.count());
+    try testing.expectEqualSlices(u32, &b.v, &t.ticks[0].bodies.get(b.key).?);
+    try testing.expectEqual(@as(usize, 1), t.ticks[1].bodies.count());
+    try testing.expectEqualStrings("sp_1 c3", t.name(a.key));
+    try testing.expect(a.key != b.key);
 }

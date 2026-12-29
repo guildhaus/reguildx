@@ -13,9 +13,12 @@
                        buildings' and characters' lists hold, by objId (inBld / inChr their container, parent the
                        object holding them, next the next of their list), o offices, p player records, g the id
                        counters, the simulation's generator and the AI's streams, pos the places of the bodies in
-                       the town (inside the buildings they are each machine's display): the characters' by their
-                       index, then the carts' by objId, the animals' by record, the shared scripts' figures by name,
-                       a row of the animals' and scripts' generators; party the scene parties by record; e the
+                       the town (inside the buildings they are each machine's display) and what their walks read
+                       besides (src/netsum.c ns_WalkRow: the angles, the offset, hidden, the contacts, the running
+                       walk action w.*, the animation slot, the morph, the next animation, the turn's path turn.*,
+                       the cart; ~flags and ~inflated local): the characters' by their index, then the carts' by
+                       objId, the animals' by record, the shared scripts' figures by name, a row of the animals' and
+                       scripts' generators; party the scene parties by record; e the
                        events by their id; m the markets' stock blocks and goods records; f the fight)
 
    A second game in the same process (main.h REJOIN=) writes <prefix>-p<player>-2.log and .detail.
@@ -45,6 +48,12 @@ void netsum_Configure(const char *cmd);
 /* the clock reached a new game minute (cm_ExTime, the server's message 0x1e, before the minute's world steps):
    hashes the state, writes the minute's line when the log is on, and returns the total */
 unsigned long long netsum_Minute(void);
+/* a sim step done (sv_SimTick): in a network game, the town bodies' places and angles into the tick ring
+   (netsumfmt.h ns_TickBegin), which a desync record writes as netsum-p<k>.ticks */
+void netsum_Tick(void);
+/* the sim steps since the game's first minute, as the tick ring counts them (0 outside a network game): the
+   presentation's trace lines name the step they come after */
+unsigned int netsum_Steps(void);
 /* the game ended (main_EndGame): the files closed, the detail lines and the ring dropped, the exact positions off */
 void netsum_EndGame(void);
 /* nonzero: the positions in pos by their bits, not by steps of 1/64 (the host's [Network] ExactPositions, default

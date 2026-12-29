@@ -4,6 +4,8 @@
 
      netsum-p<k>.log     the summary lines of the last minutes (netsum.h), from the ring's oldest key minute on
      netsum-p<k>.detail  that key minute's fields, then each later minute's changes (the .detail format)
+     netsum-p<k>.ticks   the town bodies' places and angles per sim step, from two minutes before the first
+                         differing one (netsum.h netsum_Tick)
      nettrace-p<k>.log   the trace's last lines (netsum.h netsum_Trace, kept in memory without NETTRACE too)
      game.ini            this machine's options file
      info.txt            the minute, the player, the build's and the game data's hashes

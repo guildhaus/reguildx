@@ -437,6 +437,7 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         }
     }
     try out.print("\n", .{});
+    try diffTicksFiles(io, arena, paths.items, max, out);
 
     if (fields.items.len > 0) {
         const details = try arena.alloc([]const u8, paths.items.len);
@@ -523,6 +524,116 @@ fn printDiff(out: *Io.Writer, d: Difference) !void {
         if (isEvent(table)) if (netsum.evtWordOffset(f)) |off| try out.print(" +0x{x}", .{off});
     }
     try out.print(": {s} / {s}\n", .{ d.a, d.b });
+}
+
+/// the .ticks file next to a .log (a desync record's), null when there is none
+fn readTicks(io: Io, arena: Allocator, log_path: []const u8) ?[]const u8 {
+    if (!std.mem.endsWith(u8, log_path, ".log")) return null;
+    const tpath = std.mem.concat(arena, u8, &.{ log_path[0 .. log_path.len - 4], ".ticks" }) catch return null;
+    return Dir.cwd().readFileAlloc(io, tpath, arena, .unlimited) catch null;
+}
+
+/// each log's ticks against the first's, where both have them
+fn diffTicksFiles(io: Io, arena: Allocator, paths: []const []const u8, max: usize, out: *Io.Writer) !void {
+    const t0 = readTicks(io, arena, paths[0]) orelse return;
+    const a = try netsum.parseTicks(arena, t0);
+    for (paths[1..]) |p| {
+        const text = readTicks(io, arena, p) orelse continue;
+        const b = try netsum.parseTicks(arena, text);
+        try out.print("ticks of {s} against {s}:\n", .{ paths[0], p });
+        try diffTicks(arena, a, b, max, out);
+    }
+}
+
+/// A tick's bodies that differ between two machines: a body's key, both its values (null where it is missing)
+pub const BodyDiff = struct {
+    key: u32,
+    a: ?[6]u32,
+    b: ?[6]u32,
+};
+
+pub const TickComparison = struct {
+    common: usize = 0,
+    /// the indexes in a and b of the first tick in common whose bodies differ
+    first: ?[2]usize = null,
+    /// the last tick in common before it whose bodies agree
+    last_same: ?usize = null,
+    bodies: []BodyDiff = &.{},
+};
+
+/// the first tick, by its step, whose bodies differ, and those bodies
+pub fn compareTicks(arena: Allocator, a: netsum.Ticks, b: netsum.Ticks) !TickComparison {
+    var c: TickComparison = .{};
+    var j: usize = 0;
+    for (a.ticks, 0..) |ta, i| {
+        while (j < b.ticks.len and b.ticks[j].step < ta.step) j += 1;
+        if (j == b.ticks.len) break;
+        const tb = b.ticks[j];
+        if (tb.step != ta.step) continue;
+        c.common += 1;
+        if (c.first != null) continue;
+        if (ta.total == tb.total) {
+            c.last_same = i;
+            continue;
+        }
+        c.first = .{ i, j };
+        var list: std.ArrayList(BodyDiff) = .empty;
+        var it = ta.bodies.iterator();
+        while (it.next()) |e| {
+            const vb = tb.bodies.get(e.key_ptr.*);
+            if (vb != null and std.mem.eql(u32, &vb.?, e.value_ptr)) continue;
+            try list.append(arena, .{ .key = e.key_ptr.*, .a = e.value_ptr.*, .b = vb });
+        }
+        var it2 = tb.bodies.iterator();
+        while (it2.next()) |e| {
+            if (ta.bodies.contains(e.key_ptr.*)) continue;
+            try list.append(arena, .{ .key = e.key_ptr.*, .a = null, .b = e.value_ptr.* });
+        }
+        c.bodies = list.items;
+    }
+    return c;
+}
+
+fn diffTicks(arena: Allocator, a: netsum.Ticks, b: netsum.Ticks, max: usize, out: *Io.Writer) !void {
+    const c = try compareTicks(arena, a, b);
+    if (c.common == 0) {
+        try out.print("  no tick in common\n", .{});
+        return;
+    }
+    const f = c.first orelse {
+        try out.print("  the bodies agree in all {d} ticks in common\n", .{c.common});
+        return;
+    };
+    const ta = a.ticks[f[0]];
+    if (c.last_same) |l| {
+        try out.print("  agree to step {d} ({s}); ", .{ a.ticks[l].step, a.ticks[l].when });
+    } else try out.print("  already apart at the first tick in common; ", .{});
+    try out.print("FIRST DIFFERING TICK step {d} ({s}), {d} body(ies):\n", .{ ta.step, ta.when, c.bodies.len });
+    for (c.bodies, 0..) |d, k| {
+        if (k == max) {
+            try out.print("    ... (--max for more)\n", .{});
+            break;
+        }
+        try out.print("    {x:0>8} {s}:", .{ d.key, a.name(d.key) });
+        const va = d.a orelse {
+            try out.print(" only in the second\n", .{});
+            continue;
+        };
+        const vb = d.b orelse {
+            try out.print(" only in the first\n", .{});
+            continue;
+        };
+        for (netsum.tick_fields, va, vb) |name, x, y| {
+            if (x == y) continue;
+            var ba: [netsum.float_len]u8 = undefined;
+            var bb: [netsum.float_len]u8 = undefined;
+            const fx: f32 = @bitCast(x);
+            const fy: f32 = @bitCast(y);
+            const sa = netsum.formatFloat(&ba, fx);
+            try out.print(" {s} {s} / {s} ({e:.2})", .{ name, sa, netsum.formatFloat(&bb, fy), fy - fx });
+        }
+        try out.print("\n", .{});
+    }
 }
 
 /// the .detail file next to a .log, null when there is none
@@ -717,4 +828,22 @@ test "an object is named by its objId and kind, its field and its place in its l
     const diffs = try diffStates(arena, try replay(arena, d0, until), try replay(arena, d1, until));
     try t.expectEqual(@as(usize, 1), diffs.len);
     try t.expect(counts(diffs[0], .{}) and !counts(diffs[0], .{ .ignore = &.{"obj"} }));
+}
+
+test "compareTicks names the first tick whose bodies differ, and the bodies" {
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = try netsum.parseTicks(arena.allocator(), "body 00000001 sp_1 c0\n" ++
+        "tick 5 year 0 19:36 total=0000000000000001 bodies=2\n 00000001 1 2 3 0 0 0\n 00000002 1 1 1 0 0 0\n" ++
+        "tick 6 year 0 19:36 total=0000000000000002 bodies=2\n 00000001 1 2 4 0 0 0\n");
+    const b = try netsum.parseTicks(arena.allocator(), "tick 4 year 0 19:36 total=0000000000000009 bodies=0\n" ++
+        "tick 5 year 0 19:36 total=0000000000000001 bodies=2\n 00000001 1 2 3 0 0 0\n 00000002 1 1 1 0 0 0\n" ++
+        "tick 6 year 0 19:36 total=0000000000000003 bodies=2\n 00000001 1 2 5 0 0 0\n");
+    const c = try compareTicks(arena.allocator(), a, b);
+    try t.expectEqual(@as(usize, 2), c.common);
+    try t.expectEqual(@as(usize, 0), c.last_same.?);
+    try t.expectEqual(@as(usize, 1), c.first.?[0]);
+    try t.expectEqual(@as(usize, 1), c.bodies.len);
+    try t.expectEqual(@as(u32, 1), c.bodies[0].key);
+    try t.expectEqualStrings("sp_1 c0", a.name(1));
 }

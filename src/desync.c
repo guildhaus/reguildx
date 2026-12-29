@@ -26,7 +26,7 @@ static int ds_Year, ds_Hour, ds_Min;
 static int ds_BoxPending;
 static int ds_Form = -1, ds_FirstWin, ds_TextWin;
 
-static void ds_Info(const char *path, int minutes, const SYSTEMTIME *t) {
+static void ds_Info(const char *path, int minutes, int ticks, const SYSTEMTIME *t) {
   unsigned long long build, data;
   FILE *f = fopen(path, "w");
 
@@ -40,6 +40,7 @@ static void ds_Info(const char *path, int minutes, const SYSTEMTIME *t) {
   fprintf(f, "build: %016llx\ngame data: %016llx\n", build, data);
   fprintf(f, "options file: %s\n", ai_OptionsFileArray);
   fprintf(f, "minutes in netsum-p%d.log: %d\n", ai_NetPlayer, minutes);
+  fprintf(f, "ticks in netsum-p%d.ticks: %d\n", ai_NetPlayer, ticks);
   fprintf(f, "written: %04d-%02d-%02d %02d:%02d:%02d\n", t->wYear, t->wMonth, t->wDay, t->wHour, t->wMinute,
           t->wSecond);
   fclose(f);
@@ -49,7 +50,7 @@ static void ds_Info(const char *path, int minutes, const SYSTEMTIME *t) {
 static void ds_Write(void) {
   SYSTEMTIME t;
   char dir[128], path[192];
-  int minutes;
+  int minutes, ticks;
 
   GetLocalTime(&t);
   CreateDirectoryA("desync", 0);
@@ -66,13 +67,15 @@ static void ds_Write(void) {
 
     sprintf(detail, "%s\\netsum-p%d.detail", dir, ai_NetPlayer);
     minutes = ns_RingDump(netsum_Head(), path, detail);
+    sprintf(detail, "%s\\netsum-p%d.ticks", dir, ai_NetPlayer);
+    ticks = ns_TickDump(detail, netsum_Head(), ds_Year, ds_Hour, ds_Min);
   }
   sprintf(path, "%s\\game.ini", dir);
   CopyFileA(ai_OptionsFileArray, path, FALSE);
   sprintf(path, "%s\\info.txt", dir);
-  ds_Info(path, minutes, &t);
-  netsum_Trace("desync: record written to %s, year %d %02d:%02d, %d minutes", dir, ds_Year, ds_Hour, ds_Min,
-               minutes);
+  ds_Info(path, minutes, ticks, &t);
+  netsum_Trace("desync: record written to %s, year %d %02d:%02d, %d minutes, %d ticks", dir, ds_Year, ds_Hour,
+               ds_Min, minutes, ticks);
   /* last, so that the tail has the line above */
   sprintf(path, "%s\\nettrace-p%d.log", dir, ai_NetPlayer);
   netsum_TraceTail(path);

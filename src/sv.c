@@ -143,6 +143,7 @@ void sv_InitTick(void) {
 void sv_UnregisterTick(void) { tb_CloseFunction(sv_UpdateFramesPerTick); }
 #include "ch.h"
 #include "menu.h"
+#include "netsum.h"
 /* 0x520f20, resets the screen clip and the scene state 0x631090 and the window metrics 0x5f3238 / 0x5f323c (screen height - 8, width) */
 void sv_ResetScreenClip(void) {
   d2_SetPointerSprite(0, 0);
@@ -4661,6 +4662,7 @@ void sv_HandleObjects(void) {
       }
       sv_LastPicked = ai_PickedObject;
       if (ai_PickedChar != 0 && ai_PickedChar->health != 0) {
+        netsum_Trace("pres: step %u, character %d clicked", netsum_Steps(), ai_PickedChar->id);
         perms = gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
         sv_ClearSelection();
         if ((perms & 0x800) != 0 && (ai_PickedChar->title != 0x1c ||
@@ -7299,6 +7301,7 @@ int sv_SimTick(void) {
     ch_Update();
     ch_SyncObjectOffsets();
     ch_TickStep = 0;
+    netsum_Tick();
   }
   if (inGame) {
     gv_UpdateEffects();
@@ -7308,6 +7311,29 @@ int sv_SimTick(void) {
   gm_RestoreQueries(&queries);
   d3draw_EndStep();
   return 1;
+}
+
+/* the port's: what this machine shows, traced at each change (netsum.h netsum_Trace) with the sim step it follows, so
+   that a desync record says what each machine showed around the step where the walks parted: the shown scene, the
+   selected character, the camera object, its flight, the mouse camera, the focused object and the screens' depth */
+static void sv_TraceShown(void) {
+  static int scene = -1, selected = -2, flight = -1, mouse = -1, depth = -1;
+  static const D3OBJECT *camera, *focus;
+  int sel = sv_SelectedChrPtr != 0 ? sv_SelectedChrPtr->id : -1;
+
+  if (scene == d3_CurrentScene && selected == sel && camera == d3_pCamera && flight == (d3t_CamMove != 0) &&
+      mouse == sv_MouseCamActive && focus == sv_FocusObject && depth == sv_FrameDepth)
+    return;
+  scene = d3_CurrentScene;
+  selected = sel;
+  camera = d3_pCamera;
+  flight = d3t_CamMove != 0;
+  mouse = sv_MouseCamActive;
+  focus = sv_FocusObject;
+  depth = sv_FrameDepth;
+  netsum_Trace("pres: step %u, scene %d, selected %d, camera %s, flight %d, mouse %d, focus %s, depth %d",
+               netsum_Steps(), scene, selected, camera != 0 ? camera->name : "-", flight, mouse,
+               focus != 0 ? focus->name : "-", depth);
 }
 
 /* 0x5309a0, "MASTER": one frame of the game screen loop, called by every screen with its own callback (the top of the callback stack 0x75f780, 8 bytes per entry, depth 0x6f229c; 0 = nothing to register) and the
@@ -7336,6 +7362,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   rng_StreamEnd(rng);
   sv_InFrameSync = inSync;
+  sv_TraceShown();
   ch_AnimTest();
   frame = netrec_Frame();
   di_GetMouse();

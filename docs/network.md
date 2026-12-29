@@ -251,6 +251,8 @@ verdict (`CMSYS_DESYNC`) at the same place of the stream and plays on. Each then
   ```
   netsum-p1.log      the summary lines of the last minutes (include/netsum.h), from a key minute up to the verdict
   netsum-p1.detail   the key minute's every field, then each later minute's changes
+  netsum-p1.ticks    the town bodies' places and angles at every sim step, from two minutes before the first
+                     differing one
   nettrace-p1.log    the trace's last 64 KB (kept in memory without NETTRACE too)
   game.ini           this machine's options file
   info.txt           the first differing minute, the player, the build's and the game data's hashes
@@ -282,9 +284,34 @@ or so after the first differing minute, which so is in the record. What it costs
 the hashes alone 1.0 ms per game minute, with the ring's detail lines 3.1 ms; the ring holds some 5.5 MB. NORING on
 the command line turns the ring off (for such a measurement).
 
+A minute's hashes bound where the walks parted to its 55 ticks; the tick ring names the step and the body (src/netsum.c
+`netsum_Tick`, src/zig/netsum_c.zig). After every sim step of a network game it keeps each town body's place and
+angles (x y z, rotation x y z, by their bits), in the step's order (ch.c `ch_Order`), with the step's hash, for the
+last 512 steps (some 9 minutes at the default speed). A body is named by its name's hash and its rank among the
+bodies of that name; the steps are counted from the game's first minute. The record's netsum-p1.ticks has the bodies'
+names (`body <key> <name> [c<index>]`), then per step a line `tick <step> year <y> <hh>:<mm> total=<hash> bodies=<n>`
+and the bodies that changed since the step before (` <key> x y z rx ry rz`, ` <key> -` gone), all of them at the
+first. COST
+
+The pos rows hold what the walks read besides a body's place (include/netsum.h, src/netsum.c `ns_WalkRow`): its other
+angles and offset, `hidden` (the walks step around the bodies not hidden), its contacts by name and their flags with
+`contactSteps` and `speedScale` (the last path search's), the running walk action (`w.path` the path's cells hashed,
+`w.cur`, `w.end*`, `w.dist`, `w.angle`, `w.retries`, `w.retryAge`, `w.flags`), the animation slot that moves it
+(`anim`, `frame`, `subFrame`, `frameTime`, `speed`, `stop*`, `stopRadius`), the morph and the next animation, the
+turn's path animation (`turn.*`) and a cart's pulled object. All of it is shared and in the total, so that a
+difference is reported at its minute; local are the flags word (its low-poly and fade bits are the drawing's) and
+`inflated`, whether the body's model is loaded: the drawing and a return from an interior (f3init.c
+`init_AfterTownLoad`) load models, and only a loaded one gets a morph (ch.c `ch_StopAnim`, `ch_CheckAniMorph`).
+
+What each machine showed is in its trace, as lines `pres: step <n>, ...` with the sim step they follow: the shown
+scene, the selected character, the camera object, its flight, the mouse camera, the focused object and the screens'
+depth at each change (sv.c `sv_TraceShown`), a character clicked, a building shown (f3init.c `init_ShowBuildingScene`)
+with the town bodies it showed or hid, the town shown again with the town bodies it loaded or showed, and a morph
+found cached or not made for a body whose model is not loaded.
+
 Two machines' records compare like their logs: `zig build netsum-diff -- <folder> <folder>` names the first
-differing minute, its part and the fields that differ (tools/netsum_diff.zig rebuilds both states from the key
-minute). `zig build netsim -- --desync-state K=N` tests it all with a real desync: player k's game changes a field
+differing minute, its part, the first step whose bodies differ with those bodies' values (from the .ticks files)
+and the fields that differ (tools/netsum_diff.zig rebuilds both states from the key minute). `zig build netsim -- --desync-state K=N` tests it all with a real desync: player k's game changes a field
 after its N-th minute (DESYNCSTATE=, p 0 spyPaid), and the run fails unless every game wrote its record for the
 server's minute and showed its box, and netsum-diff on the records names spyPaid. Without a desync test, a run fails
 on any record or box.

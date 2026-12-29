@@ -3964,6 +3964,14 @@ void init_SetCharacterAnimations(AIBLD *b) {
    building / of its person are shown and the characters near it placed (at most 4, or 8 for the class 0x16;
    ch_List first, then the models of the ai_Chars records) */
 
+/* the port's: a body shown or hidden as the shown building's scene sets it up; a town body's visibility is shared
+   (ch.c ch_Obstacle), so one it changes is counted for the trace */
+static void init_ShowBody(CHARACTER *t, int show, int *changed) {
+  if (ch_InTown(t) && t->flags.hidden != !show)
+    ++*changed;
+  ch_SetVisible(t, show);
+}
+
 void init_ShowBuildingScene(AIBLD *b, int slot) {
   AIOBJ *o, *cart;
   CHARACTER *t;
@@ -3972,6 +3980,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
   int season, i, uni, limit, k;
   unsigned short proto;
   char *p;
+  int changed = 0;
 
   season = gm_ClockSeason(&ai_Time_rec);
   p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
@@ -3985,6 +3994,8 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     uni = init_ObjectUniverse[proto];
     init_RoomNoOp();
   }
+  netsum_Trace("pres: step %u, shows building %d (type %d) room 0x%x, scene %d (shown %d)", netsum_Steps(), b->id,
+               b->type, slot, uni, d3_CurrentScene);
   if (d3_CurrentScene == uni &&
       (ai_PlayerBuilding == 0 || ai_PlayerBuilding == b) &&
       (ai_FallbackBuilding == 0 || ai_FallbackBuilding == b)) {
@@ -4034,10 +4045,10 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
       t = ch_List[k];
       if (t != 0 && d3t_SceneIndex(t->scene) == uni) {
         if (t->group == b->id || t->scriptGroup == o->objId) {
-          ch_SetVisible(t, 1);
+          init_ShowBody(t, 1, &changed);
           ch_PlaceOnGround(t, 0);
         } else
-          ch_SetVisible(t, 0);
+          init_ShowBody(t, 0, &changed);
       }
     }
     for (k = 0; k < INIT_CHARACTER_COUNT; k++) {
@@ -4045,26 +4056,28 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
       if (c->scene != 0 && d3t_SceneIndex(c->scene->scene) == uni) {
         t = c->scene;
         if ((t->group == b->id || t->scriptGroup == o->objId) && i < limit) {
-          ch_SetVisible(t, 1);
+          init_ShowBody(t, 1, &changed);
           ch_PlaceOnGround(c->scene, 0);
           gm_SelectModelVariant(c);
           gm_ShowHeadIcon(c); /* the original's gm_ChooseHeadIcon, whose picture would follow what this machine shows */
           i++;
         } else
-          ch_SetVisible(t, 0);
+          init_ShowBody(t, 0, &changed);
       }
     }
     cart = gm_Query(0, 2, 7, 4, 0x1d);
     while (cart != 0) {
       t = cart->sceneObj;
       if (t->scene == d3_DefaultScene && t->group == b->id) {
-        ch_SetVisible(t, 1);
+        init_ShowBody(t, 1, &changed);
         ch_PlaceOnGround(t, 0);
         ch_PlaceTransport(t, 1);
       } else if (t->scene == d3_DefaultScene)
-        ch_SetVisible(t, 0);
+        init_ShowBody(t, 0, &changed);
       cart = gm_QueryNext();
     }
+    if (changed > 0)
+      netsum_Trace("pres: step %u, building %d shown: %d town bodies shown or hidden", netsum_Steps(), b->id, changed);
   }
 }
 /* unlinked: an empty no-argument call of the valid-room branch of init_ShowBuildingScene; LINK folds it (/OPT:ICF)
@@ -4236,6 +4249,7 @@ void init_LeaveTownScene(void *bld) {
 void init_AfterTownLoad(void) {
   AIPLAYERREC *cam;
   AICHAR *c;
+  int inflated = 0, shown = 0;
   D3EVENT *events;
   int phase;
 
@@ -4255,14 +4269,20 @@ void init_AfterTownLoad(void) {
       if (c->scene != 0) {
         if (d3t_SceneIndex(c->scene->scene) == 0 && c->scene->group == -1) {
           if (c->scene->obj->info == 0 ||
-              (c->scene->lowPolyBody != 0 && c->scene->lowPolyBody->info == 0))
+              (c->scene->lowPolyBody != 0 && c->scene->lowPolyBody->info == 0)) {
             ch_InflateModel(c->scene);
+            inflated++;
+          }
+          if (c->scene->flags.hidden)
+            shown++;
           ch_SetVisible(c->scene, 1);
           gm_SelectModelVariant(c);
         }
       }
       c++;
     } while (c < ai_Chars + INIT_CHARACTER_COUNT);
+    netsum_Trace("pres: step %u, the town shown again: %d town bodies inflated, %d hidden ones shown",
+                 netsum_Steps(), inflated, shown);
     if (phase == 1)
       init_TextureSet = 1;
     else if (phase == 0)

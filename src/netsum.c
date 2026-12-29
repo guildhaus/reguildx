@@ -12,8 +12,9 @@
    are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
-   scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
-   machine's display).
+   scripts, where they stand and face (NS_POS_STEPS), and what their walks read besides (ns_WalkRow); in the town
+   only (positions inside buildings are each machine's display). Every sim step the town bodies' places and angles
+   go into the tick ring too (netsum_Tick), which a desync record writes.
    The events (table evt): every live record of he_Evts of a kind that is not shared, by its id (the records' slots
    differ between machines: a news box takes one where its human plays only); its pointers local. A news box
    (HE_OPT_TARGET_ONLY) exists on one machine by design: all of its row local. The AI's errands (table errand) and
@@ -21,8 +22,7 @@
    The markets (table mkt): the town markets and their goods records (gm_Markets: demand, stock, prices).
    The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
    The fight (table fight): each running fight's simulation and its fighters' copies, which every machine steps, and
-   the outcomes of the fights, by their party's record until another party takes it.
-   Not covered yet: the scene / walking state of the 3D engine. */
+   the outcomes of the fights, by their party's record until another party takes it. */
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -30,6 +30,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <windows.h>
 #include "ai.h"
 #include "anm.h"
@@ -732,6 +733,139 @@ static void ns_CollectCarts(void) {
   qsort(ns_Carts, ns_NCarts, sizeof(ns_Carts[0]), ns_CartOrder);
 }
 
+/* ---- the walk state -------------------------------------------------------------------------------------------- */
+
+/* the bodies by the address of their records, for naming a contact (CHCONTACT.ch): ch_GetNewPath compares the
+   contacts by address, and one can outlive its body */
+static const CHARACTER *ns_Bodies[CH_MAX];
+static int ns_NBodies;
+
+static int ns_AddrOrder(const void *a, const void *b) {
+  uintptr_t x = (uintptr_t) * (const CHARACTER *const *)a, y = (uintptr_t) * (const CHARACTER *const *)b;
+
+  return x < y ? -1 : x > y;
+}
+
+static void ns_CollectBodies(void) {
+  int i;
+
+  ns_NBodies = 0;
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i] != 0)
+      ns_Bodies[ns_NBodies++] = ch_List[i];
+  qsort(ns_Bodies, ns_NBodies, sizeof(ns_Bodies[0]), ns_AddrOrder);
+}
+
+static unsigned int ns_NameHash(const char *name);
+
+/* a body by its name's hash, 0 none, NS_BAD_PTR one no longer in ch_List */
+static unsigned int ns_BodyName(const CHARACTER *c) {
+  if (c == 0)
+    return 0;
+  if (bsearch(&c, ns_Bodies, ns_NBodies, sizeof(ns_Bodies[0]), ns_AddrOrder) == 0 || c->obj == 0)
+    return NS_BAD_PTR;
+  return ns_NameHash(c->obj->name);
+}
+
+static int ns_Step(float v);
+
+/* What the walks read of a town body besides its place (docs/network.md, the desync record): its other angles,
+   offset, visibility (ch_Obstacle), the contacts and the speed its last path search left (ch_GetNewPath), the
+   running action's walk state, the animation that moves it (its root motion, d3anim_StepObject) and the one queued
+   after, its turn's path animation and its cart. The town's walks step on every machine alike, so all of it is
+   shared but the flags word, whose low-poly and fade bits are each machine's drawing (the shared bits: hidden),
+   and whether the model is inflated */
+static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
+  const D3OBJECT *o = ch->obj;
+  const CHACTION *a = CH_ACTIONS(ch);
+  const D3ANIMSLOT *s = ch->slot;
+  const D3PATH *p = o->path;
+  int ids[16], flags[16], k;
+
+  ns_Int(r, "rx", ns_Step(o->rotation.x));
+  ns_Int(r, "rz", ns_Step(o->rotation.z));
+  ns_Float(r, "offX", -1, o->posOffset.x);
+  ns_Float(r, "offY", -1, o->posOffset.y);
+  ns_Float(r, "offZ", -1, o->posOffset.z);
+  ns_Int(r, "hidden", ch->flags.hidden);
+  ns_Float(r, "speedScale", -1, ch->speedScale);
+  ns_Float(r, "walkSpeed", -1, ch->walkSpeed);
+  ns_Int(r, "contactSteps", ch->contactSteps);
+  for (k = 0; k < 16; k++) {
+    ids[k] = (int)ns_BodyName(ch->contacts[k].ch);
+    flags[k] = ch->contacts[k].flags;
+  }
+  ns_Ints(r, "contact", ids, 16);
+  ns_Ints(r, "contactFlags", flags, 16);
+  ns_Int(r, "act", a != 0 ? a->type : -1);
+  if (a != 0) {
+    ns_Int(r, "actCount", a->count);
+    ns_Int(r, "actStop", a->stop);
+  }
+  if (a != 0 && (a->type == 0x2d || a->type == 0x3a)) {
+    ns_Int(r, "w.pathLen", a->u.walk.pathLen);
+    ns_Hex(r, "w.path", a->u.walk.path != 0 ? ns_Fnv32(a->u.walk.path, a->u.walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
+    ns_Int(r, "w.cur", a->u.walk.cur);
+    ns_Float(r, "w.endX", -1, a->u.walk.end.x);
+    ns_Float(r, "w.endY", -1, a->u.walk.end.y);
+    ns_Float(r, "w.endZ", -1, a->u.walk.end.z);
+    ns_Float(r, "w.dist", -1, a->u.walk.dist);
+    ns_Float(r, "w.angle", -1, a->u.walk.angle);
+    ns_Int(r, "w.started", a->u.walk.started);
+    ns_Int(r, "w.retries", a->u.walk.retries);
+    /* by its age: ch_Time counts from each machine's start */
+    ns_Int(r, "w.retryAge", a->u.walk.retryAt == -1 ? -1 : ch_Time - a->u.walk.retryAt);
+    ns_Hex(r, "w.flags", (unsigned int)a->u.walk.flags);
+    ns_Float(r, "w.speed", -1, a->speed);
+  }
+  if (s != 0 && s->data != 0) {
+    ns_Str(r, "anim", s->data->name, 0x40);
+    ns_Int(r, "frame", s->frame);
+    ns_Int(r, "nextFrame", s->nextFrame);
+    ns_Int(r, "subFrame", s->subFrame);
+    ns_Float(r, "frameTime", -1, s->frameTime);
+    ns_Float(r, "speed", -1, s->speed);
+    ns_Float(r, "weight", -1, s->weight);
+    ns_Float(r, "stopX", -1, s->stopPos.x);
+    ns_Float(r, "stopY", -1, s->stopPos.y);
+    ns_Float(r, "stopZ", -1, s->stopPos.z);
+    ns_Float(r, "stopRadius", -1, s->stopRadius);
+    ns_Hex(r, "animFlags", s->flagWord);
+    ns_Hex(r, "rootFlags", s->rootFlags);
+  }
+  ns_Int(r, "morph", ch->morph != 0);
+  if (ch->morph != 0) {
+    ns_Int(r, "morphFrame", ch->morph->frame);
+    ns_Int(r, "morphSub", ch->morph->subFrame);
+  }
+  if (ch->next != 0)
+    ns_Str(r, "next", ch->next->name, 0x40);
+  if (p != 0) {
+    ns_Int(r, "turn.key", p->key);
+    ns_Int(r, "turn.next", p->next);
+    ns_Int(r, "turn.time", p->time);
+    ns_Float(r, "turn.frameTime", -1, p->frameTime);
+  }
+  if (ch->transport != 0 && ch->transport->obj != 0) {
+    o = ch->transport->obj;
+    ns_Int(r, "cartX", ns_Step(o->pos.x));
+    ns_Int(r, "cartY", ns_Step(o->pos.y));
+    ns_Int(r, "cartZ", ns_Step(o->pos.z));
+    ns_Int(r, "cartRx", ns_Step(o->rotation.x));
+    ns_Int(r, "cartRy", ns_Step(o->rotation.y));
+    ns_Int(r, "cartRz", ns_Step(o->rotation.z));
+    ns_Float(r, "cartLastX", -1, ch->transport->pos.x);
+    ns_Float(r, "cartLastY", -1, ch->transport->pos.y);
+    ns_Float(r, "cartLastZ", -1, ch->transport->pos.z);
+  }
+  ns_Local(r, 1);
+  ns_Hex(r, "flags", ch_SharedFlags(ch));
+  /* a model inflated (ch_InflateModel): the machine's drawing and its interiors' leave inflate bodies, while a
+     morph (ch_StopAnim, ch_CheckAniMorph) is made only for an inflated one */
+  ns_Int(r, "inflated", ch->obj->info != 0);
+  ns_Local(r, 0);
+}
+
 /* a scene character's place in the town: 0 without a body there. A place inside a building is each machine's own
    display (docs/simulation.md, the fixed sim tick): a machine loads an interior only while it shows it */
 static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
@@ -743,6 +877,7 @@ static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   ns_Int(r, "y", ns_Step(o->pos.y));
   ns_Int(r, "z", ns_Step(o->pos.z));
   ns_Int(r, "yaw", ns_Step(o->rotation.y));
+  ns_WalkRow(r, ch);
   return 1;
 }
 
@@ -1087,6 +1222,11 @@ static int ns_Details;
 static LONGLONG ns_CostAll, ns_CostFreq;
 /* NORING (a measurement's): a network game keeps no ring */
 static int ns_NoRing;
+/* the tick ring is kept (with the ring of minutes); the sim steps since the game's first minute (netsum_Tick); the
+   time the tick ring took */
+static int ns_TicksOn;
+static unsigned int ns_Steps;
+static LONGLONG ns_TickCost;
 
 /* fills r with entry i of table t; 0 when the entry is not in use */
 static int ns_FillRow(int t, int i, NSROW *r) {
@@ -1214,6 +1354,8 @@ static void ns_Open(void) {
     ns_Details = t == NS_TABLES;
   }
   ns_RingOn(ring && ns_Details);
+  ns_TicksOn = ring && ns_Details;
+  ns_Steps = 0;
   if (!ns_Enabled)
     return;
   ns_FileName(path, "log");
@@ -1240,6 +1382,7 @@ void netsum_EndGame(void) {
   ns_Details = 0;
   ns_Opened = 0;
   ns_Session++;
+  ns_TicksOn = 0;
   netsum_ExactPositions = 0;
 }
 
@@ -1362,9 +1505,44 @@ void netsum_Note(const char *text) { ns_Note(ns_Log, text); }
 void netsum_Cost(void) {
   if (ns_CostFreq == 0)
     return;
-  netsum_Trace("netsum: cost over %d minutes: %.1f ms (the hashes%s%s), the ring %u KB", ns_Minutes,
-               ns_CostAll * 1000.0 / ns_CostFreq, ns_DetailLog != 0 ? ", the detail file" : "",
-               ns_Details && !ns_NoRing && !GAME_SOLO() ? ", the ring's detail lines" : "", ns_RingBytes() / 1024);
+  netsum_Trace("netsum: cost over %d minutes: %.1f ms (the hashes%s%s), the ring %u KB; the tick ring over %u steps "
+               "%.1f ms, %u KB",
+               ns_Minutes, ns_CostAll * 1000.0 / ns_CostFreq, ns_DetailLog != 0 ? ", the detail file" : "",
+               ns_Details && !ns_NoRing && !GAME_SOLO() ? ", the ring's detail lines" : "", ns_RingBytes() / 1024,
+               ns_Steps, ns_TickCost * 1000.0 / ns_CostFreq, ns_TickBytes() / 1024);
+}
+
+unsigned int netsum_Steps(void) { return ns_Steps; }
+
+void netsum_Tick(void) {
+  const CHARACTER *ch;
+  const AICHAR *c;
+  float v[6];
+  int k, n;
+  LARGE_INTEGER a, b;
+
+  if (!ns_TicksOn)
+    return;
+  ns_Steps++;
+  QueryPerformanceCounter(&a);
+  ns_TickBegin(ns_Steps, ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
+  n = ch_OrderCount();
+  for (k = 0; k < n; k++) {
+    ch = ch_OrderAt(k);
+    if (ch == 0 || ch->obj == 0 || ch->local || ch->ghost || !ch_InTown(ch))
+      continue;
+    v[0] = ch->obj->pos.x;
+    v[1] = ch->obj->pos.y;
+    v[2] = ch->obj->pos.z;
+    v[3] = ch->obj->rotation.x;
+    v[4] = ch->obj->rotation.y;
+    v[5] = ch->obj->rotation.z;
+    c = ch->owner;
+    ns_TickBody(ch->obj->name, c >= ai_Chars && c < ai_Chars + AI_MAX_CHARS ? (int)(c - ai_Chars) : -1, v);
+  }
+  ns_TickEnd();
+  QueryPerformanceCounter(&b);
+  ns_TickCost += b.QuadPart - a.QuadPart;
 }
 
 unsigned long long netsum_Minute(void) {
@@ -1384,6 +1562,7 @@ unsigned long long netsum_Minute(void) {
   ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
   ns_CollectCarts();
   ns_CollectFigures();
+  ns_CollectBodies();
   ns_CollectObjects();
   ns_CollectApEvents();
   for (t = 0; t < NS_TABLES; t++) {

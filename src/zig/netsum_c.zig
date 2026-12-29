@@ -177,6 +177,7 @@ export fn ns_DetailReset() callconv(.c) void {
     }
     pushed = 0;
     ring_on = false;
+    tickReset();
 }
 
 /// the detail line for the entry at place i of table t, named key (r 0: the place holds none); in a key minute
@@ -280,6 +281,174 @@ export fn ns_RingDump(head: [*:0]const u8, log: [*:0]const u8, detail: [*:0]cons
         put(fd, if (k == 0) l.key.items else l.detail.items);
     }
     return @intCast(pushed - start);
+}
+
+// ---- the tick ring --------------------------------------------------------------------------------------------------
+
+/// The town bodies' places and angles at each of the last ticks (src/netsum.c netsum_Tick), kept with the ring of
+/// minutes: a desync record writes them (ns_TickDump), so that it names the tick and the body where the walks
+/// parted, which a minute's hashes only bound. At the default speed a minute has 55 ticks.
+pub const tick_ring_len = 512;
+
+const TickSlot = struct {
+    step: u32 = 0,
+    when_buf: [32]u8 = undefined,
+    when_len: u8 = 0,
+    key: [3]i64 = .{ 0, 0, 0 },
+    total: u64 = 0,
+    bodies: std.ArrayList(netsum.TickBody) = .empty,
+
+    fn when(s: *const TickSlot) []const u8 {
+        return s.when_buf[0..s.when_len];
+    }
+};
+
+var tick_ring: [tick_ring_len]TickSlot = @splat(.{});
+/// the ticks pushed so far; the newest is tick_ring[(ticks_pushed - 1) % tick_ring_len]
+var ticks_pushed: usize = 0;
+var tick_last_name: u32 = 0;
+var tick_nth: u32 = 0;
+
+const BodyName = struct {
+    text: [24]u8 = undefined,
+    len: u8 = 0,
+    chr: i32 = -1,
+};
+
+/// the bodies' names by their key, for the record's lines (a key is not a name: the ring keeps no text)
+var tick_names: std.AutoHashMapUnmanaged(u32, BodyName) = .empty;
+
+/// a sim step begins its bodies (step: the game's steps counted from its start or its load)
+export fn ns_TickBegin(step: c_uint, year: c_int, hour: c_uint, min: c_int) callconv(.c) void {
+    if (!ring_on) return;
+    const s = &tick_ring[ticks_pushed % tick_ring_len];
+    s.step = step;
+    s.when_len = @intCast(netsum.formatWhen(&s.when_buf, year, hour, min).len);
+    s.key = .{ year, hour, min };
+    s.bodies.clearRetainingCapacity();
+    tick_last_name = 0;
+    tick_nth = 0;
+}
+
+/// a town body of the step, in the step's order: its name (the D3OBJECT's), its ai_Chars index (-1 none) and its
+/// place and angles (x y z, rotation x y z)
+export fn ns_TickBody(name: [*:0]const u8, chr: c_int, v: *const [6]f32) callconv(.c) void {
+    if (!ring_on) return;
+    const text = std.mem.span(name);
+    const h = netsum.fnv32(text);
+    tick_nth = if (h == tick_last_name) tick_nth + 1 else 0;
+    tick_last_name = h;
+    const key = netsum.bodyKey(h, tick_nth);
+    const s = &tick_ring[ticks_pushed % tick_ring_len];
+    s.bodies.append(gpa(), .{ .key = key, .v = @bitCast(v.*) }) catch return;
+    const e = tick_names.getOrPut(gpa(), key) catch return;
+    if (!e.found_existing) {
+        const n = @min(text.len, e.value_ptr.text.len);
+        @memcpy(e.value_ptr.text[0..n], text[0..n]);
+        e.value_ptr.len = @intCast(n);
+        e.value_ptr.chr = chr;
+    }
+}
+
+/// the step's bodies done: its hash, the tick into the ring
+export fn ns_TickEnd() callconv(.c) void {
+    if (!ring_on) return;
+    const s = &tick_ring[ticks_pushed % tick_ring_len];
+    s.total = netsum.tickHash(s.bodies.items);
+    ticks_pushed += 1;
+}
+
+fn keyOrder(a: [3]i64, b: [3]i64) std.math.Order {
+    return std.mem.order(i64, &a, &b);
+}
+
+/// The ring's ticks to the file at path, from those of the minute two before the given one (the first differing
+/// minute's: its walks parted in the minute before it) on: the names of the bodies, then per tick its head and the
+/// bodies that changed since the tick before (all of the first). Returns the ticks written, 0 for none.
+export fn ns_TickDump(
+    path: [*:0]const u8,
+    head: [*:0]const u8,
+    year: c_int,
+    hour: c_int,
+    min: c_int,
+) callconv(.c) c_int {
+    const n = @min(ticks_pushed, tick_ring_len);
+    if (n == 0) return 0;
+    const first_tick = ticks_pushed - n;
+    const at: [3]i64 = .{ year, hour, min };
+    // the first tick at the given minute, then back over two minutes before it
+    var start = first_tick;
+    var m = ticks_pushed;
+    for (first_tick..ticks_pushed) |t| {
+        if (keyOrder(tick_ring[t % tick_ring_len].key, at) != .lt) {
+            m = t;
+            break;
+        }
+    }
+    if (m < ticks_pushed) {
+        var minutes: u32 = 0;
+        var t = m;
+        while (t > first_tick) : (t -= 1) {
+            const before = &tick_ring[(t - 1) % tick_ring_len];
+            if (keyOrder(before.key, tick_ring[t % tick_ring_len].key) != .eq) {
+                minutes += 1;
+                if (minutes > 2) break;
+            }
+        }
+        start = t;
+    }
+    const f = std.c.fopen(path, "wb") orelse return 0;
+    defer _ = std.c.fclose(f);
+    var aw: Writer.Allocating = .init(gpa());
+    defer aw.deinit();
+    const w = &aw.writer;
+    w.print("{s}", .{std.mem.span(head)}) catch return 0;
+    var it = tick_names.iterator();
+    while (it.next()) |e| {
+        const b = e.value_ptr;
+        w.print("body {x:0>8} {s}", .{ e.key_ptr.*, b.text[0..b.len] }) catch return 0;
+        if (b.chr >= 0) w.print(" c{d}", .{b.chr}) catch return 0;
+        w.writeByte('\n') catch return 0;
+    }
+    var last: std.AutoHashMapUnmanaged(u32, [6]u32) = .empty;
+    defer last.deinit(gpa());
+    var now: std.AutoHashMapUnmanaged(u32, void) = .empty;
+    defer now.deinit(gpa());
+    for (start..ticks_pushed) |t| {
+        const s = &tick_ring[t % tick_ring_len];
+        netsum.writeTickHead(w, s.step, s.when(), s.total, s.bodies.items.len) catch return 0;
+        now.clearRetainingCapacity();
+        for (s.bodies.items) |b| {
+            now.put(gpa(), b.key, {}) catch return 0;
+            const p = last.getOrPut(gpa(), b.key) catch return 0;
+            if (p.found_existing and std.mem.eql(u32, &p.value_ptr.*, &b.v)) continue;
+            p.value_ptr.* = b.v;
+            netsum.writeTickBody(w, b) catch return 0;
+        }
+        var gone: std.ArrayList(u32) = .empty;
+        defer gone.deinit(gpa());
+        var pit = last.keyIterator();
+        while (pit.next()) |k| if (!now.contains(k.*)) gone.append(gpa(), k.*) catch return 0;
+        for (gone.items) |k| {
+            _ = last.remove(k);
+            netsum.writeTickGone(w, k) catch return 0;
+        }
+    }
+    put(f, aw.written());
+    return @intCast(ticks_pushed - start);
+}
+
+/// the memory the tick ring holds, in bytes
+export fn ns_TickBytes() callconv(.c) c_uint {
+    var n: usize = 0;
+    for (&tick_ring) |*s| n += s.bodies.capacity * @sizeOf(netsum.TickBody);
+    return @intCast(n);
+}
+
+fn tickReset() void {
+    for (&tick_ring) |*s| s.bodies.clearAndFree(gpa());
+    ticks_pushed = 0;
+    tick_names.clearAndFree(gpa());
 }
 
 /// reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix

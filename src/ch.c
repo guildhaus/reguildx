@@ -30,6 +30,7 @@
 #include "anm.h" /* anm_Index */
 #include "f3init.h" /* init_SceneKey */
 #include "netrec.h" /* ANIMTEST */
+#include "netsum.h" /* the presentation's trace */
 
 int ch_LastUpdate = -1; /* 0x5f1224 */
 char ch_ShadowEnabled = 1; /* 0x5f122c */
@@ -918,6 +919,8 @@ void ch_StopAnim(CHARACTER *ch) {
   if (ch->slot) {
     ch_MorphName(ch, name);
     if (!d3_FindAnim(name)) {
+      if (!obj->info && ch_InTown(ch))
+        netsum_Trace("pres: step %u, ch_StopAnim: %s not inflated, no morph", netsum_Steps(), obj->name);
       if (obj->info &&
           d3anim_CreateMorphAnim(obj->info->mesh, ch->slot->data,
                                  &ch->slot->data->frames[ch->slot->frame], 0, 0,
@@ -941,7 +944,9 @@ void ch_StopAnim(CHARACTER *ch) {
         d3anim_ApplyRootMotion(obj, s, 0, s->frame, 3);
       d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
       ch->slot = 0;
-    }
+    } else
+      /* the morph's name is cached: the animation and its root motion stay, which no other machine need do alike */
+      netsum_Trace("pres: step %u, ch_StopAnim finds %s cached for %s", netsum_Steps(), name, obj->name);
   }
 }
 /* 0x403d60, releases the character's morph animation (its texture and anim data) and clears it */
@@ -1000,6 +1005,10 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     n = ch->next->frames[i].time - a->frames[ch->slot->frame].time;
     n = (n + a->frames[a->nframes - 1].time) / 2;
     n = (int)(n + 0.5f);
+    if (d3_FindAnim(name))
+      netsum_Trace("pres: step %u, ch_CheckAniMorph finds %s cached for %s", netsum_Steps(), name, obj->name);
+    if (!obj->info && ch_InTown(ch))
+      netsum_Trace("pres: step %u, ch_CheckAniMorph: %s not inflated, no morph", netsum_Steps(), obj->name);
     if (obj->info) {
       if (d3anim_CreateMorphAnim(obj->info->mesh, a,
                                  &a->frames[ch->slot->frame], ch->next,
@@ -1848,6 +1857,7 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
    waits), and the neighbours (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on
    every machine */
 static int ch_Order[CH_MAX];
+static unsigned int ch_OrderBirth[CH_MAX];
 static int ch_NOrder;
 
 static int ch_OrderCmp(const void *a, const void *b) {
@@ -1869,6 +1879,16 @@ static void ch_SortOrder(void) {
     if (ch_List[i])
       ch_Order[ch_NOrder++] = i;
   qsort(ch_Order, ch_NOrder, sizeof(ch_Order[0]), ch_OrderCmp);
+  for (i = 0; i < ch_NOrder; i++)
+    ch_OrderBirth[i] = ch_List[ch_Order[i]]->birth;
+}
+
+int ch_OrderCount(void) { return ch_NOrder; }
+
+CHARACTER *ch_OrderAt(int k) {
+  CHARACTER *ch = ch_List[ch_Order[k]];
+
+  return ch != 0 && ch->birth == ch_OrderBirth[k] ? ch : 0;
 }
 
 /* one object's part of a DRAWLOG line: its kind (w a walker's body, c its cart, a an animal), its character's name
