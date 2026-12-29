@@ -109,30 +109,30 @@ struct SBSAMPLE *sndc_SpeechQueued(int *id, struct SBBANK **bank, char **name,
 void sndc_WaitForSample(struct SBSAMPLE **s) {
   struct SBSAMPLE *sample = *s;
 
-  if (evt_CurCall && evt_CurCall->fn == (int (*)())sndc_WaitForSample) {
+  if (evt_CurCall && evt_CurCall->fn == sndc_WaitForSample) {
     if (sb_IsPlaying(sample))
-      evt_Cur->waitfn = (int (*)())sndc_WaitForSample;
+      evt_Cur->waitfn = sndc_WaitForSample;
   } else if (evt_Cur->mode == 1)
-    evt_Cur->waitfn = (int (*)())sndc_WaitForSample;
+    evt_Cur->waitfn = sndc_WaitForSample;
 }
 /* 0x410220, registers the sound script commands (LoadSampleBank ... WaitForSample) and the SND_* script
    globals with the event system (evt_ImportCommand / evt_AddGlobal) */
 
 void sndc_Register(void) {
-  evt_ImportCommand("LoadSampleBank", (int (*)())sndc_LoadSampleBank, 1, 1, 6);
-  evt_ImportCommand("KillSampleBank", (int (*)())sndc_KillSampleBank, 1, 1, 1);
+  evt_ImportCommand("LoadSampleBank", sndc_LoadSampleBank, 1, 1, 6);
+  evt_ImportCommand("KillSampleBank", sndc_KillSampleBank, 1, 1, 1);
   evt_ImportCommand("PlaySampleHandle", sndc_PlaySampleHandle, 1, 2, 1, 6);
-  evt_ImportCommand("PlaySample", (int (*)())sndc_PlaySample, 1, 2, 6, 1);
-  evt_ImportCommand("PlaySample3D", (int (*)())sndc_PlaySample3D, 1, 4, 1, 1, 6,
+  evt_ImportCommand("PlaySample", sndc_PlaySample, 1, 2, 6, 1);
+  evt_ImportCommand("PlaySample3D", sndc_PlaySample3D, 1, 4, 1, 1, 6,
                     1);
-  evt_ImportCommand("StopSample", (int (*)())sndc_StopSample, 1, 1, 1);
-  evt_ImportCommand("GetSampleBankHandle", (int (*)())sndc_GetSampleBankHandle,
+  evt_ImportCommand("StopSample", sndc_StopSample, 1, 1, 1);
+  evt_ImportCommand("GetSampleBankHandle", sndc_GetSampleBankHandle,
                     1, 1, 6);
-  evt_ImportCommand("GetSampleHandle", (int (*)())sndc_GetSampleHandle, 1, 2, 1,
+  evt_ImportCommand("GetSampleHandle", sndc_GetSampleHandle, 1, 2, 1,
                     6);
-  evt_ImportCommand("SpeechQueued", (int (*)())sndc_SpeechQueued, 1, 5, 1, 1, 6,
+  evt_ImportCommand("SpeechQueued", sndc_SpeechQueued, 1, 5, 1, 1, 6,
                     1, 1);
-  evt_ImportCommand("WaitForSample", (int (*)())sndc_WaitForSample, 5, 1, 1);
+  evt_ImportCommand("WaitForSample", sndc_WaitForSample, 5, 1, 1);
   evt_AddGlobal("SND_W2", &snd_W2, 1);
   evt_AddGlobal("SND_W1", &snd_W1, 1);
   evt_AddGlobal("SND_M1", &snd_M1, 1);

@@ -362,9 +362,9 @@ void d2_DrawWindowBackground(
 void d2_SetBackgroundTexture(char *name, int win); /* 0x4721e0 */
 void d2_CreateScrollButtons(int x, int y, int win, int obj,
                             int pic); /* 0x472270, creates the scroll buttons */
-/* clang-format off */
-int d2_CreateWindow();  /* 0x472390, creates a window, its index; -1 none free, 0 no surface. @original why: d2.c defines it K&R style (short x, y, w; int h; unsigned int flags); every caller, d2.c's own after the definition too, pushes promoted ints (movsx; byte-matched d2_CreateChildWindow) */
-/* clang-format on */
+/* 0x472390, creates a window, its index; -1 none free, 0 no surface. @original: a K&R definition with short x, y,
+   w, which every caller passes as promoted ints (movsx); the port's takes the ints */
+int d2_CreateWindow(int x, int y, int w, int h, unsigned int flags);
 void d2_ScrollWindowBy(int a, int b, int win); /* 0x472760, scrolls a window */
 void d2_ResizeWindow(int w, int h, int win); /* tl:0x4623d0, the size as dwords */
 void d2_FinishFades(void);     /* 0x472a60 */

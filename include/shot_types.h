@@ -8,10 +8,7 @@ typedef struct
     EFFECTREC { /* 0x10 bytes at 0x62de60: the default effect (the wind): a vector and its scale */
   D3VECTOR
   pos; /* +0x00, 0, 0, 1.0 at the start; ai_InitWind sets (sin, 0, cos) of the wind direction 6 */
-  union {
-    float scale; /* +0x0c, 25.0 at the start */
-    int scaleBits; /* the same bits as an int: 0x5dbc20 passes them through an int K&R view */
-  };
+  float scale; /* +0x0c, 25.0 at the start */
 } EFFECTREC;
 typedef struct
     SHOTVEL { /* 0x10 bytes: a velocity as direction * speed and the speed */

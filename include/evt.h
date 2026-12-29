@@ -77,6 +77,11 @@ typedef struct EVTFUNC { /* 0x14c bytes, function defined in a script */
   int pad148;
 } EVTFUNC;
 
+/* an engine command as stored: the engine calls it back as fn0 .. fn7 by its argument count, each argument a
+   pointer to its 4-byte cell; the commands declare the cells as the types their argtype says (char *, float, the
+   script's object pointers), so the command's own type is erased once, at evt_ImportCommand */
+typedef int (*EVTCMD)(void);
+
 typedef struct EVTBUILTIN { /* engine function callable from scripts */
   union {
     char name[0x20];
@@ -85,7 +90,7 @@ typedef struct EVTBUILTIN { /* engine function callable from scripts */
   int nargs;      /* 0x20 */
   int argtype[8]; /* 0x24 */
   union { /* 0x44, one pointer called with a pointer to each of the nargs arguments */
-    int (*fn)(); /* as imported (evt_ImportCommand takes K&R pointers) */
+    const void *fn; /* the command's identity: 0 for a free slot, compared by the waiting commands */
     int (*fn0)(void);
     int (*fn1)(int *);
     int (*fn2)(int *, int *);
@@ -141,9 +146,7 @@ typedef struct EVTSCRIPT { /* 0xc98 bytes, 128 at evt_Scripts */
   char *sp;                      /* 0xc38 */
   struct EVTSCRIPT *includes[8]; /* 0xc3c */
   EVTBUILTIN *call;              /* 0xc5c */
-  int (
-      *waitfn)(); /* 0xc60, the wait command the script is suspended in (0 = running); old-style as
-                     EVTBUILTIN.fn (the commands take their argument pointers) */
+  const void *waitfn; /* 0xc60, the wait command the script is suspended in (0 = running), as EVTBUILTIN.fn */
   int args[8];    /* 0xc64 */
   int mode;       /* 0xc84 */
   int waitStart;  /* 0xc88, d3_Time tick at which the current wait started */
@@ -344,8 +347,9 @@ EVTBUILTIN *evt_FindBuiltin(
     char *
         name); /* 0x42b540, the engine function with this name among the 256 builtins; 0 if none */
 int evt_ImportCommand(
-    char *name, int (*fn)(), int rettype, int nargs,
+    char *name, EVTCMD fn, int rettype, int nargs,
     ...); /* 0x42b5b0, registers the engine function fn under name (at most 0x1f chars) with its return type and argument types from the varargs; reports a too long or duplicate name and a full table; returns 1 when registered, 0 on error */
+#define evt_ImportCommand(name, fn, ...) (evt_ImportCommand)(name, (EVTCMD)(fn), __VA_ARGS__)
 int evt_StartScript(
     void *obj, int id, char *name,
     int arg); /* 0x42b6c0, loads and runs the script name and stores its id (or -1) in evt_LastId, which it returns; obj, id and arg are unused */

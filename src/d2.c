@@ -1548,8 +1548,7 @@ void d2_RadioSelect(int g, int sel) {
 int d2_RadioGetSel(int g) { return d2_arRadios[g].sel; }
 /* 0x46c6c0, keyboard / pointer navigation through a menu (arrow keys, enter) */
 
-void d2_MenuNavigate(menu) int menu;
-{
+void d2_MenuNavigate(int menu) {
   int count, cur, sel, i, id;
   D2OBJ *o;
 
@@ -3536,9 +3535,7 @@ void d2_DrawWindowBackground(D2WIN *w, D2SURF *surf) {
    the plain border's arm first (the condition negated): 31 -> 4 differing bytes, kept as the closer form. The
    last 4 bytes, two loads at the side loop's head in the other order (tl:0x461b0c), go with an earlier reference
    of n (round 41, below). */
-void d2_DrawWindow(win, surf) int win;
-D2SURF *surf;
-{
+void d2_DrawWindow(int win, D2SURF *surf) {
   int saved;
   D2WIN *w = &d2_WinsTbl[win];
   D2WIN *w2;
@@ -3670,9 +3667,7 @@ D2SURF *surf;
 }
 /* 0x4721e0, d2_SetBackgroundTexture (error string): sets (or removes) the background texture of a window */
 
-void d2_SetBackgroundTexture(name, win) char *name;
-int win;
-{
+void d2_SetBackgroundTexture(char *name, int win) {
   char buf[1024];
   D2WIN *w = &d2_WinsTbl[win];
 
@@ -3693,12 +3688,7 @@ int win;
    window at the byte offset o = win * sizeof(D2WIN) computed once at the top (see D2WOP; the index form
    d2_WinsTbl[win] is draft, a D2WIN * shape). */
 
-void d2_CreateScrollButtons(x, y, win, obj, pic) int x;
-int y;
-int win;
-int obj;
-int pic;
-{
+void d2_CreateScrollButtons(int x, int y, int win, int obj, int pic) {
   int i;
   int o = win * sizeof(D2WIN);
 
@@ -3731,11 +3721,7 @@ int pic;
    zero test and the equal arms reach the allocator and are merged away after it (no code). Removed before
    allocation and so without effect: x = x, (void)x, `if (0)` uses, identity arithmetic, a second store, dead
    stores, `x ? x : 0`, `x > 0 ? x : x` (round 61 / 62). */
-int d2_CreateWindow(x, y, w, h, flags)
-int x, y, w;
-int h;
-unsigned int flags;
-{
+int d2_CreateWindow(int x, int y, int w, int h, unsigned int flags) {
   D2SURF desc;
   int i, j, ob;
   D2WIN *win;
@@ -3852,10 +3838,7 @@ unsigned int flags;
    index form d2_WinsTbl[win] everywhere is shape); one access, d2_WinsTbl[win].scrollRemY += t, is the index form
    (comment in the body). */
 
-void d2_ScrollWindowBy(a, b, win) int a;
-int b;
-int win;
-{
+void d2_ScrollWindowBy(int a, int b, int win) {
   D2WIN *w = &d2_WinsTbl[win];
   int t;
 
@@ -3978,10 +3961,7 @@ int d2_CreateChildWindow(int x, int y, int pw, int h,
 }
 /* 0x472c80, size of the frame pieces of a window (0 if it has no frame) */
 
-void d2_GetFrameSize(win, w, h) D2WIN *win;
-int *w;
-int *h;
-{
+void d2_GetFrameSize(D2WIN *win, int *w, int *h) {
   void *pic;
 
   if (win->flags & 4) {
@@ -3995,9 +3975,7 @@ int *h;
 }
 /* 0x472ce0, removes the object of a window */
 
-int d2_RemoveWindow(win)
-int win;
-{
+int d2_RemoveWindow(int win) {
   if (d2_WinsTbl[win].active) {
     d2_RemoveObj(d2_WinsTbl[win].parent);
     return 1;
@@ -4006,10 +3984,7 @@ int win;
 }
 /* 0x472d20, removes the objects of a window (all of them, or all but the frame) */
 
-int d2_RemoveWindowObjects(win, all)
-int win;
-int all;
-{
+int d2_RemoveWindowObjects(int win, int all) {
   int i, ob;
 
   if (win > 0x60)
@@ -5069,9 +5044,7 @@ void d2_PlaceWindow(int win, unsigned char flags) {
 }
 /* 0x475730, the same with float coordinates, kept on the screen */
 
-void d2_PlaceWindowScaled(win, fl) int win;
-int fl;
-{
+void d2_PlaceWindowScaled(int win, int fl) {
   D2WIN *w = &d2_WinsTbl[win];
   float x, y;
   int h, h2;

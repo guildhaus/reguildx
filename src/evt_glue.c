@@ -83,7 +83,7 @@ EVTBUILTIN *evt_FindBuiltin(char *name) {
 }
 /* 0x42b5b0, registers the engine function fn under name (at most 0x1f chars) with its return type and argument types from the varargs; reports a too long or duplicate name and a full table; returns 1 when registered, 0 on error */
 
-int evt_ImportCommand(char *name, int (*fn)(), int rettype, int nargs, ...) {
+int(evt_ImportCommand)(char *name, EVTCMD fn, int rettype, int nargs, ...) {
   int i = 0;
   int k;
   char *s;
@@ -105,7 +105,7 @@ int evt_ImportCommand(char *name, int (*fn)(), int rettype, int nargs, ...) {
     err_Message("evt_ImportCommand: Too many commands!");
     return 0;
   }
-  evt_Builtins[i].fn = fn;
+  evt_Builtins[i].fn0 = fn;
   evt_Builtins[i].nargs = nargs;
   evt_Builtins[i].rettype = rettype;
   {

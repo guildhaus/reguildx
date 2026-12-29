@@ -79,7 +79,7 @@ int d2_WinCreateSlider(int x, int y, int pic, char *caption,
                        int win);       /* 0x46bf10, d2.h: D2OBJ *d2_Objs_ptr */
 void d2_SetObjWidth(int obj, short w); /* 0x46c260, d2.h */
 extern D2WIN d2_WinsTbl[]; /* 0xf8f120, d2.h: D2WIN d2_WinsTbl[0x61] */
-int d2_CreateWindow(); /* 0x472390, d2.c; @original why: d2_CreateWindow is a K&R definition, the original's calls push movsx-promoted ints (byte-matched d2_CreateChildWindow) */
+int d2_CreateWindow(int x, int y, int w, int h, unsigned int flags); /* 0x472390, d2.c */
 void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
 int d2_RemoveWindow(int win);                  /* 0x472ce0, d2.c */
 /* dwords (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
@@ -1075,7 +1075,6 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
    prototypes are repeated as the definitions spell them; the building pointers are this TU's ints) */
 struct AIBLD;
 struct AIOBJ;
-int d2_RemoveWindow();
 
 /* 0x5d7770, the options menu screen (1112 B): param none, void. The game screen 0x5d7160 is copied
    into the local 0x2580-dword image, the screen fades black (0x5d6fa0), the window "menu\options"
