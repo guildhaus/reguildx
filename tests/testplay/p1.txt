@@ -255,3 +255,5 @@ year 2 18:30 SCENE 11 0 30 expect issued
 # The player's death, insured, late in the day: the test player plays on 3000 ticks after the question shows. His
 # revival restores his health, so the kill event two hours later lets him live, and the day's round report has him.
 year 0 20:40 DEATH 0 3000 0 expect issued
+# The lease auction player 0 calls (p0.txt): the test player bids the round's price plus 300.
+year 2 07:00 BID 300 expect issued

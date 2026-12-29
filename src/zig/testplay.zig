@@ -192,10 +192,14 @@
 //!                                  host: it runs shared (cmscene.c cm_StepPartyRun), shown on the player's
 //!                                  machine, where the test player clicks it away at its first wait, as it does
 //!                                  every cutscene shown for presentation alone (testplay.h tp_ClicksCutscene)
-//!   SCENE <kind> <k> <m>           m minutes later a party of the scene kind that asks nobody, the player its host,
-//!                                  run shared as WEDDING's: 0 the picture show of the player, 5 the execution of
-//!                                  its k-th courtship candidate (the player a witness, no notes), 11 the sale of
-//!                                  nothing by the player to that candidate; another kind is skipped
+//!   SCENE <kind> <k> <m>           m minutes later a party of the scene kind, the player its host, run shared as
+//!                                  WEDDING's: 0 the picture show of the player, 5 the execution of its k-th
+//!                                  courtship candidate (the player a witness, no notes), 11 the sale of nothing by
+//!                                  the player to that candidate; 2 the player's trial without crimes, its accuser
+//!                                  that candidate, its judge the first other player character (a human: asked to
+//!                                  vote and to sentence), its assessors the candidates k + 1 and k + 2: the test
+//!                                  players answer its questions with their first buttons (cmscene.c cm_AskTrial);
+//!                                  another kind is skipped
 //!   DEATH <k> <ticks> <heir>       the player dies with his k-th courtship candidate as an adult child, so that his
 //!                                  death's cutscene asks (cmscene.c cm_RunDeath): heir 0, insured, whether he plays
 //!                                  on, which the test player does; 1, not insured, whom he takes over in the family
@@ -203,6 +207,13 @@
 //!                                  question shows, the answer the death's party takes (cm_ResolveDeath) unless its
 //!                                  deadline came first
 //!   SPEED <level>                  the network game's speed level 0 .. 4, as the speed keys set it
+//!   AUCTION <type>.<n> <price>     30 minutes later the lease auction of the town's forest, mine or quarry for the
+//!                                  start price, the party the lease auction's event posts (he_person.c): its
+//!                                  bidders the humans who can pay it, then the eight richest computers who can;
+//!                                  run shared (cmscene.c cm_NextAuction), a round each phase; another building is
+//!                                  skipped
+//!   BID <raise>                    from now on the test player bids an auction round's price plus raise when it is
+//!                                  asked (cm_AskAuction), 0: it passes
 //!
 //! The computers' jobs a short run does not bring go out as their own message would, from the issuing machine (no
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
@@ -562,6 +573,8 @@ pub const commands = [_]Command{
     .{ .name = "SCENE", .sig = "vvv", .player = false },
     .{ .name = "DEATH", .sig = "vvv", .player = false },
     .{ .name = "SPEED", .sig = "v", .player = false },
+    .{ .name = "AUCTION", .sig = "bv", .player = false },
+    .{ .name = "BID", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

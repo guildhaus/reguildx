@@ -36,7 +36,8 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
        TP_RESEARCH = 87, TP_EXTEND = 88, TP_VISIT = 89, TP_CREDIT = 90, TP_REPAY = 91, TP_PROMOTE = 92,
        TP_MESSENGER = 93, TP_ALCHEMIST = 94, TP_ALCHEMY = 95,
        TP_BUYOFFER = 96, TP_EXAM = 97, TP_TALENT = 98, TP_DUEL = 99, TP_AFFAIR = 100, TP_GIFT = 101,
-       TP_WEDDING = 102, TP_SCENE = 103, TP_DEATH = 104, TP_SPEED = 105 };
+       TP_WEDDING = 102, TP_SCENE = 103, TP_DEATH = 104, TP_SPEED = 105,
+       TP_AUCTION = 106, TP_BID = 107 };
 
 /* whether the test setups (pcmd.h pcmd_Test*) apply: a game flag, the host's command line's TESTSETUP, which the
    session hands to every machine with its net player (cm.c CMSYS_NET_PLAYER), so that every machine applies or
@@ -69,6 +70,8 @@ int tp_ClicksCutscene(void);
    heir it picks in the family tree (its third), -1 none: it plays on */
 unsigned tp_AnswerDelay(void);
 int tp_DeathHeir(void);
+/* what the test player bids above an auction round's price (BID), 0: it passes */
+int tp_AuctionRaise(void);
 
 /* src/zig/testplay_c.zig */
 int testplay_Load(const char *text, unsigned int len, unsigned int *bad, unsigned int *firstBad);

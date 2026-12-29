@@ -513,27 +513,39 @@ int cm_PartyEndArrived(const int *arg);         /* CMSYS_PARTY_END's */
 int cm_PartyAnswerArrived(const int *arg);      /* CMSYS_PARTY_ANSWER's: 0 when the run is not open */
 int cm_TakeOverAnswered(int taken); /* 1: a death's family tree picked the heir taken, its party's answer */
 int cm_RunsShared(const struct G28REC *p);      /* 1 when the party resolves in place on every machine */
+/* the words of a shared run's own state: a kind that asks in phases (the trial, the auction) keeps there what it
+   settled in those before */
+#define CM_RUN_STATE_WORDS 32
 /* a party's shared run as netsum hashes it: the tick its answers are taken until, the answer slots it waits for and
-   those done, a bit each, and the answers */
+   those done, a bit each, the answers, the phase open, the party's generator between the phases and the kind's
+   state */
 typedef struct CMRUNSTATE {
   unsigned deadline, asked, answered;
   int answers[16];
+  int phase;
+  unsigned rnd;
+  int state[CM_RUN_STATE_WORDS];
 } CMRUNSTATE;
 /* the shared run's stage of the party p (0 none), and its state when it has one */
 int cm_PartyRunStage(const struct G28REC *p, CMRUNSTATE *s);
 /* the tick's step of the shared runs (sv.c sv_SimTick): a run that asks ends when its humans are done or its
    deadline has passed */
 void cm_PartyRunsTick(void);
-/* 1 while the run of a party that asks (the council, a birth, a death) is open: single player's clock stands then
+/* 1 while the run of a party that asks (the council, a trial, a birth, a death, an auction) is open: single player's
+   clock stands then
    (netrec.c), as the original's stood in its cutscenes */
 int cm_PartyRunsHold(void);
-/* the shared runs in a save (ls.c's game state block): per party record its id, stage and answers, and in a block
-   of its own the tick deadline, the slots asked and those done (0 at a load: from a save without it) */
+/* the shared runs in a save (ls.c's game state block): per party record its id, stage and answers, in a block of
+   its own the tick deadline, the slots asked and those done, and in a third the phase, the generator and the kind's
+   state (0 at a load: from a save without them) */
 #define CM_PARTY_RUN_WORDS 22
 #define CM_RUN_TICK_WORDS 3
-void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS]);
+#define CM_RUN_PHASE_WORDS (2 + CM_RUN_STATE_WORDS)
+void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
+                      int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
 void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
-                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS]);
+                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
+                      const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
 /* this machine's stage with the party p (netsum, local): not done with, done, its end sent; 3 a run owed */
 int cm_PartyStageHere(const struct G28REC *p);
 /* the outcome of the fight of the party record slot run here, until another party takes the record (cmfight.c):

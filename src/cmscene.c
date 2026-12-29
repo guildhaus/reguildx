@@ -240,6 +240,26 @@ void cm_TallyStack(int a, int b, int c) {
 }
 #define CM_PARTY_ANSWERS 16
 #define CM_NO_ANSWER (-1)
+#define CM_NO_SLOT (-1)
+/* the run of each party record, shared (saved: ls.c's game state block) */
+enum {
+  CM_RUN_NONE, /* its time has not come */
+  CM_RUN_OPEN  /* answers are taken until the end */
+};
+typedef struct CMPARTYRUN {
+  int id; /* the party's while not CM_RUN_NONE: a record ended or taken since drops it */
+  int stage;
+  unsigned deadline; /* a kind that asks: the game's tick (tb_GameTicks) its answers are taken until */
+  unsigned asked;    /* the answer slots it waits for, a bit each */
+  unsigned answered; /* those done */
+  int answers[CM_PARTY_ANSWERS]; /* by slot, CM_NO_ANSWER none yet */
+  int phase;    /* a kind that asks in phases: the one whose answers are taken, from 0 */
+  unsigned rnd; /* the party's generator (cut_RandomState, cm_Random) between its phases, from its seed */
+  int state[CM_RUN_STATE_WORDS]; /* the kind's: what its phases settled */
+} CMPARTYRUN;
+_Static_assert(CM_PARTY_RUN_WORDS == 6 + CM_PARTY_ANSWERS, "cm_SavePartyRuns' layout");
+_Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
+static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
 /* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.first */
 #define CM_BIRTH_NAME_SLOTS 4
 static void cm_AnswerParty(int id, int slot, int value, int mask);
@@ -1189,6 +1209,7 @@ static int cm_SessionNibble(const CMSESSIONREQ *req, int answer, int click) {
 }
 
 static void cm_SendPartyAnswer(const G28REC *p, int slot, int value, int mask);
+static void cm_SendPartyInput(const G28REC *p, int slot, int value, int mask, int done);
 static int cm_RunStillOpen(const G28REC *p, int id);
 
 /* a vote the session asks a holder for: the office's index j in his column, and its request */
@@ -1440,6 +1461,46 @@ int cm_CheckTrial(G28REC *p) {
   return 0;
 }
 
+/* the port's: a trial's shared run (cm_SharedKinds[2]). Its phases are cm_RunTrial's questions in their order, each
+   numbered as the plan's mode that asks it (cm_TrialAskPlayer): the plea, the torture, the instrument, the
+   torturer's mercy, the votes, the sentence; what they settled is the run's state, and the bookings come at its end
+   (cm_ResolveTrial) */
+enum { CM_TRIAL_PLEA, CM_TRIAL_TORTURE, CM_TRIAL_INSTRUMENT, CM_TRIAL_MERCY, CM_TRIAL_VOTE, CM_TRIAL_SENTENCE };
+typedef struct CMTRIALRUN {
+  AIPLAN plan;   /* as cm_RunTrial builds it */
+  float sum;     /* the crimes' guilt, the plan's score before the plea */
+  int called;    /* 1: called off, nothing booked */
+  int asked;     /* the accuser was asked whether to torture */
+  int torture;   /* his answer, 1 yes */
+  int sel;       /* the instrument he picked */
+  int votes[3];  /* the judge's and the assessors' (1 for the accused), -1 none */
+  int sentence;  /* -1 none */
+  int pad[2];
+} CMTRIALRUN;
+_Static_assert(sizeof(CMTRIALRUN) <= CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
+
+static CMTRIALRUN *cm_TrialOf(const G28REC *p) { return (CMTRIALRUN *)cm_PartyRuns[p - cm_Parties_arr].state; }
+
+/* the trial's outcome, which every machine settles in place at its end and its cutscene shows (cm_RunTrial): the
+   run's state and the crimes as they were read */
+typedef struct CMTRIALLOG {
+  int party; /* -1 none */
+  CMTRIALRUN t;
+  int ncrimes;
+  CRIME crimes[32];
+} CMTRIALLOG;
+static CMTRIALLOG cm_TrialLogs[4] = {{-1}, {-1}, {-1}, {-1}};
+static int cm_TrialLogNext;
+
+static const CMTRIALLOG *cm_TrialLogOf(int party) {
+  int i;
+
+  for (i = 0; i < 4; i++)
+    if (cm_TrialLogs[i].party == party)
+      return &cm_TrialLogs[i];
+  return 0;
+}
+
 #define CM_WAIT_VOICE(h)                                                       \
   if ((h) != 0) {                                                              \
     do {                                                                       \
@@ -1484,7 +1545,10 @@ void cm_RunTrial(G28REC *m) {
   int votes, sentence, fee;
   struct SBBANK *bankTrial, *bankPlea, *bankV, *bankVerdict, *bank8, *bankF1,
       *bankF2, *bankT1, *bankT2, *bankT3, *bankT4, *bankE, *bank6;
+  const CMTRIALLOG *log = cm_TrialLogOf(m->id);
 
+  if (log == 0 || log->t.called)
+    return;
   confessed = 0;
   scene = -1;
   sum = 0;
@@ -1530,7 +1594,7 @@ void cm_RunTrial(G28REC *m) {
   plan.penalty = 0;
   plan.ids[5] = m->members[5];
   plan.mode = 0;
-  ncrimes = gv_FindCrimesByState(m->crimeState, crimeIds);
+  ncrimes = log->ncrimes;
   plan.crimes = (unsigned char)ncrimes;
   c0 = gm_FindChar(m->members[0]);
   if (c0 == 0)
@@ -1557,7 +1621,7 @@ void cm_RunTrial(G28REC *m) {
   else
     cm_PlaySpecialTrack("cd2\\ImKerker.mp3");
   bankTrial = cm_LoadVoiceBank("ADDON\\PROZESS_NEU.sbf", 0);
-  plan.rating2c = ai_WealthRating(c0, c1);
+  plan.rating2c = log->t.plan.rating2c;
 
   /* the figures of the court */
   sprintf(names, "%s ", (gm_CharNameRecord(c2->id))->name);
@@ -1601,18 +1665,18 @@ void cm_RunTrial(G28REC *m) {
   /* the crimes, grouped by the law broken */
   memset(groups, 0, sizeof(groups));
   for (nlist = 0; nlist < ncrimes; nlist++)
-    list[nlist] = ai_Crimes[crimeIds[nlist]].id;
+    list[nlist] = log->crimes[nlist].id;
   for (i = nlist; i < 32; i++)
     list[i] = -1;
   for (i = 0; i < ncrimes; i++) {
     if (groups[i] == -1)
       continue;
     groups[i] = 1;
-    crime = ai_Crimes[crimeIds[i]];
+    crime = log->crimes[i];
     for (j = i + 1; j < ncrimes; j++) {
       if (groups[j] == -1)
         continue;
-      other = ai_Crimes[crimeIds[j]];
+      other = log->crimes[j];
       if (crime.law == other.law) {
         groups[j] = -1;
         groups[i]++;
@@ -1623,7 +1687,7 @@ void cm_RunTrial(G28REC *m) {
     char text[0x100];
     AIDEC dec;
 
-    crime = ai_Crimes[crimeIds[i]];
+    crime = log->crimes[i];
     gv_GetTableRecord(crime.law, &dec);
     k = groups[i];
     sum += dec.guilt * severity;
@@ -1654,14 +1718,9 @@ void cm_RunTrial(G28REC *m) {
   io_PrintText((intptr_t)"$C");
   cm_StartEventArg("cutscenes\\prozess\\prozess-angeklagter.esc", "0");
   cm_SetViewEnabled(cm_TextBox, 0);
-  cm_RunSceneParty(m, &plan);
-  if (m->host == ai_Chars[ai_PlayerId].netId)
-    gv_RetireCrimeIds(c1->netId, nlist, list);
   cm_StartEventArg("cutscenes\\prozess\\prozess-angeklagter.esc", "1");
-  for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[1]; i++)
-    ;
-  plan.amount = cm_CutInfos[i].session.amount;
-  plea = cm_CutInfos[i].session.answer;
+  plan.amount = log->t.plan.amount;
+  plea = log->t.plan.plea;
   cm_SetViewEnabled(cm_TextBox, 1);
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
@@ -1678,7 +1737,7 @@ void cm_RunTrial(G28REC *m) {
     bankPlea = cm_LoadVoiceBank("PROZESS_3_NICHT_SCHULDIG.sbf", 0);
     cm_QueueVoice(c1->id, bankPlea, "_PROZESS_3_NICHT_SCHULDIG", 0, 0);
     io_PrintText(TXT_PROZESS_3 + 3, c1->id, TXT_PROZESS_3_UNSCHULDIG);
-    if (c5 != 0 && ncrimes > 2)
+    if (log->t.asked)
       plan.mode = 1;
   }
   cm_WaitTicks(2);
@@ -1689,7 +1748,7 @@ void cm_RunTrial(G28REC *m) {
 
   /* the torture */
   if (plan.mode == 1) {
-    plan.rating30 = ai_WealthRatingHalf(c0, c1);
+    plan.rating30 = log->t.plan.rating30;
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_PROZESS_4, c0->id, c1->id, plan.rating30);
@@ -1699,11 +1758,8 @@ void cm_RunTrial(G28REC *m) {
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     cm_SetViewEnabled(cm_TextBox, 0);
-    cm_RunSceneParty(m, &plan);
     cm_WaitEvent(ev);
-    for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[0]; i++)
-      ;
-    k = cm_CutInfos[i].session.answer;
+    k = log->t.torture;
     cm_SetViewEnabled(cm_TextBox, 1);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
@@ -1743,12 +1799,6 @@ void cm_RunTrial(G28REC *m) {
       int texts[7] = {0x14ed, 0x14f2, 0x14f7, 0x14fc, 0x1501, 0x1506, 0x150b};
       char path[0x100];
 
-      if (m->host == ai_Chars[ai_PlayerId].netId) {
-        fee = plan.rating30 / 3;
-        cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_TownSlot, fee);
-        cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_TownSlot, fee);
-        cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_TownSlot, fee);
-      }
       strcpy(path, "cutscenes\\prozess\\folter\\");
       pathEnd = path + strlen(path);
       p = gm_FindChar(m->members[5]);
@@ -1757,12 +1807,9 @@ void cm_RunTrial(G28REC *m) {
       plan.mode = 2;
       ev = cm_StartEventArg("cutscenes\\prozess\\prozess-klaeger.esc", "0");
       cm_SetViewEnabled(cm_TextBox, 0);
-      cm_RunSceneParty(m, &plan);
-      for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[0]; i++)
-        ;
       cm_WaitEvent(ev);
       ev2 = cm_StartEventArg("cutscenes\\prozess\\prozess-klaeger.esc", "1");
-      sel = cm_CutInfos[i].session.answer & 0xf;
+      sel = log->t.sel;
       plan.instrument = max(min(sel, 6), 0);
       plan.tries = ai_PlanLevel(&plan);
       plan.answer = 0;
@@ -1784,10 +1831,7 @@ void cm_RunTrial(G28REC *m) {
       cm_WaitEvent(ev2);
       plan.mode = 3;
       cm_SetViewEnabled(cm_TextBox, 0);
-      cm_RunSceneParty(m, &plan);
-      for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[5]; i++)
-        ;
-      plan.answer = cm_CutInfos[i].session.answer;
+      plan.answer = log->t.plan.answer;
       end = names + strlen(names);
       head = gm_CharNameRecord(p->id);
       if (head != 0)
@@ -1817,7 +1861,7 @@ void cm_RunTrial(G28REC *m) {
       io_PrintText(TXT_PROZESS_5_FOLTER2_KOMMANDOS, texts[sel] + k);
       cm_WaitTicks(5);
       cm_SetViewEnabled(cm_TextBox, 0);
-      ai_PlanRollTries(&plan);
+      plan.success = log->t.plan.success;
       cm_WaitEvent(ev);
       cm_SetViewEnabled(cm_TextBox, 1);
       d2_SetForm(cm_TextBox, 0);
@@ -1900,10 +1944,7 @@ void cm_RunTrial(G28REC *m) {
   cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer1.esc", "1");
   cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer2.esc", "1");
   cm_SetViewEnabled(cm_TextBox, 0);
-  cm_RunSceneParty(m, &plan);
   cm_UnloadVoiceBank(bank6);
-  for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[2]; i++)
-    ;
   bankE = cm_LoadVoiceBank("PROZESS_6_ABSTIMMUNG_ERGEBNISSE.sbf", 0);
   cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-3.esc", "");
   cm_SetViewEnabled(cm_TextBox, 1);
@@ -1911,9 +1952,9 @@ void cm_RunTrial(G28REC *m) {
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_NICHTSPIELER, c2->id);
   cm_WaitTicks(2);
-  votes = cm_CutInfos[i].session.answer;
+  votes = log->t.votes[0];
   cm_QueueVoice(c2->id, bankE, "_PROZESS_6_ABSTIMMUNG_ERGEBNISSE",
-                cm_Random(3) + cm_CutInfos[i].session.answer * 3, 100);
+                cm_Random(3) + log->t.votes[0] * 3, 100);
   io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_ERGEBNISSE + votes);
   cm_WaitTicks(2);
   cm_StartEventArg("cutscenes\\prozess\\prozess-richter.esc", "1");
@@ -1923,7 +1964,7 @@ void cm_RunTrial(G28REC *m) {
     AICHAR *assessor;
     int vote;
 
-    vote = cm_CutInfos[i + 1].session.answer;
+    vote = log->t.votes[1];
     cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-1.esc",
                      "");
     d2_SetForm(cm_TextBox, 0);
@@ -1933,16 +1974,16 @@ void cm_RunTrial(G28REC *m) {
     cm_WaitTicks(2);
     io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_ERGEBNISSE + vote);
     cm_QueueVoice(c3->id, bankE, "_PROZESS_6_ABSTIMMUNG_ERGEBNISSE",
-                  cm_Random(3) + cm_CutInfos[i + 1].session.answer * 3, 100);
+                  cm_Random(3) + vote * 3, 100);
     cm_WaitTicks(2);
-    votes += cm_CutInfos[i + 1].session.answer;
+    votes += vote;
     cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer1.esc", "2");
   }
   if (plan.ids[4] != -1) {
     AICHAR *assessor;
     int vote;
 
-    vote = cm_CutInfos[i + 2].session.answer;
+    vote = log->t.votes[2];
     cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-2.esc",
                      "");
     d2_SetForm(cm_TextBox, 0);
@@ -1952,9 +1993,9 @@ void cm_RunTrial(G28REC *m) {
     cm_WaitTicks(2);
     io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_ERGEBNISSE + vote);
     cm_QueueVoice(c4->id, bankE, "_PROZESS_6_ABSTIMMUNG_ERGEBNISSE",
-                  cm_Random(3) + cm_CutInfos[i + 2].session.answer * 3, 100);
+                  cm_Random(3) + vote * 3, 100);
     cm_WaitTicks(2);
-    votes += cm_CutInfos[i + 2].session.answer;
+    votes += vote;
     cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer2.esc", "2");
   }
   cm_UnloadVoiceBank(bankE);
@@ -1971,12 +2012,7 @@ void cm_RunTrial(G28REC *m) {
     cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc",
                      "");
     cm_SetViewEnabled(cm_TextBox, 0);
-    cm_RunSceneParty(m, &plan);
-    for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[2]; i++)
-      ;
-    sentence = cm_CutInfos[i].session.answer;
-    if ((unsigned)sentence >= 4 && c0->kind == AICHAR_PLAYER && c1->officeKind != 0)
-      ai_CountMissionEvent(c0, 0x13);
+    sentence = log->t.sentence;
     cm_SetViewEnabled(cm_TextBox, 1);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
@@ -1992,24 +2028,9 @@ void cm_RunTrial(G28REC *m) {
     d2_SetForm(cm_TextBox, 0);
     gv_SentenceText(c1, sentence, buf);
     io_PrintText((intptr_t)buf);
-    if (c1->officeKind != 0 &&
-        (sentence == 4 || sentence == 6 || sentence == 8)) {
-      AIFIN *fin = gm_PlayerRecord(c0);
-
-      if (fin != 0)
-        fin->officeSentences++;
-    }
     cm_QueueVoice(c2->id, bankV, "_PROZESS_7_STRAFEN", sentence, 100);
     cm_QueueVoice(c2->id, bank8, "_PROZESS_8", (c1->sex == 1) & 1, 200);
-    if (m->host == ai_Chars[ai_PlayerId].netId)
-      gv_PassSentence(c1, sentence, c2, c3, c4);
     io_PrintText(TXT_PROZESS_7_SCHULDIG + 2);
-    if (m->host == ai_Chars[ai_PlayerId].netId) {
-      fee = plan.rating2c / 3;
-      cm_SendMoveGoodsUnchecked(c2->netId, c1->netId, ai_TownSlot, fee);
-      cm_SendMoveGoodsUnchecked(c3->netId, c1->netId, ai_TownSlot, fee);
-      cm_SendMoveGoodsUnchecked(c4->netId, c1->netId, ai_TownSlot, fee);
-    }
     cm_WaitTicks(6);
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_PROZESS_8, plan.rating2c, c1->id);
@@ -2029,24 +2050,6 @@ void cm_RunTrial(G28REC *m) {
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_PROZESS_8, plan.rating2c, c0->id);
     cm_WaitTicks(4);
-    if (m->host == ai_Chars[ai_PlayerId].netId) {
-      fee = plan.rating2c / 3;
-      cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_TownSlot, fee);
-      cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_TownSlot, fee);
-      cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_TownSlot, fee);
-    }
-  }
-  if (m->host == ai_Chars[ai_PlayerId].netId) {
-    if (plan.tortured != 0 && plan.penalty < 0.0f)
-      gm_AddHealth(c1->id, (int)plan.penalty);
-    if (ai_InventoryHas(c1, ob_NEKROMANTENROBE) != 0) {
-      cm_SendRelations(c1->netId, c2->netId, -26, 1);
-      cm_SendRelations(c0->netId, c2->netId, 26, 1);
-      cm_SendRelations(c1->netId, c3->netId, -26, 1);
-      cm_SendRelations(c0->netId, c3->netId, 26, 1);
-      cm_SendRelations(c1->netId, c4->netId, -26, 1);
-      cm_SendRelations(c0->netId, c4->netId, 26, 1);
-    }
   }
   cm_FadeToBlack();
   cm_WaitEvent(
@@ -2090,10 +2093,13 @@ void cm_RunTrial(G28REC *m) {
       sv_PopRequest = 1;                                                       \
     else if (d2_ClickId != -1) {                                             \
       sv_PopRequest = 1;                                                       \
-      if (d2_ClickId == 1)                                                   \
+      if (d2_ClickId == 1) {                                                   \
         (r)->session.answer = (yes);                                           \
-      else if (d2_ClickId == D2CLICK_TEXT)                                   \
+        (r)->session.click = 1;                                                \
+      } else if (d2_ClickId == D2CLICK_TEXT) {                                 \
         (r)->session.answer = (no);                                            \
+        (r)->session.click = 1;                                                \
+      }                                                                        \
     }                                                                          \
   }
 
@@ -2104,7 +2110,9 @@ void cm_RunTrial(G28REC *m) {
    2 the accuser's pick of three instruments in random order (0x14db / 0x14dc with their prices by the two worths), 3 the
    torturer's mercy (ids[5], 0x14e3; giving in raises his relation to the accuser by 0x23), 4 the vote of the judge or an
    assessor (ids[2] .. ids[4], 0x1529 ..), 5 the judge's sentence of three by the plan's rank (0x1532 / 0x1533, the ones
-   gv_CheckSentence refuses disabled), 6 the accused's confession (0x1512). Without a click the default stays */
+   gv_CheckSentence refuses disabled), 6 the accused's confession (0x1512). Without a click the default stays.
+   The port's: a dialog only, of the trial's shared run (cm_AskTrial): a click sets r->session.click, and the
+   torturer's mercy raises his relation at the run's end (cm_ResolveTrial), where the original sent it from here */
 
 void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
   AIPLAN *m = ctx;
@@ -2178,6 +2186,7 @@ void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
         for (i = 0; i < 3; i++)
           if (d2_PointerObj == btn[i]) {
             r->session.answer = order[i];
+            r->session.click = 1;
             sv_PopRequest = 1;
             break;
           }
@@ -2201,11 +2210,12 @@ void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
         sv_PopRequest = 1;
       else if (d2_ClickId != -1) {
         sv_PopRequest = 1;
-        if (d2_ClickId == 1)
+        if (d2_ClickId == 1) {
           r->session.answer = 0;
-        else if (d2_ClickId == D2CLICK_TEXT) {
+          r->session.click = 1;
+        } else if (d2_ClickId == D2CLICK_TEXT) {
           r->session.answer = 1;
-          cm_SendRelations(c->netId, accused->netId, 0x23, 1);
+          r->session.click = 1;
         }
       }
     }
@@ -2276,12 +2286,15 @@ void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
         sv_PopRequest = 1;
       else if (d2_ClickId != -1) {
         sv_PopRequest = 1;
+        r->session.click = 1;
         if (d2_PointerObj == sel[0])
           r->session.answer = rank;
         else if (d2_PointerObj == sel[1])
           r->session.answer = rank + 1;
         else if (d2_PointerObj == sel[2])
           r->session.answer = rank + 2;
+        else
+          r->session.click = 0;
       }
     }
     d2_CloseView(view);
@@ -2290,7 +2303,8 @@ void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
 }
 /* 0x4de340, the trial's ask-AI callback (cm_RunTrial's scene party, scene kind 2; the plan m, the member's record r): when
    r->playerId is the one the plan asks, the character answers its mode 0 .. 6 by the decision functions 0x494020 ..
-   0x4946c0 and the answer goes to r->session.answer (mode 0 the plea's amount into r->session.amount too) */
+   0x4946c0 and the answer goes to r->session.answer (mode 0 the plea's amount into r->session.amount too).
+   The port's: the torturer's mercy raises his relation at the trial run's end (cm_ResolveTrial), not here */
 
 void cm_TrialAskAI(CMCUTINFO *r, void *ctx) {
   AIPLAN *m = ctx;
@@ -2319,10 +2333,7 @@ void cm_TrialAskAI(CMCUTINFO *r, void *ctx) {
   case 3:
     if (r->playerId != m->ids[5])
       return;
-    res = ai_DecideTortureMercy(m);
-    r->session.answer = res;
-    if (res == 1)
-      cm_SendRelations(r->playerId, m->ids[1], 0x23, res);
+    r->session.answer = ai_DecideTortureMercy(m);
     return;
   case 6:
     if (r->playerId != m->ids[1])
@@ -2344,6 +2355,288 @@ void cm_TrialAskAI(CMCUTINFO *r, void *ctx) {
     return;
   }
 }
+static int cm_Alive(const AICHAR *c) { return c != 0 && c->kind != AICHAR_DEAD && c->health > 0; }
+
+/* whether the trial goes on: the accuser, the accused, the judge and the assessors living, and the torturer when
+   he may be needed (cm_RunTrial gives up without one of them, as cm_CheckTrial calls it off before) */
+static int cm_TrialGoesOn(const G28REC *p, const CMTRIALRUN *t) {
+  int i;
+
+  for (i = 0; i < 5; i++)
+    if (!cm_Alive(gm_FindChar(p->members[i])))
+      return 0;
+  return p->members[5] == -1 || t->plan.crimes <= 2 || t->plan.mode > CM_TRIAL_MERCY ||
+         cm_Alive(gm_FindChar(p->members[5]));
+}
+
+/* cm_RunTrial's start: the plan, the crimes' guilt by the law record 0's severity */
+static void cm_OpenTrial(G28REC *p) {
+  static const float factors[5] = {1.4f, 1.2f, 1.0f, 0.8f, 0.6f};
+  CMTRIALRUN *t = cm_TrialOf(p);
+  int crimeIds[32];
+  AIDEC dec;
+  float severity, sum = 0;
+  int i, n;
+
+  memset(t, 0, sizeof(*t));
+  gv_GetTableRecord(0, &dec);
+  severity = factors[max(min(dec.cur, 4), 0)];
+  t->plan.amount = 1000.0f;
+  for (i = 0; i < 6; i++)
+    t->plan.ids[i] = p->members[i];
+  t->plan.b10 = 0xa;
+  n = gv_FindCrimesByState(p->crimeState, crimeIds);
+  t->plan.crimes = (unsigned char)n;
+  for (i = 0; i < n; i++) {
+    gv_GetTableRecord(ai_Crimes[crimeIds[i]].law, &dec);
+    sum += dec.guilt * severity;
+  }
+  t->plan.score = t->sum = sum;
+  t->votes[0] = t->votes[1] = t->votes[2] = t->sentence = -1;
+  t->called = !cm_TrialGoesOn(p, t);
+  if (!t->called)
+    t->plan.rating2c = ai_WealthRating(gm_FindChar(p->members[0]), gm_FindChar(p->members[1]));
+}
+
+/* the answer slots a phase of the trial asks */
+static unsigned cm_TrialSlots(const G28REC *p, int phase) {
+  switch (phase) {
+  case CM_TRIAL_PLEA:
+    return 1u << 1;
+  case CM_TRIAL_TORTURE:
+  case CM_TRIAL_INSTRUMENT:
+    return 1u << 0;
+  case CM_TRIAL_MERCY:
+    return 1u << 5;
+  case CM_TRIAL_VOTE:
+    return (1u << 2) | (p->members[3] != -1 ? 1u << 3 : 0) | (p->members[4] != -1 ? 1u << 4 : 0);
+  }
+  return 1u << 2;
+}
+
+/* the dialog's answer when its time ran out (cm_TrialAskPlayer): the instrument's, one of the three it offered at
+   random, is the party's draw of the seven */
+static int cm_TrialDefault(const AIPLAN *plan, int phase) {
+  switch (phase) {
+  case CM_TRIAL_INSTRUMENT:
+    return cm_Random(7);
+  case CM_TRIAL_VOTE:
+    return 1;
+  case CM_TRIAL_SENTENCE:
+    return ai_PlanRank((AIPLAN *)plan) + 1;
+  }
+  return 0;
+}
+/* an answer a player's dialog can give */
+static int cm_TrialValid(const AIPLAN *plan, int phase, int a) {
+  int rank;
+
+  if (phase == CM_TRIAL_INSTRUMENT)
+    return a >= 0 && a < 7;
+  if (phase == CM_TRIAL_SENTENCE) {
+    rank = ai_PlanRank((AIPLAN *)plan);
+    return a >= rank && a <= rank + 2;
+  }
+  return a == 0 || a == 1;
+}
+/* the answer of the member in the slot to the open phase: a human's, his dialog's default without one; a
+   computer's, and a human's whose player left (cm_HostAnswers), the trial's ask-AI callback's */
+static int cm_TrialAnswer(const G28REC *p, const CMPARTYRUN *r, CMTRIALRUN *t, int slot) {
+  AICHAR *c = gm_FindChar(p->members[slot]), *cut;
+  CMCUTINFO ci;
+  int a;
+
+  if ((r->asked >> slot & 1) && (a = r->answers[slot]) != CM_NO_ANSWER && cm_TrialValid(&t->plan, r->phase, a))
+    return a;
+  if (c == 0 || cm_HumanPlaying(c))
+    return cm_TrialDefault(&t->plan, r->phase);
+  memset(&ci, 0, sizeof(ci));
+  ci.playerId = c->netId;
+  cut = cm_CutChar;
+  cm_CutChar = c;
+  t->plan.mode = r->phase;
+  cm_TrialAskAI(&ci, &t->plan);
+  cm_CutChar = cut;
+  return ci.session.answer;
+}
+
+/* the open phase of the trial is due: its answers taken as cm_RunTrial takes them from its scene party */
+static int cm_NextTrial(G28REC *p, CMPARTYRUN *r) {
+  CMTRIALRUN *t = cm_TrialOf(p);
+  AIPLAN *plan = &t->plan;
+  AICHAR *c1 = gm_FindChar(p->members[1]), *c2 = gm_FindChar(p->members[2]);
+  int a, votes;
+
+  if (t->called)
+    return 0;
+  if (!cm_TrialGoesOn(p, t)) {
+    t->called = 1;
+    netsum_Trace("party %d: the trial is called off in phase %d, a member died or is gone", p->id, r->phase);
+    return 0;
+  }
+  switch (r->phase) {
+  case CM_TRIAL_PLEA:
+    a = cm_TrialAnswer(p, r, t, 1);
+    plan->amount = (float)c1->v024 + c1->f01c;
+    plan->mode = CM_TRIAL_VOTE;
+    plan->plea = a == 1;
+    if (a == 1)
+      plan->score = t->sum - gm_Liking(c1->id, c2->id, 1) * t->sum * 0.002f;
+    else if (gm_FindChar(p->members[5]) != 0 && plan->crimes > 2) {
+      plan->mode = CM_TRIAL_TORTURE;
+      plan->rating30 = ai_WealthRatingHalf(gm_FindChar(p->members[0]), c1);
+      t->asked = 1;
+    }
+    break;
+  case CM_TRIAL_TORTURE:
+    t->torture = cm_TrialAnswer(p, r, t, 0);
+    plan->tortured = t->torture == 1;
+    plan->success = 0;
+    plan->mode = plan->tortured ? CM_TRIAL_INSTRUMENT : CM_TRIAL_VOTE;
+    break;
+  case CM_TRIAL_INSTRUMENT:
+    t->sel = cm_TrialAnswer(p, r, t, 0) & 0xf;
+    plan->instrument = max(min(t->sel, 6), 0);
+    plan->tries = ai_PlanLevel(plan);
+    plan->answer = 0;
+    plan->mode = CM_TRIAL_MERCY;
+    break;
+  case CM_TRIAL_MERCY:
+    plan->answer = cm_TrialAnswer(p, r, t, 5);
+    ai_PlanRollTries(plan);
+    plan->score *= plan->success == 0 ? 0.8f : 1.1f;
+    plan->mode = CM_TRIAL_VOTE;
+    break;
+  case CM_TRIAL_VOTE:
+    t->votes[0] = cm_TrialAnswer(p, r, t, 2);
+    votes = t->votes[0];
+    if (p->members[3] != -1)
+      votes += t->votes[1] = cm_TrialAnswer(p, r, t, 3);
+    if (p->members[4] != -1)
+      votes += t->votes[2] = cm_TrialAnswer(p, r, t, 4);
+    netsum_Trace("party %d: the trial's votes %d %d %d", p->id, t->votes[0], t->votes[1], t->votes[2]);
+    if ((unsigned)votes >= 2)
+      return 0;
+    plan->mode = CM_TRIAL_SENTENCE;
+    break;
+  case CM_TRIAL_SENTENCE:
+    t->sentence = cm_TrialAnswer(p, r, t, 2);
+    netsum_Trace("party %d: the trial's sentence %d", p->id, t->sentence);
+    return 0;
+  }
+  r->phase = plan->mode;
+  return 1;
+}
+
+/* the trial's bookings at its end, as cm_RunTrial's host sent them: the crimes retired, the torture's fees and the
+   torturer's mercy, the sentence or the acquittal with their fees, the torture's health loss and the necromancer
+   robe's relations */
+static void cm_ResolveTrial(G28REC *m) {
+  CMTRIALRUN *t = cm_TrialOf(m);
+  CMTRIALLOG *log = &cm_TrialLogs[cm_TrialLogNext];
+  AICHAR *c0, *c1, *c2, *c3, *c4, *c5;
+  int crimeIds[32], list[32];
+  int i, n, fee;
+  AIFIN *fin;
+
+  cm_TrialLogNext = (cm_TrialLogNext + 1) % 4;
+  log->party = m->id;
+  log->t = *t;
+  n = gv_FindCrimesByState(m->crimeState, crimeIds);
+  log->ncrimes = n;
+  for (i = 0; i < n; i++) {
+    log->crimes[i] = ai_Crimes[crimeIds[i]];
+    list[i] = ai_Crimes[crimeIds[i]].id;
+  }
+  if (t->called)
+    return;
+  c0 = gm_FindChar(m->members[0]);
+  c1 = gm_FindChar(m->members[1]);
+  c2 = gm_FindChar(m->members[2]);
+  c3 = gm_FindChar(m->members[3]);
+  c4 = gm_FindChar(m->members[4]);
+  c5 = gm_FindChar(m->members[5]);
+  gv_RetireCrimeIds(c1->netId, n, list);
+  if (t->plan.tortured != 0) {
+    fee = t->plan.rating30 / 3;
+    cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_TownSlot, fee);
+    cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_TownSlot, fee);
+    cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_TownSlot, fee);
+    if (t->plan.answer == 1 && c5 != 0)
+      cm_SendRelations(c5->netId, c1->netId, 0x23, 1);
+  }
+  if (t->sentence != -1) {
+    if ((unsigned)t->sentence >= 4 && c0->kind == AICHAR_PLAYER && c1->officeKind != 0)
+      ai_CountMissionEvent(c0, 0x13);
+    if (c1->officeKind != 0 && (t->sentence == 4 || t->sentence == 6 || t->sentence == 8) &&
+        (fin = gm_PlayerRecord(c0)) != 0)
+      fin->officeSentences++;
+    gv_PassSentence(c1, t->sentence, c2, c3, c4);
+    fee = t->plan.rating2c / 3;
+    cm_SendMoveGoodsUnchecked(c2->netId, c1->netId, ai_TownSlot, fee);
+    cm_SendMoveGoodsUnchecked(c3->netId, c1->netId, ai_TownSlot, fee);
+    cm_SendMoveGoodsUnchecked(c4->netId, c1->netId, ai_TownSlot, fee);
+  } else {
+    fee = t->plan.rating2c / 3;
+    cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_TownSlot, fee);
+    cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_TownSlot, fee);
+    cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_TownSlot, fee);
+  }
+  if (t->plan.tortured != 0 && t->plan.penalty < 0.0f)
+    gm_AddHealth(c1->id, (int)t->plan.penalty);
+  if (ai_InventoryHas(c1, ob_NEKROMANTENROBE) != 0) {
+    cm_SendRelations(c1->netId, c2->netId, -26, 1);
+    cm_SendRelations(c0->netId, c2->netId, 26, 1);
+    cm_SendRelations(c1->netId, c3->netId, -26, 1);
+    cm_SendRelations(c0->netId, c3->netId, 26, 1);
+    cm_SendRelations(c1->netId, c4->netId, -26, 1);
+    cm_SendRelations(c0->netId, c4->netId, 26, 1);
+  }
+}
+
+/* the test player clicks the first button: pleads, spares and votes as it offers them first, picks the first
+   instrument and the mildest sentence */
+static int cm_TrialFirstButton(AIPLAN *plan, int phase) {
+  if (phase == CM_TRIAL_VOTE)
+    return 1;
+  if (phase == CM_TRIAL_SENTENCE)
+    return ai_PlanRank(plan);
+  return 0;
+}
+
+/* the trial's question of the open phase, on the machine of a player it asks: his answer, else only that he is done
+   (the default counts) */
+static void cm_AskTrial(G28REC *p) {
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  CMTRIALRUN t = *cm_TrialOf(p);
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  CMCUTINFO ci;
+  int id = p->id, slot;
+
+  for (slot = 0; slot < 6 && ((r->asked >> slot & 1) == 0 || p->members[slot] != me->netId); slot++)
+    ;
+  if (slot == 6)
+    return;
+  memset(&ci, 0, sizeof(ci));
+  ci.playerId = me->netId;
+  t.plan.mode = r->phase;
+  if (tp_ClicksCutscene()) {
+    ci.session.answer = cm_TrialFirstButton(&t.plan, r->phase);
+    ci.session.click = 1;
+  } else {
+    if (!cm_QuestionBegin(id))
+      return;
+    cm_TrialAskPlayer(&ci, &t.plan);
+    if (!cm_QuestionOpen())
+      return;
+    cm_QuestionEnd();
+  }
+  if (ci.session.click != 0)
+    cm_SendPartyInput(p, slot, ci.session.answer, -1, slot);
+  else
+    cm_SendPartyInput(p, CM_NO_SLOT, 0, 0, slot);
+}
+
 /* 0x4de4b0, the sink-to-ground action's callback (cm_DuelSinkDown): a blood puddle "ub_Blutlache" turned at random at
    the character's place, as cm_FallDownAction without the sound */
 
@@ -3856,6 +4149,39 @@ int cm_CheckAuction(G28REC *m) {
   }
   return 1;
 }
+/* the port's: an auction's shared run (cm_SharedKinds[10]). Its phases are cm_RunAuction's rounds, whose bids are the
+   bidders' answers; what they settled is the run's state, and the bookings come at its end (cm_ResolveAuction) */
+#define CM_AUCTION_ROUNDS 5
+typedef struct CMAUCTIONRUN {
+  CMAUCTION req;                 /* as cm_RunAuction keeps it */
+  int best;                      /* the leading bidder's index, -1 none */
+  int done;                      /* 1: the rounds are over, 2: no auction (cm_RunAuction's building kinds) */
+  int nbid[CM_AUCTION_ROUNDS];   /* per round its bids */
+  int leading[CM_AUCTION_ROUNDS]; /* and the leading bid after it */
+} CMAUCTIONRUN;
+_Static_assert(sizeof(CMAUCTIONRUN) <= CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
+
+static CMAUCTIONRUN *cm_AuctionOf(const G28REC *p) { return (CMAUCTIONRUN *)cm_PartyRuns[p - cm_Parties_arr].state; }
+
+/* the auction's outcome for its cutscene (cm_RunAuction), settled in place at its end; won: the leader takes it */
+typedef struct CMAUCTIONLOG {
+  int party; /* -1 none */
+  int rounds;
+  int won;
+  CMAUCTIONRUN a;
+} CMAUCTIONLOG;
+static CMAUCTIONLOG cm_AuctionLogs[4] = {{-1}, {-1}, {-1}, {-1}};
+static int cm_AuctionLogNext;
+
+static const CMAUCTIONLOG *cm_AuctionLogOf(int party) {
+  int i;
+
+  for (i = 0; i < 4; i++)
+    if (cm_AuctionLogs[i].party == party)
+      return &cm_AuctionLogs[i];
+  return 0;
+}
+
 /* 0x4e1a80, an auction (the scene callback of the auction event, kind 10) of the building m->auction.building among the
    bidders m->members[0 .. used - 1] from the price m->auction.price: only for the building kinds 0xb / 0xd / 0xc (forest
    "WALDSTUECK", mine "MINE", quarry "STEINBRUCH"; else nothing, the track is not ended). The voice banks
@@ -3888,7 +4214,10 @@ void cm_RunAuction(G28REC *m) {
   struct SBBANK *bankIntro, *bankBids, *bankRemarks;
   int behavior, enter, form;
   int best, rounds, round, done;
+  const CMAUCTIONLOG *log = cm_AuctionLogOf(m->id);
 
+  if (log == 0)
+    return;
   b = gm_BuildQuery(1, 1, m->auction.building);
   best = -1;
   pos.x = 0;
@@ -4001,30 +4330,15 @@ void cm_RunAuction(G28REC *m) {
   /* the rounds */
   round = 0;
   done = 0;
-  for (; round < 5 && done == 0; round++) {
-    int nbid, top;
+  for (; round < log->rounds && done == 0; round++) {
+    int nbid;
 
     rounds = 10 - round;
-    top = 0;
-    nbid = 0;
-    req.countdown = rounds;
-    cm_RunSceneParty(m, &req);
+    nbid = log->a.nbid[round];
     if (rounds > 6 && cm_Random(3) != 0)
       cm_QueueVoice(cm_Random(4) != 0 ? -4 : -2, bankRemarks,
                     "_VERSTEIGERUNG_KOMMENTARE", cm_Random(6),
                     cm_Random(0x200) + 0x32);
-    for (i = 0; i < m->used; i++) {
-      if (cm_CutInfos[i].session.click != 0 && chars[i] != 0) {
-        req.bids[i] = cm_CutInfos[i].session.answer;
-        if (top < req.bids[i]) {
-          top = req.bids[i];
-          best = i;
-          req.price = req.bids[best];
-        }
-        nbid++;
-      } else
-        req.bids[i] = -1;
-    }
     if (nbid < 2)
       done = 1;
     else if (rounds > 6) {
@@ -4034,53 +4348,21 @@ void cm_RunAuction(G28REC *m) {
       else
         cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", cm_Random(2),
                       0xfa);
-      req.price += 0x20;
       d2_SetForm(form, 0);
-      io_PrintText(TXT_CUT_PACHT + 1, b, round + 2, 5, nbid, req.bids[best]);
+      io_PrintText(TXT_CUT_PACHT + 1, b, round + 2, 5, nbid, log->a.leading[round]);
     }
     cm_WaitTicks(5);
   }
-  if (best > -1) {
-    int price, year;
-
-    price = req.bids[best];
-    year = ai_Time_rec.year;
+  best = log->a.best;
+  w = log->won ? chars[best] : 0;
+  if (w != 0) {
     cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", 6, 200);
     d2_SetForm(form, 0);
-    w = chars[best];
-    io_PrintText(TXT_CUT_PACHT + 2, w->id, req.price);
-    if (m->host == G20_ME) {
-      holder = 0;
-      for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].officeKind == 0xb) {
-          holder = &ai_Chars[i];
-          break;
-        }
-      }
-      cm_BeginFieldBlock(b, b->id);
-      cm_AddFieldDelta(4, 1, 0x69, &price);
-      cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &year);
-      cm_SendFieldDeltas();
-      cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
-      first = gm_FirstBuilding(1);
-      q = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
-      if (w == holder)
-        cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0,
-                                  (int)(req.bids[best] * 0.9f));
-      else if (holder != 0) {
-        cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0,
-                                  (int)(req.bids[best] * 0.9f));
-        cm_SendMoveGoodsUnchecked(holder->netId, w->netId, 0,
-                                  (int)(req.bids[best] * 0.1f));
-      } else
-        cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0, req.bids[best]);
-    }
+    io_PrintText(TXT_CUT_PACHT + 2, w->id, log->a.req.price);
   } else {
     cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", 7, 200);
     d2_SetForm(form, 0);
     io_PrintText(TXT_CUT_PACHT + 3, b);
-    if (m->host == G20_ME)
-      cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
   }
   cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", 8, 0x1f4);
   cm_WaitEvent(
@@ -4199,6 +4481,170 @@ void cm_AuctionAskAI(CMCUTINFO *r, void *ctx) {
     r->session.answer = x + x % 32;
   }
 }
+/* cm_RunAuction's start: only a forest, a mine or a quarry is auctioned; a bidder found is in */
+static void cm_OpenAuction(G28REC *m) {
+  CMAUCTIONRUN *a = cm_AuctionOf(m);
+  AIBLD *b = gm_BuildQuery(1, 1, m->auction.building);
+  int i, kind;
+
+  memset(a, 0, sizeof(*a));
+  a->best = -1;
+  kind = b != 0 ? ai_BTypesPtr[b->type].kind : -1;
+  if (kind != gt_WALDSTUECK && kind != gt_MINE && kind != gt_STEINBRUCH)
+    a->done = 2;
+  a->req.price = m->auction.price;
+  a->req.building = m->auction.building;
+  a->req.count = m->used;
+  for (i = 0; i < 8; i++) {
+    a->req.bids[i] = i < m->used && gm_FindChar(m->members[i]) != 0 ? 0 : -1;
+    a->req.ids[i] = i < m->used ? m->members[i] : -1;
+  }
+  a->req.countdown = 10;
+}
+
+/* the bid of the bidder i in the open round, 0 none: a human's own, a computer's by its ask-AI callback. A bidder
+   who died or whose player left since bids no more */
+static int cm_AuctionBid(const G28REC *m, const CMPARTYRUN *r, CMAUCTIONRUN *a, int i, int *bid) {
+  AICHAR *c = gm_FindChar(m->members[i]);
+  CMCUTINFO ci;
+
+  if (!cm_CouncilPresent(c))
+    return 0;
+  if (AICHAR_IS_HUMAN(c->kind)) {
+    *bid = r->answers[i];
+    return (r->asked >> i & 1) && *bid != CM_NO_ANSWER && *bid >= 0;
+  }
+  memset(&ci, 0, sizeof(ci));
+  ci.playerId = c->netId;
+  cm_AuctionAskAI(&ci, &a->req);
+  *bid = ci.session.answer;
+  return ci.session.click != 0;
+}
+
+/* the open round is due: its bids taken as cm_RunAuction takes them from its scene party, every bidder asked with
+   the round's state before any of them is taken */
+static int cm_NextAuction(G28REC *m, CMPARTYRUN *r) {
+  CMAUCTIONRUN *a = cm_AuctionOf(m);
+  int i, rounds, top = 0, nbid = 0, bid, bids[8], in[8];
+
+  if (a->done != 0)
+    return 0;
+  rounds = 10 - r->phase;
+  a->req.countdown = rounds;
+  for (i = 0; i < m->used && i < 8; i++)
+    in[i] = cm_AuctionBid(m, r, a, i, &bids[i]);
+  for (i = 0; i < m->used && i < 8; i++) {
+    bid = bids[i];
+    if (in[i]) {
+      a->req.bids[i] = bid;
+      if (top < bid) {
+        top = bid;
+        a->best = i;
+        a->req.price = bid;
+      }
+      nbid++;
+    } else
+      a->req.bids[i] = -1;
+  }
+  a->nbid[r->phase] = nbid;
+  a->leading[r->phase] = a->best != -1 ? a->req.bids[a->best] : -1;
+  netsum_Trace("party %d: auction round %d, %d bids, the lead %d at %d", m->id, r->phase, nbid, a->best,
+               a->req.price);
+  if (nbid < 2)
+    a->done = 1;
+  else if (rounds > 6)
+    a->req.price += 0x20;
+  if (a->done != 0 || r->phase + 1 >= CM_AUCTION_ROUNDS) {
+    a->done = 1;
+    return 0;
+  }
+  r->phase++;
+  return 1;
+}
+
+/* the auction's bookings at its end, as cm_RunAuction's host sent them: the leader pays his last bid, 9/10 to the
+   town's chest and 1/10 to the holder of the office of kind 0xb (all to the chest without one), and takes the
+   building, its price and year set; without a leader the town keeps it. One who died or left since takes nothing */
+static void cm_ResolveAuction(G28REC *m) {
+  CMAUCTIONRUN *a = cm_AuctionOf(m);
+  CMAUCTIONLOG *log = &cm_AuctionLogs[cm_AuctionLogNext];
+  AICHAR *w, *holder;
+  AIBLD *b, *first;
+  AIOBJ *q;
+  int i, price, year;
+
+  cm_AuctionLogNext = (cm_AuctionLogNext + 1) % 4;
+  log->party = m->id;
+  log->a = *a;
+  log->rounds = cm_PartyRuns[m - cm_Parties_arr].phase + 1;
+  log->won = 0;
+  b = gm_BuildQuery(1, 1, m->auction.building);
+  if (a->done == 2 || b == 0)
+    return;
+  w = a->best > -1 ? gm_FindChar(m->members[a->best]) : 0;
+  if (!cm_CouncilPresent(w)) {
+    cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
+    return;
+  }
+  log->won = 1;
+  price = a->req.bids[a->best];
+  year = ai_Time_rec.year;
+  holder = 0;
+  for (i = 0; i < 768; i++) {
+    if (ai_Chars[i].officeKind == 0xb) {
+      holder = &ai_Chars[i];
+      break;
+    }
+  }
+  cm_BeginFieldBlock(b, b->id);
+  cm_AddFieldDelta(4, 1, 0x69, &price);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &year);
+  cm_SendFieldDeltas();
+  cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
+  first = gm_FirstBuilding(1);
+  q = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
+  if (w == holder)
+    cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0, (int)(a->req.bids[a->best] * 0.9f));
+  else if (holder != 0) {
+    cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0, (int)(a->req.bids[a->best] * 0.9f));
+    cm_SendMoveGoodsUnchecked(holder->netId, w->netId, 0, (int)(a->req.bids[a->best] * 0.1f));
+  } else
+    cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0, a->req.bids[a->best]);
+}
+
+/* the round's question on the machine of a player it asks: his bid, else only that he is done (no bid) */
+static void cm_AskAuction(G28REC *p) {
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  CMAUCTIONRUN a = *cm_AuctionOf(p);
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  CMCUTINFO ci;
+  int id = p->id, slot, raise;
+
+  for (slot = 0; slot < 8 && ((r->asked >> slot & 1) == 0 || p->members[slot] != me->netId); slot++)
+    ;
+  if (slot == 8)
+    return;
+  memset(&ci, 0, sizeof(ci));
+  ci.playerId = me->netId;
+  a.req.countdown = 10 - r->phase;
+  if (tp_ClicksCutscene()) {
+    raise = tp_AuctionRaise();
+    ci.session.click = raise > 0;
+    ci.session.answer = a.req.price + raise;
+  } else {
+    if (!cm_QuestionBegin(id))
+      return;
+    cm_AuctionAskPlayer(&ci, &a.req);
+    if (!cm_QuestionOpen())
+      return;
+    cm_QuestionEnd();
+  }
+  if (ci.session.click != 0)
+    cm_SendPartyInput(p, slot, ci.session.answer, -1, slot);
+  else
+    cm_SendPartyInput(p, CM_NO_SLOT, 0, 0, slot);
+}
+
 /* 0x4e2860, the run function of scene kind 11, the sale of the object m->thing (of the seller m->members[0] to the
    buyers m->members[1 .. 4]): the scene of the object (gm_FindById, cm_ShowObjectScene with the place id 0x17), or
    "ob_SALON.ed3" when it has none; a pause of 5 ticks, then every buyer and the seller raise their relation to each
@@ -5582,10 +6028,14 @@ typedef struct CMSHAREDKIND {
   void (*open)(G28REC *p); /* the bookings that need no answer, when the run opens; 0 none */
   void (*ask)(G28REC *p);  /* the questions, on a machine whose player answers; 0 none */
   int shownAtEnd;          /* 1: the cutscene is shown after the end, 0: ask shows it */
+  /* a kind that asks in phases: takes the open phase's answers when it is due, with cm_Random on the run's
+     generator; 1 when another phase follows (r->phase set to it), 0 when the run ends. 0 none: one phase */
+  int (*next)(G28REC *p, CMPARTYRUN *r);
 } CMSHAREDKIND;
 #define CM_MS_TICKS(ms) (((ms) + TB_TICK_MS - 1) / TB_TICK_MS)
-/* a council vote's time: the original's vote dialogs closed themselves after 1500 of d3_Time's ticks, 21 s
-   (cm_AskDeposeVote, cm_AskElectVote: cm_DialogTimer) */
+/* a question's time in the council, the trial and the auction: the original's dialogs there closed themselves after
+   1500 of d3_Time's ticks, 21 s (cm_AskDeposeVote, cm_AskElectVote, cm_TrialAskPlayer, cm_AuctionAskPlayer:
+   cm_DialogTimer) */
 #define CM_VOTE_TICKS 0x5dc
 /* the cutscenes before their question, as cm_RunDeath and cm_RunBirth play them unless a click ends a pause: their
    pauses in ms (cm_RunSceneTicksOrClick) and the death's fog in ticks; 2647 and 1036 ticks */
@@ -5616,6 +6066,39 @@ static unsigned cm_CouncilAsked(G28REC *p, unsigned *ticks) {
   *ticks = (unsigned)most * CM_VOTE_TICKS + CM_ANSWER_MARGIN_TICKS;
   return asked;
 }
+/* a trial's phase asks the members its question is for, while they play, 21 s */
+static unsigned cm_TrialAsked(G28REC *p, unsigned *ticks) {
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  unsigned slots, asked = 0;
+  int i;
+
+  *ticks = CM_VOTE_TICKS + CM_ANSWER_MARGIN_TICKS;
+  if (cm_TrialOf(p)->called)
+    return 0;
+  slots = cm_TrialSlots(p, r->phase);
+  for (i = 0; i < 6; i++)
+    if ((slots >> i & 1) && cm_HumanPlaying(gm_FindChar(p->members[i])))
+      asked |= 1u << i;
+  return asked;
+}
+/* an auction's round asks each human bidder still in who can pay the price (cm_AuctionAskPlayer), 21 s */
+static unsigned cm_AuctionAsked(G28REC *p, unsigned *ticks) {
+  CMAUCTIONRUN *a = cm_AuctionOf(p);
+  AICHAR *c;
+  unsigned asked = 0;
+  int i;
+
+  *ticks = CM_VOTE_TICKS + CM_ANSWER_MARGIN_TICKS;
+  if (a->done != 0)
+    return 0;
+  for (i = 0; i < p->used && i < 8; i++) {
+    c = gm_FindChar(p->members[i]);
+    if (a->req.bids[i] != -1 && cm_CouncilPresent(c) && cm_HumanPlaying(c) &&
+        gm_GetGoodsValue(c) >= a->req.price)
+      asked |= 1u << i;
+  }
+  return asked;
+}
 /* the death and the birth ask their host (members[0]: the dead person, the parent) in the cutscene, which is done
    when its question is (cm_AnswerDone) */
 static unsigned cm_DeathAsked(G28REC *p, unsigned *ticks) {
@@ -5641,11 +6124,13 @@ static void cm_AskInCutscene(G28REC *p) {
 static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
     [0] = {cm_ResolveNothing, 0, 0, 0, 1},
     [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1},
+    [2] = {cm_ResolveTrial, cm_TrialAsked, cm_OpenTrial, cm_AskTrial, 1, cm_NextTrial},
     [5] = {cm_ResolveExecution, 0, 0, 0, 1},
     [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
     [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0},
     [8] = {cm_ResolveDeath, cm_DeathAsked, cm_OpenDeath, cm_AskInCutscene, 0},
     [9] = {cm_ResolveBankruptcy, 0, 0, 0, 1},
+    [10] = {cm_ResolveAuction, cm_AuctionAsked, cm_OpenAuction, cm_AskAuction, 1, cm_NextAuction},
     [11] = {cm_ResolveSale, 0, 0, 0, 1},
 };
 
@@ -5653,22 +6138,6 @@ int cm_RunsShared(const G28REC *p) {
   return p->kind < CM_SCENE_KINDS && cm_SharedKinds[p->kind].resolve != 0;
 }
 
-/* the run of each party record, shared (saved: ls.c's game state block) */
-enum {
-  CM_RUN_NONE, /* its time has not come */
-  CM_RUN_OPEN  /* answers are taken until the end */
-};
-typedef struct CMPARTYRUN {
-  int id; /* the party's while not CM_RUN_NONE: a record ended or taken since drops it */
-  int stage;
-  unsigned deadline; /* a kind that asks: the game's tick (tb_GameTicks) its answers are taken until */
-  unsigned asked;    /* the answer slots it waits for, a bit each */
-  unsigned answered; /* those done */
-  int answers[CM_PARTY_ANSWERS]; /* by slot, CM_NO_ANSWER none yet */
-} CMPARTYRUN;
-_Static_assert(CM_PARTY_RUN_WORDS == 6 + CM_PARTY_ANSWERS, "cm_SavePartyRuns' layout");
-_Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
-static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
 
 /* the run's answer of the slot while it is open, CM_NO_ANSWER else */
 static int cm_PartyAnswer(const G28REC *p, int slot) {
@@ -5686,7 +6155,6 @@ static int cm_RunStillOpen(const G28REC *p, int id) {
 }
 /* a player's input to the open run of the party p, on every machine when it arrives (cm_PartyAnswerArrived): the
    bits mask of the answer slot become value's (slot CM_NO_SLOT: none), and with done the answer slot done is done */
-#define CM_NO_SLOT (-1)
 static void cm_SendPartyInput(const G28REC *p, int slot, int value, int mask, int done) {
   int arg[CMSYS_ARGS];
 
@@ -5696,6 +6164,7 @@ static void cm_SendPartyInput(const G28REC *p, int slot, int value, int mask, in
   arg[CMSYS_ANSWER_VALUE] = value;
   arg[CMSYS_ANSWER_MASK] = mask;
   arg[CMSYS_ANSWER_DONE] = done + 1;
+  arg[CMSYS_ANSWER_PHASE] = cm_PartyRuns[p - cm_Parties_arr].phase;
   netsum_Trace("party %d: answer %d sent, %08x of %08x, %d done", p->id, slot, value, mask, done);
   cm_SendExSysMessage(CMSYS_PARTY_ANSWER, arg);
 }
@@ -5717,8 +6186,9 @@ static void cm_AnswerDone(int id) {
   if (p != 0 && cm_RunStillOpen(p, id) && (slot = cm_AnswerSlot(p, ai_Chars[ai_PlayerId].netId)) != -1)
     cm_SendPartyInput(p, CM_NO_SLOT, 0, 0, slot);
 }
-/* the party id each record's questions were asked for here (cm_AskOpenParties), -1 none */
+/* the party id each record's questions were asked for here (cm_AskOpenParties), -1 none, and their phase */
 static int cm_AskedHere[CM_PARTY_RECORDS];
+static int cm_AskedPhase[CM_PARTY_RECORDS];
 static int cm_AskingNow;
 
 /* the party whose question this machine's player has open (cm_QuestionBegin), -1 none, and the frame depth its
@@ -5761,10 +6231,12 @@ static void cm_AskOpenParties(void) {
 
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     p = &cm_Parties_arr[i];
-    if (cm_AskedHere[i] == p->id || !cm_RunStillOpen(p, p->id) || cm_SharedKinds[p->kind].ask == 0)
+    if ((cm_AskedHere[i] == p->id && cm_AskedPhase[i] == cm_PartyRuns[i].phase) || !cm_RunStillOpen(p, p->id) ||
+        cm_SharedKinds[p->kind].ask == 0)
       continue;
     cm_AskedHere[i] = p->id;
-    netsum_Trace("party %d (kind %d) asks here", p->id, p->kind);
+    cm_AskedPhase[i] = cm_PartyRuns[i].phase;
+    netsum_Trace("party %d (kind %d) asks here, phase %d", p->id, p->kind, cm_AskedPhase[i]);
     rng = rng_ScopeBegin(rng_PresState());
     cm_Presenting = 1;
     cm_AskingNow = 1;
@@ -5784,6 +6256,8 @@ int cm_PartyAnswerArrived(const int *arg) {
       (slot < 0 && done < 0))
     return 0;
   r = &cm_PartyRuns[p - cm_Parties_arr];
+  if (arg[CMSYS_ANSWER_PHASE] != r->phase)
+    return 0;
   if (slot >= 0) {
     r->answers[slot] =
         (r->answers[slot] & ~arg[CMSYS_ANSWER_MASK]) | (arg[CMSYS_ANSWER_VALUE] & arg[CMSYS_ANSWER_MASK]);
@@ -5843,6 +6317,7 @@ static void cm_StepPartyRun(G28REC *p) {
       return;
     r->id = p->id;
     r->stage = CM_RUN_OPEN;
+    r->rnd = p->seed;
     for (i = 0; i < CM_PARTY_ANSWERS; i++)
       r->answers[i] = CM_NO_ANSWER;
     if (cm_SharedKinds[p->kind].open != 0)
@@ -5874,9 +6349,31 @@ static int cm_RunDue(const G28REC *p) {
   return 1;
 }
 
+/* the due phase of the run r of the party p is settled (the kind's next): 1 when another follows, asked from now
+   on, its answers taken from none; a question of the phase before still open here is closed */
+static int cm_NextPhase(G28REC *p, CMPARTYRUN *r) {
+  unsigned int seed = cut_GetRandSeed();
+  int i, more;
+
+  cut_RandSeed(r->rnd);
+  more = cm_SharedKinds[p->kind].next(p, r);
+  r->rnd = cut_GetRandSeed();
+  cut_RandSeed(seed);
+  if (!more)
+    return 0;
+  cm_CloseQuestion(p);
+  for (i = 0; i < CM_PARTY_ANSWERS; i++)
+    r->answers[i] = CM_NO_ANSWER;
+  cm_ArmRun(p, r);
+  netsum_Trace("party %d (kind %d) phase %d at tick %u, asks %x until tick %u", p->id, p->kind, r->phase,
+               tb_GameTicks, r->asked, r->deadline);
+  return 1;
+}
+
 void cm_PartyRunsTick(void) {
   int below = ai_NextPartyId, after = -1, i;
   AISHARED region;
+  CMPARTYRUN *r;
   G28REC *p;
 
   for (i = 0; i < CM_PARTY_RECORDS && !cm_RunDue(&cm_Parties_arr[i]); i++)
@@ -5886,8 +6383,12 @@ void cm_PartyRunsTick(void) {
   region = ai_SharedBegin(AI_PART_EVENTS);
   while ((p = cm_NextPartyById(after, below)) != 0) {
     after = p->id;
-    if (cm_RunDue(p))
-      cm_EndRun(p, &cm_PartyRuns[p - cm_Parties_arr]);
+    if (!cm_RunDue(p))
+      continue;
+    r = &cm_PartyRuns[p - cm_Parties_arr];
+    if (cm_SharedKinds[p->kind].next != 0 && cm_NextPhase(p, r))
+      continue;
+    cm_EndRun(p, r);
   }
   ai_SharedEnd(region);
 }
@@ -5933,12 +6434,17 @@ int cm_PartyRunStage(const G28REC *p, CMRUNSTATE *s) {
   s->asked = r->asked;
   s->answered = r->answered;
   memcpy(s->answers, r->answers, sizeof(s->answers));
+  s->phase = r->phase;
+  s->rnd = r->rnd;
+  memcpy(s->state, r->state, sizeof(s->state));
   return r->stage;
 }
 
 /* a run as the save holds it: id, stage, 4 words 0 (a minute deadline in the block's sixth version, which a load
-   leaves), the answers; and in t its tick deadline, the slots asked and those done */
-void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS]) {
+   leaves), the answers; in t its tick deadline, the slots asked and those done; in s its phase, generator and
+   state */
+void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
+                      int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]) {
   const CMPARTYRUN *r;
   int i;
 
@@ -5951,19 +6457,25 @@ void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM
     t[i][0] = r->deadline;
     t[i][1] = r->asked;
     t[i][2] = r->answered;
+    s[i][0] = r->phase;
+    s[i][1] = (int)r->rnd;
+    memcpy(&s[i][2], r->state, sizeof(r->state));
   }
 }
 
 /* after the party records (ls_ReadParties packs them from the first record on): each run goes to its party's. A run
-   of a save without t gets its humans asked and its deadline from the loaded game, as if it opened now */
+   of a save without t gets its humans asked and its deadline from the loaded game, as if it opened now; one without
+   s is in its first phase, its generator the party's seed (no kind that asks in phases ran shared before s) */
 void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
-                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS]) {
+                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
+                      const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]) {
   CMPARTYRUN *r;
   G28REC *p;
   int i;
 
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
+  memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     if (w[i][1] == CM_RUN_NONE || (p = cm_PartyById(w[i][0])) == 0)
       continue;
@@ -5971,6 +6483,12 @@ void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
     r->id = w[i][0];
     r->stage = w[i][1];
     memcpy(r->answers, &w[i][6], sizeof(r->answers));
+    if (s != 0) {
+      r->phase = s[i][0];
+      r->rnd = (unsigned)s[i][1];
+      memcpy(r->state, &s[i][2], sizeof(r->state));
+    } else
+      r->rnd = p->seed;
     if (t != 0) {
       r->deadline = t[i][0];
       r->asked = t[i][1];
@@ -6394,6 +6912,7 @@ void cm_InitScenes(void) {
   memset(cm_PartyChecks, 0, sizeof(cm_PartyChecks));
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
+  memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     cm_Parties_arr[i].id = -1;
     cm_OwedParties[i].id = -1;

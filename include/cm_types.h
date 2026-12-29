@@ -1030,6 +1030,8 @@ typedef struct
 #define CMSYS_ANSWER_MASK 3
 /* 1 + the answer slot whose human is done with the run's questions, 0 none (and CMSYS_ANSWER_SLOT may be -1) */
 #define CMSYS_ANSWER_DONE 4
+/* the run's phase the input answers: one that arrives after it is dropped */
+#define CMSYS_ANSWER_PHASE 5
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

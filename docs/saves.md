@@ -7,14 +7,16 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
 
 - `RGXTICK1` (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps in saved records count
   this tick.
-- `RGXSTAT1`, length first, so a later version appends and an older reader skips the rest: simrng's state, a word
-  for rand()'s state that only saves with the trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's streams,
-  `ai_HomeChars`, whether the day's town routines are due, the applicants' next sex and the parties' shared runs
-  (each by its party's id: stage and answers, then in a part of their own the deadline tick, the answer slots asked
-  and those done). A run of a save without that part gets its humans asked and its deadline as if it opened at the
-  load. A save without the block loads with
-  simrng seeded 0, the streams unseeded and the homes taken from the netId share; one whose block ends early leaves
-  the missing parts at those defaults.
+- `RGXSTAT1`, length first, so a later version appends and an older reader skips the rest: simrng's state, a word for
+  rand()'s state that only saves with the trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the
+  animals' generator and clocks, single player's place in its minute, the AI's streams, `ai_HomeChars`, whether the
+  day's town routines are due, the applicants' next sex and the parties' shared runs (each by its party's id: stage and
+  answers, then in a part of their own the deadline tick, the answer slots asked and those done, then in another the
+  phase, the run's generator and its kind's state: a trial's plan and answers, an auction's bids). A run of a save
+  without the tick part gets its humans asked and its deadline as if it opened at the load; one without the phase part
+  is in its first phase, its generator the party's seed. A save without the block loads with simrng seeded 0, the
+  streams unseeded and the homes taken from the netId share; one whose block ends early leaves the missing parts at
+  those defaults.
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL2` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's

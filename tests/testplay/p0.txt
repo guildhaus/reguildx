@@ -316,3 +316,10 @@ year 1 22:30 WEDDING 0 450 expect issued
 # The player's death, insured and with an adult child: its cutscene asks whether he plays on, which the test player
 # does; the answer is the death party's input, taken on every machine before the estate could pass on.
 year 2 17:10 DEATH 0 0 0 expect issued
+# The lease auction of the town's first forest (cmscene.c cm_NextAuction, a round each phase of its shared run): the
+# test players bid the round's price plus 500 and 300, the computers as their callback decides.
+year 2 07:00 BID 500 expect issued
+year 2 07:01 AUCTION 30.0 3000 expect issued
+# The player's trial without crimes (SCENE 2, run shared: a phase each question): the test player pleads, the judge,
+# the first other player, votes and sentences with their first buttons, the computers as their callback decides.
+year 2 12:00 SCENE 2 2 20 expect issued

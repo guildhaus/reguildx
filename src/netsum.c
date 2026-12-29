@@ -648,8 +648,9 @@ static void ns_GlobRow(NSROW *r) {
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
    the port's shared lifetime); run is its shared run's stage (cm_PartyRunStage), deadline its tick, asked and
-   answered the answer slots it waits for and those done, answers its answers (all 0 without a run), done whether
-   this machine runs the cutscene, window the form it shows it in, stage how far this machine is with it */
+   answered the answer slots it waits for and those done, answers its answers, phase, rnd and runState its phase,
+   generator and kind's state (all 0 without a run), done whether this machine runs the cutscene, window the form it
+   shows it in, stage how far this machine is with it */
 static void ns_PartyRow(NSROW *r, const G28REC *p) {
   CMRUNSTATE run;
   int stage;
@@ -677,6 +678,9 @@ static void ns_PartyRow(NSROW *r, const G28REC *p) {
   ns_Hex(r, "asked", run.asked);
   ns_Hex(r, "answered", run.answered);
   ns_Ints(r, "answers", run.answers, (int)(sizeof(run.answers) / sizeof(run.answers[0])));
+  ns_Int(r, "phase", run.phase);
+  ns_Hex(r, "rnd", run.rnd);
+  ns_Ints(r, "runState", run.state, CM_RUN_STATE_WORDS);
   ns_Local(r, 1);
   ns_Int(r, "done", p->done);
   ns_Int(r, "window", p->window);

@@ -2503,14 +2503,56 @@ static void tp_Wedding(const TPSTEP *st, const char *line) {
                partner->netId, n);
   cm_SendNewParty(&party);
 }
-/* SCENE: a party of a kind that asks nobody (cmscene.c cm_SharedKinds) in m minutes, the player its host: 0 the
+/* the crimes' state of SCENE's trial: no crime's (a job id never made) */
+#define TP_TRIAL_NO_CRIMES 0xfffffff0u
+
+/* SCENE 2: the trial of the player without crimes, its accuser the k-th courtship candidate, its judge the first
+   other player character, a human (else the candidate k + 3), its assessors the candidates k + 1 and k + 2 */
+static void tp_SceneTrial(const TPSTEP *st, const char *line) {
+  AICHAR *judge = tp_OtherPlayer(0), *c[3];
+  G28REC party;
+  int i, n = 0;
+
+  for (i = 0; i < 3; i++)
+    if ((c[i] = tp_Candidate(st->args[1] + i, &n)) == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": %d candidates", line, n);
+      return;
+    }
+  if (judge == 0 && (judge = tp_Candidate(st->args[1] + 3, &n)) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": %d candidates, no judge", line, n);
+    return;
+  }
+  memset(&party, 0, sizeof(party));
+  party.host = ai_Chars[ai_PlayerId].netId;
+  party.members[0] = c[0]->netId;
+  party.members[1] = ai_Chars[ai_PlayerId].netId;
+  party.members[2] = judge->netId;
+  party.members[3] = c[1]->netId;
+  party.members[4] = c[2]->netId;
+  party.members[5] = -1;
+  party.used = 5;
+  party.crimeState = TP_TRIAL_NO_CRIMES;
+  party.kind = 2;
+  party.flags = 0xa2;
+  party.thing = -1;
+  party.time = ai_Time_rec;
+  gm_AddTime(&party.time, 0, st->args[2], 0);
+  netsum_Trace("testplayer: \"%s\" (accuser %u, judge %u of kind %d)", line, c[0]->netId, judge->netId, judge->kind);
+  cm_SendNewParty(&party);
+}
+/* SCENE: a party in m minutes, the player its host, of a kind that asks nobody (cmscene.c cm_SharedKinds): 0 the
    picture show, 5 the execution of the k-th courtship candidate witnessed by the player (quiet: the aftermath sends
-   no notes), 11 the sale of nothing (thing -1) by the player to that candidate */
+   no notes), 11 the sale of nothing (thing -1) by the player to that candidate; or 2 the player's trial
+   (tp_SceneTrial) */
 static void tp_Scene(const TPSTEP *st, const char *line) {
   AICHAR *other = 0;
   G28REC party;
   int kind = st->args[0], n = 0;
 
+  if (kind == 2) {
+    tp_SceneTrial(st, line);
+    return;
+  }
   if (kind != 0 && kind != 5 && kind != 11) {
     netsum_Trace("testplayer: skipped \"%s\": kind %d", line, kind);
     return;
@@ -2574,6 +2616,66 @@ static void tp_Death(const TPSTEP *st, const char *line) {
 static void tp_Speed(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (from %u)", line, cm_GetSpeedLevel());
   cm_SetSpeedLevel((unsigned)st->args[0]);
+}
+/* BID's raise above an auction round's price, 0 none */
+static int tp_AuctionBid;
+
+int tp_AuctionRaise(void) { return tp_AuctionBid; }
+
+/* AUCTION: the lease auction of the town's forest, mine or quarry in half an hour, as the event's second stage posts
+   it (he_person.c): the humans who can pay the price, then the eight richest computers who can */
+static void tp_Auction(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AICHAR *host, *c;
+  G28REC party;
+  int best[8], val[8], i, j, k, n = 0, v;
+
+  if (b == 0 || (b->type != gb_MINE && b->type != gb_WALDSTUECK && b->type != gb_STEINBRUCH) ||
+      b->owner != ai_TownChar->id) {
+    netsum_Trace("testplayer: skipped \"%s\": no forest, mine or quarry %d.%d of the town", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  memset(&party, 0, sizeof(party));
+  memset(best, -1, sizeof(best));
+  memset(val, 0, sizeof(val));
+  for (k = 0; k < 0x300 && n < 8; k++) {
+    c = &ai_Chars[k];
+    if (AICHAR_IS_HUMAN(c->kind) && c->health > 0 && c->heldRounds == 0 && gm_GetGoodsValue(c) >= st->args[2])
+      party.members[n++] = c->netId;
+  }
+  for (k = 0; k < 0x300; k++) {
+    c = &ai_Chars[k];
+    if (c->health == 0 || c->heldRounds != 0 ||
+        (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_CITIZEN && c->kind != AICHAR_FOUNDER) ||
+        (v = gm_GetGoodsValue(c)) < st->args[2])
+      continue;
+    for (i = 0; i < 8 && best[i] != -1 && v <= val[i]; i++)
+      ;
+    if (i == 8)
+      continue;
+    for (j = 7; j > i; j--) {
+      best[j] = best[j - 1];
+      val[j] = val[j - 1];
+    }
+    best[i] = c->netId;
+    val[i] = v;
+  }
+  for (i = 0; i < 8 && n < 8; i++)
+    if (best[i] != -1)
+      party.members[n++] = best[i];
+  host = ai_FirstHomePlayer();
+  party.host = host != 0 ? host->netId : -1;
+  party.auction.price = st->args[2];
+  party.kind = 0xa;
+  party.flags = 0x22;
+  party.thing = -1;
+  party.used = (unsigned char)n;
+  party.auction.building = b->id;
+  party.time = ai_Time_rec;
+  gm_AddTime(&party.time, 0, 0x1e, 0);
+  netsum_Trace("testplayer: \"%s\" (building %d, %d bidders)", line, b->id, n);
+  cm_SendNewParty(&party);
 }
 /* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
 static void tp_Fight(const TPSTEP *st, const char *line) {
@@ -2949,6 +3051,13 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_SPEED:
     tp_Speed(st, line);
+    return;
+  case TP_AUCTION:
+    tp_Auction(st, line);
+    return;
+  case TP_BID:
+    netsum_Trace("testplayer: \"%s\" (from %d)", line, tp_AuctionBid);
+    tp_AuctionBid = st->args[0];
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);
