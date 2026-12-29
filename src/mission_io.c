@@ -52,20 +52,20 @@ int ai_SaveMissions(void *f) {
 
   if (f == 0)
     return 0;
-  if (vfs_fwrite(&ai_MissionMode, 1, 1, f) == -1)
+  if (vfs_fwrite(&ai_MissionMode, 1, 1, f) == (unsigned int)-1)
     return 0;
   for (i = 0; i < 0x80; i++) {
-    if (vfs_fwrite(&ai_Missions[i].type, sizeof(ai_Missions[i].type), 1, f) == -1)
+    if (vfs_fwrite(&ai_Missions[i].type, sizeof(ai_Missions[i].type), 1, f) == (unsigned int)-1)
       return 0;
-    if (vfs_fwrite(&ai_Missions[i].owner, sizeof(ai_Missions[i].owner), 1, f) == -1)
+    if (vfs_fwrite(&ai_Missions[i].owner, sizeof(ai_Missions[i].owner), 1, f) == (unsigned int)-1)
       return 0;
-    if (vfs_fwrite(&ai_Missions[i].time, sizeof(ai_Missions[i].time), 1, f) == -1)
+    if (vfs_fwrite(&ai_Missions[i].time, sizeof(ai_Missions[i].time), 1, f) == (unsigned int)-1)
       return 0;
-    if (vfs_fwrite(&ai_Missions[i].v18, sizeof(ai_Missions[i].v18), 1, f) == -1)
+    if (vfs_fwrite(&ai_Missions[i].v18, sizeof(ai_Missions[i].v18), 1, f) == (unsigned int)-1)
       return 0;
-    if (vfs_fwrite(&ai_Missions[i].progress, sizeof(ai_Missions[i].progress), 1, f) == -1)
+    if (vfs_fwrite(&ai_Missions[i].progress, sizeof(ai_Missions[i].progress), 1, f) == (unsigned int)-1)
       return 0;
-    if (vfs_fwrite(&ai_Missions[i].fulfilled, 1, 1, f) == -1)
+    if (vfs_fwrite(&ai_Missions[i].fulfilled, 1, 1, f) == (unsigned int)-1)
       return 0;
   }
   return 1;

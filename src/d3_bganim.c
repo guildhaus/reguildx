@@ -370,7 +370,7 @@ VFSFILE *d3_OpenFastChunk(char *path) {
       if (tag == 0x2d) {
         bio_rd_i(f, &len);
         bio_rd_i(f, &id);
-        if (id == 0xfab50005)
+        if (id == (int)0xfab50005)
           return f;
         vfs_fseek(f, len - 4, 1);
       } else if (tag == 0x2b)

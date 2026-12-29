@@ -1281,7 +1281,7 @@ void ai_DonationWindow(AIBLD *bld) {
                            ai_Chars[bld->owner].netId, (int)rel, 1);
           rel = rel * 0.2f;
           for (i = 0; i < 0x300; i++) {
-            if (i != ai_PlayerId && ai_Chars[i].netId != -1 &&
+            if (i != ai_PlayerId && (int)ai_Chars[i].netId != -1 &&
                 ai_Chars[i].netId != ai_Chars[bld->owner].netId &&
                 ai_Chars[bld->owner].faith == ai_Chars[i].faith)
               cm_SendRelations(ai_Chars[ai_PlayerId].netId, ai_Chars[i].netId,
@@ -1869,7 +1869,7 @@ void ai_SermonWindow(AIBLD *bld) {
         txt_Format(title, TXT_MN_GOTTESDIENST_INIT_KANZEL_KEIN_THEMA_JA);
         priest = ai_AmountMenu(&cfg, title, 0, 0);
         sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
-        if (priest != 0 && priest->netId != -1 && sermon != 0) {
+        if (priest != 0 && (int)priest->netId != -1 && sermon != 0) {
           text1 = util_Random(8);
           text2 = util_Random(8);
           cm_BeginFieldBlock(sermon, sermon->objId);
@@ -2146,8 +2146,8 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
   /* a bribe of the player's runs: its held character is he. The original looked for one whose character, the
      jailer it asks, was the player (0x5a3bee), which a held player's bribe never is, so he could bribe again and
      again, paying each time */
-  for (ev = he_FindEvent(1, 0, HE_KERKER_MEISTER_BESTECHEN); ev != 0 && ev->bailHeld != ai_Chars[ai_PlayerId].netId;
-       ev = he_NextEvent())
+  for (ev = he_FindEvent(1, 0, HE_KERKER_MEISTER_BESTECHEN);
+       ev != 0 && ev->bailHeld != (int)ai_Chars[ai_PlayerId].netId; ev = he_NextEvent())
     ;
   if (ev != 0) {
     txt_Format(buf, TXT_MN_KERKER_BESTECHEN_NOCH_NICHT, jailer->id);

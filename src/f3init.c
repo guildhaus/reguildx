@@ -418,7 +418,7 @@ void init_AllocSceneBuilding(D3OBJECT *o) {
 
   if (init_SceneNameToPrototype(o) != 0) {
     obj = o;
-    if (obj->pickId != -1) {
+    if (obj->pickId != (unsigned int)-1) {
       kind = obj->pickBytes[3];
       id = obj->pickId & INIT_PROTO_MASK;
       if (kind == 2 && obj->type != 0) {

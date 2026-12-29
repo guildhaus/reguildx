@@ -68,7 +68,7 @@ unsigned int d3_TexCount;
 float ts_ScrollUTbl[0x20];
 float ts_ScrollV[0x20];
 int ts_NextGroup;
-int ts_TexUsedVar;
+unsigned int ts_TexUsedVar;
 unsigned long ts_LastClock;
 void *tst_Pal;
 int ts_Mips = 8; /* tl:0x6265e4 */

@@ -212,7 +212,7 @@ void he_EndKind23Events(AICHAR *rec) {
   AIJOB *e;
 
   for (e = he_FindEvent(1, 0, HE_KREDIT); e != 0; e = he_NextEvent()) {
-    if (e->loanPartner == c->netId)
+    if (e->loanPartner == (int)c->netId)
       he_EndEventNow(e);
   }
 }
@@ -1138,7 +1138,7 @@ void he_RunTrade(AIJOB *ev) {
           else
             price =
                 (int)(gm_GoodsPrice(g->id, ai_TownSlot) * bld->priceFactor);
-          n = min(t->tradeBuyAmount[i],
+          n = min((unsigned int)t->tradeBuyAmount[i],
                   gm_ListAmount(store, g) -
                       ((unsigned)gm_ListStock(store, g->id) * g->reserve / AI_GOODS_RESERVE_QUARTERS));
           n = min(n, left / price);
@@ -1644,7 +1644,7 @@ void he_RunConstruction(AIJOB *e) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
       break;
-    if (c->constructPayer != ai_TownChar->netId) {
+    if (c->constructPayer != (int)ai_TownChar->netId) {
       ch = gm_FindChar(c->constructPayer);
       if (ch == 0) {
         cm_SendExSetHE(-1, e);
@@ -1988,7 +1988,7 @@ void he_RunMissionCheck(AIJOB *e) {
   }
   for (i = 0; i < 0x80; i++) {
     if (ai_Missions[i].type != 0 &&
-        ai_Missions[i].owner == ai_Chars[e->chr].netId)
+        ai_Missions[i].owner == (int)ai_Chars[e->chr].netId)
       break;
   }
   if (i >= 0x80) {

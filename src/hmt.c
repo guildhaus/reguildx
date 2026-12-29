@@ -692,7 +692,7 @@ void hmt_FillCouncils(void) {
         i = n - 1;
         if ((p->flags1cc & hmt_ElectionExcludedBits[i]) == 0 &&
             (hmt_ElectionGroupBits[i] & p->flags1cc) != 0) {
-          if (p->netId != last[(i + 1) % 3] && p->netId != last[(i + 2) % 3]) {
+          if ((int)p->netId != last[(i + 1) % 3] && (int)p->netId != last[(i + 2) % 3]) {
             last[i] = p->netId;
             cnt[i] += 0.67f;
           }

@@ -58,7 +58,7 @@ extern float ts_ScrollUTbl[0x20];
 extern float ts_ScrollV[0x20];
 extern int ts_NextGroup;
 extern TSHICOL *ts_HighColour;
-extern int ts_TexUsedVar;
+extern unsigned int ts_TexUsedVar;
 extern unsigned long ts_LastClock;
 extern unsigned int ts_HiColCount;
 extern int ts_iCacheReset;

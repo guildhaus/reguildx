@@ -213,8 +213,8 @@ void cm_LobbyClearChat(void) {
 /* 0x4cd510, all players of the list (cm_LobbyLst[1 .. 8]) have state 1 and their number is the one asked for */
 
 int cm_LobbyAllReady(void) {
-  unsigned int n;
-  int cnt, i;
+  unsigned int n, cnt;
+  int i;
   CMLOBBYPLAYER *q;
 
   if (cm_GameNet.flags == UDP_GAME_NEW)

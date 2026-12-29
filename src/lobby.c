@@ -253,7 +253,7 @@ int lobby_Screen(void) {
         /* a player line (not the own one): toggles it and makes it the chat target, the others off */
         sel = -1;
         for (i = 0; i < lobby_List[0]; i++) {
-          if (i != lobby_MyRow && d2_PointerObj == lobby_Rows[i]) {
+          if (i != (unsigned int)lobby_MyRow && d2_PointerObj == lobby_Rows[i]) {
             d2_Objs_ptr[lobby_Rows[i]].checked =
                 d2_Objs_ptr[lobby_Rows[i]].checked == 0;
             sel = i;
@@ -266,7 +266,7 @@ int lobby_Screen(void) {
         }
         if (sel >= 0) {
           for (i = 0; i < lobby_List[0]; i++)
-            if (sel != i)
+            if ((unsigned int)sel != i)
               d2_Objs_ptr[lobby_Rows[i]].checked = 0;
         }
       }

@@ -85,10 +85,10 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   r = util_Random(6);
   j = 6;
   while (j != 0) {
-    if (who[r] != 0 && id != who[r]->netId &&
+    if (who[r] != 0 && id != (int)who[r]->netId &&
         gm_Liking(who[r]->id, p->id, 1) < 33.0f && rec[r].state == 1) {
       o = who[r];
-      if (o != 0 && p->relatives[0] != o->netId) {
+      if (o != 0 && p->relatives[0] != (int)o->netId) {
         m->kind = 7;
         m->ref = o->netId;
         return 1;
@@ -104,7 +104,7 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   j = 6;
   while (j != 0) {
     c = who[r];
-    if (c != 0 && id != c->netId) {
+    if (c != 0 && id != (int)c->netId) {
       if (amt_GetKind(c->officeKind, &info2) == 0)
         return 0;
       if (info2.level > info.level && rec[r].state == 1 &&
@@ -116,7 +116,7 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
     j--;
     r = (r + 1) % 6;
   }
-  if (o != 0 && p->relatives[0] != o->netId) {
+  if (o != 0 && p->relatives[0] != (int)o->netId) {
     m->kind = 7;
     m->ref = o->netId;
     return 1;
@@ -413,9 +413,9 @@ int ai_DecideSuitor(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)in;
   if (ai_Time_rec.year % 4 == p->netId % 4 && gm_FindChar(p->relatives[0]) == 0) {
     for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
-      if (r->partner2 == p->netId)
+      if (r->partner2 == (int)p->netId)
         return 0;
-      if (r->partner1 == p->netId)
+      if (r->partner1 == (int)p->netId)
         return 0;
     }
     fl = p->sex != 0 ? SUITOR_FLAGS_SEX1 : SUITOR_FLAGS_SEX0;
@@ -626,12 +626,12 @@ int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   r = util_Random(6);
   i = 6;
   do {
-    if (who[r] != 0 && id != who[r]->netId &&
+    if (who[r] != 0 && id != (int)who[r]->netId &&
         gm_Liking(who[r]->id, p->id, 1) < (float)util_Random(0x10) + 16.0f) {
       o = who[r];
       if (o == 0)
         return 0;
-      if (p->relatives[0] == o->netId)
+      if (p->relatives[0] == (int)o->netId)
         return 0;
       m->kind = 7;
       m->ref = o->netId;
@@ -675,12 +675,12 @@ int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   r = util_Random(6);
   i = 6;
   do {
-    if (who[r] != 0 && id != who[r]->netId &&
+    if (who[r] != 0 && id != (int)who[r]->netId &&
         gm_Liking(who[r]->id, p->id, 1) < (float)util_Random(0x10) + 16.0f) {
       o = who[r];
       if (o == 0)
         return 0;
-      if (p->relatives[0] == o->netId)
+      if (p->relatives[0] == (int)o->netId)
         return 0;
       m->kind = 7;
       m->ref = o->netId;

@@ -571,7 +571,7 @@ int io_PrintText(intptr_t fmt, ...) {
   } else {
     strcpy(buf, (char *)fmt);
   }
-  for (pos = 0; pos < strlen(buf) && pos <= 0x17d0; pos++) {
+  for (pos = 0; pos < (int)strlen(buf) && pos <= 0x17d0; pos++) {
     while (buf[pos] == '%' || buf[pos] == '$' || buf[pos] == '{') {
       pos++;
       dig = buf[pos] - '0';
@@ -1213,7 +1213,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
   } else {
     strcpy(buf, (char *)id0);
   }
-  for (pos = 0; pos < strlen(buf) && pos <= 0x17d0; pos++) {
+  for (pos = 0; pos < (int)strlen(buf) && pos <= 0x17d0; pos++) {
     while (buf[pos] == '%' || buf[pos] == '$' || buf[pos] == '{') {
       pos++;
       dig = buf[pos] - '0';

@@ -440,7 +440,7 @@ int gm_FindById(AIBLD **bld, AIOBJ **obj, AICHAR **chr, int id) {
       c = ai_Chars;
       i = 0;
       do {
-        if (c->id != 0xffff && c->netId == id) {
+        if (c->id != 0xffff && (int)c->netId == id) {
           *chr = c;
           return 3;
         }
@@ -3088,8 +3088,8 @@ void gm_KillSpieler(int c, int mode) {
     /* a free record (netId -1) is no one's culprit: matching it to the free crime records (culprit -1) only cleared
        free evidence again, but gm_ResetCharacters does so for all 0x300 free records, and the lookup of each free
        pair's holder (gm_FindChar) made a load take minutes */
-    for (i = 0; i < 0x200 && ch->netId != -1; i++) {
-      if (ai_Crimes[i].culprit == ch->netId) {
+    for (i = 0; i < 0x200 && (int)ch->netId != -1; i++) {
+      if (ai_Crimes[i].culprit == (int)ch->netId) {
         crime = ai_Crimes[i].id;
         for (j = 0; j < 0x800; j++) {
           if (ai_Evidence[j][1] == crime) {
@@ -3125,7 +3125,7 @@ void gm_KillSpieler(int c, int mode) {
       ai_CharCount--;
     for (j = 0; j < 0x300; j++) {
       for (i = 0; i < 8; i++) {
-        if (ai_Chars[j].relatives[i] == ch->netId)
+        if (ai_Chars[j].relatives[i] == (int)ch->netId)
           ai_Chars[j].relatives[i] = -1;
       }
     }
@@ -4373,7 +4373,7 @@ struct AICHAR *gm_FindChar(int id) {
   int i;
 
   for (i = 0; i < 768; i++)
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].netId == id)
+    if (ai_Chars[i].id != 0xffff && (int)ai_Chars[i].netId == id)
       return &ai_Chars[i];
   return 0;
 }
@@ -4389,7 +4389,7 @@ int gm_CharLevel(unsigned short id, int again) {
   AICHAR *parent;
   int level;
 
-  if (ai_Chars[id].netId == -1 || ai_Chars[id].health <= 0)
+  if ((int)ai_Chars[id].netId == -1 || ai_Chars[id].health <= 0)
     return 0;
   if (amt_GetKind(ai_Chars[id].officeKind, &kind) == 0)
     return 1;
@@ -4415,7 +4415,7 @@ int gm_CharPrevLevel(unsigned short id, int again) {
   AICHAR *parent;
   int level;
 
-  if (ai_Chars[id].netId == -1 || ai_Chars[id].health <= 0)
+  if ((int)ai_Chars[id].netId == -1 || ai_Chars[id].health <= 0)
     return 0;
   if (amt_GetKind(ai_Chars[id].prevOffice, &kind) == 0)
     return 1;
@@ -4725,7 +4725,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
   taken = 0;
   if (gv_FindHeldEntry(dead, &s, &e) != 0) {
     gv_OrderBury(dead, s, e->size, gv_EntryIndex(s->yard, e));
-    if (heir != 0 && heir != ai_TownChar && e->id == dead->netId)
+    if (heir != 0 && heir != ai_TownChar && e->id == (int)dead->netId)
       gv_OrderSetGraveHolder(heir, s, e->size, gv_EntryIndex(s->yard, e));
   }
   s = gm_BuildQuery(1, 4, dead->id);
@@ -4793,7 +4793,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
     for (i = 0; i < 0x300; i++) {
       for (j = 0; j < 8; j++) {
         if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
-            ai_Chars[i].relatives[j] == dead->netId) {
+            ai_Chars[i].relatives[j] == (int)dead->netId) {
           txt_Format(t1, TXT_NEV_DYNASTIE_MITGLIED_TOD, dead->id);
           gm_EstateNews(ai_Chars[i].netId, t1, 0, 0x5f4,
                       "_NACHRICHTEN_HS_63");
@@ -5010,7 +5010,7 @@ int gm_MayRemoveChar(AICHAR *c) {
       p = &ai_Chars[i];
       found = 0;
       n = 0;
-      if (p->netId != id && AICHAR_IS_HUMAN(p->kind)) {
+      if ((int)p->netId != id && AICHAR_IS_HUMAN(p->kind)) {
         if (p->relatives[0] == id)
           return 0;
         if (p->relatives[1] == id)
@@ -6388,7 +6388,7 @@ int gm_CreditEvents(int c, AIBLD *bld, AIJOB **out) {
   n = 0;
   ev = he_FindEvent(1, 0, HE_KREDIT);
   while (ev != 0 && n < 9) {
-    if (ev->loanPartner == ai_Chars[c].netId && ev->stage >= 0 &&
+    if (ev->loanPartner == (int)ai_Chars[c].netId && ev->stage >= 0 &&
         (bld == 0 || ev->bldId == bld->id)) {
       out[n] = ev;
       n++;
@@ -6411,7 +6411,7 @@ int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, AIJOB **out) {
   while (ev != 0 && n < 9) {
     bl = gm_BuildQuery(1, 1, ev->bldId);
     if (bl != 0 && bl->owner == owner && ev->stage >= 0 && (b == 0 || b == bl) &&
-        (c == 0xffff || ai_Chars[c].netId == ev->loanPartner)) {
+        (c == 0xffff || (int)ai_Chars[c].netId == ev->loanPartner)) {
       out[n++] = ev;
     }
     ev = he_NextEvent();

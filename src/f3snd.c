@@ -802,7 +802,7 @@ void snd_UpdateMusic(void) {
       else
         kind = 0x2694;
       while (snd_LocationTracks[i].kinds[k] != 0 &&
-             snd_LocationTracks[i].kinds[k] != kind)
+             snd_LocationTracks[i].kinds[k] != (int)kind)
         k++;
       if (snd_LocationTracks[i].kinds[k] != 0)
         return;

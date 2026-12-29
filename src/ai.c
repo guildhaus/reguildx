@@ -5206,10 +5206,11 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   for (j = 0; j < ai_NSlots; j++) {
     if ((ai_Slots[j].flags & 6) &&
         (o = gm_Query(b->list, 1, 0, ai_Slots[j].item)) != NULL) {
-      v = AI_GOODS_RESERVE_QUARTERS;
-      if (o->reserve != v) {
+      unsigned int quarters = AI_GOODS_RESERVE_QUARTERS;
+
+      if (o->reserve != quarters) {
         cm_BeginFieldBlock(o, o->objId);
-        cm_AddFieldDelta(4, 1, (char *)&o->reserve - cm_FieldObject, &v);
+        cm_AddFieldDelta(4, 1, (char *)&o->reserve - cm_FieldObject, &quarters);
         cm_SendFieldDeltas();
       }
     }

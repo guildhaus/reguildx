@@ -35,7 +35,7 @@ G13MIS *ai_FindOwnerMission(AICHAR *c) {
   int i;
 
   for (i = 0; i < 0x80; i++) {
-    if (ai_Missions[i].type && ai_Missions[i].owner == c->netId)
+    if (ai_Missions[i].type && ai_Missions[i].owner == (int)c->netId)
       return &ai_Missions[i];
   }
   return 0;
@@ -524,7 +524,7 @@ int ai_CondOldBuilding(AICHAR *c, G13TYPE *t) {
   AIBLD *b;
 
   for (b = gm_BuildQuery(2, 4, c->id, 5, gt_WOHNUNG); b != 0; b = gm_BuildNext()) {
-    if (b->type >= 5 && b->ownerNetId == c->netId &&
+    if (b->type >= 5 && b->ownerNetId == (int)c->netId &&
         gm_MinutesBetween(&b->created, &ai_Time_rec) > t->threshold)
       return 1;
   }
@@ -1185,7 +1185,7 @@ void ai_MissionNextDialog(int id) {
   t = 0;
   c = &ai_Chars[ai_PlayerId];
   for (i = 0; i < 0x80; i++) {
-    if (ai_Missions[i].type != 0 && ai_Missions[i].owner == c->netId) {
+    if (ai_Missions[i].type != 0 && ai_Missions[i].owner == (int)c->netId) {
       t = ai_GetMissionType(ai_Missions[i].type);
       next = t->kind + 1;
       memset(&ai_Missions[i], 0, sizeof(G13MIS));
@@ -1335,7 +1335,7 @@ void ai_MissionCompleteSingle(int id) {
   next = -1;
   c = &ai_Chars[ai_PlayerId];
   for (i = 0; i < 0x80; i++) {
-    if (ai_Missions[i].type != 0 && ai_Missions[i].owner == c->netId) {
+    if (ai_Missions[i].type != 0 && ai_Missions[i].owner == (int)c->netId) {
       t = ai_GetMissionType(ai_Missions[i].type);
       next = t->kind + 1;
       memset(&ai_Missions[i], 0, sizeof(G13MIS));
@@ -1374,7 +1374,7 @@ void ai_MissionCompleteSingle(int id) {
 void ai_MissionCompleteSequence(int id) {
   /* the port's GAME_SOLO: single player's sequence on its in-process session too */
   if (!GAME_SOLO()) {
-    if (ai_Chars[ai_PlayerId].netId == ai_MissionPartner)
+    if ((int)ai_Chars[ai_PlayerId].netId == ai_MissionPartner)
       ai_MissionCompleteByMode(id);
     else
       ai_MissionResultByMode(id);

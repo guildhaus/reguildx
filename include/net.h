@@ -41,11 +41,11 @@ typedef struct NETSTAT { /* per packet type */
 } NETSTAT;
 
 extern NETCONN net_Conn_rec;   /* 0x1460ae0 */
-/* the connection is open (a plain -1 as the original: (unsigned int)-1 changes VC6's register choices in ai.c and
-   main.c). The port's: every game has one (single player its in-process session); without one is before any game
-   (the engine's start, the menus), a network game whose connection failed or was lost, and the lobby's end */
-#define NET_ONLINE() (net_Conn_rec.s != -1)
-#define NET_OFFLINE() (net_Conn_rec.s == -1)
+/* the connection is open. The port's: every game has one (single player its in-process session); without one is
+   before any game (the engine's start, the menus), a network game whose connection failed or was lost, and the
+   lobby's end */
+#define NET_ONLINE() (net_Conn_rec.s != (unsigned int)-1)
+#define NET_OFFLINE() (net_Conn_rec.s == (unsigned int)-1)
 /* the port's: net_Conn_rec.s of single player's connection to its in-process session (net_ConnectSolo), no socket:
    SDL3_net's sockets are aligned allocations */
 #define NET_SOLO_SOCKET 0xfffffffeu

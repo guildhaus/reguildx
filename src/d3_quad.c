@@ -173,7 +173,7 @@ void d3q_Build(D3QNODE *n, unsigned int minitems, unsigned int depth,
       if (n->child[i]) {
         if (cnt < 0)
           cnt = n->child[i]->count;
-        else if (cnt != n->child[i]->count)
+        else if (cnt != (int)n->child[i]->count) /* cnt: -1 before the first child */
           same = 0;
       }
     }

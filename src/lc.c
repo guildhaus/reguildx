@@ -2751,14 +2751,14 @@ void lc_PlayerInJail(void) {
 
   b = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT);
   while (b != 0) {
-    if (b->burnBld == ai_Chars[ai_PlayerId].netId)
+    if (b->burnBld == (int)ai_Chars[ai_PlayerId].netId)
       break;
     b = he_NextEvent();
   }
   if (b != 0) {
     it = gm_BuildQuery(1, 5, gt_DIEBESGILDE);
     while (it != 0) {
-      if (it->hostage == ai_Chars[ai_PlayerId].netId)
+      if (it->hostage == (int)ai_Chars[ai_PlayerId].netId)
         break;
       it = gm_BuildNext();
     }
@@ -3567,7 +3567,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
         if (ok) {
           fresh = 1;
           for (k = 0; fresh && k < ncols; k++)
-            if (ai_ProdColumns_arr[k].good == gm_KindObjs[i])
+            if (ai_ProdColumns_arr[k].good == (int)gm_KindObjs[i])
               fresh = 0;
           if (fresh && ncols < 16)
             ai_ProdColumns_arr[ncols++].good = gm_KindObjs[i];
@@ -5436,7 +5436,7 @@ void ai_MistressWindow(AIBLD *bld) {
     memset(charIds, 0xff, sizeof(charIds));
     memset(evIds, 0xff, sizeof(evIds));
     for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0 && n < 4; ev = he_NextEvent()) {
-      if (ev->partner1 == ai_Chars[ai_PlayerId].netId) {
+      if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId) {
         evIds[n] = ev->id;
         if (ev->stage == 0)
           enabled[n] = 1;
@@ -6472,7 +6472,7 @@ void ai_StammtischJoinWindow(AIBLD *bld, AIOBJ *table) {
           t = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
           if (t != 0) {
             for (i = 0; i < 4; i++) {
-              if (t->seats[i] == ai_Chars[ai_PlayerId].netId) {
+              if (t->seats[i] == (int)ai_Chars[ai_PlayerId].netId) {
                 mode = 4;
                 break;
               }
@@ -7820,7 +7820,7 @@ void ai_CreditGiverWindow(AIBLD *bank) {
       count = 0;
       for (i = 0; i < n; i++) {
         for (j = 0; j < count + 1; j++) {
-          if (ai_Chars[borrowers[j]].netId == loans[i]->loanPartner)
+          if ((int)ai_Chars[borrowers[j]].netId == loans[i]->loanPartner)
             break;
           if (borrowers[j] == -1) {
             ch = gm_FindChar(loans[i]->loanPartner);

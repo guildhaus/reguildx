@@ -4016,7 +4016,7 @@ void main_SettleRound(unsigned short pl) {
           }
         }
         if (ai_Chars[pl].kind == AICHAR_SPAWNED || ai_Chars[pl].kind == AICHAR_WORKER ||
-            ai_Chars[pl].netId == -1) {
+            (int)ai_Chars[pl].netId == -1) {
           cm_SendOwnership(c->id, ai_TownChar->netId, ai_TownChar->netId);
           kind = bt->kind;
           if (kind != 0xd && kind != 0xc && kind != 0xb) {
@@ -4942,7 +4942,7 @@ void main_GameLoop(int ctl) {
   /* a network game ends with the reason */
   if ((ai_GameFlags & GAME_NETWORK) != 0) {
     if (cm_LeftPlayerId != -1) {
-      if (cm_LeftPlayerId != ai_Chars[ai_PlayerId].netId)
+      if (cm_LeftPlayerId != (int)ai_Chars[ai_PlayerId].netId)
         sv_MessageBox((intptr_t)"$3AEin Spieler hat die Partie verlassen. Das "
                                 "Spiel wurde beendet...$2A%ia[Okay]",
                       0);

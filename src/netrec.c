@@ -480,7 +480,7 @@ static void nr_PutSave(void) {
     len = vfs_ftell(f);
     vfs_fseek(f, 0, SEEK_SET);
     buf = len > 0 ? malloc((size_t)len) : 0;
-    if (buf == 0 || vfs_fread(buf, (int)len, 1, f) == -1)
+    if (buf == 0 || vfs_fread(buf, (int)len, 1, f) == (unsigned int)-1)
       len = 0;
     vfs_fclose(f);
   }

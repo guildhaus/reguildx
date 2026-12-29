@@ -184,7 +184,7 @@ int ai_FireCannon(AICHAR *p, AIBLD *b) {
   int cost, x;
   const G9BALL *bl;
 
-  if (ai_CannonShot.who == p->netId && ai_CannonShot.bld == b->id) {
+  if (ai_CannonShot.who == (int)p->netId && ai_CannonShot.bld == b->id) {
     gv_CannonScatter(b, &u, &v);
     g = gv_CannonItemFactor(b);
     x = ai_CannonShot.x;

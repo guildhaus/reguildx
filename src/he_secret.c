@@ -646,7 +646,7 @@ int he_NoEvent9aFor(int bldId, AICHAR *c) {
   AIJOB *r;
 
   for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM_SPERRE); r != 0; r = he_NextEvent()) {
-    if (r->bldId == bldId && r->id2 == c->netId)
+    if (r->bldId == bldId && r->id2 == (int)c->netId)
       return 0;
   }
   return 1;
@@ -745,7 +745,7 @@ AIJOB *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
     if (ev->stage == -1 || ev->stage == -2 || skip == ev->id)
       continue;
-    if (ev->spyingVictim != per->netId)
+    if (ev->spyingVictim != (int)per->netId)
       continue;
     gm_FindById(&bld, 0, 0, ev->spyingAt);
     if (bld == 0)

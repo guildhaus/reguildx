@@ -555,7 +555,7 @@ SBBANK *sb_LoadSampleBank(char *name, int preload) {
         bank->next = NULL;
         bank->entries = (SBENTRY *)(bank + 1);
         if (fread(bank->entries, sizeof(SBENTRY), bank->count, f) ==
-            bank->count) {
+            (size_t)bank->count) {
           last = sb_LastBank();
           if (last)
             last->next = bank;
@@ -877,7 +877,7 @@ void sb_SetPan(SBSAMPLE *s, int pan) {
    range, a closed driver and a NULL sample are ignored */
 
 void sb_SetVolume(SBSAMPLE *s, int volume) {
-  if (sb_Driver && s && volume >= 0 && volume <= 0x7f && s->volume != volume) {
+  if (sb_Driver && s && volume >= 0 && volume <= 0x7f && s->volume != (unsigned int)volume) {
     s->volume = volume;
     sfx_SetSampleVolume(s->handle, volume);
   }

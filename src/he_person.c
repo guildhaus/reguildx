@@ -1195,7 +1195,7 @@ void he_RunPamphlet(AIJOB *ev) {
   next = e->tributeNext;
   for (i = 0; left != 0 && i < 0x10;
        i++, left = --e->tributeLeft, next = (e->tributeStride + next) % 0x300) {
-    if (ai_Chars[next].id != 0xffff && ai_Chars[next].netId != e->tributeChr &&
+    if (ai_Chars[next].id != 0xffff && (int)ai_Chars[next].netId != e->tributeChr &&
         ai_Chars[next].kind < AICHAR_FIRST_SPECIAL && ai_Chars[next].health > 0) {
       f = -gm_Mix2(e->tributeSkill, gm_GetSkill(&ai_Chars[next], 4));
       delta = (int)(f * 10.0f + 1.0f) * mul;
@@ -1265,7 +1265,7 @@ void he_AllocCourtship(AIJOB *e) {
     cm_SendFieldDeltas();
   }
   for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
-    if (r->partner2 == a->netId) {
+    if (r->partner2 == (int)a->netId) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 2, 0);
       cm_SendExSetHE(-1, e);
@@ -1285,7 +1285,7 @@ void he_AllocCourtship(AIJOB *e) {
   cm_SendExSetHE(0, e);
 }
 
-unsigned int ai_MarriageTest(int param_1, int param_2);
+int ai_MarriageTest(int param_1, int param_2);
 
 /* 0x544840, a Ghidra miss (disassembled): the run handler of the courtship event 0x41 (see he_AllocCourtship) of
    partner1 (a) and partner2 (b), of different sex. Ending it (stage -1 / -2) after it was posted clears the flag
@@ -1307,7 +1307,7 @@ unsigned int ai_MarriageTest(int param_1, int param_2);
    machine as messages */
 void he_RunCourtship(AIJOB *e) {
   AICHAR *a, *b;
-  unsigned int r;
+  int r;
   char news[0x200];
   char gave[0x200];
 
@@ -1459,7 +1459,7 @@ void he_RunCourtship(AIJOB *e) {
       return;
     case 5:
       /* each other's relatives[0]: the original tests both, bitwise (and edx, eax; test dl, 1) */
-      if (!((a->relatives[0] == b->netId) & (b->relatives[0] == a->netId) &
+      if (!((a->relatives[0] == (int)b->netId) & (b->relatives[0] == (int)a->netId) &
             1)) {
         if (AICHAR_IS_HUMAN(a->kind)) {
           AICHAR *c1, *c2;
@@ -5647,7 +5647,8 @@ static int he_DarkCornerProofs(const AIJOB *e, const AIBLD *bld, int want, int *
     pick = -1;
     for (i = 0; i < 0x200; i++)
       if (ai_Crimes[i].id != -1 && ai_Crimes[i].id > last && ai_Crimes[i].state == 1 &&
-          ai_Crimes[i].culprit != ai_Chars[bld->owner].netId && gm_CompareTime(&e->start, &ai_Crimes[i].time) != 1 &&
+          ai_Crimes[i].culprit != (int)ai_Chars[bld->owner].netId &&
+          gm_CompareTime(&e->start, &ai_Crimes[i].time) != 1 &&
           (pick == -1 || ai_Crimes[i].id < ai_Crimes[pick].id))
         pick = i;
     if (pick == -1)

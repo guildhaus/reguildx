@@ -609,7 +609,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
   for (i = 0; i < n; i++) {
     if (offices[i].owner == -1)
       continue;
-    if (ch->netId == offices[i].owner) {
+    if ((int)ch->netId == offices[i].owner) {
       cm_SendRelations(me->netId, offices[i].owner, 100, 1);
       if (AICHAR_IS_HUMAN(ch->kind)) {
         txt_Format(text, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_1, me->id);

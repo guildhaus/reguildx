@@ -556,11 +556,11 @@ int ai_MsgBuildingOwnerRelationsType18(G14MSG *m) {
   for (i = 0; i < n - 1; i++) {
     for (j = i + 1; j < n; j++) {
       if (ids[i] == ids[j])
-        ids[j] = -1;
+        ids[j] = (unsigned int)-1;
     }
   }
   for (i = 0; i < n; i++) {
-    if (ids[i] != -1) {
+    if (ids[i] != (unsigned int)-1) {
       r = util_Random(4) * 2 + 6;
       cm_SendRelations(c->netId, ids[i], r, 1);
     }

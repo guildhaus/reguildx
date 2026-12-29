@@ -1038,13 +1038,13 @@ void ai_RansomWindow(AIBLD *bld) {
     return;
   }
   for (demand = he_FindEvent(1, 0, HE_LOESEGELD); demand != 0; demand = he_NextEvent())
-    if (demand->ransomVictim == victim->netId) {
+    if (demand->ransomVictim == (int)victim->netId) {
       txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_FEEDBACK + 1, victim->id);
       sv_MessageBox((intptr_t)text, 0);
       return;
     }
   for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-    if (ev->ransomVictim == victim->netId)
+    if (ev->ransomVictim == (int)victim->netId)
       break;
   if (ev == 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_LOESEGELD_FEEDBACK + 2],
@@ -1159,7 +1159,7 @@ void ai_HostageEscape(AIBLD *bld) {
         cm_SendChrGotoBuilding(ch->netId, placeBld, placeObj, 0, 0,
                                "L\366segeld");
       for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ransomGuild == bld->id && ch->netId == ev->ransomVictim) {
+        if (ev->ransomGuild == bld->id && (int)ch->netId == ev->ransomVictim) {
           (ev)->exSlot = cm_SendExSetHE(-1, ev);
           break;
         }

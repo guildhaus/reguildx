@@ -554,7 +554,7 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
     i = util_Random(cnt);
     n = cnt;
     do {
-      if (p->netId != offices[i].owner &&
+      if ((int)p->netId != offices[i].owner &&
           (q = gm_FindChar(offices[i].owner)) != 0) {
         liking = gm_Liking(p->id, q->id, 1);
         if (liking < util_Random(30) + 40.0f)
@@ -646,9 +646,9 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
       for (i = 0; i < 5; i++) {
         s = gm_FindChar(p->relatives[3 + i]);
         if (s != 0) {
-          if (s->relatives[1] == p->netId)
+          if (s->relatives[1] == (int)p->netId)
             k = 1;
-          else if (s->relatives[2] != p->netId)
+          else if (s->relatives[2] != (int)p->netId)
             continue;
           else
             k = 2;

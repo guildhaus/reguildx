@@ -350,7 +350,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       n[i] = 12;
     n[i] = (int)(n[i] + f);
-    if (n[i] > p->money) {
+    if (n[i] > (unsigned int)p->money) {
       valid[i] = 0;
       count--;
     } else {
@@ -516,7 +516,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       n[i] = 12;
     n[i] = (int)(n[i] + f);
-    if (n[i] > p->money)
+    if (n[i] > (unsigned int)p->money)
       valid[i] = 0;
     else {
       fb = p->skills[i];
@@ -632,7 +632,7 @@ int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
   x = ai_JudgeCatholic ? ai_JudgeCatholic->netId : -1;
   y = ai_JudgeProtestant ? ai_JudgeProtestant->netId : -1;
   for (job = he_FindEvent(1, 0, HE_PROZESS); job; job = he_NextEvent())
-    if (job->offerWho[1] == p->netId)
+    if (job->offerWho[1] == (int)p->netId)
       break;
   if (!job || job->offerWho[2] == x || job->offerWho[2] == y)
     goto fallback;

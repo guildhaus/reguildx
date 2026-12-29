@@ -48,7 +48,7 @@ char *txt_Field(char *p, int n, char type) {
 /* 0x42c430, returns the first non-space character of s, or NULL when s is empty or all spaces */
 
 char *txt_SkipSpaces(char *s) {
-  int i;
+  size_t i;
 
   for (i = 0; i < strlen(s);)
     if (s[i++] != ' ')
@@ -454,7 +454,7 @@ int txt_OpenText(char *file, int header) {
         ;
       i--;
       col = i;
-      if (i < strlen(line)) {
+      if (i < (int)strlen(line)) {
         do {
           switch (line[i]) {
           case '\t':
@@ -659,7 +659,7 @@ int txt_OpenText(char *file, int header) {
           }
           i++;
           col++;
-        } while (i < strlen(line));
+        } while (i < (int)strlen(line));
       }
     } while (!feof(f));
     fclose(f);

@@ -426,7 +426,7 @@ int sv_MessageBoxYesNo(intptr_t text, unsigned flags) {
       sv_PopRequest = 1;
     if ((flags & 0x80) != 0 && bar != -1)
       d2_SetObjValue(bar, 0, 500, d3_Time - t0);
-    if ((flags & 4) != 0 && d3_Time > t0 + 500)
+    if ((flags & 4) != 0 && d3_Time > (unsigned long)(t0 + 500))
       sv_PopRequest = 1;
   }
   sv_MessageBoxYesNoOpen = 0;
@@ -468,7 +468,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     return;
   if (!(ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].heldRounds == 0 ||
         (bt = &ai_BTypesPtr[o->type])->kind == gt_GEFAENGNIS ||
-        (bt->kind == gt_DIEBESGILDE && o->hostage == ai_Chars[ai_PlayerId].netId)))
+        (bt->kind == gt_DIEBESGILDE && o->hostage == (int)ai_Chars[ai_PlayerId].netId)))
     return;
   if (ai_PlayerBuilding != 0)
     cur = ai_PlayerBuilding;
@@ -1463,7 +1463,7 @@ void sv_AddGroupMember(int c, AIJOB *g) {
 
   ch = &ai_Chars[c];
   for (i = 0; i < 8; i++)
-    if (g->groupMembers[i] == ch->netId)
+    if (g->groupMembers[i] == (int)ch->netId)
       break;
   if (i < 8)
     return;
@@ -1481,7 +1481,7 @@ void sv_RemoveGroupMember(int c, AIJOB *g) {
 
   ch = &ai_Chars[c];
   for (i = 0; i < 8; i++)
-    if (g->groupMembers[i] == ch->netId) {
+    if (g->groupMembers[i] == (int)ch->netId) {
       g->groupMembers[i] = -1;
       return;
     }
@@ -5000,7 +5000,7 @@ void sv_SendSelectedToBuilding(void) {
             for (p = out, k = n; k < 4; k++)
               *p++ = -1;
             for (k = 0; k < 4; k++) {
-              if (sent.patrolGuards[k] == c->netId) {
+              if (sent.patrolGuards[k] == (int)c->netId) {
                 sent.patrolGuards[k] = -1;
                 break;
               }
@@ -5008,7 +5008,7 @@ void sv_SendSelectedToBuilding(void) {
           } else {
             room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
             for (k = 0; k < 4; k++) {
-              if (sent.patrolGuards[k] == c->netId) {
+              if (sent.patrolGuards[k] == (int)c->netId) {
                 sent.patrolGuards[k] = -1;
                 break;
               }
@@ -5026,7 +5026,7 @@ void sv_SendSelectedToBuilding(void) {
         n++;
         out++;
         for (k = 0; k < 4; k++) {
-          if (sent.patrolGuards[k] == c->netId) {
+          if (sent.patrolGuards[k] == (int)c->netId) {
             sent.patrolGuards[k] = -1;
             break;
           }
@@ -5036,7 +5036,7 @@ void sv_SendSelectedToBuilding(void) {
       } else {
         room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
         for (k = 0; k < 4; k++) {
-          if (sent.patrolGuards[k] == c->netId) {
+          if (sent.patrolGuards[k] == (int)c->netId) {
             sent.patrolGuards[k] = -1;
             break;
           }
@@ -6080,7 +6080,7 @@ void sv_DrawStatusText(void) {
       y = (int)(d2_ScreenScale * 575.0f);
     }
     d2_DrawTextBox(x, y, 600, 0x18, d2_ScreenSurf, sv_StatusTextArr, 0x28);
-    if (d3_Time >= sv_StatusTime + 0x15e)
+    if (d3_Time >= (unsigned long)(sv_StatusTime + 0x15e))
       sv_StatusTextArr[0] = 0;
   }
 }

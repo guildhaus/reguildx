@@ -235,50 +235,50 @@ void he_EndPersonEvents(AICHAR *p) {
   if (c == 0 || c->id == 0xffff)
     return;
   for (e = he_FindEvent(1, 0, HE_WERBUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == c->netId) {
+    if (e->partner1 == (int)c->netId) {
       gm_FindChar(e->partner2);
       he_EndEventNow(e);
-    } else if (e->partner2 == c->netId) {
+    } else if (e->partner2 == (int)c->netId) {
       gm_FindChar(e->partner1);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_GELIEBTE); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == c->netId) {
+    if (e->partner1 == (int)c->netId) {
       gm_FindChar(e->partner2);
       he_EndEventNow(e);
-    } else if (e->partner2 == c->netId) {
+    } else if (e->partner2 == (int)c->netId) {
       gm_FindChar(e->partner1);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_ERPRESSUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == c->netId) {
+    if (e->partner1 == (int)c->netId) {
       gm_FindChar(e->partner2);
       he_EndEventNow(e);
-    } else if (e->partner2 == c->netId) {
+    } else if (e->partner2 == (int)c->netId) {
       gm_FindChar(e->partner1);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_PROZESS); e != 0; e = he_NextEvent()) {
     a = e->offerWho[0];
-    if (a == c->netId || e->offerWho[1] == c->netId || e->offerWho[2] == c->netId || e->offerWho[3] == c->netId ||
-        e->offerWho[4] == c->netId || e->offerWho[5] == c->netId) {
+    if (a == (int)c->netId || e->offerWho[1] == (int)c->netId || e->offerWho[2] == (int)c->netId ||
+        e->offerWho[3] == (int)c->netId || e->offerWho[4] == (int)c->netId || e->offerWho[5] == (int)c->netId) {
       gv_HandOverCrimes(a, e->offerWho[1], e->id, 0);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_BELEIDIGUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == c->netId || e->partner2 == c->netId)
+    if (e->partner1 == (int)c->netId || e->partner2 == (int)c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_BERUFSAUSBILDUNG); e != 0; e = he_NextEvent()) {
-    if (e->trialTeacher == c->netId)
+    if (e->trialTeacher == (int)c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_UNI); e != 0; e = he_NextEvent()) {
-    if (e->trialStepTeacher == c->netId)
+    if (e->trialStepTeacher == (int)c->netId)
       he_EndEventNow(e);
   }
 }
@@ -346,7 +346,7 @@ static void he_SendWatchGuards(HEDETECT *d) {
     if (w->patrolGuards[i] == -1 || gm_FindChar(w->patrolGuards[i]) == 0)
       continue;
     cm_SendChrStop(w->patrolGuards[i]);
-    if (seen != 0 && seen->netId == w->patrolGuards[i])
+    if (seen != 0 && (int)seen->netId == w->patrolGuards[i])
       cm_SendChrAnim(w->patrolGuards[i], "gestik/herranwinken", 2);
     cm_SendChrGotoBuilding(w->patrolGuards[i], d->bld->id, -1, 0, 1,
                            "Detected");
@@ -395,7 +395,7 @@ int he_NoEvent2ePair(AICHAR *a, AICHAR *b) {
   AIJOB *e;
 
   for (e = he_FindEvent(1, 0, HE_DROHEN); e != 0; e = he_NextEvent()) {
-    if (cb->netId == e->partner1 && e->partner2 == ca->netId)
+    if ((int)cb->netId == e->partner1 && e->partner2 == (int)ca->netId)
       return 0;
   }
   return 1;
@@ -409,7 +409,7 @@ int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
   AIJOB *e;
 
   for (e = he_FindEvent(1, 0, HE_FURCHT_EINFLOESSEN); e != 0; e = he_NextEvent()) {
-    if (cb->netId == e->partner2 && ca->netId == e->partner1)
+    if ((int)cb->netId == e->partner2 && (int)ca->netId == e->partner1)
       return 0;
   }
   return 1;
@@ -424,7 +424,7 @@ int he_NoEvent35Pair(AICHAR *a, AICHAR *b, int *count) {
 
   e = he_FindEvent(2, 2, a->id, 0, HE_PAMPHLET);
   while (e != 0) {
-    if (c->netId == e->tributeChr)
+    if ((int)c->netId == e->tributeChr)
       return 0;
     e = he_NextEvent();
     n++;
@@ -6874,7 +6874,7 @@ void he_RunAmbush(AIJOB *ev) {
       CHARACTER *task;
 
       if (t->transportAmbushed != 0 || t->chr == ev->chr ||
-          (owner != -1 && owner != ai_Chars[t->chr].netId))
+          (owner != -1 && owner != (int)ai_Chars[t->chr].netId))
         continue;
       nearby = 0;
       rich = 0;

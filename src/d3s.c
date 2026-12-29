@@ -326,7 +326,7 @@ void d3s_CacheFree(void) {
    format allows it) if size or flag differ */
 
 struct TSTEXTURE *d3s_CacheBind(D3SCENT *c, D3MESHSUB *slot, signed char flag,
-                                int size, unsigned int time) {
+                                unsigned int size, unsigned int time) {
   TSFLAGS f;
 
   c->time = time;
@@ -349,7 +349,7 @@ struct TSTEXTURE *d3s_CacheBind(D3SCENT *c, D3MESHSUB *slot, signed char flag,
 }
 /* tl:0x44bdf0, a texture of size for slot: a free entry, the oldest of the same kind, or any other of the flag */
 
-struct TSTEXTURE *d3s_CacheTexture(D3MESHSUB *slot, signed char flag, int size,
+struct TSTEXTURE *d3s_CacheTexture(D3MESHSUB *slot, signed char flag, unsigned int size,
                                    unsigned int time, D3SCENT **unused) {
   D3SCENT *c, *best;
   unsigned int i, oldest;
@@ -1337,7 +1337,7 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR
       d8_Device->lpVtbl->SetTransform(d8_Device, D3DTS_PROJECTION, &mt);
       d8_Device->lpVtbl->Clear(d8_Device, 0, 0, D3DCLEAR_TARGET, 0, 1.0f, 0);
       dx = d3anim_GetMesh(mesh, 0);
-      for (s = 0; s < mesh->mesh->ntex; s++)
+      for (s = 0; s < (unsigned int)mesh->mesh->ntex; s++)
         dx->lpVtbl->DrawSubset(dx, s);
       d3s_ShadowSurf[level]->lpVtbl->EndScene(d3s_ShadowSurf[level]);
     }

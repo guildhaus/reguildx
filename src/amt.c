@@ -185,7 +185,7 @@ int amt_FindOffice(AICHAR *c, AMTKIND *kind, AMTREC *office) {
   if (c == 0 || c->id == 0xffff || c->officeKind == 0)
     return 0;
   for (i = 0; i < 30; i++) {
-    if (c->netId == amt_Table_tbl[i].owner) {
+    if ((int)c->netId == amt_Table_tbl[i].owner) {
       r = 1;
       break;
     }
@@ -555,7 +555,7 @@ int amt_ExecuteOfficeMessage(AMTMSG *p) {
   if (i >= 42)
     return 0;
   o = gm_FindChar(amt_Table_tbl[i].owner);
-  if (o != 0 && o->netId != p->owner) {
+  if (o != 0 && (int)o->netId != p->owner) {
     if (o->officeKind == amt_Table_tbl[i].kind)
       o->officeKind = 0;
     else if (o->secondOffice == amt_Table_tbl[i].kind)
@@ -615,7 +615,7 @@ next:
     if (c->secondOffice != 0) {
       for (j = 30; j < 37; j++) {
         if (amt_Table_tbl[j].kind == c->secondOffice &&
-            amt_Table_tbl[j].owner == c->netId)
+            amt_Table_tbl[j].owner == (int)c->netId)
           amt_Table_tbl[j].owner = -1;
       }
     }
@@ -764,13 +764,13 @@ int amt_ClearOffices(AICHAR *c) {
 
   r = 0;
   for (i = 0; i < 42; i++) {
-    if (amt_Table_tbl[i].owner == c->netId) {
+    if (amt_Table_tbl[i].owner == (int)c->netId) {
       amt_Table_tbl[i].x14 = -1;
       amt_Table_tbl[i].owner = -1;
       amt_Table_tbl[i].cnt = 0;
       amt_Table_tbl[i].state = (ai_Time_rec.hour > 11) + 3;
       r |= 1;
-    } else if (amt_Table_tbl[i].x14 == c->netId) {
+    } else if (amt_Table_tbl[i].x14 == (int)c->netId) {
       amt_Table_tbl[i].x14 = -1;
       amt_Table_tbl[i].state = 1;
     }
@@ -796,12 +796,12 @@ void amt_ClearOfficesIfAll(AICHAR *c, int all) {
   int i;
 
   for (i = 0; i < 42; i++) {
-    if (amt_Table_tbl[i].owner == c->netId && all != 0) {
+    if (amt_Table_tbl[i].owner == (int)c->netId && all != 0) {
       amt_Table_tbl[i].x14 = -1;
       amt_Table_tbl[i].owner = -1;
       amt_Table_tbl[i].cnt = 0;
       amt_Table_tbl[i].state = (ai_Time_rec.hour > 11) + 3;
-    } else if (amt_Table_tbl[i].x14 == c->netId) {
+    } else if (amt_Table_tbl[i].x14 == (int)c->netId) {
       amt_Table_tbl[i].x14 = -1;
       amt_Table_tbl[i].state = 1;
     }
@@ -1466,7 +1466,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
     if (tally[0] > tally[1]) {
       for (j = 0; j < n; j++) {
         id = recs[j].owner;
-        if (id != o->netId && id != -1 && (unsigned int)votes[j] < 3) {
+        if (id != (int)o->netId && id != -1 && (unsigned int)votes[j] < 3) {
           if (votes[j] == 0)
             cm_SendRelations(id, o->netId, -10, 1);
           if (votes[j] == 1)
@@ -1480,7 +1480,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
     } else {
       for (j = 0; j < n; j++) {
         id = recs[j].owner;
-        if (id != o->netId && id != -1 && (unsigned int)votes[j] < 3) {
+        if (id != (int)o->netId && id != -1 && (unsigned int)votes[j] < 3) {
           if (votes[j] == 0)
             cm_SendRelations(id, o->netId, -20, 1);
           else if (votes[j] == 1)
@@ -1548,7 +1548,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
       v = votes[j];
       if (v != -1) {
         for (m = 0; m < k; m++) {
-          if (cand[m]->netId == v)
+          if ((int)cand[m]->netId == v)
             cnt[m]++;
         }
       }
@@ -2683,7 +2683,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
         dmg = (int)((gm_GetSkill(c, 4) * (util_RandomF() + 1.0f) * 15.0f + 5.0) * 2.55f);
         for (i = 0; i < n; i++) {
           id = list[i].owner;
-          if (id != c->netId && id != -1)
+          if (id != (int)c->netId && id != -1)
             cm_SendRelations(c->netId, id, dmg, 1);
         }
       }
@@ -2726,9 +2726,9 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
         n = amt_GetColumnOffices(m->a, 6, list);
         dmg = (int)((gm_GetSkill(c, 4) * (util_RandomF() + 1.0f) * 15.0f + 5.0) * 2.55f);
         for (i = 0; i < n - 1; i++) {
-          if (list[i].owner != c->netId && list[i].owner != -1) {
+          if (list[i].owner != (int)c->netId && list[i].owner != -1) {
             for (j = i + 1; j < n; j++) {
-              if (list[j].owner != c->netId && list[j].owner != -1) {
+              if (list[j].owner != (int)c->netId && list[j].owner != -1) {
                 cm_SendRelations(list[j].owner, list[i].owner, -dmg, 1);
                 cm_SendRelations(list[i].owner, list[j].owner, -dmg, 1);
               }
@@ -2753,7 +2753,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
               ai_Chars[ci].netId != c->netId) {
             found = 0;
             for (i = 0; i < n; i++) {
-              if (list[i].owner == ai_Chars[ci].netId) {
+              if (list[i].owner == (int)ai_Chars[ci].netId) {
                 found = 1;
                 break;
               }
@@ -2783,7 +2783,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
               ai_Chars[ci].netId != c->netId) {
             found = 0;
             for (i = 0; i < n; i++) {
-              if (list[i].owner == ai_Chars[ci].netId) {
+              if (list[i].owner == (int)ai_Chars[ci].netId) {
                 found = 1;
                 break;
               }
@@ -2817,7 +2817,7 @@ void amt_ChangeDistrictOpinion(AICHAR *c, int d, int v) {
     n = amt_GetColumnOffices(d, 6, list);
     if (n > 0) {
       for (i = 0; i < n; i++) {
-        if (list[i].owner != c->netId && list[i].owner != -1)
+        if (list[i].owner != (int)c->netId && list[i].owner != -1)
           cm_SendRelations(c->netId, list[i].owner, v, 1);
       }
     }
@@ -2837,7 +2837,7 @@ float amt_GetDistrictLiking(AICHAR *c, int d) {
     n = amt_GetColumnOffices(d, 6, list);
     cnt = 0;
     for (i = 0; i < n; i++) {
-      if (list[i].owner != c->netId && list[i].owner != -1) {
+      if (list[i].owner != (int)c->netId && list[i].owner != -1) {
         o = gm_FindChar(list[i].owner);
         if (o != 0) {
           sum = (float)gm_Liking(c->id, o->id, 1) * 0.01f + sum;

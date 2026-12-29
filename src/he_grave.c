@@ -890,7 +890,7 @@ int he_NoEvent88Pair(AICHAR *a, AICHAR *b) {
   AIJOB *r;
 
   for (r = he_FindEvent(1, 0, HE_SPUK); r != 0; r = he_NextEvent()) {
-    if ((unsigned int)b->netId == r->chr && r->hauntVictim == a->netId)
+    if ((unsigned int)b->netId == r->chr && r->hauntVictim == (int)a->netId)
       return 0;
   }
   return 1;

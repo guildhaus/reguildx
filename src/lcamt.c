@@ -523,7 +523,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
       d2_SetObjEnabled(row->ctl[1], 1);
       d2_Objs_ptr[row->ctl[1]].interactive = 1;
     }
-    if (viewer != 0 && viewer->kind == AICHAR_PLAYER && row->rec->partner == viewer->netId)
+    if (viewer != 0 && viewer->kind == AICHAR_PLAYER && row->rec->partner == (int)viewer->netId)
       d2_WinOpenPic(d2_Pics[0x5da].w + left, y, 0x6d3, d2_LastWindow);
     if (filter == 0 ||
         ai_PassesPartnerFilter(ai_PlayerId, row->rec->id, filter, 0) != 0) {
@@ -657,7 +657,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
         d2_Objs_ptr[rows[i].ctl[1]].interactive = 1;
       }
       if (viewer != 0 && viewer->kind == AICHAR_PLAYER &&
-          rows[i].rec->partner == viewer->netId)
+          rows[i].rec->partner == (int)viewer->netId)
         d2_WinOpenPic(d2_Pics[0x5da].w + left, y, 0x6d3, d2_LastWindow);
       if (filter == 0 || ai_PassesPartnerFilter(ai_PlayerId, rows[i].rec->id,
                                                 filter, 0) != 0) {
@@ -698,8 +698,8 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   if (ai_Chars[ai_PlayerId].sex != row->rec->sex &&
       (row->rec->flags1c8 & LC_LOVER_FLAG) != 0) {
     for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
-          row->rec->netId == ev->partner2) {
+      if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId &&
+          (int)row->rec->netId == ev->partner2) {
         row->icons[1] = 0x6cc;
         break;
       }
@@ -710,7 +710,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
     row->icons[2] = 0x6cd;
   } else {
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->chr == ai_PlayerId && row->rec->netId == ev->spyingVictim) {
+      if (ev->chr == ai_PlayerId && (int)row->rec->netId == ev->spyingVictim) {
         row->icons[2] = 0x6ce;
         break;
       }
@@ -718,7 +718,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   }
   row->icons[3] = 0;
   ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
-  if (ev != 0 && ev->partner2 == row->rec->netId)
+  if (ev != 0 && ev->partner2 == (int)row->rec->netId)
     row->icons[3] = 0x6cb;
   if (row->icons[3] == 0) {
     health = gm_CharacterHealth(row->rec);
@@ -832,7 +832,7 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
                        (int)gm_Liking(ai_PlayerId, row->rec->id, 1));
       d2_SetObjEnabled(row->ctl[1], 0);
     }
-    if (row->rec->partner == ai_Chars[ai_PlayerId].netId)
+    if (row->rec->partner == (int)ai_Chars[ai_PlayerId].netId)
       d2_WinOpenPic(d2_Pics[0x5da].w + x, y, 0x6d3, d2_LastWindow);
     if (row->pickable != 0) {
       d2_Objs_ptr[row->ctl[0]].interactive = 1;
@@ -961,8 +961,8 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
             (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
           for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
-            if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
-                rows[i].rec->netId == ev->partner2) {
+            if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId &&
+                (int)rows[i].rec->netId == ev->partner2) {
               rows[i].icons[1] = 0x6cc;
               break;
             }
@@ -973,7 +973,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->spyingVictim) {
+            if (ev->chr == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -981,7 +981,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         }
         rows[i].icons[3] = 0;
         ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
-        if (ev != 0 && ev->partner2 == rows[i].rec->netId)
+        if (ev != 0 && ev->partner2 == (int)rows[i].rec->netId)
           rows[i].icons[3] = 0x6cb;
         if (rows[i].icons[3] == 0) {
           health = gm_CharacterHealth(rows[i].rec);
@@ -1086,7 +1086,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
         continue;
       found = 0;
       for (j = 0; j < 8; j++) {
-        if (me->relatives[j] == c->netId) {
+        if (me->relatives[j] == (int)c->netId) {
           found = 1;
           break;
         }
@@ -1095,7 +1095,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
         cnt++;
     }
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == me->netId) {
+      if (ev->partner1 == (int)me->netId) {
         cnt++;
         break;
       }
@@ -1112,7 +1112,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
       continue;
     found = 0;
     for (j = 0; j < 8; j++) {
-      if (me->relatives[j] == c->netId) {
+      if (me->relatives[j] == (int)c->netId) {
         found = 1;
         break;
       }
@@ -1142,9 +1142,9 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   if (n < max) {
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == me->netId) {
+      if (ev->partner1 == (int)me->netId) {
         c = gm_FindChar(ev->partner2);
-        if (c != 0 && c->netId != me->relatives[0]) {
+        if (c != 0 && (int)c->netId != me->relatives[0]) {
           rows[n].rec = c;
           rows[n].x2c = (c->sex != 0) + 8;
           n++;
@@ -1181,7 +1181,7 @@ unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     for (i = 0; i < 0x300; i++) {
       c = &ai_Chars[i];
       if (c != me && c->id != 0xffff && c->kind >= 2 && c->kind <= 7 &&
-          gm_Liking(me->id, c->id, 1) >= 75.0f && c->partner != me->netId)
+          gm_Liking(me->id, c->id, 1) >= 75.0f && c->partner != (int)me->netId)
         n++;
     }
     return n;
@@ -1192,7 +1192,7 @@ unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     if (c == me || c->id == 0xffff || c->kind < 2 || c->kind > 7)
       continue;
     like = gm_Liking(me->id, c->id, 1);
-    if (like >= 75.0f && c->partner != me->netId && rows[max - 1].x2c < like) {
+    if (like >= 75.0f && c->partner != (int)me->netId && rows[max - 1].x2c < like) {
       rows[max - 1].rec = c;
       rows[max - 1].x2c = (int)like;
       n++;
@@ -1238,7 +1238,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     for (i = 0; i < 0x300; i++) {
       c = &ai_Chars[i];
       if (c != me && c->id != 0xffff && c->kind >= 2 && c->kind <= 7 &&
-          (gm_Liking(me->id, c->id, 1) <= 33.0f || c->partner == me->netId))
+          (gm_Liking(me->id, c->id, 1) <= 33.0f || c->partner == (int)me->netId))
         n++;
     }
     return n;
@@ -1250,7 +1250,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     c = &ai_Chars[i];
     if (c == me || c->id == 0xffff || c->kind < 2 || c->kind > 7)
       continue;
-    if (c->partner == me->netId)
+    if (c->partner == (int)me->netId)
       like = 0.0f;
     else
       like = gm_Liking(me->id, c->id, 1);
@@ -1295,7 +1295,7 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   n = 0;
   ev = he_FindEvent(1, 0, HE_GELIEBTE);
   while (ev != 0 && n < 4) {
-    if (ev->partner1 == me->netId) {
+    if (ev->partner1 == (int)me->netId) {
       c = gm_FindChar(ev->partner2);
       if (c != 0) {
         lovers[n++] = c;
@@ -1307,7 +1307,7 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   if (max != 0) {
     memset(rows, 0, max * sizeof(LCAMOUNTROW));
-    for (i = 0; i < (max < n ? max : n); i++, rows++) {
+    for (i = 0; i < (max < (unsigned int)n ? max : (unsigned int)n); i++, rows++) {
       rows->rec = lovers[i];
       ai_AmountRowStatus(rows);
       rows->pickable = ai_PassesPartnerFilter(me->id, rows->rec->id, filter, 0);
@@ -1419,7 +1419,7 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     if (!mine)
       continue;
     soonest = ev->offerAt.clock.year - ai_Time_rec.year;
-    for (j = 0, k = 0; j < 6 && j < max; j++) {
+    for (j = 0, k = 0; j < 6 && (unsigned int)j < max; j++) {
       if (guests[j] != 0) {
         rows[k].rec = guests[j];
         rows[k].x2c = roles[j];
@@ -1456,12 +1456,12 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
       for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
         if (ev->insultMarks == 0)
           continue;
-        if (ev->partner1 == me->netId) {
+        if (ev->partner1 == (int)me->netId) {
           if (gm_FindChar(ev->partner2) != 0)
             count = 1;
           break;
         }
-        if (ev->partner2 == me->netId) {
+        if (ev->partner2 == (int)me->netId) {
           if (gm_FindChar(ev->partner1) != 0)
             count = 1;
           break;
@@ -1481,11 +1481,11 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
       if (ev->insultMarks == 0)
         continue;
-      if (ev->partner1 == me->netId) {
+      if (ev->partner1 == (int)me->netId) {
         c = gm_FindChar(ev->partner2);
         break;
       }
-      if (ev->partner2 == me->netId) {
+      if (ev->partner2 == (int)me->netId) {
         c = gm_FindChar(ev->partner1);
         break;
       }
@@ -2053,7 +2053,7 @@ struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
       }
       for (i = 0; i < 8; i++) {
         d2_SetObjEnabled(ai_AmountTabs[i].control, ai_AmountTabs[i].count > 0);
-        d2_Objs_ptr[ai_AmountTabs[i].control].checked = i == ai_AmountTab;
+        d2_Objs_ptr[ai_AmountTabs[i].control].checked = (unsigned int)i == ai_AmountTab;
       }
       if (ai_AmountTab < 8) {
         ai_AmountTabs[ai_AmountTab].count = ai_AmountTabs[ai_AmountTab].fill(
@@ -2098,13 +2098,13 @@ struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
       chosen = 0;
       viewer = 0;
       k = -1;
-      for (i = 0; i < ai_AmountTabs[ai_AmountTab].count; i++) {
+      for (i = 0; (unsigned int)i < ai_AmountTabs[ai_AmountTab].count; i++) {
         if (rows[i].ctl[1] == d2_PointerObj) {
           k = i;
           break;
         }
       }
-      if (k > -1 && k < ai_AmountTabs[ai_AmountTab].count && rows[k].rec != 0 &&
+      if (k > -1 && (unsigned int)k < ai_AmountTabs[ai_AmountTab].count && rows[k].rec != 0 &&
           rows[k].rec->id != 0xffff) {
         state = 4;
         viewer = rows[k].rec;
@@ -2120,7 +2120,7 @@ struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
           goto next;
         }
       }
-      for (i = 0; i < ai_AmountTabs[ai_AmountTab].count; i++) {
+      for (i = 0; (unsigned int)i < ai_AmountTabs[ai_AmountTab].count; i++) {
         if (rows[i].ctl[0] == d2_PointerObj) {
           state = 2;
           hit = i;
@@ -2311,8 +2311,8 @@ void ai_AmountListWindow(int kind) {
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
             (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
           for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
-            if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
-                rows[i].rec->netId == ev->partner2) {
+            if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId &&
+                (int)rows[i].rec->netId == ev->partner2) {
               rows[i].icons[1] = 0x6cc;
               break;
             }
@@ -2323,7 +2323,7 @@ void ai_AmountListWindow(int kind) {
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->spyingVictim) {
+            if (ev->chr == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -2331,7 +2331,7 @@ void ai_AmountListWindow(int kind) {
         }
         rows[i].icons[3] = 0;
         ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
-        if (ev != 0 && ev->partner2 == rows[i].rec->netId)
+        if (ev != 0 && ev->partner2 == (int)rows[i].rec->netId)
           rows[i].icons[3] = 0x6cb;
         if (rows[i].icons[3] == 0) {
           health = gm_CharacterHealth(rows[i].rec);
@@ -3275,12 +3275,12 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
         goto reject;
     }
     if ((cfg->mode & 4) && ai_Chars[id].w050 != ai_Chars[me].w050 &&
-        ai_Chars[id].relatives[0] != ai_Chars[me].netId)
+        ai_Chars[id].relatives[0] != (int)ai_Chars[me].netId)
       goto reject;
     if (cfg->mode & 8) {
       if (ai_Chars[id].w050 == ai_Chars[me].w050)
         goto reject;
-      if (ai_Chars[id].relatives[0] == ai_Chars[me].netId)
+      if (ai_Chars[id].relatives[0] == (int)ai_Chars[me].netId)
         goto reject;
     }
     if ((cfg->mode & 0x40) && ai_Chars[id].kind != AICHAR_FOREMAN)
@@ -3607,7 +3607,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       if (rel != 0) {
         parents[0].id = rel->id;
         for (j = 3; j < 8 && k < 6; j++) {
-          if (rel->relatives[j] != -1 && rel->relatives[j] != ch->netId) {
+          if (rel->relatives[j] != -1 && rel->relatives[j] != (int)ch->netId) {
             pick = gm_FindChar(rel->relatives[j]);
             if (pick != 0) {
               row[k].id = pick->id;
@@ -4032,7 +4032,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 5, text);
   } else {
     ev = he_FindEvent(1, 0, HE_WERBUNG);
-    while (ev != 0 && ev->partner1 != chr->netId)
+    while (ev != 0 && ev->partner1 != (int)chr->netId)
       ev = he_NextEvent();
     if (ev != 0 && (betrothed = gm_FindChar(ev->partner2)) != 0) {
       txt_Format(text, TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_2 + 3,
@@ -4162,9 +4162,9 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
         io_PrintText(TXT_SPIELERINFO_OPTIONSZEILE_SPIELER_WECHSELN, chr->id));
   } else {
     if ((ai_Chars[ai_PlayerId].sex == 0 &&
-            chr->relatives[1] == ai_Chars[ai_PlayerId].netId) ||
+            chr->relatives[1] == (int)ai_Chars[ai_PlayerId].netId) ||
         (ai_Chars[ai_PlayerId].sex == 1 &&
-            chr->relatives[2] == ai_Chars[ai_PlayerId].netId)) {
+            chr->relatives[2] == (int)ai_Chars[ai_PlayerId].netId)) {
       if (chr->jobId == 0) {
         if (he_FindEvent(2, 2, chr->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
             chr->f020 <= chr->age + 4) {
@@ -4346,11 +4346,10 @@ void ai_FindCandidateIds(AICHAR *p, int *n, int *out) {
     out[i] = ai_Chars[ids[i]].netId;
 }
 /* 0x5c6530, the marriage test of two characters, idA / idB their net ids: gm_FindChar resolves both;
-   the codes 0xfffffc00 (no record), 0xfffffbff / 0xfffffbfe (health 0), 0xfffffbfd / 0xfffffbfc (the partner
-   link +0x5c is another net id), 0xfffffbfb / 0xfffffbfa (held); the level difference (gm_CharLevel) under
-   6 -> 1 */
+   the codes -0x400 (no record), -0x401 / -0x402 (health 0), -0x403 / -0x404 (the partner link +0x5c is another
+   net id), -0x405 / -0x406 (held); the level difference (gm_CharLevel) under 6 -> 1 */
 
-unsigned int ai_MarriageTest(int idA, int idB) {
+int ai_MarriageTest(int idA, int idB) {
   AICHAR *a;
   AICHAR *b;
   int i;
@@ -4359,23 +4358,23 @@ unsigned int ai_MarriageTest(int idA, int idB) {
   a = gm_FindChar(idA);
   b = gm_FindChar(idB);
   if (a == 0 || b == 0)
-    return 0xfffffc00;
+    return -0x400;
   if (a->health <= 0)
-    return 0xfffffbff;
+    return -0x401;
   if (b->health <= 0)
-    return 0xfffffbfe;
+    return -0x402;
   if (b->relatives[0] != -1 && b->relatives[0] != idA)
-    return 0xfffffbfd;
+    return -0x403;
   i = a->relatives[0];
   if (i != -1 && i != idB)
-    return 0xfffffbfc;
+    return -0x404;
   if (a->heldRounds > 0)
-    return 0xfffffbfb;
+    return -0x405;
   if (b->heldRounds > 0)
-    return 0xfffffbfa;
+    return -0x406;
   i = gm_CharLevel(a->id, 0);
   j = gm_CharLevel(b->id, 0);
-  return (unsigned int)(abs(i - j) < 6);
+  return abs(i - j) < 6;
 }
 /* 0x5c6620, the courtship rounds the suitor idA needs for idB (742 B; the netIds, 0 when either is not found):
    idB's standing is the larger of idB's worth (gm_GetWorth, at least 0) and half the worth of either parent
@@ -4588,7 +4587,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   level = 0;
   partner = -1;
   for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-    if (ev->partner1 == ch->netId) {
+    if (ev->partner1 == (int)ch->netId) {
       state = 2;
       partner = ev->partner2;
       if (ev->pairDone == 1)
@@ -6412,7 +6411,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.time = ai_Time_rec;
     cm_SendMoneyDelta(me->netId, -4);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->spyingVictim == me->netId) {
+      if (ev->spyingVictim == (int)me->netId) {
         ret |= 0x10;
         sent = *ev;
         sent.end = ai_Time_rec;
@@ -6447,7 +6446,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           msg.time = ai_Time_rec;
           cm_SendMoneyDelta(me->netId, -4);
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->spyingVictim == me->netId) {
+            if (ev->spyingVictim == (int)me->netId) {
               caught |= 1;
               he_SendDueNow(0, ev);
               msg.espionage.target = ai_Chars[ev->chr].netId;

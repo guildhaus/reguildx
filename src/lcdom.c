@@ -4256,7 +4256,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
   running = 0;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_SPIONAGE); ev != 0;
        ev = he_NextEvent()) {
-    if (ev->spyingVictim == ch->netId) {
+    if (ev->spyingVictim == (int)ch->netId) {
       txt_Format(text, TXT_MN_NEU_SPIONAGE_FEEDBACK + 2, ch->id);
       /* the end goes by message: every machine's record ends at its message point */
       if (sv_MessageBox((intptr_t)text, 0x101) != 0)
@@ -4365,7 +4365,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
     price /= 2;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_PRUEGEL); ev != 0;
        ev = he_NextEvent()) {
-    if (ev->brawlVictim == ch->netId) {
+    if (ev->brawlVictim == (int)ch->netId) {
       txt_Format(text, TXT_MN_VERPRUEGELN_FEEDBACK + 1, ch->id);
       sv_MessageBox((intptr_t)text, 4);
       return 0;

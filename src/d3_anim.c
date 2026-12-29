@@ -1370,7 +1370,7 @@ void d3anim_Release(D3ANIMDATA *a, char now) {
       used += d3anim_GetSize(p);
   }
   size = d3anim_GetSize(a);
-  if (size + used <= d3anim_CacheMax)
+  if ((unsigned int)(size + used) <= d3anim_CacheMax)
     return;
   if (d3anim_Purge(d3anim_CacheMax - size, used))
     return;

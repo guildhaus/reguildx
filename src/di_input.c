@@ -449,7 +449,7 @@ void di_PollKeyboard(void) {
   }
   if (kb_RepeatKey.b != 0) {
     if (dii_Last == 0 && kb_Down[kb_RepeatKey.i & 0xff] != 0 &&
-        tb_Calls > kb_RepeatTime + 5) {
+        (unsigned int)tb_Calls > kb_RepeatTime + 5) {
       kb_RepeatTime = tb_Calls;
       dii_Last = kb_RepeatKey.b;
     }

@@ -284,13 +284,13 @@ float gv_SchoolLevelFactor(struct AICHAR *c); /* 0x4f2da0 */
 int gv_ReadCrimes(struct VFSFILE *f);     /* 0x4f2b30 */
 int gv_TableRecordText(char *out, int i); /* 0x4f2fe0 */
 
-int gv_FindCrimesByState(int state, int *out); /* 0x4f3610 */
+int gv_FindCrimesByState(unsigned int state, int *out); /* 0x4f3610 */
 int gv_AddEvidence(int crime, int owner);      /* 0x4f3640 */
 int gv_FreeCrimeSlot(void);                    /* 0x4f36b0 */
 int gv_FindCrime(int id);                      /* 0x4f36e0 */
 int gv_EvidenceSlot(int a, int b);             /* 0x4f3780 */
 
-int gv_HandOverCrimes(int owner, int culprit, int state,
+int gv_HandOverCrimes(int owner, int culprit, unsigned int state,
                       int hand); /* 0x4f3910 */
 int gv_CountOwnedGraves(int c);  /* 0x4f39b0 */
 int gv_CulpritGuilt(int c);      /* 0x4f39e0 */

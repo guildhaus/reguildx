@@ -1011,7 +1011,7 @@ extern unsigned int d3s_MaxTextureSz;   /* tl:0xfe5a3c, d3s.c */
 void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c, unsigned int size,
                              void (*progress)(int, int, int)) {
   int cur = d3_CurrentScene;
-  unsigned int i;
+  int i;
   unsigned int max;
 
   (void)b;

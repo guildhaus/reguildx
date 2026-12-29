@@ -117,7 +117,7 @@ MMRESULT sdl3_timeSetEvent(UINT delay, UINT resolution, LPTIMECALLBACK proc, DWO
   (void)resolution;
   if (proc == NULL)
     return 0;
-  for (i = 0; i < SDL_arraysize(sdl3_Timers); i++)
+  for (i = 0; i < (int)SDL_arraysize(sdl3_Timers); i++)
     if (SDL_CompareAndSwapAtomicInt(&sdl3_Timers[i].used, 0, 1))
       break;
   if (i == SDL_arraysize(sdl3_Timers))
@@ -151,7 +151,7 @@ MMRESULT sdl3_timeKillEvent(UINT id) {
   SDL3TIMER *t;
   int i;
 
-  for (i = 0; i < SDL_arraysize(sdl3_Timers); i++) {
+  for (i = 0; i < (int)SDL_arraysize(sdl3_Timers); i++) {
     t = &sdl3_Timers[i];
     if (id == 0 || t->id != id)
       continue;

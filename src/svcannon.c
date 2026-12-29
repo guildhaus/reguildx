@@ -668,12 +668,12 @@ void ai_CannonCamera(CANNONSCENE *sc) {
     if (sc->fired == 0)
       ai_CannonAxes(sc);
     if (sc->fired != 0) {
-      if (sc->recoilStart + 0x54 <= sc->now) {
+      if ((unsigned int)(sc->recoilStart + 0x54) <= sc->now) {
         sc->fired = 0;
         sc->recoilStart = 0;
         d3_SetObjectPos(sc->obj9c, &ai_WimpelPos.v);
       } else {
-        if (sc->recoilStart + 4 > sc->now)
+        if ((unsigned int)(sc->recoilStart + 4) > sc->now)
           fade = (float)(sc->now - sc->recoilStart) * 0.25f;
         else {
           fade = 1.0f - (float)(sc->now - sc->recoilStart - 4) * 0.0125f;

@@ -1025,7 +1025,7 @@ char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
         }
       }
       for (i = 0; i < m->npolys; i++) {
-        if (m->materials[i] == t) {
+        if (m->materials[i] == (unsigned long)t) {
           c->found = 1;
           for (j = 0; j < 3; j++) {
             k = m->indices[i * 3 + j] * 2;

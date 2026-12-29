@@ -54,7 +54,8 @@ int d3sm_GetGround(unsigned int x, unsigned int z, D3FLMAP *t) {
 
 void d3sm_Sample(D3FLMAP *t, D3SM *h) {
   unsigned int count[15];
-  unsigned int n, ts, step, half, f, x, z, xx, zz, k, best, max, sum;
+  unsigned int n, ts, step, half, f, x, z, xx, zz, k, max, sum;
+  int best;
 
   float inv;
   unsigned int mask, cells;
