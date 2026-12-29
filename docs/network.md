@@ -312,7 +312,8 @@ found cached or not made for a body whose model is not loaded.
 
 Two machines' records compare like their logs: `zig build netsum-diff -- <folder> <folder>` names the first
 differing minute, its part, the first step whose bodies differ with those bodies' values (from the .ticks files)
-and the fields that differ (tools/netsum_diff.zig rebuilds both states from the key minute). `zig build netsim -- --desync-state K=N` tests it all with a real desync: player k's game changes a field
+and the fields that differ (tools/netsum_diff.zig rebuilds both states from the key minute).
+`zig build netsim -- --desync-state K=N` tests it all with a real desync: player k's game changes a field
 after its N-th minute (DESYNCSTATE=, p 0 spyPaid), and the run fails unless every game wrote its record for the
 server's minute and showed its box, and netsum-diff on the records names spyPaid. Without a desync test, a run fails
 on any record or box.
