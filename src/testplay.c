@@ -271,6 +271,23 @@ static void tp_Answered(const char *line, int state) {
                                           : "none");
 }
 
+/* the minutes a host's QUICKSAVE waits after its time while a player takes part in a party, which refuses the save:
+   a player waits for the party's end, the steps after it with it, so the trace keeps the script's order */
+#define TP_QUICKSAVE_WAIT 120
+static int tp_QuicksaveWaitTraced;
+
+static int tp_QuicksaveWaits(const TPSTEP *st, unsigned int now) {
+  if (st->cmd != TP_QUICKSAVE || (ai_GameFlags & (GAME_NETWORK | GAME_HOST)) != (GAME_NETWORK | GAME_HOST) ||
+      ai_HasQuicksavePlayer() != 0 || now >= st->time + TP_QUICKSAVE_WAIT) {
+    tp_QuicksaveWaitTraced = 0;
+    return 0;
+  }
+  if (!tp_QuicksaveWaitTraced)
+    netsum_Trace("testplayer: the quicksave waits: a player takes part in a party");
+  tp_QuicksaveWaitTraced = 1;
+  return 1;
+}
+
 /* the quicksave key's function (ai_SpeedKeys): a network game's request goes to the server, whose save then runs on
    every machine (ai_SaveNetworkGame); only the host may ask, and not while a player takes part in a party. Single
    player saves Quicksave.SAV at once, but not in the tutorial */
@@ -2865,6 +2882,8 @@ static void tp_RunDue(int frame) {
       return;
     tp_HasDue = 1;
     if (!frame && testplay_AtFrame(tp_Due.cmd))
+      return;
+    if (tp_QuicksaveWaits(&tp_Due, now))
       return;
     tp_HasDue = 0;
     st = tp_Due;

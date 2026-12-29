@@ -105,7 +105,8 @@
 //! <done|refused>` follows once the waits are over:
 //!
 //!   QUICKSAVE                      the quicksave key (options.c ai_Quicksave): the host's request, then every
-//!                                  machine's save
+//!                                  machine's save; while a player takes part in a party, which refuses it, the host
+//!                                  waits up to two hours for its end, and the steps after it with it
 //!   STORESLOT <type>.<n> <row>     a storage slot of the player's building, the first row 1 or the second 2 (the store
 //!                                  window's first button and ai_NewStorageSlotWindow's choice, lcdom.c
 //!                                  lc_BuyStoreSlot), when the window offers it, for LC_STORE_SLOT_PRICE
