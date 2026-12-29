@@ -953,9 +953,6 @@ int d2_PointerSprite = -1;    /* 0x5febc8, sprite of the pointer, -1: none */
 /* not in the TL (tl:0x628080..0x6280a4 holds the others) */
 int d2_HitClicked = -1;       /* 0x5febd0 */
 int d2_HitUnderPointer = -1;  /* 0x5febd4 */
-int d2_UnreadData =
-    -1; /* 0x5febd8, no surviving instruction or image dword reads it: data of
-functions /OPT:REF removed; the original's value */
 int d2_HintAllowed = 1; /* tl:0x628090: 1 while the hint may show (sv_RunFrame tl:0x51f2aa, the only writer; no
                            reader survives) */
 int d2_HoverX = -1;        /* 0x5febdc */

@@ -1392,15 +1392,10 @@ int d3o_LightSet = -1; /* 0x5fbcfc, the current light set */
 int d3o_FogSet = -1;   /* 0x5fbd00, the current fog set */
 float d3o_FogScale =
     1.0f; /* 0x5fbd04, the factor d3_SetFogSet scales the fog distances by (1 - the fog option %; f3init, cm, menu set it) */
-/* tl:0x661630 (8-aligned after d3_fl's d3fl_LightMargin, tl:0x661628) up to d3if_CamOben tl:0x661798 */
-unsigned char d3if_UnreadHead[360] = {0};
 D3OBJECT *d3if_CamOben = 0;  /* 0x6338b8 */
 D3OBJECT *d3if_CamVorne = 0; /* 0x6338bc */
 D3OBJECT *d3if_CamSeite = 0; /* 0x6338c0 */
 D3OBJECT *d3if_MegaCam = 0;  /* 0x6338c4 */
-unsigned char d3if_UnreadMid[275] = {
-    0}; /* 0x6338c8, the unread bytes between d3if_MegaCam and d3if_TexturesEvicted (same
-            reasoning as d3if_UnreadHead; 8-aligned, the byte after it ends it) */
 unsigned char d3if_TexturesEvicted = 0; /* 0x6339db */
 D3OBJECT *
     d3if_LastMegaCamPtr; /* 0xfba944 (own object: d3io_StockDirectory is a 4-byte pointer) */

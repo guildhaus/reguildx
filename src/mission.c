@@ -111,8 +111,6 @@ G13TYPE *ai_FindMissionType(int kind, G13TYPE *after) {
   return 0;
 }
 
-const int ai_MissionTypeCount =
-    48; /* 0x5edbb0, the number of mission types (ai_MissionTypes[48]); no reader in the surviving code (the loops use the immediate 48). Owner and name a guess: the first named .rdata after hmt.c's literals 0x5edba8 / 0x5edbac, before rmsg.c's literals 0x5edbb8; hst.c and mission.c have no .rdata of their own, and 48 is this unit's count */
 G13TYPE ai_MissionTypes[48] = {
     {0, -1, -1, -1, -1, -1, -1},
     {1, 0, TXT_M3_LV1_MAGNAT, 3, 3, 10000, -1},

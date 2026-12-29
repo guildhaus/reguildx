@@ -46,7 +46,6 @@ void err_Message(char *msg); /* 0x4222b0 */
 
 /* unit split: the definitions of d3_interface the functions of d3_wr_io use */
 extern D3OBJECT *d3if_MegaCam;
-unsigned char d3wr_UnreadData[2] = {1, 1}; /* 0x5fbe88, no reader: this unit's only initialised datum */
 
 /* 0x44a2c0, writes obj (if it is saved: objectFlags bit 1), then its first saved child and its next saved
    sibling, recursively ("wr_object"); the mirror of rd_object (d3_int_io.c). Floats go out with bio_wr_i as

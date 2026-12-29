@@ -5633,8 +5633,6 @@ int main_GfxOn =
     1; /* 0x624560, nonzero when the round change shows its pages and fades (main_EndRound, main_RoundReport and main_BeginPlayerRound test it) */
 int init_AiTown =
     1; /* 0x624564: .data initial 1, no writer in the exe; nonzero = the opening also stocks the free buildings of the class-1 table and sends the computer players' mail (the AI part of the town) */
-int main_Switch624568 =
-    1; /* 0x624568, 1 like the on-switches around it; no reader in the image (a switch whose readers /OPT:REF removed, or read by none) */
 int main_AutoSaveOn =
     1; /* 0x62456c, nonzero: the end of a round writes the autosave (main_GameLoop, a single player game not in the menu); never written (reasoned: a switch) */
 int cm_RunCharacters =
@@ -5643,8 +5641,6 @@ int cm_RunRating =
     1; /* 0x624574, 1: a later server time also advances the rating base and recounts the characters every 6 minutes */
 int cm_RunEvents =
     1; /* 0x624578, 1: a later server time also runs the event handlers */
-int main_ObjectsOn =
-    1; /* 0x62457c, nonzero: sv_RunFrame draws the gui objects (d2_DrawObjects) each frame */
 signed char ai_MissionMode =
     -2; /* 0x624580, the mission kind chosen (5: one mission only, -1: none) */
 int main_AmbientSoundOn =
@@ -5752,7 +5748,6 @@ struct MSXTRACK *main_MenuSong =
     0; /* 0x6f2418, the main menu's song (main_Menue) */
 int main_Movie =
     0; /* 0x6f241c, the id mov_Open gave the movie that plays (intro movies, outro.mpg) */
-GAPDATA full_data_6f2420[8] = {0}; /* 0x6f2420 */
 int main_StartCoupleOn =
     0; /* 0x6f2428, nonzero: main_GameLoop creates the starting couple (main_CreateStartCouple) after main_StartGame in a single player game; no writer in the image */
 int main_TextureDivider =
@@ -5775,7 +5770,6 @@ int gm_AllowAll = 0;        /* 0x6f2448 */
 int cm_FightFixedLight = 0; /* 0x6f244c */
 int ai_DebugHotkeys =
     0; /* 0x6f2450, a debug switch (no writer in the exe): lc.c's study / tavern keys */
-GAPDATA full_data_6f2454[8] = {0}; /* 0x6f2454 */
 int main_DevMenu =
     0; /* 0x6f245c, nonzero: the main menu shows the data-tool buttons */
 int main_TextReopen = 0;     /* 0x6f2460 */
@@ -5840,12 +5834,10 @@ int he_EventTop =
     0; /* 0x6f261c, the highest used index of he_Evts (own object: ai_EventId is a 4-byte int) */
 int he_QuickTop = 0;               /* 0x6f2620 / */
 char he_FindFirst = 0;             /* 0x6f2624, he.h */
-GAPDATA full_data_6f2625[3] = {0}; /* 0x6f2625 */
 int he_FindUnused = 0;             /* 0x6f2628, he.h */
 HEEVSLOT *he_ActiveSlot =
     0; /* 0x6f262c, he.h; owner he or main (an open question of he.c) */
 unsigned char he_SlotConfirmed = 0; /* 0x6f2630, he.h */
-GAPDATA full_data_6f2631[3] = {0};  /* 0x6f2631 */
 int he_ReaperMusic =
     0; /* 0x6f2634, he.h; owner he or main (an open question of he.c) */
 AIBLD *he_PatrolBuilding =

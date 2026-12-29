@@ -2027,7 +2027,6 @@ unsigned char d3_EngineReady =
     0; /* tl:0x661338, engine up: set at the end of d3_Init, cleared in d3_Shutdown */
 unsigned char d3_NoTextures =
     0; /* tl:0x661339, textures off (ecmd.c's ocmd_SetNoTextures; the TL's d3_Render tests the byte) */
-int d3_ClipExtraTris = 0;       /* tl:0x661348, unread in the TL (the software clipper is the exe's) */
 /* a common in the TL (tl:0xfe7f28) */
 int d3e_MirObject;
 int d3_StatPolys = 0;           /* 0x633470, frame statistics */

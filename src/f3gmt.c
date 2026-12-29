@@ -7932,11 +7932,6 @@ G7GRP gm_BuildingItemGroups[37] = {
 int ai_NextObjectId = 1; /* 0x61a654, the next object id */
 int ai_NextPartyId =
     1; /* 0x61a658, the next party id (ls.c saves and loads it): in this unit's .data block right after ai_NextObjectId */
-unsigned char gm_UnreadData[16] = {
-    0, 0, 0, 1, 1, 1, 1, 1, 2,
-    2, 3, 4, 5, 0, 0, 0}; /* 0x61a65c, a byte table no surviving
-code reads (no instruction operand or image dword points into it: data of functions /OPT:REF removed), between
-ai_NextPartyId and gm_BQType in the plain block; the original's bytes */
 unsigned char gm_BQType =
     0xff; /* 0x61a66c, the building query: the building type (AIBLD.type, 0xff = any) */
 int gm_BQId = -1; /* 0x61a670, the query: id (-1 = any) */

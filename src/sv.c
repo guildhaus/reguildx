@@ -7969,7 +7969,6 @@ int sv_BorderMoved = 0;        /* 0x6f2378 */
 float sv_ScrollVelX = 0;      /* 0x6f2388 */
 float sv_ScrollVelXPrev = 0;  /* 0x6f238c */
 float sv_ScrollVelY = 0;      /* 0x6f2390 */
-int sv_ScrollTime = 0;        /* 0x6f2394 */
 int sv_DragStartX = 0;        /* 0x6f2398 */
 int sv_DragStartY = 0;        /* 0x6f239c */
 int sv_ZoomTurnOn = 0;        /* 0x6f23a0 */

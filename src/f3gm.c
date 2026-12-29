@@ -3230,12 +3230,6 @@ GMHEAD gm_JobHeadsFemale[95] = {  /* 0x614518, the heads by job, female (kind 1)
     { 94, "schneiderin3_FRAU", { 0xff, 0xff, 0xff, 0xff } },
     { 0, "minerin_FRAU", { 0xff, 0xff, 0xff, 0xff } }
 };
-GMHEAD gm_PatricianHeadsMale[40] = {  /* 0x615e58, a table of the patrician heads, male (no reader in the build) */
-    { 0, "patrizier_MANN2", { 0xff, 0xff, 0xff, 0xff } }
-};
-GMHEAD gm_PatricianHeadsFemale[40] = {  /* 0x6168f8, female (no reader in the build) */
-    { 0, "patrizierin_FRAU", { 0xff, 0xff, 0xff, 0xff } }
-};
 GMHEAD gm_SpyHeads[3] = {  /* 0x617398, the three spy heads */
     { 0, "spion_MEDIUM", { 0xff, 0xff, 0xff, 0xff } },
     { 0, "spion2_MEDIUM", { 0xff, 0xff, 0xff, 0xff } },
@@ -3273,8 +3267,6 @@ ORDKIND ord_KindTable[0x58] = {
     {{0, 0, 0, 0}},    {{0, 0, 0, 0}},     {{0, 0, 0, 0}},
     {{0, 0, 0, 0}},    {{0, 0, 0, 0}},     {{0, 0, 0, 0}},
     {{0, 0, 0, 0}}}; /* 0x617468, the kind records ord.c reads (ord_GetKindRecord, ord_ComputeStatistics): f3gm's by place, in its .data block between gm_SpyHeads and gm_RichestYear (the name keeps the users' prefix) */
-int gm_Unk617728 =
-    1; /* 0x617728, the int after ord_KindTable (no reader in the build) */
 int gm_RichestYear =
     -1; /* 0x61772c, the game year (ai_Time_rec.year) of gm_FindRichest's last search */
 int gm_RichestWorth =

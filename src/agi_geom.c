@@ -32,7 +32,6 @@ extern AGIENT agi_TabMats[4];
 extern AGIENT agi_TabPoly[6];
 extern AGIENT agi_TabGeom[7];
 extern AGIENT agi_TabObj[5];
-extern AGIENT agi_TabTop[5];
 /* clang-format on */
 
 /* 0x44e8d0, text-format line handler: reads the current material's b1 byte from the next token */

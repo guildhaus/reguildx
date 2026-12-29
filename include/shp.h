@@ -126,11 +126,8 @@ typedef struct D2BANK { /* tl: a bank of shapes, 0x20 bytes ("plyshpbank", d2_Lo
 #pragma pack(pop)
 
 extern D2COLKEY d2_TransparentCol;    /* 0x6f0454 */
-extern D2COLKEY d2_EndMarkerColour;      /* 0x5fed74 */
-extern D2COLKEY d2_StartMarkerColour;    /* 0x5fed78 */
 extern unsigned char d2_PaletteBuf[256][4]; /* 0xf8a120, palette */
 extern unsigned short *d2_ShpLightTable; /* 0x6f0460, colour table */
-extern int d2_SurfPitch;                 /* 0x5fed84 */
 extern int d2_LightTableExt;        /* 0xf8a630 */
 
 void d2_SetLineTable(int *lines, D2SHP *s); /* 0x479f10 */

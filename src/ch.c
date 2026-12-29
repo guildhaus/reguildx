@@ -30,13 +30,7 @@
 #include "anm.h" /* anm_Index */
 #include "f3init.h" /* init_SceneKey */
 
-char ch_AnimPath[0x100] =
-    "x:\\gfx\\engine\\animations\\character"; /* 0x5f1120 */
-int ch_Unk5f1220 =
-    -1; /* 0x5f1220, an int of ch's .data block (-1) no surviving code reads (a removed function's) */
 int ch_LastUpdate = -1; /* 0x5f1224 */
-int ch_Unk5f1228 =
-    1; /* 0x5f1228, an int of ch's .data block (1) no surviving code reads (a removed function's) */
 char ch_ShadowEnabled = 1; /* 0x5f122c */
 char ch_StepSample[0x60] =
     "normal_s"; /* 0x5f1230, the step sound sample name (a buffer: chc.c SetCharacterStepSample and lc.c strcpy into it) */

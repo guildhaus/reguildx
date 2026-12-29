@@ -1251,8 +1251,6 @@ const AMTRATEROW amt_TabA[15] = {
     {10,
      {0.0f, 5.0f, 10.0f, 5.0f, 5.0f, 5.0f, 5.0f, 0.0f,
       -15.0f}}}; /* 0x5edc90, the 15 rows of amt_Rating's rank columns by job title group */
-const int amt_TabARows =
-    15; /* 0x5edee8, the row count; no reader (the loops count to 15 themselves) */
 const AMTRATEROW amt_TabB[5] = {
     {35, {-15.0f, -10.0f, -10.0f, -10.0f, 0.0f, -5.0f, 0.0f, 0.0f, 0.0f}},
     {36, {-15.0f, -10.0f, -10.0f, -10.0f, -5.0f, 0.0f, 0.0f, 0.0f, 0.0f}},
@@ -1261,8 +1259,6 @@ const AMTRATEROW amt_TabB[5] = {
     {38,
      {-20.0f, -15.0f, -15.0f, -15.0f, -5.0f, -10.0f, -5.0f, 0.0f,
       0.0f}}}; /* 0x5edef0, the 5 rows of amt_Rating's status keys 0x23 .. 0x27 */
-const int amt_TabBRows =
-    5; /* 0x5edfb8, the row count; no reader (the loops count to 5 themselves) */
 const float amt_Pay[5] = {1.10000002f, 1.04999995f, 1.0f, 0.949999988f,
                           0.899999976f}; /* 0x5edfbc */
 int ai_Evidence[0x800][2];               /* 0x91b6e0 */

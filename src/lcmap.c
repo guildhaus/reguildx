@@ -1807,11 +1807,6 @@ void ai_GraveyardMessagePlain(AICHAR *toRec, AICHAR *workerRec,
    1600000.0 0x5eed10 the last), then its literals 52.0f, 0.435f, 0.48f; .data: ai_MapScrollEnabled 0x62c26c and
    ai_MapCellScale (the plain block after lc.c's strings), the news keys among its strings; .bss: 0x6f268c .. 0x6f2ac8
    (after lc.c's ai_BauplatzCount 0x6f2688) */
-const unsigned __int64
-    ai_KindMaskTable
-        [10] = {0x13800,   0x10000000,  0x10013800, 0x7800000,
-                0x344000,  0x1a0400300, 0x6,        0x10010,
-                0x7808000, 0x800a0}; /* 0x5eed18, ten 64-bit building kind masks before gypsyFilter (the same form as ai_BuildingTypeMasks); no reader in the surviving code (the removed functions' or the folded immediates'). Name and extent a guess: one object of 80 bytes (8-aligned as the original's) */
 const unsigned __int64 gypsyFilter =
     0x1a7fdfbb6; /* 0x5eed68, the filter of the gypsy windows, the flags and kind he and lc pass to ai_PickActionBuilding too (a plain const: no reader in this unit, whose reads VC6 would fold into immediates; every reader is in another unit and reads it from memory) */
 const unsigned int ai_BuildingTypeMasks[6] = {

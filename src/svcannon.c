@@ -109,8 +109,6 @@ const float ai_CameraPitchZero =
 const D3VECTOR4 ai_WimpelPos = {
     -70.0f, -50.0f, 120.0f,
     0.0f}; /* 0x5eec80, the wimpel's place on the cannon base (16 bytes: the next named constant is at 0x5eec90) */
-const int ai_CannonRecoilMs =
-    0x54; /* 0x5eec90, the recoil time (sc->recoilStart + 0x54 > sc->now; the code uses the immediate, no reader of this constant survives; name from that use) */
 const float ai_CannonSwitchMs =
     90.0f; /* 0x5eec94, the length of each half of the barrel switch (ms, ai_CannonSwitchAnim) */
 const float ai_CannonSwitchDist =

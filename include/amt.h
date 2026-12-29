@@ -29,9 +29,7 @@ typedef struct AMTRATEROW { /* 0x28 bytes, a row of amt_TabA / amt_TabB */
   float col[9]; /* 0x04, by the office kind's column (amt_KindColumn) */
 } AMTRATEROW;
 extern const AMTRATEROW amt_TabA[15]; /* 0x5edc90 */
-extern const int amt_TabARows;        /* 0x5edee8 */
 extern const AMTRATEROW amt_TabB[5];  /* 0x5edef0 */
-extern const int amt_TabBRows;        /* 0x5edfb8 */
 float amt_Rating(struct AICHAR *a, struct AICHAR *b, int mode,
                  int flag); /* 0x4e5e50 */
 

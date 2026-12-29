@@ -30,10 +30,7 @@
 #include "vfs.h"
 #include "chc.h"
 
-extern char ch_AnimPath[0x100];
-extern int ch_Unk5f1220;
 extern int ch_LastUpdate;
-extern int ch_Unk5f1228;
 extern char ch_ShadowEnabled;
 extern char ch_StepSample[0x60];
 extern float cm_SpeedFactor;

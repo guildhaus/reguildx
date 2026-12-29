@@ -7792,9 +7792,6 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
 
 /* the unit's data in the original's order: .data ai_AmountTabs 0x62d148 (the first of the block, after lc.c's strings) and the
    form strings, .bss 0x6f2f88 .. 0x6f2f90 (after lc.c's 0x6f2f60 .. 0x6f2f84) */
-const int ai_AmountTabCount =
-    8; /* 0x5eede0, the unit's first .rdata (a named int after lc.c's 128.0): the number of tabs of
-ai_AmountTabs; no reader in the surviving code (the loops use the immediate 8). Name a guess from the value and the place */
 /* clang-format off */
 AIAMOUNTTAB ai_AmountTabs[8] = {       /* 0x62d148, one table: 8 rows of 0x14 {id 0..7, count, control, two handlers}; ai_ClearAmountTabs clears count and control, the ids run 0..7 from 0x62d148 and row 7 ends where "%G" starts */
     { 0, 0, -1, ai_FillFamilyTab, ai_ShowFamilyTab },

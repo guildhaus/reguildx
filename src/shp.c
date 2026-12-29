@@ -37,11 +37,8 @@ typedef struct D2QUAD { /* a queued quad: two triangles and their texture (0xac 
 /* surface.c's (src/surface.c) */
 
 /* .data tl:0x6280f4 */
-D2COLKEY d2_EndMarkerColour = {0, 0xff00}; /* tl:0x6280f4, blue (0, 0, 255) */
-D2COLKEY d2_StartMarkerColour = {0xff, 0}; /* tl:0x6280f8, red (255, 0, 0) */
 int d2_ClipRight = 640;                    /* tl:0x6280fc, width of the screen */
 int d2_ClipBottom = 480;                   /* tl:0x628100, height of the screen */
-int d2_SurfPitch = 800;                    /* tl:0x628104 */
 
 /* zero-initialised data tl:0x71b910 */
 int d2_ColourFormatSet = 0; /* tl:0x71b914 */

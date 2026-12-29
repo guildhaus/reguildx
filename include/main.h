@@ -80,8 +80,6 @@ void main_CloseRoundFigures(void); /* the port's: the round figures rolled and c
 void main_GameLoop(int ctl);   /* 0x53bb20 */
 extern int main_ScreenRestart; /* 0x6f25a4 */
 extern int
-    main_ObjectsOn; /* 0x62457c, nonzero: sv_RunFrame draws the gui objects */
-extern int
     main_GfxOn; /* 0x624560, nonzero when the round change shows its pages and fades (main_EndRound, main_RoundReport, main_BeginPlayerRound) */
 extern int
     main_MoviesOpen; /* 0x6f2574, nonzero while the movie player is set up (mov_Init); the outro opens and closes it itself otherwise */

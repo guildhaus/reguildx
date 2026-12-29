@@ -102,7 +102,6 @@ extern const float ai_CameraPitchMin;
 extern const float ai_CameraPitchMax;
 extern const float ai_CameraPitchZero;
 extern const D3VECTOR4 ai_WimpelPos;
-extern const int ai_CannonRecoilMs;
 extern const float ai_CannonSwitchMs;
 extern const float ai_CannonSwitchDist;
 #include "d3_pose.h"

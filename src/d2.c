@@ -62,11 +62,6 @@ int d2_PicLimit = 10000000; /* tl:0x627b74, signed in the TL (d2_LoadPic tl:0x45
 int d2_PointerObj = -1;  /* 0x5fe710, focused object */
 int d2_HitObjId = -1;    /* 0x5fe714 */
 int d2_CurrentFont = -1; /* 0x5fe718 */
-char d2_NoBackgroundRestore =
-    1; /* 0x5fe71c, 1: the alternate background path - captions are drawn without saving / restoring the background underneath (d2_DrawWindowBackground, d2_DrawObjects); it is only compared to 1, no writer is drafted */
-char d2_Unk5fe71d =
-    2; /* 0x5fe71d, a second 1-byte flag in the original's slot next to d2_NoBackgroundRestore: the value 2, never referenced by the code (no absolute address operand; the pad after d2_NoBackgroundRestore in our object would be zero) */
-/* the TL's .data has no slot between d2_Unk5fe71d and d2_SpaceWidth (tl:0x627b84 / 0x627b88) */
 int d2_SpaceWidth = 8; /* 0x5fe724, width of a space */
 int d2_LetterGap = 2;  /* 0x5fe728, gap between letters */
 int d2_PointerWin =
@@ -127,7 +122,6 @@ D2RECT *d2_Dirty[2] = {0};       /* 0x6ed994 */
 void *d2_RedrawInfo2 =
     0; /* 0x6ed99c, third redraw info buffer ("d2:d2_RedrawInfo2") */
 D2SHAPE *d2_Shapes = 0;     /* 0x6ed9a0 */
-int d2_DirtyCount[2] = {0}; /* 0x6ed9a4 */
 int d2_WindowsOpen = 0;          /* 0x6ed9b4, windows open */
 D2WIN *d2_PendingCaptionWin = 0; /* 0x6ed9b8, window of d2_PendingCaptionObj */
 D2OBJ *d2_PendingCaptionObj =
@@ -156,7 +150,6 @@ int d2_DragActive = 0;   /* 0x6ed9f4 */
    0x71b830) */
 D2FRCT
 d2_ItemsPointer[6]; /* 0xf8ab80, the item list drawn next to the pointer */
-D2DISSOLVE *d2_CurrentDissolve_idx; /* 0xf8abc8 */
 D2SEG d2_TextSegs_tbl[64];          /* 0xf8abe0 */
 int d2_MainWindow; /* 0xf8eee0, the main window handle (HWND) given to d2_Open */
 char d2_szNamePointerTex[128]; /* 0xf8ef00 */

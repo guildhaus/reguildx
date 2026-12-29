@@ -379,7 +379,6 @@ extern int sv_BorderMoved;                     /* 0x6f2378 */
 extern float sv_ScrollVelX;                    /* 0x6f2388 */
 extern float sv_ScrollVelXPrev;                /* 0x6f238c */
 extern float sv_ScrollVelY;                    /* 0x6f2390 */
-extern int sv_ScrollTime;                      /* 0x6f2394 */
 extern int sv_DragStartX;                      /* 0x6f2398 */
 extern int sv_DragStartY;                      /* 0x6f239c */
 extern int sv_ZoomTurnOn;                      /* 0x6f23a0 */

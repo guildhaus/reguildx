@@ -159,8 +159,6 @@ extern int
     d2_LayoutMode; /* 0x6ed978, 1 while a window is measured/laid out (drawing skipped) */
 extern int d2_LastPointerX; /* 0x633f10, last pointer x */
 extern int d2_LastPointerY; /* 0x633f14, last pointer y */
-extern char
-    d2_NoBackgroundRestore; /* 0x5fe71c, 1: the alternate background path - captions are drawn without saving / restoring the background underneath (d2_DrawWindowBackground, d2_DrawObjects); it is only compared to 1, no writer is drafted */
 extern int d2_SpaceWidth;   /* 0x5fe724, width of a space */
 extern int d2_LetterGap;    /* 0x5fe728, gap between letters */
 extern int
@@ -434,7 +432,6 @@ void d2_SetObjMax(int obj, int v);                       /* 0x475f40 */
 int d2_SetForm(int view, int n);                         /* 0x475f70 */
 extern unsigned char
     d2_PenSize; /* 0x6ed97c, the pen size of d2_Plot (0: one pixel, 1: a cross) */
-extern D2DISSOLVE *d2_CurrentDissolve_idx; /* 0xf8abc8 */
 extern D2FRCT
     d2_ItemsPointer[6]; /* 0xf8ab80, the item list drawn next to the pointer */
 extern volatile int tb_Calls; /* 0x6333d8, timer callbacks */

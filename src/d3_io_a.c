@@ -55,9 +55,6 @@ AGIENT agi_TabObj[5] = {  /* 0x5fc454, the object block */
     {"*INIT*", 0, 0}, {"*DONE*", 0, 0}, {"NAME", d3io_NoopCallback, 0}, {"HAS_SHADOW", d3io_NoopCallback, 0},
     {"MESH", agi_TabGeom, 7}
 };
-AGIENT agi_TabTop[5] = {  /* 0x5fc490, the file's top level */
-    {"*INIT*", 0, 0}, {"*DONE*", 0, 0}, {"SPACE", agi_Kind, 0}, {"MATERIALS", agi_TabMats, 4}, {"OBJECT", agi_TabObj, 5}
-};
 /* clang-format on */
 
 /* 0x44e570, exactly one bit set */
