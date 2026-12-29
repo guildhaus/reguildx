@@ -75,7 +75,11 @@ Every machine computes the same bits, whatever its CPU or Windows version:
   contraction (`-ffp-contract=off`), no x87 arithmetic;
 - the rounding functions only from dmath (src/zig/dmath/, `dm_*`: musl's sin, cos, tan, atan, atan2, acos, log10,
   copied so a toolchain update cannot change them, and lrintf by integer steps);
-- float to int by C's truncation or `dm_lrintf`, never by a rounding mode.
+- float to int by C's truncation or `dm_lrintf`, never by a rounding mode;
+- the modes fixed (src/fpenv.c `fpenv_Fix`): MXCSR round to nearest without flush to zero or denormals as zero, and
+  the x87 unit's rounding to nearest, before a frame's messages and ticks, at each tick and after each frame, so that
+  a driver, an overlay or Direct3D (created without `D3DCREATE_FPU_PRESERVE`, which sets the x87 unit to single
+  precision, kept) cannot change them for the simulation; the trace names the first change found (`fpenv: ...`).
 
 include/dmath.h is included first in every C unit: it maps those names to `dm_*` and makes the other rounding
 functions compile errors. Presentation that wants the runtime's writes the name in parentheses, `(pow)(x, y)` (the

@@ -100,6 +100,7 @@ extern SVPLATE sv_NameLabelsData[0x20];
 #include "he_errand.h" /* the port's: the AI's errands on every machine */
 #include "hst.h"
 #include "main.h"
+#include "fpenv.h"
 #include "mem.h"
 #include "msx.h"
 #include "tr.h"
@@ -7282,6 +7283,7 @@ int sv_SimTick(void) {
 
   if (!sv_InFrameSync)
     return 0;
+  fpenv_Fix(); /* the port's (fpenv.h) */
   d3draw_BeginStep();
   inGame = ai_GameState != 0 || netrec_Budgeted();
   gm_SaveQueries(&queries);
@@ -7415,6 +7417,7 @@ l64:
   /* the port's LOCKSTEP: polls while the minute's ticks are used up, and runs the turns received already up to the
      frame's ticks (netrec.h) */
   if ((mask & 0x20000) != 0 && ((unsigned)d3_Time > (unsigned)cm_nStepNextNet || netrec_Waiting())) {
+    fpenv_Fix(); /* the port's: the messages and the ticks in the simulation's floating point modes (fpenv.h) */
     do {
       cm_FlushSendQueue();
       netrec_FramePoll(1);
@@ -7683,6 +7686,8 @@ l2:
   }
   if (0 < ai_FrameWait)
     ai_FrameWait--;
+  /* the port's: a handler that waits in frames goes on in the simulation's modes after the frame's drawing */
+  fpenv_Fix();
   return r;
 }
 /* the port's: the switch of the original's clock update sv_UpdateClock (0x5315c0), a time base function
