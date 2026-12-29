@@ -4310,7 +4310,8 @@ int cm_ExSendCutInfo(G17MSG *m, G17STAT *s) {
 /* 0x4c9280, message 0x27: adds the joined party record (cm_LongMessage_arr, 0x114 bytes) as a new scene party, with the
    party id and the random seed the message carries. The port's: the next party id of every machine's own counter and
    a seed drawn by the handler (cm_DrawSeed), as the object ids and the creations' seeds (B2): the original's clients
-   took both from the message, where its server wrote them, and the port's server relays it as sent */
+   took both from the message, where its server wrote them, and the port's server relays it as sent. With every
+   party record in use no party is made and the message refused; the original went on to read the missing record */
 
 int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   char buf[0x114];
@@ -4325,9 +4326,6 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   if (o != 0) {
     if (ai_GameFlags & GAME_NETWORK)
       o->flags |= 0x80;
-  } else
-    ret = 1;
-  if (o != 0) {
     o->seed = d->seed;
     if (s != 0) {
       s->state = CM_SLOT_DONE;
@@ -4335,11 +4333,10 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
       s->ref = o;
     } else
       cm_KeepValue(9, o); /* made in place (cm_RunHere): the slot's value, as the echo's */
-  }
-  if (o->kind == 5) {
-    if (ai_Chars[ai_PlayerId].netId != o->members[0] && !(ai_GameFlags & GAME_NETWORK))
+    if (o->kind == 5 && ai_Chars[ai_PlayerId].netId != o->members[0] && !(ai_GameFlags & GAME_NETWORK))
       o->flags &= 0x7f;
-  }
+  } else
+    ret = 1;
   ai_NextPartyId++;
   return ret;
 }
