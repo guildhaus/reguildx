@@ -4520,6 +4520,7 @@ void he_RunHarvest(AIJOB *e) {
   AIBLD *b;
   AICHAR *c;
   G15PLANT *pl, *plants, *ripe;
+  G15PLANT cut;
   G15TREE *t;
   AIBTYPE *bt;
   EVTSCRIPT *sc;
@@ -4602,6 +4603,10 @@ void he_RunHarvest(AIJOB *e) {
     e->stage++;
     return;
   case 3:
+    /* The original's clear was a message applied after this stage: the yield and the next plant's search read the
+       plant as it was. Applied in place, the clear leaves state -1 and type 0. */
+    cut = *pl;
+    pl = &cut;
     cm_SetPlant(e->harvestBld, pl->x, pl->z, 0, 0, -1);
     store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6);
     if (store != 0)
