@@ -4646,7 +4646,9 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         best = i;
       }
     }
-    if (best < 0 && best > 2)
+    /* the port's: the original tests best < 0 && best > 2, never true, so with no offer worth anything (best -1)
+       the credit was taken with rec[-1]'s stack bytes as its amount, term and interest */
+    if (best < 0 || best > 2)
       return 0;
     o1->kind = 4;
     o1->ref = b->id;
