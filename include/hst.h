@@ -4,8 +4,8 @@
 
 #include "am.h"
 
-#include "hst_types.h"      /* G12ROW */
-extern G12ROW hst_Lists[4]; /* 0xf83540 */
+#include "hst_types.h"      /* HSTLIST */
+extern HSTLIST hst_Lists[4]; /* 0xf83540 */
 /* the KOMMENTARE command's key list in the history texts (ai_CommandComments; the save keeps the next entry) */
 extern int hst_KeyFirst; /* 0x601064 */
 extern int hst_KeyLast;  /* 0x601068 */
@@ -18,57 +18,57 @@ int ai_IsLivingPlayer(unsigned short id);                         /* 0x4ae030 */
 int ai_IsLivingNonPlayer(unsigned short id);                      /* 0x4ae080 */
 int ai_IsLivingHuman(unsigned short id);                          /* 0x4ae0d0 */
 int ai_IsLivingInhabitant(unsigned short id);                     /* 0x4ae120 */
-int ai_TokenMayor(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenMayor(int mode, HSTLIST *row, int k, char *fmt,
                   char *out); /* 0x4ae160 */
-int ai_TokenBishop(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenBishop(int mode, HSTLIST *row, int k, char *fmt,
                    char *out); /* 0x4ae280 */
-int ai_TokenRandomGuildMaster(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomGuildMaster(int mode, HSTLIST *row, int k, char *fmt,
                               char *out); /* 0x4ae3a0 */
-int ai_TokenRandomOfficeHolderFemale(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomOfficeHolderFemale(int mode, HSTLIST *row, int k, char *fmt,
                                      char *out); /* 0x4ae600 */
-int ai_TokenRandomOfficeHolder(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomOfficeHolder(int mode, HSTLIST *row, int k, char *fmt,
                                char *out); /* 0x4ae900 */
-int ai_TokenRandomOfficePerson(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomOfficePerson(int mode, HSTLIST *row, int k, char *fmt,
                                char *out); /* 0x4aec00 */
-int ai_TokenRichestInhabitant(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRichestInhabitant(int mode, HSTLIST *row, int k, char *fmt,
                               char *out); /* 0x4aef10 */
-int ai_TokenBestInn(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenBestInn(int mode, HSTLIST *row, int k, char *fmt,
                     char *out); /* 0x4af090 */
-int ai_TokenMoney(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenMoney(int mode, HSTLIST *row, int k, char *fmt,
                   char *out); /* 0x4af1b0 */
-int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenCityTreasury(int mode, HSTLIST *row, int k, char *fmt,
                          char *out); /* 0x4af2c0 */
-int ai_TokenRandomChurchProfession(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomChurchProfession(int mode, HSTLIST *row, int k, char *fmt,
                                    char *out); /* 0x4af3f0 */
-int ai_TokenRandomRich(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomRich(int mode, HSTLIST *row, int k, char *fmt,
                        char *out); /* 0x4af6c0 */
-int ai_TokenRandomNpcInhabitant(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomNpcInhabitant(int mode, HSTLIST *row, int k, char *fmt,
                                 char *out); /* 0x4af8d0 */
-int ai_TokenRandomMerchant(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomMerchant(int mode, HSTLIST *row, int k, char *fmt,
                            char *out); /* 0x4afa20 */
-int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomPlayer(int mode, HSTLIST *row, int k, char *fmt,
                          char *out);                          /* 0x4afc30 */
-int ai_CommandFest(G12ROW *row, int slot, char *fmt);         /* 0x4afdd0 */
-int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt);   /* 0x4afe80 */
-int ai_CommandUprising(G12ROW *row, int slot, char *fmt);     /* 0x4aff30 */
-int ai_CommandFire(G12ROW *row, int slot, char *fmt);         /* 0x4affc0 */
-int ai_CommandTornado(G12ROW *row, int slot, char *fmt);      /* 0x4b0050 */
-int ai_CommandCityTreasury(G12ROW *row, int slot, char *fmt); /* 0x4b00e0 */
-int ai_CommandWealthTax(G12ROW *row, int slot, char *fmt);    /* 0x4b02a0 */
-int ai_CommandWealth(G12ROW *row, int k, char *fmt);          /* 0x4b0360 */
-int ai_CommandOfficeStanding(G12ROW *row, int k, char *fmt);  /* 0x4b04a0 */
-int ai_CommandKillPlayer(G12ROW *row, int k, char *fmt);      /* 0x4b05e0 */
-int ai_CommandExecution(G12ROW *row, int k, char *fmt);       /* 0x4b0640 */
-int ai_CommandPrison(G12ROW *row, int k, char *fmt);          /* 0x4b08e0 */
-int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot,
+int ai_CommandFest(HSTLIST *row, int slot, char *fmt);         /* 0x4afdd0 */
+int ai_CommandSiegeStart(HSTLIST *row, int slot, char *fmt);   /* 0x4afe80 */
+int ai_CommandUprising(HSTLIST *row, int slot, char *fmt);     /* 0x4aff30 */
+int ai_CommandFire(HSTLIST *row, int slot, char *fmt);         /* 0x4affc0 */
+int ai_CommandTornado(HSTLIST *row, int slot, char *fmt);      /* 0x4b0050 */
+int ai_CommandCityTreasury(HSTLIST *row, int slot, char *fmt); /* 0x4b00e0 */
+int ai_CommandWealthTax(HSTLIST *row, int slot, char *fmt);    /* 0x4b02a0 */
+int ai_CommandWealth(HSTLIST *row, int k, char *fmt);          /* 0x4b0360 */
+int ai_CommandOfficeStanding(HSTLIST *row, int k, char *fmt);  /* 0x4b04a0 */
+int ai_CommandKillPlayer(HSTLIST *row, int k, char *fmt);      /* 0x4b05e0 */
+int ai_CommandExecution(HSTLIST *row, int k, char *fmt);       /* 0x4b0640 */
+int ai_CommandPrison(HSTLIST *row, int k, char *fmt);          /* 0x4b08e0 */
+int ai_CommandOfficeInventoryPlus(HSTLIST *row, int slot,
                                   char *fmt);                    /* 0x4b0950 */
-int ai_CommandLaw(G12ROW *row, int slot, char *fmt);             /* 0x4b09f0 */
-int ai_CommandLawChange(G12ROW *row, int slot, char *fmt);       /* 0x4b0b50 */
-int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt);     /* 0x4b0d40 */
-int ai_CommandRiot(G12ROW *row, int slot, char *fmt);            /* 0x4b0fd0 */
-int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt); /* 0x4b1060 */
-int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt);    /* 0x4b1880 */
-int ai_CommandParticipation(G12ROW *row, int slot, char *fmt);   /* 0x4b1950 */
+int ai_CommandLaw(HSTLIST *row, int slot, char *fmt);             /* 0x4b09f0 */
+int ai_CommandLawChange(HSTLIST *row, int slot, char *fmt);       /* 0x4b0b50 */
+int ai_CommandFaithChange(HSTLIST *row, int slot, char *fmt);     /* 0x4b0d40 */
+int ai_CommandRiot(HSTLIST *row, int slot, char *fmt);            /* 0x4b0fd0 */
+int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt); /* 0x4b1060 */
+int ai_CommandViewDonation(HSTLIST *row, int slot, char *fmt);    /* 0x4b1880 */
+int ai_CommandParticipation(HSTLIST *row, int slot, char *fmt);   /* 0x4b1950 */
 void hst_ResetLists(void);                                       /* 0x4b1f30 */
 
 /* declared in other units' headers before (moved to the owner) */

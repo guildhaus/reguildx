@@ -175,8 +175,8 @@ extern char ai_Unk7e3f40_[];
 extern char ai_OptionsFileArray[288]; /* main.c: the options file (game.INI or INI=) */
 
 void gm_InitPlayerRecord(int p);           /* 0x4feb60, f3gm.c */
-struct G13MIS;
-struct G13MIS *ai_NewRandomMission(int owner, int kind,
+struct MISSION;
+struct MISSION *ai_NewRandomMission(int owner, int kind,
                                    int x); /* 0x4b3c10, mission.h */
 void ai_ShowMissions(int owner);           /* 0x4b5310, mission.c */
 void cm_SetSpeedLevel(unsigned int v);     /* 0x4c3ef0, cm.h */

@@ -1,5 +1,5 @@
 /* he_b.c -- Event handlers: income, production, searches, trade, research and construction events. */
-struct AHMSLOT;
+struct AHMRECIPE;
 struct D3SM;
 struct SBBANK;
 struct SBSAMPLE;
@@ -41,7 +41,7 @@ extern float gm_DayEndHours[];
 
 #include "cm_types.h"
 #include "mission_types.h"
-#include "ahm_types.h" /* AHMSLOT */
+#include "ahm_types.h" /* AHMRECIPE */
 extern const float gm_MoodRanges[476];
 extern const float gv_SaleShares[];
 
@@ -51,7 +51,7 @@ struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
 struct G15PLANT;
-struct G11REC;
+struct HMTSONG;
 struct AITIME;
 
 /* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
@@ -597,7 +597,7 @@ void he_RunProduktion(AIJOB *ev) {
               fv = 0.01f;
           }
           if (worker->flags1cc & AI_CHF2_ALCHEMIST)
-            fv = ahm_PlaceFactor(worker, p->productionGood) * fv;
+            fv = ahm_RecipeFactor(worker, p->productionGood) * fv;
           sum +=
               ai_InventoryHas(&ai_Chars[bld->owner], ob_TRUNK_DER_ARBEITSFREUDE) ? fv * 1.25f : fv;
         }

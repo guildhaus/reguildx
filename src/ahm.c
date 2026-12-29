@@ -27,19 +27,19 @@ AICHAR *ahm_OwnerChar(AIBLD *p) {
   AIBLD *o = p;
 
   if (ai_BTypesPtr[o->type].kind == gt_DOMIZIL && o->ahm != 0)
-    return gm_FindChar(o->ahm->id);
+    return gm_FindChar(o->ahm->alchemist);
   return 0;
 }
-/* 0x4eaa90, the number of the places in use (the six AHMSLOT at +0xc of the record) of the object of the character c (0x4eaad0), 0 when it has none */
+/* 0x4eaa90, the number of the recipes in use (the six AHMRECIPE at +0xc of the record) of the object of the character c (0x4eaad0), 0 when it has none */
 
-int ahm_UsedSlots(AICHAR *c) {
+int ahm_RecipeCount(AICHAR *c) {
   int n, i;
-  AHMSLOT *p;
+  AHMRECIPE *p;
 
   if (ahm_HasRecord(c) == 0)
     return 0;
   n = 0;
-  p = c->bld->ahm->slots;
+  p = c->bld->ahm->recipes;
   for (i = 6; i != 0; i--) {
     if (p->id != 0)
       n++;
@@ -59,46 +59,46 @@ int ahm_HasRecord(AICHAR *c) {
   }
   return 0;
 }
-/* 0x4eab20, the share (byte / 252) number i (0 .. 3) of the record of the character c's object (+8 .. +0xb); -1.0 when it has none */
+/* 0x4eab20, the talent (byte / 252) number i (0 .. 3) of the record of the character c's object (+8 .. +0xb); -1.0 when it has none */
 
-float ahm_Share(AICHAR *c, int i) {
+float ahm_Talent(AICHAR *c, int i) {
   if (ahm_HasRecord(c) != 0) {
     if (i == 0)
-      return (float)(c)->bld->ahm->share[0] * 0.003968254f;
+      return (float)(c)->bld->ahm->talents[0] * 0.003968254f;
     if (i == 1)
-      return (float)(c)->bld->ahm->share[1] * 0.003968254f;
+      return (float)(c)->bld->ahm->talents[1] * 0.003968254f;
     if (i == 2)
-      return (float)(c)->bld->ahm->share[2] * 0.003968254f;
+      return (float)(c)->bld->ahm->talents[2] * 0.003968254f;
     if (i == 3)
-      return (float)(c)->bld->ahm->share[3] * 0.003968254f;
+      return (float)(c)->bld->ahm->talents[3] * 0.003968254f;
   }
   return -1.0f;
 }
-/* 0x4eabd0, the place of c's record with the id (a forwarding function to 0x4eabe0) */
+/* 0x4eabd0, the recipe of c's record with the id (a forwarding function to 0x4eabe0) */
 
-AHMSLOT *ahm_SlotOf(AICHAR *c, int id) { return ahm_FindSlot(c, id); }
-/* 0x4eabe0, the place of the record of the character c with the good id; 0 when there is none */
+AHMRECIPE *ahm_OwnRecipeOf(AICHAR *c, int id) { return ahm_FindOwnRecipe(c, id); }
+/* 0x4eabe0, the recipe of the record of the character c with the good id; 0 when there is none */
 
-AHMSLOT *ahm_FindSlot(AICHAR *c, int id) {
+AHMRECIPE *ahm_FindOwnRecipe(AICHAR *c, int id) {
   int i;
 
   if (ahm_HasRecord(c) != 0) {
     for (i = 0; i < 6; i++) {
-      if (c->bld->ahm->slots[i].id == id)
-        return c->bld->ahm->slots + i;
+      if (c->bld->ahm->recipes[i].id == id)
+        return c->bld->ahm->recipes + i;
     }
   }
   return 0;
 }
-/* 0x4eac20, 1 when the number of the places in use (ahm_UsedSlots) is below the limit (the share 2 times the six places) */
+/* 0x4eac20, 1 when the number of the recipes in use (ahm_RecipeCount) is below the limit (the talent 2 times the six recipes) */
 
-int ahm_HasFreeSlot(AICHAR *c) {
+int ahm_HasRoomForRecipe(AICHAR *c) {
   int n;
 
   if (ahm_HasRecord(c) == 0)
     return 0;
-  n = ahm_UsedSlots(c);
-  return (int)(ahm_Share(c, 2) * 6.0f) > n;
+  n = ahm_RecipeCount(c);
+  return (int)(ahm_Talent(c, 2) * 6.0f) > n;
 }
 /* 0x4eac60, fills the three steps ai_WalkSteps from the shuffled table ai_PlayerPrototypes (the entries in turn) with the running positions (x, y) on a 25 x 25 grid;
    when the table has been walked through once it is shuffled again (ahm_ShufflePlayers) */
@@ -169,12 +169,12 @@ AHMGRID *ahm_FindRecipe(int id) {
   return 0;
 }
 /* 0x4eaea0, a random entry of the recipe prototype table the character c has no place for yet (a random start and a step that is not a multiple of the count); 0 when
-   c may not take more (ahm_HasFreeSlot) */
+   c may not take more (ahm_HasRoomForRecipe) */
 
 AHMGRID *ahm_RandomRecipe(AICHAR *c) {
   unsigned int step, pos, k, r;
 
-  if (ahm_HasFreeSlot(c) != 0) {
+  if (ahm_HasRoomForRecipe(c) != 0) {
     step = (util_Random(ai_RecipePrototypeCount & 0xffff) + 1);
     r = (int)step % ai_RecipePrototypeCount;
     while (r == 0) {
@@ -184,7 +184,7 @@ AHMGRID *ahm_RandomRecipe(AICHAR *c) {
     pos = util_Random(ai_RecipePrototypeCount);
     k = ai_RecipePrototypeCount;
     while (k != 0) {
-      if (ahm_SlotOf(c, ai_RecipePrototypes[pos].rcp.id) == 0)
+      if (ahm_OwnRecipeOf(c, ai_RecipePrototypes[pos].rcp.id) == 0)
         return &ai_RecipePrototypes[pos];
       k--;
       pos = (int)(pos + step) % ai_RecipePrototypeCount;
@@ -193,54 +193,54 @@ AHMGRID *ahm_RandomRecipe(AICHAR *c) {
   return 0;
 }
 /* 0x4eaf50, the research time of the recipe g for the character c, in tenths of minutes (0x3840 = the 1440 minutes of a day times 10): one to two days by the
-   recipe's ATTR0 (the float at +4, 0 .. 1: 14400 * (2 - ATTR0)), reduced by up to half by the share 0 (the alchemist's skill) */
+   recipe's ATTR0 (the float at +4, 0 .. 1: 14400 * (2 - ATTR0)), reduced by up to half by the talent 0 (the alchemist's skill) */
 
 int ahm_ResearchTime(AICHAR *c, AHMGRID *g) {
   int a, b;
 
   a = (int)((1.0f - g->rcp.a) * -14400.0f);
   b = 0x3840 - a;
-  return b - (int)(ahm_Share(c, 0) * b * 0.5f);
+  return b - (int)(ahm_Talent(c, 0) * b * 0.5f);
 }
 /* 0x4eafa0, the research time in minutes (ahm_ResearchTime / 10): the amount the research event 0x95 (0x56d2d0) counts down by the elapsed minutes (0x4fe280) */
 
 int ahm_ResearchMinutes(AICHAR *c, AHMGRID *g) {
   return (int)(ahm_ResearchTime(c, g) * 0.1f);
 }
-/* 0x4eafd0, the progress the character c makes researching the recipe g in *cap minutes (*cap gets the minutes used): ahm_ResearchTime * (1 - share 2 / 2) * (1 - the
-   value of the character's place of g) is the time t the rest of the place needs; min(*cap, t) are used and the progress they are worth ((used / t) * (1 - value)) is
-   returned; 0.0 when the place is full / not there / nothing is left */
+/* 0x4eafd0, the progress the character c makes researching the recipe g in *cap minutes (*cap gets the minutes used): ahm_ResearchTime * (1 - talent 2 / 2) * (1 - the
+   value of the character's recipe of g) is the time t the rest of the recipe needs; min(*cap, t) are used and the progress they are worth ((used / t) * (1 - value)) is
+   returned; 0.0 when the recipe is researched / not there / nothing is left */
 
 float ahm_ResearchProgress(AICHAR *c, AHMGRID *g, int *cap) {
   float s2;
-  AHMSLOT *slot;
+  AHMRECIPE *slot;
   int n, b, t, m;
 
-  s2 = ahm_Share(c, 2);
-  slot = ahm_SlotOf(c, g->rcp.id);
+  s2 = ahm_Talent(c, 2);
+  slot = ahm_OwnRecipeOf(c, g->rcp.id);
   if (slot == 0)
     return 0.0f;
-  if (slot->v >= 1.0f)
+  if (slot->progress >= 1.0f)
     return 0.0f;
   n = *cap;
   if (n <= 0)
     return 0.0f;
   b = ahm_ResearchTime(c, g);
-  t = (int)(b * (1.0f - s2 * 0.5f) * (1.0f - slot->v));
+  t = (int)(b * (1.0f - s2 * 0.5f) * (1.0f - slot->progress));
   if (t <= 0)
     return 0.0f;
   m = n < t ? n : t;
   *cap = m;
-  return ((float)m / t) * (1.0f - slot->v);
+  return ((float)m / t) * (1.0f - slot->progress);
 }
 /* 0x4eb0b0, the progress the character c makes training the share i in *cap minutes (*cap gets the minutes used): 14400 * (1 - share) is the time the rest of the
    share needs; returns (used / time) * (1 - share), 0.0 when the share is not in [0, 1) */
 
-float ahm_ShareProgress(AICHAR *c, int i, int *cap) {
+float ahm_TalentProgress(AICHAR *c, int i, int *cap) {
   float f;
   int t, m;
 
-  f = ahm_Share(c, i);
+  f = ahm_Talent(c, i);
   if (f < 0.0f || f >= 1.0f)
     return 0.0f;
   t = (int)(14400.0f * (1.0f - f));
@@ -248,20 +248,20 @@ float ahm_ShareProgress(AICHAR *c, int i, int *cap) {
   *cap = m;
   return (float)m / t * (1.0f - f);
 }
-/* 0x4eb130, the factor of the place with the good id of the character c: 1.0 + share 1 * the value of the place; 1.0 when it has no place */
+/* 0x4eb130, the factor of the recipe with the good id of the character c: 1.0 + talent 1 * the value of the recipe; 1.0 when it has no recipe */
 
-float ahm_PlaceFactor(AICHAR *c, int id) {
-  AHMSLOT *slot;
+float ahm_RecipeFactor(AICHAR *c, int id) {
+  AHMRECIPE *slot;
 
-  slot = ahm_FindSlot(c, id);
+  slot = ahm_FindOwnRecipe(c, id);
   if (ahm_HasRecord(c) == 0)
     return 1.0f;
   if (slot == 0)
     return 1.0f;
-  return ahm_Share(c, 1) * slot->v + 1.0f;
+  return ahm_Talent(c, 1) * slot->progress + 1.0f;
 }
 /* 0x4eb180, the research state of the object o: the first research event (kinds 4, 0x95 .. 0x97) of the event list 0x53e400 (1, 3, *(o + 1)) decides: 4 (only with
-   flag: *a = 0, *f = 0.0), 1 (the share of the research done in *f, 0 .. 1), 2 / 3 (the same, with the recipe / share id (+0xb0) in *a); 0 when there is none.
+   flag: *a = 0, *f = 0.0), 1 (the share of the research done in *f, 0 .. 1), 2 / 3 (the same, with the recipe / talent id (+0xb0) in *a); 0 when there is none.
    The clamp is max(min(share, 1), 0) written out (each operand evaluated twice, as a MIN / MAX macro pair expands); the share lives in a stack slot,
    case 0x95 in its own variable (the original keeps it in the dead `a` argument slot, 0x96 / 0x97 in the `o` slot).
    The port's: the first by id, not by slot: the records are shared, in other slots on each machine */
@@ -355,14 +355,14 @@ static __inline int ahm_ClampAttr(char *s) {
    only the store to the float table field narrows) */
 #define ahm_min(a, b) (((a) < (b)) ? (a) : (b))
 #define ahm_max(a, b) (((a) > (b)) ? (a) : (b))
-static __inline double ahm_ClampShare(char *s) {
+static __inline double ahm_ClampTalent(char *s) {
   return ahm_min(ahm_max(atof(s) * 0.01, 0.0), 1.0);
 }
 
 /* 0x4eb4c0, reads the player and recipe prototypes from "alchemy_data.ini" (next to the exe): [MAIN_PLAYER_SPECS] NUM_OF_PLAYER_PROTOTYPES, then [PLR_%li] ATTR0 .. ATTR3
    (0 .. 252, bytes 0 .. 3), ATTR4 (18 .. 30, byte 4), ATTR5 (an object name, 0x4ebf50, int +8) into the table 0x6f0e2c (12 bytes each); [MAIN_RECIPES_SPECS]
    NUM_OF_RECIPES_PROTOTYPES, then [RCP_%li] ATTR0 / ATTR1 (percent, 0 .. 1 floats +4 / +8) and RCPID (an object name, int +0) into 0x6f0e34; 1 when all was read,
-   else the tables are freed and 0. The clamps: ahm_ClampAttr keeps 1 .. 0xfb and caps at 0xfc, ATTR4 is 0x12 .. 0x1e; ahm_ClampShare is min(max(atof / 100, 0), 1)
+   else the tables are freed and 0. The clamps: ahm_ClampAttr keeps 1 .. 0xfb and caps at 0xfc, ATTR4 is 0x12 .. 0x1e; ahm_ClampTalent is min(max(atof / 100, 0), 1)
    in double, re-evaluating atof (0x4eb8d7 .. is four atof calls per check).
    @original the cleanup sits inside the recipe-alloc test, before the recipe loop (0x4eb83b), and every failure jumps into it (fail: frees both tables,
    fail2: the player alloc failed, only the recipe table); the gotos reproduce that block order, a cleanup after the loops is placed last by VC6. */
@@ -432,9 +432,9 @@ int ahm_LoadIni(void) {
   for (i = 0; i < ai_RecipePrototypeCount; i++) {
     sprintf(sec, "RCP_%i", i);
     GetPrivateProfileStringA(sec, "ATTR0", "50", buf, sizeof(buf), ini);
-    ai_RecipePrototypes[i].rcp.a = ahm_ClampShare(buf);
+    ai_RecipePrototypes[i].rcp.a = ahm_ClampTalent(buf);
     GetPrivateProfileStringA(sec, "ATTR1", "25", buf, sizeof(buf), ini);
-    ai_RecipePrototypes[i].rcp.b = ahm_ClampShare(buf);
+    ai_RecipePrototypes[i].rcp.b = ahm_ClampTalent(buf);
     GetPrivateProfileStringA(sec, "RCPID", "ob_NULL", buf, sizeof(buf), ini);
     ai_RecipePrototypes[i].rcp.id = ahm_ObjectId(buf);
   }
@@ -688,8 +688,8 @@ int ahm_StepValue(AHMSTEP *s) {
   v = v * 500.0f;
   return (int)(v + sum * 500.0f) << 5;
 }
-/* 0x4ec3d0, the value of the alchemist object p (the same formula as ahm_StepValue, for a whole building): the four shares of its record squared and added,
-   plus the recipe value of each of its six places (ahm_FindRecipe) added to the place's value, both sums times 500 (0x5ed098), as an int shifted by 5. Used
+/* 0x4ec3d0, the value of the alchemist object p (the same formula as ahm_StepValue, for a whole building): the four talents of its record squared and added,
+   plus the recipe value of each of its six recipes (ahm_FindRecipe) added to the recipe's value, both sums times 500 (0x5ed098), as an int shifted by 5. Used
    by the alchemist's windows (0x57cf90, 0x57de60) as the value they build their texts from (0x5176d0). -1 when p has no owner character (ahm_OwnerChar).
    Matching notes: the two products are separate statements with the recipe sum first (`v = sum2 * 500.0f; v = v + sum * 500.0f;`) - one expression made
    VC6 factor them into (sum + sum2) * 500 and left an extra fxch; sum2 = 0.0f is assigned before the ahm_OwnerChar call, as the original clears the slot
@@ -708,18 +708,18 @@ int ahm_ObjectValue(AIBLD *p) {
   if (c == 0)
     return -1;
   rec = o->ahm;
-  s = ahm_Share(c, 0);
+  s = ahm_Talent(c, 0);
   sum = s * s;
-  s = ahm_Share(c, 1);
+  s = ahm_Talent(c, 1);
   sum = s * s + sum;
-  s = ahm_Share(c, 2);
+  s = ahm_Talent(c, 2);
   sum = s * s + sum;
-  s = ahm_Share(c, 3);
+  s = ahm_Talent(c, 3);
   sum = s * s + sum;
   for (i = 0; i < 6; i++) {
-    g = ahm_FindRecipe(rec->slots[i].id);
+    g = ahm_FindRecipe(rec->recipes[i].id);
     if (g != 0)
-      sum2 = g->rcp.a + rec->slots[i].v + sum2;
+      sum2 = g->rcp.a + rec->recipes[i].progress + sum2;
   }
   v = sum2 * 500.0f;
   v = v + sum * 500.0f;

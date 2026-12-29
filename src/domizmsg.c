@@ -238,16 +238,16 @@ void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
              c->family, bld, obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
-/* 0x5a9dd0, the Domizil message of a place's lowered value (98 B): for a kind 6 / 7 character the text 0x407f
-   with the character's name and family (+0x30 / +0x40) and the place's goods name text 0x9a8 + 2 * id into
+/* 0x5a9dd0, the Domizil message of a recipe's lowered progress (98 B): for a kind 6 / 7 character the text 0x407f
+   with the character's name and family (+0x30 / +0x40) and the recipe's goods name text 0x9a8 + 2 * id into
    ai_NewsText, then the quick-jump message 0x5ec to its netId with the building's id (+1) and the sound
-   "_NACHRICHTEN_DOMIZIL_04"; he_LabIncident's pick 4 sends it after ahm_SendSetPlaceValue lowered the place's value */
+   "_NACHRICHTEN_DOMIZIL_04"; he_LabIncident's pick 4 sends it after ahm_SendSetRecipeProgress lowered a recipe's progress */
 
-void ai_DomizilMessagePlace(AICHAR *to, AICHAR *c, AIBLD *bld, int placeId) {
+void ai_DomizilMessageRecipe(AICHAR *to, AICHAR *c, AIBLD *bld, int recipeId) {
   if (!AICHAR_IS_HUMAN(to->kind))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_REZEPT_VERLUST, c->first,
-             c->family, placeId * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+             c->family, recipeId * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9e40, the Domizil message 12 (76 B): the text 0x4070 with the building and the text 0x4071 + level into

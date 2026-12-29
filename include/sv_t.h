@@ -279,7 +279,7 @@ int ai_AlchemistTrainShareWindow(
     struct AIBLD *obj, struct AHMREC *rec,
     int idx); /* 0x57dc50, the share research window of the share idx */
 /* the port's: that window's training (message 0x97) of the share idx */
-void ai_AlchemistSendTrainShare(struct AIBLD *obj, struct AHMREC *rec, int idx);
+void ai_AlchemistSendTrainTalent(struct AIBLD *obj, struct AHMREC *rec, int idx);
 int ai_AlchemistFundWindow(
     struct AIBLD *obj,
     struct AHMREC *rec); /* 0x57de60, the money window (rec unread) */

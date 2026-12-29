@@ -1,5 +1,5 @@
 /* he_grave.c -- Graveyard and meeting events: haunting, decay, plunder, grave care and leases, meetings. */
-struct AHMSLOT;
+struct AHMRECIPE;
 struct D3SM;
 struct SBBANK;
 struct SBSAMPLE;
@@ -39,7 +39,7 @@ extern float gm_DayEndHours[];
 
 #include "cm_types.h"
 #include "mission_types.h"
-#include "ahm_types.h" /* AHMSLOT */
+#include "ahm_types.h" /* AHMRECIPE */
 extern const float gm_MoodRanges[476];
 extern const float gv_SaleShares[];
 
@@ -49,7 +49,7 @@ struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
 struct G15PLANT;
-struct G11REC;
+struct HMTSONG;
 struct AITIME;
 
 /* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */

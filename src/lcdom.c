@@ -5077,7 +5077,7 @@ void ai_BardWindow(void) {
   int bought;
   AIJOB *ev;
   AIJOB *wait;
-  const G11REC *rec;
+  const HMTSONG *rec;
   char path[0x100];
 
   ev = he_FindEvent(1, 0, HE_BARDE);
@@ -5098,8 +5098,8 @@ void ai_BardWindow(void) {
     sv_CameraFollow();
     return;
   }
-  rec = hmt_GetRecord(ev->bardRec);
-  hmt_RecordTextId(ev->bardRec, ev->bardTextOff);
+  rec = hmt_GetSong(ev->bardRec);
+  hmt_SongTextId(ev->bardRec, ev->bardTextOff);
   wait = he_FindEvent(3, 0, HE_MESSAGEBOX, 3, ev->id, 2, ai_PlayerId);
   if (wait != 0)
     wait->stage = -1;

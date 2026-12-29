@@ -28,7 +28,7 @@ typedef struct G13RADIO { /* 0x8c bytes, d2.h's D2RADIO */
   int objs[0x20]; /* 0x0c */
 } G13RADIO;
 extern G13RADIO d2_arRadios[8]; /* 0xfa5aa0 */
-int ai_TimedCondition(G13MIS *m, int ok, int min); /* 0x4b5160 */
+int ai_TimedCondition(MISSION *m, int ok, int min); /* 0x4b5160 */
 typedef struct G13STAT { /* 0x0c bytes, filled by 0x4b51f0 */
   int same; /* 0x00, the holders that match (the fillers' local same) */
   int n;    /* 0x04 */
@@ -41,7 +41,7 @@ struct ORDSTATS;
 void ai_MissionInfoDialog(int type, int id);
 
 /* unit split: the definitions of mission the functions of mission_io use */
-int ai_TimedCondition(G13MIS *m, int ok, int min);
+int ai_TimedCondition(MISSION *m, int ok, int min);
 void ai_CharBuildingShare(AICHAR *c, int k, G13STAT *s);
 void ai_PlayerShare(int k, G13STAT *s);
 void ai_MissionInfoDialog(int type, int id);

@@ -1,4 +1,4 @@
-/* ai.h's records other units need without the rest of ai.h: the game time (mission_types.h's G13MIS)
+/* ai.h's records other units need without the rest of ai.h: the game time (mission_types.h's MISSION)
    and the offer row (f3gm.c's gm_Offers_xx7), the goods list AIRECIPE f3gm.c fills: types only. ai.h includes it. */
 #ifndef AI_TYPES_H
 #define AI_TYPES_H
@@ -1858,9 +1858,9 @@ typedef struct
     struct { /* of the bard event 0x6b (its init he_StartBard, run handler
                 he_RunBard; ai_BardWindow sells its song) */
       unsigned short
-          bardRec; /* 0xac, the hmt record the song is about (hmt_GetRecord) */
+          bardRec; /* 0xac, the hmt record the song is about (hmt_GetSong) */
       unsigned short
-          bardTextOff; /* 0xae, its text offset (hmt_RecordTextId) */
+          bardTextOff; /* 0xae, its text offset (hmt_SongTextId) */
       char bardPadb0[4];
       int bardScript; /* 0xb4, the id of the bard's script (barde_create.esc), -1: none */
     };

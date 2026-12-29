@@ -31,7 +31,7 @@ unsigned int ai_MissionRandom(unsigned int n) {
 }
 /* 0x4b3a50, the running mission of the character c (its owner is c's netId) */
 
-G13MIS *ai_FindOwnerMission(AICHAR *c) {
+MISSION *ai_FindOwnerMission(AICHAR *c) {
   int i;
 
   for (i = 0; i < 0x80; i++) {
@@ -43,7 +43,7 @@ G13MIS *ai_FindOwnerMission(AICHAR *c) {
 /* 0x4b3a90, restarts the running mission of the character c (owner: its netId) now */
 
 void ai_RestartMission(AICHAR *c) {
-  G13MIS *e = ai_FindOwnerMission(c);
+  MISSION *e = ai_FindOwnerMission(c);
 
   if (e != 0) {
     e->time = ai_Time_rec;
@@ -171,7 +171,7 @@ void ai_SetFirstMission(int owner, int type) {
 }
 /* 0x4b3c10, gives owner a random mission of kind */
 
-G13MIS *ai_NewRandomMission(int owner, int kind, int x) {
+MISSION *ai_NewRandomMission(int owner, int kind, int x) {
   return ai_NewMission(owner, ai_RandomMissionType(kind), x);
 }
 /* 0x4b3c40, a random mission type of kind (0xff: none) */
@@ -193,7 +193,7 @@ int ai_RandomMissionType(int kind) {
 }
 /* 0x4b3ca0, gives owner a mission of type (in a free slot; game mode 5: always slot 0) */
 
-G13MIS *ai_NewMission(int owner, int type, int x) {
+MISSION *ai_NewMission(int owner, int type, int x) {
   int i;
 
   (void)x;
@@ -442,11 +442,11 @@ int ai_ChooseMissionFrom(int n) {
   return r;
 }
 
-int ai_TimedCondition(G13MIS *m, int ok, int min); /* 0x4b5160 */
+int ai_TimedCondition(MISSION *m, int ok, int min); /* 0x4b5160 */
 
 /* 0x4b44e0, counts event ev (11, 19, 23, 28, 40) for the running mission of the character c when it is of that type */
 int ai_CountMissionEvent(AICHAR *c, int ev) {
-  G13MIS *e = ai_FindOwnerMission(c);
+  MISSION *e = ai_FindOwnerMission(c);
 
   if (e != 0) {
     switch (ev) {
@@ -482,7 +482,7 @@ int ai_CondTitlesLeft(AICHAR *c, G13TYPE *t) {
 /* 0x4b45c0, mission condition (types 3 / 10 / 24): the character's rank (AICHAR.level) reaches
    t->goal, held for t->threshold minutes */
 
-int ai_CondRankTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
+int ai_CondRankTimed(AICHAR *c, MISSION *m, G13TYPE *t) {
   return ai_TimedCondition(m, c->level >= t->goal, t->threshold);
 }
 /* 0x4b45f0, mission condition (types 5 / 13 / 21 / 30): the worth of the character (gm_GetWorth, its objects
@@ -512,7 +512,7 @@ int ai_CondSkills(AICHAR *c, G13TYPE *t) {
 }
 /* 0x4b46c0, mission condition (types 15 .. 18 / 34 / 35): the character's office kind (AICHAR.officeKind) equals t->goal, held for t->threshold minutes */
 
-int ai_CondOfficeTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
+int ai_CondOfficeTimed(AICHAR *c, MISSION *m, G13TYPE *t) {
   return ai_TimedCondition(m, c->officeKind == t->goal, t->threshold);
 }
 
@@ -657,7 +657,7 @@ int ai_CondCharHoldsThreeOfEach(AICHAR *c, G13TYPE *t) {
 /* 0x4b4aa0, mission condition (type 33): the rank condition of ai_CondRankTimed holds and the character owns at
    least three buildings of the type 7 (the owner criterion +0x27 and the type criterion of the building query) */
 
-int ai_CondRankTimedThreeBuildings(AICHAR *c, G13MIS *m, G13TYPE *t) {
+int ai_CondRankTimedThreeBuildings(AICHAR *c, MISSION *m, G13TYPE *t) {
   AIBLD *b;
   int n;
 
@@ -706,7 +706,7 @@ int ai_PlayerHeldBuildings(AICHAR *c, G13TYPE *t) {
 /* 0x4b4c50, mission condition (type 44): the players (kinds 6 / 7) hold every building of the kinds 0x0b, 0x0c
    and 0x0d (where such buildings exist) and t->goal <= 3, held for t->threshold minutes (ai_TimedCondition) */
 
-int ai_CondPlayerHeldKindsTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
+int ai_CondPlayerHeldKindsTimed(AICHAR *c, MISSION *m, G13TYPE *t) {
   G13STAT s;
 
   (void)c;
@@ -750,7 +750,7 @@ struct ORDSTATS;
 
 /* 0x4b4dc0, mission condition (type 46, from year 10): the order statistics' rating base (ai_RatingBase,
    ORDSTATS.base) is at or above t->goal, held for t->threshold minutes (ai_TimedCondition) */
-int ai_CondRatingBaseTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
+int ai_CondRatingBaseTimed(AICHAR *c, MISSION *m, G13TYPE *t) {
   ORDSTATS e;
 
   (void)c;
@@ -798,7 +798,7 @@ int ai_CondPlayerHoldsNoBuilding(AICHAR *c, G13TYPE *t) {
 
 /* 0x4b4f00, 1 if mission m is fulfilled (the condition of its type; 11 / 19 / 23 / 28 / 40: events counted by
    ai_CountMissionEvent) */
-int ai_IsMissionFulfilled(G13MIS *m) {
+int ai_IsMissionFulfilled(MISSION *m) {
   G13TYPE *t;
   AICHAR *c;
 
@@ -887,7 +887,7 @@ int ai_IsMissionFulfilled(G13MIS *m) {
 
 /* 0x4b5160, timed condition of mission x: not ok resets its time; ok starts it (once) and holds after min
    minutes */
-int ai_TimedCondition(G13MIS *m, int ok, int min) {
+int ai_TimedCondition(MISSION *m, int ok, int min) {
 
   if (ok) {
     if (m->time.year == 0 && m->time.hour == 0 && m->time.min == 0 &&
@@ -1102,7 +1102,7 @@ void ai_MissionCompleteDialog(int id) {
   int msg2[CMSYS_ARGS];
   int msg3[CMSYS_ARGS];
   AICHAR *c;
-  G13MIS *nm;
+  MISSION *nm;
   int again, quit, o1, o2, o3, view, h;
 
   c = &ai_Chars[ai_PlayerId];
@@ -1112,7 +1112,7 @@ void ai_MissionCompleteDialog(int id) {
   {
     G13TYPE *t = ai_GetMissionType(ai_Missions[0].type);
 
-    memset(&ai_Missions[0], 0, sizeof(G13MIS));
+    memset(&ai_Missions[0], 0, sizeof(MISSION));
     id = (id & ~9) | 0x100;
     ai_MissionSuccessDialog(t, id);
   }
@@ -1174,7 +1174,7 @@ void ai_MissionNextDialog(int id) {
   int msg1[CMSYS_ARGS];
   int msg2[CMSYS_ARGS];
   AICHAR *c;
-  G13MIS *nm;
+  MISSION *nm;
   G13TYPE *t;
   int next, again, quit, o1, o2, o3, view, flags, h, i;
 
@@ -1188,7 +1188,7 @@ void ai_MissionNextDialog(int id) {
     if (ai_Missions[i].type != 0 && ai_Missions[i].owner == (int)c->netId) {
       t = ai_GetMissionType(ai_Missions[i].type);
       next = t->kind + 1;
-      memset(&ai_Missions[i], 0, sizeof(G13MIS));
+      memset(&ai_Missions[i], 0, sizeof(MISSION));
       break;
     }
   }
@@ -1338,7 +1338,7 @@ void ai_MissionCompleteSingle(int id) {
     if (ai_Missions[i].type != 0 && ai_Missions[i].owner == (int)c->netId) {
       t = ai_GetMissionType(ai_Missions[i].type);
       next = t->kind + 1;
-      memset(&ai_Missions[i], 0, sizeof(G13MIS));
+      memset(&ai_Missions[i], 0, sizeof(MISSION));
       break;
     }
   }
@@ -1382,4 +1382,4 @@ void ai_MissionCompleteSequence(int id) {
     ai_MissionCompleteSingle(id);
 }
 
-G13MIS ai_Missions[0x80]; /* 0xf82320 */
+MISSION ai_Missions[0x80]; /* 0xf82320 */

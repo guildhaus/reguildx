@@ -2066,7 +2066,7 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
   float f;
 
   if (c == 0 || gm_Query(b->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER) == 0 || ahm_ResearchState(b, &a, &f, 0) != 0 ||
-      what < 0 || what > 2 || (what == 1 && (k < 0 || k >= 6 || rec->slots[k].id == 0 || ahm_RandomRecipe(c) == 0)) ||
+      what < 0 || what > 2 || (what == 1 && (k < 0 || k >= 6 || rec->recipes[k].id == 0 || ahm_RandomRecipe(c) == 0)) ||
       (what == 2 && (k < 0 || k > 2))) {
     netsum_Trace("testplayer: skipped \"%s\": no domicile of the player with an alchemist and laboratory without a "
                  "research, or no research %d of %d",
@@ -2079,7 +2079,7 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
   else if (what == 1)
     ai_AlchemistSendRecipeResearch(b, rec, k);
   else
-    ai_AlchemistSendTrainShare(b, rec, k);
+    ai_AlchemistSendTrainTalent(b, rec, k);
 }
 
 /* RESEARCH: the tech tree's research (lc.c lc_BuyTech, as ai_TechTreeWindow buys it, confirmed) of the k-th goods

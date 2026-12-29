@@ -1,6 +1,6 @@
 /* he.c -- The event system: the event bar, event records, the alloc / run handler tables and the handlers of the
    single event types. */
-struct AHMSLOT;
+struct AHMRECIPE;
 struct D3SM;
 struct SBBANK;
 struct SBSAMPLE;
@@ -52,7 +52,7 @@ extern float gm_DayEndHours[];
 
 #include "cm_types.h"
 #include "mission_types.h"
-#include "ahm_types.h" /* AHMSLOT */
+#include "ahm_types.h" /* AHMRECIPE */
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
 extern const float gm_MoodRanges[476];
@@ -64,7 +64,7 @@ struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
 struct G15PLANT;
-struct G11REC;
+struct HMTSONG;
 struct AITIME;
 
 /* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */

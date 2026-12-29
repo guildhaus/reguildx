@@ -1,6 +1,6 @@
 /* he_person.c -- Person events: regulars' table, church service, trials, threats, feasts, pamphlets, courtship,
    patrols, raids, blackmail and duels. */
-struct AHMSLOT;
+struct AHMRECIPE;
 struct D3SM;
 struct SBBANK;
 struct SBSAMPLE;
@@ -44,7 +44,7 @@ extern float gm_DayEndHours[];
 
 #include "cm_types.h"
 #include "mission_types.h"
-#include "ahm_types.h" /* AHMSLOT */
+#include "ahm_types.h" /* AHMRECIPE */
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
 extern const float gm_MoodRanges[476];
@@ -56,7 +56,7 @@ struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
 struct G15PLANT;
-struct G11REC;
+struct HMTSONG;
 struct AITIME;
 
 /* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
@@ -4994,9 +4994,9 @@ void he_RunInnSim(AIJOB *e) {
 }
 
 unsigned short hmt_RecordCount(void);
-unsigned short hmt_RandomRecord(short k);
+unsigned short hmt_RandomSong(short k);
 unsigned short hmt_RandomTextOffset(unsigned short k);
-const struct G11REC *hmt_GetRecord(unsigned short k);
+const struct HMTSONG *hmt_GetSong(unsigned short k);
 
 /* 0x54d790, the allocation handler of the skill level-up event 0x6a: the due clock copies the start clock and the
    variant is a random 0 .. 5 (one of six texts per skill) */
@@ -5080,7 +5080,7 @@ void he_RunBard(AIJOB *e) {
   AIJOB *b = e;
   int i;
   EVTSCRIPT *sc;
-  const struct G11REC *rec;
+  const struct HMTSONG *rec;
   int scene;
 
   if (e->stage == -1 || e->stage == -2) {
@@ -5092,7 +5092,7 @@ void he_RunBard(AIJOB *e) {
   e->exSlot = -1;
   switch (e->stage) {
   case 0:
-    b->bardRec = hmt_RandomRecord(b->bardRec);
+    b->bardRec = hmt_RandomSong(b->bardRec);
     b->bardTextOff = hmt_RandomTextOffset(b->bardRec);
     e->end = ai_Time_rec;
     e->end.year += util_Random(4) + 3;
@@ -5118,7 +5118,7 @@ void he_RunBard(AIJOB *e) {
     if (e->end.hour < 0x14) {
       if (sc == 0 || sc->tag[0] != HE_BARD_MARK) {
         b->bardScript = -1;
-        rec = hmt_GetRecord(b->bardRec);
+        rec = hmt_GetSong(b->bardRec);
         sprintf(text, "%i", rec->textSet);
         scene = d3_CurrentScene;
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);

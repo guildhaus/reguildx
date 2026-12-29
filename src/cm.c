@@ -6519,19 +6519,19 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
     g = c->bld;
     r = ahm_DeleteAlchemist(o, g->ahm, g);
     break;
-  case AHM_CMD_SET_SHARE:
-    r = ahm_SetShare(o, c->bld->ahm);
+  case AHM_CMD_SET_TALENT:
+    r = ahm_SetTalent(o, c->bld->ahm);
     break;
-  case AHM_CMD_SET_PLACE:
-    r = ahm_SetPlaceValue(o, c->bld->ahm);
+  case AHM_CMD_SET_RECIPE:
+    r = ahm_SetRecipeProgress(o, c->bld->ahm);
     break;
-  case AHM_CMD_ADD_PLACE:
+  case AHM_CMD_ADD_RECIPE:
     g = c->bld;
-    r = ahm_AddPlace(o, g->ahm, g);
+    r = ahm_AddRecipe(o, g->ahm, g);
     break;
-  case AHM_CMD_REMOVE_PLACE:
+  case AHM_CMD_REMOVE_RECIPE:
     g = c->bld;
-    r = ahm_RemovePlace(o, g->ahm, g);
+    r = ahm_RemoveRecipe(o, g->ahm, g);
     break;
   default:
     return -3;

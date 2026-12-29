@@ -2089,7 +2089,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   case gb_SCHLOSS:
     info = mem_Alloc(sizeof(AHMREC), "AHM_INFO");
     b->ahm = info;
-    info->id = -1;
+    info->alchemist = -1;
   }
   if (b->type == gb_RATHAUS)
     b->mainRoom = ob_RATHAUS_HALLE;

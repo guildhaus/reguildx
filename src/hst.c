@@ -82,7 +82,7 @@ int ai_NotInLists(int id) {
 
   for (i = 0; i < 4; i++) {
     for (j = 0; j < 8; j++) {
-      if (hst_Lists[i].e[j].id == id)
+      if (hst_Lists[i].slots[j].id == id)
         return 0;
     }
   }
@@ -135,13 +135,13 @@ int ai_IsLivingInhabitant(unsigned short id) {
    (officeKind 0x0f); mode 1 checks row->e[k].id, otherwise the first living one is taken (mode 0 stores it in
    row->e[k]); out = fmt (0x4adf40) with its id; 0 if there is none
    */
-int ai_TokenMayor(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenMayor(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   AICHAR *c;
   int i, n1, n2;
 
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health == 0 || c->officeKind != 0x0f)
       return 0;
   } else {
@@ -154,7 +154,7 @@ int ai_TokenMayor(int mode, G12ROW *row, int k, char *fmt, char *out) {
     }
     c = &ai_Chars[i];
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
     if (c == 0)
       return 0;
   }
@@ -167,13 +167,13 @@ int ai_TokenMayor(int mode, G12ROW *row, int k, char *fmt, char *out) {
 /* 0x4ae280, the BISCHOF token of a history text (callback 0x601b10[1], name 0x601730[1]): a bishop (officeKind
    0x15 or 0x1a); otherwise as ai_TokenMayor */
 
-int ai_TokenBishop(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenBishop(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   AICHAR *c;
   int i, n1, n2;
 
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health == 0 || c->officeKind != 0x15)
       return 0;
   } else {
@@ -186,7 +186,7 @@ int ai_TokenBishop(int mode, G12ROW *row, int k, char *fmt, char *out) {
     }
     c = &ai_Chars[i];
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
     if (c == 0)
       return 0;
   }
@@ -201,7 +201,7 @@ int ai_TokenBishop(int mode, G12ROW *row, int k, char *fmt, char *out) {
    1 = no human player (default), 2 = a computer one, else a human one; mode 1 checks row->e[k].id, mode 0 stores
    the pick */
 
-int ai_TokenRandomGuildMaster(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomGuildMaster(int mode, HSTLIST *row, int k, char *fmt,
                               char *out) {
   char buf[512];
   int n1, n2;
@@ -214,7 +214,7 @@ int ai_TokenRandomGuildMaster(int mode, G12ROW *row, int k, char *fmt,
   if (n2 != 1 || (sel = atoi(fmt + n1)) < 0 || sel > 2)
     sel = 1;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0 || c->secondOffice == 0)
       return 0;
   } else {
@@ -269,7 +269,7 @@ int ai_TokenRandomGuildMaster(int mode, G12ROW *row, int k, char *fmt,
     if (c == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -282,7 +282,7 @@ int ai_TokenRandomGuildMaster(int mode, G12ROW *row, int k, char *fmt,
 /* 0x4ae600, the RND_AMTSTRAEGERIN token of a history text (callback 0x601b10[3], name 0x601730[3]): a character
    with sex == 1, an ordinary title (G12_TITLED) and in none of the lists of 0x4adfb0; the selection as in
    ai_TokenRandomGuildMaster */
-int ai_TokenRandomOfficeHolderFemale(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomOfficeHolderFemale(int mode, HSTLIST *row, int k, char *fmt,
                                      char *out) {
   char buf[512];
   int n1, n2;
@@ -295,7 +295,7 @@ int ai_TokenRandomOfficeHolderFemale(int mode, G12ROW *row, int k, char *fmt,
   if (n2 != 1 || (sel = atoi(fmt + n1)) < 0 || sel > 2)
     sel = 1;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0 || c->officeKind == 0)
       return 0;
   } else {
@@ -349,7 +349,7 @@ int ai_TokenRandomOfficeHolderFemale(int mode, G12ROW *row, int k, char *fmt,
     if (c == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -357,7 +357,7 @@ int ai_TokenRandomOfficeHolderFemale(int mode, G12ROW *row, int k, char *fmt,
 /* 0x4ae900, the same as 0x4ae600 for a man (sex == 0; 0x4ae600, RND_AMTSTRAEGERIN, takes sex == 1)
    name: callback 0x601b10[4] = 0x4ae900, token name 0x601730[4] RND_AMTSTRAEGER */
 
-int ai_TokenRandomOfficeHolder(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomOfficeHolder(int mode, HSTLIST *row, int k, char *fmt,
                                char *out) {
   char buf[512];
   int n1, n2;
@@ -370,7 +370,7 @@ int ai_TokenRandomOfficeHolder(int mode, G12ROW *row, int k, char *fmt,
   if (n2 != 1 || (sel = atoi(fmt + n1)) < 0 || sel > 2)
     sel = 1;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0 || c->officeKind == 0)
       return 0;
   } else {
@@ -424,7 +424,7 @@ int ai_TokenRandomOfficeHolder(int mode, G12ROW *row, int k, char *fmt,
     if (c == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -432,7 +432,7 @@ int ai_TokenRandomOfficeHolder(int mode, G12ROW *row, int k, char *fmt,
 /* 0x4aec00, the same as 0x4ae600 for anybody (no sex test); mode 2 gives no token
    name: callback 0x601b10[5] = 0x4aec00, token name 0x601730[5] RND_AMTSPERSON */
 
-int ai_TokenRandomOfficePerson(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomOfficePerson(int mode, HSTLIST *row, int k, char *fmt,
                                char *out) {
   char buf[512];
   int n1, n2;
@@ -447,7 +447,7 @@ int ai_TokenRandomOfficePerson(int mode, G12ROW *row, int k, char *fmt,
   if (mode == 2)
     return 0;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0 || c->officeKind == 0)
       return 0;
   } else {
@@ -499,7 +499,7 @@ int ai_TokenRandomOfficePerson(int mode, G12ROW *row, int k, char *fmt,
     if (c == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -513,7 +513,7 @@ int ai_TokenRandomOfficePerson(int mode, G12ROW *row, int k, char *fmt,
    (sex == 0 .. sic: sex == (n != 1)), 2 = the other sex
    The -10000000 start value is HST_NO_WORTH.
    */
-int ai_TokenRichestInhabitant(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRichestInhabitant(int mode, HSTLIST *row, int k, char *fmt,
                               char *out) {
   char buf[512];
   int n1, n2;
@@ -539,7 +539,7 @@ int ai_TokenRichestInhabitant(int mode, G12ROW *row, int k, char *fmt,
     return 0;
   c = 0;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0)
       return 0;
   } else {
@@ -556,13 +556,13 @@ int ai_TokenRichestInhabitant(int mode, G12ROW *row, int k, char *fmt,
       return 0;
   }
   if (mode == 0)
-    row->e[k].id = c->netId;
+    row->slots[k].id = c->netId;
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
 }
 /* 0x4af090, text token for the building of type 0x16 with the highest 0x509b10 rating */
 
-int ai_TokenBestInn(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenBestInn(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   int n1, n2;
   int best = -1, v;
@@ -571,7 +571,7 @@ int ai_TokenBestInn(int mode, G12ROW *row, int k, char *fmt, char *out) {
   if (mode == 2)
     return 0;
   if (mode == 1) {
-    gm_FindById(&pick, 0, 0, row->e[k].id);
+    gm_FindById(&pick, 0, 0, row->slots[k].id);
     if (pick == 0)
       return 0;
   } else {
@@ -585,7 +585,7 @@ int ai_TokenBestInn(int mode, G12ROW *row, int k, char *fmt, char *out) {
     if (pick == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = pick->id;
+      row->slots[k].id = pick->id;
   }
   n1 = (int)buf;
   AI_ZERO((char *)n1, 0x200);
@@ -597,13 +597,13 @@ int ai_TokenBestInn(int mode, G12ROW *row, int k, char *fmt, char *out) {
    row->e[k], as a money text (0x5085b0)
    name: callback 0x601b10[8] = 0x4af1b0, token name 0x601730[8] GELD */
 
-int ai_TokenMoney(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenMoney(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   int n1, n2;
   int v;
   AICHAR *c;
 
-  if (mode == 2 && row != 0 && k != 8 && (c = gm_FindChar(row->e[k].id)) != 0 &&
+  if (mode == 2 && row != 0 && k != 8 && (c = gm_FindChar(row->slots[k].id)) != 0 &&
       ai_IsLivingCharacter(c->id)) {
     v = gm_GetWorth(c->id);
     n1 = 0x200;
@@ -622,7 +622,7 @@ int ai_TokenMoney(int mode, G12ROW *row, int k, char *fmt, char *out) {
    building 0x50b010(1), as a money text: txt_Format (out, the split format, gm_ConvertMoney (amount,
    ai_TownSlot), ai_TownSlot) */
 
-int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenCityTreasury(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   int n1, n2, cnt;
   int v = 0;
@@ -662,7 +662,7 @@ int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt, char *out) {
 /* 0x4af3f0, text token for a living character holding a church office (job 13 .. 18) and in none of the lists of
    0x4adfb0: fmt "...-n", n 0 any character, 1 (the default) a non-player, 2 a non-player first, else a human taking
    precedence; mode 1 formats row->e[k]'s character, mode 0 also stores the pick's net id there */
-int ai_TokenRandomChurchProfession(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomChurchProfession(int mode, HSTLIST *row, int k, char *fmt,
                                    char *out) {
   char buf[512];
   int n1, n2;
@@ -675,7 +675,7 @@ int ai_TokenRandomChurchProfession(int mode, G12ROW *row, int k, char *fmt,
   if (n2 != 1 || (sel = atoi(fmt + n1)) < 0 || sel > 2)
     sel = 1;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0)
       return 0;
   } else {
@@ -727,7 +727,7 @@ int ai_TokenRandomChurchProfession(int mode, G12ROW *row, int k, char *fmt,
     if (c == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -736,7 +736,7 @@ int ai_TokenRandomChurchProfession(int mode, G12ROW *row, int k, char *fmt,
    0 = 0x4adff0, 2 = 0x4ae0d0, else 0x4ae080
    */
 
-int ai_TokenRandomRich(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenRandomRich(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   int n1, n2;
   int score[5];
@@ -771,7 +771,7 @@ int ai_TokenRandomRich(int mode, G12ROW *row, int k, char *fmt, char *out) {
   else
     pred = ai_IsLivingHuman;
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0)
       return 0;
   } else {
@@ -799,7 +799,7 @@ int ai_TokenRandomRich(int mode, G12ROW *row, int k, char *fmt, char *out) {
       return 0;
     c = &ai_Chars[ids[util_Random(5)]];
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -807,7 +807,7 @@ int ai_TokenRandomRich(int mode, G12ROW *row, int k, char *fmt, char *out) {
 /* 0x4af8d0, text token for the first character in the lists of 0x4adfb0 who passes 0x4ae120; fmt "...-n" as in
    0x4aef10 (sex filter) */
 
-int ai_TokenRandomNpcInhabitant(int mode, G12ROW *row, int k, char *fmt,
+int ai_TokenRandomNpcInhabitant(int mode, HSTLIST *row, int k, char *fmt,
                                 char *out) {
   char buf[512];
   int n1, n2;
@@ -827,7 +827,7 @@ int ai_TokenRandomNpcInhabitant(int mode, G12ROW *row, int k, char *fmt,
       else
         sex = sel != 1;
       if (mode == 1) {
-        c = gm_FindChar(row->e[k].id);
+        c = gm_FindChar(row->slots[k].id);
         if (c == 0)
           return 0;
         if (c->health <= 0)
@@ -846,7 +846,7 @@ int ai_TokenRandomNpcInhabitant(int mode, G12ROW *row, int k, char *fmt,
         if (c == 0)
           return 0;
         if (mode == 0)
-          row->e[k].id = c->netId;
+          row->slots[k].id = c->netId;
       }
       txt_Format(out, (intptr_t)buf, c->id);
       return 1;
@@ -866,7 +866,7 @@ int ai_TokenRandomNpcInhabitant(int mode, G12ROW *row, int k, char *fmt,
    (G12_MERCHANTJOB)
    name: callback 0x601b10[13] = 0x4afa20, token name 0x601730[13] RND_HANDELSHERR */
 
-int ai_TokenRandomMerchant(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenRandomMerchant(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   int n1, n2;
   int score[5];
@@ -892,7 +892,7 @@ int ai_TokenRandomMerchant(int mode, G12ROW *row, int k, char *fmt, char *out) {
   AI_ZERO_BUF(n1, buf, 0x200);
   ai_SplitTokenFormat(fmt, buf, &n1, &n2);
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0)
       return 0;
   } else {
@@ -920,7 +920,7 @@ int ai_TokenRandomMerchant(int mode, G12ROW *row, int k, char *fmt, char *out) {
       return 0;
     c = &ai_Chars[ids[util_Random(5)]];
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -928,7 +928,7 @@ int ai_TokenRandomMerchant(int mode, G12ROW *row, int k, char *fmt, char *out) {
 /* 0x4afc30, text token for a random character passing 0x4ae0d0 / 0x4adfb0, searched with a random step
    (3, 5, 7 or 11); the RND_SPIELER token (callback 0x601b10[14] = 0x4afc30, name 0x601730[14]) */
 
-int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt, char *out) {
+int ai_TokenRandomPlayer(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   char buf[512];
   int n1, n2;
   int steps[4];
@@ -941,7 +941,7 @@ int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt, char *out) {
   AI_ZERO_AT(n1, 0x200);
   ai_SplitTokenFormat(fmt, buf, &n1, &n2);
   if (mode == 1) {
-    c = gm_FindChar(row->e[k].id);
+    c = gm_FindChar(row->slots[k].id);
     if (c == 0 || c->health <= 0)
       return 0;
   } else {
@@ -968,7 +968,7 @@ int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt, char *out) {
     if (c == 0)
       return 0;
     if (mode == 0)
-      row->e[k].id = c->netId;
+      row->slots[k].id = c->netId;
   }
   txt_Format(out, (intptr_t)buf, c->id);
   return 1;
@@ -976,7 +976,7 @@ int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt, char *out) {
 /* 0x4afdd0, the FEST text command (callback 0x601b50[0], name 0x601070[0]) "-n" (n > 0): sends message 0x53
    for the character ai_TownChar, today 12:00 */
 
-int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
+int ai_CommandFest(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
 
   (void)row;
@@ -1002,7 +1002,7 @@ int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
 /* 0x4afe80, the BELAGERUNG_START text command (callback 0x601b50[1]): sends message 0x7f to every councillor
    (kind 6 / 7), today 8:00 */
 
-int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
+int ai_CommandSiegeStart(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
   int i;
 
@@ -1028,7 +1028,7 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
 /* 0x4aff30, the AUFSTAND text command (callback 0x601b50[2]): sends message 0x7d (arg 1) for the character
    ai_TownChar, today 8:00 */
 
-int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
+int ai_CommandUprising(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
 
   (void)row;
@@ -1051,7 +1051,7 @@ int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
    value at 0x9c (1000 in both; the same dword is a name / a flag byte in the other long-message kinds) */
 /* 0x4affc0, the BRAND text command (callback 0x601b50[3], name 0x601070[3]): sends message 0x4e (value 1000) for
    the character ai_TownChar, today 7:00 */
-int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
+int ai_CommandFire(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
 
   (void)row;
@@ -1072,7 +1072,7 @@ int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
 /* 0x4b0050, the WIRBELSTURM text command (callback 0x601b50[4], name 0x601070[4]), the same as ai_CommandFire:
    message 0x50 (value 1000, flags 2), today 16:00 */
 
-int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
+int ai_CommandTornado(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
 
   (void)row;
@@ -1094,7 +1094,7 @@ int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
    moves n percent of the count of the first goods of type 9 in the stock (object 0x115) of building 0x50b010(1)
    to or from that stock (0x4c4830) */
 
-int ai_CommandCityTreasury(G12ROW *row, int slot, char *fmt) {
+int ai_CommandCityTreasury(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   if (*fmt != '-')
@@ -1147,7 +1147,7 @@ int ai_CommandCityTreasury(G12ROW *row, int slot, char *fmt) {
    0x50b010(1)
    */
 
-int ai_CommandWealthTax(G12ROW *row, int slot, char *fmt) {
+int ai_CommandWealthTax(HSTLIST *row, int slot, char *fmt) {
   AIBLD *bld;
   AIOBJ *o;
   float f;
@@ -1176,14 +1176,14 @@ int ai_CommandWealthTax(G12ROW *row, int slot, char *fmt) {
 /* 0x4b0360, the VERMOEGEN text command (callback 0x601b50[7], name 0x601070[7]) "-PLUS_n" / "-MINUS_n" for the
    character row->e[k]: gives or takes n percent of 0x509e60 (0x4c4830) */
 
-int ai_CommandWealth(G12ROW *row, int k, char *fmt) {
+int ai_CommandWealth(HSTLIST *row, int k, char *fmt) {
   int sign[2] = {-1, 1};
   char name[2][6] = {"MINUS", "PLUS"};
   int i, n, v;
   float f;
   AICHAR *c;
 
-  if (row != 0 && k < 8 && (c = gm_FindChar(row->e[k].id)) != 0 &&
+  if (row != 0 && k < 8 && (c = gm_FindChar(row->slots[k].id)) != 0 &&
       *fmt == '-') {
     fmt++;
     for (i = 0; i < 2; i++) {
@@ -1210,10 +1210,10 @@ int ai_CommandWealth(G12ROW *row, int k, char *fmt) {
    "-PLUS_n" / "-MINUS_n": changes the relation (0x4c4b00) of every character with a title (byte 0x166 or 0x169)
    to the character row->e[k] by 2n */
 
-int ai_CommandOfficeStanding(G12ROW *row, int k, char *fmt) {
+int ai_CommandOfficeStanding(HSTLIST *row, int k, char *fmt) {
   AICHAR *c;
 
-  if (row != 0 && k < 8 && (c = gm_FindChar(row->e[k].id)) != 0 &&
+  if (row != 0 && k < 8 && (c = gm_FindChar(row->slots[k].id)) != 0 &&
       *fmt == '-') {
     int sign[2] = {-1, 1};
     char name[2][6] = {"MINUS", "PLUS"};
@@ -1242,11 +1242,11 @@ int ai_CommandOfficeStanding(G12ROW *row, int k, char *fmt) {
 /* 0x4b05e0, the KILL_PLAYER text command (callback 0x601b50[9], name 0x601070[9]): lowers the health
    (0x4fc820) of the character row->e[k] below zero (gm_AddHealth with -(x + 1)) */
 
-int ai_CommandKillPlayer(G12ROW *row, int k, char *fmt) {
+int ai_CommandKillPlayer(HSTLIST *row, int k, char *fmt) {
   AICHAR *c;
 
   (void)fmt;
-  if (row != 0 && k < 8 && (c = gm_FindChar(row->e[k].id)) != 0) {
+  if (row != 0 && k < 8 && (c = gm_FindChar(row->slots[k].id)) != 0) {
     gm_AddHealth(c->id, (int)-(gm_CharacterHealth(c) + 1.0f));
     return 1;
   }
@@ -1262,12 +1262,12 @@ int ai_CommandKillPlayer(G12ROW *row, int k, char *fmt) {
    variant / quiet (quiet: cm_ExecutionAftermath skips its notes when set); the name table in the original's
    slot order (name[0] = SHAUFEN .. name[3] = KANONE; kinds 3, 0, 2, 4 go with that order); the -1 fill as the
    loop VC6 turns into 'mov ecx,0x10 / sub ecx,edx / rep stosd' (memset gave the shl/shr/and-3 tail). */
-int ai_CommandExecution(G12ROW *row, int k, char *fmt) {
+int ai_CommandExecution(HSTLIST *row, int k, char *fmt) {
   AICHAR *c;
   int kinds[4];
   int i, n;
 
-  c = gm_FindChar(row->e[k].id);
+  c = gm_FindChar(row->slots[k].id);
   if (c == 0 || !ai_IsLivingCharacter(c->id))
     return 0;
   {
@@ -1328,13 +1328,13 @@ int ai_CommandExecution(G12ROW *row, int k, char *fmt) {
 /* 0x4b08e0, the STRAFE_KERKER text command (callback 0x601b50[11], name 0x601070[11]) "-n": sets the byte field
    0x1b1 of the character row->e[k] to n (message 0x4c3ba0) */
 
-int ai_CommandPrison(G12ROW *row, int k, char *fmt) {
+int ai_CommandPrison(HSTLIST *row, int k, char *fmt) {
   char v = 0;
   AICHAR *c;
 
   if (*fmt == '-') {
     v = (char)atoi(fmt + 1);
-    if (row != 0 && k < 8 && (c = gm_FindChar(row->e[k].id)) != 0) {
+    if (row != 0 && k < 8 && (c = gm_FindChar(row->slots[k].id)) != 0) {
       cm_BeginFieldBlock((void *)c, c->netId);
       cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, heldRounds), &v);
       cm_SendFieldDeltas();
@@ -1346,7 +1346,7 @@ int ai_CommandPrison(G12ROW *row, int k, char *fmt) {
 
 /* 0x4b0950, the AMTSTRAEGER_INVENTAR_PLUS text command (callback 0x601b50[12], name 0x601070[12]) "-xxxNAME":
    0x4c4880 from every titled character (byte 0x166 or 0x169) with the value of 0x4fe900(fmt + 4) */
-int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot, char *fmt) {
+int ai_CommandOfficeInventoryPlus(HSTLIST *row, int slot, char *fmt) {
   char *s;
   int v, i;
 
@@ -1373,7 +1373,7 @@ int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot, char *fmt) {
 /* 0x4b09f0, the GESETZ text command (callback 0x601b50[13], name 0x601070[13])
    "-RECHTSPRECHUNG_HAERTE_n" / "-AEMTEREINKOMMEN_n": sets the AI decision 0 / 15 to n, clamped to its range
    (refused out of range when its byte 1 is set) */
-int ai_CommandLaw(G12ROW *row, int slot, char *fmt) {
+int ai_CommandLaw(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   if (*fmt != '-')
@@ -1410,7 +1410,7 @@ int ai_CommandLaw(G12ROW *row, int slot, char *fmt) {
    "-PLUS_<decision>_n" / "-MINUS_...": moves the AI decision 0 / 15 (names of ai_CommandLaw) by n, clamped to its
    range. Sic: after the sign word it skips the length of the sign name with its own index. */
 
-int ai_CommandLawChange(G12ROW *row, int slot, char *fmt) {
+int ai_CommandLawChange(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   if (*fmt != '-')
@@ -1468,7 +1468,7 @@ int ai_CommandLawChange(G12ROW *row, int slot, char *fmt) {
    instructions. Q1 has evidence, Q2..Q7 pass.
    */
 
-int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
+int ai_CommandFaithChange(HSTLIST *row, int slot, char *fmt) {
   char name[2][16] = {"KATHOLISCH", "EVANGELISCH"};
   char d1[4];
   char d2[4];
@@ -1551,7 +1551,7 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
 /* 0x4b0fd0, the AUFRUHR text command (callback 0x601b50[16], name 0x601070[16]), the same message as 0x4aff30
    (AUFSTAND) with car 0: message 0x7d for the character ai_TownChar, today 8:00 */
 
-int ai_CommandRiot(G12ROW *row, int slot, char *fmt) {
+int ai_CommandRiot(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
 
   (void)row;
@@ -1572,7 +1572,7 @@ int ai_CommandRiot(G12ROW *row, int slot, char *fmt) {
 
 /* 0x4b1060, the GILDENSITZE_BRACH text command (callback 0x601b50[17]): frees the holders of the offices
    0x1e..0x21 (0x4e6680) and sends message 0x80 (arg 4), today 8:00 */
-int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt) {
+int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt) {
   AMTREC o;
   AIMSG msg;
 
@@ -1607,7 +1607,7 @@ int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt) {
    0x3f, k and 0x80 bytes of p, cm.c) and ai_FindWeaponRecord (0x4cd9d0, the record of ten with id, cm.c) need their
    own units' evidence before a rename. The 1.0f is ai_FloatOne in the original (the literal spelling is the one that
    gives VC6's common subexpression for f + 1) */
-int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
+int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
   GMSTOCK e;
   float f;
   int i, j, s;
@@ -1689,7 +1689,7 @@ int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
 /* 0x4b1600, the SOELDNER_PLUENDERN text command (callback 0x601b50[19]): sends message 0x57 to every living
    player, today at 10..13 o'clock (by id) */
 
-int ai_CommandMercenariesPlunder(G12ROW *row, int slot, char *fmt) {
+int ai_CommandMercenariesPlunder(HSTLIST *row, int slot, char *fmt) {
   AITIME t;
   AIMSG msg;
   int i;
@@ -1717,7 +1717,7 @@ int ai_CommandMercenariesPlunder(G12ROW *row, int slot, char *fmt) {
 /* 0x4b16e0, the SOELDNER_MARODIEREN text command (callback 0x601b50[20]): the same as
    ai_CommandMercenariesPlunder with message 0x58 at 13..16 o'clock */
 
-int ai_CommandMercenariesMaraud(G12ROW *row, int slot, char *fmt) {
+int ai_CommandMercenariesMaraud(HSTLIST *row, int slot, char *fmt) {
   AITIME t;
   AIMSG msg;
   int i;
@@ -1747,7 +1747,7 @@ int ai_CommandMercenariesMaraud(G12ROW *row, int slot, char *fmt) {
    countdownRuns and d in countdownDir, when n > 0. The original read n from the letter on, always 0, and never sent
    it */
 
-int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
+int ai_CommandRemoteTradeRaider(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
   char *p;
   char d;
@@ -1779,7 +1779,7 @@ int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
 /* 0x4b1880, the SPENDE_ANSEHEN text command (callback 0x601b50[22], name 0x601070[22]): sends message 0x54, flags 9,
    from the character itself, to the first 8 living characters (ai_IsLivingHuman), today 12:00 */
 
-int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt) {
+int ai_CommandViewDonation(HSTLIST *row, int slot, char *fmt) {
   AITIME t;
   AIMSG msg;
   int i, n;
@@ -1808,7 +1808,7 @@ int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt) {
 /* 0x4b1950, the BETEILIGUNG text command (callback 0x601b50[23], name 0x601070[23]), the same as ai_CommandViewDonation
    with message 0x55 at 10:00 */
 
-int ai_CommandParticipation(G12ROW *row, int slot, char *fmt) {
+int ai_CommandParticipation(HSTLIST *row, int slot, char *fmt) {
   AITIME t;
   AIMSG msg;
   int i, n;
@@ -1846,7 +1846,7 @@ int hst_ParseDate(int k, int mode, int *year, char *name); /* 0x4b2ed0 */
 
 /* 0x4b1a20, the KOMMENTARE text command (callback 0x601b50[24], name 0x601070[24]): looks for the key hst_KeyArray in
    the list from hst_KeyNext on (entries of 6, up to today); found: sends message 0x52 with its index */
-int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
+int ai_CommandComments(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
   char key[16];
   int day[4];
@@ -1888,7 +1888,7 @@ int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
 /* 0x4b1bd0, the PEST text command (callback 0x601b50[25], name 0x601070[25]) "-n": message 0x59 with n clamped to
    1..10, today 11:00 */
 
-int ai_CommandPlague(G12ROW *row, int slot, char *fmt) {
+int ai_CommandPlague(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
   int n;
 
@@ -1912,12 +1912,12 @@ int ai_CommandPlague(G12ROW *row, int slot, char *fmt) {
 /* 0x4b1c90, the INVENTAR_PLUS text command (callback 0x601b50[26], name 0x601070[26]) "-xxxNAME": 0x4c4880 from
    the character row->e[k] with the value of 0x4fe900(fmt + 4) (cf. ai_CommandOfficeInventoryPlus) */
 
-int ai_CommandInventoryPlus(G12ROW *row, int k, char *fmt) {
+int ai_CommandInventoryPlus(HSTLIST *row, int k, char *fmt) {
   AICHAR *c;
   char *s;
   int v;
 
-  c = gm_FindChar(row->e[k].id);
+  c = gm_FindChar(row->slots[k].id);
   if (c != 0 && ai_IsLivingCharacter(c->id) && *fmt == '-') {
     s = fmt + 1;
     if (strlen(s) >= 4) {
@@ -1950,8 +1950,8 @@ void hst_LoadPlayerTexts(void) {
   for (i = 0; i < 4; i++) {
     hst_Lists[i].inUse = 0;
     for (j = 0; j < 4; j++) {
-      hst_Lists[i].e[j].id = -1;
-      hst_Lists[i].e[j].token = 0xffff;
+      hst_Lists[i].slots[j].id = -1;
+      hst_Lists[i].slots[j].token = 0xffff;
     }
   }
   hst_TextFirst = -1;
@@ -1979,8 +1979,8 @@ void hst_ResetPlayerTexts(void) {
   for (i = 0; i < 4; i++) {
     hst_Lists[i].inUse = 1;
     for (j = 0; j < 4; j++) {
-      hst_Lists[i].e[j].id = -1;
-      hst_Lists[i].e[j].token = 0xffff;
+      hst_Lists[i].slots[j].id = -1;
+      hst_Lists[i].slots[j].token = 0xffff;
     }
   }
   sprintf(path, "historie\\text_H_%s", ai_Towns[ai_TownSlot].name);
@@ -2001,8 +2001,8 @@ int hst_ResetList(unsigned short i) {
     return 0;
   hst_Lists[i].inUse = 1;
   for (j = 0; j < 4; j++) {
-    hst_Lists[i].e[j].id = -1;
-    hst_Lists[i].e[j].token = 0xffff;
+    hst_Lists[i].slots[j].id = -1;
+    hst_Lists[i].slots[j].token = 0xffff;
   }
   return 1;
 }
@@ -2014,8 +2014,8 @@ void hst_ResetLists(void) {
   for (i = 0; i < 4; i++) {
     hst_Lists[i].inUse = 1;
     for (j = 0; j < 4; j++) {
-      hst_Lists[i].e[j].id = -1;
-      hst_Lists[i].e[j].token = 0xffff;
+      hst_Lists[i].slots[j].id = -1;
+      hst_Lists[i].slots[j].token = 0xffff;
     }
   }
   for (i = 0; i < 0x80; i++) {
@@ -2151,7 +2151,7 @@ char hst_TokenNames[15][0x40] = {
 char hst_Modes[3][5] = {
     "_NEW", "_USE",
     "_REL"}; /* 0x601af0, the modes of a context reference: "_NEW", "_USE", "_REL" */
-extern int (*hst_TokenCallbacks[15])(int mode, G12ROW *row, int k, char *fmt,
+extern int (*hst_TokenCallbacks[15])(int mode, HSTLIST *row, int k, char *fmt,
                                      char *out);
 
 /* 0x4b21c0, leaked name (its messages): one replacement "[_NEWn_NAME...]": mode _NEW / _USE / _REL with
@@ -2160,7 +2160,7 @@ extern int (*hst_TokenCallbacks[15])(int mode, G12ROW *row, int k, char *fmt,
    dead parameter slot (the original's 'mov [ebp+8],esi' at the entry), which gives the AI_ZERO temps their
    own slots; the found token is consumed inside the search loop, so an exhausted search falls to the one
    "Unknown Replacement" test */
-int hst_ParseContext(char *src, char *out, G12ROW *ctx) {
+int hst_ParseContext(char *src, char *out, HSTLIST *ctx) {
   char buf[0x100];
   char *s;
   int slot, mode, k, i, r;
@@ -2189,14 +2189,14 @@ int hst_ParseContext(char *src, char *out, G12ROW *ctx) {
     }
   }
   if (mode == 1) {
-    k = ctx->e[slot].token;
+    k = ctx->slots[slot].token;
   } else {
     s++;
     for (k = 0; k < 15; k++) {
       if (memcmp(s, hst_TokenNames[k], strlen(hst_TokenNames[k])) == 0) {
         s += strlen(hst_TokenNames[k]);
         if (mode == 0)
-          ctx->e[slot].token = k;
+          ctx->slots[slot].token = k;
         break;
       }
     }
@@ -2224,7 +2224,7 @@ second at the odd address 0x601b05): no C type puts an int at +5 of char[2][5], 
 
 /* 0x4b2380, leaked name (its messages): text k (or a string above 0x4800) "[_SET_n..." / "[_USE_n...":
    returns list n of hst_Lists (_SET empties it first) */
-G12ROW *hst_ParseCommandline_1st_Pass(int k) {
+HSTLIST *hst_ParseCommandline_1st_Pass(int k) {
   union {
     char text[0x17d0];
     HST_LABEL label;
@@ -2263,7 +2263,7 @@ G12ROW *hst_ParseCommandline_1st_Pass(int k) {
   } else
     return 0;
   if (n > -1 && n < 4) {
-    G12ROW *row = &hst_Lists[n];
+    HSTLIST *row = &hst_Lists[n];
 
     if (set)
       hst_ResetList((unsigned short)n);
@@ -2277,7 +2277,7 @@ G12ROW *hst_ParseCommandline_1st_Pass(int k) {
   return 0;
 }
 
-int (*hst_TokenCallbacks[15])(int mode, G12ROW *row, int k, char *fmt,
+int (*hst_TokenCallbacks[15])(int mode, HSTLIST *row, int k, char *fmt,
                               char *out) = {
     ai_TokenMayor,
     ai_TokenBishop,
@@ -2294,7 +2294,7 @@ int (*hst_TokenCallbacks[15])(int mode, G12ROW *row, int k, char *fmt,
     ai_TokenRandomNpcInhabitant,
     ai_TokenRandomMerchant,
     ai_TokenRandomPlayer}; /* 0x601b10 */
-int (*hst_CommandCallbacks[27])(G12ROW *row, int slot, char *fmt) = {
+int (*hst_CommandCallbacks[27])(HSTLIST *row, int slot, char *fmt) = {
     ai_CommandFest,
     ai_CommandSiegeStart,
     ai_CommandUprising,
@@ -2329,7 +2329,7 @@ int (*hst_CommandCallbacks[27])(G12ROW *row, int slot, char *fmt) = {
 int hst_ParseCommandline_2nd_Pass(int k) {
   char buf[0x17d0];
   char word[0x100];
-  G12ROW *row;
+  HSTLIST *row;
   char *p, *w, *q;
   int started, slot, n, i;
 
@@ -2432,7 +2432,7 @@ int hst_ParseText_Fake_2nd_Pass(char *src, int k) {
   char err[0x400];
   char rep[0x100];
   char word[0x100];
-  G12ROW *row;
+  HSTLIST *row;
   int in, dashes;
   char *p, *w, *q;
   char *s;
@@ -2856,4 +2856,4 @@ void hst_YearlyHistory(int cmd) {
 }
 
 char hst_KeyArray[0x20];  /* 0xf83520, the key to look for */
-G12ROW hst_Lists[4]; /* 0xf83540 */
+HSTLIST hst_Lists[4]; /* 0xf83540 */

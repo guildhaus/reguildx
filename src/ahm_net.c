@@ -1,4 +1,4 @@
-/* ahm_net.c -- Alchemists and their places: creation, values and shares, and their network messages. */
+/* ahm_net.c -- Alchemists and their recipes: creation, values and talents, and their network messages. */
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>
@@ -22,7 +22,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the funct
 /* clang-format on */
 
 /* 0x4ec490, posts the type 99 message (0x4c6170) that makes the alchemist building o (kind 0x1e) create its owner character from the walk step s: o's id, the
-   step's prototype entry, the step's name indexes x / y and the +8 of the recipe entry whose id is the prototype's place id (ahm_FindRecipe); -1 when there is no
+   step's prototype entry, the step's name indexes firstName / familyName and the +8 of the recipe entry whose id is the prototype's recipe id (ahm_FindRecipe); -1 when there is no
    such recipe entry. The prototype is copied with its union assignment: that is what makes VC6 hold the entry's address in a register (lea [s+4]). */
 
 int ahm_SendCreateAlchemist(AIBLD *o, AHMSTEP *s) {
@@ -35,8 +35,8 @@ int ahm_SendCreateAlchemist(AIBLD *o, AHMSTEP *s) {
     return -1;
   m.building = obj->id;
   m.proto = s->grid;
-  m.x = s->x;
-  m.y = s->y;
+  m.firstName = s->x;
+  m.familyName = s->y;
   m.value = g->rcp.b;
   return cm_SendCreateAlchemist(&m);
 }
@@ -45,8 +45,8 @@ int ahm_SendCreateAlchemist(AIBLD *o, AHMSTEP *s) {
 
 /* 0x4ec500, server:0x1000b0d0, creates the alchemist character for the alchemist building m->building (kind 0x1e) from the creation message m: the first free slot
    of ai_Chars (or one of kind 0xf), its start values, the age and the four skills of the player prototype, the names m->x / m->y, the relations
-   to all others random -0x20 .. 0x1f; the building's record ("ahm_AllocAhmInfo") gets the character, the shares and the first place with its
-   value, and the building's place object (kind 6) is emptied and gets the place's good. Returns the character id or 0xffff. */
+   to all others random -0x20 .. 0x1f; the building's record ("ahm_AllocAhmInfo") gets the character, the talents and the first recipe with its
+   value, and the building's place object (kind 6) is emptied and gets the recipe's good. Returns the character id or 0xffff. */
 int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   AIBLD *o;
   AICHAR *c;
@@ -107,8 +107,8 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   for (i = 0; i < 5; i++)
     c->skills[i] = (unsigned char)(util_Random(0x40) + 0x54);
   c->sex = 0;
-  strcpy(c->first, txt_Ptrs[TXT_AHM_VN_BEGIN + m->x]);
-  strcpy(c->family, txt_Ptrs[TXT_AHM_NN_BEGIN + m->y]);
+  strcpy(c->first, txt_Ptrs[TXT_AHM_VN_BEGIN + m->firstName]);
+  strcpy(c->family, txt_Ptrs[TXT_AHM_NN_BEGIN + m->familyName]);
   c->f01c = 1000.0f;
   v = util_RandomSq();
   c->f020 = 12.0f;
@@ -128,19 +128,19 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   if (o->ahm == 0)
     o->ahm = mem_Alloc(sizeof(AHMREC), "ahm_AllocAhmInfo");
   memset(o->ahm, 0, sizeof(AHMREC));
-  o->ahm->id = c->netId;
+  o->ahm->alchemist = c->netId;
   o->ahm->value = ((float)m->proto.plr.attr[3] * 0.003968254f + 1.0f) * 0.5f;
-  o->ahm->share[0] = m->proto.plr.attr[0];
-  o->ahm->share[1] = m->proto.plr.attr[1];
-  o->ahm->share[2] = m->proto.plr.attr[2];
-  o->ahm->share[3] = m->proto.plr.attr[3];
-  o->ahm->slots[0].id = m->proto.plr.id;
+  o->ahm->talents[0] = m->proto.plr.attr[0];
+  o->ahm->talents[1] = m->proto.plr.attr[1];
+  o->ahm->talents[2] = m->proto.plr.attr[2];
+  o->ahm->talents[3] = m->proto.plr.attr[3];
+  o->ahm->recipes[0].id = m->proto.plr.id;
   place = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);
   if (place != 0) {
     while (place->list != 0)
       gm_RemoveObject(&place->list, place->list->id);
   }
-  o->ahm->slots[0].v = m->value;
+  o->ahm->recipes[0].progress = m->value;
   if (place != 0)
     gm_AddObjekt(place->objId, m->proto.plr.id, 2);
   gm_RefreshGoodsLists(ai_TownSlot);
@@ -149,77 +149,77 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
 }
 /* 0x4ec940, the message 'SsCa' (cm_SendCommand) of the character c with the id and the value v clamped to 0 .. 1; -1 when c has no object (0x4eaad0) */
 
-int ahm_SendSetShare(AICHAR *c, int id, float v) {
+int ahm_SendSetTalent(AICHAR *c, int id, float v) {
   AHMORDER m;
 
   if (ahm_HasRecord(c) == 0)
     return -1;
   AHM_ZERO6(&m);
   m.charId = c->netId;
-  m.tag = AHM_CMD_SET_SHARE;
+  m.tag = AHM_CMD_SET_TALENT;
   m.id = id;
   m.value.f = min(max(v, 0.0f), 1.0f);
   return cm_SendCommand(&m);
 }
-/* 0x4eca00, server:0x1000b4a0, the 'SsCa' handler: sets the share m->id (0 .. 3) of the record rec (+8 .. +0xb) to the value m->value.f times 252 (the inverse of 0x4eab20); 0 for
+/* 0x4eca00, server:0x1000b4a0, the 'SsCa' handler: sets the talent m->id (0 .. 3) of the record rec (+8 .. +0xb) to the value m->value.f times 252 (the inverse of 0x4eab20); 0 for
    another number */
 
-int ahm_SetShare(AHMORDER *m, AHMREC *rec) {
+int ahm_SetTalent(AHMORDER *m, AHMREC *rec) {
   AHMREC *r = rec;
 
   switch (m->id) {
   case 0:
-    r->share[0] = (char)(int)(m->value.f * 252.0f);
+    r->talents[0] = (char)(int)(m->value.f * 252.0f);
     return 1;
   case 1:
-    r->share[1] = (char)(int)(m->value.f * 252.0f);
+    r->talents[1] = (char)(int)(m->value.f * 252.0f);
     return 1;
   case 2:
-    r->share[2] = (char)(int)(m->value.f * 252.0f);
+    r->talents[2] = (char)(int)(m->value.f * 252.0f);
     return 1;
   case 3:
-    r->share[3] = (char)(int)(m->value.f * 252.0f);
+    r->talents[3] = (char)(int)(m->value.f * 252.0f);
     return 1;
   default:
     return 0;
   }
 }
-/* 0x4ecaa0, the message 'Rdaa' (cm_SendCommand) of the character c with the table entry of id: its id and +8; -1 when c has no object or no free place (0x4eac20) or the entry does not exist */
+/* 0x4ecaa0, the message 'Rdaa' (cm_SendCommand) of the character c with the table entry of id: its id and +8; -1 when c has no object or no room for a recipe (0x4eac20) or the entry does not exist */
 
-int ahm_SendAddPlace(AICHAR *c, int id) {
+int ahm_SendAddRecipe(AICHAR *c, int id) {
   AHMGRID *g;
   AHMORDER m;
 
   if (ahm_HasRecord(c) == 0)
     return -1;
-  if (ahm_HasFreeSlot(c) == 0)
+  if (ahm_HasRoomForRecipe(c) == 0)
     return -1;
   g = ahm_FindRecipe(id);
   if (g == 0)
     return -1;
   AHM_ZERO6(&m);
   m.charId = c->netId;
-  m.tag = AHM_CMD_ADD_PLACE;
+  m.tag = AHM_CMD_ADD_RECIPE;
   m.id = g->rcp.id;
   m.value.i = g->w[2];
   return cm_SendCommand(&m);
 }
-/* 0x4ecb30, server:0x1000b540, puts the order m (+8 the id, +0x10 the value) into the first free place of the record rec (6 pairs at +0xc) of the object o (+0x5d the list); 0 when all are in use */
+/* 0x4ecb30, server:0x1000b540, puts the order m (+8 the id, +0x10 the value) into the first free entry of the record rec (6 pairs at +0xc) of the object o (+0x5d the list); 0 when all are in use */
 
-int ahm_AddPlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
+int ahm_AddRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   AIBLD *obj = o;
   AHMREC *r = rec;
   int i;
   AIOBJ *sp;
-  AHMSLOT *q;
+  AHMRECIPE *q;
 
-  q = r->slots;
+  q = r->recipes;
   i = 0;
   do {
     if (q->id == 0) {
       sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
-      r->slots[i].id = m->id;
-      r->slots[i].v = m->value.f;
+      r->recipes[i].id = m->id;
+      r->recipes[i].progress = m->value.f;
       if (sp != 0)
         gm_AddObjekt(sp->objId, m->id, 2);
       gm_RefreshGoodsLists(ai_TownSlot);
@@ -230,24 +230,24 @@ int ahm_AddPlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   } while (i < 6);
   return 0;
 }
-/* 0x4ecbc0, server:0x1000b5d0, removes the place of the id m->id from the record rec and from the list of the object o; 0 when there is none */
+/* 0x4ecbc0, server:0x1000b5d0, removes the recipe of the id m->id from the record rec and from the list of the object o; 0 when there is none */
 
-int ahm_RemovePlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
+int ahm_RemoveRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   AIBLD *obj = o;
   AHMREC *r = rec;
   int i;
   AIOBJ *sp;
-  AHMSLOT *q;
+  AHMRECIPE *q;
 
-  q = r->slots;
+  q = r->recipes;
   i = 0;
   do {
     if (q->id == m->id) {
       sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
       if (sp != 0)
         gm_RemoveObject(&sp->list, m->id);
-      r->slots[i].id = 0;
-      r->slots[i].v = 0.0f;
+      r->recipes[i].id = 0;
+      r->recipes[i].progress = 0.0f;
       return 1;
     }
     i++;
@@ -255,31 +255,31 @@ int ahm_RemovePlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   } while (i < 6);
   return 0;
 }
-/* 0x4ecc30, the message 'cRSa' (0x4c61b0) of the character c for the place id with the value v clamped to 0 .. 1; -1 when c has no object or no such place (0x4eabe0) */
+/* 0x4ecc30, the message 'cRSa' (0x4c61b0) of the character c for the recipe id with the value v clamped to 0 .. 1; -1 when c has no object or no such recipe (0x4eabe0) */
 
-int ahm_SendSetPlaceValue(AICHAR *c, int id, float v) {
+int ahm_SendSetRecipeProgress(AICHAR *c, int id, float v) {
   AHMORDER m;
 
   if (ahm_HasRecord(c) == 0)
     return -1;
-  if (ahm_SlotOf(c, id) == 0)
+  if (ahm_OwnRecipeOf(c, id) == 0)
     return -1;
   AHM_ZERO6(&m);
   m.charId = c->netId;
-  m.tag = AHM_CMD_SET_PLACE;
+  m.tag = AHM_CMD_SET_RECIPE;
   m.id = id;
   m.value.f = min(max(v, 0.0f), 1.0f);
   return cm_SendCommand(&m);
 }
-/* 0x4ecd10, server:0x1000b640, the 'cRSa' handler: sets the value of the place m->id in the record rec to m->value.f; 0 when there is none */
+/* 0x4ecd10, server:0x1000b640, the 'cRSa' handler: sets the progress of the recipe m->id in the record rec to m->value.f; 0 when there is none */
 
-int ahm_SetPlaceValue(AHMORDER *m, AHMREC *rec) {
+int ahm_SetRecipeProgress(AHMORDER *m, AHMREC *rec) {
   AHMREC *r = rec;
   int i;
 
   for (i = 0; i < 6; i++) {
-    if (r->slots[i].id == m->id) {
-      r->slots[i].v = m->value.f;
+    if (r->recipes[i].id == m->id) {
+      r->recipes[i].progress = m->value.f;
       return 1;
     }
   }
@@ -321,27 +321,27 @@ int ahm_SendDelete(AICHAR *c) {
   m.charId = c->netId;
   return cm_SendCommand(&m);
 }
-/* 0x4ece60, server:0x1000b6e0, the 'ErFi' handler (the order m unread): deletes the alchemist of the record rec (+0 the character id): clears its object pointers, removes the places from the list of the object o, zeroes the record; 0 when the character is gone */
+/* 0x4ece60, server:0x1000b6e0, the 'ErFi' handler (the order m unread): deletes the alchemist of the record rec (+0 the character id): clears its object pointers, removes the recipes from the list of the object o, zeroes the record; 0 when the character is gone */
 
 int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   AICHAR *c;
   AIOBJ *sp;
-  AHMSLOT *q;
+  AHMRECIPE *q;
   int i;
 
   (void)m;
-  c = gm_FindChar(rec->id);
+  c = gm_FindChar(rec->alchemist);
   if (c != 0) {
     sp = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);
     c->bld2 = 0;
     c->bld = 0;
-    q = rec->slots;
+    q = rec->recipes;
     for (i = 6; i != 0; i--) {
       if (q->id != 0) {
         if (sp != 0)
           gm_RemoveObject(&sp->list, q->id);
         q->id = 0;
-        q->v = 0.0f;
+        q->progress = 0.0f;
       }
       q++;
     }
@@ -351,7 +351,7 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   }
   return 0;
 }
-/* 0x4ecf10, writes the record of the object o (+0x65; a blank one with id -1 when it has none) to the file f: id (4), float (4), 4 shares (1 each), 6 places (2 x 4); 1 when all was written */
+/* 0x4ecf10, writes the record of the object o (+0x65; a blank one with id -1 when it has none) to the file f: id (4), float (4), 4 talents (1 each), 6 recipes (2 x 4); 1 when all was written */
 
 int ahm_WriteRecord(void *f, AIBLD *o) {
   AIBLD *obj = o;
@@ -361,25 +361,25 @@ int ahm_WriteRecord(void *f, AIBLD *o) {
 
   r = obj->ahm;
   memset(&blank, 0, sizeof(blank));
-  blank.id = -1;
+  blank.alchemist = -1;
   if (r == 0)
     r = &blank;
-  if (vfs_fwrite(&r->id, sizeof(r->id), 1, f) <= 0)
+  if (vfs_fwrite(&r->alchemist, sizeof(r->alchemist), 1, f) <= 0)
     return 0;
   if (vfs_fwrite(&r->value, sizeof(r->value), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&r->share[0], 1, 1, f) <= 0)
+  if (vfs_fwrite(&r->talents[0], 1, 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&r->share[1], 1, 1, f) <= 0)
+  if (vfs_fwrite(&r->talents[1], 1, 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&r->share[2], 1, 1, f) <= 0)
+  if (vfs_fwrite(&r->talents[2], 1, 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&r->share[3], 1, 1, f) <= 0)
+  if (vfs_fwrite(&r->talents[3], 1, 1, f) <= 0)
     return 0;
   for (i = 0; i < 6; i++) {
-    if (vfs_fwrite(&r->slots[i].id, sizeof(r->slots[i].id), 1, f) <= 0)
+    if (vfs_fwrite(&r->recipes[i].id, sizeof(r->recipes[i].id), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&r->slots[i].v, sizeof(r->slots[i].v), 1, f) <= 0)
+    if (vfs_fwrite(&r->recipes[i].progress, sizeof(r->recipes[i].progress), 1, f) <= 0)
       return 0;
   }
   return 1;
@@ -391,22 +391,22 @@ int ahm_ReadRecord(void *f, AIBLD *o) {
   AHMREC rec;
   int i;
 
-  if (ls_Read(&rec.id, sizeof(rec.id), 1, f) == 0)
+  if (ls_Read(&rec.alchemist, sizeof(rec.alchemist), 1, f) == 0)
     return 0;
   if (ls_Read(&rec.value, sizeof(rec.value), 1, f) == 0)
     return 0;
-  if (ls_Read(&rec.share[0], 1, 1, f) == 0)
+  if (ls_Read(&rec.talents[0], 1, 1, f) == 0)
     return 0;
-  if (ls_Read(&rec.share[1], 1, 1, f) == 0)
+  if (ls_Read(&rec.talents[1], 1, 1, f) == 0)
     return 0;
-  if (ls_Read(&rec.share[2], 1, 1, f) == 0)
+  if (ls_Read(&rec.talents[2], 1, 1, f) == 0)
     return 0;
-  if (ls_Read(&rec.share[3], 1, 1, f) == 0)
+  if (ls_Read(&rec.talents[3], 1, 1, f) == 0)
     return 0;
   for (i = 0; i < 6; i++) {
-    if (ls_Read(&rec.slots[i].id, sizeof(rec.slots[i].id), 1, f) == 0)
+    if (ls_Read(&rec.recipes[i].id, sizeof(rec.recipes[i].id), 1, f) == 0)
       return 0;
-    if (ls_Read(&rec.slots[i].v, sizeof(rec.slots[i].v), 1, f) == 0)
+    if (ls_Read(&rec.recipes[i].progress, sizeof(rec.recipes[i].progress), 1, f) == 0)
       return 0;
   }
   if (obj->ahm == 0)

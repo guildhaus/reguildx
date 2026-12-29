@@ -7,18 +7,18 @@ struct AICHAR;
 
 #include "ai_types.h" /* AITIME */
 
-#include "ahm_types.h" /* AHMSLOT */
+#include "ahm_types.h" /* AHMRECIPE */
 #pragma pack(push, 1)
-#define AHM_CMD_SET_SHARE                                                      \
-  'aCsS' /* sets the share at +8 of the record (0x4eca00) */
-#define AHM_CMD_ADD_PLACE                                                      \
-  'aadR' /* adds a place from the recipe table (0x4ecb30) */
-#define AHM_CMD_SET_PLACE                                                      \
-  'aSRc' /* sets the value of a place (0x4ecd10) */
+#define AHM_CMD_SET_TALENT                                                      \
+  'aCsS' /* sets the talent at +8 of the record (0x4eca00) */
+#define AHM_CMD_ADD_RECIPE                                                      \
+  'aadR' /* adds a recipe from the recipe table (0x4ecb30) */
+#define AHM_CMD_SET_RECIPE                                                      \
+  'aSRc' /* sets the progress of a recipe (0x4ecd10) */
 #define AHM_CMD_ADD_VALUE                                                      \
   'aSmS' /* adds to the value at +4 of the record (0x4ecdb0) */
 #define AHM_CMD_DELETE 'FirE' /* deletes the alchemist (0x4ece60) */
-#define AHM_CMD_REMOVE_PLACE 'asdR' /* removes a place (0x4ecbc0) */
+#define AHM_CMD_REMOVE_RECIPE 'asdR' /* removes a recipe (0x4ecbc0) */
 typedef union AHMSEED { /* 0x6f0ddc, the seed of the CRT generator (its low word is saved) */
   int seed;              /* the seed as the shuffler reads it */
   unsigned short seed16; /* the low word written on a restart */
@@ -52,24 +52,24 @@ int cm_SendExSetHE(int kind, struct AIJOB *p); /* 0x4c4c60, cm.c */
 struct AICHAR *ahm_OwnerChar(
     struct AIBLD
         *p); /* 0x4eaa50, the character the alchemist object p belongs to */
-int ahm_UsedSlots(
+int ahm_RecipeCount(
     struct AICHAR *
-        c); /* 0x4eaa90, the number of the places in use in the record of c's object */
+        c); /* 0x4eaa90, the number of the recipes in use in the record of c's object */
 int ahm_HasRecord(
     struct AICHAR *
         c); /* 0x4eaad0, 1 when the character c has an alchemist object with a record */
-float ahm_Share(
+float ahm_Talent(
     struct AICHAR *c,
-    int i); /* 0x4eab20, the share i (0 .. 3) of the record of c's object, -1 when none */
-AHMSLOT *ahm_SlotOf(
+    int i); /* 0x4eab20, the talent i (0 .. 3) of the record of c's object, -1 when none */
+AHMRECIPE *ahm_OwnRecipeOf(
     struct AICHAR *c,
-    int id); /* 0x4eabd0, the place of c's record with the id (forwards to ahm_FindSlot) */
-AHMSLOT *ahm_FindSlot(
+    int id); /* 0x4eabd0, the recipe of c's record with the id (forwards to ahm_FindOwnRecipe) */
+AHMRECIPE *ahm_FindOwnRecipe(
     struct AICHAR *c,
-    int id); /* 0x4eabe0, the place of c's record with the id, 0 when there is none */
-int ahm_HasFreeSlot(
+    int id); /* 0x4eabe0, the recipe of c's record with the id, 0 when there is none */
+int ahm_HasRoomForRecipe(
     struct AICHAR *
-        c); /* 0x4eac20, 1 when a place of c's record is still free (the share 2 sets the limit of six) */
+        c); /* 0x4eac20, 1 when c's record has room for another recipe (the talent 2 sets the limit of six) */
 void ahm_FillSteps(
     void); /* 0x4eac60, fills the three walk steps from the shuffled table */
 void ahm_ShufflePlayers(
@@ -91,10 +91,10 @@ float ahm_ResearchProgress(
     struct AICHAR *c, AHMGRID *g,
     int *
         cap); /* 0x4eafd0, the progress made in *cap minutes (which get the minutes used) */
-float ahm_ShareProgress(struct AICHAR *c, int i,
-                        int *cap); /* 0x4eb0b0, the same for the share i */
+float ahm_TalentProgress(struct AICHAR *c, int i,
+                        int *cap); /* 0x4eb0b0, the same for the talent i */
 
-float ahm_PlaceFactor(struct AICHAR *c, int id); /* 0x4eb130 */
+float ahm_RecipeFactor(struct AICHAR *c, int id); /* 0x4eb130 */
 int ahm_ResearchState(struct AIBLD *o, int *a, float *f,
                       int flag);              /* 0x4eb180 */
 void ahm_RescheduleResearch(struct AIBLD *o); /* 0x4eb410 */
@@ -138,15 +138,15 @@ int ahm_ObjectValue(struct AIBLD *p); /* 0x4ec3d0 */
 int ahm_CreateAlchemist(
     AHMCREATEMSG *
         m); /* 0x4ec500, the alchemist character of the creation message m; its id or 0xffff */
-int ahm_SendSetShare(struct AICHAR *c, int id, float v); /* 0x4ec940 */
-int ahm_SetShare(AHMORDER *m, struct AHMREC *rec);       /* 0x4eca00 */
-int ahm_SendAddPlace(struct AICHAR *c, int id);          /* 0x4ecaa0 */
-int ahm_AddPlace(AHMORDER *m, struct AHMREC *rec,
+int ahm_SendSetTalent(struct AICHAR *c, int id, float v); /* 0x4ec940 */
+int ahm_SetTalent(AHMORDER *m, struct AHMREC *rec);       /* 0x4eca00 */
+int ahm_SendAddRecipe(struct AICHAR *c, int id);          /* 0x4ecaa0 */
+int ahm_AddRecipe(AHMORDER *m, struct AHMREC *rec,
                  struct AIBLD *o); /* 0x4ecb30 */
-int ahm_RemovePlace(AHMORDER *m, struct AHMREC *rec,
+int ahm_RemoveRecipe(AHMORDER *m, struct AHMREC *rec,
                     struct AIBLD *o);                         /* 0x4ecbc0 */
-int ahm_SendSetPlaceValue(struct AICHAR *c, int id, float v); /* 0x4ecc30 */
-int ahm_SetPlaceValue(AHMORDER *m, struct AHMREC *rec);       /* 0x4ecd10 */
+int ahm_SendSetRecipeProgress(struct AICHAR *c, int id, float v); /* 0x4ecc30 */
+int ahm_SetRecipeProgress(AHMORDER *m, struct AHMREC *rec);       /* 0x4ecd10 */
 int ahm_SendAddValue(struct AICHAR *c, float v);              /* 0x4ecd50 */
 int ahm_AddValue(AHMORDER *m, struct AHMREC *rec);            /* 0x4ecdb0 */
 int ahm_SendDelete(struct AICHAR *c);                         /* 0x4ece10 */

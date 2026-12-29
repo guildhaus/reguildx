@@ -31,7 +31,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 unsigned short hmt_RecordCount(void) { return 0x33; }
 /* 0x4ac150, a random record other than k */
 
-unsigned short hmt_RandomRecord(short k) {
+unsigned short hmt_RandomSong(short k) {
   unsigned short r;
 
   do
@@ -43,13 +43,13 @@ unsigned short hmt_RandomRecord(short k) {
 
 unsigned short hmt_RandomTextOffset(unsigned short k) {
   unsigned short ret;
-  const G11REC *e;
+  const HMTSONG *e;
 
   ret = 0x1e2b;
-  e = hmt_GetRecord(k);
+  e = hmt_GetSong(k);
   if (e != 0) {
     /* @original both arms draw the same range: the original still loads e->textSet (mov ecx,[eax+8])
-       and tail-calls util_Random(10) from one merged arm (hmt_RecordTextId tests textSet the same way) */
+       and tail-calls util_Random(10) from one merged arm (hmt_SongTextId tests textSet the same way) */
     if (e->textSet == 0)
       ret = util_Random(10);
     else
@@ -60,9 +60,9 @@ unsigned short hmt_RandomTextOffset(unsigned short k) {
 /* 0x4ac1a0, the text id of line n (at most 9) of record k: 0x1e2b + n, or 0x1e35 + n if textSet is set;
    for an unknown record the caller's n, as in the binary (see below) */
 
-unsigned short hmt_RecordTextId(unsigned short k, unsigned short n) {
+unsigned short hmt_SongTextId(unsigned short k, unsigned short n) {
   unsigned short ret;
-  const G11REC *e;
+  const HMTSONG *e;
 
   /* @original ret is not set when there is no record k: VC6 packs ret into n's parameter slot, dead
      once n is clamped in a register, so the binary returns the caller's unclamped n there (mov
@@ -70,7 +70,7 @@ unsigned short hmt_RecordTextId(unsigned short k, unsigned short n) {
   ret = n;
   if (n >= 9)
     n = 9;
-  e = hmt_GetRecord(k);
+  e = hmt_GetSong(k);
   if (e != 0) {
     if (e->textSet == 0)
       ret = n + TXT_GEDICHT_TYPEN_BARDE;
@@ -81,7 +81,7 @@ unsigned short hmt_RecordTextId(unsigned short k, unsigned short n) {
 }
 /* 0x4ac1e0, record k, 0 if out of range */
 
-const G11REC *hmt_GetRecord(unsigned short k) {
+const HMTSONG *hmt_GetSong(unsigned short k) {
   if (k >= 0x33)
     return 0;
   return &hmt_Records[k];
@@ -107,13 +107,13 @@ int hmt_GetPrice(AICHAR *p) {
    8..15, at most to 252; kind 1 sends a message from every other character whose class (0x504ad0) is id */
 
 void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k) {
-  const G11REC *e;
+  const HMTSONG *e;
   int i;
   unsigned char v;
 
   cm_SendMoveGoods(-1, p->netId, ai_TownSlot, d);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BARD_SONG, 0);
-  e = hmt_GetRecord(k);
+  e = hmt_GetSong(k);
   if (e != 0) {
     if (e->kind == 0 && e->id <= 4) {
       v = util_Random(8) + 8;
@@ -873,7 +873,7 @@ int hmt_CurrentEvent = 0; /* 0x6f0718, idx of the event in play, -1 for none */
 int hmt_Event = 0;        /* 0x6f071c, idx of the event to appear next */
 int hmt_PendingElection =
     0; /* 0x6f0720, the election to decide (0..2), -1 for none */
-const G11REC hmt_Records[51] = {
+const HMTSONG hmt_Records[51] = {
     {0, 1, 0, 1, 0x1e60, "HANDWERKSKUNST"},
     {0, 2, 0, 0, 0x1e63, "NACHTUNDNEBEL"},
     {0, 3, 0, 1, 0x1e66, "KAMPF_1"},

@@ -1,4 +1,4 @@
-/* alchwin.c -- The alchemist windows: candidates, hiring, research, funding and training shares. */
+/* alchwin.c -- The alchemist windows: candidates, hiring, research, funding and training talents. */
 struct AHMSTEP;
 struct D3SKY;
 #include "d2_types.h"
@@ -296,14 +296,14 @@ int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
 }
 
 /* 0x57c690, the alchemist's research window of the alchemist object obj ("Locations\Domizil\Alchemistry2"):
-   without an owning character only the text 0x4051 (0x182); else the places of the record at +0x65 as
+   without an owning character only the text 0x4051 (0x182); else the recipes of the record at +0x65 as
    selectable pictures (ai_ResearchSlots; rebuilt, keeping the selection, when the research state changed or
    0x32 ms passed), a progress slider and a text for the running research (ahm_ResearchState 1: text 0x404b,
-   2: 0x404c with the recipe's name, 3: 0x404d with the share's name), and two buttons (texts 0x4053, 0x4054).
-   The second (0x4054) is enabled while a place is selected and no research runs; it hands the selected place to
+   2: 0x404c with the recipe's name, 3: 0x404d with the talent's name), and two buttons (texts 0x4053, 0x4054).
+   The second (0x4054) is enabled while a recipe is selected and no research runs; it hands the selected recipe to
    ai_AlchemistSendRecipeResearch when ahm_RandomRecipe gives the owner a recipe, else the message 0x41b0. The first (0x4053) is enabled
    while no research runs and calls ai_AlchemistSendResearchStart. The right mouse button closes the window; the camera follows
-   again at the end. x / y are each place loop's own (ours, from the TL's frame): with them at function scope the
+   again at the end. x / y are each recipe loop's own (ours, from the TL's frame): with them at function scope the
    TL's build gives the frame 0x260 against the TL image's 0x25c (the TL's spill of slot->id for &ai_Goods[..] gets a
    slot of its own instead of sharing x + 0x3c's), and the code is otherwise the same */
 void ai_AlchemistResearchWindow(AIBLD *obj) {
@@ -315,18 +315,18 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
     int win2;    /* section 2's window */
     int other;   /* the button with the text 0x4053 (row[0]) */
     int start;   /* the button with the text 0x4054 (row[1]) */
-    int group;   /* the radio group of the place pictures */
-    int pics[6]; /* the place pictures */
+    int group;   /* the radio group of the recipe pictures */
+    int pics[6]; /* the recipe pictures */
   } w;
   AHMREC *rec;
   AICHAR *owner;
   int *pic;
-  AHMSLOT *slot;
+  AHMRECIPE *slot;
   int n;
   int k;
   int pid;
   int t;
-  int u; /* the first place loop's texts (the rebuild loop uses t) */
+  int u; /* the first recipe loop's texts (the rebuild loop uses t) */
 
   int state;
   int lastState;
@@ -373,7 +373,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
   }
   w.group = d2_CreateRadioGroup(0);
   n = 0;
-  slot = rec->slots;
+  slot = rec->recipes;
   pic = w.pics;
   for (k = 0; k < 6; k++, slot++) {
     int x;
@@ -391,7 +391,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
     u = d2_CreateWinText(x + 0x3c, y + 5, msg, w.win2);
     d2_Objs_ptr[u].w = d2_WinsTbl[w.win2].w / 2 - 10;
     d2_SetObjFont(u, 0x54);
-    sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->v * 252.0f), 0x4df);
+    sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->progress * 252.0f), 0x4df);
     n++;
     pic++;
   }
@@ -426,7 +426,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
       io_PrintText((intptr_t)"$C");
       w.group = d2_CreateRadioGroup(0);
       n = 0;
-      slot = rec->slots;
+      slot = rec->recipes;
       pic = w.pics;
       for (k = 0; k < 6; k++, slot++) {
         int x;
@@ -445,7 +445,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
         t = d2_CreateWinText(x + 0x3c, y + 5, line, w.win2);
         d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w / 2 - 10;
         d2_SetObjFont(t, 0x54);
-        sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->v * 252.0f), 0x4df);
+        sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->progress * 252.0f), 0x4df);
         n++;
         pic++;
       }
@@ -473,9 +473,9 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
   d2_CloseView(w.form);
   sv_CameraFollow();
 }
-/* 0x57cde0, starts the research of the place slot of the alchemist object obj (record rec) with the message 0x96
+/* 0x57cde0, starts the research of the recipe slot of the alchemist object obj (record rec) with the message 0x96
    (cm_SendLongMessage; from the building, to the owner character's netId, the game clock, flags 1, arg[0] the
-   record's id, arg[1] the place's id, arg[4] a random duration 1000 .. 66535); 0 when a research already runs
+   record's id, arg[1] the recipe's id, arg[4] a random duration 1000 .. 66535); 0 when a research already runs
    (ahm_ResearchState), else 1 */
 int ai_AlchemistSendRecipeResearch(AIBLD *obj, AHMREC *rec, int slot) {
   AIMSG msg;
@@ -490,14 +490,14 @@ int ai_AlchemistSendRecipeResearch(AIBLD *obj, AHMREC *rec, int slot) {
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
   msg.time = ai_Time_rec;
-  msg.arg[1] = rec->slots[slot].id;
-  msg.arg[0] = rec->id;
+  msg.arg[1] = rec->recipes[slot].id;
+  msg.arg[0] = rec->alchemist;
   msg.arg[4] = util_Random(0x5a0) + 1000;
   cm_SendLongMessage(&msg);
   return 1;
 }
 /* 0x57ced0, starts the alchemist object obj's own research (record rec) with the message 0x95 (cm_SendLongMessage;
-   the 0x57cde0 shape without a place: arg[0] and arg[3] the record's id, no random duration); 0 when a research
+   the 0x57cde0 shape without a recipe: arg[0] and arg[3] the record's id, no random duration); 0 when a research
    already runs (ahm_ResearchState), else 1 */
 int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
   AIMSG msg;
@@ -512,8 +512,8 @@ int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
   msg.time = ai_Time_rec;
-  msg.arg[0] = rec->id;
-  msg.arg[3] = rec->id;
+  msg.arg[0] = rec->alchemist;
+  msg.arg[3] = rec->alchemist;
   cm_SendLongMessage(&msg);
   return 1;
 }
@@ -521,7 +521,7 @@ int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
 /* 0x57cf90, the alchemist's window of the alchemist object obj ("Locations\Domizil\Alchemistry3"): without an
    owning character only the text 0x4051 (0x182); else the character panel (ai_AlchemistPanel; rebuilt when the
    research state changed or 0x32 ms passed, the character still existing: gone, the window closes), the
-   research slider and text as in ai_AlchemistResearchWindow, and the buttons: a click on one of the four share
+   research slider and text as in ai_AlchemistResearchWindow, and the buttons: a click on one of the four talent
    bars opens the skill window ai_AlchemistTrainShareWindow (obj, record, the bar), the extra button ai_AlchemistFundWindow and the button
    with the text 0x4049 ai_AlchemistRescheduleWindow (whose answer closes the window); the form is disabled meanwhile. The right
    mouse button closes the window; the camera follows again at the end */
@@ -549,7 +549,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
     int slider;  /* the panel's value slider */
     int back;    /* the button with the text 0x4049 */
     int extra;   /* the fund button */
-    int bars[4]; /* the four share bars */
+    int bars[4]; /* the four talent bars */
   } w;
   AHMREC *rec;
   AICHAR *owner;
@@ -623,22 +623,22 @@ void ai_AlchemistWindow(AIBLD *obj) {
   d2_SetObjWidth(w.bars[0], d2_WinsTbl[w.win2].w / 3 - 0x14);
   d2_SetObjFont(w.bars[0], 0x54);
   k = w.win2;
-  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x68, rec->share[0], 0x4df);
+  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x68, rec->talents[0], 0x4df);
   txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 1]);
   w.bars[1] = d2_WinCreateSlider(10, 0x82, 0xc5, line, k);
   d2_SetObjWidth(w.bars[1], d2_WinsTbl[k].w / 3 - 0x14);
   d2_SetObjFont(w.bars[1], 0x54);
-  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x86, rec->share[1], 0x4df);
+  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x86, rec->talents[1], 0x4df);
   txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 2]);
   w.bars[2] = d2_WinCreateSlider(10, 0xa0, 0xc5, line, k);
   d2_SetObjWidth(w.bars[2], d2_WinsTbl[k].w / 3 - 0x14);
   d2_SetObjFont(w.bars[2], 0x54);
-  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xa4, rec->share[2], 0x4df);
+  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xa4, rec->talents[2], 0x4df);
   txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 3]);
   w.bars[3] = d2_WinCreateSlider(10, 0xbe, 0xc5, line, k);
   d2_SetObjWidth(w.bars[3], d2_WinsTbl[k].w / 3 - 0x14);
   d2_SetObjFont(w.bars[3], 0x54);
-  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xc2, rec->share[3], 0x4df);
+  sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xc2, rec->talents[3], 0x4df);
   d2_SetForm(w.form, 3);
   w.back =
       d2_GetWinObj(w.form, 3, io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_CMD_FIRE));
@@ -704,22 +704,22 @@ void ai_AlchemistWindow(AIBLD *obj) {
       w.bars[0] = d2_WinCreateSlider(10, 0x64, 0xc5, line, k);
       d2_SetObjWidth(w.bars[0], d2_WinsTbl[k].w / 3 - 0x14);
       d2_SetObjFont(w.bars[0], 0x54);
-      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x68, rec->share[0], 0x4df);
+      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x68, rec->talents[0], 0x4df);
       txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 1]);
       w.bars[1] = d2_WinCreateSlider(10, 0x82, 0xc5, line, k);
       d2_SetObjWidth(w.bars[1], d2_WinsTbl[k].w / 3 - 0x14);
       d2_SetObjFont(w.bars[1], 0x54);
-      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x86, rec->share[1], 0x4df);
+      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0x86, rec->talents[1], 0x4df);
       txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 2]);
       w.bars[2] = d2_WinCreateSlider(10, 0xa0, 0xc5, line, k);
       d2_SetObjWidth(w.bars[2], d2_WinsTbl[k].w / 3 - 0x14);
       d2_SetObjFont(w.bars[2], 0x54);
-      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xa4, rec->share[2], 0x4df);
+      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xa4, rec->talents[2], 0x4df);
       txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 3]);
       w.bars[3] = d2_WinCreateSlider(10, 0xbe, 0xc5, line, k);
       d2_SetObjWidth(w.bars[3], d2_WinsTbl[k].w / 3 - 0x14);
       d2_SetObjFont(w.bars[3], 0x54);
-      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xc2, rec->share[3], 0x4df);
+      sv_ValueBar(d2_WinsTbl[k].w / 3 + 10, 0xc2, rec->talents[3], 0x4df);
     }
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
@@ -747,15 +747,15 @@ void ai_AlchemistWindow(AIBLD *obj) {
   d2_CloseView(w.form);
   sv_CameraFollow();
 }
-/* 0x57dc50, the share research window of the alchemist object obj (record rec) for the share idx ("Locations\Domizil\skill"):
-   the share's name (text idx + 0x4172) and description (idx + 0x4176) and, while no research runs (ahm_ResearchState)
-   and the share is not the fourth, the question 0x4046; the first answer posts the message 0x97 (cm_SendLongMessage:
-   from the building, to the owner character, the game clock, arg[0] the record's id, arg[1] the share, arg[4] a
+/* 0x57dc50, the talent research window of the alchemist object obj (record rec) for the talent idx ("Locations\Domizil\skill"):
+   the talent's name (text idx + 0x4172) and description (idx + 0x4176) and, while no research runs (ahm_ResearchState)
+   and the talent is not the fourth, the question 0x4046; the first answer posts the message 0x97 (cm_SendLongMessage:
+   from the building, to the owner character, the game clock, arg[0] the record's id, arg[1] the talent, arg[4] a
    random duration 1000 .. 66535) and closes the window; the second answer and the right mouse button close it.
    Answers 1 */
 
-/* the port's: the window's first answer, the training 0x97 of the share idx of the alchemist object obj (record rec) */
-void ai_AlchemistSendTrainShare(AIBLD *obj, AHMREC *rec, int idx) {
+/* the port's: the window's first answer, the training 0x97 of the talent idx of the alchemist object obj (rec) */
+void ai_AlchemistSendTrainTalent(AIBLD *obj, AHMREC *rec, int idx) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
@@ -764,7 +764,7 @@ void ai_AlchemistSendTrainShare(AIBLD *obj, AHMREC *rec, int idx) {
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
   msg.time = ai_Time_rec;
-  msg.arg[0] = rec->id;
+  msg.arg[0] = rec->alchemist;
   msg.arg[4] = util_Random(0x5a0) + 1000;
   msg.arg[1] = idx;
   cm_SendLongMessage(&msg);
@@ -805,7 +805,7 @@ int ai_AlchemistTrainShareWindow(AIBLD *obj, AHMREC *rec, int idx) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == t1) {
-        ai_AlchemistSendTrainShare(obj, rec, idx);
+        ai_AlchemistSendTrainTalent(obj, rec, idx);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == t2) {
         sv_PopRequest = 1;
@@ -818,10 +818,10 @@ int ai_AlchemistTrainShareWindow(AIBLD *obj, AHMREC *rec, int idx) {
   }
 }
 /* 0x57de60, the money window of the alchemist object obj ("Locations\\Domizil\\skill"; rec is not read): the
-   object's value (ahm_ObjectValue) and its tenth, the share 3 of the owning character (ahm_Share; no owner
+   object's value (ahm_ObjectValue) and its tenth, the talent 3 of the owning character (ahm_Talent; no owner
    answers 0 at once), the text 0x403a with an input field (d2_GetWinObj) set to the range tenth .. value with
    the tenth preset, each converted to the player's money (gm_ConvertMoney), and the answers 0x403b. The first answer takes the field's amount (gm_PlayerFactor) from
-   the player's character when sv_CheckGoodAmount agrees: the value is raised by amount / object value * share
+   the player's character when sv_CheckGoodAmount agrees: the value is raised by amount / object value * talent
    * 0.75 (ahm_SendAddValue, the float passed by value), the amount is moved from the player (cm_SendMoveGoods)
    and the window closes with the answer 1; the second answer and the right mouse button close it. The window
    closes with 0 when the owner is gone */
@@ -844,7 +844,7 @@ int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
   owner = ahm_OwnerChar(obj);
   if (!owner)
     return 0;
-  share = ahm_Share(owner, 3);
+  share = ahm_Talent(owner, 3);
   win = d2_OpenForm(0, 0, "Locations\\Domizil\\skill");
   d2_SetPointerSprite(0, 0);
   d2_CentreViewWindows(win);

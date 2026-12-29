@@ -27,13 +27,13 @@ typedef struct HMTCAND { /* a candidate of the election 0x4ad1c0 */
 } HMTCAND;
 
 #include "hmt_types.h"
-extern const G11REC hmt_Records[51];                   /* 0x5ed1e8 */
+extern const HMTSONG hmt_Records[51];                   /* 0x5ed1e8 */
 unsigned short hmt_RecordCount(void);                  /* 0x4ac140 */
-unsigned short hmt_RandomRecord(short k);              /* 0x4ac150 */
+unsigned short hmt_RandomSong(short k);              /* 0x4ac150 */
 unsigned short hmt_RandomTextOffset(unsigned short k); /* 0x4ac170 */
-unsigned short hmt_RecordTextId(unsigned short k,
+unsigned short hmt_SongTextId(unsigned short k,
                                 unsigned short n); /* 0x4ac1a0 */
-const G11REC *hmt_GetRecord(unsigned short k);     /* 0x4ac1e0 */
+const HMTSONG *hmt_GetSong(unsigned short k);     /* 0x4ac1e0 */
 int hmt_GetPrice(
     AICHAR *
         p); /* 0x4ac200, 500 * p's worth / the richest's, 1600..16000; 0 above p's goods value */

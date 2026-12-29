@@ -1245,8 +1245,8 @@ int ls_WriteHistory(VFSFILE *f) {
   for (i = 0; i < 4; i++) {
     LS_W(&hst_Lists[i].inUse, 4)
     for (j = 0; j < 8; j++) {
-      LS_W(&hst_Lists[i].e[j].id, 4)
-      LS_W(&hst_Lists[i].e[j].token, 4)
+      LS_W(&hst_Lists[i].slots[j].id, 4)
+      LS_W(&hst_Lists[i].slots[j].token, 4)
     }
   }
   return 1;
@@ -2201,7 +2201,7 @@ int ls_ReadBuildings(VFSFILE *f) {
       } else {
         LS_R(b->kindData, 0x30)
         b->ahm = (struct AHMREC *)mem_Alloc(sizeof(AHMREC), "AHM_INFO");
-        b->ahm->id = -1;
+        b->ahm->alchemist = -1;
       }
     } else {
       LS_R(b->kindData, 0x30)
@@ -2987,8 +2987,8 @@ int ls_ReadHistory(VFSFILE *f) {
   for (i = 0; i < 4; i++) {
     LS_R(&hst_Lists[i].inUse, 4)
     for (j = 0; j < 8; j++) {
-      LS_R(&hst_Lists[i].e[j].id, 4)
-      LS_R(&hst_Lists[i].e[j].token, 4)
+      LS_R(&hst_Lists[i].slots[j].id, 4)
+      LS_R(&hst_Lists[i].slots[j].token, 4)
     }
   }
   return 1;

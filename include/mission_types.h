@@ -6,7 +6,7 @@
 #include "ai_types.h" /* AITIME */
 
 typedef struct
-    G13MIS { /* 0x24 bytes, ai_Missions[0x80], the running missions */
+    MISSION { /* 0x24 bytes, ai_Missions[0x80], the running missions */
   int type;  /* 0x00, 0: free */
   int owner; /* 0x04, the character's netId (ai_FindOwnerMission compares AICHAR.netId) */
   AITIME time; /* 0x08, when it was given */
@@ -19,6 +19,6 @@ typedef struct
       fulfilled; /* 0x20, 1 once the mission's condition holds (he.c 0x56ce40 sets it
                     after ai_IsMissionFulfilled); the owner is then told and the record freed */
   char pad21[3];
-} G13MIS;
+} MISSION;
 
 #endif
