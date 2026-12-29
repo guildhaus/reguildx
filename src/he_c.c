@@ -7655,11 +7655,13 @@ void he_AllocStorm(AIJOB *ev) {
   ev->stormDue = 1;
   ev->end = ai_Time_rec;
 }
-/* 0x565410, the run handler of the storm event (type 0x50, its alloc handler 0x5652b0): state 0 writes the storm forecast into
-   sv_Weather for the three hours after now (clouds 1000, storm 3) and runs again two hours ahead; state 1 damages the stock of
-   the 16 buildings the alloc handler collected (gm_ChangeBuildingState, -(random(5) + 5)) once, then frees the record.
+/* 0x565410, the run handler of the storm event (type 0x50, its alloc handler 0x5652b0): state 0 writes the storm
+   forecast into sv_Weather for the three hours after now (clouds 1000, storm 3) and runs again two hours ahead; state
+   1 damages the stock of the 16 buildings the alloc handler collected (gm_ChangeBuildingState, -(random(5) + 5))
+   once, then frees the record.
    The port's: one record for the town in the events' region on every machine, where the original's copy on every
-   machine wrote the forecast and its active copy alone damaged the buildings */
+   machine wrote the forecast and its active copy alone damaged the buildings. The forecast ends with the day's 24
+   hours, which the original wrote past late in the day */
 
 void he_RunStormEvent(AIJOB *e) {
   AIBLD *b;
@@ -7667,7 +7669,7 @@ void he_RunStormEvent(AIJOB *e) {
 
   switch (e->stage) {
   case 0:
-    for (i = ai_Time_rec.hour + 1; i < ai_Time_rec.hour + 4; i++) {
+    for (i = ai_Time_rec.hour + 1; i < ai_Time_rec.hour + 4 && i < 24; i++) {
       sv_Weather.clouds[i] = 1000;
       sv_Weather.storm[i] = 3;
     }
