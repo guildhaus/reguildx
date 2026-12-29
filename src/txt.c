@@ -182,8 +182,9 @@ int txt_ParseLine(char *line, int group) {
 
 void txt_ParseRandomText(char *p) {
   int n;
-  char *s; /* @original: never assigned; VC6 packs s into p's dead argument slot, so the stores below
-              read p back from it (the original's [esp+8] reloads) */
+  /* @original: never assigned; VC6 packs s into p's dead argument slot, so the stores below read p back from it
+     (the original's [esp+8] reloads) */
+  char *s = p;
 
   if (!strncmp(p, "{r", 2)) {
     n = p[2] - '1';

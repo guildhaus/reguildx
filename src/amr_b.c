@@ -5240,6 +5240,7 @@ int ai_PickDislikedColumn(AICHAR *p) {
 
   for (i = 0; i < 6; i++)
     order[i] = i + 1;
+  k = 0;
   if (p->appliedOffice != 0)
     k = p->appliedOffice;
   else if (p->officeKind != 0)
@@ -5297,6 +5298,7 @@ int ai_PickLikedColumn(AICHAR *p) {
 
   for (i = 0; i < 6; i++)
     order[i] = i + 1;
+  k = 0;
   if (p->appliedOffice != 0)
     k = p->appliedOffice;
   else if (p->officeKind != 0)

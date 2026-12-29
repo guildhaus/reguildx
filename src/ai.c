@@ -189,8 +189,9 @@ AICHAR *ai_FindPartner(AICHAR *c) {
     for (i = 0; i < 768; i++) {
       o = &ai_Chars[i];
       id = c->id;
-      if ((i != id && o->kind == AICHAR_PLAYER) || o->kind == AICHAR_NETPLAYER ||
-          (ai_WorksForMaster(o) && (o->officeKind || o->secondOffice))) {
+      /* @original i != id held only for the first kind: a character with an office could pick itself */
+      if (i != id && (o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER ||
+                      (ai_WorksForMaster(o) && (o->officeKind || o->secondOffice)))) {
         d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0));
         if (ai_RelationMem_arr[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
                 bestf &&
@@ -2451,6 +2452,8 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
         f = ch->bld->budget * 7.8125e-06f;
       else if (ai_BTypesPtr[ch->bld->type].level == 3)
         f = ch->bld->budget * 3.90625e-06f;
+      else
+        f = 0.0f;
       f = f * 0.5f + 0.25f;
       if (ai_NSlots != 0) {
         if (ai_NEntries_pt7 != 0) {

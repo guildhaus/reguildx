@@ -58,18 +58,19 @@ unsigned short hmt_RandomTextOffset(unsigned short k) {
   return ret;
 }
 /* 0x4ac1a0, the text id of line n (at most 9) of record k: 0x1e2b + n, or 0x1e35 + n if textSet is set;
-   for an unknown record the result is undefined (in the binary: the caller's n, see below) */
+   for an unknown record the caller's n, as in the binary (see below) */
 
 unsigned short hmt_RecordTextId(unsigned short k, unsigned short n) {
   unsigned short ret;
   const G11REC *e;
 
-  if (n >= 9)
-    n = 9;
-  e = hmt_GetRecord(k);
   /* @original ret is not set when there is no record k: VC6 packs ret into n's parameter slot, dead
      once n is clamped in a register, so the binary returns the caller's unclamped n there (mov
      ax,word [n]) */
+  ret = n;
+  if (n >= 9)
+    n = 9;
+  e = hmt_GetRecord(k);
   if (e != 0) {
     if (e->textSet == 0)
       ret = n + TXT_GEDICHT_TYPEN_BARDE;

@@ -6075,7 +6075,7 @@ void he_RunRansom(AIJOB *ev) {
       share = 0.06f;
     else if (victim->heldRounds == 2)
       share = 0.04f;
-    else if (victim->heldRounds == 1)
+    else
       share = 0.02f;
     worth = gm_GetWorth(victim->id);
     ransom = (1604000.0f < (float)worth ? 1604000.0f : (float)worth) * share;

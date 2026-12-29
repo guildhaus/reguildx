@@ -230,6 +230,8 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 
   mask.h.lo = 0x807d4190;
   mask.h.hi = 1;
+  /* @original k unset without a partner: its garbage id found no building, so the decision failed */
+  k = -1;
   if (ai_Partner != 0)
     ai_PickActionBuilding(ai_Partner, 4, mask.all, 0, 100.0f, &k);
   if (k == -1) {
