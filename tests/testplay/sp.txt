@@ -6,7 +6,8 @@
 # 4.0 is the player's residence; single player's quicksave is written before it returns (done).
 # The FIGHT of 07:35 is against the first other player character, a computer, whose side the fight's AI leads.
 # The residence (4.5 of any owner, a recorded game being seeded), run down by the setup CONDITION, is renovated
-# whole: the round report's line by round_spending.
+# whole: the round report's line by round_spending. The interiors are shown (VISIT, a building of any owner): the
+# residence's, then a foundry's, open at that hour; another's residence (4.0) stays shut to the player.
 # The questions (docs/events.md): the setup ROOM gives the residence a salon, from which the player invites the first
 # other player character, a computer, whose exam decides two hours later. At the start, while its people are free (later
 # in the day they may all be out), the robbers' camp demands protection money for the residence; its collector walks
@@ -18,6 +19,8 @@ year 0 07:35 FIGHT 0 expect issued
 year 0 09:00 ANSWER 99 0 expect applied
 year 0 09:00 TREATMENT 4.0 2 expect applied
 year 0 10:00 QUICKSAVE expect issued
+year 0 11:00 VISIT 4.5 20 expect issued
+year 0 11:30 VISIT 41.0 20 expect issued
 year 0 12:00 WAGE 4.0 110 expect applied
 year 0 12:10 CONDITION 4.5 60 expect applied
 year 0 12:15 RENOVATE 4.0 2 expect applied
