@@ -1517,7 +1517,7 @@ int cm_SendExSetHE(int kind, AIJOB *p) {
   m.setHE.id = ev->id;
   m.setHE.start = ev->start;
   m.setHE.end = ev->end;
-  m.setHE.clock60 = ev->clock60;
+  m.setHE.workClock = ev->workClock;
   m.setHE.kind = kind;
   strcpy(m.setHE.name, cm_EventNames[(unsigned char)ev->kind]);
   cm_SetLongMsg(0xa0, ev->tail);
@@ -3706,7 +3706,7 @@ int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
   cm_CountEventId(id);
   return r;
 }
-/* 0x4c87a0, handler of type 0x1d ("cm_ExSetHE"): sets the start, end and clock60 times, the stage and the argument
+/* 0x4c87a0, handler of type 0x1d ("cm_ExSetHE"): sets the start, end and workClock times, the stage and the argument
    block of the event whose id the message names */
 
 int cm_ExSetHE(G17MSG *m, G17STAT *s) {
@@ -3726,7 +3726,7 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   }
   ev->start = m->setHE.start;
   ev->end = m->setHE.end;
-  ev->clock60 = m->setHE.clock60;
+  ev->workClock = m->setHE.workClock;
   ev->stage = (signed char)m->setHE.kind;
   memcpy(ev->tail, cm_LongMessage_arr, sizeof(ev->tail));
   if (s != 0) {

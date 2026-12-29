@@ -202,7 +202,7 @@ int ord_AccusationOrder(AICHAR *c, ORDMSG *m) {
   o = he_FindEvent(1, 0, HE_PROZESS);
   if (o != 0) {
     do {
-      if (o->offerWho[0] == (int)c->netId)
+      if (o->trialSeats[0] == (int)c->netId)
         return 1;
       o = he_NextEvent();
     } while (o != 0);

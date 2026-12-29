@@ -3404,16 +3404,16 @@ void main_EndRound(void) {
     io_PrintText(TXT_PANEL_AP_RUNDEN, ai_Chars[ai_PlayerId].apPerRound);
     k = 0;
     do {
-      if ((he_ApEvents[k].income != 0 || he_ApEvents[k].cost != 0 ||
+      if ((he_ApEvents[k].apIncome != 0 || he_ApEvents[k].cost != 0 ||
            he_ApEvents[k].name[0] != 0) &&
-          he_ApEvents[k].key == ai_PlayerId) {
-        if (he_ApEvents[k].income != 0) {
-          if (he_ApEvents[k].income >= 0)
+          he_ApEvents[k].chr == ai_PlayerId) {
+        if (he_ApEvents[k].apIncome != 0) {
+          if (he_ApEvents[k].apIncome >= 0)
             io_PrintText(TXT_PANEL_AP + 3, he_ApEvents[k].name,
-                         he_ApEvents[k].income);
+                         he_ApEvents[k].apIncome);
           else
             io_PrintText(TXT_PANEL_AP + 2, he_ApEvents[k].name,
-                         he_ApEvents[k].income);
+                         he_ApEvents[k].apIncome);
         } else if (he_ApEvents[k].cost > 0)
           io_PrintText(TXT_PANEL_AP + 5, he_ApEvents[k].name,
                        he_ApEvents[k].cost);

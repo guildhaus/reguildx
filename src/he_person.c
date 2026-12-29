@@ -536,71 +536,72 @@ void he_RunChurchService(AIJOB *e) {
     cm_SendExSetHE(0, e);
   }
 }
-/* 0x542960, the alloc handler of the offer event 0x2c between the figures partner1 (+0xac) and partner2 (+0xb0):
-   sets the event's end clock to ai_Time_rec and the offer clock (+0xc5) to now + 0x18 units, hour 0xa, minute 0; when
-   opts bit 2 is set it walks the other pending 0x2c offers of the same kind: an offer of the same figure only
-   shows the news 0x1bbe and re-posts this event at once, an older one of another figure moves our clock to its
-   time; at the end the offer is created (cm_SendHandOverCrimes, +0xd4) and the event posted.
+/* 0x542960, the alloc handler of the trial event 0x2c of the accuser (+0xac) against the accused (+0xb0): sets the
+   event's end clock to ai_Time_rec and the trial's clock (+0xc5) to now + 0x18 units, hour 0xa, minute 0; when opts
+   bit 2 is set it walks the other pending 0x2c trials of the same kind: a trial of the same accuser only shows the
+   news 0x1bbe and re-posts this event at once, an older one of another accuser moves our clock to its time; at the
+   end the crimes are handed over (cm_SendHandOverCrimes, +0xd4) and the event posted.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    walked the offers and handed the crimes over: its sends and post in place, its news a notice. The hand-over's
-   answer is kept in offerHandle (CM_SLOT_DONE, CM_SLOT_REFUSED), where the original kept its send slot for the run
-   to ask */
+   answer is kept in trialCrimesAnswer (CM_SLOT_DONE, CM_SLOT_REFUSED), where the original kept its send slot for the
+   run to ask */
 void he_AllocTrial(AIJOB *e) {
   AIJOB *o2;
   AICHAR *q, *p;
   AIJOB *r;
   char buf[0x100];
 
-  q = gm_FindChar(e->offerWho[1]);
-  p = gm_FindChar(e->offerWho[0]);
-  e->offerAt.clock = ai_Time_rec;
-  gm_AddTime(&e->offerAt.clock, 0x18, 0, 0);
-  e->offerAt.clock.hour = 0xa;
-  e->offerAt.clock.min = 0;
+  q = gm_FindChar(e->trialSeats[1]);
+  p = gm_FindChar(e->trialSeats[0]);
+  e->trialAt.clock = ai_Time_rec;
+  gm_AddTime(&e->trialAt.clock, 0x18, 0, 0);
+  e->trialAt.clock.hour = 0xa;
+  e->trialAt.clock.min = 0;
   e->end = ai_Time_rec;
   r = he_FindEvent(1, 0, HE_PROZESS);
   while (r != 0) {
     o2 = r;
-    if (o2->id != e->id && o2->offerAt.kind == e->offerAt.kind) {
-      if (o2->offerWho[0] == e->offerWho[0]) {
+    if (o2->id != e->id && o2->trialAt.kind == e->trialAt.kind) {
+      if (o2->trialSeats[0] == e->trialSeats[0]) {
         txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, p->id, q->id);
         he_Notice(p->netId, p->netId, buf, 0, 0x5f5, (char *)0);
         e->end = ai_Time_rec;
         cm_SendExSetHE(-1, e);
         return;
       }
-      if (e->offerAt.clock.year <= o2->offerAt.clock.year) {
-        e->offerAt.clock = o2->offerAt.clock;
-        gm_AddTime(&e->offerAt.clock, 0x18, 0, 0);
-        e->offerAt.clock.hour = 0xa;
-        e->offerAt.clock.min = 0;
+      if (e->trialAt.clock.year <= o2->trialAt.clock.year) {
+        e->trialAt.clock = o2->trialAt.clock;
+        gm_AddTime(&e->trialAt.clock, 0x18, 0, 0);
+        e->trialAt.clock.hour = 0xa;
+        e->trialAt.clock.min = 0;
       }
     }
     r = he_NextEvent();
   }
-  e->offerHandle = cm_GetSlotState(cm_SendHandOverCrimes(e->offerWho[0], e->offerWho[1], e->id, 1));
+  e->trialCrimesAnswer = cm_GetSlotState(cm_SendHandOverCrimes(e->trialSeats[0], e->trialSeats[1], e->id, 1));
   cm_SendExSetHE(0, e);
 }
-/* whether the trial's suitor hears of its answer: the original asked its active copy's machine, the suitor's home,
-   whether he is its player or the partner another machine's (0x542dd8, 0x542f7c) */
-static int he_TrialSuitorTold(AICHAR *suitor, AICHAR *partner) {
-  return AICHAR_IS_HUMAN(suitor->kind) ||
-         (AICHAR_IS_HUMAN(partner->kind) && partner != ai_HomePlayer(suitor));
+/* whether the trial's accuser hears of its answer: the original asked its active copy's machine, the accuser's home,
+   whether he is its player or the accused another machine's (0x542dd8, 0x542f7c) */
+static int he_TrialAccuserTold(AICHAR *accuser, AICHAR *accused) {
+  return AICHAR_IS_HUMAN(accuser->kind) ||
+         (AICHAR_IS_HUMAN(accused->kind) && accused != ai_HomePlayer(accuser));
 }
-/* 0x542b60, a Ghidra miss (disassembled): the run handler of the wedding offer event (see 0x542960; AIJOB.offer*). Stage 0
-   waits for the answer to the offer (cm_GetSlotState of the offer handle: 1 accepted, 2 refused). Accepted: the end
-   clock becomes the offer's clock, the partner and the suitor get the news 0x1bc0 / 0x1bbf ("_NACHRICHTEN_HS_16" /
-   "_NACHRICHTEN_HS_15"), the guests who[3] / who[4] the news 0x1bc1 (HS_11) and who[2] / who[5] the news 0x1bc2
-   (HS_12) when they are players, and the event goes on to stage 1. Refused: the suitor hears 0x1bbe and the event is
-   posted again two minutes on. Stage 1 sends the wedding party (G28REC, kind 2, flags 0xa2, its 5 or 6 members, 45
-   minutes from now, hosted by the player) and posts the event again.
+/* 0x542b60, a Ghidra miss (disassembled): the run handler of the trial event (see 0x542960; AIJOB.trial*). Stage 0
+   waits for the answer to the hand-over (cm_GetSlotState of its slot: 1 accepted, 2 refused). Accepted: the end
+   clock becomes the trial's clock, the accused and the accuser get the news 0x1bc0 / 0x1bbf ("_NACHRICHTEN_HS_16" /
+   "_NACHRICHTEN_HS_15"), the assessors trialSeats[3] / [4] the news 0x1bc1 (HS_11) and the judge and the office
+   holder trialSeats[2] / [5] the news 0x1bc2 (HS_12) when they are players, and the event goes on to stage 1.
+   Refused: the accuser hears 0x1bbe and the event is posted again two minutes on. Stage 1 sends the trial's party
+   (G28REC, kind 2, flags 0xa2, its 5 or 6 members, 45 minutes from now, hosted by the player) and posts the event
+   again.
    The port's: a shared kind, run in the events' region on every machine: the hand-over's answer is the one its alloc
-   kept (offerHandle), its sends and posts in place, its news notices; the party is made in place with the suitor's
-   home's human its host (ai_HomePlayer), the active copy's machine's.
-   A gone participant at stage 0 ends it, its crimes handed back: fixes the original's bug, which read the suitor,
-   the partner and the assessors through null pointers (0x542d6d, 0x542d80 on) */
+   kept (trialCrimesAnswer), its sends and posts in place, its news notices; the party is made in place with the
+   accuser's home's human its host (ai_HomePlayer), the active copy's machine's.
+   A gone participant at stage 0 ends it, its crimes handed back: fixes the original's bug, which read the accuser,
+   the accused and the assessors through null pointers (0x542d6d, 0x542d80 on) */
 void he_RunTrial(AIJOB *e) {
-  AICHAR *partner, *suitor, *g2, *g3, *g4, *g5, *host;
+  AICHAR *accused, *accuser, *judge, *assessor1, *assessor2, *officeHolder, *host;
   int ok;
   G28REC m;
   char buf[0x200];
@@ -611,49 +612,50 @@ void he_RunTrial(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    ok = e->offerHandle;
-    partner = gm_FindChar(e->offerWho[1]);
-    suitor = gm_FindChar(e->offerWho[0]);
-    g2 = gm_FindChar(e->offerWho[2]);
-    g3 = gm_FindChar(e->offerWho[3]);
-    g4 = gm_FindChar(e->offerWho[4]);
-    g5 = gm_FindChar(e->offerWho[5]);
-    if (partner == 0 || suitor == 0 || g2 == 0 || g3 == 0 || g4 == 0 || (e->offerWho[5] != -1 && g5 == 0)) {
-      gv_HandOverCrimes(e->offerWho[0], e->offerWho[1], e->id, 0);
+    ok = e->trialCrimesAnswer;
+    accused = gm_FindChar(e->trialSeats[1]);
+    accuser = gm_FindChar(e->trialSeats[0]);
+    judge = gm_FindChar(e->trialSeats[2]);
+    assessor1 = gm_FindChar(e->trialSeats[3]);
+    assessor2 = gm_FindChar(e->trialSeats[4]);
+    officeHolder = gm_FindChar(e->trialSeats[5]);
+    if (accused == 0 || accuser == 0 || judge == 0 || assessor1 == 0 || assessor2 == 0 ||
+        (e->trialSeats[5] != -1 && officeHolder == 0)) {
+      gv_HandOverCrimes(e->trialSeats[0], e->trialSeats[1], e->id, 0);
       e->end = ai_Time_rec;
       cm_SendExSetHE(-1, e);
       return;
     }
     if (ok == CM_SLOT_DONE) {
-      e->end = e->offerAt.clock;
-      if (AICHAR_IS_HUMAN(partner->kind)) {
-        txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_OPFER, suitor->id, &e->end,
-                   e->end.hour, g2->id, g3->id, g4->id);
-        he_Notice(partner->netId, partner->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_16");
+      e->end = e->trialAt.clock;
+      if (AICHAR_IS_HUMAN(accused->kind)) {
+        txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_OPFER, accuser->id, &e->end,
+                   e->end.hour, judge->id, assessor1->id, assessor2->id);
+        he_Notice(accused->netId, accused->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_16");
       }
-      if (he_TrialSuitorTold(suitor, partner)) {
-        txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_AUFG, partner->id,
-                   &e->end, e->end.hour, g2->id, g3->id, g4->id);
-        he_Notice(suitor->netId, suitor->netId, buf, 1, 0x5f5, "_NACHRICHTEN_HS_15");
+      if (he_TrialAccuserTold(accuser, accused)) {
+        txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_AUFG, accused->id,
+                   &e->end, e->end.hour, judge->id, assessor1->id, assessor2->id);
+        he_Notice(accuser->netId, accuser->netId, buf, 1, 0x5f5, "_NACHRICHTEN_HS_15");
       }
-      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_BEISITZER, suitor->id,
-                 partner->id, &e->end, e->end.hour);
-      if (AICHAR_IS_HUMAN(g3->kind))
-        he_Notice(g3->netId, g3->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
-      if (AICHAR_IS_HUMAN(g4->kind))
-        he_Notice(g4->netId, g4->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
-      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_RICHTER, suitor->id,
-                 partner->id, &e->end, e->end.hour);
-      if (AICHAR_IS_HUMAN(g2->kind))
-        he_Notice(g2->netId, g2->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
-      if (g5 != 0 && AICHAR_IS_HUMAN(g5->kind))
-        he_Notice(g5->netId, g5->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
+      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_BEISITZER, accuser->id,
+                 accused->id, &e->end, e->end.hour);
+      if (AICHAR_IS_HUMAN(assessor1->kind))
+        he_Notice(assessor1->netId, assessor1->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
+      if (AICHAR_IS_HUMAN(assessor2->kind))
+        he_Notice(assessor2->netId, assessor2->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
+      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_RICHTER, accuser->id,
+                 accused->id, &e->end, e->end.hour);
+      if (AICHAR_IS_HUMAN(judge->kind))
+        he_Notice(judge->netId, judge->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
+      if (officeHolder != 0 && AICHAR_IS_HUMAN(officeHolder->kind))
+        he_Notice(officeHolder->netId, officeHolder->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
       cm_SendExSetHE(1, e);
       return;
     }
-    if (he_TrialSuitorTold(suitor, partner)) {
-      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, partner->id);
-      he_Notice(suitor->netId, suitor->netId, buf, 0, 0x5f5, 0);
+    if (he_TrialAccuserTold(accuser, accused)) {
+      txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_KLAGE_ABGE, accused->id);
+      he_Notice(accuser->netId, accuser->netId, buf, 0, 0x5f5, 0);
     }
     e->end = ai_Time_rec;
     e->end.min += 2;
@@ -661,20 +663,20 @@ void he_RunTrial(AIJOB *e) {
     return;
   case 1:
     memset(&m, 0, sizeof(m));
-    m.offerKind = e->offerAt.kind;
+    m.offerKind = e->trialAt.kind;
     m.eventId = e->id;
-    m.members[0] = e->offerWho[0];
-    m.members[1] = e->offerWho[1];
-    m.members[2] = e->offerWho[2];
-    m.members[3] = e->offerWho[3];
-    m.members[4] = e->offerWho[4];
-    m.members[5] = e->offerWho[5];
-    m.used = (e->offerWho[5] != -1) + 5;
+    m.members[0] = e->trialSeats[0];
+    m.members[1] = e->trialSeats[1];
+    m.members[2] = e->trialSeats[2];
+    m.members[3] = e->trialSeats[3];
+    m.members[4] = e->trialSeats[4];
+    m.members[5] = e->trialSeats[5];
+    m.used = (e->trialSeats[5] != -1) + 5;
     m.kind = 2;
     m.flags = 0xa2;
     m.thing = -1;
-    suitor = gm_FindChar(e->offerWho[0]);
-    host = suitor != 0 ? ai_HomePlayer(suitor) : ai_FirstHomePlayer();
+    accuser = gm_FindChar(e->trialSeats[0]);
+    host = accuser != 0 ? ai_HomePlayer(accuser) : ai_FirstHomePlayer();
     m.host = host != 0 ? host->netId : -1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 0, 0x2d, 0);
@@ -756,10 +758,10 @@ void he_RunThreat(AIJOB *e) {
    event's end clock (AIJOB.end) to ai_Time_rec, so it is due at once */
 void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
 /* the port's: the denunciation 0x2f's alloc in the events' region on every machine: due now (he_RunDueNow, the
-   original's), and a human judge (offerWho[2]) is asked for a day, as the original's window waited from its
+   original's), and a human judge (trialSeats[2]) is asked for a day, as the original's window waited from its
    opening */
 static void he_AllocDenounce(AIJOB *e) {
-  AICHAR *judge = gm_FindChar(e->offerWho[2]);
+  AICHAR *judge = gm_FindChar(e->trialSeats[2]);
 
   he_RunDueNow(e);
   if (judge != 0 && AICHAR_IS_HUMAN(judge->kind))
@@ -769,8 +771,8 @@ static void he_AllocDenounce(AIJOB *e) {
 /* 0x5432f0's stage 0, the window of the denunciation 0x2f (he.h HEWINDOW): "Berufe\Messagebox_Meisterpruefung"
    (news 0x5ec) with the text 0x1763 (the denouncer, the culprit) and the voice "_NACHRICHTEN_HS_20" */
 static void he_DenounceWindow(AIJOB *e) {
-  AICHAR *p = gm_FindChar(e->offerWho[0]);
-  AICHAR *q = gm_FindChar(e->offerWho[1]);
+  AICHAR *p = gm_FindChar(e->trialSeats[0]);
+  AICHAR *q = gm_FindChar(e->trialSeats[1]);
 
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
   if (e->slot == 0 || p == 0 || q == 0)
@@ -796,8 +798,8 @@ static void he_DenounceDecided(AICHAR *p, AICHAR *q, AICHAR *r, int believed) {
 }
 
 /* 0x5432f0, a Ghidra miss (disassembled): the run handler of the denunciation event 0x2f (its init he_RunDueNow) of
-   the culprit offerWho[0] (p), the denouncer offerWho[1] (q) and the judge offerWho[2] (r); gone ones end it, and a
-   judge who is no player skips to stage 2. Stage 0 opens the window "Berufe\Messagebox_Meisterpruefung" (news
+   the culprit trialSeats[0] (p), the denouncer trialSeats[1] (q) and the judge trialSeats[2] (r); gone ones end it, and
+   a judge who is no player skips to stage 2. Stage 0 opens the window "Berufe\Messagebox_Meisterpruefung" (news
    0x5ec) with the text 0x1763 and the voice "_NACHRICHTEN_HS_20", due in a day. Stage 1 waits for the answer in that
    window (d2_ClickId 0: believed, 1: not) or for the due time (then stage 2). Stage 2 decides by chance
    (gm_Mix(q, p, 4) + a random 0 .. 1 below 1: not believed). Believed: q hears 0x1764 and p's relation to r drops by
@@ -810,9 +812,9 @@ void he_RunDenounceMsg(AIJOB *e) {
   AICHAR *p, *q, *r;
   float f;
 
-  p = gm_FindChar(e->offerWho[0]);
-  q = gm_FindChar(e->offerWho[1]);
-  r = gm_FindChar(e->offerWho[2]);
+  p = gm_FindChar(e->trialSeats[0]);
+  q = gm_FindChar(e->trialSeats[1]);
+  r = gm_FindChar(e->trialSeats[2]);
   if (e->stage == -2 || p == 0 || q == 0 || r == 0) {
     he_FreeEvent(e);
     return;
@@ -976,12 +978,12 @@ void he_AllocFeastInvitation(AIJOB *e) {
     he_AskQuestion(e, HE_INVITATION_ASK_HOURS);
 }
 /* the examiner of the feast invitation e and where its guests are: the owner of the building e->from with its feast
-   table object (examAt 0), or the host of the feast event examFeast (examAt 1); 0 when gone */
+   table object (inviteFrom 0), or the host of the feast event inviteFeast (inviteFrom 1); 0 when gone */
 static AICHAR *he_InvitationHost(AIJOB *e, AIBLD **bld, AIOBJ **table, AIJOB **feast) {
   *bld = 0;
   *table = 0;
   *feast = 0;
-  if (e->examAt == 0) {
+  if (e->inviteFrom == 0) {
     gm_FindById(bld, 0, 0, e->from);
     if (*bld == 0)
       return 0;
@@ -990,8 +992,8 @@ static AICHAR *he_InvitationHost(AIJOB *e, AIBLD **bld, AIOBJ **table, AIJOB **f
       return 0;
     return &ai_Chars[(*bld)->owner];
   }
-  if (e->examAt == 1) {
-    *feast = he_EventById(e->examFeast);
+  if (e->inviteFrom == 1) {
+    *feast = he_EventById(e->inviteFeast);
     if (*feast == 0 || (*feast)->kind != HE_FEST)
       return 0;
     return &ai_Chars[(*feast)->chr];
@@ -1003,7 +1005,7 @@ static int he_InvitedAt(AIJOB *e, AIOBJ *table, AIJOB *feast, AICHAR *cand) {
   int i;
 
   for (i = 0; i < 4; i++)
-    if ((e->examAt == 0 ? table->feast.guests[i] : feast->festGuests[i]) == (int)cand->netId)
+    if ((e->inviteFrom == 0 ? table->feast.guests[i] : feast->festGuests[i]) == (int)cand->netId)
       break;
   return i;
 }
@@ -1025,7 +1027,7 @@ static void he_InvitationDeclined(AIJOB *e, AIOBJ *table, AIJOB *feast, AICHAR *
 
   if (i == 4)
     return;
-  if (e->examAt == 0) {
+  if (e->inviteFrom == 0) {
     cm_BeginFieldBlock(table, table->objId);
     cm_AddFieldDelta(sizeof(int), 1, AI_FIELD(AIOBJ, feast.guests[i]), &none);
     cm_SendFieldDeltas();
@@ -1050,16 +1052,16 @@ static void he_FeastInvitationWindow(AIJOB *e) {
   if (e->slot == 0)
     return;
   d2_SetForm(e->slot->win, 0);
-  if (e->examAt == 0)
-    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG, bld->owner, cand->id, e->examText, bld, master->id, cand->id);
+  if (e->inviteFrom == 0)
+    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG, bld->owner, cand->id, &e->inviteWhen, bld, master->id, cand->id);
   else
-    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG + 1, master->id, cand->id, e->examText, master->id, cand->id);
+    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG + 1, master->id, cand->id, &e->inviteWhen, master->id, cand->id);
   snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_28", 0);
 }
 /* 0x543ac0, a Ghidra miss (disassembled): the run handler of the master exam at a feast (kind 0x36). The examiner is
-   the owner of the building e->from, the guests read from its feast table object (gm_Query kind 0x17), or (examAt 1)
-   the host of the feast event examFeast (kind 0x37) with that event's guests; the candidate is the event's character,
-   and one who is no player (kind 6 / 7) skips to stage 2. Stage 0 opens the window
+   the owner of the building e->from, the guests read from its feast table object (gm_Query kind 0x17), or (inviteFrom
+   1) the host of the feast event inviteFeast (kind 0x37) with that event's guests; the candidate is the event's
+   character, and one who is no player (kind 6 / 7) skips to stage 2. Stage 0 opens the window
    "Berufe\Messagebox_Meisterpruefung" (news 0x5ec) with the text 0x1770 / 0x1771 and the voice "_NACHRICHTEN_HS_28",
    due in a day. Stage 1 waits for the answer in that window (d2_ClickId 0: passed, 1: failed) or for the due time
    (then stage 2); stage 2 decides by ai_MasterExamPassed. Passed: the examiner hears 0x1785; failed: the candidate
@@ -1107,23 +1109,23 @@ void he_RunFeastInvitation(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x544070, a Ghidra miss (disassembled): the alloc handler of the tribute event 0x35, once it is started (opts bit 4
-   clear). Without its collector (tributeChr) the event is re-posted; with more than four tribute events running it is
-   re-posted and the event's character hears the delay (ai_ShowTributeDelayedNews). Else it runs from now to a day
-   later (tributeEnd), the first round due in a minute; the character pays 1 (gm_SendApDelta) and is accused
-   (gv_Accuse 3, 1 with the collector and the character's home building), the round robin over all 0x300 characters
-   starts at a random one with a random stride, and the character's skill 4 is kept. A collector holding the good
-   0x15c re-posts it and tells of the claim (ai_ShowTributeClaimNews), else ai_ShowTributeCollectNews and the event is
-   posted with key 0.
+/* 0x544070, a Ghidra miss (disassembled): the alloc handler of the pamphlet event 0x35, once it is started (opts bit
+   4 clear). Without its victim (pamphletVictim) the event is re-posted; with more than four pamphlet events running
+   it is re-posted and the event's character hears the delay (ai_ShowTributeDelayedNews). Else it runs from now to a
+   day later (pamphletUntil), the first round due in a minute; the character pays 1 AP (gm_SendApDelta) and the
+   victim is accused (gv_Accuse 3, 1 with the character and the character's home building), the round robin over all
+   0x300 characters starts at a random one with a random stride, and the character's skill 4 is kept. A victim
+   holding the good 0x15c (ob_SCHUTZKREUZ) re-posts it and tells of the claim (ai_ShowTributeClaimNews), else
+   ai_ShowTributeCollectNews and the event is posted with key 0.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place, its news notices (ai_NoticeTributeClaim
    tells both humans where they play, where the original's test told its own machine's player alone) */
 void he_AllocPamphlet(AIJOB *e) {
-  AICHAR *coll;
+  AICHAR *victim;
   int n = 0;
 
-  coll = gm_FindChar(e->tributeChr);
-  if (coll == 0) {
+  victim = gm_FindChar(e->pamphletVictim);
+  if (victim == 0) {
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
     return;
@@ -1141,70 +1143,70 @@ void he_AllocPamphlet(AIJOB *e) {
   }
   e->end = ai_Time_rec;
   e->start = ai_Time_rec;
-  e->tributeEnd = ai_Time_rec;
+  e->pamphletUntil = ai_Time_rec;
   gm_AddTime(&e->end, 0, 1, 0);
-  gm_AddTime(&e->tributeEnd, 0x18, 0, 0);
+  gm_AddTime(&e->pamphletUntil, 0x18, 0, 0);
   gm_SendApDelta(ai_Chars[e->chr].netId, -1);
-  gv_Accuse(3, 1, ai_Chars[e->chr].netId, e->tributeChr,
+  gv_Accuse(3, 1, ai_Chars[e->chr].netId, e->pamphletVictim,
             ai_Chars[e->chr].bld2 != 0 ? ai_Chars[e->chr].bld2->id : -1);
-  e->tributeNext = util_Random(0x300);
-  e->tributeStride = ai_CharWalkSteps[util_Random(0x10)];
-  e->tributeSkill = gm_GetSkill(&ai_Chars[e->chr], 4);
-  e->tributeLeft = 0x300;
-  if (ai_InventoryHas(coll, ob_SCHUTZKREUZ) != 0) {
+  e->pamphletNext = util_Random(0x300);
+  e->pamphletStride = ai_CharWalkSteps[util_Random(0x10)];
+  e->pamphletSkill = gm_GetSkill(&ai_Chars[e->chr], 4);
+  e->pamphletLeft = 0x300;
+  if (ai_InventoryHas(victim, ob_SCHUTZKREUZ) != 0) {
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
-    ai_NoticeTributeClaim(coll, &ai_Chars[e->chr]);
+    ai_NoticeTributeClaim(victim, &ai_Chars[e->chr]);
     return;
   }
-  ai_ShowTributeCollectNews(coll);
+  ai_ShowTributeCollectNews(victim);
   cm_SendExSetHE(0, e);
 }
 
 /* ---- drafted out of address order (the big 0x53f6b0 / 0x541b40 / 0x5437c0 are still missing above this point; move the functions below into address order when those exist) ---- */
 
-/* 0x544330, the run handler of the tribute event 0x35: ends it at stage -1 / -2; runs once started (opts bit 4
-   clear) and once its last post is settled (exSlot -1 or cm_GetSlotState nonzero). Without its collector (tributeChr) it
-   re-posts itself a minute later. Else one round visits up to 0x10 of the characters left (from tributeNext, stepping
-   tributeStride mod 0x300): each living one (id not 0xffff, health above 0) of a kind below 10 other than the
-   collector gets the relation change 1 - 10 * gm_Mix2(tributeSkill, its skill 4) from him, doubled while the
-   event's character holds the good 0x2c5. While tributeEnd is later than now the next round is due in an hour,
+/* 0x544330, the run handler of the pamphlet event 0x35: ends it at stage -1 / -2; runs once started (opts bit 4
+   clear) and once its last post is settled (exSlot -1 or cm_GetSlotState nonzero). Without its victim (pamphletVictim)
+   it re-posts itself a minute later. Else one round visits up to 0x10 of the characters left (from pamphletNext,
+   stepping pamphletStride mod 0x300): each living one (id not 0xffff, health above 0) of a kind below 10 other than the
+   victim gets the relation change 1 - 10 * gm_Mix2(pamphletSkill, its skill 4) from him, doubled while the
+   event's character holds the good 0x2c5. While pamphletUntil is later than now the next round is due in an hour,
    else the event is re-posted a minute later.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place */
 void he_RunPamphlet(AIJOB *ev) {
   AIJOB *e = ev;
-  AICHAR *coll, *owner;
+  AICHAR *victim, *owner;
   int mul, left, next, i, delta;
   float f;
 
-  coll = gm_FindChar(e->tributeChr);
+  victim = gm_FindChar(e->pamphletVictim);
   owner = gm_FindChar(e->netId);
   mul = 1;
   if (e->stage == -1 || e->stage == -2) {
     he_FreeEvent(ev);
     return;
   }
-  if (coll == 0) {
+  if (victim == 0) {
     gm_AddTime(&e->end, 0, 1, 0);
     cm_SendExSetHE(-1, ev);
     return;
   }
   if (owner != 0)
     mul = (ai_InventoryHas(owner, ob_MAGISCHE_TINTE) != 0) + 1;
-  left = e->tributeLeft;
-  next = e->tributeNext;
+  left = e->pamphletLeft;
+  next = e->pamphletNext;
   for (i = 0; left != 0 && i < 0x10;
-       i++, left = --e->tributeLeft, next = (e->tributeStride + next) % 0x300) {
-    if (ai_Chars[next].id != 0xffff && (int)ai_Chars[next].netId != e->tributeChr &&
+       i++, left = --e->pamphletLeft, next = (e->pamphletStride + next) % 0x300) {
+    if (ai_Chars[next].id != 0xffff && (int)ai_Chars[next].netId != e->pamphletVictim &&
         ai_Chars[next].kind < AICHAR_FIRST_SPECIAL && ai_Chars[next].health > 0) {
-      f = -gm_Mix2(e->tributeSkill, gm_GetSkill(&ai_Chars[next], 4));
+      f = -gm_Mix2(e->pamphletSkill, gm_GetSkill(&ai_Chars[next], 4));
       delta = (int)(f * 10.0f + 1.0f) * mul;
-      cm_SendRelations(e->tributeChr, ai_Chars[next].netId, delta, 1);
+      cm_SendRelations(e->pamphletVictim, ai_Chars[next].netId, delta, 1);
     }
   }
-  e->tributeNext = next;
+  e->pamphletNext = next;
   e->end = ai_Time_rec;
-  if (gm_CompareTime(&e->tributeEnd, &ai_Time_rec) == 1) {
+  if (gm_CompareTime(&e->pamphletUntil, &ai_Time_rec) == 1) {
     gm_AddTime(&e->end, 1, 0, 0);
     return;
   }
@@ -2323,8 +2325,8 @@ void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
    sound "NeueMessage_s_01" (unless the game state is 2), the heading 0x1d6c, the challenger's special-amount row
    (ai_AmountRowStatus / ai_DrawAmountRow, its control clickable) and the challenge 0x1d6b */
 static void he_DuelChallengeWindow(AIJOB *e) {
-  AIJOB *duel = he_FindEvent(1, 1, e->duelDuelId);
-  AICHAR *p = duel != 0 ? gm_FindChar(duel->partner1) : 0;
+  AIJOB *insult = he_FindEvent(1, 1, e->challengeInsult);
+  AICHAR *p = insult != 0 ? gm_FindChar(insult->partner1) : 0;
   LCAMOUNTROW row; /* p's special-amount row */
 
   if (p == 0)
@@ -2345,13 +2347,13 @@ static void he_DuelChallengeWindow(AIJOB *e) {
     d2_Objs_ptr[row.ctl[0]].user = row.rec;
   }
   d2_SetForm(e->slot->win, 3);
-  io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, duel->duelNewsArg1, p->id, duel->duelNewsArg2, p->id);
+  io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, insult->insultOccasion, p->id, insult->insultText, p->id);
 }
 
 /* 0x547430, a Ghidra miss (disassembled): the run handler of the duel challenge event 0x46 (its alloc handler
-   0x547170): duelId names the duel event, its partner1 the challenger p, partner2 the challenged q. With the
-   stage -1 / -2 or the duel, p or q gone both events end (the slot released, the duel posted -1). Stage 0 opens
-   the event slot "Special\Beleidigung" (no slot: the event is freed), plays "NeueMessage_s_01" (unless the game
+   0x547170): challengeInsult names the insult event 0x47, its partner1 the challenger p, partner2 the challenged q.
+   With the stage -1 / -2 or the insult, p or q gone both events end (the slot released, the insult posted -1). Stage 0
+   opens the event slot "Special\Beleidigung" (no slot: the event is freed), plays "NeueMessage_s_01" (unless the game
    state is 2), prints the news 0x1d6c, p's special-amount row (ai_AmountRowStatus / ai_DrawAmountRow, its control
    clickable) and the news 0x1d6b; the answer is due in two hours. Stage 1: past that time, or with the second
    choice, q declines (he_DuelDeclined); the first choice accepts (he_DuelAccepted); then the slot is released and
@@ -2360,18 +2362,18 @@ static void he_DuelChallengeWindow(AIJOB *e) {
    event_answer; this handler runs in the events' region on every machine: the answer accepts or declines as the
    original's choices did, another click ends it alone, the two hours' end declines */
 void he_RunDuelChallenge(AIJOB *e) {
-  AIJOB *duel;
+  AIJOB *insult;
   AICHAR *q = 0, *p = 0;
 
-  duel = he_FindEvent(1, 1, e->duelDuelId);
-  if (duel != 0) {
-    q = gm_FindChar(duel->partner2);
-    p = gm_FindChar(duel->partner1);
+  insult = he_FindEvent(1, 1, e->challengeInsult);
+  if (insult != 0) {
+    q = gm_FindChar(insult->partner2);
+    p = gm_FindChar(insult->partner1);
   }
-  if (e->stage == -1 || e->stage == -2 || duel == 0 || q == 0 || p == 0) {
-    if (duel != 0) {
-      duel->end = ai_Time_rec;
-      cm_SendExSetHE(-1, duel);
+  if (e->stage == -1 || e->stage == -2 || insult == 0 || q == 0 || p == 0) {
+    if (insult != 0) {
+      insult->end = ai_Time_rec;
+      cm_SendExSetHE(-1, insult);
     }
     he_FreeEvent(e);
     return;
@@ -2379,10 +2381,10 @@ void he_RunDuelChallenge(AIJOB *e) {
   switch (e->stage) {
   case HE_QUESTION_ASKING:
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
-    he_DuelDeclined(duel, p, q);
+    he_DuelDeclined(insult, p, q);
     break;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    he_DuelAccepted(duel, p, q);
+    he_DuelAccepted(insult, p, q);
     break;
   }
   he_FreeEvent(e);

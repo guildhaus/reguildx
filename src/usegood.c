@@ -1313,8 +1313,8 @@ done:
   return ret;
 }
 /* 0x5d1830, the use callback of the Domizil good 0x15c (the +0x14 pointer of the table entry 0x62c4ac):
-   walks the running tribute events 0x35 (0x53e400 (1, 0, 0x35) / 0x53e300) and, for each whose collector
-   ev->tributeChr is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
+   walks the running pamphlet events 0x35 (0x53e400 (1, 0, 0x35) / 0x53e300) and, for each whose victim
+   ev->pamphletVictim is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
    and sends the event with its end time ai_Time_rec (he_SendDueNow, -1; the original set the end in the record
    first, 0x4c4c60). Returns 1. The port's: a computer's claim tells by notices (ug_News) and posts the event in
    place */
@@ -1325,7 +1325,7 @@ int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
   (void)use;
   ev = he_FindEvent(1, 0, HE_PAMPHLET);
   while (ev != 0) {
-    if ((int)ch->netId == ev->tributeChr) {
+    if ((int)ch->netId == ev->pamphletVictim) {
       if (ch->kind == AICHAR_PLAYER) {
         ai_ShowTributeClaimNews(ch, &ai_Chars[ev->chr]);
         he_SendDueNow(-1, ev);

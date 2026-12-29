@@ -584,7 +584,7 @@ static void tp_Purchase(const TPSTEP *st, const char *line) {
       return;
     }
     for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, b->id); o != 0; o = he_NextEvent())
-      if (o->saleObj == rec->objId && o->saleGood == good)
+      if (o->objUpgradeFrom == rec->objId && o->objUpgradeGood == good)
         break;
     if (o != 0) {
       netsum_Trace("testplayer: skipped \"%s\": building %d has the goods %d on order", line, b->id, good);
@@ -1585,7 +1585,7 @@ static void tp_Trial(const TPSTEP *st, const char *line) {
   int count, i, k, booked = 0;
 
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent())
-    if (ev->offerWho[0] == me->netId) {
+    if (ev->trialSeats[0] == me->netId) {
       netsum_Trace("testplayer: skipped \"%s\": the player accuses in the trial %d", line, ev->id);
       return;
     }

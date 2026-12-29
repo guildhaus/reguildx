@@ -1092,7 +1092,7 @@ int ls_WriteAvatars(void *f) { return gv_WriteAvatars(f); }
    size 0xa0 of their tail, then each used record in pieces (kind, id, chr, netId, from, the 12 words, the three
    clocks, stage, opts, the eight ids one by one, the text: its size and bytes, or a 0 when it has none, and the 0xa0
    bytes from +0xac); then the used carried-goods records (gm_CarryRecords, ref != 0: the id of the event ref points to,
-   ttl, hasValue, owner, value, spec, data) and the used AP events (he_ApEvents with income, cost or a name). The
+   ttl, hasValue, owner, value, spec, data) and the used AP events (he_ApEvents with apIncome, cost or a name). The
    reader is 0x51fb90. Returns 1, 0 when a write fails */
 static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
   int k;
@@ -1106,7 +1106,7 @@ static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
   LS_W(job->words14, 0x30)
   LS_W(&job->start, 0xe)
   LS_W(&job->end, 0xe)
-  LS_W(&job->clock60, 0xe)
+  LS_W(&job->workClock, 0xe)
   LS_W(&job->stage, 4)
   LS_W(&job->opts, 1)
   for (k = 0; k < 8; k++) {
@@ -1176,18 +1176,18 @@ int ls_WriteEventTables(VFSFILE *f) {
 
   n = 0;
   for (i = 0; i < 0x100; i++) {
-    if (he_ApEvents[i].income != 0 || he_ApEvents[i].cost != 0 ||
+    if (he_ApEvents[i].apIncome != 0 || he_ApEvents[i].cost != 0 ||
         he_ApEvents[i].name[0] != 0)
       n++;
   }
   LS_W(&n, 4)
   for (i = 0; i < 0x100; i++) {
-    if (he_ApEvents[i].income == 0 && he_ApEvents[i].cost == 0 &&
+    if (he_ApEvents[i].apIncome == 0 && he_ApEvents[i].cost == 0 &&
         he_ApEvents[i].name[0] == 0)
       continue;
-    LS_W(&he_ApEvents[i].counter, 1)
-    LS_W(&he_ApEvents[i].key, 4)
-    LS_W(&he_ApEvents[i].income, 4)
+    LS_W(&he_ApEvents[i].roundsLeft, 1)
+    LS_W(&he_ApEvents[i].chr, 4)
+    LS_W(&he_ApEvents[i].apIncome, 4)
     LS_W(&he_ApEvents[i].cost, 4)
     LS_W(he_ApEvents[i].name, 0x40)
   }
@@ -2816,7 +2816,7 @@ int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
    clocks, stage, opts, the eight ids from version 0x1002f, the text's size and buffer (mem_Alloc "messagebox")
    or 0, and the kind-specific block +0xac: the kind 0xc gets a 0x58-byte "f3_alwin_t:d" record at +0xbc, the
    kind 0xd -1 in it and, for stage 6, the byte +0xd0 = 0); the records flagged 8 go to he_QuickList; then the
-   used gm_CarryRecords records and the used he_ApEvents (counter, key, income, cost and name). Returns 1, 0 when a
+   used gm_CarryRecords records and the used he_ApEvents (roundsLeft, chr, apIncome, cost and name). Returns 1, 0 when a
    read fails */
 
 /* one record of the event table into he_Evts[idx]: listed in he_QuickList when flagged 8, counted */
@@ -2832,7 +2832,7 @@ static int ls_ReadEvent(VFSFILE *f, int idx, int size2) {
   LS_R(rec->words14, 0x30)
   LS_R(&rec->start, 0xe)
   LS_R(&rec->end, 0xe)
-  LS_R(&rec->clock60, 0xe)
+  LS_R(&rec->workClock, 0xe)
   LS_R(&rec->stage, 4)
   LS_R(&rec->opts, 1)
   if (ls_Version >= 0x1002f) {
@@ -2919,9 +2919,9 @@ int ls_ReadEventTables(VFSFILE *f) {
   }
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
-    LS_R(&he_ApEvents[i].counter, 1)
-    LS_R(&he_ApEvents[i].key, 4)
-    LS_R(&he_ApEvents[i].income, 4)
+    LS_R(&he_ApEvents[i].roundsLeft, 1)
+    LS_R(&he_ApEvents[i].chr, 4)
+    LS_R(&he_ApEvents[i].apIncome, 4)
     LS_R(&he_ApEvents[i].cost, 4)
     LS_R(he_ApEvents[i].name, 0x40)
   }

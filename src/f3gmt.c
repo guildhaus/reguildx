@@ -2430,7 +2430,7 @@ void cm_SendBoss(int charId, int bldId);                             /* 0x4c5540
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
                             int a7, char *jump, char *text2); /* 0x53dee0 */
 void he_EndPersonEvents(struct AICHAR *p);  /* 0x5538b0 */
-void he_EndKind23Events(struct AICHAR *ev); /* 0x568aa0 */
+void he_EndLoansWith(struct AICHAR *ev); /* 0x568aa0 */
 
 /* 0x502570, the string-table number (0x60e + n) of the picture of the good o (an object of the kinds 2 / 6): the pairs (prototype number, n) of a local table (0x13 -> 1, 0x54 -> 2, 0x15 -> 4 ..), searched for the object's prototype number up to the 0 entry; -1 when it is not in it or the object is of another kind */
 int gm_GoodPicture(AIOBJ *o) {
@@ -2695,7 +2695,7 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
       cm_SendBoss(ch->netId, bl->id);
   }
   /* the port's: the end goes in the message only. The original stamped it into the buyer's copy of the offer and
-     kept the slot there, so the buyer's minute step ran a round of the offer (he_RunTheft: a draw of the
+     kept the slot there, so the buyer's minute step ran a round of the offer (he_RunBuildingSale: a draw of the
      simulation's generator) that the other machines did not, until the message reached them */
   if (job != 0) {
     AIJOB ended = *job;
@@ -3052,13 +3052,13 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
     v = 0;
   return v;
 }
-/* 0x503c20, releases what hangs on the character c before it dies or its slot is freed (nothing for a free slot, id 0xffff): moves it out of its group (sv_MoveToGroup), ends the events it takes part in (he_EndPersonEvents, he_EndKind23Events), the empty callback 0x44ee40 and gives up its offices (amt_ClearOffices) */
+/* 0x503c20, releases what hangs on the character c before it dies or its slot is freed (nothing for a free slot, id 0xffff): moves it out of its group (sv_MoveToGroup), ends the events it takes part in (he_EndPersonEvents, he_EndLoansWith), the empty callback 0x44ee40 and gives up its offices (amt_ClearOffices) */
 
 void gm_ReleaseCharacter(AICHAR *c) {
   if (c != 0 && c->id != 0xffff) {
     sv_MoveToGroup(0, 0, c->id, 0);
     he_EndPersonEvents(c);
-    he_EndKind23Events(c);
+    he_EndLoansWith(c);
     d3io_NoopCallback(c);
     amt_ClearOffices(c);
   }
@@ -6223,7 +6223,7 @@ int gm_SumListAmounts(void *list, unsigned char p) {
 }
 
 /* unlinked: gm_SumListAmounts without the player it does not read; LINK folds it (/OPT:ICF) into gm_SumListAmounts,
-   0x509e30 (the same code), where the original's one-push calls of he_AllocTheft, ai_WineCellarWindow and
+   0x509e30 (the same code), where the original's one-push calls of he_AllocBuildingSale, ai_WineCellarWindow and
    ai_MoneyExchangeWindow point (add esp, 4) */
 int gm_SumListMoney(void *list) {
   int s;
@@ -7238,7 +7238,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
         state = 2;
       if (state == 2) {
         for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, bl->id); o != 0; o = he_NextEvent())
-          if (o->saleObj == ob->objId && o->saleGood == gm_TreeNodes[i].id) {
+          if (o->objUpgradeFrom == ob->objId && o->objUpgradeGood == gm_TreeNodes[i].id) {
             state = 3;
             break;
           }
@@ -7344,7 +7344,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
               break;
       } else {
         for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, bl->id); o != 0; o = he_NextEvent())
-          if (o->saleObj == ob->objId && o->saleGood == gm_TreeNodes[i].id)
+          if (o->objUpgradeFrom == ob->objId && o->objUpgradeGood == gm_TreeNodes[i].id)
             break;
       }
       if (o != 0)

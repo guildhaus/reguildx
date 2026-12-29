@@ -152,7 +152,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 - **The round's figures** (the round report's lines): the masters, the renovations and the goods made book them in
   place on every machine; the windows by the command `round_spending`. At the day end's message every machine rolls
   every human's figures into the totals (`main_CloseRoundFigures`); a booking after it goes into the next round.
-  The shared events book theirs in place on every machine: the construction's payment, the customers' cost, the dark
+  The shared events book theirs in place on every machine: the construction's payment, the worker hires' cost, the dark
   deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms. A fight books its loot
   (`lootTakings`) on the machine that runs it, and netsum keeps it and its total (`missionMoney[1]`) local.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,

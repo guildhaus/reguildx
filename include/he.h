@@ -126,8 +126,8 @@ extern char he_OptsPathArr
 #define HE_PRODUCTION_SENT (-2)
 #define HE_PRODUCTION_REFUSED (-3)
 #define HE_PRODUCTION_NO_INPUTS (-4) /* refused for want of the inputs or room (cm.c cm_ExMakeGoods' kind 8) */
-/* AIJOB.customersPerson when the customers event's spawn made none (he_c.c he_RunHireWorker) */
-#define HE_NO_CUSTOMER (-1)
+/* AIJOB.workerHired when the worker hire's spawn made none (he_c.c he_RunHireWorker) */
+#define HE_NO_HIRE (-1)
 /* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */
@@ -309,21 +309,22 @@ void he_CountDownApEvents(void);
 typedef struct
     HEAPEVENT { /* 0x50 bytes, an AP event (0x100 of them at 0x758ca0, he_AddApEvent) */
   signed char
-      counter; /* 0x00, rounds left (he_CountDownApEvents counts it down, 2 at the start) */
+      roundsLeft; /* 0x00, he_CountDownApEvents counts it down, 2 at the start */
   char pad01[3];
-  int key; /* 0x04, the character it belongs to */
-  int income; /* 0x08, summed by he_SumApEvents into the round's money (main.c 0x537de0) */
-  int cost; /* 0x0c, summed by he_SumApEventCosts and taken from the player at the round change */
+  int chr; /* 0x04, the ai_Chars index of the character it belongs to */
+  int apIncome; /* 0x08, summed by he_SumApEvents into the character's AP of the round (main.c 0x537de0) */
+  int cost; /* 0x0c, money, not AP: summed by he_SumApEventCosts, which the round change takes from the player in
+                the town's currency (main.c cm_SendMoveGoodsUnchecked) */
   char name[0x40]; /* 0x10, 0x3f characters */
 } HEAPEVENT;
 #pragma pack(pop)
 extern HEAPEVENT he_ApEvents[0x100]; /* 0x758ca0, the AP events */
-int he_SumApEvents(int key);
+int he_SumApEvents(int chr);
 /* 0x53eec0, registers an AP event, returns it (0 when full). The port's: its callers run in a shared region (the
    round's, the events'), so every machine has the same entries in the same slots; an older save's load registers
    the ones its queues held (ls.c ls_TakeQueuedApEvents) */
-HEAPEVENT *he_AddApEvent(int key, char *name, int income, int cost);
-int he_SumApEventCosts(int key);
+HEAPEVENT *he_AddApEvent(int chr, char *name, int apIncome, int cost);
+int he_SumApEventCosts(int chr);
 void he_PostEvent6d(void);
 void he_PostEvent6b(void);
 void he_PostEvent7a(void);
@@ -428,7 +429,7 @@ struct AIJOB *ai_FindCurseEvent(struct AIBLD *a);            /* 0x5741d0 */
 int he_HasGraveWork(
     struct AIBLD *bld, int size,
     int index); /* 0x573200, 1 when a work event 0x8d of bld is pending on the grave (size, index) */
-int he_NoEvent35Pair(struct AICHAR *a, struct AICHAR *b,
+int he_NoPamphletAgainst(struct AICHAR *a, struct AICHAR *b,
                      int *count); /* 0x553db0 */
 
 extern unsigned char

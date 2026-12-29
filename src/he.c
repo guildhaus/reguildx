@@ -157,7 +157,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 int gm_SumListMoney(
     void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocTheft pushes only the list */
+        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocBuildingSale pushes only the list */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
@@ -1138,7 +1138,7 @@ void he_FreeGfxInfo(HEGFXINFO *g) {
 }
 /* 0x53e8b0, adds the gfx info of the event `ev` by its kind when it has none (3D option only): 0x1b a coin, 0x1c / 0x1e
    a gold (saw) hammer, 0x1f / 2 a plus hammer, 0x40 binoculars (the player's), 0x1a blows over the event's building;
-   an exclamation mark over the notice board (0x35, the player's tribute collector, scene 0), the tribune (0x6b at stage
+   an exclamation mark over the notice board (0x35, the pamphlet's victim, scene 0), the tribune (0x6b at stage
    2, scene 0, unless the player's flags1c8 has 0x20000) or the building of a kind 4 event of the player with argc8 */
 void he_AddEventGfxInfo(AIJOB *ev) {
   AIBLD *b;
@@ -1181,7 +1181,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
       he_CreateGfxInfo(ev, "he_fernglas", b->object);
     break;
   case HE_PAMPHLET:
-    ch = (unsigned short *)gm_FindChar(ev->tributeChr);
+    ch = (unsigned short *)gm_FindChar(ev->pamphletVictim);
     if (ch != 0 && *ch == ai_PlayerId && d3_CurrentScene == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_SCHWARZES_BRETT");
       if (o != 0)
@@ -1412,7 +1412,7 @@ static void he_ShareLoadedDaily(AIJOB *e) {
 
 /* an older save's shared errand (he_errand.h) as the port's: the send slots it kept, which no load keeps, none, a
    production's done make as sent; a sale's made object, which its slot alone named, none (the sale ends without its
-   effects); a customers spawn's, which its slot alone named, spawned anew; a burglary's accusation, which its slot
+   effects); a worker hire's spawn, which its slot alone named, spawned anew; a burglary's accusation, which its slot
    alone named, none (it ends as an unreported one), a robbery's too; an attack's, a raid's, an ambush's party, which
    its slot alone named, none (each ends as after its fight; a patrol of the surroundings waiting on it goes home) */
 static void he_ShareLoadedErrand(AIJOB *e) {
@@ -1458,7 +1458,7 @@ static void he_ShareLoadedErrand(AIJOB *e) {
     e->harvestSlot = -1;
     break;
   case HE_UPGRADE_DUMMY:
-    e->saleMade = -1;
+    e->objUpgradeMade = -1;
     break;
   case HE_ARBEITER_EINSTELLEN:
     if (e->stage == 2)
@@ -1614,10 +1614,10 @@ static void he_ShareLoadedTrial(AIJOB *e) {
 
   if (e->stage != 0)
     return;
-  e->offerHandle = CM_SLOT_REFUSED;
+  e->trialCrimesAnswer = CM_SLOT_REFUSED;
   for (k = 0; k < 0x200; k++)
     if (ai_Crimes[k].id != -1 && (int)ai_Crimes[k].state == e->id)
-      e->offerHandle = CM_SLOT_DONE;
+      e->trialCrimesAnswer = CM_SLOT_DONE;
 }
 
 /* an older secret room 0x99 as the port's: its agent's walk, which only its slot named, no slot; at stage 0 its
@@ -1780,7 +1780,7 @@ void he_RemakeLoadedTownDay(void) {
   /* the supervisor trades the minutes since its last run: from now, not from the morning's 5:00 */
   market = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
   if (market != 0)
-    market->clock60 = ai_Time_rec;
+    market->workClock = ai_Time_rec;
 }
 
 /* the random messages a human gets at most each day (the original's ai_PostRandomMessages(3, ...)) */
@@ -2090,14 +2090,14 @@ void he_AgeCarryRecs(void) {
       gm_CarryRecords[i].ref = 0;
   }
 }
-/* 0x53eec0, registers the AP event `name` of the character `key` with `income` and `cost` in the first free (no
-   income, cost or name) of the 0x100 he_ApEvents, for 2 rounds; 0 when all are used */
-HEAPEVENT *he_AddApEvent(int key, char *name, int income, int cost) {
+/* 0x53eec0, registers the AP event `name` of the character slot `chr` with `apIncome` and `cost` in the first free (no
+   apIncome, cost or name) of the 0x100 he_ApEvents, for 2 rounds; 0 when all are used */
+HEAPEVENT *he_AddApEvent(int chr, char *name, int apIncome, int cost) {
   int i;
   HEAPEVENT *e;
 
   for (i = 0; i < 0x100; i++) {
-    if (he_ApEvents[i].income == 0 && he_ApEvents[i].cost == 0 &&
+    if (he_ApEvents[i].apIncome == 0 && he_ApEvents[i].cost == 0 &&
         he_ApEvents[i].name[0] == 0)
       break;
   }
@@ -2106,47 +2106,47 @@ HEAPEVENT *he_AddApEvent(int key, char *name, int income, int cost) {
     return 0;
   }
   e = &he_ApEvents[i];
-  e->key = key;
-  e->income = income;
+  e->chr = chr;
+  e->apIncome = apIncome;
   e->cost = cost;
-  e->counter = 2;
+  e->roundsLeft = 2;
   strncpy(e->name, name, 0x3f);
   return e;
 }
-/* 0x53ef50, counts the rounds of the he_ApEvents down; an expired one loses its income, cost and name (is free) */
+/* 0x53ef50, counts the rounds of the he_ApEvents down; an expired one loses its apIncome, cost and name (is free) */
 void he_CountDownApEvents(void) {
   int i;
 
   for (i = 0; i < 0x100; i++) {
-    if (--he_ApEvents[i].counter <= 0) {
-      he_ApEvents[i].income = 0;
+    if (--he_ApEvents[i].roundsLeft <= 0) {
+      he_ApEvents[i].apIncome = 0;
       he_ApEvents[i].cost = 0;
       he_ApEvents[i].name[0] = 0;
     }
   }
 }
 
-/* 0x53ef80, the sum of the values (+8) of the AP events with key (+4) `key` */
+/* 0x53ef80, the sum of the values (+8) of the AP events of the character slot `chr` (+4) */
 
-int he_SumApEvents(int key) {
+int he_SumApEvents(int chr) {
   int sum = 0;
   HEAPEVENT *p = he_ApEvents;
 
   do {
-    if (p->income != 0 && p->key == key)
-      sum += p->income;
+    if (p->apIncome != 0 && p->chr == chr)
+      sum += p->apIncome;
     p++;
-  } while ((intptr_t)&p->income < (intptr_t)&he_ApEvents[0x100].income);
+  } while ((intptr_t)&p->apIncome < (intptr_t)&he_ApEvents[0x100].apIncome);
   return sum;
 }
-/* 0x53efb0, the sum of the values (+0xc) of the AP events with key (+4) `key` */
+/* 0x53efb0, the sum of the values (+0xc) of the AP events of the character slot `chr` (+4) */
 
-int he_SumApEventCosts(int key) {
+int he_SumApEventCosts(int chr) {
   int sum = 0;
   HEAPEVENT *p = he_ApEvents;
 
   do {
-    if (p->cost != 0 && p->key == key)
+    if (p->cost != 0 && p->chr == chr)
       sum += p->cost;
     p++;
   } while ((intptr_t)&p->cost < (intptr_t)&he_ApEvents[0x100].cost);

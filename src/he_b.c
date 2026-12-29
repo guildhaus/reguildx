@@ -207,7 +207,7 @@ void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
    netId) is the character c: gm_ReleaseCharacter calls it before the character is released. The original's test
    of the copy marks (opts & 3) picked the active copy; a shared record is every machine's, without marks */
 
-void he_EndKind23Events(AICHAR *rec) {
+void he_EndLoansWith(AICHAR *rec) {
   AICHAR *c = rec;
   AIJOB *e;
 
@@ -219,7 +219,7 @@ void he_EndKind23Events(AICHAR *rec) {
 
 float gm_MeanLiking(int c, int n, int *ids);
 
-/* 0x568ae0, the allocation handler of the event type 3 (the running income, its run handler 0x568be0): the stock amount +0xb0
+/* 0x568ae0, the allocation handler of the extraction event 3 (its run handler 0x568be0): the work left +0xb0
    and its float at +0xb4 are the work time of the goods +0xac (ai_Goods), both clocks +0x52 / +0x60 are the start clock +0x44,
    the rate +0xc4 is (gm_MeanLiking (+8, 8, +0x8c) - 0.5) * 0.25 and the counter +0xc8 is 0; every character whose job +0x17c is
    this event joins the group of the building +0xb8; the next run is one minute ahead */
@@ -230,33 +230,33 @@ void he_AllocExtraction(AIJOB *e) {
   double d;
   int v;
 
-  v = (int)(&ai_Goods[e->incomeGood])->workTime;
-  e->incomeAmount = v;
+  v = (int)(&ai_Goods[e->extractionGood])->workTime;
+  e->extractionWorkLeft = v;
   e->end = e->start;
-  e->incomeAmountF = (float)v;
-  e->clock60 = e->start;
+  e->extractionWorkTime = (float)v;
+  e->workClock = e->start;
   d = gm_MeanLiking(e->chr, 8, e->ids) - 0.5;
-  e->incomeCounter = 0;
-  e->incomeRate = (float)(d * 0.25);
-  b = gm_FindBuildingById(e->incomeBld);
+  e->extractionMinutes = 0;
+  e->extractionRate = (float)(d * 0.25);
+  b = gm_FindBuildingById(e->extractionBld);
   for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
     if (rec->job == e)
       sv_MoveToGroup(b, 0, rec->id, e);
   }
   gm_AddTime(&e->end, 0, 0, 1);
 }
-/* 0x568be0, the run handler of the running income event 3 (its alloc handler he_AllocExtraction): without its
-   building (incomeBld) every character on the event leaves the group and the event is freed. The building's owner
+/* 0x568be0, the run handler of the extraction event 3 (its alloc handler he_AllocExtraction): without its
+   building (extractionBld) every character on the event leaves the group and the event is freed. The building's owner
    counts unless it is the player's character. Stage 0 goes to 1. Stage 1 goes to 2 when no workers are left (the
-   words +0x14 / +0x18); else the factor is 1 + 0.01 * the building's skill (gm_BuildingSkill); every 60 minutes
-   (incomeCounter) the owner sends his relations to the eight characters ids[] (2 - treatment, unless it is 2) and
-   the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since clock60 add to the counter. While the due clock
-   is past, the stock incomeAmount loses the work minutes since clock60 times (2 * +0x14 + +0x18) times
-   (factor + rate); a used-up stock takes the next batch of the goods (at most the goods' batch) from incomeFrom
-   to incomeTo and adds the goods' work time, until it is positive; without the goods left the owner gets the
-   news 0x1bb7 ("_NACHRICHTEN_HS_07"), the characters leave the group and the event is freed; clock60 takes the
-   due clock, which moves 5 seconds on. Stage 2 goes back to 1 while workers are left, else the characters leave
-   the building's group and the event is freed (stage -1 when the building is gone); -1 / -2 free it too */
+   rank1Count / rank2Count); else the factor is 1 + 0.01 * the building's skill (gm_BuildingSkill); every 60 minutes
+   (extractionMinutes) the owner sends his relations to the eight characters ids[] (2 - treatment, unless it is 2) and
+   the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since workClock add to the counter. While the due clock
+   is past, the work left extractionWorkLeft loses the work minutes since workClock times (2 * rank1Count + rank2Count)
+   times (factor + rate); a used-up unit takes the next batch of the goods (at most the goods' batch) from
+   extractionSource to extractionStore and adds the goods' work time, until it is positive; without the goods left the
+   owner gets the news 0x1bb7 ("_NACHRICHTEN_HS_07"), the characters leave the group and the event is freed; workClock
+   takes the due clock, which moves 5 seconds on. Stage 2 goes back to 1 while workers are left, else the characters
+   leave the building's group and the event is freed (stage -1 when the building is gone); -1 / -2 free it too */
 void he_RunExtraction(AIJOB *ev) {
   AIBLD *bld;
   float factor;
@@ -271,7 +271,7 @@ void he_RunExtraction(AIJOB *ev) {
   int n;
 
   owner = 0;
-  gm_FindById(&bld, 0, 0, ev->incomeBld);
+  gm_FindById(&bld, 0, 0, ev->extractionBld);
   if (bld == 0) {
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].job == ev)
@@ -288,39 +288,39 @@ void he_RunExtraction(AIJOB *ev) {
     ev->stage++;
     return;
   case 1:
-    if (ev->words14[0] == 0 && ev->words14[1] == 0) {
+    if (ev->rank1Count == 0 && ev->rank2Count == 0) {
       ev->stage = 2;
       return;
     }
-    gm_FindById(&bld, 0, 0, ev->incomeBld);
+    gm_FindById(&bld, 0, 0, ev->extractionBld);
     factor = gm_BuildingSkill(bld, 1, 1) * 0.01 + 1.0;
-    if (ev->incomeCounter >= 60) {
+    if (ev->extractionMinutes >= 60) {
       for (i = 0; i < 8 && owner != 0; i++) {
         if (ev->ids[i] != -1 && bld->treatment != 2)
           cm_SendRelations(owner->netId, ev->ids[i], 2 - bld->treatment, 0);
       }
       if (owner != 0)
-        ev->incomeRate =
+        ev->extractionRate =
             (float)((gm_MeanLiking(owner->id, 8, ev->ids) - 0.5) * 0.25);
-      ev->incomeCounter = 0;
+      ev->extractionMinutes = 0;
     }
-    n = gm_WorkMinutesBetween(&ev->clock60, &ai_Time_rec, 0);
+    n = gm_WorkMinutesBetween(&ev->workClock, &ai_Time_rec, 0);
     if (n > 0)
-      ev->incomeCounter += n;
-    factor += ev->incomeRate;
+      ev->extractionMinutes += n;
+    factor += ev->extractionRate;
     while (gm_CompareTime(&ev->end, &ai_Time_rec) < 0) {
-      good = (&ai_Goods[ev->incomeGood]);
-      amount = (float)ev->incomeAmount;
-      n = gm_WorkMinutesBetween(&ev->clock60, &ev->end, 0) *
-          (ev->words14[0] * 2 + ev->words14[1]);
-      ev->incomeAmount = (int)(amount - n * factor);
-      while (ev->incomeAmount <= 0) {
-        gm_FindById(0, &from, 0, ev->incomeFrom);
-        stock = gm_Query(from->list, 1, 0, ev->incomeGood);
-        gm_FindById(0, &to, 0, ev->incomeTo);
+      good = (&ai_Goods[ev->extractionGood]);
+      amount = (float)ev->extractionWorkLeft;
+      n = gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
+          (ev->rank1Count * 2 + ev->rank2Count);
+      ev->extractionWorkLeft = (int)(amount - n * factor);
+      while (ev->extractionWorkLeft <= 0) {
+        gm_FindById(0, &from, 0, ev->extractionSource);
+        stock = gm_Query(from->list, 1, 0, ev->extractionGood);
+        gm_FindById(0, &to, 0, ev->extractionStore);
         if (stock == 0) {
           txt_Format(text, TXT_NEV_VORKOMMEN_ERSCHOEPFT,
-                     ev->incomeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
+                     ev->extractionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
           he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_07");
           for (i = 0; i < 768; i++) {
             if (ai_Chars[i].job == ev)
@@ -332,21 +332,21 @@ void he_RunExtraction(AIJOB *ev) {
         n = good->batch;
         if (n >= stock->count)
           n = stock->count;
-        cm_SendExSellObject(ev->incomeTo, ev->incomeFrom, ev->incomeGood, n,
+        cm_SendExSellObject(ev->extractionStore, ev->extractionSource, ev->extractionGood, n,
                             ai_TownSlot, 0);
-        ev->incomeAmount += good->workTime;
-        ev->incomeAmountF = (float)ev->incomeAmount;
+        ev->extractionWorkLeft += good->workTime;
+        ev->extractionWorkTime = (float)ev->extractionWorkLeft;
       }
-      ev->clock60 = ev->end;
+      ev->workClock = ev->end;
       gm_AddTime(&ev->end, 0, 0, 5);
     }
     return;
   case 2:
-    if (ev->words14[0] > 0 || ev->words14[1] > 0) {
+    if (ev->rank1Count > 0 || ev->rank2Count > 0) {
       ev->stage = 1;
       return;
     }
-    gm_FindById(&bld, 0, 0, ev->incomeBld);
+    gm_FindById(&bld, 0, 0, ev->extractionBld);
     if (bld == 0) {
       ev->stage = -1;
       return;
@@ -390,7 +390,7 @@ void he_AllocProduktion(AIJOB *ev) {
   id = p->productionGood;
   v = (float)g[id].workTime;
   ev->end = ev->start;
-  ev->clock60 = ev->start;
+  ev->workClock = ev->start;
   p->productionAmount = v;
   p->productionAmount2 = v;
   gm_AddTime(&ev->end, 0, 0, 1);
@@ -430,9 +430,9 @@ static void he_DropNewsOf(int from) {
 }
 
 /* 0x569210, the run handler of the production event (he_AllocProduktion; "he_RunProduktion()"): without a character
-   it frees itself (the debug text names the building). Stage 1 goes to 2 when no workers are left (the words +0x14 /
-   +0x18). A make message sent (slot) is waited for; once it failed (state 2) and a worker is on the event, the master
-   is not away (flags1b4 bit 1) and no shortage was reported yet, the owner of kind 6 / 7 gets the news why: the
+   it frees itself (the debug text names the building). Stage 1 goes to 2 when no workers are left (rank1Count /
+   rank2Count). A make message sent (slot) is waited for; once it failed (state 2) and a worker is on the event, the
+   master is not away (flags1b4 bit 1) and no shortage was reported yet, the owner of kind 6 / 7 gets the news why: the
    store holds the good and has no room for it (0x1bb3, "_NACHRICHTEN_HS_04"), no room at all (0x1bb4, "_HS_05") or
    the inputs were missing (0x1bb2, the shortage news of the building type, cm_TxStates_tbl kind 8); the smoke stops.
    Without a pending message the work runs: the factor is 1 + 0.01 * the building's skill, plus the master's skill
@@ -440,7 +440,7 @@ static void he_DropNewsOf(int from) {
    his relations to the workers ids[], their mean factor (health, skill for the titles 0x1b / 0x1c, the place factor,
    x 1.25 with the item 0x2ba; x 0.9 with an event 0x9f) and the liking rate are taken anew. While the due clock is
    past and the store (kind 0x2a / 0x116) has the inputs (AIGOOD.in / need) and room, the work minutes times
-   (1.3 * +0x14 + +0x18) times the rate wear the amount down; every work time used up makes one unit
+   (1.3 * rank1Count + rank2Count) times the rate wear the amount down; every work time used up makes one unit
    (cm_SendMakeGoods); without units and the good no longer in the store, the good is ordered (cm_SendExSellObject).
    A shortage reports as above (once), stops the smoke and waits 5 minutes. Stage 2 goes back to 1 while workers are
    left, else the workers leave the building's group, the smoke stops and the event is freed; -1 / -2 free it */
@@ -477,7 +477,7 @@ void he_RunProduktion(AIJOB *ev) {
   }
   switch (ev->stage) {
   case 1:
-    if (ev->words14[0] <= 0 && ev->words14[1] <= 0) {
+    if (ev->rank1Count <= 0 && ev->rank2Count <= 0) {
       ev->stage++; /* no workers left: on to stage 2 */
       return;
     }
@@ -612,7 +612,7 @@ void he_RunProduktion(AIJOB *ev) {
       p->productionRate = (gm_MeanLiking(bld->owner, 8, ev->ids) - 0.5) * 0.25;
       p->productionCounter = 0;
     }
-    n = gm_WorkMinutesBetween(&ev->clock60, &ai_Time_rec, 0);
+    n = gm_WorkMinutesBetween(&ev->workClock, &ai_Time_rec, 0);
     if (n > 0)
       p->productionCounter += n;
     f = ((bld->marks & AIBLD_FL_STAFF_BONUS ? f + 0.1f : f) + p->productionRate +
@@ -655,13 +655,13 @@ void he_RunProduktion(AIJOB *ev) {
           he_FreeGfxInfo(ev->gfx);
           ev->gfx = 0;
         }
-        ev->clock60 = ev->end;
+        ev->workClock = ev->end;
       }
       while (gm_CompareTime(&ev->end, &ai_Time_rec) < 0) {
         g = (&ai_Goods[p->productionGood]);
         p->productionAmount = p->productionAmount -
-                              gm_WorkMinutesBetween(&ev->clock60, &ev->end, 0) *
-                                  (ev->words14[0] * 1.3f + ev->words14[1]) * f;
+                              gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
+                                  (ev->rank1Count * 1.3f + ev->rank2Count) * f;
         units = 0;
         while (p->productionAmount <= 0.0f) {
           p->productionAmount = g->workTime + p->productionAmount;
@@ -673,7 +673,7 @@ void he_RunProduktion(AIJOB *ev) {
         else if (p->productionSlot == HE_PRODUCTION_NONE && gm_Query(store->list, 1, 0, p->productionGood) == 0)
           p->productionSlot =
               he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->productionGood, 0, ai_TownSlot, 0));
-        ev->clock60 = ev->end;
+        ev->workClock = ev->end;
         gm_AddTime(&ev->end, 0, 1, 0);
       }
       return;
@@ -720,13 +720,13 @@ void he_RunProduktion(AIJOB *ev) {
     p->productionLacking = 1;
     p->productionSlot = HE_PRODUCTION_NONE;
     gm_AddTime(&ev->end, 0, 5, 0);
-    ev->clock60 = ev->end;
+    ev->workClock = ev->end;
     return;
   case 0:
     ev->stage++;
     return;
   case 2:
-    if (ev->words14[0] > 0 || ev->words14[1] > 0) {
+    if (ev->rank1Count > 0 || ev->rank2Count > 0) {
       ev->stage = 1;
       return;
     }
@@ -758,16 +758,16 @@ void he_RunProduktion(AIJOB *ev) {
     return;
   }
 }
-/* 0x56a100, the allocation handler of a search event 8 / 9: both clocks (end and clock60) start at the event's
+/* 0x56a100, the allocation handler of a search event 8 / 9: both clocks (end and workClock) start at the event's
    start clock, and the end is a random 0 .. 59 minutes later (kind 4) */
 
 void he_AllocDepositSearch(AIJOB *e) {
   e->end = e->start;
-  e->clock60 = e->start;
+  e->workClock = e->start;
   gm_AddTime(&e->end, 4, util_Random(0x3c), 0);
 }
 /* 0x56a170, the run handler of the search event 8 ("Suchen", he_AllocDepositSearch): stage 0 goes to 1; stage 1 frees
-   the event when no workers are left (the words +0x14 / +0x18), else waits for the due clock; then, with its building
+   the event when no workers are left (rank1Count / rank2Count), else waits for the due clock; then, with its building
    (else stage -1), the workers find (random(batch * 40) + batch * 40) times their number of the good (AIGOOD.batch),
    handed to the event's store (cm_SendExSellObject from nobody), the building's owner gets the news 0x1bb8
    ("_NACHRICHTEN_HS_08"), the workers join the building's group and the event is freed; -1 / -2 send the workers off
@@ -785,7 +785,7 @@ void he_RunDepositSearch(AIJOB *ev) {
     ev->stage++;
     return;
   case 1:
-    if (ev->words14[0] == 0 && ev->words14[1] == 0)
+    if (ev->rank1Count == 0 && ev->rank2Count == 0)
       break;
     if (gm_CompareTime(&ev->end, &ai_Time_rec) >= 0)
       return;
@@ -796,7 +796,7 @@ void he_RunDepositSearch(AIJOB *ev) {
     }
     g = (&ai_Goods[s->searchGood]);
     amount = (util_Random(g->batch * 40) + g->batch * 40) *
-             (ev->words14[0] + ev->words14[1]);
+             (ev->rank1Count + ev->rank2Count);
     cm_SendExSellObject(s->searchStore, -1, s->searchGood, amount, ai_TownSlot,
                         0);
     txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
@@ -820,17 +820,17 @@ void he_RunDepositSearch(AIJOB *ev) {
   }
   he_FreeEvent(ev);
 }
-/* 0x56a360, the allocation handler of the search event 9: both clocks (end and clock60) start at the event's start
+/* 0x56a360, the allocation handler of the search event 9: both clocks (end and workClock) start at the event's start
    clock, and the end is 7 hours and a random 30 .. 59 minutes later */
 
 void he_AllocNewDepositSearch(AIJOB *e) {
   e->end = e->start;
-  e->clock60 = e->start;
+  e->workClock = e->start;
   gm_AddTime(&e->end, 7, util_Random(0x1e) + 0x1e, 0);
 }
 
 /* 0x56a3d0, the run handler of the search event 9 (the second "Suchen" activity, he_AllocNewDepositSearch): stage 0 goes to 1;
-   stage 1 frees the event when no workers are left (the words +0x14 / +0x18), else waits for the due clock; then,
+   stage 1 frees the event when no workers are left (rank1Count / rank2Count), else waits for the due clock; then,
    with its building (else stage -1), the first good of the kind 0x17 with a count of 1 in the source object's list
    (gm_Query key 4) is found: one more of it goes to the source, three of every good the building can make
    (gm_BuildKindObjects, not of the kind 0x17) whose other inputs the source holds at least twice, and
@@ -856,7 +856,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
     ev->stage++;
     return;
   case 1:
-    if (ev->words14[0] == 0 && ev->words14[1] == 0)
+    if (ev->rank1Count == 0 && ev->rank2Count == 0)
       break;
     if (gm_CompareTime(&ev->end, &ai_Time_rec) >= 0)
       return;
@@ -892,7 +892,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
       }
       g = (&ai_Goods[found->id]);
       amount = (util_Random(g->batch * 30) + g->batch * 30) *
-               (ev->words14[0] + ev->words14[1]);
+               (ev->rank1Count + ev->rank2Count);
       cm_SendExSellObject(s->search9Store, -1, found->id, amount, ai_TownSlot,
                           0);
       txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
@@ -965,7 +965,7 @@ void he_AllocTrade(AIJOB *ev) {
     }
   }
   ev->end = ev->start;
-  ev->clock60 = ev->start;
+  ev->workClock = ev->start;
   p->tradeMoveSlot = -1;
   p->tradeMsgSlot = -1;
   gm_AddTime(&ev->end, 0, 1, 0);
@@ -1220,7 +1220,7 @@ wait:
 done:
   he_FreeEvent(ev);
 }
-/* 0x56b380, the allocation handler of the research event 0xc (he_RunBuildObject): both clocks (end and clock60) start
+/* 0x56b380, the allocation handler of the research event 0xc (he_RunBuildObject): both clocks (end and workClock) start
    at the event's start clock, the end is one minute later, and the order's countdown words (wbc, limit, rounds)
    are cleared */
 
@@ -1228,7 +1228,7 @@ void he_AllocBuildObject(AIJOB *ev) {
   AIJOB *r = ev;
 
   ev->end = ev->start;
-  ev->clock60 = ev->start;
+  ev->workClock = ev->start;
   gm_AddTime(&ev->end, 0, 1, 0);
   r->researchAlwin = 0;
   r->researchLimit = 0;
@@ -1298,12 +1298,13 @@ done:
 struct D3OBJECT *
 ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
 
-/* 0x56b570, "he_AllocGebaeudeBauen", the alloc of an event of the type 0xd (when another one of the type is still
-   below the stage 5 the record is freed): both clocks (end / clock60) = the start clock, due now + 1, workTotal /
-   argc8 = 0; the name of the building type (bldType) is looked up (ai_BuildingName into buf) and its plots are
-   searched in the scene 0 (ai_FindBauplaetze into tab), each checked against the position pos (ai_FindNearestObject);
-   without plots or with a miss the record is freed, else the error text is formatted into buf and exSlot = -1 */
-void he_AllocGebaeudeBauen(AIJOB *e) {
+/* 0x56b570 (its error text names it "he_AllocGebaeudeBauen"), the alloc of an event of the type 0xd (when another one
+   of the type is still below the stage 5 the record is freed): both clocks (end / workClock) = the start clock, due now
+   + 1, workTotal / argc8 = 0; the name of the building type (bldType) is looked up (ai_BuildingName into buf) and its
+   plots are searched in the scene 0 (ai_FindBauplaetze into tab), each checked against the position pos
+   (ai_FindNearestObject); without plots or with a miss the record is freed, else the error text is formatted into buf
+   and exSlot = -1 */
+void he_AllocConstruction(AIJOB *e) {
   AIJOB *b = e;
   char buf[0x80];
   D3OBJECT *tab[0x100];
@@ -1315,7 +1316,7 @@ void he_AllocGebaeudeBauen(AIJOB *e) {
       goto done;
   }
   e->end = e->start;
-  e->clock60 = e->start;
+  e->workClock = e->start;
   gm_AddTime(&e->end, 0, 1, 0);
   e->workTotal = 0;
   e->argc8 = 0;
@@ -1770,7 +1771,7 @@ void he_RunConstruction(AIJOB *e) {
         d3q_RemoveObject(list.objs[i], d3_QuadTree);
       d3if_Delete(list.objs[i]);
     }
-    e->clock60 = ai_Time_rec;
+    e->workClock = ai_Time_rec;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 10, 0);
     e->stage++;
@@ -1779,12 +1780,12 @@ void he_RunConstruction(AIJOB *e) {
     return;
   case 7:
     minutes =
-        gm_FixedWorkMinutesBetween(&e->clock60, &ai_Time_rec) + c->constructCarry;
+        gm_FixedWorkMinutesBetween(&e->workClock, &ai_Time_rec) + c->constructCarry;
     if (minutes < c->constructMinutes) {
       gm_AddTime(&e->end, 0, 0x1e, 0);
       return;
     }
-    e->clock60 = e->end;
+    e->workClock = e->end;
     if (bld == 0)
       gm_FindById(&bld, 0, 0, c->constructBld);
     if (c->constructScript == -1 && c->constructStage >= 2) {
@@ -1956,13 +1957,13 @@ void he_RunConstruction(AIJOB *e) {
   }
 }
 /* 0x56cdd0, the allocation handler of the mission check event 0x4c (he_RunMissionCheck): both clocks (end and
-   clock60) start at the event's start clock, the end is 10 minutes later, the stage is 0 and the slot is -1 */
+   workClock) start at the event's start clock, the end is 10 minutes later, the stage is 0 and the slot is -1 */
 
 void he_AllocMissionCheck(AIJOB *ev) {
   AIJOB *m = ev;
 
   ev->end = ev->start;
-  ev->clock60 = ev->start;
+  ev->workClock = ev->start;
   ev->stage = 0;
   m->missionCheckSlot = -1;
   gm_AddTime(&ev->end, 0, 0xa, 0);
@@ -2066,7 +2067,7 @@ int he_RegisterEventTypes03(void) {
     return 1;
   if (he_SetEventHandlers(HE_OBJEKT_BAUEN, he_AllocBuildObject, he_RunBuildObject) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_GEBAEUDE_BAUEN, he_AllocGebaeudeBauen, he_RunConstruction) != 0)
+  if (he_SetEventHandlers(HE_GEBAEUDE_BAUEN, he_AllocConstruction, he_RunConstruction) != 0)
     return 1;
   if (he_SetEventHandlers(HE_MAUER_BAUEN, he_NoHandlerB, he_NoHandlerB) != 0)
     return 1;

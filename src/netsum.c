@@ -163,7 +163,7 @@ static void ns_CollectObjects(void) {
   qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
 }
 
-/* each character's AP events summed by their key, the character's slot (he.c he_SumApEvents), and the rounds its
+/* each character's AP events summed by their character slot (HEAPEVENT.chr, he.c he_SumApEvents), and the rounds its
    used entries have left (he_CountDownApEvents frees an entry at 0) */
 static int ns_ApIncome[AI_MAX_CHARS], ns_ApCost[AI_MAX_CHARS], ns_ApRounds[AI_MAX_CHARS];
 
@@ -174,12 +174,12 @@ static void ns_CollectApEvents(void) {
   memset(ns_ApCost, 0, sizeof(ns_ApCost));
   memset(ns_ApRounds, 0, sizeof(ns_ApRounds));
   for (e = he_ApEvents; e < he_ApEvents + sizeof(he_ApEvents) / sizeof(he_ApEvents[0]); e++) {
-    if (e->key < 0 || e->key >= AI_MAX_CHARS)
+    if (e->chr < 0 || e->chr >= AI_MAX_CHARS)
       continue;
-    ns_ApIncome[e->key] += e->income;
-    ns_ApCost[e->key] += e->cost;
-    if (e->income != 0 || e->cost != 0 || e->name[0] != 0)
-      ns_ApRounds[e->key] += e->counter;
+    ns_ApIncome[e->chr] += e->apIncome;
+    ns_ApCost[e->chr] += e->cost;
+    if (e->apIncome != 0 || e->cost != 0 || e->name[0] != 0)
+      ns_ApRounds[e->chr] += e->roundsLeft;
   }
 }
 
@@ -495,7 +495,7 @@ static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
   ns_Bytes(r, "jobByGroup", p->jobByGroup, sizeof(p->jobByGroup));
   ns_Int(r, "savedA8", p->savedA8);
   /* the round's figures that every machine books (the masters, the windows' player command round_spending, the
-     message of the goods made, the shared events: the construction, the customers, the dark deeds, the burglaries,
+     message of the goods made, the shared events: the construction, the worker hires, the dark deeds, the burglaries,
      the robberies, the pickpockets and the ransoms) and clears at the day end (main.c main_CloseRoundFigures), and
      the totals they roll into */
   ns_Int(r, "madeValue", p->madeValue);
@@ -940,7 +940,7 @@ static void ns_Clock(NSROW *r, const char *const names[4], const AITIME *t) {
 
 static const char *const ns_StartNames[4] = {"start.year", "start.hour", "start.min", "start.sec"};
 static const char *const ns_EndNames[4] = {"end.year", "end.hour", "end.min", "end.sec"};
-static const char *const ns_Clock60Names[4] = {"clock60.year", "clock60.hour", "clock60.min", "clock60.sec"};
+static const char *const ns_WorkClockNames[4] = {"workClock.year", "workClock.hour", "workClock.min", "workClock.sec"};
 
 /* the tail's word index k as netsum_diff names it: tail[k] at AIJOB + 0xac + 4k (src/zig/netsum.zig evt_words) */
 static void ns_EvtRow(NSROW *r, const AIJOB *e) {
@@ -965,7 +965,7 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Hex(r, "opts", e->opts);
   ns_Clock(r, ns_StartNames, &e->start);
   ns_Clock(r, ns_EndNames, &e->end);
-  ns_Clock(r, ns_Clock60Names, &e->clock60);
+  ns_Clock(r, ns_WorkClockNames, &e->workClock);
   ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
   if (ns_EvtIsErrand(e)) {
     /* its group: the members and their rank counts, the home machine's (Table.errand in src/zig/netsum.zig), alike

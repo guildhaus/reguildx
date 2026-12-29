@@ -2096,7 +2096,7 @@ pub const World = struct {
             if (e.kind != c.HE_BELEIDIGUNG) continue;
             if (cField(e, "partner1").* != me and cField(e, "partner2").* != me) continue;
             for (w.events) |*q| {
-                if (q.kind == c.HE_BELEIDIGUNG_MSG and cField(q, "duelDuelId").* == e.id) endNow(q, t);
+                if (q.kind == c.HE_BELEIDIGUNG_MSG and cField(q, "challengeInsult").* == e.id) endNow(q, t);
             }
             endNow(e, t);
             n += 1;
@@ -2461,7 +2461,7 @@ pub const TestWorld = struct {
         if (challenge) {
             const kind = c.HE_BELEIDIGUNG_MSG;
             t.events[i + 1] = .{ .kind = kind, .id = id + 1, .netId = @bitCast(b), .stage = question_asking };
-            cField(&t.events[i + 1], "duelDuelId").* = id;
+            cField(&t.events[i + 1], "challengeInsult").* = id;
         }
         return .{ .raw = &t.events[i] };
     }

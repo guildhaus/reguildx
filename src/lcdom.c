@@ -411,7 +411,7 @@ void ai_DomizilFreeRow(G9DOMIZILROW *row) {
 }
 /* 0x5aa520, fills the personnel book row row of an empty or touring place (469 B): when bld's sales-tour
    event of kind (6 / 7, he_FindEvent by AIJOB.kind and the building id) counts a ware on the row's counter
-   (AIJOB.tourCounters[slot]), the text 0x1a24 and the state 2; else a living character on the row: its name and
+   (AIJOB.workerHireRequests[slot]), the text 0x1a24 and the state 2; else a living character on the row: its name and
    the state 1; else the row's controls are freed (ai_DomizilFreeRow), the text "no character" with the state 0,
    the name control emptied and the picture's user record cleared */
 
@@ -422,7 +422,7 @@ void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
   AICHAR *ch;
 
   job = he_FindEvent(2, 0, kind, 3, bld->id);
-  if (job != 0 && job->tourCounters[slot] != 0) {
+  if (job != 0 && job->workerHireRequests[slot] != 0) {
     strcpy(text, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
     row->state = 2;
     d2_SetObjText(row->text, text);
@@ -573,7 +573,7 @@ void lc_HireWorker(AIBLD *bld, int row, AIOBJ *room, int flag, int title) {
   job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, bld->id);
   if (job != 0) {
     /* the hire's tail, which its active copy, this machine's (cm.c cm_MakeLongMessageEvent), posts */
-    job->tourCounters[row] = 1;
+    job->workerHireRequests[row] = 1;
     return;
   }
   memset(&msg, 0, sizeof(msg));
@@ -1347,7 +1347,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
           d2_SetObjValue(rows[i].slider, 0, 100, (int)(f / 255.0));
         }
       } else if (job != 0 && job->hireTitle == 0x13 &&
-                 job->tourCounters[i] != 0) {
+                 job->workerHireRequests[i] != 0) {
         strcpy(hireText, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
         rows[i].state = 2;
         d2_SetObjText(rows[i].text, hireText);
@@ -1837,7 +1837,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
           d2_SetObjValue(rows[i].slider, 0, 100, (int)(f / 255.0));
         }
       } else if (job != 0 && job->hireTitle == 0x13 &&
-                 job->tourCounters[i] != 0) {
+                 job->workerHireRequests[i] != 0) {
         strcpy(hireText, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
         rows[i].state = 2;
         d2_SetObjText(rows[i].text, hireText);
@@ -4877,7 +4877,7 @@ void ai_DenounceWindow(AIBLD *bld) {
 }
 /* 0x5b5310, the pamphlet window "misc\perga_rolle" (ai_PamphletWindow's amount menu callback, with the picked
    character ch; nothing for none, an empty pick or the player). A running pamphlet of the player about ch
-   (he_NoEvent35Pair) gives the text 0x190f, a haunting of the player by ch (he_NoEvent88Pair) 0x409f, more
+   (he_NoPamphletAgainst) gives the text 0x190f, a haunting of the player by ch (he_NoEvent88Pair) 0x409f, more
    than 3 pamphlets of the player running 0x190e, a player without 1 money nothing. Else the window (text
    0x1910 about ch; the row of the player's talent 4) asks: its first button sends the pamphlet message 0x35
    (from and to the player, flags 2, the game time, ch's netId and a random text variant 0..0x1c), the second
@@ -4899,7 +4899,7 @@ int ai_PamphletAmountCB(AICHAR *ch, int unused) {
     return 0;
   if (ch->id == ai_PlayerId)
     return 0;
-  if (he_NoEvent35Pair(&ai_Chars[ai_PlayerId], ch, &count) == 0) {
+  if (he_NoPamphletAgainst(&ai_Chars[ai_PlayerId], ch, &count) == 0) {
     txt_Format(note, TXT_MN_PAMPHLET_ERROR2, ch->id);
     sv_MessageBox((intptr_t)note, 0);
     return 0;
@@ -4976,7 +4976,7 @@ void ai_PamphletWindow(AIBLD *bld) {
 /* 0x5b5690, the notice board window "misc\pamphlet_brett" (the SCHWARZES_BRETT plate of the market,
    ai_MarketStandListener; text 0x1912): every half second (d3_Time + 500) it lists up to four running pamphlet
    events 0x35 whose stage is set and whose character exists, two forms each (text 0x1913 with the variant's word
-   0x1916 + AIJOB.tributeVariant and the character, and the tear-down button 0x1914), and hides the forms of the
+   0x1916 + AIJOB.pamphletText and the character, and the tear-down button 0x1914), and hides the forms of the
    empty rows. A clicked button tears that pamphlet down for 2 AP: the event is sent with its end now
    (he_SendDueNow, waiting for its slot; the original set the end in the record first) and on success the 2 go off
    (gm_SendApDelta); a right click closes the window. The camera follows */
@@ -5011,13 +5011,13 @@ void ai_NoticeBoardWindow(void) {
       for (ev = he_FindEvent(1, 0, HE_PAMPHLET); ev != 0 && n < 5;
            ev = he_NextEvent()) {
         if (ev->stage > -1) {
-          ch = gm_FindChar(ev->tributeChr);
+          ch = gm_FindChar(ev->pamphletVictim);
           if (ch != 0) {
             d2_SetForm(win, n * 2 - 1);
             io_PrintText((intptr_t)"$C");
             io_PrintText(TXT_MN_PAMPHLET_SCHWARZES_BRETT_WINDOWINHALT,
                          TXT_MN_PAMPHLET_SCHWARZES_BRETT_VERUNGLIMPFUNG +
-                             ev->tributeVariant,
+                             ev->pamphletText,
                          ch->id);
             d2_SetForm(win, n * 2);
             io_PrintText((intptr_t)"$C");

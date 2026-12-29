@@ -4082,7 +4082,7 @@ void ai_UpdateStaff(AICHAR *ch) {
       }
       job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, ch->bld->id);
       if (job != 0) {
-        jp = job->tourCounters;
+        jp = job->workerHireRequests;
         for (k = 0; k < 12; k++) {
           if (*jp != 0)
             n++;

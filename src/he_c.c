@@ -137,7 +137,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 int gm_SumListMoney(
     void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocTheft pushes only the list */
+        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocBuildingSale pushes only the list */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
@@ -262,10 +262,10 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_PROZESS); e != 0; e = he_NextEvent()) {
-    a = e->offerWho[0];
-    if (a == (int)c->netId || e->offerWho[1] == (int)c->netId || e->offerWho[2] == (int)c->netId ||
-        e->offerWho[3] == (int)c->netId || e->offerWho[4] == (int)c->netId || e->offerWho[5] == (int)c->netId) {
-      gv_HandOverCrimes(a, e->offerWho[1], e->id, 0);
+    a = e->trialSeats[0];
+    if (a == (int)c->netId || e->trialSeats[1] == (int)c->netId || e->trialSeats[2] == (int)c->netId ||
+        e->trialSeats[3] == (int)c->netId || e->trialSeats[4] == (int)c->netId || e->trialSeats[5] == (int)c->netId) {
+      gv_HandOverCrimes(a, e->trialSeats[1], e->id, 0);
       he_EndEventNow(e);
     }
   }
@@ -414,17 +414,17 @@ int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
   }
   return 1;
 }
-/* 0x553db0, 1 unless a pamphlet event 0x35 of the character *a is running about the character b (AIJOB.tributeChr is
-   that character's netId; ai_PamphletAmountCB), then 0; *count (when given) receives the number of a's pamphlets */
+/* 0x553db0, 1 unless a pamphlet event 0x35 of the character *a is running about the character b (AIJOB.pamphletVictim
+   is that character's netId; ai_PamphletAmountCB), then 0; *count (when given) receives the number of a's pamphlets */
 
-int he_NoEvent35Pair(AICHAR *a, AICHAR *b, int *count) {
+int he_NoPamphletAgainst(AICHAR *a, AICHAR *b, int *count) {
   AICHAR *c = b;
   AIJOB *e;
   int n = 0;
 
   e = he_FindEvent(2, 2, a->id, 0, HE_PAMPHLET);
   while (e != 0) {
-    if ((int)c->netId == e->tributeChr)
+    if ((int)c->netId == e->pamphletVictim)
       return 0;
     e = he_NextEvent();
     n++;
@@ -433,14 +433,14 @@ int he_NoEvent35Pair(AICHAR *a, AICHAR *b, int *count) {
     *count = n;
   return 1;
 }
-/* 0x553e10, the alloc handler of the sale event 2: the due clock (AIJOB.end) is now, one second later with
-   gm_AllowAll set, else after the production time (AIGOOD.workTime) of the good sold (AIJOB.saleGood) */
+/* 0x553e10, the alloc handler of the object upgrade event 2: the due clock (AIJOB.end) is now, one second later
+   with gm_AllowAll set, else after the production time (AIGOOD.workTime) of the upgrade (AIJOB.objUpgradeGood) */
 
 void he_AllocObjectUpgrade(AIJOB *e) {
   AIJOB *s = e;
   AIGOOD *good;
 
-  good = (&ai_Goods[s->saleGood]);
+  good = (&ai_Goods[s->objUpgradeGood]);
   e->end = ai_Time_rec;
   if (gm_AllowAll != 0)
     gm_AddTime(&e->end, 0, 0, 1);
@@ -448,10 +448,10 @@ void he_AllocObjectUpgrade(AIJOB *e) {
     gm_AddTime(&e->end, 0, good->workTime, 0);
 }
 
-/* 0x553e90, the run handler of the sale event 2 (AIJOB.sale*; its init he_AllocObjectUpgrade sets it due after the good's
-   production time): stage 0 goes to 1; stage 1, once due, sells the object obj of the building AIJOB.from
-   (cm_SendExSellObject: the good, one piece, to the own player) and keeps the send slot (stage 2; the port's: the
-   object the send made, AIJOB.saleMade, as the send applies in place); a gone
+/* 0x553e90, the run handler of the object upgrade event 2 (AIJOB.objUpgrade*; its init he_AllocObjectUpgrade sets it
+   due after the good's production time): stage 0 goes to 1; stage 1, once due, replaces the object objUpgradeFrom of
+   the building AIJOB.from (cm_SendExSellObject: the upgrade, one piece, to the own player) and keeps the send slot
+   (stage 2; the port's: the object the send made, AIJOB.objUpgradeMade, as the send applies in place); a gone
    building frees the event. Stage 2 waits for the slot and its object: a grave (0x1f9 / 0x1fd / 0x201) opens a
    grave order of the size 1 / 2 / 3 for the building's owner (gv_OrderOpenSize), a 0x12d sends the message 0x2a
    to the player character; an owner of the kind 6 (a player character) gets the news 0x606 (0x60b when the
@@ -479,15 +479,15 @@ void he_RunObjectUpgrade(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    gm_Query(b->objList, 1, 1, s->saleObj);
-    p = (AIOBJ *)cm_GetSlotValue(cm_SendExSellObject(s->saleObj, -1, s->saleGood, 1, ai_TownSlot, 0));
-    s->saleMade = p != 0 ? p->objId : -1;
+    gm_Query(b->objList, 1, 1, s->objUpgradeFrom);
+    p = (AIOBJ *)cm_GetSlotValue(cm_SendExSellObject(s->objUpgradeFrom, -1, s->objUpgradeGood, 1, ai_TownSlot, 0));
+    s->objUpgradeMade = p != 0 ? p->objId : -1;
     e->stage = e->stage + 1;
     return;
   case 2:
     p = 0;
-    if (s->saleMade != -1)
-      gm_FindById(0, &p, 0, s->saleMade);
+    if (s->objUpgradeMade != -1)
+      gm_FindById(0, &p, 0, s->objUpgradeMade);
     b = gm_BuildQuery(1, 1, e->from);
     if (b == 0 || p == 0) {
       he_FreeEvent(e);
@@ -516,23 +516,23 @@ void he_RunObjectUpgrade(AIJOB *e) {
       char jump[0x80];
       char name[0x80];
 
-      q = gm_Query(b->objList, 1, 1, s->saleObj);
-      g = (&ai_Goods[s->saleGood]);
+      q = gm_Query(b->objList, 1, 1, s->objUpgradeFrom);
+      g = (&ai_Goods[s->objUpgradeGood]);
       if (q != 0 && q->id != ob_AUSSEN_RAUM) {
         tid = 0x606;
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
           if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
-              s->saleNotify != 0)
+              s->objUpgradeNotify != 0)
             tid = 0x60b;
         }
         strcpy(name, g->name);
         strupr(name);
         sprintf(jump, "ob_%s", name);
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_INNENOBJEKT_UPGRADE,
-                   b, s->saleGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-        he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid, b->id, s->saleObj, jump,
+                   b, s->objUpgradeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+        he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid, b->id, s->objUpgradeFrom, jump,
                            "_NACHRICHTEN_HS_53");
       } else {
         tid = 0x606;
@@ -540,11 +540,11 @@ void he_RunObjectUpgrade(AIJOB *e) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
           if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
-              s->saleNotify != 0)
+              s->objUpgradeNotify != 0)
             tid = 0x60b;
         }
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_AUSSENOBJEKT_UPGRADE,
-                   b, s->saleGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   b, s->objUpgradeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid, b->id, -1, 0, "_NACHRICHTEN_HS_54");
       }
       /* the port's: the effect's mark is this machine's display state, not the shared object's flags13; the
@@ -554,30 +554,30 @@ void he_RunObjectUpgrade(AIJOB *e) {
     }
     /* the port's: the sys message 4 (one second later) refreshed the scene on every machine; a shared run shows it
        in place, as a sys message is no shared send. The original read the sold object without a test */
-    q = gm_Query(b->objList, 1, 1, s->saleObj);
+    q = gm_Query(b->objList, 1, 1, s->objUpgradeFrom);
     cm_ShowBuildingScene(b->id, q != 0 ? q->objId : -1);
     he_FreeEvent(e);
   }
 }
 
-/* tl:0x542950, the allocation handler of the customers / hire events (6 / 7): the due clock is the start clock,
+/* tl:0x542950, the allocation handler of the worker / master hire events (6 / 7): the due clock is the start clock,
    posted 0xf minutes later */
 void he_AllocHire(AIJOB *ev) {
   ev->end = ev->start;
   gm_AddTime(&ev->end, 0, 0xf, 0);
 }
-/* 0x554320, the run handler of the customers event 6 (AIJOB.customers*; its alloc handler he_AllocHire): stages -2 / -1
-   free it, stage 0 goes to 1. Stage 1, once due: the building AIJOB.from (gone: freed); when the job cost of its
+/* 0x554320, the run handler of the worker hire event 6 (AIJOB.workerHire*; its alloc handler he_AllocHire): stages -2 /
+   -1 free it, stage 0 goes to 1. Stage 1, once due: the building AIJOB.from (gone: freed); when the job cost of its
    kind (gm_JobCost for the owner) is above the owner's cash (gm_CharCash) the owner gets the news
-   0x1a40 and the event is freed; else the first kind with customers left (count[] > 0) has a customer of the kind
-   `kind` spawned at the building (cm_SendHire, its slot; the port's: the spawned customer's netId, as the send
+   0x1a40 and the event is freed; else the first row with hires left (workerHireRequests[] > 0) has a worker of the
+   title hireTitle spawned at the building (cm_SendHire, its slot; the port's: the hired worker's netId, as the send
    applies in place), none: freed; due an hour later (stage 2). Stage 2
-   waits for the spawn: none ("Einwohnerlimit erreicht!", the population limit) frees the event; else the customer
-   (person) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
-   stage 3 an hour later. Stage 3 serves one: the customer pays the job cost (cm_SendMoveGoodsUnchecked) to the
+   waits for the spawn: none ("Einwohnerlimit erreicht!", the population limit) frees the event; else the worker
+   (workerHired) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
+   stage 3 an hour later. Stage 3 books one: the worker pays the job cost (cm_SendMoveGoodsUnchecked) to the
    event's character, whose player record counts it (AIFIN.customerPaid), a player character (kind 6 / 7)
    gets the news 0x1bab (0x60c when the building's master is a character with AI_WORK_ORDER_ACTIVE, else 0x5f2); with
-   customers left stage 1 again after 30 .. 39 minutes, else the event is freed */
+   hires left stage 1 again after 30 .. 39 minutes, else the event is freed */
 void he_RunHireWorker(AIJOB *e) {
   AIJOB *c = e;
   AIBLD *b;
@@ -604,14 +604,14 @@ void he_RunHireWorker(AIJOB *e) {
     cost = (int)gm_JobCost(owner, b->type, -1, 1);
     if (cost > gm_CharCash(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD, b);
-      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2, b->id, c->customersTarget, 0, 0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2, b->id, c->workerHireTarget, 0, 0);
       he_FreeEvent(e);
       return;
     }
     for (i = 0; i < 12; i++) {
-      if (c->tourCounters[i] > 0) {
+      if (c->workerHireRequests[i] > 0) {
         p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_WORKER, c->hireTitle, 0));
-        c->customersPerson = p != 0 ? p->netId : HE_NO_CUSTOMER;
+        c->workerHired = p != 0 ? p->netId : HE_NO_HIRE;
         break;
       }
     }
@@ -622,7 +622,7 @@ void he_RunHireWorker(AIJOB *e) {
     e->stage = e->stage + 1;
     return;
   case 2:
-    if (c->customersPerson == HE_NO_CUSTOMER) {
+    if (c->workerHired == HE_NO_HIRE) {
       he_Notice(ai_Chars[e->chr].netId, -1, "$2AEinwohnerlimit erreicht!", 0, 0x5f2, 0);
       he_FreeEvent(e);
       return;
@@ -630,12 +630,12 @@ void he_RunHireWorker(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->from);
     if (b == 0)
       break;
-    if (c->customersTarget == -1) {
+    if (c->workerHireTarget == -1) {
       o = gm_BuildingMainObject(b);
       if (o != 0)
-        c->customersTarget = o->objId;
+        c->workerHireTarget = o->objId;
     }
-    cm_RequestChrMoveToUniverse(c->customersPerson, e->from, c->customersTarget,
+    cm_RequestChrMoveToUniverse(c->workerHired, e->from, c->workerHireTarget,
                                 "dummy_EINGANG");
     e->stage = 3;
     e->end = ai_Time_rec;
@@ -645,20 +645,20 @@ void he_RunHireWorker(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->from);
     if (b == 0)
       break;
-    p = gm_FindChar(c->customersPerson);
+    p = gm_FindChar(c->workerHired);
     for (i = 0; i < 12; i++) {
-      if (p != 0 && c->tourCounters[i] > 0) {
+      if (p != 0 && c->workerHireRequests[i] > 0) {
         owner = &ai_Chars[b->owner];
         cost = (int)gm_JobCost(owner, b->type, -1, 1);
-        c->tourCounters[i]--;
+        c->workerHireRequests[i]--;
         if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
           m = gm_FindCharacterByMaster(b);
           txt_Format(text, TXT_NEV_ARBEITER_PLUS, cost, p->id, b);
           if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
-            he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x60c, b->id, c->customersTarget, 0,
+            he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x60c, b->id, c->workerHireTarget, 0,
                                "_NACHRICHTEN_HS_00");
           else
-            he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x5f2, b->id, c->customersTarget, 0,
+            he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x5f2, b->id, c->workerHireTarget, 0,
                                "_NACHRICHTEN_HS_00");
         }
         cm_SendMoveGoodsUnchecked(p->netId, ai_Chars[e->chr].netId,
@@ -670,7 +670,7 @@ void he_RunHireWorker(AIJOB *e) {
       }
     }
     for (i = 0; i < 12; i++) {
-      if (c->tourCounters[i] > 0)
+      if (c->workerHireRequests[i] > 0)
         break;
     }
     if (i < 12) {
@@ -734,7 +734,7 @@ void he_RunHireMaster(AIJOB *e) {
       if (h->hireCount[i] > 0) {
         p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_FOREMAN, 0, bt->jobs[h->hireJob]));
         h->hireSlot = -1;
-        h->hirePerson = p != 0 ? p->netId : HE_NO_CUSTOMER;
+        h->hirePerson = p != 0 ? p->netId : HE_NO_HIRE;
         break;
       }
     }
@@ -743,7 +743,7 @@ void he_RunHireMaster(AIJOB *e) {
     e->stage = e->stage + 1;
     return;
   case 2:
-    p = h->hirePerson != HE_NO_CUSTOMER ? gm_FindChar(h->hirePerson) : 0;
+    p = h->hirePerson != HE_NO_HIRE ? gm_FindChar(h->hirePerson) : 0;
     if (p == 0) {
       he_Notice(ai_Chars[e->chr].netId, -1, "Einwohnerlimit erreicht!", 0, 0x5f8, 0);
       he_FreeEvent(e);
@@ -832,7 +832,7 @@ void he_AllocTransport(AIJOB *e) {
   t->transportRounds = 0;
   e->end = e->start;
   t->transportStarted = 0;
-  e->clock60 = e->start;
+  e->workClock = e->start;
   from = gm_BuildQuery(1, 1, t->transportStart);
   if (from == 0)
     goto fail;
@@ -1498,7 +1498,7 @@ void he_RunTransport(AIJOB *e) {
     else
       err_Message("he_RunTransport: invalid type!");
     t->transportRounds++;
-    e->clock60 = ai_Time_rec;
+    e->workClock = ai_Time_rec;
     e->end = ai_Time_rec;
     if (e->stage == 1)
       gm_AddTime(&e->end, 0, 5, 0);
@@ -1602,7 +1602,7 @@ void he_RunTransport(AIJOB *e) {
 
 /* 0x556dc0, the allocation handler of the event 16 (AIJOB.cartRepair*; run by 0x556ed0): the work ends `per` minutes per
    point after the start (done), the event is due one second after the start; a cart already under such work (flags13
-   bit 0x20) frees the event, else it gets the bit (cm_SendSetField 0x13); the clock60 starts now and the cart's byte
+   bit 0x20) frees the event, else it gets the bit (cm_SendSetField 0x13); the workClock starts now and the cart's byte
    +0x12 is to rise by `points`, to 100 at most (target). Reasoned: a repair of the cart (its run handler changes
    the object's state, gm_ChangeObjektZustand, and the transport damages the same byte) */
 void he_AllocCartRepair(AIJOB *e) {
@@ -1621,7 +1621,7 @@ void he_AllocCartRepair(AIJOB *e) {
     }
     cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x20, 0);
   }
-  e->clock60 = ai_Time_rec;
+  e->workClock = ai_Time_rec;
   r->cartRepairTarget = o->fill + r->cartRepairPoints >= 100
                             ? 100
                             : o->fill + r->cartRepairPoints;
@@ -1629,7 +1629,7 @@ void he_AllocCartRepair(AIJOB *e) {
 /* 0x556ed0, the run handler of the event 16 (AIJOB.cartRepair*; allocated by he_AllocCartRepair), by AIJOB.stage:
    0: the cart (gm_Query 2; gone: the event is freed) below its target gets the minutes since the last round /
       `per` points (gm_ChangeObjektZustand) and the next round is due in 2 * per minutes; at the target the next
-      stage. The clock60 is set to now.
+      stage. The workClock is set to now.
    1: done: with `notify` the news 0x1c49 (the cart's good) goes to the event's character with the quick jump
       "_NACHRICHTEN_HS_55" to the main object of the building (AIJOB.from); the cart's bit 0x20 is cleared, its byte
       +0x12 set to the target (a field delta) and the event freed.
@@ -1643,7 +1643,7 @@ void he_RunCartRepair(AIJOB *e) {
 
   switch (e->stage) {
   case 0:
-    mins = gm_MinutesBetween(&e->clock60, &ai_Time_rec);
+    mins = gm_MinutesBetween(&e->workClock, &ai_Time_rec);
     o = gm_Query(0, 2, 7, 1, r->cartRepairCart);
     if (o == 0) {
       o = gm_Query(0, 2, 7, 1, r->cartRepairCart);
@@ -1656,7 +1656,7 @@ void he_RunCartRepair(AIJOB *e) {
       gm_AddTime(&e->end, 0, r->cartRepairPer * 2, 0);
     } else
       e->stage++;
-    e->clock60 = ai_Time_rec;
+    e->workClock = ai_Time_rec;
     return;
   case 1:
     gm_FindById(0, &o, 0, r->cartRepairCart);
@@ -2372,7 +2372,7 @@ void he_RunAnimalHunt(AIJOB *e) {
 /* 0x5588c0, the allocation handler of the study event 22 (AIJOB.study*): without the character (or while it is on a job
    of kind 0x16) or the event's building (AIJOB.from) the event is freed; else the start and due clocks are now, the
    character joins the event's group at the building in its room (the object of type 1 with the objId AIJOB.studyRoom,
-   if given; sv_MoveToGroup), the clock60 is now, the event is due in 30 minutes and ends at the latest 6 units
+   if given; sv_MoveToGroup), the workClock is now, the event is due in 30 minutes and ends at the latest 6 units
    after that; a latest end past midnight (its hour below 6) gets the hour - the due hour + 29 */
 void he_AllocStudy(AIJOB *e) {
   AIJOB *s = e;
@@ -2398,7 +2398,7 @@ void he_AllocStudy(AIJOB *e) {
     he_MoveToGroup(e, b, room, c->id);
   else
     sv_MoveToGroup(b, 0, c->id, e);
-  e->clock60 = ai_Time_rec;
+  e->workClock = ai_Time_rec;
   gm_AddTime(&e->end, 0, 0x1e, 0);
   s->studyUntil = e->end;
   gm_AddTime(&s->studyUntil, 6, 0, 0);
@@ -2407,7 +2407,7 @@ void he_AllocStudy(AIJOB *e) {
 }
 /* 0x558a40, the run handler of the study event 22 (AIJOB.study*; allocated by he_AllocStudy). Stage 0, every 30
    minutes: without the character or once its skill (AICHAR.skills[AIJOB.studySkill]) is 252 the next stage; without
-   the event's building (AIJOB.from) the event is freed. Else the working minutes since the clock60
+   the event's building (AIJOB.from) the event is freed. Else the working minutes since the workClock
    (gm_WorkMinutesBetween; up to the latest end, which also ends the stage) give the gain
    minutes / 30 * 8 * (1 + the building's skill 0xc / 100), divided by 1 + the skill / 252 and capped at 252, sent as
    a field delta of the skill byte. Stage 1: unless the building's master has AI_WORK_ORDER_ACTIVE, the news 0x1bc8 (the
@@ -2443,9 +2443,9 @@ void he_RunStudy(AIJOB *e) {
       if (b == 0)
         break;
       if (gm_CompareTime(&ai_Time_rec, &s->studyUntil) < 0)
-        mins = (float)gm_WorkMinutesBetween(&e->clock60, &ai_Time_rec, b);
+        mins = (float)gm_WorkMinutesBetween(&e->workClock, &ai_Time_rec, b);
       else {
-        mins = (float)gm_WorkMinutesBetween(&e->clock60, &s->studyUntil, b);
+        mins = (float)gm_WorkMinutesBetween(&e->workClock, &s->studyUntil, b);
         e->stage = 1;
       }
       gain = (unsigned char)((gm_BuildingSkill(b, 0xc, 1) * 0.01 + 1.0) *
@@ -2459,7 +2459,7 @@ void he_RunStudy(AIJOB *e) {
           1, 1, (char *)&c->skills[s->studySkill] - cm_FieldObject, &gain);
       cm_SendFieldDeltas();
       e->end = ai_Time_rec;
-      e->clock60 = ai_Time_rec;
+      e->workClock = ai_Time_rec;
       gm_AddTime(&e->end, 0, 0x1e, 0);
       return;
     }
@@ -2496,12 +2496,13 @@ void he_RunStudy(AIJOB *e) {
   }
   he_StudyFree(e);
 }
-/* 0x558de0, the allocation handler of the event type 0x17: its due clock starts as the event's own clock (AIJOB.ev17Due) */
+/* 0x558de0, the allocation handler of the event type 0x17: its due clock starts as the event's own clock
+   (AIJOB.secretMeetingDue) */
 
 void he_AllocSecretMeeting(AIJOB *e) {
   AIJOB *v = e;
 
-  e->end = v->ev17Due;
+  e->end = v->secretMeetingDue;
 }
 /* 0x558e10, the run handler of the event type 0x17: state 3 sets its due clock to now + 1 minute, state 9 frees the record */
 
@@ -3362,17 +3363,18 @@ void he_RunBrawl(AIJOB *e) {
     return;
   }
 }
-/* 0x55af70, the allocation handler of the theft event 27 (AIJOB.theft*; run handler he_RunTheft): due in 4 + random 3
-   hours; without the building robbed, or one of the kinds 0xb / 0xc / 0xd, the event is freed. Else the building's
-   field 0x5a is set to 2 (cm_SendSetField) and the round counter cleared; for an event shown when due (opts 2) at
-   a building with a master, not of the type 0x27, every other player gets the news 0x17f4 ("_NACHRICHTEN_HS_43",
-   the master, the building and the loot); a building of the kind 5 whose master is no player hands its object
-   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's (docs/simulation.md,
-   seam B): a shared kind, its alloc in the events' region on every machine, which sets the mark and moves the money
-   itself (sim_MoveBuildingMoney, the message's move), where every machine sent them and they took effect when they
-   came back: a later copy of the move could take the list's money again once it was refilled, a later copy of the
-   mark set it again after a sale had cleared it. Its draw from the events' stream, its news notices */
-void he_AllocTheft(AIJOB *e) {
+/* 0x55af70, the allocation handler of the building sale event 0x1b (AIJOB.sale*; run handler he_RunBuildingSale):
+   due in 4 + random 3 hours; without the building for sale, or one of the kinds 0xb / 0xc / 0xd, the event is
+   freed. Else the building's marks get AIBLD_FL_FOR_SALE (cm_SendSetField) and the round counter cleared; for an
+   event shown when due (opts 2) at a building with a master, not of the type 0x27, every other player gets the news
+   0x17f4 ("_NACHRICHTEN_HS_43", the master, the building and the asking price); a building of the kind 5 whose master
+   is no player hands its object list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1).
+   The port's (docs/simulation.md, seam B): a shared kind, its alloc in the events' region on every machine, which sets
+   the mark and moves the money itself (sim_MoveBuildingMoney, the message's move), where every machine sent them and
+   they took effect when they came back: a later copy of the move could take the list's money again once it was
+   refilled, a later copy of the mark set it again after a sale had cleared it. Its draw from the events' stream, its
+   news notices */
+void he_AllocBuildingSale(AIJOB *e) {
   AIJOB *t = e;
   AICHAR *master = 0;
   AIBLD *b;
@@ -3382,7 +3384,7 @@ void he_AllocTheft(AIJOB *e) {
 
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
-  b = gm_BuildQuery(1, 1, t->theftBld);
+  b = gm_BuildQuery(1, 1, t->saleBld);
   if (b == 0) {
     he_FreeEvent(e);
     return;
@@ -3393,7 +3395,7 @@ void he_AllocTheft(AIJOB *e) {
     return;
   }
   b->marks |= AIBLD_FL_FOR_SALE;
-  t->theftRounds = 0;
+  t->saleRounds = 0;
   if (b->masterId != 0xffff) {
     master = &ai_Chars[b->masterId];
     if (master != 0 && b->type != gb_RAUBRITTERFESTE) {
@@ -3401,7 +3403,7 @@ void he_AllocTheft(AIJOB *e) {
         if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
             ai_Chars[i].netId != master->netId) {
           txt_Format(text, TXT_MN_GEBAEUDE_EVENT_ZU_VERKAUFEN, master->id, b,
-                     t->theftLoot);
+                     t->salePrice);
           he_NoticeQuickjump(ai_Chars[i].netId, -1, text, 0, 0x5ec, b->id, -1, "", "_NACHRICHTEN_HS_43");
         }
       }
@@ -3412,17 +3414,17 @@ void he_AllocTheft(AIJOB *e) {
     sim_MoveBuildingMoney(b, master->id, n);
   e->exSlot = -1;
 }
-/* 0x55b140, the run handler of the theft event 27 (AIJOB.theft*; allocated by he_AllocTheft). A shown event (opts 2)
-   waits while its cm request is pending. Stage 0, from the third round on: without the building, or one of the
-   kinds 0xb / 0xc / 0xd, the event is freed; a shown event at a building not of the type 0x27 (or of it with a
-   player for owner) rolls random 100 against 50 * loot / (the building's equipment value + 256): above it the
-   theft message 0x6e (the building, the loot) goes to the event's character, the event is posted
-   (cm_SendExSetHE -1) and the building's field 0x5a mark taken back; every round counts up and is due again in 4 +
-   random 3 hours. Stages -2 / -1 take the mark back (when the building still exists) and free the event. The port's:
+/* 0x55b140, the run handler of the building sale event 0x1b (AIJOB.sale*; allocated by he_AllocBuildingSale). A shown
+   event (opts 2) waits while its cm request is pending. Stage 0, from the third round on: without the building, or one
+   of the kinds 0xb / 0xc / 0xd, the event is freed; a shown event at a building not of the type 0x27 (or of it with a
+   player for owner) rolls random 100 against 50 * price / (the building's equipment value + 256): above it the
+   buyer's message 0x6e (the building, the price) goes to the event's character, the event is posted
+   (cm_SendExSetHE -1) and the building's AIBLD_FL_FOR_SALE mark taken back; every round counts up and is due again in 4
+   + random 3 hours. Stages -2 / -1 take the mark back (when the building still exists) and free the event. The port's:
    a shared kind, run in the events' region on every machine, which takes the mark back in place where each sent it
    (docs/simulation.md, seam B): its draws from the events' stream, its sends and posts in place, the buyer's event
    0x6e made in place. The end's post leaves the due time as it was, as the original's post took back the round's */
-void he_RunTheft(AIJOB *e) {
+void he_RunBuildingSale(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *b;
   AIBTYPE *bt;
@@ -3432,8 +3434,8 @@ void he_RunTheft(AIJOB *e) {
 
   switch (e->stage) {
   case 0:
-    if (t->theftRounds >= 2) {
-      b = gm_BuildQuery(1, 1, t->theftBld);
+    if (t->saleRounds >= 2) {
+      b = gm_BuildQuery(1, 1, t->saleBld);
       if (b == 0) {
         he_FreeEvent(e);
         return;
@@ -3447,7 +3449,7 @@ void he_RunTheft(AIJOB *e) {
            (b->owner != 0xffff &&
             AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)))) {
         value = (float)gm_EquipmentValue(b, b->condition) + 256.0f;
-        chance = (float)t->theftLoot / value;
+        chance = (float)t->salePrice / value;
         r = util_Random(100);
         if ((float)r > chance * 50.0f) {
           memset(&msg, 0, sizeof(msg));
@@ -3456,8 +3458,8 @@ void he_RunTheft(AIJOB *e) {
           msg.flags = 1;
           msg.to = ai_Chars[e->chr].netId;
           msg.time = ai_Time_rec;
-          msg.arg[2] = t->theftBld;
-          msg.arg[4] = t->theftLoot;
+          msg.arg[2] = t->saleBld;
+          msg.arg[4] = t->salePrice;
           cm_SendLongMessage(&msg);
           cm_SendExSetHE(-1, e);
           cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_FOR_SALE);
@@ -3465,13 +3467,13 @@ void he_RunTheft(AIJOB *e) {
         }
       }
     }
-    t->theftRounds++;
+    t->saleRounds++;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, t->theftBld);
+    b = gm_BuildQuery(1, 1, t->saleBld);
     if (b == 0) {
       he_FreeEvent(e);
       return;
@@ -3499,7 +3501,7 @@ void he_AllocRepair(AIJOB *e) {
   }
   e->from = b->id;
   cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_REPAIR, 0);
-  e->clock60 = ai_Time_rec;
+  e->workClock = ai_Time_rec;
   e->end = ai_Time_rec;
   e->start = ai_Time_rec;
   gm_AddTime(&e->end, 0, 10, 0);
@@ -3517,7 +3519,7 @@ void he_AllocRepair(AIJOB *e) {
   gm_AddTime(&r->repairUntil, 0, (int)f, 0);
 }
 /* 0x55b530, the run handler of the repair event 28 (AIJOB.repair*; allocated by he_AllocRepair). Stage 0: without the
-   building the event is freed; else the minutes since AIJOB.clock60, one point per 10 (rounded), are taken off the
+   building the event is freed; else the minutes since AIJOB.workClock, one point per 10 (rounded), are taken off the
    points left and added to the building's state (gm_ChangeBuildingCondition). Points left: the clocks restart and it is
    due in 10 minutes. Done: the event's character (a player) gets the news 0x17cb with the building type's name
    (the text 0x48e + 14 * type; "_NACHRICHTEN_HS_68"; the news 0x60b when the building's master is a kind 1
@@ -3535,11 +3537,11 @@ void he_RunRepair(AIJOB *e) {
     b = gm_BuildQuery(1, 1, r->repairBld);
     if (b == 0)
       break;
-    n = (int)(gm_MinutesBetween(&e->clock60, &ai_Time_rec) * 0.1 + 0.5);
+    n = (int)(gm_MinutesBetween(&e->workClock, &ai_Time_rec) * 0.1 + 0.5);
     r->repairPoints -= n;
     gm_ChangeBuildingCondition(b, n);
     if (r->repairPoints > 0) {
-      e->clock60 = ai_Time_rec;
+      e->workClock = ai_Time_rec;
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 10, 0);
       return;
@@ -4155,9 +4157,9 @@ void he_RunMasterExam(AIJOB *e) {
 
   switch (e->stage) {
   case 0:
-    w->ev24DaysLeft--;
+    w->examRunsLeft--;
     c = gm_FindChar(e->ownerCh);
-    if (w->ev24DaysLeft < 0 && c != 0) {
+    if (w->examRunsLeft < 0 && c != 0) {
       if (AICHAR_IS_HUMAN(c->kind)) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_MEISTER_BESTANDEN;
@@ -4436,7 +4438,7 @@ void he_AllocMoneyMessenger(AIJOB *e) {
 }
 /* 0x55d390, the run handler of the event type 0x27 (a payment from a player into a building): stages -2 / -1 free the
    record, a later stage leaves it; at stage 0 the building AIJOB.bldId (none: freed) gets the amount in the paying
-   player's money good (cm_SendExSellObject, the good GMTOWN.moneyGood of the town slot AIJOB.ev27Town), the
+   player's money good (cm_SendExSellObject, the good GMTOWN.moneyGood of the town slot AIJOB.messengerTown), the
    event character the news 0x190b (the player's name, the amount); then the record is freed. The port's: a shared
    kind, run in the events' region on every machine: the sale in place, the news a notice */
 void he_RunMoneyMessenger(AIJOB *e) {
@@ -4453,10 +4455,10 @@ void he_RunMoneyMessenger(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->bldId);
     if (b != 0) {
       txt_Format(text, TXT_MN_GELDWECHSEL_GEBER_EVENTS,
-                 ai_Towns[p->ev27Town].name, p->ev27Amount);
+                 ai_Towns[p->messengerTown].name, p->messengerAmount);
       he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5ff, (char *)0);
-      cm_SendExSellObject(b->id, -1, ai_Towns[p->ev27Town].moneyGood,
-                          p->ev27Amount, ai_TownSlot, 0);
+      cm_SendExSellObject(b->id, -1, ai_Towns[p->messengerTown].moneyGood,
+                          p->messengerAmount, ai_TownSlot, 0);
     }
     he_FreeEvent(e);
     break;
@@ -4944,7 +4946,7 @@ void he_AllocCarousal(AIJOB *ev) {
 }
 /* 0x55e600, the run handler of the event 0x38 (its alloc handler he_AllocCarousal makes it due in 4 hours): stages -2 / -1
    free the record, a later stage leaves it. At stage 0 the building AIJOB.from (none: freed) is looked up and the
-   event character's relation to every character working there (AICHAR.bld) changes by 20 times AIJOB.ev38Amount /
+   event character's relation to every character working there (AICHAR.bld) changes by 20 times AIJOB.carousalSpent /
    gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets the message box
    0x19ab (the building; 0x5ec, quick jump to it); the record is freed. The port's: a shared kind, run in the events'
    region on every machine: its sends in place, its news a notice */
@@ -4965,7 +4967,7 @@ void he_RunCarousal(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    d = x->ev38Amount / gm_PlayerFactor(1000, ai_TownSlot) * 20;
+    d = x->carousalSpent / gm_PlayerFactor(1000, ai_TownSlot) * 20;
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == b)
         cm_SendRelations(ai_Chars[e->chr].netId, ai_Chars[i].netId, d, 0);
@@ -4978,16 +4980,16 @@ void he_RunCarousal(AIJOB *e) {
     break;
   }
 }
-/* whether the bribe e still asks its human: the asked payer a human still in the game */
-static int he_BribeJailerHolds(AIJOB *e, AICHAR *payer) {
-  return payer != 0 && e->chr == payer->id && AICHAR_IS_HUMAN(payer->kind) && !ai_HumanLeft(payer);
+/* whether the bribe e still asks its human: the asked jailer a human still in the game */
+static int he_BribeJailerHolds(AIJOB *e, AICHAR *jailer) {
+  return jailer != 0 && e->chr == jailer->id && AICHAR_IS_HUMAN(jailer->kind) && !ai_HumanLeft(jailer);
 }
 
 /* 0x55e730's stage 0, the window of the bribe 0x39 (he.h HEWINDOW): "Berufe\Messagebox_Meisterpruefung" with the
    request 0x19b2 */
 static void he_BribeJailerWindow(AIJOB *e) {
   AIJOB *x = e;
-  AICHAR *held = gm_FindChar(x->bailHeld);
+  AICHAR *held = gm_FindChar(x->bribeHeld);
 
   if (held == 0)
     return;
@@ -4995,82 +4997,82 @@ static void he_BribeJailerWindow(AIJOB *e) {
   if (e->slot == 0)
     return;
   d2_SetForm(e->slot->win, 0);
-  io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bailAmount, held->id, held->id);
+  io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bribeAmount, held->id, held->id);
 }
 
-/* the bribe taken: the held character is told 0x19b3 (the payer) and freed of his held rounds */
-static void he_TakeBribe(AICHAR *held, AICHAR *payer) {
+/* the bribe taken: the held character is told 0x19b3 (the jailer) and freed of his held rounds */
+static void he_TakeBribe(AICHAR *held, AICHAR *jailer) {
   char text[0x100];
 
-  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT, payer->id);
+  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT, jailer->id);
   he_Notice(held->netId, held->netId, text, 0, 0x5fa, 0);
   cm_SendHeldRounds(held->netId, -held->heldRounds, 0);
 }
 
-/* the bribe refused: the held character is told 0x19b4 (the payer, the amount) */
-static void he_RefuseBribe(AIJOB *e, AICHAR *held, AICHAR *payer) {
+/* the bribe refused: the held character is told 0x19b4 (the jailer, the amount) */
+static void he_RefuseBribe(AIJOB *e, AICHAR *held, AICHAR *jailer) {
   AIJOB *x = e;
   char text[0x100];
 
-  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, payer->id, x->bailAmount);
+  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, jailer->id, x->bribeAmount);
   he_Notice(held->netId, held->netId, text, 0, 0x5fa, 0);
 }
 
-/* 0x55e730, the run handler of the event 0x39 (AIJOB.bail*, its alloc handler he_AllocBribeOrRansom): the held character
-   and the payer (gm_FindChar; either gone: the record is freed). A payer that is no player (kind 6 / 7) waits for
-   the due time and then decides (stage 2); stages -2 / -1 close the slot and free the record. Stage 0 opens
+/* 0x55e730, the run handler of the event 0x39 (AIJOB.bribe*, its alloc handler he_AllocBribeOrRansom): the held
+   character and the jailer (gm_FindChar; either gone: the record is freed). A jailer that is no player (kind 6 / 7)
+   waits for the due time and then decides (stage 2); stages -2 / -1 close the slot and free the record. Stage 0 opens
    "Berufe\Messagebox_Meisterpruefung" (0x5ec) and prints the request 0x19b2 (the held character, the amount);
-   stage 1 reads the answer: yes tells the held character 0x19b3 (the payer) and frees it (message 0x5b takes its
-   held rounds back), no tells it 0x19b4 (the payer, the amount). Stage 2 pays by gm_LikingChance (the amount
-   against 16000 per held round): paid as yes, refused as no and the held character's relation to the payer
+   stage 1 reads the answer: yes tells the held character 0x19b3 (the jailer) and frees it (message 0x5b takes its
+   held rounds back), no tells it 0x19b4 (the jailer, the amount). Stage 2 pays by gm_LikingChance (the amount
+   against 16000 per held round): paid as yes, refused as no and the held character's relation to the jailer
    changes (cm_SendRelations 10, 1).
-   The port's: a shared question (he.h HE_QUESTION_ASKING) to a human payer, its window he_BribeJailerWindow, its
+   The port's: a shared question (he.h HE_QUESTION_ASKING) to a human jailer, its window he_BribeJailerWindow, its
    click the command event_answer; this handler runs in the events' region on every machine: the record asks while
    it holds (he_BribeJailerHolds), yes frees the held character, no refuses, another click ends it unsaid as the
    original's did; its draw from the events' stream, its sends in place, its news notices */
 void he_RunBribeJailer(AIJOB *e) {
   AIJOB *x = e;
-  AICHAR *held, *payer;
+  AICHAR *held, *jailer;
 
-  held = gm_FindChar(x->bailHeld);
-  payer = gm_FindChar(x->bailPayer);
-  if (held == 0 || payer == 0) {
+  held = gm_FindChar(x->bribeHeld);
+  jailer = gm_FindChar(x->bribeJailer);
+  if (held == 0 || jailer == 0) {
     he_FreeEvent(e);
     return;
   }
-  if (!AICHAR_IS_HUMAN(payer->kind)) {
+  if (!AICHAR_IS_HUMAN(jailer->kind)) {
     if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
       return;
     e->stage = 2;
   }
   switch (e->stage) {
   case 0:
-    if (he_BribeJailerHolds(e, payer))
+    if (he_BribeJailerHolds(e, jailer))
       he_AskQuestion(e, 0);
     else
       he_FreeEvent(e);
     return;
   case HE_QUESTION_ASKING:
-    if (he_BribeJailerHolds(e, payer)) {
+    if (he_BribeJailerHolds(e, jailer)) {
       e->end = ai_Time_rec;
       return;
     }
     he_FreeEvent(e);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    he_TakeBribe(held, payer);
+    he_TakeBribe(held, jailer);
     he_FreeEvent(e);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
-    he_RefuseBribe(e, held, payer);
+    he_RefuseBribe(e, held, jailer);
     he_FreeEvent(e);
     return;
   case 2:
-    if (gm_LikingChance(held->id, payer->id, x->bailAmount, held->heldRounds * 16000) != 0)
-      he_TakeBribe(held, payer);
+    if (gm_LikingChance(held->id, jailer->id, x->bribeAmount, held->heldRounds * 16000) != 0)
+      he_TakeBribe(held, jailer);
     else {
-      he_RefuseBribe(e, held, payer);
-      cm_SendRelations(held->netId, payer->netId, 10, 1);
+      he_RefuseBribe(e, held, jailer);
+      cm_SendRelations(held->netId, jailer->netId, 10, 1);
     }
     he_FreeEvent(e);
     return;
@@ -5484,7 +5486,7 @@ void he_RunRoutine(AIJOB *ev) {
 void he_AllocMarket(AIJOB *ev) {
   ev->end = ai_Time_rec;
   gm_SetTime(&ev->end, 5, 0, 0);
-  ev->clock60 = ev->end;
+  ev->workClock = ev->end;
   gm_AddTime(&ev->end, 1, 0, 0);
 }
 #define HE_SUPERVISOR_MONEY                                                    \
@@ -5492,7 +5494,7 @@ void he_AllocMarket(AIJOB *ev) {
 
 /* 0x55fa90, the run handler "he_RunMarktSupervisor" of the market event 0x3b (its alloc handler he_AllocMarket):
    without a market building, or past 20:00, the record is freed; it runs once per new minute count since its last
-   run (AIJOB.clock60). Stages below -2 and above 0 do nothing; -2 / -1 give it the player's character
+   run (AIJOB.workClock). Stages below -2 and above 0 do nothing; -2 / -1 give it the player's character
    (he_SetEventChar) and stage 0. Stage 0 tops the player's money up to 5120000 and walks the goods of the town markets
    (GMSTOCK, a copy each, sent back as a delta with cm_SendGoodsDelta), scaled by the minutes passed / 60 and 1 / 14:
    the own player's market goods (kinds 0x25 / 0x17) by their market object (gm_FindMarketObject; none: the debug
@@ -5517,14 +5519,14 @@ void he_RunMarketSupervisor(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  minutes = gm_MinutesBetween(&ev->clock60, &ai_Time_rec);
+  minutes = gm_MinutesBetween(&ev->workClock, &ai_Time_rec);
   if (ai_Time_rec.hour > 20) {
     he_FreeEvent(ev);
     return;
   }
   if (minutes == 0)
     return;
-  ev->clock60 = ai_Time_rec;
+  ev->workClock = ai_Time_rec;
   switch (ev->stage) {
   case 0:
     break;
@@ -7367,7 +7369,7 @@ void he_AllocBurn(AIJOB *ev) {
 
   memset(x->burnHelpers, -1, sizeof x->burnHelpers);
   ev->end = ai_Time_rec;
-  ev->clock60 = ai_Time_rec;
+  ev->workClock = ai_Time_rec;
   x->burnState = 0;
   b = gm_BuildQuery(1, 1, x->burnBld);
   if (b == 0) {
@@ -7479,7 +7481,7 @@ void he_RunBurn(AIJOB *ev) {
         return;
       }
       ev->end = ai_Time_rec;
-      ev->clock60 = ai_Time_rec;
+      ev->workClock = ai_Time_rec;
       gm_AddTime(&ev->end, 0, 4, 0);
       d3if_SelectScene(scene, 1);
     } else {
@@ -7519,7 +7521,7 @@ void he_RunBurn(AIJOB *ev) {
       D3VECTOR4 p;
 
       f = 1.0f;
-      f6 = gm_FixedWorkMinutesBetween(&ev->clock60, &ai_Time_rec) * 0.16666667f;
+      f6 = gm_FixedWorkMinutesBetween(&ev->workClock, &ai_Time_rec) * 0.16666667f;
       dmg = (int)(f6 + f6);
       if (sv_HasRain()) {
         r = sv_RainLevel() * 0.002;
@@ -7540,7 +7542,7 @@ void he_RunBurn(AIJOB *ev) {
         }
       }
       ev->end = ai_Time_rec;
-      ev->clock60 = ai_Time_rec;
+      ev->workClock = ai_Time_rec;
       gm_AddTime(&ev->end, 0, 4, 0);
       if (x->burnState < 3)
         ev->stage = 0;
@@ -7708,17 +7710,17 @@ void he_AllocHealing(AIJOB *ev) {
   x->healEnd = ai_Time_rec;
   ev->start = ai_Time_rec;
   ev->end = ai_Time_rec;
-  ev->clock60 = ai_Time_rec;
+  ev->workClock = ai_Time_rec;
   gm_AddTime(&x->healEnd, 0, 400, 0);
 }
 
 /* 0x565620, the run handler of the healing event 0x6c (its alloc handler he_AllocHealing): stage 0 heals the character
-   AIJOB.ownerCh step by step - the minutes since the last step (AIJOB.clock60) times 0.5 is the step, the health ratio
-   times 100.0 plus the step must stay below 100.0 (gm_HealthRatio, gm_AddHealth), else the stage advances; the due clock
-   is 10 minutes ahead and the last step time is now. Stage 1 releases the character from the job (sv_MoveToGroup with no
-   group) and tells its owner (news 0x1a18, the voice "_NACHRICHTEN_HS_80"), then frees the record; the stages -2 / -1 release
-   it and free it too. The port's: a shared errand (he_errand.h), run in the events' region on every machine: its sends
-   in place, its news a notice */
+   AIJOB.ownerCh step by step - the minutes since the last step (AIJOB.workClock) times 0.5 is the step, the health
+   ratio times 100.0 plus the step must stay below 100.0 (gm_HealthRatio, gm_AddHealth), else the stage advances; the
+   due clock is 10 minutes ahead and the last step time is now. Stage 1 releases the character from the job
+   (sv_MoveToGroup with no group) and tells its owner (news 0x1a18, the voice "_NACHRICHTEN_HS_80"), then frees the
+   record; the stages -2 / -1 release it and free it too. The port's: a shared errand (he_errand.h), run in the events'
+   region on every machine: its sends in place, its news a notice */
 
 void he_RunHealing(AIJOB *ev) {
   AIJOB *x = ev;
@@ -7736,7 +7738,7 @@ void he_RunHealing(AIJOB *ev) {
       he_FreeEvent(ev);
       return;
     }
-    d = gm_MinutesBetween(&ev->clock60, &ai_Time_rec);
+    d = gm_MinutesBetween(&ev->workClock, &ai_Time_rec);
     step = 5.0f * ((float)d * 0.1f);
     v = gm_HealthRatio(c) * 100.0;
     if (x->healAmount > 0 && step + v < 100.0f) {
@@ -7747,7 +7749,7 @@ void he_RunHealing(AIJOB *ev) {
     } else {
       ev->stage++;
     }
-    ev->clock60 = ai_Time_rec;
+    ev->workClock = ai_Time_rec;
     return;
   case 1:
     c = gm_FindChar(x->healCharId);
@@ -9000,7 +9002,7 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_PRUEGEL, he_AllocBrawl, he_RunBrawl) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_GEB_VERKAUFEN, he_AllocTheft, he_RunTheft) != 0)
+  if (he_SetEventHandlers(HE_GEB_VERKAUFEN, he_AllocBuildingSale, he_RunBuildingSale) != 0)
     return 1;
   if (he_SetEventHandlers(HE_GEB_RENOVIEREN, he_AllocRepair, he_RunRepair) != 0)
     return 1;

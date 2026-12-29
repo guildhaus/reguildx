@@ -1031,7 +1031,7 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
   }
   return 0;
 }
-/* 0x4aa580, decide callback: p (money >= 1) picks a character within 0..63 units that he_NoEvent35Pair /
+/* 0x4aa580, decide callback: p (money >= 1) picks a character within 0..63 units that he_NoPamphletAgainst /
    he_NoEvent88Pair accept, with fewer than 4 pamphlets spread (by chance), into m (kind 7) */
 
 int ai_PickPamphletTarget(AICHAR *p, AIARG *in, AIARG *m) {
@@ -1046,7 +1046,7 @@ int ai_PickPamphletTarget(AICHAR *p, AIARG *in, AIARG *m) {
   flags = PARTNER_FLAGS_ANY;
   if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x40), &id) == 0)
     return 0;
-  if (he_NoEvent35Pair(p, &ai_Chars[id], &k) == 0)
+  if (he_NoPamphletAgainst(p, &ai_Chars[id], &k) == 0)
     return 0;
   if (he_NoEvent88Pair(&ai_Chars[id], p) == 0)
     return 0;

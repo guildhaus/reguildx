@@ -21,7 +21,7 @@ F:G15TREE.id
 F:AIJOB.effectGood
 F:G17REMOVEGOODSMSG.item
 F:G9DOMIZIL.id
-F:AIJOB.incomeGood
+F:AIJOB.extractionGood
 F:GMTOWN.export[]
 F:GMTOWN.import[]
 F:AIJOB.orderGood

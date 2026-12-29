@@ -1339,33 +1339,33 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   if (max == 0) {
     for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
       mine = 0;
-      c = gm_FindChar(ev->offerWho[0]);
+      c = gm_FindChar(ev->trialSeats[0]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->offerWho[1]);
+      c = gm_FindChar(ev->trialSeats[1]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->offerWho[2]);
+      c = gm_FindChar(ev->trialSeats[2]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->offerWho[3]);
+      c = gm_FindChar(ev->trialSeats[3]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->offerWho[4]);
+      c = gm_FindChar(ev->trialSeats[4]);
       if (c == 0)
         continue;
       k = 5;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->offerWho[5]);
+      c = gm_FindChar(ev->trialSeats[5]);
       if (c != 0) {
         k = 6;
         if (c == me)
@@ -1378,39 +1378,39 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
     mine = 0;
-    if (ev->offerAt.clock.year - ai_Time_rec.year > soonest)
+    if (ev->trialAt.clock.year - ai_Time_rec.year > soonest)
       continue;
-    guests[0] = gm_FindChar(ev->offerWho[0]);
+    guests[0] = gm_FindChar(ev->trialSeats[0]);
     if (guests[0] == 0)
       continue;
     roles[0] = 0;
     if (guests[0] == me)
       mine = 1;
-    guests[1] = gm_FindChar(ev->offerWho[1]);
+    guests[1] = gm_FindChar(ev->trialSeats[1]);
     if (guests[1] == 0)
       continue;
     roles[1] = 1;
     if (guests[1] == me)
       mine = 1;
-    guests[2] = gm_FindChar(ev->offerWho[2]);
+    guests[2] = gm_FindChar(ev->trialSeats[2]);
     if (guests[2] == 0)
       continue;
     roles[2] = 2;
     if (guests[2] == me)
       mine = 1;
-    guests[3] = gm_FindChar(ev->offerWho[3]);
+    guests[3] = gm_FindChar(ev->trialSeats[3]);
     if (guests[3] == 0)
       continue;
     roles[3] = 3;
     if (guests[3] == me)
       mine = 1;
-    guests[4] = gm_FindChar(ev->offerWho[4]);
+    guests[4] = gm_FindChar(ev->trialSeats[4]);
     if (guests[4] == 0)
       continue;
     roles[4] = 3;
     if (guests[4] == me)
       mine = 1;
-    guests[5] = gm_FindChar(ev->offerWho[5]);
+    guests[5] = gm_FindChar(ev->trialSeats[5]);
     if (guests[5] != 0) {
       roles[5] = 4;
       if (guests[5] == me)
@@ -1418,7 +1418,7 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
     if (!mine)
       continue;
-    soonest = ev->offerAt.clock.year - ai_Time_rec.year;
+    soonest = ev->trialAt.clock.year - ai_Time_rec.year;
     for (j = 0, k = 0; j < 6 && (unsigned int)j < max; j++) {
       if (guests[j] != 0) {
         rows[k].rec = guests[j];

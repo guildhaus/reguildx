@@ -345,7 +345,7 @@ typedef struct
   int id;         /* 0x00, the event's id (AIJOB.id) */
   AITIME start;       /* 0x04, AIJOB.start */
   AITIME end;         /* 0x12, AIJOB.end */
-  AITIME clock60;     /* 0x20, AIJOB.clock60 */
+  AITIME workClock;     /* 0x20, AIJOB.workClock */
   unsigned char kind; /* 0x2e, AIJOB.kind */
   char name[0x20];    /* 0x2f, the kind's name (cm_EventNames) */
 } G17SETHEMSG;
@@ -1251,7 +1251,7 @@ typedef struct G28REC {
                the leading characters, [0] the attacker (cm_FightAttacker), [1] the defender
                (cm_FightDefender); cm_CutInfos[i] is the cutscene record of members[i] */
   unsigned char
-      offerKind; /* 0x74, of a wedding party (he.c's offer event): the offer's kind (AIJOB.offerAt.kind) */
+      offerKind; /* 0x74, of a wedding party (he.c's offer event): the offer's kind (AIJOB.trialAt.kind) */
   char pad75[3];
   unsigned int
       seed; /* 0x78, the random seed the scene runs with (cut_RandSeed) */

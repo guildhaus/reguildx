@@ -1066,14 +1066,14 @@ typedef struct
 } AITIME;
 #pragma pack(push, 1)
 typedef struct
-    AIOFFERAT { /* 15 bytes at AIJOB + 0xc4 of the offer event 0x2c (AIJOB.offerAt): the clock
+    AITRIALAT { /* 15 bytes at AIJOB + 0xc4 of the trial event 0x2c (AIJOB.trialAt): the clock
                    follows the kind byte unaligned, at 0xc5 (the original's pack(1) words) */
   signed char
-      kind; /* +0x0, the offer kind compared between the pending offers */
+      kind; /* +0x0, the trial kind compared between the pending trials (G28REC.offerKind of its party) */
   AITIME
-  clock; /* +0x1, the offer's clock: now + 0x18 units, its hour 0xa and minute 0 (the
-            wedding's day, ai_FillWeddingTab) */
-} AIOFFERAT;
+  clock; /* +0x1, the trial's clock: now + 0x18 units, its hour 0xa and minute 0 (the trial's day,
+            ai_FillWeddingTab) */
+} AITRIALAT;
 #pragma pack(pop)
 #pragma pack(pop)
 
@@ -1134,8 +1134,9 @@ typedef struct
   AITIME
   end; /* 0x52, the end time of the kinds whose length is fixed at the start (0x40, the building jobs 0x1e / 0x1f) */
   AITIME
-  clock60; /* 0x60, of a running income event 3 its second clock (the alloc handler 0x568ae0
-              sets it to the start clock with the due clock +0x52) */
+  workClock; /* 0x60, the clock the kind's work was last counted to: of the extraction, production, renovation, cart
+              repair, training, grave training and market step (he_b.c's alloc handlers set it to the start clock,
+              gm_WorkMinutesBetween counts from it) */
   char pad6e[2];
   int stage; /* 0x70, the stage the job has reached (sv_RefreshPanel shows progress only from a kind's timed stage on) */
   struct HEEVSLOT *
@@ -1231,17 +1232,19 @@ typedef struct
           AITIME homeUntil; /* 0xb0, the time it ends: now + the duration of the goods 0x178 */
         };
         struct
-        { /* 0xac, of a running income event 3 (its alloc handler 0x568ae0) */
-          unsigned short incomeGood; /* 0xac, the goods (an ai_Goods index) */
-          char padinc[2];
-          int incomeAmount; /* 0xb0, the stock amount the run handler pays out: the goods' work time */
-          float incomeAmountF; /* 0xb4, the same as a float */
-          int incomeBld;  /* 0xb8, the building whose group its workers join */
-          int incomeFrom; /* 0xbc, the object whose list the next batch of the goods is taken from (its run
-                             handler: gm_Query on its list, cm_SendExSellObject's source) */
-          int incomeTo; /* 0xc0, the object that batch goes to (cm_SendExSellObject's target) */
-          float incomeRate;            /* 0xc4, (gm_MeanLiking - 0.5) * 0.25 */
-          unsigned char incomeCounter; /* 0xc8, 0 at the start */
+        { /* 0xac, of the extraction event 3 (HE_ABBAU; he_b.c he_AllocExtraction 0x568ae0 / he_RunExtraction) */
+          unsigned short extractionGood; /* 0xac, the goods extracted (an ai_Goods index) */
+          char padextraction[2];
+          int extractionWorkLeft; /* 0xb0, the work left on the current unit: the goods' work time at the start, worn
+                                     down by the work minutes times the rate */
+          float extractionWorkTime; /* 0xb4, the unit's work time (lc.c's progress: 1 - left / time) */
+          int extractionBld;  /* 0xb8, the building whose group its workers join */
+          int extractionSource; /* 0xbc, the deposit: the object whose list the next batch of the goods is taken from
+                                   (its run handler: gm_Query on its list, cm_SendExSellObject's source) */
+          int extractionStore; /* 0xc0, the object that batch goes to (cm_SendExSellObject's target) */
+          float extractionRate;            /* 0xc4, (gm_MeanLiking - 0.5) * 0.25 */
+          unsigned char extractionMinutes; /* 0xc8, the work minutes since the workers were last rated (60: rated
+                                              again), 0 at the start */
         };
         struct
         { /* 0xac, of a production job 4 (lc.c ai_UpdateProdColumns shows its progress) */
@@ -1277,13 +1280,14 @@ typedef struct
                                message 0x36 (reasoned: its only read) */
         };
         struct
-        { /* 0xac, of the master exam at a feast, kind 0x36 (its run handler 0x543ac0) */
-          char examText
-              [0x10]; /* 0xac, a text the news 0x1770 / 0x1771 print (reasoned: io_PrintText gets its
-                         address among the characters' ids) */
-          int examAt; /* 0xbc, where: 0 the feast table object of the building e->from (its owner
-                         examines), 1 the feast event examFeast (its host examines) */
-          int examFeast; /* 0xc0, the id of that feast event (kind 0x37, he_FindEvent) */
+        { /* 0xac, of the feast invitation 0x36 (HE_FEST_MSG; its run handler 0x543ac0, its window prints
+             TXT_MN_FEST_EVENT_EINLADUNG) */
+          AITIME inviteWhen; /* 0xac, the feast's time, which the invitation's text prints (AIMSG.inviteWhen:
+                                he_person.c, lcdom.c set it) */
+          char padinvite[2];
+          int inviteFrom; /* 0xbc, where: 0 the feast table object of the building e->from (its owner
+                             examines; lcdom.c's salon), 1 the feast event inviteFeast (its host examines) */
+          int inviteFeast; /* 0xc0, the id of that feast event (kind 0x37, he_FindEvent) */
         };
         struct
         { /* 0xac, of the courtship event 0x41 (partner1 / partner2, of different sex; its
@@ -1338,24 +1342,26 @@ typedef struct
           int raidParty; /* 0xb8, the id of that party (cm_GetSlotValue of the slot; cm_PartyById) */
         };
         struct
-        { /* 0xac, of the tribute (pamphlet) event 0x35 (alloc handler 0x544070, run handler 0x544330) */
+        { /* 0xac, of the pamphlet event 0x35 (HE_PAMPHLET; he_person.c he_AllocPamphlet 0x544070 / he_RunPamphlet
+             0x544330): the event's character spreads pamphlets against pamphletVictim, who is accused and loses
+             relations with every character visited */
           AITIME
-          tributeEnd; /* 0xac, the end of the collection: a day after its start */
-          char tributePadba[2];
-          int tributeChr; /* 0xbc, the netId of the collector, the character the pamphlet is about
-                             (he_NoEvent35Pair; he.c shows an exclamation mark on the notice board for it) */
-          char tributePadc0;
+          pamphletUntil; /* 0xac, the end of the spreading: a day after its start */
+          char pamphletPadba[2];
+          int pamphletVictim; /* 0xbc, the netId of the character the pamphlet is against (he_NoPamphletAgainst; he.c
+                                 shows an exclamation mark on the notice board for it) */
+          char pamphletPadc0;
           unsigned char
-              tributeVariant; /* 0xc1, the text variant the notice board shows (0x1916 + it;
-                                 ai_NoticeBoardWindow) */
-          char tributePadc2[2];
-          int tributeNext; /* 0xc4, the ai_Chars index the next round starts at, random at the start */
-          int tributeStride; /* 0xc8, the step from one character to the next (mod 0x300), a random
-                                ai_CharWalkSteps entry */
-          int tributeLeft; /* 0xcc, the characters left to visit, 0x300 at the start */
+              pamphletText; /* 0xc1, the text variant the notice board shows (0x1916 + it;
+                               ai_NoticeBoardWindow) */
+          char pamphletPadc2[2];
+          int pamphletNext; /* 0xc4, the ai_Chars index the next round starts at, random at the start */
+          int pamphletStride; /* 0xc8, the step from one character to the next (mod 0x300), a random
+                                 ai_CharWalkSteps entry */
+          int pamphletLeft; /* 0xcc, the characters left to visit, 0x300 at the start */
           float
-              tributeSkill; /* 0xd0, the event character's skill 4 (gm_GetSkill), mixed with each visited
-                               character's to the relation change */
+              pamphletSkill; /* 0xd0, the event character's skill 4 (gm_GetSkill), mixed with each visited
+                                character's to the relation change */
         };
         struct
         { /* 0xac, of the loan event 0x23 (he.c he_AllocKredit / he_RunKredit, lc.c ai_RepayLoan;
@@ -1437,16 +1443,18 @@ typedef struct
       int awardCh; /* 0xbc, the netId of the character who gets the office (gm_FindChar) */
       int awardOffice; /* 0xc0, the office kind 0x23 .. 0x25 (the voice and news by it) */
     };
-    struct {             /* of the sale event 2 (he_AllocObjectUpgrade / he_RunObjectUpgrade); the
-                            building is AIJOB.from */
+    struct { /* of the object upgrade event 2 (HE_UPGRADE_DUMMY; he_c.c he_AllocObjectUpgrade 0x553e10 /
+                he_RunObjectUpgrade 0x553e90): a building's object is replaced by its upgrade; the building is
+                AIJOB.from */
       unsigned short
-          saleGood; /* 0xac, the goods it makes / sells (gm_UpdateTechTree; its production time AIGOOD.workTime) */
-      char salePadae[2];
-      int saleObj; /* 0xb0, the object sold (its objId: gm_Query key 1 in the building's list) */
-      int saleMade; /* 0xb4, the objId of the object the sale made (cm_SendExSellObject in place), -1 none; the
-                       original kept the send slot to ask in stage 2 (he_c.c he_RunObjectUpgrade) */
-      int saleNotify; /* 0xb8, nonzero: a master's kind 1 character with flags1b4 bit 0 makes the news
-                     0x60b (reasoned: who sets it is not read yet) */
+          objUpgradeGood; /* 0xac, the upgrade's object prototype (gm_UpdateTechTree; waited for its production time
+                             AIGOOD.workTime) */
+      char objUpgradePadae[2];
+      int objUpgradeFrom; /* 0xb0, the object upgraded (its objId: gm_Query key 1 in the building's list) */
+      int objUpgradeMade; /* 0xb4, the objId of the upgraded object (cm_SendExSellObject in place), -1 none; the
+                             original kept the send slot to ask in stage 2 (he_c.c he_RunObjectUpgrade) */
+      int objUpgradeNotify; /* 0xb8, nonzero: a master's kind 1 character with flags1b4 bit 0 makes the news
+                               0x60b (no setter found, also in reguild) */
     };
     struct { /* of the building purchase event 0x21 (he_AllocBuyBuilding /
                 he_RunBuyBuilding); the building is AIJOB.bldId */
@@ -1456,8 +1464,8 @@ typedef struct
     };
     struct { /* of the event 0x24 (he_AllocDueIsStart / he_RunMasterExam); the
                 character is AIJOB.ownerCh */
-      char ev24Padac[0xc];
-      int ev24DaysLeft; /* 0xb8, the runs left: counted down once per run, below 0 the event ends */
+      char examPadac[0xc];
+      int examRunsLeft; /* 0xb8, the runs left: counted down once per run, below 0 the event ends */
     };
     struct {             /* of the dismissal event 0x31 (he_AllocDueInOne /
                             he_RunDismissal) */
@@ -1468,24 +1476,25 @@ typedef struct
       int kidnapTarget; /* 0xb0, the id of the building the gang goes to for the victim */
       int kidnapGuild; /* 0xb4, the thieves' guild's id (gm_BuildQuery(1, 1, id)) */
     };
-    struct {        /* of the event 0x39 (he_AllocBribeOrRansom / he_RunBribeJailer) */
-      int bailHeld; /* 0xac, the netId of the held character (AICHAR.heldRounds) the payment frees */
-      int bailPayer; /* 0xb0, the netId of the character asked to pay; kind 6 / 7 (a player) answers in
-                    the message box, any other decides by gm_LikingChance */
-      int bailAmount; /* 0xb4, the sum asked for */
+    struct { /* of the bribe event 0x39 (HE_KERKER_MEISTER_BESTECHEN; he_AllocBribeOrRansom / he_RunBribeJailer) */
+      int bribeHeld; /* 0xac, the netId of the held character (AICHAR.heldRounds) the payment frees */
+      int bribeJailer; /* 0xb0, the netId of the jailer asked to take the bribe; kind 6 / 7 (a player) answers
+                      in the message box, any other decides by gm_LikingChance */
+      int bribeAmount; /* 0xb4, the bribe offered */
     };
     struct { /* of the event 0x38 (he_AllocCarousal / he_RunCarousal); the
                 building is AIJOB.from */
-      int ev38Amount; /* 0xac, divided by gm_PlayerFactor (1000) and times 20: the relation change */
+      int carousalSpent; /* 0xac, the money paid for it (lcdom.c ai_GelageWindow); divided by gm_PlayerFactor (1000) and
+                          times 20: the relation change */
     };
     struct { /* of the payment event 0x27 (he_AllocMoneyMessenger /
                 he_RunMoneyMessenger); the building is AIJOB.bldId */
-      char ev27Padac[0x4];
+      char messengerPadac[0x4];
       unsigned char
-          ev27Town; /* 0xb0 (reguild: ev27Payer), the town slot (ai_Towns) whose money it pays (AIMSG.payment.town;
+          messengerTown; /* 0xb0 (reguild: ev27Payer), the town slot (ai_Towns) whose money it pays (AIMSG.payment.town;
                        lc.c ai_MoneyExchangeWindow names it) */
-      char ev27Padb1[3];
-      int ev27Amount; /* 0xb4, the amount paid */
+      char messengerPadb1[3];
+      int messengerAmount; /* 0xb4, the amount paid */
     };
     struct { /* of the passed master exam event 0x26 (he_AllocMasterExamPass /
                 he_RunMasterExamPassed); the character is AIJOB.ownerCh */
@@ -1496,33 +1505,32 @@ typedef struct
           examPassNewJob; /* 0xb1, the job it gets (cm_SendSetJob): job - 1; 0 until the first run sets both */
     };
     struct
-    { /* of the kind 6 sales-tour / customers event (he_AllocHire / he_RunHireWorker; its run
-         handler 0x554320, the single-ware variant 0x554860); the personnel book posts 6 / 7 as
+    { /* of the worker hire event 6 (HE_ARBEITER_EINSTELLEN; he_AllocHire / he_RunHireWorker; its run
+         handler 0x554320, the single-row variant 0x554860); the personnel book posts 6 / 7 as
          its hire requests (AIMSG.hireTitle / hireRows, ai_PersonnelBook); the building is AIJOB.from */
       unsigned char
           hireTitle; /* 0xac, the message's hireTitle: the title rank hired (of the hire event 7 the
                         same byte is hireJob) */
-      char customersPadad[3];
-      int tourCounters
-          [12]; /* 0xb0 .. 0xdc, the twelve ware counters it hands over one by one;
-                   ai_UpdateStaff counts the nonzero ones as staff already busy */
-      int customersTarget; /* 0xe0, the objId the customer walks to, -1: the building's main object */
-      int customersSlot;   /* 0xe4, the spawn's send slot, -1 none; the port keeps the message's value (he_c.c
+      char workerHirePadad[3];
+      int workerHireRequests
+          [12]; /* 0xb0 .. 0xdc, per row of the personnel book the hires asked (lcdom.c lc_HireWorker sets
+                   1), hired one by one; ai_UpdateStaff counts the nonzero ones as staff already busy */
+      int workerHireTarget; /* 0xe0, the objId the hired worker walks to, -1: the building's main object */
+      int workerHireSlot;   /* 0xe4, the spawn's send slot, -1 none; the port keeps the message's value (he_c.c
                               he_RunHireWorker reads the spawn in the run that sent it) */
-      int customersPerson; /* 0xe8, the netId of the spawned customer, HE_NO_CUSTOMER: none spawned */
+      int workerHired; /* 0xe8, the netId of the hired worker, HE_NO_HIRE: none spawned */
     };
     struct
-    { /* of the offer event 0x2c (the wedding offer: he_AllocTrial / he_RunTrial,
-         ai_FillWeddingTab) and the master exam event 0x2f (he_RunDenounceMsg keeps its
-         three characters in offerWho) */
-      int offerWho
-          [6]; /* 0xac, the netIds of the wedding: the suitor, the partner, then four guests, the
-              last -1 for none (reasoned from the news: 0x1bc0 to the partner names the
-              suitor, 0x1bbf the other way); ai_EvalLeastLikedOfEvent weighs the first three
-              guests for the partner */
-      AIOFFERAT offerAt; /* 0xc4, the offer kind and the offer clock (0xc5) */
-      char offerPadd3;
-      int offerHandle; /* 0xd4, the offer handle cm_SendHandOverCrimes gave (cm_GetSlotState asks it) */
+    { /* of the trial event 0x2c (HE_PROZESS: he_AllocTrial / he_RunTrial, ai_FillWeddingTab) and the denunciation
+         event 0x2f (he_RunDenounceMsg keeps its three characters in trialSeats) */
+      int trialSeats
+          [6]; /* 0xac, the netIds of the trial (trialwin.c ai_OpenTrial): the accuser, the accused, the judge, two
+                  assessors, then the holder of the office 0x11, -1 for none; of 0x2f the culprit, the denouncer
+                  and the judge; ai_EvalLeastLikedOfEvent weighs the judge and the assessors for the accused */
+      AITRIALAT trialAt; /* 0xc4, the trial kind and the trial's clock (0xc5) */
+      char trialPadd3;
+      int trialCrimesAnswer; /* 0xd4, the answer to the crimes' hand-over (cm_SendHandOverCrimes; the original kept
+                                its send slot, which cm_GetSlotState asked) */
     };
     struct
     { /* of the hire event 7 (he_AllocHire / he_RunHireMaster); the building
@@ -1537,7 +1545,7 @@ typedef struct
       int hireTarget; /* 0xb4, the objId the hired character walks to; 0: the building's main room, -1: its 0xfd object */
       int hireSlot;   /* 0xb8, the spawn's send slot; the port's -1 (he_c.c he_RunHireMaster reads the spawn in the
                          run that sent it) */
-      int hirePerson; /* 0xbc, the netId of the hired character, HE_NO_CUSTOMER: none spawned */
+      int hirePerson; /* 0xbc, the netId of the hired character, HE_NO_HIRE: none spawned */
     };
     struct
     { /* of the research event 0xc (its alloc 0x56b380, run handler
@@ -1555,7 +1563,7 @@ typedef struct
                            run that sent it */
     };
     struct
-    { /* of the building event 0xd (he_AllocGebaeudeBauen and
+    { /* of the building event 0xd (he_AllocConstruction and
          its run handler he_RunConstruction): the building type it builds and the position it
          searches the plot around */
       char buildPadac[0x4];
@@ -1674,9 +1682,9 @@ typedef struct
       studyUntil; /* 0xb8, the latest end: 6 units after the first due clock */
     };
     struct { /* of the event type 0x17 (he_AllocSecretMeeting / he_RunSecretMeeting) */
-      char ev17Padac[0x8];
+      char secretMeetingPadac[0x8];
       AITIME
-      ev17Due; /* 0xb4, the due clock the allocation handler copies to AIJOB.end */
+      secretMeetingDue; /* 0xb4, the due clock the allocation handler copies to AIJOB.end */
     };
     struct
     { /* of the sabotage event 25 (he_AllocSabotage / he_RunSabotage);
@@ -1728,17 +1736,16 @@ typedef struct
       int brawlWatch; /* 0xd4, the id of the watch event that caught the thug (HEDETECT.found, AIJOB.patrolGuards / patrolWait) */
       int brawlFee;   /* 0xd8, the money the event's character pays for it */
     };
-    struct {        /* of the theft event 27 (he_AllocTheft / he_RunTheft) */
-      int theftBld; /* 0xac, the id of the building robbed */
-      int theftLoot; /* 0xb0, the value taken (the news 0x17f4 prints it; reasoned: the run handler's
-                    chance of a second round is it over the building's equipment value) */
-      char theftPadb4[4];
-      int theftRounds; /* 0xb8, 0 at the start (the run handler acts from 2 on) */
+    struct { /* of the building sale event 0x1b (HE_GEB_VERKAUFEN; he_AllocBuildingSale / he_RunBuildingSale); its
+                asking price is AIJOB.salePrice */
+      int saleBld; /* 0xac, the id of the building for sale (AIJOB.bldId) */
+      char salePadb0[8];
+      int saleRounds; /* 0xb8, 0 at the start (the run handler looks for a buyer from 2 on) */
     };
     struct
     {                /* of the repair event 28 (he_AllocRepair / he_RunRepair):
                         the run handler raises the building's state (gm_ChangeBuildingCondition) by the
-                        minutes passed since AIJOB.clock60 */
+                        minutes passed since AIJOB.workClock */
       int repairBld; /* 0xac, the id of the building repaired */
       int repairPoints; /* 0xb0, the state points still to repair (the run handler counts them down) */
       char repairPadb4[4];
@@ -1755,14 +1762,16 @@ typedef struct
       int innState; /* 0xc0, 1 after the start, counted down by the run handler 0x542100 */
     };
     struct
-    { /* of the duel challenge (he_RunDuelChallenge): the challenge
-         event 0x46 names the duel event, the duel event keeps two values for its news */
-      int duelDuelId; /* 0xac, of the challenge 0x46: the id of the duel event (he_FindEvent(1, 1, id)) */
-      char duelPadb0[4];
+    { /* of the duel challenge 0x46 (HE_BELEIDIGUNG_MSG; he_RunDuelChallenge) and the insult 0x47 (HE_BELEIDIGUNG;
+         he_RunInsult): the challenge names its insult, the insult keeps the two texts of its letter */
+      int challengeInsult; /* 0xac, of the challenge 0x46: the id of its insult event (he_FindEvent(1, 1, id)) */
+      char insultPadb0[4];
       unsigned short
-          duelNewsArg1; /* 0xb4, of the duel event: the first value of the challenge's news 0x1d6b */
+          insultOccasion; /* 0xb4, of the insult: its letter's first text (AIMSG.letter.text1, 0x1d6d + a roll),
+                             the first value of the challenge's news 0x1d6b */
       unsigned short
-          duelNewsArg2; /* 0xb6, of the duel event: the third value of that news (both not read further) */
+          insultText; /* 0xb6, of the insult: its letter's second text (AIMSG.letter.text2, 0x1d76 + a roll), the
+                         third value of that news */
       int insultMarks; /* 0xb8, of the insult 0x47, the port's: 1 while its partners' quarrel marks (flags1c8 0x400)
                           are this record's, set when it starts the quarrel: a declined or refused one leaves those of
                           another quarrel; 0 in its message */
@@ -2558,7 +2567,7 @@ typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
   int upgradeSpent; /* 0x40, the money the record has paid for workshop upgrades (ai_BuyUpgrade) */
   int renovationSpent; /* 0x44, the money it has paid for renovations (ai_BuyUpgrade, am.c 0x497ee0) */
   int loansRepaid; /* 0x48, the loan sums the character has paid back at a money lender (ai_RepayLoan adds each) */
-  int customerPaid; /* 0x4c, the money its character's customers events cost (he_RunHireWorker adds the
+  int customerPaid; /* 0x4c, the money its character's worker hire events cost (he_RunHireWorker adds the
                        cost; the round report prints it with text 0x201a as a cost and clears it) */
   int cartSpent; /* 0x50, the money the character has paid for new carts (lc.c ai_BuyCartWindow adds each price) */
   int buildPaid; /* 0x54, the money its character paid for new buildings (he_RunConstruction adds the
@@ -2893,7 +2902,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     struct
     { /* the hire requests of the personnel book (ai_PersonnelBook): 6 a worker for
          a row, 7 the building's master; the event keeps the words 0x54 further on
-         (AIJOB.hireTitle, tourCounters) */
+         (AIJOB.hireTitle, workerHireRequests) */
       unsigned char
           hireTitle; /* 0x58, of 6 the title rank hired (AIBTYPE.title2), of 7 0 */
       unsigned char hireFlag; /* 0x59, of 6: 1 */
@@ -2986,7 +2995,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       unsigned char
           count; /* 0x58, how many workers the order names (its nIds) */
       unsigned short item; /* 0x5a, the good to make (AIENTRY.item) */
-      int obj; /* 0x5c, the objId of the workshop of 0x14 (the order event's AIJOB.saleObj) */
+      int obj; /* 0x5c, the objId of the workshop of 0x14 (the order event's word at 0xb0) */
       int room; /* 0x60, of 0x15 the objId of the workshop or room (-1: none) */
     } goodsOrder;
     struct {              /* the rank message 0x69 (gv_CheckRankUp) */

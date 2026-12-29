@@ -1249,10 +1249,10 @@ void ai_ShowOfficeNews(AICHAR *holder, AICHAR *ownerRec) {
     he_Notice(owner->netId, -1, ai_NewsText, 0, HE_NEWS_OFFICE, "");
   }
 }
-/* 0x5a8d00, the tribute event's news that it has to wait (64 B, a Ghidra-missed start, called from 0x544070;
+/* 0x5a8d00, the pamphlet event's news that it has to wait (64 B, a Ghidra-missed start, called from 0x544070;
    a reasoned guess at the text's meaning): for a character of the kinds 6 / 7 the text 0x20bd (no values) into
    ai_NewsText, shown to its netId (he_ShowNews, kind 0x5ec); nothing for another kind. Its only caller is the
-   tribute / levy event's init when more than 4 of its events already run and the event is posted again. The port's:
+   pamphlet event's init when more than 4 of its events already run and the event is posted again. The port's:
    a notice, as that init runs on every machine */
 
 void ai_ShowTributeDelayedNews(AICHAR *rec) {

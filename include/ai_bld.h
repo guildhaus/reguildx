@@ -28,7 +28,7 @@ typedef struct
 /* marks of a building's works (AIBLD.marks), each set and cleared by messages of its event's machine; 0x8 and
    0x10 have no setter (only the building menu's demolish button tests them, lcdom.c), 0x4000 and 0x8000 no use */
 #define AIBLD_FL_UNBUILT 0x1  /* under construction until the building event clears it (he_b.c) */
-#define AIBLD_FL_FOR_SALE 0x2 /* up for sale (he_AllocTheft .. the sale, cm.c cm_CheckOwnership's test) */
+#define AIBLD_FL_FOR_SALE 0x2 /* up for sale (he_AllocBuildingSale .. the sale, cm.c cm_CheckOwnership's test) */
 #define AIBLD_FL_REPAIR 0x4   /* under repair (he_AllocRepair .. he_RunRepair) */
 #define AIBLD_FL_UNKENDUNK 0x20 /* ob_UNKENDUNK laid out (usegood.c), halves the production (he_b.c) while it works */
 #define AIBLD_FL_UPGRADE 0x40 /* being upgraded (he_AllocUpgrade .. he_RunUpgrade) */

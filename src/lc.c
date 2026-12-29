@@ -558,11 +558,11 @@ void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
         if (job->prodGood == ai_ProdColumns_arr[c].good)
           break;
     }
-    if (job != 0 && (job->words14[0] != 0 || job->words14[1] != 0)) {
+    if (job != 0 && (job->rank1Count != 0 || job->rank2Count != 0)) {
       if (ai_ProdColumns_arr[c].bar < 0)
         ai_ProdColumns_arr[c].bar =
             d2_WinOpenPic(0xd, 5, 0x4fd, ai_ProdColumns_arr[c].win);
-      amount = job->words14[1] + job->words14[0];
+      amount = job->rank2Count + job->rank1Count;
       total = (float)gm_MinutesBetween(&job->start, &job->end);
       d2_Objs_ptr[ai_ProdColumns_arr[c].pic].fillFraction =
           (float)gm_MinutesBetween(&job->start, &ai_Time_rec) / total;
@@ -719,7 +719,7 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
            job = he_NextEvent())
         if (job->prodGood == ai_ProdColumns_arr[c].good)
           break;
-    if (job == 0 || (job->words14[0] == 0 && job->words14[1] == 0)) {
+    if (job == 0 || (job->rank1Count == 0 && job->rank2Count == 0)) {
       if (ai_ProdColumns_arr[c].bar != -1) {
         d2_RemoveObj(ai_ProdColumns_arr[c].bar);
         ai_ProdColumns_arr[c].bar = -1;
@@ -747,13 +747,13 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
       if (ai_ProdColumns_arr[c].bar < 0)
         ai_ProdColumns_arr[c].bar =
             d2_WinOpenPic(0xd, 5, pic, ai_ProdColumns_arr[c].win);
-      amount = job->words14[1] + job->words14[0];
+      amount = job->rank2Count + job->rank1Count;
       if (job->kind == HE_PRODUKTION)
         d2_Objs_ptr[ai_ProdColumns_arr[c].pic].fillFraction =
             (float)(1.0 - job->prodLeft / job->prodWork);
       else if (job->kind == HE_ABBAU)
         d2_Objs_ptr[ai_ProdColumns_arr[c].pic].fillFraction =
-            (float)(1.0 - job->incomeAmount / job->incomeAmountF);
+            (float)(1.0 - job->extractionWorkLeft / job->extractionWorkTime);
     }
     for (k = 0; k < 4; k++)
       if (ai_ProdColumns_arr[c].in[k] != 0)
@@ -1297,14 +1297,14 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
            job = he_NextEvent())
         if (job->prodGood == slot->good)
           break;
-    if (job == 0 || (job->words14[0] == 0 && job->words14[1] == 0)) {
+    if (job == 0 || (job->rank1Count == 0 && job->rank2Count == 0)) {
       if (slot->check != -1)
         d2_Objs_ptr[slot->check].fillFraction = 0;
     } else if (job->kind == HE_PRODUKTION) {
       d2_Objs_ptr[slot->check].fillFraction = 1.0 - (job->prodLeft / job->prodWork);
     } else if (job->kind == HE_ABBAU) {
       d2_Objs_ptr[slot->check].fillFraction =
-          1.0 - (job->incomeAmount / job->incomeAmountF);
+          1.0 - (job->extractionWorkLeft / job->extractionWorkTime);
     }
     if (input) {
       value = d2_GetObjValue(slot->check);
@@ -8566,7 +8566,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
       io_PrintText(TXT_MN_GELDWECHSEL_GEBER_EINLEITUNG + 1);
     else
       io_PrintText(TXT_MN_GELDWECHSEL_GEBER_UNTERWEGS,
-                   ai_Towns[payment->ev27Town].name);
+                   ai_Towns[payment->messengerTown].name);
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     d2_ClearPointerItems();

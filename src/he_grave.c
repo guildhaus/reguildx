@@ -1235,8 +1235,9 @@ void he_RunDeathDue(AIJOB *e) {
    trainee already on a running job 0x8f (AICHAR.job's kind) or a missing building (AIJOB.from, gm_BuildQuery 0x501190)
    frees the event; with an object id (AIJOB.graveTrainingObjId != -1) the group is gm_Query 0x4ffe90 on the building's
    object list (key 0xfd, the object 6, the id); the due clock (AIJOB.end) and the start clock (AIJOB.start) = now, the
-   trainee is registered (sv_MoveToGroup 0x524260) in the group (or alone without one), the second clock (AIJOB.clock60)
-   = now, the due clock + 0x1e minutes (gm_AddTime 0x4fe140), and until = the due clock, 3 hours later */
+   trainee is registered (sv_MoveToGroup 0x524260) in the group (or alone without one), the second clock
+   (AIJOB.workClock) = now, the due clock + 0x1e minutes (gm_AddTime 0x4fe140), and until = the due clock, 3 hours later
+   */
 void he_AllocGraveTraining(AIJOB *e) {
   AIJOB *p = e;
   struct AIOBJ *grp = 0;
@@ -1253,7 +1254,7 @@ void he_AllocGraveTraining(AIJOB *e) {
       he_MoveToGroup(e, bld, grp, per->id);
     else
       sv_MoveToGroup(bld, 0, per->id, e);
-    e->clock60 = ai_Time_rec;
+    e->workClock = ai_Time_rec;
     gm_AddTime(&e->end, 0, 0x1e, 0);
     p->graveTrainingUntil = e->end;
     gm_AddTime(&p->graveTrainingUntil, 3, 0, 0);
@@ -1269,7 +1270,7 @@ static void he_GraveTrainingFree(AIJOB *e) { he_ErrandFreeMember(e, gm_FindChar(
    of a graveyard building: the trainee's netId, the skill index 1 / 2 / 4, the object 0x211's id; alloc
    he_AllocGraveTraining): only at the stages -2 .. 0, -1 / -2 free the event. Stage 0, while the trainee's skill is
    below 252 and the end time `until` is not reached: every 30 minutes the skill gains the working minutes
-   (gm_WorkMinutesBetween since clock60) / 30 * 8 * (1 + the building's skill 0xc / 100), divided by
+   (gm_WorkMinutesBetween since workClock) / 30 * 8 * (1 + the building's skill 0xc / 100), divided by
    (1 + skill / 252) and capped at 252 (sent as a field value of the character, cm_AddFieldValues); a missing
    building frees the event. At the end (no trainee, the skill full or the time up) a player whose master is not
    at work is told (the text 0x1bc8 at the object, else at the building's main room; the voice
@@ -1307,7 +1308,7 @@ void he_RunGraveTraining(AIJOB *e) {
       return;
     }
     bskill = (float)gm_BuildingSkill(bld, 0xc, 1);
-    minutes = gm_WorkMinutesBetween(&e->clock60, &ai_Time_rec, bld);
+    minutes = gm_WorkMinutesBetween(&e->workClock, &ai_Time_rec, bld);
     gain = (unsigned char)((bskill * 0.01 + 1.0) * ((minutes / 30.0) * 8.0));
     skill = &ch->skills[t->graveTrainingSkill];
     gain = (unsigned char)(gain / (*skill * (1.0f / 252) + 1.0));
@@ -1319,7 +1320,7 @@ void he_RunGraveTraining(AIJOB *e) {
         &gain);
     cm_SendFieldDeltas();
     e->end = ai_Time_rec;
-    e->clock60 = ai_Time_rec;
+    e->workClock = ai_Time_rec;
     gm_AddTime(&e->end, 0, 0x1e, 0);
     return;
   }
@@ -1755,12 +1756,12 @@ void he_RunGraveLease(AIJOB *ev) {
 }
 
 /* 0x572b90, the alloc of the graveyard workers event 0x93: the due clock (AIJOB.end) = now, set to 6:00 (gm_SetTime
-   0x4fe1e0); the second clock (AIJOB.clock60) = the due clock */
+   0x4fe1e0); the second clock (AIJOB.workClock) = the due clock */
 void he_AllocGraveyardWorkers(AIJOB *e) {
 
   e->end = ai_Time_rec;
   gm_SetTime(&e->end, 6, 0, 0);
-  e->clock60 = e->end;
+  e->workClock = e->end;
 }
 
 /* a graveyard worker's flags1b4 bit 0: lazing (sv.c poses him "faulenzen"), not at the job (he_RunMasterWork,

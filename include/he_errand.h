@@ -4,7 +4,7 @@
    issuer's, which the AI reads them back on, and the crime masters' crews copies on every machine, the sender's
    active (opts 2) and the others' passive (4). In the port they are shared kinds (he_IsSharedErrand, he.h
    he_KindShared), as every other simulation event is, without copies: a business's (the production, mining,
-   deposits, harvest, herbs and animals, the item sales, the customers, the cart repairs, the trade watches, the
+   deposits, harvest, herbs and animals, the item sales, the worker hires, the cart repairs, the trade watches, the
    storage slots and capacity, the renovations and upgrades), the crime masters' (the kidnap, the burglary, the
    building spying, the attack, the pickpockets, the town guard's audit, the watches, the raids, the patrols of the
    surroundings, the ambushes and the robbers' camp's robberies and protection money), the trainings (a crime
