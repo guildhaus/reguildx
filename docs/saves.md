@@ -7,22 +7,24 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
 
 - `RGXTICK1` (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps in saved records count
   this tick.
-- `RGXSTAT1`, length first, so a later version appends and an older reader skips the rest: simrng's state, rand()'s
-  state, `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's streams,
+- `RGXSTAT1`, length first, so a later version appends and an older reader skips the rest: simrng's state, a word
+  for rand()'s state that only saves with the trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's streams,
   `ai_HomeChars`, whether the day's town routines are due, the applicants' next sex and the parties' shared runs
   (each by its party's id: stage, deadline, answers). A save without it loads with
   simrng seeded 0, the streams unseeded and the homes taken from the netId share; one whose block ends early leaves
   the missing parts at those defaults.
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
-  then its length (u32) and the tag `RGXLOCL1` as the file's last 12 bytes, so that a reader finds it from the end
+  then its length (u32) and the tag `RGXLOCL2` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's
   header fields (name, worth and the rest `main.c` reads for the join), the building and room its view showed, every
   player record's camera and odds of the dice and poker games (`AIFIN.duelBias`, `tavernChance`, `pokerChance`, which
   only the player's own machine sets), each building's room its panel shows (lc.c `ai_PanelRoom`; the original kept
   it in `AIBLD.mainRoom`, which the port leaves to shared code), the banks' offers (`AIBLD.credits`, kept for the
-  machine's player, f3gmt.c `gm_GetCreditOffers`), the shown camera, the quick list's function keys and the message
-  boxes (`HE_MESSAGEBOX`, made only where their player plays). A load reads the save whole first and lays the trailer
-  over the shared part; a save without one loads as written.
+  machine's player, f3gmt.c `gm_GetCreditOffers`), the shown camera, the quick list's function keys, the message
+  boxes (`HE_MESSAGEBOX`, made only where their player plays) and rand()'s state, which the presentation and the
+  machine's other own draws move on it alone. A load reads the save whole first and lays the trailer over the shared
+  part; a save without one loads as written, and one with a `RGXLOCL1` trailer takes rand()'s state from the shared
+  part.
 
 The upgrade effect's mark lives in f3init.c's table while the game runs (`init_MarkUpgrade`); the save writes it into
 flags13 (0xa0) as the original did, and a load moves it back out.
@@ -82,12 +84,13 @@ trailer. What else each machine has its own way is written alike:
   hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`);
 - the actions: in the order of their bodies and of each body's queue, their links and bodies as indices of that
   order, the free records after them; what an action's start sets again is 0: a walk's path and target and its
-  retry's time (-1), a fade's start;
+  retry's time (-1) for both walk kinds, and every stamp of the machine's clock: a fade's start, a wait's start
+  (ls.c `ls_ClearLocalAction`);
 - the scene (d3_wr_io.c `d3_SaveShared`): the shown camera at the origin; the day's light and fog and every light as
   the first set and key set them (the blend follows each machine's frames, a lamp its random phase); an object on a
-  path (a windmill's sails) at the path's start, at its first key's angle about an axis the keys turn; an object's
-  angles less their whole turns (an ended path leaves those its machine's paths turned); no group head that is the
-  display's own (a gfx info's model, a body) and saves nothing.
+  path (a windmill's sails) at its pose before its first path (d3_anim.c `d3anim_PathBase`), as on a machine whose
+  scripts never moved it; an object's angles less their whole turns; no group head that is the display's own (a gfx
+  info's model, a body) and saves nothing.
 
 ## Network saves
 

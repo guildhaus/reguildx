@@ -830,6 +830,25 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   return 1;
 }
 
+/* the port's: clears what a saved action holds of this machine, which the reader or the action's next update sets
+   again: a walk's path and target (its allocations), and the stamps of this machine's clock (ch_Time, d3_Time) that
+   chwalk.c takes into an action: a walk's retry (both walk kinds), a fade's start and a wait's start */
+static void ls_ClearLocalAction(CHACTION *rec) {
+  switch (rec->type) {
+  case 0x2d:
+  case 0x3a:
+    rec->u.walk.path = 0;
+    rec->u.walk.target = 0;
+    rec->u.walk.retryAt = -1;
+    break;
+  case 0x38:
+    rec->fstart = 0.0f;
+    break;
+  case 0x3b:
+    rec->args[1] = 0;
+    break;
+  }
+}
 /* 0x51aff0, writes the scene records: the count and the scene characters of ai_Chars (ls_WriteSceneCharacter, owner
    its netId), the count and the scene characters of the carts in ai_Objects (goods type 0x1d, owner the object id),
    then the action queue ch_Queue: the used actions' character, prev and next pointers turned into indices (the free
@@ -894,14 +913,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
             rec.chIdx = ls_BodyIds[a->ch->id];
             rec.prevIdx = a->prev != 0 ? ls_ActionOrder[a->prev - ch_Queue] : -1;
             rec.nextIdx = a->next != 0 ? ls_ActionOrder[a->next - ch_Queue] : -1;
-            /* what the action's start sets again (the reader clears count): a walk's path and target, this
-               machine's allocations, and its retry's time and a fade's start, this machine's clock (ch_Time) */
-            if (rec.type == '-') {
-                rec.u.walk.path = 0;
-                rec.u.walk.target = 0;
-                rec.u.walk.retryAt = -1;
-            } else if (rec.type == 0x38)
-                rec.fstart = 0.0f;
+            ls_ClearLocalAction(&rec);
         }
         LS_W(&flag, 1)
         LS_W(&rec.count, 4)
@@ -1411,7 +1423,8 @@ typedef struct LSAISTREAM {
 typedef struct LSSTATE {
   unsigned long long simState, simInc; /* the simulation's generator (simrng.h) */
   unsigned int simDraws;
-  unsigned int rand; /* rand(): the machine's own generator until the AI runs everywhere (netrec.h) */
+  /* rand(): the machine's own generator (netrec.h); 0 in a save with the trailer RGXLOCL2, which holds it */
+  unsigned int rand;
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
@@ -1440,7 +1453,6 @@ static int ls_WriteGameState(VFSFILE *f) {
 
   memset(&s, 0, sizeof(s));
   simrng_Get(&s.simState, &s.simInc, &s.simDraws);
-  s.rand = rng_State();
   s.mission = ai_nSeedMission;
   anm_GetState(&s.anm);
   s.minuteUnits = netrec_MinuteUnits();
@@ -1461,8 +1473,9 @@ static int ls_WriteGameState(VFSFILE *f) {
 }
 /* the port's local trailer (docs/saves.md): this machine's view of the game, behind the shared part. Its length and
    its tag end the file, so that a reader finds it from there (ls_FindLocal) and a comparison of the machines' saves
-   leaves it out */
-static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
+   leaves it out. A save's trailer of the first version (RGXLOCL1) has no rand() state, which its shared part has */
+static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '2'};
+static const char ls_LocalTag1[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
 
 typedef struct LSLOCALREC { /* a player record's camera (AIFIN.camAngle .. camRot) and odds (ls_DayOdds) */
   float angle;
@@ -1483,7 +1496,11 @@ typedef struct LSLOCAL {
   AIBOOKMARK books[11]; /* the quick list's function keys (svtip.c) */
   int blds;             /* the LSLOCALBLD records that follow */
   int boxes;            /* the message boxes after them, as the event table's records (ls_WriteEvent) */
+  /* appended in RGXLOCL2: rand()'s state, which presentation and other local draws move on one machine alone */
+  unsigned int rand;
 } LSLOCAL;
+/* the size of a RGXLOCL1 trailer's record */
+#define LS_LOCAL_V1 offsetof(LSLOCAL, rand)
 
 typedef struct LSLOCALBLD { /* a building's own view: its panel's room (lc.c ai_PanelRoom) and, a bank's, the offers
                                kept for this machine's player (AIBLD.credits) */
@@ -1499,6 +1516,7 @@ static const LSLOCALBLD *ls_LocalBlds;
 static const unsigned char *ls_LocalBoxes;
 static unsigned int ls_LocalBoxesSize;
 static int ls_HasLocal;
+static int ls_LocalRand; /* the trailer holds rand()'s state (RGXLOCL2) */
 
 /* the quick list in the save's place: none, its keys in the local trailer */
 static int ls_WriteNoBookmarks(VFSFILE *f) {
@@ -1548,6 +1566,7 @@ static int ls_WriteLocal(VFSFILE *f) {
     l.camRot = d3if_MegaCam->rotation;
   }
   memcpy(l.books, ai_Bookmarks, sizeof(l.books));
+  l.rand = rng_State();
   for (k = 0; k < 0x100; k++)
     if (ai_lpBuildings[k].type != 0)
       l.blds++;
@@ -1573,11 +1592,18 @@ static int ls_WriteLocal(VFSFILE *f) {
   LS_W(ls_LocalTag, sizeof(ls_LocalTag))
   return 1;
 }
+/* the version of the trailer at the end of the save's bytes data: 2, 1, 0 none */
+static int ls_LocalVersion(const unsigned char *data, unsigned int size) {
+  if (size < sizeof(ls_LocalTag) + sizeof(unsigned int))
+    return 0;
+  if (memcmp(data + size - sizeof(ls_LocalTag), ls_LocalTag, sizeof(ls_LocalTag)) == 0)
+    return 2;
+  return memcmp(data + size - sizeof(ls_LocalTag1), ls_LocalTag1, sizeof(ls_LocalTag1)) == 0;
+}
 unsigned int ls_SharedSize(const unsigned char *data, unsigned int size) {
   unsigned int len;
 
-  if (size < sizeof(ls_LocalTag) + sizeof(len) ||
-      memcmp(data + size - sizeof(ls_LocalTag), ls_LocalTag, sizeof(ls_LocalTag)) != 0)
+  if (ls_LocalVersion(data, size) == 0)
     return size;
   memcpy(&len, data + size - sizeof(ls_LocalTag) - sizeof(len), sizeof(len));
   if (len > size - sizeof(ls_LocalTag) - sizeof(len))
@@ -1588,17 +1614,22 @@ unsigned int ls_SharedSize(const unsigned char *data, unsigned int size) {
 static int ls_FindLocal(const unsigned char *data, unsigned int size) {
   unsigned int shared = data != 0 ? ls_SharedSize(data, size) : size;
   unsigned int len = size - shared - sizeof(ls_LocalTag) - sizeof(unsigned int);
+  unsigned int rec;
 
   ls_HasLocal = 0;
-  if (shared == size || len < sizeof(LSLOCAL))
+  if (shared == size)
     return 0;
-  memcpy(&ls_Local, data + shared, sizeof(LSLOCAL));
-  if (ls_Local.blds < 0 || ls_Local.blds > 0x100 ||
-      len < sizeof(LSLOCAL) + ls_Local.blds * sizeof(LSLOCALBLD))
+  ls_LocalRand = ls_LocalVersion(data, size) == 2;
+  rec = ls_LocalRand ? sizeof(LSLOCAL) : LS_LOCAL_V1;
+  if (len < rec)
     return 0;
-  ls_LocalBlds = (const LSLOCALBLD *)(data + shared + sizeof(LSLOCAL));
+  memset(&ls_Local, 0, sizeof(ls_Local));
+  memcpy(&ls_Local, data + shared, rec);
+  if (ls_Local.blds < 0 || ls_Local.blds > 0x100 || len < rec + ls_Local.blds * sizeof(LSLOCALBLD))
+    return 0;
+  ls_LocalBlds = (const LSLOCALBLD *)(data + shared + rec);
   ls_LocalBoxes = (const unsigned char *)(ls_LocalBlds + ls_Local.blds);
-  ls_LocalBoxesSize = len - sizeof(LSLOCAL) - ls_Local.blds * sizeof(LSLOCALBLD);
+  ls_LocalBoxesSize = len - rec - ls_Local.blds * sizeof(LSLOCALBLD);
   ls_HasLocal = 1;
   return 1;
 }
@@ -1641,7 +1672,7 @@ static void ls_ReadGameState(VFSFILE *h) {
     simrng_AiReset();
     ai_ResetHomes();
   }
-  srand(s.rand);
+  srand(ls_HasLocal && ls_LocalRand ? ls_Local.rand : s.rand);
   ai_nSeedMission = s.mission;
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
@@ -2568,7 +2599,8 @@ int ls_ReadSceneRecords(VFSFILE *f) {
           uni = 0;
         }
         a->u.scene.universe = a->args[0] = uni;
-      } else if (a->type == '-') {
+      } else if (a->type == '-' || a->type == 0x3a) {
+        /* the port's: the walk on cells too, whose path the writer cleared as well */
         a->u.walk.retryAt = -1;
         a->u.walk.path = 0;
       }

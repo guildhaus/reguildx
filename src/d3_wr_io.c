@@ -54,33 +54,15 @@ extern D3OBJECT *d3if_MegaCam;
 /* the port's: d3_WriteObject writes what every machine has alike (a save's shared part, ls.c): the shown camera at
    the origin (its place is the local trailer's), a light as its first day-time key sets it, where its blend
    followed this machine's frames and the random phase of its lamp (sv.c sv_UpdateSkyPhase), and an object on a path
-   (a windmill's sails) at the path's start: the path is at another place on each machine, or has ended on one, as
-   what starts it again is not alike everywhere; and an angle less its whole turns, which an ended path leaves as
-   many as that machine's paths turned (d3_anim.c) */
+   (a windmill's sails) at its pose before its first path (d3anim_PathBase): what starts its paths (a script's
+   turns) is not alike everywhere, so one machine has moved it and another not at all; and an angle less its whole
+   turns */
 char d3_SaveShared;
 
 static float d3_LessTurns(float a) {
   const float circle = 6.2831855f;
 
   return a - circle * floorf(a / circle + 0.5f);
-}
-
-/* the path's start: its first key over the pose the path started from (d3_io_t.c d3_LoadObjectAnim), but not about
-   an axis the keys turn: a path started again before the last one ended starts from where that one was, which is
-   each machine's */
-static void d3_PathStart(const D3PATH *p, D3VECTOR *pos, D3VECTOR *rot) {
-  const D3PATHKEY *k0 = &p->keys[0];
-  int axes = 0, i;
-
-  for (i = 1; i < p->nkeys; i++)
-    axes |= (p->keys[i].rot.x != k0->rot.x) | (p->keys[i].rot.y != k0->rot.y) << 1 |
-            (p->keys[i].rot.z != k0->rot.z) << 2;
-  pos->x = p->pos.x + k0->pos.x;
-  pos->y = p->pos.y + k0->pos.y;
-  pos->z = p->pos.z + k0->pos.z;
-  rot->x = (axes & 1 ? 0.0f : p->rot.x) + k0->rot.x;
-  rot->y = (axes & 2 ? 0.0f : p->rot.y) + k0->rot.y;
-  rot->z = (axes & 4 ? 0.0f : p->rot.z) + k0->rot.z;
 }
 
 void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
@@ -91,7 +73,7 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
   D3OBJECT *c;
   int type, i;
   int shared = d3_SaveShared && obj == d3if_MegaCam;
-  const D3PATH *path = d3_SaveShared && obj->path != 0 && obj->path->nkeys > 0 ? obj->path : 0;
+  int path = d3_SaveShared && obj->path != 0;
   D3VECTOR pos, rot;
 
   bio_wr_c(f, obj->flagBits.sceneSaved);
@@ -131,8 +113,8 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
     case 3:
       pos = shared ? origin.v : obj->pos;
       rot = shared ? origin.v : obj->rotation;
-      if (path != 0 && !shared)
-        d3_PathStart(path, &pos, &rot);
+      if (path && !shared)
+        d3anim_PathBase(obj, &pos, &rot);
       if (d3_SaveShared) {
         rot.x = d3_LessTurns(rot.x);
         rot.y = d3_LessTurns(rot.y);

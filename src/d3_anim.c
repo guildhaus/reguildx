@@ -993,6 +993,11 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
   d3anim_StepPath(obj, (float)dt, 0);
   return 1;
 }
+/* the port's: the object's pose before its first path (D3PATH.basePos), its pose now without one */
+void d3anim_PathBase(D3OBJECT *obj, D3VECTOR *pos, D3VECTOR *rot) {
+  *pos = obj->path ? obj->path->basePos : obj->pos;
+  *rot = obj->path ? obj->path->baseRot : obj->rotation;
+}
 /* tl:0x42cd40, frees the object's path animation (its keys, then the D3PATH) and clears obj->path */
 
 void d3anim_FreePath(D3OBJECT *obj) {
@@ -1084,12 +1089,16 @@ void d3path_Init(D3PATH *p) {
 D3PATH *d3anim_CreatePath(D3OBJECT *obj, D3ANIMFLAGS f, int nkeys,
                           D3ANIMKEY *keys) {
   D3PATH *p = 0;
+  D3VECTOR basePos, baseRot;
   int i;
 
+  d3anim_PathBase(obj, &basePos, &baseRot);
   if (obj->path)
     d3anim_FreePath(obj);
   if (obj->type == 4 || obj->type == 3) {
     p = mem_Alloc(sizeof(D3PATH), "d3_int:CreateObjAnim");
+    p->basePos = basePos;
+    p->baseRot = baseRot;
     p->nkeys = nkeys;
     p->flags = f;
     p->maxStep = 100;

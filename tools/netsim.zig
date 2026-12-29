@@ -895,7 +895,7 @@ fn run(
 /// the network saves' folder in the run directory (Gamedata\network, the vfs root Resources)
 const saves_dir = "Resources/gamedata/network";
 /// the local trailer's end (src/ls.c ls_LocalTag): its length (u32), then this tag
-const local_tag = "RGXLOCL1";
+const local_tag = "RGXLOCL2";
 
 const SaveTime = struct { name: []const u8, mtime: i96 };
 

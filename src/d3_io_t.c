@@ -970,9 +970,11 @@ D3PATH *d3_LoadObjectAnim(char *file, D3OBJECT *obj, char reload) {
   void *f;
   int magic;
   D3PATHKEY **keys;
+  D3VECTOR basePos, baseRot;
   int i;
   int n;
 
+  d3anim_PathBase(obj, &basePos, &baseRot);
   if (obj->path != 0)
     d3anim_FreePath(obj);
   path = d3io_StockFile(file, ".oam");
@@ -981,6 +983,8 @@ D3PATH *d3_LoadObjectAnim(char *file, D3OBJECT *obj, char reload) {
     bio_rd_i(f, &magic);
     if (magic == 0x3a610001) {
       p = mem_Alloc(sizeof(D3PATH), "d3_io:ObjAnim");
+      p->basePos = basePos;
+      p->baseRot = baseRot;
       bio_rd_i(f, &p->nkeys);
       bio_rd_i(f, &p->flags);
       p->flags.c5 = 0;
