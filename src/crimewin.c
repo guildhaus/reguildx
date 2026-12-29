@@ -1324,7 +1324,9 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
    The text 0x1a69 and two buttons: the first sends the group job message 0x43 (to the player's netId, flags 2,
    arg[0] the target, arg[1] the player's building, the netIds of up to four selected characters as the group's
    members at 0x70, -1 for the rest; nothing with none), clears the selection and closes; the second and a right
-   click close it. The camera follows again after; returns 1 */
+   click close it. The camera follows again after; returns 1.
+   The port's: the three city watch windows send their message cleared, where the original's held what the stack held,
+   and this one's way -1; the plan window's ids are -1 all eight, where the original's set six */
 int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
   int ok;
   AIMSG msg;
@@ -1357,10 +1359,14 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
     if (d2_ClickId == -1)
       continue;
     if (d2_PointerObj == ok) {
-      /* arg[6..9], 0x70: the group's members (the patrol event's AIJOB.patrolGuards, 0x54 further on) */
+      /* arg[2..5], 0x60: the way (AIJOB.patrolWay), which the patrol keeps where it finds no buildings near the
+         target; arg[6..9], 0x70: the group's members (AIJOB.patrolGuards, 0x54 further on) */
+      memset(&msg, 0, sizeof(msg));
       n = 0;
-      for (i = 0; i < 4; i++)
+      for (i = 0; i < 4; i++) {
+        msg.arg[2 + i] = -1;
         msg.arg[6 + i] = -1;
+      }
       for (i = 0; i < 0x300 && n < 4; i++)
         if (ai_Chars[i].selected != 0)
           msg.arg[6 + n++] = ai_Chars[i].netId;
@@ -1453,6 +1459,7 @@ int ai_CityWatchCrewWindow(AIBLD *place, AIBLD *target) {
       continue;
     if (d2_PointerObj == ok) {
       n = 0;
+      memset(&msg, 0, sizeof(msg));
       memset(msg.ids, 0xff, sizeof(msg.ids));
       for (i = 0; i < 0x300 && n < 6; i++)
         if (ai_Chars[i].selected != 0)
@@ -1549,13 +1556,14 @@ int ai_WatchPlanWindow(char *spot, char *place) {
       continue;
     if (d2_PointerObj == ok) {
       bld = ai_PlayerBuilding;
+      memset(&msg, 0, sizeof(msg));
       msg.type = HE_UMLAND_PATROL;
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = bld->id;
       msg.time = ai_Time_rec;
       msg.flags = 2;
       strcpy((char *)msg.arg, place);
-      memset(msg.ids, 0xff, 6 * sizeof(int));
+      memset(msg.ids, 0xff, sizeof(msg.ids));
       n = 0;
       msg.arg[8] = bld->id;
       msg.arg[9] = sv_PanelShown->objId;
