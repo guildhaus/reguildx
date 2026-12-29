@@ -270,9 +270,10 @@ verdict (`CMSYS_DESYNC`) at the same place of the stream and plays on. Each then
                                         [Okay]
   ```
 
-The host's `[Network] ExactPositions=1` (or EXACTPOS on its command line) makes every machine's netsum hash the
-bodies' positions by their bits (docs/testing.md): a game flag, so that all hash alike. A difference in the last bits
-of a place then shows at its first minute, where the steps of 1/64 show it only when it crosses a step.
+Every machine's netsum hashes the bodies' positions by their bits: a game flag from the host's `[Network]
+ExactPositions` (default 1; EXACTPOS on its command line sets it too), so that all hash alike. A difference in the last
+bits of a place then shows at its first minute; with `ExactPositions=0` the positions go in by steps of 1/64, which show
+it only when it crosses a step.
 
 A game that parts and agrees again many times writes three records at most. The record needs no command line flag:
 every network game keeps its last 48 minutes' lines in memory (src/zig/netsum_c.zig, the ring), every 16th minute a

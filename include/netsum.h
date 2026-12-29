@@ -47,8 +47,9 @@ void netsum_Configure(const char *cmd);
 unsigned long long netsum_Minute(void);
 /* the game ended (main_EndGame): the files closed, the detail lines and the ring dropped, the exact positions off */
 void netsum_EndGame(void);
-/* nonzero: the positions in pos by their bits, not by steps of 1/64 (the host's [Network] ExactPositions or
-   EXACTPOS: a game flag, the same on every machine, src/cm.c), so that a last-bit difference shows at its minute */
+/* nonzero: the positions in pos by their bits, not by steps of 1/64 (the host's [Network] ExactPositions, default
+   1, or EXACTPOS: a game flag, the same on every machine, src/cm.c), so that a last-bit difference shows at its
+   minute */
 extern int netsum_ExactPositions;
 /* writes a note line ("# text") to the log, when it is on, and to the ring's newest minute (netsumfmt.h) */
 void netsum_Note(const char *text);

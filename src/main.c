@@ -4697,10 +4697,11 @@ void main_GameLoop(int ctl) {
       io_PrintText(TXT_NETWORK_START);
       sv_RunFrame(0, 0x24087);
       /* the port's: the router forwards the game port while the server runs ([Network] UPnP, default on); the
-         turns in flight are the host's [Network] Lookahead, in ms */
+         turns in flight are the host's [Network] Lookahead, in ms; with its [Network] ExactPositions (default on)
+         every machine's netsum hashes the positions by their bits */
       iv = srv_Start(&ls_stPathSave.net, GetPrivateProfileIntA("Network", "UPnP", 1, ai_OptionsFileArray),
                      GetPrivateProfileIntA("Network", "Lookahead", SRV_LOOKAHEAD_DEFAULT, ai_OptionsFileArray),
-                     GetPrivateProfileIntA("Network", "ExactPositions", 0, ai_OptionsFileArray));
+                     GetPrivateProfileIntA("Network", "ExactPositions", 1, ai_OptionsFileArray));
       netsum_Trace("host: server start %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
       if (iv == 0) {
         sv_FrameMask = 0x66087;

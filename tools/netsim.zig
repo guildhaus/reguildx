@@ -112,9 +112,7 @@
 //! --rejoin N plays a second game in the same processes (REJOIN=, include/main.h): at the first game's N-th minute
 //! its host asks for the network quicksave, leaves 15 minutes later, and every game goes back to the main menu,
 //! where the host loads the quicksave and the others join it again. The second game's logs are
-//! netsum-p<k>-2.log; --minutes counts them, and both games' logs are compared. EXACTPOS among the game arguments
-//! makes every log hash the bodies' positions by their bits (include/netsum.h), which shows a last-bit difference at
-//! its minute.
+//! netsum-p<k>-2.log; --minutes counts them, and both games' logs are compared.
 //!
 //! --loss PCT, --latency MS and --latency-spread MS put a network between the server and every game (NETLOSS=,
 //! NETLATENCY=, NETSPREAD= on the host, whose process holds the server; src/zig/server/shell.zig `Impair`): each
