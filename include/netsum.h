@@ -9,7 +9,8 @@
                        NETSUM=prefix, without blanks
      NETSUMDETAIL      also <prefix>-p<player>.detail: per game minute the fields that changed, by entry
                        ("year <y> <hh>:<mm> <table> <index> name=value ...", a local field as ~name=value, "-" for an
-                       entry no longer in use; tables: time, c characters, b buildings, obj the objects the
+                       entry no longer in use; tables: time, c characters (a human's worth too, gm_GetWorth, with
+                       its cash), b buildings (a human's: the worth's equipment and stall), obj the objects the
                        buildings' and characters' lists hold, by objId (inBld / inChr their container, parent the
                        object holding them, next the next of their list), o offices, p player records, g the id
                        counters, the simulation's generator and the AI's streams, pos the places of the bodies in

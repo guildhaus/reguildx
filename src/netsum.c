@@ -1583,7 +1583,7 @@ void netsum_Tick(void) {
     v[3] = ch->obj->rotation.x;
     v[4] = ch->obj->rotation.y;
     v[5] = ch->obj->rotation.z;
-    c = ch->owner;
+    c = ch->obj->owner;
     ns_TickBody(ch->obj->name, c >= ai_Chars && c < ai_Chars + AI_MAX_CHARS ? (int)(c - ai_Chars) : -1, v);
   }
   ns_TickEnd();

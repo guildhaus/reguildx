@@ -291,7 +291,8 @@ last 512 steps (some 9 minutes at the default speed). A body is named by its nam
 bodies of that name; the steps are counted from the game's first minute. The record's netsum-p1.ticks has the bodies'
 names (`body <key> <name> [c<index>]`), then per step a line `tick <step> year <y> <hh>:<mm> total=<hash> bodies=<n>`
 and the bodies that changed since the step before (` <key> x y z rx ry rz`, ` <key> -` gone), all of them at the
-first. COST
+first. It costs some 7 µs per step, 0.4 ms per game minute (the scripted run, docs/testing.md), and holds some
+2.2 MB.
 
 The pos rows hold what the walks read besides a body's place (include/netsum.h, src/netsum.c `ns_WalkRow`): its other
 angles and offset, `hidden` (the walks step around the bodies not hidden), its contacts by name and their flags with
