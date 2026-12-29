@@ -404,7 +404,7 @@ void d3iot_Finish(D3BGF *m, char bounds) {
   for (i = 0; i < m->npolys; i++) {
     m->materials[i] = m->polys[i].mat;
     for (k = 0; k < 6; k++)
-      m->uvs[i * 6 + k] = m->polys[i].uv[0][k];
+      m->uvs[i * 6 + k] = m->polys[i].uv[k / 2][k % 2];
   }
   mem_Free(m->verts);
   m->verts = 0;

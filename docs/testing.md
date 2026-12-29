@@ -167,7 +167,7 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   it next to the bounds check). A smashed stack ends the game with a crash record, whose stack (`zig build stacks`)
   names the function. The run plays as the default build: its netsum logs agree with a default run's. Some sites
   are the decompiled code's own forms, not wrong accesses: a loop's end as a field address of the element after an
-  array (`&ai_Chars[768].kind`), a 2D array read through its first row.
+  array (`&he_ApEvents[0x100].income`).
 - **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
   run's game port is its own: the first free one from 7531 up (`--port N` names one); a host whose server finds the
   port taken meanwhile starts again on the next. Each checkout stages its own `zig-out/run`, so the logs and saves

@@ -58,11 +58,9 @@ void snd_PlayWorkerClick(AICHAR *c) {
 
 void snd_PlaySelectedClick(void) {
   int i;
-  unsigned char *p;
 
-  for (i = 0, p = &ai_Chars[0].selected;
-       (intptr_t)p < (intptr_t)&ai_Chars[0x300].selected; p += 0x21c, i++) {
-    if (*p != 0) {
+  for (i = 0; i < 0x300; i++) {
+    if (ai_Chars[i].selected != 0) {
       snd_PlayWorkerClick(&ai_Chars[i]);
       return;
     }

@@ -2236,7 +2236,7 @@ void init_OpenTown(void) {
       ncl++;
     }
     c++;
-  } while ((intptr_t)&c->kind < (intptr_t)&ai_Chars[0x300].kind);
+  } while (c < ai_Chars + 0x300);
   for (i = 0; i < ncl; i++) {
     c = pl[i];
     if (c == 0 || !(c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER))
@@ -2689,7 +2689,7 @@ int init_InitTown(char *city) {
       cm_SendMoveGoods(ai_TownChar->netId, -1, i, 200000000);
     p++;
     i++;
-  } while ((intptr_t)&p->moneyGood < (intptr_t)&ai_Towns[4].moneyGood);
+  } while (p < ai_Towns + GM_TOWNS);
   init_CreateOpeningObjects();
   cm_BeginSendGroup();
   init_StockMarketStalls();
@@ -2972,7 +2972,7 @@ int init_JoinNetworkGame(int saveName) {
 
 int init_SetupNewGame(int n) {
   unsigned long t;
-  char *p;
+  AICHAR *c;
   int i;
   int tab[8];
   AIOBJ *o;
@@ -3012,20 +3012,18 @@ int init_SetupNewGame(int n) {
       D3_ZERO(tab, sizeof(tab));
       tab[0] = 0x12;
     } else {
-      p = (char *)&ai_Chars[0].kind;
-      do {
-        if (*p == 6 || *p == 7) {
+      for (c = ai_Chars; c < ai_Chars + 0x300; c++) {
+        if (c->kind == 6 || c->kind == 7) {
           i = 0;
           do {
-            if ((unsigned char)p[0x162] == tab[i]) {
+            if (c->jobId == tab[i]) {
               tab[i] = 0;
               break;
             }
             i++;
           } while (i < 8);
         }
-        p += 0x21c;
-      } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
+      }
     }
     init_CreateOpponents((int)ai_Towns[n].maxPlayers - ai_NumPlayers, 8,
                          tab);
@@ -3954,10 +3952,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
                       r->names[15]);
     }
     c++;
-  } while (
-      (intptr_t)&c->scene <
-      (intptr_t)&ai_Chars[INIT_CHARACTER_COUNT]
-          .scene); /* the original walks and compares the model field's address */
+  } while (c < ai_Chars + INIT_CHARACTER_COUNT);
 }
 /* 0x513050, enters the scene of the building b (init_ShowBuildingScene): the room object o (the slot of b's object
    list, or 0xfd = the building's own scene) selects the universe (init_ObjectUniverse / init_BuildingUniverse),
@@ -4267,8 +4262,7 @@ void init_AfterTownLoad(void) {
         }
       }
       c++;
-    } while ((intptr_t)&c->scene <
-             (intptr_t)&ai_Chars[INIT_CHARACTER_COUNT].scene);
+    } while (c < ai_Chars + INIT_CHARACTER_COUNT);
     if (phase == 1)
       init_TextureSet = 1;
     else if (phase == 0)

@@ -1538,7 +1538,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
     return -1;
   places = t->k232 + t->k231;
   cnt = 0;
-  for (c = ai_Chars; (intptr_t)&c->bld < (intptr_t)&ai_Chars[768].bld; c++) {
+  for (c = ai_Chars; c < ai_Chars + 768; c++) {
     if (c->id != 0xffff && c->kind == AICHAR_UNDEAD && c->bld == bld)
       cnt++;
   }

@@ -932,7 +932,7 @@ int ai_HasQuicksavePlayer(void) {
       if (p->health > 0 && AICHAR_IS_HUMAN(p->kind) && p->partyId != -1)
         return 0;
       p++;
-    } while ((intptr_t)&p->kind < (intptr_t)&ai_Chars[0x300].kind);
+    } while (p < ai_Chars + 0x300);
   }
   return r;
 }

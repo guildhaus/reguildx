@@ -333,7 +333,7 @@ void ai_MasterUpdate(AICHAR *c) {
           found = 0;
           p = ai_Chars;
           while (1) {
-            if ((intptr_t)&p->kind >= (intptr_t)&ai_Chars[0x300].kind)
+            if (p >= ai_Chars + 0x300)
               break;
             if (p->id != 0xffff && p->bld == b &&
                 (p->kind == AICHAR_FOREMAN || p->kind == AICHAR_MASTER))

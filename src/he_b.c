@@ -1908,8 +1908,7 @@ void he_RunConstruction(AIJOB *e) {
           sb_PlaySample(snd_SystemBank, "NeuesGebaeude_s", 1, 0x3f, 0x7f, 0, 0);
       }
       if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind) || ai_Chars[bld->owner].kind == AICHAR_COMPUTER) {
-        for (ch = ai_Chars;
-             (intptr_t)&ch->netId < (intptr_t)&ai_Chars[0x300].netId; ch++) {
+        for (ch = ai_Chars; ch < ai_Chars + 0x300; ch++) {
           if (AICHAR_IS_HUMAN(ch->kind) &&
               ch->netId != ai_Chars[bld->owner].netId) {
             txt_Format(text, TXT_NEV_GEGNER_UPGRADE_NEUBAU, bld->owner,

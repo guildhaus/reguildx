@@ -470,8 +470,7 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
                               0x14 + util_Random(0x10));
   } else {
     delta = -0x14 - util_Random(0x10);
-    for (i = 0, ch = ai_Chars;
-         (intptr_t)&ch->kind < (intptr_t)&ai_Chars[768].kind; ch++, i++) {
+    for (i = 0, ch = ai_Chars; ch < ai_Chars + 768; ch++, i++) {
       if (i == per->id)
         continue;
       if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER || ch->kind == AICHAR_COMPUTER)

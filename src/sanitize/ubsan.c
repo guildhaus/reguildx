@@ -220,10 +220,6 @@ typedef struct {
 void __ubsan_handle_type_mismatch_v1(UBMISMATCH *d, void *p) {
   static const char *const kinds[] = {"load of", "store to", "reference to", "member access within"};
 
-  /* with null a valid address (-fno-delete-null-pointer-checks) the object size check fails every offset taken
-     from a null pointer (AI_FIELD's offsetof); a load through null ends in the crash record anyway */
-  if (p == 0)
-    return;
   ub_Report(&d->loc, UB_FP, "%s %s %p (alignment %u, or too small an object)",
             d->kind < 4 ? kinds[d->kind] : "use of", ub_Name(d->type), p, 1u << d->logAlign);
 }

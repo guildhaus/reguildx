@@ -1757,9 +1757,7 @@ void amt_UpdateOffices(void) {
       r = amt_SendOfficeMessage((char)amt_Table_tbl[i].idx, c, 0, 1, 0xff);
     cm_AwaitSlot(r, CM_SCENE_FRAME);
   }
-  for (c = ai_Chars;
-       (intptr_t)&c->appliedOffice < (intptr_t)&ai_Chars[768].appliedOffice;
-       c++) {
+  for (c = ai_Chars; c < ai_Chars + 768; c++) {
     if (c->appliedOffice != 0) {
       int v = 0;
       cm_BeginFieldBlock(c, c->netId);

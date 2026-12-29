@@ -848,21 +848,16 @@ G8SETTING *ai_FindSetting(int id) {
 
 const G7GRP *ai_FindItemGroup(AIBLD *bld) {
   char c;
-  unsigned char *q;
   int i;
 
   c = bld->type;
   if (c == gb_MINE || c == gb_WALDSTUECK || c == gb_STEINBRUCH) {
-    i = 0;
-    for (q = (unsigned char *)&gm_SpecialItemGroups[0].key;
-         (intptr_t)q < (intptr_t)&gm_SpecialItemGroups[3].key; q += 0x15, i++)
-      if ((char)*q == c)
+    for (i = 0; i < 3; i++)
+      if ((char)gm_SpecialItemGroups[i].key == c)
         return &gm_SpecialItemGroups[i];
   }
-  i = 0;
-  for (q = (unsigned char *)&gm_BuildingItemGroups[0].key;
-       (intptr_t)q < (intptr_t)&gm_BuildingItemGroups[37].key; q += 0x15, i++)
-    if ((char)*q == c)
+  for (i = 0; i < 37; i++)
+    if ((char)gm_BuildingItemGroups[i].key == c)
       return &gm_BuildingItemGroups[i];
   return 0;
 }
@@ -1324,7 +1319,6 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   AICHAR *owner;
   AICHAR *helper;
   AICHAR *c;
-  char *p;
 
   owner = ownerRec;
   helper = helperRec;
@@ -1334,13 +1328,10 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   }
   txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_ALLE, bld, owner->id,
              (owner->sex != 0) + TXT_MESSAGES_PREDIGT_ALLE_REPLACE, helper->id);
-  p = (char *)&ai_Chars[0].kind;
-  do {
-    c = (AICHAR *)(p - 2);
+  for (c = ai_Chars; c < ai_Chars + 0x300; c++) {
     if (c != owner && c != helper && AICHAR_IS_HUMAN(c->kind))
       he_Notice(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
-    p += 0x21c;
-  } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
+  }
 }
 /* 0x5a8ee0, the parting news of a character pair (162 B, a reasoned guess at the texts' meaning): for a kind
    6 / 7 second character the text 0x132f is formatted with the first character's id, the text 0x1330 + 3 * (the
@@ -1454,7 +1445,7 @@ void ai_PlagueNews(void) {
     if (AICHAR_IS_HUMAN(c->kind))
       he_Notice(c->netId, -1, ai_NewsText, 0, 0x600, local);
     c++;
-  } while ((intptr_t)&c->kind < (intptr_t)&ai_Chars[0x300].kind);
+  } while (c < ai_Chars + 0x300);
 }
 /* 0x5a9240, a plague message (112 B; bld, the building he_RunPlague passes, is not read): util_Random (2) picks the sound "_KATASTROPHE_PEST_HS_0<v + 3>" and the
    text 0x20ca + the value; a character of the kind 6 / 7 sends the text and the sound with the news 0x600 to its

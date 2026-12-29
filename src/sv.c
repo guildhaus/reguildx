@@ -1789,18 +1789,16 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
 int sv_CharStateIcons(AICHAR *c, int *out) {
   AIJOB *job;
   unsigned short *word;
-  int n, i, *p;
+  int n, i;
   AIWEAPON *w;
 
   job = c->job;
   n = 0;
   if (job != 0 && job->kind != 0) {
-    i = 0;
-    p = &sv_Activities[0].icon;
-    for (; (intptr_t)p < (intptr_t)&sv_Activities[0x30].icon; p += 8, i++) {
-      if (p[-6] == job->kind) {
-        out[n++] = *p;
-        if (p[1] != -1) {
+    for (i = 0; i < 0x30; i++) {
+      if (sv_Activities[i].kind == job->kind) {
+        out[n++] = sv_Activities[i].icon;
+        if (sv_Activities[i].valueOff != -1) {
           /* the entry's valueOff: the offset of a short of the job record (0xac / 0xae / 0xbc) */
           word = (unsigned short *)((char *)job + sv_Activities[i].valueOff);
           out[n++] = *word + 0xdf;
@@ -4571,15 +4569,12 @@ void sv_ResetSelection(void) {
 /* 0x52ae40, clears the group selection: the focus 0x7662c0, 0x6f2304, the selected flag (+0x21c stride: +0x188 of the character records at 0x770d08) and 0x6f2334 */
 
 void sv_ClearSelection(void) {
-  unsigned char *q;
+  int i;
 
-  q = &ai_Chars[0].selected;
   sv_SelectedChrPtr = 0;
   sv_SelectedModel = 0;
-  do {
-    *q = 0;
-    q += 0x21c;
-  } while ((intptr_t)q < (intptr_t)&ai_Chars[0x300].selected);
+  for (i = 0; i < 0x300; i++)
+    ai_Chars[i].selected = 0;
   ai_SelectedCount = 0;
 }
 /* 0x52ae70, "sv_HandleObjects": turns a click into the selection. A pending quick jump (sv_QuickJump.panelFlag) looks up its
@@ -5222,9 +5217,7 @@ void sv_MarkMasterCarts(void) {
 
   for (cart = gm_Query(0, 2, 7, 4, 0x1d); cart != 0; cart = gm_QueryNext()) {
     cart->cart.flags20 = 0;
-    /* the original walks the records and ends at the bld field (a signed compare on that address) */
-    for (ch = ai_Chars; (intptr_t)&ch->bld < (intptr_t)&ai_Chars[768].bld;
-         ch++) {
+    for (ch = ai_Chars; ch < ai_Chars + 768; ch++) {
       if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->bld != 0 &&
           ch->bld->id == cart->cart.bldId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         cart->cart.flags20 |= 1;

@@ -1928,12 +1928,11 @@ extern AIAMOUNTTAB ai_AmountTabs[]; /* 0x62d148, the eight tabs */
    the two handlers stay): the count (+4) and the control (+8) of every tab */
 
 void ai_ClearAmountTabs(void) {
-  int *p;
+  int i;
 
-  for (p = &ai_AmountTabs[0].control;
-       (intptr_t)p < (intptr_t)&ai_AmountTabs[8].control; p += 5) {
-    p[-1] = 0;
-    p[0] = 0;
+  for (i = 0; i < 8; i++) {
+    ai_AmountTabs[i].count = 0;
+    ai_AmountTabs[i].control = 0;
   }
 }
 /* 0x5c08d0, the liking sliders of the special-amount list (144 B): for every row (0xe dwords: the character
