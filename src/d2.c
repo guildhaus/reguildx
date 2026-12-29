@@ -3678,7 +3678,7 @@ void d2_SetBackgroundTexture(char *name, int win) {
   if (name && *name) {
     w->spr = d3if_LoadSprite(name, 1);
     if (!w->spr) {
-      sprintf(buf, "d2_SetBackgroundTexture(): Could not open %s.BMP name");
+      sprintf(buf, "d2_SetBackgroundTexture(): Could not open %s.BMP name", name);
       err_Message(buf);
     }
     w->alpha = 0.5f;

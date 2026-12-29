@@ -34,6 +34,7 @@ struct D3OBJECT;
 #include "f3gm.h"
 #include "mem.h"
 #include "ts_texture.h"
+#include "vfs.h"
 #include "d3_pose.h"
 #include "d3_vtx.h"
 #include "ch.h"
@@ -160,6 +161,7 @@ D3OBJECT *d3t_FindObject(char *name, char flags) {
 int d3t_PlayAnim(D3OBJECT *obj, char *name, unsigned int flags) {
   char msg[512];
   char buf[256];
+  char dir[256];
   char *base;
   D3ANIMFLAGS af;
   D3PATH *anim;
@@ -185,7 +187,10 @@ int d3t_PlayAnim(D3OBJECT *obj, char *name, unsigned int flags) {
   af.b[8] |= 2;
   if (obj->material && d3anim_StartAnim(&obj->material->surf[0], base, af))
     return 1;
-  sprintf(msg, "%s%s.oam", d3io_StockDirectory, name);
+  /* @original "%s" of the VFSDIR pointer itself, which printed the directory's name (its first field) */
+  if (!d3io_StockDirectory || !vfs_DirPath(d3io_StockDirectory, vfs_Root, dir))
+    dir[0] = 0;
+  sprintf(msg, "%s%s.oam", dir, name);
   anim = d3_LoadObjectAnim(msg, obj, 1);
   if (!anim)
     return 0;

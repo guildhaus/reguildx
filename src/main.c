@@ -1523,9 +1523,8 @@ int main_ChooseTalents(void) {
 
   again = 1;
   r = 0;
-  /* clang-format off */
-  memset(main_Family_gw7.talent, 0, 6 * sizeof(int));  /* @original six ints: one past the five talents */
-  /* clang-format on */
+  /* @original six ints, the last one into the global after the record */
+  memset(main_Family_gw7.talent, 0, sizeof(main_Family_gw7.talent));
   fam = main_Family_gw7;
   pts = 0x7e;
   sel = -1;

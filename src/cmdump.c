@@ -111,14 +111,15 @@ void ai_DumpPersonHead(AICHAR *c, char *buf) {
           txt_Ptrs[TXT_BERUFE_MAENNLICH + p->jobId],
           txt_Ptrs[TXT_PERSONAL_MAENNLICH + (unsigned char)p->title]);
 }
-/* 0x4e5980, the debug dump of the floats +0x10 .. +0x20 (the 6th "%5.2f" gets the int +0x24 as the original does), the word +0x28 and the bit fields of +0x2c */
+/* 0x4e5980, the debug dump of the floats +0x10 .. +0x20, the int +0x24 (the original printed it with "%5.2f", which
+   read it and the word as one double), the word +0x28 and the bit fields of +0x2c */
 
 void ai_DumpPersonStats(AICHAR *c, char *buf) {
   AICHAR *p;
   unsigned int v;
 
   p = c;
-  sprintf(buf, "%5.2f\t %5.2f\t %5.2f\t %5.2f\t %5.2f\t %5.2f\t %i\t", p->f010,
+  sprintf(buf, "%5.2f\t %5.2f\t %5.2f\t %5.2f\t %5.2f\t %i\t %i\t", p->f010,
           p->f014, p->f018, p->f01c, p->f020, p->v024, p->w028);
   v = p->ailments;
   sprintf(buf + strlen(buf), "%i\t %i\t %i\t %i\t %i\t %i\t %i\t %i\t %i\t",

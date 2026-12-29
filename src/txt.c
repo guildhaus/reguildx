@@ -339,7 +339,7 @@ int txt_OpenText(char *file, int header) {
     p = strrchr(txt_BinaryPathStr, '\\');
     if (p)
       *p = 0;
-    sprintf(path, "%s\\resources\\textbin_%s\\", txt_Language);
+    sprintf(path, "%s\\resources\\textbin_%s\\", txt_BinaryPathStr, txt_Language);
     strcpy(txt_BinaryPathStr, path);
   } else {
     strcpy(txt_Dir, "text\\");

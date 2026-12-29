@@ -54,8 +54,10 @@ void *mem_Alloc(int size, char *tag) {
   n = size;
   p = malloc(n);
   if (!p) {
-    sprintf(group, "Out of Memory Error: Malloc - Failed %s for %u bytes", tag,
+    /* @original formatted into the 16 bytes of group and never showed it */
+    sprintf(buf, "Out of Memory Error: Malloc - Failed %s for %u bytes", tag,
             size);
+    err_Message(buf);
     return NULL;
   }
   MEM_ZERO_VAR(p, n);
