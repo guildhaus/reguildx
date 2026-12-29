@@ -30,3 +30,7 @@ year 1 07:00 WAGE 4.0 120 expect applied
 # The player's death with an adult child: single player's clock stands while the death's party is open (cmscene.c
 # cm_PartyRunsHold), from the cutscene to the test player's answer, the child it takes over in the family tree.
 year 1 08:00 DEATH 0 0 1 expect issued
+# The market stand's goods dropped on the inventory without the money for them (as p1.txt's MARKETBUY): the box of
+# its money check, then the window's send group, whose wait goes on.
+year 1 08:10 MONEY 0 expect applied
+year 1 08:11 MARKETBUY 1 0 1 expect issued

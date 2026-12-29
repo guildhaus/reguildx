@@ -289,6 +289,8 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
       d2_SetObjValue(bar, 0, 500, d3_Time - t0);
     if ((flags & 4) && d3_Time > t0 + 500)
       sv_PopRequest = 1;
+    if (tp_ClicksBox()) /* the port's scripted test player (testplay.h) */
+      sv_PopRequest = 1;
   }
   sv_MessageBoxOpen = 0;
   d2_RadioClear(idx);

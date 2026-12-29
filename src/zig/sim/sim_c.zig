@@ -467,6 +467,12 @@ export fn pcmd_TestPeace() callconv(.c) c_int {
     return issue(.{ .test_setup = .{ .setup = .peace } });
 }
 
+export fn pcmd_TestMoney(amount: c_int) callconv(.c) c_int {
+    const v = world.Money.fromInt(amount) orelse return -1;
+    boundary.trace("pcmd: issue test setup money %d", amount);
+    return issue(.{ .test_setup = .{ .setup = .{ .money = v } } });
+}
+
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
 /// from there (docs/simulation.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.

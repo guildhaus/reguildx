@@ -606,6 +606,7 @@ void cm_EchoHereEnd(void) { cm_EchoHereOn = 0; }
 int cm_QueueSend(G17MSG *src) {
   G17MSG *m, *p;
   unsigned int i;
+  int answered;
 
   if (net_Conn_rec.closed != 0)
     return -1;
@@ -635,11 +636,13 @@ int cm_QueueSend(G17MSG *src) {
   ai_CountSend(m->type);
   if (src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC)
     cm_LastSyncCount = m->seq;
-  /* the server takes these, no answer comes */
-  if (src->type != CMMSG_SYS ||
-      (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK && src->data[0] != CMSYS_STATE_HASH))
+  /* the server takes these, no answer comes: their slots are done at once, or a send group a frame queued one in
+     (a message box's frames between cm_BeginSendGroup and cm_EndSendGroup) would wait for it until the ring wraps */
+  answered = src->type != CMMSG_SYS ||
+             (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK && src->data[0] != CMSYS_STATE_HASH);
+  if (answered)
     cm_LastSent = (int)i;
-  cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
+  cm_TxStates_tbl[i].state = answered ? CM_SLOT_PENDING : CM_SLOT_DONE;
   cm_TxStates_tbl[i].idx = i;
   cm_EchoedHere[i] = 0;
   p = cm_SendFifo_ptr;

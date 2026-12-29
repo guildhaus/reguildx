@@ -257,3 +257,9 @@ year 2 18:30 SCENE 11 0 30 expect issued
 year 0 20:40 DEATH 0 3000 0 expect issued
 # The lease auction player 0 calls (p0.txt): the test player bids the round's price plus 300.
 year 2 07:00 BID 300 expect issued
+# The market stand's goods dropped on the inventory without the money for them (MARKETBUY, the transport window's
+# ai_TransportFromLager): its money check's box shows inside the window's send group, whose wait the box's frames
+# must not hold up (a turn's TURN_DONE has no answer); the player's money taken by the setup MONEY, at the script's
+# end, so that nothing after it depends on it.
+year 2 19:40 MONEY 0 expect applied
+year 2 19:41 MARKETBUY 1 0 1 expect issued

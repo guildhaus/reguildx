@@ -161,8 +161,9 @@ int pcmd_LoverAffair(struct AIJOB *ev);
    the room (the prototype ob_SALON or ob_MUSIKZIMMER) built into its residence, the condition of the building bld of
    any owner (AIBLD.condition, 0 .. AI_BLD_CONDITION_MAX), the upgrade's piece (the prototype
    ob_DIEBESGILDE_GEFAENGNIS of a thieves' guild, ob_ENGELSSTATUE, ob_GARGOYLENKOPF or ob_RUINEN of a graveyard) in the building bld of any owner,
-   the history's text command (testplay.h HST_*) run on every machine. The send slot, -1: none (also for a level,
-   kind, room, piece or command out of its range) */
+   the history's text command (testplay.h HST_*) run on every machine, the player's money in units of the home
+   town's currency. The send slot, -1: none (also for a level, kind, room, piece, command or money out of its
+   range) */
 int pcmd_TestLevel(int level);
 int pcmd_TestActionPoints(int points);
 int pcmd_TestSpouse(struct AICHAR *partner);
@@ -173,6 +174,7 @@ int pcmd_TestBuildingCondition(struct AIBLD *bld, int level);
 int pcmd_TestPiece(struct AIBLD *bld, int piece);
 int pcmd_TestHistory(int command);
 int pcmd_TestPeace(void);
+int pcmd_TestMoney(int amount);
 
 /* not a command, the money seam for C that every machine runs alike (docs/simulation.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

@@ -137,6 +137,11 @@
 //!                                  the player (the dismissal order of the office kind 0x25, its first button,
 //!                                  trialwin.c lc_DismissOfficeHolder): before 14 o'clock the office is open for
 //!                                  applications
+//!   MARKETBUY <s> <k> <n>          n of the k-th (from 0) goods in store that the inventory takes of the s-th
+//!                                  market stand (0 .. 6, the stand panel's buttons' order) of the home town's market
+//!                                  dropped on the player's inventory (the stand's transport window, lcdom.c
+//!                                  ai_TransportWindow mode 9: ai_TransportFromLager); the box of its money check,
+//!                                  short of the price, clicked away
 //!
 //! Each dialog runs only where the privileges panel offers its order (ord.c ord_DispatchOrder's list query) and the
 //! window would go on (the action points, the money): skipped otherwise. The setups put the player into the dialogs'
@@ -172,6 +177,8 @@
 //!   PEACE                          the player's quarrels end: the insults 0x47 naming it and their duel challenges
 //!                                  0x46, at the next minute, as a character's release ends them; a computer's insult
 //!                                  the run brings would keep the insult order from the panel for a day
+//!   MONEY <amount>                 the player's money in units of the home town's currency, the difference entering
+//!                                  or leaving the game
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -583,6 +590,8 @@ pub const commands = [_]Command{
     .{ .name = "AUCTION", .sig = "bv", .player = false },
     .{ .name = "BID", .sig = "v", .player = false },
     .{ .name = "OFFICEDUEL", .sig = "v", .player = false },
+    .{ .name = "MONEY", .sig = "v" },
+    .{ .name = "MARKETBUY", .sig = "vvv", .player = false, .frame = true },
 };
 
 pub const max_steps = 256;

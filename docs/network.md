@@ -167,7 +167,9 @@ network game's waits for a turn not yet received.
 **Waits for an own message.** An answer to a message sent during turn k comes before turn k + L + 1, so a wait lasts
 the rest of the turn and L turns more. A wait draws frames (cm.c `cm_AwaitSlot`, `cm_AwaitGroup`, `cm_AwaitStep`,
 `cm_AwaitSent`). The detector stops the game after `NR_UNFRAMED_LIMIT` polls in a row without a frame and names the
-site ("netrec: stopped: ..."); netsim fails the run.
+site ("netrec: stopped: ..."); netsim fails the run. The messages the server takes without an answer (`TURN_DONE`,
+`SOLO_CLOCK`, `STATE_HASH`) have their send slots done at once (cm.c `cm_QueueSend`): a send group whose frames
+send one, a message box's between its begin and its end, does not wait for them.
 
 **Input.** A paced game reads the window's input. Unpaced games, recordings and replays do not (`netrec_InputOff`).
 

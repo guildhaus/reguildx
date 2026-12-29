@@ -26,6 +26,7 @@
 #include "ch.h" /* CHARACTER, a character's scene: its group */
 #include "he.h" /* the questions */
 #include "ahm.h" /* the alchemist */
+#include "d2.h"
 
 /* the action points of the threat letter (lcdom.c), the denunciation (ai_DenounceWindow) and the intimidation
    (lcamt.c) */
@@ -353,6 +354,69 @@ static void tp_Store(const TPSTEP *st, const char *line) {
   tp_InDialog = 0;
 }
 
+/* lc.c, lcdom.c */
+int ai_UpdateMarketGoodsList(AIOBJ *stall, AIOBJ *market);
+int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced, AICHAR *source, float factor,
+                          unsigned char town, unsigned int mode);
+
+/* the market stand panel's objects (lcdom.c ai_TransportWindow's panelIds) */
+static const int tp_MarketStands[] = {0x95, 0x92, 0x93, 0x94, 0x97, 0x96, 0x2db};
+#define TP_MARKET_STANDS ((int)(sizeof(tp_MarketStands) / sizeof(tp_MarketStands[0])))
+/* ai_TransportWindow's mode of the market stand: its info panel (8) and the stand's store (1) */
+#define TP_MARKET_MODE 9
+
+/* the market stand's transport window (lcdom.c ai_TransportWindow, mode 9) of the home town's market, as the player
+   drops goods of its list on the inventory window: the grid of the stand's goods, the input icon at n of the k-th
+   in store that the inventory takes (gm_TakeableCount), and the window's ai_TransportFromLager at a market (priced,
+   the health factor left at 1), which waits for its send group. The box of its money check is clicked away
+   (tp_ClicksBox) */
+static void tp_MarketBuy(const TPSTEP *st, const char *line) {
+  AIBLD *b = ai_MarketBuilding;
+  AIOBJ *stand = 0, *market = 0, *stall = 0;
+  LCPRODSLOT *slot = 0;
+  int k = st->args[1];
+  int form, i, state;
+
+  if (b != 0 && st->args[0] >= 0 && st->args[0] < TP_MARKET_STANDS)
+    stand = gm_Query(b->objList, 2, 0, tp_MarketStands[st->args[0]], 6);
+  if (stand != 0) {
+    market = gm_Query(stand->list, 2, 0, ob_POTENTIAL, 6);
+    if ((stall = gm_Query(stand->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0)
+      stall = gm_Query(stand->list, 1, 4, AI_GOODS_STORE);
+  }
+  if (market == 0 || stall == 0 || st->args[2] < 1) {
+    netsum_Trace("testplayer: skipped \"%s\": no market stand %d with goods", line, st->args[0]);
+    return;
+  }
+  ai_InitProductionTables();
+  ai_UpdateMarketGoodsList(stall, market);
+  for (i = 0; i < 16 && slot == 0; i++)
+    if (ai_ProdGoods[i].good != 0 && ai_ProdGoods[i].amount > 0 &&
+        gm_TakeableCount(&ai_Chars[ai_PlayerId], ai_ProdGoods[i].good, 1) > 0 && k-- == 0)
+      slot = &ai_ProdGoods[i];
+  if (slot == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": stand %d has fewer goods the inventory takes", line, stand->objId);
+    return;
+  }
+  form = d2_OpenForm(0, 0, "Handel\\Handel_Transport");
+  d2_SetForm(form, 1);
+  slot->check = d2_WinOpenInputIcon(slot->x + 0xf, slot->y + 6, slot->good + 0xdf, 0x8a, d2_LastWindow);
+  d2_SetObjValue(slot->check, 0, slot->amount, st->args[2], 0);
+  netsum_Trace("testplayer: \"%s\" (stand %d, goods %d, amount %d, price %d, money %d)", line, stand->objId,
+               slot->good, slot->amount, (int)gm_GoodsPrice(slot->good, ai_TownSlot),
+               gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot));
+  tp_InDialog = 1;
+  ai_TransportFromLager(ai_Chars[ai_PlayerId].netId, stall, b, 1, &ai_Chars[ai_PlayerId], 1.0f, ai_TownSlot,
+                        TP_MARKET_MODE);
+  tp_InDialog = 0;
+  state = cm_SendGroupState();
+  d2_CloseView(form);
+  ai_InitProductionTables();
+  tp_Answered(line, state == 1 ? CM_SLOT_DONE : CM_SLOT_REFUSED);
+}
+
+int tp_ClicksBox(void) { return tp_On && tp_InDialog; }
+
 /* the courtship order (ord.c's handler: no living spouse) with no courtship of the player's running
    (ai_CourtshipWindow's list), its list's k-th candidate (from 0) confirmed */
 static void tp_Court(const TPSTEP *st, const char *line) {
@@ -668,6 +732,10 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
   case TP_PEACE:
     netsum_Trace("testplayer: \"%s\" (flags 0x%x)", line, me->flags1c8);
     pcmd_TestPeace();
+    return;
+  case TP_MONEY:
+    netsum_Trace("testplayer: \"%s\" (money %d)", line, gm_SumSlotAmounts(me->inventory, ai_TownSlot));
+    pcmd_TestMoney(st->args[0]);
     return;
   }
 }
@@ -2957,7 +3025,11 @@ static void tp_Run(const TPSTEP *st) {
   case TP_PIECE:
   case TP_HISTORY:
   case TP_PEACE:
+  case TP_MONEY:
     tp_Setup(st, line);
+    return;
+  case TP_MARKETBUY:
+    tp_MarketBuy(st, line);
     return;
   case TP_KIDNAP:
   case TP_ATTACK:

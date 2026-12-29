@@ -37,7 +37,8 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
        TP_MESSENGER = 93, TP_ALCHEMIST = 94, TP_ALCHEMY = 95,
        TP_BUYOFFER = 96, TP_EXAM = 97, TP_TALENT = 98, TP_DUEL = 99, TP_AFFAIR = 100, TP_GIFT = 101,
        TP_WEDDING = 102, TP_SCENE = 103, TP_DEATH = 104, TP_SPEED = 105,
-       TP_AUCTION = 106, TP_BID = 107, TP_OFFICEDUEL = 108 };
+       TP_AUCTION = 106, TP_BID = 107, TP_OFFICEDUEL = 108, TP_MONEY = 109,
+       TP_MARKETBUY = 110 };
 
 /* whether the test setups (pcmd.h pcmd_Test*) apply: a game flag, the host's command line's TESTSETUP, which the
    session hands to every machine with its net player (cm.c CMSYS_NET_PLAYER), so that every machine applies or
@@ -66,6 +67,9 @@ void tp_Frame(void);
 /* 1 when the test player clicks a cutscene shown for presentation alone away at its first wait, as its player may
    (cmscene.c cm_RunOwedParties): its script keeps its times, which the cutscene's real time would push back */
 int tp_ClicksCutscene(void);
+/* 1 while the test player runs a dialog's code: it clicks a message box the dialog shows away (sv.c sv_MessageBox),
+   which netsim's window takes no click for */
+int tp_ClicksBox(void);
 /* the game's ticks the test player waits before it answers a death's question (DEATH's second argument), and the
    heir it picks in the family tree (its third), -1 none: it plays on */
 unsigned tp_AnswerDelay(void);

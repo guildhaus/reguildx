@@ -1,7 +1,7 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
-//! PIECE, HISTORY, PEACE): they put the issuing player into the preconditions of the dialogs whose waits for an own
-//! message the test player runs (docs/network.md, waits for an own message), or the game into states the start game
-//! cannot reach, on every machine at the same message, as every command. No window issues them, only testplay.c.
+//! PIECE, HISTORY, PEACE, MONEY): they put the issuing player into the preconditions of the dialogs whose waits for
+//! an own message the test player runs (docs/network.md, waits for an own message), or the game into states the start
+//! game cannot reach, on every machine at the same message, as every command. No window issues them, only testplay.c.
 //! Refused unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command
 //! line, which the session hands to every machine, so that all apply or all refuse).
 //!
@@ -25,6 +25,8 @@
 //! shared kinds.
 //! peace: the player's quarrels end (World.endQuarrels), so that a computer's insult the run may bring before the
 //! player's own insult does not take its order from the panel (ord.c ord_BlackmailContactOrder: not in a quarrel).
+//! money: the player's money (World.money), the difference entering or leaving the game (World.moveMoney), so that a
+//! window's money check fails, which the start money of MO_MONEY never lets it.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -44,6 +46,7 @@ pub const What = enum(i32) {
     piece,
     history,
     peace,
+    money,
 };
 
 pub const Setup = union(What) {
@@ -57,6 +60,7 @@ pub const Setup = union(What) {
     piece: Piece,
     history: world.HistoryCommand,
     peace,
+    money: world.Money,
 };
 
 pub const BuildingCondition = struct { building: world.BuildingId, condition: world.BuildingCondition };
@@ -89,6 +93,7 @@ fn value(ts: TestSetup) i32 {
         .piece => |v| @backingInt(v.piece),
         .history => |v| @backingInt(v),
         .peace => 0,
+        .money => |v| v.units,
     };
 }
 
@@ -112,6 +117,7 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
         } },
         .history => .{ .history = std.enums.fromInt(world.HistoryCommand, v) orelse return error.BadValue },
         .peace => if (v == 0) .peace else return error.BadValue,
+        .money => .{ .money = world.Money.fromInt(v) orelse return error.BadValue },
     } };
 }
 
@@ -131,7 +137,7 @@ pub const ApplyError = error{
     NoBuilding,
     OtherClass,
     HasPiece,
-} || world.World.ObjectError;
+} || world.World.ObjectError || world.World.MoneyError;
 
 pub const Effect = struct {
     player: world.Player,
@@ -141,6 +147,8 @@ pub const Effect = struct {
     office: ?world.Office = null,
     /// home_room's room, piece's piece
     room: ?world.Object = null,
+    /// money's money after it
+    money: i32 = 0,
     building: ?world.Building = null,
 };
 
@@ -204,6 +212,16 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             return .{ .player = p, .before = 0 };
         },
         .peace => return .{ .player = p, .before = w.endQuarrels(p) },
+        .money => |v| {
+            const holder: world.MoneyHolder = .{ .player = p };
+            const before = w.money(holder);
+            if (v.units < before) {
+                try w.moveMoney(holder, null, .{ .units = @intCast(before - v.units) });
+            } else if (v.units > before) {
+                try w.moveMoney(null, holder, .{ .units = @intCast(v.units - before) });
+            }
+            return .{ .player = p, .before = before, .money = w.money(holder) };
+        },
     }
 }
 
@@ -244,6 +262,7 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         }),
         .history => |k| try out.print("history command {d}", .{@backingInt(k)}),
         .peace => try out.print("quarrels ended: {d}", .{e.before}),
+        .money => try out.print("money {d} -> {d}", .{ e.before, e.money }),
     }
 }
 
@@ -301,6 +320,8 @@ test "encode and decode: a round trip" {
         .{ .history = .donation },
         .{ .history = .participation },
         .peace,
+        .{ .money = .{ .units = 0 } },
+        .{ .money = .{ .units = std.math.maxInt(u31) } },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -309,7 +330,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.peace) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.money) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1, 0 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -320,6 +341,7 @@ test "decode: refuses garbage, clamps the action points" {
     }
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.sickness), 1, 0 }));
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.peace), 1, 0 }));
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.money), -1, 0 }));
     const no_room = @backingInt(world.HomeRoom.salon) - 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room, 0 }));
     // a room is no piece; the history command between the two
@@ -541,6 +563,21 @@ test "apply: peace without a quarrel changes nothing" {
     const s = setupWorld(&t);
     const e = try sim_apply.apply(&s.w, p623, setupCmd(.peace));
     try testing.expectEqual(@as(i32, 0), e.test_setup.before);
+}
+
+test "apply: the player's money down, to none and up from none" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const holder: world.MoneyHolder = .{ .player = s.p };
+    _ = t.addMoney(0, holder, 1000);
+    var e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .money = .{ .units = 10 } }));
+    try testing.expectEqual(@as(i32, 1000), e.test_setup.before);
+    try testing.expectEqual(@as(i32, 10), s.w.money(holder));
+    e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .money = .{ .units = 0 } }));
+    try testing.expectEqual(@as(i32, 0), e.test_setup.money);
+    e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .money = .{ .units = 500 } }));
+    try testing.expectEqual(@as(i32, 0), e.test_setup.before);
+    try testing.expectEqual(@as(i32, 500), s.w.money(holder));
 }
 
 test "apply: refused without the setups on" {
