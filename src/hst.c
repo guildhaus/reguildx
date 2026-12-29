@@ -1700,8 +1700,9 @@ int ai_CommandMercenariesMaraud(G12ROW *row, int slot, char *fmt) {
   return 1;
 }
 /* 0x4b17c0, the FERNHANDEL_RAUBRITTER text command (callback 0x601b50[21], name 0x601070[21]) "-<d>..." (d one of
-   N S O W A, the direction): message 0x51 for the player character with n = atoi(fmt + 1) (sic: starts at the letter,
-   so n is 0) in countdownRuns and d in countdownDir, when n > 0 */
+   N S O W A, the direction): message 0x51 for the player character with n, the number after the letter, in
+   countdownRuns and d in countdownDir, when n > 0. The original read n from the letter on, always 0, and never sent
+   it */
 
 int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
@@ -1717,7 +1718,7 @@ int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
   d = *p;
   if (d != 'N' && d != 'S' && d != 'O' && d != 'W' && d != 'A')
     return 0;
-  n = atoi(p);
+  n = atoi(p + 1);
   if (n > 0) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_EVT_RAUBRITTER;
