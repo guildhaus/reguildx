@@ -3,7 +3,7 @@
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
 //! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
-//! [--netstats K] [--crash-test K=N] [--crash-stack K=N]
+//! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -60,6 +60,10 @@
 //! that move it, its speed and how even its steps are; and the share of the frames that move the water and a
 //! particle. CAMTEST among them moves every game's camera by itself (a scroll each way and a flight
 //! there and back, on the wall clock) and makes smoke and earth below it at each pause, for that check.
+//!
+//! --anim-test K=N makes player k's game drop the animations no body plays from its cache every N frames and load the
+//! bodies' walks and turns again as a display script names them (ANIMTEST=, include/netrec.h): what its presentation
+//! loads first differs from the others', and the logs still agree; repeatable.
 //!
 //! --netstats K shows player k's network overview from the start (NETSTATS, include/netstats.h), which then writes
 //! its lines to the trace every 10 s; repeatable. The last of them is printed at the end (reportNetstats), and a
@@ -222,6 +226,8 @@ const Options = struct {
     crash_test: [max_players]?u32 = @splat(null),
     /// --crash-stack K=N: player k's CRASHSTACK= (include/crash.h)
     crash_stack: [max_players]?u32 = @splat(null),
+    /// --anim-test K=N: player k's ANIMTEST= (include/netrec.h)
+    anim_test: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
     drop: [max_players]?u32 = @splat(null),
     /// --netstats K: player k's NETSTATS (include/netstats.h)
@@ -377,6 +383,11 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             const v = playerNumber(args[i]) orelse return error.BadCrashTest;
             if (v.n == 0) return error.BadCrashTest;
             o.crash_stack[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--anim-test") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadAnimTest;
+            if (v.n == 0) return error.BadAnimTest;
+            o.anim_test[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--drop") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDrop;
@@ -589,6 +600,7 @@ fn startGame(
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
     if (o.crash_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHTEST={d}", .{n}));
     if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
+    if (o.anim_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "ANIMTEST={d}", .{n}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (k == 0) {
         try argv.append(arena, "NOUPNP");
@@ -1822,6 +1834,15 @@ test "parseOptions takes a player's desync test" {
     try std.testing.expectEqual(@as(?u32, null), o.desync_test[0]);
     try std.testing.expectEqual(@as(?u32, 200), o.desync_test[1]);
     try std.testing.expectError(error.BadDesyncTest, parseOptions(arena.allocator(), &.{ "--desync-test", "1" }));
+}
+
+test "parseOptions takes a player's animation test" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--anim-test", "1=50" });
+    try std.testing.expectEqual(@as(?u32, null), o.anim_test[0]);
+    try std.testing.expectEqual(@as(?u32, 50), o.anim_test[1]);
+    try std.testing.expectError(error.BadAnimTest, parseOptions(arena.allocator(), &.{ "--anim-test", "1=0" }));
 }
 
 test "parseOptions takes a player's crash tests" {

@@ -110,6 +110,10 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   frames' report shows the waits for a turn; `LOOKAHEAD=<ms>` among the arguments runs the same with another
   lookahead. `--loss` and `--latency-spread` impair the server's datagrams further; `--rate KBS` makes each way a
   path of that rate with a router's queue, which the links' congestion window meets (a start's upload and fan-out).
+- **What a machine's presentation loads** (`--anim-test 1=50`, with player 1's other graphics options, e.g.
+  `--ini 1=Gfx.character_detail=0 --ini 1=Gfx.floor_lod=2 --ini 1=Gfx.shadow_detail=0`): player 1's game drops its
+  unused animations every 50 frames and loads the bodies' walks and turns as a display script names them (ANIMTEST=,
+  include/netrec.h), so that its cache's first loaders differ from player 0's. The logs agree.
 - **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`, CAMTEST): how smoothly
   the frames draw between ticks (docs/drawing.md, checking the drawing).
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.

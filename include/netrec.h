@@ -139,6 +139,10 @@ void netrec_DrawFrame(void);
    right, one to the left and a flight there and back, with smoke and earth below it at each pause (sv.c sv_CamTest),
    so that DRAWLOG= logs how it and the particles move at the frame rate of the run */
 extern int netrec_CamTest;
+/* The port's ANIMTEST=<n>, a test's: every n-th frame this machine's animation cache drops what no body plays, and
+   the bodies' walks and turns are loaded again as a display script names them (ch.c ch_AnimTest), so that what this
+   machine's presentation loads first differs from the others'. The run's logs still agree */
+extern int netrec_AnimTest;
 /* cm_ReceiveMessages, a poll that brought no message, outside the turns (the lobby, the loading; inside them a
    loop's poll takes no ticks and the frames wait): when nothing was sent since the poll before and nothing waits to
    be sent, the poll is a loop's that waits for a message (an answer, the game's transfer, the start), and it waits

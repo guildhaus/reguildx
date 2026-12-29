@@ -1404,6 +1404,17 @@ char d3anim_Purge(int limit, int size) {
   }
   return 1;
 }
+/* the port's: frees every cached animation no slot plays, as a full cache frees them one by one (ANIMTEST,
+   ch_AnimTest) */
+void d3anim_PurgeUnused(void) {
+  D3ANIMDATA *a;
+  int used = 0;
+
+  for (a = d3engine_First.next; a != &d3anim_Last; a = a->next)
+    if (a->refs == 0)
+      used += d3anim_GetSize(a);
+  d3anim_Purge(0, used);
+}
 /* tl:0x42df30, starts the cached animation name in a free slot of the animation control: marks the control
    active, takes a reference on the data (calculating its normals once), sets up frame/nextFrame, speed,
    timeout and the attach fields of the slot and poses the bones. Returns the slot, 0 when there is no free

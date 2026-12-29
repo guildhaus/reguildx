@@ -7337,6 +7337,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   rng_StreamEnd(rng);
   sv_InFrameSync = inSync;
+  ch_AnimTest();
   frame = netrec_Frame();
   di_GetMouse();
   if (cb != 0) {

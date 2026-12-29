@@ -58,6 +58,7 @@ struct
 int d3anim_GetSize(D3ANIMDATA *a);                            /* 0x434a80 */
 char d3anim_Purge(int limit, int size);                       /* 0x434af0 */
 void d3anim_Release(D3ANIMDATA *a, char now);                 /* 0x434b70 */
+void d3anim_PurgeUnused(void);
 float d3anim_MaxRadius(D3VECTOR4 *v, int n);                  /* 0x434d00 */
 void d3anim_CalculateAnimNormals(D3ANIMDATA *a, D3BGF *mesh); /* 0x434d60 */
 

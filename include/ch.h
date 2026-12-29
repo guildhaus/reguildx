@@ -570,6 +570,8 @@ unsigned int ch_Birth(const CHARACTER *ch);
    offsets included, and the place the last drawing drew, d3_DrawnPoint) and " s <x y z>" while a shadow of it is
    shown (d3_DrawnShadow); the length written */
 int ch_DrawLog(char *buf, int size, int n);
+/* the port's ANIMTEST= (netrec.h), each frame */
+void ch_AnimTest(void);
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */
 int ch_StopActions(CHARACTER *ch);                           /* 0x405610 */

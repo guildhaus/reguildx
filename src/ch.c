@@ -29,6 +29,7 @@
 #include "chc.h"
 #include "anm.h" /* anm_Index */
 #include "f3init.h" /* init_SceneKey */
+#include "netrec.h" /* ANIMTEST */
 
 int ch_LastUpdate = -1; /* 0x5f1224 */
 char ch_ShadowEnabled = 1; /* 0x5f122c */
@@ -1915,6 +1916,24 @@ int ch_DrawLog(char *buf, int size, int n) {
       }
     }
   return len < size ? len : size - 1;
+}
+
+/* the port's ANIMTEST=<n> (netrec.h): a full cache, and a display script that loads the bodies' walks and turns
+   first and names them with backslashes, as the wedding's cutscene preloads "bewegung\\gehen" */
+void ch_AnimTest(void) {
+  static unsigned int frames;
+  int i;
+  CHARACTER *ch;
+
+  if (netrec_AnimTest <= 0 || ++frames % (unsigned int)netrec_AnimTest)
+    return;
+  d3anim_PurgeUnused();
+  for (i = 0; i < CH_MAX; i++) {
+    ch = ch_List[i];
+    if (ch && ch->obj && ch->obj->material && ch->body[0])
+      ch_PreloadAnims(ch, 4, "bewegung\\gehen", "bewegung\\karren_ziehen", "bewegung\\dreh_90_rechts",
+                      "bewegung\\dreh_90_links");
+  }
 }
 
 /* the port's: whether the walks step around o. The original took the characters whose body or low-poly body was
