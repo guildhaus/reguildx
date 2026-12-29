@@ -59,14 +59,12 @@ extern struct SBBANK *ch_SndLib;
 extern int ch_StepSounds;
 extern int ch_LowPoly;
 extern D3VECTOR ch_PathOffset;
-extern int ch_UnreadBss;
 extern int sv_PanelCartChar;
 extern int ch_DirtyX1;
 extern int ch_DirtyZ1;
 extern struct D3SCENE *ch_Saved0;
 extern D3SCENE *ch_Saved1;
 extern D3SM *ch_PathMap;
-int ch_UnreadBss2 = 0; /* 0x631094, after ch's pooled "" (0x631090); no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 extern unsigned char ch_achPathnameBuf[1024];
 extern CHARACTER *ch_List[CH_MAX];
 extern PATHOUT ch_Path;

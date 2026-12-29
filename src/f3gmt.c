@@ -8213,8 +8213,6 @@ const float gm_MoodRanges[476] = {
 int ai_NextCharNumber = 0;   /* 0x6f1bb8 */
 int ai_NextPlayerNumber = 0; /* 0x6f1bbc */
 int ai_CharCount = 0;        /* 0x6f1bc0 */
-unsigned char gm_UnreadByte =
-    0; /* 0x6f1bc4, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 unsigned char ai_TownSlot =
     0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
 AIBLD *ai_MarketBuilding =
@@ -8231,8 +8229,6 @@ char gm_QueryScanAll = 0;  /* 0x6f1be8 */
 char gm_QueryChildren = 0; /* 0x6f1be9 */
 char gm_QueryStopFirst =
     0; /* 0x6f1bea, first-step flag, scan all, descend into children, stop at the first */
-int gm_QueryUnreadBss =
-    0; /* 0x6f1bec, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 AIBLD *gm_BQCursor = 0;    /* 0x6f1bf0, the current building of the query */
 AIOBJ *gm_QueryCursor = 0; /* 0x6f1bf4, the current record */
 AICHAR *ai_TownChar = 0; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */

@@ -7757,8 +7757,6 @@ float sv_CameraHeightNear = 450.0f;       /* 0x623800 */
 float sv_CameraAngleNear = -0.471238911f; /* 0x623804 */
 float sv_CameraHeightFar = 1600.0f;       /* 0x623808 */
 float sv_CameraAngleFar = -1.08210409f;   /* 0x62380c */
-float sv_CameraUnread =
-    700.0f; /* 0x623810, a camera value after the near / far heights and angles; no surviving instruction or pointer reads it (its readers were removed by /OPT:REF) */
 int ai_CameraStep =
     50; /* 0x623814, the camera move step, 100 - camera speed (menu sets it); sv.c converts it
                       with fild at the float uses (the original loads an int) */
@@ -7778,9 +7776,6 @@ int sv_ButtonPrivileges = -1;  /* 0x623848 */
 int sv_PanelMoneyText = -1;    /* 0x62384c */
 int sv_AdvanceHit = -1;        /* 0x623850 */
 int sv_PanelPic = -1;          /* 0x623854 */
-int sv_PanelUnread =
-    1; /* 0x623858, a value among the panel handles no surviving instruction or pointer reads (its readers
-were removed by /OPT:REF); the original's value */
 int sv_PlayerBarForm = -1;  /* 0x62385c, the player bar's form, -1 = closed */
 int sv_PanelForm = -1;      /* 0x623860 */
 int sv_PanelBldPic = -1;    /* 0x623864 */
@@ -7796,9 +7791,6 @@ int sv_PanelTransportBtn = -1; /* 0x62388c */
 int sv_PanelCartBtn = -1;      /* 0x623890 */
 int sv_PanelActionBtn = -1;    /* 0x623894 */
 int sv_PanelPlantBtn = -1;     /* 0x623898 */
-int sv_PanelUnread2[2] = {
-    -1,
-    -1}; /* 0x62389c, two more handles no surviving code reads; the original's values */
 int sv_BarToggle = -1; /* 0x6238a4 */
 /* 0x6238a8, the skies of fair weather (sv_UpdateWeather picks one below 50 clouds, cm picks one for the fair cutscene) */
 SVSKYREC sv_SkyFair[4] = {
@@ -7874,8 +7866,6 @@ int sv_WorldOn =
     1; /* 0x623eb0, nonzero: sv_RunFrame steps the 3D world (sky phase, quad tree, camera, view clear) */
 int sv_CityPanelOn =
     1; /* 0x623eb4, nonzero: sv_RunFrame redraws the city panel */
-int sv_UnreadSwitch =
-    1; /* 0x623eb8, 1 like the on-switches before it (sv_CharsOn, sv_WorldOn, sv_CityPanelOn); no surviving instruction or pointer reads it (its readers were removed by /OPT:REF) */
 unsigned char sv_ChatRecipients[8] = {
     1, 1, 1, 1, 1,
     1, 1, 1}; /* 0x623ebc, the chat console's recipient buttons, one per human player in ai_Chars order (1 = checked), kept between openings */
@@ -7890,8 +7880,6 @@ int sv_DragLastY = 0;        /* 0x6f1c48 */
 D3OBJECT *sv_HoverLast =
     0; /* 0x6f1c4c, the scene object sv_HoverPick picked last (0: none) */
 int sv_SavedMaxX = 0; /* 0x6f1c50 */
-int sv_UnreadBss1[4] = {
-    0}; /* 0x6f1c54, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 D3VECTOR4 sv_DragLastPos = {
     0}; /* 0x6f1c64, a 16-byte (D3VECTOR4-padded) vector: x, y, z read, the fourth float unread */
 D3VECTOR4 sv_ScrollLastMove = {
@@ -7913,11 +7901,7 @@ int sv_FocusDepth =
     0; /* 0x6f22a8, sv_FrameDepth when sv_FocusObject was focused (sv_HandleObjects); the camera code releases the focus when the frame stack drops below it */
 unsigned char sv_Advancing =
     0; /* 0x6f22ac, nonzero while the advance game screen runs (0x5307f0, form "misc\advancegame"); sv_RunFrame tests it */
-int sv_UnreadBss2 =
-    0; /* 0x6f22b0, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int sv_CameraScrolled = 0; /* 0x6f22b4 */
-int sv_UnreadBss3 =
-    0; /* 0x6f22b8, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int ai_FrameWait = 0;           /* 0x6f22bc */
 struct D2SHP *sv_ViewShape = 0; /* 0x6f22c0 (tl:0x71d790, the panel's right strip) */
 struct D2SHP *sv_CornerShape = 0; /* tl:0x71d794, the panel's bottom right corner (sv_BuildScreenLayout) */
@@ -7932,8 +7916,6 @@ float sv_CameraHeightFactor = 0; /* 0x6f22d4 */
 float sv_CameraAngleFactor = 0;  /* 0x6f22d8 */
 int sv_PendingMoney =
     0; /* 0x6f22dc, the money the money panel adds to the player's (the credit window: the limit minus the amount chosen; the transport window: minus the goods' total); sv's by use */
-int sv_UnreadBss4 =
-    0; /* 0x6f22e0, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 D3OBJECT *ai_ClickedObject =
     0; /* 0x6f22e4: the object clicked in the scene (cm.h declares it for the units that include cm.h) */
 D3OBJECT *ai_PickedObject = 0; /* 0x6f22e8 */
@@ -7965,14 +7947,11 @@ int sv_HoverItemPerms =
     0; /* 0x6f2328, the player's permission bits for sv_HoverItem */
 int sv_HoverCharPerms =
     0; /* 0x6f232c, the player's permission bits for the character under the pointer */
-int sv_UnreadBss5 =
-    0; /* 0x6f2330, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int ai_SelectedCount = 0; /* 0x6f2334 */
 unsigned char sv_OtherSelected =
     0; /* 0x6f2338, nonzero: a selection of another kind is held (reasoned: like sv_SelectedModel it keeps sv_UpdatePanel from the default panel, and it blocks the object pick 0x52adb0) */
 int sv_ResearchClass = 0; /* 0x6f233c */
 char sv_LampSwitches = 0; /* 0x6f2340 */
-int sv_UnreadBss6[2] = {0}; /* 0x6f2344, tl:0x71d81c; no surviving instruction or pointer refers to it */
 void (*sv_FrameCb)() = 0;    /* 0x6f234c, tl:0x71d824, the callback of the frame running (the TL's sv_RunFrame stores
                                 it, tl:0x51ee6c; no reader survives; nothing in the exe refers to it, its size there
                                 from the neighbours' addresses) */
@@ -7991,8 +7970,6 @@ int sv_DayPhase = 0;           /* 0x6f236c */
 int sv_ThunderFog = 0;         /* 0x6f2370 */
 float sv_CameraHeightStep = 0; /* 0x6f2374 */
 int sv_BorderMoved = 0;        /* 0x6f2378 */
-int sv_UnreadBss7[3] = {
-    0}; /* 0x6f237c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 float sv_ScrollVelX = 0;      /* 0x6f2388 */
 float sv_ScrollVelXPrev = 0;  /* 0x6f238c */
 float sv_ScrollVelY = 0;      /* 0x6f2390 */
@@ -8035,8 +8012,6 @@ unsigned char sv_BookPhase =
     0; /* 0x6f23f0, toggled 0 / 1 each frame by the open book's update: which page of the shown pair is redrawn this frame */
 unsigned char sv_InMissionComplete =
     0; /* 0x6f23f1, 1 while sv_RunFrame plays ai_MissionCompleteSequence (no re-entry); sv's by use, see sv.c's lead comment */
-int sv_UnreadBss8 =
-    0; /* 0x6f23f4, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 SVQUICKJUMP
 sv_QuickJump; /* 0x75e8c0, the info panel's flag (sv_QuickJump.panelFlag) and pending quick jump (sv_quickjump.h) */
 unsigned char sv_SelectionFlagsTab

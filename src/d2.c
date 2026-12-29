@@ -104,19 +104,11 @@ int d2_PicBytes = 0;         /* 0x6ed920 */
 D2SURF *d2_ScreenSurf = 0;   /* 0x6ed924 */
 signed char d2_PicBase = 0;    /* 0x6ed934 */
 int d2_LastWindow = 0;         /* 0x6ed938, window created last */
-int d2_UnreadBss1 =
-    0; /* 0x6ed93c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d2_FrameCounter = 0; /* 0x6ed940, frame counter */
-int d2_UnreadBss2 =
-    0; /* 0x6ed944, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 D2BANK *d2_FontPic = 0; /* 0x6ed948 */
 int d2_HighestObj = 0;  /* 0x6ed94c, highest object index in use */
-int d2_UnreadBss3 =
-    0; /* 0x6ed950, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d2_TextSegCount = 0; /* 0x6ed954, number of text pieces */
 int d2_CurrentView = 0;  /* 0x6ed958, the view a form was opened in */
-int d2_UnreadBss4 =
-    0; /* 0x6ed95c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 TSTEXTURE *d2_CaptionTex = 0; /* 0x6ed960 */
 D2OBJ **d2_DrawOrder = 0;     /* 0x6ed964, the objects in drawing order */
 int d2_TextDrawnW = 0;        /* 0x6ed968 */
@@ -140,8 +132,6 @@ void *d2_RedrawInfo2 =
     0; /* 0x6ed99c, third redraw info buffer ("d2:d2_RedrawInfo2") */
 D2SHAPE *d2_Shapes = 0;     /* 0x6ed9a0 */
 int d2_DirtyCount[2] = {0}; /* 0x6ed9a4 */
-int d2_UnreadBss5[2] = {
-    0}; /* 0x6ed9ac, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d2_WindowsOpen = 0;          /* 0x6ed9b4, windows open */
 D2WIN *d2_PendingCaptionWin = 0; /* 0x6ed9b8, window of d2_PendingCaptionObj */
 D2OBJ *d2_PendingCaptionObj =
@@ -158,11 +148,7 @@ void *d2_PointerPic = 0; /* 0x6ed9cc, "_MOUSE_CURSOR" data */
 short d2_PointerLook =
     0; /* 0x6ed9d0, the pointer direction / panel layout code (1 .. 8) */
 int d2_CutsceneActive = 0; /* 0x6ed9d4 */
-int d2_UnreadBss6 =
-    0; /* 0x6ed9d8, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 D2INPUT *d2_FocusedInput = 0; /* 0x6ed9dc, the focused input */
-int d2_UnreadBss7 =
-    0; /* 0x6ed9e0, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d2_RightHolding = 0; /* 0x6ed9e4 */
 int d2_DragStartX = 0;   /* 0x6ed9e8 */
 int d2_DragStartY = 0;   /* 0x6ed9ec */

@@ -1337,8 +1337,6 @@ struct SBBANK *snd_VoiceBankOrders =
 struct SBBANK *snd_VoiceBankClick =
     0; /* 0x6f0cc0, voice bank: click comments */
 struct SBBANK *snd_VoiceBankNoise = 0; /* 0x6f0cc4, voice bank: click noises */
-int snd_UnreadBss =
-    0; /* 0x6f0cc8, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 struct SBBANK *snd_VoiceBankGreeting = 0; /* 0x6f0ccc, voice bank: greeting */
 /* ai_Selected (0x770d08): ai_Chars[0].selected, read as the AICHAR field (data_views.h has no view of it) */
 SNDRAIN

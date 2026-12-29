@@ -5775,8 +5775,6 @@ unsigned int main_Seed = 0; /* the port's: its value */
 int main_DirectStart =
     0; /* 0x6f2434, nonzero: WinMain skips the main menu, starts the single player game at once (main_JobName picks the job) and quits after it; no writer in the image */
 int cm_TutorialActive = 0; /* 0x6f2438 */
-int main_UnreadBss =
-    0; /* 0x6f243c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int init_BonusStart =
     0; /* 0x6f2440, a start bonus switch (a guess: only read, 0 in .data; init_CreateOpponents, main_GameLoop) */
 int main_MoneyCheat =

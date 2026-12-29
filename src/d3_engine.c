@@ -2027,16 +2027,12 @@ char d3_EditorMode =
     0; /* 0x633438, editor / tool mode (reasoned guess: the ortho view cameras, the type-6 lights
           and the on=0 relight; only ever set 0 in this build) */
 int d3_FrameCount = 0; /* 0x63343c */
-int d3_UnreadBss1 =
-    0; /* 0x633440, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d3_CurrentScene = 0;  /* 0x633444 */
 D3OBJECT *d3_pCamera = 0; /* tl:0x661334, the camera object (the exe's is a common, 0xfc2dec) */
 unsigned char d3_EngineReady =
     0; /* tl:0x661338, engine up: set at the end of d3_Init, cleared in d3_Shutdown */
 unsigned char d3_NoTextures =
     0; /* tl:0x661339, textures off (ecmd.c's ocmd_SetNoTextures; the TL's d3_Render tests the byte) */
-int d3_UnreadBss2[3] = {
-    0}; /* tl:0x66133c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d3_ClipExtraTris = 0;       /* tl:0x661348, unread in the TL (the software clipper is the exe's) */
 /* a common in the TL (tl:0xfe7f28) */
 int d3e_MirObject;

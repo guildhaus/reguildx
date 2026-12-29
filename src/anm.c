@@ -450,5 +450,3 @@ ANMREC *anm_Animals =
     0; /* 0x6f0738, the animal list (32 records, "anm:animals") */
 int anm_NextAnimal = 0;         /* 0x6f073c, the animal updated next */
 unsigned int anm_LastSpawn = 0; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
-int anm_UnreadBss =
-    0; /* 0x6f0744, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */

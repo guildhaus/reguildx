@@ -174,8 +174,6 @@ unsigned char init_TextureSet = 0; /* 0x6f1c24 */
 struct D3QNODE *d3_QuadTree = 0;   /* 0x6f1c28 */
 int init_TerrainDivide =
     0; /* 0x6f1c2c, nonzero: ai_GameFrame divides the terrain (d3fl_MakeDivide) at the game start and clears it */
-int init_UnreadBss =
-    0; /* 0x6f1c30, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int init_TownSoundCount = 0; /* 0x6f1c34 */
 extern char ai_Unk7e3f40_[];
 extern char ai_OptionsFileArray[288]; /* main.c: the options file (game.INI or INI=) */

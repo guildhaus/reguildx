@@ -54,8 +54,6 @@ void (*err_CrashCB)(HANDLE) =
     0; /* 0x63236c, server:0x10031204, set by err_Init, called by the crash filter with the log handle (or -1 when no log was written) */
 unsigned int err_Flags = 0; /* 0x632370, server:0x10031208 */
 char err_ShowUnknown = 0;   /* 0x632374, server:0x1003120c */
-int err_UnreadBss[3] = {
-    0}; /* 0x632378, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 char err_Buffer[8192]; /* 0x1461440, server:0x11760cc0 */
 HWND err_Hwnd;      /* 0x1463440, server:0x11762cc0 */
 char err_Dir[260];  /* 0x1463460, server:0x11762ce0 */
