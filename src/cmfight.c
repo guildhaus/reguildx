@@ -4392,10 +4392,16 @@ static void cm_FightTakeParty(int id) {
     cm_Sim.ready[i] = -1;
 }
 
+/* the fight's members are its record's, the copy this machine runs or, before its run starts here, the shared one:
+   not this player's link (AICHAR.partyId), which follows the party's messages. A computers' fight's host
+   (ai_FirstHomePlayer) is no member, and no ready is awaited from him (cm_FightAllReady) */
 int cm_FightReadyArrived(const int *arg) {
+  G28REC *rec;
   int i;
 
-  if (ai_Chars[ai_PlayerId].partyId != arg[CMSYS_PARTY_ID])
+  if ((rec = cm_RunningCopy(arg[CMSYS_PARTY_ID])) == 0)
+    rec = cm_PartyById(arg[CMSYS_PARTY_ID]);
+  if (rec == 0 || cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, rec) == 0)
     return 0;
   cm_FightTakeParty(arg[CMSYS_PARTY_ID]);
   for (i = 0; i < CM_FIGHT_MEMBERS; i++) {

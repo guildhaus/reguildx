@@ -195,7 +195,7 @@ the end (`CMSYS_PARTY_END`, sent by the host's machine while the host plays, els
 changes a party on its own. In a shared region these messages but the end apply in place: a new party takes its id
 from every machine's counter and its seed from simrng. A send applied in place never goes on the wire, so no change
 applies twice. A cutscene runs on a copy of the record, so a machine that still owes a run when the end arrives runs
-it from a kept copy.
+it from a kept copy. The members' and the host's links to the party (`partyId`) clear at its end, not at a cutscene's.
 
 A party's decisions before its time run in the minute step on every machine (`cm_DecideParties`), in the events'
 region, by ascending id:
@@ -211,7 +211,8 @@ owed runs and the end (`cm_UpdateParties`).
 
 **The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
 - Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation starts at the tick after the last human
-  member's, seeds `cm_Random` with the party's seed and counts its own clock.
+  member's, seeds `cm_Random` with the party's seed and counts its own clock. A machine takes the readies of a fight
+  whose record lists its player.
 - Per tick (`cm_FightStep`): the computers' orders, the winner check, every member's orders, poison, turning, bombs.
   Its messages are made on every machine and applied at the step's end. The player's orders and the pause are
   messages applied at the turn.

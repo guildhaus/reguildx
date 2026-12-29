@@ -4744,31 +4744,14 @@ void cm_ExecCutscene(G28REC *m) {
     }
   }
   cm_ResetCutInfos(party);
+  /* the port's: the links to the party (AICHAR.partyId) stay until its end (cm_EndParty). The original's host sent
+     -1 for each member's at his cutscene's end and every machine for the host's at its own (0x4e480a), so a
+     machine still in the cutscene, or the host in another party by then, lost the link */
   if (party->host == ai_Chars[ai_PlayerId].netId) {
     for (i = 0; i < 16; i++) {
       cm_CutInfos[i].ready = 0;
       cm_CutInfos[i].fresh = 0;
       cm_CutInfos[i].valid = 0;
-      if (party->members[i] != -1 && (c = gm_FindChar(party->members[i])) != 0 && c->partyId == party->id) {
-        int v = -1;
-
-        cm_BeginFieldBlock(c, c->netId);
-        cm_AddFieldValue(4, 1, (char *)&c->partyId - cm_FieldObject, &v);
-        cm_SendFieldValues();
-      }
-    }
-  }
-  if (party->host != -1) {
-    int v = -1;
-
-    /* the port's: only a link to this party is cleared. The original (0x4e480a) cleared the host's on every
-       machine at its cutscene's end, also where the host was no member and was in another party by then (a fight
-       of computers he hosts while his own fight runs): that party's fight then waited for his ready for ever
-       (cmfight.c cm_FightReadyArrived), and so did the day's end */
-    if ((c = gm_FindChar(party->host)) != 0 && c->partyId == party->id) {
-      cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValue(4, 1, (char *)&c->partyId - cm_FieldObject, &v);
-      cm_SendFieldValues();
     }
   }
   cm_CurrentFight = 0;
@@ -5307,8 +5290,8 @@ G28REC *cm_AllocParty(void *src) {
   }
   return r;
 }
-/* the port's: the end of the party id, the body of the cancel's handler (cm.c cm_ExCancelParty): its members' links
-   back to it (AICHAR.partyId) cleared, then the record */
+/* the port's: the end of the party id, the body of the cancel's handler (cm.c cm_ExCancelParty): its members' and
+   its host's links back to it (AICHAR.partyId) cleared, then the record */
 int cm_EndParty(int id) {
   G28REC *q;
   AICHAR *c;
@@ -5324,6 +5307,8 @@ int cm_EndParty(int id) {
         c->partyId = -1;
     }
   }
+  if (q->host != -1 && (c = gm_FindChar(q->host)) != 0 && c->partyId == q->id)
+    c->partyId = -1;
   cm_ClearParty(id);
   return 1;
 }
