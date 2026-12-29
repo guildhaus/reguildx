@@ -241,7 +241,7 @@ int ai_DecideSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   int flags, lim, cost, m;
   AICHAR *c;
 
-  if (p->money < 0x10)
+  if (p->actionPoints < 0x10)
     return 0;
   flags = (0xf << 20) |
           (5 << 8); /* the partner flags 0xf00500 (bits 8, 10, 20..23) */
@@ -279,11 +279,11 @@ int ai_DecideSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   a[0] = t + 3;
   a[1] = t + 5;
   a[2] = t + 8;
-  if (p->money >= a[2])
+  if (p->actionPoints >= a[2])
     sel = 2;
-  else if (p->money >= a[1])
+  else if (p->actionPoints >= a[1])
     sel = 1;
-  else if (p->money >= a[0])
+  else if (p->actionPoints >= a[0])
     sel = 0;
   else
     return 0;
@@ -310,11 +310,11 @@ int ai_DecideSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   a[0] = (int)f;
   a[1] = (int)(f * 1.5f);
   a[2] = (int)(f + f);
-  if (p->money >= a[2])
+  if (p->actionPoints >= a[2])
     sel = 2;
-  else if (p->money >= a[1])
+  else if (p->actionPoints >= a[1])
     sel = 1;
-  else if (p->money >= a[0])
+  else if (p->actionPoints >= a[0])
     sel = 0;
   else
     return 0;
@@ -398,7 +398,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   if (!c)
     return 0;
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
-  gm_SendMoneyDelta(p->netId, -16);
+  gm_SendApDelta(p->netId, -16);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
@@ -440,7 +440,7 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   c = gm_FindChar(s1->ref2);
   if (!c)
     return 0;
-  gm_SendMoneyDelta(p->netId, -(int)s1->arg);
+  gm_SendApDelta(p->netId, -(int)s1->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
@@ -483,7 +483,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   if (!c)
     return 0;
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
-  gm_SendMoneyDelta(p->netId, -(int)s1->arg);
+  gm_SendApDelta(p->netId, -(int)s1->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
@@ -817,7 +817,7 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     o2->arg2 = 0x48;
     return 0x48;
   }
-  if (r == 7 && p->money < 3)
+  if (r == 7 && p->actionPoints < 3)
     goto fail;
   o2->arg2 = 0x48;
   return 0x48;

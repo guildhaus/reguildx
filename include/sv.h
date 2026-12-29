@@ -46,7 +46,7 @@ void sv_UpdateFramesPerTick(void);                                /* 0x520ec0 */
 void sv_InitTick(void);                                           /* 0x520ee0 */
 void sv_UnregisterTick(void);                                     /* 0x520f10 */
 void sv_ResetScreenClip(void);                                    /* 0x520f20 */
-int sv_CheckMoney(struct AICHAR *o, int n);                       /* 0x520f90 */
+int sv_CheckActionPoints(struct AICHAR *o, int n);                       /* 0x520f90 */
 int sv_CheckCharacterFlag(struct AIBLD *id);                      /* 0x520fe0 */
 int sv_CheckGoodAmount(struct AICHAR *o, int n, unsigned char t); /* 0x521040 */
 int sv_CheckStock(short *p, struct AIOBJ *stock, int n,

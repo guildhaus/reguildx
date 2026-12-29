@@ -822,7 +822,7 @@ static int gv_SendShotFromHome(const AICHAR *ch, GVSHOTMSG *m) {
 }
 
 /* 0x4eeb70, fires up to three cannon balls (a, b, d: SHOTREC, b and d may be 0) of the character ch at the building bld: unless the
-   building's effect slot is busy (flag 2), the first ball pays (gm_SendMoneyDelta(-cost), cm_SendMoveGoodsUnchecked of x; the ball a
+   building's effect slot is busy (flag 2), the first ball pays (gm_SendApDelta(-cost), cm_SendMoveGoodsUnchecked of x; the ball a
    also files an accusation, gv_Accuse (8, 1, ch)), and each ball is sent as message 0x67 (GVSHOTMSG); returns the last answer, -1
    when nothing was sent */
 
@@ -858,7 +858,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
       memset(&m, 0, sizeof(m));
       if (a != 0) {
         gv_Accuse(8, 1, ch->netId, -1, -1);
-        gm_SendMoneyDelta(ch->netId, -cost);
+        gm_SendApDelta(ch->netId, -cost);
         cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_TownSlot, x);
         m.id = bld->id;
         m.v = v2;
@@ -870,7 +870,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
       }
       if (b != 0) {
         if (first) {
-          gm_SendMoneyDelta(ch->netId, -cost);
+          gm_SendApDelta(ch->netId, -cost);
           cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_TownSlot, x);
           first = 0;
         }
@@ -883,7 +883,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
       }
       if (d != 0) {
         if (first) {
-          gm_SendMoneyDelta(ch->netId, -cost);
+          gm_SendApDelta(ch->netId, -cost);
           cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_TownSlot, x);
         }
         m.id = bld->id;

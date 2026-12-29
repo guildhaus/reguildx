@@ -364,11 +364,11 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
   return ret;
 }
 /* 0x5cfb60, the use callback of the Domizil good 0x173 (the +0x14 pointer of the table entry 0x62c6c0):
-   pays the character ch 2 money with gm_SendMoneyDelta (message 0x5a, the netId at +4); returns 1. */
+   pays the character ch 2 AP with gm_SendApDelta (message 0x5a, the netId at +4); returns 1. */
 
 int ai_UseGoodAddMoney(AICHAR *ch, G8USE *use) {
   (void)use;
-  gm_SendMoneyDelta(ch->netId, 2);
+  gm_SendApDelta(ch->netId, 2);
   return 1;
 }
 /* 0x5cfb80, the use callback of the Domizil good 0x175 (the +0x14 pointer of the table entry 0x62c6dc;
@@ -1627,18 +1627,18 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
   return 1;
 }
 /* 0x5d22e0, the use callback of the Domizil record 59 (0x62ca94, the text id 0x2c1, the mask 0x5a0): a
-   character of kind 6 needs sv_CheckMoney (ch, 3) to pass (it shows the text 0x74 "not enough money"), every
-   other kind needs 3 money silently; then the money delta -3 (0x50cc50, ch->netId) and 1, 0 otherwise. */
+   character of kind 6 needs sv_CheckActionPoints (ch, 3) to pass (it shows the text 0x74 "not enough AP"), every
+   other kind needs 3 AP silently; then the AP delta -3 (0x50cc50, ch->netId) and 1, 0 otherwise. */
 
 int ai_UsePayGood(AICHAR *ch, G8USE *use) {
   (void)use;
   if (ch->kind == AICHAR_PLAYER) {
-    if (sv_CheckMoney(ch, 3) == 0)
+    if (sv_CheckActionPoints(ch, 3) == 0)
       return 0;
-  } else if (ch->money < 3) {
+  } else if (ch->actionPoints < 3) {
     return 0;
   }
-  gm_SendMoneyDelta(ch->netId, -3);
+  gm_SendApDelta(ch->netId, -3);
   return 1;
 }
 /* 0x5d2320, the use callback of the Domizil record 60 (0x62cab0, the text id 0x2c2): picks the target character,

@@ -403,7 +403,7 @@ void cm_SendChrDelete(int charId);                /* 0x4c5ec0 */
 void cm_SendCancelParty(int partyId);              /* 0x4c5ef0 */
 int cm_SendCutsceneReady(
     void *p); /* 0x4c5f20, its send slot (cm_GetSlotState) */
-void cm_SendMoneyDelta(int charId, int delta);            /* 0x4c5f60 */
+void cm_SendApDelta(int charId, int delta);            /* 0x4c5f60 */
 /* the port's: adds v to the building's round takings (AIBLD.roundIncome) on every machine, a field delta */
 void cm_SendRoundIncome(AIBLD *b, int v);
 /* the port's: adds v to a bank's round interest (AIBLD.roundInterest) on every machine, a field delta */
@@ -1033,7 +1033,7 @@ extern struct D2WIN
 int cm_LootCarts(G28REC *a, AIBLD *b, struct AICHAR *d, struct AICHAR *t,
                  float f);                         /* 0x4d3ea0 */
 float gm_GoodsPrice(unsigned id, unsigned char p); /* 0x5089c0, a price */
-int gm_GetGoodsValue(struct AICHAR *ch);           /* 0x509e60 */
+int gm_CharCash(struct AICHAR *ch);           /* 0x509e60 */
 
 extern int cm_OrderTicksVal;             /* 0x92bec0 */
 void cm_RunCutOrders(CMCUTINFO *rec); /* 0x4d76a0 */

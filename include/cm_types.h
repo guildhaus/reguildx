@@ -510,11 +510,11 @@ typedef struct
 } G17CUTREADYMSG;
 
 typedef struct
-    G17MONEYMSG { /* 8 bytes, the data of message 0x5a (cm_SendMoneyDelta, its handler
+    G17APDELTAMSG { /* 8 bytes, the data of message 0x5a (cm_SendApDelta, its handler
                      0x4ccaa0 adds delta to the character's +0x194, clamped 0..0x32) */
   int charId; /* 0x00, the character */
   int delta;  /* 0x04, added to its +0x194 */
-} G17MONEYMSG;
+} G17APDELTAMSG;
 
 typedef struct
     G17HELDROUNDSMSG { /* 12 bytes, the data of message 0x5b (cm_SendHeldRounds, its handler
@@ -900,7 +900,7 @@ typedef struct
 #define CMMSG_CHR_DELETE 0x57
 #define CMMSG_CANCEL_PARTY 0x58
 #define CMMSG_CUTSCENE_READY 0x59
-#define CMMSG_MONEY_DELTA 0x5a
+#define CMMSG_AP_DELTA 0x5a
 #define CMMSG_HELD_ROUNDS 0x5b
 #define CMMSG_OFFICE_SWAP 0x5c
 #define CMMSG_ADD_SKILL 0x5d
@@ -1162,7 +1162,7 @@ typedef struct
     G17PARTYMSG leaveParty;      /* 0x10, message 0x2a */
     G17PARTYIDMSG cancelParty;   /* 0x10, message 0x58 */
     G17CUTREADYMSG ready;        /* 0x10, message 0x59 */
-    G17MONEYMSG money;           /* 0x10, message 0x5a */
+    G17APDELTAMSG apDelta;           /* 0x10, message 0x5a */
     G17HELDROUNDSMSG heldRounds; /* 0x10, message 0x5b */
     G17REMOVEMSG remove;         /* 0x10, message 0x2b */
     G17PLANTMSG plant;           /* 0x10, message 0x2c */

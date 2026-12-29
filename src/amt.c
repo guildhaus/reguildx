@@ -701,7 +701,7 @@ int amt_SendOfficeSwap(AICHAR *requester, AICHAR *b, AICHAR *c) {
 }
 /* 0x4e6c50, executes the swap message m (AMTTRADE: +0 the requester, +4 the first / +5 the second office index, +6 the
    price; message 0x5c, the only caller is cm.c's handler of the type 0x5c): the owners of the two offices exchange their
-   office kinds and the office owners, the price is taken off the requester's money (+0x194); 0 when anything is missing */
+   office kinds and the office owners, the price is taken off the requester's action points; 0 when anything is missing */
 
 int amt_ExecuteSwapMessage(AMTTRADE *m) {
   AICHAR *c, *o1, *o2;
@@ -711,7 +711,7 @@ int amt_ExecuteSwapMessage(AMTTRADE *m) {
   c = gm_FindChar(m->id);
   if (c == 0)
     return 0;
-  if (c->money < m->v)
+  if (c->actionPoints < m->v)
     return 0;
   i = 0;
   p = amt_Table_tbl;
@@ -751,7 +751,7 @@ int amt_ExecuteSwapMessage(AMTTRADE *m) {
   t = p1->owner;
   p1->owner = p2->owner;
   p2->owner = t;
-  c->money -= m->v;
+  c->actionPoints -= m->v;
   return 1;
 }
 /* 0x4e6d80, takes the character c out of the offices (owner or second character of any of the 42: the owner's office
@@ -2324,7 +2324,7 @@ int amt_HasTownObject(int k) {
   }
   return 0;
 }
-/* 0x4e94a0, a mayor's (+0x169 = 0x1e .. 0x21) bonus step: -1 when the bit 0x4000000 of +0x1c8 is set, else 1 or -2 by the money +0x194 > 2 */
+/* 0x4e94a0, a mayor's (+0x169 = 0x1e .. 0x21) bonus step: -1 when the bit 0x4000000 of +0x1c8 is set, else 1 or -2 by the action points > 2 */
 
 int amt_MayorBonusStep(AICHAR *c) {
   AICHAR *v = c;
@@ -2332,7 +2332,7 @@ int amt_MayorBonusStep(AICHAR *c) {
   if (v->secondOffice >= 0x1e && v->secondOffice <= 0x21) {
     if ((v->flags1c8 & AI_CHF_MAYOR_PRICE) != 0)
       return -1;
-    return (((v->money >= 3) - 1) & -3) + 1;
+    return (((v->actionPoints >= 3) - 1) & -3) + 1;
   }
   return 0;
 }
@@ -2368,7 +2368,7 @@ int amt_CanUseMayorPower2(AICHAR *c) {
     if (it != 0 && (it->flags5a & 1) == 0 && ai_BTypesPtr[it->type].level >= 2) {
       if ((cv->flags1c8 & AI_CHF_MAYOR_SHARE) != 0)
         return -1;
-      return (((cv->money >= 5) - 1) & -3) + 1;
+      return (((cv->actionPoints >= 5) - 1) & -3) + 1;
     }
   }
   return 0;
@@ -2402,7 +2402,7 @@ int amt_CanUseMayorPower3(AICHAR *c) {
     if (it != 0 && (it->flags5a & 1) == 0 && ai_BTypesPtr[it->type].level >= 3) {
       if ((cv->flags1c8 & AI_CHF_MAYOR_POWER) != 0)
         return -1;
-      return (((cv->money >= 8) - 1) & -3) + 1;
+      return (((cv->actionPoints >= 8) - 1) & -3) + 1;
     }
   }
   return 0;
@@ -2428,7 +2428,7 @@ static void amt_NoticeQuickjump(int inPlace, int pid, char *text, int news, int 
    the best building of the district (the type's level +0x247) selects the row of gm_BuildingItemGroups (0x15 bytes: the building kind and 10 goods
    ids), gm_Shuffled picks one or two of those goods and their price records (gm_FindGoods) get the factor gm_GetSkill(c, 2) times a random
    1.2 .. 2.0 (raise) or 0.5 .. 1.0 (lower); the goods go back through cm_SendGoodsDelta, m->good1 / m->good2 return them, c uses its power flag
-   0x4000000 and pays 3 money (gm_SendMoneyDelta), every player character except c is told the news text (0x1655 / 0x1659 + the goods
+   0x4000000 and pays 3 AP (gm_SendApDelta), every player character except c is told the news text (0x1655 / 0x1659 + the goods
    names) and c gets it as a message box when it is a player character (kind 6). Always 0. The port's: the news by
    inPlace (amt_Notice) */
 
@@ -2506,7 +2506,7 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
                   m->good2 = id2;
                 }
                 cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_PRICE, 0);
-                gm_SendMoneyDelta(c->netId, -3);
+                gm_SendApDelta(c->netId, -3);
                 r = util_Random(3);
                 if (m->b == 1) {
                   txt_Format(buf, r + TXT_ZM_PREIS_MB_ERHOEHUNG_GERUECHT,
@@ -2577,7 +2577,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
                                         loss);
           }
         }
-        gm_SendMoneyDelta(c->netId, -5);
+        gm_SendApDelta(c->netId, -5);
         cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_SHARE, 0);
         if (ai_Chars[o->owner].kind == AICHAR_NETPLAYER || ai_Chars[o->owner].kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_OPFER, o);
@@ -2607,7 +2607,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
    0x1e (m = {1, target}): the target (a character with an office, not c) is denounced - its office goes out as the office
    message 4 and its opinion of c drops; 0x1f / 0x21 (m = {4, district 1 .. 6}): every pair of the district's office owners
    loses the damage roll of c's skill, the opinion of both ways; 0x20: the same one-sided (only the office owners' opinion of c).
-   Every power takes 8 money of c (cm_SendMoneyDelta), sets the power bit 0x10000000 of +0x1c8 and tells the news (texts
+   Every power takes 8 AP of c (cm_SendApDelta), sets the power bit 0x10000000 of +0x1c8 and tells the news (texts
    0x166e .. 0x1685, the channels 0x5fb / 0x5fd / 0x5fe) to the other characters and, when the kind of c is 6, to c itself.
    Returns -1 when the damage roll is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. The
    port's: the news by inPlace (amt_Notice) */
@@ -2632,7 +2632,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
         t != c && amt_FindOffice(t, &k, &o) != 0) {
       if (rf > 0.3f)
         amt_SendOfficeMessage((char)o.idx, 0, 0, 4, 0xff);
-      gm_SendMoneyDelta(c->netId, -8);
+      gm_SendApDelta(c->netId, -8);
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         if (t->kind == AICHAR_NETPLAYER || t->kind == AICHAR_PLAYER) {
@@ -2685,7 +2685,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
             cm_SendRelations(c->netId, id, dmg, 1);
         }
       }
-      gm_SendMoneyDelta(c->netId, -8);
+      gm_SendApDelta(c->netId, -8);
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_NEUTRAL_FUNKTIONIERT,
@@ -2736,7 +2736,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
       } else {
         n = amt_GetColumnOffices(m->a, 6, list);
       }
-      gm_SendMoneyDelta(c->netId, -8);
+      gm_SendApDelta(c->netId, -8);
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         txt_Format(msg,

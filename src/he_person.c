@@ -1110,7 +1110,7 @@ void he_RunFeastInvitation(AIJOB *e) {
 /* 0x544070, a Ghidra miss (disassembled): the alloc handler of the tribute event 0x35, once it is started (opts bit 4
    clear). Without its collector (tributeChr) the event is re-posted; with more than four tribute events running it is
    re-posted and the event's character hears the delay (ai_ShowTributeDelayedNews). Else it runs from now to a day
-   later (tributeEnd), the first round due in a minute; the character pays 1 (gm_SendMoneyDelta) and is accused
+   later (tributeEnd), the first round due in a minute; the character pays 1 (gm_SendApDelta) and is accused
    (gv_Accuse 3, 1 with the collector and the character's home building), the round robin over all 0x300 characters
    starts at a random one with a random stride, and the character's skill 4 is kept. A collector holding the good
    0x15c re-posts it and tells of the claim (ai_ShowTributeClaimNews), else ai_ShowTributeCollectNews and the event is
@@ -1144,7 +1144,7 @@ void he_AllocPamphlet(AIJOB *e) {
   e->tributeEnd = ai_Time_rec;
   gm_AddTime(&e->end, 0, 1, 0);
   gm_AddTime(&e->tributeEnd, 0x18, 0, 0);
-  gm_SendMoneyDelta(ai_Chars[e->chr].netId, -1);
+  gm_SendApDelta(ai_Chars[e->chr].netId, -1);
   gv_Accuse(3, 1, ai_Chars[e->chr].netId, e->tributeChr,
             ai_Chars[e->chr].bld2 != 0 ? ai_Chars[e->chr].bld2->id : -1);
   e->tributeNext = util_Random(0x300);
@@ -2088,7 +2088,7 @@ void he_RunRaid(AIJOB *e) {
    days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), a's
    relation to b gets 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
    random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag (the
-   record's blackmailMarks) and cm_SendMoneyDelta(a, code).
+   record's blackmailMarks) and cm_SendApDelta(a, code).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place, its news notices; a human a counts the
    mission event, where the active copy counted its own player */
@@ -2148,7 +2148,7 @@ void he_AllocBlackmail(AIJOB *e) {
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILER, 0);
   cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILED, 0);
   e->blackmailMarks = 1;
-  cm_SendMoneyDelta(a->netId, code);
+  cm_SendApDelta(a->netId, code);
 }
 /* the partners of the blackmail e lose their marks (flags1c8 0x100 / 0x200), if e set them and has not cleared them
    yet. Fixes the original's bug: its end (0x5470fa) cleared them even when e was refused because a partner was
@@ -3849,7 +3849,7 @@ void he_RunGang(AIJOB *e) {
               ai_Chars[r].kind < AICHAR_FIRST_SPECIAL && ai_Chars[r].title != 2 &&
               ai_Chars[r].title != 1 && ai_Chars[r].netId != leader->netId) {
             victim = &ai_Chars[r];
-            if (gm_GetGoodsValue(victim) < v)
+            if (gm_CharCash(victim) < v)
               victim = 0;
           }
         } while (victim == 0 && tries != 0);
@@ -4616,14 +4616,14 @@ void he_RunLeaseAuction(AIJOB *e) {
     for (k = 0; k < 0x300 && n < 8; k++) {
       if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
           ai_Chars[k].health > 0 && ai_Chars[k].heldRounds == 0 &&
-          gm_GetGoodsValue(&ai_Chars[k]) >= a->auctionPrice)
+          gm_CharCash(&ai_Chars[k]) >= a->auctionPrice)
         party.members[n++] = ai_Chars[k].netId;
     }
     for (k = 0; k < 0x300; k++) {
       if (ai_Chars[k].health > 0 && ai_Chars[k].heldRounds == 0 &&
           (ai_Chars[k].kind == AICHAR_COMPUTER || ai_Chars[k].kind == AICHAR_CITIZEN ||
            ai_Chars[k].kind == AICHAR_FOUNDER)) {
-        v = gm_GetGoodsValue(&ai_Chars[k]);
+        v = gm_CharCash(&ai_Chars[k]);
         if (v < a->auctionPrice)
           continue;
         found = 0;
@@ -4923,7 +4923,7 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
 /* 0x54d260, a Ghidra miss: the run handler of the inn simulation, event 0x68 ("SIM_WIRTSHAUS"; AIJOB.simCursor).
    Freed (stage -2) it frees the event. It lists up to 16 inns (buildings of kind 0x16) with their bar object (kind
    0x2a, 6) and its two drinks (the goods 0x179 / 0x17a, 0: none); each run (stage 0) visits the next 0x180
-   characters: one sitting in an inn (he_FindGuestInn) whose wealth (gm_GetGoodsValue) is above 0.65 * the dearer
+   characters: one sitting in an inn (he_FindGuestInn) whose wealth (gm_CharCash) is above 0.65 * the dearer
    drink (the prices 1.5 * gm_GoodsPrice) buys either drink at random when the inn has both, else the first one it
    can afford, else the second: the inn sells one (cm_SendExSellObject), the guest pays 0.65 of the price, the
    inn's owner gets the price, and the inn's fields +0x65 (the takings) / +0x6b (3 .. 6 guests) count it; a guest
@@ -4962,7 +4962,7 @@ void he_RunInnSim(AIJOB *e) {
     price1 = (int)(gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_TownSlot) * 1.5);
     price2 = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_TownSlot) * 1.5);
     guests = util_Random(4) + 3;
-    wealth = gm_GetGoodsValue(&ai_Chars[i]);
+    wealth = gm_CharCash(&ai_Chars[i]);
     lim = price1 > price2 ? price1 : price2;
     if ((float)wealth > (float)lim * 0.65f && inns[idx].drink1 != 0 &&
         inns[idx].drink2 != 0) {

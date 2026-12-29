@@ -96,7 +96,7 @@ int hmt_GetPrice(AICHAR *p) {
   int v;
 
   gm_FindRichest(&id, &total);
-  goods = gm_GetGoodsValue(p);
+  goods = gm_CharCash(p);
   v = (int)(min(16000.0f,
                 max(1600.0f, (float)gm_GetWorth(p->id) * 500.0f / total)));
   if (goods > v)

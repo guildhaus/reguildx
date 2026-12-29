@@ -3025,7 +3025,7 @@ test "a group waits until its end is in, then goes on whole in its begin's batch
     try t.running(2);
     try t.send(0, client(.chat));
     try t.send(0, client(.group_begin));
-    try t.send(0, client(.money_delta));
+    try t.send(0, client(.ap_delta));
     try t.send(0, client(.group_begin));
     // the first game's TURN_DONE waits in the group, the turn with it
     try t.turnDone(2);
@@ -3035,7 +3035,7 @@ test "a group waits until its end is in, then goes on whole in its begin's batch
     try t.send(0, client(.group_begin));
     try t.send(0, client(.cart_state));
     try t.step();
-    const first = [_]Type{ .chat, .group_begin, .money_delta, .group_begin, .group_end, .group_end };
+    const first = [_]Type{ .chat, .group_begin, .ap_delta, .group_begin, .group_end, .group_end };
     for (0..2) |i| {
         for (first) |ty| _ = try t.next(@intCast(i), ty);
         _ = try t.nextTurn(@intCast(i));
@@ -3070,8 +3070,8 @@ test "the turn order: a turn's messages go on by slot, each connection's in its 
     // the third connection's first, the first's last, over several steps
     try t.send(2, seqMsg(.chat, 20));
     try t.step();
-    try t.send(1, seqMsg(.money_delta, 10));
-    try t.send(2, seqMsg(.money_delta, 21));
+    try t.send(1, seqMsg(.ap_delta, 10));
+    try t.send(2, seqMsg(.ap_delta, 21));
     try t.step();
     try t.send(0, seqMsg(.chat, 1));
     try t.send(1, seqMsg(.chat, 11));
@@ -3081,10 +3081,10 @@ test "the turn order: a turn's messages go on by slot, each connection's in its 
     for (0..3) |i| {
         const k: Slot = @intCast(i);
         try expectSeq(&t, k, .chat, 1);
-        try expectSeq(&t, k, .money_delta, 10);
+        try expectSeq(&t, k, .ap_delta, 10);
         try expectSeq(&t, k, .chat, 11);
         try expectSeq(&t, k, .chat, 20);
-        try expectSeq(&t, k, .money_delta, 21);
+        try expectSeq(&t, k, .ap_delta, 21);
         _ = try t.nextTurn(k);
         try t.nothing(k);
     }
@@ -3214,16 +3214,16 @@ test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the
     var t = try Test.init(3);
     defer t.deinit();
     try t.running(3);
-    var m = client(.money_delta);
+    var m = client(.ap_delta);
     m.sender = 0x42;
     try t.send(1, m);
     try t.turnDone(3);
-    const echo = try t.next(1, .money_delta);
+    const echo = try t.next(1, .ap_delta);
     try testing.expectEqual(7, echo.idx);
     try testing.expectEqual(9, echo.seq);
     try testing.expectEqual(1, echo.sender);
     for ([_]Slot{ 0, 2 }) |k| {
-        const o = try t.next(k, .money_delta);
+        const o = try t.next(k, .ap_delta);
         try testing.expectEqual(frame.unsequenced, o.idx);
         try testing.expectEqual(9, o.seq);
         try testing.expectEqual(1, o.sender);

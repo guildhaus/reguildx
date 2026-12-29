@@ -2837,7 +2837,7 @@ int lc_BuyTech(AIBLD *b, AIOBJ *rec, int good) {
    the text txt_Ptrs[TXT_TECHTREE_FEEDBACK]) with its effects button (text 0x17e2: ai_TechEffectsWindow). A click on a tree node
    (ids 0xdf .. 0x3bb, a node of gm_TreeNodes) researches the goods id - 0xdf when the script query 0x2b allows it:
    not yet held (the room's list, or the building's rooms (2, 6, 0)) it costs either AIGOOD.noSale of the character's
-   money (text 0x1b / 0x74, cm_SendMoneyDelta) or the price gm_ItemPrice * (difficulty / 4 + 0.5) from the master's
+   AP (text 0x1b / 0x74, cm_SendApDelta) or the price gm_ItemPrice * (difficulty / 4 + 0.5) from the master's
    goods or the treasury (text 0x1a / 0x1c, cm_SendMoveGoods); the research message (type 0xc for a building
    upgrade, goods kind 6, else 2) goes out in the group "upgrade" and its slot is waited for; an object already
    held is selected on the panel ("ob_<NAME>"); gm_UpdateTechTree redraws the tree every frame */
@@ -2936,13 +2936,13 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
               txt_Format(text, TXT_TECHTREE_MB + 1, cost, bld, i * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
               if (sv_MessageBox((intptr_t)text, 1) == 0)
                 goto redraw;
-              if (cost > me->money) {
+              if (cost > me->actionPoints) {
                 txt_Format(text, TXT_FEEDBACK_KEINE_AP, cost);
                 sv_MessageBox((intptr_t)text, 0);
                 goto redraw;
               }
               cm_BeginGroup("upgrade");
-              cm_SendMoneyDelta(me->netId, -cost);
+              cm_SendApDelta(me->netId, -cost);
               slot = cm_SendLongMessage(&msg);
               cm_EndGroup("upgrade");
             }
@@ -4292,7 +4292,7 @@ void ai_OpenSpying(AIBLD *building) {
    0x594db0, with the picked building; nothing for none or an ownerless one). A building without a protection
    event (he_NoProtectionEvent 0) gives the text 0x1a92; else the window (text 0x1a84) asks: its first button posts
    the raid message 0x75 from the player (the target, the guild building, every selected character as an id,
-   flags 1) and takes 1 off the player's money (gm_SendMoneyDelta), or shows the text 0x1a79 when nobody is
+   flags 1) and takes 1 off the player's AP (gm_SendApDelta), or shows the text 0x1a79 when nobody is
    selected; the second button and a right click close it. Clears the selection at the end */
 
 int ai_RaidWindow(AIBLD *place, AIBLD *target) {
@@ -4339,7 +4339,7 @@ int ai_RaidWindow(AIBLD *place, AIBLD *target) {
           msg.ids[n++] = ai_Chars[i].netId;
       if (n != 0) {
         cm_SendLongMessage(&msg);
-        gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -1);
+        gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -1);
         snd_PlayFavourComment();
       } else
         sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_RAEUBER_NIEMAND_SELEKTIERT], 0);
@@ -5371,7 +5371,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
             txt_Format(ask, TXT_MN_GELIEBTE_VERFEINDEN + 1, 2, ch->id,
                        pick->id);
             if (sv_MessageBox((intptr_t)ask, 1) != 0 &&
-                sv_CheckMoney(&ai_Chars[ai_PlayerId], HE_LOVER_AFFAIR_COST) != 0) {
+                sv_CheckActionPoints(&ai_Chars[ai_PlayerId], HE_LOVER_AFFAIR_COST) != 0) {
               /* the port's: the stage, the year and the action points (pcmd.h); the relation once it is done */
               slot = pcmd_LoverAffair(ev);
               if (slot != -1)
@@ -5536,7 +5536,7 @@ float gm_TitlePeriodServed(int n, struct AITIME *out);
 void lc_TakeMasterExam(AICHAR *ch) {
   AIMSG msg;
 
-  gm_SendMoneyDelta(ch->netId, -4);
+  gm_SendApDelta(ch->netId, -4);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_MEISTER_BESTANDEN;
   msg.to = ch->netId;
@@ -5619,7 +5619,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
   while (sv_RunFrame(ai_MasterExamWindow, 0x677c7) != 0) {
     if (d2_ClickId != -1 && served >= 1.0) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        if (ch->money < 4) {
+        if (ch->actionPoints < 4) {
           txt_Format(text, TXT_FEEDBACK_KEINE_AP, 4);
           sv_MessageBox((intptr_t)text, 4);
         } else {
@@ -7279,7 +7279,7 @@ void ai_WineCellarWindow(void) {
   int ctl;
 
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\weinkeller");
-  own = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+  own = gm_CharCash(&ai_Chars[ai_PlayerId]);
   cellar = gm_SumListMoney(sv_PanelShown->list);
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
@@ -7725,7 +7725,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
   interestCtl = d2_GetWinObj(win, 2, text);
   moneyCtl = d2_GetWinObj(win, 2, text + 1);
   d2_SetObjValue(interestCtl, AI_BANK_INTEREST_MIN, AI_BANK_INTEREST_MAX, bank->interest);
-  own = gm_GetGoodsValue(&ai_Chars[bank->owner]);
+  own = gm_CharCash(&ai_Chars[bank->owner]);
   d2_SetObjValue(moneyCtl, 0, gm_ConvertMoney(own, ai_TownSlot),
                  gm_ConvertMoney(stock, ai_TownSlot));
   d2_SetPointerSprite(0, 0);
@@ -8649,7 +8649,7 @@ int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
 
 /* 0x59dc00, the money lender's info window "locations\geldleihe\geldleihe_info" on the character ch (771 B), the
    callback the fortune overview (ai_FortuneOverview) hands the amount menu: the paddings 0xc / 0x14 / 0xc / 0xc,
-   the texts 0x18ed, 0x18ee (the character) and 0x18ef (his worth gm_GetWorth, his goods value gm_GetGoodsValue),
+   the texts 0x18ed, 0x18ee (the character) and 0x18ef (his worth gm_GetWorth, his cash gm_CharCash),
    the two page buttons 0x18f0 / 0x18f1 and the scroll list (0x206 / 0x167); the page shown is rebuilt after every
    change: page 1 the character's buildings (ai_ShowBuildingRows, or 0x18f2 when none), page 2 his loans as up to 9 credit
    rows (ai_ShowLoanRows, or 0x18f3), the loan rows are freed when page 1 is built; a right click closes it, the
@@ -8679,7 +8679,7 @@ void ai_MoneyLenderInfoWindow(AICHAR *ch, int n) {
     rows[i].loan = 0;
   }
   worth = gm_GetWorth(ch->id);
-  value = gm_GetGoodsValue(ch);
+  value = gm_CharCash(ch);
   win = d2_OpenForm(0, 0, "locations\\geldleihe\\geldleihe_info");
   d2_SetForm(win, 0);
   d2_WinsTbl[d2_LastWindow].padl = 0xc;

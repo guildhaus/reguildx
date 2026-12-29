@@ -322,7 +322,7 @@ pub fn sendClass(t: frame.Type) SendClass {
         .dark_corner,
         .table_request,
         .chr_delete,
-        .money_delta,
+        .ap_delta,
         .held_rounds,
         .office_swap,
         .add_skill,
@@ -426,7 +426,7 @@ test "an event's messages apply in place for a shared kind only" {
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place
     try testing.expectEqual(SendClass.event, sendClassOf(.shots, 0x80));
     try testing.expectEqual(SendClass.in_place, sendClassOf(.new_party, 0x3c));
-    try testing.expectEqual(SendClass.in_place, sendClassOf(.money_delta, 0x3c));
+    try testing.expectEqual(SendClass.in_place, sendClassOf(.ap_delta, 0x3c));
     try testing.expectEqual(SendClass.session, sendClassOf(.sys, 0x80));
 }
 
@@ -447,7 +447,7 @@ test "every type with a handler has a class, the events and the session's apart 
     for ([_]frame.Type{ .grave_order, .grave_move, .raise_dead }) |t|
         try testing.expectEqual(SendClass.in_place, sendClass(t));
     try testing.expectEqual(SendClass.event, sendClass(.fight_command));
-    try testing.expectEqual(SendClass.in_place, sendClass(.money_delta));
+    try testing.expectEqual(SendClass.in_place, sendClass(.ap_delta));
     try testing.expectEqual(SendClass.in_place, sendClass(.field_deltas));
     try testing.expectEqual(SendClass.in_place, sendClass(.hire));
     const party = [_]frame.Type{ .new_party, .add_party_member, .leave_party, .cancel_party, .cutscene_ready };

@@ -568,7 +568,7 @@ void he_AllocHire(AIJOB *ev) {
 }
 /* 0x554320, the run handler of the customers event 6 (AIJOB.customers*; its alloc handler he_AllocHire): stages -2 / -1
    free it, stage 0 goes to 1. Stage 1, once due: the building AIJOB.from (gone: freed); when the job cost of its
-   kind (gm_JobCost for the owner) is above the owner's goods value (gm_GetGoodsValue) the owner gets the news
+   kind (gm_JobCost for the owner) is above the owner's cash (gm_CharCash) the owner gets the news
    0x1a40 and the event is freed; else the first kind with customers left (count[] > 0) has a customer of the kind
    `kind` spawned at the building (cm_SendHire, its slot; the port's: the spawned customer's netId, as the send
    applies in place), none: freed; due an hour later (stage 2). Stage 2
@@ -602,7 +602,7 @@ void he_RunHireWorker(AIJOB *e) {
       break;
     owner = &ai_Chars[b->owner];
     cost = (int)gm_JobCost(owner, b->type, -1, 1);
-    if (cost > gm_GetGoodsValue(&ai_Chars[b->owner])) {
+    if (cost > gm_CharCash(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD, b);
       he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2, b->id, c->customersTarget, 0, 0);
       he_FreeEvent(e);
@@ -724,7 +724,7 @@ void he_RunHireMaster(AIJOB *e) {
     owner = &ai_Chars[b->owner];
     cost = (int)gm_JobCost(owner, b->type, h->hireJob, -1);
     bt = &ai_BTypesPtr[b->type];
-    if (cost > gm_GetGoodsValue(&ai_Chars[b->owner])) {
+    if (cost > gm_CharCash(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD + 1, b);
       he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2, b->id, h->hireTarget, 0, 0);
       he_FreeEvent(e);
@@ -2721,7 +2721,7 @@ void he_RunSabotage(AIJOB *e) {
       owner = &ai_Chars[b->owner];
       me = &ai_Chars[e->chr];
       if (ai_InventoryHas(owner, ob_DUFT_DER_MANIPULATION) != 0) {
-        gm_SendMoneyDelta(me->netId, -1);
+        gm_SendApDelta(me->netId, -1);
         if (AICHAR_IS_HUMAN(me->kind)) {
           txt_Format(text, TXT_OBJ_SUB_MB_TAETER_DUFT_DER_MANIPULATION_SABOTAGE,
                      owner->id, b);
@@ -3285,7 +3285,7 @@ void he_RunBrawl(AIJOB *e) {
     }
     won = ai_BrawlWin(me, victim, &out);
     if (ai_InventoryHas(victim, ob_DUFT_DER_MANIPULATION) != 0) {
-      gm_SendMoneyDelta(me->netId, -1);
+      gm_SendApDelta(me->netId, -1);
       if (AICHAR_IS_HUMAN(me->kind)) {
         txt_Format(text,
                    TXT_OBJ_SUB_MB_TAETER_DUFT_DER_MANIPULATION_VERPRUEGELN,
@@ -3319,9 +3319,9 @@ void he_RunBrawl(AIJOB *e) {
         he_Notice(me->netId, -1, text, 0, 0x5fa, 0);
       }
       if (ai_InventoryHas(victim, ob_LEDERWAMS) != 0)
-        gm_SendMoneyDelta(br->brawlVictim, -1);
+        gm_SendApDelta(br->brawlVictim, -1);
       else
-        gm_SendMoneyDelta(br->brawlVictim, -2);
+        gm_SendApDelta(br->brawlVictim, -2);
     } else {
       if (AICHAR_IS_HUMAN(victim->kind)) {
         txt_Format(text, TXT_MN_FINSTERE_EVENT_AUSWIRKUNGEN_VERPRUEGELN + 3);
@@ -4084,7 +4084,7 @@ void he_RunKredit(AIJOB *e) {
         return;
       }
       due = l->loanAmount * (l->loanInterest * 0.01);
-      value = gm_GetGoodsValue(partner);
+      value = gm_CharCash(partner);
       if (value < due) {
         n = (int)due;
         txt_Format(text2, TXT_MN_KREDITE_EVENTS_ZINS_PFAENDUNG, n);
@@ -4104,7 +4104,7 @@ void he_RunKredit(AIJOB *e) {
     if (--l->loanDaysLeft >= 0)
       return;
     owner = &ai_Chars[b->owner];
-    value = gm_GetGoodsValue(partner);
+    value = gm_CharCash(partner);
     if (value < l->loanAmount)
       txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_PFAENDUNG, l->loanAmount);
     else
@@ -5390,7 +5390,7 @@ void he_RunRoutine(AIJOB *ev) {
             (ai_Chars[c->bld->owner].kind == AICHAR_PLAYER ||
              ai_Chars[c->bld->owner].kind == AICHAR_NETPLAYER)) {
           cm_SendCharHalt(c->netId);
-          if (n != 0 && gm_GetGoodsValue(c) > 0xc80 &&
+          if (n != 0 && gm_CharCash(c) > 0xc80 &&
               (short)util_Random(2) != 0) {
             if (he_PickNearBuilding(c, n, inns, &place, &obj) != 0)
               cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0,
@@ -5418,7 +5418,7 @@ void he_RunRoutine(AIJOB *ev) {
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
             (c->flags1c8 & AI_CHF_SENT_HOME) == 0) {
           cm_SendCharHalt(c->netId);
-          if (n != 0 && gm_GetGoodsValue(c) > 0xc80 &&
+          if (n != 0 && gm_CharCash(c) > 0xc80 &&
               (short)util_Random(2) != 0) {
             if (he_PickNearBuilding(c, n, inns, &place, &obj) != 0)
               cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0,
@@ -5453,7 +5453,7 @@ void he_RunRoutine(AIJOB *ev) {
                contact != ai_Chars[i].scene->scriptGroup) &&
               (ai_Chars[i].flags1c8 & AI_CHF_SENT_HOME) == 0 && sent[i] == 0) {
             cm_SendCharHalt(ai_Chars[i].netId);
-            if (n != 0 && gm_GetGoodsValue(&ai_Chars[i]) > 0xc80 &&
+            if (n != 0 && gm_CharCash(&ai_Chars[i]) > 0xc80 &&
                 (short)util_Random(2) != 0) {
               if (he_PickNearBuilding(&ai_Chars[i], n, inns, &bld, &contact) !=
                   0) {

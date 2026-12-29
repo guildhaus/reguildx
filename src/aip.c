@@ -154,16 +154,17 @@ int ai_DecidePartnerOtherSex(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->money < 3)
+  if (p->actionPoints < 3)
     return 0;
   flags = p->sex != 0 ? PARTNER_FLAGS_SEX1 : PARTNER_FLAGS_SEX0;
   if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x40), &id) == 0)
     return 0;
   m->kind = 7;
   m->ref = ai_Chars[id].netId;
-  /* a count 1..5: a roll of 0..money/2 - 1 when it is above 1, else 1 (the macro rolls twice, as the original) */
+  /* a count 1..5: a roll of 0..actionPoints/2 - 1 when it is above 1, else 1 (the macro rolls twice, as
+     the original) */
   m->arg =
-      min(util_Random(p->money / 2) > 1 ? util_Random(p->money / 2) : 1, 5);
+      min(util_Random(p->actionPoints / 2) > 1 ? util_Random(p->actionPoints / 2) : 1, 5);
   return 1;
 }
 /* 0x4a8bf0, eval callback: one in four */
@@ -228,7 +229,7 @@ int ai_DecideNearChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->money < 3)
+  if (p->actionPoints < 3)
     return 0;
   flags = PARTNER_FLAGS_ANY;
   if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x12) + 32.0f,
@@ -337,12 +338,12 @@ int ai_EvalGraveCount(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)m;
-  if (p->money < 2)
+  if (p->actionPoints < 2)
     return 0;
   n = gv_CountOwnedGraves(p->netId);
   if (n <= 0)
     return 0;
-  k = p->money / 2;
+  k = p->actionPoints / 2;
   if (k >= n)
     k = n;
   in->arg2 = k;
@@ -394,7 +395,7 @@ int ai_EvalOwnYearTurn(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)ctx;
   (void)in;
   (void)m;
-  if (p->money >= 8 && p->netId % 4 == ai_Time_rec.year % 4 && util_Random(4) == 0)
+  if (p->actionPoints >= 8 && p->netId % 4 == ai_Time_rec.year % 4 && util_Random(4) == 0)
     return 1;
   return 0;
 }
@@ -480,7 +481,7 @@ int ai_DecideOfficeAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->money >= 2 && (p->flags1c8 & AI_CHF_BLACKMAILER) == 0) {
+  if (p->actionPoints >= 2 && (p->flags1c8 & AI_CHF_BLACKMAILER) == 0) {
     n = gv_RankCulprits(ids, cnt, p->id);
     if (n > 0) {
       i = 0;
@@ -513,7 +514,7 @@ int ai_DecideAcceptedChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->money < 2)
+  if (p->actionPoints < 2)
     return 0;
   flags = PARTNER_FLAGS_ANY;
   if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x20) + 40.0f,
@@ -535,7 +536,7 @@ int ai_DecideUnflaggedChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->money >= 3 && (p->flags1c8 & AI_CHF_QUARREL) == 0) {
+  if (p->actionPoints >= 3 && (p->flags1c8 & AI_CHF_QUARREL) == 0) {
     flags = PARTNER_FLAGS_ANY;
     if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x20) + 18.0f,
                             &id) != 0 &&
@@ -580,7 +581,7 @@ int ai_DecideCloseChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)in;
   if ((p->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
     return 0;
-  if (p->money < 8)
+  if (p->actionPoints < 8)
     return 0;
   flags = PARTNER_FLAGS_ANY_OFFICE;
   if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x10) + 18.0f,
@@ -607,7 +608,7 @@ int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   (void)in;
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0)
     return 0x20;
-  if (p->money < 4)
+  if (p->actionPoints < 4)
     return 0x20;
   if (ctx->kind == 1) {
     id = p->netId;
@@ -656,7 +657,7 @@ int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   (void)in;
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0)
     return 0x20;
-  if (p->money < 4)
+  if (p->actionPoints < 4)
     return 0x20;
   if (ctx->kind == 1) {
     id = p->netId;
@@ -1040,7 +1041,7 @@ int ai_PickPamphletTarget(AICHAR *p, AIARG *in, AIARG *m) {
 
   (void)in;
   k = 0;
-  if (p->money < 1)
+  if (p->actionPoints < 1)
     return 0;
   flags = PARTNER_FLAGS_ANY;
   if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x40), &id) == 0)
@@ -1067,7 +1068,7 @@ int ai_DecideLittleKnownChar(AICHAR *p, AIARG *in, AIARG *m) {
   unsigned int i;
   AICHAR *o;
 
-  if (p->money >= 2 && (n = gv_RankCulprits(ids, cnt, p->id)) != 0) {
+  if (p->actionPoints >= 2 && (n = gv_RankCulprits(ids, cnt, p->id)) != 0) {
     i = util_Random(n);
     j = n;
     do {
@@ -1104,7 +1105,7 @@ int ai_DecideCharPair(AICHAR *p, AIARG *in, AIARG *m) {
   ids[1] = 0xffff;
   ids[2] = 0xffff;
   ids[3] = 0xffff;
-  if (p->money < 3)
+  if (p->actionPoints < 3)
     return 0;
   ids[0] = p->id;
   if (ai_PickPartnerInRange(p, PARTNER_FLAGS_ANY, 4, ids, 0.0f,
@@ -1179,7 +1180,7 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
     msg.arg[0] = o->netId;
     cm_SendLongMessage(&msg);
   }
-  cm_SendMoneyDelta(p->netId, -2);
+  cm_SendApDelta(p->netId, -2);
   cm_EndGroup("aip_ExecDrohen");
   return 1;
 }
@@ -1204,7 +1205,7 @@ int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   msg.time = ai_Time_rec;
   cm_BeginGroup("aip_ExecAnschwaerzen");
   cm_SendLongMessage(&msg);
-  cm_SendMoneyDelta(p->netId, -3);
+  cm_SendApDelta(p->netId, -3);
   cm_EndGroup("aip_ExecAnschwaerzen");
   return 1;
 }
@@ -1321,7 +1322,7 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
   return 0;
 }
 /* 0x4aafb0, execute callback of 0x49ee20 (a of kind 4, b of kind 1): message 0x74 to p from the character
-   a->ref (arg[1]) about b->ref (arg[2]); p pays 1 (gm_SendMoneyDelta -1). The port's: the robbery (an
+   a->ref (arg[1]) about b->ref (arg[2]); p pays 1 (gm_SendApDelta -1). The port's: the robbery (an
    event, flag 2) and the payment, no group with it in the original, are applied in place */
 
 int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
@@ -1336,7 +1337,7 @@ int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
   msg.arg[1] = a->ref;
   msg.arg[2] = b->ref;
   cm_SendLongMessage(&msg);
-  gm_SendMoneyDelta(p->netId, -1);
+  gm_SendApDelta(p->netId, -1);
   return 1;
 }
 /* 0x4ab080, decide callback of 'buy dunkle ecke' (0x4ab2c0): from hour 21, when hour % 3 == netId % 3, p (not
@@ -1361,7 +1362,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
 
   if ((p->flags1cc & AI_CHF2_DARK_CORNER) == 0 && ai_Time_rec.hour >= 21 &&
       ai_Time_rec.hour % 3 == (unsigned int)p->netId % 3) {
-    money = gm_GetGoodsValue(p);
+    money = gm_CharCash(p);
     memset(shops, 0, sizeof(shops));
     n = 0;
     bld = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
@@ -1480,7 +1481,7 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
   who[1] = 0;
   who[2] = 0;
   who[3] = 0;
-  if ((p->flags1cc & AI_CHF2_BLOODFEUD_USED) != 0 || p->money < 5)
+  if ((p->flags1cc & AI_CHF2_BLOODFEUD_USED) != 0 || p->actionPoints < 5)
     return 0;
   if ((a != 0x44 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
@@ -1509,14 +1510,14 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
     return 0;
   o = &ai_Chars[id];
   s = amt_GetKindLevel(o->officeKind) / 3 + 2;
-  if (s + 2 > p->money)
+  if (s + 2 > p->actionPoints)
     return 0;
   n = ai_PickPartnerChainLevel(p, 4, flags, 25.0f, 75.0f, bestv, ids);
   if (n == 0)
     return 0;
   for (i = 0, cnt = 0; i < n; i++) {
     t = amt_GetKindLevel(ai_Chars[ids[i]].officeKind) / 3 + 2;
-    if (s + t >= p->money) {
+    if (s + t >= p->actionPoints) {
       who[cnt++] = &ai_Chars[ids[i]];
       s += t;
     }
@@ -1563,7 +1564,7 @@ int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
     n++;
   if ((who[n] = gm_FindChar(m2->arg)) != 0)
     n++;
-  gm_SendMoneyDelta(p->netId, -cost);
+  gm_SendApDelta(p->netId, -cost);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_BLOODFEUD_USED, 0);
   for (i = 0; i < n; i++) {
     d = 50 - (int)(gm_Mix(p, who[i], 4) * -50.0f);
@@ -1671,7 +1672,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   v = gm_TitleJob(p->id, 0xe);
   k = 0;
   if ((a == 0x46 || a == 0) && c == 0 && v != 0 && p->kind != AICHAR_CITIZEN &&
-      p->money >= 2) {
+      p->actionPoints >= 2) {
     best = 0;
     b = ai_lpBuildings;
     for (i = 0x100; i != 0; i--) {
@@ -1694,10 +1695,10 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
       b++;
     }
     if (best != 0 && k != 0) {
-      if (p->money >= 4) {
+      if (p->actionPoints >= 4) {
         if (k >= 10)
           k = 10;
-      } else if (p->money >= 3) {
+      } else if (p->actionPoints >= 3) {
         if (k >= 7)
           k = 7;
       } else if (k >= 4) {
@@ -1725,7 +1726,7 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
 
   (void)s2;
-  gm_SendMoneyDelta(p->netId, -m->arg2);
+  gm_SendApDelta(p->netId, -m->arg2);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.fromId = m->ref;
@@ -1751,7 +1752,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   (void)o2;
   v = gm_TitleJob(p->id, 0xe);
   flags = 0;
-  if ((p->flags1cc & AI_CHF2_HOMAGE_USED) != 0 || p->money < 2)
+  if ((p->flags1cc & AI_CHF2_HOMAGE_USED) != 0 || p->actionPoints < 2)
     return 0;
   if ((a != 0x47 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
@@ -1764,7 +1765,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
                               (float)util_Random(0x20) + 25.0f, &id) == 0)
         return 0;
       o = &ai_Chars[id];
-      n = util_Random(p->money < 8 ? p->money : 8);
+      n = util_Random(p->actionPoints < 8 ? p->actionPoints : 8);
       if (n <= 2)
         n = 2;
       m->ref = o->netId;
@@ -1789,7 +1790,7 @@ int ai_ExecEhrerbietung(AICHAR *p, AIARG *m, AIARG *s2) {
   if (o == 0)
     return 0;
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_HOMAGE_USED, 0);
-  gm_SendMoneyDelta(p->netId, -m->arg2);
+  gm_SendApDelta(p->netId, -m->arg2);
   cm_SendRelations(p->netId, o->netId, m->arg2 * 5, 1);
   return 0x47;
 }

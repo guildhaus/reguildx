@@ -250,7 +250,7 @@ int ai_AskBonusAmount(void) {
   win = d2_OpenForm(0, 0, "misc\\Messagebox");
   ctrl = d2_GetWinObj(win, 0,
                       io_PrintText(TXT_MN_PERSONALBUCH_PRAEMIE, ai_TownSlot));
-  v = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+  v = gm_CharCash(&ai_Chars[ai_PlayerId]);
   if (v >= 0x12c0)
     v = 0x12c0;
   d2_SetObjValue(ctrl, 10, v / 32, 10);
@@ -1474,7 +1474,7 @@ int ai_AskHelperBonus(void) {
   win = d2_OpenForm(0, 0, "misc\\Messagebox");
   ctrl = d2_GetWinObj(win, 0,
                       io_PrintText(TXT_MN_GEHILFENBUCH_PRAEMIE, ai_TownSlot));
-  v = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+  v = gm_CharCash(&ai_Chars[ai_PlayerId]);
   if (v >= 0x12c0)
     v = 0x12c0;
   d2_SetObjValue(ctrl, 10, v / 32, 10);
@@ -3956,7 +3956,7 @@ int lc_TalentPrice(int talent) {
 void lc_TrainTalent(int talent, int price) {
   AIMSG msg;
 
-  cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -price);
+  cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -price);
   memset(&msg, 0, sizeof(msg));
   msg.flags = 1;
   msg.type = HE_TALENT_SPIELER;
@@ -3970,7 +3970,7 @@ void lc_TrainTalent(int talent, int price) {
    talent `talent` (0 .. 4, AICHAR.skills) with its picture (pics + level / 42, at most 5) and value bar, and the
    offer to train it for a price by its level (1 / 2 / 4 / 6 / 9 / 12, one less when the order 0x3a / 0x1a / 0x17 /
    0x18 / 0x19 of the talent reports the flag 2); a running training event 0x60 of the player shows its progress
-   instead, a talent of 252 or more cannot be trained. OK pays the price (cm_SendMoneyDelta) and sends the
+   instead, a talent of 252 or more cannot be trained. OK pays the price (cm_SendApDelta) and sends the
    training message 0x60 (AIMSG.training, as am.c's ai_ExecuteTrainSkill) */
 
 void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
@@ -4034,7 +4034,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
   } else if (ai_Chars[ai_PlayerId].skills[talent] >= 0xfc) {
     io_PrintText(TXT_MN_TALENT_VERBESSERN + 1);
   } else {
-    if (ai_Chars[ai_PlayerId].money >= price) {
+    if (ai_Chars[ai_PlayerId].actionPoints >= price) {
       if (discount == 0) {
         switch (ls_GetLanguage()) {
         case 0:
@@ -4609,7 +4609,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n) {
   slider = d2_GetWinObj(win, 1, text);
   ok = d2_GetWinObj(win, 1, text + 1);
   max = (int)(abs(gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id)) * 0.00078431371f);
-  goods = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+  goods = gm_CharCash(&ai_Chars[ai_PlayerId]);
   ai_AmountLimit(max, goods, 0x20, &limit);
   d2_SetObjValue(slider, gm_ConvertMoney(max, ai_TownSlot),
                  gm_ConvertMoney(limit, ai_TownSlot),
@@ -4678,10 +4678,10 @@ void ai_OpenRobberBribe(AIBLD *bld) {
   sv_CameraFollow();
 }
 /* 0x5b4c60, the threatening letter window "misc\perga_rolle" (ai_DrohbriefWindow's amount menu callback, with the
-   picked character ch; nothing for none, an empty pick, the player, or a player without 2 money). A haunting of
+   picked character ch; nothing for none, an empty pick, the player, or a player without 2 AP). A haunting of
    the player by ch (he_NoEvent88Pair) gives the text 0x409f, no evidence of ch's crimes (gv_HeldCrimeCount) the
    text 0x1756. Else the window (text 0x1759: the evidence count with the word 0x1752 / 0x1753, ch; the row of
-   the player's talent 4) asks: its button takes the 2 (cm_SendMoneyDelta) and, when a random number plus the
+   the player's talent 4) asks: its button takes the 2 (cm_SendApDelta) and, when a random number plus the
    mix of the two characters (gm_Mix 4) reaches 1, sends the quarrel message 0x2e from ch to the player (text
    0x175b), else tells the letter failed (0x175c); the second button or a right click close it. Returns 1 once
    the letter went out, else 0 */
@@ -4706,7 +4706,7 @@ int ai_DrohbriefAmountCB(AICHAR *ch, int unused) {
     return 0;
   if (ch->id == ai_PlayerId)
     return 0;
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) == 0)
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 2) == 0)
     return 0;
   if (he_NoEvent88Pair(ch, &ai_Chars[ai_PlayerId]) == 0) {
     /* @original each message has its own block-local text buffer, packed into one frame slot; the 0x1756
@@ -4725,7 +4725,7 @@ int ai_DrohbriefAmountCB(AICHAR *ch, int unused) {
     sv_MessageBox((intptr_t)none, 0);
     return 0;
   }
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) == 0)
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 2) == 0)
     return 0;
   win = d2_OpenForm(0, 0, "misc\\perga_rolle");
   d2_CentreViewWindows(win);
@@ -4750,7 +4750,7 @@ int ai_DrohbriefAmountCB(AICHAR *ch, int unused) {
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
         char note[0x400];
-        cm_SendMoneyDelta(me->netId, -2);
+        cm_SendApDelta(me->netId, -2);
         chance = gm_Mix(me, ch, 4);
         if (util_RandomF() + chance >= 1.0f) {
           msg.type = HE_DROHEN;
@@ -4795,9 +4795,9 @@ int ai_DrohbriefWindow(AIBLD *bld) {
    building or a player without 2 money): the amount menu (mode 0x400, kind 6, the gypsy filter) picks the
    culprit (text 0x175f), a second one with the same config the character to denounce him to (0x1760). No
    evidence of the culprit's crimes held by the player (gv_HeldCrimeCount) gives the text 0x1756, a player
-   without 3 money nothing; else the window (text 0x1761: the evidence count with the word 0x1752 / 0x1753, the
+   without 3 AP nothing; else the window (text 0x1761: the evidence count with the word 0x1752 / 0x1753, the
    two characters) asks: its button sends the denunciation message 0x2f to the second character (flags 9,
-   arg[0] the culprit, arg[1] the player, arg[2] the receiver), takes the 3 (cm_SendMoneyDelta) and tells it
+   arg[0] the culprit, arg[1] the player, arg[2] the receiver), takes the 3 (cm_SendApDelta) and tells it
    (0x1762); the second button or a right click close it. The camera follows after the menus */
 
 void ai_DenounceWindow(AIBLD *bld) {
@@ -4812,7 +4812,7 @@ void ai_DenounceWindow(AIBLD *bld) {
   char title[0x40];
   char note[0x200];
 
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) == 0 || bld == 0)
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 2) == 0 || bld == 0)
     return;
   memset(&cfg, 0, sizeof(cfg));
   cfg.mode = 0x400;
@@ -4834,7 +4834,7 @@ void ai_DenounceWindow(AIBLD *bld) {
     sv_CameraFollow();
     return;
   }
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 3) == 0) {
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 3) == 0) {
     sv_CameraFollow();
     return;
   }
@@ -4862,7 +4862,7 @@ void ai_DenounceWindow(AIBLD *bld) {
         msg.arg[2] = judge->netId;
         msg.arg[0] = culprit->netId;
         cm_SendLongMessage(&msg);
-        cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -3);
+        cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -3);
         txt_Format(note, TXT_MN_ANSCHWAERZEN_INTRO + 1, judge->id);
         sv_MessageBox((intptr_t)note, 0);
         sv_PopRequest = 1;
@@ -4913,7 +4913,7 @@ int ai_PamphletAmountCB(AICHAR *ch, int unused) {
     sv_MessageBox((intptr_t)note, 0);
     return 0;
   }
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 1) == 0)
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 1) == 0)
     return 0;
   win = d2_OpenForm(0, 0, "misc\\perga_rolle");
   d2_CentreViewWindows(win);
@@ -4976,9 +4976,9 @@ void ai_PamphletWindow(AIBLD *bld) {
    ai_MarketStandListener; text 0x1912): every half second (d3_Time + 500) it lists up to four running pamphlet
    events 0x35 whose stage is set and whose character exists, two forms each (text 0x1913 with the variant's word
    0x1916 + AIJOB.tributeVariant and the character, and the tear-down button 0x1914), and hides the forms of the
-   empty rows. A clicked button tears that pamphlet down for 2 money: the event is sent with its end now
+   empty rows. A clicked button tears that pamphlet down for 2 AP: the event is sent with its end now
    (he_SendDueNow, waiting for its slot; the original set the end in the record first) and on success the 2 go off
-   (gm_SendMoneyDelta); a right click closes the window. The camera follows */
+   (gm_SendApDelta); a right click closes the window. The camera follows */
 
 void ai_NoticeBoardWindow(void) {
   int win;
@@ -5045,12 +5045,12 @@ void ai_NoticeBoardWindow(void) {
           break;
       if (i < 4) {
         ev = he_FindEvent(1, 1, evIds[i]);
-        if (ev != 0 && sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
+        if (ev != 0 && sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 2) != 0) {
           slot = he_SendDueNow(-1, ev);
           while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
           if (cm_GetSlotState(slot) == CM_SLOT_DONE)
-            gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -2);
+            gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -2);
           refresh = d3_Time;
         }
       }
@@ -6221,8 +6221,8 @@ void ai_TechEffectsWindow(AIBLD *bld) {
   d2_CloseView(win);
 }
 /* 0x5b82a0, the fire fighting window of a burning building "Panel\Gebaeude_Brand_loeschen" (ai_BuildingWindow):
-   the text 0x17e4 (the building) and three offers (text 0x17e5: 1, 2 or 4 money for a chance of 0.2, 0.5 or 0.8).
-   A pick the player's money covers is paid (gm_SendMoneyDelta); on success the building's burning event 0x4f is
+   the text 0x17e4 (the building) and three offers (text 0x17e5: 1, 2 or 4 AP for a chance of 0.2, 0.5 or 0.8).
+   A pick the player's AP cover is paid (gm_SendApDelta); on success the building's burning event 0x4f is
    handed to cm_SendExSetHE (its exSlot) with the note txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND] and the window closes, else the note
    txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND + 1]. The second button, a right click, the building gone or no longer enterable close it */
 
@@ -6269,9 +6269,9 @@ void ai_FireFightingWindow(AIBLD *bld) {
       } else {
         continue;
       }
-      if (sv_CheckMoney(&ai_Chars[ai_PlayerId], cost) == 0)
+      if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], cost) == 0)
         continue;
-      gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -cost);
+      gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -cost);
       d2_SetViewEnabled(win, 0);
       if (util_RandomF() < chance) {
         for (ev = he_FindEvent(1, 0, HE_EVT_BRAND); ev != 0; ev = he_NextEvent())
@@ -6585,7 +6585,7 @@ void ai_BuildingWindow(AIBLD *bld) {
       }
       d2_SetViewEnabled(win, 0);
       price = saleEv->salePrice;
-      if (gm_GetGoodsValue(&ai_Chars[ai_PlayerId]) > price) {
+      if (gm_CharCash(&ai_Chars[ai_PlayerId]) > price) {
         txt_Format(buyText, TXT_MN_GEBAEUDE_KAUFEN, bld->masterId, bld, price);
         if (sv_MessageBox((intptr_t)buyText, 1) != 0)
           gm_SellBuilding(bld->id, ai_Chars[ai_PlayerId].netId,
@@ -6768,7 +6768,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
   stop = 0;
   paid = 0;
   sold = 0;
-  value = gm_GetGoodsValue(ch);
+  value = gm_CharCash(ch);
   remaining = amount;
   take = value < amount ? value : amount;
   if (take > 0) {
@@ -7131,7 +7131,7 @@ void ai_GelageWindow(AIBLD *bld) {
   ok = d2_GetWinObj(win, 2, text + 1);
   d2_SetObjValue(
       slider, 100,
-      min(1000, gm_ConvertMoney(gm_GetGoodsValue(&ai_Chars[ai_PlayerId]),
+      min(1000, gm_ConvertMoney(gm_CharCash(&ai_Chars[ai_PlayerId]),
                                 ai_TownSlot)),
       100);
   while (sv_RunFrame(ai_GelageWindow, 0x677c7) != 0) {

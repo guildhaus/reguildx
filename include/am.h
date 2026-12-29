@@ -136,7 +136,7 @@ int ai_EvalGuiltWeights(float *a, float *b, int i, AICHAR *p,
 int ai_PickPartnerChain(AICHAR *p, int a, int *flags, float b, float f,
                         unsigned short *id);                    /* 0x4a58d0 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear);         /* 0x4c4a60 */
-void cm_SendMoneyDelta(int charId, int delta);                           /* 0x4c5f60 */
+void cm_SendApDelta(int charId, int delta);                           /* 0x4c5f60 */
 int amt_GetOfficeApplicants(int k, int n, struct AICHAR **out); /* 0x4e76b0 */
 struct ORDMSG;
 int ord_DispatchOrder(int id, struct AICHAR *c,
@@ -297,7 +297,7 @@ int ai_FireCannon(struct AICHAR *p, struct AIBLD *b); /* 0x4a6ae0 */
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,
                               int amount); /* 0x4c4830 */
 int amt_GetKindLevel(int v);          /* 0x4e7c40 */
-void gm_SendMoneyDelta(int a, int b); /* 0x50cc50 */
+void gm_SendApDelta(int a, int b); /* 0x50cc50 */
 
 /* this unit, in address order */
 int ai_FindMasterBuilding(AICHAR *p, int *out); /* 0x48e070 */

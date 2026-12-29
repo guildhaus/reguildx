@@ -126,7 +126,7 @@ int ai_AimCannon(AICHAR *p, AIBLD *b, AIBLD *t) {
   gv_BuildingCannon(b, &r2, &r);
   r = util_Random(r + 1);
   gv_CannonKind(r, &kind);
-  if (p->money < kind.level)
+  if (p->actionPoints < kind.level)
     return 0;
   f = gv_CannonItemFactor(b);
   r2 = util_Random(r2 + 1);

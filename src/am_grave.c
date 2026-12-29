@@ -92,7 +92,7 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   flags = 0;
   o1->arg2 = 0;
   o1->ref2 = b->id;
-  if (p->money < 4)
+  if (p->actionPoints < 4)
     return 0;
   if (!gm_Query(b->objList, 2, 0, ob_GARGOYLENKOPF, 6))
     return 0;
@@ -165,7 +165,7 @@ int ai_DecideGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   o1->arg2 = 1;
   o1->ref2 = b->id;
   n = (u2 + 2) * (u1 + 2);
-  if (n > (unsigned int)p->money)
+  if (n > (unsigned int)p->actionPoints)
     return 0;
   if (!gm_Query(b->objList, 2, 0, ob_NEKROMANTENTURM, 6))
     return 0;

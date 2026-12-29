@@ -361,7 +361,7 @@ void he_AllocHaunting(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(-1, e);
   else {
     e->exSlot = cm_SendExSetHE(0, e);
-    gm_SendMoneyDelta(ai_Chars[e->chr].netId, -h->hauntPaid);
+    gm_SendApDelta(ai_Chars[e->chr].netId, -h->hauntPaid);
   }
 }
 
@@ -507,7 +507,7 @@ void he_AllocDecay(AIJOB *e) {
   d->decayAged = 0;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, 1, 0);
-  gm_SendMoneyDelta(ai_Chars[e->chr].netId, -d->decayPaid);
+  gm_SendApDelta(ai_Chars[e->chr].netId, -d->decayPaid);
   e->stage = 0;
   if (per != 0 && per->bld2 != 0)
     id = per->bld2->id;
@@ -1376,7 +1376,7 @@ void he_AllocMeeting(AIJOB *e) {
     m->meetingKind = 2;
   if (m->meetingRadius > 2)
     m->meetingRadius = 2;
-  gm_SendMoneyDelta(ai_Chars[e->chr].netId,
+  gm_SendApDelta(ai_Chars[e->chr].netId,
                     -((m->meetingKind + 2) * (m->meetingRadius + 2)));
   gm_AddTime(&e->end, 0, 5, 0);
   cm_SendExSetHE(0, e);

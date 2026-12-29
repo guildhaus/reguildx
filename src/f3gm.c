@@ -922,7 +922,7 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
     if (flags & 1) {
       b = gm_FirstBuilding(1);
       o = gm_Query(b->objList, 2, 6, 0, 0x115);
-      if (gm_GetGoodsValue(&ai_Chars[id]) >= n)
+      if (gm_CharCash(&ai_Chars[id]) >= n)
         cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[id].netId, ai_TownSlot,
                                   n);
     }
@@ -1046,7 +1046,7 @@ struct AMTKIND;
 void gm_ShiftLoyalty(void);                                  /* 0x4fb0e0 */
 
 /* 0x4fa580, the upkeep of the characters: rate = gm_PlayerFactor (0xe - the decision 5's value, the own player); for
-   every character in use of the kind 0 with a home (bld2): in debt (gm_GetGoodsValue negative), one without a
+   every character in use of the kind 0 with a home (bld2): in debt (gm_CharCash negative), one without a
    building or partner whose debt is above twice the rate loses 5000 health, one with a building lowers its relation
    to the building's owner by 10; then a home of the building kind 1 pays the rate to the player's seat object
    (gm_PlayerSeat (1)). Pumps the net after every 0x40 messages */
@@ -1071,7 +1071,7 @@ void gm_CharacterUpkeep(void) {
     if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER || c->bld2 == 0)
       continue;
     b = (char *)ai_BTypesPtr + c->bld2->type * 0x24d;
-    v = gm_GetGoodsValue(c);
+    v = gm_CharCash(c);
     if (v < 0) {
       if (c->bld == 0 && c->relatives[0] == -1 && abs(v) > rate * 2) {
         gm_AddHealth(i, -5000);
@@ -1162,7 +1162,7 @@ int gm_CharacterWages(
       if (ai_Chars[id].kind == AICHAR_CITIZEN) {
         extra = (util_Random(kind.level + 2) + kind.level) * 0x1900;
         cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, extra);
-        cm_SendMoneyDelta(ai_Chars[id].netId, kind.level);
+        cm_SendApDelta(ai_Chars[id].netId, kind.level);
         gm_NetMsgCount += 2;
       }
     }
@@ -1187,8 +1187,8 @@ void gm_PayAllCharacterWages(void) {
 }
 /* 0x4faa00, the worth mood of the characters: for every character in use (kind below 10, alive) shifts the worth
    history down (worth[0 .. 2] = worth[1 .. 3]) and stores the current worth (gm_GetWorth) in worth[3], as one field
-   block; moves mood3Rate halfway to the mean of min (the history's average / the worth, 1) and 1 - the worth / the
-   richest character's (gm_FindRichest); lowers the mood 3 value by 5 percent. Pumps the net after every 0x40
+   block; moves moneyDesireRate halfway to the mean of min (the history's average / the worth, 1) and 1 - the worth /
+   the richest character's (gm_FindRichest); lowers the mood 3 value by 5 percent. Pumps the net after every 0x40
    messages */
 
 void gm_UpdateWorthMood(void) {
@@ -1230,7 +1230,7 @@ void gm_UpdateWorthMood(void) {
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
     cm_SendFloatDelta(c->netId, 0x1e4,
-                      -(c->mood3Rate - (float)((lim + q) * 0.5)));
+                      -(c->moneyDesireRate - (float)((lim + q) * 0.5)));
     q = -(c->mood[3][2] - c->mood[3][2] * 0.95);
     ai_BeginNeedBlock(c);
     ai_AddNeedDelta(3, q);

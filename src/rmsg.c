@@ -834,14 +834,14 @@ int ai_MsgLoseMoney2to4Type20(G14MSG *m) {
     return 1;
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
-  if (c->money < s)
+  if (c->actionPoints < s)
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, s);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-  gm_SendMoneyDelta(c->netId, -s);
+  gm_SendApDelta(c->netId, -s);
   return 0;
 }
-/* 0x4b8950, message 0x21: c gains 3..5 money (0x50cc50; the text gets 0x5085f0(1, ai_TownSlot) and the amount) */
+/* 0x4b8950, message 0x21: c gains 3..5 AP (0x50cc50; the text gets 0x5085f0(1, ai_TownSlot) and the amount) */
 
 int ai_MsgGainMoney3to5Type21(G14MSG *m) {
   AICHAR *c;
@@ -855,7 +855,7 @@ int ai_MsgGainMoney3to5Type21(G14MSG *m) {
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
              gm_PlayerFactor(1, ai_TownSlot), s);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-  gm_SendMoneyDelta(c->netId, s);
+  gm_SendApDelta(c->netId, s);
   return 0;
 }
 /* 0x4b8a10, message 0x22: one of up to 8 jobs (0x53e400(1, 0, 0xf)) of c's carts whose ends (0xb0 / 0xb4, via

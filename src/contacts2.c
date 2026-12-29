@@ -135,7 +135,7 @@ int ai_HasQuicksavePlayer(void);
    character with the most unclaimed graveyard evidence records (gv_FindAccused, up to the building
    skill 0x5092e0 + 1 record ids) and prints its name (the request id word, the count). A click on
    the list marks those records executed for the player (message 0x24, cm_SendProofExecuted), clears the
-   +0x194 value of the player and of the request handle (message 0x5a, cm_SendMoneyDelta) and sends the
+   action points of the player and of the request handle (message 0x5a, cm_SendApDelta) and sends the
    event texts 0x422f / (for the request kinds 6 / 7) 0x4230 + "_NACHRICHTEN_NEU_15"; without a
    found character only the request handle is cleared. The mouse event 0x14673a0 / the answer
    0xf8a668 == 1 sets sv_PopRequest 1, a click on the control (d2_PointerObj == obj) 3. The pump
@@ -183,8 +183,8 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
       if (found != 0) {
         for (i = 0; i < count; i++)
           cm_SendProofExecuted(ids[i], ai_Chars[ai_PlayerId].netId);
-        cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -1);
-        cm_SendMoneyDelta(req->netId, -1);
+        cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -1);
+        cm_SendApDelta(req->netId, -1);
         cm_SendSetField(rec->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CHAT_HELD, 0);
         txt_Format(buf, TXT_MN_PLAUSCH_HALTEN_EVENT_SPIELER, req->id);
         he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, buf, 0, 0x5ec, 0);
@@ -194,7 +194,7 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
         }
         sv_PopRequest = 3;
       } else {
-        cm_SendMoneyDelta(req->netId, -1);
+        cm_SendApDelta(req->netId, -1);
         sv_PopRequest = 3;
       }
     }
@@ -212,8 +212,8 @@ static int ai_TailorChatPick(AICHAR *req, int n) {
 /* 0x5d8360, the tailor contact prompt (198 B), reached from the production-building contact
    listener 0x5d8420 (its contact_PLAUSCH branch): when the character's flags1cc (+0x1cc of
    ai_Chars[ai_PlayerId]) has bit 0x20000, the message box 0x521150 shows TXT_MN_PLAUSCH_HALTEN_BEREITS_ANGEWENDET
-   (flags 4) and the function returns. Otherwise sv_CheckMoney (the character, 1) asks whether its
-   money covers the chat; when it does, a D3_ZEROed request record (0x50 bytes: +0 = 1, +4 = 0x400,
+   (flags 4) and the function returns. Otherwise sv_CheckActionPoints (the character, 1) asks whether its
+   action points cover the chat; when it does, a D3_ZEROed request record (0x50 bytes: +0 = 1, +4 = 0x400,
    +0x10 = 6) goes through the amount menu ai_AmountMenu (the caption TXT_MN_PLAUSCH_HALTEN_2D_AUSWAHL,
    "" as the second text, the callback ai_TailorChatWindow). Ends with the camera follow
    sv_CameraFollow. Void; the two arguments the contact dispatch passes are not read. */
@@ -227,7 +227,7 @@ void ai_TailorContact(AIBLD *building, AIOBJ *arg) {
                   4);
     return;
   }
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 1) != 0) {
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 1) != 0) {
     D3_ZERO(&req, sizeof(req));
     req.flags = 1;
     req.mode = 0x400;
@@ -314,11 +314,11 @@ extern struct D2PIC *d2_Pics; /* 0x6ed918, d2.h: D2PIC * */
    an empty one). The price of the revenge is the sum over the rows of the level of the record's office / 3 + 2 (row 0 and
    empty rows cost nothing), shown through the texts "$C" and 0x41b6. Every 0x8c ms the rows are refreshed: a record that is no
    longer in use or whose net id changed is dropped. The first button of the row (ids[0]) confirms when the player can pay
-   (sv_CheckMoney): the avenger's text 0x41bf, the relation of every target to the avenger drops by 50 + 50 * the mix of
-   the two (gm_Mix, cm_SendRelations), the price is paid (gm_SendMoneyDelta), the power bit 8 of +0x1cc is set (cm_SendSetField) and the
-   delivery text for the chosen targets is made (ai_GypsyDeliveryText) and shown (0x41b9 with 0x41b2); the second button and
-   the right mouse button leave. The pump ends with d2_CloseView and the camera follow; a refused window
-   returns right after the green box. */
+   (sv_CheckActionPoints): the avenger's text 0x41bf, the relation of every target to the avenger drops by 50 + 50 * the
+   mix of the two (gm_Mix, cm_SendRelations), the price is paid (gm_SendApDelta), the power bit 8 of +0x1cc is set
+   (cm_SendSetField) and the delivery text for the chosen targets is made (ai_GypsyDeliveryText) and shown (0x41b9 with
+   0x41b2); the second button and the right mouse button leave. The pump ends with d2_CloseView and the camera follow; a
+   refused window returns right after the green box. */
 void ai_BloodRevengeWindow(AIBLD *building) {
   char msg[0x800];
   LCAMOUNTROW rows[5];
@@ -404,7 +404,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ids[0]) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], total) == 1) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], total) == 1) {
           AICHAR *av = rows[0].rec;
 
           txt_Format(msg, TXT_MN_BLUTRACHE_EVENT_TAETER, av->id);
@@ -420,7 +420,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
               k++;
             }
           }
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -total);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -total);
           cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_BLOODFEUD_USED, 0);
           ai_GypsyDeliveryText(av, k, chosen, he_ShowNews);
           txt_Format(msg, TXT_MN_BLUTRACHE_EVENT,
@@ -590,8 +590,8 @@ void ai_CurseWindow(AIBLD *building) {
    is the minutes from its start to now over those to the due time (at most 1, times 100) and the text 0x41f8 (the victim
    0x41fb + its id) or 0x41f9 (done) is shown. The buttons are enabled and the victim slider is used only without a running
    curse, the share bar only with one. The right mouse button and the second button leave; the first button pays the class
-   (sv_CheckMoney, gm_SendMoneyDelta) and sends the message 0xa0 (the building id, the game time, arg 0 = the strength,
-   flags 2) with cm_SendLongMessage. The pump ends with d2_CloseView and the camera follow. */
+   (sv_CheckActionPoints, gm_SendApDelta) and sends the message 0xa0 (the building id, the game time, arg 0 = the
+   strength, flags 2) with cm_SendLongMessage. The pump ends with d2_CloseView and the camera follow. */
 
 void ai_CurseTargetWindow(AIBLD *building) {
   AIMSG msg;
@@ -674,8 +674,8 @@ void ai_CurseTargetWindow(AIBLD *building) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ids[0]) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], cls) == 1) {
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -cls);
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], cls) == 1) {
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -cls);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_PROZESS_SZENE;
           msg.flags = 2;
@@ -700,8 +700,8 @@ void ai_CurseTargetWindow(AIBLD *building) {
    special-amount menu ai_AmountMenu (the config of the other gypsy windows, the text 0x4209; none ends the window) and the form
    shows a slider (the gift, 2 .. 8, starting at 2) and the two buttons 0x420c / 0x420d. Each pass the gift value v is read
    and the text 0x420a (the person's id, v) is shown. The right mouse button and the second button leave; the first button
-   pays when the player has the money (sv_CheckMoney of v): the status bit 0x20 is set (cm_SendSetField), v is paid
-   (gm_SendMoneyDelta) and the person's relation to the player rises by v * 5 (cm_SendRelations); a player character (kind 6 / 7)
+   pays when the player has the AP (sv_CheckActionPoints of v): the status bit 0x20 is set (cm_SendSetField), v is paid
+   (gm_SendApDelta) and the person's relation to the player rises by v * 5 (cm_SendRelations); a player character (kind 6 / 7)
    gets the news 0x420e ("_NACHRICHTEN_ZIGEUNER_04", channel 0x5f0) with the id of the player (he_ShowNews). The pump ends
    with d2_CloseView and the camera follow. */
 
@@ -756,9 +756,9 @@ void ai_HomageWindow(AIBLD *building) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ids[0]) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], value) == 1) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], value) == 1) {
           cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_HOMAGE_USED, 0);
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -value);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -value);
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, target->netId,
                            value * 5, 1);
           if (AICHAR_IS_HUMAN(target->kind)) {

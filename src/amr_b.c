@@ -322,7 +322,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       v = 12;
     v = (int)(v + f);
-    if (v < p->money)
+    if (v < p->actionPoints)
       return 0;
     if (p->skills[k] == 252.0f)
       return 0;
@@ -350,7 +350,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       n[i] = 12;
     n[i] = (int)(n[i] + f);
-    if (n[i] > (unsigned int)p->money) {
+    if (n[i] > (unsigned int)p->actionPoints) {
       valid[i] = 0;
       count--;
     } else {
@@ -414,7 +414,7 @@ int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
-  cm_SendMoneyDelta(p->netId, -s1->arg2);
+  cm_SendApDelta(p->netId, -s1->arg2);
   m.flags = 1;
   m.type = HE_TALENT_SPIELER;
   m.to = p->netId;
@@ -516,7 +516,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       n[i] = 12;
     n[i] = (int)(n[i] + f);
-    if (n[i] > (unsigned int)p->money)
+    if (n[i] > (unsigned int)p->actionPoints)
       valid[i] = 0;
     else {
       fb = p->skills[i];
@@ -595,7 +595,7 @@ int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
-  cm_SendMoneyDelta(p->netId, -s1->arg2);
+  cm_SendApDelta(p->netId, -s1->arg2);
   m.to = p->netId;
   m.fromId = p->netId;
   m.flags = 1;
@@ -2086,7 +2086,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
               return 0;
             c = &ai_Chars[cid];
           }
-          if (c->money >= 2) {
+          if (c->actionPoints >= 2) {
             g = gm_Mix(p, c, 3);
             if (!(util_RandomF() + g >= 1.0f)) {
               s1.kind = 0xe;
@@ -3507,7 +3507,7 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         } while ((b = gm_BuildNext()) != 0);
         if (i != 0) {
           b = list[util_Random(i)];
-          if (p->money < 4) {
+          if (p->actionPoints < 4) {
             /* the price: the character's worth, its guilt and the owner's liking, clamped */
             money = gm_CharCurrency(p, ai_TownSlot);
             worth = gm_GetWorth(p->id) * 0.005f;
@@ -3528,7 +3528,7 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
               return 0x26;
             }
           } else {
-            c = p->money / 2;
+            c = p->actionPoints / 2;
             c += c & 1;
             w = c / 2;
             if (w > graves) {
@@ -3580,8 +3580,8 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
   }
   if (s2->kind == 0xf && o != 0) {
     gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_NoticeEvidenceVoid);
-    gm_SendMoneyDelta(p->netId, -s1->arg2);
-    gm_SendMoneyDelta(ai_Chars[b->owner].netId, 1);
+    gm_SendApDelta(p->netId, -s1->arg2);
+    gm_SendApDelta(ai_Chars[b->owner].netId, 1);
     ai_ShowPaymentNews(p, &ai_Chars[b->owner], b, he_Notice);
     return 0x26;
   }
@@ -4887,7 +4887,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int money, k, n, r, c, x, y;
 
   q = gm_PlayerRecord(p);
-  if (p->kind != AICHAR_COMPUTER || p->money < 4 || q == 0)
+  if (p->kind != AICHAR_COMPUTER || p->actionPoints < 4 || q == 0)
     return 0;
   money = gm_CharCurrency(p, ai_TownSlot);
   if (money / 32 < 5000)
@@ -4946,7 +4946,7 @@ int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (ai_ExecBuildBuilding(p, s1, s2) != 0) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BUILT, 0);
     cm_SendSetJob(p->netId, s1->arg2);
-    gm_SendMoneyDelta(p->netId, 8);
+    gm_SendApDelta(p->netId, 8);
     return 0x34;
   }
   return 0;

@@ -4406,7 +4406,7 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, void *ctx) {
   c = gm_FindChar(r->playerId);
   if (c == 0)
     return;
-  worth = gm_GetGoodsValue(c);
+  worth = gm_CharCash(c);
   ai_AmountLimit(price, worth, 0x20, &lim);
   lo = gm_ConvertMoney(price, ai_TownSlot);
   hi = gm_ConvertMoney(lim, ai_TownSlot);
@@ -4441,7 +4441,7 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, void *ctx) {
 /* 0x4e26d0, the auction's member callback for a computer bidder (cm_RunSceneParty, scene kind 10): r is the member's record,
    m the auction (cm_RunAuction). Nothing unless r->playerId is one of the bidders still in (m->bids[i] != -1); else
    r->session.answer = the price, and the bidder's limit is m->countdown * 32000 + the price, or his worth
-   (gm_GetGoodsValue) times a random factor 0.3 .. 0.47 when that is less. A limit below the price, or price / limit not
+   (gm_CharCash) times a random factor 0.3 .. 0.47 when that is less. A limit below the price, or price / limit not
    below a random 0 .. 1, gives no bid; else r->session.click = 1 and the bid is the price plus a random part of the margin
    (at most the price again) scaled by m->countdown / 10, plus its remainder modulo 32 */
 
@@ -4463,10 +4463,10 @@ void cm_AuctionAskAI(CMCUTINFO *r, void *ctx) {
   if (c == 0)
     return;
   lim = (float)(m->countdown * 32000 + price);
-  v = (int)(gm_GetGoodsValue(c) *
+  v = (int)(gm_CharCash(c) *
                         ((float)cm_RandomFloat() * 0.16666667f + 0.3f) <
                     lim
-                ? gm_GetGoodsValue(c) *
+                ? gm_CharCash(c) *
                       ((float)cm_RandomFloat() * 0.16666667f + 0.3f)
                 : lim);
   if (v < price)
@@ -6097,7 +6097,7 @@ static unsigned cm_AuctionAsked(G28REC *p, unsigned *ticks) {
   for (i = 0; i < p->used && i < 8; i++) {
     c = gm_FindChar(p->members[i]);
     if (a->req.bids[i] != -1 && cm_CouncilPresent(c) && cm_HumanPlaying(c) &&
-        gm_GetGoodsValue(c) >= a->req.price)
+        gm_CharCash(c) >= a->req.price)
       asked |= 1u << i;
   }
   return asked;

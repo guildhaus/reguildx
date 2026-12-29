@@ -1195,7 +1195,7 @@ int ai_CommandWealth(G12ROW *row, int k, char *fmt) {
       if (*fmt == '_') {
         n = atoi(fmt + 1);
         f = n * 0.01f;
-        v = (int)(gm_GetGoodsValue(c) * f);
+        v = (int)(gm_CharCash(c) * f);
         if (sign[i] == -1)
           cm_SendMoveGoodsUnchecked(-1, c->netId, 0, v);
         else

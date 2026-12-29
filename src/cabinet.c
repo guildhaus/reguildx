@@ -324,11 +324,11 @@ void ai_CabinetSpyWindow(AIBLD *rec) {
    (AMOUNTCFG flags 1, mode 0x400, kind 6, no ids left out; title txt 0x400d), none -> return. The three steps of
    the slider (txt 0x4011 .. 0x4013) cost 1%, 1.5% or 2% of the worth of the player and the target together
    (gm_GetWorth) and take 1, 1.5 or 2 times the office level of the target (amt_GetKindLevel (officeKind) / 3 + 2)
-   in money (sv_CheckMoney); the form "Locations\Domizil\kabinett_spy" with the title txt 0x4010, the two buttons
+   in AP (sv_CheckActionPoints); the form "Locations\Domizil\kabinett_spy" with the title txt 0x4010, the two buttons
    from the text 0x4014 on (pay / leave), each frame the texts 0x400e / 0x400c (the target) and 0x400f (the amount
-   and the cost). Pay: when the player has both (sv_CheckGoodAmount, sv_CheckMoney) and the building may be spied on
-   (ai_CanSpyOn), the cost is added to the player record's spyPaid and moved away (cm_SendMoveGoodsUnchecked), the
-   amount taken off (gm_SendMoneyDelta), the message 0x99 goes to the building's owner (flags 2, the game time,
+   and the cost). Pay: when the player has both (sv_CheckGoodAmount, sv_CheckActionPoints) and the building may be spied
+   on (ai_CanSpyOn), the cost is added to the player record's spyPaid and moved away (cm_SendMoveGoodsUnchecked), the
+   amount taken off (gm_SendApDelta), the message 0x99 goes to the building's owner (flags 2, the game time,
    the target's netId, 2, the step, the target's own building / building, else ai_PickActionBuilding's pick), its
    slot is waited for, the voice "KOMMENTARE" plays and the window leaves; the right button or the second button
    leaves too */
@@ -401,12 +401,12 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
       if (d2_PointerObj == btnPay) {
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost[i], ai_TownSlot) !=
                 0 &&
-            sv_CheckMoney(&ai_Chars[ai_PlayerId], amt[i]) == 1 &&
+            sv_CheckActionPoints(&ai_Chars[ai_PlayerId], amt[i]) == 1 &&
             ai_CanSpyOn(rec) != 0) {
           pcmd_BookSpending(AI_SPENT_DARK, cost[i]); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_TownSlot, cost[i]);
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
@@ -451,10 +451,10 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
    ai_CabinetSpyWindow 3): the target is picked in the amount menu (AMOUNTCFG flags 1, mode 0x400, kind 6, no ids
    left out; title txt 0x3ffc), none -> the camera follows again and return. The level n = the office level of the
    target (amt_GetKindLevel (officeKind) / 3 + 2); the three steps of the slider (txt 0x4000 .. 0x4002) cost
-   n + 3, n + 5 or n + 8 in money; the form "Locations\Domizil\kabinett_spy" with the title txt 0x3fff, the two
+   n + 3, n + 5 or n + 8 in AP; the form "Locations\Domizil\kabinett_spy" with the title txt 0x3fff, the two
    buttons from the text 0x4003 on (pay / leave), each frame the texts 0x3ffd / 0x3ffb (the target, n) and 0x3ffe
-   (the amount). Pay: when the player has the money (sv_CheckMoney) and the building may be spied on (ai_CanSpyOn),
-   the amount is taken off (gm_SendMoneyDelta), the message 0x99 goes to the building's owner (flags 2, the game
+   (the amount). Pay: when the player has the AP (sv_CheckActionPoints) and the building may be spied on (ai_CanSpyOn),
+   the amount is taken off (gm_SendApDelta), the message 0x99 goes to the building's owner (flags 2, the game
    time, the target's netId, 1, the step, the target's own building / building, else ai_PickActionBuilding's pick),
    its slot is waited for, the voice "KOMMENTARE" plays and the window leaves; the right button or the second
    button leaves too */
@@ -520,9 +520,9 @@ void ai_CabinetSpyByMoney(AIBLD *rec) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], amt[i]) == 1 &&
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], amt[i]) == 1 &&
             ai_CanSpyOn(rec) != 0) {
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
@@ -567,10 +567,10 @@ void ai_CabinetSpyByMoney(AIBLD *rec) {
    the form "Locations\Domizil\kabinett" without the slider of the kabinett_spy windows): the target is picked in
    the amount menu (AMOUNTCFG flags 1, mode 0x400, kind 6, no ids left out; title txt 0x402c); a target he_NoEvent9bFor
    refuses gets the message box of the text 0x4030 (the target) and return, none -> return. The price is 2% of
-   the worth of the player and the target together (gm_GetWorth) plus 0x10 in money; the texts 0x402e / 0x402b
+   the worth of the player and the target together (gm_GetWorth) plus 0x10 AP; the texts 0x402e / 0x402b
    (the price, the target) and the two buttons from the text 0x402f on (pay / leave). Pay: when the player has both
-   (sv_CheckGoodAmount, sv_CheckMoney 0x10) and the building may be spied on (ai_CanSpyOn), the price is added to
-   the player record's spyPaid and moved away (cm_SendMoveGoodsUnchecked), 0x10 taken off (gm_SendMoneyDelta), the
+   (sv_CheckGoodAmount, sv_CheckActionPoints 0x10) and the building may be spied on (ai_CanSpyOn), the price is added to
+   the player record's spyPaid and moved away (cm_SendMoveGoodsUnchecked), 0x10 taken off (gm_SendApDelta), the
    message 0x99 goes to the building's owner (flags 2, the game time, the target's netId, 4, the target's own
    building / building, else ai_PickActionBuilding's pick), its slot is waited for, the voice "KOMMENTARE" plays
    (variation -1) and the window leaves; the right button or the second button leaves too */
@@ -626,12 +626,12 @@ void ai_CabinetIntrigueWindow(AIBLD *rec) {
       if (d2_PointerObj == btnPay) {
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) !=
                 0 &&
-            sv_CheckMoney(&ai_Chars[ai_PlayerId], 0x10) == 1 &&
+            sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 0x10) == 1 &&
             ai_CanSpyOn(rec) != 0) {
           pcmd_BookSpending(AI_SPENT_DARK, price); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_TownSlot, price);
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -0x10);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -0x10);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
@@ -746,7 +746,7 @@ void ai_AlchemistLabContact(AIBLD *rec, AIOBJ *room) {
 
 /* 0x5823b0, the window that unlocks a room of the building rec (rec unused): the form "Locations\Domizil\kabinett"
    with the texts 0x407d / 0x4171 (the room's unlockPrice) and the two buttons from the text 0x407e on (pay /
-   leave). Pay: when the player has the money (sv_CheckMoney), it is taken off (gm_SendMoneyDelta), the room's
+   leave). Pay: when the player has the AP (sv_CheckActionPoints), it is taken off (gm_SendApDelta), the room's
    locked and unlockPrice are set to 0 through a field block (cm_BeginFieldBlock / cm_AddFieldDelta, sent by
    cm_SendFieldDeltas), its slot is waited for and the window leaves; the right button or the second button leaves
    too. At the end the view is closed and the camera follows again */
@@ -778,9 +778,9 @@ void ai_UnlockRoomWindow(AIBLD *rec, AIOBJ *room) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], price) == 1) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], price) == 1) {
           zero = 0;
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -price);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -price);
           cm_BeginFieldBlock(room, room->objId);
           cm_AddFieldDelta(4, 1, 0x1c, &zero);
           cm_AddFieldDelta(4, 1, 0x20, &zero);

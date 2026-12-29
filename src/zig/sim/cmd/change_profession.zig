@@ -3,12 +3,12 @@
 //! the action points ai_ProfessionCost asks: Profession.cost_held for a profession whose title the player holds,
 //! else Profession.cost_new. Refused for the profession whose title is the player's job, whose button
 //! ai_ChangeProfessionWindow disables (so a player without a job finds every one disabled), and without the action
-//! points, as sv_CheckMoney refuses. Not checked here: the master's exam that blocks the window (he_FindEvent of
+//! points, as sv_CheckActionPoints refuses. Not checked here: the master's exam that blocks the window (he_FindEvent of
 //! HE_MEISTER_BESTANDEN), an event, and the events are no state known equal on every machine (netsum.c does not cover
 //! them); the issuing machine checks it. The original sent the job (cm_SendSetJob, whose handler also chose the
 //! portrait again, gm_ChooseHeadIcon, which gives a character with its own name and a picture, as a player has, that
 //! picture back: its head record is its own name's, whose heads are the picture) and the action points
-//! (cm_SendMoneyDelta).
+//! (cm_SendApDelta).
 
 const std = @import("std");
 const world = @import("../world.zig");

@@ -91,15 +91,15 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->b217 = 0;
   c->mask = 1;
   ai_NextObjectId++;
-  c->mood3Rate = 1.0f;
+  c->moneyDesireRate = 1.0f;
   c->health = 100;
   c->age = m->proto.plr.attr[4];
   c->jobId = 0x52;
   c->officeKind = 0;
   c->title = 0;
   c->ownName[0] = 0;
-  c->v190 = 4;
-  c->money = 0;
+  c->apPerRound = 4;
+  c->actionPoints = 0;
   c->level = 1;
   c->picture = -1;
   c->partyId = -1;

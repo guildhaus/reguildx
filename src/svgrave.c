@@ -1595,7 +1595,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnOrder) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], cost) == 1) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], cost) == 1) {
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_TREFFEN;
           msg.flags = 2;
@@ -1632,7 +1632,7 @@ typedef struct GVSEANCE {
    cost 0. When the player's character has the flag 8 of flags1cc (a seance already held, a reasoned guess), the
    green message box txt 0x40cc / 0x40cd and 0. Else the title txt 0x40ce (0x40cc), the entries 0x40cf .. 0x40d1
    (the prices 4 / 6 / 8) and the cancel entry 0x40d2; a right click or cancel closes it; an entry the player can
-   pay (sv_CheckMoney) sets out->kind (1 .. 3) and out->cost and closes it with 1 */
+   pay (sv_CheckActionPoints) sets out->kind (1 .. 3) and out->cost and closes it with 1 */
 int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   int cost[3];
   int win;
@@ -1680,11 +1680,11 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
         sv_PopRequest = 1;
       } else {
         if (d2_PointerObj == btn1)
-          kind = sv_CheckMoney(&ai_Chars[ai_PlayerId], 4);
+          kind = sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 4);
         else if (d2_PointerObj == btn2)
-          kind = sv_CheckMoney(&ai_Chars[ai_PlayerId], 6) * 2;
+          kind = sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 6) * 2;
         else if (d2_PointerObj == btn3)
-          kind = sv_CheckMoney(&ai_Chars[ai_PlayerId], 8) * 3;
+          kind = sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 8) * 3;
         else
           continue;
         if (kind != 0) {
@@ -2052,7 +2052,7 @@ int ai_SeancePick(AIBLD *rec, GVDETAILWIN *w, GVSEANCE *out) {
    record gets the entry, its size and its index in that list, the line txt 0x4107 (the size's name; formatted,
    not shown) and the detail window opens with the title txt 0x40cc; the pick of the dead person
    (ai_SeancePick) fills the seance choice. A seance chosen: the player's character gets the flag 0x800000 of
-   flags1cc (cm_SendSetField), its price is taken off (gm_SendMoneyDelta), then the kind runs: 1 the ghost, 2 the
+   flags1cc (cm_SendSetField), its price is taken off (gm_SendApDelta), then the kind runs: 1 the ghost, 2 the
    gift, 3 the sacrifice. The camera follows again */
 void ai_GraveSeance(AIBLD *rec) {
   GVSEANCE out;
@@ -2077,7 +2077,7 @@ void ai_GraveSeance(AIBLD *rec) {
     if (picked != 0) {
       cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, SEANCE_HELD, 0);
       if (out.cost != 0)
-        gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -out.cost);
+        gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -out.cost);
       switch (out.kind) {
       case 1:
         ai_SeanceGhost(rec, &out);
@@ -2212,7 +2212,7 @@ void ai_GraveyardContact(AIBLD *rec) {
    amount menu (AMOUNTCFG flags 1, mode 0x400, kind 6, no ids left out; title txt 0x4095), none -> the camera
    follows again. The player bar, the form "Locations\Friedhof\Friedhof" with the text 0x4098 / 0x4097 (the
    target's id twice) and its slider (4 .. 0xc, step 4), the two buttons from the text 0x4099 on (pay / leave).
-   Pay: the slider's amount in money (sv_CheckMoney) and the first selected character (the one who haunts) are
+   Pay: the slider's amount in AP (sv_CheckActionPoints) and the first selected character (the one who haunts) are
    needed: none selected -> the message box txt 0x4093; else the message 0x88 goes to the graveyard's owner
    (flags 2, the game time, the haunter's netId, the target's, the amount, the target's own building /
    building, else ai_PickActionBuilding's pick), its slot is waited for and the window leaves with the message
@@ -2268,7 +2268,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
       if (d2_PointerObj == btnPay) {
         poor = 0;
         n = d2_GetObjValue(slider);
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], n) == 0)
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], n) == 0)
           poor = 1;
         f = 0;
         for (i = 0; i < 0x300; i++) {
@@ -2325,7 +2325,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
    rec: the target is picked in the amount menu (AMOUNTCFG flags 1, mode 0x400, kind 6, no ids left out; title txt
    0x40a1), none -> the camera follows again. The player bar, the form "Locations\Friedhof\Friedhof" with the text
    0x40a4 / 0x40a3 (the target's id, the price 4), the two buttons from the text 0x40a5 on (pay / leave). Pay: 4
-   in money (sv_CheckMoney) and the first selected character are needed: none selected -> the message box txt
+   AP (sv_CheckActionPoints) and the first selected character are needed: none selected -> the message box txt
    0x4093; else the message 0x89 goes to the graveyard's owner (flags 1, the game time, the selected character's
    netId, the target's, 4, the target's own building / building, else ai_PickActionBuilding's pick), its slot is
    waited for, the message box txt 0x40a7 (the selected character's id) and the window leaves. The right button or
@@ -2377,7 +2377,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
       if (d2_PointerObj == btnPay) {
         poor = 0;
         f = 0;
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 4) == 0)
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 4) == 0)
           poor = 1;
         for (i = 0; i < 0x300; i++) {
           if (ai_Chars[i].selected) {

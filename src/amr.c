@@ -539,7 +539,7 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
 
   q = 0;
   r = util_Random(3);
-  if (p == 0 || o == 0 || p->sel == 0 || p->money < 2)
+  if (p == 0 || o == 0 || p->sel == 0 || p->actionPoints < 2)
     return 0;
   if (p->sel == 7) {
     float liking;

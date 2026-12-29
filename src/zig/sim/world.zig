@@ -477,7 +477,7 @@ pub const Profession = struct {
     }
 };
 
-/// A character's action points (AICHAR.money).
+/// A character's action points (AICHAR.actionPoints).
 pub const ActionPoints = struct {
     points: u8,
 
@@ -1384,11 +1384,11 @@ pub const Player = struct {
     }
 
     pub fn actionPoints(p: Player) i32 {
-        return p.raw.money;
+        return p.raw.actionPoints;
     }
 
     pub fn setActionPoints(p: Player, v: ActionPoints) void {
-        p.raw.money = v.points;
+        p.raw.actionPoints = v.points;
     }
 
     pub fn level(p: Player) u8 {
@@ -2737,7 +2737,7 @@ pub const TestWorld = struct {
 
     /// as stored: any value, also out of 0 .. ActionPoints.max
     pub fn setActionPoints(_: *TestWorld, p: Player, v: i32) void {
-        p.raw.money = v;
+        p.raw.actionPoints = v;
     }
 
     /// Record i as b's production setting at the chain's head, as ai_ProdSetting links one: the goods (0 an empty

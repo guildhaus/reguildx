@@ -347,7 +347,7 @@ void ai_TownHallContact(AIBLD *building, AIOBJ *room) {
   }
 }
 /* 0x59fe40, the town hall's citizens' right window "Locations\Rathaus\Buergerrecht" for the building b: a player
-   worth less than 16000 (gm_GetGoodsValue) only gets the text 0x1a00; else the offer 0x19fe (the player, 16000,
+   worth less than 16000 (gm_CharCash) only gets the text 0x1a00; else the offer 0x19fe (the player, 16000,
    the town's name) is shown. On the confirm button, when the player's money covers 16000, the rank message 0x69
    (rank 2, due in 5 minutes, in the tutorial in 1 .. 3 hours) goes to the player and to every other player's
    character (kind 6 / 7, at most ai_NumPlayers of them), the 16000 go to the town hall's cash object (kind
@@ -365,7 +365,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
   AITIME due;
 
   me = &ai_Chars[ai_PlayerId];
-  worth = gm_GetGoodsValue(me);
+  worth = gm_CharCash(me);
   cash = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
   bought = 0;
   if (worth < 16000) {
@@ -723,7 +723,7 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   type = &ai_BTypesPtr[bld->type];
   box = gm_Query(bld->objList, 2, 6, 0, ob_ZUNFTKASSE);
   cash = gm_SumListAmounts(box->list, ai_TownSlot);
-  worth = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+  worth = gm_CharCash(&ai_Chars[ai_PlayerId]);
   if (type->kind == gt_ZUNFTHAUS_PARFUMEURE && ai_Chars[ai_PlayerId].secondOffice == 0x1e)
     master = 1;
   else if (type->kind == gt_ZUNFTHAUS_SCHMIEDE && ai_Chars[ai_PlayerId].secondOffice == 0x1f)
@@ -835,7 +835,7 @@ int ai_GuildGiftCallback(AIBLD *place, AIBLD *bld) {
 /* 0x5a0f10, the guild master's gift power (guild hall level 2): when amt_CanUseMayorPower2 allows the player its second step,
    the map pick (flags 1, mode -1, the building class filter 0x1007d4190, kind 6, option 0x727, the prompt
    TXT_ZM_AUFWIEGELN_UEBERSCHRIFT) with ai_GuildGiftCallback; TXT_ZM_ALREADY_USED when the power is used already, else
-   sv_CheckMoney's message for the 5 the player lacks */
+   sv_CheckActionPoints's message for the 5 the player lacks */
 
 void ai_GuildGiftEntry(AIBLD *building) {
   AMOUNTCFG pick;
@@ -847,7 +847,7 @@ void ai_GuildGiftEntry(AIBLD *building) {
     if (r == -1)
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_ZM_ALREADY_USED], 0);
     else
-      sv_CheckMoney(&ai_Chars[ai_PlayerId], 5);
+      sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 5);
     return;
   }
   D3_ZERO(&pick, sizeof(pick));
@@ -863,9 +863,9 @@ void ai_GuildGiftEntry(AIBLD *building) {
 }
 
 /* 0x5a1000, the guild master's price power (guild hall level 1, "LOCATIONS\ZUNFTHAUS\LEVEL1"): when
-   amt_MayorBonusStep allows it (else TXT_ZM_ALREADY_USED, or sv_CheckMoney's message for the 3 the player lacks),
-   the window shows the seven job icons (pictures 0x5a2 + i at fixed places, the picked one highlighted), the text
-   0x1644 (the player's office name by sex, 3, the job's text 0x1649 + job) and the buttons raise / lower / close:
+   amt_MayorBonusStep allows it (else TXT_ZM_ALREADY_USED, or sv_CheckActionPoints's message for the 3 the player
+   lacks), the window shows the seven job icons (pictures 0x5a2 + i at fixed places, the picked one highlighted), the
+   text 0x1644 (the player's office name by sex, 3, the job's text 0x1649 + job) and the buttons raise / lower / close:
    raise and lower execute the guild-house price message {3, job + 1, 1 / -1} (amt_ExecutePriceMessage) and close
    the window; a click on another icon picks its job and rewrites the text */
 
@@ -888,7 +888,7 @@ void ai_GuildLevel1Window(AIBLD *building) {
     if (r == -1)
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_ZM_ALREADY_USED], 0);
     else
-      sv_CheckMoney(&ai_Chars[ai_PlayerId], 3);
+      sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 3);
     return;
   }
   win = d2_OpenForm(0, 0, "LOCATIONS\\ZUNFTHAUS\\LEVEL1");
@@ -1086,7 +1086,7 @@ void ai_GuildLevel3PowerCB(int column) {
   }
 }
 /* 0x5a17b0, the guild master's third power (guild hall level 3): when amt_CanUseMayorPower3 allows it (else
-   TXT_ZM_ALREADY_USED, or sv_CheckMoney's message for the 8 the player lacks), by the player's second office:
+   TXT_ZM_ALREADY_USED, or sv_CheckActionPoints's message for the 8 the player lacks), by the player's second office:
    0x1e picks a character (ai_AmountMenu, mode 0xc00, kind 6, the prompt TXT_ZM_POLITIK_PARFUMEUR_UEBERSCHRIFT) for
    ai_GuildLevel3RequestCB; 0x1f / 0x21 pick a column (ai_AmountKindMenu) for ai_GuildLevel2RequestCB, 0x20 one for
    ai_GuildLevel3PowerCB; the camera follows the player again after the menu */
@@ -1101,7 +1101,7 @@ void ai_GuildLevel3Entry(void) {
     if (r == -1)
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_ZM_ALREADY_USED], 0);
     else
-      sv_CheckMoney(&ai_Chars[ai_PlayerId], 8);
+      sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 8);
     return;
   }
   office = ai_Chars[ai_PlayerId].secondOffice;
@@ -1233,7 +1233,7 @@ void ai_DonationWindow(AIBLD *bld) {
   total = (float)(max(gm_GetWorth(ai_PlayerId), 1) +
                   max(gm_GetWorth(bld->owner), 1));
   least = (int)(total * 0.01f);
-  money = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+  money = gm_CharCash(&ai_Chars[ai_PlayerId]);
   if (money >= least)
     ok = 1;
   win = d2_OpenForm(0, 0, "Locations\\Kirche\\Spenden");
@@ -1609,7 +1609,7 @@ void ai_Top5Window(void) {
 /* 0x5a2b60, the confession window "Locations\Kirche\Beichte" of the church bld (none without an owner): the text
    0x197f; without graves of the player's (gv_CountOwnedGraves) the text 0x1980, else the text 0x1981 (the
    graves) with the amount slider (2 .. 6, step 2) and the buttons 0x1982 (confess) / 0x1983 (cancel). Confessing
-   (when sv_CheckMoney allows the amount) pays the amount (gm_SendMoneyDelta); in another's church the owner gets 1
+   (when sv_CheckActionPoints allows the amount) pays the amount (gm_SendApDelta); in another's church the owner gets 1
    and the news (ai_ShowPaymentNews); it retires amount / 2 crimes (gv_RetireCrimesOf) and shows the text 0x1984 */
 void ai_ConfessionWindow(AIBLD *bld) {
   int active = 0;
@@ -1650,10 +1650,10 @@ void ai_ConfessionWindow(AIBLD *bld) {
       if (d2_PointerObj == confessBtn) {
         me = &ai_Chars[ai_PlayerId];
         amount = d2_GetObjValue(slider);
-        if (sv_CheckMoney(me, amount) != 0) {
-          gm_SendMoneyDelta(me->netId, -amount);
+        if (sv_CheckActionPoints(me, amount) != 0) {
+          gm_SendApDelta(me->netId, -amount);
           if (bld->owner != 0xffff && bld->owner != ai_PlayerId) {
-            gm_SendMoneyDelta(ai_Chars[bld->owner].netId, 1);
+            gm_SendApDelta(ai_Chars[bld->owner].netId, 1);
             ai_ShowPaymentNews(&ai_Chars[ai_PlayerId], &ai_Chars[bld->owner], bld, he_ShowNews);
           }
           gv_RetireCrimesOf(me->netId, amount / 2, ai_ShowEvidenceVoidNews);
@@ -1692,8 +1692,8 @@ void ai_ConfessionListener(AIBLD *building, AIOBJ *room) {
    kind 0x1b5 of the objList; made by cm_SendCreateSermon with every setting -1 when missing) and its event 0x2b
    (posted when missing, its slot awaited) give the state: 0 (sermons not paid for), 2 (a sermon with a priest,
    gm_FindChar), 1 (none set), 3 (the building or its ownership gone: the window closes); every 100 ticks of d3_Time
-   it is read again. State 0: the text 0x19a5 (the event's end) and the buttons 0x19a6: paying 1 (sv_CheckMoney /
-   gm_SendMoneyDelta) sets AISERMON.enabled. State 1: the text 0x19a0 and the buttons 0x19a1: the first (enabled
+   it is read again. State 0: the text 0x19a5 (the event's end) and the buttons 0x19a6: paying 1 (sv_CheckActionPoints /
+   gm_SendApDelta) sets AISERMON.enabled. State 1: the text 0x19a0 and the buttons 0x19a1: the first (enabled
    while the event's stage is below 1) picks a priest (ai_AmountMenu, the gypsy filter, the text 0x19a2) and sets
    the two random texts (util_Random 8). State 2: the text 0x198e (the end, the texts 0x1990 + text1 / 0x1998 +
    text2, the priest) with the priest's amount row and the buttons 0x198f: the first clears the sermon. Each
@@ -1847,11 +1847,11 @@ void ai_SermonWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == payBtn) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 1) != 0) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 1) != 0) {
           char enabled;
 
           enabled = 1;
-          gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -1);
+          gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -1);
           cm_BeginFieldBlock(sermon, sermon->objId);
           cm_AddFieldDelta(1, 1, 0x22, &enabled);
           slot = cm_SendFieldDeltas();

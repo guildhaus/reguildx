@@ -3121,7 +3121,7 @@ void main_RundenBeginn(void) {
       }
       t = carry.capacity + 4;
       t += he_SumApEvents(ch->id);
-      cm_SendMoneyDelta(ch->netId, t);
+      cm_SendApDelta(ch->netId, t);
     }
   }
   ai_SharedEnd(region);
@@ -3401,7 +3401,7 @@ void main_EndRound(void) {
     io_PrintText(TXT_RB_ARBEITSZEIT, &clk, (int)gm_DayStartHours[season],
                  (int)gm_DayEndHours[season] % 0xc);
     io_PrintText(TXT_PANEL_AP);
-    io_PrintText(TXT_PANEL_AP_RUNDEN, ai_Chars[ai_PlayerId].v190);
+    io_PrintText(TXT_PANEL_AP_RUNDEN, ai_Chars[ai_PlayerId].apPerRound);
     k = 0;
     do {
       if ((he_ApEvents[k].income != 0 || he_ApEvents[k].cost != 0 ||
@@ -3431,7 +3431,7 @@ void main_EndRound(void) {
                    carry.goods[k].amount);
       k++;
     }
-    io_PrintText(TXT_PANEL_AP + 1, ai_Chars[ai_PlayerId].money);
+    io_PrintText(TXT_PANEL_AP + 1, ai_Chars[ai_PlayerId].actionPoints);
     r = sv_RunFrame(main_EndRound, 0x24087);
     while (r != 0) {
       if (d2_ClickId == D2CLICK_TEXT || dii_Last == DIK_RETURN || main_AutoPlay != 0) /* the port's AUTOPLAY */
@@ -3487,7 +3487,7 @@ void main_EndRound(void) {
       int value;
       float cost, budget;
 
-      value = gm_GetGoodsValue(&ai_Chars[k]) * 0x4b;
+      value = gm_CharCash(&ai_Chars[k]) * 0x4b;
       weight = 0;
       b = gm_BuildQuery(1, 4, k);
       while (b != 0) {
@@ -3813,7 +3813,7 @@ void main_RoundReport(void) {
       io_PrintText(TXT_ARM_RUNDEN_GEWINN, income);
     else if (income < 0)
       io_PrintText(TXT_ARM_RUNDEN_VERLUST, income);
-    t = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
+    t = gm_CharCash(&ai_Chars[ai_PlayerId]);
     io_PrintText(TXT_AR_4, ((t - incomeSum) - wageCost) - iv);
     he_ShowEventBar(0xffff);
     d2_ClearSurface(d2_ScreenSurf);
@@ -3865,9 +3865,9 @@ float gm_TitlePeriodServed(int n, struct AITIME *out);
 /* 0x53a250, the daily update of the figure i by its kind: kinds 6 / 7 get the field delta 0x174 (AICHAR.jobDays, the
    days in the job) = 1 sent; kinds 0 .. 9 otherwise the same delta when the character has a building or is of the
    kind 1 / 2 / 4 / 5, and for a character with a job the master exam: with no exam event (he 0x24) pending, titles
-   left (gm_TitlesLeft 1 .. 5), the title period served counting this day (gm_TitlePeriodServed >= 1.0) and money
-   not negative, the long message 0x24 is sent, the master exam log line formatted and 4 money taken
-   (gm_SendMoneyDelta) */
+   left (gm_TitlesLeft 1 .. 5), the title period served counting this day (gm_TitlePeriodServed >= 1.0) and AP
+   not negative, the long message 0x24 is sent, the master exam log line formatted and 4 AP taken
+   (gm_SendApDelta) */
 void main_UpdateFigure(int i) {
   AICHAR *c;
   int left;
@@ -3897,7 +3897,7 @@ void main_UpdateFigure(int i) {
       f = gm_TitlePeriodServed(i, &when);
       c->jobDays--;
       if (ev == 0 && left != 0 && left < 6 && f >= 1.0 &&
-          ai_Chars[i].money >= 0) {
+          ai_Chars[i].actionPoints >= 0) {
         memset(&msg, 0, sizeof(msg));
         msg.arg[3] = 0;
         msg.arg[1] = 0;
@@ -3912,7 +3912,7 @@ void main_UpdateFigure(int i) {
                 "MeisterPr\xfc"
                 "fung started: player_id:%i beruf:%i grad:%i",
                 c->netId, c->jobId, left + 1);
-        gm_SendMoneyDelta(c->netId, -4);
+        gm_SendApDelta(c->netId, -4);
       }
     }
   } else if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
@@ -4020,7 +4020,7 @@ void main_SettleRound(unsigned short pl) {
                              &zero);
           cm_SendFieldValues();
           if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
-              gm_GetGoodsValue(&ai_Chars[pl]) < 160000) {
+              gm_CharCash(&ai_Chars[pl]) < 160000) {
             cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_TownSlot,
                              (unsigned char)bt->level * 16000);
           }

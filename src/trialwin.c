@@ -756,7 +756,7 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
   int slot;
 
   amt_SendOfficeMessage(office->idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
-  gm_SendMoneyDelta(me->netId, -LC_DISMISSAL_COST);
+  gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
   slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
@@ -770,7 +770,7 @@ static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
 }
 
 /* 0x5ce950, the dismissal order's ask (ord.c, the callers push (c, m)): me has an office holder dismissed for 8
-   (gm_SendMoneyDelta), once (AICHAR.flags1cc 0x40000, set with cm_SendSetField). The dismissal is the office
+   (gm_SendApDelta), once (AICHAR.flags1cc 0x40000, set with cm_SendSetField). The dismissal is the office
    message of the holder's first office (amt_GetFirstOffice, amt_SendOfficeMessage(office, 0, 0, after 13 o'clock
    0xff else 3, 0xff)); a player holder gets the news 0x1e10 (me's id, the office he loses: lc_DismissalNewsOffice).
    The AI (not kind 6) dismisses m->target: 0x20 when already done or me has less than 8, 0x60 when he is unknown
@@ -778,8 +778,8 @@ static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
    did gets the message box txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks the holder from the amount menu (mode 0xc00,
    the gypsyFilter classes, kind 6, the title txt_Ptrs[TXT_PA_AMTSRAUSWURF_INFOZEILE]; none: 2, no office record: 0x40) and confirms in
    the window "privillegien\verhoer" (the text 0x1e0f with the holder's id): the first button, when me can pay 8
-   (sv_CheckMoney), dismisses him and waits for the flag's slot (0x91); the second or a right click closes it (2).
-   The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
+   (sv_CheckActionPoints), dismisses him and waits for the flag's slot (0x91); the second or a right click closes it
+   (2). The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), its sends in place, its news by he_Notice */
 
 int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
@@ -796,7 +796,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
       return 0x20;
-    if (me->money < LC_DISMISSAL_COST)
+    if (me->actionPoints < LC_DISMISSAL_COST)
       return 0x20;
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -807,7 +807,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
       return 0x40;
     amt_SendOfficeMessage(office.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
                           0xff);
-    gm_SendMoneyDelta(me->netId, -LC_DISMISSAL_COST);
+    gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
     if (AICHAR_IS_HUMAN(ch->kind)) {
       /* the port's: fixes the original's office name (lc_DismissalNewsOffice) */
@@ -841,7 +841,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_PointerObj == yes && sv_CheckMoney(me, LC_DISMISSAL_COST) != 0) {
+      if (d2_PointerObj == yes && sv_CheckActionPoints(me, LC_DISMISSAL_COST) != 0) {
         lc_DismissOfficeHolder(me, &office);
         sv_PopRequest = 1;
         ret = 0x91;
@@ -886,7 +886,7 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
    txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks the holder from the office list ai_SpecialAmountListWindow (kind 4, mode
    0xc00, the gypsyFilter classes, kind 6, the caption txt_Ptrs[TXT_PA_STADTRAT_EINFLUSS_INFOZEILE]; none: 2) and confirms in the window
    "privillegien\verhoer" (the text 0x1e17 with the holder's id and the price 4): the first button, when me can
-   pay 4 (sv_CheckMoney), sends the message and waits for its slot (0x91); the second or a right click closes it
+   pay 4 (sv_CheckActionPoints), sends the message and waits for its slot (0x91); the second or a right click closes it
    (2). The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), its message, an event, applied in place */
 
@@ -903,7 +903,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
       return 0x20;
-    if (me->money < 4)
+    if (me->actionPoints < 4)
       return 0x20;
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -937,7 +937,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_PointerObj == yes && sv_CheckMoney(me, 4) != 0) {
+      if (d2_PointerObj == yes && sv_CheckActionPoints(me, 4) != 0) {
         slot = ai_SendInterrogationRefusal(me, ch, 1);
         cm_AwaitSlot(slot, SV_FRAME_WAIT);
         sv_PopRequest = 1;
@@ -970,7 +970,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
       return 0x20;
-    if (me->money < 4)
+    if (me->actionPoints < 4)
       return 0x20;
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -1004,7 +1004,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_PointerObj == yes && sv_CheckMoney(me, 4) != 0) {
+      if (d2_PointerObj == yes && sv_CheckActionPoints(me, 4) != 0) {
         slot = ai_SendInterrogationRefusal(me, ch, 2);
         cm_AwaitSlot(slot, SV_FRAME_WAIT);
         sv_PopRequest = 1;

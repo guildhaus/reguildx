@@ -148,14 +148,14 @@ void ai_DumpPersonOffices(AICHAR *c, char *buf) {
           txt_Ptrs[TXT_AEMTER_MAENNLICH + p->appliedOffice],
           txt_Ptrs[TXT_AEMTER_MAENNLICH + p->secondOffice]);
 }
-/* 0x4e5af0, the debug dump of a person's money fields (v190, money, spent198, wage, v1a0, v1a4), then its goods value (0x509e60) and its worth (0x50a640) */
+/* 0x4e5af0, the debug dump of a person's AP and money figures (apPerRound, actionPoints, spent198, wage, v1a0, v1a4), then its cash (0x509e60) and its worth (0x50a640) */
 
-void ai_DumpPersonMoney(AICHAR *c, char *buf) {
+void ai_DumpPersonFigures(AICHAR *c, char *buf) {
   AICHAR *p;
 
   p = c;
-  sprintf(buf, "%i\t%i\t%i\t%i\t%i\t%i\t%i\t%i\t", p->v190, p->money,
-          p->spent198, p->wage, p->v1a0, p->v1a4, gm_GetGoodsValue(c),
+  sprintf(buf, "%i\t%i\t%i\t%i\t%i\t%i\t%i\t%i\t", p->apPerRound, p->actionPoints,
+          p->spent198, p->wage, p->v1a0, p->v1a4, gm_CharCash(c),
           gm_GetWorth(p->id));
 }
 /* 0x4e5b50, the debug dump of the 8 relatives of a person (the ids at +0x5c): "%i\t%s" of each one's netId and name, -1 and 0x143b3f4 (TXT_NIEMAND) when it does not exist */
@@ -190,7 +190,7 @@ void ai_DebugDumpPerson(AICHAR *c) {
     ai_DumpPersonStats(c, buf + strlen(buf));
     ai_DumpPersonSkills(c, buf + strlen(buf));
     ai_DumpPersonOffices(c, buf + strlen(buf));
-    ai_DumpPersonMoney(c, buf + strlen(buf));
+    ai_DumpPersonFigures(c, buf + strlen(buf));
     ai_DumpPersonRelatives(c, buf + strlen(buf));
   }
 }

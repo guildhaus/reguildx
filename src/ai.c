@@ -94,7 +94,7 @@ void ai_GrowNeeds(AICHAR *c) {
       if (i == 1)
         c->mood[1][2] = 0;
       else if (i == 0) {
-        if (c->money <= 6)
+        if (c->actionPoints <= 6)
           goto grow;
         c->mood[0][2] = 0;
       } else if (i == 2) {
@@ -103,7 +103,7 @@ void ai_GrowNeeds(AICHAR *c) {
         c->mood[2][2] = 0;
       } else if (i == 3) {
         c->mood[3][2] =
-            min(max(0.0, ((c->mood[3][0]) * c->mood3Rate + c->mood[3][2]) -
+            min(max(0.0, ((c->mood[3][0]) * c->moneyDesireRate + c->mood[3][2]) -
                              c->mood[3][1] * c->mood[3][2]),
                 1000.0);
       } else {
@@ -516,10 +516,10 @@ static void ai_EvaluateMaster(AICHAR *c) {
             "Tats\xe4"
             "chlich verf\xfc"
             "gbares Budget: %i",
-            gm_GetGoodsValue(&ai_Chars[c->bld->owner]));
+            gm_CharCash(&ai_Chars[c->bld->owner]));
   }
   if (c->bld->owner == c->id)
-    c->budget = gm_GetGoodsValue(c);
+    c->budget = gm_CharCash(c);
   if (c->bld == ai_PlayerBuilding || c->bld == ai_FallbackBuilding) {
     w = &ai_Watch;
     w->bld = c->bld;
@@ -2076,8 +2076,8 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
           if (!best) {
             bestw = w;
             best = bb;
-          } else if ((float)gm_GetGoodsValue(&ai_Chars[bb->owner]) * w >
-                     (float)gm_GetGoodsValue(&ai_Chars[best->owner]) *
+          } else if ((float)gm_CharCash(&ai_Chars[bb->owner]) * w >
+                     (float)gm_CharCash(&ai_Chars[best->owner]) *
                          bestw) {
             bestw = w;
             best = bb;
@@ -2239,8 +2239,8 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
             if (best == 0) {
               bestw = w;
               best = bb;
-            } else if ((float)gm_GetGoodsValue(&ai_Chars[bb->owner]) * w >
-                       (float)gm_GetGoodsValue(&ai_Chars[best->owner]) *
+            } else if ((float)gm_CharCash(&ai_Chars[bb->owner]) * w >
+                       (float)gm_CharCash(&ai_Chars[best->owner]) *
                            bestw) {
               bestw = w;
               best = bb;
@@ -5162,8 +5162,8 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         }
       }
       if (ch->budget < 3200 ||
-          gm_GetGoodsValue(&ai_Chars[ch->bld->owner]) < 8000) {
-        v = min(ch->budget, gm_GetGoodsValue(&ai_Chars[ch->bld->owner]));
+          gm_CharCash(&ai_Chars[ch->bld->owner]) < 8000) {
+        v = min(ch->budget, gm_CharCash(&ai_Chars[ch->bld->owner]));
         for (i = 0; v < 32000 && i < ai_NEntries_pt7; i++) {
           if (!(ai_arEntries[i].flags & 6)) {
             k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
@@ -5599,8 +5599,8 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         }
       }
       if (ch->budget < 3200 ||
-          gm_GetGoodsValue(&ai_Chars[ch->bld->owner]) < 8000) {
-        v = min(ch->budget, gm_GetGoodsValue(&ai_Chars[ch->bld->owner]));
+          gm_CharCash(&ai_Chars[ch->bld->owner]) < 8000) {
+        v = min(ch->budget, gm_CharCash(&ai_Chars[ch->bld->owner]));
         for (i = 0; v < 32000 && i < ai_NEntries_pt7; i++) {
           if (!(ai_arEntries[i].flags & 6)) {
             k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);

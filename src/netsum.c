@@ -281,9 +281,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_PutList(r, "invFirst", "invObjects", "invAmount", "invBroken", &ns_CharObjs[c - ai_Chars]);
   ns_Uint(r, "jobKind", c->jobKind);
   ns_Int(r, "picture", c->picture);
-  ns_Int(r, "v190", c->v190);
-  ns_Int(r, "money", c->money);
-  /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `money` on every machine, and
+  ns_Int(r, "apPerRound", c->apPerRound);
+  ns_Int(r, "ap", c->actionPoints);
+  /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `ap` on every machine, and
      its player's machine takes their cost at the round change (main_BeginPlayerRound) */
   ns_Int(r, "apIncome", ns_ApIncome[c - ai_Chars]);
   ns_Int(r, "apCost", ns_ApCost[c - ai_Chars]);
@@ -302,7 +302,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Hex(r, "flags1cc", c->flags1cc);
   ns_Float(r, "loyalty", -1, c->loyalty);
   ns_Ints(r, "worth", c->worth, 4);
-  ns_Float(r, "mood3Rate", -1, c->mood3Rate);
+  ns_Float(r, "moneyDesireRate", -1, c->moneyDesireRate);
   ns_Hex(r, "flags1e8", c->flags1e8);
   ns_Hex(r, "goodsMask", c->goodsMask);
   ns_Int(r, "v1f0", c->v1f0);

@@ -2196,15 +2196,15 @@ int cm_SendCutsceneReady(void *p) {
   memcpy(m.data, p, 0x48);
   return cm_QueueSend(&m);
 }
-/* 0x4c5f60, sends message 0x5a: the money delta b of character a (its handler 0x4ccaa0 adds it to +0x194,
+/* 0x4c5f60, sends message 0x5a: the action point delta b of character a (its handler 0x4ccaa0 adds it to +0x194,
    clamped 0..0x32) */
 
-void cm_SendMoneyDelta(int charId, int delta) {
+void cm_SendApDelta(int charId, int delta) {
   G17MSG m;
 
-  m.type = CMMSG_MONEY_DELTA;
-  m.money.charId = charId;
-  m.money.delta = delta;
+  m.type = CMMSG_AP_DELTA;
+  m.apDelta.charId = charId;
+  m.apDelta.delta = delta;
   cm_QueueSend(&m);
 }
 /* the port's: adds v to b's round takings on every machine. An event that books its takings runs on one machine
@@ -6225,15 +6225,15 @@ int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4ccaa0, handler of message 0x5a (cm_SendMoneyDelta): adds m->money.delta to the AICHAR.money of the character
-   m->money.charId, kept in 0 .. AI_ACTION_POINTS_MAX; s->state is 1 when done, 2 (refused) and 1 returned when it
+/* 0x4ccaa0, handler of message 0x5a (cm_SendApDelta): adds m->apDelta.delta to the AICHAR.actionPoints of the character
+   m->apDelta.charId, kept in 0 .. AI_ACTION_POINTS_MAX; s->state is 1 when done, 2 (refused) and 1 returned when it
    is missing */
 
-int cm_ExMoneyDelta(G17MSG *m, G17STAT *s) {
+int cm_ExApDelta(G17MSG *m, G17STAT *s) {
   AICHAR *c;
   int v;
 
-  c = gm_FindChar(m->money.charId);
+  c = gm_FindChar(m->apDelta.charId);
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
@@ -6241,11 +6241,11 @@ int cm_ExMoneyDelta(G17MSG *m, G17STAT *s) {
   }
   if (c == 0)
     return 1;
-  v = m->money.delta + c->money;
+  v = m->apDelta.delta + c->actionPoints;
   v = v < 0 ? 0 : v;
   if (v >= AI_ACTION_POINTS_MAX)
     v = AI_ACTION_POINTS_MAX;
-  c->money = v;
+  c->actionPoints = v;
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;
@@ -6777,7 +6777,7 @@ int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
     cm_ExChrDelete,
     cm_ExCancelParty,
     cm_ExCutsceneReady,
-    cm_ExMoneyDelta,
+    cm_ExApDelta,
     cm_ExHeldRounds,
     cm_ExOfficeSwap,
     cm_ExAddSkill,

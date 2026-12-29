@@ -709,8 +709,8 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->jobKind, 1)
       cnt = c->picture - 0x639;
       LS_W(&cnt, 4)
-      LS_W(&c->v190, 4)
-      LS_W(&c->money, 4)
+      LS_W(&c->apPerRound, 4)
+      LS_W(&c->actionPoints, 4)
       LS_W(&c->spent198, 4)
       LS_W(&c->wage, 4)
       LS_W(&c->v1a0, 4)
@@ -724,7 +724,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->flags1cc, 4)
       LS_W(&c->loyalty, 4)
       LS_W(c->worth, 0x10)
-      LS_W(&c->mood3Rate, 4)
+      LS_W(&c->moneyDesireRate, 4)
       LS_W(&c->flags1e8, 4)
       LS_W(&c->goodsMask, 4)
       LS_W(&c->v1f0, 4)
@@ -2352,10 +2352,10 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->jobKind, 1)
     LS_R(&c->picture, 4)
     c->picture += 0x639;
-    LS_R(&c->v190, 4)
+    LS_R(&c->apPerRound, 4)
     if (ls_Version < 0x1003e)
-      c->v190 = 4;
-    LS_R(&c->money, 4)
+      c->apPerRound = 4;
+    LS_R(&c->actionPoints, 4)
     LS_R(&c->spent198, 4)
     LS_R(&c->wage, 4)
     LS_R(&c->v1a0, 4)
@@ -2373,7 +2373,7 @@ int ls_ReadCharacters(VFSFILE *f) {
     }
     LS_R(&c->loyalty, 4)
     LS_R(c->worth, 0x10)
-    LS_R(&c->mood3Rate, 4)
+    LS_R(&c->moneyDesireRate, 4)
     LS_R(&c->flags1e8, 4)
     LS_R(&c->goodsMask, 4)
     if (ls_Version >= 0x1002a)

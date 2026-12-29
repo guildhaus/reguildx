@@ -155,12 +155,12 @@ void sv_ResetScreenClip(void) {
   di_MaxX = d2_ScreenWidth - 8;
   di_MaxY = (int)d2_ScreenHVar;
 }
-/* 0x520f90, checks that the object o has room for n slots (+0x194); otherwise a message box with the text 0x74 (n); 1 when ok */
+/* 0x520f90, checks that the character o has n action points (+0x194); otherwise a message box with the text 0x74 (n); 1 when ok */
 
-int sv_CheckMoney(AICHAR *o, int n) {
+int sv_CheckActionPoints(AICHAR *o, int n) {
   char buf[0x80];
 
-  if (o->money < n && n != 0) {
+  if (o->actionPoints < n && n != 0) {
     txt_Format(buf, TXT_FEEDBACK_KEINE_AP, n);
     sv_MessageBox((intptr_t)buf, 0);
     return 0;
@@ -1344,7 +1344,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       strcpy(buf, name);
       d2_SetObjText(sv_ButtonPrivileges, buf);
     }
-    sprintf(buf, "%i", ai_Chars[ai_PlayerId].money);
+    sprintf(buf, "%i", ai_Chars[ai_PlayerId].actionPoints);
     d2_DrawText(d2_WinsTbl[sv_BarWindow].x + 0x23a, 0x17, d2_ScreenSurf, buf, 0);
     if (sv_ButtonCompare != -1)
       d2_MoveObj(d2_WinsTbl[sv_BarWindow].x + d2_TextDrawnW + 0x23d, 0x18,

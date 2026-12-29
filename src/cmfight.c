@@ -3372,7 +3372,7 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
 
   oa = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   ob = gm_Query(a->objList, 2, 6, 0, ob_LAGERFLAECHE);
-  v = gm_GetGoodsValue(t);
+  v = gm_CharCash(t);
   v = v < 0 ? 0 : v;
   v = v < 0x9c400 ? v : 0x9c400;
   v = (int)(((double)(unsigned int)cm_LootRandom(0x32) * 0.001 + 0.07) * v);
@@ -3996,7 +3996,7 @@ void cm_FightEndDialog(G28REC *a) {
       ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE);
       if (ob == 0)
         ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
-      v = gm_GetGoodsValue(cm_FightDefender);
+      v = gm_CharCash(cm_FightDefender);
       v = v < 0x9c400 ? v : 0x9c400;
       v = (int)((float)((double)cm_EndRandom(0x32) * 0.001 + 0.07) *
                 (v < 0 ? 0 : v));
@@ -4114,7 +4114,7 @@ void cm_FightEndDialog(G28REC *a) {
       p = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE);
       if (p == 0)
         p = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
-      v = gm_GetGoodsValue(cm_FightDefender);
+      v = gm_CharCash(cm_FightDefender);
       v = v < 0x9c400 ? v : 0x9c400;
       v = (int)((float)((double)cm_EndRandom(0x32) * 0.001 + 0.07) *
                 (v < 0 ? 0 : v));

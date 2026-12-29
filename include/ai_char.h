@@ -64,7 +64,7 @@ typedef struct
 #define AI_CREST_PICTURE 0x59a
 #define AI_CRESTS 8
 
-/* the most action points a character holds (AICHAR.money; cm_ExMoneyDelta keeps it in 0 .. this) */
+/* the most action points a character holds (AICHAR.actionPoints; cm_ExApDelta keeps it in 0 .. this) */
 #define AI_ACTION_POINTS_MAX 0x32
 
 /* the title levels (AICHAR.level): gv_CheckRankUp raises a character no higher than AI_LEVEL_LAST, the title
@@ -262,8 +262,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   char pad189[3];
   int picture; /* 0x18c, the portrait picture of the head record (gm_ChooseHeadIcon; the player's INIT_PLAYER.modelId,
                   main_CreateStartCouple), shared. Windows draw gm_Portrait: the head the body shows when it has one */
-  int v190; /* 0x190, a sum the round change prints on the player's balance page (text 0x1eff, main.c 0x5384e0) */
-  int money;    /* 0x194, the character's action points, 0 .. AI_ACTION_POINTS_MAX (sv_CheckMoney, cm_ExMoneyDelta) */
+  int apPerRound; /* 0x190, the AP per round the round change prints on the player's balance page (text 0x1eff, main.c 0x5384e0) */
+  int actionPoints; /* 0x194, 0 .. AI_ACTION_POINTS_MAX (sv_CheckActionPoints, cm_ExApDelta) */
   int spent198; /* 0x198, the money paid for goods bought (cm.c 0x4c70b0 adds count * price, unless the
                    goods go to an object of kind 0x1db / 0x1dc) */
   int wage; /* 0x19c, the wage the character was paid in the last round settlement (main_SettleRound sends it as a field delta) */
@@ -320,7 +320,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       [4]; /* 0x1d4, the character's worth (gm_GetWorth) of the last rounds, worth[3] the newest
               (gm_UpdateWorthMood shifts it); saved and loaded as one block (ls_WriteCharacters) */
   float
-      mood3Rate; /* 0x1e4, scales the base growth of mood need 3; message 0x1a keeps it in sync */
+      moneyDesireRate; /* 0x1e4, scales the base growth of desire 3 (GELD, money); message 0x1a keeps it in sync */
   unsigned int
       flags1e8; /* 0x1e8, AI_CHF3_*; 1 at creation for the kinds 3 / 0x10 / 0x13 (gm_CreateCharacter) */
   unsigned int

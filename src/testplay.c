@@ -210,12 +210,12 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
       netsum_Trace("testplayer: skipped \"%s\": the master's exam runs", line);
       return;
     }
-    if (me->money < ai_ProfessionCost(me, group)) {
-      netsum_Trace("testplayer: skipped \"%s\": %d action points", line, me->money);
+    if (me->actionPoints < ai_ProfessionCost(me, group)) {
+      netsum_Trace("testplayer: skipped \"%s\": %d action points", line, me->actionPoints);
       return;
     }
   }
-  netsum_Trace("testplayer: \"%s\" (job %d, action points %d)", line, me->jobId, me->money);
+  netsum_Trace("testplayer: \"%s\" (job %d, action points %d)", line, me->jobId, me->actionPoints);
   pcmd_ChangeProfession(group);
 }
 
@@ -617,7 +617,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     pcmd_TestLevel(st->args[0]);
     return;
   case TP_POINTS:
-    netsum_Trace("testplayer: \"%s\" (action points %d)", line, me->money);
+    netsum_Trace("testplayer: \"%s\" (action points %d)", line, me->actionPoints);
     pcmd_TestActionPoints(st->args[0]);
     return;
   case TP_SPOUSE:
@@ -891,15 +891,15 @@ static int tp_OrderOffered(int order) {
   return ord_DispatchOrder(order, &ai_Chars[ai_PlayerId], &m) == TP_ORDER_LISTED;
 }
 
-/* whether the player has the action points and the money a window asks (sv_CheckMoney, sv_CheckGoodAmount, which
+/* whether the player has the action points and the money a window asks (sv_CheckActionPoints, sv_CheckGoodAmount, which
    would show a box instead); traced as skipped when not */
 static int tp_Affords(const char *line, int points, int price) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   int money = gm_SumSlotAmounts(me->inventory, ai_TownSlot);
 
-  if (me->money >= points && money >= price)
+  if (me->actionPoints >= points && money >= price)
     return 1;
-  netsum_Trace("testplayer: skipped \"%s\": %d action points and %d money for %d and %d", line, me->money, money,
+  netsum_Trace("testplayer: skipped \"%s\": %d action points and %d money for %d and %d", line, me->actionPoints, money,
                points, price);
   return 0;
 }
@@ -1171,7 +1171,7 @@ static void tp_Threat(const TPSTEP *st, const char *line) {
 
   if (c == 0 || !tp_Affords(line, TP_THREAT_COST, 0))
     return;
-  cm_SendMoneyDelta(me->netId, -TP_THREAT_COST);
+  cm_SendApDelta(me->netId, -TP_THREAT_COST);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_DROHEN;
   msg.to = c->netId;
@@ -1207,7 +1207,7 @@ static void tp_Denounce(const TPSTEP *st, const char *line) {
   msg.arg[1] = me->netId;
   msg.arg[2] = judge->netId;
   tp_SendDeed(line, &msg, judge);
-  cm_SendMoneyDelta(me->netId, -TP_DENOUNCE_COST);
+  cm_SendApDelta(me->netId, -TP_DENOUNCE_COST);
 }
 
 /* PAMPHLET: the pamphlet window's message 0x35 (lcdom.c) about the k-th other player character */
@@ -1268,7 +1268,7 @@ static void tp_LateInsult(const TPSTEP *st, const char *line) {
 
   if (c == 0 || !tp_Affords(line, LC_INSULT_COST, 0))
     return;
-  cm_SendMoneyDelta(me->netId, -LC_INSULT_COST);
+  cm_SendApDelta(me->netId, -LC_INSULT_COST);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_BELEIDIGUNG;
   msg.to = me->netId;
@@ -1290,7 +1290,7 @@ static void tp_Intimidate(const TPSTEP *st, const char *line) {
 
   if (c == 0 || !tp_Affords(line, TP_INTIMIDATE_COST, 0))
     return;
-  cm_SendMoneyDelta(me->netId, -TP_INTIMIDATE_COST);
+  cm_SendApDelta(me->netId, -TP_INTIMIDATE_COST);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_FURCHT_EINFLOESSEN;
   msg.to = me->netId;
@@ -1992,10 +1992,10 @@ static void tp_Exam(const TPSTEP *st, const char *line) {
 
   (void)st;
   if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0 || served < 1.0f ||
-      gm_TitlesLeft(me->jobId) + 1 > 6 || me->money < 4) {
+      gm_TitlesLeft(me->jobId) + 1 > 6 || me->actionPoints < 4) {
     netsum_Trace("testplayer: skipped \"%s\": an exam runs, the title period is %d percent served, no title is "
                  "left (job %d) or %d action points",
-                 line, (int)(served * 100.0f), me->jobId, me->money);
+                 line, (int)(served * 100.0f), me->jobId, me->actionPoints);
     return;
   }
   netsum_Trace("testplayer: \"%s\" (job %d, event id %d)", line, me->jobId, ai_EventId);
@@ -2009,9 +2009,9 @@ static void tp_Talent(const TPSTEP *st, const char *line) {
   int talent = st->args[0], price;
 
   if (talent < 0 || talent >= 5 || he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_TALENT_SPIELER) != 0 ||
-      me->skills[talent] >= 0xfc || me->money < (price = lc_TalentPrice(talent))) {
+      me->skills[talent] >= 0xfc || me->actionPoints < (price = lc_TalentPrice(talent))) {
     netsum_Trace("testplayer: skipped \"%s\": no talent %d to train, a training runs or %d action points", line,
-                 talent, me->money);
+                 talent, me->actionPoints);
     return;
   }
   netsum_Trace("testplayer: \"%s\" (talent %d at %d, price %d)", line, talent, me->skills[talent], price);
@@ -2641,14 +2641,14 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
   memset(val, 0, sizeof(val));
   for (k = 0; k < 0x300 && n < 8; k++) {
     c = &ai_Chars[k];
-    if (AICHAR_IS_HUMAN(c->kind) && c->health > 0 && c->heldRounds == 0 && gm_GetGoodsValue(c) >= st->args[2])
+    if (AICHAR_IS_HUMAN(c->kind) && c->health > 0 && c->heldRounds == 0 && gm_CharCash(c) >= st->args[2])
       party.members[n++] = c->netId;
   }
   for (k = 0; k < 0x300; k++) {
     c = &ai_Chars[k];
     if (c->health == 0 || c->heldRounds != 0 ||
         (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_CITIZEN && c->kind != AICHAR_FOUNDER) ||
-        (v = gm_GetGoodsValue(c)) < st->args[2])
+        (v = gm_CharCash(c)) < st->args[2])
       continue;
     for (i = 0; i < 8 && best[i] != -1 && v <= val[i]; i++)
       ;

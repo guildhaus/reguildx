@@ -159,8 +159,8 @@ struct AICHAR;
 int gm_BathObjectCount(
     struct AIBLD *
         b); /* 0x50cf60, f3gm.c: 1 + the kitchen / bath objects of the building (as poker.h) */
-void gm_SendMoneyDelta(
-    int a, int b); /* 0x50cc50, f3gm.c: forwards to cm_SendMoneyDelta */
+void gm_SendApDelta(
+    int a, int b); /* 0x50cc50, f3gm.c: forwards to cm_SendApDelta */
 int amt_GetKindLevel(
     int k); /* 0x4e7c40, amt.c: the level of the office kind k */
 extern struct SBBANK *

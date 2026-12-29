@@ -633,7 +633,7 @@ void he_GypsySlowdown(AICHAR *pl, AICHAR *per) {
 
 /* 0x573e30, the second step of the event 0x9d (state 1 of he_RunGypsyApproach): the event's own character pl pays the fee n
    for the approach a (a < 2: 2 + random(2); a == 2: 3 + random(2); a == 3: 3 + random(3); a == 4: 3 + random(4); else
-   4 + random(4)): with the money he is charged n (gm_SendMoneyDelta) and told (the news 0x5fa, the text 0x41db with n)
+   4 + random(4)): with the AP he is charged n (gm_SendApDelta) and told (the news 0x5fa, the text 0x41db with n)
    with the voice "_NACHRICHTEN_ZIGEUNER_00"; without it the approach a strikes himself (he_GypsyApproach (pl, pl, a)).
    "Fee" is a reasoned guess from that effect. */
 void he_GypsyFee(AICHAR *pl, int a) {
@@ -650,8 +650,8 @@ void he_GypsyFee(AICHAR *pl, int a) {
     n = util_Random(4) + 3;
   else
     n = util_Random(4) + 4;
-  if (pl->money >= n) {
-    gm_SendMoneyDelta(pl->netId, -n);
+  if (pl->actionPoints >= n) {
+    gm_SendApDelta(pl->netId, -n);
     txt_Format(text, TXT_MN_FLUCH_WIRKEN_EVENT_TRIBUT, n);
     he_Notice(pl->netId, -1, text, 1, 0x5fa, "_NACHRICHTEN_ZIGEUNER_00");
   } else {
@@ -672,7 +672,7 @@ void he_AllocGypsyCurse(AIJOB *e) {
   e->end.min = util_Random(0x10) + 5;
 }
 /* 0x573fb0, the run of the event 0x9e: -2 / -1 free; the stage + 1; the cursed character +0xb0 and the gypsy +0xac
-   (gm_FindChar); the cursed one's money +0x194 (n) is taken -n and the gypsy gets n / 2 (at least 2) (gm_SendMoneyDelta);
+   (gm_FindChar); the cursed one's action points (n) are taken -n and the gypsy gets n / 2 (at least 2) (gm_SendApDelta);
    while the stage stays below 2 the due clock +0x52 moves 24 hours ahead (gm_AddTime), else the event is freed. The
    port's: a shared kind, run in the events' region on every machine, its payments in place */
 
@@ -689,14 +689,14 @@ void he_RunGypsyCurse(AIJOB *e) {
   a = gm_FindChar(g->curseCursed);
   b = gm_FindChar(g->curseGypsy);
   if (a != 0) {
-    n = a->money;
+    n = a->actionPoints;
     if (n != 0) {
-      gm_SendMoneyDelta(a->netId, -n);
+      gm_SendApDelta(a->netId, -n);
       x = n / 2;
       if (x <= 2)
         x = 2;
       if (b != 0)
-        gm_SendMoneyDelta(b->netId, x);
+        gm_SendApDelta(b->netId, x);
     }
     if (e->stage < 2) {
       gm_AddTime(&e->end, 0x18, 0, 0);
@@ -1179,8 +1179,8 @@ void he_AllocPettyLoss(AIJOB *e) {
   gm_AddTime(&e->end, util_Random(2), util_Random(0x1e), 0);
 }
 /* 0x5751e0, the run of the event 0xa3 (alloc he_AllocPettyLoss): -1 / -2, a stage above 3 or no character netId
-   (gm_FindChar): freed. Else the stage advances and the next run is due in 3 + random(3) hours; a character with money
-   loses 1 + random(2) of it when a first such draw is below his money, else all of it (gm_SendMoneyDelta); one of the
+   (gm_FindChar): freed. Else the stage advances and the next run is due in 3 + random(3) hours; a character with AP
+   loses 1 + random(2) of them when a first such draw is below his AP, else all of it (gm_SendApDelta); one of the
    kinds 6 / 7 is told (the news 0x5fb, the text 0x1008 with the amount); past the stage 3 the event is due now (and freed then).
    "Petty loss" is a reasoned guess from that effect. The port's: a shared kind, run in the events' region on every
    machine: its draws from the events' stream, its payment in place, its news a notice */
@@ -1196,13 +1196,13 @@ void he_RunPettyLoss(AIJOB *e) {
   }
   e->stage++;
   gm_AddTime(&e->end, util_Random(3) + 3, 0, 0);
-  if (per->money < 1)
+  if (per->actionPoints < 1)
     return;
-  if (util_Random(2) + 1 < per->money)
+  if (util_Random(2) + 1 < per->actionPoints)
     x = util_Random(2) + 1;
   else
-    x = per->money;
-  gm_SendMoneyDelta(per->netId, -x);
+    x = per->actionPoints;
+  gm_SendApDelta(per->netId, -x);
   if (AICHAR_IS_HUMAN(per->kind)) {
     txt_Format(text, TXT_OBJ_SUB_MB_OPFER_VOODOOPUPPE_ERFOLG, x);
     he_Notice(per->netId, -1, text, 0, 0x5fb, 0);
@@ -1276,10 +1276,10 @@ void he_GiveDomizilGood(AICHAR *per) {
     cm_SendExSellObject(per->netId, -1, want.item, 1, ai_TownSlot, 0);
   }
 }
-/* 0x575540, the middle outcome of the event 0xa4: the character +4 is credited 3 + random (4) money (gm_SendMoneyDelta) */
+/* 0x575540, the middle outcome of the event 0xa4: the character +4 is credited 3 + random (4) AP (gm_SendApDelta) */
 
 void he_EventGoodMoney(AICHAR *per) {
-  gm_SendMoneyDelta(per->netId, util_Random(4) + 3);
+  gm_SendApDelta(per->netId, util_Random(4) + 3);
 }
 /* 0x575570, the low outcome of the event 0xa4: the character +4 is credited the price of good 0x2b7 (gm_GoodsPrice)
    times (2 * random + 1) (cm_SendMoveGoodsUnchecked) */

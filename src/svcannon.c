@@ -875,7 +875,7 @@ void ai_CannonPanel(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run) {
   d2_SetObjFont(m, 0x54);
   txt_Format(buf, (intptr_t)"%T %a",
              gm_CharCurrency(&ai_Chars[ai_PlayerId], ai_TownSlot),
-             ai_Chars[ai_PlayerId].money);
+             ai_Chars[ai_PlayerId].actionPoints);
   m = d2_CreateWinText(d2_WinsTbl[d2_LastWindow].w / 2, 0x23, buf, d2_LastWindow);
   d2_Objs_ptr[m].centred = 1;
   d2_Objs_ptr[m].w = d2_WinsTbl[d2_LastWindow].w / 2;

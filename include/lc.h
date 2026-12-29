@@ -702,7 +702,7 @@ void ai_FindCandidateIds(struct AICHAR *p, int *n, int *out); /* 0x5c64c0, lcamt
 /* the order numbers of the privileges panel (ord.c ord_OrderHandlers) whose windows the test player runs */
 enum { LC_ORDER_MEDICUS = 2, LC_ORDER_INSULT = 8, LC_ORDER_DIVORCE = 14, LC_ORDER_DEPOSE = 18,
        LC_ORDER_EMBEZZLE = 33, LC_ORDER_DISMISSAL = 50 };
-/* the action points the orders' windows ask (sv_CheckMoney) */
+/* the action points the orders' windows ask (sv_CheckActionPoints) */
 #define LC_MEDICUS_COST 2
 #define LC_DIVORCE_COST 8
 #define LC_INSULT_COST 2

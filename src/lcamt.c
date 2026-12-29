@@ -4214,7 +4214,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
   d2_PointerObj = -1;
   do {
     if (giftBtn != -1) {
-      if (gm_GetGoodsValue(&ai_Chars[ai_PlayerId]) <= 0)
+      if (gm_CharCash(&ai_Chars[ai_PlayerId]) <= 0)
         d2_SetObjEnabled(giftBtn, 0);
       else
         d2_SetObjEnabled(giftBtn, 1);
@@ -4248,7 +4248,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
 }
 /* 0x5c6050, the gift window "misc\geschenck" (1133 B): the player (giver, the player's character record) gives chr
    money. The least gift is 0.5 % of the player's worth (gm_GetWorth), at least 0x640, the most 5 % of the worth or
-   the player's money (gm_GetGoodsValue), whichever is less, at least 0xc80 (none: returns 0). A giver whose power
+   the player's money (gm_CharCash), whichever is less, at least 0xc80 (none: returns 0). A giver whose power
    bit 0x20 (AICHAR.flags1c8, a gift given this round) is set sees the text 0x1f4f only; else the caption
    0x1f4c, the amount slider (text 0x1f4d with chr's name, in the player's money) and the buttons of the text 0x1f4e
    (give, close). Give: when the player has the amount (sv_CheckGoodAmount) the group "gift" moves it from the giver
@@ -4272,7 +4272,7 @@ int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
   least = max(0x640, (int)(gm_GetWorth(ai_Chars[ai_PlayerId].id) * 0.005f));
   most = max(0xc80,
              (int)min((float)(gm_GetWorth(ai_Chars[ai_PlayerId].id) * 0.05f),
-                      (float)gm_GetGoodsValue(&ai_Chars[ai_PlayerId])));
+                      (float)gm_CharCash(&ai_Chars[ai_PlayerId])));
   if (most <= 0)
     return 0;
   used = (giver->flags1c8 >> 5) & 1;
@@ -5336,7 +5336,7 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
   char note[0x100];
   int slot;
 
-  cm_SendMoneyDelta(ch->netId, -LC_MEDICUS_COST);
+  cm_SendApDelta(ch->netId, -LC_MEDICUS_COST);
   txt_Format(text, TXT_PA_MEDICUS_MENU_JA);
   if ((short)util_Random(2) != 0) {
     txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 1);
@@ -5352,11 +5352,11 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
 }
 
 /* 0x5c8bc0, the medicus order's ask (ord_MedicusOrder, kind 3) on the hurt or sick character ch (803 B): a character
-   of another kind than 6 / 7 with at least 2 in money pays the medicus 2 and gets the order's flag 0x40, and in
+   of another kind than 6 / 7 with at least 2 AP pays the medicus 2 and gets the order's flag 0x40, and in
    one of two cases is healed by half its hurt (v024), cured of a disease and the player paid 2 % of its worth:
    0x11; else 0. A kind 6 / 7 character's player gets the window "privillegien\medicus" with the offer (0x1d3b,
-   the price 2 % of the worth) and its two buttons: yes pays 2 (sv_CheckMoney / sv_CheckGoodAmount), and in one of
-   two cases cures a disease and pays the price to the player (the texts 0x1d3c + 0x1d3d / 0x1d3e), waits for the
+   the price 2 % of the worth) and its two buttons: yes pays 2 (sv_CheckActionPoints / sv_CheckGoodAmount), and in one
+   of two cases cures a disease and pays the price to the player (the texts 0x1d3c + 0x1d3d / 0x1d3e), waits for the
    flag 0x40 to be set and shows the text: 0x81; no or the right button closes the window: 2 */
 int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   int price;
@@ -5371,11 +5371,11 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   (void)m;
   ret = 2;
   if (!AICHAR_IS_HUMAN(ch->kind)) {
-    if (ch->money < LC_MEDICUS_COST)
+    if (ch->actionPoints < LC_MEDICUS_COST)
       return 0;
     heal = abs(ch->v024) / 2;
     price = (int)(gm_GetWorth(ch->id) * 0.02f);
-    cm_SendMoneyDelta(ch->netId, -LC_MEDICUS_COST);
+    cm_SendApDelta(ch->netId, -LC_MEDICUS_COST);
     cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
     if ((short)util_Random(2) != 0) {
       cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, price);
@@ -5396,7 +5396,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
-        if (sv_CheckMoney(ch, LC_MEDICUS_COST) != 0 &&
+        if (sv_CheckActionPoints(ch, LC_MEDICUS_COST) != 0 &&
             sv_CheckGoodAmount(ch, price, ai_TownSlot) != 0) {
           lc_PayMedicus(ch, price, text);
           yes = -1;
@@ -5428,7 +5428,7 @@ int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
   int slot;
 
   none = -1;
-  cm_SendMoneyDelta(ch->netId, -LC_DIVORCE_COST);
+  cm_SendApDelta(ch->netId, -LC_DIVORCE_COST);
   cm_BeginFieldBlock(ch, ch->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
   slot = cm_SendFieldValues();
@@ -5447,7 +5447,7 @@ int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
    (relatives[0], field 0x5c) and the spouse's spouse and family word (field 0x50) to -1 and pays the spouse 8 % of
    its worth: 0x11. A kind 6 / 7 character's player gets the window "privillegien\scheidung" with the offer
    (0x1d8f: the text 0x114 + b00d (+ 10 for sex), 8, the price 8 % of the worth plus 4 %, the spouse's id); its
-   first button pays 8 and the price (sv_CheckMoney / sv_CheckGoodAmount), sends the same fields and the money,
+   first button pays 8 and the price (sv_CheckActionPoints / sv_CheckGoodAmount), sends the same fields and the money,
    each waited for, and prints 0x1d90: 0x81; the second button or the right button close it: 2, else 0 */
 int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   int win;
@@ -5463,13 +5463,13 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   none = -1;
   done = 0;
   if (!AICHAR_IS_HUMAN(ch->kind)) {
-    if (ch->money < LC_DIVORCE_COST)
+    if (ch->actionPoints < LC_DIVORCE_COST)
       return 0x22;
     worth = (float)gm_GetWorth(ch->id);
-    if (gm_GetGoodsValue(ch) / worth < 0.12)
+    if (gm_CharCash(ch) / worth < 0.12)
       return 0x22;
     spouse = gm_FindChar(ch->relatives[0]);
-    cm_SendMoneyDelta(ch->netId, -LC_DIVORCE_COST);
+    cm_SendApDelta(ch->netId, -LC_DIVORCE_COST);
     cm_BeginFieldBlock(ch, ch->netId);
     cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
     cm_SendFieldDeltas();
@@ -5501,7 +5501,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        if (sv_CheckMoney(ch, LC_DIVORCE_COST) != 0 &&
+        if (sv_CheckActionPoints(ch, LC_DIVORCE_COST) != 0 &&
             sv_CheckGoodAmount(ch, price, ai_TownSlot) != 0) {
           lc_Divorce(ch, spouse, price);
           io_PrintText((intptr_t)"$C");
@@ -5582,7 +5582,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
           sv_PopRequest = 1;
         } else {
           cm_SendRelations(me->netId, victim->netId, -26, 1);
-          cm_SendMoneyDelta(me->netId, -2);
+          cm_SendApDelta(me->netId, -2);
           txt_Format(text, TXT_PA_ERPRESSUNG_MENU_MISSLUNGEN, victim->id);
           sv_MessageBox((intptr_t)text, 0);
           ret = 0;
@@ -5606,7 +5606,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
    blackmail message 0x45 goes out as ai_BlackmailWindow sends it (the clock 0x60 hours ahead is computed but not
    used); both 0x10. A player gets the window "privillegien\erpressung" (caption 0x1d55, a scrolled list): one
    amount row per culprit me holds evidence of (gv_RankCulpritsAll, as the evidence book ai_EvidenceBookWindow
-   lists them, "%i (%i) %s"; none: the text 0x1d50). A clicked row, the player paying 2 (sv_CheckMoney): a
+   lists them, "%i (%i) %s"; none: the text 0x1d50). A clicked row, the player paying 2 (sv_CheckActionPoints): a
    culprit with powerFlags 0x200 gives the text 0x1d52, fewer than 3 open evidences the text 0x1d51, else the
    blackmail window ai_BlackmailWindow (closing this one once it sent) and the result 0x92; else 0x20. The AI's ask
    runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its blackmail
@@ -5695,7 +5695,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
     if (d2_ClickId != -1) {
       for (i = 0; i < n; i++) {
         if (d2_PointerObj == rows[i].ctl[0]) {
-          if (sv_CheckMoney(me, 2) != 0) {
+          if (sv_CheckActionPoints(me, 2) != 0) {
             if ((rows[i].rec->flags1c8 & AI_CHF_BLACKMAILED) != 0) {
               txt_Format(warn, TXT_PA_ERPRESSUNG_EVENT_VERSUCH_UNMOEGLICH + 2,
                          rows[i].rec->id);
@@ -5742,15 +5742,15 @@ int lc_SendInsult(AICHAR *victim, unsigned short *text1, unsigned short *text2) 
   msg.letter.victim = victim->netId;
   h = cm_SendLongMessage(&msg);
   state = cm_AwaitSlot(h, SV_FRAME_WAIT);
-  cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -LC_INSULT_COST);
+  cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -LC_INSULT_COST);
   return state;
 }
 
 /* 0x5c9990, the blackmail contact's letter window "misc\perga_rolle" (the pick callback ai_BlackmailContact hands
    ai_AmountMenu) for the picked character ch: one already marked (powerFlags 0x400) gives the text 0x1d7f and 0.
    Else the offer 0x1d67 (ch's id, 2, the word 0x1d68 / 0x1d69 by ch's sex) on the parchment (ai_ShowWindowRow).
-   Button 0, the player paying 2 (sv_CheckMoney): the letter 0x47 (the player to the player, letter.victim ch, two
-   random texts 0x1d6d + 0..8 / 0x1d76 + 0..8, flags 2, sent now), waited for, the player pays 2 and gets the text
+   Button 0, the player paying 2 (sv_CheckActionPoints): the letter 0x47 (the player to the player, letter.victim ch,
+   two random texts 0x1d6d + 0..8 / 0x1d76 + 0..8, flags 2, sent now), waited for, the player pays 2 and gets the text
    0x1d6a; sv_PopRequest 3, returns 1. Button 1: sv_PopRequest 2; the right button 1 */
 
 int ai_BlackmailContactWindow(AICHAR *ch, int n) {
@@ -5787,7 +5787,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
   do {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], LC_INSULT_COST) != 0) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], LC_INSULT_COST) != 0) {
           lc_SendInsult(ch, &text1, &text2);
           txt_Format(text, TXT_PA_BELEIDIGUNG_JA, text1, ch->id, text2);
           sv_MessageBox((intptr_t)text, 0);
@@ -5842,7 +5842,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
       msg.letter.victim = victim->netId;
       cm_SendLongMessage(&msg);
     }
-    cm_SendMoneyDelta(me->netId, -2);
+    cm_SendApDelta(me->netId, -2);
     return 0x10;
   } else {
     char text[0x40];
@@ -5861,7 +5861,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
 }
 /* 0x5c9df0, the intimidation window "privillegien\furcht_einfloessen" (the pick callback of the intimidation order
    0x5c9ff0's amount menu) for the picked character ch: the offer 0x1d62 (ch's id twice, 2, its id). Button 0, the player paying 2
-   (sv_CheckMoney): the player pays 2 and sends the message 0x4b (the player to the player, arg[0] the player,
+   (sv_CheckActionPoints): the player pays 2 and sends the message 0x4b (the player to the player, arg[0] the player,
    arg[1] ch, flags 2, sent now), then the text 0x1d63 with the clock 0x18 hours ahead and ch's id; sv_PopRequest 4,
    returns 1. Button 1: sv_PopRequest 2; the right button 1 */
 
@@ -5883,8 +5883,8 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
   do {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
-          cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -2);
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 2) != 0) {
+          cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -2);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_FURCHT_EINFLOESSEN;
           msg.to = ai_Chars[ai_PlayerId].netId;
@@ -5927,7 +5927,7 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
     victim = gm_FindChar(m->target);
     if (victim == 0)
       return 0x60;
-    cm_SendMoneyDelta(me->netId, -2);
+    cm_SendApDelta(me->netId, -2);
     {
       AIMSG msg;
 
@@ -5965,8 +5965,8 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
    other than its current one (else 0x60): it sets it (gv_SetTableRecord), pays 2 and sets the flag: 0. A player gets
    the window (caption 0x1ba9) with the decision's text by its valueText (0: the number with a slider min .. max;
    1: the names 0x13dd + it; 2: a switch 0x13e7 - cur; 3: the names 0x13ec + it; others: 0 at once); the apply button
-   is enabled once the value differs. Button 0, me paying 2 (sv_CheckMoney): the new value (a switch: 1 - cur), the
-   set waited for, me pays 2 and the flag is set: 0x80; button 1 or the right button close it */
+   is enabled once the value differs. Button 0, me paying 2 (sv_CheckActionPoints): the new value (a switch: 1 - cur),
+   the set waited for, me pays 2 and the flag is set: 0x80; button 1 or the right button close it */
 
 int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
   int flag;
@@ -5990,14 +5990,14 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     AIDEC rec;
 
-    if (me->money < 2)
+    if (me->actionPoints < 2)
       return 0x20;
     if (gv_GetTableRecord(m->law, &rec) == 0)
       return 0x60;
     if (m->value == rec.cur || m->value > rec.max || m->value < rec.min)
       return 0x60;
     gv_SetTableRecord(me, rec.id, m->value);
-    cm_SendMoneyDelta(me->netId, -2);
+    cm_SendApDelta(me->netId, -2);
     cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, flag, 0);
   }
   if (me->kind == AICHAR_PLAYER) {
@@ -6065,7 +6065,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
         sv_PopRequest = 1;
       if (d2_ClickId != -1) {
         if (d2_ClickId == D2CLICK_TEXT) {
-          if (sv_CheckMoney(me, 2) != 0) {
+          if (sv_CheckActionPoints(me, 2) != 0) {
             if (rec.valueText == 2) {
               v = 1;
               from = rec.cur;
@@ -6077,7 +6077,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
             h = gv_SetTableRecord(me, rec.id, v - from);
             if (h != -1) {
               cm_AwaitSlot(h, SV_FRAME_WAIT);
-              cm_SendMoneyDelta(me->netId, -2);
+              cm_SendApDelta(me->netId, -2);
               cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, flag, 0);
             }
             sv_PopRequest = 1;
@@ -6211,17 +6211,17 @@ int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
   int h;
 
   cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
-  cm_SendMoneyDelta(me->netId, -LC_EMBEZZLE_COST);
+  cm_SendApDelta(me->netId, -LC_EMBEZZLE_COST);
   h = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
   return cm_AwaitSlot(h, SV_FRAME_WAIT);
 }
 
 /* 0x5ca860, the embezzlement order's ask "privillegien\unterschlagung" (kinds 3 / 4) for the character me: the office
    holder owner (me for kind 3, m->partner for kind 4; none or another kind: 0x60) embezzles (25 .. 200) * 0.005 of
-   its wage (gm_CharacterWages' ORDWAGES.amount). The AI (not kind 6) needs 4 in money (else 0x20): the sum is paid to
+   its wage (gm_CharacterWages' ORDWAGES.amount). The AI (not kind 6) needs 4 AP (else 0x20): the sum is paid to
    me (cm_SendMoveGoodsUnchecked from -1), me pays 4 and owner's flag 0x400000 (powerFlags) is set: 0. A player gets the
-   window with the offer 0x1dc2 (me's id); button 0, me paying 4 (sv_CheckMoney), does the same, waits for the flag's
-   send and shows the text 0x1dc3 with the sum: 0x90; button 1 or the right button close it */
+   window with the offer 0x1dc2 (me's id); button 0, me paying 4 (sv_CheckActionPoints), does the same, waits for the
+   flag's send and shows the text 0x1dc3 with the sum: 0x90; button 1 or the right button close it */
 
 int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
   char text[0x100];
@@ -6239,10 +6239,10 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
   }
   sum = lc_EmbezzleSum(owner);
   if (me->kind != AICHAR_PLAYER) {
-    if (me->money < LC_EMBEZZLE_COST)
+    if (me->actionPoints < LC_EMBEZZLE_COST)
       return 0x20;
     cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
-    cm_SendMoneyDelta(me->netId, -LC_EMBEZZLE_COST);
+    cm_SendApDelta(me->netId, -LC_EMBEZZLE_COST);
     cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
   } else {
     win = d2_OpenForm(0, 0, "privillegien\\unterschlagung");
@@ -6254,7 +6254,7 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
     do {
       if (d2_ClickId != -1) {
         if (d2_ClickId == D2CLICK_TEXT) {
-          if (sv_CheckMoney(me, LC_EMBEZZLE_COST) != 0) {
+          if (sv_CheckActionPoints(me, LC_EMBEZZLE_COST) != 0) {
             lc_Embezzle(me, owner, sum);
             txt_Format(text, TXT_PA_UNIQUE_UNTERSCHLAGUNG_FEEDBACK, sum);
             sv_MessageBox((intptr_t)text, 0);
@@ -6275,8 +6275,8 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
 /* 0x5caab0, the bewitch window "privillegien\becircen" (the amount menu callback of 0x5cacd0, with the picked
    character ch). A ch of the player's own sex gets the text 0x1db1 (with 0x1db3 for a woman, 0x1db2 for a man)
    and 0. Else the window with the text 0x1db4 (ch twice) and a slider 1 .. 5; its first button, when the player
-   has the slider's amount (sv_CheckMoney), pays it for ch's relation (ai_RelationGain), takes it from the
-   player (cm_SendMoneyDelta), sends the relation change to ch (cm_SendRelations), tells it (0x1db5, ch twice)
+   has the slider's amount (sv_CheckActionPoints), pays it for ch's relation (ai_RelationGain), takes it from the
+   player (cm_SendApDelta), sends the relation change to ch (cm_SendRelations), tells it (0x1db5, ch twice)
    and closes with 1; the second button or a right click close it. Returns 1 once ch was bewitched, else 0 */
 
 int ai_BewitchWindow(AICHAR *ch, int n) {
@@ -6312,9 +6312,9 @@ int ai_BewitchWindow(AICHAR *ch, int n) {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
         amount = d2_GetObjValue(slider);
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], amount) != 0) {
+        if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], amount) != 0) {
           gain = ai_RelationGain(&ai_Chars[ai_PlayerId], ch, amount);
-          cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amount);
+          cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -amount);
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, ch->netId, gain, 1);
           txt_Format(text, TXT_PA_UNIQUE_BECIRCEN_MENU_JA, ch->id, ch->id);
           sv_MessageBox((intptr_t)text, 0);
@@ -6362,14 +6362,14 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
       ret = 1;
     return ret;
   }
-  if (me->money < m->amount || m->amount < 1 || m->amount > 5)
+  if (me->actionPoints < m->amount || m->amount < 1 || m->amount > 5)
     return 0x60;
   target = gm_FindChar(m->target);
   if (target == 0)
     return 0x60;
   n = m->amount;
   gain = ai_RelationGain(me, target, n);
-  cm_SendMoneyDelta(me->netId, -n);
+  cm_SendApDelta(me->netId, -n);
   cm_SendRelations(me->netId, target->netId, gain, 1);
   return 0x10;
 }
@@ -6377,7 +6377,7 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
    it costs me 4. Every running espionage event 0x18 on me (spyingVictim is me's netId) ends now, and me sends an espionage
    message 0x18 of its own on the spy (the event's character). The AI (not kind 6 / 7) needs the 4 (else 0x20), also
    stamps the event's spyingUntil and returns 2, | 0x10 when it caught a spy. A player gets the window (the text 0x1db7
-   with the 4, two buttons): the first, when the player has the 4 (sv_CheckMoney), does it and tells the spies'
+   with the 4, two buttons): the first, when the player has the 4 (sv_CheckActionPoints), does it and tells the spies'
    names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close it,
    then 2. The port's: the ended event's end and spyingUntil go in its message only; the original wrote them into
    the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message.
@@ -6400,7 +6400,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   (void)m;
   ret = 2;
   if (!AICHAR_IS_HUMAN(me->kind)) {
-    if (me->money < 4)
+    if (me->actionPoints < 4)
       return 0x20;
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_SPIONAGE;
@@ -6408,7 +6408,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.fromId = me->netId;
     msg.flags = 2;
     msg.time = ai_Time_rec;
-    cm_SendMoneyDelta(me->netId, -4);
+    cm_SendApDelta(me->netId, -4);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->spyingVictim == (int)me->netId) {
         ret |= 0x10;
@@ -6433,7 +6433,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        if (sv_CheckMoney(me, 4) != 0) {
+        if (sv_CheckActionPoints(me, 4) != 0) {
           caught = 0;
           txt_Format(text, TXT_PA_UNIQUE_GEGENSPIONAGE_MENU_JA_ERFOLG);
           p = text + strlen(text);
@@ -6443,7 +6443,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           msg.fromId = me->netId;
           msg.flags = 2;
           msg.time = ai_Time_rec;
-          cm_SendMoneyDelta(me->netId, -4);
+          cm_SendApDelta(me->netId, -4);
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
             if (ev->spyingVictim == (int)me->netId) {
               caught |= 1;
@@ -6487,11 +6487,11 @@ int ai_SwapSeats(AICHAR *requester, AICHAR *b, AICHAR *c) {
 }
 /* 0x5cb250, the seat swap order's ask (ord_SeatSwapOrder, kinds 3 / 4) "privillegien\sessel_vertauschen": the office
    holder (me for kind 3, m->partner for kind 4; none: 0x60) of the office 0xf / 0x15 / 0x1b swaps the two offices below
-   it (0xd / 0xe, 0x13 / 0x14, 0x19 / 0x1a; another office: 0x20), whose holders it finds in ai_Chars. The AI needs 6 in
-   money and both holders (else 0x20) and returns 0x10 when ai_SwapSeats went through, else 0x20. A player gets the
+   it (0xd / 0xe, 0x13 / 0x14, 0x19 / 0x1a; another office: 0x20), whose holders it finds in ai_Chars. The AI needs 6 AP
+   and both holders (else 0x20) and returns 0x10 when ai_SwapSeats went through, else 0x20. A player gets the
    text 0x1dcb when a seat is empty (0), else the window (0x1dc9: the 6, the two holders); the first button, when the
-   player has the 6 (sv_CheckMoney), swaps them and tells 0x1dca (or 0x1dcb when it failed); either button or a right
-   click close it, then 1 */
+   player has the 6 (sv_CheckActionPoints), swaps them and tells 0x1dca (or 0x1dcb when it failed); either button or a
+   right click close it, then 1 */
 
 int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
   char text[0x200];
@@ -6541,7 +6541,7 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
     }
   }
   if (!AICHAR_IS_HUMAN(me->kind)) {
-    if (me->money < 6 || n > 0)
+    if (me->actionPoints < 6 || n > 0)
       return 0x20;
     return ai_SwapSeats(me, second, first) ? 0x10 : 0x20;
   }
@@ -6563,7 +6563,7 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        if (sv_CheckMoney(me, 6) != 0) {
+        if (sv_CheckActionPoints(me, 6) != 0) {
           if (ai_SwapSeats(me, second, first) != 0)
             txt_Format(text, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_JA);
           else
@@ -6586,12 +6586,12 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
 /* 0x5cb4f0, the hatred order's ask (ord_HatredOrder, kinds 3 / 4) "privillegien\hass_erzeugen": me sets two
    characters against each other. The price is 2 % of their two worths (gm_GetWorth); each one's relation to the other
    drops by a random 3 .. 32 less its opinion of the other less 0x7f (cm_SendRelations both ways), me pays the price
-   to the bank (cm_SendMoveGoods) and 4 (cm_SendMoneyDelta), and a player among the two gets the news 0x1dd3 naming
+   to the bank (cm_SendMoveGoods) and 4 (cm_SendApDelta), and a player among the two gets the news 0x1dd3 naming
    the other ("_NACHRICHTEN_HS_20"). The AI (not kind 6) names them in m->target / m->target2: 0x10, or 0x20 when it
    has less than 4, one is unknown or its goods are worth less than the price. A player (kind 6) picks them in two
    amount menus (texts 0x1dcf, 0x1dd0; none: 0), then the window (0x1dd1: the 4, the price, the two) whose first
-   button, when the player has the 4 (sv_CheckMoney) and the price (sv_CheckGoodAmount), does it and tells 0x1dd2;
-   either button or a right click close it. Returns 1 once it was done, else 0. The port's: every
+   button, when the player has the 4 (sv_CheckActionPoints) and the price (sv_CheckGoodAmount), does it and tells
+   0x1dd2; either button or a right click close it. Returns 1 once it was done, else 0. The port's: every
    machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), its draws from the
    region's stream, its sends in place, its news by he_Notice */
 
@@ -6614,7 +6614,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
                            both worth sums call gm_GetWorth(b) first, as the original (deep s29 lever) */
     /* clang-format on */
 
-    if (me->money < 4)
+    if (me->actionPoints < 4)
       return 0x20;
     a = gm_FindChar(m->target);
     if (a == 0)
@@ -6623,7 +6623,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
     if (b == 0)
       return 0x20;
     price = (int)((float)(gm_GetWorth(b->id) + gm_GetWorth(a->id)) * 0.02f);
-    if (gm_GetGoodsValue(me) < price)
+    if (gm_CharCash(me) < price)
       return 0x20;
     r1 = util_Random(0x1e) + 3;
     r2 = util_Random(0x1e) + 3;
@@ -6632,7 +6632,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
     cm_SendRelations(a->netId, b->netId, r1 - o1 - 0x7f, 1);
     cm_SendRelations(b->netId, a->netId, r2 - o2 - 0x7f, 1);
     cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
-    cm_SendMoneyDelta(me->netId, -4);
+    cm_SendApDelta(me->netId, -4);
     if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER, b->id,
                  b->id);
@@ -6671,7 +6671,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        if (sv_CheckMoney(me, 4) != 0 &&
+        if (sv_CheckActionPoints(me, 4) != 0 &&
             sv_CheckGoodAmount(me, price, ai_TownSlot) != 0) {
           int r1, r2, o1, o2;
 
@@ -6682,7 +6682,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
           cm_SendRelations(a->netId, b->netId, r1 - o1 - 0x7f, 1);
           cm_SendRelations(b->netId, a->netId, r2 - o2 - 0x7f, 1);
           cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
-          cm_SendMoneyDelta(me->netId, -4);
+          cm_SendApDelta(me->netId, -4);
           txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_JA, a->id, b->id);
           sv_MessageBox((intptr_t)text, 0);
           if (AICHAR_IS_HUMAN(a->kind)) {
@@ -6713,12 +6713,12 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
 #define LC_POWER_HEARING                                                       \
   0x8000 /* AICHAR.flags1c8: the office's hearing used (ai_HearingWindow) */
 /* 0x5cba90, the hearing order's ask (ord_HearingOrder, kinds 3 / 4) "privillegien\verhoer": me summons a character
-   to a hearing, once per office (LC_POWER_HEARING not yet set): me pays 2 and the character 3 (cm_SendMoneyDelta),
+   to a hearing, once per office (LC_POWER_HEARING not yet set): me pays 2 and the character 3 (cm_SendApDelta),
    the power is marked used on me's powerFlags (cm_SendSetField), and a player character summoned gets the news 0x1dda (me, the 3;
    "_NACHRICHTEN_HS_20"). The AI (not kind 6) names it in m->target: 0x10, 0x20 without the 2 or with the power used,
    0x60 for an unknown character. A player who used it gets the text 0x1ce0 and 0x81; else the amount menu (0x1dd7; none:
-   2), then the window (0x1dd8) whose first button, when the player has the 2 (sv_CheckMoney), does it, waits for the
-   field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2. The port's:
+   2), then the window (0x1dd8) whose first button, when the player has the 2 (sv_CheckActionPoints), does it, waits for
+   the field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2. The port's:
    as ai_HatredWindow's */
 
 int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
@@ -6733,15 +6733,15 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   int h;
 
   if (me->kind != AICHAR_PLAYER) {
-    if (me->money < 2)
+    if (me->actionPoints < 2)
       return 0x20;
     if (me->flags1c8 & LC_POWER_HEARING)
       return 0x20;
     target = gm_FindChar(m->target);
     if (target == 0)
       return 0x60;
-    cm_SendMoneyDelta(me->netId, -2);
-    cm_SendMoneyDelta(target->netId, -3);
+    cm_SendApDelta(me->netId, -2);
+    cm_SendApDelta(target->netId, -3);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_HEARING, 0);
     if (AICHAR_IS_HUMAN(target->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_EVENT_OPFER, me->id, 3);
@@ -6776,9 +6776,9 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        if (sv_CheckMoney(me, 2) != 0) {
-          cm_SendMoneyDelta(me->netId, -2);
-          cm_SendMoneyDelta(target->netId, -3);
+        if (sv_CheckActionPoints(me, 2) != 0) {
+          cm_SendApDelta(me->netId, -2);
+          cm_SendApDelta(target->netId, -3);
           h = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_HEARING, 0);
           cm_AwaitSlot(h, SV_FRAME_WAIT);
           txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_JA, target->id,
@@ -6813,7 +6813,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
    m->target and the building in m->target2: 0x10, 0x20 without the 5, 0x60 when the power is used or one is
    unknown. A player who used the power gets 0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no
    owner: 0), the window (0x1ddd: the 5, the owner, the building) whose first button, when the player has the 5
-   (sv_CheckMoney), does it for a kind 0 worker in that building from a random start (none: only the payment) and
+   (sv_CheckActionPoints), does it for a kind 0 worker in that building from a random start (none: only the payment) and
    tells 0x1dde: 0x81; the second button or a right click close it with 0. The port's: every machine
    runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag
    applied in place, the news by he_Notice; the estate and the death too (f3gmt.c gm_InheritEstate) */
@@ -6837,7 +6837,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   int n;
 
   if (me->kind != AICHAR_PLAYER) {
-    if (me->money < 5)
+    if (me->actionPoints < 5)
       return 0x20;
     /* @original the AI branch tests the bit as a signed int (0x80 in cl, test byte ptr [..],cl); the
        unsigned field gives the sign test the player branch has */
@@ -6856,7 +6856,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
     bld = gm_BuildQuery(1, 1, m->target2);
     if (bld == 0)
       return 0x60;
-    cm_SendMoneyDelta(me->netId, -5);
+    cm_SendApDelta(me->netId, -5);
     cm_SendSetField(holder->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EXPEL, 0);
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_EVENT_OPFER,
@@ -6907,8 +6907,8 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        if (sv_CheckMoney(me, 5) != 0) {
-          cm_SendMoneyDelta(me->netId, -5);
+        if (sv_CheckActionPoints(me, 5) != 0) {
+          cm_SendApDelta(me->netId, -5);
           h = cm_SendSetField(holder->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EXPEL, 0);
           cm_AwaitSlot(h, SV_FRAME_WAIT);
           txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_JA);
@@ -6948,11 +6948,11 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
 }
 /* 0x5cc2b0, the peace order's ask (ord_PeaceOrder, kinds 3 / 4) "privillegien\frieden_stiften": me reconciles two
    characters. Each one's relation to the other rises by a random 15 .. 54 (cm_SendRelations both ways), me pays 3
-   (cm_SendMoneyDelta), and a player among the two gets the news 0x1de8 naming the other and me. The AI (not kind 6)
+   (cm_SendApDelta), and a player among the two gets the news 0x1de8 naming the other and me. The AI (not kind 6)
    names them in m->target / m->target2: 0x10, or 0x20 when it has less than 3, 0x60 when one is unknown. A player
    (kind 6) picks them in two amount menus (texts 0x1de4, 0x1de5; none: 0), then the window (0x1de6: the 3, the two)
-   whose first button, when the player has the 3 (sv_CheckMoney), does it and tells 0x1de7; either button or a right
-   click close it. Returns 1 once it was done, else 0. The port's: as ai_HatredWindow's */
+   whose first button, when the player has the 3 (sv_CheckActionPoints), does it and tells 0x1de7; either button or a
+   right click close it. Returns 1 once it was done, else 0. The port's: as ai_HatredWindow's */
 
 int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
   int done;
@@ -6970,7 +6970,7 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     r1 = util_Random(0x28) + 0xf;
     r2 = util_Random(0x28) + 0xf;
-    if (me->money < 3)
+    if (me->actionPoints < 3)
       return 0x20;
     a = gm_FindChar(m->target);
     if (a == 0)
@@ -6980,7 +6980,7 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
       return 0x60;
     cm_SendRelations(a->netId, b->netId, r1, 1);
     cm_SendRelations(b->netId, a->netId, r2, 1);
-    cm_SendMoneyDelta(me->netId, -3);
+    cm_SendApDelta(me->netId, -3);
     if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER, b->id,
                  me->id);
@@ -7018,12 +7018,12 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        if (sv_CheckMoney(me, 3) != 0) {
+        if (sv_CheckActionPoints(me, 3) != 0) {
           r1 = util_Random(0x28) + 0xf;
           r2 = util_Random(0x28) + 0xf;
           cm_SendRelations(a->netId, b->netId, r1, 1);
           cm_SendRelations(b->netId, a->netId, r2, 1);
-          cm_SendMoneyDelta(me->netId, -3);
+          cm_SendApDelta(me->netId, -3);
           txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_JA, a->id,
                      b->id);
           sv_MessageBox((intptr_t)text, 0);
@@ -7052,11 +7052,11 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
 }
 /* 0x5cc700, the conversion order's ask (ord_ConvertOrder, kinds 3 / 4) "privillegien\bekehren": me preaches to the
    town. The price is 6 % of me's worth (gm_GetWorth); me pays it to the bank (cm_SendMoveGoods) and 6
-   (cm_SendMoneyDelta), and every living character (kind below 10) of the other faith whose skills[4] plus a random
+   (cm_SendApDelta), and every living character (kind below 10) of the other faith whose skills[4] plus a random
    0 .. 125 stays below me's skills[4] takes me's faith (field 0xc). The AI (not kind 6) leaves the players (kinds
    6 / 7) alone: 0x10, or 0x20 when it has less than 6 or its goods are worth less than the price. A player (kind 6)
-   gets the window (0x1de1: the 6, the price) whose first button, when the player has the 6 (sv_CheckMoney) and the
-   price (sv_CheckGoodAmount), does it and tells 0x1de2 (the number converted); either button or a right click
+   gets the window (0x1de1: the 6, the price) whose first button, when the player has the 6 (sv_CheckActionPoints) and
+   the price (sv_CheckGoodAmount), does it and tells 0x1de2 (the number converted); either button or a right click
    close it. Returns 1 once it was done, else 0 */
 
 int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
@@ -7078,13 +7078,13 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
 
     skill = me->skills[4];
     faith = me->faith;
-    if (me->money < 6)
+    if (me->actionPoints < 6)
       return 0x20;
     price = (int)((float)gm_GetWorth(me->id) * 0.06f);
-    if (gm_GetGoodsValue(me) < price)
+    if (gm_CharCash(me) < price)
       return 0x20;
     cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
-    cm_SendMoneyDelta(me->netId, -6);
+    cm_SendApDelta(me->netId, -6);
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
       if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER &&
@@ -7116,10 +7116,10 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
         n = 0;
         skill = me->skills[4];
         faith = me->faith;
-        if (sv_CheckMoney(me, 6) != 0 &&
+        if (sv_CheckActionPoints(me, 6) != 0 &&
             sv_CheckGoodAmount(me, price, ai_TownSlot) != 0) {
           cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
-          cm_SendMoneyDelta(me->netId, -6);
+          cm_SendApDelta(me->netId, -6);
           /* @original: the loop's strength-reduced pointer is based on c->kind (ai_Chars+2: cmp byte
              [esi],0xa, faith at [esi+0xa]), which VC6 picks only with a second kind reference, as in
              the AI loop above; the original had a kind test VC6 folds away (written twice here) */
@@ -7150,10 +7150,10 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
   return done;
 }
 /* 0x5cca40, the penance order's ask (ord_PenanceOrder, kinds 3 / 4) "privillegien\abbitte": me buys off its crimes,
-   one per money unit (1 .. 9): it pays them (cm_SendMoneyDelta) and its oldest open crimes are retired
+   one per action point (1 .. 9): it pays them (cm_SendApDelta) and its oldest open crimes are retired
    (gv_RetireCrimesOf). The AI (not kind 6) names the number in m->amount: 0, or 0x60 when it is outside 1 .. 9 or
-   above its money. A player (kind 6) sets it on the window's slider (0x1dea) whose first button, when the player has
-   the money (sv_CheckMoney), does it and tells 0x1deb (the number retired); either button or a right click close
+   above its AP. A player (kind 6) sets it on the window's slider (0x1dea) whose first button, when the player has
+   the AP (sv_CheckActionPoints), does it and tells 0x1deb (the number retired); either button or a right click close
    it. Returns 1 once it was done, else 0. The port's: every machine runs the AI's branch in the
    character pass's region (amr_b.c ai_ExecuteUseOffice), the crimes retired and the payment in place, the void
    evidence told by he_Notice */
@@ -7169,10 +7169,10 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
   int done;
 
   if (me->kind != AICHAR_PLAYER) {
-    if (m->amount < 1 || m->amount > 9 || m->amount > me->money)
+    if (m->amount < 1 || m->amount > 9 || m->amount > me->actionPoints)
       return 0x60;
     gv_RetireCrimesOf(me->netId, m->amount, ai_NoticeEvidenceVoid);
-    cm_SendMoneyDelta(me->netId, -m->amount);
+    cm_SendApDelta(me->netId, -m->amount);
   }
   if (me->kind == AICHAR_PLAYER) {
     done = 0;
@@ -7190,8 +7190,8 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
       if (d2_ClickId != -1) {
         if (d2_PointerObj == ok) {
           n = d2_GetObjValue(slider);
-          if (sv_CheckMoney(me, n) != 0) {
-            cm_SendMoneyDelta(me->netId, -n);
+          if (sv_CheckActionPoints(me, n) != 0) {
+            cm_SendApDelta(me->netId, -n);
             txt_Format(text, TXT_PA_UNIQUE_ABBITTE_LEISTEN_MENUE_JA,
                        gv_RetireCrimesOf(me->netId, n, ai_ShowEvidenceVoidNews));
             sv_MessageBox((intptr_t)text, 0);
@@ -7404,7 +7404,7 @@ void ai_Miracle(AICHAR *me, int which,
   }
 }
 /* 0x5cd2e0, the miracle order's ask (ord_MiracleOrder; 282 B): the character ch (its kind 6 / 7 at +2, its netId
-   at +4, its money at +0x194). A kind 7 character returns 0; another kind: money < 4 returns 0x20, else the
+   at +4, its action points at +0x194). A kind 7 character returns 0; another kind: AP < 4 returns 0x20, else the
    payment 0x4c5f60 (-4) and a random miracle ai_Miracle (the character, 0x42ec00 (6) & 0xffff), return 0x10.
    Kind 6: the window "privillegien\wunder", 0x476f80 / 0x475600 / 0x475f70 with the caption 0x515960
    (0x1df6, 4); click 0 (0x520f90 (4)) pays 0x4c5f60 (-4) and runs ai_Miracle (0x42ec00 (6) & 0xffff), return 1;
@@ -7421,9 +7421,9 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
   ch = chp;
 
   if (!AICHAR_IS_HUMAN(ch->kind)) {
-    if (ch->money < 4)
+    if (ch->actionPoints < 4)
       return 0x20;
-    cm_SendMoneyDelta(ch->netId, 0xfffffffc);
+    cm_SendApDelta(ch->netId, 0xfffffffc);
     ai_Miracle(ch, util_Random(6), he_Notice);
     return 0x10;
   }
@@ -7438,8 +7438,8 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
     do {
       if (d2_ClickId != -1) {
         if (d2_ClickId == D2CLICK_TEXT) {
-          if (sv_CheckMoney(ch, 4) != 0) {
-            cm_SendMoneyDelta(ch->netId, 0xfffffffc);
+          if (sv_CheckActionPoints(ch, 4) != 0) {
+            cm_SendApDelta(ch->netId, 0xfffffffc);
             ai_Miracle(ch, util_Random(6), he_ShowNews);
             ret = 1;
             sv_PopRequest = 1;
@@ -7469,7 +7469,7 @@ int ai_ProfessionJob(AICHAR *me, int group) {
   return job;
 }
 
-/* the port's: the action points (AICHAR.money) a change of me to the profession group costs */
+/* the port's: the action points (AICHAR.actionPoints) a change of me to the profession group costs */
 int ai_ProfessionCost(AICHAR *me, int group) {
   return gm_TitleJob(me->id, group) != 0 ? AI_PROFESSION_COST_HELD : AI_PROFESSION_COST_NEW;
 }
@@ -7478,9 +7478,9 @@ int ai_ProfessionCost(AICHAR *me, int group) {
    grid of 15 professions, 5 to a row, the caption 0x1d36; a profession me holds a title in is labelled with it and
    the titles left (the format txt_Ptrs[TXT_PA_BERUF_WECHSELN_MENU_MEISTERGRAD]), me's own one is disabled. While a running event 0x26 of the player
    blocks it (he_FindEvent) a click only tells 0x15bd; else a click on another profession asks 0x1d37 for its price
-   (4 for one me holds a title in, else 8; sv_CheckMoney) and on yes sets me's job to its title (or the group's first,
-   gm_TitleNumber) and pays (the port's: the player command pcmd_ChangeProfession, refused when the group is me's own
-   or me lacks the action points by then; the original: cm_SendSetJob, cm_SendMoneyDelta). The campaign step 9
+   (4 for one me holds a title in, else 8; sv_CheckActionPoints) and on yes sets me's job to its title (or the group's
+   first, gm_TitleNumber) and pays (the port's: the player command pcmd_ChangeProfession, refused when the group is me's
+   own or me lacks the action points by then; the original: cm_SendSetJob, cm_SendApDelta). The campaign step 9
    brackets the window. Returns 0x10 once me changed, else 0 (and 0 for any other kind) */
 
 int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
@@ -7562,7 +7562,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
           if (i <= AI_PROFESSIONS) {
             job = gm_TitleJob(me->id, i + AI_PROFESSION_FIRST);
             cost = ai_ProfessionCost(me, i + AI_PROFESSION_FIRST);
-            if (job != me->jobId && sv_CheckMoney(me, cost) != 0) {
+            if (job != me->jobId && sv_CheckActionPoints(me, cost) != 0) {
               for (i = 0; i <= AI_PROFESSIONS; i++) {
                 if (d2_ClickId == i + 0x5a2) {
                   group = i + AI_PROFESSION_FIRST;

@@ -2308,7 +2308,7 @@ void he_TopUpCharMoney(void) {
     n = 0;
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].kind == AICHAR_COMPUTER) {
-        have = gm_GetGoodsValue(&ai_Chars[i]);
+        have = gm_CharCash(&ai_Chars[i]);
         if (have < level) {
           slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
                                   level - have);
@@ -2317,7 +2317,7 @@ void he_TopUpCharMoney(void) {
       } else if (ai_Chars[i].kind == AICHAR_FOUNDER ||
                  (ai_Chars[i].kind == AICHAR_MASTER &&
                   ai_Time_rec.year % 4 == (int)(ai_Chars[i].netId & 3))) {
-        have = gm_GetGoodsValue(&ai_Chars[i]);
+        have = gm_CharCash(&ai_Chars[i]);
         if (have < level) {
           slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
                                   level - have);

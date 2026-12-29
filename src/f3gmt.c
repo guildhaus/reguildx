@@ -4679,7 +4679,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
       gm_AddObjekt(newA.netId, o->id, o->count);
   }
   ai_Chars[sa].v1a8 = worth;
-  ai_Chars[sa].money = 4;
+  ai_Chars[sa].actionPoints = 4;
   ai_Chars[sa].flags1c8 = 0;
   gm_KillSpieler(oldA.id, 0);
   return sa;
@@ -4934,7 +4934,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldDelta(1, 1, (char *)&c->health - cm_FieldObject, &health);
     cm_AddFieldDelta(2, 1, (char *)&c->age - cm_FieldObject, &age);
-    cm_AddFieldDelta(4, 1, (char *)&c->money - cm_FieldObject, &v194);
+    cm_AddFieldDelta(4, 1, (char *)&c->actionPoints - cm_FieldObject, &v194);
     cm_AddFieldDelta(4, 1, (char *)&c->spent198 - cm_FieldObject, &v198);
     cm_AddFieldDelta(4, 1, (char *)&c->wage - cm_FieldObject, &wage);
     cm_AddFieldDelta(4, 1, (char *)&c->v1a0 - cm_FieldObject, &v1a0);
@@ -5116,7 +5116,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   sprintf(buf, "----->SpID= %i playermode= %i", ai_NextObjectId, type);
   c->netId = ai_NextObjectId;
   ai_NextObjectId++;
-  c->mood3Rate = 1.0f;
+  c->moneyDesireRate = 1.0f;
   c->health = 100;
   c->age = (unsigned short)a4;
   c->jobId = (unsigned char)a6;
@@ -5125,8 +5125,8 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->ownName[0] = 0;
   c->picture = -1;
   c->partyId = -1;
-  c->v190 = 4;
-  c->money = 0;
+  c->apPerRound = 4;
+  c->actionPoints = 0;
   c->level = 1;
   if (c->kind == AICHAR_CITIZEN || c->kind == AICHAR_NEW_AVATAR || c->kind == AICHAR_NEW_APPLICANT) {
     c->flags1e8 = AI_CHF3_ROLLED;
@@ -5211,8 +5211,8 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   }
   c->ref54 = AI_CREST_PICTURE;
   if (gm_AllowAll != 0) {
-    c->money = 10;
-    c->v190 = 10;
+    c->actionPoints = 10;
+    c->apPerRound = 10;
   }
   p1 = gm_FindChar(a2);
   p2 = gm_FindChar(a3);
@@ -6143,7 +6143,7 @@ int gm_EquipmentValue(AIBLD *b, int level) {
   } while (i < 0x40);
   return (int)(value * (level * 0.01f));
 }
-/* 0x509c80, the worth of the building b's owner: the value of the owning character's goods (gm_GetGoodsValue) when it is a person (kind below 10), plus with flag the prices (gm_GoodsPrice for the own player) of the goods in the building's stall (its first object 0x2a) */
+/* 0x509c80, the worth of the building b's owner: the owning character's cash (gm_CharCash) when it is a person (kind below 10), plus with flag the prices (gm_GoodsPrice for the own player) of the goods in the building's stall (its first object 0x2a) */
 
 int gm_OwnerWorth(AIBLD *b, int flag) {
   AIBLD *bld = b;
@@ -6154,7 +6154,7 @@ int gm_OwnerWorth(AIBLD *b, int flag) {
   v = 0;
   id = bld->owner;
   if (id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL)
-    v = gm_GetGoodsValue(&ai_Chars[id]);
+    v = gm_CharCash(&ai_Chars[id]);
   if (flag != 0 && (stall = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
     o = gm_Query(stall->list, 1, 5);
     while (o != 0) {
@@ -6235,9 +6235,9 @@ int gm_SumListMoney(void *list) {
   }
   return s;
 }
-/* 0x509e60, the amount of the character c's objects of the prototype word of the player 0x6f1bc5 */
+/* 0x509e60, the character c's cash: the count of its objects of the home town's currency (moneyGood) */
 
-int gm_GetGoodsValue(AICHAR *c) {
+int gm_CharCash(AICHAR *c) {
   int s;
   AIOBJ *o;
 
@@ -6518,7 +6518,7 @@ int gm_GetWorth(unsigned short id) {
   c = &ai_Chars[id];
   if (c->id == 0xffff)
     return -1;
-  v = gm_GetGoodsValue(c);
+  v = gm_CharCash(c);
   for (bl = gm_BuildQuery(1, 3, id); bl != 0; bl = gm_BuildNext()) {
     v += gm_EquipmentValue(bl, bl->level);
     v += gm_StallValue(bl);
@@ -6537,7 +6537,7 @@ int gm_IsBankrupt(AICHAR *p, int n) {
   float rest;
   int share, got;
 
-  money = (float)(gm_GetGoodsValue(c) + n);
+  money = (float)(gm_CharCash(c) + n);
   if (money > 0.0f)
     return 0;
   rest = (float)gm_GetWorth(c->id) + (-money);
@@ -7632,7 +7632,7 @@ void gm_ChangeBuildingState(AIBLD *bld, int d) {
 }
 /* 0x50cc50, forwards to 0x4c5f60 */
 
-void gm_SendMoneyDelta(int a, int b) { cm_SendMoneyDelta(a, b); }
+void gm_SendApDelta(int a, int b) { cm_SendApDelta(a, b); }
 /* 0x50cc60, sets the amount of every object in the first object (0xff) of the buildings of the type 0x1e to 2 */
 
 void gm_ResetStock(void) {

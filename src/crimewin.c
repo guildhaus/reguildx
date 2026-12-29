@@ -857,7 +857,7 @@ int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
 #define LC_KIDNAP_PLACES ((1 << 5) | (1 << 7) | (1 << 15) | (1 << 22))  /* 0x4080a0, the building kinds a kidnapping may take the victim to (the ai_PickActionBuilding mask) */
 /* clang-format on */
 /* 0x5a5120, the thieves' guild kidnapping window "locations\diebesgilde\diebesgilde_entfuehrung" for the character
-   victim: nothing for none, when the player cannot pay 3 (sv_CheckMoney), or when the victim is in a building of
+   victim: nothing for none, when the player cannot pay 3 (sv_CheckActionPoints), or when the victim is in a building of
    its own; a victim already held gives the text 0x19ba. The place is the victim's own building, else one picked
    by ai_PickActionBuilding (the building kinds 0x4080a0) through gm_BuildQuery. The text 0x19b9 and two buttons:
    the first sends the kidnapping message 0x3c (to the player's netId, flags 1, arg[0] the victim's netId, arg[1]
@@ -881,7 +881,7 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
   done = 0;
   if (victim == 0)
     return 0;
-  if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 3) != 0 &&
+  if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 3) != 0 &&
       (victim->bld == 0 || victim->bld->owner != victim->id)) {
     if (victim->heldRounds != 0) {
       txt_Format(text, TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT, victim->id);
@@ -935,7 +935,7 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
             d2_ClickId = -1;
           } else {
             cm_SendLongMessage(&msg);
-            cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -3);
+            cm_SendApDelta(ai_Chars[ai_PlayerId].netId, -3);
             gv_Accuse(0x1a, 1, ai_Chars[ai_PlayerId].netId, victim->netId, -1);
             snd_PlayFavourComment();
             sv_ClearSelection();
@@ -1120,8 +1120,8 @@ void ai_RansomWindow(AIBLD *bld) {
 }
 
 /* 0x5a5910, the player's character's attempt to get free from the kidnapping room bld (ai_KidnapContact): asked
-   with the text 0x3fea, it costs twice the rounds the character was held (sv_CheckMoney, paid with
-   cm_SendMoneyDelta); it succeeds below the chance (the skills 4 + 3 + 2) * 0.2 + 0.15: bld's victim field is
+   with the text 0x3fea, it costs twice the rounds the character was held (sv_CheckActionPoints, paid with
+   cm_SendApDelta); it succeeds below the chance (the skills 4 + 3 + 2) * 0.2 + 0.15: bld's victim field is
    set -1, the message 0x5b takes the held rounds back, the figure walks out ("Lösegeld", he_FindFigurePlace), the
    ransom event 0x3d of bld on the character ends (cm_SendExSetHE), and the news 0x3feb / 0x3fed go to the
    character and the room's owner; a failure gives the news 0x3fec / 0x3fee. The camera follows again after */
@@ -1140,11 +1140,11 @@ void ai_HostageEscape(AIBLD *bld) {
   d2_SetPointerSprite(0, 0);
   txt_Format(failText, TXT_NEW_FLUCHT, ch->heldRounds * 2);
   if (sv_MessageBox((intptr_t)failText, 0x11) != 0 &&
-      sv_CheckMoney(ch, ch->heldRounds * 2) != 0) {
+      sv_CheckActionPoints(ch, ch->heldRounds * 2) != 0) {
     chance = gm_GetSkill(ch, 4);
     chance = gm_GetSkill(ch, 3) + chance;
     chance = (gm_GetSkill(ch, 2) + chance) * 0.2f + 0.15f;
-    cm_SendMoneyDelta(ch->netId, -ch->heldRounds * 2);
+    cm_SendApDelta(ch->netId, -ch->heldRounds * 2);
     if (util_RandomF() < chance) {
       int none = -1; /* the field's new value: no victim */
 
