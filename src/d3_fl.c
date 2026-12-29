@@ -288,9 +288,7 @@ char d3fl_SameType(D3FLMAP *map, int x, int y, int n) {
 /* tl:0x434e90, the divide maps: per map quad, which diagonal splits it (bit 7) and whether all its
    corners have the same tile type (bit 6); then the height range of each tile.
    The level loop's divide store after d3fl_SameType (tl:0x43505a) takes the image's registers once the level-0
-   pass counts its columns with j (round 18; with x: the other order, 28 bytes). The d3 polish pass had swept the exe's dead probe blocks below: the first block's product lines
-   70..94 and the second block's 0..40 (only the present 82 + 1 keep the layout; nothing reaches the image's
-   order); 0..63 dummy externs: no change */
+   pass counts its columns with j (round 18; with x: the other order, 28 bytes) */
 
 void d3fl_MakeDivide(D3FLMAP *map) {
   unsigned char step[3] = {1, 2, 4};
@@ -302,137 +300,6 @@ void d3fl_MakeDivide(D3FLMAP *map) {
   unsigned char mn, mx, v;
   int k;
 
-  /* @original a disabled water-aware form of the level-0 pass. Its text is ours, not recovered: the original
-     function holds statements that leave no code. Their IL is counted in C2's symbol ids, and the ids order
-     the operands of the live sums (notes/vc6-matching.md, "Operand order of commutative ops"): the level
-     loop's `y1 + x * s` (the original's in-place `add edi,ecx`) needs y1 to be a local of the SECOND locals'
-     block (32 local ids in front of it) and the x * s induction temporary's id far enough from it, and the
-     tile loop's `map->height[idx]` (`[ecx+esi]`) needs the index temporary's id past the 0x400 wrap.
-     Measured with dead probes (c2ids.py --acct / --raw): the level-0 pass is written inline (its `(x + 1) &
-     mask` a pure CSE temporary, which is what lets the mask reload lead the block ahead of the map->height
-     load), and it needs 104 blocks of 32 C1 expression temporaries (the live code has 13; the 82 + 1
-     product lines give exactly that, 103 or 105 lose the pass): the optimizer's temporaries then start at
-     0xd20. The first locals' block must hold y, x, n, h and i in this order of first reference (the `= 0`
-     lines; i ahead of j orders the tile loop's two reloads) and end with the level loop's s and size, so
-     that y1 and x1 open the second block: this block's fourteen locals (e1, e2 are only counted). That
-     second block lies behind the C1 blocks in front of the level loop, one per product line: 83 lines
-     would put it at id 0x800, where the hash wraps to 0 and y1 loses to the x * s temp, so one line stands
-     in a second disabled block behind the level loop (y1 = 0x7e0; 1..40 lines there all give the
-     original's code). */
-  if (0) {
-    int h00, h01, h10, h11, w00, w01, w10, w11, d0, d1, lo, hi, e1, e2;
-
-    y = x = n = 0;
-    h = 0;
-    i = 0;
-    for (j = 0; j < size; j++)
-      for (i = 0; i < size; i++) {
-        e1 = j;
-        e2 = j;
-        h00 = map->height[(j & mask) * size + (i & mask)];
-        h01 = map->height[(j & mask) * size + ((i + 1) & mask)];
-        h10 = map->height[((j + 1) & mask) * size + (i & mask)];
-        h11 = map->height[((j + 1) & mask) * size + ((i + 1) & mask)];
-        w00 = map->water ? map->water[(j & mask) * size + (i & mask)] : 0;
-        w01 = map->water ? map->water[(j & mask) * size + ((i + 1) & mask)] : 0;
-        w10 = map->water ? map->water[((j + 1) & mask) * size + (i & mask)] : 0;
-        w11 = map->water ? map->water[((j + 1) & mask) * size + ((i + 1) & mask)] : 0;
-        d0 = abs(h00 + w00 - h11 - w11) * 2 + abs(w00 - w11) + abs(h00 - h11);
-        d1 = abs(h01 + w01 - h10 - w10) * 2 + abs(w01 - w10) + abs(h01 - h10);
-        i = map->height[i + 1] * map->height[j + 1] + map->height[i - 1] * map->height[j - 1];
-        i = map->height[i + 2] * map->height[j + 2] + map->height[i - 2] * map->height[j - 2];
-        i = map->height[i + 3] * map->height[j + 3] + map->height[i - 3] * map->height[j - 3];
-        i = map->height[i + 4] * map->height[j + 4] + map->height[i - 4] * map->height[j - 4];
-        i = map->height[i + 5] * map->height[j + 5] + map->height[i - 5] * map->height[j - 5];
-        i = map->height[i + 6] * map->height[j + 6] + map->height[i - 6] * map->height[j - 6];
-        i = map->height[i + 7] * map->height[j + 7] + map->height[i - 7] * map->height[j - 7];
-        i = map->height[i + 8] * map->height[j + 8] + map->height[i - 8] * map->height[j - 8];
-        i = map->height[i + 9] * map->height[j + 9] + map->height[i - 9] * map->height[j - 9];
-        i = map->height[i + 10] * map->height[j + 10] + map->height[i - 10] * map->height[j - 10];
-        i = map->height[i + 11] * map->height[j + 11] + map->height[i - 11] * map->height[j - 11];
-        i = map->height[i + 12] * map->height[j + 12] + map->height[i - 12] * map->height[j - 12];
-        i = map->height[i + 13] * map->height[j + 13] + map->height[i - 13] * map->height[j - 13];
-        i = map->height[i + 14] * map->height[j + 14] + map->height[i - 14] * map->height[j - 14];
-        i = map->height[i + 15] * map->height[j + 15] + map->height[i - 15] * map->height[j - 15];
-        i = map->height[i + 16] * map->height[j + 16] + map->height[i - 16] * map->height[j - 16];
-        i = map->height[i + 17] * map->height[j + 17] + map->height[i - 17] * map->height[j - 17];
-        i = map->height[i + 18] * map->height[j + 18] + map->height[i - 18] * map->height[j - 18];
-        i = map->height[i + 19] * map->height[j + 19] + map->height[i - 19] * map->height[j - 19];
-        i = map->height[i + 20] * map->height[j + 20] + map->height[i - 20] * map->height[j - 20];
-        i = map->height[i + 21] * map->height[j + 21] + map->height[i - 21] * map->height[j - 21];
-        i = map->height[i + 22] * map->height[j + 22] + map->height[i - 22] * map->height[j - 22];
-        i = map->height[i + 23] * map->height[j + 23] + map->height[i - 23] * map->height[j - 23];
-        i = map->height[i + 24] * map->height[j + 24] + map->height[i - 24] * map->height[j - 24];
-        i = map->height[i + 25] * map->height[j + 25] + map->height[i - 25] * map->height[j - 25];
-        i = map->height[i + 26] * map->height[j + 26] + map->height[i - 26] * map->height[j - 26];
-        i = map->height[i + 27] * map->height[j + 27] + map->height[i - 27] * map->height[j - 27];
-        i = map->height[i + 28] * map->height[j + 28] + map->height[i - 28] * map->height[j - 28];
-        i = map->height[i + 29] * map->height[j + 29] + map->height[i - 29] * map->height[j - 29];
-        i = map->height[i + 30] * map->height[j + 30] + map->height[i - 30] * map->height[j - 30];
-        i = map->height[i + 31] * map->height[j + 31] + map->height[i - 31] * map->height[j - 31];
-        i = map->height[i + 32] * map->height[j + 32] + map->height[i - 32] * map->height[j - 32];
-        i = map->height[i + 33] * map->height[j + 33] + map->height[i - 33] * map->height[j - 33];
-        i = map->height[i + 34] * map->height[j + 34] + map->height[i - 34] * map->height[j - 34];
-        i = map->height[i + 35] * map->height[j + 35] + map->height[i - 35] * map->height[j - 35];
-        i = map->height[i + 36] * map->height[j + 36] + map->height[i - 36] * map->height[j - 36];
-        i = map->height[i + 37] * map->height[j + 37] + map->height[i - 37] * map->height[j - 37];
-        i = map->height[i + 38] * map->height[j + 38] + map->height[i - 38] * map->height[j - 38];
-        i = map->height[i + 39] * map->height[j + 39] + map->height[i - 39] * map->height[j - 39];
-        i = map->height[i + 40] * map->height[j + 40] + map->height[i - 40] * map->height[j - 40];
-        i = map->height[i + 41] * map->height[j + 41] + map->height[i - 41] * map->height[j - 41];
-        i = map->height[i + 42] * map->height[j + 42] + map->height[i - 42] * map->height[j - 42];
-        i = map->height[i + 43] * map->height[j + 43] + map->height[i - 43] * map->height[j - 43];
-        i = map->height[i + 44] * map->height[j + 44] + map->height[i - 44] * map->height[j - 44];
-        i = map->height[i + 45] * map->height[j + 45] + map->height[i - 45] * map->height[j - 45];
-        i = map->height[i + 46] * map->height[j + 46] + map->height[i - 46] * map->height[j - 46];
-        i = map->height[i + 47] * map->height[j + 47] + map->height[i - 47] * map->height[j - 47];
-        i = map->height[i + 48] * map->height[j + 48] + map->height[i - 48] * map->height[j - 48];
-        i = map->height[i + 49] * map->height[j + 49] + map->height[i - 49] * map->height[j - 49];
-        i = map->height[i + 50] * map->height[j + 50] + map->height[i - 50] * map->height[j - 50];
-        i = map->height[i + 51] * map->height[j + 51] + map->height[i - 51] * map->height[j - 51];
-        i = map->height[i + 52] * map->height[j + 52] + map->height[i - 52] * map->height[j - 52];
-        i = map->height[i + 53] * map->height[j + 53] + map->height[i - 53] * map->height[j - 53];
-        i = map->height[i + 54] * map->height[j + 54] + map->height[i - 54] * map->height[j - 54];
-        i = map->height[i + 55] * map->height[j + 55] + map->height[i - 55] * map->height[j - 55];
-        i = map->height[i + 56] * map->height[j + 56] + map->height[i - 56] * map->height[j - 56];
-        i = map->height[i + 57] * map->height[j + 57] + map->height[i - 57] * map->height[j - 57];
-        i = map->height[i + 58] * map->height[j + 58] + map->height[i - 58] * map->height[j - 58];
-        i = map->height[i + 59] * map->height[j + 59] + map->height[i - 59] * map->height[j - 59];
-        i = map->height[i + 60] * map->height[j + 60] + map->height[i - 60] * map->height[j - 60];
-        i = map->height[i + 61] * map->height[j + 61] + map->height[i - 61] * map->height[j - 61];
-        i = map->height[i + 62] * map->height[j + 62] + map->height[i - 62] * map->height[j - 62];
-        i = map->height[i + 63] * map->height[j + 63] + map->height[i - 63] * map->height[j - 63];
-        i = map->height[i + 64] * map->height[j + 64] + map->height[i - 64] * map->height[j - 64];
-        i = map->height[i + 65] * map->height[j + 65] + map->height[i - 65] * map->height[j - 65];
-        i = map->height[i + 66] * map->height[j + 66] + map->height[i - 66] * map->height[j - 66];
-        i = map->height[i + 67] * map->height[j + 67] + map->height[i - 67] * map->height[j - 67];
-        i = map->height[i + 68] * map->height[j + 68] + map->height[i - 68] * map->height[j - 68];
-        i = map->height[i + 69] * map->height[j + 69] + map->height[i - 69] * map->height[j - 69];
-        i = map->height[i + 70] * map->height[j + 70] + map->height[i - 70] * map->height[j - 70];
-        i = map->height[i + 71] * map->height[j + 71] + map->height[i - 71] * map->height[j - 71];
-        i = map->height[i + 72] * map->height[j + 72] + map->height[i - 72] * map->height[j - 72];
-        i = map->height[i + 73] * map->height[j + 73] + map->height[i - 73] * map->height[j - 73];
-        i = map->height[i + 74] * map->height[j + 74] + map->height[i - 74] * map->height[j - 74];
-        i = map->height[i + 75] * map->height[j + 75] + map->height[i - 75] * map->height[j - 75];
-        i = map->height[i + 76] * map->height[j + 76] + map->height[i - 76] * map->height[j - 76];
-        i = map->height[i + 77] * map->height[j + 77] + map->height[i - 77] * map->height[j - 77];
-        i = map->height[i + 78] * map->height[j + 78] + map->height[i - 78] * map->height[j - 78];
-        i = map->height[i + 79] * map->height[j + 79] + map->height[i - 79] * map->height[j - 79];
-        i = map->height[i + 80] * map->height[j + 80] + map->height[i - 80] * map->height[j - 80];
-        i = map->height[i + 81] * map->height[j + 81] + map->height[i - 81] * map->height[j - 81];
-        i = map->height[i + 82] * map->height[j + 82] + map->height[i - 82] * map->height[j - 82];
-        lo = min(min(h00 + w00, h01 + w01), min(h10 + w10, h11 + w11));
-        hi = max(max(h00 + w00, h01 + w01), max(h10 + w10, h11 + w11));
-        map->tiles[j * 8 / size][i * 8 / size].hmin =
-            min(map->tiles[j * 8 / size][i * 8 / size].hmin, lo);
-        map->tiles[j * 8 / size][i * 8 / size].hmax =
-            max(map->tiles[j * 8 / size][i * 8 / size].hmax, hi);
-        map->tiles[j * 8 / size][i * 8 / size].lod =
-            max(map->tiles[j * 8 / size][i * 8 / size].lod, hi - lo);
-        map->divide[0][j * size + i] =
-            ((d0 <= d1) << 1 | d3fl_SameType(map, i, j, 1)) << 6;
-      }
-  }
   n = size;
   /* the level-0 pass counts its columns with j, not x (round 18, climb.py: ours; with x 28 bytes of the level
      loop's registers differ) */
@@ -464,11 +331,6 @@ void d3fl_MakeDivide(D3FLMAP *map) {
             << 6;
       }
     }
-  }
-  /* @original the rest of the disabled block above: its C1 temporaries count for the optimizer's ids but, behind
-     the level loop, not for the id of the second locals' block (y1, x1) */
-  if (0) {
-    i = map->height[i + 1] * map->height[j + 1] + map->height[i - 1] * map->height[j - 1];
   }
   d3fl_PrepareWater(map);
   for (y = 0; y < 8; y++)

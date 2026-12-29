@@ -588,32 +588,6 @@ void ai_AlchemistWindow(AIBLD *obj) {
   rec = obj->ahm;
   lastState = ahm_ResearchState(obj, &a, &f, 0);
   lastClock = d3_Time;
-  /* @original a disabled trace of the record and the research state. Its text is ours, not recovered: the
-     original function holds statements that leave no code. Their IL is counted in C2's symbol ids (C1's
-     expression temporaries and one id per string literal or global met before d2_Objs_ptr), and those ids order
-     the base and index of the first panel's d2_Objs_ptr[u] stores (the rule in notes/vc6-matching.md, "Operand
-     order of commutative ops"). Without about this much disabled text the stores compile to [u*0x5c +
-     d2_Objs_ptr]; the original has [d2_Objs_ptr + u*0x5c] there and the loop's panel keeps [t*0x5c + d2_Objs_ptr]. */
-  /* OURS-IDSHIFT (round 20): a disabled block, ours, not the original's text; it leaves no code. Together with
-     the locals n, k and v above (ours, code-neutral copies of w.win2, found by tools/search/idwalk.py) it moves
-     the research text's loop temp (c2ids temp#3c2) below d2_Objs_ptr's symbol id, so the two d2_Objs_ptr[t] stores
-     take the image's [ecx + eax] / [edx + eax] (tl:0x56bc69). The tail alone (1..40 lines) gives 6..8, the
-     locals alone 2. */
-  if (0) {
-    io_PrintText((intptr_t)"alchemist %d", rec->id);
-    io_PrintText((intptr_t)"owner %d", owner != 0 ? owner->id : -1);
-    io_PrintText((intptr_t)"value %d", (int)(rec->value * 100.0f));
-    for (j = 0; j < 4; j++)
-      io_PrintText((intptr_t)"share %d: %d", j, rec->share[j]);
-    io_PrintText((intptr_t)"state %d", lastState);
-    io_PrintText((intptr_t)"recipe %d", a);
-    io_PrintText((intptr_t)"progress %d", (int)(f * 100.0f));
-    io_PrintText((intptr_t)"clock %u", lastClock);
-    io_PrintText((intptr_t)"form %d", w.form);
-    io_PrintText((intptr_t)"pointer %d", d2_PointerObj);
-    io_PrintText((intptr_t)"%s",
-                 txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT]);
-  }
   d2_ClickId = -1;
   memset(&w, 0xff, sizeof(w));
   w.form = d2_OpenForm(0, 0, "Locations\\Domizil\\Alchemistry3");
@@ -791,18 +765,6 @@ void ai_AlchemistWindow(AIBLD *obj) {
   } while (sv_RunFrame(ai_AlchemistWindow, 0x677c7));
   d2_CloseView(w.form);
   sv_CameraFollow();
-  /* OURS-IDSHIFT (round 20): a disabled block, ours, not the original's text; it leaves no code. Together with
-     the locals n, k and v above (ours, code-neutral copies of w.win2, found by tools/search/idwalk.py) it moves
-     the research text's loop temp (c2ids temp#3c2) below d2_Objs_ptr's symbol id, so the two d2_Objs_ptr[t] stores
-     take the image's [ecx + eax] / [edx + eax] (tl:0x56bc69). The tail alone (1..40 lines) gives 6..8, the
-     locals alone 2. */
-  if (0) {
-    strcpy(msg, line);
-    strcpy(msg, line);
-    strcpy(msg, line);
-    strcpy(msg, line);
-    strcpy(msg, line);
-  }
 }
 /* 0x57dc50, the share research window of the alchemist object obj (record rec) for the share idx ("Locations\Domizil\skill"):
    the share's name (text idx + 0x4172) and description (idx + 0x4176) and, while no research runs (ahm_ResearchState)

@@ -7704,10 +7704,6 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
   int obj;
   int cost;
 
-  /* OURS (round 40): a dead store, not the original's text; it leaves no code. Without it the TL loads the
-     parameter m one instruction early (tl:0x5bb135 `mov ebx, [esp + 0x630]` after
-     `mov edi, [esp + 0x24]` in the image): a tie the TL's declaration set decides; group or obj do the same. */
-  if (0) cost = 0;
   if (me->kind == AICHAR_PLAYER) {
     ret = 0;
     ai_CampaignStep(9, 0, 0, 0);

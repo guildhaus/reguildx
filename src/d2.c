@@ -3556,10 +3556,6 @@ D2SURF *surf;
   char buf[32];
   void *pic;
 
-  /* OURS (round 41): a dead store, not the original's text; it leaves no code. Without it the side loop's head
-     loads its two operands in the other order (tl:0x461b0c: the image `mov eax, [esp + 0x48]` after the other
-     load); an earlier reference of n gives the image's order (a sweep over every local: only n does it). */
-  if (0) n = 0;
   if (w->active) {
     saved = d2_LayoutMode;
     i = 0;
@@ -4575,13 +4571,12 @@ void d2_RaiseViewWindows(int v) {
    (tl:0x463fe4 add eax, ecx; tl:0x463faa lea edx, [esi + ecx]). With Qp / Qt the ids of pic * 0x2f4 / o * 0x2f4,
    B of view * 0xaf and A1 / A2 of the version-2 / version-0 parent loads as the strength reducer re-expresses
    them: (Qp & 0x3ff) <= 0x17 < (Qt & 0x3ff), (B & 0x3ff) < (A1 & 0x3ff), (A2 & 0x3ff), i.e. A2 - Qp <= 1023 - x
-   and A1 - B >= 1025 with x = Qp & 0x3ff in 8..23. Three things of ours meet them (OURS-FIT, each marked where
-   it stands):
+   and A1 - B >= 1025 with x = Qp & 0x3ff in 8..23. Things of ours met them (OURS-FIT, each marked where it
+   stands; a disabled sum at the end with 82 terms, the third, is gone):
    - the version records through casts of r, no D2FORM2 * / D2FORM0 * block locals: a copy local costs about
      eight walk entries a field when C2 propagates it (105 here, all between Qp and A1), and A2 - Qp was 1104;
    - five self-assignments in front of the parent object's store: 20 walk entries between B and Qp and 3
-     behind (A1 - B 1004 -> 1027, A2 - Qp 999 -> 1002), no instruction;
-   - the disabled sum at the end with 82 terms: the optimizer's first id 0x720, Qp 0x812 */
+     behind (A1 - B 1004 -> 1027, A2 - Qp 999 -> 1002), no instruction */
 int d2_OpenForm(int x, int y, char *name) {
   char buf[0x100] = "";
   char msg[0x100];
@@ -4770,53 +4765,6 @@ int d2_OpenForm(int x, int y, char *name) {
     d2_MoveObj(x, y, ww->parent);
   if (ww->x + ww->w > d2_ScreenWidth)
     d2_MoveObj(d2_ScreenWidth - ww->w, ww->y, ww->parent);
-  /* OURS-FIT (OURS-IDSHIFT), dead code, no instruction: VC6 orders the commutative operands of a sum by a hash of
-     their symbol / temporary ids (vc6-matching, "The hash in a commutative operand's sort key"); this sum's C1
-     temporaries come in blocks of 32 ids (about one block per two terms) and set the optimizer's first id: 0x720
-     with 81 to 83 terms (0x380 without the sum), which puts pic * 0x2f4 at 0x812 (& 0x3ff = 0x12, below
-     d2_Objs_ptr's 0x2f / 2) and with it every id-ordered sum of the function into the image's order (the function's
-     comment; tl:0x463faa, tl:0x463fe4, tl:0x4642b2, tl:0x46439f, the tail strcpy's [ecx + esi] at tl:0x4645ea) */
-  if (0) {
-    n = d2_Views_jzo5[view + 0].wins[i + 0] + d2_Views_jzo5[view + 1].wins[i + 1] + d2_Views_jzo5[view + 2].wins[i + 2] +
-        d2_Views_jzo5[view + 3].wins[i + 3] + d2_Views_jzo5[view + 4].wins[i + 4] + d2_Views_jzo5[view + 5].wins[i + 5] +
-        d2_Views_jzo5[view + 6].wins[i + 6] + d2_Views_jzo5[view + 7].wins[i + 7] + d2_Views_jzo5[view + 8].wins[i + 8] +
-        d2_Views_jzo5[view + 9].wins[i + 9] + d2_Views_jzo5[view + 10].wins[i + 10] + d2_Views_jzo5[view + 11].wins[i + 11] +
-        d2_Views_jzo5[view + 12].wins[i + 12] + d2_Views_jzo5[view + 13].wins[i + 13] +
-        d2_Views_jzo5[view + 14].wins[i + 14] + d2_Views_jzo5[view + 15].wins[i + 15] +
-        d2_Views_jzo5[view + 16].wins[i + 16] + d2_Views_jzo5[view + 17].wins[i + 17] +
-        d2_Views_jzo5[view + 18].wins[i + 18] + d2_Views_jzo5[view + 19].wins[i + 19] +
-        d2_Views_jzo5[view + 20].wins[i + 20] + d2_Views_jzo5[view + 21].wins[i + 21] +
-        d2_Views_jzo5[view + 22].wins[i + 22] + d2_Views_jzo5[view + 23].wins[i + 23] +
-        d2_Views_jzo5[view + 24].wins[i + 24] + d2_Views_jzo5[view + 25].wins[i + 25] +
-        d2_Views_jzo5[view + 26].wins[i + 26] + d2_Views_jzo5[view + 27].wins[i + 27] +
-        d2_Views_jzo5[view + 28].wins[i + 28] + d2_Views_jzo5[view + 29].wins[i + 29] +
-        d2_Views_jzo5[view + 30].wins[i + 30] + d2_Views_jzo5[view + 31].wins[i + 31] +
-        d2_Views_jzo5[view + 32].wins[i + 32] + d2_Views_jzo5[view + 33].wins[i + 33] +
-        d2_Views_jzo5[view + 34].wins[i + 34] + d2_Views_jzo5[view + 35].wins[i + 35] +
-        d2_Views_jzo5[view + 36].wins[i + 36] + d2_Views_jzo5[view + 37].wins[i + 37] +
-        d2_Views_jzo5[view + 38].wins[i + 38] + d2_Views_jzo5[view + 39].wins[i + 39] +
-        d2_Views_jzo5[view + 40].wins[i + 40] + d2_Views_jzo5[view + 41].wins[i + 41] +
-        d2_Views_jzo5[view + 42].wins[i + 42] + d2_Views_jzo5[view + 43].wins[i + 43] +
-        d2_Views_jzo5[view + 44].wins[i + 44] + d2_Views_jzo5[view + 45].wins[i + 45] +
-        d2_Views_jzo5[view + 46].wins[i + 46] + d2_Views_jzo5[view + 47].wins[i + 47] +
-        d2_Views_jzo5[view + 48].wins[i + 48] + d2_Views_jzo5[view + 49].wins[i + 49] +
-        d2_Views_jzo5[view + 50].wins[i + 50] + d2_Views_jzo5[view + 51].wins[i + 51] +
-        d2_Views_jzo5[view + 52].wins[i + 52] + d2_Views_jzo5[view + 53].wins[i + 53] +
-        d2_Views_jzo5[view + 54].wins[i + 54] + d2_Views_jzo5[view + 55].wins[i + 55] +
-        d2_Views_jzo5[view + 56].wins[i + 56] + d2_Views_jzo5[view + 57].wins[i + 57] +
-        d2_Views_jzo5[view + 58].wins[i + 58] + d2_Views_jzo5[view + 59].wins[i + 59] +
-        d2_Views_jzo5[view + 60].wins[i + 60] + d2_Views_jzo5[view + 61].wins[i + 61] +
-        d2_Views_jzo5[view + 62].wins[i + 62] + d2_Views_jzo5[view + 63].wins[i + 63] +
-        d2_Views_jzo5[view + 64].wins[i + 64] + d2_Views_jzo5[view + 65].wins[i + 65] +
-        d2_Views_jzo5[view + 66].wins[i + 66] + d2_Views_jzo5[view + 67].wins[i + 67] +
-        d2_Views_jzo5[view + 68].wins[i + 68] + d2_Views_jzo5[view + 69].wins[i + 69] +
-        d2_Views_jzo5[view + 70].wins[i + 70] + d2_Views_jzo5[view + 71].wins[i + 71] +
-        d2_Views_jzo5[view + 72].wins[i + 72] + d2_Views_jzo5[view + 73].wins[i + 73] +
-        d2_Views_jzo5[view + 74].wins[i + 74] + d2_Views_jzo5[view + 75].wins[i + 75] +
-        d2_Views_jzo5[view + 76].wins[i + 76] + d2_Views_jzo5[view + 77].wins[i + 77] +
-        d2_Views_jzo5[view + 78].wins[i + 78] + d2_Views_jzo5[view + 79].wins[i + 79] +
-        d2_Views_jzo5[view + 80].wins[i + 80] + d2_Views_jzo5[view + 81].wins[i + 81];
-  }
   return view;
 }
 /* 0x474b30, loads a view and makes it ready: its objects are hidden, the two images are created */

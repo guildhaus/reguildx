@@ -404,48 +404,6 @@ TSTEXTURE *tex_Load(char *name, TSFLAGS flags, unsigned char opts,
     ts_LoadAnim(tex, flags, opts, fmt);
     return tex;
   }
-  /* OURS-IDSHIFT (round 18): a disabled block, ours, not the original's text; it leaves no code. Its 34 inline
-     copies only add C1 expression temporaries (+9 blocks of 32 ids: the optimizer's ids start 0x120 later), so the
-     strength-reduced delta of the two path copies above (VN 0x401 -> 0x521, c2ids) sorts before their source
-     temporary (0x11f, which lies in front of this block and keeps its id): the image's [edx + eax] stores. The
-     real levers (14 code-neutral spellings of the flags, the zero / ok arms, the loop's init / step, the
-     colour key; round 12's 30) leave the VN count where it is; 34..40 copies give byte, 33 or fewer do not. */
-  if (0) {
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-    strcpy(copy, name);
-  }
   return 0;
 }
 /* tl:0x451a60, the opts and fmt tex_Load was called with */

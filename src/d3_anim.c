@@ -1198,28 +1198,6 @@ D3ANIMDATA *d3anim_CreateMorphAnim(D3BGF *mesh, D3ANIMDATA *src,
     }
     a->frames[1].time = n;
     a->frames[1].count = count;
-    /* @original: this disabled block is ours, not the original's text (user-approved). It leaves no code;
-       its lines (13..24 work) only raise the function's count of C1 expression temporaries, so that the
-       optimizer's ids cross the 0x400 wrap of the operand-sort hash and the six stores of the attach loop
-       below come out [frames + index] (base first) as in the original. No real construct with that effect
-       was found. */
-    if (0) {
-      a->frames[1].bone[0].pos.x = frame->bone[0].pos.x;
-      a->frames[1].bone[0].pos.y = frame->bone[0].pos.y;
-      a->frames[1].bone[0].pos.z = frame->bone[0].pos.z;
-      a->frames[1].bone[0].rot.x = frame->bone[0].rot.x;
-      a->frames[1].bone[0].rot.y = frame->bone[0].rot.y;
-      a->frames[1].bone[0].rot.z = frame->bone[0].rot.z;
-      a->frames[1].bone[1].pos.x = frame->bone[1].pos.x;
-      a->frames[1].bone[1].pos.y = frame->bone[1].pos.y;
-      a->frames[1].bone[1].pos.z = frame->bone[1].pos.z;
-      a->frames[1].bone[1].rot.x = frame->bone[1].rot.x;
-      a->frames[1].bone[1].rot.y = frame->bone[1].rot.y;
-      a->frames[1].bone[1].rot.z = frame->bone[1].rot.z;
-      a->frames[1].bone[2].pos.x = frame->bone[2].pos.x;
-      a->frames[1].bone[2].pos.y = frame->bone[2].pos.y;
-      a->frames[1].bone[2].pos.z = frame->bone[2].pos.z;
-    }
     a->nbones = src->nbones;
     for (i = 0; i < a->nbones; i++) {
       strcpy(D3ANIM_BONENAME(a, i), D3ANIM_BONENAME(src, i));
@@ -1898,8 +1876,7 @@ typedef struct D3ANIMVERT {
    in (tl:0x42f2d3.. case 3 x: S[2][3], S[1][0], S[0][0], S[0][3], S[2][0], S[1][3]; y from tl:0x42f3a4; z from
    tl:0x42f48b; the S reads differ from ours only in [esp + X], so a masked compare does not show them). All of
    case 3's emission orders, the nine lists and case 2 / case 1 together need S pieces numbered with gaps the
-   live text cannot give (S[2][4] at least 10 above S[1][1], S[2][5] 10 above S[1][2], S[0][3] 12 above S[2][0]):
-   the disabled block of S stores in front of the switch numbers them (below; round 55).
+   live text cannot give (S[2][4] at least 10 above S[1][1], S[2][5] 10 above S[1][2], S[0][3] 12 above S[2][0]).
    The m->points read of case 3 adds the i * 12 register first (tl:0x42f34a `fadd [ebx + edx]`, +4, +8), cases 2
    and 1 add the points load first (tl:0x42f826, tl:0x42fbed): the load's key keeps only (id & 3) << 14 of the
    `m + 0x27c` temporary, so its walk rank must be 2 mod 4 (between case 1's i * 12 hash and case 3's). The
@@ -2004,32 +1981,6 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
     }
   }
 #undef sl
-  /* @original disabled code that mentions the S pieces before the point lines. Its text is ours (a fit, round
-     55), not recovered: C2 numbers the pieces of S by their first mention in the function's text, dead code
-     included, and the image's product orders in case 3's three point lines (tl:0x42f2d3, tl:0x42f3a4,
-     tl:0x42f48b) need them numbered in an order the live lines do not give (the header comment). The order
-     here was solved for with the id model of notes/vc6-matching.md (round 55: the emission orders of all nine
-     lines and the nine candidate lists) and checked on the compiler; S[0][3] and S[2][3] stay with their first
-     live mention. Other orders do the same; the model found none with fewer than 16 stores (12: one line
-     off). */
-  if (0) {
-    S[2][0] = 0.0f;
-    S[0][2] = 0.0f;
-    S[0][1] = 0.0f;
-    S[1][1] = 0.0f;
-    S[0][4] = 0.0f;
-    S[1][2] = 0.0f;
-    S[1][5] = 0.0f;
-    S[1][4] = 0.0f;
-    S[0][0] = 0.0f;
-    S[1][3] = 0.0f;
-    S[0][5] = 0.0f;
-    S[2][1] = 0.0f;
-    S[2][2] = 0.0f;
-    S[1][0] = 0.0f;
-    S[2][4] = 0.0f;
-    S[2][5] = 0.0f;
-  }
   switch (n) {
   case 3:
     for (i = 0; i < s->nkeys; i++) {
@@ -2124,60 +2075,6 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
       }
     }
     break;
-  }
-  /* @original disabled code behind the switch. Its text is ours, not recovered: a one-slot loop that writes only
-     the point and the normal (no uv, no repeat: the shape of the exe's d3_TransformVerts, one loop per slot) and a
-     copy of the three-slot loop. What the image proves is its volume: C1's expression temporaries of dead code
-     are counted in the ids of C2's optimizer temporaries, and those ids order the operands of every `[difference
-     + pointer]` read of the three live loops (the larger id << 6 mod 0x10000 first, notes/vc6-matching.md "The
-     hash in a commutative operand's sort key"). With the S block in front of the switch (above) this volume
-     (optimizer ids from 0x780) puts all 30 such reads and the m->points reads in the image's order; one C1 block
-     more or less flips others (measured). The exe's function
-     carries the same kind of block (src/d3_vtx.c). */
-  if (0) {
-    for (i = 0; i < s->nkeys; i++) {
-      v->x = pk[0][0][i * 3] * S[0][0] + pk[0][1][i * 3] * S[0][3] + m->points[i].x + B[0][0] + B[0][3];
-      v->y = pk[0][0][i * 3 + 1] * S[0][1] + pk[0][1][i * 3 + 1] * S[0][4] + m->points[i].y + B[0][1] + B[0][4];
-      v->z = pk[0][0][i * 3 + 2] * S[0][2] + pk[0][1][i * 3 + 2] * S[0][5] + m->points[i].z + B[0][2] + B[0][5];
-      v->nx = D3ANIM_N(nm[0][0], nm[0][1], i * 3, w[0][0], w[0][1]);
-      v->ny = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 1, w[0][0], w[0][1]);
-      v->nz = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 2, w[0][0], w[0][1]);
-      v++;
-    }
-    for (i = 0; i < s->nkeys; i++) {
-      D3ANIMVERT *first = v;
-      v->x = pk[0][0][i * 3] * S[0][0] + pk[0][1][i * 3] * S[0][3] + pk[1][0][i * 3] * S[1][0] +
-             pk[1][1][i * 3] * S[1][3] + pk[2][0][i * 3] * S[2][0] + pk[2][1][i * 3] * S[2][3] + m->points[i].x +
-             B[0][0] + B[0][3] + B[1][0] + B[1][3] + B[2][0] + B[2][3];
-      v->y = pk[0][0][i * 3 + 1] * S[0][1] + pk[0][1][i * 3 + 1] * S[0][4] + pk[1][0][i * 3 + 1] * S[1][1] +
-             pk[1][1][i * 3 + 1] * S[1][4] + pk[2][0][i * 3 + 1] * S[2][1] + pk[2][1][i * 3 + 1] * S[2][4] +
-             m->points[i].y + B[0][1] + B[0][4] + B[1][1] + B[1][4] + B[2][1] + B[2][4];
-      v->z = pk[0][0][i * 3 + 2] * S[0][2] + pk[0][1][i * 3 + 2] * S[0][5] + pk[1][0][i * 3 + 2] * S[1][2] +
-             pk[1][1][i * 3 + 2] * S[1][5] + pk[2][0][i * 3 + 2] * S[2][2] + pk[2][1][i * 3 + 2] * S[2][5] +
-             m->points[i].z + B[0][2] + B[0][5] + B[1][2] + B[1][5] + B[2][2] + B[2][5];
-      v->nx = (nm[0][0][i * 3] - 128.0f) * w[0][0] + (nm[0][1][i * 3] - 128.0f) * w[0][1];
-      v->nx /= 127.5f;
-      v->ny = (nm[0][0][i * 3 + 1] - 128.0f) * w[0][0] + (nm[0][1][i * 3 + 1] - 128.0f) * w[0][1];
-      v->ny /= 127.5f;
-      v->nz = (nm[0][0][i * 3 + 2] - 128.0f) * w[0][0] + (nm[0][1][i * 3 + 2] - 128.0f) * w[0][1];
-      v->nz /= 127.5f;
-      if (repeat[i] > 0) {
-        v->u = uv[0];
-        v->v = uv[1];
-        uv += 2;
-      }
-      v++;
-      for (j = 1; j < repeat[i]; v++, uv += 2, j++) {
-        v->x = first->x;
-        v->y = first->y;
-        v->z = first->z;
-        v->nx = first->nx;
-        v->ny = first->ny;
-        v->nz = first->nz;
-        v->u = uv[0];
-        v->v = uv[1];
-      }
-    }
   }
 }
 /* tl:0x42fe50, the D3DX mesh a surf is drawn with (d3_DrawObject, d3_MirDrawObject, d3s_Project): its stock

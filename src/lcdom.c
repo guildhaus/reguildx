@@ -1339,29 +1339,6 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
         }
       }
     }
-    /* @original a disabled trace of the rows the refill below changes. Its text is ours, not recovered: the
-       original function holds statements that leave no code. Their IL is counted in C2's symbol ids, and the
-       ids of the refill's strcpy temporaries order the base and index of the two inline copies (the rule in
-       notes/vc6-matching.md, "Operand order of commutative ops"). Without about this much disabled text
-       both copies store through [dst-src + src]; the original has [src + dst-src]. */
-    if (0) {
-      for (k = 0; k < n; k++) {
-        if (rows[k].ch != oldRows[k].ch || rows[k].state != oldRows[k].state ||
-            rows[k].title != oldRows[k].title || rows[k].icon != oldRows[k].icon ||
-            rows[k].slider != oldRows[k].slider)
-          sprintf(text, "row %d: %d -> %d, state %d -> %d, title %d -> %d, icon %d, slider %d", k,
-                  oldRows[k].ch != 0 ? oldRows[k].ch->id : -1,
-                  rows[k].ch != 0 ? rows[k].ch->id : -1, oldRows[k].state,
-                  rows[k].state, oldRows[k].title, rows[k].title, rows[k].icon, rows[k].slider);
-        /* ours, as the trace above: the TL's refill copy into hireText stores through [src + dst-src] as well
-           (tl:0x59a938) only with more ids in front of it */
-        if (rows[k].x != oldRows[k].x || rows[k].y != oldRows[k].y)
-          sprintf(text, "row %d moved: %d, %d -> %d, %d", k, oldRows[k].x, oldRows[k].y, rows[k].x, rows[k].y);
-        if (rows[k].text != oldRows[k].text || rows[k].name != oldRows[k].name)
-          sprintf(text, "row %d: text %d -> %d, name %d -> %d", k, oldRows[k].text, rows[k].text,
-                  oldRows[k].name, rows[k].name);
-      }
-    }
     for (k = 0; k < n; k++) {
       if (rows[k].ch != oldRows[k].ch) {
         if (rows[k].icon != -1) {

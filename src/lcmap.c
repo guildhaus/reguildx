@@ -426,27 +426,6 @@ void ai_BuildTownMap(LCMAPWIN *m) {
     d3if_SelectScene(saved, 1);
   }
 
-  /* @original a disabled trace of the map record. Its text is ours, not recovered: it leaves no code, but its
-     C1 expression temporaries (one more block of 32 ids) with the marks loop on j above put the placement loop's
-     strength-reduced offset at optimizer id 0xc00 (c2ids: 0xb7c without both), whose sort hash ((id & 0x3ff) <<
-     6 = 0) falls below ai_PlacementSites' (0x5c0): the load is [ai_PlacementSites + offset] as at tl:0x5955a0
-     (`mov eax, [edx + ecx]`); the exe's [offset + ai_PlacementSites] keeps the plain text (notes/vc6-matching.md,
-     "The hash in a commutative operand's sort key"). */
-  if (0) {
-    io_PrintText((intptr_t)"map %d: flags %x screen %d marks %d", m->view, m->flags,
-                 m->screen, m->nMarks);
-    io_PrintText((intptr_t)"origin %d %d", originX, originY);
-    io_PrintText((intptr_t)"scroll %d %d", win->scrollX, win->scrollY);
-    for (i = 0; i < m->nMarks; i++)
-      io_PrintText((intptr_t)"mark %d: ctrl %d type %d owner %d at %d %d (%d %d)", i,
-                   m->marks[i].ctrl, m->marks[i].bld->type, m->marks[i].bld->owner,
-                   m->marks[i].cellX, m->marks[i].cellZ, (int)m->marks[i].x,
-                   (int)m->marks[i].y);
-    for (i = 0; i < 0x10; i++)
-      io_PrintText((intptr_t)"spot %d: ctrl %d", i, m->spotCtrls[i]);
-    for (i = 0; i < 0x80; i++)
-      io_PrintText((intptr_t)"site %d: ctrl %d", i, m->siteCtrls[i]);
-  }
   /* the sites of the running building placement */
   if (m->flags & 8) {
     d2_LastWindow = m->screen;

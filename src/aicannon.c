@@ -213,26 +213,6 @@ int ai_FireCannon(AICHAR *p, AIBLD *b) {
       D3VECTOR4 v2;
       D3VECTOR4 b40, d5, dm5; /* the scaled offsets, one vector each */
 
-      /* @original a disabled loop form of the two balls. Its text is ours, not recovered: the original function
-         holds statements that leave no code. Their locals are counted in C2's symbol ids, 32 to a block, and the
-         id orders the operands of a float sum (the rule in notes/vc6-matching.md, "Operand order of commutative
-         ops"). The original loads ai_CannonShot.a.y and adds b40.y, but loads b40.z and adds
-         ai_CannonShot.a.z: b40.y is the last local id of the first block and b40.z the first of the next, which
-         takes 9 or 10 more local ids in front of them than the live code has (8 or 11: both sums one way). This
-         block has 9. */
-      if (0) {
-        D3VECTOR4 at;
-        float side;
-        int i;
-
-        for (i = 0; i < 2; i++) {
-          side = i ? -5.0f : 5.0f;
-          at.x = ai_CannonShot.b.x * 40.0f + ai_CannonShot.d.x * side + ai_CannonShot.a.x;
-          at.y = ai_CannonShot.b.y * 40.0f + ai_CannonShot.d.y * side + ai_CannonShot.a.y;
-          at.z = ai_CannonShot.b.z * 40.0f + ai_CannonShot.d.z * side + ai_CannonShot.a.z;
-          ai_InitShot(i ? &s1 : &s2, &at.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-        }
-      }
       b40.x = ai_CannonShot.b.x * 40.0f;
       b40.y = ai_CannonShot.b.y * 40.0f;
       b40.z = ai_CannonShot.b.z * 40.0f;

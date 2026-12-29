@@ -1387,11 +1387,6 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   int r;
   unsigned char kind;
 
-  /* OURS (round 40): a dead store, not the original's text; it leaves no code. With the TL's
-     declaration set alone gx / gy's slots and their stores of 8 came out swapped (tl:0x46f566, 0x46f5df,
-     0x46f601: the image keeps gx at [esp + 0x14], gy at [esp + 0x10]); an earlier reference of gx gives the
-     image's order. */
-  if (0) gx = 0;
   b = gm_Query(ch->bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
   if (b) {
     ai_NEntries_pt7 = 0;
@@ -1622,52 +1617,6 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     msg.ids[k] = -1;
   if (msg.ids[0] != -1 && cnt >= 2)
     cm_SendLongMessage(&msg);
-  if (0) {
-    /* @original disabled code, its text ours: the town and check searches in a plain ai_Grid[i][j] form. The
-       original had more IL than the cell walks above; this volume (4+ blocks of C1 temporaries) lifts the
-       optimizer temporary of the inline strcpy's source / destination delta from 0x75d past 0x800, so its store
-       is [eax+ecx] as in the original (C2 sorts the sum by id hash: notes "SIB base / index"). The block local g
-       and the forward declaration below the function together keep ai_CalcMeisterRaeuber's tie-break */
-    AIGRID *g;
-
-    best = &ai_Grid[0][0];
-    for (j = 0; j < 8; j++) {
-      for (i = 0; i < 8; i++) {
-        g = &ai_Grid[i][j];
-        if (!best->used || (g->used && (g->a >> 3) + g->b > (best->a >> 3) + best->b))
-          best = g;
-      }
-    }
-    sel = 0;
-    for (bl = gm_BuildQuery(1, 6); bl; bl = gm_BuildNext()) {
-      if (bl->object && ord_GetGridCell(&bl->object->pos, &gx, &gy) &&
-          best == &ai_Grid[gx][gy]) {
-        if (!sel)
-          sel = bl;
-        else if (bl->owner != 0xffff &&
-                 gm_Opinion(ch->id, bl->owner) > gm_Opinion(ch->id, sel->owner))
-          sel = bl;
-      }
-    }
-    best = &ai_Grid[0][0];
-    for (j = 0; j < 8; j++)
-      for (i = 0; i < 8; i++)
-        if (!best->used ||
-            (ai_Grid[i][j].used && (ai_Grid[i][j].a >> 3) + ai_Grid[i][j].b >
-                                       (best->a >> 3) + best->b))
-          best = &ai_Grid[i][j];
-    sel = 0;
-    for (bl = gm_BuildQuery(1, 6); bl; bl = gm_BuildNext()) {
-      if (bl->object && ord_GetGridCell(&bl->object->pos, &gx, &gy) &&
-          best == &ai_Grid[gx][gy]) {
-        if (!sel)
-          sel = bl;
-        else if (bl->owner != 0xffff && !(bl->flags5a & 1) &&
-                 gm_Opinion(ch->id, bl->owner) < gm_Opinion(ch->id, sel->owner))
-          sel = bl;
-      }
-    }
-  }
 }
 
 /* @original a forward declaration of the attack above its definition (ai.h has it too): its parameter names are
@@ -1894,11 +1843,6 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   AIMSG msg;
   char buf[1024];
 
-  /* OURS (round 40): a dead store, not the original's text; it leaves no code. The same declaration-set case as
-     ai_CalcMeisterWache's gx above (tl:0x4706c6, 0x470799, 0x4708ad: the grid walks' two slots and their address
-     pushes swapped without it); found by a sweep, measured with Wache's store in place (alone it is i, bb, v or
-     bestw that does it, with Wache's only bt). */
-  if (0) bt = 0;
   obj = 0;
   o = gm_Query(ch->bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   for (; !obj && o; o = gm_QueryNext()) {

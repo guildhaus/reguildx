@@ -726,12 +726,6 @@ int txt_OpenText(char *file, int header) {
     first = txt_Count;
     txt_Size = 0;
     sprintf(msg, "txt_OpenText(): %s compiled!", name);
-    /* @original: this disabled box is our text, not read from the bytes. The original's C1 IL is a few
-       expression temporaries larger than ours (one more block of 32 ids, c2ids --acct 36 -> 37); without it
-       the inline strcpy loops of the #outputpath / #headerfile lines get [edx+eax] for [eax+edx] (their
-       p - dst temporary's id 0x7f1 hashes below 0x800 instead of 0x811). Any small dead statement does it. */
-    if (0)
-      MessageBox(NULL, msg, "txt_OpenText", MB_OK);
   }
 
   if (header) {

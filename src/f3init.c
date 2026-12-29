@@ -2466,49 +2466,6 @@ void init_OpenTown(void) {
     cm_ReceiveMessages();
     cm_ExecCommands();
   }
-  /* @original a disabled check of the opened buildings. Its text is ours, not recovered: the original function
-     holds statements that leave no code. Their IL is counted in C2's symbol ids, and the id of the induction
-     temporary of the building walk above orders the base and index of its ai_lpBuildings access (the rule in
-     notes/vc6-matching.md, "Operand order of commutative ops"). Without about this much disabled text that walk
-     compiles to [iv + ai_lpBuildings]; the original has [ai_lpBuildings + iv]. */
-  if (0) {
-    char old[0x22] = {0, 0, 3, 0, 1, 1, 0, 1, 1, 1, 0, 2, 2, 2, 1, 0, 2,
-                      1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 3, 3, 1, 0, 1, 1, 0};
-
-    for (i = 0; i < 0x22; i++) {
-      n = 0;
-      m = 0;
-      for (k = 0; k < 0x100; k++) {
-        b = &ai_lpBuildings[k];
-        if (b->type == 0 || ai_BTypesPtr[b->type].kind != i)
-          continue;
-        if (b->masterId != 0xffff && ai_lpBuildings[b->masterId].type == 0)
-          sprintf(buf260, "building %d: master %d is gone", b->id, b->masterId);
-        if (b->owner == 0xffff)
-          m++;
-        else if (ai_Chars[b->owner].kind == AICHAR_COMPUTER ||
-                 ai_Chars[b->owner].kind == AICHAR_FOUNDER ||
-                 ai_Chars[b->owner].kind == AICHAR_PLAYER ||
-                 ai_Chars[b->owner].kind == AICHAR_NETPLAYER)
-          n++;
-        for (j = 0; j < 6; j++) {
-          if (ai_BTypesPtr[b->type].jobs[j] != 0 && b->owner != 0xffff &&
-              ai_BTypesPtr[b->type].jobs[j] == ai_Chars[b->owner].jobId)
-            break;
-        }
-        if (j == 6 && b->owner != 0xffff)
-          sprintf(buf260, "building %d (type %d): owner %d has job %d", b->id, b->type,
-                  ai_Chars[b->owner].netId, ai_Chars[b->owner].jobId);
-      }
-      if ((old[i] != cls[i]) || (cls[i] == 0 && n != 0) ||
-          (cls[i] == 1 && n > 2) ||
-          (cls[i] == 2 && n != cnt[i]) ||
-          (cls[i] == 3 && n > cnt[i] + 1))
-        sprintf(buf260, "class %d (%d): %d buildings owned, %d free, %d opened", i, cls[i], n, m, cnt[i]);
-      if (cls[i] != 0 && n + m == 0 && cnt[i] != 0)
-        sprintf(buf260, "class %d: %d opened, none left", i, cnt[i]);
-    }
-  }
   init_CreateStartCharacters(
       0); /* the original call pushes one argument (0x510494), which the callee does not read */
   ord_UpdateStatistics();

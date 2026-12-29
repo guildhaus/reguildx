@@ -191,13 +191,7 @@ char d3sm_BoundsCB(D3OBJECT *obj, D3VECTOR4 *box) {
      after h->size - 1 dies, so the scratch register of s's reload is edx in both arms (tl:0x44fec5 /
      tl:0x450126), and in the solid arm k is defined before m (ecx busy at the reload, tl:0x44fec5 edx).
    - `2 * lo` / `2 * hi` (compiled to fadd st, st as (lo + lo) is): the multiply's node raises the first fsubp's
-     scheduling priority above the second operand's index chain (tl:0x44ff9d fsubp right behind mov cx).
-   - OURS-FIT, the dead `if (0)` sum at the end: the five index loads' SIB orders (tl:0x44feef [edx + ebx] in the
-     first k loop, tl:0x4500fb / tl:0x450140 / tl:0x45019b / tl:0x4501f6 [ebx + edx] in the others) are the
-     sort keys of the three induction temporaries (ids 0x701 / 0x756 / 0x7d5 on a base of 0x3e0) against the
-     index loads' key: they need the optimizer's id base raised by 170 .. 254 (+192 here: 0x3e0 -> 0x4a0), i.e.
-     about 200 more C1 tuples in the function that leave no value-number entry. The image proves the orders, not
-     what the original's extra tuples were; any dead text of that size gives them. */
+     scheduling priority above the second operand's index chain (tl:0x44ff9d fsubp right behind mov cx). */
 char d3sm_ShadowCB(D3OBJECT *obj, D3SM *h) {
   D3SURF *s;
   D3VERTEX *pts, *v, *a, *b, *c;
@@ -315,18 +309,6 @@ char d3sm_ShadowCB(D3OBJECT *obj, D3SM *h) {
         d3s_ShadowTriangle(&uv[0][0], hs, h->data, h->size, fl, h->entries, radius);
       }
     }
-    /* OURS-FIT (round 73): dead text for the optimizer's id base, see above */
-    if (0)
-      lo = f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f +
-           f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f + f;
     mem_Free(pts);
   }
   return 1;
