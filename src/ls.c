@@ -224,7 +224,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
    flags (the argument), the home town's slot (its name, the two words +0x40 / +0x44, the byte +0x48), ai_NumPlayers,
    the clock, then the player's character (its texts +0x30 / +0x40, the bytes +0xc, the word +0x54, the bytes +0x164 /
    +0x166 / +0xd, its worth through gm_GetWorth / gm_ConvertMoney and the byte +9) or, without one (ai_PlayerId
-   0xffff), "SCENARIO" and zero bytes (the worth word is then written uninitialized, as in the original), then
+   0xffff), "SCENARIO" and zero bytes (the worth 0; the original wrote its uninitialised stack word), then
    ls_SaveSlot, the id of the player's building (or the fallback one, -1 none), the id of the object the info panel
    shows (-1 none), the second word of the 8 cm_SaveAcks slots, the screen shot (0xa0 x 0x78 pixels of
    ai_ScrImage_arr split into 3 bytes each by preview_ToRGB, 0xe100 bytes), ai_Difficulty and the first 0x60 bytes of
@@ -242,6 +242,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   GMTOWN *slot;
 
   noByte9 = noByteD = noOffice = noJob = 0;
+  worth = 0;
   ref = -1;
   ls_View = ls_ViewOf();
   shot = (unsigned char *)mem_Alloc(0xe100, "ls:tmp");
