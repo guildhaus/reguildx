@@ -2710,8 +2710,8 @@ char ch_FindDummyCB(D3OBJECT *obj, CHOBJLIST *list) {
                           "dummy_FEGEN4",
                           "dummy_PAUSE",
                           "dummy_PAUSE2",
-                          "dummy_AUSGANG" /* sic, no comma */
-                          "dummy_LAUFEN1",
+                          /* @original no comma: one name no dummy has, and the last entry stays empty */
+                          "dummy_AUSGANGdummy_LAUFEN1",
                           "dummy_LAUFEN2",
                           "dummy_LAUFEN3",
                           "dummy_LAUFEN4",

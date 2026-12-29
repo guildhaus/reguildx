@@ -120,7 +120,7 @@ struct AITIME;
 G10GAME
 ai_PokerState; /* 0x6f3500 .. 0x6f35c0, the poker game state (poker.c steps it) */
 POKERUI ai_PokerUi = {
-    -1}; /* 0x62dda0, the poker window state (window -1 when closed, the rest zero) */
+    .window = -1}; /* 0x62dda0, the poker window state (window -1 when closed, the rest zero) */
 
 /* 0x5d9de0, opens the poker table window "Locations\zigeuner\poker" 0x62de10 (273 B): returns 0 when a window is open
    already (ai_PokerUi.window != -1) or the form cannot be opened, else 1. The pointer sprite is cleared, the view

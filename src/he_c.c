@@ -7428,7 +7428,7 @@ void he_RunBurn(AIJOB *ev) {
       return;
     }
     if (b != 0 && x->burnState < 3) {
-      D3VECTOR4 p = {{{-243.0f, -90.0f, 190.0f}}};
+      D3VECTOR4 p = {{{-243.0f, -90.0f, 190.0f}}, 0.0f};
       char names[3][64] = {"dummy_FAHNE", "dummy_RAUCH_0", "dummy_BRAND"};
       char text[0x400];
 

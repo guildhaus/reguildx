@@ -1127,7 +1127,7 @@ void d3t_SetRain(D3TRAIN *rain, int n, ...) {
    slot order they disturb. See notes/vc6-matching.md. */
 
 void d3t_UpdateRain(D3TRAIN *rain, float dt) {
-  D3VECTOR4 d, o, move, wind, fall = {{{0.0f, -0.75f}}}, vel;
+  D3VECTOR4 d, o, move, wind, fall = {{{0.0f, -0.75f, 0.0f}}, 0.0f}, vel;
   D3MATRIX m;
   float ex, ey, ez, wx, wz;
   float hw, hh, size, cx, cy, scale, f;
@@ -1478,7 +1478,7 @@ void d3t_SetSnow(D3TSNOW *snow, int n, ...) {
 does (the vel vector per flake). fall's initializer (0, -1, 0) puts it below wind on the stack. */
 
 void d3t_UpdateSnow(D3TSNOW *snow, float dt) {
-  D3VECTOR4 d, o, move, wind, fall = {{{0.0f, -1.0f, 0.0f}}}, vel;
+  D3VECTOR4 d, o, move, wind, fall = {{{0.0f, -1.0f, 0.0f}}, 0.0f}, vel;
   D3MATRIX m;
   float ex, ey, ez, wx, wz;
   float hw, hh, size, cx, cy, f, s;
