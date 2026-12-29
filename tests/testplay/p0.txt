@@ -52,7 +52,7 @@
 # HOSTFIGHTs of year 1 are the player's without it in them: the first, a computer's attack on player 1, runs on player
 # 1's machine alone, its ready check having made player 1 the host (cmscene.c cm_CheckMaster); the second, between two
 # computers, gets a computer for its host and runs nowhere. The DUEL of year 1 17:30 is against player 1, at 18:00,
-# after either player's last line of the day: both machines run it, each with its own copies of the duellists. The
+# after either player's last line of the day: it runs shared, a phase each question both test players answer. The
 # DEPOSE picks a held office: the column's others may stand open or contested after the day's elections, which differ
 # from run to run. The CONDITIONs run down two computers' buildings (5.0, character 22's; 4.1, character 26's), so that
 # the round's end renovates them (main.c main_EndRound: a level below a roll of 90), which the run's two years do not
@@ -323,3 +323,6 @@ year 2 07:01 AUCTION 30.0 3000 expect issued
 # The player's trial without crimes (SCENE 2, run shared: a phase each question): the test player pleads, the judge,
 # the first other player, votes and sentences with their first buttons, the computers as their callback decides.
 year 2 12:00 SCENE 2 2 20 expect issued
+# The player's duel against the weakest citizen or computer that holds an office, wounded (OFFICEDUEL, run shared as
+# DUEL's): the test player's cheat downs it, and it loses its office, every player told by a notice.
+year 2 19:00 OFFICEDUEL 0 expect issued

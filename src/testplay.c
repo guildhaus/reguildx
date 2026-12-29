@@ -2453,10 +2453,42 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
                gm_FindChar(party.fight.defenders[0])->bld->id);
   cm_SendNewParty(&party);
 }
-/* DUEL: the duel of the player and the k-th other player character (tp_OtherPlayer) in half an hour, the party of
-   a challenge taken up (he_person.c he_RunInsult), sent by the host's message as the fights' */
+/* OFFICEDUEL's opponent: the k-th living citizen or computer player free to go that holds an office, the weakest
+   (gm_HealthRatio, then the lowest netId) first */
+static AICHAR *tp_OfficeHolder(int k) {
+  AICHAR *c, *best;
+  float r, last = -1.0f, br;
+  int i, lastId = -1;
+
+  do {
+    best = 0;
+    br = 0;
+    for (i = 0; i < 0x300; i++) {
+      c = &ai_Chars[i];
+      if ((c->kind != AICHAR_CITIZEN && c->kind != AICHAR_COMPUTER) || c->health == 0 || c->heldRounds != 0 ||
+          c->officeKind == 0)
+        continue;
+      r = gm_HealthRatio(c);
+      if (r < last || (r == last && (int)c->netId <= lastId))
+        continue;
+      if (best == 0 || r < br || (r == br && c->netId < best->netId)) {
+        best = c;
+        br = r;
+      }
+    }
+    if (best == 0)
+      return 0;
+    last = br;
+    lastId = best->netId;
+  } while (k-- > 0);
+  return best;
+}
+
+/* DUEL: the duel of the player and the k-th other player character (tp_OtherPlayer), or with OFFICEDUEL the k-th
+   office holder (tp_OfficeHolder), in half an hour, the party of a challenge taken up (he_person.c he_RunInsult),
+   sent by the host's message as the fights' */
 static void tp_Duel(const TPSTEP *st, const char *line) {
-  AICHAR *other = tp_OtherPlayer(st->args[0]);
+  AICHAR *other = st->cmd == TP_OFFICEDUEL ? tp_OfficeHolder(st->args[0]) : tp_OtherPlayer(st->args[0]);
   G28REC party;
 
   if (other == 0) {
@@ -2473,6 +2505,10 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
   party.used = 2;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
+  /* OFFICEDUEL's office holder is wounded to a twentieth of his life (gm_AddHealth's field delta, the message a hit
+     sends), so that the first shot at him, a hit or not, downs him (cm_DuelSinkDown) after the half hour's healing */
+  if (st->cmd == TP_OFFICEDUEL)
+    gm_AddHealth(other->id, (int)(gm_CharacterBaseHealth(other) * 0.05f - gm_CharacterHealth(other)));
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d)", line, ai_Chars[ai_PlayerId].netId,
                ai_Chars[ai_PlayerId].kind, other->netId, other->kind);
   cm_SendNewParty(&party);
@@ -3038,6 +3074,7 @@ static void tp_Run(const TPSTEP *st) {
     tp_SendFight(line, tp_OtherPlayer(st->args[0]), tp_OtherPlayer(st->args[1]));
     return;
   case TP_DUEL:
+  case TP_OFFICEDUEL:
     tp_Duel(st, line);
     return;
   case TP_WEDDING:

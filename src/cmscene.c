@@ -2637,6 +2637,57 @@ static void cm_AskTrial(G28REC *p) {
     cm_SendPartyInput(p, CM_NO_SLOT, 0, 0, slot);
 }
 
+/* the port's: a duel's shared run (cm_SharedKinds[CM_PARTY_DUEL]). Its phases are cm_RunDuel's questions: 0 whether
+   each duellist cheats (cm_DuelRoundDialog), then up to three rounds (cm_DuelChooseRound). What they bring, the shots
+   and the rolls, is settled at the phase's end with the run's generator, a turn after the other in cm_RunDuel's order,
+   each shot in its turn (the original's landed when its animation reached it); the bookings come as it goes (the hits)
+   and at its end (cm_ResolveDuel). Its cutscene shows the log */
+#define CM_DUEL_ROUNDS 3
+enum { CM_DUEL_MISS = -1, CM_DUEL_SKIPPED = -2 };
+/* a shot's outcome: CM_DUEL_MISS, the damage of a hit, or CM_DUEL_SANK + 0 (a miss) or + damage + 1 (a hit) when the
+   target sank (cm_DuelSinkDown: the hit's damage not taken off) */
+#define CM_DUEL_SANK 0x1000
+typedef struct CMDUELRUN {
+  int v024[2];                      /* the duellists' life offsets, as cm_RunDuel's copies take the hits */
+  int score[2];                     /* cm_DuelScore: the damage each took, a byte */
+  int cheat[2];                     /* 1: cheated (cm_RunDuel's hita / hitb) */
+  int cheatShot[2];                 /* the cheater's second's shot, CM_DUEL_SKIPPED none */
+  int pick[CM_DUEL_ROUNDS][2];      /* the rounds' choices: 2 insult, 3 roll, 4 shot */
+  int turn[CM_DUEL_ROUNDS][2];      /* their outcomes: a shot's, an insult's or a roll's 1 won / 0 lost, or skipped */
+  int rounds;                       /* the rounds run */
+  int over;                         /* cm_DuelOver: one sank */
+  int called;                       /* 1: called off, nothing booked */
+  int loser;                        /* the one down, -1 none (a draw) */
+} CMDUELRUN;
+_Static_assert(sizeof(CMDUELRUN) <= CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
+
+static CMDUELRUN *cm_DuelOf(const G28REC *p) { return (CMDUELRUN *)cm_PartyRuns[p - cm_Parties_arr].state; }
+
+/* the duel's outcome for its cutscene (cm_RunDuel), settled in place at its end; office: the loser held one */
+typedef struct CMDUELLOG {
+  int party; /* -1 none */
+  int office;
+  CMDUELRUN d;
+} CMDUELLOG;
+static CMDUELLOG cm_DuelLogs[4] = {{-1}, {-1}, {-1}, {-1}};
+static int cm_DuelLogNext;
+
+static const CMDUELLOG *cm_DuelLogOf(int party) {
+  int i;
+
+  for (i = 0; i < 4; i++)
+    if (cm_DuelLogs[i].party == party)
+      return &cm_DuelLogs[i];
+  return 0;
+}
+/* the duel's cutscene: the logged outcome of the turn it shows, by side (cm_DuelRound, cm_DuelShotAction) */
+/* the scene ticks the cutscene waits where the original's asked (cm_RunSceneParty): its walks and shots go on */
+#define CM_DUEL_SHOWN_ASK 4
+static const CMDUELLOG *cm_DuelShown;
+static int cm_DuelShownRound;
+static int cm_DuelShownShot[2]; /* the outcome of each side's shot queued last */
+static int cm_DuelSide(const AICHAR *c) { return c == cm_DuelLeftPtr ? 0 : 1; }
+
 /* 0x4de4b0, the sink-to-ground action's callback (cm_DuelSinkDown): a blood puddle "ub_Blutlache" turned at random at
    the character's place, as cm_FallDownAction without the sound */
 
@@ -2651,13 +2702,14 @@ void cm_SinkDownAction(CHACTION *a) {
   b = d3_CreateObject(0, &a->ch->obj->pos, &rot, "ub_Blutlache");
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
-/* 0x4de530, a fighter whose life (0x4fc8e0) is under 0.2 sinks to the ground ("bewegung/zu_boden_sinken"): 1 */
+/* 0x4de530, a fighter whose life (0x4fc8e0) is under 0.2 sinks to the ground ("bewegung/zu_boden_sinken"): 1.
+   The port's: whether he sinks is the duel's shared run's (cm_DuelShot), dmg its logged shot */
 
 int cm_DuelSinkDown(AICHAR *c, int dmg) {
   AICHAR *ch = c;
   CHACTION *o;
 
-  if (gm_HealthRatio(c) < 0.2) {
+  if (dmg >= CM_DUEL_SANK) {
     d3t_CreateBlood(ch->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
     ch_StopActions(ch->scene);
     o = ch_AddActionCB(ch->scene, cm_SinkDownAction, 0x12, 0x36, 1);
@@ -2686,11 +2738,6 @@ int cm_DuelVariant(int n) {
   cm_DuelVariantPos = cm_DuelVariantPos + 1;
   return r;
 }
-/* the port's: whether this machine books the duel m's health, its host's alone, as the duel's office loss and
-   relations go (cm_RunDuel). Every human duellist's machine runs the duel (cm_UpdateParties), and each booked the
-   hits and the healing, so two human duellists took them twice */
-static int cm_DuelBooksHere(const G28REC *m) { return m->host == ai_Chars[ai_PlayerId].netId; }
-
 /* 0x4de640, the pistol shot of a duel (the action cm_DuelRound queues: a->shot.shooter shoots at a->shot.target): the hit
    chance gm_GetSkill(shooter, 3) * 0.8 (* 1.5 with the item 0x16f, * 0.66 for the fighter who lost the insult round), on a hit
    the damage 5 + (0..15) when the other won the roll round, else 15 + (0..30) (* 0.75 when the target has the item 0x2b5), added
@@ -2699,43 +2746,25 @@ static int cm_DuelBooksHere(const G28REC *m) { return m->host == ai_Chars[ai_Pla
    0x1102 + variant), on a miss dodges (text 0x1109 + variant) */
 
 void cm_DuelShotAction(CHACTION *a) {
-  AICHAR *sh;
   AICHAR *tg;
-  float acc, b;
-  int hit, dmg, n;
+  float b;
+  int hit, dmg, n, shot;
 
   d2_SetForm(cm_TextBox, 0);
-  sh = a->shot.shooter;
   tg = a->shot.target;
-  acc = (float)gm_GetSkill(sh, 3);
-  gm_GetSkill(tg, 3);
-  acc = acc * 0.8;
-  if (ai_InventoryHas(sh, ob_DARTAGNANS_DUFT) != 0)
-    acc = (float)(acc * 1.5);
-  if ((sh == cm_DuelLeftPtr && cm_DuelRightInsultWon != 0) ||
-      (sh == cm_DuelRightPtr && cm_DuelLeftInsultWon != 0))
-    acc = (float)(acc * 0.66);
-  if ((float)cm_RandomFloat() < acc)
-    hit = 1;
-  else
-    hit = 0;
+  /* the port's: the shot's outcome is the shared run's (cm_DuelShot), as cm_RunDuel / cm_DuelRound queued it */
+  shot = cm_DuelShownShot[cm_DuelSide(a->shot.shooter)];
+  dmg = shot >= CM_DUEL_SANK ? shot - CM_DUEL_SANK - 1 : shot;
+  hit = dmg >= 0;
   if (hit) {
-    if ((sh == cm_DuelLeftPtr && cm_DuelRightRollWon != 0) ||
-        (sh == cm_DuelRightPtr && cm_DuelLeftRollWon != 0))
-      dmg = cm_Random(0xf) + 5;
-    else
-      dmg = cm_Random(0x1e) + 0xf;
-    if (ai_InventoryHas(tg, ob_WAFFENROCK) != 0)
-      dmg = (int)(dmg * 0.75f);
     if (tg == cm_DuelLeftPtr)
       cm_DuelScore[0] += dmg;
     else
       cm_DuelScore[1] += dmg;
     cm_ShowDamage(tg, (int)((tg->f01c * 0.01) * dmg), 0);
-  } else
-    dmg = 0;
+  }
   sb_PlaySample(0, "Schuss", 1, 0x3f, 0x7f, 0, 0);
-  if (cm_DuelSinkDown(tg, dmg) == 0) {
+  if (cm_DuelSinkDown(tg, shot) == 0) {
     if (hit != 0) {
       d3t_CreateBlood(tg->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
       if (tg->scene->actions == 0)
@@ -2746,8 +2775,6 @@ void cm_DuelShotAction(CHACTION *a) {
       snd_PlayVoice(tg->id, 0, "_DUELL_INTRO_C2_AUSWAHL_SCHIESSEN_TREFFER", n);
       b = (float)(tg->f01c * 0.01 * dmg);
       tg->v024 = (int)(tg->v024 - b);
-      if (cm_DuelBooksHere(cm_CurrentFight))
-        gm_AddHealth(tg->id, (int)-b);
     } else {
       if (tg->scene->actions == 0)
         ch_QueueAnim(tg->scene, "kampf/stich_ausweichen", 1);
@@ -2765,17 +2792,16 @@ void cm_DuelShotAction(CHACTION *a) {
    the duel is over. side ("A" / "B") is not read */
 
 void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
-  CMCUTINFO *rec;
   CHACTION *act;
-  int n;
-  float fa, fb;
+  int n, s = cm_DuelSide(a), turn;
 
-  if (cm_DuelOver != 0)
+  /* the port's: the round's pick and outcome are the shared run's log (cm_NextDuel) */
+  turn = cm_DuelShown->d.turn[cm_DuelShownRound][s];
+  if (turn == CM_DUEL_SKIPPED)
     return;
-  rec = cm_CutInfoById(a->netId);
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
-  switch (rec->duel.round) {
+  switch (cm_DuelShown->d.pick[cm_DuelShownRound][s]) {
   case 4:
     d2_SetForm(cm_TextBox, 0);
     n = cm_DuelVariant(7);
@@ -2786,12 +2812,12 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
     act = ch_AddActionCB(a->scene, cm_DuelShotAction, 6, 0x2e, 1);
     act->shot.target = b;
     act->shot.shooter = a;
+    cm_DuelShownShot[s] = turn;
     strcpy(act->u.name, "kampf/schiessen_pistole");
     break;
   case 3:
     d2_SetForm(cm_TextBox, 0);
-    fa = gm_GetSkill(a, 2);
-    if ((float)cm_RandomFloat() < fa) {
+    if (turn == 1) {
       if (AICHAR_IS_HUMAN(a->kind))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG, a->id);
       else
@@ -2818,10 +2844,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
     io_PrintText((intptr_t)"$N");
     ch_QueueAnim(a->scene, "gestik/abfaellig", 1);
     cm_WaitTicks(2);
-    fa = gm_GetSkill(a, 4);
-    fb = gm_GetSkill(b, 4);
-    fa = (float)(cm_RandomFloat() + fa);
-    if ((float)(cm_RandomFloat() + fb) < fa) {
+    if (turn == 1) {
       d2_SetForm(cm_TextBox, 0);
       if (AICHAR_IS_HUMAN(b->kind))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG, b->id);
@@ -2843,46 +2866,6 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
   }
   cm_WaitTicks(4);
 }
-/* 0x4debe0, the duel's outcome without the scene (cut_MainDuell when the events are skipped): of the duellists
-   m->members[0] / [1] the one with the lower gm_GetSkill(.., 3) (a on a tie) loses an office he holds
-   (amt_SendOfficeMessage 4) when m's host is the player's character, and every character of the kinds 6 / 7 gets the news
-   0x10c7 (with 0x10c8 + his sex) */
-
-void cm_DuelOutcome(G28REC *m) {
-  char buf[0x400];
-  AICHAR *a, *b, *w, *c;
-  float fa;
-  AMTKIND kind;
-  AMTREC office;
-  int i, txt;
-
-  a = gm_FindChar(m->members[0]);
-  b = gm_FindChar(m->members[1]);
-  if (a == 0 || b == 0)
-    return;
-  fa = gm_GetSkill(a, 3);
-  w = b;
-  if (!(gm_GetSkill(b, 3) < fa))
-    w = a;
-  if (w->officeKind == 0)
-    return;
-  if (amt_FindOffice(w, &kind, &office) == 0)
-    return;
-  if (m->host != ai_Chars[ai_PlayerId].netId)
-    return;
-  amt_SendOfficeMessage(office.idx, 0, 0, 4, 0xff);
-  for (i = 0; i < 768; i++) {
-    c = &ai_Chars[i];
-    if (AICHAR_IS_HUMAN(c->kind)) {
-      if (w->sex != 0)
-        txt = TXT_DUELL_AMT_VERLOREN_REPLACE + 1;
-      else
-        txt = TXT_DUELL_AMT_VERLOREN_REPLACE;
-      txt_Format(buf, TXT_DUELL_AMT_VERLOREN, w->id, txt);
-      he_ShowNews(c->netId, -1, buf, 0, 0x5fe, "");
-    }
-  }
-}
 /* 0x4ded10, "cut_MainDuell": the duel of the characters m->members[0] / [1] (copies ca / cb; with cm_SkipEvents set only
    the outcome, cm_DuelOutcome): the scene sc[m->variant], light, fog and music by the season, the scene
    "cutscenes\\duell\\enter_DUELL.esc", the duellists put at "dummy_DUELLANT_A_ENTRY" / "_B_ENTRY" with pistols, the three
@@ -2897,18 +2880,13 @@ void cm_DuelOutcome(G28REC *m) {
 void cm_RunDuel(G28REC *m) {
   AICHAR *a, *b, *w;
   AICHAR ca, cb;
-  AMTKIND kind;
-  AMTREC office;
-  CMCUTINFO *rec;
   CHACTION *act;
   char buf[200];
-  char text[0x400];
   int i, n, r, v;
   struct SBBANK *snd1, *snd2;
   D3OBJECT *mark;
   int scene;
   int hita, hitb;
-  float fa;
 
   {
     char sc[6][0x20] = {"duell.ed3", "duell.ed3", "duell.ed3",
@@ -2921,14 +2899,11 @@ void cm_RunDuel(G28REC *m) {
     w = 0;
     a = gm_FindChar(m->members[0]);
     b = gm_FindChar(m->members[1]);
-    if (a == 0 || b == 0)
+    /* the port's: the duel was settled by its shared run (cm_NextDuel, cm_ResolveDuel); the scene shows its log */
+    cm_DuelShown = cm_DuelLogOf(m->id);
+    if (a == 0 || b == 0 || cm_DuelShown == 0 || cm_DuelShown->d.called || cm_SkipEvents != 0)
       return;
-    if (cm_SkipEvents != 0) {
-      cm_DuelOutcome(m);
-      return;
-    }
-    netsum_Trace("duel: party %d runs, %d against %d", m->id, a->netId, b->netId);
-    cm_ResetCutInfos(m);
+    netsum_Trace("duel: party %d shown, %d against %d", m->id, a->netId, b->netId);
     v = m->variant;
     cm_LoadEventScene(sc[v]);
     cm_DuelInitVariants(10);
@@ -3000,17 +2975,17 @@ void cm_RunDuel(G28REC *m) {
   cm_WaitTicks(4);
   io_PrintText((intptr_t)"$C");
   snd_PlayVoice(-7, 0, "_DUELL_INTRO_BEGRUESSUNG_RUECKEN", -1);
-  cm_RunSceneParty(m, 0);
+  /* the port's: the question's time, in which the original's scene ran on (cm_RunSceneParty) */
+  cm_WaitTicks(CM_DUEL_SHOWN_ASK);
 
   /* a cheater (round 1) walks to his cheat mark, and his second shoots at the other */
-  rec = cm_CutInfoById(ca.netId);
-  if (rec->duel.round == 1)
+  if (cm_DuelShown->d.cheat[0])
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_BETRUG_A");
   else
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_A");
   ch_WalkToObject(ca.scene, mark);
   ch_AddAction(ca.scene, 0x35, cb.scene->obj);
-  if (rec->duel.round == 1) {
+  if (cm_DuelShown->d.cheat[0]) {
     n = cm_DuelVariant(6);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText(n + TXT_DUELL_INTRO_C2_SEKUNDANTEN_KOMMENTARE);
@@ -3019,17 +2994,17 @@ void cm_RunDuel(G28REC *m) {
     act = ch_AddActionCB(ca.scene, cm_DuelShotAction, 6, 0x2e, 1);
     act->shot.target = &cb;
     act->shot.shooter = &ca;
+    cm_DuelShownShot[0] = cm_DuelShown->d.cheatShot[0];
     strcpy(act->u.name, "kampf/schiessen_pistole");
     hita = 1;
   }
-  rec = cm_CutInfoById(cb.netId);
-  if (rec->duel.round == 1)
+  if (cm_DuelShown->d.cheat[1])
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_BETRUG_B");
   else
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_B");
   ch_WalkToObject(cb.scene, mark);
   ch_AddAction(cb.scene, 0x35, ca.scene->obj);
-  if (rec->duel.round == 1) {
+  if (cm_DuelShown->d.cheat[1]) {
     n = cm_DuelVariant(6);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText(n + TXT_DUELL_INTRO_C2_SEKUNDANTEN_KOMMENTARE);
@@ -3037,6 +3012,7 @@ void cm_RunDuel(G28REC *m) {
     act = ch_AddActionCB(cb.scene, cm_DuelShotAction, 6, 0x2e, 1);
     act->shot.target = &ca;
     act->shot.shooter = &cb;
+    cm_DuelShownShot[1] = cm_DuelShown->d.cheatShot[1];
     strcpy(act->u.name, "kampf/schiessen_pistole");
     hitb = 1;
   }
@@ -3044,14 +3020,14 @@ void cm_RunDuel(G28REC *m) {
 
   /* the rounds */
   cm_DuelOver = 0;
-  for (i = 0; i < 3 && cm_DuelOver == 0; i++) {
-    cm_RunSceneParty(m, m);
-    rec = cm_CutInfoById(cb.netId);
-    cm_DuelLeftInsultWon = 0;
-    cm_DuelRightInsultWon = 0;
-    cm_DuelLeftRollWon = 0;
-    cm_DuelRightRollWon = 0;
-    if (rec->duel.round == 2 || rec->duel.round == 3) {
+  for (i = 0; i < cm_DuelShown->d.rounds; i++) {
+    cm_WaitTicks(CM_DUEL_SHOWN_ASK);
+    cm_DuelShownRound = i;
+    cm_DuelLeftInsultWon = cm_DuelShown->d.pick[i][0] == 2 && cm_DuelShown->d.turn[i][0] == 1;
+    cm_DuelRightInsultWon = cm_DuelShown->d.pick[i][1] == 2 && cm_DuelShown->d.turn[i][1] == 1;
+    cm_DuelLeftRollWon = cm_DuelShown->d.pick[i][0] == 3 && cm_DuelShown->d.turn[i][0] == 1;
+    cm_DuelRightRollWon = cm_DuelShown->d.pick[i][1] == 3 && cm_DuelShown->d.turn[i][1] == 1;
+    if (cm_DuelShown->d.pick[i][1] == 2 || cm_DuelShown->d.pick[i][1] == 3) {
       cm_DuelRound(&cb, &ca, "B");
       cm_DuelRound(&ca, &cb, "A");
     } else {
@@ -3071,30 +3047,25 @@ void cm_RunDuel(G28REC *m) {
   }
 
   /* the result: the one with the lower health is down */
-  if (cm_DuelOver != 0) {
-    fa = gm_HealthRatio(&ca);
-    if ((float)gm_HealthRatio(&cb) < fa)
-      w = &cb;
-    else
-      w = &ca;
-    netsum_Trace("duel: party %d over, %d down", m->id, w->netId);
+  if (cm_DuelShown->d.loser != -1) {
+    w = cm_DuelShown->d.loser != 0 ? &cb : &ca;
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_DUELL_INTRO_C5B, w->id, w->id);
     cm_WaitTicks(5);
   } else {
-    netsum_Trace("duel: party %d over, a draw", m->id);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     io_PrintText(TXT_DUELL_INTRO_C5A);
   }
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
+  /* the port's: the scores are the log's, as the shots show them on their own time */
+  cm_DuelScore[0] = (unsigned char)cm_DuelShown->d.score[0];
+  cm_DuelScore[1] = (unsigned char)cm_DuelShown->d.score[1];
   if (hita == 0) {
     if (cm_DuelScore[0] != 0) {
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_JA, ca.id);
-      if (cm_DuelBooksHere(m))
-        gm_AddHealth(ca.id, (int)(cm_DuelScore[0] * 5.0));
       ca.v024 = (int)(ca.v024 + cm_DuelScore[0] * 5.0);
     } else
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_NICHTS, ca.id, ca.id);
@@ -3108,8 +3079,6 @@ void cm_RunDuel(G28REC *m) {
   if (hitb == 0) {
     if (cm_DuelScore[1] != 0) {
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_JA, cb.id);
-      if (cm_DuelBooksHere(m))
-        gm_AddHealth(cb.id, (int)(cm_DuelScore[1] * 5.0));
       cb.v024 = (int)(cb.v024 + cm_DuelScore[1] * 5.0);
     } else
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_NICHTS, cb.id, cb.id);
@@ -3123,37 +3092,15 @@ void cm_RunDuel(G28REC *m) {
 
   /* the loser's office */
   if (w != 0) {
-    if (w->officeKind != 0) {
+    if (cm_DuelShown->office) {
       io_PrintText(w->sex + (TXT_DUELL_INTRO_D2 + 1), w->id);
       snd_PlayVoice(-8, 0, "_DUELL_INTRO_D2", w->sex + 1);
-      if (amt_FindOffice(w, &kind, &office) != 0 &&
-          m->host == ai_Chars[ai_PlayerId].netId) {
-        amt_SendOfficeMessage(office.idx, 0, 0, 4, 0xff);
-        for (i = 0; i < 768; i++) {
-          AICHAR *c = &ai_Chars[i];
-
-          if (AICHAR_IS_HUMAN(c->kind)) {
-            int txt;
-
-            if (w->sex != 0)
-              txt = TXT_DUELL_AMT_VERLOREN_REPLACE + 1;
-            else
-              txt = TXT_DUELL_AMT_VERLOREN_REPLACE;
-            txt_Format(text, TXT_DUELL_AMT_VERLOREN, w->id, txt);
-            he_ShowNews(c->netId, -1, text, 0, 0x5fe, "");
-          }
-        }
-      }
     }
   } else {
     io_PrintText(TXT_DUELL_INTRO_D2, ca.id, cb.id);
     snd_PlayVoice(-8, 0, "_DUELL_INTRO_D2", 0);
   }
   cm_WaitTicks(5);
-  if (ai_Chars[ai_PlayerId].netId == m->host) {
-    cm_SendRelations(ca.netId, cb.netId, 0xf, 1);
-    cm_SendRelations(cb.netId, ca.netId, 0xf, 1);
-  }
   cm_FadeToBlack();
   cm_DeleteChar(ca.scene);
   ca.scene = 0;
@@ -3328,6 +3275,229 @@ void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx) {
     cm_DuelRoundDialog(r, m);
   else
     cm_DuelChooseRound(r, m);
+}
+
+/* the duel's dialogs' time: cm_DialogTimer(dlg, cm_SceneDuration * 0x4b) with the cutscenes' cm_SceneDuration 10 */
+#define CM_DUEL_TICKS (10 * 0x4b)
+
+/* the life ratio of the duellist s as cm_RunDuel's copy has it (gm_HealthRatio) */
+static float cm_DuelRatio(const G28REC *m, const CMDUELRUN *d, int s) {
+  AICHAR copy = *gm_FindChar(m->members[s]);
+
+  copy.v024 = d->v024[s];
+  return gm_HealthRatio(&copy);
+}
+
+/* whether the duel takes place: both duellists living (cm_RunDuel gives up without one). Once it opened it goes on,
+   as the original's on its copies of the two: a duellist who dies since, by its own hit or not, is no longer asked
+   (cm_HumanPlaying), and the bookings on him come to nothing (gm_AddHealth) */
+static int cm_DuelGoesOn(const G28REC *p) {
+  return cm_Alive(gm_FindChar(p->members[0])) && cm_Alive(gm_FindChar(p->members[1]));
+}
+
+static void cm_OpenDuel(G28REC *p) {
+  CMDUELRUN *d = cm_DuelOf(p);
+  int s, i;
+
+  memset(d, 0, sizeof(*d));
+  d->loser = -1;
+  for (s = 0; s < 2; s++) {
+    d->cheatShot[s] = CM_DUEL_SKIPPED;
+    for (i = 0; i < CM_DUEL_ROUNDS; i++)
+      d->turn[i][s] = CM_DUEL_SKIPPED;
+  }
+  d->called = !cm_DuelGoesOn(p);
+  if (!d->called)
+    for (s = 0; s < 2; s++)
+      d->v024[s] = gm_FindChar(p->members[s])->v024;
+}
+
+/* the pick of the duellist s in the open phase: a human's, his dialog's default without one (no cheat, the shot); a
+   computer's, and a human's whose player left (cm_HostAnswers), the duel's ask-AI callback's */
+static int cm_DuelPick(const G28REC *p, const CMPARTYRUN *r, int s) {
+  AICHAR *c = gm_FindChar(p->members[s]), *cut;
+  CMCUTINFO ci;
+  int a = r->answers[s], runs;
+
+  if ((r->asked >> s & 1) && a != CM_NO_ANSWER && (r->phase == 0 ? a == 0 || a == 1 : a >= 2 && a <= 4))
+    return a;
+  if (c == 0 || cm_HumanPlaying(c))
+    return r->phase == 0 ? 0 : 4;
+  memset(&ci, 0, sizeof(ci));
+  ci.playerId = c->netId;
+  cut = cm_CutChar;
+  runs = cm_ScenePartyRuns;
+  cm_CutChar = c;
+  cm_ScenePartyRuns = r->phase;
+  cm_DuelAskAI(&ci, (void *)p);
+  cm_CutChar = cut;
+  cm_ScenePartyRuns = runs;
+  return ci.duel.round;
+}
+
+/* the pistol shot of the duellist s at the other, as cm_DuelShotAction rolls it (insult / roll: who won those of the
+   round): the hit's damage goes to the other's score, his life, and his copy's, unless he sinks */
+static int cm_DuelShot(const G28REC *m, CMDUELRUN *d, int s, const int insult[2], const int roll[2]) {
+  AICHAR *sh = gm_FindChar(m->members[s]), *tg = gm_FindChar(m->members[1 - s]);
+  int t = 1 - s, hit, dmg = 0;
+  float acc, b;
+
+  acc = (float)gm_GetSkill(sh, 3);
+  acc = acc * 0.8;
+  if (ai_InventoryHas(sh, ob_DARTAGNANS_DUFT) != 0)
+    acc = (float)(acc * 1.5);
+  if (insult[t] != 0)
+    acc = (float)(acc * 0.66);
+  hit = (float)cm_RandomFloat() < acc;
+  if (hit) {
+    dmg = roll[t] != 0 ? cm_Random(0xf) + 5 : cm_Random(0x1e) + 0xf;
+    if (ai_InventoryHas(tg, ob_WAFFENROCK) != 0)
+      dmg = (int)(dmg * 0.75f);
+    d->score[t] = (unsigned char)(d->score[t] + dmg);
+  }
+  if (cm_DuelRatio(m, d, t) < 0.2) {
+    d->over = 1;
+    return CM_DUEL_SANK + (hit ? dmg + 1 : 0);
+  }
+  if (!hit)
+    return CM_DUEL_MISS;
+  b = (float)(tg->f01c * 0.01 * dmg);
+  d->v024[t] = (int)(d->v024[t] - b);
+  gm_AddHealth(tg->id, (int)-b);
+  return dmg;
+}
+
+/* the turn of the duellist s in a round (cm_DuelRound): its outcome, skipped once the duel is over */
+static int cm_DuelTurn(const G28REC *m, CMDUELRUN *d, int s, int pick, int insult[2], int roll[2]) {
+  AICHAR *a = gm_FindChar(m->members[s]), *b = gm_FindChar(m->members[1 - s]);
+  float fa, fb;
+
+  if (d->over)
+    return CM_DUEL_SKIPPED;
+  switch (pick) {
+  case 4:
+    return cm_DuelShot(m, d, s, insult, roll);
+  case 3:
+    fa = gm_GetSkill(a, 2);
+    return roll[s] = (float)cm_RandomFloat() < fa;
+  case 2:
+    fa = gm_GetSkill(a, 4);
+    fb = gm_GetSkill(b, 4);
+    fa = (float)(cm_RandomFloat() + fa);
+    return insult[s] = (float)(cm_RandomFloat() + fb) < fa;
+  }
+  return CM_DUEL_SKIPPED;
+}
+
+/* the open phase of the duel is due: the cheats and their shots, or a round's turns, the second duellist first when he
+   insults or rolls (cm_RunDuel) */
+static int cm_NextDuel(G28REC *p, CMPARTYRUN *r) {
+  static const int none[2];
+  CMDUELRUN *d = cm_DuelOf(p);
+  int insult[2] = {0, 0}, roll[2] = {0, 0};
+  int s, i, first;
+
+  if (d->called)
+    return 0;
+  if (r->phase == 0) {
+    for (s = 0; s < 2; s++)
+      d->cheat[s] = cm_DuelPick(p, r, s) == 1;
+    /* the seconds' shots both land: their action asks not whether the duel is over */
+    for (s = 0; s < 2; s++)
+      if (d->cheat[s])
+        d->cheatShot[s] = cm_DuelShot(p, d, s, none, none);
+    netsum_Trace("party %d: the duel's cheats %d %d, shots %d %d", p->id, d->cheat[0], d->cheat[1], d->cheatShot[0],
+                 d->cheatShot[1]);
+  } else {
+    i = r->phase - 1;
+    for (s = 0; s < 2; s++)
+      d->pick[i][s] = cm_DuelPick(p, r, s);
+    first = d->pick[i][1] == 2 || d->pick[i][1] == 3;
+    d->turn[i][first] = cm_DuelTurn(p, d, first, d->pick[i][first], insult, roll);
+    d->turn[i][!first] = cm_DuelTurn(p, d, !first, d->pick[i][!first], insult, roll);
+    d->rounds = r->phase;
+    netsum_Trace("party %d: the duel's round %d, picks %d %d, outcomes %d %d", p->id, r->phase, d->pick[i][0],
+                 d->pick[i][1], d->turn[i][0], d->turn[i][1]);
+  }
+  if (d->over || r->phase >= CM_DUEL_ROUNDS)
+    return 0;
+  r->phase++;
+  return 1;
+}
+
+/* the duel's bookings at its end, as cm_RunDuel's host sent them: the one with the lower life is down when one sank,
+   and loses an office he holds (amt_SendOfficeMessage 4, the news 0x10c7 to every player as a notice); the score healed
+   back five times over to each who did not cheat; both duellists' relations +15 */
+static void cm_ResolveDuel(G28REC *m) {
+  CMDUELRUN *d = cm_DuelOf(m);
+  CMDUELLOG *log = &cm_DuelLogs[cm_DuelLogNext];
+  AICHAR *c[2], *w, *h;
+  AMTKIND kind;
+  AMTREC office;
+  char text[0x400];
+  int s, i;
+
+  cm_DuelLogNext = (cm_DuelLogNext + 1) % 4;
+  log->party = m->id;
+  log->office = 0;
+  if (!d->called && d->over)
+    d->loser = cm_DuelRatio(m, d, 1) < cm_DuelRatio(m, d, 0) ? 1 : 0;
+  log->d = *d;
+  netsum_Trace("party %d: the duel %s, loser %d", m->id, d->called ? "called off" : "over", d->loser);
+  if (d->called)
+    return;
+  c[0] = gm_FindChar(m->members[0]);
+  c[1] = gm_FindChar(m->members[1]);
+  for (s = 0; s < 2; s++)
+    if (!d->cheat[s] && d->score[s] != 0)
+      gm_AddHealth(c[s]->id, (int)(d->score[s] * 5.0));
+  if (d->loser != -1 && (w = c[d->loser])->officeKind != 0) {
+    log->office = 1;
+    if (amt_FindOffice(w, &kind, &office) != 0) {
+      amt_SendOfficeMessage(office.idx, 0, 0, 4, 0xff);
+      txt_Format(text, TXT_DUELL_AMT_VERLOREN, w->id, TXT_DUELL_AMT_VERLOREN_REPLACE + (w->sex != 0));
+      for (i = 0; i < 768; i++) {
+        h = &ai_Chars[i];
+        if (AICHAR_IS_HUMAN(h->kind))
+          he_Notice(h->netId, -1, text, 0, 0x5fe, "");
+      }
+    }
+  }
+  cm_SendRelations(c[0]->netId, c[1]->netId, 0xf, 1);
+  cm_SendRelations(c[1]->netId, c[0]->netId, 0xf, 1);
+}
+
+/* the duel's question of the open phase on the machine of a duellist it asks: his pick (the dialog's default when
+   its time ran out) */
+static void cm_AskDuel(G28REC *p) {
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  AICHAR *me = &ai_Chars[ai_PlayerId], *cut;
+  CMCUTINFO ci;
+  int id = p->id, slot, runs;
+
+  for (slot = 0; slot < 2 && ((r->asked >> slot & 1) == 0 || p->members[slot] != me->netId); slot++)
+    ;
+  if (slot == 2)
+    return;
+  memset(&ci, 0, sizeof(ci));
+  ci.playerId = me->netId;
+  if (tp_ClicksCutscene())
+    ci.duel.round = r->phase == 0 ? 1 : 4; /* the test player cheats, then shoots */
+  else {
+    if (!cm_QuestionBegin(id))
+      return;
+    cut = cm_CutChar;
+    runs = cm_ScenePartyRuns;
+    cm_CutChar = me;
+    cm_ScenePartyRuns = r->phase;
+    cm_DuelAskPlayer(&ci, p);
+    cm_CutChar = cut;
+    cm_ScenePartyRuns = runs;
+    if (!cm_QuestionOpen())
+      return;
+    cm_QuestionEnd();
+  }
+  cm_SendPartyInput(p, slot, ci.duel.round, -1, slot);
 }
 /* 0x4e0010, the run function of scene kind 0, the picture show: loads the scene "cutscene_toby.ed3", runs the party
    twice (its members' texts, the kind's callbacks are the noop) and leaves the scene.
@@ -6084,6 +6254,19 @@ static unsigned cm_TrialAsked(G28REC *p, unsigned *ticks) {
       asked |= 1u << i;
   return asked;
 }
+/* a duel's phase asks each duellist while he plays, 10.5 s */
+static unsigned cm_DuelAsked(G28REC *p, unsigned *ticks) {
+  unsigned asked = 0;
+  int s;
+
+  *ticks = CM_DUEL_TICKS + CM_ANSWER_MARGIN_TICKS;
+  if (cm_DuelOf(p)->called)
+    return 0;
+  for (s = 0; s < 2; s++)
+    if (cm_HumanPlaying(gm_FindChar(p->members[s])))
+      asked |= 1u << s;
+  return asked;
+}
 /* an auction's round asks each human bidder still in who can pay the price (cm_AuctionAskPlayer), 21 s */
 static unsigned cm_AuctionAsked(G28REC *p, unsigned *ticks) {
   CMAUCTIONRUN *a = cm_AuctionOf(p);
@@ -6128,6 +6311,7 @@ static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
     [0] = {cm_ResolveNothing, 0, 0, 0, 1},
     [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1},
     [2] = {cm_ResolveTrial, cm_TrialAsked, cm_OpenTrial, cm_AskTrial, 1, cm_NextTrial},
+    [CM_PARTY_DUEL] = {cm_ResolveDuel, cm_DuelAsked, cm_OpenDuel, cm_AskDuel, 1, cm_NextDuel},
     [5] = {cm_ResolveExecution, 0, 0, 0, 1},
     [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
     [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0},

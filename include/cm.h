@@ -1189,7 +1189,6 @@ void cm_DuelInitVariants(int n);                            /* 0x4de5e0 */
 int cm_DuelVariant(int n);                                  /* 0x4de610 */
 void cm_DuelShotAction(struct CHACTION *a);                 /* 0x4de640 */
 extern struct AICHAR *cm_DuelRightPtr;                         /* 0x92bca0 */
-void cm_DuelOutcome(G28REC *m);                             /* 0x4debe0 */
 void cm_ResetCutInfos(G28REC *party);                        /* 0x4e36a0 */
 char d3_SetFogSet(unsigned int a, unsigned int b, float t); /* 0x44a170 */
 int cm_StartScript(

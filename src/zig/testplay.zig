@@ -186,7 +186,12 @@
 //!                                  member, whose fight no machine runs
 //!   DUEL <k>                       half an hour later a duel against the k-th other living player character (as
 //!                                  FIGHT's), the party an insult's challenge taken up posts (he_person.c
-//!                                  he_RunInsult), the player its host and its first duellist
+//!                                  he_RunInsult), the player its host and its first duellist; it runs shared
+//!                                  (cmscene.c cm_NextDuel), a phase each question: the test players cheat, then
+//!                                  shoot every round
+//!   OFFICEDUEL <k>                 the same duel against the k-th living citizen or computer player that holds an
+//!                                  office, the weakest first, wounded to a twentieth of its life by the message a
+//!                                  hit sends: the first shot at it downs it, and it loses the office
 //!   WEDDING <k> <m>                m minutes later the wedding of the player and its k-th courtship candidate (as
 //!                                  SPOUSE's), the party an accepted courtship posts (he_person.c), the player its
 //!                                  host: it runs shared (cmscene.c cm_StepPartyRun), shown on the player's
@@ -575,6 +580,7 @@ pub const commands = [_]Command{
     .{ .name = "SPEED", .sig = "v", .player = false },
     .{ .name = "AUCTION", .sig = "bv", .player = false },
     .{ .name = "BID", .sig = "v", .player = false },
+    .{ .name = "OFFICEDUEL", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

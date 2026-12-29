@@ -211,14 +211,14 @@ region, by ascending id:
   22:00 or later goes on by 9 hours.
 - Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
 
-A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the council, the trial, the execution, the
-wedding, the birth, the death, the bankruptcy, the auction and the sale) is then run on every machine
+A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the council, the trial, the duel, the execution,
+the wedding, the birth, the death, the bankruptcy, the auction and the sale) is then run on every machine
 (`cm_StepPartyRun`): once its time has passed it opens, and the bookings that need no answer apply (the kind's open
 function: the child's kind, the death's outcome with its revival or forfeit). At its end the rest apply in place (the
 kind's resolve function, split from the original's run function) and the party ends, with no end message. A kind that
-asks nothing ends in the minute step after its opening. The council, the trial, the auction, the birth and the death
-ask: their run fixes at its opening the humans it asks (an answer slot each, `CMPARTYRUN.asked`) and a deadline in the
-game's ticks (`tb_GameTicks`), so that the answer time is the same at every game speed:
+asks nothing ends in the minute step after its opening. The council, the trial, the duel, the auction, the birth and the
+death ask: their run fixes at its opening the humans it asks (an answer slot each, `CMPARTYRUN.asked`) and a deadline in
+the game's ticks (`tb_GameTicks`), so that the answer time is the same at every game speed:
 - the council: each human member still playing whose office's column has votes for him (`cm_CouncilQuestions`), 1500
   ticks (21 s, the original vote dialogs' time) per vote of the most asked one, at most 6;
 - the death and the birth: their host (the dead person, the parent), the cutscene before the question as it plays
@@ -228,6 +228,11 @@ game's ticks (`tb_GameTicks`), so that the answer time is the same at every game
   trial's are the accused's plea, the accuser's torture and instrument, the torturer's mercy, the three votes of the
   judge and the assessors, and the judge's sentence, each of a human playing; the auction's are its rounds (at most
   5), each human bidder still in who can pay the price asked for his bid;
+- the duel: a phase each of its questions (`cm_NextDuel`): each duellist playing is asked whether he cheats, then in
+  up to three rounds whether he insults, dodges or shoots, 750 ticks each (10.5 s, the dialogs' time). A phase's shots
+  and rolls are settled at its end in the order of the original's turns, a shot in its turn (the original's landed
+  when its animation reached it, which the scene's frames decided), its hit taken at once; the cheaters' seconds'
+  shots come at the end of the first phase, and a duellist down ends the duel;
 - each with 72 ticks (1 s, the longest lookahead) for the answer's way.
 
 What the original asked a player in the cutscene is asked while the run is open, on the machine of the player who
@@ -236,31 +241,35 @@ answer slot, or that his slot is done) that every machine takes into the run unt
 asks ends in a tick's step (`cm_PartyRunsTick`, in the events' region) at the first tick at which every human it asks is
 done or has left the game, or its deadline has passed; a member without an answer gets the original's default (a council
 vote: what his own judgement gives, as the dialog's timeout proposed it; a trial's question: its first button, the
-instrument any one, as the original's one of three shown, the vote an acquittal, the sentence the accused's rank + 1; an
-auction's round: no bid). A computer or a human who left answers by the kind's AI callback when the phase ends, with the
-run's own generator (`CMPARTYRUN.rnd`, from the party's seed). An answer is tagged with its phase, and one that arrives
-after it is dropped. A question still open on a machine then is closed. The council's votes are a nibble per office of
-the voter's slot, the ties and draws come from the party's seed, and its outcome is logged for the cutscene
-(`cm_SessionLog`); so are the trial's (`cm_TrialLogOf`: its crimes, answers, votes and sentence) and the auction's
-(`cm_AuctionLogOf`: its rounds and winner). The trial's bookings come at its end (the crimes retired, the fees, the
-sentence, the mercy's and the robe's relations), as do the auction's (the winner's last bid, also when its last round
-had none, 9/10 to the town's chest and 1/10 to the holder of office 0xb, the building's ownership, price and year;
-without a winner the town keeps it). The birth's and the death's cutscenes ask (the child's name; whether the insured
-plays on, else the heir the family tree picks, whose take-over is the answer), so they are shown while the run is open;
-the death's party stays until the end, so its event's estate handover (he_c.c) waits for the answer. The other cutscenes
-are presentation after the end, on each machine that would have run them (`cm_PartyOwed`; the council's on every
-member's), from a copy. The sale's relations are applied once, where every machine of the original ran it and sent them.
-The run's stage, deadline, humans asked, those done and answers are saved and in netsum's party rows.
+instrument any one, as the original's one of three shown, the vote an acquittal, the sentence the accused's rank + 1; a
+duel's: no cheat, the shot; an auction's round: no bid). A computer or a human who left answers by the kind's AI
+callback when the phase ends, with the run's own generator (`CMPARTYRUN.rnd`, from the party's seed). An answer is
+tagged with its phase, and one that arrives after it is dropped. A question still open on a machine then is closed. The
+council's votes are a nibble per office of the voter's slot, the ties and draws come from the party's seed, and its
+outcome is logged for the cutscene (`cm_SessionLog`); so are the trial's (`cm_TrialLogOf`: its crimes, answers, votes
+and sentence) and the auction's (`cm_AuctionLogOf`: its rounds and winner). The trial's bookings come at its end (the
+crimes retired, the fees, the sentence, the mercy's and the robe's relations), as do the auction's (the winner's last
+bid, also when its last round had none, 9/10 to the town's chest and 1/10 to the holder of office 0xb, the building's
+ownership, price and year; without a winner the town keeps it), and the duel's (the score healed fivefold to each who
+did not cheat, the loser's office lost with every player's notice of it, both relations +15). The birth's and the
+death's cutscenes ask (the child's name; whether the insured plays on, else the heir the family tree picks, whose
+take-over is the answer), so they are shown while the run is open; the death's party stays until the end, so its event's
+estate handover (he_c.c) waits for the answer. The other cutscenes are presentation after the end, on each machine that
+would have run them (`cm_PartyOwed`; the council's on every member's), from a copy. The sale's relations are applied
+once, where every machine of the original ran it and sent them. The run's stage, deadline, humans asked, those done and
+answers are saved and in netsum's party rows.
 
 A network game's clock runs while a run waits, so the world goes on: a voter, holder, challenger or applicant who died
 or whose human left by the end takes no part in the council (a vote for such an applicant counts as none), a trial one
 of whose accuser, accused, judge or assessors (or its torturer, when it tortures) died calls the trial off with nothing
 booked, as the original's run gave up, an auction's bidder who died or whose human left bids no more and takes nothing,
-a day end in a council's session makes no second one, and an heir picked who died or is no longer one the family tree
-offers (a living child older than 10) leaves the death's event to find the successor. Each record runs once: the trial's
-and the auction's party ends at its run's end. Single player's clock stands while such a run is open
-(`cm_PartyRunsHold`, in the clock its game reports, docs/network.md), as the original's stood in those cutscenes: one
-player waits for nobody, and the hold follows the shared state, so a replay holds alike.
+a duel whose duellist died before it opened is called off, while one who dies since fights on as the original's copy of
+him did, unasked, the bookings on him coming to nothing, a day end in a council's session makes no second one, and an
+heir picked who died or is no longer one the family tree offers (a living child older than 10) leaves the death's event
+to find the successor. Each record runs once: the trial's, the duel's and the auction's party ends at its run's end.
+Single player's clock stands while such a run is open (`cm_PartyRunsHold`, in the clock its game reports,
+docs/network.md), as the original's stood in those cutscenes: one player waits for nobody, and the hold follows the
+shared state, so a replay holds alike.
 
 Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
 come, the run, the owed runs and the end (`cm_UpdateParties`).
@@ -282,5 +291,5 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 - A fight between two computers' sides gets a computer host and is not fought, as in the original.
 - The fight scene's ground is saved once its map is built, on every machine of the fight.
 
-**A duel** runs on each human duellist's machine. Its hits, healing, office loss and relations go out from the host's
-machine alone (`cm_DuelBooksHere`).
+**A duel** runs shared (`cm_SharedKinds`, below in the parties), its cutscene shown on each human duellist's machine
+from the log.
