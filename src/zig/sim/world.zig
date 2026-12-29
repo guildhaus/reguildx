@@ -728,11 +728,11 @@ pub const Building = struct {
     }
 
     pub fn treatment(b: Building) i32 {
-        return b.raw.workRate;
+        return b.raw.treatment;
     }
 
     pub fn setTreatment(b: Building, v: Treatment) void {
-        b.raw.workRate = @backingInt(v);
+        b.raw.treatment = @backingInt(v);
     }
 
     pub fn messengerFee(b: Building) i32 {
@@ -771,12 +771,12 @@ pub const Building = struct {
         return b.raw.budget;
     }
 
-    pub fn level(b: Building) i32 {
-        return b.raw.level;
+    pub fn condition(b: Building) i32 {
+        return b.raw.condition;
     }
 
-    pub fn setLevel(b: Building, v: BuildingLevel) void {
-        b.raw.level = @intCast(v.level);
+    pub fn setCondition(b: Building, v: BuildingCondition) void {
+        b.raw.condition = @intCast(v.condition);
     }
 
     pub fn setBudget(b: Building, v: Money) void {
@@ -1436,15 +1436,15 @@ pub const TitleLevel = struct {
     }
 };
 
-/// AIBLD.level, the building's state: renovated below a roll (main.c main_EndRound), destroyed at 0
-pub const BuildingLevel = struct {
-    level: u8,
+/// AIBLD.condition: renovated below a roll (main.c main_EndRound), destroyed at 0
+pub const BuildingCondition = struct {
+    condition: u8,
 
-    pub const max = c.AI_BLD_LEVEL_MAX;
+    pub const max = c.AI_BLD_CONDITION_MAX;
 
-    pub fn fromInt(v: i32) ?BuildingLevel {
+    pub fn fromInt(v: i32) ?BuildingCondition {
         if (v < 0 or v > max) return null;
-        return .{ .level = @intCast(v) };
+        return .{ .condition = @intCast(v) };
     }
 };
 
@@ -2593,7 +2593,7 @@ pub const TestWorld = struct {
     /// Record i as a used building of the type gb_HAUS, owner its master too, without a name.
     pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
         const o = if (owner) |v| @backingInt(v) else @backingInt(CharId.none);
-        t.buildings[i] = .{ .type = c.gb_HAUS, .id = id, .masterId = o, .owner = o, .wageRate = wage, .workRate = treatment };
+        t.buildings[i] = .{ .type = c.gb_HAUS, .id = id, .masterId = o, .owner = o, .wageRate = wage, .treatment = treatment };
         return .{ .raw = &t.buildings[i] };
     }
 

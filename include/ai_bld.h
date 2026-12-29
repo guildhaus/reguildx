@@ -23,13 +23,31 @@ typedef struct
 #define AI_WORK_ORDER_CARTS 0x4    /* buys the carts of a player's building (ai.c ai_MeisterCollectTrans) */
 #define AI_WORK_ORDER_UPGRADES 0x8 /* buys a player's building its upgrades (ai.c ai_BuyUpgrade) */
 #define AI_WORK_ORDERS 4           /* the checkboxes, one a flag from AI_WORK_ORDER_ACTIVE on */
-#define AI_BLD_LEVEL_MAX 100 /* AIBLD.level of a new building (f3gmt.c), kept up to it (gm_ChangeBuildingState) */
-/* marks of a building's works (AIBLD.flags5a), each set and cleared by messages of its event's machine */
+/* AIBLD.condition of a new building (f3gmt.c), kept up to it (gm_ChangeBuildingCondition) */
+#define AI_BLD_CONDITION_MAX 100
+/* marks of a building's works (AIBLD.marks), each set and cleared by messages of its event's machine; 0x8 and
+   0x10 have no setter (only the building menu's demolish button tests them, lcdom.c), 0x4000 and 0x8000 no use */
 #define AIBLD_FL_UNBUILT 0x1  /* under construction until the building event clears it (he_b.c) */
 #define AIBLD_FL_FOR_SALE 0x2 /* up for sale (he_AllocTheft .. the sale, cm.c cm_CheckOwnership's test) */
 #define AIBLD_FL_REPAIR 0x4   /* under repair (he_AllocRepair .. he_RunRepair) */
 #define AIBLD_FL_UNKENDUNK 0x20 /* ob_UNKENDUNK laid out (usegood.c), halves the production (he_b.c) while it works */
 #define AIBLD_FL_UPGRADE 0x40 /* being upgraded (he_AllocUpgrade .. he_RunUpgrade) */
+#define AIBLD_FL_ROOM_UPGRADE 0x80 /* a room being upgraded (he_AllocRoomUpgrade .. he_RunRoomUpgrade) */
+/* the owner paid the protection money: the protection event's next ask finds it paid (he_person.c
+   he_RunProtection), its end clears it */
+#define AIBLD_FL_PROTECTED 0x100
+/* a purchase offer (the building purchase event 0x21) waits for the master's answer */
+#define AIBLD_FL_PURCHASE_OFFER 0x200
+/* to be demolished (he_AllocDemolish .. he_RunDemolish): no longer enterable (lc.c), its windows close */
+#define AIBLD_FL_DEMOLISH 0x400
+#define AIBLD_FL_AUDITED 0x800 /* audited this round (he_StartAudit): no second audit (crimewin.c) */
+/* the Domizil good 0x298 used this round (usegood.c ai_UseGoodStaffBonus): 0.1 more production factor
+   (gm_StaffFactor, he_b.c) */
+#define AIBLD_FL_STAFF_BONUS 0x1000
+/* heated this round (usegood.c ai_UseGoodHeatBuilding): no winter halving of the herbs (he_c.c, he_grave.c) */
+#define AIBLD_FL_HEATED 0x2000
+/* the marks of a round, cleared at the round settlement (main_SettleRound) */
+#define AIBLD_FL_ROUND_MARKS (AIBLD_FL_AUDITED | AIBLD_FL_STAFF_BONUS | AIBLD_FL_HEATED)
 typedef struct
     ORDCREDIT { /* 12 bytes, a credit offer of a bank (gm_GetCreditOffers) */
   int amount;   /* 0x0, the sum lent; -1 = the slot is taken */
@@ -77,7 +95,8 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
   int saved35; /* 0x35, saved and loaded (ls_WriteBuildings); no reader read yet */
   int budget; /* 0x39, the money the building may spend this round: main_EndRound spreads its owner's goods value (x 75) over the buildings by AIBTYPE.level (2 / 4 / 8 shares, capped) and copies it to the AICHAR.budget of the local jobs; ai.c buys up to it */
   int wageRate; /* 0x3d, the percent of the job wages its workers get, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
-  int workRate; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c ai_PersonnelBook); main_SettleRound reads it as a percent whose distance from 100 moves the workers' opinion the other way */
+  int treatment; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c
+                    ai_PersonnelBook); main_SettleRound (0x53a520) compares it with 100 as if it were a percent */
   int priceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
                     price * rate * 0.01f); saved and loaded (ls_WriteBuildings) */
   float
@@ -94,11 +113,12 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
   signed char
       prodScroll; /* 0x59, the scroll position of the production window, in rows (lc.c ai_ProductionWindow restores and saves it) */
   unsigned short
-      flags5a; /* 0x5a, saved as a word; mostly tested by its low byte, the bits 0x3800 are cleared at the
-                  round settlement (cm_SendSetField(id, 0x5a, 2, 0, 0x3800)) */
+      marks; /* 0x5a, the AIBLD_FL_* marks, saved as a word; mostly tested by its low byte, AIBLD_FL_ROUND_MARKS are
+                cleared at the round settlement */
   signed char
-      level; /* 0x5c, the building's level 0 .. 100 (renovation below a rolled
-                threshold, 100 - level in the renovation message, am.c) */
+      condition; /* 0x5c, the building's condition 0 .. AI_BLD_CONDITION_MAX ("Zustand", the building window's
+                    TXT_MN_GEBAEUDE_ZUSTAND + 9 - condition / 10): damage lowers it, 0 destroys the building
+                    (gm_ChangeBuildingCondition), renovation below a rolled threshold raises it (am.c) */
   struct AIOBJ *
       objList; /* 0x5d, head of the building's object-instance list (gm_Query 0x4ffe90,
                   released with gm_RemoveObject) */

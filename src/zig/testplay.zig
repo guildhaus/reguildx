@@ -151,8 +151,9 @@
 //!   OFFICE <kind>                  holds the first office record of the office kind, 1 .. AMT_KINDS - 1
 //!   ROOM <room>                    the room built into the player's residence, as the room upgrade does: the salon
 //!                                  ob_SALON (23) or the music room ob_MUSIKZIMMER (24), when it has none
-//!   CONDITION <type>.<n> <level>   the state of the building of any owner (AIBLD.level), 0 .. AI_BLD_LEVEL_MAX: below
-//!                                  a roll of 90 its owner's master renovates it at the round's end
+//!   CONDITION <type>.<n> <value>   the condition of the building of any owner (AIBLD.condition), 0 ..
+//!                                  AI_BLD_CONDITION_MAX: below a roll of 90 its owner's master renovates it at the
+//!                                  round's end
 //!   PIECE <type>.<n> <piece>       an upgrade's piece in the building of any owner, as the upgrade adds it, when it
 //!                                  has none: a thieves' guild's prison ob_DIEBESGILDE_GEFAENGNIS (101), which its
 //!                                  master's kidnapping needs; a graveyard's angel statue ob_ENGELSSTATUE (507),

@@ -486,7 +486,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
       return;
     }
   } else if (sv_QuickJump.record != sv_PanelShown) {
-    if (o == cur && gm_IsHomeType(cur) != 0) {
+    if (o == cur && gm_IsCountrySite(cur) != 0) {
       ai_SetPanelRoom(o, sv_QuickJump.record->id);
       if (sv_PanelShown != 0) {
         sv_PopRequest = (sv_FrameDepth - sv_FrameBase) + 1;
@@ -498,7 +498,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     old = sv_PanelShown;
     oldv = ai_FrameWait;
     ai_SetPanelRoom(o, sv_QuickJump.record->id);
-    if (gm_IsHomeType(o) == 0 && gm_IsMarketplace(o) == 0) {
+    if (gm_IsCountrySite(o) == 0 && gm_IsMarketplace(o) == 0) {
       sv_PanelShown = sv_QuickJump.record;
       sv_QuickJump.panelFlag = 0;
       ai_FrameWait = 0;
@@ -3595,7 +3595,7 @@ void sv_RefreshBanners(void) {
     if (o->owner != 0xffff)
       c = &ai_Chars[o->owner];
     if (c != 0 && (char *)c != (char *)ai_TownChar &&
-        ((t = c->kind) == 6 || t == 7 || t == 5) && (o->flags5a & 1) == 0) {
+        ((t = c->kind) == 6 || t == 7 || t == 5) && (o->marks & AIBLD_FL_UNBUILT) == 0) {
       sv_RemoveBanners(o);
       sv_CreateBanners(o);
     }
@@ -3619,7 +3619,7 @@ int sv_AddPanelButton(int x, int y, char *text) {
    name text 0x48e + 14 * kind and, when b has a name of its own, "$A>name<"), the building picture 0x427 + kind centred in
    the window (sv_PanelBldPic, interactive; its user record is the owner's character unless that is the player), the
    health bar (sv_PanelHealthBar, the level 0 .. 100; not for the kinds 0x47 / 0x1d / 0x57) and, unless flag 1 of
-   b->flags5a is set or for those kinds, the action button 0x8c (sv_PanelActionBtn: TXT_INFOPANEL_OPTIONEN for the player's own
+   b->marks is set or for those kinds, the action button 0x8c (sv_PanelActionBtn: TXT_INFOPANEL_OPTIONEN for the player's own
    or permitted building, else TXT_INFOPANEL_OPTIONEN + 2) and for the goods carrying classes the "Transport" button
    (sv_PanelTransportBtn, not with a fallback building); the unused widget ids are set to -1 */
 void sv_OpenBuildingPanel(AIBLD *b) {
@@ -3628,7 +3628,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
   AIBTYPE *bt;
   unsigned perm;
 
-  level = gm_BuildingLevel(b);
+  level = gm_BuildingCondition(b);
   if (sv_PanelForm != -1)
     return;
   sv_PanelForm =
@@ -3658,7 +3658,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
         d2_WinOpenSlider(0x15, 0x7b, 0x38, 0, 100, 0x75, 0x442, d2_LastWindow);
     d2_SetObjValue(sv_PanelHealthBar, 0, 100, level);
   }
-  if ((b->flags5a & 1) == 0 && b->type != gb_KONTOR && b->type != gb_MARKTPLATZ &&
+  if ((b->marks & AIBLD_FL_UNBUILT) == 0 && b->type != gb_KONTOR && b->type != gb_MARKTPLATZ &&
       b->type != gb_MARKTFLECK) {
     cls = gm_BuildingClass(b->type);
     bt = &ai_BTypesPtr[b->type];
@@ -3798,7 +3798,7 @@ void sv_OpenDefaultPanel(void) {
       return;
     }
   } else if (ai_FallbackBuilding->owner == (unsigned short)ai_PlayerId) {
-    level = gm_BuildingLevel(ai_FallbackBuilding);
+    level = gm_BuildingCondition(ai_FallbackBuilding);
     sv_PanelForm =
         d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_gebaeude");
     d2_SetForm(sv_PanelForm, 0);
@@ -3888,8 +3888,8 @@ void sv_OpenPersonPanel(AICHAR *c) {
 /* 0x529380, the per-frame refresh of the open info panel (sv_PanelForm). For the selected building
    (sv_PickedObject with its health bar and picture): the title as sv_OpenBuildingPanel writes it, the level
    bar, and the progress of its current job on the picture (sv_PanelBldPic fillFraction: the job found by
-   he_FindEvent for the flags5a bits 4 (0x1c), 1 (0xd: argc8 / workTotal, at least 0.01, 0.05 without a job),
-   0x40 (0x1e), 0x80 (0x1f); the time from start to end against the time from start to now) with the busy
+   he_FindEvent for the marks AIBLD_FL_REPAIR (0x1c), AIBLD_FL_UNBUILT (0xd: argc8 / workTotal, at least 0.01, 0.05 without a job),
+   AIBLD_FL_UPGRADE (0x1e), AIBLD_FL_ROOM_UPGRADE (0x1f); the time from start to end against the time from start to now) with the busy
    picture 0x4ff (sv_PanelWidgets[0]); without a busy bit the busy picture is removed. For the selected character:
    its name and health ("$C%s %i%%", one selected only); when it works in a building of the player, its state
    pictures (sv_CharStateIcons, styled for 0xdf .. 0x3ba) and the progress of its job on the portrait
@@ -3919,7 +3919,7 @@ void sv_RefreshPanel(void) {
     return;
   if (sv_PickedObject != 0 && sv_PanelHealthBar != -1 &&
       sv_PanelBldPic != -1) {
-    level = gm_BuildingLevel(sv_PickedObject);
+    level = gm_BuildingCondition(sv_PickedObject);
     d2_SetForm(sv_PanelForm, 1);
     io_PrintText((intptr_t)"$C");
     if (sv_PickedObject->type != gb_KONTOR) {
@@ -3936,8 +3936,8 @@ void sv_RefreshPanel(void) {
                    ai_Towns[sv_PickedObject->townSlot].name);
     }
     d2_SetObjValue(sv_PanelHealthBar, 0, 100, level);
-    fl = sv_PickedObject->flags5a;
-    if ((fl & 4) != 0) {
+    fl = sv_PickedObject->marks;
+    if ((fl & AIBLD_FL_REPAIR) != 0) {
       j = he_FindEvent(2, 0, HE_GEB_RENOVIEREN, 3, sv_PickedObject->id);
       if (j == 0)
         return;
@@ -3950,7 +3950,7 @@ void sv_RefreshPanel(void) {
             d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
                           0x4ff, d2_LastWindow);
       }
-    } else if ((fl & 1) != 0) {
+    } else if ((fl & AIBLD_FL_UNBUILT) != 0) {
       j = he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 3, sv_PickedObject->id);
       prog = 0.05f;
       if (j != 0) {
@@ -3965,7 +3965,7 @@ void sv_RefreshPanel(void) {
         }
       }
       d2_Objs_ptr[sv_PanelBldPic].fillFraction = prog;
-    } else if ((fl & 0x40) != 0) {
+    } else if ((fl & AIBLD_FL_UPGRADE) != 0) {
       j = he_FindEvent(2, 0, HE_GEB_UPGRADEN, 3, sv_PickedObject->id);
       if (j == 0)
         return;
@@ -3978,7 +3978,7 @@ void sv_RefreshPanel(void) {
             d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
                           0x4ff, d2_LastWindow);
       }
-    } else if ((fl & 0x80) != 0) {
+    } else if ((fl & AIBLD_FL_ROOM_UPGRADE) != 0) {
       j = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, sv_PickedObject->id);
       if (j == 0)
         return;
@@ -4432,7 +4432,7 @@ void sv_HoverPick(void) {
       sv_HoverBuilding = ai_PickedObject->owner;
       sv_PanelPerms = gm_PermissionBits(ai_PlayerId, sv_HoverBuilding, 0, 0);
       b = sv_HoverBuilding;
-      if (b != 0 && (b->flags5a & 1) == 0) {
+      if (b != 0 && (b->marks & AIBLD_FL_UNBUILT) == 0) {
         if (b->name[0] != 0)
           sprintf(d2_TitleCopyArr, "%s >%s<",
                   txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14], b->name);
@@ -4461,7 +4461,7 @@ void sv_HoverPick(void) {
       d2_TitleCopyArr[0] = 0;
     }
     if (sv_PickedObject != 0 && sv_HoverBuilding == sv_PickedObject &&
-        (sv_HoverBldPerms & 1) != 0 && (sv_HoverBuilding->flags5a & 1) == 0)
+        (sv_HoverBldPerms & 1) != 0 && (sv_HoverBuilding->marks & AIBLD_FL_UNBUILT) == 0)
       d2_PointerLook = 0xb;
     b = ai_FallbackBuilding;
     if ((b != 0 || (b = ai_PlayerBuilding) != 0) && ai_PickedObject != 0 &&

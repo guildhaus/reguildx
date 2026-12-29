@@ -401,7 +401,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   bld = ai_lpBuildings;
   n = 0;
   for (i = 0; i < 256; i++, bld++) {
-    if (bld->type != 0 && (bld->flags5a & 1) == 0 &&
+    if (bld->type != 0 && (bld->marks & AIBLD_FL_UNBUILT) == 0 &&
         ai_BTypesPtr[bld->type].kind == gt_FRIEDHOF) {
       if (n < 8)
         list[n++] = bld;

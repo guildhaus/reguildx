@@ -152,7 +152,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
@@ -342,8 +342,8 @@ int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
 }
 /* 0x5bd470, the building rows of the character ch (362 B), the stats panel's building page and the money lender's
    first page: with a ctrls array (max entries, set to -1 first) per building of ch (gm_BuildQuery(1, 4, id)) that
-   may be entered from the panel (AIBLD.flags5a bit 0 clear) a row in the current window: the type picture
-   0x427 + kind, the name ("%G") and the equipment value at its level ("%T", gm_EquipmentValue); while there is
+   may be entered from the panel (not AIBLD_FL_UNBUILT) a row in the current window: the type picture
+   0x427 + kind, the name ("%G") and the equipment value at its condition ("%T", gm_EquipmentValue); while there is
    room in ctrls the picture becomes clickable (style 3, the building as its user record) and is kept there;
    returns the number of buildings */
 
@@ -365,8 +365,8 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
   /* the TL steps the row's y by 0x40 (tl:0x5ab3dc), not n << 6 */
   y = 0;
   for (bld = gm_BuildQuery(1, 4, ch->id); bld != 0; bld = gm_BuildNext()) {
-    if ((bld->flags5a & 1) == 0) {
-      value = gm_EquipmentValue(bld, bld->level);
+    if ((bld->marks & AIBLD_FL_UNBUILT) == 0) {
+      value = gm_EquipmentValue(bld, bld->condition);
       pic = d2_WinOpenPic(0x20, y, bld->type + 0x427, d2_LastWindow);
       txt_Format(text, (intptr_t)"%G", bld);
       d2_CreateWinText(0x80, y, text, d2_LastWindow);
@@ -2943,7 +2943,7 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == hireButton) {
-        if (lc_SendMasterHire(bld, gm_IsHomeType(bld) != 0 ? -1 : sv_PanelShown->objId)) {
+        if (lc_SendMasterHire(bld, gm_IsCountrySite(bld) != 0 ? -1 : sv_PanelShown->objId)) {
           txt_Format(text, TXT_MN_MEISTERBRIEF_INFORMATION_INSERAT_RUECKMELDUNG,
                      ai_BTypesPtr[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
           d2_ClearInput();
@@ -3348,7 +3348,7 @@ reject:
 /* 0x5c37a0, whether the building bld passes the amount menu's building filter cfg for the character me (480 B
    .. its switch table 0x5c3980): no filter passes all, no building or character none, an empty filter (no kind
    bits, case 0) all. The building's class (AIBTYPE.buildingClass, 0 .. 63) must be one of cfg->filter's bits (classMask); bit 63
-   also wants a building that can be entered (not flags5a bit 0) with a scene object. cfg->kind is the owner test:
+   also wants a building that can be entered (not AIBLD_FL_UNBUILT) with a scene object. cfg->kind is the owner test:
    0 any, 1 no owner, 2 an owner, 3 me or none, 4 me, 5 not me, 6 another one, 7 another one not the player; with
    option14 bit 0 an owner listed in cfg->ids fails */
 
@@ -3382,7 +3382,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
   else
     lo = 1 << type->kind;
   if (mask & 0x80000000) {
-    if (bld->flags5a & 1)
+    if (bld->marks & AIBLD_FL_UNBUILT)
       return 0;
     if (bld->object == 0)
       return 0;
@@ -3432,7 +3432,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
 /* 0x5c39a0, whether the town map's mark of the building bld passes the request filter cfg for the character me
    (496 B .. its switch table 0x5c3b90; ai_BuildTownMap greys out the marks it fails): no filter passes all, no
    building or character none, a filter without class bits and owner test all. A building of the classes
-   ai_BuildingTypeMasks[4..5] fails under classMask[1] bit 30, one that cannot be entered (flags5a bit 0) under
+   ai_BuildingTypeMasks[4..5] fails under classMask[1] bit 30, one that cannot be entered (AIBLD_FL_UNBUILT) under
    bit 63. The class must be one of classMask's bits (or classMask empty); the owner test cfg->kind and the ids of
    option14 bit 0 as in ai_PassesBuildingFilter */
 
@@ -3464,7 +3464,7 @@ int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
   ownerOk = 0;
   match = 0;
   listed = 1;
-  if ((cfg->classMask[1] & 0x80000000) && (bld->flags5a & 1))
+  if ((cfg->classMask[1] & 0x80000000) && (bld->marks & AIBLD_FL_UNBUILT))
     return 0;
   if ((cfg->classMask[0] == 0 && cfg->classMask[1] == 0) ||
       (lo & cfg->classMask[0]) || (hi & cfg->classMask[1]))
@@ -7291,7 +7291,7 @@ void ai_Miracle(AICHAR *me, int which,
     }
     return;
   } else if (which == 2) {
-    signed char level;
+    signed char condition;
     LARGE_INTEGER kinds;
 
     kinds.LowPart = 0xa07c43b0;
@@ -7300,11 +7300,11 @@ void ai_Miracle(AICHAR *me, int which,
       return;
     gm_FindById(&bld, 0, 0, out);
     c = &ai_Chars[bld->owner];
-    level = bld->level - util_Random(0x10) - 10;
-    if (level <= 0)
+    condition = bld->condition - util_Random(0x10) - 10;
+    if (condition <= 0)
       return;
     cm_BeginFieldBlock(bld, bld->id);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AIBLD, level), &level);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIBLD, condition), &condition);
     cm_SendFieldDeltas();
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_BLITZSCHLAG, c->id,
                bld);

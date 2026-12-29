@@ -255,7 +255,7 @@ static void tp_Hire(const TPSTEP *st, const char *line) {
     return;
   }
   room = gm_BuildingMainObject(b);
-  if (!lc_SendMasterHire(b, gm_IsHomeType(b) != 0 ? -1 : room != 0 ? room->objId : -1)) {
+  if (!lc_SendMasterHire(b, gm_IsCountrySite(b) != 0 ? -1 : room != 0 ? room->objId : -1)) {
     netsum_Trace("testplayer: skipped \"%s\": a master is being hired for building %d", line, b->id);
     return;
   }
@@ -549,7 +549,7 @@ static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
 
 /* the purchases whose figures the round report shows, on the player's building, each paid from the player's money
    (sv_CheckGoodAmount's): a new cart of the kind (ai_BuyCartWindow, below LC_CARTS_MAX carts), the renovation's part
-   (ai_RenovationWindow, a level below 100) and the tech tree's k-th upgrade the building lacks, paid in goods
+   (ai_RenovationWindow, a condition below 100) and the tech tree's k-th upgrade the building lacks, paid in goods
    (ai_TechTreeWindow, where the script query allows it and none of it is on order), each confirmed */
 static void tp_Purchase(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
@@ -570,8 +570,9 @@ static void tp_Purchase(const TPSTEP *st, const char *line) {
     }
     price = lc_CartPrice(arg);
   } else if (st->cmd == TP_RENOVATE) {
-    if (arg < LC_RENOVATE_QUARTER || arg > LC_RENOVATE_ALL || b->level >= 100) {
-      netsum_Trace("testplayer: skipped \"%s\": no part %d, or building %d at level %d", line, arg, b->id, b->level);
+    if (arg < LC_RENOVATE_QUARTER || arg > LC_RENOVATE_ALL || b->condition >= 100) {
+      netsum_Trace("testplayer: skipped \"%s\": no part %d, or building %d at condition %d", line, arg, b->id,
+                   b->condition);
       return;
     }
     price = lc_RenovationCost(b, arg, &points);
@@ -648,8 +649,8 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
       netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
       return;
     }
-    netsum_Trace("testplayer: \"%s\" (building %d of %d, level %d)", line, b->id, b->owner, b->level);
-    pcmd_TestBuildingLevel(b, st->args[2]);
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, condition %d)", line, b->id, b->owner, b->condition);
+    pcmd_TestBuildingCondition(b, st->args[2]);
     return;
   case TP_PIECE:
     b = tp_AnyBuilding(st->args[0], st->args[1]);
@@ -1864,7 +1865,7 @@ static void tp_SellBuilding(const TPSTEP *st, const char *line) {
     lc_WithdrawSale(b, sale);
     return;
   }
-  value = gm_ConvertMoney(gm_EquipmentValue(b, b->level), ai_TownSlot);
+  value = gm_ConvertMoney(gm_EquipmentValue(b, b->condition), ai_TownSlot);
   netsum_Trace("testplayer: \"%s\" (building %d, value %d, event id %d)", line, b->id, value, ai_EventId);
   lc_SellBuilding(b, value * st->args[2] / 100);
 }
@@ -1970,9 +1971,9 @@ static void tp_BuyOffer(const TPSTEP *st, const char *line) {
   int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot), price = 0;
 
   if (b != 0)
-    price = (int)((float)gm_EquipmentValue(b, b->level) * st->args[2] * 0.01f);
+    price = (int)((float)gm_EquipmentValue(b, b->condition) * st->args[2] * 0.01f);
   if (b == 0 || b->masterId == AI_NO_CHAR || b->masterId == ai_PlayerId || gm_MayTakeJob(b->type, ai_PlayerId) != 1 ||
-      (b->flags5a & 0x200) != 0 || st->args[2] < 50 || st->args[2] > 1000 || money < price) {
+      (b->marks & AIBLD_FL_PURCHASE_OFFER) != 0 || st->args[2] < 50 || st->args[2] > 1000 || money < price) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of another master the player may buy at %d percent "
                  "with his %d money, or an offer for it runs",
                  line, st->args[0], st->args[1], st->args[2], money);
@@ -2738,9 +2739,9 @@ static void tp_Visit(const TPSTEP *st, const char *line) {
   AIOBJ *room = 0;
 
   if (b != 0)
-    room = gm_IsHomeType(b) ? gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
-  if (b == 0 || room == 0 || gm_IsMarketplace(b) || (b->flags5a & 1) != 0 || st->args[2] < 1 || tp_VisitBld != 0 ||
-      ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0) {
+    room = gm_IsCountrySite(b) ? gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
+  if (b == 0 || room == 0 || gm_IsMarketplace(b) || (b->marks & AIBLD_FL_UNBUILT) != 0 || st->args[2] < 1 ||
+      tp_VisitBld != 0 || ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a room to show, or one shown", line, st->args[0],
                  st->args[1]);
     return;

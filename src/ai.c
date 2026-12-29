@@ -327,7 +327,7 @@ void ai_MasterUpdate(AICHAR *c) {
           hi = 1 << ((unsigned char)bt->kind - 0x20);
         else
           lo = 1 << (unsigned char)bt->kind;
-        if (b->owner == c->id && !(b->flags5a & 1) &&
+        if (b->owner == c->id && !(b->marks & AIBLD_FL_UNBUILT) &&
             ((lo & ai_BuildingTypeMasks[2]) ||
              (hi & ai_BuildingTypeMasks[3]))) {
           found = 0;
@@ -1535,7 +1535,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
           best == &ai_Grid[gx][gy]) {
         if (!sel)
           sel = bl;
-        else if (bl->owner != 0xffff && !(bl->flags5a & 1) &&
+        else if (bl->owner != 0xffff && !(bl->marks & AIBLD_FL_UNBUILT) &&
                  gm_Opinion(ch->id, bl->owner) < gm_Opinion(ch->id, sel->owner))
           sel = bl;
       }
@@ -1687,7 +1687,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
         continue;
       bt = &ai_BTypesPtr[bb->type];
       if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-          !(bb->flags5a & 1) && bb->owner != me->id &&
+          !(bb->marks & AIBLD_FL_UNBUILT) && bb->owner != me->id &&
           (bt->kind == gt_STADTWACHE || bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER) &&
           he_NoProtectionEvent(bb)) {
         if (!bb->object || !ord_GetGridCell(&bb->object->pos, &i, &j))
@@ -1943,8 +1943,8 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
           continue;
         bt = &ai_BTypesPtr[bb->type];
         if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-            !(bb->flags5a & 1) && bb->owner != me->id &&
-            !gm_IsHomeType(bb) && bt->kind != gt_STATUE && he_NoProtectionEvent(bb)) {
+            !(bb->marks & AIBLD_FL_UNBUILT) && bb->owner != me->id &&
+            !gm_IsCountrySite(bb) && bt->kind != gt_STATUE && he_NoProtectionEvent(bb)) {
           if (!bb->object || !ord_GetGridCell(&bb->object->pos, &i, &j))
             w = 0.0f;
           else
@@ -2064,7 +2064,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       if (bb->type) {
         r = gm_BuildingClass(bb->type);
         if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-            !(bb->flags5a & 1) && r != 3 && r != 5 && r != 0 &&
+            !(bb->marks & AIBLD_FL_UNBUILT) && r != 3 && r != 5 && r != 0 &&
             (!ai_Chars[bb->owner].bld ||
              ai_Chars[bb->owner].bld->owner != ch->bld->owner) &&
             ai_Chars[bb->owner].kind <= 7) {
@@ -2229,8 +2229,8 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
         if (bb->type) {
           bt = &ai_BTypesPtr[bb->type];
           if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-              !(bb->flags5a & 1) && bb->owner != me->id &&
-              !gm_IsHomeType(bb) && bt->kind != gt_STATUE) {
+              !(bb->marks & AIBLD_FL_UNBUILT) && bb->owner != me->id &&
+              !gm_IsCountrySite(bb) && bt->kind != gt_STATUE) {
             if (!bb->object || !ord_GetGridCell(&bb->object->pos, &i, &j))
               w = 0.0f;
             else
@@ -4109,7 +4109,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.flags = 1;
           msg.time = ai_Time_rec;
           msg.hireRows[0] = 1;
-          gm_IsHomeType(ch->bld);
+          gm_IsCountrySite(ch->bld);
           msg.hireRoom = -1;
           msg.hireFlag = 1;
           msg.hireTitle = ai_BTypesPtr[ch->bld->type].title2;
@@ -4191,7 +4191,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
     return;
   if (!(flags & AI_WORK_ORDER_UPGRADES))
     return;
-  if (gm_BuildingLevel(bld) < util_Random(0x14) + 0x4b) {
+  if (gm_BuildingCondition(bld) < util_Random(0x14) + 0x4b) {
     f = (float)gm_EquipmentValue(ch->bld, 100) * 0.005f;
     f = f * 0.005f;
     if (128.0f > f)
@@ -4203,7 +4203,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
       msg.fromId = -1;
       msg.flags = 1;
       msg.arg[0] = ch->bld->id;
-      msg.arg[1] = 100 - ch->bld->level;
+      msg.arg[1] = 100 - ch->bld->condition;
       cm_BeginGroup("renovieren");
       cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                        (int)f);

@@ -1572,9 +1572,9 @@ static void he_DropLoadedBuildingMark(const AIJOB *e) {
   AIBLD *b;
 
   if (e->kind == HE_GEB_RAUM_UPGRADEN && (b = gm_FindBuildingById(e->upgradeBld)) != 0)
-    b->flags5a &= ~0x80;
+    b->marks &= ~AIBLD_FL_ROOM_UPGRADE;
   if (e->kind == HE_GEB_ABREISSEN && (b = gm_FindBuildingById(e->bldId)) != 0)
-    b->flags5a &= ~0x400;
+    b->marks &= ~AIBLD_FL_DEMOLISH;
 }
 
 /* an older transport 0xf, construction 0xd, research's object 0xc or new master 0x6e as the port's: the send slots
@@ -2994,7 +2994,7 @@ void he_PostEvent67(void) {
     }
   }
 }
-/* 0x540e40, the inn report of the round: for every inn (kind 5 / 0x16) with an owner and flag 1 of flags5a clear, when
+/* 0x540e40, the inn report of the round: for every inn (kind 5 / 0x16) with an owner and not AIBLD_FL_UNBUILT, when
    the owner is a character of kind 6 / 7 and the inn had guests, sends the owner the report 0x18a1 (fewer than half of
    the guests bought, with the jump "_NACHRICHTEN_HS_82") or 0x18a2 (the guests, the takings); then moves the takings to
    lastTakings and clears the round's counters (field deltas) */
@@ -3006,7 +3006,7 @@ void he_InnReport(void) {
 
   for (b = gm_BuildQuery(1, 5, gt_WIRTSHAUS); b != 0; b = gm_BuildNext()) {
     owner = b->owner;
-    if (owner != 0xffff && (b->flags5a & 1) == 0) {
+    if (owner != 0xffff && (b->marks & AIBLD_FL_UNBUILT) == 0) {
       none = 0;
       noneW = 0;
       if (AICHAR_IS_HUMAN(ai_Chars[owner].kind) &&

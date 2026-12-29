@@ -805,7 +805,7 @@ int gm_LevelPayout(int v, int kind);
    now (the start clock) with the second clock, the start building, the cart and the goal building looked up (any
    missing: the event is freed). An escorted cart (AIOBJ.cart.flags20 bit 0) bound for a kind 0xa building goes to the
    nearest kind 0xa building instead (d3_PointToWorld of their objects), which replaces the old goal in the ordering
-   event's ids too. The mode by gm_IsHomeType of the two (start and goal both homes and the same building: the error
+   event's ids too. The mode by gm_IsCountrySite of the two (start and goal both country sites and the same building: the error
    "Start and goal are the same!" and the event is freed), the travel sum, due an hour later; the cart's walk speed
    from its load (fill * 0.01 * 0.5 + 0.9, -0.4 for the cart 0x136, +0.3 for 0x135) times the driver building's
    skill 0x11 (gm_BuildingSkill, * 0.01 + 1), kept as speed; the cart is marked 0x40 (sent with opts bit 1) and bound
@@ -820,14 +820,14 @@ void he_AllocTransport(AIJOB *e) {
   AIBLD *from, *to, *b, *best, *drv;
   AIJOB *r;
   CHARACTER *ch;
-  int home1, home2, k, skill, pay;
+  int site1, site2, k, skill, pay;
   float mind, dist, dx, dy, dz;
   D3VECTOR4 p1, p2; /* d3_PointToWorld writes past the vector */
   AIRECIPE goods;
   char text[0x100];
 
-  home1 = 0;
-  home2 = 0;
+  site1 = 0;
+  site2 = 0;
   t->transportSlotE8 = -1;
   t->transportRounds = 0;
   e->end = e->start;
@@ -881,15 +881,15 @@ void he_AllocTransport(AIJOB *e) {
       to = best;
     }
   }
-  if (gm_IsHomeType(from) != 0)
-    home1 = 1;
-  if (gm_IsHomeType(to) != 0)
-    home2 = 1;
-  if (home1 != 0 && home2 == 0)
+  if (gm_IsCountrySite(from) != 0)
+    site1 = 1;
+  if (gm_IsCountrySite(to) != 0)
+    site2 = 1;
+  if (site1 != 0 && site2 == 0)
     t->transportMode = 2;
-  else if (home1 == 0 && home2 != 0)
+  else if (site1 == 0 && site2 != 0)
     t->transportMode = 1;
-  else if (home1 == 0 && home2 == 0)
+  else if (site1 == 0 && site2 == 0)
     t->transportMode = 3;
   else {
     t->transportMode = 4;
@@ -2223,7 +2223,7 @@ void he_RunHerbGathering(AIJOB *e) {
         else
           amount = (int)((util_Random(6) + 9) * h->herbsN *
                          (gm_BuildingSkill(b, 0xb, 1) * (1.0 / 90) + 1.0));
-        if (season == 3 && (b->flags5a & 0x2000) == 0)
+        if (season == 3 && (b->marks & AIBLD_FL_HEATED) == 0)
           amount = (int)(amount * 0.5);
         got = gm_FreeCapacity(o, h->herbsGood, amount);
         if (h->herbsGood == 0)
@@ -3392,7 +3392,7 @@ void he_AllocTheft(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  b->flags5a |= AIBLD_FL_FOR_SALE;
+  b->marks |= AIBLD_FL_FOR_SALE;
   t->theftRounds = 0;
   if (b->masterId != 0xffff) {
     master = &ai_Chars[b->masterId];
@@ -3446,7 +3446,7 @@ void he_RunTheft(AIJOB *e) {
       if ((b->type != gb_RAUBRITTERFESTE ||
            (b->owner != 0xffff &&
             AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)))) {
-        value = (float)gm_EquipmentValue(b, b->level) + 256.0f;
+        value = (float)gm_EquipmentValue(b, b->condition) + 256.0f;
         chance = (float)t->theftLoot / value;
         r = util_Random(100);
         if ((float)r > chance * 50.0f) {
@@ -3460,7 +3460,7 @@ void he_RunTheft(AIJOB *e) {
           msg.arg[4] = t->theftLoot;
           cm_SendLongMessage(&msg);
           cm_SendExSetHE(-1, e);
-          cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
+          cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_FOR_SALE);
           return;
         }
       }
@@ -3476,7 +3476,7 @@ void he_RunTheft(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    b->flags5a &= ~AIBLD_FL_FOR_SALE;
+    b->marks &= ~AIBLD_FL_FOR_SALE;
     he_FreeEvent(e);
     return;
   }
@@ -3498,7 +3498,7 @@ void he_AllocRepair(AIJOB *e) {
     return;
   }
   e->from = b->id;
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 4, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_REPAIR, 0);
   e->clock60 = ai_Time_rec;
   e->end = ai_Time_rec;
   e->start = ai_Time_rec;
@@ -3518,7 +3518,7 @@ void he_AllocRepair(AIJOB *e) {
 }
 /* 0x55b530, the run handler of the repair event 28 (AIJOB.repair*; allocated by he_AllocRepair). Stage 0: without the
    building the event is freed; else the minutes since AIJOB.clock60, one point per 10 (rounded), are taken off the
-   points left and added to the building's state (gm_ChangeBuildingState). Points left: the clocks restart and it is
+   points left and added to the building's state (gm_ChangeBuildingCondition). Points left: the clocks restart and it is
    due in 10 minutes. Done: the event's character (a player) gets the news 0x17cb with the building type's name
    (the text 0x48e + 14 * type; "_NACHRICHTEN_HS_68"; the news 0x60b when the building's master is a kind 1
    character with AI_WORK_ORDER_ACTIVE, else 0x5f6) and the stage is -1. Stages -2 / -1 clear the building's 0x5a mark
@@ -3537,7 +3537,7 @@ void he_RunRepair(AIJOB *e) {
       break;
     n = (int)(gm_MinutesBetween(&e->clock60, &ai_Time_rec) * 0.1 + 0.5);
     r->repairPoints -= n;
-    gm_ChangeBuildingState(b, n);
+    gm_ChangeBuildingCondition(b, n);
     if (r->repairPoints > 0) {
       e->clock60 = ai_Time_rec;
       e->end = ai_Time_rec;
@@ -3559,7 +3559,7 @@ void he_RunRepair(AIJOB *e) {
   case -1:
     b = gm_BuildQuery(1, 1, r->repairBld);
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 4);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_REPAIR);
     break;
   default:
     return;
@@ -3575,13 +3575,13 @@ static AIJOB *he_UpgradeEventOf(AIBLD *b, AIJOB *self) {
       return &he_Evts[i];
   return 0;
 }
-/* the port's: the marks of `marks` the building b has (AIBLD.flags5a), AIBLD_FL_UPGRADE also while an upgrade event
+/* the port's: the marks of `marks` the building b has (AIBLD.marks), AIBLD_FL_UPGRADE also while an upgrade event
    of b on this machine waits for its mark's message. The original's he_AllocUpgrade set the mark on its own copy
    ahead of the message, and the event is private, so the other machines' state differed until it arrived; only the
    message sets it now, and this keeps what the early mark guarded on the event's machine: the AI's decisions that
    skip a building at work (am.c, amr_b.c) */
 int he_BuildingMarks(AIBLD *b, int marks) {
-  int m = b->flags5a & marks;
+  int m = b->marks & marks;
 
   if ((marks & AIBLD_FL_UPGRADE) != 0 && he_UpgradeEventOf(b, 0) != 0)
     m |= AIBLD_FL_UPGRADE;
@@ -3614,11 +3614,11 @@ void he_AllocUpgrade(AIJOB *e) {
     gm_AddTime(&e->end, 0, 30, 0);
   e->from = b->id;
   /* the port's: an earlier upgrade event of b whose mark has not arrived yet counts as the mark (he_BuildingMarks) */
-  if ((b->flags5a & AIBLD_FL_UPGRADE) != 0 || he_UpgradeEventOf(b, e) != 0) {
+  if ((b->marks & AIBLD_FL_UPGRADE) != 0 || he_UpgradeEventOf(b, e) != 0) {
     he_FreeEvent(e);
     return;
   }
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, AIBLD_FL_UPGRADE, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_UPGRADE, 0);
 }
 /* 0x55b830, the run handler of the building event 0x1e (allocated by he_AllocUpgrade). Stage 0: without the
    building (AIJOB.bldId) the event is freed; a player's event character (kind 6) gets the news 0x17e7 about the
@@ -3656,7 +3656,7 @@ void he_RunUpgrade(AIJOB *e) {
         }
       }
       cm_SendUpgradeDone(b->id);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, AIBLD_FL_UPGRADE);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_UPGRADE);
     }
     he_FreeEvent(e);
     return;
@@ -3664,7 +3664,7 @@ void he_RunUpgrade(AIJOB *e) {
   case -1:
     at = gm_BuildQuery(1, 1, e->bldId);
     if (at != 0)
-      cm_SendSetField(at->id, AI_FIELD(AIBLD, flags5a), 2, 0, AIBLD_FL_UPGRADE);
+      cm_SendSetField(at->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_UPGRADE);
     he_FreeEvent(e);
     return;
   }
@@ -3689,8 +3689,8 @@ void he_AllocRoomUpgrade(AIJOB *e) {
     return;
   }
   e->from = b->id;
-  if ((b->flags5a & 0x80) == 0)
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x80, 0);
+  if ((b->marks & AIBLD_FL_ROOM_UPGRADE) == 0)
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_ROOM_UPGRADE, 0);
 }
 /* 0x55bad0, the run handler of the building event 0x1f (AIJOB.upgradeGood; its init he_AllocRoomUpgrade sets the building's 0x5a
    mark 0x80). Stage 0: the building (when found) makes one piece of the good for the own player
@@ -3716,7 +3716,7 @@ void he_RunRoomUpgrade(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->upgradeBld);
     if (b != 0) {
       cm_SendExSellObject(b->id, -1, g->upgradeGood, 1, ai_TownSlot, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x80);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_ROOM_UPGRADE);
     }
     e->stage++;
     return;
@@ -3736,7 +3736,7 @@ void he_RunRoomUpgrade(AIJOB *e) {
         he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, news, b->id, o->objId, 0,
                            "_NACHRICHTEN_HS_53");
       }
-      if (gm_IsHomeType(b)) {
+      if (gm_IsCountrySite(b)) {
         q = gm_Query(b->objList, 1, 4, 2);
         cm_ShowBuildingScene(b->id, q->objId);
       }
@@ -3747,7 +3747,7 @@ void he_RunRoomUpgrade(AIJOB *e) {
   case -1:
     b = gm_BuildQuery(1, 1, e->upgradeBld);
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x80);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_ROOM_UPGRADE);
     he_FreeEvent(e);
     return;
   }
@@ -3761,7 +3761,7 @@ void he_AllocDemolish(AIJOB *e) {
 
   b = gm_BuildQuery(1, 1, e->bldId);
   if (b != 0)
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x400, 0);
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_DEMOLISH, 0);
   e->end = ai_Time_rec;
 }
 /* 0x55bd80, the run handler of the demolition event 0x20 ("GebAbreissen"; its init he_AllocDemolish sets the building's
@@ -3838,7 +3838,7 @@ void he_AllocBuyBuilding(AIJOB *e) {
   }
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, util_Random(10) + 10, 0);
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x200, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_PURCHASE_OFFER, 0);
   /* the port's: a human master is asked at once, as the original's window opened at the record's first frame */
   if (AICHAR_IS_HUMAN(ai_Chars[b->masterId].kind) && ai_Chars[b->masterId].id == e->chr)
     he_AskQuestion(e, 0);
@@ -3851,13 +3851,13 @@ static void he_SellBuilding(AIJOB *ev, AICHAR *buyer, AIBLD *b) {
 
   txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner, b);
   he_NoticeQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0x200);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_FOR_SALE, AIBLD_FL_PURCHASE_OFFER);
   cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId, ai_TownSlot, p->buyPrice);
   if (b->owner == b->masterId)
     cm_SendOwnership(b->id, buyer->netId, buyer->netId);
   else
     cm_SendOwnership(b->id, buyer->netId, -1);
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_FOR_SALE);
   he_FreeEvent(ev);
 }
 
@@ -3867,7 +3867,7 @@ static void he_RefuseBuildingOffer(AIJOB *ev, AICHAR *buyer, AIBLD *b) {
 
   txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ABGELEHNT, b->owner, b);
   he_NoticeQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_PURCHASE_OFFER);
   he_FreeEvent(ev);
 }
 
@@ -3941,7 +3941,7 @@ void he_RunBuyBuilding(AIJOB *ev) {
     buyer = gm_FindChar(p->buyBuyer);
     b = gm_FindBuildingById(ev->bldId);
     bt = &ai_BTypesPtr[b->type];
-    value = gm_EquipmentValue(b, b->level);
+    value = gm_EquipmentValue(b, b->condition);
     if (bt->kind == gt_WOHNUNG) {
       home = ai_Chars[b->masterId].bld2;
       if (home != 0) {
@@ -3983,7 +3983,7 @@ void he_RunBuyBuilding(AIJOB *ev) {
       he_RefuseBuildingOffer(ev, buyer, b);
     else {
       if (b != 0)
-        cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
+        cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_PURCHASE_OFFER);
       he_FreeEvent(ev);
     }
     return;
@@ -4003,7 +4003,7 @@ void he_RunBuyBuilding(AIJOB *ev) {
   case -2:
   case -1:
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_PURCHASE_OFFER);
     he_FreeEvent(ev);
     return;
   }
@@ -5094,7 +5094,7 @@ void he_AllocRoutine(AIJOB *ev) {
 /* 0x55ea60, where the character `p` works: 1 with *bldId its current building's id and *contact the object to go
    to there (-1: none), 0 when it is not at work now: no character, the kinds 0xd / 0xe, no building or model, a busy
    job kind (0x3f, 0x40, 0x48, 0x3c, 0x49, 0x44, 0x62, 0x61, 0x65, 0x64, 0x14, 0x75, 0x1a, 0x18, 0xa1) or held
-   (AICHAR.heldRounds). In a home (gm_IsHomeType) the contact is the object 0x37 (the job kinds 3 / 8 / 9) or 0xfd of
+   (AICHAR.heldRounds). On a country site (gm_IsCountrySite) the contact is the object 0x37 (the job kinds 3 / 8 / 9) or 0xfd of
    the building's objects, none when it is of the type 0xfd; 0 when the model's script group is that object.
    Elsewhere 0 when the model was sent to this building already, else the contact is the building's main object */
 int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
@@ -5113,7 +5113,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
     return 0;
   if (p->heldRounds != 0)
     return 0;
-  if (gm_IsHomeType(p->bld) == 0) {
+  if (gm_IsCountrySite(p->bld) == 0) {
     if (p->scene->group == p->bld->id)
       return 0;
     o = gm_BuildingMainObject(p->bld);
@@ -5172,7 +5172,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
       return 0;
     if (scene != 0) {
       o = gm_FindObjectInst(*objId);
-      if (gm_IsHomeType(home) != 0) {
+      if (gm_IsCountrySite(home) != 0) {
         *scene = init_BuildingSceneUniverse(home);
         return 1;
       }
@@ -5184,7 +5184,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
       return 1;
     }
   } else {
-    if (p->bld != 0 && gm_IsHomeType(p->bld) != 0) {
+    if (p->bld != 0 && gm_IsCountrySite(p->bld) != 0) {
       o = gm_Query((void *)p->bld->objList, 1, 0, ob_ARBEITERHUETTE);
       if (o == 0) {
         o = gm_Query((void *)p->bld->objList, 1, 0, ob_RAEUBERZELT);
@@ -5193,7 +5193,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
       }
       b = p->bld;
     }
-    if (o == 0 && p->bld2 != 0 && (p->bld == 0 || gm_IsHomeType(p->bld) == 0)) {
+    if (o == 0 && p->bld2 != 0 && (p->bld == 0 || gm_IsCountrySite(p->bld) == 0)) {
       o = gm_HomeObject(p->bld2);
       b = p->bld2;
     }
@@ -5202,7 +5202,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
     if (o != 0)
       id = o->objId;
     if (scene != 0) {
-      if (gm_IsHomeType(b) != 0)
+      if (gm_IsCountrySite(b) != 0)
         *scene = init_BuildingSceneUniverse(b);
       else if (o != 0)
         *scene = init_ObjectSceneUniverse(o);
@@ -5216,7 +5216,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
 }
 
 /* 0x55ee40, picks one of the `n` buildings `blds` for the character `c` (the inns of he_StepWalk's walk):
-   each one without the flag 1 of flags5a, with a 3D object and the character's own building (bld2) placed, scores
+   each one not AIBLD_FL_UNBUILT, with a 3D object and the character's own building (bld2) placed, scores
    1 - its distance to that building / the largest such distance (at least 0.01) plus 0.0125 times its skill 9
    (gm_BuildingSkill); the best one (the first when none beats -1) gives *bldId its id and *objId its object 0x120's
    id; 1 when that building has a 3D object. The original scored the others from an uninitialized distance, which
@@ -5233,7 +5233,7 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
 
   for (i = 0; i < n; i++) {
     score[i] = -1.0f;
-    if ((blds[i]->flags5a & 1) == 0 && blds[i]->object != 0 && c->bld2 != 0 &&
+    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && blds[i]->object != 0 && c->bld2 != 0 &&
         c->bld2->object != 0) {
       a = blds[i]->object;
       h = c->bld2->object;
@@ -5306,7 +5306,7 @@ void he_RunRoutine(AIJOB *ev) {
       if ((c->title != 0 || c->jobId != 0) && c->bld != 0 && c->scene != 0 &&
           (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
           he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
-        if (gm_IsHomeType(c->bld) == 0 && c->bld->object != 0) {
+        if (gm_IsCountrySite(c->bld) == 0 && c->bld->object != 0) {
           if (ai_Chars[c->bld->owner].kind != AICHAR_PLAYER &&
               ai_Chars[c->bld->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
             b = gm_FindBuildingById(c->scene->group);
@@ -7228,7 +7228,7 @@ void he_AllocFire(AIJOB *ev) {
 
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
     t = &ai_BTypesPtr[b->type];
-    if (gm_IsHomeType(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0 &&
+    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0 &&
         t->kind != gt_BRUNNEN)
       list[n++] = b;
   }
@@ -7427,7 +7427,7 @@ void he_RunBurn(AIJOB *ev) {
   switch (ev->stage) {
   case 0:
     b = gm_BuildQuery(1, 1, x->burnBld);
-    if (b != 0 && (b->flags5a & 1) != 0) {
+    if (b != 0 && (b->marks & AIBLD_FL_UNBUILT) != 0) {
       ev->stage = -1;
       return;
     }
@@ -7526,12 +7526,12 @@ void he_RunBurn(AIJOB *ev) {
         f = (float)(r * 0.7 + 1.0);
       }
       x->burnDuration = (int)(x->burnDuration - dmg * f);
-      gm_ChangeBuildingState(b, -dmg);
+      gm_ChangeBuildingCondition(b, -dmg);
       /* the port's: by the game's tick, which comes with a save; tb_Calls began anew with each process, so a loaded
          fire kept quiet until this one's count passed the saving one's */
       if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) &&
           tb_GameTicks > x->burnVoiceAt + 0x20d) {
-        left = b->level - dmg;
+        left = b->condition - dmg;
         voice = left <= 0 ? 2 : left <= 10 ? 1 : left <= 25 ? 0 : -1;
         if (voice != -1) {
           if (b->owner == ai_PlayerId)
@@ -7614,7 +7614,7 @@ void he_AllocStorm(AIJOB *ev) {
   n = 0;
   k = 1;
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (gm_IsHomeType(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
+    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
       list[n++ & 0xffff] = b;
   }
   for (i = 1; i < 0x10; i++)
@@ -7638,7 +7638,7 @@ void he_AllocStorm(AIJOB *ev) {
 }
 /* 0x565410, the run handler of the storm event (type 0x50, its alloc handler 0x5652b0): state 0 writes the storm
    forecast into sv_Weather for the three hours after now (clouds 1000, storm 3) and runs again two hours ahead; state
-   1 damages the stock of the 16 buildings the alloc handler collected (gm_ChangeBuildingState, -(random(5) + 5))
+   1 damages the stock of the 16 buildings the alloc handler collected (gm_ChangeBuildingCondition, -(random(5) + 5))
    once, then frees the record.
    The port's: one record for the town in the events' region on every machine, where the original's copy on every
    machine wrote the forecast and its active copy alone damaged the buildings. The forecast ends with the day's 24
@@ -7666,7 +7666,7 @@ void he_RunStormEvent(AIJOB *e) {
         if (e->stormBlds[n] != -1 &&
             (b = gm_BuildQuery(1, 1, e->stormBlds[n])) != 0) {
           dmg = util_Random(5) + 5;
-          gm_ChangeBuildingState(b, -dmg);
+          gm_ChangeBuildingCondition(b, -dmg);
         }
       }
       e->stormDue = 0;

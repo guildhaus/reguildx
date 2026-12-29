@@ -249,7 +249,7 @@ void he_AllocExtraction(AIJOB *e) {
    building (incomeBld) every character on the event leaves the group and the event is freed. The building's owner
    counts unless it is the player's character. Stage 0 goes to 1. Stage 1 goes to 2 when no workers are left (the
    words +0x14 / +0x18); else the factor is 1 + 0.01 * the building's skill (gm_BuildingSkill); every 60 minutes
-   (incomeCounter) the owner sends his relations to the eight characters ids[] (2 - workRate, unless it is 2) and
+   (incomeCounter) the owner sends his relations to the eight characters ids[] (2 - treatment, unless it is 2) and
    the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since clock60 add to the counter. While the due clock
    is past, the stock incomeAmount loses the work minutes since clock60 times (2 * +0x14 + +0x18) times
    (factor + rate); a used-up stock takes the next batch of the goods (at most the goods' batch) from incomeFrom
@@ -296,8 +296,8 @@ void he_RunExtraction(AIJOB *ev) {
     factor = gm_BuildingSkill(bld, 1, 1) * 0.01 + 1.0;
     if (ev->incomeCounter >= 60) {
       for (i = 0; i < 8 && owner != 0; i++) {
-        if (ev->ids[i] != -1 && bld->workRate != 2)
-          cm_SendRelations(owner->netId, ev->ids[i], 2 - bld->workRate, 0);
+        if (ev->ids[i] != -1 && bld->treatment != 2)
+          cm_SendRelations(owner->netId, ev->ids[i], 2 - bld->treatment, 0);
       }
       if (owner != 0)
         ev->incomeRate =
@@ -576,7 +576,7 @@ void he_RunProduktion(AIJOB *ev) {
     f += master->kind == AICHAR_PLAYER || master->kind == AICHAR_NETPLAYER
              ? (float)(master->skills[1] * 0.000992063492063492)
              : 0.0f;
-    if ((bld->flags5a & 0x20) && ai_BuildingHasItem(bld, 0x178))
+    if ((bld->marks & AIBLD_FL_UNKENDUNK) && ai_BuildingHasItem(bld, 0x178))
       f = f * 0.5;
     if (p->productionCounter >= 60) {
       n = 0;
@@ -584,9 +584,9 @@ void he_RunProduktion(AIJOB *ev) {
       for (i = 0; i < 8; i++) {
         if (ev->ids[i] == -1)
           continue;
-        if (bld->workRate != 2)
+        if (bld->treatment != 2)
           cm_SendRelations(ai_Chars[bld->owner].netId, ev->ids[i],
-                           2 - bld->workRate, 0);
+                           2 - bld->treatment, 0);
         worker = gm_FindChar(ev->ids[i]);
         if (worker != 0) {
           fv = gm_HealthRatio(worker);
@@ -615,8 +615,8 @@ void he_RunProduktion(AIJOB *ev) {
     n = gm_WorkMinutesBetween(&ev->clock60, &ai_Time_rec, 0);
     if (n > 0)
       p->productionCounter += n;
-    f = ((bld->flags5a & 0x1000 ? f + 0.1f : f) + p->productionRate +
-         (bld->workRate - 2) * 0.1) *
+    f = ((bld->marks & AIBLD_FL_STAFF_BONUS ? f + 0.1f : f) + p->productionRate +
+         (bld->treatment - 2) * 0.1) *
         p->productionStaff;
     if (gm_FindById(0, &store, 0, p->productionStore) == 0 ||
         (store->id != ob_LAGERFLAECHE && store->id != ob_LAGERFLAECHE_ALLGEMEIN)) {
@@ -1885,7 +1885,7 @@ void he_RunConstruction(AIJOB *e) {
         }
       }
       rd_BuildRoad(bld->object, bld->type);
-      cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 1);
+      cm_SendSetField(bld->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_UNBUILT);
       if (bld->type >= 4 && bld->type <= 7) {
         AITIME now;
 

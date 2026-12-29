@@ -4946,7 +4946,7 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
     return;
   }
   if (gm_Query(b->objList, 1, 0, id) != 0) {
-    if (gm_IsHomeType(o) == 0) {
+    if (gm_IsCountrySite(o) == 0) {
       if (init_ObjectUniverse[id] != -2) {
         if (init_ObjectUniverse[id] == -1 ||
             d3_Scenes_afa5[init_ObjectUniverse[id]].dirty != 0)
@@ -5935,7 +5935,7 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
   if (party->thing != -1) {
     bld = gm_FindBuildingById(party->thing);
     if (bld != 0) {
-      if (gm_IsHomeType(bld) == 0) {
+      if (gm_IsCountrySite(bld) == 0) {
         o = gm_GetGebaeudeHauptraum(bld);
         if (o != 0)
           note.head.arg[2] = o->objId;

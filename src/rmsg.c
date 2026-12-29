@@ -884,7 +884,7 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -940,7 +940,7 @@ int ai_MsgJobTime(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -994,7 +994,7 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if (w->type == gb_KONTOR || u->type == gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -1046,7 +1046,7 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -1100,7 +1100,7 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type != gb_KONTOR) || u->type != gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -1143,7 +1143,7 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if (w->type != gb_KONTOR || u->type != gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -1196,7 +1196,7 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((u != 0 && w != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
           os[n] = o;
@@ -1248,7 +1248,7 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
     if (o != 0 && o->holderId == c->id) {
       gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
-      if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
+      if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if (w->type == gb_KONTOR || u->type == gb_KONTOR) {
           js[n] = j;
           os[n] = o;

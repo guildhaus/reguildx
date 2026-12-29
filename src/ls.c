@@ -482,14 +482,14 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(&b->saved35, 4)
       LS_W(&b->budget, 4)
       LS_W(&b->wageRate, 4)
-      LS_W(&b->workRate, 4)
+      LS_W(&b->treatment, 4)
       LS_W(&b->priceRate, 4)
       LS_W(&b->priceFactor, 4)
       LS_W(&b->roundIncome, 4)
       LS_W(&b->round51, 4)
       LS_W(&b->roundInterest, 4)
-      LS_W(&b->flags5a, 2)
-      LS_W(&b->level, 1)
+      LS_W(&b->marks, 2)
+      LS_W(&b->condition, 1)
       c = b->type;
       if (c == gb_WALDSTUECK) {
         for (j = 0; j < 0x40; j++) {
@@ -2123,7 +2123,7 @@ char ls_ClearObjectFlag(D3OBJECT *o) {
   return 1;
 }
 /* 0x51d550, reads the buildings ai_lpBuildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
-   AIBLD records the fields (workRate above 4 is reset to 2; priceFactor from 0x10028, the round sums from 0x10057, a
+   AIBLD records the fields (treatment above 4 is reset to 2; priceFactor from 0x10028, the round sums from 0x10057, a
    dropped int below 0x10032), for the type 0x1e a new vegetation map ("f3g:PlantMap", 64 records, their objects 0),
    for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard / ahm_ReadRecord; below
    0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes; then the work settings
@@ -2155,9 +2155,9 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->saved35, 4)
     LS_R(&b->budget, 4)
     LS_R(&b->wageRate, 4)
-    LS_R(&b->workRate, 4)
-    if (b->workRate > 4)
-      b->workRate = 2;
+    LS_R(&b->treatment, 4)
+    if (b->treatment > 4)
+      b->treatment = 2;
     LS_R(&b->priceRate, 4)
     if (ls_Version >= 0x10028)
       LS_R(&b->priceFactor, 4)
@@ -2168,8 +2168,8 @@ int ls_ReadBuildings(VFSFILE *f) {
       LS_R(&b->round51, 4)
       LS_R(&b->roundInterest, 4)
     }
-    LS_R(&b->flags5a, 2)
-    LS_R(&b->level, 1)
+    LS_R(&b->marks, 2)
+    LS_R(&b->condition, 1)
     c = b->type;
     if (c == gb_WALDSTUECK) {
       b->plants = mem_Alloc(0x40 * sizeof(G15PLANT), "f3g:PlantMap");

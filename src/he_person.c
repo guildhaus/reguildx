@@ -2984,7 +2984,7 @@ void he_AllocRandomHalf(AIJOB *e) {
 }
 /* 0x548de0, a Ghidra miss: the run handler of event 0x58: stage -2 frees it; at stage 0 it collects up to 16 of
    the character's buildings (gm_BuildQuery key 4) of class 6, picks one at random and lowers its state by 50
-   (gm_ChangeBuildingState); a character of kind 6 gets the news 0x10b8 (the building) in a quick-jump box; then
+   (gm_ChangeBuildingCondition); a character of kind 6 gets the news 0x10b8 (the building) in a quick-jump box; then
    frees the event. The port's: as he_RunMercenaryPlunder's */
 
 void he_RunMercenaryMarauding(AIJOB *e) {
@@ -3016,7 +3016,7 @@ void he_RunMercenaryMarauding(AIJOB *e) {
   }
   b = sel[util_Random(n)];
   if (b != 0)
-    gm_ChangeBuildingState(b, -50);
+    gm_ChangeBuildingCondition(b, -50);
   if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
     txt_Format(text, TXT_H2_SOELDNER_MARODIEREN, b);
     he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
@@ -4047,7 +4047,7 @@ void he_RunProtection(AIJOB *e) {
   c = gm_FindChar(e->protectionCollector);
   if (e->stage == -1 || e->stage == -2) {
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x100);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_PROTECTED);
     /* the port's: fixes the original's free with the collector on the job (0x54b984), where stage 4 did not move
        him out: a cancel, or the victim's building gone or without an owner (the end posted at 0x54b909). He stayed
        on the freed job, idle for his master; he leaves it as the patrol's guards do */
@@ -4104,7 +4104,7 @@ void he_RunProtection(AIJOB *e) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, util_Random(0x10) + 2, 0);
     e->stage = 3;
-    if ((b->flags5a & 0x100) != 0)
+    if ((b->marks & AIBLD_FL_PROTECTED) != 0)
       e->protectionAnswer = 2;
     else if (ai_Chars[b->owner].sel != 0xb &&
              !(ai_Chars[b->owner].mood[11][2] * 0.001f > util_RandomF()))
@@ -4115,7 +4115,7 @@ void he_RunProtection(AIJOB *e) {
     return;
   case 3:
     if (e->protectionAnswer == 1) {
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x100, 0);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_PROTECTED, 0);
       cm_SendMoveGoodsUnchecked(ai_Chars[e->chr].netId,
                                 ai_Chars[b->owner].netId, 0,
                                 e->protectionAmount);
@@ -4177,13 +4177,13 @@ void he_StartAudit(AIJOB *e) {
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, 2, 0);
   if (b != 0)
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x800, 0);
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_AUDITED, 0);
 }
 /* 0x54ba20, a Ghidra miss: the run handler of the audit event 0x64 ("BetriebsPr\xfc" "fung", AIJOB.audit*: the
    inspector +0xac checks the building +0xb0 for the character AIJOB.chr). A freed event, a gone inspector or
    building or a building without an owner frees it. Stage 0 sends the inspector to the building (stage 1 in ten
    minutes); stage 1 waits (four minutes) while the inspector is busy, then judges: the shortfall is
-   (100 - the building's level) * 0.01; when it is at most 0.2 and no cart (gm_Query kind 0x1d) of the building
+   (100 - the building's condition) * 0.01; when it is at most 0.2 and no cart (gm_Query kind 0x1d) of the building
    is filled below 80%, nobody is fined (the news 0x1a76 to the character, 0x1a78 to the owner); else the owner
    pays the character equipment value * shortfall * 0.07 (the news 0x1a75 / 0x1a77 to players). Stage 2 sends the
    inspector home and frees the event.
@@ -4225,7 +4225,7 @@ void he_RunAudit(AIJOB *e) {
       e->stage = 1;
       return;
     }
-    shortfall = (100.0f - gm_BuildingLevel(b)) * 0.01f;
+    shortfall = (100.0f - gm_BuildingCondition(b)) * 0.01f;
     found = 0;
     for (o = gm_Query(0, 2, 7, 4, 0x1d); o != 0; o = gm_QueryNext()) {
       if (o->cart.bldId == b->id && o->fill < 0x50) {

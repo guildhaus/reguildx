@@ -173,7 +173,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 
 /* unit split: the definitions of lc the functions of townwin use */
@@ -185,7 +185,7 @@ int ai_ExtractResourceWindow(AIBLD *bld);
 int ai_PickNothing(AICHAR *c, int n);
 
 /* 0x59f9a0, the town hall's list of the buildings for sale "locations\Rathaus\Rathaus_Geb_Info": every building of
-   the query (1, 6) with the flag 2 of flags5a and a running sale event 0x1b gets a row (text 0x17f5: the
+   the query (1, 6) with AIBLD_FL_FOR_SALE and a running sale event 0x1b gets a row (text 0x17f5: the
    type's name 0x427 + kind, the owner, the building, the price); the list is rebuilt when a row's flags change.
    A click on another player's building that the player can pay (sv_CheckGoodAmount) selects it on the panel;
    the right button leaves */
@@ -219,7 +219,7 @@ void ai_BuyBuildingWindow(void) {
       d2_RemoveWindowObjects(d2_LastWindow, 1);
       n = 0;
       for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-        if ((b->flags5a & 2) == 0)
+        if ((b->marks & AIBLD_FL_FOR_SALE) == 0)
           continue;
         for (sale = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); sale != 0; sale = he_NextEvent())
           if (sale->bldId == b->id)
@@ -232,13 +232,13 @@ void ai_BuyBuildingWindow(void) {
             io_PrintText(TXT_MN_GEBAEUDE_EVENT_ZU_VERKAUFEN + 1,
                          b->type + 0x427, b->owner, b, sale->salePrice));
         rows[n].bld = b;
-        rows[n].flags = b->flags5a;
+        rows[n].flags = b->marks;
         n++;
       }
       rebuild = 0;
     }
     for (i = 0; i < n; i++) {
-      if (rows[i].flags != rows[i].bld->flags5a) {
+      if (rows[i].flags != rows[i].bld->marks) {
         rebuild = 1;
         break;
       }

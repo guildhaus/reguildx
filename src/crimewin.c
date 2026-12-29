@@ -172,7 +172,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 int ai_PickNothing(
     AICHAR *c,
@@ -1543,7 +1543,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_STADTWACHE_NIEMAND_SELEKTIERT], 0);
     return 0;
   }
-  if (bld->flags5a & 0x800) {
+  if (bld->marks & AIBLD_FL_AUDITED) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BETRIEBS_PRUEFUNG_NICHT_MOEGELICH], 0);
     return 0;
   }

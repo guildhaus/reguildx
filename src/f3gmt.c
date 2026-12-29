@@ -1363,11 +1363,11 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
     scene = 0;
     load->level.lvl1c = (unsigned char)r->id - 0x33;
     home = gm_BuildQuery(1, 1, id);
-    if (home != 0 && gm_IsHomeType(home) != 0)
+    if (home != 0 && gm_IsCountrySite(home) != 0)
       scene = init_BuildingSceneUniverse(home);
     saved = d3_CurrentScene;
     d3if_SelectScene(scene, 1);
-    if (gm_IsHomeType(home) != 0)
+    if (gm_IsCountrySite(home) != 0)
       dummy = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER");
     else
       dummy = d3_FindObject(home->object, 0x100, 0, "dummy_TRANSPORTER");
@@ -1426,11 +1426,11 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
     if (home == 0) {
       model->scriptGroup = -1;
       model->group = -1;
-    } else if (gm_IsHomeType(home) == 0) {
+    } else if (gm_IsCountrySite(home) == 0) {
       ch_SetVisible(model, 0);
       model->scriptGroup = -1;
       model->group = -1;
-    } else if (gm_IsHomeType(home) != 0) {
+    } else if (gm_IsCountrySite(home) != 0) {
       model->group = home->id;
       model->scriptGroup = -1;
     } else {
@@ -1947,10 +1947,10 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   b->travel30 = 0;
   b->budget = 0x7d00;
   b->wageRate = 100;
-  b->workRate = 2;
+  b->treatment = 2;
   b->priceRate = 100;
   b->priceFactor = 1.0f;
-  b->level = 100;
+  b->condition = 100;
   b->smokeEffect = -1;
   /* the port's: every human's (kind 6 on his machine, 7 on the others), so that every machine has the setting */
   if (own != 0xffff && AICHAR_IS_HUMAN(ai_Chars[own].kind))
@@ -2017,7 +2017,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   s = gm_GetGebaeudeHauptraum(b);
   if (s != 0)
     b->mainRoom = s->id;
-  if (gm_IsHomeType(b) != 0)
+  if (gm_IsCountrySite(b) != 0)
     b->travel30 = 0x1388;
   switch (k) {
   case gb_HAUS:
@@ -2098,7 +2098,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   gm_StockBuildingObjects(b);
   return b;
 }
-/* 0x501b50, the main object of the building b, chosen by its building class (gm_BuildingClass): the classes 1 / 7 / 8 look by kind for the object 0x205 (kind 0x1d), 0x12e (0x16), 0x54 (4) or 0xfd (0x1f); class 4 takes the object 0xf7, a home (gm_IsHomeType) the 0xfd; otherwise (or when that object is missing) the first room of the kind's prototype list (an object of goods class 2 other than 0xfd). Returns the object, 0 when there is none */
+/* 0x501b50, the main object of the building b, chosen by its building class (gm_BuildingClass): the classes 1 / 7 / 8 look by kind for the object 0x205 (kind 0x1d), 0x12e (0x16), 0x54 (4) or 0xfd (0x1f); class 4 takes the object 0xf7, a country site (gm_IsCountrySite) the 0xfd; otherwise (or when that object is missing) the first room of the kind's prototype list (an object of goods class 2 other than 0xfd). Returns the object, 0 when there is none */
 AIOBJ *gm_BuildingMainObject(AIBLD *b) {
   AIBTYPE *bt;
   AIGOOD *g;
@@ -2112,7 +2112,7 @@ AIOBJ *gm_BuildingMainObject(AIBLD *b) {
   if (cls != 1 && cls != 7 && cls != 8) {
     if (cls == 4)
       o = gm_Query(b->objList, 1, 0, ob_KIRCHE_SCRIPTORIUM);
-    else if (gm_IsHomeType(b) != 0)
+    else if (gm_IsCountrySite(b) != 0)
       o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
     else {
       for (i = 0; i < 0x40; i++) {
@@ -2146,7 +2146,7 @@ AIOBJ *gm_BuildingMainObject(AIBLD *b) {
   }
   return o;
 }
-/* 0x501ce0, the main room of the building b ("gm_GetGebaeudeHauptraum", ai.c's error texts): the object 0xfd of a home (gm_IsHomeType), the 0x54 of a kind-type 4 building, else the first object of the goods class 2 in its list that is not the 0xfd; 0 when there is none */
+/* 0x501ce0, the main room of the building b ("gm_GetGebaeudeHauptraum", ai.c's error texts): the object 0xfd of a country site (gm_IsCountrySite), the 0x54 of a kind-type 4 building, else the first object of the goods class 2 in its list that is not the 0xfd; 0 when there is none */
 
 AIOBJ *gm_GetGebaeudeHauptraum(AIBLD *b) {
   unsigned char *k;
@@ -2154,7 +2154,7 @@ AIOBJ *gm_GetGebaeudeHauptraum(AIBLD *b) {
 
   gm_BuildingClass(b->type);
   k = (unsigned char *)ai_BTypesPtr + b->type * 0x24d;
-  if (gm_IsHomeType(b) != 0)
+  if (gm_IsCountrySite(b) != 0)
     return gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
   if (*k == 4)
     return gm_Query(b->objList, 1, 0, ob_DIEBESGILDE_AUFENTHALTSRAUM);
@@ -2222,7 +2222,7 @@ AIBLD *gm_NearestBuilding(AIBLD *b, unsigned kind) {
     p = gm_BuildQuery(1, 6);
     while (p != 0) {
       k = (unsigned char *)ai_BTypesPtr + p->type * 0x24d;
-      if (gm_IsHomeType(p) == 0 && gm_IsMarketplace(p) == 0 &&
+      if (gm_IsCountrySite(p) == 0 && gm_IsMarketplace(p) == 0 &&
           (o = p->object) != 0 && p != b && *k == kind) {
         d3_PointToWorld(o, &o->pos, &v1.v);
         d3_PointToWorld(b->object, &b->object->pos, &v2.v);
@@ -2241,7 +2241,7 @@ AIBLD *gm_NearestBuilding(AIBLD *b, unsigned kind) {
   }
   return 0;
 }
-/* 0x501f60, the building of the kind kind nearest to the building b (by the scene positions of their objects) among those without an owner, as gm_NearestBuilding (0x501e40) but owner 0xffff only: of the query (1, 6), not a home (gm_IsHomeType), not of type 10 (gm_IsMarketplace), with a scene object, not b itself. Returns it, 0 when there is none */
+/* 0x501f60, the building of the kind kind nearest to the building b (by the scene positions of their objects) among those without an owner, as gm_NearestBuilding (0x501e40) but owner 0xffff only: of the query (1, 6), not a country site (gm_IsCountrySite), not of type 10 (gm_IsMarketplace), with a scene object, not b itself. Returns it, 0 when there is none */
 
 AIBLD *gm_NearestFreeBuilding(AIBLD *p, unsigned kind) {
   AIBLD *b = p;
@@ -2253,7 +2253,7 @@ AIBLD *gm_NearestFreeBuilding(AIBLD *p, unsigned kind) {
   r = 0;
   q = gm_BuildQuery(1, 6);
   while (q != 0) {
-    if (gm_IsHomeType(q) == 0 && gm_IsMarketplace(q) == 0 && (o = q->object) != 0 &&
+    if (gm_IsCountrySite(q) == 0 && gm_IsMarketplace(q) == 0 && (o = q->object) != 0 &&
         q != b && q->type == kind && q->owner == 0xffff) {
       dx = o->pos.x - b->object->pos.x;
       dy = o->pos.y - b->object->pos.y;
@@ -2406,16 +2406,18 @@ int gm_MayTakeJob(int k, int c) {
 /* 0x5024f0, 1 when the building b is of the type 10 (the town market) */
 
 int gm_IsMarketplace(AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_MARKTPLATZ; }
-/* 0x502520, 1 when the building b is a home (the types 0xb, 0xc, 0xd, 0x10, 0x1c, 0x1d, 0x1f) */
+/* 0x502520, 1 when the building b is a site outside the town with a scene of its own and the outside room
+   ob_AUSSEN_RAUM (cm.c picks that scene by it): the forest, quarry, mine, robbers' camp, Kontor, graveyard and gypsy
+   camp */
 
-int gm_IsHomeType(AIBLD *b) {
-  char *k;
+int gm_IsCountrySite(AIBLD *b) {
+  unsigned char k;
 
   if (b == 0)
     return 0;
-  k = (char *)ai_BTypesPtr + b->type * 0x24d;
-  if (*k == 0x0b || *k == 0x0d || *k == 0x0c || *k == 0x10 || *k == 0x1c ||
-      *k == 0x1d || *k == 0x1f)
+  k = ai_BTypesPtr[b->type].kind;
+  if (k == gt_WALDSTUECK || k == gt_MINE || k == gt_STEINBRUCH || k == gt_RAEUBERLAGER || k == gt_KONTOR ||
+      k == gt_FRIEDHOF || k == gt_ZIGEUNERLAGER)
     return 1;
   return 0;
 }
@@ -2701,7 +2703,7 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
     gm_AddTime(&ended.end, 0, 0, 1);
     cm_SendExSetHE(-1, &ended);
   }
-  cm_SendSetField(bl->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
+  cm_SendSetField(bl->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_FOR_SALE);
   cm_EndGroup("buy_building");
 }
 /* 0x5031b0, "gm_AllocRaum": creates the room object n of the building b with its sub-objects: the object list of the building kind (the words at +0x23, 0x40 of them) after n, up to the next room (goods kind 2 / 6) or the 0 end, the words with the top bit set; the room's first object 0x2a gets the count 2, the building as owner and the capacities +0x23d / +0x23e of the kind (at least 2; the kind's +0x23f alone when only it is set), its object 0x116 (kind 6) the same with the room as owner and at least 6; a market stall (0x92 .. 0x97, 0x2db) also makes its store room ob_LAGERFLAECHE_ALLGEMEIN (capacity 0xc, count 3) and an object 0xff holding up to 0x10 goods of the template gm_DefaultStock that the own player's stock records give to this stall kind. Returns the room, 0 without tables or room for 0x40 more objects */
@@ -4703,7 +4705,7 @@ static void gm_EstateNews(int pid, char *text, int tflags, int news, char *text2
    character when there is none): dead is buried in the grave entry it holds (gv_OrderBury) and a heir that is not the
    player takes the entry over when it is dead's own (gv_OrderSetGraveHolder); every building of dead (gm_BuildQuery
    (1, 4, id)) goes to the heir (cm_SendOwnership; class 2 to the player), and when the player inherits a building
-   (class not 2, flags5a bit 0 clear) the message 0x1b (its value gm_EquipmentValue) and to every character living
+   (class not 2, not AIBLD_FL_UNBUILT) the message 0x1b (its value gm_EquipmentValue) and to every character living
    in it a message 0x31 are sent; a heir other than the player gets dead's money (gm_CharSumAmounts,
    cm_SendMoveGoods), dead's worth in its field 0x1a8 and, for a building taken over and a heir of kind 3 / 8 / 9,
    the kind 4 (5 when dead was of kind 5). The news: a heir that is not a player (kind 6 / 7) leads to news 0x1c4d
@@ -4738,7 +4740,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
       cm_SendOwnership(s->id, heir->netId, heir->netId);
       taken = 1;
     }
-    if (heir == ai_TownChar && k != 2 && (s->flags5a & 1) == 0) {
+    if (heir == ai_TownChar && k != 2 && (s->marks & AIBLD_FL_UNBUILT) == 0) {
       /* the port's: cleared, where the original sent the stack's leftovers; every machine makes the sale's record
          from its own message */
       memset(&m, 0, sizeof(m));
@@ -4747,7 +4749,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
       m.fromId = -1;
       m.flags = 2;
       m.arg[0] = s->id;
-      m.arg[1] = gm_EquipmentValue(s, s->level);
+      m.arg[1] = gm_EquipmentValue(s, s->condition);
       cm_SendLongMessage(&m);
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
@@ -4816,7 +4818,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
         }
         break;
       }
-      if ((blds[i]->flags5a & 1) == 0)
+      if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0)
         txt_Format(t1, (intptr_t)"%1G$A", blds[i]);
       strcat(t2, t1);
     }
@@ -4862,7 +4864,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
       lo = 1 << *kind;
     house = (lo & ai_BuildingTypeMasks[2]) || (hi & ai_BuildingTypeMasks[3]); /* a house-owner kind */
     if (house) {
-      v = gm_EquipmentValue(b, b->level);
+      v = gm_EquipmentValue(b, b->condition);
       if (v > bestv) {
         /* the most valuable so far: c keeps it, the player takes the one it kept before */
         if (best != 0) {
@@ -4888,7 +4890,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
       m.fromId = -1;
       m.flags = 2;
       m.arg[0] = h->id;
-      m.arg[1] = gm_EquipmentValue(h, h->level);
+      m.arg[1] = gm_EquipmentValue(h, h->condition);
       cm_SendLongMessage(&m);
       for (i = 0; i < 0x300; i++) {
         t = &ai_Chars[i];
@@ -5690,9 +5692,9 @@ int gm_ListObjectsAfter(AIBLD *b, AIOBJ *proto, int *out) {
   }
   return n;
 }
-/* 0x508d70, the building's level (its byte at +0x5c) */
+/* 0x508d70, the building's condition (AIBLD.condition) */
 
-int gm_BuildingLevel(AIBLD *b) { return b->level; }
+int gm_BuildingCondition(AIBLD *b) { return b->condition; }
 /* 0x508d80, the income / cost summary of the building b for the owner id into out (0x15 ints, cleared first):
    the wages of the characters working there per job (out[6 + j]) and title (out[4 + t], a worker of neither
    takes the title 0 wage), each scaled by the building's wage rate in percent, or for a kind 0x1e building with
@@ -5899,7 +5901,7 @@ int gm_BuildingValues(AIBLD *b, int *out) {
 /* 0x509300, in the building's object words (+0x23) the objects with the class byte (+0x1a3) k that exist in the building's list: the sum of their bytes at +0x1e3; with flag the sum is scaled by the factor of 0x508d70 (0.01) */
 /* 0x5092e0, the skill k of the building b: of the kind record's 0x40 object slots (+0x23, prototype ids, bit 15
    a flag) those whose skill byte (+0x1a3) is k and whose object the building holds add their value (+0x1e3);
-   with flag the sum is scaled by the building's level in percent (rounded) */
+   with flag the sum is scaled by the building's condition in percent (rounded) */
 int gm_BuildingSkill(AIBLD *b, unsigned k, int flag) {
   AIBTYPE *kind;
   int i, s, proto;
@@ -5919,7 +5921,7 @@ int gm_BuildingSkill(AIBLD *b, unsigned k, int flag) {
     slot++;
   } while (i < 0x40);
   if (flag)
-    return (int)(s * (gm_BuildingLevel(b) * 0.01) + 0.5);
+    return (int)(s * (gm_BuildingCondition(b) * 0.01) + 0.5);
   return s;
 }
 /* 0x5093a0, the sum over the building kind `kind` alone (the same as gm_BuildingSkill's, without the query for
@@ -6098,9 +6100,9 @@ int gm_BuildingGoodsList17(AIBLD *b, AIRECIPE *out, int kind) {
   out->stall = stall;
   return 1;
 }
-/* 0x509b10, the value of the building b at the level (percent): its type's base value x 0xf00 plus the price (gm_ItemPrice) of its equipment: each object of the type's list of the kinds 2 / 6 that the building holds, and the objects listed after it (up to the next kind 2 / 6) held inside that one; the sum times level / 100 */
+/* 0x509b10, the value of the building b at the condition (percent): its type's base value x 0xf00 plus the price (gm_ItemPrice) of its equipment: each object of the type's list of the kinds 2 / 6 that the building holds, and the objects listed after it (up to the next kind 2 / 6) held inside that one; the sum times condition / 100 */
 
-int gm_EquipmentValue(AIBLD *b, int level) {
+int gm_EquipmentValue(AIBLD *b, int condition) {
   char k, found;
   int i;
   unsigned id;
@@ -6140,7 +6142,7 @@ int gm_EquipmentValue(AIBLD *b, int level) {
     i++;
     w++;
   } while (i < 0x40);
-  return (int)(value * (level * 0.01f));
+  return (int)(value * (condition * 0.01f));
 }
 /* 0x509c80, the worth of the building b's owner: the owning character's cash (gm_CharCash) when it is a person (kind below 10), plus with flag the prices (gm_GoodsPrice for the own player) of the goods in the building's stall (its first object 0x2a) */
 
@@ -6519,7 +6521,7 @@ int gm_GetWorth(unsigned short id) {
     return -1;
   v = gm_CharCash(c);
   for (bl = gm_BuildQuery(1, 3, id); bl != 0; bl = gm_BuildNext()) {
-    v += gm_EquipmentValue(bl, bl->level);
+    v += gm_EquipmentValue(bl, bl->condition);
     v += gm_StallValue(bl);
   }
   return v;
@@ -7472,7 +7474,7 @@ float gm_Liking(unsigned a, unsigned b, int c) {
       break;
     }
     bp = gm_BuildQuery(1, 5, g);
-    if (bp != 0 && (bp->flags5a & 1) == 0)
+    if (bp != 0 && (bp->marks & AIBLD_FL_UNBUILT) == 0)
       sum += (float)gm_BuildingSkill(bp, 4, 1);
   }
   rel = (f3gmt_Relations_tbl[a][b] + 0x7f) *
@@ -7588,12 +7590,12 @@ void gm_ChangeObjektZustand(int id, int d) {
   cm_AddFieldValues(1, 1, AI_FIELD(AIOBJ, fill), &v);
   cm_SendFieldDeltas();
 }
-/* 0x50cad0, changes the state (AIBLD.level, kept in 0 .. 100) of the building b by d and sends it; when the
+/* 0x50cad0, changes the condition (AIBLD.condition, kept in 0 .. 100) of the building b by d and sends it; when the
    building drops to 0 and its type is not of the kinds 6, 10, 0xf, 0x10, 0x1b, 0x1c or 0x17 and up, every player
    character (kind 6 / 7) gets the news: HS_66 for the owner, HS_67 with the owner's name for the others, and the
    building is reported gone (cm_SendBuildingDestroyed) */
 
-void gm_ChangeBuildingState(AIBLD *bld, int d) {
+void gm_ChangeBuildingCondition(AIBLD *bld, int d) {
   signed char k;
   signed char v;
   AIBTYPE *bt;
@@ -7602,15 +7604,15 @@ void gm_ChangeBuildingState(AIBLD *bld, int d) {
   char other[0x400], own[0x400];
 
   v = d;
-  k = bld->level;
+  k = bld->condition;
   if (d + k < 0)
     v = -k;
   if (d + k > 100)
     v = 100 - k;
   cm_BeginFieldBlock(bld, bld->id);
-  cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, level), &v);
+  cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, condition), &v);
   cm_SendFieldDeltas();
-  if (bld->type != 0 && v + bld->level <= 0 &&
+  if (bld->type != 0 && v + bld->condition <= 0 &&
       (bt = &ai_BTypesPtr[bld->type])->kind != gt_RATHAUS && bt->kind != gt_KONTOR &&
       bt->kind != gt_TRANSPORT && bt->kind != gt_MARKTPLATZ && bt->kind != gt_GEFAENGNIS && bt->kind < 0x17 &&
       bt->kind != gt_RAEUBERLAGER) {
@@ -7683,7 +7685,7 @@ float gm_JobCost(AICHAR *c, int k, int a, int b) {
 /* 0x50cdc0, the staff factor of the building b with the workers ids[0 .. n - 1]: the mean gm_HealthRatio of the
    workers plus the mean of 0.3 for each whose title suits the building's type, times the sum of 1 + 1% of the
    building's skill (gm_BuildingSkill kind 1), the owner's (or master's) skill 1 / 1008 for a player character,
-   0.1 for the flag 0x1000 of flags5a, (the workers' mean liking of the owner - 0.5) / 4 and (workRate - 2) / 10 */
+   0.1 for AIBLD_FL_STAFF_BONUS, (the workers' mean liking of the owner - 0.5) / 4 and (treatment - 2) / 10 */
 
 float gm_StaffFactor(AIBLD *b, int n, int *ids) {
   AIBLD *bld = b;
@@ -7726,9 +7728,9 @@ float gm_StaffFactor(AIBLD *b, int n, int *ids) {
     }
   }
   opinion = (gm_MeanLiking(bld->owner, n, ids) - 0.5) * 0.25;
-  if ((bld->flags5a & 0x1000) != 0)
+  if ((bld->marks & AIBLD_FL_STAFF_BONUS) != 0)
     f = f + 0.1f;
-  f = opinion + f + (bld->workRate - 2) * 0.1;
+  f = opinion + f + (bld->treatment - 2) * 0.1;
   return (fit + health) * f;
 }
 /* 0x50cf60, the number of the kitchen / bath objects (0x27a, 0x27b, 0x292) the building b has: 1 plus one

@@ -1121,8 +1121,8 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       if (bl->type && bl->masterId == p->id &&
           !he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE) &&
           ai_BTypesPtr[bl->type].kind < 32 && ((1 << ai_BTypesPtr[bl->type].kind) & AI_REPAIR_KINDS) &&
-          bl->level < d) {
-        d = bl->level;
+          bl->condition < d) {
+        d = bl->condition;
         best = bl;
       }
     }
@@ -1148,7 +1148,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     bl = ai_lpBuildings;
     for (i = 0; i < 0x100; i++, bl++) {
       if (bl->type && bl->id == o1->ref) {
-        if (bl->flags5a & 5)
+        if (bl->marks & (AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR))
           return 0;
         f = ai_RepairCost(bl, o1->arg2);
         if (f == 0.0f || f > o2->arg)
@@ -1255,14 +1255,14 @@ found:
   }
   if (o1->kind == 0) {
     for (bl = gm_BuildQuery(1, 6); o1->kind == 0 && bl; bl = gm_BuildNext()) {
-      if (ai_BTypesPtr[bl->type].kind == gt_WOHNUNG && (bl->flags5a & 2) &&
+      if (ai_BTypesPtr[bl->type].kind == gt_WOHNUNG && (bl->marks & AIBLD_FL_FOR_SALE) &&
           ((bl->type == gb_HAUS && ok[0]) || (bl->type == gb_BUERGERHAUS && ok[1]) ||
            (bl->type == gb_VILLA && ok[2]) || (bl->type == gb_PALAZZO && ok[3]))) {
         for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j; j = he_NextEvent()) {
           if (j->bldId == bl->id) {
             int price = j->salePrice;
             if (lim < price) {
-              int worth = gm_EquipmentValue(bl, bl->level);
+              int worth = gm_EquipmentValue(bl, bl->condition);
               if ((float)(price - lim) / price <
                   (float)((float)(price - worth) / worth * -0.5f) + 0.25f) {
                 o1->kind = 0x12;
@@ -1298,7 +1298,7 @@ found:
           if (j->bldId == bl->id) {
             int price = j->salePrice;
             if (lim < price) {
-              int worth = gm_EquipmentValue(bl, bl->level);
+              int worth = gm_EquipmentValue(bl, bl->condition);
               if ((float)(price - lim) / price <
                   (float)((float)(price - worth) / worth * -0.5f) + 0.25f) {
                 o1->kind = 0x12;
@@ -1713,12 +1713,12 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     s1.kind = 0;
     s2.kind = 0;
     for (bl = gm_BuildQuery(1, 5, k); s1.kind == 0 && bl; bl = gm_BuildNext()) {
-      if (ai_BTypesPtr[bl->type].level <= h && (bl->flags5a & 2)) {
+      if (ai_BTypesPtr[bl->type].level <= h && (bl->marks & AIBLD_FL_FOR_SALE)) {
         for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j; j = he_NextEvent()) {
           if (j->bldId == bl->id) {
             v = j->salePrice;
             if (lim < v) {
-              r = gm_EquipmentValue(bl, bl->level);
+              r = gm_EquipmentValue(bl, bl->condition);
               lim = v - lim;
               if ((float)lim / v <
                   (float)((float)(v - r) / r * -0.5f) + 0.25f) {
@@ -3502,7 +3502,7 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       b = gm_BuildQuery(1, 5, gt_KIRCHE);
       if (b != 0) {
         do {
-          if (b->owner != 0xffff && b->owner != p->id && !(b->flags5a & 1))
+          if (b->owner != 0xffff && b->owner != p->id && !(b->marks & AIBLD_FL_UNBUILT))
             list[i++] = b;
         } while ((b = gm_BuildNext()) != 0);
         if (i != 0) {
@@ -4024,11 +4024,11 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (k == 0 || ai_BTypesPtr[rec->type].kind != gt_PERSONALWOHNUNG)
       continue;
     fl =
-        rec->flags5a; /* the original tests fl again below (no threading of the first test) */
+        rec->marks; /* the original tests fl again below (no threading of the first test) */
     if (he_BuildingMarks(rec, AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE))
       continue;
-    lvl = rec->level;
-    if (lvl < 0x50 && (best == 0 || best->level > lvl))
+    lvl = rec->condition;
+    if (lvl < 0x50 && (best == 0 || best->condition > lvl))
       best = rec;
     if (k == gb_ARBEITERUNTERKUNFT_GROSS)
       continue;
@@ -4090,7 +4090,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     AIARG s1 = {0};
     AIARG s2 = {0};
 
-    lvl = best->level;
+    lvl = best->condition;
     if (lvl - util_Random(0x20) >= 0x42)
       return 0;
     s1.ref = best->id;
@@ -4219,11 +4219,11 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   o = gm_Query(y->objList, 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
-  if (!(y->flags5a & 4) && y->level < util_Random(0x40) + 0x25) {
+  if (!(y->marks & AIBLD_FL_REPAIR) && y->condition < util_Random(0x40) + 0x25) {
     s1.kind = 4;
     s1.ref = y->id;
     s1.arg = 1;
-    lvl = y->level;
+    lvl = y->condition;
     if (lvl < 0x21)
       s1.arg2 = 0x32;
     else
@@ -4342,11 +4342,11 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (o == 0)
     return 0;
   money = gm_SumListAmounts(o->list, ai_TownSlot);
-  if (!(y->flags5a & 4) && y->level < util_Random(0x40) + 0x25) {
+  if (!(y->marks & AIBLD_FL_REPAIR) && y->condition < util_Random(0x40) + 0x25) {
     s1.kind = 4;
     s1.ref = y->id;
     s1.arg = 1;
-    lvl = y->level;
+    lvl = y->condition;
     if (lvl < 0x21)
       s1.arg2 = 0x32;
     else
@@ -4462,9 +4462,9 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   rec = ai_lpBuildings;
   for (i = 0; i < 0x100; i++, rec++) {
-    if (rec->type == 0 || ai_BTypesPtr[rec->type].kind != gt_BRUNNEN || (rec->flags5a & 4))
+    if (rec->type == 0 || ai_BTypesPtr[rec->type].kind != gt_BRUNNEN || (rec->marks & AIBLD_FL_REPAIR))
       continue;
-    lvl = rec->level;
+    lvl = rec->condition;
     if (lvl < util_Random(0x40) + 0x25) {
       AIARG s1 = {0};
       AIARG s2 = {0};
@@ -5515,7 +5515,7 @@ int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2) {
   return 0x38;
 }
 /* 0x4a0990, eval callback 0x38: by the office 0x169 (0x1e..0x21) the office building (kind 0x17..0x1a); rated
-   three times higher while its level 0x5c is below 50 + a random 0..15 */
+   three times higher while its condition (0x5c) is below 50 + a random 0..15 */
 
 int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2) {
@@ -5540,7 +5540,7 @@ int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
     bl = gm_BuildQuery(1, 5, gt_ZUNFTHAUS_TISCHLER);
   if (bl == 0)
     return 0;
-  if (bl->level < util_Random(0x10) + 0x32) {
+  if (bl->condition < util_Random(0x10) + 0x32) {
     ai_EvalCurrentNeed(a, b, i, p, f, o1, o2);
     *a *= 3.0f;
     *b *= 3.0f;
@@ -5583,9 +5583,9 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   o = gm_Query(bl->objList, 2, 6, 0, ob_ZUNFTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
-  lvl = bl->level;
+  lvl = bl->condition;
   credit = 0;
-  if (lvl < util_Random(0x10) + 0x32 && !(bl->flags5a & 4)) {
+  if (lvl < util_Random(0x10) + 0x32 && !(bl->marks & AIBLD_FL_REPAIR)) {
     s1.ref = bl->id;
     s1.kind = 4;
     s1.arg = 1;

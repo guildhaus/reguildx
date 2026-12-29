@@ -423,14 +423,14 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Uint(r, "side", b->side);
   ns_Int(r, "saved35", b->saved35);
   ns_Int(r, "wageRate", b->wageRate);
-  ns_Int(r, "workRate", b->workRate);
+  ns_Int(r, "treatment", b->treatment);
   ns_Int(r, "priceRate", b->priceRate);
   ns_Float(r, "priceFactor", -1, b->priceFactor);
   ns_Int(r, "roundIncome", b->roundIncome);
   ns_Int(r, "round51", b->round51);
   ns_Int(r, "roundInterest", b->roundInterest);
-  ns_Hex(r, "flags5a", b->flags5a);
-  ns_Int(r, "level", b->level);
+  ns_Hex(r, "marks", b->marks);
+  ns_Int(r, "condition", b->condition);
   /* the per-type data, but its pointers: the forest's plants (0x71), the graveyard's and the alchemist's
      records (0x65), as gm_FreeBuilding frees them */
   memcpy(words, b->kindData, sizeof(words));

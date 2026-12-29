@@ -431,14 +431,14 @@ export fn pcmd_TestHomeRoom(room: c_int) callconv(.c) c_int {
     return issue(.{ .test_setup = .{ .setup = .{ .home_room = r } } });
 }
 
-export fn pcmd_TestBuildingLevel(bld: ?*boundary.CBuilding, level: c_int) callconv(.c) c_int {
+export fn pcmd_TestBuildingCondition(bld: ?*boundary.CBuilding, condition: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
-    boundary.trace("pcmd: issue test setup building %d level %d", @as(c_int, @backingInt(b.id())), level);
-    const v = world.BuildingLevel.fromInt(level) orelse {
-        boundary.trace("pcmd: test setup building level %d not issued: not a building's level", level);
+    boundary.trace("pcmd: issue test setup building %d condition %d", @as(c_int, @backingInt(b.id())), condition);
+    const v = world.BuildingCondition.fromInt(condition) orelse {
+        boundary.trace("pcmd: test setup building condition %d not issued: not a building's condition", condition);
         return -1;
     };
-    return issue(.{ .test_setup = .{ .setup = .{ .building_level = .{ .building = b.id(), .level = v } } } });
+    return issue(.{ .test_setup = .{ .setup = .{ .building_condition = .{ .building = b.id(), .condition = v } } } });
 }
 
 export fn pcmd_TestPiece(bld: ?*boundary.CBuilding, piece: c_int) callconv(.c) c_int {

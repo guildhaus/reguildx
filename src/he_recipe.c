@@ -614,8 +614,8 @@ void ai_DomizilMessageRecipe(struct AICHAR *to, struct AICHAR *c,
 /* 0x56e070, the laboratory incident of the alchemist's daily event 0x98 (he_RunAlchemistDay, only for a building
    type of kind 0x1e): of four mishaps it picks the first possible one from a random start (1 .. 4, in turn):
    1 a running task object of the building (0x24b / 0x256 / 0x266 with its state 0) is advanced (state +1,
-   +0x20 by 3 .. 6), 2 the building's level drops by 4 .. 6 / 6 .. 8 / 8 .. 10 by the type's level 3 / 2 / other
-   (only above level 10), 3 the alchemist ages by 1 .. 3 years (he_SetLifeByAge; always possible), 4 a recipe of
+   +0x20 by 3 .. 6), 2 the building's condition drops by 4 .. 6 / 6 .. 8 / 8 .. 10 by the type's level 3 / 2 / other
+   (only above condition 10), 3 the alchemist ages by 1 .. 3 years (he_SetLifeByAge; always possible), 4 a recipe of
    the alchemist record above 0.2 loses 0.05 .. 0.15 (not in research state 2); the owner gets the message of the
    mishap; the mishap (0 none) goes to the event's +0xac (AIJOB.ahmDayBonus) */
 void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
@@ -635,7 +635,7 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
     for (i = 0; i < 5; i++)
       possible[i] = 0;
     possible[3] = 1;
-    if (b->level > 10)
+    if (b->condition > 10)
       possible[2] = 1;
     rec = b->ahm;
     if (state != 2) {
@@ -689,7 +689,7 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
       else
         drop = -8 - util_Random(3);
       cm_BeginFieldBlock(b, b->id);
-      cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, level), &drop);
+      cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, condition), &drop);
       cm_SendFieldDeltas();
       ai_DomizilMessage04(&ai_Chars[b->owner], c, b);
       break;

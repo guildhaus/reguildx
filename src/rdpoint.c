@@ -28,7 +28,7 @@ int rd_DoorPos(D3VECTOR *pos) {
   n = 0;
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (gm_IsHomeType(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
+    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
       bs[(unsigned short)n++] = b;
     b = gm_BuildNext();
   }

@@ -531,7 +531,7 @@ void ai_GraveyardMessagePlain(struct AICHAR *param_1, struct AICHAR *param_2,
    ai_ExecGraveyardOwner2 / sv_t.c post it): the stages -1 / -2 take the agent out of the event's group and free
    the event, a lost agent frees it too. Stage 0 puts the agent in the group, stage 1 sends it to the victim's
    building ("HAUCH DES VERFALLS"), stage 2 waits 4 minutes while it walks, then (due in an hour) rolls
-   gm_Mix (agent, victim, 2) + random above 1: the victim ages by the building's level / 50 + 0 .. 2 + its type's
+   gm_Mix (agent, victim, 2) + random above 1: the victim ages by the building's condition / 50 + 0 .. 2 + its type's
    level * 2 years (he_SetLifeByAge, ai_TellGraveWorkSuccess; aged = 1), else ai_TellGraveWorkFailure (aged = 0);
    stage 3 sends the agent back to its building, stage 4 waits until it is there and reports to the event's
    character (aged: ai_GraveyardMessage, its last argument 0 when random + 1 - the agent's skill 1 is above 1;
@@ -599,7 +599,7 @@ void he_RunDecay(AIJOB *e) {
         bld = agent->bld;
         bt = &ai_BTypesPtr[bld->type];
         d->decayAged = 1;
-        age = util_Random(3) + bt->level * 2 + bld->level / 50;
+        age = util_Random(3) + bt->level * 2 + bld->condition / 50;
         he_SetLifeByAge(victim, age);
         ai_TellGraveWorkSuccess(victim);
         e->stage++;
@@ -1002,7 +1002,7 @@ void he_RunMasterWork(AIJOB *e) {
       rate = gm_BuildingSkill(bld, 0x12, 1) * 0.01f;
     } else {
       rate = gm_BuildingSkill(bld, 0x1e, 1) * 0.01f;
-      if (season == 3 && !(bld->flags5a & 0x2000))
+      if (season == 3 && !(bld->marks & AIBLD_FL_HEATED))
         rate -= 0.5f;
     }
     step = (rate + 1.0f) * minutes * 0.01667f;

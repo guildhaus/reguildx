@@ -17,7 +17,7 @@ typedef struct SIMLAYOUT {
 const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AIBLD),          SIM_FIELD(AIBLD, type),     SIM_FIELD(AIBLD, id),      SIM_FIELD(AIBLD, name),
     SIM_FIELD(AIBLD, masterId), SIM_FIELD(AIBLD, owner),
-    SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, workRate), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
+    SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, treatment), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
     SIM_FIELD(AIBLD, interest), SIM_FIELD(AIBLD, messengerFee), SIM_FIELD(AIBLD, exchangeFee),
     SIM_FIELD(AIBLD, workSet.flags), SIM_FIELD(AIBLD, budget), SIM_FIELD(AIBLD, earnings), SIM_FIELD(AIBLD, daySum),
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),

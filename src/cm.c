@@ -1774,7 +1774,7 @@ int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int no
     o = 0;
     b = gm_FindBuildingById(bld);
     if (b != 0) {
-      if (gm_IsHomeType(b) != 0) {
+      if (gm_IsCountrySite(b) != 0) {
         o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
         if (o != 0)
           m.go.objId = o->objId;
@@ -2537,13 +2537,13 @@ int cm_CheckSetField(G17MSG *m) {
   return 0;
 }
 /* 0x4c6750, check of message 0x38 (ownership): 1 (rejected) unless the building it hands over has the
-   flags5a bit 2, the mark the sale sets around cm_SendOwnership (he.c 0x55af70's theft mark too) */
+   AIBLD_FL_FOR_SALE, the mark the sale sets around cm_SendOwnership (he.c 0x55af70's theft mark too) */
 
 int cm_CheckOwnership(G17MSG *m) {
   AIBLD *b;
 
   b = gm_BuildQuery(1, 1, m->owner.bldId);
-  if (b != 0 && (b->flags5a & 2))
+  if (b != 0 && (b->marks & AIBLD_FL_FOR_SALE))
     return 0;
   return 1;
 }
@@ -2719,7 +2719,7 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   if (b == 0)
     return 1;
   cm_LastBuildingId = b->id;
-  b->flags5a = m->build.flags;
+  b->marks = m->build.flags;
   if (m->build.hasBlock != 0)
     memcpy(b->kindData, m->build.block, sizeof(b->kindData));
   cm_KeepValue(2, b);
@@ -4547,7 +4547,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
   }
   if (q != 0 && q->id != ob_AUSSEN_RAUM)
     k = init_ObjectSceneUniverse(q);
-  else if (b != 0 && gm_IsHomeType(b) != 0) {
+  else if (b != 0 && gm_IsCountrySite(b) != 0) {
     k = init_BuildingSceneUniverse(b);
     q = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
   } else
@@ -4701,7 +4701,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   if (p->group != -1)
     cb = gm_BuildQuery(1, 1, p->group);
   save = d3_CurrentScene;
-  if (cb == 0 || gm_IsHomeType(cb) == 0) {
+  if (cb == 0 || gm_IsCountrySite(cb) == 0) {
     if (p->group != from->id && p->group != -1) {
       scene = d3t_SceneIndex(p->scene);
       if (scene < 0)
@@ -4799,7 +4799,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       }
     }
   }
-  if (gm_IsHomeType(to) == 0) {
+  if (gm_IsCountrySite(to) == 0) {
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     if (m->go.text[0] != 0)
       o = d3_FindObject(0, 0x100, 0, m->go.text);
@@ -5069,7 +5069,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
     return 1;
   }
   b->type++;
-  b->level = b->level + (100 - b->level) / 2;
+  b->condition = b->condition + (100 - b->condition) / 2;
   gm_SetCapacities(b);
   gm_StockBuildingObjects(b);
   if (t->kind == gt_FRIEDHOF)
@@ -5436,7 +5436,7 @@ int cm_ExUpdateSmoke(G17MSG *m, G17STAT *s) {
   AIBLD *b;
 
   b = gm_BuildQuery(1, 1, m->smoke.bldId);
-  if (b != 0 && b->object != 0 && gm_IsHomeType(b) == 0)
+  if (b != 0 && b->object != 0 && gm_IsCountrySite(b) == 0)
     sv_UpdateChimneySmoke(b);
   if (s != 0) {
     s->state = CM_SLOT_DONE;

@@ -2005,7 +2005,7 @@ void cm_SetupFightScene(G28REC *rec) {
     cm_LoadEventScene("Kampfszenario_BERGPASS.ed3");
   } else {
     b = gm_BuildQuery(1, 1, rec->thing);
-    if (gm_IsHomeType(b) != 0) {
+    if (gm_IsCountrySite(b) != 0) {
       t = &ai_BTypesPtr[b->type];
       if (t->kind == gt_RAEUBERLAGER) {
         cm_LoadEventScene("Kampfszenario_RAEUBERLAGER.ed3");
@@ -4033,7 +4033,7 @@ void cm_FightEndDialog(G28REC *a) {
       txt_Format(tc, TXT_K_D4_FEEDBACK + 2, cm_FightAttacker->id, ca);
       cm_MessageBox((intptr_t)tc, 0);
       if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-        gm_ChangeBuildingState(ca, 0x14 - cm_EndRandom(0x14));
+        gm_ChangeBuildingCondition(ca, 0x14 - cm_EndRandom(0x14));
     } else if (n == 0) {
       /* the town guards are called: every guard (title groups 10 .. 12) turns against the attacker */
       txt_Format(ba, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id,
@@ -4151,7 +4151,7 @@ void cm_FightEndDialog(G28REC *a) {
       txt_Format(tc, TXT_K_D4_FEEDBACK + 2, cm_FightAttacker->id, ca);
       cm_MessageBox((intptr_t)tc, 0);
       if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-        gm_ChangeBuildingState(ca, 0x14 - cm_EndRandom(0x14));
+        gm_ChangeBuildingCondition(ca, 0x14 - cm_EndRandom(0x14));
     } else if (k == 1) {
       txt_Format(bb, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id,
                  cm_FightAttacker->id);

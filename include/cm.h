@@ -149,7 +149,7 @@ void main_GameLoop(int ctl);        /* 0x53bb20 */
 struct AICHAR *gm_FindChar(int id); /* 0x505df0, ai.h: AICHAR * */
 int gm_CompareTime(const AITIME *a, const AITIME *b); /* 0x4fe210 */
 struct AIBLD *gm_FindBuildingById(int id); /* 0x502020, ai.h: AIBLD * */
-int gm_IsHomeType(struct AIBLD *bld);      /* 0x502520 */
+int gm_IsCountrySite(struct AIBLD *bld);      /* 0x502520 */
 struct AIOBJ *
 gm_GetGebaeudeHauptraum(struct AIBLD *bld);     /* 0x501ce0, ai.h: AIOBJ * */
 struct AIOBJ *gm_Query(void *list, int n, ...); /* 0x4ffe90, ai.h: AIOBJ * */
@@ -1015,7 +1015,7 @@ extern int cm_FightFixedLight;  /* 0x6f244c */
 void cm_SendPartyNote(struct AICHAR *a, G28REC *b, char *text,
                       char *extra); /* 0x4e48b0 */
 
-void gm_ChangeBuildingState(struct AIBLD *b, int d); /* 0x50cad0 */
+void gm_ChangeBuildingCondition(struct AIBLD *b, int d); /* 0x50cad0 */
 
 int d2_OpenForm(int x, int y, char *name); /* 0x4741f0 */
 int d2_SetForm(int view, int n);               /* 0x475f70 */

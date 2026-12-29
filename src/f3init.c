@@ -329,7 +329,7 @@ void init_SceneObjectDestroyCB(D3OBJECT *o) {
 }
 /* 0x50d380, names the scene object o after its prototype ("gb_NAME" for kind 2, p a building record; "ob_NAME" for
    kind 1, p an object instance), sets its kind (3 for a building, 0 with no mask for a building type of class 10,
-   4 for an object), shows a building's tree unless its flags5a bit 0 is set, then maps the name to its prototype,
+   4 for an object), shows a building's tree unless it is AIBLD_FL_UNBUILT, then maps the name to its prototype,
    makes p the object's owner and sets the destroy callback on its mesh */
 
 void init_HookObject(D3OBJECT *o, void *p, int kind) {
@@ -342,7 +342,7 @@ void init_HookObject(D3OBJECT *o, void *p, int kind) {
     ((AIBLD *)p)->object = o;
     if (*b != 10) {
       o->kind = 3;
-      if (o->type == 1 && (((AIBLD *)p)->flags5a & 1) == 0)
+      if (o->type == 1 && (((AIBLD *)p)->marks & AIBLD_FL_UNBUILT) == 0)
         d3if_ShowTree(o, 1);
     } else {
       o->kind = 0;
@@ -1432,8 +1432,8 @@ void init_Betrieb(AIBLD *b) {
    (the prototype kind 9, plus a 500 fee moved to its character through gm_PlayerFactor / cm_SendMoveGoods) or
    the 0x134 good (every other kind except 4 / 0x10 / 0x13); then the building's person is sent
    (cm_SendHire, or a grave for the cemetery kind 0x1d) and - once the send slot is answered
-   (cm_RequestChrMoveToUniverse) - placed at its "dummy_EINGANG" entrance object, except for the homes
-   (gm_IsHomeType); finally the building is stocked (init_Betrieb) */
+   (cm_RequestChrMoveToUniverse) - placed at its "dummy_EINGANG" entrance object, except for the country sites
+   (gm_IsCountrySite); finally the building is stocked (init_Betrieb) */
 
 void init_OpenBuilding(AIBLD *b) {
   unsigned char *p;
@@ -1472,7 +1472,7 @@ void init_OpenBuilding(AIBLD *b) {
       r = cm_GetSlotState(h);
     }
     ch = (AICHAR *)cm_GetSlotValue(h);
-    if (gm_IsHomeType(b) == 0) {
+    if (gm_IsCountrySite(b) == 0) {
       ent = gm_BuildingMainObject(b);
       if (ent != 0)
         cm_RequestChrMoveToUniverse(ch->netId, b->id, ent->objId,
@@ -2293,7 +2293,7 @@ void init_OpenTown(void) {
     if (c == 0)
       continue;
     q = gm_BuildQuery(1, 4, c->id);
-    if (q != 0 && gm_IsHomeType(q) != 0)
+    if (q != 0 && gm_IsCountrySite(q) != 0)
       q = 0;
     if (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_FOUNDER) {
       if (q != 0) {
@@ -2410,7 +2410,7 @@ void init_OpenTown(void) {
     if (c == 0)
       continue;
     q = gm_BuildQuery(1, 4, c->id);
-    if (q != 0 && gm_IsHomeType(q) == 0) {
+    if (q != 0 && gm_IsCountrySite(q) == 0) {
       r = gm_NearestFreeBuilding(q, 5);
       if (r == 0)
         r = gm_NearestFreeBuilding(q, 4);
@@ -2476,7 +2476,7 @@ void init_OpenTown(void) {
       m2.fromId = -1;
       m2.flags = 2;
       m2.arg[0] = b->id;
-      m2.arg[1] = gm_EquipmentValue(b, b->level);
+      m2.arg[1] = gm_EquipmentValue(b, b->condition);
       cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
       cm_SendLongMessage(&m2);
     }
@@ -3630,7 +3630,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
   if (w != 0 && w->health > 1 &&
       (o == 0 || w->scene->scriptGroup == o->objId)) {
     goods = 0;
-    if (gm_IsHomeType(b) != 0)
+    if (gm_IsCountrySite(b) != 0)
       name = (char *)&ai_BTypesPtr[b->type];
     else
       goods = (char *)ai_Goods + o->id * 0x41;
@@ -3724,7 +3724,7 @@ void init_PlayGraveyardSound(AIBLD *bld) {
 
   gm_ClockSeason(&ai_Time_rec);
   if (bld != 0) {
-    if (gm_IsHomeType(bld) != 0 && ai_PanelRoom(bld) == ob_AUSSEN_RAUM && bld->type == gb_WALDSTUECK)
+    if (gm_IsCountrySite(bld) != 0 && ai_PanelRoom(bld) == ob_AUSSEN_RAUM && bld->type == gb_WALDSTUECK)
       init_PlayTownSound("AesteKnacken_s", 0x50, 8000);
   }
 }
@@ -4011,7 +4011,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     d3_FogByDistance = 0;
     d3o_FogScale = 1.0f;
     d3_LightKeyBudgetVisible = 0x800;
-    if (gm_IsHomeType(b) != 0) {
+    if (gm_IsCountrySite(b) != 0) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_PlantTextureSetHook);
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
                         init_TextureSetHookCB);
@@ -4144,7 +4144,7 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
     init_LoadShopScript(b, o);
   d3_ForEachObject2(d3_DefaultScene, 0, 0x20, init_SoundObjectHook);
   init_PlayGraveyardSound(b);
-  if (gm_IsHomeType(b) == 0)
+  if (gm_IsCountrySite(b) == 0)
     d3_ForEachObject(d3_DefaultScene, 0, 0xc0, init_BuildingTextureSetHook, b);
   init_SetDetailLevel(d3_Terrain, 0);
   init_SetSeasonTextures();

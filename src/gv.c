@@ -567,7 +567,7 @@ void gv_UpdateEffects(void) {
    of it (mode 2, weight 1 / (1 + (0.0002 d + 0.005) d)); of those with energy * weight > 100 the 3 strongest go to the records of out
    (the strength / 100, up to 100); starts the smoke, earth and explosion particles at the ball (bigger when a building was hit) and
    the sound "Explosion" at the nearest building; with damage set the owners of the hit buildings get message 0x4f with the strength
-   (mode 1), or the building's level (field 0x5c) falls by it (mode 2)
+   (mode 1), or the building's condition (field 0x5c) falls by it (mode 2)
    @original the records are reached through a pointer to the local h (arg): the stores' lea [h + k * 16] with
    [+8] / [+0xc] and dist copied by an int mov come from it; h.recs[k] directly keeps one k * 16 temp */
 void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
@@ -734,7 +734,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
       } else if (arg->recs[i].mode == 2) {
         dmg = (char)(int)-arg->recs[i].value;
         cm_BeginFieldBlock(hit, hit->id);
-        cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, level), &dmg);
+        cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, condition), &dmg);
         cm_SendFieldDeltas();
       }
     }

@@ -1580,7 +1580,7 @@ typedef struct
       float
           transportSpeed; /* 0xc0, the cart's walk speed (its CHARACTER.walkSpeed after the driver's skill) */
       int transportAt; /* 0xc4, the id of the building the cart is at (the start) */
-      int transportMode; /* 0xc8, by gm_IsHomeType of start / goal: 3 neither, 2 the start, 1 the goal, 4 both */
+      int transportMode; /* 0xc8, by gm_IsCountrySite of start / goal: 3 neither, 2 the start, 1 the goal, 4 both */
       int transportEscorts; /* 0xcc, the escort kind 0 .. 2 (the goods' value / 16000 + random 0 .. 1) */
       unsigned char
           transportStarted; /* 0xd0, 1 once the leg's first round sent the cart off, 0 at the start */
@@ -1737,7 +1737,7 @@ typedef struct
     };
     struct
     {                /* of the repair event 28 (he_AllocRepair / he_RunRepair):
-                        the run handler raises the building's state (gm_ChangeBuildingState) by the
+                        the run handler raises the building's state (gm_ChangeBuildingCondition) by the
                         minutes passed since AIJOB.clock60 */
       int repairBld; /* 0xac, the id of the building repaired */
       int repairPoints; /* 0xb0, the state points still to repair (the run handler counts them down) */

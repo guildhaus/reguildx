@@ -136,7 +136,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 
 /* unit split: the definitions of lc the functions of lcmap use */
@@ -196,7 +196,7 @@ void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
 /* 0x5a9ca0, the Domizil news _NACHRICHTEN_DOMIZIL_04 of the building bld to the character to (98 B): for a
    kind 6 / 7 character, the text 0x407a with the first and family names of c and bld as its third argument
    (the original pushes the record pointer), then the quick-jump message 0x5ec with the building's id
-   (he_LabIncident case 2 sends it after the building's level +0x5c fell). The port's: a notice, as the alchemist's
+   (he_LabIncident case 2 sends it after the building's condition +0x5c fell). The port's: a notice, as the alchemist's
    day runs on every machine, as the age's, the task's and the place's messages below */
 
 void ai_DomizilMessage04(AICHAR *to, AICHAR *c, AIBLD *bld) {

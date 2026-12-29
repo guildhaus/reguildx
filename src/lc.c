@@ -2478,7 +2478,7 @@ void ai_HandleMapKey(void) {
     p = ai_MapPick(1, &msg, 0, 0, 0);
     if (p != 0 && sv_OtherSelected == 0) {
       if (ai_FallbackBuilding != 0) {
-        r = gm_IsHomeType(p);
+        r = gm_IsCountrySite(p);
         if (r != 0 && p->type == gb_KONTOR) {
           sv_SelectPanelObject(p, 0xfd, "");
           return;
@@ -2486,7 +2486,7 @@ void ai_HandleMapKey(void) {
         sv_SelectPanelObject(p, -1, "");
         return;
       }
-      r = gm_IsHomeType(p);
+      r = gm_IsCountrySite(p);
       if (r == 0 || p->type != gb_KONTOR) {
         if (ai_FallbackBuilding == 0 && ai_PlayerBuilding == 0) {
           sv_FlyCameraToObject(p);
@@ -2688,8 +2688,8 @@ void ai_GameFrame(void) {
       b = sv_PickedObject;
       if (b != 0 && sv_HoverBuilding == b &&
           (dm_L.lextra != 0 || (dm_L.lup != 0 && d2_PointerLook == 0xb)) &&
-          (perm & 1) != 0 && (b->flags5a & 1) == 0) {
-        if (gm_IsHomeType(b) != 0 && ai_ScriptQuery(0x1b, b, 0, 0) == 1)
+          (perm & 1) != 0 && (b->marks & AIBLD_FL_UNBUILT) == 0) {
+        if (gm_IsCountrySite(b) != 0 && ai_ScriptQuery(0x1b, b, 0, 0) == 1)
           ai_EnterOwnBuilding(b);
         else if (gm_IsMarketplace(b) == 0 &&
                  ai_ScriptQuery(0x19, b, 0, ai_PanelRoom(b)) == 1)
@@ -2703,12 +2703,12 @@ void ai_GameFrame(void) {
       b = sv_QuickJump.object;
       if (sv_QuickJump.record != 0) {
         ai_SetPanelRoom(b, sv_QuickJump.record->id);
-        if ((b->flags5a & 1) != 0) {
+        if ((b->marks & AIBLD_FL_UNBUILT) != 0) {
           sv_QuickJump.panelFlag = 0;
         } else {
           if (b->object != 0 && gm_IsMarketplace(b) == 0)
             sv_CameraToObject(b);
-          if (gm_IsHomeType(b) != 0) {
+          if (gm_IsCountrySite(b) != 0) {
             ai_EnterOwnBuilding(b);
           } else if (gm_IsMarketplace(b) == 0) {
             ai_EnterBuilding(b, ai_PanelRoom(b));
@@ -8893,7 +8893,7 @@ int ai_MayEnterBuilding(AIBLD *b) {
   type = &ai_BTypesPtr[b->type];
   cls = gm_BuildingClass(b->type);
   perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
-  if ((b->flags5a & 0x400) != 0)
+  if ((b->marks & AIBLD_FL_DEMOLISH) != 0)
     return 0;
   if ((ai_GameFlags & GAME_TUTORIAL) != 0 ||
       (ai_Chars[ai_PlayerId].heldRounds > 0 &&
@@ -9552,7 +9552,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 
 /* unit split: the declarations that moved to townwin (copies: drop what lc does not use) */

@@ -3505,7 +3505,7 @@ void main_EndRound(void) {
         /* who renovates: the original's master gate (0x47dd90: kinds 2 .. 5) and a foreman (the port's: every machine
            renovated one with its own rand() and charged it once per machine), now without the machine's share */
         if (ai_WorksForMaster(&ai_Chars[k]) != 0 || ai_Chars[k].kind == AICHAR_FOREMAN) {
-          if (gm_BuildingLevel(b) < util_Random(0x5a)) {
+          if (gm_BuildingCondition(b) < util_Random(0x5a)) {
             cost = (float)gm_EquipmentValue(b, 100) * 0.005f;
             if (32.0f > cost)
               cost = 32.0f;
@@ -3959,8 +3959,8 @@ void main_UpdateFigures(void) {
 /* 0x53a520, settles the round for the player pl: every building of pl loses its round sums and the 0x3800 flags; the kinds 4 / 0x10 / 0x13 (stores) age their objects (+0x37 by the
    rank of the target building, message 0x2b / 0xe), the kind 5 clears its three records and pays the owner level * 16000 below a worth of 160000, the kinds 0xb .. 0xd (the town's) check the
    master (cm_SendHire / flags1b4 bit 0), the kind 0x1d runs the graveyard; a building whose master is the town gets the 0x1b equipment message; buildings of an owner that is gone or
-   a spawned one or a worker go to the town (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingState -2 .. -4 with 69 percent). Then every building of pl
-   pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / workRate, lets the
+   a spawned one or a worker go to the town (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingCondition -2 .. -4 with 69 percent). Then every building of pl
+   pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / treatment, lets the
    unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
    sv_PumpNet and Sleep(20) every 0x20 messages.
    The port's: it runs for every character in the round's region on every machine (main_DayIncomes), so its
@@ -3983,9 +3983,9 @@ void main_SettleRound(unsigned short pl) {
         c->round51 = 0;
         c->roundInterest = 0;
         c->roundIncome = 0;
-        if ((c->flags5a & 0x800) || (c->flags5a & 0x1000) ||
-            (c->flags5a & 0x2000)) {
-          cm_SendSetField(c->id, 0x5a, 2, 0, 0x3800);
+        if ((c->marks & AIBLD_FL_AUDITED) || (c->marks & AIBLD_FL_STAFF_BONUS) ||
+            (c->marks & AIBLD_FL_HEATED)) {
+          cm_SendSetField(c->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_ROUND_MARKS);
         }
         kind = bt->kind;
         if (kind == 4 || kind == 0x10 || kind == 0x13) {
@@ -4043,7 +4043,7 @@ void main_SettleRound(unsigned short pl) {
           }
         } else if (kind == 0x1d)
           gv_GraveyardTurn(c);
-        if (c->masterId == ai_TownChar->id && (c->flags5a & 3) == 0) {
+        if (c->masterId == ai_TownChar->id && (c->marks & (AIBLD_FL_UNBUILT | AIBLD_FL_FOR_SALE)) == 0) {
           kind = bt->kind;
           if (kind != 1 && kind != 3 && kind != 6 && kind != 10 && kind != 11 &&
               kind != 12 && kind != 13 && kind != 15 && kind != 0x1c &&
@@ -4056,7 +4056,7 @@ void main_SettleRound(unsigned short pl) {
             msg1.fromId = -1;
             msg1.flags = 2;
             msg1.arg[0] = c->id;
-            msg1.arg[1] = gm_EquipmentValue(c, c->level);
+            msg1.arg[1] = gm_EquipmentValue(c, c->condition);
             cm_SendLongMessage(&msg1);
           }
         }
@@ -4074,7 +4074,7 @@ void main_SettleRound(unsigned short pl) {
             msg2.fromId = -1;
             msg2.flags = 2;
             msg2.arg[0] = c->id;
-            msg2.arg[1] = gm_EquipmentValue(c, c->level);
+            msg2.arg[1] = gm_EquipmentValue(c, c->condition);
             cm_SendLongMessage(&msg2);
             for (i = 0; i < 0x300; i++) {
               if (ai_Chars[i].bld == c) {
@@ -4093,10 +4093,10 @@ void main_SettleRound(unsigned short pl) {
         if (util_Random(100) > 0x1e) {
           kind = bt->kind;
           if (kind != 0xd && kind != 0xc && kind != 0xb && kind != 0x10 &&
-              (c->flags5a & 1) == 0 && kind != 10) {
+              (c->marks & AIBLD_FL_UNBUILT) == 0 && kind != 10) {
             int d = util_Random(3) + 2;
 
-            gm_ChangeBuildingState(c, -d);
+            gm_ChangeBuildingCondition(c, -d);
           }
         }
       }
@@ -4167,13 +4167,13 @@ void main_SettleRound(unsigned short pl) {
                   if (m >= 1)
                     rel = (signed char)m;
                 }
-                if (p->workRate < 100 && gm_Opinion(pl, q->id) > -0x78) {
-                  m = (p->workRate - 100) / 5;
+                if (p->treatment < 100 && gm_Opinion(pl, q->id) > -0x78) {
+                  m = (p->treatment - 100) / 5;
                   if (m < 1)
                     m = 1;
                   rel += (signed char)m;
-                } else if (p->workRate > 100 && gm_Opinion(pl, q->id) < 100) {
-                  m = (100 - p->workRate) / 5;
+                } else if (p->treatment > 100 && gm_Opinion(pl, q->id) < 100) {
+                  m = (100 - p->treatment) / 5;
                   if (m < 1)
                     m = 1;
                   rel -= (signed char)m;

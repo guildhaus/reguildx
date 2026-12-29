@@ -13,9 +13,9 @@
 //! sickness: the disease 2 at its least severity (Player.catchDisease), refused while sick. office: the first record of
 //! the kind held by the player (World.giveOffice), refused when it is the player's. home_room: the room built into
 //! the player's residence (Player.home) as the room upgrade adds it (World.addRoom), at once instead of the upgrade's
-//! price and hours; refused for a residence the player does not own or that has the room. building_level: the state
-//! (AIBLD.level) of a building of any owner, so that its owner's master renovates it at the round's end (main.c
-//! main_EndRound), which the scripted run's two years do not bring.
+//! price and hours; refused for a residence the player does not own or that has the room. building_condition: the
+//! condition (AIBLD.condition) of a building of any owner, so that its owner's master renovates it at the round's end
+//! (main.c main_EndRound), which the scripted run's two years do not bring.
 //! piece: an upgrade's piece (World.addPiece) in a building of any owner whose class holds it, as the upgrade adds
 //! it: the thieves' guild's prison a kidnapping needs, the graveyard's pieces its owner's haunting, decay and pact
 //! need, the inn's dark corner its robbery needs, which a computer buys at random over years; refused for another
@@ -40,7 +40,7 @@ pub const What = enum(i32) {
     sickness,
     office,
     home_room,
-    building_level,
+    building_condition,
     piece,
     history,
     peace,
@@ -53,17 +53,17 @@ pub const Setup = union(What) {
     sickness,
     office: world.OfficeKind,
     home_room: world.HomeRoom,
-    building_level: BuildingLevel,
+    building_condition: BuildingCondition,
     piece: Piece,
     history: world.HistoryCommand,
     peace,
 };
 
-pub const BuildingLevel = struct { building: world.BuildingId, level: world.BuildingLevel };
+pub const BuildingCondition = struct { building: world.BuildingId, condition: world.BuildingCondition };
 pub const Piece = struct { building: world.BuildingId, piece: world.BuildingPiece };
 
-// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_level and piece (the
-// others: 0) ----------------------------------------------------------------------------------------------------------
+// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_condition and piece
+// (the others: 0) -----------------------------------------------------------------------------------------------------
 
 pub const arg_count = 3;
 
@@ -71,7 +71,7 @@ pub fn encode(ts: TestSetup, args: *[arg_count]i32) void {
     args[0] = @backingInt(ts.setup);
     args[1] = ts.value();
     args[2] = switch (ts.setup) {
-        .building_level => |v| @backingInt(v.building),
+        .building_condition => |v| @backingInt(v.building),
         .piece => |v| @backingInt(v.building),
         else => 0,
     };
@@ -85,7 +85,7 @@ fn value(ts: TestSetup) i32 {
         .sickness => 0,
         .office => |v| v.kind,
         .home_room => |v| @backingInt(v),
-        .building_level => |v| v.level.level,
+        .building_condition => |v| v.condition.condition,
         .piece => |v| @backingInt(v.piece),
         .history => |v| @backingInt(v),
         .peace => 0,
@@ -102,9 +102,9 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
         .sickness => if (v == 0) .sickness else return error.BadValue,
         .office => .{ .office = world.OfficeKind.fromInt(v) orelse return error.BadValue },
         .home_room => .{ .home_room = std.enums.fromInt(world.HomeRoom, v) orelse return error.BadValue },
-        .building_level => .{ .building_level = .{
+        .building_condition => .{ .building_condition = .{
             .building = @fromBackingInt(args[2]),
-            .level = world.BuildingLevel.fromInt(v) orelse return error.BadValue,
+            .condition = world.BuildingCondition.fromInt(v) orelse return error.BadValue,
         } },
         .piece => .{ .piece = .{
             .building = @fromBackingInt(args[2]),
@@ -187,10 +187,10 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             if (w.hasRoom(home, r)) return error.HasRoom;
             return .{ .player = p, .before = @backingInt(home.id()), .room = try w.addRoom(home, r) };
         },
-        .building_level => |v| {
+        .building_condition => |v| {
             const b = w.building(v.building) orelse return error.NoBuilding;
-            const effect: Effect = .{ .player = p, .before = b.level(), .building = b };
-            b.setLevel(v.level);
+            const effect: Effect = .{ .player = p, .before = b.condition(), .building = b };
+            b.setCondition(v.condition);
             return effect;
         },
         .piece => |v| {
@@ -236,8 +236,8 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         .home_room => |r| try out.print("room {d} in building {d}: object {d}", .{
             @backingInt(r), e.before, @backingInt(e.room.?.id()),
         }),
-        .building_level => |v| try out.print("level of building {d} {d} -> {d}", .{
-            @backingInt(v.building), e.before, e.building.?.level(),
+        .building_condition => |v| try out.print("condition of building {d} {d} -> {d}", .{
+            @backingInt(v.building), e.before, e.building.?.condition(),
         }),
         .piece => |v| try out.print("piece {d} in building {d}: object {d}", .{
             @backingInt(v.piece), e.before, @backingInt(e.room.?.id()),
@@ -291,8 +291,8 @@ test "encode and decode: a round trip" {
         .{ .office = office_kind },
         .{ .home_room = .salon },
         .{ .home_room = .music_room },
-        .{ .building_level = .{ .building = home_id, .level = .{ .level = 0 } } },
-        .{ .building_level = .{ .building = home_id, .level = .{ .level = world.BuildingLevel.max } } },
+        .{ .building_condition = .{ .building = home_id, .condition = .{ .condition = 0 } } },
+        .{ .building_condition = .{ .building = home_id, .condition = .{ .condition = world.BuildingCondition.max } } },
         .{ .piece = .{ .building = home_id, .piece = .prison } },
         .{ .piece = .{ .building = home_id, .piece = .ruins } },
         .{ .history = .faith_change },
@@ -328,9 +328,9 @@ test "decode: refuses garbage, clamps the action points" {
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, piece, salon, 0 }));
     const between = @backingInt(world.HistoryCommand.faith_change) + 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.history), between, 0 }));
-    const bld_level = @backingInt(What.building_level);
-    for ([_]i32{ -1, world.BuildingLevel.max + 1 }) |v| {
-        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, bld_level, v, @backingInt(home_id) }));
+    const bld = @backingInt(What.building_condition);
+    for ([_]i32{ -1, world.BuildingCondition.max + 1 }) |v| {
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, bld, v, @backingInt(home_id) }));
     }
     const m = try command.decode(&.{ kind, 623, @backingInt(What.action_points), world.ActionPoints.max + 1, 0 });
     try testing.expectEqual(@as(u8, world.ActionPoints.max), m.command.test_setup.setup.action_points.points);
@@ -464,20 +464,21 @@ test "apply: no room without an own residence" {
     try testing.expectEqualSlices(u8, &objects, &t.objectsAndCountersBytes());
 }
 
-test "apply: a building's level, of any building; refused for one that is gone" {
+test "apply: a building's condition, of any building; refused for one that is gone" {
     var t: world.TestWorld = .{};
     const s = setupWorld(&t);
     const b = s.w.building(home_id).?;
-    const low: world.BuildingLevel = .{ .level = 10 };
-    const e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .building_level = .{ .building = home_id, .level = low } }));
-    try testing.expectEqual(@as(i32, low.level), b.level());
+    const low: world.BuildingCondition = .{ .condition = 10 };
+    const cmd = setupCmd(.{ .building_condition = .{ .building = home_id, .condition = low } });
+    const e = try sim_apply.apply(&s.w, p623, cmd);
+    try testing.expectEqual(@as(i32, low.condition), b.condition());
     try testing.expectEqual(home_id, e.test_setup.building.?.id());
     // another player's building
     const other: world.BuildingId = @fromBackingInt(@as(i32, 428));
-    _ = try sim_apply.apply(&s.w, p623, setupCmd(.{ .building_level = .{ .building = other, .level = low } }));
-    try testing.expectEqual(@as(i32, low.level), s.w.building(other).?.level());
+    _ = try sim_apply.apply(&s.w, p623, setupCmd(.{ .building_condition = .{ .building = other, .condition = low } }));
+    try testing.expectEqual(@as(i32, low.condition), s.w.building(other).?.condition());
     const gone: world.BuildingId = @fromBackingInt(@as(i32, 999));
-    const no_building = setupCmd(.{ .building_level = .{ .building = gone, .level = low } });
+    const no_building = setupCmd(.{ .building_condition = .{ .building = gone, .condition = low } });
     try expectRefused(&t, &s.w, p623, no_building, error.NoBuilding);
 }
 
@@ -548,8 +549,8 @@ test "apply: refused without the setups on" {
     try expectRefused(&t, &w, p623, setupCmd(.{ .level = .{ .level = level_a } }), error.NotTesting);
     try expectRefused(&t, &w, p623, setupCmd(.sickness), error.NotTesting);
     try expectRefused(&t, &w, p623, setupCmd(.{ .action_points = .clamp(0) }), error.NotTesting);
-    const level0: world.BuildingLevel = .{ .level = 0 };
-    const bld = setupCmd(.{ .building_level = .{ .building = home_id, .level = level0 } });
+    const condition0: world.BuildingCondition = .{ .condition = 0 };
+    const bld = setupCmd(.{ .building_condition = .{ .building = home_id, .condition = condition0 } });
     try expectRefused(&t, &w, p623, bld, error.NotTesting);
 }
 

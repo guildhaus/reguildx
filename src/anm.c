@@ -238,7 +238,7 @@ void anm_UpdateBird(ANMREC *a) {
     return;
   n = 0;
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (!gm_IsHomeType(b) && !gm_IsMarketplace(b) && b->object != 0)
+    if (!gm_IsCountrySite(b) && !gm_IsMarketplace(b) && b->object != 0)
       bs[n++] = b;
   }
   f = bs[util_Random(n)];

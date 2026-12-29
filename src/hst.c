@@ -576,7 +576,7 @@ int ai_TokenBestInn(int mode, HSTLIST *row, int k, char *fmt, char *out) {
       return 0;
   } else {
     for (b = gm_BuildQuery(1, 5, gt_WIRTSHAUS); b != 0; b = gm_BuildNext()) {
-      v = gm_EquipmentValue(b, b->level);
+      v = gm_EquipmentValue(b, b->condition);
       if (v > best) {
         pick = b;
         best = v;

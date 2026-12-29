@@ -480,7 +480,7 @@ struct AIBLD *gm_BuildNext(void); /* 0x501030 */
 int gm_FindById(
     struct AIBLD **bld, struct AIOBJ **obj, struct AICHAR **chr,
     int id); /* 0x4fea50, fills *bld with the object of the id (ai.h's prototype) */
-int gm_EquipmentValue(struct AIBLD *b, int level); /* 0x509b10 */
+int gm_EquipmentValue(struct AIBLD *b, int condition); /* 0x509b10 */
 void ord_CountGridObjects(void);                   /* 0x4f8360 */
 
 char d3sm_GetVertex(struct D3SM *h, int x, int z,

@@ -141,7 +141,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 
 /* unit split: the definitions of lc the functions of lcmap use */
@@ -195,7 +195,7 @@ void ai_PlaceMapControls(int screen, int id) {
 }
 
 /* 0x5a6cb0, places the marks of the town map window m: the player's buildings (gm_BuildQuery (1, 6); not the kinds
-   'D' / 'E' nor one with flags5a bit 0, a foreign city 'G' only while the player has a town hall) become marks;
+   'D' / 'E' nor an AIBLD_FL_UNBUILT one, a foreign city 'G' only while the player has a town hall) become marks;
    a building with a scene object is mapped from its scene cell (ai_MapCellToScreen), one without (a foreign city)
    is placed at once on the map edge in its side's direction (0.48 / 0.435 of the map width out from the centre)
    with its name and the owner's crest (ref54) when the owner is of kind 5 .. 7. The marks are sorted by their
@@ -246,7 +246,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   while (bld != 0) {
     if (n >= 0x100)
       break;
-    if (bld->type != gb_TRANSPORT_STADT && bld->type != gb_TRANSPORT_UMLAND && (bld->flags5a & 1) == 0 &&
+    if (bld->type != gb_TRANSPORT_STADT && bld->type != gb_TRANSPORT_UMLAND && (bld->marks & AIBLD_FL_UNBUILT) == 0 &&
         (bld->type != gb_KONTOR || hall != 0)) {
       m->marks[n].bld = bld;
       n++;

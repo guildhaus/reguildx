@@ -1892,7 +1892,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
         if (o2 == 0)
           return 0;
       }
-      if (gm_IsHomeType(o))
+      if (gm_IsCountrySite(o))
         sc = init_BuildingSceneUniverse(o);
       else if (o2 != 0)
         sc = init_ObjectSceneUniverse(o2);
@@ -2710,7 +2710,7 @@ AIBLD *gm_FindHome(int unused, AIBLD *o) {
     do {
       ord_GetKindRecord(b->type, &kind);
       if ((unsigned short)b->residents < (unsigned short)kind.pair[0] &&
-          (b->flags5a & 1) == 0) {
+          (b->marks & AIBLD_FL_UNBUILT) == 0) {
         if (o != 0 && o->object != 0 && b->object != 0) {
           d3_PointToWorld(b->object, &b->object->pos, &v1.v);
           d3_PointToWorld(o->object, &o->object->pos, &v2.v);
@@ -2736,7 +2736,7 @@ AIBLD *gm_FindHome(int unused, AIBLD *o) {
   if (pick == 0) {
     b = gm_BuildQuery(1, 5, 0x16);
     memset(list, 0, sizeof(list));
-    for (n = 0; b != 0 && (b->flags5a & 1) == 0 && n < 0x10; n++) {
+    for (n = 0; b != 0 && (b->marks & AIBLD_FL_UNBUILT) == 0 && n < 0x10; n++) {
       list[n] = b;
       b = gm_BuildNext();
     }

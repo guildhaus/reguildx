@@ -40,7 +40,7 @@ int gm_TitleJob(
     int i,
     int p); /* 0x5044b0, the job byte of the character i in the title group p, 0 when none */
 int gm_IsMarketplace(struct AIBLD *b);   /* 0x5024f0, 1 for the town market */
-int gm_IsHomeType(struct AIBLD *b); /* 0x502520, 1 for a home type */
+int gm_IsCountrySite(struct AIBLD *b); /* 0x502520, 1 for a site outside the town */
 struct AICHAR *gm_FindCharacterByMaster(
     struct AIBLD *
         m); /* 0x50a810, the first kind 6 / 7 / 1 / 2 character with a job whose master (+0x16c) is m */
@@ -120,7 +120,7 @@ float gm_HealthFactor(int c);                             /* 0x508a20 */
 int gm_FreeStallCapacity(
     struct AIOBJ *l, int id,
     int n); /* 0x50acf0, how many of the goods the stall object l can still take, at most n */
-void gm_ChangeBuildingState(struct AIBLD *b, int d); /* 0x50cad0 */
+void gm_ChangeBuildingCondition(struct AIBLD *b, int d); /* 0x50cad0 */
 int gm_ListWorkers(
     struct AIBLD *b,
     int *
@@ -283,7 +283,7 @@ int gm_ListAmountById(struct AIOBJ *l, int id);          /* 0x50ab20 */
 int gm_BuildingClass(int kind);                          /* 0x501d80 */
 int gm_BuildingGoodsList(struct AIBLD *b, struct AIRECIPE *out,
                          int kind);                          /* 0x5098a0 */
-int gm_BuildingLevel(struct AIBLD *b);                       /* 0x508d70 */
+int gm_BuildingCondition(struct AIBLD *b);                       /* 0x508d70 */
 int gm_BuildingRank(struct AIBLD *b);                        /* 0x5090b0 */
 int gm_BuildingSkill(struct AIBLD *b, unsigned k, int flag); /* 0x5092e0 */
 int gm_BuildingKindSkill(
@@ -299,7 +299,7 @@ float gm_StaffFactor(
     int *
         ids); /* 0x50cdc0, the staff factor of the building b with the persons ids[0 .. n - 1] */
 int gm_CollectOffers(int goods);                        /* 0x500c20 */
-int gm_EquipmentValue(struct AIBLD *b, int level);      /* 0x509b10 */
+int gm_EquipmentValue(struct AIBLD *b, int condition);      /* 0x509b10 */
 struct GMSTOCK *gm_FindGoods(int p, unsigned id);       /* 0x4ffc40 */
 struct AIOBJ *gm_FindMarketObject(int id);              /* 0x500ec0 */
 int gm_FreeCapacity(struct AIOBJ *l, int id, int n);    /* 0x50ab80 */

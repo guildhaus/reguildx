@@ -1852,7 +1852,7 @@ void amt_ElectDeputies(void) {
   it = gm_BuildQuery(1, 5, gt_DIEBESGILDE);
   while (it != 0 && n < 16) {
     id = it->owner;
-    if (id != 0xffff && id != ai_TownChar->id && (it->flags5a & 1) == 0) {
+    if (id != 0xffff && id != ai_TownChar->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->jobId;
@@ -1872,7 +1872,7 @@ void amt_ElectDeputies(void) {
   it = gm_BuildQuery(1, 5, gt_RAEUBERLAGER);
   while (it != 0 && n < 16) {
     id = it->owner;
-    if (id != 0xffff && id != ai_TownChar->id && (it->flags5a & 1) == 0) {
+    if (id != 0xffff && id != ai_TownChar->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->jobId;
@@ -1987,7 +1987,7 @@ void amt_ElectKind22(void) {
     if (n >= 16)
       break;
     id = it->owner;
-    if (id != 0xffff && (it->flags5a & 1) == 0) {
+    if (id != 0xffff && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->jobId;
@@ -2105,7 +2105,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
     if (n >= 16)
       break;
     id = it->owner;
-    if (id != 0xffff && (it->flags5a & 1) == 0) {
+    if (id != 0xffff && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->jobId;
@@ -2174,7 +2174,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
     err_Message("amt_calc_zuenfte(): could not find a free place...");
     return;
   }
-  if (it->flags5a & 1)
+  if (it->marks & AIBLD_FL_UNBUILT)
     return;
   i = 36;
   j = 1;
@@ -2319,7 +2319,7 @@ int amt_HasTownObject(int k) {
   }
   it = gm_BuildQuery(1, 5, v);
   if (it != 0) {
-    if ((it->flags5a & 1) == 0)
+    if ((it->marks & AIBLD_FL_UNBUILT) == 0)
       return 1;
   }
   return 0;
@@ -2366,7 +2366,7 @@ int amt_CanUseMayorShare(AICHAR *c) {
       return 0;
     }
     it = gm_BuildQuery(1, 5, v);
-    if (it != 0 && (it->flags5a & 1) == 0 && ai_BTypesPtr[it->type].level >= 2) {
+    if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BTypesPtr[it->type].level >= 2) {
       if ((cv->flags1c8 & AI_CHF_MAYOR_SHARE) != 0)
         return -1;
       return (((cv->actionPoints >= 5) - 1) & -3) + 1;
@@ -2400,7 +2400,7 @@ int amt_CanUseMayorPower(AICHAR *c) {
       return 0;
     }
     it = gm_BuildQuery(1, 5, v);
-    if (it != 0 && (it->flags5a & 1) == 0 && ai_BTypesPtr[it->type].level >= 3) {
+    if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BTypesPtr[it->type].level >= 3) {
       if ((cv->flags1c8 & AI_CHF_MAYOR_POWER) != 0)
         return -1;
       return (((cv->actionPoints >= 8) - 1) & -3) + 1;
