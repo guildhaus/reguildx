@@ -29,7 +29,7 @@ int vfs_fclose(VFSFILE *f);                                     /* 0x430aa0 */
 unsigned int vfs_fread(void *buf, int size, int n, VFSFILE *f); /* 0x430bd0 */
 char *vfs_fgets(char *buf, int n, VFSFILE *f);                  /* 0x430dc0 */
 unsigned vfs_fwrite(
-    void *buf, int size, int n,
+    const void *buf, int size, int n,
     struct VFSFILE *
         f); /* 0x430e30, writes n items of size bytes to the file (the save game writer) */
 int vfs_fseek(struct VFSFILE *f, long offset, int origin); /* 0x430fa0 */
