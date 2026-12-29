@@ -1194,3 +1194,4 @@
 {"v":1,"id":["01MB14DZBNW1QMKXXVYD7KJX2Z","01MB14DZA4SNBSWPKJVCQA71M7"],"move.node":{"id":"01MB11TH9J6GTP0J7RGVWHZEP9","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"ffffbfffffffffffffffffff"}}
 {"v":1,"id":["01MB14DZBPXHX3Y2CHFWEYWQPW","01MB14DZBNW1QMKXXVYD7KJX2Z"],"move.node":{"id":"01MB11TH8K6HZBM141322CJN52","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"ffffdfffffffffffffffffff"}}
 {"v":1,"id":["01MB15MHV516ARZ7B0079ZYEES","01MB14DZBPXHX3Y2CHFWEYWQPW"],"add.issue":{"id":"01MB15MHV4ARMD8638NVRK7THV","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"AICHAR.money is referred to in comments as action points. What is it?","rank":"fffffffffffffffffffffff1"}}
+{"v":1,"id":["01MB15NVHX1Q9RN29MGD8TDMPT","01MB15MHV516ARZ7B0079ZYEES"],"edit.description":{"id":"01MB15MHV4ARMD8638NVRK7THV","md":"If its really the action points it should be renamed. Then related other code referring to it as money should also be updated"}}
