@@ -34,9 +34,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 #include "ai_types.h"
 extern int gm_CntNodeTree;
-void gm_FreeObjectExtra(struct AIOBJ *o);
-unsigned short gm_ObjectOwnerNo(struct AIOBJ *o);
-void gm_UpdatePrices(unsigned p, void *t);
 
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 struct
@@ -84,7 +81,6 @@ int gm_IsUnderAge(unsigned short id); /* 0x4fd7e0 */
 #include "d3_pose.h"
 #include "mission.h"
 #include "f3gm.h"
-void *ai_ProdSetting(AIBLD *bld); /* 0x5a8560 */
 extern struct D2COLKEY
     d2_TransparentCol; /* 0x6f0454, shp.c (the type in shp.h) */
 /* clang-format off */
@@ -2970,24 +2966,10 @@ void gm_CountCharacters(void) {
 
 extern int gm_ClassBuildingTbl[32];
 extern int gm_GoodBld[732];
-void util_Randomize();                /* 0x42ec80 */
 
 /* unit split: the functions of f3gmt the rest of f3gm uses */
-void gm_SyncMarket(unsigned p);
-int gm_GoodsDemand(int p, int i); /* 0x4ff8c0 */
-int gm_GoodsStock(int p, int i); /* 0x4ff950 */
-int gm_FreeList(struct AIOBJ **list); /* 0x500140 */
-int gm_ListBuildingsOfType(unsigned t, int *out);
-int gm_CharSumAmounts(struct AICHAR *c); /* 0x509eb0 */
-unsigned gm_TreeNodeRank(int p);
-int gm_LayoutTree(struct AIBLD *bld, struct AIOBJ *item, int w, int h);
 /* unit split: the declarations that moved to f3gmt (copies: drop what f3gm does not use) */
 extern int f3gm_ObjectCount; /* 0x6f1bdc */
-void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char town); /* 0x4c5710 */
-void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */
-void cm_BeginSendGroup(void);                              /* 0x4c3b30 */
-void cm_EndSendGroup(void);                                /* 0x4c3b40 */
-int cm_SendGroupState();                                   /* 0x4c3b50 */
 extern int gm_QueryType;
 extern int gm_QueryOwner;
 extern unsigned short gm_QueryOwnerNo;
@@ -3001,30 +2983,20 @@ extern AIOBJ *f3gmt_QueryChildStack[20488];
 extern unsigned short gm_BQMaster, gm_BQOwner; /* 0x61a674 / 0x61a676 */
 extern char gm_BQStopFirst,
     gm_BQFirstCall; /* 0x6f1bd4, 0x6f1bd5, stop at the first, first call */
-void rt_FreePoints(struct RTPOINT *p); /* 0x4bd9e0 */
 extern int ai_CharCount, ai_NextCharNumber,
     ai_NextPlayerNumber; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc */
-int cm_SendOwnership(int a, int b, int c);                  /* 0x4c54a0 */
-void cm_SendBoss(int charId, int bldId);                             /* 0x4c5540 */
-void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
-                            int a7, char *jump, char *text2); /* 0x53dee0 */
-void he_EndPersonEvents(struct AICHAR *p);  /* 0x5538b0 */
-void he_EndKind23Events(struct AICHAR *ev); /* 0x568aa0 */
 extern int ai_Evidence[0x800][2]; /* 0x91b6e0 .. 0x91f6e0: pairs of ints */
 extern int ai_Unk770ae0_day;      /* the clock's day (0x770ae0) */
 #ifndef TIME_VIEW_H
 #endif
 extern char ai_Unk770ce4
     []; /* 0x770ce4: the field +0x164 of the character records (stride 0x21c) */
-double _CIfmod();                                /* 0x5de73a: a CRT call */
-int cm_SendMoveObject(int a, int b, int c);                /* 0x4c5010 */
 extern float gm_DayStartHours[], gm_DayEndHours[]; /* 0x617830 / 0x617840 */
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
 extern int ai_CharCount, ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll,
     ai_NextObjectId; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc, 0x6f2448, 0x61a654 */
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
-void cm_SendBuildingDestroyed(int a);               /* 0x4c5510 */
 extern int f3gmt_TreeRanks;
 /* clang-format off */
 GMHEAD gm_BoyHead[1] = {  /* 0x6118a8, the head of a boy (gm_CharNameRecord) */

@@ -106,7 +106,6 @@ void d2_ReleaseFade(struct D2FADE *f); /* 0x476860, d2.h */ /* 0x476860 */
    gv.h conflicts in; the types match the canonical prototypes) */
 struct CHARACTER;
 int ch_PlaceOnGround(struct CHARACTER *ch, int force); /* 0x404a80, ch.h */
-void d2_ClearScreen(void);                             /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);                          /* 0x46cfd0, d2.c */
 int d2_ClearSurface(struct D2SURF *surf);              /* 0x4796c0, gfx.c */
 void gm_RandomMarketShake(int unk);

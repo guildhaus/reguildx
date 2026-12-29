@@ -469,10 +469,6 @@ void d3path_Tangents(D3PATHKEY *k0, D3PATHKEY *k1, D3PATHKEY *k2) {
 }
 
 char tex_Animate(D3OBJECT *obj, unsigned int time); /* 0x460b90 */
-void d3_RelightObjectFrame(
-    D3OBJECT *obj,
-    D3ANIMFRAME *
-        f); /* 0x4535b0, d3_light.h's canonical prototype; d3_anim.c keeps this local copy, the include is WORSE for d3anim_CreatePath / d3anim_CreateMorphAnim (+2 instructions each) */
 
 /* the shared 1.0f both paths' key fractions are subtracted from (the original loads it from memory) */
 

@@ -59,15 +59,11 @@ extern int di_MinX;
 extern int d3t_BoxCornerIdx;   /* 0x5f3418 (d3_tools.c) */
 extern int gm_CntNodeTree;
 
-extern int ai_SabotageCallback();
-
 extern GAPDATA full_data_602568[];
-extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
 
 extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): set, the '-' key opens the mistress window in the study (ai_StudyContact) and the enter key posts the tavern message 0x74 (ai_TavernContact) */
 
 extern int ai_PermsDirty;
-
 
 #include "ai_types.h"
 
@@ -101,8 +97,6 @@ extern G17MSG cm_SendRing[];
 extern GAPDATA full_data_5fe7d0[];
 
 extern GAPDATA full_data_624204[];
-
-int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
 struct AMTREC; /* file-scope tag for the prototypes below */
 
@@ -161,43 +155,22 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 /* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
-void gm_FormatAmount(
-    int v, unsigned char k,
-    char *out); /* 0x508a80, above its first call (line 1119) */
 void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
                             struct AIBLD *param_4);
-char *itoa(int, char *, int);
 struct AICHAR;
 struct D3VECTOR;
-int ls_GetLanguage();
-int d2_CountPointerItems();
 void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
                      unsigned char side, AIBLD *bld);
 struct D3OBJECT;
-char *strstr();
 struct D3OBJECT;
 struct D3VECTOR;
-char *strupr(char *);
 struct D3OBJECT;
-unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
-void ai_ChooseCoatOfArms(void);
 struct AIBLD;
-void ai_TechEffectsWindow(AIBLD *bld);
-void gm_CloseTechTree(void);
 void lc_PlayerInJail(void);
 extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
 int ai_SearchResourceWindow(AIBLD *bld);
 int ai_ExtractResourceWindow(AIBLD *bld);
-void ob_HandleBepflanzung(AIBLD *bld);
-void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants);
-void ai_TalentWindow(struct AIBLD *bld, struct AIOBJ *room, int talent);
-void ai_PamphletWindow(struct AIBLD *bld);
-void ai_FeastWindow(AIBLD *bld, AIOBJ *table);
-void ai_DenounceWindow(AIBLD *bld);
-float gm_TitlePeriodServed(int n, struct AITIME *out);
 int ai_TutorialOff();
-void ai_EvidenceBookWindow(struct AIBLD *bld);
 void d2_CreateScrollButtons();
 int d2_RemoveWindowObjects();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
@@ -207,46 +180,22 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
   char text
       [0x100]; /* 0x00c, its caption (0x1880 / 0x1881 with the raise amount, 0x1882) */
 } LCDUELBTN;
-void d2_SetBackgroundTexture();
-int gm_SumListMoney(
-    void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: one push, no town slot */
-void ai_BardWindow(void);
-void ai_NoticeBoardWindow(void);
 typedef struct
     CREDITROW { /* a row of the new credit window (ai_NewCreditWindow): an offer and its object */
   ORDCREDIT offer; /* 0x00, the bank's offer (gm_GetCreditOffers) */
   int obj;         /* 0x0c, the row's window object (d2_GetWinObj) */
   int index;       /* 0x10, the offer's slot in the bank's credits[] */
 } CREDITROW;
-int d2_RemoveWindow();
-void gm_SortCharsByName(int n, int *ids, int flag);
-void d2_ScrollWindowBy();
 typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
   AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
-void ai_AlchemistLabContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_CannonContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_CabinetContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_ProductionContact(struct AIBLD *building, struct AIOBJ *arg);
-int ai_ShowBuildingRows(AICHAR *ch, int max,
-                        int *ctrls); /* 0x5bd470, defined below */
-int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
-                    int form); /* 0x5bd330, defined below */
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
   D3VECTOR rot;
 } SVSAVEDVIEW;
-void ai_GypsyProductionContact(struct AIBLD *building);
-void ai_GraveyardFogContact(struct AIBLD *rec);
-void ai_GraveyardSeanceContact(struct AIBLD *rec);
-void ai_GypsyContact(struct AIBLD *building);
-void ai_TheatreContact(struct AIBLD *building);
-void ai_CurseContact(struct AIBLD *buildingArg);
-void ai_GraveyardTradeContact(struct AIBLD *rec);
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
@@ -1265,8 +1214,6 @@ void ai_GuildLevel1Listener(AIBLD *building, AIOBJ *room) {
   }
 }
 
-int _ftol();
-
 /* 0x5a1af0, the church donation window "Locations\Kirche\Spenden" of the church bld (not for an unowned church or
    the player's own): the donation box is the church's object 0xe8. The least donation is a hundredth of the worth
    of the player and the owner together (each at least 1: the windows.h max macro calls gm_GetWorth twice); a player
@@ -1774,7 +1721,6 @@ void ai_SermonWindow(AIBLD *bld) {
   AIJOB *ev;
   int cancelBtn;
   AICHAR *priest;
-
 
   int payBtn;
   int pickBtn;

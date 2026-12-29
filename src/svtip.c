@@ -40,16 +40,6 @@ extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
-void ai_TutorialHideText2();
-void ai_TutorialProgressSlider();
-int ai_TutorialShowRunText();
-int ai_TutorialIntroAnswered();
-int ai_TutorialStepForm();
-int ai_TutorialStepClicked();
-void ai_TutorialShowText2();
-void sv_CameraFollow();
-void ai_TutorialShowText();
-void ai_TutorialHideText();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -113,7 +103,6 @@ extern SHOTRESULT ai_ShotTable[3];
 #include "gfx.h"
 
 /* unit split: the declarations of sv_t before the moved functions */
-void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;
@@ -185,35 +174,17 @@ typedef struct
   float
       pad100; /* +0x100, bmin's fourth float: the original's frame keeps 4 bytes behind it */
 } CANNONSCENE;
-struct GVEFFECT *gv_FindEffect(int id);
 struct D3OBJECT;
-void ai_CannonAxes(CANNONSCENE *sc);
-void ai_CannonAim(CANNONSCENE *sc, float dt);
-void ai_CannonShotResults(CANNONSCENE *sc);
-void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
-                         int sel, int mask);
-int ai_CannonFireCheck(CANNONSCENE *sc);
-void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
-void sv_RedrawScreen();
-double _CIfmod();
 #include <math.h>
-struct EFFECTREC *ai_GetDefaultEffect(void);
 typedef struct
     CANNONROT { /* ai_CannonCamera's rotation / position vector: three floats and a word cleared as an int */
   float x, y, z;
   int w;
 } CANNONROT;
-float ai_GetDefaultEffectScale();
-int _ftol();
-float ai_CannonPitchRatio(CANNONSCENE *sc);
 void ai_ShotTableReset();
 struct SBBANK;
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out);
 
 /* unit split: the definitions of sv_t the functions of svgrave use */
-void ai_AlchemistResearchWindow(struct AIBLD *obj);
-void ai_AlchemistWindow(struct AIBLD *obj);
 void ai_ShotTableReset(void);
 extern const int ai_GravePics[4];
 extern const int ai_GravePicsAlt[4];
@@ -255,7 +226,6 @@ typedef struct GVDETAILWIN {
   GVITEM items[8]; /* 0x28, the dead persons of the grave */
   int selected;    /* 0x88, the item clicked (ai_SeancePick) */
 } GVDETAILWIN;
-void ai_GraveDeadName(GVGRAVE *e, char *out);
 typedef struct GVPICK {
   GVENTRY *entry;      /* 0x00, the selected grave entry */
   int size;            /* 0x04, its size (list) */
@@ -265,8 +235,6 @@ typedef struct GVPICK {
   int id; /* 0x10, that dead person's id, -1: none */
 } GVPICK;
 int sprintf(char *buf, const char *fmt, ...);
-void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
-                            struct AIBLD *param_4);
 typedef struct GVSEANCE {
   int kind;            /* 0x00, the seance chosen: 1 .. 3, 0 none */
   int cost;            /* 0x04, its price: 4 / 6 / 8 */
@@ -276,8 +244,6 @@ typedef struct GVSEANCE {
   int graveId;   /* 0x10, the dead person's GVGRAVE.id */
   GVGRAVE grave; /* 0x14, a copy of the dead person */
 } GVSEANCE;
-int sb_IsInit();
-float util_RandomF();
 
 int ai_DragWindow =
     -1; /* 0x62a8cc, the tooltip view the right-button tooltip handler 0x587e00 opens (-1 = none; sv.c reads it): the first of the .data block before ai_DragObj */

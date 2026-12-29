@@ -94,13 +94,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x1a7f4c3a0LL /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
 int he_RegisterEventTypes22(void);
-int he_RegisterEventTypes02();
-int he_RegisterEventTypes03();
-int he_RegisterEventTypes88();
-int he_RegisterEventTypes95();
-int he_RegisterEventTypes99();
-int he_RegisterEventTypes9d();
-int he_RegisterEventTypeA2();
 
 #include "ls.h"
 #include "f3init.h"
@@ -156,9 +149,6 @@ int he_RegisterEventTypeA2();
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
 /* clang-format on */
-int gm_SumListMoney(
-    void *
-        list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocTheft pushes only the list */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
@@ -212,7 +202,6 @@ void he_AllocStammtisch(AIJOB *e) {
 
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
-void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
 
 /* 0x541b40, the inn meeting ("Stammtisch", see 0x53f430) hears of a table request (cm_ExTableRequest) or of its
    own run (he_RunStammtisch): `cmd` is a four letter code, inn the inn building, table its table object (kind 0x12d,

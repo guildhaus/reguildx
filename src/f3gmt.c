@@ -54,8 +54,6 @@ extern struct AICHAR *gm_RichestChar;
    ord_ResetStatistics memset would zero whatever the COMMON linker put inside it (it hit ai_BTypesPtr). */
 #include "f3gm_carry.h" /* GMCARRYSPEC, GMCARRYREC, GMCARRY, gm_CarryRecs */
 
-int gm_IsUnderAge(unsigned short id); /* 0x4fd7e0 */
-
 #define REC_RATE(rec) ((rec)[6])
 
 #include "io_text.h"
@@ -96,20 +94,11 @@ extern struct D2COLKEY
 /* unit split: the declarations of f3gm before the moved functions */
 struct AMTKIND;
 void gm_ShiftLoyalty();                                  /* 0x4fb0e0 */
-void gm_ResolveHeadIcons(GMHEAD *rec);
-void cm_SendKillCharacter(int a, int b); /* 0x4c4e00 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
                      void *v);                 /* 0x4c3d90 */
 int cm_SendFieldValues(void);                  /* 0x4c49e0 */
-void gm_PartnerStep(AICHAR *c);                         /* 0x4fccc0 */
-void cm_SendCharModel(int charId, const char *s);            /* 0x4c5690 */
-void gm_PopulationStep(void);
 extern float gm_BirthChance[6];
-int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigned short age,
-                           int bldId, unsigned char job, unsigned char title,
-                           unsigned char a8); /* 0x4c4650 */
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
-int cm_SendNewParty(void *p);                /* 0x4c4fa0 */
 extern char d2_szGfxDir[256];
 int gm_SexForTitle(int x);                 /* 0x503f50 */
 #define GM_MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -533,7 +522,6 @@ void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char town); /* 0x4c5710 */
 void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */
 void cm_BeginSendGroup(void);                              /* 0x4c3b30 */
 void cm_EndSendGroup(void);                                /* 0x4c3b40 */
-int cm_SendGroupState();                                   /* 0x4c3b50 */
 int cm_AwaitSlot(int h, unsigned mask);                    /* the port's (cm.h) */
 int cm_AwaitGroup(unsigned mask);
 
@@ -2524,7 +2512,6 @@ extern int ai_Unk770ae0_day;      /* the clock's day (0x770ae0) */
 #endif
 extern char ai_Unk770ce4
     []; /* 0x770ce4: the field +0x164 of the character records (stride 0x21c) */
-double _CIfmod();            /* 0x5de73a: a CRT call */
 
 /* 0x502b60, hands the building b to the owner own (a character slot, 0xffff: only the master is set) with the master character master: a player owner (kind 6) loses the building's production setting (ai_FreeProdSetting), a player new owner gets one (ai_ProdSetting); the old owner's home (bld2) link is cleared; a home (type 2) shows its objects (gm_ShowBuildingObjects) and becomes the new owner's home unless it has one of a higher type; for a person owner (kind 6 / 7) the character working there under the master (gm_FindCharacterByMaster) loses title and flag, and its building for the types 5 / 9; every cart (goods kind 0x1d) of the building gets the owner's netId and its model the owner's texture set (v054 - 0x599 for the kinds 5 / 6 / 7); last the banners are removed in scene 0 (sv_RemoveBanners) and, for another character of kind 5 / 6 / 7 than the player's with a model, made again (sv_CreateBanners) */
 void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {

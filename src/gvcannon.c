@@ -39,9 +39,6 @@
 #include "d3_engine.h"
 #include "menu.h"
 #include "net.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
 
 extern const float gv_SaleShares[];
 extern const float gv_GraveWear[];

@@ -67,7 +67,6 @@ extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): 
 
 extern int ai_PermsDirty;
 
-
 #include "ai_types.h"
 
 #include "menu_types.h"
@@ -9564,30 +9563,20 @@ typedef struct
 } LCSALEROW;
 
 /* unit split: the declarations that moved to townwin (copies: drop what lc does not use) */
-void ai_OpenAmountKindMenu(void);
-void ai_OpenAgendaMenu(void);
 int ai_PickNothing(
     AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
-int _ftol();
 void ai_Top5Window();
-void gm_DonationTop5(unsigned *ids, int *sc);
-int cm_SendGroupState();
-int cm_FlushSendQueue();
-int cm_ExecCommands();
 /* unit split: the functions of townwin the rest of lc uses */
 void ai_Top5Window(void);
 
 /* unit split: the declarations that moved to crimewin (copies: drop what lc does not use) */
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out);
 
 /* unlinked: the special-amount list's pick callback of the office applicants' column, which picks nothing (returns
    0); LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in ai_OfficeApplicantsWindow points */
 int ai_PickNothing(AICHAR *c, int n) { return 0; }
 
 /* unit split: the functions of lcdom the rest of lc uses */
-int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b);
 /* unit split: the declarations that moved to lcdom (copies: drop what lc does not use) */
 #pragma pack(push, 1)
 typedef struct
@@ -9613,7 +9602,6 @@ typedef struct
   int view;      /* 0x58, the view (d2_CurrentView, 0x5aa0d0) */
 } G9DOMIZILROW;
 #pragma pack(pop)
-int gm_LevelPayout(int v, int kind);
 #pragma pack(push, 1)
 #pragma pack(pop)
 typedef struct
@@ -9643,8 +9631,6 @@ typedef struct
   int record;     /* 0x14, the gv table record id */
 } AIWINDOWROW;
 #pragma pack(pop)
-void ai_ShowWindowRow(AIWINDOWROW *row);
-void ai_RightAlignedText(char *text, int x, int y, int w, int font);
 typedef struct
     LCTRAINROW { /* 0xc bytes, a row of the training window (ai_TrainingWindow keeps three) */
   int pic;    /* 0x00, the training's picture (0x762 + the row), interactive */
@@ -9653,7 +9639,6 @@ typedef struct
 } LCTRAINROW;
 
 /* unit split: the declarations that moved to lcamt (copies: drop what lc does not use) */
-int amt_HasColumn7Holder();
 typedef struct
     AIAMOUNTTAB { /* 0x14 bytes, one tab of the special-amount list window's tab table:
                      {id, count, control, fill function of the page, row builder} */
@@ -9666,7 +9651,6 @@ typedef struct
               LCAMOUNTROW *rows);
 } AIAMOUNTTAB;
 extern AIAMOUNTTAB ai_AmountTabs[]; /* 0x62d148, the eight tabs */
-int gm_IsUnderAge(unsigned short id);
 typedef struct
     LCPICKROW { /* 0x20 bytes, one character row of ai_PickBuildingChar */
   int icon;     /* 0x00, the row's picture object 0x5db, the click target */
@@ -9685,7 +9669,6 @@ typedef struct LCFAMILYBOX { /* 0x10 bytes, one box of the family tree window */
   unsigned short y; /* 0x0a, the top of the box */
   int pad0c;
 } LCFAMILYBOX;
-void ai_ShowMissions(int owner);
 struct AICHAR;
 struct ORDSTATS;
 

@@ -40,7 +40,6 @@ extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): 
 
 extern int ai_PermsDirty;
 
-
 #include "ai_types.h"
 
 #include "menu_types.h"
@@ -133,9 +132,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 /* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
-void gm_FormatAmount(
-    int v, unsigned char k,
-    char *out); /* 0x508a80, above its first call (line 1119) */
 void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
                             struct AIBLD *param_4);
 char *itoa(int, char *, int);
@@ -143,35 +139,23 @@ struct AICHAR;
 struct D3VECTOR;
 int ls_GetLanguage();
 int d2_CountPointerItems();
-void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
-                     unsigned char side, AIBLD *bld);
 struct D3OBJECT;
 char *strstr();
 struct D3OBJECT;
 struct D3VECTOR;
-char *strupr(char *);
 struct D3OBJECT;
-unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
 void ai_ChooseCoatOfArms(void);
 struct AIBLD;
 void ai_TechEffectsWindow(AIBLD *bld);
-void gm_CloseTechTree(void);
-void lc_PlayerInJail(void);
 extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
-int ai_SearchResourceWindow(AIBLD *bld);
-int ai_ExtractResourceWindow(AIBLD *bld);
 void ob_HandleBepflanzung(AIBLD *bld);
 void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants);
 void ai_TalentWindow(struct AIBLD *bld, struct AIOBJ *room, int talent);
 void ai_PamphletWindow(struct AIBLD *bld);
 void ai_FeastWindow(AIBLD *bld, AIOBJ *table);
 void ai_DenounceWindow(AIBLD *bld);
-float gm_TitlePeriodServed(int n, struct AITIME *out);
-int ai_TutorialOff();
 void ai_EvidenceBookWindow(struct AIBLD *bld);
 void d2_CreateScrollButtons();
-int d2_RemoveWindowObjects();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
   int obj; /* 0x000, its window object, -1 while the action is not allowed (ai_DuelAcceptAction) */
   int kind; /* 0x004, the action: 2 another die, 3 stop, 4 answer (AGDUEL.kind1) */
@@ -189,7 +173,6 @@ typedef struct
   int index;       /* 0x10, the offer's slot in the bank's credits[] */
 } CREDITROW;
 int d2_RemoveWindow();
-void gm_SortCharsByName(int n, int *ids, int flag);
 void d2_ScrollWindowBy();
 typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
@@ -197,25 +180,12 @@ typedef struct
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
   AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
-void ai_AlchemistLabContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_CannonContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_CabinetContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_ProductionContact(struct AIBLD *building, struct AIOBJ *arg);
 int ai_ShowBuildingRows(AICHAR *ch, int max,
                         int *ctrls); /* 0x5bd470, defined below */
-int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
-                    int form); /* 0x5bd330, defined below */
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
   D3VECTOR rot;
 } SVSAVEDVIEW;
-void ai_GypsyProductionContact(struct AIBLD *building);
-void ai_GraveyardFogContact(struct AIBLD *rec);
-void ai_GraveyardSeanceContact(struct AIBLD *rec);
-void ai_GypsyContact(struct AIBLD *building);
-void ai_TheatreContact(struct AIBLD *building);
-void ai_CurseContact(struct AIBLD *buildingArg);
-void ai_GraveyardTradeContact(struct AIBLD *rec);
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
@@ -223,15 +193,7 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_OpenAmountKindMenu(void);
-void ai_OpenAgendaMenu(void);
-int _ftol();
 void ai_Top5Window();
-void gm_DonationTop5(unsigned *ids, int *sc);
-int cm_FlushSendQueue();
-int cm_ExecCommands();
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out);
 
 /* unit split: the definitions of lc the functions of lcdom use */
 int ai_UpdateMarketGoodsList(AIOBJ *stall, AIOBJ *market);

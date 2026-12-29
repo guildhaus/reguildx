@@ -36,7 +36,6 @@ extern GAPDATA full_data_623594[];
 
 extern GAPDATA full_data_62a634[];
 
-
 void ai_TutorialHideText2();
 void ai_TutorialProgressSlider();
 int ai_TutorialShowRunText();
@@ -135,9 +134,6 @@ SHOTRESULT ai_ShotTable
 #include "sv.h"
 #include "sv_quickjump.h" /* SVQUICKJUMP: sv_QuickJump.panelFlag */
 #include "gfx.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
 
 /* 0x575860, the tutorial's tick: nothing (-4) without the tutorial, its run record or its event slot; puts the
    tutorial's own event window back to the state 3 (or its state to next when another window is active), then, while
@@ -1862,43 +1858,23 @@ typedef struct
       pad100; /* +0x100, bmin's fourth float: the original's frame keeps 4 bytes behind it */
 } CANNONSCENE;
 /* unit split: the functions of svcannon the rest of sv_t uses */
-void ai_CannonAim(CANNONSCENE *sc, float dt);
-void ai_CannonAxes(CANNONSCENE *sc);
-int ai_CannonFireCheck(CANNONSCENE *sc);
-void ai_CannonShotResults(CANNONSCENE *sc);
-float ai_CannonPitchRatio(CANNONSCENE *sc);
-void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
-                         int sel, int mask);
-void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
 void ai_ShotTableReset(void);
-struct GVEFFECT *gv_FindEffect(int id);
 struct D3OBJECT;
-void sv_RedrawScreen();
-double _CIfmod();
 #include <math.h>
-struct EFFECTREC *ai_GetDefaultEffect(void);
 typedef struct
     CANNONROT { /* ai_CannonCamera's rotation / position vector: three floats and a word cleared as an int */
   float x, y, z;
   int w;
 } CANNONROT;
-float ai_GetDefaultEffectScale();
-int _ftol();
 void ai_ShotTableReset();
 struct SBBANK;
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out);
 char ai_ShotCallbackArg
     [0x40]; /* 0x6fa020, the argument gv_SetEffectCallback stores with the shot callback ai_ShotTableStore (ai_CannonScene); never read by the code, its type is unknown; it runs to the tutorial state record at 0x6fa060 */
 TUTSTATE
 ai_TutorialStateRec; /* 0x6fa060, the tutorial state record ai_Tutorial points to (the tutorial code reads it through ai_Tutorial); its last read field is progressSlider at +0x6c, the 0x10 bytes to he_OptsPathArr at 0x6fa0e0 stay unowned */
 
 /* unit split: the functions of svgrave the rest of sv_t uses */
-void ai_GraveDeadName(GVGRAVE *e, char *out);
 /* unit split: the declarations that moved to svgrave (copies: drop what sv_t does not use) */
-int sprintf(char *buf, const char *fmt, ...);
-void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
-                            struct AIBLD *param_4);
 typedef struct GVSEANCE {
   int kind;            /* 0x00, the seance chosen: 1 .. 3, 0 none */
   int cost;            /* 0x04, its price: 4 / 6 / 8 */
@@ -1908,9 +1884,3 @@ typedef struct GVSEANCE {
   int graveId;   /* 0x10, the dead person's GVGRAVE.id */
   GVGRAVE grave; /* 0x14, a copy of the dead person */
 } GVSEANCE;
-int sb_IsInit();
-float util_RandomF();
-char *strupr(char *);
-unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
-void ai_ApplyOptions();

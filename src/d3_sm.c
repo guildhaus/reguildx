@@ -18,8 +18,6 @@
 #include "mem.h"
 #include "ts_texture.h"
 
-void d3_TransformMeshes(void); /* 0x43d840 */
-
 const char d3sm_GroundNames[15][9] =
     {
         "_ill*",    "_unk*",  "SAND", "ERDE", "WIESE",  "MOOR",

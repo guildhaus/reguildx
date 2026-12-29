@@ -14,10 +14,6 @@
 #include "d3.h"
 struct D3SKYLAYER;
 struct D3SKY;
-struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
-                                     D3TEXFLAGS flags, float scale,
-                                     float offset, float vscale,
-                                     float voffset); /* 0x45d880 */
 #include "d3_tools.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -73,9 +69,6 @@ extern GAPDATA full_data_602568[];
 #include "poker.h"
 #include "gfx.h"
 #include "rng.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
 #define CM_KEEPER_FLAG                                                                               \
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
               may not set it on a character that has it */
@@ -509,7 +502,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
     cm_OrderTicksVal += 0x1f;
   }
 }
-
 
 /* 0x4d88c0, the fight loop: starts one of two fight tracks, then runs until the fight ends (cm_FightWinner / cm_FightSettled): the pause
    toggle (DIK_SPACE) with the character animations and the "pause" text, the frame of the UI, and every 0x15e timer calls

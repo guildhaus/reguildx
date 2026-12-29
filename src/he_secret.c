@@ -86,14 +86,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #define HE_WALK_BUILDINGS                                                      \
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
-int he_RegisterEventTypes22(void);
-int he_RegisterEventTypes02();
-int he_RegisterEventTypes03();
-int he_RegisterEventTypes88();
-int he_RegisterEventTypes95();
 int he_RegisterEventTypes99();
-int he_RegisterEventTypes9d();
-int he_RegisterEventTypeA2();
 
 #include "ls.h"
 #include "f3init.h"
@@ -168,22 +161,9 @@ typedef struct
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
-int sprintf(char *buf, const char *fmt, ...);
-void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
-void ai_ShowTributeCollectNews(struct AICHAR *param_1);
-void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
-                             int param_3);
-unsigned int ai_MarriageTest(int param_1, int param_2);
-void gm_ChangeRelationToJobs(unsigned short a, int b);
-void ai_PlagueNews(void);
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out); /* 0x4a63f0 (amt_ai.h) */
-void ai_PlagueMessage(struct AICHAR *c, void *bld);
-float util_RandomF2();
-int ls_GetLanguage(); /* 0x5190a0 */
 typedef struct
     HEINN { /* he_RunInnSim's list of the inns (he_FindGuestInn walks it, 12 bytes each) */
   AIBLD
@@ -191,12 +171,7 @@ typedef struct
   AIOBJ *drink1; /* 0x4, its bar's good 0x179, 0: none */
   AIOBJ *drink2; /* 0x8, its bar's good 0x17a, 0: none */
 } HEINN;
-unsigned short hmt_RecordCount(void);
-unsigned short hmt_RandomRecord(short k);
-unsigned short hmt_RandomTextOffset(unsigned short k);
-const struct G11REC *hmt_GetRecord(unsigned short k);
 struct ORDSTATS;
-void ai_PlagueMessageAll(void);
 #pragma pack(push, 1)
 typedef struct
     HERANKHEAD { /* 0xcf bytes, the head packet of the ranking he_RunRanking sends (udp_Send) */
@@ -232,18 +207,9 @@ typedef struct
       [0x24]; /* 0x95, the second office (the same texts, + secondOffice) */
 } HERANKLINE;
 #pragma pack(pop)
-int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId, int *objId);
-int ai_TutorialOpenIntro();
-int ai_TutorialTick();
-int ai_TutorialCloseIntro();
 void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
-int gm_LevelPayout(int v, int kind);
-struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
-float gm_TitlePeriodServed(int n, struct AITIME *out);
 
 /* unit split: the declarations of he_b before the moved functions */
-float gm_MeanLiking(int c, int n, int *ids);
-int he_HasEvent9f(AICHAR *a);
 struct D3OBJECT *
 ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
 void he_AllocRecipeResearch(AIJOB *ev);
@@ -254,22 +220,6 @@ void he_AllocTrainShare(AIJOB *ev);
 void he_RunTrainShare(AIJOB *ev);
 void he_AllocAlchemistDay(AIJOB *ev);
 void he_RunAlchemistDay(AIJOB *ev);
-void snd_PlayFavourComment(void);
-void ai_DomizilMessage(struct AICHAR *to, struct AICHAR *c, struct AIOBJ *obj,
-                       int level);
-void ai_DomizilMessageResearchKind(struct AICHAR *param_1,
-                                   struct AICHAR *param_2,
-                                   struct AIOBJ *param_3, int param_4);
-void ai_DomizilMessageResearch(struct AICHAR *param_1, struct AICHAR *param_2,
-                               struct AIOBJ *param_3, int param_4);
-void ai_DomizilMessageTask(struct AICHAR *to, struct AICHAR *c,
-                           struct AIBLD *bld, struct AIOBJ *obj);
-void ai_DomizilMessage04(struct AICHAR *to, struct AICHAR *c,
-                         struct AIBLD *bld);
-void ai_DomizilMessageAge(struct AICHAR *param_1, struct AICHAR *param_2,
-                          struct AIBLD *param_3);
-void ai_DomizilMessagePlace(struct AICHAR *to, struct AICHAR *c,
-                            struct AIBLD *bld, int placeId);
 void he_AllocSecretRoom(AIJOB *ev);
 void he_RunSecretRoom(AIJOB *ev);
 void he_AllocEvent9a(AIJOB *ev);

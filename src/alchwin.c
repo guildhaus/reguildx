@@ -37,17 +37,7 @@ extern GAPDATA full_data_623594[];
 
 extern GAPDATA full_data_62a634[];
 
-
-void ai_TutorialHideText2();
-void ai_TutorialProgressSlider();
-int ai_TutorialShowRunText();
-int ai_TutorialIntroAnswered();
-int ai_TutorialStepForm();
-int ai_TutorialStepClicked();
-void ai_TutorialShowText2();
 void sv_CameraFollow();
-void ai_TutorialShowText();
-void ai_TutorialHideText();
 struct SBSAMPLE;
 
 extern TUTSTATE *const ai_Tutorial;
@@ -119,7 +109,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 
 /* unit split: the declarations of sv_t before the moved functions */
-void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;

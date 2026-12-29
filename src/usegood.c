@@ -33,12 +33,10 @@ extern int d3t_BoxCornerIdx;   /* 0x5f3418 (d3_tools.c) */
 extern int gm_CntNodeTree;
 
 extern GAPDATA full_data_602568[];
-extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
 
 extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): set, the '-' key opens the mistress window in the study (ai_StudyContact) and the enter key posts the tavern message 0x74 (ai_TavernContact) */
 
 extern int ai_PermsDirty;
-
 
 #include "ai_types.h"
 
@@ -71,8 +69,6 @@ extern G17MSG cm_SendRing[];
 extern GAPDATA full_data_5fe7d0[];
 
 extern GAPDATA full_data_624204[];
-
-int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
 struct AMTREC; /* file-scope tag for the prototypes below */
 
@@ -131,38 +127,14 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 /* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
-void gm_FormatAmount(
-    int v, unsigned char k,
-    char *out); /* 0x508a80, above its first call (line 1119) */
-void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
-                            struct AIBLD *param_4);
-char *itoa(int, char *, int);
 struct AICHAR;
 struct D3VECTOR;
-int ls_GetLanguage();
-int d2_CountPointerItems();
-void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
-                     unsigned char side, AIBLD *bld);
 struct D3OBJECT;
-char *strstr();
 struct D3OBJECT;
 struct D3VECTOR;
-char *strupr(char *);
 struct D3OBJECT;
-unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
-void ai_ChooseCoatOfArms(void);
 struct AIBLD;
-void ai_TechEffectsWindow(AIBLD *bld);
-void gm_CloseTechTree(void);
-void lc_PlayerInJail(void);
 extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
-int ai_SearchResourceWindow(AIBLD *bld);
-int ai_ExtractResourceWindow(AIBLD *bld);
-void ob_HandleBepflanzung(AIBLD *bld);
-void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants);
-void ai_TalentWindow(struct AIBLD *bld, struct AIOBJ *room, int talent);
-void ai_PamphletWindow(struct AIBLD *bld);
 #define PF_KIND67                                                              \
   0x100000 /* the partner filter's one-of bits (AMOUNTCFG.mode, ai_PassesPartnerFilter): kind 6 / 7 */
 #define PF_KIND5 0x200000 /* kind 5 */
@@ -170,13 +142,6 @@ void ai_PamphletWindow(struct AIBLD *bld);
   0x400000 /* not kind 5, working for a master (ai_WorksForMaster) */
 #define PF_KIND0 0x800000  /* kind 0 */
 #define PF_ONE_OF 0xf00000 /* one of these must hold */
-void ai_FeastWindow(AIBLD *bld, AIOBJ *table);
-void ai_DenounceWindow(AIBLD *bld);
-float gm_TitlePeriodServed(int n, struct AITIME *out);
-int ai_TutorialOff();
-void ai_EvidenceBookWindow(struct AIBLD *bld);
-void d2_CreateScrollButtons();
-int d2_RemoveWindowObjects();
 typedef struct LCDUELBTN { /* an action button of the dice game window */
   int obj; /* 0x000, its window object, -1 while the action is not allowed (ai_DuelAcceptAction) */
   int kind; /* 0x004, the action: 2 another die, 3 stop, 4 answer (AGDUEL.kind1) */
@@ -184,43 +149,22 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
   char text
       [0x100]; /* 0x00c, its caption (0x1880 / 0x1881 with the raise amount, 0x1882) */
 } LCDUELBTN;
-void d2_SetBackgroundTexture();
-void ai_BardWindow(void);
-void ai_NoticeBoardWindow(void);
 typedef struct
     CREDITROW { /* a row of the new credit window (ai_NewCreditWindow): an offer and its object */
   ORDCREDIT offer; /* 0x00, the bank's offer (gm_GetCreditOffers) */
   int obj;         /* 0x0c, the row's window object (d2_GetWinObj) */
   int index;       /* 0x10, the offer's slot in the bank's credits[] */
 } CREDITROW;
-int d2_RemoveWindow();
-void gm_SortCharsByName(int n, int *ids, int flag);
-void d2_ScrollWindowBy();
 typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
   AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
-void ai_AlchemistLabContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_CannonContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_CabinetContact(struct AIBLD *rec, struct AIOBJ *room);
-void ai_ProductionContact(struct AIBLD *building, struct AIOBJ *arg);
-int ai_ShowBuildingRows(AICHAR *ch, int max,
-                        int *ctrls); /* 0x5bd470, defined below */
-int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
-                    int form); /* 0x5bd330, defined below */
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
   D3VECTOR rot;
 } SVSAVEDVIEW;
-void ai_GypsyProductionContact(struct AIBLD *building);
-void ai_GraveyardFogContact(struct AIBLD *rec);
-void ai_GraveyardSeanceContact(struct AIBLD *rec);
-void ai_GypsyContact(struct AIBLD *building);
-void ai_TheatreContact(struct AIBLD *building);
-void ai_CurseContact(struct AIBLD *buildingArg);
-void ai_GraveyardTradeContact(struct AIBLD *rec);
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
@@ -228,16 +172,7 @@ typedef struct
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
-void ai_OpenAmountKindMenu(void);
-void ai_OpenAgendaMenu(void);
-int _ftol();
 void ai_Top5Window();
-void gm_DonationTop5(unsigned *ids, int *sc);
-int cm_SendGroupState();
-int cm_FlushSendQueue();
-int cm_ExecCommands();
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out);
 #pragma pack(push, 1)
 typedef struct
     G9DOMIZILROW { /* a row of the Domizil personnel book: 0x5aa0d0 creates its controls,
@@ -262,7 +197,6 @@ typedef struct
   int view;      /* 0x58, the view (d2_CurrentView, 0x5aa0d0) */
 } G9DOMIZILROW;
 #pragma pack(pop)
-int gm_LevelPayout(int v, int kind);
 #pragma pack(push, 1)
 #pragma pack(pop)
 typedef struct
@@ -292,8 +226,6 @@ typedef struct
   int record;     /* 0x14, the gv table record id */
 } AIWINDOWROW;
 #pragma pack(pop)
-void ai_ShowWindowRow(AIWINDOWROW *row);
-void ai_RightAlignedText(char *text, int x, int y, int w, int font);
 typedef struct
     LCTRAINROW { /* 0xc bytes, a row of the training window (ai_TrainingWindow keeps three) */
   int pic;    /* 0x00, the training's picture (0x762 + the row), interactive */
@@ -303,17 +235,11 @@ typedef struct
 
 /* unit split: the definitions of lc the functions of lcamt use */
 void ai_Top5Window(void);
-G8SLOT *ai_FindSettingSlots(int bldId);
-void *ai_ProdSetting(AIBLD *bld);
-void ai_SetSettingWeight(struct AIBLD *bld, int good, unsigned char weight);
-void ai_RefreshProdSetting(AIBLD *b);
-void ai_SetSettingFactor(struct AIBLD *bld, float factor);
 void ai_ShowTributeClaimNews(struct AICHAR *collectorRec,
                              struct AICHAR *payerRec);
 G9DOMIZIL *ai_FindUsableGoodIndex(int id, int *index);
 
 /* unit split: the declarations of lcamt before the moved functions */
-int amt_HasColumn7Holder();
 typedef struct
     AIAMOUNTTAB { /* 0x14 bytes, one tab of the special-amount list window's tab table:
                      {id, count, control, fill function of the page, row builder} */
@@ -326,7 +252,6 @@ typedef struct
               LCAMOUNTROW *rows);
 } AIAMOUNTTAB;
 extern AIAMOUNTTAB ai_AmountTabs[]; /* 0x62d148, the eight tabs */
-int gm_IsUnderAge(unsigned short id);
 typedef struct
     LCPICKROW { /* 0x20 bytes, one character row of ai_PickBuildingChar */
   int icon;     /* 0x00, the row's picture object 0x5db, the click target */
@@ -345,7 +270,6 @@ typedef struct LCFAMILYBOX { /* 0x10 bytes, one box of the family tree window */
   unsigned short y; /* 0x0a, the top of the box */
   int pad0c;
 } LCFAMILYBOX;
-void ai_ShowMissions(int owner);
 struct AICHAR;
 struct ORDSTATS;
 

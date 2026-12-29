@@ -89,14 +89,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #define HE_WALK_BUILDINGS                                                      \
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
-int he_RegisterEventTypes22(void);
 int he_RegisterEventTypes02();
-int he_RegisterEventTypes03();
-int he_RegisterEventTypes88();
-int he_RegisterEventTypes95();
-int he_RegisterEventTypes99();
-int he_RegisterEventTypes9d();
-int he_RegisterEventTypeA2();
 
 #include "ls.h"
 #include "f3init.h"
@@ -187,18 +180,7 @@ typedef struct
 void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
 int sprintf(char *buf, const char *fmt, ...);
-void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
-void ai_ShowTributeCollectNews(struct AICHAR *param_1);
-void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
-                             int param_3);
-unsigned int ai_MarriageTest(int param_1, int param_2);
-void gm_ChangeRelationToJobs(unsigned short a, int b);
-void ai_PlagueNews(void);
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);  /* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home building through a register (push edi) */
-void ai_PlagueMessage(struct AICHAR *c, void *bld);
-float util_RandomF2();
-int ls_GetLanguage(); /* 0x5190a0 */
 typedef struct
     HEINN { /* he_RunInnSim's list of the inns (he_FindGuestInn walks it, 12 bytes each) */
   AIBLD
@@ -206,12 +188,7 @@ typedef struct
   AIOBJ *drink1; /* 0x4, its bar's good 0x179, 0: none */
   AIOBJ *drink2; /* 0x8, its bar's good 0x17a, 0: none */
 } HEINN;
-unsigned short hmt_RecordCount(void);
-unsigned short hmt_RandomRecord(short k);
-unsigned short hmt_RandomTextOffset(unsigned short k);
-const struct G11REC *hmt_GetRecord(unsigned short k);
 struct ORDSTATS;
-void ai_PlagueMessageAll(void);
 #pragma pack(push, 1)
 typedef struct
     HERANKHEAD { /* 0xcf bytes, the head packet of the ranking he_RunRanking sends (udp_Send) */
@@ -248,10 +225,6 @@ typedef struct
 } HERANKLINE;
 #pragma pack(pop)
 int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId, int *objId);
-int ai_TutorialOpenIntro();
-int ai_TutorialTick();
-int ai_TutorialCloseIntro();
-void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
 
 /* unit split: the definitions of he the functions of he_c use */
 void he_RunDueNow(AIJOB *ev);

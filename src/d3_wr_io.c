@@ -40,13 +40,6 @@
 #include "mem.h"
 #include "ts_texture.h"
 #include "d3_pose.h"
-/* clang-format off */
-void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b);  /* 0x41e100, @original: dd_vesa.c defines it with (RECT *, int r, int g, int b) and this unit does not include dd_vesa.h; it passes the fog colour's bytes unwidened (mov cl,al / mov al,ah / mov dl,[..]; push) and its D3RECT viewport */
-/* clang-format on */
-
-void d3fl_FreeMap(
-    D3FLMAP *
-        map); /* 0x43ff90, d3_fl.c; declared here because a d3_fl.h prototype perturbs d3_tools.c's d3t_UpdateSunRays */
 
 /* unit split: the declarations of d3_interface before the moved functions */
 void err_Message(char *msg); /* 0x4222b0 */

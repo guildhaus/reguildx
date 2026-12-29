@@ -13,10 +13,6 @@
 #include "d3.h"
 struct D3SKYLAYER;
 struct D3SKY;
-struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
-                                     D3TEXFLAGS flags, float scale,
-                                     float offset, float vscale,
-                                     float voffset); /* 0x45d880 */
 #include "d3_tools.h"
 #include "d3_quad.h"
 #include "d3_light.h"

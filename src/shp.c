@@ -35,18 +35,6 @@ typedef struct D2QUAD { /* a queued quad: two triangles and their texture (0xac 
 } D2QUAD;
 
 /* surface.c's (src/surface.c) */
-D2SURF *d2_MakeSurface(D2SURF *desc, int flags);
-int d2_FreeSurface(D2SURF *s);
-int d2_LockSurface(D2SURF *s);
-int d2_UnlockSurface(D2SURF *s);
-int d2_UpdateSurfaceMem(D2SURF *s);
-void d2_BlitPart(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2SURF *dst);
-void d2_GetPixelColour(int x, int y, D2SURF *surf, unsigned char *rgb);
-int d2_PutPixelRGB(int x, int y, unsigned char r, unsigned char g, unsigned char b, D2SURF *surf);
-int d2_NextPow2(int v);
-
-D2QUAD *d2_QueueQuad(int x, int y, int w, int h, LPDIRECT3DTEXTURE8 tex, RECT *src);
-D2QUAD *d2_QueueAtlasQuad(float u, float v, int w, int h, D2SURF *surf, int x, int y);
 
 /* .data tl:0x6280f4 */
 D2COLKEY d2_EndMarkerColour = {0, 0xff00}; /* tl:0x6280f4, blue (0, 0, 255) */

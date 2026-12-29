@@ -40,10 +40,7 @@ struct VFSDIR;
 
 /* engine globals used here */
 extern unsigned char d3_MipSkip;
-char file_Exists(char *path);                         /* 0x401090, bio.c */
-unsigned int util_Hash(unsigned char *buf, unsigned int len); /* 0x401000 */
 
-void ts_SyncAliases(TSTEXTURE *tex);        /* 0x460de0 */
 void tex_Reload(TSTEXTURE *tex, char keep); /* 0x460e50 */
 TSTEXTURE *tex_CreateAlias(TSTEXTURE *src, TSFLAGS flags,
                            char group); /* 0x4614f0 */

@@ -88,14 +88,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #define HE_WALK_BUILDINGS                                                      \
   0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
 
-int he_RegisterEventTypes22(void);
-int he_RegisterEventTypes02();
 int he_RegisterEventTypes03();
-int he_RegisterEventTypes88();
-int he_RegisterEventTypes95();
-int he_RegisterEventTypes99();
-int he_RegisterEventTypes9d();
-int he_RegisterEventTypeA2();
 
 #include "ls.h"
 #include "f3init.h"
@@ -173,22 +166,8 @@ typedef struct
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
 int sprintf(char *buf, const char *fmt, ...);
-void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
-void ai_ShowTributeCollectNews(struct AICHAR *param_1);
-void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
-                             int param_3);
-unsigned int ai_MarriageTest(int param_1, int param_2);
-void gm_ChangeRelationToJobs(unsigned short a, int b);
-void ai_PlagueNews(void);
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out); /* 0x4a63f0 (amt_ai.h) */
-void ai_PlagueMessage(struct AICHAR *c, void *bld);
-float util_RandomF2();
-int ls_GetLanguage(); /* 0x5190a0 */
 typedef struct
     HEINN { /* he_RunInnSim's list of the inns (he_FindGuestInn walks it, 12 bytes each) */
   AIBLD
@@ -196,12 +175,7 @@ typedef struct
   AIOBJ *drink1; /* 0x4, its bar's good 0x179, 0: none */
   AIOBJ *drink2; /* 0x8, its bar's good 0x17a, 0: none */
 } HEINN;
-unsigned short hmt_RecordCount(void);
-unsigned short hmt_RandomRecord(short k);
-unsigned short hmt_RandomTextOffset(unsigned short k);
-const struct G11REC *hmt_GetRecord(unsigned short k);
 struct ORDSTATS;
-void ai_PlagueMessageAll(void);
 #pragma pack(push, 1)
 typedef struct
     HERANKHEAD { /* 0xcf bytes, the head packet of the ranking he_RunRanking sends (udp_Send) */
@@ -237,14 +211,7 @@ typedef struct
       [0x24]; /* 0x95, the second office (the same texts, + secondOffice) */
 } HERANKLINE;
 #pragma pack(pop)
-int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId, int *objId);
-int ai_TutorialOpenIntro();
-int ai_TutorialTick();
-int ai_TutorialCloseIntro();
 void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
-int gm_LevelPayout(int v, int kind);
-struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
-float gm_TitlePeriodServed(int n, struct AITIME *out);
 
 /* 0x568aa0, ends every started loan event 0x23 (he_EndEventNow) whose partner (AIJOB.loanPartner, the other party's
    netId) is the character c: gm_ReleaseCharacter calls it before the character is released. The original's test
@@ -2124,80 +2091,9 @@ int he_RegisterEventTypes03(void) {
   return 0;
 }
 
-void he_AllocRecipeResearch(AIJOB *ev);
-void he_RunRecipeResearch(AIJOB *ev);
-void he_AllocResearchRecipe(AIJOB *ev);
-void he_RunResearchRecipe(AIJOB *ev);
-void he_AllocTrainShare(AIJOB *ev);
-void he_RunTrainShare(AIJOB *ev);
-void he_AllocAlchemistDay(AIJOB *ev);
-void he_RunAlchemistDay(AIJOB *ev);
-
-/* unit split: the declarations that moved to he_recipe (copies: drop what he_b does not use) */
-void snd_PlayFavourComment(void);
-void ai_DomizilMessage(struct AICHAR *to, struct AICHAR *c, struct AIOBJ *obj,
-                       int level);
-void ai_DomizilMessageResearchKind(struct AICHAR *param_1,
-                                   struct AICHAR *param_2,
-                                   struct AIOBJ *param_3, int param_4);
-void ai_DomizilMessageResearch(struct AICHAR *param_1, struct AICHAR *param_2,
-                               struct AIOBJ *param_3, int param_4);
-void ai_DomizilMessageTask(struct AICHAR *to, struct AICHAR *c,
-                           struct AIBLD *bld, struct AIOBJ *obj);
-void ai_DomizilMessage04(struct AICHAR *to, struct AICHAR *c,
-                         struct AIBLD *bld);
-void ai_DomizilMessageAge(struct AICHAR *param_1, struct AICHAR *param_2,
-                          struct AIBLD *param_3);
-void ai_DomizilMessagePlace(struct AICHAR *to, struct AICHAR *c,
-                            struct AIBLD *bld, int placeId);
-
-void he_AllocSecretRoom(AIJOB *ev);
-void he_RunSecretRoom(AIJOB *ev);
-void he_AllocEvent9a(AIJOB *ev);
-void he_RunDomizilEvent(AIJOB *ev);
-void he_AllocDomizilEvent(AIJOB *ev);
-
-void he_AllocHaunting(struct AIJOB *ev);          /* 0x56fc50 */
-void he_RunHaunting(struct AIJOB *ev);            /* 0x56fda0 */
-void he_AllocDecay(struct AIJOB *ev);             /* 0x570130 */
-void he_RunDecay(struct AIJOB *ev);               /* 0x5702e0 */
-void he_AllocMasterWork(struct AIJOB *ev);        /* 0x570ef0 */
-void he_RunMasterWork(struct AIJOB *ev);          /* 0x571000 */
-void he_AllocGraveCare(struct AIJOB *ev);         /* 0x571550 */
-void he_RunGraveCare(struct AIJOB *ev);           /* 0x571640 */
-void he_AllocPlunder(struct AIJOB *ev);           /* 0x5706e0 */
-void he_RunPlunder(struct AIJOB *ev);             /* 0x5707a0 */
-void he_AllocPlunderOfferLease(struct AIJOB *ev); /* 0x572860 */
-void he_RunPlunderOffer(struct AIJOB *ev);        /* 0x570cc0 */
-void he_AllocDeathDue(struct AIJOB *ev);          /* 0x571990 */
-void he_RunDeathDue(struct AIJOB *ev);            /* 0x5719e0 */
-void he_AllocGraveTraining(struct AIJOB *ev);     /* 0x571ac0 */
-void he_RunGraveTraining(struct AIJOB *ev);       /* 0x571c30 */
-void he_AllocMeeting(struct AIJOB *ev);           /* 0x571f60 */
-void he_RunMeeting(struct AIJOB *ev);             /* 0x5725b0 */
-void he_AllocMeetingScene(struct AIJOB *ev);      /* 0x5726a0 */
-void he_RunMeetingScene(struct AIJOB *ev);        /* 0x5726b0 */
-void he_AllocGraveyardWorkers(struct AIJOB *ev);  /* 0x572b90 */
-void he_RunGraveyardWorkers(struct AIJOB *ev);    /* 0x572bf0 */
-void he_RunGraveyardTheft(struct AIJOB *ev);      /* 0x572fd0 */
-void he_RunGraveLease(struct AIJOB *ev);          /* 0x572a50 */
-
 /* unit split: the declarations that moved to he_grave (copies: drop what he_b does not use) */
-void ai_HauntingText(struct AICHAR *param_1, struct AICHAR *param_2,
-                     struct AITIME *param_3); /* 0x5a9910 */
-void ai_TellGraveWorkSuccess(struct AICHAR *param_1); /* 0x5a9990 */
-void ai_TellGraveWorkFailure(struct AICHAR *param_1); /* 0x5a99e0 */
-void ai_GraveyardMessage(struct AICHAR *to, struct AICHAR *worker,
-                         struct AICHAR *other, int detail); /* 0x5a9a30 */
-void ai_GraveyardMessagePlain(struct AICHAR *param_1, struct AICHAR *param_2,
-                              struct AICHAR *param_3); /* 0x5a9af0 */
 void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
 void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
-void ai_ShowGraveOrderExtended(struct AICHAR *param_1, struct AICHAR *param_2,
-                               int param_3, int param_4, int param_5,
-                               int param_6); /* 0x5a97e0 */
-void ai_ShowGraveOrderCancelled(struct AICHAR *param_1, struct AICHAR *param_2,
-                                int param_3, int param_4); /* 0x5a9880 */
 void he_AnswerGraveLease(struct AIJOB *ev); /* 0x5728d0 */
 void he_ExamCancelled(struct AIJOB *ev);    /* 0x5729c0 */
 /* unit split: the functions of he_grave the rest of he_b uses */
@@ -2205,31 +2101,6 @@ void he_PlunderTakePrice(int *a, AICHAR *c);
 void he_PlunderFailNews(int *a, AICHAR *c);
 void he_AnswerGraveLease(AIJOB *e);
 void he_ExamCancelled(AIJOB *e);
-
-void he_AllocCouncil(struct AIJOB *ev); /* 0x573280 */
-void he_RunCouncil(struct AIJOB *ev);   /* 0x5732d0 */
-
-/* unit split: the declarations that moved to he_council (copies: drop what he_b does not use) */
-void hmt_Update();           /* 0x4ace40, hmt_Update */
-void hmt_Begin();            /* 0x4ad0a0, hmt_Begin */
-void hmt_Election();         /* 0x4ad1c0, hmt_Election */
-void hmt_ClearOffices(void); /* 0x4ad510 */
-void hmt_DecideElection();   /* 0x4ad580 */
-
-void he_AllocGypsyApproach(struct AIJOB *ev); /* 0x5734b0 */
-void he_RunGypsyApproach(struct AIJOB *ev);   /* 0x573580 */
-void he_AllocGypsyCurse(struct AIJOB *ev);    /* 0x573f20 */
-void he_RunGypsyCurse(struct AIJOB *ev);      /* 0x573fb0 */
-void he_AllocGypsySlowdown(struct AIJOB *ev); /* 0x574060 */
-void he_RunGypsySlowdown(struct AIJOB *ev);   /* 0x5740d0 */
-void he_AllocTrialScene(struct AIJOB *ev);    /* 0x574120 */
-void he_RunTrialScene(struct AIJOB *ev);      /* 0x5743c0 */
-void he_AllocMeeting4(struct AIJOB *ev);      /* 0x574550 */
-void he_RunCircusShow(struct AIJOB *ev);      /* 0x5748d0 */
-void he_AllocPettyLoss(struct AIJOB *ev);     /* 0x575150 */
-void he_RunPettyLoss(struct AIJOB *ev);       /* 0x5751e0 */
-void he_AllocEventGood(struct AIJOB *ev);     /* 0x575320 */
-void he_RunEventGood(struct AIJOB *ev);       /* 0x5753a0 */
 
 /* unit split: the declarations that moved to he_gypsy (copies: drop what he_b does not use) */
 void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,

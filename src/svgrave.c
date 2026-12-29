@@ -39,16 +39,7 @@ extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
-void ai_TutorialHideText2();
-void ai_TutorialProgressSlider();
-int ai_TutorialShowRunText();
-int ai_TutorialIntroAnswered();
-int ai_TutorialStepForm();
-int ai_TutorialStepClicked();
-void ai_TutorialShowText2();
 void sv_CameraFollow();
-void ai_TutorialShowText();
-void ai_TutorialHideText();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -111,7 +102,6 @@ extern SHOTRESULT ai_ShotTable[3];
 #include "gfx.h"
 
 /* unit split: the declarations of sv_t before the moved functions */
-void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;
@@ -183,38 +173,22 @@ typedef struct
   float
       pad100; /* +0x100, bmin's fourth float: the original's frame keeps 4 bytes behind it */
 } CANNONSCENE;
-struct GVEFFECT *gv_FindEffect(int id);
 struct D3OBJECT;
-void ai_CannonAxes(CANNONSCENE *sc);
-void ai_CannonAim(CANNONSCENE *sc, float dt);
-void ai_CannonShotResults(CANNONSCENE *sc);
-void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
-                         int sel, int mask);
-int ai_CannonFireCheck(CANNONSCENE *sc);
-void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
-void sv_RedrawScreen();
-double _CIfmod();
 #include <math.h>
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-struct EFFECTREC *ai_GetDefaultEffect(void);
 typedef struct
     CANNONROT { /* ai_CannonCamera's rotation / position vector: three floats and a word cleared as an int */
   float x, y, z;
   int w;
 } CANNONROT;
-float ai_GetDefaultEffectScale();
-int _ftol();
-float ai_CannonPitchRatio(CANNONSCENE *sc);
 void ai_ShotTableReset();
 struct SBBANK;
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 
 /* unit split: the definitions of sv_t the functions of svgrave use */
-void ai_AlchemistResearchWindow(struct AIBLD *obj);
-void ai_AlchemistWindow(struct AIBLD *obj);
 void ai_ShotTableReset(void);
 extern const int ai_GravePics[4];
 extern const int ai_GravePicsAlt[4];
@@ -2942,10 +2916,6 @@ void ai_GraveyardChatter(AIBLD *unused) {
 void ai_ClearTurnTable(void) { memset(ai_TurnTable, 0, sizeof ai_TurnTable); }
 
 /* unit split: the declarations that moved to svtip (copies: drop what svgrave does not use) */
-char *strupr(char *);
-unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
-void ai_ApplyOptions();
 
 /* the unit's data in the original's order: .rdata the grave tables 0x5eecb0 .. 0x5eecf0 (named constants after the cannon
    literals, before lc.c's); .data ai_GraveChatterAt 0x62a538 (the plain block after sv_t.c's strings); the

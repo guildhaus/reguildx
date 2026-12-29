@@ -29,9 +29,6 @@
 #include "chc.h"
 #include "anm.h" /* anm_Index */
 #include "f3init.h" /* init_SceneKey */
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
 
 char ch_AnimPath[0x100] =
     "x:\\gfx\\engine\\animations\\character"; /* 0x5f1120 */

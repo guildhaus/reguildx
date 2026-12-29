@@ -41,9 +41,6 @@
 #include "d3_fl.h"
 #include "dd_vesa.h"
 #include "ch.h"
-int util_Random(
-    unsigned short
-        n); /* 0x42ec00, tr.c (its two calls here store the result into AITIME.hour, a 16-bit field: the 16-bit declaration of the other units compiles the same) */
 
 extern OPTIONBYTES ai_GfxResolution;
 /* full rebuild: the symbols whose original addresses the code above spells literally */
@@ -102,10 +99,6 @@ int d2_GetWinObj(int view, int idx, int k);
 int d2_GetViewWin(
     int view,
     int i); /* 0x475ff0, d2.h: window i of a view, -1 if out of range */
-void cm_SendProofExecuted(
-    int record,
-    int character); /* 0x4c4ed0, cm.c: message 0x24, the pair (character,
-             record) into the executed table 0x91b6e0 */
 int d2_GetObjValue(int obj);
 int d2_CreateWinText(int x, int y, char *text, int win);
 void d2_SetObjText(int obj, char *text);
@@ -329,9 +322,6 @@ int ai_RegisterSaveSlot(int count, SAVESLOTVIEW *slots, int slot,
 extern D2INPUT d2_Inputs_arr[0x80];         /* 0xfa6020, d2.h */
 extern int d2_FontHeight_val;               /* 0xf8f084, d2.h */
 extern struct D2INPUT *d2_FocusedInput; /* 0x6ed9dc, d2.h: D2INPUT * */
-int d2_WinCreateSlider(int x, int y, int pic, char *caption,
-                       int win);       /* 0x46bf10, d2.h: D2OBJ *d2_Objs_ptr */
-void d2_SetObjWidth(int obj, short w); /* 0x46c260, d2.h */
 int d2_OpenInput(int x, int y, int w, int h,
                  unsigned char flags); /* 0x46a110 */
 void d2_RemoveObj(int obj);            /* 0x46e710 */
@@ -339,19 +329,10 @@ void d2_SetObjMax(int obj, int v); /* 0x475f40 */
 
 /* d2's window records, as d2.c defines them (D2WIN, d2_types.h) */
 extern D2WIN d2_WinsTbl[]; /* 0xf8f120, d2.h: D2WIN d2_WinsTbl[0x61] */
-/* clang-format off */
-int d2_CreateWindow(); /* 0x472390, d2.c; @original why: d2_CreateWindow is a K&R definition, the original's calls push movsx-promoted ints (byte-matched d2_CreateChildWindow) */
-/* clang-format on */
-void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
 int d2_RemoveWindow(int win);                  /* 0x472ce0, d2.c */
 /* dwords (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
 extern int d2_ScreenWidth; /* 0xfb9072, d2.h */
 extern int d2_ScreenHVar; /* 0xfb9070, d2.h */
-D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
-                     unsigned int flags); /* 0x4767d0, d2.h */
-void d2_ReleaseFade(D2FADE *f);           /* 0x476860, d2.h */
-void d2_ClearScreen(void);                /* 0x46e990, d2.h */
-void d2_ShowPicture(int pic);             /* 0x46cfd0, d2.h */
 void d2_FocusInput(int obj);  /* 0x478320 */
 
 int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
@@ -687,7 +668,6 @@ int ai_EditText(int x, int y, char *text) {
   return ret;
 }
 int cm_SendExSysMessage(unsigned char id, void *msg); /* 0x4c4db0, as in cm.h */
-void ai_LeaveGameScreen(void);                        /* 0x5d6fa0, below */
 int ai_HasQuicksavePlayer(void);                       /* 0x5d73e0, below */
 
 /* 0x5d45d0, the save window (839 B): the twin of ai_LoadGameWindow (the same form "menu\loadgame_new",
@@ -1088,13 +1068,6 @@ void ai_LoadOptions(void) {
 extern unsigned int d3s_TextureSizeVar;    /* 0xfb9260, d3s.c */
 extern unsigned int d3s_MaxTextureSz; /* 0xfb91dc, d3s.c */
 extern D3SCENE d3_Scenes_afa5[];         /* 0xfd7ba0 */
-void d3_ReloadMeshes(unsigned int mask, int type,
-                     void (*progress)(int a, int i,
-                                      int n)); /* 0x43e090, d3_engine.c */
-void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c,
-                             unsigned char mode,
-                             void (*progress)(int, int, int)); /* 0x43c4e0 */
-void d3_SetRLights(unsigned char on);   /* 0x43e180, d3_engine.c */
 struct D3FLMAP;
 /* the LOD mask at 0x5fbf78 as this unit stores it (the whole dword, d3_int_io.h's D3IOLOD bits) */
 typedef union INIT_LOD {
@@ -1109,9 +1082,6 @@ extern INIT_LOD d3io_Lod; /* 0x5fbf78 */
 
 /* unit split: the declarations that moved to options (copies: drop what menu does not use) */
 extern D2SURF *d2_ScreenSurf; /* 0x6ed924, d2.h */
-int d2_LockSurface(
-    D2SURF *surf); /* 0x479020, d2.h: locks the surface (pixels in bits) */
-int d2_UnlockSurface(D2SURF *surf);   /* 0x4790e0, d2.h */
 extern int
     cm_RequestedSaveSlot; /* 0x6f25c8, cm.h: the save slot the request asked for */
 extern char cm_RequestedSaveName
@@ -1122,20 +1092,11 @@ extern int cm_SaveAcks
             save name hash, -1 when empty (message 0x10 fills the first free) */
 struct AIBLD;
 struct AIOBJ;
-void ai_TradeSearchWindow(
-    struct AIBLD *bld,
-    struct AIOBJ *room); /* 0x595480, lc.c: "HANDEL\HANDEL_SUCHEN" */
 int d2_RemoveWindow();
-void he_SetMessageKindFiltered(
-    int kind, int filtered); /* 0x575710, he.c: sets / clears the kind's bit */
-void d2_SetCaption(
-    int obj, char *text); /* 0x473540, d2.h: sets the caption and its width */
 
 /* unit split: the declarations that moved to contacts2 (copies: drop what menu does not use) */
 extern struct D2PIC *d2_Pics; /* 0x6ed918, d2.h: D2PIC * */
 struct AITIME;
-unsigned short ai_PokerStep();
-float ai_NormalizeEffectScale(float x);
 
 /* unit split: the declarations that moved to shot (copies: drop what menu does not use) */
 #include <math.h>

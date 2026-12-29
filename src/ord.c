@@ -23,9 +23,6 @@
 #include "ch.h"
 #include "d2.h"
 #include "d3_sm.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
 
 #define ORD_FLAG_BLOCKED                                                       \
   0x400000 /* the privilege flag that blocks the misappropriation order (0x4f6b40) */
@@ -1722,4 +1719,3 @@ void ord_ResetStatistics(void) {
 }
 
 /* unit split: the declarations that moved to f3gm (copies: drop what ord does not use) */
-float gm_IncomeRating();        /* 0x4f9ec0 */

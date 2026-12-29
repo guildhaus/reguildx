@@ -40,16 +40,7 @@ extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
-void ai_TutorialHideText2();
-void ai_TutorialProgressSlider();
-int ai_TutorialShowRunText();
-int ai_TutorialIntroAnswered();
-int ai_TutorialStepForm();
-int ai_TutorialStepClicked();
-void ai_TutorialShowText2();
 void sv_CameraFollow();
-void ai_TutorialShowText();
-void ai_TutorialHideText();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -123,7 +114,6 @@ extern const float ai_CannonSwitchDist;
 #include "gfx.h"
 
 /* unit split: the declarations of sv_t before the moved functions */
-void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;
@@ -201,7 +191,6 @@ typedef struct
   float
       pad100; /* +0x100, bmin's fourth float: the original's frame keeps 4 bytes behind it */
 } CANNONSCENE;
-struct GVEFFECT *gv_FindEffect(int id);
 struct D3OBJECT;
 void ai_CannonAxes(CANNONSCENE *sc);
 void ai_CannonAim(CANNONSCENE *sc, float dt);
@@ -210,11 +199,8 @@ void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
                          int sel, int mask);
 int ai_CannonFireCheck(CANNONSCENE *sc);
 void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
-void sv_RedrawScreen();
 extern char ai_ShotCallbackArg[0x40];
-double _CIfmod();
 #include <math.h>
-struct EFFECTREC *ai_GetDefaultEffect(void);
 typedef struct
     CANNONROT { /* ai_CannonCamera's rotation / position vector: three floats and a word cleared as an int */
   union {
@@ -225,8 +211,6 @@ typedef struct
   };
   int w;
 } CANNONROT;
-float ai_GetDefaultEffectScale();
-int _ftol();
 float ai_CannonPitchRatio(CANNONSCENE *sc);
 void ai_ShotTableReset();
 struct SBBANK;

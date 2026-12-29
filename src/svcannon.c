@@ -40,16 +40,6 @@ extern GAPDATA full_data_62a634[];
 
 extern const float gm_MoodRanges[476];
 
-void ai_TutorialHideText2();
-void ai_TutorialProgressSlider();
-int ai_TutorialShowRunText();
-int ai_TutorialIntroAnswered();
-int ai_TutorialStepForm();
-int ai_TutorialStepClicked();
-void ai_TutorialShowText2();
-void sv_CameraFollow();
-void ai_TutorialShowText();
-void ai_TutorialHideText();
 struct SBSAMPLE;
 
 /* the state record is at 0x6fa060 (the 0x40 byte of main.c's 0x6fa020 block); 0x5eec60 is a const pointer to it
@@ -134,14 +124,11 @@ const float ai_CannonSwitchDist =
 #include "gfx.h"
 
 /* unit split: the declarations of sv_t before the moved functions */
-void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;
 
 /* unit split: the definitions of sv_t the functions of svcannon use */
-void ai_AlchemistResearchWindow(struct AIBLD *obj);
-void ai_AlchemistWindow(struct AIBLD *obj);
 
 /* 0x57e230, the table callback of the cannon scene: stores the shot record src (its index 0 .. 2 in src->id)
    in the table ai_ShotTable at that index and marks the table as changed (ai_ShotDirty); answers 1, else 0 for
@@ -466,8 +453,6 @@ void ai_CannonScene(AIBLD *rec) {
   d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 10);
   gv_SetEffectCallback(rec->id, 0, 0);
 }
-
-double _CIfmod();
 
 #include <math.h>
 #define FMIN(a, b) ((a) > (b) ? (b) : (a))
@@ -841,7 +826,6 @@ void ai_CannonShotResults(CANNONSCENE *sc) {
 }
 
 float ai_GetDefaultEffectScale();
-int _ftol();
 float ai_CannonPitchRatio(CANNONSCENE *sc);
 
 /* 0x57f890, the cannon control panel: rec = the building record, sc = the scene, run = its effect slot. The two
@@ -1343,8 +1327,6 @@ void ai_CannonBuildPanel(CANNONSCENE *sc, GVEFFECT *run) {
 }
 
 /* unit split: the declarations that moved to cabinet (copies: drop what svcannon does not use) */
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
-                          float hi, int *out);
 
 /* the unit's .bss (after sv_t.c's 0x6f263c .. 0x6f2660) */
 int ai_ShotDirty =

@@ -58,9 +58,6 @@ extern unsigned char
 #include "ch.h"
 #include "bio.h"
 #include "netrec.h" /* the port's NODRAW */
-/* clang-format off */
-void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b);  /* 0x41e100, @original: dd_vesa.c defines it with (RECT *, int r, int g, int b) and this unit does not include dd_vesa.h; it passes the fog colour's bytes unwidened (mov cl,al / mov al,ah / mov dl,[..]; push) and its D3RECT viewport */
-/* clang-format on */
 /* The stock list head lives inside its 0xfc2e00 head sentinel (the original's +0x1fc relationship). As a
    separate COMMON pointer the linker would not keep it adjacent, so the loader would link the first object
    into one address while the readers start from another. */
@@ -389,7 +386,6 @@ unsigned char d3_ClipObject(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
   }
   return d3_ClipBox(box, &obj->material->zMin, &obj->material->zMax);
 }
-
 
 /* 0x43a000, the surface (level of detail) to draw: from the distance to the camera, or fixed by
    flags bits 4-5. */
@@ -935,7 +931,6 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
 /* 0x43c240, frees all scenes and the engine: the shadow object, then every scene's object, emitter, terrain,
    sky and event lists, then the two global lists (the mesh drivers from d3_StockListHead, the animations from d3engine_First), the
    sort buffers, the mirror planes, the sky, the shadows, the textures and finally Direct3D. */
-
 
 void d3_Shutdown(void) { /* tl:0x4323a0: no shadow object, mirror or sort buffers; the draw records' pool */
   int cur;

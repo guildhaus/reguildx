@@ -44,9 +44,6 @@
 #include "dd_vesa.h"
 #include "preview.h"
 #include "ch.h"
-int util_Random(
-    unsigned short
-        n); /* 0x42ec00, tr.c (its two calls here store the result into AITIME.hour, a 16-bit field: the 16-bit declaration of the other units compiles the same) */
 
 extern OPTIONBYTES ai_GfxResolution;
 /* full rebuild: the symbols whose original addresses the code above spells literally */
@@ -55,25 +52,10 @@ extern struct D2OBJ *d2_Objs_ptr; /* 0xf8f080, d2.h: D2OBJ * */
 extern struct D2WIN *
     d2_LastWindowPtr; /* 0x6ed980, d2.h: the window a screen works in (created last) */
 
-int sprintf(char *buf, const char *fmt,
-            ...); /* 0x5de652, the CRT's sprintf (no CRT symbol available) */
-
 /* unit split: the declarations of menu before the moved functions */
 int d2_GetWinObj(int view, int idx, int k);
-int d2_GetViewWin(
-    int view,
-    int i); /* 0x475ff0, d2.h: window i of a view, -1 if out of range */
-void cm_SendProofExecuted(
-    int record,
-    int character); /* 0x4c4ed0, cm.c: message 0x24, the pair (character,
-             record) into the executed table 0x91b6e0 */
 int d2_GetObjValue(int obj);
-int d2_CreateWinText(int x, int y, char *text, int win);
-void d2_SetObjText(int obj, char *text);
-char *itoa(int, char *, int); /* 0x5e56c4, the library's integer to text (base 10 here) */
 void d2_SetObjFont(int obj, int font); /* 0x4760b0 */
-void d2_RadioAdd(int g, int obj);
-void d2_RaiseViewWindows(int view);
 #pragma pack(push, 1)
 typedef struct SAVESLOTVIEW { /* 0x220, one slot of the save / load window */
   unsigned char
@@ -94,10 +76,6 @@ extern struct D2INPUT *d2_FocusedInput; /* 0x6ed9dc, d2.h: D2INPUT * */
 int d2_WinCreateSlider(int x, int y, int pic, char *caption,
                        int win);       /* 0x46bf10, d2.h: D2OBJ *d2_Objs_ptr */
 void d2_SetObjWidth(int obj, short w); /* 0x46c260, d2.h */
-int d2_OpenInput(int x, int y, int w, int h,
-                 unsigned char flags); /* 0x46a110 */
-void d2_RemoveObj(int obj);            /* 0x46e710 */
-void d2_SetObjMax(int obj, int v); /* 0x475f40 */
 extern D2WIN d2_WinsTbl[]; /* 0xf8f120, d2.h: D2WIN d2_WinsTbl[0x61] */
 int d2_CreateWindow(); /* 0x472390, d2.c; @original why: d2_CreateWindow is a K&R definition, the original's calls push movsx-promoted ints (byte-matched d2_CreateChildWindow) */
 void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
@@ -110,11 +88,6 @@ D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
 void d2_ReleaseFade(D2FADE *f);           /* 0x476860, d2.h */
 void d2_ClearScreen(void);                /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);             /* 0x46cfd0, d2.h */
-void d2_FocusInput(int obj);  /* 0x478320 */
-int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
-                         int win); /* 0x472aa0, d2.h */
-int d2_WinOpenRaw(int x, int y, int w, int h, void *src,
-                  int win); /* 0x46c390, d2.h */
 int d2_WinOpenPic(int x, int y, int pic,
                   int win); /* 0x4731d0, d2.h: creates a picture object */
 void d2_EnableObject(
@@ -1098,9 +1071,6 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
    prototypes are repeated as the definitions spell them; the building pointers are this TU's ints) */
 struct AIBLD;
 struct AIOBJ;
-void ai_TradeSearchWindow(
-    struct AIBLD *bld,
-    struct AIOBJ *room); /* 0x595480, lc.c: "HANDEL\HANDEL_SUCHEN" */
 int d2_RemoveWindow();
 
 /* 0x5d7770, the options menu screen (1112 B): param none, void. The game screen 0x5d7160 is copied

@@ -29,9 +29,6 @@
 #include "d3_pose.h"
 #include "vfs.h"
 #include "chc.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
 
 extern char ch_AnimPath[0x100];
 extern int ch_Unk5f1220;

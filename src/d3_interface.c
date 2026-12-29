@@ -53,9 +53,6 @@ typedef struct D3ANIMVERT { /* an animated mesh vertex (src/d3_anim.c) */
   float u, v;
 } D3ANIMVERT;
 void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius); /* tl:0x42ee30 */
-/* clang-format off */
-void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b);  /* 0x41e100, @original: dd_vesa.c defines it with (RECT *, int r, int g, int b) and this unit does not include dd_vesa.h; it passes the fog colour's bytes unwidened (mov cl,al / mov al,ah / mov dl,[..]; push) and its D3RECT viewport */
-/* clang-format on */
 
 void d3fl_FreeMap(
     D3FLMAP *
@@ -1193,8 +1190,6 @@ void d3_SetWorldPosRot(D3OBJECT *obj, const D3VECTOR *pos, D3MATRIX *rot) {
   d3_SetObjectPos(obj, &v.v);
   d3_SetObjectRot(obj, &a);
 }
-
-void err_Message(char *msg); /* 0x4222b0 */
 
 /* 0x449960, makes obj a child of parent (0: top level) keeping its world position; light keys too */
 char d3_SetParent(D3OBJECT *obj, D3OBJECT *parent) {
