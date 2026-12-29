@@ -7564,7 +7564,8 @@ float gm_MeanLiking(int c, int n, int *ids) {
   return 0.5f;
 }
 /* 0x50ca10, changes the relation of the character a to every character that has a profession (job at +0x166)
-   set, by the delta b (the master exam: 8 passed, -6 failed); the job byte of the 0x300 records is walked */
+   set, by the delta b (the donation: 8 given, -6 refused); the job byte of the 0x300 records is walked. The
+   original sent the two indexes as the message's netIds */
 
 void gm_ChangeRelationToJobs(unsigned short a, int b) {
   int i;
@@ -7574,7 +7575,7 @@ void gm_ChangeRelationToJobs(unsigned short a, int b) {
   job = (char *)&ai_Chars[0] + 0x166;
   do {
     if (*job != 0)
-      cm_SendRelations(a, i, b, 1);
+      cm_SendRelations(ai_Chars[a].netId, ai_Chars[i].netId, b, 1);
     job += 0x21c;
     i++;
   } while ((int)job < (int)(char *)&ai_Chars[0] + 0x166 + 0x300 * 0x21c);

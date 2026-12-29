@@ -2800,9 +2800,8 @@ static void he_DonationWindow(AIJOB *e) {
    ai_CommandViewDonation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
    started, stage 0 opens the message box "Berufe\Messagebox_Meisterpruefung" with the news 0x10b1 (the character, the
    fee: 3% of its worth) and goes to stage 1; stage 1 waits for the answer without an end: yes (0) moves the fee
-   between the player's character and the event's character (cm_SendMoveGoods) and changes the character's relation
-   to jobs by +8, no (1) by -6; both release the slot and free the event. The player's character is the event's own,
-   so the fee moves from him to him.
+   from the event's character to the town's (reguild's ai_PlayerChar, cm_SendMoveGoods) and changes the character's
+   relation to jobs by +8, no (1) by -6; both release the slot and free the event.
    The port's: a shared question (he.h HE_QUESTION_ASKING) without an end, as the original's box waited for its click.
    The window is he_DonationWindow, its click the command event_answer; this handler runs in the events' region on
    every machine and asks while its human plays; another click frees it, as the feast invitation's does */
@@ -2822,7 +2821,7 @@ void he_RunDonation(AIJOB *e) {
     e->end = ai_Time_rec;
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoods(c->netId, c->netId, ai_TownSlot, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
+    cm_SendMoveGoods(ai_TownChar->netId, c->netId, ai_TownSlot, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
     gm_ChangeRelationToJobs(e->chr, HE_DONATION_YES_RELATION);
     break;
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
@@ -2849,9 +2848,9 @@ static void he_InvestmentOfferWindow(AIJOB *e) {
    ai_CommandParticipation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
    started, stage 0 keeps the fee (5% of the character's worth), opens the message box
    "Berufe\Messagebox_Meisterpruefung" with the news 0x10b4 and goes to stage 1 (no box: frees the event); stage 1
-   ends the event past its end time, else waits for the answer: yes (0) moves the fee between the player's character
-   and the event's character (cm_SendMoveGoodsUnchecked; the player's character is the event's own) and posts the AI
-   message 0x56 (flags 0x11) with it to the character, no (1) only ends it.
+   ends the event past its end time, else waits for the answer: yes (0) moves the fee from the event's character to
+   the town's (reguild's ai_PlayerChar, cm_SendMoveGoodsUnchecked) and posts the AI message 0x56 (flags 0x11) with it
+   to the character, no (1) only ends it.
    The port's: a shared question (he.h HE_QUESTION_ASKING) for 3 hours. The window is he_InvestmentOfferWindow, its
    click the command event_answer; this handler runs in the events' region on every machine, where the return 0x56
    is made in place */
@@ -2870,7 +2869,7 @@ void he_RunInvestmentOffer(AIJOB *e) {
     he_AskQuestion(e, HE_INVESTMENT_ASK_HOURS);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoodsUnchecked(c->netId, c->netId, ai_TownSlot, e->examPayFee);
+    cm_SendMoveGoodsUnchecked(ai_TownChar->netId, c->netId, ai_TownSlot, e->examPayFee);
     memset(&m, 0, sizeof(m));
     m.type = HE_EVT_BETEILIGUNG;
     m.fromId = -1;
