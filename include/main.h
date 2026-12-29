@@ -87,8 +87,6 @@ extern int
     main_ShowIntro; /* the "show_intro" key of game.INI [General]: WinMain plays the intro movies; set by the game options screen */
 extern char main_JobName
     [0x104]; /* 0x6f2470, the job name of the BERUF=" command line option (WinMain: the starting job) */
-extern int
-    main_ReplaceFigureOn; /* 0x6f25b0, nonzero: a bankrupt player's figure is replaced (main_RoundReport) */
 extern int main_NetStart; /* the port's: nonzero when HOST= or IP= started this copy for a network game; it never pauses
                             or stops drawing without the focus, not even before it is connected (main_ActivateApp, sv_RunFrame) */
 extern int main_SeedSet;       /* the port's: nonzero when SEED=<n> is on the command line */
@@ -104,8 +102,6 @@ extern int main_Minimized; /* the port's MINIMIZED command line option: the game
                              take the focus (main_CreateWindow; tools/netsim.zig, tools/netreplay.zig) */
 extern int
     main_DirectStart; /* 0x6f2434, nonzero: WinMain skips the main menu and starts the single player game at once */
-extern int
-    main_StartCoupleOn; /* 0x6f2428, nonzero: main_GameLoop creates the starting couple after main_StartGame */
 extern int
     main_AutoSaveOn; /* 0x62456c, 1: the end of a round writes the autosave (main_GameLoop) */
 extern int

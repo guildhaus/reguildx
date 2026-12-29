@@ -85,7 +85,6 @@ extern unsigned int d3_LightKeyBudgetVisible; /* 0x5fcc70 */
 extern unsigned char init_Detail;             /* 0x61adf8 */
 extern float init_SoundVolume;                /* 0x61adfc */
 extern int init_ShopScript;                   /* 0x61ae00 */
-extern int init_AiTown;                       /* 0x624564 */
 extern unsigned char d3if_TexturesEvicted;    /* 0x6339db */
 extern int d2_CutsceneActive;                 /* 0x6ed9d4 */
 struct AICHAR;
@@ -97,7 +96,6 @@ extern int
     init_TerrainDivide; /* 0x6f1c2c, nonzero: the game frame divides the terrain once */
 extern int init_TownSoundCount;  /* 0x6f1c34 */
 extern int ai_FrameWait;         /* 0x6f22bc */
-extern int main_StartHouseCheat; /* 0x6f2430 */
 extern int
     init_BonusStart; /* 0x6f2440, a start bonus switch (a guess: only read, 0 in .data): extra opponent money, the first player's buildings */
 extern int main_MoneyCheat; /* 0x6f2444 */

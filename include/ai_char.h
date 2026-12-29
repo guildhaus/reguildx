@@ -187,7 +187,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   char family[0x10]; /* 0x040, the family name (GVGRAVE.family) */
   unsigned short
       w050; /* 0x050, must equal the grave entry's GVENTRY.w08 to be buried there (gv_BuryCharacter);
-               a running number (ai_NextCharNumber: main_ReplaceFigure; the start couple get the
+               a running number (ai_NextCharNumber; the start couple get the
                player's, main_CreateStartCouple) */
   char pad052[2];
   int ref54; /* 0x054, a reference word (the save adds the base 0x59a back,

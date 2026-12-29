@@ -63,7 +63,6 @@ extern int ai_SabotageCallback();
 extern GAPDATA full_data_602568[];
 extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
 
-extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): set, the '-' key opens the mistress window in the study (ai_StudyContact) and the enter key posts the tavern message 0x74 (ai_TavernContact) */
 
 extern int ai_PermsDirty;
 
@@ -5713,8 +5712,7 @@ void ai_SuicideWindow(AIBLD *bld) {
    (txt_Ptrs[TXT_HILFE_CONTACT_VERHANDELN]) and contact_HANDWERKSKUNST ([0x1ff0]) when ai_RunAllowsContact(8), and contact_BEWEISBUCH
    ([0x173e]), contact_SPIONAGE ([0x16f8]), contact_MEISTERPRUEFUNG ([0x1ff4]) and contact_SELBSTMORD ([0x42d4])
    past the tutorial. A clicked plate opens the five-text window (mode 0 / 1), the evidence book, the master exam, the
-   espionage amount menu or the suicide window; with no plate clicked, ai_DebugHotkeys and the '-' key open the
-   mistress window */
+   espionage amount menu or the suicide window */
 
 void ai_StudyContact(AIBLD *bld, AIOBJ *room) {
   int r;
@@ -5768,8 +5766,6 @@ void ai_StudyContact(AIBLD *bld, AIOBJ *room) {
         ai_EspionageAmountMenu(bld);
       else if (ai_ClickedObject == selbstmord)
         ai_SuicideWindow(bld);
-    } else if (ai_DebugHotkeys != 0 && dii_Last == DIK_X) {
-      ai_MistressWindow(bld);
     }
     r = sv_RunFrame(ai_StudyContact, 0x67fff);
   }
@@ -6846,15 +6842,12 @@ void ai_NoticeBoardWindow(void);
 /* 0x599af0, the tavern room's contact listener: it releases the name plates, then per frame (sv_RunFrame, this,
    mask 0x67fff) runs ai_MarketContact and registers the plates contact_WUERFELSPIEL, contact_STAMMTISCH and
    ob_DUNKLE_ECKE; a clicked plate opens the dice game (ai_TavernDiceWindow), the regulars' table
-   (ai_OpenStammtisch) or the dark corner (ai_DarkCornerTable). With ai_DebugHotkeys set, the key DIK_E sends the
-   dark-corner order 0x74 at once (as ai_DarkCornerMenu's, from no building: fromId -1) and the key DIK_I opens the
-   dark corner */
+   (ai_OpenStammtisch) or the dark corner (ai_DarkCornerTable) */
 
 void ai_TavernContact(AIBLD *bld, AIOBJ *room) {
   D3OBJECT *dice;
   D3OBJECT *table;
   D3OBJECT *corner;
-  AIMSG msg;
 
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_TavernContact, 0x67fff) != 0) {
@@ -6872,21 +6865,6 @@ void ai_TavernContact(AIBLD *bld, AIOBJ *room) {
         ai_OpenStammtisch(bld, room);
       else if (ai_ClickedObject == corner)
         ai_DarkCornerTable(bld, room);
-    }
-    if (ai_DebugHotkeys != 0) {
-      if (dii_Last == DIK_E) {
-        D3_ZERO(&msg, sizeof(msg));
-        msg.type = HE_DUNKLE_ECKE;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = -1;
-        msg.flags = 2;
-        msg.time = ai_Time_rec;
-        msg.arg[1] = bld->id;
-        msg.arg[2] = room->objId;
-        cm_SendLongMessage(&msg);
-      } else if (dii_Last == DIK_I) {
-        ai_DarkCornerTable(bld, room);
-      }
     }
   }
 }

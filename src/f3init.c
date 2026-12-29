@@ -186,8 +186,6 @@ void cm_SetSpeedLevel(unsigned int v);     /* 0x4c3ef0, cm.h */
 int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned char job, int coat,
                      unsigned char sex, unsigned char faith, const char *first,
                      const char *family); /* 0x4c46d0, cm.h */
-void main_GiveStartBuildings(
-    int p); /* 0x534040, main.c range: gm_BuildQuery(1, 0, 6) makes the "Home-Sweet" house and hands it to character c (0x502b60) */
 struct D3FLMAP;
 int d3fl_ReplaceTexture(struct D3FLMAP *map, char *name,
                         int idx);                     /* 0x442210, d3_fl.c */
@@ -2355,83 +2353,81 @@ void init_OpenTown(void) {
     cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
     cnt[0x10]++;
   }
-  if (init_AiTown != 0) {
-    nch = 0;
-    for (k = 0; k < 0x100; k++) {
-      b = &ai_lpBuildings[k];
-      if (b->type != 0 && b->owner == 0xffff) {
-        cl = &ai_BTypesPtr[b->type];
-        bk = cl->kind;
-        if (cls[bk] == 1 && cnt[bk] < 2) {
-          int w = 0;
+  nch = 0;
+  for (k = 0; k < 0x100; k++) {
+    b = &ai_lpBuildings[k];
+    if (b->type != 0 && b->owner == 0xffff) {
+      cl = &ai_BTypesPtr[b->type];
+      bk = cl->kind;
+      if (cls[bk] == 1 && cnt[bk] < 2) {
+        int w = 0;
 
-          cm_BeginSendGroup();
-          for (j = 5; j >= 0; j--) {
-            if (cl->jobs[j] != 0) {
-              w = cl->jobs[j];
-              break;
-            }
+        cm_BeginSendGroup();
+        for (j = 5; j >= 0; j--) {
+          if (cl->jobs[j] != 0) {
+            w = cl->jobs[j];
+            break;
           }
-          h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].title2, w);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
-          hc = cm_GetSlotValue(h);
-          cm_SendOwnership(b->id, hc->netId, hc->netId);
-          cm_SendMoveGoods(hc->netId, -1, ai_TownSlot,
-                           gm_PlayerFactor(3000, ai_TownSlot));
-          if (nch < 0x10) {
-            ch2[nch] = hc;
-            nch++;
-          }
-          if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
-            if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
-              cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
-              cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
-            } else {
-              cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
-            }
-          }
-          cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
-          if (cl->kind == gt_GELDLEIHE)
-            cm_SendMoveGoods(hc->netId, -1, ai_TownSlot,
-                             gm_PlayerFactor(6000, ai_TownSlot));
-          init_Betrieb(b);
-          cm_EndSendGroup();
-          cnt[bk]++;
         }
+        h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].title2, w);
+        while (cm_GetSlotState(h) == CM_SLOT_PENDING)
+          sv_PumpNet();
+        hc = cm_GetSlotValue(h);
+        cm_SendOwnership(b->id, hc->netId, hc->netId);
+        cm_SendMoveGoods(hc->netId, -1, ai_TownSlot,
+                         gm_PlayerFactor(3000, ai_TownSlot));
+        if (nch < 0x10) {
+          ch2[nch] = hc;
+          nch++;
+        }
+        if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
+          if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
+            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
+          } else {
+            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+          }
+        }
+        cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
+        if (cl->kind == gt_GELDLEIHE)
+          cm_SendMoveGoods(hc->netId, -1, ai_TownSlot,
+                           gm_PlayerFactor(6000, ai_TownSlot));
+        init_Betrieb(b);
+        cm_EndSendGroup();
+        cnt[bk]++;
       }
     }
-    while (cm_SendGroupState() == 0) {
-      cm_FlushSendQueue();
-      cm_ReceiveMessages();
-      cm_ExecCommands();
-    }
-    for (i = 0; i < nch; i++) {
-      c = ch2[i];
-      if (c == 0)
-        continue;
-      q = gm_BuildQuery(1, 4, c->id);
-      if (q != 0 && gm_IsHomeType(q) == 0) {
-        r = gm_NearestFreeBuilding(q, 5);
-        if (r == 0)
-          r = gm_NearestFreeBuilding(q, 4);
-      } else {
-        r = gm_BuildQuery(2, 0, gb_BUERGERHAUS, 4, 0xffff);
-        if (r == 0)
-          r = gm_BuildQuery(2, 0, gb_HAUS, 4, 0xffff);
-      }
+  }
+  while (cm_SendGroupState() == 0) {
+    cm_FlushSendQueue();
+    cm_ReceiveMessages();
+    cm_ExecCommands();
+  }
+  for (i = 0; i < nch; i++) {
+    c = ch2[i];
+    if (c == 0)
+      continue;
+    q = gm_BuildQuery(1, 4, c->id);
+    if (q != 0 && gm_IsHomeType(q) == 0) {
+      r = gm_NearestFreeBuilding(q, 5);
       if (r == 0)
-        break;
-      cm_SendBoss(c->netId, r->id);
-      h = cm_SendOwnership(r->id, c->netId, c->netId);
-      while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-        sv_PumpNet();
+        r = gm_NearestFreeBuilding(q, 4);
+    } else {
+      r = gm_BuildQuery(2, 0, gb_BUERGERHAUS, 4, 0xffff);
+      if (r == 0)
+        r = gm_BuildQuery(2, 0, gb_HAUS, 4, 0xffff);
     }
-    for (; i < nch; i++) {
-      if (ch2[i] != 0)
-        cm_SendMoveGoods(ch2[i]->netId, -1, ai_TownSlot,
-                         gm_BuildingKindValue(4));
-    }
+    if (r == 0)
+      break;
+    cm_SendBoss(c->netId, r->id);
+    h = cm_SendOwnership(r->id, c->netId, c->netId);
+    while (cm_GetSlotState(h) == CM_SLOT_PENDING)
+      sv_PumpNet();
+  }
+  for (; i < nch; i++) {
+    if (ch2[i] != 0)
+      cm_SendMoveGoods(ch2[i]->netId, -1, ai_TownSlot,
+                       gm_BuildingKindValue(4));
   }
   cm_BeginSendGroup();
   for (k = 0; k < 0x100; k++) {
@@ -2442,20 +2438,18 @@ void init_OpenTown(void) {
     o = b->owner;
     if (o != 0xffff && (cls[cl->kind] == 2 || cls[cl->kind] == 1) &&
         (ai_Chars[o].kind == AICHAR_COMPUTER || ai_Chars[o].kind == AICHAR_FOUNDER)) {
-      if (init_AiTown != 0) {
-        if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
-          if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
-            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
-            cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
-          } else {
-            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
-          }
+      if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
+        if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
+          cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+          cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
+        } else {
+          cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
         }
-        cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].title2,
-                         ai_BTypesPtr[b->type].jobs[0]);
-        cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
-        init_Betrieb(b);
       }
+      cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].title2,
+                       ai_BTypesPtr[b->type].jobs[0]);
+      cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
+      init_Betrieb(b);
     } else if (cls[cl->kind] == 0 && o == 0xffff) {
       cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
     }
@@ -2982,18 +2976,6 @@ int init_SetupNewGame(int n) {
   cm_EchoHereBegin();
   init_StartNewGame(
       0); /* the original call pushes one argument (0x511422), which the callee does not read */
-  if (main_StartHouseCheat != 0) {
-    i = 0;
-    p = (char *)&ai_Chars[0].kind;
-    do {
-      if (*p == 6) {
-        main_GiveStartBuildings(i);
-        break;
-      }
-      p += 0x21c;
-      i++;
-    } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
-  }
   if ((int)ai_Towns[n].maxPlayers - ai_NumPlayers > 0) {
     tab[0] = 0x18;
     tab[1] = 0x27;

@@ -781,11 +781,9 @@ int ai_CondPlayerHoldsNoBuilding(AICHAR *c, G13TYPE *t) {
   return 1;
 }
 
-int ai_MissionForceDone =
-    0; /* 0x6f0728, 1: the next fulfilled test passes once (no writer in the build) */
 
 /* 0x4b4f00, 1 if mission m is fulfilled (the condition of its type; 11 / 19 / 23 / 28 / 40: events counted by
-   ai_CountMissionEvent). ai_MissionForceDone == 1 passes once and clears (a debug / scripted completion) */
+   ai_CountMissionEvent) */
 int ai_IsMissionFulfilled(G13MIS *m) {
   G13TYPE *t;
   AICHAR *c;
@@ -793,10 +791,6 @@ int ai_IsMissionFulfilled(G13MIS *m) {
   t = ai_GetMissionType(m->type);
   if (!ai_GameState || t == 0)
     return 0;
-  if (ai_MissionForceDone == 1 && ai_MissionMode >= 0 && ai_MissionMode <= 5) {
-    ai_MissionForceDone = 0;
-    return 1;
-  }
   c = gm_FindChar(m->owner);
   if (c == 0)
     return 0;

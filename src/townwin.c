@@ -61,7 +61,6 @@ extern int gm_CntNodeTree;
 
 extern GAPDATA full_data_602568[];
 
-extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): set, the '-' key opens the mistress window in the study (ai_StudyContact) and the enter key posts the tavern message 0x74 (ai_TavernContact) */
 
 extern int ai_PermsDirty;
 

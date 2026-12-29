@@ -1484,121 +1484,6 @@ void main_Menue(void) {
   }
   msx_SetFadeTime(5000);
 }
-/* 0x534040, gives the player p the start buildings: the home (kind 6, named "Home-Sweet-Home", its 0x13 objects
-   shown by the character's slots, the start messages 0x15 / 0x17 / 0x18 / 0x14 to its id) and the buildings of
-   the kinds 0x20 (master and owner p, three 3d messages), 0x2a, 0x1e, 0x1f, 0x12, 0x14, 0x32, 0x21, 0x19, 0x34,
-   0x36 (gm_AssignBuilding); the stores (gm_Query 2, 6, 0, 0x2a) of 0x20, 0x2a, 0x32 and 0x34 get their start
-   goods as one message group whose completion is awaited (cm_SendGroupState, pumping the net). */
-
-void main_GiveStartBuildings(int p) {
-  AIBLD *b;
-  AIOBJ *o;
-  AIOBJ *l;
-  int i;
-
-  b = gm_BuildQuery(1, 0, 6);
-  if (b != 0) {
-    strcpy(b->name, "Home-Sweet-Home");
-    gm_AssignBuilding(b, p, p);
-    l = gm_Query(b->objList, 1, 0, 0x13);
-    if (l != 0)
-      gm_ShowSlotObjects(b, l, p);
-    cm_SendExSellObject(b->id, -1, 0x15, 1, ai_TownSlot, 0);
-    cm_SendExSellObject(b->id, -1, 0x17, 1, ai_TownSlot, 0);
-    cm_SendExSellObject(b->id, -1, 0x18, 1, ai_TownSlot, 0);
-    cm_SendExSellObject(b->id, -1, 0x14, 1, ai_TownSlot, 0);
-  }
-  b = gm_BuildQuery(1, 0, 0x20);
-  if (b != 0) {
-    b->masterId = (unsigned short)p;
-    b->owner = (unsigned short)p;
-    i = 3;
-    do {
-      cm_SendHire(b, AICHAR_WORKER, 10, 0);
-      i--;
-    } while (i != 0);
-    o = gm_Query(b->objList, 2, 6, 0, 0x2a);
-    if (o != 0) {
-      cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 0x19, ai_TownSlot, 0);
-      cm_EndSendGroup();
-      while (cm_SendGroupState() == 0)
-        sv_PumpNet();
-    }
-  }
-  b = gm_BuildQuery(1, 0, 0x2a);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    o = gm_Query(b->objList, 2, 6, 0, 0x2a);
-    if (o != 0) {
-      cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 0x14, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d7, 0xf, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d6, 0xf, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x158, 10, ai_TownSlot, 0);
-      cm_EndSendGroup();
-      while (cm_SendGroupState() == 0)
-        sv_PumpNet();
-    }
-  }
-  b = gm_BuildQuery(1, 0, 0x1e);
-  if (b != 0)
-    gm_AssignBuilding(b, p, p);
-  b = gm_BuildQuery(1, 0, 0x1f);
-  if (b != 0)
-    gm_AssignBuilding(b, p, p);
-  b = gm_BuildQuery(1, 0, 0x12);
-  if (b != 0)
-    gm_AssignBuilding(b, p, p);
-  b = gm_BuildQuery(1, 0, 0x14);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    cm_SendExSellObject(b->id, -1, 0xf7, 1, ai_TownSlot, 0);
-  }
-  b = gm_BuildQuery(1, 0, 0x32);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    o = gm_Query(b->objList, 2, 6, 0, 0x2a);
-    if (o != 0) {
-      cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1cb, 10, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1cc, 10, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 10, ai_TownSlot, 0);
-      cm_EndSendGroup();
-      while (cm_SendGroupState() == 0)
-        sv_PumpNet();
-    }
-  }
-  b = gm_BuildQuery(1, 0, 0x21);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    gm_Query(b->objList, 2, 6, 0, 0x2a);
-  }
-  b = gm_BuildQuery(1, 0, 0x19);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    gm_Query(b->objList, 2, 6, 0, 0x2a);
-  }
-  b = gm_BuildQuery(1, 0, 0x34);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    o = gm_Query(b->objList, 2, 6, 0, 0x2a);
-    if (o != 0) {
-      cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1cb, 10, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1cc, 10, ai_TownSlot, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 10, ai_TownSlot, 0);
-      cm_EndSendGroup();
-      while (cm_SendGroupState() == 0)
-        sv_PumpNet();
-    }
-  }
-  b = gm_BuildQuery(1, 0, 0x36);
-  if (b != 0) {
-    gm_AssignBuilding(b, p, p);
-    gm_Query(b->objList, 2, 6, 0, 0x2a);
-  }
-}
 
 /* 0x5344f0, puts a person (the template model name n of the list TXT_M0_PERSOENLICH_CHARAKTER_LISTE_BERUFSGRUPPEN, index k) at the dummy "a" of the scene: the dummy position (0x458a20), a character object (0x403390 (b, pos)) that
    looks along the dummy's heading (0x458810 / 0x4539f0, 0x43b860), walks ("bewegung/gehen", walkSpeed 0.7), is registered as a status text plate (0x52e1c0); returns the new object or 0 */
@@ -3682,75 +3567,6 @@ void main_EndRound(void) {
   amt_TellOpenOffices(&ai_Chars[ai_PlayerId]);
   snd_FadeMusic(1.0f, 2000);
 }
-/* 0x539620, replaces a dead / imprisoned player (character slot p, kind 6 and health 0) by a new figure: with no
-   slot of kind 6 and health left it sets ai_GameOver; the character's events (he_Evts as AIJOB records) whose
-   kind is in la are closed (he_FreeEvent), and a second walk (terminated by lb, comparing la) sets their stage
-   to -1; the kind becomes 5, the name is taken from TXT_MAENNERNAMEN_DEUTSCH (flag9 clear, random 0xbf) or
-   TXT_FRAUENNAMEN_DEUTSCH (random 0x70), seq takes the old ai_NextCharNumber (then raised) and the eight ids are
-   reset; finally every party record (cm_Parties_arr, G28REC) the character is a member of, with a kind 3 .. 9, is
-   cleared (cm_ClearParty; the port's: cancelled, cm_SendCancelParty). */
-
-void main_ReplaceFigure(unsigned p) {
-  int la[15] = {0x5d, 0x11, 0x30, 0x35, 0x42, 0x60, 0x4b, 0x5b,
-                0x5c, 0x5a, 0x46, 0x2e, 0x2d, 0x41, 0};
-  int lb[3] = {0x45, 0x47, 0};
-  AICHAR *ch;
-  AIJOB *e;
-  G28REC *pt;
-  int i, j, n;
-
-  n = 0xffff;
-  for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_PLAYER && ai_Chars[i].health != 0) {
-      n = i;
-      break;
-    }
-  }
-  if (n == 0xffff) {
-    ai_GameOver = 1;
-    return;
-  }
-  if (ai_Chars[p].kind == AICHAR_PLAYER && ai_Chars[p].health == 0) {
-    ch = &ai_Chars[p];
-    e = he_Evts;
-    do {
-      if (e->kind != 0 && e->chr == p) {
-        for (j = 0; la[j] != 0; j++) {
-          if (la[j] == (unsigned char)e->kind) {
-            he_FreeEvent(e);
-            break;
-          }
-        }
-        for (j = 0; lb[j] != 0; j++) {
-          if (la[j] == (unsigned char)e->kind) {
-            e->stage = -1;
-            break;
-          }
-        }
-      }
-      e++;
-    } while ((int)e < (int)(he_Evts + 0x400));
-    ch->kind = AICHAR_COMPUTER;
-    if (ch->sex == 0) {
-      strcpy(ch->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)]);
-    } else {
-      strcpy(ch->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)]);
-    }
-    ch->w050 = (unsigned short)ai_NextCharNumber;
-    memset(ch->relatives, 0xff, sizeof(ch->relatives));
-    ai_NextCharNumber = ai_NextCharNumber + 1;
-    /* the original walks the records by their kind byte, 8 bytes into each */
-    for (pt = cm_Parties_arr; (intptr_t)&pt->kind < (intptr_t)&cm_Parties_arr[96].kind;
-         pt++) {
-      if (pt->used != 0) {
-        if (cm_IsPartyMember(ch->netId, pt) != 0 &&
-            (pt->kind == 3 || pt->kind == 5 || pt->kind == 4 || pt->kind == 6 ||
-             pt->kind == 9 || pt->kind == 7))
-          cm_SendCancelParty(pt->id); /* the port's: the end as a message (cmscene.c, the shared lifetime) */
-      }
-    }
-  }
-}
 /* 0x539870, the end of the round report of the player: the bookkeeping page (BLACK fade, the scroll form
    sv_CreateScrollForm, the loop 0x5309a0 until a click or Enter): the character's wage and goods bought, the
    round record's (AIFIN, gm_PlayerRecord) costs and incomes (texts 0x2005 .. 0x204e), the balance of every
@@ -3758,8 +3574,7 @@ void main_ReplaceFigure(unsigned p) {
    own loans (the loan events, interest * 0.01 * amount, truncated per step), the office wages and the other
    incomes (GMINCOME); then the round parts are rolled into AIFIN.missionMoney and cleared (the port's: at the
    day end, main_CloseRoundFigures). When the balance goes
-   negative (gm_IsBankrupt) a bankruptcy scene party (kind 9) runs and, with main_ReplaceFigureOn set, the
-   figure is replaced (main_ReplaceFigure) */
+   negative (gm_IsBankrupt) a bankruptcy scene party (kind 9) runs */
 
 void main_RoundReport(void) {
   G28REC msg; /* the bankruptcy scene party */
@@ -4009,9 +3824,6 @@ void main_RoundReport(void) {
     if (fade != 0)
       d2_ReleaseFade(fade);
     cm_ExecCutscene(&msg);
-    if (main_ReplaceFigureOn != 0)
-      main_ReplaceFigure(ai_PlayerId);
-    main_ReplaceFigureOn = 0;
   }
 }
 
@@ -4845,8 +4657,6 @@ void main_GameLoop(int ctl) {
   main_SetLoadProgress((int)txt_Ptrs[TXT_LADETEXT + 1], 5);
   ai_ApplyLodOption(); /* the port's: before the town's meshes load, by the game's kind */
   main_StartGame();
-  if ((ai_GameFlags & GAME_NEW) != 0 && main_StartCoupleOn != 0)
-    main_CreateStartCouple();
   main_SetLoadProgress(0, 10);
   if ((ai_GameFlags & (GAME_NEW | GAME_NETSAVED)) != 0) {
     if ((ai_GameFlags & GAME_NETWORK) == 0) {
@@ -5631,8 +5441,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
 #define GAPDATA __declspec(align(1)) unsigned char
 int main_GfxOn =
     1; /* 0x624560, nonzero when the round change shows its pages and fades (main_EndRound, main_RoundReport and main_BeginPlayerRound test it) */
-int init_AiTown =
-    1; /* 0x624564: .data initial 1, no writer in the exe; nonzero = the opening also stocks the free buildings of the class-1 table and sends the computer players' mail (the AI part of the town) */
 int main_AutoSaveOn =
     1; /* 0x62456c, nonzero: the end of a round writes the autosave (main_GameLoop, a single player game not in the menu); never written (reasoned: a switch) */
 int cm_RunCharacters =
@@ -5748,12 +5556,8 @@ struct MSXTRACK *main_MenuSong =
     0; /* 0x6f2418, the main menu's song (main_Menue) */
 int main_Movie =
     0; /* 0x6f241c, the id mov_Open gave the movie that plays (intro movies, outro.mpg) */
-int main_StartCoupleOn =
-    0; /* 0x6f2428, nonzero: main_GameLoop creates the starting couple (main_CreateStartCouple) after main_StartGame in a single player game; no writer in the image */
 int main_TextureDivider =
     0; /* 0x6f242c, the Gfx/TextureDivider key of game.INI */
-int main_StartHouseCheat =
-    0; /* 0x6f2430, no writer in the exe: nonzero gives the first kind 6 character its start house ( */
 int main_NetStart = 0; /* the port's: HOST= or IP= on the command line (main.h) */
 int main_AutoPlay = 0; /* the port's: AUTOPLAY on the command line (main.h) */
 int main_Minimized = 0; /* the port's: MINIMIZED on the command line (main.h) */
@@ -5768,8 +5572,6 @@ int main_MoneyCheat =
     0; /* 0x6f2444, set from the command line switch "MO_MONEY" (main.c); nonzero gives 500000 start money instead of 2000 and the first kind 6 character its starter buildings */
 int gm_AllowAll = 0;        /* 0x6f2448 */
 int cm_FightFixedLight = 0; /* 0x6f244c */
-int ai_DebugHotkeys =
-    0; /* 0x6f2450, a debug switch (no writer in the exe): lc.c's study / tavern keys */
 int main_DevMenu =
     0; /* 0x6f245c, nonzero: the main menu shows the data-tool buttons */
 int main_TextReopen = 0;     /* 0x6f2460 */
@@ -5810,8 +5612,6 @@ unsigned char ai_GameState = 0; /* 0x6f25ac */
 unsigned char main_GameEnded =
     0; /* 0x6f25ad, nonzero when the player has reached the game's goal: the round start plays the fanfare and the outro (cleared at the game start) */
 unsigned char sv_MenuOpen = 0; /* 0x6f25ae, 1 while a menu screen runs */
-int main_ReplaceFigureOn =
-    0; /* 0x6f25b0, nonzero: a bankrupt player's figure is replaced (main_RoundReport calls main_ReplaceFigure then clears it); no writer in the image */
 int main_QuitProgram =
     0; /* 0x6f25b4, set by quit / Escape / WM_QUIT: WinMain exits */
 unsigned short ai_PlayerId =
