@@ -7159,10 +7159,12 @@ void he_RunDelay(AIJOB *e) {
   e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x5525a0, the run handler of the conversion event 0x81 (its alloc handler he_StartDue): while it has rounds and
-   characters left, each round (a day apart) turns up to n = min(left, ceil(left + rounds)) characters whose b00c
-   (the kind the person tooltip names) is `from` to the other kind (1 - from, a field delta of AICHAR +0xc), walking
-   the 0x300 characters from a random one (ids in use, kinds up to 4); found fewer than n, it tries again 5 minutes
-   later. A negative stage, no rounds or no characters left free the event, flag 4 of opts holds it */
+   characters left, each round (a day apart) turns n = ceil(left / rounds) characters whose b00c (the kind the person
+   tooltip names) is `from` to the other kind (1 - from, a field delta of AICHAR +0xc), walking the 0x300 characters
+   from a random one (ids in use, kinds up to 4); found fewer than n, it is posted with stage -1 5 minutes later,
+   which ends it. A negative stage, no rounds or no characters left free the event.
+   The original's n was min(left, ceil(left + rounds)), every one left in the first round, and a short round did not
+   count off the ones it turned */
 void he_RunConversion(AIJOB *e) {
   AIJOB *cv = e;
   int cnt = 0;
@@ -7174,10 +7176,7 @@ void he_RunConversion(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  n = (int)((double)cv->convertLeft <
-                    ceil((double)(cv->convertLeft + cv->convertRounds))
-                ? (double)cv->convertLeft
-                : ceil((double)(cv->convertRounds + cv->convertLeft)));
+  n = (cv->convertLeft + cv->convertRounds - 1) / cv->convertRounds;
   ring = util_Random(0x300);
   left = 0x300;
   while (left != 0) {
@@ -7194,6 +7193,7 @@ void he_RunConversion(AIJOB *e) {
     left--;
     ring = (ring + 1) % 0x300;
   }
+  cv->convertLeft -= cnt;
   if (cnt < n) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 5, 0);
@@ -7201,7 +7201,6 @@ void he_RunConversion(AIJOB *e) {
     return;
   }
   cv->convertRounds--;
-  cv->convertLeft -= n;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->exSlot = cm_SendExSetHE(0, e);
