@@ -241,14 +241,14 @@ after it is dropped. A question still open on a machine then is closed. The coun
 the voter's slot, the ties and draws come from the party's seed, and its outcome is logged for the cutscene
 (`cm_SessionLog`); so are the trial's (`cm_TrialLogOf`: its crimes, answers, votes and sentence) and the auction's
 (`cm_AuctionLogOf`: its rounds and winner). The trial's bookings come at its end (the crimes retired, the fees, the
-sentence, the mercy's and the robe's relations), as do the auction's (the winner's payment, 9/10 to the town's chest and
-1/10 to the holder of office 0xb, the building's ownership, price and year; without a winner the town keeps it). The
-birth's and the death's cutscenes ask (the child's name; whether the insured plays on, else the heir the family tree
-picks, whose take-over is the answer), so they are shown while the run is open; the death's party stays until the end,
-so its event's estate handover (he_c.c) waits for the answer. The other cutscenes are presentation after the end, on
-each machine that would have run them (`cm_PartyOwed`; the council's on every member's), from a copy. The sale's
-relations are applied once, where every machine of the original ran it and sent them. The run's stage, deadline, humans
-asked, those done and answers are saved and in netsum's party rows.
+sentence, the mercy's and the robe's relations), as do the auction's (the winner's last bid, also when its last round
+had none, 9/10 to the town's chest and 1/10 to the holder of office 0xb, the building's ownership, price and year;
+without a winner the town keeps it). The birth's and the death's cutscenes ask (the child's name; whether the insured
+plays on, else the heir the family tree picks, whose take-over is the answer), so they are shown while the run is open;
+the death's party stays until the end, so its event's estate handover (he_c.c) waits for the answer. The other cutscenes
+are presentation after the end, on each machine that would have run them (`cm_PartyOwed`; the council's on every
+member's), from a copy. The sale's relations are applied once, where every machine of the original ran it and sent them.
+The run's stage, deadline, humans asked, those done and answers are saved and in netsum's party rows.
 
 A network game's clock runs while a run waits, so the world goes on: a voter, holder, challenger or applicant who died
 or whose human left by the end takes no part in the council (a vote for such an applicant counts as none), a trial one

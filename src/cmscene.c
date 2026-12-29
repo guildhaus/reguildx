@@ -4546,6 +4546,9 @@ static int cm_NextAuction(G28REC *m, CMPARTYRUN *r) {
     } else
       a->req.bids[i] = -1;
   }
+  /* @original 0x4e1a80: a round without bids left the leader's bid at -1, which the winner then paid */
+  if (nbid == 0 && a->best != -1 && r->phase > 0)
+    a->req.bids[a->best] = a->leading[r->phase - 1];
   a->nbid[r->phase] = nbid;
   a->leading[r->phase] = a->best != -1 ? a->req.bids[a->best] : -1;
   netsum_Trace("party %d: auction round %d, %d bids, the lead %d at %d", m->id, r->phase, nbid, a->best,
