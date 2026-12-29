@@ -302,7 +302,7 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
   walk is stepped and avoids the others as a body of the shown scene, at the cutscene's speed (ch.c
   `ch_WalkSpeedFactor`).
 - Phase 2 follows a won capture whose attacker is a human (`cm_FightCaptures`): he is asked what becomes of the
-  building until 120 s and a margin have passed; without an answer the box's 0 (escape) applies.
+  building until 120 s and a margin have passed; without an answer it is 0, honour.
 - At the run's end every machine books the end in place (`cm_FightFinish`), drawing from the run's generator: the
   weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
   bounty. Then it carries the fighters' health back and drops the scene, unless it shows it.

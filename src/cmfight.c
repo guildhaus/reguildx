@@ -4018,7 +4018,9 @@ void cm_FightFinish(G28REC *p, int answer) {
   } else if (ca != 0 && (a->fight.flags & 2) && side == cm_FightAttacker && AICHAR_IS_HUMAN(cm_FightAttacker->kind)) {
     /* the attacker's choice: 1 the building taken, 2 the robbery, 3 the riot, 0 honour, as the box gives it */
     n = answer >= 0 && answer <= 4 ? answer : 0;
-    if (cm_NoPossession(ca))
+    /* @original a wood, mine or quarry's box offers no possession, so its values were moved up by one; honour's 0 was
+       too and took the building */
+    if (cm_NoPossession(ca) && n != 0)
       n++;
     e->choice = n;
     if (n == 1) {
