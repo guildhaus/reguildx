@@ -188,7 +188,7 @@ void cm_DrawFightTime(void) {
 }
 /* 0x4d8c40, frees the 16 slots of 0x92ca80 */
 
-void cm_DeleteSceneChars() {
+void cm_DeleteSceneChars(void) {
   int i;
 
   for (i = 0; i < 16; i++) {
