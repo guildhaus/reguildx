@@ -837,7 +837,6 @@ int ai_PokerShowdown(void) {
   default:
     return w;
   }
-  return w;
 }
 /* 0x4a8520, deals three cards to each seat (the first two hidden, the third open) */
 
