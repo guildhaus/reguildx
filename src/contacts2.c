@@ -203,6 +203,12 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
   d2_CloseView(wnd);
 }
 
+/* the chat window as ai_AmountMenu's pick: 0, nothing picked, as the menu's other windows return when they end
+   without a deed (@original passes the void window itself, and the menu tests whatever eax holds) */
+static int ai_TailorChatPick(AICHAR *req, int n) {
+  ai_TailorChatWindow(req, n);
+  return 0;
+}
 /* 0x5d8360, the tailor contact prompt (198 B), reached from the production-building contact
    listener 0x5d8420 (its contact_PLAUSCH branch): when the character's flags1cc (+0x1cc of
    ai_Chars[ai_PlayerId]) has bit 0x20000, the message box 0x521150 shows TXT_MN_PLAUSCH_HALTEN_BEREITS_ANGEWENDET
@@ -226,10 +232,7 @@ void ai_TailorContact(AIBLD *building, AIOBJ *arg) {
     req.flags = 1;
     req.mode = 0x400;
     req.kind = 6;
-    /* clang-format off */
-    ai_AmountMenu(&req, txt_Ptrs[TXT_MN_PLAUSCH_HALTEN_2D_AUSWAHL], "", (int (*)(AICHAR *, int))ai_TailorChatWindow);  /* @original: a
-                                       void window as the int pick callback; the menu tests whatever eax holds */
-    /* clang-format on */
+    ai_AmountMenu(&req, txt_Ptrs[TXT_MN_PLAUSCH_HALTEN_2D_AUSWAHL], "", ai_TailorChatPick);
   }
   sv_CameraFollow();
 }

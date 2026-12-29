@@ -8753,6 +8753,12 @@ void ai_MoneyLenderInfoWindow(AICHAR *ch, int n) {
   }
   d2_CloseView(win);
 }
+/* the info window as ai_AmountMenu's pick: 0, nothing picked, as the menu's other windows return when they end
+   without a deed (@original passes the void window itself, and the menu tests whatever eax holds) */
+static int ai_MoneyLenderInfoPick(AICHAR *ch, int n) {
+  ai_MoneyLenderInfoWindow(ch, n);
+  return 0;
+}
 /* 0x59df10, the fortune overview of the money lender (the contact_VERMOEGENSUEBERSICHT of 0x59df80) through
    the amount menu 0x5c1130: the config (mode 0x400, kind 6, the filter gypsyFilter, the rest cleared), the
    text 0x18ec and the callback 0x59dc00 (the info window), then the camera follows; bld is not read */
@@ -8768,10 +8774,7 @@ void ai_FortuneOverview(AIBLD *bld) {
   cfg.classMask[0] = (unsigned int)gypsyFilter;
   cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
   txt_Format(text, TXT_MN_VERMOEGENSUEBERSICHT_INFOZEILE);
-  /* clang-format off */
-  ai_AmountMenu(&cfg, text, 0, (int (*)(AICHAR *, int))ai_MoneyLenderInfoWindow);  /* @original: a void window as the
-                                         int pick callback; the menu tests whatever eax holds at its return */
-  /* clang-format on */
+  ai_AmountMenu(&cfg, text, 0, ai_MoneyLenderInfoPick);
   sv_CameraFollow();
 }
 /* 0x59df80, the money lender contact listener (288 B): the pump 0x5309a0 (0x59df80, 0x67fff) and the lookups

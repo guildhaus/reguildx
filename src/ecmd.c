@@ -641,9 +641,11 @@ int ocmd_DeleteRain(void **rain) {
   d3t_DeleteRain(*rain);
   return 0;
 }
-/* 0x40eac0, callback of CreateParticle: a stream of particles falling from y = 100 */
+/* 0x40eac0, callback of CreateParticle: a stream of particles falling from y = 100; it respawns them, so it keeps
+   the system until its owner ends it (@original returns nothing, and par_Draw / par_StepAll keep or delete the system
+   by whatever eax holds) */
 
-void ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time) {
+char ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time) {
   int i;
   double dt;
 
@@ -670,6 +672,7 @@ void ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time) {
     ps->particles[i].a =
         (unsigned char)max(0.0, ps->particles[i].pos.y * 1.5 - 20.0);
   }
+  return 1;
 }
 /* 0x40ec70, creates a 100-particle "blut" system attached to *parent with ocmd_ParticleCB (a stream falling from
    y = 100) and lays its particles out; returns it */
@@ -682,7 +685,7 @@ int ocmd_CreateParticle(void **parent) {
   flags.all = 0;
   flags.b[0] = 0x7f;
   flags.b[2] |= 3;
-  ps = par_Create(100, "blut", flags, 1.0f, *parent, (D3PARTCB)ocmd_ParticleCB);
+  ps = par_Create(100, "blut", flags, 1.0f, *parent, ocmd_ParticleCB);
   for (i = 0; i < 100; i++) {
     ps->particles[i].pos.x = 0.0f;
     ps->particles[i].pos.y = i * 0.16f;

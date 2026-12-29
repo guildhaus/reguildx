@@ -215,7 +215,7 @@ typedef struct PARPOINT {
 } PARPOINT;
 
 char d3t_BloodCB(D3PARTSYS *ps, unsigned long time);
-void ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time);
+char ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time);
 
 /* the port's: before a callback's step, each particle's place, which the frames until the next step draw from.
    The callbacks step once a tick, when the time has moved on; the blood's two move their particles at every call
@@ -226,7 +226,7 @@ static void par_TakeFrom(D3PARTSYS *ps) {
 
   if (ps->drawTick == d3_Time)
     return;
-  if (ps->callback == d3t_BloodCB || ps->callback == (D3PARTCB)ocmd_ParticleCB)
+  if (ps->callback == d3t_BloodCB || ps->callback == ocmd_ParticleCB)
     ps->drawSpan = 0;
   else
     ps->drawSpan = d3_Time - ps->drawTick;
