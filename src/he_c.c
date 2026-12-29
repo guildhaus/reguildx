@@ -7617,7 +7617,12 @@ void he_RunBurn(AIJOB *ev) {
   }
   }
 }
-/* 0x5652b0, the allocation handler of the storm (WIRBELSTURM) event 0x50: the buildings of kind 6 (gm_BuildQuery (1, 6) / gm_BuildNext) that are no home / type 10 and have a scene object are collected (at most 0x100); stormBlds[1..15] = -1, stormBlds[0] is the target: the event's own building id, else a random pick of the list; the nearby ones within radius +0xf0 (d3_VecEqual on their scene positions) become stormBlds[1..15]; the two words +0x100 / +0x104 = 0; the due clock is now */
+/* 0x5652b0, the allocation handler of the storm (WIRBELSTURM) event 0x50: the buildings of kind 6 (gm_BuildQuery (1, 6)
+   / gm_BuildNext) that are no home / type 10 and have a scene object are collected (at most 0x100); stormBlds[1..15] =
+   -1, stormBlds[0] is the target: the event's own building id, else a random pick of the list; the nearby ones within
+   radius +0xf0 (d3_VecEqual on their scene positions) become stormBlds[1..15]; the two words +0x100 / +0x104 = 0; the
+   due clock is now.
+   The port's: it sets stormDue, which nothing in the original set, so its storms never damaged a building */
 
 void he_AllocStorm(AIJOB *ev) {
   AIBLD *list[0x100];
@@ -7647,12 +7652,12 @@ void he_AllocStorm(AIJOB *ev) {
   }
   ev->stormW100 = 0;
   ev->stormW104 = 0;
+  ev->stormDue = 1;
   ev->end = ai_Time_rec;
 }
 /* 0x565410, the run handler of the storm event (type 0x50, its alloc handler 0x5652b0): state 0 writes the storm forecast into
    sv_Weather for the three hours after now (clouds 1000, storm 3) and runs again two hours ahead; state 1 damages the stock of
    the 16 buildings the alloc handler collected (gm_ChangeBuildingState, -(random(5) + 5)) once, then frees the record.
-   Nothing sets stormDue (the alloc handler leaves it, the messages' word is 0), so no storm damages a building.
    The port's: one record for the town in the events' region on every machine, where the original's copy on every
    machine wrote the forecast and its active copy alone damaged the buildings */
 
