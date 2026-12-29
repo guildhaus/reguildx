@@ -380,13 +380,9 @@ int ch_Delete(CHARACTER *ch) {
   }
   return 0;
 }
-/* the port's: each slot's character's place in the order of creation, which ties ch_Order's names: a shared
-   script's figures share a name ("hausbau_char_1"), are created in the same order on every machine and take slots in
-   another (evt.h evt_Share) */
-static unsigned int ch_Born[CH_MAX];
 static unsigned int ch_Births;
 
-unsigned int ch_Birth(const CHARACTER *ch) { return ch_Born[ch->id]; }
+unsigned int ch_Birth(const CHARACTER *ch) { return ch->birth; }
 
 /* 0x4029c0, allocates an empty character and takes the first free list slot (0 when the list is full) */
 
@@ -400,7 +396,7 @@ CHARACTER *ch_Alloc(void) {
   if (i < CH_MAX) {
     ch_List[i] = ch;
     ch->id = i;
-    ch_Born[i] = ++ch_Births;
+    ch->birth = ++ch_Births;
     return ch;
   }
   mem_Free(ch);
@@ -417,7 +413,7 @@ CHARACTER *ch_AllocAt(int id) {
     return 0;
   ch_List[id] = ch;
   ch->id = id;
-  ch_Born[id] = ++ch_Births;
+  ch->birth = ++ch_Births;
   return ch;
 }
 /* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none */
@@ -891,6 +887,10 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
   ch->next->refs++;
   return ch->next;
 }
+/* the port's: a morph's name by the character's birth, unique in the process. The original named it by the
+   record's address, which a later character can have, in this game or in the next one of the same process: a morph
+   still cached under that name made its ch_StopAnim skip the morph and the root motion, on that machine alone */
+void ch_MorphName(const CHARACTER *ch, char *name) { sprintf(name, "morph_%u", ch->birth); }
 /* the port's: frees a morph that found no free slot. The original left it in the cache, unplayed, until a full
    cache dropped it, which each machine's frames decide; meanwhile ch_StopAnim, which finds it by its name, did
    nothing */
@@ -909,7 +909,7 @@ void ch_StopAnim(CHARACTER *ch) {
   D3ANIMSLOT *s;
 
   if (ch->slot) {
-    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+    ch_MorphName(ch, name);
     if (!d3_FindAnim(name)) {
       if (obj->info &&
           d3anim_CreateMorphAnim(obj->info->mesh, ch->slot->data,
@@ -944,7 +944,7 @@ void ch_ReleaseMorph(CHARACTER *ch) {
   D3ANIMDATA *a;
 
   if (ch->morph) {
-    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+    ch_MorphName(ch, name);
     d3_ReleaseTexture(&ch->obj->material->surf[0], name);
     a = d3_FindAnim(name);
     d3anim_Release(a, 1);
@@ -976,7 +976,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   if (ch->morph) {
     if (!(ch->morph->flags.b[1] & 0x20))
       return;
-    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+    ch_MorphName(ch, name);
     d3_ReleaseTexture(&obj->material->surf[0], name);
     a = d3_FindAnim(name);
     d3anim_Release(a, 1);
@@ -988,7 +988,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   if (!ch->morph && ch->slot) {
     s = ch->slot;
     i = ch->next->first != -1 ? ch->next->first : 0;
-    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+    ch_MorphName(ch, name);
     a = ch->slot->data;
     n = ch->next->frames[i].time - a->frames[ch->slot->frame].time;
     n = (n + a->frames[a->nframes - 1].time) / 2;
@@ -1831,7 +1831,7 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
   return 1;
 }
 /* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
-   other ties by their creation (ch_Born), rebuilt by ch_Update for its step. A machine gives a new character the
+   other ties by their creation (CHARACTER.birth), rebuilt by ch_Update for its step. A machine gives a new character the
    first free slot, and its own characters (a cutscene's) take slots too, so the slots of the shared ones come in
    another order on each machine; a character's step reads the steps of those before it (their walks, contacts and
    waits), and the neighbours (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on
@@ -1845,8 +1845,8 @@ static int ch_OrderCmp(const void *a, const void *b) {
 
   if (r == 0)
     r = anm_Index(ch_List[i]) - anm_Index(ch_List[j]);
-  if (r == 0 && ch_Born[i] != ch_Born[j])
-    r = ch_Born[i] < ch_Born[j] ? -1 : 1;
+  if (r == 0 && ch_List[i]->birth != ch_List[j]->birth)
+    r = ch_List[i]->birth < ch_List[j]->birth ? -1 : 1;
   return r != 0 ? r : i - j;
 }
 
@@ -3651,7 +3651,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   char name[0x60];
 
   if (ch->morph) {
-    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+    ch_MorphName(ch, name);
     d3_ReleaseTexture(&ch->obj->material->surf[0], name);
     ad = d3_FindAnim(name);
     d3anim_Release(ad, 1);

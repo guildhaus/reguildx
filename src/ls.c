@@ -587,7 +587,7 @@ int ls_WritePlayerRecords(VFSFILE *f) {
    scene pointers as their ids, ref54 and picture less their bases 0x59a / 0x639). Returns 1, 0 when a write fails. */
 
 /* the port's: the bodies saved (ls_WriteSceneRecords), in their order there, and their ids in the save: their places
-   in it. The ids, ch_List's slots, are each machine's (ch.c ch_Born) */
+   in it. The ids, ch_List's slots, are each machine's (ch.c ch_Alloc) */
 static CHARACTER *ls_BodyList[CH_MAX];
 static int ls_BodyIds[CH_MAX];
 static int ls_Bodies;
@@ -900,7 +900,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         }
     }
     /* the port's: the actions in the order of their bodies here and of each body's queue, their links and bodies as
-       indices of that order, and the free records after them: the slots are each machine's (ch.c ch_Born) */
+       indices of that order, and the free records after them: the slots are each machine's (ch.c ch_Alloc) */
     n = 0;
     for (i = 0; i < CH_QUEUE; i++)
         ls_ActionOrder[i] = -1;

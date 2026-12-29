@@ -114,7 +114,7 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
 
   ch->next = 0;
   if (ch->morph) {
-    sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+    ch_MorphName(ch, name);
     d3_ReleaseTexture(&ch->obj->material->surf[0], name);
     ad = d3_FindAnim(name);
     d3anim_Release(ad, 1);
@@ -543,7 +543,7 @@ void ch_ActWalkCells(CHACTION *a) {
     }
     if (!a->count) {
         if (ch->morph) {
-            sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+            ch_MorphName(ch, name);
             d3_ReleaseTexture(&ch->obj->material->surf[0], name);
             ad = d3_FindAnim(name);
             d3anim_Release(ad, 1);
@@ -589,7 +589,7 @@ void ch_ActWalkCells(CHACTION *a) {
         if (restart) {
             ch->next = 0;
             if (ch->morph) {
-                sprintf(name, "morph_%i", (int)(intptr_t)ch); /* the record's address names its morph */
+                ch_MorphName(ch, name);
                 d3_ReleaseTexture(&ch->obj->material->surf[0], name);
                 ad = d3_FindAnim(name);
                 d3anim_Release(ad, 1);

@@ -50,7 +50,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   D3PATH *
       turnAnim; /* 0x78, the path animation a turn action created (CH_ANIM078) */
   struct D3ANIMSLOT
-      *morph;              /* 0x7c, blend between two animations ("morph_%i") */
+      *morph;              /* 0x7c, blend between two animations (ch_MorphName) */
   struct D3ANIMDATA *next; /* 0x80, animation to start next */
   signed char nextloops;   /* 0x84 */
   signed char
@@ -143,6 +143,10 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
                    only: the original wrote it into the owner's AICHAR.picture */
   int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
+  /* the port's: its place in this machine's order of creation, never repeated in the process: it ties ch_Order's
+     names (a shared script's figures share a name, "hausbau_char_1", are created in the same order on every machine
+     and take slots in another, evt.h evt_Share) and names its morph (ch_MorphName) */
+  unsigned int birth;
   /* the port's: a building's interior as each machine's presentation (docs/simulation.md, interiors) */
   struct CHACTION *pres;   /* this machine's own actions of a body in a building, run while it has no shared one */
   struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
@@ -562,8 +566,9 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out);             /* 0x405160 (the po
 extern unsigned int ch_TickKey; /* the port's: the tick's key of the characters' shared draws (sv_SimTick) */
 extern int ch_TickStep; /* the port's: nonzero while ch_Update runs as the tick's step (sv_SimTick) */
 unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
-/* the port's: ch's place in this machine's order of creation (ties ch_Order's names) */
-unsigned int ch_Birth(const CHARACTER *ch);
+unsigned int ch_Birth(const CHARACTER *ch); /* the port's: CHARACTER.birth */
+/* the port's: the cache name of ch's morph animation into name (16 bytes or more) */
+void ch_MorphName(const CHARACTER *ch, char *name);
 /* the port's DRAWLOG= (netrec.h): the first n of the town's shown walkers in the step's order into buf, their first
    n carts and the first n animals, those the last drawing put on the screen first, each
    " <kind>:<name>#<birth> <tick x y z> <drawn x y z>" (kind w a walker, c its cart, a an animal; the tick's place,
