@@ -33,6 +33,11 @@ extern const D3VECTOR4 d3_YAxis; /* 0x5ebb94, d3_vec.c */
 
 #define OCMD_DEG 0.017453292f /* degrees to radians */
 
+/* the port's: whether the running script waits for a camera flight's end. The camera flies by each machine's frame
+   time (d3t_UpdateCamera), so a shared script (evt.h evt_Share), which steps alike on every machine, does not wait
+   for it: its flight is the machine's presentation */
+static int ocmd_WaitsForCamera(void) { return evt_Cur->mode == 1 && !evt_IsShared(evt_Cur); }
+
 /* 0x40d680, the handle of the object with the name, or 0 after reporting an error */
 int ocmd_GetObjectHandle(char **name) {
   char msg[0x200];
@@ -134,7 +139,8 @@ int ocmd_CreateObjectAtDummy(char **name, D3OBJECT **dummy) {
   return (int)obj;
 }
 /* 0x40d9a0, loads the group *name at the world position of the dummy *dummy with the dummy's angles and relights
-   its objects; 0 when *dummy is NULL */
+   its objects; 0 when *dummy is NULL. The angles are relative to the camera (d3_WorldAngles); the port's: a shared
+   script's are the world's, the same on every machine */
 
 int ocmd_CreateObjectGroupAtDummy(char **name, D3OBJECT **dummy) {
   D3VECTOR rot;
@@ -146,7 +152,13 @@ int ocmd_CreateObjectGroupAtDummy(char **name, D3OBJECT **dummy) {
   d3_PointToWorld(*dummy, &(*dummy)->pos, &pos.v);
   obj = d3_LoadGroup(*name, 0, 0);
   d3_SetObjectPos(obj, &pos.v);
-  d3_WorldAngles(*dummy, &rot);
+  if (evt_IsShared(evt_Cur)) {
+    D3MATRIX m;
+
+    d3_WorldMatrix(*dummy, 0, 1, &m);
+    d3_MatToAngles(&m, &rot);
+  } else
+    d3_WorldAngles(*dummy, &rot);
   d3_SetObjectRot(obj, &rot);
   if (obj)
     d3_RelightObjects(obj);
@@ -542,7 +554,7 @@ int ocmd_CameraFlightEnhanced(int *time, char **a, char **b, char **c, char **d,
     }
     return 0;
   }
-  if (evt_Cur->mode == 1)
+  if (ocmd_WaitsForCamera())
     evt_Cur->waitfn = ocmd_CameraFlightEnhanced;
   if (!d3t_MoveCameraPath(*time / 17, 6, *a, *b, *c, *d, *e, *f))
     evt_Error(evt_Cur, evt_Cur->pc,
@@ -560,7 +572,7 @@ int ocmd_NewCameraFlight(int *time, char **a, char **b, char **c, char **d,
     }
     return 0;
   }
-  if (evt_Cur->mode == 1)
+  if (ocmd_WaitsForCamera())
     evt_Cur->waitfn = ocmd_NewCameraFlight;
   d3t_MoveCameraPath(*time / 14, 6, *a, *b, *c, *d, *e, *f);
   return 1;
@@ -581,7 +593,7 @@ int ocmd_ObjectFlight(D3OBJECT **obj, int *time, char **a, char **b, char **c,
     }
     return 0;
   }
-  if (evt_Cur->mode == 1)
+  if (ocmd_WaitsForCamera())
     evt_Cur->waitfn = ocmd_ObjectFlight;
   if (!*obj) {
     evt_Error(evt_Cur, evt_Cur->pc, "ObjectFlight(): Could not find object");
@@ -611,7 +623,7 @@ int ocmd_ZoomOnObject(int *time, char **name) {
     }
     return 0;
   }
-  if (evt_Cur->mode == 1)
+  if (ocmd_WaitsForCamera())
     evt_Cur->waitfn = ocmd_ZoomOnObject;
   obj = d3_FindObject(0, 0x160, 0, *name);
   if (obj)
