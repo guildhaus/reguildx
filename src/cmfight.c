@@ -234,6 +234,61 @@ void cm_DiscardWeapons(AICHAR *c) {
       cm_SendExSellObject(-1, ch->netId, id, q->count, ai_TownSlot, 0);
   }
 }
+/* the port's: what a fight run here booked, for netsum's fight table, by its party's record until another party takes
+   the record (cm_FightOutcome): its winner, the start dialog's loot, each fighter's health carried back and the
+   weapons lost */
+typedef struct CMOUTCOME {
+  int set; /* 0: none */
+  int party;
+  int winner;
+  int loot;
+  int nHealth;
+  int health[2 * 32]; /* netId, the health added */
+  int nLost;
+  int lost[32]; /* netIds */
+} CMOUTCOME;
+static CMOUTCOME cm_Outcome = {0, -1};            /* the fight running here */
+static CMOUTCOME cm_Outcomes[CM_PARTY_RECORDS]; /* the fights run here, by their party's record */
+
+static void cm_OutcomeBegin(const G28REC *a) {
+  memset(&cm_Outcome, 0, sizeof(cm_Outcome));
+  cm_Outcome.party = a->id;
+  cm_Outcome.winner = -1;
+}
+
+static void cm_OutcomeHealth(const AICHAR *c, int added) {
+  if (cm_Outcome.party == -1 || cm_Outcome.nHealth == 32)
+    return;
+  cm_Outcome.health[2 * cm_Outcome.nHealth] = c->netId;
+  cm_Outcome.health[2 * cm_Outcome.nHealth + 1] = added;
+  cm_Outcome.nHealth++;
+}
+
+static void cm_OutcomeDone(void) {
+  G28REC *p = cm_PartyById(cm_Outcome.party);
+
+  cm_Outcome.set = 1;
+  if (p != 0)
+    cm_Outcomes[p - cm_Parties_arr] = cm_Outcome;
+  cm_Outcome.party = -1;
+}
+
+int cm_FightOutcome(int slot, int *head, const int **health, const int **lost) {
+  CMOUTCOME *o = &cm_Outcomes[slot];
+
+  if (o->set && cm_Parties_arr[slot].id != -1 && o->party != cm_Parties_arr[slot].id)
+    o->set = 0;
+  if (!o->set)
+    return 0;
+  head[0] = o->party;
+  head[1] = o->winner;
+  head[2] = o->loot;
+  head[3] = o->nHealth;
+  head[4] = o->nLost;
+  *health = o->health;
+  *lost = o->lost;
+  return 1;
+}
 /* 0x4cdb80, after a fight, of a character c with the flag 0x20000000: with the chance c->b1c5 in 10 its weapons are
    taken (cm_DiscardWeapons), b1c5 is negated and the owner of its building (a character of kind 6 / 7) gets the news
    0x1bca naming the weapon; returns 1. Else b1c5 becomes 1, the flag is cleared; returns 0 */
@@ -250,6 +305,8 @@ char cm_FightWeaponLoss(AICHAR *ch) {
     neg = c->b1c5;
     if (util_Random(10) < (unsigned char)neg) {
       v = -neg;
+      if (cm_Outcome.party != -1 && cm_Outcome.nLost < 32)
+        cm_Outcome.lost[cm_Outcome.nLost++] = c->netId;
       cm_DiscardWeapons(c);
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(1, 1, (char *)&c->b1c5 - cm_FieldObject, &v);
@@ -2195,8 +2252,10 @@ void cm_EndFightScene(G28REC *rec) {
   for (i = 0; i < 32; i++) {
     if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0) {
       /* the port's GAME_SOLO: single player's one machine takes every fight's health, on its session too */
+      k = gm_FindChar(cm_FightersTbl[i].netId);
+      if (k != 0 && k->kind != AICHAR_GUARD)
+        cm_OutcomeHealth(k, cm_FightersTbl[i].v024 - k->v024);
       if (rec->host == ai_Chars[ai_PlayerId].netId || GAME_SOLO()) {
-        k = gm_FindChar(cm_FightersTbl[i].netId);
         if (k->kind != AICHAR_GUARD)
           gm_AddHealth(k->id, cm_FightersTbl[i].v024 - k->v024);
       }
@@ -4245,6 +4304,7 @@ void cm_RunFight(G28REC *a) {
   }
   if (gm_BuildQuery(1, 1, a->fight.attackerBld) == 0 || bad == 2 || nb == 0)
     return;
+  cm_OutcomeBegin(a);
   if (cm_SkipEvents == 0) {
     cm_SceneDuration = 200;
     cm_FightOwner = a->host;
@@ -4294,7 +4354,10 @@ void cm_RunFight(G28REC *a) {
         txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_MISSLINGT);
       cm_MessageBox((intptr_t)buf, 0x10);
     }
+    cm_Outcome.winner = cm_FightWinner != 0 ? cm_FightWinner->netId : -1;
+    cm_Outcome.loot = cm_FightLootValue;
     cm_EndFightScene(a);
+    cm_OutcomeDone();
     return;
   }
   sa = 0;
@@ -4308,6 +4371,7 @@ void cm_RunFight(G28REC *a) {
       sa = (int)(cm_FightStrength(ch) + sa);
       r = util_Random(10);
       gm_AddHealth(ch->id, -r * 20);
+      cm_OutcomeHealth(ch, -r * 20);
     }
   }
   for (i = 0; i < 16; i++) {
@@ -4317,12 +4381,14 @@ void cm_RunFight(G28REC *a) {
       sb = (int)(cm_FightStrength(ch) + sb);
       r = util_Random(10);
       gm_AddHealth(ch->id, -r * 20);
+      cm_OutcomeHealth(ch, -r * 20);
     }
   }
   if (util_Random(30) + sb > util_Random(30) + sa)
     win = cm_FightAttacker;
   else
     win = cm_FightDefender;
+  cm_Outcome.winner = win != 0 ? win->netId : -1;
   for (i = 0; i < 16; i++) {
     id = a->fight.defenders[i];
     if (id != -1 && (ch = gm_FindChar(id)) != 0)
@@ -4344,6 +4410,7 @@ void cm_RunFight(G28REC *a) {
     c = gm_BuildQuery(1, 1, a->fight.attackerBld);
     cm_LootCarts(a, c, cm_FightAttacker, cm_FightDefender, 100.0f);
   }
+  cm_OutcomeDone();
 }
 /* 0x4d6930, the result of the fight in the record r (+0x354 / +0x358): 0x6f0cf8 set -> 0 and the ransom 0x6f0cfc, else 1 */
 
@@ -4355,6 +4422,7 @@ void cm_FightResult(CMCUTINFO *r) {
     r->result = 1;
 }
 CMFIGHTSIM cm_Sim = {CM_FIGHT_NONE, -1};
+
 
 /* the ticks of the fight's simulation between two orders of one fighter by the autoplay (cm_AutoFight): its orders
    take a turn to arrive */

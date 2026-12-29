@@ -4978,6 +4978,15 @@ static int cm_PartyOwed(G28REC *p) {
     return ai_Chars[ai_PlayerId].partyId == p->id;
   return p->host == ai_Chars[ai_PlayerId].netId && (p->flags & 2);
 }
+int cm_PartyStageHere(const G28REC *p) {
+  const CMPARTYCHECK *k = &cm_PartyChecks[p - cm_Parties_arr];
+  int i;
+
+  for (i = 0; i < CM_PARTY_RECORDS; i++)
+    if (cm_OwedParties[i].id == p->id)
+      return CM_CHECK_ENDED + 1;
+  return k->id == p->id ? k->stage : CM_CHECK_IDLE;
+}
 /* the port's: the cutscenes owed (cm_OwedParties), as the original ran them from its own record after the others
    dropped theirs */
 static void cm_RunOwedParties(void) {

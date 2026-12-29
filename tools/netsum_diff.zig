@@ -4,7 +4,7 @@
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
 //! with the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, evt, errand, sevt, mkt), or the
-//! first whose fight differs where both machines run one (fight, not in the total: nfight above 0 in both). Where a
+//! first whose fight differs where both machines run one (fight, not in the total: its part not empty in both). Where a
 //! log has its .detail file next to it, both states are rebuilt up to that minute from the field changes and the
 //! entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building, "obj 5001
 //! kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object holding it,
@@ -44,8 +44,8 @@ fn judged(part: []const u8) bool {
     return table.inTotal();
 }
 
-/// the fight's part differs where both machines run a fight (nfight above 0): a fight's machines step it alike, the
-/// others have none
+/// the fight's part differs where both machines run a fight (its part not empty): a fight's machines step it alike,
+/// the others have none. nfight counts the outcomes of the fights run here too, which only loc holds (src/netsum.c)
 fn fightDiffers(a: Minute, b: Minute) bool {
     const fight = @tagName(netsum.Table.fight);
     if (!hasFight(a) or !hasFight(b)) return false;
@@ -53,8 +53,10 @@ fn fightDiffers(a: Minute, b: Minute) bool {
 }
 
 fn hasFight(m: Minute) bool {
-    const n = m.value("nfight");
-    return n.len > 0 and !std.mem.eql(u8, n, "0");
+    var empty: [16]u8 = undefined;
+    const v = m.value(@tagName(netsum.Table.fight));
+    _ = std.fmt.bufPrint(&empty, "{x:0>16}", .{netsum.fnv64_basis}) catch unreachable;
+    return v.len > 0 and !std.mem.eql(u8, v, &empty);
 }
 
 /// one summary line: its minute ("year <y> <hh>:<mm>", as written) and its key=value pairs
@@ -615,23 +617,27 @@ test "compare weighs the fight only where both machines run one" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const a = try parseLog(arena,
-        \\year 1 08:00 total=aa fight=1 nfight=0
+        \\year 1 08:00 total=aa fight=cbf29ce484222325 nfight=0
         \\year 1 08:01 total=bb fight=2 nfight=3
         \\year 1 08:02 total=cc fight=3 nfight=3
+        \\year 1 08:03 total=dd fight=cbf29ce484222325 nfight=1
     );
     const b = try parseLog(arena,
-        \\year 1 08:00 total=aa fight=9 nfight=0
+        \\year 1 08:00 total=aa fight=cbf29ce484222325 nfight=0
         \\year 1 08:01 total=bb fight=2 nfight=3
         \\year 1 08:02 total=cc fight=4 nfight=3
+        \\year 1 08:03 total=dd fight=5 nfight=3
     );
+    // a machine of no fight, but with an outcome of an earlier one (in loc, counted in nfight)
     const non_member = try parseLog(arena,
-        \\year 1 08:00 total=aa fight=9 nfight=0
-        \\year 1 08:01 total=bb fight=7 nfight=0
-        \\year 1 08:02 total=cc fight=7 nfight=0
+        \\year 1 08:00 total=aa fight=cbf29ce484222325 nfight=0
+        \\year 1 08:01 total=bb fight=cbf29ce484222325 nfight=1
+        \\year 1 08:02 total=cc fight=cbf29ce484222325 nfight=1
+        \\year 1 08:03 total=dd fight=cbf29ce484222325 nfight=1
     );
     try t.expectEqualStrings("year 1 08:02", compare(&.{ a, b }, .{}).first_diff.?);
     try t.expect(compare(&.{ a, b }, .{ .ignore = &.{"fight"} }).first_diff == null);
-    try t.expect(compare(&.{ a, non_member }, .{}).first_diff == null);
+    try t.expect(compare(&.{ b, non_member }, .{}).first_diff == null);
 }
 
 test "replay and diffStates name the entry and field, local ones marked" {
