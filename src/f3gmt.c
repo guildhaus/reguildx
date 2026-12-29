@@ -1380,7 +1380,9 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
       pos.z = 0;
     }
     if (proto != ob_KARREN_GROSS) {
-      pick = util_Random(3);
+      /* the port's: by the object id, the same on every machine (the save's shared part holds the model); the
+         original drew it from rand(), which a message's handler on arrival draws each machine's own */
+      pick = r->objId % 3;
       if (pick == 0)
         model = ch_Create("arbeiter_KARREN", &pos.v);
       else if (pick == 1)
