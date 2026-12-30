@@ -183,8 +183,8 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
 - Their sends apply in place (the goods, the hire's spawn, the plant), and a run reads a send's value in the run that
   made it (the production's make, the sale's object, the customer spawned, an attack's fight party).
 - The room moves go by message in place; joins and leaves apply in place. A worker leaving the last job of the herbs,
-  the animals or the master's production ends it in place. An ended record is freed at once; in a network game its
-  workers leave it then, single player keeps the original's job on the freed record.
+  the animals or the master's production ends it in place. An ended record is freed at once; its workers leave it
+  then.
 - The player's windows move a worker into or out of a job by the command `job_move`, which every machine applies on
   arrival; a job waiting for its first workers starts work in that move. A join is refused while the building's master
   runs it.
@@ -196,9 +196,9 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
   town, whose bodies every machine has alike, and not the claims in flight. A fight's host is the human of the first
   index still playing; a loot without a fight draws from the region's stream.
 - Where the original freed a job with its workers still on it (a training, a kidnap or an audit cancelled), they leave
-  it in place in every game. A character left on a freed record has the freed reference as his job in a network game
-  (`he_DetachFreedJob`, `WORLD_REF_FREED`): the next record made in that slot may differ between machines, and his
-  next move would end or recount a shared record on one machine alone.
+  it in place in every game. A character left on a freed record has the freed reference as his job in every game
+  (`he_DetachFreedJob`, `WORLD_REF_FREED`): the next record made in that slot is an unrelated one, which his next move
+  would end, free or recount, and in a network game it may differ between machines.
 - The ambush's idle walks and waits draw from the events' stream once for the town, where each copy drew its own; it
   counts only members in the town as at its place.
 - Their group's members are in netsum's total where the business's masters run on every machine, local elsewhere.

@@ -758,12 +758,12 @@ unsigned char he_JobKind(HEEVENT_REF job) {
   return e != 0 ? e->kind : 0;
 }
 
-/* the port's: the job of a character whose record was freed under him, in a network game. The original left his job on
-   the freed slot, which the next record made takes: his next move left that record (sv.c sv_MoveMember), whose kind may
-   end it or drop a member. A record of a kind that is not shared takes its slot from each machine's own pool (ai.h
-   HE_LOCAL_EVENTS), so that move could hit another record on each machine. His job is WORLD_REF_FREED instead, the
-   slot's references stop resolving; his next move leaves nothing, as the cleared slot's kind 0 did. A single player
-   game keeps the original's: his job follows the slot */
+/* the port's: the job of a character whose record was freed under him. The original left his job on the freed slot,
+   which the next record made takes: his next move left that unrelated record (sv.c sv_MoveMember), whose kind may end
+   it, free it or drop a member. In a network game a record of a kind that is not shared takes its slot from each
+   machine's own pool (ai.h HE_LOCAL_EVENTS), so that move could also hit another record on each machine. His job is
+   WORLD_REF_FREED instead, the slot's references stop resolving; his next move leaves nothing, as the cleared slot's
+   kind 0 did */
 static void he_DetachFreedJob(HEEVENT *ev) {
   HEEVENT_REF r = he_EventRef(ev);
   AICHAR *c;
@@ -816,8 +816,7 @@ void he_FreeEvent(HEEVENT *ev) {
     }
   }
   he_EventCnt--;
-  if (!GAME_SOLO())
-    he_DetachFreedJob(ev);
+  he_DetachFreedJob(ev);
   gen = ev->generation;
   memset(ev, 0, sizeof(HEEVENT));
   ev->generation = gen;
