@@ -10,7 +10,8 @@
 //!   the ids do not. -1 for none, -2 for one that names no live record (freed, or its slot reused);
 //! - an extern union holds only the variant the record's `netsumVariant(rec, "field")` names (null: none of them),
 //!   as its other bytes are no state;
-//! - the fields a record names in `netsum_local` go to the machine's own hash, not the total.
+//! - the fields a record names in `netsum_local` go to the machine's own hash, not the total;
+//! - a field named `pad…` is no state: the bytes a layout kept for C keeps between two fields.
 
 const std = @import("std");
 const c_header = @import("c_header.zig");
@@ -49,7 +50,9 @@ pub fn valueCount(comptime T: type) comptime_int {
             .@"packed" => 1,
             else => blk: {
                 var n = 0;
-                for (s.field_types) |F| n += valueCount(F);
+                for (s.field_names, s.field_types) |name, F| {
+                    if (!isPad(name)) n += valueCount(F);
+                }
                 break :blk n;
             },
         },
@@ -67,6 +70,10 @@ pub fn valueCount(comptime T: type) comptime_int {
 
 fn label(comptime name: []const u8) [*:0]const u8 {
     return comptime std.fmt.comptimePrint("{s}", .{name}).ptr;
+}
+
+fn isPad(comptime name: []const u8) bool {
+    return std.mem.startsWith(u8, name, "pad");
 }
 
 fn isLocal(comptime R: type, comptime field: []const u8) bool {
@@ -94,6 +101,7 @@ fn putFields(
 ) void {
     const s = @typeInfo(T).@"struct";
     inline for (s.field_names, s.field_types) |name, F| {
+        if (comptime isPad(name)) continue;
         const path = comptime if (anonymous(T, name)) prefix else prefix ++ c_header.camel(name);
         const was = row.local;
         if (T == R and comptime isLocal(R, name)) row.local = true;

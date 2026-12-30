@@ -44,17 +44,34 @@ pub const Event = extern struct {
     members: Members,
     kind_data: KindData,
 
-    pub fn netsumVariant(_: *const Event, comptime field: []const u8) ?[]const u8 {
+    pub fn netsumVariant(e: *const Event, comptime field: []const u8) ?[]const u8 {
         const eql = std.mem.eql;
-        return comptime if (eql(u8, field, "message_words"))
-            "words"
-        else if (eql(u8, field, "members"))
-            "ids"
-        else if (eql(u8, field, "kind_data"))
-            "tail"
-        else
-            @compileError("Event has no union " ++ field);
+        if (comptime eql(u8, field, "message_words")) return "words";
+        if (comptime eql(u8, field, "members")) return "ids";
+        if (comptime !eql(u8, field, "kind_data")) @compileError("Event has no union " ++ field);
+        return switch (e.kind) {
+            kinds.extraction => "extraction",
+            kinds.production => "production",
+            kinds.deposit_search => "deposit_search",
+            kinds.new_deposit_search => "new_deposit_search",
+            kinds.occurrence_news => "occurrence_news",
+            kinds.production_done_news, kinds.wall, kinds.mission_check, kinds.mission_done_news => null,
+            else => "tail",
+        };
     }
+};
+
+/// the kinds whose data is a variant of KindData (include/ai_types.h HE_*)
+pub const kinds = struct {
+    pub const extraction = 0x03;
+    pub const production = 0x04;
+    pub const production_done_news = 0x05;
+    pub const deposit_search = 0x08;
+    pub const new_deposit_search = 0x09;
+    pub const occurrence_news = 0x0a;
+    pub const wall = 0x0e;
+    pub const mission_check = 0x4c;
+    pub const mission_done_news = 0x4d;
 };
 
 /// the message's 12 words from its +0x10
@@ -79,10 +96,83 @@ pub const Members = extern union {
     group_members: [8]i32,
 };
 
-/// The message's words from its +0x58: C names each kind's own fields over them (include/he_tail.h), Zig takes
-/// them as words until the kinds are its own.
+/// A kind's own data: the variants below, decoded from its message (he.c he_TakeKindData), or for the other kinds
+/// the message's words from its +0x58, whose fields C names per kind (include/he_tail.h). A variant keeps the
+/// offsets of those words: the save and the record's post (message 0x1d) carry the tail as it is.
 pub const KindData = extern union {
     pub const c_members = "he_tail.h";
 
     tail: [40]i32,
+    extraction: Extraction,
+    production: Production,
+    deposit_search: DepositSearch,
+    new_deposit_search: NewDepositSearch,
+    occurrence_news: OccurrenceNews,
+};
+
+/// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
+pub const Extraction = extern struct {
+    good: u16,
+    /// the work left on the current unit: the good's work time at the start, worn down by the work minutes times
+    /// the rate
+    unit_left: i32,
+    /// the unit's work time (the windows' progress: 1 - left / work)
+    unit_work: f32,
+    /// the building whose group its workers join
+    building: i32,
+    /// the deposit: the object whose list the next batch is taken from
+    source: i32,
+    /// the object that batch goes to
+    store: i32,
+    /// (the workers' mean liking - 0.5) * 0.25
+    rate: f32,
+    /// the work minutes since the workers were last rated (every 60)
+    minutes: u8,
+};
+
+/// a workshop's production of a good (he_b.c he_RunProduktion)
+pub const Production = extern struct {
+    good: u16,
+    pad02: [6]u8,
+    /// the work left on the current unit, from the good's work time (AIGOOD.workTime) down by the work minutes
+    unit_left: f32,
+    /// the current unit's work time (the windows' progress: 1 - left / work)
+    unit_work: f32,
+    building: i32,
+    /// the object the goods are made in (kind 0x2a / 0x116: its list holds the inputs)
+    store: i32,
+    /// what the last make or order did (include/he.h HE_PRODUCTION_SENT)
+    slot: i32,
+    /// 1 once a shortage was reported: the workshop's chimney does not smoke, the player sees the building marked
+    lacking: i32,
+    /// (the owner's mean liking - 0.5) * 0.25
+    rate: f32,
+    /// the work minutes since the workers were last rated (every 60)
+    minutes: u8,
+    /// the workers' mean factor (health, skill, place), 1.0 at the start
+    staff: f32,
+};
+
+/// a mine's search for more of a good (he_b.c he_RunDepositSearch)
+pub const DepositSearch = extern struct {
+    good: u16,
+    /// the building whose workers search
+    building: i32,
+    /// the object the found goods go to
+    store: i32,
+};
+
+/// a mine's search for a new deposit (he_b.c he_RunNewDepositSearch)
+pub const NewDepositSearch = extern struct {
+    /// the building whose workers search
+    building: i32,
+    /// the object searched: its list holds the deposits (goods of type 0x17)
+    source: i32,
+    /// the object the found goods go to
+    store: i32,
+};
+
+/// the news of a deposit found, which no sender makes (he_b.c he_RunNewOccurrenceMsg)
+pub const OccurrenceNews = extern struct {
+    good: i32,
 };

@@ -696,6 +696,44 @@ HEEVENT *he_FreeRecord(int kind) {
   return 0;
 }
 
+/* the port's: a kind's own data (HEEVENT's variants, src/zig/world/event.zig) from the message words its senders
+   fill; the other kinds take the words 0x58..0xf8 as they are */
+static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
+  switch (msg->type) {
+  case HE_ABBAU:
+    ev->extraction.good = msg->itemId;
+    ev->extraction.building = msg->arg[3];
+    ev->extraction.source = msg->arg[4];
+    ev->extraction.store = msg->arg[5];
+    break;
+  case HE_PRODUKTION:
+    ev->production.good = msg->itemId;
+    ev->production.building = msg->arg[4];
+    ev->production.store = msg->arg[5];
+    break;
+  case HE_VORKOMMEN_SUCHEN:
+    ev->depositSearch.good = msg->itemId;
+    ev->depositSearch.building = msg->arg[1];
+    ev->depositSearch.store = msg->arg[2];
+    break;
+  case HE_NEUE_VORKOMMEN_SUCHEN:
+    ev->newDepositSearch.building = msg->arg[0];
+    ev->newDepositSearch.source = msg->arg[1];
+    ev->newDepositSearch.store = msg->arg[2];
+    break;
+  case HE_NEUE_VORKOMMEN_SUCHEN_MSG:
+    ev->occurrenceNews.good = msg->arg[0];
+    break;
+  case HE_PRODUKTION_FERTIG_MSG:
+  case HE_MAUER_BAUEN:
+  case HE_MISSION_SUPERVISOR:
+  case HE_MISSION_DONE_MSG:
+    break;
+  default:
+    memcpy(ev->tail, msg->arg, sizeof(ev->tail));
+  }
+}
+
 HEEVENT *he_CreateEvent(AIMSG *msg) {
   AICHAR *ch = 0;
   HEEVENT *ev;
@@ -741,7 +779,7 @@ HEEVENT *he_CreateEvent(AIMSG *msg) {
   ev->stage = 0;
   for (k = 0; k < 8; k++)
     ev->ids[k] = msg->ids[k];
-  memcpy(ev->tail, msg->arg, sizeof(ev->tail)); /* the arguments 0x58..0xf8 */
+  he_TakeKindData(ev, msg);
   he_EventCnt++;
   if (he_KindShared(ev->kind)) {
     AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
@@ -1221,8 +1259,8 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
       he_CreateGfxInfo(ev, "he_schlaege", AI_BLD_VIEW(b)->object);
     break;
   case HE_PRODUKTION:
-    if (ev->charId == ai_PlayerId && ev->argc8 != 0) {
-      b = gm_FindBuildingById(ev->prodBld);
+    if (ev->charId == ai_PlayerId && ev->production.lacking != 0) {
+      b = gm_FindBuildingById(ev->production.building);
       if (b != 0 && AI_BLD_VIEW(b)->object != 0)
         he_CreateGfxInfo(ev, "he_ausrufezeichen", AI_BLD_VIEW(b)->object);
     }
@@ -1464,10 +1502,10 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     e->raidSlot = -1;
     break;
   case HE_PRODUKTION:
-    if (e->productionSlot >= 0)
-      e->productionSlot = HE_PRODUCTION_SENT;
+    if (e->production.slot >= 0)
+      e->production.slot = HE_PRODUCTION_SENT;
     else
-      e->productionSlot = HE_PRODUCTION_NONE;
+      e->production.slot = HE_PRODUCTION_NONE;
     break;
   case HE_AI_WATCH_TRANSPORT:
     e->tradeMoveSlot = -1;

@@ -56,8 +56,9 @@ The rules:
 - `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
   src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: table `route`.
 - `he_Evts` (HEEVENT x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
-  src/zig/world/event.zig, its tail as words, whose fields per kind C names (include/he_tail.h); save:
-  `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
+  src/zig/world/event.zig, its tail a kind's variant there (decoded from its message, he.c `he_TakeKindData`) or
+  the message's words, whose fields per kind C names (include/he_tail.h); save: `ls_WriteEventTables`, by id; the
+  boxes in the trailer; netsum: `evt`, `errand`, `sevt`, the variant's fields or the words.
 - `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot in `he_Evts`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
   In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.

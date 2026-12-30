@@ -142,7 +142,7 @@ extern char he_OptsPathArr
    waits until the window has put its first workers on it, then works (he_b.c he_RunProduktion's stage 1) */
 #define HE_JOB_WAITING 0
 #define HE_JOB_WORKING 1
-/* the port's HEEVENT.productionSlot: what a production's last make or order did (he_b.c he_RunProduktion), taken in
+/* the port's HEEVENT.production.slot: what a production's last make or order did (he_b.c he_RunProduktion), taken in
    the run that sent it, where the original kept the send's slot to ask in a later run. The send applies in place in
    the events' region, and a slot's number is each machine's own (he.c he_RunSharedPass) */
 #define HE_PRODUCTION_NONE (-1) /* none since the last refusal */

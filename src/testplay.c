@@ -622,7 +622,7 @@ static void tp_Job(const TPSTEP *st, const char *line) {
   if (st->args[3] != TP_NO_COLUMN) {
     good = tp_ColumnGood(b, st->args[3], &store);
     for (job = good >= 0 ? he_FindEvent(2, 0, HE_PRODUKTION, 3, b->id) : 0; job != 0; job = he_NextEvent())
-      if (job->prodGood == good)
+      if (job->production.good == good)
         break;
     if (job == 0) {
       netsum_Trace("testplayer: skipped \"%s\": building %d has no job of column %d", line, b->id, st->args[3]);

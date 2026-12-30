@@ -230,30 +230,30 @@ void he_AllocExtraction(HEEVENT *e) {
   double d;
   int v;
 
-  v = (int)(&ai_Goods[e->extractionGood])->workTime;
-  e->extractionWorkLeft = v;
+  v = (int)(&ai_Goods[e->extraction.good])->workTime;
+  e->extraction.unitLeft = v;
   e->end = e->start;
-  e->extractionWorkTime = (float)v;
+  e->extraction.unitWork = (float)v;
   e->workClock = e->start;
   d = gm_MeanLiking(e->charId, 8, e->ids) - 0.5;
-  e->extractionMinutes = 0;
-  e->extractionRate = (float)(d * 0.25);
-  b = gm_FindBuildingById(e->extractionBld);
+  e->extraction.minutes = 0;
+  e->extraction.rate = (float)(d * 0.25);
+  b = gm_FindBuildingById(e->extraction.building);
   for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
     if (rec->job == he_EventRef(e))
       sv_MoveToGroup(b, 0, rec->id, e);
   }
   gm_AddTime(&e->end, 0, 0, 1);
 }
-/* 0x568be0, the run handler of the extraction event 3 (its alloc handler he_AllocExtraction): without its
-   building (extractionBld) every character on the event leaves the group and the event is freed. The building's owner
+/* 0x568be0, the run handler of the extraction event 3 (its alloc handler he_AllocExtraction): without its building
+   (extraction.building) every character on the event leaves the group and the event is freed. The building's owner
    counts unless it is the player's character. Stage 0 goes to 1. Stage 1 goes to 2 when no workers are left (the
    rank1Count / rank2Count); else the factor is 1 + 0.01 * the building's skill (gm_BuildingSkill); every 60 minutes
-   (extractionMinutes) the owner sends his relations to the eight characters ids[] (2 - treatment, unless it is 2) and
-   the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since workClock add to the counter. While the due clock
-   is past, the work left extractionWorkLeft loses the work minutes since workClock times (2 * rank1Count + rank2Count)
+   (extraction.minutes) the owner sends his relations to the eight characters ids[] (2 - treatment, unless it is 2) and
+   the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since workClock add to the counter. While the due clock is
+   past, the work left extraction.unitLeft loses the work minutes since workClock times (2 * rank1Count + rank2Count)
    times (factor + rate); a used-up unit takes the next batch of the goods (at most the goods' batch) from
-   extractionSource to extractionStore and adds the goods' work time, until it is positive; without the goods left the
+   extraction.source to extraction.store and adds the goods' work time, until it is positive; without the goods left the
    owner gets the news 0x1bb7 ("_NACHRICHTEN_HS_07"), the characters leave the group and the event is freed; workClock
    takes the due clock, which moves 5 seconds on. Stage 2 goes back to 1 while workers are left, else the characters
    leave the building's group and the event is freed (stage -1 when the building is gone); -1 / -2 free it too */
@@ -271,7 +271,7 @@ void he_RunExtraction(HEEVENT *ev) {
   int n;
 
   owner = 0;
-  gm_FindById(&bld, 0, 0, ev->extractionBld);
+  gm_FindById(&bld, 0, 0, ev->extraction.building);
   if (bld == 0) {
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].job == he_EventRef(ev))
@@ -292,35 +292,35 @@ void he_RunExtraction(HEEVENT *ev) {
       ev->stage = 2;
       return;
     }
-    gm_FindById(&bld, 0, 0, ev->extractionBld);
+    gm_FindById(&bld, 0, 0, ev->extraction.building);
     factor = gm_BuildingSkill(bld, 1, 1) * 0.01 + 1.0;
-    if (ev->extractionMinutes >= 60) {
+    if (ev->extraction.minutes >= 60) {
       for (i = 0; i < 8 && owner != 0; i++) {
         if (ev->ids[i] != -1 && bld->treatment != 2)
           cm_SendRelations(owner->netId, ev->ids[i], 2 - bld->treatment, 0);
       }
       if (owner != 0)
-        ev->extractionRate =
+        ev->extraction.rate =
             (float)((gm_MeanLiking(owner->id, 8, ev->ids) - 0.5) * 0.25);
-      ev->extractionMinutes = 0;
+      ev->extraction.minutes = 0;
     }
     n = gm_WorkMinutesBetween(&ev->workClock, &ai_Clock, 0);
     if (n > 0)
-      ev->extractionMinutes += n;
-    factor += ev->extractionRate;
+      ev->extraction.minutes += n;
+    factor += ev->extraction.rate;
     while (gm_CompareTime(&ev->end, &ai_Clock) < 0) {
-      good = (&ai_Goods[ev->extractionGood]);
-      amount = (float)ev->extractionWorkLeft;
+      good = (&ai_Goods[ev->extraction.good]);
+      amount = (float)ev->extraction.unitLeft;
       n = gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
           (ev->rank1Count * 2 + ev->rank2Count);
-      ev->extractionWorkLeft = (int)(amount - n * factor);
-      while (ev->extractionWorkLeft <= 0) {
-        gm_FindById(0, &from, 0, ev->extractionSource);
-        stock = gm_Query(from->list, 1, 0, ev->extractionGood);
-        gm_FindById(0, &to, 0, ev->extractionStore);
+      ev->extraction.unitLeft = (int)(amount - n * factor);
+      while (ev->extraction.unitLeft <= 0) {
+        gm_FindById(0, &from, 0, ev->extraction.source);
+        stock = gm_Query(from->list, 1, 0, ev->extraction.good);
+        gm_FindById(0, &to, 0, ev->extraction.store);
         if (stock == 0) {
           txt_Format(text, TXT_NEV_VORKOMMEN_ERSCHOEPFT,
-                     ev->extractionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
+                     ev->extraction.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
           he_NoticeQuickjump(ai_Chars[ev->charId].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_07");
           for (i = 0; i < 768; i++) {
             if (ai_Chars[i].job == he_EventRef(ev))
@@ -332,10 +332,10 @@ void he_RunExtraction(HEEVENT *ev) {
         n = good->batch;
         if (n >= stock->count)
           n = stock->count;
-        cm_SendExSellObject(ev->extractionStore, ev->extractionSource, ev->extractionGood, n,
+        cm_SendExSellObject(ev->extraction.store, ev->extraction.source, ev->extraction.good, n,
                             ai_TownSlot, 0);
-        ev->extractionWorkLeft += good->workTime;
-        ev->extractionWorkTime = (float)ev->extractionWorkLeft;
+        ev->extraction.unitLeft += good->workTime;
+        ev->extraction.unitWork = (float)ev->extraction.unitLeft;
       }
       ev->workClock = ev->end;
       gm_AddTime(&ev->end, 0, 0, 5);
@@ -346,7 +346,7 @@ void he_RunExtraction(HEEVENT *ev) {
       ev->stage = 1;
       return;
     }
-    gm_FindById(&bld, 0, 0, ev->extractionBld);
+    gm_FindById(&bld, 0, 0, ev->extraction.building);
     if (bld == 0) {
       ev->stage = -1;
       return;
@@ -381,27 +381,27 @@ void he_AllocProduktion(HEEVENT *ev) {
   float v;
 
   if (ev->charId == 0xffff) {
-    o = (int)gm_FindBuildingById(p->productionBld);
+    o = (int)gm_FindBuildingById(p->production.building);
     if (o != 0)
       txt_Format(buf, (intptr_t)"he_AllocProduktion(): geb:%G", o);
   }
-  b = gm_FindBuildingById(p->productionBld);
+  b = gm_FindBuildingById(p->production.building);
   g = ai_Goods;
-  id = p->productionGood;
+  id = p->production.good;
   v = (float)g[id].workTime;
   ev->end = ev->start;
   ev->workClock = ev->start;
-  p->productionWorkLeft = v;
-  p->productionAmount2 = v;
+  p->production.unitLeft = v;
+  p->production.unitWork = v;
   gm_AddTime(&ev->end, 0, 0, 1);
-  p->productionSlot = HE_PRODUCTION_NONE;
-  p->productionLacking = 0;
+  p->production.slot = HE_PRODUCTION_NONE;
+  p->production.lacking = 0;
   for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
     if (rec->job == he_EventRef(ev))
       sv_MoveToGroup(b, 0, rec->id, ev);
   }
-  p->productionRate = (gm_MeanLiking(ev->charId, 8, ev->ids) - 0.5) * 0.25;
-  p->productionStaff = 1.0f;
+  p->production.rate = (gm_MeanLiking(ev->charId, 8, ev->ids) - 0.5) * 0.25;
+  p->production.staff = 1.0f;
 }
 
 int he_HasEvent9f(AICHAR *a);
@@ -409,7 +409,7 @@ int he_HasEvent9f(AICHAR *a);
 /* cm.c cm_ExMakeGoods' refusal kind of a slot: the inputs or the room missing */
 #define HE_SLOT_NO_INPUTS 8
 
-/* what the make or order of the slot `slot` did, as HEEVENT.productionSlot keeps it (he.h HE_PRODUCTION_SENT) */
+/* what the make or order of the slot `slot` did, as HEEVENT.production.slot keeps it (he.h HE_PRODUCTION_SENT) */
 static int he_ProductionSent(int slot) {
   if (cm_GetSlotState(slot) != CM_SLOT_REFUSED)
     return HE_PRODUCTION_SENT;
@@ -469,7 +469,7 @@ void he_RunProduktion(HEEVENT *ev) {
 
   name[0] = 0;
   if (ev->charId == 0xffff) {
-    bld = gm_FindBuildingById(p->productionBld);
+    bld = gm_FindBuildingById(p->production.building);
     if (bld != 0)
       txt_Format(buf, (intptr_t)"he_RunProduktion(): geb:%G", bld);
     he_FreeEvent(ev);
@@ -481,14 +481,14 @@ void he_RunProduktion(HEEVENT *ev) {
       ev->stage++; /* no workers left: on to stage 2 */
       return;
     }
-    if (p->productionSlot != HE_PRODUCTION_NONE) {
-      gm_FindById(&bld, 0, 0, p->productionBld);
+    if (p->production.slot != HE_PRODUCTION_NONE) {
+      gm_FindById(&bld, 0, 0, p->production.building);
       if (bld == 0) {
         ev->stage = -1;
         return;
       }
       bt = &ai_BTypesPtr[bld->type];
-      if (p->productionSlot == HE_PRODUCTION_REFUSED || p->productionSlot == HE_PRODUCTION_NO_INPUTS) {
+      if (p->production.slot == HE_PRODUCTION_REFUSED || p->production.slot == HE_PRODUCTION_NO_INPUTS) {
         worker = 0;
         name[0] = 0;
         master = gm_FindCharacterByMaster(bld);
@@ -497,23 +497,23 @@ void he_RunProduktion(HEEVENT *ev) {
             worker = rec;
         }
         if (worker != 0 && (master == 0 || (master->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) &&
-            p->productionLacking == 0) {
-          gm_FindById(0, &store, 0, p->productionStore);
+            p->production.lacking == 0) {
+          gm_FindById(0, &store, 0, p->production.store);
           mainObj = gm_BuildingMainObject(bld);
-          if (gm_Query(store->list, 1, 0, p->productionGood) != 0 &&
-              gm_FreeCapacity(store, p->productionGood, 1) == 0) {
+          if (gm_Query(store->list, 1, 0, p->production.good) != 0 &&
+              gm_FreeCapacity(store, p->production.good, 1) == 0) {
             txt_Format(text, TXT_NEV_PRODUKTION_LAGERSLOT_VOLL, bld,
-                       p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                       p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             strcpy(name, "_NACHRICHTEN_HS_04");
-          } else if (gm_FreeCapacity(store, p->productionGood, 1) == 0) {
+          } else if (gm_FreeCapacity(store, p->production.good, 1) == 0) {
             txt_Format(text, TXT_NEV_PRODUKTION_KEIN_SLOT_FREI, bld,
-                       p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                       p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             strcpy(name, "_NACHRICHTEN_HS_05");
           } else {
-            if (p->productionSlot != HE_PRODUCTION_NO_INPUTS)
+            if (p->production.slot != HE_PRODUCTION_NO_INPUTS)
               goto wait;
             txt_Format(text, TXT_NEV_PRODUKTION_ROHSTOFF_FEHLT, bld,
-                       p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                       p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             if (bt->kind == gt_KIRCHE)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_01");
             else if (bt->kind == gt_KRAEUTERLADEN)
@@ -553,15 +553,15 @@ void he_RunProduktion(HEEVENT *ev) {
           }
           if (bld != 0 && AI_BLD_VIEW(bld)->smokeEffect != -1)
             cm_SendUpdateSmoke(bld->id);
-          p->productionLacking = 1;
+          p->production.lacking = 1;
         }
       wait:
-        p->productionSlot = HE_PRODUCTION_NONE;
+        p->production.slot = HE_PRODUCTION_NONE;
         gm_AddTime(&ev->end, 0, 5, 0);
         return;
       }
     }
-    gm_FindById(&bld, 0, 0, p->productionBld);
+    gm_FindById(&bld, 0, 0, p->production.building);
     if (bld == 0) {
       ev->stage = -1;
       return;
@@ -578,7 +578,7 @@ void he_RunProduktion(HEEVENT *ev) {
              : 0.0f;
     if ((bld->marks & AIBLD_FL_UNKENDUNK) && ai_BuildingHasItem(bld, 0x178))
       f = f * 0.5;
-    if (p->productionMinutes >= 60) {
+    if (p->production.minutes >= 60) {
       n = 0;
       sum = 0;
       for (i = 0; i < 8; i++) {
@@ -597,28 +597,28 @@ void he_RunProduktion(HEEVENT *ev) {
               fv = 0.01f;
           }
           if (worker->flags1cc & AI_CHF2_ALCHEMIST)
-            fv = ahm_RecipeFactor(worker, p->productionGood) * fv;
+            fv = ahm_RecipeFactor(worker, p->production.good) * fv;
           sum +=
               ai_InventoryHas(&ai_Chars[bld->owner], ob_TRUNK_DER_ARBEITSFREUDE) ? fv * 1.25f : fv;
         }
         n++;
       }
       if (n != 0) {
-        p->productionStaff = sum / n;
+        p->production.staff = sum / n;
         if (he_HasEvent9f(&ai_Chars[bld->owner]))
-          p->productionStaff = p->productionStaff * 0.9f;
+          p->production.staff = p->production.staff * 0.9f;
       }
       sv_CountGroupMembers(ev);
-      p->productionRate = (gm_MeanLiking(bld->owner, 8, ev->ids) - 0.5) * 0.25;
-      p->productionMinutes = 0;
+      p->production.rate = (gm_MeanLiking(bld->owner, 8, ev->ids) - 0.5) * 0.25;
+      p->production.minutes = 0;
     }
     n = gm_WorkMinutesBetween(&ev->workClock, &ai_Clock, 0);
     if (n > 0)
-      p->productionMinutes += n;
-    f = ((bld->marks & AIBLD_FL_STAFF_BONUS ? f + 0.1f : f) + p->productionRate +
+      p->production.minutes += n;
+    f = ((bld->marks & AIBLD_FL_STAFF_BONUS ? f + 0.1f : f) + p->production.rate +
          (bld->treatment - 2) * 0.1) *
-        p->productionStaff;
-    if (gm_FindById(0, &store, 0, p->productionStore) == 0 ||
+        p->production.staff;
+    if (gm_FindById(0, &store, 0, p->production.store) == 0 ||
         (store->id != ob_LAGERFLAECHE && store->id != ob_LAGERFLAECHE_ALLGEMEIN)) {
       /* the port's: fixes the original's free without its workers (0x569a1a / 0x569a32 jump to 0x56a0cd, past the
          leave loop at 0x56a0a3): they stayed on the freed job, busy for their master, until a production event in the
@@ -630,17 +630,17 @@ void he_RunProduktion(HEEVENT *ev) {
       he_FreeEvent(ev);
       return;
     }
-    if (gm_Query(store->list, 1, 0, p->productionGood) != 0 &&
-        gm_FreeCapacity(store, p->productionGood, 1) == 0) {
+    if (gm_Query(store->list, 1, 0, p->production.good) != 0 &&
+        gm_FreeCapacity(store, p->production.good, 1) == 0) {
       txt_Format(text, TXT_NEV_PRODUKTION_LAGERSLOT_VOLL, bld,
-                 p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                 p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcpy(name, "_NACHRICHTEN_HS_04");
-    } else if (gm_FreeCapacity(store, p->productionGood, 1) == 0) {
+    } else if (gm_FreeCapacity(store, p->production.good, 1) == 0) {
       txt_Format(text, TXT_NEV_PRODUKTION_KEIN_SLOT_FREI, bld,
-                 p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                 p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcpy(name, "_NACHRICHTEN_HS_05");
     } else {
-      g = (&ai_Goods[p->productionGood]);
+      g = (&ai_Goods[p->production.good]);
       for (i = 0; i < 4; i++) {
         if (g->in[i] != 0) {
           o = gm_Query(store->list, 1, 0, g->in[i]);
@@ -648,9 +648,9 @@ void he_RunProduktion(HEEVENT *ev) {
             goto lacking;
         }
       }
-      if (p->productionLacking != 0) {
+      if (p->production.lacking != 0) {
         he_DropNewsOf(ev->id);
-        p->productionLacking = 0;
+        p->production.lacking = 0;
         if (he_View(ev)->gfx != 0) {
           he_FreeGfxInfo(he_View(ev)->gfx);
           he_View(ev)->gfx = 0;
@@ -658,28 +658,28 @@ void he_RunProduktion(HEEVENT *ev) {
         ev->workClock = ev->end;
       }
       while (gm_CompareTime(&ev->end, &ai_Clock) < 0) {
-        g = (&ai_Goods[p->productionGood]);
-        p->productionWorkLeft = p->productionWorkLeft -
+        g = (&ai_Goods[p->production.good]);
+        p->production.unitLeft = p->production.unitLeft -
                               gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
                                   (ev->rank1Count * 1.3f + ev->rank2Count) * f;
         units = 0;
-        while (p->productionWorkLeft <= 0.0f) {
-          p->productionWorkLeft = g->workTime + p->productionWorkLeft;
-          p->productionAmount2 = p->productionWorkLeft;
+        while (p->production.unitLeft <= 0.0f) {
+          p->production.unitLeft = g->workTime + p->production.unitLeft;
+          p->production.unitWork = p->production.unitLeft;
           units++;
         }
         if (units != 0)
-          p->productionSlot = he_ProductionSent(cm_SendMakeGoods(p->productionStore, p->productionGood, units));
-        else if (p->productionSlot == HE_PRODUCTION_NONE && gm_Query(store->list, 1, 0, p->productionGood) == 0)
-          p->productionSlot =
-              he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->productionGood, 0, ai_TownSlot, 0));
+          p->production.slot = he_ProductionSent(cm_SendMakeGoods(p->production.store, p->production.good, units));
+        else if (p->production.slot == HE_PRODUCTION_NONE && gm_Query(store->list, 1, 0, p->production.good) == 0)
+          p->production.slot =
+              he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->production.good, 0, ai_TownSlot, 0));
         ev->workClock = ev->end;
         gm_AddTime(&ev->end, 0, 1, 0);
       }
       return;
     lacking:
       txt_Format(text, TXT_NEV_PRODUKTION_ROHSTOFF_FEHLT, bld,
-                 p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                 p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       if (bt->kind == gt_KIRCHE)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_01");
       else if (bt->kind == gt_KRAEUTERLADEN)
@@ -704,7 +704,7 @@ void he_RunProduktion(HEEVENT *ev) {
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_20");
     }
     mainObj = gm_BuildingMainObject(bld);
-    if (p->productionLacking == 0 &&
+    if (p->production.lacking == 0 &&
         AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       news = 0x5f1;
       master = gm_FindCharacterByMaster(bld);
@@ -715,10 +715,10 @@ void he_RunProduktion(HEEVENT *ev) {
       else
         he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, -1, 0, name);
     }
-    if (bld != 0 && p->productionLacking == 0 && AI_BLD_VIEW(bld)->smokeEffect != -1)
+    if (bld != 0 && p->production.lacking == 0 && AI_BLD_VIEW(bld)->smokeEffect != -1)
       cm_SendUpdateSmoke(bld->id);
-    p->productionLacking = 1;
-    p->productionSlot = HE_PRODUCTION_NONE;
+    p->production.lacking = 1;
+    p->production.slot = HE_PRODUCTION_NONE;
     gm_AddTime(&ev->end, 0, 5, 0);
     ev->workClock = ev->end;
     return;
@@ -730,7 +730,7 @@ void he_RunProduktion(HEEVENT *ev) {
       ev->stage = 1;
       return;
     }
-    gm_FindById(&bld, 0, 0, p->productionBld);
+    gm_FindById(&bld, 0, 0, p->production.building);
     if (bld == 0) {
       ev->stage = -1;
       return;
@@ -745,7 +745,7 @@ void he_RunProduktion(HEEVENT *ev) {
     return;
   case -2:
   case -1:
-    gm_FindById(&bld, 0, 0, p->productionBld);
+    gm_FindById(&bld, 0, 0, p->production.building);
     if (bld != 0)
       cm_SendUpdateSmoke(bld->id);
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
@@ -789,18 +789,18 @@ void he_RunDepositSearch(HEEVENT *ev) {
       break;
     if (gm_CompareTime(&ev->end, &ai_Clock) >= 0)
       return;
-    gm_FindById(&bld, 0, 0, s->searchBld);
+    gm_FindById(&bld, 0, 0, s->depositSearch.building);
     if (bld == 0) {
       ev->stage = -1;
       return;
     }
-    g = (&ai_Goods[s->searchGood]);
+    g = (&ai_Goods[s->depositSearch.good]);
     amount = (util_Random(g->batch * 40) + g->batch * 40) *
              (ev->rank1Count + ev->rank2Count);
-    cm_SendExSellObject(s->searchStore, -1, s->searchGood, amount, ai_TownSlot,
+    cm_SendExSellObject(s->depositSearch.store, -1, s->depositSearch.good, amount, ai_TownSlot,
                         0);
     txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
-               s->searchGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
+               s->depositSearch.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
     he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == he_EventRef(ev))
@@ -860,12 +860,12 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
       break;
     if (gm_CompareTime(&ev->end, &ai_Clock) >= 0)
       return;
-    gm_FindById(&bld, 0, 0, s->newDepositBld);
+    gm_FindById(&bld, 0, 0, s->newDepositSearch.building);
     if (bld == 0) {
       ev->stage = -1;
       return;
     }
-    gm_FindById(0, &src, 0, s->newDepositSource);
+    gm_FindById(0, &src, 0, s->newDepositSearch.source);
     for (found = gm_Query(src->list, 1, 4, 0x17); found != 0;
          found = gm_QueryNext()) {
       if (found->count == 1)
@@ -893,7 +893,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
       g = (&ai_Goods[found->id]);
       amount = (util_Random(g->batch * 30) + g->batch * 30) *
                (ev->rank1Count + ev->rank2Count);
-      cm_SendExSellObject(s->newDepositStore, -1, found->id, amount, ai_TownSlot,
+      cm_SendExSellObject(s->newDepositSearch.store, -1, found->id, amount, ai_TownSlot,
                           0);
       txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
                  found->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
@@ -933,7 +933,7 @@ void he_RunNewOccurrenceMsg(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   case 0:
-    good = v->occurrenceGood;
+    good = v->occurrenceNews.good;
     he_OpenEventSlot(ev, 0, 0, "Misc\\EventMessagebox", 0x5f2);
     d2_SetForm(he_View(ev)->slot->win, 0);
     io_PrintText((intptr_t)"HE_NEUE_VORKOMMEN_SUCHEN_MSG: Ich bin ein Bug !!! "
@@ -1956,15 +1956,13 @@ void he_RunConstruction(HEEVENT *e) {
   }
 }
 /* 0x56cdd0, the allocation handler of the mission check event 0x4c (he_RunMissionCheck): both clocks (end and
-   workClock) start at the event's start clock, the end is 10 minutes later, the stage is 0 and the slot is -1 */
+   workClock) start at the event's start clock, the end is 10 minutes later and the stage is 0. The original also
+   cleared the slot of its system message to -1, which nothing read */
 
 void he_AllocMissionCheck(HEEVENT *ev) {
-  HEEVENT *m = ev;
-
   ev->end = ev->start;
   ev->workClock = ev->start;
   ev->stage = 0;
-  m->missionCheckSlot = -1;
   gm_AddTime(&ev->end, 0, 0xa, 0);
 }
 
@@ -2048,15 +2046,15 @@ void he_FreeEventNow(HEEVENT *r) { he_FreeEvent(r); }
 int he_RegisterEventTypes03(void) {
   if (he_SetEventHandlers(HE_ABBAU, he_AllocExtraction, he_RunExtraction) != 0)
     return 1;
-  sv_RegisterActivity(3, "Abbau", 1, 0x501, AI_FIELD(HEEVENT, extractionGood));
+  sv_RegisterActivity(3, "Abbau", 1, 0x501, AI_FIELD(HEEVENT, extraction.good));
   if (he_SetEventHandlers(HE_PRODUKTION, he_AllocProduktion, he_RunProduktion) != 0)
     return 1;
-  sv_RegisterActivity(4, "Produktion", 1, 0x4ff, AI_FIELD(HEEVENT, prodGood));
+  sv_RegisterActivity(4, "Produktion", 1, 0x4ff, AI_FIELD(HEEVENT, production.good));
   if (he_SetEventHandlers(HE_PRODUKTION_FERTIG_MSG, he_FreeEventNow, he_NoHandlerB) != 0)
     return 1;
   if (he_SetEventHandlers(HE_VORKOMMEN_SUCHEN, he_AllocDepositSearch, he_RunDepositSearch) != 0)
     return 1;
-  sv_RegisterActivity(8, "Suchen", 1, 0x500, AI_FIELD(HEEVENT, searchGood));
+  sv_RegisterActivity(8, "Suchen", 1, 0x500, AI_FIELD(HEEVENT, depositSearch.good));
   if (he_SetEventHandlers(HE_NEUE_VORKOMMEN_SUCHEN, he_AllocNewDepositSearch, he_RunNewDepositSearch) != 0)
     return 1;
   sv_RegisterActivity(9, "Suchen", 1, 0x500, -1);

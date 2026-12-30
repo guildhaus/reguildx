@@ -75,31 +75,6 @@
         AITIME homeUntil; /* +0x04, the time it ends: now + the duration of the goods 0x178 */
       };
       struct
-      { /* +0x00, of the extraction event 3 (HE_ABBAU; he_b.c he_AllocExtraction 0x568ae0 / he_RunExtraction) */
-        unsigned short extractionGood; /* +0x00, the goods extracted (an ai_Goods index) */
-        char padextraction[2];
-        int extractionWorkLeft; /* +0x04, the work left on the current unit: the goods' work time at the start, worn
-                                   down by the work minutes times the rate */
-        float extractionWorkTime; /* +0x08, the unit's work time (lc.c's progress: 1 - left / time) */
-        int extractionBld;  /* +0x0c, the building whose group its workers join */
-        int extractionSource; /* +0x10, the deposit: the object whose list the next batch of the goods is taken from
-                                 (its run handler: gm_Query on its list, cm_SendExSellObject's source) */
-        int extractionStore; /* +0x14, the object that batch goes to (cm_SendExSellObject's target) */
-        float extractionRate;            /* +0x18, (gm_MeanLiking - 0.5) * 0.25 */
-        unsigned char extractionMinutes; /* +0x1c, the work minutes since the workers were last rated (60: rated
-                                            again), 0 at the start */
-      };
-      struct
-      { /* +0x00, of a production job 4 (lc.c ai_UpdateProdColumns shows its progress) */
-        unsigned short
-            prodGood; /* +0x00, the goods it makes (an ai_Goods index) */
-        char padprod[6];
-        float
-            prodLeft; /* +0x08, the work still to do (the progress shown is 1 - prodLeft / prodWork) */
-        float prodWork; /* +0x0c, the work of the whole run */
-        int prodBld; /* +0x10, a building shown with an exclamation mark while argc8 is set (he.c) */
-      };
-      struct
       { /* +0x00, of the harvest event (its alloc handler 0x55d490, run handler 0x55d5c0) */
         int harvestBld; /* +0x00, the id of the building whose vegetation map (AIBLD.plants) holds the plant */
         int harvestWorker; /* +0x04, the worker's netId (gm_FindChar), the spot "sp_%i" of its cutscene */
@@ -844,47 +819,6 @@
     char
         tradeDeferred; /* +0x45, HEEVENT.flags: nonzero defers the move-on message (and the cart check) */
   };
-  struct { /* of the production event (he_AllocProduktion 0x5690c0,
-              he_RunProduktion) */
-    unsigned short
-        productionGood; /* +0x00, the good produced (an ai_Goods index) */
-    char productionPadg[2];
-    char productionPad04[4];
-    float
-        productionWorkLeft; /* +0x08, the work left on the current unit: starts at the good's work time
-                         (AIGOOD.workTime), worn down by the work minutes, one unit made per work time */
-    float productionAmount2; /* +0x0c, the same, set when a unit starts */
-    int productionBld;       /* +0x10, the producing building's id */
-    int productionStore; /* +0x14, the id of the object the goods are made in (kind 0x2a / 0x116: its list
-                        holds the inputs, cm_SendMakeGoods' target) */
-    int productionSlot; /* +0x18, the cm send slot of the last make / order message (cm_GetSlotState), -1: none;
-                           the port's: what it did, he.h HE_PRODUCTION_SENT */
-    int productionLacking; /* +0x1c, 1 once a shortage was reported (its news box event 0x11 is freed when the work
-                              resumes) */
-    float productionRate;  /* +0x20, (the owner's mean liking - 0.5) * 0.25 */
-    unsigned char
-        productionMinutes; /* +0x24, the work minutes since the workers were last rated (every 60) */
-    char productionPad25[3];
-    float
-        productionStaff; /* +0x28, the workers' mean factor (health, skill, place), 1.0 at the allocation */
-  };
-  struct
-  { /* of the search event 8 (he_AllocDepositSearch / he_RunDepositSearch) */
-    unsigned short
-        searchGood; /* +0x00, the good searched for (an ai_Goods index) */
-    char searchPadg[2];
-    int searchBld;   /* +0x04, the id of the building the workers belong to */
-    int searchStore; /* +0x08, the id of the object the found goods go to */
-  };
-  struct { /* of the search event 9 (he_AllocNewDepositSearch / he_RunNewDepositSearch) */
-    int newDepositBld; /* +0x00, the id of the building the workers belong to */
-    int newDepositSource; /* +0x04, the id of the object searched (its list holds the kind 0x17 goods) */
-    int newDepositStore; /* +0x08, the id of the object the found goods go to */
-  };
-  struct { /* of the new-occurrence debug event 0xa (its run handler
-              he_RunNewOccurrenceMsg) */
-    int occurrenceGood; /* +0x00, the goods index the bug text names (0x9a8 + 2 * good) */
-  };
   struct { /* of the building construction event 0xd (its run handler
               he_RunConstruction, he_ShowConstruction) */
     int constructPayer; /* +0x00, the netId of the character paying for the building */
@@ -907,10 +841,6 @@
     D3VECTOR constructRot; /* +0x38, its rotation */
     char constructModel
         [0x40]; /* +0x44, the building's group model file (the length reasoned: what fits in HEEVENT) */
-  };
-  struct
-  { /* of the mission check event 0x4c (he_AllocMissionCheck / he_RunMissionCheck) */
-    int missionCheckSlot; /* +0x00, the cm slot of the system message 8 that tells the mission's owner, -1: none */
   };
   struct
   { /* of the research event 0x95 (he_AllocRecipeResearch / he_RunRecipeResearch) */

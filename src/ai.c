@@ -3319,7 +3319,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, ch->workplace->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
-        if (ai_Slots[j].item == job->prodGood)
+        if (ai_Slots[j].item == job->masterworkGood)
           ai_Slots[j].pending +=
               (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
       }
@@ -4387,17 +4387,17 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     found = 0;
     if (n == 4) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
-        if (ai_arEntries[i].item == job->prodGood && !(ai_arEntries[i].flags & 8))
+        if (ai_arEntries[i].item == job->production.good && !(ai_arEntries[i].flags & 8))
           found = 1;
       }
     } else if (n == 8) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
-        if (ai_arEntries[i].item == job->prodGood && !(ai_arEntries[i].flags & 0x10))
+        if (ai_arEntries[i].item == job->depositSearch.good && !(ai_arEntries[i].flags & 0x10))
           found = 1;
       }
     } else if (n == 3) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
-        if (ai_arEntries[i].item == job->prodGood && !(ai_arEntries[i].flags & 8))
+        if (ai_arEntries[i].item == job->extraction.good && !(ai_arEntries[i].flags & 8))
           found = 1;
       }
     }
@@ -4595,9 +4595,9 @@ void ai_SendJobOrders(AIINFO *info) {
        each arm are the spellings whose ranks give VC6 the original's operand order of the arm sums */
     for (job = he_FindEvent(2, 0, type, 3, info->ch->workplace->id); job;
          job = he_NextEvent()) {
-      if ((info->type == HE_PRODUKTION && job->prodGood == (unsigned int)info->e->item) ||
-          (HE_VORKOMMEN_SUCHEN == info->type && job->prodGood == (unsigned int)info->e->item) ||
-          (HE_ABBAU == info->type && job->prodGood == (unsigned int)info->e->item))
+      if ((info->type == HE_PRODUKTION && job->production.good == (unsigned int)info->e->item) ||
+          (HE_VORKOMMEN_SUCHEN == info->type && job->depositSearch.good == (unsigned int)info->e->item) ||
+          (HE_ABBAU == info->type && job->extraction.good == (unsigned int)info->e->item))
         break;
     }
     if (job == 0) {

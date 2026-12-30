@@ -3497,7 +3497,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
           ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
         job = he_EventOf(ai_Chars[i].job);
-        if (job == 0 || job->argc8 == 0) {
+        if (job == 0 || job->production.lacking == 0) {
           if (AI_BLD_VIEW(b)->smokeEffect != -1)
             return;
           if (!((float)ai_Clock.hour >= gm_DayStartHours[season] &&
@@ -4839,7 +4839,7 @@ void sv_RunLocationScripts(AIBLD *a) {
         ok = 1;
       } else {
         ok = 1;
-        if (he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->argc8 != 0)
+        if (he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->production.lacking != 0)
           ok = 0;
       }
     } else if (kind->kind == gt_WIRTSHAUS && sv_PanelShown != 0 &&
@@ -4913,7 +4913,7 @@ void sv_RunLocationScripts(AIBLD *a) {
       continue;
     if (c->jobKind == 0 || (float)ai_Clock.hour > gm_DayEndHours[season])
       ok = 1;
-    if ((he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->argc8 != 0) || ok) {
+    if ((he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->production.lacking != 0) || ok) {
       ok = 0;
       s = evt_FindById(c->scene->scriptId);
       if (s != 0) {
