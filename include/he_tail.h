@@ -367,78 +367,6 @@
                        run that sent it) */
     int hirePerson; /* +0x10, the netId of the hired character, HE_NO_HIRE: none spawned */
   };
-  struct { /* of the transport event 15 (he_AllocTransport / he_RunTransport):
-              a cart driven from one building to another */
-    int transportCart;  /* +0x00, the cart's objId (gm_FindById) */
-    int transportStart; /* +0x04, the id of the start building */
-    int transportGoal; /* +0x08, the id of the goal building (a kind 0xa goal of an escorted cart: the
-                      nearest one) */
-    int transportTravel; /* +0x0c, the two buildings' AIBLD.travelWeight summed */
-    char transportPad10[4];
-    float
-        transportSpeed; /* +0x14, the cart's walk speed (its CHARACTER.walkSpeed after the driver's skill) */
-    int transportAt; /* +0x18, the id of the building the cart is at (the start) */
-    int transportMode; /* +0x1c, by gm_IsCountrySite of start / goal: 3 neither, 2 the start, 1 the goal, 4 both */
-    int transportEscorts; /* +0x20, the escort kind 0 .. 2 (the goods' value / 16000 + random 0 .. 1) */
-    unsigned char
-        transportStarted; /* +0x24, 1 once the leg's first round sent the cart off, 0 at the start */
-    char transportPad25[3];
-    int transportRounds; /* +0x28, the rounds the cart has been under way (a leg ends after 6 at the latest) */
-    D3VECTOR
-    transportLastPos; /* +0x2c, the cart body's position at the last round (arrived: it did not move) */
-    char transportPad38[4];
-    int transportSlotE8; /* +0x3c, -1 at the start (its run handler's slot) */
-    int transportRoute; /* +0x40, the send slot of the cart's route (cm_SendCartRoute), -1 at the start; the
-                           port's -2 when the route was refused, else -1 (he_c.c he_SendTransportRoute) */
-    unsigned char
-        transportAmbushed; /* +0x44, 1 once an ambush (he_RunAmbush) picked the transport, 0 at the start */
-    unsigned char
-        transportWeatherStage; /* +0x45, 2: the cart slowed once more (he_SetCartSpeed) */
-    unsigned char transportQuiet; /* +0x46, nonzero: no arrival news */
-    char transportPad47;
-    int transportOrder; /* +0x48, the id of the event that ordered the transport, 0 / -1 none */
-  };
-  struct
-  { /* of the event 16 (he_AllocCartRepair / he_RunCartRepair); reasoned: a
-       cart repair */
-    int cartRepairCart;   /* +0x00, the cart's objId (gm_FindById) */
-    int cartRepairPoints; /* +0x04, the points the cart's byte +0x12 rises by */
-    int cartRepairTarget; /* +0x08, that byte after the work, 100 at most */
-    int cartRepairPer;    /* +0x0c, the minutes per point */
-    char cartRepairPad10[4];
-    AITIME cartRepairDone; /* +0x14, the start + per * points minutes */
-    char cartRepairPad22[0xa];
-    int cartRepairNotify; /* +0x2c, nonzero: the news 0x1c49 when done (he_RunCartRepair) */
-  };
-  struct
-  { /* of the message box event 17 (he_AllocMessageBox / he_RunMessageBox); the
-       text is HEEVENTTEXT.text (after its NUL the text to speak) */
-    int msgBoxPic; /* +0x00, the picture of the window (he_OpenEventSlot) */
-    int msgBoxBld; /* +0x04, the quick jump's building id, -1: none */
-    int msgBoxObj; /* +0x08, the quick jump's object in it (sv_SelectPanelObject), -1: the building */
-    int msgBoxParty; /* +0x0c, of a cutscene box: the party it shows (cm_PartyById) */
-    char
-        msgBoxSel; /* +0x10, sv_SelectPanelObject's third argument (written by it) */
-    char msgBoxPad11[0x2f];
-    char msgBoxPad40[4];
-    unsigned char
-        msgBoxFlags; /* +0x44, 1 big, 2 quick jump, 4 cutscene, 8 activate, 0x10 speak, 0x20 history, 0x40 help */
-  };
-  struct
-  { /* of the slot order event 18 (he_AllocSlotOrderStore / he_RunSlotOrder; HEEVENT's
-       slotOrder1c / slotOrder1d) */
-    int slotOrderObj; /* +0x00, the objId of the workshop object (gm_FindById) */
-    int slotOrder1c; /* +0x04, the number of first-kind slots it adds (the type 0x12 message ai_BuySlots
-                        posts), added to AIOBJ.level.lvl1c and checked against AIBTYPE.storeLevel0Max */
-    int slotOrder1d; /* +0x08, the number of second-kind slots it adds, added to AIOBJ.level.lvl1d and
-                        checked against AIBTYPE.storeLevel1Max (ai_BuySlots) */
-  };
-  struct { /* of the store extension event 19 (he_AllocSlotOrderStore /
-              he_RunStoreExtension) */
-    int storeExtObj; /* +0x00, the objId of the store object (gm_FindById) */
-    int storeExtRounds; /* +0x04, the extension rounds still to run, one capacity unit each (ai_StorageWindow
-                          adds the levels ordered) */
-  };
   struct { /* of the herb gathering event 20 (he_AllocHerbGathering /
               he_RunHerbGathering); the gatherers' netIds are HEEVENT.ids[] */
     unsigned char herbsN; /* +0x00, the gatherers in HEEVENT.ids[] */
@@ -1132,13 +1060,4 @@
     int simStep; /* +0x04, the stride through ai_Chars, one of 16 numbers prime to 0x300; 0: not
                 started (the next run picks one and a random cursor) */
     int simDone; /* +0x08, the characters visited this round */
-  };
-  struct
-  { /* of an event that orders a transport (HEEVENT.transportOrder): the building ids it
-       names, which he_AllocTransport moves to a replaced goal */
-    char orderPad00[4];
-    int orderGoalBld; /* +0x04, the building the trade goes to next (HEEVENT.trade.building) */
-    char orderPad08[4];
-    int orderSellBld[3]; /* +0x0c, the buildings the sell stops are at (AIMSG.dst[0 .. 2], as trade.sellBuilding) */
-    int orderBuyBld[3];  /* +0x18, the buildings the buy stops are at (AIMSG.dst[3 .. 5], as trade.buyBuilding) */
   };

@@ -488,7 +488,7 @@ void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
                   d2_LastWindow);
     d2_WinOpenPic(0x50, i * 0x78, ai_BldCarts[i]->id + 0x4b1, d2_LastWindow);
     if (ai_BldCarts[i]->cart.job24 != 0) {
-      dest = gm_BuildQuery(1, 1, ai_BldCarts[i]->cart.job24->transportGoal);
+      dest = gm_BuildQuery(1, 1, ai_BldCarts[i]->cart.job24->transport.goal);
       if (dest != 0)
         txt_Format(text, TXT_MN_PERSONALBUCH_TRANSPORTER + 1, dest);
     } else {
@@ -535,7 +535,7 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
 
   for (i = 0; i < ai_BldCartCount; i++) {
     if (ai_BldCarts[i]->cart.job24 != 0) {
-      dest = gm_BuildQuery(1, 1, ai_BldCarts[i]->cart.job24->transportGoal);
+      dest = gm_BuildQuery(1, 1, ai_BldCarts[i]->cart.job24->transport.goal);
       if (dest != 0)
         txt_Format(text, TXT_MN_PERSONALBUCH_TRANSPORTER + 1, dest);
     } else {
@@ -2082,7 +2082,7 @@ void ai_TransportOrderDue(AIOBJ *cart) {
 
   ev = he_FindEvent(1, 0, HE_TRANSPORT);
   while (ev != 0) {
-    if (ev->transportCart == cart->objId) {
+    if (ev->transport.cart == cart->objId) {
       he_SendDueNow(-1, ev);
       return;
     }
@@ -2364,7 +2364,7 @@ typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
   HEEVENT *
-      job; /* 0x04, its running transport order (event 0xf, HEEVENT.transportCart the cart's objId) */
+      job; /* 0x04, its running transport order (event 0xf, HEEVENT.transport.cart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
@@ -2743,7 +2743,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     for (ev = he_FindEvent(2, 0, HE_TRANSPORT, 2, ai_PlayerId); ev != 0;
          ev = he_NextEvent())
       for (i = 0; i < 16; i++)
-        if (rows[i].cart != 0 && ev->transportCart == rows[i].cart->objId)
+        if (rows[i].cart != 0 && ev->transport.cart == rows[i].cart->objId)
           rows[i].job = ev;
 
     /* each row: its window, the goods controls, the escort and route controls */
@@ -3667,7 +3667,7 @@ static HEEVENT *lc_StoreSlotOrder(AIBLD *bld, int row) {
   HEEVENT *ev;
 
   for (ev = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, bld->id); ev != 0; ev = he_NextEvent())
-    if ((row == LC_STORE_ROW_FIRST ? ev->slotOrder1c : ev->slotOrder1d) != 0)
+    if ((row == LC_STORE_ROW_FIRST ? ev->slotOrder.first : ev->slotOrder.second) != 0)
       break;
   return ev;
 }
@@ -3691,10 +3691,10 @@ int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
   HEEVENT *order = lc_StoreSlotOrder(bld, row);
 
   if (row == LC_STORE_ROW_FIRST)
-    return store->level.lvl1c + (order != 0 ? order->slotOrder1c : 0) <
+    return store->level.lvl1c + (order != 0 ? order->slotOrder.first : 0) <
            (store->id == ob_LAGERFLAECHE_ALLGEMEIN ? bt->generalStoreLevelMax : bt->storeLevel0Max);
   return store->id != ob_LAGERFLAECHE_ALLGEMEIN &&
-         store->level.lvl1d + (order != 0 ? order->slotOrder1d : 0) < bt->storeLevel1Max;
+         store->level.lvl1d + (order != 0 ? order->slotOrder.second : 0) < bt->storeLevel1Max;
 }
 
 int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
@@ -3736,14 +3736,14 @@ int lc_BuyStoreSlot(AIBLD *bld, AIOBJ *store, int row) {
   int first = row == LC_STORE_ROW_FIRST;
 
   return lc_PayStoreOrder(bld, store, LC_STORE_SLOT_PRICE, HE_LAGERSLOTS_BAUEN,
-                          order == 0 ? 0 : first ? &order->slotOrder1c : &order->slotOrder1d, first, !first);
+                          order == 0 ? 0 : first ? &order->slotOrder.first : &order->slotOrder.second, first, !first);
 }
 
 int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
   HEEVENT *upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
 
   return lc_PayStoreOrder(bld, store, LC_STORE_CAPACITY_PRICE, HE_LAGER_ERWEITERN,
-                          upgrade != 0 ? &upgrade->storeExtRounds : 0, 1, 0);
+                          upgrade != 0 ? &upgrade->storeExtension.rounds : 0, 1, 0);
 }
 
 /* 0x5b26b0, the store options window "Handel\Handel_Lageroptionen" of the building bld (2685 B; the contact
@@ -3804,7 +3804,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots1 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 2,
-                     slots1->slotOrder1c);
+                     slots1->slotOrder.first);
       else
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 4, store->level.lvl1d,
@@ -3812,7 +3812,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots2 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 2,
-                     slots2->slotOrder1d);
+                     slots2->slotOrder.second);
       else
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
     } else {
@@ -3822,7 +3822,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
                    0x1f40);
       if (slots1 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH_ALLGEMEIN + 2,
-                     slots1->slotOrder1c);
+                     slots1->slotOrder.first);
       else
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH_ALLGEMEIN + 3);
     }
@@ -3834,10 +3834,10 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       if (d2_PointerObj == btn0) {
         level = store->level.lvl1c;
         if (slots1 != 0)
-          level += slots1->slotOrder1c;
+          level += slots1->slotOrder.first;
         level2 = store->level.lvl1d;
         if (slots2 != 0)
-          level2 += slots2->slotOrder1d;
+          level2 += slots2->slotOrder.second;
         choice = ai_NewStorageSlotWindow(store, bld, level, level2);
         gm_SumListAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
         if ((choice == LC_STORE_ROW_FIRST || choice == LC_STORE_ROW_SECOND) &&
@@ -3856,10 +3856,10 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
     if (store->id != ob_LAGERFLAECHE_ALLGEMEIN) {
       lim1 = bt->storeLevel0Max;
       if (slots1 != 0)
-        lim1 -= slots1->slotOrder1c;
+        lim1 -= slots1->slotOrder.first;
       lim2 = bt->storeLevel1Max;
       if (slots2 != 0)
-        lim2 -= slots2->slotOrder1d;
+        lim2 -= slots2->slotOrder.second;
       if (store->level.lvl1c >= lim1 && store->level.lvl1d >= lim2 && btn0 != -1) {
         d2_Objs_ptr[btn0].greyed = 1;
         d2_Objs_ptr[btn0].clickDisabled = 1;
@@ -3868,7 +3868,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       lim2 = 0;
       lim1 = bt->generalStoreLevelMax;
       if (slots1 != 0)
-        lim1 -= slots1->slotOrder1c;
+        lim1 -= slots1->slotOrder.first;
       if (store->level.lvl1c >= lim1 && btn0 != -1) {
         d2_Objs_ptr[btn0].greyed = 1;
         d2_Objs_ptr[btn0].clickDisabled = 1;

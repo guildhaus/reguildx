@@ -58,6 +58,11 @@ pub const Event = extern struct {
             kinds.trade => "trade",
             kinds.build_object => "build_object",
             kinds.construction => "construction",
+            kinds.transport => "transport",
+            kinds.cart_repair => "cart_repair",
+            kinds.message_box => "message_box",
+            kinds.slot_order => "slot_order",
+            kinds.store_extension => "store_extension",
             kinds.history,
             kinds.production_done_news,
             kinds.wall,
@@ -81,6 +86,11 @@ pub const kinds = struct {
     pub const trade = 0x0b;
     pub const build_object = 0x0c;
     pub const construction = 0x0d;
+    pub const transport = 0x0f;
+    pub const cart_repair = 0x10;
+    pub const message_box = 0x11;
+    pub const slot_order = 0x12;
+    pub const store_extension = 0x13;
     pub const wall = 0x0e;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
@@ -123,6 +133,11 @@ pub const KindData = extern union {
     trade: Trade,
     build_object: BuildObject,
     construction: Construction,
+    transport: Transport,
+    cart_repair: CartRepair,
+    message_box: MessageBox,
+    slot_order: SlotOrder,
+    store_extension: StoreExtension,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -263,4 +278,96 @@ pub const Construction = extern struct {
     rot: [3]f32,
     /// the path of the building's group model
     model: [0x5c]c_char,
+};
+
+/// a cart driven from one building to another (he_c.c he_RunTransport)
+pub const Transport = extern struct {
+    /// the cart's objId
+    cart: i32,
+    start: i32,
+    /// the goal building (of an escorted cart bound for a kind 0xa building the nearest one)
+    goal: i32,
+    /// the two buildings' AIBLD.travelWeight summed
+    travel: i32,
+    pad10: [4]u8,
+    /// the cart's walk speed after the driver's skill
+    speed: f32,
+    /// the building the cart is at
+    at: i32,
+    /// by which of start and goal are country sites: 3 neither, 2 the start, 1 the goal, 4 both
+    mode: i32,
+    /// the escort kind 0 .. 2
+    escorts: i32,
+    /// 1 once the leg's first round sent the cart off
+    started: u8,
+    /// the rounds the cart has been under way (a leg ends after 6 at the latest)
+    rounds: i32,
+    /// the cart body's position at the last round: one that did not move has arrived
+    last_pos: [3]f32,
+    pad38: [8]u8,
+    /// the send slot of the cart's route, -1 none, -2 refused (he_c.c he_SendTransportRoute)
+    route: i32,
+    /// 1 once an ambush (he_RunAmbush) picked the transport
+    ambushed: u8,
+    /// 2: the cart slowed once more by the weather (he_SetCartSpeed)
+    weather_stage: u8,
+    /// nonzero: no arrival news
+    quiet: u8,
+    /// the trade event that ordered the transport, 0 / -1 none
+    order: i32,
+};
+
+/// the repair of a cart's state (he_c.c he_RunCartRepair)
+pub const CartRepair = extern struct {
+    /// the cart's objId
+    cart: i32,
+    /// the points the cart's state (AIOBJ.fill) rises by
+    points: i32,
+    /// its state after the work, 100 at most
+    target: i32,
+    /// the minutes per point
+    per: i32,
+    pad10: [4]u8,
+    /// the start + per * points minutes
+    done: Clock,
+    pad22: [10]u8,
+    /// nonzero: the owner's news when done
+    notify: i32,
+};
+
+/// a news box (he_c.c he_RunMessageBox); its text is the record's text (HEEVENTTEXT, after its NUL the text to
+/// speak)
+pub const MessageBox = extern struct {
+    /// the window's picture
+    picture: i32,
+    /// the quick jump's building, -1 none
+    building: i32,
+    /// the quick jump's object in it, -1 the building
+    object: i32,
+    /// of a cutscene box the party it shows
+    party: i32,
+    /// sv_SelectPanelObject's mark, which it writes
+    selected: c_char,
+    pad11: [0x33]u8,
+    /// 1 big, 2 quick jump, 4 cutscene, 8 activate, 0x10 speak, 0x20 history, 0x40 help (the game pauses while its
+    /// window is active)
+    flags: u8,
+};
+
+/// slots added to a workshop object (he_c.c he_RunSlotOrder)
+pub const SlotOrder = extern struct {
+    /// the workshop object's objId
+    object: i32,
+    /// the slots of the first kind it adds (AIOBJ.level.lvl1c, at most AIBTYPE.storeLevel0Max)
+    first: i32,
+    /// the slots of the second kind (AIOBJ.level.lvl1d, at most AIBTYPE.storeLevel1Max)
+    second: i32,
+};
+
+/// a store's extension by capacity units (he_c.c he_RunStoreExtension)
+pub const StoreExtension = extern struct {
+    /// the store object's objId
+    store: i32,
+    /// the rounds still to run, one unit each
+    rounds: i32,
 };

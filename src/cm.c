@@ -3620,7 +3620,7 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   if (ev == 0)
     return 1;
   if (ev->kind == HE_MESSAGEBOX) {
-    if (ev->modes & 0x10) {
+    if (ev->messageBox.flags & 0x10) {
       t2 = t1 + strlen(t1) + 1;
       he_Text(ev)->text = mem_Alloc(strlen(t1) + strlen(t2) + 2, "messagebox");
       strcpy(he_Text(ev)->text, t1);

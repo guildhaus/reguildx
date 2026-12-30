@@ -3219,7 +3219,7 @@ int ls_FixupAfterLoad(void) {
         j->stage = 0;
         ai_GameState = 2;
         if (j->kind == HE_MESSAGEBOX)
-          j->modes &= 0xef;
+          j->messageBox.flags &= 0xef;
         he_aRunHandlers[(unsigned char)j->kind](j);
         ai_GameState = 0;
         j->stage = v;

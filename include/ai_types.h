@@ -1375,9 +1375,9 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
         struct {       /* the cart and trade kinds */
           int cart;    /* 0x58, the cart's (or the store's) objId */
           int startBld; /* 0x5c, the building the cart starts at: of the move 0xf the transport's start
-                           (HEEVENT.transportStart), of the trade 0xb the first building it trades at
+                           (HEEVENT.transport.start), of the trade 0xb the first building it trades at
                            (HEEVENT.trade.building) */
-          int target; /* 0x60, of the move 0xf the goal building or route point (HEEVENT.transportGoal), of the trade
+          int target; /* 0x60, of the move 0xf the goal building or route point (HEEVENT.transport.goal), of the trade
                          0xb the trading character's netId (HEEVENT.trade.trader) */
           int dst[6]; /* 0x64, 0..2 sold, 3..5 bought */
           unsigned short item[6]; /* 0x7c */

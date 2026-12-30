@@ -4300,8 +4300,8 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
     d = b->level.lvl1d;
     for (job = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, c->workplace->id); job;
          job = he_NextEvent()) {
-      a += job->slotOrder1c;
-      d += job->slotOrder1d;
+      a += job->slotOrder.first;
+      d += job->slotOrder.second;
     }
     bld = c->workplace;
     mb = ai_BTypesPtr[bld->type].storeLevel1Max;
@@ -4945,7 +4945,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         }
         for (job = he_FindEvent(2, 0, HE_TRANSPORT, 2, ch->workplace->owner); job;
              job = he_NextEvent()) {
-          if (job->transportCart == t->objId)
+          if (job->transport.cart == t->objId)
             goto next;
         }
         /* the building the cart stands in: up its owner chain */

@@ -1044,7 +1044,7 @@ void he_RunTrade(HEEVENT *ev) {
   for (e = he_FindEvent(2, 0, HE_TRANSPORT, 2, ev->charId);; e = he_NextEvent()) {
     if (e == 0)
       break;
-    if (e->transportCart == t->trade.cart)
+    if (e->transport.cart == t->trade.cart)
       goto moving;
   }
   if (t->trade.deferred == 0 && ai_CartAtBuilding(bld, cart) == 0) {
@@ -1206,7 +1206,7 @@ void he_RunTrade(HEEVENT *ev) {
   gm_AddTime(&ev->end, 0, 10, 0);
   return;
 moving:
-  if (e->transportGoal == t->trade.building)
+  if (e->transport.goal == t->trade.building)
     goto wait;
   goto done;
 wait:

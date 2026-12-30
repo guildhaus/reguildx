@@ -880,10 +880,10 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    o = gm_FindObjectInst(j->transportCart);
+    o = gm_FindObjectInst(j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
@@ -898,8 +898,8 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   r = util_Random(n);
   j = js[r];
   o = os[r];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   v = (unsigned char)(o->fill * ((util_Random(0x23) + 0x3c) * 0.01f));
   cm_BeginFieldBlock(o, o->objId);
   cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, fill), &v);
@@ -936,10 +936,10 @@ int ai_MsgJobTime(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    o = gm_FindObjectInst(j->transportCart);
+    o = gm_FindObjectInst(j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
@@ -959,8 +959,8 @@ int ai_MsgJobTime(G14MSG *m) {
     s = (int)(gm_ItemPrice(e->id, o->fill) * e->count + s);
   cm_SendMoveObject(-1, -1, o->objId);
   he_SendDueNow(-1, j);
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -990,10 +990,10 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
   if (c == 0)
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->transportCart);
+    gm_FindById(0, &o, 0, j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if (w->type == gb_KONTOR || u->type == gb_KONTOR) {
           js[n] = j;
@@ -1008,8 +1008,8 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
   n = util_Random(n);
   j = js[n];
   o = os[n];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_Towns[w->townSlot].name, ai_Towns[0].name,
@@ -1042,10 +1042,10 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->transportCart);
+    gm_FindById(0, &o, 0, j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
@@ -1063,8 +1063,8 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
   n = util_Random(n);
   j = js[n];
   o = os[n];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -1096,10 +1096,10 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->transportCart);
+    gm_FindById(0, &o, 0, j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((w != 0 && u != 0 && w->type != gb_KONTOR) || u->type != gb_KONTOR) {
           js[n] = j;
@@ -1115,8 +1115,8 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
   n = util_Random(n);
   j = js[n];
   o = os[n];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w != 0 && u != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, w, u, s);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
@@ -1139,10 +1139,10 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
   if (c == 0)
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->transportCart);
+    gm_FindById(0, &o, 0, j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if (w->type != gb_KONTOR || u->type != gb_KONTOR) {
           js[n] = j;
@@ -1158,8 +1158,8 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
   n = util_Random(n);
   j = js[n];
   o = os[n];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w != 0 && u != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, w, u, s);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
@@ -1192,10 +1192,10 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->transportCart);
+    gm_FindById(0, &o, 0, j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if ((u != 0 && w != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
           js[n] = j;
@@ -1212,8 +1212,8 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
   n = util_Random(n);
   j = js[n];
   o = os[n];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -1244,10 +1244,10 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
   if (c == 0)
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->transportCart);
+    gm_FindById(0, &o, 0, j->transport.cart);
     if (o != 0 && o->holderId == c->id) {
-      gm_FindById(&u, 0, 0, j->transportGoal);
-      gm_FindById(&w, 0, 0, j->id2);
+      gm_FindById(&u, 0, 0, j->transport.goal);
+      gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
         if (w->type == gb_KONTOR || u->type == gb_KONTOR) {
           js[n] = j;
@@ -1263,8 +1263,8 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
   n = util_Random(n);
   j = js[n];
   o = os[n];
-  gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->transportGoal);
+  gm_FindById(&w, 0, 0, j->transport.start);
+  gm_FindById(&u, 0, 0, j->transport.goal);
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_Towns[w->townSlot].name, ai_Towns[0].name, s,

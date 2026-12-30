@@ -437,7 +437,7 @@ void he_SetBarEnabled(int state) {
 /* the quick jump marker (0x6333e0): set when the active event is a type 0x11 record with bit 0x40 at +0xf0 or a type 0x87 record, outside the network games */
 #define HE_PAUSES(e)                                                           \
   ((e) != 0 &&                                                                 \
-   ((e)->kind == 0x11 && ((e)->modes & 0x40) != 0 || (e)->kind == 0x87) &&     \
+   ((e)->kind == 0x11 && ((e)->messageBox.flags & 0x40) != 0 || (e)->kind == 0x87) &&     \
    (ai_GameFlags & GAME_NETWORK) ==                                                       \
        0) /* the event pauses the game while its window is active (kinds 0x11 with mode 0x40, 0x87; not with game flag 4) */
 
@@ -696,6 +696,11 @@ HEEVENT *he_FreeRecord(int kind) {
   return 0;
 }
 
+/* a field of a kind's data from the message word at its place, for the kinds whose senders fill AIMSG.arg as their
+   record lays it out */
+#define HE_TAKE(f)                                                                                                     \
+  memcpy(&ev->f, (const char *)msg->arg + (offsetof(HEEVENT, f) - offsetof(HEEVENT, tail)), sizeof(ev->f))
+
 /* the port's: a kind's own data (HEEVENT's variants, src/zig/world/event.zig) from the message words its senders
    fill; the other kinds take the words 0x58..0xf8 as they are */
 static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
@@ -752,6 +757,37 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
       ev->construction.rot[k] = msg->build.rot[k];
     }
     memcpy(ev->construction.model, msg->build.path, sizeof(ev->construction.model));
+    break;
+  case HE_TRANSPORT:
+    ev->transport.cart = msg->cart;
+    ev->transport.start = msg->startBld;
+    ev->transport.goal = msg->target;
+    ev->transport.escorts = msg->dst[5];
+    ev->transport.quiet = msg->flag9e;
+    ev->transport.order = msg->postingEvent;
+    break;
+  case HE_REPARATUR:
+    ev->cartRepair.cart = msg->repair.car;
+    ev->cartRepair.points = msg->repair.n;
+    ev->cartRepair.per = msg->repair.mode;
+    ev->cartRepair.notify = msg->repair.cost;
+    break;
+  case HE_MESSAGEBOX:
+    HE_TAKE(messageBox.picture);
+    HE_TAKE(messageBox.building);
+    HE_TAKE(messageBox.object);
+    HE_TAKE(messageBox.party);
+    HE_TAKE(messageBox.selected);
+    ev->messageBox.flags = msg->textFlags;
+    break;
+  case HE_LAGERSLOTS_BAUEN:
+    HE_TAKE(slotOrder.object);
+    HE_TAKE(slotOrder.first);
+    HE_TAKE(slotOrder.second);
+    break;
+  case HE_LAGER_ERWEITERN:
+    HE_TAKE(storeExtension.store);
+    HE_TAKE(storeExtension.rounds);
     break;
   case HE_HISTORIE:
   case HE_PRODUKTION_FERTIG_MSG:
@@ -1669,8 +1705,7 @@ static void he_DropLoadedBuildingMark(const HEEVENT *e) {
 static void he_ShareLoadedBuildWork(HEEVENT *e) {
   switch (e->kind) {
   case HE_TRANSPORT:
-    e->transportRoute = -1;
-    e->transportSlotE8 = -1;
+    e->transport.route = -1;
     break;
   case HE_GEBAEUDE_BAUEN:
     if (e->stage == 1)
