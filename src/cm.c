@@ -3565,7 +3565,7 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
     if (ci >= 0x300 || ai_Chars[ci].id == 0xffff)
       return 1;
     if (kind == 3) {
-      v = ai_Chars[ci].partner;
+      v = ai_Chars[ci].feudRival;
       for (j = 0; j < 0x300; j++)
         if (ai_Chars[j].netId != v)
           ai_RelationMem_arr[j][ci] =

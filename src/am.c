@@ -802,8 +802,8 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     mask.LowPart = 0xa0744380;
     mask.HighPart = 1;
     out = -1;
-    if (ai_Partner) {
-      ai_PickActionBuilding(ai_Partner, 4, mask.QuadPart, 0, 100.0f, &out);
+    if (ai_FeudRival) {
+      ai_PickActionBuilding(ai_FeudRival, 4, mask.QuadPart, 0, 100.0f, &out);
       if (out != -1)
         goto done;
     }

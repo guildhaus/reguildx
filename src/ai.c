@@ -1,4 +1,4 @@
-/* ai.c -- The AI: character needs and moods, the partner search, the per-frame character loop and the masters'
+/* ai.c -- The AI: character needs and moods, the family feud, the per-frame character loop and the masters'
    evaluations by building kind. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -170,18 +170,21 @@ int ai_WorksForMaster(AICHAR *c) {
     return 0;
   return 1;
 }
-/* 0x47ddf0, looks for a partner (a character that suits this one) and sends the messages about it; returns
-   the partner when the two have met enough, else 0 */
+/* 0x47ddf0, the family feud's step of an office holder or a computer player c: without a rival it picks the character
+   that likes it least and, when that one's dislike runs deep enough, begins a feud with it (the warning news); the
+   feud steps on to war past step 3 (actionMask = warActionMask, the war news), at war by each action c carries out
+   (ai_ExecuteAction), ends early once the rival's memory of c outweighs its memory at the start, cools down from
+   feudLength on and is over past feudLength + 5 or when either side no longer qualifies (actionMask 1, the peace news).
+   Returns the rival at war, else 0 */
 
-AICHAR *ai_FindPartner(AICHAR *c) {
+AICHAR *ai_StepFeud(AICHAR *c) {
   AICHAR *o, *p;
   int i, best, d;
   float f, bestf;
   unsigned short id;
-  int k; /* the search's next step: 0 start over, 1 end, 2 jump to the last
-            step, 3 one or two steps further */
+  int k; /* the feud's next step: 0 over, 1 cooling down, 2 ended early, 3 one or two steps toward war */
 
-  if (c->partner == -1) {
+  if (c->feudRival == -1) {
     best = -1;
     bestf = 128.0f;
     if (!(c->officeKind || c->secondOffice || c->kind == AICHAR_COMPUTER))
@@ -209,34 +212,34 @@ AICHAR *ai_FindPartner(AICHAR *c) {
 
       a = 0;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(1, 1, 0x215, &a);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStep), &a);
       d = abs((int)bestf);
       a = (unsigned char)(d / 3 + 1);
       a = max(min(a, ai_Difficulty * 2 + 0x23), ai_Difficulty * 2 + 0xf);
-      cm_AddFieldDelta(1, 1, 0x216, &a);
-      cm_AddFieldDelta(4, 1, 0x210, &ai_Chars[best].netId);
-      cm_AddFieldDelta(1, 1, 0x214, &ai_RelationMem_arr[best][c->id]);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudLength), &a);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, feudRival), &ai_Chars[best].netId);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStartMemory), &ai_RelationMem_arr[best][c->id]);
       cm_SendFieldDeltas();
       cm_SendRelations(ai_Chars[best].netId, c->netId, 0, 2);
-      ai_ShowFeudNews(c, &ai_Chars[best]);
+      ai_ShowFeudWarningNews(c, &ai_Chars[best]);
     }
     return 0;
   }
-  p = gm_FindChar(c->partner);
+  p = gm_FindChar(c->feudRival);
   k = 0;
   if ((c->officeKind || c->secondOffice || c->kind == AICHAR_COMPUTER) && p &&
       (p->secondOffice || p->officeKind || p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER ||
        p->kind == AICHAR_COMPUTER) &&
-      c->b215 <= c->b216 + 5) {
-    if (c->b215 >= c->b216)
+      c->feudStep <= c->feudLength + 5) {
+    if (c->feudStep >= c->feudLength)
       k = 1;
-    else if (ai_RelationMem_arr[p->id][c->id] + c->relationBias > 0)
+    else if (ai_RelationMem_arr[p->id][c->id] + c->feudStartMemory > 0)
       k = 2;
     else
       k = 3;
   }
   if (k == 0) {
-    /* no partner (any more): the search starts over */
+    /* no rival (any more): the feud is over */
     unsigned char a, z;
     int m1;
 
@@ -244,60 +247,59 @@ AICHAR *ai_FindPartner(AICHAR *c) {
     z = 0;
     m1 = -1;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(1, 1, 0x215, &a);
-    cm_AddFieldDelta(1, 1, 0x216, &a);
-    cm_AddFieldDelta(4, 1, 0x210, &m1);
-    cm_AddFieldDelta(1, 1, 0x214, &z);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStep), &a);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudLength), &a);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, feudRival), &m1);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStartMemory), &z);
     a = 1;
-    cm_AddFieldDelta(1, 1, 0x218, &a);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, actionMask), &a);
     cm_SendFieldDeltas();
     if (p) {
-      /* the port's: p's netId, as c->partner, which the deltas above have set to -1 in place (the character pass's
-         region); the original's send came back later, so its c->partner was still p's */
+      /* the port's: p's netId, as c->feudRival, which the deltas above have set to -1 in place (the character
+         pass's region); the original's send came back later, so its c->feudRival was still p's */
       cm_SendRelations(p->netId, c->netId, 0x3c, 2);
-      ai_ShowPartingNews(c, p);
+      ai_ShowFeudPeaceNews(c, p);
     }
     p = 0;
   } else if (k == 1) {
-    /* the search has run its steps: it ends without a partner */
+    /* the feud has run its steps: it cools down */
     unsigned char a;
 
     a = 1;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValues(1, 1, 0x215, &a);
+    cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, feudStep), &a);
     a = 1;
-    cm_AddFieldDelta(1, 1, 0x218, &a);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, actionMask), &a);
     cm_SendFieldDeltas();
     p = 0;
   } else if (k == 2) {
-    /* the partner remembers the character well: the search jumps to its last
-       step */
+    /* the rival remembers the character well again: the feud jumps to its end */
     unsigned char a;
 
-    a = c->b216 + 1;
+    a = c->feudLength + 1;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(1, 1, 0x215, &a);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStep), &a);
     a = 1;
-    cm_AddFieldDelta(1, 1, 0x218, &a);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, actionMask), &a);
     cm_SendFieldDeltas();
     p = 0;
   } else {
-    /* one or two steps further; past the third the two have met */
-    if (c->b215 <= 3) {
+    /* one or two steps further; past the third it is war */
+    if (c->feudStep <= 3) {
       unsigned char a;
       int met;
 
       a = util_Random(2) + 1;
-      /* the port's: from b215 before the send, which the character pass's region applies in place; the original's
-         came back later, so its second c->b215 + a was this */
-      met = c->b215 + a > 3;
+      /* the port's: from feudStep before the send, which the character pass's region applies in place; the
+         original's came back later, so its second c->feudStep + a was this */
+      met = c->feudStep + a > 3;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValues(1, 1, 0x215, &a);
+      cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, feudStep), &a);
       if (met)
-        cm_AddFieldDelta(1, 1, 0x218, &c->b217);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, actionMask), &c->warActionMask);
       cm_SendFieldDeltas();
       if (met)
-        ai_ShowPartnerNews(c, p);
+        ai_ShowFeudWarNews(c, p);
       else
         p = 0;
     }
@@ -305,7 +307,7 @@ AICHAR *ai_FindPartner(AICHAR *c) {
   return p;
 }
 /* 0x47e360, a master of this machine looks for a free workshop of its own that needs hiring, then lets its
-   partner logic run. The port's (docs/simulation.md, the shared region): the hire, the partner search and the choice of
+   family feud step. The port's (docs/simulation.md, the shared region): the hire, the feud's step and the choice of
    the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
    the original ran them on the machine its master gate (0x47dd90) names. Carrying the action out follows in the
    region, its sends applied in place too */
@@ -360,17 +362,17 @@ void ai_MasterUpdate(AICHAR *c) {
       }
     }
     if (c->lifeState > 0) {
-      ai_Partner = ai_FindPartner(c);
+      ai_FeudRival = ai_StepFeud(c);
       ai_FillNearRing(c);
       sel = c->act;
       if (!c->heldRounds)
         execute = ai_ChooseAction(c->id) && (c->act != sel || (ai_Actions[c->act].flags & 0x200));
-      /* ai_Partner stays the search's for the execute, as in the original */
+      /* ai_FeudRival stays the feud step's for the execute, as in the original */
       if (execute)
         ai_ExecuteAction(c->id);
     }
     ai_SharedEnd(region);
-    ai_Partner = 0;
+    ai_FeudRival = 0;
   }
 }
 /* 0x47e560, the per-frame loop: runs the update of a share of the 768 characters (a count that follows from
@@ -6256,7 +6258,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
   return 1;
 }
 
-AICHAR *ai_Partner = 0; /* 0x6f0468 */
+AICHAR *ai_FeudRival = 0; /* 0x6f0468 */
 int ai_TradeMsgCount =
     0; /* 0x6f046c, the trade messages sent since the last reset */
 int ai_TradeMsgOff; /* 0xf86a24, read-only in every source: nonzero suppresses the trade

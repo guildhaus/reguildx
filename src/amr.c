@@ -970,7 +970,7 @@ int ai_MasterExamPassed(AICHAR *a, AICHAR *b) {
   float t, s;
   int x, y;
 
-  if (a->netId == (unsigned int)b->partner)
+  if (a->netId == (unsigned int)b->feudRival)
     return 0;
   x = gm_CharLevel(a->id, 0);
   y = gm_CharLevel(b->id, 0);
@@ -1301,7 +1301,7 @@ int ai_ChooseAction(int i) {
   memset(&b2s2, 0, sizeof(b2s2));
   for (k = 0; k < 0x49; k++) {
     act = &ai_Actions[k];
-    if (act->id != 0 && act->id != p->act && (p->mask & act->flags) != 0) {
+    if (act->id != 0 && act->id != p->act && (p->actionMask & act->flags) != 0) {
       memset(&s1, 0, sizeof(s1));
       memset(&s2, 0, sizeof(s2));
       r = act->eval != 0 ? act->eval(&a, &b, k, p, 0, &s1, &s2) : 0;
@@ -1370,8 +1370,8 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
   memset(&b2s2, 0, sizeof(b2s2));
   if (ai_ActionOnStack(kind) != 0)
     return 0;
-  if (p->mask == 0)
-    p->mask = 1;
+  if (p->actionMask == 0)
+    p->actionMask = 1;
   for (k = 0; k < 0x49; k++) {
     act = &ai_Actions[k];
     if (act->id != 0 && act->id != p->act && ai_ActionOnStack(act->id) == 0) {

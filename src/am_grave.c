@@ -174,8 +174,8 @@ int ai_DecideGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   x = -1;
   mask.LowPart = 0xa07c43b4;
   mask.HighPart = 1;
-  if (ai_Partner) {
-    ai_PickActionBuilding(ai_Partner, 4, mask.QuadPart, 0, 100.0f, &x);
+  if (ai_FeudRival) {
+    ai_PickActionBuilding(ai_FeudRival, 4, mask.QuadPart, 0, 100.0f, &x);
     if (x != -1)
       goto done;
   }

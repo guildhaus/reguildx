@@ -366,7 +366,7 @@ int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
   *a = 0.0f;
   *b = 0.0f;
   act = &ai_Actions[i];
-  if (act->flags & p->mask) {
+  if (act->flags & p->actionMask) {
     d1 = 40.0f;
     d2 = 50.0f;
     found = 1;
@@ -416,7 +416,7 @@ int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
   *a = 0.0f;
   *b = 0.0f;
   act = &ai_Actions[i];
-  if (act->flags & p->mask) {
+  if (act->flags & p->actionMask) {
     d1 = 40.0f;
     found = 1;
   } else {
@@ -461,7 +461,7 @@ int ai_EvalGuiltWeights(float *a, float *b, int i, AICHAR *p, AIDEC *dec) {
   *a = 0.0f;
   *b = 0.0f;
   act = &ai_Actions[i];
-  if (act->flags & p->mask) {
+  if (act->flags & p->actionMask) {
     d1 = 40.0f;
     d2 = 50.0f;
     found = 1;
@@ -823,7 +823,7 @@ void ai_FindWantedItems(AICHAR *p, int n, G9REC *rec, int *st) {
   }
 }
 /* 0x4a58d0: picks a partner chain of a (< 4) characters for an action with the flags flags[i]: the leader
-   ai_Partner first when ai_PassesPartnerFilter accepts it, then for each further slot the next near-ring entry whose
+   ai_FeudRival first when ai_PassesPartnerFilter accepts it, then for each further slot the next near-ring entry whose
    rating lies in [b, f] and that ai_PassesPartnerFilter accepts with the chain so far; ids into id[] */
 
 int ai_PickPartnerChain(AICHAR *p, int a, int *flags, float b, float f,
@@ -839,12 +839,12 @@ int ai_PickPartnerChain(AICHAR *p, int a, int *flags, float b, float f,
   memset(q.ids, 0xff, sizeof(q.ids));
   q.option14 = 2;
   i = 0;
-  if (ai_Partner != 0 && !(q.mode & 0x10000000)) {
+  if (ai_FeudRival != 0 && !(q.mode & 0x10000000)) {
     q.liking = 0;
     q.mode = flags[0];
-    if (ai_PassesPartnerFilter(p->id, ai_Partner->id, &q, 0) != 0) {
+    if (ai_PassesPartnerFilter(p->id, ai_FeudRival->id, &q, 0) != 0) {
       i = 1;
-      id[0] = ai_Partner->id;
+      id[0] = ai_FeudRival->id;
     }
   }
   for (; i < (unsigned int)a; i++) {
@@ -872,7 +872,7 @@ int ai_PickPartnerChain(AICHAR *p, int a, int *flags, float b, float f,
   }
   return 1;
 }
-/* 0x4a5a30: one partner for an action with the flags fl and the chain ids[n]: the leader ai_Partner when
+/* 0x4a5a30: one partner for an action with the flags fl and the chain ids[n]: the leader ai_FeudRival when
    ai_PassesPartnerFilter accepts it, else the first near-ring entry rated in [lo, hi] that it accepts; into *id */
 
 int ai_PickPartnerInRange(AICHAR *p, unsigned int fl, int n,
@@ -889,11 +889,11 @@ int ai_PickPartnerInRange(AICHAR *p, unsigned int fl, int n,
     len = 0x20;
   memcpy(q.ids, ids, len);
   q.option14 = 2;
-  if (ai_Partner != 0 && !(q.mode & 0x10000000)) {
+  if (ai_FeudRival != 0 && !(q.mode & 0x10000000)) {
     q.liking = 0;
     q.mode = fl;
-    if (ai_PassesPartnerFilter(p->id, ai_Partner->id, &q, 0) != 0) {
-      *id = ai_Partner->id;
+    if (ai_PassesPartnerFilter(p->id, ai_FeudRival->id, &q, 0) != 0) {
+      *id = ai_FeudRival->id;
       return 1;
     }
   }
@@ -927,12 +927,12 @@ int ai_FindPartnersRandomWalk(AICHAR *p, unsigned int a, int *flags, float lo,
   win = 0;
   memset(q.ids, 0xff, sizeof(q.ids));
   q.option14 = 2;
-  if (ai_Partner != 0) {
+  if (ai_FeudRival != 0) {
     q.liking = 0;
     q.mode = flags[0];
-    if (ai_PassesPartnerFilter(p->id, ai_Partner->id, &q, 0) != 0) {
+    if (ai_PassesPartnerFilter(p->id, ai_FeudRival->id, &q, 0) != 0) {
       i = 1;
-      id[0] = ai_Partner->id;
+      id[0] = ai_FeudRival->id;
     }
   }
   if ((lo > 0.0 || hi < 100.0) && lo < hi)
@@ -981,11 +981,11 @@ int ai_PickPartnerRandomWalk(AICHAR *p, unsigned int fl, int n,
   len = n * 2;
   memcpy(q.ids, ids, len > 0x20 ? 0x20 : len);
   q.option14 = 2;
-  if (ai_Partner != 0) {
+  if (ai_FeudRival != 0) {
     q.liking = 0;
     q.mode = fl;
-    if (ai_PassesPartnerFilter(p->id, ai_Partner->id, &q, 0) != 0) {
-      *id = ai_Partner->id;
+    if (ai_PassesPartnerFilter(p->id, ai_FeudRival->id, &q, 0) != 0) {
+      *id = ai_FeudRival->id;
       return 1;
     }
   }
@@ -1065,7 +1065,7 @@ unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
   }
   return cnt;
 }
-/* 0x4a61d0: a partner chain of up to a characters for an action with the flags fl: the leader ai_Partner first,
+/* 0x4a61d0: a partner chain of up to a characters for an action with the flags fl: the leader ai_FeudRival first,
    then for each slot a random walk over the 768 characters for one ai_PassesPartnerFilter accepts with the chain so
    far, with a liking in [lo, hi] when that window is narrower than 0..100 and an office level (officeKind,
    amt_GetKindLevel) at most d away from p's; ids into id[], returns the number found */
@@ -1084,12 +1084,12 @@ unsigned int ai_PickPartnerChainLevel(AICHAR *p, unsigned int a,
   win = 0;
   memset(q.ids, 0xff, sizeof(q.ids));
   q.option14 = 2;
-  if (ai_Partner != 0) {
+  if (ai_FeudRival != 0) {
     q.mode = fl;
     q.liking = 0;
-    if (ai_PassesPartnerFilter(p->id, ai_Partner->id, &q, 0) != 0) {
+    if (ai_PassesPartnerFilter(p->id, ai_FeudRival->id, &q, 0) != 0) {
       i = 1;
-      id[0] = ai_Partner->id;
+      id[0] = ai_FeudRival->id;
     }
   }
   if ((lo > 0.0 || hi < 100.0) && lo < hi)

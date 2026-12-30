@@ -5076,8 +5076,8 @@ extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
    level 1 (2 for the kinds 3 / 0x10 / 0x13). Kind 0x10 takes a free avatar record (gv_AllocAvatar: names, skills,
    moods, head) and becomes kind 3; the kinds 0x15 / 0x16 are made by hmt_Create. Else the building a5 becomes its
    home (kind 1) or its workplace (bld), the sex is a8 (2: random) or what the job / title needs, and with both
-   parents a2 / a3 (netIds) found it inherits from them (b00c, loyalty, b217 from a player parent or the one of the
-   higher level, the moods mixed at random, the skills: half the parents' best, else half a random mix), is entered
+   parents a2 / a3 (netIds) found it inherits from them (b00c, loyalty, warActionMask from a player parent or the one of
+   the higher level, the moods mixed at random, the skills: half the parents' best, else half a random mix), is entered
    as their child, takes the number, generation and v054 of a player mother a3 (else of a2) and that one's family
    name; else the moods come from the title group's ranges (ai_Unk5ee160), the skills from the title's
    (gm_TitleTalents, a7 without a6) or the job's talents (gm_JobTalents), it gets a player number (kinds 5 / 6 / 7:
@@ -5121,11 +5121,11 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->bld2 = 0;
   c->bld = 0;
   c->v1f0 = 0;
-  c->partner = -1;
-  c->b215 = 0;
-  c->b216 = 0;
-  c->b217 = 0;
-  c->mask = 1;
+  c->feudRival = -1;
+  c->feudStep = 0;
+  c->feudLength = 0;
+  c->warActionMask = 0;
+  c->actionMask = 1;
   sprintf(buf, "----->SpID= %i playermode= %i", ai_NextObjectId, type);
   c->netId = ai_NextObjectId;
   ai_NextObjectId++;
@@ -5170,10 +5170,10 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
           util_Random((int)(c->vitality * 0.2)) + c->vitality * 0.33f - c->vitality * 0.1f;
       c->adultVitality = c->vitality;
       if (r < 2)
-        c->b217 = 0x58;
+        c->warActionMask = 0x58;
       else if (r < 4)
-        c->b217 = 0x5c;
-      c->b217 =
+        c->warActionMask = 0x5c;
+      c->warActionMask =
           r < 6 ? 0xc2 : 0x3c; /* as the original: overrides the two above */
       {
         float life;
@@ -5234,19 +5234,19 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     if (p1->kind == AICHAR_PLAYER || p1->kind == AICHAR_NETPLAYER || p1->kind == AICHAR_COMPUTER) {
       c->faith = p1->faith;
       c->loyalty = p1->loyalty;
-      c->b217 = p1->b217;
+      c->warActionMask = p1->warActionMask;
     } else if (p2->kind == AICHAR_PLAYER || p2->kind == AICHAR_NETPLAYER || p2->kind == AICHAR_COMPUTER) {
       c->faith = p2->faith;
       c->loyalty = p2->loyalty;
-      c->b217 = p2->b217;
+      c->warActionMask = p2->warActionMask;
     } else if (p1->level >= p2->level) {
       c->faith = p1->faith;
       c->loyalty = p1->loyalty;
-      c->b217 = p1->b217;
+      c->warActionMask = p1->warActionMask;
     } else {
       c->faith = p2->faith;
       c->loyalty = p2->loyalty;
-      c->b217 = p2->b217;
+      c->warActionMask = p2->warActionMask;
     }
     for (i = 0; i < 14; i++) {
       f = util_RandomF();
@@ -5341,20 +5341,20 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     r = util_Random(8);
     if (c->kind != AICHAR_CITIZEN) {
       if (w == 0xb || w == 0xc)
-        c->b217 = r >= 4 ? 0x56 : 0x4e;
+        c->warActionMask = r >= 4 ? 0x56 : 0x4e;
       else if (r < 3)
-        c->b217 = 0x3e;
+        c->warActionMask = 0x3e;
       else
-        c->b217 = r < 6 ? 0x56 : 0x4e;
+        c->warActionMask = r < 6 ? 0x56 : 0x4e;
     } else if (w == 0xb || w == 0xc) {
       if (r < 3)
-        c->b217 = 0x58;
+        c->warActionMask = 0x58;
       else
-        c->b217 = r < 6 ? 0x5c : 0xc2;
+        c->warActionMask = r < 6 ? 0x5c : 0xc2;
     } else if (r < 3)
-      c->b217 = 0x3c;
+      c->warActionMask = 0x3c;
     else
-      c->b217 = r < 6 ? 0x5c : 0x58;
+      c->warActionMask = r < 6 ? 0x5c : 0x58;
     for (i = 0; i < 14; i++) {
       c->mood[i][0] = util_RandomF() * (gm_MoodRanges[w * 0x1c + i * 2 + 1] -
                                         gm_MoodRanges[w * 0x1c + i * 2]) +

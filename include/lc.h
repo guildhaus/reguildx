@@ -598,11 +598,11 @@ void ai_NotifyPlayerOfChar(struct AICHAR *cRec,
 void lc_UpdateGoodsReserves(void);               /* 0x5ba750 */
 int ai_DrawSettingGood(struct AIBLD *param_1);   /* 0x5a8870 */
 float ai_SettingFactor(struct AIBLD *param_1);   /* 0x5a88e0 */
-void ai_ShowPartingNews(struct AICHAR *param_1,
+void ai_ShowFeudPeaceNews(struct AICHAR *param_1,
                         struct AICHAR *param_2); /* 0x5a8ee0 */
-void ai_ShowFeudNews(struct AICHAR *param_1,
+void ai_ShowFeudWarningNews(struct AICHAR *param_1,
                      struct AICHAR *param_2); /* 0x5a8f90 */
-void ai_ShowPartnerNews(struct AICHAR *param_1,
+void ai_ShowFeudWarNews(struct AICHAR *param_1,
                         struct AICHAR *param_2);             /* 0x5a9050 */
 int ai_GoodFitsBuilding(void *ch, int good);                 /* 0x5bb2d0 */
 int ai_FindBauplaetze(char *prefix, struct D3OBJECT **list); /* 0x58f7a0 */

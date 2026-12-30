@@ -239,7 +239,7 @@ int ai_DecideNearChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   m->ref = ai_Chars[id].netId;
   return 1;
 }
-/* 0x4a8db0, decide callback: a building for action 4 of ai_Partner (or action 6 of p, rated 32..63), then from a
+/* 0x4a8db0, decide callback: a building for action 4 of ai_FeudRival (or action 6 of p, rated 32..63), then from a
    random start the first living character of kind 0 whose building (bld) it is, into m (kind 7, netId, building) */
 
 int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
@@ -263,8 +263,8 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   mask.h.hi = 1;
   /* @original k unset without a partner: its garbage id found no building, so the decision failed */
   k = -1;
-  if (ai_Partner != 0)
-    ai_PickActionBuilding(ai_Partner, 4, mask.all, 0, 100.0f, &k);
+  if (ai_FeudRival != 0)
+    ai_PickActionBuilding(ai_FeudRival, 4, mask.all, 0, 100.0f, &k);
   if (k == -1) {
     if (ai_PickActionBuilding(p, 6, mask.all, 0,
                               (float)util_Random(0x20) + 32.0f, &k) == 0)

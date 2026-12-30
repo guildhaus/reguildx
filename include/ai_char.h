@@ -339,16 +339,19 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                  (gm_CharNameRecord) */
   int partyId; /* 0x20c, the scene party the character belongs to (sv_RunFrame passes it to
                   cm_PartyById) */
-  int partner; /* 0x210 */
-  signed char
-      relationBias; /* 0x214, added to the partner's relation memory of the character when the partner search advances (ai_FindPartner 0x47ddf0: the search advances while the sum is > 0); reasoned name */
-  unsigned char
-      b215; /* 0x215, a step counter of the partner search (ai_FindPartner: 0 when a partner is picked, advanced towards b216); reasoned */
-  unsigned char
-      b216; /* 0x216, the steps the partner search needs (ai_FindPartner: from the liking, clamped by ai_Difficulty); reasoned */
-  unsigned char
-      b217; /* 0x217, sent as field 0x218 when the partner search is done (ai_FindPartner) */
-  unsigned char mask; /* 0x218, the action groups it may use */
+  /* the family feud of an office holder or a computer player (ai_StepFeud; the news "Eine Warnung", "Familienfehde",
+     "Ein Friedensangebot") */
+  int feudRival; /* 0x210, the netId of the rival, -1 none: the character that likes it least, once its dislike
+                    runs deep enough */
+  signed char feudStartMemory; /* 0x214, the rival's relation memory of the character when the feud began: the
+                                  feud ends once the memory now outweighs it */
+  unsigned char feudStep;   /* 0x215, the feud's step: war past 3, stepped on by the actions at war (ai_ExecuteAction);
+                               from feudLength on it cools down, past feudLength + 5 it is over */
+  unsigned char feudLength; /* 0x216, from the dislike, clamped by ai_Difficulty */
+  unsigned char warActionMask; /* 0x217, actionMask at war: inherited from a parent or drawn by kind and title group
+                                  (gm_CreateCharacter) */
+  unsigned char actionMask; /* 0x218, the action groups (AIACT.flags) the AI may choose for the character: 1 at peace,
+                               warActionMask at war */
   char pad219[3];
 } AICHAR;
 

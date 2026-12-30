@@ -190,7 +190,7 @@ extern float ai_DifficultyValue;    /* 0x5fef04 */
 extern float ai_DifficultyScale;    /* 0x5fef08 */
 extern unsigned char ai_NumPlayers; /* 0x62489c, the number of players */
 extern char ai_AmbushSpots[8][32]; /* 0x625720, "sp_AUFLAUERLEGEN_NORDEN" ... */
-extern AICHAR *ai_Partner;         /* 0x6f0468 */
+extern AICHAR *ai_FeudRival; /* 0x6f0468, the rival at war of the character the AI runs now (ai_StepFeud), else 0 */
 extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
 extern float
@@ -241,7 +241,7 @@ void ai_GrowNeeds(AICHAR *c); /* 0x47dab0 */
 int ai_WorkLimit(void); /* 0x47dd00, the AI's work limit from the rating */
 int ai_WorkLoad(void);  /* 0x47dd30, the current AI work load */
 int ai_WorksForMaster(AICHAR *c);  /* 0x47dd70 */
-AICHAR *ai_FindPartner(AICHAR *c); /* 0x47ddf0 */
+AICHAR *ai_StepFeud(AICHAR *c); /* 0x47ddf0 */
 void ai_MasterUpdate(AICHAR *c);   /* 0x47e360 */
 void ai_UpdateCharacters(void);    /* 0x47e560 */
 void ai_ResetJob(AICHAR *c);       /* 0x47e940 */

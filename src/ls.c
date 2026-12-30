@@ -735,12 +735,12 @@ int ls_WriteCharacters(VFSFILE *f) {
         model = -1;
       LS_W(&model, 4)
       LS_W(c->ownName, 0x18)
-      LS_W(&c->partner, 4)
-      LS_W(&c->relationBias, 1)
-      LS_W(&c->b215, 1)
-      LS_W(&c->b216, 1)
-      LS_W(&c->b217, 1)
-      LS_W(&c->mask, 1)
+      LS_W(&c->feudRival, 4)
+      LS_W(&c->feudStartMemory, 1)
+      LS_W(&c->feudStep, 1)
+      LS_W(&c->feudLength, 1)
+      LS_W(&c->warActionMask, 1)
+      LS_W(&c->actionMask, 1)
     }
   }
   return 1;
@@ -2399,12 +2399,12 @@ int ls_ReadCharacters(VFSFILE *f) {
     if (ls_Version >= 0x10021)
       LS_R(c->ownName, 0x18)
     if (ls_Version >= 0x10036) {
-      LS_R(&c->partner, 4)
-      LS_R(&c->relationBias, 1)
-      LS_R(&c->b215, 1)
-      LS_R(&c->b216, 1)
-      LS_R(&c->b217, 1)
-      LS_R(&c->mask, 1)
+      LS_R(&c->feudRival, 4)
+      LS_R(&c->feudStartMemory, 1)
+      LS_R(&c->feudStep, 1)
+      LS_R(&c->feudLength, 1)
+      LS_R(&c->warActionMask, 1)
+      LS_R(&c->actionMask, 1)
     }
   }
   return 1;

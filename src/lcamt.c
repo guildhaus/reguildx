@@ -523,7 +523,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
       d2_SetObjEnabled(row->ctl[1], 1);
       d2_Objs_ptr[row->ctl[1]].interactive = 1;
     }
-    if (viewer != 0 && viewer->kind == AICHAR_PLAYER && row->rec->partner == (int)viewer->netId)
+    if (viewer != 0 && viewer->kind == AICHAR_PLAYER && row->rec->feudRival == (int)viewer->netId)
       d2_WinOpenPic(d2_Pics[0x5da].w + left, y, 0x6d3, d2_LastWindow);
     if (filter == 0 ||
         ai_PassesPartnerFilter(ai_PlayerId, row->rec->id, filter, 0) != 0) {
@@ -657,7 +657,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
         d2_Objs_ptr[rows[i].ctl[1]].interactive = 1;
       }
       if (viewer != 0 && viewer->kind == AICHAR_PLAYER &&
-          rows[i].rec->partner == (int)viewer->netId)
+          rows[i].rec->feudRival == (int)viewer->netId)
         d2_WinOpenPic(d2_Pics[0x5da].w + left, y, 0x6d3, d2_LastWindow);
       if (filter == 0 || ai_PassesPartnerFilter(ai_PlayerId, rows[i].rec->id,
                                                 filter, 0) != 0) {
@@ -832,7 +832,7 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
                        (int)gm_Liking(ai_PlayerId, row->rec->id, 1));
       d2_SetObjEnabled(row->ctl[1], 0);
     }
-    if (row->rec->partner == (int)ai_Chars[ai_PlayerId].netId)
+    if (row->rec->feudRival == (int)ai_Chars[ai_PlayerId].netId)
       d2_WinOpenPic(d2_Pics[0x5da].w + x, y, 0x6d3, d2_LastWindow);
     if (row->pickable != 0) {
       d2_Objs_ptr[row->ctl[0]].interactive = 1;
@@ -1181,7 +1181,7 @@ unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     for (i = 0; i < 0x300; i++) {
       c = &ai_Chars[i];
       if (c != me && c->id != 0xffff && c->kind >= 2 && c->kind <= 7 &&
-          gm_Liking(me->id, c->id, 1) >= 75.0f && c->partner != (int)me->netId)
+          gm_Liking(me->id, c->id, 1) >= 75.0f && c->feudRival != (int)me->netId)
         n++;
     }
     return n;
@@ -1192,7 +1192,7 @@ unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     if (c == me || c->id == 0xffff || c->kind < 2 || c->kind > 7)
       continue;
     like = gm_Liking(me->id, c->id, 1);
-    if (like >= 75.0f && c->partner != (int)me->netId && rows[max - 1].x2c < like) {
+    if (like >= 75.0f && c->feudRival != (int)me->netId && rows[max - 1].x2c < like) {
       rows[max - 1].rec = c;
       rows[max - 1].x2c = (int)like;
       n++;
@@ -1238,7 +1238,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     for (i = 0; i < 0x300; i++) {
       c = &ai_Chars[i];
       if (c != me && c->id != 0xffff && c->kind >= 2 && c->kind <= 7 &&
-          (gm_Liking(me->id, c->id, 1) <= 33.0f || c->partner == (int)me->netId))
+          (gm_Liking(me->id, c->id, 1) <= 33.0f || c->feudRival == (int)me->netId))
         n++;
     }
     return n;
@@ -1250,7 +1250,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     c = &ai_Chars[i];
     if (c == me || c->id == 0xffff || c->kind < 2 || c->kind > 7)
       continue;
-    if (c->partner == (int)me->netId)
+    if (c->feudRival == (int)me->netId)
       like = 0.0f;
     else
       like = gm_Liking(me->id, c->id, 1);

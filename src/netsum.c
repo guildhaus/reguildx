@@ -376,19 +376,19 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Hex(r, "goodsMask", c->goodsMask);
   ns_Int(r, "v1f0", c->v1f0);
   ns_Str(r, "ownName", c->ownName, sizeof(c->ownName));
-  ns_Int(r, "partner", c->partner);
-  ns_Uint(r, "mask", c->mask);
-  /* the needs' pick (ai_GrowNeeds, every machine) and the AI's choice and partner search, every machine's (ai.c
+  ns_Int(r, "feudRival", c->feudRival);
+  ns_Uint(r, "actionMask", c->actionMask);
+  /* the needs' pick (ai_GrowNeeds, every machine) and the AI's choice and feud, every machine's (ai.c
      ai_MasterUpdate) */
   ns_Uint(r, "sel", c->sel);
   ns_Uint(r, "prev", c->prev);
   ns_Uint(r, "act", c->act);
   ns_Arg(r, "arg1.kind", "arg1.ref", "arg1.arg", "arg1.ref2", "arg1.arg2", "arg1.fvalue", &c->arg1);
   ns_Arg(r, "arg2.kind", "arg2.ref", "arg2.arg", "arg2.ref2", "arg2.arg2", "arg2.fvalue", &c->arg2);
-  ns_Int(r, "relationBias", c->relationBias);
-  ns_Uint(r, "b215", c->b215);
-  ns_Uint(r, "b216", c->b216);
-  ns_Uint(r, "b217", c->b217);
+  ns_Int(r, "feudStartMemory", c->feudStartMemory);
+  ns_Uint(r, "feudStep", c->feudStep);
+  ns_Uint(r, "feudLength", c->feudLength);
+  ns_Uint(r, "warActionMask", c->warActionMask);
   /* its relations to every character and their memory (cm.c cm_ExRelations: a message, applied in place by the AI's
      shared parts and its social actions), hashed by row */
   ns_Hex(r, "relations", ns_Fnv32(f3gmt_Relations_tbl[c - ai_Chars], sizeof(f3gmt_Relations_tbl[0])));

@@ -1333,14 +1333,14 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
       he_Notice(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
   }
 }
-/* 0x5a8ee0, the parting news of a character pair (162 B, a reasoned guess at the texts' meaning): for a kind
+/* 0x5a8ee0, the feud's peace news, "Ein Friedensangebot" (162 B): for a kind
    6 / 7 second character the text 0x132f is formatted with the first character's id, the text 0x1330 + 3 * (the
    second character's sex != 0) + r, the second character's id, the text 0x1336 + r (each r = util_Random (3))
    and the home town's slot ai_PlayerSlots[ai_TownSlot], and shown to the second character's netId
-   (he_ShowNews 1, 0x5ec). Its only caller is ai_FindPartner (0x47ddf0) on the path that drops the partner. The
-   port's: he_Notice, as the search runs on every machine */
+   (he_ShowNews 1, 0x5ec). Its only caller is ai_StepFeud (0x47ddf0) on the path where the feud is over. The
+   port's: he_Notice, as the feud steps on every machine */
 
-void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
+void ai_ShowFeudPeaceNews(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
   AICHAR *p;
 
@@ -1355,14 +1355,14 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
     he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }
-/* 0x5a8f90, the feud news of a character pair (180 B, a reasoned guess at the texts' meaning): for a kind 6 / 7
+/* 0x5a8f90, the feud's warning news, "Eine Warnung" (180 B): for a kind 6 / 7
    second character the text 0x1340 + r is formatted with the first character's id into a local buffer, then the
    text 0x1339 with the first character's id, the text 0x133a + 3 * (the second character's sex != 0) + r, the
    second character's id and that buffer (each r = util_Random (3)), shown to the second character's netId
-   (he_ShowNews 1, 0x5ec). Its only caller is ai_FindPartner (0x47ddf0), on the branch that gives the character
-   a hated candidate as its partner. The port's: he_Notice, as the search runs on every machine */
+   (he_ShowNews 1, 0x5ec). Its only caller is ai_StepFeud (0x47ddf0), on the branch where the feud begins. The
+   port's: he_Notice, as the feud steps on every machine */
 
-void ai_ShowFeudNews(AICHAR *cRec, AICHAR *pRec) {
+void ai_ShowFeudWarningNews(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
   AICHAR *p;
   char local[512];
@@ -1378,12 +1378,11 @@ void ai_ShowFeudNews(AICHAR *cRec, AICHAR *pRec) {
     he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }
-/* 0x5a9050, the partner news of a character pair (162 B, a reasoned guess at the texts' meaning): as ai_ShowFeudNews
-   with the texts 0x134a + r, 0x1343 and 0x1344 + 3 * sex + r; its only caller is ai_FindPartner (0x47ddf0) on
-   the path where the courtship completes and the pair becomes partners. The port's: he_Notice, as the search runs
-   on every machine */
+/* 0x5a9050, the feud's war news, "Familienfehde" (162 B): as ai_ShowFeudWarningNews with the texts 0x134a + r,
+   0x1343 and 0x1344 + 3 * sex + r; its only caller is ai_StepFeud (0x47ddf0) on the path where the feud turns to
+   war. The port's: he_Notice, as the feud steps on every machine */
 
-void ai_ShowPartnerNews(AICHAR *cRec, AICHAR *pRec) {
+void ai_ShowFeudWarNews(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
   AICHAR *p;
   char local[512];

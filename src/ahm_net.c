@@ -85,11 +85,11 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->netId = ai_NextObjectId;
   c->kind = AICHAR_WORKER;
   c->v1f0 = 0;
-  c->partner = -1;
-  c->b215 = 0;
-  c->b216 = 0;
-  c->b217 = 0;
-  c->mask = 1;
+  c->feudRival = -1;
+  c->feudStep = 0;
+  c->feudLength = 0;
+  c->warActionMask = 0;
+  c->actionMask = 1;
   ai_NextObjectId++;
   c->moneyDesireRate = 1.0f;
   c->lifeState = 100;

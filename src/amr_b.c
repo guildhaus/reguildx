@@ -82,8 +82,8 @@ int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
 
 /* 0x495ce0, executes the current action of character i and applies its need weights. The port's:
-   ai_MasterUpdate calls it in the character pass's shared region on every machine, where its need block and partner
-   field are applied in place */
+   ai_MasterUpdate calls it in the character pass's shared region on every machine, where its need block and feud step
+   are applied in place */
 
 int ai_ExecuteAction(int i) {
   AICHAR *p = &ai_Chars[i];
@@ -106,18 +106,18 @@ int ai_ExecuteAction(int i) {
     }
     if (p->prev == p->act) {
       ai_AddNeedDelta(13, 500.0f);
-      if (ai_Partner != 0 && ai_Partner->netId == (unsigned int)p->partner) {
+      if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {
         msg = 2;
         cm_BeginFieldBlock(p, p->netId);
-        cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, b215), &msg);
+        cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, feudStep), &msg);
         cm_SendFieldDeltas();
       }
     } else {
       ai_AddNeedDelta(13, 250.0f);
-      if (ai_Partner != 0 && ai_Partner->netId == (unsigned int)p->partner) {
+      if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {
         msg = 1;
         cm_BeginFieldBlock(p, p->netId);
-        cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, b215), &msg);
+        cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, feudStep), &msg);
         cm_SendFieldDeltas();
       }
     }
@@ -125,10 +125,10 @@ int ai_ExecuteAction(int i) {
     memmove(ai_Actions[p->act].w3, ai_Actions[p->act].w1, sizeof(ai_Actions[p->act].w3));
     return 1;
   }
-  if (ai_Partner != 0 && ai_Partner->netId == (unsigned int)p->partner) {
+  if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {
     msg = 3;
     cm_BeginFieldBlock(p, p->netId);
-    cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, b215), &msg);
+    cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, feudStep), &msg);
     cm_SendFieldDeltas();
   }
   return 0;
@@ -644,11 +644,11 @@ int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
   c[0] = gm_FindChar(job->trialSeats[2]);
   c[1] = gm_FindChar(job->trialSeats[3]);
   c[2] = gm_FindChar(job->trialSeats[4]);
-  if (c[0] && c[0] != ai_Partner)
+  if (c[0] && c[0] != ai_FeudRival)
     dist[0] = gm_Liking(p->id, c[0]->id, 1);
-  if (c[1] && c[1] != ai_Partner)
+  if (c[1] && c[1] != ai_FeudRival)
     dist[1] = gm_Liking(p->id, c[1]->id, 1);
-  if (c[2] && c[2] != ai_Partner)
+  if (c[2] && c[2] != ai_FeudRival)
     dist[2] = gm_Liking(p->id, c[2]->id, 1);
   for (j = 0; j < 3; j++) {
     if (dist[j] < best) {
@@ -741,7 +741,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       if (n <= 0)
         return 0;
       for (j = 0; j < n; j++) {
-        if (list[j] != ai_Partner) {
+        if (list[j] != ai_FeudRival) {
           if ((g = gm_Liking(p->id, list[j]->id, 1)) < best) {
             best = g;
             bi = j;
@@ -781,7 +781,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   if (o1->kind == 7) {
     c = gm_FindChar(o1->ref);
-    if (!c || c == ai_Partner)
+    if (!c || c == ai_FeudRival)
       return 0;
     hi2 = (int)max(lim * 0.01f, 3200.0f);
     hi = min(lim * 0.15f, 160000.0f);
@@ -1917,14 +1917,14 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return r;
     }
     gv_GetTableRecord(0x18, &d);
-    if (d.cur && !util_Random(4) && !ai_Partner)
+    if (d.cur && !util_Random(4) && !ai_FeudRival)
       return 0;
     if (o1->kind == 0) {
       mask.LowPart = 0x344015;
       mask.HighPart = 1;
       x = -1;
-      if ((ai_Partner &&
-           (ai_PickActionBuilding(ai_Partner, 4, mask.QuadPart, 0, 100.0f, &x),
+      if ((ai_FeudRival &&
+           (ai_PickActionBuilding(ai_FeudRival, 4, mask.QuadPart, 0, 100.0f, &x),
             x != -1)) ||
           ai_PickActionBuilding(p, 6, mask.QuadPart, 0,
                                 util_Random(0x20) + 19.0f, &x)) {
@@ -2073,7 +2073,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         return r;
       }
       gv_GetTableRecord(0x15, &d);
-      if (!d.cur || util_Random(3) || ai_Partner) {
+      if (!d.cur || util_Random(3) || ai_FeudRival) {
         if (o1->kind == 0) {
           /* @original cid is a local of this block: its slot is shared with g (the frame), so its
              scope ends before the gm_Mix call */
@@ -3038,7 +3038,7 @@ int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         mask.LowPart = 0xa07c4390;
         mask.HighPart = 1;
         v = -1;
-        if (!(ai_Partner && (ai_PickActionBuilding(ai_Partner, 4, mask.QuadPart,
+        if (!(ai_FeudRival && (ai_PickActionBuilding(ai_FeudRival, 4, mask.QuadPart,
                                                    0, 100.0f, &v),
                              v != -1)) &&
             !ai_PickActionBuilding(p, 6, mask.QuadPart, 0,
