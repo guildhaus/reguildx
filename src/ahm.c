@@ -27,8 +27,8 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the funct
 AICHAR *ahm_OwnerChar(AIBLD *p) {
   AIBLD *o = p;
 
-  if (ai_BTypesPtr[o->type].kind == gt_DOMIZIL && o->ahm != 0)
-    return gm_FindChar(o->ahm->alchemist);
+  if (ai_BTypesPtr[o->type].kind == gt_DOMIZIL && ahm_Record(o) != 0)
+    return gm_FindChar(ahm_Record(o)->alchemist);
   return 0;
 }
 /* 0x4eaa90, the number of the recipes in use (the six AHMRECIPE at +0xc of the record) of the object of the character c (0x4eaad0), 0 when it has none */
@@ -40,9 +40,9 @@ int ahm_RecipeCount(AICHAR *c) {
   if (ahm_HasRecord(c) == 0)
     return 0;
   n = 0;
-  p = c->workplace->ahm->recipes;
+  p = ahm_Record(c->workplace)->recipes;
   for (i = 6; i != 0; i--) {
-    if (p->id != 0)
+    if (p->good != 0)
       n++;
     p++;
   }
@@ -55,7 +55,7 @@ int ahm_HasRecord(AICHAR *c) {
 
   if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ch->workplace != 0) {
     if (ai_BTypesPtr[ch->workplace->type].kind == gt_DOMIZIL)
-      return ch->workplace->ahm != 0;
+      return ahm_Record(ch->workplace) != 0;
     return 0;
   }
   return 0;
@@ -65,13 +65,13 @@ int ahm_HasRecord(AICHAR *c) {
 float ahm_Talent(AICHAR *c, int i) {
   if (ahm_HasRecord(c) != 0) {
     if (i == 0)
-      return (float)(c)->workplace->ahm->talents[0] * 0.003968254f;
+      return (float)ahm_Record((c)->workplace)->talents[0] * 0.003968254f;
     if (i == 1)
-      return (float)(c)->workplace->ahm->talents[1] * 0.003968254f;
+      return (float)ahm_Record((c)->workplace)->talents[1] * 0.003968254f;
     if (i == 2)
-      return (float)(c)->workplace->ahm->talents[2] * 0.003968254f;
+      return (float)ahm_Record((c)->workplace)->talents[2] * 0.003968254f;
     if (i == 3)
-      return (float)(c)->workplace->ahm->talents[3] * 0.003968254f;
+      return (float)ahm_Record((c)->workplace)->talents[3] * 0.003968254f;
   }
   return -1.0f;
 }
@@ -85,8 +85,8 @@ AHMRECIPE *ahm_FindOwnRecipe(AICHAR *c, int id) {
 
   if (ahm_HasRecord(c) != 0) {
     for (i = 0; i < 6; i++) {
-      if (c->workplace->ahm->recipes[i].id == id)
-        return c->workplace->ahm->recipes + i;
+      if (ahm_Record(c->workplace)->recipes[i].good == id)
+        return ahm_Record(c->workplace)->recipes + i;
     }
   }
   return 0;
@@ -721,7 +721,7 @@ int ahm_ObjectValue(AIBLD *p) {
   c = ahm_OwnerChar(p);
   if (c == 0)
     return -1;
-  rec = o->ahm;
+  rec = ahm_Record(o);
   s = ahm_Talent(c, 0);
   sum = s * s;
   s = ahm_Talent(c, 1);
@@ -731,7 +731,7 @@ int ahm_ObjectValue(AIBLD *p) {
   s = ahm_Talent(c, 3);
   sum = s * s + sum;
   for (i = 0; i < 6; i++) {
-    g = ahm_FindRecipe(rec->recipes[i].id);
+    g = ahm_FindRecipe(rec->recipes[i].good);
     if (g != 0)
       sum2 = g->rcp.a + rec->recipes[i].progress + sum2;
   }
@@ -752,3 +752,38 @@ int ai_PlayerPrototypeCount = 0;                /* 0x6f0e28 */
 AHMGRID *ai_PlayerPrototypes = 0;               /* 0x6f0e2c */
 int ai_RecipePrototypeCount = 0;                /* 0x6f0e30 */
 AHMGRID *ai_RecipePrototypes = 0;               /* 0x6f0e34 */
+
+AHMREC *ahm_Record(const AIBLD *b) {
+  if (b == 0 || (b->type != gb_DOMIZIL && b->type != gb_BURG && b->type != gb_SCHLOSS))
+    return 0;
+  return ahm_AlchemistOf(b->alchemist);
+}
+
+void ahm_ClearRecord(AHMREC *r) {
+  r->alchemist = 0;
+  r->contentment = 0.0f;
+  memset(r->talents, 0, sizeof(r->talents));
+  memset(r->recipes, 0, sizeof(r->recipes));
+}
+
+AHMREC *ahm_AllocRecord(void) {
+  size_t i;
+
+  for (i = 0; i < sizeof(ahm_Alchemists) / sizeof(ahm_Alchemists[0]); i++)
+    if (!ahm_Alchemists[i].used) {
+      ahm_Alchemists[i].used = 1;
+      ahm_ClearRecord(&ahm_Alchemists[i]);
+      return &ahm_Alchemists[i];
+    }
+  return 0;
+}
+
+void ahm_FreeRecord(AIBLD *b) {
+  AHMREC *r = ahm_Record(b);
+
+  if (r != 0) {
+    r->used = 0;
+    ahm_AlchemistRetire(r);
+  }
+  b->alchemist = WORLD_REF_NONE;
+}

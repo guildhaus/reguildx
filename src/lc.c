@@ -3727,7 +3727,7 @@ void ai_WoodKontorContact(AIBLD *bld) {
   stroh = 0;
   ziel = 0;
   sv_ReleaseNamePlates();
-  plants = bld->plants;
+  plants = veg_Plants(bld);
   r = sv_RunFrame(ai_WoodKontorContact, 0x67fff);
   while (r != 0) {
     if (ai_BuildingPerms & GM_PERM_WORK) {
@@ -9345,7 +9345,7 @@ void ai_EnterOwnBuilding(AIBLD *b) {
     break;
   case gb_WALDSTUECK:
     ai_WoodKontorContact(ai_FallbackBuilding);
-    veg_HidePlants(b->plants);
+    veg_HidePlants(veg_Plants(b));
     break;
   case gb_STEINBRUCH:
     ai_StoneKontorContact(ai_FallbackBuilding);

@@ -6919,7 +6919,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
   z = 0;
   ok = 1;
   ground = 0;
-  plants = bld->plants;
+  plants = veg_Plants(bld);
   sel = 0;
   type = 0;
   count = 0;
@@ -6993,7 +6993,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
           cost = 0x400;
         cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, cost);
         veg_LoadModel(plant, 0);
-        obj = plant->obj;
+        obj = *veg_Model(plant);
         if (obj != 0) {
           above.x = pos.x;
           above.y = pos.y - 60.0;
@@ -7071,7 +7071,7 @@ void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants) {
   if (ai_SelectedCount != 0) {
     if (plant == 0)
       return;
-    if ((plant->state > 1 || gm_AllowAll != 0) && dm_L.lup != 0) {
+    if ((plant->growth > 1 || gm_AllowAll != 0) && dm_L.lup != 0) {
       for (i = 0; i < 768; i++) {
         if (ai_Chars[i].selected != 0) {
           AIMSG msg;
@@ -7096,11 +7096,11 @@ void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants) {
   }
   if (plant == 0)
     return;
-  if (plant->state > 1) {
+  if (plant->growth > 1) {
     char text[0xf8];
 
     sprintf(text, txt_Ptrs[TXT_BAUM_FAELLEN],
-            txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * plant->type]);
+            txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * plant->tree]);
     d2_CopyCaption(text);
   } else {
     d2_CopyCaption(txt_Ptrs[TXT_BAUM_ZU_JUNG]);

@@ -1299,7 +1299,7 @@ check:
         map = d3_Scenes_afa5[init_BuildingSceneUniverse(ch->workplace)].map;
         if (!map)
           return;
-        v71 = ch->workplace->plants;
+        v71 = veg_Plants(ch->workplace);
         for (j = 0; j < 8; j++) {
           if (strstr(map->typenames[j], "PFLANZBAR"))
             idx = j;
@@ -4429,7 +4429,7 @@ void ai_SendJobOrders(AIINFO *info) {
 
   type = info->type;
   if (type == HE_ERNTEN) {
-    map = info->ch->workplace->plants;
+    map = veg_Plants(info->ch->workplace);
     if (info->n1 <= 1 || info->z1 != 0) {
       total = info->n2 / info->n1;
       base = info->z2;
@@ -4442,7 +4442,7 @@ void ai_SendJobOrders(AIINFO *info) {
     for (job = he_FindEvent(2, 0, HE_ERNTEN, 3, info->ch->workplace->id); job;
          job = he_NextEvent()) {
       pl = veg_FindPlantId(map, job->harvestPlant);
-      if (pl && pl->type == info->e->item)
+      if (pl && pl->tree == info->e->item)
         total--;
     }
     for (i = 0; info->z2 < total && i < 768; i++) {
@@ -4454,7 +4454,7 @@ void ai_SendJobOrders(AIINFO *info) {
         found = 0;
         pl = map;
         for (k = 0; !found && k < 64; k++, pl++) {
-          if (pl->state > 1 && pl->fallId == -1)
+          if (pl->growth > 1 && pl->fallId == -1)
             found = pl;
         }
         if (!found)

@@ -4333,21 +4333,21 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
   if (b != 0) {
     t = veg_FindType(m->plant.type);
     if (t != 0 && m->plant.fall == 0) {
-      if (veg_Fits(b->plants, m->plant.x, m->plant.z, t->size) != 0)
+      if (veg_Fits(veg_Plants(b), m->plant.x, m->plant.z, t->size) != 0)
         fits = 1;
     } else
       fits = 1;
     if (m->plant.fall != 0) {
-      o = veg_FindPlantAt(b->plants, m->plant.x, m->plant.z);
+      o = veg_FindPlantAt(veg_Plants(b), m->plant.x, m->plant.z);
       if (o != 0 && o->fallId != -1)
         return 1;
     } else if (m->plant.fallId != -1) {
-      o = veg_FindPlantAt(b->plants, m->plant.x, m->plant.z);
+      o = veg_FindPlantAt(veg_Plants(b), m->plant.x, m->plant.z);
       if (o != 0 && o->fallId == m->plant.fallId) {
         d3if_SelectScene(
             init_BuildingUniverse[(unsigned char)ai_BTypesPtr[b->type].kind], 1);
-        d3if_Delete(o->obj);
-        o->obj = 0;
+        d3if_Delete(*veg_Model(o));
+        *veg_Model(o) = 0;
         veg_LoadModel(o, 0);
         o->fallId = -1;
         d3if_SelectScene(save, 1);
@@ -4362,13 +4362,12 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
     if (fits != 0) {
       d3if_SelectScene(
           init_BuildingUniverse[(unsigned char)ai_BTypesPtr[b->type].kind], 1);
-      o = veg_SetPlant(b->plants, m->plant.x, m->plant.z, m->plant.type,
+      o = veg_SetPlant(veg_Plants(b), m->plant.x, m->plant.z, m->plant.type,
                        m->plant.fall);
       d3if_SelectScene(save, 1);
     }
     if (o != 0) {
       r = 1;
-      o->bldId = b->id;
       if (m->plant.fall != 0)
         o->fallId = m->plant.fallId;
     }
@@ -6468,25 +6467,25 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
   o = &m->ahmOrder;
   switch ((unsigned int)o->tag) {
   case AHM_CMD_ADD_CONTENTMENT:
-    r = ahm_AddContentment(o, c->workplace->ahm);
+    r = ahm_AddContentment(o, ahm_Record(c->workplace));
     break;
   case AHM_CMD_DELETE:
     g = c->workplace;
-    r = ahm_DeleteAlchemist(o, g->ahm, g);
+    r = ahm_DeleteAlchemist(o, ahm_Record(g), g);
     break;
   case AHM_CMD_SET_TALENT:
-    r = ahm_SetTalent(o, c->workplace->ahm);
+    r = ahm_SetTalent(o, ahm_Record(c->workplace));
     break;
   case AHM_CMD_SET_RECIPE:
-    r = ahm_SetRecipeProgress(o, c->workplace->ahm);
+    r = ahm_SetRecipeProgress(o, ahm_Record(c->workplace));
     break;
   case AHM_CMD_ADD_RECIPE:
     g = c->workplace;
-    r = ahm_AddRecipe(o, g->ahm, g);
+    r = ahm_AddRecipe(o, ahm_Record(g), g);
     break;
   case AHM_CMD_REMOVE_RECIPE:
     g = c->workplace;
-    r = ahm_RemoveRecipe(o, g->ahm, g);
+    r = ahm_RemoveRecipe(o, ahm_Record(g), g);
     break;
   default:
     return -3;

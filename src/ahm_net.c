@@ -52,6 +52,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   AICHAR *c;
   AIOBJ *g;
   AIOBJ *place;
+  AHMREC *rec;
   int n, i, j;
   float v;
 
@@ -125,22 +126,25 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   g = gm_Query(o->objList, 1, 0, ob_ALCHIMISTENKAMMER);
   gm_PlaceOnStage(c->netId, o->id, g != 0 ? g->objId : -1, 0, 0);
   gm_ChooseHeadIcon(c);
-  if (o->ahm == 0)
-    o->ahm = mem_Alloc(sizeof(AHMREC), "ahm_AllocAhmInfo");
-  memset(o->ahm, 0, sizeof(AHMREC));
-  o->ahm->alchemist = c->netId;
-  o->ahm->contentment = ((float)m->proto.plr.attr[3] * 0.003968254f + 1.0f) * 0.5f;
-  o->ahm->talents[0] = m->proto.plr.attr[0];
-  o->ahm->talents[1] = m->proto.plr.attr[1];
-  o->ahm->talents[2] = m->proto.plr.attr[2];
-  o->ahm->talents[3] = m->proto.plr.attr[3];
-  o->ahm->recipes[0].id = m->proto.plr.id;
+  rec = ahm_Record(o);
+  if (rec == 0) {
+    rec = ahm_AllocRecord();
+    o->alchemist = ahm_AlchemistRef(rec);
+  }
+  ahm_ClearRecord(rec);
+  rec->alchemist = c->netId;
+  rec->contentment = ((float)m->proto.plr.attr[3] * 0.003968254f + 1.0f) * 0.5f;
+  rec->talents[0] = m->proto.plr.attr[0];
+  rec->talents[1] = m->proto.plr.attr[1];
+  rec->talents[2] = m->proto.plr.attr[2];
+  rec->talents[3] = m->proto.plr.attr[3];
+  rec->recipes[0].good = m->proto.plr.id;
   place = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);
   if (place != 0) {
     while (place->list != 0)
       gm_RemoveObject(&place->list, place->list->id);
   }
-  o->ahm->recipes[0].progress = m->value;
+  rec->recipes[0].progress = m->value;
   if (place != 0)
     gm_AddObjekt(place->objId, m->proto.plr.id, 2);
   gm_RefreshGoodsLists(ai_TownSlot);
@@ -216,9 +220,9 @@ int ahm_AddRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   q = r->recipes;
   i = 0;
   do {
-    if (q->id == 0) {
+    if (q->good == 0) {
       sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
-      r->recipes[i].id = m->id;
+      r->recipes[i].good = m->id;
       r->recipes[i].progress = m->value.f;
       if (sp != 0)
         gm_AddObjekt(sp->objId, m->id, 2);
@@ -242,11 +246,11 @@ int ahm_RemoveRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   q = r->recipes;
   i = 0;
   do {
-    if (q->id == m->id) {
+    if (q->good == m->id) {
       sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
       if (sp != 0)
         gm_RemoveObject(&sp->list, m->id);
-      r->recipes[i].id = 0;
+      r->recipes[i].good = 0;
       r->recipes[i].progress = 0.0f;
       return 1;
     }
@@ -278,7 +282,7 @@ int ahm_SetRecipeProgress(AHMORDER *m, AHMREC *rec) {
   int i;
 
   for (i = 0; i < 6; i++) {
-    if (r->recipes[i].id == m->id) {
+    if (r->recipes[i].good == m->id) {
       r->recipes[i].progress = m->value.f;
       return 1;
     }
@@ -337,15 +341,15 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
     c->workplace = 0;
     q = rec->recipes;
     for (i = 6; i != 0; i--) {
-      if (q->id != 0) {
+      if (q->good != 0) {
         if (sp != 0)
-          gm_RemoveObject(&sp->list, q->id);
-        q->id = 0;
+          gm_RemoveObject(&sp->list, q->good);
+        q->good = 0;
         q->progress = 0.0f;
       }
       q++;
     }
-    memset(rec, 0, sizeof(AHMREC));
+    ahm_ClearRecord(rec);
     gm_KillSpieler(c->id, 1);
     return 1;
   }
@@ -359,7 +363,7 @@ int ahm_WriteRecord(void *f, AIBLD *o) {
   AHMREC blank;
   int i;
 
-  r = obj->ahm;
+  r = ahm_Record(obj);
   memset(&blank, 0, sizeof(blank));
   blank.alchemist = -1;
   if (r == 0)
@@ -377,18 +381,19 @@ int ahm_WriteRecord(void *f, AIBLD *o) {
   if (vfs_fwrite(&r->talents[3], 1, 1, f) <= 0)
     return 0;
   for (i = 0; i < 6; i++) {
-    if (vfs_fwrite(&r->recipes[i].id, sizeof(r->recipes[i].id), 1, f) <= 0)
+    if (vfs_fwrite(&r->recipes[i].good, sizeof(r->recipes[i].good), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&r->recipes[i].progress, sizeof(r->recipes[i].progress), 1, f) <= 0)
       return 0;
   }
   return 1;
 }
-/* 0x4ed040, server:0x1000b790, reads the record of 0x4ecf10 from the file f into the object o (+0x65, allocated when missing); 1 when all was read */
+/* 0x4ed040, server:0x1000b790, reads the record of 0x4ecf10 from the file f into the record of the residence o
+   (ahm_AllocRecord when it has none); 1 when all was read */
 
 int ahm_ReadRecord(void *f, AIBLD *o) {
   AIBLD *obj = o;
-  AHMREC rec;
+  AHMREC rec, *r;
   int i;
 
   if (ls_Read(&rec.alchemist, sizeof(rec.alchemist), 1, f) == 0)
@@ -404,14 +409,23 @@ int ahm_ReadRecord(void *f, AIBLD *o) {
   if (ls_Read(&rec.talents[3], 1, 1, f) == 0)
     return 0;
   for (i = 0; i < 6; i++) {
-    if (ls_Read(&rec.recipes[i].id, sizeof(rec.recipes[i].id), 1, f) == 0)
+    if (ls_Read(&rec.recipes[i].good, sizeof(rec.recipes[i].good), 1, f) == 0)
       return 0;
     if (ls_Read(&rec.recipes[i].progress, sizeof(rec.recipes[i].progress), 1, f) == 0)
       return 0;
   }
-  if (obj->ahm == 0)
-    obj->ahm = mem_Alloc(sizeof(AHMREC), "ahm_AllocAhmInfo");
-  *obj->ahm = rec;
+  r = ahm_Record(obj);
+  if (r == 0) {
+    r = ahm_AllocRecord();
+    if (r == 0)
+      return 0;
+    obj->alchemist = ahm_AlchemistRef(r);
+  }
+  ahm_ClearRecord(r);
+  r->alchemist = rec.alchemist;
+  r->contentment = rec.contentment;
+  memcpy(r->talents, rec.talents, sizeof(r->talents));
+  memcpy(r->recipes, rec.recipes, sizeof(r->recipes));
   return 1;
 }
 

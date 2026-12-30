@@ -3,6 +3,7 @@
 #include <string.h>
 #include <math.h>
 #include <windows.h>
+#include "ai.h"
 #include "anm.h"
 #include "f3gm.h"
 #include "d3.h"
@@ -36,8 +37,8 @@ G15TREE *veg_FindType(int type) {
 G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
   int i;
 
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].x == x && p[i].z == z && p[i].state != -1)
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].x == x && p[i].z == z && p[i].growth != -1)
       return &p[i];
   }
   return 0;
@@ -47,8 +48,8 @@ G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
 G15PLANT *veg_FindPlantObject(G15PLANT *p, D3OBJECT *obj) {
   int i;
 
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state != -1 && p[i].obj == obj)
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth != -1 && *veg_Model(&p[i]) == obj)
       return &p[i];
   }
   return 0;
@@ -58,8 +59,8 @@ G15PLANT *veg_FindPlantObject(G15PLANT *p, D3OBJECT *obj) {
 G15PLANT *veg_FindPlantId(G15PLANT *p, int id) {
   int i;
 
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state != -1 && p[i].id == id)
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth != -1 && p[i].id == id)
       return &p[i];
   }
   return 0;
@@ -70,8 +71,8 @@ G15PLANT *veg_FindPlantArea(G15PLANT *p, int x, int z) {
   int i;
   int r;
 
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state != -1) {
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth != -1) {
       r = p[i].size / 2;
       if (x >= p[i].x - r && x <= p[i].x + r && z >= p[i].z - r &&
           z <= p[i].z + r)
@@ -87,8 +88,8 @@ int veg_Fits(G15PLANT *p, int x, int z, int size) {
   int i, j, k;
 
   free = 0;
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state == -1)
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth == -1)
       free = 1;
     else if (p[i].x == x && p[i].z == z)
       return 0;
@@ -115,36 +116,36 @@ G15PLANT *veg_SetPlant(G15PLANT *p, int x, int z, int type, int fall) {
   t = veg_FindType(type);
   if (p == 0)
     return 0;
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].x == x && p[i].z == z && p[i].state != -1)
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].x == x && p[i].z == z && p[i].growth != -1)
       goto found;
   }
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state == -1)
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth == -1)
       goto add;
   }
-  if (i >= 0x40)
+  if (i >= VEG_PLACES)
     return 0;
 add:
   p[i].id = veg_NextId++;
 found:
   q = &p[i];
-  q->type = type;
+  q->tree = type;
   if (fall == 0) {
     q->fallId = -1;
     if (type != 0)
-      q->state = 1;
+      q->growth = 1;
     else {
-      q->state = -1;
-      if (q->obj != 0) {
-        d3if_Delete(q->obj);
-        q->obj = 0;
+      q->growth = -1;
+      if (*veg_Model(q) != 0) {
+        d3if_Delete(*veg_Model(q));
+        *veg_Model(q) = 0;
       }
     }
   } else {
-    if (q->obj != 0) {
-      d3if_Delete(q->obj);
-      q->obj = 0;
+    if (*veg_Model(q) != 0) {
+      d3if_Delete(*veg_Model(q));
+      *veg_Model(q) = 0;
     }
     veg_LoadModel(q, fall);
   }
@@ -162,17 +163,17 @@ void veg_GrowPlants(G15PLANT *p) {
   int i;
   G15TREE *t;
 
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state != -1) {
-      if (p[i].obj != 0) {
-        d3if_Delete(p[i].obj);
-        p[i].obj = 0;
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth != -1) {
+      if (*veg_Model(&p[i]) != 0) {
+        d3if_Delete(*veg_Model(&p[i]));
+        *veg_Model(&p[i]) = 0;
       }
-      t = veg_FindType(p[i].type);
+      t = veg_FindType(p[i].tree);
       if (t == 0)
-        t = veg_FindType(p[i].type);
-      if (p[i].state < t->lastState)
-        p[i].state++;
+        t = veg_FindType(p[i].tree);
+      if (p[i].growth < t->lastState)
+        p[i].growth++;
     }
   }
   veg_ShowPlants(p);
@@ -189,14 +190,14 @@ void veg_LoadModel(G15PLANT *q, int fall) {
   char path[0x100];
   char buf[0x100];
 
-  t = veg_FindType(q->type);
+  t = veg_FindType(q->tree);
   if (fall == 0) {
-    n = q->state / t->states;
+    n = q->growth / t->states;
     if (n < 1)
       n = 1;
     sprintf(path, "%svegetation/*pfl_%s_0%i.ogr", ai_aDataPathname, t->name, n);
   } else {
-    n = q->state / t->states;
+    n = q->growth / t->states;
     if (n < 1)
       n = 1;
     sprintf(path, "%svegetation/*pfl_%s_0%i_FALL.ogr", ai_aDataPathname, t->name, n);
@@ -208,7 +209,7 @@ void veg_LoadModel(G15PLANT *q, int fall) {
     err_Message(buf);
     return;
   }
-  q->obj = o;
+  *veg_Model(q) = o;
   sprintf(buf, "_ID%i", q->id);
   strcat(o->name, buf);
   o->mask = 1;
@@ -239,14 +240,14 @@ void veg_ShowPlants(G15PLANT *p) {
 
   if (p == 0)
     return;
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state != -1) {
-      if (p[i].obj == 0) {
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth != -1) {
+      if (*veg_Model(&p[i]) == 0) {
         veg_LoadModel(&p[i], 0);
-        if (p[i].obj == 0)
+        if (*veg_Model(&p[i]) == 0)
           continue;
       }
-      d3if_ShowTree(p[i].obj, 1);
+      d3if_ShowTree(*veg_Model(&p[i]), 1);
     }
   }
 }
@@ -257,9 +258,9 @@ void veg_HidePlants(G15PLANT *p) {
 
   if (p == 0)
     return;
-  for (i = 0; i < 0x40; i++) {
-    if (p[i].state != -1 && p[i].obj != 0)
-      d3if_ShowTree(p[i].obj, 0);
+  for (i = 0; i < VEG_PLACES; i++) {
+    if (p[i].growth != -1 && *veg_Model(&p[i]) != 0)
+      d3if_ShowTree(*veg_Model(&p[i]), 0);
   }
 }
 
@@ -268,3 +269,47 @@ G15TREE veg_Types[] = {{ob_KIEFER, "TANNE", 3, 1, 4, 0},
                        {ob_EICHE, "EICHE", 5, 2, 8, 0},
                        {0, "", 0, 1, 0, 0}}; /* 0x602860, server:0x1002aac0 */
 int veg_NextId = 0;                          /* 0x6f0748, server:0x10031ffc, the next plant id */
+
+/* the plants' models, each machine's: by the place's map and index in gm_PlantMaps */
+static D3OBJECT *veg_Models[sizeof(gm_PlantMaps) / sizeof(gm_PlantMaps[0])][VEG_PLACES];
+
+G15PLANT *veg_Plants(const AIBLD *b) {
+  G15PLANTMAP *m;
+
+  if (b == 0 || b->type != gb_WALDSTUECK)
+    return 0;
+  m = gm_PlantMapOf(b->plantMap);
+  return m != 0 ? m->plants : 0;
+}
+
+D3OBJECT **veg_Model(const G15PLANT *p) {
+  size_t k = (size_t)((const char *)p - (const char *)gm_PlantMaps), map = k / sizeof(G15PLANTMAP);
+
+  return &veg_Models[map][p - gm_PlantMaps[map].plants];
+}
+
+G15PLANTMAP *veg_AllocMap(void) {
+  size_t i;
+  int j;
+
+  for (i = 0; i < sizeof(gm_PlantMaps) / sizeof(gm_PlantMaps[0]); i++)
+    if (!gm_PlantMaps[i].used) {
+      gm_PlantMaps[i].used = 1;
+      for (j = 0; j < VEG_PLACES; j++) {
+        gm_PlantMaps[i].plants[j].growth = -1;
+        veg_Models[i][j] = 0;
+      }
+      return &gm_PlantMaps[i];
+    }
+  return 0;
+}
+
+void veg_FreeMap(AIBLD *b) {
+  G15PLANTMAP *m = gm_PlantMapOf(b->plantMap);
+
+  if (m != 0) {
+    m->used = 0;
+    gm_PlantMapRetire(m);
+  }
+  b->plantMap = WORLD_REF_NONE;
+}

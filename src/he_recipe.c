@@ -564,7 +564,7 @@ void he_RunAlchemistDay(AIJOB *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  rec = c->workplace->ahm;
+  rec = ahm_Record(c->workplace);
   e->end = ai_Clock;
   e->end.year++;
   e->end.hour =
@@ -637,10 +637,10 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
     possible[3] = 1;
     if (b->condition > 10)
       possible[2] = 1;
-    rec = b->ahm;
+    rec = ahm_Record(b);
     if (state != 2) {
       for (i = 0; i < 6; i++) {
-        if (rec->recipes[i].id != 0 && rec->recipes[i].progress > 0.2f) {
+        if (rec->recipes[i].good != 0 && rec->recipes[i].progress > 0.2f) {
           possible[4] = 1;
           break;
         }
@@ -700,10 +700,10 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
     case 4:
       k = util_Random(6);
       for (n = 6; n != 0; n--) {
-        if (rec->recipes[k].id != 0 && rec->recipes[k].progress > 0.2f) {
+        if (rec->recipes[k].good != 0 && rec->recipes[k].progress > 0.2f) {
           v = rec->recipes[k].progress - (util_RandomF() * 0.1f + 0.05f);
-          ahm_SendSetRecipeProgress(c, rec->recipes[k].id, v);
-          ai_DomizilMessageRecipe(&ai_Chars[b->owner], c, b, rec->recipes[k].id);
+          ahm_SendSetRecipeProgress(c, rec->recipes[k].good, v);
+          ai_DomizilMessageRecipe(&ai_Chars[b->owner], c, b, rec->recipes[k].good);
           break;
         }
         k = (k + 1) % 6;

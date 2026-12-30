@@ -53,6 +53,14 @@ struct AICHAR *ahm_OwnerChar(
 int ahm_RecipeCount(
     struct AICHAR *
         c); /* 0x4eaa90, the number of the recipes in use in the record of c's object */
+/* the alchemist record of the residence b (ahm_Alchemists), 0 for another building or none */
+AHMREC *ahm_Record(const struct AIBLD *b);
+/* a free record of ahm_Alchemists, cleared; 0 when none is left */
+AHMREC *ahm_AllocRecord(void);
+/* clears the record r's alchemist, talents and recipes */
+void ahm_ClearRecord(AHMREC *r);
+/* frees the alchemist record of b */
+void ahm_FreeRecord(struct AIBLD *b);
 int ahm_HasRecord(
     struct AICHAR *
         c); /* 0x4eaad0, 1 when the character c has an alchemist object with a record */

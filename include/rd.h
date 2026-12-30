@@ -92,6 +92,7 @@ int rd_PointsNear(struct D3VECTOR *pos, int n, struct D3VECTOR4 *pts);
 char rd_CollectNamed(struct D3OBJECT *obj, void *ctx);
 struct D3OBJECT *rd_RandomNamedObject(char *name);
 G15TREE *veg_FindType(int type);
+#define VEG_PLACES ((int)(sizeof(((G15PLANTMAP *)0)->plants) / sizeof(G15PLANT)))
 G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z);
 G15PLANT *veg_FindPlantObject(G15PLANT *p, struct D3OBJECT *obj);
 G15PLANT *veg_FindPlantId(G15PLANT *p, int id);
@@ -102,6 +103,14 @@ void veg_GrowPlants(G15PLANT *p);
 void veg_LoadModel(G15PLANT *q, int fall);
 void veg_ShowPlants(G15PLANT *p);
 void veg_HidePlants(G15PLANT *p);
+/* the plant places of the forest b (gm_PlantMaps), 0 for another building */
+G15PLANT *veg_Plants(const struct AIBLD *b);
+/* the model of the plant p, a place of gm_PlantMaps: each machine's, 0 none */
+struct D3OBJECT **veg_Model(const G15PLANT *p);
+/* a free map of gm_PlantMaps for the forest b, its places free; 0 when none is left */
+G15PLANTMAP *veg_AllocMap(void);
+/* frees the plant map of b with its models */
+void veg_FreeMap(struct AIBLD *b);
 int rd_BuildRoad(struct D3OBJECT *obj, int name);
 int rd_PathToRoad(G15ROAD *r, int x, int z, int tx, int tz);
 void rd_AddBauplaetze(G15ROAD *r);

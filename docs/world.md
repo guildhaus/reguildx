@@ -44,6 +44,10 @@ The rules:
 - `gm_PlayerViews` (GMPLAYERVIEW x 16): View, a player record's camera and the odds of the dice and poker games,
   which the round change sets on the player's machine and only its games read. In f3gmt.c; save: the trailer;
   netsum: no.
+- `gm_PlantMaps` (G15PLANTMAP x 256, a forest's 64 plant places each): World, named by the forest (`plantMap`). In
+  src/zig/world/plant.zig; save: `ls_WriteBuildings`, by fields; netsum: no.
+- `ahm_Alchemists` (AHMREC x 256): World, named by the residence (`alchemist`). In src/zig/world/alchemist.zig; save:
+  `ahm_WriteRecord`; netsum: no.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
   main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
@@ -132,9 +136,8 @@ The rules:
 - AIBLD `objList` (AIOBJ *): Derived. Rebuilt from `ownerId` on load.
 - AIBLD `object` (D3OBJECT *), `prodScroll`, `smokeEffect`, `travel30`: View. Not written; hashed local or not at all.
 - AIBLD a bank's `credits`: View: the machine's player's offers. The trailer; hashed local.
-- AIBLD `plants` (G15PLANT x 64), `ahm` (AHMREC): World blocks of the building, heap. Written by fields; a plant's
-  `obj` is View.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
+- the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
 - AIOBJ `list`, `next`: Derived. Rebuilt on load.
 - AIOBJ `obj`, `sceneObj` (D3OBJECT *): View. Not written.
@@ -153,10 +156,6 @@ The rules:
 
 - `ai_lpBuildings` (256 x AIBLD): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
 - `ai_Objects` (0x5008 x AIOBJ): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
-- a forest's plants (64 x G15PLANT): made by f3gmt.c `gm_CreateBuilding`, ls.c `ls_ReadBuildings`; freed by f3gmt.c
-  `gm_FreeBuilding`.
-- an alchemist's record (AHMREC): made by f3gmt.c `gm_CreateBuilding`, ahm_net.c `ahm_CreateAlchemist`,
-  `ahm_ReadRecord`; freed by f3gmt.c `gm_FreeBuilding`.
 - a cart's route (RTPOINT list): made by rt.c `rt_AddPoint`; freed by rt.c `rt_RemovePoint`, `rt_FreePoints`.
 - a production setting (AIPRODSETTING): made by lcmap.c `ai_ProdSetting`, `ai_LoadSettings`; freed by lcmap.c
   `ai_FreeSettings`, `ai_FreeProdSetting`.
@@ -176,3 +175,9 @@ walks such a record's row from its type (src/zig/world/reflect.zig): the clock (
 and the player records (`gm_PlayerRecords`). A record that C's records outside the World still hold by value (the clock,
 in the jobs, the messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers
 sees its typedef too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c `ns_Yard`).
+
+A pool is a table of such records sized by what the game can create, in place of the heap blocks that C's records named
+by pointers: its holder names a record by a reference, and a field of the record says whether it is in use (a yard's
+`level`, a plant map's or an alchemist's `used`). The shared code takes the first free record, alike on every machine,
+and gives it back with its slot's next generation. A full pool gives no record, as the original's out-of-memory path
+gave none; a load fails then.

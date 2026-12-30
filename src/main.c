@@ -4145,7 +4145,7 @@ void main_SettleRound(unsigned short pl) {
 
           cm_BeginFieldBlock(c, c->id);
           for (i = 0; i < 3; i++)
-            cm_AddFieldValue(4, 1, (char *)&c->plants + i * 12 - cm_FieldObject,
+            cm_AddFieldValue(4, 1, (char *)&c->credits[i].amount - cm_FieldObject,
                              &zero);
           cm_SendFieldValues();
           if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
@@ -4470,7 +4470,7 @@ void main_BeginPlayerRound(void) {
 
         d3if_SelectScene(init_BuildingUniverse[ai_BTypesPtr[b->type].kind], 1);
         d3_InflateScene(3);
-        veg_GrowPlants(b->plants);
+        veg_GrowPlants(veg_Plants(b));
         d3_DeflateScene(3);
         d3if_SelectScene(scene, 1);
       }

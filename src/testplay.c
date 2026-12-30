@@ -2268,7 +2268,7 @@ static AIBLD *tp_Domicile(void) {
   for (i = 0; (b = tp_OwnBuilding(gb_DOMIZIL, i)) != 0 || (b = tp_OwnBuilding(gb_BURG, i)) != 0 ||
               (b = tp_OwnBuilding(gb_SCHLOSS, i)) != 0;
        i++)
-    if (b->ahm != 0)
+    if (ahm_Record(b) != 0)
       return b;
   return 0;
 }
@@ -2303,12 +2303,13 @@ static void tp_Alchemist(const TPSTEP *st, const char *line) {
 static void tp_Alchemy(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_Domicile();
   AICHAR *c = b != 0 ? ahm_OwnerChar(b) : 0;
-  AHMREC *rec = b != 0 ? b->ahm : 0;
+  AHMREC *rec = b != 0 ? ahm_Record(b) : 0;
   int what = st->args[0], k = st->args[1], a;
   float f;
 
   if (c == 0 || gm_Query(b->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER) == 0 || ahm_ResearchState(b, &a, &f, 0) != 0 ||
-      what < 0 || what > 2 || (what == 1 && (k < 0 || k >= 6 || rec->recipes[k].id == 0 || ahm_RandomRecipe(c) == 0)) ||
+      what < 0 || what > 2 ||
+      (what == 1 && (k < 0 || k >= 6 || rec->recipes[k].good == 0 || ahm_RandomRecipe(c) == 0)) ||
       (what == 2 && (k < 0 || k > 2))) {
     netsum_Trace("testplayer: skipped \"%s\": no domicile of the player with an alchemist and laboratory without a "
                  "research, or no research %d of %d",

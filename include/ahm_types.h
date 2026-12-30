@@ -1,5 +1,5 @@
-/* The alchemist record of ahm.c and its recipes, and the alchemist messages 99 / 100 (G17MSG.ahmCreate / ahmOrder), for
-   the units that read them without the rest of ahm.h: types only.
+/* The alchemist messages 99 / 100 (G17MSG.ahmCreate / ahmOrder) and the World's alchemist record, for the units that
+   read them without the rest of ahm.h: types only.
    ahm.h includes it. */
 #ifndef AHM_TYPES_H
 #define AHM_TYPES_H
@@ -7,22 +7,7 @@
     push,                                                                      \
     8) /* natural layout wherever it is included (cm_types.h is read under pack(1)) */
 
-typedef struct
-    AHMRECIPE { /* 8 bytes, a recipe of the record at +0x65 of the object (6 from +0xc): a good and its research */
-  int id;
-  float progress; /* 0 .. 1, researched at 1 (ahm_ResearchProgress) */
-} AHMRECIPE;
-
-typedef struct
-    AHMREC { /* 0x3c bytes, the record the alchemist object keeps at +0x65 ("ahm_AllocAhmInfo") */
-  int alchemist; /* +0x0, the alchemist character id (0x4eaa50) */
-  float contentment; /* +0x4, 0 .. 1, the alchemist's contentment ("Zufriedenheit des Alchimisten", the effect
-                        _OBJ_AUSWIRKUNGEN_ALCHIMISTENZUFRIEDENHEIT): starts from his Vernunft, the bonus raises it
-                        (ahm_AddContentment), a lab incident's roll must beat it (he_recipe.c) */
-  unsigned char talents[4]; /* +0x8, 0 .. 252, each / 252 (0x4eab20): Kreativität, Handwerkskunst, Wissen,
-                               Vernunft (TXT_AHM_ATTRIBNAME) */
-  AHMRECIPE recipes[6];     /* +0xc, the recipes it researches */
-} AHMREC;
+#include "world.h" /* AHMREC, AHMRECIPE, the World's */
 
 #pragma pack(push, 1)
 typedef struct

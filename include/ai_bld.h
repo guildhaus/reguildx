@@ -138,9 +138,7 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                      round start (main_BeginPlayerRound); a robbers' camp gets the loot of a robbery added
                      (he.c, field 0x69) */
       int v6d; /* 0x6d, no reader read yet */
-      struct G15PLANT *
-          plants; /* 0x71, of the forest: the 64 G15PLANT records (0x18 bytes each, rd.h) of its
-                     vegetation map (rd.c: veg_Fits / veg_FindPlantId) */
+      G15PLANTMAP_REF plantMap; /* 0x71, of the forest: its plant places (gm_PlantMaps, rd.c veg_Plants) */
     };
     struct { /* the thieves' guilds (gt_DIEBESGILDE) */
       int hostage; /* 0x65, the netId of the kidnapped character it holds, -1 none (ai_CalcMeisterDiebe
@@ -191,7 +189,7 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
       GVYARD_REF yard; /* 0x65, its graveyard record (gv.h, gv_AllocGraveyard) */
     };
     struct { /* the alchemist's buildings (gt_DOMIZIL) */
-      struct AHMREC *ahm; /* 0x65, its alchemist record (ahm_types.h, ahm.c's ahm_AllocAhmInfo) */
+      AHMREC_REF alchemist; /* 0x65, its alchemist's record (ahm_Alchemists, ahm.c ahm_Record) */
     };
   };
   int smokeEffect; /* 0x95, the id of the running chimney smoke effect (evt_FindById), -1 none (sv.c 0x528490) */

@@ -4001,7 +4001,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_TextureSetHook);
     }
     if (b->type == gb_WALDSTUECK && slot == 0xfd)
-      veg_ShowPlants(b->plants);
+      veg_ShowPlants(veg_Plants(b));
     ai_pSceneBldg = b;
     sv_CollectGroupCharacters(b);
     d3_ForEachObject2(d3_DefaultScene, 0, 0x1e0, init_SyncSceneObjects);

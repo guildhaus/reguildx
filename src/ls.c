@@ -446,7 +446,11 @@ int ls_WriteObjects(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_lpBuildings), then each field by field (+0 .. +0x5c, then by type: 0x1e its 64 vegetation records at AIBLD.plants, 0x48 .. 0x4a gv_WriteGraveyard, 0x4b .. 0x4d ahm_WriteRecord, the others the 0x30 bytes at +0x65), the work settings at +0x99; at the end the building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0 when a write fails */
+/* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_lpBuildings), then each
+   field by field (+0 .. +0x5c, then by type: 0x1e the 64 plant places of its map (veg_Plants), 0x48 .. 0x4a
+   gv_WriteGraveyard, 0x4b .. 0x4d ahm_WriteRecord, the others the 0x30 bytes at +0x65), the work settings at +0x99;
+   at the end the building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0
+   when a write fails */
 
 static int ls_IsBank(const AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_GELDLEIHE; }
 
@@ -484,15 +488,18 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(&b->condition, 1)
       c = b->type;
       if (c == gb_WALDSTUECK) {
-        for (j = 0; j < 0x40; j++) {
-          LS_W(&b->plants[j].id, 4)
-          LS_W(&b->plants[j].bldId, 4)
-          LS_W(&b->plants[j].x, 1)
-          LS_W(&b->plants[j].z, 1)
-          LS_W(&b->plants[j].type, 2)
-          LS_W(&b->plants[j].fallId, 4)
-          LS_W(&b->plants[j].size, 1)
-          LS_W(&b->plants[j].state, 1)
+        G15PLANT *p = veg_Plants(b);
+        int none = 0;
+
+        for (j = 0; j < VEG_PLACES; j++) {
+          LS_W(&p[j].id, 4)
+          LS_W(&none, 4) /* the save's place of a plant's building, which nothing read */
+          LS_W(&p[j].x, 1)
+          LS_W(&p[j].z, 1)
+          LS_W(&p[j].tree, 2)
+          LS_W(&p[j].fallId, 4)
+          LS_W(&p[j].size, 1)
+          LS_W(&p[j].growth, 1)
         }
       } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
         if (gv_WriteGraveyard(f, b) == 0)
@@ -2116,8 +2123,8 @@ void ls_ClearObjectFlag(D3OBJECT *o) {
 }
 /* 0x51d550, reads the buildings ai_lpBuildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
    AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from
-   0x10057, a dropped int below 0x10032), for the type 0x1e a new vegetation map ("f3g:PlantMap", 64 records, their
-   objects 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
+   0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map (veg_AllocMap, 64 places, their
+   models 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
    ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes; then
    the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travel30 = 5000 and no smoke effect; at the
    end the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
@@ -2164,19 +2171,24 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->condition, 1)
     c = b->type;
     if (c == gb_WALDSTUECK) {
-      b->plants = mem_Alloc(0x40 * sizeof(G15PLANT), "f3g:PlantMap");
-      for (j = 0; j < 0x40; j++) {
-        LS_R(&b->plants[j].id, 4)
-        LS_R(&b->plants[j].bldId, 4)
-        LS_R(&b->plants[j].x, 1)
-        LS_R(&b->plants[j].z, 1)
-        LS_R(&b->plants[j].type, 2)
-        LS_R(&b->plants[j].fallId, 4)
-        LS_R(&b->plants[j].size, 1)
-        LS_R(&b->plants[j].state, 1)
-        b->plants[j].obj = 0;
-        if (b->plants[j].id >= veg_NextId)
-          veg_NextId = b->plants[j].id + 1;
+      G15PLANTMAP *m = veg_AllocMap();
+
+      if (m == 0)
+        return 0;
+      b->plantMap = gm_PlantMapRef(m);
+      for (j = 0; j < VEG_PLACES; j++) {
+        G15PLANT *p = &m->plants[j];
+
+        LS_R(&p->id, 4)
+        LS_R(&dummy, 4)
+        LS_R(&p->x, 1)
+        LS_R(&p->z, 1)
+        LS_R(&p->tree, 2)
+        LS_R(&p->fallId, 4)
+        LS_R(&p->size, 1)
+        LS_R(&p->growth, 1)
+        if (p->id >= veg_NextId)
+          veg_NextId = p->id + 1;
       }
     } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
       if (ls_Version >= 0x10047) {
@@ -2192,8 +2204,12 @@ int ls_ReadBuildings(VFSFILE *f) {
           return 0;
       } else {
         LS_R(b->kindData, 0x30)
-        b->ahm = (struct AHMREC *)mem_Alloc(sizeof(AHMREC), "AHM_INFO");
-        b->ahm->alchemist = -1;
+        AHMREC *r = ahm_AllocRecord();
+
+        if (r == 0)
+          return 0;
+        b->alchemist = ahm_AlchemistRef(r);
+        r->alchemist = -1;
       }
     } else {
       LS_R(b->kindData, 0x30)

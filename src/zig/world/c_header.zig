@@ -32,6 +32,7 @@ pub const Global = struct {
 /// Writes the header of the World whose globals are `globals`; `source` names where its Zig types are.
 pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const Global) Writer.Error!void {
     const records = comptime blk: {
+        @setEvalBranchQuota(100 * globals.len + 1000);
         var list: []const type = &.{};
         for (globals) |g| list = collect(g.T, list);
         break :blk list;

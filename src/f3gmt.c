@@ -1839,11 +1839,7 @@ int gm_FreeBuilding(AIBLD *b) {
     ai_FreeProdSetting(b->id);
   switch (b->type) {
   case gb_WALDSTUECK:
-    if (b->plants != 0) {
-      mem_Free(b->plants);
-      b->plants = 0;
-    }
-    b->plants = 0;
+    veg_FreeMap(b);
     break;
   case gb_TOTENFELD:
   case gb_GOTTESACKER:
@@ -1854,8 +1850,7 @@ int gm_FreeBuilding(AIBLD *b) {
   case gb_DOMIZIL:
   case gb_BURG:
   case gb_SCHLOSS:
-    mem_Free(b->ahm);
-    b->ahm = 0;
+    ahm_FreeRecord(b);
     break;
   }
   for (i = 0; i < 0x300; i++) {
@@ -2055,11 +2050,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     b->travel30 = 0x13880;
     break;
   case gb_WALDSTUECK:
-    b->plants = (struct G15PLANT *)mem_Alloc(0x40 * sizeof(G15PLANT), "f3_gm:PlantMap");
-    for (i = 0; i < 0x40; i++) {
-      b->plants[i].state = -1;
-      b->plants[i].obj = 0;
-    }
+    b->plantMap = gm_PlantMapRef(veg_AllocMap());
     b->travel30 = 100;
     b->storePriceFactor = 0.8f;
     break;
@@ -2097,8 +2088,8 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   case gb_DOMIZIL:
   case gb_BURG:
   case gb_SCHLOSS:
-    info = mem_Alloc(sizeof(AHMREC), "AHM_INFO");
-    b->ahm = info;
+    info = ahm_AllocRecord();
+    b->alchemist = ahm_AlchemistRef(info);
     info->alchemist = -1;
   }
   if (b->type == gb_RATHAUS)

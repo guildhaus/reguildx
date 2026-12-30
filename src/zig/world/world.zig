@@ -20,6 +20,10 @@ pub const office = @import("office.zig");
 pub const player_record = @import("player_record.zig");
 pub const PlayerRecord = player_record.PlayerRecord;
 pub const Office = office.Office;
+pub const plant = @import("plant.zig");
+pub const PlantMap = plant.PlantMap;
+pub const alchemist = @import("alchemist.zig");
+pub const Alchemist = alchemist.Alchemist;
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -31,11 +35,15 @@ pub const globals = [_]Global{
     .{ .c_name = "gv_Entries", .T = [graveyard.yard_count * graveyard.entries_per_yard]graveyard.Entry },
     .{ .c_name = "gv_Graves", .T = [graveyard.yard_count * graveyard.graves_per_yard]graveyard.Grave },
     .{ .c_name = "gm_PlayerRecords", .T = [player_record.count]player_record.PlayerRecord },
+    .{ .c_name = "gm_PlantMaps", .T = [plant.map_count]PlantMap },
+    .{ .c_name = "ahm_Alchemists", .T = [alchemist.count]Alchemist },
 };
 
 pub const clock = get(global("ai_Clock"));
 pub const offices = get(global("amt_Offices"));
 pub const player_records = get(global("gm_PlayerRecords"));
+pub const plant_maps = get(global("gm_PlantMaps"));
+pub const alchemists = get(global("ahm_Alchemists"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {

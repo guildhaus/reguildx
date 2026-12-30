@@ -4485,7 +4485,7 @@ void he_AllocHarvest(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  plants = b->plants;
+  plants = veg_Plants(b);
   pl = veg_FindPlantId(plants, e->harvestPlant);
   c = gm_FindChar(e->harvestWorker);
   if (pl == 0 || pl->fallId != -1) {
@@ -4500,9 +4500,9 @@ void he_AllocHarvest(AIJOB *e) {
   }
   o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
   he_MoveToGroup(e, b, o, c->id);
-  cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->type, 1, e->id);
+  cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->tree, 1, e->id);
   e->harvestSlot = -1;
-  e->harvestType = pl->type;
+  e->harvestType = pl->tree;
   e->harvestScript = -1;
 }
 /* 0x55d5c0, the run handler of the harvest event, by its stage (the jump table 0x55dbc0 after the code): the building
@@ -4541,7 +4541,7 @@ void he_RunHarvest(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  plants = b->plants;
+  plants = veg_Plants(b);
   pl = veg_FindPlantId(plants, e->harvestPlant);
   c = gm_FindChar(e->harvestWorker);
   if (pl == 0 || c == 0 || (pl->fallId != -1 && pl->fallId != e->id)) {
@@ -4551,7 +4551,7 @@ void he_RunHarvest(AIJOB *e) {
     return;
   }
   ch = c->scene;
-  t = veg_FindType(pl->type);
+  t = veg_FindType(pl->tree);
   switch (e->stage) {
     AIMSG m;
 
@@ -4565,7 +4565,7 @@ void he_RunHarvest(AIJOB *e) {
       if (vfs_FindFile(path, vfs_Root, &dir) != 0 &&
           (sc = evt_LoadScript(path)) != 0) {
         sprintf(spot, "sp_%i", e->harvestWorker);
-        evt_RunScriptArgs(sc, 3, spot, pl->obj, pl->state / t->states);
+        evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
         ch->scriptId = sc->id;
         e->harvestScript = sc->id;
@@ -4578,9 +4578,9 @@ void he_RunHarvest(AIJOB *e) {
     break;
   case 1:
     e->harvestSlot = -1;
-    g = (&ai_Goods[pl->type]);
+    g = (&ai_Goods[pl->tree]);
     e->end = ai_Clock;
-    gm_AddTime(&e->end, 0, (int)(pl->state * g->workTime * 0.25), 0);
+    gm_AddTime(&e->end, 0, (int)(pl->growth * g->workTime * 0.25), 0);
     e->stage++;
     return;
   case 2:
@@ -4595,7 +4595,7 @@ void he_RunHarvest(AIJOB *e) {
       if (vfs_FindFile(path, vfs_Root, &dir) != 0 &&
           (sc = evt_LoadScript(path)) != 0) {
         sprintf(spot, "sp_%i", e->harvestWorker);
-        evt_RunScriptArgs(sc, 3, spot, pl->obj, pl->state / t->states);
+        evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
         ch->scriptId = sc->id;
         e->harvestScript = sc->id;
@@ -4613,12 +4613,12 @@ void he_RunHarvest(AIJOB *e) {
     cm_SetPlant(e->harvestBld, pl->x, pl->z, 0, 0, -1);
     store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6);
     if (store != 0)
-      cm_SendExSellObject(store->objId, -1, pl->type, 1 << (pl->state - 1),
+      cm_SendExSellObject(store->objId, -1, pl->tree, 1 << (pl->growth - 1),
                           ai_TownSlot, 0);
     ripe = 0;
     for (i = 0; i < 0x40; i++) {
-      if (plants[i].state != -1 && plants[i].id != e->harvestPlant &&
-          plants[i].state >= pl->state && pl->type == plants[i].type &&
+      if (plants[i].growth != -1 && plants[i].id != e->harvestPlant &&
+          plants[i].growth >= pl->growth && pl->tree == plants[i].tree &&
           pl->x < t->size + plants[i].x + 2 &&
           pl->x > plants[i].x - (size = t->size) - 2 &&
           pl->z < size + plants[i].z + 2 && pl->z > plants[i].z - size - 2) {
@@ -4646,7 +4646,7 @@ void he_RunHarvest(AIJOB *e) {
     return;
   case -2:
   case -1:
-    cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->type, 0, e->id);
+    cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->tree, 0, e->id);
     he_FreeEvent(e);
     return;
   }

@@ -338,7 +338,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
   int j;
 
   owner = ahm_OwnerChar(obj);
-  rec = obj->ahm;
+  rec = ahm_Record(obj);
   lastState = ahm_ResearchState(obj, &a, &f, 0);
   lastClock = d3_Time;
   d2_ClickId = -1;
@@ -378,16 +378,16 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
   for (k = 0; k < 6; k++, slot++) {
     int x;
     int y;
-    if (slot->id == 0)
+    if (slot->good == 0)
       continue;
     x = (n & 1) * 240 + 10;
     y = n / 2 * 80 + 10;
-    pid = d2_WinOpenPic(x, y, slot->id + 0xdf, w.win2);
+    pid = d2_WinOpenPic(x, y, slot->good + 0xdf, w.win2);
     *pic = pid;
     d2_Objs_ptr[pid].interactive = 1;
-    d2_Objs_ptr[pid].user = &ai_Goods[slot->id];
+    d2_Objs_ptr[pid].user = &ai_Goods[slot->good];
     d2_RadioAdd(w.group, pid);
-    txt_Format(msg, (intptr_t)"%s", slot->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+    txt_Format(msg, (intptr_t)"%s", slot->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     u = d2_CreateWinText(x + 0x3c, y + 5, msg, w.win2);
     d2_Objs_ptr[u].w = d2_WinsTbl[w.win2].w / 2 - 10;
     d2_SetObjFont(u, 0x54);
@@ -431,17 +431,17 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
       for (k = 0; k < 6; k++, slot++) {
         int x;
         int y;
-        if (slot->id == 0)
+        if (slot->good == 0)
           continue;
         x = (n & 1) * 240 + 10;
         y = n / 2 * 80 + 10;
-        pid = d2_WinOpenPic(x, y, slot->id + 0xdf, w.win2);
+        pid = d2_WinOpenPic(x, y, slot->good + 0xdf, w.win2);
         *pic = pid;
         d2_Objs_ptr[pid].interactive = 1;
-        d2_Objs_ptr[pid].user = &ai_Goods[slot->id];
+        d2_Objs_ptr[pid].user = &ai_Goods[slot->good];
         d2_RadioAdd(w.group, pid);
         txt_Format(line, (intptr_t)"%s",
-                   slot->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   slot->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         t = d2_CreateWinText(x + 0x3c, y + 5, line, w.win2);
         d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w / 2 - 10;
         d2_SetObjFont(t, 0x54);
@@ -490,7 +490,7 @@ int ai_AlchemistSendRecipeResearch(AIBLD *obj, AHMREC *rec, int slot) {
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
   msg.time = ai_Clock;
-  msg.arg[1] = rec->recipes[slot].id;
+  msg.arg[1] = rec->recipes[slot].good;
   msg.arg[0] = rec->alchemist;
   msg.arg[4] = util_Random(0x5a0) + 1000;
   cm_SendLongMessage(&msg);
@@ -566,7 +566,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
   int *pb;
 
   owner = ahm_OwnerChar(obj);
-  rec = obj->ahm;
+  rec = ahm_Record(obj);
   lastState = ahm_ResearchState(obj, &a, &f, 0);
   lastClock = d3_Time;
   d2_ClickId = -1;
