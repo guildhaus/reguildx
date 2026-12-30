@@ -334,8 +334,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
   struct MSXTRACK *sound;
   struct SBBANK *bankDepose, *bankElect;
   int loaded, view, viewBottom, viewTop, viewLeft;
-  int npresent, k, kind, n, nh, m, left, nvoters, shown, napp, best, win, tie,
-      r, i, j, e, slot;
+  int npresent, k, kind, n, nh, m, left, nvoters, shown, napp, win, tie, r, i, j, e;
 
   /* OURS-FIT (dead: both loops set left again): after the elections' holder rows loop the image reloads
      esi ([esp + 0x20]) before view's ebx ([esp + 0x24]) (tl:0x4c85be).
@@ -1516,8 +1515,6 @@ void cm_RunTrial(CMPARTY *m) {
   CRIME crime, other;
   AIPLAN plan;
   float factors[5];
-  int crimeIds
-      [32]; /* the indexes of the crimes in the state m->crimeState (ai_Crimes) */
   int groups
       [32]; /* per crime: how many of the same law it reads out, -1: read with another */
   int list[32]; /* the crimes' ids, -1 filled */
@@ -1530,7 +1527,7 @@ void cm_RunTrial(CMPARTY *m) {
   float severity, sum;
   int ncrimes, nlist, plea, confessed, sel, scene, k, i, j, ev, ev2;
   struct SBSAMPLE *h;
-  int votes, sentence, fee;
+  int votes, sentence;
   struct SBBANK *bankTrial, *bankPlea, *bankV, *bankVerdict, *bank8, *bankF1,
       *bankF2, *bankT1, *bankT2, *bankT3, *bankT4, *bankE, *bank6;
   const CMTRIALLOG *log = cm_TrialLogOf(m->id);
@@ -2297,7 +2294,7 @@ void cm_TrialAskPlayer(CMMEMBERSTATE *r, void *ctx) {
 void cm_TrialAskAI(CMMEMBERSTATE *r, void *ctx) {
   AIPLAN *m = ctx;
   AICHAR *c;
-  int id, res;
+  int id;
 
   r->session.answer = -1;
   switch (m->mode) {
@@ -4481,14 +4478,13 @@ void cm_RunAuction(CMPARTY *m) {
   char kindName[0x40];
   char model[0x40];
   char buf[0x200];
-  AIBLD *b, *first;
+  AIBLD *b;
   AIBTYPE *t;
   AICHAR *chars[8];
-  AICHAR *w, *holder;
+  AICHAR *w;
   CHARACTER *persons[8];
   CHARACTER *auct;
   D3OBJECT *o;
-  AIOBJ *q;
   GMHEAD *rec;
   CMAUCTION req;
   D3VECTOR4 pos;

@@ -4655,7 +4655,7 @@ static void main_FindDirectGame(const char *host, int port) {
    start of the next round main_BeginPlayerRound, until the game is over (ai_GameOver) or 800 rounds; a network
    game ends with the network error / player left message */
 void main_GameLoop(int ctl) {
-  int iv, i, n, w, len;
+  int iv, i, w, len;
   union { /* one buffer: the CD prompt's text, the tutorial message, the autosave request */
     char text[0x100];
     AIMSG msg;
@@ -4674,7 +4674,6 @@ void main_GameLoop(int ctl) {
   char ap[0x104], ab[0x104];
   char host[MAIN_HOST_LEN]; /* the port's: main_NetHost without its port (main_JoinAddress) */
   int port;
-  CMPARTY party;
   FILE *sav, *bak;
   void *data;
   AIBLD *bld;

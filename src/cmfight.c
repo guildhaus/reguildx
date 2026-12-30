@@ -3249,7 +3249,6 @@ void cm_HitAction(CHACTION *a) {
   char anims[2][0x20] = {"kampf/arm_greifen", "kampf/bauch_greifen"};
   char buf[0x100];
   AICHAR *victim, *hitter;
-  AIOBJ *item;
   int rnd;
 
   hitter = a->hit.hitter;
@@ -3333,7 +3332,6 @@ void cm_HitAction(CHACTION *a) {
 void cm_LayBombAction(CHACTION *ev) {
   AICHAR *att = ev->pot.thrower;
   AIWEAPON *k;
-  AIOBJ *r;
 
   k = cm_CharWeapon(att);
   cm_LayBomb(&att->scene->obj->pos);
@@ -3347,7 +3345,6 @@ void cm_LayBombAction(CHACTION *ev) {
 void cm_ThrowBombAction(CHACTION *ev) {
   CHACTION *b = ev;
   AICHAR *att = b->bomb.thrower;
-  AIOBJ *r;
 
   cm_FightUseWeapon(att);
   cm_ThrowGrenade(&att->scene->obj->pos, b->bomb.x, b->bomb.y);
@@ -3650,8 +3647,6 @@ int cm_FightStartDialog(CMPARTY *a) {
   float fv;
   AIJOB *job;
   void *bld;
-  char tb[0x400];
-  char tc[0x400];
 
   win = d2_OpenForm(0, 0, "cutscenes\\combat_start");
   d2_PlaceMainWindow(win, 3);
