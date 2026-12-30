@@ -16,8 +16,8 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
-/// the most values of a row (a character has ~150); more are left out
-pub const max_values = 192;
+/// the most values of a row (a character has ~150, the global row ~270); more are left out
+pub const max_values = 384;
 
 pub const Kind = enum(u8) { int, uint, hex, float, str };
 
@@ -182,6 +182,14 @@ pub const Table = enum(u8) {
         };
     }
 
+    /// the most values of the table's rows: glob's has the World's single records
+    pub fn rowValues(t: Table) usize {
+        return switch (t) {
+            .glob => max_values,
+            else => 192,
+        };
+    }
+
     /// the field that names what an entry is, shown with it where it differs (an event's kind, a market record's goods)
     pub fn labelField(t: Table) ?[]const u8 {
         return switch (t) {
@@ -304,9 +312,10 @@ pub fn writeValue(w: *Writer, r: *const Row, k: usize) Writer.Error!void {
     }
 }
 
-/// an entry's previous values, for the detail file
+/// an entry's previous values, for the detail file: as many as its table's rows hold (Table.rowValues); a longer
+/// row's values past them are written every minute
 pub const Prev = struct {
-    v: [max_values]u32 = @splat(0),
+    v: []u32 = &.{},
     /// the previous row's length, 0: the entry was not in use
     n: u32 = 0,
     /// the key the previous row was written with
@@ -327,13 +336,13 @@ pub fn writeDetail(w: *Writer, when: []const u8, t: Table, key: u32, row: ?*cons
     const r = row.?;
     var started = false;
     for (0..n) |k| {
-        if (prev.n == n and prev.v[k] == r.v[k]) continue;
+        if (prev.n == n and k < prev.v.len and prev.v[k] == r.v[k]) continue;
         if (!started) {
             try w.print("{s} {s} {d}", .{ when, t.tag(), key });
             started = true;
         }
         try writeValue(w, r, k);
-        prev.v[k] = r.v[k];
+        if (k < prev.v.len) prev.v[k] = r.v[k];
     }
     if (started) try w.writeByte('\n');
     prev.n = n;
@@ -689,7 +698,8 @@ test "a detail line reads back as the row" {
     r.str("first", "Hans \"P\"\\\xe4\x00junk");
     r.local = true;
     r.ints("ref", &.{ 5, -6 });
-    var prev: Prev = .{};
+    var vals: [16]u32 = undefined;
+    var prev: Prev = .{ .v = &vals };
     var buf: [512]u8 = undefined;
     var w: Writer = .fixed(&buf);
     try writeDetail(&w, "year 1 08:05", .chars, 17, &r, &prev);
@@ -825,7 +835,8 @@ test "a place that holds another key ends the old entry and writes the new one w
     var r: Row = .{};
     r.int("id", 40);
     r.int("stage", 1);
-    var prev: Prev = .{};
+    var vals: [16]u32 = undefined;
+    var prev: Prev = .{ .v = &vals };
     var buf: [512]u8 = undefined;
     var w: Writer = .fixed(&buf);
     try writeDetail(&w, "year 1 08:00", .evt, 40, &r, &prev);
@@ -859,7 +870,8 @@ test "the objects are in the total, named by objId and kind" {
     c.add(.obj, 5002, &r);
     try testing.expect(c.total() != a.total());
     try testing.expectEqualStrings("kind", Table.obj.labelField().?);
-    var prev: Prev = .{};
+    var vals: [16]u32 = undefined;
+    var prev: Prev = .{ .v = &vals };
     var buf: [512]u8 = undefined;
     var w: Writer = .fixed(&buf);
     try writeDetail(&w, "year 1 08:00", .obj, 5001, &r, &prev);

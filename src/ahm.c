@@ -101,62 +101,76 @@ int ahm_HasRoomForRecipe(AICHAR *c) {
   n = ahm_RecipeCount(c);
   return (int)(ahm_Talent(c, 2) * 6.0f) > n;
 }
-/* 0x4eac60, fills the three steps ai_WalkSteps from the shuffled table ai_PlayerPrototypes (the entries in turn) with the running positions (x, y) on a 25 x 25 grid;
-   when the table has been walked through once it is shuffled again (ahm_ShufflePlayers) */
+/* 0x4eac60, offers the three candidates: the next prototypes of the walk's order with the running positions on the
+   25 x 25 name grid; when the walk has taken every prototype it is shuffled and restarted (ahm_ShufflePlayers) */
 
 void ahm_FillSteps(void) {
+  AHMCANDIDATE *c;
+  const AHMGRID *g;
   int k;
 
   if (ai_PlayerPrototypeCount != 0) {
-    for (k = 0; k < 3; k++) {
-      ai_WalkSteps[k].grid =
-          ai_PlayerPrototypes[ahm_CandidateWalk.nextPrototype++ % ai_PlayerPrototypeCount];
-      ai_WalkSteps[k].on = 1;
-      ai_WalkSteps[k].y = ahm_CandidateWalk.familyName;
-      ai_WalkSteps[k].x = ahm_CandidateWalk.firstName;
+    for (k = 0; k < AHM_CANDIDATES; k++) {
+      c = &ahm_CandidateWalk.candidates[k];
+      g = &ai_PlayerPrototypes[ahm_CandidateWalk.order[ahm_CandidateWalk.nextPrototype++ % ai_PlayerPrototypeCount]];
+      c->offered = 1;
+      c->creativity = g->plr.attr[0];
+      c->craft = g->plr.attr[1];
+      c->knowledge = g->plr.attr[2];
+      c->reason = g->plr.attr[3];
+      c->age = g->plr.attr[4];
+      c->good = g->plr.id;
+      c->familyName = ahm_CandidateWalk.familyName;
+      c->firstName = ahm_CandidateWalk.firstName;
       ahm_CandidateWalk.familyName = (ahm_CandidateWalk.familyNameStep + ahm_CandidateWalk.familyName) % 0x19;
       ahm_CandidateWalk.firstName = (ahm_CandidateWalk.firstNameStep + ahm_CandidateWalk.firstName) % 0x19;
     }
     if (ahm_CandidateWalk.nextPrototype >= ai_PlayerPrototypeCount)
-      ahm_ShufflePlayers(1);
+      ahm_ShufflePlayers();
   }
 }
-/* 0x4ead20, seeds the generator (init: from the time) and shuffles the table; with init the walk is restarted: start positions random on the grid, the steps taken
-   from the table 0x60f1b0 */
+/* 0x4ead20, shuffles the walk's order and restarts the walk: random start positions on the grid, the steps taken from
+   the table 0x60f1b0. The port's: its draws are the walk's generator's, where the original seeded each machine's
+   rand() from its clock */
 
-void ahm_ShufflePlayers(int init) {
+void ahm_ShufflePlayers(void) {
   unsigned int t;
 
-  /* the port's: the simulation generator's state, read and not drawn (simrng.h), alike on every machine at the round's
-     end (ahm_FillSteps), where the original took each machine's clock */
-  if (init != 0)
-    ahm_CandidateWalk.seed = (unsigned short)(simrng_State() % 0x7fff) + 1;
-  srand(ahm_CandidateWalk.seed);
   ahm_ShuffleTable();
-  if (init != 0) {
-    ahm_CandidateWalk.firstName = util_Random(0x19);
-    ahm_CandidateWalk.firstNameStep = ahm_Tab[util_Random(8)];
-    ahm_CandidateWalk.familyName = util_Random(0x19);
-    t = util_Random(8);
-    ahm_CandidateWalk.nextPrototype = 0;
-    ahm_CandidateWalk.familyNameStep = ahm_Tab[t];
-  }
+  ahm_CandidateWalk.firstName = simrng_WalkRandom(0x19);
+  ahm_CandidateWalk.firstNameStep = ahm_Tab[simrng_WalkRandom(8)];
+  ahm_CandidateWalk.familyName = simrng_WalkRandom(0x19);
+  t = simrng_WalkRandom(8);
+  ahm_CandidateWalk.nextPrototype = 0;
+  ahm_CandidateWalk.familyNameStep = ahm_Tab[t];
 }
-/* 0x4eadc0, shuffles the player prototype table (2 * count random swaps of two entries) */
+/* 0x4eadc0, shuffles the walk's order (2 * count random swaps of two entries); the original shuffled the prototype
+   table itself, which no new game or load set back */
 
 void ahm_ShuffleTable(void) {
-  AHMGRID t;
+  unsigned char t;
   int n, i, j;
 
   for (n = ai_PlayerPrototypeCount * 2; n > 0; n--) {
-    i = util_Random(ai_PlayerPrototypeCount);
-    j = util_Random(ai_PlayerPrototypeCount);
+    i = simrng_WalkRandom(ai_PlayerPrototypeCount);
+    j = simrng_WalkRandom(ai_PlayerPrototypeCount);
     if (i != j) {
-      t = ai_PlayerPrototypes[i];
-      ai_PlayerPrototypes[i] = ai_PlayerPrototypes[j];
-      ai_PlayerPrototypes[j] = t;
+      t = ahm_CandidateWalk.order[i];
+      ahm_CandidateWalk.order[i] = ahm_CandidateWalk.order[j];
+      ahm_CandidateWalk.order[j] = t;
     }
   }
+}
+/* the port's: the walk of a new game, alike on every machine and in every process: no candidates, the prototypes in
+   their loaded order, the generator seeded from the game's (simrng_WalkBegin), then shuffled and started */
+void ahm_StartWalk(void) {
+  int i;
+
+  memset(&ahm_CandidateWalk, 0, sizeof(ahm_CandidateWalk));
+  for (i = 0; i < AHM_MAX_PROTOTYPES; i++)
+    ahm_CandidateWalk.order[i] = (unsigned char)i;
+  simrng_WalkBegin();
+  ahm_ShufflePlayers();
 }
 /* 0x4eae60, the entry of the recipe prototype table (ai_RecipePrototypes, count ai_RecipePrototypeCount) with the id; 0 when there is none */
 
@@ -326,18 +340,16 @@ void ahm_RescheduleResearch(AIBLD *o) {
   }
 }
 /* 0x4eb480, loads the prototype tables at start: with mode 0 from "/gamedata/ai/alchemy.dfn" (ahm_LoadDfn), else from "alchemy_data.ini" and then written back
-   to the .dfn (ahm_SaveDfn); every load restarts the walk (ahm_ShufflePlayers); 0 when the ini load failed, else 1 */
+   to the .dfn (ahm_SaveDfn); 0 when the ini load failed, else 1. The port's: the walk over them starts with a game
+   (ahm_StartWalk), not here */
 
 int ahm_LoadPrototypes(int mode) {
   if (mode != 0) {
-    if (ahm_LoadIni() != 0) {
-      ahm_ShufflePlayers(1);
+    if (ahm_LoadIni() != 0)
       return ahm_SaveDfn();
-    }
     return 0;
   }
-  if (ahm_LoadDfn() != 0)
-    ahm_ShufflePlayers(1);
+  ahm_LoadDfn();
   return 1;
 }
 
@@ -377,7 +389,8 @@ int ahm_LoadIni(void) {
   strcat(ini, "alchemy_data.ini");
   GetPrivateProfileStringA("MAIN_PLAYER_SPECS", "NUM_OF_PLAYER_PROTOTYPES",
                            "", buf, sizeof(buf), ini);
-  ai_PlayerPrototypeCount = atoi(buf);
+  /* the port's: at most the .dfn's bound, the walk's order's size */
+  ai_PlayerPrototypeCount = min(atoi(buf), AHM_MAX_PROTOTYPES);
   if (ai_PlayerPrototypeCount <= 0)
     goto fail;
   if (ai_PlayerPrototypes != 0) {
@@ -558,144 +571,109 @@ void ahm_FreePrototypes(void) {
   ai_RecipePrototypeCount = 0;
   ai_PlayerPrototypeCount = 0;
 }
-/* 0x4ebfb0, writes the walk state to the save file f (the save game 0x5190b0 in ls.c calls it): the five ints 0x6f0dc8 .. 0x6f0dd8, the seed word 0x6f0ddc
-   (2 bytes), then the three steps (flag, x, y, the player-prototype view of the grid entry: five attribute bytes + its id); 1 when all was written, 0 when a
-   write failed.
-   Matching notes: the unsigned `<= 0` checks (test eax,eax; jbe + an inline `pop edi; pop esi; ret`) are what the original's early-return epilogues need;
-   the loop is the direct index `ai_WalkSteps[i]`, which is what puts VC6's induction variable at the step + 0x10 (`mov edi,0x6f0df0`, `cmp edi,0x6f0e38`) -
-   every pointer spelling (char* byte offsets, AHMSTEP *p with a pointer or an index loop) re-centred it at +0x14, so the index is the original's source
-   shape (notes/vc6-matching.md, the struct-array loop lesson). Q1..Q7 pass. */
+/* 0x4ebfb0, writes the walk state to the save file f (the save game 0x5190b0 in ls.c calls it): the five ints, the
+   original's seed word, then the three candidates (offered as an int, the names, the four talents and the age, the
+   recipe's good); 1 when all was written, 0 when a write failed. The port's walk keeps its order and generator in
+   the state block (ls.c), as the original's seed word held neither: it writes 0 there */
 
 int ahm_SaveWalk(void *f) {
-  int i;
+  const AHMCANDIDATE *c;
+  unsigned short seed = 0;
+  int i, offered;
 
-  if (vfs_fwrite(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) <= 0 ||
+      vfs_fwrite(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) <= 0 ||
+      vfs_fwrite(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) <= 0 ||
+      vfs_fwrite(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) <= 0 ||
+      vfs_fwrite(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) <= 0 ||
+      vfs_fwrite(&seed, sizeof(seed), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&ahm_CandidateWalk.seed, sizeof(ahm_CandidateWalk.seed), 1, f) <= 0)
-    return 0;
-  for (i = 0; i < 3; i++) {
-    if (vfs_fwrite(&ai_WalkSteps[i].on, sizeof(ai_WalkSteps[i].on), 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].x, sizeof(ai_WalkSteps[i].x), 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].y, sizeof(ai_WalkSteps[i].y), 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].grid.plr.attr[0], 1, 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].grid.plr.attr[1], 1, 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].grid.plr.attr[2], 1, 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].grid.plr.attr[3], 1, 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].grid.plr.attr[4], 1, 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_WalkSteps[i].grid.plr.id, sizeof(ai_WalkSteps[i].grid.plr.id), 1, f) <= 0)
+  for (i = 0; i < AHM_CANDIDATES; i++) {
+    c = &ahm_CandidateWalk.candidates[i];
+    offered = c->offered;
+    if (vfs_fwrite(&offered, sizeof(offered), 1, f) <= 0 ||
+        vfs_fwrite(&c->firstName, sizeof(c->firstName), 1, f) <= 0 ||
+        vfs_fwrite(&c->familyName, sizeof(c->familyName), 1, f) <= 0 ||
+        vfs_fwrite(&c->creativity, 1, 1, f) <= 0 || vfs_fwrite(&c->craft, 1, 1, f) <= 0 ||
+        vfs_fwrite(&c->knowledge, 1, 1, f) <= 0 || vfs_fwrite(&c->reason, 1, 1, f) <= 0 ||
+        vfs_fwrite(&c->age, 1, 1, f) <= 0 || vfs_fwrite(&c->good, sizeof(c->good), 1, f) <= 0)
       return 0;
   }
   return 1;
 }
-/* 0x4ec140, reads the walk state written by ahm_SaveWalk (0x4ebfb0, the load game 0x51c950 in ls.c calls it from version 0x10049) and reshuffles the table
-   without restarting the walk (ahm_ShufflePlayers(0)); 1 when all was read, 0 when a read failed */
+/* 0x4ec140, reads the walk state written by ahm_SaveWalk (0x4ebfb0, the load game 0x51c950 in ls.c calls it from
+   version 0x10049); 1 when all was read, 0 when a read failed. The port's: the order is the prototypes' loaded one
+   shuffled by a generator of the seed word, as the original reshuffled its table at a load; the state block (ls.c)
+   of a save that holds them sets the walk's order and generator after */
 
 int ahm_LoadWalk(void *f) {
-  int i;
+  AHMCANDIDATE *c;
+  unsigned short seed;
+  int i, offered;
 
-  if (ls_Read(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) == 0 ||
+      ls_Read(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) == 0 ||
+      ls_Read(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) == 0 ||
+      ls_Read(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) == 0 ||
+      ls_Read(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) == 0 ||
+      ls_Read(&seed, sizeof(seed), 1, f) == 0)
     return 0;
-  if (ls_Read(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) == 0)
-    return 0;
-  if (ls_Read(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) == 0)
-    return 0;
-  if (ls_Read(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) == 0)
-    return 0;
-  if (ls_Read(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) == 0)
-    return 0;
-  if (ls_Read(&ahm_CandidateWalk.seed, sizeof(ahm_CandidateWalk.seed), 1, f) == 0)
-    return 0;
-  for (i = 0; i < 3; i++) {
-    if (ls_Read(&ai_WalkSteps[i].on, sizeof(ai_WalkSteps[i].on), 1, f) == 0)
+  for (i = 0; i < AHM_CANDIDATES; i++) {
+    c = &ahm_CandidateWalk.candidates[i];
+    if (ls_Read(&offered, sizeof(offered), 1, f) == 0 || ls_Read(&c->firstName, sizeof(c->firstName), 1, f) == 0 ||
+        ls_Read(&c->familyName, sizeof(c->familyName), 1, f) == 0 || ls_Read(&c->creativity, 1, 1, f) == 0 ||
+        ls_Read(&c->craft, 1, 1, f) == 0 || ls_Read(&c->knowledge, 1, 1, f) == 0 ||
+        ls_Read(&c->reason, 1, 1, f) == 0 || ls_Read(&c->age, 1, 1, f) == 0 ||
+        ls_Read(&c->good, sizeof(c->good), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_WalkSteps[i].x, sizeof(ai_WalkSteps[i].x), 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].y, sizeof(ai_WalkSteps[i].y), 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].grid.plr.attr[0], 1, 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].grid.plr.attr[1], 1, 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].grid.plr.attr[2], 1, 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].grid.plr.attr[3], 1, 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].grid.plr.attr[4], 1, 1, f) == 0)
-      return 0;
-    if (ls_Read(&ai_WalkSteps[i].grid.plr.id, sizeof(ai_WalkSteps[i].grid.plr.id), 1, f) == 0)
-      return 0;
+    c->offered = offered != 0;
   }
-  ahm_ShufflePlayers(0);
+  for (i = 0; i < AHM_MAX_PROTOTYPES; i++)
+    ahm_CandidateWalk.order[i] = (unsigned char)i;
+  simrng_WalkSeed(seed);
+  ahm_ShuffleTable();
   return 1;
 }
-/* 0x4ec2d0, the step number i (0 .. 2) of 0x6f0de0; 0 for others */
+/* 0x4ec2d0, the candidate i (0 .. 2); 0 for others */
 
-AHMSTEP *ahm_WalkStep(int i) {
-  if (i >= 0 && i < 3)
-    return &ai_WalkSteps[i];
+AHMCANDIDATE *ahm_WalkStep(int i) {
+  if (i >= 0 && i < AHM_CANDIDATES)
+    return &ahm_CandidateWalk.candidates[i];
   return 0;
-}
-/* 0x4ec2f0, clears the step p (its flag) */
-
-void ahm_ClearStep(AHMSTEP *p) {
-  int i;
-
-  i = 0;
-  do {
-    if (&ai_WalkSteps[i] == p) {
-      ai_WalkSteps[i].on = 0;
-      return;
-    }
-    i++;
-  } while (i < 3);
 }
 /* the port's: the candidate an alchemist's creation hired (its prototype and its names), cleared on every machine;
    the original's hirer cleared it alone (alchwin.c ai_AlchemistSendHire), so the machines offered different
    candidates until the round's end filled the steps again */
 void ahm_ClearHiredStep(const AHMCREATEMSG *m) {
+  AHMCANDIDATE *c;
   int i;
 
-  for (i = 0; i < 3; i++)
-    if (ai_WalkSteps[i].on && ai_WalkSteps[i].grid.plr.id == m->proto.plr.id && ai_WalkSteps[i].x == m->firstName &&
-        ai_WalkSteps[i].y == m->familyName) {
-      ai_WalkSteps[i].on = 0;
+  for (i = 0; i < AHM_CANDIDATES; i++) {
+    c = &ahm_CandidateWalk.candidates[i];
+    if (c->offered && c->good == m->proto.plr.id && c->firstName == m->firstName && c->familyName == m->familyName) {
+      c->offered = 0;
       return;
     }
+  }
 }
-/* 0x4ec320, the value of the walk step p (as ahm_LoadIni stored them), used by the tutorial results window (0x57bf00 passes it to the text builder
-   0x5176d0): the four attribute bytes (each / 252 = 0x5ecee0) squared and added, plus the two values of the recipe entry of the step's id (ahm_FindRecipe)
-   when there is one, both times 500 (0x5ed098), as an int shifted by 5. The two sums are added, not chosen (the 0.0 at 0x5eb788 is the FPU value the
-   branch does or does not replace). */
+/* 0x4ec320, the value of the candidate s, used by the candidates window (0x57bf00 passes it to the text builder
+   0x5176d0): the four talents (each / 252 = 0x5ecee0) squared and added, plus the two values of the recipe entry of his
+   good (ahm_FindRecipe) when there is one, both times 500 (0x5ed098), as an int shifted by 5. The two sums are added,
+   not chosen (the 0.0 at 0x5eb788 is the FPU value the branch does or does not replace). */
 
-int ahm_StepValue(AHMSTEP *s) {
+int ahm_StepValue(const AHMCANDIDATE *s) {
   float v, sum, x;
   AHMGRID *g;
 
   v = 0.0f;
-  g = ahm_FindRecipe(s->grid.plr.id);
-  x = (float)s->grid.plr.attr[0] * 0.003968254f;
+  g = ahm_FindRecipe(s->good);
+  x = (float)s->creativity * 0.003968254f;
   sum = x * x;
-  x = (float)s->grid.plr.attr[1] * 0.003968254f;
+  x = (float)s->craft * 0.003968254f;
   sum += x * x;
-  x = (float)s->grid.plr.attr[2] * 0.003968254f;
+  x = (float)s->knowledge * 0.003968254f;
   sum += x * x;
-  x = (float)s->grid.plr.attr[3] * 0.003968254f;
+  x = (float)s->reason * 0.003968254f;
   sum += x * x;
   if (g != 0)
     v = g->rcp.b + g->rcp.a;
@@ -741,7 +719,6 @@ int ahm_ObjectValue(AIBLD *p) {
 }
 
 int ahm_Tab[8] = {1, 3, 7, 11, 13, 17, 19, 21}; /* 0x60f1b0 */
-AHMSTEP ai_WalkSteps[3] = {0};                  /* 0x6f0de0 */
 int ai_PlayerPrototypeCount = 0;                /* 0x6f0e28 */
 AHMGRID *ai_PlayerPrototypes = 0;               /* 0x6f0e2c */
 int ai_RecipePrototypeCount = 0;                /* 0x6f0e30 */

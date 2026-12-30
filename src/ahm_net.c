@@ -21,22 +21,29 @@
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the function masks its argument to 16 bits (0x42ec00: test si,si; and esi,0xffff) and the shuffler passes the count through mov cx,WORD PTR ds:0x6f0e28 (0x4eadd8), so this TU's callers were compiled against the 16-bit parameter and result; every calling unit declares it so) */
 /* clang-format on */
 
-/* 0x4ec490, posts the type 99 message (0x4c6170) that makes the alchemist building o (kind 0x1e) create its owner character from the walk step s: o's id, the
-   step's prototype entry, the step's name indexes firstName / familyName and the +8 of the recipe entry whose id is the prototype's recipe id (ahm_FindRecipe); -1 when there is no
-   such recipe entry. The prototype is copied with its union assignment: that is what makes VC6 hold the entry's address in a register (lea [s+4]). */
+/* 0x4ec490, posts the type 99 message (0x4c6170) that makes the alchemist building o (kind 0x1e) create its owner
+   character from the candidate s: o's id, the candidate's talents, age and good as a prototype entry, his name
+   indexes firstName / familyName and the +8 of the recipe entry of his good (ahm_FindRecipe); -1 when there is no
+   such recipe entry */
 
-int ahm_SendCreateAlchemist(AIBLD *o, AHMSTEP *s) {
+int ahm_SendCreateAlchemist(AIBLD *o, const AHMCANDIDATE *s) {
   AIBLD *obj = o;
   AHMGRID *g;
   AHMCREATEMSG m;
 
-  g = ahm_FindRecipe(s->grid.plr.id);
+  g = ahm_FindRecipe(s->good);
   if (g == 0)
     return -1;
   m.building = obj->id;
-  m.proto = s->grid;
-  m.firstName = s->x;
-  m.familyName = s->y;
+  memset(&m.proto, 0, sizeof(m.proto));
+  m.proto.plr.attr[0] = s->creativity;
+  m.proto.plr.attr[1] = s->craft;
+  m.proto.plr.attr[2] = s->knowledge;
+  m.proto.plr.attr[3] = s->reason;
+  m.proto.plr.attr[4] = s->age;
+  m.proto.plr.id = s->good;
+  m.firstName = s->firstName;
+  m.familyName = s->familyName;
   m.value = g->rcp.b;
   return cm_SendCreateAlchemist(&m);
 }

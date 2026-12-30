@@ -1,13 +1,16 @@
 //! include/simrng.h: the World's generators (world/simrng.zig, simrng_Generators) for the C half, on the game
 //! thread (the simulation runs there only).
 
+const std = @import("std");
 const world = @import("world");
 const simrng = world.simrng;
 
-/// the host's tests have no game to hold the World: their own record
+/// the host's tests have no game to hold the World: their own records
 var test_generators: simrng.Generators = .{};
+var test_walk: world.CandidateWalk = std.mem.zeroes(world.CandidateWalk);
 const generators = if (@import("builtin").is_test) &test_generators else world.generators;
 const sim = &generators.simulation;
+const walk = if (@import("builtin").is_test) &test_walk else world.get(world.global("ahm_CandidateWalk"));
 
 /// seeds the generator (every machine with the same value: the mission mode message's seed); the AI's streams start
 /// unseeded, so that they take their seeds from this sequence
@@ -98,6 +101,21 @@ export fn simrng_Draws() callconv(.c) c_uint {
     return sim.draws;
 }
 
+/// the candidates' walk's generator seeded from the simulation generator's state, read and not drawn: a new game's
+export fn simrng_WalkBegin() callconv(.c) void {
+    walk.generator = .{ .pcg = simrng.Pcg32.init(sim.pcg.state, simrng.walk_stream), .draws = 0 };
+}
+
+/// the candidates' walk's generator seeded with seed: a save that holds only the original's seed word
+export fn simrng_WalkSeed(seed: c_uint) callconv(.c) void {
+    walk.generator = .{ .pcg = simrng.Pcg32.init(seed, simrng.walk_stream), .draws = 0 };
+}
+
+/// a number below n on the candidates' walk's generator, 0 for n == 0
+export fn simrng_WalkRandom(n: c_ushort) callconv(.c) c_int {
+    return walk.generator.random(n);
+}
+
 /// the whole state, for a save game (ls.c): PCG32's state and increment, and the draws
 export fn simrng_Get(state: *u64, inc: *u64, draws: *c_uint) callconv(.c) void {
     state.* = sim.pcg.state;
@@ -112,7 +130,6 @@ export fn simrng_Set(state: u64, inc: u64, draws: c_uint) callconv(.c) void {
 }
 
 test "the C layer draws from one generator" {
-    const std = @import("std");
     simrng_Seed(5);
     const a = simrng_Random(100);
     const f = simrng_RandomF();
@@ -124,7 +141,6 @@ test "the C layer draws from one generator" {
 }
 
 test "a saved state goes on as the generator did" {
-    const std = @import("std");
     simrng_Seed(9);
     _ = simrng_Random(50);
     var state: u64 = undefined;
@@ -140,7 +156,6 @@ test "a saved state goes on as the generator did" {
 }
 
 test "the AI's streams in the C layer: seeded at their begin, saved and set again, unseeded by a seed" {
-    const std = @import("std");
     simrng_Seed(11);
     try std.testing.expectEqual(@as(c_uint, 0), simrng_AiState(1));
     simrng_AiBegin(1);
@@ -170,7 +185,21 @@ test "the AI's streams in the C layer: seeded at their begin, saved and set agai
 }
 
 test "include/simrng.h names the AI's parts as simrng.zig counts them" {
-    const std = @import("std");
     const h = @import("simrng_h");
     try std.testing.expectEqual(simrng.ai_parts, h.AI_PARTS);
+}
+
+test "the candidates' walk's generator: begun from the simulation's state without a draw, or seeded by a save's word" {
+    simrng_Seed(21);
+    simrng_WalkBegin();
+    try std.testing.expectEqual(@as(c_uint, 0), simrng_Draws());
+    const a = [_]c_int{ simrng_WalkRandom(100), simrng_WalkRandom(100) };
+    simrng_WalkBegin();
+    try std.testing.expectEqual(a[0], simrng_WalkRandom(100));
+    try std.testing.expectEqual(a[1], simrng_WalkRandom(100));
+    simrng_WalkSeed(7);
+    const b = simrng_WalkRandom(1000);
+    simrng_WalkSeed(7);
+    try std.testing.expectEqual(b, simrng_WalkRandom(1000));
+    try std.testing.expectEqual(@as(c_int, 0), simrng_WalkRandom(0));
 }

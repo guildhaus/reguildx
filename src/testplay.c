@@ -2308,11 +2308,11 @@ static AIBLD *tp_Domicile(void) {
    a frame, as the hire waits for the creation's answer */
 static void tp_Alchemist(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_Domicile();
-  AHMSTEP *step = 0;
+  AHMCANDIDATE *step = 0;
   int k = st->args[0], i, value, money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
 
   for (i = 0; i < 3 && step == 0; i++)
-    if (ahm_WalkStep(i)->on != 0 && k-- == 0)
+    if (ahm_WalkStep(i)->offered && k-- == 0)
       step = ahm_WalkStep(i);
   if (b == 0 || ahm_OwnerChar(b) != 0 || step == 0 || money < (value = ahm_StepValue(step))) {
     netsum_Trace("testplayer: skipped \"%s\": no domicile of the player without an alchemist, or no candidate %d "

@@ -82,6 +82,8 @@ pub const Pcg32 = extern struct {
 
 /// the stream of the simulation's generator: fixed, the seed alone makes a game's numbers
 pub const stream: u64 = 0x52475853; // "RGXS"
+/// the alchemist candidates' walk's (candidate_walk.zig), apart from the simulation's
+pub const walk_stream: u64 = 0x52475857; // "RGXW"
 
 /// A generator and the count of its draws (the checksum log shows both).
 pub const Generator = extern struct {

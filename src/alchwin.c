@@ -1,5 +1,5 @@
 /* alchwin.c -- The alchemist windows: candidates, hiring, research, funding and training talents. */
-struct AHMSTEP;
+struct AHMCANDIDATE;
 struct D3SKY;
 #include "d2_types.h"
 #include "txt_views.h"
@@ -95,11 +95,11 @@ struct G9REC;
 struct VFSFILE;
 
 /* 0x57bf00, the alchemist's candidates window of the alchemist object obj ("Locations\Domizil\Alchemistry1"):
-   the walk steps in use (ahm_WalkStep 0 .. 2) are the candidates; none: the green message box (title text
+   the candidates offered (ahm_WalkStep 0 .. 2); none: the green message box (title text
    0x4039) with the text 0x404a about the own player. Else per candidate a selectable portrait (a radio group;
    the portrait picture 0x639 + one of the two picture words +0x34 / +0x38 of the name record 0x52, alternating)
    with its name (the first and last name texts 0x417a + x / 0x4193 + y), its four attribute bars (labels 0x4172
-   .. 0x4175), the texts 0x403f (attr[4]), 0x4040 (its ahm_StepValue) and 0x4041 (the object name of grid id),
+   .. 0x4175), the texts 0x403f (the age), 0x4040 (its ahm_StepValue) and 0x4041 (the object name of its good),
    100 pixels apart; the buttons 0x4042 (hire: enabled while a candidate is selected) and 0x4043 (back). Hire
    hands the selected candidate to ai_AlchemistHire and closes the window when that succeeds; back or the right
    mouse button close it. The camera follows again at the end */
@@ -108,8 +108,8 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   int i;
   int n;
   GMHEAD *rec;
-  AHMSTEP *step;
-  AHMSTEP *steps[3];
+  AHMCANDIDATE *step;
+  AHMCANDIDATE *steps[3];
   int values[3];
   /* the window ids as one record (the original's frame has it in one piece, with three words this function
      never stores to: spare1 .. spare3). @original: valueY, the y of the value text 0x4040, is a field of it too
@@ -134,7 +134,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   int hire;
   int back;
   int *pp;
-  AHMSTEP **sp;
+  AHMCANDIDATE **sp;
 
   n = 0;
   steps[0] = 0;
@@ -143,7 +143,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   rec = gm_NameRecord(0, 0x52);
   for (i = 0; i < 3; i++) {
     step = ahm_WalkStep(i);
-    if (step->on != 0) {
+    if (step->offered) {
       steps[n] = step;
       values[n] = ahm_StepValue(step);
       n++;
@@ -190,8 +190,8 @@ void ai_AlchemistCandidates(AIBLD *obj) {
     d2_Objs_ptr[*pp].interactive = 1;
     d2_RadioAdd(w.group, *pp);
     step = *sp;
-    txt_Format(line, (intptr_t)"%s %s", txt_Ptrs[TXT_AHM_VN_BEGIN + step->x],
-               txt_Ptrs[TXT_AHM_NN_BEGIN + step->y]);
+    txt_Format(line, (intptr_t)"%s %s", txt_Ptrs[TXT_AHM_VN_BEGIN + step->firstName],
+               txt_Ptrs[TXT_AHM_NN_BEGIN + step->familyName]);
     t = d2_CreateWinText(0, i * 0x64 + 1, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w;
     d2_Objs_ptr[t].centred = 1;
@@ -200,30 +200,30 @@ void ai_AlchemistCandidates(AIBLD *obj) {
     t = d2_CreateWinText(0x50, i * 0x64 + 0x17, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0x50;
     d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, i * 0x64 + 0x17, step->grid.plr.attr[0], 0x4df);
+    sv_ValueBar(0x8c, i * 0x64 + 0x17, step->creativity, 0x4df);
     txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 1]);
     t = d2_CreateWinText(0x50, i * 0x64 + 0x24, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0x50;
     d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, i * 0x64 + 0x24, step->grid.plr.attr[1], 0x4df);
+    sv_ValueBar(0x8c, i * 0x64 + 0x24, step->craft, 0x4df);
     txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 2]);
     t = d2_CreateWinText(0x50, y, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0x50;
     d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, y, step->grid.plr.attr[2], 0x4df);
+    sv_ValueBar(0x8c, y, step->knowledge, 0x4df);
     txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 3]);
     t = d2_CreateWinText(0x50, i * 0x64 + 0x3e, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0x50;
     d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, i * 0x64 + 0x3e, step->grid.plr.attr[3], 0x4df);
-    txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH, step->grid.plr.attr[4]);
+    sv_ValueBar(0x8c, i * 0x64 + 0x3e, step->reason, 0x4df);
+    txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH, step->age);
     t = d2_CreateWinText(0xfa, i * 0x64 + 0x16, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0xfa;
     txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 1, ahm_StepValue(step));
     t = d2_CreateWinText(0xfa, i * 0x64 + 0x23, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0xfa;
     txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 2,
-               step->grid.plr.id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+               step->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     t = d2_CreateWinText(0xfa, i * 0x64 + 0x30, line, w.win2);
     d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w - 0xfa;
   }
@@ -265,7 +265,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
    creation's handler on every machine, ahm_ClearHiredStep), the price moved from the player (cm_SendMoveGoods) and
    1 answered */
 /* the port's: the hire once confirmed, for the test player as well */
-int ai_AlchemistSendHire(AIBLD *obj, AHMSTEP *step, int value) {
+int ai_AlchemistSendHire(AIBLD *obj, AHMCANDIDATE *step, int value) {
   int slot = ahm_SendCreateAlchemist(obj, step);
 
   while (slot != -1 && !cm_GetSlotState(slot))
@@ -276,7 +276,7 @@ int ai_AlchemistSendHire(AIBLD *obj, AHMSTEP *step, int value) {
   return 1;
 }
 
-int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
+int ai_AlchemistHire(AIBLD *obj, AHMCANDIDATE *step, int value) {
   char text[0x200];
   AICHAR *owner;
 
@@ -286,8 +286,8 @@ int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_MISC], 0x100);
     } else {
       txt_Format(text, TXT_MN_ALCHIMISTENVERTRAG_EINSTELLEN,
-                 txt_Ptrs[TXT_AHM_VN_BEGIN + step->x],
-                 txt_Ptrs[TXT_AHM_NN_BEGIN + step->y]);
+                 txt_Ptrs[TXT_AHM_VN_BEGIN + step->firstName],
+                 txt_Ptrs[TXT_AHM_NN_BEGIN + step->familyName]);
       if (sv_MessageBox((intptr_t)text, 1))
         return ai_AlchemistSendHire(obj, step, value);
     }

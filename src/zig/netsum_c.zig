@@ -239,8 +239,14 @@ export fn ns_WriteSummary(rnd: c_uint, srnd: c_uint) callconv(.c) void {
 
 /// the detail's previous values of table t's count entries; 0 without the memory
 export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
-    const p = gpa().alloc(netsum.Prev, @intCast(count)) catch return 0;
-    @memset(p, .{});
+    const n: usize = @intCast(count);
+    const width = netsum.Table.rowValues(@fromBackingInt(@intCast(t)));
+    const p = gpa().alloc(netsum.Prev, n) catch return 0;
+    const v = gpa().alloc(u32, n * width) catch {
+        gpa().free(p);
+        return 0;
+    };
+    for (p, 0..) |*e, k| e.* = .{ .v = v[k * width ..][0..width] };
     prev[@intCast(t)] = p;
     return 1;
 }
@@ -249,7 +255,10 @@ export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
 /// starts its lines afresh (its first minute writes every field, its ring holds none of this game's minutes)
 export fn ns_DetailReset() callconv(.c) void {
     for (&prev) |*p| {
-        if (p.len > 0) gpa().free(p.*);
+        if (p.len > 0) {
+            gpa().free(p.*[0].v.ptr[0 .. p.len * p.*[0].v.len]);
+            gpa().free(p.*);
+        }
         p.* = &.{};
     }
     for (&ring) |*l| {

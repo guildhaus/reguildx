@@ -39,4 +39,11 @@ void simrng_AiGet(int part, unsigned long long *state, unsigned long long *inc, 
 void simrng_AiSet(int part, unsigned long long state, unsigned long long inc, unsigned int draws, unsigned int seeded);
 void simrng_AiReset(void);
 
+/* The alchemist candidates' walk's generator (ahm_CandidateWalk.generator, ahm.c): simrng_WalkBegin seeds it from the
+   generator's state, read and not drawn (a new game); simrng_WalkSeed from a save's seed word; simrng_WalkRandom
+   draws below n, 0 for n == 0 */
+void simrng_WalkBegin(void);
+void simrng_WalkSeed(unsigned int seed);
+int simrng_WalkRandom(unsigned short n);
+
 #endif

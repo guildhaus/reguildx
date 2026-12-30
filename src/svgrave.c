@@ -1,5 +1,5 @@
 /* svgrave.c -- The graveyard windows. */
-struct AHMSTEP;
+struct AHMCANDIDATE;
 struct D3SKY;
 #include "d2_types.h"
 #include "txt_views.h"

@@ -1,5 +1,5 @@
 /* sv_t.c -- The tutorial and the location, contact and tooltip windows. */
-struct AHMSTEP;
+struct AHMCANDIDATE;
 struct D3SKY;
 #include "d2_types.h"
 #include "txt_views.h"

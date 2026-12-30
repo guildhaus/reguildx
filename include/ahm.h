@@ -20,20 +20,14 @@ struct AICHAR;
 #define AHM_CMD_DELETE 'FirE' /* deletes the alchemist (0x4ece60) */
 #define AHM_CMD_REMOVE_RECIPE 'asdR' /* removes a recipe (0x4ecbc0) */
 #pragma pack(pop)
-typedef struct
-    AHMSTEP { /* 0x18 bytes, 0x6f0de0 (3 of them): a step of the grid walk */
-  int on;     /* +0x0, 1 while the step is in use */
-  AHMGRID
-  grid; /* +0x4, the table entry the step took (ahm_FillSteps copies its three words) */
-  int x,
-      y; /* +0x10 / +0x14, its position on the 25 x 25 grid (also the name indexes 0x144a7a8 / 0x144a80c) */
-} AHMSTEP;
+#define AHM_CANDIDATES ((int)(sizeof(ahm_CandidateWalk.candidates) / sizeof(ahm_CandidateWalk.candidates[0])))
+#define AHM_MAX_PROTOTYPES ((int)sizeof(ahm_CandidateWalk.order))
 
 extern int ai_PlayerPrototypeCount;  /* 0x6f0e28 */
+/* as loaded, never changed: the walk takes them in its order (ahm_CandidateWalk.order) */
 extern AHMGRID *ai_PlayerPrototypes; /* 0x6f0e2c */
 extern int ai_RecipePrototypeCount;  /* 0x6f0e30 */
 extern AHMGRID *ai_RecipePrototypes; /* 0x6f0e34 */
-extern AHMSTEP ai_WalkSteps[3];             /* 0x6f0de0 */
 extern int ahm_Tab[8];                      /* 0x60f1b0 */
 #include "ai_types.h"                       /* AITIME */
 struct AIJOB *he_FindEvent(int n, ...);     /* 0x53e400 */
@@ -70,11 +64,13 @@ int ahm_HasRoomForRecipe(
     struct AICHAR *
         c); /* 0x4eac20, 1 when c's record has room for another recipe (the talent 2 sets the limit of six) */
 void ahm_FillSteps(
-    void); /* 0x4eac60, fills the three walk steps from the shuffled table */
+    void); /* 0x4eac60, offers the three candidates of the walk */
 void ahm_ShufflePlayers(
-    int init); /* 0x4ead20, shuffles the player prototype table (init: reseed and restart the walk at random grid positions) */
+    void); /* 0x4ead20, shuffles the walk's order and restarts it at random grid positions */
 void ahm_ShuffleTable(
-    void); /* 0x4eadc0, shuffles the player prototype table with random swaps */
+    void); /* 0x4eadc0, shuffles the walk's order with random swaps */
+/* the walk of a new game (the game seed's message, cm.c) */
+void ahm_StartWalk(void);
 AHMGRID *ahm_FindRecipe(
     int id); /* 0x4eae60, the entry of the recipe prototype table with the id, 0 when there is none */
 AHMGRID *ahm_RandomRecipe(
@@ -104,8 +100,7 @@ int ahm_LoadDfn(void);          /* 0x4eba80 */
 int ahm_SaveDfn(void);          /* 0x4ebd60 */
 int ahm_ObjectId(char *name);   /* 0x4ebf50 */
 void ahm_FreePrototypes(void);  /* 0x4ebf60 */
-AHMSTEP *ahm_WalkStep(int i);   /* 0x4ec2d0 */
-void ahm_ClearStep(AHMSTEP *p); /* 0x4ec2f0 */
+AHMCANDIDATE *ahm_WalkStep(int i); /* 0x4ec2d0 */
 /* the port's: the candidate the creation m hired, cleared on every machine (its handler, cm.c) */
 void ahm_ClearHiredStep(const struct AHMCREATEMSG *m);
 extern void *main_pInstance;     /* 0x75e140, the module handle */
@@ -127,11 +122,11 @@ int ahm_SaveWalk(void *f); /* 0x4ebfb0 */
 int ahm_LoadWalk(void *f); /* 0x4ec140 */
 int ahm_SendCreateAlchemist(
     struct AIBLD *o,
-    AHMSTEP *
-        s); /* 0x4ec490, posts the type 99 message that creates the alchemist's owner character from the step */
+    const AHMCANDIDATE *
+        s); /* 0x4ec490, posts the type 99 message that creates the alchemist's owner character from the candidate */
 int cm_SendCreateAlchemist(void *p); /* 0x4c6170 */
 
-int ahm_StepValue(AHMSTEP *s);        /* 0x4ec320 */
+int ahm_StepValue(const AHMCANDIDATE *s); /* 0x4ec320 */
 int ahm_ObjectValue(struct AIBLD *p); /* 0x4ec3d0 */
 int ahm_CreateAlchemist(
     AHMCREATEMSG *

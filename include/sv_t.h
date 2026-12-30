@@ -7,7 +7,7 @@ struct VFSFILE;
 struct HEEVSLOT;
 struct AIJOB;
 struct SBSAMPLE;
-struct AHMSTEP;
+struct AHMCANDIDATE;
 struct AIBLD;
 struct AIOBJ;
 struct AHMREC;
@@ -264,10 +264,10 @@ void ai_AlchemistCandidates(
     struct AIBLD *
         obj); /* 0x57bf00, the alchemist's candidates window: hires one of the walk steps */
 int ai_AlchemistHire(
-    struct AIBLD *obj, struct AHMSTEP *step,
+    struct AIBLD *obj, struct AHMCANDIDATE *step,
     int value); /* 0x57c560, hires the candidate step (ROUGH) */
 /* the port's: that hire once confirmed: the creation awaited, then paid; 1 when hired */
-int ai_AlchemistSendHire(struct AIBLD *obj, struct AHMSTEP *step, int value);
+int ai_AlchemistSendHire(struct AIBLD *obj, struct AHMCANDIDATE *step, int value);
 int ai_AlchemistSendRecipeResearch(
     struct AIBLD *obj, struct AHMREC *rec,
     int slot); /* 0x57cde0, starts the research of the place slot (message 0x96) */

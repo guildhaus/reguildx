@@ -1449,8 +1449,13 @@ typedef struct LSSTATE {
   /* appended: the cannon balls' flight that the effects' record leaves out (gv.h gv_GetFlights) */
   int cannonFlags[8];
   float cannonPos[8][3][4];
+  /* appended: the alchemist candidates' walk's order and generator (ahm.c), which its record in the original's
+     format leaves out */
+  unsigned char walkOrder[sizeof(ahm_CandidateWalk.order)];
+  unsigned long long walkState, walkInc;
+  unsigned int walkDraws;
 } LSSTATE;
-/* what a save of the block's first, second, third, fifth, sixth, seventh and eighth version holds */
+/* what a save of the block's first, second, third, fifth, sixth, seventh, eighth and ninth version holds */
 #define LS_STATE_V1 offsetof(LSSTATE, ai)
 #define LS_STATE_V2 offsetof(LSSTATE, aiMore)
 #define LS_STATE_V3 offsetof(LSSTATE, townDayDue)
@@ -1458,6 +1463,7 @@ typedef struct LSSTATE {
 #define LS_STATE_V6 offsetof(LSSTATE, partyRunTicks)
 #define LS_STATE_V7 offsetof(LSSTATE, partyRunPhases)
 #define LS_STATE_V8 offsetof(LSSTATE, cannonFlags)
+#define LS_STATE_V9 offsetof(LSSTATE, walkOrder)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
@@ -1479,6 +1485,10 @@ static int ls_WriteGameState(VFSFILE *f) {
   s.applicantFlip = amt_Flip;
   cm_SavePartyRuns(s.partyRuns, s.partyRunTicks, s.partyRunPhases);
   gv_GetFlights(s.cannonFlags, s.cannonPos);
+  memcpy(s.walkOrder, ahm_CandidateWalk.order, sizeof(s.walkOrder));
+  s.walkState = ahm_CandidateWalk.generator.pcg.state;
+  s.walkInc = ahm_CandidateWalk.generator.pcg.increment;
+  s.walkDraws = ahm_CandidateWalk.generator.draws;
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1654,7 +1664,8 @@ static int ls_FindLocal(const unsigned char *data, unsigned int size) {
    parts' start unseeded; one before its fourth version has the day's town routines made; one before its fifth
    version draws the next applicant's sex (amt.h AMT_FLIP_DRAW); one before its sixth has no party's shared run
    begun (cmscene.c: a party past its time opens at the next minute); one before its seventh has its open runs' ticks
-   and humans asked taken anew; one before its eighth has its cannon balls stand still (gv_SetFlights) */
+   and humans asked taken anew; one before its eighth has its cannon balls stand still (gv_SetFlights); one before
+   its ninth keeps the candidates' walk as ahm_LoadWalk made it from the seed word */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1699,6 +1710,12 @@ static void ls_ReadGameState(VFSFILE *h) {
     gv_SetFlights(s.cannonFlags, s.cannonPos);
   else
     gv_SetFlights(0, 0);
+  if (n > LS_STATE_V9) {
+    memcpy(ahm_CandidateWalk.order, s.walkOrder, sizeof(s.walkOrder));
+    ahm_CandidateWalk.generator.pcg.state = s.walkState;
+    ahm_CandidateWalk.generator.pcg.increment = s.walkInc;
+    ahm_CandidateWalk.generator.draws = s.walkDraws;
+  }
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }
@@ -1968,6 +1985,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_LOADFAIL
   if (ls_Version >= 0x10049 && ahm_LoadWalk(h) == 0)
     LS_LOADFAIL
+  if (ls_Version < 0x10049)
+    ahm_StartWalk();
   if (ls_Version >= 0x10052 && hmt_Load(h, ls_Version) == 0)
     LS_LOADFAIL
   if (ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)

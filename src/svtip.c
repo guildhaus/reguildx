@@ -1,5 +1,5 @@
 /* svtip.c -- Right-button tooltips, the character info window, bookmarks, screenshots and the slot and speed keys. */
-struct AHMSTEP;
+struct AHMCANDIDATE;
 struct D3SKY;
 #include "sdl3_string.h"
 #include "d2_types.h"

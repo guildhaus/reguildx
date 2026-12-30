@@ -1,5 +1,5 @@
 /* svcannon.c -- The cannon scene. */
-struct AHMSTEP;
+struct AHMCANDIDATE;
 struct D3SKY;
 #include "d2_types.h"
 #include "d3.h"

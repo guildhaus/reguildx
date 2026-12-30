@@ -81,9 +81,10 @@ The rules:
 - `gv_Effects` (the cannon balls), `gv_Cannon`, `gv_LastTime`: World; a ball's flag 1 (the shooter's machine) Session.
   In gv.c, amt.c; save: `gv_WriteEffects`; the flights in `RGXSTAT1`; netsum: `cannonBalls`.
 - `ai_CannonShot`: World. In amt_ai.c; save: no; netsum: `cannonShot`.
-- `ahm_CandidateWalk` (AHMWALK: the walk that picks the alchemist candidates): World. In
-  src/zig/world/candidate_walk.zig; save: `ahm_SaveWalk`; netsum: `walk.*` in `glob`.
-- `ai_WalkSteps` (the alchemist candidates): World. In ahm.c; save: `ahm_SaveWalk`; netsum: `candidate*`.
+- `ahm_CandidateWalk` (AHMWALK: the walk that picks the alchemist candidates, the order it takes the player
+  prototypes in, its generator and the three candidates offered): World, started at a new game by the game seed's
+  message (ahm.c `ahm_StartWalk`). In src/zig/world/candidate_walk.zig; save: `ahm_SaveWalk`, the order and the
+  generator in `RGXSTAT1`; netsum: `walk.*` in `glob`.
 - `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In hmt.c; save:
   `hmt_Save`; netsum: `hmt*`.
 - `hst_KeyFirst`, `hst_KeyLast`, `hst_KeyNext`, `hst_Lists`, `hst_TextsOn`: World. In hst.c; save: `ls_WriteHistory`;
@@ -115,8 +116,8 @@ The rules:
 - the humans' worth (`gm_GetWorth`): Derived. In f3gmt.c; save: the header's; netsum: `worth*`.
 - `ai_BTypesPtr`, `ai_Goods`, `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In f3gmt.c,
   amt.c, gm_jobs.c; save: no; netsum: no.
-- `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets, shuffled by the World's walk. In ahm.c; save: no: shuffled again
-  on load; netsum: `candidateTable`.
+- `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets; the walk takes the player prototypes in its order. In ahm.c;
+  save: no; netsum: no.
 - `ai_PlayerId`: Session: this machine's player. In main.c; save: the trailer; the shared part has the first human's;
   netsum: `ownKind`, local.
 - `ai_NumPlayers`, `ai_NetPlayer`: Session. In main.c, cm.c; save: the header; netsum: `numPlayers`.
@@ -179,11 +180,11 @@ C's field names, a size and offset assert for every field, the globals' `extern`
 reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them itself. netsum
 walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`), the offices (`amt_Offices`)
 and the player records (`gm_PlayerRecords`), and table `glob`'s row starts with the ids (`ai_Ids`), the candidates' walk
-(`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A global starts at its record's field defaults (the
-first object and party id 1, the simulation's generator seeded 0), zero where it has none. A record that C's records
-outside the World still hold by value (the clock, in the jobs, the messages and the objects) keeps their layout (its
-`c_pack`), and the sim's translation of C's headers sees its typedef too. The graveyards (`gv_Yards`) are still hashed
-by C's row of their building (netsum.c `ns_Yard`).
+with its candidates (`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A global starts at its record's
+field defaults (the first object and party id 1, the simulation's generator seeded 0), zero where it has none. A record
+that C's records outside the World still hold by value (the clock, in the jobs, the messages and the objects) keeps
+their layout (its `c_pack`), and the sim's translation of C's headers sees its typedef too. The graveyards (`gv_Yards`)
+are still hashed by C's row of their building (netsum.c `ns_Yard`).
 
 A pool is a table of such records sized by what the game can create, in place of the heap blocks that C's records named
 by pointers: its holder names a record by a reference, and a field of the record says whether it is in use (a yard's

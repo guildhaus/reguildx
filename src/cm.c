@@ -3904,6 +3904,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     case CMSYS_GAME_SEED:
       util_Seed(msg.sys.arg[0]);
       simrng_Seed(msg.sys.arg[0]);
+      ahm_StartWalk();
       break;
     case CMSYS_NET_PLAYER:
       ai_NetPlayer = msg.sys.arg[CMSYS_NET_PLAYER_INDEX];
@@ -3928,6 +3929,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       ai_MissionMode = *(unsigned char *)msg.sys.arg;
       ai_nSeedMission = msg.sys.arg[CMSYS_MISSION_SEED];
       simrng_Seed(ai_nSeedMission); /* the port's: the host's seed, on every machine (simrng.zig) */
+      ahm_StartWalk();
       break;
     case CMSYS_MISSION_END:
       if (ai_MissionPartner == msg.sys.arg[CMSYS_MISSION_PARTNER_ID]) {

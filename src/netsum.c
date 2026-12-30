@@ -47,7 +47,6 @@
 #include "f3init.h" /* init_SceneKey */
 #include "he.h"
 #include "gv.h"
-#include "ahm.h" /* the alchemist candidates */
 #include "he_errand.h"
 #include "hmt.h"
 #include "hst.h"
@@ -689,30 +688,6 @@ static void ns_GlobRow(NSROW *r) {
      machine */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
   ns_Hex(r, "cannonBalls", ns_CannonBalls());
-  /* the alchemist candidates (ahm.c ai_WalkSteps): the round's end fills them from the walk over the shuffled
-     prototypes, a hire clears one; a cleared step keeps its last values, which nothing reads */
-  {
-    int on[3], ids[3], names[6], k;
-    unsigned int attrs = 0, table = 0;
-
-    for (k = 0; k < 3; k++) {
-      on[k] = ai_WalkSteps[k].on;
-      ids[k] = on[k] ? ai_WalkSteps[k].grid.plr.id : 0;
-      names[2 * k] = on[k] ? ai_WalkSteps[k].x : 0;
-      names[2 * k + 1] = on[k] ? ai_WalkSteps[k].y : 0;
-      if (on[k])
-        attrs = attrs * 16777619u + ns_Fnv32(ai_WalkSteps[k].grid.plr.attr, sizeof(ai_WalkSteps[k].grid.plr.attr));
-    }
-    /* the attributes and the id, not the entries' padding, which their allocation (mem_Alloc) does not clear */
-    for (k = 0; ai_PlayerPrototypes != 0 && k < ai_PlayerPrototypeCount; k++)
-      table = table * 16777619u + ns_Fnv32(ai_PlayerPrototypes[k].plr.attr, sizeof(ai_PlayerPrototypes[k].plr.attr)) +
-              (unsigned int)ai_PlayerPrototypes[k].plr.id;
-    ns_Ints(r, "candidates", on, 3);
-    ns_Ints(r, "candidateIds", ids, 3);
-    ns_Ints(r, "candidateNames", names, 6);
-    ns_Hex(r, "candidateAttrs", attrs);
-    ns_Hex(r, "candidateTable", table);
-  }
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
      at the round's start, the crimes' messages) */
   ns_Hex(r, "crimeGrid", ns_GridHash());
