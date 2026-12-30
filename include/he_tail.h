@@ -8,11 +8,8 @@
       struct {
         union {
           int cart; /* +0x00, the tail's first word, where the save reads it from (ls.c) */
-          int targetBld; /* +0x00, of the spy / break-in / attack events 0x40 / 0x3f / 0x49 the
-                            building spied on, broken into or attacked (the message's arg[0];
-                            ai_CalcAngriff, ai_CalcMeisterDiebe) */
-          int bldId; /* +0x00, of the building events (0x1b, 0x1c, 0x1e, 0x20, 0x40) their building's id
-                        (he_AddEventGfxInfo shows their gfx info over it) */
+          int bldId; /* +0x00, of a grave lease its graveyard (he_grave.c he_ExamCancelled), of the event 0x9a its
+                        building (he_secret.c) */
           int partner1; /* +0x00, of a pair event (kinds 0x41 / 0x6f / 0x45, he_EndPersonEvents; the
                            domicile event 0x9b, he_NoEvent9bFor) the first partner's netId */
           int ownerCh; /* +0x00, of an event 0x24 (and others: 0x26, 0x33, 0x6c) the netId of the character it is for
@@ -449,10 +446,6 @@
     int gatheringPartySlot; /* +0x2c, the cm send slot of the fight party (cm_SendNewParty) */
     unsigned char gatheringDc; /* +0x30, 0 at the start (no reader known) */
   };
-  struct {         /* of the tutorial hint event 0x83 (its alloc handler
-                      0x5679b0, run handler 0x567a80) */
-    int hintEntry; /* +0x00, the index into he_Hints_arr the run handler is at */
-  };
   struct
   { /* of the research event 0x95 (he_AllocRecipeResearch / he_RunRecipeResearch) */
     int recipeAlchemist; /* +0x00, the netId of the researching character */
@@ -505,19 +498,6 @@
     int secretRoomWalkSlot; /* +0x20, the cm slot of the agent's spawn, then of its walk; -1: none */
     int secretRoomTries; /* +0x24, the port's: of a spy hunt the catch's tries at the spy followed
                             (he_SecretRoomCatchSpy), where the original counted them in secretRoomSpyEvent */
-  };
-  struct {        /* of the tips event 0x84 (its alloc handler 0x567b80,
-                     run handler 0x567c00) */
-    int tipEntry; /* +0x00, the index into he_TipOrder_gzu2 the run handler is at */
-  };
-  struct { /* of the new-worker event 0x6e (its alloc handler 0x565850,
-              run handler 0x565940) */
-    int newWorkerSlot; /* +0x00, the cm send slot of the hire message (cm_GetSlotState / cm_GetSlotValue); the
-                          port's -1 (newWorkerChar) */
-    int newWorkerChar; /* +0x04, the port's: the netId of the worker the alloc hired or made in place, -1 none */
-    int newWorkerBld; /* +0x08, the id of the building that gets the worker (gm_FindBuildingById) */
-    char newWorkerPad0c[4];
-    int newWorkerShare; /* +0x10, the share of the reward paid to the building's owner, 0: none */
   };
   struct {          /* of the auction event 0x67 (he_StartLeaseAuction /
                        he_RunLeaseAuction) */
@@ -680,63 +660,6 @@
     };
     int circusBld; /* +0x24, the id of the building the show is at (he_RunCircusShow), -1 at the allocation */
   };
-  struct { /* of the building spying event 0x40 (he_AllocDueInOne /
-              he_RunBuildingSpying); the spies are HEEVENT.ids */
-    char bldSpyPad00[4]; /* +0x00: HEEVENT.targetBld */
-    int bldSpyHome; /* +0x04, the id of the spies' building (its owner is told), where the report goes */
-  };
-  struct
-  { /* of the ambush event 0x48 (he_AllocAmbush / he_RunAmbush): the
-       gang (HEEVENT.ids) lies in wait at a scene object for passing transports */
-    char ambushPlace
-        [0x20]; /* +0x00, the name of the scene object the gang waits at (a name with "STADT":
-               the fight's variant flag 8) */
-    AITIME
-    ambushUntil; /* +0x20, the time it gives up (the alloc handler: 48 hours ahead) */
-    char ambushPad2e[2];
-    int ambushPartySlot; /* +0x30, the cm send slot of the fight party (cm_SendNewParty) */
-    int ambushParty; /* +0x34, the id of that party (cm_GetSlotValue; cm_PartyById) */
-    unsigned int ambushSkill; /* +0x38, the gang's mean skills[2] */
-  };
-  struct { /* of the fire event 0x4e (he_AllocFire / the run handler
-              0x5644e0), laid out as the storm event's (HEEVENT.stormBlds) */
-    int fireBlds
-        [16]; /* +0x00, [0] the burning building's id (the message's, else a random pick),
-             [1 ..] the buildings within radius of it, -1: none */
-    int fireCenter; /* +0x40, the id of the building of blds[0] */
-    int fireRadius; /* +0x44, the distance a neighbour building must be within (the message's value) */
-  };
-  struct
-  { /* of the storm (WIRBELSTURM) event 0x50 (he_AllocStorm / he_RunStormEvent) */
-    int stormBlds
-        [16]; /* +0x00, the ids of the 16 buildings its alloc handler collected, [0] the target,
-             -1: none */
-    unsigned char
-        stormDue; /* +0x40, nonzero: the run handler damages the buildings once, then clears it */
-    char stormPad41[3];
-    int stormRadius; /* +0x44, the distance a follower building must be within (the message's value,
-                    1000: AIMSG.disaster.radius of the WIRBELSTURM command) */
-    char stormPad48[0xc];
-    int stormW100; /* +0x54, 0 at the allocation (no reader known) */
-    int stormW104; /* +0x58, 0 at the allocation (no reader known) */
-  };
-  struct {       /* of the burning event 0x4f (its alloc handler he_AllocBurn,
-                    its run handler 0x5649b0) */
-    int burnBld; /* +0x00, the id of the burning building (the message's arg[0]) */
-    int burnDuration; /* +0x04, the burning time (the message's arg[1]), scaled by the alloc handler */
-    unsigned char
-        burnState; /* +0x08, the run handler's state, 0 at the start */
-    char burnPad09[3];
-    int burnHelpers
-        [16]; /* +0x0c, the netIds of the characters the run handler sends to fetch water
-             (cm_SendChrGotoBuilding "Brand"), -1: none */
-    int burnFire; /* +0x4c, the id of the fire event 0x4e whose message 0x4f started it (AIMSG.srcEvent) */
-    unsigned
-        burnVoiceAt; /* +0x50, the last "Brand_Zerstoert" voice (the port's: tb_GameTicks; the original's tb_Calls) */
-    char burnPad54[4];
-    unsigned char
-        burnNews; /* +0x58, nonzero: the owner gets the message box (the message's extraFlag) */
-  };
   struct { /* of the effect event 0x76 (he_StartEffectEvent / he_RunEffectEvent; the effect
               message 0x76's words 0x54 further) */
     int effectBld; /* +0x00, the id of the building the effect is shown on (AIMSG.effect.target) */
@@ -744,34 +667,6 @@
     AITIME effectEnd; /* +0x08, the end time: now + the duration of effectGood */
     unsigned short
         effectGood; /* +0x16, the Domizil table id (ai_FindUsableGood, AIMSG.effect.good) */
-  };
-  struct { /* of the healing event 0x6c (he_AllocHealing / he_RunHealing) */
-    int healCharId; /* +0x00, the netId of the character healed (gm_FindChar) */
-    unsigned
-        healAmount; /* +0x04, the health left to heal, 200 at the allocation (the run's step takes it down) */
-    AITIME healEnd; /* +0x08, the next run (sv_RefreshPanel measures the progress to it) */
-    char healPad16[2];
-    int healRoom; /* +0x18, the room object the character is sent to (gm_FindObjectInst), -1: none */
-  };
-  struct {       /* of the kill-player event 0x72 (its alloc handler 0x565d10,
-                    run handler he_RunKillPlayer) */
-    int killChr; /* +0x00, the netId of the character to die (gm_FindChar) */
-    int killParty; /* +0x04, the id of its funeral party (cm_PartyById), -1: none */
-    int killSlot; /* +0x08, the cm send slot of the party (cm_SendNewParty), -1: none */
-  };
-  struct { /* of the night watchman event 0x73 (its alloc handler
-              he_AllocNightWatch, run handler he_RunNightWatch) */
-    int nightWatchSpeaker; /* +0x00, the voice source of the announcements (snd_QueueVoice's first argument) */
-  };
-  struct
-  { /* of the robbery event 0x75 (he_AllocDueInOne / he_RunRobbery),
-       laid out as the burglary's HEEVENT.burglary; the gang is HEEVENT.ids */
-    int robberyTarget; /* +0x00, the id of the building raided */
-    int robberyHome; /* +0x04, the id of the gang's building, where it goes back to */
-    int robberyCrime; /* +0x08, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
-                         the original kept the accusation's cm slot */
-    int robberyWatch; /* +0x0c, the id of the patrol event 0x43 that saw it (HEDETECT.found) */
-    int robberyGuardBld; /* +0x10, that patrol's start building (patrolStart), which counts the reward */
   };
   struct
   { /* of the search events 0x14 / 0x15 (the two trade search windows count them) */

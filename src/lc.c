@@ -2752,7 +2752,7 @@ void lc_PlayerInJail(void) {
 
   b = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT);
   while (b != 0) {
-    if (b->burnBld == (int)ai_Chars[ai_PlayerId].netId)
+    if (b->burning.building == (int)ai_Chars[ai_PlayerId].netId)
       break;
     b = he_NextEvent();
   }
@@ -3909,7 +3909,7 @@ int ai_BreakInCallback(char *place, char *same) {
       bld = ai_FallbackBuilding;
       for (ev = he_FindEvent(3, 0, HE_UEBERFALL, 2, bld->owner, 3, bld->id); ev != 0;
            ev = he_NextEvent())
-        if (strcmp(ev->ambushPlace, place) == 0)
+        if (strcmp(ev->ambush.place, place) == 0)
           break;
       if (ev == 0) {
         bld = ai_FallbackBuilding;
@@ -3991,7 +3991,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
       bld = ai_FallbackBuilding;
       for (ev = he_FindEvent(3, 0, HE_ANGRIFF, 2, bld->owner, 3, bld->id); ev != 0;
            ev = he_NextEvent())
-        if (ev->bldId == target->id)
+        if (ev->attack.target == target->id)
           break;
       if (ev == 0) {
         bld = ai_FallbackBuilding;
@@ -4211,7 +4211,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_GEB_SPIONAGE); ev != 0;
        ev = he_NextEvent()) {
     for (i = 0; i < n; i++)
-      if (ev->bldId == reports[i]->report.bld)
+      if (ev->buildingSpying.target == reports[i]->report.bld)
         break;
     if (i >= n)
       uncovered++;

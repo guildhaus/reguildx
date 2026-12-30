@@ -926,6 +926,54 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(storeExtension.store);
     HE_TAKE(storeExtension.rounds);
     break;
+  case HE_GEB_SPIONAGE:
+    HE_TAKE(buildingSpying.target);
+    HE_TAKE(buildingSpying.home);
+    break;
+  case HE_UEBERFALL:
+    HE_TAKE(ambush.place);
+    break;
+  case HE_ANGRIFF:
+    HE_TAKE(attack.target);
+    HE_TAKE(attack.start);
+    break;
+  case HE_EVT_GROSS_BRAND:
+    ev->fire.buildings[0] = msg->disaster.target;
+    ev->fire.radius = msg->disaster.radius;
+    break;
+  case HE_EVT_BRAND:
+    HE_TAKE(burning.building);
+    HE_TAKE(burning.duration);
+    ev->burning.fire = msg->srcEvent;
+    ev->burning.news = msg->ownerNews;
+    break;
+  case HE_EVT_WIRBELSTURM:
+    ev->storm.buildings[0] = msg->disaster.target;
+    ev->storm.radius = msg->disaster.radius;
+    break;
+  case HE_HEILEN:
+    HE_TAKE(healing.character);
+    HE_TAKE(healing.room);
+    break;
+  case HE_INIT_BETRIEB:
+    HE_TAKE(newWorker.building);
+    HE_TAKE(newWorker.share);
+    break;
+  case HE_DIE_PLAYER:
+    HE_TAKE(playerDeath.character);
+    break;
+  case HE_KILL_PLAYER:
+    HE_TAKE(kill.character);
+    break;
+  case HE_RAUBZUG:
+    HE_TAKE(robbery.target);
+    HE_TAKE(robbery.home);
+    break;
+  case HE_NACHTWAECHTER:
+  case HE_TITEL_FRIST:
+  case HE_TUTORIAL_HINWEIS:
+  case HE_TIPP:
+  case HE_STADTWACHE_STREIFE:
   case HE_SIM_PERSONAL:
   case HE_MARKT_SUPERVISOR:
   case HE_HISTORIE:
@@ -1439,7 +1487,7 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
       he_CreateGfxInfo(ev, "he_plus_hammer", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_SPIONAGE:
-    b = gm_FindBuildingById(ev->bldId);
+    b = gm_FindBuildingById(ev->buildingSpying.target);
     if (b != 0 && AI_BLD_VIEW(b)->object != 0 && ev->charId == ai_PlayerId)
       he_CreateGfxInfo(ev, "he_fernglas", AI_BLD_VIEW(b)->object);
     break;
@@ -1681,7 +1729,7 @@ static void he_ShareLoadedDaily(HEEVENT *e) {
 static void he_ShareLoadedErrand(HEEVENT *e) {
   switch (e->kind) {
   case HE_RAUBZUG:
-    e->robberyCrime = -1;
+    e->robbery.crime = -1;
     break;
   case HE_RAZZIA:
     if (e->stage == 4)
@@ -1690,10 +1738,9 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     break;
   case HE_UEBERFALL:
     if (e->stage == 2) {
-      e->ambushParty = -1;
+      e->ambush.party = -1;
       e->stage = 3;
     }
-    e->ambushPartySlot = -1;
     break;
   case HE_UMLAND_PATROL:
     e->gatheringPartySlot = -1;
@@ -1704,8 +1751,7 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     break;
   case HE_ANGRIFF:
     if (e->stage == 3)
-      e->raidParty = -1;
-    e->raidSlot = -1;
+      e->attack.party = -1;
     break;
   case HE_PRODUKTION:
     if (e->production.slot >= 0)
@@ -1853,8 +1899,7 @@ static void he_ShareLoadedBuildWork(HEEVENT *e) {
     e->buildObject.slot = -1;
     break;
   case HE_INIT_BETRIEB:
-    e->newWorkerSlot = -1;
-    e->newWorkerChar = -1;
+    e->newWorker.worker = -1;
     break;
   }
 }

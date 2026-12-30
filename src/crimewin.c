@@ -344,7 +344,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_GEB_SPIONAGE); ev != 0;
        ev = he_NextEvent()) {
     for (i = 0; i < n; i++)
-      if (ev->bldId == reports[i]->report.bld)
+      if (ev->buildingSpying.target == reports[i]->report.bld)
         break;
     if (i >= n)
       uncovered++;
@@ -565,7 +565,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
       for (ev = he_FindEvent(3, 0, HE_ANGRIFF, 2, ai_PlayerBuilding->owner, 3,
                              ai_PlayerBuilding->id);
            ev != 0; ev = he_NextEvent())
-        if (ev->bldId == target->id)
+        if (ev->attack.target == target->id)
           break;
       if (ev == 0) {
         msg.type = HE_ANGRIFF;

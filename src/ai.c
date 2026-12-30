@@ -1731,7 +1731,7 @@ spy:
   /* no report on the building, or one that knows too little: spy on it (again) */
   for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
        job = he_NextEvent())
-    if (job->targetBld == best->id)
+    if (job->buildingSpying.target == best->id)
       break;
   if (!job) {
     for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
@@ -1741,7 +1741,7 @@ spy:
     if (!job) {
       for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ch->workplace->id); job;
            job = he_NextEvent())
-        if (job->targetBld == best->id)
+        if (job->attack.target == best->id)
           break;
       if (!job) {
         sprintf(buf, "ai_CalcAngriff(): Meister %s spioniert bei '%s'", name,
@@ -1781,7 +1781,7 @@ report:
   if (n >= 3) {
   for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
        job = he_NextEvent())
-    if (job->targetBld == best->id)
+    if (job->buildingSpying.target == best->id)
       break;
   if (!job) {
     for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
@@ -1791,7 +1791,7 @@ report:
     if (!job) {
       for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ch->workplace->id); job;
            job = he_NextEvent())
-        if (job->targetBld == best->id)
+        if (job->attack.target == best->id)
           break;
       if (!job) {
         sprintf(buf, "ai_CalcAngriff(): Meister %s greift an '%s' ", name,
@@ -1987,7 +1987,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
          !((float)o->report.know < util_Random(20) + o->report.burglaryProtection * 2.0f))) {
       for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
            job = he_NextEvent())
-        if (job->targetBld == best->id)
+        if (job->buildingSpying.target == best->id)
           break;
       if (!job)
         for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
@@ -2021,7 +2021,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     }
     for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
          job = he_NextEvent())
-      if (job->targetBld == best->id)
+      if (job->buildingSpying.target == best->id)
         break;
     if (!job)
       for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;

@@ -6259,7 +6259,7 @@ void ai_FireFightingWindow(AIBLD *bld) {
       d2_SetViewEnabled(win, 0);
       if (util_RandomF() < chance) {
         for (ev = he_FindEvent(1, 0, HE_EVT_BRAND); ev != 0; ev = he_NextEvent())
-          if (ev->bldId == bld->id)
+          if (ev->burning.building == bld->id)
             break;
         if (ev != 0) {
           he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
@@ -6379,7 +6379,7 @@ void ai_BuildingWindow(AIBLD *bld) {
       redraw = 1;
     if (bld->owner == ai_PlayerId) {
       for (ev = he_FindEvent(1, 0, HE_EVT_BRAND); ev != 0; ev = he_NextEvent())
-        if (ev->bldId == bld->id)
+        if (ev->burning.building == bld->id)
           break;
       if (ev != fireEv) {
         redraw = 1;
@@ -8128,7 +8128,7 @@ void ai_TrainingWindow(AIBLD *bld) {
           } else {
             for (ev = he_FindEvent(2, 0, HE_HEILEN, 3, bld->id); ev != 0;
                  ev = he_NextEvent()) {
-              if ((ch = gm_FindChar(ev->ownerCh)) != 0)
+              if ((ch = gm_FindChar(ev->healing.character)) != 0)
                 ch->selected = 1;
             }
           }

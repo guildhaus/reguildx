@@ -6612,7 +6612,7 @@ void he_RunBurglary(HEEVENT *ev) {
     return;
   }
 }
-/* 0x5628e0, the run handler of the building spying event 0x40 ("GebSpionage", HEEVENT.bldSpy*; alloc handler
+/* 0x5628e0, the run handler of the building spying event 0x40 ("GebSpionage", HEEVENT.buildingSpying; alloc handler
    he_AllocDueInOne): stage 0 sends the spies (sv_MoveToGroup into the event) to the target building (none:
    cancelled), 10 minutes; stage 1 waits (5 minutes more) until every spy with a model stands at the door with its
    actions done, then sets the spying time: the target's rank * 120 * 252 / the spies' mean skill 2 points (at least 1),
@@ -6636,7 +6636,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, x->targetBld);
+    b = gm_BuildQuery(1, 1, x->buildingSpying.target);
     if (b == 0) {
       ev->stage = -1;
       return;
@@ -6655,7 +6655,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     return;
   case 1:
     all = 1;
-    b = gm_BuildQuery(1, 1, x->targetBld);
+    b = gm_BuildQuery(1, 1, x->buildingSpying.target);
     if (b == 0) {
       ev->stage = -1;
       return;
@@ -6680,7 +6680,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
         break;
       sum /= n;
       mean = 1.0 > sum ? 1.0 : sum;
-      b = gm_BuildQuery(1, 1, x->targetBld);
+      b = gm_BuildQuery(1, 1, x->buildingSpying.target);
       if (b == 0) {
         ev->stage = -1;
         return;
@@ -6697,7 +6697,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     gm_AddTime(&ev->end, 0, 5, 0);
     return;
   case 2:
-    g = gm_BuildQuery(1, 1, x->bldSpyHome);
+    g = gm_BuildQuery(1, 1, x->buildingSpying.home);
     if (g == 0) {
       ev->stage = -1;
       return;
@@ -6724,7 +6724,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     }
     sum /= n;
     sum = (int)(42.0f > sum ? 42.0f : sum);
-    b = gm_BuildQuery(1, 1, x->targetBld);
+    b = gm_BuildQuery(1, 1, x->buildingSpying.target);
     if (b == 0) {
       ev->stage = -1;
       return;
@@ -6766,7 +6766,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
                    TXT_MN_DIEBESGILDE_SPIONAGE_EVENT_SPIELERVERSUCH_GELUNGEN,
                    spy->id, owner->id, b);
         obj = gm_BuildingMainObject(g);
-        he_NoticeQuickjump(master->netId, master->netId, text, 1, 0x5f0, x->bldSpyHome, obj->objId, 0,
+        he_NoticeQuickjump(master->netId, master->netId, text, 1, 0x5f0, x->buildingSpying.home, obj->objId, 0,
                            "_NACHRICHTEN_HS_78");
       }
     }
@@ -6774,7 +6774,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     return;
   case -2:
   case -1:
-    g = gm_BuildQuery(1, 1, x->bldSpyHome);
+    g = gm_BuildQuery(1, 1, x->buildingSpying.home);
     if (g != 0)
       room = gm_GetGebaeudeHauptraum(g);
     for (k = 0; k < 8; k++) {
@@ -6800,12 +6800,12 @@ void he_AllocAmbush(HEEVENT *ev) {
   HEEVENT *x = ev;
 
   ev->end = ai_Clock;
-  x->ambushUntil = ai_Clock;
-  gm_AddTime(&x->ambushUntil, 0x30, 0, 0);
+  x->ambush.until = ai_Clock;
+  gm_AddTime(&x->ambush.until, 0x30, 0, 0);
   gm_AddTime(&ev->end, 0, 0, 1);
 }
 
-/* 0x5630f0, the run handler of the ambush event 0x48 ("\334berfall", HEEVENT.ambush*; alloc handler he_AllocAmbush):
+/* 0x5630f0, the run handler of the ambush event 0x48 ("\334berfall", HEEVENT.ambush; alloc handler he_AllocAmbush):
    waits for its cm slot (HEEVENTVIEW.exSlot) first. Stage 0 sends the gang to the place (with option 2: sv_MoveToGroup
    into the event, their mean skills[2]; no member: the event ends) and waits 30 minutes. Stage 1 (option 2) checks that
    every member stands within 25000 of the place (scene object, d3_PointToWorld), lets them idle (he_CharacterBehavior)
@@ -6841,20 +6841,20 @@ void he_RunAmbush(HEEVENT *ev) {
   switch (ev->stage) {
   case 0:
     n = 0;
-    x->ambushSkill = 0;
+    x->ambush.skill = 0;
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
         he_ErrandJoin(ev, c);
-        cm_SendChrGotoBuilding(ev->ids[k], -1, -1, x->ambushPlace, 1, "\334berfall");
-        x->ambushSkill += c->skills[AI_SKILL_STEALTH];
+        cm_SendChrGotoBuilding(ev->ids[k], -1, -1, x->ambush.place, 1, "\334berfall");
+        x->ambush.skill += c->skills[AI_SKILL_STEALTH];
         n++;
       }
     }
     if (n != 0)
-      x->ambushSkill /= n;
+      x->ambush.skill /= n;
     else {
       he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
-      x->ambushSkill = 0;
+      x->ambush.skill = 0;
       return;
     }
     ev->end = ai_Clock;
@@ -6870,7 +6870,7 @@ void he_RunAmbush(HEEVENT *ev) {
     owner = -1;
     scene = d3_CurrentScene;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    o = d3_FindObject(0, 0x100, 0, x->ambushPlace);
+    o = d3_FindObject(0, 0x100, 0, x->ambush.place);
     if (o != 0)
       d3_PointToWorld(o, &o->pos, &pos.v);
     /* the port's: a member not in the town is not at the place: a body in an interior stands in its coordinates,
@@ -6908,7 +6908,7 @@ void he_RunAmbush(HEEVENT *ev) {
       value = goods.value;
       if (value <= 0)
         continue;
-      level = (int)(x->ambushSkill * 0.023809524f);
+      level = (int)(x->ambush.skill * 0.023809524f);
       if (level == 0 && value > 100 && value < 500)
         rich = 1;
       else if (level == 1) {
@@ -6977,13 +6977,12 @@ void he_RunAmbush(HEEVENT *ev) {
       party.time = ai_Clock;
       gm_AddTime(&party.time, 0, 0xf, 0);
       made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
-      x->ambushPartySlot = -1;
-      x->ambushParty = made != 0 ? made->id : -1;
+      x->ambush.party = made != 0 ? made->id : -1;
       ev->end = ai_Clock;
       ev->stage = 2;
       return;
     }
-    if (gm_CompareTime(&ai_Clock, &x->ambushUntil) < 0) {
+    if (gm_CompareTime(&ai_Clock, &x->ambush.until) < 0) {
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 0, util_Random(5) + 10, 0);
       return;
@@ -6991,7 +6990,7 @@ void he_RunAmbush(HEEVENT *ev) {
     he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
     return;
   case 2:
-    if (x->ambushParty == -1) {
+    if (x->ambush.party == -1) {
       he_View(ev)->exSlot = cm_SendExSetHE(1, ev);
       return;
     }
@@ -7000,7 +6999,7 @@ void he_RunAmbush(HEEVENT *ev) {
     ev->stage = 3;
     return;
   case 3:
-    if (cm_PartyById(x->ambushParty) != 0) {
+    if (cm_PartyById(x->ambush.party) != 0) {
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 0, 5, 0);
       return;
@@ -7032,7 +7031,7 @@ void he_AllocDueInOne(HEEVENT *ev) {
   gm_AddTime(&ev->end, 0, 0, 1);
 }
 /* 0x5639c0, the run handler of the attack event 0x49 ("Angriff"; alloc handler he_AllocDueInOne): a gang (ids[]) from
-   the building raidStart attacks the building raidTarget, with the raid event's words (HEEVENT.raid*, as he_RunRaid).
+   the building `start` attacks the building `target` (HEEVENT.attack, laid out as the raid's, as he_RunRaid).
    Stage 0 sends the gang to the target (no target or start building: freed), 10 minutes; stage 1 waits (10 minutes)
    while a member's scene character has actions queued, then stage 2 in a second. Stage 2 (no target: ends) rolls
    random(0x4b) + 100 * the start building's spy report on the target (object 0xca: (reportKnow + 100) / 100, else 1;
@@ -7060,8 +7059,8 @@ void he_RunAttack(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, ev->raidTarget);
-    home = gm_BuildQuery(1, 1, ev->raidStart);
+    b = gm_BuildQuery(1, 1, ev->attack.target);
+    home = gm_BuildQuery(1, 1, ev->attack.start);
     /* the port's: fixes the original's stages 0 and 1, which read every member of the gang without a test (0x563a69,
        0x563ae4): an attack whose member is gone ends, here as one without its buildings, before anyone set off */
     if (b == 0 || home == 0 || he_GangMemberGone(ev))
@@ -7096,10 +7095,10 @@ void he_RunAttack(HEEVENT *ev) {
     ev->stage = 2;
     return;
   case 2:
-    b = gm_BuildQuery(1, 1, ev->raidTarget);
+    b = gm_BuildQuery(1, 1, ev->attack.target);
     /* the port's: fixes the original's stage 2, which read the start building's objects without a test: an attack
        whose start building is gone ends, as at stage 0 */
-    home = gm_BuildQuery(1, 1, ev->raidStart);
+    home = gm_BuildQuery(1, 1, ev->attack.start);
     if (b == 0 || home == 0) {
       ev->stage = -1;
       return;
@@ -7138,7 +7137,7 @@ void he_RunAttack(HEEVENT *ev) {
       }
       for (i = 0; i < 3; i++)
         party.fight.carts[i] = -1;
-      home = gm_BuildQuery(1, 1, ev->raidStart);
+      home = gm_BuildQuery(1, 1, ev->attack.start);
       party.fight.attackerBld = home->id;
       k = 0;
       for (i = 0; i < 8 && k < 6; i++) {
@@ -7151,14 +7150,13 @@ void he_RunAttack(HEEVENT *ev) {
         party.time = ai_Clock;
         gm_AddTime(&party.time, 0, 0x1e, 0);
         made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
-        ev->raidSlot = -1;
-        ev->raidParty = made != 0 ? made->id : -1;
+        ev->attack.party = made != 0 ? made->id : -1;
         ev->end = ai_Clock;
         gm_AddTime(&ev->end, 0, 0, 1);
         ev->stage = 3;
       } else {
-        home = gm_BuildQuery(1, 1, ev->raidStart);
-        b = gm_BuildQuery(1, 1, ev->raidTarget);
+        home = gm_BuildQuery(1, 1, ev->attack.start);
+        b = gm_BuildQuery(1, 1, ev->attack.target);
         loot = cm_LootStock(b, home, &ai_Chars[ev->charId], &ai_Chars[b->owner]);
         if (home != 0)
           cm_SendRoundIncome(home, loot); /* the port's: on every machine (cm.c) */
@@ -7171,12 +7169,12 @@ void he_RunAttack(HEEVENT *ev) {
         gm_AddTime(&ev->end, 0, 0, 1);
         ev->stage = 5;
       }
-      if (o != 0 && (home = gm_BuildQuery(1, 1, ev->raidStart)) != 0)
+      if (o != 0 && (home = gm_BuildQuery(1, 1, ev->attack.start)) != 0)
         cm_SendMoveObject(home->id, -1, o->objId);
       return;
     }
-    home = gm_BuildQuery(1, 1, ev->raidStart);
-    b = gm_BuildQuery(1, 1, ev->raidTarget);
+    home = gm_BuildQuery(1, 1, ev->attack.start);
+    b = gm_BuildQuery(1, 1, ev->attack.target);
     role = cm_FightRole(home) + TXT_K_ALLGEMEIN_ORGAS;
     txt_Format(text, TXT_K_B2B_EVENT_ANGREIFER_TARNUNG_NICHT_DURCHSCHAUT, role,
                b->owner, b, role);
@@ -7193,7 +7191,7 @@ void he_RunAttack(HEEVENT *ev) {
     ev->stage = 4;
     return;
   case 4:
-    if (cm_PartyById(ev->raidParty) != 0) {
+    if (cm_PartyById(ev->attack.party) != 0) {
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 0, 5, 0);
       return;
@@ -7205,7 +7203,7 @@ void he_RunAttack(HEEVENT *ev) {
   case 5:
   case -2:
   case -1:
-    home = gm_BuildQuery(1, 1, ev->raidStart);
+    home = gm_BuildQuery(1, 1, ev->attack.start);
     if (home != 0)
       room = gm_GetGebaeudeHauptraum(home);
     for (i = 0; i < 8; i++) {
@@ -7224,7 +7222,7 @@ void he_RunAttack(HEEVENT *ev) {
   }
   he_FreeEvent(ev);
 }
-/* 0x5642e0, the allocation handler of the fire event 0x4e (HEEVENT.fire*), as the storm's he_AllocStorm: the buildings
+/* 0x5642e0, the allocation handler of the fire event 0x4e (HEEVENT.fire), as the storm's he_AllocStorm: the buildings
    of kind 6 (gm_BuildQuery (1, 6) / gm_BuildNext) that are no home / type 10, have a scene object and are not of a
    building type of kind 3 are collected (at most 0x100); blds[1..15] = -1, blds[0] is the target: the event's own
    building, else a random pick of the list; the ones whose scene position (d3_PointToWorld) lies within radius of
@@ -7248,12 +7246,12 @@ void he_AllocFire(HEEVENT *ev) {
       list[n++] = b;
   }
   for (i = 1; i < 0x10; i++)
-    x->fireBlds[i] = -1;
-  if (x->fireBlds[0] == -1) {
+    x->fire.buildings[i] = -1;
+  if (x->fire.buildings[0] == -1) {
     c = list[util_Random(n)];
-    x->fireBlds[0] = c->id;
+    x->fire.buildings[0] = c->id;
   } else {
-    c = gm_BuildQuery(1, 1, x->fireBlds[0]);
+    c = gm_BuildQuery(1, 1, x->fire.buildings[0]);
   }
   for (i = 0; i < n && k < 0x10; i++) {
     b = list[i];
@@ -7261,10 +7259,10 @@ void he_AllocFire(HEEVENT *ev) {
     d3_PointToWorld(o, &o->pos, &p1.v);
     o = AI_BLD_VIEW(c)->object;
     d3_PointToWorld(o, &o->pos, &p2.v);
-    if (b != c && d3_VecEqual(&p1.v, &p2.v, (float)x->fireRadius) != 0)
-      x->fireBlds[k++] = b->id;
+    if (b != c && d3_VecEqual(&p1.v, &p2.v, (float)x->fire.radius) != 0)
+      x->fire.buildings[k++] = b->id;
   }
-  x->fireCenter = c->id;
+  x->fire.center = c->id;
   ev->end = ai_Clock;
   if (ev->end.hour > 20) {
     ev->end.hour = util_Random(10) + 8;
@@ -7274,7 +7272,7 @@ void he_AllocFire(HEEVENT *ev) {
   if (ev->end.hour < 7)
     ev->end.hour = util_Random(10) + 8;
 }
-/* 0x5644e0, the run handler of the fire event 0x4e (HEEVENT.fire*; alloc handler he_AllocFire): stage 0 plays the voice
+/* 0x5644e0, the run handler of the fire event 0x4e (HEEVENT.fire; alloc handler he_AllocFire): stage 0 plays the voice
    "Brand_Beginn"; stage 1 (when due) picks the nearest of blds[] (not -1, not center) to the center building by the
    scene positions (d3_PointToWorld, at most 1e8 away) as the new center (none: -1); stage 2 (no center: on to 3)
    sets the center's entry in blds[] to -1 and sends the explosion message 0x4f for it (to the event's character,
@@ -7283,7 +7281,7 @@ void he_AllocFire(HEEVENT *ev) {
    The port's: the town's record runs in the events' region on every machine, its burnings made in place, its voices
    played on every machine, where the original's ran on the machine of the player it was posted to (flag 1). The
    burning's message is cleared first: the original's left its words beyond those it set as the stack held them, and
-   the burning keeps them (its last voice's tick, burnVoiceAt) */
+   the burning keeps them (its last voice's tick, voiceAt) */
 void he_RunFire(HEEVENT *ev) {
   HEEVENT *x = ev;
   AIBLD *c, *b;
@@ -7300,10 +7298,10 @@ void he_RunFire(HEEVENT *ev) {
     ev->stage++;
     return;
   case 1:
-    c = gm_BuildQuery(1, 1, x->fireCenter);
+    c = gm_BuildQuery(1, 1, x->fire.center);
     for (k = 0; k < 16; k++) {
-      if (c != 0 && x->fireBlds[k] != -1 && x->fireBlds[k] != c->id &&
-          (b = gm_BuildQuery(1, 1, x->fireBlds[k])) != 0) {
+      if (c != 0 && x->fire.buildings[k] != -1 && x->fire.buildings[k] != c->id &&
+          (b = gm_BuildQuery(1, 1, x->fire.buildings[k])) != 0) {
         d3_PointToWorld(AI_BLD_VIEW(c)->object, &AI_BLD_VIEW(c)->object->pos, &p1.v);
         d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &p2.v);
         dx = p1.x - p2.x;
@@ -7317,20 +7315,20 @@ void he_RunFire(HEEVENT *ev) {
       }
     }
     if (nearest != 0)
-      x->fireCenter = nearest->id;
+      x->fire.center = nearest->id;
     else
-      x->fireCenter = -1;
+      x->fire.center = -1;
     ev->end = ai_Clock;
     ev->stage++;
     return;
   case 2:
-    if (x->fireCenter != -1) {
-      c = gm_BuildQuery(1, 1, x->fireCenter);
+    if (x->fire.center != -1) {
+      c = gm_BuildQuery(1, 1, x->fire.center);
       for (k = 0; c != 0 && k < 16; k++) {
         AIMSG m;
 
-        if (x->fireBlds[k] == c->id) {
-          x->fireBlds[k] = -1;
+        if (x->fire.buildings[k] == c->id) {
+          x->fire.buildings[k] = -1;
           memset(&m, 0, sizeof(m));
           m.type = HE_EVT_BRAND;
           m.to = ai_Chars[ev->charId].netId;
@@ -7353,7 +7351,7 @@ void he_RunFire(HEEVENT *ev) {
     return;
   case 3:
     for (e = he_FindEvent(1, 0, HE_EVT_BRAND); e != 0; e = he_NextEvent()) {
-      if (e->burnFire == ev->id) {
+      if (e->burning.fire == ev->id) {
         ev->end = ai_Clock;
         gm_AddTime(&ev->end, 0, 10, 0);
         return;
@@ -7368,7 +7366,7 @@ void he_RunFire(HEEVENT *ev) {
     return;
   }
 }
-/* 0x564860, the allocation handler of the burning event 0x4f (HEEVENT.burn*): helpers[] = -1, the due clock and the
+/* 0x564860, the allocation handler of the burning event 0x4f (HEEVENT.burning): helpers[] = -1, the due clock and the
    second clock are now, state 0; no building bld: the record is freed; else the burning time is scaled by the distance
    (d3_PointToWorld positions) to the nearest building of kind 3 (gm_NearestBuilding) times 0.001, at most 1.5
    (none: 1.0) */
@@ -7380,11 +7378,11 @@ void he_AllocBurn(HEEVENT *ev) {
   float
       scale; /* a float: the original keeps the 1.0f a load (fld dword [1.0f]) joined with the distance */
 
-  memset(x->burnHelpers, -1, sizeof x->burnHelpers);
+  memset(x->burning.helpers, -1, sizeof x->burning.helpers);
   ev->end = ai_Clock;
   ev->workClock = ai_Clock;
-  x->burnState = 0;
-  b = gm_BuildQuery(1, 1, x->burnBld);
+  x->burning.state = 0;
+  b = gm_BuildQuery(1, 1, x->burning.building);
   if (b == 0) {
     he_FreeEvent(ev);
     return;
@@ -7403,10 +7401,10 @@ void he_AllocBurn(HEEVENT *ev) {
   }
   scale = min(1.5, scale);
   he_View(ev)->exSlot = -1;
-  x->burnDuration = (int)(x->burnDuration * scale);
+  x->burning.duration = (int)(x->burning.duration * scale);
 }
-/* 0x5649b0, the run handler of the burning event 0x4f (HEEVENT.burn*; alloc handler he_AllocBurn): a posted event (opts
-   2) waits for its cm slot. Stage 0, every 4 minutes while state < 3 (the building gone: on to stage 1; its flag
+/* 0x5649b0, the run handler of the burning event 0x4f (HEEVENT.burning; alloc handler he_AllocBurn): a posted event
+   (opts 2) waits for its cm slot. Stage 0, every 4 minutes while state < 3 (the building gone: on to stage 1; its flag
    0x5a bit 0: stage -1): on the building's scene object the fire grows by one step: state 0 plays "Stichflamme_s"
    at it and, for the player's building, the voice "Brand_Betroffen" and (news) the message box 0x42d6; state 1
    attaches the loop "Brand_l"; the step's dummy ("dummy_FAHNE", "dummy_RAUCH_0", "dummy_BRAND", else the first)
@@ -7441,12 +7439,12 @@ void he_RunBurn(HEEVENT *ev) {
   }
   switch (ev->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, x->burnBld);
+    b = gm_BuildQuery(1, 1, x->burning.building);
     if (b != 0 && (b->marks & AIBLD_FL_UNBUILT) != 0) {
       ev->stage = -1;
       return;
     }
-    if (b != 0 && x->burnState < 3) {
+    if (b != 0 && x->burning.state < 3) {
       D3VECTOR4 p = {{{-243.0f, -90.0f, 190.0f}}, 0.0f};
       char names[3][64] = {"dummy_FAHNE", "dummy_RAUCH_0", "dummy_BRAND"};
       char text[0x400];
@@ -7454,25 +7452,25 @@ void he_RunBurn(HEEVENT *ev) {
       scene = d3_CurrentScene;
       if (AI_BLD_VIEW(b)->object != 0) {
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-        if (x->burnState == 1) {
+        if (x->burning.state == 1) {
           smp = sb_GetSample(0, "Brand_l");
           if (smp != 0) {
             snd = d3snd_Attach(smp, AI_BLD_VIEW(b)->object, 0x6b, 2200.0f);
             if (snd != 0)
               d3snd_Play(snd, 0, 0, 0);
           }
-        } else if (x->burnState == 0) {
+        } else if (x->burning.state == 0) {
           smp = sb_GetSample(0, "Stichflamme_s");
           if (smp != 0)
             d3snd_PlayAt(smp, AI_BLD_VIEW(b)->object, 0x6b, 2200.0f);
           if (b->owner == ai_PlayerId)
             snd_QueueVoice(-8, 0, "Brand_Betroffen", 0, 100);
-          if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) && x->burnNews != 0) {
+          if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) && x->burning.news != 0) {
             txt_Format(text, TXT_GROSSBRAND, b);
             he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5ed, b->id, -1, 0, "");
           }
         }
-        o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, names[x->burnState]);
+        o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, names[x->burning.state]);
         if (o != 0)
           d3_PointToWorld(o, &o->pos, &p.v);
         else
@@ -7484,7 +7482,7 @@ void he_RunBurn(HEEVENT *ev) {
           p.y -= 20.0;
           sc = evt_Load("specialEvents\\hausbrand.esc");
           if (sc != 0) {
-            sprintf(sc->name, "brand_he_%i_%i", ev->id, x->burnState);
+            sprintf(sc->name, "brand_he_%i_%i", ev->id, x->burning.state);
             evt_RunScriptArgs(sc, 3, (int)p.x, (int)p.y, (int)p.z);
             sc->group = 0;
           }
@@ -7502,7 +7500,7 @@ void he_RunBurn(HEEVENT *ev) {
     }
     if (b == 0)
       ev->end = ai_Clock;
-    if (x->burnState == 1) {
+    if (x->burning.state == 1) {
       k = 0;
       n = gm_NearestBuilding(b, 3);
       if (n != 0) {
@@ -7512,25 +7510,25 @@ void he_RunBurn(HEEVENT *ev) {
               (ai_Chars[i].jobKind == 0 || ai_Chars[i].jobKind == HE_PRODUKTION) &&
               k < 16) {
             c = &ai_Chars[i];
-            x->burnHelpers[k] = c->netId;
+            x->burning.helpers[k] = c->netId;
             /* the effect of the original's cm_SendCharClear (cm.c cm_ExChangePlayerHe) in place: its message names
                the helper's job, a kind that is not shared, so it would go from his home after the walk below */
             sv_SetJobHere(c->id, 0);
-            cm_SendChrStop(x->burnHelpers[k]);
-            cm_SendChrGotoBuilding(x->burnHelpers[k], n->id, -1, 0, 1, "Brand");
-            cm_SendChrAnim(x->burnHelpers[k], "arbeit/schoepfen",
+            cm_SendChrStop(x->burning.helpers[k]);
+            cm_SendChrGotoBuilding(x->burning.helpers[k], n->id, -1, 0, 1, "Brand");
+            cm_SendChrAnim(x->burning.helpers[k], "arbeit/schoepfen",
                            util_Random(2) + 1);
             k++;
           }
         }
       }
     }
-    if (x->burnState < 3)
-      x->burnState++;
+    if (x->burning.state < 3)
+      x->burning.state++;
     return;
   case 1:
-    b = gm_BuildQuery(1, 1, x->burnBld);
-    if (x->burnDuration > 0 && b != 0) {
+    b = gm_BuildQuery(1, 1, x->burning.building);
+    if (x->burning.duration > 0 && b != 0) {
       D3VECTOR4 p;
 
       f = 1.0f;
@@ -7540,13 +7538,13 @@ void he_RunBurn(HEEVENT *ev) {
         r = sv_RainLevel() * 0.002;
         f = (float)(r * 0.7 + 1.0);
       }
-      x->burnDuration = (int)(x->burnDuration - dmg * f);
+      x->burning.duration = (int)(x->burning.duration - dmg * f);
       before = b->condition;
       gm_ChangeBuildingCondition(b, -dmg);
       /* the port's: by the game's tick, which comes with a save; tb_Calls began anew with each process, so a loaded
          fire kept quiet until this one's count passed the saving one's */
       if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) &&
-          tb_GameTicks > x->burnVoiceAt + 0x20d) {
+          tb_GameTicks > x->burning.voiceAt + 0x20d) {
         /* the port's: from the condition before the change, which the events' region applies in place; the
            original's send came back later, so its b->condition - dmg was this */
         left = before - dmg;
@@ -7554,52 +7552,52 @@ void he_RunBurn(HEEVENT *ev) {
         if (voice != -1) {
           if (b->owner == ai_PlayerId)
             snd_QueueVoice(-8, 0, "Brand_Zerstoert", voice, 100);
-          x->burnVoiceAt = tb_GameTicks;
+          x->burning.voiceAt = tb_GameTicks;
         }
       }
       ev->end = ai_Clock;
       ev->workClock = ai_Clock;
       gm_AddTime(&ev->end, 0, 4, 0);
-      if (x->burnState < 3)
+      if (x->burning.state < 3)
         ev->stage = 0;
       b = 0;
       n = 0;
       for (k = 0; k < 16; k++) {
-        if (x->burnHelpers[k] != -1) {
+        if (x->burning.helpers[k] != -1) {
           if (b == 0) {
-            b = gm_BuildQuery(1, 1, x->burnBld);
+            b = gm_BuildQuery(1, 1, x->burning.building);
             n = gm_NearestBuilding(b, 3);
           }
-          c = gm_FindChar(x->burnHelpers[k]);
+          c = gm_FindChar(x->burning.helpers[k]);
           if (c != 0 && c->scene != 0 && c->scene->group == -1 &&
               CH_ACTIONS(c->scene) == 0) {
             o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_TUER");
             if (o != 0) {
               d3_PointToWorld(o, &o->pos, &p.v);
               if (d3_VecEqual(&c->scene->obj->pos, &p.v, 80.0f) == 0)
-                cm_SendChrGotoBuilding(x->burnHelpers[k], b->id, -1, 0, 1,
+                cm_SendChrGotoBuilding(x->burning.helpers[k], b->id, -1, 0, 1,
                                        "Brand");
               else if (n != 0)
-                cm_SendChrGotoBuilding(x->burnHelpers[k], n->id, -1, 0, 1,
+                cm_SendChrGotoBuilding(x->burning.helpers[k], n->id, -1, 0, 1,
                                        "Brand");
             }
           }
         }
       }
     }
-    if (x->burnDuration <= 0 || b == 0)
+    if (x->burning.duration <= 0 || b == 0)
       he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
     return;
   case -2:
   case -1: {
     char name[0x100];
 
-    b = gm_BuildQuery(1, 1, x->burnBld);
+    b = gm_BuildQuery(1, 1, x->burning.building);
     if (b != 0) {
       for (k = 0; k < 16; k++) {
-        if (x->burnHelpers[k] != -1) {
-          cm_SendChrStop(x->burnHelpers[k]);
-          cm_SendChrGotoBuilding(x->burnHelpers[k], b->id, -1, 0, 0, "Brand");
+        if (x->burning.helpers[k] != -1) {
+          cm_SendChrStop(x->burning.helpers[k]);
+          cm_SendChrGotoBuilding(x->burning.helpers[k], b->id, -1, 0, 0, "Brand");
         }
       }
     }
@@ -7617,11 +7615,10 @@ void he_RunBurn(HEEVENT *ev) {
   }
 }
 /* 0x5652b0, the allocation handler of the storm (WIRBELSTURM) event 0x50: the buildings of kind 6 (gm_BuildQuery (1, 6)
-   / gm_BuildNext) that are no home / type 10 and have a scene object are collected (at most 0x100); stormBlds[1..15] =
-   -1, stormBlds[0] is the target: the event's own building id, else a random pick of the list; the nearby ones within
-   radius +0xf0 (d3_VecEqual on their scene positions) become stormBlds[1..15]; the two words +0x100 / +0x104 = 0; the
-   due clock is now.
-   The port's: it sets stormDue, which nothing in the original set, so its storms never damaged a building */
+   / gm_BuildNext) that are no home / type 10 and have a scene object are collected (at most 0x100); buildings[1..15] =
+   -1, buildings[0] is the target: the event's own building id, else a random pick of the list; the nearby ones within
+   radius (d3_VecEqual on their scene positions) become buildings[1..15]; the due clock is now.
+   The port's: it sets `due`, which nothing in the original set, so its storms never damaged a building */
 
 void he_AllocStorm(HEEVENT *ev) {
   AIBLD *list[0x100];
@@ -7636,22 +7633,20 @@ void he_AllocStorm(HEEVENT *ev) {
       list[n++ & 0xffff] = b;
   }
   for (i = 1; i < 0x10; i++)
-    ev->stormBlds[i] = -1;
-  if (ev->stormBlds[0] == -1) {
+    ev->storm.buildings[i] = -1;
+  if (ev->storm.buildings[0] == -1) {
     c = list[util_Random(n)];
-    ev->stormBlds[0] = c->id;
+    ev->storm.buildings[0] = c->id;
   } else {
-    c = gm_BuildQuery(1, 1, ev->stormBlds[0]);
+    c = gm_BuildQuery(1, 1, ev->storm.buildings[0]);
   }
   for (i = 0; i < (n & 0xffff) && k < 0x10; i++) {
     b = list[i];
     if (b != c && d3_VecEqual(&AI_BLD_VIEW(b)->object->pos, &AI_BLD_VIEW(c)->object->pos,
-                              (float)ev->stormRadius) != 0)
-      ev->stormBlds[k++] = b->id;
+                              (float)ev->storm.radius) != 0)
+      ev->storm.buildings[k++] = b->id;
   }
-  ev->stormW100 = 0;
-  ev->stormW104 = 0;
-  ev->stormDue = 1;
+  ev->storm.due = 1;
   ev->end = ai_Clock;
 }
 /* 0x565410, the run handler of the storm event (type 0x50, its alloc handler 0x5652b0): state 0 writes the storm
@@ -7679,15 +7674,15 @@ void he_RunStormEvent(HEEVENT *e) {
     int n, dmg;
     AIBLD *b;
 
-    if (e->stormDue != 0) {
+    if (e->storm.due != 0) {
       for (n = 0; n < 0x10; n++) {
-        if (e->stormBlds[n] != -1 &&
-            (b = gm_BuildQuery(1, 1, e->stormBlds[n])) != 0) {
+        if (e->storm.buildings[n] != -1 &&
+            (b = gm_BuildQuery(1, 1, e->storm.buildings[n])) != 0) {
           dmg = util_Random(5) + 5;
           gm_ChangeBuildingCondition(b, -dmg);
         }
       }
-      e->stormDue = 0;
+      e->storm.due = 0;
     }
     he_FreeEvent(e);
     return;
@@ -7700,11 +7695,11 @@ void he_RunStormEvent(HEEVENT *e) {
     return;
   }
 }
-/* 0x565500, the allocation handler of the healing event 0x6c (he_RunHealing): the character HEEVENT.ownerCh is sent
-   into its building (the message's from) and that room, the health left is 200, the clocks are now and the next run is
-   400 minutes ahead. The port's: a shared errand (he_errand.h), its alloc in the events' region on every machine, the
-   room move in place. A gone character frees it: fixes the original's bug, which read him through a null pointer
-   (0x56553f) */
+/* 0x565500, the allocation handler of the healing event 0x6c (he_RunHealing): the character HEEVENT.healing.character
+   is sent into its building (the message's from) and that room, the health left is 200, the clocks are now and the next
+   run is 400 minutes ahead. The port's: a shared errand (he_errand.h), its alloc in the events' region on every
+   machine, the room move in place. A gone character frees it: fixes the original's bug, which read him through a null
+   pointer (0x56553f) */
 
 void he_AllocHealing(HEEVENT *ev) {
   HEEVENT *x = ev;
@@ -7713,28 +7708,28 @@ void he_AllocHealing(HEEVENT *ev) {
   AIOBJ *f;
 
   f = 0;
-  c = gm_FindChar(x->healCharId);
+  c = gm_FindChar(x->healing.character);
   if (c == 0) {
     he_FreeEvent(ev);
     return;
   }
   b = gm_FindBuildingById(ev->fromId);
-  if (x->healRoom != -1)
-    f = gm_FindObjectInst(x->healRoom);
+  if (x->healing.room != -1)
+    f = gm_FindObjectInst(x->healing.room);
   he_MoveToGroup(ev, b, f, c->id);
-  x->healAmount = 200;
-  x->healEnd = ai_Clock;
+  x->healing.amount = 200;
+  x->healing.end = ai_Clock;
   ev->start = ai_Clock;
   ev->end = ai_Clock;
   ev->workClock = ai_Clock;
-  gm_AddTime(&x->healEnd, 0, 400, 0);
+  gm_AddTime(&x->healing.end, 0, 400, 0);
 }
 
 /* 0x565620, the run handler of the healing event 0x6c (its alloc handler he_AllocHealing): stage 0 heals the character
-   HEEVENT.ownerCh step by step - the minutes since the last step (HEEVENT.workClock) times 0.5 is the step, the health
-   ratio times 100.0 plus the step must stay below 100.0 (gm_HealthRatio, gm_AddHealth), else the stage advances; the
-   due clock is 10 minutes ahead and the last step time is now. Stage 1 releases the character from the job
-   (sv_MoveToGroup with no group) and tells its owner (news 0x1a18, the voice "_NACHRICHTEN_HS_80"), then frees the
+   HEEVENT.healing.character step by step - the minutes since the last step (HEEVENT.workClock) times 0.5 is the step,
+   the health ratio times 100.0 plus the step must stay below 100.0 (gm_HealthRatio, gm_AddHealth), else the stage
+   advances; the due clock is 10 minutes ahead and the last step time is now. Stage 1 releases the character from the
+   job (sv_MoveToGroup with no group) and tells its owner (news 0x1a18, the voice "_NACHRICHTEN_HS_80"), then frees the
    record; the stages -2 / -1 release it and free it too. The port's: a shared errand (he_errand.h), run in the events'
    region on every machine: its sends in place, its news a notice */
 
@@ -7749,7 +7744,7 @@ void he_RunHealing(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    c = gm_FindChar(x->healCharId);
+    c = gm_FindChar(x->healing.character);
     if (c == 0) {
       he_FreeEvent(ev);
       return;
@@ -7757,9 +7752,9 @@ void he_RunHealing(HEEVENT *ev) {
     d = gm_MinutesBetween(&ev->workClock, &ai_Clock);
     step = 5.0f * ((float)d * 0.1f);
     v = gm_HealthRatio(c) * 100.0;
-    if (x->healAmount > 0 && step + v < 100.0f) {
+    if (x->healing.amount > 0 && step + v < 100.0f) {
       gm_AddHealth(c->id, (int)step);
-      x->healAmount = (int)((double)x->healAmount - step);
+      x->healing.amount = (int)((double)x->healing.amount - step);
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 0, 10, 0);
     } else {
@@ -7768,7 +7763,7 @@ void he_RunHealing(HEEVENT *ev) {
     ev->workClock = ai_Clock;
     return;
   case 1:
-    c = gm_FindChar(x->healCharId);
+    c = gm_FindChar(x->healing.character);
     b = gm_FindBuildingById(ev->fromId);
     if (c != 0 && b != 0) {
       sv_MoveToGroup(b, 0, c->id, 0);
@@ -7779,7 +7774,7 @@ void he_RunHealing(HEEVENT *ev) {
     return;
   case -2:
   case -1:
-    c = gm_FindChar(x->healCharId);
+    c = gm_FindChar(x->healing.character);
     if (c != 0)
       sv_MoveToGroup(0, 0, c->id, 0);
     he_FreeEvent(ev);
@@ -7788,12 +7783,12 @@ void he_RunHealing(HEEVENT *ev) {
     return;
   }
 }
-/* 0x565850, the allocation handler of the new-worker event 0x6e (HEEVENT.newWorker*): no building bld: the record is
+/* 0x565850, the allocation handler of the new-worker event 0x6e (HEEVENT.newWorker): no building bld: the record is
    freed; a building of type kind 2 creates a character (cm_SendCreateCharacter kind 2, 0x16 + random(5), the title of
    group random(12) + 1 rank 1), the others ask for a worker of the type's last job (the last nonzero of jobs[],
    cm_SendHire with the type's apprenticeKind); slot is the message's send slot; the due clock is now.
    The port's: a shared kind, its alloc in the events' region on every machine: its draws from the events' stream, the
-   hire or creation in place, whose worker it keeps by his netId (newWorkerChar), where the original kept the slot */
+   hire or creation in place, whose worker it keeps by his netId (worker), where the original kept the slot */
 void he_AllocInitBusiness(HEEVENT *ev) {
   HEEVENT *w = ev;
   AIBLD *b;
@@ -7802,7 +7797,7 @@ void he_AllocInitBusiness(HEEVENT *ev) {
   int i, title, slot;
   int job = 0;
 
-  b = gm_FindBuildingById(w->newWorkerBld);
+  b = gm_FindBuildingById(w->newWorker.building);
   if (b == 0) {
     he_FreeEvent(ev);
     return;
@@ -7821,8 +7816,7 @@ void he_AllocInitBusiness(HEEVENT *ev) {
     slot = cm_SendCreateCharacter(AICHAR_MASTER, -1, -1, util_Random(5) + 0x16, -1, title, 0, 2);
   }
   c = (AICHAR *)cm_GetSlotValue(slot);
-  w->newWorkerSlot = -1;
-  w->newWorkerChar = c != 0 ? c->netId : -1;
+  w->newWorker.worker = c != 0 ? c->netId : -1;
   ev->end = ai_Clock;
 }
 /* 0x565940, the run handler of the new-worker event 0x6e: when the hire message's slot (0xac) is done, its value (the
@@ -7846,8 +7840,8 @@ void he_RunInitBusiness(HEEVENT *ev) {
   if (st >= 0) {
     if (st != 0)
       return;
-    r = gm_FindChar(w->newWorkerChar);
-    o = gm_FindBuildingById(w->newWorkerBld);
+    r = gm_FindChar(w->newWorker.worker);
+    o = gm_FindBuildingById(w->newWorker.building);
     if (r != 0 && o != 0) {
       /* the port's: the master before the ownership, which now applies in place. Fixes the original's bug at
          0x565a22: it read him after its message, so a building without a master read past ai_Chars and paid the
@@ -7864,14 +7858,14 @@ void he_RunInitBusiness(HEEVENT *ev) {
         cm_SendOwnership(o->id, r->netId, r->netId);
       cm_SendMoveGoods(r->netId, -1, ai_TownSlot,
                        gm_PlayerFactor(0xbb8, ai_TownSlot));
-      if (w->newWorkerShare != 0) {
+      if (w->newWorker.share != 0) {
         if (own != 0) {
           if (AICHAR_IS_HUMAN(own->kind)) {
             txt_Format(text, TXT_MN_GEBAEUDE_EVENT_VERKAUFT, o, r->id,
-                       w->newWorkerShare);
+                       w->newWorker.share);
             he_NoticeQuickjump(own->netId, -1, text, 0, 0x5ec, o->id, -1, 0, "_NACHRICHTEN_HS_30");
           }
-          cm_SendMoveGoods(own->netId, -1, ai_TownSlot, w->newWorkerShare);
+          cm_SendMoveGoods(own->netId, -1, ai_TownSlot, w->newWorker.share);
         }
         cm_SendOwnership(o->id, r->netId, r->netId);
         if (he_FigureContact(r, &v[0], &v[1]) != 0)
@@ -7887,7 +7881,7 @@ void he_RunInitBusiness(HEEVENT *ev) {
 void he_AllocDiePlayer(HEEVENT *ev) {
   AICHAR *p;
 
-  p = gm_FindChar(ev->ownerCh);
+  p = gm_FindChar(ev->playerDeath.character);
   if (p == 0) {
     err_Message("he_AllocDiePlayer: player not found!");
     he_FreeEvent(ev);
@@ -7911,7 +7905,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    p = gm_FindChar(ev->ownerCh);
+    p = gm_FindChar(ev->playerDeath.character);
     if (p != 0) {
       if (p->scene != 0 && (o = p->scene->scriptId) != -1)
         evt_Stop(evt_FindById(o));
@@ -7921,14 +7915,14 @@ void he_RunDiePlayer(HEEVENT *ev) {
     }
     break;
   case 1:
-    q = gm_FindChar(ev->ownerCh);
+    q = gm_FindChar(ev->playerDeath.character);
     if (q != 0) {
       ev->stage++;
       return;
     }
     break;
   case 2:
-    p = gm_FindChar(ev->ownerCh);
+    p = gm_FindChar(ev->playerDeath.character);
     if (p != 0) {
       p->lifeState = 0;
       sv_MoveToGroup(0, 0, p->id, 0);
@@ -7945,7 +7939,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
     }
     break;
   case 3:
-    q = gm_FindChar(ev->ownerCh);
+    q = gm_FindChar(ev->playerDeath.character);
     if (q != 0)
       cm_SendKillCharacter(q->netId, 1);
     break;
@@ -7957,31 +7951,29 @@ void he_RunDiePlayer(HEEVENT *ev) {
   }
   he_FreeEvent(ev);
 }
-/* 0x565d10, the allocation handler of the kill-player event 0x72 (HEEVENT.kill*, its run handler he_RunKillPlayer): the
-   character (+0xac) must exist (else the error message and free); when another event of the type 0x72 already kills
-   him this one is freed, else the party +0xb0, its slot +0xb4 and the cm slot +0x84 are -1 and the due clock is the
-   start clock */
+/* 0x565d10, the allocation handler of the kill-player event 0x72 (HEEVENT.kill, its run handler he_RunKillPlayer): the
+   character must exist (else the error message and free); when another event of the type 0x72 already kills him
+   this one is freed, else the party is -1 and the due clock is the start clock */
 
 void he_AllocKillPlayer(HEEVENT *ev) {
   HEEVENT *x = ev;
   AICHAR *p;
   HEEVENT *o;
 
-  p = gm_FindChar(x->killChr);
+  p = gm_FindChar(x->kill.character);
   if (p == 0) {
     err_Message("he_AllocKillPlayer: player not found!");
     he_FreeEvent(ev);
     return;
   }
   for (o = he_FindEvent(1, 0, HE_KILL_PLAYER); o != 0; o = he_NextEvent()) {
-    if (o != ev && o->killChr == x->killChr) {
+    if (o != ev && o->kill.character == x->kill.character) {
       he_FreeEvent(ev);
       return;
     }
   }
-  x->killSlot = -1;
   ev->end = ev->start;
-  x->killParty = -1;
+  x->kill.party = -1;
   he_View(ev)->exSlot = -1;
 }
 /* the port's: he_RunKillPlayer's inheritance of dead by heir, then dead's kill: the grave order the inheritance
@@ -7990,7 +7982,7 @@ static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
   gm_InheritEstate(dead, heir);
   cm_SendKillCharacter(dead->netId, gm_MayRemoveChar(dead));
 }
-/* 0x565db0, the run handler of the kill-player event 0x72 (HEEVENT.kill*; alloc handler he_AllocKillPlayer): stages -1
+/* 0x565db0, the run handler of the kill-player event 0x72 (HEEVENT.kill; alloc handler he_AllocKillPlayer): stages -1
    / -2 and a character gone free the record; while the character is in a scene party (partyId, not in stage 6) the next
    run is 5 minutes ahead. Stage 0: no scene character: a posted event (opts 2) goes to stage 3, else freed; its script
    is stopped, the character leaves its group (sv_MoveToGroup), a posted event tells the owner of its building
@@ -8021,7 +8013,7 @@ void he_RunKillPlayer(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   }
-  p = gm_FindChar(x->killChr);
+  p = gm_FindChar(x->kill.character);
   if (p == 0) {
     he_FreeEvent(ev);
     return;
@@ -8080,7 +8072,7 @@ void he_RunKillPlayer(HEEVENT *ev) {
     m.members[0] = id;
     r = cm_SendNewParty(&m);
     if (cm_GetSlotState(r) == CM_SLOT_DONE)
-      x->killParty = ((CMPARTY *)cm_GetSlotValue(r))->id; /* the slot's value: the new party */
+      x->kill.party = ((CMPARTY *)cm_GetSlotValue(r))->id; /* the slot's value: the new party */
     gm_AddTime(&ev->end, 0, 1, 0);
     ev->stage = 6;
     return;
@@ -8105,7 +8097,7 @@ void he_RunKillPlayer(HEEVENT *ev) {
     return;
   case 6:
     ev->end = ai_Clock;
-    if (x->killParty == -1) {
+    if (x->kill.party == -1) {
       ev->stage = 4;
       return;
     }
@@ -8117,9 +8109,8 @@ void he_RunKillPlayer(HEEVENT *ev) {
       he_FreeEvent(ev);
       return;
     }
-    if (cm_PartyById(x->killParty) == 0) {
-      x->killSlot = -1;
-      x->killParty = -1;
+    if (cm_PartyById(x->kill.party) == 0) {
+      x->kill.party = -1;
       ev->end = ai_Clock;
       ev->stage = 4;
       return;
@@ -8142,7 +8133,7 @@ void he_AllocNightWatch(HEEVENT *ev) {
 
   ev->end = ai_Clock;
   ev->start = ai_Clock;
-  x->nightWatchSpeaker = util_Random(5) - 5;
+  x->nightWatch.speaker = util_Random(5) - 5;
   ev->end.hour = (unsigned short)gm_DayStartHours[gm_ClockSeason(&ai_Clock)];
   ev->end.min = 0;
 }
@@ -8151,7 +8142,7 @@ void he_AllocNightWatch(HEEVENT *ev) {
    them only where both held */
 static int he_NightWatchCalls(void) { return util_Random(10) > 7; }
 
-/* 0x566370, the run handler of the night watchman event 0x73 (HEEVENT.nightWatch*): freed once the year changed since
+/* 0x566370, the run handler of the night watchman event 0x73 (HEEVENT.nightWatch): freed once the year changed since
    its start; the season (gm_ClockSeason) picks the morning hour gm_DayStartHours[] and the evening hour
    gm_DayEndHours[]. Stage 0 waits for the morning hour (hour in [h, h + 1)), then rings the bell
    "_NACHTWAECHTER_GLOCKEN_SFX_SHORT" (ai_GameState) and, with the switch byte 1 and random(10) > 7, the speaker
@@ -8183,24 +8174,24 @@ void he_RunNightWatch(HEEVENT *ev) {
     if (ai_GameState != 0)
       snd_QueueVoice(-7, 0, "_NACHTWAECHTER_GLOCKEN_SFX_SHORT", -1, 0xfa);
     if (speak && calls) {
-      snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ANKUENDIGUNGEN",
+      snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_ANKUENDIGUNGEN",
                      -1, 0xfa);
       if (gm_DayStartHours[season] == 7.0f) {
-        snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_MORGENS_ZEIT_7",
+        snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_MORGENS_ZEIT_7",
                        -1, 0xfa);
       } else if (gm_DayStartHours[season] == 8.0f) {
         if (season == 2)
-          snd_QueueVoice(x->nightWatchSpeaker, 0,
+          snd_QueueVoice(x->nightWatch.speaker, 0,
                          "_NACHTWAECHTER_MORGENS_ZEIT_HERBST", -1, 0xfa);
         else
-          snd_QueueVoice(x->nightWatchSpeaker, 0,
+          snd_QueueVoice(x->nightWatch.speaker, 0,
                          "_NACHTWAECHTER_MORGENS_ZEIT_8", -1, 0xfa);
       } else if (gm_DayStartHours[season] == 9.0f) {
-        snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_MORGENS_ZEIT_9",
+        snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_MORGENS_ZEIT_9",
                        -1, 0x3e8);
       }
       if (saying)
-        snd_QueueVoice(x->nightWatchSpeaker, 0,
+        snd_QueueVoice(x->nightWatch.speaker, 0,
                        "_NACHTWAECHTER_MORGENS_SPRUECHE", -1, 0x3e8);
     }
     ev->end = ai_Clock;
@@ -8219,24 +8210,24 @@ void he_RunNightWatch(HEEVENT *ev) {
     if (ai_GameState != 0)
       snd_QueueVoice(-7, 0, "_NACHTWAECHTER_GLOCKEN_SFX_SHORT", -1, 0xfa);
     if (speak && calls) {
-      snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ANKUENDIGUNGEN",
+      snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_ANKUENDIGUNGEN",
                      -1, 0xfa);
       if (gm_DayEndHours[season] == 19.0f) {
-        snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ABENDS_ZEIT_7",
+        snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_ABENDS_ZEIT_7",
                        -1, 0xfa);
       } else if (gm_DayEndHours[season] == 20.0f) {
         if (season == 2)
-          snd_QueueVoice(x->nightWatchSpeaker, 0,
+          snd_QueueVoice(x->nightWatch.speaker, 0,
                          "_NACHTWAECHTER_ABENDS_ZEIT_8_HERBST", -1, 0xfa);
         else
-          snd_QueueVoice(x->nightWatchSpeaker, 0,
+          snd_QueueVoice(x->nightWatch.speaker, 0,
                          "_NACHTWAECHTER_ABENDS_ZEIT_8", -1, 0xfa);
       } else if (gm_DayEndHours[season] == 21.0f) {
-        snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ABENDS_ZEIT_9",
+        snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_ABENDS_ZEIT_9",
                        -1, 0xfa);
       }
       if (saying)
-        snd_QueueVoice(x->nightWatchSpeaker, 0,
+        snd_QueueVoice(x->nightWatch.speaker, 0,
                        "_NACHTWAECHTER_ABENDS_SPRUECHE", -1, 0x3e8);
     }
     ev->end = ai_Clock;
@@ -8253,7 +8244,7 @@ void he_RunNightWatch(HEEVENT *ev) {
     if (ai_GameState != 0)
       snd_QueueVoice(-7, 0, "_NACHTWAECHTER_GLOCKEN_SFX_SHORT", -1, 0xfa);
     if (speak && calls)
-      snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_NACHTS_ENDE", -1, 0xfa);
+      snd_QueueVoice(x->nightWatch.speaker, 0, "_NACHTWAECHTER_NACHTS_ENDE", -1, 0xfa);
     he_FreeEvent(ev);
     return;
   case -2:
@@ -8264,7 +8255,7 @@ void he_RunNightWatch(HEEVENT *ev) {
     return;
   }
 }
-/* 0x566830, the run handler of the robbery event 0x75 ("Raubzug", HEEVENT.robbery*; alloc handler he_AllocDueInOne),
+/* 0x566830, the run handler of the robbery event 0x75 ("Raubzug", HEEVENT.robbery; alloc handler he_AllocDueInOne),
    the burglary's twin (he_RunBurglary): the gang is HEEVENT.ids. Stage 0 sends the gang to the target ("Raubzug"; no
    target: freed), stage 1 waits (4 minutes) until every member with a scene character is at its door; stage 2: a patrol
    that sees it (he_DetectAttack, range 2500) makes the accusation 0x17 (gv_Accuse) and binds it (stage 3); else the
@@ -8280,15 +8271,15 @@ void he_RunNightWatch(HEEVENT *ev) {
    tells the player 0x19e7 and the owner 0x19e9; freed. Stages -2 / -1 send the gang home ("Raubzug") and free the
    record.
    The port's: fixes the original's proof of the stage 3, which went to the character whose netId is the patrol event's
-   id (gm_FindChar of HEEVENT.robberyWatch, 0x566c96), mostly none: it goes to the patrol's character, who also gets the
-   stage 4's reward, as the burglary's does (he_RunBurglary).
+   id (gm_FindChar of HEEVENT.robbery.watch, 0x566c96), mostly none: it goes to the patrol's character, who also gets
+   the stage 4's reward, as the burglary's does (he_RunBurglary).
    The port's: fixes the original's target gone or without an owner: the stage 1 asked for the door of none
    (sv_IsAtDoor, 0x5669e6), the stage 2 broke into none (0x566ba2), the stages 2 and 5 read the owner ai_Chars[0xffff]
    (0x566aed, 0x566fb0). Such a robbery sends its gang home and ends at its next run, as one without its player does
    (stage -2).
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its sends in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in
-   the run that made it (robberyCrime); its news are notices */
+   the run that made it (robbery.crime); its news are notices */
 void he_RunRobbery(HEEVENT *ev) {
   HEEVENT *x = ev;
   AIBLD *b, *g, *gb;
@@ -8308,7 +8299,7 @@ void he_RunRobbery(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, x->robberyTarget);
+    b = gm_BuildQuery(1, 1, x->robbery.target);
     if (b == 0)
       break;
     for (k = 0; k < 8; k++) {
@@ -8323,7 +8314,7 @@ void he_RunRobbery(HEEVENT *ev) {
     ev->stage = 1;
     return;
   case 1:
-    id = x->robberyTarget;
+    id = x->robbery.target;
     b = gm_BuildQuery(1, 1, id);
     if (b == 0 || b->owner == AI_NO_CHAR) {
       ev->stage = -2;
@@ -8342,7 +8333,7 @@ void he_RunRobbery(HEEVENT *ev) {
     ev->stage = 2;
     return;
   case 2:
-    b = gm_BuildQuery(1, 1, x->robberyTarget);
+    b = gm_BuildQuery(1, 1, x->robbery.target);
     if (b == 0 || b->owner == AI_NO_CHAR) {
       ev->stage = -2;
       return;
@@ -8357,11 +8348,11 @@ void he_RunRobbery(HEEVENT *ev) {
       d.found = 0;
       if (he_WatchCatchesHere(&d) == HE_CAUGHT) {
         patrol = d.found;
-        x->robberyWatch = patrol->id;
+        x->robbery.watch = patrol->id;
         slot = gv_Accuse(0x17, 1, ai_Chars[ev->charId].netId, owner->netId, b->id);
         cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
-        x->robberyCrime = cr != 0 ? cr->id : -1;
-        x->robberyGuardBld = patrol->patrolStart;
+        x->robbery.crime = cr != 0 ? cr->id : -1;
+        x->robbery.guardBuilding = patrol->patrolStart;
         ev->stage = 3;
         ev->end = ai_Clock;
         return;
@@ -8380,18 +8371,18 @@ void he_RunRobbery(HEEVENT *ev) {
     gm_AddTime(&ev->end, 0, 0xf, 0);
     return;
   case 3:
-    b = gm_BuildQuery(1, 1, x->robberyTarget);
-    w = he_FindEvent(1, 1, x->robberyWatch);
-    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->robberyCrime == -1) {
+    b = gm_BuildQuery(1, 1, x->robbery.target);
+    w = he_FindEvent(1, 1, x->robbery.watch);
+    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->robbery.crime == -1) {
       ev->stage = -1;
       return;
     }
-    cm_SendProofExecuted(x->robberyCrime, ai_Chars[w->charId].netId);
+    cm_SendProofExecuted(x->robbery.crime, ai_Chars[w->charId].netId);
     ev->stage = 4;
     gm_AddTime(&ev->end, 0, 10, 0);
     return;
   case 4:
-    w = he_FindEvent(1, 1, x->robberyWatch);
+    w = he_FindEvent(1, 1, x->robbery.watch);
     if (w == 0) {
       ev->stage = -1;
       return;
@@ -8400,7 +8391,7 @@ void he_RunRobbery(HEEVENT *ev) {
       gm_AddTime(&ev->end, 0, 6, 0);
       return;
     }
-    b = gm_BuildQuery(1, 1, x->robberyTarget);
+    b = gm_BuildQuery(1, 1, x->robbery.target);
     if (b != 0) {
       /* the port's: the original counted the reward uninitialised at the guard building when there was no master
          (0x566e61); a shared run counts the same everywhere, none */
@@ -8419,7 +8410,7 @@ void he_RunRobbery(HEEVENT *ev) {
         cm_SendMoveGoodsUnchecked(guard->netId, master->netId, ai_TownSlot,
                                   reward);
       }
-      gb = gm_BuildQuery(1, 1, x->robberyGuardBld);
+      gb = gm_BuildQuery(1, 1, x->robbery.guardBuilding);
       if (gb != 0) {
         cm_BeginFieldBlock(gb, gb->id);
         cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, earnings), &reward);
@@ -8430,7 +8421,7 @@ void he_RunRobbery(HEEVENT *ev) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0)
         gm_AddHealth(c->id, -100 - util_Random(100));
     }
-    g = gm_BuildQuery(1, 1, x->robberyHome);
+    g = gm_BuildQuery(1, 1, x->robbery.home);
     if (g == 0)
       break;
     room = gm_GetGebaeudeHauptraum(g);
@@ -8443,14 +8434,14 @@ void he_RunRobbery(HEEVENT *ev) {
     }
     break;
   case 5:
-    b = gm_BuildQuery(1, 1, x->robberyTarget);
+    b = gm_BuildQuery(1, 1, x->robbery.target);
     master = gm_FindChar(ai_Chars[ev->charId].netId);
     if (b == 0 || b->owner == AI_NO_CHAR || master == 0) {
       ev->stage = -2;
       return;
     }
     owner = &ai_Chars[b->owner];
-    g = gm_BuildQuery(1, 1, x->robberyHome);
+    g = gm_BuildQuery(1, 1, x->robbery.home);
     if (g != 0) {
       room = gm_GetGebaeudeHauptraum(g);
       store = gm_Query(AI_BLD_OBJECTS(g), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
@@ -8476,7 +8467,7 @@ void he_RunRobbery(HEEVENT *ev) {
 
       strcpy(loot, "");
       memset(loot + 1, 0, sizeof(loot) - 1);
-      b = gm_BuildQuery(1, 1, x->robberyTarget);
+      b = gm_BuildQuery(1, 1, x->robbery.target);
       stall = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
       gm_BuildingValues(b, vals);
       money = (int)(vals[0] * 0.35);
@@ -8522,7 +8513,7 @@ void he_RunRobbery(HEEVENT *ev) {
         he_NoticeQuickjump(owner->netId, owner->netId, text, 0, 0x5f0, b->id, -1, 0, "");
       }
     } else {
-      b = gm_BuildQuery(1, 1, x->robberyTarget);
+      b = gm_BuildQuery(1, 1, x->robbery.target);
       if (b == 0)
         break;
       if (AICHAR_IS_HUMAN(master->kind)) {
@@ -8540,7 +8531,7 @@ void he_RunRobbery(HEEVENT *ev) {
     break;
   case -2:
   case -1:
-    g = gm_BuildQuery(1, 1, x->robberyHome);
+    g = gm_BuildQuery(1, 1, x->robbery.home);
     if (g != 0)
       room = gm_GetGebaeudeHauptraum(g);
     for (k = 0; k < 8; k++) {
@@ -8702,18 +8693,18 @@ void he_RunHint(HEEVENT *ev) {
   if (st >= 0) {
     if (st != 0)
       return;
-    v = he_Hints_arr[h->hintEntry].text;
+    v = he_Hints_arr[h->hint.entry].text;
     if (v != 0 && v != -1 && ai_GamePanel.byte[1] != 0)
       he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, txt_Ptrs[v], 0x40, 0x5f9, 0);
-    h->hintEntry++;
-    if (he_Hints_arr[h->hintEntry].text == 0) {
+    h->hint.entry++;
+    if (he_Hints_arr[h->hint.entry].text == 0) {
       ev->stage = 1;
       return;
     }
     ev->end = ai_Clock;
-    ev->end.year = he_Hints_arr[h->hintEntry].year;
-    ev->end.hour = he_Hints_arr[h->hintEntry].hour;
-    ev->end.min = he_Hints_arr[h->hintEntry].min;
+    ev->end.year = he_Hints_arr[h->hint.entry].year;
+    ev->end.hour = he_Hints_arr[h->hint.entry].hour;
+    ev->end.min = he_Hints_arr[h->hint.entry].min;
     return;
   }
   he_FreeEvent(ev);
@@ -8745,10 +8736,10 @@ void he_RunTip(HEEVENT *ev) {
       return;
     if (ai_GamePanel.byte[3] != 0) {
       he_ShowNews(ai_Chars[ai_PlayerId].netId, -1,
-                  txt_Ptrs[TXT_HINTS_D + he_TipOrder_gzu2[t->tipEntry]], 0, 0x5f9,
+                  txt_Ptrs[TXT_HINTS_D + he_TipOrder_gzu2[t->tip.entry]], 0, 0x5f9,
                   0);
-      t->tipEntry++;
-      if (t->tipEntry > 0x1a)
+      t->tip.entry++;
+      if (t->tip.entry > 0x1a)
         ev->stage = 1;
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, util_Random(4) + 8, 0, 0);

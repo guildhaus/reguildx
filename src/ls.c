@@ -1395,7 +1395,7 @@ static void ls_ReadGameTicks(VFSFILE *h) {
     if (j->kind == HE_SENSENMANN)
       j->reaperClock = 0;
     else if (j->kind == HE_EVT_BRAND)
-      j->burnVoiceAt = 0;
+      j->burning.voiceAt = 0;
   }
 }
 /* the port's block after the tick (docs/saves.md, saves): the generators and single player's place in the

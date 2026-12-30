@@ -4087,12 +4087,12 @@ void sv_RefreshPanel(void) {
         if (j->stage < 1)
           prog = 0.01f;
         else if (j->stage == 1) {
-          total = (float)gm_MinutesBetween(&j->start, &j->ambushUntil);
+          total = (float)gm_MinutesBetween(&j->start, &j->ambush.until);
           if (total != 0.0f)
             prog = (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
         }
       } else if (kind == HE_HEILEN) {
-        total = (float)gm_MinutesBetween(&j->start, &j->healEnd);
+        total = (float)gm_MinutesBetween(&j->start, &j->healing.end);
         if (total != 0.0f)
           prog = (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
       }
@@ -5347,7 +5347,7 @@ void sv_SpeakPicked(void) {
         kind = -1;
         switch (c->jobKind) {
         case HE_ANGRIFF:
-          if ((r = gm_FindBuildingById(job->targetBld)) != 0)
+          if ((r = gm_FindBuildingById(job->attack.target)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_ANGRIFF_GEBAEUDE,
@@ -5403,7 +5403,7 @@ void sv_SpeakPicked(void) {
                        c->id);
           break;
         case HE_GEB_SPIONAGE:
-          if ((r = gm_FindBuildingById(job->targetBld)) != 0 && r->owner != 0xffff)
+          if ((r = gm_FindBuildingById(job->buildingSpying.target)) != 0 && r->owner != 0xffff)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_SPIONAGE_GEBAEUDE,
@@ -5444,7 +5444,7 @@ void sv_SpeakPicked(void) {
           break;
         case HE_EINBRUCH:
         case HE_RAUBZUG:
-          if ((r = gm_FindBuildingById(job->targetBld)) != 0)
+          if ((r = gm_FindBuildingById(job->robbery.target)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_EINBRUCH,

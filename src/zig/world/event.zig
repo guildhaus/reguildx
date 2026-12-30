@@ -96,7 +96,23 @@ pub const Event = extern struct {
             kinds.worker_quits => "worker_quits",
             kinds.worker_theft => "worker_theft",
             kinds.routine => "routine",
+            kinds.building_spying => "building_spying",
+            kinds.ambush => "ambush",
+            kinds.attack => "attack",
+            kinds.fire => "fire",
+            kinds.burning => "burning",
+            kinds.storm => "storm",
+            kinds.healing => "healing",
+            kinds.new_worker => "new_worker",
+            kinds.player_death => "player_death",
+            kinds.kill => "kill",
+            kinds.night_watch => "night_watch",
+            kinds.robbery => "robbery",
+            kinds.hint => "hint",
+            kinds.tip => "tip",
             kinds.history,
+            kinds.title_due,
+            kinds.town_patrol,
             kinds.market_supervisor,
             kinds.production_done_news,
             kinds.wall,
@@ -160,8 +176,24 @@ pub const kinds = struct {
     pub const ransom = 0x3d;
     pub const ransom_demand = 0x3e;
     pub const burglary = 0x3f;
+    pub const building_spying = 0x40;
+    pub const ambush = 0x48;
+    pub const attack = 0x49;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
+    pub const fire = 0x4e;
+    pub const burning = 0x4f;
+    pub const storm = 0x50;
+    pub const healing = 0x6c;
+    pub const new_worker = 0x6e;
+    pub const player_death = 0x71;
+    pub const kill = 0x72;
+    pub const night_watch = 0x73;
+    pub const robbery = 0x75;
+    pub const title_due = 0x7c;
+    pub const hint = 0x83;
+    pub const tip = 0x84;
+    pub const town_patrol = 0xa6;
 };
 
 /// the message's 12 words from its +0x10
@@ -239,6 +271,20 @@ pub const KindData = extern union {
     worker_quits: WorkerQuits,
     worker_theft: WorkerTheft,
     routine: Routine,
+    building_spying: BuildingSpying,
+    ambush: Ambush,
+    attack: Attack,
+    fire: Fire,
+    burning: Burning,
+    storm: Storm,
+    healing: Healing,
+    new_worker: NewWorker,
+    player_death: PlayerDeath,
+    kill: Kill,
+    night_watch: NightWatch,
+    robbery: Robbery,
+    hint: Hint,
+    tip: Tip,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -819,4 +865,141 @@ pub const WorkerTheft = extern struct {
 pub const Routine = extern struct {
     /// the ai_Chars index of the last character sent, 0 at the start
     next: i32,
+};
+
+/// spies sent to a building (he_c.c he_RunBuildingSpying); the spies are the record's ids
+pub const BuildingSpying = extern struct {
+    /// the building spied on
+    target: i32,
+    /// the spies' building, whose owner gets the report
+    home: i32,
+};
+
+/// a gang lying in wait at a scene object for passing transports (he_c.c he_RunAmbush); the gang is the record's ids
+pub const Ambush = extern struct {
+    /// the scene object's name (one with "STADT" sets the fight's town variant)
+    place: [0x20]c_char,
+    /// when it gives up
+    until: Clock,
+    pad2e: [6]u8,
+    /// the fight party's id
+    party: i32,
+    /// the gang's mean fighting skill
+    skill: u32,
+};
+
+/// an attack of a building by another one's gang (he_c.c he_RunAttack); the gang is the record's ids
+pub const Attack = extern struct {
+    /// the building attacked
+    target: i32,
+    /// the gang's building, which it starts from and goes back to
+    start: i32,
+    pad08: [4]u8,
+    /// the fight party's id
+    party: i32,
+};
+
+/// a great fire (he_c.c he_RunFire)
+pub const Fire = extern struct {
+    /// [0] the burning building, [1 ..] the buildings within radius of it, -1 none
+    buildings: [16]i32,
+    /// the building of buildings[0]
+    center: i32,
+    radius: i32,
+};
+
+/// a burning building (he_c.c he_RunBurn)
+pub const Burning = extern struct {
+    building: i32,
+    /// the burning time, scaled by the allocation
+    duration: i32,
+    state: u8,
+    /// the characters sent to fetch water, -1 none
+    helpers: [16]i32,
+    /// the fire event whose message started it
+    fire: i32,
+    /// the last destruction voice's tick
+    voice_at: u32,
+    pad54: [4]u8,
+    /// nonzero: the owner gets the message box
+    news: u8,
+};
+
+/// a storm (he_c.c he_RunStormEvent)
+pub const Storm = extern struct {
+    /// the buildings it hits, [0] the target, -1 none
+    buildings: [16]i32,
+    /// nonzero: the next run damages the buildings once, then clears it
+    due: u8,
+    radius: i32,
+};
+
+/// a character's healing (he_c.c he_RunHealing)
+pub const Healing = extern struct {
+    /// the netId of the character healed
+    character: i32,
+    /// the health left to heal
+    amount: u32,
+    /// the next run (the panel's progress)
+    end: Clock,
+    /// the room object the character is sent to, -1 none
+    room: i32,
+};
+
+/// a worker for a new business (he_c.c he_RunInitBusiness)
+pub const NewWorker = extern struct {
+    pad00: [4]u8,
+    /// the netId of the worker hired, -1 none
+    worker: i32,
+    /// the building that gets the worker
+    building: i32,
+    pad0c: [4]u8,
+    /// the share of the reward paid to the building's owner, 0 none
+    share: i32,
+};
+
+/// a player's character dying (he_c.c he_RunDiePlayer)
+pub const PlayerDeath = extern struct {
+    /// the character's netId
+    character: i32,
+};
+
+/// a character's death and funeral (he_c.c he_RunKillPlayer)
+pub const Kill = extern struct {
+    /// the netId of the character to die
+    character: i32,
+    /// its funeral party's id, -1 none
+    party: i32,
+};
+
+/// the town's night watchman (he_c.c he_RunNightWatch)
+pub const NightWatch = extern struct {
+    /// the voice source of the announcements
+    speaker: i32,
+};
+
+/// a gang's raid of a building (he_c.c he_RunRobbery); the gang is the record's ids
+pub const Robbery = extern struct {
+    /// the building raided
+    target: i32,
+    /// the gang's building, where it goes back to
+    home: i32,
+    /// the crime the accusation made when the watch saw it, -1 none
+    crime: i32,
+    /// the patrol event that saw it
+    watch: i32,
+    /// that patrol's start building, which counts the reward
+    guard_building: i32,
+};
+
+/// the tutorial's hints (he_c.c he_RunHint)
+pub const Hint = extern struct {
+    /// the hint the run is at
+    entry: i32,
+};
+
+/// the tips (he_c.c he_RunTip)
+pub const Tip = extern struct {
+    /// the tip the run is at
+    entry: i32,
 };

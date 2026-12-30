@@ -1404,7 +1404,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       char pada8[8];
       unsigned char
           ownerNews; /* 0xb0, 1 in the explosion message 0x4f (gv_ExplodeShot): the burning event keeps it as
-                        burnNews, the owner gets the message box */
+                        burning.news, the owner gets the message box */
       char padb1[0x47];
     };
     AITIME
@@ -1478,8 +1478,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
          WIRBELSTURM commands) */
       int target; /* 0x58, -1 */
       char pad5c[0x40];
-      int radius; /* 0x9c, 1000; the event keeps it at +0xf0 (the fire's fireRadius, the storm's
-                     stormRadius) */
+      int radius; /* 0x9c, 1000; the event keeps it at +0xf0 (HEEVENT.fire.radius, storm.radius) */
     } disaster;
     struct
     { /* the free-object message 0x4a of the AI message 0x2e (rmsg.c
