@@ -258,10 +258,9 @@ void he_AllocSecretRoom(HEEVENT *e) {
   e->start = ai_Clock;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
-  agent = (AICHAR *)cm_GetSlotValue(cm_SendSpawnCharacter(0xd, e->secretRoomHome, -1, 0x2d, 0, 0, "ASSASSIN"));
-  e->secretRoomAgent = agent != 0 ? agent->netId : -1;
-  e->secretRoomWalkSlot = -1;
-  e->secretRoomTries = 0;
+  agent = (AICHAR *)cm_GetSlotValue(cm_SendSpawnCharacter(0xd, e->secretRoom.home, -1, 0x2d, 0, 0, "ASSASSIN"));
+  e->secretRoom.agent = agent != 0 ? agent->netId : -1;
+  e->secretRoom.tries = 0;
   cm_SendExSetHE(0, e);
   return;
 taken:
@@ -282,7 +281,7 @@ taken:
    stage 7 tries to catch it (he_SecretRoomCatchSpy); after 0x5a0 minutes it goes home (stage 4). A lost agent ends
    the event.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
-   and posts in place, its news notices; the agent spawned in the alloc (secretRoomAgent), its walks waited for by
+   and posts in place, its news notices; the agent spawned in the alloc (secretRoom.agent), its walks waited for by
    their bodies' actions alone */
 void he_RunSecretRoom(HEEVENT *e) {
   char text[0x100];
@@ -299,8 +298,8 @@ void he_RunSecretRoom(HEEVENT *e) {
   } kinds;
 
   if (e->stage == -1 || e->stage == -2) {
-    if (gm_FindChar(s->secretRoomAgent) != 0)
-      cm_SendKillCharacter(s->secretRoomAgent, 1);
+    if (gm_FindChar(s->secretRoom.agent) != 0)
+      cm_SendKillCharacter(s->secretRoom.agent, 1);
     if (e->stage == -1)
       he_Notice(ai_Chars[e->charId].netId, -1, txt_Ptrs[TXT_ATTENTAETER_FEEDBACK_BACK], 1, 0x5fa,
                 "_NACHRICHTEN_DOMIZIL_08");
@@ -310,13 +309,13 @@ void he_RunSecretRoom(HEEVENT *e) {
   per = &ai_Chars[e->charId];
   switch (e->stage) {
   case 0:
-    if ((agent = gm_FindChar(s->secretRoomAgent)) != 0) {
-      if (s->secretRoomWay == 3) {
+    if ((agent = gm_FindChar(s->secretRoom.agent)) != 0) {
+      if (s->secretRoom.way == 3) {
         e->end = ai_Clock;
         cm_SendExSetHE(6, e);
         return;
       }
-      if ((bld = gm_BuildQuery(1, 1, s->secretRoomTarget)) == 0) {
+      if ((bld = gm_BuildQuery(1, 1, s->secretRoom.target)) == 0) {
         e->end = ai_Clock;
         cm_SendExSetHE(-1, e);
         return;
@@ -328,7 +327,7 @@ void he_RunSecretRoom(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   case 1:
-    agent = gm_FindChar(s->secretRoomAgent);
+    agent = gm_FindChar(s->secretRoom.agent);
     if (agent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
@@ -339,7 +338,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       gm_AddTime(&e->end, 0, 4, 0);
       return;
     }
-    if (gm_BuildQuery(1, 1, s->secretRoomTarget) == 0) {
+    if (gm_BuildQuery(1, 1, s->secretRoom.target) == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
       return;
@@ -349,23 +348,23 @@ void he_RunSecretRoom(HEEVENT *e) {
     cm_SendExSetHE(3, e);
     return;
   case 3:
-    agent = gm_FindChar(s->secretRoomAgent);
+    agent = gm_FindChar(s->secretRoom.agent);
     if (agent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
       return;
     }
-    victim = gm_FindChar(s->secretRoomVictim);
-    bld = gm_BuildQuery(1, 1, s->secretRoomHome);
+    victim = gm_FindChar(s->secretRoom.victim);
+    bld = gm_BuildQuery(1, 1, s->secretRoom.home);
     if (per != 0 && victim != 0 && bld != 0) {
-      switch (s->secretRoomWay) {
+      switch (s->secretRoom.way) {
       case 1:
-        if (he_SecretRoomAttack(per, victim, s->secretRoomStrength) != 0) {
+        if (he_SecretRoomAttack(per, victim, s->secretRoom.strength) != 0) {
           txt_Format(text, TXT_MN_VERGIFTEN_EVENT_GELUNGEN, victim->id);
           he_Notice(per->netId, -1, text, 1, 0x5fa,
                       "_NACHRICHTEN_DOMIZIL_06");
           txt_Format(text, TXT_MN_VERGIFTEN_EVENT_OPFER_GELUNGEN,
-                     s->secretRoomStrength +
+                     s->secretRoom.strength +
                          (TXT_MN_VERGIFTEN_EVENT_OPFER_GELUNGEN + 1));
           he_Notice(victim->netId, -1, text, 1, 0x5fb,
                       "_NACHRICHTEN_DOMIZIL_09");
@@ -379,7 +378,7 @@ void he_RunSecretRoom(HEEVENT *e) {
         }
         break;
       case 2:
-        if (he_SecretRoomAccuse(per, victim, s->secretRoomStrength) != 0) {
+        if (he_SecretRoomAccuse(per, victim, s->secretRoom.strength) != 0) {
           txt_Format(text, TXT_MN_BEWEISE_FAELSCHEN_EVENT,
                      TXT_MN_BEWEISE_FAELSCHEN_UEBERSCHRIFT, victim->id,
                      victim->id);
@@ -393,8 +392,8 @@ void he_RunSecretRoom(HEEVENT *e) {
         break;
       case 3:
         e->end = ai_Clock;
-        s->secretRoomSpyEvent = -1;
-        s->secretRoomHunting = 0;
+        s->secretRoom.spyEvent = -1;
+        s->secretRoom.hunting = 0;
         cm_SendExSetHE(6, e);
         break;
       case 4:
@@ -405,17 +404,17 @@ void he_RunSecretRoom(HEEVENT *e) {
     cm_SendExSetHE(4, e);
     break;
   case 4:
-    agent = gm_FindChar(s->secretRoomAgent);
+    agent = gm_FindChar(s->secretRoom.agent);
     e->end = ai_Clock;
     if (agent == 0) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    cm_SendChrGotoBuilding(s->secretRoomAgent, s->secretRoomHome, -1, 0, 0, "ASSASSIN");
+    cm_SendChrGotoBuilding(s->secretRoom.agent, s->secretRoom.home, -1, 0, 0, "ASSASSIN");
     cm_SendExSetHE(5, e);
     return;
   case 5:
-    agent = gm_FindChar(s->secretRoomAgent);
+    agent = gm_FindChar(s->secretRoom.agent);
     if (agent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
@@ -427,7 +426,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       return;
     }
     minutes = gm_MinutesBetween(&e->start, &ai_Clock);
-    switch (s->secretRoomWay) {
+    switch (s->secretRoom.way) {
     case 1:
       rest = 0x5a0;
       break;
@@ -448,7 +447,7 @@ void he_RunSecretRoom(HEEVENT *e) {
     minutes = rest > 5 ? rest : 5;
     e->end = ai_Clock;
     gm_AddTime(&e->end, minutes / 60, minutes % 60, 0);
-    cm_SendKillCharacter(s->secretRoomAgent, 1);
+    cm_SendKillCharacter(s->secretRoom.agent, 1);
     cm_SendExSetHE(-1, e);
     return;
   case 6:
@@ -457,19 +456,19 @@ void he_RunSecretRoom(HEEVENT *e) {
       cm_SendExSetHE(4, e);
       return;
     }
-    agent = gm_FindChar(s->secretRoomAgent);
+    agent = gm_FindChar(s->secretRoom.agent);
     if (agent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
       return;
     }
-    if ((spy = he_FindNearestSpying(per, agent, s->secretRoomSpyEvent)) != 0) {
-      s->secretRoomTarget = spy->spying.at;
-      s->secretRoomSpyEvent = spy->id;
-      s->secretRoomHunting = 1;
-      s->secretRoomTries = 0;
+    if ((spy = he_FindNearestSpying(per, agent, s->secretRoom.spyEvent)) != 0) {
+      s->secretRoom.target = spy->spying.at;
+      s->secretRoom.spyEvent = spy->id;
+      s->secretRoom.hunting = 1;
+      s->secretRoom.tries = 0;
       cm_SendChrStop(agent->netId);
-      cm_SendChrGotoBuilding(agent->netId, s->secretRoomTarget, -1, 0, 1,
+      cm_SendChrGotoBuilding(agent->netId, s->secretRoom.target, -1, 0, 1,
                              "Spy Killer");
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
@@ -478,11 +477,11 @@ void he_RunSecretRoom(HEEVENT *e) {
       kinds.s.lo = 0xa7f4c7a0;
       kinds.s.hi = 1;
       ai_PickActionBuilding(per, 0, kinds.q, 0.0f, 100.0f,
-                            &s->secretRoomTarget);
-      s->secretRoomSpyEvent = -1;
-      s->secretRoomHunting = 0;
+                            &s->secretRoom.target);
+      s->secretRoom.spyEvent = -1;
+      s->secretRoom.hunting = 0;
       cm_SendChrStop(agent->netId);
-      cm_SendChrGotoBuilding(agent->netId, s->secretRoomTarget, -1, 0, 1,
+      cm_SendChrGotoBuilding(agent->netId, s->secretRoom.target, -1, 0, 1,
                              "Spy Killer");
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 0xf, 0);
@@ -491,7 +490,7 @@ void he_RunSecretRoom(HEEVENT *e) {
     return;
   case 7:
     minutes = gm_MinutesBetween(&e->start, &ai_Clock);
-    agent = gm_FindChar(s->secretRoomAgent);
+    agent = gm_FindChar(s->secretRoom.agent);
     if (agent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
@@ -503,7 +502,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       return;
     }
     caught = he_SecretRoomCatchSpy(
-        agent, e, he_FindEvent(2, 0, HE_SPIONAGE, 1, s->secretRoomSpyEvent));
+        agent, e, he_FindEvent(2, 0, HE_SPIONAGE, 1, s->secretRoom.spyEvent));
     if (caught == 0) {
       gm_AddTime(&e->end, 0, 6, 0);
       e->end = ai_Clock;
@@ -521,13 +520,13 @@ void he_RunSecretRoom(HEEVENT *e) {
   }
 }
 /* 0x56efc0, the alloc of the event 0x9a (the run 0x56f040 only frees it): the due clock +0x52 = now; when
-   0x56f360 (no event 0x9a holds the building +0xac and the character of +0xb0 yet) answers 1, due in 0x18
+   0x56f360 (no event 0x9a holds its building and character yet) answers 1, due in 0x18
    hours and the stage 0 posted; the stage -1 is posted in every case and its send slot kept at +0x84 */
 
 void he_AllocEvent9a(HEEVENT *e) {
 
   e->end = ai_Clock;
-  if (he_NoEvent9aFor(e->bldId, gm_FindChar(e->id2)) != 0) {
+  if (he_NoEvent9aFor(e->secretRoomBlock.building, gm_FindChar(e->secretRoomBlock.character)) != 0) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     cm_SendExSetHE(0, e);
   }
@@ -543,25 +542,25 @@ void he_AllocDomizilEvent(HEEVENT *e) {
   cm_SendExSetHE(0, e);
 }
 /* 0x56f0b0, the run of the domicile event 0x9b: any stage but 0 frees; stage 0 sends the text 0x4035 with the news
-   0x5fb (its second text "_NACHRICHTEN_DOMIZIL_11") to the character partner1 when it exists, and the text 0x4036 with the
-   news 0x5fa to the character partner2 when it exists (the first character's id as its argument), then frees.
-   The port's: a shared kind, run in the events' region on every machine, its news notices */
+   0x5fb (its second text "_NACHRICHTEN_DOMIZIL_11") to the victim (domicile.victim) when it exists, and the text 0x4036
+   with the news 0x5fa to the owner (domicile.owner) when it exists (the first character's id as its argument), then
+   frees. The port's: a shared kind, run in the events' region on every machine, its news notices */
 void he_RunDomizilEvent(HEEVENT *e) {
   char text[0x100];
   AICHAR *c, *c2;
 
   if (e->stage == 0) {
-    c = gm_FindChar(e->partner1);
-    c2 = gm_FindChar(e->partner2);
+    c = gm_FindChar(e->domicile.victim);
+    c2 = gm_FindChar(e->domicile.owner);
     if (c != 0) {
       txt_Format(text, TXT_MN_SCHLEICHENDE_LAEHMUNG_EVENT_OPFER_ENDE);
-      he_Notice(e->partner1, -1, text, 1, 0x5fb, "_NACHRICHTEN_DOMIZIL_11");
+      he_Notice(e->domicile.victim, -1, text, 1, 0x5fb, "_NACHRICHTEN_DOMIZIL_11");
     }
     if (c2 != 0) {
       /* fixes the original's crash (0x56f12a reads the victim's id through c, 0 once he is gone): a gone victim is
          named as nobody */
       txt_Format(text, TXT_MN_SCHLEICHENDE_LAEHMUNG_EVENT_TAETER_ENDE, c != 0 ? (int)c->id : AI_NO_CHAR);
-      he_Notice(e->partner2, -1, text, 1, 0x5fa, 0);
+      he_Notice(e->domicile.owner, -1, text, 1, 0x5fa, 0);
     }
   }
   he_FreeEvent(e);
@@ -572,7 +571,7 @@ int he_EventOnBuilding(int owner) {
   HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM); r != 0; r = he_NextEvent()) {
-    if (r->secretRoomHome == owner)
+    if (r->secretRoom.home == owner)
       return 1;
   }
   return 0;
@@ -646,19 +645,19 @@ int he_NoEvent9aFor(int bldId, AICHAR *c) {
   HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM_SPERRE); r != 0; r = he_NextEvent()) {
-    if (r->bldId == bldId && r->id2 == (int)c->netId)
+    if (r->secretRoomBlock.building == bldId && r->secretRoomBlock.character == (int)c->netId)
       return 0;
   }
   return 1;
 }
-/* 0x56f3b0, 1 when no running domicile event 0x9b runs against the character a (its partner1 is a's netId); 0 when
-   one does */
+/* 0x56f3b0, 1 when no running domicile event 0x9b runs against the character a (its domicile.victim is a's netId); 0
+   when one does */
 
 int he_NoEvent9bFor(AICHAR *a) {
   HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_DOMIZIL); r != 0; r = he_NextEvent()) {
-    if (r->partner1 == (int)a->netId)
+    if (r->domicile.victim == (int)a->netId)
       return 0;
   }
   return 1;
@@ -711,8 +710,8 @@ int he_SecretRoomDomizil(int bldId, AICHAR *victim) {
         msg.type = HE_DOMIZIL;
         msg.to = owner->netId;
         msg.fromId = bldId;
-        msg.arg[0] = victim->netId; /* the event's partner1 */
-        msg.arg[1] = owner->netId;  /* its partner2 */
+        msg.arg[0] = victim->netId; /* the event's domicile.victim */
+        msg.arg[1] = owner->netId;  /* its domicile.owner */
         msg.flags = 2;
         cm_SendLongMessage(&msg);
         return 1;
@@ -772,10 +771,10 @@ HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
 }
 /* 0x56f740, the spy hunt's catch (he_RunSecretRoom stage 7; agent = the secret room's agent, ev = its event, spy =
    the spying event 24 it follows): -1 without a spying event, after 0x14 tries (the event's spyEvent word, counted
-   up here; the port's: secretRoomTries) or without the spy's scene character; while the spy is at least 1850 from the agent, the agent walks
-   on to the spied building (when it changed, "Spy Killer") and 0; near, the spy is caught when the spy's
-   employer's skill 2 + (days + 1) * 0.5 is below the victim's skill 2 + (strength + 1) * 0.5: the spying event
-   ends, both are told (texts 0x4028 / 0x4029, the news "_NACHRICHTEN_DOMIZIL_10") and 1; else -1. match-deep
+   up here; the port's: secretRoom.tries) or without the spy's scene character; while the spy is at least 1850 from the
+   agent, the agent walks on to the spied building (when it changed, "Spy Killer") and 0; near, the spy is caught when
+   the spy's employer's skill 2 + (days + 1) * 0.5 is below the victim's skill 2 + (strength + 1) * 0.5: the spying
+   event ends, both are told (texts 0x4028 / 0x4029, the news "_NACHRICHTEN_DOMIZIL_10") and 1; else -1. match-deep
    2026-11-10: parenthesized member copies (the FPU-copy lever) ins 16 -> 8.
    The port's: in the events' region on every machine, its news notices */
 int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
@@ -791,9 +790,9 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
   /* fixes the original's bug (0x56f769 .. 0x56f779 count the tries in the followed spying's event id, so a hunt
      after an event id of 0x14 or more never caught, and one below it looked for another event at its next try): the
      tries have their own count */
-  if ((unsigned int)s->secretRoomTries >= 0x14)
+  if ((unsigned int)s->secretRoom.tries >= 0x14)
     return -1;
-  s->secretRoomTries++;
+  s->secretRoom.tries++;
   spyChr = gm_FindChar(sp->spying.spy);
   if (spyChr == 0 || spyChr->scene == 0)
     return -1;
@@ -811,7 +810,7 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
     employer = &ai_Chars[spy->charId];
     victim = gm_FindChar(sp->spying.victim);
     spyBonus = (sp->spying.days + 1) * 0.5f;
-    guard = (s->secretRoomStrength + 1) * 0.5f;
+    guard = (s->secretRoom.strength + 1) * 0.5f;
     skill = gm_GetSkill(employer, 2);
     if (gm_GetSkill(victim, 2) + guard > skill + spyBonus) {
       /* by message only: the spying is a shared kind, its record every machine's */
@@ -825,8 +824,8 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
     }
     return -1;
   }
-  if (sp->spying.at != s->secretRoomTarget) {
-    s->secretRoomTarget = sp->spying.at;
+  if (sp->spying.at != s->secretRoom.target) {
+    s->secretRoom.target = sp->spying.at;
     cm_SendChrStop(agent->netId);
     cm_SendChrGotoBuilding(agent->netId, sp->spying.at, -1, 0, 1, "Spy Killer");
   }

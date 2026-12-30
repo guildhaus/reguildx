@@ -1037,6 +1037,22 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
   case HE_ZIGEUNER_TRAEGHEIT:
   case HE_KLEINER_VERLUST:
   case HE_EREIGNIS_WARE:
+  case HE_GEHEIMRAUM:
+    HE_TAKE(secretRoom.target);
+    HE_TAKE(secretRoom.home);
+    HE_TAKE(secretRoom.victim);
+    HE_TAKE(secretRoom.agent);
+    HE_TAKE(secretRoom.way);
+    HE_TAKE(secretRoom.strength);
+    break;
+  case HE_GEHEIMRAUM_SPERRE:
+    HE_TAKE(secretRoomBlock.building);
+    HE_TAKE(secretRoomBlock.character);
+    break;
+  case HE_DOMIZIL:
+    HE_TAKE(domicile.victim);
+    HE_TAKE(domicile.owner);
+    break;
   case HE_NACHTWAECHTER:
   case HE_TITEL_FRIST:
   case HE_TUTORIAL_HINWEIS:
@@ -1985,15 +2001,14 @@ static void he_ShareLoadedTrial(HEEVENT *e) {
       e->trialCrimesAnswer = CM_SLOT_DONE;
 }
 
-/* an older secret room 0x99 as the port's: its agent's walk, which only its slot named, no slot; at stage 0 its
-   agent, which its spawn's slot alone named, none (it ends); the due time of the walks' waits (the stages 1 and 5),
+/* an older secret room 0x99 as the port's: at stage 0 its agent, which its spawn's slot alone named, none (it
+   ends); the due time of the walks' waits (the stages 1 and 5),
    which its active copy moved without a post, now on every machine; a spy hunt's tries, which it counted in the
    followed spying's id, none yet */
 static void he_ShareLoadedSecretRoom(HEEVENT *e) {
-  e->secretRoomWalkSlot = -1;
-  e->secretRoomTries = 0;
+  e->secretRoom.tries = 0;
   if (e->stage == 0)
-    e->secretRoomAgent = -1;
+    e->secretRoom.agent = -1;
   if (e->stage == 1 || e->stage == 5)
     e->end = ai_Clock;
 }

@@ -172,6 +172,7 @@ fn anonymous(comptime T: type, comptime field: []const u8) bool {
 /// a Zig field name as C's: `holder_net_id` is `holderNetId`
 pub fn camel(comptime name: []const u8) []const u8 {
     comptime {
+        @setEvalBranchQuota(100_000);
         var out: []const u8 = "";
         var up = false;
         for (name) |ch| {

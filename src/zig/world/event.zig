@@ -126,6 +126,9 @@ pub const Event = extern struct {
             kinds.gypsy_curse => "gypsy_curse",
             kinds.theater_play => "theater_play",
             kinds.circus_show => "circus_show",
+            kinds.secret_room => "secret_room",
+            kinds.secret_room_block => "secret_room_block",
+            kinds.domicile => "domicile",
             kinds.history,
             kinds.gypsy_slowdown,
             kinds.petty_loss,
@@ -226,6 +229,9 @@ pub const kinds = struct {
     pub const grave_lease = 0x92;
     pub const graveyard_workers = 0x93;
     pub const graveyard_theft = 0x94;
+    pub const secret_room = 0x99;
+    pub const secret_room_block = 0x9a;
+    pub const domicile = 0x9b;
     pub const gypsy_approach = 0x9d;
     pub const gypsy_curse = 0x9e;
     pub const gypsy_slowdown = 0x9f;
@@ -341,6 +347,9 @@ pub const KindData = extern union {
     gypsy_curse: GypsyCurse,
     theater_play: TheaterPlay,
     circus_show: CircusShow,
+    secret_room: SecretRoom,
+    secret_room_block: SecretRoomBlock,
+    domicile: Domicile,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1225,4 +1234,42 @@ pub const CircusShow = extern struct {
     objects: [4]u16,
     /// the building the show is at, -1 none yet
     building: i32,
+};
+
+/// a secret room's deed against a character (he_secret.c he_RunSecretRoom)
+pub const SecretRoom = extern struct {
+    /// the building the agent goes to; of a spy hunt the spy's spied building or one picked
+    target: i32,
+    /// the secret room's building: the agent is spawned there and goes back to it
+    home: i32,
+    /// the netId of the character the deed is against
+    victim: i32,
+    /// the netId of the agent spawned for it
+    agent: i32,
+    /// 1 an attack, 2 an accusation, 3 a spy hunt, 4 the domicile deed
+    way: i32,
+    /// of an attack its strength
+    strength: i32,
+    /// of a spy hunt the spying event followed, -1 none
+    spy_event: i32,
+    /// of a spy hunt 1 while it follows a spy, 0 while it searches
+    hunting: i32,
+    pad20: [4]u8,
+    /// of a spy hunt the tries at catching the spy followed
+    tries: i32,
+};
+
+/// a block on a building's secret room deeds against a character (he_secret.c he_NoEvent9aFor)
+pub const SecretRoomBlock = extern struct {
+    building: i32,
+    /// the character's netId
+    character: i32,
+};
+
+/// a domicile deed's end (he_secret.c he_RunDomizilEvent)
+pub const Domicile = extern struct {
+    /// the victim's netId
+    victim: i32,
+    /// the netId of the secret room's owner
+    owner: i32,
 };

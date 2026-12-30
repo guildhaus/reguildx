@@ -8,9 +8,8 @@
       struct {
         union {
           int cart; /* +0x00, the tail's first word, where the save reads it from (ls.c) */
-          int bldId; /* +0x00, of the event 0x9a its building (he_secret.c) */
-          int partner1; /* +0x00, of a pair event (kinds 0x41 / 0x6f / 0x45, he_EndPersonEvents; the
-                           domicile event 0x9b, he_NoEvent9bFor) the first partner's netId */
+          int partner1; /* +0x00, of a pair event (kinds 0x41 / 0x6f / 0x45, he_EndPersonEvents) the first
+                           partner's netId */
           int ownerCh; /* +0x00, of an event 0x24 (and others: 0x26, 0x33, 0x6c) the netId of the character it is for
                           (ai_DecideChangeProfession skips a character that has one; the handlers find it with
                           gm_FindChar) */
@@ -462,23 +461,6 @@
     int ahmDayPayloadB0; /* +0x04, a kind-specific payload word the alloc clears to -1 (none); no handler of
                         event 0x98 reads it, cm_SendExSetHE sends it in the event's data block */
     int ahmDayPayloadB4; /* +0x08, the second such word, -1: none */
-  };
-  struct { /* of the secret room event 0x99 (am.c ai_ExecSecretRoom0 .. 3
-              post it; he_AllocSecretRoom / he_RunSecretRoom) */
-    int secretRoomTarget; /* +0x00, the id of the building the agent goes to (of the way 3: the spied
-                         building of the spy hunted, or one ai_PickActionBuilding picks) */
-    int secretRoomHome; /* +0x04, the id of the secret room's building: the agent is spawned there and
-                       goes back to it */
-    int secretRoomVictim; /* +0x08, the netId of the character the deed is against */
-    int secretRoomAgent; /* +0x0c, the netId of the agent ("ASSASSIN", spawned by he_AllocSecretRoom) */
-    int secretRoomWay; /* +0x10, 1 an attack, 2 an accusation, 3 a spy hunt ("Spy Killer"), 4 the domicile
-                      event (am.c's ways 1, 2, 3, 0) */
-    int secretRoomStrength; /* +0x14, of an attack the strength (he_SecretRoomAttack; the news 0x4007 + it) */
-    int secretRoomSpyEvent; /* +0x18, of a spy hunt the id of the spying event followed, -1: none */
-    int secretRoomHunting; /* +0x1c, of a spy hunt 1 while it follows a spy, 0 while it searches */
-    int secretRoomWalkSlot; /* +0x20, the cm slot of the agent's spawn, then of its walk; -1: none */
-    int secretRoomTries; /* +0x24, the port's: of a spy hunt the catch's tries at the spy followed
-                            (he_SecretRoomCatchSpy), where the original counted them in secretRoomSpyEvent */
   };
   struct {          /* of the auction event 0x67 (he_StartLeaseAuction /
                        he_RunLeaseAuction) */
