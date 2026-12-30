@@ -53,6 +53,10 @@ static int tp_DueWaitTraced;
 /* a step runs a dialog's code, which waits for its answer and runs the network meanwhile: the steps due then wait
    for the next frame, as a player's clicks wait for the dialog */
 static int tp_InDialog;
+/* the send slot of the last setup (tp_Setup): a dialog's step waits until it has arrived, as the dialog reads the
+   state it makes; a held step would otherwise run in the frame its setup is sent in, when steps due at different
+   minutes are run together after a screen or the quicksave held them */
+static int tp_SetupSlot = CM_SLOT_NONE;
 /* ORDMSG.kind of the privileges panel's list query and an order's answer to it when listed (ai_PrivilegesPanel's
    first page) */
 #define TP_ORDER_LIST 1
@@ -746,11 +750,11 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
   switch (st->cmd) {
   case TP_LEVEL:
     netsum_Trace("testplayer: \"%s\" (level %d)", line, me->titleLevel);
-    pcmd_TestLevel(st->args[0]);
+    tp_SetupSlot = pcmd_TestLevel(st->args[0]);
     return;
   case TP_POINTS:
     netsum_Trace("testplayer: \"%s\" (action points %d)", line, me->actionPoints);
-    pcmd_TestActionPoints(st->args[0]);
+    tp_SetupSlot = pcmd_TestActionPoints(st->args[0]);
     return;
   case TP_SPOUSE:
     partner = tp_Candidate(st->args[0], &n);
@@ -760,19 +764,19 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     }
     netsum_Trace("testplayer: \"%s\" (character %d of %d candidates, spouse %d)", line, partner->netId, n,
                  me->relatives[0]);
-    pcmd_TestSpouse(partner);
+    tp_SetupSlot = pcmd_TestSpouse(partner);
     return;
   case TP_SICK:
     netsum_Trace("testplayer: \"%s\" (ailments 0x%x)", line, me->ailments);
-    pcmd_TestSickness();
+    tp_SetupSlot = pcmd_TestSickness();
     return;
   case TP_OFFICE:
     netsum_Trace("testplayer: \"%s\" (office kind %d)", line, me->officeKind);
-    pcmd_TestOffice(st->args[0]);
+    tp_SetupSlot = pcmd_TestOffice(st->args[0]);
     return;
   case TP_ROOM:
     netsum_Trace("testplayer: \"%s\" (home %d)", line, me->residence != 0 ? me->residence->id : -1);
-    pcmd_TestHomeRoom(st->args[0]);
+    tp_SetupSlot = pcmd_TestHomeRoom(st->args[0]);
     return;
   case TP_CONDITION:
     b = tp_AnyBuilding(st->args[0], st->args[1]);
@@ -781,7 +785,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, condition %d)", line, b->id, b->owner, b->condition);
-    pcmd_TestBuildingCondition(b, st->args[2]);
+    tp_SetupSlot = pcmd_TestBuildingCondition(b, st->args[2]);
     return;
   case TP_PIECE:
     b = tp_AnyBuilding(st->args[0], st->args[1]);
@@ -790,19 +794,19 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d)", line, b->id, b->owner);
-    pcmd_TestPiece(b, st->args[2]);
+    tp_SetupSlot = pcmd_TestPiece(b, st->args[2]);
     return;
   case TP_HISTORY:
     netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
-    pcmd_TestHistory(st->args[0]);
+    tp_SetupSlot = pcmd_TestHistory(st->args[0]);
     return;
   case TP_PEACE:
     netsum_Trace("testplayer: \"%s\" (flags 0x%x)", line, me->flags1c8);
-    pcmd_TestPeace();
+    tp_SetupSlot = pcmd_TestPeace();
     return;
   case TP_MONEY:
     netsum_Trace("testplayer: \"%s\" (money %d)", line, gm_SumSlotAmounts(me->inventory, ai_TownSlot));
-    pcmd_TestMoney(st->args[0]);
+    tp_SetupSlot = pcmd_TestMoney(st->args[0]);
     return;
   }
 }
@@ -3547,6 +3551,8 @@ static void tp_RunDue(int frame) {
       }
       return;
     }
+    if (testplay_AtFrame(tp_Due.cmd) && cm_GetSlotState(tp_SetupSlot) == CM_SLOT_PENDING)
+      return;
     if (tp_QuicksaveWaits(&tp_Due, now) || tp_AiCaptureWaits(&tp_Due, now))
       return;
     tp_HasDue = 0;
