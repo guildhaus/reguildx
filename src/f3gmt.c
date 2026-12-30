@@ -1126,8 +1126,6 @@ extern unsigned short gm_BQMaster;
 extern unsigned short gm_BQOwner;
 extern unsigned char gm_BQClass;
 /* ---- layout 2026-10-23: the value / price helpers 0x5085b0 .. 0x509ee0 (ROUGH drafts) ---- */
-extern int ai_NextCharNumber;
-extern int ai_NextPlayerNumber;
 extern char *gm_BQName;
 extern char gm_BQStopFirst;
 extern char gm_BQFirstCall;
@@ -1250,7 +1248,7 @@ int gm_FreeList(AIOBJ **list) {
   }
   return 0;
 }
-/* 0x500190, creates an object instance of the prototype proto with the amount n in the list of the holder id (a building, an object or a character, gm_FindById): takes a free record (gm_FindFreeObject) and appends it to the holder's list (AIBLD.objList, AIOBJ.list or the character's list at +0x178), fills it (the prototype, a new object id ai_NextObjectId, the holder id, the holder's own id, the amount, fill 100) and counts it (f3gm_ObjectCount); a few prototypes get their own start values (0xb8, 300, 0x12d, 0x15e / 0x160, 0x174 / 0x176, 0x24b / 0x256 / 0x266), the goods kinds 0x17 / 0x20 / 0x25 clear +0x1c, and the three carts 0x134 / 0x135 / 0x136 get the id of their building, a load object (prototype 0x1dd), a model (a cart man or the horse, ch_Create at the building's "dummy_TRANSPORTER") pulling the cart object ob_KARREN_klein / _mittel / _GROSS (textured by the owner character's crestPicture). Returns the instance, 0 on failure */
+/* 0x500190, creates an object instance of the prototype proto with the amount n in the list of the holder id (a building, an object or a character, gm_FindById): takes a free record (gm_FindFreeObject) and appends it to the holder's list (AIBLD.objList, AIOBJ.list or the character's list at +0x178), fills it (the prototype, a new object id ai_Ids.nextObjectId, the holder id, the holder's own id, the amount, fill 100) and counts it (f3gm_ObjectCount); a few prototypes get their own start values (0xb8, 300, 0x12d, 0x15e / 0x160, 0x174 / 0x176, 0x24b / 0x256 / 0x266), the goods kinds 0x17 / 0x20 / 0x25 clear +0x1c, and the three carts 0x134 / 0x135 / 0x136 get the id of their building, a load object (prototype 0x1dd), a model (a cart man or the horse, ch_Create at the building's "dummy_TRANSPORTER") pulling the cart object ob_KARREN_klein / _mittel / _GROSS (textured by the owner character's crestPicture). Returns the instance, 0 on failure */
 AIOBJ *gm_CreateObject(int id, int proto, int n) {
   AIBLD *b;
   AIOBJ *o;
@@ -1314,9 +1312,9 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   }
   pr = (char *)(&ai_Goods[proto]);
   r->id = (unsigned short)proto;
-  sprintf(buf, "----->ObjID= %i ObjProt= %i", ai_NextObjectId, proto & 0xffff);
-  r->objId = ai_NextObjectId;
-  ai_NextObjectId++;
+  sprintf(buf, "----->ObjID= %i ObjProt= %i", ai_Ids.nextObjectId, proto & 0xffff);
+  r->objId = ai_Ids.nextObjectId;
+  ai_Ids.nextObjectId++;
   if (b != 0)
     r->holderId = b->id;
   else if (o != 0)
@@ -1905,7 +1903,7 @@ void gm_SetCapacities(AIBLD *b) {
     o->cap[0] = k->generalStoreCap;
 }
 
-/* 0x501580, creates a building of the kind k for the owner own (a character slot, 0xffff none) in the next free instance (gm_FindFreeBuilding): a new id (ai_NextObjectId), the owner and master words, the start values (budget 0x7d00, wage rate 100, level 100, price factor 1.0, no smoke effect), a player's production setting (ai_ProdSetting), a name picked at random from the up to 12 names of its kind that no building has yet (the kind's own name when none is free; "Building name too long: %s" is the unused error text), the objects of its prototype (the rooms of the kinds 2 / 6 by gm_AllocRaum, the others while no room came before), its main room and the per-kind extras: the creation time and the owner's netId for the kinds 4 .. 7, -1 for 0xb .. 0xd, 10 / 3 / 5 for 0xe .. 0x10, the object 0x1b5 for 0x14 .. 0x16, the "f3_gm:PlantMap" of 0x1e, the price factor 0.8 of 0x1e .. 0x20, the graveyard of 0x48 .. 0x4a, the "AHM_INFO" block of 0x4b .. 0x4d; then the capacities and the kind's stock (gm_SetCapacities, gm_StockBuildingObjects). Returns the building, 0 when there are no tables or no free instance */
+/* 0x501580, creates a building of the kind k for the owner own (a character slot, 0xffff none) in the next free instance (gm_FindFreeBuilding): a new id (ai_Ids.nextObjectId), the owner and master words, the start values (budget 0x7d00, wage rate 100, level 100, price factor 1.0, no smoke effect), a player's production setting (ai_ProdSetting), a name picked at random from the up to 12 names of its kind that no building has yet (the kind's own name when none is free; "Building name too long: %s" is the unused error text), the objects of its prototype (the rooms of the kinds 2 / 6 by gm_AllocRaum, the others while no room came before), its main room and the per-kind extras: the creation time and the owner's netId for the kinds 4 .. 7, -1 for 0xb .. 0xd, 10 / 3 / 5 for 0xe .. 0x10, the object 0x1b5 for 0x14 .. 0x16, the "f3_gm:PlantMap" of 0x1e, the price factor 0.8 of 0x1e .. 0x20, the graveyard of 0x48 .. 0x4a, the "AHM_INFO" block of 0x4b .. 0x4d; then the capacities and the kind's stock (gm_SetCapacities, gm_StockBuildingObjects). Returns the building, 0 when there are no tables or no free instance */
 AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   AIBLD *b;
   AIBTYPE *base;
@@ -1940,9 +1938,9 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     return 0;
   bt = base + k;
   b->type = k;
-  sprintf(m.dbg, "----->GebID= %i GebProt= %i", ai_NextObjectId, k);
-  b->id = ai_NextObjectId;
-  ai_NextObjectId++;
+  sprintf(m.dbg, "----->GebID= %i GebProt= %i", ai_Ids.nextObjectId, k);
+  b->id = ai_Ids.nextObjectId;
+  ai_Ids.nextObjectId++;
   b->masterId = own;
   b->owner = own;
   b->mainRoom = 0;
@@ -2424,8 +2422,7 @@ int gm_IsCountrySite(AIBLD *b) {
   return 0;
 }
 
-extern int ai_CharCount, ai_NextCharNumber,
-    ai_NextPlayerNumber; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc */
+extern int ai_CharCount; /* 0x6f1bc0 */
 int cm_SendOwnership(int a, int b, int c);                  /* 0x4c54a0 */
 void cm_SendBoss(int charId, int bldId);                             /* 0x4c5540 */
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
@@ -3144,7 +3141,7 @@ void gm_KillSpieler(int c, int mode) {
 }
 /* 0x503e80, resets the character state: kills every one of the 0x300 characters for good (gm_KillSpieler mode 2),
    clears the 16 player records gm_PlayerRecords (familyId 0xffff: free) and their views, and the three counters
-   ai_CharCount / ai_NextCharNumber / ai_NextPlayerNumber */
+   ai_CharCount / ai_Ids.nextFamilyId / ai_Ids.nextPlayerRecord */
 void gm_ResetCharacters(void) {
   int i;
   AIPLAYERREC *rec;
@@ -3158,8 +3155,8 @@ void gm_ResetCharacters(void) {
     memset(&gm_PlayerViews[i], 0, sizeof(GMPLAYERVIEW));
   }
   ai_CharCount = 0;
-  ai_NextCharNumber = 0;
-  ai_NextPlayerNumber = 0;
+  ai_Ids.nextFamilyId = 0;
+  ai_Ids.nextPlayerRecord = 0;
 }
 extern JOBTALENTS gm_JobTalents[0x60]; /* 0x61a688 */
 
@@ -5058,7 +5055,7 @@ int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
   (ai_Towns[(unsigned char)(k)]                                          \
        .moneyGood) /* the city id of the town slot k */
 
-extern int ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll; /* 0x6f1bb8, 0x6f1bbc, 0x6f2448 */
+extern int gm_AllowAll; /* 0x6f2448 */
 
 extern const float gm_DesireRanges[476];
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
@@ -5067,8 +5064,8 @@ extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
 
 /* 0x507690, creates a character of the kind type in the first free slot (id 0xffff; with none, the first of kind 0xf
    is reused) and returns its slot, 0xffff when there is none (or no player number is left for a player kind 5 / 6 /
-   7). The record is cleared and gets its id, netId (ai_NextObjectId), kind, job a6, title a7, age a4, lifeState 100,
-   level 1 (2 for the kinds 3 / 0x10 / 0x13). Kind 0x10 takes a free avatar record (gv_AllocAvatar: names, skills,
+   7). The record is cleared and gets its id, netId (ai_Ids.nextObjectId), kind, job a6, title a7, age a4, lifeState
+   100, level 1 (2 for the kinds 3 / 0x10 / 0x13). Kind 0x10 takes a free avatar record (gv_AllocAvatar: names, skills,
    desires, head) and becomes kind 3; the kinds 0x15 / 0x16 are made by hmt_Create. Else the building a5 becomes its
    home (kind 1) or its workplace, the sex is a8 (2: random) or what the job / title needs, and with both
    parents a2 / a3 (netIds) found it inherits from them (b00c, loyalty, warActionMask from a player parent or the one of
@@ -5121,9 +5118,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->feudLength = 0;
   c->warActionMask = 0;
   c->actionMask = 1;
-  sprintf(buf, "----->SpID= %i playermode= %i", ai_NextObjectId, type);
-  c->netId = ai_NextObjectId;
-  ai_NextObjectId++;
+  sprintf(buf, "----->SpID= %i playermode= %i", ai_Ids.nextObjectId, type);
+  c->netId = ai_Ids.nextObjectId;
+  ai_Ids.nextObjectId++;
   c->moneyDesireRate = 1.0f;
   c->lifeState = 100;
   c->age = (unsigned short)a4;
@@ -5158,7 +5155,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->loyalty = util_RandomF() * 0.5f + 0.25f;
       c->picture = gm_HeadIconNumber(av->ownName) + 0x639;
       c->vitality = 1000.0f;
-      c->familyId = (unsigned short)ai_NextCharNumber++;
+      c->familyId = (unsigned short)ai_Ids.nextFamilyId++;
       c->vitalityLoss = util_RandomSq() * 7.0f + 30.0f;
       c->adultAge = 12.0f;
       c->birthVitality =
@@ -5394,11 +5391,11 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       if (type >= 10)
         c->familyId = 0x7fff;
       else
-        c->familyId = (unsigned short)ai_NextCharNumber++;
+        c->familyId = (unsigned short)ai_Ids.nextFamilyId++;
     } else {
-      if (ai_NextPlayerNumber >= AI_PLAYER_RECORDS)
+      if (ai_Ids.nextPlayerRecord >= AI_PLAYER_RECORDS)
         return 0xffff;
-      c->familyId = (unsigned short)ai_NextPlayerNumber | AI_PLAYER_RECORD;
+      c->familyId = (unsigned short)ai_Ids.nextPlayerRecord | AI_PLAYER_RECORD;
       rec = gm_PlayerRecord(c);
       if (rec != 0) {
         gm_PlayerViews[rec - gm_PlayerRecords].camAngle = -1.0f;
@@ -5420,7 +5417,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
           }
         }
       }
-      ai_NextPlayerNumber++;
+      ai_Ids.nextPlayerRecord++;
     }
     c->vitality = 1000.0f;
     c->vitalityLoss = util_RandomSq() * 7.0f + 30.0f;
@@ -5454,7 +5451,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   ai_ResetJob(c);
   if (c->kind == AICHAR_CITIZEN || c->kind == AICHAR_FOUNDER || c->kind == AICHAR_MASTER || c->kind == AICHAR_NEW_APPLICANT)
     c->skills[2 + util_Random(3)] += 0x2a;
-  sprintf(buf, "----->PlayerID= %i PlayerName= %s", ai_NextObjectId, c->first);
+  sprintf(buf, "----->PlayerID= %i PlayerName= %s", ai_Ids.nextObjectId, c->first);
   return (unsigned short)idx;
 }
 /* 0x5085b0, a / the divisor of the town slot k, rounded */
@@ -7816,8 +7813,8 @@ int gm_TheaterPlayCount(AIBLD *bld) {
 /* the unit's data in the original's order: .rdata gm_DesireRanges 0x5ee160 (the first named constant after f3gm.c's
    literals); .data the plain block gm_DayStartHours 0x617830 .. gm_CurrencyRates, then the strings (the allocation tags
    "f3_gm:lp.." and the rank log format are literals of the run);
-   .bss ai_NextCharNumber 0x6f1bb8 .. gm_QueryCursor (after f3gm.c's gm_HomeSearchStart 0x6f1bb4); the common rows only
-   this unit reads */
+   .bss 0x6f1bc0 .. gm_QueryCursor (after f3gm.c's gm_HomeSearchStart 0x6f1bb4); the common rows only this unit
+   reads */
 float gm_DayStartHours[] = {8.0f, 7.0f, 8.0f, 9.0f};   /* 0x617830 / */
 float gm_DayEndHours[] = {20.0f, 21.0f, 20.0f, 19.0f}; /* 0x617840 */
 GMDISEASE gm_Diseases[10] = {{0, 0.0f, 1},   {1, 40.0f, 16}, {2, 15.0f, 16},
@@ -7979,9 +7976,6 @@ G7GRP gm_BuildingItemGroups[37] = {
     {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
 }; /* 0x61a348, 37 item groups: a building kind and up to ten object prototypes */
 /* clang-format on */
-int ai_NextObjectId = 1; /* 0x61a654, the next object id */
-int ai_NextPartyId =
-    1; /* 0x61a658, the next party id (ls.c saves and loads it): in this unit's .data block right after ai_NextObjectId */
 unsigned char gm_BQType =
     0xff; /* 0x61a66c, the building query: the building type (AIBLD.type, 0xff = any) */
 int gm_BQId = -1; /* 0x61a670, the query: id (-1 = any) */
@@ -8234,8 +8228,6 @@ const float gm_DesireRanges[476] = {
     0.0f,        0.0f,        0.0f,        0.0f,        0.0f,
     0.0f}; /* 0x5ee160, per title group (gm_TitleGroup) the (low, high) range of each of the 14 desires' growth of a
               new character */
-int ai_NextCharNumber = 0;   /* 0x6f1bb8 */
-int ai_NextPlayerNumber = 0; /* 0x6f1bbc */
 int ai_CharCount = 0;        /* 0x6f1bc0 */
 unsigned char ai_TownSlot =
     0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */

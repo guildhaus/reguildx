@@ -15,6 +15,9 @@ pub const nextGeneration = ref.nextGeneration;
 pub const Global = c_header.Global;
 
 pub const Clock = @import("clock.zig").Clock;
+pub const Ids = @import("ids.zig").Ids;
+pub const CandidateWalk = @import("candidate_walk.zig").CandidateWalk;
+pub const simrng = @import("simrng.zig");
 pub const graveyard = @import("graveyard.zig");
 pub const office = @import("office.zig");
 pub const player_record = @import("player_record.zig");
@@ -32,6 +35,9 @@ pub const get = storage.get;
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{
     .{ .c_name = "ai_Clock", .T = Clock },
+    .{ .c_name = "ai_Ids", .T = Ids },
+    .{ .c_name = "simrng_Generators", .T = simrng.Generators },
+    .{ .c_name = "ahm_CandidateWalk", .T = CandidateWalk },
     .{ .c_name = "amt_Offices", .T = [office.count]Office },
     .{ .c_name = "gv_Yards", .T = [graveyard.yard_count]graveyard.Yard },
     .{ .c_name = "gv_Entries", .T = [graveyard.yard_count * graveyard.entries_per_yard]graveyard.Entry },
@@ -43,6 +49,8 @@ pub const globals = [_]Global{
 };
 
 pub const clock = get(global("ai_Clock"));
+pub const ids = get(global("ai_Ids"));
+pub const generators = get(global("simrng_Generators"));
 pub const offices = get(global("amt_Offices"));
 pub const player_records = get(global("gm_PlayerRecords"));
 pub const plant_maps = get(global("gm_PlantMaps"));
@@ -65,6 +73,11 @@ pub fn putNetsumRow(row: anytype, comptime T: type, rec: *const T) void {
     reflect.putRecord(row, &globals, T, rec);
 }
 
+/// Puts the single record of global g into a netsum row, each field's name after prefix.
+pub fn putNetsumGlobal(row: anytype, comptime g: Global, comptime prefix: []const u8) void {
+    reflect.putRecordAs(row, &globals, g.T, get(g), prefix);
+}
+
 pub fn writeHeader(w: *std.Io.Writer) std.Io.Writer.Error!void {
     try c_header.write(w, "src/zig/world/", &globals);
 }
@@ -78,4 +91,5 @@ test {
     _ = layout;
     _ = ref;
     _ = reflect;
+    _ = simrng;
 }

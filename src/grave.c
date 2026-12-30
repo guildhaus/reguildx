@@ -386,8 +386,8 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
       if (e == 0)
         return i;
       z = gv_GraveOf(e->grave);
-      z->id = ai_NextObjectId;
-      ai_NextObjectId++;
+      z->id = ai_Ids.nextObjectId;
+      ai_Ids.nextObjectId++;
       e->id = z->id;
       e->familyId = 0x7fff;
       e->leaseEnd = (unsigned short)(ai_Clock.year + 5);
@@ -1144,7 +1144,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       for (i = 0; i < 8; i++)
         ai_Chars[slot].relatives[i] = -1;
       ai_CharCount++;
-      c->netId = ai_NextObjectId;
+      c->netId = ai_Ids.nextObjectId;
       c->id = (unsigned short)slot;
       c->kind = AICHAR_UNDEAD;
       c->residence = bld;
@@ -1155,7 +1155,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->feudLength = 0;
       c->warActionMask = 0;
       c->actionMask = 1;
-      ai_NextObjectId++;
+      ai_Ids.nextObjectId++;
       c->moneyDesireRate = 1.0f;
       c->lifeState = 100;
       c->age = 0x10;

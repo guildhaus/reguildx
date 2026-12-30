@@ -1543,14 +1543,14 @@ void cm_SendKillCharacter(int netId, int mode) {
   m.kill.mode = mode;
   cm_QueueSend(&m);
 }
-/* 0x4c4e40, sends message 0x22, a new crime: the CRIME record p (0x2d bytes) with the id ai_NextCrimeId, the state 1 and a random seed; the send's result */
+/* 0x4c4e40, sends message 0x22, a new crime: the CRIME record p (0x2d bytes) with the id ai_Ids.nextCrimeId, the state 1 and a random seed; the send's result */
 
 int cm_SendCrime(void *crime) {
   G17MSG m;
 
   m.type = CMMSG_ADD_STRAFTAT;
   memcpy(&m.crime, crime, sizeof(CRIME));
-  m.crime.id = ai_NextCrimeId;
+  m.crime.id = ai_Ids.nextCrimeId;
   m.crime.state = 1;
   m.crime.seed = rand();
   return cm_QueueSend(&m);
@@ -3652,13 +3652,13 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
    ids the event's alloc counted for the events it made in place (a shared kind's message, a notice) stay counted:
    the count set back to its own would give the next event one of theirs */
 void cm_CountEventId(int id) {
-  if (ai_EventId < id + 1)
-    ai_EventId = id + 1;
+  if (ai_Ids.nextEventId < id + 1)
+    ai_Ids.nextEventId = id + 1;
 }
 
 int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
   (void)m;
-  int id = ai_EventId;
+  int id = ai_Ids.nextEventId;
   AIMSG msg;
   int r;
 
@@ -3670,7 +3670,7 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
 /* the port's: as another machine's message (s 0), so that every machine applies the same rule to it */
 
 int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
-  int id = ai_EventId;
+  int id = ai_Ids.nextEventId;
   int r = cm_MakeLongMessageEvent(*msg, texts, 0);
 
   cm_CountEventId(id);
@@ -4068,7 +4068,7 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c8e70, handler of type 0x22, "cm_ExAddStraftat": stores the crime m->crime in a free slot of ai_Crimes under a
-   new id (the server's when connected, else the next of ai_NextCrimeId; the port's: the next one on every machine
+   new id (the server's when connected, else the next of ai_Ids.nextCrimeId; the port's: the next one on every machine
    alike, the counter is shared); a culprit of kind 6 counts mission event
    0x17; without a place the victim's building (residence, else workplace) is it; the culprit's grid cells around the
    place get an amount (ord_AddGridAmount); every job 0x18 about the culprit gets the evidence, its character told (with
@@ -4084,7 +4084,7 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   int x, y;
   D3VECTOR4 pos; /* the engine pads its vectors to 16 bytes */
 
-  ai_NextCrimeId = ai_NextCrimeId + 1;
+  ai_Ids.nextCrimeId = ai_Ids.nextCrimeId + 1;
   slot = gv_FreeCrimeSlot();
   if (slot != -1) {
     c = gm_FindChar(m->crime.culprit);
@@ -4092,11 +4092,11 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       ai_CountMissionEvent(c, 0x17);
     rec = &ai_Crimes[slot];
     *rec = m->crime;
-    rec->id = ai_NextCrimeId;
+    rec->id = ai_Ids.nextCrimeId;
     sprintf(
         buf,
         "cm_ExAddStraftat(): Executed---- st_id = %i, taeter = %i, opfer = %i",
-        ai_NextCrimeId, m->crime.culprit, m->crime.victim);
+        ai_Ids.nextCrimeId, m->crime.culprit, m->crime.victim);
     place = m->crime.place;
     if (place == -1) {
       c = gm_FindChar(m->crime.victim);
@@ -4253,7 +4253,7 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
       o->flags &= 0x7f;
   } else
     ret = 1;
-  ai_NextPartyId++;
+  ai_Ids.nextPartyId++;
   return ret;
 }
 /* the handler of the numbers that nothing sends, kept so that no other shifts: the original's cutscene alloc 0x28
@@ -6281,8 +6281,8 @@ int cm_ExAddSkill(G17MSG *m, G17STAT *s) {
 
 /* 0x4ccce0, handler of message 0x5e, the spy report m->spy (a HESPYREPORT, sent by cm_SendSpyReport) on the building
    m->spy.bldId: stores it in the report object 0xca of that building (a new one when it has none yet, m->spy.objId
-   being the server's ai_NextObjectId in the original; the port's counts on every machine), the building it reports on
-   being m->spy.rep.bld; s->state 2, then 1; returns 1 when either building is missing, else 0 */
+   being the server's ai_Ids.nextObjectId in the original; the port's counts on every machine), the building it reports
+   on being m->spy.rep.bld; s->state 2, then 1; returns 1 when either building is missing, else 0 */
 
 int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
   AIBLD *a, *b;
@@ -6334,7 +6334,7 @@ int cm_ExLobbyMessage(G17MSG *m, G17STAT *s) {
   return cm_ExLobby(m, s);
 }
 /* 0x4cce10, handler of message 0x60, the grave order m->data (a GVORDER): in a net game its objId is the server's
-   ai_NextObjectId, otherwise its seed is filled with rand() (read by none of them; the port's leaves both: every
+   ai_Ids.nextObjectId, otherwise its seed is filled with rand() (read by none of them; the port's leaves both: every
    machine counts the ids, and the dead draw from simrng.h); the order's type 0 .. 6 picks gv_BuryCharacter ..
    gv_AddNewDead (gv.h); returns their result, -1 for an unknown type; s->state 2, then 1 when the order succeeded */
 
@@ -6392,8 +6392,8 @@ int cm_ExGraveMove(G17MSG *m, G17STAT *s) {
   return r;
 }
 /* 0x4ccf10, handler of message 0x62, the raising of a dead person m->data (a GVRAISE): in a net game its objId is the
-   server's ai_NextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed) and
-   seeds util_Random; gv_RaiseDead raises the
+   server's ai_Ids.nextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed)
+   and seeds util_Random; gv_RaiseDead raises the
    character, whose AICHAR pointer goes to s->value (s->state 2, then 1; kind 1); returns -1 when gv_RaiseDead found
    no grave or free slot (0xffff), else 0 */
 
@@ -6418,8 +6418,8 @@ int cm_ExRaiseDead(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4ccf90, handler of message 99, the alchemist creation m->data (an AHMCREATEMSG): in a net game its charId is the
-   server's ai_NextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed) and
-   seeds util_Random; ahm_CreateAlchemist makes
+   server's ai_Ids.nextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed)
+   and seeds util_Random; ahm_CreateAlchemist makes
    the alchemist, whose AICHAR pointer goes to s->value (s->state 2, then 1; kind 1); returns -1 when no character was
    made (0xffff), else 0 */
 

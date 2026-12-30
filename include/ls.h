@@ -80,16 +80,13 @@ extern LSSAVE ls_stPathSave;                   /* 0x75e640 */
 extern unsigned short ai_ScrImage_arr[19200]; /* 0x766320 */
 extern LSHDR
     ls_LoadedHeader; /* 0x76f920, the header of the loaded save game (ls_LoadGame) */
-extern int ai_NextPartyId;                  /* 0x61a658 */
 extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */
-extern int ai_NextCrimeId; /* 0x6f1b88 */
 extern int ls_SpareInt;    /* 0x6f1bcc */
 extern unsigned char ls_SaveSlot; /* 0x6f1c38 */
-extern int ai_EventId;        /* 0x6f2618 */
 extern int he_EventTop;   /* 0x6f261c, the highest used index of he_Evts */
 extern int he_QuickTop;   /* 0x6f2620 */
 extern int he_EventCnt; /* 0x7585e4 */

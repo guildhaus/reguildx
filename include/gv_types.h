@@ -110,7 +110,7 @@ typedef struct
   unsigned char entry; /* 0x0c, the entry of that list */
   int to;              /* 0x0d, the target grave size */
   int price;           /* 0x11, > 0: the character pays it */
-  int objId;           /* 0x15, ai_NextObjectId when the game is networked */
+  int objId;           /* 0x15, ai_Ids.nextObjectId when the game is networked */
 } GVMOVE;
 #pragma pack(pop)
 
@@ -164,13 +164,13 @@ typedef struct
   short
       years; /* 0x11, type 1: years added to ai_Clock.year for the entry's GVENTRY.leaseEnd */
   int price; /* 0x13, type 1: the price (> 0: the owner's money changes) */
-  int objId; /* 0x17, ai_NextObjectId, filled by the handler when the game is networked */
+  int objId; /* 0x17, ai_Ids.nextObjectId, filled by the handler when the game is networked */
   int seed; /* 0x1b, a rand() the handler fills otherwise */
 } GVORDER;
 typedef struct
     GVRAISE { /* 0x19 bytes, a raising of a dead person: the data of message 0x62 (cm_SendRaiseDead), run by gv_RaiseDead */
   int seed;   /* 0x00, a rand() the handler 0x4ccf10 fills (util_Seed) */
-  int objId;  /* 0x04, ai_NextObjectId when the game is networked */
+  int objId;  /* 0x04, ai_Ids.nextObjectId when the game is networked */
   int bld;    /* 0x08, the graveyard building's id (AIBLD.id) */
   int size;   /* 0x0c, the grave size (GVYARD.lists index) */
   unsigned char entry; /* 0x10, the entry of that list */

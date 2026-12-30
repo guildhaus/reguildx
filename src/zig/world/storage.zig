@@ -1,5 +1,5 @@
-//! The storage of the World's globals, zeroed as C's would be. Defined in one object of the game only; every other
-//! reads them by their names (`get`).
+//! The storage of the World's globals: a record's fields at their defaults, zero where it has none. Defined in one
+//! object of the game only; every other reads them by their names (`get`).
 
 const std = @import("std");
 const Global = @import("c_header.zig").Global;
@@ -14,6 +14,6 @@ pub fn get(comptime g: Global) *g.T {
 
 fn Storage(comptime g: Global) type {
     return struct {
-        var value: g.T = std.mem.zeroes(g.T);
+        var value: g.T = if (@typeInfo(g.T) == .@"struct") std.mem.zeroInit(g.T, .{}) else std.mem.zeroes(g.T);
     };
 }

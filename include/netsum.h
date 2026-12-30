@@ -34,8 +34,8 @@
    decisions of the machine that owns a character, the news boxes whole, which their human's machine alone has,
    presentation) and rnd (this thread's random generator, which
    presentation draws from too) are reported but not in it; srnd is the
-   simulation's generator (src/zig/simrng.zig), which glob holds (g's simRng, simDraws). Lines starting with '#' are
-   notes (the network statistics of each round).
+   simulation's generator (src/zig/world/simrng.zig), which glob holds (g's rng.simulation.*). Lines starting with
+   '#' are notes (the network statistics of each round).
 
      DESYNCTEST=<n>    a test of the desync check: the n-th minute's state hash (from 1) is returned changed, the
                        log keeps the real one (tools/netsim.zig --desync-test)

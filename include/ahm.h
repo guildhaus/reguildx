@@ -19,10 +19,6 @@ struct AICHAR;
   'aSmS' /* adds to the alchemist's contentment (0x4ecdb0) */
 #define AHM_CMD_DELETE 'FirE' /* deletes the alchemist (0x4ece60) */
 #define AHM_CMD_REMOVE_RECIPE 'asdR' /* removes a recipe (0x4ecbc0) */
-typedef union AHMSEED { /* 0x6f0ddc, the seed of the CRT generator (its low word is saved) */
-  int seed;              /* the seed as the shuffler reads it */
-  unsigned short seed16; /* the low word written on a restart */
-} AHMSEED;
 #pragma pack(pop)
 typedef struct
     AHMSTEP { /* 0x18 bytes, 0x6f0de0 (3 of them): a step of the grid walk */
@@ -37,9 +33,6 @@ extern int ai_PlayerPrototypeCount;  /* 0x6f0e28 */
 extern AHMGRID *ai_PlayerPrototypes; /* 0x6f0e2c */
 extern int ai_RecipePrototypeCount;  /* 0x6f0e30 */
 extern AHMGRID *ai_RecipePrototypes; /* 0x6f0e34 */
-extern int ai_WalkX, ai_WalkDX, ai_WalkY, ai_WalkDY,
-    ai_WalkIndex; /* 0x6f0dc8, 0x6f0dcc, 0x6f0dd0, 0x6f0dd4, 0x6f0dd8 */
-extern AHMSEED ai_WalkSeed;                 /* 0x6f0ddc */
 extern AHMSTEP ai_WalkSteps[3];             /* 0x6f0de0 */
 extern int ahm_Tab[8];                      /* 0x60f1b0 */
 #include "ai_types.h"                       /* AITIME */

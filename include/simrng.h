@@ -1,6 +1,7 @@
-/* The simulation's random generator (src/zig/simrng.zig, the port's): seeded alike on every machine of a network
-   game, for the draws every machine makes and whose results change the simulation state. simrng.zig's doc comment
-   has the rule which draws take it; everything else stays on rand() / util_Random (src/rng.c). */
+/* The simulation's random generator (src/zig/world/simrng.zig, the port's; its state the World's simrng_Generators):
+   seeded alike on every machine of a network game, for the draws every machine makes and whose results change the
+   simulation state. simrng.zig's doc comment has the rule which draws take it; everything else stays on rand() /
+   util_Random (src/rng.c). */
 #ifndef SIMRNG_H
 #define SIMRNG_H
 
@@ -17,7 +18,7 @@ unsigned int simrng_Draws(void);
 void simrng_Get(unsigned long long *state, unsigned long long *inc, unsigned int *draws);
 void simrng_Set(unsigned long long state, unsigned long long inc, unsigned int draws);
 
-/* The AI's streams (simrng.zig AiStreams, docs/lockstep.md, the generators): one per part of the AI that runs on every
+/* The AI's streams (simrng.zig Generators, docs/lockstep.md, the generators): one per part of the AI that runs on every
    machine, drawn inside its shared region (aishared.h) by rand(), util_Random and util_RandomF (src/rng.c, tr.c).
    simrng_Seed leaves them unseeded; simrng_AiBegin seeds one from the generator's state, read and not drawn. */
 #define AI_PART_ROUND 0   /* the round's AI (main.c main_EndRound, main_RundenBeginn) */

@@ -110,14 +110,14 @@ void ahm_FillSteps(void) {
   if (ai_PlayerPrototypeCount != 0) {
     for (k = 0; k < 3; k++) {
       ai_WalkSteps[k].grid =
-          ai_PlayerPrototypes[ai_WalkIndex++ % ai_PlayerPrototypeCount];
+          ai_PlayerPrototypes[ahm_CandidateWalk.nextPrototype++ % ai_PlayerPrototypeCount];
       ai_WalkSteps[k].on = 1;
-      ai_WalkSteps[k].y = ai_WalkY;
-      ai_WalkSteps[k].x = ai_WalkX;
-      ai_WalkY = (ai_WalkDY + ai_WalkY) % 0x19;
-      ai_WalkX = (ai_WalkDX + ai_WalkX) % 0x19;
+      ai_WalkSteps[k].y = ahm_CandidateWalk.familyName;
+      ai_WalkSteps[k].x = ahm_CandidateWalk.firstName;
+      ahm_CandidateWalk.familyName = (ahm_CandidateWalk.familyNameStep + ahm_CandidateWalk.familyName) % 0x19;
+      ahm_CandidateWalk.firstName = (ahm_CandidateWalk.firstNameStep + ahm_CandidateWalk.firstName) % 0x19;
     }
-    if (ai_WalkIndex >= ai_PlayerPrototypeCount)
+    if (ahm_CandidateWalk.nextPrototype >= ai_PlayerPrototypeCount)
       ahm_ShufflePlayers(1);
   }
 }
@@ -130,16 +130,16 @@ void ahm_ShufflePlayers(int init) {
   /* the port's: the simulation generator's state, read and not drawn (simrng.h), alike on every machine at the round's
      end (ahm_FillSteps), where the original took each machine's clock */
   if (init != 0)
-    ai_WalkSeed.seed16 = (unsigned short)(simrng_State() % 0x7fff) + 1;
-  srand(ai_WalkSeed.seed & 0xffff);
+    ahm_CandidateWalk.seed = (unsigned short)(simrng_State() % 0x7fff) + 1;
+  srand(ahm_CandidateWalk.seed);
   ahm_ShuffleTable();
   if (init != 0) {
-    ai_WalkX = util_Random(0x19);
-    ai_WalkDX = ahm_Tab[util_Random(8)];
-    ai_WalkY = util_Random(0x19);
+    ahm_CandidateWalk.firstName = util_Random(0x19);
+    ahm_CandidateWalk.firstNameStep = ahm_Tab[util_Random(8)];
+    ahm_CandidateWalk.familyName = util_Random(0x19);
     t = util_Random(8);
-    ai_WalkIndex = 0;
-    ai_WalkDY = ahm_Tab[t];
+    ahm_CandidateWalk.nextPrototype = 0;
+    ahm_CandidateWalk.familyNameStep = ahm_Tab[t];
   }
 }
 /* 0x4eadc0, shuffles the player prototype table (2 * count random swaps of two entries) */
@@ -569,17 +569,17 @@ void ahm_FreePrototypes(void) {
 int ahm_SaveWalk(void *f) {
   int i;
 
-  if (vfs_fwrite(&ai_WalkX, sizeof(ai_WalkX), 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_WalkDX, sizeof(ai_WalkDX), 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_WalkY, sizeof(ai_WalkY), 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_WalkDY, sizeof(ai_WalkDY), 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_WalkIndex, sizeof(ai_WalkIndex), 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_WalkSeed, 2, 1, f) <= 0)
+  if (vfs_fwrite(&ahm_CandidateWalk.seed, sizeof(ahm_CandidateWalk.seed), 1, f) <= 0)
     return 0;
   for (i = 0; i < 3; i++) {
     if (vfs_fwrite(&ai_WalkSteps[i].on, sizeof(ai_WalkSteps[i].on), 1, f) <= 0)
@@ -609,17 +609,17 @@ int ahm_SaveWalk(void *f) {
 int ahm_LoadWalk(void *f) {
   int i;
 
-  if (ls_Read(&ai_WalkX, sizeof(ai_WalkX), 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) == 0)
     return 0;
-  if (ls_Read(&ai_WalkDX, sizeof(ai_WalkDX), 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) == 0)
     return 0;
-  if (ls_Read(&ai_WalkY, sizeof(ai_WalkY), 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) == 0)
     return 0;
-  if (ls_Read(&ai_WalkDY, sizeof(ai_WalkDY), 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) == 0)
     return 0;
-  if (ls_Read(&ai_WalkIndex, sizeof(ai_WalkIndex), 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) == 0)
     return 0;
-  if (ls_Read(&ai_WalkSeed, 2, 1, f) == 0)
+  if (ls_Read(&ahm_CandidateWalk.seed, sizeof(ahm_CandidateWalk.seed), 1, f) == 0)
     return 0;
   for (i = 0; i < 3; i++) {
     if (ls_Read(&ai_WalkSteps[i].on, sizeof(ai_WalkSteps[i].on), 1, f) == 0)
@@ -741,12 +741,6 @@ int ahm_ObjectValue(AIBLD *p) {
 }
 
 int ahm_Tab[8] = {1, 3, 7, 11, 13, 17, 19, 21}; /* 0x60f1b0 */
-int ai_WalkX = 0;                               /* 0x6f0dc8 */
-int ai_WalkDX = 0;                              /* 0x6f0dcc */
-int ai_WalkY = 0;                               /* 0x6f0dd0 */
-int ai_WalkDY = 0;                              /* 0x6f0dd4 */
-int ai_WalkIndex = 0;                           /* 0x6f0dd8 */
-AHMSEED ai_WalkSeed = {0};                      /* 0x6f0ddc */
 AHMSTEP ai_WalkSteps[3] = {0};                  /* 0x6f0de0 */
 int ai_PlayerPrototypeCount = 0;                /* 0x6f0e28 */
 AHMGRID *ai_PlayerPrototypes = 0;               /* 0x6f0e2c */

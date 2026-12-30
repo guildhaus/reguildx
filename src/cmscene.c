@@ -6481,7 +6481,7 @@ static int cm_NextPhase(CMPARTY *p, CMPARTYRUN *r) {
 }
 
 void cm_PartyRunsTick(void) {
-  int below = ai_NextPartyId, after = -1, i;
+  int below = ai_Ids.nextPartyId, after = -1, i;
   AISHARED region;
   CMPARTYRUN *r;
   CMPARTY *p;
@@ -6527,7 +6527,7 @@ int cm_PartyRunsHold(void) {
    place at once, where the original's owner sent them per frame and waited for each answer. A party made during the
    pass is decided from the next minute on. */
 void cm_DecideParties(void) {
-  int below = ai_NextPartyId, after = -1;
+  int below = ai_Ids.nextPartyId, after = -1;
   AISHARED region;
   CMPARTY *p;
 
@@ -6688,7 +6688,7 @@ CMPARTY *cm_AllocParty(void *src) {
   r = cm_FreePartySlot();
   if (r != 0) {
     memcpy(r, src, sizeof(CMPARTY));
-    r->id = ai_NextPartyId;
+    r->id = ai_Ids.nextPartyId;
     if (r->b31 == 0)
       r->b31 = 8;
   }

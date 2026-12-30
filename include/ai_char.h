@@ -210,7 +210,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       [0x10]; /* 0x030, the first name (gv: copied to the grave, GVGRAVE.first); its first four bytes
                  read as one number (*(unsigned int *)first) are gm_BirthDate's seed for the birthday */
   char family[0x10]; /* 0x040, the family name (GVGRAVE.family) */
-  unsigned short familyId; /* 0x050, the dynasty: a running number (ai_NextCharNumber), a child's from its parent,
+  unsigned short familyId; /* 0x050, the dynasty: a running number (ai_Ids.nextFamilyId), a child's from its parent,
                               a spouse's from the wedding; a dynasty head with a player record has AI_PLAYER_RECORD
                               and the record's index; a family grave is its (GVENTRY.familyId, gv_BuryCharacter) */
   char pad052[2];

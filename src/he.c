@@ -555,7 +555,7 @@ int he_Notice(int pid, int from, char *text, int tflags, int news,
               char *text2) {
   AIMSG msg;
   char buf[HE_NEWS_TEXT_MAX];
-  int id = ai_EventId;
+  int id = ai_Ids.nextEventId;
   int r;
 
   if (he_NewsMessage(&msg, buf, pid, from, text, tflags, news, text2) == 0)
@@ -627,7 +627,7 @@ int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int 
                        char *text2) {
   AIMSG msg;
   char buf[HE_NEWS_TEXT_MAX];
-  int id = ai_EventId;
+  int id = ai_Ids.nextEventId;
   int r;
 
   if (gm_FindChar(pid) == 0)
@@ -646,8 +646,8 @@ int he_NoticeQuickjumpShown(int shown, int pid, int from, char *text, int tflags
     return he_NoticeQuickjump(pid, from, text, tflags, news, obj, obj2, jump, text2);
   if (gm_FindChar(pid) == 0)
     return -1;
-  cm_CountEventId(ai_EventId);
-  netsum_Trace("notice: event %d to %d news 0x%x left out", ai_EventId - 1, pid, news);
+  cm_CountEventId(ai_Ids.nextEventId);
+  netsum_Trace("notice: event %d to %d news 0x%x left out", ai_Ids.nextEventId - 1, pid, news);
   return 0;
 }
 
@@ -662,7 +662,7 @@ int sprintf(char *buf, const char *fmt, ...);
 
 /* 0x53e040, creates the event record of the message `m`: its type needs both an alloc and a run handler (< 0xa7) and its
    receiver `to` (unless -1) must be a character; takes the first free of the 0x400 records he_Evts (raising
-   he_EventTop), copies the message into it (the character's index and netId, the new event id ai_EventId, the
+   he_EventTop), copies the message into it (the character's index and netId, the new event id ai_Ids.nextEventId, the
    words, the time, the flags, the ids and the arguments 0x58.. to 0xac..), lists it in he_QuickList when it is
    shown in the event bar (flags 8, he_QuickTop), calls the alloc handler and counts it (he_EventCnt); 0 when it
    cannot. The port's: the record comes from its kind's pool (he_FreeRecord) */
@@ -713,8 +713,8 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
     }
   }
   ev->kind = msg->type;
-  ev->id = ai_EventId;
-  ai_EventId++;
+  ev->id = ai_Ids.nextEventId;
+  ai_Ids.nextEventId++;
   ev->from = msg->fromId;
   for (k = 0; k < 0xc; k++)
     ev->words14[k] = (&msg->nIds)[k]; /* the message words +0x10..+0x3f */
@@ -1703,7 +1703,7 @@ void he_ShareLoadedEvents(void) {
    message's (cm.c cm_ExLongMessage), so the counter stays alike where one machine's records are full */
 static void he_MakeTownEvent(int kind) {
   AIMSG msg;
-  int id = ai_EventId;
+  int id = ai_Ids.nextEventId;
 
   memset(&msg, 0, sizeof(msg));
   msg.type = (unsigned char)kind;
@@ -1878,7 +1878,7 @@ static int he_SharedPassOrder(const void *a, const void *b) {
    in place, and the slot number it kept is each machine's, whose send ring may by now have lent it to a send of its
    own still on the way */
 static void he_RunSharedPass(int round) {
-  int below = ai_EventId, n = 0, i;
+  int below = ai_Ids.nextEventId, n = 0, i;
   AISHARED region;
   AIJOB *e;
 

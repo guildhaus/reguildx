@@ -83,7 +83,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->workplace = o;
   ai_CharCount++;
   c->id = (unsigned short)n;
-  c->netId = ai_NextObjectId;
+  c->netId = ai_Ids.nextObjectId;
   c->kind = AICHAR_WORKER;
   c->avatarId = 0;
   c->feudRival = -1;
@@ -91,7 +91,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->feudLength = 0;
   c->warActionMask = 0;
   c->actionMask = 1;
-  ai_NextObjectId++;
+  ai_Ids.nextObjectId++;
   c->moneyDesireRate = 1.0f;
   c->lifeState = 100;
   c->age = m->proto.plr.attr[4];

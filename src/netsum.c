@@ -564,11 +564,6 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Local(r, 0);
 }
 
-static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars", "aiRng.masters",
-                                                         "aiRng.events"};
-static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars",
-                                                           "aiDraws.masters", "aiDraws.events"};
-
 /* the evidence pairs (ai_Evidence) as a set, the sum of each held pair's hash: a pair takes the first free slot, and
    the machines' slots differed in a run whose pairs agreed, so a hash of the array would differ */
 static unsigned int ns_EvidenceSet(void) {
@@ -644,17 +639,11 @@ static unsigned int ns_GridHash(void) {
   return h;
 }
 
+/* the rest of table glob's row, after its World records' part (src/zig/netsum_c.zig glob_records) */
 static void ns_GlobRow(NSROW *r) {
   int k;
   int laws[GV_DECISIONS];
 
-  /* the id counters: every machine counts the ids alike (B2, src/zig/sim/README.md), so an id one machine makes
-     alone shows here */
-  ns_Int(r, "nextObjectId", ai_NextObjectId);
-  ns_Int(r, "eventId", ai_EventId);
-  ns_Int(r, "plantId", veg_NextId);
-  ns_Int(r, "crimeId", ai_NextCrimeId);
-  ns_Int(r, "partyId", ai_NextPartyId);
   /* the round's mark that the next minute makes the town's routines of the day (he.h he_TownDayBegins) */
   ns_Int(r, "townDayDue", he_TownDayIsDue());
   ns_Uint(r, "numPlayers", ai_NumPlayers);
@@ -664,14 +653,6 @@ static void ns_GlobRow(NSROW *r) {
   ns_Uint(r, "ownPlayer", ai_TownSlot);
   ns_Uint(r, "currency", ai_TownSlot < GM_TOWNS ? ai_Towns[ai_TownSlot].moneyGood : 0);
   ns_Int(r, "objectsInUse", f3gm_ObjectCount);
-  /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
-  ns_Hex(r, "simRng", simrng_State());
-  ns_Uint(r, "simDraws", simrng_Draws());
-  /* the AI's streams (simrng.h), drawn alike on every machine inside the shared regions (aishared.h) */
-  for (k = 0; k < AI_PARTS; k++) {
-    ns_Hex(r, ns_AiRngNames[k], simrng_AiState(k));
-    ns_Uint(r, ns_AiDrawsNames[k], simrng_AiDraws(k));
-  }
   /* the game's tick, which the stamps of the shared records count and a save keeps */
   ns_Uint(r, "gameTick", tb_GameTicks);
   /* the day's weather, which the game reads (sv_RainLevel, sv_SnowLevel): every machine rolls it alike */
@@ -711,7 +692,7 @@ static void ns_GlobRow(NSROW *r) {
   /* the alchemist candidates (ahm.c ai_WalkSteps): the round's end fills them from the walk over the shuffled
      prototypes, a hire clears one; a cleared step keeps its last values, which nothing reads */
   {
-    int on[3], ids[3], names[6], walk[6], k;
+    int on[3], ids[3], names[6], k;
     unsigned int attrs = 0, table = 0;
 
     for (k = 0; k < 3; k++) {
@@ -722,12 +703,6 @@ static void ns_GlobRow(NSROW *r) {
       if (on[k])
         attrs = attrs * 16777619u + ns_Fnv32(ai_WalkSteps[k].grid.plr.attr, sizeof(ai_WalkSteps[k].grid.plr.attr));
     }
-    walk[0] = ai_WalkX;
-    walk[1] = ai_WalkDX;
-    walk[2] = ai_WalkY;
-    walk[3] = ai_WalkDY;
-    walk[4] = ai_WalkIndex;
-    walk[5] = ai_WalkSeed.seed16;
     /* the attributes and the id, not the entries' padding, which their allocation (mem_Alloc) does not clear */
     for (k = 0; ai_PlayerPrototypes != 0 && k < ai_PlayerPrototypeCount; k++)
       table = table * 16777619u + ns_Fnv32(ai_PlayerPrototypes[k].plr.attr, sizeof(ai_PlayerPrototypes[k].plr.attr)) +
@@ -736,7 +711,6 @@ static void ns_GlobRow(NSROW *r) {
     ns_Ints(r, "candidateIds", ids, 3);
     ns_Ints(r, "candidateNames", names, 6);
     ns_Hex(r, "candidateAttrs", attrs);
-    ns_Ints(r, "candidateWalk", walk, 6);
     ns_Hex(r, "candidateTable", table);
   }
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
@@ -1410,6 +1384,7 @@ static int ns_FillRow(int t, int i, NSROW *r) {
     ns_BldRow(r, &ai_lpBuildings[i]);
     return 1;
   case NS_T_GLOB:
+    ns_WorldRow(t, i, r);
     ns_GlobRow(r);
     return 1;
   case NS_T_POS:

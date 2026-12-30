@@ -10,7 +10,7 @@ pub const map_count = 256;
 pub const Plant = extern struct {
     pub const c_name = "G15PLANT";
 
-    /// from veg_NextId; the plant's model is named by it
+    /// from ai_Ids.nextPlantId; the plant's model is named by it
     id: i32,
     /// its cell on the forest's height map
     x: u8,

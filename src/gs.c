@@ -81,7 +81,6 @@ AIDEC gv_Decisions[GV_DECISIONS] = {  /* 0x611258 */
     { 28, 2, 0, 0, 1, 5, 12, 1, 0, 0x1b, 2, 17, 0, ai_DecideLaw28 },
 };
 /* clang-format on */
-int ai_NextCrimeId = 0; /* 0x6f1b88 */
 const int gv_RankWorth[10] = {
     0,       160000,  320000,   640000,  1600000, 3200000,
     6400000, 8000000, 16000000, 32000000}; /* 0x5ee0f8, the worth each rank needs (hmt.c's council founders get up to [7]); 10 entries: the original's next object at 0x5ee120 is ord.c's literal -20.0. gv_CheckRankUp clamps the index to 10 and so reads [10], past the end (the low dword of that double, 0): the original's own overrun */
@@ -155,8 +154,8 @@ int gv_FindTableRecord(AICHAR *c, unsigned b, AIDEC *out) {
   return 0;
 }
 /* 0x4f28d0, writes the crime state to the save file f: the tag 0x1d, the current values (AIDEC.cur) of the 0x1d AI
-   decision records, ai_NextCrimeId, the counts of the used crime records (ai_Crimes) and evidence pairs (ai_Evidence),
-   then each used crime record field by field and each used pair; 1 when all was written */
+   decision records, ai_Ids.nextCrimeId, the counts of the used crime records (ai_Crimes) and evidence pairs
+   (ai_Evidence), then each used crime record field by field and each used pair; 1 when all was written */
 
 int gv_WriteCrimes(void *f) {
   int tag, crimes, evidence;
@@ -173,7 +172,7 @@ int gv_WriteCrimes(void *f) {
     if (vfs_fwrite(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur), 1, f) == 0)
       return 0;
   }
-  if (vfs_fwrite(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f) == (unsigned)-1)
+  if (vfs_fwrite(&ai_Ids.nextCrimeId, sizeof(ai_Ids.nextCrimeId), 1, f) == (unsigned)-1)
     return 0;
   for (i = 0; i < 0x200; i++) {
     if (ai_Crimes[i].id != -1)
@@ -220,7 +219,7 @@ int gv_WriteCrimes(void *f) {
   return 1;
 }
 /* 0x4f2b30, reads the crime state gv_WriteCrimes wrote from the save file f (the tag must be 0x1d): the AIDEC.cur values,
-   ai_NextCrimeId, the counts (only saves of version 0x10041 on carry them; older ones hold 0x80 records and 0x200
+   ai_Ids.nextCrimeId, the counts (only saves of version 0x10041 on carry them; older ones hold 0x80 records and 0x200
    pairs), the crime records (the rest of ai_Crimes are made free) and the evidence pairs (ai_Evidence starts as all
    -1); 1 when all was read */
 
@@ -241,7 +240,7 @@ int gv_ReadCrimes(VFSFILE *f) {
     if (ls_Read(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur), 1, f) == 0)
       return 0;
   }
-  if (ls_Read(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f) == 0)
+  if (ls_Read(&ai_Ids.nextCrimeId, sizeof(ai_Ids.nextCrimeId), 1, f) == 0)
     return 0;
   if (ls_Version >= 0x10041) {
     if (ls_Read(&crimes, sizeof(crimes), 1, f) == 0)
@@ -1117,13 +1116,13 @@ struct AICHAR *gv_FindAccused(struct AICHAR *c, int max, int *ids, int *cnt) {
   *cnt = k;
   return best;
 }
-/* 0x4f4350, clears the crimes: ai_NextCrimeId = 0, every CRIME record free (culprit, victim and id -1, state 0) and
+/* 0x4f4350, clears the crimes: ai_Ids.nextCrimeId = 0, every CRIME record free (culprit, victim and id -1, state 0) and
    every evidence pair (-1, -1) */
 
 void gv_ClearCrimes(void) {
   int i;
 
-  ai_NextCrimeId = 0;
+  ai_Ids.nextCrimeId = 0;
   for (i = 0; i < 0x200; i++) {
     ai_Crimes[i].culprit = -1;
     ai_Crimes[i].victim = -1;

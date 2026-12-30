@@ -21,7 +21,18 @@ pub const ref_dead: u32 = 0xffff_fffe;
 
 /// Puts the record rec of type T into row, its Refs resolved in the tables of globals.
 pub fn putRecord(row: anytype, comptime globals: []const c_header.Global, comptime T: type, rec: *const T) void {
-    putFields(row, globals, T, rec, T, rec, "", false, -1);
+    putRecordAs(row, globals, T, rec, "");
+}
+
+/// putRecord with each field's name after prefix (`ids.`), for a record that shares its row with others
+pub fn putRecordAs(
+    row: anytype,
+    comptime globals: []const c_header.Global,
+    comptime T: type,
+    rec: *const T,
+    comptime prefix: []const u8,
+) void {
+    putFields(row, globals, T, rec, T, rec, prefix, false, -1);
 }
 
 fn label(comptime name: []const u8) [*:0]const u8 {

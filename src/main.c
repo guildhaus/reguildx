@@ -86,8 +86,6 @@ extern unsigned char
     main_GameEnded; /* 0x6f25ad, sv.c: nonzero when the player reached the game's goal */
 extern struct SBBANK *main_BankWind; /* 0x75e630, the wind sound bank */
 
-extern int ai_NextCharNumber;
-
 extern char main_MoviePath[0x104]; /* 0x624798, the movie directory */
 extern int main_Movie;             /* 0x6f241c, the playing movie's id */
 extern int di_Disabled;
@@ -5776,9 +5774,8 @@ int main_LastLoadProgress =
     0; /* 0x6f2610, the last loading progress the load callback drew */
 struct D3BGF *main_BookObject =
     0; /* 0x6f2614, the book object "Buch" loaded at the game start (d3io_LoadObjectRef; released at the end) */
-int ai_EventId = 0; /* 0x6f2618 */
 int he_EventTop =
-    0; /* 0x6f261c, the highest used index of he_Evts (own object: ai_EventId is a 4-byte int) */
+    0; /* 0x6f261c, the highest used index of he_Evts (own object: ai_Ids.nextEventId is a 4-byte int) */
 int he_QuickTop = 0;               /* 0x6f2620 / */
 char he_FindFirst = 0;             /* 0x6f2624, he.h */
 int he_FindUnused = 0;             /* 0x6f2628, he.h */

@@ -2610,7 +2610,7 @@ int init_InitTown(char *city) {
   GMTOWN *pc;
   int bank;
 
-  ai_NextObjectId = 1;
+  ai_Ids.nextObjectId = 1;
   init_LoadCityINI(city, 0);
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   ok = init_LoadTownScene(city);

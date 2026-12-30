@@ -798,7 +798,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     tp_SetupSlot = pcmd_TestPiece(b, st->args[2]);
     return;
   case TP_HISTORY:
-    netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
+    netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_Ids.nextEventId);
     tp_SetupSlot = pcmd_TestHistory(st->args[0]);
     return;
   case TP_PEACE:
@@ -955,7 +955,7 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d of %d against building %d of %d, %d people, event id %d)", line,
-               from->id, from->owner, to->id, to->owner, n, ai_EventId);
+               from->id, from->owner, to->id, to->owner, n, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -998,7 +998,7 @@ static void tp_Watch(const TPSTEP *st, const char *line) {
   for (i = 0; i < most; i++)
     msg.patrol.guards[i] = ids[i];
   netsum_Trace("testplayer: \"%s\" (building %d of %d to building %d, %d people, event id %d)", line, from->id,
-               from->owner, to->id, n, ai_EventId);
+               from->owner, to->id, n, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1018,7 +1018,7 @@ static void tp_Demolish(const TPSTEP *st, const char *line) {
   msg.fromId = b->id;
   msg.time = ai_Clock;
   msg.arg[0] = b->id;
-  netsum_Trace("testplayer: \"%s\" (building %d of %d, event id %d)", line, b->id, b->owner, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, event id %d)", line, b->id, b->owner, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1090,7 +1090,7 @@ static void tp_Sabotage(const TPSTEP *st, const char *line) {
   msg.sabotage.price = price;
   msg.sabotage.bld = b->id;
   netsum_Trace("testplayer: \"%s\" (building %d of %d, price %d, event id %d)", line, b->id, b->owner, price,
-               ai_EventId);
+               ai_Ids.nextEventId);
   cm_BeginGroup("sabotage");
   cm_SendLongMessage(&msg);
   cm_EndGroup("sabotage");
@@ -1121,7 +1121,7 @@ static void tp_DarkCorner(const TPSTEP *st, const char *line) {
   msg.arg[1] = b->id;
   msg.arg[2] = room != 0 ? room->objId : -1;
   netsum_Trace("testplayer: \"%s\" (inn %d of %d, room %d, event id %d)", line, b->id, b->owner, msg.arg[2],
-               ai_EventId);
+               ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1208,7 +1208,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %d, %u kind %d, job kind %d, haunts %u at building %d, event id "
                "%d)",
                line, b->id, b->owner, haunter->netId, haunter->kind, haunter->jobKind, victim->netId, home->id,
-               ai_EventId);
+               ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1245,7 +1245,7 @@ static void tp_Meet(const TPSTEP *st, const char *line) {
   msg.arg[1] = st->args[4];
   msg.arg[2] = st->args[5];
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %d over building %d, event id %d)", line, b->id, b->owner, to->id,
-               ai_EventId);
+               ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1265,7 +1265,7 @@ static void tp_Pact(const TPSTEP *st, const char *line) {
   msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = st->args[0];
-  netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1282,7 +1282,7 @@ static void tp_Sentence(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": no other player %d", line, st->args[0]);
     return;
   }
-  netsum_Trace("testplayer: \"%s\" (character %d, event id %d)", line, c->id, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (character %d, event id %d)", line, c->id, ai_Ids.nextEventId);
   gv_PassSentence(c, st->args[1], 0, 0, 0);
 }
 
@@ -1299,7 +1299,8 @@ static AICHAR *tp_Other(int k, const char *line) {
    this machine */
 static void tp_SendDeed(const char *line, AIMSG *msg, const AICHAR *about) {
   msg->time = ai_Clock;
-  netsum_Trace("testplayer: \"%s\" (character %d of kind %d, event id %d)", line, about->id, about->kind, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (character %d of kind %d, event id %d)", line, about->id, about->kind,
+               ai_Ids.nextEventId);
   cm_SendLongMessage(msg);
 }
 
@@ -1553,7 +1554,7 @@ static void tp_Offer(const TPSTEP *st, const char *line) {
   msg.arg[2] = victim->netId;
   msg.arg[3] = st->args[3];
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %d to %u, event id %d)", line, b->id, b->owner, victim->netId,
-               ai_EventId);
+               ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1588,7 +1589,7 @@ static void tp_Lease(const TPSTEP *st, const char *line) {
   msg.lease.price = st->args[3];
   msg.lease.years = TP_LEASE_YEARS;
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %d to %u, entry %d, event id %d)", line, b->id, b->owner,
-               lessee->netId, msg.lease.entry, ai_EventId);
+               lessee->netId, msg.lease.entry, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1643,7 +1644,7 @@ static void tp_Theft(const TPSTEP *st, const char *line) {
   msg.flags = 1;
   msg.arg[0] = worker->netId;
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %u, %u kind %d, job kind %d, opinion %d, event id %d)", line,
-               b->id, owner->netId, worker->netId, worker->kind, worker->jobKind, before, ai_EventId);
+               b->id, owner->netId, worker->netId, worker->kind, worker->jobKind, before, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1819,7 +1820,7 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
   gm_AddTime(&when, TP_FEAST_DAYS_HOURS, 0, 0);
   when.hour = TP_FEAST_HOUR;
   when.min = 0;
-  netsum_Trace("testplayer: \"%s\" (building %d, %d guests, event id %d)", line, b->id, n, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (building %d, %d guests, event id %d)", line, b->id, n, ai_Ids.nextEventId);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_FEST;
   msg.flags = 2;
@@ -1876,7 +1877,7 @@ static void tp_Trial(const TPSTEP *st, const char *line) {
     return;
   k = gv_HeldCrimesOf(c->netId, held, me->id);
   netsum_Trace("testplayer: \"%s\" (character %d of kind %d, %d culprits booked, %d crimes held, event id %d)", line,
-               c->id, c->kind, booked, k, ai_EventId);
+               c->id, c->kind, booked, k, ai_Ids.nextEventId);
   ai_OpenTrial(me, c, k, 0);
 }
 
@@ -1893,7 +1894,7 @@ static void tp_Carousal(const TPSTEP *st, const char *line) {
     return;
   }
   cost = gm_PlayerFactor(st->args[2], ai_TownSlot);
-  netsum_Trace("testplayer: \"%s\" (building %d, %d, event id %d)", line, b->id, cost, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (building %d, %d, event id %d)", line, b->id, cost, ai_Ids.nextEventId);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_GELAGE;
   msg.flags = 1;
@@ -1919,7 +1920,7 @@ static void tp_Heal(const TPSTEP *st, const char *line) {
                  st->args[0], st->args[1]);
     return;
   }
-  netsum_Trace("testplayer: \"%s\" (building %d, worker %d, event id %d)", line, b->id, w->id, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (building %d, worker %d, event id %d)", line, b->id, w->id, ai_Ids.nextEventId);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_HEILEN;
   msg.to = ai_Chars[b->owner].netId;
@@ -1956,7 +1957,7 @@ static void tp_Show(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (camp %d of %d, %d people, event id %d)", line, camp->id, camp->owner, n,
-               ai_EventId);
+               ai_Ids.nextEventId);
   msg.type = HE_GAUKLER_VORSTELLUNG;
   msg.flags = 1;
   msg.to = ai_Chars[camp->owner].netId;
@@ -2103,7 +2104,7 @@ static void tp_Transport(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (object %d from building %d to %d of %d, event id %d)", line, cart->objId, b->id,
-               to->id, to->owner, ai_EventId);
+               to->id, to->owner, ai_Ids.nextEventId);
   ai_TransportOrderDue(cart);
   ai_SendTransportOrder(ai_PlayerId, cart, b, to);
 }
@@ -2137,7 +2138,7 @@ static void tp_SellBuilding(const TPSTEP *st, const char *line) {
     return;
   }
   value = gm_ConvertMoney(gm_EquipmentValue(b, b->condition), ai_TownSlot);
-  netsum_Trace("testplayer: \"%s\" (building %d, value %d, event id %d)", line, b->id, value, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (building %d, value %d, event id %d)", line, b->id, value, ai_Ids.nextEventId);
   lc_SellBuilding(b, value * st->args[2] / 100);
 }
 
@@ -2165,7 +2166,7 @@ static void tp_Credit(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (bank %d of %d, amount %d, term %d, interest %d, event id %d)", line, b->id,
-               b->owner, offers[i].amount, offers[i].term, offers[i].interest, ai_EventId);
+               b->owner, offers[i].amount, offers[i].term, offers[i].interest, ai_Ids.nextEventId);
   lc_TakeCredit(b, &ai_Chars[ai_PlayerId], &offers[i]);
   b->credits[i].amount = -1;
 }
@@ -2205,7 +2206,7 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d, worker %d, job days %d, event id %d)", line, b->id, c->netId,
-               c->jobDays, ai_EventId);
+               c->jobDays, ai_Ids.nextEventId);
   lc_PromoteWorker(b, c);
 }
 
@@ -2229,7 +2230,7 @@ static void tp_Messenger(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (bank %d, %d of %d money, event id %d)", line, b->id, st->args[3], money,
-               ai_EventId);
+               ai_Ids.nextEventId);
   lc_SendMoneyMessenger(b, good, st->args[3], (unsigned char)st->args[2]);
 }
 
@@ -2252,7 +2253,7 @@ static void tp_BuyOffer(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d of master %d, price %d, event id %d)", line, b->id,
-               ai_Chars[b->masterId].netId, price, ai_EventId);
+               ai_Chars[b->masterId].netId, price, ai_Ids.nextEventId);
   lc_OfferForBuilding(b, price);
 }
 
@@ -2271,7 +2272,7 @@ static void tp_Exam(const TPSTEP *st, const char *line) {
                  line, (int)(served * 100.0f), me->professionTitle, me->actionPoints);
     return;
   }
-  netsum_Trace("testplayer: \"%s\" (job %d, event id %d)", line, me->professionTitle, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (job %d, event id %d)", line, me->professionTitle, ai_Ids.nextEventId);
   lc_TakeMasterExam(me);
 }
 
@@ -2347,7 +2348,8 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
                  line, what, k);
     return;
   }
-  netsum_Trace("testplayer: \"%s\" (building %d, alchemist %d, event id %d)", line, b->id, c->netId, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (building %d, alchemist %d, event id %d)", line, b->id, c->netId,
+               ai_Ids.nextEventId);
   if (what == 0)
     ai_AlchemistSendResearchStart(b, rec);
   else if (what == 1)
@@ -2384,7 +2386,7 @@ static void tp_Research(const TPSTEP *st, const char *line) {
   }
   price = lc_TechPrice(good);
   netsum_Trace("testplayer: \"%s\" (building %d of %d, goods %d, price %d, event id %d)", line, b->id, b->owner, good,
-               price, ai_EventId);
+               price, ai_Ids.nextEventId);
   lc_BuyTech(b, 0, good);
 }
 
@@ -2423,7 +2425,7 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d, goods %d, price %d, event id %d)", line, b->id, good, price,
-               ai_EventId);
+               ai_Ids.nextEventId);
   lc_UpgradeRoom(b, good, price);
 }
 
@@ -2465,7 +2467,7 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
   for (i = 0; i < TP_CREW_IDS; i++)
     msg.ids[i] = 0;
   netsum_Trace("testplayer: \"%s\" (camp %d of %d, collector %d, building %d, event id %d)", line, camp->id,
-               camp->owner, msg.arg[0], b->id, ai_EventId);
+               camp->owner, msg.arg[0], b->id, ai_Ids.nextEventId);
   cm_SendLongMessage(&msg);
 }
 

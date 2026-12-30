@@ -1601,10 +1601,10 @@ pub const MoneyHolder = union(enum) {
     }
 };
 
-/// The counters a money object made or removed changes: ai_NextObjectId, which netsum.c's table g holds, and
-/// f3gm_ObjectCount, the records in use that gm_FindById and gm_Query walk.
+/// The counters a money object made or removed changes: the World's next object id (the_world.Ids), which netsum.c's
+/// table g holds, and f3gm_ObjectCount, the records in use that gm_FindById and gm_Query walk.
 pub const ObjectCounters = struct {
-    next_id: *c_int,
+    next_id: *i32,
     in_use: *c_int,
 };
 
@@ -1666,7 +1666,7 @@ pub const World = struct {
                 currencyRate(c.ai_Towns[c.ai_TownSlot].moneyGood)
             else
                 0,
-            .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
+            .object_counters = .{ .next_id = &the_world.ids.next_object_id, .in_use = &c.f3gm_ObjectCount },
             .town_char = if (@as(?*c.AICHAR, c.ai_TownChar)) |t| CharId.of(t.id) else null,
             .events = c.he_Evts[0..c.HE_EVENTS],
             .clock = the_world.clock,
@@ -2007,7 +2007,7 @@ pub const World = struct {
 
     /// A new room at the end of the building's objects, as the room upgrade's stage 0 adds it (he_c.c
     /// he_RunRoomUpgrade, cm.c cm_ExSellObjekt: gm_AddObjekt, gm_CreateObject, whose kindData is 0 for a room); its id
-    /// the next of ai_NextObjectId. Refused when the object table is full, before anything changes.
+    /// the next of ai_Ids.nextObjectId. Refused when the object table is full, before anything changes.
     pub fn addRoom(w: World, b: Building, r: HomeRoom) ObjectError!Object {
         return w.addUpgradeObject(b, @backingInt(r));
     }
@@ -2313,7 +2313,7 @@ pub const TestWorld = struct {
     player_records: [c.AI_PLAYER_RECORDS]the_world.PlayerRecord = @splat(std.mem.zeroes(the_world.PlayerRecord)),
     title_groups: [c.GM_TITLES]u8 = @splat(0),
     building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
-    next_object_id: c_int = first_object_id,
+    next_object_id: i32 = first_object_id,
     objects_in_use: c_int = 0,
     town_char: ?CharId = null,
     notices: NoticeLog = .{},
@@ -3631,7 +3631,7 @@ test "moveMoney: a new object for a payee without one, the payer's object gone a
     try std.testing.expectEqual(@as(c_int, 420), made.ownerId);
     try std.testing.expectEqual(@as(c_int, 420), made.holderId);
     try std.testing.expectEqual(@as(u8, c.AI_OBJ_FULL), made.fill);
-    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id + 1), t.next_object_id);
+    try std.testing.expectEqual(@as(i32, TestWorld.first_object_id + 1), t.next_object_id);
     try std.testing.expectEqual(@as(c_int, 2), t.objects_in_use);
     // back, all of it: the building's object goes, the player's takes it
     try s.w.moveMoney(s.b, s.p, Money.fromInt(200).?);
@@ -3641,7 +3641,7 @@ test "moveMoney: a new object for a payee without one, the payer's object gone a
     try std.testing.expectEqual(@as(c_int, 1), t.objects_in_use);
     var ids: [4]i32 = undefined;
     try std.testing.expectEqual(@as(usize, 0), t.listIds(s.b, &ids).len);
-    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id + 1), t.next_object_id);
+    try std.testing.expectEqual(@as(i32, TestWorld.first_object_id + 1), t.next_object_id);
 }
 
 test "moveMoney: the payer's object unlinked from the middle of its list, its record taken for the payee's" {

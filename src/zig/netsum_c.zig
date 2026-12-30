@@ -114,9 +114,22 @@ const reflected: []const Reflected = if (@import("builtin").is_test) &.{} else &
     .{ .table = .plr, .global = world.global("gm_PlayerRecords") },
 };
 
+/// The World's single records that table glob's row starts with, and their fields' prefix there; C puts the rest
+/// (src/netsum.c ns_GlobRow).
+const glob_records = [_]struct { global: world.Global, prefix: []const u8 }{
+    .{ .global = world.global("ai_Ids"), .prefix = "ids." },
+    .{ .global = world.global("ahm_CandidateWalk"), .prefix = "walk." },
+    .{ .global = world.global("simrng_Generators"), .prefix = "rng." },
+};
+
 /// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not
-/// in use (its type's `netsumUsed`)
+/// in use (its type's `netsumUsed`). Table glob's row gets only its World records' part.
 fn worldRow(t: netsum.Table, i: usize, r: *netsum.Row) ?void {
+    if (t == .glob) {
+        if (@import("builtin").is_test) return null;
+        inline for (glob_records) |g| world.putNetsumGlobal(r, g.global, g.prefix);
+        return;
+    }
     inline for (reflected) |x| if (x.table == t) {
         // a global of one record is a table of one entry
         const table = if (@typeInfo(x.global.T) == .array) world.get(x.global) else world.get(x.global)[0..1];
@@ -143,7 +156,8 @@ var compared_apart: u32 = 0;
 const compare_limit = 64;
 
 /// Walks the World record of entry i of table t beside old, the row C put together for it, and traces the first
-/// value where they part: a record moved to Zig keeps every value netsum hashed, in its order.
+/// value where they part: a record moved to Zig keeps every value netsum hashed, in its order. Table glob's row is
+/// compared only as far as its World records' part reaches.
 export fn ns_WorldCompare(t: c_int, i: c_int, old: *NSROW) callconv(.c) void {
     const table: netsum.Table = @fromBackingInt(@intCast(t));
     const a = rowOf(old);
@@ -151,7 +165,7 @@ export fn ns_WorldCompare(t: c_int, i: c_int, old: *NSROW) callconv(.c) void {
     b.clear();
     worldRow(table, @intCast(i), b) orelse return;
     if (compared_apart >= compare_limit) return;
-    const n = @max(a.n, b.n);
+    const n = if (table == .glob) b.n else @max(a.n, b.n);
     for (0..n) |k| {
         const same = k < a.n and k < b.n and a.v[k] == b.v[k] and a.loc[k] == b.loc[k] and a.index[k] == b.index[k];
         if (same) continue;

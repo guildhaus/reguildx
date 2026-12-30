@@ -127,7 +127,7 @@ G15PLANT *veg_SetPlant(G15PLANT *p, int x, int z, int type, int fall) {
   if (i >= VEG_PLACES)
     return 0;
 add:
-  p[i].id = veg_NextId++;
+  p[i].id = ai_Ids.nextPlantId++;
 found:
   q = &p[i];
   q->tree = type;
@@ -268,7 +268,6 @@ G15TREE veg_Types[] = {{ob_KIEFER, "TANNE", 3, 1, 4, 0},
                        {ob_BUCHE, "BUCHE", 5, 1, 4, 0},
                        {ob_EICHE, "EICHE", 5, 2, 8, 0},
                        {0, "", 0, 1, 0, 0}}; /* 0x602860, server:0x1002aac0 */
-int veg_NextId = 0;                          /* 0x6f0748, server:0x10031ffc, the next plant id */
 
 /* the plants' models, each machine's: by the place's map and index in gm_PlantMaps */
 static D3OBJECT *veg_Models[sizeof(gm_PlantMaps) / sizeof(gm_PlantMaps[0])][VEG_PLACES];

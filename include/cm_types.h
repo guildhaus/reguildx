@@ -58,7 +58,7 @@ typedef struct
     G17UPGRADEMSG { /* 8 bytes, the data of message 0x3a (sent by 0x4c54e0, its handler 0x4cac40
                        cm_ExGebUpgrade) */
   int bldId;     /* 0x00, the building upgraded */
-  int nextObjId; /* 0x04, ai_NextObjectId from now, the original's server's; the port's counts on every machine */
+  int nextObjId; /* 0x04, ai_Ids.nextObjectId from now, the original's server's; the port's counts on every machine */
 } G17UPGRADEMSG;
 
 typedef struct
@@ -379,7 +379,7 @@ typedef struct
 
 typedef struct
     CRIME { /* 0x2d bytes, a crime record of ai_Crimes (message 0x22, "cm_ExAddStraftat"; saved by gv_WriteCrimes) */
-  int id;   /* 0x00, ai_NextCrimeId at the record's creation, -1 when free */
+  int id;   /* 0x00, ai_Ids.nextCrimeId at the record's creation, -1 when free */
   AITIME time; /* 0x04, the game time of the crime (ai_Clock) */
   int victim;  /* 0x12, the victim's netId ("opfer") */
   int culprit; /* 0x16, the culprit's netId ("taeter"), -1 when free */
@@ -405,7 +405,7 @@ typedef struct
 typedef struct
     G17SPYMSG { /* 0x24 bytes, the data of message 0x5e (cm_SendSpyReport, its handler
                    0x4ccce0 sets the job record 0xca of building bldId from rep) */
-  int objId; /* 0x00, the object id the original's server takes as ai_NextObjectId (the sender leaves it; the
+  int objId; /* 0x00, the object id the original's server takes as ai_Ids.nextObjectId (the sender leaves it; the
                 port's counts on every machine) */
   int bldId;       /* 0x04, the building the report is about (AIBLD.id) */
   HESPYREPORT rep; /* 0x08, the report */
@@ -533,7 +533,8 @@ typedef struct
 typedef struct
     G17PLANTMSG { /* 0x11 bytes, the data of message 0x2c (handler 0x4c9520): a plant of a building's
                      vegetation map (rd.h G15PLANT) */
-  int id;         /* 0x00, the plant id (veg_NextId) the original's server wrote; the port's counts on every machine */
+  int id;         /* 0x00, the plant id (ai_Ids.nextPlantId) the original's server wrote; the port's counts on every
+                     machine */
   int bldId;      /* 0x04, the building */
   unsigned char x;     /* 0x08, cell */
   unsigned char z;     /* 0x09 */
@@ -773,8 +774,8 @@ typedef struct
 
 typedef struct
     CMNEWPARTYMSG { /* 8 bytes, the data of message 0x27 (its handler cm_ExNewParty) */
-  int partyId; /* 0x00, the id the new scene party gets (the original's server's ai_NextPartyId; the port's leaves it
-                  unset, every machine counts its own) */
+  int partyId; /* 0x00, the id the new scene party gets (the original's server's ai_Ids.nextPartyId; the port's leaves
+                  it unset, every machine counts its own) */
   int seed;    /* 0x04, the party's random seed (CMPARTY.seed; the port's: cm.c cm_DrawSeed) */
 } CMNEWPARTYMSG;
 typedef struct
@@ -1121,7 +1122,7 @@ typedef struct
     G17FIELDS fields;              /* 0x10, messages 0x16 / 0x17 / 0x18 */
     G17SETFIELDMSG setField;       /* 0x10, message 0x19 */
     G17FLOATDELTAMSG floatDelta;   /* 0x10, message 0x1a */
-    int nextEventId; /* 0x10, message 0x1c: the next event id (ai_EventId) the original's client adopts from the
+    int nextEventId; /* 0x10, message 0x1c: the next event id (ai_Ids.nextEventId) the original's client adopts from the
                         server (the port's counts on every machine); its long message is in cm_LongMessage_arr */
     G17SETHEMSG setHE;               /* 0x10, message 0x1d */
     AITIME time;                     /* 0x10, message 0x1e */

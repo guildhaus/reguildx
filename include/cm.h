@@ -122,7 +122,6 @@ extern float ai_DifficultyScale;      /* 0x5fef08 */
 extern int cm_RecvCount;              /* 0x6f0cd0, received messages */
 extern unsigned short ai_PlayerId;    /* 0x6f25b8, the player */
 extern volatile unsigned long d3_Time; /* 0x6333cc */
-extern int ai_NextCrimeId;             /* 0x6f1b88 */
 extern char cm_EventNames[][0x20];     /* 0x625820, names ("HE_NULL", ..) */
 #include "ai_types.h"                  /* AITIME */
 #include "ai_bld.h"                    /* AIBLD */
@@ -171,7 +170,6 @@ int amt_CheckOfficeMessage(struct AMTMSG *m); /* 0x4e6710 */
 extern signed char
     f3gmt_Relations_tbl[0x300][0x300]; /* 0x7e5360, relations between the characters */
 extern signed char ai_RelationMem_arr[0x300][0x300]; /* 0x889f80 */
-extern int ai_EventId;                          /* 0x6f2618 */
 int he_IsMessageKindFiltered(int id);               /* 0x575640 */
 struct AIJOB *he_CreateEvent(struct AIMSG *msg);    /* 0x53e040, AIMSG * */
 struct AIJOB *he_FindEvent(int n, ...); /* 0x53e400, ai.h: AIJOB * */
@@ -554,7 +552,6 @@ void ai_ApplyOptions(void);                      /* 0x5d5e90 */
 extern const int cm_SpeedTicks[]; /* 0x5edc10, the server's (src/zig/server/srv_c.zig), the ms of a game minute per
                                      speed level */
 extern int cm_SpeedTick;          /* 0x60bd80, srv_c.zig's */
-extern int ai_NextPartyId;                       /* 0x61a658 */
 extern int
     cm_RunCharacters; /* 0x624570, 1: a later server time also updates the characters (cm_ExTime) */
 extern int
@@ -599,7 +596,6 @@ struct CHARACTER *gm_PlaceOnStage(int id, int a, int b, struct D3VECTOR *p,
                                   struct D3VECTOR *ori); /* 0x4fbd10 */
 struct AIOBJ *gm_FindObjectInst(int id);                 /* 0x4fe980 */
 int gm_RemoveOwned(struct AIOBJ **list, int id);         /* 0x5000c0, f3gm.h */
-extern int veg_NextId;                                   /* 0x6f0748 */
 #ifndef DATA_VIEWS_H
 extern char init_SceneDirty[]; /* 0xfd7f75 */
 #endif

@@ -3006,13 +3006,12 @@ extern AIOBJ *f3gmt_QueryChildStack[20488];
 extern unsigned short gm_BQMaster, gm_BQOwner; /* 0x61a674 / 0x61a676 */
 extern char gm_BQStopFirst,
     gm_BQFirstCall; /* 0x6f1bd4, 0x6f1bd5, stop at the first, first call */
-extern int ai_CharCount, ai_NextCharNumber,
-    ai_NextPlayerNumber; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc */
+extern int ai_CharCount; /* 0x6f1bc0 */
 extern int ai_Evidence[0x800][2]; /* 0x91b6e0 .. 0x91f6e0: pairs of ints */
 extern float gm_DayStartHours[], gm_DayEndHours[]; /* 0x617830 / 0x617840 */
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
-extern int ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll; /* 0x6f1bb8, 0x6f1bbc, 0x6f2448 */
+extern int gm_AllowAll; /* 0x6f2448 */
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
 extern int f3gmt_TreeRanks;
 /* clang-format off */

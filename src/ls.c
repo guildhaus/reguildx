@@ -31,8 +31,6 @@ const char ls_LanguageNames[][0x40] = {
     "GERMAN", "ENGLISH", "FRENCH", "ITALIAN",
     "SPANISH"};                /* 0x5ee978, the language names (5 of */
 unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
-extern int ai_NextCharNumber,
-    ai_NextPlayerNumber; /* 0x6f1bb8, 0x6f1bbc, 0x6f1bc0 */
 
 #define LS_W(p, sz)                                                            \
   if (vfs_fwrite((p), (sz), 1, f) <= 0)                                        \
@@ -111,7 +109,7 @@ static unsigned char ls_SharedKind(const AICHAR *c) {
   return c - ai_Chars == ls_View ? AICHAR_PLAYER : AICHAR_NETPLAYER;
 }
 
-/* he_EventTop: view of ai_EventId (tools/data_views.py) */
+/* he_EventTop: view of ai_Ids.nextEventId (tools/data_views.py) */
 
 void he_FreeEvents(void); /* 0x53d590 */
 
@@ -164,18 +162,18 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     ls_IdsToRefs();
     return 0;
   }
-  vfs_fwrite(&ai_NextObjectId, sizeof(ai_NextObjectId), 1, f);
-  vfs_fwrite(&ai_EventId, sizeof(ai_EventId), 1, f);
+  vfs_fwrite(&ai_Ids.nextObjectId, sizeof(ai_Ids.nextObjectId), 1, f);
+  vfs_fwrite(&ai_Ids.nextEventId, sizeof(ai_Ids.nextEventId), 1, f);
   vfs_fwrite(&ai_Clock, sizeof(ai_Clock), 1, f);
   vfs_fwrite(&ai_TownSlot, 1, 1, f);
   vfs_fwrite(&ai_TownChar->netId, sizeof(ai_TownChar->netId), 1, f);
-  vfs_fwrite(&ai_NextCharNumber, sizeof(ai_NextCharNumber), 1, f);
-  vfs_fwrite(&ai_NextPlayerNumber, sizeof(ai_NextPlayerNumber), 1, f);
+  vfs_fwrite(&ai_Ids.nextFamilyId, sizeof(ai_Ids.nextFamilyId), 1, f);
+  vfs_fwrite(&ai_Ids.nextPlayerRecord, sizeof(ai_Ids.nextPlayerRecord), 1, f);
   vfs_fwrite(&ai_CharCount, sizeof(ai_CharCount), 1, f);
   vfs_fwrite(&ls_SpareInt, sizeof(ls_SpareInt), 1, f);
   vfs_fwrite(&ai_UpdateInfo, sizeof(AIUPDATE), 1, f); /* 0xf89580 */
-  vfs_fwrite(&ai_NextPartyId, sizeof(ai_NextPartyId), 1, f);
-  vfs_fwrite(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f);
+  vfs_fwrite(&ai_Ids.nextPartyId, sizeof(ai_Ids.nextPartyId), 1, f);
+  vfs_fwrite(&ai_Ids.nextCrimeId, sizeof(ai_Ids.nextCrimeId), 1, f);
 #define LS_STEP(fn)                                                            \
   if (fn(f) == 0) {                                                            \
     ls_IdsToRefs();                                                            \
@@ -1884,10 +1882,10 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   init_FreeScenes();
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
       ls_LoadedHeader.version > 0x1005a || ls_LoadedHeader.version < 0x10026 ||
-      !LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_EventId, 4) ||
+      !LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
-      !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
-      !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
+      !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
+      !LS_RD(&ai_Ids.nextPlayerRecord, 4) || !LS_RD(&ai_CharCount, 4))
     goto close;
   if (ls_HasLocal)
     ls_ApplyLocalHeader(&ls_LoadedHeader);
@@ -1897,11 +1895,11 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if ((ls_LoadedHeader.flags & 2) == 0)
     ai_Difficulty = ls_LoadedHeader.difficulty;
   if (ls_Version >= 0x10030)
-    LS_RD(&ai_NextPartyId, 4);
+    LS_RD(&ai_Ids.nextPartyId, 4);
   if (ls_Version >= 0x1003d)
-    LS_RD(&ai_NextCrimeId, 4);
+    LS_RD(&ai_Ids.nextCrimeId, 4);
   else
-    ai_NextCrimeId = 1000000;
+    ai_Ids.nextCrimeId = 1000000;
   if (ls_ReadObjects(h) == 0)
     LS_CLOSEFAIL
   if (ls_ReadBuildings(h) == 0)
@@ -2143,7 +2141,7 @@ int ls_ReadBuildings(VFSFILE *f) {
   gm_ClearBuildings();
   /* the port's: the save holds no plant id counter, so every machine that loads it counts on from its plants alike
      (the original kept the process's count; its clients took the server's, src/zig/sim/README.md) */
-  veg_NextId = 0;
+  ai_Ids.nextPlantId = 0;
   LS_R(&n, 4)
   for (k = 0; k < n; k++) {
     b = &ai_lpBuildings[k];
@@ -2192,8 +2190,8 @@ int ls_ReadBuildings(VFSFILE *f) {
         LS_R(&p->fallId, 4)
         LS_R(&p->size, 1)
         LS_R(&p->growth, 1)
-        if (p->id >= veg_NextId)
-          veg_NextId = p->id + 1;
+        if (p->id >= ai_Ids.nextPlantId)
+          ai_Ids.nextPlantId = p->id + 1;
       }
     } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
       if (ls_Version >= 0x10047) {
@@ -3362,19 +3360,19 @@ int ls_ReceiveGame(void) {
   ls_ReadSaveHeader(h, &hdr);
   if ((hdr.flags & 2) == 0 || hdr.version > 0x1005a)
     LS_LOADFAIL
-  if (!LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_EventId, 4) ||
+  if (!LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
-      !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
-      !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
+      !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
+      !LS_RD(&ai_Ids.nextPlayerRecord, 4) || !LS_RD(&ai_CharCount, 4))
     LS_LOADFAIL
   LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
   if (ls_Version >= 0x10030)
-    LS_RD(&ai_NextPartyId, 4);
+    LS_RD(&ai_Ids.nextPartyId, 4);
   if (ls_Version >= 0x1003d)
-    LS_RD(&ai_NextCrimeId, 4);
+    LS_RD(&ai_Ids.nextCrimeId, 4);
   else
-    ai_NextCrimeId = 1000000;
+    ai_Ids.nextCrimeId = 1000000;
   /* the port's: the game sent holds no message queues, so every machine starts the last created ids alike
      (cm_ResolveId, src/zig/sim/README.md); the original's each kept its process's, and its server resolved them */
   cm_LastCharId = -1;

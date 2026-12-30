@@ -1,28 +1,31 @@
-//! include/simrng.h: the simulation's random generator (simrng.zig) for the C half. One generator, the game
-//! thread's (the simulation runs there only).
+//! include/simrng.h: the World's generators (world/simrng.zig, simrng_Generators) for the C half, on the game
+//! thread (the simulation runs there only).
 
-const simrng = @import("simrng.zig");
+const world = @import("world");
+const simrng = world.simrng;
 
-var sim: simrng.Sim = .{};
-var ai: simrng.AiStreams = .{};
+/// the host's tests have no game to hold the World: their own record
+var test_generators: simrng.Generators = .{};
+const generators = if (@import("builtin").is_test) &test_generators else world.generators;
+const sim = &generators.simulation;
 
 /// seeds the generator (every machine with the same value: the mission mode message's seed); the AI's streams start
 /// unseeded, so that they take their seeds from this sequence
 export fn simrng_Seed(seed: c_uint) callconv(.c) void {
     sim.seed(seed);
-    ai.reset();
+    generators.aiReset();
 }
 
 /// part k's stream; null for a number that names no part
-fn aiStream(k: c_int) ?*simrng.AiStream {
-    if (k < 0 or k >= simrng.ai_parts) return null;
-    return &ai.streams[@intCast(k)];
+fn aiStream(k: c_int) ?*simrng.Stream {
+    if (k < 0) return null;
+    return generators.aiStream(@intCast(k));
 }
 
 /// the stream of the AI's part k seeded, if it is not yet, from the generator's state (read, not drawn)
 export fn simrng_AiBegin(k: c_int) callconv(.c) void {
     if (k < 0 or k >= simrng.ai_parts) return;
-    _ = ai.begin(@intCast(k), sim.gen);
+    _ = generators.aiBegin(@intCast(k), sim.pcg);
 }
 
 /// rand() on part k's stream
@@ -34,45 +37,45 @@ export fn simrng_AiRand(k: c_int) callconv(.c) c_int {
 /// util_Random(n) on part k's stream: below n, 0 for n == 0
 export fn simrng_AiRandom(k: c_int, n: c_ushort) callconv(.c) c_int {
     const s = aiStream(k) orelse return 0;
-    return s.sim.random(n);
+    return s.generator.random(n);
 }
 
 /// util_RandomF on part k's stream: in [0, 1)
 export fn simrng_AiRandomF(k: c_int) callconv(.c) f32 {
     const s = aiStream(k) orelse return 0;
-    return s.sim.randomF();
+    return s.generator.randomF();
 }
 
 /// part k's stream folded to 32 bits, 0 while it is unseeded (the checksum log)
 export fn simrng_AiState(k: c_int) callconv(.c) c_uint {
     const s = aiStream(k) orelse return 0;
-    return if (s.seeded) s.sim.gen.digest() else 0;
+    return if (s.seeded) s.generator.pcg.digest() else 0;
 }
 
 /// the draws of part k's stream since its seed (the checksum log)
 export fn simrng_AiDraws(k: c_int) callconv(.c) c_uint {
     const s = aiStream(k) orelse return 0;
-    return s.sim.draws;
+    return s.generator.draws;
 }
 
 /// part k's stream for a save game (ls.c): PCG32's state and increment, its draws, whether it is seeded
 export fn simrng_AiGet(k: c_int, state: *u64, inc: *u64, draws: *c_uint, seeded: *c_uint) callconv(.c) void {
     const s = aiStream(k) orelse return;
-    state.* = s.sim.gen.state;
-    inc.* = s.sim.gen.inc;
-    draws.* = s.sim.draws;
+    state.* = s.generator.pcg.state;
+    inc.* = s.generator.pcg.increment;
+    draws.* = s.generator.draws;
     seeded.* = @intFromBool(s.seeded);
 }
 
 /// part k's stream as a save game holds it (simrng_AiGet's)
 export fn simrng_AiSet(k: c_int, state: u64, inc: u64, draws: c_uint, seeded: c_uint) callconv(.c) void {
     const s = aiStream(k) orelse return;
-    s.* = .{ .sim = .{ .gen = .{ .state = state, .inc = inc }, .draws = draws }, .seeded = seeded != 0 };
+    s.* = .{ .generator = .{ .pcg = .{ .state = state, .increment = inc }, .draws = draws }, .seeded = seeded != 0 };
 }
 
 /// every AI stream unseeded: a save without them
 export fn simrng_AiReset() callconv(.c) void {
-    ai.reset();
+    generators.aiReset();
 }
 
 /// a number below n, 0 for n == 0: util_Random's contract on the simulation's generator
@@ -87,7 +90,7 @@ export fn simrng_RandomF() callconv(.c) f32 {
 
 /// the state folded to 32 bits (the checksum log)
 export fn simrng_State() callconv(.c) c_uint {
-    return sim.gen.digest();
+    return sim.pcg.digest();
 }
 
 /// the draws since the seed (the checksum log)
@@ -97,14 +100,14 @@ export fn simrng_Draws() callconv(.c) c_uint {
 
 /// the whole state, for a save game (ls.c): PCG32's state and increment, and the draws
 export fn simrng_Get(state: *u64, inc: *u64, draws: *c_uint) callconv(.c) void {
-    state.* = sim.gen.state;
-    inc.* = sim.gen.inc;
+    state.* = sim.pcg.state;
+    inc.* = sim.pcg.increment;
     draws.* = sim.draws;
 }
 
 /// the state a save game holds (simrng_Get's), in place of the seed's
 export fn simrng_Set(state: u64, inc: u64, draws: c_uint) callconv(.c) void {
-    sim.gen = .{ .state = state, .inc = inc };
+    sim.pcg = .{ .state = state, .increment = inc };
     sim.draws = draws;
 }
 

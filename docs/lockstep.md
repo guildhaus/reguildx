@@ -56,7 +56,7 @@ only when a turn gave it. docs/simulation.md has the tick's steps and what they 
 
 A shared draw never comes from an unseeded rand(), and a new generator is seeded by reading simrng's state, not by
 drawing from it, so the shared sequence does not shift.
-- **simrng** (src/zig/simrng.zig, PCG32): the simulation's generator. Single player's seed travels as
+- **simrng** (src/zig/world/simrng.zig, PCG32): the simulation's generator. Single player's seed travels as
   `CMSYS_GAME_SEED` (SEED= or the clock). A network game starts it at 0 while the city loads, then takes the host's
   seed from the mission mode message; a loaded game takes the saved state.
 - **The AI's streams** (`simrng_Ai*`): one stream per part of the AI that runs on every machine (the round, the

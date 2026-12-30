@@ -38,8 +38,9 @@ pub const zip = @import("zip.zig");
 /// the install (include/assets.h; it reads archives through vfs.zig, so Windows only, as vfs).
 pub const assets = @import("assets.zig");
 const assets_c = if (builtin.os.tag == .windows) @import("assets_c.zig") else struct {};
-/// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
-pub const simrng = @import("simrng.zig");
+/// The simulation's random generator (world/simrng.zig), and simrng_c.zig its simrng_* for the C half
+/// (include/simrng.h).
+pub const simrng = @import("world").simrng;
 const simrng_c = @import("simrng_c.zig");
 /// The rules of the AI on every machine (the home's remap, the sends' classes in a shared region),
 /// and aishared_c.zig their exports for the C half (include/aishared.h).
