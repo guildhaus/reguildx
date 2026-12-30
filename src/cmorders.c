@@ -260,9 +260,9 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             AICHAR *side = c->side;
             r = cm_CutRandom(0xff);
             if (side == cm_FightDefender)
-              st = (int)((k->accuracy * 0.01) * c->skills[3] * cm_DefenseFactor);
+              st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT] * cm_DefenseFactor);
             else
-              st = (int)((k->accuracy * 0.01) * c->skills[3]);
+              st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT]);
             if (r > 0xff - st)
               hit = 1;
             else

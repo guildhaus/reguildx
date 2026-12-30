@@ -7736,7 +7736,7 @@ float gm_StaffFactor(AIBLD *b, int n, int *ids) {
   if (c == 0)
     c = &ai_Chars[bld->owner];
   if (AICHAR_IS_HUMAN(c->kind))
-    f = c->skills[1] * 0.000992063492063492;
+    f = c->skills[AI_SKILL_CRAFT] * 0.000992063492063492;
   else
     f = 0.0f;
   f = f + skill;

@@ -574,7 +574,7 @@ void he_RunProduktion(AIJOB *ev) {
     if (master == 0)
       master = &ai_Chars[bld->owner];
     f += master->kind == AICHAR_PLAYER || master->kind == AICHAR_NETPLAYER
-             ? (float)(master->skills[1] * 0.000992063492063492)
+             ? (float)(master->skills[AI_SKILL_CRAFT] * 0.000992063492063492)
              : 0.0f;
     if ((bld->marks & AIBLD_FL_UNKENDUNK) && ai_BuildingHasItem(bld, 0x178))
       f = f * 0.5;

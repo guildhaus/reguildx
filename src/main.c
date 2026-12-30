@@ -4347,13 +4347,13 @@ void main_SettleRound(unsigned short pl) {
                     char lower;
 
                     cm_BeginFieldBlock(q, q->netId);
-                    lower = (char)(q->skills[2] * 0.9 + 0.5);
-                    if (q->skills[2] > 42.0f)
-                      cm_AddFieldDelta(1, 1, (char *)&q->skills[2] - cm_FieldObject,
+                    lower = (char)(q->skills[AI_SKILL_STEALTH] * 0.9 + 0.5);
+                    if (q->skills[AI_SKILL_STEALTH] > 42.0f)
+                      cm_AddFieldDelta(1, 1, (char *)&q->skills[AI_SKILL_STEALTH] - cm_FieldObject,
                                        &lower);
-                    lower = (char)(q->skills[3] * 0.9 + 0.5);
-                    if (q->skills[3] > 42.0f)
-                      cm_AddFieldDelta(1, 1, (char *)&q->skills[3] - cm_FieldObject,
+                    lower = (char)(q->skills[AI_SKILL_COMBAT] * 0.9 + 0.5);
+                    if (q->skills[AI_SKILL_COMBAT] > 42.0f)
+                      cm_AddFieldDelta(1, 1, (char *)&q->skills[AI_SKILL_COMBAT] - cm_FieldObject,
                                        &lower);
                     cm_SendFieldDeltas();
                   }

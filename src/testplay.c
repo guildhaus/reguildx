@@ -2701,7 +2701,7 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
   if (st->cmd == TP_OFFICEDUEL) {
     gm_AddHealth(other->id, (int)(gm_CharacterBaseHealth(other) * 0.05f - gm_CharacterHealth(other)));
     cm_BeginFieldBlock(&ai_Chars[ai_PlayerId], ai_Chars[ai_PlayerId].netId);
-    cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, skills[3]), &best);
+    cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, skills[AI_SKILL_COMBAT]), &best);
     cm_SendFieldValues();
   }
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d)", line, ai_Chars[ai_PlayerId].netId,

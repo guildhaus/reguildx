@@ -1459,11 +1459,11 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
   }
   if (b == 0 || p == 0)
     return 0x400;
-  s = 0xfc - p->skills[1];
+  s = 0xfc - p->skills[AI_SKILL_CRAFT];
   if (s <= 0)
     return 0x400;
   cm_SendAddSkill(p->netId, 1, (signed char)min(s, util_Random(10) + 5));
-  txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, TXT_TALENTE + 1, p->id, b);
+  txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, TXT_TALENTE + AI_SKILL_CRAFT, p->id, b);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -1498,12 +1498,12 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
   }
   if (b == 0 || p == 0)
     return 0x400;
-  s = p->skills[1];
+  s = p->skills[AI_SKILL_CRAFT];
   if (s <= 0)
     return 0x400;
   cm_SendAddSkill(p->netId, 1, -(signed char)min(s, util_Random(10) + 5));
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, b, p->id,
-             TXT_TALENTE + 1);
+             TXT_TALENTE + AI_SKILL_CRAFT);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -1692,7 +1692,7 @@ int ai_MsgLoseGood(G14MSG *m) {
   c = gm_FindChar(m->id);
   if (c == 0)
     return 1;
-  if (util_Random(0x100) < (unsigned short)c->skills[2])
+  if (util_Random(0x100) < (unsigned short)c->skills[AI_SKILL_STEALTH])
     return 0x400;
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
@@ -1719,7 +1719,7 @@ int ai_MsgRewardPct1to3Skill82Type39(G14MSG *m) {
   c = gm_FindChar(m->id);
   if (c == 0)
     return 1;
-  if (util_Random(0x100) > (unsigned short)c->skills[2])
+  if (util_Random(0x100) > (unsigned short)c->skills[AI_SKILL_STEALTH])
     return 0x400;
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);

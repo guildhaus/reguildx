@@ -2128,7 +2128,7 @@ int cm_FreeNetIdSlot(int *a) {
   cm_BeginFieldBlock(ai_KindBChars[i], ai_KindBChars[i]->netId);               \
   cm_AddFieldDelta(                                                            \
       1, 1,                                                                    \
-      (unsigned short)((char *)&ai_KindBChars[i]->skills[3] - cm_FieldObject),      \
+      (unsigned short)((char *)&ai_KindBChars[i]->skills[AI_SKILL_COMBAT] - cm_FieldObject),      \
       &skill);                                                                 \
   cm_SendFieldDeltas()
 
@@ -3933,7 +3933,7 @@ static int cm_FightBounty(const AICHAR *c) {
   int h = 0;
 
   if (c->lifeState == 0) {
-    h = (int)(c->skills[3] * 0.023809524f + 1.0f);
+    h = (int)(c->skills[AI_SKILL_COMBAT] * 0.023809524f + 1.0f);
     h = gm_PlayerFactor(h * 40, ai_TownSlot);
   }
   return h;
@@ -4282,7 +4282,7 @@ void cm_FightEndDialog(CMPARTY *a) {
         py = row * 100;
         d2_WinOpenPic(px, py, 0x5db, d2_LastWindow);
         d2_WinOpenPic(px + 2, py, gm_Portrait(c), d2_LastWindow);
-        sv_ValueBar(px, py + 0x3c, c->skills[3], 0x4eb);
+        sv_ValueBar(px, py + 0x3c, c->skills[AI_SKILL_COMBAT], 0x4eb);
         h = cm_FightBounty(c);
         if (c->lifeState == 0)
           d2_WinOpenPic(px + 6, py + 6, 0x3b, d2_LastWindow);
@@ -5494,7 +5494,7 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
       return -1;
     r = cm_CutRandom(0xff);
     side = c->side; /* in a fight: the leader of the fighter's side */
-    if (r > 0xff - (int)((k->accuracy * 0.01) * c->skills[3]))
+    if (r > 0xff - (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT]))
       hit = 1;
     else
       hit = 0;

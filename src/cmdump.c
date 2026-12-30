@@ -133,8 +133,8 @@ void ai_DumpPersonSkills(AICHAR *c, char *buf) {
   AICHAR *p;
 
   p = c;
-  sprintf(buf, "%i\t%i\t%i\t%i\t%i\t", p->skills[0], p->skills[1], p->skills[2],
-          p->skills[3], p->skills[4]);
+  sprintf(buf, "%i\t%i\t%i\t%i\t%i\t", p->skills[AI_SKILL_NEGOTIATION], p->skills[AI_SKILL_CRAFT],
+          p->skills[AI_SKILL_STEALTH], p->skills[AI_SKILL_COMBAT], p->skills[AI_SKILL_RHETORIC]);
 }
 /* 0x4e5a90, the four names (0x143ab0c) of the bytes +0x166 .. +0x169 of a person */
 

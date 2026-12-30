@@ -376,8 +376,8 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
     d2_Objs_ptr[row->name].w = 0xa0;
   }
   if (bars != 0) {
-    sv_ValueBar(row->x, row->y + 100, ch->skills[3], 0x4df);
-    sv_ValueBar(row->x, row->y + 0x74, ch->skills[2], 0x4df);
+    sv_ValueBar(row->x, row->y + 100, ch->skills[AI_SKILL_COMBAT], 0x4df);
+    sv_ValueBar(row->x, row->y + 0x74, ch->skills[AI_SKILL_STEALTH], 0x4df);
   }
   if (row->slider != -1) {
     v = gm_Opinion(ai_PlayerId, row->ch->id);
@@ -7649,9 +7649,9 @@ int ai_UpdateEquipRows(int view, int form) {
     io_PrintText((intptr_t)"$C%1N2 %i%%", ai_EquipRowTab[r].ch->id,
                  (int)(gm_HealthRatio(ai_EquipRowTab[r].ch) * 100.0));
     io_PrintText(TXT_SKILL_LABELS_KAMPF);
-    sv_ValueBar(0x50, 0x16, ai_EquipRowTab[r].ch->skills[3], 0x4f1);
+    sv_ValueBar(0x50, 0x16, ai_EquipRowTab[r].ch->skills[AI_SKILL_COMBAT], 0x4f1);
     io_PrintText(TXT_SKILL_LABELS_NUN);
-    sv_ValueBar(0x50, 0x25, ai_EquipRowTab[r].ch->skills[2], 0x4f1);
+    sv_ValueBar(0x50, 0x25, ai_EquipRowTab[r].ch->skills[AI_SKILL_STEALTH], 0x4f1);
     for (item = gm_Query((void *)ai_EquipRowTab[r].ch->inventory, 1, 5);
          item != 0; item = gm_QueryNext()) {
       if (ai_Goods[item->id].type == 9)
@@ -7709,7 +7709,7 @@ int ai_UpdateEquipRows(int view, int form) {
             0x40, r * 0x78, 0xb4, 0x50, 0x10, d2_LastWindow);
         d2_SetObjFont(d2_WinsTbl[ai_EquipRowTab[r].window].parent, 0x54);
         io_PrintText(TXT_SKILL_LABELS_MISC, ai_EquipRowTab[r].ch->id,
-                     ai_EquipRowTab[r].ch->skills[3]);
+                     ai_EquipRowTab[r].ch->skills[AI_SKILL_COMBAT]);
         break;
       }
     }
@@ -8059,10 +8059,10 @@ void ai_TrainingWindow(AIBLD *bld) {
       n6c++;
     d2_LastWindow = rows[0].window;
     io_PrintText((intptr_t)"$C %i %ii %1s$A %1S", n2, 0x51e,
-                 TXT_MN_TRAINIEREN_TRAINIEREN, TXT_TALENTE + 2);
+                 TXT_MN_TRAINIEREN_TRAINIEREN, TXT_TALENTE + AI_SKILL_STEALTH);
     d2_LastWindow = rows[1].window;
     io_PrintText((intptr_t)"$C %i %ii %1s$A %1S", n3, 0x51e,
-                 TXT_MN_TRAINIEREN_TRAINIEREN, TXT_TALENTE + 3);
+                 TXT_MN_TRAINIEREN_TRAINIEREN, TXT_TALENTE + AI_SKILL_COMBAT);
     d2_LastWindow = rows[2].window;
     io_PrintText((intptr_t)"$C %i %ii %1s", n6c, 0x51e,
                  TXT_MN_TRAINIEREN_HEILEN);

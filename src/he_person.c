@@ -1730,7 +1730,7 @@ void he_RunPatrol(AIJOB *e) {
         continue;
       c = gm_FindChar(e->patrolGuards[i]);
       if (c != 0 && c->scene != 0) {
-        v = (int)((float)c->skills[2] * 0.023809524f + 1.0f);
+        v = (int)((float)c->skills[AI_SKILL_STEALTH] * 0.023809524f + 1.0f);
         for (k = util_Random(4) + 3; k > 0; k--)
           sum += util_Random((v + 1) * v) + v * 2;
         paid++;
@@ -2898,7 +2898,7 @@ void he_RunInvestmentReturn(AIJOB *e) {
     return;
   }
   r = util_Random(0x100);
-  if (r < ai_Chars[e->chr].skills[0] * 0.5 + 64.0) {
+  if (r < ai_Chars[e->chr].skills[AI_SKILL_NEGOTIATION] * 0.5 + 64.0) {
     txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->investmentStake * 2);
     he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_TownSlot,
@@ -3840,7 +3840,7 @@ void he_RunGang(AIJOB *e) {
     pick.kinds[4] = gt_RATHAUS;
     kind = pick.kinds[util_Random(5)];
     if (b != 0) {
-      lvl = (int)(member->skills[2] * (1.0f / 42.0f) + 1.0f);
+      lvl = (int)(member->skills[AI_SKILL_STEALTH] * (1.0f / 42.0f) + 1.0f);
       loot = (util_Random((lvl + 1) * lvl) + lvl * 2) * 2;
       v = gm_PlayerFactor(loot, ai_TownSlot);
       if (g->gangMembers != 0) {
@@ -3859,7 +3859,7 @@ void he_RunGang(AIJOB *e) {
         } while (victim == 0 && tries != 0);
         g->gangMembers--;
         if (victim != 0) {
-          diff = victim->skills[2] - member->skills[2];
+          diff = victim->skills[AI_SKILL_STEALTH] - member->skills[AI_SKILL_STEALTH];
           if (diff > util_Random(0x7e)) {
             if (AICHAR_IS_HUMAN(victim->kind)) {
               txt_Format(text,
@@ -3904,7 +3904,7 @@ void he_RunGang(AIJOB *e) {
       for (i = 0; i < 6; i++) {
         c = gm_FindChar(e->ids[i]);
         if (c != 0) {
-          lvl = (int)(c->skills[2] * (1.0f / 42.0f) + 1.0f);
+          lvl = (int)(c->skills[AI_SKILL_STEALTH] * (1.0f / 42.0f) + 1.0f);
           for (k = util_Random(4) + 3; k > 0; k--)
             sum += (util_Random((lvl + 1) * lvl) + lvl * 2) * 2;
           cm_SendChrStop(c->netId);

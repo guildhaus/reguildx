@@ -7076,7 +7076,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
     int faith;
     unsigned char skill;
 
-    skill = me->skills[4];
+    skill = me->skills[AI_SKILL_RHETORIC];
     faith = me->faith;
     if (me->actionPoints < 6)
       return 0x20;
@@ -7089,7 +7089,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
       c = &ai_Chars[i];
       if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER &&
           c->faith != me->faith &&
-          skill > (int)(util_Random(0x7e) + c->skills[4])) {
+          skill > (int)(util_Random(0x7e) + c->skills[AI_SKILL_RHETORIC])) {
         cm_BeginFieldBlock(c, c->netId);
         cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &faith);
         cm_SendFieldDeltas();
@@ -7114,7 +7114,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
         unsigned char skill;
 
         n = 0;
-        skill = me->skills[4];
+        skill = me->skills[AI_SKILL_RHETORIC];
         faith = me->faith;
         if (sv_CheckActionPoints(me, 6) != 0 &&
             sv_CheckGoodAmount(me, price, ai_TownSlot) != 0) {
@@ -7127,7 +7127,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
             c = &ai_Chars[i];
             if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind < AICHAR_FIRST_SPECIAL &&
                 c->faith != me->faith &&
-                skill > (int)(util_Random(0x7e) + c->skills[4])) {
+                skill > (int)(util_Random(0x7e) + c->skills[AI_SKILL_RHETORIC])) {
               n++;
               cm_BeginFieldBlock(c, c->netId);
               cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &faith);

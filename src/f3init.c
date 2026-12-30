@@ -1093,7 +1093,7 @@ int init_CreateStartCharacters(int unused) {
     cm_BeginFieldBlock(ch, ch->netId);
     cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &lvl);
     if (ch->kind == AICHAR_CITIZEN) {
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, skills[4]), &msg5);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, skills[AI_SKILL_RHETORIC]), &msg5);
       if (util_Random(2) != 0) {
         unsigned cash;
         float fl;

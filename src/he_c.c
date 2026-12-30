@@ -5891,14 +5891,14 @@ void he_RunKidnap(AIJOB *ev) {
         cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 0,
                                "Entf\374hren");
         n++;
-        sum += gm_FindChar(ev->ids[k])->skills[3];
+        sum += gm_FindChar(ev->ids[k])->skills[AI_SKILL_COMBAT];
       }
     }
     ratio = (gm_BuildingSkill(b, 0xf, 1) * 0.01f + 1.0) *
             ((n * 0.1f + 1.0f) * (sum / n));
     /* the port's: fixes the original's division by a victim's skill 3 of 0, whose infinite odds made every kidnap of
        him succeed: he counts as of the skill 1 */
-    ratio /= victim->skills[3] != 0 ? victim->skills[3] : 1;
+    ratio /= victim->skills[AI_SKILL_COMBAT] != 0 ? victim->skills[AI_SKILL_COMBAT] : 1;
     if (util_RandomF() + 0.5f < ratio)
       ok = 1;
     if (ai_InventoryHas(victim, ob_FAHNENBRAEU_PILSENER) != 0) {
@@ -6836,7 +6836,7 @@ void he_RunAmbush(AIJOB *ev) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
         he_ErrandJoin(ev, c);
         cm_SendChrGotoBuilding(ev->ids[k], -1, -1, x->ambushPlace, 1, "\334berfall");
-        x->ambushSkill += c->skills[2];
+        x->ambushSkill += c->skills[AI_SKILL_STEALTH];
         n++;
       }
     }

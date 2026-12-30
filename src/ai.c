@@ -4665,7 +4665,7 @@ int ai_CheckFreeThieves(AICHAR *ch) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
         ai_Chars[i].staffKind && ai_Chars[i].job == 0 &&
         !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
-        ((float)ai_Chars[i].skills[3] < 168.0f || (float)ai_Chars[i].skills[2] < 168.0f))
+        ((float)ai_Chars[i].skills[AI_SKILL_COMBAT] < 168.0f || (float)ai_Chars[i].skills[AI_SKILL_STEALTH] < 168.0f))
       found = 1;
     i++;
     if (found)
@@ -4708,8 +4708,8 @@ int ai_CheckFreeStaff(AICHAR *ch) {
         (ai_Chars[i].job == 0 || ai_Chars[i].job->kind == HE_PRODUKTION ||
          ai_Chars[i].job->kind == HE_MEISTER_PRODUKTION) &&
         !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
-        ((float)ai_Chars[i].skills[1] < 168.0f || (float)ai_Chars[i].skills[2] < 168.0f ||
-         (float)ai_Chars[i].skills[4] < 168.0f))
+        ((float)ai_Chars[i].skills[AI_SKILL_CRAFT] < 168.0f || (float)ai_Chars[i].skills[AI_SKILL_STEALTH] < 168.0f ||
+         (float)ai_Chars[i].skills[AI_SKILL_RHETORIC] < 168.0f))
       found = 1;
     i++;
     if (found)
@@ -4777,7 +4777,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
         } else {
           if (ai_Chars[i].scene &&
               ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
-            if (ai_Chars[i].skills[3] < ai_Chars[i].skills[2]) {
+            if (ai_Chars[i].skills[AI_SKILL_COMBAT] < ai_Chars[i].skills[AI_SKILL_STEALTH]) {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 3;
               cm_SendLongMessage(&msg);
@@ -4836,7 +4836,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
         } else {
           if (ai_Chars[i].scene &&
               ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
-            if (ai_Chars[i].skills[1] < ai_Chars[i].skills[2]) {
+            if (ai_Chars[i].skills[AI_SKILL_CRAFT] < ai_Chars[i].skills[AI_SKILL_STEALTH]) {
               ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[0] = ai_Chars[i].netId;
               msg.arg[1] = 1;
@@ -4844,7 +4844,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
               n--;
             } else {
               msg.arg[1] = 2;
-              if (ai_Chars[i].skills[2] < ai_Chars[i].skills[4]) {
+              if (ai_Chars[i].skills[AI_SKILL_STEALTH] < ai_Chars[i].skills[AI_SKILL_RHETORIC]) {
                 msg.arg[0] = ai_Chars[i].netId;
                 ai_Chars[i].flags1b4 &= ~0x10;
                 cm_SendLongMessage(&msg);

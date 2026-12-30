@@ -3867,11 +3867,11 @@ void sv_OpenPersonPanel(AICHAR *c) {
     if (kind == 5 || kind == 6 || kind == 7)
       d2_WinOpenPic(x - 8, 0x30, c->crestPicture, d2_LastWindow);
     if (group == 0xb || group == 0xc || group == 10) {
-      skill = c->skills[2];
+      skill = c->skills[AI_SKILL_STEALTH];
       d2_WinOpenPic(0x19, 0x7e, 0x5df, d2_LastWindow);
       sv_ValueBar(0x29, 0x7e, skill, 0x4f1);
       d2_WinOpenPic(0x19, 0x8c, 0x5e0, d2_LastWindow);
-      sv_ValueBar(0x29, 0x8c, c->skills[3], 0x4f1);
+      sv_ValueBar(0x29, 0x8c, c->skills[AI_SKILL_COMBAT], 0x4f1);
     }
   }
   d2_SetForm(sv_PanelForm, 0);

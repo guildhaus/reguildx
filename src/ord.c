@@ -1482,7 +1482,8 @@ int ord_MasterSneakOrder(AICHAR *c, ORDMSG *m) {
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_MEISTERSCHLEICHER_HILFE,
-               (c->sex != 0 ? (TXT_AEMTER_WEIBLICH + 37) : (TXT_AEMTER_MAENNLICH + 37)), TXT_TALENTE + 2);
+               (c->sex != 0 ? (TXT_AEMTER_WEIBLICH + 37) : (TXT_AEMTER_MAENNLICH + 37)),
+               TXT_TALENTE + AI_SKILL_STEALTH);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1526,7 +1527,7 @@ int ord_WarlordOrder(AICHAR *c, ORDMSG *m) {
     txt_Format(
         buf, TXT_PP_HEERFUEHRER_HILFE,
         (c->sex != 0 ? TXT_AEMTER_WEIBLICH + 35 : TXT_AEMTER_MAENNLICH + 35),
-        TXT_TALENTE + 3);
+        TXT_TALENTE + AI_SKILL_COMBAT);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1570,7 +1571,7 @@ int ord_MasterOratorOrder(AICHAR *c, ORDMSG *m) {
     txt_Format(
         buf, TXT_PP_MEISTERREDNER_HILFE,
         (c->sex != 0 ? TXT_AEMTER_WEIBLICH + 36 : TXT_AEMTER_MAENNLICH + 36),
-        TXT_TALENTE + 4);
+        TXT_TALENTE + AI_SKILL_RHETORIC);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
