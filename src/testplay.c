@@ -2926,6 +2926,59 @@ static void tp_Damaged(const TPSTEP *st, const char *line) {
   else
     netsum_Trace("testplayer: \"%s\" (condition %d)", line, b->condition);
 }
+/* OPINION's workers (netIds), which STAYED checks */
+static int tp_OpinionWorkers[24];
+static int tp_OpinionCount;
+
+/* OPINION: the player's opinion of each worker of the building set to the value, from this machine */
+static void tp_Opinion(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  int workers[0x26];
+  AICHAR *q;
+  int j;
+
+  tp_OpinionCount = 0;
+  if (b == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  gm_ListWorkers(b, workers);
+  for (j = 1; j <= 24; j++) {
+    if (workers[j] == 0xffff)
+      continue;
+    q = &ai_Chars[workers[j]];
+    cm_SendRelations(ai_Chars[b->owner].netId, q->netId, st->args[2] - gm_Opinion(b->owner, q->id), 0);
+    tp_OpinionWorkers[tp_OpinionCount++] = q->netId;
+  }
+  if (tp_OpinionCount == 0)
+    netsum_Trace("testplayer: skipped \"%s\": building %d has no workers", line, b->id);
+  else
+    netsum_Trace("testplayer: \"%s\" (building %d, %d workers)", line, b->id, tp_OpinionCount);
+}
+/* STAYED: OPINION's workers all still in the building, and no quit or theft of the building pending */
+static void tp_Stayed(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AICHAR *q;
+  int j;
+
+  if (b == 0 || tp_OpinionCount == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no building or no OPINION before", line);
+    return;
+  }
+  for (j = 0; j < tp_OpinionCount; j++) {
+    q = gm_FindChar(tp_OpinionWorkers[j]);
+    if (q == 0 || q->bld != b) {
+      netsum_Trace("testplayer: skipped \"%s\": worker %d left", line, tp_OpinionWorkers[j]);
+      return;
+    }
+  }
+  if (he_FindEvent(2, 0, HE_PERSONAL_KUENDIGEN, 3, b->id) != 0 ||
+      he_FindEvent(2, 0, HE_PERSONAL_STEHLEN, 3, b->id) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": a quit or theft is pending", line);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, %d workers)", line, b->id, tp_OpinionCount);
+}
 int tp_CaptureChoice(int building) {
   int i, k;
 
@@ -3307,6 +3360,12 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_DAMAGED:
     tp_Damaged(st, line);
+    return;
+  case TP_OPINION:
+    tp_Opinion(st, line);
+    return;
+  case TP_STAYED:
+    tp_Stayed(st, line);
     return;
   case TP_DUEL:
   case TP_OFFICEDUEL:

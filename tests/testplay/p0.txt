@@ -329,6 +329,14 @@ year 2 17:02 BUYOFFER 4.0 300 expect skipped
 # cm_StepPartyRun): its time the next morning's 06:00, so that it opens in that day's first minute, before the day's
 # save, and ends in the second; shown on this machine alone, which the test player clicks away.
 year 1 22:30 WEDDING 0 450 expect issued
+# The round's wages (main.c main_SettleRound): the foundry pays 70 percent at the middle treatment, which lowers its
+# owner's opinion of each worker by 10; set to -16 before the day ends, it makes -26 with that, the lowest that rolls
+# no quit or theft, so that the next morning, before the day's events run, every worker is there and none is about to
+# leave or steal.
+year 1 22:40 WAGE 41.0 70 expect applied
+year 1 22:42 TREATMENT 41.0 2 expect applied
+year 1 22:50 OPINION 41.0 -16 expect issued
+year 2 06:01 STAYED 41.0 expect issued
 # The player's death, insured and with an adult child: its cutscene asks whether he plays on, which the test player
 # does; the answer is the death party's input, taken on every machine before the estate could pass on.
 year 2 17:10 DEATH 0 0 0 expect issued

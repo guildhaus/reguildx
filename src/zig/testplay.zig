@@ -209,6 +209,12 @@
 //!                                  the script waits up to 2 hours for such a building
 //!   DAMAGED <type>.<n> <value>     a check that sends nothing: issued while the condition of the building of any
 //!                                  owner (AIBLD.condition) is below the value, skipped otherwise (a riot's end)
+//!   OPINION <type>.<n> <value>     the player's opinion of each worker of his building (gm_ListWorkers' two job
+//!                                  ranks, as the round's wages take them) set to the value (cm_SendRelations)
+//!   STAYED <type>.<n>              a check that sends nothing: issued while every worker of the last OPINION still
+//!                                  works in the building and no event 0x33 (he quits) or 0x34 (he steals) of the
+//!                                  building is pending, skipped otherwise (the round's quit roll, main.c
+//!                                  main_SettleRound)
 //!   DUEL <k>                       half an hour later a duel against the k-th other living player character (as
 //!                                  FIGHT's), the party an insult's challenge taken up posts (he_person.c
 //!                                  he_RunInsult), the player its host and its first duellist; it runs shared
@@ -614,6 +620,8 @@ pub const commands = [_]Command{
     .{ .name = "CAPTURE", .sig = "av", .player = false },
     .{ .name = "AICAPTURE", .sig = "", .player = false },
     .{ .name = "DAMAGED", .sig = "av", .player = false },
+    .{ .name = "OPINION", .sig = "bv", .player = false },
+    .{ .name = "STAYED", .sig = "b", .player = false },
 };
 
 pub const max_steps = 256;

@@ -4255,7 +4255,7 @@ void main_SettleRound(unsigned short pl) {
               if (workers[1 + pass * 12 + j] != 0xffff) {
                 AICHAR *q = &ai_Chars[workers[1 + pass * 12 + j]];
                 signed char rel = 0;
-                int m;
+                int m, before;
 
                 if (q->scene == 0) {
                   if (q->bld2 != 0) {
@@ -4294,13 +4294,16 @@ void main_SettleRound(unsigned short pl) {
                   rel += 1;
                 else if (p->treatment > 2 && gm_Opinion(pl, q->id) > -0x78)
                   rel -= 1;
+                /* the port's: the opinion before the send, which the round's region applies in place; the
+                   original's send came back later, so its gm_Opinion + rel after the send was this */
+                before = gm_Opinion(pl, q->id);
                 if (rel != 0) {
                   cm_SendRelations(ai_Chars[pl].netId, q->netId, rel, 0);
                 }
                 cm_BeginFieldBlock(q, q->netId);
                 cm_AddFieldDelta(4, 1, 0x19c, &wage);
                 cm_SendFieldDeltas();
-                m = gm_Opinion(pl, q->id) + rel;
+                m = before + rel;
                 if (m < -0x1a) {
                   if (-(int)(util_Random(0x4a)) < m) {
                     if (util_Random(100) > 0x32) {
