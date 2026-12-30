@@ -13,10 +13,13 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   day's town routines are due, the applicants' next sex and the parties' shared runs (each by its party's id: stage and
   answers, then in a part of their own the deadline tick, the answer slots asked and those done, then in another the
   phase, the run's generator and its kind's state: a trial's plan and answers, a duel's scores and turns, an auction's
-  bids). A run of a save without the tick part gets its humans asked and its deadline as if it opened at the load; one
-  without the phase part is in its first phase, its generator the party's seed. A save without the block loads with
-  simrng seeded 0, the streams unseeded and the homes taken from the netId share; one whose block ends early leaves the
-  missing parts at those defaults.
+  bids), then the cannon balls' flight that the original's effects record leaves out (gv.c `gv_GetFlights`: each slot's
+  flags but the shooter's machine's, each ball's position). A run of a save without the tick part gets its humans
+  asked and its deadline as if it opened at the load; one without the phase part is in its first phase, its generator
+  the party's seed. A save without the flight part has its cannon balls stand still, each at its start, as the
+  original's load in a fresh process left them. A save without the block loads with simrng seeded 0, the streams
+  unseeded and the homes taken from the netId share; one whose block ends early leaves the missing parts at those
+  defaults.
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL2` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's

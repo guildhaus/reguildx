@@ -390,6 +390,38 @@ int gv_ReadEffects(struct VFSFILE *f, int v) {
   }
   return 1;
 }
+/* the slots' flags but the sender's (1, the machine whose cannon window shot) and their parts' positions: the
+   original saved neither, so a loaded ball flew on, if at all, from what the process last held */
+void gv_GetFlights(int flags[8], float pos[8][3][4]) {
+  int i, j;
+
+  for (i = 0; i < 8; i++) {
+    flags[i] = gv_Effects[i].flags & ~1;
+    for (j = 0; j < 3; j++) {
+      memcpy(pos[i][j], &gv_Effects[i].parts[j].pos, sizeof(pos[i][j]));
+      if (gv_Effects[i].id != -1 && gv_Effects[i].parts[j].state == 1)
+        netsum_Trace("save: a ball of slot %d in flight at step %u", gv_Effects[i].id, gv_Effects[i].parts[j].steps);
+    }
+  }
+}
+/* a save without them has its slots stand still, as a fresh process of the original loaded them, each ball at its
+   start, alike on every machine */
+void gv_SetFlights(const int flags[8], const float pos[8][3][4]) {
+  int i, j;
+
+  for (i = 0; i < 8; i++) {
+    gv_Effects[i].flags = flags != 0 ? flags[i] : 0;
+    for (j = 0; j < 3; j++) {
+      if (pos != 0)
+        memcpy(&gv_Effects[i].parts[j].pos, pos[i][j], sizeof(pos[i][j]));
+      else
+        memcpy(&gv_Effects[i].parts[j].pos, &gv_Effects[i].parts[j].posStart, sizeof(pos[i][j]));
+      if (gv_Effects[i].id != -1 && gv_Effects[i].parts[j].state == 1)
+        netsum_Trace("load: a ball of slot %d in flight at step %u%s", gv_Effects[i].id,
+                     gv_Effects[i].parts[j].steps, pos != 0 ? "" : ", standing at its start");
+    }
+  }
+}
 /* 0x4eddf0, resets the effect slots gv_Effects: all zero, then id -1 and the floats f08 / f0c / f10 = 1.0; gv_LastTime := ai_Time_rec;
    clears the cannon scene state (8 ints from gv_Cannon.bld) and sets gv_Cannon.bld to -1 */
 

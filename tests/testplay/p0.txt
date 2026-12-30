@@ -371,3 +371,6 @@ year 1 11:40 VISIT 50.1 75 expect issued
 # spent then do not matter): every machine flies it from the turn its message comes, lands it at the same step,
 # short of the target on a building it damages, and books the damage in place.
 year 2 17:05 CANNON 4.0 50.1 expect issued
+# A quicksave while that ball flies: the save holds its flight, which a game loaded from it (--load QUICKSAVE) flies
+# on to the same landing on both machines.
+year 2 17:06 QUICKSAVE expect issued

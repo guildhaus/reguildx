@@ -160,6 +160,10 @@ int gv_EffectNotifyOwner(
         a); /* 0x4ed3f0, the default effect slot callback: tells the owner of the current record's building */
 int gv_WriteEffects(struct VFSFILE *f);       /* 0x4ed480 */
 int gv_ReadEffects(struct VFSFILE *f, int v); /* 0x4ed910 */
+/* the port's: what of the slots' flight gv_WriteEffects leaves out, which the save's shared block keeps (ls.c) */
+void gv_GetFlights(int flags[8], float pos[8][3][4]);
+/* after gv_ReadEffects; 0 for a save without them */
+void gv_SetFlights(const int flags[8], const float pos[8][3][4]);
 void unk_ResetEffectSlots(void);              /* 0x4eddf0 */
 void gv_FreeEffectObjects(void);              /* 0x4ede70 */
 GVEFFECT *gv_FindEffect(int id);              /* 0x4eded0 */

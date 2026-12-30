@@ -1454,14 +1454,18 @@ typedef struct LSSTATE {
   unsigned partyRunTicks[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS];
   /* appended: their phases, generators and kinds' states */
   int partyRunPhases[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS];
+  /* appended: the cannon balls' flight that the effects' record leaves out (gv.h gv_GetFlights) */
+  int cannonFlags[8];
+  float cannonPos[8][3][4];
 } LSSTATE;
-/* what a save of the block's first, second, third, fifth, sixth and seventh version holds */
+/* what a save of the block's first, second, third, fifth, sixth, seventh and eighth version holds */
 #define LS_STATE_V1 offsetof(LSSTATE, ai)
 #define LS_STATE_V2 offsetof(LSSTATE, aiMore)
 #define LS_STATE_V3 offsetof(LSSTATE, townDayDue)
 #define LS_STATE_V5 offsetof(LSSTATE, partyRuns)
 #define LS_STATE_V6 offsetof(LSSTATE, partyRunTicks)
 #define LS_STATE_V7 offsetof(LSSTATE, partyRunPhases)
+#define LS_STATE_V8 offsetof(LSSTATE, cannonFlags)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
@@ -1482,6 +1486,7 @@ static int ls_WriteGameState(VFSFILE *f) {
   s.townDayDue = he_TownDayIsDue();
   s.applicantFlip = amt_Flip;
   cm_SavePartyRuns(s.partyRuns, s.partyRunTicks, s.partyRunPhases);
+  gv_GetFlights(s.cannonFlags, s.cannonPos);
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1657,7 +1662,7 @@ static int ls_FindLocal(const unsigned char *data, unsigned int size) {
    parts' start unseeded; one before its fourth version has the day's town routines made; one before its fifth
    version draws the next applicant's sex (amt.h AMT_FLIP_DRAW); one before its sixth has no party's shared run
    begun (cmscene.c: a party past its time opens at the next minute); one before its seventh has its open runs' ticks
-   and humans asked taken anew */
+   and humans asked taken anew; one before its eighth has its cannon balls stand still (gv_SetFlights) */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1672,6 +1677,7 @@ static void ls_ReadGameState(VFSFILE *h) {
     he_SetTownDayDue(0);
     amt_Flip = AMT_FLIP_DRAW;
     cm_LoadPartyRuns(s.partyRuns, 0, 0);
+    gv_SetFlights(0, 0);
     return;
   }
   simrng_Set(s.simState, s.simInc, s.simDraws);
@@ -1697,6 +1703,10 @@ static void ls_ReadGameState(VFSFILE *h) {
   he_SetTownDayDue(s.townDayDue);
   amt_Flip = n >= LS_STATE_V5 ? s.applicantFlip : AMT_FLIP_DRAW;
   cm_LoadPartyRuns(s.partyRuns, n > LS_STATE_V6 ? s.partyRunTicks : 0, n > LS_STATE_V7 ? s.partyRunPhases : 0);
+  if (n > LS_STATE_V8)
+    gv_SetFlights(s.cannonFlags, s.cannonPos);
+  else
+    gv_SetFlights(0, 0);
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }
