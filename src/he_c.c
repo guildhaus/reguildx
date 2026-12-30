@@ -925,7 +925,7 @@ void he_AllocTransport(HEEVENT *e) {
     }
     o->flags13 |= 0x40;
     cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x40, 0);
-    o->cart.job24 = e;
+    o->cart.job24 = he_EventRef(e);
     e->fromId = o->objId;
     if ((o->cart.flags20 & 1) != 0) {
       gm_CartGoodsList(o, &goods);

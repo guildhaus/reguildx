@@ -3236,7 +3236,7 @@ int ls_FixupAfterLoad(void) {
     } else if (j->kind == HE_TRANSPORT) {
       o = gm_FindObjectInst(j->fromId);
       if (o != 0)
-        o->cart.job24 = j;
+        o->cart.job24 = he_EventRef(j);
     } else if (j->kind == HE_SENSENMANN) {
       j->argc8 = 0;
       j->wordcc = 0;

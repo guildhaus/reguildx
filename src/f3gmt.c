@@ -2791,7 +2791,7 @@ void gm_FreeObject(AIOBJ *obj) {
   int saved;
 
   saved = d3_CurrentScene;
-  job = obj->cart.job24;
+  job = he_EventOf(obj->cart.job24);
   if (job != 0 && (job->opts & HE_OPT_POST) != 0)
     he_View(job)->exSlot = cm_SendExSetHE(-1, job);
   model = AI_OBJ_VIEW(obj)->sceneObj;
@@ -8257,7 +8257,6 @@ unsigned short gm_aStartRankTree[64]; /* 0x770b00 */
 int gm_CntNodeTree; /* 0x7d6a40, the number of family records */
 GMMARKET gm_Markets
     [5]; /* 0x7d6a60, the five town markets (four header ints, then 0x55 goods records of 0x80 bytes) */
-AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the original's heap block 0x7e3f34 */
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */

@@ -702,7 +702,6 @@ comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
     if (builtin.cpu.arch == .x86) {
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
-        std.debug.assert(@sizeOf(c.AIOBJ) == 0x33);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
         std.debug.assert(@sizeOf(c.AIBTYPE) == 0x24d);
         std.debug.assert(@sizeOf(c.AIGOOD) == 0x41);
@@ -858,15 +857,23 @@ pub const Master = struct {
 };
 
 /// r at the end of the list, as gm_CreateObject links a new object
-fn appendTo(w: World, list: *align(1) [*c]c.AIOBJ, r: *c.AIOBJ) void {
-    const head: ?*c.AIOBJ = list.*;
-    if (head) |first| {
+fn appendTo(w: World, list: *align(1) ?*c.AIOBJ, r: *the_world.Object) void {
+    if (objectOf(list.*)) |first| {
         var last = first;
-        while (@as(?*c.AIOBJ, w.links(last).next)) |next| last = next;
-        w.links(last).next = r;
+        while (objectOf(w.links(last).next)) |next| last = next;
+        w.links(last).next = objectToC(r);
     } else {
-        list.* = r;
+        list.* = objectToC(r);
     }
+}
+
+/// an object as C's lists point at it (ai_ObjectLinks, AICHAR.inventory), whose translation for Zig knows only its tag
+fn objectOf(p: ?*c.AIOBJ) ?*the_world.Object {
+    return @ptrCast(@alignCast(p));
+}
+
+fn objectToC(o: *the_world.Object) *c.AIOBJ {
+    return @ptrCast(o);
 }
 
 /// a building as C's records point at it (AICHAR.workplace, residence), whose translation for Zig knows only its tag
@@ -883,60 +890,60 @@ fn setFlag(flags: *align(1) u32, flag: u32, on: bool) void {
 }
 
 pub const Object = struct {
-    raw: *c.AIOBJ,
+    raw: *the_world.Object,
 
     pub fn id(o: Object) ObjectId {
-        return @fromBackingInt(o.raw.objId);
+        return @fromBackingInt(o.raw.obj_id);
     }
 
     pub fn escort(o: Object) i32 {
-        return cField(o.raw, "cart.escort").*;
+        return o.raw.data.cart.escort;
     }
 
     pub fn setEscort(o: Object, v: CartEscort) void {
-        cField(o.raw, "cart.escort").* = @intCast(v.kind);
+        o.raw.data.cart.escort = @intCast(v.kind);
     }
 
     pub fn patrolLevel(o: Object) i32 {
-        return cField(o.raw, "cart.patrolLevel").*;
+        return o.raw.data.cart.patrol_level;
     }
 
     pub fn setPatrolLevel(o: Object, v: CartPatrolLevel) void {
-        cField(o.raw, "cart.patrolLevel").* = v.level;
+        o.raw.data.cart.patrol_level = v.level;
     }
 
     pub fn patrolOn(o: Object) i32 {
-        return cField(o.raw, "cart.patrolOn").*;
+        return o.raw.data.cart.patrol_on;
     }
 
     pub fn setPatrolOn(o: Object, v: CartPatrol) void {
-        cField(o.raw, "cart.patrolOn").* = @backingInt(v);
+        o.raw.data.cart.patrol_on = @backingInt(v);
     }
 
     pub fn reserve(o: Object) u32 {
-        return cField(o.raw, "reserve").*;
+        return o.raw.data.store.reserve;
     }
 
     pub fn setReserve(o: Object, v: GoodsReserve) void {
-        cField(o.raw, "reserve").* = v.quarters;
+        o.raw.data.store.reserve = v.quarters;
     }
 
     /// a salon's (World.isSalon): the next feast's menu
     pub fn feastMenu(o: Object) u8 {
-        return cField(o.raw, "feast.essen").*;
+        return o.raw.data.feast.essen;
     }
 
     pub fn setFeastMenu(o: Object, v: FeastPick) void {
-        cField(o.raw, "feast.essen").* = v.rank;
+        o.raw.data.feast.essen = v.rank;
     }
 
     /// a salon's (World.isSalon): the next feast's musicians
     pub fn feastMusic(o: Object) u8 {
-        return cField(o.raw, "feast.musik").*;
+        return o.raw.data.feast.musik;
     }
 
     pub fn setFeastMusic(o: Object, v: FeastPick) void {
-        cField(o.raw, "feast.musik").* = v.rank;
+        o.raw.data.feast.musik = v.rank;
     }
 };
 
@@ -1635,7 +1642,7 @@ pub const MoneyHolder = union(enum) {
     building: Building,
     object: Object,
 
-    fn list(h: MoneyHolder, w: World) *align(1) [*c]c.AIOBJ {
+    fn list(h: MoneyHolder, w: World) *align(1) ?*c.AIOBJ {
         return switch (h) {
             .player => |p| cField(p.raw, "inventory"),
             .building => |b| w.objectsOf(b),
@@ -1649,7 +1656,7 @@ pub const MoneyHolder = union(enum) {
         return switch (h) {
             .player => |p| @bitCast(p.raw.netId),
             .building => |b| b.raw.id,
-            .object => |o| o.raw.objId,
+            .object => |o| o.raw.obj_id,
         };
     }
 
@@ -1658,7 +1665,7 @@ pub const MoneyHolder = union(enum) {
     fn holderId(h: MoneyHolder) i32 {
         return switch (h) {
             .player, .building => h.id(),
-            .object => |o| o.raw.holderId,
+            .object => |o| o.raw.holder_id,
         };
     }
 };
@@ -1673,10 +1680,10 @@ pub const ObjectCounters = struct {
 pub const World = struct {
     buildings: []the_world.Building,
     /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
-    building_objects: [][*c]c.AIOBJ,
+    building_objects: []?*c.AIOBJ,
     chars: []c.AICHAR,
     building_types: []const c.AIBTYPE = &.{},
-    objects: []c.AIOBJ = &.{},
+    objects: []the_world.Object = &.{},
     /// each object's place among the lists, by its place in objects (ai_ObjectLinks)
     object_links: []c.AIOBJLINKS = &.{},
     object_types: []const c.AIGOOD = &.{},
@@ -1723,7 +1730,7 @@ pub const World = struct {
             .building_objects = &c.ai_BuildingObjects,
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
-            .objects = &c.ai_Objects,
+            .objects = the_world.objects,
             .object_links = &c.ai_ObjectLinks,
             .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
             .player_records = the_world.player_records,
@@ -1970,7 +1977,7 @@ pub const World = struct {
     }
 
     fn hireTarget(o: ?Object) c_int {
-        return if (o) |x| x.raw.objId else c.HE_HIRE_MAIN_OBJECT;
+        return if (o) |x| x.raw.obj_id else c.HE_HIRE_MAIN_OBJECT;
     }
 
     /// of what he_StartWorkerHire makes, the record's kind, id, building, player, row, target and title: for the
@@ -2020,14 +2027,14 @@ pub const World = struct {
     /// currency's objects in its list, not in the lists they hold.
     pub fn money(w: World, h: MoneyHolder) i32 {
         var sum: i32 = 0;
-        var at: ?*c.AIOBJ = h.list(w).*;
-        while (at) |o| : (at = w.links(o).next) {
+        var at = objectOf(h.list(w).*);
+        while (at) |o| : (at = objectOf(w.links(o).next)) {
             if (o.id == w.currency and w.isMoney(o)) sum +%= o.count;
         }
         return sum;
     }
 
-    fn isMoney(w: World, o: *const c.AIOBJ) bool {
+    fn isMoney(w: World, o: *const the_world.Object) bool {
         return o.id < w.object_types.len and w.object_types[o.id].type == c.AI_GOODS_MONEY;
     }
 
@@ -2043,7 +2050,7 @@ pub const World = struct {
         // gm_AddObjekt makes nothing of the prototype 0
         if (w.currency == 0) return error.NoCurrency;
         const n: i32 = amount.units;
-        var paying: ?*c.AIOBJ = null;
+        var paying: ?*the_world.Object = null;
         if (payer) |h| {
             if (w.money(h) < n) return error.NoMoney;
             const o = w.firstOf(h.list(w).*, w.currency) orelse return error.NoMoney;
@@ -2071,24 +2078,24 @@ pub const World = struct {
     }
 
     /// the object's place among the lists, o one of objects
-    fn links(w: World, o: *const c.AIOBJ) *c.AIOBJLINKS {
-        return &w.object_links[(@intFromPtr(o) - @intFromPtr(w.objects.ptr)) / @sizeOf(c.AIOBJ)];
+    fn links(w: World, o: *const the_world.Object) *c.AIOBJLINKS {
+        return &w.object_links[(@intFromPtr(o) - @intFromPtr(w.objects.ptr)) / @sizeOf(the_world.Object)];
     }
 
-    fn objectsOf(w: World, b: Building) *[*c]c.AIOBJ {
+    fn objectsOf(w: World, b: Building) *?*c.AIOBJ {
         return &w.building_objects[(@intFromPtr(b.raw) - @intFromPtr(w.buildings.ptr)) / @sizeOf(the_world.Building)];
     }
 
-    fn firstOf(w: World, head: [*c]c.AIOBJ, proto: u16) ?*c.AIOBJ {
+    fn firstOf(w: World, head: ?*c.AIOBJ, proto: u16) ?*the_world.Object {
         // as gm_Query(list, 1, 0, proto): the list itself, not the lists its objects hold
-        var at: ?*c.AIOBJ = head;
-        while (at) |o| : (at = w.links(o).next) {
+        var at = objectOf(head);
+        while (at) |o| : (at = objectOf(w.links(o).next)) {
             if (o.id == proto) return o;
         }
         return null;
     }
 
-    fn freeObject(w: World) ?*c.AIOBJ {
+    fn freeObject(w: World) ?*the_world.Object {
         // as f3gmt.c gm_FindFreeObject
         for (w.objects) |*o| {
             if (o.id == 0) return o;
@@ -2096,17 +2103,17 @@ pub const World = struct {
         return null;
     }
 
-    fn removeObject(w: World, list: *align(1) [*c]c.AIOBJ, o: *c.AIOBJ) void {
+    fn removeObject(w: World, list: *align(1) ?*c.AIOBJ, o: *the_world.Object) void {
         // as f3gmt.c gm_RemoveObject of o's prototype, whose first object o is; gm_FreeList unlinks a held list
         // without freeing its records, gm_FreeObjectExtra frees only a cart's route
         const l = w.links(o);
         l.list = null;
-        if (list.* == o) {
+        if (objectOf(list.*) == o) {
             list.* = l.next;
         } else {
-            var at: ?*c.AIOBJ = list.*;
-            while (at) |prev| : (at = w.links(prev).next) {
-                if (w.links(prev).next == o) {
+            var at = objectOf(list.*);
+            while (at) |prev| : (at = objectOf(w.links(prev).next)) {
+                if (objectOf(w.links(prev).next) == o) {
                     w.links(prev).next = l.next;
                     break;
                 }
@@ -2116,21 +2123,21 @@ pub const World = struct {
         w.object_counters.?.in_use.* -= 1;
     }
 
-    fn createObject(w: World, h: MoneyHolder, r: *c.AIOBJ, proto: u16, n: i32) void {
+    fn createObject(w: World, h: MoneyHolder, r: *the_world.Object, proto: u16, n: i32) void {
         // as f3gmt.c gm_CreateObject for a prototype without start values of its own
         const counters = w.object_counters.?;
         appendTo(w, h.list(w), r);
         r.id = proto;
-        r.objId = counters.next_id.*;
+        r.obj_id = counters.next_id.*;
         counters.next_id.* += 1;
-        r.holderId = h.holderId();
-        r.ownerId = h.id();
+        r.holder_id = h.holderId();
+        r.owner_id = h.id();
         r.count = n;
         r.fill = c.AI_OBJ_FULL;
         r.flags13 = 0;
         w.links(r).* = .{};
         counters.in_use.* += 1;
-        cField(r, "kindData").* = @splat(0);
+        r.data = .{ .kind_data = @splat(0) };
     }
 
     /// Whether o is a wine cellar, the room of a home whose list holds the owner's hidden money (lc.c
@@ -2268,7 +2275,7 @@ pub const World = struct {
     pub fn object(w: World, id: ObjectId) ?Object {
         // as f3gmt.c gm_FindById finds an object; a free record's prototype (AIOBJ.id) is 0
         for (w.objects) |*o| {
-            if (o.id != 0 and o.objId == @backingInt(id)) return .{ .raw = o };
+            if (o.id != 0 and o.obj_id == @backingInt(id)) return .{ .raw = o };
         }
         return null;
     }
@@ -2281,7 +2288,7 @@ pub const World = struct {
 
     pub fn objectOwner(w: World, o: Object) ?CharId {
         // as f3gmt.c gm_ObjectOwnerNo; AIOBJ.holderId is a character's netId or a building's id
-        const holder = o.raw.holderId;
+        const holder = o.raw.holder_id;
         if (w.charWithNetId(holder)) |ch| return CharId.of(ch.id);
         const b = w.building(@fromBackingInt(holder)) orelse return null;
         return b.owner();
@@ -2304,7 +2311,7 @@ pub const World = struct {
     /// The object whose list holds o (AIOBJ.ownerId); null when a character or a building holds it.
     pub fn objectHolder(w: World, o: Object) ?Object {
         // f3gmt.c gm_FindById looks an id up among the characters' netIds first, then the buildings, then the objects
-        const id = o.raw.ownerId;
+        const id = o.raw.owner_id;
         if (w.charWithNetId(id) != null or w.building(@fromBackingInt(id)) != null) return null;
         return w.object(@fromBackingInt(id));
     }
@@ -2314,7 +2321,7 @@ pub const World = struct {
         // as f3gmt.c gm_ObjectBuilding; the bound only stops a list that holds itself
         var at = o;
         for (0..w.objects.len) |_| {
-            const id = at.raw.ownerId;
+            const id = at.raw.owner_id;
             if (w.charWithNetId(id) != null) return null;
             if (w.building(@fromBackingInt(id))) |b| return b;
             at = w.object(@fromBackingInt(id)) orelse return null;
@@ -2455,10 +2462,10 @@ pub const World = struct {
 /// A small World of its own for tests (apply.zig's): records set up by value, no C types outside this file.
 pub const TestWorld = struct {
     buildings: [4]the_world.Building = @splat(.{}),
-    building_objects: [4][*c]c.AIOBJ = @splat(null),
+    building_objects: [4]?*c.AIOBJ = @splat(null),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
-    objects: [8]c.AIOBJ = @splat(.{}),
+    objects: [8]the_world.Object = @splat(.{}),
     object_links: [8]c.AIOBJLINKS = @splat(.{}),
     object_types: [object_types]c.AIGOOD = @splat(.{}),
     player_records: [c.AI_PLAYER_RECORDS]the_world.PlayerRecord = @splat(std.mem.zeroes(the_world.PlayerRecord)),
@@ -2791,9 +2798,9 @@ pub const TestWorld = struct {
     /// first_object_id down, apart from those World.moveMoney makes.
     pub fn addMoney(t: *TestWorld, i: usize, h: MoneyHolder, count: i32) Object {
         const r = &t.objects[i];
-        r.* = .{ .id = currency, .objId = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
-        r.ownerId = h.id();
-        r.holderId = h.holderId();
+        r.* = .{ .id = currency, .obj_id = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
+        r.owner_id = h.id();
+        r.holder_id = h.holderId();
         appendTo(t.world(), h.list(t.world()), r);
         t.objects_in_use += 1;
         return .{ .raw = r };
@@ -2806,10 +2813,10 @@ pub const TestWorld = struct {
     /// The holder's objects in list order, as their objIds, up to out's length.
     pub fn listIds(t: *TestWorld, h: MoneyHolder, out: []i32) []i32 {
         var n: usize = 0;
-        var at: ?*c.AIOBJ = h.list(t.world()).*;
-        while (at) |o| : (at = t.world().links(o).next) {
+        var at = objectOf(h.list(t.world()).*);
+        while (at) |o| : (at = objectOf(t.world().links(o).next)) {
             if (n == out.len) break;
-            out[n] = o.objId;
+            out[n] = o.obj_id;
             n += 1;
         }
         return out[0..n];
@@ -2881,7 +2888,7 @@ pub const TestWorld = struct {
     /// holder: a character's netId or a building's id (AIOBJ.holderId)
     pub fn addCart(t: *TestWorld, i: usize, id: i32, holder: i32, escort: CartEscort) Object {
         t.object_types[c.ob_KARREN].type = c.AI_GOODS_CART;
-        t.objects[i] = .{ .id = c.ob_KARREN, .objId = id, .holderId = holder };
+        t.objects[i] = .{ .id = c.ob_KARREN, .obj_id = id, .holder_id = holder };
         const o: Object = .{ .raw = &t.objects[i] };
         o.setEscort(escort);
         return o;
@@ -2889,13 +2896,13 @@ pub const TestWorld = struct {
 
     /// ob_EISEN: no cart, as addCart marks only ob_KARREN a cart in object_types
     pub fn addObject(t: *TestWorld, i: usize, id: i32, holder: i32) Object {
-        t.objects[i] = .{ .id = c.ob_EISEN, .objId = id, .holderId = holder };
+        t.objects[i] = .{ .id = c.ob_EISEN, .obj_id = id, .holder_id = holder };
         return .{ .raw = &t.objects[i] };
     }
 
     pub fn addStore(t: *TestWorld, i: usize, id: i32, b: Building) Object {
         t.object_types[c.ob_LAGERFLAECHE].type = c.AI_GOODS_PRODUCTION_STORE;
-        t.objects[i] = .{ .id = c.ob_LAGERFLAECHE, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
+        t.objects[i] = .{ .id = c.ob_LAGERFLAECHE, .obj_id = id, .owner_id = b.raw.id, .holder_id = b.raw.id };
         return .{ .raw = &t.objects[i] };
     }
 
@@ -2917,7 +2924,7 @@ pub const TestWorld = struct {
     }
 
     fn addRoom(t: *TestWorld, i: usize, id: i32, proto: u16, b: Building) Object {
-        t.objects[i] = .{ .id = proto, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
+        t.objects[i] = .{ .id = proto, .obj_id = id, .owner_id = b.raw.id, .holder_id = b.raw.id };
         appendTo(t.world(), t.world().objectsOf(b), &t.objects[i]);
         t.objects_in_use += 1;
         return .{ .raw = &t.objects[i] };
@@ -2926,13 +2933,13 @@ pub const TestWorld = struct {
     /// holder: the id of the object, building or character whose list holds the goods (AIOBJ.ownerId)
     pub fn addGoods(t: *TestWorld, i: usize, id: i32, holder: i32) Object {
         const o = t.addObject(i, id, holder);
-        o.raw.ownerId = holder;
+        o.raw.owner_id = holder;
         return o;
     }
 
     /// holder: the id of the object, building or character whose list holds o (AIOBJ.ownerId)
     pub fn setListHolder(_: *TestWorld, o: Object, holder: i32) void {
-        o.raw.ownerId = holder;
+        o.raw.owner_id = holder;
     }
 
     /// All object records as bytes: equal before and after shows that nothing wrote any of them.
@@ -3081,8 +3088,9 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AICHAR", c.AICHAR },   .{ "AIOBJ", c.AIOBJ },   .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AITIME", c.AITIME },
+        .{ "AICHAR", c.AICHAR },   .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD },
+        .{ "AITIME", c.AITIME },
     } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } } ++
         .{.{ "HEEVENTTAIL", c.HEEVENTTAIL }};
     var checked: usize = 0;
@@ -3204,7 +3212,7 @@ test "game: ai_Chars, ai_Buildings and ai_Objects" {
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
     try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
-    try std.testing.expectEqual(@as([*]c.AIOBJ, &c.ai_Objects), w.objects.ptr);
+    try std.testing.expectEqual(@as([*]the_world.Object, the_world.objects), w.objects.ptr);
     try std.testing.expectEqual(@as(usize, max_objects), w.objects.len);
     try std.testing.expectEqual(@as([*]c.AIOBJLINKS, &c.ai_ObjectLinks), w.object_links.ptr);
     try std.testing.expectEqual(@as(usize, max_objects), w.object_links.len);
@@ -3557,7 +3565,7 @@ test "isStore, objectHolder, objectBuilding: the store holding goods and its bui
     try std.testing.expectEqual(null, w.objectBuilding(by_char));
     try std.testing.expectEqual(null, w.objectBuilding(lost));
     // a list that holds itself: no building
-    store.raw.ownerId = 900;
+    store.raw.owner_id = 900;
     try std.testing.expectEqual(null, w.objectBuilding(goods));
 }
 
@@ -3632,7 +3640,7 @@ test "building: the first used record with the id" {
     blds[1] = .{ .type = 3, .id = 5 };
     blds[2] = .{ .type = 4, .id = 7 };
     blds[3] = .{ .type = 5, .id = 7 };
-    var heads: [4][*c]c.AIOBJ = @splat(null);
+    var heads: [4]?*c.AIOBJ = @splat(null);
     const w: World = .{ .buildings = &blds, .building_objects = &heads, .chars = &.{} };
     try std.testing.expectEqual(&blds[2], w.building(@fromBackingInt(@intCast(7))).?.raw);
     try std.testing.expectEqual(&blds[1], w.building(@fromBackingInt(@intCast(5))).?.raw);
@@ -3872,7 +3880,7 @@ test "money: the currency's objects of the list, not other goods, not a held lis
     _ = t.world();
     // money in the list of an object of the list
     const held = t.addMoney(3, .{ .building = s.b.building }, 1);
-    t.object_links[0].list = held.raw;
+    t.object_links[0].list = objectToC(held.raw);
     try std.testing.expectEqual(@as(i32, 320), s.w.money(s.p));
     try std.testing.expectEqual(@as(i32, 1), s.w.money(s.b));
 }
@@ -3887,9 +3895,9 @@ test "moveMoney: a new object for a payee without one, the payer's object gone a
     // gm_CreateObject's record: the first free one, the next id, the building as holder and owner, full
     const made = t.objects[1];
     try std.testing.expectEqual(@as(c_ushort, TestWorld.currency), made.id);
-    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id), made.objId);
-    try std.testing.expectEqual(@as(c_int, 420), made.ownerId);
-    try std.testing.expectEqual(@as(c_int, 420), made.holderId);
+    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id), made.obj_id);
+    try std.testing.expectEqual(@as(c_int, 420), made.owner_id);
+    try std.testing.expectEqual(@as(c_int, 420), made.holder_id);
     try std.testing.expectEqual(@as(u8, c.AI_OBJ_FULL), made.fill);
     try std.testing.expectEqual(@as(i32, TestWorld.first_object_id + 1), t.next_object_id);
     try std.testing.expectEqual(@as(c_int, 2), t.objects_in_use);
@@ -3909,10 +3917,10 @@ test "moveMoney: the payer's object unlinked from the middle of its list, its re
     const s = moneyWorld(&t);
     const before = t.addGoods(0, 900, 623);
     const p = s.p.player;
-    p.raw.inventory = before.raw;
+    p.raw.inventory = objectToC(before.raw);
     _ = t.addMoney(1, s.p, 70);
     const after = t.addGoods(2, 901, 623);
-    t.object_links[1].next = after.raw;
+    t.object_links[1].next = objectToC(after.raw);
     t.objects_in_use = 3;
     // the table is full but for the record the payer frees
     for (t.objects[3..]) |*o| o.id = c.ob_EISEN;
@@ -3954,8 +3962,8 @@ test "moveMoney: an object's list, a new object there held by the object's own h
     // not counted in the building's own list, which holds the room
     try std.testing.expectEqual(@as(i32, 0), s.w.money(s.b));
     const made = t.objects[1];
-    try std.testing.expectEqual(@as(c_int, 430), made.ownerId);
-    try std.testing.expectEqual(@as(c_int, 420), made.holderId);
+    try std.testing.expectEqual(@as(c_int, 430), made.owner_id);
+    try std.testing.expectEqual(@as(c_int, 420), made.holder_id);
     try s.w.moveMoney(room, s.p, Money.fromInt(200).?);
     try std.testing.expectEqual(@as(i32, 500), s.w.money(s.p));
     var ids: [4]i32 = undefined;

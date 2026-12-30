@@ -9,7 +9,7 @@ const world = @import("world.zig");
 const command = @import("command.zig");
 
 pub const CBuilding = @import("world").Building;
-pub const CObject = c.AIOBJ;
+pub const CObject = @import("world").Object;
 pub const CEvent = @import("world").Event;
 pub const CChar = c.AICHAR;
 pub const CSysMessage = c.G17SYSMSG;

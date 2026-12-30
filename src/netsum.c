@@ -217,7 +217,7 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
     /* a cart: its data holds pointers (job24, route) */
     ns_Int(r, "cartBld", o->cart.bldId);
     ns_Hex(r, "flags20", (unsigned char)o->cart.flags20);
-    ns_Int(r, "job24", (int)ns_JobId(o->cart.job24));
+    ns_Int(r, "job24", (int)ns_JobId(he_EventOf(o->cart.job24)));
     ns_Int(r, "escort", o->cart.escort);
     ns_Int(r, "routeIdx", o->cart.routeIdx);
     ns_Uint(r, "patrolLevel", o->cart.patrolLevel);

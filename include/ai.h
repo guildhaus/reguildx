@@ -184,7 +184,6 @@ extern AIBTYPE *ai_BTypesPtr;   /* 0x7e3f30, the building types */
 #define AI_MAX_OBJECTS 0x5008
 extern AIGOOD
     *ai_Goods;        /* 0x91aaf0, the goods: AIGOOD records, 0x41 bytes each */
-extern AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the object instances (AIOBJ.id 0: free) */
 extern AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 #define AI_OBJ_VIEW(o) (&ai_ObjectViews[(o) - ai_Objects])
 extern AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];

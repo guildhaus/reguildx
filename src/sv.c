@@ -4116,8 +4116,8 @@ void sv_RefreshPanel(void) {
   d2_SetForm(sv_PanelForm, 2);
   SV_CLEAR_PANEL_WIDGETS(i)
   d2_RemoveWindowObjects(d2_LastWindow, 1);
-  if (sv_SelectedItemObj->cart.job24 != 0 &&
-      (bld = gm_BuildQuery(1, 1, sv_SelectedItemObj->cart.job24->transport.goal)) != 0)
+  if (he_EventOf(sv_SelectedItemObj->cart.job24) != 0 &&
+      (bld = gm_BuildQuery(1, 1, he_EventOf(sv_SelectedItemObj->cart.job24)->transport.goal)) != 0)
     io_PrintText((intptr_t)"$Y$Z%s",
                  bld->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
   load = gm_Query(AI_OBJ_LINKS(sv_SelectedItemObj)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);

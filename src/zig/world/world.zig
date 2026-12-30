@@ -33,6 +33,8 @@ pub const Event = event.Event;
 pub const Route = route.Route;
 pub const building = @import("building.zig");
 pub const Building = building.Building;
+pub const object = @import("object.zig");
+pub const Object = object.Object;
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -52,6 +54,7 @@ pub const globals = [_]Global{
     .{ .c_name = "rt_Routes", .T = [route.count]Route },
     .{ .c_name = "he_Evts", .T = [event.count]Event },
     .{ .c_name = "ai_Buildings", .T = [building.count]Building },
+    .{ .c_name = "ai_Objects", .T = [object.count]Object },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -64,6 +67,7 @@ pub const alchemists = get(global("ahm_Alchemists"));
 pub const routes = get(global("rt_Routes"));
 pub const events = get(global("he_Evts"));
 pub const buildings = get(global("ai_Buildings"));
+pub const objects = get(global("ai_Objects"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {

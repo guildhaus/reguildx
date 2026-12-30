@@ -45,8 +45,8 @@ The rules:
 - `ai_ObjectViews` (AIOBJVIEW x 0x5008, by the place in `ai_Objects`): View: an object's scene object, and a cart's
   man or horse, a View pointer to a World body (as AICHAR `scene`). In f3gmt.c; save: the body by its place in the
   save's order; netsum: finds the carts' bodies of table `pos` by it.
-- `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
-  netsum: table `obj`, by objId.
+- `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In src/zig/world/object.zig; save: `ls_WriteObjects`, by
+  fields; netsum: table `obj`, by objId.
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
 - `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
   src/zig/world/graveyard.zig; save: `gv_WriteGraveyard` with its building; netsum: `yard.*` in the building's row.
@@ -162,7 +162,7 @@ The rules:
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
-- AIOBJ `cart.job24` (HEEVENT *): Derived: its transport event. Written 0, found again on load.
+- AIOBJ `cart.job24`: Derived: a reference to its transport event in `he_Evts`. Written none, found again on load.
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.

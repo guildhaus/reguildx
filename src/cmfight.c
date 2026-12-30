@@ -3722,8 +3722,7 @@ int cm_FightStartDialog(CMPARTY *a) {
       if (a->fight.carts[i] != -1)
         st++;
     }
-    job = (gm_Query(0, 2, 7, 1, a->fight.carts[0]))
-              ->cart.job24; /* the job the first cart runs */
+    job = he_EventOf(gm_Query(0, 2, 7, 1, a->fight.carts[0])->cart.job24); /* the job the first cart runs */
     d2_SetForm(win, 1);
     io_PrintText((intptr_t)"$C");
     if (job != 0) {
@@ -4195,7 +4194,8 @@ void cm_FightEndDialog(CMPARTY *a) {
     if (a->fight.flags & CM_FIGHT_AMBUSH) {
       AIOBJ *p = gm_Query(0, 2, 7, 1, a->fight.carts[0]);
 
-      if (p != 0 && p->cart.job24 != 0 && gm_FindBuildingById(p->cart.job24->transport.goal) != 0)
+      if (p != 0 && he_EventOf(p->cart.job24) != 0 &&
+          gm_FindBuildingById(he_EventOf(p->cart.job24)->transport.goal) != 0)
         io_PrintText(TXT_K_D1_VERTEIDIGER_NIEDERLAGE_TRANSPORT);
     }
   } else
