@@ -420,24 +420,24 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     } obj;
   } u;
   union {        /* 0x178 */
-    float speed; /* walk actions: the animation speed */
+    float speed; /* a play action (ch_ActPlay, type 0x2e; the fight's hits too): its animation speed, 0 keeps the
+                    slot's */
     int moveScriptGroup; /* a gate (ch_UseGate): the scriptGroup of the move it queues */
-    struct {             /* animation-script actions (chc.c) */
-      int unk178;
+  };
+  union {    /* 0x17c */
+    struct { /* animation-script actions (chc.c) */
       int group; /* 0x17c, EVTSCRIPT.group for the script it runs */
       int arg;   /* 0x180, its int argument */
       char pad184[0x8];
       int flags; /* 0x18c, bit 0: set by chc_SitDownAtOnce */
     } scriptAction;
     struct { /* move actions: where to place the character */
-      int unk178;
       signed char hasPos; /* 0x17c, 1: pos holds the position */
       char pad17d[0x3];
       D3VECTOR pos; /* 0x180 */
     } move;
     struct
     { /* the fight's hit actions (cm.c: queued on the hitter, cm_HitAction) */
-      float speed;           /* 0x178, the animation speed (1.4) */
       struct AICHAR *victim; /* 0x17c */
       struct AICHAR *hitter; /* 0x180 */
       int damage;            /* 0x184, 0 for a miss */
@@ -446,7 +446,6 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     } hit;
     struct
     { /* the pot thrown in a fight (cm.c: cm_LayBombAction, queued by cm_FighterAct) */
-      int unk178;
       struct AICHAR *victim;  /* 0x17c */
       struct AICHAR *thrower; /* 0x180 */
       int x;                  /* 0x184, the place aimed at */
@@ -454,7 +453,6 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     } pot;
     struct
     { /* the bomb thrown in a fight (cm.c: cm_ThrowBombAction, queued by cm_FighterAct) */
-      int unk178;
       struct AICHAR *thrower; /* 0x17c */
       int x;                  /* 0x180, the place aimed at */
       int y;                  /* 0x184 */
@@ -462,18 +460,15 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     } bomb;
     struct
     { /* the duel's pistol shot (cm.c: cm_DuelShotAction, queued by cm_DuelRound) */
-      int unk178;
       struct AICHAR *target;  /* 0x17c */
       struct AICHAR *shooter; /* 0x180 */
     } shot;
     struct
     { /* a fighter's cheer (cm.c: cm_FightSlotCheer queues it, cm_CheerAction) */
-      int unk178;
       struct AICHAR *fighter; /* 0x17c, the cheering character */
     } cheer;
     struct
     { /* the pick-up of a lying object (cm.c: cm_FightSlotPickUp queues it, cm_PickUpAction) */
-      int unk178;
       struct AICHAR *fighter;  /* 0x17c, the character picking it up */
       struct D3OBJECT *object; /* 0x180, the object picked up */
     } pickUp;

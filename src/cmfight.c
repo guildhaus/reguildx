@@ -5271,7 +5271,7 @@ void cm_FighterAct(CMCUTENTRY *f) {
           ev = ch_AddActionCB(c->scene, cm_HitAction, 6, 0x2e, 1);
         else
           ev = ch_AddActionCB(c->scene, cm_HitAction, 2, 0x2e, 1);
-        ev->hit.speed = 1.4f;
+        ev->speed = 1.4f;
         ev->hit.victim = tgt;
         ev->hit.hitter = c;
         ev->hit.damage = dmg;
