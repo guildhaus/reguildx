@@ -19,9 +19,6 @@ struct D3SM;
 #include "ls.h"
 #include "preview.h"
 #include "d3_types.h"
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 extern int gm_CntNodeTree;
 #include "cm_types.h"
 extern void main_LoadProgressCallback(int kind, int cur, int total);

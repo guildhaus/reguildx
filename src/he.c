@@ -29,20 +29,11 @@ void he_NoHandler(
 #include "di_input.h"
 #include "evt.h"
 #include "data_views.h"
-#define GAPDATA __declspec(align(1)) unsigned char
-
-/* full rebuild: the symbols whose original addresses the code above spells literally */
 extern const unsigned __int64 gypsyFilter; /* 0x5eed68, lcmap.c */
 #include "menu_types.h"
-extern GAPDATA full_data_602568[];
-extern GAPDATA full_data_5ff710[];
 
-extern GAPDATA full_data_5f320c[];
-extern GAPDATA full_data_5fe7d0[];
-extern GAPDATA full_data_60d0d4[];
 extern G16TRACKHANDLES snd_TrackHandles;
 extern struct D3TRAIN *d3t_RainCur;
-extern GAPDATA full_data_5f1890[];
 extern int ai_PermsDirty;
 
 #include "sv_types.h"
