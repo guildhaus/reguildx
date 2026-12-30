@@ -207,6 +207,8 @@
 //!                                  computer player character holds (no wood, mine or quarry), by the first such
 //!                                  computer from its building of the lowest id, which makes the computer's choice;
 //!                                  the script waits up to 2 hours for such a building
+//!   DAMAGED <type>.<n> <value>     a check that sends nothing: issued while the condition of the building of any
+//!                                  owner (AIBLD.condition) is below the value, skipped otherwise (a riot's end)
 //!   DUEL <k>                       half an hour later a duel against the k-th other living player character (as
 //!                                  FIGHT's), the party an insult's challenge taken up posts (he_person.c
 //!                                  he_RunInsult), the player its host and its first duellist; it runs shared
@@ -611,6 +613,7 @@ pub const commands = [_]Command{
     .{ .name = "LOSSFIGHT", .sig = "vv", .player = false },
     .{ .name = "CAPTURE", .sig = "av", .player = false },
     .{ .name = "AICAPTURE", .sig = "", .player = false },
+    .{ .name = "DAMAGED", .sig = "av", .player = false },
 };
 
 pub const max_steps = 256;

@@ -7594,6 +7594,14 @@ void gm_ChangeObjektZustand(int id, int d) {
   cm_AddFieldValues(1, 1, AI_FIELD(AIOBJ, fill), &v);
   cm_SendFieldDeltas();
 }
+/* the port's: the day's wear, a fire and a fight's riot run in a shared region on every machine, where the ruin's
+   news are notices (seam A) */
+static void gm_RuinNews(int pid, char *text, char *text2) {
+  if (ai_InShared())
+    he_Notice(pid, -1, text, 0, 0x5fe, text2);
+  else
+    he_ShowNews(pid, -1, text, 0, 0x5fe, text2);
+}
 /* 0x50cad0, changes the condition (AIBLD.condition, kept in 0 .. 100) of the building b by d and sends it; when the
    building drops to 0 and its type is not of the kinds 6, 10, 0xf, 0x10, 0x1b, 0x1c or 0x17 and up, every player
    character (kind 6 / 7) gets the news: HS_66 for the owner, HS_67 with the owner's name for the others, and the
@@ -7616,7 +7624,9 @@ void gm_ChangeBuildingCondition(AIBLD *bld, int d) {
   cm_BeginFieldBlock(bld, bld->id);
   cm_AddFieldValues(1, 1, AI_FIELD(AIBLD, condition), &v);
   cm_SendFieldDeltas();
-  if (bld->type != 0 && v + bld->condition <= 0 &&
+  /* the port's: from the condition before the send, which a shared region has already applied in place; the
+     original's send came back later, so its v + bld->condition was this */
+  if (bld->type != 0 && v + k <= 0 &&
       (bt = &ai_BTypesPtr[bld->type])->kind != gt_RATHAUS && bt->kind != gt_KONTOR &&
       bt->kind != gt_TRANSPORT && bt->kind != gt_MARKTPLATZ && bt->kind != gt_GEFAENGNIS && bt->kind < 0x17 &&
       bt->kind != gt_RAEUBERLAGER) {
@@ -7625,10 +7635,10 @@ void gm_ChangeBuildingCondition(AIBLD *bld, int d) {
       if (AICHAR_IS_HUMAN(c->kind)) {
         if (c->id != bld->owner) {
           txt_Format(other, TXT_NEV_GEBAEUDE_ZERSTOERT, bld->owner, bld);
-          he_ShowNews(c->netId, -1, other, 0, 0x5fe, "_NACHRICHTEN_HS_67");
+          gm_RuinNews(c->netId, other, "_NACHRICHTEN_HS_67");
         } else {
           txt_Format(own, TXT_NEV_GEBAEUDE_ZERSTOERT + 1, bld);
-          he_ShowNews(c->netId, -1, own, 0, 0x5fe, "_NACHRICHTEN_HS_66");
+          gm_RuinNews(c->netId, own, "_NACHRICHTEN_HS_66");
         }
       }
     }

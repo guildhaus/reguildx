@@ -4030,7 +4030,8 @@ void cm_FightFinish(G28REC *p, int answer) {
     } else if (n == 2)
       cm_FightRob(e, a, ca, obj);
     else if (n == 3)
-      gm_ChangeBuildingCondition(ca, 0x14 - cm_Random(0x14));
+      /* @original 0x4d4d70 added this 1 .. 20 to the condition: the riot repaired the building */
+      gm_ChangeBuildingCondition(ca, -(0x14 - cm_Random(0x14)));
     else if (n == 0)
       cm_FightHonour();
   } else if (a->fight.flags & 4) {
@@ -4071,7 +4072,8 @@ void cm_FightFinish(G28REC *p, int answer) {
     else if (k == 2)
       cm_FightRob(e, a, ca, obj);
     else if (k == 3)
-      gm_ChangeBuildingCondition(ca, 0x14 - cm_Random(0x14));
+      /* @original 0x4d4d70 added this 1 .. 20 to the condition, as the human's riot */
+      gm_ChangeBuildingCondition(ca, -(0x14 - cm_Random(0x14)));
     else if (k == 1)
       cm_FightHonour();
   }

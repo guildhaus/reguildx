@@ -2915,6 +2915,17 @@ static void tp_SendAiCapture(const char *line) {
   else
     netsum_Trace("testplayer: skipped \"%s\": no computer holds the job of a human's building", line);
 }
+/* DAMAGED: the building's condition below the value */
+static void tp_Damaged(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+
+  if (b == 0)
+    netsum_Trace("testplayer: skipped \"%s\": no such building", line);
+  else if (b->condition >= st->args[2])
+    netsum_Trace("testplayer: skipped \"%s\": condition %d", line, b->condition);
+  else
+    netsum_Trace("testplayer: \"%s\" (condition %d)", line, b->condition);
+}
 int tp_CaptureChoice(int building) {
   int i, k;
 
@@ -3293,6 +3304,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_AICAPTURE:
     tp_SendAiCapture(line);
+    return;
+  case TP_DAMAGED:
+    tp_Damaged(st, line);
     return;
   case TP_DUEL:
   case TP_OFFICEDUEL:
