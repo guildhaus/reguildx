@@ -323,23 +323,6 @@
         examPassNewJob; /* +0x05, the job it gets (cm_SendSetJob): job - 1; 0 until the first run sets both */
   };
   struct
-  { /* of the worker hire event 6 (HE_ARBEITER_EINSTELLEN; he_AllocHire / he_RunHireWorker; its run
-       handler 0x554320, the single-row variant 0x554860); the personnel book posts 6 / 7 as
-       its hire requests (AIMSG.hireTitle / hireRows, ai_PersonnelBook); the building is HEEVENT.from */
-    unsigned char
-        hireTitle; /* +0x00, the message's hireTitle: the title rank hired (of the hire event 7 the
-                      same byte is hireJob) */
-    char workerHirePad01[3];
-    int workerHireRequests
-        [HE_HIRE_ROWS]; /* +0x04..+0x33, per row of the personnel book the hires asked (the player command
-                 hire_worker sets 1), hired one by one; ai_UpdateStaff counts the nonzero ones as staff already
-                 busy */
-    int workerHireTarget; /* +0x34, the objId the hired worker walks to, -1: the building's main object */
-    int workerHireSlot;   /* +0x38, the spawn's send slot, -1 none; the port keeps the message's value (he_c.c
-                            he_RunHireWorker reads the spawn in the run that sent it) */
-    int workerHired; /* +0x3c, the netId of the hired worker, HE_NO_HIRE: none spawned */
-  };
-  struct
   { /* of the trial event 0x2c (HE_PROZESS: he_AllocTrial / he_RunTrial, ai_FillTrialTab) and the denunciation
        event 0x2f (he_RunDenounceMsg keeps its three characters in trialSeats) */
     int trialSeats
@@ -350,22 +333,6 @@
     char trialPad27;
     int trialCrimesAnswer; /* +0x28, the answer to the crimes' hand-over (cm_SendHandOverCrimes; the original kept
                               its send slot, which cm_GetSlotState asked) */
-  };
-  struct
-  { /* of the hire event 7 (he_AllocHire / he_RunHireMaster); the building
-       is HEEVENT.from */
-    unsigned char
-        hireJob; /* +0x00, the index of the job in the building type's jobs[] (the message's
-                hireTitle), 0: the master (ai_PersonnelBook and the master windows look for
-                the running master hire by it) */
-    char hirePad01[3];
-    int hireCount
-        [1]; /* +0x04, the hires left (he_RunHireWorker' loops over one count) */
-    int hireTarget; /* +0x08, the objId the hired character walks to; 0: the building's main room, -1: its 0xfd object
-                       */
-    int hireSlot;   /* +0x0c, the spawn's send slot; the port's -1 (he_c.c he_RunHireMaster reads the spawn in the
-                       run that sent it) */
-    int hirePerson; /* +0x10, the netId of the hired character, HE_NO_HIRE: none spawned */
   };
   struct { /* of the herb gathering event 20 (he_AllocHerbGathering /
               he_RunHerbGathering); the gatherers' netIds are HEEVENT.ids[] */

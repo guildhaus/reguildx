@@ -2879,14 +2879,14 @@ void ai_MasterLetterKindWindow(AIBLD *bld) {
 /* the port's: ai_MasterHireWindow's hire request, for the test player (testplay.c) as well: the event
    HE_MEISTER_EINSTELLEN of bld (hireMaster 1), whose run spawns a master with the type's first job and has the owner
    pay his cost (he_c.c he_RunHireMaster); room is the object he walks to, -1 at home. 0 when a master hire event of
-   bld (its hireJob 0) already runs */
+   bld (its masterHire.job 0) already runs */
 int lc_SendMasterHire(AIBLD *bld, int room) {
   AIMSG msg;
   HEEVENT *job;
 
   for (job = he_FindEvent(2, HE_FIND_KIND, HE_MEISTER_EINSTELLEN, HE_FIND_FROM, bld->id); job != 0;
        job = he_NextEvent())
-    if (job->hireJob == 0)
+    if (job->masterHire.job == 0)
       return 0;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_MEISTER_EINSTELLEN;
@@ -3163,7 +3163,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
    0x30 when the building has a master (gm_FindCharacterByMaster: ai_MasterLetterSettings), else 0x20, or 0x10 when
    the player's own job in the title group of the type's first job is one of the type's six jobs (the player is
    the master: ai_MasterHireWindow with that mode); a running master hire event (he_FindEvent 2, 0, 7, 3, its
-   hireJob 0) makes it 0x50 (ai_MasterLetterNoticeWindow). sv_CameraFollow after the window */
+   masterHire.job 0) makes it 0x50 (ai_MasterLetterNoticeWindow). sv_CameraFollow after the window */
 
 void ai_MasterLetterWindow(AIBLD *bld) {
   AIBTYPE *type;
@@ -3198,7 +3198,7 @@ void ai_MasterLetterWindow(AIBLD *bld) {
   }
   for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
        job = he_NextEvent()) {
-    if (job->hireJob == 0) {
+    if (job->masterHire.job == 0) {
       mode = 0x50;
       break;
     }

@@ -4,7 +4,7 @@
 
 #include "d3_types.h" /* D3VECTOR */
 
-/* the personnel book's applicant rows a worker hire asks for (AIMSG.hireRows, HEEVENT.workerHireRequests) */
+/* the personnel book's applicant rows a worker hire asks for (AIMSG.hireRows, HEEVENT.workerHire.requests) */
 #define HE_HIRE_ROWS 12
 
 #pragma pack(push, 1)

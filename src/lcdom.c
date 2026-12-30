@@ -413,8 +413,8 @@ void ai_DomizilFreeRow(G9DOMIZILROW *row) {
 }
 /* 0x5aa520, fills the personnel book row row of an empty or touring place (469 B): when bld's sales-tour
    event of kind (6 / 7, he_FindEvent by HEEVENT.kind and the building id) counts a ware on the row's counter
-   (HEEVENT.workerHireRequests[slot]), the text 0x1a24 and the state 2; else a living character on the row: its name and
-   the state 1; else the row's controls are freed (ai_DomizilFreeRow), the text "no character" with the state 0,
+   (HEEVENT.workerHire.requests[slot]), the text 0x1a24 and the state 2; else a living character on the row: its name
+   and the state 1; else the row's controls are freed (ai_DomizilFreeRow), the text "no character" with the state 0,
    the name control emptied and the picture's user record cleared */
 
 void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
@@ -424,7 +424,7 @@ void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
   AICHAR *ch;
 
   job = he_FindEvent(2, 0, kind, 3, bld->id);
-  if (job != 0 && job->workerHireRequests[slot] != 0) {
+  if (job != 0 && job->workerHire.requests[slot] != 0) {
     strcpy(text, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
     row->state = 2;
     d2_SetObjText(row->text, text);
@@ -880,7 +880,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
               if (master == 0 || master->lifeState == 0) {
                 for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
                      job = he_NextEvent())
-                  if (job->hireJob == 0)
+                  if (job->masterHire.job == 0)
                     break;
                 if (job == 0) {
                   memset(&msg, 0, sizeof(msg));
@@ -1328,8 +1328,8 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
           f = (v + 128.0) * 100.0;
           d2_SetObjValue(rows[i].slider, 0, 100, (int)(f / 255.0));
         }
-      } else if (job != 0 && job->hireTitle == AI_STAFF_MERCENARY &&
-                 job->workerHireRequests[i] != 0) {
+      } else if (job != 0 && job->workerHire.title == AI_STAFF_MERCENARY &&
+                 job->workerHire.requests[i] != 0) {
         strcpy(hireText, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
         rows[i].state = 2;
         d2_SetObjText(rows[i].text, hireText);
@@ -1710,7 +1710,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
             master == 0) {
           for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
                job = he_NextEvent())
-            if (job->hireJob == 0)
+            if (job->masterHire.job == 0)
               break;
           if (job == 0) {
             memset(&msg, 0, sizeof(msg));
@@ -1818,8 +1818,8 @@ void ai_HelperBook(AIBLD *bld, char *model) {
           f = (v + 128.0) * 100.0;
           d2_SetObjValue(rows[i].slider, 0, 100, (int)(f / 255.0));
         }
-      } else if (job != 0 && job->hireTitle == AI_STAFF_MERCENARY &&
-                 job->workerHireRequests[i] != 0) {
+      } else if (job != 0 && job->workerHire.title == AI_STAFF_MERCENARY &&
+                 job->workerHire.requests[i] != 0) {
         strcpy(hireText, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
         rows[i].state = 2;
         d2_SetObjText(rows[i].text, hireText);

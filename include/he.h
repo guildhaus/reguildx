@@ -149,9 +149,9 @@ extern char he_OptsPathArr
 #define HE_PRODUCTION_SENT (-2)
 #define HE_PRODUCTION_REFUSED (-3)
 #define HE_PRODUCTION_NO_INPUTS (-4) /* refused for want of the inputs or room (cm.c cm_ExMakeGoods' kind 8) */
-/* HEEVENT.workerHired when the worker hire's spawn made none (he_c.c he_RunHireWorker) */
+/* HEEVENT.workerHire.hired when the worker hire's spawn made none (he_c.c he_RunHireWorker) */
 #define HE_NO_HIRE (-1)
-/* HEEVENT.workerHireTarget (the message's hireRoom) for the building's main object (he_c.c he_RunHireWorker) */
+/* HEEVENT.workerHire.target (the message's hireRoom) for the building's main object (he_c.c he_RunHireWorker) */
 #define HE_HIRE_MAIN_OBJECT (-1)
 /* the worker hire event 6 of bld for the character chr (a netId) asking for the row (0 .. HE_HIRE_ROWS - 1), the
    hired worker walking to the object target (-1: the building's main object), with the message's flag and the staff

@@ -758,6 +758,17 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     }
     memcpy(ev->construction.model, msg->build.path, sizeof(ev->construction.model));
     break;
+  case HE_ARBEITER_EINSTELLEN:
+    ev->workerHire.title = msg->hireTitle;
+    for (k = 0; k < HE_HIRE_ROWS; k++)
+      ev->workerHire.requests[k] = msg->hireRows[k];
+    ev->workerHire.target = msg->hireRoom;
+    break;
+  case HE_MEISTER_EINSTELLEN:
+    ev->masterHire.job = msg->hireTitle;
+    ev->masterHire.left = msg->hireMaster;
+    ev->masterHire.target = msg->hireMasterRoom;
+    break;
   case HE_TRANSPORT:
     ev->transport.cart = msg->cart;
     ev->transport.start = msg->startBld;

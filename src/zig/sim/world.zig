@@ -564,7 +564,7 @@ pub const SettingSlot = struct {
 
 pub const hire_rows = c.HE_HIRE_ROWS;
 
-/// A row of the personnel book that a worker hire asks for (HEEVENT.workerHireRequests).
+/// A row of the personnel book that a worker hire asks for (HEEVENT.workerHire.requests).
 pub const HireRow = struct {
     index: std.math.IntFittingRange(0, hire_rows - 1),
 
@@ -1243,15 +1243,15 @@ pub const Event = struct {
     /// a way point without a building
     pub const no_building: i32 = -1;
 
-    /// whether a worker hire asks for the row (HEEVENT.workerHireRequests)
+    /// whether a worker hire asks for the row (HEEVENT.workerHire.requests)
     pub fn hireAsked(e: Event, r: HireRow) bool {
-        return cField(e.raw, "workerHireRequests")[r.index] != 0;
+        return e.raw.kind_data.worker_hire.requests[r.index] != 0;
     }
 
     /// A worker hire asks for the row too, as the personnel book's click asked a running hire (he_c.c
     /// he_RunHireWorker hires the asked rows one by one).
     pub fn askHire(e: Event, r: HireRow) void {
-        cField(e.raw, "workerHireRequests")[r.index] = 1;
+        e.raw.kind_data.worker_hire.requests[r.index] = 1;
     }
 
     pub fn isCourtship(e: Event) bool {
@@ -1979,8 +1979,8 @@ pub const World = struct {
             if (e.kind != 0) continue;
             e.* = newEvent(.{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = next, .from_id = h.building.raw.id });
             e.char_net_id = @bitCast(h.player.raw.netId);
-            cField(e, "hireTitle").* = h.title;
-            cField(e, "workerHireTarget").* = hireTarget(h.target);
+            e.kind_data.worker_hire.title = h.title;
+            e.kind_data.worker_hire.target = hireTarget(h.target);
             (Event{ .raw = e }).askHire(h.row);
             return;
         }
@@ -2744,8 +2744,8 @@ pub const TestWorld = struct {
 
     pub fn hireFields(_: *TestWorld, e: Event) HireFields {
         return .{
-            .title = cField(e.raw, "hireTitle").*,
-            .target = cField(e.raw, "workerHireTarget").*,
+            .title = e.raw.kind_data.worker_hire.title,
+            .target = e.raw.kind_data.worker_hire.target,
             .for_net_id = @bitCast(e.raw.char_net_id),
         };
     }

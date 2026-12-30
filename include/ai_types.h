@@ -1427,7 +1427,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     struct
     { /* the hire requests of the personnel book (ai_PersonnelBook): 6 a worker for
          a row, 7 the building's master; the event keeps the words 0x54 further on
-         (HEEVENT.hireTitle, workerHireRequests) */
+         (HEEVENT.workerHire, masterHire) */
       unsigned char
           hireTitle; /* 0x58, of 6 the staff kind hired (AIBTYPE.apprenticeKind), of 7 0 */
       unsigned char hireFlag; /* 0x59, of 6: 1 */

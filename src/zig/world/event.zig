@@ -58,6 +58,8 @@ pub const Event = extern struct {
             kinds.trade => "trade",
             kinds.build_object => "build_object",
             kinds.construction => "construction",
+            kinds.worker_hire => "worker_hire",
+            kinds.master_hire => "master_hire",
             kinds.transport => "transport",
             kinds.cart_repair => "cart_repair",
             kinds.message_box => "message_box",
@@ -86,6 +88,8 @@ pub const kinds = struct {
     pub const trade = 0x0b;
     pub const build_object = 0x0c;
     pub const construction = 0x0d;
+    pub const worker_hire = 0x06;
+    pub const master_hire = 0x07;
     pub const transport = 0x0f;
     pub const cart_repair = 0x10;
     pub const message_box = 0x11;
@@ -133,6 +137,8 @@ pub const KindData = extern union {
     trade: Trade,
     build_object: BuildObject,
     construction: Construction,
+    worker_hire: WorkerHire,
+    master_hire: MasterHire,
     transport: Transport,
     cart_repair: CartRepair,
     message_box: MessageBox,
@@ -370,4 +376,37 @@ pub const StoreExtension = extern struct {
     store: i32,
     /// the rounds still to run, one unit each
     rounds: i32,
+};
+
+/// the rows of a building's personnel book (include/he_tail_types.h HE_HIRE_ROWS)
+pub const hire_rows = 12;
+
+/// the hire of workers for the rows of a building's personnel book (he_c.c he_RunHireWorker); the building is the
+/// record's from_id
+pub const WorkerHire = extern struct {
+    /// the staff kind hired (AIBTYPE.apprenticeKind)
+    title: u8,
+    /// per row the hires asked (the player command hire_worker sets 1), hired one by one; the AI counts the asked
+    /// rows as staff already busy
+    requests: [hire_rows]i32,
+    /// the objId the hired worker walks to, -1 the building's main object
+    target: i32,
+    pad38: [4]u8,
+    /// the netId of the worker hired last, HE_NO_HIRE none
+    hired: i32,
+};
+
+/// the hire of a building's master or another of its type's jobs (he_c.c he_RunHireMaster); the building is the
+/// record's from_id
+pub const MasterHire = extern struct {
+    /// the index of the job in the building type's jobs, 0 the master (the windows look for the running master
+    /// hire by it)
+    job: u8,
+    /// the hires left
+    left: i32,
+    /// the objId the hired character walks to; 0 the building's main room, -1 its outside room
+    target: i32,
+    pad0c: [4]u8,
+    /// the netId of the character hired, HE_NO_HIRE none
+    hired: i32,
 };

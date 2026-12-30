@@ -567,14 +567,14 @@ void he_AllocHire(HEEVENT *ev) {
   ev->end = ev->start;
   gm_AddTime(&ev->end, 0, 0xf, 0);
 }
-/* 0x554320, the run handler of the worker hire event 6 (HEEVENT.workerHire*; its alloc handler he_AllocHire): stages
+/* 0x554320, the run handler of the worker hire event 6 (HEEVENT.workerHire; its alloc handler he_AllocHire): stages
    -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building HEEVENT.from (gone: freed); when the job cost of
    its kind (gm_JobCost for the owner) is above the owner's cash (gm_CharCash) the owner gets the news
-   0x1a40 and the event is freed; else the first row with hires left (workerHireRequests[] > 0) has a worker of the
-   title hireTitle spawned at the building (cm_SendHire, its slot; the port's: the hired worker's netId, as the send
+   0x1a40 and the event is freed; else the first row with hires left (requests[] > 0) has a worker of the
+   title `title` spawned at the building (cm_SendHire, its slot; the port's: the hired worker's netId, as the send
    applies in place), none: freed; due an hour later (stage 2). Stage 2
    waits for the spawn: none ("Einwohnerlimit erreicht!", the population limit) frees the event; else the worker
-   (workerHired) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
+   (hired) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
    stage 3 an hour later. Stage 3 books one: the worker pays the job cost (cm_SendMoveGoodsUnchecked) to the
    event's character, whose player record counts it (AIPLAYERREC.hirePaid), a player character (kind 6 / 7)
    gets the news 0x1bab (0x60c when the building's master is a character with AI_WORK_ORDER_ACTIVE, else 0x5f2); with
@@ -605,14 +605,14 @@ void he_RunHireWorker(HEEVENT *e) {
     cost = (int)gm_JobCost(owner, b->type, -1, 1);
     if (cost > gm_CharCash(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD, b);
-      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, 0x5f2, b->id, c->workerHireTarget, 0, 0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, 0x5f2, b->id, c->workerHire.target, 0, 0);
       he_FreeEvent(e);
       return;
     }
     for (i = 0; i < 12; i++) {
-      if (c->workerHireRequests[i] > 0) {
-        p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_WORKER, c->hireTitle, 0));
-        c->workerHired = p != 0 ? p->netId : HE_NO_HIRE;
+      if (c->workerHire.requests[i] > 0) {
+        p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_WORKER, c->workerHire.title, 0));
+        c->workerHire.hired = p != 0 ? p->netId : HE_NO_HIRE;
         break;
       }
     }
@@ -623,7 +623,7 @@ void he_RunHireWorker(HEEVENT *e) {
     e->stage = e->stage + 1;
     return;
   case 2:
-    if (c->workerHired == HE_NO_HIRE) {
+    if (c->workerHire.hired == HE_NO_HIRE) {
       he_Notice(ai_Chars[e->charId].netId, -1, "$2AEinwohnerlimit erreicht!", 0, 0x5f2, 0);
       he_FreeEvent(e);
       return;
@@ -631,12 +631,12 @@ void he_RunHireWorker(HEEVENT *e) {
     b = gm_BuildQuery(1, 1, e->fromId);
     if (b == 0)
       break;
-    if (c->workerHireTarget == -1) {
+    if (c->workerHire.target == -1) {
       o = gm_BuildingMainObject(b);
       if (o != 0)
-        c->workerHireTarget = o->objId;
+        c->workerHire.target = o->objId;
     }
-    cm_RequestChrMoveToUniverse(c->workerHired, e->fromId, c->workerHireTarget,
+    cm_RequestChrMoveToUniverse(c->workerHire.hired, e->fromId, c->workerHire.target,
                                 "dummy_EINGANG");
     e->stage = 3;
     e->end = ai_Clock;
@@ -646,20 +646,20 @@ void he_RunHireWorker(HEEVENT *e) {
     b = gm_BuildQuery(1, 1, e->fromId);
     if (b == 0)
       break;
-    p = gm_FindChar(c->workerHired);
+    p = gm_FindChar(c->workerHire.hired);
     for (i = 0; i < 12; i++) {
-      if (p != 0 && c->workerHireRequests[i] > 0) {
+      if (p != 0 && c->workerHire.requests[i] > 0) {
         owner = &ai_Chars[b->owner];
         cost = (int)gm_JobCost(owner, b->type, -1, 1);
-        c->workerHireRequests[i]--;
+        c->workerHire.requests[i]--;
         if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
           m = gm_FindCharacterByMaster(b);
           txt_Format(text, TXT_NEV_ARBEITER_PLUS, cost, p->id, b);
           if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
-            he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x60c, b->id, c->workerHireTarget, 0,
+            he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x60c, b->id, c->workerHire.target, 0,
                                "_NACHRICHTEN_HS_00");
           else
-            he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x5f2, b->id, c->workerHireTarget, 0,
+            he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x5f2, b->id, c->workerHire.target, 0,
                                "_NACHRICHTEN_HS_00");
         }
         cm_SendMoveGoodsUnchecked(p->netId, ai_Chars[e->charId].netId,
@@ -671,7 +671,7 @@ void he_RunHireWorker(HEEVENT *e) {
       }
     }
     for (i = 0; i < 12; i++) {
-      if (c->workerHireRequests[i] > 0)
+      if (c->workerHire.requests[i] > 0)
         break;
     }
     if (i < 12) {
@@ -706,7 +706,7 @@ void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int 
   cm_SendLongMessage(&msg);
   ai_SharedEnd(region);
 }
-/* 0x554860, the run handler of the hire event 7 (HEEVENT.hire*; its alloc handler he_AllocHire), he_RunHireWorker'
+/* 0x554860, the run handler of the hire event 7 (HEEVENT.masterHire; its alloc handler he_AllocHire), he_RunHireWorker'
    frame with one count: stages -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building HEEVENT.from (gone:
    freed); when the job's cost (gm_JobCost for the owner) is above the owner's goods value the owner gets the news
    0x1a41 and the event is freed; else, with hires left, a character with the building type's job jobs[job] is
@@ -717,15 +717,15 @@ void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int 
    entrance ("dummy_EINGANG"; target 0: the building's main room object, -1: its 0xfd object); with hires left
    stage 1 again 10 .. 19 minutes later, else the event is freed.
    The port's: a shared kind, run in the events' region on every machine: the spawn applies in place and its
-   character is kept as hirePerson in the run that sent it (the slot is each machine's number), its sends in place,
-   its news notices */
+   character is kept as masterHire.hired in the run that sent it (the slot is each machine's number), its sends in
+   place, its news notices */
 void he_RunHireMaster(HEEVENT *e) {
   HEEVENT *h = e;
   AIBLD *b;
   AIBTYPE *bt;
   AICHAR *p, *n;
   AIOBJ *o;
-  int i, cost, tgt;
+  int cost, tgt;
   AICHAR *owner;
   char text[0x400];
 
@@ -743,28 +743,22 @@ void he_RunHireMaster(HEEVENT *e) {
     if (b == 0)
       break;
     owner = &ai_Chars[b->owner];
-    cost = (int)gm_JobCost(owner, b->type, h->hireJob, -1);
+    cost = (int)gm_JobCost(owner, b->type, h->masterHire.job, -1);
     bt = &ai_BTypesPtr[b->type];
     if (cost > gm_CharCash(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD + 1, b);
-      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, 0x5f2, b->id, h->hireTarget, 0, 0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, 0x5f2, b->id, h->masterHire.target, 0, 0);
       he_FreeEvent(e);
       return;
     }
-    for (i = 0; i < 1; i++) {
-      if (h->hireCount[i] > 0) {
-        p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_FOREMAN, 0, bt->jobs[h->hireJob]));
-        h->hireSlot = -1;
-        h->hirePerson = p != 0 ? p->netId : HE_NO_HIRE;
-        break;
-      }
-    }
-    if (i >= 1)
+    if (h->masterHire.left <= 0)
       break;
+    p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_FOREMAN, 0, bt->jobs[h->masterHire.job]));
+    h->masterHire.hired = p != 0 ? p->netId : HE_NO_HIRE;
     e->stage = e->stage + 1;
     return;
   case 2:
-    p = h->hirePerson != HE_NO_HIRE ? gm_FindChar(h->hirePerson) : 0;
+    p = h->masterHire.hired != HE_NO_HIRE ? gm_FindChar(h->masterHire.hired) : 0;
     if (p == 0) {
       he_Notice(ai_Chars[e->charId].netId, -1, "Einwohnerlimit erreicht!", 0, 0x5f8, 0);
       he_FreeEvent(e);
@@ -776,24 +770,20 @@ void he_RunHireMaster(HEEVENT *e) {
       break;
     bt = &ai_BTypesPtr[b->type];
     n = p;
-    n->professionTitle = bt->jobs[h->hireJob];
+    n->professionTitle = bt->jobs[h->masterHire.job];
     n->staffKind = 0;
-    for (i = 0; i < 1; i++) {
-      if (h->hireCount[i] > 0) {
-        owner = &ai_Chars[b->owner];
-        cost = (int)gm_JobCost(owner, b->type, h->hireJob, -1);
-        h->hireCount[i]--;
-        if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
-          txt_Format(text, TXT_NEV_MEISTER_PLUS, cost, p->id, b);
-          he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x5f2, b->id, h->hireTarget, 0,
-                             "_NACHRICHTEN_HS_03");
-        }
-        cm_SendMoveGoodsUnchecked(p->netId, ai_Chars[e->charId].netId,
-                                  ai_TownSlot, cost);
-        break;
+    if (h->masterHire.left > 0) {
+      owner = &ai_Chars[b->owner];
+      cost = (int)gm_JobCost(owner, b->type, h->masterHire.job, -1);
+      h->masterHire.left--;
+      if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
+        txt_Format(text, TXT_NEV_MEISTER_PLUS, cost, p->id, b);
+        he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x5f2, b->id, h->masterHire.target, 0,
+                           "_NACHRICHTEN_HS_03");
       }
+      cm_SendMoveGoodsUnchecked(p->netId, ai_Chars[e->charId].netId, ai_TownSlot, cost);
     }
-    tgt = h->hireTarget;
+    tgt = h->masterHire.target;
     if (tgt != 0) {
       if (tgt == -1) {
         o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
@@ -803,12 +793,8 @@ void he_RunHireMaster(HEEVENT *e) {
       o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, b->mainRoom);
       tgt = o != 0 ? o->objId : -1;
     }
-    cm_RequestChrMoveToUniverse(h->hirePerson, e->fromId, tgt, "dummy_EINGANG");
-    for (i = 0; i < 1; i++) {
-      if (h->hireCount[i] > 0)
-        break;
-    }
-    if (i < 1) {
+    cm_RequestChrMoveToUniverse(h->masterHire.hired, e->fromId, tgt, "dummy_EINGANG");
+    if (h->masterHire.left > 0) {
       gm_AddTime(&e->end, 0, util_Random(10) + 10, 0);
       e->stage = 1;
       return;
