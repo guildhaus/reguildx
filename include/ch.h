@@ -15,7 +15,11 @@ struct D3SURF;
 struct D3OBJECT;
 struct PATHOUT;
 
-#define CH_MAX 768
+/* ch_List's slots: the original's 768 for the bodies every machine has, then the port's for the bodies of this
+   machine's own display (ch_Alloc), so that a shared body finds the same free slots on every machine */
+#define CH_SHARED_MAX 768
+#define CH_LOCAL_MAX 256
+#define CH_MAX (CH_SHARED_MAX + CH_LOCAL_MAX)
 
 typedef struct CHANIM { /* what CHARACTER.anim points to */
   char
@@ -521,6 +525,10 @@ int ch_ShownHere(const CHARACTER *ch);
 void ch_ShowFadeIn(CHARACTER *ch);
 /* a shared move takes the body from the scene from to the scene to (ch_ActMove2Universe) */
 void ch_LeaveScene(CHARACTER *ch, int from, int to);
+/* the bodies created until ch_LocalEnd are this machine's own (a cutscene's copies): CHARACTER.local, and a slot after
+   the shared ones (ch_Alloc) */
+void ch_LocalBegin(void);
+void ch_LocalEnd(void);
 
 extern CHACTION *ch_Queue;      /* 0x631050 */
 extern CHACTDEF ch_ActDefinitionsTbl[64]; /* 0x1469700 */

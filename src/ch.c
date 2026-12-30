@@ -389,19 +389,31 @@ static unsigned int ch_Births;
 
 unsigned int ch_Birth(const CHARACTER *ch) { return ch->birth; }
 
-/* 0x4029c0, allocates an empty character and takes the first free list slot (0 when the list is full) */
+static int ch_LocalDepth;
+
+void ch_LocalBegin(void) { ch_LocalDepth++; }
+
+void ch_LocalEnd(void) { ch_LocalDepth--; }
+
+/* 0x4029c0, allocates an empty character and takes the first free list slot (0 when the list is full). The port's: a
+   body of this machine's display (ch_Display, ch_LocalBegin) takes the first free slot after CH_SHARED_MAX and is
+   local, so that its stand-ins, scripts' figures and cutscenes' copies never take a slot a shared body would take, nor
+   fill the list on one machine alone */
 
 CHARACTER *ch_Alloc(void) {
-  int i = 0;
+  int local = ch_Display() || ch_LocalDepth > 0;
+  int i = local ? CH_SHARED_MAX : 0;
+  int end = local ? CH_MAX : CH_SHARED_MAX;
   CHARACTER *ch = mem_Alloc(sizeof(CHARACTER), "ch:Create:Character");
 
   memset(ch, 0, sizeof(CHARACTER));
-  for (; ch_List[i] && i < CH_MAX; i++)
+  for (; i < end && ch_List[i]; i++)
     ;
-  if (i < CH_MAX) {
+  if (i < end) {
     ch_List[i] = ch;
     ch->id = i;
     ch->birth = ++ch_Births;
+    ch->local = local;
     return ch;
   }
   mem_Free(ch);
@@ -421,17 +433,18 @@ CHARACTER *ch_AllocAt(int id) {
   ch->birth = ++ch_Births;
   return ch;
 }
-/* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none */
+/* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none. The port's: the
+   first created (CHARACTER.birth), where the original's was the first by slot: a shared script's figures share a name
+   (evt.h evt_Share), and a machine that kept a shown fight's copies for its outro gives them other slots */
 
 CHARACTER *ch_FindByName(char *name) {
+  CHARACTER *found = 0;
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && !strcmpi(ch_List[i]->obj->name, name))
-      break;
-  if (i < CH_MAX)
-    return ch_List[i];
-  return 0;
+    if (ch_List[i] && !strcmpi(ch_List[i]->obj->name, name) && (!found || ch_List[i]->birth < found->birth))
+      found = ch_List[i];
+  return found;
 }
 /* 0x402ac0, finds the character whose object is obj, 0 when none */
 
@@ -2216,7 +2229,9 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
       ch->obj->info) {
     cur = d3_CurrentScene;
     d3if_SelectScene(from, 1);
+    ch_LocalBegin();
     g = ch_Create(ch->name, &ch->obj->pos);
+    ch_LocalEnd();
     d3if_SelectScene(cur, 1);
   }
   if (!g) {
@@ -2229,9 +2244,10 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
     }
     return;
   }
-  g->local = 1;
   g->ghost = 1;
   _snprintf(g->obj->name, 0x3f, "ghost_%s", ch->obj->name);
+  netsum_Trace("pres: step %u, %s leaves scene %d by a stand-in in slot %d", netsum_Steps(), ch->obj->name, from,
+               g->id);
   g->group = ch->group;
   g->scriptGroup = ch->scriptGroup;
   g->walkSpeed = ch->walkSpeed;

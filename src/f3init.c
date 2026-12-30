@@ -74,7 +74,7 @@ typedef struct INIT_TORCHLIST {
                it at 0x6d0448 (build/link/exe/exe.map), which made the mask 0x6e8607  \
                and every id / parent lookup miss */
 #define INIT_CHARACTER_COUNT                                                   \
-  0x300 /* ch.h's CH_MAX: the slots of the character list ch_List (0x1468ae0) */
+  0x300 /* the original's slots of the character list ch_List (0x1468ae0), ch.h's CH_SHARED_MAX */
 #define INIT_START_CHARACTERS_END                                              \
   ((intptr_t)&ai_Chars                                                         \
        [16]) /* one past the 16th character record, compared signed (init_StartNewGame) */
@@ -575,8 +575,9 @@ void init_LoadObjectScene(int n) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0x1e0,
                         init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
-      /* the original compares the walk pointer as an int (jl): a plain pointer compare would be jb */
-      for (q = ch_List; (int)q < (int)(ch_List + INIT_CHARACTER_COUNT); q++) {
+      /* the original compares the walk pointer as an int (jl): a plain pointer compare would be jb. The port's: the
+         slots of this machine's display too (ch.c ch_Alloc) */
+      for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         o = *q;
         if (o != 0 && o->scene == &d3_Scenes_afa5[uni]) {
           if (d3_VecEqual(&o->pos, &d3_Origin.v, 0.5f) != 0) {
@@ -733,7 +734,8 @@ void init_LoadBuildingScene(int k) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0x160,
                         init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
-      for (q = ch_List; (int)q < (int)(ch_List + INIT_CHARACTER_COUNT); q++) {
+      /* the port's: as init_LoadObjectScene's */
+      for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         co = *q;
         if (co != 0 && co->scene == &d3_Scenes_afa5[cls]) {
           if (d3_VecEqual(&co->pos, &d3_Origin.v, 0.5f) != 0) {
@@ -4041,7 +4043,8 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
       limit = 4;
     else
       limit = 8;
-    for (k = 0; k < INIT_CHARACTER_COUNT; k++) {
+    /* the port's: the slots of this machine's display too (ch.c ch_Alloc) */
+    for (k = 0; k < CH_MAX; k++) {
       t = ch_List[k];
       if (t != 0 && d3t_SceneIndex(t->scene) == uni) {
         if (t->group == b->id || t->scriptGroup == o->objId) {

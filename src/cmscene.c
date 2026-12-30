@@ -3023,8 +3023,11 @@ void cm_RunDuel(G28REC *m) {
   cm_DuelRightPtr = &cb;
   cm_DuelScore[0] = 0;
   cm_DuelScore[1] = 0;
+  /* the port's: the copies are this machine's (ch.c ch_Alloc) */
+  ch_LocalBegin();
   gm_CreateCharModel(&ca, d3_CurrentScene, 0, 0, 0, "dummy_DUELLANT_A_ENTRY");
   gm_CreateCharModel(&cb, d3_CurrentScene, 0, 0, 0, "dummy_DUELLANT_B_ENTRY");
+  ch_LocalEnd();
   if (ca.scene == 0 || cb.scene == 0) {
     err_Message("cut_MainDuell(): Could not create character");
     return;
@@ -5217,9 +5220,15 @@ void cm_SceneTick(void) {
 /* 0x4e3230, 0x403390 (its arguments are passed on untouched) unless the replay mode is on */
 
 CHARACTER *cm_CreateChar(char *name, D3VECTOR *pos) {
+  CHARACTER *ch;
+
   if (cm_SkipEvents != 0)
     return 0;
-  return ch_Create(name, pos);
+  /* the port's: a cutscene's figure is this machine's (ch.c ch_Alloc) */
+  ch_LocalBegin();
+  ch = ch_Create(name, pos);
+  ch_LocalEnd();
+  return ch;
 }
 /* 0x4e3250, the scene helpers 0x4e3250 .. 0x4e3640 pass their arguments on to the sound / object calls unless the replay mode (0x6f0d8c) is on */
 

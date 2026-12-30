@@ -54,6 +54,11 @@ The rules:
   `ch_GetNewPath`), not the selected scene's, which is the one this machine shows.
 - A gate's fade-out of a town body follows its shared visibility, not its model's low-poly swap, which the camera's
   distance decides (ch.c `ch_ActUsingGate`).
+- The character list's first `CH_SHARED_MAX` slots (the original's 768) are the shared bodies'. The bodies of a
+  machine's own display (the figures of a script that is not shared, a stand-in, a cutscene's copies:
+  `ch_LocalBegin`) take slots after them and are local (ch.c `ch_Alloc`), so they never take a slot a shared body would
+  take nor fill the list on one machine alone. A body found by its name is the first created of the name
+  (`ch_FindByName`), not the first by slot.
 - A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
   leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
   group this machine shows (ch.c `ch_ActMove2Universe`).

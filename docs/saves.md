@@ -81,7 +81,7 @@ trailer. What else each machine has its own way is written alike:
 - the message queues, in a network game: as a new connection has them (cm.c `ai_ResetMessages`), the last made ids
   kept; a loaded network game starts a new session;
 - the bodies (`CHARACTER`): their ids are their places in the save's order (the characters' bodies, then the carts'),
-  not their `ch_List` slots, which each machine takes in its own order (ch.c `ch_Born`); a character's model refers
+  not their `ch_List` slots, which each machine takes in its own order (ch.c `ch_Alloc`); a character's model refers
   to them so;
 - a body's position, unless it is in the town's scene: zero, as for one whose building is not loaded (which buildings
   are loaded is each machine's); its fourth position float: 0 (it is `D3OBJECT.flickerEnd`); a body of a building:
