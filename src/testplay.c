@@ -2819,8 +2819,8 @@ int tp_DeathRevives(void) { return tp_Revive; }
 int tp_DeathHeir(void) { return tp_Heir; }
 
 /* DEATH: but for the heir 1, the insurance (he_grave.c's flag 1 of flags1cc); the k-th courtship candidate as the
-   first child (relatives[3]) with the player's coat of arms, title and skills, then the death as gm_AddHealth deals it (the death's
-   event, he_c.c, posts its party) */
+   first child (relatives[3]) with the player's coat of arms, title and skills, then the death as gm_AddHealth deals
+   it (the death's event, he_c.c, posts its party) */
 static void tp_Death(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *child;
