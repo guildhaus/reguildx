@@ -98,7 +98,7 @@ pub const KindData = extern union {
     /// of a weapon item (kind 5 in a character's inventory)
     weapon: extern struct {
         pub const c_pack = 1;
-        unk1c: i32 align(1),
+        pad00: [4]u8,
         /// the uses left of a kind 1 / 2 weapon (cm_CharWeapon refuses it at 0; the portrait box shows it)
         uses_left: i32 align(1),
     },
@@ -109,14 +109,13 @@ pub const KindData = extern union {
         /// of a Domizil good in use: the minutes its effect still runs (lc_UpdateGoodsReserves counts it down from
         /// G9DOMIZIL.minutes)
         minutes_left: i32 align(1),
-        /// of a Domizil good: set to 1 by ai_UseGood with minutes_left
-        in_use: i8,
+        pad04: [1]u8,
         /// nonzero when the object counts as held, of a Domizil good while its effect runs (ai_InventoryHas tests
         /// it; lc_UpdateGoodsReserves clears it when minutes_left runs out)
         active: i32 align(1),
         /// the id of the building the object stands in (ai_BuildingHasItem compares it with AIBLD.id)
         place_bld_id: i32 align(1),
-        unk29: i32 align(1),
+        pad0d: [4]u8,
         /// of a Domizil good in use: when minutes_left was last counted down
         since: Clock align(1),
     },
@@ -141,8 +140,6 @@ pub const KindData = extern union {
         pub const c_pack = 1;
         /// 0 while it works; the laboratory incident adds 1
         broken: i32 align(1),
-        /// the incident adds 3 .. 6
-        repair: i32 align(1),
     },
     /// of a church's sermon object (gm_Query kind 0x1b5 in its list; cm_SendCreateSermon makes it)
     sermon: Sermon,

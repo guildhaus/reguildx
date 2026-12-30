@@ -275,7 +275,7 @@ void ai_UseObjPanel(char *text) {
    same class (G9DOMIZIL.mask against ch->goodsMask) is in use. use->effect is 1, but for the good 0x175 only when
    util_RandomF() >= 0.66; the entry's use callback runs (0 -> return 0); ai_CampaignStep 0x2d; the class mask
    is set on the character; a good with a duration (G9DOMIZIL.minutes) gets its object's minutesLeft, the
-   two flags and the start time ai_Clock as field deltas, one without is sold from the character
+   active flag and the start time ai_Clock as field deltas, one without is sold from the character
    (cm_SendExSellObject); a good with a law accuses the character (gv_Accuse, the home building's id). A player
    (kind 6) whose callback did not report the use sees the panel, with the text 0xfe8 (rank + 1) on effect.
    Returns the callback's result (1 without one). The port's: a computer's use runs on every machine in
@@ -285,7 +285,6 @@ void ai_UseObjPanel(char *text) {
 int ai_UseGood(AICHAR *ch, G8USE *use) {
   char text[0x800];
   int minutes;
-  char flag;
   G9DOMIZIL *entry;
   G9DOMIZIL *found;
   int ret;
@@ -316,7 +315,6 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
 
       minutes = entry->minutes;
       one = 1;
-      flag = 1;
       cm_BeginFieldBlock(use->obj, use->obj->objId);
       cm_AddFieldDelta(
           4, 1,
@@ -325,9 +323,6 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
       cm_AddFieldDelta(
           4, 1, (unsigned short)((char *)&use->obj->good.active - cm_FieldObject),
           &one);
-      cm_AddFieldDelta(
-          1, 1, (unsigned short)((char *)&use->obj->good.inUse - cm_FieldObject),
-          &flag);
       cm_AddFieldDelta(
           4, 1,
           (unsigned short)((char *)&use->obj->good.since.year - cm_FieldObject),

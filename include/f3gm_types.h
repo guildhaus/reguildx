@@ -83,7 +83,8 @@ typedef struct GMSTOCK {
   float
       rate; /* 0x08, the demand per unit of the rating (town 0) or of the market's inhabitants (gm_GoodsDemand) */
   int v00c; /* 0x0c, copied from the template (gm_InitMarket); 0, 40, 80 or -1 there */
-  int daily[4]; /* 0x10, four counters gm_UpdateMarket clears every day */
+  int daily[2]; /* 0x10, two counters gm_UpdateMarket clears every day: the goods made, the goods used */
+  char pad18[8];
   float demand; /* 0x20, the amount the market wants (gm_GoodsDemand) */
   float currentDemand; /* 0x24, the demand of the day: the market supervisor raises it while the goods are missing
                           or unsold and lowers it after sales (he_c.c), the history's NACHFRAGE command and the

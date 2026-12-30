@@ -672,11 +672,10 @@ void he_LabIncident(AICHAR *c, HEEVENT *ev, AIBLD *b, int state) {
       for (n = 3; n != 0; n--) {
         if (task[k] != 0 && task[k]->lab.broken == 0) {
           int one = 1;
-          int step = util_Random(4) + 3;
 
+          (void)util_Random(4); /* the incident's repair time, which nothing reads: the shared stream keeps its draw */
           cm_BeginFieldBlock(task[k], task[k]->objId);
           cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, lab.broken), &one);
-          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, lab.repair), &step);
           cm_SendFieldDeltas();
           ai_DomizilMessageTask(&ai_Chars[b->owner], c, b, task[k]);
           break;

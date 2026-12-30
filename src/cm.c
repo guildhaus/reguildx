@@ -1892,12 +1892,10 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   t.price -= o->price;
   t.daily[0] -= o->daily[0];
   t.daily[1] -= o->daily[1];
-  t.daily[2] -= o->daily[2];
   m.goods.town = town;
   m.goods.item = p->item;
   m.goods.daily[0] = t.daily[0];
   m.goods.daily[1] = t.daily[1];
-  m.goods.daily[2] = t.daily[2];
   m.goods.demand = t.demand;
   m.goods.currentDemand = t.currentDemand;
   m.goods.demandCarry = t.demandCarry;
@@ -2988,20 +2986,6 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     m->sell.count = gm_TakeableCount(r2, m->sell.item, m->sell.count);
     if (m->sell.count == 0)
       return 1;
-  }
-  if (m->sell.price != 0) {
-    GMSTOCK *g;
-
-    if (y2 == 0 && y != 0 && y->proto == ob_LAGERFLAECHE_TRANSPORT) {
-      g = gm_FindGoods(ai_TownSlot, m->sell.item);
-      if (g != 0)
-        g->daily[2] += m->sell.count;
-    }
-    if (ys != 0 && ys->proto == ob_LAGERFLAECHE_TRANSPORT) {
-      g = gm_FindGoods(ai_TownSlot, m->sell.item);
-      if (g != 0)
-        g->daily[3] += m->sell.count;
-    }
   }
   if (m->sell.seller != -1) {
     o->count -= m->sell.count;
@@ -5372,7 +5356,6 @@ int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
     return 1;
   g->daily[0] += m->goods.daily[0];
   g->daily[1] += m->goods.daily[1];
-  g->daily[2] += m->goods.daily[2];
   g->demand += m->goods.demand;
   g->currentDemand += m->goods.currentDemand;
   g->demandCarry += m->goods.demandCarry;

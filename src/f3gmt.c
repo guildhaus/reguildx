@@ -843,8 +843,6 @@ void gm_UpdateMarket(unsigned p, void *t) {
           (float)gm_Markets[p].goods[i].stock;
     gm_Markets[p].goods[i].daily[0] = 0;
     gm_Markets[p].goods[i].daily[1] = 0;
-    gm_Markets[p].goods[i].daily[3] = 0;
-    gm_Markets[p].goods[i].daily[2] = 0;
   }
   /* single player's market syncs and shakes every day, a network game's not: the port's GAME_SOLO keeps it so on
      single player's in-process session */
@@ -1461,7 +1459,6 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   case ob_KANONENTURM:
   case ob_GEHEIMKABINETT:
     r->lab.broken = 0;
-    r->lab.repair = 0;
     break;
   }
   if (*pr == 0x17 || *pr == ' ' || *pr == '%')
