@@ -1,8 +1,10 @@
 /* The order statistics records of gv.h (ord.c's ord_StatisticsInfo, ord_StatisticsHistory_arr, ord_MessageRecord), the wage record ORDWAGES (gm_CharacterWages) and the AI
-   decision record AIDEC (gv_GetTableRecord) and a graveyard's list entry GVENTRY (gv_ListEntry, he.c's graveyard work), for the units that declare them without the rest of gv.h: types only. gv.h includes it. */
+   decision record AIDEC (gv_GetTableRecord), for the units that declare them without the rest of gv.h: types only.
+   gv.h includes it. */
 #ifndef GV_TYPES_H
 #define GV_TYPES_H
 #include "shot_types.h" /* SHOTREC, for GVSHOTMSG */
+#include "world.h"       /* GVENTRY */
 
 struct AICHAR;
 
@@ -16,20 +18,6 @@ typedef struct ORDWAGES {
   int secondSalary; /* 0x008, the salary of the second office */
   int sideSalary;   /* 0x00c, the salary of the side office */
 } ORDWAGES;
-
-typedef struct
-    GVENTRY { /* 0x14 bytes, an entry of a graveyard's lists (gv_AllocGraveyard) */
-  int size; /* 0x00, the list (grave size) 0 .. 3 it belongs to */
-  int id;   /* 0x04, -1 when free */
-  unsigned short
-      familyId; /* 0x08, the holding family's AICHAR.familyId, 0xffff when free (0x7fff for the town's dead) */
-  unsigned short
-      leaseEnd; /* 0x0a, the year the lease runs out: ai_Clock.year + 5 at the burial, later the lease's years */
-  unsigned char care; /* 0x0c, the grave's care 0 .. 255 (the care order), 0xff for a new dead person */
-  char pad0d[3];
-  struct GVGRAVE
-      *grave; /* 0x10, its grave record (0x44 << size bytes) in GVYARD.graves */
-} GVENTRY;
 
 /* the order statistics (ord.c 0x4f82a0 ..): the last statistics, the history of the rounds and the message
    event record */

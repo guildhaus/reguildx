@@ -1215,7 +1215,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
 static AIBLD *tp_Graveyard(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
 
-  if (b != 0 && b->owner != AI_NO_CHAR && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF && b->yard != 0)
+  if (b != 0 && b->owner != AI_NO_CHAR && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF && gv_Yard(b) != 0)
     return b;
   netsum_Trace("testplayer: skipped \"%s\": no owned graveyard %d.%d", line, st->args[0], st->args[1]);
   return 0;
@@ -1583,7 +1583,7 @@ static void tp_Lease(const TPSTEP *st, const char *line) {
   msg.flags = 9;
   msg.lease.bld = b->id;
   msg.lease.size = 0;
-  msg.lease.entry = (unsigned char)gv_EntryIndex(b->yard, e);
+  msg.lease.entry = (unsigned char)gv_EntryIndex(gv_Yard(b), e);
   msg.lease.price = st->args[3];
   msg.lease.years = TP_LEASE_YEARS;
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %d to %u, entry %d, event id %d)", line, b->id, b->owner,

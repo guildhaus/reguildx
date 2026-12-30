@@ -37,6 +37,8 @@ The rules:
 - `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
   netsum: table `obj`, by objId.
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
+- `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
+  src/zig/world/graveyard.zig; save: `gv_WriteGraveyard` with its building; netsum: `yard.*` in the building's row.
 - `gm_PlayerRecsArr` (AIPLAYERREC x 16): World, but the camera and the odds (View). In f3gmt.c; save:
   `ls_WritePlayerRecords`; the trailer; netsum: table `plr`.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
@@ -127,8 +129,9 @@ The rules:
 - AIBLD `objList` (AIOBJ *): Derived. Rebuilt from `ownerId` on load.
 - AIBLD `object` (D3OBJECT *), `prodScroll`, `smokeEffect`, `travel30`: View. Not written; hashed local or not at all.
 - AIBLD a bank's `credits`: View: the machine's player's offers. The trailer; hashed local.
-- AIBLD `plants` (G15PLANT x 64), `yard` (GVYARD), `ahm` (AHMREC): World blocks of the building, heap. Written by
-  fields; a plant's `obj` is View.
+- AIBLD `plants` (G15PLANT x 64), `ahm` (AHMREC): World blocks of the building, heap. Written by fields; a plant's
+  `obj` is View.
+- AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
 - AIOBJ `list`, `next`: Derived. Rebuilt on load.
 - AIOBJ `obj`, `sceneObj` (D3OBJECT *): View. Not written.
@@ -151,8 +154,6 @@ The rules:
 - `ai_Objects` (0x5008 x AIOBJ): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
 - a forest's plants (64 x G15PLANT): made by f3gmt.c `gm_CreateBuilding`, ls.c `ls_ReadBuildings`; freed by f3gmt.c
   `gm_FreeBuilding`.
-- a graveyard (GVYARD, its entries and graves): made by grave.c `gv_AllocGraveyard`; freed by grave.c
-  `gv_FreeGraveyard`.
 - an alchemist's record (AHMREC): made by f3gmt.c `gm_CreateBuilding`, ahm_net.c `ahm_CreateAlchemist`,
   `ahm_ReadRecord`; freed by f3gmt.c `gm_FreeBuilding`.
 - a cart's route (RTPOINT list): made by rt.c `rt_AddPoint`; freed by rt.c `rt_RemovePoint`, `rt_FreePoints`.
@@ -173,4 +174,5 @@ record that a reference (src/zig/world/ref.zig: slot and generation) can name, i
 itself. netsum walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`) and the
 offices (`amt_Offices`). A record that C's records outside the World still hold by value (the clock, in the jobs,
 the messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers sees its
-typedef too.
+typedef too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c
+`ns_Yard`).

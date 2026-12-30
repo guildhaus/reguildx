@@ -1512,7 +1512,7 @@ void he_RunCourtship(AIJOB *e) {
           cm_SendFloatDelta(who->netId, 0x7c, 1.1f - who->pregnancy);
         }
         if (gv_FindReservedEntry(b, &yard, &entry) != 0)
-          gv_OrderSetGraveHolder(0, yard, entry->size, gv_EntryIndex(yard->yard, entry));
+          gv_OrderSetGraveHolder(0, yard, entry->size, gv_EntryIndex(gv_Yard(yard), entry));
         MEM_ZERO(&party, sizeof(party));
         party.members[0] = a->netId;
         party.members[1] = b->netId;

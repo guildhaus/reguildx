@@ -2787,7 +2787,7 @@ int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) {
   if (k >= 0) {
     c = gm_FindChar(m->takeover.taken);
     if (gv_FindHeldEntry(c, &y, &x) != 0) /* y the graveyard building, x the entry (gv.h GVENTRY, its size first) */
-      gv_Bury(c, y, x->size, (unsigned char)gv_EntryIndex(y->yard, x));
+      gv_Bury(c, y, x->size, (unsigned char)gv_EntryIndex(gv_Yard(y), x));
   }
   if (s != 0) {
     s->state = CM_SLOT_DONE;

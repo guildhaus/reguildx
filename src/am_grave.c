@@ -425,7 +425,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         o1->ref = r2->size;
         o1->arg = v;
         o2->ref = r->size;
-        o2->arg2 = gv_EntryIndex(bld->yard, r);
+        o2->arg2 = gv_EntryIndex(gv_Yard(bld), r);
         return 0x3e;
       }
     }

@@ -2184,7 +2184,7 @@ int ls_ReadBuildings(VFSFILE *f) {
           return 0;
       } else {
         LS_R(b->kindData, 0x30)
-        b->yard = gv_AllocGraveyard(b);
+        gv_AllocGraveyard(b);
       }
     } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
       if (ls_Version >= 0x10049) {

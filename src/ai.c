@@ -2531,7 +2531,7 @@ void ai_StartBuildingWork(AICHAR *ch) {
         msg.time = ai_Clock;
         msg.flags = 1;
         msg.graveWork.size = p->size;
-        msg.graveWork.index = gv_EntryIndex(ch->workplace->yard, p);
+        msg.graveWork.index = gv_EntryIndex(gv_Yard(ch->workplace), p);
         msg.ids[0] = f->netId;
         cm_SendLongMessage(&msg);
       }

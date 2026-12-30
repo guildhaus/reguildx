@@ -431,11 +431,13 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
 
 /* a graveyard's graves (AIBLD.yard, grave.c): changed by messages on every machine (the burials, raisings, care,
    leases), read by its master (ai.c ai_EvaluateProductionGraveyard) on every machine. The entries without their grave
-   pointer, by the GVENTRY fields; the grave records whole (no pointers) */
+   reference, by the GVENTRY fields; the grave records whole but their generation, which is the slot's, not the
+   grave's */
 #define NS_YARD_ENTRY_FIELDS 5   /* size, id, familyId, leaseEnd, care */
 #define NS_YARD_MIX 16777619u     /* the FNV prime, which mixes one entry's hash into the next */
 
 static void ns_Yard(NSROW *r, const GVYARD *g) {
+  static GVGRAVE graves[GV_YARD_GRAVES];
   unsigned int h;
   const GVENTRY *e;
   int i, fields[NS_YARD_ENTRY_FIELDS];
@@ -444,10 +446,10 @@ static void ns_Yard(NSROW *r, const GVYARD *g) {
     ns_Int(r, "yard", -1);
     return;
   }
-  ns_Int(r, "yard.kind", g->kind);
+  ns_Int(r, "yard.level", g->level);
   ns_Hex(r, "yard.open", ns_Fnv32(g->open, sizeof(g->open)));
   h = 0;
-  for (i = 0, e = g->entries; i < gv_EntryTotals[g->kind]; i++, e++) {
+  for (i = 0, e = gv_YardEntries(g); i < gv_EntryTotals[g->level]; i++, e++) {
     fields[0] = e->size;
     fields[1] = e->id;
     fields[2] = e->familyId;
@@ -456,7 +458,10 @@ static void ns_Yard(NSROW *r, const GVYARD *g) {
     h = h * NS_YARD_MIX + ns_Fnv32(fields, sizeof(fields));
   }
   ns_Hex(r, "yard.entries", h);
-  ns_Hex(r, "yard.graves", ns_Fnv32(g->graves, gv_GraveTotals[g->kind] * (int)sizeof(GVGRAVE)));
+  memcpy(graves, gv_YardGraves(g), sizeof(graves));
+  for (i = 0; i < GV_YARD_GRAVES; i++)
+    graves[i].generation = 0;
+  ns_Hex(r, "yard.graves", ns_Fnv32(graves, gv_GraveTotals[g->level] * (int)sizeof(GVGRAVE)));
 }
 
 /* a human's building's production setting (lcmap.c): made on every machine and changed by the player's command
@@ -520,7 +525,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   case gb_TOTENFELD:
   case gb_GOTTESACKER:
   case gb_FRIEDHOF:
-    ns_Yard(r, b->yard);
+    ns_Yard(r, gv_Yard(b));
     break;
   case gb_DOMIZIL:
   case gb_BURG:

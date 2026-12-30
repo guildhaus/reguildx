@@ -1150,7 +1150,7 @@ void he_RunGraveCare(AIJOB *e) {
     e->stage = -1;
   /* the port's: fixes the original's crash on a graveyard that is gone (0x571755 reads the yard through a null
      building): no building, no grave */
-  entry = bld != 0 ? gv_ListEntry(bld->yard, g->graveCareSize, g->graveCareEntry) : 0;
+  entry = bld != 0 ? gv_ListEntry(gv_Yard(bld), g->graveCareSize, g->graveCareEntry) : 0;
   if (entry == 0)
     e->stage = -1;
   if (e->stage == 0) {

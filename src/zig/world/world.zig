@@ -15,6 +15,7 @@ pub const nextGeneration = ref.nextGeneration;
 pub const Global = c_header.Global;
 
 pub const Clock = @import("clock.zig").Clock;
+pub const graveyard = @import("graveyard.zig");
 pub const office = @import("office.zig");
 pub const Office = office.Office;
 /// a global of the World, by its name
@@ -24,6 +25,9 @@ pub const get = storage.get;
 pub const globals = [_]Global{
     .{ .c_name = "ai_Clock", .T = Clock },
     .{ .c_name = "amt_Offices", .T = [office.count]Office },
+    .{ .c_name = "gv_Yards", .T = [graveyard.yard_count]graveyard.Yard },
+    .{ .c_name = "gv_Entries", .T = [graveyard.yard_count * graveyard.entries_per_yard]graveyard.Entry },
+    .{ .c_name = "gv_Graves", .T = [graveyard.yard_count * graveyard.graves_per_yard]graveyard.Grave },
 };
 
 pub const clock = get(global("ai_Clock"));

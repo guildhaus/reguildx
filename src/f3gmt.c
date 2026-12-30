@@ -1848,8 +1848,8 @@ int gm_FreeBuilding(AIBLD *b) {
   case gb_TOTENFELD:
   case gb_GOTTESACKER:
   case gb_FRIEDHOF:
-    gv_FreeGraveyard((int *)b->yard);
-    b->yard = 0;
+    gv_FreeGraveyard(gv_Yard(b));
+    b->yard = WORLD_REF_NONE;
     break;
   case gb_DOMIZIL:
   case gb_BURG:
@@ -2091,7 +2091,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   case gb_TOTENFELD:
   case gb_GOTTESACKER:
   case gb_FRIEDHOF:
-    b->yard = gv_AllocGraveyard(b);
+    gv_AllocGraveyard(b);
     gv_BuryNewDead(b, 3);
     break;
   case gb_DOMIZIL:
@@ -4734,9 +4734,9 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
   n = 0;
   taken = 0;
   if (gv_FindHeldEntry(dead, &s, &e) != 0) {
-    gv_OrderBury(dead, s, e->size, gv_EntryIndex(s->yard, e));
+    gv_OrderBury(dead, s, e->size, gv_EntryIndex(gv_Yard(s), e));
     if (heir != 0 && heir != ai_TownChar && e->id == (int)dead->netId)
-      gv_OrderSetGraveHolder(heir, s, e->size, gv_EntryIndex(s->yard, e));
+      gv_OrderSetGraveHolder(heir, s, e->size, gv_EntryIndex(gv_Yard(s), e));
   }
   s = gm_BuildQuery(1, 4, dead->id);
   while (s != 0) {

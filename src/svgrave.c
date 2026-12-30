@@ -236,7 +236,7 @@ void ai_GraveSizeButtons(AIBLD *rec, GVWIN *w) {
   GVYARD *yard;
   int i;
 
-  yard = rec->yard;
+  yard = gv_Yard(rec);
   d2_SetForm(w->win, 6);
   io_PrintText((intptr_t)"$C");
   for (i = 0; i < 4; i++) {
@@ -292,7 +292,7 @@ void ai_GraveList(AIBLD *rec, GVWIN *w, int sel) {
     do {
       w->rows[n].entry = e;
       w->rows[n].size = e->size;
-      w->rows[n].index = gv_EntryIndex(rec->yard, e);
+      w->rows[n].index = gv_EntryIndex(gv_Yard(rec), e);
       if (e->id == -1)
         w->rows[n].btn =
             d2_WinOpenPic(1, n * 0x35 + 2, ai_GravePics[w->size], w->list);
@@ -360,9 +360,9 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
   count = gv_EntryCounts[e->size];
   k = 0;
   for (i = 0; i < count; i++) {
-    if (e->grave[i].id != -1) {
-      items[k].grave = &e->grave[i];
-      items[k].id = e->grave[i].id;
+    if (gv_GraveOf(e->grave)[i].id != -1) {
+      items[k].grave = &gv_GraveOf(e->grave)[i];
+      items[k].id = gv_GraveOf(e->grave)[i].id;
       items[k].btn = -1;
       k++;
     }
@@ -466,13 +466,13 @@ void ai_GraveDeadName(GVGRAVE *e, char *out) {
   if (e->office) {
     if (e->sex == 0)
       txt_Format(out, (intptr_t)"%s %s %s", e->office + TXT_AEMTER_MAENNLICH,
-                 e->first, e->family);
+                 e->firstName, e->familyName);
     else
       txt_Format(out, (intptr_t)"%s %s %s", e->office + TXT_AEMTER_WEIBLICH,
-                 e->first, e->family);
+                 e->firstName, e->familyName);
     return;
   }
-  txt_Format(out, (intptr_t)"%s %s", e->first, e->family);
+  txt_Format(out, (intptr_t)"%s %s", e->firstName, e->familyName);
 }
 /* 0x583150, the second line of a dead person in a grave (ai_GraveDetail): the two texts the record points to at
    +0x30 / +0x34 as text ids (their male v30 + 0x114 / nameId + 0x130 or female + 0x11e / + 0x18f forms by g->sex;
@@ -605,14 +605,14 @@ void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
           if (out) {
             out->entry = pw->rows[pw->sel].entry;
             out->size = out->entry->size;
-            out->index = gv_EntryIndex(rec->yard, out->entry);
+            out->index = gv_EntryIndex(gv_Yard(rec), out->entry);
             out->grave = pw->items[j].grave;
             out->id = out->grave->id;
           }
           if (cb) {
             pick.entry = pw->rows[pw->sel].entry;
             pick.size = pick.entry->size;
-            pick.index = gv_EntryIndex(rec->yard, pick.entry);
+            pick.index = gv_EntryIndex(gv_Yard(rec), pick.entry);
             pick.grave = pw->items[j].grave;
             pick.id = pick.grave->id;
             d2_SetViewEnabled(pw->win, 0);
@@ -626,14 +626,14 @@ void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
         if (out) {
           out->entry = pw->rows[pw->sel].entry;
           out->size = out->entry->size;
-          out->index = gv_EntryIndex(rec->yard, out->entry);
+          out->index = gv_EntryIndex(gv_Yard(rec), out->entry);
           out->grave = 0;
           out->id = -1;
         }
         if (cb) {
           whole.entry = pw->rows[pw->sel].entry;
           whole.size = whole.entry->size;
-          whole.index = gv_EntryIndex(rec->yard, whole.entry);
+          whole.index = gv_EntryIndex(gv_Yard(rec), whole.entry);
           whole.grave = 0;
           whole.id = -1;
           d2_SetViewEnabled(pw->win, 0);
@@ -680,9 +680,9 @@ void ai_RentGraveDetail(GVDETAILWIN *w) {
   count = gv_EntryCounts[e->size];
   k = 0;
   for (i = 0; i < count; i++) {
-    if (e->grave[i].id != -1) {
-      w->items[k].grave = &e->grave[i];
-      w->items[k].id = e->grave[i].id;
+    if (gv_GraveOf(e->grave)[i].id != -1) {
+      w->items[k].grave = &gv_GraveOf(e->grave)[i];
+      w->items[k].id = gv_GraveOf(e->grave)[i].id;
       w->items[k].btn = -1;
       k++;
     }
@@ -785,7 +785,7 @@ void ai_GraveSizeButtonsAt(AIBLD *rec, int win, int section, int *btns,
   GVYARD *yard;
   int i;
 
-  yard = rec->yard;
+  yard = gv_Yard(rec);
   d2_SetForm(win, section);
   io_PrintText((intptr_t)"$C");
   for (i = 0; i < 4; i++) {
@@ -873,7 +873,7 @@ int ai_GraveSizeEnable(AIBLD *rec, int from, unsigned char entry, int *btns,
     d2_Objs_ptr[btns[i]].checked = 0;
   }
   for (i = from + 1; i < 4; i++) {
-    if (gv_SizeOpen(rec->yard, i)) {
+    if (gv_SizeOpen(gv_Yard(rec), i)) {
       any = 1;
       d2_SetObjEnabled(btns[i], 1);
       if (first == -1)
@@ -2067,7 +2067,7 @@ void ai_GraveSeance(AIBLD *rec) {
   if (e != 0) {
     w.entry = e;
     w.size = e->size;
-    w.index = gv_EntryIndex(rec->yard, e);
+    w.index = gv_EntryIndex(gv_Yard(rec), e);
     txt_Format(line, TXT_MN_LIEGEPLAN_UEBERSCHRIFT + 1, ai_GraveNames[e->size]);
     if (ai_GraveDetailOpen(&w, txt_Ptrs[TXT_MN_SEANCE_UEBERSCHRIFT]) == 0) {
       sv_CameraFollow();
@@ -2459,7 +2459,7 @@ void ai_GraveRentContact(AIBLD *rec) {
   if (e != 0) {
     w.entry = e;
     w.size = e->size;
-    w.index = gv_EntryIndex(rec->yard, e);
+    w.index = gv_EntryIndex(gv_Yard(rec), e);
     txt_Format(line, TXT_MN_LIEGEPLAN_UEBERSCHRIFT + 1, ai_GraveNames[e->size]);
     if (ai_GraveDetailOpen(&w, line) == 0)
       return;

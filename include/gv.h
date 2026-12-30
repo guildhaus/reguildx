@@ -20,34 +20,19 @@ struct G15PLANT;
 
 extern AITIME
     gv_LastTime; /* 0x6f0e38, ai_Clock at the last effect step (struct copies of it) */
-typedef struct
-    GVGRAVE { /* 0x44 bytes, a dead person in a grave (GVYARD.graves; filled by gv_BuryNewDead) */
-  int id;     /* 0x00, the object id (ai_NextObjectId), -1 when free */
-  char first
-      [0x10]; /* 0x04, the first name (TXT_MAENNERNAMEN_DEUTSCH / TXT_FRAUENNAMEN_DEUTSCH by sex) */
-  char family[0x10]; /* 0x14, the family name (TXT_NACHNAMEN_DEUTSCH) */
-  unsigned char
-      traits[5]; /* 0x24, five values 42 .. 189 (random 0 .. 7 * 21 + 42) */
-  char pad29[3];
-  int office;     /* 0x2c, the dead one's office kind (AICHAR.prevOffice; 1 .. 9 for the town's dead) */
-  int titleLevel; /* 0x30, the dead one's title level (AICHAR.titleLevel; 1 .. 2 for the town's dead) */
-  int nameId; /* 0x34, 1 .. 0x5e, the id of its gm_NameRecord */
-  int sex; /* 0x38, 0 male, 1 female (picks the first-name list and the gm_NameRecord table) */
-  int icon; /* 0x3c, 0x639 + one of the name record's four words +0x34 (0xff: none) */
-  int burialYear; /* 0x40, the year of the burial (gv_BuryCharacter; 1 .. 4 years back for the town's dead) */
-} GVGRAVE;
-typedef struct
-    GVYARD { /* 0x24 bytes, the graveyard record of a kind 0x1d building (AIBLD.yard; gv_AllocGraveyard) */
-  int id;    /* 0x00, the building's id */
-  int kind;  /* 0x04, 1 .. 3, the building type's level when allocated */
-  GVENTRY *lists
-      [4]; /* 0x08, the entries (0x14 bytes) of the four grave sizes (0x44 << i bytes each) */
-  unsigned char open
-      [4]; /* 0x18, the size i is in use (open[0] is set at allocation; 0x19 .. 0x1b by expansion) */
-  GVENTRY *entries; /* 0x1c, all entries ("gv_Alloc:_all_graves") */
-  GVGRAVE *
-      graves; /* 0x20, the grave records, first word -1 when free ("gv_Alloc:_all_zombies") */
-} GVYARD;
+/* a yard's slot in gv_Yards owns the same slots of gv_Entries and gv_Graves (src/zig/world/graveyard.zig) */
+#define GV_YARD_ENTRIES 30
+#define GV_YARD_GRAVES 64
+#ifndef WORLD_OPAQUE
+_Static_assert(sizeof(gv_Entries) == sizeof(gv_Yards) / sizeof(gv_Yards[0]) * GV_YARD_ENTRIES * sizeof(GVENTRY),
+               "gv_Entries");
+_Static_assert(sizeof(gv_Graves) == sizeof(gv_Yards) / sizeof(gv_Yards[0]) * GV_YARD_GRAVES * sizeof(GVGRAVE),
+               "gv_Graves");
+static inline GVENTRY *gv_YardEntries(const GVYARD *g) { return &gv_Entries[(g - gv_Yards) * GV_YARD_ENTRIES]; }
+static inline GVGRAVE *gv_YardGraves(const GVYARD *g) { return &gv_Graves[(g - gv_Yards) * GV_YARD_GRAVES]; }
+#endif
+#define gv_Yard(b) gv_YardOf((b)->yard) /* the graveyard building b's record, 0 none */
+GVENTRY *gv_List(GVYARD *g, int size); /* the first entry of the size, 0 when the yard's level has none */
 typedef struct
     GVCANNON { /* 0x20 bytes, the state of the cannon scene (sv_t 0x57e270 ..), saved with the effects */
   int bld; /* 0x00, the record id (rec + 1) the scene was last set up for, -1 after the reset */
@@ -217,7 +202,7 @@ extern const int gv_GraveTotals[]; /* 0x5ee074 */
 void *mem_Alloc(int size, char *tag); /* 0x4223c0, allocates zeroed memory */
 void mem_Free(void *p);               /* 0x422620 */
 GVYARD *gv_GrowGraveyard(struct AIBLD *o); /* 0x4eff50 */
-void gv_FreeGraveyard(int *g);             /* 0x4f0180 */
+void gv_FreeGraveyard(GVYARD *g);          /* 0x4f0180 */
 int gv_OrderBury(struct AICHAR *ch, struct AIBLD *o, int v,
                  int b);      /* 0x4f01d0 */
 int gv_BuryCharacter(int *p); /* 0x4f0240 */
