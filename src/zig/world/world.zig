@@ -8,10 +8,13 @@ const c_header = @import("c_header.zig");
 const layout = @import("layout.zig");
 const storage = @import("storage.zig");
 const ref = @import("ref.zig");
+const reflect = @import("reflect.zig");
 
 pub const Ref = ref.Ref;
 pub const nextGeneration = ref.nextGeneration;
 pub const Global = c_header.Global;
+/// a global of the World, by its name
+pub const get = storage.get;
 
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{};
@@ -19,6 +22,11 @@ pub const globals = [_]Global{};
 /// Defines the globals: once in the game, by the object that holds the World (src/zig/sim/sim_c.zig).
 pub fn exportGlobals() void {
     storage.exportAll(&globals);
+}
+
+/// Puts the record rec into a netsum row (reflect.zig).
+pub fn putNetsumRow(row: anytype, comptime T: type, rec: *const T) void {
+    reflect.putRecord(row, &globals, T, rec);
 }
 
 pub fn writeHeader(w: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -33,4 +41,5 @@ test {
     _ = c_header;
     _ = layout;
     _ = ref;
+    _ = reflect;
 }

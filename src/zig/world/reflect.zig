@@ -1,0 +1,246 @@
+//! A World record's netsum row (src/zig/netsum.zig Row), walked from its type: every field in order, by its C name
+//! (`holder`, `cart.bldId`, an array's elements as `name[i]`). The row is any value with netsum.Row's `put` and
+//! `local`, so that the walk needs no netsum.
+//!
+//! - an integer, a bool or an enum is one value (signed as int, else uint); 64 bits are two, low first;
+//! - a float is its bits; a packed struct or union its integer, as hex;
+//! - a C char array is a text (its hash; the detail file shows it);
+//! - a Ref is its target's stable id (the target type's `stable_id` names the field): slots differ between machines,
+//!   the ids do not. -1 for none, -2 for one that names no live record (freed, or its slot reused);
+//! - an extern union holds only the variant the record's `netsumVariant(rec, "field")` names (null: none of them),
+//!   as its other bytes are no state;
+//! - the fields a record names in `netsum_local` go to the machine's own hash, not the total.
+
+const std = @import("std");
+const c_header = @import("c_header.zig");
+const ref = @import("ref.zig");
+const storage = @import("storage.zig");
+
+pub const ref_none: u32 = 0xffff_ffff;
+pub const ref_dead: u32 = 0xffff_fffe;
+
+/// Puts the record rec of type T into row, its Refs resolved in the tables of globals.
+pub fn putRecord(row: anytype, comptime globals: []const c_header.Global, comptime T: type, rec: *const T) void {
+    putFields(row, globals, T, rec, T, rec, "", false, -1);
+}
+
+fn label(comptime name: []const u8) [*:0]const u8 {
+    return comptime std.fmt.comptimePrint("{s}", .{name}).ptr;
+}
+
+fn isLocal(comptime R: type, comptime field: []const u8) bool {
+    if (!@hasDecl(R, "netsum_local")) return false;
+    for (R.netsum_local) |l| if (std.mem.eql(u8, l, field)) return true;
+    return false;
+}
+
+fn anonymous(comptime T: type, comptime field: []const u8) bool {
+    if (!@hasDecl(T, "c_anonymous")) return false;
+    for (T.c_anonymous) |a| if (std.mem.eql(u8, a, field)) return true;
+    return false;
+}
+
+fn putFields(
+    row: anytype,
+    comptime globals: []const c_header.Global,
+    comptime R: type,
+    rec: *const R,
+    comptime T: type,
+    v: *const T,
+    comptime prefix: []const u8,
+    comptime in_array: bool,
+    index: i16,
+) void {
+    const s = @typeInfo(T).@"struct";
+    inline for (s.field_names, s.field_types) |name, F| {
+        const path = comptime if (anonymous(T, name)) prefix else prefix ++ c_header.camel(name);
+        const was = row.local;
+        if (T == R and comptime isLocal(R, name)) row.local = true;
+        putValue(row, globals, R, rec, name, F, &@field(v, name), path, in_array, index);
+        row.local = was;
+    }
+}
+
+fn putValue(
+    row: anytype,
+    comptime globals: []const c_header.Global,
+    comptime R: type,
+    rec: *const R,
+    comptime field: []const u8,
+    comptime F: type,
+    v: *const F,
+    comptime path: []const u8,
+    comptime in_array: bool,
+    index: i16,
+) void {
+    switch (@typeInfo(F)) {
+        .bool => row.put(label(path), index, .uint, @intFromBool(v.*)),
+        .int => |i| if (i.bits == 64) {
+            const w: u64 = @bitCast(v.*);
+            row.put(label(path), 0, .hex, @truncate(w));
+            row.put(label(path), 1, .hex, @truncate(w >> 32));
+        } else if (i.signedness == .signed)
+            row.put(label(path), index, .int, @bitCast(@as(i32, v.*)))
+        else
+            row.put(label(path), index, .uint, v.*),
+        .float => |f| if (f.bits == 32)
+            row.put(label(path), index, .float, @bitCast(v.*))
+        else {
+            const w: u64 = @bitCast(v.*);
+            row.put(label(path), 0, .hex, @truncate(w));
+            row.put(label(path), 1, .hex, @truncate(w >> 32));
+        },
+        .@"enum" => |e| if (comptime ref.isRef(F))
+            row.put(label(path), index, .int, refId(globals, F, v.*))
+        else if (@typeInfo(e.tag_type).int.signedness == .signed)
+            row.put(label(path), index, .int, @bitCast(@as(i32, @backingInt(v.*))))
+        else
+            row.put(label(path), index, .uint, @backingInt(v.*)),
+        .array => |a| if (a.child == c_char) {
+            row.str(label(path), @as(*const [a.len]u8, @ptrCast(v)));
+        } else {
+            if (in_array) @compileError(path ++ ": an array in an array's record has no netsum label");
+            for (v, 0..) |*e, k| putValue(row, globals, R, rec, field, a.child, e, path, true, @intCast(k));
+        },
+        .@"struct" => |s| switch (s.layout) {
+            .@"packed" => row.put(label(path), index, .hex, @as(u32, @backingInt(v.*))),
+            else => {
+                const sub = comptime if (path.len == 0) "" else path ++ ".";
+                putFields(row, globals, R, rec, F, v, sub, in_array, index);
+            },
+        },
+        .@"union" => |u| switch (u.layout) {
+            .@"packed" => row.put(label(path), index, .hex, @as(u32, @backingInt(v.*))),
+            else => {
+                if (!@hasDecl(R, "netsumVariant"))
+                    @compileError(@typeName(R) ++ ": netsumVariant names the variant of its union " ++ field);
+                const active = R.netsumVariant(rec, field) orelse return;
+                const sub = comptime if (path.len == 0) "" else path ++ ".";
+                inline for (u.field_names, u.field_types) |name, V| {
+                    if (std.mem.eql(u8, name, active)) {
+                        const p = sub ++ comptime c_header.camel(name);
+                        putValue(row, globals, R, rec, name, V, &@field(v, name), p, in_array, index);
+                    }
+                }
+            },
+        },
+        else => @compileError(@typeName(F) ++ " is no World type"),
+    }
+}
+
+/// a Ref's target as its stable id
+fn refId(comptime globals: []const c_header.Global, comptime F: type, r: F) u32 {
+    const T = F.Target;
+    if (r == .none) return ref_none;
+    const table = comptime for (globals) |g| {
+        if (g.T == [@typeInfo(g.T).array.len]T) break g;
+    } else @compileError(@typeName(T) ++ ": no table of the World holds it");
+    const target = r.get(storage.get(table)) orelse return ref_dead;
+    return @bitCast(@as(i32, @field(target, T.stable_id)));
+}
+
+const TestRow = struct {
+    local: bool = false,
+    n: usize = 0,
+    names: [32][]const u8 = undefined,
+    index: [32]i16 = undefined,
+    v: [32]u32 = undefined,
+    loc: [32]bool = undefined,
+
+    fn put(r: *TestRow, name: [*:0]const u8, index: i16, comptime _: enum { int, uint, hex, float, str }, v: u32) void {
+        r.names[r.n] = std.mem.span(name);
+        r.index[r.n] = index;
+        r.v[r.n] = v;
+        r.loc[r.n] = r.local;
+        r.n += 1;
+    }
+
+    fn str(r: *TestRow, name: [*:0]const u8, text: []const u8) void {
+        r.put(name, -1, .str, @intCast(std.mem.indexOfScalar(u8, text, 0) orelse text.len));
+    }
+
+    fn expect(r: *const TestRow, k: usize, name: []const u8, index: i16, v: u32) !void {
+        try std.testing.expectEqualStrings(name, r.names[k]);
+        try std.testing.expectEqual(index, r.index[k]);
+        try std.testing.expectEqual(v, r.v[k]);
+    }
+};
+
+const Target = extern struct {
+    pub const stable_id = "id";
+    id: i32,
+    generation: u16,
+};
+
+const Rec = extern struct {
+    pub const c_anonymous = .{"data"};
+    pub const netsum_local = .{"seen"};
+
+    kind: u8,
+    holder_id: i32,
+    words: [2]i16,
+    seen: bool,
+    target: ref.Ref(Target),
+    data: extern union { cart: extern struct { bld_id: i32 }, feast: extern struct { food: u8 } },
+
+    pub fn netsumVariant(r: *const Rec, comptime field: []const u8) ?[]const u8 {
+        comptime std.debug.assert(std.mem.eql(u8, field, "data"));
+        return switch (r.kind) {
+            1 => "cart",
+            2 => "feast",
+            else => null,
+        };
+    }
+};
+
+const test_globals = [_]c_header.Global{.{ .c_name = "reflect_test_Targets", .T = [2]Target }};
+
+comptime {
+    if (@import("builtin").is_test) storage.exportAll(&test_globals);
+}
+
+test "putRecord: the fields in order by their C names; the union's active variant; a local field" {
+    const targets = storage.get(test_globals[0]);
+    targets[1] = .{ .id = 4711, .generation = 3 };
+    var r: TestRow = .{};
+    const rec: Rec = .{
+        .kind = 1,
+        .holder_id = -1,
+        .words = .{ 5, -6 },
+        .seen = true,
+        .target = .of(targets, &targets[1]),
+        .data = .{ .cart = .{ .bld_id = 420 } },
+    };
+    putRecord(&r, &test_globals, Rec, &rec);
+    try std.testing.expectEqual(@as(usize, 7), r.n);
+    try r.expect(0, "kind", -1, 1);
+    try r.expect(1, "holderId", -1, 0xffff_ffff);
+    try r.expect(2, "words", 0, 5);
+    try r.expect(3, "words", 1, @bitCast(@as(i32, -6)));
+    try r.expect(4, "seen", -1, 1);
+    try std.testing.expect(r.loc[4] and !r.loc[5]);
+    try r.expect(5, "target", -1, 4711);
+    try r.expect(6, "cart.bldId", -1, 420);
+}
+
+test "putRecord: a Ref none, one to a reused slot; a union without its variant" {
+    const targets = storage.get(test_globals[0]);
+    targets[0] = .{ .id = 1, .generation = 0 };
+    var rec: Rec = .{
+        .kind = 0,
+        .holder_id = 0,
+        .words = .{ 0, 0 },
+        .seen = false,
+        .target = .none,
+        .data = undefined,
+    };
+    var r: TestRow = .{};
+    putRecord(&r, &test_globals, Rec, &rec);
+    try std.testing.expectEqual(@as(usize, 6), r.n);
+    try r.expect(5, "target", -1, ref_none);
+    rec.target = .of(targets, &targets[0]);
+    targets[0].generation = ref.nextGeneration(0);
+    r = .{};
+    putRecord(&r, &test_globals, Rec, &rec);
+    try r.expect(5, "target", -1, ref_dead);
+}

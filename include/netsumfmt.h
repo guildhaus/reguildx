@@ -97,6 +97,12 @@ void ns_TickEnd(void);
 int ns_TickDump(const char *path, const char *head, int year, int hour, int min);
 /* the memory the tick ring holds, in bytes */
 unsigned int ns_TickBytes(void);
+/* entry i of table t from its World record (src/zig/world/), walked from the record's type: 1, 0 when t holds no World
+   records or the record is not in use */
+int ns_WorldRow(int t, int i, NSROW *r);
+/* the World record's row of entry i of table t beside old, the row C put together for it: the first value where they
+   part traced ("netsum compare: ..."), nothing for a table of no World records */
+void ns_WorldCompare(int t, int i, NSROW *old);
 /* reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
    copied to prefix (size bytes) when it has one that fits */
 int ns_Command(const char *cmd, int *detail, char *prefix, int size);

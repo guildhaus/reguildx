@@ -41,7 +41,9 @@
                        log keeps the real one (tools/netsim.zig --desync-test)
      NORING            a network game keeps no ring of its last minutes (netsumfmt.h, desync.h): a measurement's
      DESYNCSTATE=<n>   a real desync: after the n-th minute's hash, this machine adds 1 to the first player
-                       record's spyPaid (p 0 spyPaid), which the day end clears (tools/netsim.zig --desync-state) */
+                       record's spyPaid (p 0 spyPaid), which the day end clears (tools/netsim.zig --desync-state)
+     NETSUMCOMPARE     each row src/netsum.c puts together for a table of World records (src/zig/world/) is compared
+                       with the row walked from the record's type, the first value apart traced ("netsum compare:") */
 #ifndef NETSUM_H
 #define NETSUM_H
 

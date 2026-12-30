@@ -1416,6 +1416,8 @@ static int ns_Enabled;
 static int ns_Detail;
 /* DESYNCTEST=<n> (netsum.h): the n-th minute's hash is returned changed, 0 none */
 static int ns_DesyncTest;
+/* NETSUMCOMPARE (netsum.h): each row C puts together for a table of World records is compared with the record's own */
+static int ns_Compare;
 /* DESYNCSTATE=<n> (netsum.h): after the n-th minute's hash, a field of the state is changed, 0 none */
 static int ns_DesyncState;
 static int ns_Minutes; /* the minutes hashed */
@@ -1475,7 +1477,7 @@ static int ns_FillRow(int t, int i, NSROW *r) {
       return ns_OutcomeRow(r, i - NS_FIGHT_OUTCOMES);
     return ns_FightSlotRow(r, i / NS_FIGHT_ROWS, i % NS_FIGHT_ROWS);
   }
-  return 0;
+  return ns_WorldRow(t, i, r);
 }
 
 static int ns_EvtSlots[HE_EVENTS];
@@ -1690,6 +1692,8 @@ void netsum_Configure(const char *cmd) {
     ns_DesyncTest = atoi(test + strlen("DESYNCTEST="));
   if (strstr(cmd, "NORING") != 0)
     ns_NoRing = 1;
+  if (strstr(cmd, "NETSUMCOMPARE") != 0)
+    ns_Compare = 1;
   test = strstr(cmd, "DESYNCSTATE=");
   if (test != 0)
     ns_DesyncState = atoi(test + strlen("DESYNCSTATE="));
@@ -1792,6 +1796,8 @@ unsigned long long netsum_Minute(void) {
     for (i = 0; i < ns_Count[t]; i++) {
       r = ns_RowStart();
       used = ns_FillRow(t, i, r);
+      if (used && ns_Compare)
+        ns_WorldCompare(t, i, r);
       if (ns_Details)
         ns_WriteDetail(t, i, i, used ? r : 0);
       if (used)

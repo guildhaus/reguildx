@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const netsum = @import("netsum.zig");
+const world = @import("world");
 const Writer = std.Io.Writer;
 const FILE = std.c.FILE;
 extern "c" fn fflush(f: *FILE) c_int;
@@ -101,6 +102,68 @@ export fn ns_SumLocal(t: c_int, i: c_int, r: *NSROW) callconv(.c) void {
 /// the minute's total: the hash of the parts every machine must agree on
 export fn ns_Total() callconv(.c) c_ulonglong {
     return sums.total();
+}
+
+/// The tables whose entries are World records, entry i the record i of the global: their rows are walked from the
+/// records' types (world.putNetsumRow).
+const Reflected = struct { table: netsum.Table, global: world.Global };
+const reflected = [_]Reflected{};
+
+/// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not
+/// in use (its type's `netsumUsed`)
+fn worldRow(t: netsum.Table, i: usize, r: *netsum.Row) ?void {
+    inline for (reflected) |x| if (x.table == t) {
+        const table = world.get(x.global);
+        if (i >= table.len) return null;
+        const T = @TypeOf(table[0]);
+        if (@hasDecl(T, "netsumUsed") and !T.netsumUsed(&table[i])) return null;
+        world.putNetsumRow(r, T, &table[i]);
+        return;
+    };
+    return null;
+}
+
+/// fills r with entry i of table t from its World record; 0 when t holds none or the record is not in use
+export fn ns_WorldRow(t: c_int, i: c_int, r: *NSROW) callconv(.c) c_int {
+    worldRow(@fromBackingInt(@intCast(t)), @intCast(i), rowOf(r)) orelse return 0;
+    return 1;
+}
+
+extern fn netsum_Trace(fmt: [*:0]const u8, ...) callconv(.c) void;
+
+var compare_row: netsum.Row = .{};
+/// the differences traced, of compare_limit at most
+var compared_apart: u32 = 0;
+const compare_limit = 64;
+
+/// Walks the World record of entry i of table t beside old, the row C put together for it, and traces the first
+/// value where they part: a record moved to Zig keeps every value netsum hashed, in its order.
+export fn ns_WorldCompare(t: c_int, i: c_int, old: *NSROW) callconv(.c) void {
+    const table: netsum.Table = @fromBackingInt(@intCast(t));
+    const a = rowOf(old);
+    const b = &compare_row;
+    b.clear();
+    worldRow(table, @intCast(i), b) orelse return;
+    if (compared_apart >= compare_limit) return;
+    const n = @max(a.n, b.n);
+    for (0..n) |k| {
+        const same = k < a.n and k < b.n and a.v[k] == b.v[k] and a.loc[k] == b.loc[k] and a.index[k] == b.index[k];
+        if (same) continue;
+        compared_apart += 1;
+        netsum_Trace(
+            "netsum compare: %s %d value %u: C %s[%d]=%u, Zig %s[%d]=%u",
+            @tagName(table).ptr,
+            i,
+            @as(c_uint, @intCast(k)),
+            if (k < a.n) a.name[k] else "-",
+            @as(c_int, if (k < a.n) a.index[k] else 0),
+            if (k < a.n) a.v[k] else 0,
+            if (k < b.n) b.name[k] else "-",
+            @as(c_int, if (k < b.n) b.index[k] else 0),
+            if (k < b.n) b.v[k] else 0,
+        );
+        return;
+    }
 }
 
 /// The minute's lines: its summary line and notes, its detail lines (the field changes since the last minute) and,

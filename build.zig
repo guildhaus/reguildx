@@ -62,7 +62,10 @@ pub fn build(b: *std.Build) void {
         .omit_frame_pointer = omit_frame_pointer,
         .link_libc = true,
         // the deterministic math (src/zig/dmath/), the C half's through dmath_c.zig
-        .imports = &.{.{ .name = "dmath", .module = dmathModule(b, target, optimize) }},
+        .imports = &.{
+            .{ .name = "dmath", .module = dmathModule(b, target, optimize) },
+            .{ .name = "world", .module = worldModule(b, target, optimize) },
+        },
     });
     zig_mod.addIncludePath(b.path("include"));
     zig_mod.addIncludePath(world_h);
@@ -436,6 +439,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "dmath", .module = dmathModule(b, b.graph.host, optimize) },
                 .{ .name = "asset_patches", .module = asset_patches },
+                .{ .name = "world", .module = worldModule(b, b.graph.host, optimize) },
             },
         }),
     });
