@@ -49,6 +49,9 @@
 # spouse is married after the courtship of 16:00 (its rounds run the next days), divorced, the player made sick and
 # the medicus paid. The FIGHT of 07:35 is against player 1 (the first other player character), at 08:05, before
 # the next lines of either player: every machine runs it (docs/simulation.md, the fight between machines). The
+# BOMBFIGHT of 07:36, between two computers, gives its first guard his pot at once, so that he throws it in the FIGHT
+# at the player's order (the AUTOPLAY's), the next order coming while the last throw is under way: it finds the pot
+# used up and ends (cmorders.c cm_RunCutOrders). The BOMBFIGHT waits for the FIGHT's end, then is decided at once. The
 # BOMBFIGHT and the HOSTFIGHTs of year 1 are the player's without it in them: the BOMBFIGHT, a computer's attack on
 # player 1, runs on every machine too, shown on player 1's, its first guard throwing pots, whose craters dig into the
 # fight's floor (he keeps them for the later fights); the HOSTFIGHT of 13:00, between two computers, is decided at
@@ -128,6 +131,7 @@ year 0 07:20 PATROLON 41.0 0 1 expect applied
 year 0 07:25 RESERVE 41.0 0 2 expect applied
 year 0 07:30 RESERVE 41.0 0 1 expect applied
 year 0 07:35 FIGHT 0 expect issued
+year 0 07:36 BOMBFIGHT 1 2 expect issued
 year 0 09:00 ANSWER 99 0 expect applied
 year 0 09:00 TREATMENT 4.0 4 expect applied
 year 0 09:45 ANSWER 146 0 expect applied

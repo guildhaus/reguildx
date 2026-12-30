@@ -193,6 +193,16 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
         break;
       }
+      /* the port's: an attack on a ground cell (cm_OrderAttack: stateArg 0) is a pot's or a bomb's. An order given
+         while the fighter's last one was still being thrown finds it used up: cm_CharWeapon falls back to the fists,
+         which the original then struck or walked with at the missing target (a crash), its own used-up check below
+         never seeing the pot. The order ends as that check ends it, the throw under way left to finish */
+      if (x == 0 && k->id != ob_BOMBE && k->id != ob_TOPFGRANATE) {
+        m.charId = c->netId;
+        m.state = 0;
+        p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+        break;
+      }
       if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS) {
         item = cm_CharWeaponItem(c);
         if (item != 0 && item->weapon.usesLeft <= 0) {
