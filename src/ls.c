@@ -2878,13 +2878,12 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
   }
   if (rec->kind == HE_GEBAEUDE_BAUEN) {
     LS_R(&rec->cart, size2)
-    rec->buildWbc = -1;
     if (rec->stage == 6)
-      rec->constructPlacing = 0;
+      rec->construction.placing = 0;
     /* the port's: the scripts are not saved, and the shared ones' ids count anew in each game (evt.c
        evt_Share), so the saved id could name another script, which the construction's end then stopped; none
        playing, the next stage starts the builders' script again, which the original's stale id kept away */
-    rec->constructScript = -1;
+    rec->construction.script = -1;
   } else if (rec->kind == HE_BARDE) {
     LS_R(&rec->cart, size2)
     rec->bardScript = -1; /* the port's: as the construction's */
@@ -3231,7 +3230,7 @@ int ls_FixupAfterLoad(void) {
     } else if (j->kind == HE_GEBAEUDE_BAUEN) {
       AIBLD *bld; /* the building under construction */
 
-      gm_FindById(&bld, 0, 0, j->constructBld);
+      gm_FindById(&bld, 0, 0, j->construction.building);
       if (bld != 0)
         he_ShowConstruction(j);
     } else if (j->kind == HE_TRANSPORT) {

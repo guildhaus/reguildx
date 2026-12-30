@@ -3479,10 +3479,10 @@ void sv_ColourBanners(int c) {
   d3if_SelectScene(scene, 1);
 }
 /* 0x528490, the chimney smoke of the building b (not of kind 7, with a model): when its first worker (a living character
-   of job kind 4 in b, not of kind 10) has no job or a job without argc8, and the hour lies inside the season's day hours
-   (gm_DayStartHours .. gm_DayEndHours), the smoke effect "effekte\Schornstein_dunkel.esc" is started at the model's
-   "dummy_RAUCH_0" dummy (in scene 0) unless one runs; its id is kept in b->smokeEffect and its group cleared. Otherwise a
-   running smoke effect is stopped and b->smokeEffect set to -1 */
+   of job kind 4 in b, not of kind 10) has no job or a job without production.lacking, and the hour lies inside the
+   season's day hours (gm_DayStartHours .. gm_DayEndHours), the smoke effect "effekte\Schornstein_dunkel.esc" is started
+   at the model's "dummy_RAUCH_0" dummy (in scene 0) unless one runs; its id is kept in b->smokeEffect and its group
+   cleared. Otherwise a running smoke effect is stopped and b->smokeEffect set to -1 */
 void sv_UpdateChimneySmoke(AIBLD *b) {
   int season, i, scene;
   HEEVENT *job;
@@ -3889,13 +3889,13 @@ void sv_OpenPersonPanel(AICHAR *c) {
 /* 0x529380, the per-frame refresh of the open info panel (sv_PanelForm). For the selected building
    (sv_PickedObject with its health bar and picture): the title as sv_OpenBuildingPanel writes it, the level
    bar, and the progress of its current job on the picture (sv_PanelBldPic fillFraction: the job found by
-   he_FindEvent for the marks AIBLD_FL_REPAIR (0x1c), AIBLD_FL_UNBUILT (0xd: argc8 / workTotal, at least 0.01, 0.05 without a job),
-   AIBLD_FL_UPGRADE (0x1e), AIBLD_FL_ROOM_UPGRADE (0x1f); the time from start to end against the time from start to now) with the busy
-   picture 0x4ff (sv_PanelWidgets[0]); without a busy bit the busy picture is removed. For the selected character:
-   its name and health ("$C%s %i%%", one selected only); when it works in a building of the player, its state
-   pictures (sv_CharStateIcons, styled for 0xdf .. 0x3ba) and the progress of its job on the portrait
-   (sv_PanelPortrait) by the job kind: 0x8f / 0x16 (start .. 0xb8), 0x40 (stage 2: start .. end), 0x61 (eight
-   hours from 0xc4), 0x43 (a day), 0x62 (stage 4: four days), 0x65 (from stage 2: a day), 0x48 (stage 1:
+   he_FindEvent for the marks AIBLD_FL_REPAIR (0x1c), AIBLD_FL_UNBUILT (0xd: construction.stage / stages, at least 0.01,
+   0.05 without a job), AIBLD_FL_UPGRADE (0x1e), AIBLD_FL_ROOM_UPGRADE (0x1f); the time from start to end against the
+   time from start to now) with the busy picture 0x4ff (sv_PanelWidgets[0]); without a busy bit the busy picture is
+   removed. For the selected character: its name and health ("$C%s %i%%", one selected only); when it works in a
+   building of the player, its state pictures (sv_CharStateIcons, styled for 0xdf .. 0x3ba) and the progress of its job
+   on the portrait (sv_PanelPortrait) by the job kind: 0x8f / 0x16 (start .. 0xb8), 0x40 (stage 2: start .. end), 0x61
+   (eight hours from 0xc4), 0x43 (a day), 0x62 (stage 4: four days), 0x65 (from stage 2: a day), 0x48 (stage 1:
    start .. 0xcc), 0x6c (start .. 0xb4); 0.01 before the timed stage. For the selected cart (goods kind
    0x1d, its panel window open): the route button opens rt_EditCartRoute, the fill bar, the name of the
    building of its job and one picture with its amount per goods of its load, at most four */
@@ -3956,7 +3956,7 @@ void sv_RefreshPanel(void) {
       prog = 0.05f;
       if (j != 0) {
         if (j->stage >= 4)
-          prog = (float)j->argc8 / j->workTotal;
+          prog = (float)j->construction.stage / j->construction.stages;
         prog = max(0.01, prog);
         if (sv_PanelWidgets[0] == -1) {
           d2_SetForm(sv_PanelForm, 0);
@@ -4784,7 +4784,8 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
    home, "meister" / "pause" / "faulenzen" for an idle one at work), loaded from
    "<evt_Path>locations\<class>\<name><n>_<class>.esc" (n the first number no running script of the scene uses,
    else 0) and started with "sp_<netId>"; a character whose activity ended (the day window passed or its job's
-   argc8 is set) stops its activity script. Every 500 ms it fires event 6 of the default scene first */
+   word +0x1c is set: of a production its shortage) stops its activity script. Every 500 ms it fires event 6 of the
+   default scene first */
 void sv_RunLocationScripts(AIBLD *a) {
   AIGOOD *cls;
   AIBTYPE *kind;

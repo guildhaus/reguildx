@@ -699,6 +699,8 @@ HEEVENT *he_FreeRecord(int kind) {
 /* the port's: a kind's own data (HEEVENT's variants, src/zig/world/event.zig) from the message words its senders
    fill; the other kinds take the words 0x58..0xf8 as they are */
 static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
+  int k;
+
   switch (msg->type) {
   case HE_ABBAU:
     ev->extraction.good = msg->itemId;
@@ -724,6 +726,34 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
   case HE_NEUE_VORKOMMEN_SUCHEN_MSG:
     ev->occurrenceNews.good = msg->arg[0];
     break;
+  case HE_AI_WATCH_TRANSPORT:
+    ev->trade.cart = msg->cart;
+    ev->trade.building = msg->startBld;
+    ev->trade.trader = msg->target;
+    for (k = 0; k < 3; k++) {
+      ev->trade.sellBuilding[k] = msg->dst[k];
+      ev->trade.buyBuilding[k] = msg->dst[3 + k];
+      ev->trade.sell[k] = msg->item[k];
+      ev->trade.buy[k] = msg->item[3 + k];
+      ev->trade.buyAmount[k] = msg->amount[k];
+    }
+    ev->trade.deferred = msg->deferTrade;
+    break;
+  case HE_OBJEKT_BAUEN:
+    ev->buildObject.building = msg->arg[0];
+    ev->buildObject.good = msg->arg[2];
+    break;
+  case HE_GEBAEUDE_BAUEN:
+    ev->construction.payer = msg->build.owner;
+    ev->construction.buildingKind = msg->build.kind;
+    ev->construction.carry = msg->build.cost;
+    for (k = 0; k < 3; k++) {
+      ev->construction.pos[k] = msg->build.pos.v.e[k];
+      ev->construction.rot[k] = msg->build.rot[k];
+    }
+    memcpy(ev->construction.model, msg->build.path, sizeof(ev->construction.model));
+    break;
+  case HE_HISTORIE:
   case HE_PRODUKTION_FERTIG_MSG:
   case HE_MAUER_BAUEN:
   case HE_MISSION_SUPERVISOR:
@@ -1196,7 +1226,8 @@ void he_FreeGfxInfo(HEGFXINFO *g) {
 /* 0x53e8b0, adds the gfx info of the event `ev` by its kind when it has none (3D option only): 0x1b a coin, 0x1c / 0x1e
    a gold (saw) hammer, 0x1f / 2 a plus hammer, 0x40 binoculars (the player's), 0x1a blows over the event's building;
    an exclamation mark over the notice board (0x35, the pamphlet's victim, scene 0), the tribune (0x6b at stage
-   2, scene 0, unless the player's flags1c8 has 0x20000) or the building of a kind 4 event of the player with argc8 */
+   2, scene 0, unless the player's flags1c8 has 0x20000) or the building of a kind 4 event of the player with
+   production.lacking */
 void he_AddEventGfxInfo(HEEVENT *ev) {
   AIBLD *b;
   unsigned short *ch;
@@ -1507,10 +1538,6 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     else
       e->production.slot = HE_PRODUCTION_NONE;
     break;
-  case HE_AI_WATCH_TRANSPORT:
-    e->tradeMoveSlot = -1;
-    e->tradeMsgSlot = -1;
-    break;
   case HE_ERNTEN:
     e->harvestSlot = -1;
     break;
@@ -1646,16 +1673,15 @@ static void he_ShareLoadedBuildWork(HEEVENT *e) {
     e->transportSlotE8 = -1;
     break;
   case HE_GEBAEUDE_BAUEN:
-    e->constructSlot = -1;
     if (e->stage == 1)
       e->stage = 2;
     else if (e->stage == 3)
       e->stage = -1;
     else if (e->stage >= 4)
-      e->fromId = e->constructBld;
+      e->fromId = e->construction.building;
     break;
   case HE_OBJEKT_BAUEN:
-    e->researchSlot = -1;
+    e->buildObject.slot = -1;
     break;
   case HE_INIT_BETRIEB:
     e->newWorkerSlot = -1;

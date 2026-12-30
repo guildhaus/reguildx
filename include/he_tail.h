@@ -7,8 +7,7 @@
     union { /* +0x00..+0x3f: the generic words, or a kind's own record over them */
       struct {
         union {
-          int cart; /* +0x00, of the trade event 0xb the objId of the trading cart (he.c HEEVENT.cart;
-                       ai_CalcMeisterFernhaendler skips the carts a trade event runs with) */
+          int cart; /* +0x00, the tail's first word, where the save reads it from (ls.c) */
           int targetBld; /* +0x00, of the spy / break-in / attack events 0x40 / 0x3f / 0x49 the
                             building spied on, broken into or attacked (the message's arg[0];
                             ai_CalcAngriff, ai_CalcMeisterDiebe) */
@@ -35,8 +34,7 @@
                       id / a news id (he.c per kind); no single role name */
         int wordbc; /* +0x10, a job-kind specific word */
         int wordc0; /* +0x14, a job-kind specific word */
-        int workTotal; /* +0x18, of a building job 0xd the total that argc8 counts up to (sv_RefreshPanel: progress
-                          argc8 / workTotal) */
+        int workTotal; /* +0x18, a job-kind specific word */
         int argc8; /* +0x1c, a job-kind specific word (he.c: a random table entry, a task, an
                       object); a workshop's chimney smokes only while its job has none
                       (sv.c 0x528490) */
@@ -368,35 +366,6 @@
     int hireSlot;   /* +0x0c, the spawn's send slot; the port's -1 (he_c.c he_RunHireMaster reads the spawn in the
                        run that sent it) */
     int hirePerson; /* +0x10, the netId of the hired character, HE_NO_HIRE: none spawned */
-  };
-  struct
-  { /* of the research event 0xc (its alloc 0x56b380, run handler
-       he_RunBuildObject): a building orders the good it researches and hooks the object
-       the order made */
-    int researchBuyer; /* +0x00, the id of the building the good is ordered to (the message's buyer) */
-    char researchPad04[4];
-    int researchGood; /* +0x08, the goods prototype researched (gm_UpdateTechTree) */
-    int researchObjId; /* +0x0c, the objId of the object the order made (the reply's AIOBJ.objId) */
-    char researchPad10[4];
-    int researchLimit;  /* +0x14, the rounds waited for that object (0x20) */
-    int researchRounds; /* +0x18, the rounds since the order (one per minute) */
-    int researchSlot; /* +0x1c, the send slot of the order (cm_SendExSellObject); the port's -1 once read, in the
-                         run that sent it */
-  };
-  struct
-  { /* of the building event 0xd (he_AllocConstruction and
-       its run handler he_RunConstruction): the building type it builds and the position it
-       searches the plot around */
-    char buildPad00[0x4];
-    int buildBldType; /* +0x04, the building kind id (ai_BuildingName's id) */
-    char buildPad08[8];
-    int buildWbc; /* +0x10, -1 after a load (ls_ReadEventTables) */
-    char buildPad14[0x10];
-    unsigned char
-        buildCount; /* +0x24, the placements left (the object callback counts it down; reasoned) */
-    char buildPad25[3];
-    float buildPos
-        [3]; /* +0x28, the position ai_FindNearestObject measures the plots from */
   };
   struct { /* of the transport event 15 (he_AllocTransport / he_RunTransport):
               a cart driven from one building to another */
@@ -799,49 +768,6 @@
                       0x5679b0, run handler 0x567a80) */
     int hintEntry; /* +0x00, the index into he_Hints_arr the run handler is at */
   };
-  struct { /* of the trade event 0xb (he_AllocTrade / he_RunTrade) */
-    char tradePad00[4]; /* +0x00: HEEVENT.cart */
-    int tradeBld; /* +0x04, the id of the building it trades at, then the next one it goes to */
-    int tradeChr; /* +0x08, the trading character (its budget pays the buys) */
-    int tradeSellBld
-        [3]; /* +0x0c, per sell slot the building that buys its goods, -1: done */
-    int tradeBuyBld
-        [3]; /* +0x18, per buy slot the building to buy at, -1: done */
-    unsigned short tradeSell[3]; /* +0x24, per sell slot the good, 0: none */
-    unsigned short tradeBuy[3];  /* +0x2a, per buy slot the good, 0: none */
-    int tradeBuyAmount[3];       /* +0x30, per buy slot the amount wanted */
-    int tradeMoveSlot; /* +0x3c, the cm send slot of the last goods move (cm_SendExSellObject), -1: none (the
-                          port's always: the move applies in place, he_b.c he_RunTrade) */
-    int tradeMsgSlot; /* +0x40, the cm send slot of the move-on message 0xf, -1: none (the port's always) */
-    unsigned char
-        tradeTries; /* +0x44, HEEVENT.modes: the half-hour retries left for a buy that found nothing
-                   (4 from the alloc handler when the character exists) */
-    char
-        tradeDeferred; /* +0x45, HEEVENT.flags: nonzero defers the move-on message (and the cart check) */
-  };
-  struct { /* of the building construction event 0xd (its run handler
-              he_RunConstruction, he_ShowConstruction) */
-    int constructPayer; /* +0x00, the netId of the character paying for the building */
-    int constructBldType; /* +0x04, the building kind id (HEEVENT.buildBldType), sent with the message 10 */
-    int constructCarry; /* +0x08, the price paid in stage 0; from stage 6 on the work minutes carried over
-                       to the next stage */
-    int constructBld; /* +0x0c, the id of the building under construction (he_ShowConstruction) */
-    int constructScript; /* +0x10, the id of the event script playing (evt_FindById), -1: none */
-    int constructMinutes; /* +0x14, the work minutes per construction stage */
-    int constructStages; /* +0x18, the last construction stage (HEEVENT.workTotal) */
-    int constructStage; /* +0x1c, the stage reached, -1: not started (HEEVENT.argc8) */
-    int constructSlot; /* +0x20, the cm slot of the payment / the building message (cm_GetSlotState); the port's
-                          -1, both read in the run that sent them */
-    unsigned char
-        constructPlacing; /* +0x24, the "vg_" objects still being placed (HEEVENT.buildCount) */
-    char constructPad25[3];
-    D3VECTOR
-    constructPos; /* +0x28, where the building stands (HEEVENT.buildPos) */
-    char constructPad34[4];
-    D3VECTOR constructRot; /* +0x38, its rotation */
-    char constructModel
-        [0x40]; /* +0x44, the building's group model file (the length reasoned: what fits in HEEVENT) */
-  };
   struct
   { /* of the research event 0x95 (he_AllocRecipeResearch / he_RunRecipeResearch) */
     int recipeAlchemist; /* +0x00, the netId of the researching character */
@@ -1211,8 +1137,8 @@
   { /* of an event that orders a transport (HEEVENT.transportOrder): the building ids it
        names, which he_AllocTransport moves to a replaced goal */
     char orderPad00[4];
-    int orderGoalBld; /* +0x04, the building the trade goes to next (tradeBld) */
+    int orderGoalBld; /* +0x04, the building the trade goes to next (HEEVENT.trade.building) */
     char orderPad08[4];
-    int orderSellBld[3]; /* +0x0c, the buildings the sell stops are at (AIMSG.dst[0 .. 2], as tradeSellBld) */
-    int orderBuyBld[3];  /* +0x18, the buildings the buy stops are at (AIMSG.dst[3 .. 5], as tradeBuyBld) */
+    int orderSellBld[3]; /* +0x0c, the buildings the sell stops are at (AIMSG.dst[0 .. 2], as trade.sellBuilding) */
+    int orderBuyBld[3];  /* +0x18, the buildings the buy stops are at (AIMSG.dst[3 .. 5], as trade.buyBuilding) */
   };

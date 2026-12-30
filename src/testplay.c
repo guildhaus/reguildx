@@ -2371,7 +2371,7 @@ static void tp_Research(const TPSTEP *st, const char *line) {
     g = bt->treeObjects[i] & 0x7fff;
     if (g == 0 || ai_Goods[g].type != 6 || gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
       continue;
-    for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, b->id); o != 0 && o->researchGood != g; o = he_NextEvent())
+    for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, b->id); o != 0 && o->buildObject.good != g; o = he_NextEvent())
       ;
     if (o == 0 && k-- == 0)
       good = g;

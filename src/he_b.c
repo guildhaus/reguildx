@@ -219,10 +219,10 @@ void he_EndLoansWith(AICHAR *rec) {
 
 float gm_MeanLiking(int c, int n, int *ids);
 
-/* 0x568ae0, the allocation handler of the extraction event 3 (its run handler 0x568be0): the work left +0xb0
-   and its float at +0xb4 are the work time of the goods +0xac (ai_Goods), both clocks +0x52 / +0x60 are the start clock +0x44,
-   the rate +0xc4 is (gm_MeanLiking (+8, 8, +0x8c) - 0.5) * 0.25 and the counter +0xc8 is 0; every character whose job +0x17c is
-   this event joins the group of the building +0xb8; the next run is one minute ahead */
+/* 0x568ae0, the allocation handler of the extraction event 3 (its run handler 0x568be0): the work left and the
+   unit's work are the work time of its good (ai_Goods), both clocks are the start clock, the rate is
+   (gm_MeanLiking (charId, 8, ids) - 0.5) * 0.25 and the minutes counter is 0; every character whose job is this
+   event joins the group of its building; the next run is one minute ahead */
 
 void he_AllocExtraction(HEEVENT *e) {
   AIBLD *b;
@@ -959,15 +959,13 @@ void he_AllocTrade(HEEVENT *ev) {
 
   for (e2 = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ev->fromId); e2 != 0;
        e2 = he_NextEvent()) {
-    if (e2->cart == p->cart && e2->id != ev->id) {
+    if (e2->trade.cart == p->trade.cart && e2->id != ev->id) {
       he_FreeEvent(ev);
       return;
     }
   }
   ev->end = ev->start;
   ev->workClock = ev->start;
-  p->tradeMoveSlot = -1;
-  p->tradeMsgSlot = -1;
   gm_AddTime(&ev->end, 0, 1, 0);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TRANSPORT;
@@ -975,40 +973,37 @@ void he_AllocTrade(HEEVENT *ev) {
   msg.to = ai_Chars[ev->charId].netId;
   msg.flags = 2;
   msg.time = ev->start;
-  msg.arg[0] = p->cart;
+  msg.arg[0] = p->trade.cart;
   msg.arg[1] = ev->fromId;
-  msg.arg[2] = p->tradeBld;
+  msg.arg[2] = p->trade.building;
   msg.postingEvent = ev->id;
-  if (gm_FindObjectInst(p->cart) != 0) {
-    if (ev->flags != 0)
+  if (gm_FindObjectInst(p->trade.cart) != 0) {
+    if (p->trade.deferred != 0)
       gm_AddTime(&ev->end, 1, 0x1e, 0);
     else
       cm_SendLongMessage(&msg);
   } else
     he_FreeEvent(ev);
-  ev->modes = 0;
-  if (gm_FindChar(p->tradeChr) != 0)
-    ev->modes = 4;
+  p->trade.tries = 0;
+  if (gm_FindChar(p->trade.trader) != 0)
+    p->trade.tries = 4;
 }
 
-/* 0x56a960, the run handler of the trade event 0xb (he_AllocTrade): a cart (t->cart) of the character t->tradeChr trades
-   at the building t->tradeBld. Stage -2 restarts it for the player's character. While its move or message send is still
-   open it waits a minute (the port's: no wait; its moves apply in place in the events' region, and so do its messages
-   0xf, the transport a shared kind; the slots stay -1, and the budget changes in place, which every machine's master
-   reads alike). Without the cart or the building it is freed; a
-   transport event 0xf of the character for the same cart makes it wait 5 minutes (going to this building) or frees
-   it. A cart not at the building (ai_CartAtBuilding, unless deferred) frees it. With nothing to sell or buy in its
-   slots (at most the cart object's slot count, 3) the cargo of the cart object (0x1dd) goes into the building's
-   store (kind 0x2a, else 0x116). Else the sell slots for this building sell their goods: what the store has room for
-   at 0.9 of the price (booked to the character's money +0x1b8), the rest at 0.8 to nobody; or the buy slots buy up to
-   their amount of what the store (the market object of a market building) holds beyond its reserve, at 1.1 of the
-   price (a market) or the building's price factor, as far as the money of the character and its master reach
-   ("Meister %s (%s) kauft ..."); a buy that found nothing is tried again every half hour up to t->tradeTries times
-   (before 20:00). Then the cart moves on to the building of the first slot left, else home (ev->from): the
-   message 0xf, unless that is this building (5 minutes) or the trade is deferred (1 1/2 hours)
-   @original the exits share one free (done) and one 5-minute wait (wait) by goto, the transport loop tests e == 0
-   inside its body and the cart / building tests are two ifs: that flow graph lays the transport-match block out
-   last, in front of the wait, as the original does */
+/* 0x56a960, the run handler of the trade event 0xb (he_AllocTrade): a cart (trade.cart) of the character trade.trader
+   trades at the building trade.building. Stage -2 restarts it for the player's character. While its move or message
+   send is still open it waits a minute (the port's: no wait; its moves apply in place in the events' region, and so do
+   its messages 0xf, the transport a shared kind; the slots stay -1, and the budget changes in place, which every
+   machine's master reads alike). Without the cart or the building it is freed; a transport event 0xf of the character
+   for the same cart makes it wait 5 minutes (going to this building) or frees it. A cart not at the building
+   (ai_CartAtBuilding, unless deferred) frees it. With nothing to sell or buy in its slots (at most the cart object's
+   slot count, 3) the cargo of the cart object (0x1dd) goes into the building's store (kind 0x2a, else 0x116). Else the
+   sell slots for this building sell their goods: what the store has room for at 0.9 of the price (booked to the
+   character's money +0x1b8), the rest at 0.8 to nobody; or the buy slots buy up to their amount of what the store (the
+   market object of a market building) holds beyond its reserve, at 1.1 of the price (a market) or the building's price
+   factor, as far as the money of the character and its master reach ("Meister %s (%s) kauft ..."); a buy that found
+   nothing is tried again every half hour up to trade.tries times (before 20:00). Then the cart moves on to the building
+   of the first slot left, else home (ev->from): the message 0xf, unless that is this building (5 minutes) or the trade
+   is deferred (1 1/2 hours) */
 void he_RunTrade(HEEVENT *ev) {
   HEEVENT *t = ev;
   AIBLD *bld;
@@ -1039,9 +1034,9 @@ void he_RunTrade(HEEVENT *ev) {
     /* the port's: the player the original's machine read is the character's home's (aishared.h) */
     he_SetEventChar(ev, (ev->charId != 0xffff ? ai_HomePlayer(&ai_Chars[ev->charId]) : ai_FirstHomePlayer())->id);
   }
-  gm_FindById(0, &cart, 0, t->cart);
-  gm_FindById(&bld, 0, 0, t->tradeBld);
-  gm_FindById(0, 0, &chr, t->tradeChr);
+  gm_FindById(0, &cart, 0, t->trade.cart);
+  gm_FindById(&bld, 0, 0, t->trade.building);
+  gm_FindById(0, 0, &chr, t->trade.trader);
   if (cart == 0)
     goto done;
   if (bld == 0)
@@ -1049,10 +1044,10 @@ void he_RunTrade(HEEVENT *ev) {
   for (e = he_FindEvent(2, 0, HE_TRANSPORT, 2, ev->charId);; e = he_NextEvent()) {
     if (e == 0)
       break;
-    if (e->transportCart == t->cart)
+    if (e->transportCart == t->trade.cart)
       goto moving;
   }
-  if (t->tradeDeferred == 0 && ai_CartAtBuilding(bld, cart) == 0) {
+  if (t->trade.deferred == 0 && ai_CartAtBuilding(bld, cart) == 0) {
     ai_CartAtBuilding(bld, cart);
     he_FreeEvent(ev);
     return;
@@ -1061,13 +1056,13 @@ void he_RunTrade(HEEVENT *ev) {
   /* the port's: another object under the cart's id (a desynced game's) has no cargo area, which the original took
      as given and crashed on; never in a synced game */
   if (cargo == 0) {
-    netsum_Trace("he: trade event %d: object %d has no cargo, the event is dropped", ev->id, t->cart);
+    netsum_Trace("he: trade event %d: object %d has no cargo, the event is dropped", ev->id, t->trade.cart);
     goto done;
   }
   slots = cargo->level.lvl1c < 3 ? cargo->level.lvl1c : 3;
   found = 0;
   for (i = 0; found == 0 && i < slots; i++) {
-    if (t->tradeSell[i] != 0 || t->tradeBuy[i] != 0)
+    if (t->trade.sell[i] != 0 || t->trade.buy[i] != 0)
       found = 1;
   }
   if (found == 0) {
@@ -1084,16 +1079,16 @@ void he_RunTrade(HEEVENT *ev) {
   }
   found = 0;
   for (i = 0; found == 0 && i < slots; i++) {
-    if (t->tradeSell[i] != 0)
+    if (t->trade.sell[i] != 0)
       found = 1;
   }
   if (found != 0) {
     for (i = 0; i < slots; i++) {
-      if (t->tradeSell[i] != 0 && t->tradeSellBld[i] == bld->id) {
-        g = gm_Query(cargo->list, 1, 0, t->tradeSell[i]);
+      if (t->trade.sell[i] != 0 && t->trade.sellBuilding[i] == bld->id) {
+        g = gm_Query(cargo->list, 1, 0, t->trade.sell[i]);
         if (g != 0) {
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
-            store = gm_FindMarketObject(t->tradeSell[i]);
+            store = gm_FindMarketObject(t->trade.sell[i]);
           else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
             store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
           if (store != 0) {
@@ -1113,8 +1108,8 @@ void he_RunTrade(HEEVENT *ev) {
                                   (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 0.8));
           }
         }
-        t->tradeSell[i] = 0;
-        t->tradeSellBld[i] = -1;
+        t->trade.sell[i] = 0;
+        t->trade.sellBuilding[i] = -1;
       }
     }
   } else {
@@ -1124,13 +1119,13 @@ void he_RunTrade(HEEVENT *ev) {
         left = chr->budget;
     }
     for (i = 0; i < slots; i++) {
-      if (t->tradeBuy[i] != 0 && t->tradeBuyBld[i] == bld->id) {
+      if (t->trade.buy[i] != 0 && t->trade.buyBuilding[i] == bld->id) {
         if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
-          store = gm_FindMarketObject(t->tradeBuy[i]);
+          store = gm_FindMarketObject(t->trade.buy[i]);
         else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
           store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
         if (store != 0) {
-          g = gm_Query(store->list, 1, 0, t->tradeBuy[i]);
+          g = gm_Query(store->list, 1, 0, t->trade.buy[i]);
           if (g == 0)
             continue;
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
@@ -1138,7 +1133,7 @@ void he_RunTrade(HEEVENT *ev) {
           else
             price =
                 (int)(gm_GoodsPrice(g->id, ai_TownSlot) * bld->storePriceFactor);
-          n = min((unsigned int)t->tradeBuyAmount[i],
+          n = min((unsigned int)t->trade.buyAmount[i],
                   gm_ListAmount(store, g) -
                       ((unsigned)gm_ListStock(store, g->id) * g->reserve / AI_GOODS_RESERVE_QUARTERS));
           n = min(n, left / price);
@@ -1155,41 +1150,41 @@ void he_RunTrade(HEEVENT *ev) {
           if (chr != 0)
             chr->budget -= price * n;
         }
-        if (n == 0 && t->tradeTries != 0) {
+        if (n == 0 && t->trade.tries != 0) {
           flags |= 1;
         } else {
-          t->tradeBuy[i] = 0;
-          t->tradeBuyBld[i] = -1;
+          t->trade.buy[i] = 0;
+          t->trade.buyBuilding[i] = -1;
         }
       }
     }
   }
-  if (t->tradeTries != 0 && flags != 0) {
+  if (t->trade.tries != 0 && flags != 0) {
     if (ai_Clock.hour < 20) {
       gm_AddTime(&ev->end, 0, 30, 0);
-      t->tradeTries--;
+      t->trade.tries--;
     } else {
       gm_AddTime(&ev->end, 0, 5, 0);
-      t->tradeTries = 0;
+      t->trade.tries = 0;
     }
     return;
   }
-  t->tradeBld = -1;
-  for (i = 0; t->tradeBld == -1 && i < slots; i++) {
-    if (t->tradeSell[i] != 0)
-      t->tradeBld = t->tradeSellBld[i];
+  t->trade.building = -1;
+  for (i = 0; t->trade.building == -1 && i < slots; i++) {
+    if (t->trade.sell[i] != 0)
+      t->trade.building = t->trade.sellBuilding[i];
   }
-  for (i = 0; t->tradeBld == -1 && i < slots; i++) {
-    if (t->tradeBuy[i] != 0)
-      t->tradeBld = t->tradeBuyBld[i];
+  for (i = 0; t->trade.building == -1 && i < slots; i++) {
+    if (t->trade.buy[i] != 0)
+      t->trade.building = t->trade.buyBuilding[i];
   }
-  if (t->tradeBld == -1) {
+  if (t->trade.building == -1) {
     AIBLD *home;
 
     gm_FindById(&home, 0, 0, ev->fromId);
-    t->tradeBld = home->id;
+    t->trade.building = home->id;
   }
-  if (t->tradeDeferred != 0) {
+  if (t->trade.deferred != 0) {
     gm_AddTime(&ev->end, 1, 30, 0);
     return;
   }
@@ -1201,7 +1196,7 @@ void he_RunTrade(HEEVENT *ev) {
   m.time = ai_Clock;
   m.cart = cart->objId;
   m.startBld = bld->id;
-  m.target = t->tradeBld;
+  m.target = t->trade.building;
   m.postingEvent = ev->id;
   if (m.startBld == m.target) {
     gm_AddTime(&ev->end, 0, 5, 0);
@@ -1211,7 +1206,7 @@ void he_RunTrade(HEEVENT *ev) {
   gm_AddTime(&ev->end, 0, 10, 0);
   return;
 moving:
-  if (e->transportGoal == t->tradeBld)
+  if (e->transportGoal == t->trade.building)
     goto wait;
   goto done;
 wait:
@@ -1230,20 +1225,19 @@ void he_AllocBuildObject(HEEVENT *ev) {
   ev->end = ev->start;
   ev->workClock = ev->start;
   gm_AddTime(&ev->end, 0, 1, 0);
-  r->researchLimit = 0;
-  r->researchRounds = 0;
+  r->buildObject.limit = 0;
+  r->buildObject.rounds = 0;
 }
 
-/* 0x56b3f0, the run handler of the research event 0xc (HEEVENT.research*: researchBuyer .. researchSlot): stage 0, once
-   due, orders the good it researches (cm_SendExSellObject: the building +0xac as buyer, the good +0xb4, one piece) and
-   keeps the send slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the
-   objId of the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
-   counted from now; stage 2 looks the object up each minute (gm_FindById) and at the end of the countdown hooks
-   its scene object into the building (init_HookObject) and frees the event. In the original the countdown never
-   ended: nothing counted the rounds up (0x56b506 compares them, unchanged since stage 1 cleared them, with the limit
-   0x20); here each minute counts one, so the event ends after 0x21 minutes.
-   The port's: a shared kind, run in the events' region on every machine: the order in place, its answer taken in the
-   run that sent it (stage 0 goes on as stage 1 at once) */
+/* 0x56b3f0, the run handler of the research event 0xc (HEEVENT.buildObject): stage 0, once due, orders the good it
+   researches (cm_SendExSellObject: the building as buyer, the good, one piece) and keeps the send slot; stage 1 waits
+   for that slot (cm_GetSlotState): an error (2) frees the event, else the objId of the object the order made (the
+   reply's AIOBJ.objId) is kept and 0x20 rounds are counted from now; stage 2 looks the object up each minute
+   (gm_FindById) and at the end of the countdown hooks its scene object into the building (init_HookObject) and frees
+   the event. In the original the countdown never ended: nothing counted the rounds up (0x56b506 compares them,
+   unchanged since stage 1 cleared them, with the limit 0x20); here each minute counts one, so the event ends after 0x21
+   minutes. The port's: a shared kind, run in the events' region on every machine: the order in place, its answer taken
+   in the run that sent it (stage 0 goes on as stage 1 at once) */
 void he_RunBuildObject(HEEVENT *e) {
   HEEVENT *r = e;
   AIOBJ *o;
@@ -1252,20 +1246,20 @@ void he_RunBuildObject(HEEVENT *e) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Clock) > 0)
       return;
-    r->researchSlot = cm_SendExSellObject(r->researchBuyer, -1, r->researchGood,
+    r->buildObject.slot = cm_SendExSellObject(r->buildObject.building, -1, r->buildObject.good,
                                           1, ai_TownSlot, 0);
     e->stage++;
     /* fall through */
   case 1:
-    if (cm_GetSlotState(r->researchSlot) == CM_SLOT_PENDING)
+    if (cm_GetSlotState(r->buildObject.slot) == CM_SLOT_PENDING)
       return;
-    if (cm_GetSlotState(r->researchSlot) == CM_SLOT_REFUSED)
+    if (cm_GetSlotState(r->buildObject.slot) == CM_SLOT_REFUSED)
       goto done;
-    o = (AIOBJ *)cm_GetSlotValue(r->researchSlot);
-    r->researchSlot = -1;
-    r->researchObjId = o != 0 ? o->objId : -1;
-    r->researchLimit = 0x20;
-    r->researchRounds = 0;
+    o = (AIOBJ *)cm_GetSlotValue(r->buildObject.slot);
+    r->buildObject.slot = -1;
+    r->buildObject.object = o != 0 ? o->objId : -1;
+    r->buildObject.limit = 0x20;
+    r->buildObject.rounds = 0;
     gm_AddTime(&e->end, 0, 1, 0);
     e->stage++;
     return;
@@ -1273,10 +1267,10 @@ void he_RunBuildObject(HEEVENT *e) {
     if (gm_CompareTime(&e->end, &ai_Clock) >= 0)
       return;
     do {
-      gm_FindById(0, &o, 0, r->researchObjId);
+      gm_FindById(0, &o, 0, r->buildObject.object);
       gm_AddTime(&e->end, 0, 1, 0);
       /* fixes the original's bug at 0x56b4e5 .. 0x56b529: nothing counted the rounds, so the research never ended */
-      if (++r->researchRounds > r->researchLimit) {
+      if (++r->buildObject.rounds > r->buildObject.limit) {
         /* the countdown ending makes this reachable: a gone object (or one without a scene object) would crash */
         if (o != 0 && o->obj != 0)
           init_HookObject(o->obj, o, 1);
@@ -1299,8 +1293,8 @@ ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
 
 /* 0x56b570 (its error text names it "he_AllocGebaeudeBauen"), the alloc of an event of the type 0xd (when another one
    of the type is still below the stage 5 the record is freed): both clocks (end / workClock) = the start clock, due now
-   + 1, workTotal / argc8 = 0; the name of the building type (bldType) is looked up (ai_BuildingName into buf) and its
-   plots are searched in the scene 0 (ai_FindBauplaetze into tab), each checked against the position pos
+   + 1, construction.stages / stage = 0; the name of the building type (buildingKind) is looked up (ai_BuildingName into
+   buf) and its plots are searched in the scene 0 (ai_FindBauplaetze into tab), each checked against the position pos
    (ai_FindNearestObject); without plots or with a miss the record is freed, else the error text is formatted into buf
    and exSlot = -1 */
 void he_AllocConstruction(HEEVENT *e) {
@@ -1317,9 +1311,9 @@ void he_AllocConstruction(HEEVENT *e) {
   e->end = e->start;
   e->workClock = e->start;
   gm_AddTime(&e->end, 0, 1, 0);
-  e->workTotal = 0;
-  e->argc8 = 0;
-  if (ai_BuildingName(b->buildBldType, buf) == 0)
+  b->construction.stages = 0;
+  b->construction.stage = 0;
+  if (ai_BuildingName(b->construction.buildingKind, buf) == 0)
     goto done;
   scene = d3_CurrentScene;
   memset(tab, 0, sizeof(tab));
@@ -1331,7 +1325,7 @@ void he_AllocConstruction(HEEVENT *e) {
     return;
   }
   for (i = 0; i < n; i++) {
-    if (ai_FindNearestObject(b->buildPos, tab) == 0) {
+    if (ai_FindNearestObject(b->construction.pos, tab) == 0) {
       he_FreeEvent(e);
       d3if_SelectScene(scene, 1);
       return;
@@ -1346,7 +1340,7 @@ done:
 }
 /* 0x56b700, the object callback of the building event 0xd (o: its pos +0x4c and rotation +0x84): places the object
    at its position with its rotation lifted by 1.47 (d3t_PlaceObjectV, the kind 0x46) and counts the event's
-   placements (+0xd0) down */
+   placements (construction.placing) down */
 void he_PlaceGebaeudeObject(struct D3OBJECT *o, HEEVENT *ev) {
   D3VECTOR t;
 
@@ -1354,7 +1348,7 @@ void he_PlaceGebaeudeObject(struct D3OBJECT *o, HEEVENT *ev) {
   t.y = o->rotation.y;
   t.z = o->rotation.z;
   d3t_PlaceObjectV(o, &o->pos, &t, 0x46, 0x20);
-  ev->buildCount -= 1;
+  ev->construction.placing -= 1;
 }
 /* 0x56b750, scene callback: appends the object o to the list (0x40 entries, the count at +0x104); true while there is room */
 
@@ -1390,7 +1384,7 @@ void he_ShowConstruction(HEEVENT *ev) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   sprintf(name, "he_%i", ev->id);
   obj = d3_FindObject(0, 0x1c0, 0, name);
-  if (c->constructStage == -1 && obj != 0) {
+  if (c->construction.stage == -1 && obj != 0) {
     list.count = 0;
     list.root = obj;
     d3_ForEachObject(d3_DefaultScene, obj, 0x2c0, he_CollectChild,
@@ -1405,7 +1399,7 @@ void he_ShowConstruction(HEEVENT *ev) {
       }
     }
     d3if_ShowTree(obj, 0);
-  } else if (c->constructStage < c->constructStages && obj != 0) {
+  } else if (c->construction.stage < c->construction.stages && obj != 0) {
     list.count = 0;
     list.root = obj;
     d3_ForEachObject(d3_DefaultScene, obj, 0x2c0, he_CollectChild,
@@ -1429,19 +1423,19 @@ void he_ShowConstruction(HEEVENT *ev) {
         *p = 0;
       }
       if (n == 1) {
-        if (c->constructStage >= nums[0])
+        if (c->construction.stage >= nums[0])
           d3if_ShowTree(list.items[i], 1);
         else
           d3if_ShowTree(list.items[i], 0);
       } else if (n == 2) {
-        if (c->constructStage <= nums[0] && c->constructStage >= nums[1])
+        if (c->construction.stage <= nums[0] && c->construction.stage >= nums[1])
           d3if_ShowTree(list.items[i], 1);
         else
           d3if_ShowTree(list.items[i], 0);
       }
     }
-  } else if (c->constructStage > c->constructStages) {
-    bld = gm_FindBuildingById(c->constructBld);
+  } else if (c->construction.stage > c->construction.stages) {
+    bld = gm_FindBuildingById(c->construction.building);
     if (bld != 0 && AI_BLD_VIEW(bld)->object != 0)
       d3if_ShowTree(AI_BLD_VIEW(bld)->object, 1);
     if (obj != 0) {
@@ -1591,8 +1585,8 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
   }
   d3if_ShowTree(obj, 0);
   d3_RelightObjects(obj);
-  ev->constructStage = -1;
-  ev->constructScript = -1;
+  ev->construction.stage = -1;
+  ev->construction.script = -1;
   he_ShowConstruction(ev);
   init_HookObject(obj, type, 2);
   d3if_SelectScene(scene, 1);
@@ -1621,6 +1615,7 @@ void he_RunConstruction(HEEVENT *e) {
   float dist;
   int scene;
   int minutes;
+  D3VECTOR rot, pos;
   AIBUILDSITE site;
   AIVGLIST list;
   struct {
@@ -1644,40 +1639,41 @@ void he_RunConstruction(HEEVENT *e) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Clock) > 0)
       break;
-    if (c->constructPayer != (int)ai_TownChar->netId) {
-      ch = gm_FindChar(c->constructPayer);
+    if (c->construction.payer != (int)ai_TownChar->netId) {
+      ch = gm_FindChar(c->construction.payer);
       if (ch == 0) {
         cm_SendExSetHE(-1, e);
         break;
       }
-      slot = cm_SendMoveGoods(-1, c->constructPayer, ai_TownSlot, c->constructCarry);
+      slot = cm_SendMoveGoods(-1, c->construction.payer, ai_TownSlot, c->construction.carry);
       fin = gm_PlayerRecord(ch);
       if (fin != 0)
-        fin->buildPaid += c->constructCarry;
+        fin->buildPaid += c->construction.carry;
     } else {
-      slot = gm_AddToTreasury(c->constructCarry);
+      slot = gm_AddToTreasury(c->construction.carry);
     }
-    c->constructSlot = -1;
     cm_SendExSetHE(cm_GetSlotState(slot) == CM_SLOT_REFUSED ? -1 : 2, e);
     break;
   case 2:
-    bld = (AIBLD *)cm_GetSlotValue(cm_SendCreateBuilding((unsigned char)c->constructBldType, c->constructPayer, 1));
+    bld = (AIBLD *)cm_GetSlotValue(
+        cm_SendCreateBuilding((unsigned char)c->construction.buildingKind, c->construction.payer, 1));
     if (bld == 0) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    c->constructBld = bld->id;
+    c->construction.building = bld->id;
     e->fromId = bld->id;
     cm_SendExSetHE(4, e);
     return;
   case 4:
-    gm_FindById(&bld, 0, 0, c->constructBld);
+    gm_FindById(&bld, 0, 0, c->construction.building);
     if (bld == 0) {
       e->stage = -1;
       return;
     }
-    if (he_CreateConstruction(&c->constructRot, &c->constructPos, &bld->type,
-                              c->constructModel, e) == 0) {
+    memcpy(&rot, c->construction.rot, sizeof(rot));
+    memcpy(&pos, c->construction.pos, sizeof(pos));
+    if (he_CreateConstruction(&rot, &pos, &bld->type, c->construction.model, e) == 0) {
       cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
       return;
@@ -1685,13 +1681,13 @@ void he_RunConstruction(HEEVENT *e) {
     init_HookObject(AI_BLD_VIEW(bld)->object, bld, 2);
     bt = &ai_BTypesPtr[bld->type];
     if (gm_AllowAll != 0) {
-      c->constructStages = he_ConstructionStage(e);
-      c->constructMinutes = 10;
+      c->construction.stages = he_ConstructionStage(e);
+      c->construction.stageMinutes = 10;
     } else {
-      c->constructStages = he_ConstructionStage(e);
-      c->constructMinutes = (unsigned)(bt->buildDays * 0x3fc) / c->constructStages;
+      c->construction.stages = he_ConstructionStage(e);
+      c->construction.stageMinutes = (unsigned)(bt->buildDays * 0x3fc) / c->construction.stages;
     }
-    c->constructStage = 0;
+    c->construction.stage = 0;
     gm_AddTime(&e->end, 0, 1, 0);
     e->stage++;
     return;
@@ -1699,7 +1695,7 @@ void he_RunConstruction(HEEVENT *e) {
     D3VECTOR v;
 
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    gm_FindById(&bld, 0, 0, c->constructBld);
+    gm_FindById(&bld, 0, 0, c->construction.building);
     if (bld == 0 || lc_GetGebaeudeBauplatz(&site, bld) == 0) {
       cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
@@ -1730,7 +1726,7 @@ void he_RunConstruction(HEEVENT *e) {
     }
     memset(&list, 0, sizeof(list));
     d3_ForEachObject(d3_DefaultScene, site.object, 0x2c0, ai_VgFilter, &list);
-    c->constructPlacing = 0;
+    c->construction.placing = 0;
     for (i = 0; i < list.count; i++) {
       o = list.objs[i];
       door = d3_FindObject(AI_BLD_VIEW(nearest)->object, 0x100, 0, "dummy_TUER");
@@ -1743,7 +1739,7 @@ void he_RunConstruction(HEEVENT *e) {
           evt_Share(sc);
           evt_Step(sc);
         }
-        c->constructPlacing++;
+        c->construction.placing++;
       }
     }
     e->end = ai_Clock;
@@ -1754,10 +1750,10 @@ void he_RunConstruction(HEEVENT *e) {
   }
   case 6:
     gm_AddTime(&e->end, 0, 0x14, 0);
-    if (c->constructPlacing != 0)
+    if (c->construction.placing != 0)
       break;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    gm_FindById(&bld, 0, 0, c->constructBld);
+    gm_FindById(&bld, 0, 0, c->construction.building);
     if (lc_GetGebaeudeBauplatz(&site, bld) == 0) {
       cm_SendExSetHE(-1, e);
       d3if_SelectScene(scene, 1);
@@ -1774,20 +1770,20 @@ void he_RunConstruction(HEEVENT *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 10, 0);
     e->stage++;
-    c->constructCarry = 0;
+    c->construction.carry = 0;
     d3if_SelectScene(scene, 1);
     return;
   case 7:
     minutes =
-        gm_FixedWorkMinutesBetween(&e->workClock, &ai_Clock) + c->constructCarry;
-    if (minutes < c->constructMinutes) {
+        gm_FixedWorkMinutesBetween(&e->workClock, &ai_Clock) + c->construction.carry;
+    if (minutes < c->construction.stageMinutes) {
       gm_AddTime(&e->end, 0, 0x1e, 0);
       return;
     }
     e->workClock = e->end;
     if (bld == 0)
-      gm_FindById(&bld, 0, 0, c->constructBld);
-    if (c->constructScript == -1 && c->constructStage >= 2) {
+      gm_FindById(&bld, 0, 0, c->construction.building);
+    if (c->construction.script == -1 && c->construction.stage >= 2) {
       D3VECTOR at;
       D3VECTOR v;
 
@@ -1820,33 +1816,33 @@ void he_RunConstruction(HEEVENT *e) {
           sc->ownScene = 1;
           sc->group = 0;
           evt_Share(sc);
-          c->constructScript = sc->id;
+          c->construction.script = sc->id;
           evt_Step(sc);
         }
       }
       d3if_SelectScene(scene, 1);
     }
-    c->constructStage += minutes / c->constructMinutes;
-    c->constructCarry = minutes % c->constructMinutes;
-    gm_AddTime(&e->end, 0, c->constructMinutes, 0);
+    c->construction.stage += minutes / c->construction.stageMinutes;
+    c->construction.carry = minutes % c->construction.stageMinutes;
+    gm_AddTime(&e->end, 0, c->construction.stageMinutes, 0);
     /* the port's: whatever this machine shows. The original showed the stage, and its active copy asked for the
        height map's rebuild, only where the town was on screen (d3_CurrentScene 0); the rebuild (cm.c
        CMSYS_REBUILD_HMAP, d3sm_Build) stamps the site's objects shown into the town's height map, by which the
        walks put the bodies on the ground, so a machine that had not shown the stage set them at another height */
-    if (c->constructStage <= c->constructStages)
+    if (c->construction.stage <= c->construction.stages)
       he_ShowConstruction(e);
-    if (c->constructStage == 2)
+    if (c->construction.stage == 2)
       cm_RebuildTownGround();
-    if (c->constructStage > c->constructStages) {
+    if (c->construction.stage > c->construction.stages) {
       D3VECTOR4 center;
       float radius;
 
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      if (c->constructScript != -1) {
-        sc = evt_FindById(c->constructScript);
+      if (c->construction.script != -1) {
+        sc = evt_FindById(c->construction.script);
         if (sc != 0)
           evt_Stop(sc);
-        c->constructScript = -1;
+        c->construction.script = -1;
       }
       if (scene != 0) {
         d3t_InflateObjectTree(AI_BLD_VIEW(bld)->object);
@@ -1936,15 +1932,15 @@ void he_RunConstruction(HEEVENT *e) {
     break;
   case -2:
   case -1:
-    gm_FindById(&bld, 0, 0, c->constructBld);
+    gm_FindById(&bld, 0, 0, c->construction.building);
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    if (c->constructScript != -1) {
-      sc = evt_FindById(c->constructScript);
+    if (c->construction.script != -1) {
+      sc = evt_FindById(c->construction.script);
       if (sc != 0)
         evt_Stop(sc);
-      c->constructScript = -1;
+      c->construction.script = -1;
     }
-    c->constructStage = c->constructStages + 1;
+    c->construction.stage = c->construction.stages + 1;
     he_ShowConstruction(e);
     if (bld != 0) {
       cm_SendBuildingDestroyed(bld->id);

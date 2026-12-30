@@ -55,7 +55,15 @@ pub const Event = extern struct {
             kinds.deposit_search => "deposit_search",
             kinds.new_deposit_search => "new_deposit_search",
             kinds.occurrence_news => "occurrence_news",
-            kinds.production_done_news, kinds.wall, kinds.mission_check, kinds.mission_done_news => null,
+            kinds.trade => "trade",
+            kinds.build_object => "build_object",
+            kinds.construction => "construction",
+            kinds.history,
+            kinds.production_done_news,
+            kinds.wall,
+            kinds.mission_check,
+            kinds.mission_done_news,
+            => null,
             else => "tail",
         };
     }
@@ -63,12 +71,16 @@ pub const Event = extern struct {
 
 /// the kinds whose data is a variant of KindData (include/ai_types.h HE_*)
 pub const kinds = struct {
+    pub const history = 0x01;
     pub const extraction = 0x03;
     pub const production = 0x04;
     pub const production_done_news = 0x05;
     pub const deposit_search = 0x08;
     pub const new_deposit_search = 0x09;
     pub const occurrence_news = 0x0a;
+    pub const trade = 0x0b;
+    pub const build_object = 0x0c;
+    pub const construction = 0x0d;
     pub const wall = 0x0e;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
@@ -108,6 +120,9 @@ pub const KindData = extern union {
     deposit_search: DepositSearch,
     new_deposit_search: NewDepositSearch,
     occurrence_news: OccurrenceNews,
+    trade: Trade,
+    build_object: BuildObject,
+    construction: Construction,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -175,4 +190,77 @@ pub const NewDepositSearch = extern struct {
 /// the news of a deposit found, which no sender makes (he_b.c he_RunNewOccurrenceMsg)
 pub const OccurrenceNews = extern struct {
     good: i32,
+};
+
+/// a master's cart trading at the buildings of its slots (he_b.c he_RunTrade)
+pub const Trade = extern struct {
+    /// the cart's objId (the AI's masters skip the carts a trade runs with)
+    cart: i32,
+    /// the building it trades at, then the next one it goes to
+    building: i32,
+    /// the trading character's netId: his budget pays the buys
+    trader: i32,
+    /// per sell slot the building that buys its good, -1 done
+    sell_building: [3]i32,
+    /// per buy slot the building to buy at, -1 done
+    buy_building: [3]i32,
+    /// per sell slot the good, 0 none
+    sell: [3]u16,
+    /// per buy slot the good, 0 none
+    buy: [3]u16,
+    /// per buy slot the amount wanted
+    buy_amount: [3]i32,
+    pad3c: [8]u8,
+    /// the half-hour retries left for a buy that found nothing
+    tries: u8,
+    /// nonzero defers the move-on message and the cart check: the AI was over its work limit
+    deferred: u8,
+};
+
+/// a building's research of a good: the order of one piece, whose object is hooked into the building after a
+/// countdown (he_b.c he_RunBuildObject)
+pub const BuildObject = extern struct {
+    /// the building the good is ordered to
+    building: i32,
+    pad04: [4]u8,
+    good: i32,
+    /// the objId of the object the order made
+    object: i32,
+    pad10: [4]u8,
+    /// the rounds the countdown runs
+    limit: i32,
+    /// the rounds counted (one per minute)
+    rounds: i32,
+    /// the send slot of the order, -1 once its answer was taken
+    slot: i32,
+};
+
+/// a building's construction on its plot (he_b.c he_RunConstruction)
+pub const Construction = extern struct {
+    /// the netId of the character paying for it
+    payer: i32,
+    /// the building type
+    building_kind: i32,
+    /// the price paid at the start; from the building stages on the work minutes carried to the next stage
+    carry: i32,
+    /// the building under construction
+    building: i32,
+    /// the event script playing, -1 none
+    script: i32,
+    /// the work minutes per construction stage
+    stage_minutes: i32,
+    /// the last construction stage
+    stages: i32,
+    /// the stage reached, -1 not started
+    stage: i32,
+    pad20: [4]u8,
+    /// the scene objects of the plot still being placed
+    placing: u8,
+    /// where the building stands, the place the plots are measured from
+    pos: [3]f32,
+    pad34: [4]u8,
+    /// its rotation
+    rot: [3]f32,
+    /// the path of the building's group model
+    model: [0x5c]c_char,
 };

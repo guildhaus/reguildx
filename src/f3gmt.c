@@ -7188,7 +7188,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
       if (gm_Query(AI_BLD_OBJECTS(bl), 1, 0, gm_TreeNodes[i].id) != 0) {
         state = 1;
         for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, bl->id); o != 0; o = he_NextEvent())
-          if (o->researchGood == gm_TreeNodes[i].id) {
+          if (o->buildObject.good == gm_TreeNodes[i].id) {
             state = 3;
             break;
           }
@@ -7344,7 +7344,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
         if (gm_Query(AI_BLD_OBJECTS(bl), 1, 0, gm_TreeNodes[i].id) != 0)
           for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, bl->id); o != 0;
                o = he_NextEvent())
-            if (o->researchGood == gm_TreeNodes[i].id)
+            if (o->buildObject.good == gm_TreeNodes[i].id)
               break;
       } else {
         for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, bl->id); o != 0; o = he_NextEvent())
