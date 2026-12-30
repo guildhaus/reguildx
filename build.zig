@@ -656,7 +656,12 @@ fn dmathModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin
 
 /// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t; the World's records only by
 /// their tags, as the sim takes them from their Zig types (WORLD_OPAQUE).
-fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, world_h: std.Build.LazyPath) *std.Build.Module {
+fn gameC(
+    b: *std.Build,
+    t: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    world_h: std.Build.LazyPath,
+) *std.Build.Module {
     const tc = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = t, .optimize = optimize });
     tc.addIncludePath(b.path("include"));
     tc.addIncludePath(world_h);
