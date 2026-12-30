@@ -142,17 +142,18 @@ typedef struct
 typedef char declpad_sizeG17GEBMSG[sizeof(G17GEBMSG) == 0x25 ? 1 : -1];
 
 typedef struct
-    CMCUTENTRY { /* 0x2c bytes, a character's entry of a cutscene record (messages 0x50 / 0x51
+    CMFIGHTORDER { /* 0x2c bytes, a fighter's current order in its member's state (messages 0x50 / 0x51
                     copy one whole); also the fighter slot of a fight command (message 0x55,
                     G17FIGHTMSG.slot, cm_FighterAct: charId the fighter, state the command's
                     activity, stateArg the target, x / z the attacked place, turn a blow struck) */
   int charId; /* 0x00, the character's netId, -1 when free */
-  int state; /* 0x04, 0 frees the slot (cm_ExCutEntry); message 0x51 updates only an entry
+  int state; /* 0x04, 0 frees the slot (cm_ExFightOrder); message 0x51 updates only an entry
                 in the same state */
   int orderSlot; /* 0x08, the send slot of the order message for the entry (cm_OrderAttack's
                     result), -1: none; cm_GetSlotState tells whether it is still pending */
   unsigned char
-      b0c; /* 0x0c, cleared in the record itself before an order copies it (cm_OrderAttack) */
+      stepSent; /* 0x0c, the order's first step is under way: the walk to its cell ordered, the throw's cell
+                   fixed (cm_RunCutOrders); cleared before an order is copied in (cm_OrderAttack) */
   char pad0d[3];
   union { /* 0x10, by state */
     struct {
@@ -178,9 +179,9 @@ typedef struct
   };
   union { /* 0x20, by state */
     struct {      /* state 2 and the fight command */
-      int kill;   /* 0x20, the blow lands (the pot is laid) */
-      int damage; /* 0x24 */
-      int health; /* 0x28, the target's new health (its AICHAR.healthOffset) */
+      int hit;          /* 0x20, the blow lands (the pot is laid) */
+      int damage;       /* 0x24 */
+      int targetHealth; /* 0x28, the target's new health (its AICHAR.healthOffset) */
     };
     struct {     /* state 4 */
       int cellX; /* 0x20, the cell walked to near the dummy */
@@ -194,8 +195,8 @@ typedef struct
           storeStep; /* 0x22, 0 to the dummy, 1 to the store, 2 back */
     };
   };
-} CMCUTENTRY;
-typedef char declpad_sizeCMCUTENTRY[sizeof(CMCUTENTRY) == 0x2c ? 1 : -1];
+} CMFIGHTORDER;
+typedef char declpad_sizeCMFIGHTORDER[sizeof(CMFIGHTORDER) == 0x2c ? 1 : -1];
 
 typedef struct
     G17FIGHTMSG { /* 0x51 bytes, the data of message 0x55 (cm_SendFightAction, its handler 0x4cc7b0
@@ -206,7 +207,7 @@ typedef struct
   char pad11[4];
   D3VECTOR rot;    /* 0x15, its rotation */
   int health;      /* 0x21, the fighter's AICHAR.healthOffset */
-  CMCUTENTRY slot; /* 0x25 */
+  CMFIGHTORDER slot; /* 0x25 */
 } G17FIGHTMSG;
 typedef char declpad_sizeG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x51 ? 1 : -1];
 
@@ -414,29 +415,28 @@ typedef struct
 } G17SPYMSG;
 
 typedef struct
-    G17CUTENTRYMSG { /* 0x34 bytes, the data of messages 0x50 / 0x51 (cm_SendCutEntry / cm_SendCutEntryUpdate
+    G17FIGHTORDERMSG { /* 0x34 bytes, the data of messages 0x50 / 0x51 (cm_SendFightOrder / cm_SendFightOrderUpdate
                         send, the handlers 0x4cc1b0 / 0x4cc270 store the entry) */
-  int playerId; /* 0x00, the player whose cutscene record (CMCUTINFO.playerId) it is */
-  CMCUTENTRY entry; /* 0x04, the character's entry, copied whole */
-  int fightId; /* 0x30, the sender's *cm_CurrentFight (-1: none); the receiver drops a message
+  int memberId; /* 0x00, the member whose state (CMMEMBERSTATE.memberId) holds it */
+  CMFIGHTORDER entry; /* 0x04, the character's order, copied whole */
+  int fightId; /* 0x30, the sender's *cm_RunningParty (-1: none); the receiver drops a message
                   whose fight is not its player's AICHAR.partyId */
-} G17CUTENTRYMSG;
-typedef char declpad_sizeG17CUTENTRYMSG[sizeof(G17CUTENTRYMSG) == 0x34 ? 1 : -1];
+} G17FIGHTORDERMSG;
+typedef char declpad_sizeG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x34 ? 1 : -1];
 
 typedef struct
-    CMCUTINFO { /* 0x35c bytes, cm_CutInfos[16]: a player's cutscene (fight) record, received
-                   whole by cm_ExSendCutInfo */
-  int fresh; /* 0x00, set 1 by cm_ResetCutInfos (with recvFlag); no reader known, the name a
-                reasoned guess */
-  int ready;    /* 0x04, "Ready" in cm_ExSendCutInfo's trace */
-  int valid;    /* 0x08, "Valid" */
-  int recvFlag; /* 0x0c, cleared when the record is received (cm_ExSendCutInfo; reasoned guess: a
-                   flag of the local copy only, no other use known) */
-  int playerId; /* 0x10, "PlayerId" */
+    CMMEMBERSTATE { /* 0x35c bytes, cm_MemberStates[16]: a party member's state in the running party (a fight's
+                       orders, a council member's vote, a duel's round), received whole by cm_ExMemberState */
+  int fresh; /* 0x00, set 1 by cm_ResetMemberStates, cleared at the host's cutscene end; no reader known, the
+                name a reasoned guess */
+  int ready;      /* 0x04, "Ready" in cm_ExMemberState's trace */
+  int valid;      /* 0x08, "Valid" */
+  int textShown;  /* 0x0c, its text is printed (cm_ShowPartyTexts); cleared when the state is received */
+  int memberId;   /* 0x10, the member's netId (CMPARTY.members), "PlayerId" in the trace */
   char text
       [0x80]; /* 0x14, in a session: the member's answer text (shown by 0x4e37a0, cleared by the member callbacks) */
   union {
-    CMCUTENTRY entries[16]; /* 0x94, of a fight */
+    CMFIGHTORDER entries[16]; /* 0x94, of a fight */
     struct
     { /* 0x94, of a council session (the member callbacks cm_SessionAskPlayer / cm_SessionAskAI,
          cm_RunCouncilSession counts them) */
@@ -455,8 +455,8 @@ typedef struct
   };
   int result; /* 0x354, the fight's result: 0 settled (the loot sent), 1 not (cm_FightResult) */
   int lootValue; /* 0x358, the loot value of a settled fight (cm_FightResult, cm_FightLootValue) */
-} CMCUTINFO;
-typedef char cm_AssertCMCUTINFO[sizeof(CMCUTINFO) == 0x35c ? 1 : -1];
+} CMMEMBERSTATE;
+typedef char cm_AssertCMMEMBERSTATE[sizeof(CMMEMBERSTATE) == 0x35c ? 1 : -1];
 
 typedef struct
     CMAUCTION { /* 0x50 bytes, the state of an auction (cm_RunAuction) that 0x4e3830 hands to the
@@ -464,10 +464,10 @@ typedef struct
   int bids
       [8]; /* 0x00, a bidder's bid of the last round; 0 none yet, -1 out (not found, no bid) */
   int price; /* 0x20, the price asked: the start price, then the best bid (+ 0x20 after a round) */
-  int ids[8];    /* 0x24, the bidders' netIds (G28REC.members), -1 unused */
-  int building;  /* 0x44, the building's id (G28REC.auction.building) */
-  int count;     /* 0x48, the number of bidders (G28REC.used) */
-  int countdown; /* 0x4c, the rounds counter, 10 down to 6 (a computer bidder's limit grows with it) */
+  int bidders[8];  /* 0x24, the bidders' netIds (CMPARTY.members), -1 unused */
+  int building;    /* 0x44, the building's id (CMPARTY.auction.building) */
+  int bidderCount; /* 0x48, the number of bidders (CMPARTY.used) */
+  int roundsLeft;  /* 0x4c, the rounds counter, 10 down to 6 (a computer bidder's limit grows with it) */
 } CMAUCTION;
 typedef char cm_AssertCMAUCTION[sizeof(CMAUCTION) == 0x50 ? 1 : -1];
 
@@ -478,17 +478,17 @@ typedef struct
   unsigned char office; /* 0x04, the office's index (AMTOFFICE.office) */
   char pad05[3];
   int kind; /* 0x08, the office kind */
-  int ids
+  int candidates
       [4]; /* 0x0c, mode 1: the holder and the challenger, mode 2: the applicants (-1 none) */
 } CMSESSIONREQ;
 typedef char cm_AssertCMSESSIONREQ[sizeof(CMSESSIONREQ) == 0x1c ? 1 : -1];
 
 typedef struct
-    G17CUTMSG { /* 8 bytes, the data of message 0x26 ("cm_ExSendCutInfo", handler 0x4c9170; the
+    G17MEMBERSTATEMSG { /* 8 bytes, the data of message 0x26 ("cm_ExMemberState", handler 0x4c9170; the
                    record itself follows as the joined long message cm_LongMessage_arr) */
-  int playerId; /* 0x00, the player whose cutscene record (CMCUTINFO.playerId) it is */
-  int fightId; /* 0x04, the fight it belongs to (*cm_CurrentFight) */
-} G17CUTMSG;
+  int memberId; /* 0x00, the member whose state (CMMEMBERSTATE.memberId) it is */
+  int fightId; /* 0x04, the party it belongs to (*cm_RunningParty) */
+} G17MEMBERSTATEMSG;
 
 typedef struct
     G17PARTYMSG { /* 8 bytes, the data of message 0x2a (cm_SendLeaveParty, its handler 0x4c9400) */
@@ -762,7 +762,7 @@ typedef struct
 
 typedef struct
     G17MASTERMSG { /* 8 bytes, the data of message 0x65 (cm_SendMasterChange, its handler
-                      0x4cd130 sets the party's host, G28REC.host, to the character) */
+                      0x4cd130 sets the party's host, CMPARTY.host, to the character) */
   int partyId;  /* 0x00, the party */
   int masterId; /* 0x04, the netId of its new master */
 } G17MASTERMSG;
@@ -778,7 +778,7 @@ typedef struct
     CMNEWPARTYMSG { /* 8 bytes, the data of message 0x27 (its handler cm_ExNewParty) */
   int partyId; /* 0x00, the id the new scene party gets (the original's server's ai_NextPartyId; the port's leaves it
                   unset, every machine counts its own) */
-  int seed;    /* 0x04, the party's random seed (G28REC.seed; the port's: cm.c cm_DrawSeed) */
+  int seed;    /* 0x04, the party's random seed (CMPARTY.seed; the port's: cm.c cm_DrawSeed) */
 } CMNEWPARTYMSG;
 typedef struct
     CMWALKPATHMSG { /* 0x24 bytes, the data of message 0x4f (its handler cm_ExWalkPath; no sender in
@@ -835,7 +835,7 @@ typedef struct
 #define CMMSG_RETIRE_CRIME 0x23
 #define CMMSG_PROOF_EXECUTED 0x24
 #define CMMSG_DROP_EVIDENCE 0x25
-#define CMMSG_CUT_INFO 0x26
+#define CMMSG_MEMBER_STATE 0x26
 #define CMMSG_NEW_PARTY 0x27
 #define CMMSG_ALLOC_CUTSCENE 0x28 /* reserved: nothing sends it, refused (cm.c cm_ExRefused) */
 #define CMMSG_ADD_PARTY_MEMBER 0x29 /* reserved: nothing sends it, refused (cm.c cm_ExRefused) */
@@ -877,8 +877,8 @@ typedef struct
 #define CMMSG_CHAR_HALT 0x4d
 #define CMMSG_OBJ_CELL 0x4e
 #define CMMSG_WALK_PATH 0x4f
-#define CMMSG_CUT_ENTRY 0x50
-#define CMMSG_CUT_ENTRY_UPDATE 0x51
+#define CMMSG_FIGHT_ORDER 0x50
+#define CMMSG_FIGHT_ORDER_UPDATE 0x51
 #define CMMSG_DAMAGE 0x52 /* reserved: nothing sends it, refused (cm.c cm_ExRefused) */
 #define CMMSG_DARK_CORNER 0x53
 #define CMMSG_TABLE_REQUEST 0x54
@@ -1140,8 +1140,8 @@ typedef struct
     G17RELMSG rel;               /* 0x10, message 0x1b */
     G17SYSMSG sys;               /* 0x10, message 0x20 */
     CRIME crime;                 /* 0x10, message 0x22 */
-    G17CUTMSG cut;               /* 0x10, message 0x26 */
-    G17CUTENTRYMSG cutEntry;     /* 0x10, messages 0x50 / 0x51 */
+    G17MEMBERSTATEMSG cut;               /* 0x10, message 0x26 */
+    G17FIGHTORDERMSG cutEntry;     /* 0x10, messages 0x50 / 0x51 */
     G17SKILLMSG skill;           /* 0x10, message 0x5d */
     G17SPYMSG spy;               /* 0x10, message 0x5e */
     G17PARTYMSG leaveParty;      /* 0x10, message 0x2a */
@@ -1207,24 +1207,39 @@ typedef struct
 #define CM_PARTY_DUEL 4     /* a duel's (cm_RunDuel) */
 #define CM_PARTY_WEDDING 6  /* a wedding's (cm_RunWedding) */
 #define CM_SCENE_KINDS 12   /* cm_KindsArr */
+/* CMPARTY.flags */
+#define CM_PARTYF_PENDING 1       /* a pending run at the round's start (the council's, ai_RunPendingParties) */
+#define CM_PARTYF_HOST_RUNS 2     /* the host's machine runs its cutscene */
+#define CM_PARTYF_RUNNING 4       /* its cutscene runs (cm_ExecCutscene) */
+#define CM_PARTYF_AT_BUILDING 0x10 /* it takes place at its building targetId */
+#define CM_PARTYF_CINEMASCOPE 0x20 /* the letterbox and the form the texts go to */
+#define CM_PARTYF_NO_PANEL 0x40   /* the panel stays off (cm_ExecCutscene sets it under sv_FrameMask 0x200000) */
+#define CM_PARTYF_INVITED 0x80    /* the members join by readiness, not asked (cm_CutsceneReady) */
+/* CMPARTY.fight.flags: what led to the fight */
+#define CM_FIGHT_AMBUSH 1  /* robbers ambush carts (he_RunAmbush) */
+#define CM_FIGHT_ASSAULT 2 /* raiders attack a building (he_RunAttack, he_RunRaid) */
+#define CM_FIGHT_PATROL 4  /* a country patrol meets robbers (he_RunCountryPatrol) */
+#define CM_FIGHT_IN_TOWN 8 /* with CM_FIGHT_AMBUSH: the carts are in the town */
 /* the scene party records (0x925520, 96 of 0x114 bytes: +0 id (-1 free), +8 kind, +0x14 the thing, +0x26 flags, +0x30 used);
    a fight is one too (cm_RunFight's record, cm_FightRecord) */
-typedef struct G28REC {
+typedef struct CMPARTY {
   int id;
-  int done; /* 0x04, 1: the party runs once its hour has come (cm_UpdateParties) */
+  int runsHere; /* 0x04, 1: this machine runs the party's cutscene once its hour has come (cm_UpdateParties; an
+                   invitation accepted, he_c.c); this machine's own */
   unsigned char kind; /* 0x08 */
   char pad09[3];
   int host; /* 0x0c, the netId of the player's character who holds it (gv_PassSentence, he.c);
                of a fight the player whose fight it is (cm_FightOwner) */
   char pad10[4];
-  int thing; /* 0x14; of a fight the defender's building: its type picks the scenario, its role
-                the defender voices */
+  int targetId; /* 0x14, what the party is about, -1 none: of a fight the defender's building (its type picks
+                   the scenario, its role the defender voices), of an auction or a bankruptcy the building sold, of a
+                   sale (kind 11) the object, of a party at a building that one (CM_PARTYF_AT_BUILDING) */
   AITIME time;         /* 0x18, when it takes place (ai_Time_rec plus some hours) */
-  unsigned char flags; /* 0x26 */
+  unsigned char flags; /* 0x26, CM_PARTYF_* */
   char pad27;
-  int state; /* 0x28, 0: the owner still asks cm_CutsceneReady before its time (cm_UpdateParties;
-                no other reader known, the name a reasoned guess) */
-  int window; /* 0x2c, the form the local run prints the members' texts in (d2_SetForm) */
+  int ready; /* 0x28, 0 until the ready message 0x59 arrives (cm_ExCutsceneReady), then 1: no more ready
+                check before its time (cm_UpdateParties) */
+  int form; /* 0x2c, the form the local run prints the members' texts in (d2_SetForm); this machine's own */
   unsigned char
       used; /* 0x30, the number of members[] (cm_AddPartyMember: at most 16) */
   unsigned char
@@ -1233,7 +1248,7 @@ typedef struct G28REC {
   int members
       [16]; /* 0x34, the members' netIds (-1 for one removed, cm_RemovePartyMember); of a fight
                the leading characters, [0] the attacker (cm_FightAttacker), [1] the defender
-               (cm_FightDefender); cm_CutInfos[i] is the cutscene record of members[i] */
+               (cm_FightDefender); cm_MemberStates[i] is the member state of members[i] */
   unsigned char
       offerKind; /* 0x74, of a wedding party (he.c's offer event): the offer's kind (AIJOB.trialAt.kind) */
   char pad75[3];
@@ -1259,7 +1274,7 @@ typedef struct G28REC {
     { /* 0x7c, of a fight (kind 3, posted by he.c's raid / ambush events; cm_RunFight,
          cm_SetupFightScene, cm_FightRecord) */
       unsigned char
-          flags; /* 0x7c, 1 in the open (8: in the town, else the mountain pass), 4 the mountain pass */
+          flags; /* 0x7c, CM_FIGHT_*: what led to the fight; picks the scenario, voices and aftermath */
       char pad7d[3];
       int defenders
           [16]; /* 0x80, the netIds of the defending fighters (up to six living characters whose
@@ -1275,22 +1290,22 @@ typedef struct G28REC {
                      1 .. 3); the AI side of a won raid takes the loot when random 0 .. 4 is above it */
     } fight;
   };
-} G28REC;
-typedef char cm_AssertG28REC[sizeof(G28REC) == 0x114 ? 1 : -1];
+} CMPARTY;
+typedef char cm_AssertCMPARTY[sizeof(CMPARTY) == 0x114 ? 1 : -1];
 
 /* a member's ask callback of a scene kind: his record and 0x4e3830's context, which is the kind's own
    (CMSESSIONREQ *, AIPLAN *, CMAUCTION *, the party ..) */
-typedef void (*CMASK)(CMCUTINFO *r, void *ctx);
+typedef void (*CMASK)(CMMEMBERSTATE *r, void *ctx);
 
 /* a scene kind (cm_KindsArr, 0x92c500, 12 of 0x14 bytes, filled by cm_RegisterSceneKind) */
 typedef struct CMKIND {
-  void (*run)(G28REC *party); /* 0x00, the scene (cm_ExecCutscene) */
+  void (*run)(CMPARTY *party); /* 0x00, the scene (cm_ExecCutscene) */
   CMASK askPlayer;            /* 0x04, asks a player's character (kind 6), 0x4e3830 */
-  CMASK askOther;             /* 0x08, asks the other members */
+  CMASK askComputer;          /* 0x08, asks a computer member (cm_SessionAskAI, cm_AuctionAskAI, cm_DuelAskAI) */
   signed char
       allAtOnce; /* 0x0c, 1: 0x4e3830 asks the members all at once, 0: one after the other */
   char pad0d[3];
-  int (*check)(G28REC *party); /* 0x10, 0 cancels the party (cm_UpdateParties), 0: none */
+  int (*check)(CMPARTY *party); /* 0x10, 0 cancels the party (cm_UpdateParties), 0: none */
 } CMKIND;
 typedef char cm_AssertCMKIND[sizeof(CMKIND) == 0x14 ? 1 : -1];
 
@@ -1318,8 +1333,8 @@ typedef struct
   unsigned char unk10; /* 0x10, 2 / 5 / 10 by weapon; no reader found */
   char anim
       [0x43]; /* 0x11, the hitter's animation (copied to the hit action's name) */
-  int text054; /* 0x54, a text id per weapon (0x1163 ..; an argument of the text 0x1188, a
-                  stunning hit, weapon 0x16e) */
+  int unitName; /* 0x54, the name of a fighter with the weapon (TXT_K_EINHEITEN + n: "Dolch-Stecher" ..; an
+                   argument of the poison dagger's news) */
   int kind; /* 0x58, 1 / 2: used up with the item (cm_CharWeapon refuses an item with nothing left) */
 } AIWEAPON;
 typedef char cm_AssertAIWEAPON[sizeof(AIWEAPON) == 0x5c ? 1 : -1];

@@ -160,8 +160,8 @@ struct AICHAR *gm_FindApplicant(struct AIBLD *o, unsigned title,
 struct AIBLD;
 struct AIBLD *gm_FindHome(int unused, struct AIBLD *o); /* 0x4fd820 */
 struct GMSTOCK *gm_FindGoods(int p, unsigned id);       /* 0x4ffc40 */
-extern G28REC
-    *cm_CurrentFight; /* 0x6f0d90, the scene party running (cm_ExecCutscene) */
+extern CMPARTY
+    *cm_RunningParty; /* 0x6f0d90, the scene party running (cm_ExecCutscene) */
 int gm_SumSlotAmounts(void *list, unsigned char i);        /* 0x508660 */
 int gm_FreeCapacity(struct AIOBJ *l, int item, int max);   /* 0x50ab80 */
 struct AICHAR *gm_ObjectBuildingOwner(struct AIOBJ *o);    /* 0x50a050 */
@@ -385,12 +385,12 @@ int cm_RequestCreateGeb(int owner, int kind, D3VECTOR4 *pos,
                         int *rot); /* 0x4c5ae0, "cm_RequestCreateGeb" */
 void cm_SendCharHalt(int charId);       /* 0x4c5b90 */
 int cm_SendObjCell(const char *s, int x, int z, const char *s2); /* 0x4c5bc0 */
-int cm_SendCutEntry(int playerId, struct CMCUTENTRY *entry);                /* 0x4c5c40 */
-int cm_SendCutEntryUpdate(int playerId, struct CMCUTENTRY *entry);          /* 0x4c5ca0 */
+int cm_SendFightOrder(int playerId, struct CMFIGHTORDER *entry);                /* 0x4c5c40 */
+int cm_SendFightOrderUpdate(int playerId, struct CMFIGHTORDER *entry);          /* 0x4c5ca0 */
 void cm_SendScriptMessage(void *p);                              /* 0x4c5d40 */
 int cm_SendTableRequest(G17TABLEMSG *p);                         /* 0x4c5d80 */
 int cm_SendFightCommand(struct AICHAR *c, int cmd,
-                        CMCUTENTRY *f); /* 0x4c5dc0 */
+                        CMFIGHTORDER *f); /* 0x4c5dc0 */
 struct ORDINITMSG;
 void cm_SendChrDelete(int charId);                /* 0x4c5ec0 */
 void cm_SendCancelParty(int partyId);              /* 0x4c5ef0 */
@@ -411,7 +411,7 @@ int cm_SendRaiseDead(void *p);                   /* 0x4c6130 */
 int cm_SendCreateAlchemist(void *p);             /* 0x4c6170 */
 int cm_SendCommand(void *p);                     /* 0x4c61b0 */
 int cm_SendMasterChange(
-    G28REC *p,
+    CMPARTY *p,
     struct AICHAR *q);         /* 0x4c61f0, returns the message's send slot */
 int cm_SendEffectLoad(int *p); /* 0x4c6230 */
 int cm_SendShots(void *p);     /* 0x4c6260 */
@@ -493,17 +493,17 @@ extern int ai_NetPlayer;                       /* 0x1460af4 */
 void ai_UpdateDesires(void);                     /* 0x47da80 */
 void ai_UpdateCharacters(void);                /* 0x47e560 */
 void ai_SetFirstMission(int owner, int type);  /* 0x4b3bd0 */
-struct G28REC *cm_PartyById(
+struct CMPARTY *cm_PartyById(
     int id); /* 0x4e50a0, the used party with the id: its record, 0 without */
-extern G28REC cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520, the scene party records (cm.c) */
-struct G28REC *cm_AllocParty(void *src);   /* 0x4e5150 */
+extern CMPARTY cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520, the scene party records (cm.c) */
+struct CMPARTY *cm_AllocParty(void *src);   /* 0x4e5150 */
 int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
 /* the port's: the parties' shared lifetime (cmscene.c) */
 int cm_EndParty(int id);                        /* ends the party id here: 0 when there is none */
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
 int cm_PartyAnswerArrived(const int *arg);      /* CMSYS_PARTY_ANSWER's: 0 when the run is not open */
 int cm_TakeOverAnswered(int taken); /* 1: a death's family tree picked the heir taken, its party's answer */
-int cm_RunsShared(const struct G28REC *p);      /* 1 when the party resolves in place on every machine */
+int cm_RunsShared(const struct CMPARTY *p);      /* 1 when the party resolves in place on every machine */
 /* the words of a shared run's own state: a kind that asks in phases (the trial, the auction) keeps there what it
    settled in those before */
 #define CM_RUN_STATE_WORDS 32
@@ -518,7 +518,7 @@ typedef struct CMRUNSTATE {
   int state[CM_RUN_STATE_WORDS];
 } CMRUNSTATE;
 /* the shared run's stage of the party p (0 none), and its state when it has one */
-int cm_PartyRunStage(const struct G28REC *p, CMRUNSTATE *s);
+int cm_PartyRunStage(const struct CMPARTY *p, CMRUNSTATE *s);
 /* the tick's step of the shared runs (sv.c sv_SimTick): a run that asks ends when its humans are done or its
    deadline has passed */
 void cm_PartyRunsTick(void);
@@ -538,12 +538,12 @@ void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
                       const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
                       const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
 /* 1 while this machine owes the party p's cutscene after its end (netsum, local), else 0 */
-int cm_PartyStageHere(const struct G28REC *p);
+int cm_PartyStageHere(const struct CMPARTY *p);
 /* the outcome of the fight of the party record slot, until another party takes the record (cmfight.c): 0 none, else
    its head (party, winner, loot, the counts of the health pairs and of the weapons lost, the end's choice and value),
    the pairs (netId, health added) and the netIds whose weapons were lost */
 int cm_FightOutcome(int slot, int *head, const int **health, const int **lost);
-struct G28REC *cm_RunningCopy(int id);          /* the copy the party id's cutscene runs on here, 0 without */
+struct CMPARTY *cm_RunningCopy(int id);          /* the copy the party id's cutscene runs on here, 0 without */
 /* 1 when this machine's player is a member of the party id: of the cutscene running here, else of the shared
    record while none runs. A machine's own part of a party's cutscene (its readies, its cut entries) goes by it, not
    by the player's link (AICHAR.partyId), which the party's messages write on every machine */
@@ -586,7 +586,7 @@ extern int ai_Evidence
     [0x800]
     [2]; /* 0x91b6e0, pairs (character netId, crime id): the character holds evidence of the crime (0x4f3640) */
 extern CRIME ai_Crimes[0x200];    /* 0x91f700, the crime records */
-extern CMCUTINFO cm_CutInfos[16]; /* 0x92cae0, the cutscene (fight) records */
+extern CMMEMBERSTATE cm_MemberStates[16]; /* 0x92cae0, the cutscene (fight) records */
 extern int cm_DayEndRequest;      /* 0xf31144 */
 struct D3SM;
 struct D3FLMAP;
@@ -652,16 +652,16 @@ void ai_ShowPurchaseNews(struct AICHAR *buyer, struct AICHAR *ownerRec,
                          struct AIBLD *bld, int value); /* 0x5a8c50 */
 
 void cm_FighterAct(
-    CMCUTENTRY *f); /* 0x4d6ba0, the action of one fighter (message 0x55) */
-void cm_FightSlotStop(CMCUTENTRY *f);    /* 0x4d6f60 */
-void cm_FightSlotCheer(CMCUTENTRY *f);   /* 0x4d6f90 */
-void cm_FightSlotPickUp(CMCUTENTRY *f);  /* 0x4d7000 */
-void cm_FightSlotPutDown(CMCUTENTRY *f); /* 0x4d70a0 */
-void cm_FightSlotWinner(CMCUTENTRY *f);  /* 0x4d7150 */
-int cm_Attack(CMCUTINFO *rec, struct AICHAR *c,
+    CMFIGHTORDER *f); /* 0x4d6ba0, the action of one fighter (message 0x55) */
+void cm_FightSlotStop(CMFIGHTORDER *f);    /* 0x4d6f60 */
+void cm_FightSlotCheer(CMFIGHTORDER *f);   /* 0x4d6f90 */
+void cm_FightSlotPickUp(CMFIGHTORDER *f);  /* 0x4d7000 */
+void cm_FightSlotPutDown(CMFIGHTORDER *f); /* 0x4d70a0 */
+void cm_FightSlotWinner(CMFIGHTORDER *f);  /* 0x4d7150 */
+int cm_Attack(CMMEMBERSTATE *rec, struct AICHAR *c,
               struct AICHAR *g);                /* 0x4d7360 */
 int ai_InventoryHas(struct AICHAR *ch, int id); /* 0x5ba6b0 */
-void cm_PlantEscapeFlag(CMCUTENTRY *f);         /* 0x4d7190 */
+void cm_PlantEscapeFlag(CMFIGHTORDER *f);         /* 0x4d7190 */
 void cm_ClearParty(int id);                     /* 0x4e5180 */
 void ai_GameFrame(void);                        /* 0x591520 */
 
@@ -701,11 +701,11 @@ void cm_DiscardWeapons(struct AICHAR *c);          /* 0x4cdb20 */
 char cm_FightWeaponLoss(struct AICHAR *c);         /* 0x4cdb80 */
 float cm_FightStrength(struct AICHAR *c);          /* 0x4cdcf0 */
 void cm_UpdateHandObject(struct AICHAR *c);        /* 0x4cde20 */
-struct CMCUTINFO;
-struct CMCUTENTRY;
-struct CMCUTENTRY *cm_CutEntrySlot(struct CMCUTINFO *rec,
+struct CMMEMBERSTATE;
+struct CMFIGHTORDER;
+struct CMFIGHTORDER *cm_FightOrderSlot(struct CMMEMBERSTATE *rec,
                                    struct AICHAR *c);         /* 0x4cdf00 */
-struct CMCUTENTRY *cm_FightCutEntry(struct AICHAR *c);        /* 0x4cdf80 */
+struct CMFIGHTORDER *cm_FighterOrder(struct AICHAR *c);        /* 0x4cdf80 */
 int cm_CellUsable(int x, int y);                              /* 0x4cdfe0 */
 int cm_FindNearCell(int a, int b, int *ox, int *oy);          /* 0x4ce040 */
 struct AICHAR *cm_FindFighter(int id);                        /* 0x4ce130 */
@@ -725,7 +725,7 @@ int he_ShowNews(int pid, int fl, char *text, int unused, int ev,
 extern AIWEAPON ai_WeaponRecords[10]; /* 0x60c7c0 */
 extern int cm_LobbyChatCount;         /* 0x6f0cd8 */
 extern int cm_LobbyChatPos;           /* 0x6f0cdc */
-extern G28REC *cm_FightRecord;        /* 0x6f0d04, the fight being run */
+extern CMPARTY *cm_FightRecord;        /* 0x6f0d04, the fight being run */
 extern int gm_AllowAll;               /* 0x6f2448 */
 extern G18LOG cm_LobbyChat[15];       /* 0x935da0 */
 extern int cm_ChatNxtLobby;          /* 0x9363f4 */
@@ -752,15 +752,15 @@ extern int cm_HelloOtherVersion;
 
 struct CMGRENADE *cm_ThrowGrenade(struct D3VECTOR *p, int x,
                                   int y); /* 0x4ce5d0 */
-unsigned int cm_Random(unsigned int n); /* 0x4e52f0, a random number below n */
+unsigned int cm_CutRandom(unsigned int n); /* 0x4e52f0, a random number below n */
 extern struct AICHAR
     *cm_FightAttacker;               /* 0x6f0cec, the attacking side's leader */
 extern struct SBBANK *cm_BombSounds; /* 0x6f0d14 */
 
 void *cm_ObjectOwner(struct D3OBJECT *c);                       /* 0x4ceb70 */
 void cm_WaitEventStop(int id);                                  /* 0x4ceb80 */
-void cm_OpenCharInfoWin(struct CMCUTINFO *a, struct AICHAR *c); /* 0x4cec30 */
-void cm_UpdateCharInfoWins(struct CMCUTINFO *a);                /* 0x4ced80 */
+void cm_OpenCharInfoWin(struct CMMEMBERSTATE *a, struct AICHAR *c); /* 0x4cec30 */
+void cm_UpdateCharInfoWins(struct CMMEMBERSTATE *a);                /* 0x4ced80 */
 struct D3OBJECT;
 struct D3RECT;
 char d3if_ScreenBox(struct D3OBJECT *obj, struct D3RECT *r); /* 0x4486e0 */
@@ -827,27 +827,27 @@ extern struct D3OBJECT *ai_ClickedObject;                     /* 0x6f22e4 */
 extern struct SBBANK *cm_AttackerClickVoices;                 /* 0x6f0d24 */
 extern struct SBBANK *cm_DefenderClickVoices;                 /* 0x6f0d28 */
 
-int cm_OrderAttack(struct CMCUTINFO *rec, struct AICHAR *c, struct AICHAR *tgt,
+int cm_OrderAttack(struct CMMEMBERSTATE *rec, struct AICHAR *c, struct AICHAR *tgt,
                    int x, int z); /* 0x4cffd0 */
 char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
                     float *py); /* 0x45f170 */
 
-int cm_OrderEscape(struct CMCUTINFO *rec, struct AICHAR *c,
+int cm_OrderEscape(struct CMMEMBERSTATE *rec, struct AICHAR *c,
                    struct D3OBJECT *tgt); /* 0x4d0200 */
 
-int cm_OrderConquer(struct CMCUTINFO *rec, struct AICHAR *c,
+int cm_OrderConquer(struct CMMEMBERSTATE *rec, struct AICHAR *c,
                     struct D3OBJECT *tgt); /* 0x4d02d0 */
-int cm_OrderWare(struct CMCUTINFO *rec, struct AICHAR *c,
+int cm_OrderWare(struct CMMEMBERSTATE *rec, struct AICHAR *c,
                  struct D3OBJECT *tgt); /* 0x4d0380 */
 
-int cm_OrderToBestCell(struct CMCUTINFO *rec, struct AICHAR *c); /* 0x4d0460 */
-void cm_OrderWait(struct CMCUTINFO *rec, struct AICHAR *c);      /* 0x4d0520 */
+int cm_OrderToBestCell(struct CMMEMBERSTATE *rec, struct AICHAR *c); /* 0x4d0460 */
+void cm_OrderWait(struct CMMEMBERSTATE *rec, struct AICHAR *c);      /* 0x4d0520 */
 int cm_BestCellNear(struct AICHAR *c, int cx, int cy, int r, int *ox,
                     int *oy); /* 0x4d2170 */
 
-char cm_OrderClick(struct CMCUTINFO *rec, struct AICHAR *c); /* 0x4d0570 */
+char cm_OrderClick(struct CMMEMBERSTATE *rec, struct AICHAR *c); /* 0x4d0570 */
 
-void cm_FightMouse(struct CMCUTINFO *rec); /* 0x4d0740 */
+void cm_FightMouse(struct CMMEMBERSTATE *rec); /* 0x4d0740 */
 struct SBSAMPLE *snd_PlayVoice(int id, struct SBBANK *bank, char *text,
                                int var); /* 0x4c2760 */
 char d3if_SelectTextureSet(struct D3OBJECT *obj, struct D3SURF *surf,
@@ -866,14 +866,14 @@ extern struct D3OBJECT *cm_FlagObjects
 
 int cm_FreeNetIdSlot(int *a); /* 0x4d0cd0 */
 void ai_ArmGateGuards(
-    G28REC *rec,
+    CMPARTY *rec,
     unsigned char
         kind); /* 0x4d0cf0, arms the guards of the town gate event (the kind 0xb characters ai_KindBChars) */
 char cm_ClearKind3MaskCB(struct D3OBJECT *o); /* 0x4d0f80 */
 float gm_AddHealth(unsigned short id, int d); /* 0x4fca40 */
 
 void cm_SetupFightScene(
-    G28REC *rec); /* 0x4d0fa0, sets up the fight scene of a fight record */
+    CMPARTY *rec); /* 0x4d0fa0, sets up the fight scene of a fight record */
 struct SBBANK *snd_LoadVoiceBank(char *name, int a); /* 0x4c2830 */
 void cm_LoadEventScene(
     char *
@@ -954,7 +954,7 @@ float *cm_OrderChancesFor(struct AICHAR *side); /* 0x4d2c00 */
 float cm_OrderRating(struct AICHAR *c, int order); /* 0x4d2e30 */
 void cm_GiveFightOrders(struct AICHAR *side);      /* 0x4d2f80 */
 
-void cm_CarryOutOrder(struct CMCUTINFO *rec, struct AICHAR *c); /* 0x4d3120 */
+void cm_CarryOutOrder(struct CMMEMBERSTATE *rec, struct AICHAR *c); /* 0x4d3120 */
 void cm_FallDownAction(struct CHACTION *a);                     /* 0x4d3300 */
 
 int cm_CheckDeath(struct AICHAR *c); /* 0x4d3390 */
@@ -968,18 +968,18 @@ void cm_LayBombAction(struct CHACTION *ev);      /* 0x4d3980 */
 void cm_ThrowBombAction(struct CHACTION *ev);    /* 0x4d3a30 */
 void cm_CheerAction(struct CHACTION *ev);        /* 0x4d3ac0 */
 void cm_PickUpAction(struct CHACTION *ev);       /* 0x4d3ae0 */
-struct AICHAR *cm_CheckFightWinner(G28REC *rec); /* 0x4d3b30 */
+struct AICHAR *cm_CheckFightWinner(CMPARTY *rec); /* 0x4d3b30 */
 int cm_LootStock(AIBLD *a, AIBLD *b, struct AICHAR *d,
                  struct AICHAR *t);             /* 0x4d3d10 */
 int cm_FightRole(struct AIBLD *b);              /* 0x4d4050 */
 int cm_LootList(int x, int y, int mode);        /* 0x4d4090 */
 void cm_FightPortraits(int *ids, int x, int y); /* 0x4d4340 */
-int cm_FightStartDialog(G28REC *a);             /* 0x4d4540 */
-void cm_FightEndDialog(G28REC *a);              /* 0x4d4d70 */
-int cm_CheckFight(G28REC *a);                   /* 0x4d60b0 */
-void cm_FightFrame(struct CMCUTINFO *r);        /* 0x4d6970 */
+int cm_FightStartDialog(CMPARTY *a);             /* 0x4d4540 */
+void cm_FightEndDialog(CMPARTY *a);              /* 0x4d4d70 */
+int cm_CheckFight(CMPARTY *a);                   /* 0x4d60b0 */
+void cm_FightFrame(struct CMMEMBERSTATE *r);        /* 0x4d6970 */
 void cm_BuildFightUI(
-    struct CMCUTINFO *a);    /* 0x4d6a50, a: the member record, unused */
+    struct CMMEMBERSTATE *a);    /* 0x4d6a50, a: the member record, unused */
 void cm_CloseFightUI(void);  /* 0x4d6b70 */
 extern int d2_HelpX;     /* 0xfa5f00, d2's helper ints (include/d2.h) */
 extern int d2_HelpY;     /* 0xfa5f04 */
@@ -991,14 +991,14 @@ extern int cm_FightButton;   /* 0x60cb68 */
 extern int cm_FightForm;     /* 0x6f0d64 */
 
 extern int cm_TextBox;                /* 0x60d368 */
-void cm_RunFight(G28REC *a);          /* 0x4d63e0, runs a fight record */
+void cm_RunFight(CMPARTY *a);          /* 0x4d63e0, runs a fight record */
 unsigned int cut_GetRandSeed(void);   /* 0x4e52c0 */
 void cut_RandSeed(unsigned int seed); /* 0x4e52a0 */
 char d3_SetLightSet(unsigned int set, float t, float scale,
                     char calc); /* 0x449de0 */
 extern int cm_SceneDuration;    /* 0x60d364 */
 extern int cm_FightFixedLight;  /* 0x6f244c */
-void cm_SendPartyNote(struct AICHAR *a, G28REC *b, char *text,
+void cm_SendPartyNote(struct AICHAR *a, CMPARTY *b, char *text,
                       char *extra); /* 0x4e48b0 */
 
 void gm_ChangeBuildingCondition(struct AIBLD *b, int d); /* 0x50cad0 */
@@ -1014,13 +1014,13 @@ int gm_CartGoodsList(struct AIOBJ *c, struct AIGOODSLIST *out); /* 0x50aa00 */
 extern struct D2WIN
     *d2_LastWindowPtr; /* 0x6ed980, window created last (d2.c) */
 
-int cm_LootCarts(G28REC *a, AIBLD *b, struct AICHAR *d, struct AICHAR *t,
+int cm_LootCarts(CMPARTY *a, AIBLD *b, struct AICHAR *d, struct AICHAR *t,
                  float f);                         /* 0x4d3ea0 */
 float gm_GoodsPrice(unsigned id, unsigned char p); /* 0x5089c0, a price */
 int gm_CharCash(struct AICHAR *ch);           /* 0x509e60 */
 
 extern int cm_OrderTicksVal;             /* 0x92bec0 */
-void cm_RunCutOrders(CMCUTINFO *rec); /* 0x4d76a0 */
+void cm_RunCutOrders(CMMEMBERSTATE *rec); /* 0x4d76a0 */
 
 extern int cm_FightPaused; /* 0x6f0ce4, fight paused */
 /* the port's: the fight's shared simulation (docs/simulation.md, the fight between machines): every machine builds
@@ -1032,8 +1032,8 @@ typedef enum {
   CM_FIGHT_RUNNING, /* the simulation steps */
   CM_FIGHT_OVER     /* decided: nothing more is taken */
 } CMFIGHTPHASE;
-#define CM_FIGHT_MEMBERS 16 /* G28REC.members */
-#define CM_FIGHT_CARTS 3    /* G28REC.fight.carts */
+#define CM_FIGHT_MEMBERS 16 /* CMPARTY.members */
+#define CM_FIGHT_CARTS 3    /* CMPARTY.fight.carts */
 #define CM_CART_WARES 3     /* the goods of a cart the scene shows as "WARE_0<n>" (cm_SetupFightScene) */
 #define CM_FIGHT_WARES (CM_FIGHT_CARTS * CM_CART_WARES)
 /* the port's: a good's holder in the fight (cmfight.c cm_WareHolder), where the original wrote AIOBJ.holderId */
@@ -1054,8 +1054,8 @@ typedef struct CMFIGHTSIM {
   CMFIGHTWARE wares[CM_FIGHT_WARES];
 } CMFIGHTSIM;
 extern CMFIGHTSIM cm_Sim;
-/* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_CutInfos */
-extern CMCUTINFO *cm_FightCuts;
+/* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_MemberStates */
+extern CMMEMBERSTATE *cm_FightCuts;
 extern struct AICHAR *cm_FightersTbl; /* the fighters' copies of the fight the globals hold */
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its
    effects, applied on this machine at the step's end, as every machine of the fight makes them (cm_FightQueue) */
@@ -1066,20 +1066,20 @@ void cm_FightTick(void);
 int cm_FightPauseArrived(const int *arg); /* CMSYS_FIGHT_PAUSE's handler: 0 when it is not for the fight */
 int cm_FightIsShared(int partyId);        /* 1 while the party's fight is built */
 /* the fight's shared run (cmscene.c cm_SharedKinds[CM_PARTY_FIGHT]), on every machine */
-int cm_FightOpen(G28REC *a); /* its opening: 1 when it is built and asks its start dialog, 0 when it ended at once */
-int cm_FightSettle(G28REC *a, const int *answers); /* the start dialog's end: 1 when settled (no fight) */
-int cm_FightCaptures(G28REC *a); /* the fight's end asks its attacker what he does with the building taken */
+int cm_FightOpen(CMPARTY *a); /* its opening: 1 when it is built and asks its start dialog, 0 when it ended at once */
+int cm_FightSettle(CMPARTY *a, const int *answers); /* the start dialog's end: 1 when settled (no fight) */
+int cm_FightCaptures(CMPARTY *a); /* the fight's end asks its attacker what he does with the building taken */
 /* the end dialog's bookings, from the run's generator; answer: the capture's (cm_MessageBox's value), -1 none */
-void cm_FightFinish(G28REC *a, int answer);
+void cm_FightFinish(CMPARTY *a, int answer);
 /* the phases of a fight's run */
 #define CM_FIGHT_PHASE_START 0   /* the start dialog */
 #define CM_FIGHT_PHASE_RUN 1     /* the simulation */
 #define CM_FIGHT_PHASE_CAPTURE 2 /* the end dialog's capture */
-void cm_FightBegin(G28REC *a);                     /* the simulation runs from this tick */
-int cm_FightBusy(const G28REC *a);                 /* 1 while its simulation has not ended */
-void cm_FightClose(G28REC *a);                     /* its end: the health carried back, the scene left */
+void cm_FightBegin(CMPARTY *a);                     /* the simulation runs from this tick */
+int cm_FightBusy(const CMPARTY *a);                 /* 1 while its simulation has not ended */
+void cm_FightClose(CMPARTY *a);                     /* its end: the health carried back, the scene left */
 /* a fight's slot is free and none of a's fighters is in a fight built */
-int cm_FightCanOpen(const G28REC *a);
+int cm_FightCanOpen(const CMPARTY *a);
 /* a fight is built (its run open): no save then, as the original made none during a fight (docs/saves.md) */
 int cm_FightsRunning(void);
 void cm_FightResetAll(void); /* a new or loaded game */
@@ -1109,13 +1109,13 @@ int cm_FightAsking(int id, int phase); /* cmscene.c: the fight's run asks in its
 int cm_QuestionBegin(int id);
 int cm_QuestionOpen(void);
 void cm_QuestionEnd(void);
-void cm_RunFightCommand(int cmd, CMCUTENTRY *slot); /* message 0x55's command, without the sender's placement */
+void cm_RunFightCommand(int cmd, CMFIGHTORDER *slot); /* message 0x55's command, without the sender's placement */
 /* cm_SceneTick's period (cmscene.c tb_OpenFunction): a scene's countdown (cm_SceneDuration) counts these */
 #define CM_SCENE_TICK_TICKS 0x46
 
 extern int cm_ScenePartyRuns;                          /* 0x6f0d7c */
 struct MSXTRACK *msx_PlayAmbient(char *name, int vol); /* 0x4243f0 */
-void cm_FightLoop(struct CMCUTINFO *a, int ctx);       /* 0x4d88c0 */
+void cm_FightLoop(struct CMMEMBERSTATE *a, int ctx);       /* 0x4d88c0 */
 
 extern struct CHARACTER *cm_SceneChars[16]; /* 0x92ca80 */
 extern unsigned int cm_FightStart; /* 0x6f0da4, fight start (d3_Time) */
@@ -1170,7 +1170,7 @@ int cm_UnloadVoiceBank(
 void cm_WaitEventFull(int a);                        /* 0x4e2d40 */
 void cm_EndSpecialTrack(void);                      /* 0x4e3640 */
 void ai_CampaignStep(int a, void *b, int c, int d); /* 0x576040 */
-void cm_RunCouncilSession(G28REC *a);               /* 0x4d8e20 */
+void cm_RunCouncilSession(CMPARTY *a);               /* 0x4d8e20 */
 extern int
     cm_DialogFrameFlags; /* 0x60d360, the frame wait of the dialogs (0x5309a0) */
 /* the running scene's frame: a wait for an own message inside the scene draws these (cm_AwaitSlot) */
@@ -1189,7 +1189,7 @@ int cm_AskDeposeVote(struct AICHAR *a, struct AICHAR *b, struct AICHAR *c,
                      int *out); /* 0x4da9e0 */
 int cm_AskElectVote(unsigned char office, struct AICHAR *b, int *ids,
                     int *click);                         /* 0x4dab50 */
-void cm_SessionAskPlayer(CMCUTINFO *r, void *ctx); /* 0x4dada0, ctx: the CMSESSIONREQ */
+void cm_SessionAskPlayer(CMMEMBERSTATE *r, void *ctx); /* 0x4dada0, ctx: the CMSESSIONREQ */
 
 extern int cm_DuelOver;            /* 0x6f0d94 */
 extern struct AICHAR *cm_DuelLeftPtr; /* 0x92bca4 */
@@ -1203,8 +1203,8 @@ extern unsigned char
     cm_DuelLeftRollWon; /* 0x6f0dac, the left duellist won the roll round */
 extern unsigned char
     cm_DuelRightRollWon; /* 0x6f0dad, the right duellist won the roll round */
-struct CMCUTINFO *cm_CutInfoById(
-    int id); /* 0x4e50e0, the cutscene record cm_CutInfos whose playerId is id; 0 without */
+struct CMMEMBERSTATE *cm_MemberStateById(
+    int id); /* 0x4e50e0, the member state cm_MemberStates whose memberId is id; 0 without */
 void cm_WaitTicks(int a);                        /* 0x4e3420 */
 void cm_SinkDownAction(struct CHACTION *a);     /* 0x4de4b0 */
 int cm_DuelSinkDown(struct AICHAR *c, int dmg); /* 0x4de530 */
@@ -1218,7 +1218,7 @@ void cm_DuelInitVariants(int n);                            /* 0x4de5e0 */
 int cm_DuelVariant(int n);                                  /* 0x4de610 */
 void cm_DuelShotAction(struct CHACTION *a);                 /* 0x4de640 */
 extern struct AICHAR *cm_DuelRightPtr;                         /* 0x92bca0 */
-void cm_ResetCutInfos(G28REC *party);                        /* 0x4e36a0 */
+void cm_ResetMemberStates(CMPARTY *party);                        /* 0x4e36a0 */
 char d3_SetFogSet(unsigned int a, unsigned int b, float t); /* 0x44a170 */
 int cm_StartScript(
     char *
@@ -1227,48 +1227,48 @@ struct SBSAMPLE *cm_PlayVoice(
     int id, struct SBBANK *bank, char *text,
     int var); /* 0x4e32b0, plays the voice sample of speaker id in bank (text, var pick the sample); 0 in the replay mode */
 void cm_StopScript(int a);   /* 0x4e2d90 */
-void cm_RunDuel(G28REC *m); /* 0x4ded10 */
+void cm_RunDuel(CMPARTY *m); /* 0x4ded10 */
 
-int cm_DuelAftermath(G28REC *m);                  /* 0x4dfa20 */
-void cm_DuelRoundDialog(CMCUTINFO *r, G28REC *m); /* 0x4dfcb0 */
+int cm_DuelAftermath(CMPARTY *m);                  /* 0x4dfa20 */
+void cm_DuelRoundDialog(CMMEMBERSTATE *r, CMPARTY *m); /* 0x4dfcb0 */
 void cm_DuelChooseRound(
-    CMCUTINFO *,
-    G28REC
+    CMMEMBERSTATE *,
+    CMPARTY
         *); /* 0x4dfdd0, the duel round dialog of the party scene (r, the duel record m) */
-void cm_DuelAskAI(CMCUTINFO *r, void *ctx);      /* 0x4dff80 */
-void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx);  /* 0x4dfff0, ctx: the party */
-void cm_RunPictureShow(G28REC *m);              /* 0x4e0010 */
+void cm_DuelAskAI(CMMEMBERSTATE *r, void *ctx);      /* 0x4dff80 */
+void cm_DuelAskPlayer(CMMEMBERSTATE *r, void *ctx);  /* 0x4dfff0, ctx: the party */
+void cm_RunPictureShow(CMPARTY *m);              /* 0x4e0010 */
 
-int cm_ExecutionAftermath(G28REC *m); /* 0x4e0040 */
+int cm_ExecutionAftermath(CMPARTY *m); /* 0x4e0040 */
 
 void cm_CreateSceneSky(char *tex); /* 0x4e32f0 */
 void cm_StartSceneRain(
     int a); /* 0x4e33d0, remembers the result of 0x413b30(a) in 0x6f0dbc */
 void cm_StopSceneRain(void);      /* 0x4e33f0 */
 void cm_DestroySceneSky(void);    /* 0x4e3390 */
-void cm_RunExecution(G28REC *m); /* 0x4e01e0 */
-int cm_CheckWedding(G28REC *m);  /* 0x4e0580 */
+void cm_RunExecution(CMPARTY *m); /* 0x4e01e0 */
+int cm_CheckWedding(CMPARTY *m);  /* 0x4e0580 */
 int cm_EndWedding(void *arg);    /* 0x4e06d0 */
 int cm_RunSceneTicksOrClick(int ticks, int (*cb)(void *),
                             void *arg);                       /* 0x4e3490 */
 int cm_WaitEventOrClick(int a, int (*cb)(void *), void *arg); /* 0x4e2cc0 */
-void cm_RunWedding(G28REC *m);                                /* 0x4e0770 */
+void cm_RunWedding(CMPARTY *m);                                /* 0x4e0770 */
 
-int cm_CheckBirth(G28REC *m); /* 0x4e0e90 */
+int cm_CheckBirth(CMPARTY *m); /* 0x4e0e90 */
 extern struct D2INPUT
     *d2_FocusedInput;         /* 0x6ed9dc, the focused input (as d2.h / rt.h) */
 extern int cm_TutorialActive; /* 0x6f2438 */
 void snd_ClearQueue(void);    /* 0x4c01b0 */
 void d2_CentreViewWindows(int view); /* 0x475600 */
-void cm_RunBirth(G28REC *m);         /* 0x4e0f70 */
-int cm_DeathSceneCheck(G28REC *m);   /* 0x4e1220 */
+void cm_RunBirth(CMPARTY *m);         /* 0x4e0f70 */
+int cm_DeathSceneCheck(CMPARTY *m);   /* 0x4e1220 */
 struct AICHAR;
 void gm_ForfeitEstate(
     struct AICHAR *c, char *out,
     int flag); /* 0x506e70, the character c forfeits its estate after a lost fight; the announcement into out */
 void ai_FamilyTreeWindow(int param_1, unsigned char param_2, intptr_t param_3,
                          int param_4); /* 0x5c4150 */
-void cm_RunDeath(G28REC *m);           /* 0x4e1250 */
+void cm_RunDeath(CMPARTY *m);           /* 0x4e1250 */
 
 int gm_GetWorth(unsigned short id);       /* 0x50a640 */
 void d2_SetObjEnabled(int obj, int on);   /* 0x475e40 */
@@ -1284,7 +1284,7 @@ extern struct D3SKY
 struct D3SKY;
 struct D3SKYLAYER;
 void d3sky_DeleteLayer(struct D3SKY *s, struct D3SKYLAYER *l); /* 0x45d800 */
-void cm_ShowPartyTexts(G28REC *party);                          /* 0x4e37a0 */
+void cm_ShowPartyTexts(CMPARTY *party);                          /* 0x4e37a0 */
 struct D3SKY;
 struct D3SKY *d3sky_Create(float horizon, float fogstart,
                            float fogscale); /* 0x45da30 */
@@ -1301,8 +1301,8 @@ extern int evt_LastId;    /* 0x5f8438 */
 extern int d3t_CamMoving; /* 0x6310e4 */
 struct CHARACTER *cm_CreateChar(char *name,
                                 struct D3VECTOR *pos); /* 0x4e3230 */
-void cm_RunBankruptcy(G28REC *m);                      /* 0x4e1700 */
-int cm_CheckAuction(G28REC *m);                        /* 0x4e19a0 */
+void cm_RunBankruptcy(CMPARTY *m);                      /* 0x4e1700 */
+int cm_CheckAuction(CMPARTY *m);                        /* 0x4e19a0 */
 
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
@@ -1331,20 +1331,20 @@ void d3if_Prerender(char map);  /* 0x447860 */
 
 extern int cm_PartyTurn; /* 0x6f0d78 */
 
-void cm_ExecCutscene(G28REC *party); /* 0x4e4060, runs the scene party m */
+void cm_ExecCutscene(CMPARTY *party); /* 0x4e4060, runs the scene party m */
 int cm_UpdateParties(
     void); /* 0x4e4060's caller: runs every done party within its hour (cm_ExecCutscene) */
 /* the port's: the parties' decisions before their time, in the minute step on every machine (cmscene.c) */
 void cm_DecideParties(void);
 int cm_IsPartyMember(
     int id,
-    G28REC *
+    CMPARTY *
         party); /* 0x4e4870, 1 when the character id is one of the scene party m's members and still exists */
 void gm_AddTime(struct AITIME *c, int hours, int mins, int secs); /* 0x4fe140 */
 
 void ai_DebugDumpPerson(
     struct AICHAR *c); /* 0x4e5bf0, the debug dump of a person */
-struct G28REC *cm_FindPartyOfKind(
+struct CMPARTY *cm_FindPartyOfKind(
     int a,
     int b); /* 0x4e5050, the used party of the kind a with the thing b: its record, 0 without */
 void cm_InitScenes(

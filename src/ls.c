@@ -353,7 +353,7 @@ void ls_RefsToIds(void) {
       if (p->kind == 2)
         p->value = ((AIBLD *)p->ref)->id;
       if (p->kind == 9)
-        p->value = ((G28REC *)p->ref)->id;
+        p->value = ((CMPARTY *)p->ref)->id;
     }
   }
 }
@@ -1201,11 +1201,11 @@ int ls_WriteEventTables(VFSFILE *f) {
   return 1;
 }
 /* 0x51c2f0, writes the used scene party records (cm_Parties_arr) to the save file f: their count, then per record the
-   id, kind, thing, flags, used, the 16 member netIds, the offer kind, the 0x98-byte kind payload (+0x7c), the clock
+   id, kind, targetId, flags, used, the 16 member netIds, the offer kind, the 0x98-byte kind payload (+0x7c), the clock
    time and the host */
 
 int ls_WriteParties(VFSFILE *f) {
-  G28REC *p;
+  CMPARTY *p;
   int n;
   int i;
 
@@ -1220,7 +1220,7 @@ int ls_WriteParties(VFSFILE *f) {
     if (p->id != -1) {
       LS_W(&p->id, 4)
       LS_W(&p->kind, 1)
-      LS_W(&p->thing, 4)
+      LS_W(&p->targetId, 4)
       LS_W(&p->flags, 1)
       LS_W(&p->used, 1)
       if (vfs_fwrite(p->members, sizeof(int), 0x10, f) <= 0)
@@ -2945,7 +2945,7 @@ int ls_ReadEventTables(VFSFILE *f) {
   return 1;
 }
 /* 0x520000, reads the scene party records (cm_Parties_arr) from the save file f, the counterpart of ls_WriteParties:
-   the count, then per record the id, kind, thing, flags, used, the 16 member netIds (16 words of the old 0x40 bytes
+   the count, then per record the id, kind, targetId, flags, used, the 16 member netIds (16 words of the old 0x40 bytes
    below version 0x10059), the offer kind, the 0x98-byte kind payload (+0x7c), the clock (the game clock plus i + 1
    hours below version 0x1003f) and the host (-1 below 0x10040). Returns 1 */
 
@@ -2953,14 +2953,14 @@ int ls_ReadParties(VFSFILE *f) {
   int tmp[0x400];
   int k;
   int n, i;
-  G28REC *r;
+  CMPARTY *r;
 
   LS_R(&n, 4)
   r = cm_Parties_arr;
   for (i = 0; i < n; i++, r++) {
     LS_R(&r->id, 4)
     LS_R(&r->kind, 1)
-    LS_R(&r->thing, 4)
+    LS_R(&r->targetId, 4)
     LS_R(&r->flags, 1)
     LS_R(&r->used, 1)
     if (ls_Version >= 0x10059) {

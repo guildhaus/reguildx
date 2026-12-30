@@ -1093,7 +1093,7 @@ typedef struct
     AITRIALAT { /* 15 bytes at AIJOB + 0xc4 of the trial event 0x2c (AIJOB.trialAt): the clock
                    follows the kind byte unaligned, at 0xc5 (the original's pack(1) words) */
   signed char
-      kind; /* +0x0, the trial kind compared between the pending trials (G28REC.offerKind of its party) */
+      kind; /* +0x0, the trial kind compared between the pending trials (CMPARTY.offerKind of its party) */
   AITIME
   clock; /* +0x1, the trial's clock: now + 0x18 units, its hour 0xa and minute 0 (the trial's day,
             ai_FillTrialTab) */

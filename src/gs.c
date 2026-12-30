@@ -1176,7 +1176,7 @@ int gv_CheckSentence(AICHAR *c, unsigned k) {
 /* 0x4f4460, carries out the sentence a (0 .. 9, the trial's punishments, see gv_CheckSentence) on the character c:
    0 / 2 the long message 0x5c (arg 3, kind 1 / 3) and 1 / 3 the message 0x5b (3 per cent of c's worth, kind 1 / 4), due in
    an hour; 4 / 6 / 8 cm_SendHeldRounds (c, 1 / 2 / 3, 0); 5 takes his office (amt_SendOfficeMessage, mode 4); 7 raises
-   lowers the rank AICHAR.titleLevel (to 2 when above 2, else 1) and sends it; 9 cm_SendHeldRounds (c, 0xff, 1) and a scene party (G28REC, message
+   lowers the rank AICHAR.titleLevel (to 2 when above 2, else 1) and sends it; 9 cm_SendHeldRounds (c, 0xff, 1) and a scene party (CMPARTY, message
    0x27) of c, both judges and up to 13 player characters (kinds 5 / 6 / 7) held by the player's character a day later
    at 10, then frees an office of c (amt_FindOffice, mode 3). */
 
@@ -1186,7 +1186,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
   int worth;
   AIMSG m;
   AMTOFFICE office;
-  G28REC party;
+  CMPARTY party;
   AMTKIND kind;
   int i, k;
 
@@ -1271,7 +1271,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     }
     party.used = (unsigned char)i;
     party.host = ai_Chars[ai_PlayerId].netId;
-    party.thing = -1;
+    party.targetId = -1;
     party.time = ai_Time_rec;
     gm_AddTime(&party.time, 0x18, 0, 0);
     party.time.hour = 10;
@@ -1279,9 +1279,9 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     party.kind = 5;
     party.variant = (unsigned char)util_Random(5);
     party.quiet = 0;
-    party.flags = 0x22;
+    party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
     if (AICHAR_IS_HUMAN(c->kind))
-      party.flags = 0xa2;
+      party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
     cm_SendNewParty(&party);
     if (amt_FindOffice(c, &kind, &office) != 0)
       amt_SendOfficeMessage(office.office, 0, 0, 3, 0xff);

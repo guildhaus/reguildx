@@ -1714,7 +1714,7 @@ void he_AllocMessageBox(AIJOB *ev) {
 void he_RunMessageBox(AIJOB *e) {
   AIJOB *m = e;
   AIBLD *bld;
-  G28REC *p;
+  CMPARTY *p;
   char speak[0x80];
 
   if (ai_PlayerId != e->chr || ai_GameState == 0)
@@ -1800,10 +1800,10 @@ void he_RunMessageBox(AIJOB *e) {
       if (p == 0)
         e->stage = -1;
       else if (gm_CompareTime(&ai_Time_rec, &p->time) > 0) {
-        if ((p->flags & 0x80) != 0) {
+        if ((p->flags & CM_PARTYF_INVITED) != 0) {
           if ((m->msgBoxFlags & 2) == 0 || m->msgBoxBld == -1 ||
-              (p->flags & 0x10) == 0)
-            p->done = 1;
+              (p->flags & CM_PARTYF_AT_BUILDING) == 0)
+            p->runsHere = 1;
           he_ReleaseSlot(e);
           he_FreeEvent(e);
           return;
@@ -1832,10 +1832,10 @@ void he_RunMessageBox(AIJOB *e) {
         if (d2_ClickId == 1 || he_SlotConfirmed != 0) {
           if ((m->msgBoxFlags & 4) != 0 &&
               (p = cm_PartyById(m->msgBoxParty)) != 0) {
-            if ((p->flags & 0x80) != 0) {
+            if ((p->flags & CM_PARTYF_INVITED) != 0) {
               if ((m->msgBoxFlags & 2) == 0 || m->msgBoxBld == -1 ||
-                  (p->flags & 0x10) == 0)
-                p->done = 1;
+                  (p->flags & CM_PARTYF_AT_BUILDING) == 0)
+                p->runsHere = 1;
             } else if ((ai_GameFlags & (GAME_SINGLE | GAME_NETWORK)) != 0) /* the port's, as above */
               cm_SendLeaveParty(m->msgBoxParty, ai_Chars[ai_PlayerId].netId);
           }
@@ -1857,8 +1857,8 @@ void he_RunMessageBox(AIJOB *e) {
         /* the port's: the party may have ended (the original read its record regardless) */
         if ((m->msgBoxFlags & 4) != 0 && (p = cm_PartyById(m->msgBoxParty)) != 0) {
           if ((m->msgBoxFlags & 2) == 0 || m->msgBoxBld == -1 ||
-              (p->flags & 0x10) == 0)
-            p->done = 1;
+              (p->flags & CM_PARTYF_AT_BUILDING) == 0)
+            p->runsHere = 1;
         }
         if ((m->msgBoxFlags & 2) != 0) {
           bld = gm_BuildQuery(1, 1, m->msgBoxBld);
@@ -6802,10 +6802,10 @@ void he_AllocAmbush(AIJOB *ev) {
    and, when they all do, picks up to three transports (event 15) of other characters (all of one owner) not taken
    yet whose cart stands within 1500 of the place or whose goods' value suits the gang's level (skill / 42: 0 ..
    5 from 100 .. 500 up to above 700); when one was taken, with a chance of 80 of 100 (30 while an event 0x51 runs,
-   none with gm_AllowAll) and no fight 3 running (cm_FindPartyOfKind), the gang raids them: a fight party (G28REC kind 3, flags
-   0xa2, variant 1 | 8 at a "STADT" place) of the gang's building owner against the transports' owner, the carts'
-   objects in fight.carts, the carts' escorts armed (ai_ArmGateGuards; one cart of escort 2: kinds 2 and 1), the gang
-   as raiders, in 15 minutes (stage 2). Else it waits 10 .. 14 minutes more until the event's time is up (then the
+   none with gm_AllowAll) and no fight 3 running (cm_FindPartyOfKind), the gang raids them: a fight party (CMPARTY kind
+   3, flags 0xa2, variant 1 | 8 at a "STADT" place) of the gang's building owner against the transports' owner, the
+   carts' objects in fight.carts, the carts' escorts armed (ai_ArmGateGuards; one cart of escort 2: kinds 2 and 1), the
+   gang as raiders, in 15 minutes (stage 2). Else it waits 10 .. 14 minutes more until the event's time is up (then the
    cm ends it). Stage 2 waits for the party's slot (no party: cm slot 1), stage 3 waits (5 minutes) while the party
    runs, then ends a second later. Stages -2 / -1 send the gang (option 2) home and free the record.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine as the active copy ran it:
@@ -6825,7 +6825,7 @@ void he_RunAmbush(AIJOB *ev) {
   D3OBJECT *o;
   D3VECTOR4 pos;
   AICHAR *host;
-  G28REC *made;
+  CMPARTY *made;
   int k, n, all, nearby, rich, scene, owner, chance, value, level;
 
   switch (ev->stage) {
@@ -6929,22 +6929,22 @@ void he_RunAmbush(AIJOB *ev) {
     d3if_SelectScene(scene, 1);
     if (n != 0 && cm_FindPartyOfKind(3, -1) == 0 &&
         util_Random(100) > chance) {
-      G28REC party;
+      CMPARTY party;
 
       b = gm_BuildQuery(1, 1, ev->from);
       if (b == 0)
         break;
       memset(&party, 0, sizeof(party));
       party.kind = 3;
-      party.flags = 0xa2;
-      party.thing = -1;
+      party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+      party.targetId = -1;
       party.used = 2;
       party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
       party.members[0] = ai_Chars[b->owner].netId;
       party.members[1] = owner;
-      party.variant = 1;
+      party.fight.flags = CM_FIGHT_AMBUSH;
       if (o != 0 && strstr(o->name, "STADT") != 0)
-        party.variant |= 8;
+        party.fight.flags |= CM_FIGHT_IN_TOWN;
       for (k = 0; k < 16; k++) {
         party.fight.attackers[k] = -1;
         party.fight.defenders[k] = -1;
@@ -6966,7 +6966,7 @@ void he_RunAmbush(AIJOB *ev) {
       memcpy(party.fight.attackers, ev->ids, sizeof(ev->ids));
       party.time = ai_Time_rec;
       gm_AddTime(&party.time, 0, 0xf, 0);
-      made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+      made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
       x->ambushPartySlot = -1;
       x->ambushParty = made != 0 ? made->id : -1;
       ev->end = ai_Time_rec;
@@ -7043,7 +7043,7 @@ void he_RunAttack(AIJOB *ev) {
   AIBLD *b, *home;
   AICHAR *c, *owner, *me, *host;
   AIOBJ *o, *room = 0;
-  G28REC party, *made;
+  CMPARTY party, *made;
   char text[0x800];
   int i, n, k, loot, role;
   float chance = 1.0f, defence;
@@ -7108,13 +7108,13 @@ void he_RunAttack(AIJOB *ev) {
     if ((float)util_Random(0x4b) + chance * 100.0f > defence * 125.0f) {
       memset(&party, 0, sizeof(party));
       party.kind = 3;
-      party.flags = 0xa2;
-      party.thing = b->id;
+      party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+      party.targetId = b->id;
       party.used = 2;
       party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
       party.members[0] = me->netId;
       party.members[1] = owner->netId;
-      party.variant = 2;
+      party.fight.flags = CM_FIGHT_ASSAULT;
       for (i = 0; i < 16; i++) {
         party.fight.attackers[i] = -1;
         party.fight.defenders[i] = -1;
@@ -7140,7 +7140,7 @@ void he_RunAttack(AIJOB *ev) {
       if (k != 0 && n != 0) {
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 0, 0x1e, 0);
-        made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+        made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
         ev->raidSlot = -1;
         ev->raidParty = made != 0 ? made->id : -1;
         ev->end = ai_Time_rec;
@@ -7986,7 +7986,7 @@ static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
    stopped, the character leaves its group (sv_MoveToGroup), a posted event tells the owner of its building
    (characters of kind 6 / 7) the news 0x42f4, bld = 0. Stage 1 waits for the script to end. Stage 2 lays the scene
    character down (0x36 "bewegung/zu_boden_sinken"), the next run 30 minutes ahead (opts 4: freed at once). Stage 3:
-   characters of kind 6 / 7 get a funeral party (G28REC kind 8, flags 0xa0, in 30 minutes, the character its host and
+   characters of kind 6 / 7 get a funeral party (CMPARTY kind 8, flags 0xa0, in 30 minutes, the character its host and
    member: cm_SendNewParty, slot) and stage 6, the others stage 4 in 2 minutes. Stage 4: the successor
    (ai_FindSuccessor; none: stage 5) inherits (gm_InheritEstate) and, for kinds 5 / 6 / 7, a lower b00d is raised
    to the dead one's; the character is killed (cm_SendKillCharacter), the record freed. Stage 5: the player's
@@ -8002,7 +8002,7 @@ void he_RunKillPlayer(AIJOB *ev) {
   AICHAR *p, *h;
   AIBLD *q;
   CHACTION *a;
-  G28REC m;
+  CMPARTY m;
   char text[0x400];
   int r;
   int id;
@@ -8060,17 +8060,17 @@ void he_RunKillPlayer(AIJOB *ev) {
     }
     memset(&m, 0, sizeof(m));
     m.kind = 8;
-    m.flags = 0xa0;
+    m.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 0, 0x1e, 0);
     id = p->netId;
-    m.thing = -1;
+    m.targetId = -1;
     m.used = 1;
     m.host = id;
     m.members[0] = id;
     r = cm_SendNewParty(&m);
     if (cm_GetSlotState(r) == CM_SLOT_DONE)
-      x->killParty = ((G28REC *)cm_GetSlotValue(r))->id; /* the slot's value: the new party */
+      x->killParty = ((CMPARTY *)cm_GetSlotValue(r))->id; /* the slot's value: the new party */
     gm_AddTime(&ev->end, 0, 1, 0);
     ev->stage = 6;
     return;

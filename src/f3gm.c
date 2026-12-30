@@ -2468,7 +2468,7 @@ void gm_PartnerStep(AICHAR *c) {
       return;
     child = (AICHAR *)(cm_GetSlotValue(h));
     if (mate != 0) {
-      G28REC party;
+      CMPARTY party;
       int newKind;
 
       memset(&party, 0, sizeof(party));
@@ -2476,8 +2476,8 @@ void gm_PartnerStep(AICHAR *c) {
       party.host = mate->netId;
       party.members[0] = party.host;
       party.kind = 7;
-      party.flags = 0xa0;
-      party.thing = -1;
+      party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE;
+      party.targetId = -1;
       party.used = 2;
       party.members[1] = child->netId;
       party.time = clk;

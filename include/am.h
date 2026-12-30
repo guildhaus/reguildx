@@ -357,7 +357,7 @@ typedef struct AIREC2F4 { /* 0x2f4 bytes, the table at 0x7e4274 (3 records) */
 extern const AIREC10 ai_TortureInstruments[7]; /* 0x5ecfd8 */
 
 double cm_RandomFloat(void);                      /* 0x4e5360, a random value */
-unsigned int cm_Random(unsigned int n);           /* 0x4e52f0, a random test */
+unsigned int cm_CutRandom(unsigned int n);           /* 0x4e52f0, a random test */
 float gm_MapDistance(int a, int b, int c, int d); /* 0x4ffc90 */
 struct ORDMSG;
 

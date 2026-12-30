@@ -7351,7 +7351,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   int r, i, inSync, more;
   unsigned frame;
   AIBLD *c;
-  G28REC *party;
+  CMPARTY *party;
   float master;
   unsigned u5;
   unsigned names;
@@ -7384,7 +7384,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
            ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
           ai_Chars[ai_PlayerId].lifeState == 0 && sv_FrameDepth > sv_FrameBase &&
           sv_Frames[sv_FrameDepth].cb != main_GameLoop &&
-          ((party = cm_CurrentFight) != 0 || (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0) &&
+          ((party = cm_RunningParty) != 0 || (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0) &&
           party->kind == 8 && (mask & 0x10000) == 0) {
         sv_PopRequest = sv_FrameDepth - sv_FrameBase;
         sv_SetStatusText(txt_Ptrs[TXT_ABOUT_TO_DIE]);

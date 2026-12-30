@@ -82,7 +82,7 @@ extern GAPDATA full_data_602568[];
               may not set it on a character that has it */
 typedef struct
     CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
-  int party;       /* 0x00, the party's id (G28REC.id) */
+  int party;       /* 0x00, the party's id (CMPARTY.id) */
   char text[0x78]; /* 0x04, "cut_type:%i" with the scene kind */
 } CMCUTTYPEMSG;
 typedef struct
@@ -2067,27 +2067,27 @@ int cm_SendObjCell(const char *s, int x, int z, const char *s2) {
     m.objCell.name2[0] = 0;
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
-/* 0x4c5c40, message 0x50 (0x2c bytes of p, the id cm_CurrentFight->id). p is the entry's address passed as an integer:
+/* 0x4c5c40, message 0x50 (0x2c bytes of p, the id cm_RunningParty->id). p is the entry's address passed as an integer:
    the callers' entry locals count as escaped in the original (cm_FightFrame copies into its entry before the pointer
    loads behind it; cm_RunCutOrders orders three stores to m the same way), which a pointer parameter of this body
    does not give (VC6 knows a function defined above does not let p escape) */
 
-int cm_SendCutEntry(int playerId, CMCUTENTRY *entry) {
+int cm_SendFightOrder(int playerId, CMFIGHTORDER *entry) {
   G17MSG m;
 
-  m.type = CMMSG_CUT_ENTRY;
-  m.cutEntry.playerId = playerId;
+  m.type = CMMSG_FIGHT_ORDER;
+  m.cutEntry.memberId = playerId;
   m.cutEntry.fightId = cm_Sim.partyId; /* the port's: the shared fight's, which a machine need not show */
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
 /* 0x4c5ca0, message 0x51, as 0x4c5c40 */
 
-int cm_SendCutEntryUpdate(int playerId, CMCUTENTRY *entry) {
+int cm_SendFightOrderUpdate(int playerId, CMFIGHTORDER *entry) {
   G17MSG m;
 
-  m.type = CMMSG_CUT_ENTRY_UPDATE;
-  m.cutEntry.playerId = playerId;
+  m.type = CMMSG_FIGHT_ORDER_UPDATE;
+  m.cutEntry.memberId = playerId;
   m.cutEntry.fightId = cm_Sim.partyId; /* the port's: the shared fight's, which a machine need not show */
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
@@ -2114,7 +2114,7 @@ int cm_SendTableRequest(G17TABLEMSG *p) {
 /* 0x4c5dc0, message 0x55: the command cmd of the fighter slot f of the current fight, with the position and rotation
    of the fighter c's body and its health; for an attack (2) also the target's current health */
 
-int cm_SendFightCommand(AICHAR *c, int cmd, CMCUTENTRY *f) {
+int cm_SendFightCommand(AICHAR *c, int cmd, CMFIGHTORDER *f) {
   G17MSG m;
   D3OBJECT *b;
   AICHAR *t;
@@ -2135,7 +2135,7 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMCUTENTRY *f) {
     if (cmd == 2) {
       t = cm_FindFighter(m.fight.slot.stateArg);
       if (t != 0)
-        m.fight.slot.health = t->healthOffset;
+        m.fight.slot.targetHealth = t->healthOffset;
     }
   }
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
@@ -2286,7 +2286,7 @@ int cm_SendCommand(void *p) {
 /* 0x4c61f0, sends message 0x65: the master of party p becomes the character q (its netId; its handler 0x4cd130
    sets the party record's host); returns the message's send slot (cm_QueueSend) */
 
-int cm_SendMasterChange(G28REC *p, AICHAR *q) {
+int cm_SendMasterChange(CMPARTY *p, AICHAR *q) {
   G17MSG m;
 
   m.type = CMMSG_MASTER_CHANGE;
@@ -4187,39 +4187,39 @@ int cm_ExDropEvidence(G17MSG *m, G17STAT *s) {
   }
   return 1;
 }
-/* 0x4c9170, handler of type 0x26, "cm_ExSendCutInfo" (0x4c4f50's, no sender in the port): the joined long message
-   (a CMCUTINFO) becomes the cutscene record of the player m->cut.playerId when it belongs to the current fight; 1
+/* 0x4c9170, handler of type 0x26, "cm_ExMemberState" (0x4c4f50's, no sender in the port): the joined long message
+   (a CMMEMBERSTATE) becomes the member state of m->cut.memberId when it belongs to the current fight; 1
    when the player has no record */
 
-int cm_ExSendCutInfo(G17MSG *m, G17STAT *s) {
+int cm_ExMemberState(G17MSG *m, G17STAT *s) {
   char buf[0x100];
   int i;
 
   for (i = 0; i < 16; i++) {
-    if (cm_CutInfos[i].playerId == m->cut.playerId) {
-      if (cm_CurrentFight != 0 && cm_CurrentFight->id == m->cut.fightId) {
-        memcpy(&cm_CutInfos[i], cm_LongMessage_arr, sizeof(CMCUTINFO));
-        cm_CutInfos[i].recvFlag = 0;
+    if (cm_MemberStates[i].memberId == m->cut.memberId) {
+      if (cm_RunningParty != 0 && cm_RunningParty->id == m->cut.fightId) {
+        memcpy(&cm_MemberStates[i], cm_LongMessage_arr, sizeof(CMMEMBERSTATE));
+        cm_MemberStates[i].textShown = 0;
         sprintf(buf,
-                "cm_ExSendCutInfo: PlayerId:%i Valid:%i  Ready:%i  Time:%i",
-                cm_CutInfos[i].playerId, cm_CutInfos[i].valid,
-                cm_CutInfos[i].ready, d3_Time);
+                "cm_ExMemberState: PlayerId:%i Valid:%i  Ready:%i  Time:%i",
+                cm_MemberStates[i].memberId, cm_MemberStates[i].valid,
+                cm_MemberStates[i].ready, d3_Time);
       }
       break;
     }
   }
   if (i >= 16) {
-    if (cm_CurrentFight != 0 && cm_CurrentFight->id == m->cut.fightId)
+    if (cm_RunningParty != 0 && cm_RunningParty->id == m->cut.fightId)
       sprintf(buf,
-              "cm_ExSendCutInfo(): io-buffer has not been written, because "
+              "cm_ExMemberState(): io-buffer has not been written, because "
               "player not found (player id %i)",
-              m->cut.playerId);
+              m->cut.memberId);
     return 1;
   }
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 8;
-    s->ref = &cm_CutInfos[i];
+    s->ref = &cm_MemberStates[i];
   }
   return 0;
 }
@@ -4231,7 +4231,7 @@ int cm_ExSendCutInfo(G17MSG *m, G17STAT *s) {
 
 int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   char buf[0x114];
-  G28REC *o;
+  CMPARTY *o;
   CMNEWPARTYMSG *d;
   int ret = 0;
 
@@ -5785,27 +5785,27 @@ int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4cc1b0, handler of message 0x50: when the message's fight is our player's party, the entry m->cutEntry.entry is
-   stored into the cutscene record of player m->cutEntry.playerId, in the slot of its character (a fighter or any
-   character; cm_CutEntrySlot finds or takes the slot); an entry of state 0 frees the slot again (charId -1). Returns 1
-   for a message of another fight, else 0. The port's: our player's party is the one he is a member of here
+   stored into the member state of m->cutEntry.memberId, in the slot of its character (a fighter or any
+   character; cm_FightOrderSlot finds or takes the slot); an entry of state 0 frees the slot again (charId -1). Returns
+   1 for a message of another fight, else 0. The port's: our player's party is the one he is a member of here
    (cm_PartyIsOurs); the original's was his link (AICHAR.partyId), which its day end wrote on this machine alone */
 
-int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
-  CMCUTINFO *rec;
-  CMCUTENTRY *r;
+int cm_ExFightOrder(G17MSG *m, G17STAT *s) {
+  CMMEMBERSTATE *rec;
+  CMFIGHTORDER *r;
   AICHAR *c;
   int i, was, scene;
 
   if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_FightCuts[i].playerId == m->cutEntry.playerId) {
+    if (cm_FightCuts[i].memberId == m->cutEntry.memberId) {
       rec = &cm_FightCuts[i];
       c = cm_FindFighter(m->cutEntry.entry.charId);
       if (c == 0)
         c = gm_FindChar(m->cutEntry.entry.charId);
       if (c != 0) {
-        r = cm_CutEntrySlot(rec, c);
+        r = cm_FightOrderSlot(rec, c);
         *r = m->cutEntry.entry;
         if (r->state == 0)
           r->charId = -1;
@@ -5821,19 +5821,19 @@ int cm_ExCutEntry(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cc270, handler of message 0x51: as cm_ExCutEntry (0x50), but the entry of the character (a fighter) in the
-   cutscene record of player m->cutEntry.playerId is overwritten only when it is in the message's state (and, in
+/* 0x4cc270, handler of message 0x51: as cm_ExFightOrder (0x50), but the entry of the character (a fighter) in the
+   member state of m->cutEntry.memberId is overwritten only when it is in the message's state (and, in
    state 2, has its stateArg). Returns 1 for a message of another fight, else 0 */
 
-int cm_ExCutEntryUpdate(G17MSG *m, G17STAT *s) {
-  CMCUTENTRY *r;
+int cm_ExFightOrderUpdate(G17MSG *m, G17STAT *s) {
+  CMFIGHTORDER *r;
   int i, was, scene;
 
   if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_FightCuts[i].playerId == m->cutEntry.playerId) {
-      r = cm_CutEntrySlot(&cm_FightCuts[i],
+    if (cm_FightCuts[i].memberId == m->cutEntry.memberId) {
+      r = cm_FightOrderSlot(&cm_FightCuts[i],
                           cm_FindFighter(m->cutEntry.entry.charId));
       if (r->state == m->cutEntry.entry.state) {
         if (r->state != 2 || r->stateArg == m->cutEntry.entry.stateArg)
@@ -6027,7 +6027,7 @@ int cm_ExFightCommand(G17MSG *m, G17STAT *s) {
 }
 /* the port's: the command cmd of the fighter slot (message 0x55's switch, cm_ExFightCommand), where the fight's
    simulation makes it: every machine's bodies stand alike, so nothing is placed */
-void cm_RunFightCommand(int cmd, CMCUTENTRY *slot) {
+void cm_RunFightCommand(int cmd, CMFIGHTORDER *slot) {
   AICHAR *c;
 
   c = cm_FindFighter(slot->charId);
@@ -6080,11 +6080,11 @@ void cm_FightFlush(void) {
   for (i = 0; i < cm_FightQueuedN; i++) {
     m = &cm_FightQueued[i];
     switch (m->type) {
-    case CMMSG_CUT_ENTRY:
-      cm_ExCutEntry(m, 0);
+    case CMMSG_FIGHT_ORDER:
+      cm_ExFightOrder(m, 0);
       break;
-    case CMMSG_CUT_ENTRY_UPDATE:
-      cm_ExCutEntryUpdate(m, 0);
+    case CMMSG_FIGHT_ORDER_UPDATE:
+      cm_ExFightOrderUpdate(m, 0);
       break;
     case CMMSG_OBJ_CELL:
       cm_ExObjCell(m, &own);
@@ -6149,11 +6149,11 @@ int cm_ExCancelParty(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cca10, handler of message 0x59 (cm_SendCutsceneReady): marks the party m->ready.partyId ready (G28REC.state)
+/* 0x4cca10, handler of message 0x59 (cm_SendCutsceneReady): marks the party m->ready.partyId ready (CMPARTY.ready)
    and sets its 16 members' AICHAR.partyId to it; s->state is 2 (refused) when the check refuses, 1 when done */
 
 int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
-  G28REC *q;
+  CMPARTY *q;
   AICHAR *c;
   int i;
 
@@ -6166,7 +6166,7 @@ int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_REFUSED;
   q = cm_PartyById(m->ready.partyId);
   if (q != 0)
-    q->state = 1;
+    q->ready = 1;
   for (i = 0; i < 16; i++) {
     c = gm_FindChar(m->ready.members[i]);
     if (c != 0)
@@ -6496,10 +6496,10 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4cd130, handler of message 0x65, the master change m->master (a G17MASTERMSG): the party m->master.partyId gets
-   the character m->master.masterId as its host (G28REC.host); s->state 2, then 1; returns 1 when the party is gone */
+   the character m->master.masterId as its host (CMPARTY.host); s->state 2, then 1; returns 1 when the party is gone */
 
 int cm_ExMasterChange(G17MSG *m, G17STAT *s) {
-  G28REC *q;
+  CMPARTY *q;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
@@ -6680,7 +6680,7 @@ int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
     cm_ExRetireCrime,
     cm_ExProofExecuted,
     cm_ExDropEvidence,
-    cm_ExSendCutInfo,
+    cm_ExMemberState,
     cm_ExNewParty,
     cm_ExRefused,
     cm_ExRefused,
@@ -6722,8 +6722,8 @@ int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
     cm_ExCharHalt,
     cm_ExObjCell,
     cm_ExWalkPath,
-    cm_ExCutEntry,
-    cm_ExCutEntryUpdate,
+    cm_ExFightOrder,
+    cm_ExFightOrderUpdate,
     cm_ExRefused,
     cm_ExDarkCorner,
     cm_ExTableRequest,

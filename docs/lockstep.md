@@ -63,7 +63,7 @@ drawing from it, so the shared sequence does not shift.
   characters, the masters, the events), each seeded at its part's first region. Inside a region, rand() and
   util_Random* draw from the part's stream (rng.c `rng_StreamBegin`).
 - **Scope generators** (rng.c `rng_ScopeBegin`): the animals' and each shared script's.
-- **The fight's generator** `cm_Random`, seeded with the party's seed.
+- **The fight's generator** `cm_CutRandom`, seeded with the party's seed.
 - **The presentation generator** (`rng_PresRandom`): display scripts, a fight's sounds. Nothing shared draws from it.
 - **rand()**: each machine's own. A handler that seeds it first (hire, creation, raise dead, crime) and the weather's
   roll draw alike everywhere; every other use is local.

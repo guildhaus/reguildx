@@ -768,7 +768,7 @@ int ai_PlanRollTries(AIPLAN *q) {
     sum = acc + v;
     if (sum >= f) {
       acc = v + acc;
-      if (cm_Random(4))
+      if (cm_CutRandom(4))
         acc = acc * 0.75;
       q->success = 1;
       break;

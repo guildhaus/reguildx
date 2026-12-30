@@ -1255,11 +1255,11 @@ int ai_CommandKillPlayer(HSTLIST *row, int k, char *fmt) {
 }
 
 /* 0x4b0640, the STRAFE_HINRICHTUNG text command (callback 0x601b50[10], name 0x601070[10])
-   "-SHAUFEN" / "-KOEPFEN" / "-GALGEN" / "-KANONE": posts the execution party (G28REC kind 5, variant 3, 0, 2, 4) of
+   "-SHAUFEN" / "-KOEPFEN" / "-GALGEN" / "-KANONE": posts the execution party (CMPARTY kind 5, variant 3, 0, 2, 4) of
    the character row->e[k] for 10:00 in 24 hours, with the judges ai_JudgeCatholic / ai_JudgeProtestant, the
    living humans (at most 16 members) and a non-player office holder in the second place (the last member when
    there is none); quiet: the aftermath sends no notes
-   The record is cm's G28REC (0x114 bytes): kind 5 / thing -1 / host / flags 0 then 0x22 before gm_AddTime /
+   The record is cm's CMPARTY (0x114 bytes): kind 5 / targetId -1 / host / flags 0 then 0x22 before gm_AddTime /
    variant / quiet (quiet: cm_ExecutionAftermath skips its notes when set); the name table in the original's
    slot order (name[0] = SHAUFEN .. name[3] = KANONE; kinds 3, 0, 2, 4 go with that order); the -1 fill as the
    loop VC6 turns into 'mov ecx,0x10 / sub ecx,edx / rep stosd' (memset gave the shl/shr/and-3 tail). */
@@ -1289,11 +1289,11 @@ int ai_CommandExecution(HSTLIST *row, int k, char *fmt) {
       return 0;
   }
   {
-    G28REC party;
+    CMPARTY party;
     int list[16];
 
     party.kind = 5;
-    party.thing = -1;
+    party.targetId = -1;
     party.host = ai_Chars[ai_PlayerId].netId;
     party.flags = 0;
     party.variant = (unsigned char)kinds[i];
@@ -1318,7 +1318,7 @@ int ai_CommandExecution(HSTLIST *row, int k, char *fmt) {
     for (i = n; i < 16; i++)
       party.members[i] = -1;
     party.used = (unsigned char)n;
-    party.flags = 0x22;
+    party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
     party.time = ai_Time_rec;
     gm_AddTime(&party.time, 0x18, 0, 0);
     party.time.hour = 10;

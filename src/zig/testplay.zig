@@ -200,7 +200,7 @@
 //!                                  first human member its host (cmscene.c cm_CheckMaster), without one a computer
 //!                                  member; every machine runs it, a fight of computers decided at once
 //!   GUARDFIGHT <k>                 FIGHT's fight from the guards' building, its defenders wounded to a twentieth of
-//!                                  their life: the guards' fight (G28REC.fight.flags 4), whose end pays the bounty
+//!                                  their life: the guards' fight (CM_FIGHT_PATROL), whose end pays the bounty
 //!                                  for the dead and moves those standing out of their building
 //!   LOSSFIGHT <a> <d>              HOSTFIGHT's fight, its fighters marked as having fought with a sure weapon loss
 //!                                  (AICHAR.weaponWear 10): computers' fight decided at once takes their weapons
@@ -208,7 +208,7 @@
 //!                                  ob_TOPFGRANATE) for good, which he throws at the defenders in a computer's attack
 //!                                  (cmfight.c cm_ThrowGrenade, cm_UpdateGrenades: the crater in the fight's floor)
 //!   CAPTURE <type>.<n> <choice>    half an hour later the player's attack on the building of any owner but him, its
-//!                                  owner defending without fighters (G28REC.fight.flags 2): the attack wins at once,
+//!                                  owner defending without fighters (CM_FIGHT_ASSAULT): the attack wins at once,
 //!                                  and the player's choice in its end dialog is <choice> (the box's value: 1 the
 //!                                  building, 2 the store robbed, 3 a riot, 0 the honour; a wood, mine or quarry offers
 //!                                  no building, its values 1 the robbery, 2 the riot)

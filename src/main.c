@@ -3275,7 +3275,7 @@ void main_DayEndArrived(void) {
    original's: the master's own); the session runs shared (cmscene.c cm_ResolveCouncil). A network game's clock runs
    while the members vote, so a day may end in a session: it gets no second one, its own end elects */
 static void main_DayElections(void) {
-  G28REC party;
+  CMPARTY party;
   AICHAR *host;
   int i, n;
 
@@ -3293,8 +3293,8 @@ static void main_DayElections(void) {
   party.host = host != 0 ? host->netId : -1;
   party.used = (unsigned char)n;
   party.kind = 1;
-  party.flags = 0x61;
-  party.thing = -1;
+  party.flags = CM_PARTYF_NO_PANEL | CM_PARTYF_CINEMASCOPE | CM_PARTYF_PENDING;
+  party.targetId = -1;
   party.time = ai_Time_rec;
   cm_SendNewParty(&party);
 }
@@ -3735,7 +3735,7 @@ void main_EndRound(void) {
    negative (gm_IsBankrupt) a bankruptcy scene party (kind 9) runs */
 
 void main_RoundReport(void) {
-  G28REC msg; /* the bankruptcy scene party */
+  CMPARTY msg; /* the bankruptcy scene party */
   int bal
       [0x15]; /* gm_BuildingBalance's summary: [3] / [0x10] costs, [0x11] income, [0x14] net */
   GMINCOME inc;
@@ -3975,7 +3975,7 @@ void main_RoundReport(void) {
     memset(&msg, 0, sizeof(msg));
     msg.kind = 9;
     msg.flags = 0x60;
-    msg.thing = -1;
+    msg.targetId = -1;
     msg.used = 1;
     msg.host = ai_Chars[ai_PlayerId].netId;
     msg.members[0] = msg.host;
@@ -4448,7 +4448,7 @@ void main_BeginPlayerRound(void) {
   sv_FrameMask = 0x24087;
   if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
-  cm_ResetCutInfos(0);
+  cm_ResetMemberStates(0);
   he_AgeCarryRecs();
   /* the port's: the AP events count down in main_RundenBeginn, right before the round's grant */
   if (main_GfxOn != 0) {
@@ -4674,7 +4674,7 @@ void main_GameLoop(int ctl) {
   char ap[0x104], ab[0x104];
   char host[MAIN_HOST_LEN]; /* the port's: main_NetHost without its port (main_JoinAddress) */
   int port;
-  G28REC party;
+  CMPARTY party;
   FILE *sav, *bak;
   void *data;
   AIBLD *bld;

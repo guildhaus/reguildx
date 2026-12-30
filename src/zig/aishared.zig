@@ -238,9 +238,9 @@ pub fn sendClass(t: frame.Type) SendClass {
         .long_message,
         .set_he,
         .change_player_he,
-        .cut_info,
-        .cut_entry,
-        .cut_entry_update,
+        .member_state,
+        .fight_order,
+        .fight_order_update,
         .fight_command,
         .message_record,
         .shots,
@@ -456,7 +456,7 @@ test "every type with a handler has a class, the events and the session's apart 
     const party = [_]frame.Type{ .new_party, .leave_party, .cancel_party, .cutscene_ready };
     for (party ++ [_]frame.Type{.master_change}) |t| try testing.expectEqual(SendClass.in_place, sendClass(t));
     // a cutscene's own messages stay class c
-    for ([_]frame.Type{ .cut_info, .cut_entry, .cut_entry_update, .fight_command }) |t|
+    for ([_]frame.Type{ .member_state, .fight_order, .fight_order_update, .fight_command }) |t|
         try testing.expectEqual(SendClass.event, sendClass(t));
     for ([_]frame.Type{ .alloc_cutscene, .add_party_member, .damage }) |t|
         try testing.expectEqual(SendClass.session, sendClass(t));

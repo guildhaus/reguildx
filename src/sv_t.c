@@ -1283,11 +1283,11 @@ void ai_HookChapter5Step5(int end) {
   }
 }
 /* 0x577690, the run hook of the run record FTInitChapter5Step6: at the run's start (end 0), when
-   amt_CheckOfficeColumns answers, sends a new scene party (cm_SendNewParty, a G28REC: kind 1, thing -1, the flags
+   amt_CheckOfficeColumns answers, sends a new scene party (cm_SendNewParty, a CMPARTY: kind 1, targetId -1, the flags
    0xa0, now): its members are the characters of the kinds 6 and 7, and the (last) one of the kind 6 is its host */
 
 void ai_HookChapter5Step6(int end) {
-  G28REC party;
+  CMPARTY party;
   int i, n;
 
   if (end)
@@ -1305,8 +1305,8 @@ void ai_HookChapter5Step6(int end) {
   }
   party.used = n;
   party.kind = 1;
-  party.flags = 0xa0;
-  party.thing = -1;
+  party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE;
+  party.targetId = -1;
   party.time = ai_Time_rec;
   cm_SendNewParty(&party);
 }

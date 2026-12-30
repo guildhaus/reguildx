@@ -593,7 +593,7 @@ static int he_TrialAccuserTold(AICHAR *accuser, AICHAR *accused) {
    "_NACHRICHTEN_HS_15"), the assessors trialSeats[3] / [4] the news 0x1bc1 (HS_11) and the judge and the office
    holder trialSeats[2] / [5] the news 0x1bc2 (HS_12) when they are players, and the event goes on to stage 1.
    Refused: the accuser hears 0x1bbe and the event is posted again two minutes on. Stage 1 sends the trial's party
-   (G28REC, kind 2, flags 0xa2, its 5 or 6 members, 45 minutes from now, hosted by the player) and posts the event
+   (CMPARTY, kind 2, flags 0xa2, its 5 or 6 members, 45 minutes from now, hosted by the player) and posts the event
    again.
    The port's: a shared kind, run in the events' region on every machine: the hand-over's answer is the one its alloc
    kept (trialCrimesAnswer), its sends and posts in place, its news notices; the party is made in place with the
@@ -603,7 +603,7 @@ static int he_TrialAccuserTold(AICHAR *accuser, AICHAR *accused) {
 void he_RunTrial(AIJOB *e) {
   AICHAR *accused, *accuser, *judge, *assessor1, *assessor2, *officeHolder, *host;
   int ok;
-  G28REC m;
+  CMPARTY m;
   char buf[0x200];
 
   if (e->stage == -1 || e->stage == -2) {
@@ -673,8 +673,8 @@ void he_RunTrial(AIJOB *e) {
     m.members[5] = e->trialSeats[5];
     m.used = (e->trialSeats[5] != -1) + 5;
     m.kind = 2;
-    m.flags = 0xa2;
-    m.thing = -1;
+    m.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+    m.targetId = -1;
     accuser = gm_FindChar(e->trialSeats[0]);
     host = accuser != 0 ? ai_HomePlayer(accuser) : ai_FirstHomePlayer();
     m.host = host != 0 ? host->netId : -1;
@@ -1300,7 +1300,7 @@ int ai_MarriageTest(int param_1, int param_2);
    new picks. Stage 1 links the partners (group "werbung": each other's relatives[0], b takes a's family familyId, both
    get the flag 0x40000) and posts it with key 5. Stage 4 re-posts it. Stage 5: when they are each other's
    relatives[0], both relations go to 0x7f, a player or kind 5 a hears 0x1d31 and the partner of sex 1 gets f07c 1.1,
-   b's reserved grave entry is ordered, and the wedding party (G28REC kind 6, flags 0xb2, two hours on, between 7 and
+   b's reserved grave entry is ordered, and the wedding party (CMPARTY kind 6, flags 0xb2, two hours on, between 7 and
    22 o'clock) is sent with the event posted with key 4; else a player a hears the family text again.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    and posts in place (the grave entry's order too), its news notices. Where the original's active
@@ -1499,7 +1499,7 @@ void he_RunCourtship(AIJOB *e) {
         AICHAR *who, *host;
         AIBLD *yard;
         GVENTRY *entry;
-        G28REC party;
+        CMPARTY party;
 
         cm_SendRelations(a->netId, b->netId, 0x7f - f3gmt_Relations_tbl[a->id][b->id],
                          1);
@@ -1521,8 +1521,8 @@ void he_RunCourtship(AIJOB *e) {
         host = ai_HomePlayer(a);
         party.host = host != 0 ? host->netId : -1;
         party.kind = 6;
-        party.flags = 0xb2;
-        party.thing = -1;
+        party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_AT_BUILDING | CM_PARTYF_HOST_RUNS;
+        party.targetId = -1;
         party.used = 2;
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 2, 0, 0);
@@ -1842,7 +1842,7 @@ void he_AllocRaid(AIJOB *e) {
    while the target has an owner, else the event ends (-1, as when a building is not found); stage 2 waits until no
    raider's scene character has actions queued -> 3; stage 3 rolls random(0x4b) + 100 * the start building's spy
    report on the target (its object 0xca: (100 + reportKnow) / 100, 5 with gm_AllowAll) against 125 * (1 + 0.01 *
-   gm_BuildingSkill(target, 5, 1)): above it a fight party of kind 3 (G28REC.raid: the target's living
+   gm_BuildingSkill(target, 5, 1)): above it a fight party of kind 3 (CMPARTY.raid: the target's living
    people against the raiders, half an hour on) is posted -> 4, but with no defender or no raider the target
    is looted (cm_LootStock, the news 0x1c54 / 0x1c55 to the players among owner and raider) -> 1; not above it
    the raid fails (the news 0x114b with the start building's fight role, 0x1c56 to a player owner) -> -1;
@@ -1858,7 +1858,7 @@ void he_RunRaid(AIJOB *e) {
   AIBLD *b, *home;
   AICHAR *c, *raider, *host;
   AIOBJ *o;
-  G28REC party, *made;
+  CMPARTY party, *made;
   char text[0x800];
   int i, n, k, loot, role;
   float chance = 1.0f, defence;
@@ -1976,11 +1976,11 @@ void he_RunRaid(AIJOB *e) {
     if ((float)util_Random(0x4b) + chance * 100.0f > defence * 125.0f) {
       memset(&party, 0, sizeof(party));
       party.kind = 3;
-      party.flags = 0xa2;
-      party.thing = b->id;
+      party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+      party.targetId = b->id;
       party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
       party.used = 2;
-      party.variant = 2;
+      party.fight.flags = CM_FIGHT_ASSAULT;
       party.members[0] = raider->netId;
       party.members[1] = c->netId;
       for (i = 0; i < 16; i++) {
@@ -2008,7 +2008,7 @@ void he_RunRaid(AIJOB *e) {
       if (k != 0 && n != 0) {
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 0, 0x1e, 0);
-        made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+        made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
         e->raidSlot = -1;
         e->raidParty = made != 0 ? made->id : -1;
         e->end = ai_Time_rec;
@@ -2495,7 +2495,7 @@ void he_AllocInsult(AIJOB *e) {
 }
 /* 0x547ba0, a Ghidra miss (disassembled): the run handler of the insult event 0x47 (he_AllocInsult), once its cm
    slot is answered: stage 2 (the insulted challenged) posts a fight party of kind 4 between partner1 (a) and
-   partner2 (b) half an hour from now (G28REC, held by the player's character, flags 0xa2); stages 2 and 1 (a
+   partner2 (b) half an hour from now (CMPARTY, held by the player's character, flags 0xa2); stages 2 and 1 (a
    player's challenge sent, he_RunDuelChallenge goes on) take the quarrel flag 0x400 (flags1c8) from both and end
    the event in two minutes; stage -1 / -2 (left) does the same when it was started and frees the event; all only
    once started (opts 2). The flags go only while the record holds them (he_ClearInsultMarks).
@@ -2509,15 +2509,15 @@ void he_RunInsult(AIJOB *e) {
     a = gm_FindChar(e->partner1);
     b = gm_FindChar(e->partner2);
     if (a != 0 && b != 0) {
-      G28REC party;
+      CMPARTY party;
 
       memset(&party, 0, sizeof(party));
       host = ai_HomePlayer(a);
       party.host = host != 0 ? host->netId : -1;
       party.members[0] = a->netId;
       party.kind = 4;
-      party.flags = 0xa2;
-      party.thing = -1;
+      party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+      party.targetId = -1;
       party.used = 2;
       party.variant = 0;
       party.members[1] = b->netId;
@@ -3146,15 +3146,15 @@ void he_RunOffspring(AIJOB *e) {
     if (e->stage == 1) {
       if (s->offspringProgress >= 3.0) {
         if (c->kind == AICHAR_PLAYER) {
-          G28REC party;
+          CMPARTY party;
 
           memset(&party, 0, sizeof(party));
           party.host = c->netId;
           party.members[0] = c->netId;
           party.members[1] = partner->netId;
           party.kind = 7;
-          party.flags = 0x20;
-          party.thing = -1;
+          party.flags = CM_PARTYF_CINEMASCOPE;
+          party.targetId = -1;
           party.used = 2;
           party.time = ai_Time_rec;
           gm_AddTime(&party.time, 0, 0x1e, 0);
@@ -4293,7 +4293,7 @@ void he_StartCountryPatrol(AIJOB *e) {
    sends the figures home once (stage 5) and then frees it; stage -1 frees it. Each step is due from now. Stage 0
    sends the figures there (stage 1 in five minutes); stage 1 waits (four minutes) while one is busy, then starts
    the gathering (stage 2 in ten minutes); stage 2 gives up a day after the start (stage 5), else looks for an
-   event 0x48 at the same place of another character: on a coin toss the two meet in a fight party (G28REC kind 3,
+   event 0x48 at the same place of another character: on a coin toss the two meet in a fight party (CMPARTY kind 3,
    in 30 minutes: the opponent's figures defend, ours raid, stage 3), else the figures idle about the place
    (he_CharacterBehavior) for ten minutes more. Stage 3 waits for the party's slot (stage 4 with its id, stage 5
    without), stage 4 waits until the party is over, stage 5 sends the figures home and ends the event.
@@ -4309,7 +4309,7 @@ void he_RunCountryPatrol(AIJOB *e) {
   int *id;
   int i, k, n, freeIt, scene;
   unsigned short mine, theirs;
-  G28REC party, *made;
+  CMPARTY party, *made;
   AITIME giveUp;
   D3VECTOR4 pos;
 
@@ -4375,10 +4375,10 @@ void he_RunCountryPatrol(AIJOB *e) {
       if (theirs != mine) {
         memset(&party, 0, sizeof(party));
         party.kind = 3;
-        party.flags = 0xa2;
-        party.thing = -1;
+        party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+        party.targetId = -1;
         party.used = 2;
-        party.variant = 4;
+        party.fight.flags = CM_FIGHT_PATROL;
         party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
         party.members[0] = ai_Chars[mine].netId;
         party.members[1] = ai_Chars[theirs].netId;
@@ -4400,7 +4400,7 @@ void he_RunCountryPatrol(AIJOB *e) {
         party.fight.attackerBld = g->gatheringHome;
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 0, 0x1e, 0);
-        made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+        made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
         g->gatheringPartySlot = -1;
         g->gatheringParty = made != 0 ? made->id : -1;
         e->stage = 3;
@@ -4577,7 +4577,7 @@ void he_StartLeaseAuction(AIJOB *e) {
    with the building and the price, 0x601, to every living player character; no building: the event ends) and
    is due the next day at 13:30 (stage 1). Stage 1 invites as bidders up to 8 living player characters (kind 6 /
    7, not held, worth at least the price), then the 8 worthiest such characters of the kinds 3 .. 5, and posts the
-   auction party (G28REC kind 10, cm_RunAuction) for 30 minutes from now when there is one; the event ends.
+   auction party (CMPARTY kind 10, cm_RunAuction) for 30 minutes from now when there is one; the event ends.
    The port's: it runs in the events' region on every machine, its news notices, the party made in place; its host
    is the first index's human still playing (ai_FirstHomePlayer), where the original's was the day master's player */
 void he_RunLeaseAuction(AIJOB *e) {
@@ -4586,7 +4586,7 @@ void he_RunLeaseAuction(AIJOB *e) {
   int n, i, j, k, v, found;
   int best[8];
   int val[8];
-  G28REC party;
+  CMPARTY party;
   AICHAR *host;
   char text[0x200];
 
@@ -4660,8 +4660,8 @@ void he_RunLeaseAuction(AIJOB *e) {
       party.host = host != 0 ? host->netId : -1;
       party.auction.price = a->auctionPrice;
       party.kind = 0xa;
-      party.flags = 0x22;
-      party.thing = -1;
+      party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+      party.targetId = -1;
       party.used = n;
       party.auction.building = a->auctionBld;
       party.auction.zero84 = 0;

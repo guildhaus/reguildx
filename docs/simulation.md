@@ -233,7 +233,7 @@ The turn comes before `main_EndRound` and the next day's clock.
 
 ## Parties and fights
 
-**Parties** (cmscene.c, `G28REC`): a party record is the same on every machine at every message point. It comes by
+**Parties** (cmscene.c, `CMPARTY`): a party record is the same on every machine at every message point. It comes by
 message and every change goes by message or is made in place: joins, leaves, the master change, postponements, the
 ready and the cancel; its end comes in its shared run (below). No machine drops or changes a party on its own. In a
 shared region these messages apply in place: a new party takes its id from every machine's counter and its seed from

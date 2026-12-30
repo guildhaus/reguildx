@@ -74,7 +74,7 @@ extern GAPDATA full_data_602568[];
               may not set it on a character that has it */
 typedef struct
     CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
-  int party;       /* 0x00, the party's id (G28REC.id) */
+  int party;       /* 0x00, the party's id (CMPARTY.id) */
   char text[0x78]; /* 0x04, "cut_type:%i" with the scene kind */
 } CMCUTTYPEMSG;
 typedef struct
@@ -99,7 +99,7 @@ extern int cm_CharInfoWindows[32];
 
 /* declarations of cmfight between its functions that the moved functions read */
 
-/* 0x4d76a0, runs the orders of the fighters of the cutscene record rec (its 16 entries; until the fight has a winner):
+/* 0x4d76a0, runs the orders of the fighters of the member state rec (its 16 entries; until the fight has a winner):
    an entry takes its next step by its state:
    5 stop (command 7), 1 / 7 walk to a cell ("cmb_<netId>" placed near it, command 6 on arrival), 2 attack the fighter
    stateArg (in range the hit is rolled as in cm_Attack, with cm_DefenseFactor for the defender's side; the pot 0x174
@@ -107,24 +107,24 @@ extern int cm_CharInfoWindows[32];
    0x16e / 0x172 step back after a landing blow), 3 walk to a cell and stand (command 1), 6 carry goods: to the
    dummy (step 0, command 4), to the goods store "dummy_sp_OFF_WARENSAVE" / "dummy_sp_DEF_WARENSAVE" of the side (step
    1) and back (step 2, command 5), 4 follow the owner of a dummy (command 3, or cm_Attack on an enemy in reach),
-   8 hold (command 6). A finished order sends the entry back to state 0 (cm_SendCutEntry). A dead fighter with a
+   8 hold (command 6). A finished order sends the entry back to state 0 (cm_SendFightOrder). A dead fighter with a
    weapon frees its entry and ends the run.
    The port's: it runs in the fight's simulation on every machine (cm_FightTick); the original ran it in the fight
    owner's frames, which sent its effects as messages. Its messages are applied at the step's end (cm_FightLocal), so
    an entry no longer waits for its last order's slot (the original's orderSlot not pending, which read this machine's
-   send ring); the hit is rolled from the fight's generator (cm_Random, the original's rand()) and the real
+   send ring); the hit is rolled from the fight's generator (cm_CutRandom, the original's rand()) and the real
    characters' AI_CHF_FOUGHT is set in place (cm_FightMarkFought). An attack ends on a target gone or one the shadow
    dagger hides (cm_Gone, cm_Unseen), where the original read the target's model, hidden by this machine's display */
-void cm_RunCutOrders(CMCUTINFO *rec) {
+void cm_RunCutOrders(CMMEMBERSTATE *rec) {
   AICHAR *tgt = 0;
   D3SM *h = d3_DefaultScene->hmap;
-  CMCUTENTRY m;
-  CMCUTENTRY *p;
+  CMFIGHTORDER m;
+  CMFIGHTORDER *p;
   AICHAR *c, *x;
   AIWEAPON *k;
   AIOBJ *item;
-  CMCUTINFO *other;
-  CMCUTENTRY *e;
+  CMMEMBERSTATE *other;
+  CMFIGHTORDER *e;
   D3OBJECT *o;
   D3VECTOR4 q;
   char name2[0x30];
@@ -161,15 +161,15 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       m.charId = c->netId;
       m.state = 0;
       cm_SendFightCommand(c, 7, &m);
-      p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+      p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       break;
     case 1:
       p->orderSlot = -1;
-      if (p->b0c == 0) {
+      if (p->stepSent == 0) {
         if (cm_FindNearCell(p->stateArg, p->x, &ix, &iz) == 0)
           break;
         sprintf(name1, "cmb_%i", c->netId);
-        p->b0c = 1;
+        p->stepSent = 1;
         cm_SendFightCommand(c, 6, &m);
         p->orderSlot = cm_SendObjCell(name1, ix, iz, 0);
         break;
@@ -180,7 +180,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       m.charId = c->netId;
       m.state = 0;
       cm_SendFightCommand(c, 6, &m);
-      p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+      p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       break;
     case 2:
       p->orderSlot = -1;
@@ -190,7 +190,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         m.charId = c->netId;
         m.state = 0;
         cm_SendFightCommand(c, 6, &m);
-        p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+        p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
         break;
       }
       /* the port's: an attack on a ground cell (cm_OrderAttack: stateArg 0) is a pot's or a bomb's. An order given
@@ -200,7 +200,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       if (x == 0 && k->id != ob_BOMBE && k->id != ob_TOPFGRANATE) {
         m.charId = c->netId;
         m.state = 0;
-        p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+        p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
         break;
       }
       if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS) {
@@ -208,7 +208,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         if (item != 0 && item->weapon.usesLeft <= 0) {
           m.charId = c->netId;
           m.state = 0;
-          p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+          p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
           break;
         }
       }
@@ -219,13 +219,13 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             D3OBJECT *xo = x->scene->obj;
             if (cm_CharObjDistXZ(c, xo) > k->range)
               b = 0;
-            if (p->b0c == 0 &&
+            if (p->stepSent == 0 &&
                 cm_CharObjDistXZ(c, xo) < k->range * 0.1)
               b = 0;
           } else {
             if (cm_CharCellDistXZ(c, p->x, p->z) > k->range)
               b = 0;
-            if (p->b0c == 0 &&
+            if (p->stepSent == 0 &&
                 cm_CharCellDistXZ(c, p->x, p->z) < k->range * 0.1)
               b = 0;
           }
@@ -236,14 +236,14 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           b = 0;
       } else {
         b = 0;
-        if (p->turn == 0 && p->b0c == 0) {
+        if (p->turn == 0 && p->stepSent == 0) {
           if (cm_FindNearCell(p->x, p->z, &ix, &iz) != 0) {
             p->x = ix;
             p->z = iz;
             cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
           }
-          p->b0c = 1;
-        } else if (c->scene->actions == 0 && p->b0c != 0) {
+          p->stepSent = 1;
+        } else if (c->scene->actions == 0 && p->stepSent != 0) {
           d3sm_GetVertex(h, p->x, p->z, &q.v);
           if (d3_VecEqual(&q.v, &c->scene->obj->pos, 120.0f) != 0)
             b = 1;
@@ -258,7 +258,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             hit = 1;
           else {
             AICHAR *side = c->side;
-            r = cm_Random(0xff);
+            r = cm_CutRandom(0xff);
             if (side == cm_FightDefender)
               st = (int)((k->accuracy * 0.01) * c->skills[3] * cm_DefenseFactor);
             else
@@ -270,15 +270,15 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           }
           if (hit != 0) {
             if (x != 0) {
-              n = cm_Random(k->dmgMax - k->dmgMin) + k->dmgMin;
+              n = cm_CutRandom(k->dmgMax - k->dmgMin) + k->dmgMin;
               p->damage = (int)((unsigned int)n * x->vitality * 0.01);
             } else {
-              n = cm_Random(k->dmgMax - k->dmgMin) + k->dmgMin;
+              n = cm_CutRandom(k->dmgMax - k->dmgMin) + k->dmgMin;
               p->damage = (int)((double)(unsigned int)n * 9.0);
             }
           } else
             p->damage = 0;
-          p->kill = hit;
+          p->hit = hit;
           if (hit != 0 && c->side != 0 && ai_InventoryHas(c->side, ob_WAFFENGIFT) != 0)
             p->damage = (int)(p->damage * 1.25f);
           if (k->kind == 0 && x != 0) {
@@ -290,7 +290,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
                 break;
               }
             }
-            e = cm_CutEntrySlot(other, x);
+            e = cm_FightOrderSlot(other, x);
             st = e->state;
             e->orderSlot = -1;
             if (st == 0) {
@@ -331,7 +331,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       if (p->turn != 0) {
       strike:
         if (c->scene->actions == 0) {
-          if (k->kind == AI_WEAPON_KIND_THROWS && p->kill != 0) {
+          if (k->kind == AI_WEAPON_KIND_THROWS && p->hit != 0) {
             cm_FightMarkFought(c);
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;
@@ -342,14 +342,14 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             if (cm_BestCellNear(c, d2_HelpX, d2_HelpY, 0xc, &ix, &iz) !=
                 0)
               p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
-            p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+            p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
           } else {
             cm_FightMarkFought(c);
             p->orderSlot = cm_SendFightCommand(c, 2, p);
           }
         }
       }
-      if ((k->id == ob_GIFTDOLCH || k->id == ob_SCHATTENDOLCH) && p->kill != 0) {
+      if ((k->id == ob_GIFTDOLCH || k->id == ob_SCHATTENDOLCH) && p->hit != 0) {
         if (!d3_GetHeightAt(h, &c->scene->obj->pos, &d2_HelpX,
                             &d2_HelpY, &py))
           break;
@@ -357,16 +357,16 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
         m.charId = c->netId;
         m.state = 0;
-        p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+        p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
         break;
       }
       break;
     case 3:
       p->orderSlot = -1;
-      if (p->b0c == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 50.0f) &&
+      if (p->stepSent == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 50.0f) &&
           cm_FindNearCell(p->stateArg, p->x, &ix, &iz) != 0) {
         sprintf(name3, "cmb_%i", c->netId);
-        p->b0c = 1;
+        p->stepSent = 1;
         p->orderSlot = cm_SendFightCommand(c, 6, &m);
         p->orderSlot = cm_SendObjCell(name3, ix, iz, 0);
       }
@@ -376,7 +376,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       cm_SendFightCommand(c, 1, &m);
       m.charId = c->netId;
       m.state = 0;
-      p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+      p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       break;
     case 6:
       p->orderSlot = -1;
@@ -384,13 +384,13 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         cm_SendFightCommand(c, 6, &m);
         m.charId = c->netId;
         m.state = 0;
-        p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+        p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       }
       {
       struct CHACTION *act = c->scene->actions;
       if (p->storeStep == 0) {
         if (act == 0) {
-          p->b0c = 1;
+          p->stepSent = 1;
           cm_SendFightCommand(c, 6, &m);
           if (cm_FindNearCell(p->storeX, p->storeZ, &ix, &iz) == 0)
             break;
@@ -402,7 +402,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           break;
         cm_SendFightCommand(c, 4, &m);
         m.storeStep = 1;
-        p->orderSlot = cm_SendCutEntryUpdate(rec->playerId, &m);
+        p->orderSlot = cm_SendFightOrderUpdate(rec->memberId, &m);
         break;
       } else if (p->storeStep == 1) {
         if (act != 0)
@@ -419,7 +419,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         m.storeX = ix;
         m.storeZ = iz;
         m.storeStep = 2;
-        cm_SendCutEntryUpdate(rec->playerId, &m);
+        cm_SendFightOrderUpdate(rec->memberId, &m);
         p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
         break;
       } else if (p->storeStep == 2) {
@@ -429,7 +429,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         cm_SendFightCommand(c, 5, &m);
         m.charId = c->netId;
         m.state = 0;
-        p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+        p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
         break;
       }
       }
@@ -443,18 +443,18 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         if (tgt == 0 || (cm_OtherBuilding(c, tgt) != 0 &&
                          (tgt->lifeState == 0 ||
                           !d3_VecEqual(&q.v, &tgt->scene->obj->pos, 49.5f)))) {
-          if (p->b0c == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 49.5f) &&
+          if (p->stepSent == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 49.5f) &&
               cm_FindNearCell(p->cellX, p->cellZ, &ix, &iz) != 0) {
-            p->b0c = 1;
+            p->stepSent = 1;
             p->cellX = ix;
             p->cellZ = iz;
             cm_SendFightCommand(c, 6, &m);
             p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
             break;
           }
-          if (p->b0c == 1 && c->scene->actions == 0 &&
+          if (p->stepSent == 1 && c->scene->actions == 0 &&
               !d3_VecEqual(&q.v, &c->scene->obj->pos, 49.5f)) {
-            p->b0c = 0;
+            p->stepSent = 0;
             break;
           }
           if (!d3_VecEqual(&q.v, &c->scene->obj->pos, 49.5f))
@@ -462,7 +462,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           cm_SendFightCommand(c, 3, &m);
           m.charId = c->netId;
           m.state = 0;
-          p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+          p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
           break;
         }
       }
@@ -476,15 +476,15 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         break;
       m.charId = c->netId;
       m.state = 0;
-      p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+      p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       break;
     case 7:
       p->orderSlot = -1;
-      if (p->b0c == 0) {
+      if (p->stepSent == 0) {
         if (cm_FindNearCell(p->stateArg, p->x, &ix, &iz) == 0)
           break;
         sprintf(name7, "cmb_%i", c->netId);
-        p->b0c = 1;
+        p->stepSent = 1;
         cm_SendFightCommand(c, 6, &m);
         p->orderSlot = cm_SendObjCell(name7, ix, iz, 0);
         break;
@@ -495,13 +495,13 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       m.charId = c->netId;
       m.state = 0;
       cm_SendFightCommand(c, 6, &m);
-      p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
+      p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       break;
     case 8:
       p->orderSlot = -1;
-      if (p->b0c != 0)
+      if (p->stepSent != 0)
         break;
-      p->b0c = 1;
+      p->stepSent = 1;
       p->orderSlot = cm_SendFightCommand(c, 6, &m);
       break;
     }
@@ -517,12 +517,12 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
    over. The pause goes as a message (CMSYS_FIGHT_PAUSE), the ambience's pick is drawn from the presentation
    generator (the original's rand()) */
 
-void cm_FightLoop(CMCUTINFO *a, int ctx) {
+void cm_FightLoop(CMMEMBERSTATE *a, int ctx) {
   int arg[CMSYS_ARGS];
   int id = cm_Sim.partyId;
   /* the port's: the frame's view of the record: its player's orders change the record by their messages alone, at
      a turn */
-  CMCUTINFO view;
+  CMMEMBERSTATE view;
 
   cm_CollectSceneChars();
   cm_BuildFightUI(a);

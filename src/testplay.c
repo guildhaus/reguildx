@@ -2494,14 +2494,13 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
 }
 
 /* the forced fight (tp_Fight): the fighters per side (the attack parties have up to six), the attack parties' flags
-   (he_c.c, he_person.c), the fight's variant of the mountain pass (G28REC.fight.flags 4), its delay in minutes and the
-   residence's building type */
+   (he_c.c, he_person.c), its delay in minutes and the residence's building type; the fight is a patrol's
+   (CM_FIGHT_PATROL), on the mountain pass */
 #define TP_FIGHTERS 4
-#define TP_FIGHT_FLAGS 0xa2
-#define TP_FIGHT_PASS 4
+#define TP_FIGHT_FLAGS (CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS)
 #define TP_FIGHT_DELAY 0x1e
 /* a wedding's flags, as an accepted courtship's party (he_person.c) */
-#define TP_WEDDING_FLAGS 0xb2
+#define TP_WEDDING_FLAGS (CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_AT_BUILDING | CM_PARTYF_HOST_RUNS)
 #define TP_RESIDENCE 4
 /* ai_KindBChars' length */
 #define TP_GUARDS 8
@@ -2553,7 +2552,7 @@ static int tp_Guards(int *ids) {
 
 /* the forced fight's variants: in the mountain pass, no building at stake (FIGHT, HOSTFIGHT), its fighters having
    fought, sure to lose their weapons when it ends (LOSSFIGHT: cmfight.c cm_FightWeaponLoss, AICHAR.weaponWear 10 in
-   10), on a building (G28REC.fight.flags 2) without defenders, which its attackers take at once (CAPTURE, AICAPTURE),
+   10), on a building (CM_FIGHT_ASSAULT) without defenders, which its attackers take at once (CAPTURE, AICAPTURE),
    and the pass's fight from the guards' building, which makes it theirs, against defenders wounded to a twentieth of
    their life (GUARDFIGHT), and HOSTFIGHT's with its first guard armed with a pot alone, which he throws (BOMBFIGHT) */
 enum { TP_FIGHT_PLAIN, TP_FIGHT_WORN, TP_FIGHT_CAPTURE, TP_FIGHT_GUARDS, TP_FIGHT_BOMBS };
@@ -2578,7 +2577,7 @@ static AIBLD *tp_GuardHouse(void) {
    out by the host's message, as theirs */
 static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *other, int kind, AIBLD *home,
                          AIBLD *target) {
-  G28REC party;
+  CMPARTY party;
   AICHAR *guard, *c;
   AIBLD *house = kind == TP_FIGHT_GUARDS ? tp_GuardHouse() : 0;
   unsigned char sure = 10;
@@ -2605,9 +2604,9 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   }
   party.kind = CM_PARTY_FIGHT;
   party.flags = TP_FIGHT_FLAGS;
-  party.thing = target != 0 ? target->id : -1;
+  party.targetId = target != 0 ? target->id : -1;
   party.used = 2;
-  party.variant = TP_FIGHT_PASS;
+  party.fight.flags = CM_FIGHT_PATROL;
   party.host = ai_Chars[ai_PlayerId].netId;
   party.members[0] = lead->netId;
   party.members[1] = other->netId;
@@ -2615,11 +2614,11 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
     party.fight.carts[i] = -1;
   party.fight.attackerBld = house != 0 ? house->id : home->id;
   if (kind == TP_FIGHT_CAPTURE)
-    party.fight.flags = 2;
+    party.fight.flags = CM_FIGHT_ASSAULT;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d, %d guards, %d workers, flags %d, target %d)", line,
-               lead->netId, lead->kind, other->netId, other->kind, na, nd, party.fight.flags, party.thing);
+               lead->netId, lead->kind, other->netId, other->kind, na, nd, party.fight.flags, party.targetId);
   if (kind == TP_FIGHT_BOMBS && (c = gm_FindChar(party.fight.attackers[0])) != 0) {
     cm_DiscardWeapons(c);
     cm_SendExSellObject(c->netId, -1, ob_TOPFGRANATE, 1, ai_TownSlot, 0);
@@ -2679,7 +2678,7 @@ static AICHAR *tp_OfficeHolder(int k) {
    sent by the host's message as the fights' */
 static void tp_Duel(const TPSTEP *st, const char *line) {
   AICHAR *other = st->cmd == TP_OFFICEDUEL ? tp_OfficeHolder(st->args[0]) : tp_OtherPlayer(st->args[0]);
-  G28REC party;
+  CMPARTY party;
   unsigned char best = 0xff;
 
   if (other == 0) {
@@ -2692,7 +2691,7 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
   party.members[1] = other->netId;
   party.kind = CM_PARTY_DUEL;
   party.flags = TP_FIGHT_FLAGS;
-  party.thing = -1;
+  party.targetId = -1;
   party.used = 2;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
@@ -2713,7 +2712,7 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
    accepted courtship (he_person.c), the player its host */
 static void tp_Wedding(const TPSTEP *st, const char *line) {
   AICHAR *partner;
-  G28REC party;
+  CMPARTY party;
   int n;
 
   partner = tp_Candidate(st->args[0], &n);
@@ -2727,7 +2726,7 @@ static void tp_Wedding(const TPSTEP *st, const char *line) {
   party.members[1] = partner->netId;
   party.kind = CM_PARTY_WEDDING;
   party.flags = TP_WEDDING_FLAGS;
-  party.thing = -1;
+  party.targetId = -1;
   party.used = 2;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, st->args[1], 0);
@@ -2742,7 +2741,7 @@ static void tp_Wedding(const TPSTEP *st, const char *line) {
    other player character, a human (else the candidate k + 3), its assessors the candidates k + 1 and k + 2 */
 static void tp_SceneTrial(const TPSTEP *st, const char *line) {
   AICHAR *judge = tp_OtherPlayer(0), *c[3];
-  G28REC party;
+  CMPARTY party;
   int i, n = 0;
 
   for (i = 0; i < 3; i++)
@@ -2765,8 +2764,8 @@ static void tp_SceneTrial(const TPSTEP *st, const char *line) {
   party.used = 5;
   party.crimeState = TP_TRIAL_NO_CRIMES;
   party.kind = 2;
-  party.flags = 0xa2;
-  party.thing = -1;
+  party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+  party.targetId = -1;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, st->args[2], 0);
   netsum_Trace("testplayer: \"%s\" (accuser %u, judge %u of kind %d)", line, c[0]->netId, judge->netId, judge->kind);
@@ -2774,11 +2773,11 @@ static void tp_SceneTrial(const TPSTEP *st, const char *line) {
 }
 /* SCENE: a party in m minutes, the player its host, of a kind that asks nobody (cmscene.c cm_SharedKinds): 0 the
    picture show, 5 the execution of the k-th courtship candidate witnessed by the player (quiet: the aftermath sends
-   no notes), 11 the sale of nothing (thing -1) by the player to that candidate; or 2 the player's trial
+   no notes), 11 the sale of nothing (targetId -1) by the player to that candidate; or 2 the player's trial
    (tp_SceneTrial) */
 static void tp_Scene(const TPSTEP *st, const char *line) {
   AICHAR *other = 0;
-  G28REC party;
+  CMPARTY party;
   int kind = st->args[0], n = 0;
 
   if (kind == 2) {
@@ -2806,7 +2805,7 @@ static void tp_Scene(const TPSTEP *st, const char *line) {
   party.kind = (unsigned char)kind;
   party.quiet = 1;
   party.flags = TP_FIGHT_FLAGS;
-  party.thing = -1;
+  party.targetId = -1;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, st->args[2], 0);
   netsum_Trace("testplayer: \"%s\" (%u and %d of %d candidates)", line, ai_Chars[ai_PlayerId].netId,
@@ -2872,7 +2871,7 @@ int tp_AuctionRaise(void) { return tp_AuctionBid; }
 static void tp_Auction(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
   AICHAR *host, *c;
-  G28REC party;
+  CMPARTY party;
   int best[8], val[8], i, j, k, n = 0, v;
 
   if (b == 0 || (b->type != gb_MINE && b->type != gb_WALDSTUECK && b->type != gb_STEINBRUCH) ||
@@ -2913,8 +2912,8 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
   party.host = host != 0 ? host->netId : -1;
   party.auction.price = st->args[2];
   party.kind = 0xa;
-  party.flags = 0x22;
-  party.thing = -1;
+  party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
+  party.targetId = -1;
   party.used = (unsigned char)n;
   party.auction.building = b->id;
   party.time = ai_Time_rec;

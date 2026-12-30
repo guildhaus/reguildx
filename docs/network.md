@@ -211,7 +211,7 @@ machine, and what travels is what one machine alone makes:
 
 An older recording's party messages are refused on arrival, their numbers kept so that no other shifts: the scene
 party notice (`CMSYS_PARTY_NOTICE`, 17), the party end (`CMSYS_PARTY_END`, 0x46) and a fight member's ready
-(`CMSYS_FIGHT_READY`, 0x47). Nothing sends the cutscene record 0x26, nor the original's cutscene alloc
+(`CMSYS_FIGHT_READY`, 0x47). Nothing sends the member state 0x26, nor the original's cutscene alloc
 0x28, party member 0x29 and fighter's damage 0x52; those three are refused on arrival (cm.c `cm_ExRefused`), their
 numbers kept.
 
