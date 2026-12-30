@@ -306,7 +306,8 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
   building until 120 s and a margin have passed; without an answer it is 0, honour.
 - At the run's end every machine books the end in place (`cm_FightFinish`), drawing from the run's generator: the
   weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
-  bounty. Then it carries the fighters' health back and drops the scene, unless it shows it.
+  bounty. Then it carries the fighters' health back and drops the scene, unless it shows it (then after the
+  outro); the dropped scene's slot is free again (`d3if_FreeScene`).
 - The globals of the original's one fight hold one fight at a time (`cm_FightSwitch`): the one whose code runs, else
   the one this machine shows, else none.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the

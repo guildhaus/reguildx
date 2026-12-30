@@ -2140,7 +2140,6 @@ char cm_ClearKind3MaskCB(D3OBJECT *o) {
 /* the port's: the fight's frame for its wait while the scene is half built (no fighters yet): without the world and
    the scripts, which would draw and run the scene ahead of them */
 
-char d3if_ClearScene(int index); /* 0x447e60 */
 /* the port's: the fight's scene on every machine, whatever it shows: loaded into a free slot (cm_Sim.scene), which
    is selected while the fight's code runs, its floor at the highest detail whatever the graphics options.
    cm_LoadEventScene's display (the fade, the scene's scripts, the textures' precache) is the showing machine's
@@ -4532,11 +4531,9 @@ static void cm_FightDropScene(CMFIGHT *f) {
   if (cm_Sim.scene >= 0) {
     if (ch_Saved1 == &d3_Scenes_afa5[cm_Sim.scene])
       ch_Saved1 = 0;
-    if (d3_Scenes_afa5[cm_Sim.scene].hmap != 0) {
-      d3sm_Destroy(d3_Scenes_afa5[cm_Sim.scene].hmap);
-      d3_Scenes_afa5[cm_Sim.scene].hmap = 0;
-    }
-    d3if_ClearScene(cm_Sim.scene);
+    /* its slot free again, as the original's cutscene left it (d3if_Reset): each fight took one for good, and once
+       d3t_FindFreeScene found none the next fight's scene was record -1 */
+    d3if_FreeScene(cm_Sim.scene);
     cm_Sim.scene = -1;
   }
   cm_FlagObjectCount = 0;
@@ -4694,7 +4691,7 @@ void cm_FightResetAll(void) {
   cm_FightSwitch(CM_FIGHTS, 0);
   for (k = 0; k < CM_FIGHTS; k++) {
     if (cm_Fights[k].sim.scene > 0)
-      d3if_ClearScene(cm_Fights[k].sim.scene);
+      d3if_FreeScene(cm_Fights[k].sim.scene);
     if (cm_Fights[k].ground != 0)
       mem_Free(cm_Fights[k].ground);
     cm_Fights[k].ground = 0;

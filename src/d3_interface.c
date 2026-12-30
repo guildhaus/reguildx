@@ -543,32 +543,35 @@ char d3if_ClearScene(int index) {
   }
   return ret;
 }
+/* the port's: scene `index` emptied and left as never used, free for d3t_FindFreeScene, with its camera and settings
+   from d3if_InitScene at its next selection, as in a fresh process. d3if_ClearScene alone keeps another scene loaded
+   (its slot taken for good) with its list ends, its height map and its height map size */
+void d3if_FreeScene(int index) {
+  d3if_ClearScene(index);
+  if (d3_Scenes_afa5[index].hmap != 0) {
+    d3sm_Destroy(d3_Scenes_afa5[index].hmap);
+    d3_Scenes_afa5[index].hmap = 0;
+  }
+  d3_Scenes_afa5[index].mapSize = 0;
+  d3_Scenes_afa5[index].loaded = 0;
+  d3_Scenes_afa5[index].dirty = 0;
+  d3_Scenes_afa5[index].name[0] = 0;
+  if (index != d3_CurrentScene) {
+    d3_Scenes_afa5[index].first = d3_Scenes_afa5[index].last = 0;
+    d3_Scenes_afa5[index].parHead = d3_Scenes_afa5[index].parTail = 0;
+    d3_Scenes_afa5[index].cam = 0;
+  }
+}
 /* the port's: every scene as a fresh process has it, the default one selected. The end of a game and the menu empty
    their scenes (init_FreeScenes, main_Menue) but leave each used record's camera and height map size: a game after
    another would step those cameras with its objects and make the height maps (ch_GetHMap) of the scenes the last one
-   used, where a fresh process makes none, and put a body there on other ground. A record left never used gets its
-   camera and settings from d3if_InitScene at its first selection, as in a fresh process; one only emptied
-   (d3if_ClearScene) would keep its list ends and lose the camera */
+   used, where a fresh process makes none, and put a body there on other ground */
 void d3if_ResetScenes(void) {
   int i;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
-  for (i = 0; i < D3_MAX_SCENES; i++) {
-    d3if_ClearScene(i);
-    if (d3_Scenes_afa5[i].hmap != 0) {
-      d3sm_Destroy(d3_Scenes_afa5[i].hmap);
-      d3_Scenes_afa5[i].hmap = 0;
-    }
-    d3_Scenes_afa5[i].mapSize = 0;
-    d3_Scenes_afa5[i].loaded = 0;
-    d3_Scenes_afa5[i].dirty = 0;
-    d3_Scenes_afa5[i].name[0] = 0;
-    if (i != d3_CurrentScene) {
-      d3_Scenes_afa5[i].first = d3_Scenes_afa5[i].last = 0;
-      d3_Scenes_afa5[i].parHead = d3_Scenes_afa5[i].parTail = 0;
-      d3_Scenes_afa5[i].cam = 0;
-    }
-  }
+  for (i = 0; i < D3_MAX_SCENES; i++)
+    d3if_FreeScene(i);
 }
 /* 0x447f70, d3_ForEachObject callback of d3if_MoveObject: moves one object of the tree to the new scene and
    deletes the particle systems attached to it */
@@ -632,7 +635,13 @@ char d3if_MoveObject(D3OBJECT *obj, D3SCENE *from, D3SCENE *to) {
     d3if_InitScene(to);
   obj->next = &d3engine_ObjEnd;
   o = to->last;
-  o->next = obj;
+  /* @original wrote o->next also into an emptied scene (first the end marker, last the head marker d3e_TopHead_rec,
+     as d3if_ClearScene and a move of its last object leave it): that set the selected scene's first object
+     (d3_TopFirst is the head marker's next), cut its list short there and left the moved object in no list */
+  if (to->first == &d3engine_ObjEnd)
+    to->first = obj;
+  else
+    o->next = obj;
   obj->prev = o;
   to->last = obj;
   if (to == d3_DefaultScene) {
