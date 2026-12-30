@@ -1,6 +1,7 @@
 /* The port's desync record and notice (src/desync.c, docs/network.md): when the server finds the games' state
    hashes apart (CMSYS_DESYNC), every machine writes what it knows of the minutes before into a folder of its own,
-   desync\<date>_<time>_p<player>\ in the working directory (the reguildx folder):
+   desync\<date>_<time>_p<player>\ in the game's folder of its records (main.h main_OwnFile: the install's reguildx
+   folder, whatever the working directory):
 
      netsum-p<k>.log     the summary lines of the last minutes (netsum.h), from the ring's oldest key minute on
      netsum-p<k>.detail  that key minute's fields, then each later minute's changes (the .detail format)

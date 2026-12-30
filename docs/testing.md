@@ -152,7 +152,8 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   netreplay prints the replay's whole exit code too (`exit code 0xC0000005 (a crash)`).
 - **A crash record** (include/crash.h, src/crash.c): every game, a player's too, catches an unhandled exception in any
   thread, a Zig panic (the three Zig objects' `panic`) and the C runtime's `abort()`, and writes
-  `crash\<date>_<time>[_p<player>]\` in its working directory (the reguildx folder; zig-out/run in netsim):
+  `crash\<date>_<time>[_p<player>]\` in the reguildx folder of the install, whatever the working directory
+  (zig-out/run in netsim; include/main.h main_OwnFile):
   - `reguildx.dmp`, a minidump (dbghelp's MiniDumpWriteDump, loaded at the start): every thread's stack and the
     memory its frames point to, and the exe's globals (the game's state) without the heap and without the DLLs' data,
     about 17 MB (33 MB after a stack overflow); a full dump is some 650 MB;

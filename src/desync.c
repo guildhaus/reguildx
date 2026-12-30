@@ -13,6 +13,7 @@
 #include "netsum.h"
 #include "netsumfmt.h"
 #include "desync.h"
+#include "main.h"
 
 extern char ai_OptionsFileArray[288]; /* main.c: the options file (game.INI or INI=) */
 extern unsigned short ai_PlayerId;
@@ -21,7 +22,7 @@ extern unsigned short ai_PlayerId;
 #define DS_RECORDS_MAX 3
 
 static int ds_Records;
-static char ds_Folder[96]; /* the last record's folder, as the box names it */
+static char ds_Folder[96]; /* the last record's folder, below the own folder, as the box names it */
 static int ds_Year, ds_Hour, ds_Min;
 static int ds_BoxPending;
 static int ds_Form = -1, ds_FirstWin, ds_TextWin;
@@ -49,21 +50,22 @@ static void ds_Info(const char *path, int minutes, int ticks, const SYSTEMTIME *
 /* the record of a desync: desync.h names the files */
 static void ds_Write(void) {
   SYSTEMTIME t;
-  char dir[128], path[192];
+  char dir[MAX_PATH], path[MAX_PATH + 32];
   int minutes, ticks;
 
   GetLocalTime(&t);
-  CreateDirectoryA("desync", 0);
+  main_OwnFile(dir, sizeof(dir), "desync");
+  CreateDirectoryA(dir, 0);
   sprintf(ds_Folder, "desync\\%04d-%02d-%02d_%02d-%02d-%02d_p%d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
           t.wSecond, ai_NetPlayer);
-  strcpy(dir, ds_Folder);
+  main_OwnFile(dir, sizeof(dir), ds_Folder);
   if (!CreateDirectoryA(dir, 0) && GetLastError() != ERROR_ALREADY_EXISTS) {
     netsum_Trace("desync: no record, the folder %s cannot be made", dir);
     return;
   }
   sprintf(path, "%s\\netsum-p%d.log", dir, ai_NetPlayer);
   {
-    char detail[192];
+    char detail[MAX_PATH + 32];
 
     sprintf(detail, "%s\\netsum-p%d.detail", dir, ai_NetPlayer);
     minutes = ns_RingDump(netsum_Head(), path, detail);
@@ -106,9 +108,9 @@ static void ds_Open(void) {
   sprintf(text,
           "$3ADie Spiele sind nicht mehr synchron!$2AAb Jahr %d, %02d:%02d Uhr rechnen die Spieler mit "
           "unterschiedlichen St\xe4" "dten. Das Spiel l\xe4uft weiter, aber nicht mehr bei allen gleich.$2A"
-          "Jeder Rechner hat seine Daten dazu im Ordner reguildx\\%s abgelegt. Bitte packt die desync-Ordner aller "
+          "Jeder Rechner hat seine Daten dazu im Ordner %s%s abgelegt. Bitte packt die desync-Ordner aller "
           "Spieler in ein Zip und schickt es mit einer kurzen Beschreibung an die Entwickler.$2A%%ia[Okay]",
-          ds_Year, ds_Hour, ds_Min, ds_Folder);
+          ds_Year, ds_Hour, ds_Min, main_OwnDir[0] != 0 ? "reguildx\\" : "", ds_Folder);
   ds_Form = d2_OpenForm(0, 0, "misc\\Messagebox_BIG");
   if (ds_Form < 0)
     return;

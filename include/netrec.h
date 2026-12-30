@@ -3,12 +3,14 @@
    the recording run's. A step towards deterministic lockstep: the simulation should be a function of the messages
    alone, and a replay shows what else it depends on. Off unless the command line asks:
 
-     NETRECORD           writes netrec-<process id>.rec in the working directory
-     NETRECORD=<file>    writes <file> (a name without blanks; tools/netsim.zig --record gives netrec-p<k>.rec)
-     REPLAY=<file>       runs the recording <file> in place of the network: no server, no socket; the copy starts
-                         as the recorded one did (the host with HOST=<players>, a client as with IP=), takes the
-                         recorded messages in their order, drops its own sends, and ends (exit code 0) when the
-                         recording is used up. tools/netreplay.zig (zig build netreplay) runs it and compares.
+     NETRECORD           writes netrec-<process id>.rec in the game's folder of its records (main.h main_OwnFile)
+     NETRECORD=<file>    writes <file>, a relative one there too (a name without blanks; tools/netsim.zig --record
+                         gives netrec-p<k>.rec)
+     REPLAY=<file>       runs the recording <file> (a relative one from there) in place of the network: no server,
+                         no socket; the copy starts as the recorded one did (the host with HOST=<players>, a client
+                         as with IP=), takes the recorded messages in their order, drops its own sends, and ends
+                         (exit code 0) when the recording is used up. tools/netreplay.zig (zig build netreplay)
+                         runs it and compares.
 
    Why the client's received stream: it is all the input a machine gets from outside (the relay sends a sender's
    own messages back to it, with their send slot, src/zig/server/session.zig, so they are in it too), in the order the
@@ -123,7 +125,7 @@ int netrec_WallClock(void);
    (srv_SoloDue) */
 int netrec_Owed(long long *stamp);
 /* The port's DRAWLOG=<n>, a test's: each frame inside the turns that draws the town or a cutscene's scene (sv_RunFrame,
-   cm_SceneDepth) writes a line to drawlog-<process id>.log in the working directory: the wall time in microseconds, the
+   cm_SceneDepth) writes a line to drawlog-<process id>.log (main.h main_OwnFile): the wall time in microseconds, the
    simulation steps so far (tb_SimSteps), the share of the way to the next tick that the frame draws (tb_Alpha, 1: the
    last tick's state), the 3D drawing's wall time in microseconds (d3_RenderUs), the camera's place and what moves it
    (sv_DrawLogCamera), in the town also the water's wave phase and a particle's tick and drawn places

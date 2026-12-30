@@ -1066,14 +1066,18 @@ void netrec_DropMinute(void) {
 }
 
 void netrec_Configure(const char *cmd) {
+  char name[MAX_PATH];
+
   strncpy(nr_Cmd, cmd, sizeof(nr_Cmd) - 1);
-  if (nr_Arg(cmd, "REPLAY=", nr_Path, sizeof(nr_Path))) {
+  if (nr_Arg(cmd, "REPLAY=", name, sizeof(name))) {
     nr_Mode = NR_REPLAY;
+    main_OwnFile(nr_Path, sizeof(nr_Path), name);
     nr_Load();
   } else if (strstr(cmd, "NETRECORD") != 0) {
     nr_Mode = NR_RECORD;
-    if (!nr_Arg(cmd, "NETRECORD=", nr_Path, sizeof(nr_Path)))
-      sprintf(nr_Path, "netrec-%lu.rec", (unsigned long)GetCurrentProcessId());
+    if (!nr_Arg(cmd, "NETRECORD=", name, sizeof(name)))
+      sprintf(name, "netrec-%lu.rec", (unsigned long)GetCurrentProcessId());
+    main_OwnFile(nr_Path, sizeof(nr_Path), name);
   }
   if (strstr(cmd, "UNPACED") != 0)
     nr_Paced = 0;
@@ -1428,13 +1432,14 @@ static FILE *nr_DrawFile;
 void netrec_DrawFrame(void) {
   /* the camera, the effects, walkers, carts and animals */
   static char line[384 + 3 * NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER];
-  char name[40];
+  char file[32], name[MAX_PATH];
   int n;
 
   if (!nr_Budgeted || !netrec_Draws(3))
     return;
   if (nr_DrawFile == 0) {
-    sprintf(name, "drawlog-%lu.log", (unsigned long)GetCurrentProcessId());
+    sprintf(file, "drawlog-%lu.log", (unsigned long)GetCurrentProcessId());
+    main_OwnFile(name, sizeof(name), file);
     nr_DrawFile = fopen(name, "w");
     if (nr_DrawFile == 0) {
       netsum_Trace("netrec: cannot write %s", name);

@@ -1,5 +1,6 @@
 /* The port's crash record (src/crash.c, docs/testing.md): an unhandled exception in any thread writes
-   crash\<date>_<time>[_p<player>]\ in the working directory (the reguildx folder):
+   crash\<date>_<time>[_p<player>]\ in the game's folder of its records (main.h main_OwnFile: the install's reguildx
+   folder, whatever the working directory):
 
      reguildx.dmp   a minidump (dbghelp's MiniDumpWriteDump): every thread's stack and the memory they point to, the
                     exe's data segments; `zig build stacks -- <dump>` reads it with reguildx.pdb

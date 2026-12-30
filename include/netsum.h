@@ -4,7 +4,8 @@
    total is the minute's state hash of the desync check (cm.c cm_SendStateHash); the log is off unless the command
    line asks:
 
-     NETSUM            the log <prefix>-p<player>.log (prefix "netsum", in the working directory)
+     NETSUM            the log <prefix>-p<player>.log (prefix "netsum", in the folder of the game's records, main.h
+                       main_OwnFile)
      NETSUM="prefix"   another prefix (a path; the command line is upper-cased, Windows does not mind); also
                        NETSUM=prefix, without blanks
      NETSUMDETAIL      also <prefix>-p<player>.detail: per game minute the fields that changed, by entry
@@ -70,10 +71,10 @@ void netsum_Cost(void);
 /* nonzero when the log is on */
 int netsum_On(void);
 
-/* The network trace (NETTRACE on the command line): nettrace-<process id>.log, one line per event with the
-   milliseconds since the start, for finding where a network start waits. The messages sent and received are traced
-   until the game clock runs (the first netsum_Minute), the steps (netsum_Trace) always. The host's server has a
-   trace of its own (src/zig/server/shell.zig), nettrace-server-<process id>.log. */
+/* The network trace (NETTRACE on the command line): nettrace-<process id>.log (main.h main_OwnFile), one line per
+   event with the milliseconds since the start, for finding where a network start waits. The messages sent and
+   received are traced until the game clock runs (the first netsum_Minute), the steps (netsum_Trace) always. The
+   host's server has a trace of its own (src/zig/server/shell.zig), nettrace-server-<process id>.log. */
 void netsum_Trace(const char *fmt, ...);
 /* the trace's last lines (64 KB, kept with or without NETTRACE) to the file at path; 0 when it cannot be written */
 int netsum_TraceTail(const char *path);

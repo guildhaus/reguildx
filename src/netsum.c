@@ -53,6 +53,7 @@
 #include "tb.h"
 #include "netsum.h"
 #include "netsumfmt.h"
+#include "main.h" /* main_OwnFile */
 
 /* ---- pointers as ids ------------------------------------------------------------------------------------------- */
 
@@ -1376,16 +1377,19 @@ static void ns_SumEvents(void) {
           ns_WriteDetail(t, s, 0, 0);
 }
 
-static void ns_FileName(char *path, const char *ext) {
+static void ns_FileName(char *path, int size, const char *ext) {
+  char name[300];
+
   if (ns_Session == 0)
-    sprintf(path, "%s-p%d.%s", ns_Prefix, ai_NetPlayer, ext);
+    sprintf(name, "%s-p%d.%s", ns_Prefix, ai_NetPlayer, ext);
   else
-    sprintf(path, "%s-p%d-%d.%s", ns_Prefix, ai_NetPlayer, ns_Session + 1, ext);
+    sprintf(name, "%s-p%d-%d.%s", ns_Prefix, ai_NetPlayer, ns_Session + 1, ext);
+  main_OwnFile(path, size, name);
 }
 
 /* the first minute: the ring and the detail lines for a network game, the files when the command line asks */
 static void ns_Open(void) {
-  char path[300];
+  char path[MAX_PATH + 40];
   int t, ring = !GAME_SOLO() && !ns_NoRing;
 
   ns_Opened = 1;
@@ -1400,13 +1404,13 @@ static void ns_Open(void) {
   ns_Steps = 0;
   if (!ns_Enabled)
     return;
-  ns_FileName(path, "log");
+  ns_FileName(path, sizeof(path), "log");
   ns_Log = fopen(path, "w");
   if (ns_Log == 0)
     return;
   fprintf(ns_Log, "%s", netsum_Head());
   if (ns_Detail && ns_Details) {
-    ns_FileName(path, "detail");
+    ns_FileName(path, sizeof(path), "detail");
     ns_DetailLog = fopen(path, "w");
   }
 }
@@ -1526,9 +1530,10 @@ void netsum_Configure(const char *cmd) {
     ns_DesyncState = atoi(test + strlen("DESYNCSTATE="));
 
   if (strstr(cmd, "NETTRACE") != 0 && ns_TraceFile == 0) {
-    char path[64];
+    char name[32], path[MAX_PATH];
 
-    sprintf(path, "nettrace-%lu.log", (unsigned long)GetCurrentProcessId());
+    sprintf(name, "nettrace-%lu.log", (unsigned long)GetCurrentProcessId());
+    main_OwnFile(path, sizeof(path), name);
     ns_TraceFile = fopen(path, "w");
     ns_TraceStart = timeGetTime();
     netsum_Trace("start: %s", cmd);

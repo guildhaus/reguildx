@@ -13,7 +13,7 @@
 #include "ai_types.h"
 #include "ai.h"
 #include "f3gm.h" /* ai_GameFlags */
-#include "main.h" /* main_Window, main_Minimized */
+#include "main.h" /* main_Window, main_Minimized, main_OwnFile */
 #include "ver.h"
 #include "netsum.h"
 #include "netsumfmt.h"
@@ -41,7 +41,9 @@ static DWORD crash_ThreadId, crash_WriterId;
 static char crash_PanicMsg[512];
 static int crash_NoBox;
 static int crash_TestMinute, crash_StackMinute, crash_Minutes;
-static char crash_Dir[MAX_PATH];
+/* the records' folder (main_OwnFile), resolved at the start as the rest the writer needs */
+static char crash_Base[MAX_PATH] = "crash";
+static char crash_Dir[MAX_PATH + 32];
 static char crash_Text[0x1000];
 static char crash_Tail[0x10000];
 
@@ -81,7 +83,8 @@ static void crash_Prune(void) {
   HANDLE h;
   int n = 0, i, j, oldest;
 
-  h = FindFirstFileA("crash\\*", &fd);
+  sprintf(path, "%s\\*", crash_Base);
+  h = FindFirstFileA(path, &fd);
   if (h == INVALID_HANDLE_VALUE)
     return;
   do {
@@ -94,18 +97,18 @@ static void crash_Prune(void) {
     for (i = 1; i < n; i++)
       if (strcmp(names[i], names[oldest]) < 0)
         oldest = i;
-    sprintf(path, "crash\\%s\\*", names[oldest]);
+    sprintf(path, "%s\\%s\\*", crash_Base, names[oldest]);
     h = FindFirstFileA(path, &fd);
     if (h != INVALID_HANDLE_VALUE) {
       do {
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-          sprintf(path, "crash\\%s\\%s", names[oldest], fd.cFileName);
+          sprintf(path, "%s\\%s\\%s", crash_Base, names[oldest], fd.cFileName);
           DeleteFileA(path);
         }
       } while (FindNextFileA(h, &fd));
       FindClose(h);
     }
-    sprintf(path, "crash\\%s", names[oldest]);
+    sprintf(path, "%s\\%s", crash_Base, names[oldest]);
     RemoveDirectoryA(path);
     for (j = oldest; j < n - 1; j++)
       strcpy(names[j], names[j + 1]);
@@ -182,13 +185,13 @@ static DWORD WINAPI crash_Writer(LPVOID unused) {
 
   (void)unused;
   GetLocalTime(&t);
-  CreateDirectoryA("crash", NULL);
+  CreateDirectoryA(crash_Base, NULL);
   if (network)
-    sprintf(crash_Dir, "crash\\%04d-%02d-%02d_%02d-%02d-%02d_p%d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
-            t.wSecond, ai_NetPlayer);
+    sprintf(crash_Dir, "%s\\%04d-%02d-%02d_%02d-%02d-%02d_p%d", crash_Base, t.wYear, t.wMonth, t.wDay, t.wHour,
+            t.wMinute, t.wSecond, ai_NetPlayer);
   else
-    sprintf(crash_Dir, "crash\\%04d-%02d-%02d_%02d-%02d-%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
-            t.wSecond);
+    sprintf(crash_Dir, "%s\\%04d-%02d-%02d_%02d-%02d-%02d", crash_Base, t.wYear, t.wMonth, t.wDay, t.wHour,
+            t.wMinute, t.wSecond);
   CreateDirectoryA(crash_Dir, NULL);
   sprintf(path, "%s\\reguildx.dmp", crash_Dir);
   f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -293,6 +296,7 @@ void crash_Configure(const char *cmd) {
   if ((p = strstr(cmd, "CRASHSTACK=")) != 0)
     crash_StackMinute = atoi(p + strlen("CRASHSTACK="));
   crash_NoBox = strstr(cmd, "NOCRASHBOX") != 0 || main_Minimized != 0;
+  main_OwnFile(crash_Base, sizeof(crash_Base), "crash");
   dbghelp = LoadLibraryA("dbghelp.dll");
   if (dbghelp != 0)
     crash_DumpFn = (CRASHDUMPFN)GetProcAddress(dbghelp, "MiniDumpWriteDump");

@@ -1,13 +1,15 @@
 /* The -Dsanitize build's UBSan runtime (docs/testing.md). The game's C is compiled with -fsanitize-recover, so a
    check that fails calls the handler and the game goes on: one run lists every check that failed, not only the first
-   (zig's own runtime panics at the first). Each check site is written once to ubsan-<process id>.log in the working
-   directory, with the frames that reached it named by dbghelp from the exe's PDB. This unit itself is compiled
-   without the sanitizer. */
+   (zig's own runtime panics at the first). Each check site is written once to ubsan-<process id>.log in the folder of
+   the game's records and logs (main.h main_OwnFile), with the frames that reached it named by dbghelp from the exe's
+   PDB. This unit itself is compiled without the sanitizer. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
 #include <dbghelp.h>
+
+void main_OwnFile(char *out, int size, const char *name);
 
 typedef struct {
   const char *file;
@@ -119,7 +121,7 @@ static int ub_InExe(const void *addr) {
    game keeps its frame pointer) */
 static void ub_Report(const UBLOC *loc, void **fp, const char *fmt, ...) {
   NT_TIB *tib = (NT_TIB *)NtCurrentTeb();
-  char path[64];
+  char name[32], path[MAX_PATH];
   va_list ap;
   int i;
 
@@ -129,7 +131,8 @@ static void ub_Report(const UBLOC *loc, void **fp, const char *fmt, ...) {
     return;
   }
   if (ub_File == 0) {
-    sprintf(path, "ubsan-%lu.log", GetCurrentProcessId());
+    sprintf(name, "ubsan-%lu.log", GetCurrentProcessId());
+    main_OwnFile(path, sizeof(path), name);
     ub_File = fopen(path, "w");
   }
   if (ub_File != 0) {

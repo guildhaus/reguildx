@@ -5199,6 +5199,17 @@ static void main_SetupOwnDir(void) {
   snprintf(ai_OptionsFileArray, sizeof(ai_OptionsFileArray), "%sgame.INI", main_OwnDir);
 }
 
+/* the port's: its records and logs go to one folder whatever the working directory, which a shortcut or a launcher
+   sets: main_OwnDir in an install, else the exe's (the staged run directory of zig build run and netsim) */
+void main_OwnFile(char *out, int size, const char *name) {
+  if (name[0] == '\\' || name[0] == '/' || (name[0] != 0 && name[1] == ':') || main_AppDir[0] == 0)
+    snprintf(out, size, "%s", name);
+  else if (main_OwnDir[0] != 0)
+    snprintf(out, size, "%s%s", main_OwnDir, name);
+  else
+    snprintf(out, size, "%s\\%s", main_AppDir, name);
+}
+
 /* the port's: the own Resources folder as the vfs root, the install's GfxPath below it (main_OwnDir) */
 static void main_SetupOwnResources(void) {
   char path[MAX_PATH];

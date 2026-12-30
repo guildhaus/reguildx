@@ -246,7 +246,8 @@ verdict (`CMSYS_DESYNC`) at the same place of the stream and plays on. Each then
 
 - writes a chat line, "Desync ab 06:31 (Jahr 0): Die Spiele sind nicht mehr gleich.", and the overview shows
   "DESYNC seit 06:31"; when they agree again, "Die Spiele sind ab 06:01 (Jahr 1) wieder gleich.";
-- writes its record, `desync\<date>_<time>_p<player>\` in the working directory (the reguildx folder):
+- writes its record, `desync\<date>_<time>_p<player>\` in the reguildx folder of the install, whatever the working
+  directory (zig-out/run in netsim; include/main.h main_OwnFile):
 
   ```
   netsum-p1.log      the summary lines of the last minutes (include/netsum.h), from a key minute up to the verdict

@@ -135,8 +135,11 @@ pub const Clock = struct {
     }
 };
 
-/// nettrace-<kind>-<pid>.log (kind "server", single player's "solo"): each line after the ms since the first one,
-/// "%8lu " as srv_VTrace wrote it
+/// the game's (main.c): a relative name in the folder of its records and logs
+extern fn main_OwnFile(out: [*]u8, size: c_int, name: [*:0]const u8) void;
+
+/// nettrace-<kind>-<pid>.log (kind "server", single player's "solo") in the game's folder of its records and logs:
+/// each line after the ms since the first one, "%8lu " as srv_VTrace wrote it
 pub const Trace = struct {
     file: ?win.HANDLE = null,
     start: u64 = 0,
@@ -145,9 +148,11 @@ pub const Trace = struct {
         if (!on) return .{};
         var name: [64]u8 = undefined;
         const pid = win.GetCurrentProcessId();
-        const path = std.fmt.bufPrintSentinel(&name, "nettrace-{s}-{d}.log", .{ kind, pid }, 0) catch return .{};
+        const file = std.fmt.bufPrintSentinel(&name, "nettrace-{s}-{d}.log", .{ kind, pid }, 0) catch return .{};
+        var path: [260:0]u8 = undefined;
+        main_OwnFile(&path, path.len, file);
         const h = win.CreateFileA(
-            path,
+            &path,
             win.GENERIC_WRITE,
             win.FILE_SHARE_READ,
             null,

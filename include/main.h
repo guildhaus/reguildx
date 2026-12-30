@@ -58,6 +58,10 @@ void main_Exit(void);            /* 0x531750, the exit handler */
 void main_ActivateApp(int active); /* 0x531780's WM_ACTIVATEAPP: the program activated / deactivated (the game window's focus, sdl3_platform.c) */
 void main_BuildVersionString(char *out);
 void main_GfxFile(char *out, const char *rel); /* the port's: the real path of rel below the vfs root */
+/* the port's: a relative name in the folder of its records and logs (main_OwnDir in an install, else the exe's); a
+   full path as it is */
+void main_OwnFile(char *out, int size, const char *name);
+extern char main_OwnDir[MAX_PATH];
 unsigned main_CreateMutex(void **mutex); /* 0x531b50 */
 void main_SetScreenSaver(unsigned on);   /* 0x531b80 */
 int main_Init(void);                     /* 0x531ba0 */
