@@ -3997,24 +3997,28 @@ void main_UpdateFigure(int i) {
   char txt[256];
 
   if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL) {
-    int one;
+    int one, counted;
 
     c = &ai_Chars[i];
     one = 1;
+    counted = 0;
     if (ai_Chars[i].bld != 0 || ai_Chars[i].kind == AICHAR_COMPUTER ||
         ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER ||
         ai_Chars[i].kind == AICHAR_FOUNDER) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(4, 1, 0x174, &one);
       cm_SendFieldDeltas();
+      /* the port's: the round's region has applied this day in place; the original's send came back later, so it
+         counted the day below for every character */
+      counted = ai_InShared();
     }
     if (ai_Chars[i].jobId != 0) {
       /* the master exam: due once the title period is served (counted with this day) */
       left = gm_TitlesLeft(ai_Chars[i].jobId);
       ev = he_FindEvent(2, 2, c->id, 0, 0x24);
-      c->jobDays++;
+      c->jobDays += 1 - counted;
       f = gm_TitlePeriodServed(i, &when);
-      c->jobDays--;
+      c->jobDays -= 1 - counted;
       if (ev == 0 && left != 0 && left < 6 && f >= 1.0 &&
           ai_Chars[i].actionPoints >= 0) {
         memset(&msg, 0, sizeof(msg));
