@@ -2629,8 +2629,7 @@ typedef struct
           escort; /* 0x28, its escort kind 0 .. AI_CART_ESCORTS - 1 (he_AllocTransport picks it by the goods'
                      value, gm_LevelPayout prices it; lcdom.c ai_TransportWindow sets it, the port's: by the
                      player command pcmd_SetCartEscort) */
-      struct RTPOINT *
-          route; /* 0x29, its route, a list of rt.c's RTPOINT (rt_CopyPoints; message 0x68 sets it) */
+      RTROUTE_REF route; /* 0x29, its route (rt_Routes, rt.c rt_Route; message 0x68 sets it) */
       int routeIdx; /* 0x2d, the index of its current point in that route (rt_PointAt; he_RunTransport, rt.c) */
       unsigned char
           patrolLevel; /* 0x31, of a guard cart: picks the steps it waits at its route's start, 12, 8, 4, 2, 0

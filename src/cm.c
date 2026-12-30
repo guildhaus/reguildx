@@ -70,6 +70,7 @@
 #include "netrec.h" /* the port's record and replay */
 #include "netstats.h" /* the port's network overview */
 #include "pcmd.h"    /* the port's player commands as inputs */
+#include "rt.h"
 #include "crash.h" /* the port's crash record's test hooks */
 #include "testplay.h" /* the port's scripted test player */
 #include "simrng.h" /* the port's simulation generator */
@@ -6559,13 +6560,12 @@ int cm_ExShots(G17MSG *m, G17STAT *s) {
   return -1;
 }
 /* 0x4cd220, handler of type 0x68: the route points (RTPOINT, m->route.count of them) of the joined message become
-   the route of the cart m->route.objId (its old route is freed): linked in a local copy, then rt_CopyPoints */
+   the route of the cart m->route.objId (rt_SetRoute) */
 
 int cm_ExSetRoute(G17MSG *m, G17STAT *s) {
   RTPOINT pts[9];
   AIOBJ *cart;
-  RTPOINT *prev;
-  int n, i;
+  int n;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
@@ -6575,26 +6575,16 @@ int cm_ExSetRoute(G17MSG *m, G17STAT *s) {
   cart = gm_FindObjectInst(m->route.objId);
   if (cart == 0)
     return -1;
-  if (cart->cart.route != 0) {
-    rt_FreePoints(cart->cart.route);
-    cart->cart.route = 0;
-  }
-  prev = 0;
   n = m->route.count;
   memcpy(pts, cm_LongMessage_arr, n * sizeof(RTPOINT));
-  for (i = 0; i < n; i++) {
-    pts[i].prev = prev;
-    pts[i].next = &pts[i + 1];
-    prev = &pts[i];
-  }
-  pts[i - 1].next = 0;
-  cart->cart.route = rt_CopyPoints(pts);
+  if (rt_SetRoute(cart, pts, n) == 0)
+    return -1;
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;
 }
-/* 0x4cd2f0, handler of message 0x69 (cm_SendClearRoute): frees the route of the cart m->route.objId (its
-   route list, AIOBJ.cart.route); s->state 2, then 1; returns -1 when the object is gone */
+/* 0x4cd2f0, handler of message 0x69 (cm_SendClearRoute): frees the route of the cart m->route.objId
+   (rt_FreeRoute); s->state 2, then 1; returns -1 when the object is gone */
 
 int cm_ExClearRoute(G17MSG *m, G17STAT *s) {
   AIOBJ *q;
@@ -6607,10 +6597,7 @@ int cm_ExClearRoute(G17MSG *m, G17STAT *s) {
   q = gm_FindObjectInst(m->route.objId);
   if (q == 0)
     return -1;
-  if (q->cart.route != 0) {
-    rt_FreePoints(q->cart.route);
-    q->cart.route = 0;
-  }
+  rt_FreeRoute(q);
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;

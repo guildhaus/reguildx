@@ -86,6 +86,7 @@ extern struct AICHAR *gm_RichestChar;
 #include "f3gm.h"
 #include "f3gmt.h"
 #include "simrng.h" /* the port's: the simulation's generator */
+#include "rt.h"
 #include "cm.h"
 void *ai_ProdSetting(AIBLD *bld); /* 0x5a8560 */
 extern struct D2COLKEY
@@ -366,6 +367,9 @@ void gm_ClearObjects(void) {
       }
     }
   }
+  /* the port's: the routes are a pool of the World, which the cleared table's carts no longer name; the original's
+     lists of the carts that gm_RemoveObject missed stayed on the heap */
+  rt_ClearRoutes();
   memset(ai_Objects, 0, 0x5008 * sizeof(AIOBJ));
 }
 /* 0x4fe900, the number of the object prototype with the given name (case-insensitive; the name is at +1 of each 0x41-byte record), 0 when none */
@@ -1138,7 +1142,6 @@ extern unsigned short gm_BQMaster, gm_BQOwner; /* 0x61a674 / 0x61a676 */
 extern char gm_BQStopFirst,
     gm_BQFirstCall; /* 0x6f1bd4, 0x6f1bd5, stop at the first, first call */
 extern AIBLD *gm_BQCursor;
-void rt_FreePoints(struct RTPOINT *p); /* 0x4bd9e0 */
 /* 0x500190 */
 
 /* 0x4fffc0, the first free record (prototype 0) of the object instance table ai_Objects (0x5008 records of 0x43 bytes), 0 when it is full */
@@ -1195,10 +1198,8 @@ int gm_RemoveObject(AIOBJ **list, unsigned id) {
 
 void gm_FreeObjectExtra(AIOBJ *obj) {
 
-  if (ai_Goods[obj->id].type == 0x1d && obj->cart.route != 0) {
-    rt_FreePoints(obj->cart.route);
-    obj->cart.route = 0;
-  }
+  if (ai_Goods[obj->id].type == 0x1d)
+    rt_FreeRoute(obj);
 }
 /* 0x5000c0, removes the object instance whose own id (objId, +2) is id from the singly linked list *list (the next pointer sits at +0x3f of each node): like 0x4ffff0 but compared by objId instead of the prototype id; frees the node's extra list and part, relinks, marks the record free and decrements the count 0x6f1bdc. Returns 0, -1 for an empty list, -2 when not found */
 

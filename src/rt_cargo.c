@@ -37,23 +37,23 @@ extern RTMARK rt_Marks[8];
    the building's price when it is not the cart owner's */
 
 void rt_UnloadAtPoint(AIOBJ *c, char pl) {
-  RTPOINT *q;
+  RTSTOP *q;
   AIBLD *b;
   const AIBTYPE *t;
   AICHAR *o;
   AIOBJ *st;
   AIOBJ *g;
-  int *s;
+  const RTCARGO *s;
   int k;
   int n;
   int price;
   AIGOODSLIST ci;
   AIGOODSLIST bi;
 
-  if (c->cart.route == 0)
+  q = rt_Stop(c, c->cart.routeIdx);
+  if (q == 0)
     return;
-  q = rt_PointAt(c->cart.route, c->cart.routeIdx);
-  b = gm_FindBuildingById(q->buildingId);
+  b = gm_FindBuildingById(q->building);
   if (b == 0)
     return;
   t = &ai_BTypesPtr[b->type];
@@ -62,21 +62,21 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   o = gm_ObjectBuildingOwner(c);
   if (!gm_CartGoodsList(c, &ci))
     return;
-  s = q->unloadSlots;
-  for (k = 3; k != 0; k--) {
-    if (s[0] != 0) {
+  s = q->unload;
+  for (k = RT_CARGO; k != 0; k--) {
+    if (s->good != 0) {
       if (t->kind == 10)
-        st = gm_FindMarketObject(s[0]);
+        st = gm_FindMarketObject(s->good);
       else if (t->kind == 0x1c)
         st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
       else
         st = bi.store;
-      g = gm_Query(ci.store->list, 1, 0, s[0]);
+      g = gm_Query(ci.store->list, 1, 0, s->good);
       if (g != 0) {
-        n = s[1];
+        n = s->amount;
         if (n >= gm_ListAmount(ci.store, g))
           n = gm_ListAmount(ci.store, g);
-        n = gm_FreeCapacity(st, s[0], n);
+        n = gm_FreeCapacity(st, s->good, n);
         if (n > 0) {
           price = 0;
           if ((short)b->owner != (short)o->id) {
@@ -87,11 +87,11 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
                   (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->storePriceFactor);
           }
           if (gm_CharCurrency(o, pl) >= price * n)
-            cm_SendExSellObject(st->objId, ci.store->objId, s[0], n, pl, price);
+            cm_SendExSellObject(st->objId, ci.store->objId, s->good, n, pl, price);
         }
       }
     }
-    s += 2;
+    s++;
   }
 }
 /* 0x4bfc60, cart c loads at its current route point: the goods of the point's loadSlots slots go from the building's
@@ -102,13 +102,13 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
    a notice */
 
 void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
-  RTPOINT *q;
+  RTSTOP *q;
   AICHAR *o;
   AIBLD *b;
   AIBTYPE *t;
   AIOBJ *st;
   AIOBJ *g;
-  int *s;
+  const RTCARGO *s;
   int k;
   int n;
   int price;
@@ -117,33 +117,33 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   AIGOODSLIST ci = {0};
   char buf[0x400];
 
-  if (c->cart.route == 0)
+  q = rt_Stop(c, c->cart.routeIdx);
+  if (q == 0)
     return;
-  q = rt_PointAt(c->cart.route, c->cart.routeIdx);
   o = gm_ObjectBuildingOwner(c);
-  b = gm_FindBuildingById(q->buildingId);
+  b = gm_FindBuildingById(q->building);
   if (b == 0)
     return;
   t = &ai_BTypesPtr[b->type];
   if ((t->kind != gt_MARKTPLATZ && t->kind != gt_KONTOR && !gm_BuildingGoodsList(b, &bi, 0)) ||
       !gm_CartGoodsList(c, &ci))
     return;
-  s = q->loadSlots;
-  for (k = 3; k != 0; k--) {
-    if (s[0] != 0) {
+  s = q->load;
+  for (k = RT_CARGO; k != 0; k--) {
+    if (s->good != 0) {
       price = 0;
       if (t->kind == gt_MARKTPLATZ)
-        st = gm_FindMarketObject(s[0]);
+        st = gm_FindMarketObject(s->good);
       else if (t->kind == gt_KONTOR)
         st = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
       else
         st = bi.store;
-      g = gm_Query(st->list, 1, 0, s[0]);
+      g = gm_Query(st->list, 1, 0, s->good);
       if (g != 0) {
-        n = s[1];
+        n = s->amount;
         if (n >= gm_ListAmount(st, g))
           n = gm_ListAmount(st, g);
-        n = gm_FreeCapacity(ci.store, s[0], n);
+        n = gm_FreeCapacity(ci.store, s->good, n);
         if (b->owner != o->id) {
           if (t->kind == gt_MARKTPLATZ)
             price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
@@ -158,53 +158,59 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
             txt_Format(buf, TXT_ROUTE_CITY_NO_MONEY, name, TXT_OBJ_KARREN_GROSS_NAME, name, pl);
             he_Notice(o->netId, -1, buf, 0, 0x5ef, "");
           }
-          cm_SendExSellObject(ci.store->objId, st->objId, s[0], n, pl, price);
+          cm_SendExSellObject(ci.store->objId, st->objId, s->good, n, pl, price);
         }
       }
     }
-    s += 2;
+    s++;
   }
 }
 /* 0x4bff40, saves the routes of all carts (0x4ffe90(0, 2, 7, 4, 0x1d)): the number of points, then each point */
 
 int rt_SaveRoutes(void *f) {
   AIOBJ *c;
-  RTPOINT *q;
-  int n;
+  RTROUTE *r;
+  int n, i, k, slots[2 * RT_CARGO];
 
   n = 0;
   for (c = gm_Query(0, 2, 7, 4, 0x1d); c != 0; c = gm_QueryNext()) {
-    if (c->cart.route != 0)
-      n += rt_PointCount(c->cart.route);
+    if ((r = rt_Route(c)) != 0)
+      n += r->stopCount;
   }
   if (vfs_fwrite(&n, sizeof(n), 1, f) <= 0)
     return 0;
   for (c = gm_Query(0, 2, 7, 4, 0x1d); c != 0; c = gm_QueryNext()) {
-    if (c->cart.route != 0) {
-      for (q = c->cart.route; q != 0; q = q->next) {
-        if (vfs_fwrite(&q->cartId, sizeof(q->cartId), 1, f) <= 0)
-          return 0;
-        if (vfs_fwrite(&q->buildingId, sizeof(q->buildingId), 1, f) <= 0)
-          return 0;
-        if (vfs_fwrite(q->loadSlots, sizeof(q->loadSlots), 1, f) <= 0)
-          return 0;
-        if (vfs_fwrite(q->unloadSlots, sizeof(q->unloadSlots), 1, f) <= 0)
-          return 0;
+    if ((r = rt_Route(c)) == 0)
+      continue;
+    for (i = 0; i < r->stopCount; i++) {
+      if (vfs_fwrite(&c->objId, sizeof(c->objId), 1, f) <= 0)
+        return 0;
+      if (vfs_fwrite(&r->stops[i].building, sizeof(r->stops[i].building), 1, f) <= 0)
+        return 0;
+      for (k = 0; k < RT_CARGO; k++) {
+        slots[2 * k] = r->stops[i].load[k].good;
+        slots[2 * k + 1] = r->stops[i].load[k].amount;
       }
+      if (vfs_fwrite(slots, sizeof(slots), 1, f) <= 0)
+        return 0;
+      for (k = 0; k < RT_CARGO; k++) {
+        slots[2 * k] = r->stops[i].unload[k].good;
+        slots[2 * k + 1] = r->stops[i].unload[k].amount;
+      }
+      if (vfs_fwrite(slots, sizeof(slots), 1, f) <= 0)
+        return 0;
     }
   }
   return 1;
 }
 /* 0x4c0040, "rt_load": reads the route points of a saved game from f (a count, then per point its cartId,
-   buildingId, loadSlots, unloadSlots) and rebuilds each cart's route from the consecutive points with its id;
-   returns 0 on a read error */
+   buildingId, loadSlots, unloadSlots) and makes each cart's route of the consecutive points with its id
+   (rt_SetRoute); returns 0 on a read error or when no route is left */
 
 int rt_LoadRoutes(void *f) {
   RTPOINT *buf;
-  RTPOINT *r;
-  RTPOINT *q;
   AIOBJ *c;
-  int i;
+  int i, k;
   int n;
 
   if (!ls_Read(&n, sizeof(n), 1, f))
@@ -220,21 +226,14 @@ int rt_LoadRoutes(void *f) {
     if (!ls_Read(buf[i].unloadSlots, sizeof(buf[i].unloadSlots), 1, f))
       return 0;
   }
-  for (i = 0; i < n;) {
-    r = &buf[i];
-    c = gm_FindObjectInst(r->cartId);
-    c->cart.route = 0;
-    do {
-      q = rt_AddPoint(c->cart.route);
-      if (c->cart.route == 0)
-        c->cart.route = q;
-      q->buildingId = r->buildingId;
-      q->cartId = r->cartId;
-      memcpy(q->loadSlots, r->loadSlots, sizeof(q->loadSlots));
-      memcpy(q->unloadSlots, r->unloadSlots, sizeof(q->unloadSlots));
-      i++;
-      r = i < n ? &buf[i] : 0;
-    } while (r != 0 && c->objId == r->cartId);
+  for (i = 0; i < n; i += k) {
+    for (k = 1; i + k < n && buf[i + k].cartId == buf[i].cartId; k++)
+      ;
+    c = gm_FindObjectInst(buf[i].cartId);
+    if (rt_SetRoute(c, &buf[i], k) == 0) {
+      mem_Free(buf);
+      return 0;
+    }
   }
   mem_Free(buf);
   return 1;

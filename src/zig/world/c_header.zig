@@ -181,6 +181,7 @@ pub fn camel(comptime name: []const u8) []const u8 {
 
 fn upper(comptime name: []const u8) []const u8 {
     comptime {
+        @setEvalBranchQuota(10 * name.len + 1000);
         var out: [name.len]u8 = undefined;
         for (&out, name) |*o, ch| o.* = std.ascii.toUpper(ch);
         const final = out;

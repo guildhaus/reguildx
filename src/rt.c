@@ -893,7 +893,7 @@ void rt_EditCartRoute(AIOBJ *c) {
   rt_PickedBuilding = 0;
   if (c == 0)
     return;
-  rt_EditRoute = rt_CopyPoints(c->cart.route);
+  rt_EditRoute = rt_RoutePoints(c);
   memset(&m.req, 0, sizeof(m.req));
   m.req.mode = 0x400;
   m.req.kind = 0;
@@ -990,4 +990,83 @@ void rt_EditCartRoute(AIOBJ *c) {
     rt_MarkGroup = -1;
   }
   rt_FreePoints(rt_EditRoute);
+}
+
+RTROUTE *rt_Route(const AIOBJ *c) { return rt_RouteOf(c->cart.route); }
+
+RTSTOP *rt_Stop(const AIOBJ *c, int i) {
+  RTROUTE *r = rt_Route(c);
+
+  return r != 0 && i >= 0 && i < r->stopCount ? &r->stops[i] : 0;
+}
+
+RTPOINT *rt_RoutePoints(const AIOBJ *c) {
+  RTROUTE *r = rt_Route(c);
+  RTPOINT *first = 0, *q = 0;
+  int i, k;
+
+  for (i = 0; r != 0 && i < r->stopCount; i++) {
+    q = rt_AddPoint(q);
+    if (first == 0)
+      first = q;
+    q->cartId = c->objId;
+    q->buildingId = r->stops[i].building;
+    for (k = 0; k < RT_CARGO; k++) {
+      q->loadSlots[2 * k] = r->stops[i].load[k].good;
+      q->loadSlots[2 * k + 1] = r->stops[i].load[k].amount;
+      q->unloadSlots[2 * k] = r->stops[i].unload[k].good;
+      q->unloadSlots[2 * k + 1] = r->stops[i].unload[k].amount;
+    }
+  }
+  return first;
+}
+
+int rt_SetRoute(AIOBJ *c, const RTPOINT *pts, int n) {
+  RTROUTE *r = rt_Route(c);
+  size_t j;
+  int i, k;
+
+  if (r == 0) {
+    for (j = 0; j < sizeof(rt_Routes) / sizeof(rt_Routes[0]) && rt_Routes[j].used; j++)
+      ;
+    if (j == sizeof(rt_Routes) / sizeof(rt_Routes[0]))
+      return 0;
+    r = &rt_Routes[j];
+    r->used = 1;
+    c->cart.route = rt_RouteRef(r);
+  }
+  memset(r->stops, 0, sizeof(r->stops));
+  r->stopCount = 0;
+  for (i = 0; i < n && i < RT_STOPS; i++) {
+    r->stops[i].building = pts[i].buildingId;
+    for (k = 0; k < RT_CARGO; k++) {
+      r->stops[i].load[k].good = pts[i].loadSlots[2 * k];
+      r->stops[i].load[k].amount = pts[i].loadSlots[2 * k + 1];
+      r->stops[i].unload[k].good = pts[i].unloadSlots[2 * k];
+      r->stops[i].unload[k].amount = pts[i].unloadSlots[2 * k + 1];
+    }
+    r->stopCount++;
+  }
+  return 1;
+}
+
+void rt_FreeRoute(AIOBJ *c) {
+  RTROUTE *r = rt_Route(c);
+
+  if (r != 0) {
+    r->used = 0;
+    rt_RouteRetire(r);
+  }
+  c->cart.route = WORLD_REF_NONE;
+}
+
+void rt_ClearRoutes(void) {
+  size_t i;
+
+  for (i = 0; i < sizeof(rt_Routes) / sizeof(rt_Routes[0]); i++) {
+    if (rt_Routes[i].used) {
+      rt_Routes[i].used = 0;
+      rt_RouteRetire(&rt_Routes[i]);
+    }
+  }
 }

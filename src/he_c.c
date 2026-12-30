@@ -1454,7 +1454,7 @@ void he_RunTransport(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *market, *from, *to, *b;
   AIOBJ *tr, *c;
-  RTPOINT *p;
+  RTSTOP *p;
   int mode;
   char pl;
   float chance;
@@ -1559,8 +1559,8 @@ void he_RunTransport(AIJOB *e) {
     cm_SendExSetHE(5, e);
     return;
   case 5:
-    p = rt_PointAt(tr->cart.route, tr->cart.routeIdx);
-    if (p == 0 || (b = gm_FindBuildingById(p->buildingId)) == 0) {
+    p = rt_Stop(tr, tr->cart.routeIdx);
+    if (p == 0 || (b = gm_FindBuildingById(p->building)) == 0) {
       cm_SendExSetHE(-1, e);
       return;
     }
@@ -8848,7 +8848,7 @@ static void he_SendPatrolWait(AIJOB *ev, AIOBJ *c, unsigned char wait) {
    place and the repair and the transport go from their owner's home */
 void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   AICHAR *owner;
-  RTPOINT *p;
+  RTSTOP *p;
   AIBLD *at;
   int n; /* the goods to refill, then the next route point */
   int count;
@@ -8877,8 +8877,8 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     cm_SendLongMessage(&m);
     return;
   }
-  p = rt_PointAt(c->cart.route, c->cart.routeIdx);
-  if (p == 0 || (at = gm_FindBuildingById(p->buildingId)) == 0)
+  p = rt_Stop(c, c->cart.routeIdx);
+  if (p == 0 || (at = gm_FindBuildingById(p->building)) == 0)
     return;
   wait = c->cart.patrolWait;
   if (c->cart.routeIdx == 0) {
@@ -8895,7 +8895,7 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   }
   if (sv_IsCartAtDoor(c, at) != 0 &&
       (gm_IsMarketplace(at) == 0 || c->ownerId == he_PatrolBuilding->id)) {
-    count = rt_PointCount(c->cart.route);
+    count = rt_Route(c)->stopCount;
     n = c->cart.routeIdx + 1;
     if (n >= count)
       n = 0;
@@ -8960,7 +8960,7 @@ void he_RunPatrolEvent(AIJOB *e) {
     he_PatrolBuilding = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
     n = 0;
     for (g = gm_Query(0, 2, 7, 4, AI_GOODS_CART); g != 0 && n < AI_MAX_OBJECTS; g = gm_QueryNext()) {
-      if (g->cart.route != 0 && (g->cart.flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
+      if (rt_Route(g) != 0 && (g->cart.flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
           g->cart.patrolOn != AI_CART_PATROL_OFF)
         carts[n++] = g;
     }

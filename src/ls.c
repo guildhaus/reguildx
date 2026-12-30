@@ -438,9 +438,12 @@ int ls_WriteObjects(VFSFILE *f) {
         flags13 |= AI_OBJ_UPGRADE_MARK;
       LS_W(&flags13, 1)
       kind = *o;
-      /* the port's: a cart's job is a pointer into he_Evts, whose slots are each machine's; the reader drops it */
-      if (ai_Goods[o->id].type == 0x1d)
+      /* the port's: a cart's job is a pointer into he_Evts, whose slots are each machine's; the reader drops it. Its
+         route goes with the routes (rt_SaveRoutes) */
+      if (ai_Goods[o->id].type == 0x1d) {
         kind.cart.job24 = 0;
+        kind.cart.route = WORLD_REF_NONE;
+      }
       LS_W(&kind.cart.bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
     }
   }
@@ -2095,6 +2098,8 @@ int ls_ReadObjects(VFSFILE *f) {
     LS_R(&o->fill, 1)
     LS_R(&o->flags13, 1)
     LS_R(o->kindData, sizeof(o->kindData))
+    if (ai_Goods[o->id].type == 0x1d)
+      o->cart.route = WORLD_REF_NONE; /* the routes come after (rt_LoadRoutes) */
     if (ls_UpgradeMarkable(o) && (o->flags13 & AI_OBJ_UPGRADE_MARK) != 0) {
       o->flags13 &= ~AI_OBJ_UPGRADE_MARK;
       init_MarkUpgrade(o->objId);

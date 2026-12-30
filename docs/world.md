@@ -48,6 +48,8 @@ The rules:
   src/zig/world/plant.zig; save: `ls_WriteBuildings`, by fields; netsum: no.
 - `ahm_Alchemists` (AHMREC x 256): World, named by the residence (`alchemist`). In src/zig/world/alchemist.zig; save:
   `ahm_WriteRecord`; netsum: no.
+- `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
+  src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: no.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
   main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
@@ -142,7 +144,8 @@ The rules:
 - AIOBJ `list`, `next`: Derived. Rebuilt on load.
 - AIOBJ `obj`, `sceneObj` (D3OBJECT *): View. Not written.
 - AIOBJ `cart.job24` (AIJOB *): Derived: its transport event. Written 0, found again on load.
-- AIOBJ `cart.route` (RTPOINT list): World block of the cart, heap. `rt_SaveRoutes`, by fields.
+- AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
+- the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - AIJOB `slot`, `gfx`; `exSlot`: View; Session (the send slot). Not written; hashed local.
 - AIJOB `text`: World, heap. Written by value.
 - AIJOB the tail's pointers (`reaper`, `msgBoxVoice`, `researchAlwin`, `harvestScript`, `meetSceneObj`, `effectObj`):
@@ -156,7 +159,8 @@ The rules:
 
 - `ai_lpBuildings` (256 x AIBLD): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
 - `ai_Objects` (0x5008 x AIOBJ): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
-- a cart's route (RTPOINT list): made by rt.c `rt_AddPoint`; freed by rt.c `rt_RemovePoint`, `rt_FreePoints`.
+- the route editor's list (RTPOINT): made by rt.c `rt_AddPoint`, `rt_RoutePoints`; freed by rt.c `rt_RemovePoint`,
+  `rt_FreePoints`.
 - a production setting (AIPRODSETTING): made by lcmap.c `ai_ProdSetting`, `ai_LoadSettings`; freed by lcmap.c
   `ai_FreeSettings`, `ai_FreeProdSetting`.
 - the building sites (`ai_Bauplaetze`): made by rdroad.c; ls.c resizes it on save and load; freed by none.

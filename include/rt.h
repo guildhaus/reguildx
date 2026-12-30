@@ -3,6 +3,7 @@ struct D2SURF;
 struct VFSFILE;
 struct D3OBJECT;
 struct D3VECTOR;
+struct AIOBJ;
 /* Declarations of rt.c (0x4bd950..): routing (module tag "rt_point", "rt_load", "misc\routing_*" dialogs). Names
    are ours. */
 #ifndef RT_H
@@ -75,6 +76,20 @@ RTPOINT *rt_CopyPoints(RTPOINT *p);
 int rt_PointIndex(RTPOINT *p, RTPOINT *q);
 RTPOINT *rt_PointAt(RTPOINT *p, int n);
 int rt_PointCount(RTPOINT *p);
+#define RT_STOPS ((int)(sizeof(((RTROUTE *)0)->stops) / sizeof(RTSTOP)))
+#define RT_CARGO ((int)(sizeof(((RTSTOP *)0)->load) / sizeof(RTCARGO)))
+/* the route of the cart c (rt_Routes), 0 none */
+RTROUTE *rt_Route(const struct AIOBJ *c);
+/* the stop i of the cart c's route, 0 none */
+RTSTOP *rt_Stop(const struct AIOBJ *c, int i);
+/* the cart c's route as the editor's list of points (rt_CopyPoints's), 0 for none */
+RTPOINT *rt_RoutePoints(const struct AIOBJ *c);
+/* the n points pts become the cart c's route (a free record of rt_Routes when it has none); 0 when none is left */
+int rt_SetRoute(struct AIOBJ *c, const RTPOINT *pts, int n);
+/* frees the cart c's route */
+void rt_FreeRoute(struct AIOBJ *c);
+/* frees every route, the carts' table being cleared */
+void rt_ClearRoutes(void);
 void rt_ClearMarkGroup(void);
 void rt_BuildMarkGroup(void);
 struct LCMAPWIN;
