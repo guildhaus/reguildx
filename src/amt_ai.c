@@ -732,7 +732,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
         if (o->id != ob_AUSSEN_RAUM)
           n++;
         if (o->id == (t->treeObjects[i] & 0x7fff)) {
-          list = o->list;
+          list = AI_OBJ_LINKS(o)->list;
           found = 1;
           cart = o;
           break;
@@ -746,7 +746,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
         if (!o)
           break;
         if (o->id == (t->treeObjects[i] & 0x7fff)) {
-          list = o->list;
+          list = AI_OBJ_LINKS(o)->list;
           found = 1;
           cart = o;
           break;
@@ -790,7 +790,7 @@ void ai_FindWantedItems(AICHAR *p, int n, G9REC *rec, int *st) {
   st[1] = 0;
   st[2] = 0;
   st[0] = 0;
-  for (e = p->inventory; e != 0; e = e->next) {
+  for (e = p->inventory; e != 0; e = AI_OBJ_LINKS(e)->next) {
     if (ai_Goods[e->id].type == 9)
       continue;
     st[0]++;

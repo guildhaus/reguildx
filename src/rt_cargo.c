@@ -71,7 +71,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
         st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_IMPORTLAGER, 6);
       else
         st = bi.store;
-      g = gm_Query(ci.store->list, 1, 0, s->good);
+      g = gm_Query(AI_OBJ_LINKS(ci.store)->list, 1, 0, s->good);
       if (g != 0) {
         n = s->amount;
         if (n >= gm_ListAmount(ci.store, g))
@@ -138,7 +138,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
         st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
       else
         st = bi.store;
-      g = gm_Query(st->list, 1, 0, s->good);
+      g = gm_Query(AI_OBJ_LINKS(st)->list, 1, 0, s->good);
       if (g != 0) {
         n = s->amount;
         if (n >= gm_ListAmount(st, g))

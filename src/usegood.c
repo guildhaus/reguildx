@@ -1525,8 +1525,8 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
   owner = &ai_Chars[bld->owner];
   store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
   if (store != 0) {
-    gm_Query(store->list, 1, 5);
-    for (item = gm_Query(store->list, 1, 5); item != 0; item = gm_QueryNext()) {
+    gm_Query(AI_OBJ_LINKS(store)->list, 1, 5);
+    for (item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); item != 0; item = gm_QueryNext()) {
       if (item->count > 1) {
         n = (int)((util_RandomF() * 0.2f + 0.1f) * item->count) < 1
                 ? 1

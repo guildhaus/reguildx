@@ -1946,7 +1946,7 @@ void he_RunGraveyardTheft(HEEVENT *ev) {
     goto done;
   n = 0;
   memset(objs, 0, sizeof objs);
-  obj = gm_Query(store->list, 1, 5);
+  obj = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5);
   while (obj != 0) {
     objs[n++] = obj;
     obj = gm_QueryNext();

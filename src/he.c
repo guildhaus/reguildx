@@ -2601,7 +2601,7 @@ void he_InnStaffLeave(void) {
   f = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (f != 0) {
     r = gm_Query(AI_BLD_OBJECTS(f), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
-    if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_STAMMTISCH)) != 0) {
+    if (r != 0 && (r = gm_Query(AI_OBJ_LINKS(r)->list, 1, 0, ob_STAMMTISCH)) != 0) {
       p = r->seats;
       for (k = 4; k != 0; k--) {
         if (*p != -1 &&
@@ -2631,7 +2631,7 @@ void he_ClearInnDarkCorner(void) {
   f = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (f != 0) {
     r = gm_Query(AI_BLD_OBJECTS(f), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
-    if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
+    if (r != 0 && (r = gm_Query(AI_OBJ_LINKS(r)->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
         ai_Clock.year - r->corner.cornerYear > 1) {
       int arg
           [5]; /* the 0x14-byte record cm_SendScriptMessage copies; arg[4] left unset */

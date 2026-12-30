@@ -187,6 +187,8 @@ extern AIGOOD
 extern AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the object instances (AIOBJ.id 0: free) */
 extern AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 #define AI_OBJ_VIEW(o) (&ai_ObjectViews[(o) - ai_Objects])
+extern AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
+#define AI_OBJ_LINKS(o) (&ai_ObjectLinks[(o) - ai_Objects])
 extern int f3gm_ObjectCount; /* 0x6f1bdc, the object instances in use (gm_CreateObject, gm_RemoveObject) */
 extern int ai_NSlots; /* 0xf86a28 */
 extern int ai_NEntries_pt7;        /* 0xf86a2c */

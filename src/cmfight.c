@@ -2322,9 +2322,9 @@ void cm_SetupFightScene(CMPARTY *rec) {
           *cart = -1;
           continue;
         }
-        load = gm_Query(obj->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+        load = gm_Query(AI_OBJ_LINKS(obj)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         n = 0;
-        for (w = gm_Query(load->list, 1, 5); n < 3 && w != 0;
+        for (w = gm_Query(AI_OBJ_LINKS(load)->list, 1, 5); n < 3 && w != 0;
              w = gm_QueryNext())
           goods[n++] = w;
         d3_PointToWorld(o, &o->pos, &pos.v);
@@ -3460,7 +3460,7 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
   v = (int)(((double)(unsigned int)cm_LootRandom(0x32) * 0.001 + 0.07) * v);
   cm_SendMoveGoods(d->netId, t->netId, ai_TownSlot, v);
   if (ob != 0 && oa != 0) {
-    for (q = gm_Query(ob->list, 1, 5); q != 0; q = gm_QueryNext()) {
+    for (q = gm_Query(AI_OBJ_LINKS(ob)->list, 1, 5); q != 0; q = gm_QueryNext()) {
       cnt = (int)(((double)(unsigned int)(cm_LootRandom(0x14) + 0x50) * 0.01) *
                   (double)q->count);
       if (cnt < 1)
@@ -3492,8 +3492,8 @@ int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, float f) {
     for (i = 0; i < 3; i++) {
       if (a->fight.carts[i] != -1) {
         p = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
-        p = gm_Query(p->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-        for (q = gm_Query(p->list, 1, 5); q != 0; q = gm_QueryNext()) {
+        p = gm_Query(AI_OBJ_LINKS(p)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+        for (q = gm_Query(AI_OBJ_LINKS(p)->list, 1, 5); q != 0; q = gm_QueryNext()) {
           gm_ObjectBuildingOwner(q);
           x = (float)q->count * f;
           if (1.0f > x)
@@ -3546,8 +3546,8 @@ int cm_LootList(int x, int y, int mode) {
     if (cm_FightRecord->fight.carts[i] == -1)
       continue;
     q = gm_Query(0, 2, 7, 1, cm_FightRecord->fight.carts[i]);
-    q = gm_Query(q->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-    for (q = gm_Query(q->list, 1, 5); q != 0; q = gm_QueryNext()) {
+    q = gm_Query(AI_OBJ_LINKS(q)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+    for (q = gm_Query(AI_OBJ_LINKS(q)->list, 1, 5); q != 0; q = gm_QueryNext()) {
       if (mode != 0 && !(mode == 1 && cm_WareHolder(q) == ai_PlayerId) &&
           !(mode == 2 && cm_WareHolder(q) != ai_PlayerId))
         continue;
@@ -3884,7 +3884,7 @@ static void cm_FightRob(CMFIGHTEND *e, const CMPARTY *a, AIBLD *ca, AIOBJ *obj) 
   e->money = v;
   cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId, ai_TownSlot, v);
   if (ob != 0 && obj != 0) {
-    n = cm_ListGoods(ob->list, ids);
+    n = cm_ListGoods(AI_OBJ_LINKS(ob)->list, ids);
     for (i = 0; i < n; i++) {
       cnt = (int)(((double)(cm_CutRandom(0x14) + 0x50) * 0.01) * ids[i][1]);
       if (cnt < 1)
@@ -3989,8 +3989,8 @@ void cm_FightFinish(CMPARTY *p, int answer) {
       if (a->fight.carts[i] == -1)
         continue;
       cart = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
-      cart = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-      for (q = gm_Query(cart->list, 1, 5); q != 0 && e->nCart < CM_END_GOODS; q = gm_QueryNext()) {
+      cart = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+      for (q = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 5); q != 0 && e->nCart < CM_END_GOODS; q = gm_QueryNext()) {
         e->cart[e->nCart][0] = q->id;
         e->cart[e->nCart][1] = q->count;
         e->cart[e->nCart][2] = cm_WareHolder(q);
@@ -4012,9 +4012,9 @@ void cm_FightFinish(CMPARTY *p, int answer) {
       if (a->fight.carts[i] == -1 || obj == 0)
         continue;
       cart = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
-      cart = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+      cart = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
       n = 0;
-      for (q = gm_Query(cart->list, 1, 5); q != 0 && n < CM_END_GOODS; q = gm_QueryNext()) {
+      for (q = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 5); q != 0 && n < CM_END_GOODS; q = gm_QueryNext()) {
         if (side == cm_FightAttacker || cm_WareHolder(q) == cm_FightAttacker->id) {
           gm_ObjectBuildingOwner(q);
           ids[n][0] = q->id;

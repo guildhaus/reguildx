@@ -137,7 +137,7 @@ static AIOBJ *tp_StoreGoods(AIBLD *b, int k) {
     store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
   if (store == 0)
     return 0;
-  for (o = store->list; o != 0; o = o->next)
+  for (o = AI_OBJ_LINKS(store)->list; o != 0; o = AI_OBJ_LINKS(o)->next)
     if (k-- == 0)
       return o;
   return 0;
@@ -447,10 +447,10 @@ static void tp_MarketBuy(const TPSTEP *st, const char *line) {
               st->args[2] >= 1;
        n++) {
     stand = gm_Query(AI_BLD_OBJECTS(b), 2, 0, tp_MarketStands[(st->args[0] + n) % TP_MARKET_STANDS], 6);
-    if (stand == 0 || (market = gm_Query(stand->list, 2, 0, ob_POTENTIAL, 6)) == 0)
+    if (stand == 0 || (market = gm_Query(AI_OBJ_LINKS(stand)->list, 2, 0, ob_POTENTIAL, 6)) == 0)
       continue;
-    if ((stall = gm_Query(stand->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0)
-      stall = gm_Query(stand->list, 1, 4, AI_GOODS_STORE);
+    if ((stall = gm_Query(AI_OBJ_LINKS(stand)->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0)
+      stall = gm_Query(AI_OBJ_LINKS(stand)->list, 1, 4, AI_GOODS_STORE);
     if (stall == 0)
       continue;
     any = 1;
@@ -3362,7 +3362,7 @@ static void tp_Run(const TPSTEP *st) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, cellar %d, owner's money %d)", line,
-                 b->id, b->owner, room->objId, room->id, gm_SumSlotAmounts(room->list, ai_TownSlot),
+                 b->id, b->owner, room->objId, room->id, gm_SumSlotAmounts(AI_OBJ_LINKS(room)->list, ai_TownSlot),
                  b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_TownSlot) : 0);
     pcmd_SetCellarMoney(room, st->args[2]);
     return;

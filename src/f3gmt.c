@@ -290,6 +290,7 @@ int gm_LoadTables(char *root) {
     return -4;
   memset(ai_Objects, 0, sizeof(ai_Objects));
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
+  memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
   sprintf(path, "%s%s", root, "A_Obj.dat");
   f = fopen(path, "rb");
   if (f == 0)
@@ -352,7 +353,7 @@ void gm_ClearObjects(void) {
       if (b != 0)
         list = &AI_BLD_OBJECTS(b);
       else if (o != 0)
-        list = &o->list;
+        list = &AI_OBJ_LINKS(o)->list;
       else if (c != 0)
         list = &c->inventory;
       else
@@ -371,6 +372,7 @@ void gm_ClearObjects(void) {
   rt_ClearRoutes();
   memset(ai_Objects, 0, sizeof(ai_Objects));
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
+  memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
 }
 /* 0x4fe900, the number of the object prototype with the given name (case-insensitive; the name is at +1 of each 0x41-byte record), 0 when none */
 
@@ -433,6 +435,7 @@ void gm_Free(void) {
   }
   memset(ai_Objects, 0, sizeof(ai_Objects));
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
+  memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
 }
 /* 0x4fea50, finds what has the id: a character (0x300 records, int +4; stored in *chr, returns 3), a building (*bld, returns 1) or an object instance (*obj, returns 2); each result pointer is cleared first; 0 when nothing (or the prototype table is not loaded) */
 
@@ -575,7 +578,7 @@ void gm_SyncMarket(unsigned p) {
         for (i = 0; o != 0 && i < 0x55; i++) {
           {
             g = &stock[i];
-            if (g->item != 0 && gm_Query(o->list, 1, 0, g->item) != 0) {
+            if (g->item != 0 && gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, g->item) != 0) {
               g->traded = 1;
               gp = &ai_Goods[g->item];
               for (j = 0; j < 0x55; j++) {
@@ -595,20 +598,20 @@ void gm_SyncMarket(unsigned p) {
       g = &gm_Markets[p].goods[i];
       o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, g->marketKind);
       if (o != 0) {
-        o2 = gm_Query(o->list, 1, 0, ob_POTENTIAL);
+        o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL);
         if (o2 == 0) {
           h = cm_SendExSellObject(o->objId, -1, ob_POTENTIAL, 1, ai_TownSlot, 0);
           GM_WAIT(h);
           o2 = (AIOBJ *)cm_GetSlotValue(h);
         }
         if (g->traded != 0) {
-          m = gm_Query(o2->list, 1, 0, g->item);
+          m = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 0, g->item);
           if (m == 0) {
             h = cm_SendExSellObject(o2->objId, -1, g->item, 1, ai_TownSlot, 0);
             GM_WAIT(h);
           }
         } else {
-          m = gm_Query(o2->list, 1, 0, g->item);
+          m = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 0, g->item);
           if (m != 0) {
             h = cm_SendExSellObject(-1, o2->objId, g->item, m->count,
                                     ai_TownSlot, 0);
@@ -622,13 +625,13 @@ void gm_SyncMarket(unsigned p) {
       int cnt = 0;
 
       o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, list[i]);
-      if (o != 0 && (o2 = gm_Query(o->list, 1, 0, ob_POTENTIAL)) != 0) {
-        o2 = gm_Query(o2->list, 1, 5);
+      if (o != 0 && (o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL)) != 0) {
+        o2 = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 5);
         while (o2 != 0) {
           cnt++;
           o2 = gm_QueryNext();
         }
-        o = gm_Query(o->list, 1, 4, 0x11);
+        o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 4, 0x11);
         if (o != 0 && (int)o->level.lvl1c < cnt) {
           cnt -= o->level.lvl1c;
           cm_BeginFieldBlock(o, o->objId);
@@ -646,9 +649,9 @@ void gm_SyncMarket(unsigned p) {
     for (i = 0; i < 0x55; i++) {
       rec = stock[i];
       if (rec.item != 0) {
-        m = gm_Query(a1->list, 1, 0, rec.item);
+        m = gm_Query(AI_OBJ_LINKS(a1)->list, 1, 0, rec.item);
         if (m == 0)
-          m = gm_Query(o2->list, 1, 0, rec.item);
+          m = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 0, rec.item);
         if (m != 0) {
           if (rec.offer == 0)
             rec.offer = (unsigned char)util_Random(0xff);
@@ -695,7 +698,7 @@ void gm_RefreshGoodsLists(unsigned p) {
       o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
       for (i = 0; o != 0 && i < 0x55; i++) {
         g = &stock[i];
-        if (g->item != 0 && gm_Query(o->list, 1, 0, g->item) != 0) {
+        if (g->item != 0 && gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, g->item) != 0) {
           g->traded = 1;
           gp = &ai_Goods[g->item];
           for (j = 0; j < 0x55; j++) {
@@ -713,21 +716,21 @@ void gm_RefreshGoodsLists(unsigned p) {
     g = &stock[i];
     o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, g->marketKind);
     if (o != 0) {
-      o = gm_Query(o->list, 1, 0, ob_POTENTIAL);
-      if (g->traded != 0 && gm_Query(o->list, 1, 0, g->item) == 0)
+      o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL);
+      if (g->traded != 0 && gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, g->item) == 0)
         gm_CreateObject(o->objId, g->item, 1);
     }
   }
   for (i = 0; list[i] != 0; i++) {
     cnt = 0;
     o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, list[i]);
-    if (o != 0 && (o2 = gm_Query(o->list, 1, 0, ob_POTENTIAL)) != 0) {
-      o2 = gm_Query(o2->list, 1, 5);
+    if (o != 0 && (o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL)) != 0) {
+      o2 = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 5);
       while (o2 != 0) {
         cnt++;
         o2 = gm_QueryNext();
       }
-      o = gm_Query(o->list, 1, 4, 0x11);
+      o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 4, 0x11);
       if (o != 0 && o->level.lvl1c != cnt)
         o->level.lvl1c = (unsigned char)cnt;
     }
@@ -912,7 +915,7 @@ float gm_StockPrice(int p, int n) {
     mk = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_IMPORTLAGER, 6);
   count = 0.0f;
   if (mk != 0) {
-    o = gm_Query(mk->list, 1, 0, id);
+    o = gm_Query(AI_OBJ_LINKS(mk)->list, 1, 0, id);
     if (o != 0)
       count = (float)o->count;
     ratio = gm_Markets[p].goods[n].currentDemand / gm_Markets[p].goods[n].demand;
@@ -994,8 +997,8 @@ struct AIOBJ *gm_QueryNext(void) {
     return 0;
   if (gm_QueryFirst != 0) {
     gm_QueryFirst = 0;
-    if (gm_QueryChildren != 0 && gm_QueryCursor->list != 0)
-      f3gmt_QueryChildStack[gm_QueryDepth_gxu7++] = gm_QueryCursor->list;
+    if (gm_QueryChildren != 0 && AI_OBJ_LINKS(gm_QueryCursor)->list != 0)
+      f3gmt_QueryChildStack[gm_QueryDepth_gxu7++] = AI_OBJ_LINKS(gm_QueryCursor)->list;
   }
   while (gm_QueryScanned < f3gm_ObjectCount) {
     if (gm_QueryCursor == 0 || m)
@@ -1039,14 +1042,14 @@ struct AIOBJ *gm_QueryNext(void) {
     } else {
       if (m)
         res = gm_QueryCursor;
-      gm_QueryCursor = gm_QueryCursor->next;
+      gm_QueryCursor = AI_OBJ_LINKS(gm_QueryCursor)->next;
       if (gm_QueryCursor != 0) {
-        if (gm_QueryCursor->list != 0 && gm_QueryChildren != 0)
-          f3gmt_QueryChildStack[gm_QueryDepth_gxu7++] = gm_QueryCursor->list;
+        if (AI_OBJ_LINKS(gm_QueryCursor)->list != 0 && gm_QueryChildren != 0)
+          f3gmt_QueryChildStack[gm_QueryDepth_gxu7++] = AI_OBJ_LINKS(gm_QueryCursor)->list;
       } else if (gm_QueryChildren != 0 && gm_QueryDepth_gxu7 != 0) {
         gm_QueryCursor = f3gmt_QueryChildStack[--gm_QueryDepth_gxu7];
-        if (gm_QueryCursor->list != 0)
-          f3gmt_QueryChildStack[gm_QueryDepth_gxu7++] = gm_QueryCursor->list;
+        if (AI_OBJ_LINKS(gm_QueryCursor)->list != 0)
+          f3gmt_QueryChildStack[gm_QueryDepth_gxu7++] = AI_OBJ_LINKS(gm_QueryCursor)->list;
       }
     }
   }
@@ -1172,20 +1175,20 @@ int gm_RemoveObject(AIOBJ **list, unsigned id) {
   cur = *list;
   do {
     if (cur->id == id) {
-      if (cur->list != 0)
-        gm_FreeList(&cur->list);
+      if (AI_OBJ_LINKS(cur)->list != 0)
+        gm_FreeList(&AI_OBJ_LINKS(cur)->list);
       gm_FreeObjectExtra(cur);
       if (n == 0)
-        *list = cur->next;
+        *list = AI_OBJ_LINKS(cur)->next;
       else
-        prev->next = cur->next;
+        AI_OBJ_LINKS(prev)->next = AI_OBJ_LINKS(cur)->next;
       cur->id = 0;
       f3gm_ObjectCount--;
       return 0;
     }
     n++;
     prev = cur;
-    cur = cur->next;
+    cur = AI_OBJ_LINKS(cur)->next;
   } while (cur != 0);
   return -2;
 }
@@ -1209,20 +1212,20 @@ int gm_RemoveOwned(AIOBJ **list, int id) {
   cur = *list;
   do {
     if (cur->objId == id) {
-      if (cur->list != 0)
-        gm_FreeList(&cur->list);
+      if (AI_OBJ_LINKS(cur)->list != 0)
+        gm_FreeList(&AI_OBJ_LINKS(cur)->list);
       gm_FreeObjectExtra(cur);
       if (n == 0)
-        *list = cur->next;
+        *list = AI_OBJ_LINKS(cur)->next;
       else
-        prev->next = cur->next;
+        AI_OBJ_LINKS(prev)->next = AI_OBJ_LINKS(cur)->next;
       cur->id = 0;
       f3gm_ObjectCount--;
       return 0;
     }
     n++;
     prev = cur;
-    cur = cur->next;
+    cur = AI_OBJ_LINKS(cur)->next;
   } while (cur != 0);
   return -2;
 }
@@ -1236,9 +1239,9 @@ int gm_FreeList(AIOBJ **list) {
     if (o == 0)
       return -1;
     do {
-      *list = o->next;
-      if (o->list != 0)
-        gm_FreeList(&o->list);
+      *list = AI_OBJ_LINKS(o)->next;
+      if (AI_OBJ_LINKS(o)->list != 0)
+        gm_FreeList(&AI_OBJ_LINKS(o)->list);
       gm_FreeObjectExtra(o);
       o = *list;
     } while (o != 0);
@@ -1287,19 +1290,19 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   if (b != 0)
     list = &AI_BLD_OBJECTS(b);
   else if (o != 0)
-    list = &o->list;
+    list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
     list = &c->inventory;
   else
     return 0;
   if (list != 0) {
     if (*list != 0) {
-      for (it = *list; it != 0; it = it->next)
+      for (it = *list; it != 0; it = AI_OBJ_LINKS(it)->next)
         last = it;
       r = gm_FindFreeObject();
       if (r == 0)
         return 0;
-      last->next = r;
+      AI_OBJ_LINKS(last)->next = r;
     } else {
       r = gm_FindFreeObject();
       if (r == 0)
@@ -1322,8 +1325,8 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   r->count = n;
   r->fill = AI_OBJ_FULL;
   r->flags13 = 0;
-  r->list = 0;
-  r->next = 0;
+  AI_OBJ_LINKS(r)->list = 0;
+  AI_OBJ_LINKS(r)->next = 0;
   f3gm_ObjectCount++;
   memset(r->kindData, 0, sizeof(r->kindData));
   switch (proto) {
@@ -1485,7 +1488,7 @@ int gm_AddObjekt(int id, int proto, int n) {
   if (b != 0)
     list = &AI_BLD_OBJECTS(b);
   else if (o != 0)
-    list = &o->list;
+    list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
     list = &c->inventory;
   else
@@ -1510,7 +1513,7 @@ int gm_TakeObjekt(int id, int proto, int n) {
   if (b != 0)
     list = &AI_BLD_OBJECTS(b);
   else if (o != 0)
-    list = &o->list;
+    list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
     list = &c->inventory;
   else
@@ -1537,7 +1540,7 @@ int gm_AddNegative(int id, int proto, int n) {
   if (b != 0)
     list = &AI_BLD_OBJECTS(b);
   else if (o != 0)
-    list = &o->list;
+    list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
     list = &c->inventory;
   else
@@ -1597,7 +1600,7 @@ int gm_CollectOffers(int goods) {
     gm_Offers_xx7[f3gmt_NOffers_cnt].stored = 0;
     if (b == ai_MarketBuilding) {
       mk = gm_FindMarketObject(goods);
-      if (mk != 0 && (o = gm_Query(mk->list, 1, 0, goods)) != 0) {
+      if (mk != 0 && (o = gm_Query(AI_OBJ_LINKS(mk)->list, 1, 0, goods)) != 0) {
         gm_Offers_xx7[f3gmt_NOffers_cnt].bld = b;
         gm_Offers_xx7[f3gmt_NOffers_cnt].market = (int)mk;
         gm_Offers_xx7[f3gmt_NOffers_cnt].goodsObj = (int)o;
@@ -1610,13 +1613,13 @@ int gm_CollectOffers(int goods) {
       }
     } else {
       s = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_POTENTIAL);
-      if (s != 0 && gm_Query(s->list, 1, 0, goods) != 0) {
+      if (s != 0 && gm_Query(AI_OBJ_LINKS(s)->list, 1, 0, goods) != 0) {
         gm_Offers_xx7[f3gmt_NOffers_cnt].bld = b;
         gm_Offers_xx7[f3gmt_NOffers_cnt].stored = 1;
         f = 1;
       }
       mk = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
-      if (mk != 0 && (o = gm_Query(mk->list, 1, 0, goods)) != 0) {
+      if (mk != 0 && (o = gm_Query(AI_OBJ_LINKS(mk)->list, 1, 0, goods)) != 0) {
         gm_Offers_xx7[f3gmt_NOffers_cnt].bld = b;
         gm_Offers_xx7[f3gmt_NOffers_cnt].market = (int)mk;
         gm_Offers_xx7[f3gmt_NOffers_cnt].goodsObj = (int)o;
@@ -1665,8 +1668,8 @@ AIOBJ *gm_FindMarketObject(int id) {
     l[6] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_OKKULT);
     l[7] = 0;
     for (i = 0; l[i] != 0; i++) {
-      if (gm_Query(l[i]->list, 2, 6, 0, id) != 0)
-        return gm_Query(l[i]->list, 1, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      if (gm_Query(AI_OBJ_LINKS(l[i])->list, 2, 6, 0, id) != 0)
+        return gm_Query(AI_OBJ_LINKS(l[i])->list, 1, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     }
   }
   return 0;
@@ -1872,7 +1875,7 @@ void gm_StockBuildingObjects(AIBLD *b) {
       if (o != 0 || (o = gm_CreateObject(b->id, ob_POTENTIAL, 1)) != 0) {
         for (k = 0; k < 10; k++) {
           if (gm_BuildingItemGroups[i].items[k] != 0 &&
-              gm_Query(o->list, 1, 0, gm_BuildingItemGroups[i].items[k]) == 0)
+              gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, gm_BuildingItemGroups[i].items[k]) == 0)
             gm_CreateObject(o->objId, gm_BuildingItemGroups[i].items[k], 2);
         }
       }
@@ -2558,8 +2561,8 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
       if (w->id != 0 && ai_Goods[w->id].type == 0x1d &&
           w->cart.bldId == bd->id) {
         w->holderId = ai_Chars[own].netId;
-        if (w->list != 0)
-          w->list->holderId = ai_Chars[own].netId;
+        if (AI_OBJ_LINKS(w)->list != 0)
+          AI_OBJ_LINKS(w)->list->holderId = ai_Chars[own].netId;
         scn = d3_CurrentScene;
         ob = AI_OBJ_VIEW(w)->sceneObj;
         if (ai_Chars[own].crestPicture == 0 ||
@@ -2725,7 +2728,7 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
         gm_CreateObject(o->objId, w & 0x7fff, 1);
     }
   }
-  g = gm_Query(o->list, 1, 0, ob_LAGERFLAECHE);
+  g = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_LAGERFLAECHE);
   if (g != 0) {
     g->ownerId = b->id;
     g->count = 2;
@@ -2736,7 +2739,7 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
       g->cap[1] = bp->storeCap1 < 2 ? 2 : bp->storeCap1;
     }
   }
-  g = gm_Query(o->list, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+  g = gm_Query(AI_OBJ_LINKS(o)->list, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
   if (g != 0) {
     g->ownerId = o->objId;
     g->count = 2;
@@ -2749,7 +2752,7 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
   }
   if ((o->id >= 0x92 && o->id <= 0x97) || o->id == ob_MARKTSTAND_OKKULT) {
     s = gm_Markets[ai_TownSlot].goods;
-    g = gm_Query(o->list, 1, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+    g = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (g != 0) {
       g->cap[0] = 0xc;
       g->cap[1] = 0;
@@ -4663,9 +4666,9 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   oldA.kind = 9;
   ai_Chars[sa] = newA;
   ai_Chars[sb] = oldA;
-  for (o = ai_Chars[sa].inventory; o != 0; o = o->next)
+  for (o = ai_Chars[sa].inventory; o != 0; o = AI_OBJ_LINKS(o)->next)
     o->ownerId = ai_Chars[sa].netId;
-  for (o = ai_Chars[sb].inventory; o != 0; o = o->next)
+  for (o = ai_Chars[sb].inventory; o != 0; o = AI_OBJ_LINKS(o)->next)
     o->ownerId = ai_Chars[sb].netId;
   for (k = 0; k < 0x300; k++) {
     for (i = 0; i < 8; i++) {
@@ -4675,7 +4678,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
         ai_Chars[k].relatives[i] = a;
     }
   }
-  for (o = oldA.inventory; o != 0; o = o->next) {
+  for (o = oldA.inventory; o != 0; o = AI_OBJ_LINKS(o)->next) {
     if (o->id != 0 && ai_Goods[o->id].type == 9)
       gm_AddObjekt(newA.netId, o->id, o->count);
   }
@@ -5772,12 +5775,12 @@ int gm_BuildingBalance(AIBLD *b, unsigned id, int *out) {
     if (kind->kind == 7) {
       o = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_SPENDENKAESTCHEN);
       if (o) {
-        out[0xc] += gm_SumListAmounts(o->list, ai_TownSlot);
+        out[0xc] += gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
         income += out[0xc];
       }
       o = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_KIRCHE_ALTARRAUM);
       if (o) {
-        out[0xf] += gm_SumListAmounts(o->list, ai_TownSlot);
+        out[0xf] += gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
         income += out[0xf];
       }
       out[0xd] += bld->earnings;
@@ -5887,7 +5890,7 @@ int gm_BuildingValues(AIBLD *b, int *out) {
   tot = 0.0f;
   stall = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
   if (stall) {
-    o = gm_Query(stall->list, 1, 5);
+    o = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5);
     while (o) {
       n = (int)(gm_ListAmount(stall, o) * 0.3);
       if (n < 1)
@@ -6045,7 +6048,7 @@ int gm_BuildingGoodsList(AIBLD *bld, AIGOODSLIST *out, int kind) {
     if (store->id == ob_LAGERFLAECHE_ALLGEMEIN)
       out->capacity = GM_MAX(cap, (int)store->cap[0]);
   }
-  o = gm_Query(store->list, 1, 5);
+  o = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5);
   while (o) {
     g = (&ai_Goods[o->id]);
     if (((g->type == 0x17 || g->type == 0x25) && kind != 0) ||
@@ -6088,7 +6091,7 @@ int gm_BuildingGoodsList17(AIBLD *b, AIGOODSLIST *out, int kind) {
     if (store->id == ob_LAGERFLAECHE_ALLGEMEIN)
       out->capacity = GM_MAX(cap, (int)store->cap[0]);
   }
-  o = gm_Query(store->list, 1, 5);
+  o = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5);
   while (o) {
     g = (&ai_Goods[o->id]);
     if ((g->type == 0x17 && kind != 0) || (g->type != 0x17 && kind == 0)) {
@@ -6135,7 +6138,7 @@ int gm_EquipmentValue(AIBLD *b, int condition) {
         }
       }
     } else if (holder != 0) {
-      o = gm_Query(holder->list, 1, 0, id);
+      o = gm_Query(AI_OBJ_LINKS(holder)->list, 1, 0, id);
       if (o != 0)
         value += gm_ItemPrice(o->id, o->fill);
       if (i < 0x3f && ((k = (&ai_Goods[*w & 0x7fff])->type) == 2 || k == 6))
@@ -6159,7 +6162,7 @@ int gm_OwnerWorth(AIBLD *b, int flag) {
   if (id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL)
     v = gm_CharCash(&ai_Chars[id]);
   if (flag != 0 && (stall = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
-    o = gm_Query(stall->list, 1, 5);
+    o = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5);
     while (o != 0) {
       v += gm_GoodsPrice(o->id, ai_TownSlot);
       o = gm_QueryNext();
@@ -6309,7 +6312,7 @@ int gm_StallValue(AIBLD *b) {
   v = 0;
   stall = gm_Query(AI_BLD_OBJECTS((b)), 2, 6, 0, ob_LAGERFLAECHE);
   if (stall) {
-    o = gm_Query(stall->list, 1, 5);
+    o = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5);
     while (o) {
       v += gm_ItemPrice(o->id, o->fill);
       o = gm_QueryNext();
@@ -6628,10 +6631,10 @@ int gm_CartGoodsList(AIOBJ *c, AIGOODSLIST *out) {
   AIOBJ *store, *o;
 
   memset(out, 0, sizeof(*out));
-  store = gm_Query(c->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+  store = gm_Query(AI_OBJ_LINKS(c)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
   if (store == 0)
     return 0;
-  o = gm_Query(store->list, 1, 5);
+  o = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5);
   out->capacity = store->level.lvl1c;
   while (o) {
     out->amount[out->count] = o->count;
@@ -6661,7 +6664,7 @@ int gm_ListAmount(AIOBJ *l, AIOBJ *o) {
 int gm_ListAmountById(AIOBJ *l, int id) {
   AIOBJ *o;
 
-  o = gm_Query(l->list, 1, 0, id);
+  o = gm_Query(AI_OBJ_LINKS(l)->list, 1, 0, id);
   if (o == 0)
     return 0;
   return gm_ListAmount(l, o);
@@ -6693,7 +6696,7 @@ int gm_FreeCapacity(AIOBJ *s, int id, int n) {
     return 0;
   cls2 = gm_BuildingClass(b->type) == 2;
   stock = gm_ListStock(s, id);
-  o = gm_Query(s->list, 1, 0, id);
+  o = gm_Query(AI_OBJ_LINKS(s)->list, 1, 0, id);
   if (o != 0) {
     held = gm_ListAmount(s, o);
     if (stock - held > n)
@@ -6707,7 +6710,7 @@ int gm_FreeCapacity(AIOBJ *s, int id, int n) {
     grp = g->type == 0x17 || g->type == 0x25;
   if (s->id == ob_LAGERFLAECHE) {
     cnt = 0;
-    for (o = gm_Query(s->list, 1, 5); o != 0; o = gm_QueryNext()) {
+    for (o = gm_Query(AI_OBJ_LINKS(s)->list, 1, 5); o != 0; o = gm_QueryNext()) {
       g = (&ai_Goods[o->id]);
       if (cls2) {
         if (grp) {
@@ -6730,7 +6733,7 @@ int gm_FreeCapacity(AIOBJ *s, int id, int n) {
       return 0;
   } else {
     cnt = 0;
-    for (o = gm_Query(s->list, 1, 5); o != 0; o = gm_QueryNext())
+    for (o = gm_Query(AI_OBJ_LINKS(s)->list, 1, 5); o != 0; o = gm_QueryNext())
       cnt++;
     if (cnt >= s->cap[0])
       return 0;
@@ -6748,14 +6751,14 @@ int gm_FreeStallCapacity(AIOBJ *s, int id, int n) {
   int stock, cnt;
 
   stock = gm_ListStock(s, id);
-  o = gm_Query(s->list, 1, 0, id);
+  o = gm_Query(AI_OBJ_LINKS(s)->list, 1, 0, id);
   if (o != 0) {
     if (stock - o->count > n)
       return n;
     return stock - o->count;
   }
   cnt = 0;
-  for (o = gm_Query(s->list, 1, 5); o != 0; o = gm_QueryNext())
+  for (o = gm_Query(AI_OBJ_LINKS(s)->list, 1, 5); o != 0; o = gm_QueryNext())
     cnt++;
   if (cnt >= s->cap[0])
     return 0;
@@ -7195,11 +7198,11 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
           q = &gm_TreeNodes[k];
           if ((q->id == gm_TreeNodes[i].p1 &&
                (gm_Query(AI_BLD_OBJECTS(bl), 1, 0, q->id) != 0 ||
-                gm_Query(ob->list, 1, 0, q->id) != 0) &&
+                gm_Query(AI_OBJ_LINKS(ob)->list, 1, 0, q->id) != 0) &&
                d2_Objs_ptr[q->l[2]].greyed == 0) ||
               (q->id == gm_TreeNodes[i].p2 &&
                (gm_Query(AI_BLD_OBJECTS(bl), 1, 0, q->id) != 0 ||
-                gm_Query(ob->list, 1, 0, q->id) != 0) &&
+                gm_Query(AI_OBJ_LINKS(ob)->list, 1, 0, q->id) != 0) &&
                d2_Objs_ptr[q->l[2]].greyed == 0))
             cnt++;
         }
@@ -7212,7 +7215,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
         } else if (cnt == 2)
           state = 2;
       }
-    } else if (gm_Query(ob->list, 1, 0, gm_TreeNodes[i].id) != 0)
+    } else if (gm_Query(AI_OBJ_LINKS(ob)->list, 1, 0, gm_TreeNodes[i].id) != 0)
       state = 1;
     else if (ob->id == ob_AUSSEN_RAUM &&
              gm_Query(AI_BLD_OBJECTS(bl), 1, 0, gm_TreeNodes[i].id) != 0)
@@ -7223,10 +7226,10 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
         q = &gm_TreeNodes[k];
         if ((q->id == gm_TreeNodes[i].p1 &&
              (gm_Query(AI_BLD_OBJECTS(bl), 1, 0, q->id) != 0 ||
-              gm_Query(ob->list, 1, 0, q->id) != 0)) ||
+              gm_Query(AI_OBJ_LINKS(ob)->list, 1, 0, q->id) != 0)) ||
             (q->id == gm_TreeNodes[i].p2 &&
              (gm_Query(AI_BLD_OBJECTS(bl), 1, 0, q->id) != 0 ||
-              gm_Query(ob->list, 1, 0, q->id) != 0)))
+              gm_Query(AI_OBJ_LINKS(ob)->list, 1, 0, q->id) != 0)))
           cnt++;
       }
       if (cnt == 0) {
@@ -7650,7 +7653,7 @@ void gm_ResetStock(void) {
   while (b != 0) {
     l = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
     if (l != 0) {
-      o = gm_Query(l->list, 1, 5);
+      o = gm_Query(AI_OBJ_LINKS(l)->list, 1, 5);
       while (o != 0) {
         if (o->count != 2)
           o->count = 2;
@@ -8256,6 +8259,7 @@ GMMARKET gm_Markets
     [5]; /* 0x7d6a60, the five town markets (four header ints, then 0x55 goods records of 0x80 bytes) */
 AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the original's heap block 0x7e3f34 */
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
+AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */
 AISTORE gm_Offers_xx7

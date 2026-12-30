@@ -227,7 +227,7 @@ int lc_ProductionGoods(AIOBJ *room, int *goods, int n) {
   int fresh;
   int k;
 
-  for (item = gm_Query(room->list, 1, 5); item != 0; item = gm_QueryNext()) {
+  for (item = gm_Query(AI_OBJ_LINKS(room)->list, 1, 5); item != 0; item = gm_QueryNext()) {
     if (item->count <= 1)
       continue;
     fresh = 1;
@@ -252,7 +252,7 @@ int lc_ProductionRefusal(AIOBJ *store, int good) {
     if (g->in[k] == 0)
       break;
     if (g->in[k] != 0xffff) {
-      item = gm_Query(store->list, 1, 0, g->in[k]);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, g->in[k]);
       if (item == 0 || item->count < g->need[k])
         return TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT;
     }
@@ -431,7 +431,7 @@ int ai_ProductionWindow(AIBLD *bld) {
         col->in[k] = ai_Goods[col->good].in[k];
         col->need[k] = ai_Goods[col->good].need[k];
         if (col->in[k] != 0) {
-          item = gm_Query(store->list, 1, 0, col->in[k]);
+          item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->in[k]);
           if (item == 0)
             col->maxAmount = 0;
           else
@@ -441,7 +441,7 @@ int ai_ProductionWindow(AIBLD *bld) {
         }
       }
       col->maxAmount = ai_Goods[col->good].batch * col->maxAmount;
-      item = gm_Query(store->list, 1, 0, col->good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->good);
       if (item != 0)
         col->stock = gm_ListAmount(store, item);
       else
@@ -897,7 +897,7 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
     ai_ProductionRows[i].slots = rows[store->level.lvl1c][i];
   for (i = 0; i < 2; i++)
     ai_ProdRows2[i].slots = rows2[store->level.lvl1d][i];
-  for (item = gm_Query(store->list, 1, 5); item != 0; item = gm_QueryNext()) {
+  for (item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); item != 0; item = gm_QueryNext()) {
     if ((value == 2 && ai_Goods[item->id].type == 0x17) ||
         (value != 2 && (ai_Goods[item->id].type == 0x17 ||
                        ai_Goods[item->id].type == 0x25))) {
@@ -945,10 +945,10 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
     }
   }
   for (i = 0; i < 16; i++)
-    if (gm_Query(store->list, 1, 0, ai_ProdGoods[i].good) == 0)
+    if (gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdGoods[i].good) == 0)
       ai_ProdGoods[i].good = 0;
   for (i = 0; i < 8; i++)
-    if (gm_Query(store->list, 1, 0, ai_ProdGoods2[i].good) == 0)
+    if (gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdGoods2[i].good) == 0)
       ai_ProdGoods2[i].good = 0;
   any = 0;
   for (i = 0; !any && i < 16; i++)
@@ -967,7 +967,7 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
       if (ai_ProdGoods[i].slider == -1 ||
           ai_ProdGoods[i].slider != d2_PointerObj)
         continue;
-      item = gm_Query(store->list, 1, 0, ai_ProdGoods[i].good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdGoods[i].good);
       if (item == 0)
         break;
       value = item->reserve >= AI_GOODS_RESERVE_QUARTERS ? 0 : item->reserve + 1;
@@ -979,7 +979,7 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
       if (ai_ProdGoods2[i].slider == -1 ||
           ai_ProdGoods2[i].slider != d2_PointerObj)
         continue;
-      item = gm_Query(store->list, 1, 0, ai_ProdGoods2[i].good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdGoods2[i].good);
       if (item == 0)
         break;
       value = item->reserve >= AI_GOODS_RESERVE_QUARTERS ? 0 : item->reserve + 1;
@@ -1111,7 +1111,7 @@ int ai_UpdateMarketGoodsList(AIOBJ *stall, AIOBJ *market) {
 
   for (i = 0; i < 4; i++)
     ai_ProductionRows[i].slots = rows[stall->level.lvl1c][i];
-  for (item = gm_Query(market->list, 1, 5); item != 0; item = gm_QueryNext()) {
+  for (item = gm_Query(AI_OBJ_LINKS(market)->list, 1, 5); item != 0; item = gm_QueryNext()) {
     for (i = 0; i < 16; i++)
       if (ai_ProdGoods[i].good == item->id)
         break;
@@ -1129,7 +1129,7 @@ int ai_UpdateMarketGoodsList(AIOBJ *stall, AIOBJ *market) {
       ai_ProdGoods[i].amount = 0;
   }
   for (i = 0; i < 16; i++) {
-    item = gm_Query(stall->list, 1, 0, ai_ProdGoods[i].good);
+    item = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 0, ai_ProdGoods[i].good);
     if (item != 0) {
       ai_ProdGoods[i].amount = gm_ListAmount(stall, item);
       ai_ProdGoods[i].stock = gm_ListStock(stall, item->id);
@@ -1403,7 +1403,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
 
   for (i = 0; i < 4; i++)
     ai_ProductionRows[i].slots = rows[store->level.lvl1c][i];
-  for (item = gm_Query(store->list, 1, 5); item != 0; item = gm_QueryNext()) {
+  for (item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); item != 0; item = gm_QueryNext()) {
     for (i = 0; i < 16; i++)
       if (ai_ProdGoods[i].good == item->id)
         break;
@@ -1423,7 +1423,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
       ai_ProdGoods[i].amount = gm_ListAmount(store, item);
   }
   for (i = 0; i < 16; i++) {
-    item = gm_Query(store->list, 1, 0, ai_ProdGoods[i].good);
+    item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdGoods[i].good);
     if (item != 0) {
       if (store->id != ob_IMPORTLAGER && store->id != ob_EXPORTLAGER) {
         ai_ProdGoods[i].reserved =
@@ -1446,7 +1446,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
       if (ai_ProdGoods[i].slider == -1 ||
           ai_ProdGoods[i].slider != d2_PointerObj)
         continue;
-      item = gm_Query(store->list, 1, 0, ai_ProdGoods[i].good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdGoods[i].good);
       if (item == 0)
         break;
       value = item->reserve >= AI_GOODS_RESERVE_QUARTERS ? 0 : item->reserve + 1;
@@ -2423,7 +2423,7 @@ void ai_ConstructionWindow(void) {
       }
       pointed = d2_PointerObj;
       if ((seat != 0 &&
-           sv_CheckStock((short *)seat, seat->list,
+           sv_CheckStock((short *)seat, AI_OBJ_LINKS(seat)->list,
                          gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind),
                          ai_TownSlot)) ||
           (seat == 0 &&
@@ -2905,7 +2905,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
             continue;
           good = &ai_Goods[i];
           if (rec != 0)
-            found = gm_Query(rec->list, 1, 0, i);
+            found = gm_Query(AI_OBJ_LINKS(rec)->list, 1, 0, i);
           else
             found = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, i);
           if (found == 0) {
@@ -2923,7 +2923,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
                 txt_Format(text, TXT_TECHTREE_MB, cost, bld, i * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
               } else {
                 treasury = gm_ClassTreasury(b);
-                if (sv_CheckStock((short *)treasury, treasury->list, cost,
+                if (sv_CheckStock((short *)treasury, AI_OBJ_LINKS(treasury)->list, cost,
                                   ai_TownSlot) != 0)
                   ok = 1;
                 txt_Format(text, TXT_TECHTREE_MB_STADT, cost, bld,
@@ -3198,7 +3198,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
       }
     }
     /* the goods columns after the search column: each kind of goods in the room once */
-    item = gm_Query(room->list, 1, 4, 0x17);
+    item = gm_Query(AI_OBJ_LINKS(room)->list, 1, 4, 0x17);
     if (item != 0) {
       do {
         if (item->count > 1) {
@@ -3218,7 +3218,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
         col->in[k] = ai_Goods[col->good].in[k];
         col->need[k] = ai_Goods[col->good].need[k];
         if (col->in[k] != 0) {
-          item = gm_Query(store->list, 1, 0, col->in[k]);
+          item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->in[k]);
           if (item == 0)
             col->maxAmount = 0;
           else
@@ -3228,7 +3228,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
         }
       }
       col->maxAmount = ai_Goods[col->good].batch * col->maxAmount;
-      item = gm_Query(store->list, 1, 0, col->good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->good);
       if (item != 0)
         col->stock = gm_ListAmount(store, item);
       else
@@ -3371,7 +3371,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
       }
     }
     /* the columns: each kind of goods in the room once */
-    item = gm_Query(room->list, 1, 4, 0x17);
+    item = gm_Query(AI_OBJ_LINKS(room)->list, 1, 4, 0x17);
     if (item != 0) {
       do {
         if (item->count > 1) {
@@ -3386,12 +3386,12 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
       } while (item != 0);
     }
     for (c = 0; c < ncols; c++) {
-      item = gm_Query(res->list, 1, 0, ai_ProdColumns_arr[c].good);
+      item = gm_Query(AI_OBJ_LINKS(res)->list, 1, 0, ai_ProdColumns_arr[c].good);
       if (item != 0)
         ai_ProdColumns_arr[c].maxAmount = item->count;
       else
         ai_ProdColumns_arr[c].maxAmount = 0;
-      item = gm_Query(store->list, 1, 0, ai_ProdColumns_arr[c].good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, ai_ProdColumns_arr[c].good);
       if (item != 0)
         ai_ProdColumns_arr[c].stock = gm_ListAmount(store, item);
       else
@@ -3560,7 +3560,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
         ok = 1;
         for (k = 0; ok && k < 4; k++) {
           if (g->in[k] != 0) {
-            item = gm_Query(room->list, 1, 0, g->in[k]);
+            item = gm_Query(AI_OBJ_LINKS(room)->list, 1, 0, g->in[k]);
             if (item == 0 || (item->count != 2 && bld->type != gb_WALDSTUECK))
               ok = 0;
           }
@@ -3581,7 +3581,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
         col->in[k] = ai_Goods[col->good].in[k];
         col->need[k] = ai_Goods[col->good].need[k];
         if (col->in[k] != 0) {
-          item = gm_Query(store->list, 1, 0, col->in[k]);
+          item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->in[k]);
           if (item == 0)
             col->maxAmount = 0;
           else
@@ -3590,7 +3590,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
         }
       }
       col->maxAmount = ai_Goods[col->good].batch * col->maxAmount;
-      item = gm_Query(store->list, 1, 0, col->good);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->good);
       if (item != 0)
         col->stock = gm_ListAmount(store, item);
       else
@@ -6553,7 +6553,7 @@ void ai_OpenStammtisch(AIBLD *bld, AIOBJ *room) {
   AIOBJ *rec;
   HEEVENT *b;
 
-  rec = gm_Query(room->list, 1, 0, ob_STAMMTISCH);
+  rec = gm_Query(AI_OBJ_LINKS(room)->list, 1, 0, ob_STAMMTISCH);
   if (rec != 0) {
     b = he_FindEvent(2, 0, HE_STAMMTISCH, 3, bld->id);
     if (b != 0) {
@@ -6807,7 +6807,7 @@ void ai_DarkCornerBuy(AIBLD *bld, AIOBJ *corner) {
 void ai_DarkCornerTable(AIBLD *bld, AIOBJ *room) {
   AIOBJ *rec;
 
-  rec = gm_Query(room->list, 1, 0, ob_DUNKLE_ECKE);
+  rec = gm_Query(AI_OBJ_LINKS(room)->list, 1, 0, ob_DUNKLE_ECKE);
   if (rec != 0) {
     if (bld->owner == ai_PlayerId) {
       ai_DarkCornerMenu(bld, room, rec);
@@ -6995,7 +6995,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       d2_SetForm(win, 3);
       io_PrintText(TXT_MN_LAGERHAUS_STADTINFOS_UEBERSCHRIFT + 1);
       n = 0;
-      for (item = gm_Query(group1->list, 1, 5); item != 0;
+      for (item = gm_Query(AI_OBJ_LINKS(group1)->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
         stock = gm_FindGoods(city->townSlot, item->id);
         if (stock != 0 && stock->traded != 0) {
@@ -7007,7 +7007,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       n = 0;
       d2_SetForm(win, 4);
       io_PrintText(TXT_MN_LAGERHAUS_STADTINFOS_UEBERSCHRIFT + 2);
-      for (item = gm_Query(group2->list, 1, 5); item != 0;
+      for (item = gm_Query(AI_OBJ_LINKS(group2)->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
         stock = gm_FindGoods(city->townSlot, item->id);
         if (stock != 0 && stock->traded != 0) {
@@ -7281,7 +7281,7 @@ void ai_WineCellarWindow(void) {
 
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\weinkeller");
   own = gm_CharCash(&ai_Chars[ai_PlayerId]);
-  cellar = gm_SumListMoney(sv_PanelShown->list);
+  cellar = gm_SumListMoney(AI_OBJ_LINKS(sv_PanelShown)->list);
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);

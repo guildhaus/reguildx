@@ -23,8 +23,8 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AICHAR, relatives), SIM_FIELD(AICHAR, officeKind), SIM_FIELD(AICHAR, job), SIM_FIELD(AICHAR, jobKind),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, holderId), SIM_FIELD(AIOBJ, cart.escort), SIM_FIELD(AIOBJ, cart.patrolLevel),
-    SIM_FIELD(AIOBJ, cart.patrolOn), SIM_FIELD(AIOBJ, next), SIM_FIELD(AIOBJ, ownerId), SIM_FIELD(AIOBJ, reserve),
-    SIM_FIELD(AIOBJ, list), SIM_FIELD(AIOBJ, feast.essen), SIM_FIELD(AIOBJ, feast.musik),
+    SIM_FIELD(AIOBJ, cart.patrolOn), SIM_FIELD(AIOBJ, ownerId), SIM_FIELD(AIOBJ, reserve),
+    SIM_FIELD(AIOBJ, feast.essen), SIM_FIELD(AIOBJ, feast.musik),
     SIM_SIZE(AIGOOD),         SIM_FIELD(AIGOOD, type),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs), SIM_FIELD(AIBTYPE, apprenticeKind),
@@ -46,6 +46,7 @@ struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 AIBTYPE *ai_BTypesPtr;
 AIOBJ ai_Objects[AI_MAX_OBJECTS];
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
+AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 AIGOOD *ai_Goods;
 unsigned char ai_TownSlot;
 GMTOWN ai_Towns[GM_TOWNS];

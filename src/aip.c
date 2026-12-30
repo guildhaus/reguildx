@@ -1310,7 +1310,7 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
        bld = gm_BuildNext()) {
     if (ai_BTypesPtr[bld->type].level > 1 &&
         (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
-        (o2 = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
+        (o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
         he_FindEvent(2, 0, HE_DUNKLE_ECKE, 3, bld->id) == 0) {
       a->kind = 4;
       a->ref = bld->id;
@@ -1371,7 +1371,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
         if (bld->owner != 0xffff && bld->owner != p->id &&
             ai_BTypesPtr[bld->type].level > 1 &&
             (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
-            (o = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE)) != 0) {
+            (o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_DUNKLE_ECKE)) != 0) {
           shops[n].bld = bld;
           shops[n].obj = o;
           n++;
@@ -1428,7 +1428,7 @@ int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
   if (o == 0)
     return 0;
-  o = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE);
+  o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_DUNKLE_ECKE);
   if (o == 0)
     return 0;
   i = 0;

@@ -1367,7 +1367,7 @@ void init_Betrieb(AIBLD *b) {
   o1 = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
   if (o1 == 0)
     return;
-  st = gm_Query(o1->list, 1, 5);
+  st = gm_Query(AI_OBJ_LINKS(o1)->list, 1, 5);
   if (st == 0)
     return;
   while (st != 0 && ai_Goods[st->id].type == '%')
@@ -3428,7 +3428,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   rec = 0;
   id = o->pickId & INIT_PROTO_MASK;
   kind = o->pickBytes[3];
-  base = ai_SceneObject != 0 ? ai_SceneObject->list : AI_BLD_OBJECTS(ai_pSceneBldg);
+  base = ai_SceneObject != 0 ? AI_OBJ_LINKS(ai_SceneObject)->list : AI_BLD_OBJECTS(ai_pSceneBldg);
   if (kind == 1) {
     g = &ai_Goods[id];
     if (g->type != 2 && g->type != 0x1d && g->type != 0x21 && g->type != 6 &&

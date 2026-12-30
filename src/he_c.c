@@ -4937,7 +4937,7 @@ void he_RunWorkerTheft(HEEVENT *e) {
     if (store != 0) {
       n = 0;
       memset(goods, 0, sizeof(goods));
-      for (g = gm_Query(store->list, 1, 5); g != 0; g = gm_QueryNext())
+      for (g = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); g != 0; g = gm_QueryNext())
         goods[n++] = g;
       if (n != 0 && (g = goods[util_Random(n)]) != 0) {
         price = (int)gm_GoodsPrice(g->id, ai_TownSlot);
@@ -5573,7 +5573,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
               txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * s.item]);
       continue;
     }
-    q = gm_Query(o->list, 2, 6, 0, s.item);
+    q = gm_Query(AI_OBJ_LINKS(o)->list, 2, 6, 0, s.item);
     if (q != 0)
       inStore = gm_ListAmount(o, q);
     else
@@ -5622,7 +5622,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
     o = gm_FindMarketObject(s.item);
     if (o == 0)
       continue;
-    q = gm_Query(o->list, 1, 0, s.item);
+    q = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, s.item);
     if (q != 0)
       amount = gm_ListAmount(o, q);
     else
@@ -5686,7 +5686,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
       s = gm_Markets[pl].goods[i];
       if (s.item == 0)
         continue;
-      q = gm_Query(st->list, 1, 0, s.item);
+      q = gm_Query(AI_OBJ_LINKS(st)->list, 1, 0, s.item);
       if (q == 0)
         continue;
       have = gm_ListAmount(st, q);
@@ -5737,7 +5737,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
       s2 = gm_Markets[pl].goods[i];
       if (s2.item == 0)
         continue;
-      q = gm_Query(st->list, 1, 0, s2.item);
+      q = gm_Query(AI_OBJ_LINKS(st)->list, 1, 0, s2.item);
       if (q == 0)
         continue;
       g = (float)(s2.demand * (1.0f / 14) * (minutes * (1.0 / 60)));
@@ -6534,7 +6534,7 @@ void he_RunBurglary(HEEVENT *ev) {
       cm_SendFieldDeltas();
       if (stall != 0) {
         if (store != 0) {
-          for (it = gm_Query(stall->list, 1, 5); it != 0; it = gm_QueryNext()) {
+          for (it = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5); it != 0; it = gm_QueryNext()) {
             if (util_Random(100) > 0x32 && it->id != ob_MOSCHUS && it->id != ob_LAVENDEL &&
                 it->id != ob_JASMIN && it->id != ob_ROSE && it->id != ob_FLACHS &&
                 it->id != ob_PFLANZENFARBSTOFF && it->id != ob_KROETENAUGE && it->id != ob_FLEDERMAUSBLUT &&
@@ -6740,7 +6740,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
       rec.worth = (int)(worth * 0.1);
       worth = 0;
       if (stall != 0) {
-        for (it = gm_Query(stall->list, 1, 5); it != 0; it = gm_QueryNext()) {
+        for (it = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5); it != 0; it = gm_QueryNext()) {
           amt = (float)gm_ListAmount(stall, it);
           worth += (float)(amt * gm_GoodsPrice(it->id, ai_TownSlot));
         }
@@ -8479,7 +8479,7 @@ void he_RunRobbery(HEEVENT *ev) {
       cm_SendFieldDeltas();
       if (stall != 0) {
         if (store != 0) {
-          for (it = gm_Query(stall->list, 1, 5); it != 0; it = gm_QueryNext()) {
+          for (it = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5); it != 0; it = gm_QueryNext()) {
             if (util_Random(100) > 0x32) {
               amt = gm_ListAmount(stall, it);
               amt = (int)(amt * (n * 0.1));

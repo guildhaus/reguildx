@@ -955,7 +955,7 @@ int ai_MsgJobTime(G14MSG *m) {
   j = js[r];
   o = os[r];
   s = (int)gm_ItemPrice(o->id, o->fill);
-  for (e = gm_Query(o->list, 2, 5, 6); e != 0; e = gm_QueryNext())
+  for (e = gm_Query(AI_OBJ_LINKS(o)->list, 2, 5, 6); e != 0; e = gm_QueryNext())
     s = (int)(gm_ItemPrice(e->id, o->fill) * e->count + s);
   cm_SendMoveObject(-1, -1, o->objId);
   he_SendDueNow(-1, j);
@@ -1590,7 +1590,7 @@ int ai_SellBuildingGoodsShare(AICHAR *c, int *id, float f) {
     *id = b->id;
     o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, k, 0x2a);
     if (o != 0) {
-      for (e = gm_Query(o->list, 1, 5); e != 0 && k < 12; e = gm_QueryNext())
+      for (e = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); e != 0 && k < 12; e = gm_QueryNext())
         a[k++] = e;
       if (k != 0) {
         for (i = 0; i < k; i++) {

@@ -846,7 +846,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
       if (bl) {
         o = gm_Query(AI_BLD_OBJECTS(bl), 2, 6, 0, ob_LAGERFLAECHE);
         if (o) {
-          q = gm_Query(o->list, 2, 6, 0, s1->ref);
+          q = gm_Query(AI_OBJ_LINKS(o)->list, 2, 6, 0, s1->ref);
           if (q && q->count > 1) {
             cm_SendExSellObject(p->netId, o->objId, s1->ref, 1, ai_TownSlot,
                                 0);

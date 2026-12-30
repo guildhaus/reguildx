@@ -4381,11 +4381,11 @@ void main_SettleRound(unsigned short pl) {
       int v;
 
       if (sum[0xc] != 0 && (o = gm_Query(AI_BLD_OBJECTS(p), 2, 6, 0, 0xe8)) != 0 &&
-          (v = gm_SumListAmounts(o->list, ai_TownSlot)) > 0) {
+          (v = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot)) > 0) {
         cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_TownSlot, v);
       }
       if (sum[0xf] != 0 && (o = gm_Query(AI_BLD_OBJECTS(p), 1, 0, 0xf0)) != 0 &&
-          (v = gm_SumListAmounts(o->list, ai_TownSlot)) > 0) {
+          (v = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot)) > 0) {
         cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_TownSlot, v);
       }
     }

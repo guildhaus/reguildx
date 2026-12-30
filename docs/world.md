@@ -39,6 +39,9 @@ The rules:
 - `ai_BuildingViews` (AIBLDVIEW x 256, by the place in `ai_Buildings`): View: a building's scene object, chimney smoke
   effect, production window scroll and a bank's offers for the machine's player. In f3gm.c; save: the offers in the
   trailer; netsum: the offers, `prodScroll` and `smokeEffect` local in the building's row.
+- `ai_ObjectLinks` (AIOBJLINKS x 0x5008, by the place in `ai_Objects`): Derived from the objects' holders: the head of
+  the objects an object holds and the next object of its own list, rebuilt from `ownerId` on load. In f3gmt.c; save:
+  no; netsum: `parent`, `next` in the object's row.
 - `ai_ObjectViews` (AIOBJVIEW x 0x5008, by the place in `ai_Objects`): View: an object's scene object, and a cart's
   man or horse, a View pointer to a World body (as AICHAR `scene`). In f3gmt.c; save: the body by its place in the
   save's order; netsum: finds the carts' bodies of table `pos` by it.
@@ -159,7 +162,6 @@ The rules:
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
-- AIOBJ `list`, `next`: Derived. Rebuilt on load.
 - AIOBJ `cart.job24` (HEEVENT *): Derived: its transport event. Written 0, found again on load.
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.

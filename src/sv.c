@@ -1386,7 +1386,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       n = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, who) +
           sv_PendingMoney;
     } else {
-      n = gm_SumListMoney(gm_PlayerSeat(sv_ResearchClass)->list) +
+      n = gm_SumListMoney(AI_OBJ_LINKS(gm_PlayerSeat(sv_ResearchClass))->list) +
           sv_PendingMoney;
       who = ai_TownSlot;
     }
@@ -4120,10 +4120,10 @@ void sv_RefreshPanel(void) {
       (bld = gm_BuildQuery(1, 1, sv_SelectedItemObj->cart.job24->transport.goal)) != 0)
     io_PrintText((intptr_t)"$Y$Z%s",
                  bld->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
-  load = gm_Query(sv_SelectedItemObj->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+  load = gm_Query(AI_OBJ_LINKS(sv_SelectedItemObj)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
   if (load == 0)
     return;
-  goods = gm_Query(load->list, 1, 5);
+  goods = gm_Query(AI_OBJ_LINKS(load)->list, 1, 5);
   if (goods == 0)
     return;
   q = sv_PanelWidgets;
@@ -5664,13 +5664,13 @@ void sv_DrawItemNames(void) {
   D3RECT box;
 
   if (sv_PanelShown != 0) {
-    list = sv_PanelShown->list;
+    list = AI_OBJ_LINKS(sv_PanelShown)->list;
   } else {
     if (ai_FallbackBuilding == 0)
       return;
     q = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 1, 0, ob_AUSSEN_RAUM);
     if (q != 0)
-      list = q->list;
+      list = AI_OBJ_LINKS(q)->list;
     else
       list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   }
@@ -5686,7 +5686,7 @@ void sv_DrawItemNames(void) {
     }
   }
   if (sv_PanelShown != 0)
-    list = sv_PanelShown->list;
+    list = AI_OBJ_LINKS(sv_PanelShown)->list;
   else if (ai_FallbackBuilding != 0)
     list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   for (q = gm_Query(list, 2, 5, 6); q != 0; q = gm_QueryNext()) {

@@ -228,7 +228,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
     store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
     n = 0;
     if (store != 0) {
-      for (item = gm_Query(store->list, 1, 5); item != 0;
+      for (item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
         if (item->count > 1) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, item->id + 0xdf,
@@ -247,7 +247,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
     store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
     n = 0;
     if (store != 0) {
-      for (item = gm_Query(store->list, 1, 5); item != 0;
+      for (item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); item != 0;
            item = gm_QueryNext()) {
         if (item->count >= 1) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, item->id + 0xdf,
@@ -267,7 +267,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
     store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_POTENTIAL, 6);
     n = 0;
     for (i = 0; i < gm_KindObjNum; i++) {
-      item = gm_Query(store->list, 1, 0, gm_KindObjs[n]);
+      item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, gm_KindObjs[n]);
       if (item != 0 && item->count > 1) {
         o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, gm_KindObjs[n] + 0xdf,
                           d2_LastWindow);
@@ -430,11 +430,11 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
       n = 0;
       s = d2_Objs_ptr[tabs[d2_arRadios[g].sel]].user;
       if (s != 0)
-        s = gm_Query(s->list, 1, 0, ob_POTENTIAL);
+        s = gm_Query(AI_OBJ_LINKS(s)->list, 1, 0, ob_POTENTIAL);
       else
         s = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
       if (s != 0) {
-        for (e = gm_Query(s->list, 1, 5); e != 0; e = gm_QueryNext(), n++) {
+        for (e = gm_Query(AI_OBJ_LINKS(s)->list, 1, 5); e != 0; e = gm_QueryNext(), n++) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, e->id + 0xdf,
                             d2_LastWindow);
           objs[n] = o;
@@ -580,7 +580,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   ok = btns[0];
   del = btns[1];
   n = cnt[cart->id - 0x134];
-  s = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+  s = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
   a = gm_ListStock(s, 0);
   for (i = 0; i < 3; i++)
     objs1[i] = -1;

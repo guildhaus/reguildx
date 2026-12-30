@@ -598,7 +598,7 @@ void ai_PlanSlots(AICHAR *ch, AIOBJ *b) {
           m = n;
         s->make = m;
         x = gm_FindMarketObject(s->item);
-        if (x && (o = gm_Query(x->list, 1, 0, s->item)) != 0) {
+        if (x && (o = gm_Query(AI_OBJ_LINKS(x)->list, 1, 0, s->item)) != 0) {
           if (gm_ListAmount(x, o) -
                   (int)(gm_ListStock(x, o->id) * (unsigned)o->reserve / AI_GOODS_RESERVE_QUARTERS) >=
               5)
@@ -1132,7 +1132,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
   if (!(ch->flags1c8 & AI_CHF_DEPOSITS_ORDERED) && ai_BTypesPtr[ch->workplace->type].kind != gt_WALDSTUECK) {
-    for (o = gm_Query(a->list, 1, 4, 0x17); o; o = gm_QueryNext()) {
+    for (o = gm_Query(AI_OBJ_LINKS(a)->list, 1, 4, 0x17); o; o = gm_QueryNext()) {
       if (o->count == 1) {
         AIMSG msg;
 
@@ -1179,7 +1179,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
           if (r < ai_Goods[ai_arEntries[i].item].batch + ai_arEntries[i].amount)
             break;
           if (ai_Goods[ai_arEntries[i].item].type == 0x17) {
-            o2 = gm_Query(c->list, 1, 0, ai_arEntries[i].item);
+            o2 = gm_Query(AI_OBJ_LINKS(c)->list, 1, 0, ai_arEntries[i].item);
             if (!o2 || o2->count < ai_Goods[ai_arEntries[i].item].batch)
               break;
           } else if (!ai_HasMaterials(ch, &ai_arEntries[i], 1)) {
@@ -1204,7 +1204,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
       r = gm_FreeCapacity(x, ai_arEntries[i].item, 1000000);
       if (r >= ai_Goods[ai_arEntries[i].item].batch + ai_arEntries[i].amount) {
         if (ai_Goods[ai_arEntries[i].item].type == 0x17) {
-          o2 = gm_Query(c->list, 1, 0, ai_arEntries[i].item);
+          o2 = gm_Query(AI_OBJ_LINKS(c)->list, 1, 0, ai_arEntries[i].item);
           if (!o2 || o2->count < ai_Goods[ai_arEntries[i].item].batch)
             continue;
         } else if (!ai_HasMaterials(ch, &ai_arEntries[i], 1)) {
@@ -1243,7 +1243,7 @@ check:
         if (ai_BTypesPtr[ch->workplace->type].kind == gt_WALDSTUECK) {
           ai_arEntries[i].flags |= 0x10;
         } else {
-          o2 = gm_Query(c->list, 1, 0, ai_arEntries[i].item);
+          o2 = gm_Query(AI_OBJ_LINKS(c)->list, 1, 0, ai_arEntries[i].item);
           if (!o2 || o2->count < ai_Goods[ai_arEntries[i].item].batch)
             ai_arEntries[i].flags = (ai_arEntries[i].flags & ~8) | 0x10;
         }
@@ -3091,7 +3091,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
   int i, j, k, m, found;
 
   ai_NEntries_pt7 = 0;
-  for (it = gm_Query(a->list, 1, 5); it; it = gm_QueryNext()) {
+  for (it = gm_Query(AI_OBJ_LINKS(a)->list, 1, 5); it; it = gm_QueryNext()) {
     if (it->count > 1 && ai_NEntries_pt7 < 32) {
       ai_arEntries[ai_NEntries_pt7].item = it->id;
       for (i = 0; i < 4; i++)
@@ -3236,7 +3236,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     }
   }
   for (i = 0; i < ai_NEntries_pt7; i++) {
-    o = gm_Query(b->list, 1, 0, ai_arEntries[i].item);
+    o = gm_Query(AI_OBJ_LINKS(b)->list, 1, 0, ai_arEntries[i].item);
     if (!o)
       ai_arEntries[i].amount = 0;
     else
@@ -3244,7 +3244,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     ai_arEntries[i].capacity = gm_FreeCapacity(b, ai_arEntries[i].item, 1000000);
   }
   for (j = 0; j < ai_NSlots; j++) {
-    o = gm_Query(b->list, 1, 0, ai_Slots[j].item);
+    o = gm_Query(AI_OBJ_LINKS(b)->list, 1, 0, ai_Slots[j].item);
     if (!o) {
       ai_Slots[j].amount = 0;
     } else {
@@ -3469,7 +3469,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
     for (bld = gm_BuildQuery(1, 0, gb_KONTOR); bld; bld = gm_BuildNext()) {
       o = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_IMPORTLAGER, 6);
       if (o) {
-        for (it = gm_Query(o->list, 1, 5); it; it = gm_QueryNext()) {
+        for (it = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); it; it = gm_QueryNext()) {
           q = gm_FindGoods(bld->townSlot, it->id);
           if (q && q->traded) {
             price = gm_GoodsPrice(it->id, (unsigned char)bld->townSlot);
@@ -3499,7 +3499,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
             ai_Slots[i].sellerAmount = gm_ListAmountById(o, it->id);
             if (i == ai_NSlots)
               ai_NSlots++;
-            it2 = gm_Query(o->list, 1, 5);
+            it2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5);
             while (it2 && it2 != it)
               it2 = gm_QueryNext();
           }
@@ -3507,7 +3507,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
         }
         o2 = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_IMPORTLAGER, 6);
         if (o2) {
-          for (it = gm_Query(o2->list, 1, 5); it; it = gm_QueryNext()) {
+          for (it = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 5); it; it = gm_QueryNext()) {
             q = gm_FindGoods(bld->townSlot, it->id);
             if (q && q->traded) {
               price = gm_ItemPrice(it->id, 100);
@@ -3538,7 +3538,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
                     gm_FreeCapacity(o2, it->id, 1000000);
                 if (i == ai_NEntries_pt7)
                   ai_NEntries_pt7++;
-                it2 = gm_Query(o->list, 1, 5);
+                it2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5);
                 while (it2 && it2 != it)
                   it2 = gm_QueryNext();
               }
@@ -3555,7 +3555,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
     if (gm_BuildingClass(bld->type) == 2) {
       o = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_LAGERFLAECHE, 6);
       if (o) {
-        for (it = gm_Query(o->list, 1, 5); it; it = gm_QueryNext()) {
+        for (it = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); it; it = gm_QueryNext()) {
           q = gm_FindGoods(ai_TownSlot, it->id);
           if (q && q->traded) {
             price =
@@ -3586,7 +3586,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
             ai_Slots[i].sellerAmount = gm_ListAmountById(o, it->id);
             if (i == ai_NSlots)
               ai_NSlots++;
-            it2 = gm_Query(o->list, 1, 5);
+            it2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5);
             while (it2 && it2 != it)
               it2 = gm_QueryNext();
           }
@@ -5215,7 +5215,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   gm_BuildingGoodsList(ch->workplace, &stB, 0);
   for (j = 0; j < ai_NSlots; j++) {
     if ((ai_Slots[j].flags & 6) &&
-        (o = gm_Query(b->list, 1, 0, ai_Slots[j].item)) != NULL) {
+        (o = gm_Query(AI_OBJ_LINKS(b)->list, 1, 0, ai_Slots[j].item)) != NULL) {
       unsigned int quarters = AI_GOODS_RESERVE_QUARTERS;
 
       if (o->reserve != quarters) {
@@ -5229,7 +5229,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   if (kind == gt_MINE || kind == gt_WALDSTUECK || kind == gt_STEINBRUCH) {
     for (i = 0; i < ai_NEntries_pt7; i++) {
       if (!(ai_arEntries[i].flags & 6) &&
-          (o = gm_Query(b->list, 1, 0, ai_arEntries[i].item)) != NULL &&
+          (o = gm_Query(AI_OBJ_LINKS(b)->list, 1, 0, ai_arEntries[i].item)) != NULL &&
           o->reserve != 0) {
         v = 0;
         cm_BeginFieldBlock(o, o->objId);
@@ -5275,9 +5275,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.dst[k + 3] = -1;
         }
         gm_CartGoodsList(car, &rec);
-        market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+        market = gm_Query(AI_OBJ_LINKS(car)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         if (!market)
-          market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+          market = gm_Query(AI_OBJ_LINKS(car)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         sold = 0;
         for (i = 0; i < rec.capacity; i++) {
           if (!rec.item[i])
@@ -5686,7 +5686,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.dst[k + 3] = -1;
         }
         gm_CartGoodsList(car, &rec);
-        market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+        market = gm_Query(AI_OBJ_LINKS(car)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         sold = 0;
         for (i = 0; i < rec.capacity; i++) {
           if (!rec.item[i])
@@ -5990,7 +5990,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                 msg.dst[i + 3] = -1;
             }
             gm_CartGoodsList(car, &rec);
-            market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+            market = gm_Query(AI_OBJ_LINKS(car)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
             for (i = 0; i < rec.capacity; i++) {
                 if (rec.item[i]) {
                     sprintf(buf, "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i Einheiten %s entladen",
@@ -6145,7 +6145,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
         msg.dst[i + 3] = -1;
       }
       gm_CartGoodsList(car, &rec);
-      market = gm_Query(car->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+      market = gm_Query(AI_OBJ_LINKS(car)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
       for (i = 0; i < rec.capacity; i++) {
         if (rec.item[i]) {
           sprintf(buf,

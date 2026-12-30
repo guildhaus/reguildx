@@ -702,7 +702,7 @@ comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
     if (builtin.cpu.arch == .x86) {
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
-        std.debug.assert(@sizeOf(c.AIOBJ) == 0x3b);
+        std.debug.assert(@sizeOf(c.AIOBJ) == 0x33);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
         std.debug.assert(@sizeOf(c.AIBTYPE) == 0x24d);
         std.debug.assert(@sizeOf(c.AIGOOD) == 0x41);
@@ -858,12 +858,12 @@ pub const Master = struct {
 };
 
 /// r at the end of the list, as gm_CreateObject links a new object
-fn append(list: *align(1) [*c]c.AIOBJ, r: *c.AIOBJ) void {
+fn appendTo(w: World, list: *align(1) [*c]c.AIOBJ, r: *c.AIOBJ) void {
     const head: ?*c.AIOBJ = list.*;
     if (head) |first| {
         var last = first;
-        while (@as(?*c.AIOBJ, last.next)) |next| last = next;
-        last.next = r;
+        while (@as(?*c.AIOBJ, w.links(last).next)) |next| last = next;
+        w.links(last).next = r;
     } else {
         list.* = r;
     }
@@ -1639,7 +1639,7 @@ pub const MoneyHolder = union(enum) {
         return switch (h) {
             .player => |p| cField(p.raw, "inventory"),
             .building => |b| w.objectsOf(b),
-            .object => |o| cField(o.raw, "list"),
+            .object => |o| &w.links(o.raw).list,
         };
     }
 
@@ -1677,6 +1677,8 @@ pub const World = struct {
     chars: []c.AICHAR,
     building_types: []const c.AIBTYPE = &.{},
     objects: []c.AIOBJ = &.{},
+    /// each object's place among the lists, by its place in objects (ai_ObjectLinks)
+    object_links: []c.AIOBJLINKS = &.{},
     object_types: []const c.AIGOOD = &.{},
     player_records: []the_world.PlayerRecord = &.{},
     title_groups: []const u8 = &.{},
@@ -1722,6 +1724,7 @@ pub const World = struct {
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
             .objects = &c.ai_Objects,
+            .object_links = &c.ai_ObjectLinks,
             .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
             .player_records = the_world.player_records,
             .title_groups = &c.gm_TitleGroups,
@@ -2018,7 +2021,7 @@ pub const World = struct {
     pub fn money(w: World, h: MoneyHolder) i32 {
         var sum: i32 = 0;
         var at: ?*c.AIOBJ = h.list(w).*;
-        while (at) |o| : (at = o.next) {
+        while (at) |o| : (at = w.links(o).next) {
             if (o.id == w.currency and w.isMoney(o)) sum +%= o.count;
         }
         return sum;
@@ -2043,11 +2046,11 @@ pub const World = struct {
         var paying: ?*c.AIOBJ = null;
         if (payer) |h| {
             if (w.money(h) < n) return error.NoMoney;
-            const o = firstOf(h.list(w).*, w.currency) orelse return error.NoMoney;
+            const o = w.firstOf(h.list(w).*, w.currency) orelse return error.NoMoney;
             if (o.count < n) return error.NoMoney;
             paying = o;
         }
-        const taking = if (payee) |h| firstOf(h.list(w).*, w.currency) else null;
+        const taking = if (payee) |h| w.firstOf(h.list(w).*, w.currency) else null;
         if (payee != null and taking == null) {
             const counters_ok = w.object_counters != null;
             const freed = if (paying) |o| o.count - n <= 0 else false;
@@ -2067,14 +2070,19 @@ pub const World = struct {
         }
     }
 
+    /// the object's place among the lists, o one of objects
+    fn links(w: World, o: *const c.AIOBJ) *c.AIOBJLINKS {
+        return &w.object_links[(@intFromPtr(o) - @intFromPtr(w.objects.ptr)) / @sizeOf(c.AIOBJ)];
+    }
+
     fn objectsOf(w: World, b: Building) *[*c]c.AIOBJ {
         return &w.building_objects[(@intFromPtr(b.raw) - @intFromPtr(w.buildings.ptr)) / @sizeOf(the_world.Building)];
     }
 
-    fn firstOf(head: [*c]c.AIOBJ, proto: u16) ?*c.AIOBJ {
+    fn firstOf(w: World, head: [*c]c.AIOBJ, proto: u16) ?*c.AIOBJ {
         // as gm_Query(list, 1, 0, proto): the list itself, not the lists its objects hold
         var at: ?*c.AIOBJ = head;
-        while (at) |o| : (at = o.next) {
+        while (at) |o| : (at = w.links(o).next) {
             if (o.id == proto) return o;
         }
         return null;
@@ -2091,14 +2099,15 @@ pub const World = struct {
     fn removeObject(w: World, list: *align(1) [*c]c.AIOBJ, o: *c.AIOBJ) void {
         // as f3gmt.c gm_RemoveObject of o's prototype, whose first object o is; gm_FreeList unlinks a held list
         // without freeing its records, gm_FreeObjectExtra frees only a cart's route
-        o.list = null;
+        const l = w.links(o);
+        l.list = null;
         if (list.* == o) {
-            list.* = o.next;
+            list.* = l.next;
         } else {
             var at: ?*c.AIOBJ = list.*;
-            while (at) |prev| : (at = prev.next) {
-                if (prev.next == o) {
-                    prev.next = o.next;
+            while (at) |prev| : (at = w.links(prev).next) {
+                if (w.links(prev).next == o) {
+                    w.links(prev).next = l.next;
                     break;
                 }
             }
@@ -2110,7 +2119,7 @@ pub const World = struct {
     fn createObject(w: World, h: MoneyHolder, r: *c.AIOBJ, proto: u16, n: i32) void {
         // as f3gmt.c gm_CreateObject for a prototype without start values of its own
         const counters = w.object_counters.?;
-        append(h.list(w), r);
+        appendTo(w, h.list(w), r);
         r.id = proto;
         r.objId = counters.next_id.*;
         counters.next_id.* += 1;
@@ -2119,8 +2128,7 @@ pub const World = struct {
         r.count = n;
         r.fill = c.AI_OBJ_FULL;
         r.flags13 = 0;
-        r.list = null;
-        r.next = null;
+        w.links(r).* = .{};
         counters.in_use.* += 1;
         cField(r, "kindData").* = @splat(0);
     }
@@ -2140,7 +2148,7 @@ pub const World = struct {
     /// Whether the building has the room, as lcdom.c ai_FeastWindow asks for the music room, the stage it offers
     /// musicians for (gm_Query).
     pub fn hasRoom(w: World, b: Building, r: HomeRoom) bool {
-        return firstOf(w.objectsOf(b).*, @backingInt(r)) != null;
+        return w.firstOf(w.objectsOf(b).*, @backingInt(r)) != null;
     }
 
     pub const ObjectError = error{ObjectsFull};
@@ -2167,7 +2175,7 @@ pub const World = struct {
 
     /// Whether the building has the piece, as the choices ask (gm_Query of the list itself).
     pub fn hasPiece(w: World, b: Building, p: BuildingPiece) bool {
-        return firstOf(w.objectsOf(b).*, @backingInt(p)) != null;
+        return w.firstOf(w.objectsOf(b).*, @backingInt(p)) != null;
     }
 
     /// A new piece at the end of the building's objects, as addRoom adds a room: the upgrade's stage 0 (he_c.c
@@ -2451,6 +2459,7 @@ pub const TestWorld = struct {
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
     objects: [8]c.AIOBJ = @splat(.{}),
+    object_links: [8]c.AIOBJLINKS = @splat(.{}),
     object_types: [object_types]c.AIGOOD = @splat(.{}),
     player_records: [c.AI_PLAYER_RECORDS]the_world.PlayerRecord = @splat(std.mem.zeroes(the_world.PlayerRecord)),
     title_groups: [c.GM_TITLES]u8 = @splat(0),
@@ -2491,6 +2500,7 @@ pub const TestWorld = struct {
             .chars = &t.chars,
             .building_types = &t.building_types,
             .objects = &t.objects,
+            .object_links = &t.object_links,
             .object_types = &t.object_types,
             .player_records = &t.player_records,
             .title_groups = &t.title_groups,
@@ -2784,7 +2794,7 @@ pub const TestWorld = struct {
         r.* = .{ .id = currency, .objId = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
         r.ownerId = h.id();
         r.holderId = h.holderId();
-        append(h.list(t.world()), r);
+        appendTo(t.world(), h.list(t.world()), r);
         t.objects_in_use += 1;
         return .{ .raw = r };
     }
@@ -2797,7 +2807,7 @@ pub const TestWorld = struct {
     pub fn listIds(t: *TestWorld, h: MoneyHolder, out: []i32) []i32 {
         var n: usize = 0;
         var at: ?*c.AIOBJ = h.list(t.world()).*;
-        while (at) |o| : (at = o.next) {
+        while (at) |o| : (at = t.world().links(o).next) {
             if (n == out.len) break;
             out[n] = o.objId;
             n += 1;
@@ -2807,10 +2817,12 @@ pub const TestWorld = struct {
 
     /// All object records and the object counters as bytes: equal before and after shows that nothing wrote any.
     pub fn objectsAndCountersBytes(t: *const TestWorld) [objects_and_counters_size]u8 {
-        return std.mem.toBytes(t.objects) ++ std.mem.toBytes(t.next_object_id) ++ std.mem.toBytes(t.objects_in_use);
+        return std.mem.toBytes(t.objects) ++ std.mem.toBytes(t.object_links) ++ std.mem.toBytes(t.next_object_id) ++
+            std.mem.toBytes(t.objects_in_use);
     }
 
-    const objects_and_counters_size = @sizeOf(@FieldType(TestWorld, "objects")) + 2 * @sizeOf(c_int);
+    const objects_and_counters_size = @sizeOf(@FieldType(TestWorld, "objects")) +
+        @sizeOf(@FieldType(TestWorld, "object_links")) + 2 * @sizeOf(c_int);
 
     /// Record i as a used building of the type gb_HAUS, owner its master too, without a name.
     pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
@@ -2906,7 +2918,7 @@ pub const TestWorld = struct {
 
     fn addRoom(t: *TestWorld, i: usize, id: i32, proto: u16, b: Building) Object {
         t.objects[i] = .{ .id = proto, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
-        append(t.world().objectsOf(b), &t.objects[i]);
+        appendTo(t.world(), t.world().objectsOf(b), &t.objects[i]);
         t.objects_in_use += 1;
         return .{ .raw = &t.objects[i] };
     }
@@ -3194,6 +3206,8 @@ test "game: ai_Chars, ai_Buildings and ai_Objects" {
     try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
     try std.testing.expectEqual(@as([*]c.AIOBJ, &c.ai_Objects), w.objects.ptr);
     try std.testing.expectEqual(@as(usize, max_objects), w.objects.len);
+    try std.testing.expectEqual(@as([*]c.AIOBJLINKS, &c.ai_ObjectLinks), w.object_links.ptr);
+    try std.testing.expectEqual(@as(usize, max_objects), w.object_links.len);
     try std.testing.expectEqual(@as(usize, 0), w.object_types.len);
     try std.testing.expectEqual(@as(usize, c.AI_PLAYER_RECORDS), w.player_records.len);
     try std.testing.expectEqual(@as(usize, c.GM_TITLES), w.title_groups.len);
@@ -3847,7 +3861,7 @@ test "money: the currency's objects of the list, not other goods, not a held lis
     var t: TestWorld = .{};
     const s = moneyWorld(&t);
     try std.testing.expectEqual(@as(i32, 0), s.w.money(s.p));
-    const first = t.addMoney(0, s.p, 300);
+    _ = t.addMoney(0, s.p, 300);
     _ = t.addMoney(1, s.p, 20);
     const other = t.addMoney(2, s.p, 4000);
     other.raw.id = c.ob_EISEN;
@@ -3858,7 +3872,7 @@ test "money: the currency's objects of the list, not other goods, not a held lis
     _ = t.world();
     // money in the list of an object of the list
     const held = t.addMoney(3, .{ .building = s.b.building }, 1);
-    first.raw.list = held.raw;
+    t.object_links[0].list = held.raw;
     try std.testing.expectEqual(@as(i32, 320), s.w.money(s.p));
     try std.testing.expectEqual(@as(i32, 1), s.w.money(s.b));
 }
@@ -3898,7 +3912,7 @@ test "moveMoney: the payer's object unlinked from the middle of its list, its re
     p.raw.inventory = before.raw;
     _ = t.addMoney(1, s.p, 70);
     const after = t.addGoods(2, 901, 623);
-    t.objects[1].next = after.raw;
+    t.object_links[1].next = after.raw;
     t.objects_in_use = 3;
     // the table is full but for the record the payer frees
     for (t.objects[3..]) |*o| o.id = c.ob_EISEN;
@@ -3970,6 +3984,7 @@ test "moveMoney: refusals change nothing" {
         .building_objects = &t.building_objects,
         .chars = &t.chars,
         .objects = &t.objects,
+        .object_links = &t.object_links,
         .object_types = &t.object_types,
         .currency = TestWorld.currency,
     };

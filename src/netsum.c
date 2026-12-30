@@ -118,7 +118,7 @@ static void ns_WalkObjects(const AIOBJ *list, int bld, int chr, int parent, NSOB
   NSOBJPLACE *p;
   int k;
 
-  for (o = list; o != 0; o = o->next) {
+  for (o = list; o != 0; o = AI_OBJ_LINKS(o)->next) {
     k = ns_ObjSlot(o);
     if (k < 0 || ns_ObjFound[k]) {
       s->broken++;
@@ -132,9 +132,9 @@ static void ns_WalkObjects(const AIOBJ *list, int bld, int chr, int parent, NSOB
     p->bld = bld;
     p->chr = chr;
     p->parent = parent;
-    p->next = o->next != 0 ? o->next->objId : -1;
-    if (o->list != 0 && depth < NS_MAX_OBJ_DEPTH)
-      ns_WalkObjects(o->list, bld, chr, o->objId, s, depth + 1);
+    p->next = AI_OBJ_LINKS(o)->next != 0 ? AI_OBJ_LINKS(o)->next->objId : -1;
+    if (AI_OBJ_LINKS(o)->list != 0 && depth < NS_MAX_OBJ_DEPTH)
+      ns_WalkObjects(AI_OBJ_LINKS(o)->list, bld, chr, o->objId, s, depth + 1);
   }
 }
 

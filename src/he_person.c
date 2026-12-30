@@ -2955,7 +2955,7 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
     if (store == 0)
       store = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (store != 0) {
-      for (good = gm_Query(store->list, 1, 5); good != 0;
+      for (good = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); good != 0;
            good = gm_QueryNext()) {
         amount = (int)(gm_ListAmount(store, good) * 0.25f);
         if (amount < 1)
@@ -4948,8 +4948,8 @@ void he_RunInnSim(HEEVENT *e) {
     AIOBJ *bar = gm_Query((void *)AI_BLD_OBJECTS(inns[n].inn), 2, 0, ob_LAGERFLAECHE, 6);
 
     if (bar != 0) {
-      inns[n].drink1 = gm_Query(bar->list, 1, 0, ob_KOERNERMAHZEIT);
-      inns[n].drink2 = gm_Query(bar->list, 1, 0, ob_DUENNBIER);
+      inns[n].drink1 = gm_Query(AI_OBJ_LINKS(bar)->list, 1, 0, ob_KOERNERMAHZEIT);
+      inns[n].drink2 = gm_Query(AI_OBJ_LINKS(bar)->list, 1, 0, ob_DUENNBIER);
     }
     n++;
     inns[n].inn = gm_BuildNext();

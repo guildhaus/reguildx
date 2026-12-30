@@ -148,8 +148,8 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   rec->recipes[0].good = m->proto.plr.id;
   place = gm_Query(AI_BLD_OBJECTS(o), 2, 6, 0, ob_POTENTIAL);
   if (place != 0) {
-    while (place->list != 0)
-      gm_RemoveObject(&place->list, place->list->id);
+    while (AI_OBJ_LINKS(place)->list != 0)
+      gm_RemoveObject(&AI_OBJ_LINKS(place)->list, AI_OBJ_LINKS(place)->list->id);
   }
   rec->recipes[0].progress = m->value;
   if (place != 0)
@@ -256,7 +256,7 @@ int ahm_RemoveRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
     if (q->good == m->id) {
       sp = gm_Query(AI_BLD_OBJECTS(obj), 2, 6, 0, ob_POTENTIAL);
       if (sp != 0)
-        gm_RemoveObject(&sp->list, m->id);
+        gm_RemoveObject(&AI_OBJ_LINKS(sp)->list, m->id);
       r->recipes[i].good = 0;
       r->recipes[i].progress = 0.0f;
       return 1;
@@ -350,7 +350,7 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
     for (i = 6; i != 0; i--) {
       if (q->good != 0) {
         if (sp != 0)
-          gm_RemoveObject(&sp->list, q->good);
+          gm_RemoveObject(&AI_OBJ_LINKS(sp)->list, q->good);
         q->good = 0;
         q->progress = 0.0f;
       }

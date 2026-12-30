@@ -3181,25 +3181,25 @@ int ls_FixupAfterLoad(void) {
         if (AI_BLD_OBJECTS(bld) == 0) {
           AI_BLD_OBJECTS(bld) = o;
         } else {
-          for (last = AI_BLD_OBJECTS(bld); last->next != 0; last = last->next)
+          for (last = AI_BLD_OBJECTS(bld); AI_OBJ_LINKS(last)->next != 0; last = AI_OBJ_LINKS(last)->next)
             ;
-          last->next = o;
+          AI_OBJ_LINKS(last)->next = o;
         }
       } else if (obj != 0) {
-        if (obj->list == 0) {
-          obj->list = o;
+        if (AI_OBJ_LINKS(obj)->list == 0) {
+          AI_OBJ_LINKS(obj)->list = o;
         } else {
-          for (last = obj->list; last->next != 0; last = last->next)
+          for (last = AI_OBJ_LINKS(obj)->list; AI_OBJ_LINKS(last)->next != 0; last = AI_OBJ_LINKS(last)->next)
             ;
-          last->next = o;
+          AI_OBJ_LINKS(last)->next = o;
         }
       } else {
         if (chr->inventory == 0) {
           chr->inventory = o;
         } else {
-          for (last = chr->inventory; last->next != 0; last = last->next)
+          for (last = chr->inventory; AI_OBJ_LINKS(last)->next != 0; last = AI_OBJ_LINKS(last)->next)
             ;
-          last->next = o;
+          AI_OBJ_LINKS(last)->next = o;
         }
       }
     }

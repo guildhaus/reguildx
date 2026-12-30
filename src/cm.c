@@ -2352,7 +2352,7 @@ int cm_CheckMoveGoods(G17MSG *m) {
     if (b != 0)
       list = &AI_BLD_OBJECTS(b);
     else if (o != 0)
-      list = &o->list;
+      list = &AI_OBJ_LINKS(o)->list;
     else
       list = &c->inventory;
     if (gm_SumSlotAmounts(*list, m->moveGoods.town) - m->moveGoods.amount < 0)
@@ -2380,7 +2380,7 @@ int cm_CheckSellObject(G17MSG *m) {
     if (b != 0)
       list = &AI_BLD_OBJECTS(b);
     else if (o != 0)
-      list = &o->list;
+      list = &AI_OBJ_LINKS(o)->list;
     else
       list = &c->inventory;
     p = gm_Query(*list, 1, 0, m->sell.item);
@@ -2908,7 +2908,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       if (y->id == ob_LAGERFLAECHE || y->id == ob_IMPORTLAGER || y->id == ob_EXPORTLAGER ||
           y->id == ob_LAGERFLAECHE_ALLGEMEIN || y->id == ob_LAGERFLAECHE_TRANSPORT)
         ys = y;
-      p = &y->list;
+      p = &AI_OBJ_LINKS(y)->list;
       r1 = gm_ObjectBuildingOwner(y);
       if (r1 == 0)
         return 1;
@@ -2959,7 +2959,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       if ((y2 != 0 || y->id == ob_LAGERFLAECHE_TRANSPORT) &&
           gm_FreeCapacity(y, m->sell.item, m->sell.count) < m->sell.count)
         return 1;
-      q = &y->list;
+      q = &AI_OBJ_LINKS(y)->list;
       r2 = gm_ObjectBuildingOwner(y);
     } else {
       q = &z->inventory;
@@ -3128,7 +3128,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   pp = g->need;
   for (i = 4; i != 0; i--, pp++) {
     if (pp[4] != 0) {
-      o = gm_Query(y->list, 1, 0, pp[4]);
+      o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, pp[4]);
       if (o != 0) {
         if (n >= gm_ListAmount(y, o) / *pp)
           n = gm_ListAmount(y, o) / *pp;
@@ -3148,7 +3148,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   }
   for (i = 0; i < 4; i++) {
     if (g->in[i] != 0) {
-      o = gm_Query(y->list, 1, 0, g->in[i]);
+      o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, g->in[i]);
       if (o == 0) {
         cm_KeepValue(8, 0);
         if (s != 0)
@@ -3160,10 +3160,10 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
       if (st != 0)
         st->daily[1] += g->batch * n;
       if (o->count == 0)
-        gm_RemoveObject(&y->list, g->in[i]);
+        gm_RemoveObject(&AI_OBJ_LINKS(y)->list, g->in[i]);
     }
   }
-  o = gm_Query(y->list, 1, 0, m->make.item);
+  o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, m->make.item);
   if (o != 0) {
     o->count += g->batch * n;
   } else {
@@ -3217,7 +3217,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   if (x != 0)
     from = &AI_BLD_OBJECTS(x);
   else if (y != 0)
-    from = &y->list;
+    from = &AI_OBJ_LINKS(y)->list;
   else
     from = &z->inventory;
   m->move.to = cm_ResolveId(m->move.to);
@@ -3226,17 +3226,17 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   if (x != 0)
     to = &AI_BLD_OBJECTS(x);
   else if (y != 0)
-    to = &y->list;
+    to = &AI_OBJ_LINKS(y)->list;
   else
     to = &z->inventory;
   m->move.objId = cm_ResolveId(m->move.objId);
   prev = 0;
-  for (y = *from; y != 0; y = y->next) {
+  for (y = *from; y != 0; y = AI_OBJ_LINKS(y)->next) {
     if (y->objId == m->move.objId) {
       if (prev == 0)
-        *from = y->next;
+        *from = AI_OBJ_LINKS(y)->next;
       else
-        prev->next = y->next;
+        AI_OBJ_LINKS(prev)->next = AI_OBJ_LINKS(y)->next;
       break;
     }
     prev = y;
@@ -3244,7 +3244,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   if (y == 0)
     return 1;
   y->ownerId = m->move.to;
-  y->next = *to;
+  AI_OBJ_LINKS(y)->next = *to;
   *to = y;
   if (s != 0)
     s->state = CM_SLOT_DONE;
@@ -3262,12 +3262,12 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
     return 1;
   if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
-  o = gm_Query(y->list, 1, 0, m->removeGoods.item);
+  o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, m->removeGoods.item);
   if (o == 0)
     return 1;
   if (o->count != 1)
     return 1;
-  gm_RemoveObject(&y->list, m->removeGoods.item);
+  gm_RemoveObject(&AI_OBJ_LINKS(y)->list, m->removeGoods.item);
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;
@@ -4292,7 +4292,7 @@ int cm_ExRemoveOwned(G17MSG *m, G17STAT *s) {
     else {
       obj = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, m->remove.objId);
       if (obj != 0)
-        r = gm_RemoveOwned(&obj->list, m->remove.entry);
+        r = gm_RemoveOwned(&AI_OBJ_LINKS(obj)->list, m->remove.entry);
       else
         return -2;
     }
@@ -4303,7 +4303,7 @@ int cm_ExRemoveOwned(G17MSG *m, G17STAT *s) {
     if (r != 0)
       return r;
   } else if (obj != 0) {
-    r = gm_RemoveOwned(&obj->list, m->remove.entry);
+    r = gm_RemoveOwned(&AI_OBJ_LINKS(obj)->list, m->remove.entry);
     if (r != 0)
       return r;
   } else

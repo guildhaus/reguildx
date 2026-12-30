@@ -316,7 +316,7 @@ void he_RunExtraction(HEEVENT *ev) {
       ev->extraction.unitLeft = (int)(amount - n * factor);
       while (ev->extraction.unitLeft <= 0) {
         gm_FindById(0, &from, 0, ev->extraction.source);
-        stock = gm_Query(from->list, 1, 0, ev->extraction.good);
+        stock = gm_Query(AI_OBJ_LINKS(from)->list, 1, 0, ev->extraction.good);
         gm_FindById(0, &to, 0, ev->extraction.store);
         if (stock == 0) {
           txt_Format(text, TXT_NEV_VORKOMMEN_ERSCHOEPFT,
@@ -500,7 +500,7 @@ void he_RunProduktion(HEEVENT *ev) {
             p->production.lacking == 0) {
           gm_FindById(0, &store, 0, p->production.store);
           mainObj = gm_BuildingMainObject(bld);
-          if (gm_Query(store->list, 1, 0, p->production.good) != 0 &&
+          if (gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, p->production.good) != 0 &&
               gm_FreeCapacity(store, p->production.good, 1) == 0) {
             txt_Format(text, TXT_NEV_PRODUKTION_LAGERSLOT_VOLL, bld,
                        p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -630,7 +630,7 @@ void he_RunProduktion(HEEVENT *ev) {
       he_FreeEvent(ev);
       return;
     }
-    if (gm_Query(store->list, 1, 0, p->production.good) != 0 &&
+    if (gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, p->production.good) != 0 &&
         gm_FreeCapacity(store, p->production.good, 1) == 0) {
       txt_Format(text, TXT_NEV_PRODUKTION_LAGERSLOT_VOLL, bld,
                  p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -643,7 +643,7 @@ void he_RunProduktion(HEEVENT *ev) {
       g = (&ai_Goods[p->production.good]);
       for (i = 0; i < 4; i++) {
         if (g->in[i] != 0) {
-          o = gm_Query(store->list, 1, 0, g->in[i]);
+          o = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, g->in[i]);
           if (o == 0 || gm_ListAmount(store, o) < g->need[i])
             goto lacking;
         }
@@ -670,7 +670,8 @@ void he_RunProduktion(HEEVENT *ev) {
         }
         if (units != 0)
           p->production.slot = he_ProductionSent(cm_SendMakeGoods(p->production.store, p->production.good, units));
-        else if (p->production.slot == HE_PRODUCTION_NONE && gm_Query(store->list, 1, 0, p->production.good) == 0)
+        else if (p->production.slot == HE_PRODUCTION_NONE &&
+                 gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, p->production.good) == 0)
           p->production.slot =
               he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->production.good, 0, ai_TownSlot, 0));
         ev->workClock = ev->end;
@@ -866,7 +867,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
       return;
     }
     gm_FindById(0, &src, 0, s->newDepositSearch.source);
-    for (found = gm_Query(src->list, 1, 4, 0x17); found != 0;
+    for (found = gm_Query(AI_OBJ_LINKS(src)->list, 1, 4, 0x17); found != 0;
          found = gm_QueryNext()) {
       if (found->count == 1)
         break;
@@ -881,7 +882,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
         ok = 1;
         for (j = 0; ok && j < 4; j++) {
           if (g->in[j] != 0 && g->in[j] != found->id) {
-            o = gm_Query(src->list, 1, 0, g->in[j]);
+            o = gm_Query(AI_OBJ_LINKS(src)->list, 1, 0, g->in[j]);
             if (o == 0 || o->count < 2)
               ok = 0;
           }
@@ -1052,7 +1053,7 @@ void he_RunTrade(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   }
-  cargo = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
+  cargo = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
   /* the port's: another object under the cart's id (a desynced game's) has no cargo area, which the original took
      as given and crashed on; never in a synced game */
   if (cargo == 0) {
@@ -1067,10 +1068,10 @@ void he_RunTrade(HEEVENT *ev) {
   }
   if (found == 0) {
     if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
-      for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
+      for (g = gm_Query(AI_OBJ_LINKS(cargo)->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
         cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
     } else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
-      for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
+      for (g = gm_Query(AI_OBJ_LINKS(cargo)->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
         cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
     }
     if (!moved)
@@ -1085,7 +1086,7 @@ void he_RunTrade(HEEVENT *ev) {
   if (found != 0) {
     for (i = 0; i < slots; i++) {
       if (t->trade.sell[i] != 0 && t->trade.sellBuilding[i] == bld->id) {
-        g = gm_Query(cargo->list, 1, 0, t->trade.sell[i]);
+        g = gm_Query(AI_OBJ_LINKS(cargo)->list, 1, 0, t->trade.sell[i]);
         if (g != 0) {
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
             store = gm_FindMarketObject(t->trade.sell[i]);
@@ -1125,7 +1126,7 @@ void he_RunTrade(HEEVENT *ev) {
         else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
           store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
         if (store != 0) {
-          g = gm_Query(store->list, 1, 0, t->trade.buy[i]);
+          g = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, t->trade.buy[i]);
           if (g == 0)
             continue;
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)

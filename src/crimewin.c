@@ -815,7 +815,7 @@ void ai_StorageContact(AIBLD *building, AIOBJ *room) {
     click = ai_ClickedObject;
     if (click != 0) {
       if (click == lager)
-        ai_StorageWindow(building, sv_PanelShown->list);
+        ai_StorageWindow(building, AI_OBJ_LINKS(sv_PanelShown)->list);
       else if (click == transport)
         ai_OpenTransport(building);
       else if (click == ausruesten)
@@ -1715,7 +1715,7 @@ void ai_GuildHallListener(AIBLD *bld, AIOBJ *room) {
     }
     if (ai_ClickedObject != 0 && (ai_BuildingPerms & GM_PERM_WORK) != 0) {
       if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, sv_PanelShown->list);
+        ai_StorageWindow(bld, AI_OBJ_LINKS(sv_PanelShown)->list);
       else if (ai_ClickedObject == ausruesten)
         ai_EquipWindow(bld);
       else if (ai_ClickedObject == razzia)

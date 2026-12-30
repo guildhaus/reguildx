@@ -269,7 +269,7 @@ void ai_GuildCashWindow(AIBLD *bld) {
   int win;
 
   room = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(room->list, ai_TownSlot);
+  money = gm_SumListAmounts(AI_OBJ_LINKS(room)->list, ai_TownSlot);
   win = d2_OpenForm(0, 0, "locations\\zunfthaus\\gildenkasse");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
@@ -722,7 +722,7 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   text = 0;
   type = &ai_BTypesPtr[bld->type];
   box = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZUNFTKASSE);
-  cash = gm_SumListAmounts(box->list, ai_TownSlot);
+  cash = gm_SumListAmounts(AI_OBJ_LINKS(box)->list, ai_TownSlot);
   worth = gm_CharCash(&ai_Chars[ai_PlayerId]);
   if (type->kind == gt_ZUNFTHAUS_PARFUMEURE && ai_Chars[ai_PlayerId].secondOffice == 0x1e)
     master = 1;

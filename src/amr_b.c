@@ -933,7 +933,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return 0;
     g = &ai_Goods[obj->id];
     if (g->type == 2 || g->type == 6) {
-      if (gm_Query(obj->list, 1, 0, o1->ref))
+      if (gm_Query(AI_OBJ_LINKS(obj)->list, 1, 0, o1->ref))
         return 0;
       bld = gm_FindBuildingById(obj->ownerId);
       if (!bld)
@@ -949,10 +949,10 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
           break;
       if (i >= t->objCount)
         return 0;
-      if (t->treeNeeds[i][0] && !gm_Query(obj->list, 1, 0, t->treeNeeds[i][0]))
+      if (t->treeNeeds[i][0] && !gm_Query(AI_OBJ_LINKS(obj)->list, 1, 0, t->treeNeeds[i][0]))
         return 0;
       k = t->treeNeeds[i][1];
-      if (k && !gm_Query(obj->list, 1, 0, k))
+      if (k && !gm_Query(AI_OBJ_LINKS(obj)->list, 1, 0, k))
         return 0;
     }
   } else if (o2->kind == 4) {
@@ -3456,7 +3456,7 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
   if (f == 2 && s1->kind == 2) {
     bld = gm_FindMarketObject(s1->ref);
     if (bld != 0) {
-      obj = gm_Query(bld->list, 1, 0, s1->ref);
+      obj = gm_Query(AI_OBJ_LINKS(bld)->list, 1, 0, s1->ref);
       if (obj != 0 && gm_ListAmount(bld, obj) >= 1) {
         money = gm_CharCurrency(p, ai_TownSlot);
         if (s1->fvalue > 0.0f && s1->fvalue < 1.0f)
@@ -4016,7 +4016,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (b == 0)
     return 0;
   o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(o->list, ai_TownSlot);
+  money = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
   ord_GetStatistics(&d);
   rec = ai_Buildings;
   for (n = 0x100; n != 0; n--, rec++) {
@@ -4218,7 +4218,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (y == 0)
     return 0;
   o = gm_Query(AI_BLD_OBJECTS(y), 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(o->list, ai_TownSlot);
+  money = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
   if (!(y->marks & AIBLD_FL_REPAIR) && y->condition < util_Random(0x40) + 0x25) {
     s1.kind = 4;
     s1.ref = y->id;
@@ -4341,7 +4341,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o = gm_PlayerSeat(1);
   if (o == 0)
     return 0;
-  money = gm_SumListAmounts(o->list, ai_TownSlot);
+  money = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
   if (!(y->marks & AIBLD_FL_REPAIR) && y->condition < util_Random(0x40) + 0x25) {
     s1.kind = 4;
     s1.ref = y->id;
@@ -4457,7 +4457,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (b == 0)
     return 0;
   o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(o->list, ai_TownSlot);
+  money = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
   if (money < (util_Random(3000) + 1000) * 32)
     return 0;
   rec = ai_Buildings;
@@ -5582,7 +5582,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (bl == 0)
     return 0;
   o = gm_Query(AI_BLD_OBJECTS(bl), 2, 6, 0, ob_ZUNFTKASSE);
-  money = gm_SumListAmounts(o->list, ai_TownSlot);
+  money = gm_SumListAmounts(AI_OBJ_LINKS(o)->list, ai_TownSlot);
   lvl = bl->condition;
   credit = 0;
   if (lvl < util_Random(0x10) + 0x32 && !(bl->marks & AIBLD_FL_REPAIR)) {
