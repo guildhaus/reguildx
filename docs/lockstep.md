@@ -92,7 +92,12 @@ forbids `@sin` and its kin in cmd/.
 Each machine shows the shared world its own way: its camera, its shown scene, its interiors, its windows, its sounds
 and the drawing between ticks (docs/drawing.md). Nothing shared reads any of it:
 - nothing shared runs per frame or reads frame time, the camera, the shown scene or a draw-only field;
-- positions inside buildings are each machine's: an interior is loaded only where it is shown;
+- positions inside buildings are each machine's: an interior is loaded only where it is shown; a body's shared place
+  there is its scene, queue, spot and hand (docs/simulation.md, the interiors);
+- a machine's own bodies (a display script's figures, a stand-in, a cutscene's copies, a shown fight's copies after
+  its end) take list slots after the shared ones; shared code never finds them, and shared walks never meet them;
+- a cutscene runs on a copy of its party and sends nothing: a question's answer is the player's input
+  (`CMSYS_PARTY_ANSWER`); a fight is simulated on every machine whether or not it is shown;
 - news is a local output (`he_Notice`), never a message; every machine counts the event id it would have taken;
 - display scripts, idle animations, flames and fight sounds draw from the presentation generator or rand();
 - what a player picks on the screen becomes a message, which carries no matrix.

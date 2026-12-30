@@ -12,12 +12,14 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   his `worth.equip` and `worth.stall` too), objects (by objId), offices, player records, the global row (id counters,
   simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the town's rating and
   statistics, the cannon balls in flight, ...), town positions and the walk state the walks read (`pos`:
-  docs/network.md, the desync record), parties, markets, the errands (`errand`), the shared kinds' events (`sevt`), the
-  other events (`evt`) and the fights (`fight`: each running fight's simulation with its sides, orders, fields taken,
-  bombs and ground, its fighters' copies with their walk state, the outcomes by their party's record).
+  docs/network.md, the desync record), parties (`party`: the record and its shared run's stage, deadline, humans
+  asked, those done, answers, phase, generator and kind's state), markets, the errands (`errand`), the shared kinds'
+  events (`sevt`), the other events (`evt`) and the fights (`fight`: each slot's fight with its clock, generator,
+  sides, orders, the goods' holders, fields taken, bombs, thrown pots and ground, its fighters' copies with their
+  walk state, the outcomes by their party's record).
 - **Not in the total**: the local fields (`loc`: a news box whole, which only its human's machine has, the job state
   and errand groups outside an owned business, a human's own job, the round's figures, a bank's credit offers, a
-  party's stage on this machine; presentation) and rand() (`rnd`).
+  party's cutscene on this machine: `done`, `window`, `stage`; presentation) and rand() (`rnd`).
 - The server compares the totals (session.zig `Hashes`) and reports the first minute that differs and the first that
   agrees again; a game that left is not waited for.
 - tools/netsum_diff.zig names the first differing field: `zig build netsum-diff -- <log> ...`; on desync records
@@ -41,15 +43,24 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 
 ## The test player and test setups
 
-The test player (src/zig/testplay.zig documents the script format and every command; src/testplay.c issues them)
-plays a script of commands at game times: `year <y> <hh>:<mm> <COMMAND> <args> expect <outcome>`. netsim's
-`--testplayer K=FILE` gives it to player k. The scripts are tests/testplay/p0.txt and p1.txt (the two-player run),
-p2.txt (the third player of a run with a leaver) and sp.txt (single player). Commands name things by stable
-identifiers (`<type>.<n>`, the player's n-th building of a type in the order they were built). Dialog commands run
-a dialog's button code, including its waits, at a frame of the game screen: a screen above it (the player's own duel
-or scene) holds them, as it holds a player's clicks. One still held five game minutes after its time is traced
-(`testplayer: waits for the game screen`), and netsim names it when the run ends first. `VISIT` shows a building's
-interior on the test player's machine alone, as a click does: netsim otherwise loads no interior, and an interior is each machine's presentation.
+The test player (src/zig/testplay.zig documents the script format and every command; src/testplay.c issues them) plays a
+script of commands at game times: `year <y> <hh>:<mm> <COMMAND> <args> expect <outcome>`. netsim's `--testplayer K=FILE`
+gives it to player k. The scripts are tests/testplay/p0.txt and p1.txt (the two-player run), p2.txt (the third player of
+a run with a leaver) and sp.txt (single player). Commands name things by stable identifiers (`<type>.<n>`, the player's
+n-th building of a type in the order they were built). Dialog commands run a dialog's button code, including its waits,
+at a frame of the game screen: a screen above it (the player's own duel or scene) holds them, as it holds a player's
+clicks. One still held five game minutes after its time is traced (`testplayer: waits for the game screen`), and netsim
+names it when the run ends first. `VISIT` shows a building's interior on the test player's machine alone, as a click
+does: netsim otherwise loads no interior, and an interior is each machine's presentation.
+
+The parties and fights have verbs that bring them at a known time, each run shared and checked on every machine: FIGHT,
+HOSTFIGHT (a fight the player hosts without being in it; between computers decided at once), GUARDFIGHT (the guards'
+bounty), LOSSFIGHT (a sure weapon loss), BOMBFIGHT (a thrown pot and its crater), CAPTURE with the end dialog's choice
+and AICAPTURE (a computer's capture), DUEL and OFFICEDUEL, WEDDING and SCENE (the other kinds), TRIAL, AUCTION with BID,
+and DEATH, whose mode plays on as the insured, picks the heir in the family tree, or leaves the heir to the default.
+CANNON fires a ball that every machine flies and lands. OPINION sets the player's opinion of a building's workers; the
+checks DAMAGED (a riot's damage) and STAYED (the round's quit roll) send nothing. tests/testplay/load.txt is the test
+player of the game loaded from the scripted run's quicksave (a save in a party's run, below).
 
 What a computer does only by a rare draw or after years (a fight, a kidnapping, an attack, a haunting, a theft), a
 window's order of a human's crime building, a demolition and a trial's sentence, the test player sends as that

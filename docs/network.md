@@ -182,7 +182,8 @@ day end and recording are those of a network game, without a lookahead.
 
 - **The clock** follows the game's settings. The game reports them before a TURN_DONE when they change
   (`CMSYS_SOLO_CLOCK`): the game seconds per clock update (0 while the clock stands: paused, a scene, a cutscene, the
-  day end, the open run of a council, a trial, a duel, an auction, a birth or a death, docs/simulation.md), the ticks
+  day end, the open run of a council, a trial, a fight, a duel, an auction, a birth or a death, docs/simulation.md), the
+  ticks
   per update and whether the day ends at 23:00 (not in the tutorial). The session counts ticks at that rate and sends
   `CMMSG_TIME` when a minute is complete. A paced turn carries the ticks whose wall time has passed (at most
   `TB_FRAME_TICKS`; a longer stall is dropped); an unpaced turn carries one tick.
@@ -195,6 +196,22 @@ day end and recording are those of a network game, without a lookahead.
 - `GAME_SOLO()` (f3gm.h) names the rules where single player differs on purpose. A single player game sets
   `ai_NumPlayers` to 1.
 - A path without a connection exists only for the engine's start and the menus.
+
+## Parties and fights on the wire
+
+Every party runs shared (docs/simulation.md, parties and fights): its decisions and its end are made in place on every
+machine, and what travels is what one machine alone makes:
+- a party's record changes by the original's messages (a new party 0x27, a leave 0x2a, the cancel 0x58, the ready
+  0x59, the master change 0x65): a window or an event outside a shared region sends them, the shared code applies
+  them in place; the postponement (`CMSYS_PARTY_POSTPONE`, 0x45) is made in place only;
+- a player's answer to a party's run (`CMSYS_PARTY_ANSWER`, 0x4d): an answer slot's bits or that his slot is done,
+  tagged with the run's phase; one for a phase or a run that has ended is refused;
+- a fight's player orders (0x50, 0x51) and single player's pause key (`CMSYS_FIGHT_PAUSE`, 0x48), applied in their
+  fight at the turn. A fight's own orders and commands are made in its step on every machine and never sent.
+
+An older recording's party messages are refused on arrival, their numbers kept so that no other shifts: the scene
+party notice (`CMSYS_PARTY_NOTICE`, 17), the party end (`CMSYS_PARTY_END`, 0x46) and a fight member's ready
+(`CMSYS_FIGHT_READY`, 0x47). Nothing sends the cutscene record 0x26.
 
 ## A player who leaves
 

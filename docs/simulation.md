@@ -239,28 +239,29 @@ ready and the cancel; its end comes in its shared run (below). No machine drops 
 shared region these messages apply in place: a new party takes its id from every machine's counter and its seed from
 simrng. A send applied in place never goes on the wire, so no change applies twice. A cutscene runs on a copy of the
 record, so a machine that still owes it when the end comes runs it from a kept copy. No cutscene sends: what a player
-answers in it goes out as his input (`CMSYS_PARTY_ANSWER`, below), and no machine waits in it for another. The
-message numbers 0x26 (the cutscene record, which nothing sends), `CMSYS_PARTY_NOTICE` and `CMSYS_PARTY_END` (both
-refused) stay reserved, so that no other number shifts. The members' and the host's links to the party (`partyId`)
-clear at its end, not at a cutscene's.
+answers in it goes out as his input (`CMSYS_PARTY_ANSWER`, below), and no machine waits in it for another.
+docs/network.md has the messages that travel and the old ones refused. The members' and the host's links to the party
+(`partyId`) clear at its end, not at a cutscene's.
 
 A party's decisions before its time run in the minute step on every machine (`cm_DecideParties`), in the events'
 region, by ascending id:
 - An ownerless party gets the human of the first index still playing as its host.
-- Within the hour before its time, while not ready and while its human host plays, the ready check: a human member in
-  another party postpones it by 30 minutes; a host who is no member gives way to the first human member (5 minutes);
-  then the ready, which sets the members' `partyId`; a refused ready postpones it by 30 minutes. A postponement to
-  22:00 or later goes on by 9 hours.
+- Within the hour before its time, while not ready and while its human host plays, the ready check
+  (`cm_CutsceneReady`): a member gone leaves it, and so does a human member in another party, but for a party whose
+  members are its own (flags 0x80), which that postpones by 30 minutes; a host who is no member gives way to the first
+  human member, else a computer member (5 minutes); then the ready, which sets the members' `partyId`; a refused ready
+  postpones it by 30 minutes. A postponement to 22:00 or later goes on by 9 hours.
 - Then the kind's check; its news are notices, its changes in place; 0 cancels the party.
 
-A party of a kind that runs shared (`cm_SharedKinds`: the picture show, the council, the trial, the duel, the execution,
-the wedding, the birth, the death, the bankruptcy, the auction and the sale) is then run on every machine
-(`cm_StepPartyRun`): once its time has passed it opens, and the bookings that need no answer apply (the kind's open
-function: the child's kind, the death's outcome with its revival or forfeit). At its end the rest apply in place (the
-kind's resolve function, split from the original's run function) and the party ends, with no end message. A kind that
-asks nothing ends in the minute step after its opening. The council, the trial, the duel, the auction, the birth and the
-death ask: their run fixes at its opening the humans it asks (an answer slot each, `CMPARTYRUN.asked`) and a deadline in
-the game's ticks (`tb_GameTicks`), so that the answer time is the same at every game speed:
+Every party kind runs shared (`cm_SharedKinds`: the picture show, the council, the trial, the fight, the duel, the
+execution, the wedding, the birth, the death, the bankruptcy, the auction and the sale): after its decisions the party
+is run on every machine (`cm_StepPartyRun`): once its time has passed it opens, and the bookings that need no answer
+apply (the kind's open function: the child's kind, the death's outcome with its revival or forfeit). At its end the rest
+apply in place (the kind's resolve function, split from the original's run function) and the party ends, with no end
+message. A kind that asks nothing ends in the minute step after its opening. The council, the trial, the fight, the
+duel, the auction, the birth and the death ask: their run fixes at its opening the humans it asks (an answer slot each,
+`CMPARTYRUN.asked`) and a deadline in the game's ticks (`tb_GameTicks`), so that the answer time is the same at every
+game speed:
 - the council: each human member still playing whose office's column has votes for him (`cm_CouncilQuestions`), 1500
   ticks (21 s, the original vote dialogs' time) per vote of the most asked one, at most 6;
 - the death and the birth: their host (the dead person, the parent), the cutscene before the question as it plays
@@ -281,6 +282,7 @@ the game's ticks (`tb_GameTicks`), so that the answer time is the same at every 
   shots come at the end of the first phase. The hit that takes a duellist under a fifth of his life downs him, which
   ends the duel (the original checked before the hit: the next shot at him downed him, also a miss, and that hit's
   damage was not taken);
+- the fight: its start dialog and a capture's question (the fight between machines, below);
 - each with 72 ticks (1 s, the longest lookahead) for the answer's way.
 
 What the original asked a player in the cutscene is asked while the run is open, on the machine of the player who
@@ -320,54 +322,61 @@ a duel whose duellist died before it opened is called off, while one who dies si
 him did, unasked, the bookings on him coming to nothing, a day end in a council's session makes no second one, and an
 heir picked who died or is no longer one the family tree offers (a living child older than 10) gives way to the default
 heir; a human playing with no heir left forfeits the estate and starts anew, as one without an adult relative, and the
-death's event finds the successor of a human who left. Each record runs once: the trial's, the duel's and the auction's
-party ends at its run's end. Single player's clock stands while such a run is open (`cm_PartyRunsHold`, in the clock its
-game reports, docs/network.md), as the original's stood in those cutscenes: one player waits for nobody, and the hold
-follows the shared state, so a replay holds alike.
+death's event finds the successor of a human who left. Each record runs once: every party ends at its run's end. Single
+player's clock stands while such a run is open (`cm_PartyRunsHold`, in the clock its game reports, docs/network.md), as
+the original's stood in those cutscenes: one player waits for nobody, and the hold follows the shared state, so a replay
+holds alike.
 
-Per frame each machine decides only what is its own for the other kinds: whether it runs the party once its time has
-come, the run, the owed runs and the end (`cm_UpdateParties`).
+Per frame each machine does only what is its own (`cm_UpdateParties`): it asks its player the open runs' questions and
+shows the cutscenes it owes.
 
-**The fight between machines** (cmfight.c): a fight runs shared on every machine (`cm_SharedKinds`, kind 3).
-- Its run opens in the minute step. A fight without a human member playing is decided at once by strength, in place
-  (`cm_FightQuick`). Else the fight takes one of `CM_FIGHTS` slots (one per human player: a human is in one ready
-  party at a time) and is built headless in its slot's scene, one of the last `D3_FIGHT_SCENES`, which no interior
-  or cutscene takes (d3_tools.c `d3t_FindFreeScene`): its walk map, its bodies (flag 0x8000), its cells. The slot a
-  fight takes is the next one whose fight has ended, on every machine alike.
-  With no slot free the run waits unopened, the party kept. So does a fight one of whose fighters is in a fight built
-  (`cm_FightCanOpen`), until that one's end: a character fights in one fight at a time, as in the original, which ran
-  one fight at a time. Fights pick their fighters apart (a building's workers defend it while some of them raid
-  elsewhere; a gang at a gathering place meets two others), so without the wait one character could be in two.
+**The fight between machines** (cmfight.c): a fight (kind 3) runs shared on every machine like any party.
+- Its run opens in the minute step. A fight whose attackers or attacker's building are gone, or whose carts hold
+  nothing, is called off (`cm_FightAdmit`). A fight without a human member playing is decided at once by strength, in
+  place, from the region's stream (`cm_FightQuick`).
+- Else the fight takes one of `CM_FIGHTS` slots (one per human player: a human is in one ready party at a time) and
+  is built headless in its slot's scene: its walk map, its bodies (flag 0x8000), its cells. The slot a fight takes is
+  the next one whose fight has ended, on every machine alike. With no slot free the run waits unopened, the party
+  kept. So does a fight one of whose fighters is in a fight built (`cm_FightCanOpen`), until that one's end: a
+  character fights in one fight at a time, as in the original, which ran one fight at a time. Fights pick their
+  fighters apart (a building's workers defend it while some of them raid elsewhere; a gang at a gathering place meets
+  two others), so without the wait one character could be in two.
+- A fight's state lives in a store (`CMFIGHT`) with a scene of its own, `D3_FIGHT_SCENE0` + the store's index: the
+  last `D3_FIGHT_SCENES` (55 to 63), which no interior or cutscene takes (d3_tools.c `d3t_FindFreeScene`). There is a
+  store per slot and one more, the kept store. The globals of the original's one fight hold one store at a time
+  (`cm_FightSwitch`): the one whose code runs, else the one this machine shows, else none.
 - Phase 0 is the start dialog: every human member playing is asked, until the intro's length, 120 s and a margin
   have passed (`CM_FIGHT_INTRO_MS`); the attacker's 1 settles, a raided defender's 10 / 50 / 90 offers that share.
   At its end every machine draws the offer's acceptance and the computer defender's escort roll from the run's
   generator and books the loot in place (`cm_FightSettle`).
-- Phase 1 is the fight, which keeps the run open until it is over (`CMSHAREDKIND.busy`). Per tick (`cm_FightTick`)
-  every running fight steps in its own scene with its own generator (`cm_FightEnter`): the computers' orders (a
-  human's who left the game too), the winner check, every member's orders, poison, turning, bombs. Its messages
-  are made on every machine and applied at the step's end. The player's orders and the pause are messages applied
-  at the turn, in their fight. A fight body's action callback runs in its fight's state (`cm_FightActionCB`); its
-  walk is stepped and avoids the others as a body of the shown scene, at the cutscene's speed (ch.c
+- Phase 1 is the fight, which keeps the run open until it is over (`CMSHAREDKIND.busy`): a winner, or the countdown's
+  end. Per tick (`cm_FightTick`) every running fight steps in its own scene with its own generator (`cm_FightEnter`):
+  the computers' orders (a human's who left the game too), the winner check, every member's orders, poison, turning,
+  bombs. Its messages (0x4e, 0x50, 0x51, 0x55) are made on every machine and applied at the step's end
+  (`cm_FightLocal`, cm.c `cm_FightFlush`), never sent. The player's orders and single player's pause are messages
+  applied at the turn, in their fight. A fight body's action callback runs in its fight's state (`cm_FightActionCB`);
+  its walk is stepped and avoids the others as a body of the shown scene, at the cutscene's speed (ch.c
   `ch_WalkSpeedFactor`).
 - Phase 2 follows a won capture whose attacker is a human (`cm_FightCaptures`): he is asked what becomes of the
   building until 120 s and a margin have passed; without an answer it is 0, honour.
 - At the run's end every machine books the end in place (`cm_FightFinish`), drawing from the run's generator: the
   weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
-  bounty. Then it carries the fighters' health back and drops the scene, unless it shows it: then the fight's state,
-  its scene and its copies, local from then on, leave the slot for the kept fight's place until the outro has played
-  (`cm_FightKeep`), and the slot takes that place's scene, one more than the slots. The dropped scene is free again
-  (`d3if_FreeScene`).
-- The globals of the original's one fight hold one fight at a time (`cm_FightSwitch`): the one whose code runs, else
-  the one this machine shows, else none.
+  bounty. Then it carries the fighters' health back (`cm_FightClose`) and drops the bodies and the scene, which is free
+  again (`d3if_FreeScene`), unless this machine shows the fight: then its copies become local (`ch_MakeLocal`) and its
+  store swaps with the kept store (`cm_FightKeep`), so that the end dialog and the outro show them where they are,
+  while the slot, free on every machine, takes the store that was kept.
+- What every machine booked is netsum's fight outcome by the party's record (`cm_FightOutcome`): the winner, the
+  start's loot, the health carried back, the weapons lost, the end's choice and value.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the
-  start dialog's phase), the dialog as its answer, the fight loop, the end dialog and the outro.
+  start dialog's phase), the dialog as its answer, the fight loop, the end dialog and the outro. Its sounds and texts
+  play only there (`cm_Sim.shown`).
 - The holder of a cart's goods the fighters pick up is the fight's own (`cm_WareHolder`); the loot reaches every
   machine by the end's sales.
 - No decision reads a fighter's model. One who escaped is gone by his hidden flag; the shadow dagger's holder is
   unseen while no enemy stands within reach (`cm_Unseen`, from the bodies' positions); the display hides him by this
   machine's viewer alone.
 - The end dialog shows the booked end (`cm_FightEndDialog`); on the attacker's machine it asks phase 2's question.
-- Each fight's ground is saved once its map is built, in a buffer of its own (`cm_FightGround`).
+- Each fight's ground is saved once its map is built, in a buffer of its own (`cm_FightGround`), which its path
+  searches restore. A thrown bomb's crater lands in the fight's floor at the cell it fell on.
 
-**A duel** runs shared (`cm_SharedKinds`, below in the parties), its cutscene shown on each human duellist's machine
-while it runs.
+The cannon balls, the interiors and the bodies of a machine's own display are under the fixed sim tick, above.
