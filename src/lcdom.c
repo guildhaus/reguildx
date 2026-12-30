@@ -433,7 +433,7 @@ void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
     return;
   }
   ch = row->ch;
-  if (ch != 0 && ch->health != 0) {
+  if (ch != 0 && ch->lifeState != 0) {
     io_CharacterName(ch->id, 1, 1, text);
     d2_SetObjText(row->text, text);
     d2_Objs_ptr[row->text].centred = 1;
@@ -822,11 +822,11 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       gm_BuildingBalance(bld, ai_PlayerId, balance);
       io_PrintText(TXT_MN_PERSONALBUCH_STATISTIK + 2, balance[3]);
       master = gm_FindCharacterByMaster(bld);
-      if (master != 0 && master->id != ai_PlayerId && master->health != 0 &&
+      if (master != 0 && master->id != ai_PlayerId && master->lifeState != 0 &&
           masterRow.icon == -1) {
         masterRow.ch = master;
         ai_FillPersonnelRow(master, &masterRow, 0);
-      } else if ((master == 0 || master->health == 0) && masterRow.icon != -1) {
+      } else if ((master == 0 || master->lifeState == 0) && masterRow.icon != -1) {
         masterRow.ch = 0;
         ai_DomizilFreeRow(&masterRow);
         fireButton = -1;
@@ -896,7 +896,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
           if (d2_ClickId != -1) {
             if (d2_PointerObj == hireMasterButton && hireMasterButton != -1 &&
                 (ai_GameFlags & GAME_TUTORIAL) == 0) {
-              if (master == 0 || master->health == 0) {
+              if (master == 0 || master->lifeState == 0) {
                 for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
                      job = he_NextEvent())
                   if (job->hireJob == 0)
@@ -1689,11 +1689,11 @@ void ai_HelperBook(AIBLD *bld, char *model) {
         }
       }
       master = gm_FindCharacterByMaster(bld);
-      if (master != 0 && master->id != ai_PlayerId && master->health != 0 &&
+      if (master != 0 && master->id != ai_PlayerId && master->lifeState != 0 &&
           masterRow.icon == -1) {
         masterRow.ch = master;
         ai_FillPersonnelRow(master, &masterRow, 0);
-      } else if ((master == 0 || master->health == 0) && masterRow.icon != -1) {
+      } else if ((master == 0 || master->lifeState == 0) && masterRow.icon != -1) {
         masterRow.ch = 0;
         ai_DomizilFreeRow(&masterRow);
         dismissButton = -1;

@@ -372,7 +372,7 @@ int ai_DecideAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
       do {
         if (cnt[i] >= lim) {
           o = gm_FindChar(ids[i]);
-          if (o != 0 && o->kind != AICHAR_DEAD && o->health != 0) {
+          if (o != 0 && o->kind != AICHAR_DEAD && o->lifeState != 0) {
             k = o->officeKind;
             if (k != 13 && k != 27 && k != 15 && k != 21) {
               m->kind = 7;
@@ -451,7 +451,7 @@ int ai_DecideCloseAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
       do {
         if (cnt[i] >= lim) {
           o = gm_FindChar(ids[i]);
-          if (o != 0 && o->kind != AICHAR_DEAD && o->health != 0) {
+          if (o != 0 && o->kind != AICHAR_DEAD && o->lifeState != 0) {
             k = o->officeKind;
             if (k != 13 && k != 27 && k != 15 && k != 21) {
               m->kind = 7;

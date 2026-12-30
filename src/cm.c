@@ -1744,7 +1744,7 @@ int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int no
   else
     m.go.text[0] = 0;
   ch = gm_FindChar(charId);
-  if (ch != 0 && ch->health == 0)
+  if (ch != 0 && ch->lifeState == 0)
     return -1;
   if (noObject == 0 && objId == -1) {
     o = 0;
@@ -2130,11 +2130,11 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMCUTENTRY *f) {
     m.fight.rot.x = b->rotation.x;
     m.fight.rot.y = b->rotation.y;
     m.fight.rot.z = b->rotation.z;
-    m.fight.health = c->v024;
+    m.fight.health = c->healthOffset;
     if (cmd == 2) {
       t = cm_FindFighter(m.fight.slot.stateArg);
       if (t != 0)
-        m.fight.slot.health = t->v024;
+        m.fight.slot.health = t->healthOffset;
     }
   }
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
@@ -2593,7 +2593,7 @@ int cm_CheckTableRequest(G17MSG *m) {
     k = b->owner;
     if (k != 0xffff) {
       c = &ai_Chars[k];
-      if (c != 0 && c != ai_TownChar && c->health != 0 && c->kind != AICHAR_DEAD)
+      if (c != 0 && c != ai_TownChar && c->lifeState != 0 && c->kind != AICHAR_DEAD)
         return 1;
     }
     return gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH) == 0;
@@ -5964,7 +5964,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
       return 1;
     if (b->owner != 0xffff) {
       ch = &ai_Chars[b->owner];
-      if (ch != 0 && (char *)ch != (char *)ai_TownChar && ch->health != 0 &&
+      if (ch != 0 && (char *)ch != (char *)ai_TownChar && ch->lifeState != 0 &&
           ch->kind != AICHAR_DEAD)
         return 1;
     }
@@ -5983,7 +5983,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
   return 1;
 }
 /* 0x4cc720, moves the body of the fighter c (its model's body object) to pos and turns it to rot, each only when it
-   is not already within 8.0 of it, and stores v in c->v024 (the fight message's field at 0x21) */
+   is not already within 8.0 of it, and stores v in c->healthOffset (the fight message's field at 0x21) */
 
 void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
   if (c != 0 && c->scene != 0) {
@@ -5991,7 +5991,7 @@ void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
       d3_SetObjectPos(c->scene->obj, pos);
     if (d3_VecEqual(&c->scene->obj->rotation, rot, 8.0f) == 0)
       d3_SetObjectRot(c->scene->obj, rot);
-    c->v024 = v;
+    c->healthOffset = v;
   }
 }
 /* 0x4cc7b0, handler of message 0x55 (cm_SendFightCommand): runs the command m->fight.cmd of the fighter
@@ -6006,7 +6006,7 @@ int cm_ExFightCommand(G17MSG *m, G17STAT *s) {
   if ((was = cm_FightEnterParty(m->fight.fight, &scene)) == -1)
     return 1;
   c = cm_FindFighter(m->fight.slot.charId);
-  if (c != 0 && c->health != 0 && (m->fight.cmd == 2 || m->fight.cmd == 6 || m->fight.cmd == 3))
+  if (c != 0 && c->lifeState != 0 && (m->fight.cmd == 2 || m->fight.cmd == 6 || m->fight.cmd == 3))
     cm_PlaceFighter(c, &m->fight.pos, &m->fight.rot, m->fight.health);
   cm_RunFightCommand(m->fight.cmd, &m->fight.slot);
   cm_FightLeaveParty(was, scene);
@@ -6023,7 +6023,7 @@ void cm_RunFightCommand(int cmd, CMCUTENTRY *slot) {
   AICHAR *c;
 
   c = cm_FindFighter(slot->charId);
-  if (cmd != 7 && (c == 0 || c->health == 0))
+  if (cmd != 7 && (c == 0 || c->lifeState == 0))
     return;
   switch (cmd) {
   case 2: /* attack */

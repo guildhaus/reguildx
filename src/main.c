@@ -3312,7 +3312,7 @@ static void main_DayIncomes(void) {
     amt_UpdateOffices();
   gv_SendCrimes();
   for (i = 0; i < AI_MAX_CHARS; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0)
+    if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0)
       main_SettleRound((unsigned short)i);
   }
   gm_DailyCharacters();
@@ -4066,7 +4066,7 @@ void main_UpdateFigures(void) {
         main_UpdateFigure(i);
       if (ch->kind == AICHAR_MASTER || ch->kind == AICHAR_COMPUTER || ch->kind == AICHAR_FOUNDER) {
         if (gm_IsBankrupt(ch, 0) != 0) {
-          k = (int)-(ch->f01c + 5.0f);
+          k = (int)-(ch->vitality + 5.0f);
           gm_AddHealth(ch->id, k);
         }
       }
@@ -4886,7 +4886,7 @@ void main_GameLoop(int ctl) {
       else
         iv = (5 - ai_Difficulty) * 0xfa;
       for (i = 0; i < 0x300; i++) {
-        if (ai_Chars[i].health != 0 &&
+        if (ai_Chars[i].lifeState != 0 &&
             AICHAR_IS_HUMAN(ai_Chars[i].kind))
           cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
                            gm_PlayerFactor(iv, ai_TownSlot));

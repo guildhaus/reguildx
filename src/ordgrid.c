@@ -55,7 +55,7 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
 typedef struct ORDCHARKIND { /* the character record seen from its kind byte */
   unsigned char kind;        /* 0x00 (AICHAR + 0x02) */
   char pad01[5];
-  unsigned char health; /* 0x06 (AICHAR + 0x08) */
+  unsigned char lifeState; /* 0x06 (AICHAR + 0x08) */
   char pad07[4];
   unsigned char level; /* 0x0b (AICHAR + 0x0d) */
   char pad0c[0x72];

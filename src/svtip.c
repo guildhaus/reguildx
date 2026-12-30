@@ -761,7 +761,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
   if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND);
     p = gm_FindChar(c->relatives[0]);
-    if (p != 0 && p->health > 0) {
+    if (p != 0 && p->lifeState > 0) {
       io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 1, p->id);
     } else {
       for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
@@ -849,7 +849,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
   io_PrintText(TXT_TOOLTIP_PERSONEN_VERMOEGEN, gm_GetWorth(c->id));
   io_PrintText(TXT_TOOLTIP_PERSONEN_STAND);
   p = gm_FindChar(c->relatives[0]);
-  if (p != 0 && p->health > 0) {
+  if (p != 0 && p->lifeState > 0) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 1, p->id);
   } else {
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {

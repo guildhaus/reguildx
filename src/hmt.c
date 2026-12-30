@@ -795,11 +795,11 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
     c->relatives[i] = -1;
   c->bld2 = 0;
   c->bld = 0;
-  c->f01c = 1000.0f;
-  c->f014 = 1.0f;
-  c->f020 = 12.0f;
-  c->f010 = 330.0f;
-  c->f018 = 1000.0f;
+  c->vitality = 1000.0f;
+  c->vitalityLoss = 1.0f;
+  c->adultAge = 12.0f;
+  c->birthVitality = 330.0f;
+  c->adultVitality = 1000.0f;
   for (j = 0; j < 5; j++)
     c->skills[j] = (unsigned char)(util_Random(0x2a) + 210.0f);
   c->level = 9;

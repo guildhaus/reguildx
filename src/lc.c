@@ -5892,7 +5892,7 @@ void ai_DrawDuelThrow(char *caption, AGDUELSIDE *side) {
    ms, redrawing the rolling dice (ai_DrawDice, ai_DrawDuelDice) at growing steps (2 ms, then half again each
    time), and modes 3 and 4 draw the throw (ai_DrawDuelThrow) and wait `wait` ms; with `fast` every mode draws
    the throw and waits. The frames are pumped with sv_RunFrame(0, 0x777c7); it returns as soon as the player's
-   character is dead (health 0). Every mode reads the clock into start and last; the throw modes never use last
+   character is dead (lifeState 0). Every mode reads the clock into start and last; the throw modes never use last
    (the original's unused second read) */
 
 void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
@@ -5911,7 +5911,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       last = d3_Time;
       while (start + wait > d3_Time) {
         sv_RunFrame(0, 0x777c7);
-        if (ai_Chars[ai_PlayerId].health == 0)
+        if (ai_Chars[ai_PlayerId].lifeState == 0)
           return;
         if (last + step < d3_Time) {
           d2_SetForm(win, frame);
@@ -5928,7 +5928,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       last = d3_Time;
       while (start + wait > d3_Time) {
         sv_RunFrame(0, 0x777c7);
-        if (ai_Chars[ai_PlayerId].health == 0)
+        if (ai_Chars[ai_PlayerId].lifeState == 0)
           return;
         if (last + step < d3_Time) {
           d2_SetForm(win, frame);
@@ -5946,7 +5946,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       d2_SetForm(win, frame);
       ai_DrawDuelThrow(text, side);
       while (start + wait > d3_Time) {
-        if (ai_Chars[ai_PlayerId].health == 0)
+        if (ai_Chars[ai_PlayerId].lifeState == 0)
           return;
         sv_RunFrame(0, 0x777c7);
       }
@@ -5959,7 +5959,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       d2_SetForm(win, frame);
       ai_DrawDuelThrow(text, side);
       while (start + wait > d3_Time) {
-        if (ai_Chars[ai_PlayerId].health == 0)
+        if (ai_Chars[ai_PlayerId].lifeState == 0)
           return;
         sv_RunFrame(0, 0x777c7);
       }
@@ -5988,7 +5988,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
     d2_SetForm(win, frame);
     ai_DrawDuelThrow(text, side);
     while (start + wait > d3_Time) {
-      if (ai_Chars[ai_PlayerId].health == 0)
+      if (ai_Chars[ai_PlayerId].lifeState == 0)
         return;
       sv_RunFrame(0, 0x777c7);
     }
@@ -6172,7 +6172,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
       }
     }
   } while (sv_RunFrame(ai_TavernDiceWindow, 0x677c7) != 0);
-  if (leave != 0 || ai_Chars[ai_PlayerId].health == 0)
+  if (leave != 0 || ai_Chars[ai_PlayerId].lifeState == 0)
     goto close;
 
   /* the stake */
@@ -6195,7 +6195,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     }
   } while (sv_RunFrame(ai_TavernDiceWindow, 0x777c7) != 0);
-  if (ai_Chars[ai_PlayerId].health == 0)
+  if (ai_Chars[ai_PlayerId].lifeState == 0)
     goto close;
   d2_SetForm(win, 2);
   io_PrintText((intptr_t)"$C");
@@ -6211,7 +6211,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
     if (d2_ClickId == D2CLICK_TEXT)
       sv_PopRequest = 1;
   } while (sv_RunFrame(ai_TavernDiceWindow, 0x777c7) != 0);
-  if (ai_Chars[ai_PlayerId].health == 0)
+  if (ai_Chars[ai_PlayerId].lifeState == 0)
     goto close;
   d2_CloseView(win);
 
@@ -6247,7 +6247,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
       ai_DuelDiceAnimation(&duel, mine, 1, win, 3, 0x96, 0);
     else
       ai_DuelDiceAnimation(&duel, other, 1, win, 2, 0x96, 0);
-    if (ai_Chars[ai_PlayerId].health == 0)
+    if (ai_Chars[ai_PlayerId].lifeState == 0)
       goto close;
     ai_DuelAct(&duel, duel.side1.ch, 1);
     ai_DuelNextPhase(&duel);
@@ -6255,7 +6255,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
       ai_DuelDiceAnimation(&duel, mine, 1, win, 3, 0x14, 1);
     else
       ai_DuelDiceAnimation(&duel, other, 1, win, 2, 0x14, 1);
-    if (ai_Chars[ai_PlayerId].health == 0)
+    if (ai_Chars[ai_PlayerId].lifeState == 0)
       goto close;
 
     /* side2's first throw */
@@ -6263,7 +6263,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
       ai_DuelDiceAnimation(&duel, other, 1, win, 2, 0x96, 0);
     else
       ai_DuelDiceAnimation(&duel, mine, 1, win, 3, 0x96, 0);
-    if (ai_Chars[ai_PlayerId].health == 0)
+    if (ai_Chars[ai_PlayerId].lifeState == 0)
       goto close;
     ai_DuelAct(&duel, duel.side2.ch, 1);
     ai_DuelNextPhase(&duel);
@@ -6271,7 +6271,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
       ai_DuelDiceAnimation(&duel, other, 1, win, 2, 0x14, 1);
     else
       ai_DuelDiceAnimation(&duel, mine, 1, win, 3, 0x14, 1);
-    if (ai_Chars[ai_PlayerId].health == 0)
+    if (ai_Chars[ai_PlayerId].lifeState == 0)
       goto close;
 
     if (duel.phase != 5 && duel.phase != 6) {
@@ -6279,12 +6279,12 @@ void ai_TavernDiceWindow(AIBLD *bld) {
         /* the opponent acts first */
         k = ai_DuelOpponentAction(&duel, other->ch);
         ai_DuelDiceAnimation(&duel, other, k, win, 2, 0x96, 0);
-        if (ai_Chars[ai_PlayerId].health == 0)
+        if (ai_Chars[ai_PlayerId].lifeState == 0)
           goto close;
         ai_DuelAct(&duel, other->ch, k);
         ai_DuelNextPhase(&duel);
         ai_DuelDiceAnimation(&duel, other, k, win, 2, 0x14, 1);
-        if (ai_Chars[ai_PlayerId].health == 0)
+        if (ai_Chars[ai_PlayerId].lifeState == 0)
           goto close;
       }
       done = 0;
@@ -6333,7 +6333,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
         }
       } while (sv_RunFrame(ai_TavernDiceWindow, 0x777c7) != 0);
     }
-    if (ai_Chars[ai_PlayerId].health == 0)
+    if (ai_Chars[ai_PlayerId].lifeState == 0)
       goto close;
     ai_DrawDuelEnd(&duel, win);
     if ((duel.phase == 5 && pc == duel.side1.ch) ||

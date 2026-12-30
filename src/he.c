@@ -1242,7 +1242,7 @@ void he_ShowObjectInfos(D3OBJECT *obj, int a) {
   } while ((intptr_t)&p->obj < (intptr_t)&he_GraphicsInfos_arr[0x40].obj);
 }
 /* 0x53ec40, makes the event `r` due now (stage -2, end = the game clock) when its character is gone (another netId
-   or kind 0xf) or dead (health 0) for the kinds of the list */
+   or kind 0xf) or dead (lifeState 0) for the kinds of the list */
 
 void he_RecheckEventPerson(AIJOB *ev) {
   unsigned short us = ev->chr;
@@ -1251,7 +1251,7 @@ void he_RecheckEventPerson(AIJOB *ev) {
     return;
   if (ai_Chars[us].netId != ev->netId || ai_Chars[us].kind == AICHAR_DEAD)
     goto reset;
-  if (ai_Chars[us].health > 0)
+  if (ai_Chars[us].lifeState > 0)
     return;
   switch ((unsigned char)ev->kind) {
   case HE_SPIELER_TRAINIEREN:
@@ -2239,7 +2239,7 @@ void he_PostWorkshopEvents98(void) {
   }
 }
 /* 0x53f430, for every inn building (type 0x16) sends the table request "leav" to the four seats of its table (the
-   object 0x12d) whose figure is gone, dead (health 0) or a corpse (kind 0xf) ("stammtisch supervisor") */
+   object 0x12d) whose figure is gone, dead (lifeState 0) or a corpse (kind 0xf) ("stammtisch supervisor") */
 
 void he_InnStaffLeave(void) {
   AIBLD *f;
@@ -2255,7 +2255,7 @@ void he_InnStaffLeave(void) {
       p = r->seats;
       for (k = 4; k != 0; k--) {
         if (*p != -1 &&
-            ((o = gm_FindChar(*p)) == 0 || o->health == 0 || o->kind == AICHAR_DEAD)) {
+            ((o = gm_FindChar(*p)) == 0 || o->lifeState == 0 || o->kind == AICHAR_DEAD)) {
           G17TABLEMSG arg;
 
           arg.op = 'leav';

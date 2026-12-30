@@ -360,7 +360,7 @@ void he_RunStammtisch(AIJOB *e) {
     return;
   }
   if (bld->owner != 0xffff && (boss = &ai_Chars[bld->owner]) != 0 &&
-      boss != ai_TownChar && boss->health != 0 && boss->kind != AICHAR_DEAD) {
+      boss != ai_TownChar && boss->lifeState != 0 && boss->kind != AICHAR_DEAD) {
     if (m->innState == 1) {
       he_StammtischCommand('new ', bld, table, -1);
       m->innState--;
@@ -1168,8 +1168,8 @@ void he_AllocPamphlet(AIJOB *e) {
 /* 0x544330, the run handler of the pamphlet event 0x35: ends it at stage -1 / -2; runs once started (opts bit 4
    clear) and once its last post is settled (exSlot -1 or cm_GetSlotState nonzero). Without its victim (pamphletVictim)
    it re-posts itself a minute later. Else one round visits up to 0x10 of the characters left (from pamphletNext,
-   stepping pamphletStride mod 0x300): each living one (id not 0xffff, health above 0) of a kind below 10 other than the
-   victim gets the relation change 1 - 10 * gm_Mix2(pamphletSkill, its skill 4) from him, doubled while the
+   stepping pamphletStride mod 0x300): each living one (id not 0xffff, lifeState above 0) of a kind below 10 other than
+   the victim gets the relation change 1 - 10 * gm_Mix2(pamphletSkill, its skill 4) from him, doubled while the
    event's character holds the good 0x2c5. While pamphletUntil is later than now the next round is due in an hour,
    else the event is re-posted a minute later.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place */
@@ -1198,7 +1198,7 @@ void he_RunPamphlet(AIJOB *ev) {
   for (i = 0; left != 0 && i < 0x10;
        i++, left = --e->pamphletLeft, next = (e->pamphletStride + next) % 0x300) {
     if (ai_Chars[next].id != 0xffff && (int)ai_Chars[next].netId != e->pamphletVictim &&
-        ai_Chars[next].kind < AICHAR_FIRST_SPECIAL && ai_Chars[next].health > 0) {
+        ai_Chars[next].kind < AICHAR_FIRST_SPECIAL && ai_Chars[next].lifeState > 0) {
       f = -gm_Mix2(e->pamphletSkill, gm_GetSkill(&ai_Chars[next], 4));
       delta = (int)(f * 10.0f + 1.0f) * mul;
       cm_SendRelations(e->pamphletVictim, ai_Chars[next].netId, delta, 1);
@@ -1358,7 +1358,7 @@ void he_RunCourtship(AIJOB *e) {
 
           c1 = gm_FindChar(b->relatives[1]);
           c2 = gm_FindChar(b->relatives[0]);
-          if (c1 != 0 && c1->health > 0 && b->kind != AICHAR_COMPUTER) {
+          if (c1 != 0 && c1->lifeState > 0 && b->kind != AICHAR_COMPUTER) {
             txt_Format(line, TXT_PA_WERBUNG_EVENT_ABLEHNUNG, c1->id, a->id);
             txt_Format(line + strlen(line),
                        TXT_PA_WERBUNG_EVENT_ABLEHNUNG_GRUND2);
@@ -1389,7 +1389,7 @@ void he_RunCourtship(AIJOB *e) {
           char line[0x200];
 
           c1 = gm_FindChar(b->relatives[1]);
-          if (c1 != 0 && c1->health > 0 && b->kind != AICHAR_COMPUTER) {
+          if (c1 != 0 && c1->lifeState > 0 && b->kind != AICHAR_COMPUTER) {
             txt_Format(line, TXT_PA_WERBUNG_EVENT_ABLEHNUNG, c1->id, a->id);
             txt_Format(line + strlen(line),
                        TXT_PA_WERBUNG_EVENT_ABLEHNUNG_GRUND1);
@@ -1469,7 +1469,7 @@ void he_RunCourtship(AIJOB *e) {
 
           c1 = gm_FindChar(b->relatives[1]);
           c2 = gm_FindChar(b->relatives[0]);
-          if (c1 != 0 && c1->health > 0 && b->kind != AICHAR_COMPUTER) {
+          if (c1 != 0 && c1->lifeState > 0 && b->kind != AICHAR_COMPUTER) {
             txt_Format(line, TXT_PA_WERBUNG_EVENT_ABLEHNUNG, c1->id, a->id);
             txt_Format(line + strlen(line),
                        TXT_PA_WERBUNG_EVENT_ABLEHNUNG_GRUND2);
@@ -1910,7 +1910,7 @@ void he_RunRaid(AIJOB *e) {
       if (e->ids[i] == -1)
         continue;
       c = gm_FindChar(e->ids[i]);
-      if (c != 0 && c->health > 0) {
+      if (c != 0 && c->lifeState > 0) {
         cm_SendChrStop(e->ids[i]);
         cm_SendChrGotoBuilding(e->ids[i], home->id, o->objId, 0, 0, "Razzia");
         sv_MoveToGroup(home, 0, c->id, e);
@@ -1989,7 +1989,7 @@ void he_RunRaid(AIJOB *e) {
       }
       n = 0;
       for (i = 0; i < 768 && n < 16 && n < 6; i++) {
-        if (ai_Chars[i].health != 0 && ai_Chars[i].bld == b) {
+        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].bld == b) {
           party.fight.defenders[n] = ai_Chars[i].netId;
           n++;
         }
@@ -2709,7 +2709,7 @@ void he_AllocTownFestival(AIJOB *e) {
 }
 /* 0x5483f0 (the Ghidra function 0x548410 starts after the free in the state -2), the run handler of event 0x53:
    formats the news 0x10c2 (the home town's name text at +0x20, one of the texts 0x10c4 .. 0x10c6); every
-   living character (health >= 2) of kind 5 / 6 / 7 looks for a building of the kinds 7 / 22
+   living character (lifeState >= 2) of kind 5 / 6 / 7 looks for a building of the kinds 7 / 22
    (ai_PickActionBuilding); kinds 6 / 7 get the news; with a building found it is paid 1% of its worth times
    2 .. 5 by the own player (cm_SendMoveGoodsUnchecked) and kinds 6 / 7 get the news 0x10c3 (the building, the
    amount); then frees the event. The port's: one record for the town in the events' region on every machine, its
@@ -2742,7 +2742,7 @@ void he_RunTownFestival(AIJOB *ev) {
   bld = 0;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->health >= 2 &&
+    if (c->id != 0xffff && c->lifeState >= 2 &&
         (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)) {
       if (ai_PickActionBuilding(c, 4, kinds.q, 0, 100.0f, &at) != 0)
         gm_FindById(&bld, 0, 0, at);
@@ -3137,7 +3137,7 @@ void he_RunOffspring(AIJOB *e) {
 
   c = &ai_Chars[e->chr];
   partner = gm_FindChar(c->relatives[0]);
-  if (partner == 0 || partner->health == 0 || c->health == 0 ||
+  if (partner == 0 || partner->lifeState == 0 || c->lifeState == 0 ||
       e->stage == -2) {
     he_FreeEvent(e);
     return;
@@ -3849,7 +3849,7 @@ void he_RunGang(AIJOB *e) {
         do {
           r = util_Random(0x300);
           tries--;
-          if (ai_Chars[r].id != 0xffff && ai_Chars[r].health > 0 &&
+          if (ai_Chars[r].id != 0xffff && ai_Chars[r].lifeState > 0 &&
               ai_Chars[r].kind < AICHAR_FIRST_SPECIAL && ai_Chars[r].title != 2 &&
               ai_Chars[r].title != 1 && ai_Chars[r].netId != leader->netId) {
             victim = &ai_Chars[r];
@@ -4476,7 +4476,7 @@ int he_IsAtWork(AICHAR *rec) {
 
   if (c->id == 0xffff)
     ok = 0;
-  if (c->health == 0)
+  if (c->lifeState == 0)
     ok = 0;
   return c->kind == AICHAR_WORKER && ok && c->bld != 0 && c->scene != 0 && c->scene->group == c->bld->id;
 }
@@ -4604,7 +4604,7 @@ void he_RunLeaseAuction(AIJOB *e) {
     txt_Format(text, TXT_CUTSCENES_MB_PACHT, b, a->auctionPrice);
     for (k = 0; k < 0x300; k++) {
       if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
-          ai_Chars[k].health > 0)
+          ai_Chars[k].lifeState > 0)
         he_Notice(ai_Chars[k].netId, ai_Chars[k].netId, text, 0, 0x601, (char *)0);
     }
     e->end.year++;
@@ -4619,12 +4619,12 @@ void he_RunLeaseAuction(AIJOB *e) {
     n = 0;
     for (k = 0; k < 0x300 && n < 8; k++) {
       if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
-          ai_Chars[k].health > 0 && ai_Chars[k].heldRounds == 0 &&
+          ai_Chars[k].lifeState > 0 && ai_Chars[k].heldRounds == 0 &&
           gm_CharCash(&ai_Chars[k]) >= a->auctionPrice)
         party.members[n++] = ai_Chars[k].netId;
     }
     for (k = 0; k < 0x300; k++) {
-      if (ai_Chars[k].health > 0 && ai_Chars[k].heldRounds == 0 &&
+      if (ai_Chars[k].lifeState > 0 && ai_Chars[k].heldRounds == 0 &&
           (ai_Chars[k].kind == AICHAR_COMPUTER || ai_Chars[k].kind == AICHAR_CITIZEN ||
            ai_Chars[k].kind == AICHAR_FOUNDER)) {
         v = gm_CharCash(&ai_Chars[k]);
@@ -4879,7 +4879,7 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
   AIBLD *b;
   int i;
 
-  if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER)
+  if (c->id == 0xffff || c->lifeState == 0 || c->kind != AICHAR_WORKER)
     return 0;
   /* the original's gate 0x47e7f0 (its netId share, or the own player) chose this machine's copy of the simulation;
      the port's town simulation keeps only the gate's leaving out of the history's characters */
@@ -5302,7 +5302,7 @@ void he_RunPopulation(AIJOB *e) {
       i = util_Random(0x300);
       n = 0x300;
       do {
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0 &&
+        if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
             ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == 0) {
           gm_AddHealth(i, -2000);
           p->populationCount++;
@@ -5328,7 +5328,7 @@ void he_RunPopulation(AIJOB *e) {
     i = util_Random(0x300);
     n = 0x300;
     do {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0 &&
+      if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
           ((ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld2 == 0) ||
            (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].bld2 == 0))) {
         found = 1;
@@ -5446,7 +5446,7 @@ void he_RunLover(AIJOB *e) {
     cm_SendExSetHE(HE_LOVER_RUNNING, e);
     return;
   }
-  if (keeper != 0 && keeper->health != 0) {
+  if (keeper != 0 && keeper->lifeState != 0) {
     if (e->stage == HE_LOVER_ENDING) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
       cm_SendRelations(keeper->netId, lover->netId, (-2 - l->loverDays) * 5,
@@ -5485,7 +5485,7 @@ int he_IsSimCandidate(AICHAR *rec) {
 
   if (c->id == 0xffff)
     return 0;
-  if (c->health == 0)
+  if (c->lifeState == 0)
     return 0;
   if (c->kind >= AICHAR_FIRST_SPECIAL)
     return 0;
@@ -6049,7 +6049,7 @@ void he_RunSendHomeEvent(AIJOB *e) {
     return;
   }
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].health > 0 && ai_Chars[i].scene != 0 &&
+    if (ai_Chars[i].lifeState > 0 && ai_Chars[i].scene != 0 &&
         ai_Chars[i].bld == bld && ai_Chars[i].bld2 != 0 &&
         util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->homeBld) {
       c = &ai_Chars[i];

@@ -740,11 +740,11 @@ int cm_Unseen(AICHAR *c) {
   AICHAR *d;
   int i;
 
-  if (c->health == 0 || cm_CharWeapon(c)->id != ob_SCHATTENDOLCH)
+  if (c->lifeState == 0 || cm_CharWeapon(c)->id != ob_SCHATTENDOLCH)
     return 0;
   for (i = 0; i < 32; i++) {
     d = ai_SceneCharsEntries[i];
-    if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->health != 0 &&
+    if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->lifeState != 0 &&
         cm_CharObjDistXZ(c, d->scene->obj) < CM_SHADOW_REACH)
       return 0;
   }
@@ -828,7 +828,7 @@ int cm_UpdateBombs(void) {
         continue;
       ch = ai_SceneCharsEntries[j]->scene;
       c = ai_SceneCharsEntries[j];
-      if (c->health == 0)
+      if (c->lifeState == 0)
         continue;
       bo = rec->obj;
       a.x = bo->pos.x - ch->obj->pos.x;
@@ -837,9 +837,9 @@ int cm_UpdateBombs(void) {
       dist = (float)sqrt(a.z * a.z + a.y * a.y + a.x * a.x);
       if (dist < 170.0f) {
         t = (int)((cm_Random(w->dmgMax - w->dmgMin) + w->dmgMin) *
-                  (c->f01c * 0.01));
+                  (c->vitality * 0.01));
         amt = (int)(t * (1.0 - dist * 0.0058823530562222f));
-        ai_SceneCharsEntries[j]->v024 -= amt;
+        ai_SceneCharsEntries[j]->healthOffset -= amt;
         if (ai_SceneCharsEntries[j]->side == cm_FightAttacker)
           cm_ShowDamage(ai_SceneCharsEntries[j], amt, 1);
         else
@@ -986,7 +986,7 @@ int cm_UpdateGrenades(void) {
         continue;
       ch = ai_SceneCharsEntries[j]->scene;
       c = ai_SceneCharsEntries[j];
-      if (c->health == 0)
+      if (c->lifeState == 0)
         continue;
       d3sm_GetVertex(g, rec->x, rec->y, &a.v);
       a.x -= ch->obj->pos.x;
@@ -995,9 +995,9 @@ int cm_UpdateGrenades(void) {
       dist = (float)sqrt(a.z * a.z + a.y * a.y + a.x * a.x);
       if (dist < 100.0f) {
         t = (int)((cm_Random(w->dmgMax - w->dmgMin) + w->dmgMin) *
-                  (c->f01c * 0.01));
+                  (c->vitality * 0.01));
         amt = (int)(t * (1.0 - dist * 0.01f));
-        ai_SceneCharsEntries[j]->v024 -= amt;
+        ai_SceneCharsEntries[j]->healthOffset -= amt;
         if (ai_SceneCharsEntries[j]->side == cm_FightAttacker)
           cm_ShowDamage(ai_SceneCharsEntries[j], amt, 1);
         else
@@ -1122,7 +1122,7 @@ void cm_UpdateCharInfoWins(CMCUTINFO *a) {
       cm_OpenCharInfoWin(a, p);
   }
 }
-/* 0x4cedc0, shows the damage v over the character c as a floating number (v relative to its life value f01c, in
+/* 0x4cedc0, shows the damage v over the character c as a floating number (v relative to its life value vitality, in
    percent) in a free slot of the 16 of cm_DamagePops_arr (kind 1 / 2 drawn with signs, else plain) */
 
 void cm_ShowDamage(AICHAR *c, int v, int kind) {
@@ -1133,7 +1133,7 @@ void cm_ShowDamage(AICHAR *c, int v, int kind) {
   for (i = 0; i < 16; i++) {
     if (cm_DamagePops_arr[i].v != 0)
       continue;
-    cm_DamagePops_arr[i].v = (int)((double)v / (c->f01c * 0.01));
+    cm_DamagePops_arr[i].v = (int)((double)v / (c->vitality * 0.01));
     cm_DamagePops_arr[i].c = c;
     cm_DamagePops_arr[i].t = 64.0f;
     cm_DamagePops_arr[i].kind = kind;
@@ -1219,10 +1219,10 @@ void cm_CloseFightView(void) {
 #define CM_POISON_TICKS 0x15e
 
 /* 0x4cf000's poison, the port's per tick of the fight's simulation (cm_FightTick), on every machine:
-   every CM_POISON_TICKS ticks a character whose health is 2..4 loses one point and the damage of weapon 0x16e (the
-   poison, reasoned) is taken (health 1 is reset to 100). The original tested d3_Time in the fight loop's frames on the
-   fight owner's machine, which sent the damage (message 0x52): a frame that took several ticks skipped the poison, and
-   its draw moved the owner's fight generator alone */
+   every CM_POISON_TICKS ticks a character whose lifeState is 2..4 loses one point and the damage of weapon 0x16e (the
+   poison, reasoned) is taken (lifeState 1 is reset to 100). The original tested d3_Time in the fight loop's frames on
+   the fight owner's machine, which sent the damage (message 0x52): a frame that took several ticks skipped the poison,
+   and its draw moved the owner's fight generator alone */
 static void cm_PoisonStep(void) {
   AICHAR *c;
   AIWEAPON *w;
@@ -1236,19 +1236,19 @@ static void cm_PoisonStep(void) {
     c = ai_SceneCharsEntries[i];
     if (c == 0)
       continue;
-    b = c->health;
+    b = c->lifeState;
     if (b > 4 || b <= 0)
       continue;
     b--;
-    c->health = b;
+    c->lifeState = b;
     if (b == 1)
-      c->health = 100;
+      c->lifeState = 100;
     else {
       w = ai_FindWeaponRecord(ob_GIFTDOLCH);
       n = cm_Random(w->dmgMax - w->dmgMin) + w->dmgMin;
-      dmg = (int)(n * c->f01c * 0.01);
+      dmg = (int)(n * c->vitality * 0.01);
       cm_ShowDamage(c, dmg, 0);
-      c->v024 -= dmg;
+      c->healthOffset -= dmg;
     }
   }
 }
@@ -1324,7 +1324,7 @@ void cm_UpdateSceneChars(void) {
         found = 0;
         for (j = 0; j < 32; j++) {
           d = ai_SceneCharsEntries[j];
-          if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->health != 0) {
+          if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->lifeState != 0) {
             dist = cm_CharObjDistXZ(c, d->scene->obj);
             if (dist < 100.0f) {
               found = 1;
@@ -1644,7 +1644,7 @@ void cm_ClickSceneChar(void) {
   for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
     c = *pp;
     if (c != 0 && c->selected != 0 && (ai_LedSelectBits(t->id, c) & 0x800) &&
-        c->scene != 0 && c->health != 0)
+        c->scene != 0 && c->lifeState != 0)
       break;
   }
   if (dm_L.lup != 0 && d2_PointerObj == -1) {
@@ -1949,7 +1949,7 @@ void cm_FightMouse(CMCUTINFO *rec) {
       c = *pp;
       if (c != 0 && c->selected != 0 &&
           (ai_LedSelectBits(cm_CutChar->id, c) & 0x800) && c->scene != 0 &&
-          c->health != 0) {
+          c->lifeState != 0) {
         if (cm_OrderClick(rec, c)) {
           if (cm_CutChar == cm_FightAttacker)
             snd_PlayVoice(c->id, cm_AttackerOrderVoices,
@@ -2113,14 +2113,14 @@ int cm_FreeNetIdSlot(int *a) {
 }
 
 /* arms the next guard: takes the first free slot i of rec, the character ai_KindBChars[i] gives up its weapons and
-   gets the item ITEM, loses its v024 health and its skills[3] is set to SKILL (a field delta of the character).
+   gets the item ITEM, loses its healthOffset health and its skills[3] is set to SKILL (a field delta of the character).
    The original repeats this code inline (the four copies of 0x4d0cf0 reload ai_KindBChars[i] each time) */
 #define CM_ARM_GUARD(ITEM, SKILL)                                              \
   i = cm_FreeNetIdSlot(rec->fight.defenders);                                  \
   rec->fight.defenders[i] = ai_KindBChars[i]->netId;                           \
   cm_DiscardWeapons(ai_KindBChars[i]);                                         \
   cm_SendExSellObject(ai_KindBChars[i]->netId, -1, ITEM, 1, ai_TownSlot, 0);  \
-  gm_AddHealth(ai_KindBChars[i]->id, -ai_KindBChars[i]->v024);                 \
+  gm_AddHealth(ai_KindBChars[i]->id, -ai_KindBChars[i]->healthOffset);         \
   skill = SKILL;                                                               \
   cm_BeginFieldBlock(ai_KindBChars[i], ai_KindBChars[i]->netId);               \
   cm_AddFieldDelta(                                                            \
@@ -2499,7 +2499,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
   if (cm_CharWeapon(c)->kind != 2) {
     for (i = 0; i < 32; i++) {
       if (ai_SceneCharsEntries[i] != 0 && cm_OtherBuilding(c, ai_SceneCharsEntries[i]) != 0 &&
-          ai_SceneCharsEntries[i]->health != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
+          ai_SceneCharsEntries[i]->lifeState != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
         d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
           res = ai_SceneCharsEntries[i];
@@ -2510,7 +2510,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
   } else {
     for (i = 0; i < 32; i++) {
       if (ai_SceneCharsEntries[i] != 0 && cm_OtherBuilding(c, ai_SceneCharsEntries[i]) != 0 &&
-          ai_SceneCharsEntries[i]->health != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
+          ai_SceneCharsEntries[i]->lifeState != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
         d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
           res = ai_SceneCharsEntries[i];
@@ -2547,7 +2547,7 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
   for (i = 0; i < 16; i++) {
     if (enemies[i] != -1) {
       o = cm_FindFighter(enemies[i]);
-      if (o != 0 && o->health > 0) {
+      if (o != 0 && o->lifeState > 0) {
         dx = v.x - o->scene->obj->pos.x;
         dy = v.y - o->scene->obj->pos.y;
         dz = v.z - o->scene->obj->pos.z;
@@ -2560,7 +2560,7 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
   for (i = 0; i < 16; i++) {
     if (own[i] != -1) {
       o = cm_FindFighter(own[i]);
-      if (o != 0 && o->health > 0 && o != c) {
+      if (o != 0 && o->lifeState > 0 && o != c) {
         dx = v.x - o->scene->obj->pos.x;
         dy = v.y - o->scene->obj->pos.y;
         dz = v.z - o->scene->obj->pos.z;
@@ -2920,7 +2920,7 @@ void cm_InitOrderChances(void) {
 /* 0x4d2c00, the row of cm_OrderChancesTbl the fight AI draws the orders of side from: the kind by the fight flags (bit 0 /
    1 / 2, then side being the attacker cm_FightAttacker or the defender cm_FightDefender; 6 for neither), the level
    0 .. 4 by the ratio of the side's own strength to the enemy's (the sums of cm_FightStrength over the fighters still
-   standing, health neither 0 nor 4) against 1.75 / 1.25 / 0.75 / 0.5; the defender holding against the attacker's
+   standing, lifeState neither 0 nor 4) against 1.75 / 1.25 / 0.75 / 0.5; the defender holding against the attacker's
    "sp_CONQUER" flags gets level 1 for one taken, 0 for two or three */
 
 float *cm_OrderChancesFor(AICHAR *side) {
@@ -2947,7 +2947,7 @@ float *cm_OrderChancesFor(AICHAR *side) {
   for (i = 0; i < 16; i++) {
     if (cm_FightRecord->fight.defenders[i] != -1) {
       o = cm_FindFighter(cm_FightRecord->fight.defenders[i]);
-      if (o->health != 0 && o->health != 4)
+      if (o->lifeState != 0 && o->lifeState != 4)
         def = cm_FightStrength(o) + def;
     }
   }
@@ -2955,7 +2955,7 @@ float *cm_OrderChancesFor(AICHAR *side) {
   for (i = 0; i < 16; i++) {
     if (cm_FightRecord->fight.attackers[i] != -1) {
       o = cm_FindFighter(cm_FightRecord->fight.attackers[i]);
-      if (o->health != 0 && o->health != 4)
+      if (o->lifeState != 0 && o->lifeState != 4)
         att = cm_FightStrength(o) + att;
     }
   }
@@ -3129,7 +3129,7 @@ void cm_CarryOutOrder(CMCUTINFO *rec, AICHAR *c) {
   float h;
 
   if (c != 0 && c->scene != 0) {
-    if (c->health == 0)
+    if (c->lifeState == 0)
       return;
     if (cm_Gone(c))
       return;
@@ -3196,9 +3196,9 @@ void cm_FallDownAction(CHACTION *a) {
 }
 /* 0x4d3390, the death of the fighter c once its health ratio (gm_HealthRatio) is below 0.05: blood spray at the body
    (d3t_CreateBlood), its actions stopped and the fall queued (cm_FallDownAction with the sound "kampf/todumfallen"),
-   health 0, the body's kind cleared, the cry "Schmerzschrei", v024 set below zero (-life - 20 with a chance of a half,
-   text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (v1ac) is put at the body, shown and
-   handed to the defender. Returns 1, 0 while it lives */
+   lifeState 0, the body's kind cleared, the cry "Schmerzschrei", healthOffset set below zero (-life - 20 with a chance
+   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (v1ac) is put at the body,
+   shown and handed to the defender. Returns 1, 0 while it lives */
 
 int cm_CheckDeath(AICHAR *c) {
   char buf[0x100];
@@ -3211,14 +3211,14 @@ int cm_CheckDeath(AICHAR *c) {
     ch_StopActions(c->scene);
     a = ch_AddActionCB(c->scene, cm_FallDownAction, 0x14, 0x36, 1);
     strcpy(a->u.name, "kampf/todumfallen");
-    c->health = 0;
+    c->lifeState = 0;
     c->scene->obj->kind = 0;
     cm_FightSample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
     if (cm_Random(100) > 50) {
-      c->v024 = (int)(-(int)c->f01c - 20.0);
+      c->healthOffset = (int)(-(int)c->vitality - 20.0);
       txt_Format(buf, TXT_K_C2C_EVENTS_PHASE_2_STIRBT, c->id);
     } else {
-      c->v024 = (int)(10.0 - (int)c->f01c);
+      c->healthOffset = (int)(10.0 - (int)c->vitality);
       txt_Format(buf, TXT_K_C2C_EVENTS_PHASE_2_WIRD_OHNMAECHTIG, c->id);
     }
     ware = c->fightWare;
@@ -3239,7 +3239,7 @@ int cm_CheckDeath(AICHAR *c) {
    field -1); a damage shows (cm_ShowDamage) with the pain voice "_K_C2C_SCHMERZ" of the victim's side (3 in 10) or
    the cry "Schmerzschrei" (3 in 10); while both stand, the sound of the hitter's weapon ("Treffer" for a hit, else
    "Daneben_s" of the sword / dagger bank, "schuss_s" for the pistol), then, unless the victim dies (cm_CheckDeath),
-   blood and a random flinch "kampf/arm_greifen" / "kampf/bauch_greifen" for a hit (the weapon 0x16e stuns: health 4,
+   blood and a random flinch "kampf/arm_greifen" / "kampf/bauch_greifen" for a hit (the weapon 0x16e stuns: lifeState 4,
    text 0x1188), "kampf/ausweichen_seite" (pistol, 0x160) or "kampf/stich_abwehr" for a miss, when the victim is idle */
 
 void cm_HitAction(CHACTION *a) {
@@ -3284,7 +3284,7 @@ void cm_HitAction(CHACTION *a) {
     } else if (rnd > 5)
       cm_FightSample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
   }
-  if (victim->health != 0 && hitter->health != 0 && ok != 0) {
+  if (victim->lifeState != 0 && hitter->lifeState != 0 && ok != 0) {
     if (hw->id == ob_RAPIER || hw->id == ob_GROSSSCHWERT) {
       if (damage != 0)
         cm_FightSample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
@@ -3311,7 +3311,7 @@ void cm_HitAction(CHACTION *a) {
           ch_QueueAnimSpeed(victim->scene, anims[cm_Random(2)], 1, 1.4f);
         }
         if (hw->id == ob_GIFTDOLCH) {
-          victim->health = 4;
+          victim->lifeState = 4;
           txt_Format(buf, TXT_K_C2C_EVENTS_PHASE_2_GIFTDOLCH, vw->text054,
                      victim->id);
           cm_FightStatus(buf);
@@ -3378,7 +3378,7 @@ void cm_PickUpAction(CHACTION *ev) {
   d3if_ShowTree(o, 0);
 }
 /* 0x4d3b30, decides the fight of rec: the winner known already (cm_FightWinner), else the attacker cm_FightAttacker
-   when no attacker of rec stands any more (health neither 0 nor 4, not gone: cm_Gone), the defender
+   when no attacker of rec stands any more (lifeState neither 0 nor 4, not gone: cm_Gone), the defender
    cm_FightDefender when no defender does, and the defender too when the attacker's side owns every "sp_CONQUER" flag;
    the winner's cutscene entry (cm_CutEntrySlot, the record of the first leader of cm_FightRecord) is sent with state 5
    (cm_SendCutEntry). Returns the winner, 0 while the fight goes on */
@@ -3402,7 +3402,7 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
   for (i = 0; i < 16; i++) {
     if (rec->fight.defenders[i] != -1) {
       c = cm_FindFighter(rec->fight.defenders[i]);
-      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
+      if (c->lifeState != 0 && c->lifeState != 4 && !cm_Gone(c))
         nDef++;
     }
   }
@@ -3410,7 +3410,7 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
   for (i = 0; i < 16; i++) {
     if (rec->fight.attackers[i] != -1) {
       c = cm_FindFighter(rec->fight.attackers[i]);
-      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
+      if (c->lifeState != 0 && c->lifeState != 4 && !cm_Gone(c))
         nAtt++;
     }
   }
@@ -3618,9 +3618,9 @@ void cm_FightPortraits(int *ids, int x, int y) {
       ic = d2_WinOpenPic(px + 0x28, py + 0xf, o->id + 0xdf, d2_LastWindow);
       d2_ScaleObject(ic, -2);
     }
-    if (c->health == 0) {
-      f = (int)-c->f01c;
-      if ((double)c->v024 == (double)f - 20.0)
+    if (c->lifeState == 0) {
+      f = (int)-c->vitality;
+      if ((double)c->healthOffset == (double)f - 20.0)
         d2_WinOpenPic(px, py + 6, 0x3b, d2_LastWindow);
       else
         d2_WinOpenPic(px, py + 6, 0x37, d2_LastWindow);
@@ -3823,14 +3823,14 @@ static AICHAR *cm_FightSide(const G28REC *a) {
   for (i = 0; i < 16; i++) {
     if (a->fight.defenders[i] != -1) {
       c = cm_FindFighter(a->fight.defenders[i]);
-      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
+      if (c->lifeState != 0 && c->lifeState != 4 && !cm_Gone(c))
         na++;
     }
   }
   for (i = 0; i < 16; i++) {
     if (a->fight.attackers[i] != -1) {
       c = cm_FindFighter(a->fight.attackers[i]);
-      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
+      if (c->lifeState != 0 && c->lifeState != 4 && !cm_Gone(c))
         nb++;
     }
   }
@@ -3919,7 +3919,7 @@ static void cm_FightHonour(void) {
 
   for (i = 0; i < 0x300; i++) {
     ch = &ai_Chars[i];
-    if (ch->id != 0xffff && ch->health != 0 && ((k = gm_TitleGroup(ch->jobId)) == 10 || k == 11 || k == 12))
+    if (ch->id != 0xffff && ch->lifeState != 0 && ((k = gm_TitleGroup(ch->jobId)) == 10 || k == 11 || k == 12))
       cm_SendRelations(cm_FightAttacker->netId, ch->netId, 6, 1);
   }
 }
@@ -3928,7 +3928,7 @@ static void cm_FightHonour(void) {
 static int cm_FightBounty(const AICHAR *c) {
   int h = 0;
 
-  if (c->health == 0) {
+  if (c->lifeState == 0) {
     h = (int)(c->skills[3] * 0.023809524f + 1.0f);
     h = gm_PlayerFactor(h * 40, ai_TownSlot);
   }
@@ -4060,7 +4060,7 @@ void cm_FightFinish(G28REC *p, int answer) {
         if (id == -1)
           continue;
         c = cm_FindFighter(id);
-        if (c->health > 0) {
+        if (c->lifeState > 0) {
           int z = 0;
 
           cm_BeginFieldBlock(c, c->netId);
@@ -4279,7 +4279,7 @@ void cm_FightEndDialog(G28REC *a) {
         d2_WinOpenPic(px + 2, py, gm_Portrait(c), d2_LastWindow);
         sv_ValueBar(px, py + 0x3c, c->skills[3], 0x4eb);
         h = cm_FightBounty(c);
-        if (c->health == 0)
+        if (c->lifeState == 0)
           d2_WinOpenPic(px + 6, py + 6, 0x3b, d2_LastWindow);
         if (side == cm_FightAttacker) {
           txt_Format(tc, (intptr_t)"%T", h);
@@ -4423,7 +4423,7 @@ static void cm_FightQuick(G28REC *a) {
   cm_FightDefender = gm_FindChar(a->members[1]);
   for (i = 0; i < 16; i++) {
     id = a->fight.defenders[i];
-    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->health != 0 && ch->health != 4) {
+    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->lifeState != 0 && ch->lifeState != 4) {
       sa = (int)(cm_FightStrength(ch) + sa);
       r = util_Random(10);
       gm_AddHealth(ch->id, -r * 20);
@@ -4432,7 +4432,7 @@ static void cm_FightQuick(G28REC *a) {
   }
   for (i = 0; i < 16; i++) {
     id = a->fight.attackers[i];
-    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->health != 0 && ch->health != 4) {
+    if (id != -1 && (ch = gm_FindChar(id)) != 0 && ch->lifeState != 0 && ch->lifeState != 4) {
       sb = (int)(cm_FightStrength(ch) + sb);
       r = util_Random(10);
       gm_AddHealth(ch->id, -r * 20);
@@ -4734,8 +4734,8 @@ void cm_FightClose(G28REC *a) {
         continue;
       k = gm_FindChar(cm_FightersTbl[i].netId);
       if (k != 0 && k->kind != AICHAR_GUARD) {
-        cm_OutcomeHealth(k, cm_FightersTbl[i].v024 - k->v024);
-        gm_AddHealth(k->id, cm_FightersTbl[i].v024 - k->v024);
+        cm_OutcomeHealth(k, cm_FightersTbl[i].healthOffset - k->healthOffset);
+        gm_AddHealth(k->id, cm_FightersTbl[i].healthOffset - k->healthOffset);
       }
       ch_StopActions(cm_FightersTbl[i].scene);
     }
@@ -5138,7 +5138,7 @@ static void cm_AutoFight(CMCUTINFO *r) {
     return;
   for (i = 0; i < 32; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->scene == 0 || c->health == 0 || !(ai_LedSelectBits(cm_CutChar->id, c) & 0x800))
+    if (c == 0 || c->scene == 0 || c->lifeState == 0 || !(ai_LedSelectBits(cm_CutChar->id, c) & 0x800))
       continue;
     if (cm_Sim.clock < cm_AutoFightAt[i])
       continue;
@@ -5147,7 +5147,7 @@ static void cm_AutoFight(CMCUTINFO *r) {
     if (j < 16 && live->entries[j].state != 0)
       continue;
     t = cm_NearestEnemy(c);
-    if (t == 0 || t->health == 0)
+    if (t == 0 || t->lifeState == 0)
       continue;
     cm_OrderAttack(r, c, t, 0, 0);
     cm_AutoFightAt[i] = cm_Sim.clock + CM_AUTOFIGHT_TICKS;
@@ -5241,7 +5241,7 @@ void cm_FighterAct(CMCUTENTRY *f) {
   side = c->side; /* in a fight: the leader of the fighter's side */
   tgt = cm_FindFighter(f->stateArg);
   if (tgt != 0)
-    tgt->v024 = f->health;
+    tgt->healthOffset = f->health;
   if (!(k != 0 && (k->id == ob_BOMBE || k->id == ob_TOPFGRANATE))) {
     if (f->turn != 0 &&
         ((x = c->scene->actions) == 0 || x->type == 0x2d || x->type == 0x3a)) {
@@ -5256,7 +5256,7 @@ void cm_FighterAct(CMCUTENTRY *f) {
       lands = f->kill;
       dmg = f->damage;
       if (lands != 0)
-        tgt->v024 -= dmg;
+        tgt->healthOffset -= dmg;
       if (k == 0)
         ch_QueueAnim(c->scene, "kampf/schlagen1", 1);
       else {
@@ -5496,7 +5496,7 @@ int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
     if (hit != 0)
       s.damage = (int)((double)(unsigned int)(cm_Random(k->dmgMax - k->dmgMin) +
                                               k->dmgMin) *
-                       g->f01c * 0.01);
+                       g->vitality * 0.01);
     else
       s.damage = 0;
     if (side != 0 && ai_InventoryHas(side, ob_WAFFENGIFT) != 0)

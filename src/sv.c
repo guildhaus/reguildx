@@ -1844,7 +1844,7 @@ void sv_UpdateMemberList(AIBLD *g) {
   for (n = 0; n < 0x20; n++) {
     r = &sv_MemberLines_list[n];
     if (r->chr != 0xffff &&
-        (ai_Chars[r->chr].scene == 0 || ai_Chars[r->chr].health == 0)) {
+        (ai_Chars[r->chr].scene == 0 || ai_Chars[r->chr].lifeState == 0)) {
       if (r->icon[0] != -1) {
         d2_RemoveObj(r->icon[0]);
         r->icon[0] = -1;
@@ -1867,7 +1867,7 @@ void sv_UpdateMemberList(AIBLD *g) {
   }
   for (i = 0; i < 0x300; i++) {
     if (ai_Chars[i].bld != g || ai_Chars[i].scene == 0 ||
-        ai_Chars[i].health == 0)
+        ai_Chars[i].lifeState == 0)
       continue;
     if (sv_PlayerBarKind == 0) {
       if (!((ai_Chars[i].title == bt->journeymanKind ||
@@ -3496,7 +3496,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   season = gm_ClockSeason(&ai_Time_rec);
   if (ai_BTypesPtr[b->type].kind != gt_KIRCHE && b->object != 0) {
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].health > 0 && ai_Chars[i].id != 0xffff &&
+      if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
           ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].bld == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
         job = ai_Chars[i].job;
@@ -4661,7 +4661,7 @@ void sv_HandleObjects(void) {
         sv_FocusDepth = sv_FrameDepth;
       }
       sv_LastPicked = ai_PickedObject;
-      if (ai_PickedChar != 0 && ai_PickedChar->health != 0) {
+      if (ai_PickedChar != 0 && ai_PickedChar->lifeState != 0) {
         netsum_Trace("pres: step %u, character %d clicked", netsum_Steps(), ai_PickedChar->id);
         perms = gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
         sv_ClearSelection();
@@ -4817,7 +4817,7 @@ void sv_RunLocationScripts(AIBLD *a) {
   season = gm_ClockSeason(&ai_Time_rec);
   for (i = 0; i < 0x20; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->scene == 0 || c->scene->group != a->id || c->health <= 0 ||
+    if (c == 0 || c->scene == 0 || c->scene->group != a->id || c->lifeState <= 0 ||
         c->scene->scene != d3_DefaultScene)
       continue;
     ok = 0;
@@ -5112,7 +5112,7 @@ void sv_HandleSelectionMouse(void) {
       i = 0;
       for (j = 0; j < 768; j++) {
         c = &ai_Chars[j];
-        if (ai_Chars[j].selected != 0 && c->health != 0 &&
+        if (ai_Chars[j].selected != 0 && c->lifeState != 0 &&
             (gm_PermissionBits(ai_PlayerId, 0, 0, c) & 0x800) != 0 &&
             c->scene != 0) {
           int off[9][2] = {{0, 0}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1},
@@ -6483,7 +6483,7 @@ void sv_UpdateBand(void) {
   bottom = max(sv_StripEntries.y0, sv_StripEntries.y1);
   for (i = 0; i < 0x20; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->health == 0)
+    if (c == 0 || c->lifeState == 0)
       continue;
     bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
     c->selected = 0;
@@ -6544,7 +6544,7 @@ void sv_UpdateBandLed(void) {
   bottom = max(sv_StripEntries.y0, sv_StripEntries.y1);
   for (i = 0; i < 0x20; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->health == 0)
+    if (c == 0 || c->lifeState == 0)
       continue;
     bits = ai_LedSelectBits(ai_PlayerId, c);
     c->selected = 0;
@@ -7379,7 +7379,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
          end the loop */
       if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
            ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
-          ai_Chars[ai_PlayerId].health == 0 && sv_FrameDepth > sv_FrameBase &&
+          ai_Chars[ai_PlayerId].lifeState == 0 && sv_FrameDepth > sv_FrameBase &&
           sv_Frames[sv_FrameDepth].cb != main_GameLoop &&
           ((party = cm_CurrentFight) != 0 || (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0) &&
           party->kind == 8 && (mask & 0x10000) == 0) {
@@ -7655,7 +7655,7 @@ l2:
       tp_Frame(); /* the port's scripted test player's dialogs, where a click on the panel opens one (testplay.h) */
       main_RejoinFrame(); /* the port's REJOIN= test (main.h) */
     }
-    if (ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].health <= 0) {
+    if (ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].lifeState <= 0) {
       if (d2_ClickId != -1 && (d2_PointerObj == sv_ButtonPrivileges ||
                                  d2_PointerObj == sv_ButtonCompare ||
                                  d2_PointerObj == sv_ButtonInventory ||

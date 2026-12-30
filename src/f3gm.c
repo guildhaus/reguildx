@@ -111,7 +111,7 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
 typedef struct ORDCHARKIND { /* the character record seen from its kind byte */
   unsigned char kind;        /* 0x00 (AICHAR + 0x02) */
   char pad01[5];
-  unsigned char health; /* 0x06 (AICHAR + 0x08) */
+  unsigned char lifeState; /* 0x06 (AICHAR + 0x08) */
   char pad07[4];
   unsigned char level; /* 0x0b (AICHAR + 0x0d) */
   char pad0c[0x72];
@@ -372,7 +372,7 @@ void ord_UpdateStatistics(void) {
 }
 /* 0x4f9020, restores the statistics record from a saved record of 15 words (the fields of ORDSAVE): the five
    columns, ai_Rating / ai_RatingBase, the three values, the rate and the clock stamp; then rebuilds the rating
-   bytes 0x91b460[0..4] from the characters' skill bytes +0x80..+0x84 (kind below 10, health above 0) and [5] from
+   bytes 0x91b460[0..4] from the characters' skill bytes +0x80..+0x84 (kind below 10, lifeState above 0) and [5] from
    the weighted level +0xd, and runs ord_ReportStatistics. The inverse of ord_UpdateStatistics (0x4f8ed0).
    */
 
@@ -406,7 +406,7 @@ void ord_LoadStatistics(void *p) {
     sum[i] = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].id != 0xffff && ORD_CHARKINDS[j].kind < 10 &&
-        ORD_CHARKINDS[j].health > 0) {
+        ORD_CHARKINDS[j].lifeState > 0) {
       n++;
       i = 0;
       w += ORD_CHARKINDS[j].level * 5;
@@ -1014,7 +1014,7 @@ int gm_IncomeKind5(unsigned id, GMINCOME *out, unsigned char flags) {
   return 1;
 }
 /* 0x4fa4b0, collects the incomes of the character id into the record out (cleared first): none (0) for a free
-   record, one not in use (health 0) or one under age (gm_IsUnderAge); else the kind 1 or 2 (2 when the title group
+   record, one not in use (lifeState 0) or one under age (gm_IsUnderAge); else the kind 1 or 2 (2 when the title group
    of the character's job has a town object, amt_HasTownObject), 5, 3 (only when v1a8 is positive) and 4. Returns 1 */
 
 int gm_CharacterIncomes(unsigned id, GMINCOME *out, unsigned char flags) {
@@ -1027,7 +1027,7 @@ int gm_CharacterIncomes(unsigned id, GMINCOME *out, unsigned char flags) {
     ((int *)out)[k] = 0;
   if (c->id == 0xffff)
     return 0;
-  if (c->health == 0)
+  if (c->lifeState == 0)
     return 0;
   if (gm_IsUnderAge(id) != 0)
     return 0;
@@ -1068,7 +1068,7 @@ void gm_CharacterUpkeep(void) {
       cm_PumpSends();
       gm_NetMsgCount = 0;
     }
-    if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER || c->bld2 == 0)
+    if (c->id == 0xffff || c->lifeState == 0 || c->kind != AICHAR_WORKER || c->bld2 == 0)
       continue;
     b = (char *)ai_BTypesPtr + c->bld2->type * 0x24d;
     v = gm_CharCash(c);
@@ -1129,7 +1129,7 @@ int gm_CharacterWages(
   out->secondSalary = 0;
   out->sideSalary = 0;
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
-      ai_Chars[id].health > 0 &&
+      ai_Chars[id].lifeState > 0 &&
       (ai_Chars[id].officeKind != 0 || ai_Chars[id].secondOffice != 0 ||
        (ai_Chars[id].flags1cc & 0xe00) != 0)) {
     gv_GetTableRecord(0xf, &rec);
@@ -1210,7 +1210,7 @@ void gm_UpdateWorthMood(void) {
       cm_PumpSends();
       gm_NetMsgCount = 0;
     }
-    if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || !(c->health > 0))
+    if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || !(c->lifeState > 0))
       continue;
     sum = 0;
     cnt = 0;
@@ -1311,11 +1311,11 @@ int gm_FindRichest(short *id, int *worth) {
   best = -100000;
   bi = 0xffff;
   if (gm_RichestChar == 0 || gm_RichestYear < ai_Time_rec.year ||
-      gm_RichestChar->id == 0xffff || gm_RichestChar->health == 0) {
+      gm_RichestChar->id == 0xffff || gm_RichestChar->lifeState == 0) {
     gm_RichestYear = ai_Time_rec.year;
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL &&
-          ai_Chars[i].health > 0) {
+          ai_Chars[i].lifeState > 0) {
         v = gm_GetWorth(i);
         if (v > best) {
           best = v;
@@ -1517,7 +1517,7 @@ GMHEAD *gm_NameRecord(int kind, int id) {
   } while (i < 0x5f);
   return &t[i];
 }
-/* 0x4fb390, the head record of the character id: a child (jobId 0, w00a below f020) gets the boy / girl head; a
+/* 0x4fb390, the head record of the character id: a child (jobId 0, w00a below adultAge) gets the boy / girl head; a
    character with its own name and a picture gets a copy in the next record of the ring gm_OwnNameHeadsTbl (the four
    head numbers = the picture - 0x639); a spy (kind 0x11) one of the three spy heads; else the record of its job,
    or of its title, in the table of its sex (resolving its head icons), the table's first record when the title is
@@ -1530,7 +1530,7 @@ GMHEAD *gm_CharNameRecord(int id) {
 
   p = 0;
   i = 0;
-  if (ai_Chars[id].jobId != 0 || !((float)ai_Chars[id].age < ai_Chars[id].f020)) {
+  if (ai_Chars[id].jobId != 0 || !((float)ai_Chars[id].age < ai_Chars[id].adultAge)) {
     if (ai_Chars[id].ownName[0] != 0 && ai_Chars[id].picture != -1) {
       int v = ai_Chars[id].picture;
 
@@ -1946,12 +1946,13 @@ void gm_PartnerStep(AICHAR *c);                         /* 0x4fccc0 */
    character of kind 0xf take no step (the latter is killed when gm_MayRemoveChar lets it go); a raised dead
    person (kind 0x14) decays (gv_DecayRaisedDead) and, used up, dies: the message 0x72, and the news 0x414a to
    the master of its building when that is a player (kind 6 / 7). Every other character halves the counters of
-   v02c, then: one marked to die (flags1cc bit 2) loses 0x11 + random 0x10 of its life f01c and dies below 0
-   (news 0x1c51); else its life moves toward f010 while it is younger (w00a) than f020, beyond that it loses f014
-   less 3.75 % per point of the building skill 8 of its home, and when f01c + v024 is used up it dies (news
-   0x1c51, or 0x4080 with its name and age for a flags1cc bit 4 one) - unless flags1cc bit 1 saves it (not a
-   player): life 100, v024 0, flags1cc 2. A survivor runs gm_PartnerStep and ages by one. The port's: the news
-   are notices (he_Notice), as every machine runs it (gm_DailyCharacters) */
+   v02c, then: one whose pact with death is used (AI_CHF2_PACT_USED) loses 0x11 + random 0x10 of its vitality and
+   dies below 0 (news 0x1c51); else a child's life is the line from birthVitality to vitality, an adult (from
+   adultAge) loses vitalityLoss less 3.75 % per point of the building skill 8 of its residence, and when the vitality
+   plus healthOffset is used up it dies (news 0x1c51, or 0x4080 with its name and age for an alchemist) - unless its
+   pact with death (AI_CHF2_DEATH_PACT) saves it (not a player): vitality 100, healthOffset 0, the pact used. A survivor
+   runs gm_PartnerStep and ages by one. The port's: the news are notices (he_Notice), as every machine runs it
+   (gm_DailyCharacters) */
 
 float gm_DailyCharacterStep(AICHAR *id) {
   AIMSG m;
@@ -1978,7 +1979,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
     if (gv_DecayRaisedDead(c) == 1) {
       b = 0;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
+      cm_AddFieldValue(1, 1, (char *)&c->lifeState - cm_FieldObject, &b);
       cm_SendFieldValues();
       GM_SENDDEATH(m, c);
       mst = c->bld;
@@ -2058,16 +2059,16 @@ float gm_DailyCharacterStep(AICHAR *id) {
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, ailments), 4, f, -1);
     gm_NetMsgCount++;
   }
-  if (c->flags1cc & 2) {
-    t = c->f01c - (util_Random(0x10) + 0x11);
+  if (c->flags1cc & AI_CHF2_PACT_USED) {
+    t = c->vitality - (util_Random(0x10) + 0x11);
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &t);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, vitality), &t);
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
     if (t <= 0.0f) {
       b = 0;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
+      cm_AddFieldValue(1, 1, (char *)&c->lifeState - cm_FieldObject, &b);
       cm_SendFieldValues();
       gm_NetMsgCount++;
       GM_SENDDEATH(m, c);
@@ -2085,10 +2086,10 @@ float gm_DailyCharacterStep(AICHAR *id) {
   }
   fl = (float)c->age;
   h = fl;
-  if (h <= c->f020) {
-    t = ((c->f01c - c->f010) / c->f020) * h + c->f010;
+  if (h <= c->adultAge) {
+    t = ((c->vitality - c->birthVitality) / c->adultAge) * h + c->birthVitality;
   } else {
-    lo = c->f014;
+    lo = c->vitalityLoss;
     if (c->bld2 != 0) {
       float p; /* 3.75 % less per skill point */
 
@@ -2096,31 +2097,31 @@ float gm_DailyCharacterStep(AICHAR *id) {
       p = p * -3.0f;
       lo += p;
     }
-    t = lo / c->f01c;
-    t += c->f01c - lo;
+    t = lo / c->vitality;
+    t += c->vitality - lo;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &t);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, vitality), &t);
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
   }
-  fl = (float)c->v024 + t;
+  fl = (float)c->healthOffset + t;
   if (fl <= 0.0) {
     b = 0;
-    if ((c->flags1cc & 1) != 0 && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER) {
+    if ((c->flags1cc & AI_CHF2_DEATH_PACT) != 0 && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER) {
       int zero = 0;
 
       t = 100.0f;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &t);
-      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, vitality), &t);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, healthOffset), &zero);
       cm_SendFieldDeltas();
       gm_NetMsgCount++;
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_PACT_USED, 0);
       gm_NetMsgCount++;
       return t;
     }
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
+    cm_AddFieldValue(1, 1, (char *)&c->lifeState - cm_FieldObject, &b);
     cm_SendFieldValues();
     gm_NetMsgCount++;
     GM_SENDDEATH(m, c);
@@ -2158,9 +2159,9 @@ float gm_DailyCharacterStep(AICHAR *id) {
 void cm_SendCharModel(int charId, const char *s); /* 0x4c5690 */
 void gm_PopulationStep(void);
 
-/* 0x4fc6f0, ages the character c to the age: its life f01c becomes f018 when the age is not above its f020,
-   else f018 run through v = f014 / v + (v - f014) once per year above f020; the change goes out as a float
-   delta of the field 0x1c, the age as the delta of w00a (0xa). */
+/* 0x4fc6f0, ages the character c to the age: its life vitality becomes adultVitality when the age is not above its
+   adultAge, else adultVitality run through v = vitalityLoss / v + (v - vitalityLoss) once per year above adultAge; the
+   change goes out as a float delta of the field 0x1c, the age as the delta of w00a (0xa). */
 void gm_AgeCharacter(AICHAR *c, unsigned short age) {
   AICHAR *ch;
   float a, k, v;
@@ -2169,20 +2170,20 @@ void gm_AgeCharacter(AICHAR *c, unsigned short age) {
   ch = c;
   if (ch != 0) {
     a = (float)age;
-    if (a <= ch->f020) {
-      v = ch->f018;
-      cm_SendFloatDelta(ch->netId, 0x1c, v - ch->f01c);
+    if (a <= ch->adultAge) {
+      v = ch->adultVitality;
+      cm_SendFloatDelta(ch->netId, 0x1c, v - ch->vitality);
     } else {
-      v = ch->f018;
-      k = ch->f014;
-      n = (int)(a - ch->f020);
+      v = ch->adultVitality;
+      k = ch->vitalityLoss;
+      n = (int)(a - ch->adultAge);
       if (n > 0) {
         do {
           n--;
           v = v - k + (k / v);
         } while (n != 0);
       }
-      cm_SendFloatDelta(ch->netId, 0x1c, v - ch->f01c);
+      cm_SendFloatDelta(ch->netId, 0x1c, v - ch->vitality);
     }
     cm_BeginFieldBlock(c, ch->netId);
     cm_AddFieldDelta(2, 1, AI_FIELD(AICHAR, age), &age);
@@ -2191,8 +2192,8 @@ void gm_AgeCharacter(AICHAR *c, unsigned short age) {
   }
 }
 /* 0x4fc7a0, the age the character c dies at: its age w00a plus the number of aging steps
-   (v = f014 / v + (v - f014), as gm_AgeCharacter) its life f01c takes to fall to 1.0, plus the years it still
-   has below f020 (none when it is older). */
+   (v = vitalityLoss / v + (v - vitalityLoss), as gm_AgeCharacter) its life vitality takes to fall to 1.0, plus the
+   years it still has below adultAge (none when it is older). */
 
 int gm_ExpectedDeathAge(AICHAR *c) {
   AICHAR *ch = c;
@@ -2200,20 +2201,21 @@ int gm_ExpectedDeathAge(AICHAR *c) {
   int n;
 
   n = 0;
-  v = ch->f01c;
-  k = ch->f014;
+  v = ch->vitality;
+  k = ch->vitalityLoss;
   while (v > 1.0f) {
     t = k / v;
     v = v - k + t;
     n++;
   }
-  r = ch->f020 - (float)ch->age;
+  r = ch->adultAge - (float)ch->age;
   if (!(r > 0.0f))
     r = 0.0f;
   return (int)((float)(ch->age + n) + r);
 }
-/* 0x4fc820, the life of the character c now (-1 for a free slot or a dead one): f01c once its age w00a is
-   above f020, before that the line from f010 to f01c over the years up to f020; plus v024, not below 0 */
+/* 0x4fc820, the life of the character c now (-1 for a free slot or a dead one): vitality once its age w00a is
+   above adultAge, before that the line from birthVitality to vitality over the years up to adultAge; plus healthOffset,
+   not below 0 */
 
 float gm_CharacterHealth(AICHAR *c) {
   AICHAR *ch = c;
@@ -2221,17 +2223,17 @@ float gm_CharacterHealth(AICHAR *c) {
 
   if (ch->id == 0xffff)
     return -1.0f;
-  if (ch->health == 0)
+  if (ch->lifeState == 0)
     return -1.0f;
   a = (float)ch->age;
-  if (a <= ch->f020)
-    f = ((ch->f01c - ch->f010) / ch->f020) * a + ch->f010;
+  if (a <= ch->adultAge)
+    f = ((ch->vitality - ch->birthVitality) / ch->adultAge) * a + ch->birthVitality;
   else
-    f = ch->f01c;
-  f = f + ch->v024;
+    f = ch->vitality;
+  f = f + ch->healthOffset;
   return f > 0.0 ? f : 0.0;
 }
-/* 0x4fc890, the life of the character c by its age alone: gm_CharacterHealth without v024 and the floor (-1 for
+/* 0x4fc890, the life of the character c by its age alone: gm_CharacterHealth without healthOffset and the floor (-1 for
    a free slot or a dead one) */
 
 float gm_CharacterBaseHealth(AICHAR *c) {
@@ -2240,12 +2242,12 @@ float gm_CharacterBaseHealth(AICHAR *c) {
 
   if (ch->id == 0xffff)
     return -1.0f;
-  if (ch->health == 0)
+  if (ch->lifeState == 0)
     return -1.0f;
   a = (float)ch->age;
-  if (a <= ch->f020)
-    return ((ch->f01c - ch->f010) / ch->f020) * a + ch->f010;
-  return ch->f01c;
+  if (a <= ch->adultAge)
+    return ((ch->vitality - ch->birthVitality) / ch->adultAge) * a + ch->birthVitality;
+  return ch->vitality;
 }
 /* 0x4fc8e0, the share of its life the character c has now: gm_CharacterHealth / gm_CharacterBaseHealth (0 for a
    free slot or a dead one) */
@@ -2255,13 +2257,13 @@ float gm_HealthRatio(AICHAR *c) {
 
   if (ch->id == 0xffff)
     return 0.0f;
-  if (ch->health == 0)
+  if (ch->lifeState == 0)
     return 0.0f;
   return gm_CharacterHealth(c) / gm_CharacterBaseHealth(c);
 }
 /* 0x4fc920, the daily step of all characters: every kind 0x12 character gets the kind byte 8 (a field delta of
    +2); then every active character of a kind below 10 or 0x14 runs gm_DailyCharacterStep, and one whose age
-   w00a has reached f020 - 1 and that has a model gets the model "stallbursche_MANN" / "magd_FRAU" by its sex;
+   w00a has reached adultAge - 1 and that has a model gets the model "stallbursche_MANN" / "magd_FRAU" by its sex;
    then the population step.
    The port's: every machine runs it in the round's region at the day's barrier (main.c main_DayIncomes):
    its sends, the created characters and the deaths in place, its draws from the round's stream; the kind
@@ -2312,10 +2314,10 @@ void gm_DailyCharacters(void) {
       cm_PumpSends();
       gm_NetMsgCount = 0;
     }
-    if ((c->kind < AICHAR_FIRST_SPECIAL || c->kind == AICHAR_UNDEAD) && c->health != 0) {
+    if ((c->kind < AICHAR_FIRST_SPECIAL || c->kind == AICHAR_UNDEAD) && c->lifeState != 0) {
       gm_DailyCharacterStep(c);
       v = c->age;
-      if ((float)v == c->f020 - 1.0f && c->scene != 0) {
+      if ((float)v == c->adultAge - 1.0f && c->scene != 0) {
         if (c->sex == 0)
           cm_SendCharModel(c->netId, "stallbursche_MANN");
         else
@@ -2339,9 +2341,9 @@ static void gm_SendDeathOf(AICHAR *c) {
   GM_SENDDEATH(m, c);
 }
 /* 0x4fca40, changes the life of the character id by d and returns the new life value (-1 for a free slot, a
-   kind 10 character or a dead one; 0 when the change kills it: health 0 and the death message 0x72). A raised
-   dead person (kind 0x14) has its life f01c moved by d; every other character has v024 moved by d, its life
-   being f01c (or the line from f010 over the years up to f020) plus v024, not below 0 */
+   kind 10 character or a dead one; 0 when the change kills it: lifeState 0 and the death message 0x72). A raised
+   dead person (kind 0x14) has its life vitality moved by d; every other character has healthOffset moved by d, its life
+   being vitality (or the line from birthVitality over the years up to adultAge) plus healthOffset, not below 0 */
 
 float gm_AddHealth(unsigned short id, int d) {
   unsigned char b;
@@ -2349,36 +2351,36 @@ float gm_AddHealth(unsigned short id, int d) {
   float a, f;
 
   c = &ai_Chars[id];
-  if (c->id == 0xffff || c->kind == AICHAR_GAMBLER || c->health == 0)
+  if (c->id == 0xffff || c->kind == AICHAR_GAMBLER || c->lifeState == 0)
     return -1.0f;
   if (c->kind != AICHAR_UNDEAD) {
     a = (float)c->age;
-    if (a <= c->f020)
-      f = ((c->f01c - c->f010) / c->f020) * a + c->f010;
+    if (a <= c->adultAge)
+      f = ((c->vitality - c->birthVitality) / c->adultAge) * a + c->birthVitality;
     else
-      f = c->f01c;
-    f = (float)c->v024 + d + f;
+      f = c->vitality;
+    f = (float)c->healthOffset + d + f;
     f = f > 0.0 ? f : 0.0;
     if (f <= 0.0) {
       b = 0;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
+      cm_AddFieldValue(1, 1, (char *)&c->lifeState - cm_FieldObject, &b);
       cm_SendFieldValues();
       gm_SendDeathOf(c);
       return 0.0f;
     }
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, v024), &d);
+    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, healthOffset), &d);
     cm_SendFieldDeltas();
     return f;
   }
   a = (float)d;
-  f = c->f01c;
+  f = c->vitality;
   f += a;
   if (f <= 0.0) {
     b = 0;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
+    cm_AddFieldValue(1, 1, (char *)&c->lifeState - cm_FieldObject, &b);
     cm_SendFieldValues();
     gm_SendDeathOf(c);
     return 0.0f;
@@ -2407,7 +2409,7 @@ void gm_PartnerStep(AICHAR *c) {
   float fv;
   char kind;
 
-  if (c->kind >= AICHAR_FIRST_SPECIAL || c->health == 0 || c->sex != 1 || c->heldRounds > 0 ||
+  if (c->kind >= AICHAR_FIRST_SPECIAL || c->lifeState == 0 || c->sex != 1 || c->heldRounds > 0 ||
       (c->flags1c8 & AI_CHF_COURTING) != 0)
     return;
   o = gm_FindChar(c->relatives[0]);
@@ -2484,7 +2486,7 @@ void gm_PartnerStep(AICHAR *c) {
       return;
     }
   }
-  if (o == 0 || o->health == 0 || c->age > 0x26)
+  if (o == 0 || o->lifeState == 0 || c->age > 0x26)
     return;
   n = 0;
   for (k = 3; k < 8; k++) {
@@ -2550,7 +2552,7 @@ int gm_IsNoPlayerKin(AICHAR *c) {
 }
 /* 0x4fd120, the yearly population step. n counts the characters in use. A child (kind 3) without a profession or an
    office applied for that gm_IsNoPlayerKin lets go is removed (its whole life taken) when it is old enough (44 + random 4
-   years) or when n has reached 652.8. Then, for every character with health above 1: over 652.8 characters a
+   years) or when n has reached 652.8. Then, for every character with lifeState above 1: over 652.8 characters a
    kind 8 one whose parents (relatives[1], [2]) are gone (none or kind 0xf) is removed the same way; else a
    grown-up (gm_IsUnderAge 0) kind 8 one with both parents gone becomes kind 3 with level 2 (if lower) and gets
    (random 0x800 + 0x800) * 2 * 32; every other one that works for a master counts as settled (and in kids when
@@ -2571,17 +2573,17 @@ void gm_PopulationStep(void) {
   n = 0;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    health[i] = c->health;
-    if (c->id != 0xffff && c->health != 0)
+    health[i] = c->lifeState;
+    if (c->id != 0xffff && c->lifeState != 0)
       n++;
   }
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->health != 0 && c->kind == AICHAR_CITIZEN &&
+    if (c->id != 0xffff && c->lifeState != 0 && c->kind == AICHAR_CITIZEN &&
         (c->age >= util_Random(4) + 0x2c || !((float)n < 652.80005f)) &&
         c->officeKind == 0 && c->appliedOffice == 0 && c->secondOffice == 0 &&
         gm_IsNoPlayerKin(c) != 0) {
-      gm_AddHealth(c->id, (int)-(c->f01c + 1.0f));
+      gm_AddHealth(c->id, (int)-(c->vitality + 1.0f));
       n--;
     }
   }
@@ -2594,7 +2596,7 @@ void gm_PopulationStep(void) {
       b = gm_FindChar(c->relatives[2]);
       if ((a == 0 || a->kind == AICHAR_DEAD) && (b == 0 || b->kind == AICHAR_DEAD)) {
         if (gm_IsNoPlayerKin(c) != 0) {
-          gm_AddHealth(c->id, (int)-(c->f01c + 1.0f));
+          gm_AddHealth(c->id, (int)-(c->vitality + 1.0f));
           n--;
         }
         continue;
@@ -2661,7 +2663,7 @@ int gm_HomeSearchStart = 0; /* 0x6f1bb4 */
 int gm_SexForTitle(int x);                 /* 0x503f50 */
 
 /* 0x4fd5c0, creates the child (aged age) of two random parents and returns its id (0 when no parents are
-   found). A parent is a character of a kind below 6, alive and grown up (w00a not below f020), taken with the
+   found). A parent is a character of a kind below 6, alive and grown up (w00a not below adultAge), taken with the
    chance chance[its number of children] in 256; each parent gets 16 draws, the range of the draw shrinking by
    a quarter on every free slot hit */
 unsigned short gm_CreateRandomChild(int age) {
@@ -2675,8 +2677,8 @@ unsigned short gm_CreateRandomChild(int age) {
     if (ai_Chars[a].id == 0xffff)
       range = range * 3 / 4;
     else if (ai_Chars[a].kind < 6 &&
-             !((float)ai_Chars[a].age < ai_Chars[a].f020) &&
-             ai_Chars[a].health != 0) {
+             !((float)ai_Chars[a].age < ai_Chars[a].adultAge) &&
+             ai_Chars[a].lifeState != 0) {
       n = 0;
       for (k = 3; k < 8; k++)
         if (ai_Chars[a].relatives[k] != -1)
@@ -2693,8 +2695,8 @@ unsigned short gm_CreateRandomChild(int age) {
     if (ai_Chars[b].id == 0xffff)
       range = range * 3 / 4;
     else if (ai_Chars[b].kind < 6 &&
-             !((float)ai_Chars[b].age < ai_Chars[b].f020) &&
-             ai_Chars[b].health != 0) {
+             !((float)ai_Chars[b].age < ai_Chars[b].adultAge) &&
+             ai_Chars[b].lifeState != 0) {
       n = 0;
       for (k = 3; k < 8; k++)
         if (ai_Chars[b].relatives[k] != -1)
@@ -2709,10 +2711,10 @@ unsigned short gm_CreateRandomChild(int age) {
   return gm_CreateCharacter(AICHAR_WORKER, ai_Chars[a].netId, ai_Chars[b].netId, age, 0, 0,
                             0, 2);
 }
-/* 0x4fd7e0, 1 when the character id is younger than its lifetime float (+0x20): age (+10) below it */
+/* 0x4fd7e0, 1 when the character id is a child: its age below its adultAge */
 
 int gm_IsUnderAge(unsigned short id) {
-  if ((float)ai_Chars[id].age < ai_Chars[id].f020)
+  if ((float)ai_Chars[id].age < ai_Chars[id].adultAge)
     return 1;
   return 0;
 }
@@ -2795,7 +2797,7 @@ void gm_MoveIntoHome(AICHAR *c, AIBLD *b) {
 /* 0x4fda70, finds the applicant the building o hires for the job (and, when title is not 0, the title): a
    character in use, not yet taken (flags1c8 0x2000), of kind 0 / 1, with the job, no building, of the sex the
    job / title needs (gm_SexForJob / gm_SexForTitle, 2 = either), with the title or none and grown up (w00a
-   not below f020) when a title is asked for, and one the master of o (its owner, 0xffff = none) does not
+   not below adultAge) when a title is asked for, and one the master of o (its owner, 0xffff = none) does not
    dislike (gm_Opinion above -30); marks it taken and returns it, 0 when there is none (or neither title nor
    job is given) */
 
@@ -2808,7 +2810,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
           ai_Chars[i].kind <= 1 &&
           ((unsigned char)ai_Chars[i].title == title ||
            ai_Chars[i].title == 0) &&
-          ai_Chars[i].bld == 0 && (float)ai_Chars[i].age >= ai_Chars[i].f020 &&
+          ai_Chars[i].bld == 0 && (float)ai_Chars[i].age >= ai_Chars[i].adultAge &&
           ai_Chars[i].jobId == job) {
         sex = gm_SexForTitle(title);
         if ((sex == 2 || ai_Chars[i].sex == sex) &&
@@ -2969,7 +2971,7 @@ void gm_CountCharacters(void) {
   memset(&gm_CharStatistics, 0, sizeof(GMCHARSTATS));
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->health > 0 && c->kind < AICHAR_FIRST_SPECIAL) {
+    if (c->id != 0xffff && c->lifeState > 0 && c->kind < AICHAR_FIRST_SPECIAL) {
       gm_CharStatistics.count++;
       k = (int)GM_MAX(GM_MIN(gm_CharAge(i) * 0.1f, 7.0f), 0.0f);
       gm_CharStatistics.ageCount[k]++;

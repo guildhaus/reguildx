@@ -51,7 +51,7 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
 typedef struct ORDCHARKIND { /* the character record seen from its kind byte */
   unsigned char kind;        /* 0x00 (AICHAR + 0x02) */
   char pad01[5];
-  unsigned char health; /* 0x06 (AICHAR + 0x08) */
+  unsigned char lifeState; /* 0x06 (AICHAR + 0x08) */
   char pad07[4];
   unsigned char level; /* 0x0b (AICHAR + 0x0d) */
   char pad0c[0x72];
@@ -76,7 +76,7 @@ gm_CharStatistics; /* 0x91b500, the character statistics (gm_CountCharacters fil
 
 /* 0x4f4e20, the order "apply for office" (table 0x611768 entry 0; c the character, m the message: m[0] the
    kind 1 = do / 3 = ask, the text at m + 5): only when c has no partner (partner = -1) or the partner record
-   (0x505df0) is gone / not in use (health 0) or of kind 0xf; the ask runs the office application 0x5c6d00
+   (0x505df0) is gone / not in use (lifeState 0) or of kind 0xf; the ask runs the office application 0x5c6d00
    (its result | 2), the do of a player (kind 6) looks for the player's first office event (0x53e400 (1, 0,
    0x41)) and writes the text 0x1ce2 with the event's target id, else the text 0x1ce1, into m + 5; returns 1
    (not handled) or 2
@@ -92,7 +92,7 @@ int ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
   if (m->kind == 3 || m->kind == 1) {
     if (c->relatives[0] == -1 ||
         ((ch = gm_FindChar(c->relatives[0])) != 0 &&
-         (ch->health == 0 || ch->kind == AICHAR_DEAD)))
+         (ch->lifeState == 0 || ch->kind == AICHAR_DEAD)))
       ok = 1;
   }
   if (ok) {
@@ -172,7 +172,7 @@ int ord_ChangeProfessionOrder(AICHAR *c, ORDMSG *m) {
     txt_Format(m->text, (intptr_t)"%s", TXT_PA_BERUF_WECHSELN_LISTE);
   return r;
 }
-/* 0x4f5070, the medicus order: a sick character (v024 below -20, the int read as a double, or v02c's
+/* 0x4f5070, the medicus order: a sick character (healthOffset below -20, the int read as a double, or v02c's
    bits above 0xf) that is not already waiting on the flag 0x40 opens the medicus privilege window (kind 3)
    or, for a player's do (kind 1, kind 6), gets the text 0x1d3a into m + 0x14; else 1 (not handled), 2 */
 
@@ -181,7 +181,7 @@ int ord_MedicusOrder(AICHAR *c, ORDMSG *m) {
 
   k = m->kind;
   if ((k == 3 || k == 1) && (c->flags1c8 & AI_CHF_MEDICUS) == 0 &&
-      (c->v024 < -20.0 || (c->ailments & AI_AILMENTS_DISEASES) != 0)) {
+      (c->healthOffset < -20.0 || (c->ailments & AI_AILMENTS_DISEASES) != 0)) {
     if (k == 3)
       return ai_MedicusHandler(c, m);
     if (k == 1 && c->kind == AICHAR_PLAYER)
@@ -415,7 +415,7 @@ int ord_DivorceOrder(AICHAR *c, ORDMSG *m) {
   partner = gm_FindChar(ch->relatives[0]);
   if (partner == 0)
     return 1;
-  if (partner->health == 0)
+  if (partner->lifeState == 0)
     return 1;
   if (m->kind == 3)
     return ai_DivorceDialog(c, m);

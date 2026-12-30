@@ -493,7 +493,7 @@ static void tp_Court(const TPSTEP *st, const char *line) {
   int ids[LC_COURTSHIP_CANDIDATES];
   int n;
 
-  if (spouse != 0 && spouse->health != 0 && spouse->kind != AICHAR_DEAD) {
+  if (spouse != 0 && spouse->lifeState != 0 && spouse->kind != AICHAR_DEAD) {
     netsum_Trace("testplayer: skipped \"%s\": the player is married (%d)", line, spouse->netId);
     return;
   }
@@ -539,7 +539,7 @@ static AICHAR *tp_Worker(AIBLD *b, int k) {
   int i;
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
-    if (ai_Chars[i].id == AI_NO_CHAR || ai_Chars[i].kind != AICHAR_WORKER || ai_Chars[i].health == 0 ||
+    if (ai_Chars[i].id == AI_NO_CHAR || ai_Chars[i].kind != AICHAR_WORKER || ai_Chars[i].lifeState == 0 ||
         ai_Chars[i].bld != b)
       continue;
     if (k-- == 0)
@@ -846,7 +846,7 @@ static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
   for (pass = 0; pass < (busy ? (int)(sizeof(jobs) / sizeof(jobs[0])) : 1); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
-      if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || !c->title)
+      if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->bld != b || !c->title)
         continue;
       if (c->job == 0 ? pass == 0 : pass != 0 && c->job->kind == jobs[pass])
         ids[k++] = c->netId;
@@ -868,7 +868,7 @@ static int tp_Gang(const AIBLD *b, int n, int *ids) {
   for (pass = 0; pass < (int)(sizeof(jobs) / sizeof(jobs[0])); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
-      if (c->id != AI_NO_CHAR && c->health != 0 && c->bld == b && c->title && i != b->owner && c->job != 0 &&
+      if (c->id != AI_NO_CHAR && c->lifeState != 0 && c->bld == b && c->title && i != b->owner && c->job != 0 &&
           c->job->kind == jobs[pass])
         ids[k++] = c->netId;
     }
@@ -1127,7 +1127,7 @@ static AICHAR *tp_OtherPlayer(int k) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || i == ai_PlayerId || c->health == 0 || c->kind == AICHAR_DEAD)
+    if (c->id == AI_NO_CHAR || i == ai_PlayerId || c->lifeState == 0 || c->kind == AICHAR_DEAD)
       continue;
     if (c->kind != AICHAR_COMPUTER && !AICHAR_IS_HUMAN(c->kind))
       continue;
@@ -1152,7 +1152,7 @@ static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || c->jobKind == HE_SPUK || i == b->owner)
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->bld != b || c->jobKind == HE_SPUK || i == b->owner)
       continue;
     rank = ((c->job != 0) == (busy != 0)) * 4 + (c->kind == AICHAR_UNDEAD) * 2 +
            (c->kind == AICHAR_UNDEAD || c->kind == AICHAR_WORKER);
@@ -1444,7 +1444,7 @@ static AICHAR *tp_LoverPick(int k) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->health == 0 || c->kind >= AICHAR_COMPUTER || c->sex == ai_Chars[ai_PlayerId].sex ||
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->kind >= AICHAR_COMPUTER || c->sex == ai_Chars[ai_PlayerId].sex ||
         (c->flags1c8 & TP_KEPT) != 0)
       continue;
     if (k-- == 0)
@@ -1600,7 +1600,7 @@ static AICHAR *tp_Thief(const AIBLD *b) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || i == b->owner)
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->bld != b || i == b->owner)
       continue;
     if (c->job == 0)
       return c;
@@ -1809,9 +1809,9 @@ static void tp_Show(const TPSTEP *st, const char *line) {
       camp = &ai_lpBuildings[i];
   memset(&msg, 0, sizeof(msg));
   for (i = 0; camp != 0 && i < AI_MAX_CHARS && n < st->args[0] && n < 4; i++)
-    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].health != 0 && ai_Chars[i].bld == camp && i != camp->owner)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_Chars[i].bld == camp && i != camp->owner)
       msg.ids[n++] = ai_Chars[i].netId;
-  if (camp != 0 && n < st->args[0] && n < 4 && ai_Chars[camp->owner].health != 0 &&
+  if (camp != 0 && n < st->args[0] && n < 4 && ai_Chars[camp->owner].lifeState != 0 &&
       ai_Chars[camp->owner].bld == camp)
     msg.ids[n++] = ai_Chars[camp->owner].netId;
   if (n == 0) {
@@ -2503,7 +2503,7 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
 
 /* a defender of the forced fight (tp_Fight): a living worker of a building, plain or its foreman */
 static int tp_Defender(const AICHAR *c) {
-  return c->id != AI_NO_CHAR && c->health != 0 && c->bld != 0 &&
+  return c->id != AI_NO_CHAR && c->lifeState != 0 && c->bld != 0 &&
          (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN);
 }
 
@@ -2538,7 +2538,7 @@ static int tp_Guards(int *ids) {
 
   for (i = 0; i < TP_GUARDS && n < TP_FIGHTERS; i++) {
     c = ai_KindBChars[i];
-    if (c == 0 || c->id == AI_NO_CHAR || c->health == 0 || (n != 0 && c->bld != bld))
+    if (c == 0 || c->id == AI_NO_CHAR || c->lifeState == 0 || (n != 0 && c->bld != bld))
       continue;
     bld = c->bld;
     ids[n++] = c->netId;
@@ -2650,7 +2650,7 @@ static AICHAR *tp_OfficeHolder(int k) {
     br = 0;
     for (i = 0; i < 0x300; i++) {
       c = &ai_Chars[i];
-      if ((c->kind != AICHAR_CITIZEN && c->kind != AICHAR_COMPUTER) || c->health == 0 || c->heldRounds != 0 ||
+      if ((c->kind != AICHAR_CITIZEN && c->kind != AICHAR_COMPUTER) || c->lifeState == 0 || c->heldRounds != 0 ||
           c->officeKind == 0)
         continue;
       r = gm_HealthRatio(c);
@@ -2827,8 +2827,8 @@ static void tp_Death(const TPSTEP *st, const char *line) {
   int n;
 
   child = tp_Candidate(st->args[0], &n);
-  if (child == 0 || me->health == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": %d candidates, health %d", line, n, me->health);
+  if (child == 0 || me->lifeState == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": %d candidates, health %d", line, n, me->lifeState);
     return;
   }
   netsum_Trace("testplayer: \"%s\" (%u, child %u of %d candidates, flags1cc 0x%x)", line, me->netId, child->netId,
@@ -2837,7 +2837,7 @@ static void tp_Death(const TPSTEP *st, const char *line) {
   tp_Revive = st->args[2] == 0;
   tp_Heir = st->args[2] == 1 || st->args[2] == 2 ? (int)child->netId : -1;
   if (st->args[2] != 1)
-    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
+    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DEATH_PACT, 0);
   cm_BeginFieldBlock(me, me->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[3]), &child->netId);
   cm_SendFieldValues();
@@ -2881,12 +2881,12 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
   memset(val, 0, sizeof(val));
   for (k = 0; k < 0x300 && n < 8; k++) {
     c = &ai_Chars[k];
-    if (AICHAR_IS_HUMAN(c->kind) && c->health > 0 && c->heldRounds == 0 && gm_CharCash(c) >= st->args[2])
+    if (AICHAR_IS_HUMAN(c->kind) && c->lifeState > 0 && c->heldRounds == 0 && gm_CharCash(c) >= st->args[2])
       party.members[n++] = c->netId;
   }
   for (k = 0; k < 0x300; k++) {
     c = &ai_Chars[k];
-    if (c->health == 0 || c->heldRounds != 0 ||
+    if (c->lifeState == 0 || c->heldRounds != 0 ||
         (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_CITIZEN && c->kind != AICHAR_FOUNDER) ||
         (v = gm_CharCash(c)) < st->args[2])
       continue;
@@ -2951,7 +2951,7 @@ static int tp_AiCapture(AIBLD **b, AICHAR **c, AIBLD **home) {
       continue;
     for (j = 0; j < AI_MAX_CHARS; j++) {
       *c = &ai_Chars[j];
-      if ((*c)->id == AI_NO_CHAR || (*c)->kind != AICHAR_COMPUTER || (*c)->health == 0 ||
+      if ((*c)->id == AI_NO_CHAR || (*c)->kind != AICHAR_COMPUTER || (*c)->lifeState == 0 ||
           !gm_TitleJob((*c)->id, gm_BuildingJob(kind)))
         continue;
       for (*home = 0, k = 0; k < AI_MAX_BUILDINGS; k++) {

@@ -104,7 +104,7 @@ void ai_DumpPersonHead(AICHAR *c, char *buf) {
   else
     name = ai_CharKindNames[p->kind];
   sprintf(buf, "%i\t%i\t%i\t%s\t%s\t%i\t%s\t%i\t%s\t%s\t%s\t%s\t", ai_Time_rec.year,
-          p->netId, p->id, name, p->first, p->health,
+          p->netId, p->id, name, p->first, p->lifeState,
           txt_Ptrs[TXT_GESCHLECHT + p->sex], p->age,
           txt_Ptrs[TXT_RELIGION + p->faith],
           txt_Ptrs[TXT_TITEL_MAENNLICH + p->level],
@@ -119,8 +119,8 @@ void ai_DumpPersonStats(AICHAR *c, char *buf) {
   unsigned int v;
 
   p = c;
-  sprintf(buf, "%5.2f\t %5.2f\t %5.2f\t %5.2f\t %5.2f\t %i\t %i\t", p->f010,
-          p->f014, p->f018, p->f01c, p->f020, p->v024, p->w028);
+  sprintf(buf, "%5.2f\t %5.2f\t %5.2f\t %5.2f\t %5.2f\t %i\t %i\t", p->birthVitality,
+          p->vitalityLoss, p->adultVitality, p->vitality, p->adultAge, p->healthOffset, p->deathYear);
   v = p->ailments;
   sprintf(buf + strlen(buf), "%i\t %i\t %i\t %i\t %i\t %i\t %i\t %i\t %i\t",
           v & 0xf, (v >> 4) & 0xf, (v >> 8) & 0xf, (v >> 0xc) & 3,

@@ -624,7 +624,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
     q = gm_FindChar(*lp);
     if (q != 0) {
       n++;
-      if (q->health > 0 && q->age > 11)
+      if (q->lifeState > 0 && q->age > 11)
         list[m++] = q;
     }
   }
@@ -660,7 +660,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
     }
   } else {
     q = gm_FindChar(p->relatives[0]);
-    if (q != 0 && q->health > 0 && q->kind > 1 && q->kind < AICHAR_FIRST_SPECIAL &&
+    if (q != 0 && q->lifeState > 0 && q->kind > 1 && q->kind < AICHAR_FIRST_SPECIAL &&
         (q->flags1c8 & AI_CHF_COURTING) == 0)
       return q;
     if (found != 0 && found->kind > 1 && found->kind < AICHAR_FIRST_SPECIAL)
@@ -688,7 +688,7 @@ int ai_PlanWorth(AIPLAN *q) {
   a = gm_FindChar(q->c18);
   b = gm_FindChar(q->c1c);
   c = gm_FindChar(q->c14);
-  sum = (float)a->v024 + a->f01c;
+  sum = (float)a->healthOffset + a->vitality;
   rank = a->mood[11][0] - 2.0f;
   if (rank > 0.66f)
     lim = (float)(n * 190);

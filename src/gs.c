@@ -1325,7 +1325,7 @@ void gv_CheckRankUp(unsigned i) {
   AIMSG m;
 
   c = &ai_Chars[(unsigned short)i];
-  if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || c->health == 0 || c->kind == AICHAR_WORKER)
+  if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || c->lifeState == 0 || c->kind == AICHAR_WORKER)
     return;
   worth = gm_GetWorth(i);
   rank = c->level;

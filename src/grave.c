@@ -1177,11 +1177,12 @@ int gv_OrderRaiseDead(AIBLD *o, int size, int entry, int grave, int kind) {
 /* 0x4f1200, runs a raising of a dead person (GVRAISE m, message 0x62, sent by gv_OrderRaiseDead): the dead GVGRAVE m->grave
    of the entry m->entry of the size m->size of the graveyard building m->bld becomes a living character of kind 0x14 in
    the first free ai_Chars slot (or one of kind 0xf, as ahm_CreateAlchemist): the building is its home, its title m->kind,
-   its skills half the grave's traits, its names and sex the grave's, f014 = 1000 / (random * 4 + 8), its relations to
-   all others random -0x20 .. 0x1f; it is placed at the building. The grave record is cleared; when the entry's id was
-   this dead person's, it passes to the first other dead of the entry (none: the entry is freed). Returns the new
-   character's id, 0xffff (no such entry or grave, no free slot) or a negative reason as gv_BuryCharacter (-6 another
-   kind, -1 no owner or the town's building (ai_TownChar), -2 not a graveyard, -3 no GVYARD, -4 the size not open) */
+   its skills half the grave's traits, its names and sex the grave's, vitalityLoss = 1000 / (random * 4 + 8), its
+   relations to all others random -0x20 .. 0x1f; it is placed at the building. The grave record is cleared; when the
+   entry's id was this dead person's, it passes to the first other dead of the entry (none: the entry is freed). Returns
+   the new character's id, 0xffff (no such entry or grave, no free slot) or a negative reason as gv_BuryCharacter (-6
+   another kind, -1 no owner or the town's building (ai_TownChar), -2 not a graveyard, -3 no GVYARD, -4 the size not
+   open) */
 
 unsigned gv_RaiseDead(GVRAISE *m) {
   AIBLD *bld;
@@ -1248,7 +1249,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->mask = 1;
       ai_NextObjectId++;
       c->moneyDesireRate = 1.0f;
-      c->health = 100;
+      c->lifeState = 100;
       c->age = 0x10;
       c->jobId = 0;
       c->officeKind = 0;
@@ -1265,15 +1266,15 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->sex = (unsigned char)q->sex;
       strcpy(c->first, q->first);
       strcpy(c->family, q->family);
-      c->f010 = 0;
+      c->birthVitality = 0;
       r = util_RandomF();
-      c->f018 = 0;
-      c->f01c = 1000.0f;
-      c->f020 = 0;
-      c->v024 = 0;
-      c->w028 = 0;
+      c->adultVitality = 0;
+      c->vitality = 1000.0f;
+      c->adultAge = 0;
+      c->healthOffset = 0;
+      c->deathYear = 0;
       c->ailments = 0;
-      c->f014 = 1000.0f / (r * 4.0f + 8.0f);
+      c->vitalityLoss = 1000.0f / (r * 4.0f + 8.0f);
       for (j = 0; j < 0x300; j++) {
         f3gmt_Relations_tbl[j][c->id] = (signed char)util_Random(0x40) - 0x20;
         ai_RelationMem_arr[j][c->id] = 0;
@@ -1327,21 +1328,21 @@ int gv_SendGrave(AIBLD *bld) {
   return gv_OrderRaiseDead(bld, e->size, k, z->id, 0x1c);
 }
 /* 0x4f1660, the daily decay of a raised dead person c (kind 0x14, gv_RaiseDead; the daily character step of f3gm.c
-   0x4fbe90 removes it when this returns 1): its life value f01c loses f014 less 50 * gv_PreserveRate of its graveyard
-   (cm_SendFloatDelta), all of it (-1000) when the graveyard is gone, has no owner or is the town's (ai_TownChar). Returns 1
-   when the life value is used up, 0 while some is left and for other or dead characters */
+   0x4fbe90 removes it when this returns 1): its life value vitality loses vitalityLoss less 50 * gv_PreserveRate of its
+   graveyard (cm_SendFloatDelta), all of it (-1000) when the graveyard is gone, has no owner or is the town's
+   (ai_TownChar). Returns 1 when the life value is used up, 0 while some is left and for other or dead characters */
 
 int gv_DecayRaisedDead(AICHAR *c) {
   AIBLD *bld;
   float loss, rest;
 
-  if (c != 0 && c->kind == AICHAR_UNDEAD && c->health != 0) {
+  if (c != 0 && c->kind == AICHAR_UNDEAD && c->lifeState != 0) {
     bld = c->bld;
     if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_TownChar->id) {
       cm_SendFloatDelta(c->netId, 0x1c, -1000.0f);
     } else {
-      loss = c->f014 - gv_PreserveRate(bld) * 50.0f;
-      rest = c->f01c - loss;
+      loss = c->vitalityLoss - gv_PreserveRate(bld) * 50.0f;
+      rest = c->vitality - loss;
       cm_SendFloatDelta(c->netId, 0x1c, -loss);
       if (rest <= 0.0f)
         return 1;

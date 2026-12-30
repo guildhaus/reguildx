@@ -5721,8 +5721,8 @@ int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
   return 0x39;
 }
 /* 0x4a1000, eval callback: not for kind-5 characters' partners of kind 5 (or busy, 0x47dd70); the oldest (0x0a) of
-   the five children 0x68.. who is grown up (0x0a + 4 >= f020), has no job (jobId 0x164) and no job event 0x5e; rated
-   only when that child is old enough */
+   the five children 0x68.. who is grown up (0x0a + 4 >= adultAge), has no job (jobId 0x164) and no job event 0x5e;
+   rated only when that child is old enough */
 
 int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
                           AIARG *o1, AIARG *o2) {
@@ -5746,7 +5746,7 @@ int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
   best = 0;
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
-    if (c != 0 && c->health > 0 && (float)(c->age + 4) >= c->f020 &&
+    if (c != 0 && c->lifeState > 0 && (float)(c->age + 4) >= c->adultAge &&
         c->jobId == 0 && he_FindEvent(2, 2, c->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
         (best == 0 || c->age > best->age))
       best = c;
@@ -5756,7 +5756,7 @@ int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
   *a = 0.0f;
   *b = 0.0f;
   ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
-  w = (float)(best->age + 4) >= best->f020 ? 1 : 0;
+  w = (float)(best->age + 4) >= best->adultAge ? 1 : 0;
   *a = w * *a;
   *b = w * *b;
   return 1;
@@ -5788,7 +5788,7 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   best = 0;
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
-    if (c != 0 && c->health > 0 && (float)(c->age + 4) >= c->f020 &&
+    if (c != 0 && c->lifeState > 0 && (float)(c->age + 4) >= c->adultAge &&
         c->jobId == 0 && he_FindEvent(2, 2, c->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
         (best == 0 || c->age > best->age))
       best = c;
@@ -5873,7 +5873,7 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   best = 0;
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
-    if (c != 0 && c->health > 0 && c->jobId != 0 && !(c->flags1c8 & AI_CHF_STUDY_OFFERED) &&
+    if (c != 0 && c->lifeState > 0 && c->jobId != 0 && !(c->flags1c8 & AI_CHF_STUDY_OFFERED) &&
         (best == 0 || c->age > best->age))
       best = c;
   }

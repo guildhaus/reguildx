@@ -316,18 +316,18 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   /* a human player is kind 6 on its own machine and 7 on the others: one kind here, the raw one local (ownKind) */
   ns_Uint(r, "kind", c->kind == AICHAR_NETPLAYER ? AICHAR_PLAYER : c->kind);
   ns_Uint(r, "netId", c->netId);
-  ns_Uint(r, "health", c->health);
+  ns_Uint(r, "lifeState", c->lifeState);
   ns_Uint(r, "sex", c->sex);
   ns_Uint(r, "age", c->age);
   ns_Uint(r, "faith", c->faith);
   ns_Uint(r, "level", c->level);
-  ns_Float(r, "f010", -1, c->f010);
-  ns_Float(r, "f014", -1, c->f014);
-  ns_Float(r, "f018", -1, c->f018);
-  ns_Float(r, "f01c", -1, c->f01c);
-  ns_Float(r, "f020", -1, c->f020);
-  ns_Int(r, "v024", c->v024);
-  ns_Int(r, "w028", c->w028);
+  ns_Float(r, "birthVitality", -1, c->birthVitality);
+  ns_Float(r, "vitalityLoss", -1, c->vitalityLoss);
+  ns_Float(r, "adultVitality", -1, c->adultVitality);
+  ns_Float(r, "vitality", -1, c->vitality);
+  ns_Float(r, "adultAge", -1, c->adultAge);
+  ns_Int(r, "healthOffset", c->healthOffset);
+  ns_Int(r, "deathYear", c->deathYear);
   ns_Hex(r, "ailments", c->ailments);
   ns_Str(r, "first", c->first, sizeof(c->first));
   ns_Str(r, "family", c->family, sizeof(c->family));
@@ -1199,8 +1199,8 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   if (c->id == 0xffff || c->scene == 0 || (o = c->scene->obj) == 0)
     return 0;
   ns_Int(r, "netId", c->netId);
-  ns_Uint(r, "health", c->health);
-  ns_Int(r, "v024", c->v024);
+  ns_Uint(r, "lifeState", c->lifeState);
+  ns_Int(r, "healthOffset", c->healthOffset);
   ns_Int(r, "formation", c->formation);
   ns_Int(r, "side", c->side != 0 ? c->side->netId : -1);
   ns_Int(r, "ware", c->fightWare != 0);

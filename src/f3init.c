@@ -3630,7 +3630,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
     if (c != 0 && c == m)
       w = c;
   }
-  if (w != 0 && w->health > 1 &&
+  if (w != 0 && w->lifeState > 1 &&
       (o == 0 || w->scene->scriptGroup == o->objId)) {
     goods = 0;
     if (gm_IsCountrySite(b) != 0)

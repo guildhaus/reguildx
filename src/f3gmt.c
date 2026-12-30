@@ -3094,8 +3094,8 @@ void gm_KillSpieler(int c, int mode) {
   ch = &ai_Chars[c];
   netId = ch->netId;
   if (ch->kind != AICHAR_DEAD) {
-    ch->health = 0;
-    ch->w028 = (short)ai_Time_rec.year;
+    ch->lifeState = 0;
+    ch->deathYear = (short)ai_Time_rec.year;
     gm_ReleaseCharacter(ch);
     ch->kind = AICHAR_DEAD;
     memset(told, 0, sizeof(told));
@@ -4403,7 +4403,7 @@ int gm_CharLevel(unsigned short id, int again) {
   AICHAR *parent;
   int level;
 
-  if ((int)ai_Chars[id].netId == -1 || ai_Chars[id].health <= 0)
+  if ((int)ai_Chars[id].netId == -1 || ai_Chars[id].lifeState <= 0)
     return 0;
   if (amt_GetKind(ai_Chars[id].officeKind, &kind) == 0)
     return 1;
@@ -4429,7 +4429,7 @@ int gm_CharPrevLevel(unsigned short id, int again) {
   AICHAR *parent;
   int level;
 
-  if ((int)ai_Chars[id].netId == -1 || ai_Chars[id].health <= 0)
+  if ((int)ai_Chars[id].netId == -1 || ai_Chars[id].lifeState <= 0)
     return 0;
   if (amt_GetKind(ai_Chars[id].prevOffice, &kind) == 0)
     return 1;
@@ -4447,8 +4447,8 @@ int gm_CharPrevLevel(unsigned short id, int again) {
   return level;
 }
 /* 0x506000, the birthday of the character c as a calendar record in out: the birth year is the clock's year (a dead
-   character's: w028) minus the age w00a, the month ((x >> 3) % 13 + year % 11) % 12 + 1 and the day (x >> 5) % 28 + 1
-   with x = the first name's first four bytes xor the calendar year, so it stays the same from year to year */
+   character's: deathYear) minus the age w00a, the month ((x >> 3) % 13 + year % 11) % 12 + 1 and the day (x >> 5) % 28
+   + 1 with x = the first name's first four bytes xor the calendar year, so it stays the same from year to year */
 
 void gm_BirthDate(AICHAR *c, GMDATE *out) {
   AITIME clk;
@@ -4456,8 +4456,8 @@ void gm_BirthDate(AICHAR *c, GMDATE *out) {
   unsigned x;
 
   clk = ai_Time_rec;
-  if (c->health == 0)
-    clk.year = c->w028;
+  if (c->lifeState == 0)
+    clk.year = c->deathYear;
   clk.year -= c->age;
   gm_ClockToDate(&clk, &d);
   x = *(unsigned int *)c->first ^ d.year;
@@ -4466,8 +4466,8 @@ void gm_BirthDate(AICHAR *c, GMDATE *out) {
   *out = d;
 }
 /* 0x5060d0, the day of death of the character c as a calendar record in out: 0 for a living one, else 1 with the
-   year w028 and a month ((x >> 3) % 7 + year % 19) % 12 + 1 and day (x >> 5) % 28 + 1 from x = the first name's first
-   four bytes xor the calendar year (gm_BirthDate's scheme) */
+   year deathYear and a month ((x >> 3) % 7 + year % 19) % 12 + 1 and day (x >> 5) % 28 + 1 from x = the first name's
+   first four bytes xor the calendar year (gm_BirthDate's scheme) */
 
 int gm_DeathDate(AICHAR *c, GMDATE *out) {
   AITIME clk;
@@ -4475,9 +4475,9 @@ int gm_DeathDate(AICHAR *c, GMDATE *out) {
   int year;
   unsigned x;
 
-  if (c->health != 0)
+  if (c->lifeState != 0)
     return 0;
-  clk.year = c->w028;
+  clk.year = c->deathYear;
   year = clk.year;
   gm_ClockToDate(&clk, &d);
   x = *(unsigned int *)c->first ^ d.year;
@@ -4586,7 +4586,7 @@ int gm_HasAdultRelative(AICHAR *c, int *n) {
   q = &ch->relatives[3];
   for (k = 5; k != 0; k--, q++) {
     rel = gm_FindChar(*q);
-    if (rel != 0 && rel->health > 0 && (cnt++, 0xb < rel->age))
+    if (rel != 0 && rel->lifeState > 0 && (cnt++, 0xb < rel->age))
       r = 1;
   }
   if (n != 0)
@@ -4844,7 +4844,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
    every other home (kind 2) goes to the player (cm_SendOwnership, the message 0x1b with its value, a message 0x31 to
    every other character living in it). c's money (gm_CharSumAmounts) goes to the player, the objects of its
    inventory are dropped (cm_SendMoveObject) and it gets the start money (gm_PlayerFactor (0x5dc)). With flag set c
-   starts anew: health 100, age 16, v194 3, the sums and counters 0, no relatives, its pregnancy, life values and
+   starts anew: lifeState 100, age 16, v194 3, the sums and counters 0, no relatives, its pregnancy, life values and
    skills reset. The announcement goes into out: 0x1c4f (name, start money), the kept buildings, 0x1c50 and at most
    6 of the buildings lost ("and n more" 0xb6) */
 void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
@@ -4929,7 +4929,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
                    gm_PlayerFactor(0x5dc, ai_TownSlot));
   if (flag != 0) {
     char health, skill, b1b0, b1b1;
-    int none, age, v194, v198, wage, v1a0, v1a4, v1a8, v024, w028;
+    int none, age, v194, v198, wage, v1a0, v1a4, v1a8, healthOffset, deathYear;
 
     health = 100;
     age = 0x10;
@@ -4942,10 +4942,10 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     b1b0 = 0;
     b1b1 = 0;
     none = -1;
-    v024 = 0;
-    w028 = 0;
+    healthOffset = 0;
+    deathYear = 0;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(1, 1, (char *)&c->health - cm_FieldObject, &health);
+    cm_AddFieldDelta(1, 1, (char *)&c->lifeState - cm_FieldObject, &health);
     cm_AddFieldDelta(2, 1, (char *)&c->age - cm_FieldObject, &age);
     cm_AddFieldDelta(4, 1, (char *)&c->actionPoints - cm_FieldObject, &v194);
     cm_AddFieldDelta(4, 1, (char *)&c->spent198 - cm_FieldObject, &v198);
@@ -4960,16 +4960,16 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     cm_BeginFieldBlock(c, c->netId);
     for (i = 0; i < 8; i++)
       cm_AddFieldDelta(4, 1, (char *)&c->relatives[i] - cm_FieldObject, &none);
-    cm_AddFieldDelta(4, 1, (char *)&c->v024 - cm_FieldObject, &v024);
+    cm_AddFieldDelta(4, 1, (char *)&c->healthOffset - cm_FieldObject, &healthOffset);
     none = 0;
     cm_AddFieldDelta(4, 1, (char *)&c->ailments - cm_FieldObject, &none);
-    cm_AddFieldDelta(2, 1, (char *)&c->w028 - cm_FieldObject, &w028);
+    cm_AddFieldDelta(2, 1, (char *)&c->deathYear - cm_FieldObject, &deathYear);
     cm_SendFieldDeltas();
     cm_SendFloatDelta(c->netId, 0x7c, -c->pregnancy);
-    cm_SendFloatDelta(c->netId, 0x14, util_RandomSq() * 7.0f + 30.0f - c->f014);
-    cm_SendFloatDelta(c->netId, 0x1c, 1000.0f - c->f01c);
-    cm_SendFloatDelta(c->netId, 0x18, 1000.0f - c->f018);
-    cm_SendFloatDelta(c->netId, 0x20, 12.0f - c->f020);
+    cm_SendFloatDelta(c->netId, 0x14, util_RandomSq() * 7.0f + 30.0f - c->vitalityLoss);
+    cm_SendFloatDelta(c->netId, 0x1c, 1000.0f - c->vitality);
+    cm_SendFloatDelta(c->netId, 0x18, 1000.0f - c->adultVitality);
+    cm_SendFloatDelta(c->netId, 0x20, 12.0f - c->adultAge);
     cm_BeginFieldBlock(c, c->netId);
     for (i = 0; i < 5; i++) {
       skill = 0;
@@ -5072,7 +5072,7 @@ extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
 
 /* 0x507690, creates a character of the kind type in the first free slot (id 0xffff; with none, the first of kind 0xf
    is reused) and returns its slot, 0xffff when there is none (or no player number is left for a player kind 5 / 6 /
-   7). The record is cleared and gets its id, netId (ai_NextObjectId), kind, job a6, title a7, age a4, health 100,
+   7). The record is cleared and gets its id, netId (ai_NextObjectId), kind, job a6, title a7, age a4, lifeState 100,
    level 1 (2 for the kinds 3 / 0x10 / 0x13). Kind 0x10 takes a free avatar record (gv_AllocAvatar: names, skills,
    moods, head) and becomes kind 3; the kinds 0x15 / 0x16 are made by hmt_Create. Else the building a5 becomes its
    home (kind 1) or its workplace (bld), the sex is a8 (2: random) or what the job / title needs, and with both
@@ -5082,9 +5082,9 @@ extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
    name; else the moods come from the title group's ranges (ai_Unk5ee160), the skills from the title's
    (gm_TitleTalents, a7 without a6) or the job's talents (gm_JobTalents), it gets a player number (kinds 5 / 6 / 7:
    also its player record and, for 5 / 7, the first free v054 0x59a .. 0x5a1) or a character number and a random
-   family name. Then a random first name by sex, the life values (f014 by chance or from the parents, f01c 1000 aged
-   down to its age), the head (gm_ChooseHeadIcon), the job reset (ai_ResetJob) and, for the kinds 2 / 3 / 4 / 0x13,
-   0x2a more of a random one of the skills 2 .. 4 */
+   family name. Then a random first name by sex, the life values (vitalityLoss by chance or from the parents, vitality
+   1000 aged down to its age), the head (gm_ChooseHeadIcon), the job reset (ai_ResetJob) and, for the kinds 2 / 3 / 4 /
+   0x13, 0x2a more of a random one of the skills 2 .. 4 */
 unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
                                   struct AIBLD *a5, unsigned a6, int a7,
                                   int a8) {
@@ -5130,7 +5130,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->netId = ai_NextObjectId;
   ai_NextObjectId++;
   c->moneyDesireRate = 1.0f;
-  c->health = 100;
+  c->lifeState = 100;
   c->age = (unsigned short)a4;
   c->jobId = (unsigned char)a6;
   c->officeKind = 0;
@@ -5162,13 +5162,13 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       memcpy(c->mood, av->mood, sizeof(c->mood));
       c->loyalty = util_RandomF() * 0.5f + 0.25f;
       c->picture = gm_HeadIconNumber(av->ownName) + 0x639;
-      c->f01c = 1000.0f;
+      c->vitality = 1000.0f;
       c->w050 = (unsigned short)ai_NextCharNumber++;
-      c->f014 = util_RandomSq() * 7.0f + 30.0f;
-      c->f020 = 12.0f;
-      c->f010 =
-          util_Random((int)(c->f01c * 0.2)) + c->f01c * 0.33f - c->f01c * 0.1f;
-      c->f018 = c->f01c;
+      c->vitalityLoss = util_RandomSq() * 7.0f + 30.0f;
+      c->adultAge = 12.0f;
+      c->birthVitality =
+          util_Random((int)(c->vitality * 0.2)) + c->vitality * 0.33f - c->vitality * 0.1f;
+      c->adultVitality = c->vitality;
       if (r < 2)
         c->b217 = 0x58;
       else if (r < 4)
@@ -5178,16 +5178,16 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       {
         float life;
         a = (float)c->age;
-        if (a > c->f020) {
-          l = c->f01c;
-          life = c->f014;
-          for (n = (int)(a - c->f020); n > 0; n--) {
+        if (a > c->adultAge) {
+          l = c->vitality;
+          life = c->vitalityLoss;
+          for (n = (int)(a - c->adultAge); n > 0; n--) {
             float d = life / l;
             l = l - life + d;
           }
           if (!(l > 1.0f))
             l = 1.0f;
-          c->f01c = l;
+          c->vitality = l;
         }
       }
       return c->id;
@@ -5312,13 +5312,13 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->generation = p1->generation + 1;
       c->ref54 = p1->ref54;
     }
-    c->f01c = 1000.0f;
-    c->f014 =
-        (util_RandomSq() * 7.0f + 30.0f) * 0.6f + (p2->f014 + p1->f014) * 0.2;
-    c->f020 = 12.0f;
-    c->f010 =
-        util_Random((int)(c->f01c * 0.2)) + c->f01c * 0.33f - c->f01c * 0.1f;
-    c->f018 = c->f01c;
+    c->vitality = 1000.0f;
+    c->vitalityLoss =
+        (util_RandomSq() * 7.0f + 30.0f) * 0.6f + (p2->vitalityLoss + p1->vitalityLoss) * 0.2;
+    c->adultAge = 12.0f;
+    c->birthVitality =
+        util_Random((int)(c->vitality * 0.2)) + c->vitality * 0.33f - c->vitality * 0.1f;
+    c->adultVitality = c->vitality;
     for (i = 0; i < 0x300; i++) {
       f3gmt_Relations_tbl[i][c->id] = (char)(util_Random(0x40) - 0x20);
       ai_RelationMem_arr[i][c->id] = 0;
@@ -5428,12 +5428,12 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       }
       ai_NextPlayerNumber++;
     }
-    c->f01c = 1000.0f;
-    c->f014 = util_RandomSq() * 7.0f + 30.0f;
-    c->f020 = 12.0f;
-    c->f010 =
-        util_Random((int)(c->f01c * 0.2)) + c->f01c * 0.33f - c->f01c * 0.1f;
-    c->f018 = c->f01c;
+    c->vitality = 1000.0f;
+    c->vitalityLoss = util_RandomSq() * 7.0f + 30.0f;
+    c->adultAge = 12.0f;
+    c->birthVitality =
+        util_Random((int)(c->vitality * 0.2)) + c->vitality * 0.33f - c->vitality * 0.1f;
+    c->adultVitality = c->vitality;
     strncpy(c->family, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)],
             0xf);
   }
@@ -5444,16 +5444,16 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     strncpy(c->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
             0xf);
   a = (float)c->age;
-  if (a > c->f020) {
-    l = c->f01c;
-    life = c->f014;
-    for (n = (int)(a - c->f020); n > 0; n--) {
+  if (a > c->adultAge) {
+    l = c->vitality;
+    life = c->vitalityLoss;
+    for (n = (int)(a - c->adultAge); n > 0; n--) {
       float d = life / l;
       l = l - life + d;
     }
     if (!(l > 1.0f))
       l = 1.0f;
-    c->f01c = l;
+    c->vitality = l;
   }
   gm_ChooseHeadIcon(c);
   memset(&c->flags1b4, 0, 0x10);

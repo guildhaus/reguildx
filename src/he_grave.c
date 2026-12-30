@@ -317,9 +317,9 @@ int he_RegisterEventTypes88(void) {
   }
   return 1;
 }
-/* 0x56fbc0, ages the character c's life value f01c by num years: fnum not above f020 -> sends the delta
-   f018 - f01c; else (int)(fnum - f020) steps of v = v - f014 + f014 / v from v = f018, then the delta
-   v - f01c (cm_SendFloatDelta, field 0x1c) */
+/* 0x56fbc0, ages the character c's life value vitality by num years: fnum not above adultAge -> sends the delta
+   adultVitality - vitality; else (int)(fnum - adultAge) steps of v = v - vitalityLoss + vitalityLoss / v from v =
+   adultVitality, then the delta v - vitality (cm_SendFloatDelta, field 0x1c) */
 
 void he_SetLifeByAge(AICHAR *c, unsigned short num) {
   float f, v, fnum;
@@ -328,15 +328,15 @@ void he_SetLifeByAge(AICHAR *c, unsigned short num) {
   if (c == 0)
     return;
   fnum = (float)num;
-  if (fnum <= c->f020) {
-    cm_SendFloatDelta(c->netId, 0x1c, c->f018 - c->f01c);
+  if (fnum <= c->adultAge) {
+    cm_SendFloatDelta(c->netId, 0x1c, c->adultVitality - c->vitality);
     return;
   }
-  v = c->f018;
-  f = c->f014;
-  for (n = (int)(fnum - c->f020); n > 0; n--)
+  v = c->adultVitality;
+  f = c->vitalityLoss;
+  for (n = (int)(fnum - c->adultAge); n > 0; n--)
     v = v - f + (f / v);
-  cm_SendFloatDelta(c->netId, 0x1c, v - c->f01c);
+  cm_SendFloatDelta(c->netId, 0x1c, v - c->vitality);
 }
 /* 0x56fc50, the alloc of the event 0x88 (a work at the building +0xb0 of the player +8): paused -> nothing; with a running event 0x88 of the same player and building the text 0x4096 and state -1; else the due clock now + 1 hour and state 0 (0x4c4c60), or -1 when +0xb4 is -1, and the message 0x50cc50 (pid, -(+0xb8)) */
 
@@ -684,10 +684,10 @@ void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
    bld[at] (stage 2), none ends the event; stage 2 waits 10 minutes while the agent is busy, else picks a
    victim near the event's character (ai_PickPartnerRandomWalk, liking up to 100, not one of victims[]), notes
    it in victims[at] and, when the victim's worth (gm_GetWorth / gm_ConvertMoney) is above its protection price
-   (gv_ProtectionPrice) and its flags1cc bit 0 is clear, asks a player victim (kind 6 / 7) with the message 0x8b,
-   else takes the price (he_PlunderTakePrice) or tells of the failure (he_PlunderFailNews) by a coin throw; then the next
-   building (stage 1 again) up to 5, else stage 3; stage 3 sends the agent home (stage 4), stage 4 waits 4
-   minutes while it is busy there; a missing agent or home ends the event.
+   (gv_ProtectionPrice) and its pact with death (AI_CHF2_DEATH_PACT) is not bought, asks a player victim (kind 6 / 7)
+   with the message 0x8b, else takes the price (he_PlunderTakePrice) or tells of the failure (he_PlunderFailNews) by a
+   coin throw; then the next building (stage 1 again) up to 5, else stage 3; stage 3 sends the agent home (stage 4),
+   stage 4 waits 4 minutes while it is busy there; a missing agent or home ends the event.
    @original case 1 ends with break where the other cases return: VC6 then merges case 2's closing stage++ into
    case 3's copy as the original does (with return it takes case 1's, and case 2's jumps become near jumps).
    The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draws
@@ -703,7 +703,7 @@ void he_RunPlunder(AIJOB *e) {
   int price, worth;
 
   agent = gm_FindChar(p->plunderAgent);
-  if (e->stage == -1 || e->stage == -2 || agent == 0 || agent->health == 0) {
+  if (e->stage == -1 || e->stage == -2 || agent == 0 || agent->lifeState == 0) {
     if (agent != 0)
       he_ErrandMoveOut(e, agent);
     he_FreeEvent(e);
@@ -741,7 +741,7 @@ void he_RunPlunder(AIJOB *e) {
       price = gv_ProtectionPrice(&ai_Chars[idx]);
       worth = gm_ConvertMoney(gm_GetWorth(idx), ai_TownSlot);
       p->plunderVictims[p->plunderAt] = idx;
-      if (worth > price && !(ai_Chars[idx].flags1cc & 1)) {
+      if (worth > price && !(ai_Chars[idx].flags1cc & AI_CHF2_DEATH_PACT)) {
         if (AICHAR_IS_HUMAN(ai_Chars[idx].kind)) {
           msg.type = HE_PAKT_ANGEBOT;
           msg.to = ai_Chars[idx].netId;
@@ -806,7 +806,7 @@ void he_PlunderTakePrice(int *a, AICHAR *c) {
   char text[0x400];
 
   cm_SendMoveGoodsUnchecked(a[0], c->netId, ai_TownSlot, a[3]);
-  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
+  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DEATH_PACT, 0);
   txt_Format(text, TXT_MN_EVT_VERSICHERUNG, c->id, a[3]);
   he_PlunderNews(a[0], text);
 }
@@ -819,12 +819,12 @@ void he_PlunderFailNews(int *a, AICHAR *c) {
   he_PlunderNews(a[0], text);
 }
 
-/* the plunder offer's question as it still holds: its client there and its victim not yet paying (flags1cc bit 0,
+/* the plunder offer's question as it still holds: its client there and its victim not yet paying (AI_CHF2_DEATH_PACT,
    he_PlunderTakePrice) */
 static int he_PlunderOfferHolds(AIJOB *e) {
   AIJOB *d = e;
 
-  return gm_FindChar(d->plunderOffer[0]) != 0 && !(ai_Chars[e->chr].flags1cc & 1);
+  return gm_FindChar(d->plunderOffer[0]) != 0 && !(ai_Chars[e->chr].flags1cc & AI_CHF2_DEATH_PACT);
 }
 /* the port's alloc handler of the plunder offer 0x8b: he_AllocPlunderOfferLease's due clock, until which its human
    is asked (the original's stage 0, which the window's per-frame run took at once); one that no longer holds ends at
@@ -856,7 +856,7 @@ static void he_PlunderOfferWindow(AIJOB *e) {
 }
 /* 0x570cc0, the run handler of the plunder offer 0x8b (he_RunPlunder sends it to a player victim; its words over
    AIJOB's union are the plunder deal AIJOB.plunderDeal*): a missing client (the deal's netId) or a player whose
-   flags1cc bit 0 is set (he_RunPlunder skips such a victim) end it (stage -2: the event bar slot is released, the
+   AI_CHF2_DEATH_PACT is set (he_RunPlunder skips such a victim) end it (stage -2: the event bar slot is released, the
    event freed). Stage 0 opens the offer window ("Berufe\Messagebox_Meisterpruefung") with the text 0x40fd (the
    client, the price) and the voice "_NACHRICHTEN_FRIEDHOF_09", stage 1; a window that could not be opened frees the
    event. Stage 1: past the due time the offer counts as refused (he_PlunderFailNews); without the window back to

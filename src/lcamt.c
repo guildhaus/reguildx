@@ -3270,7 +3270,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
       goto reject;
     if ((mask & 0x1000) && ai_Chars[id].relatives[0] != -1) {
       rel = gm_FindChar(ai_Chars[id].relatives[0]);
-      if (rel != 0 && rel->health > 0)
+      if (rel != 0 && rel->lifeState > 0)
         goto reject;
     }
     if ((cfg->mode & 4) && ai_Chars[id].w050 != ai_Chars[me].w050 &&
@@ -3920,7 +3920,7 @@ void ai_ShowMissions(int owner);
    changes in the year 0x75) and the children (relatives[3..7]); page 3 the five skill bars and one line per
    ailment field. other set: the take-over button (text 0x1f50: after the confirmation 0x1f51 the player takes over
    the character and the panel closes); else for the player's own child the gift button (unless the player's
-   powerFlags has 0x20) and with it the profession choice for a jobless child (no event 0x5e and f020 at most the
+   powerFlags has 0x20) and with it the profession choice for a jobless child (no event 0x5e and adultAge at most the
    age + 4) or the university for one with a profession that has not studied (powerFlags 0x10000), and for the
    player's own character the missions button when it has missions. The right button closes it. */
 /* Open (tl): two swapped loads at +0xaf5 (ebp / esi from esp+0x34 / esp+0x14, tl:0x5b3ae5). */
@@ -4025,7 +4025,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
     strcpy(text, "-");
     io_PrintText((intptr_t)"$5<$R%s$0<$3>$L%s$A$0>",
                  txt_Ptrs[TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 5], text);
-  } else if (rel != 0 && rel->health > 0) {
+  } else if (rel != 0 && rel->lifeState > 0) {
     txt_Format(text, TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_2 + 4, rel->id);
     io_PrintText((intptr_t)"$5<$R%s$0<$3>$L%s$A$0>",
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 5, text);
@@ -4166,7 +4166,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
             chr->relatives[2] == (int)ai_Chars[ai_PlayerId].netId)) {
       if (chr->jobId == 0) {
         if (he_FindEvent(2, 2, chr->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
-            chr->f020 <= chr->age + 4) {
+            chr->adultAge <= chr->age + 4) {
           if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
             txt_Format(text1, TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK, chr->id);
             txt_Format(text2, TXT_CHILDREN_MENU);
@@ -4345,7 +4345,7 @@ void ai_FindCandidateIds(AICHAR *p, int *n, int *out) {
     out[i] = ai_Chars[ids[i]].netId;
 }
 /* 0x5c6530, the marriage test of two characters, idA / idB their net ids: gm_FindChar resolves both;
-   the codes -0x400 (no record), -0x401 / -0x402 (health 0), -0x403 / -0x404 (the partner link +0x5c is another
+   the codes -0x400 (no record), -0x401 / -0x402 (lifeState 0), -0x403 / -0x404 (the partner link +0x5c is another
    net id), -0x405 / -0x406 (held); the level difference (gm_CharLevel) under 6 -> 1 */
 
 int ai_MarriageTest(int idA, int idB) {
@@ -4358,9 +4358,9 @@ int ai_MarriageTest(int idA, int idB) {
   b = gm_FindChar(idB);
   if (a == 0 || b == 0)
     return -0x400;
-  if (a->health <= 0)
+  if (a->lifeState <= 0)
     return -0x401;
-  if (b->health <= 0)
+  if (b->lifeState <= 0)
     return -0x402;
   if (b->relatives[0] != -1 && b->relatives[0] != idA)
     return -0x403;
@@ -4600,7 +4600,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
     if (ev != 0)
       return 0x20;
     p = gm_FindChar(m->target);
-    if (p != 0 && p->health != 0) {
+    if (p != 0 && p->lifeState != 0) {
       AIMSG msg;
 
       memset(&msg, 0, sizeof(msg));
@@ -5353,7 +5353,7 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
 
 /* 0x5c8bc0, the medicus order's ask (ord_MedicusOrder, kind 3) on the hurt or sick character ch (803 B): a character
    of another kind than 6 / 7 with at least 2 AP pays the medicus 2 and gets the order's flag 0x40, and in
-   one of two cases is healed by half its hurt (v024), cured of a disease and the player paid 2 % of its worth:
+   one of two cases is healed by half its hurt (healthOffset), cured of a disease and the player paid 2 % of its worth:
    0x11; else 0. A kind 6 / 7 character's player gets the window "privillegien\medicus" with the offer (0x1d3b,
    the price 2 % of the worth) and its two buttons: yes pays 2 (sv_CheckActionPoints / sv_CheckGoodAmount), and in one
    of two cases cures a disease and pays the price to the player (the texts 0x1d3c + 0x1d3d / 0x1d3e), waits for the
@@ -5373,7 +5373,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   if (!AICHAR_IS_HUMAN(ch->kind)) {
     if (ch->actionPoints < LC_MEDICUS_COST)
       return 0;
-    heal = abs(ch->v024) / 2;
+    heal = abs(ch->healthOffset) / 2;
     price = (int)(gm_GetWorth(ch->id) * 0.02f);
     cm_SendApDelta(ch->netId, -LC_MEDICUS_COST);
     cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
@@ -7219,8 +7219,8 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
    The port's: show is he_ShowNews from the player's window, he_Notice from the AI's branch, which every machine runs
    0: a building of the kind 0x80 found by ai_PickActionBuilding: its owner gives 2 .. 4 % of his worth
       (cm_SendMoveGoodsUnchecked, the text 0x1df8).
-   1: the sick: every character whose health (v024) is below -20 is healed to half of it, with a chance of one in two
-      (the field 0x24; the texts 0x1df9 .. 0x1dfb: the healed and the others hear their own news).
+   1: the sick: every character whose health (healthOffset) is below -20 is healed to half of it, with a chance of one
+   in two (the field 0x24; the texts 0x1df9 .. 0x1dfb: the healed and the others hear their own news).
    2: a building found by ai_PickActionBuilding (the kinds 0x1a07c43b0) loses 10 .. 25 of its level, if it keeps some
       (the field 0x5c, the text 0x1dfc).
    3: a character of the random walk loses its office (amt_SendOfficeMessage 4, the text 0x1dfd).
@@ -7274,11 +7274,11 @@ void ai_Miracle(AICHAR *me, int which,
       c = &ai_Chars[i];
       if (c->id == 0xffff)
         continue;
-      if (c->v024 < -20) {
+      if (c->healthOffset < -20) {
         if (util_Random(2) != 0) {
-          v = abs(c->v024 / 2);
+          v = abs(c->healthOffset / 2);
           cm_BeginFieldBlock(c, c->netId);
-          cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &v);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, healthOffset), &v);
           cm_SendFieldDeltas();
           if (AICHAR_IS_HUMAN(c->kind))
             show(c->netId, -1, healed, 1, 0x601, 0);

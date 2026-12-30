@@ -91,7 +91,7 @@ int ai_NotInLists(int id) {
 /* 0x4adff0, character id exists, lives and has kind < 10 */
 
 int ai_IsLivingCharacter(unsigned short id) {
-  if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
+  if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
       ai_Chars[id].kind < AICHAR_FIRST_SPECIAL)
     return 1;
   return 0;
@@ -99,7 +99,7 @@ int ai_IsLivingCharacter(unsigned short id) {
 /* 0x4ae030, ... and is a player (kind 6 / 7 / 5) */
 
 int ai_IsLivingPlayer(unsigned short id) {
-  if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
+  if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
       (ai_Chars[id].kind == AICHAR_PLAYER || ai_Chars[id].kind == AICHAR_NETPLAYER ||
        ai_Chars[id].kind == AICHAR_COMPUTER))
     return 1;
@@ -108,7 +108,7 @@ int ai_IsLivingPlayer(unsigned short id) {
 /* 0x4ae080, ... kind < 10 and not a human player (6 / 7) */
 
 int ai_IsLivingNonPlayer(unsigned short id) {
-  if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
+  if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
       ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && ai_Chars[id].kind != AICHAR_PLAYER &&
       ai_Chars[id].kind != AICHAR_NETPLAYER)
     return 1;
@@ -117,7 +117,7 @@ int ai_IsLivingNonPlayer(unsigned short id) {
 /* 0x4ae0d0, ... a human player (kind 6 / 7) */
 
 int ai_IsLivingHuman(unsigned short id) {
-  if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
+  if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
       AICHAR_IS_HUMAN(ai_Chars[id].kind))
     return 1;
   return 0;
@@ -125,7 +125,7 @@ int ai_IsLivingHuman(unsigned short id) {
 /* 0x4ae120, ... a plain inhabitant (kind 0): the predicate of the RND_NPC_EINWOHNER token (0x4af8d0) */
 
 int ai_IsLivingInhabitant(unsigned short id) {
-  if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
+  if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
       ai_Chars[id].kind == AICHAR_WORKER)
     return 1;
   return 0;
@@ -142,7 +142,7 @@ int ai_TokenMayor(int mode, HSTLIST *row, int k, char *fmt, char *out) {
 
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health == 0 || c->officeKind != 0x0f)
+    if (c == 0 || c->lifeState == 0 || c->officeKind != 0x0f)
       return 0;
   } else {
     for (i = 0;; i++) {
@@ -174,7 +174,7 @@ int ai_TokenBishop(int mode, HSTLIST *row, int k, char *fmt, char *out) {
 
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health == 0 || c->officeKind != 0x15)
+    if (c == 0 || c->lifeState == 0 || c->officeKind != 0x15)
       return 0;
   } else {
     i = 0;
@@ -215,7 +215,7 @@ int ai_TokenRandomGuildMaster(int mode, HSTLIST *row, int k, char *fmt,
     sel = 1;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0 || c->secondOffice == 0)
+    if (c == 0 || c->lifeState <= 0 || c->secondOffice == 0)
       return 0;
   } else {
     c = 0;
@@ -296,7 +296,7 @@ int ai_TokenRandomOfficeHolderFemale(int mode, HSTLIST *row, int k, char *fmt,
     sel = 1;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0 || c->officeKind == 0)
+    if (c == 0 || c->lifeState <= 0 || c->officeKind == 0)
       return 0;
   } else {
     c = 0;
@@ -371,7 +371,7 @@ int ai_TokenRandomOfficeHolder(int mode, HSTLIST *row, int k, char *fmt,
     sel = 1;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0 || c->officeKind == 0)
+    if (c == 0 || c->lifeState <= 0 || c->officeKind == 0)
       return 0;
   } else {
     c = 0;
@@ -448,7 +448,7 @@ int ai_TokenRandomOfficePerson(int mode, HSTLIST *row, int k, char *fmt,
     return 0;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0 || c->officeKind == 0)
+    if (c == 0 || c->lifeState <= 0 || c->officeKind == 0)
       return 0;
   } else {
     c = 0;
@@ -540,7 +540,7 @@ int ai_TokenRichestInhabitant(int mode, HSTLIST *row, int k, char *fmt,
   c = 0;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0)
+    if (c == 0 || c->lifeState <= 0)
       return 0;
   } else {
     for (i = 0; i < 0x300; i++) {
@@ -676,7 +676,7 @@ int ai_TokenRandomChurchProfession(int mode, HSTLIST *row, int k, char *fmt,
     sel = 1;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0)
+    if (c == 0 || c->lifeState <= 0)
       return 0;
   } else {
     c = 0;
@@ -772,7 +772,7 @@ int ai_TokenRandomRich(int mode, HSTLIST *row, int k, char *fmt, char *out) {
     pred = ai_IsLivingHuman;
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0)
+    if (c == 0 || c->lifeState <= 0)
       return 0;
   } else {
     for (i = 0; i < 0x300; i++) {
@@ -830,7 +830,7 @@ int ai_TokenRandomNpcInhabitant(int mode, HSTLIST *row, int k, char *fmt,
         c = gm_FindChar(row->slots[k].id);
         if (c == 0)
           return 0;
-        if (c->health <= 0)
+        if (c->lifeState <= 0)
           return 0;
       } else {
         for (i = 0; i < 768; i++) {
@@ -893,7 +893,7 @@ int ai_TokenRandomMerchant(int mode, HSTLIST *row, int k, char *fmt, char *out) 
   ai_SplitTokenFormat(fmt, buf, &n1, &n2);
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0)
+    if (c == 0 || c->lifeState <= 0)
       return 0;
   } else {
     for (i = 0; i < 0x300; i++) {
@@ -942,7 +942,7 @@ int ai_TokenRandomPlayer(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   ai_SplitTokenFormat(fmt, buf, &n1, &n2);
   if (mode == 1) {
     c = gm_FindChar(row->slots[k].id);
-    if (c == 0 || c->health <= 0)
+    if (c == 0 || c->lifeState <= 0)
       return 0;
   } else {
     steps[0] = 3;

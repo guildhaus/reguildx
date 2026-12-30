@@ -725,14 +725,14 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
                (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-    x = (int)(p->f01c * 0.3);
-    y = (int)(p->f01c * 0.1);
+    x = (int)(p->vitality * 0.3);
+    y = (int)(p->vitality * 0.1);
     gm_AddHealth(p->id, -(util_Random(x) + y));
   }
   return 0;
 }
 /* 0x4b84b0, message 0x1e: as 0x4b82c0, but only with more than 2 workers there; half the time a text and the worker
-   p loses all its life (gm_AddHealth by -(p->f01c + 1)) (not with item 0x290) */
+   p loses all its life (gm_AddHealth by -(p->vitality + 1)) (not with item 0x290) */
 
 int ai_MsgWorkerKilledType1e(G14MSG *m) {
   AICHAR *c, *p;
@@ -776,7 +776,7 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
                (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id,
                p->id);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-    gm_AddHealth(p->id, (int)-(p->f01c + 1.0f));
+    gm_AddHealth(p->id, (int)-(p->vitality + 1.0f));
   }
   return 0;
 }
@@ -815,8 +815,8 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
   if (util_Random(2)) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-    x = (int)(c->f01c * 0.25);
-    y = (int)(c->f01c * 0.05);
+    x = (int)(c->vitality * 0.25);
+    y = (int)(c->vitality * 0.05);
     gm_AddHealth(c->id, -(util_Random(x) + y));
   }
   return 0;

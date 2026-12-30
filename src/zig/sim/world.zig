@@ -1468,9 +1468,9 @@ pub const Person = struct {
         return kind.isHuman();
     }
 
-    /// alive as the courtship sees a spouse (ord.c ord_ApplyForOffice): some health and not AICHAR_DEAD
+    /// alive as the courtship sees a spouse (ord.c ord_ApplyForOffice): a lifeState and not AICHAR_DEAD
     pub fn isAlive(q: Person) bool {
-        return q.raw.health != 0 and q.raw.kind != c.AICHAR_DEAD;
+        return q.raw.lifeState != 0 and q.raw.kind != c.AICHAR_DEAD;
     }
 
     pub fn sex(q: Person) u8 {
@@ -2395,12 +2395,12 @@ pub const TestWorld = struct {
 
     /// Record i as a living citizen of the sex without a spouse, as a courtship's candidate; its CharId i.
     pub fn addPerson(t: *TestWorld, i: u16, net_id: u32, sex: u8) Person {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_CITIZEN, .netId = net_id, .health = alive, .sex = sex };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_CITIZEN, .netId = net_id, .lifeState = alive, .sex = sex };
         t.chars[i].relatives[0] = no_relative;
         return .{ .raw = &t.chars[i] };
     }
 
-    /// any health above 0
+    /// any lifeState above 0
     const alive = 100;
 
     pub fn setSpouse(_: *TestWorld, q: Person, spouse: ?NetId) void {
@@ -2522,7 +2522,7 @@ pub const TestWorld = struct {
 
     /// Record i as a worker of the building without a job; its CharId i.
     pub fn addWorker(t: *TestWorld, i: u16, net_id: u32, b: Building) Person {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .health = alive };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .lifeState = alive };
         cField(&t.chars[i], "bld").* = b.raw;
         return .{ .raw = &t.chars[i] };
     }

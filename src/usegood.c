@@ -373,14 +373,14 @@ int ai_UseGoodAddMoney(AICHAR *ch, G8USE *use) {
 }
 /* 0x5cfb80, the use callback of the Domizil good 0x175 (the +0x14 pointer of the table entry 0x62c6dc;
    ai_UseGood gives it the effect 1 only one time in three): effect 1 adds 10% of the character's life
-   (AICHAR.f01c) with cm_SendFloatDelta (0x4c4ac0); effect 0 for a player (kind 6) sets use->handled and
+   (AICHAR.vitality) with cm_SendFloatDelta (0x4c4ac0); effect 0 for a player (kind 6) sets use->handled and
    shows the text 0xff0 (ai_UseObjPanel); returns 1. */
 
 int ai_UseGoodHeal(AICHAR *ch, G8USE *use) {
   char text[0x800];
 
   if (use->effect == 1) {
-    cm_SendFloatDelta(ch->netId, 0x1c, ch->f01c * 0.1f);
+    cm_SendFloatDelta(ch->netId, 0x1c, ch->vitality * 0.1f);
   } else if (use->effect == 0 && ch->kind == AICHAR_PLAYER) {
     use->handled = 1;
     txt_Format(text, TXT_OBJ_SUB_MB_LEBENSELEXIR_ERFOLGLOS);
@@ -1472,7 +1472,7 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
   cm_SendRelations(target->netId, ai_Chars[bld->owner].netId, -20 - util_Random(0x20), 1);
   for (i = 0; i < 0x300; i++) {
     if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == bld)
-      gm_AddHealth(i, -((util_RandomF() * 0.2f + 0.1f) * ai_Chars[i].f01c));
+      gm_AddHealth(i, -((util_RandomF() * 0.2f + 0.1f) * ai_Chars[i].vitality));
   }
   if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BRODEM_DER_BERSERKERWUT_ERFOLG,

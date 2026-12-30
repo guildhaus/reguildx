@@ -4672,7 +4672,7 @@ void he_RunDismissal(AIJOB *ev) {
     break;
   case 0:
     c = gm_FindChar(d->dismissWorker);
-    if (c == 0 || c->health == 0) {
+    if (c == 0 || c->lifeState == 0) {
       ev->stage = -1;
       return;
     }
@@ -5979,7 +5979,7 @@ void he_RunKidnap(AIJOB *ev) {
         if (ev->ids[k] != -1) {
           c = gm_FindChar(ev->ids[k]);
           gm_AddHealth(c->id,
-                       (int)-(util_Random((int)c->f01c) * 0.7 + c->f01c * 0.5));
+                       (int)-(util_Random((int)c->vitality) * 0.7 + c->vitality * 0.5));
         }
       }
     }
@@ -7119,7 +7119,7 @@ void he_RunAttack(AIJOB *ev) {
       }
       n = 0;
       for (i = 0; i < 768 && n < 6; i++) {
-        if (ai_Chars[i].health != 0 && ai_Chars[i].bld == b) {
+        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].bld == b) {
           party.fight.defenders[n] = ai_Chars[i].netId;
           n++;
         }
@@ -7495,7 +7495,7 @@ void he_RunBurn(AIJOB *ev) {
       n = gm_NearestBuilding(b, 3);
       if (n != 0) {
         for (i = 0; i < 768; i++) {
-          if (ai_Chars[i].health != 0 && ai_Chars[i].scene != 0 &&
+          if (ai_Chars[i].lifeState != 0 && ai_Chars[i].scene != 0 &&
               ai_Chars[i].scene->group == b->id &&
               (ai_Chars[i].jobKind == 0 || ai_Chars[i].jobKind == HE_PRODUKTION) &&
               k < 16) {
@@ -7881,7 +7881,7 @@ void he_AllocDiePlayer(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  p->health = 0;
+  p->lifeState = 0;
   ev->end = ai_Time_rec;
 }
 /* 0x565b60, the run handler of the player's death event 0x71 (its alloc handler he_AllocDiePlayer): stage 0 stops
@@ -7918,7 +7918,7 @@ void he_RunDiePlayer(AIJOB *ev) {
   case 2:
     p = gm_FindChar(ev->ownerCh);
     if (p != 0) {
-      p->health = 0;
+      p->lifeState = 0;
       sv_MoveToGroup(0, 0, p->id, 0);
       p->bld = 0;
       if (p->scene != 0) {
@@ -8099,7 +8099,7 @@ void he_RunKillPlayer(AIJOB *ev) {
     ev->stage = 7;
     return;
   case 7:
-    if (p->health > 0) {
+    if (p->lifeState > 0) {
       he_FreeEvent(ev);
       return;
     }

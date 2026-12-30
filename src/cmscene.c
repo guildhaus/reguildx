@@ -987,7 +987,7 @@ int cm_HumanPlaying(const AICHAR *c) { return c != 0 && AICHAR_IS_HUMAN(c->kind)
 /* the run is resolved where the world went on meanwhile (a network game's clock runs while the members answer): a
    voter, holder, challenger or applicant who died or whose human left by then takes no part */
 static int cm_CouncilPresent(const AICHAR *c) {
-  return c != 0 && c->kind != AICHAR_DEAD && c->health > 0 && (!AICHAR_IS_HUMAN(c->kind) || !ai_HumanLeft(c));
+  return c != 0 && c->kind != AICHAR_DEAD && c->lifeState > 0 && (!AICHAR_IS_HUMAN(c->kind) || !ai_HumanLeft(c));
 }
 
 /* the voter c's answer to the vote req on the j-th office of his column (CMSESSIONREQ, CMCUTINFO.session's
@@ -1321,7 +1321,7 @@ int cm_CheckTrial(G28REC *p) {
   held = 0;
   code = 0;
   c0 = gm_FindChar(p->members[0]);
-  if (c0 == 0 || c0->kind == AICHAR_DEAD || c0->health == 0)
+  if (c0 == 0 || c0->kind == AICHAR_DEAD || c0->lifeState == 0)
     code = 1;
   else if (c0->heldRounds != 0) {
     held = c0;
@@ -1331,7 +1331,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c1 = gm_FindChar(p->members[1]);
   if (code == 0) {
-    if (c1 == 0 || c1->kind == AICHAR_DEAD || c1->health == 0)
+    if (c1 == 0 || c1->kind == AICHAR_DEAD || c1->lifeState == 0)
       code = 2;
     else if (c0->heldRounds != 0) {
       held = c0;
@@ -1342,7 +1342,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c2 = gm_FindChar(p->members[2]);
   if (code == 0) {
-    if (c2 == 0 || c2->kind == AICHAR_DEAD || c2->health == 0)
+    if (c2 == 0 || c2->kind == AICHAR_DEAD || c2->lifeState == 0)
       code = 3;
     else if (c2->heldRounds != 0) {
       held = c2;
@@ -1353,7 +1353,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c3 = gm_FindChar(p->members[3]);
   if (code == 0) {
-    if (c3 == 0 || c3->kind == AICHAR_DEAD || c3->health == 0)
+    if (c3 == 0 || c3->kind == AICHAR_DEAD || c3->lifeState == 0)
       code = 4;
     else if (c3->heldRounds != 0) {
       held = c3;
@@ -1364,7 +1364,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c4 = gm_FindChar(p->members[4]);
   if (code == 0) {
-    if (c4 == 0 || c4->kind == AICHAR_DEAD || c4->health == 0)
+    if (c4 == 0 || c4->kind == AICHAR_DEAD || c4->lifeState == 0)
       code = 4;
     else if (c4->heldRounds != 0) {
       held = c4;
@@ -1375,7 +1375,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c5 = gm_FindChar(p->members[5]);
   if (code == 0 && p->used >= 6) {
-    if (c5 == 0 || c5->kind == AICHAR_DEAD || c5->health == 0)
+    if (c5 == 0 || c5->kind == AICHAR_DEAD || c5->lifeState == 0)
       code = 5;
     else if (c5->heldRounds != 0) {
       held = c5;
@@ -2126,7 +2126,7 @@ void cm_TrialAskPlayer(CMCUTINFO *r, void *ctx) {
   case 0:
     if (r->playerId != m->ids[1])
       return;
-    r->session.amount = (float)accused->v024 + accused->f01c;
+    r->session.amount = (float)accused->healthOffset + accused->vitality;
     view = d2_OpenForm(0, 0, "cutscenes\\prozess");
     d2_PlaceMainWindow(view, 3);
     d2_SetForm(view, 0);
@@ -2309,7 +2309,7 @@ void cm_TrialAskAI(CMCUTINFO *r, void *ctx) {
     if (r->playerId != m->ids[1])
       return;
     c = gm_FindChar(m->ids[1]);
-    r->session.amount = (float)c->v024 + c->f01c;
+    r->session.amount = (float)c->healthOffset + c->vitality;
     r->session.answer = ai_PlanWorth(m);
     return;
   case 1:
@@ -2347,7 +2347,7 @@ void cm_TrialAskAI(CMCUTINFO *r, void *ctx) {
     return;
   }
 }
-static int cm_Alive(const AICHAR *c) { return c != 0 && c->kind != AICHAR_DEAD && c->health > 0; }
+static int cm_Alive(const AICHAR *c) { return c != 0 && c->kind != AICHAR_DEAD && c->lifeState > 0; }
 
 /* whether the trial goes on: the accuser, the accused, the judge and the assessors living, and the torturer when
    he may be needed (cm_RunTrial gives up without one of them, as cm_CheckTrial calls it off before) */
@@ -2469,7 +2469,7 @@ static int cm_NextTrial(G28REC *p, CMPARTYRUN *r) {
   switch (r->phase) {
   case CM_TRIAL_PLEA:
     a = cm_TrialAnswer(p, r, t, 1);
-    plan->amount = (float)c1->v024 + c1->f01c;
+    plan->amount = (float)c1->healthOffset + c1->vitality;
     plan->mode = CM_TRIAL_VOTE;
     plan->plea = a == 1;
     if (a == 1)
@@ -2639,7 +2639,7 @@ enum { CM_DUEL_MISS = -1, CM_DUEL_SKIPPED = -2 };
 /* a shot's outcome: CM_DUEL_MISS, the damage of a hit, or CM_DUEL_SANK + the damage of a hit that downed the target */
 #define CM_DUEL_SANK 0x1000
 typedef struct CMDUELRUN {
-  int v024[2];                      /* the duellists' life offsets, as cm_RunDuel's copies take the hits */
+  int healthOffset[2];                      /* the duellists' life offsets, as cm_RunDuel's copies take the hits */
   int score[2];                     /* cm_DuelScore: the damage each took, a byte */
   int cheat[2];                     /* 1: cheated (cm_RunDuel's hita / hitb) */
   int cheatShot[2];                 /* the cheater's second's shot, CM_DUEL_SKIPPED none */
@@ -2829,8 +2829,8 @@ int cm_DuelVariant(int n) {
    chance gm_GetSkill(shooter, 3) * 0.8 (* 1.5 with the item 0x16f, * 0.66 for the fighter who lost the insult round), on a hit
    the damage 5 + (0..15) when the other won the roll round, else 15 + (0..30) (* 0.75 when the target has the item 0x2b5), added
    to the target's score byte cm_DuelScore[0] / [1] and shown (cm_ShowDamage); the shot sound, then the target sinks
-   (cm_DuelSinkDown: the duel is over) or, on a hit, bleeds, staggers and loses the damage from v024 and its health (text
-   0x1102 + variant), on a miss dodges (text 0x1109 + variant) */
+   (cm_DuelSinkDown: the duel is over) or, on a hit, bleeds, staggers and loses the damage from healthOffset and its
+   health (text 0x1102 + variant), on a miss dodges (text 0x1109 + variant) */
 
 void cm_DuelShotAction(CHACTION *a) {
   AICHAR *tg;
@@ -2848,7 +2848,7 @@ void cm_DuelShotAction(CHACTION *a) {
       cm_DuelScore[0] += dmg;
     else
       cm_DuelScore[1] += dmg;
-    cm_ShowDamage(tg, (int)((tg->f01c * 0.01) * dmg), 0);
+    cm_ShowDamage(tg, (int)((tg->vitality * 0.01) * dmg), 0);
   }
   sb_PlaySample(0, "Schuss", 1, 0x3f, 0x7f, 0, 0);
   if (cm_DuelSinkDown(tg, shot) == 0) {
@@ -2860,8 +2860,8 @@ void cm_DuelShotAction(CHACTION *a) {
       n = cm_DuelVariant(6);
       io_PrintText(n + TXT_DUELL_INTRO_C3_AUSWAHL_SCHIESSEN_TREFFER, tg->id);
       snd_PlayVoice(tg->id, 0, "_DUELL_INTRO_C2_AUSWAHL_SCHIESSEN_TREFFER", n);
-      b = (float)(tg->f01c * 0.01 * dmg);
-      tg->v024 = (int)(tg->v024 - b);
+      b = (float)(tg->vitality * 0.01 * dmg);
+      tg->healthOffset = (int)(tg->healthOffset - b);
     } else {
       if (tg->scene->actions == 0)
         ch_QueueAnim(tg->scene, "kampf/stich_ausweichen", 1);
@@ -2960,9 +2960,9 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
    "dummy_DUELL_BETRUG" mark and its second shoots at the other (cm_DuelShotAction); then up to three rounds of cm_DuelRound
    for both sides (the doctor's text when both won one) until a fighter is down (cm_DuelOver): the loser is the one with the
    lower health (text 0x111d), else a draw (0x111c); for each side the damage text (0x111e .. 0x1121: the cheater's own
-   lines) and the damage taken off its health and v024; the loser loses an office he holds (texts 0x1123 + sex, the news
-   0x10c7 to every character of the kinds 6 / 7, when m's host is the player's character) or the draw text 0x1122; the
-   player's host sends the relations of both; then the scene is torn down */
+   lines) and the damage taken off its health and healthOffset; the loser loses an office he holds (texts 0x1123 + sex,
+   the news 0x10c7 to every character of the kinds 6 / 7, when m's host is the player's character) or the draw text
+   0x1122; the player's host sends the relations of both; then the scene is torn down */
 
 void cm_RunDuel(G28REC *m) {
   AICHAR *a, *b, *w;
@@ -3157,7 +3157,7 @@ void cm_RunDuel(G28REC *m) {
   if (hita == 0) {
     if (cm_DuelScore[0] != 0) {
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_JA, ca.id);
-      ca.v024 = (int)(ca.v024 + cm_DuelScore[0] * 5.0);
+      ca.healthOffset = (int)(ca.healthOffset + cm_DuelScore[0] * 5.0);
     } else
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_NICHTS, ca.id, ca.id);
   } else if (cm_DuelScore[0] != 0)
@@ -3170,7 +3170,7 @@ void cm_RunDuel(G28REC *m) {
   if (hitb == 0) {
     if (cm_DuelScore[1] != 0) {
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_JA, cb.id);
-      cb.v024 = (int)(cb.v024 + cm_DuelScore[1] * 5.0);
+      cb.healthOffset = (int)(cb.healthOffset + cm_DuelScore[1] * 5.0);
     } else
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_NICHTS, cb.id, cb.id);
   } else if (cm_DuelScore[1] != 0)
@@ -3372,7 +3372,7 @@ void cm_DuelAskPlayer(CMCUTINFO *r, void *ctx) {
 static float cm_DuelRatio(const G28REC *m, const CMDUELRUN *d, int s) {
   AICHAR copy = *gm_FindChar(m->members[s]);
 
-  copy.v024 = d->v024[s];
+  copy.healthOffset = d->healthOffset[s];
   return gm_HealthRatio(&copy);
 }
 
@@ -3397,7 +3397,7 @@ static void cm_OpenDuel(G28REC *p) {
   d->called = !cm_DuelGoesOn(p);
   if (!d->called)
     for (s = 0; s < 2; s++)
-      d->v024[s] = gm_FindChar(p->members[s])->v024;
+      d->healthOffset[s] = gm_FindChar(p->members[s])->healthOffset;
 }
 
 /* the pick of the duellist s in the open phase: a human's, his dialog's default without one (no cheat, the shot); a
@@ -3445,8 +3445,8 @@ static int cm_DuelShot(const G28REC *m, CMDUELRUN *d, int s, const int insult[2]
   }
   if (!hit)
     return CM_DUEL_MISS;
-  b = (float)(tg->f01c * 0.01 * dmg);
-  d->v024[t] = (int)(d->v024[t] - b);
+  b = (float)(tg->vitality * 0.01 * dmg);
+  d->healthOffset[t] = (int)(d->healthOffset[t] - b);
   gm_AddHealth(tg->id, (int)-b);
   /* @original cm_DuelSinkDown checked the life before the hit (see there) */
   if (cm_DuelRatio(m, d, t) < 0.2) {
@@ -3617,9 +3617,9 @@ int cm_ExecutionAftermath(G28REC *m) {
    m->members[0] with the others m->members[1] .. [3], the way m->variant 0 .. 4 (head, gallows (1, 2), shovel, cannon):
    the scene "Richtplatz.ed3" with a random sky of a random weather (1 heavy, 2 medium, else fair; the heavy one also calls
    cm_StartSceneRain(500)), the track "ArmerDelinquent", the four names (members [1], [0], [2], [3], a random name for one
-   not found) to "hinrichtung-create", the intro; at the host's player the delinquent's health goes down by (f01c + 5);
-   the way's scene, the pause dur[way], the exit scene; then cm_StopSceneRain unless the weather was fair (w 0, as the
-   original tests it), the sky destroyed. Nothing when the delinquent is not found.
+   not found) to "hinrichtung-create", the intro; at the host's player the delinquent's health goes down by (vitality +
+   5); the way's scene, the pause dur[way], the exit scene; then cm_StopSceneRain unless the weather was fair (w 0, as
+   the original tests it), the sky destroyed. Nothing when the delinquent is not found.
    The port's: the health is cm_ResolveExecution's, on every machine at the party's shared end */
 
 void cm_RunExecution(G28REC *m) {
@@ -3695,7 +3695,7 @@ static void cm_ResolveExecution(G28REC *m) {
   AICHAR *v = gm_FindChar(m->members[0]);
 
   if (v != 0)
-    gm_AddHealth(v->id, (int)-(v->f01c + 5.0f));
+    gm_AddHealth(v->id, (int)-(v->vitality + 5.0f));
 }
 /* 0x4e0580, the check function of the wedding (scene kind 6, run function 0x4e0770) for its party m: of its two
    members m->members[0] / [1] the first gets the note text 0x11c3 naming the second (cm_SendPartyNote) when both exist
@@ -4066,8 +4066,8 @@ static int cm_EstateParty = -1;
 /* the death's bookings, from cm_RunDeath (0x4e1250), when the run opens: its outcome, the revival without the
    question, the forfeit */
 /* the insurance revives the dead person a: his life, and that it is used.
-   @original cm_RunDeath (0x4e1220) left his health at the 0 his death set (gm_AddHealth 0x4fbe90 zeroes a human's
-   before his kill event), so two hours later the kill event (he_RunKillPlayer 0x565db0, stage 7: health > 0) took
+   @original cm_RunDeath (0x4e1220) left his lifeState at the 0 his death set (gm_AddHealth 0x4fbe90 zeroes a human's
+   before his kill event), so two hours later the kill event (he_RunKillPlayer 0x565db0, stage 7: lifeState > 0) took
    him for dead, killed him and left the estate to his successor; it is 100 again, as a computer's revival keeps it */
 static void cm_ReviveInsured(AICHAR *a) {
   float life = 100.0f;
@@ -4075,13 +4075,13 @@ static void cm_ReviveInsured(AICHAR *a) {
   char health = 100;
 
   cm_BeginFieldBlock(a, a->netId);
-  cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
-  cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, vitality), &life);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, healthOffset), &zero);
   cm_SendFieldDeltas();
   cm_BeginFieldBlock(a, a->netId);
-  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, health), &health);
+  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, lifeState), &health);
   cm_SendFieldValues();
-  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_PACT_USED, 0);
 }
 static void cm_OpenDeath(G28REC *m) {
   AICHAR *a = gm_FindChar(m->members[0]);
@@ -4091,7 +4091,7 @@ static void cm_OpenDeath(G28REC *m) {
     return;
   if (gm_HasAdultRelative(a, &kin) != 0)
     m->variant = CM_DEATH_ASK;
-  else if ((a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0) {
+  else if ((a->flags1cc & AI_CHF2_DEATH_PACT) != 0 && (a->flags1cc & AI_CHF2_PACT_USED) == 0) {
     m->variant = CM_DEATH_REVIVED;
     cm_ReviveInsured(a);
   } else if ((ai_GameFlags & GAME_SINGLE) != 0)
@@ -4103,7 +4103,9 @@ static void cm_OpenDeath(G28REC *m) {
   }
 }
 /* the insured person may play on: asked whether he does (cm_RunDeath) */
-static int cm_DeathInsured(const AICHAR *a) { return (a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0; }
+static int cm_DeathInsured(const AICHAR *a) {
+  return (a->flags1cc & AI_CHF2_DEATH_PACT) != 0 && (a->flags1cc & AI_CHF2_PACT_USED) == 0;
+}
 /* the heir the family tree (ai_FamilyTreeWindow's flags 0xa) lets the player of a pick: a living child of a
    (relatives[3..7]) of a kind below the town's staff and older than 10; the world goes on while he picks */
 static int cm_HeirEligible(const AICHAR *a, int heir) {
@@ -4112,7 +4114,7 @@ static int cm_HeirEligible(const AICHAR *a, int heir) {
 
   for (k = 3; k < 8 && a->relatives[k] != heir; k++)
     ;
-  return k < 8 && h != 0 && h->kind < AICHAR_FIRST_SPECIAL && h->health > 0 && h->age > 10;
+  return k < 8 && h != 0 && h->kind < AICHAR_FIRST_SPECIAL && h->lifeState > 0 && h->age > 10;
 }
 /* the heir a playing human gets when he picked none by the deadline: one the family tree offers, at random as the
    death's event picked the successor (ai_FindSuccessor); CM_NO_ANSWER none. The original's family tree had no
@@ -4203,10 +4205,10 @@ int cm_DeathSceneCheck(G28REC *m) {
    bank "tod.sbf", the scene "Tod.ed3" with the sky "Sky_Schoen_02" and "cutscenes\\tod\\enter_TOD.esc"; unless a click ends
    a pause: the voices "_TOD_HS" 0, 2 .. 6 queued with their delays, then the fog faded in over 0x339 ticks; the bells
    "GLOCKEN_r". Then: with an adult relative (gm_HasAdultRelative) the player whose person (flags +0x1cc: 1 without 2) may
-   play on is asked (text 0x40fb): yes revives the person (f01c 100, v024 0, the flag 2), no (or another person) opens the
-   family tree with TXT_CUT_TOD; without one such a person is told (0x40fc) and revived all the same; else in a
-   game of the flag 8 the game is over (text 0x1ab4 with relatives, 0x1ab3 without, back to main_GameLoop); else the
-   estate is forfeited (gm_ForfeitEstate) and its text shown.
+   play on is asked (text 0x40fb): yes revives the person (vitality 100, healthOffset 0, the flag 2), no (or another
+   person) opens the family tree with TXT_CUT_TOD; without one such a person is told (0x40fc) and revived all the same;
+   else in a game of the flag 8 the game is over (text 0x1ab4 with relatives, 0x1ab3 without, back to main_GameLoop);
+   else the estate is forfeited (gm_ForfeitEstate) and its text shown.
    The port's: shown while the party's run is open (cm_AskDeath). Which of them is cm_OpenDeath's (m->variant),
    as are the revival without the question and the forfeit, on every machine when the run opens; the question's
    answer and the heir picked are the run's answers, the heir in a phase of its own (cm_NextDeath, cm_ResolveDeath) */
@@ -4303,7 +4305,7 @@ void cm_RunDeath(G28REC *m) {
     cm_MessageBox((intptr_t)buf, 0x10);
   } else if (m->variant == CM_DEATH_OVER) {
     gm_HasAdultRelative(a, &kin);
-    a->health = 0;
+    a->lifeState = 0;
     ai_GameOver = 1;
     if (kin != 0)
       txt_Format(buf, TXT_CUT_TOD + 2);
@@ -4388,7 +4390,7 @@ void cm_RunBankruptcy(G28REC *m) {
   cm_EndSpecialTrack();
   cm_FightStart = 0;
   if ((ai_GameFlags & GAME_SINGLE) != 0) {
-    a->health = 0;
+    a->lifeState = 0;
     ai_GameOver = 1;
     sv_PopTo(main_GameLoop);
   }

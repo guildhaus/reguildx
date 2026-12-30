@@ -1616,9 +1616,9 @@ int amt_CheckOfficeColumns(void) {
       if (list[j].state == 2) {
         a = gm_FindChar(list[j].challenger);
         b = gm_FindChar(list[j].holder);
-        if (a != 0 && a->health > 0 && b != 0 && b->health > 0)
+        if (a != 0 && a->lifeState > 0 && b != 0 && b->lifeState > 0)
           fl[i] |= 1;
-        else if (a != 0 && a->health != 0) {
+        else if (a != 0 && a->lifeState != 0) {
           r = amt_SendOfficeMessage((char)list[j].office, 0, 0, 4, 0xff);
           cm_AwaitSlot(r, CM_SCENE_FRAME);
         } else {
@@ -1674,8 +1674,8 @@ int amt_IsColumnDecided(int col) {
     if (list[j].state == 2) {
       a = gm_FindChar(list[j].challenger);
       b = gm_FindChar(list[j].holder);
-      if (a != 0 && a->health > 0 && a->heldRounds == 0 && b != 0 &&
-          b->health > 0) {
+      if (a != 0 && a->lifeState > 0 && a->heldRounds == 0 && b != 0 &&
+          b->lifeState > 0) {
         for (k = 0; k < n; k++) {
           if (list[k].holder == list[j].challenger) {
             f |= 1;
@@ -1720,8 +1720,8 @@ int amt_HasDeposalVote(int col, AMTOFFICE *r) {
     n = amt_GetColumnOffices(col, 6, list);
     a = gm_FindChar(r->challenger);
     b = gm_FindChar(r->holder);
-    if (a != 0 && a->health > 0 && a->heldRounds == 0 && b != 0 &&
-        b->health > 0) {
+    if (a != 0 && a->lifeState > 0 && a->heldRounds == 0 && b != 0 &&
+        b->lifeState > 0) {
       for (j = 0; j < n; j++) {
         if (list[j].holder == r->challenger)
           return 1;
@@ -1744,7 +1744,7 @@ void amt_UpdateOffices(void) {
   for (i = 0; i < 30; i++) {
     c = gm_FindChar(amt_Table_tbl[i].holder);
     r = -1;
-    if (c == 0 || c->health == 0) {
+    if (c == 0 || c->lifeState == 0) {
       if (amt_Table_tbl[i].state != 3)
         r = amt_SendOfficeFree(amt_Table_tbl[i].office);
       if (c != 0 && c->officeKind != 0) {
@@ -2277,7 +2277,7 @@ void amt_CheckOffices(void) {
         continue;
       }
       c = gm_FindChar(p->holder);
-      if (c != 0 && c->health != 0 && (char)c->secondOffice == (char)p->kind &&
+      if (c != 0 && c->lifeState != 0 && (char)c->secondOffice == (char)p->kind &&
           c->jobId >= lo && c->jobId <= hi)
         continue;
       amt_SendOfficeLost(c, p->kind);

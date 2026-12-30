@@ -180,7 +180,7 @@ typedef struct
     struct {      /* state 2 and the fight command */
       int kill;   /* 0x20, the blow lands (the pot is laid) */
       int damage; /* 0x24 */
-      int health; /* 0x28, the target's new health (its AICHAR.v024) */
+      int health; /* 0x28, the target's new health (its AICHAR.healthOffset) */
     };
     struct {     /* state 4 */
       int cellX; /* 0x20, the cell walked to near the dummy */
@@ -205,7 +205,7 @@ typedef struct
   D3VECTOR pos;      /* 0x05, the position of the fighter's body */
   char pad11[4];
   D3VECTOR rot;    /* 0x15, its rotation */
-  int health;      /* 0x21, the fighter's AICHAR.v024 */
+  int health;      /* 0x21, the fighter's AICHAR.healthOffset */
   CMCUTENTRY slot; /* 0x25 */
 } G17FIGHTMSG;
 typedef char declpad_sizeG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x51 ? 1 : -1];

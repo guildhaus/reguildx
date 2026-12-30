@@ -23,7 +23,7 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, ref54), SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, actionPoints),
     SIM_FIELD(AICHAR, jobId), SIM_FIELD(AICHAR, jobDays), SIM_FIELD(AICHAR, w050), SIM_FIELD(AICHAR, bld),
-    SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget), SIM_FIELD(AICHAR, health), SIM_FIELD(AICHAR, sex),
+    SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget), SIM_FIELD(AICHAR, lifeState), SIM_FIELD(AICHAR, sex),
     SIM_FIELD(AICHAR, level), SIM_FIELD(AICHAR, ailments), SIM_FIELD(AICHAR, relatives), SIM_FIELD(AICHAR, officeKind),
     SIM_FIELD(AICHAR, job), SIM_FIELD(AICHAR, jobKind),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),

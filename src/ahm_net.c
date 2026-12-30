@@ -92,7 +92,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->mask = 1;
   ai_NextObjectId++;
   c->moneyDesireRate = 1.0f;
-  c->health = 100;
+  c->lifeState = 100;
   c->age = m->proto.plr.attr[4];
   c->jobId = 0x52;
   c->officeKind = 0;
@@ -109,13 +109,13 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->sex = 0;
   strcpy(c->first, txt_Ptrs[TXT_AHM_VN_BEGIN + m->firstName]);
   strcpy(c->family, txt_Ptrs[TXT_AHM_NN_BEGIN + m->familyName]);
-  c->f01c = 1000.0f;
+  c->vitality = 1000.0f;
   v = util_RandomSq();
-  c->f020 = 12.0f;
-  c->f014 = v * 7.0f + 30.0f - 2.0f;
-  c->f010 = c->f01c * 0.33f + (float)util_Random((int)(c->f01c * 0.2f)) -
-            c->f01c * 0.1f;
-  c->f018 = c->f01c;
+  c->adultAge = 12.0f;
+  c->vitalityLoss = v * 7.0f + 30.0f - 2.0f;
+  c->birthVitality = c->vitality * 0.33f + (float)util_Random((int)(c->vitality * 0.2f)) -
+            c->vitality * 0.1f;
+  c->adultVitality = c->vitality;
   for (j = 0; j < 0x300; j++) {
     f3gmt_Relations_tbl[j][c->id] = (signed char)util_Random(0x40) - 0x20;
     ai_RelationMem_arr[j][c->id] = 0;

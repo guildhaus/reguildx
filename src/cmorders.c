@@ -150,7 +150,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
     else
       c = cm_FindFighter(p->charId);
     k = cm_CharWeapon(c);
-    if ((c == 0 || c->health == 0) && k != 0) {
+    if ((c == 0 || c->lifeState == 0) && k != 0) {
       p->charId = -1;
       p->state = 0;
       return;
@@ -185,8 +185,8 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
     case 2:
       p->orderSlot = -1;
       x = cm_FindFighter(p->stateArg);
-      if (x != 0 && (x->health == 0 || cm_Gone(x) || cm_Unseen(x) || c == 0 ||
-                     c->health == 0)) {
+      if (x != 0 && (x->lifeState == 0 || cm_Gone(x) || cm_Unseen(x) || c == 0 ||
+                     c->lifeState == 0)) {
         m.charId = c->netId;
         m.state = 0;
         cm_SendFightCommand(c, 6, &m);
@@ -271,7 +271,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           if (hit != 0) {
             if (x != 0) {
               n = cm_Random(k->dmgMax - k->dmgMin) + k->dmgMin;
-              p->damage = (int)((unsigned int)n * x->f01c * 0.01);
+              p->damage = (int)((unsigned int)n * x->vitality * 0.01);
             } else {
               n = cm_Random(k->dmgMax - k->dmgMin) + k->dmgMin;
               p->damage = (int)((double)(unsigned int)n * 9.0);
@@ -441,7 +441,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         tgt = o->owner;
         d3_PointToWorld(o, &o->pos, &q.v);
         if (tgt == 0 || (cm_OtherBuilding(c, tgt) != 0 &&
-                         (tgt->health == 0 ||
+                         (tgt->lifeState == 0 ||
                           !d3_VecEqual(&q.v, &tgt->scene->obj->pos, 49.5f)))) {
           if (p->b0c == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 49.5f) &&
               cm_FindNearCell(p->cellX, p->cellZ, &ix, &iz) != 0) {
@@ -467,12 +467,12 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         }
       }
       d3_PointToWorld(o, &o->pos, &q.v);
-      if (cm_OtherBuilding(c, o->owner) != 0 && tgt->health > 0 &&
+      if (cm_OtherBuilding(c, o->owner) != 0 && tgt->lifeState > 0 &&
           d3_VecEqual(&q.v, &tgt->scene->obj->pos, 49.5f)) {
         p->orderSlot = cm_Attack(rec, c, o->owner);
         break;
       }
-      if (tgt->health > 0)
+      if (tgt->lifeState > 0)
         break;
       m.charId = c->netId;
       m.state = 0;

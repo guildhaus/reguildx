@@ -111,8 +111,12 @@ typedef struct
 #define AI_CHF_WALKING 0x40000000     /* on a walk through town (he_FillWalkSlot / he_StepWalkSlot) */
 #define AI_CHF_TITLE_TOLD 0x80000000  /* told that the title period is served (he_RunTitleDue) */
 
-/* AICHAR.flags1cc bits; 1, 2, 0x40 .. 0x100, 0x4000 .. 0x10000 and 0x80000000 are not named yet. main_BeginPlayerRound
+/* AICHAR.flags1cc bits; 0x40 .. 0x100, 0x4000 .. 0x10000 and 0x80000000 are not named yet. main_BeginPlayerRound
    clears the round ones (all but 0x3d31ffc7) */
+#define AI_CHF2_DEATH_PACT 1 /* bought the pact with death, an insurance ("Pakt mit dem Tod", he_PlunderTakePrice):
+                                saved from death once (gm_DailyCharacterStep; a human: cm_RunDeath) */
+#define AI_CHF2_PACT_USED 2  /* the pact saved it: from then on its vitality wastes away daily
+                                (gm_DailyCharacterStep) */
 #define AI_CHF2_ALCHEMIST 4             /* an alchemist (ahm_CreateAlchemist; ahm_HasRecord) */
 #define AI_CHF2_BLOODFEUD_USED 8        /* called a blood feud (ai_ExecBlutrache, ai_BloodRevengeWindow) */
 #define AI_CHF2_CURSE_USED 0x10         /* cursed somebody (ai_ExecVerfluchen, ai_CurseWindow) */
@@ -152,7 +156,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   char pad003;
   unsigned int netId; /* 0x004 */
   unsigned char
-      health; /* 0x008, 100 at creation (ahm.c), > 0 = alive (0x4adff0 'lives') */
+      lifeState; /* 0x008, 100 alive, 0 dead (gm_KillSpieler); in a fight 4 stunned by the poison dagger, counted
+                    down to 1, then 100 again (cm_PoisonStep). How healthy it is: gm_CharacterHealth */
   unsigned char
       sex; /* 0x009, 0 / non-0 (reasoned: 0x4a8ad0 asks the partner search for flags 0xf00502 / 0xf00501 by it, the other sex) */
   unsigned short
@@ -166,16 +171,19 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       level; /* 0x00d, the level the level orders test (gv.h ord.c), 1 .. 2 (gv: kept in a
                 grave as GVGRAVE.titleLevel) */
   char pad00e[2];
-  float
-      f010; /* 0x010, start values set by the character creators (ahm_CreateAlchemist, gv_RaiseDead) */
-  float
-      f014; /* 0x014, the step gm_AgeCharacter ages f01c by; a raised dead person loses it daily (gv_DecayRaisedDead) */
-  float f018; /* 0x018 */
-  float
-      f01c; /* 0x01c, a life value: 1000.0 at creation, aged by gm_AgeCharacter, the character dies when it is used up (f3gm.c 0x4fbe90, gv_DecayRaisedDead) */
-  float f020; /* 0x020 */
-  int v024; /* 0x024, a value ai.c decays every frame (sent as message field 0x24), 0 at creation */
-  short w028; /* 0x028, 0 at creation */
+  /* the life model (gm_CharacterHealth): a child's vitality runs from birthVitality at birth to vitality at adultAge;
+     from then on vitality falls by v = v - loss + loss / v a year (gm_AgeCharacter from adultVitality, the daily step
+     gm_DailyCharacterStep); the health is the vitality plus healthOffset, the character dies when it is used up */
+  float birthVitality; /* 0x010, vitality * 0.33 plus a random share at creation (gm_CreateCharacter) */
+  float vitalityLoss;  /* 0x014, the yearly loss, 30 .. 37 at creation, inherited in part; a raised dead person's daily
+                          loss (gv_DecayRaisedDead) */
+  float adultVitality; /* 0x018, the vitality at adultAge, 1000 at creation: gm_AgeCharacter ages from it */
+  float vitality;      /* 0x01c, 1000 at creation; 100 when the pact with death revives the character */
+  float adultAge;      /* 0x020, 12 at creation: a child below it (gm_IsUnderAge, the parents' and applicants' tests) */
+  int healthOffset;    /* 0x024, the hurt and healing on top of the vitality: hits and poisons subtract
+                          (cm_ExDamage, gm_AddHealth), the medicus heals half, ai.c's character pass lets it fade
+                          toward 0 */
+  short deathYear;     /* 0x028, the year of the death (gm_KillSpieler; gm_BirthDate counts back from it) */
   char pad02a[2];
   unsigned int
       ailments; /* 0x02c, the ailment counters, 0 at creation: the fields at bits 0, 4, 8, 12, 14, 17,
