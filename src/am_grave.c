@@ -481,7 +481,7 @@ int ai_RegisterGraveActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x3d;
   strcpy(act.name, "Graveyard Owner");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideGraveyardOwner;
   act.exec = ai_ExecGraveyardOwner;
   act.flags = 0x1c3;
@@ -490,7 +490,7 @@ int ai_RegisterGraveActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x3e;
   strcpy(act.name, "Handle Grave");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideHandleGrave;
   act.exec = ai_ExecHandleGrave;
   act.flags = 1;
@@ -499,7 +499,7 @@ int ai_RegisterGraveActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x3f;
   strcpy(act.name, "Use Seance");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_SeanceDecide;
   act.exec = ai_SeanceExec;
   act.flags = 1;

@@ -218,9 +218,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char skills
       [5]; /* 0x080, five values (gv: copied to the grave, GVGRAVE.traits) */
   char pad085[3];
-  float mood[14]
-            [3]; /* 0x088, 13 triples (a, b, value), the current one at 0x124 */
-  unsigned char sel;  /* 0x130 */
+  AIDESIRE desires[AI_DESIRES]; /* 0x088 */
+  unsigned char currentDesire;  /* 0x130, the desire the AI follows (ai_GrowDesires picks the strongest) */
   unsigned char prev; /* 0x131, the previous action */
   unsigned char act;  /* 0x132, the current action */
   char pad133;
@@ -326,7 +325,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                   (reasoned guess: the loyalty) */
   int worth
       [4]; /* 0x1d4, the character's worth (gm_GetWorth) of the last rounds, worth[3] the newest
-              (gm_UpdateWorthMood shifts it); saved and loaded as one block (ls_WriteCharacters) */
+              (gm_UpdateWorthDesire shifts it); saved and loaded as one block (ls_WriteCharacters) */
   float
       moneyDesireRate; /* 0x1e4, scales the base growth of desire 3 (GELD, money); message 0x1a keeps it in sync */
   unsigned int

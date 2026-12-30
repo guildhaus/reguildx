@@ -887,7 +887,7 @@ int ai_RegisterBuildingActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x40;
   strcpy(act.name, "Build Domizil");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuildDomizil;
   act.exec = ai_ExecBuildDomizil;
   act.flags = 0x1c3;
@@ -896,7 +896,7 @@ int ai_RegisterBuildingActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x41;
   strcpy(act.name, "UseSecretRoom");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideSecretRoom;
   act.exec = ai_ExecSecretRoom;
   act.flags = 0x1c3;
@@ -905,7 +905,7 @@ int ai_RegisterBuildingActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x42;
   strcpy(act.name, "UseCannonTower");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideCannonTower;
   act.exec = ai_ExecCannonTower;
   act.flags = 0x1c1;
@@ -914,7 +914,7 @@ int ai_RegisterBuildingActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x43;
   strcpy(act.name, "BuildSculpture");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuildSculpture;
   act.exec = ai_ExecBuildSculpture;
   act.flags = 3;
@@ -923,7 +923,7 @@ int ai_RegisterBuildingActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x48;
   strcpy(act.name, "UseAlchemistryItems");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseAlchemyItems;
   act.exec = ai_ExecUseAlchemyItems;
   act.flags = 0x1c3;

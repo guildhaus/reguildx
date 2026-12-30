@@ -59,7 +59,7 @@ GVAVATAR *gv_AllocAvatar(void) {
   do {
     if (gv_Avatars[i].used == 0) {
       for (j = 0; j < 0xe; j++)
-        gv_Avatars[i].mood[j][1] = (float)(gv_Avatars[i].mood[j][0] * 0.001);
+        gv_Avatars[i].desires[j].decay = (float)(gv_Avatars[i].desires[j].growth * 0.001);
       gv_Avatars[i].used = 1;
       return &gv_Avatars[i];
     }

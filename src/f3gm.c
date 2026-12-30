@@ -1185,13 +1185,13 @@ void gm_PayAllCharacterWages(void) {
   }
   gm_NetMsgCount = 0;
 }
-/* 0x4faa00, the worth mood of the characters: for every character in use (kind below 10, alive) shifts the worth
-   history down (worth[0 .. 2] = worth[1 .. 3]) and stores the current worth (gm_GetWorth) in worth[3], as one field
-   block; moves moneyDesireRate halfway to the mean of min (the history's average / the worth, 1) and 1 - the worth /
-   the richest character's (gm_FindRichest); lowers the mood 3 value by 5 percent. Pumps the net after every 0x40
-   messages */
+/* 0x4faa00, the worth and money desire of the characters: for every character in use (kind below 10, alive) shifts the
+   worth history down (worth[0 .. 2] = worth[1 .. 3]) and stores the current worth (gm_GetWorth) in worth[3], as one
+   field block; moves moneyDesireRate halfway to the mean of min (the history's average / the worth, 1) and 1 - the
+   worth / the richest character's (gm_FindRichest); lowers the value of the desire GELD by 5 percent. Pumps the net
+   after every 0x40 messages */
 
-void gm_UpdateWorthMood(void) {
+void gm_UpdateWorthDesire(void) {
   short id;
   int top;
   AICHAR *c;
@@ -1231,10 +1231,10 @@ void gm_UpdateWorthMood(void) {
     gm_NetMsgCount++;
     cm_SendFloatDelta(c->netId, 0x1e4,
                       -(c->moneyDesireRate - (float)((lim + q) * 0.5)));
-    q = -(c->mood[3][2] - c->mood[3][2] * 0.95);
-    ai_BeginNeedBlock(c);
-    ai_AddNeedDelta(3, q);
-    ai_SendNeedBlock();
+    q = -(c->desires[AI_DESIRE_GELD].value - c->desires[AI_DESIRE_GELD].value * 0.95);
+    ai_BeginDesireBlock(c);
+    ai_AddDesireDelta(3, q);
+    ai_SendDesireBlock();
     gm_NetMsgCount++;
   }
   gm_NetMsgCount = 0;

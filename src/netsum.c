@@ -337,7 +337,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Ints(r, "relatives", c->relatives, 8);
   ns_Float(r, "pregnancy", -1, c->pregnancy);
   ns_Bytes(r, "skills", c->skills, 5);
-  ns_Floats(r, "mood", &c->mood[0][0], 14 * 3);
+  ns_Floats(r, "desires", &c->desires[0].growth, AI_DESIRES * 3);
   ns_Uint(r, "jobId", c->jobId);
   ns_Uint(r, "title", c->title);
   ns_Uint(r, "officeKind", c->officeKind);
@@ -378,9 +378,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Str(r, "ownName", c->ownName, sizeof(c->ownName));
   ns_Int(r, "feudRival", c->feudRival);
   ns_Uint(r, "actionMask", c->actionMask);
-  /* the needs' pick (ai_GrowNeeds, every machine) and the AI's choice and feud, every machine's (ai.c
+  /* the desires' pick (ai_GrowDesires, every machine) and the AI's choice and feud, every machine's (ai.c
      ai_MasterUpdate) */
-  ns_Uint(r, "sel", c->sel);
+  ns_Uint(r, "currentDesire", c->currentDesire);
   ns_Uint(r, "prev", c->prev);
   ns_Uint(r, "act", c->act);
   ns_Arg(r, "arg1.kind", "arg1.ref", "arg1.arg", "arg1.ref2", "arg1.arg2", "arg1.fvalue", &c->arg1);

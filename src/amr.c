@@ -539,9 +539,9 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
 
   q = 0;
   r = util_Random(3);
-  if (p == 0 || o == 0 || p->sel == 0 || p->actionPoints < 2)
+  if (p == 0 || o == 0 || p->currentDesire == 0 || p->actionPoints < 2)
     return 0;
-  if (p->sel == 7) {
+  if (p->currentDesire == 7) {
     float liking;
 
     if (p->officeKind == 0)
@@ -564,7 +564,7 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
       n--;
       i = (i + 1) % cnt;
     } while (n != 0);
-  } else if (p->sel == 10) {
+  } else if (p->currentDesire == 10) {
     int flags;
     unsigned short id;
 
@@ -588,7 +588,7 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
     return 1;
   }
 release:
-  if (p->sel != 3 && p->sel != 4 && r == 0)
+  if (p->currentDesire != 3 && p->currentDesire != 4 && r == 0)
     return 0;
   {
     int target;
@@ -674,7 +674,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
 
 /* 0x494020, decides whether plan q is worth it for the character a (c18): score 3 or below no, 18 or above
    yes, else the character's life + health against a limit of ai_PlanLevel times 190 / 90 / 70 by its
-   mood[11][0], then its liking against c1c's and c14's, and a coin toss */
+   desires[AI_DESIRE_SICHERHEIT].growth, then its liking against c1c's and c14's, and a coin toss */
 int ai_PlanWorth(AIPLAN *q) {
   AICHAR *a, *b, *c;
   unsigned int n;
@@ -689,7 +689,7 @@ int ai_PlanWorth(AIPLAN *q) {
   b = gm_FindChar(q->c1c);
   c = gm_FindChar(q->c14);
   sum = (float)a->healthOffset + a->vitality;
-  rank = a->mood[11][0] - 2.0f;
+  rank = a->desires[AI_DESIRE_SICHERHEIT].growth - 2.0f;
   if (rank > 0.66f)
     lim = (float)(n * 190);
   else if (rank > 0.33f)

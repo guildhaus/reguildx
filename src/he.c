@@ -55,7 +55,7 @@ extern float gm_DayEndHours[];
 #include "ahm_types.h" /* AHMRECIPE */
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
-extern const float gm_MoodRanges[476];
+extern const float gm_DesireRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;

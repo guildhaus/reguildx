@@ -273,7 +273,7 @@ pub fn sendClass(t: frame.Type) SendClass {
         .create_object,
         .field_deltas,
         .field_values,
-        .mood_deltas,
+        .desire_deltas,
         .set_field,
         .float_delta,
         .relations,

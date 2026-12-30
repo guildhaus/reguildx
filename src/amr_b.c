@@ -81,8 +81,8 @@ int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
 
-/* 0x495ce0, executes the current action of character i and applies its need weights. The port's:
-   ai_MasterUpdate calls it in the character pass's shared region on every machine, where its need block and feud step
+/* 0x495ce0, executes the current action of character i and applies its desire weights. The port's:
+   ai_MasterUpdate calls it in the character pass's shared region on every machine, where its desire block and feud step
    are applied in place */
 
 int ai_ExecuteAction(int i) {
@@ -93,19 +93,19 @@ int ai_ExecuteAction(int i) {
   if (p->act != 0 && ai_Actions[p->act].exec != 0 &&
       ai_Actions[p->act].exec(p, &p->arg1, &p->arg2) != 0) {
     ai_CountAction(p->act); /* the port's counts (aishared.h) */
-    ai_BeginNeedBlock(p);
+    ai_BeginDesireBlock(p);
     for (k = 0; k < 4; k++) {
       if (ai_Actions[p->prev].w1[k].k < 14)
-        ai_AddNeedDelta(ai_Actions[p->prev].w1[k].k,
+        ai_AddDesireDelta(ai_Actions[p->prev].w1[k].k,
                         ai_Actions[p->prev].w1[k].w * -0.5f);
     }
     for (k = 0; k < 4; k++) {
       if (ai_Actions[p->act].w1[k].k < 14)
-        ai_AddNeedDelta(ai_Actions[p->act].w3[k].k,
+        ai_AddDesireDelta(ai_Actions[p->act].w3[k].k,
                         ai_Actions[p->act].w3[k].w * -0.5f);
     }
     if (p->prev == p->act) {
-      ai_AddNeedDelta(13, 500.0f);
+      ai_AddDesireDelta(13, 500.0f);
       if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {
         msg = 2;
         cm_BeginFieldBlock(p, p->netId);
@@ -113,7 +113,7 @@ int ai_ExecuteAction(int i) {
         cm_SendFieldDeltas();
       }
     } else {
-      ai_AddNeedDelta(13, 250.0f);
+      ai_AddDesireDelta(13, 250.0f);
       if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {
         msg = 1;
         cm_BeginFieldBlock(p, p->netId);
@@ -121,7 +121,7 @@ int ai_ExecuteAction(int i) {
         cm_SendFieldDeltas();
       }
     }
-    ai_SendNeedBlock();
+    ai_SendDesireBlock();
     memmove(ai_Actions[p->act].w3, ai_Actions[p->act].w1, sizeof(ai_Actions[p->act].w3));
     return 1;
   }
@@ -623,7 +623,7 @@ int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
   act = &ai_Actions[i];
   *a = 0.0f;
   *b = 0.0f;
-  /* @original the gotos: as guards with one shared fallback the original places the ai_EvalMoodWeights
+  /* @original the gotos: as guards with one shared fallback the original places the ai_EvalDesireWeights
      return in front of the epilogue and keeps i in ebx; the nested if / flag forms do not */
   if (p->appliedOffice)
     goto weigh;
@@ -664,14 +664,14 @@ int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
 weigh:
   for (j = 0; j < 4; j++) {
     if (act->w1[j].w > 0.0f) {
-      *a += act->w1[j].k == p->sel
-                ? p->mood[act->w1[j].k][2] * act->w1[j].w * 0.02f
-                : p->mood[act->w1[j].k][2] * act->w1[j].w * 0.01f;
+      *a += act->w1[j].k == p->currentDesire
+                ? p->desires[act->w1[j].k].value * act->w1[j].w * 0.02f
+                : p->desires[act->w1[j].k].value * act->w1[j].w * 0.01f;
     }
     if (act->w2[j].w > 0.0f) {
-      *b += act->w2[j].k == p->sel
-                ? p->mood[act->w2[j].k][2] * act->w2[j].w * 0.02f
-                : p->mood[act->w2[j].k][2] * act->w2[j].w * 0.01f;
+      *b += act->w2[j].k == p->currentDesire
+                ? p->desires[act->w2[j].k].value * act->w2[j].w * 0.02f
+                : p->desires[act->w2[j].k].value * act->w2[j].w * 0.01f;
     }
   }
   return 1;
@@ -679,7 +679,7 @@ fallback:
   gv_GetTableRecord(16, &d);
   if (d.cur)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
 /* 0x496e40, decide: talk a companion into money (action 9) */
 
@@ -841,7 +841,7 @@ int ai_EvalApplyForOffice(float *a, float *b, int i, AICHAR *p, int f,
     k = 10.0f;
   else
     k = 1.0f;
-  ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
   *a *= k;
   *b *= k;
   return 1;
@@ -906,7 +906,7 @@ int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0;
   /* the port's: fixes the original's test of the result as nonzero (0x49764d: `neg eax; sbb eax, eax; and eax, 0xa`),
      which counted amt_ApplyForOffice's failure (-1: no open office, or applied already) as done and its slot 0 as
-     not: the need block of an application that was never sent */
+     not: the desire block of an application that was never sent */
   return amt_ApplyForOffice(p, s1->ref) >= 0 ? 10 : 0;
 }
 /* 0x497660, decide of action 11: whether the good o1 (kind 2) can be made where o2 points (a store object, a building by its type's recipe list, or a character) and its owner can pay gm_GoodsPrice (11, else 0) */
@@ -1867,7 +1867,7 @@ int ai_EvalSabotage(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   gv_GetTableRecord(0x18, &d);
   if (d.cur && (p->kind != AICHAR_COMPUTER || !(p->flags1c8 & 2)))
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
 /* 0x499660, decide: sabotage a rival's building (action 0x17) */
 
@@ -2016,7 +2016,7 @@ int ai_EvalBeatUp(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   gv_GetTableRecord(0x15, &d);
   if (d.cur && (p->kind != AICHAR_COMPUTER || !(p->flags1c8 & 2)))
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
 /* 0x499c10, decide callback of "Verpruegeln" (0x18): when the character can afford it (currency * 0.22 above
    0.0085 of its worth, halved by order 0x1b), first a house (sub-action 0x18 with type 4) or a good 0x14 in it,
@@ -3265,7 +3265,7 @@ int ai_EvalUsePerfume(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
     gv_GetTableRecord(0x11, &d);
     if (d.cur != 0)
       return ai_EvalGuiltWeights(a, b, i, p, &d);
-    return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+    return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
   }
   return 0;
 }
@@ -3279,7 +3279,7 @@ int ai_DecideUsePerfume(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x23;
   return 0;
 }
-/* 0x49c190, execute callback 0x23: uses the object, the needs of action s2->unk10 scale those of 0x23 */
+/* 0x49c190, execute callback 0x23: uses the object, the desire weights of action s2->unk10 scale those of 0x23 */
 
 int ai_ExecuteUsePerfume(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8USE u;
@@ -3329,7 +3329,7 @@ int ai_EvalUseTrank(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
     gv_GetTableRecord(0x12, &d);
     if (d.cur != 0)
       return ai_EvalGuiltWeights(a, b, i, p, &d);
-    return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+    return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
   }
   return 0;
 }
@@ -3343,7 +3343,7 @@ int ai_DecideUseTrank(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x24;
   return 0;
 }
-/* 0x49c3e0, execute callback 0x24: uses the object, the needs of action s2->unk10 scale those of 0x24 */
+/* 0x49c3e0, execute callback 0x24: uses the object, the desire weights of action s2->unk10 scale those of 0x24 */
 
 int ai_ExecuteUseTrank(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8USE u;
@@ -3624,7 +3624,7 @@ int ai_EvalThreaten(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   gv_GetTableRecord(0x13, &d);
   if (d.cur != 0)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
 /* 0x49ce50, decide callback 0x28 "Drohen": first a house (sub-action kind 5) or the good 0x15 for it,
    else threaten a little-known character (ai_DecideLittleKnownChar): directly when random + gm_Mix >= 1,
@@ -3719,7 +3719,7 @@ int ai_EvalPamphlets(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   gv_GetTableRecord(3, &d);
   if (d.cur != 0)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
 /* 0x49d0f0, decide callback 0x29 "Pamphlete": as 0x28 (house first), then the character
    ai_PickPamphletTarget finds; flag 0x100 of flags1e8 makes it rare (1 in 4) */
@@ -3869,7 +3869,7 @@ int ai_EvalInsult(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   gv_GetTableRecord(4, &d);
   if (d.cur != 0)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
 /* 0x49d550, decide callback 0x2b: what 0x4aa120 finds for the kind 0x10 / 8 */
 
@@ -3912,7 +3912,7 @@ int ai_EvalBlackmail(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   gv_GetTableRecord(0x16, &d);
   if (d.cur != 0)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
-  return ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
 /* 0x49d6a0, decide callback 0x2c: what 0x4aa120 finds for the kind 0x10 / 4 */
 
@@ -3963,8 +3963,8 @@ int ai_DecideUsePrivileges(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 int ai_ExecuteUsePrivileges(AICHAR *p, AIARG *s1, AIARG *s2) {
   return ai_CheckVisitAction(p, s1, s2) ? 0x2d : 0;
 }
-/* 0x49d7f0, eval callback 0x2e "Buergermeister" (only for the holder of office 0xf): rated on the current need
-   and three times higher when statistic 3 of ord_GetStatistics is above (mood[10][0] - 2) * 0.4 */
+/* 0x49d7f0, eval callback 0x2e "Buergermeister" (only for the holder of office 0xf): rated on the current desire
+   and three times higher when statistic 3 of ord_GetStatistics is above (the desire GEMEINHEIT's growth - 2) * 0.4 */
 
 int ai_EvalMayor(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                  AIARG *o2) {
@@ -3978,18 +3978,18 @@ int ai_EvalMayor(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   *a = 0.0f;
   *b = 0.0f;
   ord_GetStatistics(&d);
-  if (d.col[3] > (float)((p->mood[10][0] - 2.0) * 0.4f)) {
-    ai_EvalCurrentNeed(a, b, i, p, f, o1, o2);
+  if (d.col[3] > (float)((p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * 0.4f)) {
+    ai_EvalCurrentDesire(a, b, i, p, f, o1, o2);
     *a *= 3.0f;
     *b *= 3.0f;
     return 1;
   }
-  return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
 /* 0x49d8d0, decide callback 0x2e "Buergermeister" (only for the holder of office 0xf), with the money of the
    list in object 0x115 of the first building of kind 1: when statistic 3 of ord_GetStatistics is above
-   (mood[10][0] - 2) * 0.4, upgrade a free building of type 1 to type 2 or of type 2 to type 3 (o1 kind 4,
-   ref 2 / 3, o2 the building),
+   (desires[AI_DESIRE_GEMEINHEIT].growth - 2) * 0.4, upgrade a free building of type 1 to type 2 or of type 2 to type 3
+   (o1 kind 4, ref 2 / 3, o2 the building),
    else build type 1 (ai_CanBuildType); otherwise renovate the lowest-level building of kind 1 (level < 0x50,
    sub-action 0xf) */
 
@@ -4042,7 +4042,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         spare[0] = rec;
     }
   }
-  if (d.col[3] > (float)((p->mood[10][0] - 2.0) * 0.4f)) {
+  if (d.col[3] > (float)((p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * 0.4f)) {
     if (count[0] != 0 && spare[0] != 0) {
       o1->kind = 4;
       o1->ref = 2;
@@ -4159,7 +4159,7 @@ int ai_DecideMayorUpgrade(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   if (f != 0 || p->officeKind != AI_OFFICE_MAYOR || o1->kind != 0)
     return 0;
-  if (a != 0 && p->sel != 6 && p->sel != 9)
+  if (a != 0 && p->currentDesire != 6 && p->currentDesire != 9)
     return 0;
   for (n = 4; n != 0; n--) {
     m.LowPart = 2;
@@ -4210,7 +4210,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   m.HighPart = 0;
   if (f != 0 || p->officeKind != AI_OFFICE_MAYOR || o1->kind != 0)
     return 0;
-  if (a != 0 && p->sel != 7 && p->sel != 6)
+  if (a != 0 && p->currentDesire != 7 && p->currentDesire != 6)
     return 0;
   if (!ai_PickActionBuilding(p, 2, m.QuadPart, 0, 100.0f, &x))
     return 0;
@@ -4331,7 +4331,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   m.HighPart = 0;
   if (f != 0 || p->officeKind != AI_OFFICE_MAYOR || o1->kind != 0)
     return 0;
-  if (a != 0 && p->sel != 7 && p->sel != 6)
+  if (a != 0 && p->currentDesire != 7 && p->currentDesire != 6)
     return 0;
   if (!ai_PickActionBuilding(p, 2, m.QuadPart, 0, 100.0f, &x))
     return 0;
@@ -4583,8 +4583,8 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
   return 0x2f;
 }
 /* 0x49ec10, eval callback of "Dunkle Ecke" (0x32): with a title job 4 (gm_TitleJob) that has more than two
-   titles left, rated as the current need times 6 / 2 when ai_FindDarkCornerTarget finds a building (its pick
-   into o1 / o2), else 0; without one, the mood weights from hour 20 on */
+   titles left, rated as the current desire times 6 / 2 when ai_FindDarkCornerTarget finds a building (its pick
+   into o1 / o2), else 0; without one, the desire weights from hour 20 on */
 
 int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2) {
@@ -4599,7 +4599,7 @@ int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   q = gm_TitleJob(p->id, 4);
   if (q != 0 && gm_TitlesLeft(q) > 2) {
     if (ai_FindDarkCornerTarget(p, &s1, &s2) != 0) {
-      ai_EvalCurrentNeed(a, b, i, p, 0, o1, o2);
+      ai_EvalCurrentDesire(a, b, i, p, 0, o1, o2);
       *o1 = s1;
       *o2 = s2;
       *a *= 6.0f;
@@ -4610,7 +4610,7 @@ int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   }
   if (ai_Time_rec.hour < 0x14)
     return 0;
-  return ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
 /* 0x49ed10, decide callback 0x32: what 0x4aaef0 finds (when 0x5044b0(p, 4) has more than two entries),
    else what 0x4ab080 finds */
@@ -4864,9 +4864,9 @@ int ai_EvalChangeProfession(float *a, float *b, int i, AICHAR *p, int f,
   if (n < 6) {
     if (util_Random(n - 1) == 0)
       return 0;
-    return ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+    return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
   }
-  ai_EvalCurrentNeed(a, b, i, p, 0, o1, o2);
+  ai_EvalCurrentDesire(a, b, i, p, 0, o1, o2);
   *a += *a;
   *b *= 3.0f;
   return 1;
@@ -5541,12 +5541,12 @@ int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   if (bl == 0)
     return 0;
   if (bl->condition < util_Random(0x10) + 0x32) {
-    ai_EvalCurrentNeed(a, b, i, p, f, o1, o2);
+    ai_EvalCurrentDesire(a, b, i, p, f, o1, o2);
     *a *= 3.0f;
     *b *= 3.0f;
     return 1;
   }
-  return ai_EvalMoodWeights(a, b, i, p, f, o1, o2);
+  return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
 /* 0x4a0a70, decide callback of "Upgrade Zunft" (0x39) for a mayor (second office 0x1e..0x21, the guild hall
    building 0x17..0x1a): repair a run-down hall (sub-action 0xf, 50 / 30 / 10 points), else make a good for it
@@ -5755,7 +5755,7 @@ int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
     return 0;
   *a = 0.0f;
   *b = 0.0f;
-  ai_EvalMoodWeights(a, b, i, p, 0, o1, o2);
+  ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
   w = (float)(best->age + 4) >= best->adultAge ? 1 : 0;
   *a = w * *a;
   *b = w * *b;
@@ -5946,7 +5946,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1;
   strcpy(act.name, "DummyUnversehrtheit");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDummyHealth;
   act.exec = ai_DummyHealthExec;
   act.flags = 0x1;
@@ -5955,7 +5955,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x2;
   strcpy(act.name, "DummyBeruf");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDummyJob;
   act.exec = ai_ExecuteDummyJob;
   act.flags = 0x1;
@@ -5964,7 +5964,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x3;
   strcpy(act.name, "DummyVergnuegen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDummyPleasure;
   act.exec = ai_ExecuteDummyPleasure;
   act.flags = 0x1;
@@ -5973,7 +5973,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x4;
   strcpy(act.name, "Bildung");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideTrainSkill;
   act.exec = ai_ExecuteTrainSkill;
   act.flags = 0x1;
@@ -5982,7 +5982,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x5;
   strcpy(act.name, "Bildung (Beruf)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideTrainJobSkill;
   act.exec = ai_ExecuteTrainJobSkill;
   act.flags = 0x1;
@@ -5991,7 +5991,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x6;
   strcpy(act.name, "DummyRechtschaffenheit");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDummyRighteousness;
   act.exec = ai_ExecuteDummyRighteousness;
   act.flags = 0x1;
@@ -6000,7 +6000,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x7;
   strcpy(act.name, "DummySicherheit");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDummySafety;
   act.exec = ai_ExecuteDummySafety;
   act.flags = 0x1;
@@ -6009,7 +6009,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x8;
   strcpy(act.name, "DummyFortpflanzung");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDummyProcreation;
   act.exec = ai_ExecuteDummyProcreation;
   act.flags = 0x1;
@@ -6036,7 +6036,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0xb;
   strcpy(act.name, "Objekt kaufen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideProduceGood;
   act.exec = ai_ExecuteProduceGood;
   act.flags = 0x1;
@@ -6045,7 +6045,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0xd;
   strcpy(act.name, "Objekt kaufen (AP)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_BuyObjectApDecide;
   act.exec = ai_BuyObjectApExec;
   act.flags = 0x1;
@@ -6054,7 +6054,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0xe;
   strcpy(act.name, "Raum kaufen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuyRoom;
   act.exec = ai_ExecuteBuyRoom;
   act.flags = 0xff;
@@ -6063,7 +6063,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0xf;
   strcpy(act.name, "Repair Building");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideRepairBuilding;
   act.exec = ai_ExecuteRepairBuilding;
   act.flags = 0xff;
@@ -6072,7 +6072,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x10;
   strcpy(act.name, "Wohnsitz kaufen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuyBuilding;
   act.exec = ai_ExecuteBuyBuilding;
   act.flags = 0x3;
@@ -6081,7 +6081,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x11;
   strcpy(act.name, "Wohnsitz bauen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuildResidence;
   act.exec = ai_ExecuteBuildResidence;
   act.flags = 0x3;
@@ -6090,7 +6090,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x12;
   strcpy(act.name, "Wohnsitz upgraden (Credits)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUpgradeResidence;
   act.exec = ai_UpgradeResidenceExec;
   act.flags = 0x3;
@@ -6099,7 +6099,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x13;
   strcpy(act.name, "Betrieb bauen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuildBusiness;
   act.exec = ai_ExecuteBuildBusiness;
   act.flags = 0x3;
@@ -6108,7 +6108,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x14;
   strcpy(act.name, "Betrieb upgraden (AP)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_UpgradeBusinessApDecide;
   act.exec = ai_UpgradeBusinessApExec;
   act.flags = 0x3;
@@ -6117,7 +6117,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x15;
   strcpy(act.name, "Betrieb upgraden (Credits)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUpgradeBusiness;
   act.exec = ai_UpgradeBusinessExec;
   act.flags = 0x3;
@@ -6126,7 +6126,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x16;
   strcpy(act.name, "Medicus ausfsuchen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideVisitMedicus;
   act.exec = ai_ExecuteVisitMedicus;
   act.flags = 0x3b;
@@ -6153,7 +6153,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x19;
   strcpy(act.name, "Buergerrecht");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideCitizenship;
   act.exec = ai_ExecuteCitizenship;
   act.flags = 0x1b;
@@ -6162,7 +6162,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1a;
   strcpy(act.name, "ApsSparen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideSaveAps;
   act.exec = ai_ExecuteSaveAps;
   act.flags = 0x1;
@@ -6171,7 +6171,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1b;
   strcpy(act.name, "UseObject (Military)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseMilitaryObject;
   act.exec = ai_ExecuteUseMilitaryObject;
   act.flags = 0x3;
@@ -6180,7 +6180,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1c;
   strcpy(act.name, "UseObject (Ansehen)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseReputationObject;
   act.exec = ai_ExecuteUseReputationObject;
   act.flags = 0x19;
@@ -6189,7 +6189,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1d;
   strcpy(act.name, "UseObject (APS)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseApsObject;
   act.exec = ai_ExecuteUseApsObject;
   act.flags = 0x39;
@@ -6198,7 +6198,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1e;
   strcpy(act.name, "UseObject (Bildung)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseEducationObject;
   act.exec = ai_ExecuteUseEducationObject;
   act.flags = 0x3b;
@@ -6207,7 +6207,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x1f;
   strcpy(act.name, "UseObject (Unversehrtheit)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseHealthObject;
   act.exec = ai_ExecuteUseHealthObject;
   act.flags = 0x3f;
@@ -6216,7 +6216,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x20;
   strcpy(act.name, "UseObject (Dynastie)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseDynastyObject;
   act.exec = ai_ExecuteUseDynastyObject;
   act.flags = 0x17;
@@ -6225,7 +6225,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x21;
   strcpy(act.name, "UseObject (Gemeinheit)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseMeanObject;
   act.exec = ai_ExecuteUseMeanObject;
   act.flags = 0xc9;
@@ -6234,7 +6234,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x22;
   strcpy(act.name, "UseObject (Sicherheit)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseSafetyObject;
   act.exec = ai_ExecuteUseSafetyObject;
   act.flags = 0x39;
@@ -6261,7 +6261,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x25;
   strcpy(act.name, "Spionage");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideSpy;
   act.exec = ai_ExecuteSpy;
   act.flags = 0x69;
@@ -6270,7 +6270,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0xc;
   strcpy(act.name, "Objekt Kaufen (Markt)");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuyMarketObject;
   act.exec = ai_ExecuteBuyMarketObject;
   act.flags = 0xff;
@@ -6279,7 +6279,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x26;
   strcpy(act.name, "Ablass Kaufen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBuyIndulgence;
   act.exec = ai_ExecuteBuyIndulgence;
   act.flags = 0x39;
@@ -6288,7 +6288,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x27;
   strcpy(act.name, "UseAmt");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUseOffice;
   act.exec = ai_ExecuteUseOffice;
   act.flags = 0xff;
@@ -6315,7 +6315,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x2a;
   strcpy(act.name, "Anschwaerzen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideDenounce;
   act.exec = ai_ExecuteDenounce;
   act.flags = 0x39;
@@ -6342,7 +6342,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x2d;
   strcpy(act.name, "UsePrivs");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideUsePrivileges;
   act.exec = ai_ExecuteUsePrivileges;
   act.flags = 0xff;
@@ -6360,7 +6360,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x2f;
   strcpy(act.name, "Baumeister");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideMasterBuilder;
   act.exec = ai_ExecuteMasterBuilder;
   act.flags = 0x3b;
@@ -6369,7 +6369,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x30;
   strcpy(act.name, "Buergermeister upgrade");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideMayorUpgrade;
   act.exec = ai_MayorUpgradeExec;
   act.flags = 0x39;
@@ -6378,7 +6378,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x31;
   strcpy(act.name, "Buergermeister Rathaus");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideMayorTownHall;
   act.exec = ai_ExecuteMayorTownHall;
   act.flags = 0x39;
@@ -6387,7 +6387,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x3c;
   strcpy(act.name, "Buergermeister Kerker");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideMayorPrison;
   act.exec = ai_ExecuteMayorPrison;
   act.flags = 0x39;
@@ -6405,7 +6405,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x33;
   strcpy(act.name, "Kredit Nehmen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideTakeCredit;
   act.exec = ai_ExecuteTakeCredit;
   act.flags = 0x7;
@@ -6423,7 +6423,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x35;
   strcpy(act.name, "Stammtisch");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideStammtisch;
   act.exec = ai_ExecuteStammtisch;
   act.flags = 0x19;
@@ -6432,7 +6432,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x36;
   strcpy(act.name, "Zunft Preismanipulation");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecidePriceManipulation;
   act.exec = ai_ExecutePriceManipulation;
   act.flags = 0x3;
@@ -6441,7 +6441,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x37;
   strcpy(act.name, "Zunft Aufruhr");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideGuildRiot;
   act.exec = ai_ExecuteGuildRiot;
   act.flags = 0x43;
@@ -6450,7 +6450,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x38;
   strcpy(act.name, "Zunft Level 3");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideGuildLevel3;
   act.exec = ai_ExecuteGuildLevel3;
   act.flags = 0x4b;
@@ -6477,7 +6477,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x3b;
   strcpy(act.name, "Studium");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideStudy;
   act.exec = ai_ExecuteStudy;
   act.flags = 0x13;

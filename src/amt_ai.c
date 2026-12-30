@@ -1,4 +1,4 @@
-/* amt_ai.c -- AI helpers: characters near a character, group prices, desires, mood and need evaluation, building
+/* amt_ai.c -- AI helpers: characters near a character, group prices, desires and their evaluation, building
    sites and partner searches. */
 #include "txt_views.h"
 #include "d3.h"
@@ -352,9 +352,9 @@ int ai_GetDesireByName(char *s) {
           s);
   return -1;
 }
-/* 0x4a49a0, eval callback: the action's weights against the moods */
+/* 0x4a49a0, eval callback: the action's weights against the desires */
 
-int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+int ai_EvalDesireWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
                        struct AIARG *y) {
   AIACT *act;
   float d1, d2;
@@ -378,33 +378,33 @@ int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
   for (k = 0; !found; k++) {
     if (k >= 4)
       break;
-    if (act->w1[k].k == p->sel && act->w1[k].w > 0.0f)
+    if (act->w1[k].k == p->currentDesire && act->w1[k].w > 0.0f)
       found = 1;
   }
   for (k = 0; !found; k++) {
     if (k >= 4)
       break;
-    if (act->w2[k].k == p->sel && act->w2[k].w > 0.0f)
+    if (act->w2[k].k == p->currentDesire && act->w2[k].w > 0.0f)
       found = 1;
   }
-  /* @original 0x4a49a0: an unused slot (k 0xff, weight 0) read mood[255], past the character, and added its 0 */
+  /* @original 0x4a49a0: an unused slot (k 0xff, weight 0) read desires[255], past the character, and added its 0 */
   for (k = 0; k < 4; k++) {
     if (act->w1[k].k != 0xff)
-      *a = (act->w1[k].k == p->sel
-                ? act->w1[k].w / d1 * p->mood[act->w1[k].k][2]
-                : act->w1[k].w / d2 * p->mood[act->w1[k].k][2]) +
+      *a = (act->w1[k].k == p->currentDesire
+                ? act->w1[k].w / d1 * p->desires[act->w1[k].k].value
+                : act->w1[k].w / d2 * p->desires[act->w1[k].k].value) +
            *a;
     if (act->w2[k].k != 0xff)
-      *b = (act->w2[k].k == p->sel
-                ? act->w2[k].w / d1 * p->mood[act->w2[k].k][2]
-                : act->w2[k].w / d2 * p->mood[act->w2[k].k][2]) +
+      *b = (act->w2[k].k == p->currentDesire
+                ? act->w2[k].w / d1 * p->desires[act->w2[k].k].value
+                : act->w2[k].w / d2 * p->desires[act->w2[k].k].value) +
            *b;
   }
   return found;
 }
-/* 0x4a4ae0, eval callback: only the weights of the current need count */
+/* 0x4a4ae0, eval callback: only the weights of the current desire count */
 
-int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+int ai_EvalCurrentDesire(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
                        struct AIARG *y) {
   AIACT *act;
   float d1;
@@ -426,20 +426,20 @@ int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG
   for (k = 0; !found; k++) {
     if (k >= 4)
       break;
-    if (act->w1[k].k == p->sel && act->w1[k].w > 0.0f)
+    if (act->w1[k].k == p->currentDesire && act->w1[k].w > 0.0f)
       found = 1;
   }
   for (k = 0; !found; k++) {
     if (k >= 4)
       break;
-    if (act->w2[k].k == p->sel && act->w2[k].w > 0.0f)
+    if (act->w2[k].k == p->currentDesire && act->w2[k].w > 0.0f)
       found = 1;
   }
   for (k = 0; k < 4; k++) {
-    *a = (act->w1[k].k == p->sel ? act->w1[k].w / d1 * p->mood[act->w1[k].k][2]
+    *a = (act->w1[k].k == p->currentDesire ? act->w1[k].w / d1 * p->desires[act->w1[k].k].value
                                  : 0.0f) +
          *a;
-    *b = (act->w2[k].k == p->sel ? act->w2[k].w / d1 * p->mood[act->w2[k].k][2]
+    *b = (act->w2[k].k == p->currentDesire ? act->w2[k].w / d1 * p->desires[act->w2[k].k].value
                                  : 0.0f) +
          *b;
   }
@@ -457,7 +457,7 @@ int ai_EvalGuiltWeights(float *a, float *b, int i, AICHAR *p, AIDEC *dec) {
   else
     v = (float)dec->guilt;
   n = gv_CulpritGuilt(p->netId);
-  rank = ((float)n + v) * (p->mood[11][0] - 2.0f);
+  rank = ((float)n + v) * (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0f);
   *a = 0.0f;
   *b = 0.0f;
   act = &ai_Actions[i];
@@ -473,34 +473,34 @@ int ai_EvalGuiltWeights(float *a, float *b, int i, AICHAR *p, AIDEC *dec) {
   for (k = 0; !found; k++) {
     if (k >= 4)
       break;
-    if (act->w1[k].k == p->sel && act->w1[k].w > 0.0f)
+    if (act->w1[k].k == p->currentDesire && act->w1[k].w > 0.0f)
       found = 1;
   }
   for (k = 0; !found; k++) {
     if (k >= 4)
       break;
-    if (act->w2[k].k == p->sel && act->w2[k].w > 0.0f)
+    if (act->w2[k].k == p->currentDesire && act->w2[k].w > 0.0f)
       found = 1;
   }
-  /* @original 0x4a4c10: an unused slot (k 0xff, weight 0) read mood[255], past the character, and added its 0 */
+  /* @original 0x4a4c10: an unused slot (k 0xff, weight 0) read desires[255], past the character, and added its 0 */
   for (k = 0; k < 4; k++) {
     if (act->w1[k].w > 0.0f)
-      *a = (act->w1[k].k == p->sel
-                ? p->mood[act->w1[k].k][2] * act->w1[k].w / (d1 + rank)
-                : p->mood[act->w1[k].k][2] * act->w1[k].w / (d2 + rank)) +
+      *a = (act->w1[k].k == p->currentDesire
+                ? p->desires[act->w1[k].k].value * act->w1[k].w / (d1 + rank)
+                : p->desires[act->w1[k].k].value * act->w1[k].w / (d2 + rank)) +
            *a;
     else if (act->w1[k].k != 0xff)
-      *a = (act->w1[k].k == p->sel ? act->w1[k].w / d1 : act->w1[k].w / d2) *
-               p->mood[act->w1[k].k][2] +
+      *a = (act->w1[k].k == p->currentDesire ? act->w1[k].w / d1 : act->w1[k].w / d2) *
+               p->desires[act->w1[k].k].value +
            *a;
     if (act->w2[k].w > 0.0f)
-      *b = (act->w2[k].k == p->sel
-                ? p->mood[act->w2[k].k][2] * act->w2[k].w / (d1 + rank)
-                : p->mood[act->w2[k].k][2] * act->w2[k].w / (d2 + rank)) +
+      *b = (act->w2[k].k == p->currentDesire
+                ? p->desires[act->w2[k].k].value * act->w2[k].w / (d1 + rank)
+                : p->desires[act->w2[k].k].value * act->w2[k].w / (d2 + rank)) +
            *b;
     else if (act->w2[k].k != 0xff)
-      *b = (act->w2[k].k == p->sel ? act->w2[k].w / d1 : act->w2[k].w / d2) *
-               p->mood[act->w2[k].k][2] +
+      *b = (act->w2[k].k == p->currentDesire ? act->w2[k].w / d1 : act->w2[k].w / d2) *
+               p->desires[act->w2[k].k].value +
            *b;
   }
   return found;

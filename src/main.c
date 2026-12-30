@@ -3316,7 +3316,7 @@ static void main_DayIncomes(void) {
       main_SettleRound((unsigned short)i);
   }
   gm_DailyCharacters();
-  gm_UpdateWorthMood();
+  gm_UpdateWorthDesire();
   gm_EndDayIncomes(3);
   amt_RecalcTownOffices();
   gm_CharacterUpkeep();

@@ -236,8 +236,8 @@ extern int
 
 /* this unit, in address order */
 int ai_Init(void);            /* 0x47d9e0 */
-void ai_UpdateNeeds(void);    /* 0x47da80 */
-void ai_GrowNeeds(AICHAR *c); /* 0x47dab0 */
+void ai_UpdateDesires(void);    /* 0x47da80 */
+void ai_GrowDesires(AICHAR *c); /* 0x47dab0 */
 int ai_WorkLimit(void); /* 0x47dd00, the AI's work limit from the rating */
 int ai_WorkLoad(void);  /* 0x47dd30, the current AI work load */
 int ai_WorksForMaster(AICHAR *c);  /* 0x47dd70 */

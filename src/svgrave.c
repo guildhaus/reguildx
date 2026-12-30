@@ -19,7 +19,7 @@ struct D3SKY;
 
 extern float d3s_QuadUVArr[6];
 
-extern const float gm_MoodRanges[476];
+extern const float gm_DesireRanges[476];
 
 struct SBSAMPLE;
 

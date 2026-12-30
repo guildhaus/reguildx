@@ -40,7 +40,7 @@ extern float gm_DayEndHours[];
 #include "cm_types.h"
 #include "mission_types.h"
 #include "ahm_types.h" /* AHMRECIPE */
-extern const float gm_MoodRanges[476];
+extern const float gm_DesireRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;

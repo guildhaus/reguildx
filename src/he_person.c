@@ -47,7 +47,7 @@ extern float gm_DayEndHours[];
 #include "ahm_types.h" /* AHMRECIPE */
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
-extern const float gm_MoodRanges[476];
+extern const float gm_DesireRanges[476];
 extern const float gv_SaleShares[];
 
 struct AICHAR;
@@ -4034,10 +4034,10 @@ void he_StartProtection(AIJOB *e) {
    ends in two minutes. Stage 1 sends the collector to the building, stage 2 (once the collector is idle) sizes
    the amount (6.5% of the building's equipment value) and asks: a player owner gets the question event 0x63
    (he_RunProtectionAsk) and three hours, else the answer is 2 for a building already paying (the flag 0x100),
-   1 (pays) for an owner whose sel is 0xb or when a roll stays below 0.001 * its mood[11][2], else a coin toss.
-   Stage 3 reports: paid, the building gets the flag 0x100, the owner pays the collector, the home building
-   counts it, the news 0x1a8d, stage 4 in 48 hours; refused (0x1a8e) or else (0x1a8f), stage 4 in five minutes.
-   Stage 4 shows the news 0x1a90 to both when paid and sends the collector home.
+   1 (pays) for an owner whose currentDesire is AI_DESIRE_SICHERHEIT or when a roll stays below 0.001 * its
+   desires[AI_DESIRE_SICHERHEIT].value, else a coin toss. Stage 3 reports: paid, the building gets the flag 0x100, the
+   owner pays the collector, the home building counts it, the news 0x1a8d, stage 4 in 48 hours; refused (0x1a8e) or else
+   (0x1a8f), stage 4 in five minutes. Stage 4 shows the news 0x1a90 to both when paid and sends the collector home.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its posts and sends in place, the question 0x63 made in place; its news are notices */
 
@@ -4110,8 +4110,8 @@ void he_RunProtection(AIJOB *e) {
     e->stage = 3;
     if ((b->marks & AIBLD_FL_PROTECTED) != 0)
       e->protectionAnswer = 2;
-    else if (ai_Chars[b->owner].sel != 0xb &&
-             !(ai_Chars[b->owner].mood[11][2] * 0.001f > util_RandomF()))
+    else if (ai_Chars[b->owner].currentDesire != 0xb &&
+             !(ai_Chars[b->owner].desires[AI_DESIRE_SICHERHEIT].value * 0.001f > util_RandomF()))
       e->protectionAnswer = util_Random(2);
     else
       e->protectionAnswer = 1;

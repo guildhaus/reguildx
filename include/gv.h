@@ -70,9 +70,7 @@ typedef struct
   char title[0x10];        /* 0x14, "of Reading": its family name */
   unsigned char skills[5]; /* 0x24, the five skill bytes (AICHAR.skills) */
   char pad29[3];
-  float mood
-      [14]
-      [3]; /* 0x2c, the mood triples (AICHAR.mood; gv_AllocAvatar sets the second of each to the first * 0.001) */
+  AIDESIRE desires[AI_DESIRES]; /* 0x2c, AICHAR.desires */
   unsigned char jobId; /* 0xd4, AICHAR.jobId */
   unsigned char sex;   /* 0xd5, AICHAR.sex */
   unsigned char faith; /* 0xd6, AICHAR.faith */

@@ -81,7 +81,7 @@ int ai_DecideLaw27(AICHAR *p, int a, int *out); /* 0x492d50, decision 27 */
 int ai_DecideLaw28(AICHAR *p, int a, int *out); /* 0x492e90, decision 28 */
 
 int am_RegisterMethod(AIACT *act, int a); /* 0x495520, registers an action */
-int ai_EvalMoodWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+int ai_EvalDesireWeights(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
                        struct AIARG *y);                    /* 0x4a49a0 */
 struct AICHAR *amt_GetOfficeHolder(int k);          /* 0x4e7510 */
 int amt_GetOwnedOfficePay(void);                    /* 0x4ea990 */
@@ -401,10 +401,10 @@ int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x497630 */
 int amt_ApplyForOffice(struct AICHAR *c, unsigned int kind);   /* 0x4e6180 */
 int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2);    /* 0x498470 */
 
-int ai_GetDesireByName(char *s);           /* 0x4a47c0, a need name -> index */
-void ai_BeginNeedBlock(struct AICHAR *p);  /* 0x4c3e70 */
-int ai_AddNeedDelta(int k, float v);       /* 0x4c3eb0 */
-void ai_SendNeedBlock(void);               /* 0x4c4a20 */
+int ai_GetDesireByName(char *s);           /* 0x4a47c0, a desire name -> index */
+void ai_BeginDesireBlock(struct AICHAR *p);  /* 0x4c3e70 */
+int ai_AddDesireDelta(int k, float v);       /* 0x4c3eb0 */
+void ai_SendDesireBlock(void);               /* 0x4c4a20 */
 int gm_ExpectedDeathAge(struct AICHAR *c); /* 0x4fc7a0 */
 int amt_GetOfficeCandidates(struct AICHAR *c, int n,
                             struct AMTCAND *out); /* 0x4e7150 */
@@ -550,7 +550,7 @@ int ai_DecideUsePrivileges(int a, AICHAR *p, int f, AIARG *o1,
 int ai_ExecuteUsePrivileges(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d7d0 */
 struct ORDSTATS;
 float ord_GetStatistics(struct ORDSTATS *o); /* 0x4f9e00 */
-int ai_EvalCurrentNeed(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
+int ai_EvalCurrentDesire(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
                        struct AIARG *y); /* 0x4a4ae0, as in unk_4a3af0.h */
 int ai_EvalMayor(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                  AIARG *o2); /* 0x49d7f0 */

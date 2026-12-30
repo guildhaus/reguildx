@@ -61,7 +61,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 #define AI_CHF_STAMMTISCH                                                      \
   0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 
-/* 0x490e00, the callback of law 0 (RECHTSPRECHUNG_HAERTE, the severity of jurisprudence): the office holder raises or lowers it from its title group, skill 4, moods 9..11 and its guilt */
+/* 0x490e00, the callback of law 0 (RECHTSPRECHUNG_HAERTE, the severity of jurisprudence): the office holder raises or lowers it from its title group, skill 4, desires RECHTSCHAFFENHEIT, GEMEINHEIT and SICHERHEIT and its guilt */
 
 int ai_DecideLawSeverity(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -73,9 +73,9 @@ int ai_DecideLawSeverity(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   r = gv_CulpritGuilt(p->netId);
   if (t == 0xb || t == 0xc)
     x += 6.0f;
@@ -113,9 +113,9 @@ int ai_DecideLaw1(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   r = gv_CulpritGuilt(p->netId);
   if (t == 0xb || t == 0xc)
     x += 7.0f;
@@ -179,7 +179,7 @@ int ai_DecideStateReligion(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x4912e0, the callback of law record 3 (AIDEC.fn, office 0x12 no 1, a boolean law): the normalized skill 4 against the rating (x, 1.1 for the title group 7, 0.9 for 0xb / 0xc) raises the law (cur 0 -> 1) when it is below ai_FloatOne and mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when it is above and mood 10 outweighs mood 9; the tribute event accuses against it (gv_Accuse(3, 1, ...)) */
+/* 0x4912e0, the callback of law record 3 (AIDEC.fn, office 0x12 no 1, a boolean law): the normalized skill 4 against the rating (x, 1.1 for the title group 7, 0.9 for 0xb / 0xc) raises the law (cur 0 -> 1) when it is below ai_FloatOne and SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when it is above and GEMEINHEIT outweighs RECHTSCHAFFENHEIT; the tribute event accuses against it (gv_Accuse(3, 1, ...)) */
 
 int ai_DecideLaw3(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -191,9 +191,9 @@ int ai_DecideLaw3(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 7)
     x *= 1.1f;
   else if (t == 0xb || t == 0xc)
@@ -210,7 +210,7 @@ int ai_DecideLaw3(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x491430, the callback of law record 4 (AIDEC.fn, office 0x16 no 1, a boolean law): the normalized skill 3 against the rating, always x 1.1, raises the law (cur 0 -> 1) when it is below ai_FloatOne and mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when it is above and mood 10 outweighs mood 9 */
+/* 0x491430, the callback of law record 4 (AIDEC.fn, office 0x16 no 1, a boolean law): the normalized skill 3 against the rating, always x 1.1, raises the law (cur 0 -> 1) when it is below ai_FloatOne and SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when it is above and GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw4(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -222,9 +222,9 @@ int ai_DecideLaw4(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   x *= 1.1f;
   gv_GetTableRecord(4, &d);
   if (x < 1.0f && d.cur == 0) {
@@ -245,7 +245,7 @@ int ai_DecideUpkeepRate(AICHAR *p, int a, int *out) {
   int n, t;
 
   (void)a;
-  n = min((int)((3.0f - p->mood[3][0]) * 5.0f), 4);
+  n = min((int)((3.0f - p->desires[AI_DESIRE_GELD].growth) * 5.0f), 4);
   t = gm_TitleGroup(p->jobId);
   if ((t == 8 || t == 9) && n > 1)
     n = 1;
@@ -263,7 +263,7 @@ int ai_DecideBuildingCost(AICHAR *p, int a, int *out) {
   int n;
 
   (void)a;
-  n = min((int)((p->mood[3][0] - 2.0f) * 5.0f), 4);
+  n = min((int)((p->desires[AI_DESIRE_GELD].growth - 2.0f) * 5.0f), 4);
   gv_GetTableRecord(6, &d);
   if (n != d.cur) {
     *out = n;
@@ -279,7 +279,7 @@ int ai_DecideLaw7(AICHAR *p, int a, int *out) {
 
   (void)a;
   gm_TitleGroup(p->jobId);
-  n = min((int)((p->mood[3][0] - 2.0f) * 5.0f), 4);
+  n = min((int)((p->desires[AI_DESIRE_GELD].growth - 2.0f) * 5.0f), 4);
   n = max(1, n);
   gv_GetTableRecord(7, &d);
   if (n != d.cur) {
@@ -381,7 +381,7 @@ int ai_DecideGuildTaxRate(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x491a40, the callback of law record 11 (AIDEC.fn, office 0x15, a church office: hst.c's BISCHOF token takes 0x15 / 0x1a, a rate 6 .. 0xa): the record's rate is the percent of a character's wage that gm_IncomeKind5 (f3gm.c 0x4fa3d0) takes and gives to all players; from the worth mood (mood 3, gm_UpdateWorthMood) the rate rises with the mood for the title group 7 and falls with it for the other groups, clamped between the record's min and max; it moves only when it is above (group 7) / below (the others) the current value */
+/* 0x491a40, the callback of law record 11 (AIDEC.fn, office 0x15, a church office: hst.c's BISCHOF token takes 0x15 / 0x1a, a rate 6 .. 0xa): the record's rate is the percent of a character's wage that gm_IncomeKind5 (f3gm.c 0x4fa3d0) takes and gives to all players; from the desire GELD's growth the rate rises with it for the title group 7 and falls with it for the other groups, clamped between the record's min and max; it moves only when it is above (group 7) / below (the others) the current value */
 
 int ai_DecideChurchTaxRate(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -392,14 +392,14 @@ int ai_DecideChurchTaxRate(AICHAR *p, int a, int *out) {
   gv_GetTableRecord(11, &d);
   k = d.max - d.min;
   if (t == 7) {
-    n = (int)((p->mood[3][0] - 2.0) * k + d.min);
+    n = (int)((p->desires[AI_DESIRE_GELD].growth - 2.0) * k + d.min);
     n = min(max(d.min, n), d.max);
     if (n > d.cur) {
       *out = n;
       return 1;
     }
   } else {
-    n = (int)((3.0f - p->mood[3][0]) * k + d.min);
+    n = (int)((3.0f - p->desires[AI_DESIRE_GELD].growth) * k + d.min);
     n = min(max(d.min, n), d.max);
     if (n < d.cur) {
       *out = n;
@@ -431,7 +431,7 @@ int ai_DecideTradeTaxRate(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x491bf0, the callback of law record 13 (AIDEC.fn, office 0x0e no 2, a rate 0xa .. 0x19): the record's rate is the percent of an inheritance (AICHAR.v1a8, the worth of a taken-over character, gm_TakeOverCharacter) that gm_IncomeKind3 (f3gm.c 0x4fa160) takes; it scales the range above the minimum by the worth mood (3 - mood 3) and the deciding character's life (vitality / 700), clamped 0 .. 1, and moves only when it is more than 3 away from the current value */
+/* 0x491bf0, the callback of law record 13 (AIDEC.fn, office 0x0e no 2, a rate 0xa .. 0x19): the record's rate is the percent of an inheritance (AICHAR.v1a8, the worth of a taken-over character, gm_TakeOverCharacter) that gm_IncomeKind3 (f3gm.c 0x4fa160) takes; it scales the range above the minimum by the desire GELD (3 - its growth) and the deciding character's life (vitality / 700), clamped 0 .. 1, and moves only when it is more than 3 away from the current value */
 
 int ai_DecideInheritanceTaxRate(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -439,7 +439,7 @@ int ai_DecideInheritanceTaxRate(AICHAR *p, int a, int *out) {
   int k, n;
 
   (void)a;
-  x = max(min((3.0f - p->mood[3][0]) * (p->vitality / 700.0f), 1.0f), 0.0f);
+  x = max(min((3.0f - p->desires[AI_DESIRE_GELD].growth) * (p->vitality / 700.0f), 1.0f), 0.0f);
   gv_GetTableRecord(13, &d);
   k = d.max - d.min;
   n = (int)(k * x + d.min);
@@ -509,7 +509,7 @@ int ai_DecideOfficePayRate(AICHAR *p, int a, int *out) {
   *out = max(min(n, d.max), d.min);
   return 1;
 }
-/* 0x491e80, the callback of law record 16 (AIDEC.fn, office 0x0d no 1, a boolean law): the fallback of 0x496b10 takes its cur != 0 to evaluate an action with the character's guilt (ai_EvalGuiltWeights, gv_CulpritGuilt) instead of the mood weights; the growth of needs 6 / 7 (the larger, times 1.2 for the title groups 0xb / 0xc, 0.8 for 7, else 1.1) against 0.5 turns it on when mood 9 outweighs mood 11, and off when mood 11 outweighs mood 9 */
+/* 0x491e80, the callback of law record 16 (AIDEC.fn, office 0x0d no 1, a boolean law): the fallback of 0x496b10 takes its cur != 0 to evaluate an action with the character's guilt (ai_EvalGuiltWeights, gv_CulpritGuilt) instead of the desire weights; the growth of needs 6 / 7 (the larger, times 1.2 for the title groups 0xb / 0xc, 0.8 for 7, else 1.1) against 0.5 turns it on when RECHTSCHAFFENHEIT outweighs SICHERHEIT, and off when SICHERHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -518,9 +518,9 @@ int ai_DecideGuiltWeights(AICHAR *p, int a, int *out) {
 
   (void)a;
   t = gm_TitleGroup(p->jobId);
-  x = max(p->mood[6][0] - 2.0, p->mood[7][0] - 2.0);
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  x = max(p->desires[AI_DESIRE_ANSEHEN].growth - 2.0, p->desires[AI_DESIRE_AMT].growth - 2.0);
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xb || t == 0xc)
     x *= 1.2f;
   else if (t == 7)
@@ -539,7 +539,7 @@ int ai_DecideGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x491fb0, the callback of law record 17 (AIDEC.fn, office 0x19 no 2, a boolean law): ai_EvalUsePerfume (0x49c0d0, the eval callback of the goods actions 0x1c .. 0x22) takes its cur != 0 to evaluate those actions with the character's guilt (ai_EvalGuiltWeights) instead of the mood weights; the growth of need 10 - 2 (times 1.5 for the title groups 5 / 6, 0.9 for 7) against 0.5 turns it on when mood 9 outweighs mood 11, and off when mood 11 outweighs mood 9 */
+/* 0x491fb0, the callback of law record 17 (AIDEC.fn, office 0x19 no 2, a boolean law): ai_EvalUsePerfume (0x49c0d0, the eval callback of the goods actions 0x1c .. 0x22) takes its cur != 0 to evaluate those actions with the character's guilt (ai_EvalGuiltWeights) instead of the desire weights; the growth of need 10 - 2 (times 1.5 for the title groups 5 / 6, 0.9 for 7) against 0.5 turns it on when RECHTSCHAFFENHEIT outweighs SICHERHEIT, and off when SICHERHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideGoodsGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -548,9 +548,9 @@ int ai_DecideGoodsGuiltWeights(AICHAR *p, int a, int *out) {
 
   (void)a;
   t = gm_TitleGroup(p->jobId);
-  x = (float)(p->mood[10][0] - 2.0);
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  x = (float)(p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0);
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 5 || t == 6)
     x *= 1.5f;
   else if (t == 7)
@@ -567,7 +567,7 @@ int ai_DecideGoodsGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x4920c0, the callback of law record 18 (AIDEC.fn, office 0x12 no 1, a boolean law): ai_EvalUseTrank (0x49c320, the eval callback of the goods actions 0x1c .. 0x22 of the potion action 0x23) takes its cur != 0 to evaluate those actions with the character's guilt (ai_EvalGuiltWeights) instead of the mood weights; the growth of need 10 - 2 (times 1.5 for the title groups 5 / 6, 0.9 for 7) against 0.5 turns it on when mood 9 outweighs mood 11, and off when mood 11 outweighs mood 9 */
+/* 0x4920c0, the callback of law record 18 (AIDEC.fn, office 0x12 no 1, a boolean law): ai_EvalUseTrank (0x49c320, the eval callback of the goods actions 0x1c .. 0x22 of the potion action 0x23) takes its cur != 0 to evaluate those actions with the character's guilt (ai_EvalGuiltWeights) instead of the desire weights; the growth of need 10 - 2 (times 1.5 for the title groups 5 / 6, 0.9 for 7) against 0.5 turns it on when RECHTSCHAFFENHEIT outweighs SICHERHEIT, and off when SICHERHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideTrankGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -576,9 +576,9 @@ int ai_DecideTrankGuiltWeights(AICHAR *p, int a, int *out) {
 
   (void)a;
   t = gm_TitleGroup(p->jobId);
-  x = (float)(p->mood[10][0] - 2.0);
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  x = (float)(p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0);
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 5 || t == 6)
     x *= 1.5f;
   else if (t == 7)
@@ -595,7 +595,7 @@ int ai_DecideTrankGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x4921d0, the callback of law record 19 (AIDEC.fn, office 0x13 no 1, a boolean law): ai_EvalThreaten (0x49cdd0, the eval callback of action 0x27 "Drohen") takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the mood weights; the normalized skill 4 against its rating (always x0.8) against 1 turns it on when mood 9 outweighs mood 11, and off when mood 11 outweighs mood 9 */
+/* 0x4921d0, the callback of law record 19 (AIDEC.fn, office 0x13 no 1, a boolean law): ai_EvalThreaten (0x49cdd0, the eval callback of action 0x27 "Drohen") takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the desire weights; the normalized skill 4 against its rating (always x0.8) against 1 turns it on when RECHTSCHAFFENHEIT outweighs SICHERHEIT, and off when SICHERHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideThreatenGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -607,8 +607,8 @@ int ai_DecideThreatenGuiltWeights(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   x *= 0.8f;
   gv_GetTableRecord(19, &d);
   if (x < 1.0f && d.cur == 0) {
@@ -622,7 +622,7 @@ int ai_DecideThreatenGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x4922e0, the callback of law record 20 (AIDEC.fn, office 0x13 no 2, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 4 against its rating (always x0.8) against 1 raises the law (cur 0 -> 1) when mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when mood 10 outweighs mood 9 */
+/* 0x4922e0, the callback of law record 20 (AIDEC.fn, office 0x13 no 2, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 4 against its rating (always x0.8) against 1 raises the law (cur 0 -> 1) when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw20(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -634,9 +634,9 @@ int ai_DecideLaw20(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   x *= 1.1f;
   gv_GetTableRecord(20, &d);
   if (x < 1.0f && d.cur == 0) {
@@ -650,7 +650,7 @@ int ai_DecideLaw20(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492410, the callback of law record 21 (AIDEC.fn, office 0x11 no 1, a boolean law): ai_EvalBeatUp (0x499b80, the eval callback of action 0x18 "Verpruegeln"; ai_DecideBeatUp also reads cur as the fight's value cur * 2 + 1) takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the mood weights; the normalized skill 3 against its rating (always x1.1) against 1 raises the law when mood 11 outweighs mood 9, and lowers it when mood 10 outweighs mood 9 */
+/* 0x492410, the callback of law record 21 (AIDEC.fn, office 0x11 no 1, a boolean law): ai_EvalBeatUp (0x499b80, the eval callback of action 0x18 "Verpruegeln"; ai_DecideBeatUp also reads cur as the fight's value cur * 2 + 1) takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the desire weights; the normalized skill 3 against its rating (always x1.1) against 1 raises the law when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideBeatUpGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -662,9 +662,9 @@ int ai_DecideBeatUpGuiltWeights(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   x *= 1.1f;
   gv_GetTableRecord(21, &d);
   if (x < 1.0f && d.cur == 0) {
@@ -678,7 +678,7 @@ int ai_DecideBeatUpGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492540, the callback of law record 22 (AIDEC.fn, office 0x14 no 1, a boolean law): ai_EvalBlackmail (0x49d600, the eval callback of action 0x2c "Erpressen") takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the mood weights; the normalized skill 4 against its rating (x1.1 for the title groups 0xb / 0xc, else x0.9) against 1 raises the law when mood 11 outweighs mood 9, and lowers it when mood 10 outweighs mood 9 */
+/* 0x492540, the callback of law record 22 (AIDEC.fn, office 0x14 no 1, a boolean law): ai_EvalBlackmail (0x49d600, the eval callback of action 0x2c "Erpressen") takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the desire weights; the normalized skill 4 against its rating (x1.1 for the title groups 0xb / 0xc, else x0.9) against 1 raises the law when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideBlackmailGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -690,9 +690,9 @@ int ai_DecideBlackmailGuiltWeights(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xb || t == 0xc)
     x *= 1.1f;
   else
@@ -709,7 +709,7 @@ int ai_DecideBlackmailGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492680, the callback of law record 23 (AIDEC.fn, office 0x17 no 1, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 2 against its rating (x1.3 for title group 0xb, else x0.9) against 1 raises the law (cur 0 -> 1) when mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when mood 10 outweighs mood 9 */
+/* 0x492680, the callback of law record 23 (AIDEC.fn, office 0x17 no 1, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 2 against its rating (x1.3 for title group 0xb, else x0.9) against 1 raises the law (cur 0 -> 1) when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw23(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -721,9 +721,9 @@ int ai_DecideLaw23(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xb)
     x *= 1.3f;
   else
@@ -740,7 +740,7 @@ int ai_DecideLaw23(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x4927c0, the callback of law record 24 (AIDEC.fn, office 0x16 no 2, a boolean law): ai_EvalSabotage (0x4995d0, the eval callback of action 0x17, sabotage; ai_DecideSabotage also reads cur for its 1-in-4 skip) takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the mood weights; the normalized skill 2 against its rating (x1.1 for the title groups 0xb / 0xc, else x1) against 1 raises the law when mood 11 outweighs mood 9, and lowers it when mood 10 outweighs mood 9 */
+/* 0x4927c0, the callback of law record 24 (AIDEC.fn, office 0x16 no 2, a boolean law): ai_EvalSabotage (0x4995d0, the eval callback of action 0x17, sabotage; ai_DecideSabotage also reads cur for its 1-in-4 skip) takes its cur != 0 to evaluate that action with the character's guilt (ai_EvalGuiltWeights) instead of the desire weights; the normalized skill 2 against its rating (x1.1 for the title groups 0xb / 0xc, else x1) against 1 raises the law when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideSabotageGuiltWeights(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -752,9 +752,9 @@ int ai_DecideSabotageGuiltWeights(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xb || t == 0xc)
     x *= 1.1f;
   gv_GetTableRecord(24, &d);
@@ -769,7 +769,7 @@ int ai_DecideSabotageGuiltWeights(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492900, the callback of law record 25 (AIDEC.fn, office 0x17 no 2, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 3 against its rating (x1.3 for title group 0xc, else x0.9) against 1 raises the law (cur 0 -> 1) when mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when mood 10 outweighs mood 9 */
+/* 0x492900, the callback of law record 25 (AIDEC.fn, office 0x17 no 2, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 3 against its rating (x1.3 for title group 0xc, else x0.9) against 1 raises the law (cur 0 -> 1) when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw25(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -781,9 +781,9 @@ int ai_DecideLaw25(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xc)
     x *= 1.3f;
   else
@@ -800,7 +800,7 @@ int ai_DecideLaw25(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492a40, the callback of law record 26 (AIDEC.fn, office 0x14 no 2, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 2 against its rating (x1.3 for title group 0xb, else x0.9) against 1 raises the law (cur 0 -> 1) when mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when mood 10 outweighs mood 9 */
+/* 0x492a40, the callback of law record 26 (AIDEC.fn, office 0x14 no 2, a boolean law): no reader of its cur is in the exe outside the table; the normalized skill 2 against its rating (x1.3 for title group 0xb, else x0.9) against 1 raises the law (cur 0 -> 1) when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw26(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -812,9 +812,9 @@ int ai_DecideLaw26(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xb)
     x *= 1.3f;
   else
@@ -831,7 +831,7 @@ int ai_DecideLaw26(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492b80, the callback of law record 8 (AIDEC.fn, office 0x1b no 1, a boolean law): no reader of its cur is in the exe outside the table; it needs a graveyard (the building types 0x4b..0x4d) and then decides for a player character (kind 5) by whether it owns one (own with cur 1 -> 0, otherwise with cur 0 -> 1), else by the normalized skill 2 against its rating (x1.2 for kind 3, else x0.8) against 1: mood 11 over mood 9 raises the law, mood 10 over mood 9 lowers it */
+/* 0x492b80, the callback of law record 8 (AIDEC.fn, office 0x1b no 1, a boolean law): no reader of its cur is in the exe outside the table; it needs a graveyard (the building types 0x4b..0x4d) and then decides for a player character (kind 5) by whether it owns one (own with cur 1 -> 0, otherwise with cur 0 -> 1), else by the normalized skill 2 against its rating (x1.2 for kind 3, else x0.8) against 1: SICHERHEIT over RECHTSCHAFFENHEIT raises the law, GEMEINHEIT over RECHTSCHAFFENHEIT lowers it */
 
 int ai_DecideLaw8(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -843,9 +843,9 @@ int ai_DecideLaw8(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   found = 0;
   own = 0;
   b = ai_lpBuildings;
@@ -890,7 +890,7 @@ int ai_DecideLaw8(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492d50, the callback of law record 27 (AIDEC.fn, office 0x1a no 2, a boolean law): the graveyard's work (he_AllocDecay) and raise-dead (gv_OrderRaiseDead) accuse against it (gv_Accuse(0x1b, ...)); the normalized skill 2 against its rating (x1.4 for the title group 0xd, else x0.9) against 1 raises the law (cur 0 -> 1) when mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when mood 10 outweighs mood 9 */
+/* 0x492d50, the callback of law record 27 (AIDEC.fn, office 0x1a no 2, a boolean law): the graveyard's work (he_AllocDecay) and raise-dead (gv_OrderRaiseDead) accuse against it (gv_Accuse(0x1b, ...)); the normalized skill 2 against its rating (x1.4 for the title group 0xd, else x0.9) against 1 raises the law (cur 0 -> 1) when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw27(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -902,9 +902,9 @@ int ai_DecideLaw27(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xd)
     x *= 1.4f;
   else
@@ -921,7 +921,7 @@ int ai_DecideLaw27(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x492e90, the callback of law record 28 (AIDEC.fn, office 0x1b no 2, a boolean law): the event 0x9d, the disease of a figure (he_AllocGypsyApproach), accuses against it (gv_Accuse(0x1c, ...)); the normalized skill 2 against its rating (x1.4 for the title group 0xe, else x0.9) against 1 raises the law (cur 0 -> 1) when mood 11 outweighs mood 9, and lowers it (cur 1 -> 0) when mood 10 outweighs mood 9 */
+/* 0x492e90, the callback of law record 28 (AIDEC.fn, office 0x1b no 2, a boolean law): the event 0x9d, the disease of a figure (he_AllocGypsyApproach), accuses against it (gv_Accuse(0x1c, ...)); the normalized skill 2 against its rating (x1.4 for the title group 0xe, else x0.9) against 1 raises the law (cur 0 -> 1) when SICHERHEIT outweighs RECHTSCHAFFENHEIT, and lowers it (cur 1 -> 0) when GEMEINHEIT outweighs RECHTSCHAFFENHEIT */
 
 int ai_DecideLaw28(AICHAR *p, int a, int *out) {
   AIDEC d;
@@ -933,9 +933,9 @@ int ai_DecideLaw28(AICHAR *p, int a, int *out) {
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
-  u = (p->mood[9][0] - 2.0) * p->mood[9][2];
-  v = (p->mood[10][0] - 2.0) * p->mood[10][2];
-  w = (p->mood[11][0] - 2.0) * p->mood[11][2];
+  u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
+  v = (p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0) * p->desires[AI_DESIRE_GEMEINHEIT].value;
+  w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   if (t == 0xe)
     x *= 1.4f;
   else

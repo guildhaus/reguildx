@@ -5065,7 +5065,7 @@ int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
 extern int ai_CharCount, ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll,
     ai_NextObjectId; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc, 0x6f2448, 0x61a654 */
 
-extern const float gm_MoodRanges[476];
+extern const float gm_DesireRanges[476];
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
 
 extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
@@ -5074,12 +5074,12 @@ extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
    is reused) and returns its slot, 0xffff when there is none (or no player number is left for a player kind 5 / 6 /
    7). The record is cleared and gets its id, netId (ai_NextObjectId), kind, job a6, title a7, age a4, lifeState 100,
    level 1 (2 for the kinds 3 / 0x10 / 0x13). Kind 0x10 takes a free avatar record (gv_AllocAvatar: names, skills,
-   moods, head) and becomes kind 3; the kinds 0x15 / 0x16 are made by hmt_Create. Else the building a5 becomes its
+   desires, head) and becomes kind 3; the kinds 0x15 / 0x16 are made by hmt_Create. Else the building a5 becomes its
    home (kind 1) or its workplace (bld), the sex is a8 (2: random) or what the job / title needs, and with both
    parents a2 / a3 (netIds) found it inherits from them (b00c, loyalty, warActionMask from a player parent or the one of
-   the higher level, the moods mixed at random, the skills: half the parents' best, else half a random mix), is entered
-   as their child, takes the number, generation and v054 of a player mother a3 (else of a2) and that one's family
-   name; else the moods come from the title group's ranges (ai_Unk5ee160), the skills from the title's
+   the higher level, the desires mixed at random, the skills: half the parents' best, else half a random mix), is
+   entered as their child, takes the number, generation and v054 of a player mother a3 (else of a2) and that one's
+   family name; else the desires come from the title group's ranges (gm_DesireRanges), the skills from the title's
    (gm_TitleTalents, a7 without a6) or the job's talents (gm_JobTalents), it gets a player number (kinds 5 / 6 / 7:
    also its player record and, for 5 / 7, the first free v054 0x59a .. 0x5a1) or a character number and a random
    family name. Then a random first name by sex, the life values (vitalityLoss by chance or from the parents, vitality
@@ -5159,7 +5159,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       strcpy(c->family, av->title);
       strcpy(c->ownName, av->ownName);
       memcpy(c->skills, av->skills, sizeof(c->skills));
-      memcpy(c->mood, av->mood, sizeof(c->mood));
+      memcpy(c->desires, av->desires, sizeof(c->desires));
       c->loyalty = util_RandomF() * 0.5f + 0.25f;
       c->picture = gm_HeadIconNumber(av->ownName) + 0x639;
       c->vitality = 1000.0f;
@@ -5250,13 +5250,13 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     }
     for (i = 0; i < 14; i++) {
       f = util_RandomF();
-      c->mood[i][0] = (float)(1.0 - f) * p2->mood[i][0] + f * p1->mood[i][0];
+      c->desires[i].growth = (float)(1.0 - f) * p2->desires[i].growth + f * p1->desires[i].growth;
       rr = util_Random(10);
-      c->mood[i][2] = rr + 900.0;
-      c->mood[i][1] = c->mood[i][0] * 0.001;
+      c->desires[i].value = rr + 900.0;
+      c->desires[i].decay = c->desires[i].growth * 0.001;
     }
-    c->mood[13][0] = (util_RandomF() + 2.0) * 8.0;
-    c->mood[13][1] = c->mood[13][0] * 0.001;
+    c->desires[AI_DESIRE_TRAEGHEIT].growth = (util_RandomF() + 2.0) * 8.0;
+    c->desires[AI_DESIRE_TRAEGHEIT].decay = c->desires[AI_DESIRE_TRAEGHEIT].growth * 0.001;
     /* the best skill of either parent */
     mx1 = 0;
     mx2 = 0;
@@ -5356,15 +5356,15 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     else
       c->warActionMask = r < 6 ? 0x5c : 0x58;
     for (i = 0; i < 14; i++) {
-      c->mood[i][0] = util_RandomF() * (gm_MoodRanges[w * 0x1c + i * 2 + 1] -
-                                        gm_MoodRanges[w * 0x1c + i * 2]) +
-                      gm_MoodRanges[w * 0x1c + i * 2];
+      c->desires[i].growth = util_RandomF() * (gm_DesireRanges[w * 0x1c + i * 2 + 1] -
+                                        gm_DesireRanges[w * 0x1c + i * 2]) +
+                      gm_DesireRanges[w * 0x1c + i * 2];
       rr = util_Random(10);
-      c->mood[i][2] = rr + 900.0;
-      c->mood[i][1] = c->mood[i][0] * 0.001;
+      c->desires[i].value = rr + 900.0;
+      c->desires[i].decay = c->desires[i].growth * 0.001;
     }
-    c->mood[13][0] = (util_RandomF() + 2.0) * 8.0;
-    c->mood[13][1] = c->mood[13][0] * 0.001;
+    c->desires[AI_DESIRE_TRAEGHEIT].growth = (util_RandomF() + 2.0) * 8.0;
+    c->desires[AI_DESIRE_TRAEGHEIT].decay = c->desires[AI_DESIRE_TRAEGHEIT].growth * 0.001;
     for (i = 0; i < 0x300; i++) {
       f3gmt_Relations_tbl[i][c->id] = (char)(util_Random(0x40) - 0x20);
       ai_RelationMem_arr[i][c->id] = 0;
@@ -7823,7 +7823,7 @@ int gm_TheaterPlayCount(AIBLD *bld) {
   return n;
 }
 
-/* the unit's data in the original's order: .rdata gm_MoodRanges 0x5ee160 (the first named constant after f3gm.c's
+/* the unit's data in the original's order: .rdata gm_DesireRanges 0x5ee160 (the first named constant after f3gm.c's
    literals); .data the plain block gm_DayStartHours 0x617830 .. gm_CurrencyRates, then the strings (the allocation tags
    "f3_gm:lp.." and the rank log format are literals of the run);
    .bss ai_NextCharNumber 0x6f1bb8 .. gm_QueryCursor (after f3gm.c's gm_HomeSearchStart 0x6f1bb4); the common rows only
@@ -8146,7 +8146,7 @@ JOBTALENTS gm_TitleTalents[0x24] = {
 int gm_CurrencyRates[GM_CURRENCIES] = {
     32, 32, 32, 32, 32, 32, 32, 32, 32,
     32, 32, 32, 32, 32, 32, 32}; /* 0x61a9a0, the rate per currency object, indexed by its prototype id - 0x3d (the code indexes from 0x61a8ac: VC6 folds the base; gm_PlayerFactor ..) */
-const float gm_MoodRanges[476] = {
+const float gm_DesireRanges[476] = {
     2.0f,        3.0f,        2.0f,        3.0f,        2.0f,
     3.0f,        2.0f,        3.0f,        2.0f,        3.0f,
     2.0f,        3.0f,        2.0f,        3.0f,        2.0f,
@@ -8242,7 +8242,8 @@ const float gm_MoodRanges[476] = {
     0.0f,        0.0f,        0.0f,        0.0f,        0.0f,
     0.0f,        0.0f,        0.0f,        0.0f,        0.0f,
     0.0f,        0.0f,        0.0f,        0.0f,        0.0f,
-    0.0f}; /* 0x5ee160, per title group (gm_TitleGroup) the (low, high) range of each of the 14 moods of a new character */
+    0.0f}; /* 0x5ee160, per title group (gm_TitleGroup) the (low, high) range of each of the 14 desires' growth of a
+              new character */
 int ai_NextCharNumber = 0;   /* 0x6f1bb8 */
 int ai_NextPlayerNumber = 0; /* 0x6f1bbc */
 int ai_CharCount = 0;        /* 0x6f1bc0 */

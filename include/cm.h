@@ -82,13 +82,13 @@ extern G17MSG *cm_FreeRecv;         /* 0xa68c00, the free list */
 extern unsigned int cm_GroupEndSeqNo; /* 0xa68c04 */
 extern int cm_FldBlockLength;    /* 0xa68c08, bytes used in cm_stFieldBlock.buf */
 extern G17FIELDS cm_stFieldBlock; /* 0xa68c20 */
-extern G17FIELDS ai_NeedBlock;  /* 0xa68ca0 */
-extern int ai_BlockNeedLength;     /* 0xa68d20, bytes used in ai_NeedBlock.buf */
+extern G17FIELDS ai_DesireBlock;  /* 0xa68ca0 */
+extern int ai_DesireBlockLength;     /* 0xa68d20, bytes used in ai_DesireBlock.buf */
 extern G17MSG *cm_FifoRecv;    /* 0xa68d24, the received messages */
 extern char *
     cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
 extern int cm_SplitLenMsg;              /* 0xa68d30, length of cm_SplitMsg */
-extern struct AICHAR *ai_CharacterNeedBlock; /* 0xa68d34 */
+extern struct AICHAR *ai_DesireBlockChar; /* 0xa68d34 */
 #define CM_LONG_MESSAGE_SIZE 0x400
 extern unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE]; /* 0xa68d40, a joined long message */
 extern G17MSG cm_SendRing[CM_SEND_SLOTS];      /* 0xa69140, the send ring */
@@ -276,8 +276,8 @@ int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v); /* 0x4c3d00 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
                      void *v);                           /* 0x4c3d90 */
-void ai_BeginNeedBlock(struct AICHAR *p);                /* 0x4c3e70 */
-int ai_AddNeedDelta(int k, float v);                     /* 0x4c3eb0 */
+void ai_BeginDesireBlock(struct AICHAR *p);                /* 0x4c3e70 */
+int ai_AddDesireDelta(int k, float v);                     /* 0x4c3eb0 */
 void cm_SetSpeedLevel(unsigned int v);                   /* 0x4c3ef0 */
 void cm_RaiseSpeedLevel(void);                           /* 0x4c3f20 */
 void cm_LowerSpeedLevel(void);                           /* 0x4c3f50 */
@@ -317,7 +317,7 @@ int cm_SendCartRoute(int to, int from, int objId); /* 0x4c4920 */
 void cm_SendRemoveGoods(int objId, int item);     /* 0x4c4960 */
 int cm_SendFieldDeltas(void);              /* 0x4c49a0 */
 int cm_SendFieldValues(void); /* 0x4c49e0, returns the cm slot of the send */
-void ai_SendNeedBlock(void);  /* 0x4c4a20 */
+void ai_SendDesireBlock(void);  /* 0x4c4a20 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 int cm_SendFloatDelta(int id, int field, float delta);  /* 0x4c4ac0 */
 int cm_SendRelations(int from, int to, int delta, int kind);       /* 0x4c4b00 */
@@ -456,10 +456,10 @@ int cm_ExFieldValues(
     G17MSG *m,
     G17STAT *
         s); /* 0x4c7f70, handler of 0x17: writes the field block's values to the object */
-int cm_ExMoodDeltas(
+int cm_ExDesireDeltas(
     G17MSG *m,
     G17STAT *
-        s); /* 0x4c8050, handler of 0x18: adds deltas to a character's mood values */
+        s); /* 0x4c8050, handler of 0x18: adds deltas to a character's desire values */
 int cm_ExSetField(
     G17MSG *m,
     G17STAT *
@@ -490,7 +490,7 @@ struct RTPOINT;
 int rt_PointCount(struct RTPOINT *p); /* 0x4bdaa0, rt.h */
 
 extern int ai_NetPlayer;                       /* 0x1460af4 */
-void ai_UpdateNeeds(void);                     /* 0x47da80 */
+void ai_UpdateDesires(void);                     /* 0x47da80 */
 void ai_UpdateCharacters(void);                /* 0x47e560 */
 void ai_SetFirstMission(int owner, int type);  /* 0x4b3bd0 */
 struct G28REC *cm_PartyById(

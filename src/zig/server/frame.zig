@@ -39,7 +39,7 @@ pub const Type = enum(u8) {
     create_object = 0x15,
     field_deltas = 0x16,
     field_values = 0x17,
-    mood_deltas = 0x18,
+    desire_deltas = 0x18,
     set_field = 0x19,
     float_delta = 0x1a,
     relations = 0x1b,
@@ -491,7 +491,7 @@ comptime {
 /// SRV_FIELD_HEAD: the head of a record of the lists 0x16 / 0x17 (CMFIELD's size, count, offset)
 pub const field_head_len = 4;
 /// the bytes of a record of the list 0x18
-pub const mood_len = 5;
+pub const desire_len = 5;
 /// the head of the lists 0x16 / 0x17 / 0x18 up to their first record
 pub const fields_head_len = Msg.head_len + @offsetOf(Fields, "buf");
 /// a sync (CMSYS_SYNC) is its kind byte alone
@@ -552,7 +552,7 @@ pub fn messageSize(m: *const Msg, within: usize) ?u32 {
             }
             return n;
         },
-        .mood_deltas => return fields_head_len + @as(u32, m.peek(Fields).n) * mood_len,
+        .desire_deltas => return fields_head_len + @as(u32, m.peek(Fields).n) * desire_len,
         .sys => return if (m.peek(SysMsg).kind == @backingInt(Sys.sync)) sys_sync_len else sys_len,
         else => return size_table[m.type],
     }

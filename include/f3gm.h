@@ -135,7 +135,7 @@ void gm_UpdateMarkets(void);   /* 0x4feb30 */
 void gm_CharacterUpkeep(
     void); /* 0x4fa580, the daily upkeep of the characters */
 void gm_PayAllCharacterWages(void); /* 0x4fa9b0 */
-void gm_UpdateWorthMood(void);      /* 0x4faa00 */
+void gm_UpdateWorthDesire(void);      /* 0x4faa00 */
 float gm_JobWage(
     struct AICHAR *c, int k, int a,
     int b); /* 0x508740, the wage of a job (a) or title (b) of the building kind k for the character c */

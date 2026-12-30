@@ -98,7 +98,7 @@ int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
     j--;
     r = (r + 1) % 6;
   }
-  if (info.level == 3 || info.level == 6 || info.level == 9 || p->sel != 7)
+  if (info.level == 3 || info.level == 6 || info.level == 9 || p->currentDesire != 7)
     return 0;
   r = util_Random(6);
   j = 6;
@@ -1802,7 +1802,7 @@ int ai_RegisterSocialActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x44;
   strcpy(act.name, "Blutrache");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideBlutrache;
   act.exec = ai_ExecBlutrache;
   act.flags = 0x1c3;
@@ -1811,7 +1811,7 @@ int ai_RegisterSocialActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x45;
   strcpy(act.name, "Verfluchen");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideVerfluchen;
   act.exec = ai_ExecVerfluchen;
   act.flags = 0x1c3;
@@ -1820,7 +1820,7 @@ int ai_RegisterSocialActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x46;
   strcpy(act.name, "Theater");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideTheater;
   act.exec = ai_ExecTheater;
   act.flags = 1;
@@ -1829,7 +1829,7 @@ int ai_RegisterSocialActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x47;
   strcpy(act.name, "Ehrerbietung");
-  act.eval = ai_EvalMoodWeights;
+  act.eval = ai_EvalDesireWeights;
   act.decide = ai_DecideEhrerbietung;
   act.exec = ai_ExecEhrerbietung;
   act.flags = 3;

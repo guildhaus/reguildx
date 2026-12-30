@@ -1,4 +1,4 @@
-/* ai.c -- The AI: character needs and moods, the family feud, the per-frame character loop and the masters'
+/* ai.c -- The AI: character desires, the family feud, the per-frame character loop and the masters'
    evaluations by building kind. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,73 +61,73 @@ int ai_Init(void) {
   ai_WpnList2[3] = ob_ARMBRUST;
   return 1;
 }
-/* 0x47da80, updates the needs of every character in use */
+/* 0x47da80, updates the desires of every character in use */
 
-void ai_UpdateNeeds(void) {
+void ai_UpdateDesires(void) {
   AICHAR *c;
 
   c = ai_Chars;
   do {
     if (c->id != 0xffff)
-      ai_GrowNeeds(c);
+      ai_GrowDesires(c);
     c++;
   } while ((int)c < (int)(ai_Chars + 768));
 }
-/* 0x47dab0, lets the 13 needs of a character grow (value = value + a - b * value, kept in 0..1000) and
-   switches its current need to the strongest one */
+/* 0x47dab0, lets the 13 desires of a character grow (value = value + a - b * value, kept in 0..1000) and
+   switches its current desire to the strongest one */
 
-void ai_GrowNeeds(AICHAR *c) {
+void ai_GrowDesires(AICHAR *c) {
   float *p;
+  AIDESIRE *inert;
   union {
     float f;
     int i;
   } best;
   int i, bi;
 
-  c->mood[13][2] = min(max(0.0, (c->mood[13][0] + c->mood[13][2]) -
-                                    c->mood[13][1] * c->mood[13][2]),
-                       1000.0);
+  inert = &c->desires[AI_DESIRE_TRAEGHEIT];
+  inert->value = min(max(0.0, (inert->growth + inert->value) - inert->decay * inert->value), 1000.0);
   best.f = 0.0;
   bi = best.i;
   for (i = 0; i < 13; i++) {
-    if (i != c->sel) {
+    if (i != c->currentDesire) {
       if (i == 1)
-        c->mood[1][2] = 0;
+        c->desires[AI_DESIRE_UNVERSEHRTHEIT].value = 0;
       else if (i == 0) {
         if (c->actionPoints <= 6)
           goto grow;
-        c->mood[0][2] = 0;
+        c->desires[AI_DESIRE_APS].value = 0;
       } else if (i == 2) {
         if (c->bld2 == 0 && c->kind != AICHAR_CITIZEN)
           goto grow;
-        c->mood[2][2] = 0;
+        c->desires[AI_DESIRE_WOHNUNG].value = 0;
       } else if (i == 3) {
-        c->mood[3][2] =
-            min(max(0.0, ((c->mood[3][0]) * c->moneyDesireRate + c->mood[3][2]) -
-                             c->mood[3][1] * c->mood[3][2]),
+        c->desires[AI_DESIRE_GELD].value =
+            min(max(0.0, ((c->desires[AI_DESIRE_GELD].growth) * c->moneyDesireRate + c->desires[AI_DESIRE_GELD].value) -
+                             c->desires[AI_DESIRE_GELD].decay * c->desires[AI_DESIRE_GELD].value),
                 1000.0);
       } else {
       grow:
-        p = &c->mood[i][2];
-        *p = min(max(0.0, (c->mood[i][0] + *p) - c->mood[i][1] * *p), 1000.0);
+        p = &c->desires[i].value;
+        *p = min(max(0.0, (c->desires[i].growth + *p) - c->desires[i].decay * *p), 1000.0);
       }
     }
-    if (i == c->sel) {
-      if ((2.0 - c->mood[13][2] * 0.002) * c->mood[i][2] >= best.f) {
+    if (i == c->currentDesire) {
+      if ((2.0 - c->desires[AI_DESIRE_TRAEGHEIT].value * 0.002) * c->desires[i].value >= best.f) {
         bi = i;
-        best.f = (2.0 - c->mood[13][2] * 0.002) * c->mood[i][2];
+        best.f = (2.0 - c->desires[AI_DESIRE_TRAEGHEIT].value * 0.002) * c->desires[i].value;
       }
-    } else if (c->mood[i][2] >= best.f) {
-      best.f = c->mood[i][2];
+    } else if (c->desires[i].value >= best.f) {
+      best.f = c->desires[i].value;
       bi = i;
     }
   }
-  if (bi != c->sel) {
-    p = &c->mood[c->sel][2];
+  if (bi != c->currentDesire) {
+    p = &c->desires[c->currentDesire].value;
     if (*p >= 1000.0f)
       *p = *p - 50.0f;
-    c->sel = (unsigned char)bi;
-    c->mood[13][2] = 0;
+    c->currentDesire = (unsigned char)bi;
+    c->desires[AI_DESIRE_TRAEGHEIT].value = 0;
   }
 }
 /* 0x47dd00, the AI's work limit for a frame, from the smoothed game rating: rating * 0.006, clamped to 5..16

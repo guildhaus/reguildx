@@ -172,7 +172,7 @@ hourly and at the day end ("ai: sends ...", "ai: actions ...", "ai: events: ..."
 ## The AI: what runs where
 
 Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters,
-`he_RunEvents`, the parties' decisions, the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`.
+`he_RunEvents`, the parties' decisions, the rating, `ai_UpdateDesires`, `ai_UpdateCharacters`.
 
 - **The character pass** (ai.c `ai_MasterUpdate`) runs in the characters' region on every machine. The events,
   deaths and grave orders it creates apply in place; its cannon balls start in place (the cannon balls, below).

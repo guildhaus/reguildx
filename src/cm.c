@@ -896,28 +896,28 @@ int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
 }
 /* 0x4c3e70, starts the second field block about the character p (its netId) */
 
-void ai_BeginNeedBlock(struct AICHAR *p) {
-  ai_NeedBlock.id = p->netId;
-  ai_NeedBlock.n = 0;
-  memset(ai_NeedBlock.buf, 0, sizeof(ai_NeedBlock.buf));
-  ai_BlockNeedLength = 0;
-  ai_CharacterNeedBlock = p;
+void ai_BeginDesireBlock(struct AICHAR *p) {
+  ai_DesireBlock.id = p->netId;
+  ai_DesireBlock.n = 0;
+  memset(ai_DesireBlock.buf, 0, sizeof(ai_DesireBlock.buf));
+  ai_DesireBlockLength = 0;
+  ai_DesireBlockChar = p;
 }
 /* 0x4c3eb0, adds the pair (k, v) to the second field block */
 
-int ai_AddNeedDelta(int k, float v) {
+int ai_AddDesireDelta(int k, float v) {
   union {
     unsigned char *b;
     float *f;
   } p; /* the pair: the kind (a byte), the delta */
   unsigned int len;
 
-  len = ai_BlockNeedLength + 5;
+  len = ai_DesireBlockLength + 5;
   if (len >= 0x77)
     return 1;
-  p.b = &ai_NeedBlock.buf[ai_BlockNeedLength];
-  ai_BlockNeedLength = len;
-  ai_NeedBlock.n++;
+  p.b = &ai_DesireBlock.buf[ai_DesireBlockLength];
+  ai_DesireBlockLength = len;
+  ai_DesireBlock.n++;
   *p.b++ = k;
   *p.f = v;
   return 0;
@@ -1419,11 +1419,11 @@ int cm_SendFieldValues(void) {
 }
 /* 0x4c4a20, message 0x18: the second field block */
 
-void ai_SendNeedBlock(void) {
+void ai_SendDesireBlock(void) {
   G17MSG m;
 
-  m.type = CMMSG_MOOD_DELTAS;
-  memcpy(m.data, &ai_NeedBlock, sizeof(G17FIELDS));
+  m.type = CMMSG_DESIRE_DELTAS;
+  memcpy(m.data, &ai_DesireBlock, sizeof(G17FIELDS));
   cm_QueueSend(&m);
 }
 /* 0x4c4a60, message 0x19 */
@@ -3410,9 +3410,9 @@ int cm_ExFieldValues(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c8050, handler of type 0x18: adds the (k, value) pairs of the field block (a k byte, a float each) to the
-   character m->fields.id's mood[k] values, each kept in 0..1000 */
+   character m->fields.id's desires[k].value, each kept in 0..1000 */
 
-int cm_ExMoodDeltas(G17MSG *m, G17STAT *s) {
+int cm_ExDesireDeltas(G17MSG *m, G17STAT *s) {
   AICHAR *chr;
   union {
     unsigned char *b;
@@ -3426,8 +3426,8 @@ int cm_ExMoodDeltas(G17MSG *m, G17STAT *s) {
   p.b = m->fields.buf;
   for (i = 0; i < m->fields.n; i++) {
     k = *p.b++;
-    chr->mood[k][2] = *p.f++ + chr->mood[k][2];
-    chr->mood[k][2] = min(max(0.0, chr->mood[k][2]), 1000.0);
+    chr->desires[k].value = *p.f++ + chr->desires[k].value;
+    chr->desires[k].value = min(max(0.0, chr->desires[k].value), 1000.0);
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;
@@ -3795,7 +3795,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     ai_UpdateWind();
     memset(&ai_Watch, 0, sizeof(ai_Watch));
     /* the port's: the masters, on every machine before the events run (ai.c ai_RunSharedMasters); the original ran
-       each on its machine after ai_UpdateNeeds */
+       each on its machine after ai_UpdateDesires */
     if (cm_RunCharacters) {
       part = ai_PartBegin(AI_PART_MASTERS);
       ai_RunSharedMasters();
@@ -3814,7 +3814,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
         gm_CountCharacters();
     }
     if (cm_RunCharacters)
-      ai_UpdateNeeds();
+      ai_UpdateDesires();
     if (cm_RunCharacters) {
       part = ai_PartBegin(AI_PART_CHARS);
       ai_UpdateCharacters();
@@ -6658,7 +6658,7 @@ int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
     cm_ExCreateObject,
     cm_ExFieldDeltas,
     cm_ExFieldValues,
-    cm_ExMoodDeltas,
+    cm_ExDesireDeltas,
     cm_ExSetField,
     cm_ExFloatDelta,
     cm_ExRelations,
@@ -6787,15 +6787,15 @@ G17MSG *cm_FreeRecv;           /* 0xa68c00, the free list */
 unsigned int cm_GroupEndSeqNo;   /* 0xa68c04 */
 int cm_FldBlockLength;          /* 0xa68c08, bytes used in cm_stFieldBlock.buf */
 G17FIELDS cm_stFieldBlock;       /* 0xa68c20 */
-G17FIELDS ai_NeedBlock;        /* 0xa68ca0 */
+G17FIELDS ai_DesireBlock;        /* 0xa68ca0 */
 unsigned int cm_LastReqCount; /* 0xa68d1c, "cm_LastRequCount" */
-int ai_BlockNeedLength;           /* 0xa68d20, bytes used in ai_NeedBlock.buf */
+int ai_DesireBlockLength;           /* 0xa68d20, bytes used in ai_DesireBlock.buf */
 G17MSG *cm_FifoRecv;          /* 0xa68d24, the received messages */
 char *
     cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
 int cm_SplitLenMsg; /* 0xa68d30, length of cm_SplitMsg */
 struct AICHAR *
-    ai_CharacterNeedBlock; /* 0xa68d34, the character ai_BeginNeedBlock builds the block for */
+    ai_DesireBlockChar; /* 0xa68d34, the character ai_BeginDesireBlock builds the block for */
 unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE]; /* 0xa68d40, a joined long message */
 G17MSG cm_SendRing[CM_SEND_SLOTS];     /* 0xa69140, the send ring */
 char *cm_LoadBuf;               /* 0xf31140, the load buffer ("cm_LoadBuf") */
