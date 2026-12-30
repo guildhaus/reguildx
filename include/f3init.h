@@ -63,7 +63,7 @@ void init_PlayGraveyardSound(struct AIBLD *b);                   /* 0x512840 */
 void init_StopTownSounds(void);                                  /* 0x512890 */
 void init_SetSeasonTextures(void);                               /* 0x5128d0 */
 void init_PlantTextureSetHook(struct D3OBJECT *o);               /* 0x512de0 */
-char init_TextureSetHook(struct D3OBJECT *o);                    /* 0x512e40 */
+void init_TextureSetHook(struct D3OBJECT *o);                    /* 0x512e40 */
 char init_BuildingTextureSetHook(struct D3OBJECT *o, void *ctx); /* 0x512e80 */
 void init_SetCharacterAnimations(struct AIBLD *b);               /* 0x512f30 */
 void init_ShowBuildingScene(struct AIBLD *b, int slot);          /* 0x513050 */

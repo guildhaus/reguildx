@@ -3890,7 +3890,7 @@ void init_PlantTextureSetHook(D3OBJECT *o) {
 /* 0x512e40, the scene object callback: unless the object is of the kind 2 / 4 it switches the textures of the
    object's mesh (D3OBJECT.material, the set list at +0xf4) to the current set (init_TextureSet, 0x446f30) */
 
-char init_TextureSetHook(D3OBJECT *o) {
+void init_TextureSetHook(D3OBJECT *o) {
   int s;
 
   s = o->kind;
@@ -3902,10 +3902,7 @@ char init_TextureSetHook(D3OBJECT *o) {
     else
       d3if_SelectTextureSet(o, &o->material->surf[0], init_TextureSet, 1);
   }
-  return 1;
 }
-/* the port's: init_TextureSetHook as a d3_ForEachObject2 callback, which has no result */
-static void init_TextureSetHookCB(D3OBJECT *o) { init_TextureSetHook(o); }
 /* 0x512e80, the scene callback (a function start Ghidra missed) for the objects of a building b whose state is not 2 / 3 / 4 and whose name does not start with "pfl_" / "vg_" / "!vg_": registers (0x446f30) the object with its list for every slot 0 .. (the building kind's rank byte (+0x247) - 1, + 1 for the type 2) */
 
 char init_BuildingTextureSetHook(D3OBJECT *o, void *ctx) {
@@ -4028,8 +4025,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     d3_LightKeyBudgetVisible = 0x800;
     if (gm_IsCountrySite(b) != 0) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_PlantTextureSetHook);
-      d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                        init_TextureSetHookCB);
+      d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_TextureSetHook);
     }
     if (b->type == gb_WALDSTUECK && slot == 0xfd)
       veg_ShowPlants(b->plants);
@@ -4308,8 +4304,7 @@ void init_AfterTownLoad(void) {
     else if (phase == 3)
       init_TextureSet = 3;
     d3_ForEachObject2(d3_DefaultScene, 0, 0xe0, init_PlantTextureSetHook);
-    d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                      init_TextureSetHookCB);
+    d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_TextureSetHook);
     init_NoRoomNoOp(); /* the town's light (tl:0x501b55) */
     if (d3_DefaultScene != 0) {
       events = d3_DefaultScene->events;

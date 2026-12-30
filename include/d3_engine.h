@@ -332,8 +332,7 @@ D3OBJECT *d3_NextGroup(D3OBJECT *obj); /* 0x438c30 */
 char d3_ForEachObject2(
     D3SCENE *scene, D3OBJECT *obj, unsigned int mask,
     void (*cb)(
-        D3OBJECT *obj)); /* 0x438e60; cb's result is not read: the callers pass
-their char / int returning callbacks (ls_HookBuildingCB, init_TextureSetHook ..) cast to void (*)(D3OBJECT *) */
+        D3OBJECT *obj)); /* 0x438e60 */
 void d3_AppendSibling(D3OBJECT *first, D3OBJECT *obj); /* 0x43cb20 */
 void d3_SetAlpha(
     D3OBJECT *obj,

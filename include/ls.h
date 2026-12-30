@@ -52,8 +52,8 @@ int ls_ReadOwnSave(char *name, LSHDR *hd);
 int ls_ReadSaveHeader(struct VFSFILE *f, LSHDR *h);    /* 0x51cee0 */
 int ls_LoadScene(struct VFSFILE *f);                   /* 0x51d2d0 */
 int ls_ReadObjects(struct VFSFILE *f);                 /* 0x51d3d0 */
-char ls_HookBuildingCB(struct D3OBJECT *o);            /* 0x51d4f0 */
-char ls_ClearObjectFlag(struct D3OBJECT *o);           /* 0x51d530 */
+void ls_HookBuildingCB(struct D3OBJECT *o);            /* 0x51d4f0 */
+void ls_ClearObjectFlag(struct D3OBJECT *o);           /* 0x51d530 */
 int ls_ReadBuildings(struct VFSFILE *f);               /* 0x51d550 */
 int ls_ReadPlayerRecords(struct VFSFILE *f);           /* 0x51db00 */
 int ls_ReadCharacters(struct VFSFILE *f);              /* 0x51de70 */

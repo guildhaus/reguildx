@@ -2079,10 +2079,8 @@ int ls_LoadScene(VFSFILE *f) {
   if (d3_Terrain != 0) {
     d3_Terrain->lod = init_Detail;
   }
-  d3_ForEachObject2(d3_DefaultScene, 0, 0x1c0,
-                    (void (*)(D3OBJECT *))ls_HookBuildingCB);
-  d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                    (void (*)(D3OBJECT *))ls_ClearObjectFlag);
+  d3_ForEachObject2(d3_DefaultScene, 0, 0x1c0, ls_HookBuildingCB);
+  d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, ls_ClearObjectFlag);
   d3if_SelectScene(saved, 0);
   return 1;
 }
@@ -2117,9 +2115,9 @@ int ls_ReadObjects(VFSFILE *f) {
   return 1;
 }
 /* 0x51d4f0, scene callback after a load: runs init_HookObject (o, building, 2) for every used building of
-   ai_lpBuildings whose id is the owner word of the scene object o (ls_RelinkScene saved the ids there). Returns 1 */
+   ai_lpBuildings whose id is the owner word of the scene object o (ls_RelinkScene saved the ids there) */
 
-char ls_HookBuildingCB(D3OBJECT *o) {
+void ls_HookBuildingCB(D3OBJECT *o) {
   int i;
   AIBLD *b;
 
@@ -2128,13 +2126,11 @@ char ls_HookBuildingCB(D3OBJECT *o) {
     if (b->type != 0 && (int)o->owner == b->id)
       init_HookObject(o, b, 2);
   }
-  return 1;
 }
-/* 0x51d530, scene callback: clears the flag 4 of the object's flags (D3OBJECT 0x213); returns 1 */
+/* 0x51d530, scene callback: clears the flag 4 of the object's flags (D3OBJECT 0x213) */
 
-char ls_ClearObjectFlag(D3OBJECT *o) {
+void ls_ClearObjectFlag(D3OBJECT *o) {
   o->flags &= ~D3OF_INQUAD;
-  return 1;
 }
 /* 0x51d550, reads the buildings ai_lpBuildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
    AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from

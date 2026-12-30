@@ -69,7 +69,6 @@
 #include "testplay.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-#define d3sm_PickK ((int (*)(D3SM *, int, int, int *, int *))d3sm_Pick)  /* 0x45f2b0 (d3_sm.c: char d3sm_Pick(D3SM *, int, int, int *, int *)): @original this unit's callers read an int result (byte-matched cm_UpdatePointer 0x4cf73a: and eax, 0xff after the call) */
 /* clang-format on */
 #define CM_KEEPER_FLAG                                                                               \
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
@@ -280,7 +279,7 @@ typedef struct CMOUTCOME {
 } CMOUTCOME;
 static unsigned int cm_LossRandom(unsigned int n);
 static void cm_FightRest(void);
-static CMOUTCOME cm_Outcome = {0, -1};            /* the fight running here */
+static CMOUTCOME cm_Outcome = {.party = -1};      /* the fight running here */
 static CMOUTCOME cm_Outcomes[CM_PARTY_RECORDS]; /* the fights run here, by their party's record */
 
 /* the port's: the end's outcome as every machine booked it (cm_FightFinish), which the end dialog shows on the members'
@@ -1426,12 +1425,12 @@ void cm_UpdatePointer(void) {
       d2_PointerObj == -1) {
     ai_PickedObject = d3if_Pick((float)dm_L.x, (float)dm_L.y, 0x40, 1);
     if (ai_PickedObject == 0 && cm_SelectedCount != 0) {
-      if ((d3sm_PickK(map, dm_L.x + 0x1a, dm_L.y + 0x1a, &x, &z) & 0xff) !=
-          -1) {
-        d3sm_GetVertex(map, x, z, &v.v);
-        v.y += 10.0f;
-        d2_PointerLook = 0;
-      }
+      /* @original: if ((d3sm_Pick(map, ...) & 0xff) != -1), always true: the char result read as an int and
+         masked to a byte */
+      d3sm_Pick(map, dm_L.x + 0x1a, dm_L.y + 0x1a, &x, &z);
+      d3sm_GetVertex(map, x, z, &v.v);
+      v.y += 10.0f;
+      d2_PointerLook = 0;
     } else if (cm_PickMarker != 0) {
       d3if_Show(cm_PickMarker, 0);
     }
@@ -2147,12 +2146,11 @@ void ai_ArmGateGuards(CMPARTY *rec, unsigned char kind) {
     CM_ARM_GUARD(0x160, 0xd2);
   }
 }
-/* 0x4d0f80, the object walk's callback: an object of kind 3 gets its mask (D3OBJECT.mask) cleared; returns 1 */
+/* 0x4d0f80, the object walk's callback: an object of kind 3 gets its mask (D3OBJECT.mask) cleared */
 
-char cm_ClearKind3MaskCB(D3OBJECT *o) {
+void cm_ClearKind3MaskCB(D3OBJECT *o) {
   if (o->kind == 3)
     o->mask = 0;
-  return 1;
 }
 
 /* the voice banks of a fight side: KIND is the role's suffix (DIEBE thieves, RAEUBER robbers, SOELDNER mercenaries) */
@@ -2295,8 +2293,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
         d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 4, 1);
     }
   }
-  d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                    (void (*)(D3OBJECT *))cm_ClearKind3MaskCB);
+  d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, cm_ClearKind3MaskCB);
   memset(ai_SceneCharsEntries, 0, sizeof(ai_SceneCharsEntries));
   n = 0;
   for (i = 0; i < 32; i++) {
@@ -5113,7 +5110,7 @@ int cm_FightPauseArrived(const int *arg) {
   cm_FightRest();
   return 1;
 }
-CMFIGHTSIM cm_Sim = {CM_FIGHT_NONE, -1};
+CMFIGHTSIM cm_Sim = {.phase = CM_FIGHT_NONE, .partyId = -1};
 
 /* the ticks of the fight's simulation between two orders of one fighter by the autoplay (cm_AutoFight): its orders
    take a turn to arrive */

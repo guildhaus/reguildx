@@ -286,7 +286,7 @@ typedef struct CMSESSIONCOL {
 static struct {
   int party; /* the session's party id, -1 none */
   CMSESSIONCOL cols[6];
-} cm_SessionLog = {-1};
+} cm_SessionLog = {.party = -1};
 
 /* 0x4d8e20, plays a council session (the run function of scene kind 1; a: its party record, saved on entry and put back at
    the end). For each of the six columns of offices (6 .. 1: the sittings Wohnsitz, Kirche, Rat, Diebe, Wache, Zunft) it takes
@@ -1476,7 +1476,7 @@ typedef struct CMTRIALLOG {
   int ncrimes;
   CRIME crimes[32];
 } CMTRIALLOG;
-static CMTRIALLOG cm_TrialLogs[4] = {{-1}, {-1}, {-1}, {-1}};
+static CMTRIALLOG cm_TrialLogs[4] = {{.party = -1}, {.party = -1}, {.party = -1}, {.party = -1}};
 static int cm_TrialLogNext;
 
 static const CMTRIALLOG *cm_TrialLogOf(int party) {
@@ -2425,7 +2425,7 @@ static int cm_TrialValid(const AIPLAN *plan, int phase, int a) {
   return a == 0 || a == 1;
 }
 /* the answer of the member in the slot to the open phase: a human's, his dialog's default without one; a
-   computer's, and a human's whose player left (cm_HostAnswers), the trial's ask-AI callback's */
+   computer's, and a human's whose player left, the trial's ask-AI callback's */
 static int cm_TrialAnswer(const CMPARTY *p, const CMPARTYRUN *r, CMTRIALRUN *t, int slot) {
   AICHAR *c = gm_FindChar(p->members[slot]), *cut;
   CMMEMBERSTATE ci;
@@ -2653,7 +2653,7 @@ typedef struct CMDUELLOG {
   int office;
   CMDUELRUN d;
 } CMDUELLOG;
-static CMDUELLOG cm_DuelLogs[4] = {{-1}, {-1}, {-1}, {-1}};
+static CMDUELLOG cm_DuelLogs[4] = {{.party = -1}, {.party = -1}, {.party = -1}, {.party = -1}};
 static int cm_DuelLogNext;
 
 static const CMDUELLOG *cm_DuelLogOf(int party) {
@@ -3396,7 +3396,7 @@ static void cm_OpenDuel(CMPARTY *p) {
 }
 
 /* the pick of the duellist s in the open phase: a human's, his dialog's default without one (no cheat, the shot); a
-   computer's, and a human's whose player left (cm_HostAnswers), the duel's ask-AI callback's */
+   computer's, and a human's whose player left, the duel's ask-AI callback's */
 static int cm_DuelPick(const CMPARTY *p, const CMPARTYRUN *r, int s) {
   AICHAR *c = gm_FindChar(p->members[s]), *cut;
   CMMEMBERSTATE ci;
@@ -4449,7 +4449,7 @@ typedef struct CMAUCTIONLOG {
   int won;
   CMAUCTIONRUN a;
 } CMAUCTIONLOG;
-static CMAUCTIONLOG cm_AuctionLogs[4] = {{-1}, {-1}, {-1}, {-1}};
+static CMAUCTIONLOG cm_AuctionLogs[4] = {{.party = -1}, {.party = -1}, {.party = -1}, {.party = -1}};
 static int cm_AuctionLogNext;
 
 static const CMAUCTIONLOG *cm_AuctionLogOf(int party) {
@@ -5443,8 +5443,7 @@ void cm_EndSpecialTrack(void) {
 void cm_ApplySeason(void) {
   gm_ClockSeason(&ai_Time_rec);
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_PlantTextureSetHook);
-  d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
-                    (void (*)(D3OBJECT *))init_TextureSetHook);
+  d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_TextureSetHook);
   init_SetSeasonTextures();
 }
 /* 0x4e36a0, resets the 16 member states cm_MemberStates for the party m: each one fresh 1, ready / valid 0, textShown
@@ -5498,11 +5497,6 @@ void cm_ShowPartyTexts(CMPARTY *party) {
     }
   }
 }
-/* the port's: a member whom the party's host answers for (the computer callback cm_KindsArr[].askComputer): a
-   computer's character, and a human's whose player left the game (ai_HumanLeft), whom no machine answers for else,
-   so the party waited for him for ever (the original ended the game at a leave) */
-static int cm_HostAnswers(const AICHAR *c) { return !AICHAR_IS_HUMAN(c->kind) || ai_HumanLeft(c); }
-
 /* 0x4e3fe0, switches the scene mode on: stops the clock (sv_SetClockOff), then pauses the
    animation of every character of ch_List whose flags bit 4 (+0x8c) is not set */
 
@@ -6229,18 +6223,18 @@ static void cm_AskFight(CMPARTY *p) {
   cm_RunParty(p);
 }
 static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
-    [0] = {cm_ResolveNothing, 0, 0, 0, 1},
-    [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1},
-    [2] = {cm_ResolveTrial, cm_TrialAsked, cm_OpenTrial, cm_AskTrial, 1, cm_NextTrial},
+    [0] = {cm_ResolveNothing, 0, 0, 0, 1, 0, 0},
+    [1] = {cm_ResolveCouncil, cm_CouncilAsked, 0, cm_AskCouncil, 1, 0, 0},
+    [2] = {cm_ResolveTrial, cm_TrialAsked, cm_OpenTrial, cm_AskTrial, 1, cm_NextTrial, 0},
     [CM_PARTY_FIGHT] = {cm_ResolveFight, cm_FightAsked, cm_OpenFight, cm_AskFight, 0, cm_NextFight, cm_FightBusy},
-    [CM_PARTY_DUEL] = {cm_ResolveDuel, cm_DuelAsked, cm_OpenDuel, cm_AskDuel, 0, cm_NextDuel},
-    [5] = {cm_ResolveExecution, 0, 0, 0, 1},
-    [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
-    [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0},
-    [8] = {cm_ResolveDeath, cm_DeathAsked, cm_OpenDeath, cm_AskDeath, 0, cm_NextDeath},
-    [9] = {cm_ResolveBankruptcy, 0, 0, 0, 1},
-    [10] = {cm_ResolveAuction, cm_AuctionAsked, cm_OpenAuction, cm_AskAuction, 1, cm_NextAuction},
-    [11] = {cm_ResolveSale, 0, 0, 0, 1},
+    [CM_PARTY_DUEL] = {cm_ResolveDuel, cm_DuelAsked, cm_OpenDuel, cm_AskDuel, 0, cm_NextDuel, 0},
+    [5] = {cm_ResolveExecution, 0, 0, 0, 1, 0, 0},
+    [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1, 0, 0},
+    [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0, 0, 0},
+    [8] = {cm_ResolveDeath, cm_DeathAsked, cm_OpenDeath, cm_AskDeath, 0, cm_NextDeath, 0},
+    [9] = {cm_ResolveBankruptcy, 0, 0, 0, 1, 0, 0},
+    [10] = {cm_ResolveAuction, cm_AuctionAsked, cm_OpenAuction, cm_AskAuction, 1, cm_NextAuction, 0},
+    [11] = {cm_ResolveSale, 0, 0, 0, 1, 0, 0},
 };
 
 int cm_RunsShared(const CMPARTY *p) {

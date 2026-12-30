@@ -869,7 +869,7 @@ void ai_ArmGateGuards(
     CMPARTY *rec,
     unsigned char
         kind); /* 0x4d0cf0, arms the guards of the town gate event (the kind 0xb characters ai_KindBChars) */
-char cm_ClearKind3MaskCB(struct D3OBJECT *o); /* 0x4d0f80 */
+void cm_ClearKind3MaskCB(struct D3OBJECT *o); /* 0x4d0f80 */
 float gm_AddHealth(unsigned short id, int d); /* 0x4fca40 */
 
 void cm_SetupFightScene(
