@@ -4246,10 +4246,21 @@ void init_LeaveTownScene(void *bld) {
    (init_SetSeasonTextures / init_SetDetailLevel) and the fog factor ai_FloatOne - 0.01 * the detail byte; then the
    sky (sv_UpdateSkyPhase) and the prerender (the map only when no scene switch evicted the textures) */
 
+/* the port's: the town shown again by this machine alone (a building or a room left, the game screen entered), whose
+   bodies are shown as their visibility has them: a town body's is shared (ch.c ch_Obstacle), and the original showed
+   every one, on that machine only */
+static int init_TownShownHere;
+
+void init_AfterTownShown(void) {
+  init_TownShownHere = 1;
+  init_AfterTownLoad();
+  init_TownShownHere = 0;
+}
+
 void init_AfterTownLoad(void) {
   AIPLAYERREC *cam;
   AICHAR *c;
-  int inflated = 0, shown = 0;
+  int inflated = 0, hidden = 0;
   D3EVENT *events;
   int phase;
 
@@ -4274,15 +4285,15 @@ void init_AfterTownLoad(void) {
             inflated++;
           }
           if (c->scene->flags.hidden)
-            shown++;
-          ch_SetVisible(c->scene, 1);
+            hidden++;
+          ch_SetVisible(c->scene, !init_TownShownHere || !c->scene->flags.hidden);
           gm_SelectModelVariant(c);
         }
       }
       c++;
     } while (c < ai_Chars + INIT_CHARACTER_COUNT);
-    netsum_Trace("pres: step %u, the town shown again: %d town bodies inflated, %d hidden ones shown",
-                 netsum_Steps(), inflated, shown);
+    netsum_Trace("pres: step %u, the town shown again%s: %d town bodies inflated, %d hidden ones %s", netsum_Steps(),
+                 init_TownShownHere ? " here" : "", inflated, hidden, init_TownShownHere ? "left hidden" : "shown");
     if (phase == 1)
       init_TextureSet = 1;
     else if (phase == 0)

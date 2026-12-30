@@ -308,8 +308,8 @@ difference is reported at its minute; local are the flags word (its low-poly and
 What each machine showed is in its trace, as lines `pres: step <n>, ...` with the sim step they follow: the shown
 scene, the selected character, the camera object, its flight, the mouse camera, the focused object and the screens'
 depth at each change (sv.c `sv_TraceShown`), a character clicked, a building shown (f3init.c `init_ShowBuildingScene`)
-with the town bodies it showed or hid, the town shown again with the town bodies it loaded or showed, and a morph
-found cached or not made for a body without a mesh.
+with the town bodies it showed or hid, the town shown again with the town bodies it loaded and those it left hidden
+(`here`: by this machine alone) or showed, and a morph found cached or not made for a body without a mesh.
 
 Two machines' records compare like their logs: `zig build netsum-diff -- <folder> <folder>` names the first
 differing minute, its part, the first step whose bodies differ with those bodies' values (from the .ticks files)

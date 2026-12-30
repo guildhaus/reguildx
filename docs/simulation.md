@@ -49,6 +49,9 @@ The rules:
   too (chwalk.c `ch_ActFade`).
 - A path search's free cell range follows the terrain of the body's own scene (ch.c `ch_GetNewPath`), not the selected
   scene's, which is the one this machine shows.
+- A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
+  leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
+  group this machine shows (ch.c `ch_ActMove2Universe`).
 - A body that comes into the town from another scene faces the town walk queued after its move, with its walk's
   speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays
   on the machine that showed the interior.

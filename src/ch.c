@@ -2973,7 +2973,8 @@ void ch_ActMove2Universe(CHACTION *a) {
   ch->pos.y = 0;
   ch->pos.z = 0;
   ch_SetVisible(ch, 1);
-  if (cur == a->args[0]) {
+  /* the port's: not into the town, where the visibility is shared (ch_Obstacle) and the shown group each machine's */
+  if (cur == a->args[0] && a->args[0] != D3_DEFAULT_SCENE) {
     if ((ch->group != -1 && ch_CurrentGroup != ch->group) ||
         (ch_CurrentScriptGroup != -1 && ch_CurrentScriptGroup != ch->scriptGroup))
       ch_SetVisible(ch, 0);

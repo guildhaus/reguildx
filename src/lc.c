@@ -2602,7 +2602,7 @@ void ai_GameFrame(void) {
 
   season = gm_ClockSeason(&ai_Time_rec);
   d3t_BoxCornerIdx = -1;
-  init_AfterTownLoad();
+  init_AfterTownShown();
   if (init_TerrainDivide != 0) {
     d3fl_MakeDivide(d3_Terrain);
     init_TerrainDivide = 0;
@@ -9219,7 +9219,7 @@ void ai_EnterBuilding(AIBLD *b, int mainRoom) {
   ch_CurrentScriptGroup = -1;
   ai_PlayerBuilding = 0;
   sv_PanelShown = 0;
-  init_AfterTownLoad();
+  init_AfterTownShown();
   sv_CamPos_arr.x = view.pos.x;
   sv_CamPos_arr.y = view.pos.y;
   sv_CamPos_arr.z = view.pos.z;
@@ -9399,7 +9399,7 @@ void ai_EnterOwnBuilding(AIBLD *b) {
   evt_NoGroup = 0;
   ch_CurrentGroup = -1;
   ch_CurrentScriptGroup = -1;
-  init_AfterTownLoad();
+  init_AfterTownShown();
   sv_CamPos_arr.x = view.pos.x;
   sv_CamPos_arr.y = view.pos.y;
   sv_CamPos_arr.z = view.pos.z;
