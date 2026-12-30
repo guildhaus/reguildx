@@ -179,9 +179,10 @@ left takes no part, and the others run the day's steps without it.
   every living character (`main_SettleRound`: its buildings' round sums, stores and wear, the wages with the unhappy
   workers' quits 0x33 and thefts 0x34, the graveyards' turn `gv_GraveyardTurn` with its grave orders in place and its
   notices, the town's handover of the buildings of characters without a home), the characters' day
-  (`gm_DailyCharacters`: the deaths, the births with their baptisms, the population; its news notices), the worth mood,
-  the incomes (taxes, the income histories, the clears of the round sums), the town offices recalculated, the upkeep,
-  the wages and the office check (`amt_CheckOffices`: the holders who no longer fit lose their office, the town offices,
+  (`gm_DailyCharacters`: the deaths, the births with their baptisms, the population; its news notices; a newborn's
+  change to a child waits for the pass's next pump, where the original's queue came back), the worth mood, the incomes
+  (taxes, the income histories, the clears of the round sums), the town offices recalculated, the upkeep, the wages
+  and the office check (`amt_CheckOffices`: the holders who no longer fit lose their office, the town offices,
   the deputies and the office 0x22 elected; a town's missing building is built in place on a site of the town scene,
   which a network game shows alike on every machine; the news are notices), in the original's order. Every message
   before the barrier is in the incomes and cleared by them, every one after it is kept.

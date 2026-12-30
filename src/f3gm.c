@@ -2264,30 +2264,51 @@ float gm_HealthRatio(AICHAR *c) {
    w00a has reached f020 - 1 and that has a model gets the model "stallbursche_MANN" / "magd_FRAU" by its sex;
    then the population step.
    The port's: every machine runs it in the round's region at the day's barrier (main.c main_DayIncomes):
-   its sends, the created characters and the deaths in place, its draws from the round's stream */
+   its sends, the created characters and the deaths in place, its draws from the round's stream; the kind
+   changes wait for the next pump (gm_SendGrownKinds) */
+
+/* the kind 0x12 characters (their slots) whose change to 8 waits for gm_SendGrownKinds */
+static unsigned short gm_GrownKinds[0x300];
+static int gm_GrownKindCount;
+
+/* sends the waiting kind changes. @original 0x4fc920 queued them (cm_QueueSend) and single player, offline, applied
+   its queue only at the next sv_PumpNet: the second loop's every 0x40 messages (0x4fc99c) or a birth's wait for its
+   child (gm_PartnerStep, 0x4fccc0), so the second loop's kind test (0x4fc9a7) read 0x12, no step, for the characters
+   before it; the round's region applies a send in place, so the changes go at those pumps */
+static void gm_SendGrownKinds(void) {
+  int i, v;
+
+  for (i = 0; i < gm_GrownKindCount; i++) {
+    v = 8;
+    cm_BeginFieldBlock(&ai_Chars[gm_GrownKinds[i]], ai_Chars[gm_GrownKinds[i]].netId);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &v);
+    cm_SendFieldDeltas();
+  }
+  gm_GrownKindCount = 0;
+}
 
 void gm_DailyCharacters(void) {
   AICHAR *c;
   int i, v;
 
   gm_NetMsgCount = 0;
+  gm_GrownKindCount = 0;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (gm_NetMsgCount > 0x40) {
+      gm_SendGrownKinds();
       cm_PumpSends();
       gm_NetMsgCount = 0;
     }
     if (ai_Chars[i].kind == 0x12) { /* c->kind, read through the record */
-      v = 8;
-      cm_BeginFieldBlock(&ai_Chars[i], c->netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &v);
-      cm_SendFieldDeltas();
+      gm_GrownKinds[gm_GrownKindCount++] = (unsigned short)i;
       gm_NetMsgCount++;
     }
   }
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (gm_NetMsgCount > 0x40) {
+      gm_SendGrownKinds();
       cm_PumpSends();
       gm_NetMsgCount = 0;
     }
@@ -2304,6 +2325,9 @@ void gm_DailyCharacters(void) {
     }
   }
   gm_PopulationStep();
+  /* @original the rest went at the population step's first wait for a created character or later, after every
+     read of these kinds */
+  gm_SendGrownKinds();
   gm_NetMsgCount = 0;
 }
 /* the port's (docs/events.md, the shared events): the death 0x72 is a shared kind, so where a shared region runs
@@ -2432,6 +2456,7 @@ void gm_PartnerStep(AICHAR *c) {
         t = o->bld2 != 0 ? o->bld2->id : -1;
       mate = c;
     }
+    gm_SendGrownKinds(); /* @original the wait below pumped the queue, the kind changes before the child */
     h = cm_SendCreateCharacter(AICHAR_CHILD, o->netId, c->netId, 0, t, 0, 0, arg);
     cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: in place in the round's region, done at once */
     if (cm_GetSlotState(h) == CM_SLOT_REFUSED)
