@@ -8558,7 +8558,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
   while (sv_RunFrame(ai_MoneyExchangeWindow, 0x677c7) != 0) {
     for (payment = he_FindEvent(1, 0, HE_GELDBOTE); payment != 0;
          payment = he_NextEvent())
-      if (payment->bldId == bank->id)
+      if (payment->moneyMessenger.building == bank->id)
         break;
     d2_SetForm(win, 2);
     io_PrintText((intptr_t)"$C");
@@ -8567,7 +8567,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
       io_PrintText(TXT_MN_GELDWECHSEL_GEBER_EINLEITUNG + 1);
     else
       io_PrintText(TXT_MN_GELDWECHSEL_GEBER_UNTERWEGS,
-                   ai_Towns[payment->messengerTown].name);
+                   ai_Towns[payment->moneyMessenger.town].name);
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     d2_ClearPointerItems();

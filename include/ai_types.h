@@ -1556,7 +1556,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     } graveWork;
     struct
     { /* the payment message 0x27 (lc.c ai_MoneyMessengerWindow); the payment
-         event keeps its words 0x54 further on (he.c HEEVENT.ev27*) */
+         event keeps its words 0x54 further on (HEEVENT.moneyMessenger) */
       int bld; /* 0x58, the bank the money goes out from (AIBLD.id) */
       unsigned char
           town; /* 0x5c (reguild: player), the town slot (ai_Towns) whose money it pays out */

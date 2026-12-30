@@ -4156,8 +4156,8 @@ void he_RunKredit(HEEVENT *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x55cb00, the run handler of the event 0x24 (HEEVENT.ev24*): stage 0 counts daysLeft down; once it is below 0 and the
-   character HEEVENT.ownerCh is found, a player character (kind 6 / 7) gets the long message 0x26 (to and arg[0] the
+/* 0x55cb00, the run handler of the event 0x24 (HEEVENT.masterExam): stage 0 counts runsLeft down; once it is below 0
+   and the character is found, a player character (kind 6 / 7) gets the long message 0x26 (to and arg[0] the
    character, from -1, now, flags 9), the character's job becomes professionTitle - 1 (cm_SendSetJob) and the event is
    freed. Stages -2 / -1 free the event.
    Its message's flag 0x10 has it run once a round (he.c he_RunRoundEvents), so it counts rounds.
@@ -4172,17 +4172,17 @@ void he_RunMasterExam(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    w->examRunsLeft--;
-    c = gm_FindChar(e->ownerCh);
-    if (w->examRunsLeft < 0 && c != 0) {
+    w->masterExam.runsLeft--;
+    c = gm_FindChar(e->masterExam.character);
+    if (w->masterExam.runsLeft < 0 && c != 0) {
       if (AICHAR_IS_HUMAN(c->kind)) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_MEISTER_BESTANDEN;
-        msg.to = e->ownerCh;
+        msg.to = e->masterExam.character;
         msg.fromId = -1;
         msg.flags = 9;
         msg.time = ai_Clock;
-        msg.arg[0] = e->ownerCh;
+        msg.arg[0] = e->masterExam.character;
         cm_SendLongMessage(&msg);
       } else
         cm_SendSetJob(c->netId, c->professionTitle - 1);
@@ -4199,10 +4199,10 @@ void he_RunMasterExam(HEEVENT *e) {
 /* the master exam announcement e still holds: its character a human still in the game, told that his title period is
    served (he_RunTitleDue) and in the job he was asked in */
 static int he_ExamNoticeHolds(HEEVENT *e) {
-  AICHAR *c = gm_FindChar(e->ownerCh);
+  AICHAR *c = gm_FindChar(e->examNotice.character);
 
   return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c) && (c->flags1c8 & AI_CHF_TITLE_TOLD) != 0 &&
-         c->professionTitle == e->examNoticeJob;
+         c->professionTitle == e->examNotice.job;
 }
 
 /* the port's alloc handler of the master exam announcement 0x25: he_RunDueNow, and a human is asked at once (the
@@ -4210,18 +4210,19 @@ static int he_ExamNoticeHolds(HEEVENT *e) {
    leaves the game: without an end of its own, as the original's box waited for its click, due at once, so that it
    looks each minute whether it still holds */
 void he_AllocExamNotice(HEEVENT *e) {
-  AICHAR *c = gm_FindChar(e->ownerCh);
+  AICHAR *c = gm_FindChar(e->examNotice.character);
 
   he_RunDueNow(e);
   if (c == 0 || !AICHAR_IS_HUMAN(c->kind))
     return;
-  e->examNoticeJob = c->professionTitle;
+  e->examNotice.job = c->professionTitle;
   he_AskQuestion(e, 0);
 }
 
 /* 0x55cc10's stage 0, the window of the master exam announcement 0x25 (he.h HEWINDOW): the event box
-   "Berufe\Messagebox_Meisterpruefung" (picture 0x5fd); for the character HEEVENT.ownerCh the training voice of its
-   title group (gm_TitleGroup of its professionTitle: the "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH" variant group
+   "Berufe\Messagebox_Meisterpruefung" (picture 0x5fd); for the character HEEVENT.examNotice.character the training
+   voice of its title group (gm_TitleGroup of its professionTitle: the "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH"
+   variant group
    - 1, from the ADDON_ bank for the groups above 12) and the text 0x159a (the character, the text 0x1556 + the next
    rank, the group's text from 0x159b, 0x15ab for a woman) */
 static void he_ExamNoticeWindow(HEEVENT *ev) {
@@ -4232,7 +4233,7 @@ static void he_ExamNoticeWindow(HEEVENT *ev) {
   he_OpenEventSlot(ev, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5fd);
   if (he_View(ev)->slot == 0)
     return;
-  c = gm_FindChar(ev->ownerCh);
+  c = gm_FindChar(ev->examNotice.character);
   if (c == 0)
     return;
   next = gm_TitleRank(c->professionTitle) + 1;
@@ -4267,7 +4268,7 @@ static void he_ExamNoticeClick(HEEVENT *ev, int answer) {
 
   if (answer != HE_ANSWER_YES)
     return;
-  c = gm_FindChar(ev->ownerCh);
+  c = gm_FindChar(ev->examNotice.character);
   if (c != 0 && c->residence != 0) {
     o = gm_Query((void *)AI_BLD_OBJECTS(c->residence), 2, 0, ob_ARBEITSZIMMER, 6);
     if (o != 0)
@@ -4301,7 +4302,7 @@ void he_AllocMasterExamPass(HEEVENT *e) {
 
   for (i = 0; i <= he_EventTop; i++)
     if (&he_Evts[i] != e && (unsigned char)he_Evts[i].kind == HE_MEISTER_BESTANDEN &&
-        he_Evts[i].ownerCh == e->ownerCh) {
+        he_Evts[i].examPassed.character == e->examPassed.character) {
       he_FreeEvent(e);
       return;
     }
@@ -4312,7 +4313,7 @@ static int he_ExamPassedHolds(HEEVENT *e) {
   AICHAR *own = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
 
   return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
-         gm_FindChar(e->ownerCh) != 0;
+         gm_FindChar(e->examPassed.character) != 0;
 }
 
 /* 0x55ce60's stages 0 and 1, the window of the passed master exam 0x26 (he.h HEWINDOW): the certificate
@@ -4324,7 +4325,7 @@ static void he_ExamPassedWindow(HEEVENT *e) {
   int group, rank, sexText;
   char bank[0x40];
 
-  c = gm_FindChar(e->ownerCh);
+  c = gm_FindChar(e->examPassed.character);
   if (c == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Berufe\\Meisterpruefung_BESTANDEN", 0x5ec);
@@ -4333,11 +4334,11 @@ static void he_ExamPassedWindow(HEEVENT *e) {
   d2_SetForm(he_View(e)->slot->win, 0);
   d2_CentreViewWindows(he_View(e)->slot->win);
   sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
-  group = gm_TitleGroup(x->examPassJob);
-  rank = gm_TitleRank(x->examPassJob) + 1;
+  group = gm_TitleGroup(x->examPassed.job);
+  rank = gm_TitleRank(x->examPassed.job) + 1;
   d2_SetForm(he_View(e)->slot->win, 1);
   io_PrintText(TXT_BERUF_URKUNDE, ai_Towns[ai_TownSlot].townName,
-               &e->start, x->examPassNewJob + sexText,
+               &e->start, x->examPassed.newJob + sexText,
                (int)((float)((rank - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
                group + TXT_BERUF_BERUFSKLASSEN);
   sprintf(bank, "brk_%02i", group);
@@ -4374,7 +4375,7 @@ static void he_ExamPassedWindow(HEEVENT *e) {
   snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
 }
 
-/* 0x55ce60, the run handler of the passed master exam, event 0x26 (HEEVENT.examPass*), on the player's own machine
+/* 0x55ce60, the run handler of the passed master exam, event 0x26 (HEEVENT.examPassed), on the player's own machine
    (ai_PlayerId is HEEVENT.chr) while a game runs and once started; the first run notes the character's job and
    newJob = job - 1. Stage 0 opens the event box "Berufe\Meisterpruefung_BESTANDEN" (none: the event is freed),
    prints the text 0x15c3 (the player's name, now, the new job's title text 0x130 + newJob (0x18f for a woman), the
@@ -4403,16 +4404,16 @@ void he_RunMasterExamPassed(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    c = gm_FindChar(e->ownerCh);
-    if (x->examPassNewJob == 0) {
-      x->examPassJob = c->professionTitle;
-      x->examPassNewJob = c->professionTitle - 1;
+    c = gm_FindChar(e->examPassed.character);
+    if (x->examPassed.newJob == 0) {
+      x->examPassed.job = c->professionTitle;
+      x->examPassed.newJob = c->professionTitle - 1;
     }
     sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
-    cm_SendSetJob(c->netId, x->examPassNewJob);
+    cm_SendSetJob(c->netId, x->examPassed.newJob);
     if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER) {
       txt_Format(text, TXT_NEV_BEFOERDERUNG_BERUF, c->id,
-                 x->examPassJob + sexText, x->examPassNewJob + sexText);
+                 x->examPassed.job + sexText, x->examPassed.newJob + sexText);
       for (i = 0; i < 768; i++) {
         o = &ai_Chars[i];
         if (AICHAR_IS_HUMAN(o->kind) && o->netId != c->netId)
@@ -4441,7 +4442,7 @@ void he_RunMasterExamPassed(HEEVENT *e) {
 void he_AllocMoneyMessenger(HEEVENT *e) {
   AIBLD *b;
 
-  b = gm_BuildQuery(1, 1, e->bldId);
+  b = gm_BuildQuery(1, 1, e->moneyMessenger.building);
   if (b != 0) {
     gm_BuildingSkill(b, 0x10, 1);
     e->end = ai_Clock;
@@ -4453,8 +4454,8 @@ void he_AllocMoneyMessenger(HEEVENT *e) {
 }
 /* 0x55d390, the run handler of the event type 0x27 (a payment from a player into a building): stages -2 / -1 free the
    record, a later stage leaves it; at stage 0 the building HEEVENT.bldId (none: freed) gets the amount in the paying
-   player's money good (cm_SendExSellObject, the good GMTOWN.moneyGood of the town slot HEEVENT.messengerTown), the
-   event character the news 0x190b (the player's name, the amount); then the record is freed. The port's: a shared
+   player's money good (cm_SendExSellObject, the good GMTOWN.moneyGood of the town slot HEEVENT.moneyMessenger.town),
+   the event character the news 0x190b (the player's name, the amount); then the record is freed. The port's: a shared
    kind, run in the events' region on every machine: the sale in place, the news a notice */
 void he_RunMoneyMessenger(HEEVENT *e) {
   HEEVENT *p = e;
@@ -4467,13 +4468,13 @@ void he_RunMoneyMessenger(HEEVENT *e) {
     he_FreeEvent(e);
     break;
   case 0:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->moneyMessenger.building);
     if (b != 0) {
       txt_Format(text, TXT_MN_GELDWECHSEL_GEBER_EVENTS,
-                 ai_Towns[p->messengerTown].name, p->messengerAmount);
+                 ai_Towns[p->moneyMessenger.town].name, p->moneyMessenger.amount);
       he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5ff, (char *)0);
-      cm_SendExSellObject(b->id, -1, ai_Towns[p->messengerTown].moneyGood,
-                          p->messengerAmount, ai_TownSlot, 0);
+      cm_SendExSellObject(b->id, -1, ai_Towns[p->moneyMessenger.town].moneyGood,
+                          p->moneyMessenger.amount, ai_TownSlot, 0);
     }
     he_FreeEvent(e);
     break;
@@ -4663,7 +4664,7 @@ void he_RunHarvest(HEEVENT *e) {
   }
 }
 /* 0x55dbe0, the run handler of the dismissal event 0x31 ("Entlassen"): stages -2 / -1 free the record, a later stage
-   leaves it. At stage 0 the worker HEEVENT.dismissWorker (missing or dead: stage -1) loses its building
+   leaves it. At stage 0 the worker HEEVENT.dismissal.worker (missing or dead: stage -1) loses its building
    (AICHAR.workplace is sent as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 -
    the liking when that is above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to
    its home object, else into the building); the record is freed.
@@ -4682,7 +4683,7 @@ void he_RunDismissal(HEEVENT *ev) {
     he_FreeEvent(ev);
     break;
   case 0:
-    c = gm_FindChar(d->dismissWorker);
+    c = gm_FindChar(d->dismissal.worker);
     if (c == 0 || c->lifeState == 0) {
       ev->stage = -1;
       return;
@@ -4713,25 +4714,24 @@ void he_RunDismissal(HEEVENT *ev) {
                clears it (cm_SendSetField of the field); the meaning is a reasoned guess */
 
 /* 0x55dd70, the allocation handler of the event type 0x32 (the promotion, its run handler 0x55de30): when another record of
-   the type 0x32 is already running for the same figure (+0xac) this one is freed; else +0xb0 = -1, the due clock is now + 1
-   second and a figure that does not exist frees the record; a record with the option bit 2 sends the field 0x1cc / 4 /
-   HE_PROMOTION_BIT to the figure. The port's: a shared kind, its alloc in the events' region on every machine, the
-   field in place */
+   the type 0x32 is already running for the same figure (HEEVENT.promotion.character) this one is freed; else the due
+   clock is now + 1 second and a figure that does not exist frees the record; a record with the option bit 2 sends the
+   field 0x1cc / 4 / HE_PROMOTION_BIT to the figure. The port's: a shared kind, its alloc in the events' region on every
+   machine, the field in place */
 
 void he_AllocPromotion(HEEVENT *j) {
   HEEVENT *e;
   AICHAR *p;
 
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0; e = he_NextEvent()) {
-    if (e != j && j->promoteCh == e->promoteCh) {
+    if (e != j && j->promotion.character == e->promotion.character) {
       he_FreeEvent(j);
       return;
     }
   }
-  j->dropSlot = -1;
   j->end = ai_Clock;
   gm_AddTime(&j->end, 0, 0, 1);
-  p = gm_FindChar(j->promoteCh);
+  p = gm_FindChar(j->promotion.character);
   if (p == 0) {
     he_FreeEvent(j);
     return;
@@ -4739,17 +4739,17 @@ void he_AllocPromotion(HEEVENT *j) {
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, HE_PROMOTION_BIT, 0);
 }
 /* 0x55de30, the run handler of the promotion event 0x32 (its alloc handler he_AllocPromotion), by its stage (the jump
-   table 0x55e168 after the code); it waits for the event's send slot, needs the character HEEVENT.promoteCh (missing:
-   freed) and, while the character's model stands in a building, that it is the event's building HEEVENT.from. Stage 0:
-   with the option 2 the old rank is dropped (gm_DropRank, its slot to dropSlot). Stage 1 (not with the option 4): once
-   the drop is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene character runs. Stage 3,
-   once it runs none: the scene character is made anew in its scene at its place and angles (gm_CreateCharModel, keeping
-   its groups and the object in its right hand) and plays "Effekte/befoerdern.esc" there. Stages 2 / 3 without a scene
-   character and 3 / -2 / -1 end the event: with the option 2 HE_PROMOTION_BIT is cleared again, the record is freed.
-   The port's: a shared kind, run in the events' region on every machine: the rank drop, the post and the field in
-   place, no wait for their slots. The script stage 3 waited for is each machine's display, whose "exit" function the
-   stop of stage 2 ran (evt.c evt_Stop): one still running is stopped for good, so that every machine makes the model
-   anew in the same run */
+   table 0x55e168 after the code); it waits for the event's send slot, needs the character HEEVENT.promotion.character
+   (missing: freed) and, while the character's model stands in a building, that it is the event's building HEEVENT.from.
+   Stage 0: with the option 2 the old rank is dropped (gm_DropRank, which the port applies in place). Stage 1 (not with
+   the option 4): once the drop is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene
+   character runs. Stage 3, once it runs none: the scene character is made anew in its scene at its place and angles
+   (gm_CreateCharModel, keeping its groups and the object in its right hand) and plays "Effekte/befoerdern.esc" there.
+   Stages 2 / 3 without a scene character and 3 / -2 / -1 end the event: with the option 2 HE_PROMOTION_BIT is cleared
+   again, the record is freed. The port's: a shared kind, run in the events' region on every machine: the rank drop, the
+   post and the field in place, no wait for their slots. The script stage 3 waited for is each machine's display, whose
+   "exit" function the stop of stage 2 ran (evt.c evt_Stop): one still running is stopped for good, so that every
+   machine makes the model anew in the same run */
 void he_RunPromotion(HEEVENT *e) {
   AICHAR *c;
   AIBLD *b;
@@ -4760,7 +4760,7 @@ void he_RunPromotion(HEEVENT *e) {
   D3VECTOR4 pos;
   D3VECTOR4 rot;
 
-  c = gm_FindChar(e->promoteCh);
+  c = gm_FindChar(e->promotion.character);
   if (c == 0) {
     he_FreeEvent(e);
     return;
@@ -4771,7 +4771,6 @@ void he_RunPromotion(HEEVENT *e) {
   switch (e->stage) {
   case 0:
     gm_DropRank(c);
-    e->dropSlot = -1;
     e->stage++;
     return;
   case 1:
@@ -4842,13 +4841,14 @@ void he_RunPromotion(HEEVENT *e) {
     return;
   }
 }
-/* 0x55e180, the allocation handler of the event 0x33 (a worker quits, he_RunWorkerQuits): the character HEEVENT.ownerCh
-   must exist and not be kind 0x14, else the record is freed; the due clock is the start clock */
+/* 0x55e180, the allocation handler of the event 0x33 (a worker quits, he_RunWorkerQuits): the character
+   HEEVENT.workerQuits.character must exist and not be kind 0x14, else the record is freed; the due clock is the start
+   clock */
 
 void he_AllocWorkerQuits(HEEVENT *ev) {
   AICHAR *c;
 
-  c = gm_FindChar(ev->ownerCh);
+  c = gm_FindChar(ev->workerQuits.character);
   if (c != 0 && c->kind != AICHAR_UNDEAD) {
     ev->end = ev->start;
     return;
@@ -4856,13 +4856,13 @@ void he_AllocWorkerQuits(HEEVENT *ev) {
   he_FreeEvent(ev);
 }
 /* 0x55e1d0, the run handler of the event 0x33 (its alloc handler he_AllocWorkerQuits), a worker who quits: stages -2 / -1 free
-   the record, a later stage leaves it. At stage 0 the character HEEVENT.ownerCh must still work in a building
-   (AICHAR.workplace) whose owner it likes -26 or less (gm_Opinion), else the record is freed. It is cleared and halted,
-   loses its building (AICHAR.workplace sent as 0) and is sent home (gm_CharacterHome: to its home object, else into the
-   building; the walk tag "Entlassen"); the owner's liking of it drops by 5 and the owner gets the message box 0x1bac
-   (the character, the building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the record is
-   freed. The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is
-   the one the worker had before his field cleared it, its news a notice */
+   the record, a later stage leaves it. At stage 0 the character HEEVENT.workerQuits.character must still work in a
+   building (AICHAR.workplace) whose owner it likes -26 or less (gm_Opinion), else the record is freed. It is cleared
+   and halted, loses its building (AICHAR.workplace sent as 0) and is sent home (gm_CharacterHome: to its home object,
+   else into the building; the walk tag "Entlassen"); the owner's liking of it drops by 5 and the owner gets the message
+   box 0x1bac (the character, the building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the
+   record is freed. The port's: a shared kind, run in the events' region on every machine: its sends in place, so the
+   building is the one the worker had before his field cleared it, its news a notice */
 void he_RunWorkerQuits(HEEVENT *ev) {
   AICHAR *c;
   AIBLD *b;
@@ -4877,7 +4877,7 @@ void he_RunWorkerQuits(HEEVENT *ev) {
     he_FreeEvent(ev);
     break;
   case 0:
-    c = gm_FindChar(ev->ownerCh);
+    c = gm_FindChar(ev->workerQuits.character);
     if (c == 0 || (b = c->workplace) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(ev);
       return;
@@ -4903,7 +4903,7 @@ void he_RunWorkerQuits(HEEVENT *ev) {
   }
 }
 /* 0x55e3d0, the run handler of the event 0x34 (its alloc handler he_AllocDueIsStart), a worker who steals: stages -2 / -1 free
-   the record, a later stage leaves it. At stage 0 the character HEEVENT.ownerCh must work in a building
+   the record, a later stage leaves it. At stage 0 the character HEEVENT.workerTheft.character must work in a building
    (AICHAR.workplace) whose owner it likes -26 or less (gm_Opinion), else the record is freed. One good of the
    building's store (the object 0x2a, else 0x116; up to 0x20 goods of its list) is picked at random and taken out of the
    store (cm_SendExSellObject to nobody, one piece); the event character gets the message box 0x1bb9 (the building, the
@@ -4925,7 +4925,7 @@ void he_RunWorkerTheft(HEEVENT *e) {
     he_FreeEvent(e);
     break;
   case 0:
-    c = gm_FindChar(e->ownerCh);
+    c = gm_FindChar(e->workerTheft.character);
     if (c == 0 || (b = c->workplace) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(e);
       return;
@@ -5095,12 +5095,12 @@ void he_RunBribeJailer(HEEVENT *e) {
   }
 }
 
-/* 0x55e9d0, the allocation handler of the daily routine event 0x3a (he_PostEvent3a posts it at the start of the day): its words +0xb0 = 3 and +0xac = 0, the start and end clocks are now, the end clock set to 6:15 (gm_SetTime) */
+/* 0x55e9d0, the allocation handler of the daily routine event 0x3a (he_PostEvent3a posts it at the start of the day):
+   next = 0, the start and end clocks are now, the end clock set to 6:15 (gm_SetTime) */
 void he_AllocRoutine(HEEVENT *ev) {
   HEEVENT *r = ev;
 
-  r->routineStep = 3;
-  r->routineChrIdx = 0;
+  r->routine.next = 0;
   gm_ClockSeason(&ai_Clock);
   ev->end = ai_Clock;
   ev->start = ai_Clock;
@@ -5274,7 +5274,7 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
   *objId = o->objId;
   return AI_BLD_VIEW(blds[pick])->object != 0;
 }
-/* 0x55efc0, the run handler of the daily routine event 0x3a (HEEVENT.routine*, its alloc handler he_AllocRoutine):
+/* 0x55efc0, the run handler of the daily routine event 0x3a (HEEVENT.routine, its alloc handler he_AllocRoutine):
    stages -2 / -1 free the record. Every character with a job or a title, a building and a model counts.
    Stage 0, the morning: the first character not yet sent (flags1c8 bit 0x1000) whose workplace (he_FigureContact)
    is not where it was sent last is sent to work: into a home or a building without a 3D object it moves at once
@@ -5349,7 +5349,7 @@ void he_RunRoutine(HEEVENT *ev) {
           cm_RequestChrMove(c->netId, bld, contact, "");
           c->flags1c8 |= AI_CHF_SENT_TO_WORK;
         }
-        r->routineChrIdx = i;
+        r->routine.next = i;
       }
     }
     if (count != 0) {
@@ -5375,7 +5375,7 @@ void he_RunRoutine(HEEVENT *ev) {
       ev->end = ai_Clock;
       gm_SetTime(&ev->end, (unsigned char)gm_DayEndHours[season], 0, 0);
       ev->stage = 1;
-      r->routineChrIdx = 0;
+      r->routine.next = 0;
     }
     return;
   case 1:
@@ -5417,7 +5417,7 @@ void he_RunRoutine(HEEVENT *ev) {
           }
           sent[i] = 1;
           cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
-          r->routineChrIdx = i;
+          r->routine.next = i;
           count++;
         }
       }
@@ -5446,7 +5446,7 @@ void he_RunRoutine(HEEVENT *ev) {
           sent[i] = 1;
           cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
           count++;
-          r->routineChrIdx = i;
+          r->routine.next = i;
         }
       }
     }
@@ -6188,7 +6188,7 @@ static void he_PayRansom(HEEVENT *ev, AICHAR *victim, AICHAR *master, AIBLD *b, 
   ev->stage = 3;
 }
 
-/* 0x5614c0, the run handler of the ransom demand event 0x3e (HEEVENT.ransomDemand*; he_RunRansom sends its message,
+/* 0x5614c0, the run handler of the ransom demand event 0x3e (HEEVENT.ransomDemand; he_RunRansom sends its message,
    alloc handler he_AllocBribeOrRansom): no victim or master: freed. A victim that is no player character (kind 6 / 7)
    decides when the event is due (stage 2). Stage 0 opens the window "locations\diebesgilde\Diebesgilde_Loesegeld_Msg"
    with the demand 0x19cb; stage 1 waits for its click: 0 pays (the master is told 0x19d4, the guild's hostage field is

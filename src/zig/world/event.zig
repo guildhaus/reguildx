@@ -87,7 +87,17 @@ pub const Event = extern struct {
             kinds.ransom => "ransom",
             kinds.ransom_demand => "ransom_demand",
             kinds.burglary => "burglary",
+            kinds.master_exam => "master_exam",
+            kinds.exam_notice => "exam_notice",
+            kinds.exam_passed => "exam_passed",
+            kinds.money_messenger => "money_messenger",
+            kinds.dismissal => "dismissal",
+            kinds.promotion => "promotion",
+            kinds.worker_quits => "worker_quits",
+            kinds.worker_theft => "worker_theft",
+            kinds.routine => "routine",
             kinds.history,
+            kinds.market_supervisor,
             kinds.production_done_news,
             kinds.wall,
             kinds.mission_check,
@@ -133,9 +143,19 @@ pub const kinds = struct {
     pub const demolition = 0x20;
     pub const purchase_offer = 0x21;
     pub const loan = 0x23;
+    pub const master_exam = 0x24;
+    pub const exam_notice = 0x25;
+    pub const exam_passed = 0x26;
+    pub const money_messenger = 0x27;
     pub const harvest = 0x28;
+    pub const dismissal = 0x31;
+    pub const promotion = 0x32;
+    pub const worker_quits = 0x33;
+    pub const worker_theft = 0x34;
     pub const carousal = 0x38;
     pub const bribe = 0x39;
+    pub const routine = 0x3a;
+    pub const market_supervisor = 0x3b;
     pub const kidnap = 0x3c;
     pub const ransom = 0x3d;
     pub const ransom_demand = 0x3e;
@@ -210,6 +230,15 @@ pub const KindData = extern union {
     ransom: Ransom,
     ransom_demand: RansomDemand,
     burglary: Burglary,
+    master_exam: MasterExam,
+    exam_notice: ExamNotice,
+    exam_passed: ExamPassed,
+    money_messenger: MoneyMessenger,
+    dismissal: Dismissal,
+    promotion: Promotion,
+    worker_quits: WorkerQuits,
+    worker_theft: WorkerTheft,
+    routine: Routine,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -723,4 +752,71 @@ pub const Burglary = extern struct {
     watch: i32,
     /// that patrol's start building, which counts the reward
     guard_building: i32,
+};
+
+/// a character's master exam (he_c.c he_RunMasterExam)
+pub const MasterExam = extern struct {
+    /// the netId of the character examined
+    character: i32,
+    pad04: [8]u8,
+    /// the runs left: counted down once per run, below 0 the event ends
+    runs_left: i32,
+};
+
+/// the announcement of a master exam (he_c.c he_RunMasterExamNotice)
+pub const ExamNotice = extern struct {
+    /// the netId of the character asked
+    character: i32,
+    /// its job when asked
+    job: i32,
+};
+
+/// a passed master exam (he_c.c he_RunMasterExamPassed)
+pub const ExamPassed = extern struct {
+    /// the netId of the character
+    character: i32,
+    /// the character's job when the record first ran
+    job: u8,
+    /// the job it gets: job - 1; 0 until the first run sets both
+    new_job: u8,
+};
+
+/// a money messenger paying out a bank's money in a town (he_c.c he_RunMoneyMessenger)
+pub const MoneyMessenger = extern struct {
+    /// the bank the money goes out from
+    building: i32,
+    /// the town slot whose money it pays out
+    town: u8,
+    /// the amount, the messenger's fee taken
+    amount: i32,
+};
+
+/// a worker's dismissal (he_c.c he_RunDismissal)
+pub const Dismissal = extern struct {
+    /// the worker's netId
+    worker: i32,
+};
+
+/// a character's promotion (he_c.c he_RunPromotion)
+pub const Promotion = extern struct {
+    /// the netId of the character promoted
+    character: i32,
+};
+
+/// a worker giving notice (he_c.c he_RunWorkerQuits)
+pub const WorkerQuits = extern struct {
+    /// the worker's netId
+    character: i32,
+};
+
+/// a worker hired away by another master (he_c.c he_RunWorkerTheft)
+pub const WorkerTheft = extern struct {
+    /// the worker's netId
+    character: i32,
+};
+
+/// the town's daily routine over the characters (he_c.c he_RunRoutine)
+pub const Routine = extern struct {
+    /// the ai_Chars index of the last character sent, 0 at the start
+    next: i32,
 };

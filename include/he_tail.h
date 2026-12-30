@@ -25,8 +25,6 @@
           int partner2; /* +0x04, of a pair event the second partner's netId */
           int id2; /* +0x04, a second id: a building (kind 100) or a character (kind 0x89) as
                       sv_SpeakPicked looks them up */
-          int examNoticeJob; /* +0x04, the port's: of the master exam announcement 0x25 its character's job when
-                                asked (he_RunMasterExamNotice) */
         };
         int id3; /* +0x08, a third word: of the blackmail event (he_AllocBlackmail) its variant 0 / 1 / 2 */
         int unkb8; /* +0x0c, a job-kind specific payload word: of a harvest job (0x28) the
@@ -227,32 +225,6 @@
     char awardPad0e[2];
     int awardCh; /* +0x10, the netId of the character who gets the office (gm_FindChar) */
     int awardOffice; /* +0x14, the office kind 0x23 .. 0x25 (the voice and news by it) */
-  };
-  struct { /* of the event 0x24 (he_AllocDueIsStart / he_RunMasterExam); the
-              character is HEEVENT.ownerCh */
-    char examPad00[0xc];
-    int examRunsLeft; /* +0x0c, the runs left: counted down once per run, below 0 the event ends */
-  };
-  struct {             /* of the dismissal event 0x31 (he_AllocDueInOne /
-                          he_RunDismissal) */
-    int dismissWorker; /* +0x00, the netId of the worker dismissed (gm_FindChar) */
-  };
-  struct { /* of the payment event 0x27 (he_AllocMoneyMessenger /
-              he_RunMoneyMessenger); the building is HEEVENT.bldId */
-    char messengerPad00[0x4];
-    unsigned char
-        messengerTown; /* +0x04 (reguild: ev27Payer), the town slot (ai_Towns) whose money it pays (AIMSG.payment.town;
-                     lc.c ai_MoneyExchangeWindow names it) */
-    char messengerPad05[3];
-    int messengerAmount; /* +0x08, the amount paid */
-  };
-  struct { /* of the passed master exam event 0x26 (he_AllocMasterExamPass /
-              he_RunMasterExamPassed); the character is HEEVENT.ownerCh */
-    char examPassPad00[0x4];
-    unsigned char
-        examPassJob; /* +0x04, the character's job (AICHAR.professionTitle) when the event first ran */
-    unsigned char
-        examPassNewJob; /* +0x05, the job it gets (cm_SendSetJob): job - 1; 0 until the first run sets both */
   };
   struct
   { /* of the trial event 0x2c (HE_PROZESS: he_AllocTrial / he_RunTrial, ai_FillTrialTab) and the denunciation
@@ -456,11 +428,6 @@
     int protectionHome; /* +0x10, the collector's building, which counts the money, -1: none */
     int protectionHomeRoom; /* +0x14, the room object there the collector goes back to */
   };
-  struct { /* of the promotion event 0x32 (he_AllocPromotion / he_RunPromotion) */
-    int promoteCh; /* +0x00, the netId of the character promoted (gm_FindChar) */
-    int dropSlot; /* +0x04, the cm slot handle gm_DropRank leaves, -1: none (he_AllocPromotion sets -1); the port's
-                     -1, the drop applied in place */
-  };
   struct { /* of the protection question event 0x63 (he_RunProtectionAsk) */
     int protectionAskEvent; /* +0x00, the id of the protection money event 0x62 it answers (he_FindEvent(1, 1, id)) */
   };
@@ -551,14 +518,6 @@
     int newWorkerBld; /* +0x08, the id of the building that gets the worker (gm_FindBuildingById) */
     char newWorkerPad0c[4];
     int newWorkerShare; /* +0x10, the share of the reward paid to the building's owner, 0: none */
-  };
-  struct
-  { /* of the daily routine event 0x3a (he_PostEvent3a posts
-       it at the start of the day; its run handler he_RunRoutine walks ai_Chars) */
-    int routineChrIdx; /* +0x00, the ai_Chars index of the last character sent (he_RunRoutine stores its loop
-                      index here and clears it for the next stage), 0 at the allocation */
-    int routineStep; /* +0x04, 3 at the allocation (reasoned: the unit's note calls it the routine step;
-                    he_RunRoutine never reads it) */
   };
   struct {          /* of the auction event 0x67 (he_StartLeaseAuction /
                        he_RunLeaseAuction) */

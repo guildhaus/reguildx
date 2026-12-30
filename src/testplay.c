@@ -2194,7 +2194,8 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
   AICHAR *c = b != 0 ? tp_Worker(b, st->args[2]) : 0;
   HEEVENT *e;
 
-  for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != (int)c->netId; e = he_NextEvent())
+  for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promotion.character != (int)c->netId;
+       e = he_NextEvent())
     ;
   if (c == 0 || c->staffKind != ai_BTypesPtr[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
       e != 0) {
@@ -2217,7 +2218,7 @@ static void tp_Messenger(const TPSTEP *st, const char *line) {
   int money = b != 0 ? gm_SumSlotAmounts(AI_BLD_OBJECTS(b), ai_TownSlot) : 0;
   HEEVENT *e;
 
-  for (e = he_FindEvent(1, 0, HE_GELDBOTE); e != 0 && b != 0 && e->bldId != b->id; e = he_NextEvent())
+  for (e = he_FindEvent(1, 0, HE_GELDBOTE); e != 0 && b != 0 && e->moneyMessenger.building != b->id; e = he_NextEvent())
     ;
   if (b == 0 || b->owner != ai_PlayerId || ai_BTypesPtr[b->type].kind != gt_GELDLEIHE || e != 0 || st->args[3] <= 0 ||
       money < st->args[3] ||

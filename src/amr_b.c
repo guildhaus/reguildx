@@ -4893,7 +4893,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (money / 32 < 5000)
     return 0;
   for (j = he_FindEvent(1, 0, HE_MEISTER_PRUEFUNG); j != 0; j = he_NextEvent()) {
-    if (j->ownerCh == (int)p->netId)
+    if (j->masterExam.character == (int)p->netId)
       return 0;
   }
   gm_TitleRank(p->professionTitle);

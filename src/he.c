@@ -758,6 +758,33 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     }
     memcpy(ev->construction.model, msg->build.path, sizeof(ev->construction.model));
     break;
+  case HE_MEISTER_PRUEFUNG:
+    HE_TAKE(masterExam.character);
+    HE_TAKE(masterExam.runsLeft);
+    break;
+  case HE_MEISTER_PRUEFUNG_MSG:
+    HE_TAKE(examNotice.character);
+    break;
+  case HE_MEISTER_BESTANDEN:
+    HE_TAKE(examPassed.character);
+    break;
+  case HE_GELDBOTE:
+    ev->moneyMessenger.building = msg->payment.bld;
+    ev->moneyMessenger.town = msg->payment.town;
+    ev->moneyMessenger.amount = msg->payment.amount;
+    break;
+  case HE_ENTLASSEN:
+    HE_TAKE(dismissal.worker);
+    break;
+  case HE_BEFOERDERN:
+    HE_TAKE(promotion.character);
+    break;
+  case HE_PERSONAL_KUENDIGEN:
+    HE_TAKE(workerQuits.character);
+    break;
+  case HE_PERSONAL_STEHLEN:
+    HE_TAKE(workerTheft.character);
+    break;
   case HE_KRAEUTER_SAMMELN:
     ev->herbGathering.count = msg->goodsOrder.count;
     ev->herbGathering.good = msg->goodsOrder.item;
@@ -899,6 +926,8 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(storeExtension.store);
     HE_TAKE(storeExtension.rounds);
     break;
+  case HE_SIM_PERSONAL:
+  case HE_MARKT_SUPERVISOR:
   case HE_HISTORIE:
   case HE_PRODUKTION_FERTIG_MSG:
   case HE_MAUER_BAUEN:
@@ -1694,15 +1723,13 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
   }
 }
 
-/* single player's older master hire 0x07 or promotion 0x32 as the port's: a hire waiting for its spawn, which its
-   slot alone named, spawns anew; a promotion's rank drop slot, which no load keeps, none. A passed exam's ceremony
+/* single player's older master hire 0x07 as the port's: a hire waiting for its spawn, which its slot alone named,
+   spawns anew. A passed exam's ceremony
    0x26 waiting for its window's click (stage 2) asks again, as one at stage 1 (its voices played) does: the other
    ceremonies' and offers' stage 1, their window shown, is the asking stage */
 static void he_ShareLoadedStaff(HEEVENT *e) {
   if (e->kind == HE_MEISTER_EINSTELLEN && e->stage == 2)
     e->stage = 1;
-  if (e->kind == HE_BEFOERDERN)
-    e->dropSlot = -1;
   if (e->kind == HE_MEISTER_BESTANDEN && e->stage == 2)
     e->stage = HE_QUESTION_ASKING;
 }
