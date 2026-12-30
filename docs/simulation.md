@@ -377,6 +377,8 @@ shows the cutscenes it owes.
   machine's viewer alone.
 - The end dialog shows the booked end (`cm_FightEndDialog`); on the attacker's machine it asks phase 2's question.
 - Each fight's ground is saved once its map is built, in a buffer of its own (`cm_FightGround`), which its path
-  searches restore. A thrown bomb's crater lands in the fight's floor at the cell it fell on.
+  searches restore. A thrown bomb's crater lands in the fight's floor at the cell it fell on. An attack on a ground
+  cell whose pot or bomb is used up (an order given while the last one was in the air) ends (cmorders.c
+  `cm_RunCutOrders`), the throw under way left to finish.
 
 The cannon balls, the interiors and the bodies of a machine's own display are under the fixed sim tick, above.
