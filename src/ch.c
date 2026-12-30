@@ -29,6 +29,7 @@
 #include "chc.h"
 #include "anm.h" /* anm_Index */
 #include "f3init.h" /* init_SceneKey */
+#include "tb.h"         /* tb_GameTicks */
 #include "netrec.h" /* ANIMTEST */
 #include "netsum.h" /* the presentation's trace */
 
@@ -2882,6 +2883,69 @@ D3OBJECT *ch_FindDummyFor(CHARACTER *ch) {
     return 0;
   return list.objs[ch_TickRandom(ch, 0, (unsigned short)list.n)];
 }
+/* the port's (docs/simulation.md, interiors) */
+
+D3OBJECT *ch_SpotObject(CHARACTER *ch) {
+  CHOBJLIST list;
+  D3OBJECT *o;
+
+  if (!ch->spotScene || ch->spotScene != init_SceneKey(d3t_SceneIndex(ch->scene)))
+    return 0;
+  if (ch->spot[0])
+    o = d3_FindObject(0, 0x160, 0, ch->spot);
+  else {
+    memset(&list, 0, sizeof(list));
+    d3_ForEachObject(d3_DefaultScene, 0, 0x100, (D3OBJECTCB)ch_FindDummyCB, &list);
+    o = list.n ? list.objs[ch->spotKey % (unsigned int)list.n] : 0;
+  }
+  if (o)
+    netsum_Trace("pres: step %u, %s's spot in scene 0x%x: %s", netsum_Steps(), ch->obj->name, ch->spotScene, o->name);
+  return o;
+}
+
+/* the presentation's walk of a body in its scene, loaded here, to its spot */
+static void ch_WalkToSpot(CHARACTER *ch) {
+  int cur = d3_CurrentScene;
+  D3OBJECT *o;
+  CHACTION *r;
+
+  d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+  o = ch_SpotObject(ch);
+  d3if_SelectScene(cur, 1);
+  if (!o)
+    return;
+  ch_PresBegin();
+  r = ch_WalkToObject(ch, o);
+  if (r)
+    strcpy(r->why, "ch_WalkToSpot");
+  ch_PresEnd();
+}
+
+/* the original's message 0x2f walked the body to the object, or queued 0x39 for a dummy drawn at its run, where the
+   scene was loaded, as a walk after the moves the body had queued: the spot is the shared result, the walk the
+   presentation, now or when the move arrives (ch_ActMove2Universe) */
+void ch_SendToSpot(CHARACTER *ch, int scene, const char *name) {
+  unsigned int h = CH_FNV_BASIS;
+  const char *c;
+  int at;
+
+  ch_MovesBefore(ch, 0, &at);
+  if (at != scene)
+    return;
+  memset(ch->spot, 0, sizeof ch->spot);
+  strncpy(ch->spot, name, sizeof ch->spot - 1);
+  for (c = ch->obj->name; *c; c++)
+    h = (h ^ (unsigned char)*c) * CH_FNV_PRIME;
+  ch->spotKey = name[0] ? 0 : ch_Mix(h ^ ch_Mix(tb_GameTicks));
+  ch->spotScene = init_SceneKey(scene);
+  if (at == d3t_SceneIndex(ch->scene) && !d3_Scenes_afa5[scene].dirty) {
+    ch_PresBegin();
+    ch_StandUp(ch, "sitzend/aufstehen");
+    ch_PresEnd();
+    ch_WalkToSpot(ch);
+  }
+}
+
 /* the port's: a body that comes into the town from another scene takes its turn and walk state from shared data
    alone. A building's interior is loaded only where it is shown, and there alone its walks and display scripts turn
    the body and change its walk's speed scale (positions inside buildings are each machine's): the original carried
@@ -2921,6 +2985,7 @@ void ch_ActMove2Universe(CHACTION *a) {
   D3VECTOR4 pos;
   char name[0x80];
   int intoTown = a->args[0] == D3_DEFAULT_SCENE && !ch_InTown(ch);
+  int shared, at;
 
   if (a->args[0] < 0) {
     err_Message("ch_Move2Universe(): Invalid universe (<0)!");
@@ -2987,7 +3052,19 @@ void ch_ActMove2Universe(CHACTION *a) {
   if (a->next && a->next->type == 0x38)
     ch_SetVisible(ch, 0);
   d3if_SelectScene(cur, 1);
+  shared = a->list == CH_LIST_SHARED;
   ch_RemoveAction(a);
+  /* the port's: the spot (ch_SendToSpot) is left behind when the body's moves end elsewhere, and walked to once it
+     is reached */
+  if (shared && ch->spotScene) {
+    ch_MovesBefore(ch, 0, &at);
+    if (ch->spotScene != init_SceneKey(at)) {
+      memset(ch->spot, 0, sizeof ch->spot);
+      ch->spotKey = 0;
+      ch->spotScene = 0;
+    } else if (at == d3t_SceneIndex(ch->scene) && !ch->scene->dirty)
+      ch_WalkToSpot(ch);
+  }
 }
 /* 0x406a70, keeps the character on the ground; returns the ground type under it */
 

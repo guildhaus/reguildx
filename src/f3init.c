@@ -576,12 +576,13 @@ void init_LoadObjectScene(int n) {
                         init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       /* the original compares the walk pointer as an int (jl): a plain pointer compare would be jb. The port's: the
-         slots of this machine's display too (ch.c ch_Alloc) */
+         slots of this machine's display too (ch.c ch_Alloc), and a body at its spot where it has one (ch_SpotObject),
+         where the original drew a dummy of this machine's (ch_FindDummy) */
       for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         o = *q;
         if (o != 0 && o->scene == &d3_Scenes_afa5[uni]) {
           if (d3_VecEqual(&o->pos, &d3_Origin.v, 0.5f) != 0) {
-            if ((o->transport != 0 &&
+            if ((d = ch_SpotObject(o)) != 0 || (o->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
                 (d = ch_FindDummy()) != 0 ||
                 ((d = d3_FindObject(0, 0x100, 0, "dummy_EINGANG")) != 0 ||
@@ -739,7 +740,7 @@ void init_LoadBuildingScene(int k) {
         co = *q;
         if (co != 0 && co->scene == &d3_Scenes_afa5[cls]) {
           if (d3_VecEqual(&co->pos, &d3_Origin.v, 0.5f) != 0) {
-            if ((co->transport != 0 &&
+            if ((d = ch_SpotObject(co)) != 0 || (co->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
                 (d = ch_FindDummy()) != 0 ||
                 ((d = d3_FindObject(0, 0x100, 0, "dummy_EINGANG")) != 0 ||

@@ -68,8 +68,9 @@ The rules:
 
 **Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are local:
 shared logic never reads them, and netsum's `pos` covers the town only. A body's shared place is its scene's key
-(`init_SceneKey`), its shared queue, whose head is what it does there, and the object in its right hand: netsum's
-character row holds them (`scene`, `queue`, `queue.acts`, `hand`), and they are alike whatever each machine shows. The
+(`init_SceneKey`), its shared queue, whose head is what it does there, its spot there and the object in its right
+hand: netsum's character row holds them (`scene`, `queue`, `queue.acts`, `spot`, `hand`), and they are alike whatever
+each machine shows. The
 idle animation of a body in the shown interior plays in a slot of its own beside the body's, without root motion
 (`CHARACTER.idle`). The head a body shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.picture`.
 
@@ -80,7 +81,12 @@ on a machine that never loaded the scene; the machine that shows the building sh
   shown building is walked by a stand-in (`CHARACTER.ghost`, a local copy of the body) that fades out, while the body
   is already where the move took it.
 - Its fades end at once. Where the building is shown, a fade-in runs beside the queue (`ch_ShowFadeIn`).
-- The 0x2f message's walk to a room's object is presentation alone; its result is that of the unloaded scene.
+- The 0x2f message's walk to a room's object, or to a dummy it draws, is presentation. Its shared result is the
+  body's spot (`CHARACTER.spot`, ch.c `ch_SendToSpot`): the object's name, or the draw's key, in the scene the body's
+  queued moves end in, kept until a move ends elsewhere. A machine that has the scene loaded walks the body there
+  once the body is in it (`ch_ActMove2Universe`), and one that loads the scene to show it places the body at its spot
+  (f3init.c `init_LoadBuildingScene`, `init_LoadObjectScene`; `ch_SpotObject`), where the original drew a dummy of
+  its own.
 - The display's actions on the body (scripts that are not shared, `ch_Display`) go to its presentation queue
   (`CHARACTER.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
   its actions are dropped and the body's animation, sitting, hand objects, flags and walk state are as they were

@@ -4467,7 +4467,7 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
   int i = 0;
   AIOBJ *obj = 0;
   AIBLD *b = 0;
-  int save, inside;
+  int save;
 
   sprintf(buf, "sp_%i", m->place.netId);
   p = ch_FindByName(buf);
@@ -4486,15 +4486,14 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
     i = 0;
   if (i == -1)
     return 2;
+  /* the port's: in a building the shared result is the body's spot there (ch.c ch_SendToSpot), the walk each
+     machine's presentation; the result is the one of the machines that have not loaded the scene */
+  if (ch_IsInterior(i) && !(p->flags.all & 0x8000)) {
+    ch_SendToSpot(p, i, m->place.name);
+    return 3;
+  }
   if (d3_Scenes_afa5[i].dirty != 0)
     return 3;
-  /* the port's: in a building the walk is each machine's presentation (ch.c ch_PresQueue), shown where the body is in
-     the loaded scene; the result is the one of the machines that have not loaded it */
-  inside = ch_IsInterior(i) && !(p->flags.all & 0x8000);
-  if (inside && d3t_SceneIndex(p->scene) != i)
-    return 3;
-  if (inside)
-    ch_PresBegin();
   if (m->place.name[0] != 0) {
     d3if_SelectScene(i, 1);
     o = d3_FindObject(0, 0x160, 0, m->place.name);
@@ -4509,10 +4508,6 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
     o = 0;
     ch_StandUp(p, "sitzend/aufstehen");
     ch_AddAction(p, 0x39, i);
-  }
-  if (inside) {
-    ch_PresEnd();
-    return 3;
   }
   if (m->place.name[0] != 0 && o == 0)
     return 4;

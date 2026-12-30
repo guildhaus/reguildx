@@ -248,9 +248,9 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 
 /* a body's shared place (docs/simulation.md, interiors): its scene by its key (a building's or a room's interior,
    whose slot is each machine's), its shared queue by each action's type, count and stop, whose head is what the body
-   does there, and the object in its right hand, which the saves hold. A walk's arguments name a scene slot, and the
-   presentation's and parked walks are each machine's, so neither is in it; a town body's walk state is in its pos
-   row */
+   does there, its spot in its building (ch.c ch_SendToSpot) and the object in its right hand, which the saves hold. A
+   walk's arguments name a scene slot, and the presentation's and parked walks are each machine's, so neither is in
+   it; a town body's walk state is in its pos row */
 static void ns_Place(NSROW *r, CHARACTER *ch) {
   const CHACTION *a;
   unsigned int h = 0;
@@ -269,6 +269,10 @@ static void ns_Place(NSROW *r, CHARACTER *ch) {
   }
   ns_Int(r, "queue", n);
   ns_Hex(r, "queue.acts", h);
+  fields[0] = ch->spotScene;
+  fields[1] = (int)ch->spotKey;
+  fields[2] = (int)ns_Fnv32(ch->spot, (int)strlen(ch->spot));
+  ns_Hex(r, "spot", ns_Fnv32(fields, sizeof(fields)));
   ns_Hex(r, "hand", ns_Fnv32(ch_SharedRightHand(ch), (int)strlen(ch_SharedRightHand(ch))));
 }
 

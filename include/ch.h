@@ -157,6 +157,12 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int local; /* created by this machine's display (a script that is not shared, a stand-in): its actions are its own */
   int ghost; /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
   int presOn; /* a presentation action runs or ran on the body since it rested; presSaved holds what it changed */
+  /* where in its building the shared code last sent the body (ch_SendToSpot), alike on every machine: the scene
+     object of that name, or for "" the scene's dummy that spotKey draws (ch_SpotObject); spotScene is the scene's key
+     (init_SceneKey), 0 for none (the town's). A machine that shows the building places the body there */
+  char spot[0x40];
+  unsigned int spotKey;
+  int spotScene;
   struct {
     unsigned short flags;
     signed char lastActionFrame;
@@ -529,6 +535,11 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to);
    the shared ones (ch_Alloc) */
 void ch_LocalBegin(void);
 void ch_LocalEnd(void);
+/* the shared code sends the body to the object name ("" a dummy drawn) of the building's or room's scene slot (message
+   0x2f): its spot on every machine, and where the scene is loaded and the body in it the walk there as presentation */
+void ch_SendToSpot(CHARACTER *ch, int scene, const char *name);
+/* the object of the body's spot in the selected scene, which must be the body's, 0 none */
+struct D3OBJECT *ch_SpotObject(CHARACTER *ch);
 
 extern CHACTION *ch_Queue;      /* 0x631050 */
 extern CHACTDEF ch_ActDefinitionsTbl[64]; /* 0x1469700 */
