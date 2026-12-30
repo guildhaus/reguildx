@@ -190,8 +190,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   float vitality;      /* 0x01c, 1000 at creation; 100 when the pact with death revives the character */
   float adultAge;      /* 0x020, 12 at creation: a child below it (gm_IsUnderAge, the parents' and applicants' tests) */
   int healthOffset;    /* 0x024, the hurt and healing on top of the vitality: hits and poisons subtract
-                          (cm_ExDamage, gm_AddHealth), the medicus heals half, ai.c's character pass lets it fade
-                          toward 0 */
+                          (cm_FighterAct, cm_PoisonStep, gm_AddHealth), the medicus heals half, ai.c's character
+                          pass lets it fade toward 0 */
   short deathYear;     /* 0x028, the year of the death (gm_KillSpieler; gm_BirthDate counts back from it) */
   char pad02a[2];
   unsigned int
