@@ -1191,12 +1191,12 @@ typedef struct
     CMJOIN { /* 0x30 bytes at 0x9367a0 (cm_JoinChar, after the 8 records of
                 cm_LobbyPlayersArr): the character of a joined saved game, from its LSHDR
                 (main_JoinNetworkGame) */
-  char text1[0x10]; /* 0x00, LSHDR.charText1 */
-  char text2[0x10]; /* 0x10, LSHDR.charText2 */
-  int char164;      /* 0x20 */
-  int char09;       /* 0x24 */
-  int char0c;       /* 0x28 */
-  int char54;       /* 0x2c */
+  char first[0x10];    /* 0x00, LSHDR.first */
+  char family[0x10];   /* 0x10, LSHDR.family */
+  int professionTitle; /* 0x20 */
+  int sex;             /* 0x24 */
+  int faith;           /* 0x28 */
+  int crestPicture;    /* 0x2c */
 } CMJOIN;
 
 #define CM_PARTY_RECORDS 96 /* cm_Parties_arr */

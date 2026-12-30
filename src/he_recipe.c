@@ -672,8 +672,8 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
           int step = util_Random(4) + 3;
 
           cm_BeginFieldBlock(task[k], task[k]->objId);
-          cm_AddFieldDelta(4, 1, 0x1c, &one);
-          cm_AddFieldDelta(4, 1, 0x20, &step);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, lab.broken), &one);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, lab.repair), &step);
           cm_SendFieldDeltas();
           ai_DomizilMessageTask(&ai_Chars[b->owner], c, b, task[k]);
           break;

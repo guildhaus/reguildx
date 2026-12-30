@@ -3567,7 +3567,7 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
     n = s1->arg2;
     d = (int)((float)n / log10(n));
     cm_BeginFieldBlock(p, p->netId);
-    cm_AddFieldValues(4, 1, 0x1ac, &s1->arg2);
+    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, donated), &s1->arg2);
     cm_SendFieldDeltas();
     cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s1->arg2);
     cm_SendMoveGoodsUnchecked(ai_Chars[b->owner].netId, -1, ai_TownSlot, d);

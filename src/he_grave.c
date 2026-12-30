@@ -295,7 +295,7 @@ int he_RegisterEventTypes88(void) {
                               sv_RegisterActivity(0x8d, "grabpflege", 1, 0x513,
                                                   -1);
                               sv_RegisterActivity(0x8c, "Rohstoffsuchen", 1,
-                                                  0x500, 0xac);
+                                                  0x500, AI_FIELD(AIJOB, masterworkGood));
                               sv_RegisterActivity(0x8f, "Upgraden", 0, 0x512,
                                                   -1);
                               sv_RegisterActivity(0x8a, 0, 0, 0x514, -1);

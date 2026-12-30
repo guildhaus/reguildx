@@ -174,6 +174,11 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
           served; /* 0x6b, the guests who bought (served / guests below 0.5: the bad report) */
       int lastTakings; /* 0x6d, the takings of the last round (he_InnReport copies them) */
     };
+    struct { /* a building an auction sold (cm_ResolveAuction): its price and year; no reader is known */
+      char padAuction65[4];
+      int auctionPrice; /* 0x69 */
+      int auctionYear;  /* 0x6d */
+    };
     struct { /* the workers' lodgings (gt_PERSONALWOHNUNG) */
       unsigned char
           residents; /* 0x65, the characters whose residence it is, below the capacity of its ord kind

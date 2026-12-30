@@ -4878,8 +4878,8 @@ static void cm_ResolveAuction(CMPARTY *m) {
     }
   }
   cm_BeginFieldBlock(b, b->id);
-  cm_AddFieldDelta(4, 1, 0x69, &price);
-  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &year);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, auctionPrice), &price);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, auctionYear), &year);
   cm_SendFieldDeltas();
   cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
   first = gm_FirstBuilding(1);

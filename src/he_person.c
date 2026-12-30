@@ -513,10 +513,10 @@ void he_RunChurchService(AIJOB *e) {
         ai_ShowSermonNews(&ai_Chars[bld->owner], helper, (int)bld);
       }
       cm_BeginFieldBlock(t, t->objId);
-      cm_AddFieldDelta(1, 1, 0x22, &no);
-      cm_AddFieldDelta(1, 1, 0x1c, &none);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, level.lvl1d), &none);
-      cm_AddFieldDelta(4, 1, 0x1e, &noId);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &no);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &none);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &none);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &noId);
       cm_SendFieldDeltas();
       if (gm_HandOutMoney(bld, &out) != 0) {
         if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
@@ -525,7 +525,7 @@ void he_RunChurchService(AIJOB *e) {
         }
         cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_TownSlot, out.sum);
         cm_BeginFieldBlock(bld, bld->id);
-        cm_AddFieldDelta(4, 1, 0x69, &out.sum);
+        cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, daySum), &out.sum);
         cm_SendFieldDeltas();
       }
     }
@@ -3260,9 +3260,9 @@ void he_RunApprenticeship(AIJOB *e) {
     gm_JobSlots(gm_TitleGroup(t->apprenticeJob), &skillA, &skillB);
     cm_BeginFieldBlock(c, c->netId);
     raise = (unsigned char)(util_Random(0x10) + 0x10);
-    cm_AddFieldValues(1, 1, skillA + 0x80, &raise); /* 0x80: AICHAR.skills */
+    cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, skills) + skillA, &raise);
     raise = (unsigned char)(util_Random(0x10) + 0x10);
-    cm_AddFieldValues(1, 1, skillB + 0x80, &raise);
+    cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, skills) + skillB, &raise);
     cm_SendFieldDeltas();
     cm_SendSetJob(c->netId, t->apprenticeJob);
     parent = gm_FindChar(t->apprenticeParent);

@@ -122,12 +122,12 @@ int lobby_Screen(void) {
   lobby_Player.talents[3] = 0x46;
   lobby_Player.talents[4] = 0x5a;
   if (cm_GameNet.flags == UDP_GAME_SAVED) {
-    lobby_Player.job = (unsigned char)cm_JoinChar.char164;
-    lobby_Player.sex = (unsigned char)cm_JoinChar.char09;
-    lobby_Player.faith = (unsigned char)cm_JoinChar.char0c;
-    lobby_Player.coat = cm_JoinChar.char54 - AI_CREST_PICTURE;
-    strcpy(lobby_Player.firstName, cm_JoinChar.text1);
-    strcpy(lobby_Player.familyName, cm_JoinChar.text2);
+    lobby_Player.job = (unsigned char)cm_JoinChar.professionTitle;
+    lobby_Player.sex = (unsigned char)cm_JoinChar.sex;
+    lobby_Player.faith = (unsigned char)cm_JoinChar.faith;
+    lobby_Player.coat = cm_JoinChar.crestPicture - AI_CREST_PICTURE;
+    strcpy(lobby_Player.firstName, cm_JoinChar.first);
+    strcpy(lobby_Player.familyName, cm_JoinChar.family);
   }
   slot = cm_LobbyJoin(&lobby_Player);
   if (slot == -1)

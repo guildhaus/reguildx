@@ -2049,15 +2049,15 @@ void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
 int he_RegisterEventTypes03(void) {
   if (he_SetEventHandlers(HE_ABBAU, he_AllocExtraction, he_RunExtraction) != 0)
     return 1;
-  sv_RegisterActivity(3, "Abbau", 1, 0x501, 0xac);
+  sv_RegisterActivity(3, "Abbau", 1, 0x501, AI_FIELD(AIJOB, extractionGood));
   if (he_SetEventHandlers(HE_PRODUKTION, he_AllocProduktion, he_RunProduktion) != 0)
     return 1;
-  sv_RegisterActivity(4, "Produktion", 1, 0x4ff, 0xac);
+  sv_RegisterActivity(4, "Produktion", 1, 0x4ff, AI_FIELD(AIJOB, prodGood));
   if (he_SetEventHandlers(HE_PRODUKTION_FERTIG_MSG, he_FreeEventNow, he_NoHandlerB) != 0)
     return 1;
   if (he_SetEventHandlers(HE_VORKOMMEN_SUCHEN, he_AllocDepositSearch, he_RunDepositSearch) != 0)
     return 1;
-  sv_RegisterActivity(8, "Suchen", 1, 0x500, 0xac);
+  sv_RegisterActivity(8, "Suchen", 1, 0x500, AI_FIELD(AIJOB, searchGood));
   if (he_SetEventHandlers(HE_NEUE_VORKOMMEN_SUCHEN, he_AllocNewDepositSearch, he_RunNewDepositSearch) != 0)
     return 1;
   sv_RegisterActivity(9, "Suchen", 1, 0x500, -1);

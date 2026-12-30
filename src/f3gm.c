@@ -109,18 +109,6 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
   float rate;            /* 0x28, ord_RatingRate */
   AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClockRec) */
 } ORDSAVE;
-typedef struct ORDCHARKIND { /* the character record seen from its kind byte */
-  unsigned char kind;        /* 0x00 (AICHAR + 0x02) */
-  char pad01[5];
-  unsigned char lifeState; /* 0x06 (AICHAR + 0x08) */
-  char pad07[4];
-  unsigned char titleLevel; /* 0x0b (AICHAR + 0x0d) */
-  char pad0c[0x72];
-  unsigned char stats
-      [5]; /* 0x7e (AICHAR + 0x80), the five skill bytes 0x4f9020 averages */
-  char pad83[0x21c - 0x83];
-} ORDCHARKIND;
-#define ORD_CHARKINDS ((ORDCHARKIND *)((char *)ai_Chars + 2))
 extern ORDSTATROUND ord_StatisticsHistory_arr [16];
 extern ORDMSGREC ord_MessageRecord;
 extern ORDSTATS ord_StatisticsInfo;
@@ -240,8 +228,8 @@ void ord_ComputeStatistics(ORDSTATS *out) {
       income; /* the inverted shares and the income rating of out->score */
   AICHAR *c;
   AIBLD *p;
-  unsigned char *b;
-  unsigned char *bt;
+  const AIBTYPE *b;
+  const AIBTYPE *bt;
   ORDKIND *t;
   int rec[12];
 
@@ -262,18 +250,18 @@ void ord_ComputeStatistics(ORDSTATS *out) {
     if (c->workplace != 0) {
       int x, y;
 
-      bt = (unsigned char *)ai_BTypesPtr + c->workplace->type * 0x24d;
+      bt = &ai_BTypesPtr[c->workplace->type];
       n0++;
-      if (c->workplace->object != 0 && (*bt < 0xb || *bt > 0xd) && *bt != 0x10 &&
+      if (c->workplace->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
           ord_GetGridCell(&c->workplace->object->pos, &x, &y) != 0)
         ai_Grid[x][y].buildingCount += 1.0f;
     }
     if (c->residence != 0) {
       int x, y;
 
-      bt = (unsigned char *)ai_BTypesPtr + c->residence->type * 0x24d;
+      bt = &ai_BTypesPtr[c->residence->type];
       n1++;
-      if (c->residence->object != 0 && (*bt < 0xb || *bt > 0xd) && *bt != 0x10 &&
+      if (c->residence->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
           ord_GetGridCell(&c->residence->object->pos, &x, &y) != 0)
         ai_Grid[x][y].buildingCount += 1.0f;
     }
@@ -287,17 +275,17 @@ void ord_ComputeStatistics(ORDSTATS *out) {
     if (p->type == 0 || p->type >= 0x44 || p->owner == 0xffff)
       continue;
     t = &ord_KindTable[p->type];
-    b = (unsigned char *)ai_BTypesPtr + p->type * 0x24d;
+    b = &ai_BTypesPtr[p->type];
     sumA += t->residents;
     sumC += t->w4;
     sumD += t->w2;
     if (t->w2 > 0) {
-      s58 += b[0x247];
-      s54 += b[0x248];
+      s58 += b->level;
+      s54 += b->maxLevel;
     }
     if (t->w6 != 0) {
-      s50 += b[0x247];
-      s4c += b[0x248];
+      s50 += b->level;
+      s4c += b->maxLevel;
     }
   }
   k = ord_KindTable[1].residents * 2;
@@ -407,13 +395,13 @@ void ord_LoadStatistics(void *p) {
   for (i = 0; i < 5; i++)
     sum[i] = 0;
   for (j = 0; j < 768; j++) {
-    if (ai_Chars[j].id != 0xffff && ORD_CHARKINDS[j].kind < 10 &&
-        ORD_CHARKINDS[j].lifeState > 0) {
+    if (ai_Chars[j].id != 0xffff && ai_Chars[j].kind < 10 &&
+        ai_Chars[j].lifeState > 0) {
       n++;
       i = 0;
-      w += ORD_CHARKINDS[j].titleLevel * 5;
+      w += ai_Chars[j].titleLevel * 5;
       for (; i < 5; i++)
-        sum[i] += ORD_CHARKINDS[j].stats[i];
+        sum[i] += ai_Chars[j].skills[i];
     }
   }
   for (i = 0; i < 5; i++)
@@ -1057,7 +1045,7 @@ void gm_CharacterUpkeep(void) {
   AIOBJ *seat;
   AIDEC rec;
   AICHAR *c;
-  char *b;
+  const AIBTYPE *b;
   int rate, i, v;
 
   seat = gm_PlayerSeat(1);
@@ -1073,7 +1061,7 @@ void gm_CharacterUpkeep(void) {
     }
     if (c->id == 0xffff || c->lifeState == 0 || c->kind != AICHAR_WORKER || c->residence == 0)
       continue;
-    b = (char *)ai_BTypesPtr + c->residence->type * 0x24d;
+    b = &ai_BTypesPtr[c->residence->type];
     v = gm_CharCash(c);
     if (v < 0) {
       if (c->workplace == 0 && c->relatives[0] == -1 && abs(v) > rate * 2) {
@@ -1086,7 +1074,7 @@ void gm_CharacterUpkeep(void) {
         gm_NetMsgCount++;
       }
     }
-    if (*b == 1) {
+    if (b->kind == 1) {
       cm_SendMoveGoodsUnchecked(seat->objId, c->netId, 0, rate);
       gm_NetMsgCount++;
     }
@@ -2840,16 +2828,16 @@ found:
 
 AIOBJ *gm_HomeObject(AIBLD *bld) {
   AIOBJ *o = 0;
-  char *type;
+  const AIBTYPE *type;
 
-  type = (char *)ai_BTypesPtr + bld->type * 0x24d;
-  if (*type == 1)
+  type = &ai_BTypesPtr[bld->type];
+  if (type->kind == 1)
     o = gm_Query(bld->objList, 1, o, 0x12);
-  else if (*type == 2)
+  else if (type->kind == 2)
     o = gm_Query(bld->objList, 1, 0, 0x13);
-  else if (*type == 0x1d)
+  else if (type->kind == 0x1d)
     o = gm_Query(bld->objList, 1, 0, 0xfd);
-  else if (*type == 0x16)
+  else if (type->kind == 0x16)
     o = gm_Query(bld->objList, 1, 0, 0x120);
   return o;
 }
@@ -3021,11 +3009,6 @@ extern char gm_BQStopFirst,
 extern int ai_CharCount, ai_NextCharNumber,
     ai_NextPlayerNumber; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc */
 extern int ai_Evidence[0x800][2]; /* 0x91b6e0 .. 0x91f6e0: pairs of ints */
-extern int ai_Unk770ae0_day;      /* the clock's day (0x770ae0) */
-#ifndef TIME_VIEW_H
-#endif
-extern char ai_Unk770ce4
-    []; /* 0x770ce4: the field +0x164 of the character records (stride 0x21c) */
 extern float gm_DayStartHours[], gm_DayEndHours[]; /* 0x617830 / 0x617840 */
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */

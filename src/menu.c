@@ -444,10 +444,10 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO, hdr.player,
                  hdr.time.year + 0x578, hdr.time.hour, hdr.time.min % 0x3c);
     io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO + 1,
-                 (hdr.char09 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     hdr.char0d,
-                 hdr.charText1, (hdr.char09 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + hdr.char164,
-                 (hdr.char09 ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + hdr.char166, timebuf,
+                 (hdr.sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
+                     hdr.titleLevel,
+                 hdr.first, (hdr.sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + hdr.professionTitle,
+                 (hdr.sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + hdr.officeKind, timebuf,
                  txt_Ptrs[TXT_OPTIONEN_STUFEN_SCHWIERIGKEIT + hdr.difficulty]);
   }
   memset(ai_ScrImage_arr, 0, sizeof(ai_ScrImage_arr));

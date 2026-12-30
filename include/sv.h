@@ -38,7 +38,7 @@ typedef struct
                  objects whose name holds it belong to it (sv_RunLocationScripts) */
   int dayOnly; /* +0x14, nonzero: only inside the day window of the season (sv_ActivityName) */
   int icon; /* +0x18, its state icon (sv_CharStateIcons) */
-  int valueOff; /* +0x1c, -1 or the offset of a short in the character's +0x17c record whose
+  int valueOff; /* +0x1c, -1 or the offset (AI_FIELD) of a short in the character's job (AICHAR.job) whose
                    value + 0xdf is a second icon (sv_CharStateIcons) */
 } SVACTIVITY;
 

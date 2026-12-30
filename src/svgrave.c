@@ -2046,7 +2046,8 @@ int ai_SeancePick(AIBLD *rec, GVDETAILWIN *w, GVSEANCE *out) {
 }
 
 #define SEANCE_HELD                                                            \
-  0x800000 /* the bit of AICHAR flags1cc a seance sets (cm_SendSetField(id, 0x1cc, 4, bit, 0)); the name is a reasoned guess */
+  0x800000 /* the bit of AICHAR flags1cc a seance sets (cm_SendSetField of the field); the name is a reasoned
+              guess */
 /* 0x586610, the graveyard seance (the contact ai_GraveyardSeanceContact): rec = the graveyard. The player's character's grave
    entry (gv_FindEntry with gv_EntrySameId); none: the message box txt 0x40d5 and out. Else the detail window
    record gets the entry, its size and its index in that list, the line txt 0x4107 (the size's name; formatted,

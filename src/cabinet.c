@@ -782,8 +782,8 @@ void ai_UnlockRoomWindow(AIBLD *rec, AIOBJ *room) {
           zero = 0;
           gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -price);
           cm_BeginFieldBlock(room, room->objId);
-          cm_AddFieldDelta(4, 1, 0x1c, &zero);
-          cm_AddFieldDelta(4, 1, 0x20, &zero);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, room.locked), &zero);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, room.unlockPrice), &zero);
           k = cm_SendFieldDeltas(); /* cm.c defines it void; the original's callers use eax: the slot of the block */
           while (k != -1 && cm_GetSlotState(k) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);

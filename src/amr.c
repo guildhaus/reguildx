@@ -579,12 +579,12 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
   if (q != 0) {
     v = 1;
     cm_BeginFieldBlock(o, o->objId);
-    cm_AddFieldDelta(4, 1, 0x1e, &q->netId);
-    cm_AddFieldDelta(1, 1, 0x22, &v);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &q->netId);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &v);
     v = (signed char)util_Random(8);
-    cm_AddFieldDelta(1, 1, 0x1c, &v);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &v);
     v = (signed char)util_Random(8);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, level.lvl1d), &v);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &v);
     cm_SendFieldDeltas();
     return 1;
   }
@@ -597,11 +597,11 @@ release:
     v = 1;
     target = -1; /* no target */
     cm_BeginFieldBlock(o, o->objId);
-    cm_AddFieldDelta(4, 1, 0x1e, &target);
-    cm_AddFieldDelta(1, 1, 0x22, &v);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &target);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &v);
     v = -1;
-    cm_AddFieldDelta(1, 1, 0x1c, &v);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, level.lvl1d), &v);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &v);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &v);
     cm_SendFieldDeltas();
   }
   return 1;
@@ -654,7 +654,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
           else
             k = 2;
           cm_BeginFieldBlock(s, s->netId);
-          cm_AddFieldDelta(4, 1, k * 4 + 0x5c, &neg);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, relatives[0]) + k * 4, &neg);
           cm_SendFieldDeltas();
         }
       }

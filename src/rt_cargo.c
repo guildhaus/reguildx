@@ -39,7 +39,7 @@ extern RTMARK rt_Marks[8];
 void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   RTPOINT *q;
   AIBLD *b;
-  char *t;
+  const AIBTYPE *t;
   AICHAR *o;
   AIOBJ *st;
   AIOBJ *g;
@@ -56,8 +56,8 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   b = gm_FindBuildingById(q->buildingId);
   if (b == 0)
     return;
-  t = (char *)ai_BTypesPtr + b->type * 0x24d;
-  if (*t != 10 && *t != 0x1c && !gm_BuildingGoodsList(b, &bi, 0))
+  t = &ai_BTypesPtr[b->type];
+  if (t->kind != 10 && t->kind != 0x1c && !gm_BuildingGoodsList(b, &bi, 0))
     return;
   o = gm_ObjectBuildingOwner(c);
   if (!gm_CartGoodsList(c, &ci))
@@ -65,9 +65,9 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   s = q->unloadSlots;
   for (k = 3; k != 0; k--) {
     if (s[0] != 0) {
-      if (*t == 10)
+      if (t->kind == 10)
         st = gm_FindMarketObject(s[0]);
-      else if (*t == 0x1c)
+      else if (t->kind == 0x1c)
         st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
       else
         st = bi.store;
@@ -80,7 +80,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
         if (n > 0) {
           price = 0;
           if ((short)b->owner != (short)o->id) {
-            if (*t == 10)
+            if (t->kind == 10)
               price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
             else
               price =

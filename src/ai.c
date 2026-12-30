@@ -447,7 +447,7 @@ void ai_UpdateCharacters(void) {
 void ai_ResetJob(AICHAR *c) {
 
   if ((c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) && c->professionTitle) {
-    memset(&c->flags1b4, 0, 16);
+    memset(&c->workSet, 0, sizeof(c->workSet));
     c->target = -1;
     c->flags1b4 |= AI_WORK_ORDER_ACTIVE;
   }

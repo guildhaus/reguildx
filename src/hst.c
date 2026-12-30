@@ -2216,12 +2216,7 @@ char hst_ListModes[3][5] = {
     "_SET",
     "_USE"}; /* 0x601b00, the modes of a list reference: "_SET", "_USE"; three rows as hst_Modes (the original's
                 zeros up to hst_TokenCallbacks 0x601b10 are initialised .data, so they belong to this object) */
-/* clang-format off */
-#define hst_ListModeSet (*(int *)((char *)&hst_ListModes + 0x0))  /* 0x601b00, hst_ListModes[0] ("_SET") as one dword; @original why: the
-readers compare a label's 4-byte tag with the first four characters of the 5-byte mode strings (one dword load each, the
-second at the odd address 0x601b05): no C type puts an int at +5 of char[2][5], the string data is read as an int (view) */
-#define hst_ListModeUse (*(int *)((char *)&hst_ListModes + 0x5))  /* 0x601b05, hst_ListModes[1] ("_USE") as one dword */
-/* clang-format on */
+static int hst_LabelMode(const HST_LABEL *l, int k) { return memcmp(l->mode.text, hst_ListModes[k], 4) == 0; }
 
 /* 0x4b2380, leaked name (its messages): text k (or a string above 0x4800) "[_SET_n..." / "[_USE_n...":
    returns list n of hst_Lists (_SET empties it first) */
@@ -2254,11 +2249,11 @@ HSTLIST *hst_ParseCommandline_1st_Pass(int k) {
     while ((*d++ = *s++) != 0)
       ;
   }
-  if (buf.label.mode.tag == hst_ListModeSet) {
+  if (hst_LabelMode(&buf.label, 0)) {
     err[0] = buf.text[6];
     n = atoi(err);
     set = 1;
-  } else if (buf.label.mode.tag == hst_ListModeUse) {
+  } else if (hst_LabelMode(&buf.label, 1)) {
     err[0] = buf.text[6];
     n = atoi(err);
   } else
@@ -2355,8 +2350,8 @@ int hst_ParseCommandline_2nd_Pass(int k) {
     while ((*d++ = *s++) != 0)
       ;
   }
-  if (((HST_LABEL *)buf)->mode.tag == hst_ListModeSet ||
-      ((HST_LABEL *)buf)->mode.tag == hst_ListModeUse) {
+  if (hst_LabelMode((HST_LABEL *)buf, 0) ||
+      hst_LabelMode((HST_LABEL *)buf, 1)) {
     word[0] = buf[6];
     n = atoi(word);
     if (n <= -1 || n >= 4) {
@@ -2379,7 +2374,7 @@ int hst_ParseCommandline_2nd_Pass(int k) {
     if (*p == ' ') {
       if (started) {
         slot = 8;
-        if (((HST_LABEL *)word)->mode.tag == hst_ListModeUse) {
+        if (hst_LabelMode((HST_LABEL *)word, 1)) {
           slot = atoi(word);
           q = word + 8;
         } else
@@ -2406,7 +2401,7 @@ int hst_ParseCommandline_2nd_Pass(int k) {
     /* clang-format off */
     k = 8;  /* @original: the last word's slot is kept in the parameter k (the frame packs it with p) */
     /* clang-format on */
-    if (((HST_LABEL *)word)->mode.tag == hst_ListModeUse) {
+    if (hst_LabelMode((HST_LABEL *)word, 1)) {
       k = atoi(word);
       q = word + 8;
     } else

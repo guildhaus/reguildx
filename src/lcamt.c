@@ -7353,7 +7353,7 @@ void ai_Miracle(AICHAR *me, int which,
     if (skill == -1)
       return;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValues(1, 1, skill + 0x80, &gain);
+    cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, skills) + skill, &gain);
     cm_SendFieldDeltas();
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_TALENTPLUS, c->id,
                c->id, skill + TXT_TALENTE);

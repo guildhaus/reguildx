@@ -657,18 +657,13 @@ void sv_BuildScreenLayout(int s) {
 
 int sv_PanelImage(void) {
   int i, k;
-  char *p;
   int img;
 
   img = 0x534;
   if (ai_GamePanel.byte[0] == 0) {
-    i = 0;
-    for (p = (char *)&ai_Chars[0] + 2; (int)p < (int)(char *)&ai_Chars[768] + 2;
-         p += 0x21c) {
-      if (*p == 6 || *p == 7)
+    for (i = 0; i < AI_MAX_CHARS; i++)
+      if (ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7)
         break;
-      i++;
-    }
     k = gm_TitleGroup((unsigned char)ai_Chars[i].professionTitle);
     if (k == 1 || k == 2 || k == 10)
       img = 0x534;
@@ -1805,7 +1800,6 @@ int sv_CharStateIcons(AICHAR *c, int *out) {
       if (sv_Activities[i].kind == job->kind) {
         out[n++] = sv_Activities[i].icon;
         if (sv_Activities[i].valueOff != -1) {
-          /* the entry's valueOff: the offset of a short of the job record (0xac / 0xae / 0xbc) */
           word = (unsigned short *)((char *)job + sv_Activities[i].valueOff);
           out[n++] = *word + 0xdf;
           break;

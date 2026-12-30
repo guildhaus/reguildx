@@ -436,7 +436,7 @@ void unk_ResetEffectSlots(void) {
     gv_Effects[i].f10 = 1.0f;
   }
   gv_LastTime = ai_Time_rec;
-  memset(&gv_Cannon.bld, 0, 0x20);
+  memset(&gv_Cannon, 0, sizeof(gv_Cannon));
   gv_Cannon.bld = -1;
 }
 /* 0x4ede70, frees the objects (3 per slot at +0x15c, 0x447190) of all effect slots; the scene is switched with 0x4478e0 around it */

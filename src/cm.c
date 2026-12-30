@@ -3288,7 +3288,7 @@ int cm_ExCreateObject(G17MSG *m, G17STAT *s) {
   if (o == 0)
     return 1;
   cm_LastObjectId = o->objId;
-  memcpy(&o->level.lvl1c, m->createObj.block, 0x1f);
+  memcpy(o->kindData, m->createObj.block, sizeof(o->kindData));
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;

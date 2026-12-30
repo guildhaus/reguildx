@@ -119,9 +119,9 @@ void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k) {
     if (e->kind == 0 && e->id <= 4) {
       v = util_Random(8) + 8;
       v = (unsigned char)min((float)(signed char)v,
-                             252.0f - ((unsigned char *)p)[e->id + 0x80]);
+                             252.0f - p->skills[e->id]);
       cm_BeginFieldBlock(p, p->netId);
-      cm_AddFieldValues(1, 1, e->id + 0x80, &v);
+      cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, skills) + e->id, &v);
       cm_SendFieldDeltas();
     } else if (e->kind == 1) {
       for (i = 0; i < 768; i++) {

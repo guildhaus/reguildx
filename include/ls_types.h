@@ -47,16 +47,15 @@ typedef struct
   unsigned char players; /* 0x31, ai_NumPlayers */
   AITIME
   time; /* 0x32, ai_Time_rec (the save list shows its year / hour / minute) */
-  char charText1
-      [0x10]; /* 0x40, the char's +0x30 text, "SCENARIO" without a character */
-  char charText2[0x10];  /* 0x50, the char's +0x40 text (versions >= 0x10054) */
-  unsigned char char164; /* 0x60, the char's +0x164 byte */
-  unsigned char char166; /* 0x61, the char's +0x166 byte */
-  unsigned char char0d;  /* 0x62, the char's +0xd byte */
-  unsigned char char0c;  /* 0x63, the char's +0xc byte (versions >= 0x10054) */
-  int char54;            /* 0x64, the char's +0x54 word (versions >= 0x10054) */
+  char first[0x10];              /* 0x40, AICHAR.first, "SCENARIO" without a character */
+  char family[0x10];             /* 0x50, AICHAR.family (versions >= 0x10054) */
+  unsigned char professionTitle; /* 0x60, AICHAR.professionTitle */
+  unsigned char officeKind;      /* 0x61, AICHAR.officeKind */
+  unsigned char titleLevel;      /* 0x62, AICHAR.titleLevel */
+  unsigned char faith;           /* 0x63, AICHAR.faith (versions >= 0x10054) */
+  int crestPicture;              /* 0x64, AICHAR.crestPicture (versions >= 0x10054) */
   int worth;             /* 0x68, gm_GetWorth through gm_ConvertMoney */
-  unsigned char char09;  /* 0x6c, the char's +9 byte */
+  unsigned char sex;             /* 0x6c, AICHAR.sex */
   unsigned char slot;    /* 0x6d, ls_SaveSlot */
   char pad6e[2];
   int startBuilding; /* 0x70, the player's (or the fallback) building id, -1 none (below 0x1002b too):

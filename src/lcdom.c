@@ -2424,7 +2424,7 @@ typedef struct
 int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIOBJ *stall = 0;
   AIOBJ *marketObj = 0;
-  char *goodsRec = 0;
+  const AIGOOD *goodsRec = 0;
   AIBLD *src = bld;
   AIOBJ *picked = 0;
   int slotX[3][3] = {{0x51, 0, 0}, {0x30, 0x71, 0}, {0x11, 0x52, 0x93}};
@@ -2517,7 +2517,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     }
   }
   if (stall != 0)
-    goodsRec = (char *)ai_Goods + stall->id * 0x41;
+    goodsRec = &ai_Goods[stall->id];
   for (i = 0; i < 16; i++) {
     rows[i].pic = -1;
     rows[i].win = -1;
@@ -2662,10 +2662,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         ai_LayoutMarketGoodsList(win, 1, 1, b);
       }
     } else if (stall != 0) {
-      if (*goodsRec == AI_GOODS_PRODUCTION_STORE) {
+      if (goodsRec->type == AI_GOODS_PRODUCTION_STORE) {
         listShown = ai_UpdateProdGoodsList(b, stall);
         ai_LayoutProdGoodsList(win, 1, 1, b);
-      } else if (*goodsRec == AI_GOODS_STORE) {
+      } else if (goodsRec->type == AI_GOODS_STORE) {
         listShown = ai_UpdateStoreGoods(b, stall);
         ai_LayoutStoreGoods(win, 1, 1, b, stall);
       }
@@ -3437,10 +3437,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       ai_BuyCartWindow(b);
       d2_SetViewEnabled(win, 1);
       if (goodsRec != 0) {
-        if (*goodsRec == AI_GOODS_PRODUCTION_STORE) {
+        if (goodsRec->type == AI_GOODS_PRODUCTION_STORE) {
           listShown = ai_UpdateProdGoodsList(b, stall);
           ai_LayoutProdGoodsList(win, 1, 1, b);
-        } else if (*goodsRec == AI_GOODS_STORE) {
+        } else if (goodsRec->type == AI_GOODS_STORE) {
           listShown = ai_UpdateStoreGoods(b, stall);
           ai_LayoutStoreGoods(win, 1, 1, b, stall);
         }
@@ -5422,7 +5422,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
             ch = guests[k];
             if (ch != 0) {
               cm_BeginFieldBlock(table, table->objId);
-              cm_AddFieldDelta(4, 1, 0x1c + n * 4, &ch->netId);
+              cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, feast.guests[0]) + n * 4, &ch->netId);
               cm_SendFieldDeltas();
               msg.type = HE_FEST_MSG;
               msg.to = ch->netId;
@@ -5439,7 +5439,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           }
           for (k = n; k < 4; k++) {
             cm_BeginFieldBlock(table, table->objId);
-            cm_AddFieldDelta(4, 1, 0x1c + k * 4, &none);
+            cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, feast.guests[0]) + k * 4, &none);
             cm_SendFieldDeltas();
           }
           done = 1;

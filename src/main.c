@@ -893,14 +893,14 @@ static int main_SetupHostSaved(void) {
   memcpy(ls_stPathSave.net.party, hdr.party, sizeof(hdr.party));
   memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
   memset(&cm_JoinChar, 0, sizeof(CMJOIN));
-  cm_JoinChar.char164 = hdr.char164;
+  cm_JoinChar.professionTitle = hdr.professionTitle;
   cm_GameNet.flags = UDP_GAME_SAVED;
-  cm_JoinChar.char09 = hdr.char09;
-  strcpy(cm_JoinChar.text1, hdr.charText1);
+  cm_JoinChar.sex = hdr.sex;
+  strcpy(cm_JoinChar.first, hdr.first);
   if (hdr.version >= 0x10054) {
-    strcpy(cm_JoinChar.text2, hdr.charText2);
-    cm_JoinChar.char0c = hdr.char0c;
-    cm_JoinChar.char54 = hdr.char54;
+    strcpy(cm_JoinChar.family, hdr.family);
+    cm_JoinChar.faith = hdr.faith;
+    cm_JoinChar.crestPicture = hdr.crestPicture;
   }
   return 1;
 }
@@ -1085,13 +1085,13 @@ static void main_JoinSaved(const UDPSERVER *rec) {
   main_NetSavePath(path, main_NetSaveName_str, "SAV");
   ls_ReadOwnSave(path, &joined); /* the port's: with this machine's player (the save's local trailer) */
   memset(&cm_JoinChar, 0, sizeof(CMJOIN));
-  cm_JoinChar.char164 = joined.char164;
-  cm_JoinChar.char09 = joined.char09;
-  strcpy(cm_JoinChar.text1, joined.charText1);
+  cm_JoinChar.professionTitle = joined.professionTitle;
+  cm_JoinChar.sex = joined.sex;
+  strcpy(cm_JoinChar.first, joined.first);
   if (joined.version >= 0x10054) {
-    strcpy(cm_JoinChar.text2, joined.charText2);
-    cm_JoinChar.char0c = joined.char0c;
-    cm_JoinChar.char54 = joined.char54;
+    strcpy(cm_JoinChar.family, joined.family);
+    cm_JoinChar.faith = joined.faith;
+    cm_JoinChar.crestPicture = joined.crestPicture;
   }
 }
 
@@ -3211,7 +3211,7 @@ void main_RundenBeginn(void) {
           if (e != 0)
             *e = *e - 1;
         }
-        cm_SendSetField(ch->netId, 0x1cc, 4, 0, AI_CHF2_DRAIN_AP3);
+        cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, AI_CHF2_DRAIN_AP3);
       }
       if ((ch->flags1cc & AI_CHF2_DRAIN_AP8) != 0) {
         if (m == 0) {
@@ -3220,7 +3220,7 @@ void main_RundenBeginn(void) {
           if (e != 0)
             *e = *e - 1;
         }
-        cm_SendSetField(ch->netId, 0x1cc, 4, 0, AI_CHF2_DRAIN_AP8);
+        cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, AI_CHF2_DRAIN_AP8);
       }
       gm_CollectCarried(ch->id, &carry);
       if (ch->residence != 0 && (k = gm_BuildingSkill(ch->residence, 3, 1)) != 0) {
@@ -4010,7 +4010,7 @@ void main_UpdateFigure(int i) {
         ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER ||
         ai_Chars[i].kind == AICHAR_FOUNDER) {
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValues(4, 1, 0x174, &one);
+      cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, jobDays), &one);
       cm_SendFieldDeltas();
       /* the port's: the round's region has applied this day in place; the original's send came back later, so it
          counted the day below for every character */
@@ -4047,7 +4047,7 @@ void main_UpdateFigure(int i) {
 
     c = &ai_Chars[i];
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValues(4, 1, 0x174, &one);
+    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, jobDays), &one);
     cm_SendFieldDeltas();
   }
 }

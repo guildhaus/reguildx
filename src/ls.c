@@ -270,24 +270,24 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   /* the port's: the view's character (ls_View), the player's in the local trailer */
   if (ls_View != AI_NO_CHAR) {
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x30, 0x10, 1, f) <= 0)
+    if (vfs_fwrite(ai_Chars[ls_View].first, sizeof(ai_Chars[ls_View].first), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x40, 0x10, 1, f) <= 0)
+    if (vfs_fwrite(ai_Chars[ls_View].family, sizeof(ai_Chars[ls_View].family), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0xc, 1, 1, f) <= 0)
+    if (vfs_fwrite(&ai_Chars[ls_View].faith, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x54, 4, 1, f) <= 0)
+    if (vfs_fwrite(&ai_Chars[ls_View].crestPicture, 4, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x164, 1, 1, f) <= 0)
+    if (vfs_fwrite(&ai_Chars[ls_View].professionTitle, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0x166, 1, 1, f) <= 0)
+    if (vfs_fwrite(&ai_Chars[ls_View].officeKind, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 0xd, 1, 1, f) <= 0)
+    if (vfs_fwrite(&ai_Chars[ls_View].titleLevel, 1, 1, f) <= 0)
       return 0;
     worth = gm_ConvertMoney(gm_GetWorth(ls_View), ai_TownSlot);
     if (vfs_fwrite(&worth, sizeof(worth), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite((char *)&ai_Chars[ls_View] + 9, 1, 1, f) <= 0)
+    if (vfs_fwrite(&ai_Chars[ls_View].sex, 1, 1, f) <= 0)
       return 0;
   } else {
     if (vfs_fwrite(noText, sizeof(noText), 1, f) <= 0)
@@ -363,8 +363,8 @@ void ls_IdsToRefs(void) {
   G17STAT *p;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  for (k = 0; k < 0xa900; k += 0xa9) {
-    b = (AIBLD *)((char *)ai_lpBuildings + k);
+  for (k = 0; k < AI_MAX_BUILDINGS; k++) {
+    b = &ai_lpBuildings[k];
     if (b->type != 0 && b->object != 0)
       b->object->owner = b;
   }
@@ -451,22 +451,17 @@ int ls_WriteObjects(VFSFILE *f) {
 static int ls_IsBank(const AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_GELDLEIHE; }
 
 int ls_WriteBuildings(VFSFILE *f) {
-  int n = 0, off, i, j;
-  char *p;
+  int n = 0, k, i, j;
   AIBLD *b;
   char c;
 
-  p = (char *)ai_lpBuildings;
-  for (i = 0x100; i != 0; i--) {
-    if (*p != 0)
+  for (k = 0; k < AI_MAX_BUILDINGS; k++)
+    if (ai_lpBuildings[k].type != 0)
       n++;
-    p += 0xa9;
-  }
   LS_W(&n, 4)
-  off = 0;
-  do {
-    b = (AIBLD *)((char *)ai_lpBuildings + off);
-    if (((char *)ai_lpBuildings)[off] != 0) {
+  for (k = 0; k < AI_MAX_BUILDINGS; k++) {
+    b = &ai_lpBuildings[k];
+    if (b->type != 0) {
       LS_W(&b->type, 1)
       LS_W(&b->id, 4)
       LS_W(b->name, 0x20)
@@ -518,8 +513,7 @@ int ls_WriteBuildings(VFSFILE *f) {
       }
       LS_W(&b->workSet, 0x10)
     }
-    off += 0xa9;
-  } while (off < 0xa900);
+  }
   LS_W(&ai_NSites, 4)
   ai_Bauplaetze = (G15BK *)realloc(ai_Bauplaetze, ai_NSites * 0x60);
   for (i = 0; i < ai_NSites; i++) {
@@ -717,7 +711,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->donated, 4)
       LS_W(&c->handoutChance, 1)
       LS_W(&c->heldRounds, 1)
-      LS_W(&c->flags1b4, 0x10)
+      LS_W(&c->workSet, sizeof(c->workSet))
       LS_W(&c->flags1c8, 4)
       LS_W(&c->flags1cc, 4)
       LS_W(&c->loyalty, 4)
@@ -942,8 +936,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
 int ls_WritePlayerSlots(VFSFILE *f) {
   int n;
   int j;
-  char *rec;
-  char *slot;
+  GMTOWN *t;
   GMMARKET *b;
 
   n = 0x55;
@@ -972,42 +965,40 @@ int ls_WritePlayerSlots(VFSFILE *f) {
     }
   }
   for (n = 0; n < 4; n++) {
-    slot = (char *)&ai_Towns[n];
-    LS_W(slot, 0x20)
-    LS_W(slot + 0x40, 8)
-    LS_W(slot + 0x48, 1)
-    LS_W(slot + 0x4c, 4)
-    LS_W(slot + 0x50, 4)
-    LS_W(slot + 0x54, 2)
-    LS_W(slot + 0x58, 8)
-    LS_W(slot + 0x60, 1)
-    LS_W(slot + 0x61, 1)
-    for (j = 0, rec = slot + 0x64; j < 10; j++, rec += 8)
-      LS_W(rec, 8)
-    for (j = 0, rec = slot + 0xb4; j < 10; j++, rec += 8)
-      LS_W(rec, 8)
-    LS_W(slot + 0x104, 1)
-    LS_W(slot + 0x105, 1)
-    for (j = 0, rec = slot + 0x108; j < 4; j++, rec += 4)
-      LS_W(rec, 4)
-    for (j = 0, rec = slot + 0x118; j < 4; j++, rec += 4)
-      LS_W(rec, 4)
-    LS_W(slot + 0x128, 4)
-    for (j = 0; j < 0xb; j++)
-      LS_W(slot + 0x12c + j, 1)
-    LS_W(slot + 0x137, 1)
-    for (j = 0; j < 7; j++)
-      LS_W(slot + 0x138 + j, 1)
-    LS_W(slot + 0x13f, 1)
-    LS_W(slot + 0x140, 1)
-    LS_W(slot + 0x141, 1)
-    LS_W(slot + 0x142, 1)
-    for (j = 0, rec = slot + 0x144; j < 8; j++, rec += 0x12)
-      LS_W(rec, 0x12)
-    LS_W(slot + 0x1d4, 4)
-    LS_W(slot + 0x1d8, 4)
-    LS_W(slot + 0x1dc, 0xd0)
-    LS_W(slot + 0x2ec, 8)
+    t = &ai_Towns[n];
+    LS_W(t->name, sizeof(t->name))
+    LS_W(&t->mapX, 4)
+    LS_W(&t->mapY, 4)
+    LS_W(&t->maxPlayers, 1)
+    LS_W(&t->historyStart, 4)
+    LS_W(&t->historyEnd, 4)
+    LS_W(&t->moneyGood, 2)
+    LS_W(t->savedBytes058, sizeof(t->savedBytes058))
+    LS_W(&t->land, 1)
+    LS_W(&t->language, 1)
+    for (j = 0; j < 10; j++)
+      LS_W(&t->inhabitants[j], sizeof(GMPOINT))
+    for (j = 0; j < 10; j++)
+      LS_W(&t->splendour[j], sizeof(GMPOINT))
+    LS_W(t->savedBytes104, sizeof(t->savedBytes104))
+    for (j = 0; j < 4; j++)
+      LS_W(&t->rainChance[j], 4)
+    for (j = 0; j < 4; j++)
+      LS_W(&t->snowChance[j], 4)
+    LS_W(&t->freezeChance, 4)
+    LS_W(t->privileges, sizeof(t->privileges))
+    LS_W(t->savedBytes137, sizeof(t->savedBytes137))
+    for (j = 0; j < 8; j++)
+      LS_W(&t->umland[j], sizeof(GMUMLAND))
+    LS_W(t->savedBytes1d4, sizeof(t->savedBytes1d4))
+    LS_W(t->constitutionLaws, sizeof(t->constitutionLaws))
+    LS_W(t->financeLaws, sizeof(t->financeLaws))
+    LS_W(t->penalLaws, sizeof(t->penalLaws))
+    LS_W(t->guildLaws, sizeof(t->guildLaws))
+    LS_W(t->churchLaws, sizeof(t->churchLaws))
+    LS_W(t->thiefLaws, sizeof(t->thiefLaws))
+    LS_W(&t->mapOffsetX, 4)
+    LS_W(&t->mapOffsetY, 4)
   }
   return 1;
 }
@@ -1506,9 +1497,9 @@ typedef struct LSLOCALREC { /* a player record's camera (AIPLAYERREC.camAngle ..
 
 typedef struct LSLOCAL {
   int playerId;                          /* ai_PlayerId */
-  char charText1[0x10], charText2[0x10]; /* the header's fields of this machine's player (LSHDR) */
-  unsigned char char164, char166, char0d, char0c, char09, pad[3];
-  int char54, worth;
+  char first[0x10], family[0x10]; /* the header's fields of this machine's player (LSHDR) */
+  unsigned char professionTitle, officeKind, titleLevel, faith, sex, pad[3];
+  int crestPicture, worth;
   int startBuilding, startObject; /* the header's view: the building and the room shown */
   LSLOCALREC recs[0x10];
   D3VECTOR camPos; /* the shown camera (d3if_MegaCam) */
@@ -1558,14 +1549,14 @@ static int ls_WriteLocal(VFSFILE *f) {
   l.playerId = ai_PlayerId;
   if (ai_PlayerId != AI_NO_CHAR) {
     c = &ai_Chars[ai_PlayerId];
-    memcpy(l.charText1, (char *)c + 0x30, 0x10);
-    memcpy(l.charText2, (char *)c + 0x40, 0x10);
-    l.char164 = *((unsigned char *)c + 0x164);
-    l.char166 = *((unsigned char *)c + 0x166);
-    l.char0d = *((unsigned char *)c + 0xd);
-    l.char0c = *((unsigned char *)c + 0xc);
-    l.char09 = *((unsigned char *)c + 9);
-    memcpy(&l.char54, (char *)c + 0x54, 4);
+    memcpy(l.first, c->first, sizeof(l.first));
+    memcpy(l.family, c->family, sizeof(l.family));
+    l.professionTitle = c->professionTitle;
+    l.officeKind = c->officeKind;
+    l.titleLevel = c->titleLevel;
+    l.faith = c->faith;
+    l.sex = c->sex;
+    l.crestPicture = c->crestPicture;
     l.worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
   }
   if (ai_PlayerBuilding != 0)
@@ -1805,14 +1796,14 @@ int ls_LoadNetworkGame(unsigned char *data, unsigned int size, char *own) {
 
 /* the trailer's player and his view over the header hd's (the shared part's, ls_View) */
 static void ls_ApplyLocalHeader(LSHDR *hd) {
-  memcpy(hd->charText1, ls_Local.charText1, sizeof(hd->charText1));
-  memcpy(hd->charText2, ls_Local.charText2, sizeof(hd->charText2));
-  hd->char164 = ls_Local.char164;
-  hd->char166 = ls_Local.char166;
-  hd->char0d = ls_Local.char0d;
-  hd->char0c = ls_Local.char0c;
-  hd->char09 = ls_Local.char09;
-  hd->char54 = ls_Local.char54;
+  memcpy(hd->first, ls_Local.first, sizeof(hd->first));
+  memcpy(hd->family, ls_Local.family, sizeof(hd->family));
+  hd->professionTitle = ls_Local.professionTitle;
+  hd->officeKind = ls_Local.officeKind;
+  hd->titleLevel = ls_Local.titleLevel;
+  hd->faith = ls_Local.faith;
+  hd->sex = ls_Local.sex;
+  hd->crestPicture = ls_Local.crestPicture;
   hd->worth = ls_Local.worth;
   hd->startBuilding = ls_Local.startBuilding;
   hd->startObject = ls_Local.startObject;
@@ -2014,17 +2005,17 @@ int ls_ReadSaveHeader(VFSFILE *f, LSHDR *hd) {
     LS_R(&hd->players, 1)
   if (ls_Version >= 0x10028) {
     LS_R(&hd->time, 0xe)
-    LS_R(hd->charText1, 0x10)
+    LS_R(hd->first, 0x10)
     if (ls_Version >= 0x10054) {
-      LS_R(hd->charText2, 0x10)
-      LS_R(&hd->char0c, 1)
-      LS_R(&hd->char54, 4)
+      LS_R(hd->family, 0x10)
+      LS_R(&hd->faith, 1)
+      LS_R(&hd->crestPicture, 4)
     }
-    LS_R(&hd->char164, 1)
-    LS_R(&hd->char166, 1)
-    LS_R(&hd->char0d, 1)
+    LS_R(&hd->professionTitle, 1)
+    LS_R(&hd->officeKind, 1)
+    LS_R(&hd->titleLevel, 1)
     LS_R(&hd->worth, 4)
-    LS_R(&hd->char09, 1)
+    LS_R(&hd->sex, 1)
     LS_R(&hd->slot, 1)
     if (ls_Version >= 0x1002b) {
       LS_R(&hd->startBuilding, 4)
@@ -2088,22 +2079,20 @@ int ls_LoadScene(VFSFILE *f) {
 
 int ls_ReadObjects(VFSFILE *f) {
   int n, i;
-  char *r;
   AIOBJ *o;
 
   gm_ClearObjects();
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
-    r = (char *)ai_Objects + i * 0x43;
-    LS_R(r, 2)
-    LS_R(r + 2, 4)
-    LS_R(r + 6, 4)
-    LS_R(r + 10, 4)
-    LS_R(r + 0xe, 4)
-    LS_R(r + 0x12, 1)
-    LS_R(r + 0x13, 1)
-    LS_R(r + 0x1c, 0x1f)
-    o = (AIOBJ *)r;
+    o = &ai_Objects[i];
+    LS_R(&o->id, 2)
+    LS_R(&o->objId, 4)
+    LS_R(&o->ownerId, 4)
+    LS_R(&o->holderId, 4)
+    LS_R(&o->count, 4)
+    LS_R(&o->fill, 1)
+    LS_R(&o->flags13, 1)
+    LS_R(o->kindData, sizeof(o->kindData))
     if (ls_UpgradeMarkable(o) && (o->flags13 & AI_OBJ_UPGRADE_MARK) != 0) {
       o->flags13 &= ~AI_OBJ_UPGRADE_MARK;
       init_MarkUpgrade(o->objId);
@@ -2119,8 +2108,8 @@ void ls_HookBuildingCB(D3OBJECT *o) {
   int i;
   AIBLD *b;
 
-  for (i = 0; i < 0xa900; i += 0xa9) {
-    b = (AIBLD *)((char *)ai_lpBuildings + i);
+  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+    b = &ai_lpBuildings[i];
     if (b->type != 0 && (int)o->owner == b->id)
       init_HookObject(o, b, 2);
   }
@@ -2372,7 +2361,7 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->donated, 4)
     LS_R(&c->handoutChance, 1)
     LS_R(&c->heldRounds, 1)
-    LS_R(&c->flags1b4, 0x10)
+    LS_R(&c->workSet, sizeof(c->workSet))
     LS_R(&c->flags1c8, 4)
     if (ls_Version >= 0x10049) {
       LS_R(&c->flags1cc, 4)
@@ -2663,7 +2652,7 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
   int n;
   int b, j, k;
   GMMARKET *blk;
-  char *slot;
+  GMTOWN *t;
   char buf[0x100];
 
   n = 0x3e;
@@ -2692,43 +2681,42 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     }
   }
   for (b = 0; b < 4; b++) {
-    slot = (char *)&ai_Towns[b];
-    LS_R(slot, 0x20)
-    LS_R(slot + 0x40, 8)
-    LS_R(slot + 0x48, 1)
-    LS_R(slot + 0x4c, 4)
-    LS_R(slot + 0x50, 4)
-    LS_R(slot + 0x54, 2)
-    LS_R(slot + 0x58, 8)
-    LS_R(slot + 0x60, 1)
-    LS_R(slot + 0x61, 1)
+    t = &ai_Towns[b];
+    LS_R(t->name, sizeof(t->name))
+    LS_R(&t->mapX, 4)
+    LS_R(&t->mapY, 4)
+    LS_R(&t->maxPlayers, 1)
+    LS_R(&t->historyStart, 4)
+    LS_R(&t->historyEnd, 4)
+    LS_R(&t->moneyGood, 2)
+    LS_R(t->savedBytes058, sizeof(t->savedBytes058))
+    LS_R(&t->land, 1)
+    LS_R(&t->language, 1)
     for (j = 0; j < 10; j++)
-      LS_R(slot + 0x64 + j * 8, 8)
+      LS_R(&t->inhabitants[j], sizeof(GMPOINT))
     for (j = 0; j < 10; j++)
-      LS_R(slot + 0xb4 + j * 8, 8)
-    LS_R(slot + 0x104, 1)
-    LS_R(slot + 0x105, 1)
+      LS_R(&t->splendour[j], sizeof(GMPOINT))
+    LS_R(t->savedBytes104, sizeof(t->savedBytes104))
     for (j = 0; j < 4; j++)
-      LS_R(slot + 0x108 + j * 4, 4)
+      LS_R(&t->rainChance[j], 4)
     for (j = 0; j < 4; j++)
-      LS_R(slot + 0x118 + j * 4, 4)
-    LS_R(slot + 0x128, 4)
-    for (j = 0; j < 0xb; j++)
-      LS_R(slot + 0x12c + j, 1)
-    LS_R(slot + 0x137, 1)
-    for (j = 0; j < 7; j++)
-      LS_R(slot + 0x138 + j, 1)
-    LS_R(slot + 0x13f, 1)
-    LS_R(slot + 0x140, 1)
-    LS_R(slot + 0x141, 1)
-    LS_R(slot + 0x142, 1)
+      LS_R(&t->snowChance[j], 4)
+    LS_R(&t->freezeChance, 4)
+    LS_R(t->privileges, sizeof(t->privileges))
+    LS_R(t->savedBytes137, sizeof(t->savedBytes137))
     for (j = 0; j < 8; j++)
-      LS_R(slot + 0x144 + j * 0x12, 0x12)
-    LS_R(slot + 0x1d4, 4)
-    LS_R(slot + 0x1d8, 4)
-    LS_R(slot + 0x1dc, 0xd0)
-    if (ls_Version >= 0x10037)
-      LS_R(slot + 0x2ec, 8)
+      LS_R(&t->umland[j], sizeof(GMUMLAND))
+    LS_R(t->savedBytes1d4, sizeof(t->savedBytes1d4))
+    LS_R(t->constitutionLaws, sizeof(t->constitutionLaws))
+    LS_R(t->financeLaws, sizeof(t->financeLaws))
+    LS_R(t->penalLaws, sizeof(t->penalLaws))
+    LS_R(t->guildLaws, sizeof(t->guildLaws))
+    LS_R(t->churchLaws, sizeof(t->churchLaws))
+    LS_R(t->thiefLaws, sizeof(t->thiefLaws))
+    if (ls_Version >= 0x10037) {
+      LS_R(&t->mapOffsetX, 4)
+      LS_R(&t->mapOffsetY, 4)
+    }
   }
   sprintf(buf, "_STADTAUSWAHL_%s_INFO+0", ai_Towns[0].name);
   strupr(buf);

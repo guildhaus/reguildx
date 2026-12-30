@@ -160,21 +160,24 @@ typedef struct GMTOWN {
   unsigned short
       moneyGood; /* 0x54, "Waehrung": the good the town's money is counted in (cm.c 0x4c70b0 pays a
                     sale's price with gm_AddObjekt / gm_TakeObjekt of it) */
-  char pad056[0xa];
+  char pad056[2];
+  unsigned char savedBytes058[8]; /* 0x58, kept by the save; nothing sets or reads them */
   unsigned char land;     /* 0x60, "Land" */
   unsigned char language; /* 0x61, "Sprache" */
   char pad062[2];
   GMPOINT inhabitants
       [10]; /* 0x64, "Einwohner_%i" (year, value): the yearly tables gm_UpdateMarket interpolates */
   GMPOINT splendour[10]; /* 0xb4, "Prunk_%i" */
-  char pad104[4];
+  unsigned char savedBytes104[2]; /* 0x104, kept by the save; nothing sets or reads them */
+  char pad106[2];
   int rainChance[4]; /* 0x108, "Regenwahrscheinlichkeit" per season */
   int snowChance[4]; /* 0x118, "Schneewahrscheinlichkeit" */
   int freezeChance;  /* 0x128, "Zufrierenwahrscheinlichkeit" */
   unsigned char privileges[11]; /* 0x12c, "Privilegien" */
-  char pad137[0xd];
+  unsigned char savedBytes137[0xc]; /* 0x137, kept by the save; nothing sets or reads them */
+  char pad143;
   GMUMLAND umland[8]; /* 0x144, "Umland0" .. "Umland7" */
-  char pad1d4[8];
+  unsigned char savedBytes1d4[8]; /* 0x1d4, kept by the save; nothing sets or reads them */
   int constitutionLaws[12]; /* 0x1dc, "Verfassungsgesetze" */
   int financeLaws
       [8]; /* 0x20c, "Finanzgesetze" (the reader parses up to 12 into it; the next lists are
@@ -192,6 +195,8 @@ typedef struct GMTOWN {
                 scene cells are drawn around it (lc.c ai_BuildTownMap, ai_MapCellToScreen's origin) */
   int mapOffsetY; /* 0x2f0 */
 } GMTOWN;
+
+typedef char gm_AssertGMTOWN[sizeof(GMTOWN) == 0x2f4 ? 1 : -1];
 
 /* a player's line of the ranking gm_RankPlayers fills (0x24 bytes; the names from its log format 0x61ac40) */
 typedef struct GMRANK {

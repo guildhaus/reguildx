@@ -333,14 +333,14 @@ void init_SceneObjectDestroyCB(D3OBJECT *o) {
    makes p the object's owner and sets the destroy callback on its mesh */
 
 void init_HookObject(D3OBJECT *o, void *p, int kind) {
-  char *b;
+  const AIBTYPE *b;
 
   switch (kind) {
   case 2:
-    b = (char *)ai_BTypesPtr + (unsigned)((AIBLD *)p)->type * 0x24d;
-    sprintf(o->name, "gb_%s", b + 1);
+    b = &ai_BTypesPtr[((AIBLD *)p)->type];
+    sprintf(o->name, "gb_%s", b->name);
     ((AIBLD *)p)->object = o;
-    if (*b != 10) {
+    if (b->kind != 10) {
       o->kind = 3;
       if (o->type == 1 && (((AIBLD *)p)->marks & AIBLD_FL_UNBUILT) == 0)
         d3if_ShowTree(o, 1);
@@ -350,7 +350,7 @@ void init_HookObject(D3OBJECT *o, void *p, int kind) {
     }
     break;
   case 1:
-    sprintf(o->name, "ob_%s", (char *)ai_Goods + ((AIOBJ *)p)->id * 0x41 + 1);
+    sprintf(o->name, "ob_%s", ai_Goods[((AIOBJ *)p)->id].name);
     o->kind = 4;
     break;
   }
@@ -509,7 +509,7 @@ void init_AdjustSceneLights(D3OBJECT *o) {
 
 void init_LoadObjectScene(int n) {
   int k;
-  char *p;
+  const AIGOOD *p;
   int uni, save;
   char buf[0x100];
   union {
@@ -525,7 +525,7 @@ void init_LoadObjectScene(int n) {
   int changed;
 
   save = d3_CurrentScene;
-  p = (char *)ai_Goods + n * 0x41;
+  p = &ai_Goods[n];
   cb = 0;
   changed = 0;
   if (ai_GameState != 0 && !(ai_FrameWait > 0)) {
@@ -548,7 +548,7 @@ void init_LoadObjectScene(int n) {
     if (uni == -1)
       err_Message("init_LoadObjektScene:Could not find a free universe...");
     d3if_SelectScene(uni, 0);
-    sprintf(buf, "scenes/*ob_%s.ed3", p + 1);
+    sprintf(buf, "scenes/*ob_%s.ed3", p->name);
     strupr(buf);
     if (d3_LoadScene(buf, 0, cb) != 0) {
       d3if_SelectScene(d3_CurrentScene, 0);
@@ -564,7 +564,7 @@ void init_LoadObjectScene(int n) {
   } else if (d3_Scenes_afa5[init_ObjectUniverse[n]].dirty != 0) {
     uni = init_ObjectUniverse[n];
     d3if_SelectScene(uni, 0);
-    sprintf(buf, "scenes/*ob_%s.ed3", p + 1);
+    sprintf(buf, "scenes/*ob_%s.ed3", p->name);
     strupr(buf);
     if (d3_LoadScene(buf, 0, cb) != 0) {
       d3if_SelectScene(d3_CurrentScene, 0);
@@ -604,30 +604,19 @@ void init_LoadObjectScene(int n) {
   if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
     sv_SetClockOff(0);
 }
-/* 0x50dba0, the name of the building kind k into out ("FRIEDHOF" for the type 0x1d, "ZIGEUNERLAGER" for 0x1f, else the prototype's name; that copy is a byte loop over the source with the destination as an offset from it, not strcpy's two-pointer form) */
+/* 0x50dba0, the name of the building kind k into out ("FRIEDHOF" for the type 0x1d, "ZIGEUNERLAGER" for 0x1f, else
+   the prototype's name) */
 
 int init_BuildingKindName(int k, char *out) {
-  char t;
-  char *s;
-  int off;
-  char c;
-
-  t = ((char *)ai_BTypesPtr)[k + k * 0x24c];
-  if (t == 0x1d) {
+  if (ai_BTypesPtr[k].kind == 0x1d) {
     strcpy(out, "FRIEDHOF");
     return 1;
   }
-  if (t == 0x1f) {
+  if (ai_BTypesPtr[k].kind == 0x1f) {
     strcpy(out, "ZIGEUNERLAGER");
     return 1;
   }
-  s = (char *)ai_BTypesPtr + k + k * 0x24c + 1;
-  off = out - s;
-  do {
-    c = *s;
-    s[off] = c;
-    s++;
-  } while (c);
+  strcpy(out, ai_BTypesPtr[k].name);
   return 1;
 }
 /* 0x50dc30, loads (or reloads) the scene of the building kind k ("scenes/" "*gb_%s.ed3", the name
@@ -941,7 +930,7 @@ void init_CreateOpponents(int n, int m, int *list) {
 void init_PlaceOffices(int n, int *out, int *ids) {
   int tab[15];
   unsigned s;
-  int *q;
+  int i;
   int w;
   AMTOFFICE rec;
 
@@ -961,15 +950,11 @@ void init_PlaceOffices(int n, int *out, int *ids) {
   tab[13] = 0x51;
   tab[14] = 0x2d;
   s = util_Random(0xf);
-  if (0 < n) {
-    q = out;
-    do {
-      amt_GetOffice(((unsigned char *)ids)[(char *)q - (char *)out], &rec);
-      w = amt_GetKindLevel(rec.kind);
-      *q = tab[s] - w / 2;
-      s = (int)(s + 1) % 0xf;
-      q++;
-    } while (--n != 0);
+  for (i = 0; i < n; i++) {
+    amt_GetOffice((unsigned char)ids[i], &rec);
+    w = amt_GetKindLevel(rec.kind);
+    out[i] = tab[s] - w / 2;
+    s = (int)(s + 1) % 0xf;
   }
 }
 /* 0x50e690, the start population of a new town: the ages t[0..29] (the six groups of 4 / 6 shuffled by
@@ -1009,13 +994,8 @@ int init_CreateStartCharacters(int unused) {
   gm_Shuffle(6, t + 18);
   gm_Shuffle(6, t + 24);
   memset(f0, 0, sizeof(f0));
-  /* @original the age loop walks t by byte offset (add esi,4 / cmp esi,0x78): VC6 keeps the plain index
-     loop over t[i] at i * 4 */
-  for (i = 0; i < 30 * 4; i += 4) {
-    int *age = (int *)((char *)t + i);
-
-    *age += util_Random(3);
-  }
+  for (i = 0; i < 30; i++)
+    t[i] += util_Random(3);
   n = 0;
   for (i = 0; i < 0x300; i++) {
     if (n >= 30)
@@ -1379,12 +1359,12 @@ void init_StockMarketStalls(void) {
 
 void init_Betrieb(AIBLD *b) {
   int cls, i, sum, n, v;
-  char *p;
+  const AIBTYPE *p;
   AIOBJ *o1, *st;
   AIGOOD *g;
 
   cls = gm_BuildingClass(b->type);
-  p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
+  p = &ai_BTypesPtr[b->type];
   if (cls != 1 && cls != 4)
     return;
   o1 = gm_Query(b->objList, 1, 0, ob_POTENTIAL);
@@ -1406,7 +1386,7 @@ void init_Betrieb(AIBLD *b) {
       sum += (int)(gm_ItemPrice(g->in[i], 100) * g->need[i]);
   }
   if (sum != 0) {
-    if (*p == 0x15)
+    if (p->kind == 0x15)
       n = (int)(24000.0f / sum);
     else
       n = 16000 / sum;
@@ -1439,15 +1419,15 @@ void init_Betrieb(AIBLD *b) {
    (gm_IsCountrySite); finally the building is stocked (init_Betrieb) */
 
 void init_OpenBuilding(AIBLD *b) {
-  unsigned char *p;
+  const AIBTYPE *p;
   char k;
   int h, r, v;
   AICHAR *ch;
   AIOBJ *ent;
 
   gm_BuildingClass(b->type);
-  p = (unsigned char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
-  k = *p;
+  p = &ai_BTypesPtr[b->type];
+  k = p->kind;
   if (k == 9) {
     cm_SendExSellObject(b->id, -1, ob_KARREN_GROSS, 1, ai_TownSlot, 0);
     v = gm_PlayerFactor(500, ai_TownSlot);
@@ -1456,18 +1436,18 @@ void init_OpenBuilding(AIBLD *b) {
   } else if (k != 4 && k != 0x10 && k != 0x13) {
     cm_SendExSellObject(b->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
   }
-  k = *p;
+  k = p->kind;
   if (k != 9) {
     if (k == 4 || k == 0x10 || k == 0x13 || k == 0x1d) {
       if (k == 0x1d) {
         h = gv_SendGrave(b);
       } else {
         if (!AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
-          cm_SendHire(b, AICHAR_WORKER, p[0x230], 0);
-        h = cm_SendHire(b, AICHAR_WORKER, p[0x230], 0);
+          cm_SendHire(b, AICHAR_WORKER, p->apprenticeKind, 0);
+        h = cm_SendHire(b, AICHAR_WORKER, p->apprenticeKind, 0);
       }
     } else {
-      h = cm_SendHire(b, AICHAR_WORKER, p[0x230], 0);
+      h = cm_SendHire(b, AICHAR_WORKER, p->apprenticeKind, 0);
     }
     r = cm_GetSlotState(h);
     while (r == CM_SLOT_PENDING) {
@@ -2332,9 +2312,9 @@ void init_OpenTown(void) {
 
       v = gm_EquipmentValue(b, 100);
       cm_BeginFieldBlock(b, b->id);
-      cm_AddFieldDelta(4, 1, 0x65, &v);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, earnings), &v);
       v = v * 2;
-      cm_AddFieldDelta(4, 1, 0x69, &v);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, daySum), &v);
       cm_SendFieldDeltas();
       cl = &ai_BTypesPtr[b->type];
       cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
@@ -3093,13 +3073,13 @@ void init_RebuildQuadTree(void) {
    for the building type 0x1f), objects with "_TOR_" in the name are left alone; returns 1. The return type is char (the original sets only al). The prototype pointer is 0 for a non-building, and that test leads to the "_TOR_" arm, which the original lays out inline */
 
 char init_TownBuildingHook(D3OBJECT *o, void *ctx) {
-  char *p;
+  const AIBTYPE *p;
 
   (void)ctx;
   if (strncmp(o->name, "gb_", 3) != 0)
     return 1;
   if (o->pickBytes[3] == 2)
-    p = (char *)ai_BTypesPtr + (o->pickId & INIT_PROTO_MASK) * 0x24d;
+    p = &ai_BTypesPtr[(o->pickId & INIT_PROTO_MASK)];
   else
     p = 0;
   if (p == 0) {
@@ -3108,7 +3088,7 @@ char init_TownBuildingHook(D3OBJECT *o, void *ctx) {
     o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     return 1;
   }
-  if (*p != 0x1f) {
+  if (p->kind != 0x1f) {
     o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     return 1;
   }
@@ -3258,17 +3238,17 @@ void init_LocalData(void) {
 
 void init_FillMarkets(int p) {
   int i;
-  char *pr;
+  const AIGOOD *pr;
   GMSTOCK *g;
   AIOBJ *m;
 
   i = 0x55;
   g = &gm_Markets[p].goods[0];
   do {
-    pr = (char *)ai_Goods + g->item * 0x41;
+    pr = &ai_Goods[g->item];
     m = gm_FindMarketObject(g->item);
     if (m != 0) {
-      if (*pr == 0x17 || *pr == 0x25)
+      if (pr->type == 0x17 || pr->type == 0x25)
         cm_SendExSellObject(m->objId, -1, g->item,
                             (int)((util_RandomF() + 0.5) * g->demand),
                             ai_TownSlot, 0);
@@ -3329,7 +3309,7 @@ int init_ObjectSceneUniverse(AIOBJ *p) {
       return -1;
     init_ObjectUniverse[p->id] = uni;
     d3_Scenes_afa5[uni].dirty = 1;
-    strcpy(d3_Scenes_afa5[uni].name, (char *)ai_Goods + p->id * 0x41 + 1);
+    strcpy(d3_Scenes_afa5[uni].name, ai_Goods[p->id].name);
   }
   return init_ObjectUniverse[p->id];
 }
@@ -3347,7 +3327,7 @@ int init_BuildingSceneUniverse(AIBLD *b) {
         return -1;
       init_BuildingUniverse[k] = uni;
       d3_Scenes_afa5[uni].dirty = 1;
-      strcpy(d3_Scenes_afa5[uni].name, (char *)ai_BTypesPtr + b->type * 0x24d + 1);
+      strcpy(d3_Scenes_afa5[uni].name, ai_BTypesPtr[b->type].name);
     } else
       init_LoadBuildingScene(b->type);
   }
@@ -3439,8 +3419,7 @@ void init_ClearUpgradeMarks(void) { init_NUpgradeMarks = 0; }
    "vg_*" select the texture set init_TextureSet. */
 void init_SyncSceneObjects(D3OBJECT *o) {
   AIOBJ *base; /* the object list of the scene */
-  char *
-      g; /* the ai_Goods record (0x41 bytes) of o's prototype, its class at 0 */
+  const AIGOOD *g; /* o's prototype */
   AIOBJ *rec, *s, *e;
   D3OBJECT *parent;
   AIBTYPE *bt;
@@ -3454,8 +3433,8 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   kind = o->pickBytes[3];
   base = ai_SceneObject != 0 ? ai_SceneObject->list : ai_pSceneBldg->objList;
   if (kind == 1) {
-    g = (char *)ai_Goods + id * 0x41;
-    if (g[0] != 2 && g[0] != 0x1d && g[0] != 0x21 && g[0] != 6 &&
+    g = &ai_Goods[id];
+    if (g->type != 2 && g->type != 0x1d && g->type != 0x21 && g->type != 6 &&
         (rec = gm_Query(base, 1, 0, id)) != 0) {
       rec->obj = 0;
       parent = o->parent;
@@ -3465,14 +3444,14 @@ void init_SyncSceneObjects(D3OBJECT *o) {
         if (parent->pickBytes[3] == 1) {
           s = gm_Query(base, 1, 0, pid);
           if (s != 0) {
-            char *sg;
+            const AIGOOD *sg;
 
             d3if_ShowTree(o, 1);
             o->owner = rec;
             o->mask = 0;
             rec->obj = o;
             if (gm_IsBuildingKind(rec->id) != 0) {
-              for (e = gm_Query(base, 1, 4, (unsigned char)g[0]); e != 0;
+              for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                    e = gm_QueryNext()) {
                 a = e->id;
                 b = rec->id;
@@ -3493,9 +3472,9 @@ void init_SyncSceneObjects(D3OBJECT *o) {
                 }
               }
             }
-            sg = (char *)ai_Goods + s->id * 0x41;
+            sg = &ai_Goods[s->id];
             if (gm_IsBuildingKind(rec->id) != 0) {
-              for (e = gm_Query(base, 1, 4, (unsigned char)sg[0]); e != 0;
+              for (e = gm_Query(base, 1, 4, (unsigned char)sg->type); e != 0;
                    e = gm_QueryNext()) {
                 if (e->id > s->id)
                   d3if_ShowTree(o, 0);
@@ -3511,7 +3490,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
           o->mask = 0;
           rec->obj = o;
           if (gm_IsBuildingKind(rec->id) != 0) {
-            for (e = gm_Query(base, 1, 4, (unsigned char)g[0]); e != 0;
+            for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                  e = gm_QueryNext()) {
               if (e->id > rec->id)
                 d3if_ShowTree(o, 0);
@@ -3519,25 +3498,25 @@ void init_SyncSceneObjects(D3OBJECT *o) {
           }
         }
       } else {
-        g = (char *)ai_Goods + id * 0x41;
+        g = &ai_Goods[id];
         d3if_ShowTree(o, 1);
         o->owner = rec;
-        if (g[0] != 0x1d)
+        if (g->type != 0x1d)
           o->mask = 0;
         rec->obj = o;
         if (gm_IsBuildingKind(rec->id) != 0) {
-          for (e = gm_Query(base, 1, 4, (unsigned char)g[0]); e != 0;
+          for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                e = gm_QueryNext()) {
             if (e->id > rec->id)
               d3if_ShowTree(o, 0);
           }
         }
       }
-    } else if (g[0] != 0x1d &&
+    } else if (g->type != 0x1d &&
                (rec = gm_Query(ai_pSceneBldg->objList, 2, 6, 0, id)) != 0) {
       d3if_ShowTree(o, 1);
       o->owner = rec;
-      if (g[0] == 6 || g[0] == 2) {
+      if (g->type == 6 || g->type == 2) {
         if (ai_FallbackBuilding != 0) {
           if (gm_PermissionBits(ai_PlayerId, ai_pSceneBldg, rec, 0) & 0x4000)
             o->mask = 1;
@@ -3611,7 +3590,7 @@ void init_LoadTypeBScene(void) {
 void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
   AICHAR *c, *w, *m;
   int i;
-  char *goods; /* the prototype name of o (null-checked, the home type wins) */
+  const AIGOOD *goods; /* the prototype name of o (null-checked, the home type wins) */
   EVTSCRIPT *h, *old;
   char *name;
   int id;
@@ -3634,15 +3613,14 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
       (o == 0 || w->scene->scriptGroup == o->objId)) {
     goods = 0;
     if (gm_IsCountrySite(b) != 0)
-      name = (char *)&ai_BTypesPtr[b->type];
+      name = ai_BTypesPtr[b->type].name;
     else
-      goods = (char *)ai_Goods + o->id * 0x41;
+      goods = &ai_Goods[o->id];
     if (goods == 0)
-      sprintf(buf, "%slocations\\%s\\Einkauf_%s.esc", evt_Path, name + 1,
-              name + 1);
+      sprintf(buf, "%slocations\\%s\\Einkauf_%s.esc", evt_Path, name, name);
     else
-      sprintf(buf, "%slocations\\%s\\Einkauf_%s.esc", evt_Path, goods + 1,
-              goods + 1);
+      sprintf(buf, "%slocations\\%s\\Einkauf_%s.esc", evt_Path, goods->name,
+              goods->name);
     if (vfs_FindFile(buf, vfs_Root, &dir) != 0) {
       sprintf(s2, "sp_%i", c->netId);
       h = evt_LoadScript(buf);
@@ -3905,14 +3883,14 @@ void init_TextureSetHook(D3OBJECT *o) {
 /* 0x512e80, the scene callback (a function start Ghidra missed) for the objects of a building b whose state is not 2 / 3 / 4 and whose name does not start with "pfl_" / "vg_" / "!vg_": registers (0x446f30) the object with its list for every slot 0 .. (the building kind's rank byte (+0x247) - 1, + 1 for the type 2) */
 
 char init_BuildingTextureSetHook(D3OBJECT *o, void *ctx) {
-  unsigned char *b = ctx;
-  char *p;
+  const AIBLD *b = ctx;
+  const AIBTYPE *p;
   int n, i;
   int st;
 
-  p = (char *)ai_BTypesPtr + (unsigned)*b * 0x24d;
-  n = (unsigned char)p[0x247] - 1;
-  if (*p == 2)
+  p = &ai_BTypesPtr[b->type];
+  n = (unsigned char)p->level - 1;
+  if (p->kind == 2)
     n++;
   st = o->kind;
   if (st == 2 || st == 4 || st == 3)
@@ -3930,14 +3908,12 @@ char init_BuildingTextureSetHook(D3OBJECT *o, void *ctx) {
 
 void init_SetCharacterAnimations(AIBLD *b) {
   int idx;
-  unsigned char *cls;
   AICHAR *c;
   CHARACTER *ch;
   INIT_ANIMSET *r;
 
-  cls = (unsigned char *)&ai_BTypesPtr[b->type];
   for (idx = 0; init_ClassAnims[idx].kind != 0; idx++)
-    if (init_ClassAnims[idx].kind == *cls)
+    if (init_ClassAnims[idx].kind == ai_BTypesPtr[b->type].kind)
       break;
   r = init_ClassAnims + idx;
   sv_CollectGroupCharacters(b);
@@ -3979,11 +3955,11 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
   struct D3OBJECT *d;
   int season, i, uni, limit, k;
   unsigned short proto;
-  char *p;
+  const AIBTYPE *p;
   int changed = 0;
 
   season = gm_ClockSeason(&ai_Time_rec);
-  p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
+  p = &ai_BTypesPtr[b->type];
   o = gm_Query(b->objList, 1, 0, slot);
   if (o == 0 || (proto = o->id) == 0xfd) {
     uni = init_BuildingUniverse[ai_BTypesPtr[b->type].kind];
@@ -4034,9 +4010,9 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     d3_ForEachObject2(d3_DefaultScene, 0, 0x20, init_GateObjectHook);
     gm_ShowBuildingObjects(b);
     i = 0;
-    if (*p == 0x16)
+    if (p->kind == 0x16)
       limit = 8;
-    else if (*p == 1)
+    else if (p->kind == 1)
       limit = 4;
     else
       limit = 8;
@@ -4131,9 +4107,9 @@ static void init_NoRoomNoOp(void) {
 
 void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
   D3OBJECT *d;
-  char *p;
+  const AIBTYPE *p;
 
-  p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
+  p = &ai_BTypesPtr[b->type];
   if (o == 0)
     o = gm_Query(b->objList, 2, 6, 0, ob_AUSSEN_RAUM);
   d = d3_FindObject(0, 0xa0, 0, "contact_EINKAUF");
@@ -4153,7 +4129,7 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
       init_LoadShopScript(b, o);
     }
     d->mask = 1;
-  } else if (*p == 5 && b->owner != ai_PlayerId)
+  } else if (p->kind == 5 && b->owner != ai_PlayerId)
     init_LoadShopScript(b, o);
   d3_ForEachObject2(d3_DefaultScene, 0, 0x20, init_SoundObjectHook);
   init_PlayGraveyardSound(b);

@@ -4698,7 +4698,8 @@ void he_RunDismissal(AIJOB *ev) {
   }
 }
 #define HE_PROMOTION_BIT                                                       \
-  0x1000000 /* bit 24 of AICHAR.flags1cc: the promotion alloc handler 0x55dd70 sets it, the run handler 0x55de30 clears it (cm_SendSetField(id, 0x1cc, 4, bit, 0)); the meaning is a reasoned guess */
+  0x1000000 /* bit 24 of AICHAR.flags1cc: the promotion alloc handler 0x55dd70 sets it, the run handler 0x55de30
+               clears it (cm_SendSetField of the field); the meaning is a reasoned guess */
 
 /* 0x55dd70, the allocation handler of the event type 0x32 (the promotion, its run handler 0x55de30): when another record of
    the type 0x32 is already running for the same figure (+0xac) this one is freed; else +0xb0 = -1, the due clock is now + 1
@@ -6167,7 +6168,7 @@ static void he_PayRansom(AIJOB *ev, AICHAR *victim, AICHAR *master, AIBLD *b, in
   if (b != 0) {
     fin = gm_PlayerRecord(master);
     cm_BeginFieldBlock(b, b->id);
-    cm_AddFieldValues(4, 1, 0x69, &x->ransomDemandRansom); /* 0x69: AIBLD.loot */
+    cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, loot), &x->ransomDemandRansom);
     cm_SendFieldDeltas();
     if (fin != 0)
       fin->ransomTakings += x->ransomDemandRansom;
@@ -6430,7 +6431,7 @@ void he_RunBurglary(AIJOB *ev) {
         gb = gm_BuildQuery(1, 1, x->burglaryGuardBld);
         if (gb != 0) {
           cm_BeginFieldBlock(gb, gb->id);
-          cm_AddFieldValues(4, 1, 0x65, &reward); /* 0x65: AIBLD.earnings */
+          cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, earnings), &reward);
           cm_SendFieldDeltas();
         }
       }
@@ -6518,7 +6519,7 @@ void he_RunBurglary(AIJOB *ev) {
       cm_SendMoveGoodsUnchecked(master->netId, owner->netId, ai_TownSlot,
                                 money);
       cm_BeginFieldBlock(g, g->id);
-      cm_AddFieldValues(4, 1, 0x69, &money); /* 0x69: AIBLD.loot */
+      cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, loot), &money);
       cm_SendFieldDeltas();
       if (stall != 0) {
         if (store != 0) {
@@ -8410,7 +8411,7 @@ void he_RunRobbery(AIJOB *ev) {
       gb = gm_BuildQuery(1, 1, x->robberyGuardBld);
       if (gb != 0) {
         cm_BeginFieldBlock(gb, gb->id);
-        cm_AddFieldValues(4, 1, 0x65, &reward); /* 0x65: AIBLD.earnings */
+        cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, earnings), &reward);
         cm_SendFieldDeltas();
       }
     }
@@ -8472,7 +8473,7 @@ void he_RunRobbery(AIJOB *ev) {
       strcat(loot, line);
       cm_SendMoveGoods(master->netId, owner->netId, ai_TownSlot, money);
       cm_BeginFieldBlock(g, g->id);
-      cm_AddFieldValues(4, 1, 0x69, &money); /* 0x69: AIBLD.daySum */
+      cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, daySum), &money);
       cm_SendFieldDeltas();
       if (stall != 0) {
         if (store != 0) {
@@ -8993,10 +8994,10 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_KRAEUTER_SAMMELN, he_AllocHerbGathering, he_RunHerbGathering) != 0)
     return 1;
-  sv_RegisterActivity(20, 0, 1, 1280, 174);
+  sv_RegisterActivity(20, 0, 1, 1280, AI_FIELD(AIJOB, herbsGood));
   if (he_SetEventHandlers(HE_GETIER_FANGEN, he_AllocAnimalHunt, he_RunAnimalHunt) != 0)
     return 1;
-  sv_RegisterActivity(21, "Getier", 1, 1280, 174);
+  sv_RegisterActivity(21, "Getier", 1, 1280, AI_FIELD(AIJOB, huntGood));
   if (he_SetEventHandlers(HE_SPIELER_TRAINIEREN, he_AllocStudy, he_RunStudy) != 0)
     return 1;
   sv_RegisterActivity(22, "Trainieren", 0, 1289, -1);
@@ -9037,7 +9038,7 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_ERNTEN, he_AllocHarvest, he_RunHarvest) != 0)
     return 1;
-  sv_RegisterActivity(40, 0, 1, 1279, 188);
+  sv_RegisterActivity(40, 0, 1, 1279, AI_FIELD(AIJOB, harvestType));
   if (he_SetEventHandlers(HE_ENTLASSEN, he_AllocDueInOne, he_RunDismissal) != 0)
     return 1;
   if (he_SetEventHandlers(HE_BEFOERDERN, he_AllocPromotion, he_RunPromotion) != 0)

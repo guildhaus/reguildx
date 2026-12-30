@@ -2363,7 +2363,7 @@ void he_TopUpCharMoney(void) {
       c = (AICHAR *)cm_GetSlotValue(slot);                                     \
       cm_SendMoveGoods(c->netId, -1, ai_TownSlot, amt);                       \
       cm_BeginFieldBlock(c, c->netId);                                         \
-      cm_AddFieldDelta(1, 1, 0xd, &two);                                       \
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &two);              \
       extra;                                                                   \
       cm_SendFieldDeltas();                                                    \
     }                                                                          \
@@ -2854,7 +2854,7 @@ void he_SpawnFounders(void) {
         }
       } else
         continue;
-      HE_SEND_FOUNDER(util_Random(2), cm_AddFieldDelta(1, 1, 0xc, &fl))
+      HE_SEND_FOUNDER(util_Random(2), cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &fl))
     }
   } else if (t == 4) {
     float r0, r1, r2;

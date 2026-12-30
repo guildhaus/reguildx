@@ -1366,7 +1366,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
                                   ai_TownSlot) != 0) {
       me = &ai_Chars[ai_PlayerId];
       cm_BeginFieldBlock(me, me->netId);
-      cm_AddFieldValues(4, 1, 0x1ac, &price);
+      cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, donated), &price);
       cm_SendFieldDeltas();
       gv_RetireCrimesOf(me->netId, graves, ai_ShowEvidenceVoidNews);
       if (bld->owner != 0xffff && bld->owner != ai_PlayerId) {
@@ -1853,7 +1853,7 @@ void ai_SermonWindow(AIBLD *bld) {
           enabled = 1;
           gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -1);
           cm_BeginFieldBlock(sermon, sermon->objId);
-          cm_AddFieldDelta(1, 1, 0x22, &enabled);
+          cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &enabled);
           slot = cm_SendFieldDeltas();
           changed = 1;
           state = 1;
@@ -1873,13 +1873,13 @@ void ai_SermonWindow(AIBLD *bld) {
           text1 = util_Random(8);
           text2 = util_Random(8);
           cm_BeginFieldBlock(sermon, sermon->objId);
-          cm_AddFieldDelta(4, 1, 0x1e, &priest->netId);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &priest->netId);
           cm_SendFieldDeltas();
           cm_BeginFieldBlock(sermon, sermon->objId);
-          cm_AddFieldDelta(1, 1, 0x1c, &text1);
+          cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &text1);
           cm_SendFieldDeltas();
           cm_BeginFieldBlock(sermon, sermon->objId);
-          cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, level.lvl1d), &text2);
+          cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &text2);
           slot = cm_SendFieldDeltas();
           state = 2;
           changed = 1;
@@ -1895,13 +1895,13 @@ void ai_SermonWindow(AIBLD *bld) {
         noText2 = -1;
         noPriest = -1;
         cm_BeginFieldBlock(sermon, sermon->objId);
-        cm_AddFieldDelta(4, 1, 0x1e, &noPriest);
+        cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &noPriest);
         cm_SendFieldDeltas();
         cm_BeginFieldBlock(sermon, sermon->objId);
-        cm_AddFieldDelta(1, 1, 0x1c, &noText1);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &noText1);
         cm_SendFieldDeltas();
         cm_BeginFieldBlock(sermon, sermon->objId);
-        cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, level.lvl1d), &noText2);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &noText2);
         slot = cm_SendFieldDeltas();
         changed = 1;
         state = 1;
