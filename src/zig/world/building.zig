@@ -28,7 +28,10 @@ pub const WorkSet = extern struct {
 
 /// What a building keeps by its type; the others' share its bytes.
 pub const KindData = extern union {
-    pub const c_anonymous = .{ "income", "thieves", "bank", "house", "inn", "lodging", "kontor", "graveyard", "residence" };
+    pub const c_anonymous = .{
+        "income",  "thieves", "bank",      "house",     "inn",
+        "lodging", "kontor",  "graveyard", "residence",
+    };
 
     kind_data: [kind_data_size]u8,
     /// the churches (gt_KIRCHE), the town guards (gt_STADTWACHE), the robbers' camps and the forests, quarries and
