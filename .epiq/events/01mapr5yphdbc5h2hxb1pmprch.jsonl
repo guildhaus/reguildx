@@ -1482,3 +1482,5 @@
 {"v":1,"id":["01MB3FAAFEVT3N9FESHY1YVC9X","01MB3FAAE88TZJVY7D65GG9J9N"],"add.issue":{"id":"01MB3FAAFE6J5FX9TQ4JGW2PB5","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"A cannon ball in flight is not saved","rank":"fffffff83e0f83e0f83e0f82"}}
 {"v":1,"id":["01MB3FAAFF2PWJ4B5R9YCGHX50","01MB3FAAFEVT3N9FESHY1YVC9X"],"edit.description":{"id":"01MB3FAAFE6J5FX9TQ4JGW2PB5","md":"gv_WriteEffects saves no position or flight time for a ball still in flight, so after a load it resumes from a stale position (and can land differently from a game that was not saved). Save its flight state in the shared part (RGXSTAT1) so a loaded game continues the flight exactly."}}
 {"v":1,"id":["01MB3FAAFG2HDE0N98GJ4411B8","01MB3FAAFF2PWJ4B5R9YCGHX50"],"add.issue.tag":{"id":"01MB3FAAFE6J5FX9TQ4JGW2PB5","tag":"01MAS65P65G4YSAJBKN9ZC5CR6"}}
+{"v":1,"id":["01MB3FARJ6PHEM7EZYJ0W1ZDMH","01MB3FAAFG2HDE0N98GJ4411B8"],"add.issue.goal":{"id":"01MB3FAAE5CK9KYC1F2ED50NQX","goal":"01MAS64HTHF48C2WZ0Z5TKM306"}}
+{"v":1,"id":["01MB3FARKC1CQMMWPS4RNGDXH2","01MB3FARJ6PHEM7EZYJ0W1ZDMH"],"add.issue.goal":{"id":"01MB3FAAFE6J5FX9TQ4JGW2PB5","goal":"01MAS64HTHF48C2WZ0Z5TKM306"}}
