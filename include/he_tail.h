@@ -19,8 +19,8 @@
           int salePrice; /* +0x04, of a building sale event 0x1b the asking price (ai_BuyBuildingWindow
                             shows it, the buyer's money must cover it) */
           int partner2; /* +0x04, of a pair event the second partner's netId */
-          int id2; /* +0x04, a second id: a building (kind 100) or a character (kind 0x89) as
-                      sv_SpeakPicked looks them up */
+          int id2; /* +0x04, a second id: of the business check (kind 100) its building, as sv_SpeakPicked looks
+                      it up */
         };
         int id3; /* +0x08, a third word: of the blackmail event (he_AllocBlackmail) its variant 0 / 1 / 2 */
         int unkb8; /* +0x0c, a job-kind specific payload word: of a harvest job (0x28) the
@@ -506,52 +506,6 @@
     int ahmResearchStart; /* +0x10, the amount the research started with (the minutes the progress is measured in) */
     AITIME
     ahmResearchClock; /* +0x14, the clock the elapsed minutes are measured from (ai_Clock) */
-  };
-  struct
-  { /* of the gypsy event 0x9d (its alloc he_AllocGypsyApproach,
-       run he_RunGypsyApproach; he_GypsyApproach dispatches the approach) */
-    int gypsyApproach; /* +0x00, the approach he_GypsyApproach dispatches (0 disease .. 5+ slowdown) */
-    int gypsyFigure; /* +0x04, the netId of the gypsy character (gm_FindChar) */
-  };
-  struct { /* of the gypsy curse event 0x9e (the message 0x9e
-              he_GypsyCurse posts: arg[0] at +0x00, arg[1] at +0x04; its alloc
-              he_AllocGypsyCurse, run he_RunGypsyCurse) */
-    int curseGypsy; /* +0x00, the netId of the gypsy character the curse pays, -1: the cursed
-                   character is the gypsy himself (he_GypsyCurse sends -1 then) */
-    int curseCursed; /* +0x04, the netId of the cursed character (he_GypsyCurse's arg[1]) */
-  };
-  struct { /* of the theatre play 0xa0 (its alloc he_AllocTheaterPlay, run he_RunTheaterPlay and the takings
-              he_TheaterTakings) */
-    unsigned int
-        theaterPlay; /* +0x00, the play staged, its title TXT_MN_THEATERSTUECK_HEAD + it (below 4 / 7 raises the
-                        takings' bar; compared unsigned): the message's arg[0], the slider's value ai_TheaterWindow
-                        sends */
-  };
-  struct
-  { /* of the circus show event 0xa1 (its alloc he_AllocMeeting4, run
-       he_RunCircusShow and the room query he_FindMeetingRoom); the four figures are HEEVENT.ids */
-    int circusIncome; /* +0x00, the income of the meeting (he_CircusShowIncome adds to it) */
-    int circusTimeLeft; /* +0x04, the show's time left (0xf0, 0x78 less per round); > 0: the room is looked up
-                           (he_FindMeetingRoom) */
-    int circusStop; /* +0x08, cm_SendChrStop's argument */
-    char circusPad0c[4];
-    int circusStart; /* +0x10, the index into circusClasses the room query starts at (he_AllocMeeting4:
-                    0, one more per round) */
-    union {
-      struct {
-        unsigned short circusClasses
-            [4]; /* +0x14, the building classes the room query hands to gm_BuildQuery
-                (key 5), picked by he_AllocMeeting4 from 7 / 0x16 / 0xf / 0xa */
-        unsigned short circusObjs
-            [4]; /* +0x1c, the meeting object ids (he_CircusShowIncome fills the first free one) */
-      };
-      /* clang-format off */
-      unsigned short circusRoomKeys[5];   /* +0x14, the classes as he_FindMeetingRoom reads them: its index
-                                         (circusStart, then n % 4 + 1) reaches 4, the word after the classes,
-                                         circusObjs[0] (@original: the bytes of the original's off-by-one) */
-      /* clang-format on */
-    };
-    int circusBld; /* +0x24, the id of the building the show is at (he_RunCircusShow), -1 at the allocation */
   };
   struct { /* of the effect event 0x76 (he_StartEffectEvent / he_RunEffectEvent; the effect
               message 0x76's words 0x54 further) */

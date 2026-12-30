@@ -122,7 +122,14 @@ pub const Event = extern struct {
             kinds.meeting_scene => "meeting_scene",
             kinds.grave_lease => "grave_lease",
             kinds.graveyard_theft => "graveyard_theft",
+            kinds.gypsy_approach => "gypsy_approach",
+            kinds.gypsy_curse => "gypsy_curse",
+            kinds.theater_play => "theater_play",
+            kinds.circus_show => "circus_show",
             kinds.history,
+            kinds.gypsy_slowdown,
+            kinds.petty_loss,
+            kinds.event_good,
             kinds.graveyard_workers,
             kinds.title_due,
             kinds.town_patrol,
@@ -219,6 +226,13 @@ pub const kinds = struct {
     pub const grave_lease = 0x92;
     pub const graveyard_workers = 0x93;
     pub const graveyard_theft = 0x94;
+    pub const gypsy_approach = 0x9d;
+    pub const gypsy_curse = 0x9e;
+    pub const gypsy_slowdown = 0x9f;
+    pub const theater_play = 0xa0;
+    pub const circus_show = 0xa1;
+    pub const petty_loss = 0xa3;
+    pub const event_good = 0xa4;
     pub const town_patrol = 0xa6;
 };
 
@@ -323,6 +337,10 @@ pub const KindData = extern union {
     meeting_scene: MeetingScene,
     grave_lease: GraveLease,
     graveyard_theft: GraveyardTheft,
+    gypsy_approach: GypsyApproach,
+    gypsy_curse: GypsyCurse,
+    theater_play: TheaterPlay,
+    circus_show: CircusShow,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1168,4 +1186,43 @@ pub const GraveLease = extern struct {
 pub const GraveyardTheft = extern struct {
     /// the worker's netId
     worker: i32,
+};
+
+/// a gypsy's approach to a player (he_gypsy.c he_RunGypsyApproach)
+pub const GypsyApproach = extern struct {
+    /// the approach: 0 a disease .. 5 and above a slowdown
+    approach: i32,
+    /// the gypsy's netId
+    figure: i32,
+};
+
+/// a gypsy's curse on a character (he_gypsy.c he_RunGypsyCurse)
+pub const GypsyCurse = extern struct {
+    /// the netId of the gypsy the curse pays, -1 when the cursed character is the gypsy himself
+    gypsy: i32,
+    /// the netId of the cursed character
+    cursed: i32,
+};
+
+/// a play staged in a theatre (he_gypsy.c he_RunTheaterPlay)
+pub const TheaterPlay = extern struct {
+    /// the play, its title the text TXT_MN_THEATERSTUECK_HEAD + it; compared unsigned
+    play: u32,
+};
+
+/// a jugglers' show touring the town's buildings (he_gypsy.c he_RunCircusShow); the figures are the record's ids
+pub const CircusShow = extern struct {
+    /// the takings so far
+    income: i32,
+    /// the show's time left, 0x78 less per round
+    time_left: i32,
+    pad08: [8]u8,
+    /// the index into classes the room search starts at, one more per round
+    start: i32,
+    /// the building classes the room search looks up
+    classes: [4]u16,
+    /// the goods objects the show was given, 0 for a free one
+    objects: [4]u16,
+    /// the building the show is at, -1 none yet
+    building: i32,
 };

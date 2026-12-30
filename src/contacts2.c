@@ -651,7 +651,7 @@ void ai_TheaterWindow(AIBLD *building) {
         if (ev->stage == 0)
           io_PrintText(TXT_MN_THEATERSTUECK_BEREITS_ANGEWENDET,
                        TXT_MN_THEATERSTUECK_UEBERSCHRIFT,
-                       ev->theaterPlay + TXT_MN_THEATERSTUECK_HEAD, &when);
+                       ev->theaterPlay.play + TXT_MN_THEATERSTUECK_HEAD, &when);
         else
           io_PrintText(TXT_MN_THEATERSTUECK_BEREITS_ANGEWENDET + 1,
                        TXT_MN_THEATERSTUECK_UEBERSCHRIFT);

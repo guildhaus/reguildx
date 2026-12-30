@@ -336,8 +336,8 @@ int he_RegisterEventTypes9d(void) {
   return 1;
 }
 /* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (HEEVENT.opts & 4); both clocks
-   HEEVENT.start / HEEVENT.end = now; the gypsy figure HEEVENT.gypsyFigure (gm_FindChar): without one the event is
-   scheduled with -1; else gv_Accuse (0x1c, 1, the player's netId HEEVENT.netId, the figure's netId, the id of the
+   HEEVENT.start / HEEVENT.end = now; the gypsy figure HEEVENT.gypsyApproach.figure (gm_FindChar): without one the event
+   is scheduled with -1; else gv_Accuse (0x1c, 1, the player's netId HEEVENT.netId, the figure's netId, the id of the
    figure's building AICHAR.residence ? its id : -1) and the handler scheduled with 0.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its accusation and post in place */
@@ -351,7 +351,7 @@ void he_AllocGypsyApproach(HEEVENT *e) {
   e->stage = 0;
   e->start = ai_Clock;
   e->end = ai_Clock;
-  per = gm_FindChar(g->gypsyFigure);
+  per = gm_FindChar(g->gypsyApproach.figure);
   if (per == 0) {
     cm_SendExSetHE(-1, e);
     return;
@@ -368,9 +368,9 @@ void he_GypsyFee(AICHAR *pl, int a); /* 0x573e30 */
 
 /* 0x573580, the run of the event 0x9d: -2 / -1 free; nothing while paused or while the pending handle
    HEEVENTVIEW.exSlot is not done (0x4c3ae0); then exSlot = -1, the due clock HEEVENT.end = now, the figure
-   HEEVENT.gypsyFigure (0x505df0) and the player record ai_Chars[e->chr] (0x770b80) must exist (else scheduled with -1):
-   stage 0 calls he_GypsyApproach (player, figure, the approach) and retries in 24 hours with the hour 6 and the minute
-   15 * random (4) + 5; stage 1 calls he_GypsyFee (player, the approach) and schedules -1.
+   HEEVENT.gypsyApproach.figure (0x505df0) and the player record ai_Chars[e->chr] (0x770b80) must exist (else scheduled
+   with -1): stage 0 calls he_GypsyApproach (player, figure, the approach) and retries in 24 hours with the hour 6 and
+   the minute 15 * random (4) + 5; stage 1 calls he_GypsyFee (player, the approach) and schedules -1.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    and posts in place, its news notices */
 void he_RunGypsyApproach(HEEVENT *e) {
@@ -382,7 +382,7 @@ void he_RunGypsyApproach(HEEVENT *e) {
     return;
   }
   e->end = ai_Clock;
-  per = gm_FindChar(g->gypsyFigure);
+  per = gm_FindChar(g->gypsyApproach.figure);
   if (per == 0 || ai_Chars[e->charId].id == 0xffff) {
     cm_SendExSetHE(-1, e);
     return;
@@ -390,14 +390,14 @@ void he_RunGypsyApproach(HEEVENT *e) {
   pl = &ai_Chars[e->charId];
   switch (e->stage) {
   case 0:
-    he_GypsyApproach(pl, per, g->gypsyApproach);
+    he_GypsyApproach(pl, per, g->gypsyApproach.approach);
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
     e->end.min = util_Random(4) * 0xf + 5;
     cm_SendExSetHE(1, e);
     return;
   case 1:
-    he_GypsyFee(pl, g->gypsyApproach);
+    he_GypsyFee(pl, g->gypsyApproach.approach);
     cm_SendExSetHE(-1, e);
     return;
   }
@@ -687,8 +687,8 @@ void he_RunGypsyCurse(HEEVENT *e) {
     return;
   }
   e->stage = e->stage + 1;
-  a = gm_FindChar(g->curseCursed);
-  b = gm_FindChar(g->curseGypsy);
+  a = gm_FindChar(g->gypsyCurse.cursed);
+  b = gm_FindChar(g->gypsyCurse.gypsy);
   if (a != 0) {
     n = a->actionPoints;
     if (n != 0) {
@@ -779,10 +779,10 @@ void he_TheaterTakings(HEEVENT *e) {
 
     add = 0;
     adj = 0;
-    if (t->theaterPlay < 4) {
+    if (t->theaterPlay.play < 4) {
       add = 0x14;
       adj = -0xf;
-    } else if (t->theaterPlay < 7) {
+    } else if (t->theaterPlay.play < 7) {
       add = 0xa;
       adj = -5;
     }
@@ -794,7 +794,7 @@ void he_TheaterTakings(HEEVENT *e) {
 
     add = 0;
     adj = 0;
-    if (t->theaterPlay < 4) {
+    if (t->theaterPlay.play < 4) {
       add = 0xa;
       adj = -5;
     }
@@ -859,7 +859,7 @@ void he_RunTheaterPlay(HEEVENT *e) {
       if (o != 0) {
         o->group = grp->objId;
         o->ownScene = 1;
-        evt_RunScriptArgs(o, 1, t->theaterPlay);
+        evt_RunScriptArgs(o, 1, t->theaterPlay.play);
       }
       d3if_SelectScene(sc, 1);
     }
@@ -907,19 +907,18 @@ done: /* no contact object: -1 */
   e->start = ai_Clock;
   e->end = ai_Clock;
   gm_Shuffled(4, out);
-  m->circusObjs[3] = 0;
-  m->circusClasses[0] = w[out[0]];
-  m->circusClasses[1] = w[out[1]];
-  m->circusObjs[2] = 0;
-  m->circusClasses[2] = w[out[2]];
-  m->circusClasses[3] = w[out[3]];
-  m->circusObjs[1] = 0;
-  m->circusObjs[0] = 0;
-  m->circusIncome = 0;
-  m->circusTimeLeft = 0xf0;
-  m->circusStop = 0xf0;
-  m->circusStart = 0;
-  m->circusBld = -1;
+  m->circusShow.objects[3] = 0;
+  m->circusShow.classes[0] = w[out[0]];
+  m->circusShow.classes[1] = w[out[1]];
+  m->circusShow.objects[2] = 0;
+  m->circusShow.classes[2] = w[out[2]];
+  m->circusShow.classes[3] = w[out[3]];
+  m->circusShow.objects[1] = 0;
+  m->circusShow.objects[0] = 0;
+  m->circusShow.income = 0;
+  m->circusShow.timeLeft = 0xf0;
+  m->circusShow.start = 0;
+  m->circusShow.building = -1;
   e->stage = 0;
 }
 /* 0x5746b0, the payout at the end of the meeting event 0xa1 (its run 0x5748d0): the character netId (gm_FindChar) and
@@ -953,13 +952,13 @@ void he_CircusShowPayout(HEEVENT *e) {
   memset(want, 0, sizeof(want));
   n = 0;
   for (i = 0; i < 4; i++) {
-    if (m->circusObjs[i] != 0)
-      want[n++].item = m->circusObjs[i];
+    if (m->circusShow.objects[i] != 0)
+      want[n++].item = m->circusShow.objects[i];
   }
   if (n != 0) {
     ai_FindWantedItems(per, n, want, st);
     ngiven = 0;
-    obj = m->circusObjs;
+    obj = m->circusShow.objects;
     row = want;
     for (i = 0; i < n; i++, obj++, row++) {
       if (*obj == 0)
@@ -967,13 +966,13 @@ void he_CircusShowPayout(HEEVENT *e) {
       entry = row->entry;
       if (entry != 0) {
         if (entry->count >= 3) {
-          m->circusIncome += (int)gm_GoodsPrice(*obj, ai_TownSlot);
+          m->circusShow.income += (int)gm_GoodsPrice(*obj, ai_TownSlot);
         } else {
           given[ngiven++] = *obj;
           cm_SendExSellObject(per->netId, -1, *obj, 1, ai_TownSlot, 0);
         }
       } else if (st[0] >= 6) {
-        m->circusIncome += (int)gm_GoodsPrice(*obj, ai_TownSlot);
+        m->circusShow.income += (int)gm_GoodsPrice(*obj, ai_TownSlot);
       } else {
         st[0]++;
         given[ngiven++] = *obj;
@@ -982,10 +981,10 @@ void he_CircusShowPayout(HEEVENT *e) {
     }
   }
   if (n != 0 && ngiven != 0)
-    txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ + 1, m->circusIncome);
+    txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ + 1, m->circusShow.income);
   else
-    txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ, m->circusIncome);
-  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot, m->circusIncome);
+    txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ, m->circusShow.income);
+  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot, m->circusShow.income);
   txt_Format(text2, TXT_MN_BETTELN_AUSBEUTE, bld, text);
   he_Notice(per->netId, -1, text2, 0, 0x5ff, 0);
 }
@@ -1028,10 +1027,10 @@ void he_RunCircusShow(HEEVENT *e) {
   }
   if (e->stage == 0) {
     place = -1;
-    if (m->circusTimeLeft > 0) {
+    if (m->circusShow.timeLeft > 0) {
       bld = he_FindMeetingRoom(e);
       viaRoom = 1;
-      m->circusStart++;
+      m->circusShow.start++;
     } else {
       gm_FindById(&bld, 0, 0, e->fromId);
       viaRoom = 0;
@@ -1043,7 +1042,7 @@ void he_RunCircusShow(HEEVENT *e) {
       e->end = ai_Clock;
       return;
     }
-    m->circusBld = bld->id;
+    m->circusShow.building = bld->id;
     for (i = 0; i < n; i++) {
       p = pers[i];
       sv_MoveToGroup(0, 0, p->id, e);
@@ -1055,7 +1054,7 @@ void he_RunCircusShow(HEEVENT *e) {
     gm_AddTime(&e->end, 0, 0xa, 0);
     return;
   }
-  gm_FindById(&bld, 0, 0, m->circusBld);
+  gm_FindById(&bld, 0, 0, m->circusShow.building);
   if (bld == 0) {
     e->stage = -1;
     e->end = ai_Clock;
@@ -1080,7 +1079,7 @@ void he_RunCircusShow(HEEVENT *e) {
         return;
       }
     }
-    if (m->circusTimeLeft <= 0) {
+    if (m->circusShow.timeLeft <= 0) {
       for (i = 0; i < n; i++)
         sv_MoveToGroup(0, 0, pers[i]->id, 0);
       he_CircusShowPayout(e);
@@ -1104,26 +1103,26 @@ void he_RunCircusShow(HEEVENT *e) {
     for (i = 0; i < n; i++)
       cm_SendChrStop(pers[i]->netId);
     he_CircusShowIncome(e, n);
-    m->circusTimeLeft -= 0x78;
+    m->circusShow.timeLeft -= 0x78;
     e->end = ai_Clock;
     e->stage = 0;
   }
 }
-/* 0x574fe0, the meeting room of the event 0xa1: up to three of the event's words circusRoomKeys[circusStart],
-   [n % 4 + 1], ... are looked up as buildings by their class (0x501190 (1, 5, word)); returns the
-   first hit, 0 when none */
+/* 0x574fe0, the meeting room of the event 0xa1: up to three of the event's classes from circusShow.start, then
+   n % 4 + 1, ... are looked up as buildings by their class (0x501190 (1, 5, word)); returns the first hit, 0 when
+   none. The index reaches 4, past the classes: the original reads the word after them, the first object */
 
 AIBLD *he_FindMeetingRoom(HEEVENT *e) {
   int i, n;
   AIBLD *r;
 
-  n = e->circusStart;
+  n = e->circusShow.start;
   r = 0;
   i = 3;
   while (1) {
     if (i == 0)
       break;
-    r = gm_BuildQuery(1, 5, e->circusRoomKeys[n]);
+    r = gm_BuildQuery(1, 5, n < 4 ? e->circusShow.classes[n] : e->circusShow.objects[0]);
     i--;
     n = n % 4 + 1;
     if (r != 0)
@@ -1157,13 +1156,13 @@ void he_CircusShowIncome(HEEVENT *e, int n) {
   skill = gm_GetSkill(per, 2);
   base = skill * skill;
   for (i = n; i > 0; i--)
-    m->circusIncome +=
+    m->circusShow.income +=
         (int)(((util_RandomF() + base) * 75.0 + 25.0) * rate) * 0x20;
   if (util_RandomF() + 1.0f < rate) {
     for (i = 0; i < 4; i++) {
-      if (m->circusObjs[i] == 0) {
+      if (m->circusShow.objects[i] == 0) {
         if (util_RandomF() > 0.4)
-          m->circusObjs[i] = ai_RandomDomizilGoodNotIn(i, m->circusObjs);
+          m->circusShow.objects[i] = ai_RandomDomizilGoodNotIn(i, m->circusShow.objects);
         return;
       }
     }

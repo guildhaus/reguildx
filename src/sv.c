@@ -5451,7 +5451,7 @@ void sv_SpeakPicked(void) {
                        r->owner, r);
           break;
         case HE_HAUCH_DES_VERFALLS:
-          if ((c = gm_FindChar(job->id2)) != 0)
+          if ((c = gm_FindChar(job->decay.victim)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_ALTERN_LASSEN,

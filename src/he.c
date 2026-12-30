@@ -1022,6 +1022,21 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(graveyardTheft.worker);
     break;
   case HE_FRIEDHOF_ARBEITER:
+  case HE_ZIGEUNER_BESUCH:
+    HE_TAKE(gypsyApproach.approach);
+    HE_TAKE(gypsyApproach.figure);
+    break;
+  case HE_ZIGEUNER_FLUCH:
+    HE_TAKE(gypsyCurse.gypsy);
+    HE_TAKE(gypsyCurse.cursed);
+    break;
+  case HE_THEATERSTUECK:
+    HE_TAKE(theaterPlay.play);
+    break;
+  case HE_GAUKLER_VORSTELLUNG:
+  case HE_ZIGEUNER_TRAEGHEIT:
+  case HE_KLEINER_VERLUST:
+  case HE_EREIGNIS_WARE:
   case HE_NACHTWAECHTER:
   case HE_TITEL_FRIST:
   case HE_TUTORIAL_HINWEIS:
