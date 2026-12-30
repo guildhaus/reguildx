@@ -17,7 +17,8 @@
    only (positions inside buildings are each machine's display). Every sim step the town bodies' places and angles
    go into the tick ring too (netsum_Tick), which a desync record writes.
    The events (table evt): every live record of he_Evts of a kind that is not shared, by its id (their pool's slots
-   differ between machines: a news box takes one where its human plays only); its pointers local. A news box
+   differ between machines: a news box takes one where its human plays only), its fields walked from the record's
+   type, its view (he.h HEEVENTVIEW) local. A news box
    (HE_OPT_TARGET_ONLY) exists on one machine by design: all of its row local. The AI's errands (table errand) and
    the shared kinds' events (table sevt, he.h he_KindShared) are tables of their own; all three in the total.
    The markets (table mkt): the town markets and their goods records (gm_Markets: demand, stock, prices).
@@ -1166,17 +1167,7 @@ static int ns_OutcomeRow(NSROW *r, int slot) {
   return 1;
 }
 
-/* NETSUMCOMPARE (netsum.h): each row C puts together for a table of World records is compared with the record's own */
-static int ns_Compare;
-
 /* ---- the events ------------------------------------------------------------------------------------------------ */
-
-#define NS_EVT_TAIL_WORDS ((int)(sizeof(((HEEVENT *)0)->tail) / sizeof(int)))
-#define NS_EVT_WORDS ((int)(sizeof(((HEEVENT *)0)->words) / sizeof(int)))
-#define NS_EVT_IDS ((int)(sizeof(((HEEVENT *)0)->ids) / sizeof(int)))
-/* rank1Count and rank2Count over the words (sv_CountGroupMembers) */
-#define NS_EVT_GROUP_COUNTS                                                                                          \
-  ((int)((offsetof(HEEVENT, rank2Count) + sizeof(int) - offsetof(HEEVENT, words)) / sizeof(int)))
 
 /* the scene and sound handles the record's view holds (he.h HEEVENTVIEW), one bit each */
 static unsigned int ns_EvtHandles(const HEEVENTVIEW *v) {
@@ -1187,49 +1178,20 @@ static unsigned int ns_EvtHandles(const HEEVENTVIEW *v) {
 /* a row of the errand table: an AI's errand */
 static int ns_EvtIsErrand(const HEEVENT *e) { return he_IsSharedErrand(e->kind); }
 
-static void ns_Clock(NSROW *r, const char *const names[4], const AITIME *t) {
-  ns_Int(r, names[0], t->year);
-  ns_Uint(r, names[1], t->hour);
-  ns_Int(r, names[2], t->min);
-  ns_Int(r, names[3], t->sec);
-}
-
-static const char *const ns_StartNames[4] = {"start.year", "start.hour", "start.min", "start.sec"};
-static const char *const ns_EndNames[4] = {"end.year", "end.hour", "end.min", "end.sec"};
-static const char *const ns_WorkClockNames[4] = {"workClock.year", "workClock.hour", "workClock.min", "workClock.sec"};
-
 /* its group's values, the rank counts over the first words and the members (Table.errand in src/zig/netsum.zig), are
    local unless the errand's business's masters run on every machine (ai.c ai_BuildingMastersShared) */
 static int ns_EvtGroupLocal(const HEEVENT *e) {
   return ns_EvtIsErrand(e) && !ai_BuildingMastersShared(gm_FindBuildingById(e->fromId));
 }
 
-/* the record's fields in their order (src/zig/world/event.zig), then what the tables beside it hold */
+/* the record's fields, walked from its type (src/zig/world/event.zig), then what the tables beside it hold */
 static void ns_EvtRow(NSROW *r, const HEEVENT *e) {
   const HEEVENTVIEW *v = he_View(e);
   const HEEVENTTEXT *text = he_Text(e);
-  int base = (e->opts & HE_OPT_TARGET_ONLY) != 0, group = ns_EvtGroupLocal(e);
+  int base = (e->opts & HE_OPT_TARGET_ONLY) != 0;
 
-  ns_Uint(r, "kind", e->kind);
-  ns_Int(r, "id", e->id);
-  ns_Uint(r, "charId", e->charId);
-  ns_Int(r, "charNetId", e->charNetId);
-  ns_Int(r, "fromId", e->fromId);
-  ns_Local(r, base || group);
-  ns_Ints(r, "words", e->words, NS_EVT_GROUP_COUNTS);
   ns_Local(r, base);
-  ns_IntsAt(r, "words", NS_EVT_GROUP_COUNTS, e->words + NS_EVT_GROUP_COUNTS, NS_EVT_WORDS - NS_EVT_GROUP_COUNTS);
-  ns_Clock(r, ns_StartNames, &e->start);
-  ns_Clock(r, ns_EndNames, &e->end);
-  ns_Clock(r, ns_WorkClockNames, &e->workClock);
-  ns_Int(r, "stage", e->stage);
-  ns_Uint(r, "opts", e->opts);
-  ns_Local(r, base || group);
-  ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
-  ns_Local(r, base);
-  ns_Ints(r, "tail", e->tail, NS_EVT_TAIL_WORDS);
-  if (ns_Compare)
-    ns_EventCompare((int)(e - he_Evts), group, r);
+  ns_EventFields(r, (int)(e - he_Evts), ns_EvtGroupLocal(e));
   if (he_KindShared((unsigned char)e->kind))
     ns_Int(r, "slot", (int)(e - he_Evts));
   ns_Hex(r, "text", text->text != 0 ? ns_Fnv32(text->text, text->size) : 0);
@@ -1313,6 +1275,8 @@ static int ns_Enabled;
 static int ns_Detail;
 /* DESYNCTEST=<n> (netsum.h): the n-th minute's hash is returned changed, 0 none */
 static int ns_DesyncTest;
+/* NETSUMCOMPARE (netsum.h): each row C puts together for a table of World records is compared with the record's own */
+static int ns_Compare;
 /* DESYNCSTATE=<n> (netsum.h): after the n-th minute's hash, a field of the state is changed, 0 none */
 static int ns_DesyncState;
 static int ns_Minutes; /* the minutes hashed */

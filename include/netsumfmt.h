@@ -106,9 +106,9 @@ int ns_WorldRow(int t, int i, NSROW *r);
 /* the World record's row of entry i of table t beside old, the row C put together for it: the first value where they
    part traced ("netsum compare: ..."), nothing for a table of no World records */
 void ns_WorldCompare(int t, int i, NSROW *old);
-/* the fields of the event record in slot of he_Evts beside old, the row C put together for them, as ns_WorldCompare;
-   its group's values local when group_local */
-void ns_EventCompare(int slot, int group_local, NSROW *old);
+/* the fields of the event record in slot of he_Evts into r, walked from its type; its group's values local when
+   group_local */
+void ns_EventFields(NSROW *r, int slot, int group_local);
 /* reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
    copied to prefix (size bytes) when it has one that fits */
 int ns_Command(const char *cmd, int *detail, char *prefix, int size);
