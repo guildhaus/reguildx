@@ -2460,7 +2460,7 @@ int cm_CheckFieldDeltas(G17MSG *m) {
         r = gm_FindChar(id);
         if (r == 0)
           return 1;
-        if (r->relatives[0] != -1 && r->relatives[0] != c->netId)
+        if (r->relatives[0] != -1 && r->relatives[0] != (int)c->netId)
           return 1;
       }
     }
@@ -2677,7 +2677,7 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
     id = cm_ResolveId((int)m, m->build.owner);
     m->build.owner = id;
     for (k = 0; k < 0x300; k++)
-      if (ai_Chars[k].id != 0xffff && ai_Chars[k].netId == id)
+      if (ai_Chars[k].id != 0xffff && (int)ai_Chars[k].netId == id)
         break;
     if (k >= 0x300)
       return 1;
@@ -3557,19 +3557,19 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
     }
   } else {
     for (ci = 0; ci < 0x300; ci++)
-      if (ai_Chars[ci].netId == to)
+      if ((int)ai_Chars[ci].netId == to)
         break;
     if (ci >= 0x300 || ai_Chars[ci].id == 0xffff)
       return 1;
     if (kind == 3) {
       v = ai_Chars[ci].feudRival;
       for (j = 0; j < 0x300; j++)
-        if (ai_Chars[j].netId != v)
+        if ((int)ai_Chars[j].netId != v)
           ai_RelationMem_arr[j][ci] =
               (signed char)(int)(ai_RelationMem_arr[j][ci] * m->rel.scale);
     } else {
       for (cj = 0; cj < 0x300; cj++)
-        if (ai_Chars[cj].netId == from)
+        if ((int)ai_Chars[cj].netId == from)
           break;
       if (cj >= 0x300 || ai_Chars[cj].id == 0xffff)
         return 1;
@@ -4245,7 +4245,7 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
       s->ref = o;
     } else
       cm_KeepValue(9, o); /* made in place (cm_RunHere): the slot's value, as the echo's */
-    if (o->kind == 5 && ai_Chars[ai_PlayerId].netId != o->members[0] && !(ai_GameFlags & GAME_NETWORK))
+    if (o->kind == 5 && (int)ai_Chars[ai_PlayerId].netId != o->members[0] && !(ai_GameFlags & GAME_NETWORK))
       o->flags &= 0x7f;
   } else
     ret = 1;
@@ -5591,7 +5591,7 @@ int cm_ExChat(G17MSG *m, G17STAT *s) {
       cm_ChatLogList[0] = 0;
   }
   for (i = 0; i < 8; i++) {
-    if (m->chat.to[i] == ai_Chars[ai_PlayerId].netId) {
+    if (m->chat.to[i] == (int)ai_Chars[ai_PlayerId].netId) {
       found = 1;
       break;
     }

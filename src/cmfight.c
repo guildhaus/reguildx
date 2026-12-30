@@ -624,7 +624,7 @@ CMFIGHTORDER *cm_FighterOrder(AICHAR *c) {
   for (i = 0; i < n; i++) {
     r = &cm_FightCuts[i];
     for (j = 0; j < 16; j++) {
-      if (r->entries[j].charId == c->netId)
+      if (r->entries[j].charId == (int)c->netId)
         return &r->entries[j];
     }
   }
@@ -677,7 +677,7 @@ struct AICHAR *cm_FindFighter(int id) {
 
   for (p = cm_FightersTbl; (intptr_t)&p->netId < (intptr_t)&cm_FightersTbl[32].netId;
        p++) {
-    if (p->id != 0xffff && p->netId == id)
+    if (p->id != 0xffff && (int)p->netId == id)
       return &cm_FightersTbl[i];
     i++;
   }
@@ -3068,7 +3068,7 @@ void cm_GiveFightOrders(AICHAR *side) {
   cut = 0;
   row = cm_OrderChancesFor(side);
   for (i = 0; i < cm_FightRecord->used; i++) {
-    if (cm_FightRecord->members[i] == side->netId) {
+    if (cm_FightRecord->members[i] == (int)side->netId) {
       cut = &cm_FightCuts[i];
       break;
     }
@@ -3274,7 +3274,7 @@ void cm_HitAction(CHACTION *a) {
     else
       cm_ShowDamage(victim, damage, 2);
     if (rnd > 8) {
-      if (a->hit.sideId != cm_FightAttacker->netId)
+      if (a->hit.sideId != (int)cm_FightAttacker->netId)
         cm_FightVoice(victim->id, cm_AttackerPainVoices, "_K_C2C_SCHMERZ", -1,
                        500);
       else
@@ -3657,7 +3657,7 @@ int cm_FightStartDialog(CMPARTY *a) {
   home = gm_BuildQuery(1, 1, a->fight.attackerBld);
   role = cm_FightRole(home);
   d2_SetForm(win, 1);
-  if (cm_FightAttacker->kind == 6 && cm_FightAttacker->netId == mine) {
+  if (cm_FightAttacker->kind == 6 && (int)cm_FightAttacker->netId == mine) {
     if (a->fight.flags & CM_FIGHT_ASSAULT) {
       io_PrintText(TXT_K_B1_EVENT_LOCATION, role + TXT_K_ALLGEMEIN_ORGAS, home,
                    cm_FightDefender->id, place);
@@ -3720,7 +3720,7 @@ int cm_FightStartDialog(CMPARTY *a) {
       }
     }
   }
-  if ((a->fight.flags & CM_FIGHT_AMBUSH) && cm_FightDefender->kind == 6 && cm_FightDefender->netId == mine) {
+  if ((a->fight.flags & CM_FIGHT_AMBUSH) && cm_FightDefender->kind == 6 && (int)cm_FightDefender->netId == mine) {
     AIGOODSLIST rc = {0};
 
     total = 0;
@@ -4914,7 +4914,7 @@ static int cm_FightMySlot(const CMPARTY *a) {
   int i;
 
   for (i = 0; i < a->used; i++)
-    if (a->members[i] != -1 && a->members[i] == ai_Chars[ai_PlayerId].netId)
+    if (a->members[i] != -1 && a->members[i] == (int)ai_Chars[ai_PlayerId].netId)
       return i;
   return -1;
 }
@@ -5143,7 +5143,7 @@ static void cm_AutoFight(CMMEMBERSTATE *r) {
       continue;
     if (cm_Sim.clock < cm_AutoFightAt[i])
       continue;
-    for (j = 0; j < 16 && live->entries[j].charId != c->netId; j++)
+    for (j = 0; j < 16 && live->entries[j].charId != (int)c->netId; j++)
       ;
     if (j < 16 && live->entries[j].state != 0)
       continue;

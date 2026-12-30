@@ -574,7 +574,7 @@ void he_NoticeAll(int except, int from, char *text, int tflags, int news,
   int i;
 
   for (i = 0; i < AI_MAX_CHARS; i++)
-    if (AICHAR_IS_HUMAN(ai_Chars[i].kind) && ai_Chars[i].netId != except)
+    if (AICHAR_IS_HUMAN(ai_Chars[i].kind) && (int)ai_Chars[i].netId != except)
       he_Notice(ai_Chars[i].netId, from, text, tflags, news, text2);
 }
 /* the port's: the quick jump news message of he_MessageBoxQuickjump into msg and its texts into buf (the second
@@ -1240,7 +1240,7 @@ void he_RecheckEventPerson(AIJOB *ev) {
 
   if (us == 0xffff)
     return;
-  if (ai_Chars[us].netId != ev->netId || ai_Chars[us].kind == AICHAR_DEAD)
+  if ((int)ai_Chars[us].netId != ev->netId || ai_Chars[us].kind == AICHAR_DEAD)
     goto reset;
   if (ai_Chars[us].lifeState > 0)
     return;

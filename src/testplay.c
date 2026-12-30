@@ -503,7 +503,7 @@ static void tp_Court(const TPSTEP *st, const char *line) {
     return;
   }
   for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent())
-    if (ev->partner1 == me->netId) {
+    if (ev->partner1 == (int)me->netId) {
       netsum_Trace("testplayer: skipped \"%s\": the player courts %d", line, ev->partner2);
       return;
     }
@@ -1724,7 +1724,7 @@ static void tp_Trial(const TPSTEP *st, const char *line) {
   int count, i, k, booked = 0;
 
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent())
-    if (ev->trialSeats[0] == me->netId) {
+    if (ev->trialSeats[0] == (int)me->netId) {
       netsum_Trace("testplayer: skipped \"%s\": the player accuses in the trial %d", line, ev->id);
       return;
     }
@@ -2063,7 +2063,7 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
   AICHAR *c = b != 0 ? tp_Worker(b, st->args[2]) : 0;
   AIJOB *e;
 
-  for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != c->netId; e = he_NextEvent())
+  for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != (int)c->netId; e = he_NextEvent())
     ;
   if (c == 0 || c->staffKind != ai_BTypesPtr[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
       e != 0) {

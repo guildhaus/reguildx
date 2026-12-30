@@ -3297,7 +3297,7 @@ int ls_SendGame(char *name) {
     vfs_fclose(fh);
     return 0;
   }
-  if (vfs_fread(buf, len, 1, fh) == -1) {
+  if (vfs_fread(buf, len, 1, fh) == (unsigned int)-1) {
     mem_Free(buf);
     vfs_fclose(fh);
     return 0;

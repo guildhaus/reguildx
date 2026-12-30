@@ -1041,7 +1041,7 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
 
 /* the port's: a player's ack of the last network save (cm.c, CMSYS_SAVE_ACK) */
 void ai_NetSaveAcked(int netId, unsigned int hash) {
-  if (netId != ai_Chars[ai_PlayerId].netId && hash != ai_NetSaveHash)
+  if (netId != (int)ai_Chars[ai_PlayerId].netId && hash != ai_NetSaveHash)
     netsum_Trace("save: %d's hash %08x differs", netId, hash);
 }
 

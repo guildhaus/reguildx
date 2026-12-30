@@ -647,7 +647,7 @@ typedef struct
 
 typedef struct
     G17HELLOMSG { /* 0x1c bytes, the data of message 3 (cm_SendHello, cm_WaitHello) */
-  int magic;      /* 0x00, 0xa03ef57c */
+  unsigned int magic; /* 0x00, 0xa03ef57c */
   int lobbyId; /* 0x04, the lobby record id of this player (cm_LobbyPlayerId), 0 in the request */
   int value;   /* 0x08, the second hello value (cm_LobbyHelloValue) */
   /* the port's (include/ver.h): the sender's build and game data; the session refuses a game whose differ from the

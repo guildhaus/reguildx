@@ -388,7 +388,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
     m = nh;
     for (i = 0; i < npresent; i++) {
       for (j = 0; j < nh; j++)
-        if (cm_MemberStates[j].memberId == present[i]->netId)
+        if (cm_MemberStates[j].memberId == (int)present[i]->netId)
           goto member; /* already a voter */
       a->members[m] = present[i]->netId;
       cm_MemberStates[m].memberId = present[i]->netId;
@@ -1219,7 +1219,7 @@ static int cm_CouncilQuestions(AICHAR *c, CMCOUNCILQ q[6]) {
     return 0;
   for (k = 0; k < 6; k++) {
     n = amt_GetColumnOffices(cm_SessionColumns[k], 6, o);
-    for (i = 0; i < n && o[i].holder != c->netId; i++)
+    for (i = 0; i < n && o[i].holder != (int)c->netId; i++)
       ;
     if (i == n || amt_IsColumnDecided(cm_SessionColumns[k]) == 0)
       continue;
@@ -1303,7 +1303,7 @@ static int cm_IsHostage(const AICHAR *c) {
   int i;
 
   for (i = 0, b = ai_lpBuildings; i < AI_MAX_BUILDINGS; i++, b++)
-    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE && b->hostage == c->netId)
+    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE && b->hostage == (int)c->netId)
       return 1;
   return 0;
 }
@@ -2601,7 +2601,7 @@ static void cm_AskTrial(CMPARTY *p) {
   CMMEMBERSTATE ci;
   int id = p->id, slot;
 
-  for (slot = 0; slot < 6 && ((r->asked >> slot & 1) == 0 || p->members[slot] != me->netId); slot++)
+  for (slot = 0; slot < 6 && ((r->asked >> slot & 1) == 0 || p->members[slot] != (int)me->netId); slot++)
     ;
   if (slot == 6)
     return;
@@ -2732,7 +2732,7 @@ static void cm_DuelAskInScene(int id, int k) {
   int slot, runs, settled;
 
   if (p != 0 && cm_RunStillOpen(p, id) && (r = &cm_PartyRuns[p - cm_Parties_arr])->phase == k) {
-    for (slot = 0; slot < 2 && (((r->asked & ~r->answered) >> slot & 1) == 0 || p->members[slot] != me->netId);
+    for (slot = 0; slot < 2 && (((r->asked & ~r->answered) >> slot & 1) == 0 || p->members[slot] != (int)me->netId);
          slot++)
       ;
     if (slot < 2) {
@@ -4900,7 +4900,7 @@ static void cm_AskAuction(CMPARTY *p) {
   CMMEMBERSTATE ci;
   int id = p->id, slot, raise;
 
-  for (slot = 0; slot < 8 && ((r->asked >> slot & 1) == 0 || p->members[slot] != me->netId); slot++)
+  for (slot = 0; slot < 8 && ((r->asked >> slot & 1) == 0 || p->members[slot] != (int)me->netId); slot++)
     ;
   if (slot == 8)
     return;
@@ -5718,7 +5718,7 @@ void cm_ExecCutscene(CMPARTY *m) {
   /* the port's: the links to the party (AICHAR.partyId) stay until its end (cm_EndParty). The original's host sent
      -1 for each member's at his cutscene's end and every machine for the host's at its own (0x4e480a), so a
      machine still in the cutscene, or the host in another party by then, lost the link */
-  if (party->host == ai_Chars[ai_PlayerId].netId) {
+  if (party->host == (int)ai_Chars[ai_PlayerId].netId) {
     for (i = 0; i < 16; i++) {
       cm_MemberStates[i].ready = 0;
       cm_MemberStates[i].fresh = 0;
@@ -5842,7 +5842,7 @@ int cm_CheckMaster(CMPARTY *party) {
           flag = 0;
       }
     }
-    if (c != 0 && c->netId != party->host) {
+    if (c != 0 && (int)c->netId != party->host) {
       sprintf(buf, "cut_CheckMaster(): new master for id %i => %i", party->id,
               c->netId);
       cm_SendMasterChange(party, c);
@@ -5941,7 +5941,7 @@ static int cm_PartyOwed(CMPARTY *p) {
     return 1;
   if (cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) != 0 && (p->flags & CM_PARTYF_INVITED))
     return ai_Chars[ai_PlayerId].partyId == p->id;
-  return p->host == ai_Chars[ai_PlayerId].netId && (p->flags & CM_PARTYF_HOST_RUNS);
+  return p->host == (int)ai_Chars[ai_PlayerId].netId && (p->flags & CM_PARTYF_HOST_RUNS);
 }
 int cm_PartyStageHere(const CMPARTY *p) {
   int i;
