@@ -568,8 +568,8 @@ void he_AllocHire(HEEVENT *ev) {
   gm_AddTime(&ev->end, 0, 0xf, 0);
 }
 /* 0x554320, the run handler of the worker hire event 6 (HEEVENT.workerHire*; its alloc handler he_AllocHire): stages
-   -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building HEEVENT.from (gone: freed); when the job cost of its
-   kind (gm_JobCost for the owner) is above the owner's cash (gm_CharCash) the owner gets the news
+   -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building HEEVENT.from (gone: freed); when the job cost of
+   its kind (gm_JobCost for the owner) is above the owner's cash (gm_CharCash) the owner gets the news
    0x1a40 and the event is freed; else the first row with hires left (workerHireRequests[] > 0) has a worker of the
    title hireTitle spawned at the building (cm_SendHire, its slot; the port's: the hired worker's netId, as the send
    applies in place), none: freed; due an hour later (stage 2). Stage 2
@@ -822,8 +822,8 @@ void he_RunHireMaster(HEEVENT *e) {
 
 int gm_LevelPayout(int v, int kind);
 
-/* 0x554cb0, he_AllocTransport (its error texts), the allocation handler of the transport event 15 (HEEVENT.transport*): due
-   now (the start clock) with the second clock, the start building, the cart and the goal building looked up (any
+/* 0x554cb0, he_AllocTransport (its error texts), the allocation handler of the transport event 15 (HEEVENT.transport*):
+   due now (the start clock) with the second clock, the start building, the cart and the goal building looked up (any
    missing: the event is freed). An escorted cart (AIOBJ.cart.flags20 bit 0) bound for a kind 0xa building goes to the
    nearest kind 0xa building instead (d3_PointToWorld of their objects), which replaces the old goal in the ordering
    event's ids too. The mode by gm_IsCountrySite of the two (start and goal both country sites and the same building: the error
@@ -1447,8 +1447,8 @@ void he_TransportHomeHome(HEEVENT *e) {
   d3if_SelectScene(sc, 1);
 }
 /* 0x556600, "he_RunTransport" (its debug text), the run handler of the transport event 15 (HEEVENT.transport*;
-   registered with he_AllocTransport). A posted record (opts 2) waits for its cm slot. Without the 0x44 / 0x45 buildings, the
-   start or the goal the stage becomes -1; without the cart the event is freed. By HEEVENT.stage:
+   registered with he_AllocTransport). A posted record (opts 2) waits for its cm slot. Without the 0x44 / 0x45
+   buildings, the start or the goal the stage becomes -1; without the cart the event is freed. By HEEVENT.stage:
    -2: the event goes to the player's character (he_SetEventChar) and on to the stage 1 (the cart at the 0x44
        building or the start) or -1 (at the goal).
    -1: the end: the cart (gm_Query 2) is damaged (-2, three times in four) and the event's window closed (a posted
@@ -1621,11 +1621,11 @@ void he_RunTransport(HEEVENT *e) {
   }
 }
 
-/* 0x556dc0, the allocation handler of the event 16 (HEEVENT.cartRepair*; run by 0x556ed0): the work ends `per` minutes per
-   point after the start (done), the event is due one second after the start; a cart already under such work (flags13
-   bit 0x20) frees the event, else it gets the bit (cm_SendSetField 0x13); the workClock starts now and the cart's byte
-   +0x12 is to rise by `points`, to 100 at most (target). Reasoned: a repair of the cart (its run handler changes
-   the object's state, gm_ChangeObjektZustand, and the transport damages the same byte) */
+/* 0x556dc0, the allocation handler of the event 16 (HEEVENT.cartRepair*; run by 0x556ed0): the work ends `per` minutes
+   per point after the start (done), the event is due one second after the start; a cart already under such work
+   (flags13 bit 0x20) frees the event, else it gets the bit (cm_SendSetField 0x13); the workClock starts now and the
+   cart's byte +0x12 is to rise by `points`, to 100 at most (target). Reasoned: a repair of the cart (its run handler
+   changes the object's state, gm_ChangeObjektZustand, and the transport damages the same byte) */
 void he_AllocCartRepair(HEEVENT *e) {
   HEEVENT *r = e;
   AIOBJ *o = 0;
@@ -1717,8 +1717,8 @@ void he_AllocMessageBox(HEEVENT *ev) {
     he_FreeEvent(ev);
 }
 
-/* 0x557190, the run handler of the message box event 17 (HEEVENT.msgBox*; allocated by he_AllocMessageBox), only for the player's
-   own character while a game runs. Stage 0 opens the event window by the flavour flags: 2 a quick jump
+/* 0x557190, the run handler of the message box event 17 (HEEVENT.msgBox*; allocated by he_AllocMessageBox), only for
+   the player's own character while a game runs. Stage 0 opens the event window by the flavour flags: 2 a quick jump
    ("misc\EventMessagebox_QJ", with 1 "_QJ_BIG"; the news 0x1ba2 when the player stands at that building and its
    object, else 0x1ba1), 1 "misc\EventMessagebox_BIG" / 0x20 "misc\EventMsgbox_History" (news 0x1ba3), 4
    "misc\EventMessagebox_Cutscenes", 0x40 "misc\EventMessagebox_Help", else "misc\EventMessagebox" (news 0x7d); no
@@ -2004,9 +2004,9 @@ void he_AllocSlotOrderStore(HEEVENT *e) {
   e->end = e->start;
   gm_AddTime(&e->end, 2, 0, 0);
 }
-/* 0x557b70, the run handler of the store extension event 19 (HEEVENT.storeExt*; allocated by he_AllocSlotOrderStore, its debug
-   name "he_RunLagerErweitern"). Stage 0 goes on to 1. Stage 1, once due: the store object (gm_FindById; gone: the
-   text "Wrong LagerID" and the event is freed) gets one more unit of capacity (AIOBJ.count + 1, a field delta of
+/* 0x557b70, the run handler of the store extension event 19 (HEEVENT.storeExt*; allocated by he_AllocSlotOrderStore,
+   its debug name "he_RunLagerErweitern"). Stage 0 goes on to 1. Stage 1, once due: the store object (gm_FindById; gone:
+   the text "Wrong LagerID" and the event is freed) gets one more unit of capacity (AIOBJ.count + 1, a field delta of
    4 bytes); while rounds are left the next one is due in 15 minutes, after the last the news 0x1bbb (the event's
    building, HEEVENT.from) goes to the event's character with the quick jump to the building's main object (icon
    0x606, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and the event is freed. Stages -2 / -1 free the
@@ -2065,9 +2065,9 @@ void he_RunStoreExtension(HEEVENT *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x557d70, the allocation handler of the herb gathering event 20 (HEEVENT.herbs*): every gatherer id (HEEVENT.ids, HEEVENT.herbsN
-   of them) that exists is moved to the event's group (sv_MoveToGroup); with none the event is freed, else stage 1
-   and due in 5 minutes */
+/* 0x557d70, the allocation handler of the herb gathering event 20 (HEEVENT.herbs*): every gatherer id (HEEVENT.ids,
+   HEEVENT.herbsN of them) that exists is moved to the event's group (sv_MoveToGroup); with none the event is freed,
+   else stage 1 and due in 5 minutes */
 
 void he_AllocHerbGathering(HEEVENT *e) {
   HEEVENT *h = e;
@@ -2105,12 +2105,12 @@ static void he_HerbGatherersOut(HEEVENT *e) {
   }
 }
 
-/* 0x557e20, the run handler of the herb gathering event 20 (HEEVENT.herbs*; allocated by he_AllocHerbGathering, which gathers the
-   group). Outside the day hours of the season (gm_DayStartHours .. gm_DayEndHours) it waits 5 minutes, except when
-   cancelled; without the event's character it is freed. Stage 1: the nearest building of type 0xb to the event's
-   building (HEEVENT.from, by the 3D distance of their objects; none: cancelled) becomes the field and the gatherers
-   are sent there ("Kr\344uter"). Stage 2: once all are at its door, the next stage in 10 minutes. Stage 3: they are
-   sent back to the room; none left: freed. Stage 4: once all are home they leave the group and the harvest
+/* 0x557e20, the run handler of the herb gathering event 20 (HEEVENT.herbs*; allocated by he_AllocHerbGathering, which
+   gathers the group). Outside the day hours of the season (gm_DayStartHours .. gm_DayEndHours) it waits 5 minutes,
+   except when cancelled; without the event's character it is freed. Stage 1: the nearest building of type 0xb to the
+   event's building (HEEVENT.from, by the 3D distance of their objects; none: cancelled) becomes the field and the
+   gatherers are sent there ("Kr\344uter"). Stage 2: once all are at its door, the next stage in 10 minutes. Stage 3:
+   they are sent back to the room; none left: freed. Stage 4: once all are home they leave the group and the harvest
    ((9 + random 6) per gatherer, times 1 + the building's skill 0x1e (type kind ' ') or 0xb / 90, halved in season 3
    without the building's flag 0x2000) goes into the building's store object 0x2a (gm_FreeCapacity, sold to the
    own player by cm_SendExSellObject); the news 0x1802 + 0x1803 (or 0x1804 for nothing) goes to the character of
@@ -2297,9 +2297,9 @@ void he_RunHerbGathering(HEEVENT *e) {
   }
   gm_AddTime(&e->end, 0, 5, 0);
 }
-/* 0x5584d0, the allocation handler of the animal hunt event 21 (HEEVENT.hunt*): every hunter id (HEEVENT.ids, HEEVENT.huntN of
-   them) that exists is moved to the event's group (sv_MoveToGroup); the due clock starts as the start clock, one
-   minute later (the stage is kept) */
+/* 0x5584d0, the allocation handler of the animal hunt event 21 (HEEVENT.hunt*): every hunter id (HEEVENT.ids,
+   HEEVENT.huntN of them) that exists is moved to the event's group (sv_MoveToGroup); the due clock starts as the start
+   clock, one minute later (the stage is kept) */
 
 void he_AllocAnimalHunt(HEEVENT *e) {
   HEEVENT *h = e;
@@ -2314,10 +2314,10 @@ void he_AllocAnimalHunt(HEEVENT *e) {
   e->end = e->start;
   gm_AddTime(&e->end, 0, 1, 0);
 }
-/* 0x558550, the run handler of the animal hunt event 21 (HEEVENT.hunt*; allocated by he_AllocAnimalHunt, which gathers the
-   group). Stage 0: every hunter with a building (AICHAR.workplace) is sent to its room there ("Getier"); the catch is
-   due in 2 units + random 30. Stage 1, once due: with the event's building (HEEVENT.from; gone: cancelled) its object
-   0xdd (else its main object) is the quick jump and its store object 0x2a (none: cancelled) gets the catch,
+/* 0x558550, the run handler of the animal hunt event 21 (HEEVENT.hunt*; allocated by he_AllocAnimalHunt, which gathers
+   the group). Stage 0: every hunter with a building (AICHAR.workplace) is sent to its room there ("Getier"); the catch
+   is due in 2 units + random 30. Stage 1, once due: with the event's building (HEEVENT.from; gone: cancelled) its
+   object 0xdd (else its main object) is the quick jump and its store object 0x2a (none: cancelled) gets the catch,
    (5 + random 5) times 1 + the building's skill 0xb / 100, sold to the own player (cm_SendExSellObject); the news
    0x1809 + 0x180a (0x1805, the building) goes to the event's character of kind 6 / 7 unless its master has flags1b4
    bit 0. The original passes the quick jump backwards: -1 with the object, the object's objId without one (it
@@ -2392,9 +2392,9 @@ void he_RunAnimalHunt(HEEVENT *e) {
 }
 /* 0x5588c0, the allocation handler of the study event 22 (HEEVENT.study*): without the character (or while it is on a
    job of kind 0x16) or the event's building (HEEVENT.from) the event is freed; else the start and due clocks are now,
-   the character joins the event's group at the building in its room (the object of type 1 with the objId HEEVENT.studyRoom,
-   if given; sv_MoveToGroup), the workClock is now, the event is due in 30 minutes and ends at the latest 6 units
-   after that; a latest end past midnight (its hour below 6) gets the hour - the due hour + 29 */
+   the character joins the event's group at the building in its room (the object of type 1 with the objId
+   HEEVENT.studyRoom, if given; sv_MoveToGroup), the workClock is now, the event is due in 30 minutes and ends at the
+   latest 6 units after that; a latest end past midnight (its hour below 6) gets the hour - the due hour + 29 */
 void he_AllocStudy(HEEVENT *e) {
   HEEVENT *s = e;
   AICHAR *c;
@@ -3716,8 +3716,8 @@ void he_AllocRoomUpgrade(HEEVENT *e) {
   if ((b->marks & AIBLD_FL_ROOM_UPGRADE) == 0)
     cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_ROOM_UPGRADE, 0);
 }
-/* 0x55bad0, the run handler of the building event 0x1f (HEEVENT.upgradeGood; its init he_AllocRoomUpgrade sets the building's 0x5a
-   mark 0x80). Stage 0: the building (when found) makes one piece of the good for the own player
+/* 0x55bad0, the run handler of the building event 0x1f (HEEVENT.upgradeGood; its init he_AllocRoomUpgrade sets the
+   building's 0x5a mark 0x80). Stage 0: the building (when found) makes one piece of the good for the own player
    (cm_SendExSellObject) and its mark 0x80 is cleared; stage 1: the event character gets the news 0x1c2b about the
    good's object in the building ("_NACHRICHTEN_HS_53"; 0x60b when the building is no kind 6 and its master is a
    kind 1 character with AI_WORK_ORDER_ACTIVE, else 0x606), a home type sends the sys message 4 (HESOLDMSG: the
@@ -3921,8 +3921,8 @@ static void he_BuildingOfferWindow(HEEVENT *ev) {
 }
 
 /* 0x55bfd0, the run handler of the building purchase event 0x21 (HEEVENT.buy*: the buyer offers price for the
-   building). Stage 0: a building whose master is a player (kind 6 / 7) opens the event box "misc\EventMessagebox_NULL" with
-   the text 0x17e8 and waits for the answer (stage 1); a computer master decides once the event is due: the
+   building). Stage 0: a building whose master is a player (kind 6 / 7) opens the event box "misc\EventMessagebox_NULL"
+   with the text 0x17e8 and waits for the answer (stage 1); a computer master decides once the event is due: the
    building's equipment value (gm_EquipmentValue) times (1.5 - liking * 0.01) times a factor (15; 5 for the
    master's own home, 1.2 when it is of a lower type than the home; else 8 for a master of the kind 5 / 6 / 7 with at
    most one building of the type, 1.6 otherwise) must stay below the price. Yes (stage 1: d2_ClickId 0): the
@@ -4674,9 +4674,9 @@ void he_RunHarvest(HEEVENT *e) {
 }
 /* 0x55dbe0, the run handler of the dismissal event 0x31 ("Entlassen"): stages -2 / -1 free the record, a later stage
    leaves it. At stage 0 the worker HEEVENT.dismissWorker (missing or dead: stage -1) loses its building
-   (AICHAR.workplace is sent as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 - the liking when
-   that is above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to its home object,
-   else into the building); the record is freed.
+   (AICHAR.workplace is sent as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 -
+   the liking when that is above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to
+   its home object, else into the building); the record is freed.
    The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is the
    one the worker had before his field cleared it */
 void he_RunDismissal(HEEVENT *ev) {
@@ -4749,12 +4749,12 @@ void he_AllocPromotion(HEEVENT *j) {
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, HE_PROMOTION_BIT, 0);
 }
 /* 0x55de30, the run handler of the promotion event 0x32 (its alloc handler he_AllocPromotion), by its stage (the jump
-   table 0x55e168 after the code); it waits for the event's send slot, needs the character HEEVENT.promoteCh (missing: freed)
-   and, while the character's model stands in a building, that it is the event's building HEEVENT.from. Stage 0: with
-   the option 2 the old rank is dropped (gm_DropRank, its slot to dropSlot). Stage 1 (not with the option 4): once the drop
-   is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene character runs. Stage 3, once it
-   runs none: the scene character is made anew in its scene at its place and angles (gm_CreateCharModel, keeping its
-   groups and the object in its right hand) and plays "Effekte/befoerdern.esc" there. Stages 2 / 3 without a scene
+   table 0x55e168 after the code); it waits for the event's send slot, needs the character HEEVENT.promoteCh (missing:
+   freed) and, while the character's model stands in a building, that it is the event's building HEEVENT.from. Stage 0:
+   with the option 2 the old rank is dropped (gm_DropRank, its slot to dropSlot). Stage 1 (not with the option 4): once
+   the drop is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene character runs. Stage 3,
+   once it runs none: the scene character is made anew in its scene at its place and angles (gm_CreateCharModel, keeping
+   its groups and the object in its right hand) and plays "Effekte/befoerdern.esc" there. Stages 2 / 3 without a scene
    character and 3 / -2 / -1 end the event: with the option 2 HE_PROMOTION_BIT is cleared again, the record is freed.
    The port's: a shared kind, run in the events' region on every machine: the rank drop, the post and the field in
    place, no wait for their slots. The script stage 3 waited for is each machine's display, whose "exit" function the
@@ -5778,10 +5778,10 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
   } else
     he_FreeEvent(ev);
 }
-/* 0x560820, the alloc handler of the kidnap event 0x3c (HEEVENT.kidnap*; ai_CalcMeisterDiebe posts it for a thieves' guild,
-   its run handler he_RunKidnap): the record is cancelled (stage -1) when another event 0x3c (he_FindEvent / he_NextEvent)
-   has the same building or the same character, when the guild (gm_BuildQuery) already holds a hostage (AIBLD.hostage
-   not -1), or when the character is held (AICHAR.heldRounds); it is due in a second */
+/* 0x560820, the alloc handler of the kidnap event 0x3c (HEEVENT.kidnap*; ai_CalcMeisterDiebe posts it for a thieves'
+   guild, its run handler he_RunKidnap): the record is cancelled (stage -1) when another event 0x3c (he_FindEvent /
+   he_NextEvent) has the same building or the same character, when the guild (gm_BuildQuery) already holds a hostage
+   (AIBLD.hostage not -1), or when the character is held (AICHAR.heldRounds); it is due in a second */
 void he_AllocKidnap(HEEVENT *ev) {
   HEEVENT *x = ev;
   HEEVENT *e;
@@ -5802,8 +5802,8 @@ void he_AllocKidnap(HEEVENT *ev) {
   ev->end = ai_Clock;
   gm_AddTime(&ev->end, 0, 0, 1);
 }
-/* 0x560900, the run handler of the kidnap event 0x3c (HEEVENT.kidnap*, its alloc handler he_AllocKidnap; ai_CalcMeisterDiebe
-   posts it for a thieves' guild): the gang is the up to 8 characters of HEEVENT.ids (-1: none).
+/* 0x560900, the run handler of the kidnap event 0x3c (HEEVENT.kidnap*, its alloc handler he_AllocKidnap;
+   ai_CalcMeisterDiebe posts it for a thieves' guild): the gang is the up to 8 characters of HEEVENT.ids (-1: none).
    Stage 0 sends the gang (sv_MoveToGroup into the event, stopped) to the main room of the target building
    ("Entführen"; no building or room: cancelled) and waits 30 minutes in stage 1; stage 1 waits (10 minutes more)
    until every gang member with a model stands at the target's door, then stage 2 in a second. Stage 2 (no guild,
@@ -6047,8 +6047,8 @@ void he_AllocRansom(HEEVENT *ev) {
 
 struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
 
-/* 0x561190, the run handler of the ransom event 0x3d (HEEVENT.ransom*, its alloc handler he_AllocRansom): stage 0 (no guild or
-   victim: cancelled) makes the victim the guild's hostage when it holds none. A victim no longer held
+/* 0x561190, the run handler of the ransom event 0x3d (HEEVENT.ransom*, its alloc handler he_AllocRansom): stage 0 (no
+   guild or victim: cancelled) makes the victim the guild's hostage when it holds none. A victim no longer held
    (AICHAR.heldRounds 0) is told 0x19da, walks back to where its figure stands ("Lösegeld") and the guild's hostage
    field is sent -1; the record is freed. A victim still held is told 0x19c2 (the kidnap time), the guild owner gets the
    AP event of text 0x3fd8 (-2), and when the guild has a character whose master it is with the flag 1 (+0x1b4), the
@@ -6198,14 +6198,14 @@ static void he_PayRansom(HEEVENT *ev, AICHAR *victim, AICHAR *master, AIBLD *b, 
   ev->stage = 3;
 }
 
-/* 0x5614c0, the run handler of the ransom demand event 0x3e (HEEVENT.ransomDemand*; he_RunRansom sends its message, alloc handler
-   he_AllocBribeOrRansom): no victim or master: freed. A victim that is no player character (kind 6 / 7) decides when the
-   event is due (stage 2). Stage 0 opens the window "locations\diebesgilde\Diebesgilde_Loesegeld_Msg" with the
-   demand 0x19cb; stage 1 waits for its click: 0 pays (the master is told 0x19d4, the guild's hostage field is sent -1,
-   the victim is released (message 0x5b, minus its held rounds), the ransom moves from the victim to the master, the
-   victim's figure walks back ("L\366segeld"), the guild's field 0x69, the master's player record and the guild's
-   roundIncome count the ransom), 1 refuses (the master gets the message box 0x19d5 with a quick jump to the guild);
-   either way the record ends (stage -1). Stage 2, the AI victim: pays as above in 79 of 100 (stage 3), else the
+/* 0x5614c0, the run handler of the ransom demand event 0x3e (HEEVENT.ransomDemand*; he_RunRansom sends its message,
+   alloc handler he_AllocBribeOrRansom): no victim or master: freed. A victim that is no player character (kind 6 / 7)
+   decides when the event is due (stage 2). Stage 0 opens the window "locations\diebesgilde\Diebesgilde_Loesegeld_Msg"
+   with the demand 0x19cb; stage 1 waits for its click: 0 pays (the master is told 0x19d4, the guild's hostage field is
+   sent -1, the victim is released (message 0x5b, minus its held rounds), the ransom moves from the victim to the
+   master, the victim's figure walks back ("L\366segeld"), the guild's field 0x69, the master's player record and the
+   guild's roundIncome count the ransom), 1 refuses (the master gets the message box 0x19d5 with a quick jump to the
+   guild); either way the record ends (stage -1). Stage 2, the AI victim: pays as above in 79 of 100 (stage 3), else the
    master is told 0x19d5 and the record freed. Stage 3 ends the victim's kidnapping, its ransom event 0x3d
    (he_FindEvent, cm_SendExSetHE -1), and frees the record; stages -2 / -1 free it. The port's: stage 3 posts the
    kidnapping; the original posted this record, a one-machine event it then freed, so the post found no event and the
@@ -6815,10 +6815,10 @@ void he_AllocAmbush(HEEVENT *ev) {
   gm_AddTime(&ev->end, 0, 0, 1);
 }
 
-/* 0x5630f0, the run handler of the ambush event 0x48 ("\334berfall", HEEVENT.ambush*; alloc handler he_AllocAmbush): waits for
-   its cm slot (HEEVENTVIEW.exSlot) first. Stage 0 sends the gang to the place (with option 2: sv_MoveToGroup into the
-   event, their mean skills[2]; no member: the event ends) and waits 30 minutes. Stage 1 (option 2) checks that every
-   member stands within 25000 of the place (scene object, d3_PointToWorld), lets them idle (he_CharacterBehavior)
+/* 0x5630f0, the run handler of the ambush event 0x48 ("\334berfall", HEEVENT.ambush*; alloc handler he_AllocAmbush):
+   waits for its cm slot (HEEVENTVIEW.exSlot) first. Stage 0 sends the gang to the place (with option 2: sv_MoveToGroup
+   into the event, their mean skills[2]; no member: the event ends) and waits 30 minutes. Stage 1 (option 2) checks that
+   every member stands within 25000 of the place (scene object, d3_PointToWorld), lets them idle (he_CharacterBehavior)
    and, when they all do, picks up to three transports (event 15) of other characters (all of one owner) not taken
    yet whose cart stands within 1500 of the place or whose goods' value suits the gang's level (skill / 42: 0 ..
    5 from 100 .. 500 up to above 700); when one was taken, with a chance of 80 of 100 (30 while an event 0x51 runs,
@@ -7378,8 +7378,8 @@ void he_RunFire(HEEVENT *ev) {
     return;
   }
 }
-/* 0x564860, the allocation handler of the burning event 0x4f (HEEVENT.burn*): helpers[] = -1, the due clock and the second
-   clock are now, state 0; no building bld: the record is freed; else the burning time is scaled by the distance
+/* 0x564860, the allocation handler of the burning event 0x4f (HEEVENT.burn*): helpers[] = -1, the due clock and the
+   second clock are now, state 0; no building bld: the record is freed; else the burning time is scaled by the distance
    (d3_PointToWorld positions) to the nearest building of kind 3 (gm_NearestBuilding) times 0.001, at most 1.5
    (none: 1.0) */
 void he_AllocBurn(HEEVENT *ev) {
@@ -7415,8 +7415,8 @@ void he_AllocBurn(HEEVENT *ev) {
   he_View(ev)->exSlot = -1;
   x->burnDuration = (int)(x->burnDuration * scale);
 }
-/* 0x5649b0, the run handler of the burning event 0x4f (HEEVENT.burn*; alloc handler he_AllocBurn): a posted event (opts 2)
-   waits for its cm slot. Stage 0, every 4 minutes while state < 3 (the building gone: on to stage 1; its flag
+/* 0x5649b0, the run handler of the burning event 0x4f (HEEVENT.burn*; alloc handler he_AllocBurn): a posted event (opts
+   2) waits for its cm slot. Stage 0, every 4 minutes while state < 3 (the building gone: on to stage 1; its flag
    0x5a bit 0: stage -1): on the building's scene object the fire grows by one step: state 0 plays "Stichflamme_s"
    at it and, for the player's building, the voice "Brand_Betroffen" and (news) the message box 0x42d6; state 1
    attaches the loop "Brand_l"; the step's dummy ("dummy_FAHNE", "dummy_RAUCH_0", "dummy_BRAND", else the first)
@@ -7798,8 +7798,8 @@ void he_RunHealing(HEEVENT *ev) {
     return;
   }
 }
-/* 0x565850, the allocation handler of the new-worker event 0x6e (HEEVENT.newWorker*): no building bld: the record is freed;
-   a building of type kind 2 creates a character (cm_SendCreateCharacter kind 2, 0x16 + random(5), the title of
+/* 0x565850, the allocation handler of the new-worker event 0x6e (HEEVENT.newWorker*): no building bld: the record is
+   freed; a building of type kind 2 creates a character (cm_SendCreateCharacter kind 2, 0x16 + random(5), the title of
    group random(12) + 1 rank 1), the others ask for a worker of the type's last job (the last nonzero of jobs[],
    cm_SendHire with the type's apprenticeKind); slot is the message's send slot; the due clock is now.
    The port's: a shared kind, its alloc in the events' region on every machine: its draws from the events' stream, the
@@ -8000,10 +8000,10 @@ static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
   gm_InheritEstate(dead, heir);
   cm_SendKillCharacter(dead->netId, gm_MayRemoveChar(dead));
 }
-/* 0x565db0, the run handler of the kill-player event 0x72 (HEEVENT.kill*; alloc handler he_AllocKillPlayer): stages -1 / -2 and
-   a character gone free the record; while the character is in a scene party (partyId, not in stage 6) the next run
-   is 5 minutes ahead. Stage 0: no scene character: a posted event (opts 2) goes to stage 3, else freed; its script is
-   stopped, the character leaves its group (sv_MoveToGroup), a posted event tells the owner of its building
+/* 0x565db0, the run handler of the kill-player event 0x72 (HEEVENT.kill*; alloc handler he_AllocKillPlayer): stages -1
+   / -2 and a character gone free the record; while the character is in a scene party (partyId, not in stage 6) the next
+   run is 5 minutes ahead. Stage 0: no scene character: a posted event (opts 2) goes to stage 3, else freed; its script
+   is stopped, the character leaves its group (sv_MoveToGroup), a posted event tells the owner of its building
    (characters of kind 6 / 7) the news 0x42f4, bld = 0. Stage 1 waits for the script to end. Stage 2 lays the scene
    character down (0x36 "bewegung/zu_boden_sinken"), the next run 30 minutes ahead (opts 4: freed at once). Stage 3:
    characters of kind 6 / 7 get a funeral party (CMPARTY kind 8, flags 0xa0, in 30 minutes, the character its host and
@@ -8275,10 +8275,10 @@ void he_RunNightWatch(HEEVENT *ev) {
   }
 }
 /* 0x566830, the run handler of the robbery event 0x75 ("Raubzug", HEEVENT.robbery*; alloc handler he_AllocDueInOne),
-   the burglary's twin (he_RunBurglary): the gang is HEEVENT.ids. Stage 0 sends the gang to the target ("Raubzug"; no target:
-   freed), stage 1 waits (4 minutes) until every member with a scene character is at its door; stage 2: a patrol that
-   sees it (he_DetectAttack, range 2500) makes the accusation 0x17 (gv_Accuse) and binds it (stage 3); else the gang
-   breaks in, each member with a gesture of three (cm_SendChrAnim), stage 5 in 15 minutes. Stage 3 waits for the
+   the burglary's twin (he_RunBurglary): the gang is HEEVENT.ids. Stage 0 sends the gang to the target ("Raubzug"; no
+   target: freed), stage 1 waits (4 minutes) until every member with a scene character is at its door; stage 2: a patrol
+   that sees it (he_DetectAttack, range 2500) makes the accusation 0x17 (gv_Accuse) and binds it (stage 3); else the
+   gang breaks in, each member with a gesture of three (cm_SendChrAnim), stage 5 in 15 minutes. Stage 3 waits for the
    accusation, then the patrol's character executes the proof (stage 4, 10 minutes); stage 4 waits (6 minutes) while the
    patrol is still bound, then the gang's player pays the patrol's character a reward (gm_PlayerFactor of 550 + a random
    0 .. 199; the news 0x19ea / 0x19eb), the patrol's start building counts it (field 0x65), every member loses 100 + a

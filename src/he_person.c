@@ -5660,8 +5660,8 @@ static int he_DarkCornerProofs(const HEEVENT *e, const AIBLD *bld, int want, int
   return k;
 }
 /* 0x54f160, the run handler of the "Dunkle Ecke" robbery event 0x74 (HEEVENT.darkCorner*): stage 0 waits for the
-   carrier figure (its id once spawned, else a day later stage 4); stage 1 walks the buildings to the next target of a kind
-   in the mask 0x1a7fcc3a6 other than the victim ("Dunkle Ecke: next target = %G") and sends the carrier there;
+   carrier figure (its id once spawned, else a day later stage 4); stage 1 walks the buildings to the next target of a
+   kind in the mask 0x1a7fcc3a6 other than the victim ("Dunkle Ecke: next target = %G") and sends the carrier there;
    stage 2 waits until it is at the door, counts the steps down and raises the loot level by the chance of the
    target owner's skill 2, then sends the carrier on (stage 1) or, its steps done, to the victim (stage 3); stage 3
    at the victim (stage 4 at once) takes up to loot (0 .. 3; stage 4 draws it against the victim owner's skill 2)

@@ -2562,7 +2562,12 @@ pub const TestWorld = struct {
     /// Record i as a free watch (the patrol event HE_STREIFE) for the character for_net_id, with the guards (netIds,
     /// -1 none), at its first stage, its step and round 0.
     pub fn addWatch(t: *TestWorld, i: usize, id: i32, for_net_id: u32, guards: [patrol_guards]i32) Event {
-        t.events[i] = newEvent(.{ .kind = c.HE_STREIFE, .id = id, .char_net_id = @as(i32, @bitCast(for_net_id)), .stage = c.HE_PATROL_TARGET });
+        t.events[i] = newEvent(.{
+            .kind = c.HE_STREIFE,
+            .id = id,
+            .char_net_id = @as(i32, @bitCast(for_net_id)),
+            .stage = c.HE_PATROL_TARGET,
+        });
         const e: Event = .{ .raw = &t.events[i] };
         e.setPatrolWait(null);
         cField(e.raw, "patrolGuards").* = guards;
@@ -2578,19 +2583,34 @@ pub const TestWorld = struct {
 
     /// Record i as the question of the kind to the character for_net_id, waiting for the answer.
     pub fn addQuestion(t: *TestWorld, i: usize, id: i32, kind: Question, for_net_id: u32) Event {
-        t.events[i] = newEvent(.{ .kind = @backingInt(kind), .id = id, .char_net_id = @as(i32, @bitCast(for_net_id)), .stage = question_asking });
+        t.events[i] = newEvent(.{
+            .kind = @backingInt(kind),
+            .id = id,
+            .char_net_id = @as(i32, @bitCast(for_net_id)),
+            .stage = question_asking,
+        });
         return .{ .raw = &t.events[i] };
     }
 
     /// Record i as the insult (HE_BELEIDIGUNG) of b by a (netIds) at the stage, and with challenge, record i + 1 as
     /// its duel challenge (HE_BELEIDIGUNG_MSG) asking b.
     pub fn addInsult(t: *TestWorld, i: usize, id: i32, a: u32, b: u32, stage: i32, challenge: bool) Event {
-        t.events[i] = newEvent(.{ .kind = c.HE_BELEIDIGUNG, .id = id, .char_net_id = @as(i32, @bitCast(a)), .stage = stage });
+        t.events[i] = newEvent(.{
+            .kind = c.HE_BELEIDIGUNG,
+            .id = id,
+            .char_net_id = @as(i32, @bitCast(a)),
+            .stage = stage,
+        });
         cField(&t.events[i], "partner1").* = @bitCast(a);
         cField(&t.events[i], "partner2").* = @bitCast(b);
         if (challenge) {
             const kind = c.HE_BELEIDIGUNG_MSG;
-            t.events[i + 1] = newEvent(.{ .kind = kind, .id = id + 1, .char_net_id = @as(i32, @bitCast(b)), .stage = question_asking });
+            t.events[i + 1] = newEvent(.{
+                .kind = kind,
+                .id = id + 1,
+                .char_net_id = @as(i32, @bitCast(b)),
+                .stage = question_asking,
+            });
             cField(&t.events[i + 1], "challengeInsult").* = id;
         }
         return .{ .raw = &t.events[i] };
@@ -2609,7 +2629,12 @@ pub const TestWorld = struct {
         picks: [PairGift.count]u8,
         prices: [PairGift.count]i32,
     ) Event {
-        t.events[i] = newEvent(.{ .kind = c.HE_WERBUNG, .id = id, .char_net_id = @as(i32, @bitCast(a)), .stage = c.HE_COURTSHIP_ROUNDS });
+        t.events[i] = newEvent(.{
+            .kind = c.HE_WERBUNG,
+            .id = id,
+            .char_net_id = @as(i32, @bitCast(a)),
+            .stage = c.HE_COURTSHIP_ROUNDS,
+        });
         const r = &t.events[i];
         cField(r, "partner1").* = @bitCast(a);
         cField(r, "partner2").* = @bitCast(b);
@@ -2623,7 +2648,12 @@ pub const TestWorld = struct {
 
     /// Record i as the lover b (netId) that a keeps, running, without an affair yet.
     pub fn addLover(t: *TestWorld, i: usize, id: i32, a: u32, b: u32) Event {
-        t.events[i] = newEvent(.{ .kind = c.HE_GELIEBTE, .id = id, .char_net_id = @as(i32, @bitCast(a)), .stage = c.HE_LOVER_RUNNING });
+        t.events[i] = newEvent(.{
+            .kind = c.HE_GELIEBTE,
+            .id = id,
+            .char_net_id = @as(i32, @bitCast(a)),
+            .stage = c.HE_LOVER_RUNNING,
+        });
         cField(&t.events[i], "loverKeeper").* = @bitCast(a);
         cField(&t.events[i], "loverLover").* = @bitCast(b);
         cField(&t.events[i], "loverAffairYear").* = -1;
@@ -2646,7 +2676,12 @@ pub const TestWorld = struct {
 
     /// Record i as the building's job of the kind, waiting for its first workers.
     pub fn addJob(t: *TestWorld, i: usize, id: i32, kind: WindowJob, b: Building) Event {
-        t.events[i] = newEvent(.{ .kind = @backingInt(kind), .id = id, .from_id = b.raw.id, .stage = c.HE_JOB_WAITING });
+        t.events[i] = newEvent(.{
+            .kind = @backingInt(kind),
+            .id = id,
+            .from_id = b.raw.id,
+            .stage = c.HE_JOB_WAITING,
+        });
         return .{ .raw = &t.events[i] };
     }
 
@@ -2659,7 +2694,12 @@ pub const TestWorld = struct {
 
     /// Record i as the building's worker hire, which asks for no row yet.
     pub fn addWorkerHire(t: *TestWorld, i: usize, id: i32, b: Building, for_net_id: u32) Event {
-        t.events[i] = newEvent(.{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = id, .from_id = b.raw.id, .char_net_id = @as(i32, @bitCast(for_net_id)) });
+        t.events[i] = newEvent(.{
+            .kind = c.HE_ARBEITER_EINSTELLEN,
+            .id = id,
+            .from_id = b.raw.id,
+            .char_net_id = @as(i32, @bitCast(for_net_id)),
+        });
         return .{ .raw = &t.events[i] };
     }
 
@@ -3002,9 +3042,10 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ },             .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "HEEVENTTAIL", c.HEEVENTTAIL }, .{ "AITIME", c.AITIME },
-    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
+        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ },   .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AITIME", c.AITIME },
+    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } } ++
+        .{.{ "HEEVENTTAIL", c.HEEVENTTAIL }};
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);

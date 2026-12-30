@@ -723,7 +723,8 @@ int he_SecretRoomDomizil(int bldId, AICHAR *victim) {
 }
 /* 0x56f600, the spy hunt's search (he_RunSecretRoom stage 6): of the running spying events 24 that spy on the
    character per (HEEVENT.spyingVictim) and are not the event skip (an event id), the one whose spied building
-   (HEEVENT.spyingAt, gm_FindById) stands nearest to the agent's body; 0 when none (or the agent has no scene character) */
+   (HEEVENT.spyingAt, gm_FindById) stands nearest to the agent's body; 0 when none (or the agent has no scene character)
+   */
 HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   float best = 1.0e7f;
   D3VECTOR4 here, diff;

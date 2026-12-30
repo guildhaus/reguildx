@@ -291,8 +291,8 @@ int he_RegisterEventTypeA2(void) {
 #define HE_COUNCIL_HOUR 0xa
 
 /* 0x573280, the alloc of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (HEEVENT.opts & 4)
-   or while the hour (ai_Clock.hour) is 0xa or less; else the due clock HEEVENT.end = now + 24 hours (0x4fe140), its hour 0xa,
-   minute and second 0, stage 0.
+   or while the hour (ai_Clock.hour) is 0xa or less; else the due clock HEEVENT.end = now + 24 hours (0x4fe140), its
+   hour 0xa, minute and second 0, stage 0.
    @original the day is added to the new record's cleared clock, not to now: a record made after the year 0 runs its
    first stage at the next minute's pass, and the cycle takes its hours from its stage 4 on.
    The port's: a shared kind (docs/events.md, the town's daily affairs), its every record run alike */
@@ -323,9 +323,9 @@ void hmt_ClearOffices(void); /* 0x4ad510 */
 void hmt_DecideElection(void);   /* 0x4ad580 */
 
 /* 0x5732d0, the run of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (HEEVENT.opts & 4);
-   the stage 0 .. 4 picks the step, each schedules the next state with 0x4c4c60: 0 hmt_Update and +2 hours, 1 hmt_Begin and
-   +2 hours, 2 hmt_Election and the time of day 0x16 (0x4fe1e0), 3 hmt_ClearOffices and the time of day 6:05 with the day +1,
-   4 hmt_DecideElection and the time of day 0xa.
+   the stage 0 .. 4 picks the step, each schedules the next state with 0x4c4c60: 0 hmt_Update and +2 hours, 1 hmt_Begin
+   and +2 hours, 2 hmt_Election and the time of day 0x16 (0x4fe1e0), 3 hmt_ClearOffices and the time of day 6:05 with
+   the day +1, 4 hmt_DecideElection and the time of day 0xa.
    The port's: it runs in the events' region on every machine, its steps' sends in place and their news notices */
 void he_RunCouncil(HEEVENT *e) {
 

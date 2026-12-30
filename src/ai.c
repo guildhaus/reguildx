@@ -4406,7 +4406,8 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
         /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
            one's job may be a record of a kind that is not shared (he.h he_KindShared), in a slot that may be this
            job's on one machine alone */
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == he_EventRef(job) && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
+        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == he_EventRef(job) &&
+            (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->workplace, 0, ai_Chars[i].id, 0);
       }
     }

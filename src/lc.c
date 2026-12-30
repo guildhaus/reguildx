@@ -4636,8 +4636,8 @@ void ai_CarpenterContact(AIBLD *bld, AIOBJ *room) {
 /* 0x595480, the search window of a building ("HANDEL\HANDEL_SUCHEN", frame texts 0x70f / 0x741, title 0x17fe):
    the goods the building's people can search for (0x1c4 .. 0x1c6; type class 0x20: 0x2af, with level 2 also
    0x2b0; class 0x1f: 0x293 .. 0x295; class 8 or level 1: the first two) as picture buttons, each captioned
-   with the searches running (the search events 0x14 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x17ff, more
-   0x1800, none the good's name), next to the store's goods list. A click on a good posts the search message
+   with the searches running (the search events 0x14 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x17ff,
+   more 0x1800, none the good's name), next to the store's goods list. A click on a good posts the search message
    0x14 (the good, the room object, up to six selected characters) and waits for its slot; no selected
    character gives the text 0x1801. Nothing when the building's character is busy (sv_CheckCharacterFlag) */
 
@@ -4789,10 +4789,10 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
 }
 /* 0x595a00, the second search window of a building (as ai_TradeSearchWindow: "HANDEL\HANDEL_SUCHEN", frame
    texts 0x70f / 0x741, title 0x1806): always the three goods 0x1c1 .. 0x1c3 as picture buttons, captioned with
-   the searches running (the search events 0x15 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x1807, more 0x1808,
-   none the good's name). A click on a good posts the search message 0x15 (AIMSG.goodsOrder's count and good, the
-   room object in arg[2] where 0x14 has it in arg[1], up to six selected characters) and waits for its slot; no selected character gives the text 0x1801.
-   Nothing when the building's character is busy (sv_CheckCharacterFlag) */
+   the searches running (the search events 0x15 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x1807, more
+   0x1808, none the good's name). A click on a good posts the search message 0x15 (AIMSG.goodsOrder's count and good,
+   the room object in arg[2] where 0x14 has it in arg[1], up to six selected characters) and waits for its slot; no
+   selected character gives the text 0x1801. Nothing when the building's character is busy (sv_CheckCharacterFlag) */
 
 void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
   int goods[3];

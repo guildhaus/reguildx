@@ -359,7 +359,11 @@ test "write: a union's members named by a C header, and the header of their type
     try write(&w, "the test", &.{.{ .c_name = "t_Tails", .T = [2]Rec }});
     const h = w.buffered();
     const types_at = std.mem.indexOf(u8, h, "#else\n#include \"t_types.h\"\n").?;
-    const union_at = std.mem.indexOf(u8, h, "  union {\n    unsigned int words[2];\n#include \"t_members.h\"\n  };\n").?;
+    const union_at = std.mem.indexOf(
+        u8,
+        h,
+        "  union {\n    unsigned int words[2];\n#include \"t_members.h\"\n  };\n",
+    ).?;
     try std.testing.expect(types_at < union_at);
 }
 

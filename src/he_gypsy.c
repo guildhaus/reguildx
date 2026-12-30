@@ -335,10 +335,10 @@ int he_RegisterEventTypes9d(void) {
   }
   return 1;
 }
-/* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (HEEVENT.opts & 4); both clocks HEEVENT.start /
-   HEEVENT.end = now; the gypsy figure HEEVENT.gypsyFigure (gm_FindChar): without one the event is scheduled with -1; else gv_Accuse
-   (0x1c, 1, the player's netId HEEVENT.netId, the figure's netId, the id of the figure's building AICHAR.residence ?
-   its id : -1) and the handler scheduled with 0.
+/* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (HEEVENT.opts & 4); both clocks
+   HEEVENT.start / HEEVENT.end = now; the gypsy figure HEEVENT.gypsyFigure (gm_FindChar): without one the event is
+   scheduled with -1; else gv_Accuse (0x1c, 1, the player's netId HEEVENT.netId, the figure's netId, the id of the
+   figure's building AICHAR.residence ? its id : -1) and the handler scheduled with 0.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its accusation and post in place */
 
@@ -366,11 +366,11 @@ void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,
                       int a);        /* 0x5736d0 */
 void he_GypsyFee(AICHAR *pl, int a); /* 0x573e30 */
 
-/* 0x573580, the run of the event 0x9d: -2 / -1 free; nothing while paused or while the pending handle HEEVENTVIEW.exSlot is not done
-   (0x4c3ae0); then exSlot = -1, the due clock HEEVENT.end = now, the figure HEEVENT.gypsyFigure (0x505df0) and the player record
-   ai_Chars[e->chr] (0x770b80) must exist (else scheduled with -1): stage 0 calls he_GypsyApproach (player, figure, the
-   approach) and retries in 24 hours with the hour 6 and the minute 15 * random (4) + 5; stage 1 calls he_GypsyFee (player,
-   the approach) and schedules -1.
+/* 0x573580, the run of the event 0x9d: -2 / -1 free; nothing while paused or while the pending handle
+   HEEVENTVIEW.exSlot is not done (0x4c3ae0); then exSlot = -1, the due clock HEEVENT.end = now, the figure
+   HEEVENT.gypsyFigure (0x505df0) and the player record ai_Chars[e->chr] (0x770b80) must exist (else scheduled with -1):
+   stage 0 calls he_GypsyApproach (player, figure, the approach) and retries in 24 hours with the hour 6 and the minute
+   15 * random (4) + 5; stage 1 calls he_GypsyFee (player, the approach) and schedules -1.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    and posts in place, its news notices */
 void he_RunGypsyApproach(HEEVENT *e) {
@@ -659,9 +659,9 @@ void he_GypsyFee(AICHAR *pl, int a) {
     he_GypsyApproach(pl, pl, a);
   }
 }
-/* 0x573f20, the alloc of the gypsy curse event 0x9e: stage 0, the start and the due clock HEEVENT.start / HEEVENT.end = now, the
-   due clock + 24 hours (0x4fe140), the hour 6 and the minute 5 + random (0x10). The port's: a shared kind, its alloc
-   in the events' region on every machine, its draw from the events' stream */
+/* 0x573f20, the alloc of the gypsy curse event 0x9e: stage 0, the start and the due clock HEEVENT.start / HEEVENT.end =
+   now, the due clock + 24 hours (0x4fe140), the hour 6 and the minute 5 + random (0x10). The port's: a shared kind, its
+   alloc in the events' region on every machine, its draw from the events' stream */
 
 void he_AllocGypsyCurse(HEEVENT *e) {
 

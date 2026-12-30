@@ -1080,9 +1080,9 @@ void he_RunMasterWork(HEEVENT *e) {
   he_FreeEvent(e);
 }
 /* 0x571550, the alloc of the grave care job 0x8d: a missing worker (HEEVENT.ids[0], gm_FindChar) or building
-   (HEEVENT.from, gm_FindBuildingById 0x502020) frees the event; else the worker is registered (sv_MoveToGroup 0x524260) in the group
-   gm_Query 0x4ffe90 on the building's object list (key 0xfd), the care done is 0, 0x1fe working minutes are left, the
-   counted-up clock since and the due clock (HEEVENT.end) = now, the due clock + 5 minutes, stage 0 */
+   (HEEVENT.from, gm_FindBuildingById 0x502020) frees the event; else the worker is registered (sv_MoveToGroup 0x524260)
+   in the group gm_Query 0x4ffe90 on the building's object list (key 0xfd), the care done is 0, 0x1fe working minutes
+   are left, the counted-up clock since and the due clock (HEEVENT.end) = now, the due clock + 5 minutes, stage 0 */
 void he_AllocGraveCare(HEEVENT *e) {
   HEEVENT *p = e;
   AICHAR *per = gm_FindChar(e->ids[0]);
@@ -1233,11 +1233,11 @@ void he_RunPactDue(HEEVENT *e) {
 }
 /* 0x571ac0, the alloc of the grave training job 0x8f: a missing trainee (HEEVENT.graveTrainingTrainee, gm_FindChar), a
    trainee already on a running job 0x8f (AICHAR.job's kind) or a missing building (HEEVENT.from, gm_BuildQuery
-   0x501190) frees the event; with an object id (HEEVENT.graveTrainingObjId != -1) the group is gm_Query 0x4ffe90 on the building's
-   object list (key 0xfd, the object 6, the id); the due clock (HEEVENT.end) and the start clock (HEEVENT.start) = now,
-   the trainee is registered (sv_MoveToGroup 0x524260) in the group (or alone without one), the second clock
-   (HEEVENT.workClock) = now, the due clock + 0x1e minutes (gm_AddTime 0x4fe140), and until = the due clock, 3 hours
-   later */
+   0x501190) frees the event; with an object id (HEEVENT.graveTrainingObjId != -1) the group is gm_Query 0x4ffe90 on the
+   building's object list (key 0xfd, the object 6, the id); the due clock (HEEVENT.end) and the start clock
+   (HEEVENT.start) = now, the trainee is registered (sv_MoveToGroup 0x524260) in the group (or alone without one), the
+   second clock (HEEVENT.workClock) = now, the due clock + 0x1e minutes (gm_AddTime 0x4fe140), and until = the due
+   clock, 3 hours later */
 void he_AllocGraveTraining(HEEVENT *e) {
   HEEVENT *p = e;
   struct AIOBJ *grp = 0;

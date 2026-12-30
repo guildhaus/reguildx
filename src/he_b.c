@@ -1234,10 +1234,10 @@ void he_AllocBuildObject(HEEVENT *ev) {
   r->researchRounds = 0;
 }
 
-/* 0x56b3f0, the run handler of the research event 0xc (HEEVENT.research*: researchBuyer .. researchSlot): stage 0, once due, orders the good it
-   researches (cm_SendExSellObject: the building +0xac as buyer, the good +0xb4, one piece) and keeps the send
-   slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the objId of
-   the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
+/* 0x56b3f0, the run handler of the research event 0xc (HEEVENT.research*: researchBuyer .. researchSlot): stage 0, once
+   due, orders the good it researches (cm_SendExSellObject: the building +0xac as buyer, the good +0xb4, one piece) and
+   keeps the send slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the
+   objId of the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
    counted from now; stage 2 looks the object up each minute (gm_FindById) and at the end of the countdown hooks
    its scene object into the building (init_HookObject) and frees the event. In the original the countdown never
    ended: nothing counted the rounds up (0x56b506 compares them, unchanged since stage 1 cleared them, with the limit

@@ -538,9 +538,9 @@ int he_RoomBusy(AIBLD *b, unsigned short kind) {
 
 /* 0x56de10, the run handler of the alchemist's daily laboratory event 0x98 (alloc he_AllocAlchemistDay; the character
    HEEVENT.netId): stages -1 / -2 free it, a paused event (opts & 4) waits; without the character or its alchemist
-   record the event is ended through cm_SendExSetHE (-1); it is due again next year at a random hour of the next season's
-   day hours and a random quarter hour; a pending bonus adds 0.25 .. 0.5 to the alchemist's contentment; else a roll of
-   0.25 .. 0.5 above the contentment runs the laboratory scene he_LabIncident with the research state
+   record the event is ended through cm_SendExSetHE (-1); it is due again next year at a random hour of the next
+   season's day hours and a random quarter hour; a pending bonus adds 0.25 .. 0.5 to the alchemist's contentment; else a
+   roll of 0.25 .. 0.5 above the contentment runs the laboratory scene he_LabIncident with the research state
    (ahm_ResearchState), otherwise the value changes by the state: 1 -0.1 .. -0.2, 2 -0.1 .. -0.25, 3 / 4 -0.1 .. -0.3,
    none +0.05 .. +0.2 (ahm_SendAddContentment); then the event goes on (cm_SendExSetHE 0).
    The port's: it runs in the events' region on every machine, its sends in place, the incident's news notices; the
