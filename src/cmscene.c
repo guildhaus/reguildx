@@ -6735,31 +6735,6 @@ void cm_ClearParty(int id) {
     r->id = -1;
   }
 }
-/* 0x4e51b0, adds the character who to the party id (+0x30 count, +0x34 ids, at most 16) unless he is in it: 1 when added */
-
-int cm_AddPartyMember(int id, int who) {
-  G28REC *r;
-  int i, n;
-
-  r = cm_PartyById(id);
-  if (r != 0) {
-    i = 0;
-    n = r->used;
-    for (; i < n; i++) {
-      if (r->members[i] == who)
-        return 0;
-    }
-    if (r->used < 0x10) {
-      r->members[n] = who;
-      r->used++;
-      /* the port's: the running copy (cm_RunParty) sees the change as the original's record did */
-      if ((r = cm_RunningCopy(id)) != 0 && r->used < 0x10)
-        r->members[r->used++] = who;
-      return 1;
-    }
-  }
-  return 0;
-}
 /* 0x4e5210, removes the character who from the party id (his id becomes -1) and, when it is the running party 0x6f0d90, from its member slots (0x92caf0); 0
    when there is no such party */
 

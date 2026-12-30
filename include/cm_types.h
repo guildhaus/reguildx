@@ -703,14 +703,6 @@ typedef struct
 } G17OBJCELLMSG;
 
 typedef struct
-    G17DAMAGEMSG { /* 12 bytes, the data of message 0x52 (0x4c5d00 sends, its handler 0x4cc330
-                      shows the damage and takes it from the fighter's health) */
-  int netId;  /* 0x00, the fighter (cm_FindFighter) */
-  int damage; /* 0x04, taken from its health */
-  int health; /* 0x08, the new health (the handler keeps its low byte) */
-} G17DAMAGEMSG;
-
-typedef struct
     G17SCRIPTMSG { /* 0x14 bytes, the data of message 0x53 (cm_SendScriptMessage): a script
                       command, lc.c's dark corner sends {'buy ', the player, the building, the
                       offer, the price} and he.c's meeting {'cler', 0, the building, ...} */
@@ -789,11 +781,6 @@ typedef struct
   int seed;    /* 0x04, the party's random seed (G28REC.seed; the port's: cm.c cm_DrawSeed) */
 } CMNEWPARTYMSG;
 typedef struct
-    CMJOINPARTYMSG { /* 8 bytes, the data of message 0x29 (its handler cm_ExAddPartyMember) */
-  int partyId; /* 0x00, the scene party record (cm_PartyById) */
-  int member;  /* 0x04, the member's netId (cm_AddPartyMember) */
-} CMJOINPARTYMSG;
-typedef struct
     CMWALKPATHMSG { /* 0x24 bytes, the data of message 0x4f (its handler cm_ExWalkPath; no sender in
                        the sources, the path cells of a walk) */
   char name[0x18]; /* 0x00, the character's object name ("sp_<id>") */
@@ -850,8 +837,8 @@ typedef struct
 #define CMMSG_DROP_EVIDENCE 0x25
 #define CMMSG_CUT_INFO 0x26
 #define CMMSG_NEW_PARTY 0x27
-#define CMMSG_ALLOC_CUTSCENE 0x28
-#define CMMSG_ADD_PARTY_MEMBER 0x29
+#define CMMSG_ALLOC_CUTSCENE 0x28 /* reserved: nothing sends it, refused (cm.c cm_ExRefused) */
+#define CMMSG_ADD_PARTY_MEMBER 0x29 /* reserved: nothing sends it, refused (cm.c cm_ExRefused) */
 #define CMMSG_LEAVE_PARTY 0x2a
 #define CMMSG_REMOVE_OWNED 0x2b
 #define CMMSG_SET_PLANT 0x2c
@@ -892,7 +879,7 @@ typedef struct
 #define CMMSG_WALK_PATH 0x4f
 #define CMMSG_CUT_ENTRY 0x50
 #define CMMSG_CUT_ENTRY_UPDATE 0x51
-#define CMMSG_DAMAGE 0x52
+#define CMMSG_DAMAGE 0x52 /* reserved: nothing sends it, refused (cm.c cm_ExRefused) */
 #define CMMSG_DARK_CORNER 0x53
 #define CMMSG_TABLE_REQUEST 0x54
 #define CMMSG_FIGHT_COMMAND 0x55
@@ -1121,7 +1108,6 @@ typedef struct
     G17SETJOBMSG setJob;           /* 0x10, message 0x48 */
     G17OBJIDMSG freeObject;        /* 0x10, message 0x4a */
     G17OBJCELLMSG objCell;         /* 0x10, message 0x4e */
-    G17DAMAGEMSG damage;           /* 0x10, message 0x52 */
     G17SCRIPTMSG script;           /* 0x10, message 0x53 */
     G17SPAWNMSG spawn;             /* 0x10, message 0x49 */
     G17CHATMSG chat;               /* 0x10, message 0x4b */
@@ -1172,7 +1158,6 @@ typedef struct
     G17ROUTEMSG route;           /* 0x10, messages 0x68 / 0x69 */
     G17LOBBYMSG lobby;           /* 0x10, message 0x5f */
     CMNEWPARTYMSG newParty;      /* 0x10, message 0x27 */
-    CMJOINPARTYMSG joinParty;    /* 0x10, message 0x29 */
     CMPOSMSG chrPos;             /* 0x10, message 0x32 */
     CMWALKPATHMSG walkPath;      /* 0x10, message 0x4f */
     GVORDER graveOrder;          /* 0x10, message 0x60 (cm_SendGraveOrder) */

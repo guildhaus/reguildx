@@ -22,7 +22,7 @@ export fn cm_SharedClassOf(t: u8, kind: c_int) callconv(.c) c_int {
 
 /// the class of a system message of the kind `kind`, a CM_SHARED_* (aishared.sysClass)
 export fn cm_SharedSysClass(kind: u8) callconv(.c) c_int {
-    return @backingInt(aishared.sysClass(@fromBackingInt(kind)));
+    return @backingInt(aishared.sysClass(kind));
 }
 
 /// whether the event kind is shared simulation (aishared.shared_kinds)

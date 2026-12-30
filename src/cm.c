@@ -489,48 +489,37 @@ void cm_SharedClose(void) {
   cm_SharedGroupEnd();
 }
 
-/* the event a send names: a long message's new record by its kind, a post's record, the record of the job a
-   character leaves (0x47); its kind, -1 none, and the character it names (0 none) */
-static int cm_SendEvent(const G17MSG *src, AICHAR **c) {
-  const AIMSG *msg = (const AIMSG *)cm_SplitMsg.data;
+/* the kind of the event a send names: a long message's new record by its kind, a post's record, the record of the
+   job a character leaves (0x47); -1 none */
+static int cm_SendEvent(const G17MSG *src) {
   AIJOB *e = 0;
+  AICHAR *c;
 
-  *c = 0;
   switch (src->type) {
   case CMMSG_LONG_MESSAGE:
-    if (cm_SplitLenMsg == 0)
-      return -1;
-    *c = gm_FindChar(msg->to);
-    return msg->type;
+    return cm_SplitLenMsg != 0 ? ((const AIMSG *)cm_SplitMsg.data)->type : -1;
   case CMMSG_SET_HE:
     e = he_EventById(src->setHE.id);
     break;
   case CMMSG_CHANGE_PLAYER_HE:
-    *c = gm_FindChar(src->clear.charId);
-    if (*c != 0)
-      e = (*c)->job;
+    if ((c = gm_FindChar(src->clear.charId)) != 0)
+      e = c->job;
     break;
   default:
     return -1;
   }
-  if (e == 0)
-    return -1;
-  if (*c == 0 && e->chr != 0xffff)
-    *c = &ai_Chars[e->chr];
-  return e->kind;
+  return e != 0 ? e->kind : -1;
 }
 
 /* a send inside a shared region: applied in place, held in its group, or refused (aishared.h) */
 static int cm_SendShared(G17MSG *src) {
   CMSHAREDMSG *g;
   int k, slot, r;
-  AICHAR *c;
 
-  if (src->type == CMMSG_SYS) {
-    c = 0;
+  if (src->type == CMMSG_SYS)
     k = cm_SharedSysClass(src->data[0]);
-  } else
-    k = cm_SharedClassOf(src->type, cm_SendEvent(src, &c));
+  else
+    k = cm_SharedClassOf(src->type, cm_SendEvent(src));
   if (k == CM_SHARED_EVENT || k == CM_SHARED_SESSION) {
     ai_SharedRefused(k == CM_SHARED_EVENT ? "a class c send refused" : "a session message refused", src->type);
     cm_TakeLongText(0);
@@ -4259,40 +4248,13 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   ai_NextPartyId++;
   return ret;
 }
-/* 0x4c9340, handler of type 0x28: allocates a cutscene ("cm_ExAllocCutscene") */
+/* the handler of the numbers that nothing sends, kept so that no other shifts: the original's cutscene alloc 0x28
+   (0x4c9340), party member 0x29 (0x4c93b0) and fighter's damage 0x52 (0x4cc330); refused */
 
-int cm_ExAllocCutscene(G17MSG *m, G17STAT *s) {
-  char buf[0x114];
-  G28REC *o;
-
-  memcpy(buf, cm_LongMessage_arr, sizeof(buf));
-  o = cm_AllocParty(buf);
-  if (o == 0) {
-    err_Message("cm_ExAllocCutscene(): Cutscene-Queue is full!");
-    return 1;
-  }
-  if (ai_GameFlags & GAME_NETWORK)
-    o->flags |= 0x80;
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    s->kind = 9;
-    s->ref = o;
-  }
-  return 0;
-}
-/* 0x4c93b0, message 0x29: adds the member netId (data[4]) to the scene party data[0] */
-
-int cm_ExAddPartyMember(G17MSG *m, G17STAT *s) {
-  CMJOINPARTYMSG *d;
-
-  d = &m->joinParty;
-  if (cm_PartyById(d->partyId) == 0)
-    return 1;
-  if (cm_AddPartyMember(d->partyId, d->member) == 0)
-    return 1;
+int cm_ExRefused(G17MSG *m, G17STAT *s) {
   if (s != 0)
-    s->state = CM_SLOT_DONE;
-  return 0;
+    s->state = CM_SLOT_REFUSED;
+  return 1;
 }
 /* 0x4c9400, message 0x2a: removes the member netId (data[4]) from the scene party data[0] */
 
@@ -5880,25 +5842,6 @@ int cm_ExCutEntryUpdate(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cc330, handler of message 0x52 (0x4c5d00's, no sender in the port): shows the damage on the fighter and takes it
-   from its v024 (the decaying value sent as field 0x24), then sets its health to the message's */
-
-int cm_ExDamage(G17MSG *m, G17STAT *s) {
-  AICHAR *r;
-
-  r = cm_FindFighter(m->damage.netId);
-  if (r != 0) {
-    cm_ShowDamage(r, m->damage.damage, 0);
-    r->v024 -= m->damage.damage;
-    r->health = m->damage.health;
-  }
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    s->kind = 8;
-    s->ref = 0;
-  }
-  return 0;
-}
 /* 0x4cc390, handler of message 0x53 for a tavern's dark corner (the execute side of cm_CheckDarkCorner): 'cler'
    resets the three evidence offers and the year of the corner's kind 0x12c object in building m->script.bldId,
    'buy ' clears the offer m->script.offer (and tells the owner, ai_ShowPurchaseNews); s->state is 1 when done,
@@ -6731,8 +6674,8 @@ int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
     cm_ExDropEvidence,
     cm_ExSendCutInfo,
     cm_ExNewParty,
-    cm_ExAllocCutscene,
-    cm_ExAddPartyMember,
+    cm_ExRefused,
+    cm_ExRefused,
     cm_ExLeaveParty,
     cm_ExRemoveOwned,
     cm_ExSetPlant,
@@ -6773,7 +6716,7 @@ int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
     cm_ExWalkPath,
     cm_ExCutEntry,
     cm_ExCutEntryUpdate,
-    cm_ExDamage,
+    cm_ExRefused,
     cm_ExDarkCorner,
     cm_ExTableRequest,
     cm_ExFightCommand,

@@ -2888,6 +2888,10 @@ test "the character kinds are the AICHAR_* defines" {
     try std.testing.expect(!CharKind.computer.isHuman());
 }
 
+test "aishared's party postponement is CMSYS_PARTY_POSTPONE" {
+    try std.testing.expectEqual(@as(c_int, c.CMSYS_PARTY_POSTPONE), aishared.sys_party_postpone);
+}
+
 test "the work orders: AI_WORK_ORDERS flags, one bit each" {
     const fields = @typeInfo(WorkOrder).@"enum".field_names;
     try std.testing.expectEqual(WorkOrder.count, fields.len);

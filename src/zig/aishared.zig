@@ -37,7 +37,7 @@ pub const SendClass = enum(c_int) {
     group_end = 2,
     /// class c: an event, a fight or a cutscene's own; refused in a region
     event = 3,
-    /// the session's and the lobby's messages and the server's own
+    /// the session's and the lobby's messages, the server's own and the numbers nothing sends
     session = 4,
 };
 
@@ -239,10 +239,8 @@ pub fn sendClass(t: frame.Type) SendClass {
         .set_he,
         .change_player_he,
         .cut_info,
-        .alloc_cutscene,
         .cut_entry,
         .cut_entry_update,
-        .damage,
         .fight_command,
         .message_record,
         .shots,
@@ -335,7 +333,6 @@ pub fn sendClass(t: frame.Type) SendClass {
         .raise_dead,
         // a party record's changes (cmscene.c): its id comes from every machine's counter, its seed from simrng
         .new_party,
-        .add_party_member,
         .leave_party,
         .cancel_party,
         .cutscene_ready,
@@ -344,18 +341,24 @@ pub fn sendClass(t: frame.Type) SendClass {
         .set_route,
         .clear_route,
         => .in_place,
+        // nothing sends them, their handler refuses them (cm.c cm_ExRefused)
+        .alloc_cutscene,
+        .add_party_member,
+        .damage,
+        => .session,
         // no handler: the server drops it (frame.type_count)
         _ => .session,
     };
 }
 
+/// CMSYS_PARTY_POSTPONE (cm_types.h): a party's owner moves its time (cmscene.c cm_PartyPostponeArrived), made in a
+/// shared region only, so the server never sees it
+pub const sys_party_postpone: u8 = 0x45;
+
 /// the class of a system message of the kind `kind`: the session's, but for a party's postponement, a change of its
-/// record (cmscene.c cm_PartyPostponeArrived)
-pub fn sysClass(kind: frame.Sys) SendClass {
-    return switch (kind) {
-        .party_postpone => .in_place,
-        else => .session,
-    };
+/// record
+pub fn sysClass(kind: u8) SendClass {
+    return if (kind == sys_party_postpone) .in_place else .session;
 }
 
 const testing = std.testing;
@@ -450,11 +453,13 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(SendClass.in_place, sendClass(.ap_delta));
     try testing.expectEqual(SendClass.in_place, sendClass(.field_deltas));
     try testing.expectEqual(SendClass.in_place, sendClass(.hire));
-    const party = [_]frame.Type{ .new_party, .add_party_member, .leave_party, .cancel_party, .cutscene_ready };
+    const party = [_]frame.Type{ .new_party, .leave_party, .cancel_party, .cutscene_ready };
     for (party ++ [_]frame.Type{.master_change}) |t| try testing.expectEqual(SendClass.in_place, sendClass(t));
     // a cutscene's own messages stay class c
-    for ([_]frame.Type{ .cut_info, .alloc_cutscene, .cut_entry, .cut_entry_update, .damage, .fight_command }) |t|
+    for ([_]frame.Type{ .cut_info, .cut_entry, .cut_entry_update, .fight_command }) |t|
         try testing.expectEqual(SendClass.event, sendClass(t));
+    for ([_]frame.Type{ .alloc_cutscene, .add_party_member, .damage }) |t|
+        try testing.expectEqual(SendClass.session, sendClass(t));
     try testing.expectEqual(SendClass.session, sendClass(.sys));
     try testing.expectEqual(SendClass.session, sendClass(.time));
     try testing.expectEqual(SendClass.group_begin, sendClass(.group_begin));
@@ -467,7 +472,7 @@ test "every type with a handler has a class, the events and the session's apart 
 }
 
 test "a system message is the session's, a party's postponement plain state" {
-    try testing.expectEqual(SendClass.in_place, sysClass(.party_postpone));
-    try testing.expectEqual(SendClass.session, sysClass(.sync));
-    try testing.expectEqual(SendClass.session, sysClass(.day_end));
+    try testing.expectEqual(SendClass.in_place, sysClass(sys_party_postpone));
+    try testing.expectEqual(SendClass.session, sysClass(@backingInt(frame.Sys.sync)));
+    try testing.expectEqual(SendClass.session, sysClass(@backingInt(frame.Sys.day_end)));
 }
