@@ -1736,7 +1736,7 @@ spy:
   if (!job) {
     for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
          job = he_NextEvent())
-      if (job->targetBld == best->id)
+      if (job->burglary.target == best->id)
         break;
     if (!job) {
       for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ch->workplace->id); job;
@@ -1786,7 +1786,7 @@ report:
   if (!job) {
     for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
          job = he_NextEvent())
-      if (job->targetBld == best->id)
+      if (job->burglary.target == best->id)
         break;
     if (!job) {
       for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ch->workplace->id); job;
@@ -1992,7 +1992,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       if (!job)
         for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
              job = he_NextEvent())
-          if (job->targetBld == best->id)
+          if (job->burglary.target == best->id)
             break;
       if (!job) {
         sprintf(buf, "ai_CalcMeisterDiebe(): Meister %s bricht bei '%s' ein",
@@ -2026,7 +2026,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     if (!job)
       for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
            job = he_NextEvent())
-        if (job->targetBld == best->id)
+        if (job->burglary.target == best->id)
           break;
     if (!job) {
       sprintf(buf, "ai_CalcMeisterDiebe(): Meister %s spioniert bei '%s'", name,
@@ -3298,7 +3298,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     for (job = he_FindEvent(2, 0, HE_KRAEUTER_SAMMELN, 3, ch->workplace->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
-        if (ai_Slots[j].item == job->herbsGood)
+        if (ai_Slots[j].item == job->herbGathering.good)
           ai_Slots[j].pending +=
               (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
       }
@@ -3308,7 +3308,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     for (job = he_FindEvent(2, 0, HE_GETIER_FANGEN, 3, ch->workplace->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
-        if (ai_Slots[j].item == job->herbsGood)
+        if (ai_Slots[j].item == job->herbGathering.good)
           ai_Slots[j].pending +=
               (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
       }

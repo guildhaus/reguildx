@@ -166,14 +166,6 @@
             pamphletSkill; /* +0x24, the event character's skill 4 (gm_GetSkill), mixed with each visited
                               character's to the relation change */
       };
-      struct
-      { /* +0x00, of the ransom event 0x3d (he.c he_AllocRansom / he_RunRansom; he_RunKidnap's
-           ransom message 0x3d posts it) */
-        int ransomVictim; /* +0x00, the netId of the kidnapped character (gm_FindChar) */
-        int ransomGuild; /* +0x04, the id of the thieves' guild that holds it (gm_BuildQuery(1, 1, id)) */
-        AITIME
-        ransomSince; /* +0x08, the time of the kidnap (he_AllocRansom: now), shown by the news 0x19c2 */
-      };
       G14MSG
       msg; /* +0x00, of the random-message event 0x42: the message it runs (he_RunRandomMessage) */
     };
@@ -245,22 +237,6 @@
                           he_RunDismissal) */
     int dismissWorker; /* +0x00, the netId of the worker dismissed (gm_FindChar) */
   };
-  struct { /* of the kidnap event 0x3c (he_AllocKidnap / he_RunKidnap) */
-    int kidnapVictim; /* +0x00, the netId of the victim (gm_FindChar) */
-    int kidnapTarget; /* +0x04, the id of the building the gang goes to for the victim */
-    int kidnapGuild; /* +0x08, the thieves' guild's id (gm_BuildQuery(1, 1, id)) */
-  };
-  struct { /* of the bribe event 0x39 (HE_KERKER_MEISTER_BESTECHEN; he_AllocBribeOrRansom / he_RunBribeJailer) */
-    int bribeHeld; /* +0x00, the netId of the held character (AICHAR.heldRounds) the payment frees */
-    int bribeJailer; /* +0x04, the netId of the jailer asked to take the bribe; kind 6 / 7 (a player) answers
-                    in the message box, any other decides by gm_LikingChance */
-    int bribeAmount; /* +0x08, the bribe offered */
-  };
-  struct { /* of the event 0x38 (he_AllocCarousal / he_RunCarousal); the
-              building is HEEVENT.from */
-    int carousalSpent; /* +0x00, the money paid for it (lcdom.c ai_GelageWindow); divided by gm_PlayerFactor (1000) and
-                        times 20: the relation change */
-  };
   struct { /* of the payment event 0x27 (he_AllocMoneyMessenger /
               he_RunMoneyMessenger); the building is HEEVENT.bldId */
     char messengerPad00[0x4];
@@ -289,94 +265,6 @@
     char trialPad27;
     int trialCrimesAnswer; /* +0x28, the answer to the crimes' hand-over (cm_SendHandOverCrimes; the original kept
                               its send slot, which cm_GetSlotState asked) */
-  };
-  struct { /* of the herb gathering event 20 (he_AllocHerbGathering /
-              he_RunHerbGathering); the gatherers' netIds are HEEVENT.ids[] */
-    unsigned char herbsN; /* +0x00, the gatherers in HEEVENT.ids[] */
-    char herbsPad01;
-    unsigned short
-        herbsGood; /* +0x02, the good gathered (gm_FreeCapacity; its name is the text 0x9a8 + 2 * good), 0: none */
-    int herbsRoom; /* +0x04, the object (room) of the event's building the gatherers come back to
-                  (cm_SendChrGotoBuilding's objId, the news' quick jump) */
-    int herbsField; /* +0x08, the id of the nearest building of type 0xb they gather at */
-  };
-  struct {               /* of the animal hunt event 21 (he_AllocAnimalHunt /
-                            he_RunAnimalHunt); the hunters' netIds are HEEVENT.ids[] */
-    unsigned char huntN; /* +0x00, the hunters in HEEVENT.ids[] */
-    char huntPad01;
-    unsigned short
-        huntGood; /* +0x02, the good caught (cm_SendExSellObject; its name is the text 0x9a8 + 2 * good) */
-    char huntPad04[4];
-    int huntRoom; /* +0x08, the object (room) of each hunter's building (AICHAR.workplace) it goes to */
-  };
-  struct
-  { /* of the study event 22 (he_AllocStudy / he_RunStudy;
-       reasoned: a stay at a building that raises one skill of the character) */
-    unsigned char
-        studySkill; /* +0x00, the skill raised: the character's byte 0x80 + skill, up to 252 (AIMSG.thiefClass:
-                       2 / 3 the two thief rows of lcdom.c ai_TrainingWindow) */
-    char studyPad01[3];
-    int studyChr;  /* +0x04, the netId of the character (gm_FindChar; ai_TrainingWindow selects it) */
-    int studyRoom; /* +0x08, the objId of its room in the building (an object of type 1), -1: none */
-    AITIME
-    studyUntil; /* +0x0c, the latest end: 6 units after the first due clock */
-  };
-  struct { /* of the event type 0x17 (he_AllocSecretMeeting / he_RunSecretMeeting) */
-    char secretMeetingPad00[0x8];
-    AITIME
-    secretMeetingDue; /* +0x08, the due clock the allocation handler copies to HEEVENT.end */
-  };
-  struct
-  { /* of the sabotage event 25 (he_AllocSabotage / he_RunSabotage);
-       HEEVENT.from is the building the saboteur is hired at and goes back to */
-    int sabotageTarget; /* +0x00, the id of the building attacked */
-    char sabotagePad04[0x12];
-    unsigned char
-        sabotageBlasts; /* +0x16, the explosions set off so far (stage 5) */
-    char sabotagePad17;
-    int sabotageSaboteur; /* +0x18, the netId of the saboteur (the character the spawn request made), -1: none */
-    int sabotageCrime; /* +0x1c, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
-                          the original kept its pending cm requests' slot here, the port reads each in the run that
-                          sent it */
-    int sabotageWatch; /* +0x20, the id of the watch event that caught the saboteur (HEDETECT.found,
-                          HEEVENT.patrolGuards / patrolWait) */
-    int sabotageFee;   /* +0x24, the money the event's character pays for it */
-  };
-  struct {            /* of the spying event 24 (he_AllocSpying / 0x55a030) */
-    int spyingTarget; /* +0x00, the id of the building spied on (gm_FindById; none: ai_PickActionBuilding
-                     picks one of the gypsyFilter kinds) */
-    char spyingPad04[4];
-    int spyingAt; /* +0x08, the id of the building the walk is at, -1 at the start */
-    int spyingB8; /* +0x0c, 0 at the start (reasoned: a counter of the run handler) */
-    int spyingCursor; /* +0x10, the walk over the 0x100 buildings: the index it is at, random */
-    int spyingStep; /* +0x14, the walk's step, a random ai_RandomStrides entry */
-    int spyingVictim; /* +0x18, the netId of the character spied on */
-    AITIME
-    spyingUntil; /* +0x1c, the end: 3 days (4 when order 0x26 answers 2) + HEEVENT.spyingDays from now */
-    char spyingPad2a[2];
-    int spyingSpy; /* +0x2c, the netId of the spy its creation made, -1: none; the original kept the creation's cm
-                      slot here until its run's stage 0 */
-    char spyingPad30[8];
-    int spyingFee; /* +0x38, the money the event's character pays for the spy */
-    int spyingDays; /* +0x3c, the days of spying asked for */
-  };
-  struct
-  { /* of the brawl event 26 (he_AllocBrawl / he_RunBrawl);
-       HEEVENT.from is the building the thug is hired at and goes back to */
-    int brawlPlace; /* +0x00, a building id from the event's message: the place the accusations name
-                   (gv_Accuse), which must still exist when the watch's proof is sent */
-    char brawlPad04[4];
-    int brawlVictim; /* +0x08, the netId of the character beaten up (gm_FindChar; the run handler's
-                    money moves and accusation name it) */
-    char brawlPad0c[0x10];
-    int brawlThug; /* +0x1c, the netId of the thug the spawn made, -1: none */
-    int brawlCrime; /* +0x20, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
-                       the original kept its pending cm requests' slot here (the spawn, the walk, the accusation) */
-    int brawlMeet; /* +0x24, the id of the building the thug goes to: the victim's home, else one of
-                  its buildings, else one of the gypsyFilter kinds near it */
-    int brawlWatch; /* +0x28, the id of the watch event that caught the thug (HEDETECT.found, HEEVENT.patrolGuards /
-                       patrolWait) */
-    int brawlFee;   /* +0x2c, the money the event's character pays for it */
   };
   struct
   {               /* of the inn meeting event 0x2a (HEEVENT has no name at
@@ -833,20 +721,6 @@
     };
     int circusBld; /* +0x24, the id of the building the show is at (he_RunCircusShow), -1 at the allocation */
   };
-  struct { /* of the ransom demand event 0x3e (he_RunRansom's message 0x3e) */
-    int ransomDemandVictim; /* +0x00, the netId of the kidnapped character (gm_FindChar), who is asked to pay */
-    int ransomDemandMaster; /* +0x04, the netId of the guild's master (gm_FindChar), who is paid */
-    int ransomDemandRansom; /* +0x08, the ransom */
-  };
-  struct { /* of the burglary event 0x3f (he_AllocBurglary / he_RunBurglary);
-              the gang is HEEVENT.ids */
-    char burglaryPad00[4]; /* +0x00: HEEVENT.targetBld */
-    int burglaryGuild; /* +0x04, the id of the thieves' guild the gang comes from */
-    int burglaryCrime; /* +0x08, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
-                          the original kept the accusation's cm slot, the port reads it in the run that sent it */
-    int burglaryWatch; /* +0x0c, the id of the patrol event 0x43 that saw it (HEDETECT.found) */
-    int burglaryGuardBld; /* +0x10, that patrol's start building (patrolStart), which counts the reward */
-  };
   struct { /* of the building spying event 0x40 (he_AllocDueInOne /
               he_RunBuildingSpying); the spies are HEEVENT.ids */
     char bldSpyPad00[4]; /* +0x00: HEEVENT.targetBld */
@@ -932,7 +806,7 @@
   };
   struct
   { /* of the robbery event 0x75 (he_AllocDueInOne / he_RunRobbery),
-       laid out as the burglary's HEEVENT.burglary*; the gang is HEEVENT.ids */
+       laid out as the burglary's HEEVENT.burglary; the gang is HEEVENT.ids */
     int robberyTarget; /* +0x00, the id of the building raided */
     int robberyHome; /* +0x04, the id of the gang's building, where it goes back to */
     int robberyCrime; /* +0x08, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;

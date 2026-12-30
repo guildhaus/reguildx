@@ -758,6 +758,65 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     }
     memcpy(ev->construction.model, msg->build.path, sizeof(ev->construction.model));
     break;
+  case HE_KRAEUTER_SAMMELN:
+    ev->herbGathering.count = msg->goodsOrder.count;
+    ev->herbGathering.good = msg->goodsOrder.item;
+    ev->herbGathering.room = msg->goodsOrder.obj;
+    break;
+  case HE_GETIER_FANGEN:
+    ev->animalHunt.count = msg->goodsOrder.count;
+    ev->animalHunt.good = msg->goodsOrder.item;
+    ev->animalHunt.room = msg->goodsOrder.room;
+    break;
+  case HE_SPIELER_TRAINIEREN:
+    HE_TAKE(study.skill);
+    HE_TAKE(study.character);
+    HE_TAKE(study.room);
+    break;
+  case HE_GEHEIM_TREFFEN:
+    HE_TAKE(secretMeeting.due);
+    break;
+  case HE_SPIONAGE:
+    ev->spying.target = msg->espionage.bld;
+    ev->spying.victim = msg->espionage.target;
+    ev->spying.fee = msg->espionage.price;
+    ev->spying.days = msg->espionage.length;
+    break;
+  case HE_SABOTAGE:
+    ev->sabotage.target = msg->sabotage.bld;
+    ev->sabotage.fee = msg->sabotage.price;
+    break;
+  case HE_PRUEGEL:
+    ev->brawl.place = msg->beatUp.obj;
+    ev->brawl.victim = msg->beatUp.ch;
+    ev->brawl.fee = msg->beatUp.cost;
+    break;
+  case HE_GELAGE:
+    HE_TAKE(carousal.spent);
+    break;
+  case HE_KERKER_MEISTER_BESTECHEN:
+    HE_TAKE(bribe.held);
+    HE_TAKE(bribe.jailer);
+    HE_TAKE(bribe.amount);
+    break;
+  case HE_ENTFUEHREN:
+    HE_TAKE(kidnap.victim);
+    HE_TAKE(kidnap.target);
+    HE_TAKE(kidnap.guild);
+    break;
+  case HE_SPIELER_ENTFUEHRT:
+    HE_TAKE(ransom.victim);
+    HE_TAKE(ransom.guild);
+    break;
+  case HE_LOESEGELD:
+    HE_TAKE(ransomDemand.victim);
+    HE_TAKE(ransomDemand.master);
+    HE_TAKE(ransomDemand.ransom);
+    break;
+  case HE_EINBRUCH:
+    HE_TAKE(burglary.target);
+    HE_TAKE(burglary.guild);
+    break;
   case HE_UPGRADE_DUMMY:
     HE_TAKE(objectUpgrade.good);
     HE_TAKE(objectUpgrade.from);
@@ -1372,7 +1431,7 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
     }
     break;
   case HE_PRUEGEL:
-    b = gm_FindBuildingById(ev->brawlMeet);
+    b = gm_FindBuildingById(ev->brawl.meet);
     if (b != 0 && AI_BLD_VIEW(b)->object != 0)
       he_CreateGfxInfo(ev, "he_schlaege", AI_BLD_VIEW(b)->object);
     break;
@@ -1612,7 +1671,7 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     break;
   case HE_EINBRUCH:
     if (e->stage == 3)
-      e->burglaryCrime = -1;
+      e->burglary.crime = -1;
     break;
   case HE_ANGRIFF:
     if (e->stage == 3)
@@ -1654,14 +1713,14 @@ static void he_ShareLoadedStaff(HEEVENT *e) {
 static void he_ShareLoadedDeed(HEEVENT *e) {
   switch (e->kind) {
   case HE_SABOTAGE:
-    e->sabotageCrime = -1;
+    e->sabotage.crime = -1;
     break;
   case HE_PRUEGEL:
-    e->brawlCrime = -1;
+    e->brawl.crime = -1;
     break;
   case HE_SPIONAGE:
     if (e->stage == 0)
-      e->spyingSpy = -1;
+      e->spying.spy = -1;
     break;
   case HE_DUNKLE_ECKE:
     if (e->stage == 0)

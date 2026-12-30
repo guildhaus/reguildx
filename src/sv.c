@@ -4036,7 +4036,7 @@ void sv_RefreshPanel(void) {
         if (total != 0.0f)
           prog = (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
       } else if (kind == HE_SPIELER_TRAINIEREN) {
-        total = (float)gm_MinutesBetween(&j->start, &j->studyUntil);
+        total = (float)gm_MinutesBetween(&j->start, &j->study.until);
         if (total != 0.0f)
           prog = (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
       } else if (kind == HE_GEB_SPIONAGE) {
@@ -5365,7 +5365,7 @@ void sv_SpeakPicked(void) {
                                TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_BAUM_FAELLEN);
           break;
         case HE_ENTFUEHREN:
-          if ((c = gm_FindChar(job->kidnapVictim)) != 0)
+          if ((c = gm_FindChar(job->kidnap.victim)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_ENTFUEHRUNG,
@@ -5385,7 +5385,7 @@ void sv_SpeakPicked(void) {
           }
           break;
         case HE_SABOTAGE:
-          if ((r = gm_FindBuildingById(job->sabotageTarget)) != 0)
+          if ((r = gm_FindBuildingById(job->sabotage.target)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_SABOTAGE,
@@ -5396,7 +5396,7 @@ void sv_SpeakPicked(void) {
                                TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_SCHUTZGELD);
           break;
         case HE_SPIONAGE:
-          if ((c = gm_FindChar(job->spyingVictim)) != 0)
+          if ((c = gm_FindChar(job->spying.victim)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_SPIONAGE,
@@ -5436,7 +5436,7 @@ void sv_SpeakPicked(void) {
                          TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_UMLANDSPATROUILLE);
           break;
         case HE_PRUEGEL:
-          if ((c = gm_FindChar(job->brawlVictim)) != 0)
+          if ((c = gm_FindChar(job->brawl.victim)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_VERPRUEGELN,

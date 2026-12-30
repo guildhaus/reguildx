@@ -710,7 +710,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
     row->icons[2] = 0x6cd;
   } else {
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->charId == ai_PlayerId && (int)row->rec->netId == ev->spyingVictim) {
+      if (ev->charId == ai_PlayerId && (int)row->rec->netId == ev->spying.victim) {
         row->icons[2] = 0x6ce;
         break;
       }
@@ -973,7 +973,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->charId == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
+            if (ev->charId == ai_PlayerId && (int)rows[i].rec->netId == ev->spying.victim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -1435,7 +1435,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bfa90, the fill of the special-amount window's quarrel tab (tab 5, 428 B): while me is in a quarrel
-   (AICHAR.flags1c8 0x400) the other side of its insult event 0x47 (role 0), then the characters (spyingVictim) of the
+   (AICHAR.flags1c8 0x400) the other side of its insult event 0x47 (role 0), then the characters (spying.victim) of the
    crime events 0x18 of me (role 1). With max 0 it only counts them; else it fills rows with them (LCAMOUNTROW.rec,
    x2c the role; the crimes up to max rows) and gives each the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count. The insult is one that holds the quarrel marks
@@ -1470,7 +1470,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
     for (ev = he_FindEvent(2, 2, me->id, 0, HE_SPIONAGE); ev != 0;
          ev = he_NextEvent()) {
-      if (gm_FindChar(ev->spyingVictim) != 0)
+      if (gm_FindChar(ev->spying.victim) != 0)
         count++;
     }
     return count;
@@ -1498,7 +1498,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   for (ev = he_FindEvent(2, 2, me->id, 0, HE_SPIONAGE); ev != 0 && n < max;
        ev = he_NextEvent()) {
-    c = gm_FindChar(ev->spyingVictim);
+    c = gm_FindChar(ev->spying.victim);
     if (c != 0) {
       rows[n].rec = c;
       rows[n].x2c = 1;
@@ -2322,7 +2322,7 @@ void ai_AmountListWindow(int kind) {
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->charId == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
+            if (ev->charId == ai_PlayerId && (int)rows[i].rec->netId == ev->spying.victim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -6374,12 +6374,12 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
   return 0x10;
 }
 /* 0x5cae00, the counter-espionage order's ask (ord_CounterEspionageOrder, kinds 3 / 4) "privillegien\gegenspionage":
-   it costs me 4. Every running espionage event 0x18 on me (spyingVictim is me's netId) ends now, and me sends an espionage
-   message 0x18 of its own on the spy (the event's character). The AI (not kind 6 / 7) needs the 4 (else 0x20), also
-   stamps the event's spyingUntil and returns 2, | 0x10 when it caught a spy. A player gets the window (the text 0x1db7
-   with the 4, two buttons): the first, when the player has the 4 (sv_CheckActionPoints), does it and tells the spies'
-   names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close it,
-   then 2. The port's: the ended event's end and spyingUntil go in its message only; the original wrote them into
+   it costs me 4. Every running espionage event 0x18 on me (spying.victim is me's netId) ends now, and me sends an
+   espionage message 0x18 of its own on the spy (the event's character). The AI (not kind 6 / 7) needs the 4 (else
+   0x20), also stamps the event's spying.until and returns 2, | 0x10 when it caught a spy. A player gets the window (the
+   text 0x1db7 with the 4, two buttons): the first, when the player has the 4 (sv_CheckActionPoints), does it and tells
+   the spies' names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close
+   it, then 2. The port's: the ended event's end and spying.until go in its message only; the original wrote them into
    the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message.
    The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), the payment, the spies' ends and messages applied in place */
@@ -6410,11 +6410,11 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.time = ai_Clock;
     cm_SendApDelta(me->netId, -4);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->spyingVictim == (int)me->netId) {
+      if (ev->spying.victim == (int)me->netId) {
         ret |= 0x10;
         sent = *ev;
         sent.end = ai_Clock;
-        sent.spyingUntil = ai_Clock;
+        sent.spying.until = ai_Clock;
         cm_SendExSetHE(sent.stage, &sent);
         msg.espionage.target = ai_Chars[ev->charId].netId;
         cm_SendLongMessage(&msg);
@@ -6445,7 +6445,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           msg.time = ai_Clock;
           cm_SendApDelta(me->netId, -4);
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->spyingVictim == (int)me->netId) {
+            if (ev->spying.victim == (int)me->netId) {
               caught |= 1;
               he_SendDueNow(0, ev);
               msg.espionage.target = ai_Chars[ev->charId].netId;

@@ -464,7 +464,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       return;
     }
     if ((spy = he_FindNearestSpying(per, agent, s->secretRoomSpyEvent)) != 0) {
-      s->secretRoomTarget = spy->spyingAt;
+      s->secretRoomTarget = spy->spying.at;
       s->secretRoomSpyEvent = spy->id;
       s->secretRoomHunting = 1;
       s->secretRoomTries = 0;
@@ -722,8 +722,9 @@ int he_SecretRoomDomizil(int bldId, AICHAR *victim) {
   return 0;
 }
 /* 0x56f600, the spy hunt's search (he_RunSecretRoom stage 6): of the running spying events 24 that spy on the
-   character per (HEEVENT.spyingVictim) and are not the event skip (an event id), the one whose spied building
-   (HEEVENT.spyingAt, gm_FindById) stands nearest to the agent's body; 0 when none (or the agent has no scene character)
+   character per (HEEVENT.spying.victim) and are not the event skip (an event id), the one whose spied building
+   (HEEVENT.spying.at, gm_FindById) stands nearest to the agent's body; 0 when none (or the agent has no scene
+   character)
    */
 HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   float best = 1.0e7f;
@@ -746,9 +747,9 @@ HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
     if (ev->stage == -1 || ev->stage == -2 || skip == ev->id)
       continue;
-    if (ev->spyingVictim != (int)per->netId)
+    if (ev->spying.victim != (int)per->netId)
       continue;
-    gm_FindById(&bld, 0, 0, ev->spyingAt);
+    gm_FindById(&bld, 0, 0, ev->spying.at);
     if (bld == 0)
       continue;
     body = AI_BLD_VIEW(bld)->object;
@@ -793,7 +794,7 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
   if ((unsigned int)s->secretRoomTries >= 0x14)
     return -1;
   s->secretRoomTries++;
-  spyChr = gm_FindChar(sp->spyingSpy);
+  spyChr = gm_FindChar(sp->spying.spy);
   if (spyChr == 0 || spyChr->scene == 0)
     return -1;
   d.x = (agent->scene->obj->pos.x);
@@ -808,8 +809,8 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
   dist = sqrt(d.z * d.z + d.y * d.y + d.x * d.x);
   if (dist < 1850.0f) {
     employer = &ai_Chars[spy->charId];
-    victim = gm_FindChar(sp->spyingVictim);
-    spyBonus = (sp->spyingDays + 1) * 0.5f;
+    victim = gm_FindChar(sp->spying.victim);
+    spyBonus = (sp->spying.days + 1) * 0.5f;
     guard = (s->secretRoomStrength + 1) * 0.5f;
     skill = gm_GetSkill(employer, 2);
     if (gm_GetSkill(victim, 2) + guard > skill + spyBonus) {
@@ -824,10 +825,10 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
     }
     return -1;
   }
-  if (sp->spyingAt != s->secretRoomTarget) {
-    s->secretRoomTarget = sp->spyingAt;
+  if (sp->spying.at != s->secretRoomTarget) {
+    s->secretRoomTarget = sp->spying.at;
     cm_SendChrStop(agent->netId);
-    cm_SendChrGotoBuilding(agent->netId, sp->spyingAt, -1, 0, 1, "Spy Killer");
+    cm_SendChrGotoBuilding(agent->netId, sp->spying.at, -1, 0, 1, "Spy Killer");
   }
   return 0;
 }

@@ -2058,16 +2058,16 @@ void he_RunStoreExtension(HEEVENT *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x557d70, the allocation handler of the herb gathering event 20 (HEEVENT.herbs*): every gatherer id (HEEVENT.ids,
-   HEEVENT.herbsN of them) that exists is moved to the event's group (sv_MoveToGroup); with none the event is freed,
-   else stage 1 and due in 5 minutes */
+/* 0x557d70, the allocation handler of the herb gathering event 20 (HEEVENT.herbGathering): every gatherer id
+   (HEEVENT.ids, HEEVENT.herbGathering.count of them) that exists is moved to the event's group (sv_MoveToGroup); with
+   none the event is freed, else stage 1 and due in 5 minutes */
 
 void he_AllocHerbGathering(HEEVENT *e) {
   HEEVENT *h = e;
   AICHAR *p;
   int i, any = 0;
 
-  for (i = 0; i < h->herbsN; i++) {
+  for (i = 0; i < h->herbGathering.count; i++) {
     p = gm_FindChar(e->ids[i]);
     if (p != 0) {
       any |= 1;
@@ -2091,19 +2091,19 @@ static void he_HerbGatherersOut(HEEVENT *e) {
   AICHAR *c;
   int i;
 
-  for (i = 0; i < e->herbsN; i++) {
+  for (i = 0; i < e->herbGathering.count; i++) {
     c = gm_FindChar(e->ids[i]);
     if (c != 0)
       he_ErrandMoveOut(e, c);
   }
 }
 
-/* 0x557e20, the run handler of the herb gathering event 20 (HEEVENT.herbs*; allocated by he_AllocHerbGathering, which
-   gathers the group). Outside the day hours of the season (gm_DayStartHours .. gm_DayEndHours) it waits 5 minutes,
-   except when cancelled; without the event's character it is freed. Stage 1: the nearest building of type 0xb to the
-   event's building (HEEVENT.from, by the 3D distance of their objects; none: cancelled) becomes the field and the
-   gatherers are sent there ("Kr\344uter"). Stage 2: once all are at its door, the next stage in 10 minutes. Stage 3:
-   they are sent back to the room; none left: freed. Stage 4: once all are home they leave the group and the harvest
+/* 0x557e20, the run handler of the herb gathering event 20 (HEEVENT.herbGathering; allocated by he_AllocHerbGathering,
+   which gathers the group). Outside the day hours of the season (gm_DayStartHours .. gm_DayEndHours) it waits 5
+   minutes, except when cancelled; without the event's character it is freed. Stage 1: the nearest building of type 0xb
+   to the event's building (HEEVENT.from, by the 3D distance of their objects; none: cancelled) becomes the field and
+   the gatherers are sent there ("Kr\344uter"). Stage 2: once all are at its door, the next stage in 10 minutes. Stage
+   3: they are sent back to the room; none left: freed. Stage 4: once all are home they leave the group and the harvest
    ((9 + random 6) per gatherer, times 1 + the building's skill 0x1e (type kind ' ') or 0xb / 90, halved in season 3
    without the building's flag 0x2000) goes into the building's store object 0x2a (gm_FreeCapacity, sold to the
    own player by cm_SendExSellObject); the news 0x1802 + 0x1803 (or 0x1804 for nothing) goes to the character of
@@ -2150,8 +2150,8 @@ void he_RunHerbGathering(HEEVENT *e) {
           e->stage = -1;
           return;
         }
-        h->herbsField = nearest->id;
-        for (i = 0; i < h->herbsN; i++) {
+        h->herbGathering.field = nearest->id;
+        for (i = 0; i < h->herbGathering.count; i++) {
           if (gm_FindChar(e->ids[i]) != 0) {
             cm_SendChrStop(e->ids[i]);
             cm_SendChrGotoBuilding(e->ids[i], nearest->id, -1, 0, 0,
@@ -2166,12 +2166,12 @@ void he_RunHerbGathering(HEEVENT *e) {
         AICHAR *c;
         int i;
 
-        f = gm_BuildQuery(1, 1, h->herbsField);
+        f = gm_BuildQuery(1, 1, h->herbGathering.field);
         if (f == 0) {
           e->stage = -1;
           return;
         }
-        for (i = 0; i < h->herbsN; i++) {
+        for (i = 0; i < h->herbGathering.count; i++) {
           c = gm_FindChar(e->ids[i]);
           if (c != 0 && sv_IsAtDoor(c, f) == 0) {
             e->stage = 2;
@@ -2193,11 +2193,11 @@ void he_RunHerbGathering(HEEVENT *e) {
           e->stage = -1;
           return;
         }
-        for (i = 0; i < h->herbsN; i++) {
+        for (i = 0; i < h->herbGathering.count; i++) {
           if (gm_FindChar(e->ids[i]) != 0) {
             any |= 1;
             cm_SendChrStop(e->ids[i]);
-            cm_SendChrGotoBuilding(e->ids[i], b->id, h->herbsRoom, 0, 0,
+            cm_SendChrGotoBuilding(e->ids[i], b->id, h->herbGathering.room, 0, 0,
                                    "Kr\344uter");
           }
         }
@@ -2218,7 +2218,7 @@ void he_RunHerbGathering(HEEVENT *e) {
           he_HerbGatherersOut(e);
           break;
         }
-        for (i = 0; i < h->herbsN; i++) {
+        for (i = 0; i < h->herbGathering.count; i++) {
           c = gm_FindChar(e->ids[i]);
           if (c != 0 && sv_IsAtDoor(c, b) == 0) {
             e->stage = 4;
@@ -2232,34 +2232,34 @@ void he_RunHerbGathering(HEEVENT *e) {
           break;
         season = gm_ClockSeason(&ai_Clock);
         if (ai_BTypesPtr[b->type].kind == gt_SCHNEIDEREI)
-          amount = (int)((util_Random(6) + 9) * h->herbsN *
+          amount = (int)((util_Random(6) + 9) * h->herbGathering.count *
                          (gm_BuildingSkill(b, 0x1e, 1) * (1.0 / 90) + 1.0));
         else
-          amount = (int)((util_Random(6) + 9) * h->herbsN *
+          amount = (int)((util_Random(6) + 9) * h->herbGathering.count *
                          (gm_BuildingSkill(b, 0xb, 1) * (1.0 / 90) + 1.0));
         if (season == 3 && (b->marks & AIBLD_FL_HEATED) == 0)
           amount = (int)(amount * 0.5);
-        got = gm_FreeCapacity(o, h->herbsGood, amount);
-        if (h->herbsGood == 0)
+        got = gm_FreeCapacity(o, h->herbGathering.good, amount);
+        if (h->herbGathering.good == 0)
           break;
         m = gm_FindCharacterByMaster(b);
         if (got != 0) {
-          cm_SendExSellObject(o->objId, -1, h->herbsGood, got, ai_TownSlot, 0);
+          cm_SendExSellObject(o->objId, -1, h->herbGathering.good, got, ai_TownSlot, 0);
           txt_Format(text, TXT_MN_KRAEUTER_EVENT_GEFUNDEN,
                      TXT_MN_KRAEUTER_INFOZEILE, b);
           txt_Format(line, TXT_MN_KRAEUTER_EVENT_GEFUNDEN + 1, got,
-                     h->herbsGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     h->herbGathering.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           strcat(text, line);
           if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
               (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
-            he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, h->herbsRoom, 0, 0);
+            he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, h->herbGathering.room, 0, 0);
           break;
         }
         txt_Format(text, TXT_MN_KRAEUTER_EVENT_GEFUNDEN_KEIN_PLATZ,
                    TXT_MN_KRAEUTER_INFOZEILE, b);
         if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
             (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
-          he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, h->herbsRoom, 0, 0);
+          he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, h->herbGathering.room, 0, 0);
         break;
       }
       case -2:
@@ -2269,10 +2269,10 @@ void he_RunHerbGathering(HEEVENT *e) {
 
         b = gm_BuildQuery(1, 1, e->fromId);
         if (b != 0) {
-          for (i = 0; i < h->herbsN; i++) {
+          for (i = 0; i < h->herbGathering.count; i++) {
             if (gm_FindChar(e->ids[i]) != 0) {
               cm_SendChrStop(e->ids[i]);
-              cm_SendChrGotoBuilding(e->ids[i], b->id, h->herbsRoom, 0, 0,
+              cm_SendChrGotoBuilding(e->ids[i], b->id, h->herbGathering.room, 0, 0,
                                      "Kr\344uter");
             }
           }
@@ -2290,16 +2290,16 @@ void he_RunHerbGathering(HEEVENT *e) {
   }
   gm_AddTime(&e->end, 0, 5, 0);
 }
-/* 0x5584d0, the allocation handler of the animal hunt event 21 (HEEVENT.hunt*): every hunter id (HEEVENT.ids,
-   HEEVENT.huntN of them) that exists is moved to the event's group (sv_MoveToGroup); the due clock starts as the start
-   clock, one minute later (the stage is kept) */
+/* 0x5584d0, the allocation handler of the animal hunt event 21 (HEEVENT.animalHunt): every hunter id (HEEVENT.ids,
+   HEEVENT.animalHunt.count of them) that exists is moved to the event's group (sv_MoveToGroup); the due clock starts as
+   the start clock, one minute later (the stage is kept) */
 
 void he_AllocAnimalHunt(HEEVENT *e) {
   HEEVENT *h = e;
   AICHAR *p;
   int i;
 
-  for (i = 0; i < h->huntN; i++) {
+  for (i = 0; i < h->animalHunt.count; i++) {
     p = gm_FindChar(e->ids[i]);
     if (p != 0)
       sv_MoveToGroup(0, 0, p->id, e);
@@ -2307,10 +2307,10 @@ void he_AllocAnimalHunt(HEEVENT *e) {
   e->end = e->start;
   gm_AddTime(&e->end, 0, 1, 0);
 }
-/* 0x558550, the run handler of the animal hunt event 21 (HEEVENT.hunt*; allocated by he_AllocAnimalHunt, which gathers
-   the group). Stage 0: every hunter with a building (AICHAR.workplace) is sent to its room there ("Getier"); the catch
-   is due in 2 units + random 30. Stage 1, once due: with the event's building (HEEVENT.from; gone: cancelled) its
-   object 0xdd (else its main object) is the quick jump and its store object 0x2a (none: cancelled) gets the catch,
+/* 0x558550, the run handler of the animal hunt event 21 (HEEVENT.animalHunt; allocated by he_AllocAnimalHunt, which
+   gathers the group). Stage 0: every hunter with a building (AICHAR.workplace) is sent to its room there ("Getier");
+   the catch is due in 2 units + random 30. Stage 1, once due: with the event's building (HEEVENT.from; gone: cancelled)
+   its object 0xdd (else its main object) is the quick jump and its store object 0x2a (none: cancelled) gets the catch,
    (5 + random 5) times 1 + the building's skill 0xb / 100, sold to the own player (cm_SendExSellObject); the news
    0x1809 + 0x180a (0x1805, the building) goes to the event's character of kind 6 / 7 unless its master has flags1b4
    bit 0. The original passes the quick jump backwards: -1 with the object, the object's objId without one (it
@@ -2326,11 +2326,11 @@ void he_RunAnimalHunt(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    for (i = 0; i < h->huntN; i++) {
+    for (i = 0; i < h->animalHunt.count; i++) {
       c = gm_FindChar(e->ids[i]);
       if (c != 0 && c->workplace != 0) {
         cm_SendChrStop(e->ids[i]);
-        cm_SendChrGotoBuilding(e->ids[i], c->workplace->id, h->huntRoom, 0, 0,
+        cm_SendChrGotoBuilding(e->ids[i], c->workplace->id, h->animalHunt.room, 0, 0,
                                "Getier");
       }
     }
@@ -2354,11 +2354,11 @@ void he_RunAnimalHunt(HEEVENT *e) {
       m = gm_FindCharacterByMaster(b);
       rate = gm_BuildingSkill(b, 0xb, 1) * 0.01 + 1.0;
       amount = (int)((util_Random(5) + 5) * rate);
-      cm_SendExSellObject(o->objId, -1, h->huntGood, amount, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, h->animalHunt.good, amount, ai_TownSlot, 0);
       txt_Format(text, TXT_MN_GETIER_EVENT_GEFUNDEN, TXT_MN_GETIER_INFOZEILE,
                  b);
       txt_Format(line, TXT_MN_GETIER_EVENT_GEFUNDEN + 1, amount,
-                 h->huntGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                 h->animalHunt.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcat(text, line);
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
           (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0)) {
@@ -2374,7 +2374,7 @@ void he_RunAnimalHunt(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    for (i = 0; i < h->huntN; i++) {
+    for (i = 0; i < h->animalHunt.count; i++) {
       c = gm_FindChar(e->ids[i]);
       if (c != 0)
         he_ErrandMoveOut(e, c);
@@ -2383,10 +2383,10 @@ void he_RunAnimalHunt(HEEVENT *e) {
     return;
   }
 }
-/* 0x5588c0, the allocation handler of the study event 22 (HEEVENT.study*): without the character (or while it is on a
+/* 0x5588c0, the allocation handler of the study event 22 (HEEVENT.study): without the character (or while it is on a
    job of kind 0x16) or the event's building (HEEVENT.from) the event is freed; else the start and due clocks are now,
    the character joins the event's group at the building in its room (the object of type 1 with the objId
-   HEEVENT.studyRoom, if given; sv_MoveToGroup), the workClock is now, the event is due in 30 minutes and ends at the
+   HEEVENT.study.room, if given; sv_MoveToGroup), the workClock is now, the event is due in 30 minutes and ends at the
    latest 6 units after that; a latest end past midnight (its hour below 6) gets the hour - the due hour + 29 */
 void he_AllocStudy(HEEVENT *e) {
   HEEVENT *s = e;
@@ -2394,7 +2394,7 @@ void he_AllocStudy(HEEVENT *e) {
   AIBLD *b;
   AIOBJ *room = 0;
 
-  c = gm_FindChar(s->studyChr);
+  c = gm_FindChar(s->study.character);
   if (c == 0 || (c->job != 0 && he_JobKind(c->job) == HE_SPIELER_TRAINIEREN)) {
     he_FreeEvent(e);
     return;
@@ -2404,8 +2404,8 @@ void he_AllocStudy(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  if (s->studyRoom != -1)
-    room = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 1, s->studyRoom);
+  if (s->study.room != -1)
+    room = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 1, s->study.room);
   e->end = ai_Clock;
   e->start = ai_Clock;
   if (room != 0)
@@ -2414,13 +2414,13 @@ void he_AllocStudy(HEEVENT *e) {
     sv_MoveToGroup(b, 0, c->id, e);
   e->workClock = ai_Clock;
   gm_AddTime(&e->end, 0, 0x1e, 0);
-  s->studyUntil = e->end;
-  gm_AddTime(&s->studyUntil, 6, 0, 0);
-  if (s->studyUntil.hour < 6)
-    s->studyUntil.hour = s->studyUntil.hour - e->end.hour + 0x1d;
+  s->study.until = e->end;
+  gm_AddTime(&s->study.until, 6, 0, 0);
+  if (s->study.until.hour < 6)
+    s->study.until.hour = s->study.until.hour - e->end.hour + 0x1d;
 }
-/* 0x558a40, the run handler of the study event 22 (HEEVENT.study*; allocated by he_AllocStudy). Stage 0, every 30
-   minutes: without the character or once its skill (AICHAR.skills[HEEVENT.studySkill]) is 252 the next stage; without
+/* 0x558a40, the run handler of the study event 22 (HEEVENT.study; allocated by he_AllocStudy). Stage 0, every 30
+   minutes: without the character or once its skill (AICHAR.skills[HEEVENT.study.skill]) is 252 the next stage; without
    the event's building (HEEVENT.from) the event is freed. Else the working minutes since the workClock
    (gm_WorkMinutesBetween; up to the latest end, which also ends the stage) give the gain
    minutes / 30 * 8 * (1 + the building's skill 0xc / 100), divided by 1 + the skill / 252 and capped at 252, sent as
@@ -2435,7 +2435,7 @@ void he_AllocStudy(HEEVENT *e) {
    taking the trainee off it (stage 0 without the building at 0x558abe, stage 1 without the building or the character
    at 0x558cae / 0x558cb6, stages -1 / -2, all to the free at 0x558dae; only the end moves him, at 0x558d94): he
    stayed on the freed job, idle for his master. Every exit moves him out as the end does */
-static void he_StudyFree(HEEVENT *e) { he_ErrandFreeMember(e, gm_FindChar(e->studyChr)); }
+static void he_StudyFree(HEEVENT *e) { he_ErrandFreeMember(e, gm_FindChar(e->study.character)); }
 
 void he_RunStudy(HEEVENT *e) {
   HEEVENT *s = e;
@@ -2451,26 +2451,26 @@ void he_RunStudy(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    c = gm_FindChar(s->studyChr);
-    if (c != 0 && c->skills[s->studySkill] < 252.0f) {
+    c = gm_FindChar(s->study.character);
+    if (c != 0 && c->skills[s->study.skill] < 252.0f) {
       b = gm_BuildQuery(1, 1, e->fromId);
       if (b == 0)
         break;
-      if (gm_CompareTime(&ai_Clock, &s->studyUntil) < 0)
+      if (gm_CompareTime(&ai_Clock, &s->study.until) < 0)
         mins = (float)gm_WorkMinutesBetween(&e->workClock, &ai_Clock, b);
       else {
-        mins = (float)gm_WorkMinutesBetween(&e->workClock, &s->studyUntil, b);
+        mins = (float)gm_WorkMinutesBetween(&e->workClock, &s->study.until, b);
         e->stage = 1;
       }
       gain = (unsigned char)((gm_BuildingSkill(b, 0xc, 1) * 0.01 + 1.0) *
                              ((mins / 30.0) * 8.0));
-      skill = &c->skills[s->studySkill];
+      skill = &c->skills[s->study.skill];
       gain = (unsigned char)(gain / (*skill / 252.0f + 1.0));
       if (gain + *skill > 252.0f)
         gain = (unsigned char)(252.0f - *skill);
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(
-          1, 1, (char *)&c->skills[s->studySkill] - cm_FieldObject, &gain);
+          1, 1, (char *)&c->skills[s->study.skill] - cm_FieldObject, &gain);
       cm_SendFieldDeltas();
       e->end = ai_Clock;
       e->workClock = ai_Clock;
@@ -2480,7 +2480,7 @@ void he_RunStudy(HEEVENT *e) {
     e->stage = 1;
     return;
   case 1:
-    c = gm_FindChar(s->studyChr);
+    c = gm_FindChar(s->study.character);
     b = gm_BuildQuery(1, 1, e->fromId);
     if (b == 0 || c == 0)
       break;
@@ -2512,12 +2512,12 @@ void he_RunStudy(HEEVENT *e) {
   he_StudyFree(e);
 }
 /* 0x558de0, the allocation handler of the event type 0x17: its due clock starts as the event's own clock
-   (HEEVENT.secretMeetingDue) */
+   (HEEVENT.secretMeeting.due) */
 
 void he_AllocSecretMeeting(HEEVENT *e) {
   HEEVENT *v = e;
 
-  e->end = v->secretMeetingDue;
+  e->end = v->secretMeeting.due;
 }
 /* 0x558e10, the run handler of the event type 0x17: state 3 sets its due clock to now + 1 minute, state 9 frees the record */
 
@@ -2554,11 +2554,11 @@ void he_AllocSabotage(HEEVENT *e) {
       e->fromId = b->id;
   }
   c = (AICHAR *)cm_GetSlotValue(cm_SendSpawnCharacter(AICHAR_WORKER, e->fromId, -1, 0, 1, 0x174, "SABOTAGE"));
-  s->sabotageSaboteur = c != 0 ? c->netId : -1;
-  s->sabotageCrime = -1;
+  s->sabotage.saboteur = c != 0 ? c->netId : -1;
+  s->sabotage.crime = -1;
 }
 
-/* 0x558f10, the run handler of the sabotage event 25 (HEEVENT.sabotage*; allocated by he_AllocSabotage, which asks for
+/* 0x558f10, the run handler of the sabotage event 25 (HEEVENT.sabotage; allocated by he_AllocSabotage, which asks for
    the saboteur, "SABOTAGE"). Stage 0: the spawned saboteur (none: cancelled) is paid for by the event's character (its
    player record's spyPaid, a money move to the own player) and joins the event's group. 1: it walks to the target
    building (gone: cancelled). 2: once arrived (its scene character has no actions left; else 4 more minutes) the next
@@ -2576,11 +2576,11 @@ void he_AllocSabotage(HEEVENT *e) {
    watch (cm_SendProofExecuted), the stage is 8 in 10 minutes. 8: while the watch event still holds it 6 more minutes,
    then the saboteur walks home (stage 6). Stages -2 / -1 kill the saboteur and free the event.
    The port's: fixes the original's proof of the stage 7, which went to the character whose netId is the watch event's
-   id (gm_FindChar of HEEVENT.sabotageWatch, 0x55929b), mostly none: it goes to the watch's character, as the burglary's
-   does (he_RunBurglary).
+   id (gm_FindChar of HEEVENT.sabotage.watch, 0x55929b), mostly none: it goes to the watch's character, as the
+   burglary's does (he_RunBurglary).
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in the run that made
-   it (sabotageCrime); its news are notices. The blasts' smoke, earth and explosion are each machine's display, drawn
+   it (sabotage.crime); its news are notices. The blasts' smoke, earth and explosion are each machine's display, drawn
    from the presentation generator where the machine shows the town */
 void he_RunSabotage(HEEVENT *e) {
   HEEVENT *x = e;
@@ -2592,32 +2592,32 @@ void he_RunSabotage(HEEVENT *e) {
   case 0: {
     AIPLAYERREC *fin;
 
-    c = gm_FindChar(x->sabotageSaboteur);
+    c = gm_FindChar(x->sabotage.saboteur);
     if (c != 0) {
       fin = gm_PlayerRecord(&ai_Chars[e->charId]);
       if (fin != 0)
-        fin->spyPaid += x->sabotageFee;
+        fin->spyPaid += x->sabotage.fee;
       sv_MoveToGroup(0, 0, c->id, e);
       cm_SendMoveGoodsUnchecked(-1, ai_Chars[e->charId].netId, ai_TownSlot,
-                                x->sabotageFee);
+                                x->sabotage.fee);
       e->stage++;
       return;
     }
-    x->sabotageSaboteur = -1;
+    x->sabotage.saboteur = -1;
     e->stage = -1;
     return;
   }
   case 1:
-    b = gm_BuildQuery(1, 1, x->sabotageTarget);
+    b = gm_BuildQuery(1, 1, x->sabotage.target);
     if (b == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(x->sabotageSaboteur, b->id, -1, 0, 1, "Sabotage");
+    cm_SendChrGotoBuilding(x->sabotage.saboteur, b->id, -1, 0, 1, "Sabotage");
     e->stage++;
     break;
   case 2:
-    c = gm_FindChar(x->sabotageSaboteur);
+    c = gm_FindChar(x->sabotage.saboteur);
     if (c == 0) {
       e->stage = -1;
       return;
@@ -2635,7 +2635,7 @@ void he_RunSabotage(HEEVENT *e) {
     CRIME *cr;
     int slot;
 
-    b = gm_BuildQuery(1, 1, x->sabotageTarget);
+    b = gm_BuildQuery(1, 1, x->sabotage.target);
     if (b == 0 || b->owner == 0xffff) {
       e->stage = -1;
       return;
@@ -2645,30 +2645,30 @@ void he_RunSabotage(HEEVENT *e) {
     d.ev = e;
     d.found = 0;
     if (he_WatchCatchesHere(&d) == HE_CAUGHT) {
-      x->sabotageWatch = d.found->id;
-      slot = gv_Accuse(0x18, 1, ai_Chars[e->charId].netId, ai_Chars[b->owner].netId, x->sabotageTarget);
+      x->sabotage.watch = d.found->id;
+      slot = gv_Accuse(0x18, 1, ai_Chars[e->charId].netId, ai_Chars[b->owner].netId, x->sabotage.target);
       cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
-      x->sabotageCrime = cr != 0 ? cr->id : -1;
+      x->sabotage.crime = cr != 0 ? cr->id : -1;
       e->stage = 7;
       e->end = ai_Clock;
       return;
     }
-    cm_SendChrAnim(x->sabotageSaboteur, "spezial/einhaendig_vom_boden_nehmen",
+    cm_SendChrAnim(x->sabotage.saboteur, "spezial/einhaendig_vom_boden_nehmen",
                    1);
-    cm_SendChrGotoBuilding(x->sabotageSaboteur, e->fromId, -1, 0, 1, "Sabotage");
+    cm_SendChrGotoBuilding(x->sabotage.saboteur, e->fromId, -1, 0, 1, "Sabotage");
     e->stage++;
     break;
   }
   case 7: {
     HEEVENT *w;
 
-    b = gm_BuildQuery(1, 1, x->sabotageTarget);
-    w = he_FindEvent(1, 1, x->sabotageWatch);
-    if (b == 0 || w == 0 || w->patrolWait != e->id || x->sabotageCrime == -1) {
+    b = gm_BuildQuery(1, 1, x->sabotage.target);
+    w = he_FindEvent(1, 1, x->sabotage.watch);
+    if (b == 0 || w == 0 || w->patrolWait != e->id || x->sabotage.crime == -1) {
       e->stage = -1;
       return;
     }
-    cm_SendProofExecuted(x->sabotageCrime, ai_Chars[w->charId].netId);
+    cm_SendProofExecuted(x->sabotage.crime, ai_Chars[w->charId].netId);
     e->stage = 8;
     gm_AddTime(&e->end, 0, 10, 0);
     return;
@@ -2676,7 +2676,7 @@ void he_RunSabotage(HEEVENT *e) {
   case 8: {
     HEEVENT *w;
 
-    w = he_FindEvent(1, 1, x->sabotageWatch);
+    w = he_FindEvent(1, 1, x->sabotage.watch);
     if (w == 0) {
       e->stage = -1;
       return;
@@ -2685,7 +2685,7 @@ void he_RunSabotage(HEEVENT *e) {
       gm_AddTime(&e->end, 0, 6, 0);
       return;
     }
-    cm_SendChrGotoBuilding(x->sabotageSaboteur, e->fromId, -1, 0, 1, "Sabotage");
+    cm_SendChrGotoBuilding(x->sabotage.saboteur, e->fromId, -1, 0, 1, "Sabotage");
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 4, 0);
     e->stage = 6;
@@ -2699,8 +2699,8 @@ void he_RunSabotage(HEEVENT *e) {
 
     if (gm_CompareTime(&e->end, &ai_Clock) >= 0)
       return;
-    x->sabotageBlasts = 0;
-    b = gm_BuildQuery(1, 1, x->sabotageTarget);
+    x->sabotage.blasts = 0;
+    b = gm_BuildQuery(1, 1, x->sabotage.target);
     if (b == 0 || b->owner == 0xffff) {
       e->stage = -1;
       return;
@@ -2771,7 +2771,7 @@ void he_RunSabotage(HEEVENT *e) {
     return;
   }
   case 5:
-    if (x->sabotageBlasts < 1) {
+    if (x->sabotage.blasts < 1) {
       int scene;
       D3COLOR col;
       /* @original the pad word is an int: its 0 stores use the cached zero register */
@@ -2801,12 +2801,12 @@ void he_RunSabotage(HEEVENT *e) {
       struct SBSAMPLE *snd;
 
       scene = d3_CurrentScene;
-      b = gm_BuildQuery(1, 1, x->sabotageTarget);
+      b = gm_BuildQuery(1, 1, x->sabotage.target);
       if (b == 0) {
         e->stage = -1;
         return;
       }
-      if (x->sabotageBlasts == 0 && d3_CurrentScene == 0) {
+      if (x->sabotage.blasts == 0 && d3_CurrentScene == 0) {
         snd = sb_GetSample(0, "Explosion");
         if (snd != 0)
           d3snd_PlayAt(snd, AI_BLD_VIEW(b)->object, 0x6b, 12200.0f);
@@ -2815,7 +2815,7 @@ void he_RunSabotage(HEEVENT *e) {
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       o = AI_BLD_VIEW(b)->object;
       if (o != 0) {
-        if (x->sabotageBlasts == 0) {
+        if (x->sabotage.blasts == 0) {
           AIMSG msg;
 
           memset(&msg, 0, sizeof(msg));
@@ -2859,14 +2859,14 @@ void he_RunSabotage(HEEVENT *e) {
       }
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, util_Random(2), 0);
-      x->sabotageBlasts++;
+      x->sabotage.blasts++;
       d3if_SelectScene(scene, 1);
       return;
     }
     e->stage = 6;
     return;
   case 6:
-    c = gm_FindChar(x->sabotageSaboteur);
+    c = gm_FindChar(x->sabotage.saboteur);
     if (c == 0) {
       e->stage = -1;
       return;
@@ -2881,20 +2881,20 @@ void he_RunSabotage(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    if (x->sabotageSaboteur != -1)
-      cm_SendKillCharacter(x->sabotageSaboteur, 1);
+    if (x->sabotage.saboteur != -1)
+      cm_SendKillCharacter(x->sabotage.saboteur, 1);
     he_FreeEvent(e);
     return;
   }
 }
-/* 0x559d20, the allocation handler of the spying event 24 (HEEVENT.spying*; run handler 0x55a030). Not yet started
+/* 0x559d20, the allocation handler of the spying event 24 (HEEVENT.spying; run handler 0x55a030). Not yet started
    (opts 4): nothing. Without the character spied on, or when another spying event of the same character on it exists,
    the event is ended (cm_SendExSetHE -1). The walk over the buildings starts at random with a random stride, the
    event is due in a minute; the spying events with a spy are counted. Without the target building one of the
-   gypsyFilter kinds is picked (ai_PickActionBuilding, up to 100.0; none: ended). The end is 3 days + HEEVENT.spyingDays
-   from now (4 when order 0x26 of the event's character answers 2). Inside the cm group "Spionage": for a player's
-   event, a victim of kind 6 / 7 or fewer than 8 spies a spy is spawned at the target ("SPIONAGE") and the event
-   started (cm_SendExSetHE 0), else it is due at the end (cm_SendExSetHE 4).
+   gypsyFilter kinds is picked (ai_PickActionBuilding, up to 100.0; none: ended). The end is 3 days +
+   HEEVENT.spying.days from now (4 when order 0x26 of the event's character answers 2). Inside the cm group "Spionage":
+   for a player's event, a victim of kind 6 / 7 or fewer than 8 spies a spy is spawned at the target ("SPIONAGE") and
+   the event started (cm_SendExSetHE 0), else it is due at the end (cm_SendExSetHE 4).
    The port's: a shared kind, its alloc in the events' region on every machine, no copies (no opts 4): its draws from
    the events' stream, the group applied in place at its end, so the spy's netId is kept at once (the original kept
    the spawn's slot for its run's stage 0). A human's event or victim spawns a spy (AICHAR_IS_HUMAN), where the
@@ -2907,32 +2907,31 @@ void he_AllocSpying(HEEVENT *e) {
   HEEVENT *o;
   ORDMSG ord;
 
-  s->spyingSpy = -1;
-  victim = gm_FindChar(s->spyingVictim);
+  s->spying.spy = -1;
+  victim = gm_FindChar(s->spying.victim);
   if (victim == 0) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
-  s->spyingCursor = util_Random(0x100);
-  s->spyingStep = ai_RandomStrides[util_Random(0x10)];
-  s->spyingB8 = 0;
-  s->spyingAt = -1;
+  s->spying.cursor = util_Random(0x100);
+  s->spying.step = ai_RandomStrides[util_Random(0x10)];
+  s->spying.at = -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   for (o = he_FindEvent(1, 0, HE_SPIONAGE); o != 0; o = he_NextEvent()) {
     if (e->charId == o->charId && o->id != e->id &&
-        o->spyingVictim == s->spyingVictim) {
+        o->spying.victim == s->spying.victim) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    if (o->spyingSpy != -1)
+    if (o->spying.spy != -1)
       spies++;
   }
-  gm_FindById(&tgt, 0, 0, s->spyingTarget);
+  gm_FindById(&tgt, 0, 0, s->spying.target);
   if (tgt == 0) {
     ai_PickActionBuilding(&ai_Chars[e->charId], 6, gypsyFilter, 0, 100.0f,
-                          &s->spyingTarget);
-    gm_FindById(&tgt, 0, 0, s->spyingTarget);
+                          &s->spying.target);
+    gm_FindById(&tgt, 0, 0, s->spying.target);
     if (tgt == 0) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
@@ -2942,11 +2941,11 @@ void he_AllocSpying(HEEVENT *e) {
   ord.kind = 1;
   me = &ai_Chars[e->charId];
   e->end = ai_Clock;
-  s->spyingUntil = ai_Clock;
+  s->spying.until = ai_Clock;
   if (ord_DispatchOrder(0x26, me, &ord) == 2)
-    gm_AddTime(&s->spyingUntil, (s->spyingDays + 4) * 24, 0, 0);
+    gm_AddTime(&s->spying.until, (s->spying.days + 4) * 24, 0, 0);
   else
-    gm_AddTime(&s->spyingUntil, (s->spyingDays + 3) * 24, 0, 0);
+    gm_AddTime(&s->spying.until, (s->spying.days + 3) * 24, 0, 0);
   if (AICHAR_IS_HUMAN(me->kind) || AICHAR_IS_HUMAN(victim->kind))
     spawn = 1;
   else if (spies < 8)
@@ -2956,15 +2955,15 @@ void he_AllocSpying(HEEVENT *e) {
     slot = cm_SendSpawnCharacter(AICHAR_SPAWN_SPY, tgt->id, -1, 0, 0, 0, "SPIONAGE");
     he_View(e)->exSlot = cm_SendExSetHE(0, e);
   } else {
-    e->end = s->spyingUntil;
+    e->end = s->spying.until;
     he_View(e)->exSlot = cm_SendExSetHE(4, e);
   }
   cm_EndGroup("Spionage");
   spy = slot != -1 ? (AICHAR *)cm_GetSlotValue(slot) : 0;
   if (spy != 0)
-    s->spyingSpy = spy->netId;
+    s->spying.spy = spy->netId;
 }
-/* 0x55a030, the run handler of the spying event 24 (HEEVENT.spying*; allocated by he_AllocSpying). Not yet started
+/* 0x55a030, the run handler of the spying event 24 (HEEVENT.spying; allocated by he_AllocSpying). Not yet started
    (opts 4) or while a request is pending: nothing. Stage 0: the spawned spy is paid for by the event's character (its
    player record's spyPaid, a money move to the own player), joins the group and the event starts (stage 1); no spy:
    due at the end (stage 4). 1: the walk over the 0x100 buildings finds the next of the kinds 0x1a7fcc3a6 that is
@@ -2986,8 +2985,8 @@ void he_RunSpying(HEEVENT *e) {
   AIBTYPE *bt;
 
   if (e->stage == -1 || e->stage == -2) {
-    if (s->spyingSpy != -1) {
-      c = gm_FindChar(s->spyingSpy);
+    if (s->spying.spy != -1) {
+      c = gm_FindChar(s->spying.spy);
       if (c != 0) {
         cm_SendChrStop(c->netId);
         cm_SendKillCharacter(c->netId, 1);
@@ -2998,24 +2997,24 @@ void he_RunSpying(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    c = gm_FindChar(s->spyingSpy);
+    c = gm_FindChar(s->spying.spy);
     if (c != 0) {
       fin = gm_PlayerRecord(&ai_Chars[e->charId]);
       if (fin != 0)
-        fin->spyPaid += s->spyingFee;
+        fin->spyPaid += s->spying.fee;
       cm_SendMoveGoodsUnchecked(-1, ai_Chars[e->charId].netId, ai_TownSlot,
-                                s->spyingFee);
+                                s->spying.fee);
       sv_MoveToGroup(0, 0, c->id, e);
       e->end = ai_Clock;
       he_View(e)->exSlot = cm_SendExSetHE(1, e);
       return;
     }
-    s->spyingSpy = -1;
-    e->end = s->spyingUntil;
+    s->spying.spy = -1;
+    e->end = s->spying.until;
     he_View(e)->exSlot = cm_SendExSetHE(4, e);
     return;
   case 1:
-    idx = s->spyingCursor;
+    idx = s->spying.cursor;
     n = 0x100;
     do {
       bld = &ai_Buildings[idx];
@@ -3027,25 +3026,25 @@ void he_RunSpying(HEEVENT *e) {
       else
         lo = 1 << bt->kind;
       if (((lo & 0xa7fcc3a6) != 0 || (hi & 1) != 0) &&
-          bld->id != s->spyingTarget)
+          bld->id != s->spying.target)
         break;
       bld = 0;
       n--;
-      idx = (idx + s->spyingStep) % 0x100;
+      idx = (idx + s->spying.step) % 0x100;
     } while (n != 0);
-    s->spyingCursor = (s->spyingStep + idx) % 0x100;
+    s->spying.cursor = (s->spying.step + idx) % 0x100;
     if (bld == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, (intptr_t)"Spionage: next target = %G", bld);
-    c = gm_FindChar(s->spyingSpy);
+    c = gm_FindChar(s->spying.spy);
     if (c != 0) {
       cm_SendChrStop(c->netId);
       cm_SendChrGotoBuilding(c->netId, bld->id, -1, 0, 1, "Spionage");
       gm_AddTime(&e->end, 0, 5, 0);
-      s->spyingAt = bld->id;
+      s->spying.at = bld->id;
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
@@ -3053,13 +3052,13 @@ void he_RunSpying(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 2:
-    gm_FindById(&bld, 0, 0, s->spyingAt);
+    gm_FindById(&bld, 0, 0, s->spying.at);
     gm_AddTime(&e->end, 0, 5, 0);
     if (bld == 0) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    c = gm_FindChar(s->spyingSpy);
+    c = gm_FindChar(s->spying.spy);
     if (c == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
@@ -3071,12 +3070,12 @@ void he_RunSpying(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
-    gm_FindById(&bld, 0, 0, s->spyingTarget);
+    gm_FindById(&bld, 0, 0, s->spying.target);
     if (bld == 0 || bld->owner == 0xffff) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    if (gm_CompareTime(&s->spyingUntil, &ai_Clock) == -1) {
+    if (gm_CompareTime(&s->spying.until, &ai_Clock) == -1) {
       cm_SendChrStop(c->netId);
       cm_SendChrGotoBuilding(c->netId, bld->id, -1, 0, 1, "Spionage");
       he_View(e)->exSlot = cm_SendExSetHE(3, e);
@@ -3086,19 +3085,19 @@ void he_RunSpying(HEEVENT *e) {
     return;
   case 3:
     gm_AddTime(&e->end, 0, 5, 0);
-    gm_FindById(&bld, 0, 0, s->spyingTarget);
+    gm_FindById(&bld, 0, 0, s->spying.target);
     if (bld == 0 || bld->owner == 0xffff) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    c = gm_FindChar(s->spyingSpy);
+    c = gm_FindChar(s->spying.spy);
     if (c != 0 && sv_IsAtDoor(c, bld) == 0) {
       e->stage = 3;
       gm_AddTime(&e->end, 0, 5, 0);
       he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
-    c = gm_FindChar(s->spyingVictim);
+    c = gm_FindChar(s->spying.victim);
     if (c != 0) {
       txt_Format(text, TXT_MN_FINSTERE_EVENT_AUSWIRKUNGEN_SPIONAGE + 1, c->id);
       he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5fa, 0);
@@ -3112,7 +3111,7 @@ void he_RunSpying(HEEVENT *e) {
   }
 }
 
-/* 0x55a5f0, the allocation handler of the brawl event 26 (HEEVENT.brawl*, "PRUEGEL"; run handler he_RunBrawl): due now;
+/* 0x55a5f0, the allocation handler of the brawl event 26 (HEEVENT.brawl, "PRUEGEL"; run handler he_RunBrawl): due now;
    without a hiring building (HEEVENT.from -1) the first building of the kind 0x16, else 0xf, is taken; the thug is
    spawned there (cm_SendSpawnCharacter, "PRUEGEL"; its slot kept, no thug yet), and the building it goes to is the
    victim's home, else the victim's first building, else one of the gypsyFilter kinds the event's character picks
@@ -3128,7 +3127,7 @@ void he_AllocBrawl(HEEVENT *e) {
   AIBLD *b, *home;
   int at;
 
-  gm_FindChar(br->brawlVictim);
+  gm_FindChar(br->brawl.victim);
   e->end = ai_Clock;
   if (e->fromId == -1) {
     b = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
@@ -3138,9 +3137,9 @@ void he_AllocBrawl(HEEVENT *e) {
       e->fromId = b->id;
   }
   c = (AICHAR *)cm_GetSlotValue(cm_SendSpawnCharacter(AICHAR_SPAWN_SPY, e->fromId, -1, 0, 2, 0x154, "PRUEGEL"));
-  br->brawlThug = c != 0 ? c->netId : -1;
-  br->brawlCrime = -1;
-  victim = gm_FindChar(br->brawlVictim);
+  br->brawl.thug = c != 0 ? c->netId : -1;
+  br->brawl.crime = -1;
+  victim = gm_FindChar(br->brawl.victim);
   if (victim == 0) {
     e->stage = HE_STAGE_ENDED;
     return;
@@ -3158,10 +3157,10 @@ void he_AllocBrawl(HEEVENT *e) {
     e->stage = HE_STAGE_ENDED;
     return;
   }
-  br->brawlMeet = home->id;
+  br->brawl.meet = home->id;
 }
 
-/* 0x55a730, the run handler of the brawl event 26 (HEEVENT.brawl*, "Pr\xfcgel"; allocated by he_AllocBrawl). Once
+/* 0x55a730, the run handler of the brawl event 26 (HEEVENT.brawl, "Pr\xfcgel"; allocated by he_AllocBrawl). Once
    started, an event without its thug is cancelled. Stage 0: the spawn answered (none: cancelled), the thug is paid for
    by the event's character (its player record's spyPaid, a money move to the own player) and joins the event's group.
    1: it walks to the meeting building (gone: stage 4). 2: once arrived (no actions left; else 4 more minutes) stage 7.
@@ -3174,11 +3173,11 @@ void he_AllocBrawl(HEEVENT *e) {
    then the accusation (gv_Accuse 0x15) and, for a victim not a player, a relation loss of 25. 5: back home (else 4 more
    minutes) it is cancelled. Stages -2 / -1 kill the thug and free the event.
    The port's: fixes the original's proof of the stage 8, which went to the character whose netId is the watch event's
-   id (gm_FindChar of HEEVENT.brawlWatch, 0x55aa8a), mostly none: it goes to the watch's character, as the burglary's
+   id (gm_FindChar of HEEVENT.brawl.watch, 0x55aa8a), mostly none: it goes to the watch's character, as the burglary's
    does (he_RunBurglary).
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in the run that made
-   it (brawlCrime); its news are notices */
+   it (brawl.crime); its news are notices */
 void he_RunBrawl(HEEVENT *e) {
   HEEVENT *br = e;
   AIBLD *b;
@@ -3186,19 +3185,19 @@ void he_RunBrawl(HEEVENT *e) {
   int won, out;
   char text[0x400];
 
-  if (e->stage > 0 && (br->brawlThug == 0 || br->brawlThug == -1))
+  if (e->stage > 0 && (br->brawl.thug == 0 || br->brawl.thug == -1))
     e->stage = -2;
   switch (e->stage) {
   case 0: {
     AIPLAYERREC *fin;
 
-    c = gm_FindChar(br->brawlThug);
+    c = gm_FindChar(br->brawl.thug);
     if (c != 0) {
       fin = gm_PlayerRecord(&ai_Chars[e->charId]);
       if (fin != 0)
-        fin->spyPaid += br->brawlFee;
+        fin->spyPaid += br->brawl.fee;
       cm_SendMoveGoodsUnchecked(-1, ai_Chars[e->charId].netId, ai_TownSlot,
-                                br->brawlFee);
+                                br->brawl.fee);
       sv_MoveToGroup(0, 0, c->id, e);
       e->stage++;
       return;
@@ -3207,16 +3206,16 @@ void he_RunBrawl(HEEVENT *e) {
     return;
   }
   case 1:
-    b = gm_BuildQuery(1, 1, br->brawlMeet);
+    b = gm_BuildQuery(1, 1, br->brawl.meet);
     if (b != 0) {
-      cm_SendChrGotoBuilding(br->brawlThug, b->id, -1, 0, 1, "Pr\xfcgel");
+      cm_SendChrGotoBuilding(br->brawl.thug, b->id, -1, 0, 1, "Pr\xfcgel");
       e->stage++;
       break;
     }
     e->stage = 4;
     break;
   case 2:
-    c = gm_FindChar(br->brawlThug);
+    c = gm_FindChar(br->brawl.thug);
     if (c == 0) {
       e->stage = -1;
       return;
@@ -3234,18 +3233,18 @@ void he_RunBrawl(HEEVENT *e) {
     CRIME *cr;
     int slot;
 
-    b = gm_BuildQuery(1, 1, br->brawlMeet);
-    victim = gm_FindChar(br->brawlVictim);
+    b = gm_BuildQuery(1, 1, br->brawl.meet);
+    victim = gm_FindChar(br->brawl.victim);
     if (b != 0 && victim != 0) {
       d.bld = b;
       d.range = 4000.0f;
       d.ev = e;
       d.found = 0;
       if (he_WatchCatchesHere(&d) == HE_CAUGHT) {
-        br->brawlWatch = d.found->id;
+        br->brawl.watch = d.found->id;
         slot = gv_Accuse(0x15, 1, ai_Chars[e->charId].netId, victim->netId, b->id);
         cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
-        br->brawlCrime = cr != 0 ? cr->id : -1;
+        br->brawl.crime = cr != 0 ? cr->id : -1;
         e->stage = 8;
         e->end = ai_Clock;
         return;
@@ -3257,13 +3256,13 @@ void he_RunBrawl(HEEVENT *e) {
   case 8: {
     HEEVENT *w;
 
-    b = gm_BuildQuery(1, 1, br->brawlPlace);
-    w = he_FindEvent(1, 1, br->brawlWatch);
-    if (b == 0 || w == 0 || w->patrolWait != e->id || br->brawlCrime == -1) {
+    b = gm_BuildQuery(1, 1, br->brawl.place);
+    w = he_FindEvent(1, 1, br->brawl.watch);
+    if (b == 0 || w == 0 || w->patrolWait != e->id || br->brawl.crime == -1) {
       e->stage = -1;
       return;
     }
-    cm_SendProofExecuted(br->brawlCrime, ai_Chars[w->charId].netId);
+    cm_SendProofExecuted(br->brawl.crime, ai_Chars[w->charId].netId);
     e->stage = 9;
     gm_AddTime(&e->end, 0, 10, 0);
     return;
@@ -3271,7 +3270,7 @@ void he_RunBrawl(HEEVENT *e) {
   case 9: {
     HEEVENT *w;
 
-    w = he_FindEvent(1, 1, br->brawlWatch);
+    w = he_FindEvent(1, 1, br->brawl.watch);
     if (w == 0) {
       e->stage = -1;
       return;
@@ -3280,21 +3279,21 @@ void he_RunBrawl(HEEVENT *e) {
       gm_AddTime(&e->end, 0, 6, 0);
       return;
     }
-    cm_SendChrGotoBuilding(br->brawlThug, e->fromId, -1, 0, 1, "Pr\xfcgel");
+    cm_SendChrGotoBuilding(br->brawl.thug, e->fromId, -1, 0, 1, "Pr\xfcgel");
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 4, 0);
     e->stage = 5;
     return;
   }
   case 3:
-    cm_SendChrGotoBuilding(br->brawlThug, e->fromId, -1, 0, 1, "Pr\xfcgel");
+    cm_SendChrGotoBuilding(br->brawl.thug, e->fromId, -1, 0, 1, "Pr\xfcgel");
     e->stage++;
     break;
   case 4:
     if (gm_CompareTime(&e->end, &ai_Clock) >= 0)
       return;
     me = &ai_Chars[e->charId];
-    victim = gm_FindChar(br->brawlVictim);
+    victim = gm_FindChar(br->brawl.victim);
     if (victim == 0) {
       e->stage = -1;
       return;
@@ -3335,9 +3334,9 @@ void he_RunBrawl(HEEVENT *e) {
         he_Notice(me->netId, -1, text, 0, 0x5fa, 0);
       }
       if (ai_InventoryHas(victim, ob_LEDERWAMS) != 0)
-        gm_SendApDelta(br->brawlVictim, -1);
+        gm_SendApDelta(br->brawl.victim, -1);
       else
-        gm_SendApDelta(br->brawlVictim, -2);
+        gm_SendApDelta(br->brawl.victim, -2);
     } else {
       if (AICHAR_IS_HUMAN(victim->kind)) {
         txt_Format(text, TXT_MN_FINSTERE_EVENT_AUSWIRKUNGEN_VERPRUEGELN + 3);
@@ -3349,7 +3348,7 @@ void he_RunBrawl(HEEVENT *e) {
         he_Notice(me->netId, -1, text, 0, 0x5fa, 0);
       }
     }
-    gv_Accuse(0x15, 1, ai_Chars[e->charId].netId, br->brawlVictim, br->brawlPlace);
+    gv_Accuse(0x15, 1, ai_Chars[e->charId].netId, br->brawl.victim, br->brawl.place);
     if (AICHAR_IS_HUMAN(victim->kind)) {
       e->stage++;
       return;
@@ -3358,7 +3357,7 @@ void he_RunBrawl(HEEVENT *e) {
     e->stage++;
     return;
   case 5:
-    c = gm_FindChar(br->brawlThug);
+    c = gm_FindChar(br->brawl.thug);
     if (c == 0) {
       e->stage = -1;
       return;
@@ -3372,8 +3371,8 @@ void he_RunBrawl(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    if (br->brawlThug != -1)
-      cm_SendKillCharacter(br->brawlThug, 1);
+    if (br->brawl.thug != -1)
+      cm_SendKillCharacter(br->brawl.thug, 1);
     he_FreeEvent(e);
     return;
   }
@@ -4961,7 +4960,7 @@ void he_AllocCarousal(HEEVENT *ev) {
 /* 0x55e600, the run handler of the event 0x38 (its alloc handler he_AllocCarousal makes it due in 4 hours): stages -2 / -1
    free the record, a later stage leaves it. At stage 0 the building HEEVENT.from (none: freed) is looked up and the
    event character's relation to every character working there (AICHAR.workplace) changes by 20 times
-   HEEVENT.carousalSpent / gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets
+   HEEVENT.carousal.spent / gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets
    the message box 0x19ab (the building; 0x5ec, quick jump to it); the record is freed. The port's: a shared kind, run
    in the events' region on every machine: its sends in place, its news a notice */
 void he_RunCarousal(HEEVENT *e) {
@@ -4981,7 +4980,7 @@ void he_RunCarousal(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    d = x->carousalSpent / gm_PlayerFactor(1000, ai_TownSlot) * 20;
+    d = x->carousal.spent / gm_PlayerFactor(1000, ai_TownSlot) * 20;
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == b)
         cm_SendRelations(ai_Chars[e->charId].netId, ai_Chars[i].netId, d, 0);
@@ -5003,7 +5002,7 @@ static int he_BribeJailerHolds(HEEVENT *e, AICHAR *jailer) {
    request 0x19b2 */
 static void he_BribeJailerWindow(HEEVENT *e) {
   HEEVENT *x = e;
-  AICHAR *held = gm_FindChar(x->bribeHeld);
+  AICHAR *held = gm_FindChar(x->bribe.held);
 
   if (held == 0)
     return;
@@ -5011,7 +5010,7 @@ static void he_BribeJailerWindow(HEEVENT *e) {
   if (he_View(e)->slot == 0)
     return;
   d2_SetForm(he_View(e)->slot->win, 0);
-  io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bribeAmount, held->id, held->id);
+  io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bribe.amount, held->id, held->id);
 }
 
 /* the bribe taken: the held character is told 0x19b3 (the jailer) and freed of his held rounds */
@@ -5028,11 +5027,11 @@ static void he_RefuseBribe(HEEVENT *e, AICHAR *held, AICHAR *jailer) {
   HEEVENT *x = e;
   char text[0x100];
 
-  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, jailer->id, x->bribeAmount);
+  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, jailer->id, x->bribe.amount);
   he_Notice(held->netId, held->netId, text, 0, 0x5fa, 0);
 }
 
-/* 0x55e730, the run handler of the event 0x39 (HEEVENT.bribe*, its alloc handler he_AllocBribeOrRansom): the held
+/* 0x55e730, the run handler of the event 0x39 (HEEVENT.bribe, its alloc handler he_AllocBribeOrRansom): the held
    character and the jailer (gm_FindChar; either gone: the record is freed). A jailer that is no player (kind 6 / 7)
    waits for the due time and then decides (stage 2); stages -2 / -1 close the slot and free the record. Stage 0 opens
    "Berufe\Messagebox_Meisterpruefung" (0x5ec) and prints the request 0x19b2 (the held character, the amount);
@@ -5048,8 +5047,8 @@ void he_RunBribeJailer(HEEVENT *e) {
   HEEVENT *x = e;
   AICHAR *held, *jailer;
 
-  held = gm_FindChar(x->bribeHeld);
-  jailer = gm_FindChar(x->bribeJailer);
+  held = gm_FindChar(x->bribe.held);
+  jailer = gm_FindChar(x->bribe.jailer);
   if (held == 0 || jailer == 0) {
     he_FreeEvent(e);
     return;
@@ -5082,7 +5081,7 @@ void he_RunBribeJailer(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   case 2:
-    if (gm_LikingChance(held->id, jailer->id, x->bribeAmount, held->heldRounds * 16000) != 0)
+    if (gm_LikingChance(held->id, jailer->id, x->bribe.amount, held->heldRounds * 16000) != 0)
       he_TakeBribe(held, jailer);
     else {
       he_RefuseBribe(e, held, jailer);
@@ -5769,7 +5768,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
   } else
     he_FreeEvent(ev);
 }
-/* 0x560820, the alloc handler of the kidnap event 0x3c (HEEVENT.kidnap*; ai_CalcMeisterDiebe posts it for a thieves'
+/* 0x560820, the alloc handler of the kidnap event 0x3c (HEEVENT.kidnap; ai_CalcMeisterDiebe posts it for a thieves'
    guild, its run handler he_RunKidnap): the record is cancelled (stage -1) when another event 0x3c (he_FindEvent /
    he_NextEvent) has the same building or the same character, when the guild (gm_BuildQuery) already holds a hostage
    (AIBLD.hostage not -1), or when the character is held (AICHAR.heldRounds); it is due in a second */
@@ -5780,20 +5779,20 @@ void he_AllocKidnap(HEEVENT *ev) {
   AICHAR *c;
 
   for (e = he_FindEvent(1, 0, HE_ENTFUEHREN); e != 0; e = he_NextEvent()) {
-    if (e != x && (e->kidnapGuild == x->kidnapGuild ||
-                   e->kidnapVictim == x->kidnapVictim))
+    if (e != x && (e->kidnap.guild == x->kidnap.guild ||
+                   e->kidnap.victim == x->kidnap.victim))
       break;
   }
-  b = gm_BuildQuery(1, 1, x->kidnapGuild);
+  b = gm_BuildQuery(1, 1, x->kidnap.guild);
   if (e != 0 || (b != 0 && b->hostage != -1))
     ev->stage = -1;
-  c = gm_FindChar(x->kidnapVictim);
+  c = gm_FindChar(x->kidnap.victim);
   if (c != 0 && c->heldRounds != 0)
     ev->stage = -1;
   ev->end = ai_Clock;
   gm_AddTime(&ev->end, 0, 0, 1);
 }
-/* 0x560900, the run handler of the kidnap event 0x3c (HEEVENT.kidnap*, its alloc handler he_AllocKidnap;
+/* 0x560900, the run handler of the kidnap event 0x3c (HEEVENT.kidnap, its alloc handler he_AllocKidnap;
    ai_CalcMeisterDiebe posts it for a thieves' guild): the gang is the up to 8 characters of HEEVENT.ids (-1: none).
    Stage 0 sends the gang (sv_MoveToGroup into the event, stopped) to the main room of the target building
    ("Entführen"; no building or room: cancelled) and waits 30 minutes in stage 1; stage 1 waits (10 minutes more)
@@ -5831,7 +5830,7 @@ void he_RunKidnap(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, x->kidnapTarget);
+    b = gm_BuildQuery(1, 1, x->kidnap.target);
     if (b == 0) {
       ev->stage = -1;
       return;
@@ -5856,7 +5855,7 @@ void he_RunKidnap(HEEVENT *ev) {
     ev->stage = 1;
     return;
   case 1:
-    b = gm_FindBuildingById(x->kidnapTarget);
+    b = gm_FindBuildingById(x->kidnap.target);
     if (b == 0 || he_GangMemberGone(ev)) {
       ev->stage = -1;
       return;
@@ -5876,9 +5875,9 @@ void he_RunKidnap(HEEVENT *ev) {
     ev->stage = 2;
     return;
   case 2:
-    victim = gm_FindChar(x->kidnapVictim);
+    victim = gm_FindChar(x->kidnap.victim);
     master = gm_FindChar(ai_Chars[ev->charId].netId);
-    b = gm_BuildQuery(1, 1, x->kidnapGuild);
+    b = gm_BuildQuery(1, 1, x->kidnap.guild);
     if (b == 0 || victim == 0 || master == 0 || victim->heldRounds != 0 || he_GangMemberGone(ev))
       cancel = 1; /* no guild, victim or master, a held victim, or (the port's) a gone member */
     else
@@ -6005,8 +6004,8 @@ void he_RunKidnap(HEEVENT *ev) {
   case -2:
   case -1:
     /* the port's: fixes the original's cancel, which sent the gang to the target building's main room (0x56105f
-       reads kidnapTarget): a cancelled gang walked on to its victim's building, not home. It goes to the guild */
-    b = gm_BuildQuery(1, 1, x->kidnapGuild);
+       reads kidnap.target): a cancelled gang walked on to its victim's building, not home. It goes to the guild */
+    b = gm_BuildQuery(1, 1, x->kidnap.guild);
     if (b != 0)
       room = gm_GetGebaeudeHauptraum(b);
     /* the port's: fixes the original's cancel, which stopped every named member and took him off whatever job he had
@@ -6033,12 +6032,12 @@ void he_AllocRansom(HEEVENT *ev) {
   HEEVENT *x = ev;
 
   ev->end = ai_Clock;
-  x->ransomSince = ai_Clock;
+  x->ransom.since = ai_Clock;
 }
 
 struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
 
-/* 0x561190, the run handler of the ransom event 0x3d (HEEVENT.ransom*, its alloc handler he_AllocRansom): stage 0 (no
+/* 0x561190, the run handler of the ransom event 0x3d (HEEVENT.ransom, its alloc handler he_AllocRansom): stage 0 (no
    guild or victim: cancelled) makes the victim the guild's hostage when it holds none. A victim no longer held
    (AICHAR.heldRounds 0) is told 0x19da, walks back to where its figure stands ("Lösegeld") and the guild's hostage
    field is sent -1; the record is freed. A victim still held is told 0x19c2 (the kidnap time), the guild owner gets the
@@ -6060,8 +6059,8 @@ void he_RunRansom(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    victim = gm_FindChar(x->ransomVictim);
-    b = gm_BuildQuery(1, 1, x->ransomGuild);
+    victim = gm_FindChar(x->ransom.victim);
+    b = gm_BuildQuery(1, 1, x->ransom.guild);
     if (b == 0 || victim == 0) {
       ev->stage = -1;
       return;
@@ -6085,7 +6084,7 @@ void he_RunRansom(HEEVENT *ev) {
     payer = gm_FindCharacterByMaster(b);
     he_AddApEvent(owner->id, txt_Ptrs[TXT_ENTFUEHRUNG_AP], -2, 0);
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_ENTFUEHRT,
-               &x->ransomSince);
+               &x->ransom.since);
     he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, 0);
     if (payer == 0 || !(payer->flags1b4 & AI_WORK_ORDER_ACTIVE))
       return;
@@ -6114,7 +6113,7 @@ void he_RunRansom(HEEVENT *ev) {
     return;
   case -2:
   case -1:
-    victim = gm_FindChar(x->ransomVictim);
+    victim = gm_FindChar(x->ransom.victim);
     if (victim != 0)
       victim->heldRounds = 0;
     he_FreeEvent(ev);
@@ -6153,7 +6152,7 @@ static void he_RansomDemandWindow(HEEVENT *ev) {
   if (he_View(ev)->slot == 0)
     return;
   d2_SetForm(he_View(ev)->slot->win, 0);
-  io_PrintText(TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_LOESEGELD_ANFRAGE, ev->ransomDemandRansom);
+  io_PrintText(TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_LOESEGELD_ANFRAGE, ev->ransomDemand.ransom);
 }
 
 /* the ransom paid: the master is told 0x19d4, the guild's hostage field is -1, the victim released (minus his held
@@ -6166,7 +6165,7 @@ static void he_PayRansom(HEEVENT *ev, AICHAR *victim, AICHAR *master, AIBLD *b, 
   char text[0x200];
   int none = -1, bld, obj;
 
-  txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_POSITIV, victim->id, x->ransomDemandRansom, victim->id);
+  txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_POSITIV, victim->id, x->ransomDemand.ransom, victim->id);
   he_Notice(master->netId, newsFrom, text, 0, 0x5fa, 0);
   if (b != 0) {
     cm_BeginFieldBlock(b, b->id);
@@ -6174,17 +6173,17 @@ static void he_PayRansom(HEEVENT *ev, AICHAR *victim, AICHAR *master, AIBLD *b, 
     cm_SendFieldDeltas();
   }
   cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
-  cm_SendMoveGoodsUnchecked(master->netId, victim->netId, ai_TownSlot, x->ransomDemandRansom);
+  cm_SendMoveGoodsUnchecked(master->netId, victim->netId, ai_TownSlot, x->ransomDemand.ransom);
   if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
     cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
   if (b != 0) {
     fin = gm_PlayerRecord(master);
     cm_BeginFieldBlock(b, b->id);
-    cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, loot), &x->ransomDemandRansom);
+    cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, loot), &x->ransomDemand.ransom);
     cm_SendFieldDeltas();
     if (fin != 0)
-      fin->ransomTakings += x->ransomDemandRansom;
-    cm_SendRoundIncome(b, x->ransomDemandRansom); /* the port's: on every machine (cm.c) */
+      fin->ransomTakings += x->ransomDemand.ransom;
+    cm_SendRoundIncome(b, x->ransomDemand.ransom); /* the port's: on every machine (cm.c) */
   }
   ev->stage = 3;
 }
@@ -6213,8 +6212,8 @@ void he_RunRansomDemand(HEEVENT *ev) {
   AIBLD *b;
   char text[0x200];
 
-  victim = gm_FindChar(x->ransomDemandVictim);
-  master = gm_FindChar(x->ransomDemandMaster);
+  victim = gm_FindChar(x->ransomDemand.victim);
+  master = gm_FindChar(x->ransomDemand.master);
   /* fixes the original's bug at 0x5614c0: it paid without checking that the victim was still held, so a human who
      left a demand standing past a round's end got a second one and could pay twice. A demand ends once its victim
      is no longer held; stage 3 still ends the kidnapping its payment released */
@@ -6273,7 +6272,7 @@ void he_RunRansomDemand(HEEVENT *ev) {
     return;
   case 3:
     for (r = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); r != 0; r = he_NextEvent()) {
-      if (r->ransomVictim == x->ransomDemandVictim) {
+      if (r->ransom.victim == x->ransomDemand.victim) {
         he_View(ev)->exSlot = cm_SendExSetHE(HE_STAGE_ENDED, r);
         break;
       }
@@ -6290,7 +6289,7 @@ void he_AllocBurglary(HEEVENT *ev) {
   HEEVENT *o;
 
   for (o = he_FindEvent(1, 0, HE_EINBRUCH); o != 0; o = he_NextEvent()) {
-    if (o != ev && o->targetBld == x->targetBld) {
+    if (o != ev && o->burglary.target == x->burglary.target) {
       ev->stage = -1;
       break;
     }
@@ -6298,7 +6297,7 @@ void he_AllocBurglary(HEEVENT *ev) {
   ev->end = ai_Clock;
   gm_AddTime(&ev->end, 0, 0, 1);
 }
-/* 0x561a20, the run handler of the burglary event 0x3f ("Einbruch", HEEVENT.burglary*; its alloc handler
+/* 0x561a20, the run handler of the burglary event 0x3f ("Einbruch", HEEVENT.burglary; its alloc handler
    he_AllocBurglary): the gang is the up to 8 characters of HEEVENT.ids (-1: none); the function runs to 0x5628dc with
    its jump table 0x5628bc. Stage 0 sends the gang (sv_MoveToGroup into the event) to the target building (none:
    cancelled) and waits 4 minutes; stage 1 waits (4 minutes more) until every member with a model stands at the
@@ -6320,7 +6319,7 @@ void he_AllocBurglary(HEEVENT *ev) {
    -2 / -1 send the gang back to the guild and free it.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its sends in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read
-   in the run that made it (burglaryCrime); its news are notices */
+   in the run that made it (burglary.crime); its news are notices */
 void he_RunBurglary(HEEVENT *ev) {
   HEEVENT *x = ev;
   AIBLD *b, *g, *gb;
@@ -6339,7 +6338,7 @@ void he_RunBurglary(HEEVENT *ev) {
 
   switch (ev->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, x->targetBld);
+    b = gm_BuildQuery(1, 1, x->burglary.target);
     if (b == 0) {
       ev->stage = -1;
       return;
@@ -6356,7 +6355,7 @@ void he_RunBurglary(HEEVENT *ev) {
     ev->stage = 1;
     return;
   case 1:
-    b = gm_BuildQuery(1, 1, x->targetBld);
+    b = gm_BuildQuery(1, 1, x->burglary.target);
     if (b == 0) {
       ev->stage = -1;
       return;
@@ -6374,7 +6373,7 @@ void he_RunBurglary(HEEVENT *ev) {
     ev->stage = 2;
     return;
   case 2:
-    b = gm_BuildQuery(1, 1, x->targetBld);
+    b = gm_BuildQuery(1, 1, x->burglary.target);
     if (b != 0) {
       HEDETECT d;
 
@@ -6385,11 +6384,11 @@ void he_RunBurglary(HEEVENT *ev) {
       d.found = 0;
       if (he_WatchCatchesHere(&d) == HE_CAUGHT) {
         patrol = d.found;
-        x->burglaryWatch = patrol->id;
+        x->burglary.watch = patrol->id;
         slot = gv_Accuse(0x17, 1, ai_Chars[ev->charId].netId, owner->netId, b->id);
         cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
-        x->burglaryCrime = cr != 0 ? cr->id : -1;
-        x->burglaryGuardBld = patrol->patrolStart;
+        x->burglary.crime = cr != 0 ? cr->id : -1;
+        x->burglary.guardBuilding = patrol->patrolStart;
         ev->stage = 3;
         ev->end = ai_Clock;
         return;
@@ -6400,31 +6399,31 @@ void he_RunBurglary(HEEVENT *ev) {
     gm_AddTime(&ev->end, 0, 0xf, 0);
     return;
   case 3:
-    b = gm_BuildQuery(1, 1, x->targetBld);
-    w = he_FindEvent(1, 1, x->burglaryWatch);
-    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->burglaryCrime == -1) {
+    b = gm_BuildQuery(1, 1, x->burglary.target);
+    w = he_FindEvent(1, 1, x->burglary.watch);
+    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->burglary.crime == -1) {
       ev->stage = -1;
       return;
     }
     guard = &ai_Chars[w->charId];
-    cm_SendProofExecuted(x->burglaryCrime, guard->netId);
+    cm_SendProofExecuted(x->burglary.crime, guard->netId);
     ev->stage = 4;
     gm_AddTime(&ev->end, 0, 10, 0);
     return;
   case 4:
-    w = he_FindEvent(1, 1, x->burglaryWatch);
+    w = he_FindEvent(1, 1, x->burglary.watch);
     if (w == 0)
       ev->stage = -1;
     else if (w->patrolWait == ev->id)
       gm_AddTime(&ev->end, 0, 6, 0);
     else {
-      b = gm_BuildQuery(1, 1, x->targetBld);
+      b = gm_BuildQuery(1, 1, x->burglary.target);
       if (b != 0) {
         /* the port's: the original sent the guard building its reward uninitialised when there was no guard or
            master (the guild gone); a shared run sends the same everywhere, none */
         int reward = 0;
 
-        g = gm_BuildQuery(1, 1, x->burglaryGuild);
+        g = gm_BuildQuery(1, 1, x->burglary.guild);
         if (g != 0)
           master = gm_FindChar(ai_Chars[g->owner].netId);
         guard = &ai_Chars[w->charId];
@@ -6440,7 +6439,7 @@ void he_RunBurglary(HEEVENT *ev) {
           cm_SendMoveGoodsUnchecked(guard->netId, master->netId, ai_TownSlot,
                                     reward);
         }
-        gb = gm_BuildQuery(1, 1, x->burglaryGuardBld);
+        gb = gm_BuildQuery(1, 1, x->burglary.guardBuilding);
         if (gb != 0) {
           cm_BeginFieldBlock(gb, gb->id);
           cm_AddFieldValues(4, 1, AI_FIELD(AIBLD, earnings), &reward);
@@ -6451,7 +6450,7 @@ void he_RunBurglary(HEEVENT *ev) {
         if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0)
           gm_AddHealth(c->id, -100 - util_Random(100));
       }
-      g = gm_BuildQuery(1, 1, x->burglaryGuild);
+      g = gm_BuildQuery(1, 1, x->burglary.guild);
       if (g != 0) {
         room = gm_GetGebaeudeHauptraum(g);
         for (k = 0; k < 8; k++) {
@@ -6466,8 +6465,8 @@ void he_RunBurglary(HEEVENT *ev) {
     }
     return;
   case 5:
-    b = gm_BuildQuery(1, 1, x->targetBld);
-    g = gm_BuildQuery(1, 1, x->burglaryGuild);
+    b = gm_BuildQuery(1, 1, x->burglary.target);
+    g = gm_BuildQuery(1, 1, x->burglary.guild);
     if (g != 0)
       master = gm_FindChar(ai_Chars[g->owner].netId);
     if (b == 0 || master == 0) {
@@ -6519,7 +6518,7 @@ void he_RunBurglary(HEEVENT *ev) {
 
       strcpy(loot, "");
       memset(loot + 1, 0, sizeof(loot) - 1);
-      b = gm_BuildQuery(1, 1, x->targetBld);
+      b = gm_BuildQuery(1, 1, x->burglary.target);
       stall = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
       gm_BuildingValues(b, vals);
       money = vals[0];
@@ -6573,7 +6572,7 @@ void he_RunBurglary(HEEVENT *ev) {
         he_NoticeQuickjump(owner->netId, owner->netId, text, 0, 0x5f0, b->id, -1, 0, "_NACHRICHTEN_HS_27");
       }
     } else {
-      b = gm_BuildQuery(1, 1, x->targetBld);
+      b = gm_BuildQuery(1, 1, x->burglary.target);
       if (b != 0) {
         if (AICHAR_IS_HUMAN(master->kind)) {
           txt_Format(
@@ -6589,13 +6588,13 @@ void he_RunBurglary(HEEVENT *ev) {
         }
       }
     }
-    if (report != 0 && (gb = gm_BuildQuery(1, 1, x->burglaryGuild)) != 0)
+    if (report != 0 && (gb = gm_BuildQuery(1, 1, x->burglary.guild)) != 0)
       cm_SendMoveObject(gb->id, -1, report->objId);
     he_FreeEvent(ev);
     return;
   case -2:
   case -1:
-    g = gm_BuildQuery(1, 1, x->burglaryGuild);
+    g = gm_BuildQuery(1, 1, x->burglary.guild);
     if (g != 0)
       room = gm_GetGebaeudeHauptraum(g);
     for (k = 0; k < 8; k++) {
@@ -9006,10 +9005,10 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_KRAEUTER_SAMMELN, he_AllocHerbGathering, he_RunHerbGathering) != 0)
     return 1;
-  sv_RegisterActivity(20, 0, 1, 1280, AI_FIELD(HEEVENT, herbsGood));
+  sv_RegisterActivity(20, 0, 1, 1280, AI_FIELD(HEEVENT, herbGathering.good));
   if (he_SetEventHandlers(HE_GETIER_FANGEN, he_AllocAnimalHunt, he_RunAnimalHunt) != 0)
     return 1;
-  sv_RegisterActivity(21, "Getier", 1, 1280, AI_FIELD(HEEVENT, huntGood));
+  sv_RegisterActivity(21, "Getier", 1, 1280, AI_FIELD(HEEVENT, animalHunt.good));
   if (he_SetEventHandlers(HE_SPIELER_TRAINIEREN, he_AllocStudy, he_RunStudy) != 0)
     return 1;
   sv_RegisterActivity(22, "Trainieren", 0, 1289, -1);

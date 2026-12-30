@@ -969,15 +969,15 @@ void ai_KidnapStart(AIBLD *bld) {
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
   for (rec = he_FindEvent(1, 0, HE_ENTFUEHREN); rec != 0; rec = he_NextEvent()) {
-    if (rec->kidnapGuild == bld->id) {
+    if (rec->kidnap.guild == bld->id) {
       sv_MessageBox(
           (intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT + 1], 0);
       return;
     }
   }
   for (rec = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); rec != 0; rec = he_NextEvent()) {
-    if (rec->ransomGuild == bld->id) {
-      ch = gm_FindChar(rec->ransomVictim);
+    if (rec->ransom.guild == bld->id) {
+      ch = gm_FindChar(rec->ransom.victim);
       if (ch != 0 && ch->heldRounds > 0) {
         sv_MessageBox(
             (intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT + 1],
@@ -1038,13 +1038,13 @@ void ai_RansomWindow(AIBLD *bld) {
     return;
   }
   for (demand = he_FindEvent(1, 0, HE_LOESEGELD); demand != 0; demand = he_NextEvent())
-    if (demand->ransomVictim == (int)victim->netId) {
+    if (demand->ransom.victim == (int)victim->netId) {
       txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_FEEDBACK + 1, victim->id);
       sv_MessageBox((intptr_t)text, 0);
       return;
     }
   for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-    if (ev->ransomVictim == (int)victim->netId)
+    if (ev->ransom.victim == (int)victim->netId)
       break;
   if (ev == 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_LOESEGELD_FEEDBACK + 2],
@@ -1072,7 +1072,7 @@ void ai_RansomWindow(AIBLD *bld) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   base = io_PrintText(TXT_MN_DIEBESGILDE_LOESEGELD_MENUE, victim->id,
-                      &ev->ransomSince, 2, ransom, victim->id, victim->id);
+                      &ev->ransom.since, 2, ransom, victim->id, victim->id);
   ok = d2_GetWinObj(win, 1, base);
   release = d2_GetWinObj(win, 1, base + 1);
   keep = d2_GetWinObj(win, 1, base + 2);
@@ -1159,7 +1159,7 @@ void ai_HostageEscape(AIBLD *bld) {
         cm_SendChrGotoBuilding(ch->netId, placeBld, placeObj, 0, 0,
                                "L\366segeld");
       for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ransomGuild == bld->id && (int)ch->netId == ev->ransomVictim) {
+        if (ev->ransom.guild == bld->id && (int)ch->netId == ev->ransom.victim) {
           he_View((ev))->exSlot = cm_SendExSetHE(-1, ev);
           break;
         }

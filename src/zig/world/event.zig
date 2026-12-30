@@ -74,6 +74,19 @@ pub const Event = extern struct {
             kinds.purchase_offer => "purchase_offer",
             kinds.loan => "loan",
             kinds.harvest => "harvest",
+            kinds.herb_gathering => "herb_gathering",
+            kinds.animal_hunt => "animal_hunt",
+            kinds.study => "study",
+            kinds.secret_meeting => "secret_meeting",
+            kinds.spying => "spying",
+            kinds.sabotage => "sabotage",
+            kinds.brawl => "brawl",
+            kinds.carousal => "carousal",
+            kinds.bribe => "bribe",
+            kinds.kidnap => "kidnap",
+            kinds.ransom => "ransom",
+            kinds.ransom_demand => "ransom_demand",
+            kinds.burglary => "burglary",
             kinds.history,
             kinds.production_done_news,
             kinds.wall,
@@ -106,6 +119,13 @@ pub const kinds = struct {
     pub const message_box = 0x11;
     pub const slot_order = 0x12;
     pub const store_extension = 0x13;
+    pub const herb_gathering = 0x14;
+    pub const animal_hunt = 0x15;
+    pub const study = 0x16;
+    pub const secret_meeting = 0x17;
+    pub const spying = 0x18;
+    pub const sabotage = 0x19;
+    pub const brawl = 0x1a;
     pub const building_sale = 0x1b;
     pub const renovation = 0x1c;
     pub const building_upgrade = 0x1e;
@@ -114,6 +134,12 @@ pub const kinds = struct {
     pub const purchase_offer = 0x21;
     pub const loan = 0x23;
     pub const harvest = 0x28;
+    pub const carousal = 0x38;
+    pub const bribe = 0x39;
+    pub const kidnap = 0x3c;
+    pub const ransom = 0x3d;
+    pub const ransom_demand = 0x3e;
+    pub const burglary = 0x3f;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
 };
@@ -171,6 +197,19 @@ pub const KindData = extern union {
     purchase_offer: PurchaseOffer,
     loan: Loan,
     harvest: Harvest,
+    herb_gathering: HerbGathering,
+    animal_hunt: AnimalHunt,
+    study: Study,
+    secret_meeting: SecretMeeting,
+    spying: Spying,
+    sabotage: Sabotage,
+    brawl: Brawl,
+    carousal: Carousal,
+    bribe: Bribe,
+    kidnap: Kidnap,
+    ransom: Ransom,
+    ransom_demand: RansomDemand,
+    burglary: Burglary,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -522,4 +561,166 @@ pub const Harvest = extern struct {
     plant: i32,
     /// the plant's type when the harvest began: the good the character panel shows for the work
     type: u16,
+};
+
+/// the gathering of herbs by a building's workers (he_c.c he_RunHerbGathering); the gatherers are the record's ids
+pub const HerbGathering = extern struct {
+    /// the gatherers in ids
+    count: u8,
+    /// the good gathered, 0 none
+    good: u16,
+    /// the room of the record's building the gatherers come back to
+    room: i32,
+    /// the nearest field building they gather at
+    field: i32,
+};
+
+/// the hunt of animals by a building's workers (he_c.c he_RunAnimalHunt); the hunters are the record's ids
+pub const AnimalHunt = extern struct {
+    /// the hunters in ids
+    count: u8,
+    /// the good caught
+    good: u16,
+    pad04: [4]u8,
+    /// the room of each hunter's workplace it goes to
+    room: i32,
+};
+
+/// a stay at a building that raises one skill of a character (he_c.c he_RunStudy)
+pub const Study = extern struct {
+    /// the skill raised, up to 252
+    skill: u8,
+    /// the character's netId
+    character: i32,
+    /// the objId of its room in the building, -1 none
+    room: i32,
+    /// the latest end: 6 units after the first due clock
+    until: Clock,
+};
+
+/// a secret meeting (he_c.c he_RunSecretMeeting)
+pub const SecretMeeting = extern struct {
+    pad00: [8]u8,
+    /// when it is due
+    due: Clock,
+};
+
+/// a spy sent after a character (he_c.c he_RunSpying)
+pub const Spying = extern struct {
+    /// the building it starts from; none: one picked near the victim
+    target: i32,
+    pad04: [4]u8,
+    /// the building the walk is at, -1 at the start
+    at: i32,
+    pad0c: [4]u8,
+    /// the walk over the buildings: the index it is at, random
+    cursor: i32,
+    /// the walk's stride
+    step: i32,
+    /// the netId of the character spied on
+    victim: i32,
+    /// the end: 3 days and `days` from the start
+    until: Clock,
+    /// the netId of the spy made, -1 none
+    spy: i32,
+    pad30: [8]u8,
+    /// the money the record's character pays for the spy
+    fee: i32,
+    /// the days of spying asked for
+    days: i32,
+};
+
+/// a building's sabotage by a hired saboteur (he_c.c he_RunSabotage); the saboteur comes from and goes back to the
+/// record's from_id
+pub const Sabotage = extern struct {
+    /// the building attacked
+    target: i32,
+    pad04: [0x12]u8,
+    /// the explosions set off so far
+    blasts: u8,
+    /// the saboteur's netId, -1 none
+    saboteur: i32,
+    /// the crime the accusation made when the watch saw it, -1 none
+    crime: i32,
+    /// the watch event that caught the saboteur
+    watch: i32,
+    /// the money the record's character pays for it
+    fee: i32,
+};
+
+/// a character beaten up by a hired thug (he_c.c he_RunBrawl); the thug comes from and goes back to the record's
+/// from_id
+pub const Brawl = extern struct {
+    /// the place the accusations name, which must still exist when the watch's proof is sent
+    place: i32,
+    pad04: [4]u8,
+    /// the netId of the character beaten up
+    victim: i32,
+    pad0c: [0x10]u8,
+    /// the thug's netId, -1 none
+    thug: i32,
+    /// the crime the accusation made when the watch saw it, -1 none
+    crime: i32,
+    /// the building the thug goes to: the victim's home, else one of its buildings, else one near it
+    meet: i32,
+    /// the watch event that caught the thug
+    watch: i32,
+    /// the money the record's character pays for it
+    fee: i32,
+};
+
+/// a carousal at the record's from_id (he_c.c he_RunCarousal)
+pub const Carousal = extern struct {
+    /// the money paid; the relation change is spent / 1000 * 20
+    spent: i32,
+};
+
+/// a bribe offered to a jailer (he_c.c he_RunBribeJailer)
+pub const Bribe = extern struct {
+    /// the netId of the held character the payment frees
+    held: i32,
+    /// the netId of the jailer asked
+    jailer: i32,
+    amount: i32,
+};
+
+/// a thieves' guild's kidnap of a character (he_c.c he_RunKidnap)
+pub const Kidnap = extern struct {
+    /// the victim's netId
+    victim: i32,
+    /// the building the gang goes to for the victim
+    target: i32,
+    guild: i32,
+};
+
+/// a kidnapped character held by a thieves' guild (he_c.c he_RunRansom)
+pub const Ransom = extern struct {
+    /// the victim's netId
+    victim: i32,
+    guild: i32,
+    /// the time of the kidnap
+    since: Clock,
+};
+
+/// the ransom asked of a kidnapped character (he_c.c he_RunRansomDemand)
+pub const RansomDemand = extern struct {
+    /// the victim's netId, who is asked to pay
+    victim: i32,
+    /// the netId of the guild's master, who is paid
+    master: i32,
+    ransom: i32,
+};
+
+/// a thieves' guild's break-in (he_c.c he_RunBurglary); the gang is the record's ids
+pub const Burglary = extern struct {
+    /// the building broken into
+    target: i32,
+    /// the guild the gang comes from
+    guild: i32,
+    /// the crime the accusation made when the watch saw it, -1 none
+    crime: i32,
+    /// the patrol event that saw it
+    watch: i32,
+    /// that patrol's start building, which counts the reward
+    guard_building: i32,
 };

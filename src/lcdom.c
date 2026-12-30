@@ -4135,7 +4135,7 @@ int ai_SabotageCallback(AIBLD *place, AIBLD *target) {
     return 0;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_SABOTAGE); ev != 0;
        ev = he_NextEvent()) {
-    if (ev->bldId == target->id) {
+    if (ev->sabotage.target == target->id) {
       txt_Format(text, TXT_MN_SABOTAGE_FEEDBACK + 1, target->owner, target);
       sv_MessageBox((intptr_t)text, 0);
       return 0;
@@ -4240,7 +4240,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
   running = 0;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_SPIONAGE); ev != 0;
        ev = he_NextEvent()) {
-    if (ev->spyingVictim == (int)ch->netId) {
+    if (ev->spying.victim == (int)ch->netId) {
       txt_Format(text, TXT_MN_NEU_SPIONAGE_FEEDBACK + 2, ch->id);
       /* the end goes by message: every machine's record ends at its message point */
       if (sv_MessageBox((intptr_t)text, 0x101) != 0)
@@ -4349,7 +4349,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
     price /= 2;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_PRUEGEL); ev != 0;
        ev = he_NextEvent()) {
-    if (ev->brawlVictim == (int)ch->netId) {
+    if (ev->brawl.victim == (int)ch->netId) {
       txt_Format(text, TXT_MN_VERPRUEGELN_FEEDBACK + 1, ch->id);
       sv_MessageBox((intptr_t)text, 4);
       return 0;
@@ -8028,9 +8028,9 @@ void ai_TrainingWindow(AIBLD *bld) {
     n3 = 0;
     for (ev = he_FindEvent(2, 0, HE_SPIELER_TRAINIEREN, 3, bld->id); ev != 0;
          ev = he_NextEvent()) {
-      if (ev->studySkill == 2)
+      if (ev->study.skill == 2)
         n2++;
-      else if (ev->studySkill == 3)
+      else if (ev->study.skill == 3)
         n3++;
     }
     n6c = 0;
@@ -8122,7 +8122,7 @@ void ai_TrainingWindow(AIBLD *bld) {
             cls = (row != 0) + 2;
             for (ev = he_FindEvent(2, 0, HE_SPIELER_TRAINIEREN, 3, bld->id); ev != 0;
                  ev = he_NextEvent()) {
-              if (ev->studySkill == cls && (ch = gm_FindChar(ev->studyChr)) != 0)
+              if (ev->study.skill == cls && (ch = gm_FindChar(ev->study.character)) != 0)
                 ch->selected = 1;
             }
           } else {
