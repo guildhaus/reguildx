@@ -4,6 +4,8 @@
 #define GV_TYPES_H
 #include "shot_types.h" /* SHOTREC, for GVSHOTMSG */
 
+struct AICHAR;
+
 /* the wage record of gm_CharacterWages (0x4fa700): the two profession ids, the wage kind and the three amounts */
 typedef struct ORDWAGES {
   unsigned char office;       /* 0x000, AICHAR.officeKind (+0x166) */
