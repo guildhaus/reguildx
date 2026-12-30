@@ -8,6 +8,8 @@
    Open: d3_CloneObject (and d3_mir.c's d3_MirDrawObject) flip with TU-global changes - definitions added
    above them, declarations added to or removed from d3_engine.h / d3.h - so header moves need both rechecked.
    unit of rea 8cef7d5b (src/game/d3_engine.c); boundaries in decl/text.dcl */
+#include "sdl3_time.h"
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

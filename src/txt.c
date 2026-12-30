@@ -1,4 +1,6 @@
 /* txt.c -- Text definition files: text files split into key / text pairs in one text pool. */
+#include "sdl3_string.h"
+#include "sdl3_message.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

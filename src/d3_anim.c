@@ -1,5 +1,6 @@
 /* d3_anim.c -- Vertex animations: the animation cache, animation slots per object, root motion, bone posing and path
    animations. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

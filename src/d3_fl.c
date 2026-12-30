@@ -1,4 +1,5 @@
 /* d3_fl.c -- The terrain: its tile layers and water as Direct3D 8 buffers, map loading, drawing and picking. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

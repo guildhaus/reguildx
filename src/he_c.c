@@ -6,6 +6,8 @@ struct SBBANK;
 struct SBSAMPLE;
 union AHMGRID;
 struct D3SM;
+#include "sdl3_string.h"
+#include "sdl3_message.h"
 #include "d2_types.h"
 #include "f3snd_types.h" /* G16TRACKHANDLES (snd_TrackHandles) */
 #include "txt_views.h"

@@ -1,5 +1,6 @@
 /* hst.c -- History texts: character predicates, text tokens and commands, the parser, date labels and the yearly
    history dialogs. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,5 +1,6 @@
 /* evt.c -- Interpreter for the C-like event scripts: tokenizer, declarations, calls, control flow, expressions and
    engine builtins. */
+#include "sdl3_string.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

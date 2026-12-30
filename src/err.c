@@ -1,4 +1,6 @@
 /* err.c -- Error handler and log channels, with a crash dump that writes a symbolized stack walk. */
+#include "sdl3_time.h"
+#include "sdl3_message.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,5 +1,9 @@
 /* main.c -- Program level code: the main window, engine start and stop, the main menu, network and character creation
    dialogs, the round loop. */
+#include "sdl3_time.h"
+#include "sdl3_string.h"
+#include "sdl3_profile.h"
+#include "sdl3_message.h"
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>

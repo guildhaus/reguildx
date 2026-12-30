@@ -5,6 +5,7 @@ struct SBBANK;
 struct SBSAMPLE;
 union AHMGRID;
 struct D3SM;
+#include "sdl3_profile.h"
 #include "d2_types.h"
 #include "txt_views.h"
 #include <windows.h>

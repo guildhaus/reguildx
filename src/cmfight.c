@@ -1,5 +1,6 @@
 /* cmfight.c -- Fights in raid and brawl scenes: weapons, bombs, portraits and info windows, orders and fight AI,
    actions, loot and dialogs. */
+#include "sdl3_string.h"
 #include "d2_types.h"
 #include "txt_views.h"
 #include <stdio.h>

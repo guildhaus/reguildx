@@ -1,4 +1,5 @@
 /* io_text.c -- Text builders and the text engine: town and character names, markup tokens and formatting. */
+#include "sdl3_string.h"
 #include "d2_types.h"
 extern D2WIN d2_WinsTbl[];
 #include "txt_views.h"

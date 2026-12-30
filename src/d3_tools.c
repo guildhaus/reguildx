@@ -11,6 +11,7 @@
 struct D3VECTOR;
 struct D3SM;
 struct D3OBJECT;
+#include "sdl3_string.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

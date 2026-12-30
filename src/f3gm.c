@@ -3,6 +3,7 @@
 struct CHARACTER;
 struct CHTRANSPORT;
 struct AICHAR;
+#include "sdl3_string.h"
 #include "d2_types.h"
 #include "f3gm_types.h"
 #include "txt_views.h"

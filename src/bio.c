@@ -1,4 +1,5 @@
 /* bio.c -- File and string utilities: hashing, base names, file existence and config line reading. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

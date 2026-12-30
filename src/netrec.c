@@ -4,6 +4,7 @@
    The hooks are few and small: cm_ReceiveMessages counts the polls and records what it receives, cm_QueueSend
    records the sends, net.c's connect, receive and send use the recording in a replay, and main.c starts a
    replay as the recorded copy started (main_GameLoop leaves out the host's server). */
+#include "sdl3_time.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

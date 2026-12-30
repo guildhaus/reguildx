@@ -1,4 +1,5 @@
 /* tb.c -- The time base. */
+#include "sdl3_time.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdlib.h>

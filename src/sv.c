@@ -7,6 +7,8 @@ struct D3TRAIN;
 struct SBSAMPLE;
 struct VFSENTRY;
 struct VFSDIR;
+#include "sdl3_time.h"
+#include "sdl3_string.h"
 #include "d2_types.h"
 #include "txt_views.h"
 #include <stdio.h>

@@ -1,4 +1,5 @@
 /* rdroad.c -- Roads and building sites. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>

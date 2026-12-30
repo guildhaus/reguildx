@@ -1,5 +1,7 @@
 /* ls.c -- Save games: writing, reading and sending over the network. */
 struct D3SM;
+#include "sdl3_time.h"
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

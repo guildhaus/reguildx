@@ -3,6 +3,7 @@
 
 struct SBSAMPLE;
 struct D3SM;
+#include "sdl3_string.h"
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>

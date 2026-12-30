@@ -1,5 +1,6 @@
 /* amr.c -- The AI actions: the action table, action registration, the choice of the next action and sub-action, duels
    and torture instruments. */
+#include "sdl3_profile.h"
 #include "txt_views.h"
 #include <stdio.h>
 #include <string.h>

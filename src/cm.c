@@ -1,5 +1,6 @@
 /* cm.c -- The game messages exchanged with the server: message sizes, the send ring, the receive list, long messages
    and the message handlers. */
+#include "sdl3_string.h"
 #include "d2_types.h"
 #include "txt_views.h"
 #include <stdio.h>

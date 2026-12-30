@@ -1,5 +1,7 @@
 /* menu.c -- Front-end screens: file selector, save / load, options, credits, pause, message filter and the gypsy /
    tailor contacts. */
+#include "sdl3_string.h"
+#include "sdl3_profile.h"
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>

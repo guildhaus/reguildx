@@ -1,4 +1,6 @@
 /* lobby.c -- The network lobby screen: player, city and profession pickers. */
+#include "sdl3_string.h"
+#include "sdl3_profile.h"
 #include "d2_types.h"
 #include "txt_views.h"
 #include <windows.h>

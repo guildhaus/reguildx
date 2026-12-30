@@ -1,4 +1,5 @@
 /* ch.c -- Characters: animation slots and morphs, the action queue and its callbacks, path search and walking. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <math.h>

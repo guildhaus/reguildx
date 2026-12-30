@@ -3,6 +3,7 @@
    (zig's own runtime panics at the first). Each check site is written once to ubsan-<process id>.log in the folder of
    the game's records and logs (main.h main_OwnFile), with the frames that reached it named by dbghelp from the exe's
    PDB. This unit itself is compiled without the sanitizer. */
+#include "sdl3_time.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>

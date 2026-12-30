@@ -1,4 +1,5 @@
 /* ahm.c -- The alchemist building and its recipes. */
+#include "sdl3_profile.h"
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>

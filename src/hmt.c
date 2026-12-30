@@ -1,4 +1,5 @@
 /* hmt.c -- Historical events and persons and the council elections. */
+#include "sdl3_profile.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,5 +1,6 @@
 /* d3_event.c -- Object and scene events of the 3D engine: event names, registration and saving / loading of event
    tables. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

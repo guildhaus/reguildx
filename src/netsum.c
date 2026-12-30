@@ -23,6 +23,7 @@
    The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
    The fight (table fight): each running fight's simulation and its fighters' copies, which every machine steps, and
    the outcomes of the fights, by their party's record until another party takes it. */
+#include "sdl3_time.h"
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>

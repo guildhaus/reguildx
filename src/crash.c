@@ -3,6 +3,8 @@
    Everything the writer needs is static or resolved at the start, so that it allocates nothing itself; only the
    netsum ring's part (the last) goes through the C runtime. The box comes from a thread of its own, which the
    handler starts after the writer: MessageBox wants a stack too. */
+#include "sdl3_time.h"
+#include "sdl3_thread.h"
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>

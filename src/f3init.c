@@ -7,6 +7,9 @@ struct
     D2SURF; /* d2_types.h (included below): the file-scope tag, so d2_ClearSurface's parameter is not a prototype-scope type of its own */
 struct VFSDIR;
 struct D3SM;
+#include "sdl3_time.h"
+#include "sdl3_string.h"
+#include "sdl3_profile.h"
 #include "txt_views.h"
 #include <stdio.h>
 #include <stdlib.h>

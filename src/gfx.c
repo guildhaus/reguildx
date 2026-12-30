@@ -8,6 +8,7 @@
    Open: the start (the d2.c seam near 0x476b90) is unproven; .bss is COMMON, no lead.
    Open: gfx.h is not canonical - most gfx.c functions are declared in d2.h, with copies in cm.h / rt.h.
    unit of rea 8cef7d5b (src/game/gfx.c); boundaries in decl/text.dcl */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

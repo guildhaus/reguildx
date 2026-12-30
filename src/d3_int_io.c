@@ -1,4 +1,5 @@
 /* d3_int_io.c -- Scene file reader: the object tree and the floor. */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,4 +1,5 @@
 /* udp.c -- UDP broadcast to the local network and a scan for game servers (the port's: on SDL3_net). */
+#include "sdl3_time.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,5 +1,6 @@
 /* amt_ai.c -- AI helpers: characters near a character, group prices, desires and their evaluation, building
    sites and partner searches. */
+#include "sdl3_string.h"
 #include "txt_views.h"
 #include "d3.h"
 #include <stdio.h>

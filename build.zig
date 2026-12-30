@@ -518,7 +518,6 @@ pub fn build(b: *std.Build) void {
         },
     });
     sim_mod.addIncludePath(b.path("include"));
-    sim_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
     sim_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/sim/world_test.c"}, .flags = c_flags });
     // the files of cmd/ for the test of the commands' rule (src/zig/sim/cmd_rules.zig): listed here, so that a new
     // command's file cannot be left out
@@ -547,7 +546,6 @@ pub fn build(b: *std.Build) void {
         }) }},
     });
     server_test_mod.addIncludePath(b.path("include"));
-    server_test_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
     server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/server/layout_test.c"}, .flags = c_flags });
     const server_test = b.addTest(.{ .name = "server_test", .filters = test_filters, .root_module = server_test_mod });
     test_step.dependOn(&b.addRunArtifact(server_test).step);
@@ -627,11 +625,6 @@ fn cFlags(b: *std.Build) []const []const u8 {
         // the port's: a * b + c rounded twice, never fused, whatever the target's FMA: the same result on every
         // machine (docs/lockstep.md, deterministic math)
         "-ffp-contract=off",
-        "-includesdl3_time.h", // Win32's clock, sleeps and multimedia timer on SDL3
-        "-includesdl3_thread.h", // Win32's threads and critical sections on SDL3
-        "-includesdl3_string.h", // the MS C runtime's itoa, stricmp, strupr and wsprintfA
-        "-includesdl3_profile.h", // Win32's INI files on C stdio
-        "-includesdl3_message.h", // Win32's message box on SDL3
         "-fno-strict-aliasing", // the code type-puns
         "-fwrapv", // and relies on wrapping arithmetic
         "-fno-delete-null-pointer-checks",

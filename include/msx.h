@@ -3,6 +3,7 @@
    Names are ours. */
 #ifndef MSX_H
 #define MSX_H
+#include "sdl3_thread.h"
 #include <windows.h> /* Win32 types */
 
 struct SFXDRIVER;

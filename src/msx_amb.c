@@ -7,6 +7,7 @@
    Functions are kept in their original order. Names are ours.
    @named_by leaked
    @boundary plausible */
+#include "sdl3_thread.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

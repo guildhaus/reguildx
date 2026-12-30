@@ -1,6 +1,7 @@
 /* ts_texture.c -- The texture manager: texture slots, loading, animation and scrolling of textures. */
 #line 1 "D:\\develop\\Units\\d3\\ts_texture.c"
 struct VFSDIR;
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

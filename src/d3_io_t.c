@@ -4,6 +4,7 @@
    Open: the first function (0x44c510 by the .bss gap before d3io_StockPath; 0x44c530 .. 0x44c610 not excluded).
    Open: head: the prototypes of 0x44c510 .. 0x44cbb0 still sit in d3_int_io.h. Names are ours.
    unit of rea 8cef7d5b (src/game/d3_io_t.c); boundaries in decl/text.dcl */
+#include "sdl3_string.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

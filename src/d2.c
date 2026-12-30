@@ -8,6 +8,7 @@
    Open: d2.h is not yet the only declaration of d2's functions (K&R copies in menu.c, sv_t.c, cm.h, rt.h and
    others), and it declares vfs_ / err_ functions itself.
    unit of rea 8cef7d5b (src/game/d2.c); boundaries in decl/text.dcl */
+#include "sdl3_string.h"
 #include "txt_views.h"
 #include <stdio.h>
 #include <stdlib.h>
