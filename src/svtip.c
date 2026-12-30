@@ -246,7 +246,7 @@ AIBOOKMARK ai_Bookmarks
    the tooltip view ai_DragWindow for it. Releasing the button (or a picked object losing the right button) closes
    the view and puts the pointer back in place. A newly picked world object (ai_PickedObject, with the right
    button held) shows the hovered item (sv_HoverItem) or, without one, the object's help tooltip. A new held
-   object is classified by its user record (D2OBJ.user): a character (ai_Chars), a building (ai_lpBuildings: its type),
+   object is classified by its user record (D2OBJ.user): a character (ai_Chars), a building (ai_Buildings: its type),
    a building type (ai_BTypesPtr), an object (ai_Objects: its goods item) or a goods item (ai_Goods); without a user
    record the object id itself, 0xdf .. 0x426 a goods item, 0x427 .. 0x47e a building type. The old view is
    closed and the tooltip of the kind opened (items of the types 0x20 / 0x17 / 0x25 / 0x27 the item tooltip,
@@ -296,10 +296,10 @@ void ai_HandleItemDrag(void) {
         ch = user;
         if (ch->id == 0xffff)
           ch = 0;
-      } else if ((char *)user >= (char *)ai_lpBuildings &&
+      } else if ((char *)user >= (char *)ai_Buildings &&
                  (char *)user <
-                     (char *)&ai_lpBuildings
-                         [0x100]) { /* ai_lpBuildings[0x100]: one past the table */
+                     (char *)&ai_Buildings
+                         [0x100]) { /* ai_Buildings[0x100]: one past the table */
         bkind = ((AIBLD *)user)->type;
         if (bkind >= 0x58)
           bkind = 0;

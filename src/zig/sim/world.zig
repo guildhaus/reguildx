@@ -1704,7 +1704,7 @@ pub const World = struct {
 
     pub fn game() World {
         return .{
-            .buildings = if (c.ai_lpBuildings == null) &.{} else c.ai_lpBuildings[0..max_buildings],
+            .buildings = &c.ai_Buildings,
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
             .objects = if (c.ai_Objects == null) &.{} else c.ai_Objects[0..max_objects],
@@ -3158,9 +3158,10 @@ test "buildingType: null for a value that is no type" {
     }
 }
 
-test "game: ai_Chars, and no buildings or objects before a game" {
+test "game: ai_Chars and ai_Buildings, and no objects before a game" {
     const w = World.game();
-    try std.testing.expectEqual(@as(usize, 0), w.buildings.len);
+    try std.testing.expectEqual(@as([*]c.AIBLD, &c.ai_Buildings), w.buildings.ptr);
+    try std.testing.expectEqual(@as(usize, max_buildings), w.buildings.len);
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
     try std.testing.expectEqual(@as(usize, 0), w.building_types.len);

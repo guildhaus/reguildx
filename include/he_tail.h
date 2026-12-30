@@ -54,7 +54,7 @@
                            run handler 0x550b60) */
         int reaperFrom; /* +0x04, the id of the building the reaper starts from */
         int reaperTo; /* +0x08, the id of the building it flies to */
-        int reaperNext; /* +0x0c, the ai_lpBuildings index the search for the next target starts at */
+        int reaperNext; /* +0x0c, the ai_Buildings index the search for the next target starts at */
         int reaperStep; /* +0x10, the step of that search (mod 0x100) */
         int reaperLeft; /* +0x14, the targets left to visit (reasoned: the run handler goes on while it is > 0) */
         int reaperPlaced; /* +0x18, 1 once the object was created: reaperPos / reaperRot hold where */

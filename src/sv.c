@@ -61,7 +61,7 @@ extern int di_Absolute, di_MinX, di_MinY, di_MaxX,
 extern struct D2SURF *sv_GroundplanSurf,
     *sv_GroundplanView; /* 0x6f22c4, 0x6f22c8 */
 /* the object / character record fields sv.c reads (AIBLD / AICHAR in ai.h; ai.h cannot be included here: its
-   declarations of ai_Clock / ai_Chars / ai_BTypesPtr / ai_lpBuildings clash with gv.h's char views). Views, as gv.h's ORDCHAR was */
+   declarations of ai_Clock / ai_Chars / ai_BTypesPtr / ai_Buildings clash with gv.h's char views). Views, as gv.h's ORDCHAR was */
 #pragma pack(push, 1)
 typedef struct
     SVPLATE {    /* 200 bytes, a name plate record: the object it belongs to */

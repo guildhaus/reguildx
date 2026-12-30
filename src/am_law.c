@@ -848,7 +848,7 @@ int ai_DecideLaw8(AICHAR *p, int a, int *out) {
   w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
   found = 0;
   own = 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (i = 0; i < 256; i++, b++) {
     if (b->type == gb_DOMIZIL || b->type == gb_BURG || b->type == gb_SCHLOSS) {
       found++;

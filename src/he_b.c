@@ -1708,17 +1708,17 @@ void he_RunConstruction(HEEVENT *e) {
     nearest = 0;
     best = 1e35f;
     for (i = 0; i < 0x100; i++) {
-      if (&ai_lpBuildings[i] != bld && ai_lpBuildings[i].type != 0 &&
-          ai_lpBuildings[i].object != 0) {
-        house = ai_lpBuildings[i].object;
+      if (&ai_Buildings[i] != bld && ai_Buildings[i].type != 0 &&
+          ai_Buildings[i].object != 0) {
+        house = ai_Buildings[i].object;
         d3_PointToWorld(house, &house->pos, &v);
         v.x -= site.pos.x;
         v.y -= site.pos.y;
         v.z -= site.pos.z;
         dist = sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         if (dist < best &&
-            d3_FindObject(ai_lpBuildings[i].object, 0x100, 0, "dummy_TUER") != 0) {
-          nearest = &ai_lpBuildings[i];
+            d3_FindObject(ai_Buildings[i].object, 0x100, 0, "dummy_TUER") != 0) {
+          nearest = &ai_Buildings[i];
           best = dist;
         }
       }
@@ -1798,15 +1798,15 @@ void he_RunConstruction(HEEVENT *e) {
       d3_PointToWorld(o, &o->pos, &at);
       best = 1e35f;
       for (i = 0; i < 0x100; i++) {
-        if (&ai_lpBuildings[i] != bld && ai_lpBuildings[i].type != 0 &&
-            ai_lpBuildings[i].object != 0) {
-          house = ai_lpBuildings[i].object;
+        if (&ai_Buildings[i] != bld && ai_Buildings[i].type != 0 &&
+            ai_Buildings[i].object != 0) {
+          house = ai_Buildings[i].object;
           d3_PointToWorld(house, &house->pos, &v);
           v.x -= at.x;
           v.y -= at.y;
           v.z -= at.z;
           dist = sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-          if (dist < best && (house = d3_FindObject(ai_lpBuildings[i].object, 0x100, 0,
+          if (dist < best && (house = d3_FindObject(ai_Buildings[i].object, 0x100, 0,
                                                     "dummy_TUER")) != 0) {
             best = dist;
             door = house;

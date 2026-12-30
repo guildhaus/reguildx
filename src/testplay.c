@@ -98,12 +98,12 @@ static AIBLD *tp_NthBuilding(int type, int n, int own) {
   AIBLD *b, *best = 0;
   int i, after = -1;
 
-  if (ai_lpBuildings == 0 || (own && ai_PlayerId == AI_NO_CHAR))
+  if (own && ai_PlayerId == AI_NO_CHAR)
     return 0;
   for (; n >= 0; n--, after = best->id) {
     best = 0;
     for (i = 0; i < AI_MAX_BUILDINGS; i++) {
-      b = &ai_lpBuildings[i];
+      b = &ai_Buildings[i];
       if (b->type != gb_NULL && (int)b->type == type && (!own || b->owner == ai_PlayerId) && b->id > after &&
           (best == 0 || b->id < best->id))
         best = b;
@@ -1939,10 +1939,10 @@ static void tp_Show(const TPSTEP *st, const char *line) {
   AIMSG msg;
   int i, n = 0;
 
-  for (i = 0; ai_lpBuildings != 0 && i < AI_MAX_BUILDINGS && camp == 0; i++)
-    if (ai_lpBuildings[i].type != gb_NULL && ai_lpBuildings[i].owner != AI_NO_CHAR &&
-        ai_BTypesPtr[ai_lpBuildings[i].type].kind == gt_ZIGEUNERLAGER)
-      camp = &ai_lpBuildings[i];
+  for (i = 0; i < AI_MAX_BUILDINGS && camp == 0; i++)
+    if (ai_Buildings[i].type != gb_NULL && ai_Buildings[i].owner != AI_NO_CHAR &&
+        ai_BTypesPtr[ai_Buildings[i].type].kind == gt_ZIGEUNERLAGER)
+      camp = &ai_Buildings[i];
   memset(&msg, 0, sizeof(msg));
   for (i = 0; camp != 0 && i < AI_MAX_CHARS && n < st->args[0] && n < 4; i++)
     if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == camp && i != camp->owner)
@@ -2437,11 +2437,11 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
   AIMSG msg;
   int i;
 
-  for (i = 0; ai_lpBuildings != 0 && i < AI_MAX_BUILDINGS && camp == 0; i++)
-    if (ai_lpBuildings[i].type != gb_NULL && ai_lpBuildings[i].owner != AI_NO_CHAR &&
-        !AICHAR_IS_HUMAN(ai_Chars[ai_lpBuildings[i].owner].kind) &&
-        ai_BTypesPtr[ai_lpBuildings[i].type].kind == gt_RAEUBERLAGER)
-      camp = &ai_lpBuildings[i];
+  for (i = 0; i < AI_MAX_BUILDINGS && camp == 0; i++)
+    if (ai_Buildings[i].type != gb_NULL && ai_Buildings[i].owner != AI_NO_CHAR &&
+        !AICHAR_IS_HUMAN(ai_Chars[ai_Buildings[i].owner].kind) &&
+        ai_BTypesPtr[ai_Buildings[i].type].kind == gt_RAEUBERLAGER)
+      camp = &ai_Buildings[i];
   room = camp != 0 ? gm_GetGebaeudeHauptraum(camp) : 0;
   if (b == 0 || room == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of the player or no robbers' camp (%d)", line,
@@ -2699,8 +2699,8 @@ static AIBLD *tp_GuardHouse(void) {
   int i;
 
   for (i = 0; i < AI_MAX_BUILDINGS; i++)
-    if (ai_lpBuildings[i].type != gb_NULL && ai_BTypesPtr[ai_lpBuildings[i].type].kind == gt_STADTWACHE)
-      return &ai_lpBuildings[i];
+    if (ai_Buildings[i].type != gb_NULL && ai_BTypesPtr[ai_Buildings[i].type].kind == gt_STADTWACHE)
+      return &ai_Buildings[i];
   return 0;
 }
 
@@ -3080,7 +3080,7 @@ static int tp_AiCapture(AIBLD **b, AICHAR **c, AIBLD **home) {
   int i, j, k, kind;
 
   for (i = 0; i < AI_MAX_BUILDINGS; i++) {
-    *b = &ai_lpBuildings[i];
+    *b = &ai_Buildings[i];
     if ((*b)->type == gb_NULL || (*b)->owner == 0xffff || !AICHAR_IS_HUMAN(ai_Chars[(*b)->owner].kind))
       continue;
     kind = ai_BTypesPtr[(*b)->type].kind;
@@ -3092,7 +3092,7 @@ static int tp_AiCapture(AIBLD **b, AICHAR **c, AIBLD **home) {
           !gm_TitleJob((*c)->id, gm_BuildingJob(kind)))
         continue;
       for (*home = 0, k = 0; k < AI_MAX_BUILDINGS; k++) {
-        o = &ai_lpBuildings[k];
+        o = &ai_Buildings[k];
         if (o->type != gb_NULL && o->owner == j && (*home == 0 || o->id < (*home)->id))
           *home = o;
       }

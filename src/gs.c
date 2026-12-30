@@ -291,7 +291,7 @@ float gv_SchoolLevelFactor(AICHAR *c) {
   AIBLD *b;
 
   best = 0;
-  for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
+  for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
     if (b->type != 0 && b->owner == c->id && ai_BTypesPtr[b->type].kind == gt_KIRCHE) {
       v = gm_BuildingSkill(b, 10, 1);
       if (v == 0x4b)

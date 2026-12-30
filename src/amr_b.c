@@ -1115,7 +1115,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (o1->kind == 0) {
     d = util_Random(0x24) + 0x23;
     best = 0;
-    bl = ai_lpBuildings;
+    bl = ai_Buildings;
     /* @original 0x497cf0: shifted by kinds 32 and 33 too, which x86 counts as 0 and 1, both not in the mask */
     for (i = 0; i < 0x100; i++, bl++) {
       if (bl->type && bl->masterId == p->id &&
@@ -1145,7 +1145,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 15;
   }
   if (o1->kind == 4) {
-    bl = ai_lpBuildings;
+    bl = ai_Buildings;
     for (i = 0; i < 0x100; i++, bl++) {
       if (bl->type && bl->id == o1->ref) {
         if (bl->marks & (AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR))
@@ -1210,7 +1210,7 @@ int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   if (he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id))
     return 0;
-  bl = ai_lpBuildings;
+  bl = ai_Buildings;
   for (i = 0; i < 0x100; i++, bl++) {
     if (bl->type) {
       lo = 0;
@@ -1367,7 +1367,7 @@ int ai_DecideBuildResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   if (he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id) != 0)
     return 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (i = 0; i < 0x100; i++, b++) {
     if (b->type != 0) {
       bt = &ai_BTypesPtr[b->type];
@@ -1606,8 +1606,8 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   s2.ref = 0;
   s2.arg = 0;
   for (i = 0; i < 0x100; i++) {
-    if (ai_lpBuildings[i].type && ai_lpBuildings[i].owner == p->id) {
-      bt = &ai_BTypesPtr[ai_lpBuildings[i].type];
+    if (ai_Buildings[i].type && ai_Buildings[i].owner == p->id) {
+      bt = &ai_BTypesPtr[ai_Buildings[i].type];
       k = gm_BuildingJob(bt->kind);
       if (k > 0 && k < 0x10) {
         tot += bt->level;
@@ -1634,7 +1634,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (0 != o1->kind)
     return 0;
   for (i = 0; i < 0x100; i++) {
-    bl = &ai_lpBuildings[i];
+    bl = &ai_Buildings[i];
     if (bl->type && bl->owner == p->id && !he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE)) {
       bt = &ai_BTypesPtr[bl->type];
       if (bt->level < bt->maxLevel) {
@@ -4018,7 +4018,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
   ord_GetStatistics(&d);
-  rec = ai_lpBuildings;
+  rec = ai_Buildings;
   for (n = 0x100; n != 0; n--, rec++) {
     k = rec->type;
     if (k == 0 || ai_BTypesPtr[rec->type].kind != gt_PERSONALWOHNUNG)
@@ -4460,7 +4460,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   money = gm_SumListAmounts(o->list, ai_TownSlot);
   if (money < (util_Random(3000) + 1000) * 32)
     return 0;
-  rec = ai_lpBuildings;
+  rec = ai_Buildings;
   for (i = 0; i < 0x100; i++, rec++) {
     if (rec->type == 0 || ai_BTypesPtr[rec->type].kind != gt_BRUNNEN || (rec->marks & AIBLD_FL_REPAIR))
       continue;
@@ -4711,7 +4711,7 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     j = util_Random(0x100);
     /* @original 0x49eec0: shifted by kinds 32 and 33 too, which x86 counts as 0 and 1, both not in the mask */
     for (;;) {
-      own = &ai_lpBuildings[j];
+      own = &ai_Buildings[j];
       if (own->type != 0 && own->owner == p->id && ai_BTypesPtr[own->type].kind < 32 &&
           ((1 << ai_BTypesPtr[own->type].kind) & AI_CREDIT_KINDS) &&
           own->budget < lim[ai_BTypesPtr[own->type].level])
@@ -4724,7 +4724,7 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     i = 0x100;
     j = util_Random(0x100);
     for (;;) {
-      b = &ai_lpBuildings[j];
+      b = &ai_Buildings[j];
       if (b->type != 0 && b->owner != p->id && ai_BTypesPtr[b->type].kind == gt_GELDLEIHE)
         break;
       i--;
@@ -4765,7 +4765,7 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   i = 0x100;
   j = util_Random(0x100);
   for (;;) {
-    b = &ai_lpBuildings[j];
+    b = &ai_Buildings[j];
     if (b->type != 0 && b->owner != p->id && ai_BTypesPtr[b->type].kind == gt_GELDLEIHE)
       break;
     i--;
@@ -4902,8 +4902,8 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     own[k] = gm_TitleRank(q->jobByGroup[k]);
   }
   for (k = 0; k < 0x100; k++) {
-    if (ai_lpBuildings[k].type != 0) {
-      bt = &ai_BTypesPtr[ai_lpBuildings[k].type];
+    if (ai_Buildings[k].type != 0) {
+      bt = &ai_BTypesPtr[ai_Buildings[k].type];
       cnt[gm_BuildingJob((unsigned char)bt->kind)]++;
     }
   }
@@ -4978,7 +4978,7 @@ int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   i = 0x100;
   j = util_Random(i);
   while (n < 4 && i != 0) {
-    b = &ai_lpBuildings[j];
+    b = &ai_Buildings[j];
     if (b->type == gb_GASTHAUS && b->owner != 0xffff && b->owner != p->id) {
       o = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
       if (o != 0) {
@@ -5125,7 +5125,7 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     AI_ZERO(all, sizeof(all));
     AI_ZERO(best, sizeof(best));
     for (j = 0; j < 0x100; j++) {
-      b = &ai_lpBuildings[j];
+      b = &ai_Buildings[j];
       if (b->type != 0 && b->owner != 0xffff) {
         bt = &ai_BTypesPtr[b->type];
         k.LowPart = 0;

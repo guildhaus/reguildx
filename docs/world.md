@@ -32,7 +32,7 @@ The rules:
 
 - `ai_Chars` (AICHAR x 768): World, but the fields below. In f3gmt.c; save: `ls_WriteCharacters`, by fields; netsum:
   table `chars`.
-- `ai_lpBuildings` (AIBLD x 256, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteBuildings`, by fields;
+- `ai_Buildings` (AIBLD x 256): World, but the fields below. In f3gm.c; save: `ls_WriteBuildings`, by fields;
   netsum: table `bld`.
 - `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
   netsum: table `obj`, by objId.
@@ -164,7 +164,6 @@ The rules:
 
 ## The heap blocks of the World
 
-- `ai_lpBuildings` (256 x AIBLD): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
 - `ai_Objects` (0x5008 x AIOBJ): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
 - the route editor's list (RTPOINT): made by rt.c `rt_AddPoint`, `rt_RoutePoints`; freed by rt.c `rt_RemovePoint`,
   `rt_FreePoints`.

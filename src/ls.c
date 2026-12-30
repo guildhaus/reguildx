@@ -331,7 +331,7 @@ void ls_RefsToIds(void) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0x100; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     if (b->type != 0 && b->object != 0)
       b->object->owner = (void *)b->id;
   }
@@ -362,7 +362,7 @@ void ls_IdsToRefs(void) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < AI_MAX_BUILDINGS; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     if (b->type != 0 && b->object != 0)
       b->object->owner = b;
   }
@@ -390,7 +390,7 @@ int ls_RelinkScene(VFSFILE *f) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0x100; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     if (b->type != 0 && b->object != 0)
       b->object->owner = (void *)b->id;
   }
@@ -398,7 +398,7 @@ int ls_RelinkScene(VFSFILE *f) {
   d3_SaveScene(0, f);
   d3_SaveShared = 0;
   for (k = 0; k < 0x100; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     if (b->type != 0 && b->object != 0)
       b->object->owner = b;
   }
@@ -447,7 +447,7 @@ int ls_WriteObjects(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_lpBuildings), then each
+/* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_Buildings), then each
    field by field (+0 .. +0x5c, then by type: 0x1e the 64 plant places of its map (veg_Plants), 0x48 .. 0x4a
    gv_WriteGraveyard, 0x4b .. 0x4d ahm_WriteRecord, the others the 0x30 bytes at +0x65), the work settings at +0x99;
    at the end the building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0
@@ -461,11 +461,11 @@ int ls_WriteBuildings(VFSFILE *f) {
   char c;
 
   for (k = 0; k < AI_MAX_BUILDINGS; k++)
-    if (ai_lpBuildings[k].type != 0)
+    if (ai_Buildings[k].type != 0)
       n++;
   LS_W(&n, 4)
   for (k = 0; k < AI_MAX_BUILDINGS; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     if (b->type != 0) {
       LS_W(&b->type, 1)
       LS_W(&b->id, 4)
@@ -1584,20 +1584,20 @@ static int ls_WriteLocal(VFSFILE *f) {
   memcpy(l.books, ai_Bookmarks, sizeof(l.books));
   l.rand = rng_State();
   for (k = 0; k < 0x100; k++)
-    if (ai_lpBuildings[k].type != 0)
+    if (ai_Buildings[k].type != 0)
       l.blds++;
   n = ls_EventsById(boxes, 1);
   l.boxes = n;
   LS_W(&l, sizeof(l))
   for (k = 0; k < 0x100; k++)
-    if (ai_lpBuildings[k].type != 0) {
+    if (ai_Buildings[k].type != 0) {
       LSLOCALBLD bld;
 
       memset(&bld, 0, sizeof(bld));
-      bld.id = ai_lpBuildings[k].id;
-      bld.panelRoom = ai_PanelRoom(&ai_lpBuildings[k]);
-      if (ls_IsBank(&ai_lpBuildings[k]))
-        memcpy(bld.credits, ai_lpBuildings[k].credits, sizeof(bld.credits));
+      bld.id = ai_Buildings[k].id;
+      bld.panelRoom = ai_PanelRoom(&ai_Buildings[k]);
+      if (ls_IsBank(&ai_Buildings[k]))
+        memcpy(bld.credits, ai_Buildings[k].credits, sizeof(bld.credits));
       LS_W(&bld, sizeof(bld))
     }
   for (k = 0; k < n; k++)
@@ -2118,14 +2118,14 @@ int ls_ReadObjects(VFSFILE *f) {
   return 1;
 }
 /* 0x51d4f0, scene callback after a load: runs init_HookObject (o, building, 2) for every used building of
-   ai_lpBuildings whose id is the owner word of the scene object o (ls_RelinkScene saved the ids there) */
+   ai_Buildings whose id is the owner word of the scene object o (ls_RelinkScene saved the ids there) */
 
 void ls_HookBuildingCB(D3OBJECT *o) {
   int i;
   AIBLD *b;
 
   for (i = 0; i < AI_MAX_BUILDINGS; i++) {
-    b = &ai_lpBuildings[i];
+    b = &ai_Buildings[i];
     if (b->type != 0 && (int)o->owner == b->id)
       init_HookObject(o, b, 2);
   }
@@ -2135,7 +2135,7 @@ void ls_HookBuildingCB(D3OBJECT *o) {
 void ls_ClearObjectFlag(D3OBJECT *o) {
   o->flags &= ~D3OF_INQUAD;
 }
-/* 0x51d550, reads the buildings ai_lpBuildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
+/* 0x51d550, reads the buildings ai_Buildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
    AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from
    0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map (veg_AllocMap, 64 places, their
    models 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
@@ -2155,7 +2155,7 @@ int ls_ReadBuildings(VFSFILE *f) {
   ai_Ids.nextPlantId = 0;
   LS_R(&n, 4)
   for (k = 0; k < n; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     LS_R(&b->type, 1)
     LS_R(&b->id, 4)
     LS_R(b->name, 0x20)

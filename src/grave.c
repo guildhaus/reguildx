@@ -1633,7 +1633,7 @@ int gv_FindHeldEntry(void *a, AIBLD **o, GVENTRY **e) {
 
   *o = 0;
   *e = 0;
-  for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
+  for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
     if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF) {
       r = gv_FindEntry(a, b, 0, gv_EntryHeldBy, 0xff);
       if (r != 0) {
@@ -1656,7 +1656,7 @@ int gv_FindReservedEntry(void *a, AIBLD **o, GVENTRY **e) {
 
   *o = 0;
   *e = 0;
-  for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
+  for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
     if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF) {
       r = gv_FindEntry(a, b, 0, gv_EntrySameId, 0xff);
       if (r != 0) {

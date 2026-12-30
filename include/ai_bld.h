@@ -76,7 +76,7 @@ typedef struct
 #define AI_MASTER_BUDGET_MAX 9000
 /* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
 #define AI_BUILDING_TYPES 0x58
-typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
+typedef struct AIBLD { /* 0xa9 bytes, ai_Buildings[256] */
   unsigned char type;  /* 0x00, index into ai_BTypesPtr */
   int id;              /* 0x01 */
   char name[0x20]; /* 0x05 */

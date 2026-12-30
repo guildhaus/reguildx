@@ -2352,10 +2352,10 @@ void he_TopUpCharMoney(void) {
   }
 }
 
-/* the ai_lpBuildings walk of he_SpawnFounders: i is the first building of the kind k that is the player's or nobody's
+/* the ai_Buildings walk of he_SpawnFounders: i is the first building of the kind k that is the player's or nobody's
    (owner 0xffff), 0x100 when there is none (the original reuses the option loop's i for it) */
 #define HE_FIND_OWN(k)                                                         \
-  for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {                              \
+  for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {                              \
     if (b->type != 0) {                                                        \
       bt = &ai_BTypesPtr[b->type];                                                \
       if (bt->kind == (k) &&                                                   \
@@ -2567,7 +2567,7 @@ void he_SpawnFounders(void) {
   he_TopUpCharMoney();
   memset(cnt, 0, sizeof(cnt));
   memset(own, 0, sizeof(own));
-  for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
+  for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
     if (b->type != 0) {
       bt = &ai_BTypesPtr[b->type];
       if (bt->kind < 0x21) {
@@ -2857,7 +2857,7 @@ void he_SpawnFounders(void) {
           fl = 0;
         else if (n7a > n7b)
           fl = 1;
-        for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
+        for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
           if (b->type != 0) {
             bt = &ai_BTypesPtr[b->type];
             if (bt->kind == gt_KIRCHE &&

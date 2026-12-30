@@ -615,7 +615,7 @@ void gv_UpdateEffects(void) {
   }
   d3if_SelectScene(scene, 1);
 }
-/* 0x4ee360, the explosion of a cannon ball that landed (gv_UpdateEffects): finds the buildings (ai_lpBuildings) whose box (d3t_GetMeshBounds
+/* 0x4ee360, the explosion of a cannon ball that landed (gv_UpdateEffects): finds the buildings (ai_Buildings) whose box (d3t_GetMeshBounds
    around the world position) holds the ball's position (mode 1, weight 1 / (1 + 0.005 d)) or lies within twice a tenth of its energy
    of it (mode 2, weight 1 / (1 + (0.0002 d + 0.005) d)); of those with energy * weight > 100 the 3 strongest go to the records of out
    (the strength / 100, up to 100); starts the smoke, earth and explosion particles at the ball (bigger when a building was hit) and
@@ -655,7 +655,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
     mode = 0;
     sel = -1;
     margin = shot->energy * 0.1f;
-    bld = &ai_lpBuildings[i];
+    bld = &ai_Buildings[i];
     if (bld->id != -1 && bld->type != 0 && bld->object != 0) {
       d3_PointToWorld(bld->object, &bld->object->pos, &pos.v);
       dx = c.x - pos.x;

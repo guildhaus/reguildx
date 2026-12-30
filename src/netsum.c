@@ -2,7 +2,7 @@
    use and format. The first step towards deterministic lockstep (automated network play needs a pass / fail test):
    it shows where two machines' states part, without changing either.
 
-   What it covers: every entry of the characters (ai_Chars), the buildings (ai_lpBuildings), the objects their lists
+   What it covers: every entry of the characters (ai_Chars), the buildings (ai_Buildings), the objects their lists
    hold (table obj, by objId: each object's fields and its place in its list), the World records whose rows
    src/zig/netsum_c.zig walks from their type (the clock, the offices, the player records), the AP events
    (he_ApEvents, summed per character) and the id counters. Each entry is read into a flat row of named
@@ -68,7 +68,7 @@
 static unsigned int ns_BldId(const AIBLD *b) {
   if (b == 0)
     return 0xffffffffu;
-  if (ai_lpBuildings == 0 || b < ai_lpBuildings || b >= ai_lpBuildings + AI_MAX_BUILDINGS)
+  if (b < ai_Buildings || b >= ai_Buildings + AI_MAX_BUILDINGS)
     return NS_BAD_PTR;
   return (unsigned int)b->id;
 }
@@ -163,9 +163,9 @@ static void ns_CollectObjects(void) {
   for (i = 0; i < AI_MAX_CHARS; i++)
     if (ai_Chars[i].id != AI_NO_CHAR)
       ns_WalkList(ai_Chars[i].inventory, -1, ai_Chars[i].id, &ns_CharObjs[i]);
-  for (i = 0; ai_lpBuildings != 0 && i < AI_MAX_BUILDINGS; i++)
-    if (ai_lpBuildings[i].type != 0)
-      ns_WalkList(ai_lpBuildings[i].objList, ai_lpBuildings[i].id, -1, &ns_BldObjs[i]);
+  for (i = 0; i < AI_MAX_BUILDINGS; i++)
+    if (ai_Buildings[i].type != 0)
+      ns_WalkList(ai_Buildings[i].objList, ai_Buildings[i].id, -1, &ns_BldObjs[i]);
   qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
 }
 
@@ -297,7 +297,7 @@ static void ns_CollectWorth(void) {
     ns_Equip[i] = ns_Stall[i] = -1;
   for (i = 0; i < AI_MAX_CHARS; i++)
     ns_Worths[i] = ns_Cash[i] = -1;
-  if (ai_lpBuildings == 0 || ai_Goods == 0)
+  if (ai_Goods == 0)
     return;
   gm_SaveQueries(&q);
   for (i = 0; i < AI_MAX_CHARS; i++) {
@@ -307,8 +307,8 @@ static void ns_CollectWorth(void) {
     ns_Worths[i] = gm_GetWorth((unsigned short)i);
     ns_Cash[i] = gm_CharCash(c);
     for (b = gm_BuildQuery(1, 3, i); b != 0; b = gm_BuildNext()) {
-      ns_Equip[b - ai_lpBuildings] = gm_EquipmentValue(b, b->condition);
-      ns_Stall[b - ai_lpBuildings] = gm_StallValue(b);
+      ns_Equip[b - ai_Buildings] = gm_EquipmentValue(b, b->condition);
+      ns_Stall[b - ai_Buildings] = gm_StallValue(b);
     }
   }
   gm_RestoreQueries(&q);
@@ -548,15 +548,15 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "workSet.budget", b->workSet.budget);
   ns_Int(r, "workSet.prod", b->workSet.prod);
   ns_Int(r, "workSet.target", b->workSet.target);
-  ns_PutList(r, "objFirst", "objCount", "objAmount", "objBroken", &ns_BldObjs[b - ai_lpBuildings]);
+  ns_PutList(r, "objFirst", "objCount", "objAmount", "objBroken", &ns_BldObjs[b - ai_Buildings]);
   /* the work budget, which the round change spreads over the buildings after the renovations, every machine every
      character's (main.c main_EndRound) */
   ns_Int(r, "budget", b->budget);
   ns_Setting(r, b);
   ns_Uint(r, "mainRoom", b->mainRoom);
-  if (ns_Equip[b - ai_lpBuildings] != -1) {
-    ns_Int(r, "worth.equip", ns_Equip[b - ai_lpBuildings]);
-    ns_Int(r, "worth.stall", ns_Stall[b - ai_lpBuildings]);
+  if (ns_Equip[b - ai_Buildings] != -1) {
+    ns_Int(r, "worth.equip", ns_Equip[b - ai_Buildings]);
+    ns_Int(r, "worth.stall", ns_Stall[b - ai_Buildings]);
   }
   /* local: the production scroll position, the chimney smoke effect */
   ns_Local(r, 1);
@@ -1307,9 +1307,9 @@ static int ns_FillRow(int t, int i, NSROW *r) {
     ns_CharRow(r, &ai_Chars[i]);
     return 1;
   case NS_T_BLD:
-    if (ai_lpBuildings == 0 || ai_lpBuildings[i].type == 0)
+    if (ai_Buildings[i].type == 0)
       return 0;
-    ns_BldRow(r, &ai_lpBuildings[i]);
+    ns_BldRow(r, &ai_Buildings[i]);
     return 1;
   case NS_T_GLOB:
     ns_WorldRow(t, i, r);

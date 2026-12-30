@@ -1485,7 +1485,7 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
     return 0;
   if ((a != 0x44 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (i = 0x100; i != 0; i--) {
     if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
         gm_Query(b->objList, 2, 6, 0, ob_AELTESTENHAUT) != 0) {
@@ -1596,7 +1596,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     return 0;
   if ((a != 0x45 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (i = 0x100; i != 0; i--) {
     if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
         gm_Query(b->objList, 2, 6, 0, ob_WAHRSAGERWAGEN) != 0) {
@@ -1674,7 +1674,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   if ((a == 0x46 || a == 0) && c == 0 && v != 0 && p->kind != AICHAR_CITIZEN &&
       p->actionPoints >= 2) {
     best = 0;
-    b = ai_lpBuildings;
+    b = ai_Buildings;
     for (i = 0x100; i != 0; i--) {
       if (b->type != 0 && b->owner == p->id) {
         bt = &ai_BTypesPtr[b->type];
@@ -1756,7 +1756,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     return 0;
   if ((a != 0x47 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (i = 0; i < 0x100; i++, b++) {
     if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
         gm_Query(b->objList, 2, 6, 0, ob_AELTESTENWAGEN) != 0) {

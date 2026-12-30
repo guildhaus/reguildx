@@ -1495,7 +1495,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
   pos.y = (o->pos.y);
   pos.z = (o->pos.z);
   for (n = 0; n < 0x100; n++) {
-    rec = &ai_lpBuildings[n];
+    rec = &ai_Buildings[n];
     lo = 0;
     bt = &ai_BTypesPtr[rec->type];
     hi = 0;

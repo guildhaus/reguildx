@@ -8940,12 +8940,12 @@ static struct {
 } ai_PanelRooms[AI_MAX_BUILDINGS];
 
 unsigned short ai_PanelRoom(const AIBLD *b) {
-  int k = (int)(b - ai_lpBuildings);
+  int k = (int)(b - ai_Buildings);
 
   return ai_PanelRooms[k].set && ai_PanelRooms[k].id == b->id ? ai_PanelRooms[k].room : b->mainRoom;
 }
 void ai_SetPanelRoom(const AIBLD *b, unsigned short room) {
-  int k = (int)(b - ai_lpBuildings);
+  int k = (int)(b - ai_Buildings);
 
   ai_PanelRooms[k].id = b->id;
   ai_PanelRooms[k].set = 1;

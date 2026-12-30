@@ -1301,7 +1301,7 @@ static int cm_IsHostage(const AICHAR *c) {
   const AIBLD *b;
   int i;
 
-  for (i = 0, b = ai_lpBuildings; i < AI_MAX_BUILDINGS; i++, b++)
+  for (i = 0, b = ai_Buildings; i < AI_MAX_BUILDINGS; i++, b++)
     if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE && b->hostage == (int)c->netId)
       return 1;
   return 0;

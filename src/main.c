@@ -4100,7 +4100,7 @@ void main_SettleRound(unsigned short pl) {
   AIOBJ *o;
   AICHAR *ps;
 
-  c = ai_lpBuildings;
+  c = ai_Buildings;
   {
     for (n = 0; n < 0x100; n++, c++) {
       if (c->type != 0 && c->owner == pl) {

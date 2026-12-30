@@ -270,7 +270,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
   s58 = 0;
   s4c = 0;
   s54 = 0;
-  p = ai_lpBuildings;
+  p = ai_Buildings;
   for (i = 0; i < 0x100; i++, p++) {
     if (p->type == 0 || p->type >= 0x44 || p->owner == 0xffff)
       continue;
@@ -574,7 +574,7 @@ float ord_BuildingCapacityRatio(void) {
 
   a = 0;
   b = 0;
-  p = &ai_lpBuildings[1];
+  p = &ai_Buildings[1];
   for (i = 0; i < 0x20; i++) {
     if (p->type != 0) {
       r = &ai_BTypesPtr[p->type];
@@ -1285,9 +1285,9 @@ void gm_EndDayIncomes(unsigned flags) {
     }
   }
   for (i = 0; i < 0x100; i++) {
-    ai_lpBuildings[i].roundIncome = 0;
-    if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
-      ai_lpBuildings[i].loot = 0;
+    ai_Buildings[i].roundIncome = 0;
+    if (ai_Buildings[i].type >= 11 && ai_Buildings[i].type <= 13)
+      ai_Buildings[i].loot = 0;
   }
   /* the port's: main.c main_DayIncomes runs amt_RecalcTownOffices right after, where the original's offline game
      ran it inside the incomes */
@@ -2841,7 +2841,7 @@ AIOBJ *gm_HomeObject(AIBLD *bld) {
     o = gm_Query(bld->objList, 1, 0, 0x120);
   return o;
 }
-/* 0x4fdcb0, the home of the character c: its own building residence with the object of gm_HomeObject (out3 = its id, -1 without) and out2 = the building id; without one the next building of ai_lpBuildings (round-robin from gm_HomeSearchStart) of kind 3 / 0x16 / 0x0f. Returns the building, 0 when none */
+/* 0x4fdcb0, the home of the character c: its own building residence with the object of gm_HomeObject (out3 = its id, -1 without) and out2 = the building id; without one the next building of ai_Buildings (round-robin from gm_HomeSearchStart) of kind 3 / 0x16 / 0x0f. Returns the building, 0 when none */
 
 AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
   AICHAR *ch = c;
@@ -2862,13 +2862,13 @@ AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
   }
   i = gm_HomeSearchStart;
   for (; n != 0; n--) {
-    if (ai_lpBuildings[i].type != 0) {
-      type = &ai_BTypesPtr[ai_lpBuildings[i].type];
+    if (ai_Buildings[i].type != 0) {
+      type = &ai_BTypesPtr[ai_Buildings[i].type];
       if (type->kind == 3 || type->kind == 0x16 || type->kind == 0x0f) {
         gm_HomeSearchStart = i + 1;
         *out3 = -1;
-        *out2 = ai_lpBuildings[i].id;
-        return &ai_lpBuildings[i];
+        *out2 = ai_Buildings[i].id;
+        return &ai_Buildings[i];
       }
     }
     i = (i + 1) % 256;
@@ -3290,7 +3290,7 @@ int gm_RichestWorth =
 float gm_BirthChance[6] = {
     0.240015402f,  0.222200006f, 0.125f, 0.0555500016f,
     0.0138499998f, 0.0f}; /* 0x617734, a float per number of children / relatives */
-AIBLD *ai_lpBuildings;                          /* 0x889f74, the buildings ( */
+AIBLD ai_Buildings[AI_MAX_BUILDINGS]; /* the original's heap block 0x889f74 */
 signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */
 int gm_GoodBld[732];                /* 0x919f80 */
 AIGOOD *ai_Goods;                        /* 0x91aaf0, the object prototypes ( */

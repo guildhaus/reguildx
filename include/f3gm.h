@@ -54,7 +54,7 @@ void gm_AssignBuilding(struct AIBLD *b, unsigned master,
                        unsigned own); /* 0x502b60 */
 
 void gm_ClearBuildings(
-    void); /* 0x4fe7f0, clears the 0x100 records of ai_lpBuildings */
+    void); /* 0x4fe7f0, clears the 0x100 records of ai_Buildings */
 float gm_Mix2(float u, float v); /* 0x504e80 */
 void gm_ClearObjects(
     void); /* 0x4fe830, returns the instances of live owners and clears the 0x5008-record table */

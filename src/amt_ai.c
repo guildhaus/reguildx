@@ -1154,7 +1154,7 @@ int ai_PickActionBuilding(AICHAR *p, int a, __int64 mask, float lo, float hi,
         return 0;
       break;
     }
-    b = &ai_lpBuildings[j];
+    b = &ai_Buildings[j];
     if (b->type != 0 && ai_PassesBuildingFilter(p, &q, b) != 0 &&
         (!win || (r = gm_Liking(b->owner, p->id, 1),
                   !(r < q.likingMin) && !(r > q.likingMin)))) {
@@ -1191,7 +1191,7 @@ int ai_PickActionBuildings(AICHAR *p, int a, __int64 mask, float lo, float hi,
   j = util_Random(0x100);
   max = n;
   while (cnt < max && k != 0) {
-    b = &ai_lpBuildings[j];
+    b = &ai_Buildings[j];
     if (b->type != 0 && ai_PassesBuildingFilter(p, &q, b) != 0 &&
         (!win || (r = gm_Liking(b->owner, p->id, 1),
                   !(r < q.likingMin) && !(r > q.likingMin)))) {

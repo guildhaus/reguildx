@@ -326,7 +326,7 @@ void ai_MasterUpdate(AICHAR *c) {
   if (ai_WorksForMaster(c) && (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
     region = ai_SharedBegin(AI_PART_CHARS);
     execute = 0;
-    for (n = 0x100, b = ai_lpBuildings; n; n--, b++) {
+    for (n = 0x100, b = ai_Buildings; n; n--, b++) {
       if (b->type) {
         lo = 0;
         hi = 0;
@@ -1689,7 +1689,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
     if (max == 0.0f)
       max = 1.0f;
     best = 0;
-    bb = ai_lpBuildings;
+    bb = ai_Buildings;
     for (t = 256; t; t--, bb++) {
       if (!bb->type)
         continue;
@@ -1945,7 +1945,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       best = 0;
       /* the port's: the human of the master's home machine (ai_CalcAngriff) */
       me = ai_HomePlayer(ch);
-      bb = ai_lpBuildings;
+      bb = ai_Buildings;
       for (t = 256; t; t--, bb++) {
         if (!bb->type)
           continue;
@@ -2068,7 +2068,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     if (max == 0.0f)
       max = 1.0f;
     best = 0;
-    bb = ai_lpBuildings;
+    bb = ai_Buildings;
     for (t = 0; t < 256; t++, bb++) {
       if (bb->type) {
         r = gm_BuildingClass(bb->type);
@@ -2233,7 +2233,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       best = 0;
       /* the port's: the human of the master's home machine (ai_CalcAngriff) */
       me = ai_HomePlayer(ch);
-      bb = ai_lpBuildings;
+      bb = ai_Buildings;
       for (t = 0; t < 256; t++, bb++) {
         if (bb->type) {
           bt = &ai_BTypesPtr[bb->type];
@@ -3550,7 +3550,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
     }
   }
   k = 0;
-  bld = ai_lpBuildings;
+  bld = ai_Buildings;
   do {
     if (gm_BuildingClass(bld->type) == 2) {
       o = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE, 6);
@@ -3595,7 +3595,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
       }
     }
     k++;
-    bld = &ai_lpBuildings[k];
+    bld = &ai_Buildings[k];
   } while (k < 256);
   for (i = 0; i < ai_NSlots; i++) {
     for (j = 0; j < ai_NEntries_pt7; j++) {

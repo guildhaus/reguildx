@@ -3025,7 +3025,7 @@ void he_RunSpying(HEEVENT *e) {
     idx = s->spyingCursor;
     n = 0x100;
     do {
-      bld = &ai_lpBuildings[idx];
+      bld = &ai_Buildings[idx];
       bt = &ai_BTypesPtr[bld->type];
       hi = 0;
       lo = 0;

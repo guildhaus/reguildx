@@ -276,10 +276,7 @@ int gm_LoadTables(char *root) {
   ai_BTypesPtr = (AIBTYPE *)mem_Alloc(AI_BUILDING_TYPES * sizeof(AIBTYPE), "f3_gm:lpGebaeudePROT");
   if (ai_BTypesPtr == 0)
     return -1;
-  ai_lpBuildings = mem_Alloc(AI_MAX_BUILDINGS * sizeof(AIBLD), "f3_gm:lpGebaeudeINST");
-  memset(ai_lpBuildings, 0, 0x100 * sizeof(AIBLD));
-  if (ai_lpBuildings == 0)
-    return -2;
+  memset(ai_Buildings, 0, sizeof(ai_Buildings));
   sprintf(path, "%s%s", root, "A_Geb.dat");
   f = fopen(path, "rb");
   if (f == 0)
@@ -331,9 +328,9 @@ void gm_ClearBuildings(void) {
   int i;
 
   for (i = 0; i < AI_MAX_BUILDINGS; i++)
-    if (ai_lpBuildings[i].type != 0)
-      gm_FreeBuilding(&ai_lpBuildings[i]);
-  memset(ai_lpBuildings, 0, AI_MAX_BUILDINGS * sizeof(AIBLD));
+    if (ai_Buildings[i].type != 0)
+      gm_FreeBuilding(&ai_Buildings[i]);
+  memset(ai_Buildings, 0, AI_MAX_BUILDINGS * sizeof(AIBLD));
   ai_ResetPanelRooms();
 }
 /* 0x4fe830, runs through the object instances (0x5008 records of 0x43 bytes: word +0 the prototype, int +6 the owner id): the owner (found by 0x4fea50 as a building / object / character) gets the instance back (0x4ffff0 on its list at +0x5d / +0x14 / +0x178), an instance without a live owner is freed (0x500080); then the table is cleared */
@@ -424,10 +421,7 @@ void gm_Free(void) {
     mem_Free(ai_BTypesPtr);
     ai_BTypesPtr = 0;
   }
-  if (ai_lpBuildings != 0) {
-    mem_Free(ai_lpBuildings);
-    ai_lpBuildings = 0;
-  }
+  memset(ai_Buildings, 0, sizeof(ai_Buildings));
   if (ai_Goods != 0) {
     mem_Free(ai_Goods);
     ai_Goods = 0;
@@ -465,7 +459,7 @@ int gm_FindById(AIBLD **bld, AIOBJ **obj, AICHAR **chr, int id) {
     }
     if (bld != 0) {
       i = 0;
-      b = ai_lpBuildings;
+      b = ai_Buildings;
       do {
         if (b->type != 0 && b->id == id) {
           *bld = b;
@@ -1590,7 +1584,7 @@ int gm_CollectOffers(int goods) {
   if (ai_BTypesPtr == 0)
     return 1;
   f3gmt_NOffers_cnt = 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (k = 0; k < 0x58; k++, b++) {
     if (b->type == 0)
       continue;
@@ -1687,14 +1681,14 @@ AIBLD *gm_FindTownKontor(int p) {
   }
   return 0;
 }
-/* 0x501030, the next building of the query gm_BuildQuery (0x501190) started: walks the cursor gm_BQCursor over the used records of ai_lpBuildings and returns the first that matches every set criterion (type, id, master, owner, the class of its type; gm_BQStopFirst takes any); 0 when the table ends (the cursor is cleared) or more than 0x100 records were tested */
+/* 0x501030, the next building of the query gm_BuildQuery (0x501190) started: walks the cursor gm_BQCursor over the used records of ai_Buildings and returns the first that matches every set criterion (type, id, master, owner, the class of its type; gm_BQStopFirst takes any); 0 when the table ends (the cursor is cleared) or more than 0x100 records were tested */
 
 struct AIBLD *gm_BuildNext(void) {
   char m;
   AIBLD *end;
 
   m = 0;
-  end = ai_lpBuildings + 0x100;
+  end = ai_Buildings + 0x100;
   if (ai_BTypesPtr == 0)
     return 0;
   if (gm_BQTested > 0x100)
@@ -1710,7 +1704,7 @@ struct AIBLD *gm_BuildNext(void) {
   }
   /* @original end computed again after the walks (no code: VC6 reuses the value); the statement keeps the
      first-call walk's exit jumping to the shared end check instead of threading it into a return-0 copy */
-  end = ai_lpBuildings + 0x100;
+  end = ai_Buildings + 0x100;
   if (gm_BQCursor >= end)
     return 0;
   for (;;) {
@@ -1761,7 +1755,7 @@ struct AIBLD *gm_BuildNext(void) {
   }
   return gm_BQCursor;
 }
-/* 0x501190, starts a building query and returns its first match (gm_BuildNext): resets the criteria, then reads n (kind, value) pairs: 0 the type, 1 the id, 2 a name (copied to gm_BQName, never tested), 3 the master id, 4 the owner, 5 the class of the type, 6 stop at the first (no value); the cursor starts at ai_lpBuildings. Used all over the exe (gm_BuildQuery(1, 5, 10) ..) */
+/* 0x501190, starts a building query and returns its first match (gm_BuildNext): resets the criteria, then reads n (kind, value) pairs: 0 the type, 1 the id, 2 a name (copied to gm_BQName, never tested), 3 the master id, 4 the owner, 5 the class of the type, 6 stop at the first (no value); the cursor starts at ai_Buildings. Used all over the exe (gm_BuildQuery(1, 5, 10) ..) */
 
 struct AIBLD *gm_BuildQuery(int n, ...) {
   va_list ap;
@@ -1807,7 +1801,7 @@ struct AIBLD *gm_BuildQuery(int n, ...) {
     }
     va_end(ap);
   }
-  gm_BQCursor = ai_lpBuildings;
+  gm_BQCursor = ai_Buildings;
   return gm_BuildNext();
 }
 /* 0x5012b0, the first free record of the building table (0x100 records of 0xa9 bytes), 0 when it is full */
@@ -1815,8 +1809,8 @@ struct AIBLD *gm_BuildQuery(int n, ...) {
 AIBLD *gm_FindFreeBuilding(void) {
   AIBLD *end, *b;
 
-  end = ai_lpBuildings + 0x100;
-  for (b = ai_lpBuildings; b < end; b++) {
+  end = ai_Buildings + 0x100;
+  for (b = ai_Buildings; b < end; b++) {
     if (b->type == 0)
       break;
   }
@@ -1974,7 +1968,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     if (*name != 0) {
       strcpy(t.cand, txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (k * 0xe + i)]);
       for (j = 0; j < 0x100; j++) {
-        if (ai_lpBuildings[j].type != 0 && strcmp(ai_lpBuildings[j].name, t.cand) == 0)
+        if (ai_Buildings[j].type != 0 && strcmp(ai_Buildings[j].name, t.cand) == 0)
           break;
       }
       if (j < 0x100)
@@ -2275,14 +2269,14 @@ struct AIBLD *gm_FindBuildingById(int id) {
   AIBLD *p;
 
   i = 0;
-  p = ai_lpBuildings;
+  p = ai_Buildings;
   while (p->type == 0 || p->id != id) {
     i++;
     p++;
     if (i >= 0x100)
       return 0;
   }
-  return &ai_lpBuildings[i];
+  return &ai_Buildings[i];
 }
 /* 0x502060, the number of the building kind with the name (case-insensitive; the name is at +1 of each 0x24d-byte record), 0 when none */
 
@@ -4612,7 +4606,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
     return -1;
   ai_RestartMission(ca);
   for (j = 0; j < 0x100; j++) {
-    bl = &ai_lpBuildings[j];
+    bl = &ai_Buildings[j];
     if (bl->type != 0 && gm_BuildingClass(bl->type) == 2 && bl->owner == ca->id)
       gm_AssignBuilding(bl, ai_TownChar->id, ai_TownChar->id);
   }
@@ -7487,7 +7481,7 @@ float gm_Liking(unsigned a, unsigned b, int c) {
   rel = (f3gmt_Relations_tbl[a][b] + 0x7f) *
         0.003921569f; /* the relation -127 .. 128 as 0 .. 1 */
   sum += rel * 100.0f;
-  bp = ai_lpBuildings;
+  bp = ai_Buildings;
   i = 0;
   best = 0;
   for (; i < 0x100; i++, bp++) {
@@ -7674,7 +7668,7 @@ int gm_Homeless(AICHAR *c) {
 
   if (c->heldRounds == 0)
     return 0;
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   for (i = 0; i < 0x100; i++) {
     if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE &&
         b->hostage == (int)c->netId)

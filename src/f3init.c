@@ -2227,7 +2227,7 @@ void init_OpenTown(void) {
     do {
       if (ok)
         break;
-      b = &ai_lpBuildings[k];
+      b = &ai_Buildings[k];
       if (b->type != 0 && b->owner == 0xffff) {
         cl = &ai_BTypesPtr[b->type];
         for (j = 0; j < 6; j++) {
@@ -2338,7 +2338,7 @@ void init_OpenTown(void) {
   }
   nch = 0;
   for (k = 0; k < 0x100; k++) {
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     if (b->type != 0 && b->owner == 0xffff) {
       cl = &ai_BTypesPtr[b->type];
       bk = cl->kind;
@@ -2416,7 +2416,7 @@ void init_OpenTown(void) {
   for (k = 0; k < 0x100; k++) {
     unsigned short o;
 
-    b = &ai_lpBuildings[k];
+    b = &ai_Buildings[k];
     cl = &ai_BTypesPtr[b->type];
     o = b->owner;
     if (o != 0xffff && (cls[cl->kind] == 2 || cls[cl->kind] == 1) &&
@@ -3163,7 +3163,7 @@ void init_NameBuildings(void) {
 
           strcpy(one,
                  txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (i + b->type * 0xe)]);
-          bl = ai_lpBuildings;
+          bl = ai_Buildings;
           for (j = 0; j < 0x100; j++, bl++) {
             if (bl->type != 0 && strcmp(bl->name, one) == 0)
               break;
@@ -3273,7 +3273,7 @@ void init_GiveFirstPlayerBuildings(void) {
       break;
     c += 1;
   }
-  b = ai_lpBuildings;
+  b = ai_Buildings;
   while (1) {
     if (b->type != 0 &&
         ((gm_BuildingClass(b->type) == 1 || gm_BuildingClass(b->type) == 4 ||

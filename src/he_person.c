@@ -3487,7 +3487,7 @@ void he_BeginPlague(HEEVENT *e) {
   e->end = ai_Clock;
   i = util_Random(0x100);
   do {
-    b = &ai_lpBuildings[i];
+    b = &ai_Buildings[i];
     if (ai_BTypesPtr[b->type].kind == gt_KIRCHE) {
       p->plagueWalk = util_Random(0x100);
       p->plagueStep = ai_RandomStrides[util_Random(0x10)];
@@ -3599,7 +3599,7 @@ void he_RunPlague(HEEVENT *e) {
     n = 0x100;
     k = p->plagueWalk;
     do {
-      o = &ai_lpBuildings[k];
+      o = &ai_Buildings[k];
       hi = 0;
       bt = &ai_BTypesPtr[o->type];
       lo = 0;
@@ -5268,7 +5268,7 @@ void he_RunPopulation(HEEVENT *e) {
     n = 0x100;
     i = util_Random(0x100);
     while (found == 0 && n != 0) {
-      b = &ai_lpBuildings[i];
+      b = &ai_Buildings[i];
       if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG &&
           ord_GetKindRecord(b->type, &kind) != 0 &&
           (unsigned short)b->residents < kind.residents)
@@ -5340,7 +5340,7 @@ void he_RunPopulation(HEEVENT *e) {
       n = 0x100;
       j = util_Random(0x100);
       while (found == 0 && n != 0) {
-        b = &ai_lpBuildings[j];
+        b = &ai_Buildings[j];
         if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG &&
             ord_GetKindRecord(b->type, &kind) != 0 &&
             (unsigned short)b->residents < kind.residents)
@@ -5710,7 +5710,7 @@ void he_RunDarkCorner(HEEVENT *e) {
     idx = d->darkCornerCursor;
     n = 0x100;
     do {
-      bld = &ai_lpBuildings[idx];
+      bld = &ai_Buildings[idx];
       lo = 0;
       bt = &ai_BTypesPtr[bld->type];
       hi = 0;
@@ -6320,7 +6320,7 @@ void he_StartReaper(HEEVENT *e) {
   n = 0x100;
   k = e->reaperNext;
   do {
-    o = &ai_lpBuildings[k];
+    o = &ai_Buildings[k];
     hi = 0;
     bt = &ai_BTypesPtr[o->type];
     lo = 0;
@@ -6409,7 +6409,7 @@ void he_RunReaper(HEEVENT *e) {
       n = 0x100;
       k = e->reaperNext;
       do {
-        o = &ai_lpBuildings[k];
+        o = &ai_Buildings[k];
         lo = 0;
         bt = &ai_BTypesPtr[o->type];
         hi = 0;
@@ -6701,7 +6701,7 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
     gm_FindById(&bld, 0, 0, tgt);
     if (bld == 0)
       return -1;
-    idx = bld - ai_lpBuildings;
+    idx = bld - ai_Buildings;
     cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_WALKING, 0);
     slot->chr = ch->netId;
     slot->target = tgt;
@@ -6838,7 +6838,7 @@ void he_StepWalk(HEWALKSLOT *s) {
     budget = s->step;
     idx = (idx + budget) % 0x100;
     do {
-      b = &ai_lpBuildings[idx];
+      b = &ai_Buildings[idx];
       if (b->type != 0) {
         bt = &ai_BTypesPtr[b->type];
         lo = 0;
