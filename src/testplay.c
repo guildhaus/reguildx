@@ -2495,8 +2495,8 @@ static int tp_Guards(int *ids) {
    fought, sure to lose their weapons when it ends (LOSSFIGHT: cmfight.c cm_FightWeaponLoss, AICHAR.b1c5 10 in 10), on a
    building (G28REC.fight.flags 2) without defenders, which its attackers take at once (CAPTURE, AICAPTURE), and the
    pass's fight from the guards' building, which makes it theirs, against defenders wounded to a twentieth of their
-   life (GUARDFIGHT) */
-enum { TP_FIGHT_PLAIN, TP_FIGHT_WORN, TP_FIGHT_CAPTURE, TP_FIGHT_GUARDS };
+   life (GUARDFIGHT), and HOSTFIGHT's with its first guard armed with a pot alone, which he throws (BOMBFIGHT) */
+enum { TP_FIGHT_PLAIN, TP_FIGHT_WORN, TP_FIGHT_CAPTURE, TP_FIGHT_GUARDS, TP_FIGHT_BOMBS };
 /* the choices the test player makes in CAPTURE's end dialogs (cm_MessageBox's value), by their target building's
    id, the last first */
 #define TP_CAPTURES 8
@@ -2560,6 +2560,10 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d, %d guards, %d workers, flags %d, target %d)", line,
                lead->netId, lead->kind, other->netId, other->kind, na, nd, party.fight.flags, party.thing);
+  if (kind == TP_FIGHT_BOMBS && (c = gm_FindChar(party.fight.attackers[0])) != 0) {
+    cm_DiscardWeapons(c);
+    cm_SendExSellObject(c->netId, -1, ob_TOPFGRANATE, 1, ai_TownSlot, 0);
+  }
   if (kind == TP_FIGHT_WORN || kind == TP_FIGHT_GUARDS) {
     for (i = 0; i < 32; i++) {
       int id = i < 16 ? party.fight.attackers[i] : party.fight.defenders[i - 16];
@@ -3349,8 +3353,12 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_HOSTFIGHT:
   case TP_LOSSFIGHT:
+  case TP_BOMBFIGHT:
     tp_SendFight(line, tp_OtherPlayer(st->args[0]), tp_OtherPlayer(st->args[1]),
-                 st->cmd == TP_LOSSFIGHT ? TP_FIGHT_WORN : TP_FIGHT_PLAIN, 0, 0);
+                 st->cmd == TP_LOSSFIGHT   ? TP_FIGHT_WORN
+                 : st->cmd == TP_BOMBFIGHT ? TP_FIGHT_BOMBS
+                                           : TP_FIGHT_PLAIN,
+                 0, 0);
     return;
   case TP_CAPTURE:
     tp_SendCapture(st, line);

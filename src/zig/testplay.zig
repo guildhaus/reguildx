@@ -198,6 +198,9 @@
 //!                                  for the dead and moves those standing out of their building
 //!   LOSSFIGHT <a> <d>              HOSTFIGHT's fight, its fighters marked as having fought with a sure weapon loss
 //!                                  (AICHAR.b1c5 10): computers' fight decided at once takes their weapons
+//!   BOMBFIGHT <a> <d>              HOSTFIGHT's fight, its first guard's weapons given up for a thrown bomb (a pot,
+//!                                  ob_TOPFGRANATE) for good, which he throws at the defenders in a computer's attack
+//!                                  (cmfight.c cm_ThrowGrenade, cm_UpdateGrenades: the crater in the fight's floor)
 //!   CAPTURE <type>.<n> <choice>    half an hour later the player's attack on the building of any owner but him, its
 //!                                  owner defending without fighters (G28REC.fight.flags 2): the attack wins at once,
 //!                                  and the player's choice in its end dialog is <choice> (the box's value: 1 the
@@ -622,6 +625,7 @@ pub const commands = [_]Command{
     .{ .name = "DAMAGED", .sig = "av", .player = false },
     .{ .name = "OPINION", .sig = "bv", .player = false },
     .{ .name = "STAYED", .sig = "b", .player = false },
+    .{ .name = "BOMBFIGHT", .sig = "vv", .player = false },
 };
 
 pub const max_steps = 256;

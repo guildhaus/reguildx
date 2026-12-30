@@ -900,7 +900,7 @@ CMGRENADE *cm_ThrowGrenade(D3VECTOR *p, int x, int y) {
    slots */
 
 int cm_UpdateGrenades(void) {
-  int cnt;
+  int cnt, k;
   AIWEAPON *w;
   struct D3SM *g;
   CMGRENADE *rec;
@@ -943,11 +943,13 @@ int cm_UpdateGrenades(void) {
     d3t_CreateEarth(0, &a.v, 0x1e, 5.0f, 2.5f, 1.0f, 3.0f, -3.0f, 4.0f, 7.0f,
                     8.0f, col);
     d3t_CreateExplosion(0, &a.v, 0x1e, 70.0f, 50.0f, 20.0f, 60.0f, 0x3c);
-    /* @original the cell index reads x through the table and y through rec: written this way VC6 keeps the
-       index as one value for both arrays */
-    if (d3_Terrain->types[cm_GrenadesArr[i].x + rec->y * d3_Terrain->size] != 0) {
-      d3_Terrain->height[cm_GrenadesArr[i].x + rec->y * d3_Terrain->size] -= 5;
-      d3_Terrain->types[rec->x + rec->y * d3_Terrain->size] = 0;
+    /* @original 0x4ce830 indexed the floor map (64 points a side) with the walk map's cell (128 a side), past the
+       floor's end once the cell lies beyond its half: the port scales the cell to the floor's, so that the crater
+       is where the bomb fell */
+    k = rec->x * d3_Terrain->size / g->size + rec->y * d3_Terrain->size / g->size * d3_Terrain->size;
+    if (d3_Terrain->types[k] != 0) {
+      d3_Terrain->height[k] -= 5;
+      d3_Terrain->types[k] = 0;
       d3fl_MakeDivide(d3_Terrain);
       d3fl_MakeLight(d3_Terrain);
     }
