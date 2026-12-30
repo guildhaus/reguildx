@@ -71,7 +71,8 @@
 # intimidation of player 0, two affairs with the town's first two free people of the other sex, and the first one
 # ended at noon, the second paying daily; the affair against the second's lover follows, after which no affair runs
 # until her next day. In the year 2 player 0 insults the player (p0.txt), whose duel challenge
-# the player takes up: the duel would be the next morning, after the run. The player's insult letter of player 0,
+# the player takes up, answering twice in the minute, the second answer refused as stale: the duel would be the next
+# morning, after the run. The player's insult letter of player 0,
 # sent as if before that quarrel began (LATEINSULT), is refused on arrival, as both quarrel; its end leaves their
 # quarrel's marks, so the panel offers no insult after it. Before it the player ends the quarrels a computer's insult
 # may have brought it (PEACE), as player 0 does.
@@ -186,7 +187,7 @@ year 2 08:58 PEACE expect applied
 year 2 09:02 LATEINSULT 0 expect issued
 year 2 09:10 INSULT 0 expect skipped
 year 2 09:20 ANSWER 70 0 expect applied
-year 2 09:22 ANSWER 70 0 expect skipped
+year 2 09:20 ANSWER 70 0 expect refused Stale
 year 2 13:30 ANSWER 37 0 expect applied
 year 2 13:30 ANSWER 37 1 expect refused Stale
 year 2 13:32 ANSWER 37 0 expect skipped
