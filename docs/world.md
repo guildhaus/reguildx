@@ -1,0 +1,165 @@
+# The World
+
+The game's state falls into six kinds by who computes it and who keeps it. Only the World is the shared game: what
+every machine of a game computes alike from the same inputs (docs/lockstep.md). The lists below name where each
+piece lives; netsum is src/netsum.c (docs/testing.md), the save is ls.c `ls_SaveGameTo` (docs/saves.md).
+
+## The kinds
+
+- **World**: the shared game: records, counters, generators, clocks. Changes: only at a message point, alike on every
+  machine. Saved: the shared part. netsum: in the total.
+- **Derived**: computed from the World and the Assets alone, alike on every machine. Changes: rebuilt by the code that
+  reads it, or after a load. Saved: no, or rebuilt on load from what is. netsum: as a check, where hashed.
+- **Assets**: the game's data, read from the install's files at the start or at a game's setup. Changes: never by play.
+  Saved: no. netsum: no.
+- **View**: one machine's presentation and its player's own interface: camera, interiors, windows, news boxes, the
+  bodies' drawing. Changes: by the frames and the local player. Saved: the local trailer, or not at all. netsum: local
+  (`loc`) or not at all.
+- **Session**: the network session and this machine's place in it: who plays where, the message queues. Changes: by the
+  session's system messages. Saved: the header and the queues, reset for a network game. netsum: the player count only.
+- **Scratch**: a call's or a minute's temporaries. Changes: within the call. Saved: no. netsum: no.
+
+The rules:
+- A World value is read and written only by shared code (docs/simulation.md): never from a frame, a window or the
+  local player. A World record names another World record by its id, never by a pointer: slots and addresses are
+  each machine's.
+- A Derived value is never the only copy of anything: it can be thrown away and rebuilt from the World.
+- A View value never feeds back into the World (docs/lockstep.md, presentation never feeds back).
+- A Session value is alike on every machine where netsum or a message reads it, but it is not the game: a loaded
+  network game starts a new session.
+
+## The globals
+
+- `ai_Chars` (AICHAR x 768): World, but the fields below. In f3gmt.c; save: `ls_WriteCharacters`, by fields; netsum:
+  table `chars`.
+- `ai_lpBuildings` (AIBLD x 256, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteBuildings`, by fields;
+  netsum: table `bld`.
+- `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
+  netsum: table `obj`, by objId.
+- `amt_Table_tbl` (AMTOFFICE x 42): World. In amt.c; save: `amt_SaveAemter`; netsum: table `off`.
+- `gm_PlayerRecsArr` (AIPLAYERREC x 16): World, but the camera and the odds (View). In f3gmt.c; save:
+  `ls_WritePlayerRecords`; the trailer; netsum: table `plr`.
+- `he_Evts` (AIJOB x 0x400): World; a news box (`HE_MESSAGEBOX`) is View. In main.c; save: `ls_WriteEventTables`, by id;
+  the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
+- `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
+- `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
+- `cm_Parties_arr` (CMPARTY x 96): World, but `runsHere`, `form` (View). In cmscene.c; save: `ls_WriteParties`; netsum:
+  table `party`.
+- `cm_PartyRuns`: World. In cmscene.c; save: `RGXSTAT1`; netsum: in `party`.
+- `gm_Markets` (GMMARKET x 5): World. In f3gmt.c; save: `ls_WritePlayerSlots`; netsum: table `mkt`.
+- `ai_Towns` (GMTOWN x 4): World. In f3gmt.c; save: `ls_WritePlayerSlots`; the header; netsum: `currency` in `glob`.
+- `f3gmt_Relations_tbl`, `ai_RelationMem_arr`: World. In f3gmt.c, f3gm.c; save: `ls_WriteRelations`; netsum: in `chars`,
+  by row.
+- `ai_Crimes`, `ai_Evidence`, `ai_NextCrimeId`: World. In amt.c, gs.c; save: `gv_WriteCrimes`; netsum: `glob`.
+- `gv_Decisions` (the laws): World. In gs.c; save: `gv_WriteCrimes`, the current values; netsum: `laws` in `glob`.
+- `ai_Time_rec`: World. In f3gmt.c; save: the header; the globals; netsum: table `time`.
+- `tb_GameTicks`: World. In tb.c; save: `RGXTICK1`; netsum: `gameTick` in `glob`.
+- `ai_NextObjectId`, `ai_EventId`, `ai_NextPartyId`: World. In f3gmt.c, main.c; save: the globals; netsum: `glob`.
+- `ai_NextCharNumber`, `ai_NextPlayerNumber`, `ai_CharCount`, `ai_TownChar`, `ai_TownSlot`: World. In f3gmt.c; save: the
+  globals (`ai_TownChar` by netId); netsum: `ownPlayer`, `currency`.
+- `ai_UpdateInfo`: World. In ai.c; save: the globals, whole; netsum: no.
+- simrng, the AI's streams, `ai_nSeedMission`: World. In src/zig/simrng.zig, cm.c; save: `RGXSTAT1`; netsum: `simRng`,
+  `aiRng.*`.
+- the animals (`anm_Animals`, their generator and clocks): World. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
+- the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
+- `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT1`; netsum: `glob`.
+- `sv_WinterWx_idx`, `sv_Weather`: World. In sv.c; save: `ls_WriteEnvironment`; netsum: `winterWx`, `clouds`.
+- `ai_EffectState` (the wind): World. In shot.c; save: `ai_SaveWind`; netsum: `windAngle`.
+- `gv_Effects` (the cannon balls), `gv_Cannon`, `gv_LastTime`: World; a ball's flag 1 (the shooter's machine) Session.
+  In gv.c, amt.c; save: `gv_WriteEffects`; the flights in `RGXSTAT1`; netsum: `cannonBalls`.
+- `ai_CannonShot`: World. In amt_ai.c; save: no; netsum: `cannonShot`.
+- `ai_WalkSteps`, `ai_WalkX` .. `ai_WalkSeed` (the alchemist candidates): World. In ahm.c; save: `ahm_SaveWalk`; netsum:
+  `candidate*`.
+- `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In hmt.c; save:
+  `hmt_Save`; netsum: `hmt*`.
+- `hst_KeyFirst`, `hst_KeyLast`, `hst_KeyNext`, `hst_Lists`, `hst_TextsOn`: World. In hst.c; save: `ls_WriteHistory`;
+  netsum: `hstKey*`.
+- `ai_Grid` (the crime grid): World; its average and sums Derived. In ord.c; save: `ls_WriteStatistics`; netsum:
+  `crimeGrid`.
+- `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`: World. In f3gm.c; save: `ls_WriteStatistics`; netsum: `rating*`.
+- `ord_StatisticsInfo`, `ord_StatisticsClockRec`, `ord_StatisticsHistory_arr`: World. In ord.c, f3gm.c; save:
+  `ls_WriteStatistics`; netsum: `statistics`.
+- `ord_MessageRecord` (the disasters): World. In ord.c; save: `ls_WriteStatistics`; netsum: `disasters`.
+- `gm_IncomeHistory`: World. In gv.c; save: `ls_WriteStatistics`; netsum: `incomeHistory`.
+- `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
+- `ai_Missions`, `ai_MissionMode`: World. In mission.c, main.c; save: `ai_SaveMissions`; netsum: no.
+- `ai_Settings` (AIPRODSETTING chain, heap): World, but `rotate` (Derived) and `next`. In lcmap.c; save:
+  `ai_SaveSettings`; netsum: `setting.*` in `bld`.
+- `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
+  netsum: no.
+- `ai_NSites`, `ai_Bauplaetze` (the building sites): World. In rdroad.c; save: `ls_WriteBuildings`; netsum: no.
+- `cm_Sim`, `cm_FightStores`, `cm_FightersTbl`, `cm_FightCuts`, `cm_Bombs` (the fights) and their outcomes: World. In
+  cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
+- `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
+  ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
+- the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the
+  lights' blend, the paths. In d3_fl.c, d3_wr_io.c; save: `d3_SaveScene`, the shared form; netsum: a fight's `ground`,
+  `walkMap`.
+- `veg_NextId`: Derived: recounted from the plants on load. In rd.c; save: no; netsum: `plantId`.
+- `f3gm_ObjectCount`: Derived: the object records in use. In f3gmt.c; save: no: set by the reader; netsum:
+  `objectsInUse`.
+- `ai_DefaultEffect`: Derived: from the wind. In shot.c; save: no; netsum: `windScale`.
+- the humans' worth (`gm_GetWorth`): Derived. In f3gmt.c; save: the header's; netsum: `worth*`.
+- `ai_BTypesPtr`, `ai_Goods`, `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In f3gmt.c,
+  amt.c, gm_jobs.c; save: no; netsum: no.
+- `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets, shuffled by the World's walk. In ahm.c; save: no: shuffled again
+  on load; netsum: `candidateTable`.
+- `ai_PlayerId`: Session: this machine's player. In main.c; save: the trailer; the shared part has the first human's;
+  netsum: `ownKind`, local.
+- `ai_NumPlayers`, `ai_NetPlayer`: Session. In main.c, cm.c; save: the header; netsum: `numPlayers`.
+- `cm_RxPoolArr`, `cm_SendRing`, `cm_TxStates_tbl`, `cm_SaveAcks`, the last ids: Session. In cm.c, ls.c; save:
+  `ls_WriteMessageQueues`, reset in a network game; netsum: no.
+- `ai_Difficulty`, `ls_SaveSlot`, `ai_ScrImage_arr`: Session. In main.c, ls.c; save: the header; netsum: no.
+- `d3if_MegaCam`, `ai_PlayerBuilding`, `sv_PanelShown`, `ai_Bookmarks`, `he_QuickList`: View. In d3_interface.c, sv.c,
+  svtip.c, main.c; save: the trailer; netsum: no.
+- rand(): View: each machine's own draws. In the C runtime; save: the trailer; netsum: `rnd`, beside the total.
+- netsum's tables, the global searches' cursors, the save's screen shot: Scratch. In netsum.c, f3gmt.c, ls.c; save: no;
+  netsum: no.
+
+## The records' fields that are not World
+
+- AICHAR `kind` (PLAYER on its own machine, NETPLAYER on the others): Session. Written as the first human's machine has
+  it; hashed as one kind, the raw kind local.
+- AICHAR `scene` (CHARACTER *): View pointer to a World body. Written as the body's place in the save's order.
+- AICHAR `workplace`, `residence` (AIBLD *), `job` (AIJOB *): World, as pointers. Written as ids.
+- AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.
+- AICHAR the job state outside an owned business, a human's own job: View. Hashed local.
+- AIBLD `objList` (AIOBJ *): Derived. Rebuilt from `ownerId` on load.
+- AIBLD `object` (D3OBJECT *), `prodScroll`, `smokeEffect`, `travel30`: View. Not written; hashed local or not at all.
+- AIBLD a bank's `credits`: View: the machine's player's offers. The trailer; hashed local.
+- AIBLD `plants` (G15PLANT x 64), `yard` (GVYARD), `ahm` (AHMREC): World blocks of the building, heap. Written by
+  fields; a plant's `obj` is View.
+- AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
+- AIOBJ `list`, `next`: Derived. Rebuilt on load.
+- AIOBJ `obj`, `sceneObj` (D3OBJECT *): View. Not written.
+- AIOBJ `cart.job24` (AIJOB *): Derived: its transport event. Written 0, found again on load.
+- AIOBJ `cart.route` (RTPOINT list): World block of the cart, heap. `rt_SaveRoutes`, by fields.
+- AIJOB `slot`, `gfx`; `exSlot`: View; Session (the send slot). Not written; hashed local.
+- AIJOB `text`: World, heap. Written by value.
+- AIJOB the tail's pointers (`reaper`, `msgBoxVoice`, `researchAlwin`, `harvestScript`, `meetSceneObj`, `effectObj`):
+  View. Zeroed, or written raw and set again on load; hashed local.
+- CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.
+- AIPLAYERREC `camAngle`, `camPos`, `camRot`, `duelBias`, `tavernChance`, `pokerChance`: View. The trailer; the odds
+  hashed local.
+- AIPRODSETTING `next`: Derived: the chain. Rebuilt on load.
+- CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
+  the save (`ls_ClearLocalAction`); hashed local.
+
+## The heap blocks of the World
+
+- `ai_lpBuildings` (256 x AIBLD): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
+- `ai_Objects` (0x5008 x AIOBJ): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
+- a forest's plants (64 x G15PLANT): made by f3gmt.c `gm_CreateBuilding`, ls.c `ls_ReadBuildings`; freed by f3gmt.c
+  `gm_FreeBuilding`.
+- a graveyard (GVYARD, its entries and graves): made by grave.c `gv_AllocGraveyard`; freed by grave.c
+  `gv_FreeGraveyard`.
+- an alchemist's record (AHMREC): made by f3gmt.c `gm_CreateBuilding`, ahm_net.c `ahm_CreateAlchemist`,
+  `ahm_ReadRecord`; freed by f3gmt.c `gm_FreeBuilding`.
+- a cart's route (RTPOINT list): made by rt.c `rt_AddPoint`; freed by rt.c `rt_RemovePoint`, `rt_FreePoints`.
+- a production setting (AIPRODSETTING): made by lcmap.c `ai_ProdSetting`, `ai_LoadSettings`; freed by lcmap.c
+  `ai_FreeSettings`, `ai_FreeProdSetting`.
+- the building sites (`ai_Bauplaetze`): made by rdroad.c; ls.c resizes it on save and load; freed by none.
+- an event's text, a research's record: made by cm.c `cm_MakeLongMessageEvent`, ls.c `ls_ReadEvent`; freed by with their
+  event.
+- a fight's ground (the copy of its walk map): made by cmfight.c `cm_FightSaveGround`; freed by cmfight.c
+  `cm_FightDropScene`, `cm_FightResetAll`.
