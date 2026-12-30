@@ -1272,8 +1272,8 @@ void he_RunBuildObject(HEEVENT *e) {
       /* fixes the original's bug at 0x56b4e5 .. 0x56b529: nothing counted the rounds, so the research never ended */
       if (++r->buildObject.rounds > r->buildObject.limit) {
         /* the countdown ending makes this reachable: a gone object (or one without a scene object) would crash */
-        if (o != 0 && o->obj != 0)
-          init_HookObject(o->obj, o, 1);
+        if (o != 0 && AI_OBJ_VIEW(o)->obj != 0)
+          init_HookObject(AI_OBJ_VIEW(o)->obj, o, 1);
         he_FreeEvent(e);
         return;
       }

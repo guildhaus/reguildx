@@ -3589,7 +3589,7 @@ void main_EndRound(void) {
     b = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
     obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 0x1d);
     while (obj != 0) {
-      scene = obj->sceneObj;
+      scene = AI_OBJ_VIEW(obj)->sceneObj;
       b = gm_BuildQuery(1, 1, obj->cart.bldId);
       if (b != 0 && (ch = &ai_Chars[b->owner]) != 0 && ai_IsHome(ch) && !AI_IS_HISTORY_CHAR(ch))
         ch_SetVisible(scene, 1);

@@ -1229,8 +1229,6 @@ typedef struct
   struct AIOBJ *
       list; /* 0x14, the head of the objects it holds (AIOBJ.next chains them); of the alchemist's
                object the item ids it points to (ahm_CreateAlchemist removes the first until none is left) */
-  struct D3OBJECT *
-      obj; /* 0x18, the scene object that shows it (sv_DrawItemNames draws its name above it) */
   union { /* 0x1c .. 0x3a, the per-kind data */
     unsigned char
         kindData[0x1f]; /* 0x1c, the per-kind data that gm_CreateObject clears before it sets them by kind */
@@ -1340,15 +1338,20 @@ typedef struct
       unsigned char musik; /* 0x2d, the musician pick (AIGRP.musik), below AI_FEAST_PICKS */
     } feast;
   };
-  struct CHARACTER *
-      sceneObj; /* 0x3b, the scene character (ch.h CHARACTER) that shows a cart (gm_CreateObject
-                   creates the cart man or the horse, ch_Create) */
   struct AIOBJ
       *next; /* 0x3f, the next object of its list (an inventory, a store) */
 } AIOBJ;
 #pragma pack(pop)
 
-typedef char ai_AssertAIOBJ[sizeof(AIOBJ) == 0x43 ? 1 : -1];
+typedef char ai_AssertAIOBJ[sizeof(AIOBJ) == 0x3b ? 1 : -1];
+
+#pragma pack(push, 8) /* naturally aligned (the including units may be inside pack(1)) */
+/* what each machine keeps of an object for its scene, by its place in ai_Objects */
+typedef struct AIOBJVIEW {
+  struct D3OBJECT *obj;        /* the scene object that shows it (sv_DrawItemNames draws its name above it) */
+  struct CHARACTER *sceneObj; /* of a cart, the cart man or the horse that shows it (gm_CreateObject, ch_Create) */
+} AIOBJVIEW;
+#pragma pack(pop)
 
 #pragma pack(push, 8) /* naturally aligned (the including units may be inside pack(1)) */
 typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */

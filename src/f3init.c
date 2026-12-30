@@ -3433,7 +3433,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
     g = &ai_Goods[id];
     if (g->type != 2 && g->type != 0x1d && g->type != 0x21 && g->type != 6 &&
         (rec = gm_Query(base, 1, 0, id)) != 0) {
-      rec->obj = 0;
+      AI_OBJ_VIEW(rec)->obj = 0;
       parent = o->parent;
       if (parent != 0) {
         unsigned pid = parent->pickId & INIT_PROTO_MASK;
@@ -3446,7 +3446,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
             d3if_ShowTree(o, 1);
             o->owner = rec;
             o->mask = 0;
-            rec->obj = o;
+            AI_OBJ_VIEW(rec)->obj = o;
             if (gm_IsBuildingKind(rec->id) != 0) {
               for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                    e = gm_QueryNext()) {
@@ -3485,7 +3485,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
           d3if_ShowTree(o, 1);
           o->owner = rec;
           o->mask = 0;
-          rec->obj = o;
+          AI_OBJ_VIEW(rec)->obj = o;
           if (gm_IsBuildingKind(rec->id) != 0) {
             for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                  e = gm_QueryNext()) {
@@ -3500,7 +3500,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
         o->owner = rec;
         if (g->type != 0x1d)
           o->mask = 0;
-        rec->obj = o;
+        AI_OBJ_VIEW(rec)->obj = o;
         if (gm_IsBuildingKind(rec->id) != 0) {
           for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                e = gm_QueryNext()) {
@@ -3523,7 +3523,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
       } else {
         o->mask = 0;
       }
-      rec->obj = o;
+      AI_OBJ_VIEW(rec)->obj = o;
     } else if (ai_Goods[id].type != 0x1d && ai_Goods[id].type != 0x21) {
       o->owner = 0;
       if (o->type != 1)
@@ -4040,7 +4040,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     }
     cart = gm_Query(0, 2, 7, 4, 0x1d);
     while (cart != 0) {
-      t = cart->sceneObj;
+      t = AI_OBJ_VIEW(cart)->sceneObj;
       if (t->scene == d3_DefaultScene && t->group == b->id) {
         init_ShowBody(t, 1, &changed);
         ch_PlaceOnGround(t, 0);

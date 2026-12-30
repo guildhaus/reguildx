@@ -289,6 +289,7 @@ int gm_LoadTables(char *root) {
   if (ai_Goods == 0)
     return -4;
   memset(ai_Objects, 0, sizeof(ai_Objects));
+  memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
   sprintf(path, "%s%s", root, "A_Obj.dat");
   f = fopen(path, "rb");
   if (f == 0)
@@ -368,7 +369,8 @@ void gm_ClearObjects(void) {
   /* the port's: the routes are a pool of the World, which the cleared table's carts no longer name; the original's
      lists of the carts that gm_RemoveObject missed stayed on the heap */
   rt_ClearRoutes();
-  memset(ai_Objects, 0, 0x5008 * sizeof(AIOBJ));
+  memset(ai_Objects, 0, sizeof(ai_Objects));
+  memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
 }
 /* 0x4fe900, the number of the object prototype with the given name (case-insensitive; the name is at +1 of each 0x41-byte record), 0 when none */
 
@@ -430,6 +432,7 @@ void gm_Free(void) {
     ai_Goods = 0;
   }
   memset(ai_Objects, 0, sizeof(ai_Objects));
+  memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
 }
 /* 0x4fea50, finds what has the id: a character (0x300 records, int +4; stored in *chr, returns 3), a building (*bld, returns 1) or an object instance (*obj, returns 2); each result pointer is cleared first; 0 when nothing (or the prototype table is not loaded) */
 
@@ -1397,7 +1400,7 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
         model = ch_Create("handwerker_KARREN", &pos.v);
     } else
       model = ch_Create("pferd_PFERD", &pos.v);
-    r->sceneObj = model;
+    AI_OBJ_VIEW(r)->sceneObj = model;
     ch_PreloadAnims(model, 1, "bewegung/karren_ziehen");
     init_HookObject(model->obj, r, 1);
     sprintf(model->obj->name, "sp_%i", r->objId);
@@ -2558,7 +2561,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
         if (w->list != 0)
           w->list->holderId = ai_Chars[own].netId;
         scn = d3_CurrentScene;
-        ob = w->sceneObj;
+        ob = AI_OBJ_VIEW(w)->sceneObj;
         if (ai_Chars[own].crestPicture == 0 ||
             ((t = ai_Chars[own].kind) != 5 && t != 6 && t != 7))
           owid = 0;
@@ -2788,7 +2791,7 @@ void gm_FreeObject(AIOBJ *obj) {
   job = obj->cart.job24;
   if (job != 0 && (job->opts & HE_OPT_POST) != 0)
     he_View(job)->exSlot = cm_SendExSetHE(-1, job);
-  model = obj->sceneObj;
+  model = AI_OBJ_VIEW(obj)->sceneObj;
   if (model != 0) {
     d3if_SelectScene(d3t_SceneIndex(model->scene), 1);
     ch_Delete(model);
@@ -8252,6 +8255,7 @@ int gm_CntNodeTree; /* 0x7d6a40, the number of family records */
 GMMARKET gm_Markets
     [5]; /* 0x7d6a60, the five town markets (four header ints, then 0x55 goods records of 0x80 bytes) */
 AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the original's heap block 0x7e3f34 */
+AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */
 AISTORE gm_Offers_xx7

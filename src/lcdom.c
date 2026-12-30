@@ -2106,7 +2106,7 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
   AICHAR *out;
   int id;
 
-  rec = cart->sceneObj;
+  rec = AI_OBJ_VIEW(cart)->sceneObj;
   if (rec == 0)
     return 0;
   obj = AI_BLD_VIEW(bld)->object;

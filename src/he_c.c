@@ -848,7 +848,7 @@ void he_AllocTransport(HEEVENT *e) {
     goto fail;
   /* the port's: another object under the cart's id (a desynced game's) has no cart man, which the original took
      as given and crashed on (sceneObj below); never in a synced game */
-  if (o->sceneObj == 0) {
+  if (AI_OBJ_VIEW(o)->sceneObj == 0) {
     netsum_Trace("he: transport event %d: object %d has no cart man, the event is dropped", e->id, t->transport.cart);
     goto fail;
   }
@@ -912,7 +912,7 @@ void he_AllocTransport(HEEVENT *e) {
   gm_AddTime(&e->end, 0, 0, 1);
   if (o != 0) {
     drv = gm_FindBuildingById(o->cart.bldId);
-    ch = o->sceneObj;
+    ch = AI_OBJ_VIEW(o)->sceneObj;
     ch->walkSpeed = o->fill * 0.01f * 0.5 + 0.9;
     if (o->id == ob_KARREN_GROSS)
       ch->walkSpeed = ch->walkSpeed - 0.4;
@@ -1029,7 +1029,7 @@ static int he_ArrivalShown(AIBLD *to) {
 
 void he_SetCartSpeed(HEEVENT *ev, AIOBJ *cart) {
   HEEVENT *t = ev;
-  CHARACTER *ch = cart->sceneObj;
+  CHARACTER *ch = AI_OBJ_VIEW(cart)->sceneObj;
 
   if (sv_SnowLevel() > HE_HEAVY_SNOW)
     ch->walkSpeed = (float)(t->transport.speed * 0.7);
@@ -1050,7 +1050,7 @@ void he_UpdateCartSpeeds(void) {
 
   for (e = he_FindEvent(1, 0, HE_TRANSPORT); e != 0; e = he_NextEvent()) {
     tr = gm_FindObjectInst(e->transport.cart);
-    if (tr != 0 && tr->sceneObj != 0)
+    if (tr != 0 && AI_OBJ_VIEW(tr)->sceneObj != 0)
       he_SetCartSpeed(e, tr);
   }
 }
@@ -1103,7 +1103,7 @@ void he_TransportFromHome(HEEVENT *e) {
     t->transport.route = he_SendTransportRoute(guards->id, from->id, tr->objId);
     t->transport.started = 1;
   } else {
-    ch = tr->sceneObj;
+    ch = AI_OBJ_VIEW(tr)->sceneObj;
     if (ch != 0 && ch->actions == 0 &&
         ((ch->scene == &d3_Scenes_afa5[0] &&
           he_CartAtLastPos(ch, t, 100.0f) != 0) ||
@@ -1277,7 +1277,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
             int px, pz;
             float py;
 
-            ch = tr->sceneObj;
+            ch = AI_OBJ_VIEW(tr)->sceneObj;
             hmap = ch_GetHMap(ch);
             t->transport.started = 1;
             d3_GetHeightAt(hmap, &pos.v, &px, &pz, &py);
@@ -1313,7 +1313,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
     if (tr == 0)
         tr = gm_Query(0, 2, 7, 1, t->transport.cart);
     if (tr != 0) {
-        ch = tr->sceneObj;
+        ch = AI_OBJ_VIEW(tr)->sceneObj;
         walk = ch->actions;
         if (walk != 0 && walk->type == 0x2d) {
             t->transport.lastPos[0] = walk->u.walk.tpos.x;
@@ -1434,7 +1434,7 @@ void he_TransportHomeHome(HEEVENT *e) {
     }
     cm_SendExSetHE(3, e);
   } else if (t->transport.started != 0 && t->transport.rounds > 0x10) {
-    ch = tr->sceneObj;
+    ch = AI_OBJ_VIEW(tr)->sceneObj;
     if (ch != 0 && ch->actions == 0) {
       cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 1, "Trans");
       t->transport.rounds = 0;
@@ -6901,7 +6901,7 @@ void he_RunAmbush(HEEVENT *ev) {
       cart = gm_FindObjectInst(t->transport.cart);
       if (cart == 0)
         continue;
-      task = cart->sceneObj;
+      task = AI_OBJ_VIEW(cart)->sceneObj;
       if (d3_VecEqual(&task->obj->pos, &pos.v, 1500.0f) != 0)
         nearby = 1;
       gm_CartGoodsList(cart, &goods);

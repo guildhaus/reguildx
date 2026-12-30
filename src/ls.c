@@ -601,7 +601,7 @@ static void ls_NumberBodies(void) {
     if (i < 768)
       c = ai_Chars[i].scene;
     else
-      c = ai_Goods[ai_Objects[i - 768].id].type == 0x1d ? ai_Objects[i - 768].sceneObj : 0;
+      c = ai_Goods[ai_Objects[i - 768].id].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
     if (c != 0 && ls_BodyIds[c->id] == -1 && ls_Bodies < CH_MAX) {
       ls_BodyIds[c->id] = ls_Bodies;
       ls_BodyList[ls_Bodies++] = c;
@@ -883,7 +883,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     LS_W(&cnt, 4)
     for (i = 0; i < 0x5008; i++) {
         if (ai_Goods[ai_Objects[i].id].type == 0x1d) {
-            c = ai_Objects[i].sceneObj;
+            c = AI_OBJ_VIEW(&ai_Objects[i])->sceneObj;
             if (ls_WriteSceneCharacter(c, ai_Objects[i].objId, f) == 0)
                 return 0;
         }
@@ -2550,7 +2550,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         o = (AIOBJ *)c;
         init_HookObject(ch->obj, o, 1);
         sprintf(ch->obj->name, "sp_%i", o->objId);
-        o->sceneObj = ch;
+        AI_OBJ_VIEW(o)->sceneObj = ch;
         if (o->id == ob_KARREN)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_klein");
         else if (o->id == ob_KARREN_MITTEL)

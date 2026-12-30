@@ -702,7 +702,7 @@ comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
     if (builtin.cpu.arch == .x86) {
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
-        std.debug.assert(@sizeOf(c.AIOBJ) == 0x43);
+        std.debug.assert(@sizeOf(c.AIOBJ) == 0x3b);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
         std.debug.assert(@sizeOf(c.AIBTYPE) == 0x24d);
         std.debug.assert(@sizeOf(c.AIGOOD) == 0x41);
@@ -2108,8 +2108,7 @@ pub const World = struct {
     }
 
     fn createObject(w: World, h: MoneyHolder, r: *c.AIOBJ, proto: u16, n: i32) void {
-        // as f3gmt.c gm_CreateObject for a prototype without start values of its own; AIOBJ.obj and sceneObj keep
-        // what the record had, as there
+        // as f3gmt.c gm_CreateObject for a prototype without start values of its own
         const counters = w.object_counters.?;
         append(h.list(w), r);
         r.id = proto;

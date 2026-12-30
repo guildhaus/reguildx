@@ -45,6 +45,7 @@ AICHAR ai_Chars[AI_MAX_CHARS];
 struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 AIBTYPE *ai_BTypesPtr;
 AIOBJ ai_Objects[AI_MAX_OBJECTS];
+AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIGOOD *ai_Goods;
 unsigned char ai_TownSlot;
 GMTOWN ai_Towns[GM_TOWNS];

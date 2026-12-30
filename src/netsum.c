@@ -781,7 +781,8 @@ static void ns_CollectCarts(void) {
   if (ai_Goods == 0)
     return;
   for (i = 0; i < AI_MAX_OBJECTS && ns_NCarts < NS_MAX_CARTS; i++)
-    if (ai_Objects[i].id != 0 && ai_Goods[ai_Objects[i].id].type == AI_GOODS_CART && ai_Objects[i].sceneObj != 0)
+    if (ai_Objects[i].id != 0 && ai_Goods[ai_Objects[i].id].type == AI_GOODS_CART &&
+        AI_OBJ_VIEW(&ai_Objects[i])->sceneObj != 0)
       ns_Carts[ns_NCarts++] = &ai_Objects[i];
   qsort(ns_Carts, ns_NCarts, sizeof(ns_Carts[0]), ns_CartOrder);
 }
@@ -970,7 +971,7 @@ static void ns_CollectFigures(void) {
     if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].scene != 0)
       listed[ai_Chars[i].scene->id] = 1;
   for (i = 0; i < ns_NCarts; i++)
-    listed[ns_Carts[i]->sceneObj->id] = 1;
+    listed[AI_OBJ_VIEW(ns_Carts[i])->sceneObj->id] = 1;
   for (i = 0; anm_Animals != 0 && i < ANM_MAX; i++)
     if (anm_Animals[i].obj != 0)
       listed[anm_Animals[i].obj->id] = 1;
@@ -1011,7 +1012,7 @@ static int ns_FillPos(NSROW *r, int i) {
       return 0;
     cart = ns_Carts[i];
     ns_Int(r, "objId", cart->objId);
-    return ns_PosRow(r, cart->sceneObj);
+    return ns_PosRow(r, AI_OBJ_VIEW(cart)->sceneObj);
   }
   i -= NS_MAX_CARTS;
   if (i < ANM_MAX) {

@@ -1762,7 +1762,7 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
   r = 650.0f;
   if (ai_BTypesPtr[o->type].kind == gt_MARKTPLATZ)
     r = 1950.0f;
-  dst = g->sceneObj;
+  dst = AI_OBJ_VIEW(g)->sceneObj;
   if (AI_BLD_VIEW(o)->object != 0) {
     if (dst == 0)
       return 0;
@@ -3464,7 +3464,7 @@ void sv_ColourBanners(int c) {
       d3_ForEachObject(d3_DefaultScene, AI_BLD_VIEW(b)->object, 0x340, sv_ColourBannerCB, b);
   }
   for (o = gm_Query(0, 3, 7, 3, c, 4, 0x1d); o != 0; o = gm_QueryNext()) {
-    m = o->sceneObj;
+    m = AI_OBJ_VIEW(o)->sceneObj;
     if (m != 0) {
       d3if_SelectScene(d3t_SceneIndex(m->scene), 1);
       if (ch != 0 && ch->crestPicture != 0 &&
@@ -3767,7 +3767,7 @@ void sv_OpenCartPanel(AIOBJ *c) {
   d2_SetObjValue(sv_PanelHealthBar, 0, 100, c->fill);
   d2_SetForm(sv_PanelForm, 2);
   sv_PanelCartWin = d2_LastWindow;
-  sv_PanelCartChar = (int)c->sceneObj;
+  sv_PanelCartChar = (int)AI_OBJ_VIEW(c)->sceneObj;
 }
 
 extern char *ai_Unk7662c0p;
@@ -5677,8 +5677,8 @@ void sv_DrawItemNames(void) {
   d2_SetFont(0x54);
   for (q = gm_Query(list, 1, 5); q != 0; q = gm_QueryNext()) {
     g = &ai_Goods[q->id];
-    if (q->obj != 0 && g->type != 6 && g->type != 2 &&
-        d3if_ScreenBox(q->obj, &box) != 0) {
+    if (AI_OBJ_VIEW(q)->obj != 0 && g->type != 6 && g->type != 2 &&
+        d3if_ScreenBox(AI_OBJ_VIEW(q)->obj, &box) != 0) {
       y = box.top;
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
@@ -5691,8 +5691,8 @@ void sv_DrawItemNames(void) {
     list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   for (q = gm_Query(list, 2, 5, 6); q != 0; q = gm_QueryNext()) {
     g = &ai_Goods[q->id];
-    if (q->obj != 0 && (g->type == 6 || g->type == 2) &&
-        d3if_ScreenBox(q->obj, &box) != 0) {
+    if (AI_OBJ_VIEW(q)->obj != 0 && (g->type == 6 || g->type == 2) &&
+        d3if_ScreenBox(AI_OBJ_VIEW(q)->obj, &box) != 0) {
       y = box.top;
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
