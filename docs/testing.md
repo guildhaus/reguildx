@@ -110,7 +110,7 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 ```bat
 .toolchain\zig\zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 ^
   --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt ^
-  --jitter 0=1 --jitter 1=2 --ini 1=Gfx.details=0 --ini 1=Gfx.lod_handling=0 MO_MONEY
+  --jitter 0=3 --jitter 1=1 --ini 1=Gfx.details=0 --ini 1=Gfx.lod_handling=0 MO_MONEY
 ```
 
   It passes when the logs agree, the server relayed every message, no desync was reported, every script line's

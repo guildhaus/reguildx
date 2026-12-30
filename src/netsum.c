@@ -1304,8 +1304,8 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Clock(r, ns_WorkClockNames, &e->workClock);
   ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
   if (ns_EvtIsErrand(e)) {
-    /* its group: the members and their rank counts, the home machine's (Table.errand in src/zig/netsum.zig), alike
-       where its business's masters run on every machine (ai.c ai_BuildingMastersShared) */
+    /* its group: the members and their rank counts (Table.errand in src/zig/netsum.zig), alike where its
+       business's masters run on every machine (ai.c ai_BuildingMastersShared) */
     ns_Local(r, !ai_BuildingMastersShared(gm_FindBuildingById(e->from)));
     ns_Ints(r, "w14", w14, NS_EVT_GROUP_COUNTS);
     ns_Ints(r, "ids", e->ids, NS_EVT_IDS);

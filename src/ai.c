@@ -482,8 +482,8 @@ static void ai_EvaluateMaster(AICHAR *c);
 /* 0x47e990's gate, the original's per character after the events (ai_RunMasterEvaluation): a master from 6:30 on
    whose flags1b4 has AI_WORK_ORDER_ACTIVE, of a job on this machine (0x47e8b0). The port's: the masters of the owned
    businesses (ai_BuildingMastersShared), in the masters' shared region (aishared.h) at the minute's message point
-   before the events run (cm.c cm_ExTime). There every machine has what the errands' active copies changed in the last
-   minute (their posts, he_errand.h); after the events the active copy's machine alone has this minute's */
+   before the events run (cm.c cm_ExTime): a master reads his business's errands (he_errand.h, one record on every
+   machine) as the last minute's events left them */
 
 void ai_RunSharedMasters(void) {
   AISHARED region;
@@ -4402,8 +4402,8 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     if (found) {
       for (i = 0; i < 768; i++) {
         /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
-           one's job is his home machine's (a one-machine event's, as the beating 0x1a's thugs), in a slot that may be
-           this job's on one machine alone */
+           one's job may be a record of a kind that is not shared (he.h he_KindShared), in a slot that may be this
+           job's on one machine alone */
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->bld, 0, ai_Chars[i].id, 0);
       }
