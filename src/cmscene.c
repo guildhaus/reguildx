@@ -4048,6 +4048,10 @@ static void cm_ResolveBirth(G28REC *m) {
 /* the death's answer slots */
 #define CM_DEATH_REVIVE 0
 #define CM_DEATH_HEIR 1
+/* the death's phases: the cutscene with the insurance's question, then the family tree's heir, asked once every
+   machine has the answer no */
+#define CM_DEATH_PHASE_REVIVE 0
+#define CM_DEATH_PHASE_HEIR 1
 /* the death's outcomes (G28REC.variant, cm_OpenDeath) */
 enum {
   CM_DEATH_ASK,     /* an adult relative: the player is asked (the insurance) or picks the heir */
@@ -4110,9 +4114,40 @@ static int cm_HeirEligible(const AICHAR *a, int heir) {
     ;
   return k < 8 && h != 0 && h->kind < AICHAR_FIRST_SPECIAL && h->health > 0 && h->age > 10;
 }
+/* the heir a playing human gets when he picked none by the deadline: one the family tree offers, at random as the
+   death's event picked the successor (ai_FindSuccessor); CM_NO_ANSWER none. The original's family tree had no
+   limit and no way out but the pick */
+static int cm_DefaultHeir(const AICHAR *a) {
+  int list[5], n = 0, k;
+
+  for (k = 3; k < 8; k++)
+    if (cm_HeirEligible(a, a->relatives[k]))
+      list[n++] = a->relatives[k];
+  return n != 0 ? list[cm_Random((unsigned)n)] : CM_NO_ANSWER;
+}
+/* the end of the death's phase: the revival ends the run; else the heir is asked. At the heir's end a playing human
+   without an heir picked who still is one gets the default (cm_DefaultHeir), from the run's generator */
+static int cm_NextDeath(G28REC *p, CMPARTYRUN *r) {
+  AICHAR *a = gm_FindChar(p->members[0]);
+
+  if (r->phase == CM_DEATH_PHASE_REVIVE) {
+    if (a == 0 || p->variant != CM_DEATH_ASK || (cm_DeathInsured(a) && r->answers[CM_DEATH_REVIVE] == 1))
+      return 0;
+    r->phase = CM_DEATH_PHASE_HEIR;
+    return 1;
+  }
+  if (a != 0 && cm_HumanPlaying(a) && !cm_HeirEligible(a, r->answers[CM_DEATH_HEIR])) {
+    r->answers[CM_DEATH_HEIR] = cm_DefaultHeir(a);
+    netsum_Trace("party %d: the default heir %d", p->id, r->answers[CM_DEATH_HEIR]);
+  }
+  return 0;
+}
 /* and at the end the player's answers to the question: the revival (slot CM_DEATH_REVIVE 1), else the heir he
-   picked in the family tree (slot CM_DEATH_HEIR, his netId), whom he takes over while he still may; else the
-   death's event finds the successor (he_c.c he_RunKillPlayer) */
+   picked in the family tree or got (slot CM_DEATH_HEIR, his netId), whom he takes over: his machine plays the heir
+   in his character's slot, as every other machine sees him (gm_TakeOverCharacter). A human with no heir left
+   forfeits the estate and starts anew, as one without an adult relative: the death's event would kill the
+   character his machine plays. Else (a human who left) the death's event finds the successor (he_c.c
+   he_RunKillPlayer) */
 static void cm_ResolveDeath(G28REC *m) {
   AICHAR *a = gm_FindChar(m->members[0]);
   int heir;
@@ -4121,11 +4156,13 @@ static void cm_ResolveDeath(G28REC *m) {
     return;
   if (cm_DeathInsured(a) && cm_PartyAnswer(m, CM_DEATH_REVIVE) == 1)
     cm_ReviveInsured(a);
-  else if ((heir = cm_PartyAnswer(m, CM_DEATH_HEIR)) != CM_NO_ANSWER) {
-    if (cm_HeirEligible(a, heir))
-      cm_SendTakeOverCharacter(a->netId, heir);
-    else
-      netsum_Trace("party %d: the heir %d picked is no longer one", m->id, heir);
+  else if (cm_HeirEligible(a, heir = cm_PartyAnswer(m, CM_DEATH_HEIR)))
+    cm_SendTakeOverCharacter(a->netId, heir);
+  else if (cm_HumanPlaying(a)) {
+    netsum_Trace("party %d: no heir, the estate forfeited", m->id);
+    gm_ForfeitEstate(a, cm_EstateText, 1);
+    cm_EstateText[HE_NEWS_TEXT_MAX - 1] = 0;
+    he_Notice(a->netId, -1, cm_EstateText, 0, 0, 0);
   }
 }
 /* the party whose heir the family tree picks (cm_RunDeath), -1 none: its take-over is the answer */
@@ -4147,6 +4184,12 @@ static int cm_TestAnswerWait(void) {
     ;
   return cm_QuestionOpen();
 }
+/* the phase of the death id's run, -1 once it ended */
+static int cm_DeathPhase(int id) {
+  G28REC *p = cm_PartyById(id);
+
+  return p != 0 && cm_RunStillOpen(p, id) ? cm_PartyRuns[p - cm_Parties_arr].phase : -1;
+}
 /* 0x4e1220, the check of the death scene (kind 8): 1 when the health (gm_CharacterHealth) of the dying m->members[0] is
    not above 0 */
 
@@ -4164,9 +4207,9 @@ int cm_DeathSceneCheck(G28REC *m) {
    family tree with TXT_CUT_TOD; without one such a person is told (0x40fc) and revived all the same; else in a
    game of the flag 8 the game is over (text 0x1ab4 with relatives, 0x1ab3 without, back to main_GameLoop); else the
    estate is forfeited (gm_ForfeitEstate) and its text shown.
-   The port's: shown while the party's run is open (cm_AskInCutscene). Which of them is cm_OpenDeath's (m->variant),
+   The port's: shown while the party's run is open (cm_AskDeath). Which of them is cm_OpenDeath's (m->variant),
    as are the revival without the question and the forfeit, on every machine when the run opens; the question's
-   answer and the heir picked are the run's answers (cm_ResolveDeath) */
+   answer and the heir picked are the run's answers, the heir in a phase of its own (cm_NextDeath, cm_ResolveDeath) */
 
 void cm_RunDeath(G28REC *m) {
   char buf[0x400];
@@ -4219,23 +4262,32 @@ void cm_RunDeath(G28REC *m) {
   }
   sb_PlaySample(0, "GLOCKEN_r", 1, 0x3f, 0x7f, 0, 0);
   d2_CutsceneActive = 0;
-  if (m->variant == CM_DEATH_ASK && cm_QuestionBegin(m->id)) {
+  if (m->variant == CM_DEATH_ASK) {
     revive = 0;
-    if (cm_DeathInsured(a)) {
-      txt_Format(buf, TXT_MN_VERSICHERUNG_TOT, TXT_MN_VERSICHERUNG_UEBERSCHRIFT,
-                 a->id);
-      /* the test player plays on, after its delay */
-      if (tp_ClicksCutscene())
-        revive = cm_TestAnswerWait();
-      else
-        revive = cm_MessageBox((intptr_t)buf, 0x10);
-      cm_AnswerParty(m->id, CM_DEATH_REVIVE, revive != 0, -1);
+    if (cm_DeathPhase(m->id) == CM_DEATH_PHASE_REVIVE && cm_QuestionBegin(m->id)) {
+      if (cm_DeathInsured(a)) {
+        txt_Format(buf, TXT_MN_VERSICHERUNG_TOT, TXT_MN_VERSICHERUNG_UEBERSCHRIFT,
+                   a->id);
+        /* the test player answers its script's, after its delay */
+        if (tp_ClicksCutscene())
+          revive = cm_TestAnswerWait() && tp_DeathRevives();
+        else
+          revive = cm_MessageBox((intptr_t)buf, 0x10);
+        if (cm_QuestionOpen())
+          cm_AnswerParty(m->id, CM_DEATH_REVIVE, revive != 0, -1);
+      }
+      /* a question closed at the deadline moved the run on to the heir's phase, which this done must not end */
+      if (cm_QuestionOpen())
+        cm_AnswerDone(m->id);
+      cm_QuestionEnd();
     }
-    /* past the deadline the death's event picks the heir (he_c.c); the test player picks its script's, after its
-       delay */
-    if (revive == 0 && cm_QuestionOpen()) {
+    /* the heir's phase follows once every machine has the answer; past its deadline the default heir
+       (cm_NextDeath). The test player picks its script's, after its delay */
+    while (revive == 0 && cm_DeathPhase(m->id) == CM_DEATH_PHASE_REVIVE && sv_RunFrame(0, cm_DialogFrameFlags) != 0)
+      ;
+    if (revive == 0 && cm_DeathPhase(m->id) == CM_DEATH_PHASE_HEIR && cm_QuestionBegin(m->id)) {
       if (tp_ClicksCutscene()) {
-        if (cm_TestAnswerWait())
+        if (cm_TestAnswerWait() && tp_DeathHeir() != -1)
           cm_AnswerParty(m->id, CM_DEATH_HEIR, tp_DeathHeir(), -1);
       } else {
         cm_HeirParty = m->id;
@@ -4243,8 +4295,8 @@ void cm_RunDeath(G28REC *m) {
                             cm_DialogFrameFlags);
         cm_HeirParty = -1;
       }
+      cm_QuestionEnd();
     }
-    cm_QuestionEnd();
   } else if (m->variant == CM_DEATH_REVIVED) {
     txt_Format(buf, TXT_MN_VERSICHERUNG_TOT_AUTOMATISCH,
                TXT_MN_VERSICHERUNG_UEBERSCHRIFT, a->id);
@@ -6083,9 +6135,10 @@ static unsigned cm_AuctionAsked(G28REC *p, unsigned *ticks) {
   return asked;
 }
 /* the death and the birth ask their host (members[0]: the dead person, the parent) in the cutscene, which is done
-   when its question is (cm_AnswerDone) */
+   when its question is (cm_AnswerDone); the death's heir is asked in a phase of its own, the scene played */
 static unsigned cm_DeathAsked(G28REC *p, unsigned *ticks) {
-  *ticks = CM_DEATH_SCENE_TICKS + CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
+  *ticks = (cm_PartyRuns[p - cm_Parties_arr].phase == CM_DEATH_PHASE_HEIR ? 0 : CM_DEATH_SCENE_TICKS) +
+           CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
   return cm_HumanPlaying(gm_FindChar(p->members[0])) ? 1u : 0u;
 }
 static unsigned cm_BirthAsked(G28REC *p, unsigned *ticks) {
@@ -6103,6 +6156,15 @@ static int cm_SharedOwed(G28REC *p) {
 static void cm_AskInCutscene(G28REC *p) {
   if (cm_SharedOwed(p))
     cm_RunParty(p);
+}
+/* the death's cutscene on its host's machine while its run is open, once: it asks there in phases (cm_RunDeath) */
+static int cm_DeathScenePlayed = -1;
+
+static void cm_AskDeath(G28REC *p) {
+  if (cm_DeathScenePlayed == p->id || !cm_SharedOwed(p))
+    return;
+  cm_DeathScenePlayed = p->id;
+  cm_RunParty(p);
 }
 /* the duel's cutscene on a duellist's machine while its run is open, once: it asks there in phases (cm_RunDuel) */
 static int cm_DuelScenePlayed = -1;
@@ -6177,7 +6239,7 @@ static const CMSHAREDKIND cm_SharedKinds[CM_SCENE_KINDS] = {
     [5] = {cm_ResolveExecution, 0, 0, 0, 1},
     [CM_PARTY_WEDDING] = {cm_ResolveWedding, 0, 0, 0, 1},
     [7] = {cm_ResolveBirth, cm_BirthAsked, cm_OpenBirth, cm_AskInCutscene, 0},
-    [8] = {cm_ResolveDeath, cm_DeathAsked, cm_OpenDeath, cm_AskInCutscene, 0},
+    [8] = {cm_ResolveDeath, cm_DeathAsked, cm_OpenDeath, cm_AskDeath, 0, cm_NextDeath},
     [9] = {cm_ResolveBankruptcy, 0, 0, 0, 1},
     [10] = {cm_ResolveAuction, cm_AuctionAsked, cm_OpenAuction, cm_AskAuction, 1, cm_NextAuction},
     [11] = {cm_ResolveSale, 0, 0, 0, 1},

@@ -72,9 +72,10 @@ int tp_ClicksCutscene(void);
 /* 1 while the test player runs a dialog's code: it clicks a message box the dialog shows away (sv.c sv_MessageBox),
    which netsim's window takes no click for */
 int tp_ClicksBox(void);
-/* the game's ticks the test player waits before it answers a death's question (DEATH's second argument), and the
-   heir it picks in the family tree (its third), -1 none: it plays on */
+/* the game's ticks the test player waits before it answers a death's question (DEATH's second argument), whether
+   it plays on and the heir it picks in the family tree (by its third), -1 none */
 unsigned tp_AnswerDelay(void);
+int tp_DeathRevives(void);
 int tp_DeathHeir(void);
 /* what the test player bids above an auction round's price (BID), 0: it passes */
 int tp_AuctionRaise(void);

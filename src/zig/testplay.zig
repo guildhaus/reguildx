@@ -248,9 +248,12 @@
 //!   DEATH <k> <ticks> <heir>       the player dies with his k-th courtship candidate as an adult child, so that his
 //!                                  death's cutscene asks (cmscene.c cm_RunDeath): heir 0, insured, whether he plays
 //!                                  on, which the test player does; 1, not insured, whom he takes over in the family
-//!                                  tree: the test player picks that child. It answers <ticks> game ticks after the
-//!                                  question shows, the answer the death's party takes (cm_ResolveDeath) unless its
-//!                                  deadline came first
+//!                                  tree: the test player picks that child; 2, insured, he does not play on and
+//!                                  picks that child; 3, insured, he does not play on and is done with the family
+//!                                  tree without a pick. It answers <ticks> game ticks after each question shows,
+//!                                  the answer the death's party takes (cm_ResolveDeath) unless its deadline came
+//!                                  first; without an answer the defaults: no revival and an heir the family tree
+//!                                  offers (cm_NextDeath)
 //!   SPEED <level>                  the network game's speed level 0 .. 4, as the speed keys set it
 //!   AUCTION <type>.<n> <price>     30 minutes later the lease auction of the town's forest, mine or quarry for the
 //!                                  start price, the party the lease auction's event posts (he_person.c): its

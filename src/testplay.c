@@ -2808,16 +2808,19 @@ static void tp_Scene(const TPSTEP *st, const char *line) {
                other != 0 ? (int)other->netId : -1, n);
   cm_SendNewParty(&party);
 }
-/* the ticks the test player waits before it answers a death's question, and the heir it picks (-1 none) */
+/* the ticks the test player waits before it answers a death's question, whether it plays on and the heir it
+   picks (-1 none) */
 static unsigned tp_DeathDelay;
+static int tp_Revive;
 static int tp_Heir = -1;
 
 unsigned tp_AnswerDelay(void) { return tp_DeathDelay; }
+int tp_DeathRevives(void) { return tp_Revive; }
 int tp_DeathHeir(void) { return tp_Heir; }
 
-/* DEATH: unless the heir is picked, the insurance (he_grave.c's flag 1 of flags1cc); the k-th courtship candidate
-   as the first child (relatives[3]), then the death as gm_AddHealth deals it (the death's event, he_c.c, posts its
-   party) */
+/* DEATH: but for the heir 1, the insurance (he_grave.c's flag 1 of flags1cc); the k-th courtship candidate as the
+   first child (relatives[3]) with the player's coat of arms, title and skills, then the death as gm_AddHealth deals it (the death's
+   event, he_c.c, posts its party) */
 static void tp_Death(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *child;
@@ -2831,11 +2834,21 @@ static void tp_Death(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (%u, child %u of %d candidates, flags1cc 0x%x)", line, me->netId, child->netId,
                n, me->flags1cc);
   tp_DeathDelay = (unsigned)st->args[1];
-  tp_Heir = st->args[2] != 0 ? (int)child->netId : -1;
-  if (tp_Heir == -1)
+  tp_Revive = st->args[2] == 0;
+  tp_Heir = st->args[2] == 1 || st->args[2] == 2 ? (int)child->netId : -1;
+  if (st->args[2] != 1)
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
   cm_BeginFieldBlock(me, me->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[3]), &child->netId);
+  cm_SendFieldValues();
+  /* the coat of arms a child takes from its parent (f3gmt.c): another player's would make his machine ask for a new
+     one. The player's title, its days and his skills too, so that a take-over leaves what the script's later lines
+     read of the player as it was */
+  cm_BeginFieldBlock(child, child->netId);
+  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, ref54), &me->ref54);
+  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobId), &me->jobId);
+  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, jobDays), &me->jobDays);
+  cm_AddFieldValue(1, 5, AI_FIELD(AICHAR, skills), me->skills);
   cm_SendFieldValues();
   gm_AddHealth(me->id, -0x7fff);
 }
