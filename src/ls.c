@@ -1718,7 +1718,7 @@ static int ls_LoadGameFrom(VFSFILE *h);
 
 static int ls_LoadGameFile(VFSFILE *f);
 
-int ls_LoadGame(char *name, int kind) {
+int ls_LoadGame(char *name) {
   VFSFILE *h;
 
   h = vfs_Tfopen(name, "rb", vfs_Root);

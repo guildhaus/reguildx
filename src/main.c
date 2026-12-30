@@ -4816,7 +4816,7 @@ void main_GameLoop(int ctl) {
   if ((ai_GameFlags & (GAME_NEW | GAME_NETSAVED)) != 0) {
     if ((ai_GameFlags & GAME_NETWORK) == 0) {
       sprintf(ap, "%s/%s.cty", main_CitiesDir, ai_CityName);
-      if (ls_LoadGame(ap, 2) == 0) {
+      if (ls_LoadGame(ap) == 0) {
         main_Exit();
         return;
       }
@@ -4860,7 +4860,7 @@ void main_GameLoop(int ctl) {
 
     ai_Difficulty = ai_GamePanel.byte[2];
     recorded = netrec_Save(&len); /* the port's: a replay loads the recorded save (netrec.h) */
-    if ((recorded != 0 ? ls_LoadGameMemory(recorded, len) : ls_LoadGame(main_NetSaveName_str, 1)) == 0) {
+    if ((recorded != 0 ? ls_LoadGameMemory(recorded, len) : ls_LoadGame(main_NetSaveName_str)) == 0) {
       sv_FrameMask = 0x46086;
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_LOAD_GAME_FALSCHE_VERSION],
                     0);

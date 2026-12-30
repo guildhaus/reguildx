@@ -514,6 +514,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
    generator (the original's rand()) */
 
 void cm_FightLoop(CMMEMBERSTATE *a, int ctx) {
+  (void)ctx;
   int arg[CMSYS_ARGS];
   int id = cm_Sim.partyId;
   /* the port's: the frame's view of the record: its player's orders change the record by their messages alone, at
@@ -521,7 +522,7 @@ void cm_FightLoop(CMMEMBERSTATE *a, int ctx) {
   CMMEMBERSTATE view;
 
   cm_CollectSceneChars();
-  cm_BuildFightUI(a);
+  cm_BuildFightUI();
   cm_FightAmbient = 0;
   if (rng_PresRandom(100) < 0x32)
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_1.mp3", 0xb);

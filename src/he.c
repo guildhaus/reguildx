@@ -3343,4 +3343,6 @@ typedef struct
 
 /* unlinked: the empty alloc / run handler of the event types without one; LINK folds it (/OPT:ICF) into
    d3io_NoopCallback, 0x44ee40, where the original's registrations (he_SetEventHandlers) point */
-void he_NoHandler(AIJOB *ev) {}
+void he_NoHandler(AIJOB *ev) {
+  (void)ev;
+}

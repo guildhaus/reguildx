@@ -1184,7 +1184,7 @@ int cm_CheckGroup(G17MSG *grp) {
    the group of the creation (f3init.c), which every machine runs with no other sender's message in between, so both
    give the same id; only the fight's daggers (cmfight.c) name a character no message of the group created */
 
-int cm_ResolveId(int a, int id) {
+int cm_ResolveId(int id) {
   if (id == -2)
     return cm_LastCharId;
   if (id == -3)
@@ -2349,7 +2349,7 @@ int cm_CheckMoveGoods(G17MSG *m) {
   AIOBJ **list;
 
   if (m->moveGoods.to != -1) {
-    m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
+    m->moveGoods.to = cm_ResolveId(m->moveGoods.to);
     if (gm_FindById(&b, &o, &c, m->moveGoods.to) == 0)
       return 1;
     if (b != 0)
@@ -2377,7 +2377,7 @@ int cm_CheckSellObject(G17MSG *m) {
   *bb; /* the buyer's building: its own slot in the original, not b again */
 
   if (m->sell.seller != -1) {
-    m->sell.seller = cm_ResolveId((int)m, m->sell.seller);
+    m->sell.seller = cm_ResolveId(m->sell.seller);
     if (gm_FindById(&b, &o, &c, m->sell.seller) == 0)
       return 1;
     if (b != 0)
@@ -2393,7 +2393,7 @@ int cm_CheckSellObject(G17MSG *m) {
       return 1;
   }
   if (m->sell.buyer != -1) {
-    m->sell.buyer = cm_ResolveId((int)m, m->sell.buyer);
+    m->sell.buyer = cm_ResolveId(m->sell.buyer);
     if (gm_FindById(&bb, &o, &c, m->sell.buyer) == 0)
       return 1;
     if (bb != 0) {
@@ -2438,7 +2438,7 @@ int cm_CheckFieldDeltas(G17MSG *m) {
   unsigned int i, j, n;
   int size, id;
 
-  m->fields.id = cm_ResolveId((int)m, m->fields.id);
+  m->fields.id = cm_ResolveId(m->fields.id);
   if (gm_FindById(&b, &o, &c, m->fields.id) == 0)
     return 1;
   if (b != 0)
@@ -2489,7 +2489,7 @@ int cm_CheckSetField(G17MSG *m) {
   AICHAR *c;
   char *base;
 
-  m->setField.objId = cm_ResolveId((int)m, m->setField.objId);
+  m->setField.objId = cm_ResolveId(m->setField.objId);
   if (gm_FindById(&b, &o, &c, m->setField.objId) == 0)
     return 1;
   if (b != 0)
@@ -2632,6 +2632,7 @@ int cm_ExNothing(G17MSG *m, G17STAT *s) {
    nothing to do, s->state = 1 */
 
 int cm_ExGroupPassed(G17MSG *m, G17STAT *s) {
+  (void)m;
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;
@@ -2674,7 +2675,7 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   if (m->build.owner == -1) {
     k = 0xffff;
   } else {
-    id = cm_ResolveId((int)m, m->build.owner);
+    id = cm_ResolveId(m->build.owner);
     m->build.owner = id;
     for (k = 0; k < 0x300; k++)
       if (ai_Chars[k].id != 0xffff && (int)ai_Chars[k].netId == id)
@@ -2709,7 +2710,7 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
   if (m->chr.bldId == -1) {
     b = 0;
   } else {
-    m->chr.bldId = cm_ResolveId((int)m, m->chr.bldId);
+    m->chr.bldId = cm_ResolveId(m->chr.bldId);
     b = gm_BuildQuery(1, 1, m->chr.bldId);
     if (b == 0)
       return 1;
@@ -2808,7 +2809,7 @@ int cm_ExDeleteObject(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
   AICHAR *c;
 
-  m->del.objectId = (unsigned short)cm_ResolveId((int)m, m->del.objectId);
+  m->del.objectId = (unsigned short)cm_ResolveId(m->del.objectId);
   if (gm_FindById(&b, &o, &c, m->del.objectId) == 0)
     return 1;
   if (b != 0) {
@@ -2828,14 +2829,14 @@ int cm_ExDeleteObject(G17MSG *m, G17STAT *s) {
 
 int cm_ExMoveGoods(G17MSG *m, G17STAT *s) {
   if (m->moveGoods.to != -1) {
-    m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
+    m->moveGoods.to = cm_ResolveId(m->moveGoods.to);
     if (gm_TakeObjekt(m->moveGoods.to,
                       ai_Towns[m->moveGoods.town].moneyGood,
                       m->moveGoods.amount) == 0)
       return 1;
   }
   if (m->moveGoods.from != -1) {
-    m->moveGoods.from = cm_ResolveId((int)m, m->moveGoods.from);
+    m->moveGoods.from = cm_ResolveId(m->moveGoods.from);
     if (gm_AddObjekt(m->moveGoods.from,
                      ai_Towns[m->moveGoods.town].moneyGood,
                      m->moveGoods.amount) == 0)
@@ -2850,13 +2851,13 @@ int cm_ExMoveGoods(G17MSG *m, G17STAT *s) {
 
 int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
   if (m->moveGoods.to != -1) {
-    m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
+    m->moveGoods.to = cm_ResolveId(m->moveGoods.to);
     gm_AddNegative(m->moveGoods.to,
                    ai_Towns[m->moveGoods.town].moneyGood,
                    m->moveGoods.amount);
   }
   if (m->moveGoods.from != -1) {
-    m->moveGoods.from = cm_ResolveId((int)m, m->moveGoods.from);
+    m->moveGoods.from = cm_ResolveId(m->moveGoods.from);
     gm_AddObjekt(m->moveGoods.from,
                  ai_Towns[m->moveGoods.town].moneyGood,
                  m->moveGoods.amount);
@@ -2899,7 +2900,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   o = 0;
   r2 = 0;
   if (m->sell.seller != -1) {
-    m->sell.seller = cm_ResolveId((int)m, m->sell.seller);
+    m->sell.seller = cm_ResolveId(m->sell.seller);
     if (gm_FindById(&x1, &y, &z, m->sell.seller) == 0)
       return 1;
     if (x1 != 0) {
@@ -2947,7 +2948,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       gm_SumSlotAmounts(r1->inventory, m->sell.town);
   }
   if (m->sell.buyer != -1) {
-    m->sell.buyer = cm_ResolveId((int)m, m->sell.buyer);
+    m->sell.buyer = cm_ResolveId(m->sell.buyer);
     if (gm_FindById(&x2, &y, &z, m->sell.buyer) == 0)
       return 1;
     if (x2 != 0) {
@@ -3119,7 +3120,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIPLAYERREC *f;
   int i, v;
 
-  m->make.objId = cm_ResolveId((int)m, m->make.objId);
+  m->make.objId = cm_ResolveId(m->make.objId);
   if (gm_FindById(0, &y, 0, m->make.objId) == 0)
     return 1;
   if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
@@ -3215,7 +3216,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   AIOBJ **to;
   AIOBJ *prev;
 
-  m->move.from = cm_ResolveId((int)m, m->move.from);
+  m->move.from = cm_ResolveId(m->move.from);
   if (gm_FindById(&x, &y, &z, m->move.from) == 0)
     return 1;
   if (x != 0)
@@ -3224,7 +3225,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
     from = &y->list;
   else
     from = &z->inventory;
-  m->move.to = cm_ResolveId((int)m, m->move.to);
+  m->move.to = cm_ResolveId(m->move.to);
   if (gm_FindById(&x, &y, &z, m->move.to) == 0)
     return 1;
   if (x != 0)
@@ -3233,7 +3234,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
     to = &y->list;
   else
     to = &z->inventory;
-  m->move.objId = cm_ResolveId((int)m, m->move.objId);
+  m->move.objId = cm_ResolveId(m->move.objId);
   prev = 0;
   for (y = *from; y != 0; y = y->next) {
     if (y->objId == m->move.objId) {
@@ -3261,7 +3262,7 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
   AIOBJ *y;
   AIOBJ *o;
 
-  m->removeGoods.objId = cm_ResolveId((int)m, m->removeGoods.objId);
+  m->removeGoods.objId = cm_ResolveId(m->removeGoods.objId);
   if (gm_FindById(0, &y, 0, m->removeGoods.objId) == 0)
     return 1;
   if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
@@ -3282,7 +3283,7 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
 int cm_ExCreateObject(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
 
-  m->createObj.holder = cm_ResolveId((int)m, m->createObj.holder);
+  m->createObj.holder = cm_ResolveId(m->createObj.holder);
   o = gm_CreateObject(m->createObj.holder, m->createObj.item, 1);
   if (o == 0)
     return 1;
@@ -3315,7 +3316,7 @@ int cm_ExFieldDeltas(G17MSG *m, G17STAT *s) {
   unsigned int i, j, n;
   int size, id, off;
 
-  id = cm_ResolveId((int)m, m->fields.id);
+  id = cm_ResolveId(m->fields.id);
   if (gm_FindById(&x, &y, &z, id) == 0)
     return 1;
   m->fields.id = id;
@@ -3373,7 +3374,7 @@ int cm_ExFieldValues(G17MSG *m, G17STAT *s) {
   unsigned int i, j, n;
   int size;
 
-  m->fields.id = cm_ResolveId((int)m, m->fields.id);
+  m->fields.id = cm_ResolveId(m->fields.id);
   if (gm_FindById(&x, &y, &z, m->fields.id) == 0)
     return 1;
   if (x != 0)
@@ -3417,7 +3418,7 @@ int cm_ExDesireDeltas(G17MSG *m, G17STAT *s) {
   } p;
   unsigned int i, k;
 
-  m->fields.id = cm_ResolveId((int)m, m->fields.id);
+  m->fields.id = cm_ResolveId(m->fields.id);
   if (gm_FindById(0, 0, &chr, m->fields.id) == 0)
     return 1;
   p.b = m->fields.buf;
@@ -3444,7 +3445,7 @@ int cm_ExSetField(G17MSG *m, G17STAT *s) {
     int *i;
   } a;
 
-  m->setField.objId = cm_ResolveId((int)m, m->setField.objId);
+  m->setField.objId = cm_ResolveId(m->setField.objId);
   if (gm_FindById(&x, &y, &z, m->setField.objId) == 0)
     return 1;
   a.c = (char *)x;
@@ -3484,7 +3485,7 @@ int cm_ExFloatDelta(G17MSG *m, G17STAT *s) {
     float *f;
   } a;
 
-  m->floatDelta.id = cm_ResolveId((int)m, m->floatDelta.id);
+  m->floatDelta.id = cm_ResolveId(m->floatDelta.id);
   if (gm_FindById(&x, &y, &z, m->floatDelta.id) == 0)
     return 1;
   a.c = (char *)z;
@@ -3509,9 +3510,9 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
   int from, to, kind, i, j, v, hi, lo, dn, dp;
   unsigned int n, ci, cj;
 
-  from = cm_ResolveId((int)m, m->rel.from);
+  from = cm_ResolveId(m->rel.from);
   m->rel.from = from;
-  to = cm_ResolveId((int)m, m->rel.to);
+  to = cm_ResolveId(m->rel.to);
   kind = m->rel.kind;
   m->rel.to = to;
   if (kind == 4) {
@@ -3655,6 +3656,7 @@ void cm_CountEventId(int id) {
 }
 
 int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
+  (void)m;
   int id = ai_EventId;
   AIMSG msg;
   int r;
@@ -3829,6 +3831,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
    message, the same pop as ai_QuitGame and the closed connection) */
 
 int cm_ExGameOver(G17MSG *m, G17STAT *s) {
+  (void)m;
   sv_PopTo(main_GameLoop);
   if (s != 0)
     s->state = CM_SLOT_DONE;
@@ -4256,6 +4259,7 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
    (0x4c9340), party member 0x29 (0x4c93b0) and fighter's damage 0x52 (0x4cc330); refused */
 
 int cm_ExRefused(G17MSG *m, G17STAT *s) {
+  (void)m;
   if (s != 0)
     s->state = CM_SLOT_REFUSED;
   return 1;
@@ -4383,7 +4387,7 @@ int cm_ExCreateSermon(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
   int k;
 
-  k = cm_ResolveId((int)m, m->obj.owner);
+  k = cm_ResolveId(m->obj.owner);
   m->obj.owner = k;
   o = gm_CreateObject(k, ob_THEMA_PREDIGT, 1);
   if (o == 0)
@@ -5525,7 +5529,7 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
   if (m->spawn.bldId == -1)
     b = 0;
   else {
-    k = cm_ResolveId((int)m, m->spawn.bldId);
+    k = cm_ResolveId(m->spawn.bldId);
     m->spawn.bldId = k;
     b = gm_BuildQuery(1, 1, k);
     if (b == 0)
@@ -6816,8 +6820,15 @@ unsigned cm_LoadReceived; /* 0xf81220 */
 
 /* unlinked: the handler of message type 2, which returns 1; LINK folds it (/OPT:ICF) into
    ai_AlwaysTrue, 0x4a8c10, where the original's cm_Handlers[2] points */
-int cm_ExAccept(G17MSG *m, G17STAT *s) { return 1; }
+int cm_ExAccept(G17MSG *m, G17STAT *s) {
+  (void)m;
+  (void)s;
+  return 1;
+}
 
 /* unlinked: the check of the message types without one, which returns 0; LINK folds it (/OPT:ICF) into
    sv_ReturnZero, 0x52a040, where the original's cm_Checks entries point */
-int cm_CheckNothing(G17MSG *m) { return 0; }
+int cm_CheckNothing(G17MSG *m) {
+  (void)m;
+  return 0;
+}

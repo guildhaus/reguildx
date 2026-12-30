@@ -292,7 +292,7 @@ int cm_EnqueueReceived(G17MSG *src);                     /* 0x4c4080 */
 void cm_FreeReceived(G17MSG *m);                         /* 0x4c4130 */
 int cm_ExecCommands(void);                      /* 0x4c4190, "cm_ExecCommand" */
 int cm_CheckGroup(G17MSG *grp);                 /* 0x4c43c0 */
-int cm_ResolveId(int a, int id);                /* 0x4c4450 */
+int cm_ResolveId(int id);                       /* 0x4c4450 */
 int cm_SetLongMsg(unsigned short len, void *p); /* 0x4c4480 */
 void cm_SendLoadSize(int size);                    /* 0x4c44d0 */
 int cm_SendLoadBlock(void *p);                  /* 0x4c4500 */
@@ -917,12 +917,8 @@ char ch_FindFreeCell(struct D3SM *h, struct D3VECTOR *from, struct D3VECTOR *to,
                      int x, int z, int *px, int *pz, int max,
                      int flags); /* 0x4072a0, ch.h */
 
-void cm_FightIntro(
-    char *
-        a); /* 0x4d1e00, the fight's intro: a random fight track and the cutscene "Kampf_Intro_Fluege" (a unread) */
-void cm_FightOutro(
-    char *
-        a); /* 0x4d1eb0, the outro: stops cm_FightAmbient and runs "Kampf_outro_flug" (a unread) */
+void cm_FightIntro(void); /* 0x4d1e00, the fight's intro: a random fight track and the cutscene "Kampf_Intro_Fluege" */
+void cm_FightOutro(void); /* 0x4d1eb0, the outro: stops cm_FightAmbient and runs "Kampf_outro_flug" */
 struct AICHAR *cm_NearestEnemy(
     struct AICHAR *c); /* 0x4d1f10, the enemy the fighter c goes for */
 void snd_PlaySpecialTrack(char *name);   /* 0x4c23f0 */
@@ -978,8 +974,7 @@ int cm_FightStartDialog(CMPARTY *a);             /* 0x4d4540 */
 void cm_FightEndDialog(CMPARTY *a);              /* 0x4d4d70 */
 int cm_CheckFight(CMPARTY *a);                   /* 0x4d60b0 */
 void cm_FightFrame(struct CMMEMBERSTATE *r);        /* 0x4d6970 */
-void cm_BuildFightUI(
-    struct CMMEMBERSTATE *a);    /* 0x4d6a50, a: the member record, unused */
+void cm_BuildFightUI(void);   /* 0x4d6a50 */
 void cm_CloseFightUI(void);  /* 0x4d6b70 */
 extern int d2_HelpX;     /* 0xfa5f00, d2's helper ints (include/d2.h) */
 extern int d2_HelpY;     /* 0xfa5f04 */
@@ -1014,8 +1009,7 @@ int gm_CartGoodsList(struct AIOBJ *c, struct AIGOODSLIST *out); /* 0x50aa00 */
 extern struct D2WIN
     *d2_LastWindowPtr; /* 0x6ed980, window created last (d2.c) */
 
-int cm_LootCarts(CMPARTY *a, AIBLD *b, struct AICHAR *d, struct AICHAR *t,
-                 float f);                         /* 0x4d3ea0 */
+int cm_LootCarts(CMPARTY *a, AIBLD *b, struct AICHAR *d, float f); /* 0x4d3ea0 */
 float gm_GoodsPrice(unsigned id, unsigned char p); /* 0x5089c0, a price */
 int gm_CharCash(struct AICHAR *ch);           /* 0x509e60 */
 
@@ -1140,8 +1134,8 @@ extern int cm_TallyNo; /* 0x6f0d68, the "no" pictures of the deposition tally */
 extern int
     cm_TallyAbstain; /* 0x6f0d70, the abstentions of the deposition tally */
 struct LCAMOUNTROW;
-void cm_StackPicture(int unused, struct LCAMOUNTROW *o); /* 0x4d8c70 */
-void cm_TallyStack(int a, int b, int c);                 /* 0x4d8cb0 */
+void cm_StackPicture(struct LCAMOUNTROW *o);             /* 0x4d8c70 */
+void cm_TallyStack(int b, int c);                        /* 0x4d8cb0 */
 
 typedef struct
     G22ENT { /* 0x18 bytes, one participant of a session (amt_GetColumnOffices) */
@@ -1208,8 +1202,7 @@ struct CMMEMBERSTATE *cm_MemberStateById(
 void cm_WaitTicks(int a);                        /* 0x4e3420 */
 void cm_SinkDownAction(struct CHACTION *a);     /* 0x4de4b0 */
 int cm_DuelSinkDown(struct AICHAR *c, int dmg); /* 0x4de530 */
-void cm_DuelRound(struct AICHAR *a, struct AICHAR *b,
-                  char *side);                              /* 0x4de900 */
+void cm_DuelRound(struct AICHAR *a, struct AICHAR *b);     /* 0x4de900 */
 extern int cm_DuelVariantCount;                             /* 0x60d370 */
 extern int cm_DuelVariantPos;                               /* 0x6f0db0 */
 extern int cm_VariantsDuel[];                               /* 0x92bcc0 */

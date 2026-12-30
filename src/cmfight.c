@@ -2052,6 +2052,7 @@ void cm_CollectSceneChars(void) {
    "sp_CONQUER_<n>"), both kind 4 with mask 1 and kept in cm_FlagObjects[cm_FlagObjectCount++]; returns 1. */
 
 char cm_CreateDummyFlag(D3OBJECT *obj, void *ctx) {
+  (void)ctx;
   D3OBJECT *r;
   D3VECTOR4 pos;
   D3VECTOR rot;
@@ -2432,7 +2433,7 @@ void cm_PlaceFighters(int *ids, char *side) {
    The port's: the track is drawn from the presentation generator (the original's rand(), which only the fight's
    machines drew) */
 
-void cm_FightIntro(char *a) {
+void cm_FightIntro(void) {
   int r;
   unsigned t;
   EVTSCRIPT *s;
@@ -2467,7 +2468,7 @@ void cm_FightIntro(char *a) {
 }
 /* 0x4d1eb0, the outro: stops the stream cm_FightAmbient and runs the cutscene "Kampf_outro_flug" */
 
-void cm_FightOutro(char *a) {
+void cm_FightOutro(void) {
   EVTSCRIPT *s;
 
   if (cm_FightAmbient != 0)
@@ -2722,6 +2723,7 @@ D3OBJECT *cm_NearestWareObject(AICHAR *c) {
 /* 0x4d2650, a callback: collects the objects "sp_CONQUER*" into cm_PointList[cm_PointCount++] */
 
 char cm_CollectConquerPoint(D3OBJECT *o, void *ctx) {
+  (void)ctx;
   if (strncmp(o->name, "sp_CONQUER", 10) == 0)
     cm_PointList[cm_PointCount++] = o;
   return 1;
@@ -3482,7 +3484,7 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
    cart (0x4ffe90 chains) go to the winner (0x4c4880, at least 1, f of the count; a free pick-up with b == 0) and their
    price is added; with no winner record half of the value goes to the money message 0x4c47e0; the value goes to the
    record of the attacker side (0x506430, AIPLAYERREC.lootTakings) */
-int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, AICHAR *t, float f) {
+int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, float f) {
   AIOBJ *ob, *q, *p;
   AIPLAYERREC *fin;
   int cnt, i;
@@ -4465,7 +4467,7 @@ static void cm_FightQuick(CMPARTY *a) {
     }
   } else if (!(a->fight.flags & CM_FIGHT_PATROL) && (a->fight.flags & CM_FIGHT_AMBUSH) && win == cm_FightAttacker) {
     c = gm_BuildQuery(1, 1, a->fight.attackerBld);
-    cm_LootCarts(a, c, cm_FightAttacker, cm_FightDefender, 100.0f);
+    cm_LootCarts(a, c, cm_FightAttacker, 100.0f);
   }
   cm_OutcomeDone();
   /* the globals hold a fight's state (cm_FightSwitch), which this one has none of */
@@ -4663,7 +4665,7 @@ int cm_FightSettle(CMPARTY *a, const int *answers) {
       st = answers[1];
       if ((st == 10 || st == 50 || st == 90) && (int)cm_CutRandom(0x5a) + 10 <= st) {
         settled = 1;
-        loot = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker, cm_FightDefender, (float)(st * 0.01));
+        loot = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker, (float)(st * 0.01));
       }
     } else {
       for (n = 0, i = 0; i < 16; i++)
@@ -4674,7 +4676,7 @@ int cm_FightSettle(CMPARTY *a, const int *answers) {
         st = r == 0 ? 10 : r == 1 ? 90 : 50;
         if ((int)cm_CutRandom(0x5a) + 10 <= st) {
           settled = 1;
-          loot = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker, cm_FightDefender, (float)(st * 0.01));
+          loot = cm_LootCarts(cm_FightRecord, home, cm_FightAttacker, (float)(st * 0.01));
         } else
           loot = -1;
       }
@@ -4935,7 +4937,7 @@ void cm_RunFight(CMPARTY *a) {
   cm_SceneDuration = CM_FIGHT_TIME;
   cm_FightOwner = a->host;
   cm_FightShowScene(cm_FightRecord);
-  cm_FightIntro((char *)a);
+  cm_FightIntro();
   if (cm_FightFixedLight != 0)
     d3_SetLightSet(2, 0, 1.0f, 1);
   else
@@ -4975,7 +4977,7 @@ void cm_RunFight(CMPARTY *a) {
     cm_FightRest();
     cm_ClearDamagePops();
     cm_FightEndDialog(cm_FightRecord);
-    cm_FightOutro((char *)a);
+    cm_FightOutro();
   }
   cm_FightHideScene();
   cm_FightRest();
@@ -5185,7 +5187,7 @@ void cm_FightFrame(CMMEMBERSTATE *r) {
 /* 0x4d6a50, builds the fight UI: the form "cutscenes\combat" (cm_FightForm), the button cm_FightButton (text
    TXT_K_WEITERE_MELDUNGEN_AUFGEBEN) and the bar cm_FightTimeBar at the bottom, then the portrait boxes (0x4cfe70 / 0x4cfc10) */
 
-void cm_BuildFightUI(CMMEMBERSTATE *a) {
+void cm_BuildFightUI(void) {
   int v, t;
 
   v = d2_OpenForm(0, 0, "cutscenes\\combat");

@@ -196,14 +196,14 @@ void cm_DeleteSceneChars(void) {
 /* ---- cut.c (joined) ---- */
 
 /* 0x4d8c70, draws the next picture 0x4df of a stack (o + 0x2c counts them, 10 up each) on the window 0x6ed938 */
-void cm_StackPicture(int unused, LCAMOUNTROW *o) {
+void cm_StackPicture(LCAMOUNTROW *o) {
   d2_WinOpenPic(0x8c, (short)(0x44 - (short)o->x2c * 10), 0x4df, d2_LastWindow);
   o->x2c++;
 }
-/* 0x4d8cb0, the fight result list (a) or one more picture of its three stacks: b set: the three headings (texts 0x12d3 / 0x12d4 / 0x12d5)
+/* 0x4d8cb0, the fight result list or one more picture of its three stacks: b set: the three headings (texts 0x12d3 / 0x12d4 / 0x12d5)
    in the window 0x6ed938 and the counters 0x6f0d6c / 0x6f0d68 / 0x6f0d70 cleared; else the next picture 0x4df of stack c (0, 1, 2) */
 
-void cm_TallyStack(int a, int b, int c) {
+void cm_TallyStack(int b, int c) {
   char buf[0x40];
   int o;
 
@@ -458,7 +458,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
       ai_AmountRowStatus(&row);
       ai_AmountRow(0x28, 0, d2_LastWindow, 0x54, &row, 1);
       d2_SetForm(viewTop, 2);
-      cm_TallyStack(d2_LastWindow, 1, 0);
+      cm_TallyStack(1, 0);
       cm_QueueVoice(-8, bankDepose, "_ABSETZEN_KAMMERN", kind - 1, 0x32);
       d2_SetViewEnabled(view, 1);
       d2_SetForm(view, 0);
@@ -523,7 +523,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
                              cm_CutRandom(2),
                          challenger->id);
           d2_SetForm(viewTop, 2);
-          cm_TallyStack(d2_LastWindow, 0, 0);
+          cm_TallyStack(0, 0);
         } else if (s->session.answer == 1) {
           cm_QueueVoice(c->id, bankDepose, "_ABSETZEN_NEIN", cm_CutRandom(4), 100);
           io_PrintText(TXT_ABSETZUNG_ABSTIMMEN_NPC_NEIN);
@@ -537,13 +537,13 @@ void cm_RunCouncilSession(CMPARTY *a) {
                     cm_CutRandom(2),
                 holder->id);
           d2_SetForm(viewTop, 2);
-          cm_TallyStack(d2_LastWindow, 0, 1);
+          cm_TallyStack(0, 1);
         } else {
           cm_QueueVoice(c->id, bankDepose, "_ABSETZEN_ENTHALTUNG", cm_CutRandom(4),
                         100);
           io_PrintText(TXT_ABSETZUNG_ABSTIMMEN_NPC_ENTHALTUNG);
           d2_SetForm(viewTop, 2);
-          cm_TallyStack(d2_LastWindow, 0, 2);
+          cm_TallyStack(0, 2);
         }
         cm_RunSceneTicks(0xfa0);
         d2_Objs_ptr[holderRows[i].ctl[0]].highlighted = 0;
@@ -723,7 +723,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
                 cm_RunSceneTicks(0x3e8);
                 d2_Objs_ptr[applicantRows[e].ctl[0]].highlighted = 1;
                 d2_SetForm(viewLeft, e + 1);
-                cm_StackPicture(e + 1, &applicantRows[e]);
+                cm_StackPicture(&applicantRows[e]);
                 d2_SetForm(view, 0);
                 io_PrintText(TXT_AMTSWAHL_ABSTIMMEN_NPC + 1, applicants[e]->id);
                 cm_RunSceneTicks(0xfa0);
@@ -2872,9 +2872,9 @@ void cm_DuelShotAction(CHACTION *a) {
    (texts 0x10e8 / 0x10e9 + variant, "gestik/abfaellig"; a's skill 4 + a roll against b's: the win sets a's insult byte
    cm_DuelLeftInsultWon / cm_DuelRightInsultWon, texts 0x10f2 .. 0x10f5 by b's kind), 3 a roll against a's skill 2 (the win sets cm_DuelLeftRollWon /
    cm_DuelRightRollWon, texts 0x10f6 .. 0x10f9), 4 the pistol shot (texts 0x10fa + variant, the action cm_DuelShotAction at b); nothing once
-   the duel is over. side ("A" / "B") is not read */
+   the duel is over */
 
-void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
+void cm_DuelRound(AICHAR *a, AICHAR *b) {
   CHACTION *act;
   int n, s = cm_DuelSide(a), turn;
 
@@ -3115,11 +3115,11 @@ void cm_RunDuel(CMPARTY *m) {
     cm_DuelLeftRollWon = cm_DuelShown->d.pick[i][0] == 3 && cm_DuelShown->d.turn[i][0] == 1;
     cm_DuelRightRollWon = cm_DuelShown->d.pick[i][1] == 3 && cm_DuelShown->d.turn[i][1] == 1;
     if (cm_DuelShown->d.pick[i][1] == 2 || cm_DuelShown->d.pick[i][1] == 3) {
-      cm_DuelRound(&cb, &ca, "B");
-      cm_DuelRound(&ca, &cb, "A");
+      cm_DuelRound(&cb, &ca);
+      cm_DuelRound(&ca, &cb);
     } else {
-      cm_DuelRound(&ca, &cb, "A");
-      cm_DuelRound(&cb, &ca, "B");
+      cm_DuelRound(&ca, &cb);
+      cm_DuelRound(&cb, &ca);
     }
     if ((cm_DuelLeftInsultWon != 0 || cm_DuelLeftRollWon != 0) &&
         (cm_DuelRightInsultWon != 0 || cm_DuelRightRollWon != 0)) {
@@ -3268,6 +3268,7 @@ int cm_DuelAftermath(CMPARTY *m) {
    out; r's text cleared */
 
 void cm_DuelRoundDialog(CMMEMBERSTATE *r, CMPARTY *m) {
+  (void)m;
   int view, dlg;
 
   view = d2_OpenForm(0, 0, "cutscenes\\duell");
@@ -3335,6 +3336,7 @@ void cm_DuelChooseRound(CMMEMBERSTATE *r, CMPARTY *m) {
    35 %, 3 with 15 %) */
 
 void cm_DuelAskAI(CMMEMBERSTATE *r, void *ctx) {
+  (void)ctx;
   int n;
 
   if (cm_ScenePartyRuns == 0) {
@@ -3558,11 +3560,14 @@ static void cm_ResolveDuel(CMPARTY *m) {
    answers are the noop's and each round's exchange of them waited for machines that do not show it */
 
 void cm_RunPictureShow(CMPARTY *m) {
+  (void)m;
   cm_LoadEventScene("cutscene_toby.ed3");
   cm_WaitTicks(5);
   cm_LeaveEventScene();
 }
-static void cm_ResolveNothing(CMPARTY *m) {}
+static void cm_ResolveNothing(CMPARTY *m) {
+  (void)m;
+}
 /* 0x4e0040, the execution's aftermath (the fourth callback of the execution event, cm_RegisterSceneKind kind 5 with the scene
    0x4e01e0) for the delinquent m->members[0]: unless m->quiet is set, the delinquent's player (kinds 6 / 7) gets the note
    text 0x11c5 + TXT_CUTSCENES_MB_HINRICHTUNG_DORTHIN; then every player's character among the other members gets the note text 0x11c8 with
@@ -6893,7 +6898,10 @@ int cm_MessageBox(intptr_t id, int flags) {
   return ret;
 }
 /* the picture show's member callback: it asks nobody (the original's 0x44ee40, an empty function of the engine) */
-static void cm_AskNobody(CMMEMBERSTATE *r, void *ctx) {}
+static void cm_AskNobody(CMMEMBERSTATE *r, void *ctx) {
+  (void)r;
+  (void)ctx;
+}
 /* 0x4e5730, registers the scene kind: the run function (+0), the callbacks of the members of the kind 6 (+4) and of the others (+8), the check (+0x10) and
    the flag +0xc (1: 0x4e3830 asks the members all at once, 0: one after the other) */
 

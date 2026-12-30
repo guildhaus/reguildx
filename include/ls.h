@@ -40,9 +40,7 @@ int ls_WriteHistory(struct VFSFILE *f);                         /* 0x51c450 */
 int ls_WriteMessageQueues(struct VFSFILE *f);                   /* 0x51c560 */
 int ls_WriteEnvironment(struct VFSFILE *f);                     /* 0x51c870 */
 int ls_Read(void *buf, int size, int count, struct VFSFILE *f); /* 0x51c920 */
-int ls_LoadGame(
-    char *name,
-    int kind); /* 0x51c950, kind is not read (main passes 1 / 2, f3init 5) */
+int ls_LoadGame(char *name); /* 0x51c950 */
 /* the port's: ls_LoadGame of a save game in memory (a replay's recorded save, netrec.h) */
 int ls_LoadGameMemory(unsigned char *data, unsigned int size);
 /* the port's: a network game loaded from the host's save (data, size bytes) with the local trailer of this machine's
