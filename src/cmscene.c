@@ -882,11 +882,11 @@ int cm_AskElectVote(unsigned char office, AICHAR *b, int *ids, int *click) {
   d2_CloseView(view);
   return res;
 }
-/* 0x4dada0, the session member callback for the player's character (0x4e3830, scene kind 1): r is the member's record, m
-   the vote (cm_RunCouncilSession). No answer (-1) for an observer, or a character without an office or held; else the
-   player is asked: mode 1 the deposition of the holder m->ids[0] by the challenger m->ids[1] (cm_AskDeposeVote), mode 2 the
-   election among the applicants m->ids (cm_AskElectVote, when the character may take the office). The answer and its click
-   go to r's session fields, r's text is cleared */
+/* 0x4dada0, the session member callback for the player's character (0x4e3830, scene kind 1): r is the member's record,
+   m the vote (cm_RunCouncilSession). No answer (-1) for an observer, or a character without an office or held; else
+   the player is asked: mode 1 the deposition of the holder m->ids[0] by the challenger m->ids[1] (cm_AskDeposeVote),
+   mode 2 the election among the applicants m->ids (cm_AskElectVote, when the character may take the office). The
+   answer and its click go to r's session fields, r's text is cleared */
 
 void cm_SessionAskPlayer(CMCUTINFO *r, void *ctx) {
   CMSESSIONREQ *m = ctx;
@@ -920,9 +920,10 @@ void cm_SessionAskPlayer(CMCUTINFO *r, void *ctx) {
     sprintf(r->text, "");
   }
 }
-/* 0x4dae90, the session member callback for the other characters (0x4e3830, scene kind 1), as cm_SessionAskPlayer but the
-   character decides itself: mode 1 the one of holder and challenger it trusts more (ai_TrustedOfTwo), mode 2 the applicant
-   it trusts most (ai_TrustedOfFour); the answer and its click go to r's session fields, r's text is cleared */
+/* 0x4dae90, the session member callback for the other characters (0x4e3830, scene kind 1), as cm_SessionAskPlayer but
+   the character decides itself: mode 1 the one of holder and challenger it trusts more (ai_TrustedOfTwo), mode 2 the
+   applicant it trusts most (ai_TrustedOfFour); the answer and its click go to r's session fields, r's text is
+   cleared */
 
 void cm_SessionAskAI(CMCUTINFO *r, void *ctx) {
   CMSESSIONREQ *m = ctx;

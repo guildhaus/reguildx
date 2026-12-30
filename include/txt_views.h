@@ -1916,7 +1916,8 @@ extern char *txt_Ptrs[0x4800]; /* 0x143a1c0, each text in its file's buffer */
 #define TXT_OPTIONEN_NETZWERK_STATUS_SYNC                                      \
   0x1cb2 /* "Netzwerksynchronisation..." */
 #define TXT_OPTIONEN_NETZWERK_STATUS_WAIT                                      \
-  0x1cb3 /* "Warte auf andere Spieler..."; the status text while the scene party's members answer (0x4e3830; a guess from the use) */
+  0x1cb3 /* "Warte auf andere Spieler..."; the status text while the scene party's members answer (0x4e3830;
+             a guess from the use) */
 #define TXT_OPTIONEN_NETZWERK_STATUS_SEND 0x1cb4 /* "Versende Stadtdaten..." */
 #define TXT_OPTIONEN_NETZWERK_STATUS_RECIEVE                                   \
   0x1cb5                                         /* "Empfange Stadtdaten..." */
