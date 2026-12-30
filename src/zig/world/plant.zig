@@ -34,4 +34,11 @@ pub const PlantMap = extern struct {
     /// held by a forest; a free map is no state
     used: bool,
     generation: u16,
+
+    /// a slot's generation counts its reuses in this process, which a load does not set back
+    pub const netsum_local = .{"generation"};
+
+    pub fn netsumUsed(r: *const PlantMap) bool {
+        return r.used;
+    }
 };

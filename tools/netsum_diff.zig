@@ -3,15 +3,16 @@
 //! record's folder (include/desync.h) in place of a log stands for the log in it.
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported with
-//! the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, evt, errand, sevt, mkt, fight). Where a
-//! log has its .detail file next to it, both states are rebuilt up to that minute from the field changes and the
-//! entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building, "obj 5001 kind=12"
-//! an object by its objId with its kind (its fields, its container inBld / inChr, the object holding it, the next of
-//! its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the town, "party 2" a scene
-//! party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays with its place in AIJOB:
-//! "tail[3] +0xb8"), "er 1234 kind=0x4" one of the AI's errands, as an event, "se 1234 kind=0x80" an event of a shared
-//! kind, "m 87" a market's goods record (its block times 86, then the record + 1), "f 0" the first fight slot's
-//! simulation and "f 1" .. "f 32" its fighters' copies, "f 33" the next slot's.
+//! the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, evt, errand, sevt, mkt, fight, plant,
+//! alch, route). Where a log has its .detail file next to it, both states are rebuilt up to that minute from the field
+//! changes and the entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building,
+//! "obj 5001 kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object holding
+//! it, the next of its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the town,
+//! "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays with its
+//! place in AIJOB: "tail[3] +0xb8"), "er 1234 kind=0x4" one of the AI's errands, as an event, "se 1234 kind=0x80" an
+//! event of a shared kind, "m 87" a market's goods record (its block times 86, then the record + 1), "f 0" the first
+//! fight slot's simulation and "f 1" .. "f 32" its fighters' copies, "f 33" the next slot's, "pl 3" a plant map, "al 3"
+//! an alchemist record, "rt 3" a route, by slot.
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local. An entry whose fields are all local (a news box) is local too.
 //!

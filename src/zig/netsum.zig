@@ -16,8 +16,8 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
-/// the most values of a row (a character has ~150, the global row ~270); more are left out
-pub const max_values = 384;
+/// the most values of a row (a character has ~150, the global row ~280, a forest's plants ~450)
+pub const max_values = 512;
 
 pub const Kind = enum(u8) { int, uint, hex, float, str };
 
@@ -39,8 +39,9 @@ pub const Row = struct {
         r.local = false;
     }
 
+    /// a value past max_values is a panic: a value left out of the hash would hide a desync
     pub fn put(r: *Row, name: [*:0]const u8, index: i16, kind: Kind, v: u32) void {
-        if (r.n >= max_values) return;
+        if (r.n >= max_values) std.debug.panic("netsum: a row has more than {d} values, at {s}", .{ max_values, name });
         r.v[r.n] = v;
         r.kind[r.n] = kind;
         r.loc[r.n] = r.local;
@@ -161,6 +162,12 @@ pub const Table = enum(u8) {
     /// the fights (cmfight.c): each one's simulation and its fighters' copies, which every machine runs, and the
     /// outcomes by party record
     fight,
+    /// the forests' plant maps (gm_PlantMaps), by slot
+    plant,
+    /// the residences' alchemist records (ahm_Alchemists), by slot
+    alch,
+    /// the carts' routes (rt_Routes), by slot
+    route,
 
     /// the table's tag in the detail file
     pub fn tag(t: Table) []const u8 {
@@ -179,13 +186,16 @@ pub const Table = enum(u8) {
             .sevt => "se",
             .mkt => "m",
             .fight => "f",
+            .plant => "pl",
+            .alch => "al",
+            .route => "rt",
         };
     }
 
     /// the most values of the table's rows: glob's has the World's single records
     pub fn rowValues(t: Table) usize {
         return switch (t) {
-            .glob => max_values,
+            .glob, .plant => max_values,
             else => 192,
         };
     }
@@ -312,8 +322,8 @@ pub fn writeValue(w: *Writer, r: *const Row, k: usize) Writer.Error!void {
     }
 }
 
-/// an entry's previous values, for the detail file: as many as its table's rows hold (Table.rowValues); a longer
-/// row's values past them are written every minute
+/// an entry's previous values, for the detail file: as many as its table's rows hold (Table.rowValues), none for a
+/// line that writes every value
 pub const Prev = struct {
     v: []u32 = &.{},
     /// the previous row's length, 0: the entry was not in use
@@ -333,10 +343,14 @@ pub fn writeDetail(w: *Writer, when: []const u8, t: Table, key: u32, row: ?*cons
         prev.n = 0;
     }
     if (n == 0) return;
+    if (prev.v.len > 0 and n > prev.v.len)
+        std.debug.panic("netsum: a row of table {s} has {d} values, more than its {d}", .{
+            @tagName(t), n, prev.v.len,
+        });
     const r = row.?;
     var started = false;
     for (0..n) |k| {
-        if (prev.n == n and k < prev.v.len and prev.v[k] == r.v[k]) continue;
+        if (prev.n == n and prev.v[k] == r.v[k]) continue;
         if (!started) {
             try w.print("{s} {s} {d}", .{ when, t.tag(), key });
             started = true;
@@ -683,10 +697,6 @@ test "the row hashes its shared and local values apart" {
     try testing.expectEqual(mix(fnv64_basis, 7), h.local);
     try testing.expectEqual(@as(u32, 0x811c9dc5), fnv32(""));
     try testing.expectEqual(@as(u32, 0xe40c292c), fnv32("a"));
-    // the row is full at max_values
-    r.clear();
-    for (0..max_values + 5) |_| r.int("x", 1);
-    try testing.expectEqual(@as(u32, max_values), r.n);
 }
 
 test "a detail line reads back as the row" {

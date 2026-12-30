@@ -21,21 +21,21 @@
                        the cart; ~flags and ~inflated local): the characters' by their index, then the carts' by
                        objId, the animals' by record, the shared scripts' figures by name, a row of the animals' and
                        scripts' generators; party the scene parties by record; e the
-                       events by their id; m the markets' stock blocks and goods records; f the fight)
+                       events by their id; m the markets' stock blocks and goods records; f the fight; pl the plant
+                       maps, al the alchemist records and rt the routes, by slot)
 
    A second game in the same process (main.h REJOIN=) writes <prefix>-p<player>-2.log and .detail.
 
    tools/netsum_diff.zig compares the logs of the machines of one game (zig build netsum-diff -- <log> <log> ...).
 
    The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
-   errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=".
+   errand= sevt= mkt= fight= plant= alch= route= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=".
    total hashes the parts every machine must agree on (time, chars, bld, obj, off, plr, glob, pos, party, evt,
-   errand, sevt, mkt; not fight, which only a fight's machines have); loc (fields that may differ by design: the AI
-   decisions of the machine that owns a character, the news boxes whole, which their human's machine alone has,
-   presentation) and rnd (this thread's random generator, which
-   presentation draws from too) are reported but not in it; srnd is the
-   simulation's generator (src/zig/world/simrng.zig), which glob holds (g's rng.simulation.*). Lines starting with
-   '#' are notes (the network statistics of each round).
+   errand, sevt, mkt, plant, alch, route; not fight, which only a fight's machines have); loc (fields that may differ
+   by design: the AI decisions of the machine that owns a character, the news boxes whole, which their human's
+   machine alone has, presentation) and rnd (this thread's random generator, which presentation draws from too) are
+   reported but not in it; srnd is the simulation's generator (src/zig/world/simrng.zig), which glob holds (g's
+   rng.simulation.*). Lines starting with '#' are notes (the network statistics of each round).
 
      DESYNCTEST=<n>    a test of the desync check: the n-th minute's state hash (from 1) is returned changed, the
                        log keeps the real one (tools/netsim.zig --desync-test)

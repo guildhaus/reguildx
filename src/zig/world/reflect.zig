@@ -1,5 +1,6 @@
 //! A World record's netsum row (src/zig/netsum.zig Row), walked from its type: every field in order, by its C name
-//! (`holder`, `cart.bldId`, an array's elements as `name[i]`). The row is any value with netsum.Row's `put` and
+//! (`holder`, `cart.bldId`, an array's elements as `name[i]`; an array in an array's records as `stops.load.good[i]`, i
+//! the outer index times the inner array's length plus the inner one). The row is any value with netsum.Row's `put` and
 //! `local`, so that the walk needs no netsum.
 //!
 //! - an integer, a bool or an enum is one value (signed as int, else uint); 64 bits are two, low first;
@@ -33,6 +34,35 @@ pub fn putRecordAs(
     comptime prefix: []const u8,
 ) void {
     putFields(row, globals, T, rec, T, rec, prefix, false, -1);
+}
+
+/// the most values the row of a record of type T holds: a union's longest variant
+pub fn valueCount(comptime T: type) comptime_int {
+    @setEvalBranchQuota(100_000);
+    return switch (@typeInfo(T)) {
+        .bool => 1,
+        .int => |i| if (i.bits == 64) 2 else 1,
+        .float => |f| if (f.bits == 64) 2 else 1,
+        .@"enum" => 1,
+        .array => |a| if (a.child == c_char) 1 else a.len * valueCount(a.child),
+        .@"struct" => |s| switch (s.layout) {
+            .@"packed" => 1,
+            else => blk: {
+                var n = 0;
+                for (s.field_types) |F| n += valueCount(F);
+                break :blk n;
+            },
+        },
+        .@"union" => |u| switch (u.layout) {
+            .@"packed" => 1,
+            else => blk: {
+                var n = 0;
+                for (u.field_types) |F| n = @max(n, valueCount(F));
+                break :blk n;
+            },
+        },
+        else => @compileError(@typeName(T) ++ " is no World type"),
+    };
 }
 
 fn label(comptime name: []const u8) [*:0]const u8 {
@@ -111,8 +141,11 @@ fn putValue(
         .array => |a| if (a.child == c_char) {
             row.str(label(path), @as(*align(1) const [a.len]u8, @ptrCast(v)));
         } else {
-            if (in_array) @compileError(path ++ ": an array in an array's record has no netsum label");
-            for (v, 0..) |*e, k| putValue(row, globals, R, rec, field, a.child, e, path, true, @intCast(k));
+            // an element of an outer array's record: one index over both, the outer element's first
+            for (v, 0..) |*e, k| {
+                const i: i16 = if (in_array) @intCast(@as(usize, @intCast(index)) * a.len + k) else @intCast(k);
+                putValue(row, globals, R, rec, field, a.child, e, path, true, i);
+            }
         },
         .@"struct" => |s| switch (s.layout) {
             .@"packed" => row.put(label(path), index, .hex, @as(u32, @backingInt(v.*))),
@@ -233,6 +266,24 @@ test "putRecord: the fields in order by their C names; the union's active varian
     try std.testing.expect(r.loc[4] and !r.loc[5]);
     try r.expect(5, "target", -1, 4711);
     try r.expect(6, "cart.bldId", -1, 420);
+}
+
+test "valueCount: a record's values as putRecord puts them, a union's longest variant" {
+    try std.testing.expectEqual(7, valueCount(Rec));
+    try std.testing.expectEqual(2, valueCount(extern struct { a: u64 }));
+}
+
+test "putRecord: an array in an array's records by one index" {
+    const Inner = extern struct { good: [2]i32 };
+    const Outer = extern struct { stops: [3]Inner };
+    var o: Outer = undefined;
+    for (&o.stops, 0..) |*st, i| st.good = .{ @intCast(10 * i), @intCast(10 * i + 1) };
+    var r: TestRow = .{};
+    putRecord(&r, &test_globals, Outer, &o);
+    try std.testing.expectEqual(@as(usize, 6), r.n);
+    try std.testing.expectEqual(valueCount(Outer), r.n);
+    try r.expect(3, "stops.good", 3, 11);
+    try r.expect(4, "stops.good", 4, 20);
 }
 
 test "putRecord: a Ref none, one to a reused slot; a union without its variant" {

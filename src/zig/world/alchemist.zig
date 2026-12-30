@@ -29,4 +29,11 @@ pub const Alchemist = extern struct {
     /// held by a residence; a free record is no state
     used: bool,
     generation: u16,
+
+    /// a slot's generation counts its reuses in this process, which a load does not set back
+    pub const netsum_local = .{"generation"};
+
+    pub fn netsumUsed(r: *const Alchemist) bool {
+        return r.used;
+    }
 };

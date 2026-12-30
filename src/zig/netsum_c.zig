@@ -112,7 +112,18 @@ const reflected: []const Reflected = if (@import("builtin").is_test) &.{} else &
     .{ .table = .time, .global = world.global("ai_Clock") },
     .{ .table = .off, .global = world.global("amt_Offices") },
     .{ .table = .plr, .global = world.global("gm_PlayerRecords") },
+    .{ .table = .plant, .global = world.global("gm_PlantMaps") },
+    .{ .table = .alch, .global = world.global("ahm_Alchemists") },
+    .{ .table = .route, .global = world.global("rt_Routes") },
 };
+
+comptime {
+    for (reflected) |x| {
+        const T = if (@typeInfo(x.global.T) == .array) @typeInfo(x.global.T).array.child else x.global.T;
+        if (world.valueCount(T) > x.table.rowValues())
+            @compileError(@typeName(T) ++ ": its netsum row is longer than its table's rows (netsum.Table.rowValues)");
+    }
+}
 
 /// The World's single records that table glob's row starts with, and their fields' prefix there; C puts the rest
 /// (src/netsum.c ns_GlobRow).

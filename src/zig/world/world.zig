@@ -68,6 +68,9 @@ pub fn exportGlobals() void {
     storage.exportAll(&globals);
 }
 
+/// the most values of a netsum row of a record of type T
+pub const valueCount = reflect.valueCount;
+
 /// Puts the record rec into a netsum row (reflect.zig).
 pub fn putNetsumRow(row: anytype, comptime T: type, rec: *const T) void {
     reflect.putRecord(row, &globals, T, rec);

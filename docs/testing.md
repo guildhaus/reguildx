@@ -16,7 +16,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   asked, those done, answers, phase, generator and kind's state), markets, the errands (`errand`), the shared kinds'
   events (`sevt`; an errand's and a shared event's slot a value), the other events (`evt`) and the fights (`fight`: each
   slot's fight with its clock, generator, sides, orders, the goods' holders, fields taken, bombs, thrown pots and
-  ground, its fighters' copies with their walk state, the outcomes by their party's record).
+  ground, its fighters' copies with their walk state, the outcomes by their party's record), the forests' plant maps
+  (`plant`), the alchemist records (`alch`) and the carts' routes (`route`), by slot.
 - **Not in the total**: the local fields (`loc`: a news box whole, which only its human's machine has, the job state
   and errand groups outside an owned business, a human's own job, the round's figures, a bank's credit offers, a
   party's cutscene on this machine: `done`, `window`, `stage`; presentation) and rand() (`rnd`).

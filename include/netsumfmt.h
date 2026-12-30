@@ -53,6 +53,9 @@ enum {
   NS_T_SEVT,
   NS_T_MKT,
   NS_T_FIGHT,
+  NS_T_PLANT,
+  NS_T_ALCH,
+  NS_T_ROUTE,
   NS_TABLES
 };
 

@@ -45,11 +45,11 @@ The rules:
   which the round change sets on the player's machine and only its games read. In f3gmt.c; save: the trailer;
   netsum: no.
 - `gm_PlantMaps` (G15PLANTMAP x 256, a forest's 64 plant places each): World, named by the forest (`plantMap`). In
-  src/zig/world/plant.zig; save: `ls_WriteBuildings`, by fields; netsum: no.
+  src/zig/world/plant.zig; save: `ls_WriteBuildings`, by fields; netsum: table `plant`.
 - `ahm_Alchemists` (AHMREC x 256): World, named by the residence (`alchemist`). In src/zig/world/alchemist.zig; save:
-  `ahm_WriteRecord`; netsum: no.
+  `ahm_WriteRecord`; netsum: table `alch`.
 - `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
-  src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: no.
+  src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: table `route`.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
   main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
@@ -178,13 +178,14 @@ The World's records that Zig owns are src/zig/world/'s extern structs; the globa
 sim's object. The build writes the C header `world.h` from their types (src/zig/world/c_header.zig): the typedefs with
 C's field names, a size and offset assert for every field, the globals' `extern` declarations, and for a record that a
 reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them itself. netsum
-walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`), the offices (`amt_Offices`)
-and the player records (`gm_PlayerRecords`), and table `glob`'s row starts with the ids (`ai_Ids`), the candidates' walk
-with its candidates (`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A global starts at its record's
-field defaults (the first object and party id 1, the simulation's generator seeded 0), zero where it has none. A record
-that C's records outside the World still hold by value (the clock, in the jobs, the messages and the objects) keeps
-their layout (its `c_pack`), and the sim's translation of C's headers sees its typedef too. The graveyards (`gv_Yards`)
-are still hashed by C's row of their building (netsum.c `ns_Yard`).
+walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`), the offices
+(`amt_Offices`), the player records (`gm_PlayerRecords`), the plant maps, the alchemists and the routes (`gm_PlantMaps`,
+`ahm_Alchemists`, `rt_Routes`, by slot, a slot's generation local), and table `glob`'s row starts with the ids
+(`ai_Ids`), the candidates' walk with its candidates (`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A
+global starts at its record's field defaults (the first object and party id 1, the simulation's generator seeded 0),
+zero where it has none. A record that C's records outside the World still hold by value (the clock, in the jobs, the
+messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers sees its typedef
+too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c `ns_Yard`).
 
 A pool is a table of such records sized by what the game can create, in place of the heap blocks that C's records named
 by pointers: its holder names a record by a reference, and a field of the record says whether it is in use (a yard's

@@ -1317,7 +1317,10 @@ static const int ns_Count[NS_TABLES] = {1,
                                         HE_ALL_EVENTS,
                                         HE_ALL_EVENTS,
                                         NS_STOCK_BLOCKS * (1 + NS_STOCK_GOODS),
-                                        NS_FIGHT_ENTRIES};
+                                        NS_FIGHT_ENTRIES,
+                                        sizeof(gm_PlantMaps) / sizeof(gm_PlantMaps[0]),
+                                        sizeof(ahm_Alchemists) / sizeof(ahm_Alchemists[0]),
+                                        sizeof(rt_Routes) / sizeof(rt_Routes[0])};
 
 static int ns_Enabled;
 static int ns_Detail;
