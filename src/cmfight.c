@@ -286,12 +286,25 @@ static void cm_FightRest(void);
 static CMOUTCOME cm_Outcome = {0, -1};            /* the fight running here */
 static CMOUTCOME cm_Outcomes[CM_PARTY_RECORDS]; /* the fights run here, by their party's record */
 
+/* the port's: the end's outcome as every machine booked it (cm_FightFinish), which the end dialog shows on the members'
+   machines: the bookings move the carts' and the stores' goods at once, where the original's dialog listed them before
+   its owner's messages moved them */
+#define CM_END_GOODS 48
+typedef struct CMFIGHTEND {
+  int booked;
+  int choice;                   /* the capture: the attacker's (cm_MessageBox's n) or the computer's k; -1 none */
+  int money;                    /* the robbery's share of the defender's money */
+  int nGoods;                   /* the robbery's goods: id, count */
+  int goods[CM_END_GOODS][2];
+  int nCart;                    /* the carts' goods before the end: id, count, holder (cm_WareHolder) */
+  int cart[CM_END_GOODS][3];
+} CMFIGHTEND;
+
 /* the port's: the fights built (docs/simulation.md, the fight between machines), each with the state the original
    kept in globals for its one fight. A fight with a scene has a human member playing, who is in one ready party at a
    time (cmscene.c cm_DecideParty), so there are at most MAIN_NET_PLAYERS_MAX at once. The globals hold one fight's
    state at a time (cm_FightSwitch): the one whose code runs, else the one this machine shows */
 _Static_assert(CM_FIGHTS == MAIN_NET_PLAYERS_MAX, "a fight for each human player");
-_Static_assert(CM_FIGHTS == D3_FIGHT_SCENES, "a scene for each fight");
 typedef struct CMFIGHT {
   CMFIGHTSIM sim;
   G28REC rec; /* cm_FightRecord: the party record as the fight opened, its gone characters dropped */
@@ -310,16 +323,29 @@ typedef struct CMFIGHT {
   CMOUTCOME outcome;
   struct D3BGF *boots;
   int *ground; /* its walk map's ground types as built (cm_FightGround) */
+  CMFIGHTEND end;
 } CMFIGHT;
-/* and the globals while they hold no fight (CM_FIGHTS): the other cutscenes' (ai_SceneCharsEntries, ..) */
-static CMFIGHT cm_Fights[CM_FIGHTS + 1];
-AICHAR *cm_FightersTbl = cm_Fights[CM_FIGHTS].fighters; /* 0x930600, the fight copies of the characters in the fight */
-CMCUTINFO *cm_FightCuts = cm_Fights[CM_FIGHTS].cuts;
-static int cm_FightCur = CM_FIGHTS; /* the fight the globals hold */
+/* beside the fight slots (0 .. CM_FIGHTS - 1), which every machine fills alike: the fight this machine still shows
+   after its end, for its end dialog and outro (cm_FightKeep), and the globals while they hold no fight, the other
+   cutscenes' (ai_SceneCharsEntries, ..) */
+#define CM_FIGHT_KEPT CM_FIGHTS
+#define CM_FIGHT_IDLE (CM_FIGHTS + 1)
+/* a fight's state and its scene (D3_FIGHT_SCENE0 + its index) stay in one store; at its end a shown fight's store
+   moves from its slot to CM_FIGHT_KEPT, the kept one's to the slot, so that the copies and their actions keep their
+   addresses */
+static CMFIGHT cm_FightStores[CM_FIGHTS + 2];
+_Static_assert(CM_FIGHTS + 1 == D3_FIGHT_SCENES, "a scene for each fight and the kept one");
+_Static_assert(CM_FIGHTS == 8, "a store for each slot");
+static CMFIGHT *cm_Fights[CM_FIGHTS + 2] = {
+    &cm_FightStores[0], &cm_FightStores[1], &cm_FightStores[2], &cm_FightStores[3], &cm_FightStores[4],
+    &cm_FightStores[5], &cm_FightStores[6], &cm_FightStores[7], &cm_FightStores[8], &cm_FightStores[9]};
+/* 0x930600, the fight copies of the characters in the fight */
+AICHAR *cm_FightersTbl = cm_FightStores[CM_FIGHT_IDLE].fighters;
+CMCUTINFO *cm_FightCuts = cm_FightStores[CM_FIGHT_IDLE].cuts;
+static int cm_FightCur = CM_FIGHT_IDLE; /* the fight the globals hold */
 static int cm_FightDepth;    /* cm_FightEnter's nesting */
 static unsigned int cm_OutsideRng; /* cut_RandomState outside the fights' code */
-static int cm_FightNext;     /* the slot the next fight looks for a free one from: round the slots, so that one
-                                still shown after its end is taken again last */
+static int cm_FightNext;     /* the slot the next fight looks for a free one from */
 #define CM_AUTOFIGHT_SLOTS 32
 static unsigned int cm_AutoFightAt[CM_AUTOFIGHT_SLOTS];
 
@@ -374,9 +400,9 @@ static void cm_FightLoad(CMFIGHT *f, int rng) {
 static void cm_FightSwitch(int k, int rng) {
   if (k == cm_FightCur)
     return;
-  cm_FightStore(&cm_Fights[cm_FightCur], rng);
+  cm_FightStore(cm_Fights[cm_FightCur], rng);
   cm_FightCur = k;
-  cm_FightLoad(&cm_Fights[k], rng);
+  cm_FightLoad(cm_Fights[k], rng);
 }
 /* the fight k's code runs: its state and its generator; cm_FightLeave(the result) ends it */
 static int cm_FightEnter(int k) {
@@ -385,14 +411,14 @@ static int cm_FightEnter(int k) {
   if (cm_FightDepth++ == 0) {
     cm_OutsideRng = cut_RandomState;
     cm_FightSwitch(k, 0);
-    cut_RandomState = cm_Fights[k].rng;
+    cut_RandomState = cm_Fights[k]->rng;
   } else
     cm_FightSwitch(k, 1);
   return was;
 }
 static void cm_FightLeave(int was) {
   if (--cm_FightDepth == 0) {
-    cm_Fights[cm_FightCur].rng = cut_RandomState;
+    cm_Fights[cm_FightCur]->rng = cut_RandomState;
     cut_RandomState = cm_OutsideRng;
     cm_FightSwitch(was, 0);
   } else
@@ -405,7 +431,7 @@ static int cm_FightOfParty(int id) {
   if (id == -1)
     return -1;
   for (k = 0; k < CM_FIGHTS; k++) {
-    const CMFIGHTSIM *s = k == cm_FightCur ? &cm_Sim : &cm_Fights[k].sim;
+    const CMFIGHTSIM *s = k == cm_FightCur ? &cm_Sim : &cm_Fights[k]->sim;
 
     if (s->phase != CM_FIGHT_NONE && s->partyId == id)
       return k;
@@ -2153,7 +2179,7 @@ char cm_ClearKind3MaskCB(D3OBJECT *o) {
 static void cm_FightLoadScene(char *name) {
   char path[0x80];
 
-  cm_Sim.scene = D3_FIGHT_SCENE0 + cm_FightCur;
+  cm_Sim.scene = D3_FIGHT_SCENE0 + (int)(cm_Fights[cm_FightCur] - cm_FightStores);
   d3if_SelectScene(cm_Sim.scene, 1);
   sprintf(path, "scenes/*%s", name);
   d3_LoadScene(path, 0, 0);
@@ -2344,7 +2370,7 @@ void cm_SetupFightScene(G28REC *rec) {
      every machine, the fight's own. The original's ch_Update saved it at its first frame in a scene other than the
      last saved one (the town's is not counted): a machine whose last fight or cutscene had taken the same scene slot
      kept that one's ground, and the machines fought apart */
-  cm_FightSaveGround(&cm_Fights[cm_FightCur], sc);
+  cm_FightSaveGround(cm_Fights[cm_FightCur], sc);
   if (b != 0)
     cm_DefenseFactor = (float)gm_BuildingSkill(b, 6, 1) + 1.4f;
   else
@@ -3785,20 +3811,6 @@ int cm_FightStartDialog(G28REC *a) {
   return res;
 }
 
-/* the port's: the end's outcome as every machine booked it (cm_FightFinish), which the end dialog shows on the members'
-   machines: the bookings move the carts' and the stores' goods at once, where the original's dialog listed them before
-   its owner's messages moved them */
-#define CM_END_GOODS 48
-typedef struct CMFIGHTEND {
-  int booked;
-  int choice;                   /* the capture: the attacker's (cm_MessageBox's n) or the computer's k; -1 none */
-  int money;                    /* the robbery's share of the defender's money */
-  int nGoods;                   /* the robbery's goods: id, count */
-  int goods[CM_END_GOODS][2];
-  int nCart;                    /* the carts' goods before the end: id, count, holder (cm_WareHolder) */
-  int cart[CM_END_GOODS][3];
-} CMFIGHTEND;
-static CMFIGHTEND cm_FightEnds[CM_FIGHTS + 1];
 
 /* the side 0x4d4d70 names (side): by cm_FightWinner, which holds the side left without fighters, else the one with
    more fighters standing */
@@ -3949,7 +3961,7 @@ void cm_FightFinish(G28REC *p, int answer) {
     return;
   cm_FightSwitch(f, 0);
   a = cm_FightRecord;
-  e = &cm_FightEnds[f];
+  e = &cm_Fights[f]->end;
   memset(e, 0, sizeof(*e));
   e->choice = -1;
   if (cm_Sim.phase != CM_FIGHT_OVER) {
@@ -4159,7 +4171,7 @@ void cm_FightEndDialog(G28REC *a) {
   char ba[0x800];
   char bb[0x400];
   char tc[0x400];
-  CMFIGHTEND *e = &cm_FightEnds[cm_FightCur];
+  CMFIGHTEND *e = &cm_Fights[cm_FightCur]->end;
   AICHAR *side, *c;
   AIBLD *b, *ca;
   int win, n, role, v, total, id, h, row, col, px, py, party = cm_Sim.partyId;
@@ -4469,15 +4481,14 @@ static int cm_FightHasHuman(const G28REC *a) {
       return 1;
   return 0;
 }
-/* the slot a new fight takes, -1 none free */
+/* the slot a new fight takes, -1 none free: a slot whose fight ended is free on every machine, also on one that still
+   shows it (cm_FightKeep) */
 static int cm_FightFreeSlot(void) {
   int i, k;
 
   for (i = 0; i < CM_FIGHTS; i++) {
     k = (cm_FightNext + i) % CM_FIGHTS;
-    /* a fight that ended keeps its scene while a member's machine still shows it (its end dialog) */
-    if ((k == cm_FightCur ? cm_Sim.scene : cm_Fights[k].sim.scene) < 0 &&
-        (k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) == CM_FIGHT_NONE)
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k]->sim.phase) == CM_FIGHT_NONE)
       return k;
   }
   return -1;
@@ -4488,9 +4499,9 @@ static int cm_FightOfFighter(int id) {
   int k, i;
 
   for (k = 0; k < CM_FIGHTS; k++) {
-    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) == CM_FIGHT_NONE)
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k]->sim.phase) == CM_FIGHT_NONE)
       continue;
-    r = &cm_Fights[k].rec;
+    r = &cm_Fights[k]->rec;
     for (i = 0; i < 16; i++)
       if (r->fight.attackers[i] == id || r->fight.defenders[i] == id)
         return k;
@@ -4511,7 +4522,7 @@ int cm_FightCanOpen(const G28REC *a) {
     if (id != -1 && (k = cm_FightOfFighter(id)) != -1) {
       if (r >= 0 && r < CM_PARTY_RECORDS && traced[r] != a->id + 1) {
         traced[r] = a->id + 1;
-        netsum_Trace("fight: party %d waits: its fighter %d is in party %d's", a->id, id, cm_Fights[k].rec.id);
+        netsum_Trace("fight: party %d waits: its fighter %d is in party %d's", a->id, id, cm_Fights[k]->rec.id);
       }
       return 0;
     }
@@ -4523,31 +4534,31 @@ int cm_FightsRunning(void) {
   int k;
 
   for (k = 0; k < CM_FIGHTS; k++)
-    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) != CM_FIGHT_NONE)
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k]->sim.phase) != CM_FIGHT_NONE)
       return 1;
   return 0;
 }
 
-/* the globals at rest hold the fight this machine shows, else none */
-static void cm_FightRest(void) {
+/* the fight this machine shows: its slot, or CM_FIGHT_KEPT after its end; else CM_FIGHT_IDLE */
+static int cm_FightShown(void) {
   int k;
 
-  for (k = 0; k < CM_FIGHTS; k++)
-    if ((k == cm_FightCur ? cm_Sim.shown : cm_Fights[k].sim.shown) != 0) {
-      cm_FightSwitch(k, 0);
-      return;
-    }
-  cm_FightSwitch(CM_FIGHTS, 0);
+  for (k = 0; k <= CM_FIGHT_KEPT; k++)
+    if ((k == cm_FightCur ? cm_Sim.shown : cm_Fights[k]->sim.shown) != 0)
+      return k;
+  return CM_FIGHT_IDLE;
 }
+/* the globals at rest hold the fight this machine shows, else none */
+static void cm_FightRest(void) { cm_FightSwitch(cm_FightShown(), 0); }
 /* the ground types of a fight's walk map as built, which its path searches restore (ch.c ch_RestoreGround), 0 for a
    map that is no fight's: each fight keeps its own, apart from the shown scene's (ch_arGround1) */
 int *cm_FightGround(const struct D3SM *hmap) {
   int k, idx;
 
-  for (k = 0; k < CM_FIGHTS; k++) {
-    idx = k == cm_FightCur ? cm_Sim.scene : cm_Fights[k].sim.scene;
-    if (idx >= 0 && cm_Fights[k].ground != 0 && d3_Scenes_afa5[idx].hmap == hmap)
-      return cm_Fights[k].ground;
+  for (k = 0; k <= CM_FIGHT_KEPT; k++) {
+    idx = k == cm_FightCur ? cm_Sim.scene : cm_Fights[k]->sim.scene;
+    if (idx >= 0 && cm_Fights[k]->ground != 0 && d3_Scenes_afa5[idx].hmap == hmap)
+      return cm_Fights[k]->ground;
   }
   return 0;
 }
@@ -4593,7 +4604,9 @@ static void cm_FightBuild(CMFIGHT *f, const G28REC *a) {
   cm_FightWinner = 0;
   cm_FightPaused = 0;
   memset(cm_AutoFightAt, 0, sizeof(cm_AutoFightAt));
-  memset(&cm_FightEnds[f - cm_Fights], 0, sizeof(cm_FightEnds[0]));
+  memset(&f->end, 0, sizeof(f->end));
+  /* the slot's store may be another than the last fight's in this slot on another machine (cm_FightKeep) */
+  cm_OrderTicksVal = 0;
   cm_OutcomeBegin(a);
   cm_SetupFightScene(&f->rec);
   cm_CollectSceneChars();
@@ -4621,9 +4634,9 @@ int cm_FightOpen(G28REC *a) {
   if (k == -1)
     return 0;
   cm_FightNext = (k + 1) % CM_FIGHTS;
-  cm_Fights[k].rng = a->seed;
+  cm_Fights[k]->rng = a->seed;
   was = cm_FightEnter(k);
-  cm_FightBuild(&cm_Fights[k], a);
+  cm_FightBuild(cm_Fights[k], a);
   netsum_Trace("fight: party %d built in slot %d, scene %d", a->id, k, cm_Sim.scene);
   cm_FightLeave(was);
   cm_FightRest();
@@ -4687,14 +4700,24 @@ void cm_FightBegin(G28REC *a) {
   cm_Sim.phase = CM_FIGHT_RUNNING;
   cm_Sim.clock = 0;
   cm_Sim.ordersAt = CM_FIGHT_FIRST_ORDERS;
-  cm_Fights[k].rng = a->seed;
+  cm_Fights[k]->rng = a->seed;
   netsum_Trace("fight: party %d runs", a->id);
   cm_FightRest();
 }
 int cm_FightBusy(const G28REC *a) {
   int k = cm_FightOfParty(a->id);
 
-  return k != -1 && (k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) == CM_FIGHT_RUNNING;
+  return k != -1 && (k == cm_FightCur ? cm_Sim.phase : cm_Fights[k]->sim.phase) == CM_FIGHT_RUNNING;
+}
+/* a shown fight's end: its store, with the scene and the copies its end dialog and outro show, leaves its slot, which
+   every machine then takes alike for a new fight, and stays this machine's until its presentation ends
+   (cm_FightHideScene). One shown fight at a time, so the kept store is free */
+static void cm_FightKeep(int k) {
+  CMFIGHT *f = cm_Fights[k];
+
+  cm_FightSwitch(CM_FIGHT_IDLE, 0);
+  cm_Fights[k] = cm_Fights[CM_FIGHT_KEPT];
+  cm_Fights[CM_FIGHT_KEPT] = f;
 }
 /* 0x4d1a10's bookings: every fighter's health lost in the fight goes back to its character (not a town guard's).
    The port's: in place on every machine at the fight's end; the original's host sent it */
@@ -4721,7 +4744,7 @@ void cm_FightClose(G28REC *a) {
   cm_OutcomeDone();
   netsum_Trace("fight: party %d ends%s", a->id, cm_Sim.shown ? ", shown here" : "");
   if (!cm_Sim.shown)
-    cm_FightDropScene(&cm_Fights[f]);
+    cm_FightDropScene(cm_Fights[f]);
   else {
     /* the copies kept for the outro are this machine's alone: the shared bodies made meanwhile take the same slots
        and actions on every machine, and the shared code finds a later fight's copies of the same names */
@@ -4730,29 +4753,32 @@ void cm_FightClose(G28REC *a) {
         ch_MakeLocal(cm_FightersTbl[i].scene);
   }
   cm_Sim.phase = CM_FIGHT_NONE;
+  if (cm_Sim.shown)
+    cm_FightKeep(f);
   cm_FightRest();
 }
 /* a new or loaded game: no fight, an old game's scenes emptied */
 void cm_FightResetAll(void) {
   int k;
 
-  cm_FightSwitch(CM_FIGHTS, 0);
-  for (k = 0; k < CM_FIGHTS; k++) {
-    if (cm_Fights[k].sim.scene > 0)
-      d3if_FreeScene(cm_Fights[k].sim.scene);
-    if (cm_Fights[k].ground != 0)
-      mem_Free(cm_Fights[k].ground);
-    cm_Fights[k].ground = 0;
-    cm_Fights[k].sim.phase = CM_FIGHT_NONE;
-    cm_Fights[k].sim.partyId = -1;
-    cm_Fights[k].sim.scene = -1;
-    cm_Fights[k].sim.shown = 0;
+  cm_FightSwitch(CM_FIGHT_IDLE, 0);
+  for (k = 0; k <= CM_FIGHT_KEPT; k++) {
+    if (cm_Fights[k]->sim.scene > 0)
+      d3if_FreeScene(cm_Fights[k]->sim.scene);
+    if (cm_Fights[k]->ground != 0)
+      mem_Free(cm_Fights[k]->ground);
+    cm_Fights[k]->ground = 0;
+    cm_Fights[k]->sim.phase = CM_FIGHT_NONE;
+    cm_Fights[k]->sim.partyId = -1;
+    cm_Fights[k]->sim.scene = -1;
+    cm_Fights[k]->sim.shown = 0;
   }
   cm_Sim.phase = CM_FIGHT_NONE;
   cm_Sim.partyId = -1;
   cm_Sim.scene = -1;
   cm_Sim.shown = 0;
-  memset(cm_FightEnds, 0, sizeof(cm_FightEnds));
+  for (k = 0; k <= CM_FIGHT_IDLE; k++)
+    memset(&cm_Fights[k]->end, 0, sizeof(cm_Fights[k]->end));
   cm_FightNext = 0;
   cm_FightDepth = 0;
   /* the outcomes are a game's: one the last game left in a party record still free would be in this game's state */
@@ -4830,8 +4856,9 @@ static void cm_FightShowScene(G28REC *rec) {
 }
 /* 0x4d1a10's display: the fade to black, the sound banks and voices unloaded, the scene left; the bodies and the
    scene go with it where the fight has ended meanwhile, else at its end */
-static void cm_FightHideScene(int k) {
+static void cm_FightHideScene(void) {
   EVTSCRIPT *e;
+  int k;
 
   cm_FadeToBlack();
   if (cm_SceneEnterScript != -1 && (e = evt_FindById(cm_SceneEnterScript)) != 0)
@@ -4872,10 +4899,11 @@ static void cm_FightHideScene(int k) {
   d3t_CamMove = 0;
   d3t_CamMoving = 0;
   d3if_SelectScene(cm_StoredScene, 1);
+  k = cm_FightShown();
   cm_FightSwitch(k, 0);
   cm_Sim.shown = 0;
   if (cm_Sim.phase == CM_FIGHT_NONE)
-    cm_FightDropScene(&cm_Fights[k]);
+    cm_FightDropScene(cm_Fights[k]);
   snd_EndSpecialTrack();
   sv_CameraEaseOn = 1;
   d2_CopyCaption("");
@@ -4943,12 +4971,12 @@ void cm_RunFight(G28REC *a) {
     cm_PartyTurn = me;
     cm_CollectSceneChars();
     cm_FightLoop(&cm_FightCuts[me], 0);
-    cm_FightSwitch(k, 0);
+    cm_FightRest();
     cm_ClearDamagePops();
     cm_FightEndDialog(cm_FightRecord);
     cm_FightOutro((char *)a);
   }
-  cm_FightHideScene(k);
+  cm_FightHideScene();
   cm_FightRest();
 }
 /* the original's fight loop frame (cm_FightLoop) without its display: the computers' orders when due, the winner,
@@ -4987,7 +5015,7 @@ void cm_FightTick(void) {
   int k, was, cur;
 
   for (k = 0; k < CM_FIGHTS; k++) {
-    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) != CM_FIGHT_RUNNING)
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k]->sim.phase) != CM_FIGHT_RUNNING)
       continue;
     was = cm_FightEnter(k);
     if (!cm_FightPaused) {
@@ -5014,10 +5042,10 @@ void cm_FightTick(void) {
 void cm_FightActionCB(CHACTION *a) {
   int k, idx = d3t_SceneIndex(a->ch->scene), was, cur;
 
-  for (k = 0; k < CM_FIGHTS; k++)
-    if (idx >= 0 && (k == cm_FightCur ? cm_Sim.scene : cm_Fights[k].sim.scene) == idx)
+  for (k = 0; k <= CM_FIGHT_KEPT; k++)
+    if (idx >= 0 && (k == cm_FightCur ? cm_Sim.scene : cm_Fights[k]->sim.scene) == idx)
       break;
-  if (k == CM_FIGHTS) {
+  if (k > CM_FIGHT_KEPT) {
     a->func2(a);
     return;
   }
@@ -5058,7 +5086,7 @@ void cm_FightLeaveParty(int was, int scene) {
 
 int cm_FightSelectSlot(int k, unsigned int *rng) {
   cm_FightSwitch(k, 0);
-  *rng = cm_Fights[k].rng;
+  *rng = cm_Fights[k]->rng;
   return cm_Sim.phase != CM_FIGHT_NONE;
 }
 int cm_FightGrenade(int i, D3OBJECT **obj, int *x, int *y) {
