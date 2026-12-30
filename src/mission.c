@@ -473,11 +473,11 @@ int ai_CondMissionMoney3(AICHAR *c, G13TYPE *t) {
     return 0;
   return gm_ConvertMoney(f->missionMoney[3], ai_TownSlot) > t->goal;
 }
-/* 0x4b4590, mission condition (types 2 / 7): the titles left in the job title group of c's title number
-   (AICHAR.professionTitle, gm_TitlesLeft) reach t->goal */
+/* 0x4b4590, mission condition (types 2 / 7): the rank of c's title in its group (AICHAR.professionTitle,
+   gm_TitleRank) reaches t->goal */
 
-int ai_CondTitlesLeft(AICHAR *c, G13TYPE *t) {
-  return gm_TitlesLeft(c->professionTitle) >= t->goal;
+int ai_CondTitleRank(AICHAR *c, G13TYPE *t) {
+  return gm_TitleRank(c->professionTitle) >= t->goal;
 }
 /* 0x4b45c0, mission condition (types 3 / 10 / 24): the character's rank (AICHAR.titleLevel) reaches
    t->goal, held for t->threshold minutes */
@@ -817,7 +817,7 @@ int ai_IsMissionFulfilled(MISSION *m) {
     return ai_CondMissionMoney3(c, t);
   case 2:
   case 7:
-    return ai_CondTitlesLeft(c, t);
+    return ai_CondTitleRank(c, t);
   case 3:
   case 10:
   case 24:

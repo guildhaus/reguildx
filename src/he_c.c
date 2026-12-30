@@ -4208,12 +4208,12 @@ void he_AllocExamNotice(AIJOB *e) {
 /* 0x55cc10's stage 0, the window of the master exam announcement 0x25 (he.h HEWINDOW): the event box
    "Berufe\Messagebox_Meisterpruefung" (picture 0x5fd); for the character AIJOB.ownerCh the training voice of its
    title group (gm_TitleGroup of its professionTitle: the "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH" variant group
-   - 1, from the ADDON_ bank for the groups above 12) and the text 0x159a (the character, the text 0x1556 + titles left
-   + 1, the group's text from 0x159b, 0x15ab for a woman) */
+   - 1, from the ADDON_ bank for the groups above 12) and the text 0x159a (the character, the text 0x1556 + the next
+   rank, the group's text from 0x159b, 0x15ab for a woman) */
 static void he_ExamNoticeWindow(AIJOB *ev) {
   AICHAR *c;
   struct SBBANK *bank;
-  int left, group, text;
+  int next, group, text;
 
   he_OpenEventSlot(ev, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5fd);
   if (ev->slot == 0)
@@ -4221,7 +4221,7 @@ static void he_ExamNoticeWindow(AIJOB *ev) {
   c = gm_FindChar(ev->ownerCh);
   if (c == 0)
     return;
-  left = gm_TitlesLeft(c->professionTitle) + 1;
+  next = gm_TitleRank(c->professionTitle) + 1;
   text = (c->sex != 0 ? 0x10 : 0) + 0x159b;
   group = gm_TitleGroup(c->professionTitle);
   if (c->sex == 0) {
@@ -4241,7 +4241,7 @@ static void he_ExamNoticeWindow(AIJOB *ev) {
       snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_WEIBLICH", group - 13, 0);
     }
   }
-  io_PrintText(TXT_BERUF_ANNOUNCE, c->id, left + (TXT_PROZESS_7_STRAFEN_HINRICHTUNGSART + 4), group + text, 4);
+  io_PrintText(TXT_BERUF_ANNOUNCE, c->id, next + (TXT_PROZESS_7_STRAFEN_HINRICHTUNGSART + 4), group + text, 4);
 }
 
 /* 0x55cc10's stage 1, the click on the announcement's window (he.h HECLICK): yes selects the object of the kind 0x13
@@ -4307,7 +4307,7 @@ static void he_ExamPassedWindow(AIJOB *e) {
   AIJOB *x = e;
   AICHAR *c;
   struct SBBANK *list, *sign, *bld, *self;
-  int group, left, sexText;
+  int group, rank, sexText;
   char bank[0x40];
 
   c = gm_FindChar(e->ownerCh);
@@ -4320,11 +4320,11 @@ static void he_ExamPassedWindow(AIJOB *e) {
   d2_CentreViewWindows(e->slot->win);
   sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
   group = gm_TitleGroup(x->examPassJob);
-  left = gm_TitlesLeft(x->examPassJob) + 1;
+  rank = gm_TitleRank(x->examPassJob) + 1;
   d2_SetForm(e->slot->win, 1);
   io_PrintText(TXT_BERUF_URKUNDE, ai_Towns[ai_TownSlot].townName,
                &e->start, x->examPassNewJob + sexText,
-               (int)((float)((left - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
+               (int)((float)((rank - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
                group + TXT_BERUF_BERUFSKLASSEN);
   sprintf(bank, "brk_%02i", group);
   self = sb_FindBank("BERUF_BESTANDEN");
@@ -4343,17 +4343,17 @@ static void he_ExamPassedWindow(AIJOB *e) {
     bld = sb_FindBank("GEBAEUDE_LISTE");
     sign = sb_FindBank("BERUFE_VEREINIGUNG_UNTERSCHRIFT");
   }
-  if (left < 3)
+  if (rank < 3)
     snd_QueueVoice(-7, 0, "FanfarePositivKurz", -1, 0);
-  else if (left < 5)
+  else if (rank < 5)
     snd_QueueVoice(-7, 0, "FanfarePositivMittel", -1, 0);
   else
     snd_QueueVoice(-7, 0, "FanfarePositivLang", -1, 0);
   snd_QueueVoice(-6, self, "SELBST", 1, 0);
-  snd_QueueVoice(-8, list, bank, left - 2, 0);
+  snd_QueueVoice(-8, list, bank, rank - 2, 0);
   snd_QueueVoice(-6, self, "SELBST", 0, 0);
-  left--;
-  snd_QueueVoice(-8, bld, bank, (int)(3.0 - (left + 1.0) * 0.5), 0);
+  rank--;
+  snd_QueueVoice(-8, bld, bank, (int)(3.0 - (rank + 1.0) * 0.5), 0);
   snd_QueueVoice(-6, self, "GEZEICHNET", -1, 0);
   snd_QueueVoice(-8, sign, "_BERUFE_VEREINIGUNG_UNTERSCHRIFT",
                  group > 12 ? group - 13 : group - 1, 0);
@@ -4366,7 +4366,7 @@ static void he_ExamPassedWindow(AIJOB *e) {
    prints the text 0x15c3 (the player's name, now, the new job's title text 0x130 + newJob (0x18f for a woman), the
    group's text, the text 0x158a + group), gives the character newJob (cm_SendSetJob) and, for a kind 5 / 6 / 7
    character, tells every other player the news 0x1c1f and clears its flags1c8 bit 31. Stage 1 queues the
-   ceremony voices: a fanfare by the titles left, "SELBST", the job list "brk_<group>" (the BERUF_LISTE bank of
+   ceremony voices: a fanfare by the new rank, "SELBST", the job list "brk_<group>" (the BERUF_LISTE bank of
    the sex, ADDON_ for the groups above 12), the building list, "GEZEICHNET", the signature
    "_BERUFE_VEREINIGUNG_UNTERSCHRIFT" and the click. Stage 2 waits for the box's answer (or a confirmed slot)
    and closes and frees it. Stages -2 / -1 close and free.

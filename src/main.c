@@ -3177,7 +3177,7 @@ void main_RundenBeginn(void) {
         k = 0;
         do {
           t = gm_TitleJob(ch->id, k);
-          if (gm_TitlesLeft(t) == 6) {
+          if (gm_TitleRank(t) == 6) {
             txt_Format(b4, TXT_BERUF_BONUS_AP,
                        rec->jobByGroup[k] + TXT_BERUFE_MAENNLICH);
             e = (char *)he_AddApEvent(ch->id, b4, 1, 0);
@@ -3985,13 +3985,13 @@ float gm_TitlePeriodServed(int n, struct AITIME *out);
 
 /* 0x53a250, the daily update of the figure i by its kind: kinds 6 / 7 get the field delta 0x174 (AICHAR.jobDays, the
    days in the job) = 1 sent; kinds 0 .. 9 otherwise the same delta when the character has a building or is of the
-   kind 1 / 2 / 4 / 5, and for a character with a job the master exam: with no exam event (he 0x24) pending, titles
-   left (gm_TitlesLeft 1 .. 5), the title period served counting this day (gm_TitlePeriodServed >= 1.0) and AP
+   kind 1 / 2 / 4 / 5, and for a character with a job the master exam: with no exam event (he 0x24) pending, the rank
+   (gm_TitleRank 1 .. 5), the title period served counting this day (gm_TitlePeriodServed >= 1.0) and AP
    not negative, the long message 0x24 is sent, the master exam log line formatted and 4 AP taken
    (gm_SendApDelta) */
 void main_UpdateFigure(int i) {
   AICHAR *c;
-  int left;
+  int rank;
   AIJOB *ev;
   float f;
   AITIME when; /* gm_TitlePeriodServed's completion date (not used here) */
@@ -4016,12 +4016,12 @@ void main_UpdateFigure(int i) {
     }
     if (ai_Chars[i].professionTitle != 0) {
       /* the master exam: due once the title period is served (counted with this day) */
-      left = gm_TitlesLeft(ai_Chars[i].professionTitle);
+      rank = gm_TitleRank(ai_Chars[i].professionTitle);
       ev = he_FindEvent(2, 2, c->id, 0, 0x24);
       c->jobDays += 1 - counted;
       f = gm_TitlePeriodServed(i, &when);
       c->jobDays -= 1 - counted;
-      if (ev == 0 && left != 0 && left < 6 && f >= 1.0 &&
+      if (ev == 0 && rank != 0 && rank < 6 && f >= 1.0 &&
           ai_Chars[i].actionPoints >= 0) {
         memset(&msg, 0, sizeof(msg));
         msg.arg[3] = 0;
@@ -4036,7 +4036,7 @@ void main_UpdateFigure(int i) {
         sprintf(txt,
                 "MeisterPr\xfc"
                 "fung started: player_id:%i beruf:%i grad:%i",
-                c->netId, c->professionTitle, left + 1);
+                c->netId, c->professionTitle, rank + 1);
         gm_SendApDelta(c->netId, -4);
       }
     }

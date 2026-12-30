@@ -196,7 +196,7 @@ int gm_JobBuildingType(int k);  /* 0x504050 */
 int gm_FirstTitleNumber(int k); /* 0x504290 */
 /* 0x5044b0 */
 int gm_BuildingJob(int k);                               /* 0x5048e0 */
-int gm_TitlesLeft(int k);                                /* 0x504ce0 */
+int gm_TitleRank(int k);                                /* 0x504ce0 */
 float gm_Mix(struct AICHAR *a, struct AICHAR *b, int c); /* 0x504e20 */
 int gm_BuildingKindValue(int k);                         /* 0x509d30 */
 int gm_BuildingKindCost(struct AICHAR *c, int kind);     /* 0x509dc0 */

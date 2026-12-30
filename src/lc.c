@@ -5549,7 +5549,7 @@ void lc_TakeMasterExam(AICHAR *ch) {
 }
 
 /* 0x596ff0, the master-exam window "locations\wohnsitz\meisterpruefung" (the MEISTERPRUEFUNG plate of the
-   residence): the player's next title (gm_TitlesLeft of the job + 1) and the share of the current title's period
+   residence): the player's next rank (gm_TitleRank of the job + 1) and the share of the current title's period
    served (gm_TitlePeriodServed, with the time still to serve). A pending exam event 0x26 shows the text 0x15bd
    (the job's title name); a period not yet served shows 0x15bc with the time left and a 0..100 slider of the
    share, or 0x15be past the sixth title; otherwise the exam offer 0x15bf (fee 4, the title name), 0x15c0 for an
@@ -5569,7 +5569,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
 
   (void)bld;
   ch = &ai_Chars[ai_PlayerId];
-  next = gm_TitlesLeft(ch->professionTitle) + 1;
+  next = gm_TitleRank(ch->professionTitle) + 1;
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\meisterpruefung");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);

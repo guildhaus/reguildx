@@ -671,7 +671,7 @@ int ai_OpenHelpTooltip(char *s) {
 }
 /* 0x588c60, opens the tooltip view of the character ch: the form "ToolTip\ToolTip_Personen", centred; section 1
    the name, section 4 the character's amount row (ai_AmountRowStatus, drawn by ai_DrawAmountRow when it
-   answers), section 2 the age (not for the kind 0x14), the title (text 0x2c with gm_TitlesLeft) and the rank /
+   answers), section 2 the age (not for the kind 0x14), the title (text 0x2c with gm_TitleRank) and the rank /
    offices (text 0x2d: the rank of the status bits 0x200 .. 0x2000 of +0x1cc, the offices officeKind /
    secondOffice), the bits 0x3000 clear: the line 0x37 (+0x00d) and the partner (text 0x2f: the spouse
    relatives[0] alive 0x30, a pair event 0x41 for it 0x31, else 0x32); the worth (0x2e), the byte +0x00c
@@ -722,7 +722,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
       io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                    (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
                        c->professionTitle,
-                   gm_TitlesLeft(c->professionTitle));
+                   gm_TitleRank(c->professionTitle));
     }
   } else {
     if (c->flags1cc & AI_CHF2_HISTEVENT)
@@ -738,7 +738,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                  (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
                      c->professionTitle,
-                 gm_TitlesLeft(c->professionTitle));
+                 gm_TitleRank(c->professionTitle));
     io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
     if (c->flags1cc & 0xe00)
       io_PrintText((intptr_t)"$3>%s$A",
@@ -830,7 +830,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_ALTER, (int)gm_CharAge(c->id));
   io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + c->professionTitle,
-               gm_TitlesLeft(c->professionTitle));
+               gm_TitleRank(c->professionTitle));
   io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
   if (c->officeKind == 0 && c->secondOffice == 0) {
     io_PrintText((intptr_t)"$3>%s$A", TXT_AEMTER_MAENNLICH);

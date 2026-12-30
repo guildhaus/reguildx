@@ -2129,7 +2129,7 @@ static void tp_Exam(const TPSTEP *st, const char *line) {
 
   (void)st;
   if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0 || served < 1.0f ||
-      gm_TitlesLeft(me->professionTitle) + 1 > 6 || me->actionPoints < 4) {
+      gm_TitleRank(me->professionTitle) + 1 > 6 || me->actionPoints < 4) {
     netsum_Trace("testplayer: skipped \"%s\": an exam runs, the title period is %d percent served, no title is "
                  "left (job %d) or %d action points",
                  line, (int)(served * 100.0f), me->professionTitle, me->actionPoints);

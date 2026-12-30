@@ -1641,7 +1641,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         k = gm_BuildingJob(bt->kind);
         r = gm_TitleJob(p->id, k);
         if (r) {
-          n = gm_TitlesLeft(r);
+          n = gm_TitleRank(r);
           n = n / 2 + n % 2;
           if (n > bt->level && k != gt_KIRCHE) {
             int v1;
@@ -1706,7 +1706,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
   } else {
     k = gm_JobBuildingType(gm_TitleGroup(p->professionTitle));
-    n = gm_TitlesLeft(p->professionTitle);
+    n = gm_TitleRank(p->professionTitle);
     h = n % 2 + n / 2;
     if (k == gt_RAEUBERLAGER)
       h = 3;
@@ -4582,8 +4582,8 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
     ai_Actions[0x2f].w3[n].w = ai_Actions[0x2f].w1[0].w * 2.0f;
   return 0x2f;
 }
-/* 0x49ec10, eval callback of "Dunkle Ecke" (0x32): with a title job 4 (gm_TitleJob) that has more than two
-   titles left, rated as the current desire times 6 / 2 when ai_FindDarkCornerTarget finds a building (its pick
+/* 0x49ec10, eval callback of "Dunkle Ecke" (0x32): with a title job 4 (gm_TitleJob) of a rank above 2
+   (gm_TitleRank), rated as the current desire times 6 / 2 when ai_FindDarkCornerTarget finds a building (its pick
    into o1 / o2), else 0; without one, the desire weights from hour 20 on */
 
 int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
@@ -4597,7 +4597,7 @@ int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   if (f != 0)
     return 0;
   q = gm_TitleJob(p->id, 4);
-  if (q != 0 && gm_TitlesLeft(q) > 2) {
+  if (q != 0 && gm_TitleRank(q) > 2) {
     if (ai_FindDarkCornerTarget(p, &s1, &s2) != 0) {
       ai_EvalCurrentDesire(a, b, i, p, 0, o1, o2);
       *o1 = s1;
@@ -4627,7 +4627,7 @@ int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   memset(&s1, 0, sizeof(s1));
   memset(&s2, 0, sizeof(s2));
-  if (q != 0 && gm_TitlesLeft(q) > 2) {
+  if (q != 0 && gm_TitleRank(q) > 2) {
     if (o1->kind == 4 && o2->kind == 1)
       return 0x32;
     if (ai_FindDarkCornerTarget(p, &s1, &s2) != 0) {
@@ -4858,7 +4858,7 @@ int ai_EvalChangeProfession(float *a, float *b, int i, AICHAR *p, int f,
   }
   if (p->kind != AICHAR_COMPUTER || p->secondOffice != 0)
     return 0;
-  n = gm_TitlesLeft(p->professionTitle);
+  n = gm_TitleRank(p->professionTitle);
   if (n < 3)
     return 0;
   if (n < 6) {
@@ -4872,8 +4872,8 @@ int ai_EvalChangeProfession(float *a, float *b, int i, AICHAR *p, int f,
   return 1;
 }
 /* 0x49f5c0, decide callback of "Change Profession" (0x34): a kind-5 character (money field >= 4, currency / 32
-   >= 5000, no event 0x24 for it) picks a random title class r (1..15) of which its player record (+0x75) has
-   no titles left and fewer than 1..4 buildings run that job, and builds the first building of that class's
+   >= 5000, no event 0x24 for it) picks a random title class r (1..15) in which its player record (+0x75) holds
+   no title (rank 0) and fewer than 1..4 buildings run that job, and builds the first building of that class's
    title (gm_TitleNumber / gm_FirstTitleNumber) when it can pay for it; o1->arg2 is the title */
 
 int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
@@ -4896,10 +4896,10 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (j->ownerCh == (int)p->netId)
       return 0;
   }
-  gm_TitlesLeft(p->professionTitle);
+  gm_TitleRank(p->professionTitle);
   for (k = 1; k < 16; k++) {
     cnt[k] = 0;
-    own[k] = gm_TitlesLeft(q->jobByGroup[k]);
+    own[k] = gm_TitleRank(q->jobByGroup[k]);
   }
   for (k = 0; k < 0x100; k++) {
     if (ai_lpBuildings[k].type != 0) {

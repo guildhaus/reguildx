@@ -3505,21 +3505,21 @@ int gm_TitleJob(int i, int p) {
     return 0;
   return rec->jobByGroup[p];
 }
-/* 0x504510, the share of its title period the character n has served in its job: the period is (16 * the titles
-   left (gm_TitlesLeft, 1 .. 5) + 72) hours over (1 + the skill of its job group, at least 0.25: group 11 -> skill 2,
+/* 0x504510, the share of its title period the character n has served in its job: the period is (16 * the rank
+   (gm_TitleRank, 1 .. 5) + 72) hours over (1 + the skill of its job group, at least 0.25: group 11 -> skill 2,
    12 / 10 -> 3, 8 -> 0, 9 -> 4, else 1), its hour of day moved into 7 .. 21; the time served is the job's days
    (+0x174, cleared by a job change) at the clock's hour. Served less than the period: returns served / period in
    minutes and writes to *out the date the period completes (now + period -
-   served); else returns 1.0; 0.0 when the character has no title left in 1 .. 5 */
+   served); else returns 1.0; 0.0 when the character's rank is not in 1 .. 5 */
 
 float gm_TitlePeriodServed(int n, AITIME *out) {
   AITIME period, served, zero;
-  int k, group, hours, days;
+  int rank, group, hours, days;
   unsigned short hour;
   float f, share;
 
-  k = gm_TitlesLeft(ai_Chars[n].professionTitle);
-  if (k == 0 || k >= 6)
+  rank = gm_TitleRank(ai_Chars[n].professionTitle);
+  if (rank == 0 || rank >= 6)
     return 0.0f;
   group = gm_TitleGroup(ai_Chars[n].professionTitle);
   if (group == 0xb)
@@ -3535,7 +3535,7 @@ float gm_TitlePeriodServed(int n, AITIME *out) {
   else
     f = gm_GetSkill(&ai_Chars[n], 1);
   f = f > 0.25f ? f : 0.25f;
-  hours = (int)((k * 16.0f + 72.0f) / (f + 1.0f));
+  hours = (int)((rank * 16.0f + 72.0f) / (f + 1.0f));
   memset(&period, 0, sizeof(period));
   memset(&served, 0, sizeof(served));
   memset(&zero, 0, sizeof(zero));
@@ -3699,9 +3699,11 @@ int gm_TitleJobGroup(int n) {
   }
   return 0;
 }
-/* 0x504ce0, the number of titles left in the group of the title number n: the end of its group of six minus n (n in 1 .. 6: 7 - n, 7 .. 12: 13 - n, ..), 0 for others */
+/* 0x504ce0, the rank of the title number n in its group of six, gm_TitleNumber's inverse: 1 for the group's last
+   number .. 6 for its first (n in 1 .. 6: 7 - n, 7 .. 12: 13 - n, ..), 0 for others. 6 is the top title: no master
+   exam leads further */
 
-int gm_TitlesLeft(int n) {
+int gm_TitleRank(int n) {
   int r;
 
   r = 0;
@@ -4606,7 +4608,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   AICHAR *ca, *cb;
   AICHAR newA, oldA;
   unsigned short sa, sb;
-  int worth, group, job, left;
+  int worth, group, job, rank;
   unsigned i, k;
   short j;
   AIPLAYERREC *rec;
@@ -4647,8 +4649,8 @@ unsigned gm_TakeOverCharacter(int a, int b) {
     if (rec != 0) {
       job = gm_TitleJob(ca->id, group);
       if (job != 0) {
-        left = gm_TitlesLeft(cb->professionTitle);
-        if (gm_TitlesLeft(job) < left)
+        rank = gm_TitleRank(cb->professionTitle);
+        if (gm_TitleRank(job) < rank)
           rec->jobByGroup[group] =
               cb->professionTitle; /* the player record's title byte of the group */
         else

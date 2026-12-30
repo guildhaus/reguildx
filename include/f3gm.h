@@ -65,7 +65,7 @@ void unk_LoadIconNames(void);  /* 0x4fde90 */
 void gm_ResetCharacters(void); /* 0x503e80 */
 void gm_FreeIconNames(void);   /* 0x4fdfb0 */
 void gm_Free(void);            /* 0x4fe9c0 */
-int gm_TitlesLeft(int n);      /* 0x504ce0 */
+int gm_TitleRank(int n);      /* 0x504ce0 */
 struct GMCARRY;
 int gm_CollectCarried(int id, struct GMCARRY *out); /* 0x50af00 */
 int gm_IsBankrupt(struct AICHAR *p, int n);         /* 0x50a6c0, p: an AICHAR */
