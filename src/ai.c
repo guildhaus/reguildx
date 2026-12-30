@@ -252,7 +252,9 @@ AICHAR *ai_FindPartner(AICHAR *c) {
     cm_AddFieldDelta(1, 1, 0x218, &a);
     cm_SendFieldDeltas();
     if (p) {
-      cm_SendRelations(c->partner, c->netId, 0x3c, 2);
+      /* the port's: p's netId, as c->partner, which the deltas above have set to -1 in place (the character pass's
+         region); the original's send came back later, so its c->partner was still p's */
+      cm_SendRelations(p->netId, c->netId, 0x3c, 2);
       ai_ShowPartingNews(c, p);
     }
     p = 0;
@@ -283,14 +285,18 @@ AICHAR *ai_FindPartner(AICHAR *c) {
     /* one or two steps further; past the third the two have met */
     if (c->b215 <= 3) {
       unsigned char a;
+      int met;
 
       a = util_Random(2) + 1;
+      /* the port's: from b215 before the send, which the character pass's region applies in place; the original's
+         came back later, so its second c->b215 + a was this */
+      met = c->b215 + a > 3;
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(1, 1, 0x215, &a);
-      if (c->b215 + a > 3)
+      if (met)
         cm_AddFieldDelta(1, 1, 0x218, &c->b217);
       cm_SendFieldDeltas();
-      if (c->b215 + a > 3)
+      if (met)
         ai_ShowPartnerNews(c, p);
       else
         p = 0;
