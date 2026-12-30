@@ -25,7 +25,7 @@
 //!                            dialog's (QUICKSAVE ...) once its waits ended with the answer done
 //!   expect unparsed          the line does not parse (another build's command, a typo): the game skips it at load
 //!
-//! The time is the game clock (ai_Time_rec, as the checksum log prints it): a command is issued at the first clock
+//! The time is the game clock (ai_Clock, as the checksum log prints it): a command is issued at the first clock
 //! minute at or after it. The commands are semantic, the player's intent, never raw messages, and name things by what
 //! stays the same between runs and builds: a building as `<type>.<n>`, the player's own n-th building (from 0, in the
 //! order they were built, by their ids; the table's order puts a new building into a free slot) of the building type
@@ -657,7 +657,7 @@ pub const Step = extern struct {
 };
 
 const minutes_per_hour = 60;
-/// a game year is one day of the clock (ai_Time_rec: year, hour, minute)
+/// a game year is one day of the clock (ai_Clock: year, hour, minute)
 const minutes_per_year = 24 * minutes_per_hour;
 
 pub fn timeKey(year: u32, hour: u32, minute: u32) u32 {

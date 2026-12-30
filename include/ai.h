@@ -164,7 +164,6 @@ extern AIPLAYERREC gm_PlayerRecsArr
 extern const unsigned char gm_TitleGroups[GM_TITLES];
 extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 
-extern AITIME ai_Time_rec;       /* 0x770ae0, the game clock */
 /* the port's: he_Evts holds two pools. The shared kinds' records (he.h he_KindShared) take the first free slot of
    the first HE_EVENTS, so that every machine has them in the same slots; the other kinds' records, which each
    machine makes, runs and frees its own way (its news boxes, its display), take theirs from the HE_LOCAL_EVENTS

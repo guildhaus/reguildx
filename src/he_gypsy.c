@@ -349,8 +349,8 @@ void he_AllocGypsyApproach(AIJOB *e) {
   int x;
 
   e->stage = 0;
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   per = gm_FindChar(g->gypsyFigure);
   if (per == 0) {
     cm_SendExSetHE(-1, e);
@@ -381,7 +381,7 @@ void he_RunGypsyApproach(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   per = gm_FindChar(g->gypsyFigure);
   if (per == 0 || ai_Chars[e->chr].id == 0xffff) {
     cm_SendExSetHE(-1, e);
@@ -513,7 +513,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
   msg.type = HE_PERSONAL_KUENDIGEN;
   msg.to = per->netId;
   msg.fromId = ch->workplace->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = ch->netId;
   cm_SendLongMessage(&msg);
@@ -585,7 +585,7 @@ void he_GypsyCurse(AICHAR *pl, AICHAR *per) {
   msg.type = HE_ZIGEUNER_FLUCH;
   msg.to = per->netId;
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = pl == per ? -1 : pl->netId;
   msg.arg[1] = per->netId;
@@ -617,7 +617,7 @@ void he_GypsySlowdown(AICHAR *pl, AICHAR *per) {
   msg.type = HE_ZIGEUNER_TRAEGHEIT;
   msg.to = per->netId;
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   cm_SendLongMessage(&msg);
   if (per == pl) {
@@ -666,8 +666,8 @@ void he_GypsyFee(AICHAR *pl, int a) {
 void he_AllocGypsyCurse(AIJOB *e) {
 
   e->stage = 0;
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 6;
   e->end.min = util_Random(0x10) + 5;
@@ -712,8 +712,8 @@ void he_RunGypsyCurse(AIJOB *e) {
 void he_AllocGypsySlowdown(AIJOB *e) {
 
   e->stage = -1;
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
 }
 /* 0x5740d0, the run of the event 0x9f: the stage -2 / -1 (a free record) frees the event */
@@ -732,8 +732,8 @@ int he_HasEvent9f(AICHAR *a) { return he_FindEvent(2, 0, HE_ZIGEUNER_TRAEGHEIT, 
    copies left it out: its draw from the events' stream, its post in place */
 
 void he_AllocTheaterPlay(AIJOB *e) {
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   if (gm_AllowAll != 0) {
     gm_AddTime(&e->end, 1, 0, 0);
   } else {
@@ -904,8 +904,8 @@ void he_AllocMeeting4(AIJOB *e) {
   he_FreeEvent(e);
   return;
 done: /* no contact object: -1 */
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   gm_Shuffled(4, out);
   m->circusObjs[3] = 0;
   m->circusClasses[0] = w[out[0]];
@@ -1040,7 +1040,7 @@ void he_RunCircusShow(AIJOB *e) {
     }
     if (bld == 0) {
       e->stage = -1;
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       return;
     }
     m->circusBld = bld->id;
@@ -1051,14 +1051,14 @@ void he_RunCircusShow(AIJOB *e) {
       cm_SendChrGotoBuilding(p->netId, bld->id, place, 0, viaRoom, "Bettler");
     }
     e->stage = 1;
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0xa, 0);
     return;
   }
   gm_FindById(&bld, 0, 0, m->circusBld);
   if (bld == 0) {
     e->stage = -1;
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     return;
   }
   if (e->stage == 1) {
@@ -1075,7 +1075,7 @@ void he_RunCircusShow(AIJOB *e) {
     for (i = 0; i < n; i++) {
       if (sv_IsAtDoor(pers[i], bld) == 0) {
         e->stage = 1;
-        e->end = ai_Time_rec;
+        e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 5, 0);
         return;
       }
@@ -1085,10 +1085,10 @@ void he_RunCircusShow(AIJOB *e) {
         sv_MoveToGroup(0, 0, pers[i]->id, 0);
       he_CircusShowPayout(e);
       e->stage = -1;
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       return;
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 2, 0, 0);
     e->stage = 2;
     for (i = 0; i < n; i++) {
@@ -1105,7 +1105,7 @@ void he_RunCircusShow(AIJOB *e) {
       cm_SendChrStop(pers[i]->netId);
     he_CircusShowIncome(e, n);
     m->circusTimeLeft -= 0x78;
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     e->stage = 0;
   }
 }
@@ -1175,8 +1175,8 @@ void he_CircusShowIncome(AIJOB *e, int n) {
 
 void he_AllocPettyLoss(AIJOB *e) {
 
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   e->stage = 0;
   gm_AddTime(&e->end, util_Random(2), util_Random(0x1e), 0);
 }
@@ -1210,15 +1210,15 @@ void he_RunPettyLoss(AIJOB *e) {
     he_Notice(per->netId, -1, text, 0, 0x5fb, 0);
   }
   if (e->stage > 3)
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
 }
 /* 0x575320, the alloc of the event 0xa4: stage 0, start and end = now, the end plus random (0x20) hours (gm_AddTime).
    The port's: a shared kind, its alloc in the events' region on every machine, its draw from the events' stream */
 
 void he_AllocEventGood(AIJOB *e) {
 
-  e->start = ai_Time_rec;
-  e->end = ai_Time_rec;
+  e->start = ai_Clock;
+  e->end = ai_Clock;
   e->stage = 0;
   gm_AddTime(&e->end, util_Random(0x20), 0, 0);
 }

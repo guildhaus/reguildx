@@ -594,13 +594,6 @@ static void ns_PlayerRow(NSROW *r, const AIPLAYERREC *p) {
   ns_Local(r, 0);
 }
 
-static void ns_TimeRow(NSROW *r) {
-  ns_Int(r, "year", ai_Time_rec.year);
-  ns_Uint(r, "hour", ai_Time_rec.hour);
-  ns_Int(r, "min", ai_Time_rec.min);
-  ns_Int(r, "sec", ai_Time_rec.sec);
-}
-
 static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars", "aiRng.masters",
                                                          "aiRng.events"};
 static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars",
@@ -1436,9 +1429,6 @@ static LONGLONG ns_TickCost;
 /* fills r with entry i of table t; 0 when the entry is not in use */
 static int ns_FillRow(int t, int i, NSROW *r) {
   switch (t) {
-  case NS_T_TIME:
-    ns_TimeRow(r);
-    return 1;
   case NS_T_CHARS:
     if (ai_Chars[i].id == 0xffff)
       return 0;
@@ -1733,7 +1723,7 @@ void netsum_Tick(void) {
     return;
   ns_Steps++;
   QueryPerformanceCounter(&a);
-  ns_TickBegin(ns_Steps, ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
+  ns_TickBegin(ns_Steps, ai_Clock.year, ai_Clock.hour, ai_Clock.min);
   n = ch_OrderCount();
   for (k = 0; k < n; k++) {
     ch = ch_OrderAt(k);
@@ -1760,14 +1750,14 @@ unsigned long long netsum_Minute(void) {
   LARGE_INTEGER a, b;
 
   if (ns_TraceMsgs && ns_TraceFile != 0) {
-    netsum_Trace("the clock runs (year %d %02u:%02d): no more message lines", ai_Time_rec.year, ai_Time_rec.hour,
-                 ai_Time_rec.min);
+    netsum_Trace("the clock runs (year %d %02u:%02d): no more message lines", ai_Clock.year, ai_Clock.hour,
+                 ai_Clock.min);
     ns_TraceMsgs = 0;
   }
   QueryPerformanceCounter(&a);
   if (!ns_Opened)
     ns_Open();
-  ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
+  ns_MinuteStart(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
   ns_CollectCarts();
   ns_CollectFigures();
   ns_CollectBodies();
@@ -1800,13 +1790,13 @@ unsigned long long netsum_Minute(void) {
   ns_MinuteEnd(ns_Log, ns_DetailLog);
   total = ns_Total();
   if (++ns_Minutes == ns_DesyncTest) {
-    netsum_Trace("desync test: this minute's hash is changed (year %d %02u:%02d)", ai_Time_rec.year,
-                 ai_Time_rec.hour, ai_Time_rec.min);
+    netsum_Trace("desync test: this minute's hash is changed (year %d %02u:%02d)", ai_Clock.year,
+                 ai_Clock.hour, ai_Clock.min);
     total = ~total;
   }
   if (ns_Minutes == ns_DesyncState) {
-    netsum_Trace("desync test: the first player record's spyPaid is changed (year %d %02u:%02d)", ai_Time_rec.year,
-                 ai_Time_rec.hour, ai_Time_rec.min);
+    netsum_Trace("desync test: the first player record's spyPaid is changed (year %d %02u:%02d)", ai_Clock.year,
+                 ai_Clock.hour, ai_Clock.min);
     gm_PlayerRecsArr[0].spyPaid++;
   }
   QueryPerformanceCounter(&b);

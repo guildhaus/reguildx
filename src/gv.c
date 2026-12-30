@@ -422,7 +422,7 @@ void gv_SetFlights(const int flags[8], const float pos[8][3][4]) {
     }
   }
 }
-/* 0x4eddf0, resets the effect slots gv_Effects: all zero, then id -1 and the floats f08 / f0c / f10 = 1.0; gv_LastTime := ai_Time_rec;
+/* 0x4eddf0, resets the effect slots gv_Effects: all zero, then id -1 and the floats f08 / f0c / f10 = 1.0; gv_LastTime := ai_Clock;
    clears the cannon scene state (8 ints from gv_Cannon.bld) and sets gv_Cannon.bld to -1 */
 
 void unk_ResetEffectSlots(void) {
@@ -435,7 +435,7 @@ void unk_ResetEffectSlots(void) {
     gv_Effects[i].f0c = 1.0f;
     gv_Effects[i].f10 = 1.0f;
   }
-  gv_LastTime = ai_Time_rec;
+  gv_LastTime = ai_Clock;
   memset(&gv_Cannon, 0, sizeof(gv_Cannon));
   gv_Cannon.bld = -1;
 }
@@ -520,10 +520,10 @@ void gv_UpdateEffects(void) {
   int i, j;
   int idle;
 
-  dt = gm_MinutesBetween(&gv_LastTime, &ai_Time_rec);
+  dt = gm_MinutesBetween(&gv_LastTime, &ai_Clock);
   if (dt < 0)
     dt = 0;
-  gv_LastTime = ai_Time_rec;
+  gv_LastTime = ai_Clock;
   scene = d3_CurrentScene;
   step = (float)dt * 0.016666668f;
   step = step * 0.1f;
@@ -778,7 +778,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
         else
           msg.to = ai_Chars[hit->owner].netId;
         msg.fromId = hit->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 2;
         msg.arg[0] = hit->id;
         msg.arg[1] = (int)arg->recs[i].value;
@@ -1873,7 +1873,7 @@ GVAVATAR gv_Avatars[0x20] = {
      0,
      0}}; /* 0x60f310 */
 AITIME gv_LastTime = {
-    0}; /* 0x6f0e38, the game time ai_Time_rec of the last effect step (gv_UpdateEffects) */
+    0}; /* 0x6f0e38, the game time ai_Clock of the last effect step (gv_UpdateEffects) */
 GVEFFARG gv_EffectArgs[8] = {
     0}; /* 0x6f0e48, the argument of each effect slot's default callback */
 GVEFFECT gv_Effects[8] = {0}; /* 0x6f1008, 8 slots of */

@@ -563,7 +563,7 @@ void ai_CurseWindow(AIBLD *building) {
           msg.flags = 2;
           msg.arg[0] = v;
           msg.to = ai_Chars[ai_PlayerId].netId;
-          memcpy(&msg.time, &ai_Time_rec, sizeof(AITIME));
+          memcpy(&msg.time, &ai_Clock, sizeof(AITIME));
           msg.arg[1] = target->netId;
           cm_SendLongMessage(&msg);
           txt_Format(text, TXT_MN_FLUCH_WIRKEN_EVENT, TXT_MN_FLUCH_WIRKEN_UEBERSCHRIFT);
@@ -607,7 +607,7 @@ void ai_TheaterWindow(AIBLD *building) {
   tick = 0;
   cls = 2;
   value = 0;
-  memcpy(&when, &ai_Time_rec, sizeof(AITIME));
+  memcpy(&when, &ai_Clock, sizeof(AITIME));
   gm_AddTime(&when, 0x18, 0, 0);
   when.hour = util_Random(cls) + 0x15;
   when.min = 0;
@@ -634,12 +634,12 @@ void ai_TheaterWindow(AIBLD *building) {
       if (ev != 0) {
         when = ev->end;
         when.hour += ev->stage ? 0 : 2;
-        elapsed = gm_MinutesBetween(&ev->start, &ai_Time_rec);
+        elapsed = gm_MinutesBetween(&ev->start, &ai_Clock);
         total = gm_MinutesBetween(&ev->start, &when);
         d2_SetObjValue(share, 0, 100,
                        (int)(min((float)elapsed / total, 1.0f) * 100.0f));
       } else {
-        memcpy(&when, &ai_Time_rec, sizeof(AITIME));
+        memcpy(&when, &ai_Clock, sizeof(AITIME));
         gm_AddTime(&when, 0x18, 0, 0);
         when.hour = util_Random(2) + 0x15;
         when.min = 0;
@@ -682,7 +682,7 @@ void ai_TheaterWindow(AIBLD *building) {
           msg.flags = 2;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = building->id;
-          memcpy(&msg.time, &ai_Time_rec, sizeof(AITIME));
+          memcpy(&msg.time, &ai_Clock, sizeof(AITIME));
           msg.arg[0] = value;
           cm_SendLongMessage(&msg);
           sv_PopRequest = 1;
@@ -823,7 +823,7 @@ void ai_GypsyBeggingWindow(AIBLD *building) {
           msg.flags = 1;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = building->id;
-          memcpy(&msg.time, &ai_Time_rec, sizeof(AITIME));
+          memcpy(&msg.time, &ai_Clock, sizeof(AITIME));
           for (i = 0; i < count; i++)
             msg.ids[i] = ai_Chars[chosen[i]].netId;
           cm_SendLongMessage(&msg);

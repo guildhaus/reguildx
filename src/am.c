@@ -61,12 +61,12 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 /* 0x48e070, the class 0x1e building of the character p (a master, kind 3 excepted) in *out: 2 it has
    one, 1 it is a master without one (kind 5, or kind 2 / 4 with rank above 6), 0 neither. It also recounts
-   the characters of the player kinds 5 / 6 / 7 (ai_NumPlayerChars) once per ai_Time_rec.year. */
+   the characters of the player kinds 5 / 6 / 7 (ai_NumPlayerChars) once per ai_Clock.year. */
 
 int ai_FindMasterBuilding(AICHAR *p, int *out) {
   int i, bld;
 
-  if (ai_PlayerCountYear < ai_Time_rec.year) {
+  if (ai_PlayerCountYear < ai_Clock.year) {
     ai_NumPlayerChars = 0;
     for (i = 0; i < 768; i++) {
       AICHAR *c = &ai_Chars[i];
@@ -74,7 +74,7 @@ int ai_FindMasterBuilding(AICHAR *p, int *out) {
       if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)
         ai_NumPlayerChars++;
     }
-    ai_PlayerCountYear = ai_Time_rec.year;
+    ai_PlayerCountYear = ai_Clock.year;
   }
   if (p->kind != AICHAR_CITIZEN) {
     bld = (int)gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
@@ -164,7 +164,7 @@ int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     msg.to = p->netId;
     msg.fromId = s2->ref;
     msg.flags = 1;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.arg[0] = s2->ref;
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
@@ -403,7 +403,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
   msg.fromId = s1->ref2;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
   msg.arg[3] = -1;
@@ -445,7 +445,7 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
   msg.fromId = s1->ref2;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
   msg.arg[1] = s1->ref2;
@@ -488,7 +488,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
   msg.fromId = s1->ref2;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
   msg.arg[1] = s1->ref2;
@@ -525,7 +525,7 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.fromId = s1->ref2;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[5] = s2->arg2;
   msg.type = HE_GEHEIMRAUM;
   msg.flags = 2;
@@ -707,7 +707,7 @@ int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {
     msg.to = p->netId;
     msg.fromId = s2->ref;
     msg.flags = 1;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.arg[0] = s2->ref;
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
@@ -750,11 +750,11 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     goto fail;
   if (st[0] < 6) {
     if (!st[2]) {
-      if (ai_Time_rec.year < 0x14)
+      if (ai_Clock.year < 0x14)
         goto fail;
       if (p->titleLevel <= 4)
         goto fail;
-      if (ai_Time_rec.year % 8 != (unsigned int)p->netId % 8)
+      if (ai_Clock.year % 8 != (unsigned int)p->netId % 8)
         goto fail;
       if (p->flags1cc & AI_CHF2_ALCHEMY_USED)
         goto fail;

@@ -1307,7 +1307,7 @@ void ai_HookChapter5Step6(int end) {
   party.kind = 1;
   party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE;
   party.targetId = -1;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   cm_SendNewParty(&party);
 }
 

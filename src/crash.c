@@ -151,8 +151,8 @@ static void crash_WriteText(const char *path, const SYSTEMTIME *t, int dumped) {
   n += sprintf(crash_Text + n, "exe: %s, linked 0x%08lX\n", exe, (unsigned long)exe_head->FileHeader.TimeDateStamp);
   if (ver_Cached(&build, &data))
     n += sprintf(crash_Text + n, "build: %016llx, game data: %016llx\n", build, data);
-  n += sprintf(crash_Text + n, "game minute: year %d %02u:%02d\n", ai_Time_rec.year, ai_Time_rec.hour,
-               ai_Time_rec.min);
+  n += sprintf(crash_Text + n, "game minute: year %d %02u:%02d\n", ai_Clock.year, ai_Clock.hour,
+               ai_Clock.min);
   if (network)
     n += sprintf(crash_Text + n, "network game: player %d of %d, character %d\n", ai_NetPlayer, ai_NumPlayers,
                  ai_PlayerId);
@@ -310,8 +310,8 @@ void crash_Configure(const char *cmd) {
 static int crash_TestNull(void) {
   volatile int *volatile p = 0;
 
-  netsum_Trace("crash test: reads through a null pointer (year %d %02u:%02d)", ai_Time_rec.year, ai_Time_rec.hour,
-               ai_Time_rec.min);
+  netsum_Trace("crash test: reads through a null pointer (year %d %02u:%02d)", ai_Clock.year, ai_Clock.hour,
+               ai_Clock.min);
   return *p;
 }
 
@@ -332,8 +332,8 @@ void crash_Minute(void) {
   if (crash_Minutes == crash_TestMinute)
     crash_TestNull();
   if (crash_Minutes == crash_StackMinute) {
-    netsum_Trace("crash test: overflows the stack (year %d %02u:%02d)", ai_Time_rec.year, ai_Time_rec.hour,
-                 ai_Time_rec.min);
+    netsum_Trace("crash test: overflows the stack (year %d %02u:%02d)", ai_Clock.year, ai_Clock.hour,
+                 ai_Clock.min);
     crash_TestRecurse(0);
   }
 }

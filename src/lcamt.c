@@ -1378,7 +1378,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
     mine = 0;
-    if (ev->trialAt.clock.year - ai_Time_rec.year > soonest)
+    if (ev->trialAt.clock.year - ai_Clock.year > soonest)
       continue;
     seats[0] = gm_FindChar(ev->trialSeats[0]);
     if (seats[0] == 0)
@@ -1418,7 +1418,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
     if (!mine)
       continue;
-    soonest = ev->trialAt.clock.year - ai_Time_rec.year;
+    soonest = ev->trialAt.clock.year - ai_Clock.year;
     for (j = 0, k = 0; j < 6 && (unsigned int)j < max; j++) {
       if (seats[j] != 0) {
         rows[k].rec = seats[j];
@@ -2893,7 +2893,7 @@ int lc_SendMasterHire(AIBLD *bld, int room) {
   msg.flags = 1;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = bld->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.hireMaster = 1;
   msg.hireMasterRoom = room;
   msg.hireTitle = 0;
@@ -4049,7 +4049,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
     }
   }
   io_PrintText((intptr_t)"$5<$R%s $0<$3>$L%s$A$0>", TXT_RELIGION + 2,
-               (ai_Time_rec.year < 0x75 ? TXT_RELIGION : TXT_RELIGION_1517) +
+               (ai_Clock.year < 0x75 ? TXT_RELIGION : TXT_RELIGION_1517) +
                    chr->faith);
   io_PrintText((intptr_t)"$5<$R%s$0<",
                TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 6);
@@ -4439,7 +4439,7 @@ int lc_SendCourtship(AICHAR *partner) {
   msg.type = HE_WERBUNG;
   msg.flags = 2;
   msg.to = ai_Chars[ai_PlayerId].netId;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[1] = partner->netId;
   msg.fromId = ai_Chars[ai_PlayerId].netId;
   msg.arg[0] = ai_Chars[ai_PlayerId].netId;
@@ -4608,7 +4608,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       msg.flags = 2;
       msg.to = ch->netId;
       msg.fromId = ch->netId;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[0] = ch->netId;
       msg.arg[1] = p->netId;
       cm_SendLongMessage(&msg);
@@ -4890,7 +4890,7 @@ void ai_PlotCombinedChart(ORDSTATS stats, int width, int height) {
    second), each drawn from the current statistics stats over the window's width - 1 and height; then the axes, the
    ticks and right-aligned percent labels 100% .. 25% of the four rows, the rating scale (the top value the rating
    base chart returned and its half) on the right, and along the bottom one tick per round back from the game clock
-   ai_Time_rec, a longer tick and the year at each round in the first month of a year. The pen size is restored */
+   ai_Clock, a longer tick and the year at each round in the first month of a year. The pen size is restored */
 
 /* The middle row's y, (height - 0x1e) / 2, written at its three uses (no named local): the TL's image then keeps
    the CSE of width - 0x37 in edi via lea (tl:0x5b584d) and the half height in ebp, as its original; the exe's stays
@@ -4965,7 +4965,7 @@ void ai_DrawStatisticsCharts(unsigned short flags, ORDSTATS stats, int win) {
     d2_Objs_ptr[obj].w = textW;
     d2_Objs_ptr[obj].rightAligned = 1;
   }
-  clock = ai_Time_rec;
+  clock = ai_Clock;
   gm_ClockToDate(&clock, &date);
   if (date.month == 1) {
     txt_Format(buf, (intptr_t)"%i", date.year);
@@ -5043,7 +5043,7 @@ void ai_CityStatsPanel(void) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_STADTINFOS_REICHTUM_INFOS_UEBERSCHRIFT,
-               ai_Towns[ai_TownSlot].townName, &ai_Time_rec);
+               ai_Towns[ai_TownSlot].townName, &ai_Clock);
   ord_GetStatistics(&stats);
   d2_SetForm(win, 2);
   io_PrintText(TXT_STADTINFOS_REICHTUM_INFOS_EINWOHNER, (int)ai_RatingBase);
@@ -5559,14 +5559,14 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
         if (held >= (int)(util_Random(8))) {
-          due = ai_Time_rec;
+          due = ai_Clock;
           gm_AddTime(&due, 0x60, 0, 0);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_ERPRESSUNG;
           msg.to = me->netId;
           msg.fromId = me->netId;
           msg.flags = 2;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.arg[0] = me->netId;
           msg.arg[1] = victim->netId;
           h = cm_SendLongMessage(&msg);
@@ -5639,14 +5639,14 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
     if (open[0] >= (int)(util_Random(8))) {
       AIMSG msg;
 
-      due = ai_Time_rec;
+      due = ai_Clock;
       gm_AddTime(&due, 0x60, 0, 0);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_ERPRESSUNG;
       msg.to = me->netId;
       msg.fromId = me->netId;
       msg.flags = 2;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[0] = me->netId;
       msg.arg[1] = victim->netId;
       cm_SendLongMessage(&msg);
@@ -5735,7 +5735,7 @@ int lc_SendInsult(AICHAR *victim, unsigned short *text1, unsigned short *text2) 
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = ai_Chars[ai_PlayerId].netId;
   msg.flags = 2;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.letter.from = ai_Chars[ai_PlayerId].netId;
   msg.letter.text1 = *text1;
   msg.letter.text2 = *text2;
@@ -5835,7 +5835,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
       msg.to = me->netId;
       msg.fromId = me->netId;
       msg.flags = 2;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.letter.from = me->netId;
       msg.letter.text1 = text1;
       msg.letter.text2 = text2;
@@ -5890,11 +5890,11 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = ai_Chars[ai_PlayerId].netId;
           msg.flags = 2;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.arg[0] = ai_Chars[ai_PlayerId].netId;
           msg.arg[1] = ch->netId;
           cm_SendLongMessage(&msg);
-          due = ai_Time_rec;
+          due = ai_Clock;
           gm_AddTime(&due, 0x18, 0, 0);
           txt_Format(text, TXT_PA_FURCHT_EINFLOESSEN_MENU_JA, &due, ch->id);
           sv_MessageBox((intptr_t)text, 0);
@@ -5936,7 +5936,7 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
       msg.to = me->netId;
       msg.fromId = me->netId;
       msg.flags = 2;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[1] = victim->netId;
       msg.arg[0] = me->netId;
       cm_SendLongMessage(&msg);
@@ -6407,14 +6407,14 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.to = me->netId;
     msg.fromId = me->netId;
     msg.flags = 2;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     cm_SendApDelta(me->netId, -4);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->spyingVictim == (int)me->netId) {
         ret |= 0x10;
         sent = *ev;
-        sent.end = ai_Time_rec;
-        sent.spyingUntil = ai_Time_rec;
+        sent.end = ai_Clock;
+        sent.spyingUntil = ai_Clock;
         cm_SendExSetHE(sent.stage, &sent);
         msg.espionage.target = ai_Chars[ev->chr].netId;
         cm_SendLongMessage(&msg);
@@ -6442,7 +6442,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           msg.to = me->netId;
           msg.fromId = me->netId;
           msg.flags = 2;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           cm_SendApDelta(me->netId, -4);
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
             if (ev->spyingVictim == (int)me->netId) {

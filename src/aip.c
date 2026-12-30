@@ -198,7 +198,7 @@ int ai_EvalOwnTimeSlot(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)in;
   (void)m;
   id = p->netId;
-  if ((id & 3) == ai_Time_rec.year % 4 && (id & 7) == ai_Time_rec.hour % 8)
+  if ((id & 3) == ai_Clock.year % 4 && (id & 7) == ai_Clock.hour % 8)
     return util_Random(4) == 0;
   return 0;
 }
@@ -395,7 +395,7 @@ int ai_EvalOwnYearTurn(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)ctx;
   (void)in;
   (void)m;
-  if (p->actionPoints >= 8 && p->netId % 4 == ai_Time_rec.year % 4 && util_Random(4) == 0)
+  if (p->actionPoints >= 8 && p->netId % 4 == ai_Clock.year % 4 && util_Random(4) == 0)
     return 1;
   return 0;
 }
@@ -412,7 +412,7 @@ int ai_DecideSuitor(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if (ai_Time_rec.year % 4 == p->netId % 4 && gm_FindChar(p->relatives[0]) == 0) {
+  if (ai_Clock.year % 4 == p->netId % 4 && gm_FindChar(p->relatives[0]) == 0) {
     for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
       if (r->partner2 == (int)p->netId)
         return 0;
@@ -1145,7 +1145,7 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   msg.to = p->netId;
   msg.fromId = msg.to;
   msg.flags = 2;
-  msg.pamphlet.when = ai_Time_rec;
+  msg.pamphlet.when = ai_Clock;
   msg.pamphlet.variant = (unsigned char)util_Random(0x1d);
   msg.pamphlet.about = o->netId;
   cm_BeginGroup("aip_ExecPamphlet");
@@ -1202,7 +1202,7 @@ int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   msg.type = HE_ANSCHWAERZEN_MSG;
   msg.fromId = -1;
   msg.flags = 1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   cm_BeginGroup("aip_ExecAnschwaerzen");
   cm_SendLongMessage(&msg);
   cm_SendApDelta(p->netId, -3);
@@ -1333,7 +1333,7 @@ int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
   msg.flags = 2;
   msg.to = p->netId;
   msg.fromId = a->ref;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[1] = a->ref;
   msg.arg[2] = b->ref;
   cm_SendLongMessage(&msg);
@@ -1360,8 +1360,8 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   AIBLD *bld;
   AIOBJ *o;
 
-  if ((p->flags1cc & AI_CHF2_DARK_CORNER) == 0 && ai_Time_rec.hour >= 21 &&
-      ai_Time_rec.hour % 3 == (unsigned int)p->netId % 3) {
+  if ((p->flags1cc & AI_CHF2_DARK_CORNER) == 0 && ai_Clock.hour >= 21 &&
+      ai_Clock.hour % 3 == (unsigned int)p->netId % 3) {
     money = gm_CharCash(p);
     memset(shops, 0, sizeof(shops));
     n = 0;
@@ -1648,7 +1648,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, -m->arg2);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.type = HE_ZIGEUNER_BESUCH;
   msg.fromId = -1;
   msg.flags = 2;
@@ -1731,7 +1731,7 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   msg.to = p->netId;
   msg.fromId = m->ref;
   msg.type = HE_THEATERSTUECK;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[0] = m->ref2;
   cm_SendLongMessage(&msg);

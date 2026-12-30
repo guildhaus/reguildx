@@ -8,6 +8,7 @@
    field */
 #define AI_FIELD(T, m) ((unsigned int)offsetof(T, m))
 #include "d3_types.h" /* D3VECTOR */
+#include "world.h"    /* AITIME */
 /* the AI's desires, by their names in ai_method_addon.ini (amt_ai.c ai_GetDesireByName): AICHAR.desires, the
    avatar's GVAVATAR.desires, the actions' weights (AIACT.w1 .. w3) */
 #define AI_DESIRE_APS 0
@@ -1079,15 +1080,6 @@ typedef struct AIDESIRE {
 #define HE_REICHSAMT_VERGABE            0xa5 /* ours: the imperial office award (he_RunOfficeAward) */
 #define HE_STADTWACHE_STREIFE           0xa6 /* ours: the guard patrol (he_RunPatrolEvent) */
 
-#pragma pack(push, 2)
-typedef struct
-    AITIME { /* 14 bytes: the game clock ai_Time_rec, the AI's last-run time ai_UpdateInfo.last,
-                the times of the events and messages (f3gm.c's clock functions) */
-  int year; /* 0x0, the year (0x578 + it is the calendar year; % 4 the season) */
-  unsigned short hour; /* 0x4, the hour */
-  int min;             /* 0x6, the minute */
-  int sec;             /* 0xa, the second */
-} AITIME;
 #pragma pack(push, 1)
 typedef struct
     AITRIALAT { /* 15 bytes at AIJOB + 0xc4 of the trial event 0x2c (AIJOB.trialAt): the clock
@@ -1098,7 +1090,6 @@ typedef struct
   clock; /* +0x1, the trial's clock: now + 0x18 units, its hour 0xa and minute 0 (the trial's day,
             ai_FillTrialTab) */
 } AITRIALAT;
-#pragma pack(pop)
 #pragma pack(pop)
 
 typedef struct
@@ -2186,7 +2177,7 @@ typedef struct
       int ahmResearchAmount; /* 0xb8, the amount left (the run handler counts it down by the elapsed minutes) */
       int ahmResearchStart; /* 0xbc, the amount the research started with (the minutes the progress is measured in) */
       AITIME
-      ahmResearchClock; /* 0xc0, the clock the elapsed minutes are measured from (ai_Time_rec) */
+      ahmResearchClock; /* 0xc0, the clock the elapsed minutes are measured from (ai_Clock) */
     };
     struct
     { /* of the plunder event 0x8a (its alloc he_AllocPlunder and run
@@ -2732,7 +2723,7 @@ typedef struct
           [3]; /* 0x1c .. 0x27, three record ids for gv_EvidencePrice (0x4ab080 tries them in turn), the three
                   evidence offers */
       int cornerYear; /* 0x28, the dark-corner menu offers its order 0x74 (0x18a7) only while this is below
-                         ai_Time_rec.year (ai_DarkCornerMenu; reasoned: the year of the last order) */
+                         ai_Clock.year (ai_DarkCornerMenu; reasoned: the year of the last order) */
     } corner;
     struct
     { /* of a room of a building (the objects of AIBLD.objList the enter-building driver walks) */

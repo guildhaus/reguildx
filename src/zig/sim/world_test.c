@@ -65,7 +65,6 @@ const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_TownChar;
 AIJOB he_Evts[HE_ALL_EVENTS];
-AITIME ai_Time_rec;
 int tp_SetupsOn;
 AIPRODSETTING *ai_Settings;
 

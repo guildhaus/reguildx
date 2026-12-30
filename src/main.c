@@ -770,9 +770,9 @@ void main_StartCityGame(char *name, int net) {
     sprintf(path, "%s/%s.NET", main_CitiesDir, name);
   else
     sprintf(path, "%s/%s.CTY", main_CitiesDir, name);
-  ai_Time_rec.year = 0;
-  ai_Time_rec.hour = 6;
-  ai_Time_rec.min = 0;
+  ai_Clock.year = 0;
+  ai_Clock.hour = 6;
+  ai_Clock.min = 0;
   ls_SaveGame(path, "city", 2);
   gm_ResetCharacters();
   gm_ClearBuildings();
@@ -3012,7 +3012,7 @@ void main_StartGame(void) {
   he_InitEvents();
   sv_ScreenDirty = 1;
   main_Round = 1;
-  ai_Time_rec.year = 2;
+  ai_Clock.year = 2;
   ai_GameOver = 0;
   ai_LeaveGame = 0;
   main_GameEnded = 0;
@@ -3293,7 +3293,7 @@ static void main_DayElections(void) {
   party.kind = 1;
   party.flags = CM_PARTYF_NO_PANEL | CM_PARTYF_CINEMASCOPE | CM_PARTYF_PENDING;
   party.targetId = -1;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   cm_SendNewParty(&party);
 }
 
@@ -3419,7 +3419,7 @@ int gm_CharacterIncomes(unsigned short id, GMINCOME *out, unsigned char flags); 
     (m).fromId = -1;                                                           \
     (m).flags = 1;                                                             \
     (m).to = ai_Chars[ai_PlayerId].netId;                                      \
-    (m).time = ai_Time_rec;                                                        \
+    (m).time = ai_Clock;                                                        \
   } while (0)
 
 /* 0x5384e0, the round / day change of the player: fades out (BLACK), advances the clock copy (+1 when networked (ai_GameFlags bit 2) after the first round), queues the announcement messages of the kinds 0x66 / 0x70 / 0x68 / 0x85 / 0x7c / 0x93 / 0x84 /
@@ -3445,8 +3445,8 @@ void main_EndRound(void) {
 
   fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
   fade = 0;
-  gm_ClockSeason(&ai_Time_rec);
-  clk = ai_Time_rec;
+  gm_ClockSeason(&ai_Clock);
+  clk = ai_Clock;
   if ((ai_GameFlags & GAME_NETWORK) != 0 && 1 < main_Round)
     clk.year++;
   season = sv_ClockSeason(&clk);
@@ -3775,7 +3775,7 @@ void main_RoundReport(void) {
     d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x1e, 10);
     d2_SetForm(win, 2);
     io_PrintText(TXT_BUTTON_WEITER);
-    gm_ClockToDate(&ai_Time_rec, &date);
+    gm_ClockToDate(&ai_Clock, &date);
     d2_SetForm(win, 1);
     io_PrintText(TXT_AR_2_UEBERSCHRIFT);
     /* the character's own money: wage in, goods bought out */
@@ -4210,7 +4210,7 @@ void main_SettleRound(unsigned short pl) {
                 msg2.to = ai_TownChar->netId;
                 msg2.fromId = c->id;
                 msg2.flags = 1;
-                msg2.time = ai_Time_rec;
+                msg2.time = ai_Clock;
                 msg2.arg[0] = ai_Chars[i].netId;
                 cm_SendLongMessage(&msg2);
               }
@@ -4321,7 +4321,7 @@ void main_SettleRound(unsigned short pl) {
                       msg4.type = 0x33;
                       msg4.to = ai_Chars[pl].netId;
                       msg4.fromId = p->id;
-                      msg4.time = ai_Time_rec;
+                      msg4.time = ai_Clock;
                       msg4.flags = 1;
                       msg4.arg[0] = q->netId;
                       gm_AddTime(&msg4.time, util_Random(6) + 4, 0, 0);
@@ -4333,7 +4333,7 @@ void main_SettleRound(unsigned short pl) {
                       msg1.type = 0x34;
                       msg1.to = ai_Chars[pl].netId;
                       msg1.fromId = p->id;
-                      msg1.time = ai_Time_rec;
+                      msg1.time = ai_Clock;
                       msg1.flags = 1;
                       msg1.arg[0] = q->netId;
                       gm_AddTime(&msg1.time, util_Random(6) + 4, 0, 0);
@@ -4454,7 +4454,7 @@ void main_BeginPlayerRound(void) {
     d2_PlaceMainWindow(w, 3);
     d2_SetForm(w, 1);
     io_PrintText(TXT_BUTTON_WEITER);
-    gm_ClockToDate(&ai_Time_rec, &date);
+    gm_ClockToDate(&ai_Clock, &date);
     d2_SetForm(w, 0);
     d2_CloseView(w);
   }
@@ -4866,8 +4866,8 @@ void main_GameLoop(int ctl) {
       main_CloseLoadingScreen();
       return;
     }
-    sv_FillDayPhases(&ai_Time_rec);
-    sv_SeasonState = sv_ClockSeason(&ai_Time_rec);
+    sv_FillDayPhases(&ai_Clock);
+    sv_SeasonState = sv_ClockSeason(&ai_Clock);
   }
   init_LoadTypeBScene();
   if ((ai_GameFlags & GAME_NEW) != 0) {
@@ -4916,7 +4916,7 @@ void main_GameLoop(int ctl) {
                  d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
   /* a loaded game: the weather, and the view at the building / object the save was made at */
   if ((ai_GameFlags & GAME_LOADED) != 0 &&
-      (sv_SetupWeather(&ai_Time_rec, 0), ls_LoadedHeader.startBuilding != -1)) {
+      (sv_SetupWeather(&ai_Clock, 0), ls_LoadedHeader.startBuilding != -1)) {
     bld = gm_FindBuildingById(ls_LoadedHeader.startBuilding);
     inst = gm_FindObjectInst(ls_LoadedHeader.startObject);
     ai_FrameWait = 2;
@@ -4967,7 +4967,7 @@ void main_GameLoop(int ctl) {
     if (ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER) {
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETWORK | GAME_NETSAVED)) == 0) {
         memset(&clk, 0, sizeof(clk));
-        clk.time = ai_Time_rec;
+        clk.time = ai_Clock;
         gm_SetTime(&clk.time, 6, 0, 0);
         w = cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
         /* the port's: inside the turns (single player on its session) the wait draws frames (cm_AwaitSlot) */
@@ -4986,7 +4986,7 @@ void main_GameLoop(int ctl) {
           /* the port's: single player's session takes the loaded game's clock and starts it at its END_ROUND, as a
              network game's server reads the clock from the save and waits for every END_ROUND */
           memset(&clk, 0, sizeof(clk));
-          clk.time = ai_Time_rec;
+          clk.time = ai_Clock;
           clk.units = (int)netrec_MinuteUnits();
           cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);
@@ -5035,7 +5035,7 @@ void main_GameLoop(int ctl) {
         /* the rest of the day in half hours to 23:00, then the report */
         sv_SetClockOff(1);
         if ((ai_GameFlags & GAME_SINGLE) == 0) {
-          ck = ai_Time_rec;
+          ck = ai_Clock;
           while (ck.hour < 0x17) {
             gm_AddTime(&ck, 0, 0x1e, 0);
             w = cm_SendTime(&ck);
@@ -5055,7 +5055,7 @@ void main_GameLoop(int ctl) {
       if (GAME_SOLO()) {
         /* alone: the night to 23:00, then the next day 6:00 */
         sv_SetClockOff(1);
-        night = ai_Time_rec;
+        night = ai_Clock;
         while (night.hour < 0x17) {
           gm_AddTime(&night, 0, 0x1e, 0);
           w = cm_SendTime(&night);

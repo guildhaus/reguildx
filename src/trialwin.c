@@ -275,7 +275,7 @@ int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
   if (bld == 0)
     return 0x10;
   memset(&msg, 0, sizeof(msg));
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.type = HE_PROZESS;
   msg.flags = 2;
   msg.to = me->netId;
@@ -737,7 +737,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == click1) {
-        amt_SendOfficeMessage(out.number, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
+        amt_SendOfficeMessage(out.number, 0, 0, (ai_Clock.hour > 0xd ? 0xff : 3),
                               0xff);
         ret = 0x90;
         sv_PopRequest = 1;
@@ -755,7 +755,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
 int lc_DismissOfficeHolder(AICHAR *me, AMTOFFICE *office) {
   int slot;
 
-  amt_SendOfficeMessage(office->number, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
+  amt_SendOfficeMessage(office->number, 0, 0, (ai_Clock.hour > 0xd ? 0xff : 3), 0xff);
   gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
   slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
@@ -805,7 +805,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (amt_GetFirstOffice(ch->officeKind, &office) == 0)
       return 0x40;
-    amt_SendOfficeMessage(office.number, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
+    amt_SendOfficeMessage(office.number, 0, 0, (ai_Clock.hour > 0xd ? 0xff : 3),
                           0xff);
     gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
@@ -872,7 +872,7 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
   msg.type = HE_ERPRESSUNG;
   msg.to = ch->netId;
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[0] = ch->netId;
   msg.arg[1] = target->netId;

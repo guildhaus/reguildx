@@ -225,7 +225,7 @@ int ai_PokerGame(void) {
   if (rec == 0)
     return 0;
   worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
-  if (util_RandomF() < rec->pokerChance && ai_Time_rec.hour > 11 &&
+  if (util_RandomF() < rec->pokerChance && ai_Clock.hour > 11 &&
       worth >= 10000) {
     rec->pokerChance = rec->pokerChance * 0.66f - 0.1f;
     kb_Down[DIK_A] = 0;

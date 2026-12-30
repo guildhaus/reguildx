@@ -1515,7 +1515,7 @@ int cm_SendExSetHE(int kind, AIJOB *p) {
 int cm_SendTime(AITIME *t) {
   G17MSG m;
 
-  if (gm_CompareTime(t, &ai_Time_rec) == 0)
+  if (gm_CompareTime(t, &ai_Clock) == 0)
     return -1;
   m.type = CMMSG_TIME;
   m.time = *t;
@@ -2538,7 +2538,7 @@ int cm_CheckDarkCorner(G17MSG *m) {
     if (b != 0) {
       o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0)
-        return ai_Time_rec.year - o->corner.cornerYear <= 1;
+        return ai_Clock.year - o->corner.cornerYear <= 1;
     }
   } else if (m->script.op == 'buy ') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
@@ -3711,9 +3711,9 @@ static void cm_SendStateHash(unsigned long long hash) {
   int args[CMSYS_ARGS];
 
   memset(args, 0, sizeof(args));
-  args[CMSYS_HASH_YEAR] = ai_Time_rec.year;
-  args[CMSYS_HASH_HOUR] = ai_Time_rec.hour;
-  args[CMSYS_HASH_MIN] = ai_Time_rec.min;
+  args[CMSYS_HASH_YEAR] = ai_Clock.year;
+  args[CMSYS_HASH_HOUR] = ai_Clock.hour;
+  args[CMSYS_HASH_MIN] = ai_Clock.min;
   args[CMSYS_HASH_LOW] = (int)(unsigned int)hash;
   args[CMSYS_HASH_HIGH] = (int)(unsigned int)(hash >> 32);
   cm_SendExSysMessage(CMSYS_STATE_HASH, args);
@@ -3780,8 +3780,8 @@ static void cm_ReleaseSave(void) {
 int cm_ExTime(G17MSG *m, G17STAT *s) {
   int part;
 
-  if (gm_CompareTime(&ai_Time_rec, &m->time) < 0) {
-    ai_Time_rec = m->time;
+  if (gm_CompareTime(&ai_Clock, &m->time) < 0) {
+    ai_Clock = m->time;
     /* the port's: the minute's state hash (netsum.h) for the desync check, and the checksum log's line when it is
        on: the state as the messages before this one in the server's order left it */
     cm_SendStateHash(netsum_Minute());
@@ -3809,7 +3809,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     cm_DecideParties();
     if (cm_RunRating) {
       ord_AdvanceRatingBase();
-      if (ai_Time_rec.min % 6 == 0)
+      if (ai_Clock.min % 6 == 0)
         gm_CountCharacters();
     }
     if (cm_RunCharacters)
@@ -3889,10 +3889,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     case CMSYS_CLOCK:
       /* the original switched its clock update off around these writes, which its timer thread ran, and set the
          update's copy of the clock (ai_TimeCopyRec) too: both are gone (sv.c sv_SetClockOff) */
-      ai_Time_rec.year = ((AITIME *)msg.sys.arg)->year;
-      ai_Time_rec.sec = ((AITIME *)msg.sys.arg)->sec;
-      ai_Time_rec.min = ((AITIME *)msg.sys.arg)->min;
-      ai_Time_rec.hour = ((AITIME *)msg.sys.arg)->hour;
+      ai_Clock.year = ((AITIME *)msg.sys.arg)->year;
+      ai_Clock.sec = ((AITIME *)msg.sys.arg)->sec;
+      ai_Clock.min = ((AITIME *)msg.sys.arg)->min;
+      ai_Clock.hour = ((AITIME *)msg.sys.arg)->hour;
       break;
     case CMSYS_BUILDING_SCENE:
       cm_ShowBuildingScene(msg.sys.arg[CMSYS_SCENE_BLD], msg.sys.arg[CMSYS_SCENE_OBJ]);
@@ -5095,7 +5095,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
         init_HookObject(o, b, 2);
         sv_CreateBanners(b);
         if (b->object != 0) {
-          season = gm_ClockSeason(&ai_Time_rec);
+          season = gm_ClockSeason(&ai_Clock);
           if (season == 1)
             init_TextureSet = 1;
           else if (season == 0)
@@ -5873,11 +5873,11 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     q = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
-    if (ai_Time_rec.year - q->corner.cornerYear > 1) {
+    if (ai_Clock.year - q->corner.cornerYear > 1) {
       q->corner.recs[0] = -1;
       q->corner.recs[1] = -1;
       q->corner.recs[2] = -1;
-      q->corner.cornerYear = ai_Time_rec.year - 1;
+      q->corner.cornerYear = ai_Clock.year - 1;
     } else
       return 1;
   } else if (m->script.op == 'buy ') {

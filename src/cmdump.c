@@ -103,7 +103,7 @@ void ai_DumpPersonHead(AICHAR *c, char *buf) {
     name = "%i\t%i\t%i\t%s\t%s\t%i\t%s\t%i\t%s\t%s\t%s\t%s\t";
   else
     name = ai_CharKindNames[p->kind];
-  sprintf(buf, "%i\t%i\t%i\t%s\t%s\t%i\t%s\t%i\t%s\t%s\t%s\t%s\t", ai_Time_rec.year,
+  sprintf(buf, "%i\t%i\t%i\t%s\t%s\t%i\t%s\t%i\t%s\t%s\t%s\t%s\t", ai_Clock.year,
           p->netId, p->id, name, p->first, p->lifeState,
           txt_Ptrs[TXT_GESCHLECHT + p->sex], p->age,
           txt_Ptrs[TXT_RELIGION + p->faith],

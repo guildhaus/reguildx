@@ -90,7 +90,7 @@ extern struct D2COLKEY
 #include "d3_sm.h"
 #define ORD_FLAG_BLOCKED                                                       \
   0x400000 /* the privilege flag that blocks the misappropriation order (0x4f6b40) */
-/* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Time_rec (0x770ae0 + 4), so it is not
+/* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Clock (0x770ae0 + 4), so it is not
    an object of its own in the data area */
 /* the engine's copy (D3_COPY in d3.h; 0x4f9190 copies the record 0x91b480) */
 #define ORD_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
@@ -345,7 +345,7 @@ void ord_UpdateStatistics(void) {
   ord_StatisticsInfo.rating = ai_Rating;
   ord_StatisticsInfo.base = ai_RatingBase;
   ord_RatingRate = (ai_Rating - ai_RatingBase) * 0.0007336182331406322;
-  ord_StatisticsClockRec = ai_Time_rec;
+  ord_StatisticsClockRec = ai_Clock;
   m.col[0] = ord_StatisticsInfo.col[0];
   m.col[1] = ord_StatisticsInfo.col[1];
   m.col[2] = ord_StatisticsInfo.col[2];
@@ -415,7 +415,7 @@ void ord_GetMessageRecord(ORDMSGREC *out) {
   memcpy(out, &ord_MessageRecord, 0x24);
 }
 /* 0x4f9190, sends the message 0x4c5e80 built from the record 0x91b480 with its fields replaced by
-   (a, 0, ai_Time_rec, b, c, 0, d, 0, 0) and the tag 'init' at +0x24: the first frame of a game. The port's: applied in
+   (a, 0, ai_Clock, b, c, 0, d, 0, 0) and the tag 'init' at +0x24: the first frame of a game. The port's: applied in
    place (ord_HandleMessageRecord), as every machine runs it in the day's turn (main.c main_DayTurn) */
 
 void ord_InitMessageRecord(int a, float b, float c, float d) {
@@ -425,7 +425,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
   m.tag = 'init';
   m.record.enabled = a;
   m.record.count = 0;
-  m.record.time = ai_Time_rec.year;
+  m.record.time = ai_Clock.year;
   m.record.base = b;
   m.record.scale = c;
   m.record.value = 0.0f;
@@ -468,7 +468,7 @@ void ord_UpdateMessageEvent(void) {
              r.limit) {
     memset(&msg, 0, sizeof(msg));
     r.count++;
-    r.time = ai_Time_rec.year;
+    r.time = ai_Clock.year;
     if (r.stage >= 4) {
       r.stage = 0;
       r.phase = 3;
@@ -491,12 +491,12 @@ void ord_UpdateMessageEvent(void) {
       msg.type = 0x59;
       msg.to = ai_TownChar->netId;
       msg.fromId = -1;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 2;
       msg.arg[0] = util_Random(3) * 3;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.time.min = 0;
-      if (ai_Time_rec.hour < 0x17 && ai_Time_rec.hour >= 7)
+      if (ai_Clock.hour < 0x17 && ai_Clock.hour >= 7)
         gm_AddTime(&msg.time, util_Random(4), util_Random(2) * 0x1e, 0);
       else
         gm_AddTime(&msg.time, util_Random(4) + 7, util_Random(2) * 0x1e, 0);
@@ -508,9 +508,9 @@ void ord_UpdateMessageEvent(void) {
       msg.disaster.target = -1;
       msg.flags = 1;
       msg.disaster.radius = 1000;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.time.min = 0;
-      if (ai_Time_rec.hour >= 0x17)
+      if (ai_Clock.hour >= 0x17)
         gm_AddTime(&msg.time, util_Random(4) + 7, util_Random(2) * 0x1e, 0);
       else
         gm_AddTime(&msg.time, util_Random(4), util_Random(2) * 0x1e, 0);
@@ -519,11 +519,11 @@ void ord_UpdateMessageEvent(void) {
       msg.type = 0x50;
       msg.to = ai_TownChar->netId;
       msg.fromId = -1;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 2;
       msg.disaster.target = -1;
       msg.disaster.radius = 1000;
-      if (ai_Time_rec.hour >= 0x17)
+      if (ai_Clock.hour >= 0x17)
         gm_AddTime(&msg.time, util_Random(4) + 7, util_Random(2) * 0x1e, 0);
       else
         gm_AddTime(&msg.time, util_Random(4), util_Random(2) * 0x1e, 0);
@@ -612,7 +612,7 @@ void ord_ReportStatistics(void) {
   char tierText[0x200];
   int any;
 
-  if (ai_Time_rec.year < 8 || ai_Time_rec.year % 4 != 0)
+  if (ai_Clock.year < 8 || ai_Clock.year % 4 != 0)
     return;
   a = (ord_StatisticsHistory_arr[15].noSecond + ord_StatisticsHistory_arr[14].noSecond +
        ord_StatisticsHistory_arr[13].noSecond +
@@ -696,17 +696,17 @@ void ord_AdvanceRatingBase(void) {
   int k;
   double lim;
 
-  k = gm_MinutesBetween(&ord_StatisticsClockRec, &ai_Time_rec);
+  k = gm_MinutesBetween(&ord_StatisticsClockRec, &ai_Clock);
   if (k == 0) {
-    ord_StatisticsClockRec = ai_Time_rec;
+    ord_StatisticsClockRec = ai_Clock;
     return;
   }
-  if (ai_Rating != 0 && ai_Time_rec.hour > 6 && ai_Time_rec.hour < 0x15) {
+  if (ai_Rating != 0 && ai_Clock.hour > 6 && ai_Clock.hour < 0x15) {
     ai_RatingBase = k * ord_RatingRate + ai_RatingBase;
     lim = ai_Rating * 0.25;
     if (ai_RatingBase < lim)
       ai_RatingBase = (float)lim;
-    ord_StatisticsClockRec = ai_Time_rec;
+    ord_StatisticsClockRec = ai_Clock;
   }
 }
 /* 0x4f9ce0, a rating from the table records 0 and 1 of 0x4f2720 (their int +0x18): (4 - rec0[6]) * 0.25 * 0.75 + (1 - rec1[6]) * 0.25 */
@@ -763,7 +763,7 @@ void gm_StatisticsScreen(void) {
   d2_SetPointerSprite(0, 0);
   d2_SetForm(f, 0);
   for (i = 0; i < 0x11; i++)
-    io_PrintText((intptr_t)"Runde %i:   %T$N", ai_Time_rec.year - 0x10 + i,
+    io_PrintText((intptr_t)"Runde %i:   %T$N", ai_Clock.year - 0x10 + i,
                  gm_IncomeHistory[0][i]);
   do {
     if (dm_L.rup != 0)
@@ -1301,9 +1301,9 @@ int gm_FindRichest(short *id, int *worth) {
 
   best = -100000;
   bi = 0xffff;
-  if (gm_RichestChar == 0 || gm_RichestYear < ai_Time_rec.year ||
+  if (gm_RichestChar == 0 || gm_RichestYear < ai_Clock.year ||
       gm_RichestChar->id == 0xffff || gm_RichestChar->lifeState == 0) {
-    gm_RichestYear = ai_Time_rec.year;
+    gm_RichestYear = ai_Clock.year;
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL &&
           ai_Chars[i].lifeState > 0) {
@@ -1400,7 +1400,7 @@ int gm_HandOutMoney(AIBLD *b, GMHANDOUT *out) {
   out->sum = sum;
   return 1;
 }
-/* 0x4fb0e0, every fourth year (ai_Time_rec.year % 4 == 0), over the characters in use of kind 1 .. 9 but not 6 / 7 / 8 and
+/* 0x4fb0e0, every fourth year (ai_Clock.year % 4 == 0), over the characters in use of kind 1 .. 9 but not 6 / 7 / 8 and
    w00a >= 12: when the decision 2's value is 2, each whose loyalty is below a random 0 .. 0.2 flips its b00c and gets
    0.25 .. 0.75 added to the loyalty; else each whose b00c differs from (value != 0) is accused (gv_Accuse 2) and
    loses 0.1 loyalty while above 0.1. Pumps the net every 0x40 messages. */
@@ -1411,7 +1411,7 @@ void gm_ShiftLoyalty(void) {
   AICHAR *c;
   unsigned flip;
 
-  if (ai_Time_rec.year % 4 != 0)
+  if (ai_Clock.year % 4 != 0)
     return;
   gv_GetTableRecord(2, &rec);
   if (rec.cur == 2) {
@@ -1929,7 +1929,7 @@ void gm_PartnerStep(AICHAR *c);                         /* 0x4fccc0 */
   (m).to = (c)->netId;                                                         \
   (m).fromId = -1;                                                             \
   (m).flags = 2;                                                               \
-  (m).time = ai_Time_rec;                                                          \
+  (m).time = ai_Clock;                                                          \
   (m).arg[0] = (m).to;                                                         \
   cm_SendLongMessage(&(m))
 
@@ -2413,7 +2413,7 @@ void gm_PartnerStep(AICHAR *c) {
     mate = 0;
     if (o == 0)
       return;
-    clk = ai_Time_rec;
+    clk = ai_Clock;
     arg = 2;
     gm_AddTime(&clk, 8, 0, 0);
     clk.hour = util_Random(4) + 8;
@@ -3285,7 +3285,7 @@ ORDKIND ord_KindTable[0x58] = {
     {{0, 0, 0, 0}},    {{0, 0, 0, 0}},     {{0, 0, 0, 0}},
     {{0, 0, 0, 0}}}; /* 0x617468, the kind records ord.c reads (ord_GetKindRecord, ord_ComputeStatistics): f3gm's by place, in its .data block between gm_SpyHeads and gm_RichestYear (the name keeps the users' prefix) */
 int gm_RichestYear =
-    -1; /* 0x61772c, the game year (ai_Time_rec.year) of gm_FindRichest's last search */
+    -1; /* 0x61772c, the game year (ai_Clock.year) of gm_FindRichest's last search */
 int gm_RichestWorth =
     -1000000; /* 0x617730, the worth of gm_RichestChar (0xc80 when none was found) */
 float gm_BirthChance[6] = {

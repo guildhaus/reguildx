@@ -124,7 +124,7 @@ extern struct D3TRAIN
     *d3t_RainCur; /* 0x760618, the rain system (its count: the rain level) */
 extern struct SBBANK *snd_Bank; /* 0x6f2404, the sample bank */
 typedef struct SNDRAIN {        /* 0x48 bytes, snd_UpdateRain's state */
-  AITIME time;                  /* 0x00, a copy of ai_Time_rec (14 bytes) */
+  AITIME time;                  /* 0x00, a copy of ai_Clock (14 bytes) */
   struct {
     int unread;
     struct SBSAMPLE *smp;

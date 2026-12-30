@@ -166,7 +166,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   }
   vfs_fwrite(&ai_NextObjectId, sizeof(ai_NextObjectId), 1, f);
   vfs_fwrite(&ai_EventId, sizeof(ai_EventId), 1, f);
-  vfs_fwrite(&ai_Time_rec, sizeof(ai_Time_rec), 1, f);
+  vfs_fwrite(&ai_Clock, sizeof(ai_Clock), 1, f);
   vfs_fwrite(&ai_TownSlot, 1, 1, f);
   vfs_fwrite(&ai_TownChar->netId, sizeof(ai_TownChar->netId), 1, f);
   vfs_fwrite(&ai_NextCharNumber, sizeof(ai_NextCharNumber), 1, f);
@@ -266,7 +266,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   if (vfs_fwrite(&hdr.players, 1, 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_Time_rec, sizeof(ai_Time_rec), 1, f) <= 0)
+  if (vfs_fwrite(&ai_Clock, sizeof(ai_Clock), 1, f) <= 0)
     return 0;
   /* the port's: the view's character (ls_View), the player's in the local trailer */
   if (ls_View != AI_NO_CHAR) {
@@ -1880,7 +1880,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
       ls_LoadedHeader.version > 0x1005a || ls_LoadedHeader.version < 0x10026 ||
       !LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_EventId, 4) ||
-      !LS_RD(&ai_Time_rec, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
+      !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
       !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
     goto close;
@@ -2968,7 +2968,7 @@ int ls_ReadParties(VFSFILE *f) {
     if (ls_Version >= 0x1003f) {
       LS_R(&r->time, 0xe)
     } else {
-      memcpy(&r->time, &ai_Time_rec, sizeof(r->time));
+      memcpy(&r->time, &ai_Clock, sizeof(r->time));
       gm_AddTime(&r->time, i + 1, 0, 0);
     }
     if (ls_Version >= 0x10040) {
@@ -3343,7 +3343,7 @@ int ls_ReceiveGame(void) {
   if ((hdr.flags & 2) == 0 || hdr.version > 0x1005a)
     LS_LOADFAIL
   if (!LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_EventId, 4) ||
-      !LS_RD(&ai_Time_rec, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
+      !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
       !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
     LS_LOADFAIL

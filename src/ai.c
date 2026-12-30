@@ -356,7 +356,7 @@ void ai_MasterUpdate(AICHAR *c) {
             sprintf(buf,
                     "%i:%02i - %s stellt Meister f\xfc"
                     "r '%s' ein",
-                    ai_Time_rec.hour, ai_Time_rec.min, c->first, b->name);
+                    ai_Clock.hour, ai_Clock.min, c->first, b->name);
           }
         }
       }
@@ -385,13 +385,13 @@ void ai_UpdateCharacters(void) {
   float f;
   char buf[1024];
 
-  now = ai_Time_rec;
+  now = ai_Clock;
   n = gm_MinutesBetween(&ai_UpdateInfo.last, &now);
   f = n * 12.8f;
   whole = (int)f;
   ai_DifficultyValue = (float)ai_Difficulty;
   ai_DifficultyScale = ai_DifficultyValue * 0.0625f + 0.5f;
-  if (n > 0 && ai_Time_rec.hour <= 0x16 && ai_Time_rec.hour >= 6) {
+  if (n > 0 && ai_Clock.hour <= 0x16 && ai_Clock.hour >= 6) {
     if (ai_UpdateInfo.last.year < now.year) {
       ai_UpdateInfo.last = now;
       return;
@@ -415,9 +415,9 @@ void ai_UpdateCharacters(void) {
       if (ai_Chars[idx].id != 0xffff) {
         c = &ai_Chars[idx];
         ai_UnloadCarts(c);
-        if (ai_Time_rec.hour > 6 && ai_Time_rec.hour < 0x16 && !(ai_GameFlags & GAME_TUTORIAL) &&
+        if (ai_Clock.hour > 6 && ai_Clock.hour < 0x16 && !(ai_GameFlags & GAME_TUTORIAL) &&
             (c->kind == AICHAR_COMPUTER ||
-             (((unsigned char)c->id ^ (unsigned char)ai_Time_rec.hour) & 1) == 0))
+             (((unsigned char)c->id ^ (unsigned char)ai_Clock.hour) & 1) == 0))
           ai_MasterUpdate(c);
         /* the port's (docs/simulation.md, seam B): decayed in place on every machine, where the original sent the
            delta from each machine its gate 0x47e7f0 picks (the character's own one and the one its netId falls
@@ -475,7 +475,7 @@ int ai_MasterShared(const AICHAR *c) {
 }
 
 static int ai_MasterDue(const AICHAR *c) {
-  return ai_Time_rec.hour >= 6 && (ai_Time_rec.hour != 6 || ai_Time_rec.min >= 0x1e) &&
+  return ai_Clock.hour >= 6 && (ai_Clock.hour != 6 || ai_Clock.min >= 0x1e) &&
          (c->flags1b4 & AI_WORK_ORDER_ACTIVE);
 }
 
@@ -641,7 +641,7 @@ void ai_EvaluateProduction(AICHAR *ch) {
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
   found = 0;
-  if (ai_Time_rec.hour == 8 || ai_Time_rec.hour == 0xd) {
+  if (ai_Clock.hour == 8 || ai_Clock.hour == 0xd) {
     if (!(ch->flags1b4 & 0x100)) {
       ch->prod = 0;
       ch->flags1b4 |= 0x100;
@@ -850,7 +850,7 @@ void ai_EvaluateProductionFlags(AICHAR *ch) {
   ai_BuySlots(b, ch, 0x4b);
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
-  if (ai_Time_rec.hour == 8 || ai_Time_rec.hour == 0xd) {
+  if (ai_Clock.hour == 8 || ai_Clock.hour == 0xd) {
     if (!(ch->flags1b4 & 0x100)) {
       ch->prod = 0;
       ch->flags1b4 |= 0x100;
@@ -1142,7 +1142,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
         msg.fromId = ch->workplace->id;
         msg.nIds = 0;
         msg.reserved14 = 0;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = ch->workplace->id;
         msg.arg[1] = a->objId;
@@ -1291,7 +1291,7 @@ check:
     info.z2 = 0;
     info.z1 = 0;
     if (ai_BTypesPtr[ch->workplace->type].kind == gt_WALDSTUECK) {
-      if (ai_Time_rec.hour % 2 == 0) {
+      if (ai_Clock.hour % 2 == 0) {
         ch->flags1b4 &= ~0x20;
       } else if (!(ch->flags1b4 & 0x20)) {
         /* alike on every machine, though a scene's: the forests' scene is loaded at the town's start everywhere
@@ -1407,7 +1407,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   ai_BuyUpgrade(ch);
   ai_CheckFreeThieves(ch);
   ai_SendFreeThieves(ch);
-  if (ai_Time_rec.hour <= 6 || (ch->netId + ai_Time_rec.hour) % 3 != 0) {
+  if (ai_Clock.hour <= 6 || (ch->netId + ai_Clock.hour) % 3 != 0) {
     ch->flags1b4 &= ~0x20;
     return;
   }
@@ -1440,7 +1440,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   kind = ai_Chars[ch->workplace->owner].kind;
   if (kind != 6 && kind != 7) {
     if (!(util_RandomF() > 0.85) || idle < 3 ||
-        ai_Time_rec.year < 7 - ai_Difficulty)
+        ai_Clock.year < 7 - ai_Difficulty)
       r = util_Random(3);
     else
       r = 4;
@@ -1495,7 +1495,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       msg.type = HE_STREIFE;
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 2;
       msg.patrol.target = sel->id;
       msg.patrol.bld = ch->workplace->id;
@@ -1558,7 +1558,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       msg.type = HE_BETRIEBS_PRUEFUNG;
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 1;
       msg.arg[1] = sel->id;
       msg.arg[2] = ch->workplace->id;
@@ -1597,7 +1597,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   msg.type = HE_UMLAND_PATROL;
   msg.to = ai_Chars[ch->workplace->owner].netId;
   msg.fromId = ch->workplace->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   strcpy((char *)&msg.arg[0], ai_AmbushSpots[util_Random(8)]);
   msg.arg[8] = ch->workplace->id;
@@ -1750,7 +1750,7 @@ spy:
         msg.type = HE_GEB_SPIONAGE;
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = best->id;
         msg.arg[1] = ch->workplace->id;
@@ -1800,7 +1800,7 @@ report:
         msg.type = HE_ANGRIFF;
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = best->id;
         msg.arg[1] = ch->workplace->id;
@@ -1875,7 +1875,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   if (gm_Query(ch->workplace->objList, 2, 6, 0, ob_DIEBESGILDE_TRAININGSRAUM))
     ai_CheckFreeThieves(ch);
   ai_SendFreeThieves(ch);
-  if (ai_Time_rec.hour <= 6 || (ch->netId + ai_Time_rec.hour) % 3 != 0) {
+  if (ai_Clock.hour <= 6 || (ch->netId + ai_Clock.hour) % 3 != 0) {
     ch->flags1b4 &= ~0x20;
     return;
   }
@@ -1911,7 +1911,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     if (r && ch->target != -1 && util_Random(2))
       r = 0;
   } else {
-    if (util_RandomF() > 0.85 && n >= 3 && ai_Time_rec.year >= 7 - ai_Difficulty)
+    if (util_RandomF() > 0.85 && n >= 3 && ai_Clock.year >= 7 - ai_Difficulty)
       r = 3;
     else
       r = util_Random(3);
@@ -2001,7 +2001,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
         msg.type = HE_EINBRUCH;
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = best->id;
         msg.arg[1] = ch->workplace->id;
@@ -2035,7 +2035,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       msg.type = HE_GEB_SPIONAGE;
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 1;
       msg.arg[0] = best->id;
       msg.arg[1] = ch->workplace->id;
@@ -2106,7 +2106,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       msg.type = HE_ENTFUEHREN;
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 1;
       msg.arg[0] = ai_Chars[best->owner].netId;
       msg.arg[1] = best->id;
@@ -2130,7 +2130,7 @@ pick:
   msg.type = HE_TASCHENDIEB;
   msg.to = ai_Chars[ch->workplace->owner].netId;
   msg.fromId = ch->workplace->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[10] = ai_Chars[ch->workplace->owner].netId;
   t = min(n, 8);
@@ -2170,7 +2170,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   ai_BuyUpgrade(ch);
   ai_CheckFreeThieves(ch);
   ai_SendFreeThieves(ch);
-  if (ai_Time_rec.hour <= 6 || (ch->netId + ai_Time_rec.hour) % 3 != 0) {
+  if (ai_Clock.hour <= 6 || (ch->netId + ai_Clock.hour) % 3 != 0) {
     ch->flags1b4 &= ~0x20;
     return;
   }
@@ -2207,7 +2207,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
     if (r && ch->target != -1 && util_Random(2))
       goto lauer;
   } else {
-    if (util_RandomF() > 0.85 && n >= 3 && ai_Time_rec.year >= 7 - ai_Difficulty)
+    if (util_RandomF() > 0.85 && n >= 3 && ai_Clock.year >= 7 - ai_Difficulty)
       goto attack;
     r = util_Random(4);
   }
@@ -2268,7 +2268,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       msg.type = HE_SCHUTZGELD;
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 2;
       msg.arg[0] = -1;
       msg.arg[1] = best->id;
@@ -2306,7 +2306,7 @@ lauer:
   msg.type = HE_UEBERFALL;
   msg.to = ai_Chars[ch->workplace->owner].netId;
   msg.fromId = ch->workplace->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   src = ai_AmbushSpots[util_Random(8)];
   strcpy((char *)msg.arg, src);
@@ -2422,7 +2422,7 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
   float f;
   int i, ok, c;
 
-  if ((ch->netId + ai_Time_rec.hour) % 3 == 0) {
+  if ((ch->netId + ai_Clock.hour) % 3 == 0) {
     if (!(ch->flags1b4 & 0x20)) {
       obj = gm_Query(ch->workplace->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       if (!obj)
@@ -2497,8 +2497,8 @@ void ai_StartBuildingWork(AICHAR *ch) {
   GVENTRY *p;
   int c;
 
-  if ((short)ai_Time_rec.hour != 7 && (short)ai_Time_rec.hour != 0xc &&
-      (short)ai_Time_rec.hour != 0x12) {
+  if ((short)ai_Clock.hour != 7 && (short)ai_Clock.hour != 0xc &&
+      (short)ai_Clock.hour != 0x12) {
     ch->flags1b4 &= ~0x800;
     return;
   }
@@ -2528,7 +2528,7 @@ void ai_StartBuildingWork(AICHAR *ch) {
         msg.type = HE_GRABPFLEGE;
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.graveWork.size = p->size;
         msg.graveWork.index = gv_EntryIndex(ch->workplace->yard, p);
@@ -2550,8 +2550,8 @@ void ai_EndWorkerPose(AICHAR *ch) {
   int c;
 
   f = 0;
-  if ((short)ai_Time_rec.hour != 7 && (short)ai_Time_rec.hour != 0xc &&
-      (short)ai_Time_rec.hour != 0x12) {
+  if ((short)ai_Clock.hour != 7 && (short)ai_Clock.hour != 0xc &&
+      (short)ai_Clock.hour != 0x12) {
     ch->flags1b4 &= ~0x1000;
     return;
   }
@@ -2600,7 +2600,7 @@ void ai_EvaluateProductionGraveyard(AICHAR *ch) {
   ai_CheckFreeStaff(ch);
   ai_SendFreeSpies(ch);
   ai_EndWorkerPose(ch);
-  if (ai_Time_rec.hour == 8 || ai_Time_rec.hour == 0xd) {
+  if (ai_Clock.hour == 8 || ai_Clock.hour == 0xd) {
     if (!(ch->flags1b4 & 0x100)) {
       ch->prod = 0;
       ch->flags1b4 |= 0x100;
@@ -2847,7 +2847,7 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
   found = 0;
-  if (ai_Time_rec.hour == 8 || ai_Time_rec.hour == 0xd) {
+  if (ai_Clock.hour == 8 || ai_Clock.hour == 0xd) {
     if (!(ch->flags1b4 & 0x100)) {
       ch->prod = 0;
       ch->flags1b4 |= 0x100;
@@ -4057,7 +4057,7 @@ void ai_UpdateStaff(AICHAR *ch) {
   int i, n, k, v;
   unsigned int t;
 
-  if (ai_Time_rec.hour != 7 && ai_Time_rec.hour != 0xc && ai_Time_rec.hour != 0x12) {
+  if (ai_Clock.hour != 7 && ai_Clock.hour != 0xc && ai_Clock.hour != 0x12) {
     ch->flags1b4 &= ~0x40;
     return;
   }
@@ -4078,7 +4078,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.to = ai_Chars[ch->workplace->owner].netId;
           msg.fromId = ch->workplace->id;
           msg.flags = 2;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.arg[0] = ai_Chars[i].netId;
           cm_SendLongMessage(&msg);
         }
@@ -4116,7 +4116,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.to = ai_Chars[ch->workplace->owner].netId;
           msg.fromId = ch->workplace->id;
           msg.flags = 1;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.hireRows[0] = 1;
           gm_IsCountrySite(ch->workplace);
           msg.hireRoom = -1;
@@ -4141,7 +4141,7 @@ void ai_OfferGrave(AICHAR *ch) {
   unsigned int fl;
   int i, n;
 
-  if (ai_Time_rec.hour == 7 || ai_Time_rec.hour == 0xc || ai_Time_rec.hour == 0x12) {
+  if (ai_Clock.hour == 7 || ai_Clock.hour == 0xc || ai_Clock.hour == 0x12) {
     fl = ch->flags1b4;
     if (!(fl & 0x40)) {
       bld = ch->workplace;
@@ -4186,7 +4186,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
   first = 0xfd;
   if (ch->flags1c8 & AI_CHF_MASTER_DONE)
     return;
-  if (ai_Time_rec.hour != 7 && ai_Time_rec.hour != 0xc && ai_Time_rec.hour != 0x12) {
+  if (ai_Clock.hour != 7 && ai_Clock.hour != 0xc && ai_Clock.hour != 0x12) {
     ch->flags1b4 &= ~0x400;
     return;
   }
@@ -4265,7 +4265,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
       msg2.type = HE_UPGRADE_DUMMY;
       msg2.to = ai_Chars[ch->workplace->masterId].netId;
       msg2.fromId = ch->workplace->id;
-      msg2.time = ai_Time_rec;
+      msg2.time = ai_Clock;
       msg2.flags = 1;
       msg2.arg[1] = o->objId;
       msg2.itemId = ret;
@@ -4314,7 +4314,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       msg.to = ai_Chars[bld->owner].netId;
       msg.fromId = bld->id;
       msg.flags = 1;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[0] = b->objId;
       msg.arg[1] = x != 0;
       msg.arg[2] = y != 0;
@@ -4361,7 +4361,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
         msg.to = ai_Chars[c->workplace->owner].netId;
         msg.fromId = c->workplace->id;
         msg.flags = 1;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.arg[0] = b->objId;
         msg.arg[1] = 1;
         msg.arg[3] = 1;
@@ -4466,7 +4466,7 @@ void ai_SendJobOrders(AIINFO *info) {
         msg.fromId = info->ch->workplace->id;
         msg.nIds = 1;
         msg.reserved14 = 0;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[3] = k;
         msg.arg[0] = info->ch->workplace->id;
@@ -4488,7 +4488,7 @@ void ai_SendJobOrders(AIINFO *info) {
     msg.fromId = info->ch->workplace->id;
     msg.nIds = 0;
     msg.reserved14 = 0;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 1;
     msg.goodsOrder.item = info->e->item;
     o = gm_BuildingMainObject(info->ch->workplace);
@@ -4526,7 +4526,7 @@ void ai_SendJobOrders(AIINFO *info) {
     msg.to = ai_Chars[info->ch->workplace->owner].netId;
     msg.fromId = info->ch->workplace->id;
     msg.nIds = 0;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.reserved14 = 0;
     msg.flags = 1;
     msg.goodsOrder.item = info->e->item;
@@ -4568,7 +4568,7 @@ void ai_SendJobOrders(AIINFO *info) {
     msg.fromId = info->ch->workplace->id;
     msg.nIds = 0;
     msg.reserved14 = 0;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 1;
     msg.itemId = info->e->item;
     if (info->z2 < total) {
@@ -4606,7 +4606,7 @@ void ai_SendJobOrders(AIINFO *info) {
       msg.fromId = info->ch->workplace->id;
       msg.nIds = 0;
       msg.reserved14 = 0;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 1;
       if (info->type == HE_PRODUKTION) {
         msg.itemId = info->e->item;
@@ -4759,7 +4759,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
     msg.type = HE_SPIELER_TRAINIEREN;
     msg.to = ai_Chars[c->workplace->owner].netId;
     msg.fromId = c->workplace->id;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 1;
     if (o)
       msg.arg[2] = o->objId;
@@ -4821,7 +4821,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
     msg.type = HE_FRIEDHOF_TRAINIEREN;
     msg.to = ai_Chars[ch->workplace->owner].netId;
     msg.fromId = ch->workplace->id;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 1;
     msg.arg[2] = o->objId;
     i = 0;
@@ -4920,12 +4920,12 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
   char buf[1024];
   int i, n, n136, v, item, price;
 
-  if (ai_Time_rec.hour % 2) {
+  if (ai_Clock.hour % 2) {
     if (ch->flags1b4 & 0x80)
       return;
     ch->flags1b4 |= 0x80;
-    sprintf(buf, "ai_MeisterCollectTrans(): Check um %i:%i Uhr", ai_Time_rec.hour,
-            ai_Time_rec.min);
+    sprintf(buf, "ai_MeisterCollectTrans(): Check um %i:%i Uhr", ai_Clock.hour,
+            ai_Clock.min);
     n = 0;
     n136 = 0;
     t = ai_Objects;
@@ -4964,7 +4964,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
           msg.to = ai_Chars[ch->workplace->owner].netId;
           msg.flags = 2;
           msg.fromId = -1;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.cart = t->objId;
           msg.startBld = own->id;
           msg.target = ch->workplace->id;
@@ -5005,7 +5005,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         sprintf(buf,
                 "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
-                ai_Time_rec.hour, ai_Time_rec.min, ch->workplace->name);
+                ai_Clock.hour, ai_Clock.min, ch->workplace->name);
         ch->flags1c8 |= AI_CHF_MASTER_DONE;
         return;
       } else {
@@ -5025,7 +5025,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         sprintf(buf,
                 "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
-                ai_Time_rec.hour, ai_Time_rec.min, ch->workplace->name);
+                ai_Clock.hour, ai_Clock.min, ch->workplace->name);
         ch->flags1c8 |= AI_CHF_MASTER_DONE;
         return;
       }
@@ -5061,7 +5061,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
       sprintf(buf,
               "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
               "Transporter f\xfcr %s gekauft",
-              ai_Time_rec.hour, ai_Time_rec.min, ch->workplace->name);
+              ai_Clock.hour, ai_Clock.min, ch->workplace->name);
       ch->flags1c8 |= AI_CHF_MASTER_DONE;
     }
   } else {
@@ -5089,7 +5089,7 @@ void ai_UnloadCarts(AICHAR *ch) {
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
         msg.flags = 1;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         gm_AddTime(&msg.time, 0, 0, 10);
         id = car->objId;
         fill = car->fill;
@@ -5139,7 +5139,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
       }
     }
   }
-  if (ai_Time_rec.hour % 2) {
+  if (ai_Clock.hour % 2) {
     if (!(ch->flags1b4 & 0x200)) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
         if (!(ai_arEntries[i].flags & 6) &&
@@ -5246,7 +5246,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
         msg.flags = 1;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         gm_AddTime(&msg.time, 0, 0, 10);
         msg.repair.car = car->objId;
         msg.repair.mode = 5;
@@ -5545,7 +5545,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.type = HE_AI_WATCH_TRANSPORT;
           msg.to = ai_Chars[ch->workplace->owner].netId;
           msg.fromId = ch->workplace->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.flags = 1;
           msg.cart = car->objId;
           msg.startBld = n;
@@ -5590,7 +5590,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         ai_Slots[i].sellAmount = v;
     }
   }
-  if (ai_Time_rec.hour % 2) {
+  if (ai_Clock.hour % 2) {
     if (!(ch->flags1b4 & 0x200)) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
         if (!(ai_arEntries[i].flags & 6) &&
@@ -5657,7 +5657,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         msg.to = ai_Chars[ch->workplace->owner].netId;
         msg.fromId = ch->workplace->id;
         msg.flags = 1;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         gm_AddTime(&msg.time, 0, 0, 10);
         msg.repair.car = car->objId;
         msg.repair.mode = 5;
@@ -5923,7 +5923,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.type = HE_AI_WATCH_TRANSPORT;
           msg.to = ai_Chars[ch->workplace->owner].netId;
           msg.fromId = ch->workplace->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.flags = 1;
           msg.cart = car->objId;
           msg.startBld = n;
@@ -5971,7 +5971,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.to = ai_Chars[ch->workplace->owner].netId;
             msg.fromId = ch->workplace->id;
             msg.flags = 1;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             gm_AddTime(&msg.time, 0, 0, 10);
             msg.repair.car = car->objId;
             msg.repair.mode = 5;
@@ -6082,7 +6082,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.type = HE_AI_WATCH_TRANSPORT;
             msg.to = ai_Chars[ch->workplace->owner].netId;
             msg.fromId = ch->workplace->id;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.flags = 1;
             msg.cart = car->objId;
             msg.startBld = n;
@@ -6126,7 +6126,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
       msg.flags = 1;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       gm_AddTime(&msg.time, 0, 0, 10);
       msg.repair.car = car->objId;
       msg.repair.mode = 5;
@@ -6244,7 +6244,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.type = HE_AI_WATCH_TRANSPORT;
       msg.to = ai_Chars[ch->workplace->owner].netId;
       msg.fromId = ch->workplace->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 1;
       msg.cart = car->objId;
       msg.startBld = n;

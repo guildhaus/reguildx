@@ -365,7 +365,7 @@ void hmt_Update(void) {
   char text[256];
   int i;
 
-  year = ai_Time_rec.year + 0x578;
+  year = ai_Clock.year + 0x578;
   if (amt_GetFirstOffice(0x26, &ev) && amt_GetFirstOffice(0x27, &ps)) {
     ce = gm_FindChar(ev.holder);
     cp = gm_FindChar(ps.holder);
@@ -429,7 +429,7 @@ void hmt_Begin(void) {
   HMTREC *r;
   int kind;
 
-  year = ai_Time_rec.year + 0x578;
+  year = ai_Clock.year + 0x578;
   if (amt_GetFirstOffice(0x26, &ev) && amt_GetFirstOffice(0x27, &ps)) {
     if (ev.holder == -1 && hmt_Event != -1) {
       r = hmt_Find(hmt_Event, &kind);
@@ -456,7 +456,7 @@ int hmt_GetElectionObjType(void) {
 
 void hmt_SetPendingElection(int v) { hmt_PendingElection = v; }
 
-/* 0x4ad1c0, the yearly election (years 1..3 of 4, ai_Time_rec.year % 4): the four best candidates (score 0x4ad3e0)
+/* 0x4ad1c0, the yearly election (years 1..3 of 4, ai_Clock.year % 4): the four best candidates (score 0x4ad3e0)
    among the characters of the right group (hmt_ElectionGroupBits) without the excluded one (hmt_ElectionExcludedBits) get the
    office hmt_ElectionOfficeBits; human players are told
    Q2 also needs the 0x5176d0/0x53dda0 renames (blocked like hmt_Update) and amt_GetSuperiorOfficeHolder.
@@ -471,8 +471,8 @@ void hmt_Election(void) {
   AICHAR *c;
   float s;
 
-  if (ai_Time_rec.year >= 4) {
-    m = ai_Time_rec.year % 4;
+  if (ai_Clock.year >= 4) {
+    m = ai_Clock.year % 4;
     if (m != 0) {
       e = m - 1;
       mask = hmt_ElectionGroupBits[e];
@@ -555,8 +555,8 @@ void hmt_ClearOffices(void) {
   int m, type;
   AMTOFFICE o;
 
-  if (ai_Time_rec.year >= 4) {
-    m = ai_Time_rec.year % 4;
+  if (ai_Clock.year >= 4) {
+    m = ai_Clock.year % 4;
     if (m != 0) {
       type = hmt_ElectionObjTypes[m - 1];
       if (amt_GetFirstOffice(type, &o) && gm_FindChar(o.holder) != 0)
@@ -623,7 +623,7 @@ void hmt_DecideElection(void) {
             memset(&msg, 0, sizeof(msg));
             msg.type = HE_REICHSAMT_VERGABE;
             msg.to = win->netId;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.fromId = -1;
             msg.flags = HE_OPT_IN_BAR;
             msg.arg[5] = type;
@@ -815,14 +815,14 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   strcpy(c->first, r->vname);
   strcpy(c->family, r->nname);
   if (type == 0x15) {
-    if (ai_Time_rec.year > 0) {
+    if (ai_Clock.year > 0) {
       txt_Format(text, TXT_NEW_KAISER_NEU, c->id);
       he_NoticeAll(-1, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_01");
     }
     c->picture = hmt_RandomHeadIcon();
     hmt_NextEvent();
   } else {
-    if (ai_Time_rec.year > 0) {
+    if (ai_Clock.year > 0) {
       txt_Format(text, TXT_NEW_PAPST_NEU, c->id);
       he_NoticeAll(-1, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_03");
     }

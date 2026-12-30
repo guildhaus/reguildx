@@ -2467,7 +2467,7 @@ void init_OpenTown(void) {
   }
   if (ai_MissionMode == 5) {
     AIMSG m2;
-    AITIME *clock = &ai_Time_rec;
+    AITIME *clock = &ai_Clock;
 
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].kind == AICHAR_PLAYER)
@@ -3703,7 +3703,7 @@ void init_PlayTownSound(char *name, int volume, int delay) {
 
 void init_PlayGraveyardSound(AIBLD *bld) {
 
-  gm_ClockSeason(&ai_Time_rec);
+  gm_ClockSeason(&ai_Clock);
   if (bld != 0) {
     if (gm_IsCountrySite(bld) != 0 && ai_PanelRoom(bld) == ob_AUSSEN_RAUM && bld->type == gb_WALDSTUECK)
       init_PlayTownSound("AesteKnacken_s", 0x50, 8000);
@@ -3736,7 +3736,7 @@ void init_SetSeasonTextures(void) {
   char *nm, *u;
   char a[0x80], b[0x80];
 
-  season = gm_ClockSeason(&ai_Time_rec);
+  season = gm_ClockSeason(&ai_Clock);
   if (d3_Terrain == 0)
     return;
   if (season == 3) {
@@ -3958,7 +3958,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
   const AIBTYPE *p;
   int changed = 0;
 
-  season = gm_ClockSeason(&ai_Time_rec);
+  season = gm_ClockSeason(&ai_Clock);
   p = &ai_BTypesPtr[b->type];
   o = gm_Query(b->objList, 1, 0, slot);
   if (o == 0 || (proto = o->id) == 0xfd) {
@@ -4240,7 +4240,7 @@ void init_AfterTownLoad(void) {
   D3EVENT *events;
   int phase;
 
-  phase = gm_ClockSeason(&ai_Time_rec);
+  phase = gm_ClockSeason(&ai_Clock);
   if (d3_CurrentScene == 0) {
     cam = gm_PlayerRecord(&ai_Chars[(unsigned short)ai_PlayerId]);
     if (cam == 0 || cam->camAngle == -1.0f) {
@@ -4292,7 +4292,7 @@ void init_AfterTownLoad(void) {
     d3_FogByDistance = 1;
     evt_NoGroup = 0;
     d3o_FogScale = 1.0f - (float)(ai_GfxFog.word & 0xff) * 0.01f;
-    sv_UpdateSkyPhase(&ai_Time_rec);
+    sv_UpdateSkyPhase(&ai_Clock);
     if (d3if_TexturesEvicted != 0) {
       d3if_Prerender(0);
       return;

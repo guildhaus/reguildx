@@ -1230,7 +1230,7 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
           msg.flags = 1;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.graveWork.size = pick->size;
           msg.graveWork.index = pick->index;
           msg.ids[0] = c->netId;
@@ -1485,7 +1485,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
         msg.flags = 1;
         msg.to = ai_Chars[rec->owner].netId;
         msg.fromId = rec->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.itemId = kinds[sel];
         k = 0;
         for (j = 0; j < 0x300 && k < 4; j++) {
@@ -1601,7 +1601,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
           msg.flags = 2;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.arg[1] = d2_GetObjValue(factor1);
           msg.arg[2] = d2_GetObjValue(factor2);
           msg.arg[0] = target->id;
@@ -1898,7 +1898,7 @@ void ai_SeanceSacrifice(AIBLD *rec, GVSEANCE *ev) {
     msg.type = HE_PAKT_FRIST;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = rec->id;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 1;
     msg.arg[0] = amount;
     cm_SendLongMessage(&msg);
@@ -2287,7 +2287,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
           msg.arg[3] = n;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.arg[1] = p->netId;
           msg.arg[2] = f->netId;
           msg.ids[0] = f->netId;
@@ -2397,7 +2397,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
             msg.arg[3] = 4;
             msg.to = ai_Chars[rec->owner].netId;
             msg.fromId = rec->id;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.arg[2] = f->netId;
             msg.ids[0] = f->netId;
             msg.arg[1] = p->netId;
@@ -2545,7 +2545,7 @@ void ai_GraveInsuranceContact(AIBLD *rec) {
           msg.flags = 1;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.arg[0] = f->netId;
           msg.ids[0] = f->netId;
           cm_SendLongMessage(&msg);
@@ -2641,7 +2641,7 @@ int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
     msg.flags = 1;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = rec->id;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     if (obj != 0)
       msg.arg[2] = obj->objId;
     else
@@ -2675,7 +2675,7 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
   int sel;
 
   f = 0;
-  n = gm_ClockSeason(&ai_Time_rec);
+  n = gm_ClockSeason(&ai_Clock);
   if (sv_CheckCharacterFlag(rec) != 0)
     return;
   if (gm_AllowAll == 0 && n != 2) {

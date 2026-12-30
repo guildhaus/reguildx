@@ -497,7 +497,7 @@ void gm_UpdateMarkets(void) {
   do {
     if (p->name[0] == 0)
       return;
-    gm_UpdateMarket(i, &ai_Time_rec);
+    gm_UpdateMarket(i, &ai_Clock);
     p++;
     i++;
   } while ((intptr_t)p < (intptr_t)&ai_Towns[4]);
@@ -1335,7 +1335,7 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
     r->corner.recs[0] = -1;
     r->corner.recs[1] = -1;
     r->corner.recs[2] = -1;
-    r->corner.cornerYear = ai_Time_rec.year - 1;
+    r->corner.cornerYear = ai_Clock.year - 1;
     break;
   case ob_STAMMTISCH:
     r->seats[0] = -1;
@@ -2034,7 +2034,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   case gb_BUERGERHAUS:
   case gb_VILLA:
   case gb_PALAZZO:
-    b->created = ai_Time_rec;
+    b->created = ai_Clock;
     if (own != 0xffff)
       b->ownerNetId = ai_Chars[own].netId;
     else
@@ -2704,7 +2704,7 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
   if (job != 0) {
     AIJOB ended = *job;
 
-    ended.end = ai_Time_rec;
+    ended.end = ai_Clock;
     gm_AddTime(&ended.end, 0, 0, 1);
     cm_SendExSetHE(-1, &ended);
   }
@@ -3089,7 +3089,7 @@ void gm_KillSpieler(int c, int mode) {
   netId = ch->netId;
   if (ch->kind != AICHAR_DEAD) {
     ch->lifeState = 0;
-    ch->deathYear = (short)ai_Time_rec.year;
+    ch->deathYear = (short)ai_Clock.year;
     gm_ReleaseCharacter(ch);
     ch->kind = AICHAR_DEAD;
     memset(told, 0, sizeof(told));
@@ -3541,13 +3541,13 @@ float gm_TitlePeriodServed(int n, AITIME *out) {
   } else if (period.hour < 7.0f)
     period.hour += 6;
   days = ai_Chars[n].jobDays;
-  hour = ai_Time_rec.hour;
+  hour = ai_Clock.hour;
   served.year = days;
   served.hour = hour;
   if (gm_CompareTime(&served, &period) < 0) {
     share = (double)gm_MinutesBetween(&zero, &served) /
             (double)gm_MinutesBetween(&zero, &period);
-    gm_AddTime(&period, hour + ai_Time_rec.year * 24, 0, 0);
+    gm_AddTime(&period, hour + ai_Clock.year * 24, 0, 0);
     gm_AddTime(&period, -hour - days * 24, 0, 0);
     *out = period;
     return share;
@@ -4451,7 +4451,7 @@ void gm_BirthDate(AICHAR *c, GMDATE *out) {
   GMDATE d;
   unsigned x;
 
-  clk = ai_Time_rec;
+  clk = ai_Clock;
   if (c->lifeState == 0)
     clk.year = c->deathYear;
   clk.year -= c->age;
@@ -4766,7 +4766,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
           m.to = ai_TownChar->netId;
           m.fromId = s->id;
           m.flags = 1;
-          m.time = ai_Time_rec;
+          m.time = ai_Clock;
           m.arg[0] = c->netId;
           cm_SendLongMessage(&m);
         }
@@ -4906,7 +4906,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
           m.to = ai_TownChar->netId;
           m.fromId = h->id;
           m.flags = 1;
-          m.time = ai_Time_rec;
+          m.time = ai_Clock;
           m.arg[0] = t->netId;
           cm_SendLongMessage(&m);
         }
@@ -6447,7 +6447,7 @@ int gm_GetCreditOffers(AIBLD *b, AICHAR *p, unsigned cnt, ORDCREDIT *out) {
     return 0;
   budget = gm_SumSlotAmounts(bank->objList, ai_TownSlot);
   if (ch->kind == AICHAR_PLAYER) {
-    if (ai_Time_rec.year < 6 && ai_Chars[bank->owner].kind != AICHAR_PLAYER &&
+    if (ai_Clock.year < 6 && ai_Chars[bank->owner].kind != AICHAR_PLAYER &&
         ai_Chars[bank->owner].kind != AICHAR_NETPLAYER) {
       worth = gm_GetWorth(p->id);
       add = worth * 0.2;
@@ -7358,7 +7358,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
       }
       if (o != 0)
         d2_Objs_ptr[gm_TreeNodes[i].l[2]].fillFraction =
-            (double)gm_MinutesBetween(&o->start, &ai_Time_rec) /
+            (double)gm_MinutesBetween(&o->start, &ai_Clock) /
             (double)gm_MinutesBetween(&o->start, &o->end);
       else
         d2_Objs_ptr[gm_TreeNodes[i].l[2]].fillFraction = 0;
@@ -8276,7 +8276,6 @@ AIOBJ *f3gmt_QueryChildStack
     [20488]; /* 0x8753e0, the child stack of gm_QueryNext (the child lists still to walk) */
 unsigned gm_KindObjs[732];          /* 0x889400 */
 int f3gmt_TreeRanks;                   /* 0x889f70 */
-AITIME ai_Time_rec;                     /* 0x770ae0, the game clock */
 AICHAR ai_Chars[AI_MAX_CHARS];               /* 0x770b80, the characters */
 AIBTYPE *ai_BTypesPtr;                 /* 0x7e3f30 */
 signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */

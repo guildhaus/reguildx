@@ -2451,7 +2451,7 @@ void cm_FightIntro(void) {
   }
   sv_FrameMask = 0x7d6c6;
   sv_UpdateWeather();
-  sv_UpdateSkyPhase(&ai_Time_rec);
+  sv_UpdateSkyPhase(&ai_Clock);
   s = evt_Load("cutscenes\\kampf\\Kampf_Intro_Fluege.esc");
   if (s != 0) {
     t = tb_GameTicks;
@@ -4795,7 +4795,7 @@ static void cm_FightShowScene(CMPARTY *rec) {
     sv_UpdateWeather();
     d3sky_Init(d3_Sky, 1);
   }
-  if (gm_ClockSeason(&ai_Time_rec) == 3)
+  if (gm_ClockSeason(&ai_Clock) == 3)
     sv_UpdateSkyColors();
   cm_SceneDepth++;
   evt_NoGroup = -2;
@@ -4933,7 +4933,7 @@ void cm_RunFight(CMPARTY *a) {
   if (cm_FightFixedLight != 0)
     d3_SetLightSet(2, 0, 1.0f, 1);
   else
-    sv_UpdateSkyPhase(&ai_Time_rec);
+    sv_UpdateSkyPhase(&ai_Clock);
   if (cm_FightAsking(id, CM_FIGHT_PHASE_START)) {
     answer = cm_FightStartDialog(cm_FightRecord);
     cm_AnswerParty(id, me, answer, -1);

@@ -868,7 +868,7 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         *o2 = s2;
       }
       return r;
-    } else if (ai_Time_rec.hour >= 13 && p->appliedOffice == 0 &&
+    } else if (ai_Clock.hour >= 13 && p->appliedOffice == 0 &&
                gm_ExpectedDeathAge(p) - p->age >= 3) {
       k = amt_GetOfficeCandidates(p, 2, list);
       if (k == 0) {
@@ -1529,7 +1529,7 @@ int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.to = p->netId;
     m.fromId = s2->ref;
     m.flags = 1;
-    m.time = ai_Time_rec;
+    m.time = ai_Clock;
     m.arg[0] = s2->ref;
     cm_BeginGroup("building_upgrade");
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot,
@@ -1676,7 +1676,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (ones > 0 && !sel) {
     if (ones > maxn)
       return 0;
-    if (ai_Time_rec.year % 8 != (unsigned int)p->netId % 8)
+    if (ai_Clock.year % 8 != (unsigned int)p->netId % 8)
       return 0;
   }
   if (!sel) {
@@ -1766,7 +1766,7 @@ int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
     msg.to = p->netId;
     msg.fromId = s2->ref;
     msg.flags = 1;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.arg[0] = s2->ref;
     cm_BeginGroup("building_upgrade");
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot,
@@ -2204,7 +2204,7 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
   cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &rank);
   cm_SendFieldDeltas();
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_CITIZENSHIP_DUE);
-  t = ai_Time_rec;
+  t = ai_Clock;
   gm_AddTime(&t, util_Random(4) + 1, util_Random(8) * 7, 0);
   if (p->kind == AICHAR_COMPUTER) {
     n = 0;
@@ -3493,8 +3493,8 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIBLD *list[8];
 
   (void)a;
-  if (f == 0 && (p->netId & 3) == ai_Time_rec.year % 4 &&
-      (p->netId & 7) == (int)ai_Time_rec.hour % 8) {
+  if (f == 0 && (p->netId & 3) == ai_Clock.year % 4 &&
+      (p->netId & 7) == (int)ai_Clock.hour % 8) {
     guilt = gv_CulpritGuilt(p->netId);
     graves = gv_CountOwnedGraves(p->netId);
     if (util_Random(8) + 8 <= guilt) {
@@ -4131,7 +4131,7 @@ int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.to = p->netId;
     m.fromId = s2->ref;
     m.flags = 1;
-    m.time = ai_Time_rec;
+    m.time = ai_Clock;
     m.arg[0] = s2->ref;
     cm_BeginGroup("upgr_arbeiter_unterk");
     cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
@@ -4303,7 +4303,7 @@ int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.to = p->netId;
   m.fromId = s2->ref;
   m.flags = 1;
-  m.time = ai_Time_rec;
+  m.time = ai_Clock;
   m.arg[0] = s2->ref;
   cm_BeginGroup("upgr_rathaus");
   cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
@@ -4426,7 +4426,7 @@ int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.to = p->netId;
   m.fromId = s2->ref;
   m.flags = 1;
-  m.time = ai_Time_rec;
+  m.time = ai_Clock;
   m.arg[0] = s2->ref;
   cm_BeginGroup("upgr_kerker");
   cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
@@ -4451,7 +4451,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   best[1] = 0;
   cnt[0] = 0;
   cnt[1] = 0;
-  if (ai_Time_rec.year < 4 || f != 0 || p->officeKind != AI_OFFICE_BUILDER || a != 0)
+  if (ai_Clock.year < 4 || f != 0 || p->officeKind != AI_OFFICE_BUILDER || a != 0)
     return 0;
   b = gm_FirstBuilding(1);
   if (b == 0)
@@ -4558,7 +4558,7 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.to = p->netId;
     m.fromId = s2->ref;
     m.flags = 1;
-    m.time = ai_Time_rec;
+    m.time = ai_Clock;
     m.arg[0] = s2->ref;
     cm_BeginGroup("upgr_brunnen");
     cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
@@ -4608,7 +4608,7 @@ int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
     }
     return 0;
   }
-  if (ai_Time_rec.hour < 0x14)
+  if (ai_Clock.hour < 0x14)
     return 0;
   return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
@@ -4701,7 +4701,7 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (util_Random(10) < n + 1)
     return 0;
   if (a == 0x33) {
-    h = min(max(ai_Time_rec.hour - 8, 0), 10);
+    h = min(max(ai_Clock.hour - 8, 0), 10);
     m = (10 - h) * 0.1f;
     m = m * m;
     lim[1] = (int)(m * 6400.0f);
@@ -4823,7 +4823,7 @@ int ai_ExecuteTakeCredit(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.type = HE_KREDIT;
   m.to = ai_Chars[a->owner].netId;
   m.fromId = a->id;
-  m.time = ai_Time_rec;
+  m.time = ai_Clock;
   m.flags = 0x12;
   m.credit.bld = a->id;
   m.credit.from = p->netId;
@@ -5711,7 +5711,7 @@ int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.fromId = s1->ref2;
   m.to = p->netId;
   m.flags = 1;
-  m.time = ai_Time_rec;
+  m.time = ai_Clock;
   m.arg[0] = s1->ref2;
   cm_BeginGroup("upgr_ai_zunfthaus");
   cm_SendMoveGoods(-1, o->objId, ai_TownSlot,

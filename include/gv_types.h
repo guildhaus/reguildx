@@ -24,7 +24,7 @@ typedef struct
   unsigned short
       familyId; /* 0x08, the holding family's AICHAR.familyId, 0xffff when free (0x7fff for the town's dead) */
   unsigned short
-      leaseEnd; /* 0x0a, the year the lease runs out: ai_Time_rec.year + 5 at the burial, later the lease's years */
+      leaseEnd; /* 0x0a, the year the lease runs out: ai_Clock.year + 5 at the burial, later the lease's years */
   unsigned char care; /* 0x0c, the grave's care 0 .. 255 (the care order), 0xff for a new dead person */
   char pad0d[3];
   struct GVGRAVE
@@ -65,7 +65,7 @@ typedef struct
                    0x4c5e80 carry (0x4f9220 reads the fields) */
   int enabled; /* 0x00, 0 nothing, 1 the event runs, -1 no event (0x4f82a0) */
   int count;   /* 0x04, the messages sent so far */
-  int time;    /* 0x08, the clock's first int (ai_Time_rec.year) */
+  int time;    /* 0x08, the clock's first int (ai_Clock.year) */
   float base;  /* 0x0c, the accumulator's base */
   float scale; /* 0x10, the accumulator's random scale */
   float value; /* 0x14, the accumulator */
@@ -174,7 +174,7 @@ typedef struct
   int size; /* 0x0c, the grave size (GVYARD.lists index) */
   unsigned char entry; /* 0x10, the entry of that list, 0xff for none */
   short
-      years; /* 0x11, type 1: years added to ai_Time_rec.year for the entry's GVENTRY.leaseEnd */
+      years; /* 0x11, type 1: years added to ai_Clock.year for the entry's GVENTRY.leaseEnd */
   int price; /* 0x13, type 1: the price (> 0: the owner's money changes) */
   int objId; /* 0x17, ai_NextObjectId, filled by the handler when the game is networked */
   int seed; /* 0x1b, a rand() the handler fills otherwise */

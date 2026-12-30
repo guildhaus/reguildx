@@ -119,7 +119,7 @@ void anm_Update(void) {
   anm_Clock++;
   prev = anm_RngBegin();
   scene = d3_CurrentScene;
-  s = gm_ClockSeason(&ai_Time_rec);
+  s = gm_ClockSeason(&ai_Clock);
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   m = anm_Limit();
   if (anm_Clock > anm_LastSpawn + 0x15e) {

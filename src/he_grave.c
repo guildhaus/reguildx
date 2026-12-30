@@ -355,7 +355,7 @@ void he_AllocHaunting(AIJOB *e) {
     he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
     return;
   }
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   if (h->hauntHaunter == -1)
     e->exSlot = cm_SendExSetHE(-1, e);
@@ -412,7 +412,7 @@ void he_RunHaunting(AIJOB *e) {
     sv_MoveToGroup(0, 0, haunter->id, e);
     bld = gm_BuildQuery(1, 1, h->hauntHome);
     if (bld == 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
@@ -423,13 +423,13 @@ void he_RunHaunting(AIJOB *e) {
   case 2:
     h->hauntWalkSlot = -1;
     if (haunter->scene->actions != 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     if (gm_BuildQuery(1, 1, h->hauntHome) != 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       victim = gm_FindChar(h->hauntVictim);
       if (victim != 0) {
         gm_AddTime(&e->end, 0x18, 0, 0);
@@ -438,12 +438,12 @@ void he_RunHaunting(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(3, e);
       return;
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     e->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 3:
     if (haunter->workplace == 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
@@ -452,16 +452,16 @@ void he_RunHaunting(AIJOB *e) {
     return;
   case 4:
     if (haunter->workplace == 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (haunter->scene->actions != 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     /* the original's bug, fixed: the haunter's leave freed the record (sv.c sv_MoveMember, 0x52453b) before the
        stage 5 was posted, so its years never came and the owner could haunt the victim again at once. A leave at
        stage 5 keeps it */
@@ -505,7 +505,7 @@ void he_AllocDecay(AIJOB *e) {
     return;
   }
   d->decayAged = 0;
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   gm_SendApDelta(ai_Chars[e->chr].netId, -d->decayPaid);
   e->stage = 0;
@@ -585,11 +585,11 @@ void he_RunDecay(AIJOB *e) {
       return;
     }
     if (agent->scene->actions != 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
     victim = gm_FindChar(d->decayVictim);
     agent = gm_FindChar(d->decayAgent);
@@ -627,7 +627,7 @@ void he_RunDecay(AIJOB *e) {
       return;
     }
     if (agent->scene->actions != 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
     }
@@ -670,7 +670,7 @@ void he_AllocPlunder(AIJOB *e) {
   if (r < 5)
     p->plunderBld[r] = 0;
   p->plunderAt = 0;
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   e->exSlot = cm_SendExSetHE(0, e);
 }
@@ -732,7 +732,7 @@ void he_RunPlunder(AIJOB *e) {
       return;
     }
     if (agent->scene->actions != 0) {
-      e->end = ai_Time_rec;
+      e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 10, 0);
       return;
     }
@@ -748,7 +748,7 @@ void he_RunPlunder(AIJOB *e) {
           msg.fromId = ai_Chars[idx].netId;
           msg.nIds = 0;
           msg.reserved14 = 0;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.flags = 9;
           msg.arg[0] = e->netId;
           msg.arg[1] = p->plunderAgent;
@@ -792,7 +792,7 @@ void he_RunPlunder(AIJOB *e) {
       e->stage = -1;
       return;
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 4, 0);
     return;
   }
@@ -834,7 +834,7 @@ static void he_AllocPlunderOffer(AIJOB *e) {
   e->stage = HE_QUESTION_ASKING;
   if (!he_PlunderOfferHolds(e)) {
     e->stage = -2;
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
   }
 }
 /* the window of the plunder offer 0x8b (he.h HEWINDOW): the text 0x40fd with the client and the price, and the
@@ -926,9 +926,9 @@ void he_AllocMasterWork(AIJOB *e) {
     return;
   }
   p->masterworkMade = 0.0f;
-  p->masterworkSince = ai_Time_rec;
+  p->masterworkSince = ai_Clock;
   p->masterworkLeft = 0x168;
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   e->stage = 0;
   gm_AddTime(&e->end, 0, 5, 0);
 }
@@ -960,8 +960,8 @@ void he_RunMasterWork(AIJOB *e) {
   AIBLD *bld;
   AIOBJ *store;
 
-  season = gm_ClockSeason(&ai_Time_rec);
-  hour = ai_Time_rec.hour;
+  season = gm_ClockSeason(&ai_Clock);
+  hour = ai_Clock.hour;
   store = 0;
   cnt = 0;
   busy = 0;
@@ -997,7 +997,7 @@ void he_RunMasterWork(AIJOB *e) {
   } else
     e->stage = -1;
   if (e->stage == 0) {
-    minutes = gm_MinutesBetween(&p->masterworkSince, &ai_Time_rec);
+    minutes = gm_MinutesBetween(&p->masterworkSince, &ai_Clock);
     if (bt->kind == gt_FRIEDHOF) {
       rate = gm_BuildingSkill(bld, 0x12, 1) * 0.01f;
     } else {
@@ -1009,8 +1009,8 @@ void he_RunMasterWork(AIJOB *e) {
     for (i = busy; i > 0; i--)
       p->masterworkMade += step;
     p->masterworkLeft -= minutes;
-    p->masterworkSince = ai_Time_rec;
-    e->end = ai_Time_rec;
+    p->masterworkSince = ai_Clock;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
     if (p->masterworkLeft < 0)
       e->stage = -1;
@@ -1096,8 +1096,8 @@ void he_AllocGraveCare(AIJOB *e) {
       he_MoveToGroup(e, bld, grp, per->id);
       p->graveCareDone = 0.0f;
       p->graveCareLeft = 0x1fe;
-      p->graveCareSince = ai_Time_rec;
-      e->end = ai_Time_rec;
+      p->graveCareSince = ai_Clock;
+      e->end = ai_Clock;
       e->stage = 0;
       gm_AddTime(&e->end, 0, 5, 0);
       return;
@@ -1126,12 +1126,12 @@ void he_RunGraveCare(AIJOB *e) {
   AIBLD *bld;
   GVENTRY *entry;
 
-  season = gm_ClockSeason(&ai_Time_rec);
-  hour = ai_Time_rec.hour;
+  season = gm_ClockSeason(&ai_Clock);
+  hour = ai_Clock.hour;
   if ((float)hour >= gm_DayEndHours[season] ||
       (float)hour < gm_DayStartHours[season]) {
     if (e->stage != -1 && e->stage != -2) {
-      g->graveCareSince = ai_Time_rec;
+      g->graveCareSince = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       return;
     }
@@ -1154,15 +1154,15 @@ void he_RunGraveCare(AIJOB *e) {
   if (entry == 0)
     e->stage = -1;
   if (e->stage == 0) {
-    minutes = gm_MinutesBetween(&g->graveCareSince, &ai_Time_rec);
+    minutes = gm_MinutesBetween(&g->graveCareSince, &ai_Clock);
     x = (float)(4 - entry->size) * minutes * 0.1f;
     if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->flags1b4 & 1))
       x *= 0.25f;
     g->graveCareDone += x;
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
     g->graveCareLeft -= minutes;
-    g->graveCareSince = ai_Time_rec;
+    g->graveCareSince = ai_Clock;
     if (g->graveCareLeft <= 0)
       e->stage = -1;
     if (entry->care + (int)g->graveCareDone >= 0xff)
@@ -1189,7 +1189,7 @@ void he_RunGraveCare(AIJOB *e) {
 /* 0x571990, the alloc of the death-due event 0x8e: the due clock (AIJOB.end) = now + 0x48 hours, stage 0 */
 void he_AllocPactDue(AIJOB *e) {
 
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   e->stage = 0;
   gm_AddTime(&e->end, 0x48, 0, 0);
 }
@@ -1248,13 +1248,13 @@ void he_AllocGraveTraining(AIJOB *e) {
       (bld = gm_BuildQuery(1, 1, e->from)) != 0) {
     if (p->graveTrainingObjId != -1)
       grp = gm_Query(bld->objList, 2, 6, 1, p->graveTrainingObjId);
-    e->end = ai_Time_rec;
-    e->start = ai_Time_rec;
+    e->end = ai_Clock;
+    e->start = ai_Clock;
     if (grp != 0)
       he_MoveToGroup(e, bld, grp, per->id);
     else
       sv_MoveToGroup(bld, 0, per->id, e);
-    e->workClock = ai_Time_rec;
+    e->workClock = ai_Clock;
     gm_AddTime(&e->end, 0, 0x1e, 0);
     p->graveTrainingUntil = e->end;
     gm_AddTime(&p->graveTrainingUntil, 3, 0, 0);
@@ -1299,7 +1299,7 @@ void he_RunGraveTraining(AIJOB *e) {
     return;
   ch = gm_FindChar(t->graveTrainingTrainee);
   if (ch != 0 && (float)ch->skills[t->graveTrainingSkill] < 252.0f &&
-      gm_CompareTime(&ai_Time_rec, &t->graveTrainingUntil) < 0) {
+      gm_CompareTime(&ai_Clock, &t->graveTrainingUntil) < 0) {
     unsigned char gain;
 
     bld = gm_BuildQuery(1, 1, e->from);
@@ -1308,7 +1308,7 @@ void he_RunGraveTraining(AIJOB *e) {
       return;
     }
     bskill = (float)gm_BuildingSkill(bld, 0xc, 1);
-    minutes = gm_WorkMinutesBetween(&e->workClock, &ai_Time_rec, bld);
+    minutes = gm_WorkMinutesBetween(&e->workClock, &ai_Clock, bld);
     gain = (unsigned char)((bskill * 0.01 + 1.0) * ((minutes / 30.0) * 8.0));
     skill = &ch->skills[t->graveTrainingSkill];
     gain = (unsigned char)(gain / (*skill * (1.0f / 252) + 1.0));
@@ -1319,8 +1319,8 @@ void he_RunGraveTraining(AIJOB *e) {
         1, 1, (char *)&ch->skills[t->graveTrainingSkill] - cm_FieldObject,
         &gain);
     cm_SendFieldDeltas();
-    e->end = ai_Time_rec;
-    e->workClock = ai_Time_rec;
+    e->end = ai_Clock;
+    e->workClock = ai_Clock;
     gm_AddTime(&e->end, 0, 0x1e, 0);
     return;
   }
@@ -1355,7 +1355,7 @@ void he_AllocMeeting(AIJOB *e) {
   AIJOB *r;
 
   e->stage = 0;
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   for (r = he_FindEvent(2, 0, HE_TREFFEN, 3, e->from); r != 0; r = he_NextEvent()) {
     if (r != e) {
       e->exSlot = cm_SendExSetHE(-1, e);
@@ -1366,7 +1366,7 @@ void he_AllocMeeting(AIJOB *e) {
   msg.type = HE_TREFFEN_SZENE;
   msg.to = e->netId;
   msg.fromId = m->meetingBld;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 0xa;
   msg.arg[0] = e->id;
   msg.arg[1] = -1;
@@ -1563,7 +1563,7 @@ void he_RunMeeting(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   bld = gm_BuildQuery(1, 1, p->meetingBld);
   if (bld == 0) {
     cm_SendExSetHE(-1, e);
@@ -1651,7 +1651,7 @@ void he_RunMeetingScene(AIJOB *e) {
    the due clock + 6 hours; stage 0 */
 void he_AllocPlunderOfferLease(AIJOB *e) {
 
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   if (e->end.hour >= 0x17) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 0xc;
@@ -1759,7 +1759,7 @@ void he_RunGraveLease(AIJOB *ev) {
    0x4fe1e0); the second clock (AIJOB.workClock) = the due clock */
 void he_AllocGraveyardWorkers(AIJOB *e) {
 
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   gm_SetTime(&e->end, 6, 0, 0);
   e->workClock = e->end;
 }
@@ -1827,7 +1827,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
                   msg.type = HE_FRIEDHOF_DIEBSTAHL;
                   msg.to = ai_Chars[bld->owner].netId;
                   msg.fromId = bld->id;
-                  msg.time = ai_Time_rec;
+                  msg.time = ai_Clock;
                   msg.flags = 1;
                   msg.arg[0] = ch->netId;
                   cm_SendLongMessage(&msg);
@@ -1840,7 +1840,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
       }
       bld = gm_BuildNext();
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0x14 + util_Random(0x14), 0);
     e->stage++;
     break;
@@ -1867,17 +1867,17 @@ void he_RunGraveyardWorkers(AIJOB *e) {
           ai_EndCharExtra(ch, 0);
       }
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0x14 + util_Random(0x14), 0);
     e->stage++;
     break;
   case 2:
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0x1e, 0);
     e->stage++;
     break;
   case 3:
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0x1e, 0);
     e->stage = 0;
     break;

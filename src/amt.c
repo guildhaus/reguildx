@@ -769,7 +769,7 @@ int amt_ClearOffices(AICHAR *c) {
       amt_Offices[i].challenger = -1;
       amt_Offices[i].holder = -1;
       amt_Offices[i].applicantCount = 0;
-      amt_Offices[i].state = (ai_Time_rec.hour > 11) + 3;
+      amt_Offices[i].state = (ai_Clock.hour > 11) + 3;
       r |= 1;
     } else if (amt_Offices[i].challenger == (int)c->netId) {
       amt_Offices[i].challenger = -1;
@@ -801,7 +801,7 @@ void amt_ClearOfficesIfAll(AICHAR *c, int all) {
       amt_Offices[i].challenger = -1;
       amt_Offices[i].holder = -1;
       amt_Offices[i].applicantCount = 0;
-      amt_Offices[i].state = (ai_Time_rec.hour > 11) + 3;
+      amt_Offices[i].state = (ai_Clock.hour > 11) + 3;
     } else if (amt_Offices[i].challenger == (int)c->netId) {
       amt_Offices[i].challenger = -1;
       amt_Offices[i].state = 1;
@@ -2158,7 +2158,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
       m.type = HE_GEBAEUDE_BAUEN;
       m.to = ai_TownChar->netId;
       m.fromId = -1;
-      m.time = ai_Time_rec;
+      m.time = ai_Clock;
       m.flags = 2;
       m.build.owner = ai_TownChar->netId;
       m.build.kind = bld;

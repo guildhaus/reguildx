@@ -571,7 +571,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
         msg.type = HE_ANGRIFF;
         msg.to = ai_Chars[ai_PlayerBuilding->owner].netId;
         msg.fromId = ai_PlayerBuilding->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = target->id;
         msg.arg[1] = ai_PlayerBuilding->id;
@@ -673,7 +673,7 @@ void ai_PickpocketGangWindow(AIBLD *bld) {
         msg.type = HE_TASCHENDIEB;
         msg.to = ai_Chars[bld->owner].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.arg[10] =
             msg.to; /* 0x80: the gang's leader (the event's AIJOB.gangLeader, 0x54 further on) */
         msg.flags = 1;
@@ -1481,7 +1481,7 @@ int ai_WatchPlanWindow(char *spot, char *place) {
       msg.type = HE_UMLAND_PATROL;
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = bld->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 2;
       strcpy((char *)msg.arg, place);
       memset(msg.ids, 0xff, sizeof(msg.ids));
@@ -1568,7 +1568,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
         msg.type = HE_BETRIEBS_PRUEFUNG;
         msg.to = ai_Chars[ai_PlayerId].netId;
         msg.fromId = ai_PlayerBuilding->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[1] = bld->id;
         msg.arg[2] = ai_PlayerBuilding->id;

@@ -258,7 +258,7 @@ int he_FreeOldestSlot(void) {
   int bi = -1;
   int i;
 
-  oldest = ai_Time_rec;
+  oldest = ai_Clock;
   for (i = 0; i < 16; i++) {
     /* the port's: a shared kind's record is the same on every machine, so a window's room frees none */
     if (he_EventSlots_tbl[i].ev != 0 && he_EventSlots_tbl[i].obj != -1 &&
@@ -1281,7 +1281,7 @@ void he_RecheckEventPerson(AIJOB *ev) {
   }
 reset:
   ev->stage = -2;
-  ev->end = ai_Time_rec;
+  ev->end = ai_Clock;
 }
 /* 0x53ed40, runs 0x53ec40 on every record of the player *pl (type 2 filter) */
 
@@ -1627,7 +1627,7 @@ static void he_ShareLoadedSecretRoom(AIJOB *e) {
   if (e->stage == 0)
     e->secretRoomAgent = -1;
   if (e->stage == 1 || e->stage == 5)
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
 }
 
 /* a loaded blackmail 0x45 at its stage 2 holds its partners' marks (he_person.c he_ClearBlackmailMarks), which an
@@ -1709,7 +1709,7 @@ static void he_MakeTownEvent(int kind) {
   msg.type = (unsigned char)kind;
   msg.to = -1;
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   he_CreateEvent(&msg);
   cm_CountEventId(id);
 }
@@ -1777,7 +1777,7 @@ void he_RemakeLoadedTownDay(void) {
   /* the supervisor trades the minutes since its last run: from now, not from the morning's 5:00 */
   market = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
   if (market != 0)
-    market->workClock = ai_Time_rec;
+    market->workClock = ai_Clock;
 }
 
 /* the random messages a human gets at most each day (the original's ai_PostRandomMessages(3, ...)) */
@@ -1796,7 +1796,7 @@ static void he_SendHumanEvent(const AICHAR *h, int kind, int from) {
   msg.type = (unsigned char)kind;
   msg.to = h->netId;
   msg.fromId = from;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   cm_SendLongMessage(&msg);
 }
 
@@ -1853,7 +1853,7 @@ static int he_RunsByRound(const AIJOB *e) {
 static int he_SharedDue(const AIJOB *e) {
   if (he_RunsByRound(e))
     return 0;
-  return (e->opts & HE_OPT_EVERY_FRAME) != 0 || gm_CompareTime(&ai_Time_rec, &e->end) > 0;
+  return (e->opts & HE_OPT_EVERY_FRAME) != 0 || gm_CompareTime(&ai_Clock, &e->end) > 0;
 }
 
 /* a pass's shared records in the order of their ids: an id and its record's slot */
@@ -1925,7 +1925,7 @@ void he_RunEvents(void) {
         return;
       if (pb->kind != 0 && (pb->opts & 0x18) == 0) {
         he_AddEventGfxInfo(pb);
-        iv = gm_CompareTime(&ai_Time_rec, &pb->end);
+        iv = gm_CompareTime(&ai_Clock, &pb->end);
         if (iv > 0 && (unsigned char)pb->kind < HE_KINDS && !he_KindShared(pb->kind)) {
           ai_CountEventRun(pb->kind, 0);
           he_RecheckEventPerson(pb);
@@ -1958,8 +1958,8 @@ void he_SetQuestionClick(int kind, HECLICK click) {
 }
 
 void he_AskQuestion(AIJOB *ev, int hours) {
-  ev->start = ai_Time_rec;
-  ev->end = ai_Time_rec;
+  ev->start = ai_Clock;
+  ev->end = ai_Clock;
   gm_AddTime(&ev->end, hours, 0, 0);
   ev->stage = HE_QUESTION_ASKING;
 }
@@ -2184,7 +2184,7 @@ void he_PostChurchServices(void) {
     }
     if (!found) {
       m.type = HE_GOTTESDIENST;
-      m.time = ai_Time_rec;
+      m.time = ai_Clock;
       m.to = -1;
       m.fromId = b->id;
       m.service.mode = 0;
@@ -2203,7 +2203,7 @@ void he_PostPlayerEvents86a2(void) {
     m.type = HE_BEWERBER;
     m.to = -1;
     m.fromId = -1;
-    m.time = ai_Time_rec;
+    m.time = ai_Clock;
     cm_SendLongMessage(&m);
   }
   if (he_FindEvent(1, 0, HE_HANSE_POLITIK) == 0) {
@@ -2211,7 +2211,7 @@ void he_PostPlayerEvents86a2(void) {
     m.type = HE_HANSE_POLITIK;
     m.to = -1;
     m.fromId = -1;
-    m.time = ai_Time_rec;
+    m.time = ai_Clock;
     cm_SendLongMessage(&m);
   }
 }
@@ -2230,7 +2230,7 @@ void he_PostWorkshopEvents98(void) {
       m.type = HE_ALCHIMIST_LABOR;
       m.to = o->netId;
       m.fromId = b->id;
-      m.time = ai_Time_rec;
+      m.time = ai_Clock;
       cm_SendLongMessage(&m);
     }
   }
@@ -2279,7 +2279,7 @@ void he_ClearInnDarkCorner(void) {
   while (f != 0) {
     r = gm_Query(f->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
     if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
-        ai_Time_rec.year - r->corner.cornerYear > 1) {
+        ai_Clock.year - r->corner.cornerYear > 1) {
       int arg
           [5]; /* the 0x14-byte record cm_SendScriptMessage copies; arg[4] left unset */
 
@@ -2300,7 +2300,7 @@ void he_ClearInnDarkCorner(void) {
 void he_TopUpCharMoney(void) {
   int i, level, have, n, slot = -1;
 
-  if (ai_Time_rec.year % (ai_Time_rec.year / 10 + 1) == 0) {
+  if (ai_Clock.year % (ai_Clock.year / 10 + 1) == 0) {
     level = (ai_Difficulty * 5 + 0x14) * 0x640;
     n = 0;
     for (i = 0; i < 768; i++) {
@@ -2313,7 +2313,7 @@ void he_TopUpCharMoney(void) {
         }
       } else if (ai_Chars[i].kind == AICHAR_FOUNDER ||
                  (ai_Chars[i].kind == AICHAR_MASTER &&
-                  ai_Time_rec.year % 4 == (int)(ai_Chars[i].netId & 3))) {
+                  ai_Clock.year % 4 == (int)(ai_Chars[i].netId & 3))) {
         have = gm_CharCash(&ai_Chars[i]);
         if (have < level) {
           slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
@@ -2540,7 +2540,7 @@ void he_SpawnFounders(void) {
 
   n7b = 0;
   lvl = max(min(4, ai_Difficulty), 0);
-  x = ai_Time_rec.year / 4 + 1;
+  x = ai_Clock.year / 4 + 1;
   gate = (float)x / ((float)x + he_FounderOdds[lvl]);
   he_TopUpCharMoney();
   memset(cnt, 0, sizeof(cnt));
@@ -2561,7 +2561,7 @@ void he_SpawnFounders(void) {
       }
     }
   }
-  t = ai_Time_rec.year % 5;
+  t = ai_Clock.year % 5;
   if (t == 1) {
     int d4, d13, d10, mask, zero, pick;
     int r, n;
@@ -2958,7 +2958,7 @@ void he_PostEvent67(void) {
   AICHAR *p = ai_FirstHomePlayer();
   int n, amt, pick;
 
-  if (p != 0 && ai_Time_rec.year >= 8 && util_Random(4) == 0 &&
+  if (p != 0 && ai_Clock.year >= 8 && util_Random(4) == 0 &&
       he_FindEvent(1, 0, HE_PACHT) == 0) {
     a = gm_BuildQuery(1, 0, gb_MINE);
     b = gm_BuildQuery(1, 0, gb_WALDSTUECK);
@@ -2978,7 +2978,7 @@ void he_PostEvent67(void) {
                   (((5 - dec.cur) * 0.1f + 0.7f) * 0.5f));
       memset(&m, 0, sizeof(m));
       m.type = HE_PACHT;
-      m.time = ai_Time_rec;
+      m.time = ai_Clock;
       m.to = -1;
       m.fromId = f->id;
       m.arg[0] = f->id;
@@ -3054,7 +3054,7 @@ void he_PostEvent3b(void) {
     he_FreeEvent(ev);
   he_MakeTownEvent(HE_MARKT_SUPERVISOR);
 }
-/* 0x5410f0, posts the event 0x73 to the player character (its netId), from -1, flag 1, at the current ai_Time_rec;
+/* 0x5410f0, posts the event 0x73 to the player character (its netId), from -1, flag 1, at the current ai_Clock;
    replaces a running event 0x73 first */
 
 void he_PostEvent73(void) {
@@ -3082,12 +3082,12 @@ void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
   else
     sv_MoveToGroup(o, it, c, e);
 }
-/* 0x541200, sets the end clock (AIJOB.end) of the event record to ai_Time_rec and posts it again when its opts bit 2
+/* 0x541200, sets the end clock (AIJOB.end) of the event record to ai_Clock and posts it again when its opts bit 2
    (post when due) is set. The port's: a shared kind's record, which every machine ends alike where this runs (a
    character's release, f3gmt.c gm_ReleaseCharacter), ends in place, as its post would have */
 
 void he_EndEventNow(AIJOB *r) {
-  r->end = ai_Time_rec;
+  r->end = ai_Clock;
   if (he_KindShared(r->kind))
     r->stage = HE_STAGE_ENDED;
   else if (r->opts & HE_OPT_POST)
@@ -3101,7 +3101,7 @@ void he_EndEventNow(AIJOB *r) {
 int he_SendDueNow(int key, AIJOB *e) {
   AIJOB due = *e;
 
-  due.end = ai_Time_rec;
+  due.end = ai_Clock;
   return cm_SendExSetHE(key, &due);
 }
 /* 0x541250, sets the character slot (AIJOB.chr, +0x8) of the event record and its netId (+0xc), -1 for 0xffff */
@@ -3189,7 +3189,7 @@ static void he_SendDie(AIJOB *ev, AICHAR *c, AICHAR *boss) {
   else
     m.to = boss->netId;
   m.fromId = -1;
-  m.time = ai_Time_rec;
+  m.time = ai_Clock;
   m.flags = 2;
   m.arg[0] = c->netId;
   cm_SendLongMessage(&m);

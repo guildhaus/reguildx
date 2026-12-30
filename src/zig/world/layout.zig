@@ -88,14 +88,21 @@ fn structLayout(comptime T: type) StructLayout(@typeInfo(T).@"struct".field_type
     const s = @typeInfo(T).@"struct";
     var l: StructLayout(s.field_types.len) = .{ .offsets = undefined, .size = 0, .alignment = 1 };
     for (s.field_types, s.field_attrs, 0..) |F, attrs, i| {
-        if (attrs.@"align" != null) @compileError(@typeName(T) ++ ": no field of a World record has its own alignment");
-        const a = alignOf(F);
+        const a = fieldAlign(T, F);
+        if (attrs.@"align" != (if (a < alignOf(F)) a else null))
+            @compileError(@typeName(T) ++ ": a field of a World record is aligned as its type, or as its c_pack");
         l.offsets[i] = alignUp(l.size, a);
         l.size = l.offsets[i] + sizeOf(F);
         l.alignment = @max(l.alignment, a);
     }
     l.size = alignUp(l.size, l.alignment);
     return l;
+}
+
+/// A record that declares `c_pack` has C's `#pragma pack(c_pack)` layout: no field aligned beyond it. Its Zig fields
+/// say so with their own `align`, as Zig has no packing of an extern struct.
+fn fieldAlign(comptime T: type, comptime F: type) comptime_int {
+    return if (@hasDecl(T, "c_pack")) @min(alignOf(F), T.c_pack) else alignOf(F);
 }
 
 fn unionSize(comptime T: type) comptime_int {
@@ -134,6 +141,20 @@ test "layout: the x86 C ABI's padding and alignment" {
     try std.testing.expectEqual(24, offsetOf(S, "f"));
     try std.testing.expectEqual(32, sizeOf(S));
     try std.testing.expectEqual(8, alignOf(S));
+    check(S);
+}
+
+test "layout: a record of C's pack(2)" {
+    const S = extern struct {
+        pub const c_pack = 2;
+        a: i32 align(2),
+        b: u16,
+        c: i32 align(2),
+        d: u8,
+    };
+    try std.testing.expectEqual(6, offsetOf(S, "c"));
+    try std.testing.expectEqual(12, sizeOf(S));
+    try std.testing.expectEqual(2, alignOf(S));
     check(S);
 }
 

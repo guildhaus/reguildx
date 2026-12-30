@@ -14,6 +14,7 @@ pub const Ref = ref.Ref;
 pub const nextGeneration = ref.nextGeneration;
 pub const Global = c_header.Global;
 
+pub const Clock = @import("clock.zig").Clock;
 pub const office = @import("office.zig");
 pub const Office = office.Office;
 /// a global of the World, by its name
@@ -21,10 +22,18 @@ pub const get = storage.get;
 
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{
+    .{ .c_name = "ai_Clock", .T = Clock },
     .{ .c_name = "amt_Offices", .T = [office.count]Office },
 };
 
-pub const offices = get(globals[0]);
+pub const clock = get(global("ai_Clock"));
+pub const offices = get(global("amt_Offices"));
+
+/// the global named c_name
+pub fn global(comptime c_name: []const u8) Global {
+    for (globals) |g| if (comptime std.mem.eql(u8, g.c_name, c_name)) return g;
+    @compileError("the World has no global " ++ c_name);
+}
 
 /// Defines the globals: once in the game, by the object that holds the World (src/zig/sim/sim_c.zig).
 pub fn exportGlobals() void {

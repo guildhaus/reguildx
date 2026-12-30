@@ -489,7 +489,7 @@ int ai_AlchemistSendRecipeResearch(AIBLD *obj, AHMREC *rec, int slot) {
   msg.flags = 1;
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[1] = rec->recipes[slot].id;
   msg.arg[0] = rec->alchemist;
   msg.arg[4] = util_Random(0x5a0) + 1000;
@@ -511,7 +511,7 @@ int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
   msg.flags = 1;
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = rec->alchemist;
   msg.arg[3] = rec->alchemist;
   cm_SendLongMessage(&msg);
@@ -763,7 +763,7 @@ void ai_AlchemistSendTrainTalent(AIBLD *obj, AHMREC *rec, int idx) {
   msg.flags = 1;
   msg.to = ai_Chars[obj->owner].netId;
   msg.fromId = obj->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = rec->alchemist;
   msg.arg[4] = util_Random(0x5a0) + 1000;
   msg.arg[1] = idx;

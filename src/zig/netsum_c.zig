@@ -109,14 +109,16 @@ export fn ns_Total() callconv(.c) c_ulonglong {
 const Reflected = struct { table: netsum.Table, global: world.Global };
 /// none in the host's tests, which have no game to hold the records
 const reflected: []const Reflected = if (@import("builtin").is_test) &.{} else &.{
-    .{ .table = .off, .global = world.globals[0] },
+    .{ .table = .time, .global = world.global("ai_Clock") },
+    .{ .table = .off, .global = world.global("amt_Offices") },
 };
 
 /// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not
 /// in use (its type's `netsumUsed`)
 fn worldRow(t: netsum.Table, i: usize, r: *netsum.Row) ?void {
     inline for (reflected) |x| if (x.table == t) {
-        const table = world.get(x.global);
+        // a global of one record is a table of one entry
+        const table = if (@typeInfo(x.global.T) == .array) world.get(x.global) else world.get(x.global)[0..1];
         if (i >= table.len) return null;
         const T = @TypeOf(table[0]);
         if (@hasDecl(T, "netsumUsed") and !T.netsumUsed(&table[i])) return null;

@@ -1207,7 +1207,7 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
   }
   if (n == 0)
     return 0x400;
-  t = ai_Time_rec;
+  t = ai_Clock;
   t.year++;
   n = util_Random(n);
   j = js[n];
@@ -1325,7 +1325,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
     msg.flags = 1;
     msg.to = c->netId;
     msg.fromId = b->id;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.arg[0] = p->netId;
     cm_SendLongMessage(&msg);
     return 0;
@@ -1418,7 +1418,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
     msg.freeBuilding.bld = msg.fromId;
     /* the port's: its human, whose machine alone ran the original's message, to its local player */
     msg.to = c->netId;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     /* the text id at 0x64 is the message's 16-bit news text field (freeBuilding.textId) */
     msg.freeBuilding.textId = m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS;
     msg.freeBuilding.chr = c->netId;
@@ -1803,7 +1803,7 @@ int ai_MsgSeasonAilingType3d(G14MSG *m) {
     return 1;
   if (c->ailments == 0)
     return 0x400;
-  t = ai_Time_rec;
+  t = ai_Clock;
   gm_ClockToDate(&t, &d);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
              gm_Season(&d) + TXT_JAHRESZEITEN);
@@ -1898,7 +1898,7 @@ int ai_MsgNewsOnly(G14MSG *m) {
 int ai_RunMessage(G14MSG *m) {
   AICHAR *c;
 
-  if (ai_Time_rec.year < 8)
+  if (ai_Clock.year < 8)
     return 0;
   if (m == 0)
     return -1;
@@ -1954,7 +1954,7 @@ int ai_PostRandomMessages(int n, int id) {
   msg.type = HE_RANDOM_EVENT;
   msg.to = id;
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   for (i = k; i > 0; i--) {
     msg.aiMsg.type = util_Random(0x45);

@@ -46,7 +46,7 @@ fn putFields(
     comptime R: type,
     rec: *const R,
     comptime T: type,
-    v: *const T,
+    v: *align(1) const T,
     comptime prefix: []const u8,
     comptime in_array: bool,
     index: i16,
@@ -61,6 +61,7 @@ fn putFields(
     }
 }
 
+/// v of align(1): a field of a record of C's pack (its c_pack) is below its type's alignment
 fn putValue(
     row: anytype,
     comptime globals: []const c_header.Global,
@@ -68,7 +69,7 @@ fn putValue(
     rec: *const R,
     comptime field: []const u8,
     comptime F: type,
-    v: *const F,
+    v: *align(1) const F,
     comptime path: []const u8,
     comptime in_array: bool,
     index: i16,
@@ -97,7 +98,7 @@ fn putValue(
         else
             row.put(label(path), index, .uint, @backingInt(v.*)),
         .array => |a| if (a.child == c_char) {
-            row.str(label(path), @as(*const [a.len]u8, @ptrCast(v)));
+            row.str(label(path), @as(*align(1) const [a.len]u8, @ptrCast(v)));
         } else {
             if (in_array) @compileError(path ++ ": an array in an array's record has no netsum label");
             for (v, 0..) |*e, k| putValue(row, globals, R, rec, field, a.child, e, path, true, @intCast(k));

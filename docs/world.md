@@ -36,7 +36,7 @@ The rules:
   netsum: table `bld`.
 - `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
   netsum: table `obj`, by objId.
-- `amt_Offices` (AMTOFFICE x 42): World. In amt.c; save: `amt_SaveAemter`; netsum: table `off`.
+- `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
 - `gm_PlayerRecsArr` (AIPLAYERREC x 16): World, but the camera and the odds (View). In f3gmt.c; save:
   `ls_WritePlayerRecords`; the trailer; netsum: table `plr`.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
@@ -52,7 +52,7 @@ The rules:
   by row.
 - `ai_Crimes`, `ai_Evidence`, `ai_NextCrimeId`: World. In amt.c, gs.c; save: `gv_WriteCrimes`; netsum: `glob`.
 - `gv_Decisions` (the laws): World. In gs.c; save: `gv_WriteCrimes`, the current values; netsum: `laws` in `glob`.
-- `ai_Time_rec`: World. In f3gmt.c; save: the header; the globals; netsum: table `time`.
+- `ai_Clock` (AITIME): World. In src/zig/world/clock.zig; save: the header; the globals; netsum: table `time`.
 - `tb_GameTicks`: World. In tb.c; save: `RGXTICK1`; netsum: `gameTick` in `glob`.
 - `ai_NextObjectId`, `ai_EventId`, `ai_NextPartyId`: World. In f3gmt.c, main.c; save: the globals; netsum: `glob`.
 - `ai_NextCharNumber`, `ai_NextPlayerNumber`, `ai_CharCount`, `ai_TownChar`, `ai_TownSlot`: World. In f3gmt.c; save: the
@@ -170,4 +170,7 @@ The World's records that Zig owns are src/zig/world/'s extern structs; the globa
 the sim's object. The build writes the C header `world.h` from their types (src/zig/world/c_header.zig): the
 typedefs with C's field names, a size and offset assert for every field, the globals' `extern` declarations, and for a
 record that a reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them
-itself. netsum walks such a record's row from its type (src/zig/world/reflect.zig): the offices (`amt_Offices`).
+itself. netsum walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`) and the
+offices (`amt_Offices`). A record that C's records outside the World still hold by value (the clock, in the jobs,
+the messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers sees its
+typedef too.

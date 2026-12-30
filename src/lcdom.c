@@ -583,7 +583,7 @@ void lc_HireWorker(AIBLD *bld, int row, AIOBJ *room, int flag, int title) {
   msg.flags = 1;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = bld->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.hireRows[row] = 1;
   if (gm_IsCountrySite(bld) != 0)
     msg.hireRoom = -1;
@@ -602,7 +602,7 @@ void lc_FireWorker(AIBLD *bld, AICHAR *c) {
   msg.flags = 1;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = bld->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = c->netId;
   cm_SendLongMessage(&msg);
 }
@@ -615,7 +615,7 @@ void lc_PromoteWorker(AIBLD *bld, AICHAR *c) {
   msg.flags = 2;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = bld->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = c->netId;
   cm_SendLongMessage(&msg);
 }
@@ -909,7 +909,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
                   msg.hireMaster = 1;
                   msg.to = ai_Chars[ai_PlayerId].netId;
                   msg.fromId = bld->id;
-                  msg.time = ai_Time_rec;
+                  msg.time = ai_Clock;
                   if (gm_IsCountrySite(bld) != 0)
                     msg.hireMasterRoom = -1;
                   else
@@ -945,7 +945,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
               msg.flags = 1;
               msg.to = ai_Chars[ai_PlayerId].netId;
               msg.fromId = bld->id;
-              msg.time = ai_Time_rec;
+              msg.time = ai_Clock;
               msg.arg[0] = masterRow.ch->netId;
               cm_SendLongMessage(&msg);
               for (k = 0; k < 3; k++) {
@@ -1738,7 +1738,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
             msg.flags = 1;
             msg.to = ai_Chars[ai_PlayerId].netId;
             msg.fromId = bld->id;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.hireMaster = 1;
             if (gm_IsCountrySite(bld) != 0)
               msg.hireMasterRoom = -1;
@@ -1767,7 +1767,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
       msg.flags = 1;
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = bld->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[0] = masterRow.ch->netId;
       cm_SendLongMessage(&msg);
       for (k = 0; k < 3; k++) {
@@ -2064,7 +2064,7 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
 
   ev = he_FindEvent(2, 3, cart->objId, 0, HE_MESSAGEBOX);
   while (ev != 0) {
-    ev->end = ai_Time_rec;
+    ev->end = ai_Clock;
     ev->stage = -1;
     ev = he_NextEvent();
   }
@@ -2074,7 +2074,7 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
     msg.to = ai_Chars[who].netId;
     msg.fromId = -1;
     msg.flags = 2;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     gm_AddTime(&msg.time, 0, 0, 1);
     msg.cart = cart->objId;
     msg.startBld = from->id;
@@ -2748,7 +2748,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             d2_Objs_ptr[rows[k].pic].interactive = 1;
             for (ev = he_FindEvent(2, 3, cart->objId, 0, HE_MESSAGEBOX); ev != 0;
                  ev = he_NextEvent()) {
-              ev->end = ai_Time_rec;
+              ev->end = ai_Clock;
               ev->stage = -1;
             }
           }
@@ -3403,7 +3403,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         k++;
       }
       if (k != 0) {
-        due = ai_Time_rec;
+        due = ai_Clock;
         gm_AddTime(&due, 0, maxEmpty * 4, 0);
         gm_ClockToDate(&due, &date);
         txt_Format(text3, TXT_M_HANDEL_TRANSPORT_MB_KARREN_REPARIEREN, j, k,
@@ -3421,7 +3421,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             msg.flags = 1;
             msg.to = ai_Chars[ai_PlayerId].netId;
             msg.fromId = bld->id;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             gm_AddTime(&msg.time, 0, 0, 10);
             msg.repair.car = c->objId;
             msg.repair.mode = 4;
@@ -3745,7 +3745,7 @@ static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *
   msg.flags = 1;
   msg.arg[1] = n;
   msg.arg[2] = second;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = store->objId;
   cm_SendLongMessage(&msg);
   return CM_SLOT_DONE;
@@ -4079,7 +4079,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
       gm_AddTime(&due, 5, 0, 0);
       total = (float)gm_MinutesBetween(&ev->start, &ev->end);
       d2_Objs_ptr[bar].fillFraction =
-          (float)gm_MinutesBetween(&ev->start, &ai_Time_rec) / total;
+          (float)gm_MinutesBetween(&ev->start, &ai_Clock) / total;
     }
     if (dm_L.rup != 0 && d2_FocusedInput == 0)
       sv_PopRequest = 1;
@@ -4943,7 +4943,7 @@ int ai_PamphletAmountCB(AICHAR *ch, int unused) {
         msg.to = ai_Chars[ai_PlayerId].netId;
         msg.fromId = ai_Chars[ai_PlayerId].netId;
         msg.flags = 2;
-        msg.pamphlet.when = ai_Time_rec;
+        msg.pamphlet.when = ai_Clock;
         msg.pamphlet.variant = (unsigned char)util_Random(0x1d);
         msg.pamphlet.about = ch->netId;
         cm_SendLongMessage(&msg);
@@ -5233,7 +5233,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
   char okText[0x100];
   char cancelText[0x100];
 
-  when = ai_Time_rec;
+  when = ai_Clock;
   essen = 6;
   memset(&cfg, 0, sizeof(cfg));
   cfg.kind = 6;
@@ -5410,7 +5410,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           /* fixes the original's bug, which sent the messages 0x37 and 0x36 (0x5b65e1, 0x5b66a3) from a message it
              never cleared: the stack's leftover words in the fields it does not set, and no time */
           memset(&msg, 0, sizeof(msg));
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.type = HE_FEST;
           msg.arg[5] = 0;
           msg.flags = 2;
@@ -5751,7 +5751,7 @@ void lc_UpgradeRoom(AIBLD *bld, int good, int price) {
   msg.flags = 1;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = bld->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.roomUpgrade.bld = bld->id;
   msg.roomUpgrade.good = (unsigned short)good;
   cm_BeginGroup("room_upgrade");
@@ -5887,7 +5887,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
                         txt_Ptrs[TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 3]);
           total = (float)gm_MinutesBetween(&ev->start, &ev->end);
           d2_Objs_ptr[rows[k].pic].fillFraction =
-              (float)gm_MinutesBetween(&ev->start, &ai_Time_rec) / total;
+              (float)gm_MinutesBetween(&ev->start, &ai_Clock) / total;
           break;
         }
       }
@@ -5987,7 +5987,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
     msg.flags = 1;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = bld->id;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.arg[0] = bld->id;
     cm_BeginGroup("building_upgrade");
     cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, price);
@@ -6015,7 +6015,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = bld->id;
       msg.flags = 1;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[0] = bld->id;
       cm_BeginGroup("building_upgrade");
       cm_SendMoveGoods(-1, treasury->objId, ai_TownSlot, price);
@@ -6035,7 +6035,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = bld->id;
       msg.flags = 1;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[0] = bld->id;
       cm_BeginGroup("building_upgrade");
       cm_SendMoveGoods(-1, treasury->objId, ai_TownSlot, price);
@@ -6574,7 +6574,7 @@ void ai_BuildingWindow(AIBLD *bld) {
         msg.flags = 1;
         msg.to = ai_Chars[ai_PlayerId].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.arg[0] = bld->id;
         cm_SendLongMessage(&msg);
         sv_PopRequest = 1;
@@ -7082,7 +7082,7 @@ void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants) {
           msg.fromId = bld->id;
           msg.nIds = 1;
           msg.reserved14 = 0;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.flags = 1;
           msg.arg[3] = plant->id;
           msg.arg[0] = bld->id;
@@ -7148,7 +7148,7 @@ void ai_GelageWindow(AIBLD *bld) {
         msg.arg[0] = cost;
         msg.to = ai_Chars[ai_PlayerId].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         cm_BeginGroup("party");
         cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, cost);
         cm_SendLongMessage(&msg);
@@ -7374,7 +7374,7 @@ void lc_UpdateGoodsReserves(void) {
   if (ai_PlayerId >= 0x300)
     return;
   region = ai_SharedBegin(AI_PART_CHARS);
-  gm_MinutesBetween(&lc_Settings.reserveTime, &ai_Time_rec);
+  gm_MinutesBetween(&lc_Settings.reserveTime, &ai_Clock);
   cursor = lc_Settings.reserveCursor;
   for (i = cursor; i < cursor + 0x20 && i < 0x300; i++) {
     if (ai_Chars[i].id == 0xffff)
@@ -7389,8 +7389,8 @@ void lc_UpdateGoodsReserves(void) {
         if (use->minutes > 0) {
           if (o->good.active == 0)
             continue;
-          o->good.minutesLeft -= gm_MinutesBetween(&o->good.since, &ai_Time_rec);
-          o->good.since = ai_Time_rec;
+          o->good.minutesLeft -= gm_MinutesBetween(&o->good.since, &ai_Clock);
+          o->good.since = ai_Clock;
           if (o->good.minutesLeft >= 0)
             continue;
           /* the effect ran out */
@@ -7419,7 +7419,7 @@ void lc_UpdateGoodsReserves(void) {
       cm_SendExSellObject(-1, sold[k].owner, sold[k].good, 1, ai_TownSlot, 0);
     cursor = lc_Settings.reserveCursor;
   }
-  lc_Settings.reserveTime = ai_Time_rec;
+  lc_Settings.reserveTime = ai_Clock;
   lc_Settings.reserveCursor = (i + 1) % 0x300;
   ai_SharedEnd(region);
 }
@@ -8081,7 +8081,7 @@ void ai_TrainingWindow(AIBLD *bld) {
             msg.type = HE_HEILEN;
             msg.to = ai_Chars[bld->owner].netId;
             msg.fromId = bld->id;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.flags = 1;
             msg.arg[0] = ai_Chars[i].netId;
             if (sv_PanelShown != 0 && sv_PanelShown->id != ob_AUSSEN_RAUM)
@@ -8107,7 +8107,7 @@ void ai_TrainingWindow(AIBLD *bld) {
             msg.flags = 1;
             msg.to = ai_Chars[ai_PlayerId].netId;
             msg.fromId = bld->id;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             if (sv_PanelShown != 0)
               msg.arg[2] = sv_PanelShown->objId;
             else

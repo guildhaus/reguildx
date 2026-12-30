@@ -118,7 +118,7 @@ void he_ErrandAtFree(AIJOB *e) {
 }
 
 void he_ErrandEndDue(AIJOB *e) {
-  e->end = ai_Time_rec;
+  e->end = ai_Clock;
   e->stage = HE_STAGE_ENDED;
 }
 

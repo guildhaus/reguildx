@@ -903,7 +903,7 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
   memset(&msg, 0, sizeof(msg));
   msg.to = ai_Chars[from->owner].netId;
   msg.fromId = from->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   if (st->cmd == TP_KIDNAP) {
     if (kind != gt_DIEBESGILDE || gm_Query(from->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS) == 0 ||
@@ -990,7 +990,7 @@ static void tp_Watch(const TPSTEP *st, const char *line) {
   msg.type = HE_STREIFE;
   msg.to = ai_Chars[from->owner].netId;
   msg.fromId = from->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.patrol.target = to->id;
   msg.patrol.bld = from->id;
@@ -1015,7 +1015,7 @@ static void tp_Demolish(const TPSTEP *st, const char *line) {
   msg.flags = 1;
   msg.to = ai_Chars[b->owner].netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = b->id;
   netsum_Trace("testplayer: \"%s\" (building %d of %d, event id %d)", line, b->id, b->owner, ai_EventId);
   cm_SendLongMessage(&msg);
@@ -1084,7 +1084,7 @@ static void tp_Sabotage(const TPSTEP *st, const char *line) {
   msg.type = HE_SABOTAGE;
   msg.to = me->netId;
   msg.fromId = me->residence != 0 ? me->residence->id : -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.sabotage.price = price;
   msg.sabotage.bld = b->id;
@@ -1116,7 +1116,7 @@ static void tp_DarkCorner(const TPSTEP *st, const char *line) {
   msg.flags = 2;
   msg.to = ai_Chars[b->owner].netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[1] = b->id;
   msg.arg[2] = room != 0 ? room->objId : -1;
   netsum_Trace("testplayer: \"%s\" (inn %d of %d, room %d, event id %d)", line, b->id, b->owner, msg.arg[2],
@@ -1198,7 +1198,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
   msg.flags = 2;
   msg.to = ai_Chars[b->owner].netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = home->id;
   msg.arg[1] = victim->netId;
   msg.arg[2] = haunter->netId;
@@ -1239,7 +1239,7 @@ static void tp_Meet(const TPSTEP *st, const char *line) {
   msg.flags = 2;
   msg.to = ai_Chars[b->owner].netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.arg[0] = to->id;
   msg.arg[1] = st->args[4];
   msg.arg[2] = st->args[5];
@@ -1261,7 +1261,7 @@ static void tp_Pact(const TPSTEP *st, const char *line) {
   msg.type = HE_PAKT_FRIST;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = st->args[0];
   netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
@@ -1297,7 +1297,7 @@ static AICHAR *tp_Other(int k, const char *line) {
 /* a quarrel's or deed's message from the player to the character `to` about `about`, as its window sends it, from
    this machine */
 static void tp_SendDeed(const char *line, AIMSG *msg, const AICHAR *about) {
-  msg->time = ai_Time_rec;
+  msg->time = ai_Clock;
   netsum_Trace("testplayer: \"%s\" (character %d of kind %d, event id %d)", line, about->id, about->kind, ai_EventId);
   cm_SendLongMessage(msg);
 }
@@ -1363,7 +1363,7 @@ static void tp_Pamphlet(const TPSTEP *st, const char *line) {
   msg.to = me->netId;
   msg.fromId = me->netId;
   msg.flags = 2;
-  msg.pamphlet.when = ai_Time_rec;
+  msg.pamphlet.when = ai_Clock;
   msg.pamphlet.variant = (unsigned char)(st->args[0] % TP_PAMPHLET_VARIANTS);
   msg.pamphlet.about = c->netId;
   tp_SendDeed(line, &msg, c);
@@ -1545,7 +1545,7 @@ static void tp_Offer(const TPSTEP *st, const char *line) {
   msg.type = HE_PAKT_ANGEBOT;
   msg.to = victim->netId;
   msg.fromId = victim->netId;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 9;
   msg.arg[0] = ai_Chars[b->owner].netId;
   msg.arg[1] = agent != 0 ? (int)agent->netId : -1;
@@ -1579,7 +1579,7 @@ static void tp_Lease(const TPSTEP *st, const char *line) {
   msg.type = HE_GRABPACHT;
   msg.to = lessee->netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 9;
   msg.lease.bld = b->id;
   msg.lease.size = 0;
@@ -1638,7 +1638,7 @@ static void tp_Theft(const TPSTEP *st, const char *line) {
   msg.type = HE_FRIEDHOF_DIEBSTAHL;
   msg.to = owner->netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = worker->netId;
   netsum_Trace("testplayer: \"%s\" (graveyard %d of %u, %u kind %d, job kind %d, opinion %d, event id %d)", line,
@@ -1683,7 +1683,7 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": no such player", line);
     return;
   }
-  when = ai_Time_rec;
+  when = ai_Clock;
   gm_AddTime(&when, TP_FEAST_DAYS_HOURS, 0, 0);
   when.hour = TP_FEAST_HOUR;
   when.min = 0;
@@ -1693,7 +1693,7 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
   msg.flags = 2;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   cm_SendLongMessage(&msg);
   for (k = 0; k < TP_FEAST_GUESTS; k++) {
     cm_BeginFieldBlock(table, table->objId);
@@ -1768,7 +1768,7 @@ static void tp_Carousal(const TPSTEP *st, const char *line) {
   msg.arg[0] = cost;
   msg.to = me->netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   cm_BeginGroup("party");
   cm_SendMoveGoods(-1, me->netId, ai_TownSlot, cost);
   cm_SendLongMessage(&msg);
@@ -1792,7 +1792,7 @@ static void tp_Heal(const TPSTEP *st, const char *line) {
   msg.type = HE_HEILEN;
   msg.to = ai_Chars[b->owner].netId;
   msg.fromId = b->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = w->netId;
   msg.arg[6] = -1;
@@ -1829,7 +1829,7 @@ static void tp_Show(const TPSTEP *st, const char *line) {
   msg.flags = 1;
   msg.to = ai_Chars[camp->owner].netId;
   msg.fromId = camp->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   cm_SendLongMessage(&msg);
 }
 
@@ -1903,7 +1903,7 @@ static void tp_Use(const TPSTEP *st, const char *line) {
   at = c->residence != 0 ? c->residence : c->workplace;
   memset(&msg, 0, sizeof(msg));
   msg.fromId = -1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   switch (st->args[0]) {
   case HE_EFFEKT:
   case HE_HEIMSCHICKEN:
@@ -1923,7 +1923,7 @@ static void tp_Use(const TPSTEP *st, const char *line) {
     msg.type = HE_HEIMSCHICKEN;
     msg.to = me->netId;
     msg.fromId = -1;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 1;
     msg.effect.target = at->id;
     cm_SendLongMessage(&msg);
@@ -2323,7 +2323,7 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
   msg.type = HE_SCHUTZGELD;
   msg.to = ai_Chars[camp->owner].netId;
   msg.fromId = camp->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[0] = msg.ids[0];
   msg.arg[1] = b->id;
@@ -2615,7 +2615,7 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   party.fight.attackerBld = house != 0 ? house->id : home->id;
   if (kind == TP_FIGHT_CAPTURE)
     party.fight.flags = CM_FIGHT_ASSAULT;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
   netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d, %d guards, %d workers, flags %d, target %d)", line,
                lead->netId, lead->kind, other->netId, other->kind, na, nd, party.fight.flags, party.targetId);
@@ -2693,7 +2693,7 @@ static void tp_Duel(const TPSTEP *st, const char *line) {
   party.flags = TP_FIGHT_FLAGS;
   party.targetId = -1;
   party.used = 2;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
   /* OFFICEDUEL's office holder is wounded to a twentieth of his life (gm_AddHealth's field delta, the message a hit
      sends), so that a hit downs him (cm_DuelShot) after the half hour's healing; the player's shooting skill is the
@@ -2728,7 +2728,7 @@ static void tp_Wedding(const TPSTEP *st, const char *line) {
   party.flags = TP_WEDDING_FLAGS;
   party.targetId = -1;
   party.used = 2;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   gm_AddTime(&party.time, 0, st->args[1], 0);
   netsum_Trace("testplayer: \"%s\" (%u and %u of %d candidates)", line, ai_Chars[ai_PlayerId].netId,
                partner->netId, n);
@@ -2766,7 +2766,7 @@ static void tp_SceneTrial(const TPSTEP *st, const char *line) {
   party.kind = 2;
   party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
   party.targetId = -1;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   gm_AddTime(&party.time, 0, st->args[2], 0);
   netsum_Trace("testplayer: \"%s\" (accuser %u, judge %u of kind %d)", line, c[0]->netId, judge->netId, judge->kind);
   cm_SendNewParty(&party);
@@ -2806,7 +2806,7 @@ static void tp_Scene(const TPSTEP *st, const char *line) {
   party.quiet = 1;
   party.flags = TP_FIGHT_FLAGS;
   party.targetId = -1;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   gm_AddTime(&party.time, 0, st->args[2], 0);
   netsum_Trace("testplayer: \"%s\" (%u and %d of %d candidates)", line, ai_Chars[ai_PlayerId].netId,
                other != 0 ? (int)other->netId : -1, n);
@@ -2916,7 +2916,7 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
   party.targetId = -1;
   party.used = (unsigned char)n;
   party.auction.building = b->id;
-  party.time = ai_Time_rec;
+  party.time = ai_Clock;
   gm_AddTime(&party.time, 0, 0x1e, 0);
   netsum_Trace("testplayer: \"%s\" (building %d, %d bidders)", line, b->id, n);
   cm_SendNewParty(&party);
@@ -3088,7 +3088,7 @@ static void tp_Visit(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (building %d of %d, room %d)", line, b->id, b->owner, room->objId);
   tp_VisitBld = b;
   tp_VisitEntered = 0;
-  tp_VisitUntil = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min) + (unsigned)st->args[2];
+  tp_VisitUntil = testplay_TimeKey(ai_Clock.year, ai_Clock.hour, ai_Clock.min) + (unsigned)st->args[2];
   strncpy(tp_VisitLine, line, sizeof(tp_VisitLine) - 1);
   tp_InDialog = 1;
   sv_SelectPanelObject(b, room->objId, "");
@@ -3105,7 +3105,7 @@ static void tp_VisitFrame(void) {
     tp_VisitEntered = 1;
     netsum_Trace("testplayer: shows building %d", tp_VisitBld->id);
   }
-  if (testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min) < tp_VisitUntil)
+  if (testplay_TimeKey(ai_Clock.year, ai_Clock.hour, ai_Clock.min) < tp_VisitUntil)
     return;
   if (shown == tp_VisitBld) {
     ai_PlayerBuilding = 0;
@@ -3537,7 +3537,7 @@ static void tp_RunDue(int frame) {
 
   if (!tp_On || ai_PlayerId == AI_NO_CHAR || tp_InDialog)
     return;
-  now = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
+  now = testplay_TimeKey(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
   for (;;) {
     if (!tp_HasDue && !testplay_Next(now, &tp_Due))
       return;

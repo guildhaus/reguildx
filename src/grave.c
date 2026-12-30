@@ -366,7 +366,7 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
       ai_NextObjectId++;
       e->id = e->grave->id;
       e->familyId = 0x7fff;
-      e->leaseEnd = (unsigned short)(ai_Time_rec.year + 5);
+      e->leaseEnd = (unsigned short)(ai_Clock.year + 5);
       e->care = 0xff;
       for (k = 0; k < 5; k++)
         e->grave->traits[k] =
@@ -374,7 +374,7 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
       e->grave->office = simrng_Random(9) + 1;
       e->grave->titleLevel = simrng_Random(2) + 1;
       e->grave->nameId = simrng_Random(0x5e) + 1;
-      e->grave->burialYear = ai_Time_rec.year - simrng_Random(4) - 1;
+      e->grave->burialYear = ai_Clock.year - simrng_Random(4) - 1;
       e->grave->sex = simrng_Random(2);
       strncpy(e->grave->family,
               txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + simrng_Random(0x95)], 0xf);
@@ -653,7 +653,7 @@ int gv_Bury(AICHAR *ch, AIBLD *bld, int v, int b) {
 }
 /* 0x4f0240, graveyard order (p: +4 the character, +8 the graveyard building, +0xc the grave size, +0x10 the entry): buries
    the dead character in the graves of that entry, in the first free grave or else the one buried longest ago (GVGRAVE.burialYear):
-   its id, names, skills, offices, sex and portrait and the burial year (ai_Time_rec); returns 0, or a negative reason: -1 no
+   its id, names, skills, offices, sex and portrait and the burial year (ai_Clock); returns 0, or a negative reason: -1 no
    building or one without owner or the town's (ai_TownChar), -2 no graveyard, -3 no graveyard record, -4 the size is not open,
    -6 no character, -7 no such entry or its familyId is not the character's AICHAR.familyId */
 
@@ -715,7 +715,7 @@ int gv_BuryCharacter(int *p) {
   best->titleLevel = c->titleLevel;
   best->nameId = c->professionTitle;
   best->sex = c->sex;
-  best->burialYear = ai_Time_rec.year;
+  best->burialYear = ai_Clock.year;
   best->icon = c->picture;
   return 0;
 }
@@ -741,7 +741,7 @@ int gv_OrderReserveGrave(AICHAR *c, AIBLD *o, int size, short years,
 }
 /* 0x4f0490, graveyard order type 1 (GVORDER m, sent by gv_OrderReserveGrave): reserves the first free entry of the size
    m->size of the graveyard building m->bld for the living character m->chr: the entry gets the character's netId and
-   familyId, runs until ai_Time_rec.year + m->years, its graves are freed; with a price the buyer pays it
+   familyId, runs until ai_Clock.year + m->years, its graves are freed; with a price the buyer pays it
    (gm_AddNegative), the owner gets the size's share of it (gv_SaleShares, gm_AddObjekt) and an owner that is a player
    character (kind 6) other than the buyer is told (ai_NotifySale). Returns 0, or a negative reason as gv_BuryCharacter
    (-5 the size is out of range, -7 no free entry) */
@@ -771,7 +771,7 @@ int gv_ReserveGrave(GVORDER *m) {
       return -7;
     e->id = c->netId;
     e->familyId = c->familyId;
-    e->leaseEnd = m->years + (unsigned short)ai_Time_rec.year;
+    e->leaseEnd = m->years + (unsigned short)ai_Clock.year;
     e->care = 0xff;
     for (i = 0; i < gv_EntryCounts[m->size]; i++)
       e->grave[i].id = -1;
@@ -1084,7 +1084,7 @@ int gv_OrderMoveGrave(AICHAR *c, int to, AIBLD *o, int from, int entry,
    of the graveyard building m->bld, held by the character m->chr (GVENTRY.familyId == AICHAR.familyId), moves to the
    first free entry of the size m->to (gv_FindEntry, gv_EntryIsFree): its dead (GVGRAVE records in use) are packed into
    the free records of the new entry and cleared at the old one; the holder goes over, the new lease runs to
-   ai_Time_rec.year + 10. With a price the character pays it and the owner gets the target size's share (gv_SaleShares).
+   ai_Clock.year + 10. With a price the character pays it and the owner gets the target size's share (gv_SaleShares).
    Returns 0, or a negative reason as gv_BuryCharacter (-6 no such character, -7 no such held entry or no free one) */
 
 int gv_MoveGrave(GVMOVE *m) {
@@ -1142,7 +1142,7 @@ int gv_MoveGrave(GVMOVE *m) {
   src->id = -1;
   dst->familyId = src->familyId;
   src->familyId = 0xffff;
-  dst->leaseEnd = (unsigned short)(ai_Time_rec.year + 10);
+  dst->leaseEnd = (unsigned short)(ai_Clock.year + 10);
   dst->care = 0xff;
   src->leaseEnd = 0xff;
   if (m->price > 0) {
@@ -1588,7 +1588,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
         if (g->id != -1) {
           f = (util_RandomF() + 1.0f) * 0.5f;
           t = (int)(f * (gv_GraveWear[e->size] * ((float)e->care / 255.0f)));
-          if (t <= 0 || ((gv_EntryIndex(bld->yard, e) ^ ai_Time_rec.year) & 1) != 0)
+          if (t <= 0 || ((gv_EntryIndex(bld->yard, e) ^ ai_Clock.year) & 1) != 0)
             goto next;
           gv_OrderAdjustEntry(bld, e->size, gv_EntryIndex(bld->yard, e), -t);
           goto next;
@@ -1602,17 +1602,17 @@ void gv_GraveyardTurn(AIBLD *bld) {
       size = e->size;
       t = (int)(f * (gv_GraveWear[size] * ((float)e->care / 255.0f)));
       if (t > 0 &&
-          ((gv_EntryIndex((yard = bld->yard), e) ^ ai_Time_rec.year) & 1) == 0) {
+          ((gv_EntryIndex((yard = bld->yard), e) ^ ai_Clock.year) & 1) == 0) {
         gv_OrderAdjustEntry(bld, size, gv_EntryIndex(yard, e), -t);
       }
       if (pl == 0)
         goto next;
-      if (c != pl && ai_Time_rec.year % 4 == (c->netId & 3) &&
+      if (c != pl && ai_Clock.year % 4 == (c->netId & 3) &&
           (float)e->care / 255.0f < 0.66f) {
         cm_SendRelations(pl->netId, c->netId, -5 - util_Random(0x10), 1);
         nrel++;
       }
-      if (e->leaseEnd != ai_Time_rec.year)
+      if (e->leaseEnd != ai_Clock.year)
         goto next;
       price = gv_LeasePrice(c, e->care, e->size, 0, &share);
       if (c == pl) {
@@ -1622,7 +1622,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
         m.to = c->netId;
         m.fromId = bld->id;
         m.type = HE_GRABPACHT;
-        m.time = ai_Time_rec;
+        m.time = ai_Clock;
         m.flags = 9;
         m.lease.bld = bld->id;
         m.lease.size = e->size;

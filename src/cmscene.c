@@ -2988,7 +2988,7 @@ void cm_RunDuel(CMPARTY *m) {
     cm_LoadEventScene(sc[v]);
     cm_DuelInitVariants(10);
     cm_ApplySeason();
-    k = gm_ClockSeason(&ai_Time_rec);
+    k = gm_ClockSeason(&ai_Clock);
     if (k == 3)
       k = 0;
     else if (k == 0 || k == 2)
@@ -4199,7 +4199,7 @@ int cm_DeathSceneCheck(CMPARTY *m) {
   return 1;
 }
 /* 0x4e1250, a death (the scene callback of the death event, kind 8) of m->members[0]: the light set by the hour (the
-   first of the hours 8 / 10 / 12 / 15 / 18 / 20 above ai_Time_rec.hour, 6 after 20), the track "AmKuehlenGrabe", the sample
+   first of the hours 8 / 10 / 12 / 15 / 18 / 20 above ai_Clock.hour, 6 after 20), the track "AmKuehlenGrabe", the sample
    bank "tod.sbf", the scene "Tod.ed3" with the sky "Sky_Schoen_02" and "cutscenes\\tod\\enter_TOD.esc"; unless a click ends
    a pause: the voices "_TOD_HS" 0, 2 .. 6 queued with their delays, then the fog faded in over 0x339 ticks; the bells
    "GLOCKEN_r". Then: with an adult relative (gm_HasAdultRelative) the player whose person (flags +0x1cc: 1 without 2) may
@@ -4224,7 +4224,7 @@ void cm_RunDeath(CMPARTY *m) {
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
   for (i = 0; i < 6; i++) {
-    if (ai_Time_rec.hour < hours[i]) {
+    if (ai_Clock.hour < hours[i]) {
       stage = i;
       break;
     }
@@ -4344,7 +4344,7 @@ void cm_RunBankruptcy(CMPARTY *m) {
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
   for (i = 0; i < 6; i++) {
-    if (ai_Time_rec.hour < hours[i]) {
+    if (ai_Clock.hour < hours[i]) {
       stage = i;
       break;
     }
@@ -4869,7 +4869,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
   }
   log->won = 1;
   price = a->req.bids[a->best];
-  year = ai_Time_rec.year;
+  year = ai_Clock.year;
   holder = 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].officeKind == 0xb) {
@@ -5188,7 +5188,7 @@ void cm_LoadEventScene(char *name) {
   if (cm_RunningParty->flags & CM_PARTYF_CINEMASCOPE) {
     d2_ClearSurface(d2_ScreenSurf);
   }
-  if (gm_ClockSeason(&ai_Time_rec) == 3)
+  if (gm_ClockSeason(&ai_Clock) == 3)
     sv_UpdateSkyColors();
   k = cm_SceneDepth + 1;
   evt_NoGroup = -2;
@@ -5441,7 +5441,7 @@ void cm_EndSpecialTrack(void) {
 /* 0x4e3650, sets the object tables 0x5fb5b0 up with the two 0xc0 byte callbacks 0x512de0 / 0x512e40 (0x438e60) after 0x4fe350, then 0x5128d0 */
 
 void cm_ApplySeason(void) {
-  gm_ClockSeason(&ai_Time_rec);
+  gm_ClockSeason(&ai_Clock);
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_PlantTextureSetHook);
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_TextureSetHook);
   init_SetSeasonTextures();
@@ -5926,11 +5926,11 @@ static int cm_PartyOwed(CMPARTY *p) {
     return 0;
   soon = p->time;
   gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
-  if (gm_CompareTime(&ai_Time_rec, &soon) <= 0)
+  if (gm_CompareTime(&ai_Clock, &soon) <= 0)
     return 0;
   if (p->runsHere != 0)
     return 1;
-  if (gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
+  if (gm_CompareTime(&ai_Clock, &p->time) <= 0)
     return 0;
   if (cm_KindsArr[p->kind].check == 0)
     return 1;
@@ -5999,7 +5999,7 @@ static void cm_DecideParty(CMPARTY *p) {
   soon = p->time;
   gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
   if (h == 0 || !AICHAR_IS_HUMAN(h->kind) || ai_HumanLeft(h) || p->ready != 0 ||
-      gm_CompareTime(&ai_Time_rec, &soon) <= 0)
+      gm_CompareTime(&ai_Clock, &soon) <= 0)
     return;
   ready = cm_CutsceneReady(p);
   if (ready == CM_READY_AGAIN)
@@ -6418,7 +6418,7 @@ static void cm_StepPartyRun(CMPARTY *p) {
   int i;
 
   if (r->stage == CM_RUN_NONE) {
-    if (p->used == 0 || (p->flags & CM_PARTYF_RUNNING) || gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
+    if (p->used == 0 || (p->flags & CM_PARTYF_RUNNING) || gm_CompareTime(&ai_Clock, &p->time) <= 0)
       return;
     /* every fight's slot taken (cmfight.c CM_FIGHTS), or a fighter still in another fight: it waits */
     if (p->kind == CM_PARTY_FIGHT && !cm_FightCanOpen(p))

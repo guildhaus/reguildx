@@ -148,7 +148,7 @@ typedef struct GMTOWN {
                  writes 0x20 bytes of it) */
   char townName
       [0x20]; /* 0x20, the town's name the datelines print before the date (hst.c's
-                 "%s, %i %s %i", the statistics panel's text 0x1f0e with ai_Time_rec) */
+                 "%s, %i %s %i", the statistics panel's text 0x1f0e with ai_Clock) */
   int mapX; /* 0x40, "KartenPosition": the town's place on the map (am.c 0x4948f0 measures */
   int mapY; /* 0x44   gm_MapDistance from it to the other slots' places; the save header keeps both) */
   signed char

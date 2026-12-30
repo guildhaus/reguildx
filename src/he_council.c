@@ -291,7 +291,7 @@ int he_RegisterEventTypeA2(void) {
 #define HE_COUNCIL_HOUR 0xa
 
 /* 0x573280, the alloc of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4) or
-   while the hour (ai_Time_rec.hour) is 0xa or less; else the due clock AIJOB.end = now + 24 hours (0x4fe140), its hour 0xa,
+   while the hour (ai_Clock.hour) is 0xa or less; else the due clock AIJOB.end = now + 24 hours (0x4fe140), its hour 0xa,
    minute and second 0, stage 0.
    @original the day is added to the new record's cleared clock, not to now: a record made after the year 0 runs its
    first stage at the next minute's pass, and the cycle takes its hours from its stage 4 on.
@@ -299,7 +299,7 @@ int he_RegisterEventTypeA2(void) {
 
 void he_AllocCouncil(AIJOB *e) {
 
-  if (ai_Time_rec.hour <= HE_COUNCIL_HOUR)
+  if (ai_Clock.hour <= HE_COUNCIL_HOUR)
     return;
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = HE_COUNCIL_HOUR;

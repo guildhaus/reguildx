@@ -277,7 +277,7 @@ AIJOB *lc_ProductionJob(AIBLD *bld, AIOBJ *store, int good) {
   else
     msg.to = ai_Chars[ai_PlayerId].netId;
   msg.fromId = bld->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.itemId = (unsigned short)good;
   msg.nIds = 0;
   msg.reserved14 = 0;
@@ -566,7 +566,7 @@ void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
       amount = job->rank2Count + job->rank1Count;
       total = (float)gm_MinutesBetween(&job->start, &job->end);
       d2_Objs_ptr[ai_ProdColumns_arr[c].pic].fillFraction =
-          (float)gm_MinutesBetween(&job->start, &ai_Time_rec) / total;
+          (float)gm_MinutesBetween(&job->start, &ai_Clock) / total;
     } else {
       if (ai_ProdColumns_arr[c].bar != -1) {
         d2_RemoveObj(ai_ProdColumns_arr[c].bar);
@@ -730,8 +730,8 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
       amount = 0;
     } else {
       pic = 0;
-      season = gm_ClockSeason(&ai_Time_rec);
-      hour = ai_Time_rec.hour;
+      season = gm_ClockSeason(&ai_Clock);
+      hour = ai_Clock.hour;
       if ((float)hour >= gm_DayStartHours[season] &&
           (float)hour < gm_DayEndHours[season] && job->kind == HE_PRODUKTION &&
           job->argc8 == 0)
@@ -2277,7 +2277,7 @@ void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model)
   msg.type = HE_GEBAEUDE_BAUEN;
   msg.flags = 2;
   msg.fromId = msg.to = ai_Chars[ai_PlayerId].netId;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   if (group == LC_BUILD_GROUP_TOWN)
     msg.build.owner = ai_TownChar->netId;
   else
@@ -2601,7 +2601,7 @@ void ai_GameFrame(void) {
   int minY;
   int i;
 
-  season = gm_ClockSeason(&ai_Time_rec);
+  season = gm_ClockSeason(&ai_Clock);
   d3t_BoxCornerIdx = -1;
   init_AfterTownShown();
   if (init_TerrainDivide != 0) {
@@ -2643,8 +2643,8 @@ void ai_GameFrame(void) {
       lc_PlayerInJail();
     sv_UpdateCamera();
     if (mode == 0) {
-      if ((float)ai_Time_rec.hour < gm_DayStartHours[season] ||
-          (float)ai_Time_rec.hour >= gm_DayEndHours[season]) {
+      if ((float)ai_Clock.hour < gm_DayStartHours[season] ||
+          (float)ai_Clock.hour >= gm_DayEndHours[season]) {
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
           if (b->smokeEffect != -1) {
             e = evt_FindById(b->smokeEffect);
@@ -2656,8 +2656,8 @@ void ai_GameFrame(void) {
         mode = 1;
       }
     } else if (mode == 1) {
-      if ((float)ai_Time_rec.hour >= gm_DayStartHours[season] &&
-          (float)ai_Time_rec.hour < gm_DayEndHours[season]) {
+      if ((float)ai_Clock.hour >= gm_DayStartHours[season] &&
+          (float)ai_Clock.hour < gm_DayEndHours[season]) {
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
           if (b->smokeEffect == -1)
             sv_UpdateChimneySmoke(b);
@@ -2665,8 +2665,8 @@ void ai_GameFrame(void) {
         mode = 2;
       }
     } else if (mode == 2) {
-      if ((float)ai_Time_rec.hour < gm_DayStartHours[season] ||
-          (float)ai_Time_rec.hour >= gm_DayEndHours[season]) {
+      if ((float)ai_Clock.hour < gm_DayStartHours[season] ||
+          (float)ai_Clock.hour >= gm_DayEndHours[season]) {
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
           if (b->smokeEffect != -1) {
             e = evt_FindById(b->smokeEffect);
@@ -2793,7 +2793,7 @@ static void lc_TechOrder(AIBLD *b, AIOBJ *rec, int good, AIMSG *msg) {
   msg->flags = 1;
   msg->to = ai_Chars[b->masterId].netId;
   msg->fromId = b->id;
-  msg->time = ai_Time_rec;
+  msg->time = ai_Clock;
   if (ai_Goods[good].type == 6) {
     msg->type = HE_OBJEKT_BAUEN;
     msg->arg[0] = b->id;
@@ -3135,7 +3135,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             msg.fromId = bld->id;
             msg.nIds = 0;
             msg.reserved14 = 0;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.flags = 1;
             msg.arg[0] = bld->id;
             msg.arg[1] = room->objId;
@@ -3158,7 +3158,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             msg.fromId = bld->id;
             msg.nIds = 0;
             msg.reserved14 = 0;
-            msg.time = ai_Time_rec;
+            msg.time = ai_Clock;
             msg.flags = 1;
             msg.itemId = (unsigned short)ai_ProdColumns_arr[c].good;
             msg.arg[1] = bld->id;
@@ -3334,7 +3334,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
           msg.flags = 1;
           msg.to = ai_Chars[bld->owner].netId;
           msg.fromId = bld->id;
-          msg.time = ai_Time_rec;
+          msg.time = ai_Clock;
           msg.itemId = (unsigned short)ai_ProdColumns_arr[c].good;
           msg.arg[3] = bld->id;
           msg.arg[5] = store->objId;
@@ -3501,7 +3501,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
               msg.fromId = bld->id;
               msg.nIds = 0;
               msg.reserved14 = 0;
-              msg.time = ai_Time_rec;
+              msg.time = ai_Clock;
               msg.itemId = (unsigned short)ai_ProdColumns_arr[c].good;
               msg.flags = 1;
               msg.arg[1] = -1;
@@ -3916,7 +3916,7 @@ int ai_BreakInCallback(char *place, char *same) {
         msg.type = HE_UEBERFALL;
         msg.to = ai_Chars[bld->owner].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 2;
         strcpy((char *)msg.arg,
                place); /* 0x58: the place's name (the event's place) */
@@ -3998,7 +3998,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
         msg.type = HE_ANGRIFF;
         msg.to = ai_Chars[bld->owner].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = target->id;
         msg.arg[1] = bld->id;
@@ -4120,7 +4120,7 @@ int ai_BribeCallback(AIBLD *place, AIBLD *target) {
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = ai_PlayerBuilding != 0 ? ai_PlayerBuilding->id
                                           : ai_FallbackBuilding->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.flags = 2;
       msg.arg[1] = target->id;
       msg.arg[4] = ai_PlayerBuilding != 0 ? ai_PlayerBuilding->id
@@ -4759,7 +4759,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
         msg.flags = 1;
         msg.to = ai_Chars[bld->owner].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.goodsOrder.item = (unsigned short)goods[sel];
         msg.goodsOrder.obj = room->objId;
         picked = 0;
@@ -4890,7 +4890,7 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
         msg.flags = 1;
         msg.to = ai_Chars[bld->owner].netId;
         msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         msg.goodsOrder.item = (unsigned short)goods[sel];
         msg.goodsOrder.room =
             room->objId; /* the message 0x15 carries the room at 0x60 (room), not at 0x5c (obj) as 0x14 */
@@ -5279,7 +5279,7 @@ void ai_FeastContact(AIBLD *bld, AIOBJ *room) {
    txt_Ptrs[TXT_MN_GELIEBTE_BTN_CANCEL] / [0x1a5d]). The window closes (sv_PopRequest) once she or her event is gone or on a right click.
    The first button asks (0x1a57, or 0x1a58 for a female player) and then sends the event with its end time now and
    the year stamped (cm_SendExSetHE 1) and waits for its slot. The second, enabled once a year (the event's
-   loverAffairYear against the year of ai_Time_rec), picks a character in the amount menu (mode 0x20400, the gypsy
+   loverAffairYear against the year of ai_Clock), picks a character in the amount menu (mode 0x20400, the gypsy
    filter, kind 6; title 0x1a5a), asks (0x1a5b) and, the player paying 2, sends the event with the year stamped
    (cm_SendExSetHE 3), takes the 2 off the player's money and lowers the picked character's relation to her by 0x21
    (player: the player's record). The port's: both buttons are player commands (pcmd.h pcmd_LoverEnd,
@@ -5335,7 +5335,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
       alive = 1;
     else
       alive = 0;
-    if (alive && ev->loverAffairYear < ai_Time_rec.year) /* once a year */
+    if (alive && ev->loverAffairYear < ai_Clock.year) /* once a year */
       d2_SetObjEnabled(affair, 1);
     else
       d2_SetObjEnabled(affair, 0);
@@ -5544,7 +5544,7 @@ void lc_TakeMasterExam(AICHAR *ch) {
   msg.fromId = -1;
   msg.flags = 9;
   msg.arg[0] = ch->netId;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   gm_AddTime(&msg.time, 2, 0, 0);
   cm_SendLongMessage(&msg);
 }
@@ -6138,7 +6138,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
   d2_SetForm(win, 1);
   d2_SetPointerSprite(0, 0);
   io_PrintText(TXT_WS_INTRO);
-  if (util_RandomF() < fin->tavernChance && ai_Time_rec.hour > 0xb &&
+  if (util_RandomF() < fin->tavernChance && ai_Clock.hour > 0xb &&
       money >= 10000) {
     d2_SetForm(win, 2);
     io_PrintText(TXT_WS_INTRO_START);
@@ -6151,7 +6151,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
     d2_SetForm(win, 2);
     io_PrintText(TXT_WS_INTRO_NO_OPPONENT);
     leave = 1;
-    if (ai_Time_rec.hour > 0xb)
+    if (ai_Clock.hour > 0xb)
       fin->tavernChance = fin->tavernChance * 0.66f - 0.02f;
   }
   d2_ClickId = -1;
@@ -6659,7 +6659,7 @@ void ai_DarkCornerMenu(AIBLD *bld, AIOBJ *room, AIOBJ *corner) {
       io_PrintText((intptr_t)"$C");
       if (found)
         io_PrintText(TXT_MN_DUNKLE_ECKE_STATUS + 1);
-      else if (corner->corner.cornerYear < ai_Time_rec.year)
+      else if (corner->corner.cornerYear < ai_Clock.year)
         ctl = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_DUNKLE_ECKE_STATUS));
     }
     if (d2_ClickId != -1 && d2_PointerObj == ctl) {
@@ -6668,7 +6668,7 @@ void ai_DarkCornerMenu(AIBLD *bld, AIOBJ *room, AIOBJ *corner) {
       msg.flags = 2;
       msg.to = ai_Chars[ai_PlayerId].netId;
       msg.fromId = bld->id;
-      msg.time = ai_Time_rec;
+      msg.time = ai_Clock;
       msg.arg[1] = bld->id;
       msg.arg[2] = room->objId;
       cm_SendLongMessage(&msg);
@@ -7351,7 +7351,7 @@ int lc_TakeCredit(AIBLD *bank, AICHAR *c, const ORDCREDIT *offer) {
   msg.type = HE_KREDIT;
   msg.to = ai_Chars[bank->owner].netId;
   msg.fromId = bank->id;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.flags = 0x12;
   msg.arg[0] = bank->id;
   msg.arg[1] = c->netId;
@@ -8867,8 +8867,8 @@ int ai_IsBuildingOpen(AIBLD *b, unsigned int *open, unsigned int *close) {
         *open = ai_OpeningHours[i].open;
       if (close != 0)
         *close = ai_OpeningHours[i].close;
-      if (ai_Time_rec.hour >= ai_OpeningHours[i].open &&
-          ai_Time_rec.hour < ai_OpeningHours[i].close)
+      if (ai_Clock.hour >= ai_OpeningHours[i].open &&
+          ai_Clock.hour < ai_OpeningHours[i].close)
         return 1;
       return 0;
     }
@@ -8906,7 +8906,7 @@ int ai_MayEnterBuilding(AIBLD *b) {
   if (ai_IsBuildingOpen(b, &open, &close) != 0)
     return 1;
   strcpy(title, txt_Ptrs[TXT_OZ_UEBERSCHRIFT]);
-  if ((int)ai_Time_rec.hour < (int)open) {
+  if ((int)ai_Clock.hour < (int)open) {
     if (cls == 3 || cls == 5)
       txt_Format(msg, TXT_OZ_ZU_FRUEH_STADT, b);
     else

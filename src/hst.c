@@ -993,7 +993,7 @@ int ai_CommandFest(HSTLIST *row, int slot, char *fmt) {
     /* clang-format off */
     msg.thiefClass = 0;     /* @original a byte store at 0x58 (the field's name is the thief message's) */
     /* clang-format on */
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.time.hour = 12;
     msg.time.min = 0;
     cm_SendLongMessage(&msg);
@@ -1012,7 +1012,7 @@ int ai_CommandSiegeStart(HSTLIST *row, int slot, char *fmt) {
   (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_MEISTER_PRUEFUNG_ANGEBOT;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.fromId = -1;
   msg.time.hour = 8;
   msg.time.min = 0;
@@ -1041,7 +1041,7 @@ int ai_CommandUprising(HSTLIST *row, int slot, char *fmt) {
   msg.fromId = -1;
   msg.flags = 1;
   msg.arg[0] = 1;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1065,7 +1065,7 @@ int ai_CommandFire(HSTLIST *row, int slot, char *fmt) {
   msg.disaster.target = -1;
   msg.flags = 1;
   msg.disaster.radius = 1000;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 7;
   cm_SendLongMessage(&msg);
   return 1;
@@ -1086,7 +1086,7 @@ int ai_CommandTornado(HSTLIST *row, int slot, char *fmt) {
   msg.disaster.target = -1;
   msg.flags = 2;
   msg.disaster.radius = 1000;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 16;
   cm_SendLongMessage(&msg);
   return 1;
@@ -1319,7 +1319,7 @@ int ai_CommandExecution(HSTLIST *row, int k, char *fmt) {
       party.members[i] = -1;
     party.used = (unsigned char)n;
     party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
-    party.time = ai_Time_rec;
+    party.time = ai_Clock;
     gm_AddTime(&party.time, 0x18, 0, 0);
     party.time.hour = 10;
     cm_SendNewParty(&party);
@@ -1464,8 +1464,8 @@ int ai_CommandLawChange(HSTLIST *row, int slot, char *fmt) {
    Match-base session: the name array order {KATHOLISCH, EVANGELISCH} (the original copies KATHOLISCH from
    ds:0x601c20 into the lower slot [esp+0x14], so the KATHOLISCH word counts the 1s), the float product
    (float)cnt * p (the original's fild + fimul, an integer imul has no fimul and grows the frame by 8), the
-   d1-before-d2 declaration order, the two zero stores as memset of a 4-byte buffer, and msg.time = ai_Time_rec
-   (byte-identical to msg.time = ai_Time_rec) are the fixes; 165 -> 6 differing
+   d1-before-d2 declaration order, the two zero stores as memset of a 4-byte buffer, and msg.time = ai_Clock
+   (byte-identical to msg.time = ai_Clock) are the fixes; 165 -> 6 differing
    instructions. Q1 has evidence, Q2..Q7 pass.
    */
 
@@ -1543,7 +1543,7 @@ int ai_CommandFaithChange(HSTLIST *row, int slot, char *fmt) {
   msg.flags = 2;
   msg.arg[0] = n;
   msg.arg[1] = m;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1564,7 +1564,7 @@ int ai_CommandRiot(HSTLIST *row, int slot, char *fmt) {
   msg.fromId = -1;
   msg.flags = 1;
   msg.arg[0] = 0;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1596,7 +1596,7 @@ int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt) {
   msg.fromId = -1;
   msg.flags = 2;
   msg.arg[0] = 4;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1698,7 +1698,7 @@ int ai_CommandMercenariesPlunder(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   (void)fmt;
-  t = ai_Time_rec;
+  t = ai_Clock;
   memset(&msg, 0, sizeof(msg));
   t.min = 0;
   for (i = 0; i < 0x300; i++) {
@@ -1726,7 +1726,7 @@ int ai_CommandMercenariesMaraud(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   (void)fmt;
-  t = ai_Time_rec;
+  t = ai_Clock;
   memset(&msg, 0, sizeof(msg));
   t.min = 0;
   for (i = 0; i < 0x300; i++) {
@@ -1788,7 +1788,7 @@ int ai_CommandViewDonation(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   (void)fmt;
-  t = ai_Time_rec;
+  t = ai_Clock;
   t.hour = 12;
   t.min = 0;
   n = 0;
@@ -1817,7 +1817,7 @@ int ai_CommandParticipation(HSTLIST *row, int slot, char *fmt) {
   (void)row;
   (void)slot;
   (void)fmt;
-  t = ai_Time_rec;
+  t = ai_Clock;
   t.hour = 10;
   t.min = 0;
   n = 0;
@@ -1878,7 +1878,7 @@ int ai_CommandComments(HSTLIST *row, int slot, char *fmt) {
       cm_SendLongMessage(&msg);
       return 1;
     }
-    if (day[0] > ai_Time_rec.year)
+    if (day[0] > ai_Clock.year)
       break;
     pos += 6;
     if (!hst_ParseDate(pos, 4, day, name))
@@ -1905,7 +1905,7 @@ int ai_CommandPlague(HSTLIST *row, int slot, char *fmt) {
   msg.arg[0] = n;
   msg.fromId = -1;
   msg.flags = 2;
-  msg.time = ai_Time_rec;
+  msg.time = ai_Clock;
   msg.time.hour = 11;
   cm_SendLongMessage(&msg);
   return 1;
@@ -2690,7 +2690,7 @@ int hst_NextEvent(char *name, char *out) {
       hst_TextsOn = 0;
       return 4;
     }
-    d = ai_Time_rec.year - year[0];
+    d = ai_Clock.year - year[0];
     if (d == 1) {
       r = d;
       hst_ParseText_Real(out, hst_TextCurrent + 1);
@@ -2771,7 +2771,7 @@ int hst_NextEventCmd(char *name, char *out, int cmd) {
       hst_TextsOn = r; /* 0: the texts end at an entry without a date */
       return 4;
     }
-    d = ai_Time_rec.year - year[0];
+    d = ai_Clock.year - year[0];
     if (d == 1) {
       r = d;
       if (!hst_ParseEventText(out, hst_TextCurrent, cmd))

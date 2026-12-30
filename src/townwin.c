@@ -398,7 +398,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
         msg.to = me->netId;
         msg.fromId = -1;
         msg.flags = 9;
-        msg.time = ai_Time_rec;
+        msg.time = ai_Clock;
         if (ai_TutorialOff() == 0)
           gm_AddTime(&msg.time, 0, 5, 0);
         else
@@ -1429,7 +1429,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
     sv_FitForm(d2_LastWindow);
     d2_SetForm(win, 1);
     io_PrintText(TXT_MN_BESITZERTAUFE_MENU, me->id, price,
-                 (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) - me->faith + 1);
+                 (ai_Clock.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) - me->faith + 1);
     d2_SetForm(win, 2);
     textId = io_PrintText(TXT_MN_BESITZERTAUFE_MENU + 1);
     convertBtn = d2_GetWinObj(win, 2, textId);
@@ -1457,14 +1457,14 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
               }
             }
             txt_Format(buf, TXT_MN_BESITZERTAUFE_FB_ANDERE, me->id, bld,
-                       (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) + faith);
+                       (ai_Clock.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) + faith);
             for (i = 0; i < 768; i++) {
               c = &ai_Chars[i];
               if (c->netId != me->netId && AICHAR_IS_HUMAN(c->kind))
                 he_ShowNews(c->netId, -1, buf, 0, 0x5fe, 0);
             }
             txt_Format(buf, TXT_MN_BESITZERTAUFE_FB_ICH,
-                       (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517
+                       (ai_Clock.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517
                                              : TXT_MN23_TAUFE_SUB) +
                            faith);
             sv_MessageBox((intptr_t)buf, 0);
@@ -1495,7 +1495,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
   d2_SetForm(win, 1);
   io_PrintText(
       TXT_MN_TAUFE_MENU, me->id, price,
-      (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) +
+      (ai_Clock.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) +
           owner->faith);
   d2_SetForm(win, 2);
   textId = io_PrintText(TXT_MN_TAUFE_MENU + 1);
@@ -1519,7 +1519,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
             he_ShowNews(owner->netId, -1, buf, 0, 0x5ff, 0);
           }
           txt_Format(buf, TXT_MN_TAUFE_FB,
-                     (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517
+                     (ai_Clock.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517
                                            : TXT_MN23_TAUFE_SUB) +
                          owner->faith);
           sv_MessageBox((intptr_t)buf, 0);
@@ -1739,7 +1739,7 @@ void ai_SermonWindow(AIBLD *bld) {
   ev = he_FindEvent(2, 0, HE_GOTTESDIENST, 3, bld->id);
   if (ev == 0) {
     msg.type = HE_GOTTESDIENST;
-    msg.time = ai_Time_rec;
+    msg.time = ai_Clock;
     msg.flags = 2;
     msg.to = ai_TownChar->netId;
     msg.fromId = bld->id;

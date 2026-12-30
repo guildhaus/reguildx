@@ -11,10 +11,12 @@
 //! - a field `generation: u16`, when it is the element of a global table: a Ref can name it (ref.zig), and C gets
 //!   `<prefix><Type>Of(ref)` (the record or null), `<prefix><Type>Ref(p)` (none for null) and `<prefix><Type>Retire(p)`
 //!   (a freed record's slot: its references stop resolving), the prefix the table's up to its first '_'.
+//! - `c_pack`: C's `#pragma pack` of its typedef, the layout its Zig fields' `align` gives (layout.zig);
+//! - `c_by_value`: C records outside the World hold it by value, so that their translation for Zig needs its fields.
 //! An enum declares `c_prefix` for its values' defines.
 //!
 //! With WORLD_OPAQUE defined (the translation of C's headers for Zig, which takes the records from the Zig types
-//! themselves) the header declares the record types only by their tags.
+//! themselves) the header declares the record types only by their tags, but for those held by value.
 
 const std = @import("std");
 const layout = @import("layout.zig");
@@ -40,24 +42,21 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     try w.writeAll("#define WORLD_REF_NONE 0u\n#define WORLD_REF_FREED 0xffffffffu\n");
     inline for (records) |T| if (comptime referable(T, globals) != null)
         try w.print("typedef unsigned int {s}_REF;\n", .{T.c_name});
-    try w.writeAll("\n#ifdef WORLD_OPAQUE\n");
-    inline for (records) |T| if (comptime isRecord(T))
-        try w.print("typedef {s} {s} {s};\n", .{ keyword(T), T.c_name, T.c_name });
     // the records' natural layout, also where an includer has a narrower packing in force
-    try w.writeAll("#else\n#include <stddef.h>\n#pragma pack(push, 8)\n");
+    try w.writeAll("\n#include <stddef.h>\n#pragma pack(push, 8)\n");
+    inline for (records) |T| if (comptime byValue(T)) try writeRecord(w, T, false);
+    try w.writeAll("#pragma pack(pop)\n");
+    try w.writeAll("\n#ifdef WORLD_OPAQUE\n");
+    inline for (records) |T| if (comptime isRecord(T) and !byValue(T))
+        try w.print("typedef {s} {s} {s};\n", .{ keyword(T), T.c_name, T.c_name });
+    try w.writeAll("#else\n#pragma pack(push, 8)\n");
     inline for (records) |T| switch (@typeInfo(T)) {
         .@"enum" => |e| {
             try w.writeByte('\n');
             inline for (e.field_names, e.field_values) |name, value|
                 try w.print("#define {s}{s} {d}\n", .{ T.c_prefix, comptime upper(name), value });
         },
-        else => {
-            try w.print("\ntypedef {s} {s} {{\n", .{ keyword(T), T.c_name });
-            try writeFields(w, T, 1);
-            try w.print("}} {s};\n", .{T.c_name});
-            try w.print("_Static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ T.c_name, layout.sizeOf(T), T.c_name });
-            try writeAsserts(w, T, T, "", 0);
-        },
+        else => if (comptime byValue(T)) try writeAsserts(w, T) else try writeRecord(w, T, true),
     };
     try w.writeAll("#pragma pack(pop)\n\n");
     inline for (globals) |g| {
@@ -67,6 +66,29 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     inline for (globals) |g| if (comptime tableRecord(g.T)) |T| if (comptime referable(T, globals) != null)
         try writeAccessors(w, T, g);
     try w.writeAll("#endif\n\n#endif\n");
+}
+
+/// the typedef of the record T, with its asserts when `asserts`
+fn writeRecord(w: *Writer, comptime T: type, asserts: bool) Writer.Error!void {
+    if (@hasDecl(T, "c_pack")) try w.print("#pragma pack(push, {d})\n", .{T.c_pack});
+    try w.print("\ntypedef {s} {s} {{\n", .{ keyword(T), T.c_name });
+    try writeFields(w, T, 1);
+    try w.print("}} {s};\n", .{T.c_name});
+    if (@hasDecl(T, "c_pack")) try w.writeAll("#pragma pack(pop)\n");
+    if (asserts) try writeAsserts(w, T);
+}
+
+fn writeAsserts(w: *Writer, comptime T: type) Writer.Error!void {
+    try w.print("_Static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ T.c_name, layout.sizeOf(T), T.c_name });
+    try writeOffsetAsserts(w, T, T, "", 0);
+}
+
+/// a record whose full typedef the translation for Zig sees too; what it holds must be so too
+fn byValue(comptime T: type) bool {
+    if (!named(T) or !@hasDecl(T, "c_by_value")) return false;
+    for (collect(T, &.{})) |F| if (F != T and isRecord(F) and !byValue(F))
+        @compileError(@typeName(T) ++ " is held by value, so is " ++ @typeName(F));
+    return true;
 }
 
 fn isRecord(comptime T: type) bool {
@@ -226,7 +248,7 @@ fn writeFields(w: *Writer, comptime T: type, depth: usize) Writer.Error!void {
 }
 
 /// the offsets of R's fields that T holds at base, by their C paths from prefix on
-fn writeAsserts(
+fn writeOffsetAsserts(
     w: *Writer,
     comptime R: type,
     comptime T: type,
@@ -240,7 +262,7 @@ fn writeAsserts(
         if (!anon)
             try w.print("_Static_assert(offsetof({0s}, {1s}) == {2d}, \"{0s}.{1s}\");\n", .{ R.c_name, path, offset });
         if (comptime isRecord(F) and !named(F))
-            try writeAsserts(w, R, F, if (anon) prefix else path ++ ".", offset);
+            try writeOffsetAsserts(w, R, F, if (anon) prefix else path ++ ".", offset);
     }
 }
 
@@ -309,4 +331,25 @@ test "write: a record, its asserts, its table and accessors" {
             return error.TestUnexpectedResult;
         }
     }
+}
+
+test "write: a record of C's pack, held by value outside the World" {
+    const Clock = extern struct {
+        pub const c_name = "TESTCLOCK";
+        pub const c_pack = 2;
+        pub const c_by_value = true;
+        a: i32 align(2),
+        b: u16,
+        c: i32 align(2),
+    };
+    var buf: [4096]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try write(&w, "the test", &.{.{ .c_name = "t_Clock", .T = Clock }});
+    const h = w.buffered();
+    const opaque_at = std.mem.indexOf(u8, h, "#ifdef WORLD_OPAQUE").?;
+    const typedef_at = std.mem.indexOf(u8, h, "#pragma pack(push, 2)\n\ntypedef struct TESTCLOCK {").?;
+    try std.testing.expect(typedef_at < opaque_at);
+    const assert_c = "_Static_assert(offsetof(TESTCLOCK, c) == 6, \"TESTCLOCK.c\");";
+    try std.testing.expect(std.mem.indexOf(u8, h, assert_c) != null);
+    try std.testing.expect(std.mem.indexOf(u8, h, "typedef struct TESTCLOCK TESTCLOCK;") == null);
 }

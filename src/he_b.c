@@ -304,11 +304,11 @@ void he_RunExtraction(AIJOB *ev) {
             (float)((gm_MeanLiking(owner->id, 8, ev->ids) - 0.5) * 0.25);
       ev->extractionMinutes = 0;
     }
-    n = gm_WorkMinutesBetween(&ev->workClock, &ai_Time_rec, 0);
+    n = gm_WorkMinutesBetween(&ev->workClock, &ai_Clock, 0);
     if (n > 0)
       ev->extractionMinutes += n;
     factor += ev->extractionRate;
-    while (gm_CompareTime(&ev->end, &ai_Time_rec) < 0) {
+    while (gm_CompareTime(&ev->end, &ai_Clock) < 0) {
       good = (&ai_Goods[ev->extractionGood]);
       amount = (float)ev->extractionWorkLeft;
       n = gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
@@ -612,7 +612,7 @@ void he_RunProduktion(AIJOB *ev) {
       p->productionRate = (gm_MeanLiking(bld->owner, 8, ev->ids) - 0.5) * 0.25;
       p->productionMinutes = 0;
     }
-    n = gm_WorkMinutesBetween(&ev->workClock, &ai_Time_rec, 0);
+    n = gm_WorkMinutesBetween(&ev->workClock, &ai_Clock, 0);
     if (n > 0)
       p->productionMinutes += n;
     f = ((bld->marks & AIBLD_FL_STAFF_BONUS ? f + 0.1f : f) + p->productionRate +
@@ -657,7 +657,7 @@ void he_RunProduktion(AIJOB *ev) {
         }
         ev->workClock = ev->end;
       }
-      while (gm_CompareTime(&ev->end, &ai_Time_rec) < 0) {
+      while (gm_CompareTime(&ev->end, &ai_Clock) < 0) {
         g = (&ai_Goods[p->productionGood]);
         p->productionWorkLeft = p->productionWorkLeft -
                               gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
@@ -787,7 +787,7 @@ void he_RunDepositSearch(AIJOB *ev) {
   case 1:
     if (ev->rank1Count == 0 && ev->rank2Count == 0)
       break;
-    if (gm_CompareTime(&ev->end, &ai_Time_rec) >= 0)
+    if (gm_CompareTime(&ev->end, &ai_Clock) >= 0)
       return;
     gm_FindById(&bld, 0, 0, s->searchBld);
     if (bld == 0) {
@@ -858,7 +858,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
   case 1:
     if (ev->rank1Count == 0 && ev->rank2Count == 0)
       break;
-    if (gm_CompareTime(&ev->end, &ai_Time_rec) >= 0)
+    if (gm_CompareTime(&ev->end, &ai_Clock) >= 0)
       return;
     gm_FindById(&bld, 0, 0, s->newDepositBld);
     if (bld == 0) {
@@ -1165,7 +1165,7 @@ void he_RunTrade(AIJOB *ev) {
     }
   }
   if (t->tradeTries != 0 && flags != 0) {
-    if (ai_Time_rec.hour < 20) {
+    if (ai_Clock.hour < 20) {
       gm_AddTime(&ev->end, 0, 30, 0);
       t->tradeTries--;
     } else {
@@ -1198,7 +1198,7 @@ void he_RunTrade(AIJOB *ev) {
   m.fromId = -1;
   m.flags = 2;
   m.to = ai_Chars[ev->chr].netId;
-  m.time = ai_Time_rec;
+  m.time = ai_Clock;
   m.cart = cart->objId;
   m.startBld = bld->id;
   m.target = t->tradeBld;
@@ -1251,7 +1251,7 @@ void he_RunBuildObject(AIJOB *e) {
 
   switch (e->stage) {
   case 0:
-    if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
+    if (gm_CompareTime(&e->end, &ai_Clock) > 0)
       return;
     r->researchSlot = cm_SendExSellObject(r->researchBuyer, -1, r->researchGood,
                                           1, ai_TownSlot, 0);
@@ -1271,7 +1271,7 @@ void he_RunBuildObject(AIJOB *e) {
     e->stage++;
     return;
   case 2:
-    if (gm_CompareTime(&e->end, &ai_Time_rec) >= 0)
+    if (gm_CompareTime(&e->end, &ai_Clock) >= 0)
       return;
     do {
       gm_FindById(0, &o, 0, r->researchObjId);
@@ -1284,7 +1284,7 @@ void he_RunBuildObject(AIJOB *e) {
         he_FreeEvent(e);
         return;
       }
-    } while (gm_CompareTime(&e->end, &ai_Time_rec) < 0);
+    } while (gm_CompareTime(&e->end, &ai_Clock) < 0);
     return;
   case -2:
   case -1:
@@ -1643,7 +1643,7 @@ void he_RunConstruction(AIJOB *e) {
   bld = 0;
   switch (e->stage) {
   case 0:
-    if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
+    if (gm_CompareTime(&e->end, &ai_Clock) > 0)
       break;
     if (c->constructPayer != (int)ai_TownChar->netId) {
       ch = gm_FindChar(c->constructPayer);
@@ -1747,7 +1747,7 @@ void he_RunConstruction(AIJOB *e) {
         c->constructPlacing++;
       }
     }
-    e->end = ai_Time_rec;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 10, 0);
     e->stage++;
     d3if_SelectScene(scene, 1);
@@ -1771,8 +1771,8 @@ void he_RunConstruction(AIJOB *e) {
         d3q_RemoveObject(list.objs[i], d3_QuadTree);
       d3if_Delete(list.objs[i]);
     }
-    e->workClock = ai_Time_rec;
-    e->end = ai_Time_rec;
+    e->workClock = ai_Clock;
+    e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 10, 0);
     e->stage++;
     c->constructCarry = 0;
@@ -1780,7 +1780,7 @@ void he_RunConstruction(AIJOB *e) {
     return;
   case 7:
     minutes =
-        gm_FixedWorkMinutesBetween(&e->workClock, &ai_Time_rec) + c->constructCarry;
+        gm_FixedWorkMinutesBetween(&e->workClock, &ai_Clock) + c->constructCarry;
     if (minutes < c->constructMinutes) {
       gm_AddTime(&e->end, 0, 0x1e, 0);
       return;
@@ -1855,7 +1855,7 @@ void he_RunConstruction(AIJOB *e) {
       }
       he_ShowConstruction(e);
       if (bld->object != 0) {
-        season = gm_ClockSeason(&ai_Time_rec);
+        season = gm_ClockSeason(&ai_Clock);
         if (season == 1)
           init_TextureSet = 1;
         else if (season == 0)
@@ -1890,7 +1890,7 @@ void he_RunConstruction(AIJOB *e) {
       if (bld->type >= 4 && bld->type <= 7) {
         AITIME now;
 
-        now = ai_Time_rec;
+        now = ai_Clock;
         cm_BeginFieldBlock(bld, bld->id);
         cm_AddFieldDelta(1, 0xe, AI_FIELD(AIBLD, created), &now);
         cm_SendFieldDeltas();
@@ -1997,7 +1997,7 @@ void he_RunMissionCheck(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    if (ai_Missions[i].fulfilled == 0 && ai_Time_rec.hour < 0x16) {
+    if (ai_Missions[i].fulfilled == 0 && ai_Clock.hour < 0x16) {
       if (ai_IsMissionFulfilled(&ai_Missions[i]) != 0) {
         ai_Missions[i].fulfilled = 1;
         gm_AddTime(&e->end, 0, 1, 0);
@@ -2010,7 +2010,7 @@ void he_RunMissionCheck(AIJOB *e) {
   case 1:
     gm_AddTime(&e->end, 0, 1, 0);
     owner = ai_Missions[i].owner;
-    if (ai_Missions[i].fulfilled == 1 && ai_Time_rec.hour < 0x16 &&
+    if (ai_Missions[i].fulfilled == 1 && ai_Clock.hour < 0x16 &&
         ai_MissionPartner == -1) {
       if (gm_FindChar(owner) != 0) {
         ai_MissionPartner = owner;

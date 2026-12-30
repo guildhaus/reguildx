@@ -46,7 +46,7 @@ typedef struct
       playerByte; /* 0x30, the town slot's +0x48 (GMTOWN.maxPlayers) */
   unsigned char players; /* 0x31, ai_NumPlayers */
   AITIME
-  time; /* 0x32, ai_Time_rec (the save list shows its year / hour / minute) */
+  time; /* 0x32, ai_Clock (the save list shows its year / hour / minute) */
   char first[0x10];              /* 0x40, AICHAR.first, "SCENARIO" without a character */
   char family[0x10];             /* 0x50, AICHAR.family (versions >= 0x10054) */
   unsigned char professionTitle; /* 0x60, AICHAR.professionTitle */

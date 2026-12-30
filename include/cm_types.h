@@ -380,7 +380,7 @@ typedef struct
 typedef struct
     CRIME { /* 0x2d bytes, a crime record of ai_Crimes (message 0x22, "cm_ExAddStraftat"; saved by gv_WriteCrimes) */
   int id;   /* 0x00, ai_NextCrimeId at the record's creation, -1 when free */
-  AITIME time; /* 0x04, the game time of the crime (ai_Time_rec) */
+  AITIME time; /* 0x04, the game time of the crime (ai_Clock) */
   int victim;  /* 0x12, the victim's netId ("opfer") */
   int culprit; /* 0x16, the culprit's netId ("taeter"), -1 when free */
   short count; /* 0x1a, counts down to the record's retirement (0x4f37e0) */
@@ -985,7 +985,7 @@ typedef struct
    (netsum.h's total), to the server, which takes it and relays none; the session compares the players' hashes of a
    minute (src/zig/server/session.zig) */
 #define CMSYS_STATE_HASH 0x49
-#define CMSYS_HASH_YEAR 0 /* the minute: ai_Time_rec's year, hour and min */
+#define CMSYS_HASH_YEAR 0 /* the minute: ai_Clock's year, hour and min */
 #define CMSYS_HASH_HOUR 1
 #define CMSYS_HASH_MIN 2
 #define CMSYS_HASH_LOW 3 /* the hash's low 32 bits */
@@ -1231,7 +1231,7 @@ typedef struct CMPARTY {
   int targetId; /* 0x14, what the party is about, -1 none: of a fight the defender's building (its type picks
                    the scenario, its role the defender voices), of an auction or a bankruptcy the building sold, of a
                    sale (kind 11) the object, of a party at a building that one (CM_PARTYF_AT_BUILDING) */
-  AITIME time;         /* 0x18, when it takes place (ai_Time_rec plus some hours) */
+  AITIME time;         /* 0x18, when it takes place (ai_Clock plus some hours) */
   unsigned char flags; /* 0x26, CM_PARTYF_* */
   char pad27;
   int ready; /* 0x28, 0 until the ready message 0x59 arrives (cm_ExCutsceneReady), then 1: no more ready

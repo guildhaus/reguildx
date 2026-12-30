@@ -312,7 +312,7 @@ int ahm_ResearchState(AIBLD *o, int *a, float *f, int flag) {
   }
   return 0;
 }
-/* 0x4eb410, restarts the research events (kinds 0x95 .. 0x97) of the object o: the due clock (+0x52) is set to the game clock ai_Time_rec and the event is told
+/* 0x4eb410, restarts the research events (kinds 0x95 .. 0x97) of the object o: the due clock (+0x52) is set to the game clock ai_Clock and the event is told
    (0x4c4c60, -2). The port's: the end goes with the post (he_SendDueNow), the window's end of shared records */
 
 void ahm_RescheduleResearch(AIBLD *o) {

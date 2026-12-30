@@ -299,7 +299,7 @@ int ai_DecideIncomeTaxRate(AICHAR *p, int a, int *out) {
 
   (void)a;
   t = gm_TitleGroup(p->professionTitle);
-  if (ai_Time_rec.year >= 4) {
+  if (ai_Clock.year >= 4) {
     gv_GetTableRecord(9, &d);
     f = ord_BuildingCapacityRatio();
     k = d.max - d.min;
@@ -341,7 +341,7 @@ int ai_DecideGuildTaxRate(AICHAR *p, int a, int *out) {
   (void)a;
   t = gm_TitleGroup(p->professionTitle);
   k = 0;
-  if (ai_Time_rec.year >= 10) {
+  if (ai_Clock.year >= 10) {
     if (gm_BuildQuery(1, 5, gt_ZUNFTHAUS_PARFUMEURE))
       k = 1;
     if (gm_BuildQuery(1, 5, gt_ZUNFTHAUS_SCHMIEDE))
@@ -416,7 +416,7 @@ int ai_DecideTradeTaxRate(AICHAR *p, int a, int *out) {
 
   (void)a;
   t = gm_TitleGroup(p->professionTitle);
-  if (ai_Time_rec.year >= 4) {
+  if (ai_Clock.year >= 4) {
     gv_GetTableRecord(12, &d);
     k = d.max - d.min;
     if (t == 8) {
@@ -457,7 +457,7 @@ int ai_DecideBankRate(AICHAR *p, int a, int *out) {
 
   (void)a;
   t = gm_TitleGroup(p->professionTitle);
-  if (ai_Time_rec.year >= 4) {
+  if (ai_Clock.year >= 4) {
     gv_GetTableRecord(14, &d);
     k = d.max - d.min;
     if (t == 9) {
@@ -482,7 +482,7 @@ int ai_DecideOfficePayRate(AICHAR *p, int a, int *out) {
 
   (void)p;
   (void)a;
-  if (ai_Time_rec.year < 4)
+  if (ai_Clock.year < 4)
     return 0;
   gv_GetTableRecord(15, &d);
   ord_BuildingCapacityRatio();

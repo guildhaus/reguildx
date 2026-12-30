@@ -46,7 +46,7 @@ void ai_RestartMission(AICHAR *c) {
   MISSION *e = ai_FindOwnerMission(c);
 
   if (e != 0) {
-    e->time = ai_Time_rec;
+    e->time = ai_Clock;
     e->v18 = 0;
     e->progress = 0;
     e->fulfilled = 0;
@@ -525,7 +525,7 @@ int ai_CondOldBuilding(AICHAR *c, G13TYPE *t) {
 
   for (b = gm_BuildQuery(2, 4, c->id, 5, gt_WOHNUNG); b != 0; b = gm_BuildNext()) {
     if (b->type >= 5 && b->ownerNetId == (int)c->netId &&
-        gm_MinutesBetween(&b->created, &ai_Time_rec) > t->threshold)
+        gm_MinutesBetween(&b->created, &ai_Clock) > t->threshold)
       return 1;
   }
   return 0;
@@ -754,7 +754,7 @@ int ai_CondRatingBaseTimed(AICHAR *c, MISSION *m, G13TYPE *t) {
   ORDSTATS e;
 
   (void)c;
-  if (ai_Time_rec.year < 10)
+  if (ai_Clock.year < 10)
     return 0;
   ord_GetStatistics(&e);
   if (t->goal < e.base)
@@ -892,10 +892,10 @@ int ai_TimedCondition(MISSION *m, int ok, int min) {
   if (ok) {
     if (m->time.year == 0 && m->time.hour == 0 && m->time.min == 0 &&
         m->time.sec == 0) {
-      m->time.year = ai_Time_rec.year;
-      gm_SetTime(&m->time, ai_Time_rec.hour, ai_Time_rec.min, ai_Time_rec.sec);
+      m->time.year = ai_Clock.year;
+      gm_SetTime(&m->time, ai_Clock.hour, ai_Clock.min, ai_Clock.sec);
     }
-    return gm_MinutesBetween(&m->time, &ai_Time_rec) >= min;
+    return gm_MinutesBetween(&m->time, &ai_Clock) >= min;
   }
   m->time.year = 0;
   gm_SetTime(&m->time, 0, 0, 0);

@@ -239,7 +239,7 @@ typedef struct LCSETTINGS {
       escort; /* +0x00, the escort kind of the last transport order (ai_TransportWindow clears it, the order sets it to the cart's AIOBJ.cart.escort) */
   char pad01[3];
   AITIME
-  reserveTime; /* +0x04, when lc_UpdateGoodsReserves ran last (set to ai_Time_rec at its end) */
+  reserveTime; /* +0x04, when lc_UpdateGoodsReserves ran last (set to ai_Clock at its end) */
   char pad12[2];
   int reserveCursor; /* +0x14, the first character lc_UpdateGoodsReserves checks next (32 per call) */
   int equipRowCount; /* +0x18, the rows of the equip window in use (ai_UpdateEquipRows counts them each frame) */

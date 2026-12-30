@@ -31,7 +31,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 #define ORD_FLAG_BLOCKED                                                       \
   0x400000 /* the privilege flag that blocks the misappropriation order (0x4f6b40) */
 
-/* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Time_rec (0x770ae0 + 4), so it is not
+/* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Clock (0x770ae0 + 4), so it is not
    an object of its own in the data area */
 
 /* the engine's copy (D3_COPY in d3.h; 0x4f9190 copies the record 0x91b480) */

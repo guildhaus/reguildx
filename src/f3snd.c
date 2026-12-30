@@ -168,8 +168,8 @@ void snd_UpdateRain(void) {
   int k;
 
   if (d3_Terrain == 0 || snd_AmbientOn == 0 ||
-      snd_Season != gm_ClockSeason(&ai_Time_rec)) {
-    snd_Season = gm_ClockSeason(&ai_Time_rec);
+      snd_Season != gm_ClockSeason(&ai_Clock)) {
+    snd_Season = gm_ClockSeason(&ai_Clock);
     SND_STOP(snd_RainHeavyFar);
     SND_STOP(snd_RainHeavyNear);
     SND_STOP(snd_RainMediumFar);
@@ -181,7 +181,7 @@ void snd_UpdateRain(void) {
   }
   w = 0;
   f = d3_pCamera->pos.y - d3t_GetMeanHeight(&d3_pCamera->pos);
-  memcpy(&snd_TimeCopy, &ai_Time_rec, sizeof(snd_TimeCopy));
+  memcpy(&snd_TimeCopy, &ai_Clock, sizeof(snd_TimeCopy));
   if (d3t_RainCur == 0 || (n = d3t_RainCur->count) == 0) {
     SND_STOP(snd_RainHeavyFar);
     SND_STOP(snd_RainHeavyNear);
@@ -313,8 +313,8 @@ void snd_UpdateAnimals(void) {
   if (d3_Terrain != 0 && snd_AmbientOn != 0) {
     n = 0;
     t = F3SND_TIME;
-    if (snd_AnimalSeason != gm_ClockSeason(&ai_Time_rec)) {
-      snd_AnimalSeason = gm_ClockSeason(&ai_Time_rec);
+    if (snd_AnimalSeason != gm_ClockSeason(&ai_Clock)) {
+      snd_AnimalSeason = gm_ClockSeason(&ai_Clock);
       if (snd_Locusts != 0) {
         sb_Stop(snd_Locusts, 0);
         snd_Locusts->delay = 0;
@@ -449,8 +449,8 @@ void snd_UpdateAnimals(void) {
     }
   } else {
     t = F3SND_TIME;
-    if (snd_AnimalSeason != gm_ClockSeason(&ai_Time_rec))
-      snd_AnimalSeason = gm_ClockSeason(&ai_Time_rec);
+    if (snd_AnimalSeason != gm_ClockSeason(&ai_Clock))
+      snd_AnimalSeason = gm_ClockSeason(&ai_Clock);
     SND_STOPLOG(snd_LocustsPerm, "hpLocustsPerm stopped, reason: !(boden && "
                                  "snd_AmbientActive) ! Handlevalue is %x");
     SND_STOPLOG(snd_Locusts, "hpLocusts stopped, reason: !(boden && "
@@ -531,7 +531,7 @@ void snd_EnterBuilding(void) {
     return;
   k = 0;
   kind = ai_BTypesPtr[b->type].kind;
-  season = gm_ClockSeason(&ai_Time_rec);
+  season = gm_ClockSeason(&ai_Clock);
   i = snd_FindActiveTrack();
   if (i >= 0) {
     snd_LocationTracks[i].active = 0;
@@ -607,7 +607,7 @@ void snd_PlayOutdoorTrack(void) {
   int r;
   char *t;
 
-  season = gm_ClockSeason(&ai_Time_rec);
+  season = gm_ClockSeason(&ai_Clock);
   i = snd_FindActiveTrack();
   if (i >= 0) {
     snd_LocationTracks[i].prio -= 0x1e;
@@ -732,10 +732,10 @@ void snd_UpdateMusic(void) {
   t = F3SND_TIME;
   if (ai_GameState == 0 || !(snd_MusicVolume > 0.0f))
     return;
-  if (snd_MusicSeason != gm_ClockSeason(&ai_Time_rec)) {
+  if (snd_MusicSeason != gm_ClockSeason(&ai_Clock)) {
     if (snd_MusicSeason != 0) {
       i = snd_FindTrackKind(0x2694);
-      snd_MusicSeason = gm_ClockSeason(&ai_Time_rec);
+      snd_MusicSeason = gm_ClockSeason(&ai_Clock);
       if (i >= 0) {
         if (snd_LocationTracks[i].active != 0) {
           sprintf(snd_MusicLog,
@@ -756,7 +756,7 @@ void snd_UpdateMusic(void) {
                   snd_TrackHandles.current->name);
       }
     } else {
-      snd_MusicSeason = gm_ClockSeason(&ai_Time_rec);
+      snd_MusicSeason = gm_ClockSeason(&ai_Clock);
     }
     return;
   }
@@ -1341,5 +1341,5 @@ struct SBBANK *snd_VoiceBankGreeting = 0; /* 0x6f0ccc, voice bank: greeting */
 /* ai_Selected (0x770d08): ai_Chars[0].selected, read as the AICHAR field (data_views.h has no view of it) */
 SNDRAIN
 snd_Rain; /* 0xf81240, the rain sounds' state: one common of 72 bytes (by the gaps between the exe's commons:
-             the copy of ai_Time_rec, 14 bytes, starts the f3snd group 32-aligned at 0xf81240 and each loop handle
+             the copy of ai_Clock, 14 bytes, starts the f3snd group 32-aligned at 0xf81240 and each loop handle
              lies 8 after the previous one, with no reader between them; 4-byte commons would be packed) */

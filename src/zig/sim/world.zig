@@ -903,7 +903,7 @@ pub const Object = struct {
 
 pub const EventId = enum(i32) { _ };
 
-/// A reading of the game clock (AITIME).
+/// A reading of the game clock (the_world.Clock).
 pub const Time = struct {
     year: i32,
     hour: u16,
@@ -920,7 +920,8 @@ pub const Time = struct {
         try out.print("{d}:{d:0>2}:{d:0>2}", clock);
     }
 
-    fn of(t: c.AITIME) Time {
+    /// t a Clock, or C's AITIME in a record that is not yet the World's
+    fn of(t: anytype) Time {
         return .{ .year = t.year, .hour = t.hour, .min = t.min, .sec = t.sec };
     }
 
@@ -1625,8 +1626,8 @@ pub const World = struct {
     /// the town's character (World.town); null: none
     town_char: ?CharId = null,
     events: []c.AIJOB = &.{},
-    /// the game clock (ai_Time_rec); null: none, World.now reads a zero clock
-    clock: ?*const c.AITIME = null,
+    /// the game clock (ai_Clock); null: none, World.now reads a zero clock
+    clock: ?*const the_world.Clock = null,
     /// what World.assignBuilding runs; the tests' worlds write the two fields only
     assign_building: *const fn (Building, CharId, CharId) void = assignFields,
     /// what World.notice runs; the tests' worlds log it in notice_log
@@ -1668,7 +1669,7 @@ pub const World = struct {
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
             .town_char = if (@as(?*c.AICHAR, c.ai_TownChar)) |t| CharId.of(t.id) else null,
             .events = c.he_Evts[0..c.HE_EVENTS],
-            .clock = &c.ai_Time_rec,
+            .clock = the_world.clock,
             .assign_building = gameAssignBuilding,
             .make_notice = gameNotice,
             // the game flag, the host's, which the session hands to every machine alike
@@ -2112,7 +2113,7 @@ pub const World = struct {
 
     /// The game clock, the same on every machine: a command reads it at its arrival.
     pub fn now(w: World) Time {
-        return if (w.clock) |t| .of(t.*) else .of(.{});
+        return if (w.clock) |t| .of(t.*) else .{ .year = 0, .hour = 0, .min = 0, .sec = 0 };
     }
 
     pub fn object(w: World, id: ObjectId) ?Object {
@@ -2317,7 +2318,7 @@ pub const TestWorld = struct {
     town_char: ?CharId = null,
     notices: NoticeLog = .{},
     events: [4]c.AIJOB = @splat(.{}),
-    clock: c.AITIME = .{},
+    clock: the_world.Clock = .{ .year = 0, .hour = 0, .min = 0, .sec = 0 },
     test_setups: bool = false,
     offices: [4]the_world.Office = @splat(.{
         .number = 0,

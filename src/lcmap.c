@@ -1184,7 +1184,7 @@ int ai_LoadSettings(VFSFILE *f) {
 }
 /* 0x5a8b80, the news of an indulgence purchase with two values (123 B): for the owner character of the kinds
    6 / 7 the text 0x20b6 (0x20b7 when the owner's kind byte +0xc is 0, else 0x20b8 / 0x20b9 by the clock
-   ai_Time_rec.year > 0x74) with the buyer's id, the building, the amount and the owner's share into ai_NewsText, shown
+   ai_Clock.year > 0x74) with the buyer's id, the building, the amount and the owner's share into ai_NewsText, shown
    to the owner's netId (he_ShowNews, kind 0x5ff); nothing for another owner kind. The port's: by show (lc.h) */
 
 void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld, int share, int amount,
@@ -1197,7 +1197,7 @@ void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld, int shar
     if (owner->faith == 0)
       text = 0x20b7;
     else
-      text = (0x75 <= ai_Time_rec.year) + 0x20b8;
+      text = (0x75 <= ai_Clock.year) + 0x20b8;
     txt_Format(ai_NewsText, TXT_MESSAGES_ABLASS, buyer->id, bld, amount, share,
                text);
     show(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
