@@ -2561,12 +2561,17 @@ int gm_IsNoPlayerKin(AICHAR *c) {
 void gm_PopulationStep(void) {
   AICHAR *c, *a, *b, *nc;
   int settled, n, kids, i, t, h;
+  /* @original 0x4fd120 queued the first loop's kills (cm_QueueSend) until the wait for a created character after
+     the second loop, which so read each one's life from before them: a citizen killed here still counted as
+     settled. The round's region applies them in place */
+  unsigned char health[0x300];
 
   settled = 0;
   kids = 0;
   n = 0;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
+    health[i] = c->health;
     if (c->id != 0xffff && c->health != 0)
       n++;
   }
@@ -2582,7 +2587,7 @@ void gm_PopulationStep(void) {
   }
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id == 0xffff || c->health <= 1)
+    if (c->id == 0xffff || health[i] <= 1)
       continue;
     if ((float)n > 652.80005f && c->kind == AICHAR_CHILD) {
       a = gm_FindChar(c->relatives[1]);
