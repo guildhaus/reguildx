@@ -215,13 +215,13 @@ int ai_PokerGame(void) {
   char text[0x100];
   int lastPhase;
   unsigned short mask;
-  AIPLAYERREC *rec;
+  GMPLAYERVIEW *rec;
   int worth, form;
   char *s, c;
   int d;
 
   lastPhase = -1;
-  rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+  rec = gm_PlayerView(&ai_Chars[ai_PlayerId]);
   if (rec == 0)
     return 0;
   worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);

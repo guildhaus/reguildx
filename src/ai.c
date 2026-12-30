@@ -4674,7 +4674,7 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   if (found && util_Random(0x80) < 0x20)
     return 0;
   /* the port's: fixes the original's read past ai_Chars when none is found (0x4893ce: the search's counter at 768,
-     its skills test on gm_PlayerRecsArr[0]'s job bytes, always below 252): the roll alone, as it ran */
+     its skills test on gm_PlayerRecords[0]'s job bytes, always below 252): the roll alone, as it ran */
   if (!found && util_Random(0x80) > 0x60)
     return 0;
   for (i = 0; i < 768; i++) {
@@ -4718,7 +4718,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
   if (found && util_Random(0x80) < 0x60)
     return 0;
   /* the port's: fixes the original's read past ai_Chars when none is found (0x489582: the search's counter at 768,
-     its skills test on gm_PlayerRecsArr[0]'s job bytes, always below 252): the roll alone, as it ran. The master's
+     its skills test on gm_PlayerRecords[0]'s job bytes, always below 252): the roll alone, as it ran. The master's
      own skills (c->skills[1]..) were likely meant */
   if (!found && util_Random(0x80) > 0x20)
     return 0;

@@ -3379,7 +3379,7 @@ void main_CloseRoundFigures(void) {
     fin = gm_PlayerRecord(&ai_Chars[i]);
     if (fin == 0)
       continue;
-    slot = (int)(fin - gm_PlayerRecsArr);
+    slot = (int)(fin - gm_PlayerRecords);
     if (done & (1u << slot))
       continue;
     done |= 1u << slot;
@@ -3399,7 +3399,7 @@ void main_CloseRoundFigures(void) {
     fin->upgradeSpent = 0;
     fin->renovationSpent = 0;
     fin->loansRepaid = 0;
-    fin->customerPaid = 0;
+    fin->hirePaid = 0;
     fin->cartSpent = 0;
     fin->buildPaid = 0;
   }
@@ -3433,6 +3433,7 @@ void main_EndRound(void) {
   AITIME clk, wx;
   D2FADE *fade;
   AIPLAYERREC *fin;
+  GMPLAYERVIEW *view;
   AIBLD *b = 0;
   AIOBJ *obj;
   CHARACTER *fig;
@@ -3443,7 +3444,7 @@ void main_EndRound(void) {
   CHARACTER *scene;
   int weight;
 
-  fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+  view = gm_PlayerView(&ai_Chars[ai_PlayerId]);
   fade = 0;
   gm_ClockSeason(&ai_Clock);
   clk = ai_Clock;
@@ -3451,9 +3452,9 @@ void main_EndRound(void) {
     clk.year++;
   season = sv_ClockSeason(&clk);
   ahm_FillSteps();
-  fin->duelBias = 0.5f;
-  fin->tavernChance = 1.0f;
-  fin->pokerChance = 1.0f;
+  view->duelBias = 0.5f;
+  view->tavernChance = 1.0f;
+  view->pokerChance = 1.0f;
   if (main_GfxOn != 0) {
     d2_rRectDirty.right = 0;
     d2_rRectDirty.left = d2_ScreenWidth;
@@ -3741,7 +3742,8 @@ void main_RoundReport(void) {
   AIJOB *loans[9];
   ORDWAGES wages;
   D2FADE *fade;
-  AIPLAYERREC *fin, *fig;
+  AIPLAYERREC *fig;
+  GMPLAYERVIEW *view;
   AIBLD *b;
   AIJOB *o;
   int iv, cash, v, t, win, nrow, i, j, k;
@@ -3758,9 +3760,9 @@ void main_RoundReport(void) {
     while ((fade->flags & 4) == 0)
       sv_RunFrame(0, sv_FrameMask);
   }
-  fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-  d3_SetObjectPos(d3_pCamera, &fin->camPos.v);
-  d3_SetObjectRot(d3_pCamera, &fin->camRot);
+  view = gm_PlayerView(&ai_Chars[ai_PlayerId]);
+  d3_SetObjectPos(d3_pCamera, &view->camPos.v);
+  d3_SetObjectRot(d3_pCamera, &view->camRot);
   if (main_GfxOn != 0) {
     net = 0;
     d2_SetPointerSprite(0, 0);
@@ -3802,10 +3804,10 @@ void main_RoundReport(void) {
       cash -= fig->loansRepaid;
       costs += fig->loansRepaid;
     }
-    if (fig->customerPaid != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_HANDGELD, fig->customerPaid);
-      cash -= fig->customerPaid;
-      costs += fig->customerPaid;
+    if (fig->hirePaid != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_HANDGELD, fig->hirePaid);
+      cash -= fig->hirePaid;
+      costs += fig->hirePaid;
     }
     if (fig->buildPaid != 0) {
       io_PrintText(TXT_AR_2_PUNKTE_GEB_BAU, fig->buildPaid);

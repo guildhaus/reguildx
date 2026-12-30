@@ -576,7 +576,7 @@ void he_AllocHire(AIJOB *ev) {
    waits for the spawn: none ("Einwohnerlimit erreicht!", the population limit) frees the event; else the worker
    (workerHired) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
    stage 3 an hour later. Stage 3 books one: the worker pays the job cost (cm_SendMoveGoodsUnchecked) to the
-   event's character, whose player record counts it (AIPLAYERREC.customerPaid), a player character (kind 6 / 7)
+   event's character, whose player record counts it (AIPLAYERREC.hirePaid), a player character (kind 6 / 7)
    gets the news 0x1bab (0x60c when the building's master is a character with AI_WORK_ORDER_ACTIVE, else 0x5f2); with
    hires left stage 1 again after 30 .. 39 minutes, else the event is freed */
 void he_RunHireWorker(AIJOB *e) {
@@ -666,7 +666,7 @@ void he_RunHireWorker(AIJOB *e) {
                                   ai_TownSlot, cost);
         f = gm_PlayerRecord(&ai_Chars[e->chr]);
         if (f != 0)
-          f->customerPaid += cost;
+          f->hirePaid += cost;
         break;
       }
     }

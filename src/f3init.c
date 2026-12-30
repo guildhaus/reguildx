@@ -33,8 +33,6 @@ extern AISTORE gm_Offers_xx7[]; /* 0x7e4b20 */
 
 #include "amt_types.h" /* AMTOFFICE, AMTKIND: the office and office kind records (amt_GetOffice / amt_GetKind) */
 
-/* the player record view (ai.h's AIPLAYERREC, 0xac bytes, gm_PlayerRecsArr): the camera fields this unit reads */
-
 /* stdlib min / max (the body ai.h defines; f3init does not include ai.h yet) */
 #ifndef min
 #define min(a, b) (((a) < (b)) ? (a) : (b))
@@ -4234,7 +4232,7 @@ void init_AfterTownShown(void) {
 }
 
 void init_AfterTownLoad(void) {
-  AIPLAYERREC *cam;
+  GMPLAYERVIEW *cam;
   AICHAR *c;
   int inflated = 0, hidden = 0;
   D3EVENT *events;
@@ -4242,7 +4240,7 @@ void init_AfterTownLoad(void) {
 
   phase = gm_ClockSeason(&ai_Clock);
   if (d3_CurrentScene == 0) {
-    cam = gm_PlayerRecord(&ai_Chars[(unsigned short)ai_PlayerId]);
+    cam = gm_PlayerView(&ai_Chars[(unsigned short)ai_PlayerId]);
     if (cam == 0 || cam->camAngle == -1.0f) {
       sv_PlaceCamera(0.33f);
     } else {

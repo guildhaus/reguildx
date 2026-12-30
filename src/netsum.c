@@ -3,9 +3,9 @@
    it shows where two machines' states part, without changing either.
 
    What it covers: every entry of the characters (ai_Chars), the buildings (ai_lpBuildings), the objects their lists
-   hold (table obj, by objId: each object's fields and its place in its list), the offices (amt_Offices, World records
-   whose rows src/zig/netsum_c.zig walks from their type), the player records (gm_PlayerRecsArr), the AP events
-   (he_ApEvents, summed per character), the clock and the id counters. Each entry is read into a flat row of named
+   hold (table obj, by objId: each object's fields and its place in its list), the World records whose rows
+   src/zig/netsum_c.zig walks from their type (the clock, the offices, the player records), the AP events
+   (he_ApEvents, summed per character) and the id counters. Each entry is read into a flat row of named
    32-bit values (NSROW, include/netsumfmt.h: floats by their bits, pointers as the id of what they point to), never
    as raw memory: no pointers, no padding, nothing that only one machine has (the selection, scene objects, the
    camera, the upgrade effect's marks). The same rows drive the
@@ -561,41 +561,6 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Local(r, 1);
   ns_Int(r, "prodScroll", b->prodScroll);
   ns_Int(r, "smokeEffect", b->smokeEffect);
-  ns_Local(r, 0);
-}
-
-static void ns_PlayerRow(NSROW *r, const AIPLAYERREC *p) {
-  ns_Uint(r, "familyId", p->familyId);
-  ns_Str(r, "family", p->family, sizeof(p->family));
-  ns_Int(r, "taught", p->taught);
-  ns_Int(r, "saved68", p->saved68);
-  ns_Int(r, "officeSentences", p->officeSentences);
-  ns_Int(r, "saved70", p->saved70);
-  ns_Bytes(r, "jobByGroup", p->jobByGroup, sizeof(p->jobByGroup));
-  ns_Int(r, "savedA8", p->savedA8);
-  /* the round's figures that every machine books (the masters, the windows' player command round_spending, the
-     message of the goods made, the shared events: the construction, the worker hires, the dark deeds, the burglaries,
-     the robberies, the pickpockets, the ransoms and the fights' loot) and clears at the day end (main.c
-     main_CloseRoundFigures), and the totals they roll into */
-  ns_Int(r, "madeValue", p->madeValue);
-  ns_Int(r, "upgradeSpent", p->upgradeSpent);
-  ns_Int(r, "renovationSpent", p->renovationSpent);
-  ns_Int(r, "loansRepaid", p->loansRepaid);
-  ns_Int(r, "cartSpent", p->cartSpent);
-  ns_Int(r, "buildPaid", p->buildPaid);
-  ns_Int(r, "customerPaid", p->customerPaid);
-  ns_Int(r, "spyPaid", p->spyPaid);
-  ns_Int(r, "burglaryTakings", p->burglaryTakings);
-  ns_Int(r, "gangTakings", p->gangTakings);
-  ns_Int(r, "ransomTakings", p->ransomTakings);
-  ns_Int(r, "lootTakings", p->lootTakings);
-  ns_IntsAt(r, "missionMoney", 0, p->missionMoney, AI_MISSION_MONEYS);
-  /* local: the odds of the dice and poker games, which the round change sets on the player's own machine only (and
-     only that machine's games read); not the camera at all (camAngle, camPos, camRot: each player's own view) */
-  ns_Local(r, 1);
-  ns_Float(r, "duelBias", -1, p->duelBias);
-  ns_Float(r, "tavernChance", -1, p->tavernChance);
-  ns_Float(r, "pokerChance", -1, p->pokerChance);
   ns_Local(r, 0);
 }
 
@@ -1444,9 +1409,6 @@ static int ns_FillRow(int t, int i, NSROW *r) {
       return 0;
     ns_BldRow(r, &ai_lpBuildings[i]);
     return 1;
-  case NS_T_PLR:
-    ns_PlayerRow(r, &gm_PlayerRecsArr[i]);
-    return 1;
   case NS_T_GLOB:
     ns_GlobRow(r);
     return 1;
@@ -1802,7 +1764,7 @@ unsigned long long netsum_Minute(void) {
   if (ns_Minutes == ns_DesyncState) {
     netsum_Trace("desync test: the first player record's spyPaid is changed (year %d %02u:%02d)", ai_Clock.year,
                  ai_Clock.hour, ai_Clock.min);
-    gm_PlayerRecsArr[0].spyPaid++;
+    gm_PlayerRecords[0].spyPaid++;
   }
   QueryPerformanceCounter(&b);
   ns_CostAll += b.QuadPart - a.QuadPart;

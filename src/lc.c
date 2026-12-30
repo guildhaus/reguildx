@@ -6108,7 +6108,7 @@ typedef struct LCDUELBTN { /* an action button of the dice game window */
 
 void ai_TavernDiceWindow(AIBLD *bld) {
   AICHAR *pc = &ai_Chars[ai_PlayerId];
-  AIPLAYERREC *fin;
+  GMPLAYERVIEW *fin;
   AGDUELSIDE *mine;
   AGDUELSIDE *other;
   int money;
@@ -6130,7 +6130,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
   ctlLeave = -1;
   ctlRules = -1;
   money = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
-  fin = gm_PlayerRecord(pc);
+  fin = gm_PlayerView(pc);
   win = d2_OpenForm(0, 0, "locations\\wirtshaus\\WSIntro");
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);

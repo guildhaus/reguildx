@@ -111,6 +111,7 @@ const Reflected = struct { table: netsum.Table, global: world.Global };
 const reflected: []const Reflected = if (@import("builtin").is_test) &.{} else &.{
     .{ .table = .time, .global = world.global("ai_Clock") },
     .{ .table = .off, .global = world.global("amt_Offices") },
+    .{ .table = .plr, .global = world.global("gm_PlayerRecords") },
 };
 
 /// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not

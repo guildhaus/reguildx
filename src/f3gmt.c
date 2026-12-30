@@ -3150,7 +3150,9 @@ void gm_KillSpieler(int c, int mode) {
             netId);
   }
 }
-/* 0x503e80, resets the character state: kills every one of the 0x300 characters for good (gm_KillSpieler mode 2), clears the 16 player records gm_PlayerRecsArr (AIPLAYERREC, the first word 0xffff: free) and the three counters ai_CharCount / ai_NextCharNumber / ai_NextPlayerNumber */
+/* 0x503e80, resets the character state: kills every one of the 0x300 characters for good (gm_KillSpieler mode 2),
+   clears the 16 player records gm_PlayerRecords (familyId 0xffff: free) and their views, and the three counters
+   ai_CharCount / ai_NextCharNumber / ai_NextPlayerNumber */
 void gm_ResetCharacters(void) {
   int i;
   AIPLAYERREC *rec;
@@ -3158,9 +3160,10 @@ void gm_ResetCharacters(void) {
   for (i = 0; i < 0x300; i++)
     gm_KillSpieler(i, 2);
   for (i = 0; i < 0x10; i++) {
-    rec = &gm_PlayerRecsArr[i];
+    rec = &gm_PlayerRecords[i];
     memset(rec, 0, sizeof(AIPLAYERREC));
     rec->familyId = 0xffff;
+    memset(&gm_PlayerViews[i], 0, sizeof(GMPLAYERVIEW));
   }
   ai_CharCount = 0;
   ai_NextCharNumber = 0;
@@ -4552,7 +4555,7 @@ void gm_RankPlayers(int *count, GMRANK *out) {
             (double)r->reputation, (double)r->talents, (double)r->office);
   }
 }
-/* 0x506430, the player record (gm_PlayerRecsArr, AIPLAYERREC) of the character c: for the kinds 5 / 6 / 7 whose
+/* 0x506430, the player record (gm_PlayerRecords, AIPLAYERREC) of the character c: for the kinds 5 / 6 / 7 whose
    familyId has AI_PLAYER_RECORD set its bits AI_PLAYER_RECORD_SLOT are the slot; 0 for any other character */
 
 AIPLAYERREC *gm_PlayerRecord(AICHAR *c) {
@@ -4565,8 +4568,13 @@ AIPLAYERREC *gm_PlayerRecord(AICHAR *c) {
   else
     slot = -1;
   if (slot >= 0 && slot < AI_PLAYER_RECORDS)
-    return &gm_PlayerRecsArr[slot];
+    return &gm_PlayerRecords[slot];
   return 0;
+}
+GMPLAYERVIEW *gm_PlayerView(AICHAR *c) {
+  AIPLAYERREC *rec = gm_PlayerRecord(c);
+
+  return rec != 0 ? &gm_PlayerViews[rec - gm_PlayerRecords] : 0;
 }
 /* 0x506480, counts the character c's five active relatives (relatives[3] .. relatives[7] at +0x68: gm_FindChar
    finds each id, its health at +8 set) into *n and returns 1 when one of them is older than 0xb (its age at +0xa) */
@@ -5401,7 +5409,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->familyId = (unsigned short)ai_NextPlayerNumber | AI_PLAYER_RECORD;
       rec = gm_PlayerRecord(c);
       if (rec != 0) {
-        rec->camAngle = -1.0f;
+        gm_PlayerViews[rec - gm_PlayerRecords].camAngle = -1.0f;
         rec->familyId = c->familyId;
       }
       if (type == AICHAR_NETPLAYER || type == AICHAR_COMPUTER) {
@@ -8279,7 +8287,7 @@ int f3gmt_TreeRanks;                   /* 0x889f70 */
 AICHAR ai_Chars[AI_MAX_CHARS];               /* 0x770b80, the characters */
 AIBTYPE *ai_BTypesPtr;                 /* 0x7e3f30 */
 signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
-AIPLAYERREC gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records */
+GMPLAYERVIEW gm_PlayerViews[AI_PLAYER_RECORDS];
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
 GMTOWN ai_Towns
     [GM_TOWNS]; /* 0x7e3f40 (reguild: ai_PlayerSlotsArr, type GMPLAYERSLOT), the region's towns from the city file: slot 0 the home town (ai_TownSlot), 1 .. 3 the other towns of the market hall's map; no player's */

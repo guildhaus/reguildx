@@ -455,7 +455,7 @@ pub const Crest = enum(u3) {
     }
 };
 
-/// A title number (AICHAR.professionTitle, AIBTYPE.jobs, AIPLAYERREC.jobByGroup), whose group gm_TitleGroup gives.
+/// A title number (AICHAR.professionTitle, AIBTYPE.jobs, PlayerRecord.job_by_group), whose group gm_TitleGroup gives.
 pub const Title = enum(u8) {
     /// no job
     none = 0,
@@ -1325,10 +1325,10 @@ fn isAnonymous(field: []const u8) bool {
     return std.mem.startsWith(u8, field, "unnamed_");
 }
 
-/// A player's record of the round's figures (AIPLAYERREC), which every machine clears at the day end (main.c
+/// A player's record of the round's figures (the_world.PlayerRecord), which every machine clears at the day end (main.c
 /// main_CloseRoundFigures).
 pub const RoundFigures = struct {
-    raw: *c.AIPLAYERREC,
+    raw: *the_world.PlayerRecord,
 
     pub fn spent(r: RoundFigures, kind: Spending) i32 {
         return r.line(kind).*;
@@ -1340,13 +1340,13 @@ pub const RoundFigures = struct {
         l.* +%= amount.units;
     }
 
-    fn line(r: RoundFigures, kind: Spending) *align(1) c_int {
+    fn line(r: RoundFigures, kind: Spending) *i32 {
         return switch (kind) {
-            .upgrade => &r.raw.upgradeSpent,
-            .renovation => &r.raw.renovationSpent,
-            .repaid => &r.raw.loansRepaid,
-            .dark => &r.raw.spyPaid,
-            .other => &r.raw.cartSpent,
+            .upgrade => &r.raw.upgrade_spent,
+            .renovation => &r.raw.renovation_spent,
+            .repaid => &r.raw.loans_repaid,
+            .dark => &r.raw.spy_paid,
+            .other => &r.raw.cart_spent,
         };
     }
 };
@@ -1614,7 +1614,7 @@ pub const World = struct {
     building_types: []const c.AIBTYPE = &.{},
     objects: []c.AIOBJ = &.{},
     object_types: []const c.AIGOOD = &.{},
-    player_records: []c.AIPLAYERREC = &.{},
+    player_records: []the_world.PlayerRecord = &.{},
     title_groups: []const u8 = &.{},
     building_jobs: []const u8 = &.{},
     /// the object prototype the money is counted in; 0: none
@@ -1656,7 +1656,7 @@ pub const World = struct {
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
             .objects = if (c.ai_Objects == null) &.{} else c.ai_Objects[0..max_objects],
             .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
-            .player_records = &c.gm_PlayerRecsArr,
+            .player_records = the_world.player_records,
             .title_groups = &c.gm_TitleGroups,
             .building_jobs = &c.gm_BuildingJobs,
             // the money good of the home town's slot, as the interface pays with ai_TownSlot: the city file
@@ -2231,7 +2231,7 @@ pub const World = struct {
         const job = p.raw.professionTitle;
         if (w.titleGroup(job) == group) return job;
         const rec = w.playerRecord(p) orelse return 0;
-        return if (group < rec.jobByGroup.len) rec.jobByGroup[group] else 0;
+        return if (group < rec.job_by_group.len) rec.job_by_group[group] else 0;
     }
 
     fn titleGroup(w: World, job: u8) u8 {
@@ -2258,7 +2258,7 @@ pub const World = struct {
         const old = p.raw.professionTitle;
         if (n != old) p.raw.jobDays = 0;
         if (w.playerRecord(p)) |rec| {
-            const slots = &rec.jobByGroup;
+            const slots = &rec.job_by_group;
             const left = w.titleGroup(old);
             if (left < slots.len) slots[left] = old;
             const k = w.titleGroup(n);
@@ -2272,7 +2272,7 @@ pub const World = struct {
         return .{ .raw = w.playerRecord(p) orelse return null };
     }
 
-    fn playerRecord(w: World, p: Player) ?*c.AIPLAYERREC {
+    fn playerRecord(w: World, p: Player) ?*the_world.PlayerRecord {
         // as f3gmt.c gm_PlayerRecord
         const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
         if (!kind.isPlayerCharacter() or p.raw.familyId & c.AI_PLAYER_RECORD == 0) return null;
@@ -2310,7 +2310,7 @@ pub const TestWorld = struct {
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
     objects: [8]c.AIOBJ = @splat(.{}),
     object_types: [object_types]c.AIGOOD = @splat(.{}),
-    player_records: [c.AI_PLAYER_RECORDS]c.AIPLAYERREC = @splat(.{}),
+    player_records: [c.AI_PLAYER_RECORDS]the_world.PlayerRecord = @splat(std.mem.zeroes(the_world.PlayerRecord)),
     title_groups: [c.GM_TITLES]u8 = @splat(0),
     building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
     next_object_id: c_int = first_object_id,
@@ -2735,7 +2735,7 @@ pub const TestWorld = struct {
     }
 
     pub fn recordJob(t: *const TestWorld, slot: u4, group: u8) u8 {
-        return t.player_records[slot].jobByGroup[group];
+        return t.player_records[slot].job_by_group[group];
     }
 
     pub fn setJobDays(_: *TestWorld, p: Player, days: i32) void {
@@ -2800,7 +2800,7 @@ pub const TestWorld = struct {
 
     pub fn setRecordJob(t: *TestWorld, p: Player, slot: u4, job: u8, group: u8) void {
         p.raw.familyId = @as(u16, c.AI_PLAYER_RECORD) | slot;
-        t.player_records[slot].jobByGroup[group] = job;
+        t.player_records[slot].job_by_group[group] = job;
         t.title_groups[job] = group;
     }
 
@@ -2849,7 +2849,7 @@ test "the records' sizes and field offsets are the C compiler's" {
     const records = .{
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
         .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIJOB", c.AIJOB }, .{ "AITIME", c.AITIME },
-    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT }, .{ "AIPLAYERREC", c.AIPLAYERREC } };
+    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);

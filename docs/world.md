@@ -39,8 +39,11 @@ The rules:
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
 - `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
   src/zig/world/graveyard.zig; save: `gv_WriteGraveyard` with its building; netsum: `yard.*` in the building's row.
-- `gm_PlayerRecsArr` (AIPLAYERREC x 16): World, but the camera and the odds (View). In f3gmt.c; save:
-  `ls_WritePlayerRecords`; the trailer; netsum: table `plr`.
+- `gm_PlayerRecords` (AIPLAYERREC x 16): World. In src/zig/world/player_record.zig; save: `ls_WritePlayerRecords`;
+  netsum: table `plr`.
+- `gm_PlayerViews` (GMPLAYERVIEW x 16): View, a player record's camera and the odds of the dice and poker games,
+  which the round change sets on the player's machine and only its games read. In f3gmt.c; save: the trailer;
+  netsum: no.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
   main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
@@ -142,8 +145,6 @@ The rules:
 - AIJOB the tail's pointers (`reaper`, `msgBoxVoice`, `researchAlwin`, `harvestScript`, `meetSceneObj`, `effectObj`):
   View. Zeroed, or written raw and set again on load; hashed local.
 - CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.
-- AIPLAYERREC `camAngle`, `camPos`, `camRot`, `duelBias`, `tavernChance`, `pokerChance`: View. The trailer; the odds
-  hashed local.
 - AIPRODSETTING `next`: Derived: the chain. Rebuilt on load.
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
   the save (`ls_ClearLocalAction`); hashed local.
@@ -167,12 +168,11 @@ The rules:
 
 ## The records in Zig
 
-The World's records that Zig owns are src/zig/world/'s extern structs; the globals that hold them are defined by
-the sim's object. The build writes the C header `world.h` from their types (src/zig/world/c_header.zig): the
-typedefs with C's field names, a size and offset assert for every field, the globals' `extern` declarations, and for a
-record that a reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them
-itself. netsum walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`) and the
-offices (`amt_Offices`). A record that C's records outside the World still hold by value (the clock, in the jobs,
-the messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers sees its
-typedef too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c
-`ns_Yard`).
+The World's records that Zig owns are src/zig/world/'s extern structs; the globals that hold them are defined by the
+sim's object. The build writes the C header `world.h` from their types (src/zig/world/c_header.zig): the typedefs with
+C's field names, a size and offset assert for every field, the globals' `extern` declarations, and for a record that a
+reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them itself. netsum
+walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`), the offices (`amt_Offices`)
+and the player records (`gm_PlayerRecords`). A record that C's records outside the World still hold by value (the clock,
+in the jobs, the messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers
+sees its typedef too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c `ns_Yard`).

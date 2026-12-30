@@ -2831,7 +2831,7 @@ extern float sv_ZoomStartHeight, sv_ZoomStartAngle, sv_ZoomStartTurn,
    record. Returns the activity: sv_MouseCamActive - wheel down + wheel up + sv_ZoomTurnOn */
 int sv_MouseCamera(void) {
   D3OBJECT *cam;
-  AIPLAYERREC *rec;
+  GMPLAYERVIEW *rec;
   float z, f2, ang, lo, hi;
   double k;       /* the drag scale: the scroll speed option / 16.5 */
   D3VECTOR4 zpos; /* the camera position of the zoom and turn */
@@ -2937,7 +2937,7 @@ int sv_MouseCamera(void) {
           d3_VecEqual(&d3_pCamera->rotation, &zrot, 0.001f) == 0) {
         d3_SetObjectPos(d3_pCamera, &zpos.v);
         d3_SetObjectRot(d3_pCamera, &zrot);
-        rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+        rec = gm_PlayerView(&ai_Chars[ai_PlayerId]);
         if (rec != 0) {
           rec->camAngle = sv_CameraAngleFactor;
           SV_CAMREC(rec);
@@ -2957,7 +2957,7 @@ int sv_MouseCamera(void) {
                      : z) < 0.0
                 ? 0.0
                 : z);
-        rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+        rec = gm_PlayerView(&ai_Chars[ai_PlayerId]);
         if (rec != 0) {
           rec->camAngle = sv_CameraAngleFactor;
           SV_CAMREC(rec);
@@ -3014,7 +3014,7 @@ int sv_MouseCamera(void) {
             dst.z = min(dst.z, lo);
           }
           d3_SetObjectPos(d3_pCamera, &dst.v);
-          rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+          rec = gm_PlayerView(&ai_Chars[ai_PlayerId]);
           if (rec != 0)
             SV_CAMREC(rec);
         }
@@ -3120,7 +3120,7 @@ int sv_DrawLogCamera(char *out) {
 }
 
 int sv_UpdateCamera(void) {
-  AIPLAYERREC *rec;
+  GMPLAYERVIEW *rec;
 
   if (d3_pCamera != 0 && tb_Paused == 0) {
     if (sv_BandActive == 0 && ai_DragWindow == -1) {
@@ -3133,7 +3133,7 @@ int sv_UpdateCamera(void) {
         sv_EaseCameraHeight();
       if (sv_CameraScrolled != 0 && sv_FrameDepth == sv_FrameBase &&
           ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0 &&
-          (rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId])) != 0) {
+          (rec = gm_PlayerView(&ai_Chars[ai_PlayerId])) != 0) {
         SV_CAMREC(rec);
         rec->camAngle = sv_CameraAngleFactor;
       }
@@ -3175,7 +3175,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
   float step, dx, dy, dz, len;
   D3OBJECT *obj;
   D3OBJECT *cam;
-  AIPLAYERREC *rec;
+  GMPLAYERVIEW *rec;
   const float *ax = (const float *)&d3_ZAxis;
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 
@@ -3224,7 +3224,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
   sv_CamPos_arr.x = pos.x;
   sv_CamPos_arr.y = pos.y;
   sv_CamPos_arr.z = pos.z;
-  rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+  rec = gm_PlayerView(&ai_Chars[ai_PlayerId]);
   if (rec != 0) {
     rec->camPos.x = pos.x;
     rec->camPos.y = pos.y;
@@ -3252,7 +3252,7 @@ void sv_CameraToObject(AIBLD *b) {
   float h;      /* the pull-in factor */
   double t;     /* the mean terrain height there */
   D3OBJECT *obj;
-  AIPLAYERREC *rec;
+  GMPLAYERVIEW *rec;
   const float *ax = (const float *)&d3_ZAxis;
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 
@@ -3294,7 +3294,7 @@ void sv_CameraToObject(AIBLD *b) {
   sv_CamPos_arr.y = pos.y;
   d3_SetObjectPos(d3_pCamera, &pos.v);
   d3_SetObjectRot(d3_pCamera, &dir);
-  rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+  rec = gm_PlayerView(&ai_Chars[ai_PlayerId]);
   if (rec != 0) {
     rec->camPos.x = pos.x;
     rec->camPos.y = pos.y;

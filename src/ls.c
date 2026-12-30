@@ -523,11 +523,11 @@ int ls_WriteBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51a1a0, writes the 16 player records gm_PlayerRecsArr (AIPLAYERREC, 0xac bytes each; the counterpart of the reader
-   0x51db00): each record's fields, buildPaid .. officeSentences only when ls_Version is 0x10014 or later. Returns 1,
-   0 when a write fails. */
+/* 0x51a1a0, writes the 16 player records gm_PlayerRecords (the counterpart of the reader 0x51db00): each record's
+   fields, buildPaid .. officeSentences only when ls_Version is 0x10014 or later, and 0 for the three ints no reader
+   takes. Returns 1, 0 when a write fails. */
 
-/* the port's: the odds of the dice and poker games (AIPLAYERREC.duelBias, tavernChance, pokerChance) are the player's
+/* the port's: the odds of the dice and poker games (GMPLAYERVIEW.duelBias, tavernChance, pokerChance) are the player's
    own machine's, which only sets them (main.c, the day's start, to these); the shared part has these, the local
    trailer the machine's */
 static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
@@ -537,38 +537,38 @@ int ls_WritePlayerRecords(VFSFILE *f) {
   int k;
 
   for (k = 0; k < 0x10; k++) {
-    LS_W(&gm_PlayerRecsArr[k].familyId, 2)
-    LS_W(gm_PlayerRecsArr[k].family, 0x10)
-    LS_W(&gm_PlayerRecsArr[k].burglaryTakings, 4)
-    LS_W(&gm_PlayerRecsArr[k].spyPaid, 4)
-    LS_W(&gm_PlayerRecsArr[k].lootTakings, 4)
-    LS_W(&gm_PlayerRecsArr[k].ransomTakings, 4)
-    LS_W(&gm_PlayerRecsArr[k].missionMoney[0], 4)
-    LS_W(&gm_PlayerRecsArr[k].missionMoney[1], 4)
-    LS_W(&gm_PlayerRecsArr[k].missionMoney[2], 4)
-    LS_W(&gm_PlayerRecsArr[k].missionMoney[3], 4)
-    LS_W(&gm_PlayerRecsArr[k].upgradeSpent, 4)
-    LS_W(&gm_PlayerRecsArr[k].renovationSpent, 4)
-    LS_W(&gm_PlayerRecsArr[k].loansRepaid, 4)
-    LS_W(&gm_PlayerRecsArr[k].customerPaid, 4)
-    LS_W(&gm_PlayerRecsArr[k].cartSpent, 4)
+    LS_W(&gm_PlayerRecords[k].familyId, 2)
+    LS_W(gm_PlayerRecords[k].familyName, 0x10)
+    LS_W(&gm_PlayerRecords[k].burglaryTakings, 4)
+    LS_W(&gm_PlayerRecords[k].spyPaid, 4)
+    LS_W(&gm_PlayerRecords[k].lootTakings, 4)
+    LS_W(&gm_PlayerRecords[k].ransomTakings, 4)
+    LS_W(&gm_PlayerRecords[k].missionMoney[0], 4)
+    LS_W(&gm_PlayerRecords[k].missionMoney[1], 4)
+    LS_W(&gm_PlayerRecords[k].missionMoney[2], 4)
+    LS_W(&gm_PlayerRecords[k].missionMoney[3], 4)
+    LS_W(&gm_PlayerRecords[k].upgradeSpent, 4)
+    LS_W(&gm_PlayerRecords[k].renovationSpent, 4)
+    LS_W(&gm_PlayerRecords[k].loansRepaid, 4)
+    LS_W(&gm_PlayerRecords[k].hirePaid, 4)
+    LS_W(&gm_PlayerRecords[k].cartSpent, 4)
     if (ls_Version >= 0x10014) {
-      LS_W(&gm_PlayerRecsArr[k].buildPaid, 4)
+      LS_W(&gm_PlayerRecords[k].buildPaid, 4)
       LS_W(&ls_DayOdds[0], 4)
       LS_W(&ls_DayOdds[1], 4)
-      LS_W(&gm_PlayerRecsArr[k].missionMoney[4], 4)
-      LS_W(&gm_PlayerRecsArr[k].taught, 4)
-      LS_W(&gm_PlayerRecsArr[k].saved68, 4)
-      LS_W(&gm_PlayerRecsArr[k].officeSentences, 4)
+      LS_W(&gm_PlayerRecords[k].missionMoney[4], 4)
+      LS_W(&gm_PlayerRecords[k].coursesFinished, 4)
+      LS_W(noCam, 4)
+      LS_W(&gm_PlayerRecords[k].officeSentences, 4)
     }
     LS_W(&ls_DayOdds[2], 4)
-    LS_W(gm_PlayerRecsArr[k].jobByGroup, 0x11)
+    LS_W(gm_PlayerRecords[k].jobByGroup, 0x11)
     /* the port's: a player's camera is his machine's, in the local trailer */
     LS_W(noCam, 4)
     LS_W(noCam, 0x10)
     LS_W(noCam, 0xc)
-    LS_W(&gm_PlayerRecsArr[k].savedA8, 4)
-    LS_W(&gm_PlayerRecsArr[k].saved70, 4)
+    LS_W(noCam, 4)
+    LS_W(noCam, 4)
   }
   return 1;
 }
@@ -1483,7 +1483,7 @@ static int ls_WriteGameState(VFSFILE *f) {
 static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '2'};
 static const char ls_LocalTag1[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
 
-typedef struct LSLOCALREC { /* a player record's camera (AIPLAYERREC.camAngle .. camRot) and odds (ls_DayOdds) */
+typedef struct LSLOCALREC { /* a player's view (GMPLAYERVIEW): its camera and odds (ls_DayOdds) */
   float angle;
   D3VECTOR4 pos;
   D3VECTOR rot;
@@ -1560,12 +1560,12 @@ static int ls_WriteLocal(VFSFILE *f) {
     l.startBuilding = ai_FallbackBuilding != 0 ? ai_FallbackBuilding->id : -1;
   l.startObject = sv_PanelShown != 0 ? sv_PanelShown->objId : -1;
   for (k = 0; k < 0x10; k++) {
-    l.recs[k].angle = gm_PlayerRecsArr[k].camAngle;
-    l.recs[k].pos = gm_PlayerRecsArr[k].camPos;
-    l.recs[k].rot = gm_PlayerRecsArr[k].camRot;
-    l.recs[k].duelBias = gm_PlayerRecsArr[k].duelBias;
-    l.recs[k].tavernChance = gm_PlayerRecsArr[k].tavernChance;
-    l.recs[k].pokerChance = gm_PlayerRecsArr[k].pokerChance;
+    l.recs[k].angle = gm_PlayerViews[k].camAngle;
+    l.recs[k].pos = gm_PlayerViews[k].camPos;
+    l.recs[k].rot = gm_PlayerViews[k].camRot;
+    l.recs[k].duelBias = gm_PlayerViews[k].duelBias;
+    l.recs[k].tavernChance = gm_PlayerViews[k].tavernChance;
+    l.recs[k].pokerChance = gm_PlayerViews[k].pokerChance;
   }
   if (d3if_MegaCam != 0) {
     l.camPos = d3if_MegaCam->pos;
@@ -1827,12 +1827,12 @@ static void ls_ApplyLocalPlayer(void) {
   int k;
 
   for (k = 0; k < 0x10; k++) {
-    gm_PlayerRecsArr[k].camAngle = ls_Local.recs[k].angle;
-    gm_PlayerRecsArr[k].camPos = ls_Local.recs[k].pos;
-    gm_PlayerRecsArr[k].camRot = ls_Local.recs[k].rot;
-    gm_PlayerRecsArr[k].duelBias = ls_Local.recs[k].duelBias;
-    gm_PlayerRecsArr[k].tavernChance = ls_Local.recs[k].tavernChance;
-    gm_PlayerRecsArr[k].pokerChance = ls_Local.recs[k].pokerChance;
+    gm_PlayerViews[k].camAngle = ls_Local.recs[k].angle;
+    gm_PlayerViews[k].camPos = ls_Local.recs[k].pos;
+    gm_PlayerViews[k].camRot = ls_Local.recs[k].rot;
+    gm_PlayerViews[k].duelBias = ls_Local.recs[k].duelBias;
+    gm_PlayerViews[k].tavernChance = ls_Local.recs[k].tavernChance;
+    gm_PlayerViews[k].pokerChance = ls_Local.recs[k].pokerChance;
   }
   ai_PlayerId = (unsigned short)ls_Local.playerId;
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
@@ -2217,53 +2217,57 @@ int ls_ReadBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51db00, reads the 16 player records gm_PlayerRecsArr (AIPLAYERREC, 0xac bytes each; the counterpart of the writer 0x51a1a0): the fields, each version gated (spyPaid from 0x1002c, buildPaid .. officeSentences from 0x10014, pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046) jobByGroup bytes from 0x10015, saved70 from 0x10018). Returns 1, 0 when a read fails. */
+/* 0x51db00, reads the 16 player records gm_PlayerRecords and their views gm_PlayerViews (the counterpart of the
+   writer 0x51a1a0): the fields, each version gated (spyPaid from 0x1002c, buildPaid .. officeSentences from 0x10014,
+   pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046) jobByGroup bytes from 0x10015, the last unused int
+   from 0x10018). Returns 1, 0 when a read fails. */
 
 int ls_ReadPlayerRecords(VFSFILE *f) {
   int k, i, n;
+  int unused; /* the save's three ints no reader took */
 
   for (k = 0; k < 0x10; k++) {
-    LS_R(&gm_PlayerRecsArr[k].familyId, 2)
-    LS_R(gm_PlayerRecsArr[k].family, 0x10)
-    LS_R(&gm_PlayerRecsArr[k].burglaryTakings, 4)
+    LS_R(&gm_PlayerRecords[k].familyId, 2)
+    LS_R(gm_PlayerRecords[k].familyName, 0x10)
+    LS_R(&gm_PlayerRecords[k].burglaryTakings, 4)
     if (ls_Version >= 0x1002c)
-      LS_R(&gm_PlayerRecsArr[k].spyPaid, 4)
-    LS_R(&gm_PlayerRecsArr[k].lootTakings, 4)
-    LS_R(&gm_PlayerRecsArr[k].ransomTakings, 4)
-    LS_R(&gm_PlayerRecsArr[k].missionMoney[0], 4)
-    LS_R(&gm_PlayerRecsArr[k].missionMoney[1], 4)
-    LS_R(&gm_PlayerRecsArr[k].missionMoney[2], 4)
-    LS_R(&gm_PlayerRecsArr[k].missionMoney[3], 4)
-    LS_R(&gm_PlayerRecsArr[k].upgradeSpent, 4)
-    LS_R(&gm_PlayerRecsArr[k].renovationSpent, 4)
-    LS_R(&gm_PlayerRecsArr[k].loansRepaid, 4)
-    LS_R(&gm_PlayerRecsArr[k].customerPaid, 4)
-    LS_R(&gm_PlayerRecsArr[k].cartSpent, 4)
+      LS_R(&gm_PlayerRecords[k].spyPaid, 4)
+    LS_R(&gm_PlayerRecords[k].lootTakings, 4)
+    LS_R(&gm_PlayerRecords[k].ransomTakings, 4)
+    LS_R(&gm_PlayerRecords[k].missionMoney[0], 4)
+    LS_R(&gm_PlayerRecords[k].missionMoney[1], 4)
+    LS_R(&gm_PlayerRecords[k].missionMoney[2], 4)
+    LS_R(&gm_PlayerRecords[k].missionMoney[3], 4)
+    LS_R(&gm_PlayerRecords[k].upgradeSpent, 4)
+    LS_R(&gm_PlayerRecords[k].renovationSpent, 4)
+    LS_R(&gm_PlayerRecords[k].loansRepaid, 4)
+    LS_R(&gm_PlayerRecords[k].hirePaid, 4)
+    LS_R(&gm_PlayerRecords[k].cartSpent, 4)
     if (ls_Version >= 0x10014) {
-      LS_R(&gm_PlayerRecsArr[k].buildPaid, 4)
-      LS_R(&gm_PlayerRecsArr[k].duelBias, 4)
-      LS_R(&gm_PlayerRecsArr[k].tavernChance, 4)
-      LS_R(&gm_PlayerRecsArr[k].missionMoney[4], 4)
-      LS_R(&gm_PlayerRecsArr[k].taught, 4)
-      LS_R(&gm_PlayerRecsArr[k].saved68, 4)
-      LS_R(&gm_PlayerRecsArr[k].officeSentences, 4)
+      LS_R(&gm_PlayerRecords[k].buildPaid, 4)
+      LS_R(&gm_PlayerViews[k].duelBias, 4)
+      LS_R(&gm_PlayerViews[k].tavernChance, 4)
+      LS_R(&gm_PlayerRecords[k].missionMoney[4], 4)
+      LS_R(&gm_PlayerRecords[k].coursesFinished, 4)
+      LS_R(&unused, 4)
+      LS_R(&gm_PlayerRecords[k].officeSentences, 4)
     }
     if (ls_Version >= 0x10056) {
-      LS_R(&gm_PlayerRecsArr[k].pokerChance, 4)
+      LS_R(&gm_PlayerViews[k].pokerChance, 4)
     } else {
-      gm_PlayerRecsArr[k].pokerChance = 1.0f;
+      gm_PlayerViews[k].pokerChance = 1.0f;
     }
     if (ls_Version >= 0x10015) {
       n = (((ls_Version >= 0x10046) - 1) & 0xfffffffd) + 0x11;
       for (i = 0; i < n; i++)
-        LS_R(&gm_PlayerRecsArr[k].jobByGroup[i], 1)
+        LS_R(&gm_PlayerRecords[k].jobByGroup[i], 1)
     }
-    LS_R(&gm_PlayerRecsArr[k].camAngle, 4)
-    LS_R(&gm_PlayerRecsArr[k].camPos, 0x10)
-    LS_R(&gm_PlayerRecsArr[k].camRot, 0xc)
-    LS_R(&gm_PlayerRecsArr[k].savedA8, 4)
+    LS_R(&gm_PlayerViews[k].camAngle, 4)
+    LS_R(&gm_PlayerViews[k].camPos, 0x10)
+    LS_R(&gm_PlayerViews[k].camRot, 0xc)
+    LS_R(&unused, 4)
     if (ls_Version >= 0x10018)
-      LS_R(&gm_PlayerRecsArr[k].saved70, 4)
+      LS_R(&unused, 4)
   }
   return 1;
 }

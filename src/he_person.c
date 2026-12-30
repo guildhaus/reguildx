@@ -3351,7 +3351,7 @@ void he_RunUniversity(AIJOB *e) {
     he_Notice(parent->netId, parent->netId, text, 0, 0x5f4, (char *)0);
     fin = gm_PlayerRecord(parent);
     if (fin != 0)
-      fin->taught++;
+      fin->coursesFinished++;
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
     return;

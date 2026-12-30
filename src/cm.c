@@ -2754,12 +2754,12 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   t = gm_PlayerRecord(c);
   if (t != 0) {
     t->familyId = ai_Chars[k].familyId;
-    strncpy(t->family, m->named.family, sizeof(t->family));
+    strncpy(t->familyName, m->named.family, sizeof(t->familyName));
     strncpy(ai_Chars[k].family, m->named.family, sizeof(ai_Chars[k].family));
     r = gm_FindChar(ai_Chars[k].relatives[1]);
     if (r != 0)
       strncpy(r->family, m->named.family, sizeof(r->family));
-    t->camAngle = -1.0f; /* the server has no camera */
+    gm_PlayerViews[t - gm_PlayerRecords].camAngle = -1.0f; /* the server has no camera */
   }
   ai_Chars[k].crestPicture = m->named.crestPicture;
   ai_Chars[k].faith = m->named.faith;

@@ -2050,7 +2050,7 @@ void ai_ChurchContact(AIBLD *building, AIOBJ *arg) {
 
 /* 0x5a3a40, the dungeon plan window "locations\kerker\kerkerplan" (219 B): the room 0x4ffe90 (bld->objList,
    1, 0, 0xba); the window 0x4741f0 / 0x475600 / 0x475f70 (1) with the text 0x19ad, then every character
-   record (ai_Chars + i * 0x21c up to gm_PlayerRecsArr) with gm_Homeless set gets the line 0x19ae (the count,
+   record (ai_Chars + i * 0x21c up to gm_PlayerRecords) with gm_Homeless set gets the line 0x19ae (the count,
    its id) and, with no line, 0x19af; the pump 0x5309a0 (this, 0x677c7), the exit 0x52d7a0 / 0x4758f0 */
 void ai_DungeonPlanWindow(AIBLD *bld) {
   AIOBJ *room;
