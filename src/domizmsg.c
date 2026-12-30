@@ -235,7 +235,7 @@ void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
   if (!AICHAR_IS_HUMAN(to->kind))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE, c->first,
-             c->family, bld, obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+             c->family, bld, obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9dd0, the Domizil message of a recipe's lowered progress (98 B): for a kind 6 / 7 character the text 0x407f

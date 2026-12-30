@@ -2399,7 +2399,8 @@ int cm_CheckSellObject(G17MSG *m) {
       else
         r = 0;
     } else if (o != 0) {
-      if (o->id == ob_LAGERFLAECHE || o->id == ob_LAGERFLAECHE_ALLGEMEIN || o->id == ob_LAGERFLAECHE_TRANSPORT) {
+      if (o->proto == ob_LAGERFLAECHE || o->proto == ob_LAGERFLAECHE_ALLGEMEIN ||
+          o->proto == ob_LAGERFLAECHE_TRANSPORT) {
         if (gm_FreeCapacity(o, m->sell.item, m->sell.count) < m->sell.count)
           return 1;
       }
@@ -2535,7 +2536,7 @@ int cm_CheckDarkCorner(G17MSG *m) {
     if (b != 0) {
       o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0)
-        return ai_Clock.year - o->corner.cornerYear <= 1;
+        return ai_Clock.year - o->corner.orderYear <= 1;
     }
   } else if (m->script.op == 'buy ') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
@@ -2543,7 +2544,7 @@ int cm_CheckDarkCorner(G17MSG *m) {
       o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0) {
         for (i = 0; i < 3; i++)
-          if (o->corner.recs[i] == m->script.offer)
+          if (o->corner.evidence[i] == m->script.offer)
             return 0;
       }
     }
@@ -2905,8 +2906,8 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       else
         r1 = 0;
     } else if (y != 0) {
-      if (y->id == ob_LAGERFLAECHE || y->id == ob_IMPORTLAGER || y->id == ob_EXPORTLAGER ||
-          y->id == ob_LAGERFLAECHE_ALLGEMEIN || y->id == ob_LAGERFLAECHE_TRANSPORT)
+      if (y->proto == ob_LAGERFLAECHE || y->proto == ob_IMPORTLAGER || y->proto == ob_EXPORTLAGER ||
+          y->proto == ob_LAGERFLAECHE_ALLGEMEIN || y->proto == ob_LAGERFLAECHE_TRANSPORT)
         ys = y;
       p = &AI_OBJ_LINKS(y)->list;
       r1 = gm_ObjectBuildingOwner(y);
@@ -2953,10 +2954,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       else
         r2 = 0;
     } else if (y != 0) {
-      if (y->id == ob_LAGERFLAECHE || y->id == ob_IMPORTLAGER || y->id == ob_EXPORTLAGER ||
-          y->id == ob_LAGERFLAECHE_ALLGEMEIN)
+      if (y->proto == ob_LAGERFLAECHE || y->proto == ob_IMPORTLAGER || y->proto == ob_EXPORTLAGER ||
+          y->proto == ob_LAGERFLAECHE_ALLGEMEIN)
         y2 = y;
-      if ((y2 != 0 || y->id == ob_LAGERFLAECHE_TRANSPORT) &&
+      if ((y2 != 0 || y->proto == ob_LAGERFLAECHE_TRANSPORT) &&
           gm_FreeCapacity(y, m->sell.item, m->sell.count) < m->sell.count)
         return 1;
       q = &AI_OBJ_LINKS(y)->list;
@@ -2978,7 +2979,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (ys != 0 && r2 != 0) {
     if (gm_ObjectBuildingOwner(o) != r2 && o->reserve != 0) {
       if (gm_ListAmount(ys, o) -
-              ((unsigned int)(gm_ListStock(ys, o->id) * o->reserve) / AI_GOODS_RESERVE_QUARTERS) <
+              ((unsigned int)(gm_ListStock(ys, o->proto) * o->reserve) / AI_GOODS_RESERVE_QUARTERS) <
           (unsigned int)m->sell.count)
         return 1;
     }
@@ -2991,12 +2992,12 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (m->sell.price != 0) {
     GMSTOCK *g;
 
-    if (y2 == 0 && y != 0 && y->id == ob_LAGERFLAECHE_TRANSPORT) {
+    if (y2 == 0 && y != 0 && y->proto == ob_LAGERFLAECHE_TRANSPORT) {
       g = gm_FindGoods(ai_TownSlot, m->sell.item);
       if (g != 0)
         g->daily[2] += m->sell.count;
     }
-    if (ys != 0 && ys->id == ob_LAGERFLAECHE_TRANSPORT) {
+    if (ys != 0 && ys->proto == ob_LAGERFLAECHE_TRANSPORT) {
       g = gm_FindGoods(ai_TownSlot, m->sell.item);
       if (g != 0)
         g->daily[3] += m->sell.count;
@@ -3015,9 +3016,9 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (m->sell.price != 0) {
       gm_AddObjekt(r1->netId, ai_Towns[m->sell.town].moneyGood,
                    m->sell.count * m->sell.price);
-      if (ys != 0 && ys->id == ob_IMPORTLAGER)
+      if (ys != 0 && ys->proto == ob_IMPORTLAGER)
         r1->kontorTradeReverse += m->sell.count * m->sell.price;
-      else if (ys != 0 && ys->id == ob_EXPORTLAGER)
+      else if (ys != 0 && ys->proto == ob_EXPORTLAGER)
         r1->kontorTrade += m->sell.count * m->sell.price;
       else
         r1->earnings += m->sell.count * m->sell.price;
@@ -3049,7 +3050,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       gd = &ai_Goods[m->sell.item];
       o2->count++;
       if ((gd->type == 0x17 || gd->type == 0x25) &&
-          (y2->id == ob_LAGERFLAECHE || y2->id == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
+          (y2->proto == ob_LAGERFLAECHE || y2->proto == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
           AICHAR_IS_HUMAN(r2->kind))
         o2->reserve = AI_GOODS_RESERVE_QUARTERS;
     }
@@ -3058,17 +3059,17 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (m->sell.price != 0 && r2 != 0) {
       gm_TakeObjekt(r2->netId, ai_Towns[m->sell.town].moneyGood,
                     m->sell.count * m->sell.price);
-      if (y2 != 0 && y2->id == ob_IMPORTLAGER)
+      if (y2 != 0 && y2->proto == ob_IMPORTLAGER)
         r2->kontorTrade += m->sell.count * m->sell.price;
-      else if (y2 != 0 && y2->id == ob_EXPORTLAGER)
+      else if (y2 != 0 && y2->proto == ob_EXPORTLAGER)
         r2->kontorTradeReverse += m->sell.count * m->sell.price;
       else
         r2->goodsBought += m->sell.count * m->sell.price;
     }
   }
-  if (ys != 0 && (ys->id == ob_LAGERFLAECHE || ys->id == ob_LAGERFLAECHE_ALLGEMEIN) && r1 != 0 &&
+  if (ys != 0 && (ys->proto == ob_LAGERFLAECHE || ys->proto == ob_LAGERFLAECHE_ALLGEMEIN) && r1 != 0 &&
       m->sell.price != 0 && r1->id == ai_PlayerId) {
-    x1 = gm_FindBuildingById(ys->ownerId);
+    x1 = gm_FindBuildingById(ys->heldBy);
     if (x1 != 0) {
       txt_Format(buf, TXT_FEEDBACK_VERKAUF_IN_BETRIEB, x1->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME,
                  m->sell.price);
@@ -3118,7 +3119,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   m->make.objId = cm_ResolveId(m->make.objId);
   if (gm_FindById(0, &y, 0, m->make.objId) == 0)
     return 1;
-  if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
+  if (y->proto != ob_LAGERFLAECHE && y->proto != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   r = gm_ObjectBuildingOwner(y);
   if (r == 0)
@@ -3174,10 +3175,10 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         s->kind = 6;
       return 1;
     }
-    if (y->id == ob_LAGERFLAECHE)
+    if (y->proto == ob_LAGERFLAECHE)
       o->count++;
     if ((g->type == 0x17 || g->type == 0x25) &&
-        (y->id == ob_LAGERFLAECHE || y->id == ob_LAGERFLAECHE_ALLGEMEIN) && AICHAR_IS_HUMAN(r->kind))
+        (y->proto == ob_LAGERFLAECHE || y->proto == ob_LAGERFLAECHE_ALLGEMEIN) && AICHAR_IS_HUMAN(r->kind))
       o->reserve = AI_GOODS_RESERVE_QUARTERS;
   }
   v = (int)(gm_ItemPrice(m->make.item, 100) * n);
@@ -3243,7 +3244,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   }
   if (y == 0)
     return 1;
-  y->ownerId = m->move.to;
+  y->heldBy = m->move.to;
   AI_OBJ_LINKS(y)->next = *to;
   *to = y;
   if (s != 0)
@@ -3260,7 +3261,7 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
   m->removeGoods.objId = cm_ResolveId(m->removeGoods.objId);
   if (gm_FindById(0, &y, 0, m->removeGoods.objId) == 0)
     return 1;
-  if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
+  if (y->proto != ob_LAGERFLAECHE && y->proto != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, m->removeGoods.item);
   if (o == 0)
@@ -3841,7 +3842,7 @@ void cm_ShowBuildingScene(int bld, int obj) {
     return;
   o = gm_Query(AI_BLD_OBJECTS(b), 1, 1, obj);
   if (o != 0)
-    init_ShowBuildingScene(b, o->id);
+    init_ShowBuildingScene(b, o->proto);
   else
     init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
 }
@@ -4510,7 +4511,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     if (q == 0)
       return 3;
   }
-  if (q != 0 && q->id != ob_AUSSEN_RAUM)
+  if (q != 0 && q->proto != ob_AUSSEN_RAUM)
     k = init_ObjectSceneUniverse(q);
   else if (b != 0 && gm_IsCountrySite(b) != 0) {
     k = init_BuildingSceneUniverse(b);
@@ -4711,8 +4712,8 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       return 0;
     if (p->scriptGroup != -1) {
       q = gm_Query(AI_BLD_OBJECTS(cb), 1, 1, p->scriptGroup);
-      if (q != 0 && q->id != ob_AUSSEN_RAUM) {
-        g = &ai_Goods[q->id];
+      if (q != 0 && q->proto != ob_AUSSEN_RAUM) {
+        g = &ai_Goods[q->proto];
         sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
         q2 = gm_Query(AI_BLD_OBJECTS(cb), 1, 0, ob_AUSSEN_RAUM);
         k = init_BuildingSceneUniverse(cb);
@@ -4840,7 +4841,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           }
           ch_AddAction(p, 0x38, 1);
         }
-      } else if (q->id == ob_AUSSEN_RAUM) {
+      } else if (q->proto == ob_AUSSEN_RAUM) {
         if (to->id != p->group) {
           k = init_BuildingSceneUniverse(to);
           if (k < 0)
@@ -4869,7 +4870,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         }
       } else {
         i = init_ObjectSceneUniverse(q);
-        g = &ai_Goods[q->id];
+        g = &ai_Goods[q->proto];
         sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
         if (cb != 0) {
           r = ch_UseGate(p, "dummy_EINGANG", gate, i, cb->id, q->objId);
@@ -4910,15 +4911,15 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
     r = gm_Query(AI_BLD_OBJECTS(b), 1, 1, p->scriptGroup);
   else
     r = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
-  if (q->id == ob_AUSSEN_RAUM) {
+  if (q->proto == ob_AUSSEN_RAUM) {
     k = init_BuildingSceneUniverse(b);
     sprintf(gate2, "dummy_gate_ob_AUSSEN_RAUM");
   } else {
-    g = &ai_Goods[q->id];
+    g = &ai_Goods[q->proto];
     k = init_ObjectSceneUniverse(q);
     sprintf(gate2, "dummy_gate_ob_%s", strupr(g->name));
   }
-  g = &ai_Goods[r->id];
+  g = &ai_Goods[r->proto];
   sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
   if (k >= 0)
     ch_UseGate(p, gate, gate2, k, b->id, q->objId);
@@ -5145,7 +5146,7 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
   if (b == sv_PickedObject)
     sv_ResetSelection();
   for (o = gm_Query(0, 2, 7, 4, 0x1d); o != 0; o = gm_QueryNext()) {
-    if (o->cart.bldId == b->id)
+    if (o->cart.buildingId == b->id)
       gm_FreeObject(o);
   }
   /* the bld of every character record (the end is the field of the record after the table) */
@@ -5869,11 +5870,11 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
-    if (ai_Clock.year - q->corner.cornerYear > 1) {
-      q->corner.recs[0] = -1;
-      q->corner.recs[1] = -1;
-      q->corner.recs[2] = -1;
-      q->corner.cornerYear = ai_Clock.year - 1;
+    if (ai_Clock.year - q->corner.orderYear > 1) {
+      q->corner.evidence[0] = -1;
+      q->corner.evidence[1] = -1;
+      q->corner.evidence[2] = -1;
+      q->corner.orderYear = ai_Clock.year - 1;
     } else
       return 1;
   } else if (m->script.op == 'buy ') {
@@ -5888,12 +5889,12 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
       return 1;
     k = m->script.offer;
     for (i = 0; i < 3; i++) {
-      if (q->corner.recs[i] == k)
+      if (q->corner.evidence[i] == k)
         break;
     }
     if (i >= 3)
       return 1;
-    q->corner.recs[i] = -1;
+    q->corner.evidence[i] = -1;
     /* the port's: on every machine (ai_ShowPurchaseNews' he_Notice), where the owner's machine sent it */
     if (b->owner != AI_NO_CHAR)
       ai_ShowPurchaseNews(c, &ai_Chars[b->owner], b, m->script.price);

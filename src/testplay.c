@@ -405,7 +405,7 @@ static void tp_Store(const TPSTEP *st, const char *line) {
                  !lc_StoreSlotOffered(b, store, st->args[2])
            : !lc_StoreCapacityOffered(b, store)) {
     netsum_Trace("testplayer: skipped \"%s\": the window does not offer it (levels %d %d, capacity %d)", line,
-                 store->level.lvl1c, store->level.lvl1d, store->count);
+                 store->slots.first, store->slots.second, store->count);
     return;
   }
   money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
@@ -414,7 +414,7 @@ static void tp_Store(const TPSTEP *st, const char *line) {
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d, store %d, levels %d %d, capacity %d)", line, b->id, store->objId,
-               store->level.lvl1c, store->level.lvl1d, store->count);
+               store->slots.first, store->slots.second, store->count);
   tp_InDialog = 1;
   tp_Answered(line, slot ? lc_BuyStoreSlot(b, store, st->args[2]) : lc_BuyStoreCapacity(b, store));
   tp_InDialog = 0;
@@ -1687,10 +1687,10 @@ static void tp_Route(const TPSTEP *st, const char *line) {
   pts[0].cartId = pts[1].cartId = cart->objId;
   pts[0].buildingId = b->id;
   pts[1].buildingId = to->id;
-  pts[0].loadSlots[0] = pts[1].unloadSlots[0] = goods->id;
+  pts[0].loadSlots[0] = pts[1].unloadSlots[0] = goods->proto;
   pts[0].loadSlots[1] = pts[1].unloadSlots[1] = st->args[5];
   netsum_Trace("testplayer: \"%s\" (object %d, building %d to %d, good %d)", line, cart->objId, b->id, to->id,
-               goods->id);
+               goods->proto);
   if (cart->cart.patrolOn != AI_CART_PATROL_ON)
     pcmd_SetCartPatrolOn(cart, AI_CART_PATROL_ON);
   cm_SendSetRoute(cart, pts);
@@ -2403,7 +2403,7 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
   for (e = b != 0 ? he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id) : 0; e != 0; e = he_NextEvent())
     rooms++;
   for (obj = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 5) : 0; obj != 0; obj = gm_QueryNext())
-    if ((ai_Goods[obj->id].type == 2 || ai_Goods[obj->id].type == 6) && obj->id != ob_AUSSEN_RAUM)
+    if ((ai_Goods[obj->proto].type == 2 || ai_Goods[obj->proto].type == 6) && obj->proto != ob_AUSSEN_RAUM)
       rooms++;
   for (i = 0; bt != 0 && good == 0 && i < 0x40; i++) {
     g = bt->treeObjects[i] & 0x7fff;
@@ -3362,7 +3362,7 @@ static void tp_Run(const TPSTEP *st) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, cellar %d, owner's money %d)", line,
-                 b->id, b->owner, room->objId, room->id, gm_SumSlotAmounts(AI_OBJ_LINKS(room)->list, ai_TownSlot),
+                 b->id, b->owner, room->objId, room->proto, gm_SumSlotAmounts(AI_OBJ_LINKS(room)->list, ai_TownSlot),
                  b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_TownSlot) : 0);
     pcmd_SetCellarMoney(room, st->args[2]);
     return;
@@ -3395,7 +3395,7 @@ static void tp_Run(const TPSTEP *st) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, menu %d, music %d)", line, b->id,
-                 b->owner, room->objId, room->id, room->feast.essen, room->feast.musik);
+                 b->owner, room->objId, room->proto, room->feast.menu, room->feast.music);
     pcmd_SetFeastMenu(room, st->args[2], st->args[3]);
     return;
   case TP_SETTING:

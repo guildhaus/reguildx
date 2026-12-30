@@ -127,8 +127,8 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
   unsigned char
       generalStoreCap; /* 0x23f, the general store's (0x116) one capacity (cap[0]) when storeCap0 and storeCap1
                           are 0 */
-  unsigned char storeLevel0Max; /* 0x240, the highest first slot level of the store (lvl1c; he_RunSlotOrder) */
-  unsigned char storeLevel1Max; /* 0x241, the highest second slot level (lvl1d) */
+  unsigned char storeLevel0Max; /* 0x240, the highest first slot level of the store (slots.first; he_RunSlotOrder) */
+  unsigned char storeLevel1Max; /* 0x241, the highest second slot level (slots.second) */
   unsigned char
       generalStoreLevelMax; /* 0x242, the limit of both slot levels for an object of type 0x116 (he_RunSlotOrder) */
   int buildDays; /* 0x243, the build time in days (the tooltip ai_OpenBuildingTooltip, text 0x29; he_b.c's

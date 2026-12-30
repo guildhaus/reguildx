@@ -162,7 +162,7 @@ The rules:
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
-- AIOBJ `cart.job24`: Derived: a reference to its transport event in `he_Evts`. Written none, found again on load.
+- AIOBJ `cart.job`: Derived: a reference to its transport event in `he_Evts`. Written none, found again on load.
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.

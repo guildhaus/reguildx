@@ -34,7 +34,7 @@ typedef struct AIDESIRE {
   float decay; /* growth * 0.001 for an avatar's (gv_AllocAvatar) */
   float value;
 } AIDESIRE;
-/* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.id / ai_Goods index), one define per record
+/* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.proto / ai_Goods index), one define per record
    of Data/A_Obj.dat (0x2dc records of 0x41 bytes, gm_LoadTables; the record's index is the id). The names are the
    game's own: "ob_" and the record's name (+0x01) upper-cased, as its scene objects ("ob_BOMBE", f3init.c), the
    alchemist file ("ob_NULL", ahm.c) and the history scripts (ob_GOLDKETTE) write them; that the original's sources
@@ -1143,7 +1143,7 @@ typedef struct GMPLAYERVIEW {
 typedef struct
     AIGOODSLIST { /* 0xb8 bytes, a goods list: filled by gm_CartGoodsList / gm_BuildingGoodsList
                   / gm_BuildingGoodsList17 (f3gm.c, which clear and fill it as 0x2e ints) */
-  int capacity; /* 0x00, the store's capacity (its cap / lvl1c); ai.c walks the entries up to it */
+  int capacity; /* 0x00, the store's capacity (its capacity / slots.first); ai.c walks the entries up to it */
   int count; /* 0x04, the number of entries filled */
   int limit
       [16]; /* 0x08, per entry the most of it the store takes (gm_ListStock): ai.c takes limit - amount as the room
@@ -1170,13 +1170,13 @@ typedef struct
 /* the reserve of goods in a store (AIOBJ.reserve) counts quarters of the store's stock: up to all of them, the last
    step of the reserve button's cycle (lc.c ai_UpdateProdGoodsList, ai_UpdateStoreGoods) */
 #define AI_GOODS_RESERVE_QUARTERS 4
-/* a feast's menu and musicians (AIOBJ.feast.essen / musik, AIGRP's): 0 the best .. AI_FEAST_PICKS - 1 the least, the
+/* a feast's menu and musicians (AIOBJ.feast.menu / music, AIGRP's): 0 the best .. AI_FEAST_PICKS - 1 the least, the
    rows of the feast window (lcdom.c ai_FeastWindow); the least musicians are none, which a home without its music
    room gets (amr.c ai_EvalFest prices both by AI_FEAST_PICKS - 1 less the pick) */
 #define AI_FEAST_PICKS 6
-/* the original's upgrade mark in AIOBJ.flags13 of an object other than a cart (he_RunObjectUpgrade set it, the room's
+/* the original's upgrade mark in AIOBJ.flags of an object other than a cart (he_RunObjectUpgrade set it, the room's
    scene played the upgrade effect and cleared it, init_SyncSceneObjects); the port's: kept by this machine's screen
-   (f3init.h init_MarkUpgrade), only the saves hold it in flags13 still (ls.c) */
+   (f3init.h init_MarkUpgrade), only the saves hold it in flags still (ls.c) */
 #define AI_OBJ_UPGRADE_MARK 0xa0
 
 #pragma pack(push, 8) /* naturally aligned (the including units may be inside pack(1)) */

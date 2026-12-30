@@ -35,7 +35,7 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   without one loads as written, and one with a `RGXLOCL1` trailer takes rand()'s state from the shared part.
 
 The upgrade effect's mark lives in f3init.c's table while the game runs (`init_MarkUpgrade`); the save writes it into
-flags13 (0xa0) as the original did, and a load moves it back out.
+flags (0xa0) as the original did, and a load moves it back out.
 
 ## Loading the shared events
 

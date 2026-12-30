@@ -297,18 +297,18 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
   use->handled = 0;
   if (use->obj == 0)
     return -3;
-  entry = ai_FindUsableGood(use->obj->id);
+  entry = ai_FindUsableGood(use->obj->proto);
   if (entry == 0)
     return -4;
   if ((entry->mask & ch->goodsMask) != 0)
     return -5;
-  use->effect = (use->obj->id != ob_LEBENSELEXIR || util_RandomF() >= 0.66) ? 1 : 0;
+  use->effect = (use->obj->proto != ob_LEBENSELEXIR || util_RandomF() >= 0.66) ? 1 : 0;
   if (entry->use != 0)
     ret = entry->use(ch, use);
   else
     ret = 1;
   if (ret != 0) {
-    ai_CampaignStep(0x2d, 0, 0, use->obj->id);
+    ai_CampaignStep(0x2d, 0, 0, use->obj->proto);
     if (entry->mask != 0)
       cm_SendSetField(ch->netId, AI_FIELD(AICHAR, goodsMask), 4, entry->mask, 0);
     if (entry->minutes != 0) {
@@ -345,7 +345,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
       cm_SendFieldDeltas();
     }
     if (entry->minutes == 0)
-      cm_SendExSellObject(-1, ch->netId, use->obj->id, 1, ai_TownSlot, 0);
+      cm_SendExSellObject(-1, ch->netId, use->obj->proto, 1, ai_TownSlot, 0);
     if (entry->law != -1) {
       if (ch->residence != 0)
         gv_Accuse(entry->law, 1, ch->netId, -1, ch->residence->id);
@@ -355,7 +355,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
     if (ch->kind == AICHAR_PLAYER && use->handled == 0) {
       int index;
 
-      found = ai_FindUsableGoodIndex(use->obj->id, &index);
+      found = ai_FindUsableGoodIndex(use->obj->proto, &index);
       if (use->effect == 1)
         txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1);
       ai_UseObjPanel(text);
@@ -1052,7 +1052,7 @@ int ai_UseGoodTrialStep(AICHAR *ch, G8USE *use) {
   if (ch->kind == AICHAR_PLAYER) {
     cm_SendSkillsChanged(ch->netId);
     txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG,
-               use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, found + TXT_TALENTE);
+               use->obj->proto * 2 + TXT_OBJ_TUERRIEGEL_HILFE, found + TXT_TALENTE);
     ai_UseObjPanel(text);
   }
   return 1;
@@ -1140,7 +1140,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
         ug_News(ch)(pick[i]->netId, -1, news, 0, 0x5fb, 0);
     }
     if (ch->kind == AICHAR_PLAYER) {
-      found = ai_FindUsableGoodIndex(use->obj->id, &index);
+      found = ai_FindUsableGoodIndex(use->obj->proto, &index);
       txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, pick[0]->id,
                  pick[1]->id, pick[2]->id);
       ai_UseObjPanel(news);
@@ -1185,7 +1185,7 @@ int ai_UseGoodTwoTrialSteps(AICHAR *ch, G8USE *use) {
   if (ch->kind == AICHAR_PLAYER) {
     cm_SendSkillsChanged(ch->netId);
     txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG,
-               use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, second + TXT_TALENTE,
+               use->obj->proto * 2 + TXT_OBJ_TUERRIEGEL_HILFE, second + TXT_TALENTE,
                first + TXT_TALENTE);
     ai_UseObjPanel(text);
   }
@@ -1251,7 +1251,7 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
       ug_News(ch)(pick[i]->netId, -1, news, 0, 0x5ec, 0);
   }
   if (ch->kind == AICHAR_PLAYER) {
-    found = ai_FindUsableGoodIndex(use->obj->id, &index);
+    found = ai_FindUsableGoodIndex(use->obj->proto, &index);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, pick[0]->id,
                pick[1]->id, pick[2]->id);
     ai_UseObjPanel(news);
@@ -1531,7 +1531,7 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
         n = (int)((util_RandomF() * 0.2f + 0.1f) * item->count) < 1
                 ? 1
                 : (int)((util_RandomF() * 0.2f + 0.1f) * item->count);
-        cm_SendExSellObject(-1, store->objId, item->id, n, ai_TownSlot, 0);
+        cm_SendExSellObject(-1, store->objId, item->proto, n, ai_TownSlot, 0);
       }
     }
   }
@@ -1757,7 +1757,7 @@ int ai_UseGoodCharmPartner(AICHAR *ch, G8USE *use) {
       ug_News(ch)(target->netId, -1, news, 0, 0x5ec, 0);
     }
     if (ch->kind == AICHAR_PLAYER) {
-      found = ai_FindUsableGoodIndex(use->obj->id, &index);
+      found = ai_FindUsableGoodIndex(use->obj->proto, &index);
       use->handled = 1;
       txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
       ai_UseObjPanel(news);
@@ -1807,7 +1807,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_DUNKLER_VERFALL);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
-      found = ai_FindUsableGoodIndex(use->obj->id, &index);
+      found = ai_FindUsableGoodIndex(use->obj->proto, &index);
       use->handled = 1;
       txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
       ai_UseObjPanel(news);
@@ -1903,7 +1903,7 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
     ug_News(ch)(target->netId, -1, news, 0, 0x5fb, 0);
   }
   if (ch->kind == AICHAR_PLAYER) {
-    found = ai_FindUsableGoodIndex(use->obj->id, &index);
+    found = ai_FindUsableGoodIndex(use->obj->proto, &index);
     use->handled = 1;
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
     ai_UseObjPanel(news);
@@ -1982,7 +1982,7 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
     ug_News(ch)(target->netId, -1, news, 0, 0x5fb, 0);
   }
   if (ch->kind == AICHAR_PLAYER) {
-    found = ai_FindUsableGoodIndex(use->obj->id, &index);
+    found = ai_FindUsableGoodIndex(use->obj->proto, &index);
     use->handled = 1;
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
     ai_UseObjPanel(news);
@@ -2105,7 +2105,7 @@ int ai_UseGoodPettyLoss(AICHAR *ch, G8USE *use) {
     cm_SendLongMessage(&msg);
   }
   if (ch->kind == AICHAR_PLAYER) {
-    found = ai_FindUsableGoodIndex(use->obj->id, &index);
+    found = ai_FindUsableGoodIndex(use->obj->proto, &index);
     txt_Format(line, found->rank + 1, target->id);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, line);
     ai_UseObjPanel(news);
@@ -2192,7 +2192,7 @@ int ai_UseGoodDistrust(AICHAR *ch, G8USE *use) {
     return 0;
   cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, LC_F1CC_DISTRUST, 0);
   if (ch->kind == AICHAR_PLAYER) {
-    found = ai_FindUsableGoodIndex(use->obj->id, &index);
+    found = ai_FindUsableGoodIndex(use->obj->proto, &index);
     txt_Format(line, found->rank + 1, target->id);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, line);
     ai_UseObjPanel(news);

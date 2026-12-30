@@ -640,7 +640,7 @@ int ai_TokenCityTreasury(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   if (o == 0)
     return 0;
   for (o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); o != 0; o = gm_QueryNext()) {
-    if (ai_Goods[o->id].type == 9) {
+    if (ai_Goods[o->proto].type == 9) {
       v = o->count;
       break;
     }
@@ -1127,7 +1127,7 @@ int ai_CommandCityTreasury(HSTLIST *row, int slot, char *fmt) {
       if (o == 0)
         return 0;
       for (g = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); g != 0; g = gm_QueryNext()) {
-        if (ai_Goods[g->id].type == 9)
+        if (ai_Goods[g->proto].type == 9)
           break;
       }
       if (g == 0)

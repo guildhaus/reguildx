@@ -913,8 +913,8 @@ void he_RunFeast(HEEVENT *e) {
     n = 0;
     g.leader = &ai_Chars[e->charId];
     if (table != 0) {
-      g.essen = table->feast.essen;
-      g.musik = table->feast.musik;
+      g.essen = table->feast.menu;
+      g.musik = table->feast.music;
       for (k = 0; k < 4; k++) {
         if (table->feast.guests[k] != -1 &&
             (c = gm_FindChar(table->feast.guests[k])) != 0)
@@ -2961,10 +2961,10 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
         if (amount < 1)
           amount = 1;
         sprintf(log, "cm_RequestSellObjekt(%i, %i, %i, %i, %i, %i)", -1,
-                store->objId, good->id, amount, ai_TownSlot, 0);
-        cm_SendExSellObject(-1, store->objId, good->id, amount, ai_TownSlot,
+                store->objId, good->proto, amount, ai_TownSlot, 0);
+        cm_SendExSellObject(-1, store->objId, good->proto, amount, ai_TownSlot,
                             0);
-        total = (int)(gm_GoodsPrice(good->id, ai_TownSlot) * amount + total);
+        total = (int)(gm_GoodsPrice(good->proto, ai_TownSlot) * amount + total);
       }
     }
   }
@@ -4230,7 +4230,7 @@ void he_RunAudit(HEEVENT *e) {
     shortfall = (100.0f - gm_BuildingCondition(b)) * 0.01f;
     found = 0;
     for (o = gm_Query(0, 2, 7, 4, 0x1d); o != 0; o = gm_QueryNext()) {
-      if (o->cart.bldId == b->id && o->fill < 0x50) {
+      if (o->cart.buildingId == b->id && o->fill < 0x50) {
         found = 1;
         break;
       }
@@ -4908,7 +4908,7 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
 #define HE_INN_SALE(r, drink, good, price)                                     \
   {                                                                            \
     cm_BeginGroup("SIM_WIRTSHAUS");                                            \
-    cm_SendExSellObject(-1, (r).drink->ownerId, good, 1, ai_TownSlot, 0);     \
+    cm_SendExSellObject(-1, (r).drink->heldBy, good, 1, ai_TownSlot, 0);      \
     cm_SendMoveGoodsUnchecked(-1, ai_Chars[i].netId, ai_TownSlot,             \
                               (int)((float)price * 0.65f));                    \
     cm_SendMoveGoodsUnchecked(ai_Chars[(r).inn->owner].netId, -1,              \
@@ -5627,7 +5627,7 @@ void he_StartDarkCorner(HEEVENT *e) {
 
     year = ai_Clock.year;
     cm_BeginFieldBlock(jt, jt->objId);
-    cm_AddFieldDelta(4, 1, (char *)&jt->corner.cornerYear - cm_FieldObject, &year);
+    cm_AddFieldDelta(4, 1, (char *)&jt->corner.orderYear - cm_FieldObject, &year);
     cm_SendFieldDeltas();
   }
   cm_BeginGroup("Dunkle Ecke");
@@ -5812,7 +5812,7 @@ void he_RunDarkCorner(HEEVENT *e) {
       if (jt != 0) {
         cm_BeginFieldBlock(jt, jt->objId);
         for (k = 0; k < 3; k++)
-          cm_AddFieldDelta(4, 1, (char *)&jt->corner.recs[k] - cm_FieldObject,
+          cm_AddFieldDelta(4, 1, (char *)&jt->corner.evidence[k] - cm_FieldObject,
                            &loot[k]);
         cm_SendFieldDeltas();
       }
@@ -5849,7 +5849,7 @@ void he_RunDarkCorner(HEEVENT *e) {
       if (jt != 0) {
         cm_BeginFieldBlock(jt, jt->objId);
         for (k = 0; k < 3; k++)
-          cm_AddFieldDelta(4, 1, (char *)&jt->corner.recs[k] - cm_FieldObject,
+          cm_AddFieldDelta(4, 1, (char *)&jt->corner.evidence[k] - cm_FieldObject,
                            &loot[k]);
         cm_SendFieldDeltas();
       }

@@ -1956,16 +1956,16 @@ void he_RunGraveyardTheft(HEEVENT *ev) {
   obj = objs[util_Random(n)];
   if (obj == 0)
     goto done;
-  gm_GoodsPrice(obj->id, ai_TownSlot);
-  cm_SendExSellObject(-1, store->objId, obj->id, 1, ai_TownSlot, 0);
+  gm_GoodsPrice(obj->proto, ai_TownSlot);
+  cm_SendExSellObject(-1, store->objId, obj->proto, 1, ai_TownSlot, 0);
   switch (ls_GetLanguage()) {
   case 0:
   case 2:
     txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, per->workplace,
-               obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+               obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     break;
   case 1:
-    txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
+    txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
                per->workplace);
     break;
   }

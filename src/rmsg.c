@@ -881,7 +881,7 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     o = gm_FindObjectInst(j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -937,7 +937,7 @@ int ai_MsgJobTime(G14MSG *m) {
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     o = gm_FindObjectInst(j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -954,9 +954,9 @@ int ai_MsgJobTime(G14MSG *m) {
   r = util_Random(n);
   j = js[r];
   o = os[r];
-  s = (int)gm_ItemPrice(o->id, o->fill);
+  s = (int)gm_ItemPrice(o->proto, o->fill);
   for (e = gm_Query(AI_OBJ_LINKS(o)->list, 2, 5, 6); e != 0; e = gm_QueryNext())
-    s = (int)(gm_ItemPrice(e->id, o->fill) * e->count + s);
+    s = (int)(gm_ItemPrice(e->proto, o->fill) * e->count + s);
   cm_SendMoveObject(-1, -1, o->objId);
   he_SendDueNow(-1, j);
   gm_FindById(&w, 0, 0, j->transport.start);
@@ -991,7 +991,7 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     gm_FindById(0, &o, 0, j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -1043,7 +1043,7 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     gm_FindById(0, &o, 0, j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -1097,7 +1097,7 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     gm_FindById(0, &o, 0, j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -1140,7 +1140,7 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     gm_FindById(0, &o, 0, j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -1193,7 +1193,7 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     gm_FindById(0, &o, 0, j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -1245,7 +1245,7 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
     gm_FindById(0, &o, 0, j->transport.cart);
-    if (o != 0 && o->holderId == c->id) {
+    if (o != 0 && o->belongsTo == c->id) {
       gm_FindById(&u, 0, 0, j->transport.goal);
       gm_FindById(&w, 0, 0, j->transport.start);
       if ((u != 0 && gm_IsCountrySite(u)) || (w != 0 && gm_IsCountrySite(w))) {
@@ -1600,7 +1600,7 @@ int ai_SellBuildingGoodsShare(AICHAR *c, int *id, float f) {
             v = (int)(v * f);
             if (v < 1)
               v = 1;
-            cm_SendExSellObject(-1, o->objId, e->id, v, ai_TownSlot, 0);
+            cm_SendExSellObject(-1, o->objId, e->proto, v, ai_TownSlot, 0);
           }
         }
         return 1;
@@ -1697,14 +1697,14 @@ int ai_MsgLoseGood(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (e = gm_Query(c->inventory, 1, 5); e != 0 && n < 6; e = gm_QueryNext()) {
-    if (ai_Goods[e->id].type != 9)
+    if (ai_Goods[e->proto].type != 9)
       a[n++] = e;
   }
   if (n == 0)
     return 0x400;
   e = a[util_Random(n)];
-  cm_SendExSellObject(-1, c->netId, e->id, 1, ai_TownSlot, 0);
-  txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, e->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+  cm_SendExSellObject(-1, c->netId, e->proto, 1, ai_TownSlot, 0);
+  txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, e->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }

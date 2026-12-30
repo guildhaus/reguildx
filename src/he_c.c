@@ -495,7 +495,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    ty = p->id;
+    ty = p->proto;
     if (ty == ob_GRAEBER_KLEIN)
       gv_OrderOpenSize(&ai_Chars[b->owner], b, 1);
     else if (ty == ob_GRAEBER_MITTEL)
@@ -520,7 +520,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
 
       q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objectUpgrade.from);
       g = (&ai_Goods[s->objectUpgrade.good]);
-      if (q != 0 && q->id != ob_AUSSEN_RAUM) {
+      if (q != 0 && q->proto != ob_AUSSEN_RAUM) {
         tid = 0x606;
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
@@ -549,7 +549,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
                    b, s->objectUpgrade.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, tid, b->id, -1, 0, "_NACHRICHTEN_HS_54");
       }
-      /* the port's: the effect's mark is this machine's display state, not the shared object's flags13; the
+      /* the port's: the effect's mark is this machine's display state, not the shared object's flags; the
          original's machine was the owner's */
       if (&ai_Chars[b->owner] == ai_TownChar)
         init_MarkUpgrade(p->objId);
@@ -811,7 +811,7 @@ int gm_LevelPayout(int v, int kind);
 
 /* 0x554cb0, he_AllocTransport (its error texts), the allocation handler of the transport event 15 (HEEVENT.transport):
    due now (the start clock) with the second clock, the start building, the cart and the goal building looked up (any
-   missing: the event is freed). An escorted cart (AIOBJ.cart.flags20 bit 0) bound for a kind 0xa building goes to the
+   missing: the event is freed). An escorted cart (AIOBJ.cart.flags bit 0) bound for a kind 0xa building goes to the
    nearest kind 0xa building instead (d3_PointToWorld of their objects), which replaces the old goal in the ordering
    event's ids too. The mode by gm_IsCountrySite of the two (start and goal both country sites and the same building: the error
    "Start and goal are the same!" and the event is freed), the travel sum, due an hour later; the cart's walk speed
@@ -855,7 +855,7 @@ void he_AllocTransport(HEEVENT *e) {
   to = gm_BuildQuery(1, 1, t->transport.goal);
   if (to == 0)
     goto fail;
-  if (ai_BTypesPtr[to->type].kind == gt_MARKTPLATZ && o != 0 && (o->cart.flags20 & 1) != 0) {
+  if (ai_BTypesPtr[to->type].kind == gt_MARKTPLATZ && o != 0 && (o->cart.flags & 1) != 0) {
     best = to;
     mind = 1e8f;
     d3_PointToWorld(AI_BLD_VIEW(from)->object, &AI_BLD_VIEW(from)->object->pos, &p1.v);
@@ -911,23 +911,23 @@ void he_AllocTransport(HEEVENT *e) {
   t->transport.started = 0;
   gm_AddTime(&e->end, 0, 0, 1);
   if (o != 0) {
-    drv = gm_FindBuildingById(o->cart.bldId);
+    drv = gm_FindBuildingById(o->cart.buildingId);
     ch = AI_OBJ_VIEW(o)->sceneObj;
     ch->walkSpeed = o->fill * 0.01f * 0.5 + 0.9;
-    if (o->id == ob_KARREN_GROSS)
+    if (o->proto == ob_KARREN_GROSS)
       ch->walkSpeed = ch->walkSpeed - 0.4;
-    else if (o->id == ob_KARREN_MITTEL)
+    else if (o->proto == ob_KARREN_MITTEL)
       ch->walkSpeed = ch->walkSpeed + 0.3;
     if (drv != 0) {
       skill = gm_BuildingSkill(drv, 0x11, 1);
       ch->walkSpeed = (skill * 0.01 + 1.0) * ch->walkSpeed;
       t->transport.speed = ch->walkSpeed;
     }
-    o->flags13 |= 0x40;
-    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x40, 0);
-    o->cart.job24 = he_EventRef(e);
+    o->flags |= 0x40;
+    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags), 1, 0x40, 0);
+    o->cart.job = he_EventRef(e);
     e->fromId = o->objId;
-    if ((o->cart.flags20 & 1) != 0) {
+    if ((o->cart.flags & 1) != 0) {
       gm_CartGoodsList(o, &goods);
       if (goods.value > 0) {
         t->transport.escorts = goods.value / 16000 + util_Random(2);
@@ -1020,8 +1020,8 @@ static int he_SendTransportRoute(int from, int to, int cart) {
 static int he_ArrivalShown(AIBLD *to) {
   return sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
          (ai_PlayerBuilding != to && (gm_IsMarketplace(to) == 0 || sv_PanelShown == 0 ||
-                          ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) &&
-                           sv_PanelShown->id != ob_MARKTSTAND_OKKULT)));
+                          ((sv_PanelShown->proto < 0x92 || sv_PanelShown->proto > 0x97) &&
+                           sv_PanelShown->proto != ob_MARKTSTAND_OKKULT)));
 }
 /* 0x5552c0, sets the cart's walk speed (its CHARACTER.walkSpeed) from the transport's speed: * 0.7 in heavy snow,
    else * 0.8 in heavy rain; a cart slowed by its breakdown (transportWeatherStage 2) * 0.8 once more.
@@ -1074,7 +1074,7 @@ static int he_CartAtLastPos(const CHARACTER *ch, const HEEVENT *t, float eps) {
    (cm_SendSetField), the arrival news 0x1c43 (goal of the type 10), 0x1c41 (with 0x1c39, the start, the goal's
    owner and the goal; goals of other kinds than 0x1d / 0x1f) or 0x1c44 goes to a player owner (kind 6 / 7) unless
    the transport window shows the goal (or a market stall 0x92 .. 0x97 / 0x2db of a type 10 goal), the cart is
-   escorted (flags20 bit 0) or the transport is quiet, with the quick jump to the goal's main object; the event is
+   escorted (cart.flags bit 0) or the transport is quiet, with the quick jump to the goal's main object; the event is
    posted again (cm_SendExSetHE 3). The current scene is selected again at the end.
    The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds); run in the events' region on every
    machine: its sends and post in place, its news a notice, which the window it reads leaves out only where the
@@ -1112,7 +1112,7 @@ void he_TransportFromHome(HEEVENT *e) {
         t->transport.route = he_SendTransportRoute(to->id, guards->id, tr->objId);
         cm_SendCartState(tr->objId, 0);
       }
-      cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
+      cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x40);
       if (gm_IsMarketplace(to) != 0)
         txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
       else {
@@ -1124,7 +1124,7 @@ void he_TransportFromHome(HEEVENT *e) {
         else
           txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
       }
-      if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) && (tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0) {
+      if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) && (tr->cart.flags & 1) == 0 && t->transport.quiet == 0) {
         o = gm_BuildingMainObject(to);
         he_NoticeQuickjumpShown(he_ArrivalShown(to), ai_Chars[e->charId].netId, tr->objId, text, 0, 0x608, to->id,
                                 o != 0 ? o->objId : -1, 0, 0);
@@ -1144,7 +1144,7 @@ void he_TransportFromHome(HEEVENT *e) {
    for a kind 0x47 goal, 0x1c3d (the start's town slot, the goal's owner and the goal) for a kind 0x47 start, else
    0x1c3f (the goal's owner and the goal) or, for goals of the kinds 0x1d / 0x1f, 0x1c43 (type 10) / 0x1c44 with
    the icon 0x608; the goal types 0x1e / 0x1f / 0x20 add the quick jump "_NACHRICHTEN_HS_58" / "_57" / "_56". The
-   news goes to the event's character unless the transport window shows the goal, the cart is escorted (flags20
+   news goes to the event's character unless the transport window shows the goal, the cart is escorted (cart.flags
    bit 0) or the transport is quiet; the event is posted again (cm_SendExSetHE 3) and the scene selected again.
    The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds); run in the events' region on every
    machine: its sends and post in place, its news a notice, which the window it reads leaves out only where the
@@ -1181,14 +1181,14 @@ void he_TransportToHome(HEEVENT *e) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_FREMDE_STADT, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_Towns[to->townSlot].name);
-      if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0)
+      if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->charId].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_ZU_HAUSE, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_Towns[from->townSlot].name, to->owner, to);
-      if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0)
+      if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->charId].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_60");
     } else {
@@ -1212,7 +1212,7 @@ void he_TransportToHome(HEEVENT *e) {
         else
           txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
       }
-      if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0) {
+      if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0) {
         he_NoticeQuickjumpShown(shown, ai_Chars[e->charId].netId, tr->objId, text, 0, icon, to->id, -1, 0,
                                 quick[0] != 0 ? quick : 0);
       }
@@ -1321,7 +1321,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
             t->transport.lastPos[2] = walk->u.walk.tpos.z;
         }
         if (ch->actions == 0 && (he_CartAtLastPos(ch, t, 300.0f) != 0 || t->transport.rounds > 6)) {
-            cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
+            cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x40);
             if (gm_IsMarketplace(to) == 0) {
                 cm_SendCartState(tr->objId, 0);
                 t->transport.route = he_SendTransportRoute(to->id, guards->id, t->transport.cart);
@@ -1330,7 +1330,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
                 txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
             else
                 txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
-            if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0) {
+            if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0) {
                 AIOBJ *mo = gm_BuildingMainObject(to);
 
                 he_NoticeQuickjumpShown(he_ArrivalShown(to), ai_Chars[ev->charId].netId, tr->objId, text, 0, 0x608,
@@ -1395,19 +1395,19 @@ void he_TransportHomeHome(HEEVENT *e) {
                                 "dummy_TRANSPORTER_ENTRY");
     u = init_BuildingSceneUniverse(to);
     d3if_SelectScene(u, 1);
-    cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x40);
+    cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x40);
     if (to->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_FREMDE_STADT, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_Towns[to->townSlot].name);
-      if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0)
+      if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->charId].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
       txt_Format(text, TXT_NEV_TRANSPORT_FERNHANDEL_ZU_HAUSE, 1,
                  TXT_NEV_TRANSPORT_ISTSIND,
                  ai_Towns[from->townSlot].name, to->owner, to);
-      if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0)
+      if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0)
         he_NoticeQuickjumpShown(shown, ai_Chars[e->charId].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 "_NACHRICHTEN_HS_60");
     } else {
@@ -1427,7 +1427,7 @@ void he_TransportHomeHome(HEEVENT *e) {
         txt_Format(text, TXT_NEV_TRANSPORT_STADTLOCATION);
       else
         txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
-      if ((tr->cart.flags20 & 1) == 0 && t->transport.quiet == 0) {
+      if ((tr->cart.flags & 1) == 0 && t->transport.quiet == 0) {
         he_NoticeQuickjumpShown(shown, ai_Chars[e->charId].netId, tr->objId, text, 0, 0x609, to->id, -1, 0,
                                 quick[0] != 0 ? quick : 0);
       }
@@ -1521,7 +1521,7 @@ void he_RunTransport(HEEVENT *e) {
     if (t->transport.rounds == 5) {
       gm_FindById(0, &o, 0, t->transport.cart);
       if (util_Random(0x1e) > o->fill) {
-        txt_Format(text, TXT_NEV_TRANSPORT_ZERSTOERT, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+        txt_Format(text, TXT_NEV_TRANSPORT_ZERSTOERT, o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, 0);
         cm_SendFreeObject(o->objId);
         cm_SendExSetHE(-1, e);
@@ -1532,7 +1532,7 @@ void he_RunTransport(HEEVENT *e) {
       return;
     chance = 0;
     gm_FindById(0, &o, 0, t->transport.cart);
-    b = gm_FindBuildingById(o->cart.bldId);
+    b = gm_FindBuildingById(o->cart.buildingId);
     if (b != 0)
       chance = gm_BuildingSkill(b, 2, 1) + 100.0f;
     if (sv_SnowLevel() > HE_HEAVY_SNOW)
@@ -1542,7 +1542,7 @@ void he_RunTransport(HEEVENT *e) {
     t->transport.weatherStage = 1;
     if (util_Random(0x69) > o->fill * (float)(chance * 0.01)) {
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
-          (o->cart.flags20 & 1) == 0) {
+          (o->cart.flags & 1) == 0) {
         txt_Format(text, TXT_NEV_TRANSPORT_PANNE);
         he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x608, 0);
       }
@@ -1574,7 +1574,7 @@ void he_RunTransport(HEEVENT *e) {
     cm_SendExSetHE(5, e);
     return;
   case 5:
-    p = rt_Stop(tr, tr->cart.routeIdx);
+    p = rt_Stop(tr, tr->cart.routePoint);
     if (p == 0 || (b = gm_FindBuildingById(p->building)) == 0) {
       cm_SendExSetHE(-1, e);
       return;
@@ -1606,8 +1606,8 @@ void he_RunTransport(HEEVENT *e) {
         gm_ChangeObjektZustand(c->objId, -2);
     }
     if (c != 0) {
-      c->cart.job24 = 0;
-      c->flags13 &= ~0x40;
+      c->cart.job = 0;
+      c->flags &= ~0x40;
     }
     he_FreeEvent(e);
     return;
@@ -1616,7 +1616,7 @@ void he_RunTransport(HEEVENT *e) {
 
 /* 0x556dc0, the allocation handler of the event 16 (HEEVENT.cartRepair; run by 0x556ed0): the work ends `per` minutes
    per point after the start (done), the event is due one second after the start; a cart already under such work
-   (flags13 bit 0x20) frees the event, else it gets the bit (cm_SendSetField 0x13); the workClock starts now and the
+   (flags bit 0x20) frees the event, else it gets the bit (cm_SendSetField 0x13); the workClock starts now and the
    cart's state (AIOBJ.fill) is to rise by `points`, to 100 at most (target). Reasoned: a repair of the cart (its run
    handler changes the object's state, gm_ChangeObjektZustand, and the transport damages the same byte) */
 void he_AllocCartRepair(HEEVENT *e) {
@@ -1629,11 +1629,11 @@ void he_AllocCartRepair(HEEVENT *e) {
   gm_AddTime(&e->end, 0, 0, 1);
   gm_FindById(0, &o, 0, r->cartRepair.cart);
   if (o != 0) {
-    if ((o->flags13 & 0x20) != 0) {
+    if ((o->flags & 0x20) != 0) {
       he_FreeEvent(e);
       return;
     }
-    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x20, 0);
+    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags), 1, 0x20, 0);
   }
   e->workClock = ai_Clock;
   r->cartRepair.target = o->fill + r->cartRepair.points >= 100
@@ -1675,14 +1675,14 @@ void he_RunCartRepair(HEEVENT *e) {
   case 1:
     gm_FindById(0, &o, 0, r->cartRepair.cart);
     if (r->cartRepair.notify != 0) {
-      txt_Format(text, TXT_NEV_KARREN_REPARATUR_FERTIG, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+      txt_Format(text, TXT_NEV_KARREN_REPARATUR_FERTIG, o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       q = gm_BuildingMainObject(gm_FindBuildingById(e->fromId));
       if (q != 0)
         he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, e->fromId, q->objId, 0, "_NACHRICHTEN_HS_55");
       else
         he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, e->fromId, -1, 0, "_NACHRICHTEN_HS_55");
     }
-    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x20);
+    cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x20);
     v = (char)r->cartRepair.target;
     cm_BeginFieldBlock(o, o->objId);
     cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, fill), &v);
@@ -1693,7 +1693,7 @@ void he_RunCartRepair(HEEVENT *e) {
   case -1:
     gm_FindById(0, &o, 0, r->cartRepair.cart);
     if (o != 0)
-      cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x20);
+      cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x20);
     he_FreeEvent(e);
     return;
   }
@@ -1910,11 +1910,11 @@ void he_RunMessageBox(HEEVENT *e) {
 /* 0x5578a0, the run handler of the slot order event 18 (HEEVENT.slotOrder, the type 0x12 message ai_BuySlots posts;
    allocated by he_AllocSlotOrderStore). Stage 0 goes on to 1. Stage 1, once due: with the workshop object (gm_FindById) and
    the event's building (HEEVENT.from; either gone: the event is freed), one slot a round is added: of the first
-   kind (lvl1c) while add1c lasts, then of the second (lvl1d) while add1d lasts, each only below the building
-   type's limit (AIBTYPE.storeLevel0Max / storeLevel1Max; an object of type 0x116 has generalStoreLevelMax for both), as
-   a field delta of 1. Both counts done: the news 0x1bba (the building) goes to the event's character with the quick
-   jump to the building's main object (icon 0x5f6, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and the
-   event is freed; else the next round is due in 15 minutes. Stages -2 / -1 free the event */
+   kind (slots.first) while add1c lasts, then of the second (slots.second) while add1d lasts, each only below the
+   building type's limit (AIBTYPE.storeLevel0Max / storeLevel1Max; an object of type 0x116 has generalStoreLevelMax for
+   both), as a field delta of 1. Both counts done: the news 0x1bba (the building) goes to the event's character with the
+   quick jump to the building's main object (icon 0x5f6, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and
+   the event is freed; else the next round is due in 15 minutes. Stages -2 / -1 free the event */
 void he_RunSlotOrder(HEEVENT *e) {
   HEEVENT *s = e;
   AIOBJ *o, *q;
@@ -1939,7 +1939,7 @@ void he_RunSlotOrder(HEEVENT *e) {
     if (b == 0)
       break;
     bt = &ai_BTypesPtr[b->type];
-    if (o->id != ob_LAGERFLAECHE_ALLGEMEIN) {
+    if (o->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
       lim0 = bt->storeLevel0Max;
       lim1 = bt->storeLevel1Max;
     } else {
@@ -1948,16 +1948,16 @@ void he_RunSlotOrder(HEEVENT *e) {
     }
     if (s->slotOrder.first > 0) {
       s->slotOrder.first--;
-      if (o->level.lvl1c < lim0) {
+      if (o->slots.first < lim0) {
         cm_BeginFieldBlock(o, o->objId);
-        cm_AddFieldValues(1, 1, (char *)&o->level.lvl1c - cm_FieldObject, &one);
+        cm_AddFieldValues(1, 1, (char *)&o->slots.first - cm_FieldObject, &one);
         cm_SendFieldDeltas();
       }
     } else if (s->slotOrder.second > 0) {
       s->slotOrder.second--;
-      if (o->level.lvl1d < lim1) {
+      if (o->slots.second < lim1) {
         cm_BeginFieldBlock(o, o->objId);
-        cm_AddFieldValues(1, 1, (char *)&o->level.lvl1d - cm_FieldObject, &one);
+        cm_AddFieldValues(1, 1, (char *)&o->slots.second - cm_FieldObject, &one);
         cm_SendFieldDeltas();
       }
     }
@@ -4940,9 +4940,9 @@ void he_RunWorkerTheft(HEEVENT *e) {
       for (g = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); g != 0; g = gm_QueryNext())
         goods[n++] = g;
       if (n != 0 && (g = goods[util_Random(n)]) != 0) {
-        price = (int)gm_GoodsPrice(g->id, ai_TownSlot);
-        cm_SendExSellObject(-1, store->objId, g->id, 1, ai_TownSlot, 0);
-        txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, c->workplace, TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->id,
+        price = (int)gm_GoodsPrice(g->proto, ai_TownSlot);
+        cm_SendExSellObject(-1, store->objId, g->proto, 1, ai_TownSlot, 0);
+        txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, c->workplace, TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->proto,
                    price);
         he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5f2, b->id, o->objId, 0, "_NACHRICHTEN_HS_09");
       }
@@ -5143,7 +5143,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
       goto done;
     if (o->objId == p->scene->scriptGroup)
       return 0;
-    if (o->id == ob_AUSSEN_RAUM)
+    if (o->proto == ob_AUSSEN_RAUM)
       goto done;
   }
   id = o->objId;
@@ -6535,20 +6535,20 @@ void he_RunBurglary(HEEVENT *ev) {
       if (stall != 0) {
         if (store != 0) {
           for (it = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5); it != 0; it = gm_QueryNext()) {
-            if (util_Random(100) > 0x32 && it->id != ob_MOSCHUS && it->id != ob_LAVENDEL &&
-                it->id != ob_JASMIN && it->id != ob_ROSE && it->id != ob_FLACHS &&
-                it->id != ob_PFLANZENFARBSTOFF && it->id != ob_KROETENAUGE && it->id != ob_FLEDERMAUSBLUT &&
-                it->id != ob_SPINNENBEIN) {
+            if (util_Random(100) > 0x32 && it->proto != ob_MOSCHUS && it->proto != ob_LAVENDEL &&
+                it->proto != ob_JASMIN && it->proto != ob_ROSE && it->proto != ob_FLACHS &&
+                it->proto != ob_PFLANZENFARBSTOFF && it->proto != ob_KROETENAUGE && it->proto != ob_FLEDERMAUSBLUT &&
+                it->proto != ob_SPINNENBEIN) {
               amt = gm_ListAmount(stall, it);
               amt = (int)(amt * (n * 0.1));
               if (amt < 1)
                 amt = 1;
               sprintf(line, "%i %s$A", amt,
-                      txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * it->id]);
+                      txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * it->proto]);
               strcat(loot, line);
-              cm_SendExSellObject(store->objId, stall->objId, it->id, amt,
+              cm_SendExSellObject(store->objId, stall->objId, it->proto, amt,
                                   ai_TownSlot, 0);
-              money = (int)(gm_GoodsPrice(it->id, ai_TownSlot) * amt + money);
+              money = (int)(gm_GoodsPrice(it->proto, ai_TownSlot) * amt + money);
             }
           }
         } else
@@ -6742,7 +6742,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
       if (stall != 0) {
         for (it = gm_Query(AI_OBJ_LINKS(stall)->list, 1, 5); it != 0; it = gm_QueryNext()) {
           amt = (float)gm_ListAmount(stall, it);
-          worth += (float)(amt * gm_GoodsPrice(it->id, ai_TownSlot));
+          worth += (float)(amt * gm_GoodsPrice(it->proto, ai_TownSlot));
         }
       }
       v = (float)n * sum * 0.25f;
@@ -8486,11 +8486,11 @@ void he_RunRobbery(HEEVENT *ev) {
               if (amt < 1)
                 amt = 1;
               sprintf(line, "%i %s$A", amt,
-                      txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * it->id]);
+                      txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * it->proto]);
               strcat(loot, line);
-              cm_SendExSellObject(store->objId, stall->objId, it->id, amt,
+              cm_SendExSellObject(store->objId, stall->objId, it->proto, amt,
                                   ai_TownSlot, 0);
-              money = (int)(gm_GoodsPrice(it->id, ai_TownSlot) * amt + money);
+              money = (int)(gm_GoodsPrice(it->proto, ai_TownSlot) * amt + money);
             }
           }
         } else {
@@ -8858,7 +8858,7 @@ void he_PatrolStep(HEEVENT *ev, AIOBJ *c) {
   float price;
   unsigned char wait;
 
-  if (c->cart.job24 != 0)
+  if (c->cart.job != 0)
     return;
   owner = gm_ObjectBuildingOwner(c);
   if (c->fill < util_Random(0x20) + 0x28) {
@@ -8873,17 +8873,17 @@ void he_PatrolStep(HEEVENT *ev, AIOBJ *c) {
     m.repair.mode = 5;
     m.repair.cost = 0;
     m.repair.n = 100 - c->fill;
-    price = gm_ItemPrice(c->id, 100) * 0.008f;
+    price = gm_ItemPrice(c->proto, 100) * 0.008f;
     n = 100 - c->fill;
     cm_SendMoveGoods(-1, owner->netId, ai_TownSlot, (int)(n * price));
     cm_SendLongMessage(&m);
     return;
   }
-  p = rt_Stop(c, c->cart.routeIdx);
+  p = rt_Stop(c, c->cart.routePoint);
   if (p == 0 || (at = gm_FindBuildingById(p->building)) == 0)
     return;
   wait = c->cart.patrolWait;
-  if (c->cart.routeIdx == 0) {
+  if (c->cart.routePoint == 0) {
     waits[0] = 12;
     waits[1] = 8;
     waits[2] = 4;
@@ -8896,15 +8896,15 @@ void he_PatrolStep(HEEVENT *ev, AIOBJ *c) {
     wait = 0;
   }
   if (sv_IsCartAtDoor(c, at) != 0 &&
-      (gm_IsMarketplace(at) == 0 || c->ownerId == he_PatrolBuilding->id)) {
+      (gm_IsMarketplace(at) == 0 || c->heldBy == he_PatrolBuilding->id)) {
     count = rt_Route(c)->stopCount;
-    n = c->cart.routeIdx + 1;
+    n = c->cart.routePoint + 1;
     if (n >= count)
       n = 0;
     cm_BeginFieldBlock(c, c->objId);
     if (wait != c->cart.patrolWait)
       cm_AddFieldValue(sizeof(wait), 1, (char *)&c->cart.patrolWait - cm_FieldObject, &wait);
-    cm_AddFieldValue(4, 1, (char *)&c->cart.routeIdx - cm_FieldObject, &n);
+    cm_AddFieldValue(4, 1, (char *)&c->cart.routePoint - cm_FieldObject, &n);
     he_View(ev)->exSlot = cm_SendFieldValues();
     return;
   }
@@ -8962,7 +8962,7 @@ void he_RunPatrolEvent(HEEVENT *e) {
     he_PatrolBuilding = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
     n = 0;
     for (g = gm_Query(0, 2, 7, 4, AI_GOODS_CART); g != 0 && n < AI_MAX_OBJECTS; g = gm_QueryNext()) {
-      if (rt_Route(g) != 0 && (g->cart.flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
+      if (rt_Route(g) != 0 && (g->cart.flags & 1) == 0 && (g->flags & 0x20) == 0 &&
           g->cart.patrolOn != AI_CART_PATROL_OFF)
         carts[n++] = g;
     }

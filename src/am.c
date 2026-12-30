@@ -859,7 +859,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
     o = gm_Query(p->inventory, 1, 1, s1->ref);
     if (!o)
       return 0;
-    g = ai_FindUsableGood(o->id);
+    g = ai_FindUsableGood(o->proto);
     if (g) {
       u.obj = o;
       u.target = s2->ref;

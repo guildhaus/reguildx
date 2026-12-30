@@ -347,7 +347,7 @@ void init_HookObject(D3OBJECT *o, void *p, int kind) {
     }
     break;
   case 1:
-    sprintf(o->name, "ob_%s", ai_Goods[((AIOBJ *)p)->id].name);
+    sprintf(o->name, "ob_%s", ai_Goods[((AIOBJ *)p)->proto].name);
     o->kind = 4;
     break;
   }
@@ -1370,12 +1370,12 @@ void init_Betrieb(AIBLD *b) {
   st = gm_Query(AI_OBJ_LINKS(o1)->list, 1, 5);
   if (st == 0)
     return;
-  while (st != 0 && ai_Goods[st->id].type == '%')
+  while (st != 0 && ai_Goods[st->proto].type == '%')
     st = gm_QueryNext();
   if (st == 0)
     return;
   sum = 0;
-  g = &ai_Goods[st->id];
+  g = &ai_Goods[st->proto];
   for (i = 0; i < 4; i++) {
     if (g->in[i] == 0)
       break;
@@ -3296,19 +3296,19 @@ void init_GiveFirstPlayerBuildings(void) {
 int init_ObjectSceneUniverse(AIOBJ *p) {
   int uni;
 
-  if (init_ObjectUniverse[p->id] == -1) {
+  if (init_ObjectUniverse[p->proto] == -1) {
     if (p == sv_PanelShown) {
-      init_LoadObjectScene(p->id);
-      return init_ObjectUniverse[p->id];
+      init_LoadObjectScene(p->proto);
+      return init_ObjectUniverse[p->proto];
     }
     uni = d3t_FindFreeScene();
     if (uni == -1)
       return -1;
-    init_ObjectUniverse[p->id] = uni;
+    init_ObjectUniverse[p->proto] = uni;
     d3_Scenes_afa5[uni].dirty = 1;
-    strcpy(d3_Scenes_afa5[uni].name, ai_Goods[p->id].name);
+    strcpy(d3_Scenes_afa5[uni].name, ai_Goods[p->proto].name);
   }
-  return init_ObjectUniverse[p->id];
+  return init_ObjectUniverse[p->proto];
 }
 /* 0x511e60, the universe of the scene of the building b's type (0x76fa60): reserved (marked dirty, named after the type) when it is not the current building, else loaded at once by 0x50dc30; -1 when no universe is free; both paths reach the one final return, which re-reads init_BuildingUniverse[k] */
 
@@ -3358,7 +3358,7 @@ int init_SceneSlot(int key) {
 extern unsigned char init_TextureSet; /* 0x6f1c24 */
 
 /* the port's: the objects whose upgrade effect waits until this machine shows their room, by objId (never reused).
-   The original kept the mark as the bits AI_OBJ_UPGRADE_MARK of AIOBJ.flags13: the sale event set them on the one
+   The original kept the mark as the bits AI_OBJ_UPGRADE_MARK of AIOBJ.flags: the sale event set them on the one
    machine that ran it, the screen cleared them on the machine that showed the room, so a shared field differed
    between the machines. A full table drops its oldest mark (that effect is not played) */
 #define INIT_UPGRADE_MARKS 64
@@ -3447,11 +3447,11 @@ void init_SyncSceneObjects(D3OBJECT *o) {
             o->owner = rec;
             o->mask = 0;
             AI_OBJ_VIEW(rec)->obj = o;
-            if (gm_IsBuildingKind(rec->id) != 0) {
+            if (gm_IsBuildingKind(rec->proto) != 0) {
               for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                    e = gm_QueryNext()) {
-                a = e->id;
-                b = rec->id;
+                a = e->proto;
+                b = rec->proto;
                 if (a != b) {
                   ia = -1;
                   ib = -1;
@@ -3469,11 +3469,11 @@ void init_SyncSceneObjects(D3OBJECT *o) {
                 }
               }
             }
-            sg = &ai_Goods[s->id];
-            if (gm_IsBuildingKind(rec->id) != 0) {
+            sg = &ai_Goods[s->proto];
+            if (gm_IsBuildingKind(rec->proto) != 0) {
               for (e = gm_Query(base, 1, 4, (unsigned char)sg->type); e != 0;
                    e = gm_QueryNext()) {
-                if (e->id > s->id)
+                if (e->proto > s->proto)
                   d3if_ShowTree(o, 0);
               }
             }
@@ -3486,10 +3486,10 @@ void init_SyncSceneObjects(D3OBJECT *o) {
           o->owner = rec;
           o->mask = 0;
           AI_OBJ_VIEW(rec)->obj = o;
-          if (gm_IsBuildingKind(rec->id) != 0) {
+          if (gm_IsBuildingKind(rec->proto) != 0) {
             for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                  e = gm_QueryNext()) {
-              if (e->id > rec->id)
+              if (e->proto > rec->proto)
                 d3if_ShowTree(o, 0);
             }
           }
@@ -3501,10 +3501,10 @@ void init_SyncSceneObjects(D3OBJECT *o) {
         if (g->type != 0x1d)
           o->mask = 0;
         AI_OBJ_VIEW(rec)->obj = o;
-        if (gm_IsBuildingKind(rec->id) != 0) {
+        if (gm_IsBuildingKind(rec->proto) != 0) {
           for (e = gm_Query(base, 1, 4, (unsigned char)g->type); e != 0;
                e = gm_QueryNext()) {
-            if (e->id > rec->id)
+            if (e->proto > rec->proto)
               d3if_ShowTree(o, 0);
           }
         }
@@ -3612,7 +3612,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
     if (gm_IsCountrySite(b) != 0)
       name = ai_BTypesPtr[b->type].name;
     else
-      goods = &ai_Goods[o->id];
+      goods = &ai_Goods[o->proto];
     if (goods == 0)
       sprintf(buf, "%slocations\\%s\\Einkauf_%s.esc", evt_Path, name, name);
     else
@@ -3958,7 +3958,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
   season = gm_ClockSeason(&ai_Clock);
   p = &ai_BTypesPtr[b->type];
   o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, slot);
-  if (o == 0 || (proto = o->id) == 0xfd) {
+  if (o == 0 || (proto = o->proto) == 0xfd) {
     uni = init_BuildingUniverse[ai_BTypesPtr[b->type].kind];
     ai_SceneObject = 0;
     init_NoRoomNoOp();

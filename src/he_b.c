@@ -619,7 +619,7 @@ void he_RunProduktion(HEEVENT *ev) {
          (bld->treatment - 2) * 0.1) *
         p->production.staff;
     if (gm_FindById(0, &store, 0, p->production.store) == 0 ||
-        (store->id != ob_LAGERFLAECHE && store->id != ob_LAGERFLAECHE_ALLGEMEIN)) {
+        (store->proto != ob_LAGERFLAECHE && store->proto != ob_LAGERFLAECHE_ALLGEMEIN)) {
       /* the port's: fixes the original's free without its workers (0x569a1a / 0x569a32 jump to 0x56a0cd, past the
          leave loop at 0x56a0a3): they stayed on the freed job, busy for their master, until a production event in the
          same record took them up. They leave as at the stage -1 exit */
@@ -873,7 +873,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
         break;
     }
     if (found != 0) {
-      cm_SendExSellObject(src->objId, -1, found->id, 1, ai_TownSlot, 0);
+      cm_SendExSellObject(src->objId, -1, found->proto, 1, ai_TownSlot, 0);
       gm_BuildKindObjects(bld);
       for (i = 0; i < gm_KindObjNum; i++) {
         g = (&ai_Goods[gm_KindObjs[i]]);
@@ -881,7 +881,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
           continue;
         ok = 1;
         for (j = 0; ok && j < 4; j++) {
-          if (g->in[j] != 0 && g->in[j] != found->id) {
+          if (g->in[j] != 0 && g->in[j] != found->proto) {
             o = gm_Query(AI_OBJ_LINKS(src)->list, 1, 0, g->in[j]);
             if (o == 0 || o->count < 2)
               ok = 0;
@@ -891,13 +891,13 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
           cm_SendExSellObject(src->objId, -1, gm_KindObjs[i], 3, ai_TownSlot,
                               0);
       }
-      g = (&ai_Goods[found->id]);
+      g = (&ai_Goods[found->proto]);
       amount = (util_Random(g->batch * 30) + g->batch * 30) *
                (ev->rank1Count + ev->rank2Count);
-      cm_SendExSellObject(s->newDepositSearch.store, -1, found->id, amount, ai_TownSlot,
+      cm_SendExSellObject(s->newDepositSearch.store, -1, found->proto, amount, ai_TownSlot,
                           0);
       txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
-                 found->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
+                 found->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
       he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     }
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
@@ -1060,7 +1060,7 @@ void he_RunTrade(HEEVENT *ev) {
     netsum_Trace("he: trade event %d: object %d has no cargo, the event is dropped", ev->id, t->trade.cart);
     goto done;
   }
-  slots = cargo->level.lvl1c < 3 ? cargo->level.lvl1c : 3;
+  slots = cargo->slots.first < 3 ? cargo->slots.first : 3;
   found = 0;
   for (i = 0; found == 0 && i < slots; i++) {
     if (t->trade.sell[i] != 0 || t->trade.buy[i] != 0)
@@ -1069,10 +1069,10 @@ void he_RunTrade(HEEVENT *ev) {
   if (found == 0) {
     if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
       for (g = gm_Query(AI_OBJ_LINKS(cargo)->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
-        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
+        cm_SendExSellObject(store->objId, cargo->objId, g->proto, g->count, ai_TownSlot, 0);
     } else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
       for (g = gm_Query(AI_OBJ_LINKS(cargo)->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
-        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
+        cm_SendExSellObject(store->objId, cargo->objId, g->proto, g->count, ai_TownSlot, 0);
     }
     if (!moved)
       goto done;
@@ -1096,17 +1096,17 @@ void he_RunTrade(HEEVENT *ev) {
             int have, put, price;
 
             have = gm_ListAmount(cargo, g);
-            put = gm_FreeCapacity(store, g->id, have);
-            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 0.9);
+            put = gm_FreeCapacity(store, g->proto, have);
+            price = (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 0.9);
             if (have < put)
               put = have;
-            cm_SendExSellObject(store->objId, cargo->objId, g->id, put,
+            cm_SendExSellObject(store->objId, cargo->objId, g->proto, put,
                                 ai_TownSlot, price);
             if (chr != 0)
               chr->budget += price * put;
             if ((have -= put) != 0)
-              cm_SendExSellObject(-1, cargo->objId, g->id, have, ai_TownSlot,
-                                  (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 0.8));
+              cm_SendExSellObject(-1, cargo->objId, g->proto, have, ai_TownSlot,
+                                  (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 0.8));
           }
         }
         t->trade.sell[i] = 0;
@@ -1130,23 +1130,23 @@ void he_RunTrade(HEEVENT *ev) {
           if (g == 0)
             continue;
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
-            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1);
+            price = (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 1.1);
           else
             price =
-                (int)(gm_GoodsPrice(g->id, ai_TownSlot) * bld->storePriceFactor);
+                (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * bld->storePriceFactor);
           n = min((unsigned int)t->trade.buyAmount[i],
                   gm_ListAmount(store, g) -
-                      ((unsigned)gm_ListStock(store, g->id) * g->reserve / AI_GOODS_RESERVE_QUARTERS));
+                      ((unsigned)gm_ListStock(store, g->proto) * g->reserve / AI_GOODS_RESERVE_QUARTERS));
           n = min(n, left / price);
           n = n < 0 ? 0 : n;
           if (n != 0)
-            cm_SendExSellObject(cargo->objId, store->objId, g->id, n, ai_TownSlot, price);
+            cm_SendExSellObject(cargo->objId, store->objId, g->proto, n, ai_TownSlot, price);
           if (chr != 0 && chr->workplace != 0)
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %i Credits (hat %i) %i "
                     "Einheiten %s",
                     chr->first, chr->workplace->name, price * n, left, n,
-                    (&ai_Goods[g->id])->name);
+                    (&ai_Goods[g->proto])->name);
           left -= price * n;
           if (chr != 0)
             chr->budget -= price * n;

@@ -456,7 +456,7 @@ void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
    0x1a1f, then up to three of the building's carts (gm_BuildingCarts into ai_BldCarts): a frame picture 0x5db,
    the carter's head (0x639 + the head icon of the four carter models by the cart's object id & 3), the goods'
    picture (0x4b1 + the goods id) and the text 0x1a3e with the cart's destination: the building of the job it
-   runs (AIOBJ.cart.job24's cartBld), or without a job the building it stands at (the market for a 'D' building);
+   runs (AIOBJ.cart.job's cartBld), or without a job the building it stands at (the market for a 'D' building);
    a destination other than bld gets a button (picture 5, its user record the building) captioned 0x1a3d */
 
 void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
@@ -486,9 +486,9 @@ void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
     d2_WinOpenPic(0xe, i * 0x6e + 8, 0x5db, d2_LastWindow);
     d2_WinOpenPic(0x10, i * 0x6e + 10, heads[ai_BldCarts[i]->objId & 3] + 0x639,
                   d2_LastWindow);
-    d2_WinOpenPic(0x50, i * 0x78, ai_BldCarts[i]->id + 0x4b1, d2_LastWindow);
-    if (he_EventOf(ai_BldCarts[i]->cart.job24) != 0) {
-      dest = gm_BuildQuery(1, 1, he_EventOf(ai_BldCarts[i]->cart.job24)->transport.goal);
+    d2_WinOpenPic(0x50, i * 0x78, ai_BldCarts[i]->proto + 0x4b1, d2_LastWindow);
+    if (he_EventOf(ai_BldCarts[i]->cart.job) != 0) {
+      dest = gm_BuildQuery(1, 1, he_EventOf(ai_BldCarts[i]->cart.job)->transport.goal);
       if (dest != 0)
         txt_Format(text, TXT_MN_PERSONALBUCH_TRANSPORTER + 1, dest);
     } else {
@@ -534,8 +534,8 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
   int i;
 
   for (i = 0; i < ai_BldCartCount; i++) {
-    if (he_EventOf(ai_BldCarts[i]->cart.job24) != 0) {
-      dest = gm_BuildQuery(1, 1, he_EventOf(ai_BldCarts[i]->cart.job24)->transport.goal);
+    if (he_EventOf(ai_BldCarts[i]->cart.job) != 0) {
+      dest = gm_BuildQuery(1, 1, he_EventOf(ai_BldCarts[i]->cart.job)->transport.goal);
       if (dest != 0)
         txt_Format(text, TXT_MN_PERSONALBUCH_TRANSPORTER + 1, dest);
     } else {
@@ -2002,7 +2002,7 @@ void ai_SellCarts(int n, AIOBJ **carts) {
     return;
   sum = 0;
   for (i = 0; i < n; i++)
-    sum += gm_ItemPrice(carts[i]->id, carts[i]->fill);
+    sum += gm_ItemPrice(carts[i]->proto, carts[i]->fill);
   price = (int)(sum * 0.4);
   switch (ls_GetLanguage()) {
   case 0:
@@ -2011,7 +2011,7 @@ void ai_SellCarts(int n, AIOBJ **carts) {
                  TXT_OBJ_KARREN_NAME);
     else
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_KARREN_VERKAUFEN, price, n,
-                 carts[0]->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                 carts[0]->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     break;
   case 1:
     if (n > 1)
@@ -2019,7 +2019,7 @@ void ai_SellCarts(int n, AIOBJ **carts) {
                  price);
     else
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_KARREN_VERKAUFEN, n,
-                 carts[0]->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, price);
+                 carts[0]->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, price);
     break;
   }
   if (sv_MessageBox((intptr_t)text, 0x101) != 0) {
@@ -2117,14 +2117,14 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
         return 1;
     }
   }
-  id = cart->ownerId;
+  id = cart->heldBy;
   while (id != -1) {
     if (gm_FindById(&hitBld, &hitObj, &out, id) == 0)
       return 0;
     if (hitBld != 0)
       return hitBld == bld;
     if (hitObj != 0)
-      id = hitObj->ownerId;
+      id = hitObj->heldBy;
     if (out != 0)
       return 0;
   }
@@ -2386,7 +2386,7 @@ typedef struct
    one. Each frame the player's carts at the building (gm_Query kind AI_GOODS_CART of the cart building src, the
    market class: the building of kind 0x44) fill the 16 rows (LCCARTROW: the cart picture, its fill slider, the
    escort picture whose click cycles AIOBJ.cart.escort 0 .. AI_CART_ESCORTS - 1, not for a cart a master uses
-   (flags20 bit 0; the port's: the player command pcmd_SetCartEscort, refused unless the issuer owns the cart; the
+   (cart.flags bit 0; the port's: the player command pcmd_SetCartEscort, refused unless the issuer owns the cart; the
    original: the field value 0x28), and the route label that opens rt_EditCartRoute), a row per cart with its
    goods (gm_CartGoodsList) as input icons and sliders; the running transport events 0xf mark their carts. A
    click on a cart picture selects it (or, with the goods list shown, moves the picked goods into it,
@@ -2463,7 +2463,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     for (i = 0; i < 7; i++) {
       panelBtns[i] = sv_AddPanelButton(
           0, i * 0x18 + 0xc, txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MARKTSTAND + i]);
-      if (sv_PanelShown->id == panelIds[i]) {
+      if (sv_PanelShown->proto == panelIds[i]) {
         d2_Objs_ptr[panelBtns[i]].checked = 1;
         d2_Objs_ptr[panelBtns[i]].highlighted = 1;
       }
@@ -2497,7 +2497,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     }
   }
   if (stall != 0)
-    goodsRec = &ai_Goods[stall->id];
+    goodsRec = &ai_Goods[stall->proto];
   for (i = 0; i < 16; i++) {
     rows[i].pic = -1;
     rows[i].win = -1;
@@ -2593,7 +2593,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                  ai_Towns[b->townSlot].name);
   else if (sv_PanelShown != 0 && ai_PlayerBuilding == 0 &&
            ai_FallbackBuilding == 0)
-    io_PrintText(sv_PanelShown->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+    io_PrintText(sv_PanelShown->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   else if (canTrade == 0)
     io_PrintText(TXT_M_HANDEL_TRANSPORT_UEBERSCHRIFT);
   else
@@ -2706,7 +2706,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             rows[k].cart = cart;
             y = (d2_Pics[0x5e2].h + 0x16) * k;
             rows[k].pic =
-                d2_WinOpenPic(0x10, y + 0x16, cart->id + 0x4ae, d2_LastWindow);
+                d2_WinOpenPic(0x10, y + 0x16, cart->proto + 0x4ae, d2_LastWindow);
             rows[k].escortPic =
                 d2_WinOpenPic(0x18, y + 0x54, 0x5e8, d2_LastWindow);
             rows[k].label =
@@ -2765,7 +2765,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             d2_Objs_ptr[rows[i].goodsCtl[j]].clickDisabled = 0;
         }
       }
-      if (c->flags13 & 0x20)
+      if (c->flags & 0x20)
         io_PrintText((intptr_t)"$Z%s",
                      TXT_M_HANDEL_TRANSPORT_MB_KARREN_REPARIEREN + 1);
       if (rows[i].slider != -1)
@@ -2778,7 +2778,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                    c->cart.escort + (TXT_M_HANDEL_TRANSPORT_ESKORTE + 5),
                    gm_LevelPayout(goods.value, c->cart.escort));
         if (d2_ClickId != -1 && d2_PointerObj == rows[i].escortPic) {
-          if ((c->cart.flags20 & 1) == 0) {
+          if ((c->cart.flags & 1) == 0) {
             /* the port's: the escort as the player's command (pcmd.h), set on arrival */
             pcmd_SetCartEscort(c, (c->cart.escort + 1) % AI_CART_ESCORTS);
           } else {
@@ -2794,12 +2794,12 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           d2_SetCaption(rows[i].label, txt_Ptrs[TXT_ROUTING_SETTINGS_ACTIVE]);
       }
       if (d2_ClickId != -1 && d2_PointerObj == rows[i].label &&
-          (c->cart.flags20 & 1) == 0) {
+          (c->cart.flags & 1) == 0) {
         d2_SetViewEnabled(win, 0);
         rt_EditCartRoute(c);
         d2_SetViewEnabled(win, 1);
       }
-      if ((c->flags13 & 0x20) == 0 && (c->cart.flags20 & 1) == 0) {
+      if ((c->flags & 0x20) == 0 && (c->cart.flags & 1) == 0) {
         d2_Objs_ptr[rows[i].pic].greyed = 0;
       } else {
         rows[i].selected = 0;
@@ -2857,7 +2857,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         for (j = 0; j < goods.capacity; j++) {
           if (rows[i].goodsCtl[j] == -1) {
             stock = gm_ListStock(goods.store, goods.item[k]);
-            x = slotX[rows[i].cart->id - 0x134][j] - d2_WinsTbl[d2_LastWindow].x +
+            x = slotX[rows[i].cart->proto - 0x134][j] - d2_WinsTbl[d2_LastWindow].x +
                 d2_Objs_ptr[rows[i].pic].x;
             y = (d2_Pics[0x5e2].h + 0x16) * i + 0x1e;
             rows[i].goodsPic[j] = d2_WinOpenSlider(x - 8, y - 5, 0x2f, 0, stock,
@@ -2981,7 +2981,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         /* a click on a cart selects it */
         for (i = 0; i <= 15; i++) {
           if (rows[i].cart != 0 && d2_PointerObj == rows[i].pic) {
-            if (rows[i].cart->cart.flags20 & 1)
+            if (rows[i].cart->cart.flags & 1)
               sv_SetStatusText(txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MEISTER_KARREN]);
             else
               rows[i].selected = !rows[i].selected;
@@ -2995,7 +2995,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             s = &ai_InvSlots_tbl[k];
             if (s->obj == 0)
               continue;
-            item = s->obj->id;
+            item = s->obj->proto;
             ok = 1;
             v = d2_GetObjValue(s->ctl);
             if (v == 0)
@@ -3046,7 +3046,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         for (i = 0; i < 16; i++)
           if (rows[i].cart != 0 && rows[i].pic == d2_PointerObj) {
             c = rows[i].cart;
-            if (c->cart.flags20 & 1) {
+            if (c->cart.flags & 1) {
               sv_SetStatusText(txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MEISTER_KARREN]);
             } else {
               cart = c;
@@ -3059,7 +3059,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           sobj = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
           if (s->obj == 0)
             continue;
-          item = s->obj->id;
+          item = s->obj->proto;
           v = d2_GetObjValue(s->ctl);
           if (v == 0)
             continue;
@@ -3084,11 +3084,11 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       for (i = 0; i < 16; i++) {
         if (rows[i].cart != 0 && rows[i].pic == d2_PointerObj) {
           c = rows[i].cart;
-          if (c->cart.flags20 & 1) {
+          if (c->cart.flags & 1) {
             sv_SetStatusText(txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MEISTER_KARREN]);
           } else {
             rows[i].selected = 1;
-            /* @original the cart was tested and dereferenced (c->flags20) above; the original tests
+            /* @original the cart was tested and dereferenced (c->cart.flags) above; the original tests
                rows[i].cart again here (test ecx,ecx in the bytes), always true */
             if (rows[i].cart != 0) {
               if (canTrade == 0 && own == 0) {
@@ -3119,7 +3119,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         if (util_RandomF() < 0.25f)
           saleFactor = negotiation;
         for (i = 0; i <= 15; i++) {
-          if (rows[i].cart == 0 || (rows[i].cart->cart.flags20 & 1))
+          if (rows[i].cart == 0 || (rows[i].cart->cart.flags & 1))
             continue;
           sobj = gm_Query(AI_OBJ_LINKS(rows[i].cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
           for (j = 0; j < 3; j++) {
@@ -3189,7 +3189,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                dropActive == 0 && changed != 0 && (priced != 0 || own != 0)) {
       /* the goods picked from the carts dropped on the inventory window go to the player */
       for (i = 0; i <= 15; i++) {
-        if (rows[i].cart == 0 || (rows[i].cart->cart.flags20 & 1))
+        if (rows[i].cart == 0 || (rows[i].cart->cart.flags & 1))
           continue;
         sobj = gm_Query(AI_OBJ_LINKS(rows[i].cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
         for (j = 0; j < 3; j++) {
@@ -3314,7 +3314,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             if (rows[i].cart == 0 || rows[i].selected == 0)
               continue;
             c = rows[i].cart;
-            if (dest->type == gb_KONTOR && c->id != ob_KARREN_GROSS) {
+            if (dest->type == gb_KONTOR && c->proto != ob_KARREN_GROSS) {
               txt_Format(text1, TXT_M_HANDEL_TRANSPORT_MB_KEIN_FERNHANDEL);
               sv_MessageBox((intptr_t)text1, 0x100);
               continue;
@@ -3339,7 +3339,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             if (rows[i].cart == 0 || rows[i].selected == 0)
               continue;
             c = rows[i].cart;
-            if (dest->type == gb_KONTOR && c->id != ob_KARREN_GROSS) {
+            if (dest->type == gb_KONTOR && c->proto != ob_KARREN_GROSS) {
               txt_Format(text1, TXT_M_HANDEL_TRANSPORT_MB_KEIN_FERNHANDEL);
               sv_MessageBox((intptr_t)text1, 0x100);
               continue;
@@ -3375,7 +3375,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         if (rows[i].cart == 0 || rows[i].selected == 0)
           continue;
         c = rows[i].cart;
-        unit = gm_ItemPrice(c->id, 100) * 0.008f;
+        unit = gm_ItemPrice(c->proto, 100) * 0.008f;
         empty = 100 - c->fill;
         if (empty > maxEmpty)
           maxEmpty = empty;
@@ -3618,7 +3618,7 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
   win = d2_OpenForm(0, 0, "Handel\\Handel_Lager_Neuer_Slot");
   d2_CentreViewWindows(win);
   io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN);
-  if (obj->id != ob_LAGERFLAECHE_ALLGEMEIN) {
+  if (obj->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
     if (level >= bt->storeLevel0Max)
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 5);
     else
@@ -3691,10 +3691,10 @@ int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
   HEEVENT *order = lc_StoreSlotOrder(bld, row);
 
   if (row == LC_STORE_ROW_FIRST)
-    return store->level.lvl1c + (order != 0 ? order->slotOrder.first : 0) <
-           (store->id == ob_LAGERFLAECHE_ALLGEMEIN ? bt->generalStoreLevelMax : bt->storeLevel0Max);
-  return store->id != ob_LAGERFLAECHE_ALLGEMEIN &&
-         store->level.lvl1d + (order != 0 ? order->slotOrder.second : 0) < bt->storeLevel1Max;
+    return store->slots.first + (order != 0 ? order->slotOrder.first : 0) <
+           (store->proto == ob_LAGERFLAECHE_ALLGEMEIN ? bt->generalStoreLevelMax : bt->storeLevel0Max);
+  return store->proto != ob_LAGERFLAECHE_ALLGEMEIN &&
+         store->slots.second + (order != 0 ? order->slotOrder.second : 0) < bt->storeLevel1Max;
 }
 
 int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
@@ -3749,14 +3749,14 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
 /* 0x5b26b0, the store options window "Handel\Handel_Lageroptionen" of the building bld (2685 B; the contact
    listeners of the production buildings, kontors and stores): the store is the list's object of type 0x2a or
    0x116 (the list: the given one, else the list of the room object 2 of the building, else its objList), else
-   the building's own 0x2a. Each frame it shows the store's two slot levels (lvl1c / lvl1d) against the type's
-   limits (storeLevel0Max / storeLevel1Max, generalStoreLevelMax for a 0x116 store) with the slot orders running (event
-   0x12: slotOrder1c / slotOrder1d), the price 0x1f40 and the store's capacity level (count, text 0x107 + it, the price
-   0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with the slot wait)
-   counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1: the
-   first slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200, message 0x13) after
-   the confirmation 0x113. The buttons grey out at the limits; at capacity 3 with both slots full the text
-   0x112 replaces them. The tutorial steps 0x1d frame the window */
+   the building's own 0x2a. Each frame it shows the store's two slot levels (slots.first / slots.second) against the
+   type's limits (storeLevel0Max / storeLevel1Max, generalStoreLevelMax for a 0x116 store) with the slot orders running
+   (event 0x12: slotOrder1c / slotOrder1d), the price 0x1f40 and the store's capacity level (count, text 0x107 + it, the
+   price 0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with the slot
+   wait) counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1: the first
+   slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200, message 0x13) after the confirmation
+   0x113. The buttons grey out at the limits; at capacity 3 with both slots full the text 0x112 replaces them. The
+   tutorial steps 0x1d frame the window */
 
 void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
   AIBTYPE *bt;
@@ -3798,8 +3798,8 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
     slots2 = lc_StoreSlotOrder(bld, LC_STORE_ROW_SECOND);
     upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
     d2_SetForm(win, 2);
-    if (store->id != ob_LAGERFLAECHE_ALLGEMEIN) {
-      io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH, store->level.lvl1c,
+    if (store->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
+      io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH, store->slots.first,
                    bt->storeLevel0Max);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots1 != 0)
@@ -3807,7 +3807,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
                      slots1->slotOrder.first);
       else
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
-      io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 4, store->level.lvl1d,
+      io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 4, store->slots.second,
                    bt->storeLevel1Max);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots2 != 0)
@@ -3817,7 +3817,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
     } else {
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH_ALLGEMEIN,
-                   store->level.lvl1c, bt->generalStoreLevelMax);
+                   store->slots.first, bt->generalStoreLevelMax);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH_ALLGEMEIN + 1,
                    0x1f40);
       if (slots1 != 0)
@@ -3832,10 +3832,10 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
                  0x3200);
     if (d2_ClickId != -1) {
       if (d2_PointerObj == btn0) {
-        level = store->level.lvl1c;
+        level = store->slots.first;
         if (slots1 != 0)
           level += slots1->slotOrder.first;
-        level2 = store->level.lvl1d;
+        level2 = store->slots.second;
         if (slots2 != 0)
           level2 += slots2->slotOrder.second;
         choice = ai_NewStorageSlotWindow(store, bld, level, level2);
@@ -3853,14 +3853,14 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
         }
       }
     }
-    if (store->id != ob_LAGERFLAECHE_ALLGEMEIN) {
+    if (store->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
       lim1 = bt->storeLevel0Max;
       if (slots1 != 0)
         lim1 -= slots1->slotOrder.first;
       lim2 = bt->storeLevel1Max;
       if (slots2 != 0)
         lim2 -= slots2->slotOrder.second;
-      if (store->level.lvl1c >= lim1 && store->level.lvl1d >= lim2 && btn0 != -1) {
+      if (store->slots.first >= lim1 && store->slots.second >= lim2 && btn0 != -1) {
         d2_Objs_ptr[btn0].greyed = 1;
         d2_Objs_ptr[btn0].clickDisabled = 1;
       }
@@ -3869,7 +3869,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       lim1 = bt->generalStoreLevelMax;
       if (slots1 != 0)
         lim1 -= slots1->slotOrder.first;
-      if (store->level.lvl1c >= lim1 && btn0 != -1) {
+      if (store->slots.first >= lim1 && btn0 != -1) {
         d2_Objs_ptr[btn0].greyed = 1;
         d2_Objs_ptr[btn0].clickDisabled = 1;
       }
@@ -3889,7 +3889,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       else
         d2_SetCaption(btn1, txt_Ptrs[TXT_M_HANDEL_LAGEROPTIONEN_OPTIONEN + 1]);
     }
-    if (store->count >= 3 && store->level.lvl1c >= lim1 && store->level.lvl1d >= lim2) {
+    if (store->count >= 3 && store->slots.first >= lim1 && store->slots.second >= lim2) {
       if (btn1 != -1)
         d2_EnableObject(btn1, 0);
       d2_SetForm(win, 4);
@@ -3897,7 +3897,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       btn1 = -1;
       btn0 = -1;
     }
-    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN) {
+    if (store->proto == ob_LAGERFLAECHE_ALLGEMEIN) {
       ai_UpdateStoreGoods(bld, store);
       ai_LayoutStoreGoods(win, 1, 1, bld, store);
     } else {
@@ -5259,7 +5259,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           for (i = 0; i < AI_FEAST_PICKS; i++) {
             if (d2_PointerObj == ctl[i]) {
               /* the port's: the pick as the player's command (pcmd.h) */
-              if (i != table->feast.essen)
+              if (i != table->feast.menu)
                 pcmd_SetFeastMenu(table, i, -1);
               sv_PopRequest = 1;
               done = 1;
@@ -5292,7 +5292,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
             for (i = 0; i < AI_FEAST_PICKS; i++) {
               if (d2_PointerObj == ctl[i]) {
                 /* the port's: the pick as the player's command (pcmd.h) */
-                if (i != table->feast.musik)
+                if (i != table->feast.music)
                   pcmd_SetFeastMenu(table, -1, i);
                 sv_PopRequest = 1;
                 done = 1;
@@ -5302,7 +5302,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
             }
           }
         } while (sv_RunFrame(ai_FeastWindow, 0x677c7) != 0);
-      } else if (table->feast.musik != musik) {
+      } else if (table->feast.music != musik) {
         /* the port's: no musicians as the player's command (pcmd.h) */
         pcmd_SetFeastMenu(table, -1, musik);
       }
@@ -5444,8 +5444,8 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
     when = ev->end;
     for (k = 0; k < 4; k++)
       guests[k] = gm_FindChar(table->feast.guests[k]);
-    essen = table->feast.essen;
-    musik = table->feast.musik;
+    essen = table->feast.menu;
+    musik = table->feast.music;
   }
   g.musik = musik;
   g.essen = essen;
@@ -5797,8 +5797,8 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
     }
   }
   for (obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 5); obj != 0; obj = gm_QueryNext()) {
-    g = &ai_Goods[obj->id];
-    if ((g->type == 2 || g->type == 6) && obj->id != ob_AUSSEN_RAUM)
+    g = &ai_Goods[obj->proto];
+    if ((g->type == 2 || g->type == 6) && obj->proto != ob_AUSSEN_RAUM)
       built++;
   }
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Raum_Erweitern");
@@ -6779,10 +6779,10 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
            item = gm_QueryNext()) {
         if (remaining <= 0)
           break;
-        g = ai_Goods + item->id;
+        g = ai_Goods + item->proto;
         if (g->type == 0x17 || g->type == 0x25)
           continue;
-        price = (int)(gm_GoodsPrice(item->id, ai_TownSlot) * 0.5);
+        price = (int)(gm_GoodsPrice(item->proto, ai_TownSlot) * 0.5);
         if (price == 0)
           continue;
         n = remaining / price;
@@ -6790,7 +6790,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
           n = 1;
         if (n >= gm_ListAmount(store, item))
           n = gm_ListAmount(store, item);
-        cm_SendExSellObject(-1, store->objId, item->id, n, ai_TownSlot, 0);
+        cm_SendExSellObject(-1, store->objId, item->proto, n, ai_TownSlot, 0);
         remaining -= n * price;
         sold += n * price;
         paid += n * price;
@@ -6816,10 +6816,10 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
            item = gm_QueryNext()) {
         if (remaining <= 0)
           break;
-        g = ai_Goods + item->id;
+        g = ai_Goods + item->proto;
         if (g->type != 0x17 && g->type != 0x25)
           continue;
-        price = (int)(gm_GoodsPrice(item->id, ai_TownSlot) * 0.5);
+        price = (int)(gm_GoodsPrice(item->proto, ai_TownSlot) * 0.5);
         if (price == 0)
           continue;
         n = remaining / price;
@@ -6827,7 +6827,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
           n = 1;
         if (n >= gm_ListAmount(store, item))
           n = gm_ListAmount(store, item);
-        cm_SendExSellObject(-1, store->objId, item->id, n, ai_TownSlot, 0);
+        cm_SendExSellObject(-1, store->objId, item->proto, n, ai_TownSlot, 0);
         remaining -= n * price;
         paid += n * price;
         sold += n * price;
@@ -6916,7 +6916,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
     return;
   for (item = gm_Query(AI_OBJ_LINKS(room)->list, 1, 4, 0x17); item != 0;
        item = gm_QueryNext())
-    types[count++] = item->id;
+    types[count++] = item->proto;
   view = d2_OpenForm(d2_ScreenWidth - 0x5f, 0x10a, "Misc\\PlantBar");
   if (view == -1)
     return;
@@ -7191,7 +7191,7 @@ int ai_UpdateInventoryWindow(void) {
   for (i = 0; i < 6; i++) {
     if (ai_InvSlots_tbl[i].obj == 0)
       continue;
-    if (gm_Query(ch->inventory, 1, 0, ai_InvSlots_tbl[i].obj->id) == 0) {
+    if (gm_Query(ch->inventory, 1, 0, ai_InvSlots_tbl[i].obj->proto) == 0) {
       /* the object left the inventory */
       ai_InvSlots_tbl[i].obj = 0;
       d2_RemoveObj(ai_InvSlots_tbl[i].ctl);
@@ -7201,9 +7201,9 @@ int ai_UpdateInventoryWindow(void) {
     value = d2_GetObjValue(ai_InvSlots_tbl[i].ctl);
     d2_SetObjValue(ai_InvSlots_tbl[i].ctl, 0, ai_InvSlots_tbl[i].obj->count, value);
     sprintf(d2_Objs_ptr[ai_InvSlots_tbl[i].ctl].u.caption, "%s~ %i %s",
-            txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ai_InvSlots_tbl[i].obj->id],
+            txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ai_InvSlots_tbl[i].obj->proto],
             ai_InvSlots_tbl[i].obj->count, txt_Ptrs[TXT_MISC_STUFF_PIECES + 1]);
-    use = ai_FindUsableGood(ai_InvSlots_tbl[i].obj->id);
+    use = ai_FindUsableGood(ai_InvSlots_tbl[i].obj->proto);
     if (use != 0) {
       if (ai_InvSlots_tbl[i].obj->good.active != 0) {
         d2_SetObjEnabled(ai_InvSlots_tbl[i].ctl, 0);
@@ -7216,12 +7216,12 @@ int ai_UpdateInventoryWindow(void) {
       }
     }
     if (value != 0) {
-      d2_SetPointerItem(ai_InvSlots_tbl[i].obj->id + 0xdf, value);
+      d2_SetPointerItem(ai_InvSlots_tbl[i].obj->proto + 0xdf, value);
       picked = 1;
     }
   }
   for (o = gm_Query(ch->inventory, 1, 5); o != 0; o = gm_QueryNext()) {
-    if (ai_Goods[o->id].type == 9)
+    if (ai_Goods[o->proto].type == 9)
       continue;
     for (k = 0; k < 6; k++)
       if (ai_InvSlots_tbl[k].obj == o)
@@ -7234,16 +7234,16 @@ int ai_UpdateInventoryWindow(void) {
         ai_InvSlots_tbl[k].obj = o;
         ai_InvSlots_tbl[k].ctl =
             d2_WinOpenInputIcon(k % 3 * 0x38 + 0x15, k / 3 * 0x36 + 0x4a,
-                                o->id + 0xdf, 10, ai_ChildWindowId);
+                                o->proto + 0xdf, 10, ai_ChildWindowId);
         d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].style = 0x23;
         d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].captionX = -1;
         d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].captionY = 0;
         sprintf(d2_Objs_ptr[ai_InvSlots_tbl[k].ctl].u.caption,
                 "%s~ %i St\xfc"
                 "ck",
-                txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ai_InvSlots_tbl[k].obj->id],
+                txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ai_InvSlots_tbl[k].obj->proto],
                 ai_InvSlots_tbl[k].obj->count);
-        use = ai_FindUsableGood(ai_InvSlots_tbl[k].obj->id);
+        use = ai_FindUsableGood(ai_InvSlots_tbl[k].obj->proto);
         if (use != 0) {
           if (ai_InvSlots_tbl[k].obj->good.active != 0) {
             d2_SetObjEnabled(ai_InvSlots_tbl[k].ctl, 0);
@@ -7301,7 +7301,7 @@ int ai_InventoryHas(AICHAR *ch, int id) {
   AIOBJ *o;
 
   o = gm_Query(ch->inventory, 1, 0, id);
-  if (o != 0 && ai_FindUsableGood(o->id) != 0 && o->good.active != 0)
+  if (o != 0 && ai_FindUsableGood(o->proto) != 0 && o->good.active != 0)
     return 1;
   return 0;
 }
@@ -7314,7 +7314,7 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
   AIOBJ *o;
 
   o = gm_Query(0, 2, 7, 0, id);
-  if (o != 0 && ai_FindUsableGood(o->id) != 0 && o->good.active != 0 &&
+  if (o != 0 && ai_FindUsableGood(o->proto) != 0 && o->good.active != 0 &&
       o->good.placeBldId == bld->id)
     return 1;
   return 0;
@@ -7335,8 +7335,8 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
 #define LC_RESERVE_SALES 0x100
 
 typedef struct LCUSEDUP {
-  int owner; /* AIOBJ.ownerId, the seller */
-  int good;  /* AIOBJ.id */
+  int owner; /* AIOBJ.heldBy, the seller */
+  int good;  /* AIOBJ.proto */
 } LCUSEDUP;
 
 void lc_UpdateGoodsReserves(void) {
@@ -7363,7 +7363,7 @@ void lc_UpdateGoodsReserves(void) {
     o = gm_Query(ai_Chars[i].inventory, 1, 5);
     if (o != 0) {
       do {
-        use = ai_FindUsableGood(o->id);
+        use = ai_FindUsableGood(o->proto);
         if (use == 0)
           continue;
         if (use->minutes > 0) {
@@ -7377,18 +7377,18 @@ void lc_UpdateGoodsReserves(void) {
           o->good.active = 0;
           if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
             txt_Format(text, TXT_NEW_WIRKUNG_VERLOREN,
-                       o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                       o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             he_Notice(ai_Chars[i].netId, -1, text, 0, 0x5ec,
                       "_NACHRICHTEN_HS_37");
           }
-          if (o->id == ob_UNKENDUNK) {
+          if (o->proto == ob_UNKENDUNK) {
             bld = gm_BuildQuery(1, 1, o->good.placeBldId);
             if (bld != 0)
               bld->marks &= ~AIBLD_FL_UNKENDUNK;
           }
           if (!AI_IS_HISTORY_CHAR(&ai_Chars[i]) && n < LC_RESERVE_SALES) {
-            sold[n].owner = o->ownerId;
-            sold[n++].good = o->id;
+            sold[n].owner = o->heldBy;
+            sold[n++].good = o->proto;
           }
         } else if (o->good.active != 0) {
           o->good.active = 0;
@@ -7421,18 +7421,18 @@ int ai_UseGoodWindow(AIOBJ *o) {
   int i;
 
   used = 0;
-  rec = ai_FindUsableGoodIndex(o->id, &index);
+  rec = ai_FindUsableGoodIndex(o->proto, &index);
   if (rec != 0) {
     win = d2_OpenForm(0, 0, "panel\\useobj");
     d2_CentreViewWindows(win);
     d2_SetForm(win, 1);
     if ((rec->mask & ai_Chars[ai_PlayerId].goodsMask) == 0 &&
-        ai_FindUsableGood(o->id) != 0)
-      io_PrintText(TXT_OBJ_SUB_BENUTZEN, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-                   rec->rank, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+        ai_FindUsableGood(o->proto) != 0)
+      io_PrintText(TXT_OBJ_SUB_BENUTZEN, o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
+                   rec->rank, o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     else
       io_PrintText(TXT_OBJ_SUB_BENUTZEN_NEIN,
-                   o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     d2_SetPointerSprite(0, 0);
     sv_ResetScreenClip();
     d2_ClickId = -1;
@@ -7448,14 +7448,14 @@ int ai_UseGoodWindow(AIOBJ *o) {
         } else if (d2_ClickId == 1 && !(ai_GameFlags & GAME_TUTORIAL)) {
           /* sell the amounts picked in the inventory rows */
           txt_Format(text, TXT_OBJ_SUB_WIRKLICH_WEGWERFEN,
-                     o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           d2_SetViewEnabled(win, 0);
           if (sv_MessageBox((intptr_t)text, 1) != 0) {
             for (i = 0; i < 6; i++) {
               if (ai_InvSlots_tbl[i].obj != 0 &&
                   (n = d2_GetObjValue(ai_InvSlots_tbl[i].ctl)) != 0) {
                 cm_SendExSellObject(-1, ai_InvChar->netId,
-                                    ai_InvSlots_tbl[i].obj->id, n, ai_TownSlot, 0);
+                                    ai_InvSlots_tbl[i].obj->proto, n, ai_TownSlot, 0);
                 d2_SetObjValue(ai_InvSlots_tbl[i].ctl, 0, 999, 0);
               }
             }
@@ -7511,7 +7511,7 @@ void ai_InventoryPanel(void) {
       for (i = 0; i < 6; i++) {
         if (ai_InvSlots_tbl[i].obj == 0 || d2_PointerObj != ai_InvSlots_tbl[i].ctl)
           continue;
-        if (ai_FindUsableGood(ai_InvSlots_tbl[i].obj->id) != 0) {
+        if (ai_FindUsableGood(ai_InvSlots_tbl[i].obj->proto) != 0) {
           d2_SetViewEnabled(win, 0);
           ai_UseGoodWindow(ai_InvSlots_tbl[i].obj);
           d2_SetObjValue(ai_InvSlots_tbl[i].ctl, 0, 999, 0);
@@ -7634,11 +7634,11 @@ int ai_UpdateEquipRows(int view, int form) {
     sv_ValueBar(0x50, 0x25, ai_EquipRowTab[r].ch->skills[AI_SKILL_STEALTH], 0x4f1);
     for (item = gm_Query((void *)ai_EquipRowTab[r].ch->inventory, 1, 5);
          item != 0; item = gm_QueryNext()) {
-      if (ai_Goods[item->id].type == 9)
+      if (ai_Goods[item->proto].type == 9)
         continue;
       found = 0;
       for (i = 0; i < 6; i++)
-        if (ai_EquipRowTab[r].slot[i].obj == item->id) {
+        if (ai_EquipRowTab[r].slot[i].obj == item->proto) {
           found = 1;
           break;
         }
@@ -7649,8 +7649,8 @@ int ai_UpdateEquipRows(int view, int form) {
           if (ai_EquipRowTab[r].slot[i].obj == 0) {
             ai_EquipRowTab[r].slot[i].pic =
                 d2_WinOpenInputIcon(i * 0x36 + 0x50, r * 0x78 + 0x28,
-                                    item->id + 0xdf, 10, d2_LastWindow);
-            ai_EquipRowTab[r].slot[i].obj = item->id;
+                                    item->proto + 0xdf, 10, d2_LastWindow);
+            ai_EquipRowTab[r].slot[i].obj = item->proto;
             break;
           }
         }
@@ -7779,9 +7779,9 @@ void ai_EquipWindow(AIBLD *bld) {
   sv_CreateScrollButtons(0x270, 0x15c, d2_LastWindow, d2_GetViewWin(win, 2),
                          0x78, &down, &up, &bar);
   d2_Objs_ptr[bar].font = 0x54;
-  g = &ai_Goods[store->id];
+  g = &ai_Goods[store->proto];
   do {
-    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN || g->type == AI_GOODS_STORE) {
+    if (store->proto == ob_LAGERFLAECHE_ALLGEMEIN || g->type == AI_GOODS_STORE) {
       listShown = ai_UpdateStoreGoods(bld, store);
       ai_LayoutStoreGoods(win, 1, 1, bld, store);
     } else if (g->type == AI_GOODS_PRODUCTION_STORE) {
@@ -8064,7 +8064,7 @@ void ai_TrainingWindow(AIBLD *bld) {
             msg.time = ai_Clock;
             msg.flags = 1;
             msg.arg[0] = ai_Chars[i].netId;
-            if (sv_PanelShown != 0 && sv_PanelShown->id != ob_AUSSEN_RAUM)
+            if (sv_PanelShown != 0 && sv_PanelShown->proto != ob_AUSSEN_RAUM)
               msg.arg[6] = sv_PanelShown->objId;
             else
               msg.arg[6] = -1;

@@ -54,12 +54,12 @@ pub const KindData = extern union {
     kind_data: [kind_data_size]u8,
     /// a workshop's store slots, bought by the order ai_BuySlots sends (he_tail.h slotOrder1c / slotOrder1d) and
     /// compared with AIENTRY need1c / need20; a market's potential its goods' count, a cargo's its slots
-    level: extern struct {
-        lvl1c: u8,
-        lvl1d: u8,
+    slots: extern struct {
+        first: u8,
+        second: u8,
     },
     /// of the objects 0x2a / 0x116: two capacities from the building kind (gm_SetCapacities)
-    cap: [2]u8,
+    capacity: [2]u8,
     /// of goods in a store
     store: extern struct {
         pub const c_pack = 1;
@@ -72,20 +72,20 @@ pub const KindData = extern union {
     cart: extern struct {
         pub const c_pack = 1;
         /// the id of its building (main_EndRound looks it up with gm_BuildQuery(1, 1, id))
-        bld_id: i32 align(1),
+        building_id: i32 align(1),
         /// bit 0: a master of its building works on an order, the cart is his (sv_MarkMasterCarts sets it each
         /// minute): its transport's escorts come from the goods' value, a market goal is the nearest market, no
         /// arrival news, no patrol, and the transport window keeps the player's escort, route and sending off it
-        flags20: u32 align(1),
+        flags: u32 align(1),
         /// the transport it runs, found again on load
-        job24: Ref(Event) align(1),
+        job: Ref(Event) align(1),
         /// its escort kind 0 .. AI_CART_ESCORTS - 1 (he_AllocTransport picks it by the goods' value,
         /// gm_LevelPayout prices it; set by the player command pcmd_SetCartEscort)
         escort: i8,
         /// its route (message 0x68 sets it)
         route: Ref(Route) align(1),
         /// the index of its current point in that route (rt_PointAt; he_RunTransport, rt.c)
-        route_idx: i32 align(1),
+        route_point: i32 align(1),
         /// of a guard cart: picks the steps it waits at its route's start, 12, 8, 4, 2, 0 for 0 ..
         /// AI_CART_PATROL_LEVELS - 1 (he_PatrolStep; set by the player command pcmd_SetCartPatrolLevel)
         patrol_level: u8,
@@ -124,9 +124,9 @@ pub const KindData = extern union {
     corner: extern struct {
         pub const c_pack = 1;
         /// three record ids for gv_EvidencePrice, tried in turn: the three evidence offers
-        recs: [3]i32 align(1),
+        evidence: [3]i32 align(1),
         /// the dark-corner menu offers its order 0x74 only while this is below ai_Clock.year (ai_DarkCornerMenu)
-        corner_year: i32 align(1),
+        order_year: i32 align(1),
     },
     /// of a room of a building (the objects of its list the enter-building driver walks)
     room: extern struct {
@@ -162,9 +162,9 @@ pub const KindData = extern union {
         /// the guests' netIds (gm_FindChar; ai_FeastWindow writes them), -1 none
         guests: [4]i32 align(1),
         /// the menu pick (AIGRP.essen), below AI_FEAST_PICKS
-        essen: u8,
+        menu: u8,
         /// the musician pick (AIGRP.musik), below AI_FEAST_PICKS
-        musik: u8,
+        music: u8,
     },
 };
 
@@ -174,20 +174,20 @@ pub const Object = extern struct {
     pub const c_anonymous = .{"data"};
 
     /// its prototype, an index of ai_Goods (the ob_* defines); 0 a free slot
-    id: u16 align(1) = 0,
+    proto: u16 align(1) = 0,
     /// its own id (ai_Ids), which the messages name it by (gm_FindById)
     obj_id: i32 align(1) = 0,
     /// the id of the building, object or character whose list holds it, of a character its netId
-    owner_id: i32 align(1) = 0,
-    /// set at its creation: the holding building's id, the holding object's holder_id or the holding character's
+    held_by: i32 align(1) = 0,
+    /// set at its creation: the holding building's id, the holding object's belongs_to or the holding character's
     /// netId (of a cart: its owner's netId); of a good shown as a fight scene's object the id of the fight side's
     /// leader holding it (cm_CheckDeath hands it to the defender)
-    holder_id: i32 align(1) = 0,
+    belongs_to: i32 align(1) = 0,
     count: i32 align(1) = 0,
     /// how full a cart is, in percent: below 0x21 it is free for a load (ai_MeisterTrade, ai_UnloadCarts)
     fill: u8 = 0,
     /// of a cart 0x20 (under repair: the guard patrol skips it) and 0x40 (on a transport); of another object the
     /// saves' AI_OBJ_UPGRADE_MARK (ls.c)
-    flags13: i8 = 0,
+    flags: i8 = 0,
     data: KindData = .{ .kind_data = @splat(0) },
 };

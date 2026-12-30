@@ -280,7 +280,7 @@ void ai_HandleItemDrag(void) {
       dm_L.rhold != 0) {
     item =
         sv_HoverItem != 0
-            ? sv_HoverItem->id
+            ? sv_HoverItem->proto
             : 0; /* reasoned: the hovered object record, its goods item first */
     if (item == 0)
       sel = ai_PickedObject;
@@ -313,7 +313,7 @@ void ai_HandleItemDrag(void) {
           (char *)user <
               (char *)&ai_Objects
                   [0x5008]) { /* ai_Objects[0x5008]: one past the table */
-        item = ((AIOBJ *)user)->id;
+        item = ((AIOBJ *)user)->proto;
         if (item >= 0x2dc)
           item = 0;
       } else if ((char *)user >= (char *)ai_Goods &&
@@ -996,9 +996,9 @@ void ai_SetBookmark(int idx) {
     ai_Bookmarks[idx].building = a->id;
     ai_Bookmarks[idx].object = -1;
   }
-  if (o != 0 && o->id != ob_AUSSEN_RAUM)
+  if (o != 0 && o->proto != ob_AUSSEN_RAUM)
     txt_Format(buf, (intptr_t)"%s = %G, %s", idx + TXT_HTK_TASTEN, a,
-               o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+               o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   else
     txt_Format(buf, (intptr_t)"%s = %G", idx + TXT_HTK_TASTEN, a);
   sv_SetStatusText(buf);
@@ -1074,10 +1074,10 @@ void ai_BookmarkWindow(void) {
                                txt_Ptrs[TXT_HTK_NICHT_BELEGT], d2_LastWindow);
           d2_Objs_ptr[t].font = 0x53;
         }
-        if (o != 0 && o->id != ob_AUSSEN_RAUM) {
-          d2_WinOpenPic(0x128, i * 0x38, o->id + 0xdf, d2_LastWindow);
+        if (o != 0 && o->proto != ob_AUSSEN_RAUM) {
+          d2_WinOpenPic(0x128, i * 0x38, o->proto + 0xdf, d2_LastWindow);
           txt_Format(line, (intptr_t)"%1s",
-                     o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           t = d2_CreateWinText(0x164, i * 0x38 + 0x12, line, d2_LastWindow);
           d2_Objs_ptr[t].w = 0x80;
           d2_Objs_ptr[t].font = 0x54;

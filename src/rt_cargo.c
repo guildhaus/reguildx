@@ -50,7 +50,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   AIGOODSLIST ci;
   AIGOODSLIST bi;
 
-  q = rt_Stop(c, c->cart.routeIdx);
+  q = rt_Stop(c, c->cart.routePoint);
   if (q == 0)
     return;
   b = gm_FindBuildingById(q->building);
@@ -81,10 +81,10 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
           price = 0;
           if ((short)b->owner != (short)o->id) {
             if (t->kind == 10)
-              price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
+              price = (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 1.1f);
             else
               price =
-                  (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->storePriceFactor);
+                  (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * b->storePriceFactor);
           }
           if (gm_CharCurrency(o, pl) >= price * n)
             cm_SendExSellObject(st->objId, ci.store->objId, s->good, n, pl, price);
@@ -117,7 +117,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   AIGOODSLIST ci = {0};
   char buf[0x400];
 
-  q = rt_Stop(c, c->cart.routeIdx);
+  q = rt_Stop(c, c->cart.routePoint);
   if (q == 0)
     return;
   o = gm_ObjectBuildingOwner(c);
@@ -146,11 +146,11 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
         n = gm_FreeCapacity(ci.store, s->good, n);
         if (b->owner != o->id) {
           if (t->kind == gt_MARKTPLATZ)
-            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
+            price = (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 1.1f);
           else if (t->kind == gt_KONTOR)
-            price = (int)(gm_GoodsPrice(g->id, b->townSlot) * 1.1f);
+            price = (int)(gm_GoodsPrice(g->proto, b->townSlot) * 1.1f);
           else
-            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->storePriceFactor);
+            price = (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * b->storePriceFactor);
         }
         if (n > 0) {
           if (gm_CharCurrency(o, pl) < n * price) {

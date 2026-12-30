@@ -203,23 +203,23 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
 
   ns_Int(r, "objId", o->objId);
   ns_Int(r, "slot", (int)(o - ai_Objects));
-  ns_Uint(r, "kind", o->id);
+  ns_Uint(r, "kind", o->proto);
   ns_Int(r, "inBld", p->bld);
   ns_Int(r, "inChr", p->chr);
   ns_Int(r, "parent", p->parent);
   ns_Int(r, "next", p->next);
-  ns_Int(r, "owner", o->ownerId);
-  ns_Int(r, "holder", o->holderId);
+  ns_Int(r, "owner", o->heldBy);
+  ns_Int(r, "holder", o->belongsTo);
   ns_Int(r, "count", o->count);
   ns_Uint(r, "fill", o->fill);
-  ns_Hex(r, "flags13", (unsigned char)o->flags13);
-  if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART) {
+  ns_Hex(r, "flags13", (unsigned char)o->flags);
+  if (ai_Goods != 0 && ai_Goods[o->proto].type == AI_GOODS_CART) {
     /* a cart: its data holds pointers (job24, route) */
-    ns_Int(r, "cartBld", o->cart.bldId);
-    ns_Hex(r, "flags20", (unsigned char)o->cart.flags20);
-    ns_Int(r, "job24", (int)ns_JobId(he_EventOf(o->cart.job24)));
+    ns_Int(r, "cartBld", o->cart.buildingId);
+    ns_Hex(r, "flags20", (unsigned char)o->cart.flags);
+    ns_Int(r, "job24", (int)ns_JobId(he_EventOf(o->cart.job)));
     ns_Int(r, "escort", o->cart.escort);
-    ns_Int(r, "routeIdx", o->cart.routeIdx);
+    ns_Int(r, "routeIdx", o->cart.routePoint);
     ns_Uint(r, "patrolLevel", o->cart.patrolLevel);
     ns_Uint(r, "patrolWait", o->cart.patrolWait);
     ns_Uint(r, "patrolOn", o->cart.patrolOn);
@@ -781,7 +781,7 @@ static void ns_CollectCarts(void) {
   if (ai_Goods == 0)
     return;
   for (i = 0; i < AI_MAX_OBJECTS && ns_NCarts < NS_MAX_CARTS; i++)
-    if (ai_Objects[i].id != 0 && ai_Goods[ai_Objects[i].id].type == AI_GOODS_CART &&
+    if (ai_Objects[i].proto != 0 && ai_Goods[ai_Objects[i].proto].type == AI_GOODS_CART &&
         AI_OBJ_VIEW(&ai_Objects[i])->sceneObj != 0)
       ns_Carts[ns_NCarts++] = &ai_Objects[i];
   qsort(ns_Carts, ns_NCarts, sizeof(ns_Carts[0]), ns_CartOrder);

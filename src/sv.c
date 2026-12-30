@@ -486,14 +486,14 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     sv_QuickJump.record = gm_Query(AI_BLD_OBJECTS(o), 1, 0, ob_AUSSEN_RAUM);
   strcpy(sv_QuickJump.contactName, c);
   sv_QuickJump.panelFlag = 1;
-  if (sv_QuickJump.record == 0 || sv_QuickJump.record->id == 0) {
+  if (sv_QuickJump.record == 0 || sv_QuickJump.record->proto == 0) {
     if (cur == o && ai_FallbackBuilding == 0) {
       sv_QuickJump.panelFlag = 0;
       return;
     }
   } else if (sv_QuickJump.record != sv_PanelShown) {
     if (o == cur && gm_IsCountrySite(cur) != 0) {
-      ai_SetPanelRoom(o, sv_QuickJump.record->id);
+      ai_SetPanelRoom(o, sv_QuickJump.record->proto);
       if (sv_PanelShown != 0) {
         sv_PopRequest = (sv_FrameDepth - sv_FrameBase) + 1;
         return;
@@ -503,14 +503,14 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
     }
     old = sv_PanelShown;
     oldv = ai_FrameWait;
-    ai_SetPanelRoom(o, sv_QuickJump.record->id);
+    ai_SetPanelRoom(o, sv_QuickJump.record->proto);
     if (gm_IsCountrySite(o) == 0 && gm_IsMarketplace(o) == 0) {
       sv_PanelShown = sv_QuickJump.record;
       sv_QuickJump.panelFlag = 0;
       ai_FrameWait = 0;
       w = init_ObjectSceneUniverse(sv_QuickJump.record);
       if (d3_Scenes_afa5[w].dirty != 0)
-        init_LoadObjectScene(sv_QuickJump.record->id);
+        init_LoadObjectScene(sv_QuickJump.record->proto);
       sv_PanelShown = old;
       sv_QuickJump.panelFlag = 1;
       ai_FrameWait = oldv;
@@ -957,7 +957,7 @@ loaded:
       if (bt->kind == gt_WOHNUNG) {
         for (obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); obj != 0;
              obj = gm_QueryNext())
-          if (obj->id != ob_AUSSEN_RAUM) {
+          if (obj->proto != ob_AUSSEN_RAUM) {
             if (cnt == i)
               break;
             cnt++;
@@ -1062,7 +1062,7 @@ void sv_UpdateGroundplan(unsigned flags) {
             if (bt->kind == gt_WOHNUNG) {
               for (obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); obj != 0;
                    obj = gm_QueryNext())
-                if (obj->id != ob_AUSSEN_RAUM) {
+                if (obj->proto != ob_AUSSEN_RAUM) {
                   if (cnt == i)
                     break;
                   cnt++;
@@ -1083,14 +1083,14 @@ void sv_UpdateGroundplan(unsigned flags) {
               }
             }
             if (dm_L.lclick != 0 && obj != 0 &&
-                obj->id != sv_PanelShown->id &&
-                ai_ScriptQuery(0x19, ai_PlayerBuilding, 0, obj->id) == 1 &&
+                obj->proto != sv_PanelShown->proto &&
+                ai_ScriptQuery(0x19, ai_PlayerBuilding, 0, obj->proto) == 1 &&
                 !(ai_Chars[ai_PlayerId].heldRounds > 0)) {
               if (gm_PermissionBits(ai_PlayerId, ai_PlayerBuilding, obj, 0) &
                   0x4000)
-                ai_SwitchRoom(-1, obj->id);
+                ai_SwitchRoom(-1, obj->proto);
             } else if (obj != 0)
-              d2_CopyCaption(txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->id]);
+              d2_CopyCaption(txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->proto]);
           }
           b = ai_FallbackBuilding;
           if (b != 0) {
@@ -1113,8 +1113,8 @@ void sv_UpdateGroundplan(unsigned flags) {
             }
             if (dm_L.lclick != 0 && obj != 0 &&
                 (sv_PanelShown == 0 ||
-                 (obj->id != sv_PanelShown->id &&
-                  ai_ScriptQuery(0x19, ai_FallbackBuilding, 0, obj->id) ==
+                 (obj->proto != sv_PanelShown->proto &&
+                  ai_ScriptQuery(0x19, ai_FallbackBuilding, 0, obj->proto) ==
                       1)) &&
                 !(ai_Chars[ai_PlayerId].heldRounds > 0)) {
               if (gm_PermissionBits(ai_PlayerId, ai_FallbackBuilding, obj, 0) &
@@ -1122,7 +1122,7 @@ void sv_UpdateGroundplan(unsigned flags) {
                 sv_SelectPanelObject(ai_FallbackBuilding, obj->objId,
                                      "");
             } else if (obj != 0)
-              d2_CopyCaption(txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->id]);
+              d2_CopyCaption(txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->proto]);
           }
         }
       }
@@ -1546,7 +1546,7 @@ static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
   int w, k;
 
   bt = &ai_BTypesPtr[o->type];
-  if (it->id != ob_AUSSEN_RAUM)
+  if (it->proto != ob_AUSSEN_RAUM)
     w = init_ObjectSceneUniverse(it);
   else
     w = init_BuildingSceneUniverse(o);
@@ -3698,8 +3698,8 @@ void sv_OpenItemPanel(AIOBJ *p) {
   AIGOOD *g;
 
   b = 0;
-  if (sv_PanelForm == -1 && (p->id < 0x92 || p->id > 0x97) &&
-      p->id != ob_MARKTSTAND_OKKULT) {
+  if (sv_PanelForm == -1 && (p->proto < 0x92 || p->proto > 0x97) &&
+      p->proto != ob_MARKTSTAND_OKKULT) {
     sv_PanelForm =
         d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_gebaeude");
     d2_SetForm(sv_PanelForm, 1);
@@ -3711,18 +3711,18 @@ void sv_OpenItemPanel(AIOBJ *p) {
       if (b->name[0] != 0)
         io_PrintText((intptr_t)"$Z%s$A>%s<$A%s",
                      b->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME, b->name,
-                     p->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     p->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       else
         io_PrintText((intptr_t)"$Z%s$A%s",
                      b->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME,
-                     p->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     p->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     } else
-      io_PrintText((intptr_t)"$Z%s", p->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+      io_PrintText((intptr_t)"$Z%s", p->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     d2_SetForm(sv_PanelForm, 0);
     d2_Objs_ptr[d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) - 1, 0x48,
-                          p->id + 0xdf, d2_LastWindow)]
+                          p->proto + 0xdf, d2_LastWindow)]
         .interactive = 1;
-    g = &ai_Goods[p->id];
+    g = &ai_Goods[p->proto];
     if (b != 0 && (g->type == 2 || g->type == 6)) {
       owner = gm_ObjectBuildingOwner(p);
       perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
@@ -3756,10 +3756,10 @@ void sv_OpenCartPanel(AIOBJ *c) {
       d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_transporter");
   d2_SetForm(sv_PanelForm, 1);
   io_PrintText((intptr_t)"$Z%2N1$A%s", owner->id,
-               c->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+               c->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   d2_SetForm(sv_PanelForm, 0);
   x = ((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) - 1;
-  d2_Objs_ptr[d2_WinOpenPic(x, 0x30, c->id + 0xdf, d2_LastWindow)].interactive = 1;
+  d2_Objs_ptr[d2_WinOpenPic(x, 0x30, c->proto + 0xdf, d2_LastWindow)].interactive = 1;
   if (owner->id == ai_PlayerId)
     sv_PanelCartBtn = sv_AddPanelButton(x, 0xac, txt_Ptrs[TXT_ROUTING_TITLE]);
   sv_PanelHealthBar =
@@ -4106,7 +4106,7 @@ void sv_RefreshPanel(void) {
     return;
   }
   SV_CLEAR_PANEL_WIDGETS(i)
-  if (sv_SelectedItemObj == 0 || ai_Goods[sv_SelectedItemObj->id].type != 0x1d)
+  if (sv_SelectedItemObj == 0 || ai_Goods[sv_SelectedItemObj->proto].type != 0x1d)
     return;
   if (sv_PanelCartBtn != -1 && d2_ClickId != -1 &&
       d2_PointerObj == sv_PanelCartBtn && (sv_FrameMask & 0x2000) != 0)
@@ -4116,8 +4116,8 @@ void sv_RefreshPanel(void) {
   d2_SetForm(sv_PanelForm, 2);
   SV_CLEAR_PANEL_WIDGETS(i)
   d2_RemoveWindowObjects(d2_LastWindow, 1);
-  if (he_EventOf(sv_SelectedItemObj->cart.job24) != 0 &&
-      (bld = gm_BuildQuery(1, 1, he_EventOf(sv_SelectedItemObj->cart.job24)->transport.goal)) != 0)
+  if (he_EventOf(sv_SelectedItemObj->cart.job) != 0 &&
+      (bld = gm_BuildQuery(1, 1, he_EventOf(sv_SelectedItemObj->cart.job)->transport.goal)) != 0)
     io_PrintText((intptr_t)"$Y$Z%s",
                  bld->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
   load = gm_Query(AI_OBJ_LINKS(sv_SelectedItemObj)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
@@ -4131,7 +4131,7 @@ void sv_RefreshPanel(void) {
   do {
     if (x >= 0x83)
       return;
-    *q = d2_WinOpenPicStyled(x, 0x28, goods->id + 0xdf, d2_LastWindow, -2);
+    *q = d2_WinOpenPicStyled(x, 0x28, goods->proto + 0xdf, d2_LastWindow, -2);
     sprintf(amount, "%i", gm_ListAmount(load, goods));
     o = d2_CreateWinText(x - 2, 0x1c, amount, d2_LastWindow);
     d2_Objs_ptr[o].interactive = 1;
@@ -4225,7 +4225,7 @@ void sv_UpdatePanel(void) {
     else if (ai_FallbackBuilding != 0 && sv_PanelShown == 0)
       ai_BuildingWindow(ai_FallbackBuilding);
     else if (ai_FallbackBuilding != 0 && (sv_PanelPerms & 0x10) != 0)
-      ai_TechTreeWindow(ai_FallbackBuilding, sv_PanelShown->id);
+      ai_TechTreeWindow(ai_FallbackBuilding, sv_PanelShown->proto);
     else if (sv_PickedObject != 0) {
       cls = gm_BuildingClass(sv_PickedObject->type);
       sv_PanelPerms = gm_PermissionBits(ai_PlayerId, sv_PickedObject, 0, 0);
@@ -4273,7 +4273,7 @@ refresh:
     return;
   sv_PanelRebuild = 0;
   sv_ClosePanel();
-  if (sv_SelectedItemObj != 0 && ai_Goods[sv_SelectedItemObj->id].type == 0x1d &&
+  if (sv_SelectedItemObj != 0 && ai_Goods[sv_SelectedItemObj->proto].type == 0x1d &&
       ai_SelectedCount == 0 && sv_SelectedChrPtr == 0)
     sv_OpenCartPanel(sv_SelectedItemObj);
   else if (sv_SelectedModel == 0 && sv_OtherSelected == 0 &&
@@ -4414,7 +4414,7 @@ void sv_HoverPick(void) {
       else
         sv_PanelPerms = gm_PermissionBits(ai_PlayerId, 0, sv_HoverItem, 0);
       if (sv_HoverItem != 0) {
-        n = sv_HoverItem->id;
+        n = sv_HoverItem->proto;
         g = &ai_Goods[n];
         if ((g->type == 6 || g->type == 2) && (sv_PanelPerms & 0x4000) != 0) {
           sprintf(d2_TitleCopyArr, "%s %s",
@@ -4473,7 +4473,7 @@ void sv_HoverPick(void) {
       else
         it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
       for (; it != 0; it = gm_QueryNext()) {
-        g = &ai_Goods[it->id];
+        g = &ai_Goods[it->proto];
         if (strcmpi(goods, g->name) == 0)
           break;
       }
@@ -4485,11 +4485,11 @@ void sv_HoverPick(void) {
         sv_PanelPerms = gm_PermissionBits(ai_PlayerId, b, sv_HoverContact, 0);
         if ((sv_PanelPerms & 1) != 0) {
           d2_PointerLook = 0xb;
-          if (sv_HoverContact->id == ob_AUSSEN_RAUM) {
+          if (sv_HoverContact->proto == ob_AUSSEN_RAUM) {
             if (sv_PanelShown != 0)
               sprintf(
                   d2_TitleCopyArr, "%s %s",
-                  txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + sv_PanelShown->id * 2],
+                  txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + sv_PanelShown->proto * 2],
                   txt_Ptrs[TXT_CURSORTEXT + 1]);
             else
               sprintf(d2_TitleCopyArr, "%s %s",
@@ -4498,7 +4498,7 @@ void sv_HoverPick(void) {
           } else
             sprintf(
                 d2_TitleCopyArr, "%s %s",
-                txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + sv_HoverContact->id * 2],
+                txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + sv_HoverContact->proto * 2],
                 txt_Ptrs[TXT_CURSORTEXT]);
         } else
           sv_HoverContact = 0;
@@ -4540,7 +4540,7 @@ void sv_HoverPick(void) {
 /* 0x52adb0, resets the selection (item, object, model, sv_SelectedExtra) and sv_OtherSelected when there is a
    building ai_FallbackBuilding; without a player building (ai_PlayerBuilding) and without a fallback it takes the
    first one gm_BuildQuery(1, 0, 0x44) finds. The player-building arm tests the global itself before the common test
-   of b (the original tests the value twice there). @original then cleared bit 1 (2) of AIOBJ.cart.flags20 of the
+   of b (the original tests the value twice there). @original then cleared bit 1 (2) of AIOBJ.cart.flags of the
    building's carts (kind 0x1d): nothing sets or reads that bit, and the field is shared, so one machine's interface
    must not write it */
 void sv_ResetSelection(void) {
@@ -4602,7 +4602,7 @@ void sv_HandleObjects(void) {
     if (subj == sv_QuickJump.object &&
         (sv_PanelShown == sv_QuickJump.record ||
          (ai_FallbackBuilding != 0 && sv_PanelShown == 0 &&
-          sv_QuickJump.record != 0 && sv_QuickJump.record->id == ob_AUSSEN_RAUM))) {
+          sv_QuickJump.record != 0 && sv_QuickJump.record->proto == ob_AUSSEN_RAUM))) {
       if (sv_QuickJump.contactName[0] != 0) {
         o = d3_FindObject(0, 0x60, 0, sv_QuickJump.contactName);
         if (o != 0) {
@@ -4617,7 +4617,7 @@ void sv_HandleObjects(void) {
       sv_QuickJump.panelFlag = 0;
     }
     if (subj == sv_QuickJump.object &&
-        (sv_QuickJump.record == 0 || sv_QuickJump.record->id == ob_AUSSEN_RAUM)) {
+        (sv_QuickJump.record == 0 || sv_QuickJump.record->proto == ob_AUSSEN_RAUM)) {
       if (sv_QuickJump.contactName[0] != 0) {
         o = d3_FindObject(0, 0x60, 0, sv_QuickJump.contactName);
         if (o != 0) {
@@ -4644,7 +4644,7 @@ void sv_HandleObjects(void) {
       sv_ClickedCharCurrent = ai_PickedChar;
       sv_ClickedContact = sv_HoverContact;
       if (sv_HoverItem != 0)
-        cls = &ai_Goods[sv_HoverItem->id];
+        cls = &ai_Goods[sv_HoverItem->proto];
       if (strcmp(ai_PickedObject->name, "tp_TUER") == 0 ||
           (cls != 0 && cls->type == 6) || sv_HoverContact != 0)
         door = 1;
@@ -4680,7 +4680,7 @@ void sv_HandleObjects(void) {
       if (sv_HoverBuilding != 0)
         sv_SelectedModel = ai_PickedObject;
       if (sv_HoverItem != 0) {
-        cls = &ai_Goods[sv_HoverItem->id];
+        cls = &ai_Goods[sv_HoverItem->proto];
         sv_SelectedModel = ai_PickedObject;
         if (cls->type == 0x1d)
           sv_ClearSelection();
@@ -4802,8 +4802,8 @@ void sv_RunLocationScripts(AIBLD *a) {
   char sp[0x80];
 
   cls = 0;
-  if (sv_PanelShown != 0 && sv_PanelShown->id != ob_AUSSEN_RAUM)
-    cls = &ai_Goods[sv_PanelShown->id];
+  if (sv_PanelShown != 0 && sv_PanelShown->proto != ob_AUSSEN_RAUM)
+    cls = &ai_Goods[sv_PanelShown->proto];
   kind = &ai_BTypesPtr[a->type];
   if (d3_Time > sv_SceneEventTime + 500) {
     if (d3_DefaultScene != 0 && d3_DefaultScene->events != 0 &&
@@ -4823,19 +4823,19 @@ void sv_RunLocationScripts(AIBLD *a) {
     if (sv_ActivityName(c, a, name) != 0) {
       if (kind->kind == gt_MINE) {
         if (sv_PanelShown != 0) {
-          if (sv_PanelShown->id == ob_MINENSTOLLEN &&
+          if (sv_PanelShown->proto == ob_MINENSTOLLEN &&
               c->scene->scriptGroup == sv_PanelShown->objId) {
             ok = 1;
             goto lstart;
           }
-          if (sv_PanelShown->id != ob_AUSSEN_RAUM ||
+          if (sv_PanelShown->proto != ob_AUSSEN_RAUM ||
               c->scene->scriptGroup != sv_PanelShown->objId)
             goto lstart;
         }
         ok = 1;
         if (he_EventOf(c->job) != 0 && he_EventOf(c->job)->argc8 != 0)
           ok = 0;
-      } else if (kind->kind == gt_KRAEUTERLADEN && sv_PanelShown->id == ob_KRAEUTERLADEN_MODRIGER_KELLER &&
+      } else if (kind->kind == gt_KRAEUTERLADEN && sv_PanelShown->proto == ob_KRAEUTERLADEN_MODRIGER_KELLER &&
                  c->jobKind == HE_GETIER_FANGEN) {
         ok = 1;
       } else {
@@ -4844,7 +4844,7 @@ void sv_RunLocationScripts(AIBLD *a) {
           ok = 0;
       }
     } else if (kind->kind == gt_WIRTSHAUS && sv_PanelShown != 0 &&
-               sv_PanelShown->id == ob_WIRTSHAUS_ARBEITSRAUM &&
+               sv_PanelShown->proto == ob_WIRTSHAUS_ARBEITSRAUM &&
                c->scene->scriptGroup == sv_PanelShown->objId &&
                (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "besucher");
@@ -5160,7 +5160,7 @@ void sv_HandleSelectionMouse(void) {
           cm_SendChrStop(c->netId);
           if (c->workplace != 0)
             sv_LeaveJob(c);
-          if (sv_ClickedContact->id != ob_AUSSEN_RAUM)
+          if (sv_ClickedContact->proto != ob_AUSSEN_RAUM)
             t = init_ObjectSceneUniverse(sv_ClickedContact);
           else if (ai_FallbackBuilding != 0)
             t = init_BuildingSceneUniverse(ai_FallbackBuilding);
@@ -5197,7 +5197,7 @@ void sv_HandleSelectionMouse(void) {
         ai_SelectedCount++;
         if (c->workplace != 0 && c->workplace->id == c->scene->group &&
             (ai_FallbackBuilding != 0 ||
-             (sv_PanelShown != 0 && sv_PanelShown->id != ob_WIRTSHAUS_ARBEITSRAUM)))
+             (sv_PanelShown != 0 && sv_PanelShown->proto != ob_WIRTSHAUS_ARBEITSRAUM)))
           d2_AddPointerItem(gm_Portrait(c), 1);
       }
     }
@@ -5207,19 +5207,19 @@ void sv_HandleSelectionMouse(void) {
     sv_ClearSelection();
 }
 /* 0x52c420, marks the carts (gm_Query kind 0x1d) of every building whose master works (a kind 1 character with a
-   building whose flags1b4 has AI_WORK_ORDER_ACTIVE): clears AIOBJ.cart.flags20 of each cart, then sets its bit 0
-   when such a character's building is the cart's (AICHAR.workplace id vs AIOBJ.cart.bldId) */
+   building whose flags1b4 has AI_WORK_ORDER_ACTIVE): clears AIOBJ.cart.flags of each cart, then sets its bit 0
+   when such a character's building is the cart's (AICHAR.workplace id vs AIOBJ.cart.buildingId) */
 
 void sv_MarkMasterCarts(void) {
   AIOBJ *cart;
   AICHAR *ch;
 
   for (cart = gm_Query(0, 2, 7, 4, 0x1d); cart != 0; cart = gm_QueryNext()) {
-    cart->cart.flags20 = 0;
+    cart->cart.flags = 0;
     for (ch = ai_Chars; ch < ai_Chars + 768; ch++) {
       if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->workplace != 0 &&
-          ch->workplace->id == cart->cart.bldId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
-        cart->cart.flags20 |= 1;
+          ch->workplace->id == cart->cart.buildingId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+        cart->cart.flags |= 1;
     }
   }
 }
@@ -5315,7 +5315,7 @@ void sv_SpeakPicked(void) {
     ch = 0;
   if (ch != 0 && (ch->kind & 1) == 0)
     return;
-  if (b != 0 && (cls->kind != gt_WIRTSHAUS || sv_PanelShown->id != ob_WIRTSHAUS_ARBEITSRAUM) &&
+  if (b != 0 && (cls->kind != gt_WIRTSHAUS || sv_PanelShown->proto != ob_WIRTSHAUS_ARBEITSRAUM) &&
       cls->kind != gt_RATHAUS)
     return;
   util_Random(4);
@@ -5599,7 +5599,7 @@ void sv_DrawGateName(D3OBJECT *part) {
   else
     it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
   for (; it != 0; it = gm_QueryNext()) {
-    g = &ai_Goods[it->id];
+    g = &ai_Goods[it->proto];
     if (strcmpi(name, g->name) == 0) {
       obj = it;
       goto found;
@@ -5611,17 +5611,17 @@ void sv_DrawGateName(D3OBJECT *part) {
 found:
   if (obj == 0)
     return;
-  if (obj->id == ob_AUSSEN_RAUM) {
+  if (obj->proto == ob_AUSSEN_RAUM) {
     if (sv_PanelShown != 0)
       sprintf(buf, "%s %s",
-              txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * sv_PanelShown->id],
+              txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * sv_PanelShown->proto],
               txt_Ptrs[TXT_CURSORTEXT + 1]);
     else
       sprintf(buf, "%s %s",
               txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (b->type * 0xe - 2)],
               txt_Ptrs[TXT_CURSORTEXT + 1]);
   } else {
-    sprintf(buf, "%s %s", txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->id],
+    sprintf(buf, "%s %s", txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->proto],
             txt_Ptrs[TXT_CURSORTEXT]);
   }
   if (d3if_ScreenBox(part, &box) != 0) {
@@ -5676,13 +5676,13 @@ void sv_DrawItemNames(void) {
   }
   d2_SetFont(0x54);
   for (q = gm_Query(list, 1, 5); q != 0; q = gm_QueryNext()) {
-    g = &ai_Goods[q->id];
+    g = &ai_Goods[q->proto];
     if (AI_OBJ_VIEW(q)->obj != 0 && g->type != 6 && g->type != 2 &&
         d3if_ScreenBox(AI_OBJ_VIEW(q)->obj, &box) != 0) {
       y = box.top;
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
-                     txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id], 0x28);
+                     txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->proto], 0x28);
     }
   }
   if (sv_PanelShown != 0)
@@ -5690,13 +5690,13 @@ void sv_DrawItemNames(void) {
   else if (ai_FallbackBuilding != 0)
     list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   for (q = gm_Query(list, 2, 5, 6); q != 0; q = gm_QueryNext()) {
-    g = &ai_Goods[q->id];
+    g = &ai_Goods[q->proto];
     if (AI_OBJ_VIEW(q)->obj != 0 && (g->type == 6 || g->type == 2) &&
         d3if_ScreenBox(AI_OBJ_VIEW(q)->obj, &box) != 0) {
       y = box.top;
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
-                     txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id], 0x28);
+                     txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->proto], 0x28);
     }
   }
 }
@@ -5901,7 +5901,7 @@ void sv_HandleRightClick(unsigned fl) {
       if (sv_ClickedContact != 0 && ai_SelectedCount == 0 &&
           sv_OtherSelected == 0) {
         sb_PlaySample(snd_RoomBank, "RaumWechseln_s", 1, 0x3f, 0x7f, 0, 0);
-        ai_SetPanelRoom(ai_PlayerBuilding, sv_ClickedContact->id);
+        ai_SetPanelRoom(ai_PlayerBuilding, sv_ClickedContact->proto);
         sv_PopRequest = sv_FrameDepth - sv_FrameBase + 1;
         d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
         d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
@@ -5919,12 +5919,12 @@ void sv_HandleRightClick(unsigned fl) {
     }
     if (dm_L.rup != 0 && (sv_OtherSelected != 0 ||
                           (sv_SelectedItemObj != 0 &&
-                           ai_Goods[sv_SelectedItemObj->id].type == 0x1d))) {
+                           ai_Goods[sv_SelectedItemObj->proto].type == 0x1d))) {
       sv_ResetSelection();
       di_ClearEvents(0x10);
     }
     if ((ai_PlayerBuilding != 0 && ai_ScriptQuery(0x1a, ai_PlayerBuilding, 0,
-                                                  sv_PanelShown->id) == 0) ||
+                                                  sv_PanelShown->proto) == 0) ||
         (ai_FallbackBuilding != 0 &&
          ai_ScriptQuery(0x1c, ai_FallbackBuilding, 0, 0) == 0))
       di_ClearAxes();
@@ -5987,7 +5987,7 @@ void sv_HandleRightClick(unsigned fl) {
       if (sv_PanelShown != 0) {
         rb = 0;
         if (ai_PlayerBuilding != 0) {
-          if (ai_ScriptQuery(0x1a, ai_PlayerBuilding, 0, sv_PanelShown->id) ==
+          if (ai_ScriptQuery(0x1a, ai_PlayerBuilding, 0, sv_PanelShown->proto) ==
                   1 &&
               !(ai_Chars[ai_PlayerId].heldRounds > 0))
             rb = ai_PlayerBuilding;
@@ -5996,12 +5996,12 @@ void sv_HandleRightClick(unsigned fl) {
               !(ai_Chars[ai_PlayerId].heldRounds > 0))
             rb = ai_FallbackBuilding;
         }
-        if (rb != 0 && sv_PanelShown->id == ob_KIRCHE_BEICHTSTUHLRAUM)
+        if (rb != 0 && sv_PanelShown->proto == ob_KIRCHE_BEICHTSTUHLRAUM)
           room = gm_GetGebaeudeHauptraum(rb);
         if (ai_PlayerBuilding == 0 || room == 0 || room == sv_PanelShown)
           sv_PanelShown = 0;
         else
-          ai_SwitchRoom(-1, room->id);
+          ai_SwitchRoom(-1, room->proto);
       } else if (ai_FallbackBuilding != 0 || ai_PlayerBuilding != 0) {
         ai_FallbackBuilding = 0;
         ai_PlayerBuilding = 0;

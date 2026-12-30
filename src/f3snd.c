@@ -464,7 +464,7 @@ void snd_UpdateAnimals(void) {
   if (ai_PlayerBuilding != 0 && snd_AmbientOn != 0) {
     bt = &ai_BTypesPtr[ai_PlayerBuilding->type];
     panel = sv_PanelShown;
-    if (bt->kind == gt_WIRTSHAUS && panel != 0 && panel->id == ob_WIRTSHAUS_ARBEITSRAUM) {
+    if (bt->kind == gt_WIRTSHAUS && panel != 0 && panel->proto == ob_WIRTSHAUS_ARBEITSRAUM) {
       int c;
 
       if (snd_AtmoTrack == 0) {
@@ -496,7 +496,7 @@ void snd_UpdateAnimals(void) {
       msx_SetTrackVolume(snd_AtmoTrack, (int)vol);
       return;
     }
-    if (bt->kind == gt_KIRCHE && panel != 0 && panel->id == ob_KIRCHE_SCRIPTORIUM) {
+    if (bt->kind == gt_KIRCHE && panel != 0 && panel->proto == ob_KIRCHE_SCRIPTORIUM) {
       int c;
 
       c = ch_Count(d3_CurrentScene, 0) * 6;
@@ -571,7 +571,7 @@ void snd_EnterBuilding(void) {
   for (n = 0; snd_BuildingTracks[n].kind != 0; n++) {
     e = &snd_BuildingTracks[n];
     if (e->kind == kind &&
-        (e->room == 0 || e->room == (unsigned int)sv_PanelShown->id) &&
+        (e->room == 0 || e->room == (unsigned int)sv_PanelShown->proto) &&
         (season == e->season || e->season == -1))
       goto found;
   }

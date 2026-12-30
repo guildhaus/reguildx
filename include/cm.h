@@ -1018,7 +1018,7 @@ typedef enum {
 #define CM_FIGHT_CARTS 3    /* CMPARTY.fight.carts */
 #define CM_CART_WARES 3     /* the goods of a cart the scene shows as "WARE_0<n>" (cm_SetupFightScene) */
 #define CM_FIGHT_WARES (CM_FIGHT_CARTS * CM_CART_WARES)
-/* the port's: a good's holder in the fight (cmfight.c cm_WareHolder), where the original wrote AIOBJ.holderId */
+/* the port's: a good's holder in the fight (cmfight.c cm_WareHolder), where the original wrote AIOBJ.belongsTo */
 typedef struct CMFIGHTWARE {
   int objId;
   int holder;

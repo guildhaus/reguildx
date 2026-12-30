@@ -931,16 +931,16 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     obj = gm_FindObjectInst(o2->ref);
     if (!obj)
       return 0;
-    g = &ai_Goods[obj->id];
+    g = &ai_Goods[obj->proto];
     if (g->type == 2 || g->type == 6) {
       if (gm_Query(AI_OBJ_LINKS(obj)->list, 1, 0, o1->ref))
         return 0;
-      bld = gm_FindBuildingById(obj->ownerId);
+      bld = gm_FindBuildingById(obj->heldBy);
       if (!bld)
         return 0;
       t = &ai_BTypesPtr[bld->type];
       for (i = 0; i < t->objCount; i++)
-        if ((t->treeObjects[i] & 0x7fff) == obj->id)
+        if ((t->treeObjects[i] & 0x7fff) == obj->proto)
           break;
       if (i >= t->objCount)
         return 0;
@@ -1079,7 +1079,7 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   t = &ai_BTypesPtr[bld->type];
   n = 0;
   for (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 4, 2); o; o = gm_QueryNext())
-    if (o->id != ob_AUSSEN_RAUM)
+    if (o->proto != ob_AUSSEN_RAUM)
       n++;
   if (n >= t->maxRooms)
     return 0;
@@ -2360,7 +2360,7 @@ int ai_ExecuteUseMilitaryObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = s2->ref;
@@ -2498,7 +2498,7 @@ int ai_ExecuteUseReputationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.effect = 0;
@@ -2595,7 +2595,7 @@ int ai_ExecuteUseApsObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = -1;
@@ -2687,7 +2687,7 @@ int ai_ExecuteUseEducationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = -1;
@@ -2778,7 +2778,7 @@ int ai_ExecuteUseHealthObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = -1;
@@ -2935,7 +2935,7 @@ int ai_ExecuteUseDynastyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = s2->ref;
@@ -3110,7 +3110,7 @@ int ai_ExecuteUseMeanObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = s2->ref;
@@ -3234,7 +3234,7 @@ int ai_ExecuteUseSafetyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = -1;
@@ -3289,7 +3289,7 @@ int ai_ExecuteUsePerfume(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = s2->ref;
@@ -3353,7 +3353,7 @@ int ai_ExecuteUseTrank(AICHAR *p, AIARG *s1, AIARG *s2) {
   o = gm_Query(p->inventory, 1, 1, s1->ref);
   if (o == 0)
     return 0;
-  g = ai_FindUsableGood(o->id);
+  g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
     u.target = s2->ref;

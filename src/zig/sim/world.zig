@@ -930,20 +930,20 @@ pub const Object = struct {
 
     /// a salon's (World.isSalon): the next feast's menu
     pub fn feastMenu(o: Object) u8 {
-        return o.raw.data.feast.essen;
+        return o.raw.data.feast.menu;
     }
 
     pub fn setFeastMenu(o: Object, v: FeastPick) void {
-        o.raw.data.feast.essen = v.rank;
+        o.raw.data.feast.menu = v.rank;
     }
 
     /// a salon's (World.isSalon): the next feast's musicians
     pub fn feastMusic(o: Object) u8 {
-        return o.raw.data.feast.musik;
+        return o.raw.data.feast.music;
     }
 
     pub fn setFeastMusic(o: Object, v: FeastPick) void {
-        o.raw.data.feast.musik = v.rank;
+        o.raw.data.feast.music = v.rank;
     }
 };
 
@@ -1650,7 +1650,7 @@ pub const MoneyHolder = union(enum) {
         };
     }
 
-    /// The id the original's message named it by, which gm_CreateObject writes as AIOBJ.ownerId: a character's
+    /// The id the original's message named it by, which gm_CreateObject writes as AIOBJ.heldBy: a character's
     /// netId, a building's id, an object's objId.
     fn id(h: MoneyHolder) i32 {
         return switch (h) {
@@ -1660,12 +1660,12 @@ pub const MoneyHolder = union(enum) {
         };
     }
 
-    /// What gm_CreateObject writes as AIOBJ.holderId: the id for a character or a building, an object's own holderId
+    /// What gm_CreateObject writes as AIOBJ.belongsTo: the id for a character or a building, an object's own holderId
     /// (the character or building the object belongs to).
     fn holderId(h: MoneyHolder) i32 {
         return switch (h) {
             .player, .building => h.id(),
-            .object => |o| o.raw.holder_id,
+            .object => |o| o.raw.belongs_to,
         };
     }
 };
@@ -2029,13 +2029,13 @@ pub const World = struct {
         var sum: i32 = 0;
         var at = objectOf(h.list(w).*);
         while (at) |o| : (at = objectOf(w.links(o).next)) {
-            if (o.id == w.currency and w.isMoney(o)) sum +%= o.count;
+            if (o.proto == w.currency and w.isMoney(o)) sum +%= o.count;
         }
         return sum;
     }
 
     fn isMoney(w: World, o: *const the_world.Object) bool {
-        return o.id < w.object_types.len and w.object_types[o.id].type == c.AI_GOODS_MONEY;
+        return o.proto < w.object_types.len and w.object_types[o.proto].type == c.AI_GOODS_MONEY;
     }
 
     pub const MoneyError = error{ NoMoney, NoCurrency, ObjectsFull };
@@ -2090,7 +2090,7 @@ pub const World = struct {
         // as gm_Query(list, 1, 0, proto): the list itself, not the lists its objects hold
         var at = objectOf(head);
         while (at) |o| : (at = objectOf(w.links(o).next)) {
-            if (o.id == proto) return o;
+            if (o.proto == proto) return o;
         }
         return null;
     }
@@ -2098,7 +2098,7 @@ pub const World = struct {
     fn freeObject(w: World) ?*the_world.Object {
         // as f3gmt.c gm_FindFreeObject
         for (w.objects) |*o| {
-            if (o.id == 0) return o;
+            if (o.proto == 0) return o;
         }
         return null;
     }
@@ -2119,7 +2119,7 @@ pub const World = struct {
                 }
             }
         }
-        o.id = 0;
+        o.proto = 0;
         w.object_counters.?.in_use.* -= 1;
     }
 
@@ -2127,14 +2127,14 @@ pub const World = struct {
         // as f3gmt.c gm_CreateObject for a prototype without start values of its own
         const counters = w.object_counters.?;
         appendTo(w, h.list(w), r);
-        r.id = proto;
+        r.proto = proto;
         r.obj_id = counters.next_id.*;
         counters.next_id.* += 1;
-        r.holder_id = h.holderId();
-        r.owner_id = h.id();
+        r.belongs_to = h.holderId();
+        r.held_by = h.id();
         r.count = n;
         r.fill = c.AI_OBJ_FULL;
-        r.flags13 = 0;
+        r.flags = 0;
         w.links(r).* = .{};
         counters.in_use.* += 1;
         r.data = .{ .kind_data = @splat(0) };
@@ -2143,13 +2143,13 @@ pub const World = struct {
     /// Whether o is a wine cellar, the room of a home whose list holds the owner's hidden money (lc.c
     /// ai_WineCellarWindow, opened from the room ob_WEINKELLER: ai_WineCellarContact).
     pub fn isWineCellar(_: World, o: Object) bool {
-        return o.raw.id == c.ob_WEINKELLER;
+        return o.raw.proto == c.ob_WEINKELLER;
     }
 
     /// Whether o is a salon, the room of a home whose record holds the next feast's menu and musicians (lcdom.c
     /// ai_FeastWindow, opened from the room ob_SALON: lc.c ai_FeastContact).
     pub fn isSalon(_: World, o: Object) bool {
-        return o.raw.id == c.ob_SALON;
+        return o.raw.proto == c.ob_SALON;
     }
 
     /// Whether the building has the room, as lcdom.c ai_FeastWindow asks for the music room, the stage it offers
@@ -2273,22 +2273,22 @@ pub const World = struct {
     }
 
     pub fn object(w: World, id: ObjectId) ?Object {
-        // as f3gmt.c gm_FindById finds an object; a free record's prototype (AIOBJ.id) is 0
+        // as f3gmt.c gm_FindById finds an object; a free record's prototype (AIOBJ.proto) is 0
         for (w.objects) |*o| {
-            if (o.id != 0 and o.obj_id == @backingInt(id)) return .{ .raw = o };
+            if (o.proto != 0 and o.obj_id == @backingInt(id)) return .{ .raw = o };
         }
         return null;
     }
 
     pub fn isCart(w: World, o: Object) bool {
         // as gm_Query's criterion 4 (f3gmt.c gm_QueryNext): ai_Goods[id].type
-        if (o.raw.id >= w.object_types.len) return false;
-        return w.object_types[o.raw.id].type == c.AI_GOODS_CART;
+        if (o.raw.proto >= w.object_types.len) return false;
+        return w.object_types[o.raw.proto].type == c.AI_GOODS_CART;
     }
 
     pub fn objectOwner(w: World, o: Object) ?CharId {
-        // as f3gmt.c gm_ObjectOwnerNo; AIOBJ.holderId is a character's netId or a building's id
-        const holder = o.raw.holder_id;
+        // as f3gmt.c gm_ObjectOwnerNo; AIOBJ.belongsTo is a character's netId or a building's id
+        const holder = o.raw.belongs_to;
         if (w.charWithNetId(holder)) |ch| return CharId.of(ch.id);
         const b = w.building(@fromBackingInt(holder)) orelse return null;
         return b.owner();
@@ -2303,15 +2303,15 @@ pub const World = struct {
 
     pub fn isStore(w: World, o: Object) bool {
         // the kinds the transport window finds a room's store by (lcdom.c ai_TransportWindow, gm_Query's criterion 4)
-        if (o.raw.id >= w.object_types.len) return false;
-        const kind = w.object_types[o.raw.id].type;
+        if (o.raw.proto >= w.object_types.len) return false;
+        const kind = w.object_types[o.raw.proto].type;
         return kind == c.AI_GOODS_PRODUCTION_STORE or kind == c.AI_GOODS_STORE;
     }
 
-    /// The object whose list holds o (AIOBJ.ownerId); null when a character or a building holds it.
+    /// The object whose list holds o (AIOBJ.heldBy); null when a character or a building holds it.
     pub fn objectHolder(w: World, o: Object) ?Object {
         // f3gmt.c gm_FindById looks an id up among the characters' netIds first, then the buildings, then the objects
-        const id = o.raw.owner_id;
+        const id = o.raw.held_by;
         if (w.charWithNetId(id) != null or w.building(@fromBackingInt(id)) != null) return null;
         return w.object(@fromBackingInt(id));
     }
@@ -2321,7 +2321,7 @@ pub const World = struct {
         // as f3gmt.c gm_ObjectBuilding; the bound only stops a list that holds itself
         var at = o;
         for (0..w.objects.len) |_| {
-            const id = at.raw.owner_id;
+            const id = at.raw.held_by;
             if (w.charWithNetId(id) != null) return null;
             if (w.building(@fromBackingInt(id))) |b| return b;
             at = w.object(@fromBackingInt(id)) orelse return null;
@@ -2798,9 +2798,9 @@ pub const TestWorld = struct {
     /// first_object_id down, apart from those World.moveMoney makes.
     pub fn addMoney(t: *TestWorld, i: usize, h: MoneyHolder, count: i32) Object {
         const r = &t.objects[i];
-        r.* = .{ .id = currency, .obj_id = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
-        r.owner_id = h.id();
-        r.holder_id = h.holderId();
+        r.* = .{ .proto = currency, .obj_id = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
+        r.held_by = h.id();
+        r.belongs_to = h.holderId();
         appendTo(t.world(), h.list(t.world()), r);
         t.objects_in_use += 1;
         return .{ .raw = r };
@@ -2885,10 +2885,10 @@ pub const TestWorld = struct {
         p.raw.crestPicture = v;
     }
 
-    /// holder: a character's netId or a building's id (AIOBJ.holderId)
+    /// holder: a character's netId or a building's id (AIOBJ.belongsTo)
     pub fn addCart(t: *TestWorld, i: usize, id: i32, holder: i32, escort: CartEscort) Object {
         t.object_types[c.ob_KARREN].type = c.AI_GOODS_CART;
-        t.objects[i] = .{ .id = c.ob_KARREN, .obj_id = id, .holder_id = holder };
+        t.objects[i] = .{ .proto = c.ob_KARREN, .obj_id = id, .belongs_to = holder };
         const o: Object = .{ .raw = &t.objects[i] };
         o.setEscort(escort);
         return o;
@@ -2896,13 +2896,13 @@ pub const TestWorld = struct {
 
     /// ob_EISEN: no cart, as addCart marks only ob_KARREN a cart in object_types
     pub fn addObject(t: *TestWorld, i: usize, id: i32, holder: i32) Object {
-        t.objects[i] = .{ .id = c.ob_EISEN, .obj_id = id, .holder_id = holder };
+        t.objects[i] = .{ .proto = c.ob_EISEN, .obj_id = id, .belongs_to = holder };
         return .{ .raw = &t.objects[i] };
     }
 
     pub fn addStore(t: *TestWorld, i: usize, id: i32, b: Building) Object {
         t.object_types[c.ob_LAGERFLAECHE].type = c.AI_GOODS_PRODUCTION_STORE;
-        t.objects[i] = .{ .id = c.ob_LAGERFLAECHE, .obj_id = id, .owner_id = b.raw.id, .holder_id = b.raw.id };
+        t.objects[i] = .{ .proto = c.ob_LAGERFLAECHE, .obj_id = id, .held_by = b.raw.id, .belongs_to = b.raw.id };
         return .{ .raw = &t.objects[i] };
     }
 
@@ -2924,22 +2924,22 @@ pub const TestWorld = struct {
     }
 
     fn addRoom(t: *TestWorld, i: usize, id: i32, proto: u16, b: Building) Object {
-        t.objects[i] = .{ .id = proto, .obj_id = id, .owner_id = b.raw.id, .holder_id = b.raw.id };
+        t.objects[i] = .{ .proto = proto, .obj_id = id, .held_by = b.raw.id, .belongs_to = b.raw.id };
         appendTo(t.world(), t.world().objectsOf(b), &t.objects[i]);
         t.objects_in_use += 1;
         return .{ .raw = &t.objects[i] };
     }
 
-    /// holder: the id of the object, building or character whose list holds the goods (AIOBJ.ownerId)
+    /// holder: the id of the object, building or character whose list holds the goods (AIOBJ.heldBy)
     pub fn addGoods(t: *TestWorld, i: usize, id: i32, holder: i32) Object {
         const o = t.addObject(i, id, holder);
-        o.raw.owner_id = holder;
+        o.raw.held_by = holder;
         return o;
     }
 
-    /// holder: the id of the object, building or character whose list holds o (AIOBJ.ownerId)
+    /// holder: the id of the object, building or character whose list holds o (AIOBJ.heldBy)
     pub fn setListHolder(_: *TestWorld, o: Object, holder: i32) void {
-        o.raw.owner_id = holder;
+        o.raw.held_by = holder;
     }
 
     /// All object records as bytes: equal before and after shows that nothing wrote any of them.
@@ -3080,7 +3080,7 @@ pub const TestWorld = struct {
 
 // ---- tests ----------------------------------------------------------------------------------------------------
 
-/// src/zig/sim/world_test.c: a size ("AIOBJ") or a field's offset ("AIOBJ.id") as the C compiler has it
+/// src/zig/sim/world_test.c: a size ("AICHAR") or a field's offset ("AICHAR.id") as the C compiler has it
 const LayoutEntry = extern struct { name: [*:0]const u8, value: c_uint };
 extern const sim_layout: LayoutEntry;
 extern const sim_layout_count: c_uint;
@@ -3444,9 +3444,9 @@ test "object handle: a cart's escort; isCart: the kind of its prototype" {
     try std.testing.expectEqual(@as(i32, 0), cart.escort());
     try std.testing.expect(w.isCart(cart));
     try std.testing.expect(!w.isCart(other));
-    cart.raw.id = object_types;
+    cart.raw.proto = object_types;
     try std.testing.expect(!w.isCart(cart));
-    cart.raw.id = c.ob_KARREN;
+    cart.raw.proto = c.ob_KARREN;
     try std.testing.expect(!(World{
         .buildings = w.buildings,
         .building_objects = w.building_objects,
@@ -3486,7 +3486,7 @@ test "object handle: a cart's patrol on or off" {
 test "object: the first used record with the objId" {
     var t: TestWorld = .{};
     const free = t.addObject(0, 7, 420);
-    free.raw.id = c.ob_NULL; // free: skipped even with the id
+    free.raw.proto = c.ob_NULL; // free: skipped even with the id
     const a = t.addObject(1, 5, 420);
     const b = t.addObject(2, 7, 420);
     _ = t.addObject(3, 7, 420);
@@ -3565,7 +3565,7 @@ test "isStore, objectHolder, objectBuilding: the store holding goods and its bui
     try std.testing.expectEqual(null, w.objectBuilding(by_char));
     try std.testing.expectEqual(null, w.objectBuilding(lost));
     // a list that holds itself: no building
-    store.raw.owner_id = 900;
+    store.raw.held_by = 900;
     try std.testing.expectEqual(null, w.objectBuilding(goods));
 }
 
@@ -3872,7 +3872,7 @@ test "money: the currency's objects of the list, not other goods, not a held lis
     _ = t.addMoney(0, s.p, 300);
     _ = t.addMoney(1, s.p, 20);
     const other = t.addMoney(2, s.p, 4000);
-    other.raw.id = c.ob_EISEN;
+    other.raw.proto = c.ob_EISEN;
     try std.testing.expectEqual(@as(i32, 320), s.w.money(s.p));
     // a currency object of a goods kind other than money, as gm_SumSlotAmounts's criterion 4 leaves it
     t.object_types[TestWorld.currency].type = c.AI_GOODS_CART;
@@ -3894,10 +3894,10 @@ test "moveMoney: a new object for a payee without one, the payer's object gone a
     try std.testing.expectEqual(@as(i32, 200), s.w.money(s.b));
     // gm_CreateObject's record: the first free one, the next id, the building as holder and owner, full
     const made = t.objects[1];
-    try std.testing.expectEqual(@as(c_ushort, TestWorld.currency), made.id);
+    try std.testing.expectEqual(@as(c_ushort, TestWorld.currency), made.proto);
     try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id), made.obj_id);
-    try std.testing.expectEqual(@as(c_int, 420), made.owner_id);
-    try std.testing.expectEqual(@as(c_int, 420), made.holder_id);
+    try std.testing.expectEqual(@as(c_int, 420), made.held_by);
+    try std.testing.expectEqual(@as(c_int, 420), made.belongs_to);
     try std.testing.expectEqual(@as(u8, c.AI_OBJ_FULL), made.fill);
     try std.testing.expectEqual(@as(i32, TestWorld.first_object_id + 1), t.next_object_id);
     try std.testing.expectEqual(@as(c_int, 2), t.objects_in_use);
@@ -3905,7 +3905,7 @@ test "moveMoney: a new object for a payee without one, the payer's object gone a
     try s.w.moveMoney(s.b, s.p, Money.fromInt(200).?);
     try std.testing.expectEqual(@as(i32, 500), s.w.money(s.p));
     try std.testing.expectEqual(@as(i32, 0), s.w.money(s.b));
-    try std.testing.expectEqual(@as(c_ushort, 0), t.objects[1].id);
+    try std.testing.expectEqual(@as(c_ushort, 0), t.objects[1].proto);
     try std.testing.expectEqual(@as(c_int, 1), t.objects_in_use);
     var ids: [4]i32 = undefined;
     try std.testing.expectEqual(@as(usize, 0), t.listIds(s.b, &ids).len);
@@ -3923,7 +3923,7 @@ test "moveMoney: the payer's object unlinked from the middle of its list, its re
     t.object_links[1].next = objectToC(after.raw);
     t.objects_in_use = 3;
     // the table is full but for the record the payer frees
-    for (t.objects[3..]) |*o| o.id = c.ob_EISEN;
+    for (t.objects[3..]) |*o| o.proto = c.ob_EISEN;
     try s.w.moveMoney(s.p, s.b, Money.fromInt(70).?);
     var ids: [4]i32 = undefined;
     try std.testing.expectEqualSlices(i32, &.{ 900, 901 }, t.listIds(s.p, &ids));
@@ -3962,8 +3962,8 @@ test "moveMoney: an object's list, a new object there held by the object's own h
     // not counted in the building's own list, which holds the room
     try std.testing.expectEqual(@as(i32, 0), s.w.money(s.b));
     const made = t.objects[1];
-    try std.testing.expectEqual(@as(c_int, 430), made.owner_id);
-    try std.testing.expectEqual(@as(c_int, 420), made.holder_id);
+    try std.testing.expectEqual(@as(c_int, 430), made.held_by);
+    try std.testing.expectEqual(@as(c_int, 420), made.belongs_to);
     try s.w.moveMoney(room, s.p, Money.fromInt(200).?);
     try std.testing.expectEqual(@as(i32, 500), s.w.money(s.p));
     var ids: [4]i32 = undefined;
@@ -3981,11 +3981,11 @@ test "moveMoney: refusals change nothing" {
     try std.testing.expectError(error.NoMoney, s.w.moveMoney(s.p, s.b, Money.fromInt(101).?));
     try std.testing.expectError(error.NoMoney, s.w.moveMoney(s.b, s.p, Money.fromInt(0).?));
     // a payee without a currency object and no free record
-    for (t.objects[2..]) |*o| o.id = c.ob_EISEN;
+    for (t.objects[2..]) |*o| o.proto = c.ob_EISEN;
     const full = t.objectsAndCountersBytes();
     try std.testing.expectError(error.ObjectsFull, s.w.moveMoney(s.p, s.b, Money.fromInt(10).?));
     try std.testing.expectEqualSlices(u8, &full, &t.objectsAndCountersBytes());
-    for (t.objects[2..]) |*o| o.id = 0;
+    for (t.objects[2..]) |*o| o.proto = 0;
     try std.testing.expectEqualSlices(u8, &before, &t.objectsAndCountersBytes());
     const no_counters: World = .{
         .buildings = &t.buildings,

@@ -2795,7 +2795,7 @@ int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
   f = 0x81;
   if (b->masterId == ch->id)
     f = 0x10bd;
-  if (x != 0 && (x->id == ob_NEKROMANTENTURM || x->id == ob_FRIEDHOFSKAPELLE))
+  if (x != 0 && (x->proto == ob_NEKROMANTENTURM || x->proto == ob_FRIEDHOFSKAPELLE))
     f &= ~1;
   if (b->owner == ch->id) {
     f |= 0x4461;
@@ -2808,7 +2808,7 @@ int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
       }
     }
   }
-  if (x != 0 && x->id == ob_KRYPTA)
+  if (x != 0 && x->proto == ob_KRYPTA)
     f |= 0x5000;
   if (gm_AllowAll != 0)
     return -1;

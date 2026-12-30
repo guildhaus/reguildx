@@ -407,42 +407,42 @@ int ls_RelinkScene(VFSFILE *f) {
 }
 /* 0x519bf0, the object list ai_Objects (0x5008 records of 0x43 bytes; the used ones have a nonzero first word): the count, then each used record in pieces (2, 4, 4, 4, 4, 1, 1 bytes and 0x1f bytes at +0x1c) */
 
-/* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags13 as the original
+/* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags as the original
    kept it there, so the saves of either read alike */
-static int ls_UpgradeMarkable(const AIOBJ *o) { return ai_Goods != 0 && ai_Goods[o->id].type != AI_GOODS_CART; }
+static int ls_UpgradeMarkable(const AIOBJ *o) { return ai_Goods != 0 && ai_Goods[o->proto].type != AI_GOODS_CART; }
 
 int ls_WriteObjects(VFSFILE *f) {
   int n = 0;
   int i;
   AIOBJ *o, kind;
-  signed char flags13;
+  signed char flags;
 
   for (i = 0; i < 0x5008; i++) {
-    if (ai_Objects[i].id != 0)
+    if (ai_Objects[i].proto != 0)
       n++;
   }
   LS_W(&n, 4)
   for (i = 0; i < 0x5008; i++) {
     o = &ai_Objects[i];
-    if (o->id != 0) {
-      LS_W(&o->id, 2)
+    if (o->proto != 0) {
+      LS_W(&o->proto, 2)
       LS_W(&o->objId, 4)
-      LS_W(&o->ownerId, 4)
-      LS_W(&o->holderId, 4)
+      LS_W(&o->heldBy, 4)
+      LS_W(&o->belongsTo, 4)
       LS_W(&o->count, 4)
       LS_W(&o->fill, 1)
-      flags13 = o->flags13;
+      flags = o->flags;
       if (ls_UpgradeMarkable(o) && init_UpgradeMarked(o->objId))
-        flags13 |= AI_OBJ_UPGRADE_MARK;
-      LS_W(&flags13, 1)
+        flags |= AI_OBJ_UPGRADE_MARK;
+      LS_W(&flags, 1)
       kind = *o;
       /* the port's: a cart's job is a pointer into he_Evts, whose slots are each machine's; the reader drops it. Its
          route goes with the routes (rt_SaveRoutes) */
-      if (ai_Goods[o->id].type == 0x1d) {
-        kind.cart.job24 = 0;
+      if (ai_Goods[o->proto].type == 0x1d) {
+        kind.cart.job = 0;
         kind.cart.route = WORLD_REF_NONE;
       }
-      LS_W(&kind.cart.bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
+      LS_W(&kind.cart.buildingId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
     }
   }
   return 1;
@@ -601,7 +601,7 @@ static void ls_NumberBodies(void) {
     if (i < 768)
       c = ai_Chars[i].scene;
     else
-      c = ai_Goods[ai_Objects[i - 768].id].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
+      c = ai_Goods[ai_Objects[i - 768].proto].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
     if (c != 0 && ls_BodyIds[c->id] == -1 && ls_Bodies < CH_MAX) {
       ls_BodyIds[c->id] = ls_Bodies;
       ls_BodyList[ls_Bodies++] = c;
@@ -875,14 +875,14 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         AIOBJ *o = ai_Objects;
 
         for (i = 0x5008; i != 0; i--) {
-            if (ai_Goods[o->id].type == 0x1d)
+            if (ai_Goods[o->proto].type == 0x1d)
                 cnt++;
             o++;
         }
     }
     LS_W(&cnt, 4)
     for (i = 0; i < 0x5008; i++) {
-        if (ai_Goods[ai_Objects[i].id].type == 0x1d) {
+        if (ai_Goods[ai_Objects[i].proto].type == 0x1d) {
             c = AI_OBJ_VIEW(&ai_Objects[i])->sceneObj;
             if (ls_WriteSceneCharacter(c, ai_Objects[i].objId, f) == 0)
                 return 0;
@@ -2087,7 +2087,7 @@ int ls_LoadScene(VFSFILE *f) {
 }
 /* 0x51d3d0, reads the object list 0x7e3f34 (after 0x4fe830 cleared it): the count, then each record in the pieces
    of the writer 0x519bf0; the count is kept in 0x6f1bdc. Returns 1.
-   The port's: an upgrade mark in a record's flags13 goes to the screen's marks (init_MarkUpgrade), out of flags13 */
+   The port's: an upgrade mark in a record's flags goes to the screen's marks (init_MarkUpgrade), out of flags */
 
 int ls_ReadObjects(VFSFILE *f) {
   int n, i;
@@ -2097,18 +2097,18 @@ int ls_ReadObjects(VFSFILE *f) {
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
     o = &ai_Objects[i];
-    LS_R(&o->id, 2)
+    LS_R(&o->proto, 2)
     LS_R(&o->objId, 4)
-    LS_R(&o->ownerId, 4)
-    LS_R(&o->holderId, 4)
+    LS_R(&o->heldBy, 4)
+    LS_R(&o->belongsTo, 4)
     LS_R(&o->count, 4)
     LS_R(&o->fill, 1)
-    LS_R(&o->flags13, 1)
+    LS_R(&o->flags, 1)
     LS_R(o->kindData, sizeof(o->kindData))
-    if (ai_Goods[o->id].type == 0x1d)
+    if (ai_Goods[o->proto].type == 0x1d)
       o->cart.route = WORLD_REF_NONE; /* the routes come after (rt_LoadRoutes) */
-    if (ls_UpgradeMarkable(o) && (o->flags13 & AI_OBJ_UPGRADE_MARK) != 0) {
-      o->flags13 &= ~AI_OBJ_UPGRADE_MARK;
+    if (ls_UpgradeMarkable(o) && (o->flags & AI_OBJ_UPGRADE_MARK) != 0) {
+      o->flags &= ~AI_OBJ_UPGRADE_MARK;
       init_MarkUpgrade(o->objId);
     }
   }
@@ -2497,7 +2497,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       bld = gm_BuildQuery(1, 1, ch->group);
       if (bld != 0) {
         part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, ch->scriptGroup);
-        if (part != 0 && part->id != ob_AUSSEN_RAUM)
+        if (part != 0 && part->proto != ob_AUSSEN_RAUM)
           uni = init_ObjectSceneUniverse(part);
         else
           uni = init_BuildingSceneUniverse(bld);
@@ -2551,11 +2551,11 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         init_HookObject(ch->obj, o, 1);
         sprintf(ch->obj->name, "sp_%i", o->objId);
         AI_OBJ_VIEW(o)->sceneObj = ch;
-        if (o->id == ob_KARREN)
+        if (o->proto == ob_KARREN)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_klein");
-        else if (o->id == ob_KARREN_MITTEL)
+        else if (o->proto == ob_KARREN_MITTEL)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_mittel");
-        else if (o->id == ob_KARREN_GROSS)
+        else if (o->proto == ob_KARREN_GROSS)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_GROSS");
         else
           cart = 0;
@@ -2629,7 +2629,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         bld = gm_BuildQuery(1, 1, a->args[1]);
         if (bld != 0) {
           part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, a->args[2]);
-          if (part != 0 && part->id != ob_AUSSEN_RAUM)
+          if (part != 0 && part->proto != ob_AUSSEN_RAUM)
             uni = init_ObjectSceneUniverse(part);
           else
             uni = init_BuildingSceneUniverse(bld);
@@ -3133,7 +3133,7 @@ int ls_ReadEnvironment(VFSFILE *f) {
     return 1;
   return 0;
 }
-/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketBuilding = gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job24), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
+/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketBuilding = gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
 
 int ls_FixupAfterLoad(void) {
   int i, saved, v;
@@ -3174,9 +3174,9 @@ int ls_FixupAfterLoad(void) {
     AICHAR *chr;
 
     o = &ai_Objects[i];
-    if (ai_Goods[o->id].type == 0x1d)
-      o->cart.job24 = 0;
-    if (o->ownerId != -1 && gm_FindById(&bld, &obj, &chr, o->ownerId) != 0) {
+    if (ai_Goods[o->proto].type == 0x1d)
+      o->cart.job = 0;
+    if (o->heldBy != -1 && gm_FindById(&bld, &obj, &chr, o->heldBy) != 0) {
       if (bld != 0) {
         if (AI_BLD_OBJECTS(bld) == 0) {
           AI_BLD_OBJECTS(bld) = o;
@@ -3236,7 +3236,7 @@ int ls_FixupAfterLoad(void) {
     } else if (j->kind == HE_TRANSPORT) {
       o = gm_FindObjectInst(j->fromId);
       if (o != 0)
-        o->cart.job24 = he_EventRef(j);
+        o->cart.job = he_EventRef(j);
     } else if (j->kind == HE_SENSENMANN) {
       j->argc8 = 0;
       j->wordcc = 0;

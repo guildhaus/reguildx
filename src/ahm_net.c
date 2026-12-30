@@ -149,7 +149,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   place = gm_Query(AI_BLD_OBJECTS(o), 2, 6, 0, ob_POTENTIAL);
   if (place != 0) {
     while (AI_OBJ_LINKS(place)->list != 0)
-      gm_RemoveObject(&AI_OBJ_LINKS(place)->list, AI_OBJ_LINKS(place)->list->id);
+      gm_RemoveObject(&AI_OBJ_LINKS(place)->list, AI_OBJ_LINKS(place)->list->proto);
   }
   rec->recipes[0].progress = m->value;
   if (place != 0)

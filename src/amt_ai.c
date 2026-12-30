@@ -729,9 +729,9 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
       n = 0;
       cart = 0;
       for (o = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); o != 0; o = gm_QueryNext()) {
-        if (o->id != ob_AUSSEN_RAUM)
+        if (o->proto != ob_AUSSEN_RAUM)
           n++;
-        if (o->id == (t->treeObjects[i] & 0x7fff)) {
+        if (o->proto == (t->treeObjects[i] & 0x7fff)) {
           list = AI_OBJ_LINKS(o)->list;
           found = 1;
           cart = o;
@@ -745,7 +745,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
       while (1) {
         if (!o)
           break;
-        if (o->id == (t->treeObjects[i] & 0x7fff)) {
+        if (o->proto == (t->treeObjects[i] & 0x7fff)) {
           list = AI_OBJ_LINKS(o)->list;
           found = 1;
           cart = o;
@@ -791,19 +791,19 @@ void ai_FindWantedItems(AICHAR *p, int n, G9REC *rec, int *st) {
   st[2] = 0;
   st[0] = 0;
   for (e = p->inventory; e != 0; e = AI_OBJ_LINKS(e)->next) {
-    if (ai_Goods[e->id].type == 9)
+    if (ai_Goods[e->proto].type == 9)
       continue;
     st[0]++;
     for (i = 0; i < n; i++) {
-      if (e->id != rec[i].item)
+      if (e->proto != rec[i].item)
         continue;
-      d = ai_FindUsableGood(e->id);
+      d = ai_FindUsableGood(e->proto);
       if (d == 0) {
         rec[i].value = -1;
         st[1]++;
         rec[i].entry = 0;
         rec[i].entryId = -1;
-      } else if (!(d->mask & p->goodsMask) && ai_InventoryHas(p, e->id) == 0) {
+      } else if (!(d->mask & p->goodsMask) && ai_InventoryHas(p, e->proto) == 0) {
         st[2]++;
         rec[i].value = e->count;
         rec[i].entryId = e->objId;

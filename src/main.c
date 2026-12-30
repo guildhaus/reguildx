@@ -3590,7 +3590,7 @@ void main_EndRound(void) {
     obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 0x1d);
     while (obj != 0) {
       scene = AI_OBJ_VIEW(obj)->sceneObj;
-      b = gm_BuildQuery(1, 1, obj->cart.bldId);
+      b = gm_BuildQuery(1, 1, obj->cart.buildingId);
       if (b != 0 && (ch = &ai_Chars[b->owner]) != 0 && ai_IsHome(ch) && !AI_IS_HISTORY_CHAR(ch))
         ch_SetVisible(scene, 1);
       else
@@ -4916,7 +4916,7 @@ void main_GameLoop(int ctl) {
     inst = gm_FindObjectInst(ls_LoadedHeader.startObject);
     ai_FrameWait = 2;
     if (bld != 0 && inst != 0) {
-      init_LoadObjectScene(inst->id);
+      init_LoadObjectScene(inst->proto);
       sv_SelectPanelObject(bld, inst->objId, "");
     } else {
       init_LoadBuildingScene(bld->type);

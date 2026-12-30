@@ -206,7 +206,7 @@ AIWEAPON *cm_CharWeaponAny(AICHAR *c) {
   AIWEAPON *r;
 
   for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
-    r = ai_FindWeaponRecord(q->id);
+    r = ai_FindWeaponRecord(q->proto);
     if (r != 0)
       return r;
   }
@@ -219,7 +219,7 @@ AIWEAPON *cm_CharWeapon(AICHAR *c) {
   AIWEAPON *r;
 
   for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
-    r = ai_FindWeaponRecord(q->id);
+    r = ai_FindWeaponRecord(q->proto);
     if (r != 0) {
       if ((r->kind == AI_WEAPON_KIND_SHOTS || r->kind == AI_WEAPON_KIND_THROWS) && q->weapon.usesLeft <= 0)
         return ai_FindWeaponRecord(0);
@@ -235,7 +235,7 @@ AIOBJ *cm_CharWeaponItem(AICHAR *c) {
   AIWEAPON *r;
 
   for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
-    r = ai_FindWeaponRecord(q->id);
+    r = ai_FindWeaponRecord(q->proto);
     if (r != 0) {
       if ((r->kind == AI_WEAPON_KIND_SHOTS || r->kind == AI_WEAPON_KIND_THROWS) && q->weapon.usesLeft <= 0)
         return 0;
@@ -253,8 +253,8 @@ void cm_DiscardWeapons(AICHAR *c) {
 
   /* the port's: the weapons listed first, as the sales apply in place and take an item the walk is at */
   for (q = gm_Query(ch->inventory, 1, 5); q != 0 && n < 32; q = gm_QueryNext()) {
-    if (ai_FindWeaponRecord(q->id) != 0) {
-      ids[n][0] = q->id;
+    if (ai_FindWeaponRecord(q->proto) != 0) {
+      ids[n][0] = q->proto;
       ids[n][1] = q->count;
       n++;
     }
@@ -1012,8 +1012,8 @@ int cm_UpdateGrenades(void) {
 
 void *cm_ObjectOwner(D3OBJECT *c) { return c->owner; }
 
-/* the port's: the holder the fight gave the good q (a pick-up, a carrier's death), else its AIOBJ.holderId. The
-   original wrote AIOBJ.holderId in place, on the fight's machines alone and partly in an animation's callback, so
+/* the port's: the holder the fight gave the good q (a pick-up, a carrier's death), else its AIOBJ.belongsTo. The
+   original wrote AIOBJ.belongsTo in place, on the fight's machines alone and partly in an animation's callback, so
    the machines that do not run the fight kept the old holder until the goods moved on. The fight's outcome reaches
    every machine by the sale of the end dialog (cm_FightEndDialog) */
 static int cm_WareHolder(const AIOBJ *q) {
@@ -1023,7 +1023,7 @@ static int cm_WareHolder(const AIOBJ *q) {
     if (cm_Sim.wares[i].objId == q->objId)
       return cm_Sim.wares[i].holder;
   }
-  return q->holderId;
+  return q->belongsTo;
 }
 
 static void cm_SetWareHolder(const AIOBJ *q, int holder) {
@@ -2328,11 +2328,11 @@ void cm_SetupFightScene(CMPARTY *rec) {
              w = gm_QueryNext())
           goods[n++] = w;
         d3_PointToWorld(o, &o->pos, &pos.v);
-        if (obj->id == ob_KARREN)
+        if (obj->proto == ob_KARREN)
           sprintf(name, "%s*ob_KARREN_KLEIN_KAMPF.ogr", ai_aDataPathname);
-        else if (obj->id == ob_KARREN_MITTEL)
+        else if (obj->proto == ob_KARREN_MITTEL)
           sprintf(name, "%s*ob_KARREN_MITTEL_KAMPF.ogr", ai_aDataPathname);
-        else if (obj->id == ob_KARREN_GROSS)
+        else if (obj->proto == ob_KARREN_GROSS)
           sprintf(name, "%s*ob_KARREN_GROSS_KAMPF.ogr", ai_aDataPathname);
         o = d3_LoadGroup(name, 0, 0);
         d3_SetObjectPos(o, &pos.v);
@@ -3355,7 +3355,7 @@ void cm_CheerAction(CHACTION *ev) {
   ch_SetVisible(b->cheer.fighter->scene, 0);
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
-   attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.holderId), is carried by the fighter
+   attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.belongsTo), is carried by the fighter
    (AICHAR.fightWare) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
    tick on every machine (sv_SimTick) */
 
@@ -3465,8 +3465,8 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
                   (double)q->count);
       if (cnt < 1)
         cnt = 1;
-      cm_SendExSellObject(oa->objId, ob->objId, q->id, cnt, ai_TownSlot, 0);
-      v = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * cnt + v);
+      cm_SendExSellObject(oa->objId, ob->objId, q->proto, cnt, ai_TownSlot, 0);
+      v = (int)(gm_GoodsPrice(q->proto, ai_TownSlot) * cnt + v);
     }
   }
   fin = gm_PlayerRecord(d);
@@ -3500,11 +3500,11 @@ int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, float f) {
             x = 1.0f;
           cnt = (int)x;
           if (ob != 0)
-            cm_SendExSellObject(ob->objId, q->ownerId, q->id, cnt, ai_TownSlot,
+            cm_SendExSellObject(ob->objId, q->heldBy, q->proto, cnt, ai_TownSlot,
                                 0);
           else
-            cm_SendExSellObject(-1, q->ownerId, q->id, cnt, ai_TownSlot, 0);
-          dmg = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * cnt + dmg);
+            cm_SendExSellObject(-1, q->heldBy, q->proto, cnt, ai_TownSlot, 0);
+          dmg = (int)(gm_GoodsPrice(q->proto, ai_TownSlot) * cnt + dmg);
         }
         if (ob == 0) {
           dmg = (int)(dmg * 0.5);
@@ -3554,7 +3554,7 @@ int cm_LootList(int x, int y, int mode) {
       px = x + (j % 5) * 120;
       py = y + (j / 5) * 96;
       d2_WinOpenPic(px, py, 0x525, d2_LastWindow);
-      d2_WinOpenPic(px, py, q->id + 0xdf, d2_LastWindow);
+      d2_WinOpenPic(px, py, q->proto + 0xdf, d2_LastWindow);
       t = d2_CreateWinText(px - 0x10, py - 0xf, "", d2_LastWindow);
       d2_Objs_ptr[t].font = 0x56;
       d2_Objs_ptr[t].w = 0x50;
@@ -3567,9 +3567,9 @@ int cm_LootList(int x, int y, int mode) {
       d2_Objs_ptr[t2].w = 0x50;
       d2_Objs_ptr[t2].centred = 1;
       txt_Format(buf, (intptr_t)"%T",
-                 (int)gm_GoodsPrice(q->id, ai_TownSlot) * q->count);
+                 (int)gm_GoodsPrice(q->proto, ai_TownSlot) * q->count);
       d2_SetObjText(t2, buf);
-      total = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * q->count + total);
+      total = (int)(gm_GoodsPrice(q->proto, ai_TownSlot) * q->count + total);
       j++;
     }
   }
@@ -3722,7 +3722,7 @@ int cm_FightStartDialog(CMPARTY *a) {
       if (a->fight.carts[i] != -1)
         st++;
     }
-    job = he_EventOf(gm_Query(0, 2, 7, 1, a->fight.carts[0])->cart.job24); /* the job the first cart runs */
+    job = he_EventOf(gm_Query(0, 2, 7, 1, a->fight.carts[0])->cart.job); /* the job the first cart runs */
     d2_SetForm(win, 1);
     io_PrintText((intptr_t)"$C");
     if (job != 0) {
@@ -3858,9 +3858,9 @@ static int cm_ListGoods(AIOBJ *list, int ids[CM_END_GOODS][3]) {
   int n = 0;
 
   for (q = gm_Query(list, 1, 5); q != 0 && n < CM_END_GOODS; q = gm_QueryNext()) {
-    ids[n][0] = q->id;
+    ids[n][0] = q->proto;
     ids[n][1] = q->count;
-    ids[n][2] = q->ownerId;
+    ids[n][2] = q->heldBy;
     n++;
   }
   return n;
@@ -3990,7 +3990,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
       cart = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
       cart = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
       for (q = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 5); q != 0 && e->nCart < CM_END_GOODS; q = gm_QueryNext()) {
-        e->cart[e->nCart][0] = q->id;
+        e->cart[e->nCart][0] = q->proto;
         e->cart[e->nCart][1] = q->count;
         e->cart[e->nCart][2] = cm_WareHolder(q);
         e->nCart++;
@@ -4016,9 +4016,9 @@ void cm_FightFinish(CMPARTY *p, int answer) {
       for (q = gm_Query(AI_OBJ_LINKS(cart)->list, 1, 5); q != 0 && n < CM_END_GOODS; q = gm_QueryNext()) {
         if (side == cm_FightAttacker || cm_WareHolder(q) == cm_FightAttacker->id) {
           gm_ObjectBuildingOwner(q);
-          ids[n][0] = q->id;
+          ids[n][0] = q->proto;
           ids[n][1] = q->count;
-          ids[n][2] = q->ownerId;
+          ids[n][2] = q->heldBy;
           n++;
         }
       }
@@ -4194,8 +4194,8 @@ void cm_FightEndDialog(CMPARTY *a) {
     if (a->fight.flags & CM_FIGHT_AMBUSH) {
       AIOBJ *p = gm_Query(0, 2, 7, 1, a->fight.carts[0]);
 
-      if (p != 0 && he_EventOf(p->cart.job24) != 0 &&
-          gm_FindBuildingById(he_EventOf(p->cart.job24)->transport.goal) != 0)
+      if (p != 0 && he_EventOf(p->cart.job) != 0 &&
+          gm_FindBuildingById(he_EventOf(p->cart.job)->transport.goal) != 0)
         io_PrintText(TXT_K_D1_VERTEIDIGER_NIEDERLAGE_TRANSPORT);
     }
   } else
@@ -5332,7 +5332,7 @@ void cm_FightSlotCheer(CMFIGHTORDER *f) {
   }
 }
 /* 0x4d7000, the fighter slot f picks up the object lying at its place (dummy): the object (0x449690) is marked as
-   held by the character's side (cm_SetWareHolder, the original's AIOBJ.holderId), event 0x4d3ae0 */
+   held by the character's side (cm_SetWareHolder, the original's AIOBJ.belongsTo), event 0x4d3ae0 */
 
 void cm_FightSlotPickUp(CMFIGHTORDER *f) {
   AICHAR *c, *side;

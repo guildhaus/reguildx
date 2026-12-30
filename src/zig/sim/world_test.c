@@ -7,7 +7,7 @@
 #include "amt.h"
 
 typedef struct SIMLAYOUT {
-  const char *name; /* "AIOBJ" (the size) or "AIOBJ.id" (a field's offset) */
+  const char *name; /* "AICHAR" (the size) or "AICHAR.id" (a field's offset) */
   unsigned int value;
 } SIMLAYOUT;
 
