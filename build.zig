@@ -619,6 +619,10 @@ fn cFlags(b: *std.Build) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.graph.arena, &.{
         "-std=gnu23",
+        // a warning fails the build: zig shows a C unit's diagnostics only when its compile fails
+        "-Wall",
+        "-Wextra",
+        "-Werror",
         // the port's: sin, cos, ... the exe's own, the same on every machine (include/dmath.h); first, so that it
         // includes math.h before anything else does
         "-includedmath.h",
