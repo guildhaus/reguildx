@@ -107,7 +107,10 @@ export fn ns_Total() callconv(.c) c_ulonglong {
 /// The tables whose entries are World records, entry i the record i of the global: their rows are walked from the
 /// records' types (world.putNetsumRow).
 const Reflected = struct { table: netsum.Table, global: world.Global };
-const reflected = [_]Reflected{};
+/// none in the host's tests, which have no game to hold the records
+const reflected: []const Reflected = if (@import("builtin").is_test) &.{} else &.{
+    .{ .table = .off, .global = world.globals[0] },
+};
 
 /// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not
 /// in use (its type's `netsumUsed`)
@@ -150,7 +153,7 @@ export fn ns_WorldCompare(t: c_int, i: c_int, old: *NSROW) callconv(.c) void {
         const same = k < a.n and k < b.n and a.v[k] == b.v[k] and a.loc[k] == b.loc[k] and a.index[k] == b.index[k];
         if (same) continue;
         compared_apart += 1;
-        netsum_Trace(
+        if (!@import("builtin").is_test) netsum_Trace(
             "netsum compare: %s %d value %u: C %s[%d]=%u, Zig %s[%d]=%u",
             @tagName(table).ptr,
             i,

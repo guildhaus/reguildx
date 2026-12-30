@@ -138,7 +138,7 @@
 //!   APPLYOFFICE <k>                applies for the k-th (from 0) office the town hall's application list offers
 //!                                  (amt_GetOfficeCandidates; the applicants window's button, townwin.c
 //!                                  lc_ApplyForOffice)
-//!   DISMISS <k>                    the dismissal of the holder of the office record k (amt_Table_tbl's index), not
+//!   DISMISS <k>                    the dismissal of the holder of the office record k (amt_Offices's index), not
 //!                                  the player (the dismissal order of the office kind 0x25, its first button,
 //!                                  trialwin.c lc_DismissOfficeHolder): before 14 o'clock the office is open for
 //!                                  applications

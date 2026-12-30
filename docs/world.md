@@ -36,7 +36,7 @@ The rules:
   netsum: table `bld`.
 - `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
   netsum: table `obj`, by objId.
-- `amt_Table_tbl` (AMTOFFICE x 42): World. In amt.c; save: `amt_SaveAemter`; netsum: table `off`.
+- `amt_Offices` (AMTOFFICE x 42): World. In amt.c; save: `amt_SaveAemter`; netsum: table `off`.
 - `gm_PlayerRecsArr` (AIPLAYERREC x 16): World, but the camera and the odds (View). In f3gmt.c; save:
   `ls_WritePlayerRecords`; the trailer; netsum: table `plr`.
 - `he_Evts` (AIJOB x 0x400): World; a news box (`HE_MESSAGEBOX`) is View. In main.c; save: `ls_WriteEventTables`, by id;
@@ -163,3 +163,11 @@ The rules:
   event.
 - a fight's ground (the copy of its walk map): made by cmfight.c `cm_FightSaveGround`; freed by cmfight.c
   `cm_FightDropScene`, `cm_FightResetAll`.
+
+## The records in Zig
+
+The World's records that Zig owns are src/zig/world/'s extern structs; the globals that hold them are defined by
+the sim's object. The build writes the C header `world.h` from their types (src/zig/world/c_header.zig): the
+typedefs with C's field names, a size and offset assert for every field, the globals' `extern` declarations, and for a
+record that a reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them
+itself. netsum walks such a record's row from its type (src/zig/world/reflect.zig): the offices (`amt_Offices`).

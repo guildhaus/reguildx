@@ -1100,13 +1100,13 @@ int init_CreateStartCharacters(int unused) {
     c = ch->officeKind;
     if (c == 0x1b) {
       amt_GetFirstOffice(0x25, &ob1);
-      amt_SendOfficeOwner(ob1.office, ch, 0xff);
+      amt_SendOfficeOwner(ob1.number, ch, 0xff);
     } else if (c == 0x1a) {
       amt_GetFirstOffice(0x24, &ob2);
-      amt_SendOfficeOwner(ob2.office, ch, 0xff);
+      amt_SendOfficeOwner(ob2.number, ch, 0xff);
     } else if (c == 0x19) {
       amt_GetFirstOffice(0x23, &ob3);
-      amt_SendOfficeOwner(ob3.office, ch, 0xff);
+      amt_SendOfficeOwner(ob3.number, ch, 0xff);
     }
   }
   do {

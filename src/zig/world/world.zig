@@ -13,11 +13,18 @@ const reflect = @import("reflect.zig");
 pub const Ref = ref.Ref;
 pub const nextGeneration = ref.nextGeneration;
 pub const Global = c_header.Global;
+
+pub const office = @import("office.zig");
+pub const Office = office.Office;
 /// a global of the World, by its name
 pub const get = storage.get;
 
 /// The World's globals by their C names, in the header's order.
-pub const globals = [_]Global{};
+pub const globals = [_]Global{
+    .{ .c_name = "amt_Offices", .T = [office.count]Office },
+};
+
+pub const offices = get(globals[0]);
 
 /// Defines the globals: once in the game, by the object that holds the World (src/zig/sim/sim_c.zig).
 pub fn exportGlobals() void {

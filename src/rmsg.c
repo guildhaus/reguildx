@@ -91,7 +91,7 @@ int ai_MsgOfficeApplicantPayment(G14MSG *m) {
   for (i = 0, p = 0; i < n; i++) {
     if (p != 0)
       goto found;
-    if (r[i].state == 3 && r[i].applicants != 0) {
+    if (r[i].state == 3 && r[i].applicantCount != 0) {
       for (j = 0; j < 768; j++) {
         if (ai_Chars[j].appliedOffice == r[i].kind &&
             (ai_Chars[j].kind == AICHAR_CITIZEN || ai_Chars[j].kind == AICHAR_FOUNDER)) {

@@ -13,9 +13,11 @@ struct AICHAR;
 #define AI_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
 #include "amt_types.h"        /* AMTOFFICE, AMTKIND */
-#define AMT_OFFICES 42 /* the office records of amt_Table_tbl */
+#define AMT_OFFICES 42 /* the office records of amt_Offices */
 #define AMT_KINDS 40   /* the office kinds of amt_Kinds, 0 none */
-extern AMTOFFICE amt_Table_tbl[AMT_OFFICES]; /* 0x925120 */
+#ifndef WORLD_OPAQUE
+_Static_assert(sizeof(amt_Offices) / sizeof(amt_Offices[0]) == AMT_OFFICES, "amt_Offices");
+#endif
 extern AMTKIND amt_Kinds[AMT_KINDS];      /* 0x60ed58 */
 extern const float amt_Pay[]; /* 0x5edfbc */
 extern float amt_Rates[];     /* 0x60ec90, 7 floats per row */

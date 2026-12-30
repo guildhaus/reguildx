@@ -1,22 +1,10 @@
-/* The office record of amt's table amt_Table_tbl, the office kind record (amt_Kinds) and the candidate entry of the
-   candidate lists (amt_GetOfficeCandidates), for the units that declare the table without the rest of
+/* The office record of amt_Offices (the World's, world.h), the office kind record (amt_Kinds) and the candidate
+   entry of the candidate lists (amt_GetOfficeCandidates), for the units that declare the table without the rest of
    amt.h: types only. amt.h includes it. */
 #ifndef AMT_TYPES_H
 #define AMT_TYPES_H
 
-typedef struct AMTOFFICE { /* 0x18 bytes, one office of the table 0x925120 */
-  unsigned char office; /* 0x00, its number (AMTMSG.office, CMSESSIONREQ.office) */
-  char pad01[3];
-  int holder;         /* 0x04, the holder's netId or -1 */
-  unsigned char kind; /* 0x08 */
-  char pad09[3];
-  int applicants;      /* 0x0c, applicants taken (< 4) */
-  unsigned char state; /* 0x10, AMT_OFFICE_HELD, 3 = open for applications */
-  char pad11[3];
-  int challenger; /* 0x14, the challenger's netId while a deposition is pending (state 2,
-                     amt_SendOfficeCandidates), -1 */
-} AMTOFFICE;
-#define AMT_OFFICE_HELD 1 /* AMTOFFICE.state of an office with its owner (amt_SendOfficeOwner) */
+#include "world.h" /* AMTOFFICE, the World's */
 
 typedef struct
     AMTKIND { /* 0x18 bytes, a kind of office (the table 0x60ed58, 30 records) */

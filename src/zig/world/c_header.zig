@@ -43,7 +43,8 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     try w.writeAll("\n#ifdef WORLD_OPAQUE\n");
     inline for (records) |T| if (comptime isRecord(T))
         try w.print("typedef {s} {s} {s};\n", .{ keyword(T), T.c_name, T.c_name });
-    try w.writeAll("#else\n#include <stddef.h>\n");
+    // the records' natural layout, also where an includer has a narrower packing in force
+    try w.writeAll("#else\n#include <stddef.h>\n#pragma pack(push, 8)\n");
     inline for (records) |T| switch (@typeInfo(T)) {
         .@"enum" => |e| {
             try w.writeByte('\n');
@@ -58,7 +59,7 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
             try writeAsserts(w, T, T, "", 0);
         },
     };
-    try w.writeByte('\n');
+    try w.writeAll("#pragma pack(pop)\n\n");
     inline for (globals) |g| {
         try w.print("extern {s} {s}{s};\n", .{ comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
         try w.print("_Static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ g.c_name, layout.sizeOf(g.T), g.c_name });

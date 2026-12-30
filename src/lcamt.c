@@ -7322,7 +7322,7 @@ void ai_Miracle(AICHAR *me, int which,
     c = &ai_Chars[(unsigned short)id];
     if (amt_FindOffice(c, &kind, &office) == 0)
       return;
-    amt_SendOfficeMessage(office.office, 0, 0, 4, 0xff);
+    amt_SendOfficeMessage(office.number, 0, 0, 4, 0xff);
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_UMNACHTUNG, c->id,
                c->id, c->id);
     strcat(title, text);

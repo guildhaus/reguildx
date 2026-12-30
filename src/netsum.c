@@ -3,11 +3,12 @@
    it shows where two machines' states part, without changing either.
 
    What it covers: every entry of the characters (ai_Chars), the buildings (ai_lpBuildings), the objects their lists
-   hold (table obj, by objId: each object's fields and its place in its list), the offices (amt_Table_tbl), the
-   player records (gm_PlayerRecsArr), the AP events (he_ApEvents, summed per character), the clock and the id
-   counters. Each entry is read into a flat row of named 32-bit values (NSROW, include/netsumfmt.h: floats by their
-   bits, pointers as the id of what they point to), never as raw memory: no pointers, no padding, nothing that only
-   one machine has (the selection, scene objects, the camera, the upgrade effect's marks). The same rows drive the
+   hold (table obj, by objId: each object's fields and its place in its list), the offices (amt_Offices, World records
+   whose rows src/zig/netsum_c.zig walks from their type), the player records (gm_PlayerRecsArr), the AP events
+   (he_ApEvents, summed per character), the clock and the id counters. Each entry is read into a flat row of named
+   32-bit values (NSROW, include/netsumfmt.h: floats by their bits, pointers as the id of what they point to), never
+   as raw memory: no pointers, no padding, nothing that only one machine has (the selection, scene objects, the
+   camera, the upgrade effect's marks). The same rows drive the
    hashes and the detail file, which names an entry and field that differ. The rows, the hashes and the lines' format
    are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
@@ -555,15 +556,6 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "prodScroll", b->prodScroll);
   ns_Int(r, "smokeEffect", b->smokeEffect);
   ns_Local(r, 0);
-}
-
-static void ns_OfficeRow(NSROW *r, const AMTOFFICE *o) {
-  ns_Uint(r, "office", o->office);
-  ns_Int(r, "holder", o->holder);
-  ns_Uint(r, "kind", o->kind);
-  ns_Int(r, "applicants", o->applicants);
-  ns_Uint(r, "state", o->state);
-  ns_Int(r, "challenger", o->challenger);
 }
 
 static void ns_PlayerRow(NSROW *r, const AIPLAYERREC *p) {
@@ -1453,9 +1445,6 @@ static int ns_FillRow(int t, int i, NSROW *r) {
     if (ai_lpBuildings == 0 || ai_lpBuildings[i].type == 0)
       return 0;
     ns_BldRow(r, &ai_lpBuildings[i]);
-    return 1;
-  case NS_T_OFF:
-    ns_OfficeRow(r, &amt_Table_tbl[i]);
     return 1;
   case NS_T_PLR:
     ns_PlayerRow(r, &gm_PlayerRecsArr[i]);

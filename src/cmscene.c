@@ -486,7 +486,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
       }
       cm_RunSceneTicks(0x9c4);
       depose.mode = 1;
-      depose.office = offices[j].office;
+      depose.office = offices[j].number;
       depose.kind = offices[j].kind;
       depose.candidates[0] = offices[j].holder;
       depose.candidates[1] = offices[j].challenger;
@@ -609,7 +609,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
         continue;
       left--;
       elect.mode = 2;
-      elect.office = offices[j].office;
+      elect.office = offices[j].number;
       elect.kind = offices[j].kind;
       nvoters = 0;
       for (i = 0; i < nh; i++)
@@ -971,7 +971,7 @@ static int cm_AnswerSlot(const CMPARTY *p, int netId) {
 static void cm_CouncilApplicants(const AMTOFFICE *o, int ids[4]) {
   int i, n;
 
-  for (i = 0, n = 0; i < 768 && n < o->applicants && n < 4; i++)
+  for (i = 0, n = 0; i < 768 && n < o->applicantCount && n < 4; i++)
     if (ai_Chars[i].appliedOffice == o->kind)
       ids[n++] = ai_Chars[i].netId;
   for (; n < 4; n++)
@@ -1073,7 +1073,7 @@ static void cm_ResolveCouncil(CMPARTY *a) {
       v->mode = 1;
       v->office = j;
       req.mode = 1;
-      req.office = o[j].office;
+      req.office = o[j].number;
       req.kind = o[j].kind;
       req.candidates[0] = o[j].holder;
       req.candidates[1] = o[j].challenger;
@@ -1086,7 +1086,7 @@ static void cm_ResolveCouncil(CMPARTY *a) {
       }
       v->result = tally[0] > tally[1];
       netsum_Trace("party %d: council column %d, office %d's deposition by %d votes to %d: %d", a->id, col->kind,
-                   o[j].office, tally[0], tally[1], v->result);
+                   o[j].number, tally[0], tally[1], v->result);
       for (i = 0; i < nh; i++) {
         if (holders[i]->netId == holder->netId)
           continue;
@@ -1098,21 +1098,21 @@ static void cm_ResolveCouncil(CMPARTY *a) {
           cm_SendRelations(holders[i]->netId, holder->netId, v->result ? -20 : 5, 1);
       }
       if (v->result)
-        amt_SendOfficeMessage(o[j].office, 0, 0, 3, 0xff);
+        amt_SendOfficeMessage(o[j].number, 0, 0, 3, 0xff);
       else if ((c = gm_FindChar(o[j].holder)) != 0)
-        amt_SendOfficeMessage(o[j].office, c, 0, 1, 0xff);
+        amt_SendOfficeMessage(o[j].number, c, 0, 1, 0xff);
       else
-        amt_SendOfficeMessage(o[j].office, 0, 0, 4, 0xff);
+        amt_SendOfficeMessage(o[j].number, 0, 0, 4, 0xff);
     }
     for (i = 0, left = 0; i < n; i++)
-      if (o[i].state == 3 && o[i].applicants != 0)
+      if (o[i].state == 3 && o[i].applicantCount != 0)
         left++;
     for (j = 0; j < n && left != 0; j++) {
-      if (o[j].state != 3 || o[j].applicants == 0)
+      if (o[j].state != 3 || o[j].applicantCount == 0)
         continue;
       left--;
       req.mode = 2;
-      req.office = o[j].office;
+      req.office = o[j].number;
       req.kind = o[j].kind;
       for (i = 0, nvoters = 0; i < nh; i++)
         if (amt_CanTakeOffice(holders[i], req.kind) != 0 && holders[i]->heldRounds == 0)
@@ -1170,10 +1170,10 @@ static void cm_ResolveCouncil(CMPARTY *a) {
         }
       }
       v->result = win;
-      netsum_Trace("party %d: council column %d, office %d elects among %d (%d): %d", a->id, col->kind, o[j].office,
+      netsum_Trace("party %d: council column %d, office %d elects among %d (%d): %d", a->id, col->kind, o[j].number,
                    napp, v->how, win);
       if (win != -1)
-        amt_SendOfficeMessage(o[j].office, applicants[win], 0, 1, 0xff);
+        amt_SendOfficeMessage(o[j].number, applicants[win], 0, 1, 0xff);
     }
   }
   amt_UpdateOffices();
@@ -1231,9 +1231,9 @@ static int cm_CouncilQuestions(AICHAR *c, CMCOUNCILQ q[6]) {
         req->candidates[1] = o[j].challenger;
         if (gm_FindChar(req->candidates[0]) == 0 || gm_FindChar(req->candidates[1]) == 0)
           continue;
-      } else if (o[j].state == 3 && o[j].applicants != 0 && amt_CanTakeOffice(c, o[j].kind) != 0) {
+      } else if (o[j].state == 3 && o[j].applicantCount != 0 && amt_CanTakeOffice(c, o[j].kind) != 0) {
         req->mode = 2;
-        req->office = o[j].office;
+        req->office = o[j].number;
         req->kind = o[j].kind;
         cm_CouncilApplicants(&o[j], req->candidates);
         if (req->candidates[1] == -1)
@@ -3538,7 +3538,7 @@ static void cm_ResolveDuel(CMPARTY *m) {
   if (d->loser != -1 && (w = c[d->loser])->officeKind != 0) {
     log->office = 1;
     if (amt_FindOffice(w, &kind, &office) != 0) {
-      amt_SendOfficeMessage(office.office, 0, 0, 4, 0xff);
+      amt_SendOfficeMessage(office.number, 0, 0, 4, 0xff);
       txt_Format(text, TXT_DUELL_AMT_VERLOREN, w->id, TXT_DUELL_AMT_VERLOREN_REPLACE + (w->sex != 0));
       for (i = 0; i < 768; i++) {
         h = &ai_Chars[i];

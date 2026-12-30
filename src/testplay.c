@@ -2441,7 +2441,7 @@ static void tp_Order(const TPSTEP *st, const char *line) {
                    me->officeKind);
       return;
     }
-    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.office,
+    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.number,
                  office.kind);
     TP_DIALOG(line, lc_DeposeOffice(me, me, ch));
     return;
@@ -2449,13 +2449,13 @@ static void tp_Order(const TPSTEP *st, const char *line) {
     if (!tp_Offered(line, LC_ORDER_DISMISSAL) || !tp_Affords(line, LC_DISMISSAL_COST, 0))
       return;
     /* by the record, not the holder: the table's kinds are fixed, its holders differ from run to run */
-    ch = st->args[0] >= 0 && st->args[0] < AMT_OFFICES ? gm_FindChar(amt_Table_tbl[st->args[0]].holder) : 0;
-    if (ch == 0 || ch == me || amt_Table_tbl[st->args[0]].state != AMT_OFFICE_HELD) {
+    ch = st->args[0] >= 0 && st->args[0] < AMT_OFFICES ? gm_FindChar(amt_Offices[st->args[0]].holder) : 0;
+    if (ch == 0 || ch == me || amt_Offices[st->args[0]].state != AMT_OFFICE_HELD) {
       netsum_Trace("testplayer: skipped \"%s\": the office %d is held by no other", line, st->args[0]);
       return;
     }
-    office = amt_Table_tbl[st->args[0]];
-    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.office,
+    office = amt_Offices[st->args[0]];
+    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.number,
                  office.kind);
     TP_DIALOG(line, lc_DismissOfficeHolder(me, &office));
     return;
