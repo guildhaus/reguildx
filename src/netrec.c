@@ -360,7 +360,7 @@ void netrec_EnterTurns(void) {
    server's minutes follow, sent when it changed. The game seconds a clock update adds at the speed of the options,
    the keys or the advance to the day end; none while the clock stands: paused (tb_Paused: the pause, the menus, the
    events' and the tutorial's pauses, the focus lost), switched off (a scene, a cutscene, the day end) or at 23:00
-   (sv_ClockRunning), or held by the shared run of a council, a birth or a death (cm_PartyRunsHold), as the
+   (sv_ClockRunning), or held by the shared run of a kind that asks (cm_PartyRunsHold), as the
    original's clock stood in their cutscenes and questions: one player waits for nobody else, and the hold follows
    the shared state alone, so that a replay sends the same; and whether the day ends at 23:00 (not in the tutorial,
    whose clock runs on) */

@@ -777,11 +777,11 @@ static void ns_GlobRow(NSROW *r) {
   ns_Hex(r, "incomeHistory", ns_Fnv32(gm_IncomeHistory, sizeof(gm_IncomeHistory)));
 }
 
-/* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
-   the port's shared lifetime); run is its shared run's stage (cm_PartyRunStage), deadline its tick, asked and
-   answered the answer slots it waits for and those done, answers its answers, phase, rnd and runState its phase,
-   generator and kind's state (all 0 without a run), done whether this machine runs the cutscene, window the form it
-   shows it in, stage how far this machine is with it */
+/* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message or made in
+   place (cmscene.c, the parties' shared runs); run is its shared run's stage (cm_PartyRunStage), deadline its tick,
+   asked and answered the answer slots it waits for and those done, answers its answers, phase, rnd and runState its
+   phase, generator and kind's state (all 0 without a run), done whether this machine runs the cutscene, window the
+   form it shows it in, stage how far this machine is with it */
 static void ns_PartyRow(NSROW *r, const G28REC *p) {
   CMRUNSTATE run;
   int stage;

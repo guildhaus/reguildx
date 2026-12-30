@@ -601,7 +601,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
 }
 /* 0x48f1e0, execute of "UseCannonTower" (0x42): fires the shot from the building of s1->ref at the one of s2->ref.
    The port's: every machine runs it in the character pass's region (the scatter from its stream), the
-   payment and the accusation applied in place, the balls from p's home machine (gv.c gv_FireShots) */
+   payment and the accusation applied in place, the balls started in place (gv.c gv_FireShots) */
 
 int ai_ExecCannonTower(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AIBLD *x, *y;

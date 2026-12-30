@@ -351,7 +351,7 @@ unsigned int cm_JoinSplit(G17MSG *m) {
 }
 static int cm_LastSent = -1; /* the port's: the slot of the last message queued that gets an answer (cm_AwaitSent) */
 
-/* ---- the port's shared region (aishared.h): a send applied in place, the home machine's sends ---------------- */
+/* ---- the port's shared region (aishared.h): a send applied in place, held in its group or refused ----------- */
 
 /* a group's messages a region holds until its end; a longer group is refused whole */
 #define CM_SHARED_GROUP_MAX 64
@@ -490,7 +490,7 @@ void cm_SharedClose(void) {
 }
 
 /* the event a send names: a long message's new record by its kind, a post's record, the record of the job a
-   character leaves (0x47); its kind, -1 none, and the character whose home sends it (0 none) */
+   character leaves (0x47); its kind, -1 none, and the character it names (0 none) */
 static int cm_SendEvent(const G17MSG *src, AICHAR **c) {
   const AIMSG *msg = (const AIMSG *)cm_SplitMsg.data;
   AIJOB *e = 0;
@@ -704,8 +704,8 @@ int cm_SendGroupState(void) {
 int cm_Awaiting;
 
 void cm_AwaitStep(unsigned mask) {
-  /* the port's detector: a region's sends are applied at once, so a wait there is for a home machine's message,
-     whose frames would run the game inside the AI's pass */
+  /* the port's detector: a region's sends are applied at once, so nothing there needs a wait, whose frames would
+     run the game inside the AI's pass */
   if (ai_InShared())
     ai_SharedRefused("a wait for an answer", -1);
   if (netrec_Budgeted()) {

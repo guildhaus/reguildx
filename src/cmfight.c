@@ -735,7 +735,7 @@ int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return a->bld != b->bld; }
 /* the port's: whether the fighter c, holding the shadow dagger, is hidden from the other side: its scent confuses the
    thief's opponents so that they cannot find him unless one stands close by (the dagger's text in Text_E_Objekte).
    The original hid his model in the display by each machine's viewer (cm_UpdateSceneChars) and the fight read the
-   model; here it follows from the bodies' positions, alike on every machine of the fight */
+   model; here it follows from the bodies' positions, alike on every machine */
 int cm_Unseen(AICHAR *c) {
   AICHAR *d;
   int i;
@@ -1218,7 +1218,7 @@ void cm_CloseFightView(void) {
 /* the ticks between two poison steps (cm_PoisonStep): the original's 0x15e */
 #define CM_POISON_TICKS 0x15e
 
-/* 0x4cf000's poison, the port's per tick of the fight's simulation (cm_FightTick), on every machine of the fight:
+/* 0x4cf000's poison, the port's per tick of the fight's simulation (cm_FightTick), on every machine:
    every CM_POISON_TICKS ticks a character whose health is 2..4 loses one point and the damage of weapon 0x16e (the
    poison, reasoned) is taken (health 1 is reset to 100). The original tested d3_Time in the fight loop's frames on the
    fight owner's machine, which sent the damage (message 0x52): a frame that took several ticks skipped the poison, and
@@ -3051,7 +3051,7 @@ float cm_OrderRating(AICHAR *c, int order) {
    cm_OrderChancesFor) and given (AICHAR.formation) to the fighter still without a new order rated best for it
    (cm_OrderRating), a fighter holding an order already only on a second roll above 0.25; then each fighter carries
    out its order (cm_CarryOutOrder, with the leader's cutscene record cm_FightCuts). The port's: the order is drawn from
-   the fight's generator (cm_RandomFloat), as every machine of the fight gives the orders alike (cm_FightTick); the
+   the fight's generator (cm_RandomFloat), as every machine gives the orders alike (cm_FightTick); the
    original drew rand() on each member's machine */
 
 void cm_GiveFightOrders(AICHAR *side) {
@@ -3362,7 +3362,7 @@ void cm_CheerAction(CHACTION *ev) {
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
    attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.holderId), is carried by the fighter
    (AICHAR.v1ac) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
-   tick on every machine of the fight (sv_SimTick) */
+   tick on every machine (sv_SimTick) */
 
 void cm_PickUpAction(CHACTION *ev) {
   CHACTION *b = ev;
@@ -5221,7 +5221,7 @@ void cm_CloseFightUI(void) {
    with the weapon's animation (speed 1.4; a landing blow of the weapons 0x16e / 0x172 ends the action), then a pause.
    The pot queues cm_LayBombAction (the thrower's own fight places it at the free cell near him, cm_SendObjCell), the
    bomb cm_ThrowBombAction with the throw sound; both end the action.
-   The port's: every machine of the fight runs it in the fight's simulation (cm_RunFightCommand), so the pot's thrower
+   The port's: every machine runs it in the fight's simulation (cm_RunFightCommand), so the pot's thrower
    steps away on each (the original's on the fight owner's, by message); the shout is drawn from the presentation
    generator (the original's rand()), the sound being each machine's own */
 
@@ -5454,10 +5454,10 @@ void cm_PlantEscapeFlag(CMCUTENTRY *f) {
    also orders the other side's AI to strike back (cm_OrderAttack, unless an order is pending); the fight command 2 goes
    out (cm_SendFightCommand). Out of range c walks to the free cell near g (cm_SendObjCell), unless c holds its place.
    Returns the send slot, -1 when nothing was sent.
-   The port's: it runs in the fight's simulation on every machine of the fight (cm_RunCutOrders): the hit is rolled
+   The port's: it runs in the fight's simulation on every machine (cm_RunCutOrders): the hit is rolled
    from the fight's generator (cm_Random, the original's rand()), the strike-back is ordered on every machine (the
    original's on the fight owner's, while that order's slot was not pending in its send ring) and the real
-   character's AI_CHF_FOUGHT goes from the owner alone */
+   character's AI_CHF_FOUGHT is set in place (cm_FightMarkFought) */
 
 int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
   struct D3SM *h = d3_DefaultScene->hmap;
