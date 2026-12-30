@@ -576,6 +576,7 @@ extern struct D3FLMAP
 extern int ai_TradeMsgCount; /* 0x6f046c */
 extern int ai_GameFlags;     /* 0x6f23f8 */
 extern int cm_RequestedSaveSlot;    /* 0x6f25c8 */
+#define CM_SAVE_SLOTS 0x10 /* the port's: the save slots a network save request may name, the window's last 15 */
 extern char cm_RequestedSaveName[]; /* 0x6f25d0 */
 extern unsigned int
     ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */

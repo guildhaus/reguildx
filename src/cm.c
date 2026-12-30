@@ -3945,6 +3945,13 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       sv_ColourBanners(msg.sys.arg[0]);
       break;
     case CMSYS_SAVE_REQUEST:
+      /* the autosave's slot 0, the quicksave's 1 and the save window's 2 .. 15 (menu.c ai_SaveNameWindow); any
+         other would name a file GILDE_SAVEGAME_<slot> that no window lists */
+      if (msg.sys.arg[0] < 0 || msg.sys.arg[0] >= CM_SAVE_SLOTS) {
+        netsum_Trace("save: slot %d refused", msg.sys.arg[0]);
+        ret = CM_SLOT_REFUSED;
+        break;
+      }
       cm_RequestedSaveSlot = msg.sys.arg[0];
       i = 0;
       do
