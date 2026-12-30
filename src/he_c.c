@@ -7418,7 +7418,7 @@ void he_RunBurn(AIJOB *ev) {
   EVTSCRIPT *sc;
   struct SBSAMPLE *smp;
   struct D3SOUND *snd;
-  int i, k, dmg, left, scene, voice;
+  int i, k, dmg, before, left, scene, voice;
   float f, f6;
   double r;
 
@@ -7529,12 +7529,15 @@ void he_RunBurn(AIJOB *ev) {
         f = (float)(r * 0.7 + 1.0);
       }
       x->burnDuration = (int)(x->burnDuration - dmg * f);
+      before = b->condition;
       gm_ChangeBuildingCondition(b, -dmg);
       /* the port's: by the game's tick, which comes with a save; tb_Calls began anew with each process, so a loaded
          fire kept quiet until this one's count passed the saving one's */
       if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) &&
           tb_GameTicks > x->burnVoiceAt + 0x20d) {
-        left = b->condition - dmg;
+        /* the port's: from the condition before the change, which the events' region applies in place; the
+           original's send came back later, so its b->condition - dmg was this */
+        left = before - dmg;
         voice = left <= 0 ? 2 : left <= 10 ? 1 : left <= 25 ? 0 : -1;
         if (voice != -1) {
           if (b->owner == ai_PlayerId)
