@@ -955,6 +955,12 @@ D3BGF *d3io_LoadObjectRef(char *a, char *b) {
     }
     return ret;
   }
+  /* @original returned one already loaded without a reference, so its d3io_ReleaseObject dropped another holder's.
+     The port's fights run at once and both take "ub_STIEFEL": the first one's end frees it, the second one's
+     releases freed memory, and so frees a mesh of the same size allocated there meanwhile, which its own holder
+     then frees again */
+  if (t != 0)
+    t->refs++;
   return t;
 }
 /* 0x44e2c0, frees a stock object that still has references */
