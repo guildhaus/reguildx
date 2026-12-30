@@ -230,11 +230,12 @@ int d3t_ReleaseObjectTextures(D3OBJECT *obj) {
   }
   return 1;
 }
-/* 0x411bb0, the index of a scene slot that is neither loaded nor dirty, or -1 */
+/* 0x411bb0, the index of a scene slot that is neither loaded nor dirty, or -1. The port's: not a fight's
+   (D3_FIGHT_SCENE0) */
 
 int d3t_FindFreeScene(void) {
   int i;
-  for (i = 0; i < D3_MAX_SCENES; i++) {
+  for (i = 0; i < D3_FIGHT_SCENE0; i++) {
     if (!d3_Scenes_afa5[i].loaded && !d3_Scenes_afa5[i].dirty)
       return i;
   }

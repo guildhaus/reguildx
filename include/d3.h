@@ -526,6 +526,10 @@ void d3_PointToWorld(
     struct D3VECTOR *out); /* 0x458a20, writes out and the angles after it */
 
 #define D3_MAX_SCENES 64
+/* the port's: the last scenes are the fights', one per fight slot (cmfight.c), so that whether a fight finds its scene
+   never depends on the interiors and cutscenes this machine alone loaded (d3t_FindFreeScene) */
+#define D3_FIGHT_SCENES 8
+#define D3_FIGHT_SCENE0 (D3_MAX_SCENES - D3_FIGHT_SCENES)
 #define D3_DEFAULT_SCENE 0 /* d3_DefaultScene's index: the town, with the buildings and their sites */
 
 struct TSTEXTURE; /* a texture slot (ts_texture.h), what tex_Load returns */

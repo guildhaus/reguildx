@@ -324,7 +324,8 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 **The fight between machines** (cmfight.c): a fight runs shared on every machine (`cm_SharedKinds`, kind 3).
 - Its run opens in the minute step. A fight without a human member playing is decided at once by strength, in place
   (`cm_FightQuick`). Else the fight takes one of `CM_FIGHTS` slots (one per human player: a human is in one ready
-  party at a time) and is built headless in a free scene slot: its walk map, its bodies (flag 0x8000), its cells.
+  party at a time) and is built headless in its slot's own scene, one of the last `D3_FIGHT_SCENES`, which no interior
+  or cutscene takes (d3_tools.c `d3t_FindFreeScene`): its walk map, its bodies (flag 0x8000), its cells.
   With no slot free the run waits unopened, the party kept. So does a fight one of whose fighters is in a fight built
   (`cm_FightCanOpen`), until that one's end: a character fights in one fight at a time, as in the original, which ran
   one fight at a time. Fights pick their fighters apart (a building's workers defend it while some of them raid
@@ -345,7 +346,7 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 - At the run's end every machine books the end in place (`cm_FightFinish`), drawing from the run's generator: the
   weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
   bounty. Then it carries the fighters' health back and drops the scene, unless it shows it (then after the
-  outro, its copies local until then); the dropped scene's slot is free again (`d3if_FreeScene`).
+  outro, its copies local until then); the dropped scene is free again (`d3if_FreeScene`).
 - The globals of the original's one fight hold one fight at a time (`cm_FightSwitch`): the one whose code runs, else
   the one this machine shows, else none.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the

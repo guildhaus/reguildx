@@ -99,7 +99,7 @@ int d3t_ReleaseObjectTextures(
     struct D3OBJECT *
         obj); /* 0x411b70, releases every named texture of the object's material */
 int d3t_FindFreeScene(
-    void); /* 0x411bb0, the index of a scene slot that is neither loaded nor dirty, or -1 */
+    void); /* 0x411bb0, the index of a scene slot that is neither loaded nor dirty, or -1; not a fight's */
 int d3t_SceneIndex(
     struct D3SCENE *
         scene); /* 0x411be0, the index of scene in d3_Scenes_afa5, -1 when it is not in the array */

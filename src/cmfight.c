@@ -291,6 +291,7 @@ static CMOUTCOME cm_Outcomes[CM_PARTY_RECORDS]; /* the fights run here, by their
    time (cmscene.c cm_DecideParty), so there are at most MAIN_NET_PLAYERS_MAX at once. The globals hold one fight's
    state at a time (cm_FightSwitch): the one whose code runs, else the one this machine shows */
 _Static_assert(CM_FIGHTS == MAIN_NET_PLAYERS_MAX, "a fight for each human player");
+_Static_assert(CM_FIGHTS == D3_FIGHT_SCENES, "a scene for each fight");
 typedef struct CMFIGHT {
   CMFIGHTSIM sim;
   G28REC rec; /* cm_FightRecord: the party record as the fight opened, its gone characters dropped */
@@ -2144,14 +2145,15 @@ char cm_ClearKind3MaskCB(D3OBJECT *o) {
 /* the port's: the fight's frame for its wait while the scene is half built (no fighters yet): without the world and
    the scripts, which would draw and run the scene ahead of them */
 
-/* the port's: the fight's scene on every machine, whatever it shows: loaded into a free slot (cm_Sim.scene), which
-   is selected while the fight's code runs, its floor at the highest detail whatever the graphics options.
+/* the port's: the fight's scene on every machine, whatever it shows: loaded into its fight slot's own scene
+   (cm_Sim.scene, D3_FIGHT_SCENE0), which is selected while the fight's code runs, its floor at the highest detail
+   whatever the graphics options.
    cm_LoadEventScene's display (the fade, the scene's scripts, the textures' precache) is the showing machine's
    (cm_FightShowScene) */
 static void cm_FightLoadScene(char *name) {
   char path[0x80];
 
-  cm_Sim.scene = d3t_FindFreeScene();
+  cm_Sim.scene = D3_FIGHT_SCENE0 + cm_FightCur;
   d3if_SelectScene(cm_Sim.scene, 1);
   sprintf(path, "scenes/*%s", name);
   d3_LoadScene(path, 0, 0);
