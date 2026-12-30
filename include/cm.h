@@ -233,12 +233,7 @@ int cm_QueueSplit(void);                  /* 0x4c3720 */
 int cm_SplitComplete(G17MSG *m);          /* 0x4c3850 */
 unsigned int cm_JoinSplit(G17MSG *m);     /* 0x4c38e0 */
 int cm_QueueSend(G17MSG *src);            /* 0x4c39c0 */
-/* the port's (aishared.h): the sends from cm_HomeBegin(c) to cm_HomeEnd(what it returned) go on the wire from
-   c's home machine only (ai_IsHome); elsewhere they are left to it, their slots done at once, also inside a shared
-   region. Only a fight's or a cutscene's own messages go so (gv.c's cannon balls). cm_SharedClose: a region's end
-   refuses a group left open */
-int cm_HomeBegin(const struct AICHAR *c);
-void cm_HomeEnd(int prev);
+/* the port's (aishared.h): a region's end refuses a group left open */
 void cm_SharedClose(void);
 int cm_GetSlotState(int h);               /* 0x4c3ae0 */
 void *cm_GetSlotValue(int h);             /* 0x4c3b10 */

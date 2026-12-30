@@ -628,6 +628,50 @@ static unsigned int ns_EvidenceSet(void) {
    the host alone and not saved */
 #define NS_GRID_CELL_FIELDS 3
 
+/* the cannon balls' slots (gv_Effects): what every machine flies and lands alike; not the part's d3_Time, its
+   objects or callback, nor flag 1 (the machine that sent the ball) */
+static unsigned int ns_CannonBalls(void) {
+  struct {
+    int id, flags, tail[3];
+    float charge[3];
+    struct {
+      SHOTVEL velStart, vel;
+      D3VECTOR posStart, pos;
+      EFFECTREC wind;
+      float area, mass, energy;
+      int state;
+      unsigned steps;
+    } parts[3];
+  } b[8];
+  int i, j;
+
+  memset(b, 0, sizeof(b));
+  for (i = 0; i < 8; i++) {
+    const GVEFFECT *e = &gv_Effects[i];
+
+    b[i].id = e->id;
+    if (e->id == -1)
+      continue;
+    b[i].flags = e->flags & ~1;
+    for (j = 0; j < 3; j++) {
+      const SHOTREC *s = &e->parts[j];
+
+      b[i].tail[j] = e->tail[j];
+      b[i].charge[j] = e->charge[j];
+      b[i].parts[j].velStart = s->velStart;
+      b[i].parts[j].vel = s->vel;
+      b[i].parts[j].posStart = s->posStart;
+      b[i].parts[j].pos = s->pos;
+      b[i].parts[j].wind = s->wind;
+      b[i].parts[j].area = s->area;
+      b[i].parts[j].mass = s->mass;
+      b[i].parts[j].energy = s->energy;
+      b[i].parts[j].state = s->state;
+      b[i].parts[j].steps = s->steps;
+    }
+  }
+  return ns_Fnv32(b, sizeof(b));
+}
 static unsigned int ns_GridHash(void) {
   const AIGRID *g = &ai_Grid[0][0];
   unsigned int h = 0;
@@ -705,6 +749,7 @@ static void ns_GlobRow(NSROW *r) {
   /* the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute, both on every
      machine */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
+  ns_Hex(r, "cannonBalls", ns_CannonBalls());
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
      at the round's start, the crimes' messages) */
   ns_Hex(r, "crimeGrid", ns_GridHash());

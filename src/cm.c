@@ -365,8 +365,6 @@ static int cm_SharedGroupLen = CM_NO_GROUP;
 static int cm_SharedGroupSlot;  /* its GROUP_BEGIN's */
 static int cm_SharedGroupFails; /* a message it could not hold or must not apply: refused whole at its end */
 
-enum { CM_HOME_ANY, CM_HOME_HERE, CM_HOME_ELSEWHERE };
-static int cm_Home = CM_HOME_ANY; /* cm_HomeBegin's verdict */
 
 /* the next sequence number's slot, without a message on the wire: its state at once, as the echo would set it, so
    that a wait for it (cm_AwaitSent) ends at once */
@@ -565,15 +563,6 @@ static int cm_SendShared(G17MSG *src) {
   return slot;
 }
 
-int cm_HomeBegin(const struct AICHAR *c) {
-  int prev = cm_Home;
-
-  cm_Home = ai_IsHome(c) ? CM_HOME_HERE : CM_HOME_ELSEWHERE;
-  return prev;
-}
-
-void cm_HomeEnd(int prev) { cm_Home = prev; }
-
 /* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
    zero after them, by the sender's player index */
 static void cm_EchoHere(const G17MSG *m) {
@@ -600,8 +589,7 @@ void cm_EchoHereBegin(void) {
 void cm_EchoHereEnd(void) { cm_EchoHereOn = 0; }
 
 /* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use. The
-   port's: inside a shared region applied in place (cm_SendShared); on a machine that is not the sends' home
-   (cm_HomeBegin) left to the home machine, its slot done at once */
+   port's: inside a shared region applied in place (cm_SendShared) */
 
 int cm_QueueSend(G17MSG *src) {
   G17MSG *m, *p;
@@ -610,11 +598,7 @@ int cm_QueueSend(G17MSG *src) {
 
   if (net_Conn_rec.closed != 0)
     return -1;
-  if (cm_Home == CM_HOME_ELSEWHERE) {
-    cm_TakeLongText(0);
-    return cm_TakeSlot(CM_SLOT_DONE);
-  }
-  if (cm_Home == CM_HOME_ANY && ai_InShared())
+  if (ai_InShared())
     return cm_SendShared(src);
   i = cm_TailSeqNo + 1;
   m = &cm_SendRing[i & (CM_SEND_SLOTS - 1)];

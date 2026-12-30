@@ -362,3 +362,7 @@ year 2 18:41 MARKETBUY 2 0 1 expect issued
 # 50.1 through the late morning, its workers coming and going and the town's walks going on outside, which player 1
 # never shows; player 1 shows the foundry 41.0 in the afternoon, which this player does not.
 year 1 11:40 VISIT 50.1 75 expect issued
+# A cannon ball from the player's residence at the building 50.1, before the player's death (its action points
+# spent then do not matter): every machine flies it from the turn its message comes, lands it at the same step,
+# short of the target on a building it damages, and books the damage in place.
+year 2 17:05 CANNON 4.0 50.1 expect issued

@@ -4,15 +4,14 @@
    The home machine. A character's home is the player index the original's gates give it (its master's gate
    0x47dd90, the job's 0x47e8b0, the worker's 0x47e840): its netId share of the players; for a worker or a job in an
    owned building its owner's; a human's his own index. One that left the game falls to the first index still in it
-   (ai_LiveSlot). What still is one machine's after a part runs on every machine (a fight's or a cutscene's own
-   message: gv.c's cannon balls) goes from the home machine only (cm_HomeBegin).
+   (ai_LiveSlot).
 
    The shared region. Between ai_SharedBegin(part) and ai_SharedEnd a part of the AI runs on every machine alike: its
    draws come from the part's stream (simrng.h, rng.h rng_StreamBegin), and a send (cm.c cm_QueueSend) is applied in
    place: its handler runs at once as another machine's message (s 0), with the stream suspended and the queries'
    cursors kept (f3gm.h gm_SaveQueries); a group is checked whole and applied or refused whole. A party record's
    changes apply in place too, its postponement (a system message) included. A message of an event, a fight or a
-   cutscene's own (class c) is refused there unless it goes from home, and a session's message too; each refusal
+   cutscene's own (class c) is refused there, and a session's message too; each refusal
    and each wait for an answer inside a region is traced "ai: shared region: " (tools/netsim.zig fails a run on it).
    An event's message (its creation, post or a member's leave) of a shared kind applies in place like plain state,
    and so does a leave of a character without a job; one of another kind (a news box: each machine's display) is

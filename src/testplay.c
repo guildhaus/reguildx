@@ -27,6 +27,7 @@
 #include "he.h" /* the questions */
 #include "ahm.h" /* the alchemist */
 #include "d2.h"
+#include "am.h" /* the cannon's aim */
 
 /* the action points of the threat letter (lcdom.c), the denunciation (ai_DenounceWindow) and the intimidation
    (lcamt.c) */
@@ -275,6 +276,60 @@ static void tp_Answered(const char *line, int state) {
                state == CM_SLOT_DONE      ? "done"
                : state == CM_SLOT_REFUSED ? "refused"
                                           : "none");
+}
+
+/* CANNON: the cannon window's fire of one ball (svcannon.c ai_CannonScene's slot, ai_CannonExplosion) from the
+   player's building at a building of any owner, aimed by the computers' solution (aicannon.c ai_AimCannon) with the
+   lightest ball and no spread */
+static void tp_Cannon(const TPSTEP *st, const char *line) {
+  AIBLD *from = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
+  D3VECTOR4 pa, pb, dir, up, side, start;
+  SPHEREVOLUME par;
+  SHOTREC s;
+  float rng[4], elev, yaw, speed, f, charge;
+  int m, k, cost, x;
+  const G9BALL *bl = &ai_CannonBalls[0];
+
+  if (from == 0 || to == 0 || ai_BuildingAimPoints(from, &pa.v, to, &pb.v) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no such buildings", line);
+    return;
+  }
+  f = gv_CannonItemFactor(from);
+  ai_SphereVolume(ai_IronDensity, bl->c, &par);
+  ai_PositionShare(bl->a, f * bl->b, &par, rng);
+  rng[2] = -0.2617994f;
+  rng[3] = 0.7853982f;
+  if (ai_SolveCannonAim(&pa.v, &pb.v, rng, &elev, &yaw, &speed, &dir.v, &up.v, &side.v) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": out of range", line);
+    return;
+  }
+  k = (int)((speed - rng[0]) * 100.0f / (rng[1] - rng[0]));
+  if (gv_CannonCost(&ai_Chars[ai_PlayerId], 0, k, 1, &cost, &x) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player cannot pay the ball", line);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d at %d, at %d %d %d, %d%% of the range)", line, from->id, to->id,
+               (int)pb.x, (int)pb.y, (int)pb.z, k);
+  tp_InDialog = 1;
+  if (gv_FindEffect(from->id) == 0) {
+    m = gv_RequestEffectLoad(from);
+    while (m != -1 && cm_GetSlotState(m) == CM_SLOT_PENDING)
+      sv_RunFrame(0, 0x20007);
+  }
+  m = -1;
+  if (gv_FindEffect(from->id) != 0) {
+    charge = (f * bl->b - bl->a) * (k * 0.01f) + bl->a;
+    start.x = pa.x + dir.x * 50.0f;
+    start.y = pa.y + dir.y * 50.0f;
+    start.z = pa.z + dir.z * 50.0f;
+    ai_InitShot(&s, &start.v, &dir.v, charge, bl->c, ai_IronDensity);
+    m = gv_FireShots(from, &ai_Chars[ai_PlayerId], &s, 0, 0, gv_SalvoCharge(0, k, 1), cost, x);
+    while (m != -1 && cm_GetSlotState(m) == CM_SLOT_PENDING)
+      sv_RunFrame(0, 0x20007);
+  }
+  tp_InDialog = 0;
+  tp_Answered(line, m == -1 ? CM_SLOT_REFUSED : cm_GetSlotState(m));
 }
 
 /* the minutes a host's QUICKSAVE waits after its time while a player takes part in a party, which refuses the save:
@@ -3374,6 +3429,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_STAYED:
     tp_Stayed(st, line);
+    return;
+  case TP_CANNON:
+    tp_Cannon(st, line);
     return;
   case TP_DUEL:
   case TP_OFFICEDUEL:

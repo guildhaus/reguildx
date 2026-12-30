@@ -8,7 +8,7 @@
 //! simulation state: in the message handlers (cm_Handlers, run by every machine on the server's one order of
 //! messages) and in what they run, but only on paths that every machine takes. It stays on rand() when one machine
 //! makes it alone, or on a path chosen by state that differs between machines:
-//!   - what a character's home machine runs alone (aishared.h ai_IsHome, cm_HomeBegin) and the master machine's
+//!   - what a character's home machine runs alone (aishared.h ai_IsHome) and the master machine's
 //!     tasks (CM_NET_MASTER): their results travel as messages;
 //!   - the events (he_Evts) of the kinds that are not shared (he.h he_KindShared): each machine's display (the news
 //!     boxes, the plague's reaper), made where their human plays (cm_ExLongMessage); a shared kind's records run in

@@ -435,7 +435,9 @@ int ai_StepShot(SHOTREC *shot) {
 
   if (shot->state != 1)
     return 0;
-  ticks = d3_Time - shot->time;
+  /* the port's: one step a sim tick (sv.c sv_SimTick), on every machine at the same one; the original's were the
+     d3_Time ticks since the last step, which each machine's frames counted */
+  ticks = 1;
   if (!d3_GetHeightAt(map, &shot->pos, &px, &pz, &height)) {
     shot->state = 3;
     shot->energy = 0;
@@ -525,7 +527,9 @@ int ai_StepShotSlow(SHOTREC *shot) {
 
   if (shot->state != 1)
     return 0;
-  ticks = d3_Time - shot->time;
+  /* the port's: one step a sim tick (sv.c sv_SimTick), on every machine at the same one; the original's were the
+     d3_Time ticks since the last step, which each machine's frames counted */
+  ticks = 1;
   if (!d3_GetHeightAt(map, &shot->pos, &px, &pz, &height)) {
     shot->state = 3;
     shot->energy = 0;

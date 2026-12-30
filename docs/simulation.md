@@ -66,6 +66,12 @@ The rules:
   speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays
   on the machine that showed the interior.
 
+**The cannon balls** (gv.c `gv_UpdateEffects`) fly one step a tick (shot.c `ai_StepShot`), from the step at which
+every machine started them: a computer's in place in the character pass, a player's at the turn of his message (0x67).
+Every machine lands a ball at the same step and books its damage and its owner's news in place, in the events' region
+(`gv_ExplodeShot`, a notice); the shooter's cannon window takes its own table of the landings besides. netsum hashes
+the balls' slots (`cannonBalls`).
+
 **Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are local:
 shared logic never reads them, and netsum's `pos` covers the town only. A body's shared place is its scene's key
 (`init_SceneKey`), its shared queue, whose head is what it does there, its spot there and the object in its right
@@ -152,14 +158,11 @@ index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` ask
   not shared (the news boxes, each machine's display).
 - A send's class comes from aishared.zig `sendClass`. A shared kind's event messages, a party record's changes and
   a graveyard's orders (its entries' leases, holders and care, a burial, a raised dead) are plain state. An event's,
-  a fight's or a cutscene's own message that is not sent from home, a session message, a group left open and a wait
+  a fight's or a cutscene's own message, a session message, a group left open and a wait
   for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on that line.
 
-**Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, sends go from c's home only; on the other machines their
-slots are done at once. The code around a home send runs on every machine. Only a fight's or a cutscene's own
-messages go so: a computer's cannon balls (gv.c `gv_FireShots`), whose landing reads the town's scene objects and
-whose damage the machine that sent them decides. Everything else a region sends, the events with their payments in
-one group, applies in place; its news are notices.
+Everything else a region sends, the events with their payments in one group, applies in place; its news are
+notices.
 
 The AI's sends by part and type, those applied in place, the actions and the events' handler runs by kind are traced
 hourly and at the day end ("ai: sends ...", "ai: actions ...", "ai: events: ...") and printed by netsim.
@@ -170,7 +173,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 `he_RunEvents`, the parties' decisions, the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`.
 
 - **The character pass** (ai.c `ai_MasterUpdate`) runs in the characters' region on every machine. The events,
-  deaths and grave orders it creates apply in place; its cannon balls go from home.
+  deaths and grave orders it creates apply in place; its cannon balls start in place (the cannon balls, below).
 - **The masters** of an owned business, a computer's or a human's (`ai_BuildingMastersShared`), run in the masters'
   region at the minute's start. What they make (job orders' events, hires, buys, repairs, room moves, the workers'
   leaves and lazing, the money moves) applies in place. Where the original read the local player they read the home's

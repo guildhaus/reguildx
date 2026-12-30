@@ -6,8 +6,8 @@
 //! - What a send does inside a shared region (cm.c cm_QueueSend): the message classes of the plan's map. A message
 //!   whose handler changes plain state, answers or presents is applied in place on every machine, a party record's
 //!   changes and a graveyard's orders too (their records are alike on every machine); one that makes or changes an
-//!   event or a fight, or a cutscene's own (class c), exists on one machine's word, so in a region it is refused (it
-//!   must go from the home machine, cm_HomeBegin), unless it makes or changes an event of a shared kind
+//!   event or a fight, or a cutscene's own (class c), exists on one machine's word, so in a region it is refused,
+//!   unless it makes or changes an event of a shared kind
 //!   (`shared_kinds`), which every machine runs alike; the session's own messages have no place in the AI, but for a
 //!   party's postponement.
 

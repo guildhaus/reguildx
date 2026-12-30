@@ -104,6 +104,11 @@
 //! open, as a click is (one due in the same minute waits for them), and the line `testplayer: answered "<line>":
 //! <done|refused>` follows once the waits are over:
 //!
+//!   CANNON <type>.<n> <type>.<n>   the cannon window's fire (svcannon.c ai_CannonExplosion) of one ball from the
+//!                                  player's building at the building of any owner: the building's cannon slot
+//!                                  loaded first (gv_RequestEffectLoad), the ball aimed as a computer's
+//!                                  (aicannon.c ai_AimCannon, the lightest ball, no spread) and paid; answered
+//!                                  done once its message is
 //!   QUICKSAVE                      the quicksave key (options.c ai_Quicksave): the host's request, then every
 //!                                  machine's save; while a player takes part in a party, which refuses it, the host
 //!                                  waits up to two hours for its end, and the steps after it with it
@@ -626,6 +631,7 @@ pub const commands = [_]Command{
     .{ .name = "OPINION", .sig = "bv", .player = false },
     .{ .name = "STAYED", .sig = "b", .player = false },
     .{ .name = "BOMBFIGHT", .sig = "vv", .player = false },
+    .{ .name = "CANNON", .sig = "ba", .player = false, .frame = true },
 };
 
 pub const max_steps = 256;

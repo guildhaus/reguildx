@@ -253,7 +253,7 @@ void ai_DomizilMessageRecipe(AICHAR *to, AICHAR *c, AIBLD *bld, int recipeId) {
 /* 0x5a9e40, the Domizil message 12 (76 B): the text 0x4070 with the building and the text 0x4071 + level into
    ai_NewsText, then the quick-jump message 0x5ec to the character's netId (+4) with the building's id (+1) and
    the sound "_NACHRICHTEN_DOMIZIL_12"; no kind 6 / 7 test like the other Domizil messages (gv_EffectNotifyOwner
-   sends it only for a kind 6 character, level 0 / 1 / 2 by the effect's mode and value) */
+   sends it for a human owner, level 0 / 1 / 2 by the effect's mode and value) */
 
 void ai_DomizilMessage12(AICHAR *chRec, AIBLD *bldRec, int level) {
   AICHAR *ch;
@@ -262,6 +262,6 @@ void ai_DomizilMessage12(AICHAR *chRec, AIBLD *bldRec, int level) {
   ch = chRec;
   bld = bldRec;
   txt_Format(ai_NewsText, TXT_MN_KANONE_FEEDBACK_OPFER, bld, level + TXT_MN_KANONE_DAMAGE);
-  he_MessageBoxQuickjump(ch->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_12");
+  /* the port's: a local output, as the other Domizil messages' (every machine lands the ball) */
+  he_NoticeQuickjump(ch->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_12");
 }

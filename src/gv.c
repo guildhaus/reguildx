@@ -37,6 +37,8 @@
 #include "d3_engine.h"
 #include "menu.h"
 #include "net.h"
+#include "aishared.h"
+#include "netsum.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -160,7 +162,9 @@ int gv_EffectNotifyOwner(GVEFFARG *a) {
           if (!(a->recs[i].value > 25.0f))
             m = 1;
         }
-        if (ch->kind == AICHAR_PLAYER)
+        /* the port's: every machine lands the ball (gv_UpdateEffects), so the news goes to any human owner as a
+           local output; the original's machines told only their own player */
+        if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER)
           ai_DomizilMessage12(ch, b, m);
       }
     }
@@ -476,6 +480,8 @@ void gv_ReleaseEffect(int id) {
    1 / 2 and is released when flag 4 is set, as is a slot without flag 2 */
 
 void gv_UpdateEffects(void) {
+  AISHARED region;
+  GVEFFARG landed;
   int dt;
   int scene;
   float step;
@@ -529,9 +535,13 @@ void gv_UpdateEffects(void) {
             d3if_Delete(gv_Effects[i].objs[j]);
             gv_Effects[i].objs[j] = 0;
           }
-          if (gv_Effects[i].arg != 0)
+          /* @original 0x4edf80 wrote through the slot's callback argument unchecked here and after a landing: a
+             slot no cannon window had set up (gv_SetEffectCallback), a computer's or another machine's player's,
+             has none, so such a ball crashed the game where it ended */
+          if (gv_Effects[i].arg != 0) {
             gv_Effects[i].arg->cur = j;
-          gv_Effects[i].arg->recs[j].bldId = -1;
+            gv_Effects[i].arg->recs[j].bldId = -1;
+          }
           if (gv_Effects[i].cb != 0)
             gv_Effects[i].cb(gv_Effects[i].arg);
           gv_Effects[i].parts[j].state = 0;
@@ -542,15 +552,26 @@ void gv_UpdateEffects(void) {
             d3if_Delete(gv_Effects[i].objs[j]);
             gv_Effects[i].objs[j] = 0;
           }
-          gv_ExplodeShot(gv_Effects[i].flags & 1, gv_Effects[i].id,
-                         &gv_Effects[i].parts[j], gv_Effects[i].arg);
+          /* the port's: every machine lands the ball at the same step and books its damage and its owner's news
+             in place; the original's machine whose answer started it (flag 1) sent the damage, and the news went
+             by the slot's callback, which the shooter's cannon window takes for its own table (svcannon.c) */
+          region = ai_SharedBegin(AI_PART_EVENTS);
+          gv_ExplodeShot(1, gv_Effects[i].id, &gv_Effects[i].parts[j], &landed);
+          landed.cur = j;
+          netsum_Trace("cannon: a ball of slot %d lands at %d %d %d with %d, buildings %d %d %d", gv_Effects[i].id,
+                       (int)gv_Effects[i].parts[j].pos.x, (int)gv_Effects[i].parts[j].pos.y,
+                       (int)gv_Effects[i].parts[j].pos.z, (int)gv_Effects[i].parts[j].energy, landed.recs[0].bldId,
+                       landed.recs[1].bldId, landed.recs[2].bldId);
+          gv_EffectNotifyOwner(&landed);
+          ai_SharedEnd(region);
           if (gv_Effects[i].arg != 0)
-            gv_Effects[i].arg->cur = j;
-          if (gv_Effects[i].cb != 0)
+            *gv_Effects[i].arg = landed;
+          if (gv_Effects[i].cb != 0 && gv_Effects[i].cb != gv_EffectNotifyOwner)
             gv_Effects[i].cb(gv_Effects[i].arg);
           gv_Effects[i].parts[j].state = 0;
           gv_Effects[i].tail[j] = 0;
-          gv_Effects[i].arg->cur = -1;
+          if (gv_Effects[i].arg != 0)
+            gv_Effects[i].arg->cur = -1;
         }
       }
     }
@@ -804,21 +825,14 @@ found:
   return 1;
 }
 
-/* the port's: a ball (message 0x67, class c in aishared.zig) goes from the firing character's home
-   machine: a computer's shot is decided on every machine in the character pass's region (aicannon.c ai_FireCannon),
-   a player's in his window (svcannon.c) on his own machine, as the original's. It cannot apply in place: its landing
-   reads the town's scene objects (gv_ExplodeShot), and its damage is sent by the machine whose answer started it
-   (gv_StartShot's status record), which a ball started in place has on no machine */
-static int gv_SendShotFromHome(const AICHAR *ch, GVSHOTMSG *m) {
-  int home;
-  int r;
-
-  if (ch->kind == AICHAR_PLAYER)
-    return cm_SendShots(m);
-  home = cm_HomeBegin(ch);
-  r = cm_SendShots(m);
-  cm_HomeEnd(home);
-  return r;
+/* the port's: a computer's shot is decided on every machine in the character pass's region (aicannon.c
+   ai_FireCannon), so its balls start there in place; a player's is fired in his window (svcannon.c) on his own
+   machine, so its balls go out as his input (message 0x67), which every machine starts at its turn. From there every
+   machine flies and lands them alike (gv_UpdateEffects) */
+static int gv_StartOrSendShot(GVSHOTMSG *m) {
+  if (ai_InShared())
+    return gv_StartShot(m, 0) != 0 ? 0 : -1;
+  return cm_SendShots(m);
 }
 
 /* 0x4eeb70, fires up to three cannon balls (a, b, d: SHOTREC, b and d may be 0) of the character ch at the building bld: unless the
@@ -866,7 +880,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
         m.shot = *a;
         first = 0;
         v2 = 0.0f;
-        r = gv_SendShotFromHome(ch, &m);
+        r = gv_StartOrSendShot(&m);
       }
       if (b != 0) {
         if (first) {
@@ -879,7 +893,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
         m.mode = mode;
         m.shot = *b;
         v2 = 0.0f;
-        r = gv_SendShotFromHome(ch, &m);
+        r = gv_StartOrSendShot(&m);
       }
       if (d != 0) {
         if (first) {
@@ -890,7 +904,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
         m.v = v2;
         m.mode = mode;
         m.shot = *d;
-        r = gv_SendShotFromHome(ch, &m);
+        r = gv_StartOrSendShot(&m);
       }
       return r;
     }
