@@ -5505,7 +5505,7 @@ void cm_PauseSceneChars(void) {
 
   sv_SetClockOff(1);
   for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
-    if (*pp != 0 && !((*pp)->flags.bytes.lo & 4))
+    if (*pp != 0 && !ch_Flag(*pp, CH_PAUSED))
       ch_PauseAnim(*pp, 1);
   }
 }
@@ -5516,7 +5516,7 @@ void cm_ResumeSceneChars(void) {
 
   sv_SetClockOff(0);
   for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
-    if (*pp != 0 && ((*pp)->flags.bytes.lo & 4))
+    if (*pp != 0 && ch_Flag(*pp, CH_PAUSED))
       ch_PauseAnim(*pp, 0);
   }
 }

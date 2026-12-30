@@ -4456,7 +4456,7 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
     return 2;
   /* the port's: in a building the shared result is the body's spot there (ch.c ch_SendToSpot), the walk each
      machine's presentation; the result is the one of the machines that have not loaded the scene */
-  if (ch_IsInterior(i) && !(p->flags.all & 0x8000)) {
+  if (ch_IsInterior(i) && !ch_Flag(p, CH_FIGHT_BODY)) {
     ch_SendToSpot(p, i, m->place.name);
     return 3;
   }

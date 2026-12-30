@@ -99,7 +99,7 @@ static int anm_FadedOut(ANMREC *a) {
     a->fading = 1;
     return 0;
   }
-  return a->obj->flags.hidden || CH_ACTIONS(a->obj) == 0;
+  return ch_Flag(a->obj, CH_HIDDEN) || CH_ACTIONS(a->obj) == 0;
 }
 
 /* 0x4bb860, the animal step: every 350 ticks maybe a new animal (not in season 3), then one of the 32 records is

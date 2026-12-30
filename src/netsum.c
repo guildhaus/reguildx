@@ -925,7 +925,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   ns_Float(r, "offX", -1, o->posOffset.x);
   ns_Float(r, "offY", -1, o->posOffset.y);
   ns_Float(r, "offZ", -1, o->posOffset.z);
-  ns_Int(r, "hidden", ch->flags.hidden);
+  ns_Int(r, "hidden", ch_Flag(ch, CH_HIDDEN));
   ns_Float(r, "speedScale", -1, ch->speedScale);
   ns_Float(r, "walkSpeed", -1, ch->walkSpeed);
   ns_Int(r, "contactSteps", ch->contactSteps);
@@ -1211,7 +1211,7 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "formation", c->formation);
   ns_Int(r, "side", c->side != 0 ? c->side->netId : -1);
   ns_Int(r, "ware", c->fightWare != 0);
-  ns_Int(r, "fled", c->scene->flags.fled);
+  ns_Int(r, "fled", ch_Flag(c->scene, CH_FLED));
   ns_Int(r, "action", c->scene->actions != 0 ? c->scene->actions->type : 0);
   ns_Int(r, "x", ns_Step(o->pos.x));
   ns_Int(r, "y", ns_Step(o->pos.y));
@@ -1727,7 +1727,7 @@ void netsum_Tick(void) {
   n = ch_OrderCount();
   for (k = 0; k < n; k++) {
     ch = ch_OrderAt(k);
-    if (ch == 0 || ch->obj == 0 || ch->local || ch->ghost || (!ch_InTown(ch) && !(ch->flags.all & 0x8000)))
+    if (ch == 0 || ch->obj == 0 || ch->local || ch->ghost || (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
       continue;
     v[0] = ch->obj->pos.x;
     v[1] = ch->obj->pos.y;

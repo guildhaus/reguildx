@@ -3943,7 +3943,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
 /* the port's: a body shown or hidden as the shown building's scene sets it up; a town body's visibility is shared
    (ch.c ch_Obstacle), so one it changes is counted for the trace */
 static void init_ShowBody(CHARACTER *t, int show, int *changed) {
-  if (ch_InTown(t) && t->flags.hidden != !show)
+  if (ch_InTown(t) && ch_Flag(t, CH_HIDDEN) != !show)
     ++*changed;
   ch_SetVisible(t, show);
 }
@@ -4260,9 +4260,9 @@ void init_AfterTownLoad(void) {
             ch_InflateModel(c->scene);
             inflated++;
           }
-          if (c->scene->flags.hidden)
+          if (ch_Flag(c->scene, CH_HIDDEN))
             hidden++;
-          ch_SetVisible(c->scene, !init_TownShownHere || !c->scene->flags.hidden);
+          ch_SetVisible(c->scene, !init_TownShownHere || !ch_Flag(c->scene, CH_HIDDEN));
           gm_SelectModelVariant(c);
         }
       }

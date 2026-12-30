@@ -729,7 +729,7 @@ int chc_CharacterSitting(CHARACTER **ch) {
     evt_Error(evt_Cur, evt_Cur->pc, "CharacterSitting(): invalid character");
     return 0;
   }
-  if ((*ch)->flags.bytes.lo & 0x10)
+  if (ch_Flag(*ch, CH_SITTING))
     return 1;
   return 0;
 }
@@ -757,9 +757,9 @@ int chc_SetLowPoly(CHARACTER **ch, int *on) {
     return 1;
   }
   if (*on)
-    (*ch)->flags.lowPoly = 1;
+    ch_SetFlag(*ch, CH_LOW_POLY, 1);
   else
-    (*ch)->flags.lowPoly = 0;
+    ch_SetFlag(*ch, CH_LOW_POLY, 0);
   return 1;
 }
 /* 0x40d0d0, where is passed as the string itself (not a pointer to it) */
@@ -805,7 +805,7 @@ int chc_CharacterSitsDown(CHARACTER **ch) {
     evt_Error(evt_Cur, evt_Cur->pc, "CharacterSitsDown(): invalid character");
     return 0;
   }
-  if ((*ch)->flags.bytes.lo & 0x10)
+  if (ch_Flag(*ch, CH_SITTING))
     return 1;
   return 0;
 }

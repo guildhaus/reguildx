@@ -61,37 +61,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
       lastActionFrame; /* 0x85, the slot flags.b[0] value a->func2 last ran for, -1: not yet */
   char pad086[0x2];
   D3SCENE *scene; /* 0x88 */
-  union {         /* 0x8c */
-    struct {
-      unsigned short dirty : 1; /* position changed */
-      unsigned short holdAnim
-          : 1; /* 0x02, an action holds the current animation (ch_ActPlay looping until
-                  stopped, ch_ActSitDown, ch_ActPlayOnce): ch_CheckAniMorph does not end
-                  it when it finishes, ch_ActAnim keeps its texture, no idle animation
-                  is started */
-      unsigned short unk2 : 3;
-      unsigned short hidden : 1;
-      unsigned short fading : 1;
-      unsigned short lowPolyAnimFailed
-          : 1; /* the low-poly animation could not be attached */
-      unsigned short unk8 : 1; /* 0x100 */
-      unsigned short lowPoly
-          : 1; /* 0x200, the low-poly body is shown (chc_SetLowPoly) */
-      unsigned short fled
-          : 1; /* 0x400, the fighter has fled: its escape flag is up (cm_PlantEscapeFlag) */
-      unsigned short unk11 : 1;
-      unsigned short idlePending
-          : 1; /* 0x1000, the body may play its idle animation: ch_CreateMesh sets
-                   it, the save loader clears it (the original's ch_Update cleared it
-                   when the attach failed; the port's keeps that in CHARACTER.idle) */
-      unsigned short unk13 : 3;
-    };
-    unsigned short all; /* 0x8c, the same bits as a word */
-    struct {
-      unsigned char lo; /* 0x8c */
-      unsigned char hi; /* 0x8d */
-    } bytes;
-  } flags;
+  unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
   unsigned char
       contactSteps; /* 0x8e, path cells the contacts table stays valid for: ch_GetNewPath
                        sets it to 4 after a path was built around blockers, ch_NextWaypoint
@@ -172,6 +142,28 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
     char hands[3][0x40]; /* the names of the objects in the left and right hand and on the head, "" none */
   } presSaved;
 } CHARACTER;
+/* CHARACTER.flags */
+#define CH_DIRTY 0x0001     /* its position changed */
+/* an action holds the current animation (ch_ActPlay looping until stopped, ch_ActSitDown, ch_ActPlayOnce):
+   ch_CheckAniMorph does not end it when it finishes, ch_ActAnim keeps its texture, no idle animation is started */
+#define CH_HOLD_ANIM 0x0002
+#define CH_PAUSED 0x0004   /* its animation is paused (ch_PauseAnim); ch_Update leaves it alone */
+#define CH_WALKING 0x0008  /* a walk moves it */
+#define CH_SITTING 0x0010
+#define CH_HIDDEN 0x0020
+#define CH_FADING 0x0040
+#define CH_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
+#define CH_LOW_POLY 0x0200             /* the low-poly body is shown (chc_SetLowPoly) */
+#define CH_FLED 0x0400                 /* the fighter has fled: its escape flag is up (cm_PlantEscapeFlag) */
+/* the body may play its idle animation: ch_CreateMesh sets it, the save loader clears it (the original's ch_Update
+   cleared it when the attach failed; the port's keeps that in CHARACTER.idle) */
+#define CH_IDLE_PENDING 0x1000
+/* the original's idle animation in the body's slot: a save may hold it, nothing sets it */
+#define CH_IDLE_ATTACHED 0x2000
+#define CH_NOFADE 0x4000        /* fade-in pending (met another character) */
+#define CH_FIGHT_BODY 0x8000    /* a fight's body (cmfight.c), which walks on every machine */
+#define ch_Flag(ch, f) (((ch)->flags & (f)) != 0)
+#define ch_SetFlag(ch, f, on) ((ch)->flags = (unsigned short)((on) ? (ch)->flags | (f) : (ch)->flags & ~(f)))
 #define CH_IDLE_NONE 0
 #define CH_IDLE_STAND 1 /* stehen/stehen_newnoise */
 #define CH_IDLE_SIT 2   /* sitzend/sitz_newnoise */
@@ -749,7 +741,6 @@ void ch_ActWalkCells(CHACTION *a);          /* 0x409bd0, action 0x3a */
 /* clang-format off */
 #define CHACT_FSTART(a) ((a)->fstart)                                /* 0x50, fade actions: start time */
 /* clang-format on */
-#define CH_NOFADE 0x4000 /* CH_FLAGW: fade-in pending (met another character) */
 
 CHACTION *ch_WalkToObject(CHARACTER *ch, D3OBJECT *obj);       /* 0x40a900 */
 void ch_ActWalk2RndDummy(CHACTION *a);                         /* 0x40a9c0 */

@@ -1882,7 +1882,7 @@ int main_ChooseModel(int job) {
         result = 1;
       }
       if (obj != 0)
-        obj->flags.bytes.lo |= 8;
+        ch_SetFlag(obj, CH_WALKING, 1);
       if (shown != idx) {
         fx = evt_Load("Effekte/choose_character.esc");
         if (fx != 0)
@@ -1911,7 +1911,7 @@ int main_ChooseModel(int job) {
         ch_PlaceAtObject(obj, dummy);
         ch_SetVisible(obj, 0);
         obj->obj->objectFlags &= ~D3OF_SHADOWCASTER;
-        obj->flags.all |= 8;
+        ch_SetFlag(obj, CH_WALKING, 1);
         ch_AddAction(obj, 0x38, 1);
         shown = idx;
       }
@@ -4278,7 +4278,7 @@ void main_SettleRound(unsigned short pl) {
                     }
                   }
                 } else
-                  q->scene->flags.bytes.lo &= 0xfb;
+                  ch_SetFlag(q->scene, CH_PAUSED, 0);
                 if (q->kind != AICHAR_UNDEAD)
                   cm_SendMoveGoodsUnchecked(
                       ai_Chars[workers[1 + pass * 12 + j]].netId,

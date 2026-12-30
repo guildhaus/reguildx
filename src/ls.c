@@ -766,13 +766,8 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   int away = !ch_InTown(c) && c->group != -1;
   unsigned char type = away ? 1 : c->obj->type;
 
-  if (away) {
-    CHARACTER hid;
-
-    hid.flags.all = flags;
-    hid.flags.hidden = 1;
-    flags = hid.flags.all;
-  }
+  if (away)
+    flags |= CH_HIDDEN;
 
   LS_W(&id, 4)
   LS_W(c->name, 0x20)
@@ -2404,21 +2399,21 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   LS_R(c->name, 0x20)
   LS_R(&c->group, 4)
   LS_R(&c->scriptGroup, 4)
-  LS_R(&c->flags.all, 2)
+  LS_R(&c->flags, 2)
   LS_R(c->fullname, 0x30)
   LS_R(c->body, 0x40)
   LS_R(&c->pos, 0x10)
   LS_R(&c->rot, 0xc)
   LS_R(&b, 1)
   if (b == 1)
-    c->flags.bytes.lo |= 0x20;
+    ch_SetFlag(c, CH_HIDDEN, 1);
   LS_R(&id, 4)
   if (ls_Version >= 0x10013)
     LS_R(c->handObject, 0x40)
   if (ls_Version >= 0x1005a)
     LS_R(c->sitAnim, 0x40)
   c->owner = (void *)id;
-  c->flags.all &= 0xdffb;
+  c->flags &= ~(CH_PAUSED | CH_IDLE_ATTACHED);
   return c;
 }
 /* 0x51e900, reads what ls_WriteSceneRecords writes: two lists of scene characters (ls_ReadCharacter; the owner id of
@@ -2545,7 +2540,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
           init_HookObject(cart, o, 1);
         }
       }
-      if ((ch->flags.bytes.lo & 0x20) != 0)
+      if (ch_Flag(ch, CH_HIDDEN))
         ch_SetVisible(ch, 0);
     }
   }

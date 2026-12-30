@@ -129,7 +129,7 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
     s = ch_AttachAni(ch, "bewegung/gehen", 1);
   if (!(ch->slot = s)) {
     if (ch_MarkWalkErrors)
-      a->ch->flags.bytes.lo |= 8;
+      ch_SetFlag(a->ch, CH_WALKING, 1);
     if (a->u.walk.path) {
       mem_Free(a->u.walk.path);
       a->u.walk.path = 0;
@@ -170,7 +170,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
      shown scene (cmfight.c) */
   if (ch->contactSteps < 1 && (ch->kind & 1) &&
       (!ch->slot || !ch->slot->stopped) &&
-      (d3_DefaultScene == ch->scene || ch->scene == d3_Scenes_afa5 || (ch->flags.all & 0x8000))) {
+      (d3_DefaultScene == ch->scene || ch->scene == d3_Scenes_afa5 || ch_Flag(ch, CH_FIGHT_BODY))) {
     if ((n = ch_FindNear300(ch, others))) {
       r = ch_GetNewPath(ch, n, others);
       if (r > 0) {
@@ -204,7 +204,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       } else if (r == -2) {
         ch_StopAnim(ch);
         if (ch_MarkWalkErrors)
-          a->ch->flags.bytes.lo |= 8;
+          ch_SetFlag(a->ch, CH_WALKING, 1);
         if (a->u.walk.path) {
           mem_Free(a->u.walk.path);
           a->u.walk.path = 0;
@@ -255,7 +255,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       }
       ch_StopAnim(ch);
       if (ch_MarkWalkErrors)
-        a->ch->flags.bytes.lo |= 8;
+        ch_SetFlag(a->ch, CH_WALKING, 1);
       ch_RemoveAction(a);
       return 0;
     }
@@ -420,7 +420,7 @@ void ch_ActWalk(CHACTION *a) {
     ch->slot = 0;
     ch_FollowGround(a);
     if (ch_MarkWalkErrors)
-      a->ch->flags.bytes.lo |= 8;
+      ch_SetFlag(a->ch, CH_WALKING, 1);
     if (a->u.walk.path) {
       mem_Free(a->u.walk.path);
       a->u.walk.path = 0;
@@ -470,7 +470,7 @@ void ch_ActWalk(CHACTION *a) {
   }
   if (!a->u.walk.started && !ch->slot) {
     if (ch_MarkWalkErrors)
-      a->ch->flags.bytes.lo |= 8;
+      ch_SetFlag(a->ch, CH_WALKING, 1);
     if (a->u.walk.path) {
       mem_Free(a->u.walk.path);
       a->u.walk.path = 0;
@@ -490,7 +490,7 @@ void ch_ActWalk(CHACTION *a) {
       ch->slot->stopped) {
     ch_StopAnim(ch);
     if (ch_MarkWalkErrors)
-      a->ch->flags.all |= 8;
+      ch_SetFlag(a->ch, CH_WALKING, 1);
     a->u.walk.flags |= CH_WALK_ARRIVED;
     d3_SetObjectPos(ch->obj, &a->u.walk.dest);
     /* the port's: forced by the body's own scene; the original's d3_CurrentScene is the scene this machine shows,
@@ -556,7 +556,7 @@ void ch_ActWalkCells(CHACTION *a) {
         ch->next = 0;
         ch->morph = 0;
         ch->slot = 0;
-        a->ch->flags.all &= ~8;
+        ch_SetFlag(a->ch, CH_WALKING, 0);
         a->u.walk.path = 0;
         memset(ch->contacts, 0, sizeof ch->contacts);
         x = a->args[0];
@@ -606,7 +606,7 @@ void ch_ActWalkCells(CHACTION *a) {
                 s = ch_AttachAni(ch, "bewegung/gehen", 1);
             if (!(ch->slot = s)) {
                 if (ch_MarkWalkErrors)
-                    a->ch->flags.bytes.lo |= 8;
+                    ch_SetFlag(a->ch, CH_WALKING, 1);
                 if (a->u.walk.path) {
                     mem_Free(a->u.walk.path);
                     a->u.walk.path = 0;
@@ -642,7 +642,7 @@ void ch_ActWalkCells(CHACTION *a) {
         ch->slot = 0;
         ch_FollowGround(a);
         if (ch_MarkWalkErrors)
-            a->ch->flags.all |= 8;
+            ch_SetFlag(a->ch, CH_WALKING, 1);
         if (a->u.walk.path) {
             mem_Free(a->u.walk.path);
             a->u.walk.path = 0;
@@ -652,7 +652,7 @@ void ch_ActWalkCells(CHACTION *a) {
     }
     if (!a->u.walk.started && !ch->slot) {
         if (ch_MarkWalkErrors)
-            a->ch->flags.all |= 8;
+            ch_SetFlag(a->ch, CH_WALKING, 1);
         if (a->u.walk.path) {
             mem_Free(a->u.walk.path);
             a->u.walk.path = 0;
@@ -715,7 +715,7 @@ next:
         if (a->u.walk.cur >= a->u.walk.pathLen) {
             ch_StopAnim(ch);
             if (ch_MarkWalkErrors)
-                a->ch->flags.bytes.lo |= 8;
+                ch_SetFlag(a->ch, CH_WALKING, 1);
             if (a->u.walk.path) {
                 mem_Free(a->u.walk.path);
                 a->u.walk.path = 0;
@@ -985,7 +985,7 @@ void ch_ActFade(CHACTION *a) {
     if (!ch->obj->material)
       goto done;
     if ((ch_CurrentGroup != ch->group || ch_CurrentScriptGroup != ch->scriptGroup) && !ch_InTown(ch) &&
-        !(ch->flags.all & 0x8000)) {
+        !ch_Flag(ch, CH_FIGHT_BODY)) {
       if (ch->group != -1)
         ch_SetVisible(ch, 0);
       else
@@ -1002,7 +1002,7 @@ void ch_ActFade(CHACTION *a) {
     if (ch->lowPolyBody)
       d3_SetObjectAlpha(ch->lowPolyBody, ch->lowPolyBody->info, g);
     CHACT_FSTART(a) = (float)(ch_Time - 1);
-    ch->flags.all = (ch->flags.all & ~CH_NOFADE) | 0x40;
+    ch->flags = (ch->flags & ~CH_NOFADE) | CH_FADING;
   }
   t = a->args[0] ? ((float)ch_Time - CHACT_FSTART(a)) * 0.02f
                  : 1.0f - ((float)ch_Time - CHACT_FSTART(a)) * 0.02f;
@@ -1010,11 +1010,11 @@ void ch_ActFade(CHACTION *a) {
     t = 0.0f;
   else if (!(t < 1.0f))
     t = 1.0f;
-  if ((ch->scene == d3_DefaultScene || ch_InTown(ch) || (ch->flags.all & 0x8000)) && a->args[0] &&
-      !(ch->flags.all & CH_NOFADE) && t < 0.1 &&
+  if ((ch->scene == d3_DefaultScene || ch_InTown(ch) || ch_Flag(ch, CH_FIGHT_BODY)) && a->args[0] &&
+      !ch_Flag(ch, CH_NOFADE) && t < 0.1 &&
       ch_FindNear(ch, others, 30.0f)) {
     CHACT_FSTART(a) = (float)(ch_Time - 1);
-    others[0]->flags.all |= CH_NOFADE;
+    ch_SetFlag(others[0], CH_NOFADE, 1);
     ch_InsertAction(ch, a, 0x3b, 75);
     return;
   }
@@ -1030,7 +1030,7 @@ void ch_ActFade(CHACTION *a) {
       d3_SetObjectAlpha(ch->lowPolyBody, ch->lowPolyBody->info, f);
   }
   if (t == 0.0f || t == 255.0f) {
-    ch->flags.fading = 0;
+    ch_SetFlag(ch, CH_FADING, 0);
     f.b[2] &= 0xfe;
     f.b[0] = 0xff;
     d3_SetObjectAlpha(ch->obj, ch->obj->info, f);

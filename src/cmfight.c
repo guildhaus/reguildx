@@ -749,7 +749,7 @@ int cm_Unseen(AICHAR *c) {
 }
 /* the port's: whether the fighter c left the fight, his cheer at the escape having hidden him (cm_CheerAction,
    ch_SetVisible). The original read his model's type (1: hidden), which the shadow dagger's display sets too */
-int cm_Gone(AICHAR *c) { return c->scene->flags.hidden; }
+int cm_Gone(AICHAR *c) { return ch_Flag(c->scene, CH_HIDDEN); }
 /* 0x4ce290, a bomb object "ob_BOMBE" at the position p in a free slot of the 32 (object, time) of cm_Bombs. The
    port's time is the fight's clock (cm_Sim.clock), where the original took d3_Time: each machine's own clock, which
    the steps a poll owes run behind */
@@ -1962,7 +1962,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
   }
   for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
     c = *pp;
-    if (c != 0 && !(c->scene->flags.bytes.lo & 0x40)) {
+    if (c != 0 && !ch_Flag(c->scene, CH_FADING)) {
       if (c->selected) {
         if (!(c->scene->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS))
           d3t_SetGrey(c->scene->obj, 1);
@@ -2015,7 +2015,7 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
       cm_FightersTbl[i].scene = 0;
       gm_CreateCharModel(&cm_FightersTbl[i], d3_CurrentScene, 0, 0, 0, dummy);
       cm_FightersTbl[i].scene->pathType = 4;
-      cm_FightersTbl[i].scene->flags.bytes.hi |= 0x80;
+      cm_FightersTbl[i].scene->flags |= CH_FIGHT_BODY;
       cm_UpdateHandObject(&cm_FightersTbl[i]);
       w = cm_CharWeapon(c);
       cm_FightersTbl[i].scene->walkSpeed = w->speed * 0.2857142857142857;
@@ -5404,7 +5404,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
     o = d3_FindObject(0, 0x40, 0, f->dummy);
     if (f->charId != -1) {
       c = cm_FindFighter(f->charId);
-      c->scene->flags.fled = 1;
+      ch_SetFlag(c->scene, CH_FLED, 1);
       txt_Format(buf, TXT_K_WEITERE_MELDUNGEN_EROBERT_FELD, c->id);
       cm_FightStatus(buf);
     }

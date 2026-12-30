@@ -53,7 +53,7 @@ void ch_HideForView(CHARACTER *ch) {
 
 float ch_WalkSpeedFactor(const CHARACTER *ch) {
   /* a fight's body (cmfight.c, flag 0x8000) walks on every machine, where the original's walked in its cutscene */
-  if (ch->flags.all & 0x8000)
+  if ch_Flag(ch, CH_FIGHT_BODY)
     return CM_SCENE_SPEED_FACTOR;
   if (ch_SceneSpeedFactor != 0.0f && !ch_InTown(ch))
     return ch_SceneSpeedFactor;
@@ -165,7 +165,7 @@ void ch_UpdateFades(void) {
           d3_SetObjectAlpha(ch->transport->obj, ch->obj->info, f);
       }
       if (a == 0.0f || a == 255.0f) {
-        ch->flags.fading = 0;
+        ch_SetFlag(ch, CH_FADING, 0);
         f.b[0] = 0xff;
         d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
         if (ch->transport)
@@ -196,9 +196,9 @@ void ch_SetVisible(CHARACTER *ch, int show) {
     if (ch->lowPolyBody)
       d3if_Show(ch->lowPolyBody, show);
     if (show)
-      ch->flags.hidden = 0;
+      ch_SetFlag(ch, CH_HIDDEN, 0);
     else
-      ch->flags.hidden = 1;
+      ch_SetFlag(ch, CH_HIDDEN, 1);
     ch_UpdateLowPoly(ch);
   } else
     err_Message("ch_SetVisible(): invalid character");
@@ -272,7 +272,7 @@ int ch_CountVisibleInTown(void) {
   int i, n = 0;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && ch_InTown(ch_List[i]) && !ch_List[i]->flags.hidden)
+    if (ch_List[i] && ch_InTown(ch_List[i]) && !ch_Flag(ch_List[i], CH_HIDDEN))
       n++;
   return n;
 }
@@ -298,7 +298,7 @@ void ch_SyncObjectOffsets(void) {
 
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && ch->flags.dirty && (ch->scene == d3_DefaultScene || (ch->flags.all & 0x8000)))
+    if (ch && ch_Flag(ch, CH_DIRTY) && (ch->scene == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY)))
       d3_SetObject078(ch->obj, &ch->offset);
   }
 }
@@ -313,7 +313,7 @@ void ch_UpdatePositions(void) {
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
     /* the port's: a fight's body (flag 0x8000) on every machine, the original's fight being the shown scene */
-    if (ch && ch->flags.dirty && (ch->scene == d3_DefaultScene || (ch->flags.all & 0x8000))) {
+    if (ch && ch_Flag(ch, CH_DIRTY) && (ch->scene == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY))) {
       pos.x = ch->obj->pos.x + ch->offset.x;
       pos.y = ch->obj->pos.y + ch->offset.y;
       pos.z = ch->obj->pos.z + ch->offset.z;
@@ -322,7 +322,7 @@ void ch_UpdatePositions(void) {
           ch_SetPos(ch, &pos.v, 0);
       } else
         ch_SetPos(ch, &pos.v, 0);
-      ch->flags.dirty = 0;
+      ch_SetFlag(ch, CH_DIRTY, 0);
     }
   }
 }
@@ -505,7 +505,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
   if (ch_LowPoly) {
     ch->lowPolyBody->owner = ch->obj->owner;
     ch->lowPolyBody->pickId = ch->obj->pickId;
-    if (ch->flags.lowPoly) {
+    if (ch_Flag(ch, CH_LOW_POLY)) {
       if (ch->obj->type != 1)
         d3if_Show(ch->obj, 0);
       if (ch->lowPolyBody->type == 1) {
@@ -529,7 +529,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
         if ((ch->group == ch_CurrentGroup &&
              ch->scriptGroup == ch_CurrentScriptGroup) ||
             !ch->scriptGroup) {
-          if (ch->lowPolyBody->type == 1 && !ch->flags.hidden) {
+          if (ch->lowPolyBody->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
             d3if_Show(ch->lowPolyBody, 1);
             d3_RelightObject(ch->lowPolyBody);
           }
@@ -542,7 +542,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
             !d3_VecEqual(&ch->lowPolyBody->rotation, &ch->obj->rotation, 0.05f))
           d3_SetObjectRot(ch->lowPolyBody, &ch->obj->rotation);
       } else {
-        if (ch->obj->type == 1 && !ch->flags.hidden) {
+        if (ch->obj->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
           d3if_Show(ch->obj, 1);
           d3_RelightObject(ch->obj);
         }
@@ -550,7 +550,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
           d3if_Show(ch->lowPolyBody, 0);
       }
       anim = ch->lowPolyBody->info;
-      if (!anim || ch->flags.lowPolyAnimFailed)
+      if (!anim || ch_Flag(ch, CH_LOW_POLY_ANIM_FAILED))
         return;
       s = ch->slot;
       if (s && !anim->slots[0].data) {
@@ -573,7 +573,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
         s = d3anim_StartAnim(&ch->lowPolyBody->material->surf[0], name, f.anim);
         if (!s) {
           sprintf(msg, "ch_Updatelowpoly(): Could not attach ani: %s", path);
-          ch->flags.lowPolyAnimFailed = 1;
+          ch_SetFlag(ch, CH_LOW_POLY_ANIM_FAILED, 1);
           return;
         }
         ch->lowPolyBody->info->slots[0].frame = ch->slot->frame;
@@ -591,13 +591,13 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
     if ((ch->group == ch_CurrentGroup &&
          ch->scriptGroup == ch_CurrentScriptGroup) ||
         !ch->scriptGroup) {
-      if (ch->obj->type == 1 && !ch->flags.hidden) {
+      if (ch->obj->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
         d3if_Show(ch->obj, 1);
         d3_RelightObject(ch->obj);
       }
     } else if (ch->obj->type != 1)
       d3if_Show(ch->obj, 0);
-  } else if (ch->obj->type == 1 && !ch->flags.hidden) {
+  } else if (ch->obj->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
     d3if_Show(ch->obj, 1);
     d3_RelightObject(ch->obj);
   }
@@ -668,7 +668,7 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
     ch_LoadLowAnims(ch, 1, "gehen");
     ch_UpdateLowPoly(ch);
   }
-  ch->flags.idlePending = 1;
+  ch_SetFlag(ch, CH_IDLE_PENDING, 1);
   return 1;
 }
 /* 0x403390, allocates a character and builds its mesh from name at pos (deletes it, 0 when the mesh fails) */
@@ -1005,7 +1005,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   s = ch->slot;
   obj = ch->obj;
   if (s && (s->flags.b[1] & 0x20) && !(s->flags.b[8] & 8) &&
-      !ch->flags.holdAnim) {
+      !ch_Flag(ch, CH_HOLD_ANIM)) {
     if (!s->data->relative && (s->flags.b[4] & 3))
       d3anim_ApplyRootMotion(obj, s, 0, s->frame, 3);
     d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
@@ -1227,7 +1227,7 @@ int ch_ActAnim(CHACTION *a) {
     s = ch->slot;
     if (!s->data->relative && (s->flags.b[4] & 3))
       d3anim_ApplyRootMotion(ch->obj, s, 0, s->frame, 3);
-    if (!(ch->flags.bytes.lo & 2))
+    if (!ch_Flag(ch, CH_HOLD_ANIM))
       d3_ReleaseTexture(&a->ch->obj->material->surf[0], ch->slot->data->name);
     ch->slot = 0;
     return -1;
@@ -1236,7 +1236,7 @@ int ch_ActAnim(CHACTION *a) {
     s = ch->slot;
     if (!s->data->relative && (s->flags.b[4] & 3))
       d3anim_ApplyRootMotion(ch->obj, s, 0, s->frame, 3);
-    if (!(ch->flags.bytes.lo & 2))
+    if (!ch_Flag(ch, CH_HOLD_ANIM))
       d3_ReleaseTexture(&a->ch->obj->material->surf[0], ch->slot->data->name);
     ch->slot = 0;
     return -1;
@@ -1290,7 +1290,7 @@ void ch_PresEnd(void) { ch_PresDepth--; }
 
 /* a shared body in a building: a fight's copies (flag 0x8000) run the fight's own walks */
 static int ch_SharedInterior(const CHARACTER *ch) {
-  return !ch->local && !(ch->flags.all & 0x8000) && ch_IsInterior(d3t_SceneIndex(ch->scene));
+  return !ch->local && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(d3t_SceneIndex(ch->scene));
 }
 
 static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInterior(ch); }
@@ -1299,14 +1299,13 @@ int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch->pres && ch_Disp
 
 CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch->pres : CH_ACTIONS(ch); }
 
-/* the flag bits a presentation action sets and the shared code reads: holdAnim, the walk mark, sitting, fading and
-   the fade-in's wait */
-#define CH_PRES_FLAGS (0x02 | 0x08 | 0x10 | 0x40 | CH_NOFADE)
+/* the flag bits a presentation action sets and the shared code reads */
+#define CH_PRES_FLAGS (CH_HOLD_ANIM | CH_WALKING | CH_SITTING | CH_FADING | CH_NOFADE)
 
 unsigned short ch_SharedFlags(const CHARACTER *ch) {
   if (!ch->presOn)
-    return ch->flags.all;
-  return (ch->flags.all & ~CH_PRES_FLAGS) | (ch->presSaved.flags & CH_PRES_FLAGS);
+    return ch->flags;
+  return (ch->flags & ~CH_PRES_FLAGS) | (ch->presSaved.flags & CH_PRES_FLAGS);
 }
 
 static D3OBJECT **ch_Hand(CHARACTER *ch, int i) {
@@ -1393,7 +1392,7 @@ static int ch_MovesBefore(CHARACTER *ch, CHACTION *before, int *scene) {
 /* a walk of the shared code inside a building: parked (CH_LIST_PARKED) where the scene is loaded and the walk could
    be shown, dropped else; never in the shared queue */
 static int ch_ParksWalk(const CHARACTER *ch, unsigned int type, int scene) {
-  return (type == 0x2d || type == 0x3a) && !ch->local && !(ch->flags.all & 0x8000) && ch_IsInterior(scene);
+  return (type == 0x2d || type == 0x3a) && !ch->local && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(scene);
 }
 
 static CHACTION *ch_Park(CHARACTER *ch, CHACTION *before, unsigned int type, const int *args) {
@@ -1670,10 +1669,10 @@ void ch_PauseAnim(CHARACTER *ch, int pause) {
   if (CH_ACTIONS(ch) && ch->slot) {
     if (pause) {
       d3anim_PauseAnim(&ch->obj->material->surf[0], ch->slot->data->name);
-      ch->flags.all |= 4;
+      ch_SetFlag(ch, CH_PAUSED, 1);
     } else {
       d3anim_PlayAnim(&ch->obj->material->surf[0], ch->slot->data->name, 1);
-      ch->flags.all &= ~4;
+      ch_SetFlag(ch, CH_PAUSED, 0);
     }
   }
 }
@@ -1716,7 +1715,7 @@ void ch_GetCamera(CHARACTER *ch, int view, D3VECTOR4 *pos, D3VECTOR *rot) {
     rot->z = 0.0f;
     break;
   }
-  if (ch->flags.bytes.lo & 0x10)
+  if ch_Flag(ch, CH_SITTING)
     pos->y -= 15.0;
   d3_LocalToWorld(ch->obj, &pos->v, &pos->v);
   rot->x += ch->obj->rotation.x;
@@ -2007,7 +2006,7 @@ int ch_DrawLog(char *buf, int size, int n) {
   for (pass = 0; pass < 2; pass++)
     for (k = 0; k < count && len < size; k++) {
       ch = ch_List[order[k]];
-      if (ch->obj == 0 || !ch_InTown(ch) || ch->flags.hidden)
+      if (ch->obj == 0 || !ch_InTown(ch) || ch_Flag(ch, CH_HIDDEN))
         continue;
       if (anm_Index(ch) >= 0) {
         if (animals > 0 && ch_Culled(ch->obj) == pass) {
@@ -2052,7 +2051,9 @@ void ch_AnimTest(void) {
    shared walks take the ones not hidden (ch_SetVisible), as a near camera shows them. A shared body steps around
    the shared ones only and a machine's own around its own: a display script's figure in the town would otherwise
    turn a shared walk aside, make it wait or hold its fade (CH_NOFADE) on that machine alone */
-static int ch_Obstacle(const CHARACTER *ch, const CHARACTER *o) { return !o->flags.hidden && o->local == ch->local; }
+static int ch_Obstacle(const CHARACTER *ch, const CHARACTER *o) {
+  return !ch_Flag(o, CH_HIDDEN) && o->local == ch->local;
+}
 
 /* 0x405260, up to 16 other characters of the same scene within dist of ch */
 
@@ -2083,7 +2084,7 @@ static const char *ch_IdleName(CHARACTER *ch, int idle, char *buf) {
 }
 
 static void ch_StartIdle(CHARACTER *ch) {
-  int idle = ch->flags.all & 0x10 ? CH_IDLE_SIT : CH_IDLE_STAND;
+  int idle = ch_Flag(ch, CH_SITTING) ? CH_IDLE_SIT : CH_IDLE_STAND;
   char name[272];
   char file[272];
   CHANIMFLAGS f;
@@ -2135,7 +2136,7 @@ void ch_ShowFadeIn(CHARACTER *ch) {
   memset(&f, 0, sizeof(f));
   f.b[0] = 1;
   d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
-  ch->flags.fading = 1;
+  ch_SetFlag(ch, CH_FADING, 1);
 }
 
 /* drops the presentation's actions and, when one ran, what it did to the body's animation and to the flags and walk
@@ -2161,7 +2162,7 @@ static void ch_PresStop(CHARACTER *ch) {
     ch->turnAnim = 0;
   }
   ch_ReleaseSit(ch);
-  ch->flags.all = ch_SharedFlags(ch);
+  ch->flags = ch_SharedFlags(ch);
   /* the hand objects the presentation took or dropped (ch_ActTakingObject), which a shared drop reads */
   for (i = 0; i < 3; i++) {
     hand = *ch_Hand(ch, i);
@@ -2187,9 +2188,9 @@ static void ch_UpdatePres(CHARACTER *ch) {
     return;
   }
   if (!ch->presOn) {
-    if (ch->slot || ch->next || ch->morph || (ch->flags.all & 0x12))
+    if (ch->slot || ch->next || ch->morph || (ch->flags & (CH_HOLD_ANIM | CH_SITTING)))
       return;
-    ch->presSaved.flags = ch->flags.all;
+    ch->presSaved.flags = ch->flags;
     ch->presSaved.lastActionFrame = ch->lastActionFrame;
     ch->presSaved.contactSteps = ch->contactSteps;
     ch->presSaved.pathState = ch->pathState;
@@ -2241,7 +2242,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
       memset(&f, 0, sizeof(f));
       f.b[0] = 0xff;
       d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
-      ch->flags.fading = 0;
+      ch_SetFlag(ch, CH_FADING, 0);
     }
   for (a = ch->parked; a; a = next) {
     next = a->next;
@@ -2262,7 +2263,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
     last = a;
   }
   g = 0;
-  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch->flags.hidden &&
+  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch_Flag(ch, CH_HIDDEN) &&
       ch->obj->info) {
     cur = d3_CurrentScene;
     d3if_SelectScene(from, 1);
@@ -2324,7 +2325,7 @@ int ch_Update(void) {
   ch_SortOrder();
   for (k = 0; k < ch_NOrder; k++) {
     i = ch_Order[k];
-    if (ch_List[i] && !(ch_List[i]->flags.all & 4)) {
+    if (ch_List[i] && !ch_Flag(ch_List[i], CH_PAUSED)) {
       /* the port's: an animal steps on the animals' generator (anm.c) and only in the tick's step: where the ticks
          run no steps (a LOCKSTEP game's lobby and loading) the frames would move it by each machine's own time */
       animal = anm_Index(ch_List[i]) >= 0;
@@ -2347,8 +2348,8 @@ int ch_Update(void) {
       } else if (pres) {
         ch_UpdatePres(ch_List[i]);
       } else if ((ch_List[i]->scene == d3_DefaultScene || ch_InTown(ch_List[i])) &&
-                 !(ch_List[i]->flags.all & 0x32) &&
-                 !(ch_List[i]->flags.all & 0x8000) && !ch_List[i]->transport) {
+                 !(ch_List[i]->flags & (CH_HOLD_ANIM | CH_SITTING | CH_HIDDEN)) &&
+                 !ch_Flag(ch_List[i], CH_FIGHT_BODY) && !ch_List[i]->transport) {
         /* the port's: the town's characters whatever scene this machine shows, in their own scene (the original's
            were the shown scene's only, d3_CurrentScene): the town's walks are every machine's */
         if (ch_FindNear(ch_List[i], found, 20.0f)) {
@@ -2358,7 +2359,7 @@ int ch_Update(void) {
             ch_AddAction(ch_List[i], 0x2d, x, z, d3t_SceneIndex(ch_List[i]->scene));
         }
       } else
-        ch_List[i]->flags.all &= ~8;
+        ch_SetFlag(ch_List[i], CH_WALKING, 0);
       if (ch_List[i]->transport)
         ch_PlaceTransport(ch_List[i], 0);
       if (ch_List[i]->lowPolyBody)
@@ -2366,7 +2367,8 @@ int ch_Update(void) {
       /* the original's test: the body in the shown interior, drawn (not culled) at the last drawing */
       if (!act && !pres && ch_List[i]->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene &&
           d3_CurrentScene && !ch_List[i]->slot && !ch_List[i]->next && !ch_List[i]->morph &&
-          ch_List[i]->flags.idlePending && !ch_List[i]->flags.holdAnim && !(ch_List[i]->obj->material->flags & 0x40))
+          ch_Flag(ch_List[i], CH_IDLE_PENDING) && !ch_Flag(ch_List[i], CH_HOLD_ANIM) &&
+          !(ch_List[i]->obj->material->flags & 0x40))
         ch_StartIdle(ch_List[i]);
       if (ch_List[i] && ch_List[i]->scene != ch_List[i]->obj->scene)
         err_Message("ch_Update(): invalid c->universe!");
@@ -2397,7 +2399,7 @@ int ch_StopActions(CHARACTER *ch) {
   a->stop = 1;
   while (a->next)
     ch_RemoveAction(a->next);
-  if (ch->flags.all & 0x10)
+  if ch_Flag(ch, CH_SITTING)
     ch_StandUp(ch, "sitzend/aufstehen");
   return 1;
 }
@@ -2427,11 +2429,11 @@ void ch_ActPlay(CHACTION *a) {
     s->flags.b[0] = 2;
   if (!a->count) {
     if (a->args[0] == -1)
-      ch->flags.all |= 2;
+      ch_SetFlag(ch, CH_HOLD_ANIM, 1);
     ch_SetNextAnim(ch, a->u.name, max(1, a->args[0]));
   } else if (a->stop || a->args[0] != -1) {
     if (a->args[0] == -1)
-      ch->flags.all &= ~2;
+      ch_SetFlag(ch, CH_HOLD_ANIM, 0);
     if (ch_AnimDone(ch)) {
       ch_RemoveAction(a);
       ch_CheckAniMorph(ch);
@@ -2486,7 +2488,7 @@ void ch_ActSitDown(CHACTION *a) {
 
   if (!a->count) {
     if (a->u.name[0] && !(ch->obj->info ? ch->obj->info : &ch->obj->material->surf[0])->slots[0].data) {
-      ch->flags.all |= 2;
+      ch_SetFlag(ch, CH_HOLD_ANIM, 1);
       if (a->scriptAction.flags & 1) {
         ch->sitSlot = ch->slot = ch_AttachAni(a->ch, a->u.name, 1);
         d3anim_SetFrame(ch->obj, ch->slot, -1);
@@ -2501,8 +2503,8 @@ void ch_ActSitDown(CHACTION *a) {
   } else if (ch_ActAnim(a) == -1) {
     cur = d3_CurrentScene;
     d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
-    a->ch->flags.all |= 0x10;
-    a->ch->flags.all &= ~2;
+    ch_SetFlag(a->ch, CH_SITTING, 1);
+    ch_SetFlag(a->ch, CH_HOLD_ANIM, 0);
     d3if_SelectScene(cur, 1);
     ch_RemoveAction(a);
   }
@@ -2526,7 +2528,7 @@ CHACTION *ch_SitDown(CHARACTER *ch, char *name) {
 /* 0x4059c0, drops the sitting animation */
 
 void ch_ReleaseSit(CHARACTER *ch) {
-  if (ch->flags.all & 0x10) {
+  if ch_Flag(ch, CH_SITTING) {
     if (ch->sitSlot) {
       if (!ch->obj->info)
         ch_InflateModel(ch);
@@ -2534,7 +2536,7 @@ void ch_ReleaseSit(CHARACTER *ch) {
         d3_ReleaseTexture(&ch->obj->material->surf[0], ch->sitSlot->data->name);
       ch->sitSlot = 0;
     }
-    ch->flags.all &= ~0x10;
+    ch_SetFlag(ch, CH_SITTING, 0);
   }
 }
 /* 0x405a20, action callback: stands up with the animation a->u.name */
@@ -2548,7 +2550,7 @@ void ch_ActStandUp(CHACTION *a) {
   }
   a->started |= 1;
   if (!a->count) {
-    if (!(ch->flags.all & 0x10)) {
+    if (!ch_Flag(ch, CH_SITTING)) {
       ch_RemoveAction(a);
       return;
     }
@@ -2571,7 +2573,7 @@ int ch_StandUp(CHARACTER *ch, char *name) {
   CHACTION *a;
 
   /* the port's: the shared code sees the body as its presentation found it */
-  if (!((ch_Routed(ch) ? ch->flags.all : ch_SharedFlags(ch)) & 0x10))
+  if (!((ch_Routed(ch) ? ch->flags : ch_SharedFlags(ch)) & CH_SITTING))
     return 0;
   a = ch_NewAction(ch);
   if (!a)
@@ -2621,7 +2623,7 @@ void ch_ActUsingGate(CHACTION *a) {
   d3if_SelectScene(cur, 1);
   /* the port's: a shared body's fade whatever its model's state here; in the town by its shared visibility, where
      its model's type follows the low-poly swap (ch_UpdateLowPoly, the camera's distance) */
-  if (ch_SharedInterior(ch) || (ch_InTown(ch) ? !ch->flags.hidden : ch->obj->type != 1))
+  if (ch_SharedInterior(ch) || (ch_InTown(ch) ? !ch_Flag(ch, CH_HIDDEN) : ch->obj->type != 1))
     ch_InsertAction(ch, a, 0x38, 0);
   b = ch_InsertAction(ch, a, 0x33, a->u.obj.scene, a->u.obj.group,
                       a->moveScriptGroup);
@@ -2857,7 +2859,7 @@ void ch_ActPlayOnce(CHACTION *a) {
   if (!a->count) {
     ch->slot = ch_AttachAni(ch, a->u.name, 1);
     if (ch->slot) {
-      ch->flags.all |= 2;
+      ch_SetFlag(ch, CH_HOLD_ANIM, 1);
       ch->slot->flags.b[0] = 1;
       ch->slot->rootFlags &= ~3;
       ch->slot->flags.b[1] |= 0x10;
@@ -3870,7 +3872,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   ch->morph = 0;
   ch->slot = 0;
   ch->speedScale = 1.0f;
-  a->ch->flags.all &= ~8;
+  ch_SetFlag(a->ch, CH_WALKING, 0);
   a->u.walk.path = 0;
   a->u.walk.started = 0;
   a->u.walk.retryAt = -1;
@@ -3885,7 +3887,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     a->u.walk.target = ch_FindNamed(a->u.walk.tname, a->ch->local || ch_Display());
   if (!d3_GetHeightAt(h, &a->ch->obj->pos, &x, &z, &y)) {
     if (ch_MarkWalkErrors)
-      a->ch->flags.bytes.lo |= 8;
+      ch_SetFlag(a->ch, CH_WALKING, 1);
     if (a->u.walk.path) {
       mem_Free(a->u.walk.path);
       a->u.walk.path = 0;
@@ -3914,7 +3916,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   if (path_Find(&ch_Path, h, x, z, ox, oz, ch->pathType) == 0xffff) {
     a->ch->pathState = 0;
     if (ch_MarkWalkErrors)
-      a->ch->flags.bytes.lo |= 8;
+      ch_SetFlag(a->ch, CH_WALKING, 1);
     if (a->u.walk.path) {
       mem_Free(a->u.walk.path);
       a->u.walk.path = 0;
