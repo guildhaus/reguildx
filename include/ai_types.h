@@ -1156,18 +1156,12 @@ typedef struct
               gm_WorkMinutesBetween counts from it) */
   char pad6e[2];
   int stage; /* 0x70, the stage the job has reached (sv_RefreshPanel shows progress only from a kind's timed stage on) */
-  struct HEEVSLOT *
-      slot; /* 0x74, of an event shown in the event bar its slot (he.h he_EventSlots_tbl), 0: none */
+  char pad74[4];
   unsigned char
       opts; /* 0x78, the event's options from its message: 2 posts it when due, 4 not started yet,
                8 shown in the event bar, 0x10 runs every frame (he.c) */
   char pad79[3];
-  char *
-      text; /* 0x7c, of a message box event 0x11 its text ("messagebox", cm.c), 0 at creation */
-  int textSize; /* 0x80, the size of that text (ls.c's loader reads it) */
-  int exSlot; /* 0x84, the cm slot cm_SendExSetHE gave the event (cm_GetSlotState asks it), -1: none */
-  struct HEGFXINFO *
-      gfx; /* 0x88, the gfx info shown over its object (he.h, he_CreateGfxInfo), 0: none */
+  char pad7c[0x10];
   union {
     int ids[8]; /* 0x8c, the message's ids[] */
     int helpers
@@ -1232,7 +1226,7 @@ typedef struct
           int reaperStep; /* 0xbc, the step of that search (mod 0x100) */
           int reaperLeft; /* 0xc0, the targets left to visit (reasoned: the run handler goes on while it is > 0) */
           int reaperPlaced; /* 0xc4, 1 once the object was created: reaperPos / reaperRot hold where */
-          struct D3OBJECT *reaper; /* 0xc8, the reaper object, 0: none */
+          char reaperPadc8[4];
           int reaperWcc; /* 0xcc, no use known */
           D3VECTOR reaperPos; /* 0xd0, the object's position (D3OBJECT.pos) */
           int reaperWdc; /* 0xdc, no use known */
@@ -1277,7 +1271,7 @@ typedef struct
         { /* 0xac, of the harvest event (its alloc handler 0x55d490, run handler 0x55d5c0) */
           int harvestBld; /* 0xac, the id of the building whose vegetation map (AIBLD.plants) holds the plant */
           int harvestWorker; /* 0xb0, the worker's netId (gm_FindChar), the spot "sp_%i" of its cutscene */
-          int harvestScript; /* 0xb4, the id of the running cutscene script, -1: none */
+          char harvestPadb4[4];
           int harvestPlant; /* 0xb8, the plant's id (veg_FindPlantId; unkb8) */
           unsigned short
               harvestType; /* 0xbc, the plant's type (G15PLANT.type) when the alloc handler took it */
@@ -1573,8 +1567,7 @@ typedef struct
       char researchPadb0[4];
       int researchGood; /* 0xb4, the goods prototype researched (gm_UpdateTechTree) */
       int researchObjId; /* 0xb8, the objId of the object the order made (the reply's AIOBJ.objId) */
-      void *researchAlwin; /* 0xbc, the 0x58-byte "f3_alwin_t:d" record ls_ReadEventTables allocates
-                              at it, 0 at the allocation */
+      char researchPadbc[4];
       int researchLimit;  /* 0xc0, the rounds waited for that object (0x20) */
       int researchRounds; /* 0xc4, the rounds since the order (one per minute) */
       int researchSlot; /* 0xc8, the send slot of the order (cm_SendExSellObject); the port's -1 once read, in the
@@ -1640,7 +1633,7 @@ typedef struct
     };
     struct
     { /* of the message box event 17 (he_AllocMessageBox / he_RunMessageBox); the
-         text is AIJOB.text (after its NUL the text to speak) */
+         text is HEEVENTTEXT.text (after its NUL the text to speak) */
       int msgBoxPic; /* 0xac, the picture of the window (he_OpenEventSlot) */
       int msgBoxBld; /* 0xb0, the quick jump's building id, -1: none */
       int msgBoxObj; /* 0xb4, the quick jump's object in it (sv_SelectPanelObject), -1: the building */
@@ -1648,8 +1641,7 @@ typedef struct
       char
           msgBoxSel; /* 0xbc, sv_SelectPanelObject's third argument (written by it) */
       char msgBoxPadbd[0x2f];
-      struct SBSAMPLE *
-          msgBoxVoice; /* 0xec, the spoken text's sample (snd_QueueVoice), 0: none */
+      char msgBoxPadec[4];
       unsigned char
           msgBoxFlags; /* 0xf0, 1 big, 2 quick jump, 4 cutscene, 8 activate, 0x10 speak, 0x20 history, 0x40 help */
     };
@@ -2253,7 +2245,7 @@ typedef struct
     struct {                /* of the meeting scene object event 0x91 (its alloc
                                handler he_AllocMeetingScene and run handler 0x5726b0) */
       int meetScenePartner; /* 0xac, the id of the partner event 0x90 the scene is shown for */
-      int meetSceneObj; /* 0xb0, the handle of the scene object the event keeps, -1: none */
+      char meetScenePadb0[4];
       int meetSceneKind; /* 0xb4, the meeting kind: 2 / 1 / other loads the big / middle / small script */
     };
     struct
@@ -2390,9 +2382,7 @@ typedef struct
     struct { /* of the effect event 0x76 (he_StartEffectEvent / he_RunEffectEvent; the effect
                 message 0x76's words 0x54 further) */
       int effectBld; /* 0xac, the id of the building the effect is shown on (AIMSG.effect.target) */
-      struct D3PARTSYS *
-          effectObj; /* 0xb0, the effect's particle system, 0: none yet (its alloc handler 0x54fb50 clears
-                        it; ls.c clears it on load) */
+      char effectPadb0[4];
       AITIME effectEnd; /* 0xb4, the end time: now + the duration of effectGood */
       unsigned short
           effectGood; /* 0xc2, the Domizil table id (ai_FindUsableGood, AIMSG.effect.good) */

@@ -531,7 +531,7 @@ void he_AllocEvent9a(AIJOB *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     cm_SendExSetHE(0, e);
   }
-  e->exSlot = cm_SendExSetHE(-1, e);
+  he_View(e)->exSlot = cm_SendExSetHE(-1, e);
 }
 /* 0x56f050, the alloc of the event 0x9b (not while paused, flags +0x78 & 4): due = now +0x30 hours (0x4fe140), state 0
    scheduled (0x4c4c60).

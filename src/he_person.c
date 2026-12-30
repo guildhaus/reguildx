@@ -700,7 +700,7 @@ void he_AllocThreat(AIJOB *e) {
 
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   if (a == 0 || b == 0) {
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
@@ -773,9 +773,9 @@ static void he_DenounceWindow(AIJOB *e) {
   AICHAR *q = gm_FindChar(e->trialSeats[1]);
 
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0 || p == 0 || q == 0)
+  if (he_View(e)->slot == 0 || p == 0 || q == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText(TXT_MN_ANSCHWAERZEN_EVENT_MITTLER, q->id, p->id);
   snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_20", 0);
 }
@@ -1047,9 +1047,9 @@ static void he_FeastInvitationWindow(AIJOB *e) {
   if (master == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
+  d2_SetForm(he_View(e)->slot->win, 0);
   if (e->inviteFrom == 0)
     io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG, bld->owner, cand->id, &e->inviteWhen, bld, master->id, cand->id);
   else
@@ -1828,11 +1828,11 @@ void he_AllocRaid(AIJOB *e) {
   if (gm_BuildQuery(1, 1, e->raidTarget) == 0) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0, 1);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
   }
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 0, 1);
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x5461c0, a Ghidra miss (disassembled): the run handler of the raid event 0x44 ("Razzia"; the raiders are ids[],
    the buildings raidTarget / raidStart). It waits for the event's cm send slot (exSlot); stage -2 (left) runs
@@ -1874,7 +1874,7 @@ void he_RunRaid(AIJOB *e) {
     if (b == 0 || b->owner == 0xffff) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     for (i = 0; i < 8; i++) {
@@ -1891,7 +1891,7 @@ void he_RunRaid(AIJOB *e) {
     }
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 1:
     home = gm_BuildQuery(1, 1, e->raidStart);
@@ -1901,7 +1901,7 @@ void he_RunRaid(AIJOB *e) {
     if (o == 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     for (i = 0; i < 8; i++) {
@@ -1922,7 +1922,7 @@ void he_RunRaid(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 2:
     if ((e->opts == 0) & 2)
@@ -1940,9 +1940,9 @@ void he_RunRaid(AIJOB *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
     if (idle)
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
     else
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 3:
     b = gm_BuildQuery(1, 1, e->raidTarget);
@@ -1957,7 +1957,7 @@ void he_RunRaid(AIJOB *e) {
     if (b == 0 || b->owner == 0xffff) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     c = &ai_Chars[b->owner];
@@ -2330,13 +2330,13 @@ static void he_DuelChallengeWindow(AIJOB *e) {
   if (p == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Special\\Beleidigung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
   if (ai_GameState != 2)
     sb_PlaySample(snd_SystemBank, "NeueMessage_s_01", 1, 0x3f, 0x7f, 0, 0);
-  d2_SetForm(e->slot->win, 1);
+  d2_SetForm(he_View(e)->slot->win, 1);
   io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER_UEBERSCHRIFT);
-  d2_SetForm(e->slot->win, 2);
+  d2_SetForm(he_View(e)->slot->win, 2);
   row.rec = p;
   if (ai_AmountRowStatus(&row) != 0) {
     ai_DrawAmountRow(d2_LastWindowPtr->w / 2 - 0x28, 0, d2_LastWindow, &row);
@@ -2344,7 +2344,7 @@ static void he_DuelChallengeWindow(AIJOB *e) {
     d2_Objs_ptr[row.ctl[0]].style = 3;
     d2_Objs_ptr[row.ctl[0]].user = row.rec;
   }
-  d2_SetForm(e->slot->win, 3);
+  d2_SetForm(he_View(e)->slot->win, 3);
   io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, insult->insultOccasion, p->id, insult->insultText, p->id);
 }
 
@@ -2407,7 +2407,7 @@ void he_AllocInsult(AIJOB *e) {
   AMTOFFICE seat;
   int place, district, amt;
 
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 6;
@@ -2615,7 +2615,7 @@ void he_AllocIntimidate(AIJOB *e) {
   char text[0x400];
   AICHAR *a, *b;
 
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
   b = gm_FindChar(e->partner2);
@@ -2774,9 +2774,9 @@ void he_RunTownFestival(AIJOB *ev) {
 /* the window of the donation 0x54 (he.h HEWINDOW): the news 0x10b1 with the character and the fee */
 static void he_DonationWindow(AIJOB *e) {
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_H2_SPENDE_ANSEHEN, e->chr, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
 }
@@ -2822,9 +2822,9 @@ void he_AllocInvestmentOffer(AIJOB *e) { e->end = e->start; }
 /* the window of the investment offer 0x55 (he.h HEWINDOW): the news 0x10b4 with the character and the fee */
 static void he_InvestmentOfferWindow(AIJOB *e) {
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_H2_BETEILIGUNG, e->chr, e->investmentFee);
 }
@@ -3048,7 +3048,7 @@ void he_RunPreventEscort(AIJOB *e) {
       return;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
   he_FreeEvent(e);
@@ -3513,14 +3513,14 @@ void he_BeginPlague(AIJOB *e) {
             he_SpawnedCarrier(cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST"));
       p->plagueHome = b->id;
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(0, e);
+      he_View(e)->exSlot = cm_SendExSetHE(0, e);
       ai_PlagueNews();
       return;
     }
     n--;
     i = (i + 1) % 0x100;
   } while (n != 0);
-  e->exSlot = cm_SendExSetHE(-1, e);
+  he_View(e)->exSlot = cm_SendExSetHE(-1, e);
 }
 
 void ai_PlagueMessage(struct AICHAR *c, void *bld);
@@ -3535,14 +3535,14 @@ void he_StartPlague(AIJOB *e) {
   while (found != 0) {
     if (found != e) {
       e->end = ai_Clock;
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     found = he_NextEvent();
   }
   e->stage = 5;
   e->end = e->start;
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   cm_SendExSetHE(5, e);
 }
 /* 0x54a020, a Ghidra miss (disassembled; 1720 B): the run handler of the plague event 0x59 ("Pest"): stage -1 / -2
@@ -3586,14 +3586,14 @@ void he_RunPlague(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+  if (he_View(e)->exSlot != -1 && cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
     return;
   if (e->stage == 5)
     he_BeginPlague(e);
   switch (e->stage) {
   case 0:
     gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     break;
   case 1:
     n = 0x100;
@@ -3616,7 +3616,7 @@ void he_RunPlague(AIJOB *e) {
     p->plagueWalk = (p->plagueStep + k) % 0x100;
     if (o == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, (intptr_t)"EvtPest: next target = %G", o);
@@ -3633,13 +3633,13 @@ void he_RunPlague(AIJOB *e) {
     }
     gm_AddTime(&e->end, 0, n > 0 ? 5 : 0x14, 0);
     p->plagueTarget = o->id;
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     break;
   case 2:
     gm_FindById(&o, 0, 0, p->plagueTarget);
     gm_AddTime(&e->end, 0, 5, 0);
     if (o == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     for (i = 0; i < 4; i++) {
@@ -3647,7 +3647,7 @@ void he_RunPlague(AIJOB *e) {
       if (c != 0 && sv_IsAtDoor(c, o) == 0) {
         e->stage = 2;
         gm_AddTime(&e->end, 0, 5, 0);
-        e->exSlot = cm_SendExSetHE(2, e);
+        he_View(e)->exSlot = cm_SendExSetHE(2, e);
         return;
       }
     }
@@ -3699,7 +3699,7 @@ void he_RunPlague(AIJOB *e) {
     if (--p->plagueLeft <= 0) {
       gm_FindById(&o, 0, 0, p->plagueHome);
       if (o == 0) {
-        e->exSlot = cm_SendExSetHE(-1, e);
+        he_View(e)->exSlot = cm_SendExSetHE(-1, e);
         return;
       }
       n = 0;
@@ -3714,16 +3714,16 @@ void he_RunPlague(AIJOB *e) {
         carrier++;
       }
       gm_AddTime(&e->end, 0, n > 0 ? 1 : 10, 0);
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     break;
   case 3:
     gm_AddTime(&e->end, 0, 5, 0);
     gm_FindById(&o, 0, 0, p->plagueHome);
     if (o == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     for (i = 0; i < 4; i++) {
@@ -3731,11 +3731,11 @@ void he_RunPlague(AIJOB *e) {
       if (c != 0 && sv_IsAtDoor(c, o) == 0) {
         e->stage = 3;
         gm_AddTime(&e->end, 0, 5, 0);
-        e->exSlot = cm_SendExSetHE(3, e);
+        he_View(e)->exSlot = cm_SendExSetHE(3, e);
         return;
       }
     }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     break;
   }
 }
@@ -3960,9 +3960,9 @@ static void he_ProtectionAskWindow(AIJOB *e) {
   if (p == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_SCHUTZGELD", 0x5f3);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
+  d2_SetForm(he_View(e)->slot->win, 0);
   switch (ls_GetLanguage()) {
   case 0:
     io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->chr, p->protectionAmount, b);
@@ -4018,12 +4018,12 @@ void he_RunProtectionAsk(AIJOB *e) {
 void he_StartProtection(AIJOB *e) {
   AIJOB *p = e;
 
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   p->protectionAnswer = -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 2, 0);
   e->stage = 1;
-  e->exSlot = cm_SendExSetHE(1, e);
+  he_View(e)->exSlot = cm_SendExSetHE(1, e);
 }
 /* 0x54b1e0, a Ghidra miss: the run handler of the protection money event 0x62 ("Schutzgeld", AIJOB.protection*: the
    collector +0xac, the victim building +0xb0, the amount, the answer, the collector's home building and room).
@@ -4062,7 +4062,7 @@ void he_RunProtection(AIJOB *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
     e->stage = -1;
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
   switch (e->stage) {
@@ -4073,14 +4073,14 @@ void he_RunProtection(AIJOB *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 10, 0);
     e->stage = 2;
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 2:
     if (c->scene->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     e->protectionAmount = (int)((float)gm_EquipmentValue(b, 100) * 0.065f);
@@ -4100,7 +4100,7 @@ void he_RunProtection(AIJOB *e) {
       gm_AddTime(&e->end, 3, 0, 0);
       e->stage = 3;
       e->protectionAnswer = 2;
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
     e->end = ai_Clock;
@@ -4113,7 +4113,7 @@ void he_RunProtection(AIJOB *e) {
       e->protectionAnswer = util_Random(2);
     else
       e->protectionAnswer = 1;
-    e->exSlot = cm_SendExSetHE(3, e);
+    he_View(e)->exSlot = cm_SendExSetHE(3, e);
     return;
   case 3:
     if (e->protectionAnswer == 1) {
@@ -4129,7 +4129,7 @@ void he_RunProtection(AIJOB *e) {
       e->start = ai_Clock;
       gm_AddTime(&e->end, 0x30, 0, 0);
       e->stage = 4;
-      e->exSlot = cm_SendExSetHE(4, e);
+      he_View(e)->exSlot = cm_SendExSetHE(4, e);
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 1, b->owner, b,
                  e->protectionAmount);
       he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_84");
@@ -4139,7 +4139,7 @@ void he_RunProtection(AIJOB *e) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 4;
-      e->exSlot = cm_SendExSetHE(4, e);
+      he_View(e)->exSlot = cm_SendExSetHE(4, e);
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 2, b->owner, b);
       he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_85");
       return;
@@ -4147,7 +4147,7 @@ void he_RunProtection(AIJOB *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
     e->stage = 4;
-    e->exSlot = cm_SendExSetHE(4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(4, e);
     txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 3, b->owner, b);
     he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_85");
     return;
@@ -4164,7 +4164,7 @@ void he_RunProtection(AIJOB *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
     e->stage = -1;
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -4284,7 +4284,7 @@ void he_StartCountryPatrol(AIJOB *e) {
   e->start = ai_Clock;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54bec0, a Ghidra miss: the run handler of the patrol gathering event 0x65 ("Patrol", AIJOB.gathering*: the figures
    ids[0..5] gather at the scene object named place). Freed (stage -2) it frees a not yet started event, else it
@@ -4333,27 +4333,27 @@ void he_RunCountryPatrol(AIJOB *e) {
       }
     }
     gm_AddTime(&e->end, 0, 5, 0);
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     return;
   case 1:
     for (i = 0; i < 6; i++) {
       c = gm_FindChar(e->ids[i]);
       if (c != 0 && c->scene != 0 && c->scene->actions != 0) {
         gm_AddTime(&e->end, 0, 4, 0);
-        e->exSlot = cm_SendExSetHE(1, e);
+        he_View(e)->exSlot = cm_SendExSetHE(1, e);
         return;
       }
     }
     e->start = ai_Clock;
     gm_AddTime(&e->end, 0, 10, 0);
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 2:
     giveUp = e->start;
     gm_AddTime(&giveUp, 0x18, 0, 0);
     if (gm_CompareTime(&ai_Clock, &giveUp) > 0) {
       gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(5, e);
+      he_View(e)->exSlot = cm_SendExSetHE(5, e);
       return;
     }
     q = he_FindEvent(1, 0, HE_UEBERFALL);
@@ -4403,7 +4403,7 @@ void he_RunCountryPatrol(AIJOB *e) {
         g->gatheringParty = made != 0 ? made->id : -1;
         e->stage = 3;
         gm_AddTime(&e->end, 0, 10, 0);
-        e->exSlot = cm_SendExSetHE(3, e);
+        he_View(e)->exSlot = cm_SendExSetHE(3, e);
         return;
       }
     }
@@ -4417,19 +4417,19 @@ void he_RunCountryPatrol(AIJOB *e) {
       he_CharacterBehavior(e, &pos.v);
     }
     d3if_SelectScene(scene, 1);
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 3:
     gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(g->gatheringParty == -1 ? 5 : 4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(g->gatheringParty == -1 ? 5 : 4, e);
     return;
   case 4:
     gm_AddTime(&e->end, 0, 5, 0);
     if (cm_PartyById(g->gatheringParty) != 0) {
-      e->exSlot = cm_SendExSetHE(4, e);
+      he_View(e)->exSlot = cm_SendExSetHE(4, e);
       return;
     }
-    e->exSlot = cm_SendExSetHE(5, e);
+    he_View(e)->exSlot = cm_SendExSetHE(5, e);
     return;
   case 5:
     for (id = e->ids, k = 6; k != 0; k--, id++) {
@@ -4446,7 +4446,7 @@ void he_RunCountryPatrol(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -4708,10 +4708,10 @@ static void he_TitleCeremonyWindow(AIJOB *e) {
     he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL", 0x5fd);
   else
     he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL_ANDERE", 0x5fe);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_CentreViewWindows(e->slot->win);
-  d2_SetForm(e->slot->win, 1);
+  d2_CentreViewWindows(he_View(e)->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 1);
   if (c == own) {
     if (t->titleTitle == 9)
       io_PrintText(TXT_NEW_TITEL_REICHSFUERST, &e->start);
@@ -4800,7 +4800,7 @@ static void he_TitleCeremonyWindow(AIJOB *e) {
     else if (t->titleTitle == 9)
       snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_04", -1, 100);
   }
-  d2_SetForm(e->slot->win, 2);
+  d2_SetForm(he_View(e)->slot->win, 2);
   io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
 }
 
@@ -5014,10 +5014,10 @@ static void he_SkillUpWindow(AIJOB *e) {
   AIJOB *s = e;
 
   he_OpenEventSlot(e, 0, 0, "SPECIAL\\TALENT_STUFE", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_CentreViewWindows(e->slot->win);
-  d2_SetForm(e->slot->win, 1);
+  d2_CentreViewWindows(he_View(e)->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 1);
   io_PrintText(TXT_SKILLMSG_HEAD);
   io_PrintText(s->skillUpVariant + s->skillUpSkill * 6 + TXT_SKILLMSG_TAL0);
   snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
@@ -5031,7 +5031,7 @@ static void he_SkillUpWindow(AIJOB *e) {
     snd_QueueVoice(-8, 0, "_TALENT_MAX", s->skillUpSkill, 100);
   }
   snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
-  d2_SetForm(e->slot->win, 2);
+  d2_SetForm(he_View(e)->slot->win, 2);
   io_PrintText(TXT_SKILLMSG_CMD);
 }
 
@@ -5068,7 +5068,7 @@ void he_StartBard(AIJOB *e) {
   b->bardRec = (unsigned short)hmt_RecordCount();
   b->bardScript = -1;
   e->end = ai_Clock;
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54da80, the run handler of the bard event: stage 0 draws the song's subject (an hmt record and its text) and
    sets the due clock 3 + random(4) ahead at 10:00; stage 1 shows the news 0x1e29 to every player figure (kinds 6 /
@@ -5089,9 +5089,9 @@ void he_RunBard(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+  if (he_View(e)->exSlot != -1 && cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
     return;
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   switch (e->stage) {
   case 0:
     b->bardRec = hmt_RandomSong(b->bardRec);
@@ -5101,7 +5101,7 @@ void he_RunBard(AIJOB *e) {
     e->end.hour = 0xa;
     e->end.min = 0;
     cm_SendExSetHE(1, e);
-    e->exSlot = -1;
+    he_View(e)->exSlot = -1;
     return;
   case 1:
     txt_Format(text, TXT_GEDICHT_MSG);
@@ -5111,7 +5111,7 @@ void he_RunBard(AIJOB *e) {
         he_Notice(ai_Chars[i].netId, e->id, text, 0, 0x601, "");
     }
     gm_AddTime(&e->end, 0, 5, 0);
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 2:
     e->end = ai_Clock;
@@ -5135,9 +5135,9 @@ void he_RunBard(AIJOB *e) {
         d3if_SelectScene(scene, 1);
       }
       e->stage = 2;
-      if (e->gfx != 0 && (ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) != 0) {
-        he_FreeGfxInfo(e->gfx);
-        e->gfx = 0;
+      if (he_View(e)->gfx != 0 && (ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) != 0) {
+        he_FreeGfxInfo(he_View(e)->gfx);
+        he_View(e)->gfx = 0;
       }
       return;
     }
@@ -5155,12 +5155,12 @@ void he_RunBard(AIJOB *e) {
     e->end.year++;
     e->end.hour = 6;
     e->end.min = 0;
-    if (e->gfx != 0) {
-      he_FreeGfxInfo(e->gfx);
-      e->gfx = 0;
+    if (he_View(e)->gfx != 0) {
+      he_FreeGfxInfo(he_View(e)->gfx);
+      he_View(e)->gfx = 0;
     }
-    e->exSlot = cm_SendExSetHE(0, e);
-    e->exSlot = -1;
+    he_View(e)->exSlot = cm_SendExSetHE(0, e);
+    he_View(e)->exSlot = -1;
     return;
   }
 }
@@ -5176,7 +5176,7 @@ void he_StartPopulation(AIJOB *e) {
   e->end = ai_Clock;
   p->populationCount = 0;
   p->populationChance = 0.0f;
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54dec0, the run handler of the population event: stage 1 rates the town (ord_GetStatistics: the free room
    (sumA - chars) / sumA, the share without a home col[3]): few homeless (< 0.1) -> stage 2, newcomers; many
@@ -5205,7 +5205,7 @@ void he_RunPopulation(AIJOB *e) {
     p->populationStep = 0.0f;
     p->populationCount = 0;
     gm_AddTime(&e->end, 0, 0, 5);
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     break;
   case 1:
     ord_GetStatistics(&st);
@@ -5215,25 +5215,25 @@ void he_RunPopulation(AIJOB *e) {
     gm_AddTime(&e->end, 1, 0, 0);
     if (st.col[3] < 0.1) {
       p->populationChance = (2.0f - st.score) * p->populationChance;
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       break;
     }
     if (st.col[3] > 0.3) {
       p->populationChance =
           (float)fabs((st.score + 1.0f) * p->populationChance);
       p->populationStep = (float)fabs(p->populationStep);
-      e->exSlot = cm_SendExSetHE(6, e);
+      he_View(e)->exSlot = cm_SendExSetHE(6, e);
       break;
     }
     e->end = ai_Clock;
     e->end.hour = 0xf;
-    e->exSlot = cm_SendExSetHE(7, e);
+    he_View(e)->exSlot = cm_SendExSetHE(7, e);
     break;
   case 2:
     if (ai_Clock.hour >= 0x14) {
       e->end = ai_Clock;
       e->end.min++;
-      e->exSlot = cm_SendExSetHE(7, e);
+      he_View(e)->exSlot = cm_SendExSetHE(7, e);
       return;
     }
     if (util_RandomF() > p->populationChance) {
@@ -5244,13 +5244,13 @@ void he_RunPopulation(AIJOB *e) {
         p->populationNewcomer = c->netId;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 0, 1);
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       break;
     }
     p->populationChance -= p->populationStep;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_View(e)->exSlot = cm_SendExSetHE(2, e);
     break;
   case 3:
     /* the original waited here for the creation's slot; a refused one went on as no newcomer */
@@ -5261,7 +5261,7 @@ void he_RunPopulation(AIJOB *e) {
     if (c == 0) {
       gm_AddTime(&e->end, 1, 0, 0);
       p->populationNewcomer = -1;
-      e->exSlot = cm_SendExSetHE(6, e);
+      he_View(e)->exSlot = cm_SendExSetHE(6, e);
       return;
     }
     found = 0;
@@ -5287,13 +5287,13 @@ void he_RunPopulation(AIJOB *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
     p->populationCount++;
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     break;
   case 6:
     if (ai_Clock.hour >= 0x14) {
       e->end = ai_Clock;
       e->end.min++;
-      e->exSlot = cm_SendExSetHE(7, e);
+      he_View(e)->exSlot = cm_SendExSetHE(7, e);
       return;
     }
     if (util_RandomF() > p->populationChance) {
@@ -5312,13 +5312,13 @@ void he_RunPopulation(AIJOB *e) {
       p->populationNewcomer = -1;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 0x1e, 0);
-      e->exSlot = cm_SendExSetHE(1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(1, e);
       return;
     }
     p->populationChance -= p->populationStep;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
-    e->exSlot = cm_SendExSetHE(6, e);
+    he_View(e)->exSlot = cm_SendExSetHE(6, e);
     break;
   case 7:
     b = 0;
@@ -5357,16 +5357,16 @@ void he_RunPopulation(AIJOB *e) {
       e->end.year++;
       e->end.min = 0;
       e->end.hour = 6;
-      e->exSlot = cm_SendExSetHE(0, e);
+      he_View(e)->exSlot = cm_SendExSetHE(0, e);
       break;
     }
     if (e->end.hour < 0xf) {
       e->end = ai_Clock;
       e->end.min++;
-      e->exSlot = cm_SendExSetHE(0, e);
+      he_View(e)->exSlot = cm_SendExSetHE(0, e);
       break;
     }
-    e->exSlot = cm_SendExSetHE(7, e);
+    he_View(e)->exSlot = cm_SendExSetHE(7, e);
     break;
   }
 }
@@ -5613,13 +5613,13 @@ void he_StartDarkCorner(AIJOB *e) {
   gm_AddTime(&e->end, 0, 1, 0);
   for (o = he_FindEvent(1, 0, HE_DUNKLE_ECKE); o != 0; o = he_NextEvent()) {
     if (o->id != e->id && o->darkCornerVictim == d->darkCornerVictim) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
   }
   gm_FindById(&bld, 0, 0, d->darkCornerVictim);
   if (bld == 0 || (jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE)) == 0) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
   {
@@ -5632,7 +5632,7 @@ void he_StartDarkCorner(AIJOB *e) {
   }
   cm_BeginGroup("Dunkle Ecke");
   slot = cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, bld->id, -1, 0, 0, 0, "DunkleEcke");
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
   cm_EndGroup("Dunkle Ecke");
   c = slot != -1 ? (AICHAR *)cm_GetSlotValue(slot) : 0;
   if (c != 0)
@@ -5700,11 +5700,11 @@ void he_RunDarkCorner(AIJOB *e) {
   case 0:
     if (gm_FindChar(d->darkCornerCarrier) != 0) {
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(1, e);
       return;
     }
     gm_AddTime(&e->end, 0x18, 0, 0);
-    e->exSlot = cm_SendExSetHE(4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(4, e);
     return;
   case 1:
     idx = d->darkCornerCursor;
@@ -5728,7 +5728,7 @@ void he_RunDarkCorner(AIJOB *e) {
     d->darkCornerCursor = (d->darkCornerStep + idx) % 0x100;
     if (bld == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, (intptr_t)"Dunkle Ecke: next target = %G", bld);
@@ -5738,29 +5738,29 @@ void he_RunDarkCorner(AIJOB *e) {
       cm_SendChrGotoBuilding(c->netId, bld->id, -1, 0, 1, "Dunkle Ecke");
       gm_AddTime(&e->end, 0, 5, 0);
       d->darkCornerTarget = bld->id;
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 2:
     gm_FindById(&bld, 0, 0, d->darkCornerTarget);
     gm_AddTime(&e->end, 0, 5, 0);
     if (bld == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     c = gm_FindChar(d->darkCornerCarrier);
     if (c == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (sv_IsAtDoor(c, bld) == 0) {
       e->stage = 2;
       gm_AddTime(&e->end, 0, 5, 0);
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     d->darkCornerSteps--;
@@ -5773,30 +5773,30 @@ void he_RunDarkCorner(AIJOB *e) {
       d->darkCornerSteps = 0;
     gm_FindById(&bld, 0, 0, d->darkCornerVictim);
     if (bld == 0 || bld->owner == 0xffff) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (d->darkCornerSteps <= 0) {
       cm_SendChrStop(c->netId);
       cm_SendChrGotoBuilding(c->netId, bld->id, d->darkCornerRoom, 0, 0,
                              "Dunkle Ecke");
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     return;
   case 3:
     gm_AddTime(&e->end, 0, 5, 0);
     gm_FindById(&bld, 0, 0, d->darkCornerVictim);
     if (bld == 0 || bld->owner == 0xffff) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     c = gm_FindChar(d->darkCornerCarrier);
     if (c != 0 && sv_IsAtDoor(c, bld) == 0) {
       e->stage = 3;
       gm_AddTime(&e->end, 0, 5, 0);
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
     d->darkCornerLoot = MAX(MIN(d->darkCornerLoot, 3), 0);
@@ -5824,12 +5824,12 @@ void he_RunDarkCorner(AIJOB *e) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
       he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
     }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     break;
   case 4:
     gm_FindById(&bld, 0, 0, d->darkCornerVictim);
     if (bld == 0 || bld->owner == 0xffff) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     d->darkCornerLoot = 0;
@@ -5862,7 +5862,7 @@ void he_RunDarkCorner(AIJOB *e) {
       he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
     }
     e->end = ai_Clock;
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -5878,7 +5878,7 @@ void he_StartEffectEvent(AIJOB *e) {
     if (d->minutes != 0) {
       e->effectEnd = ai_Clock;
       gm_AddTime(&e->effectEnd, 0, d->minutes, 0);
-      e->effectObj = 0;
+      he_View(e)->effectObj = 0;
       e->stage = 0;
       return;
     }
@@ -5941,9 +5941,9 @@ static void he_ShowEffect(AIJOB *e) {
   scene = d3_CurrentScene;
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (e->effectGood == ob_KROETENSCHLEIM)
-    e->effectObj = he_CreateSmokeEffect(bld);
+    he_View(e)->effectObj = he_CreateSmokeEffect(bld);
   else if (e->effectGood == ob_UNKENDUNK)
-    e->effectObj = he_CreatePointsEffect(bld);
+    he_View(e)->effectObj = he_CreatePointsEffect(bld);
   d3if_SelectScene(scene, 1);
 }
 
@@ -5977,15 +5977,15 @@ void he_RunEffectEvent(AIJOB *e) {
     return;
   case 1:
     if (gm_CompareTime(&ai_Clock, &e->effectEnd) == 1) {
-      if (e->effectObj != 0 && mem_IsValid(e->effectObj) != 0) {
-        e->effectObj->spawnCount = 0;
-        e->effectObj->callback = he_EffectRunOutCB;
+      if (he_View(e)->effectObj != 0 && mem_IsValid(he_View(e)->effectObj) != 0) {
+        he_View(e)->effectObj->spawnCount = 0;
+        he_View(e)->effectObj->callback = he_EffectRunOutCB;
       }
-      e->effectObj = 0;
+      he_View(e)->effectObj = 0;
       e->stage = 2;
       return;
     }
-    if (e->effectObj == 0)
+    if (he_View(e)->effectObj == 0)
       he_ShowEffect(e);
     return;
   case 2:
@@ -5994,10 +5994,10 @@ void he_RunEffectEvent(AIJOB *e) {
   case -2:
   case -1:
     gm_FindById(&bld, 0, 0, e->effectBld);
-    if (e->effectObj != 0 && mem_IsValid(e->effectObj) != 0) {
+    if (he_View(e)->effectObj != 0 && mem_IsValid(he_View(e)->effectObj) != 0) {
       scene = d3_CurrentScene;
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      par_Delete(e->effectObj);
+      par_Delete(he_View(e)->effectObj);
       d3if_SelectScene(scene, 1);
     }
     he_FreeEvent(e);
@@ -6113,7 +6113,7 @@ int he_CreateReaper(AIJOB *e) {
         dir.z = target.z - pos.z;
       }
       obj = d3_CreateObject(0, &pos.v, &rot.v, "Sensenmann");
-      e->reaper = obj;
+      he_View(e)->reaper = obj;
       if (obj != 0) {
         placed = e->reaperPlaced;
         e->reaperPlaced = 1;
@@ -6124,9 +6124,9 @@ int he_CreateReaper(AIJOB *e) {
         e->reaperPos.y = obj->pos.y;
         e->reaperPos.z = obj->pos.z;
         obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
-        e->reaper->stateFlags |= D3OF_TRANSIENT;
-        e->reaper->flags &= ~D3OF_INQUAD;
-        d3t_PlayAnim(e->reaper, "*sensenmann.baf", 1);
+        he_View(e)->reaper->stateFlags |= D3OF_TRANSIENT;
+        he_View(e)->reaper->flags &= ~D3OF_INQUAD;
+        d3t_PlayAnim(he_View(e)->reaper, "*sensenmann.baf", 1);
         /* the port's: a flight that goes on (the object made again after a load) keeps its clock, which counts the
            game's tick and comes with the save, so its next step covers the time since its last one as without the
            load; the original restarted it here, the step after a load moved nothing */
@@ -6158,17 +6158,17 @@ int he_MoveReaper(AIJOB *e) {
   int ret;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  if (e->reaper != 0 && e->reaper->info != 0 && e->reaper->info->mesh != 0) {
+  if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
         bld->object->info->mesh != 0) {
-      if (e->reaper->path != 0) {
+      if (he_View(e)->reaper->path != 0) {
         e->reaperClock = tb_GameTicks;
         d3if_SelectScene(scene, 1);
         return 1;
       }
       d3_PointToWorld(bld->object, &bld->object->pos, &target.v);
-      d3_PointToWorld(e->reaper, &e->reaper->pos, &at.v);
+      d3_PointToWorld(he_View(e)->reaper, &he_View(e)->reaper->pos, &at.v);
       dir.x = target.x - at.x;
       /* @original: the full difference, then flattened; the dead y difference
          reads at.y before dir.y's first store, which sets the fld order of
@@ -6212,13 +6212,13 @@ int he_MoveReaper(AIJOB *e) {
           target.x = step * dir.x * 0.1f + at.x;
           target.z = step * dir.z * 0.1f + at.z;
         }
-        e->reaperRot.x = e->reaper->rotation.x;
-        e->reaperRot.y = e->reaper->rotation.y;
-        e->reaperRot.z = e->reaper->rotation.z;
+        e->reaperRot.x = he_View(e)->reaper->rotation.x;
+        e->reaperRot.y = he_View(e)->reaper->rotation.y;
+        e->reaperRot.z = he_View(e)->reaper->rotation.z;
         e->reaperPos.x = target.x;
         e->reaperPos.y = target.y;
         e->reaperPos.z = target.z;
-        d3_SetObjectPos(e->reaper, &target.v);
+        d3_SetObjectPos(he_View(e)->reaper, &target.v);
       }
       d3if_SelectScene(scene, 1);
       return ret;
@@ -6237,20 +6237,20 @@ int he_AimReaper(AIJOB *e) {
   D3VECTOR4 target, at, dir;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  if (e->reaper != 0 && e->reaper->info != 0 && e->reaper->info->mesh != 0) {
+  if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
         bld->object->info->mesh != 0) {
       d3_PointToWorld(bld->object, &bld->object->pos, &target.v);
       target.y = target.y + bld->object->info->mesh->radius + 80.0f;
-      d3_PointToWorld(e->reaper, &e->reaper->pos, &at.v);
+      d3_PointToWorld(he_View(e)->reaper, &he_View(e)->reaper->pos, &at.v);
       dir.x = target.x - at.x;
       dir.y = target.y - at.y;
       dir.z = target.z - at.z;
-      d3_VecAngle2(&dir.v, &e->reaper->rotation);
-      e->reaperRot.x = e->reaper->rotation.x;
-      e->reaperRot.y = e->reaper->rotation.y;
-      e->reaperRot.z = e->reaper->rotation.z;
+      d3_VecAngle2(&dir.v, &he_View(e)->reaper->rotation);
+      e->reaperRot.x = he_View(e)->reaper->rotation.x;
+      e->reaperRot.y = he_View(e)->reaper->rotation.y;
+      e->reaperRot.z = he_View(e)->reaper->rotation.z;
       e->reaperPos.x = at.x;
       e->reaperPos.y = at.y;
       e->reaperPos.z = at.z;
@@ -6274,27 +6274,27 @@ int he_TurnReaper(AIJOB *e) {
   float angle;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  if (e->reaper != 0 && e->reaper->info != 0 && e->reaper->info->mesh != 0) {
+  if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
         bld->object->info->mesh != 0) {
       d3_PointToWorld(bld->object, &bld->object->pos, &target.v);
       target.y = target.y + bld->object->info->mesh->radius + 80.0f;
-      d3_PointToWorld(e->reaper, &e->reaper->pos, &at.v);
+      d3_PointToWorld(he_View(e)->reaper, &he_View(e)->reaper->pos, &at.v);
       dir.x = target.x - at.x;
       dir.y = target.y - at.y;
       dir.z = target.z - at.z;
-      d3_DirToWorld(e->reaper, &d3_ZAxis.v, &rot.v);
+      d3_DirToWorld(he_View(e)->reaper, &d3_ZAxis.v, &rot.v);
       angle = d3_VecAngle2(&rot.v, &dir.v);
-      if (e->reaper == 0) {
+      if (he_View(e)->reaper == 0) {
         d3if_SelectScene(scene, 1);
         return 0;
       }
-      rot.x = e->reaper->rotation.x;
-      rot.y = e->reaper->rotation.y;
-      rot.z = e->reaper->rotation.z;
+      rot.x = he_View(e)->reaper->rotation.x;
+      rot.y = he_View(e)->reaper->rotation.y;
+      rot.z = he_View(e)->reaper->rotation.z;
       rot.y = rot.y + angle;
-      d3t_PlaceObjectV(e->reaper, &at.v, &rot.v, 0x78, 8);
+      d3t_PlaceObjectV(he_View(e)->reaper, &at.v, &rot.v, 0x78, 8);
       d3if_SelectScene(scene, 1);
       return 1;
     }
@@ -6361,15 +6361,15 @@ void he_RunReaper(AIJOB *e) {
   int n, k, r;
 
   if (e->stage == -2 || e->stage == -1) {
-    if (e->reaper != 0)
-      d3if_Delete(e->reaper);
+    if (he_View(e)->reaper != 0)
+      d3if_Delete(he_View(e)->reaper);
     if (he_ReaperMusic != 0)
       cm_EndSpecialTrack();
     he_ReaperMusic = 0;
     he_FreeEvent(e);
     return;
   }
-  if (e->reaper == 0 && he_CreateReaper(e) == 0) {
+  if (he_View(e)->reaper == 0 && he_CreateReaper(e) == 0) {
     he_FreeEvent(e);
     if (he_ReaperMusic != 0)
       cm_EndSpecialTrack();
@@ -6600,7 +6600,7 @@ void he_StartWalk(AIJOB *e) {
   e->end = ai_Clock;
   e->end.hour = 0xb;
   e->end.min = 0;
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 
 /* 0x551340, steps one slot of the walk event 0x5512c0: a free slot gives 0; the character (gm_FindChar) walks to
@@ -6886,11 +6886,11 @@ void he_RunWalk(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+  if (he_View(e)->exSlot != -1 && cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
     return;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 5, 0);
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   n = 0;
   if (e->end.hour >= 0x11) {
     s = w->walkSlots;
@@ -6916,7 +6916,7 @@ void he_RunWalk(AIJOB *e) {
   }
   for (i = 0; i < 10; i++) {
     r = he_FillWalkSlot(&w->walkSlots[i], n, 0);
-    e->exSlot = r;
+    he_View(e)->exSlot = r;
     if (r != -1) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
@@ -7024,10 +7024,10 @@ void he_AllocExamQuestion(AIJOB *e) {
    the character */
 static void he_ExamQuestionWindow(AIJOB *e) {
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_CentreViewWindows(e->slot->win);
-  d2_SetForm(e->slot->win, 0);
+  d2_CentreViewWindows(he_View(e)->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_H2_BELAGERUNG_START, ai_Towns[ai_TownSlot].townName, e->chr);
 }
@@ -7125,7 +7125,7 @@ void he_RunExamOffer(AIJOB *e) {
 void he_StartDue(AIJOB *e) {
 
   e->end = e->start;
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 
 /* 0x552520, the run handler of the delay event 0x80 (its start handler he_StartDue): a negative stage or no day
@@ -7141,7 +7141,7 @@ void he_RunDelay(AIJOB *e) {
   d->delayDays = d->delayDays - 1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x5525a0, the run handler of the conversion event 0x81 (its alloc handler he_StartDue): while it has rounds and
    characters left, each round (a day apart) turns n = ceil(left / rounds) characters whose b00c (the kind the person
@@ -7182,13 +7182,13 @@ void he_RunConversion(AIJOB *e) {
   if (cnt < n) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
   cv->convertRounds--;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x5527c0, the stage-0 start handler of the skill-bonus event 0x82 (its run handler 0x552820; AIJOB.skillBonus*
    hold the bonus words): unless its option 4 says it is not started yet, the due clock is now + the
@@ -7393,10 +7393,10 @@ static void he_OfficeAwardWindow(AIJOB *e) {
     he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL", 0x5fd);
   else
     he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL_ANDERE", 0x5fe);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_CentreViewWindows(e->slot->win);
-  d2_SetForm(e->slot->win, 1);
+  d2_CentreViewWindows(he_View(e)->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 1);
   if (c == own) {
     char voice[0x200];
 
@@ -7460,7 +7460,7 @@ static void he_OfficeAwardWindow(AIJOB *e) {
       officeNews = TXT_NEW_AMT_REICHSMARSCHALL + 1;
     io_PrintText(officeNews, c->id, (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->awardOffice);
   }
-  d2_SetForm(e->slot->win, 2);
+  d2_SetForm(he_View(e)->slot->win, 2);
   io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
 }
 

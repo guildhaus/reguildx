@@ -1175,20 +1175,11 @@ static int ns_OutcomeRow(NSROW *r, int slot) {
 #define NS_EVT_GROUP_COUNTS                                                                                          \
   ((int)((offsetof(AIJOB, rank2Count) + sizeof(int) - offsetof(AIJOB, words14)) / sizeof(int)))
 
-/* the tail words that hold a pointer to an object of this machine's, or what only this machine's display sets: in
-   the tail as 0, whether set local; a post of the record (cm_ExSetHE) copies the sender's pointer to the others, so
-   the word itself is no state */
-static const struct {
-  unsigned char kind;
-  int offset; /* in AIJOB */
-} ns_EvtPtrs[] = {
-    {HE_SENSENMANN, offsetof(AIJOB, reaper)},          /* the reaper's scene object */
-    {HE_MESSAGEBOX, offsetof(AIJOB, msgBoxVoice)},     /* the spoken text's sample */
-    {HE_OBJEKT_BAUEN, offsetof(AIJOB, researchAlwin)}, /* the loader's record (ls_ReadEventTables) */
-    {HE_ERNTEN, offsetof(AIJOB, harvestScript)},       /* the cutscene where this machine shows the building */
-    {HE_TREFFEN_SZENE, offsetof(AIJOB, meetSceneObj)}, /* the meeting's fog script */
-    {HE_EFFEKT, offsetof(AIJOB, effectObj)},           /* the effect's emitter */
-};
+/* the scene and sound handles the record's view holds (he.h HEEVENTVIEW), one bit each */
+static unsigned int ns_EvtHandles(const HEEVENTVIEW *v) {
+  return (v->reaper != 0) | (v->msgBoxVoice != 0) << 1 | (v->harvestScript != -1) << 2 | (v->meetSceneObj != -1) << 3 |
+         (v->effectObj != 0) << 4;
+}
 
 /* a row of the errand table: an AI's errand */
 static int ns_EvtIsErrand(const AIJOB *e) { return he_IsSharedErrand(e->kind); }
@@ -1206,18 +1197,12 @@ static const char *const ns_WorkClockNames[4] = {"workClock.year", "workClock.ho
 
 /* the tail's word index k as netsum_diff names it: tail[k] at AIJOB + 0xac + 4k (src/zig/netsum.zig evt_words) */
 static void ns_EvtRow(NSROW *r, const AIJOB *e) {
+  const HEEVENTVIEW *v = he_View(e);
+  const HEEVENTTEXT *text = he_Text(e);
   int tail[NS_EVT_TAIL_WORDS], w14[NS_EVT_W14_WORDS];
-  int ptrs = 0, k, w;
 
   memcpy(w14, e->words14, sizeof(w14));
   memcpy(tail, e->tail, sizeof(tail));
-  for (k = 0; k < (int)(sizeof(ns_EvtPtrs) / sizeof(ns_EvtPtrs[0])); k++) {
-    if (ns_EvtPtrs[k].kind != e->kind)
-      continue;
-    w = (ns_EvtPtrs[k].offset - (int)offsetof(AIJOB, tail)) / (int)sizeof(int);
-    ptrs |= (tail[w] != 0) << k;
-    tail[w] = 0;
-  }
   ns_Int(r, "id", e->id);
   if (he_KindShared((unsigned char)e->kind))
     ns_Int(r, "slot", (int)(e - he_Evts));
@@ -1230,7 +1215,7 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Clock(r, ns_StartNames, &e->start);
   ns_Clock(r, ns_EndNames, &e->end);
   ns_Clock(r, ns_WorkClockNames, &e->workClock);
-  ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
+  ns_Hex(r, "text", text->text != 0 ? ns_Fnv32(text->text, text->size) : 0);
   if (ns_EvtIsErrand(e)) {
     /* its group: the members and their rank counts (Table.errand in src/zig/netsum.zig), alike where its
        business's masters run on every machine (ai.c ai_BuildingMastersShared) */
@@ -1244,13 +1229,11 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
     ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
   }
   ns_Ints(r, "tail", tail, NS_EVT_TAIL_WORDS);
-  /* local: its cm send slot, its place in the event bar and its gfx info (each machine's display), the pointers of
-     the tail */
   ns_Local(r, 1);
-  ns_Int(r, "exSlot", e->exSlot);
-  ns_Int(r, "bar", e->slot != 0);
-  ns_Int(r, "gfx", e->gfx != 0);
-  ns_Hex(r, "ptrs", (unsigned int)ptrs);
+  ns_Int(r, "exSlot", v->exSlot);
+  ns_Int(r, "bar", v->slot != 0);
+  ns_Int(r, "gfx", v->gfx != 0);
+  ns_Hex(r, "ptrs", ns_EvtHandles(v));
   ns_Local(r, 0);
 }
 

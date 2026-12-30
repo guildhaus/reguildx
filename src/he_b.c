@@ -651,9 +651,9 @@ void he_RunProduktion(AIJOB *ev) {
       if (p->productionLacking != 0) {
         he_DropNewsOf(ev->id);
         p->productionLacking = 0;
-        if (ev->gfx != 0) {
-          he_FreeGfxInfo(ev->gfx);
-          ev->gfx = 0;
+        if (he_View(ev)->gfx != 0) {
+          he_FreeGfxInfo(he_View(ev)->gfx);
+          he_View(ev)->gfx = 0;
         }
         ev->workClock = ev->end;
       }
@@ -935,14 +935,14 @@ void he_RunNewOccurrenceMsg(AIJOB *ev) {
   case 0:
     good = v->occurrenceGood;
     he_OpenEventSlot(ev, 0, 0, "Misc\\EventMessagebox", 0x5f2);
-    d2_SetForm(ev->slot->win, 0);
+    d2_SetForm(he_View(ev)->slot->win, 0);
     io_PrintText((intptr_t)"HE_NEUE_VORKOMMEN_SUCHEN_MSG: Ich bin ein Bug !!! "
                            "%s gefunden!!",
                  good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     ev->stage++;
     return;
   case 1:
-    if (gfx_ClickedForm == ev->slot->win && d2_ClickId != -1 &&
+    if (gfx_ClickedForm == he_View(ev)->slot->win && d2_ClickId != -1 &&
         d2_ClickId == D2CLICK_TEXT) {
       he_ReleaseSlot(ev);
       he_FreeEvent(ev);
@@ -1222,7 +1222,7 @@ done:
 }
 /* 0x56b380, the allocation handler of the research event 0xc (he_RunBuildObject): both clocks (end and workClock) start
    at the event's start clock, the end is one minute later, and the order's countdown words (wbc, limit, rounds)
-   are cleared */
+   are cleared. The port's: not wbc, which nothing reads */
 
 void he_AllocBuildObject(AIJOB *ev) {
   AIJOB *r = ev;
@@ -1230,7 +1230,6 @@ void he_AllocBuildObject(AIJOB *ev) {
   ev->end = ev->start;
   ev->workClock = ev->start;
   gm_AddTime(&ev->end, 0, 1, 0);
-  r->researchAlwin = 0;
   r->researchLimit = 0;
   r->researchRounds = 0;
 }
@@ -1340,7 +1339,7 @@ void he_AllocConstruction(AIJOB *e) {
   }
   txt_Format(buf, (intptr_t)"he_AllocGebaeudeBauen: %1N1", e->chr);
   d3if_SelectScene(scene, 1);
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   return;
 done:
   he_FreeEvent(e);
@@ -1930,7 +1929,7 @@ void he_RunConstruction(AIJOB *e) {
       } else if (ai_BTypesPtr[bld->type].kind == gt_PERSONALWOHNUNG)
         cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
       d3if_SelectScene(scene, 1);
-      e->text = 0;
+      he_Text(e)->text = 0;
       he_FreeEvent(e);
       return;
     }

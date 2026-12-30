@@ -984,7 +984,7 @@ void ai_KidnapStart(AIBLD *bld) {
             0);
         return;
       }
-      rec->exSlot = cm_SendExSetHE(-1, rec);
+      he_View(rec)->exSlot = cm_SendExSetHE(-1, rec);
     }
   }
   memset(&cfg, 0, sizeof(cfg));
@@ -1160,7 +1160,7 @@ void ai_HostageEscape(AIBLD *bld) {
                                "L\366segeld");
       for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
         if (ev->ransomGuild == bld->id && (int)ch->netId == ev->ransomVictim) {
-          (ev)->exSlot = cm_SendExSetHE(-1, ev);
+          he_View((ev))->exSlot = cm_SendExSetHE(-1, ev);
           break;
         }
       txt_Format(text, TXT_NEW_FLUCHT_EVENT_SPIELER_GELUNGEN);

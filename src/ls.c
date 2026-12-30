@@ -1101,21 +1101,14 @@ static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
   for (k = 0; k < 8; k++) {
     LS_W(&job->ids[k], 4)
   }
-  if (job->text != 0 && job->textSize != 0) {
-    LS_W(&job->textSize, 4)
-    LS_W(job->text, job->textSize)
+  if (he_Text(job)->text != 0 && he_Text(job)->size != 0) {
+    LS_W(&he_Text(job)->size, 4)
+    LS_W(he_Text(job)->text, he_Text(job)->size)
   } else {
     zero = 0;
     LS_W(&zero, 4)
   }
-  if (job->kind == HE_EFFEKT) {
-    AIJOB plain = *job;
-
-    /* the port's: the effect's particle system is a pointer into this machine's scene; the reader clears it */
-    plain.effectObj = 0;
-    LS_W(plain.tail, 0xa0)
-  } else
-    LS_W(job->tail, 0xa0)
+  LS_W(job->tail, 0xa0)
   return 1;
 }
 /* the port's: a message box (he.c he_Notice) is made only where its player plays, so it is this machine's: in the
@@ -2850,13 +2843,14 @@ int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
    or 0, and the kind-specific block +0xac: the kind 0xc gets a 0x58-byte "f3_alwin_t:d" record at +0xbc, the
    kind 0xd -1 in it and, for stage 6, the byte +0xd0 = 0); the records flagged 8 go to he_QuickList; then the
    used gm_CarryRecords records and the used he_ApEvents (roundsLeft, chr, apIncome, cost and name). Returns 1, 0 when a
-   read fails */
+   read fails. The port's: the kind 0xc gets no record, which nothing read */
 
 /* one record of the event table into a free record of its kind's pool (he.c he_FreeRecord), dropped when that is
    full: listed in he_QuickList when flagged 8, counted */
 static int ls_ReadEvent(VFSFILE *f, int size2) {
   static AIJOB read;
   AIJOB *rec = &read;
+  HEEVENTTEXT text = {0, 0};
   char *tb;
 
   memset(&read, 0, sizeof(read));
@@ -2878,19 +2872,14 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
     for (i = 0; i < 8; i++)
       LS_R(&rec->ids[i], 4)
   }
-  rec->text = 0;
-  rec->textSize = 0;
-  LS_R(&rec->textSize, 4)
-  if (rec->textSize != 0) {
+  LS_R(&text.size, 4)
+  if (text.size != 0) {
     tb = (char *)mem_Alloc(0x400, "messagebox");
-    rec->text = tb;
-    if (ls_Read(tb, rec->textSize, 1, f) == 0)
+    text.text = tb;
+    if (ls_Read(tb, text.size, 1, f) == 0)
       return 0;
   }
-  if (rec->kind == HE_OBJEKT_BAUEN) {
-    LS_R(&rec->cart, size2)
-    rec->researchAlwin = (char *)mem_Alloc(0x58, "f3_alwin_t:d");
-  } else if (rec->kind == HE_GEBAEUDE_BAUEN) {
+  if (rec->kind == HE_GEBAEUDE_BAUEN) {
     LS_R(&rec->cart, size2)
     rec->buildWbc = -1;
     if (rec->stage == 6)
@@ -2907,13 +2896,12 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
   }
   rec = he_FreeRecord(read.kind);
   if (rec == 0) {
-    if (read.text != 0)
-      mem_Free(read.text);
-    if (read.kind == HE_OBJEKT_BAUEN)
-      mem_Free(read.researchAlwin);
+    if (text.text != 0)
+      mem_Free(text.text);
     return 1;
   }
   *rec = read;
+  *he_Text(rec) = text;
   if ((rec->opts & 8) != 0) {
     he_QuickList[he_QuickTop] = rec;
     he_QuickTop++;
@@ -3255,8 +3243,6 @@ int ls_FixupAfterLoad(void) {
     } else if (j->kind == HE_SENSENMANN) {
       j->argc8 = 0;
       j->wordcc = 0;
-    } else if (j->kind == HE_EFFEKT) {
-      j->effectObj = 0;
     } else if (j->kind == HE_KRAEUTER_SAMMELN) {
       sv_CountGroupMembers(j);
       j->groupSize = (unsigned char)(j->rank1Count + j->rank2Count);

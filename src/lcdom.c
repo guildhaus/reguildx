@@ -6262,7 +6262,7 @@ void ai_FireFightingWindow(AIBLD *bld) {
           if (ev->bldId == bld->id)
             break;
         if (ev != 0) {
-          ev->exSlot = cm_SendExSetHE(-1, ev);
+          he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND], 4);
         }
         sv_PopRequest = 1;

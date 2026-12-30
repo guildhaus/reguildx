@@ -3628,14 +3628,14 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   if (ev->kind == HE_MESSAGEBOX) {
     if (ev->modes & 0x10) {
       t2 = t1 + strlen(t1) + 1;
-      ev->text = mem_Alloc(strlen(t1) + strlen(t2) + 2, "messagebox");
-      strcpy(ev->text, t1);
-      strcpy(ev->text + strlen(t1) + 1, t2);
-      ev->textSize = strlen(t2) + strlen(t1) + 2;
+      he_Text(ev)->text = mem_Alloc(strlen(t1) + strlen(t2) + 2, "messagebox");
+      strcpy(he_Text(ev)->text, t1);
+      strcpy(he_Text(ev)->text + strlen(t1) + 1, t2);
+      he_Text(ev)->size = strlen(t2) + strlen(t1) + 2;
     } else {
-      ev->text = mem_Alloc(strlen(t1) + 1, "messagebox");
-      strcpy(ev->text, t1);
-      ev->textSize = strlen(ev->text) + 1;
+      he_Text(ev)->text = mem_Alloc(strlen(t1) + 1, "messagebox");
+      strcpy(he_Text(ev)->text, t1);
+      he_Text(ev)->size = strlen(he_Text(ev)->text) + 1;
     }
   }
   if (s != 0) {

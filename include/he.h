@@ -59,6 +59,29 @@ typedef struct
   int win; /* 0x08, the event window (0x53dcb0 enables / raises it) */
 } HEEVSLOT;
 extern HEEVSLOT he_EventSlots_tbl[16]; /* 0x6faa80 */
+
+struct SBSAMPLE;
+struct D3PARTSYS;
+/* what only this machine has of an event record, by the record's slot in he_Evts: its display, the send slot of its
+   last post, and the scene and sound handles each machine makes for itself */
+typedef struct HEEVENTVIEW {
+  HEEVSLOT *slot;               /* of an event shown in the event bar its slot (he_EventSlots_tbl), 0: none */
+  HEGFXINFO *gfx;               /* the gfx info shown over its object (he_CreateGfxInfo), 0: none */
+  int exSlot;                   /* the cm slot cm_SendExSetHE gave the event (cm_GetSlotState asks it), -1: none */
+  struct D3OBJECT *reaper;      /* of the reaper event 0x78 its flying object, 0: none */
+  int harvestScript;            /* of the harvest event 0x28 the id of its running cutscene script, -1: none */
+  struct SBSAMPLE *msgBoxVoice; /* of a message box 0x11 the spoken text's sample (snd_QueueVoice), 0: none */
+  int meetSceneObj;             /* of the meeting scene 0x91 the id of the fog script it shows, -1: none */
+  struct D3PARTSYS *effectObj;  /* of the effect event 0x76 its particle system, 0: none yet */
+} HEEVENTVIEW;
+/* a message box's text, by its record's slot in he_Evts: the records hold no pointer */
+typedef struct HEEVENTTEXT {
+  char *text; /* "messagebox" (cm.c), 0: none */
+  int size;
+} HEEVENTTEXT;
+/* ev a record of he_Evts */
+HEEVENTVIEW *he_View(const struct AIJOB *ev);
+HEEVENTTEXT *he_Text(const struct AIJOB *ev);
 typedef struct
     HEHINT { /* 16 bytes, an entry of the tutorial hint table he_Hints_arr */
   int year;  /* 0x00, the due day */

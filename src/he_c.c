@@ -957,7 +957,7 @@ void he_AllocTransport(AIJOB *e) {
       } else
         o->cart.escort = 0;
     }
-    e->exSlot = -1;
+    he_View(e)->exSlot = -1;
     t->transportRoute = -1;
     return;
   }
@@ -1712,7 +1712,7 @@ void he_AllocMessageBox(AIJOB *ev) {
   AIJOB *m = ev;
 
   ev->stage = 0;
-  m->msgBoxVoice = 0;
+  he_View(m)->msgBoxVoice = 0;
   if (ai_Chars[ev->chr].kind != AICHAR_PLAYER)
     he_FreeEvent(ev);
 }
@@ -1745,7 +1745,7 @@ void he_RunMessageBox(AIJOB *e) {
         he_OpenEventSlot(e, 0, 0, "misc\\EventMessagebox_QJ_BIG", m->msgBoxPic);
       else
         he_OpenEventSlot(e, 0, 0, "misc\\EventMessagebox_QJ", m->msgBoxPic);
-      if (e->slot == 0) {
+      if (he_View(e)->slot == 0) {
         he_FreeEvent(e);
         return;
       }
@@ -1753,7 +1753,7 @@ void he_RunMessageBox(AIJOB *e) {
         bld = ai_PlayerBuilding;
       else if (ai_FallbackBuilding != 0)
         bld = ai_FallbackBuilding;
-      d2_SetForm(e->slot->win, 1);
+      d2_SetForm(he_View(e)->slot->win, 1);
       if (bld != 0 && bld->id == m->msgBoxBld && m->msgBoxSel == 0 &&
           ((sv_PanelShown != 0 && sv_PanelShown->objId == m->msgBoxObj) ||
            m->msgBoxObj == -1))
@@ -1762,14 +1762,14 @@ void he_RunMessageBox(AIJOB *e) {
         io_PrintText(TXT_NEV_DORTHIN);
     } else if ((m->msgBoxFlags & 1) != 0) {
       he_OpenEventSlot(e, 0, 0, "misc\\EventMessagebox_BIG", m->msgBoxPic);
-      if (e->slot != 0) {
-        d2_SetForm(e->slot->win, 1);
+      if (he_View(e)->slot != 0) {
+        d2_SetForm(he_View(e)->slot->win, 1);
         io_PrintText(TXT_NEV_WEITER);
       }
     } else if ((m->msgBoxFlags & 0x20) != 0) {
       he_OpenEventSlot(e, 0, 0, "misc\\EventMsgbox_History", m->msgBoxPic);
-      if (e->slot != 0) {
-        d2_SetForm(e->slot->win, 1);
+      if (he_View(e)->slot != 0) {
+        d2_SetForm(he_View(e)->slot->win, 1);
         io_PrintText(TXT_NEV_WEITER);
       }
     } else if ((m->msgBoxFlags & 4) != 0) {
@@ -1779,27 +1779,27 @@ void he_RunMessageBox(AIJOB *e) {
       he_OpenEventSlot(e, 0, 0, "misc\\EventMessagebox_Help", m->msgBoxPic);
     } else {
       he_OpenEventSlot(e, 0, 0, "misc\\EventMessagebox", m->msgBoxPic);
-      if (e->slot != 0) {
-        d2_SetForm(e->slot->win, 1);
+      if (he_View(e)->slot != 0) {
+        d2_SetForm(he_View(e)->slot->win, 1);
         io_PrintText(TXT_BUTTON_WEITER);
       }
     }
-    if (e->slot == 0) {
+    if (he_View(e)->slot == 0) {
       he_FreeEvent(e);
       return;
     }
-    d2_CentreViewWindows(e->slot->win);
-    d2_SetForm(e->slot->win, 0);
-    io_PrintText((intptr_t)"%s", e->text);
+    d2_CentreViewWindows(he_View(e)->slot->win);
+    d2_SetForm(he_View(e)->slot->win, 0);
+    io_PrintText((intptr_t)"%s", he_Text(e)->text);
     if (ai_GameState != 2)
       sb_PlaySample(snd_SystemBank, "NeueMessage_s_01", 1, 0x3f, 0x7f, 0, 0);
     if ((m->msgBoxFlags & 8) != 0)
-      he_ActivateSlot(e->slot);
+      he_ActivateSlot(he_View(e)->slot);
     if ((m->msgBoxFlags & 0x10) != 0) {
-      char *s = e->text + strlen(e->text) + 1;
+      char *s = he_Text(e)->text + strlen(he_Text(e)->text) + 1;
 
       memcpy(speak, s, strlen(s) + 1);
-      m->msgBoxVoice = snd_QueueVoice(-7, 0, speak, 0, 0x7d0);
+      he_View(m)->msgBoxVoice = snd_QueueVoice(-7, 0, speak, 0, 0x7d0);
     }
     e->start = ai_Clock;
     e->end = ai_Clock;
@@ -1839,13 +1839,13 @@ void he_RunMessageBox(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    if (e->slot == 0)
+    if (he_View(e)->slot == 0)
       return;
-    if (gfx_ClickedForm != e->slot->win &&
-        (he_SlotConfirmed == 0 || he_ActiveSlot != e->slot))
+    if (gfx_ClickedForm != he_View(e)->slot->win &&
+        (he_SlotConfirmed == 0 || he_ActiveSlot != he_View(e)->slot))
       return;
     if (d2_ClickId != -1 ||
-        (he_SlotConfirmed != 0 && he_ActiveSlot == e->slot)) {
+        (he_SlotConfirmed != 0 && he_ActiveSlot == he_View(e)->slot)) {
       if (d2_ClickId != D2CLICK_TEXT) {
         if (d2_ClickId == 1 || he_SlotConfirmed != 0) {
           if ((m->msgBoxFlags & 4) != 0 &&
@@ -1857,9 +1857,9 @@ void he_RunMessageBox(AIJOB *e) {
             } else if ((ai_GameFlags & (GAME_SINGLE | GAME_NETWORK)) != 0) /* the port's, as above */
               cm_SendLeaveParty(m->msgBoxParty, ai_Chars[ai_PlayerId].netId);
           }
-          if ((m->msgBoxFlags & 0x10) != 0 && m->msgBoxVoice != 0) {
-            sb_Stop(m->msgBoxVoice, 0);
-            m->msgBoxVoice = 0;
+          if ((m->msgBoxFlags & 0x10) != 0 && he_View(m)->msgBoxVoice != 0) {
+            sb_Stop(he_View(m)->msgBoxVoice, 0);
+            he_View(m)->msgBoxVoice = 0;
           }
           if ((m->msgBoxFlags & 0x40) != 0 && (ai_GameFlags & GAME_NETWORK) == 0)
             tb_Paused = 0;
@@ -1884,9 +1884,9 @@ void he_RunMessageBox(AIJOB *e) {
             return;
           sv_SelectPanelObject(bld, m->msgBoxObj, &m->msgBoxSel);
         }
-        if ((m->msgBoxFlags & 0x10) != 0 && m->msgBoxVoice != 0) {
-          sb_Stop(m->msgBoxVoice, 0);
-          m->msgBoxVoice = 0;
+        if ((m->msgBoxFlags & 0x10) != 0 && he_View(m)->msgBoxVoice != 0) {
+          sb_Stop(he_View(m)->msgBoxVoice, 0);
+          he_View(m)->msgBoxVoice = 0;
         }
         if ((m->msgBoxFlags & 0x40) != 0 && (ai_GameFlags & GAME_NETWORK) == 0)
           tb_Paused = 0;
@@ -1902,9 +1902,9 @@ void he_RunMessageBox(AIJOB *e) {
     return;
   case -2:
   case -1:
-    if ((m->msgBoxFlags & 0x10) != 0 && m->msgBoxVoice != 0) {
-      sb_Stop(m->msgBoxVoice, 0);
-      m->msgBoxVoice = 0;
+    if ((m->msgBoxFlags & 0x10) != 0 && he_View(m)->msgBoxVoice != 0) {
+      sb_Stop(he_View(m)->msgBoxVoice, 0);
+      he_View(m)->msgBoxVoice = 0;
     }
     if ((m->msgBoxFlags & 0x40) != 0 && (ai_GameFlags & GAME_NETWORK) == 0)
       tb_Paused = 0;
@@ -2916,7 +2916,7 @@ void he_AllocSpying(AIJOB *e) {
   s->spyingSpy = -1;
   victim = gm_FindChar(s->spyingVictim);
   if (victim == 0) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
   s->spyingCursor = util_Random(0x100);
@@ -2928,7 +2928,7 @@ void he_AllocSpying(AIJOB *e) {
   for (o = he_FindEvent(1, 0, HE_SPIONAGE); o != 0; o = he_NextEvent()) {
     if (e->chr == o->chr && o->id != e->id &&
         o->spyingVictim == s->spyingVictim) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (o->spyingSpy != -1)
@@ -2940,7 +2940,7 @@ void he_AllocSpying(AIJOB *e) {
                           &s->spyingTarget);
     gm_FindById(&tgt, 0, 0, s->spyingTarget);
     if (tgt == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
   }
@@ -2960,10 +2960,10 @@ void he_AllocSpying(AIJOB *e) {
   cm_BeginGroup("Spionage");
   if (spawn != 0) {
     slot = cm_SendSpawnCharacter(AICHAR_SPAWN_SPY, tgt->id, -1, 0, 0, 0, "SPIONAGE");
-    e->exSlot = cm_SendExSetHE(0, e);
+    he_View(e)->exSlot = cm_SendExSetHE(0, e);
   } else {
     e->end = s->spyingUntil;
-    e->exSlot = cm_SendExSetHE(4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(4, e);
   }
   cm_EndGroup("Spionage");
   spy = slot != -1 ? (AICHAR *)cm_GetSlotValue(slot) : 0;
@@ -3013,12 +3013,12 @@ void he_RunSpying(AIJOB *e) {
                                 s->spyingFee);
       sv_MoveToGroup(0, 0, c->id, e);
       e->end = ai_Clock;
-      e->exSlot = cm_SendExSetHE(1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(1, e);
       return;
     }
     s->spyingSpy = -1;
     e->end = s->spyingUntil;
-    e->exSlot = cm_SendExSetHE(4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(4, e);
     return;
   case 1:
     idx = s->spyingCursor;
@@ -3042,7 +3042,7 @@ void he_RunSpying(AIJOB *e) {
     s->spyingCursor = (s->spyingStep + idx) % 0x100;
     if (bld == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, (intptr_t)"Spionage: next target = %G", bld);
@@ -3052,56 +3052,56 @@ void he_RunSpying(AIJOB *e) {
       cm_SendChrGotoBuilding(c->netId, bld->id, -1, 0, 1, "Spionage");
       gm_AddTime(&e->end, 0, 5, 0);
       s->spyingAt = bld->id;
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 2:
     gm_FindById(&bld, 0, 0, s->spyingAt);
     gm_AddTime(&e->end, 0, 5, 0);
     if (bld == 0) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     c = gm_FindChar(s->spyingSpy);
     if (c == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (sv_IsAtDoor(c, bld) == 0) {
       e->stage = 2;
       gm_AddTime(&e->end, 0, 5, 0);
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     gm_FindById(&bld, 0, 0, s->spyingTarget);
     if (bld == 0 || bld->owner == 0xffff) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (gm_CompareTime(&s->spyingUntil, &ai_Clock) == -1) {
       cm_SendChrStop(c->netId);
       cm_SendChrGotoBuilding(c->netId, bld->id, -1, 0, 1, "Spionage");
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
-    e->exSlot = cm_SendExSetHE(1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(1, e);
     return;
   case 3:
     gm_AddTime(&e->end, 0, 5, 0);
     gm_FindById(&bld, 0, 0, s->spyingTarget);
     if (bld == 0 || bld->owner == 0xffff) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     c = gm_FindChar(s->spyingSpy);
     if (c != 0 && sv_IsAtDoor(c, bld) == 0) {
       e->stage = 3;
       gm_AddTime(&e->end, 0, 5, 0);
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
     c = gm_FindChar(s->spyingVictim);
@@ -3109,11 +3109,11 @@ void he_RunSpying(AIJOB *e) {
       txt_Format(text, TXT_MN_FINSTERE_EVENT_AUSWIRKUNGEN_SPIONAGE + 1, c->id);
       he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
     }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 4:
     gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -3433,7 +3433,7 @@ void he_AllocBuildingSale(AIJOB *e) {
   if (bt->kind == gt_GELDLEIHE && master != 0 && master->kind != AICHAR_PLAYER && master->kind != AICHAR_NETPLAYER &&
       (n = gm_SumListMoney(b->objList)) != 0)
     sim_MoveBuildingMoney(b, master->id, n);
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
 }
 /* 0x55b140, the run handler of the building sale event 0x1b (AIJOB.sale*; allocated by he_AllocBuildingSale). A shown
    event (opts 2) waits while its cm request is pending. Stage 0, from the third round on: without the building, or one
@@ -3913,9 +3913,9 @@ static void he_BuildingOfferWindow(AIJOB *ev) {
   if (buyer == 0 || b == 0)
     return;
   he_OpenEventSlot(ev, 0, 0, "misc\\EventMessagebox_NULL", 0x5ec);
-  if (ev->slot == 0)
+  if (he_View(ev)->slot == 0)
     return;
-  d2_SetForm(ev->slot->win, 0);
+  d2_SetForm(he_View(ev)->slot->win, 0);
   io_PrintText(TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT, buyer->id, b, p->buyPrice);
 }
 
@@ -4236,7 +4236,7 @@ static void he_ExamNoticeWindow(AIJOB *ev) {
   int next, group, text;
 
   he_OpenEventSlot(ev, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5fd);
-  if (ev->slot == 0)
+  if (he_View(ev)->slot == 0)
     return;
   c = gm_FindChar(ev->ownerCh);
   if (c == 0)
@@ -4334,14 +4334,14 @@ static void he_ExamPassedWindow(AIJOB *e) {
   if (c == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Berufe\\Meisterpruefung_BESTANDEN", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
-  d2_CentreViewWindows(e->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 0);
+  d2_CentreViewWindows(he_View(e)->slot->win);
   sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
   group = gm_TitleGroup(x->examPassJob);
   rank = gm_TitleRank(x->examPassJob) + 1;
-  d2_SetForm(e->slot->win, 1);
+  d2_SetForm(he_View(e)->slot->win, 1);
   io_PrintText(TXT_BERUF_URKUNDE, ai_Towns[ai_TownSlot].townName,
                &e->start, x->examPassNewJob + sexText,
                (int)((float)((rank - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
@@ -4523,14 +4523,14 @@ void he_AllocHarvest(AIJOB *e) {
   cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->tree, 1, e->id);
   e->harvestSlot = -1;
   e->harvestType = pl->tree;
-  e->harvestScript = -1;
+  he_View(e)->harvestScript = -1;
 }
 /* 0x55d5c0, the run handler of the harvest event, by its stage (the jump table 0x55dbc0 after the code): the building
    harvestBld, its plant harvestPlant and the worker harvestWorker; a missing plant or one another event holds (fallId)
    lets the worker leave the building's group (0x524260) and frees the record. Stage 0 waits for the plant message slot
    (the port's: none, harvestSlot -1), then where this machine shows the building's scene plays the cutscene
    "Ernten_start_<tree>" ("%slocations/<type>/<script>_<type>.esc" at the spot "sp_<worker>", the worker's scene
-   character runs it; harvestScript is each machine's own, netsum.c ns_EvtPtrs), else drops the slot; due in a
+   character runs it; harvestScript is each machine's own, he.h HEEVENTVIEW), else drops the slot; due in a
    second. Stage 1: due in the plant's state x the goods' work time / 4 minutes. Stage 2 stops the script and plays
    "Ernten_end_<tree>"; due in ten minutes. Stage 3 clears the plant (cm_SetPlant), sells the yield 1 << (state - 1)
    of the goods into the store object 0x2a (0x4c4880), posts the next harvest order (message 0x28, ai_SendJobOrders'
@@ -4588,7 +4588,7 @@ void he_RunHarvest(AIJOB *e) {
         evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
         ch->scriptId = sc->id;
-        e->harvestScript = sc->id;
+        he_View(e)->harvestScript = sc->id;
       }
     } else
       e->harvestSlot = -1;
@@ -4604,8 +4604,8 @@ void he_RunHarvest(AIJOB *e) {
     e->stage++;
     return;
   case 2:
-    if (e->harvestScript != -1)
-      evt_Stop(evt_FindById(e->harvestScript));
+    if (he_View(e)->harvestScript != -1)
+      evt_Stop(evt_FindById(he_View(e)->harvestScript));
     if (d3_CurrentScene == init_BuildingSceneUniverse(b)) {
       struct VFSDIR *dir;
       bt = &ai_BTypesPtr[b->type];
@@ -4618,7 +4618,7 @@ void he_RunHarvest(AIJOB *e) {
         evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
         ch->scriptId = sc->id;
-        e->harvestScript = sc->id;
+        he_View(e)->harvestScript = sc->id;
       }
     }
     e->end = ai_Clock;
@@ -5016,9 +5016,9 @@ static void he_BribeJailerWindow(AIJOB *e) {
   if (held == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_SetForm(e->slot->win, 0);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bribeAmount, held->id, held->id);
 }
 
@@ -6158,9 +6158,9 @@ static void he_AllocRansomDemand(AIJOB *e) {
    demand 0x19cb */
 static void he_RansomDemandWindow(AIJOB *ev) {
   he_OpenEventSlot(ev, 0, 0, "locations\\diebesgilde\\Diebesgilde_Loesegeld_Msg", 0x5ec);
-  if (ev->slot == 0)
+  if (he_View(ev)->slot == 0)
     return;
-  d2_SetForm(ev->slot->win, 0);
+  d2_SetForm(he_View(ev)->slot->win, 0);
   io_PrintText(TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_LOESEGELD_ANFRAGE, ev->ransomDemandRansom);
 }
 
@@ -6282,7 +6282,7 @@ void he_RunRansomDemand(AIJOB *ev) {
   case 3:
     for (r = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); r != 0; r = he_NextEvent()) {
       if (r->ransomVictim == x->ransomDemandVictim) {
-        ev->exSlot = cm_SendExSetHE(HE_STAGE_ENDED, r);
+        he_View(ev)->exSlot = cm_SendExSetHE(HE_STAGE_ENDED, r);
         break;
       }
     }
@@ -6815,7 +6815,7 @@ void he_AllocAmbush(AIJOB *ev) {
 }
 
 /* 0x5630f0, the run handler of the ambush event 0x48 ("\334berfall", AIJOB.ambush*; alloc handler he_AllocAmbush): waits for
-   its cm slot (AIJOB.exSlot) first. Stage 0 sends the gang to the place (with option 2: sv_MoveToGroup into the
+   its cm slot (HEEVENTVIEW.exSlot) first. Stage 0 sends the gang to the place (with option 2: sv_MoveToGroup into the
    event, their mean skills[2]; no member: the event ends) and waits 30 minutes. Stage 1 (option 2) checks that every
    member stands within 25000 of the place (scene object, d3_PointToWorld), lets them idle (he_CharacterBehavior)
    and, when they all do, picks up to three transports (event 15) of other characters (all of one owner) not taken
@@ -6862,7 +6862,7 @@ void he_RunAmbush(AIJOB *ev) {
     if (n != 0)
       x->ambushSkill /= n;
     else {
-      ev->exSlot = cm_SendExSetHE(-1, ev);
+      he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
       x->ambushSkill = 0;
       return;
     }
@@ -6997,11 +6997,11 @@ void he_RunAmbush(AIJOB *ev) {
       gm_AddTime(&ev->end, 0, util_Random(5) + 10, 0);
       return;
     }
-    ev->exSlot = cm_SendExSetHE(-1, ev);
+    he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
     return;
   case 2:
     if (x->ambushParty == -1) {
-      ev->exSlot = cm_SendExSetHE(1, ev);
+      he_View(ev)->exSlot = cm_SendExSetHE(1, ev);
       return;
     }
     ev->end = ai_Clock;
@@ -7411,7 +7411,7 @@ void he_AllocBurn(AIJOB *ev) {
     scale = 1.0f;
   }
   scale = min(1.5, scale);
-  ev->exSlot = -1;
+  he_View(ev)->exSlot = -1;
   x->burnDuration = (int)(x->burnDuration * scale);
 }
 /* 0x5649b0, the run handler of the burning event 0x4f (AIJOB.burn*; alloc handler he_AllocBurn): a posted event (opts 2)
@@ -7443,10 +7443,10 @@ void he_RunBurn(AIJOB *ev) {
   float f, f6;
   double r;
 
-  if (ev->exSlot != -1) {
-    if (cm_GetSlotState(ev->exSlot) == CM_SLOT_PENDING)
+  if (he_View(ev)->exSlot != -1) {
+    if (cm_GetSlotState(he_View(ev)->exSlot) == CM_SLOT_PENDING)
       return;
-    ev->exSlot = -1;
+    he_View(ev)->exSlot = -1;
   }
   switch (ev->stage) {
   case 0:
@@ -7499,7 +7499,7 @@ void he_RunBurn(AIJOB *ev) {
           }
         }
       } else {
-        ev->exSlot = cm_SendExSetHE(-1, ev);
+        he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
         return;
       }
       ev->end = ai_Clock;
@@ -7597,7 +7597,7 @@ void he_RunBurn(AIJOB *ev) {
       }
     }
     if (x->burnDuration <= 0 || b == 0)
-      ev->exSlot = cm_SendExSetHE(-1, ev);
+      he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
     return;
   case -2:
   case -1: {
@@ -7991,7 +7991,7 @@ void he_AllocKillPlayer(AIJOB *ev) {
   x->killSlot = -1;
   ev->end = ev->start;
   x->killParty = -1;
-  ev->exSlot = -1;
+  he_View(ev)->exSlot = -1;
 }
 /* the port's: he_RunKillPlayer's inheritance of dead by heir, then dead's kill: the grave order the inheritance
    sends names dead, whom the kill can remove */
@@ -8844,16 +8844,16 @@ void he_RunTutorialBuildingTour(AIJOB *ev) {
 
 void he_AllocPatrolEvent(AIJOB *ev) {
   ev->end = ai_Clock;
-  ev->exSlot = -1;
+  he_View(ev)->exSlot = -1;
   ev->end.hour = 6;
   ev->end.min = 0;
 }
 
-/* the port's: the guard cart c's patrolWait set to wait by a field send (he_PatrolStep), its slot in ev->exSlot */
+/* the port's: the guard cart c's patrolWait set to wait by a field send (he_PatrolStep), its slot in exSlot */
 static void he_SendPatrolWait(AIJOB *ev, AIOBJ *c, unsigned char wait) {
   cm_BeginFieldBlock(c, c->objId);
   cm_AddFieldValue(sizeof(wait), 1, (char *)&c->cart.patrolWait - cm_FieldObject, &wait);
-  ev->exSlot = cm_SendFieldValues();
+  he_View(ev)->exSlot = cm_SendFieldValues();
 }
 
 /* 0x567f50, one step of a guard cart c on the patrol event 0xa6 ev (he_RunPatrolEvent), unless the cart runs a job:
@@ -8862,7 +8862,7 @@ static void he_SendPatrolWait(AIJOB *ev, AIOBJ *c, unsigned char wait) {
    else at the building of its route's current point: at the route's start it first waits the steps its level allows
    (12, 8, 4, 2, 0); once at that building's door (and the building is no town market, or the cart belongs to the
    patrol building) it moves on to the next point of the route (wrapping to 0; the field send's cm slot goes to
-   ev->exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building).
+   exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building).
    The port's: the wait count goes by the same field send, where the original's day master counted it in place on his
    machine alone (seam B); the town's one record runs in the events' region on every machine, where the sends apply in
    place and the repair and the transport go from their owner's home */
@@ -8923,7 +8923,7 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     if (wait != c->cart.patrolWait)
       cm_AddFieldValue(sizeof(wait), 1, (char *)&c->cart.patrolWait - cm_FieldObject, &wait);
     cm_AddFieldValue(4, 1, (char *)&c->cart.routeIdx - cm_FieldObject, &n);
-    ev->exSlot = cm_SendFieldValues();
+    he_View(ev)->exSlot = cm_SendFieldValues();
     return;
   }
   if (wait != c->cart.patrolWait)
@@ -8968,10 +8968,10 @@ void he_RunPatrolEvent(AIJOB *e) {
   AIOBJ *g;
   int st, n, k;
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+  if (he_View(e)->exSlot != -1 && cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
     return;
   st = e->stage;
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   if (st < -2)
     return;
   if (st >= 0) {

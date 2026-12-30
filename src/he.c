@@ -289,7 +289,7 @@ int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
   int i;
 
   if ((job->opts & 8) == 0) {
-    job->slot = 0;
+    he_View(job)->slot = 0;
     return 1;
   }
   for (i = 0; i < 16; i++)
@@ -298,25 +298,25 @@ int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
   if (i >= 16)
     i = he_FreeOldestSlot();
   if (i == -1) {
-    job->slot = 0;
+    he_View(job)->slot = 0;
     return 2;
   }
   if (i > he_LastSlot)
     he_LastSlot = i;
   d2_SetForm(he_BarView_val, 0);
-  job->slot = &he_EventSlots_tbl[i];
-  job->slot->ev = job;
-  job->slot->obj = d2_WinOpenPic(i << 5, 0, pic, d2_LastWindow);
-  d2_Objs_ptr[job->slot->obj].checkable = 1;
-  job->slot->win = d2_OpenForm(x, y, form);
-  d2_PlaceMainWindow(job->slot->win, 3);
-  d2_SetViewEnabled(job->slot->win, 0);
-  if (job->slot->obj == -1) {
+  he_View(job)->slot = &he_EventSlots_tbl[i];
+  he_View(job)->slot->ev = job;
+  he_View(job)->slot->obj = d2_WinOpenPic(i << 5, 0, pic, d2_LastWindow);
+  d2_Objs_ptr[he_View(job)->slot->obj].checkable = 1;
+  he_View(job)->slot->win = d2_OpenForm(x, y, form);
+  d2_PlaceMainWindow(he_View(job)->slot->win, 3);
+  d2_SetViewEnabled(he_View(job)->slot->win, 0);
+  if (he_View(job)->slot->obj == -1) {
     /* clang-format off */
     __debugbreak();
     /* clang-format on */
   }
-  if (job->slot->win == -1) {
+  if (he_View(job)->slot->win == -1) {
     /* clang-format off */
     __debugbreak();
     /* clang-format on */
@@ -330,24 +330,24 @@ int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
 void he_ReleaseSlot(AIJOB *job) {
   int i, k;
 
-  if (job->slot == 0)
+  if (he_View(job)->slot == 0)
     return;
-  if (job->slot->obj != -1) {
+  if (he_View(job)->slot->obj != -1) {
     d2_SetForm(he_BarView_val, 0);
-    d2_RemoveObj(job->slot->obj);
-    job->slot->obj = -1;
+    d2_RemoveObj(he_View(job)->slot->obj);
+    he_View(job)->slot->obj = -1;
   } else {
     /* clang-format off */
     __debugbreak();
     /* clang-format on */
   }
-  if (job->slot->win != -1) {
-    d2_CloseView(job->slot->win);
-    job->slot->win = -1;
+  if (he_View(job)->slot->win != -1) {
+    d2_CloseView(he_View(job)->slot->win);
+    he_View(job)->slot->win = -1;
   }
-  if (he_ActiveSlot == job->slot)
+  if (he_ActiveSlot == he_View(job)->slot)
     he_ActiveSlot = 0;
-  job->slot = 0;
+  he_View(job)->slot = 0;
   for (i = 0; i < 16; i++)
     if (he_EventSlots_tbl[i].obj == -1)
       break;
@@ -357,7 +357,7 @@ void he_ReleaseSlot(AIJOB *job) {
         he_EventSlots_tbl[i].obj = he_EventSlots_tbl[i + 1].obj;
         he_EventSlots_tbl[i].ev = he_EventSlots_tbl[i + 1].ev;
         he_EventSlots_tbl[i].win = he_EventSlots_tbl[i + 1].win;
-        he_EventSlots_tbl[i].ev->slot = &he_EventSlots_tbl[i];
+        he_View(he_EventSlots_tbl[i].ev)->slot = &he_EventSlots_tbl[i];
         he_EventSlots_tbl[i + 1].obj = -1;
         he_EventSlots_tbl[i + 1].ev = 0;
         he_EventSlots_tbl[i + 1].win = -1;
@@ -666,6 +666,23 @@ int sprintf(char *buf, const char *fmt, ...);
    words, the time, the flags, the ids and the arguments 0x58.. to 0xac..), lists it in he_QuickList when it is
    shown in the event bar (flags 8, he_QuickTop), calls the alloc handler and counts it (he_EventCnt); 0 when it
    cannot. The port's: the record comes from its kind's pool (he_FreeRecord) */
+static HEEVENTVIEW he_EventViews[HE_ALL_EVENTS];
+static HEEVENTTEXT he_EventTexts[HE_ALL_EVENTS];
+
+HEEVENTVIEW *he_View(const AIJOB *ev) { return &he_EventViews[ev - he_Evts]; }
+
+HEEVENTTEXT *he_Text(const AIJOB *ev) { return &he_EventTexts[ev - he_Evts]; }
+
+/* a record's own state as a new record has it: the handles' -1 is a script's none */
+static void he_ResetView(const AIJOB *ev) {
+  HEEVENTVIEW *v = he_View(ev);
+
+  memset(v, 0, sizeof(*v));
+  v->exSlot = -1;
+  v->harvestScript = -1;
+  v->meetSceneObj = -1;
+}
+
 AIJOB *he_FreeRecord(int kind) {
   int shared = he_KindShared((unsigned char)kind), i, end = shared ? HE_EVENTS : HE_ALL_EVENTS;
 
@@ -673,6 +690,7 @@ AIJOB *he_FreeRecord(int kind) {
     if (he_Evts[i].kind == 0) {
       if (i > he_EventTop)
         he_EventTop = i;
+      he_ResetView(&he_Evts[i]);
       return &he_Evts[i];
     }
   return 0;
@@ -721,9 +739,6 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   ev->start = msg->time;
   ev->opts = msg->flags;
   ev->stage = 0;
-  ev->slot = 0;
-  ev->text = 0;
-  ev->exSlot = -1;
   for (k = 0; k < 8; k++)
     ev->ids[k] = msg->ids[k];
   memcpy(ev->tail, msg->arg, sizeof(ev->tail)); /* the arguments 0x58..0xf8 */
@@ -763,13 +778,12 @@ void he_FreeEvent(AIJOB *ev) {
   if (ev == 0)
     return;
   he_ErrandAtFree(ev);
-  if (ev->text != 0) {
-    mem_Free(ev->text);
-    ev->text = 0;
-  }
+  if (he_Text(ev)->text != 0)
+    mem_Free(he_Text(ev)->text);
+  memset(he_Text(ev), 0, sizeof(HEEVENTTEXT));
   if ((ev->opts & 8) != 0 && he_KindShared(ev->kind)) {
     /* the port's: a shared kind's record, unlisted where the list was full (he_CreateEvent), is freed alike */
-    if (ev->slot != 0)
+    if (he_View(ev)->slot != 0)
       he_ReleaseSlot(ev);
     for (i = 0; i < 0x100; i++)
       if (he_QuickList[i] == ev)
@@ -784,7 +798,7 @@ void he_FreeEvent(AIJOB *ev) {
     q = he_QuickList[i];
     if (q != ev)
       return;
-    if (q->slot != 0 && q->slot->win != -1)
+    if (he_View(q)->slot != 0 && he_View(q)->slot->win != -1)
       he_ReleaseSlot(q);
     t = he_QuickTop;
     he_QuickList[i] = 0;
@@ -1105,7 +1119,7 @@ void he_CreateGfxInfo(AIJOB *ev, char *name, D3OBJECT *parent) {
         e->ev = ev;
         e->eventId = ev->id;
         e->parent = 0;
-        ev->gfx = e;
+        he_View(ev)->gfx = e;
         he_CreateGfxObject(e, name, parent);
         d3if_SelectScene(scene, 1);
       }
@@ -1144,7 +1158,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
 
   if (ai_GameSwitches.byte[3] == 0)
     return;
-  if (ev->gfx != 0)
+  if (he_View(ev)->gfx != 0)
     return;
   switch ((unsigned char)ev->kind) {
   case HE_GEB_VERKAUFEN:
@@ -1899,7 +1913,7 @@ static void he_RunSharedPass(int round) {
       continue;
     ai_CountEventRun(e->kind, 1);
     he_RecheckEventPerson(e);
-    e->exSlot = -1;
+    he_View(e)->exSlot = -1;
     he_aRunHandlers[(unsigned char)e->kind](e);
   }
   ai_SharedEnd(region);
@@ -1980,7 +1994,7 @@ int he_AnswerQuestion(AIJOB *ev, int answer) {
     return slot;
   he_AnswersSent[he_AnswersSentNext] = ev->id + 1;
   he_AnswersSentNext = (he_AnswersSentNext + 1) % HE_ANSWERS_SENT;
-  if (ev->slot != 0)
+  if (he_View(ev)->slot != 0)
     he_ReleaseSlot(ev);
   return slot;
 }
@@ -2010,20 +2024,20 @@ static void he_RunQuestionWindow(AIJOB *ev) {
   asks = ev->stage == HE_QUESTION_ASKING && ev->chr != AI_NO_CHAR && ai_Chars[ev->chr].kind == AICHAR_PLAYER &&
          !he_AnswerSent(ev->id);
   if (!asks) {
-    if (ev->slot != 0)
+    if (he_View(ev)->slot != 0)
       he_ReleaseSlot(ev);
     return;
   }
-  if (ev->slot == 0) {
+  if (he_View(ev)->slot == 0) {
     open(ev);
     return;
   }
   /* a ceremony's window (the passed exam, the title) takes a right click or Enter on it as its button
      (sv.c sv_HandleRightClick) */
-  if (he_SlotConfirmed != 0 && he_ActiveSlot == ev->slot) {
+  if (he_SlotConfirmed != 0 && he_ActiveSlot == he_View(ev)->slot) {
     he_SlotConfirmed = 0;
     answer = HE_ANSWER_YES;
-  } else if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
+  } else if (gfx_ClickedForm != he_View(ev)->slot->win || d2_ClickId == -1)
     return;
   else
     answer = d2_ClickId == D2CLICK_TEXT ? HE_ANSWER_YES : d2_ClickId == 1 ? HE_ANSWER_NO : HE_ANSWER_DISMISS;

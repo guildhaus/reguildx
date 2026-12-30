@@ -52,6 +52,11 @@ The rules:
   src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: table `route`.
 - `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
   main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
+- `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot in `he_Evts`): View, a record's place in the event bar,
+  its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
+  In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.
+- `he_EventTexts` (HEEVENTTEXT x 0x800, by the record's slot in `he_Evts`): World, heap: a message box's text. In he.c;
+  save: `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
 - `cm_Parties_arr` (CMPARTY x 96): World, but `runsHere`, `form` (View). In cmscene.c; save: `ls_WriteParties`; netsum:
@@ -149,10 +154,6 @@ The rules:
 - AIOBJ `cart.job24` (AIJOB *): Derived: its transport event. Written 0, found again on load.
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
-- AIJOB `slot`, `gfx`; `exSlot`: View; Session (the send slot). Not written; hashed local.
-- AIJOB `text`: World, heap. Written by value.
-- AIJOB the tail's pointers (`reaper`, `msgBoxVoice`, `researchAlwin`, `harvestScript`, `meetSceneObj`, `effectObj`):
-  View. Zeroed, or written raw and set again on load; hashed local.
 - CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.
 - AIPRODSETTING `next`: Derived: the chain. Rebuilt on load.
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in

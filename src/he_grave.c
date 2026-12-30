@@ -350,7 +350,7 @@ void he_AllocHaunting(AIJOB *e) {
       break;
   }
   if (r != 0) {
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     txt_Format(text, TXT_MN_HEIMSUCHUNG_BEREITS_ERSCHRECKT, h->hauntVictim);
     he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
     return;
@@ -358,9 +358,9 @@ void he_AllocHaunting(AIJOB *e) {
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   if (h->hauntHaunter == -1)
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
   else {
-    e->exSlot = cm_SendExSetHE(0, e);
+    he_View(e)->exSlot = cm_SendExSetHE(0, e);
     gm_SendApDelta(ai_Chars[e->chr].netId, -h->hauntPaid);
   }
 }
@@ -402,18 +402,18 @@ void he_RunHaunting(AIJOB *e) {
       he_FreeEvent(e);
     return;
   }
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+  if (he_View(e)->exSlot != -1 && cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
     return;
-  e->exSlot = -1;
+  he_View(e)->exSlot = -1;
   switch (e->stage) {
   case 0:
-    if (cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+    if (cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
       return;
     sv_MoveToGroup(0, 0, haunter->id, e);
     bld = gm_BuildQuery(1, 1, h->hauntHome);
     if (bld == 0) {
       e->end = ai_Clock;
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     /* the walk's slot is not kept: an in-place send's is each machine's own, and nothing reads it */
@@ -425,7 +425,7 @@ void he_RunHaunting(AIJOB *e) {
     if (haunter->scene->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
     if (gm_BuildQuery(1, 1, h->hauntHome) != 0) {
@@ -435,25 +435,25 @@ void he_RunHaunting(AIJOB *e) {
         gm_AddTime(&e->end, 0x18, 0, 0);
         ai_HauntingText(&ai_Chars[e->chr], victim, &e->end);
       }
-      e->exSlot = cm_SendExSetHE(3, e);
+      he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
     e->end = ai_Clock;
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 3:
     if (haunter->workplace == 0) {
       e->end = ai_Clock;
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     cm_SendChrGotoBuilding(haunter->netId, haunter->workplace->id, -1, 0, 0, "HEIMSUCHUNG");
-    e->exSlot = cm_SendExSetHE(4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(4, e);
     return;
   case 4:
     if (haunter->workplace == 0) {
       e->end = ai_Clock;
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     if (haunter->scene->actions != 0) {
@@ -465,7 +465,7 @@ void he_RunHaunting(AIJOB *e) {
     /* the original's bug, fixed: the haunter's leave freed the record (sv.c sv_MoveMember, 0x52453b) before the
        stage 5 was posted, so its years never came and the owner could haunt the victim again at once. A leave at
        stage 5 keeps it */
-    e->exSlot = cm_SendExSetHE(5, e);
+    he_View(e)->exSlot = cm_SendExSetHE(5, e);
     sv_MoveToGroup(0, 0, haunter->id, 0);
     years = h->hauntPaid >> 1;
     if (years < 1)
@@ -473,7 +473,7 @@ void he_RunHaunting(AIJOB *e) {
     e->end.year += years + 1;
     return;
   case 5:
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -496,7 +496,7 @@ void he_AllocDecay(AIJOB *e) {
       txt_Format(text, TXT_MN_ALTERN_LASSEN_BEREITS_ALTERN_LASSEN, per->id);
       he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
     }
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     he_FreeEvent(e);
     return;
   }
@@ -564,7 +564,7 @@ void he_RunDecay(AIJOB *e) {
   switch (e->stage) {
   case 0:
     sv_MoveToGroup(0, 0, agent->id, e);
-    e->exSlot = -1;
+    he_View(e)->exSlot = -1;
     e->stage++;
     return;
   case 1:
@@ -672,7 +672,7 @@ void he_AllocPlunder(AIJOB *e) {
   p->plunderAt = 0;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
-  e->exSlot = cm_SendExSetHE(0, e);
+  he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 
 void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
@@ -713,7 +713,7 @@ void he_RunPlunder(AIJOB *e) {
   case 0:
     sv_MoveToGroup(0, 0, agent->id, e);
     e->stage++;
-    e->exSlot = -1;
+    he_View(e)->exSlot = -1;
     return;
   case 1:
     bld = gm_BuildQuery(1, 1, p->plunderBld[p->plunderAt]);
@@ -846,10 +846,10 @@ static void he_PlunderOfferWindow(AIJOB *e) {
   if (client == 0)
     return;
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_CentreViewWindows(e->slot->win);
-  d2_SetForm(e->slot->win, 0);
+  d2_CentreViewWindows(he_View(e)->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_MN_UI_VERSICHERUNG, client->id, d->plunderOffer[3]);
   snd_QueueVoice(-7, 0, "_NACHRICHTEN_FRIEDHOF_09", -1, 0);
@@ -1358,7 +1358,7 @@ void he_AllocMeeting(AIJOB *e) {
   e->end = ai_Clock;
   for (r = he_FindEvent(2, 0, HE_TREFFEN, 3, e->from); r != 0; r = he_NextEvent()) {
     if (r != e) {
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
   }
@@ -1593,7 +1593,7 @@ void he_AllocMeetingScene(AIJOB *e) { e->stage = 0; }
    stops the old object (evt_Stop) and frees the event (he_FreeEvent).
    The port's: a shared kind, run in the events' region on every machine at each minute, where the original's copies
    ran at each frame (the event bar's): its record lives as long on every machine, and the script it shows is each
-   machine's display, its id (meetSceneObj) each machine's own (netsum.c ns_EvtPtrs) */
+   machine's display, its id (meetSceneObj) each machine's own (he.h HEEVENTVIEW) */
 void he_RunMeetingScene(AIJOB *e) {
   AIJOB *m = e;
   AIJOB *other;
@@ -1607,12 +1607,12 @@ void he_RunMeetingScene(AIJOB *e) {
   bld = gm_BuildQuery(1, 1, e->from);
   if (bld != 0 && bld->object != 0 && other != 0 && other->stage != -2 &&
       other->stage != -1) {
-    if (m->meetSceneObj != -1) {
-      obj = evt_FindById(m->meetSceneObj);
+    if (he_View(m)->meetSceneObj != -1) {
+      obj = evt_FindById(he_View(m)->meetSceneObj);
       if (obj != 0) {
         if (obj->tag[0] == HE_MEET_MARK && obj->tag[1] == e->from)
           return;
-        m->meetSceneObj = -1;
+        he_View(m)->meetSceneObj = -1;
       }
     }
     if (m->meetSceneKind == 2)
@@ -1634,10 +1634,10 @@ void he_RunMeetingScene(AIJOB *e) {
     evt_RunScriptArgs(obj, 3, (int)p.x, (int)p.y, (int)p.z);
     obj->group = 0;
     d3if_SelectScene(scene, 1);
-    m->meetSceneObj = obj->id;
+    he_View(m)->meetSceneObj = obj->id;
     return;
   }
-  obj = evt_FindById(m->meetSceneObj);
+  obj = evt_FindById(he_View(m)->meetSceneObj);
   if (obj != 0 && obj->tag[0] == HE_MEET_MARK && obj->tag[1] == e->from) {
     scene = d3_CurrentScene;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -1723,10 +1723,10 @@ static void he_GraveLeaseWindow(AIJOB *e) {
   AIJOB *l = e;
 
   he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-  if (e->slot == 0)
+  if (he_View(e)->slot == 0)
     return;
-  d2_CentreViewWindows(e->slot->win);
-  d2_SetForm(e->slot->win, 0);
+  d2_CentreViewWindows(he_View(e)->slot->win);
+  d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_MN_RENT_LONGER, l->graveLeasePrice);
   snd_QueueVoice(-7, 0, "_NACHRICHTEN_FRIEDHOF_07", -1, 0);

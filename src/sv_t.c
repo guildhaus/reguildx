@@ -118,9 +118,9 @@ int ai_TutorialTick(void) {
     return -4;
   if (!ai_Tutorial->run)
     return -4;
-  if (!ai_Tutorial->host->slot)
+  if (!he_View(ai_Tutorial->host)->slot)
     return -4;
-  if (he_ActiveSlot == ai_Tutorial->host->slot && ai_Tutorial->state != 2) {
+  if (he_ActiveSlot == he_View(ai_Tutorial->host)->slot && ai_Tutorial->state != 2) {
     if (d3t_CamMoving || sv_QuickJump.panelFlag) {
       he_ActivateSlot(0);
       return 0;
@@ -128,7 +128,7 @@ int ai_TutorialTick(void) {
     d2_SetPointerSprite(0, 0);
     ai_Tutorial->state = 3;
   }
-  if (he_ActiveSlot != ai_Tutorial->host->slot)
+  if (he_ActiveSlot != he_View(ai_Tutorial->host)->slot)
     ai_Tutorial->state = ai_Tutorial->next;
   if (ai_Tutorial->text2Shown == 1 && ai_Tutorial->state != 9) {
     ai_Tutorial->text2Shown = 0;
@@ -170,7 +170,7 @@ int ai_TutorialTick(void) {
     ai_Tutorial->markerObj = -1;
     if (ai_Tutorial->run->hook)
       ai_Tutorial->run->hook(0);
-    he_ActivateSlot(ai_Tutorial->host->slot);
+    he_ActivateSlot(he_View(ai_Tutorial->host)->slot);
     d2_SetPointerSprite(0, 0);
     return 0;
   case 2: /* the intro window is answered: continue with the clocks reset */
@@ -1322,18 +1322,18 @@ int ai_TutorialOpenIntro(void) {
   host = ai_Tutorial->host;
   if (!host)
     return -4;
-  if (host->slot)
+  if (he_View(host)->slot)
     return -4;
   he_OpenEventSlot(host, 0, 0, "tutorial\\main", 0x5ec);
-  if (!ai_Tutorial->host->slot)
+  if (!he_View(ai_Tutorial->host)->slot)
     return -1;
-  d2_PlaceMainWindow(ai_Tutorial->host->slot->win, 3);
-  d2_CentreViewWindows(ai_Tutorial->host->slot->win);
-  d2_SetForm(ai_Tutorial->host->slot->win, 0);
+  d2_PlaceMainWindow(he_View(ai_Tutorial->host)->slot->win, 3);
+  d2_CentreViewWindows(he_View(ai_Tutorial->host)->slot->win);
+  d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 0);
   sv_FitForm(d2_LastWindow);
-  d2_SetForm(ai_Tutorial->host->slot->win, 3);
+  d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 3);
   ai_Tutorial->continueObj =
-      d2_GetWinObj(ai_Tutorial->host->slot->win, 3,
+      d2_GetWinObj(he_View(ai_Tutorial->host)->slot->win, 3,
                    io_PrintText((intptr_t)"$Z%s", TXT_BUTTON_WEITER));
   return 0;
 }
@@ -1346,7 +1346,7 @@ int ai_TutorialCloseIntro(void) {
   host = ai_Tutorial->host;
   if (!host)
     return -4;
-  if (!host->slot)
+  if (!he_View(host)->slot)
     return -4;
   he_ReleaseSlot(host);
   return 0;
@@ -1360,11 +1360,11 @@ int ai_TutorialClearRunWindow(void) {
   host = ai_Tutorial->host;
   if (!host)
     return -4;
-  if (!host->slot)
+  if (!he_View(host)->slot)
     return -4;
-  d2_SetForm(host->slot->win, 1);
+  d2_SetForm(he_View(host)->slot->win, 1);
   io_PrintText((intptr_t)"$C");
-  d2_SetForm(ai_Tutorial->host->slot->win, 2);
+  d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 2);
   io_PrintText((intptr_t)"$C");
   return 0;
 }
@@ -1380,15 +1380,15 @@ int ai_TutorialShowRunText(void) {
     return -4;
   if ((ai_Tutorial->run->mode == 1 || ai_Tutorial->run->mode == 2) &&
       (ai_Tutorial->next == 0xa || ai_Tutorial->next == 0xb)) {
-    d2_SetForm(ai_Tutorial->host->slot->win, 1);
+    d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 1);
     io_PrintText(TXT_TUTORIAL_IDLE);
-    d2_SetForm(ai_Tutorial->host->slot->win, 2);
+    d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 2);
     io_PrintText(TXT_TUTORIAL_IDLE + 1);
     return 0;
   }
-  d2_SetForm(ai_Tutorial->host->slot->win, 1);
+  d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 1);
   io_PrintText(ai_Tutorial->run->mainText);
-  d2_SetForm(ai_Tutorial->host->slot->win, 2);
+  d2_SetForm(he_View(ai_Tutorial->host)->slot->win, 2);
   io_PrintText(ai_Tutorial->run->mainText + 1);
   if (ai_Tutorial->run->mainVoice) {
     if (ai_Tutorial->voice) {
@@ -1409,7 +1409,7 @@ int ai_TutorialShowRunText(void) {
 int ai_TutorialIntroAnswered(void) {
   if (!ai_Tutorial->host)
     return -4;
-  if (!ai_Tutorial->host->slot)
+  if (!he_View(ai_Tutorial->host)->slot)
     return -4;
   if (he_ActiveSlot->ev && he_ActiveSlot->ev->kind == HE_TUTORIAL_INTRO) {
     if (d2_ClickId != -1) {

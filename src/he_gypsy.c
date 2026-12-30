@@ -366,7 +366,7 @@ void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,
                       int a);        /* 0x5736d0 */
 void he_GypsyFee(AICHAR *pl, int a); /* 0x573e30 */
 
-/* 0x573580, the run of the event 0x9d: -2 / -1 free; nothing while paused or while the pending handle AIJOB.exSlot is not done
+/* 0x573580, the run of the event 0x9d: -2 / -1 free; nothing while paused or while the pending handle HEEVENTVIEW.exSlot is not done
    (0x4c3ae0); then exSlot = -1, the due clock AIJOB.end = now, the figure AIJOB.gypsyFigure (0x505df0) and the player record
    ai_Chars[e->chr] (0x770b80) must exist (else scheduled with -1): stage 0 calls he_GypsyApproach (player, figure, the
    approach) and retries in 24 hours with the hour 6 and the minute 15 * random (4) + 5; stage 1 calls he_GypsyFee (player,
