@@ -160,6 +160,14 @@ typedef struct
 #define AI_CHF3_BRIBED 0x400           /* bribed somebody (ai_ExecuteBribe): ai_DecideBribe 1 in 8 */
 #define AI_CHF3_EFFECT_ASKED 0x80000000 /* asked for the cannon tower's effect (ai_DecideCannonTower) */
 
+/* AICHAR.skills: the talents 0 .. 252 in the order of their names (TXT_TALENTE + skill) */
+#define AI_SKILL_NEGOTIATION 0 /* "Verhandeln": price advantages in trade (gm_NegotiationFactor) */
+#define AI_SKILL_CRAFT 1       /* "Handwerkskunst": leading the workers of a business */
+#define AI_SKILL_STEALTH 2     /* "Bei Nacht und Nebel": theft, espionage, sabotage */
+#define AI_SKILL_COMBAT 3      /* "Kampf": raids, beatings, the hit chance in fights */
+#define AI_SKILL_RHETORIC 4    /* "Rhetorik": sessions, court, pamphlets */
+#define AI_SKILLS 5
+
 typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned short id;    /* 0x000 */
   unsigned char kind;   /* 0x002, AICHAR_* */
@@ -223,8 +231,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       pregnancy; /* 0x07c, above 1.0 the mother gives birth (gm_PartnerStep), set from the birth
                     chance, reset below 0 after the birth; set to 1.1 for the partner of sex 1 when
                     a courtship ends in the party (he.c 0x544840, a float delta of 1.1 - it) */
-  unsigned char skills
-      [5]; /* 0x080, five values (gv: copied to the grave, GVGRAVE.traits) */
+  unsigned char skills[AI_SKILLS]; /* 0x080, AI_SKILL_* (gv: copied to the grave, GVGRAVE.traits) */
   char pad085[3];
   AIDESIRE desires[AI_DESIRES]; /* 0x088 */
   unsigned char currentDesire;  /* 0x130, the desire the AI follows (ai_GrowDesires picks the strongest) */

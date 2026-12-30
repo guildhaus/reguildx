@@ -421,7 +421,7 @@ static void tp_Store(const TPSTEP *st, const char *line) {
 
 /* lc.c, lcdom.c */
 int ai_UpdateMarketGoodsList(AIOBJ *stall, AIOBJ *market);
-int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced, AICHAR *source, float factor,
+int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced, AICHAR *source, float negotiation,
                           unsigned char town, unsigned int mode);
 
 /* the market stand panel's objects (lcdom.c ai_TransportWindow's panelIds) */
@@ -433,7 +433,7 @@ static const int tp_MarketStands[] = {0x95, 0x92, 0x93, 0x94, 0x97, 0x96, 0x2db}
 /* the market stand's transport window (lcdom.c ai_TransportWindow, mode 9) of the home town's market, as the player
    drops goods of its list on the inventory window: the grid of the stand's goods, the input icon at n of the k-th
    in store that the inventory takes (gm_TakeableCount), and the window's ai_TransportFromLager at a market (priced,
-   the health factor left at 1), which waits for its send group. The box of its money check is clicked away
+   the negotiation factor left at 1), which waits for its send group. The box of its money check is clicked away
    (tp_ClicksBox) */
 static void tp_MarketBuy(const TPSTEP *st, const char *line) {
   AIBLD *b = ai_MarketBuilding;

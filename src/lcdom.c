@@ -2156,14 +2156,14 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
    ai_ProdGoods2 then ai_ProdGoods are walked, each slot with a picked amount (its check control) is priced
    when priced is set (the goods price at the market class 0xa * 1.1, else * bld->storePriceFactor; the modes 2 / 4
    at the building's town slot), checked against the player's money (sv_CheckGoodAmount of the total over
-   factor), and a factor whose change to the total is below gm_PlayerFactor (1, player) becomes 1.0; the mode
-   bits 8 / 1 need the script's consent (ai_ScriptQuery 0x29 / 0x27, 0x2a / 0x25 for a source or the warehouse,
-   then ai_CampaignStep); the move goes out as cm_SendExSellObject (lagerId, the cart, the goods, n, player,
-   the price over factor), a changed price shows the text 0xec with the difference and plays
-   "RollenKurz_s_01", and the slot's control drops by n. The moves are one send group, waited for; 1 */
+   the negotiation factor), and a negotiation factor whose saving on the total is below gm_PlayerFactor (1, player)
+   becomes 1.0; the mode bits 8 / 1 need the script's consent (ai_ScriptQuery 0x29 / 0x27, 0x2a / 0x25 for a source
+   or the warehouse, then ai_CampaignStep); the move goes out as cm_SendExSellObject (lagerId, the cart, the goods,
+   n, player, the price over the negotiation factor), a saving shows the text 0xec ("Verhandlungsgeschick") with
+   it and plays "RollenKurz_s_01", and the slot's control drops by n. The moves are one send group, waited for; 1 */
 
 int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
-                          AICHAR *source, float factor, unsigned char town,
+                          AICHAR *source, float negotiation, unsigned char town,
                           unsigned int mode) {
   float total;
   float price;
@@ -2211,14 +2211,14 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
       price = 0.0f;
     }
     total = n * price;
-    if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], (int)(1.0f / factor * total),
+    if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], (int)(1.0f / negotiation * total),
                            town) == 0)
       continue;
     if (slot->amount < 0)
       continue;
     limit = gm_PlayerFactor(1, town);
-    if (abs((int)(1.0f / factor * n * price - total)) < limit)
-      factor = 1.0f;
+    if (abs((int)(1.0f / negotiation * n * price - total)) < limit)
+      negotiation = 1.0f;
     if (mode & 8) {
       if (source != 0) {
         if (ai_ScriptQuery(0x29, bld, 0, slot->good) == 0)
@@ -2241,10 +2241,10 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
       }
     }
     cm_SendExSellObject(lagerId, cart->objId, slot->good, n, town,
-                        (int)(price / factor));
-    if (price != 0.0f && factor != 1.0) {
+                        (int)(price / negotiation));
+    if (price != 0.0f && negotiation != 1.0) {
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_BONUS,
-                 (int)(total * factor - total));
+                 (int)(total * negotiation - total));
       sv_SetStatusText(text);
       sb_PlaySample(0, "RollenKurz_s_01", 1, 0x3f, 0x7f, 0, 0);
     }
@@ -2267,14 +2267,14 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
     else
       price = 0.0f;
     total = n * price;
-    if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], (int)(1.0f / factor * total),
+    if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], (int)(1.0f / negotiation * total),
                            town) == 0)
       continue;
     if (slot->amount < 0)
       continue;
     limit = gm_PlayerFactor(1, town);
-    if (abs((int)(1.0f / factor * n * price - total)) < limit)
-      factor = 1.0f;
+    if (abs((int)(1.0f / negotiation * n * price - total)) < limit)
+      negotiation = 1.0f;
     if (mode & 8) {
       if (source != 0) {
         if (ai_ScriptQuery(0x29, bld, 0, slot->good) == 0)
@@ -2297,10 +2297,10 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
       }
     }
     cm_SendExSellObject(lagerId, cart->objId, slot->good, n, town,
-                        (int)(price / factor));
-    if (price != 0.0f && factor != 1.0) {
+                        (int)(price / negotiation));
+    if (price != 0.0f && negotiation != 1.0) {
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_BONUS,
-                 (int)(total * factor - total));
+                 (int)(total * negotiation - total));
       sv_SetStatusText(text);
       sb_PlaySample(0, "RollenKurz_s_01", 1, 0x3f, 0x7f, 0, 0);
     }
@@ -2317,7 +2317,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
    the modes 2 / 4 take the plain price at the building's town slot instead. sv_PendingMoney becomes the
    negated total. The second argument is not read */
 
-void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
+void ai_TransportGoodsTotal(AIBLD *bld, float negotiation, int mode) {
   int n;
   LCPRODSLOT *slot;
   int i;
@@ -2326,7 +2326,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
   AIBTYPE *bt;
   float sum;
 
-  (void)factor;
+  (void)negotiation;
   sum = 0.0f;
   bt = &ai_BTypesPtr[bld->type];
   if (bld->type == gb_KONTOR)
@@ -2412,7 +2412,8 @@ typedef struct
    click on a cart picture selects it (or, with the goods list shown, moves the picked goods into it,
    ai_TransportFromLager); dropping goods on the window or the inventory child window moves them
    between the cart, the store and the player's inventory (cm_SendExSellObject, the price at the market class
-   0.9, else the building's storePriceFactor, a random 1 in 4 times the health factor). The send button picks the
+   0.9, else the building's storePriceFactor; 1 in 4 times a sale earns the price times the player's negotiation
+   factor, gm_NegotiationFactor, a purchase pays the price over it). The send button picks the
    destination on the map (ai_MapPick 0x11) and orders every selected cart there (ai_TransportOrderDue,
    ai_SendTransportOrder; their escort fees summed in the text 0xe3), the repair button refills the selected
    carts (gm_ItemPrice of the cart * 0.008 per missing percent, the message 0x10), the others buy or sell
@@ -2434,7 +2435,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   int canTrade = 0;
   int own = 0;
   int dropActive = 0;
-  float factor = 1.0f;
+  float negotiation = 1.0f;
   int boxValue = -1;
   int panelBtns[7] = {-1, -1, -1, -1, -1, -1, -1};
   int panelIds[7] = {0x95, 0x92, 0x93, 0x94, 0x97, 0x96, 0x2db};
@@ -2469,7 +2470,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   int x, y, stock;
   int match, notFull, item, ctl, max, price, fee, empty,
       maxEmpty, limit;
-  float applied, total, sellPrice, loadPrice, unit;
+  float saleFactor, total, sellPrice, loadPrice, unit;
   char text1[0x100];
   char text2[0x100];
   char text3[0x100];
@@ -2557,16 +2558,16 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   d2_SetForm(win, 0);
   if (mode == 2) {
     priced = 1;
-    factor = gm_HealthFactor(ai_PlayerId);
+    negotiation = gm_NegotiationFactor(ai_PlayerId);
   } else if (mode == 4) {
     canTrade = 1;
-    factor = gm_HealthFactor(ai_PlayerId);
+    negotiation = gm_NegotiationFactor(ai_PlayerId);
   } else if (b->owner != ai_PlayerId) {
     if (bt->kind == gt_MARKTPLATZ) {
       market = 1;
       src = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
       priced = 1;
-      factor = gm_HealthFactor(ai_PlayerId);
+      negotiation = gm_NegotiationFactor(ai_PlayerId);
     }
     canTrade = 1;
     if (btn1 != -1)
@@ -3050,7 +3051,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           d2_EndInputEdit();
           if (util_RandomF() < 0.25f)
             ai_TransportFromLager(ai_InvChar->netId, stall, b, canTrade,
-                                  &ai_Chars[ai_PlayerId], factor, owner, mode);
+                                  &ai_Chars[ai_PlayerId], negotiation, owner, mode);
           else
             ai_TransportFromLager(ai_InvChar->netId, stall, b, canTrade,
                                   &ai_Chars[ai_PlayerId], 1.0f, owner, mode);
@@ -3118,7 +3119,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                 d2_EndInputEdit();
                 if (util_RandomF() < 0.25f)
                   ai_TransportFromLager(sobj->objId, stall, b, canTrade, 0,
-                                        factor, owner, mode);
+                                        negotiation, owner, mode);
                 else
                   ai_TransportFromLager(sobj->objId, stall, b, canTrade, 0,
                                         1.0f, owner, mode);
@@ -3134,9 +3135,9 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         dm_L.lclick != 0) {
       /* the goods picked from the carts dropped on the window go into the store */
       if (priced != 0 || own != 0) {
-        applied = 1.0f;
+        saleFactor = 1.0f;
         if (util_RandomF() < 0.25f)
-          applied = factor;
+          saleFactor = negotiation;
         for (i = 0; i <= 15; i++) {
           if (rows[i].cart == 0 || (rows[i].cart->cart.flags20 & 1))
             continue;
@@ -3164,8 +3165,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                   empty = gm_FreeCapacity(stall, item, v);
                   total = empty * price;
                   limit = gm_PlayerFactor(1, ai_TownSlot);
-                  if ((int)(total * applied - total) < limit)
-                    applied = 1.0f;
+                  if ((int)(total * saleFactor - total) < limit)
+                    saleFactor = 1.0f;
                   if (mode8) {
                     if (ai_ScriptQuery(0x28, b, 0, item) == 0)
                       continue;
@@ -3177,10 +3178,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                   }
                   if (empty > 0)
                     cm_SendExSellObject(stall->objId, sobj->objId, item, empty, owner,
-                                        (int)(price * applied));
-                  if (applied != 1.0 && empty > 0) {
+                                        (int)(price * saleFactor));
+                  if (saleFactor != 1.0 && empty > 0) {
                     txt_Format(text2, TXT_M_HANDEL_TRANSPORT_MB_BONUS + 1,
-                               (int)(total * applied - total));
+                               (int)(total * saleFactor - total));
                     sv_SetStatusText(text2);
                     sb_PlaySample(0, "RollenKurz_s_01", 1, 0x3f, 0x7f, 0, 0);
                   }
@@ -3476,7 +3477,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       d2_EnableObject(d2_WinsTbl[d2_LastWindow].parent, 1);
     }
     if (canTrade != 0 && listShown != 0)
-      ai_TransportGoodsTotal(b, factor, mode);
+      ai_TransportGoodsTotal(b, negotiation, mode);
     else
       sv_PendingMoney = 0;
   } while (sv_RunFrame(ai_TransportWindow, 0x657c7) != 0);

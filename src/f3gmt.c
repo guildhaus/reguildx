@@ -5605,16 +5605,18 @@ float gm_GoodsPrice(unsigned id, unsigned char p) {
   } while (i < 0x55);
   return gm_ItemPrice(id, 100);
 }
-/* 0x508a20, a health factor of the character c: 1 + hp / 1008 above 42 */
+/* 0x508a20, the price factor of the character c's negotiating skill: 1.0 up to the first grade (42, "Grausig"),
+   above it 1 + skill / 1008, 1.25 at the top (252). ai_TransportWindow sells for the price times it and buys for the
+   price over it, both 1 in 4 times ("Verhandlungsgeschick", TXT_M_HANDEL_TRANSPORT_MB_BONUS) */
 
-float gm_HealthFactor(int c) {
+float gm_NegotiationFactor(int c) {
   float f;
-  unsigned char *p;
+  AICHAR *ch;
 
-  p = (unsigned char *)ai_Chars + c * 0x21c;
-  if (p == 0)
+  ch = &ai_Chars[c];
+  if (ch == 0)
     return 1.0f;
-  f = p[0x80];
+  f = ch->skills[AI_SKILL_NEGOTIATION];
   if (f <= 42.0f)
     return 1.0f;
   return f * 0.000992063492063492 + 1.0;

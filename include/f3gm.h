@@ -117,7 +117,7 @@ int gm_BathObjectCount(struct AIBLD *b);                  /* 0x50cf60 */
 int gm_CurseObjectCount(struct AIBLD *b);                 /* 0x50cfd0 */
 struct AIBLD *gm_ObjectBuilding(struct AIOBJ *o);         /* 0x50a0f0 */
 int gm_TakeableCount(struct AICHAR *c, int proto, int n); /* 0x50ad70 */
-float gm_HealthFactor(int c);                             /* 0x508a20 */
+float gm_NegotiationFactor(int c);                        /* 0x508a20 */
 int gm_FreeStallCapacity(
     struct AIOBJ *l, int id,
     int n); /* 0x50acf0, how many of the goods the stall object l can still take, at most n */
