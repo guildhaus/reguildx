@@ -5156,9 +5156,10 @@ void cm_WaitGroupScripts(void) {
   busy:;
   }
 }
-/* 0x4e2e60, loads the scene file name into a free scene ("scenes/*%s"), selects it, sets the detail flags of its +0x1c70 byte by the
-   setting 0x6f35ca (bits 3 / 4), freezes the screen (0x6ed924 / 0x6ed92c) when the window flag +0x26 & 0x20 of 0x6f0d90 is set, runs the
-   scene's callback (+0x3c8 -> +0x210) once, counts the scene depth 0x6f0d9c and fades from black ("BLACK", 0x5a ticks). Not in the replay mode */
+/* 0x4e2e60, loads the scene file name into a free scene ("scenes/" "*%s"), selects it, sets the detail flags of its
+   +0x1c70 byte by the setting 0x6f35ca (bits 3 / 4), freezes the screen (0x6ed924 / 0x6ed92c) when the window flag
+   +0x26 & 0x20 of 0x6f0d90 is set, runs the scene's callback (+0x3c8 -> +0x210) once, counts the scene depth 0x6f0d9c
+   and fades from black ("BLACK", 0x5a ticks). Not in the replay mode */
 
 void cm_LoadEventScene(char *name) {
   char path[0x80];
@@ -5589,9 +5590,7 @@ void cm_ExecCutscene(CMPARTY *m) {
         break;
       }
     }
-    if (ours != 0 &&
-        !party->flags & CM_PARTYF_HOST_RUNS) /* as the original: (!flags) & 2, never true */
-      return;
+    /* @original: if (ours != 0 && !party->flags & 2) return; (!flags) & 2 is never true */
   }
   if (party->flags & CM_PARTYF_HOST_RUNS) {
     if (ai_GameFlags & GAME_SINGLE) {
@@ -6877,7 +6876,7 @@ int cm_MessageBox(intptr_t id, int flags) {
     if (d2_ClickId == D2CLICK_TEXT && d2_HitWindow == textwin) {
       ret = d2_arRadios[radio].sel + 1;
       sv_PopRequest = 1;
-    } else if (d2_ClickId == 1 && d2_HitWindow == textwin || dii_Last == DIK_ESCAPE) {
+    } else if ((d2_ClickId == 1 && d2_HitWindow == textwin) || dii_Last == DIK_ESCAPE) {
       ret = 0;
       sv_PopRequest = 1;
     }

@@ -5009,7 +5009,7 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
 }
 /* 0x4cac40, handler of message 0x3a ("cm_ExGebUpgrade"): the building bldId goes one level up (its type is the next of
    its line, refused at the line's maxLevel) and half way to a level of 100; capacities and stock follow its new type,
-   a graveyard grows. Its model "<data>gebaeude/*gb_<NAME>[_A.._C].ogr" (_A / _B by the owner's sex for type 0x21)
+   a graveyard grows. Its model "<data>gebaeude/" "*gb_<NAME>[_A.._C].ogr" (_A / _B by the owner's sex for type 0x21)
    is loaded in the town scene and replaces the old object at its place and heading, with the upgrade effect
    script, the hooks, banners, the season's textures, torches, lights and a restarted chimney smoke. */
 int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
@@ -5608,7 +5608,7 @@ int cm_ExChat(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4cbca0, handler of message 0x4c, "cm_ExCreateGeb": creates a building of kind m->geb.kind for the character
-   m->geb.owner (gm_CreateBuilding), finds its model "<data>gebaeude/*<NAME>.ogr" or "*<NAME>_A .. _C.ogr" in the
+   m->geb.owner (gm_CreateBuilding), finds its model "<data>gebaeude/" "*<NAME>.ogr" or "*<NAME>_A .. _C.ogr" in the
    VFS, loads it into scene 0 at m->geb.pos / m->geb.rot, drops it onto the ground, hooks it to the building record
    and removes the "vg_" objects (d3_ForEachObject over the default scene with ai_VgFilter) under the building's
    construction site (lc_GetGebaeudeBauplatz); banners and the road follow. s (when given) gets the building
