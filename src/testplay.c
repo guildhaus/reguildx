@@ -1646,6 +1646,107 @@ static void tp_Theft(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
+/* LEVELUP: the building's (of any owner) next level, the message he_b.c he_RunUpgrade sends when its upgrade's work
+   ends, from this machine; skipped at its type's highest level */
+static void tp_LevelUp(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  const AIBTYPE *t;
+
+  if (b == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  t = &ai_BTypesPtr[b->type];
+  if (t->level >= t->maxLevel) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d is at its highest level %d", line, b->id, t->level);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, type %d level %d)", line, b->id, b->owner, b->type, t->level);
+  cm_SendUpgradeDone(b->id);
+}
+
+/* the first living character of the family, 0 none */
+static AICHAR *tp_FamilyMember(unsigned short familyId) {
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_Chars[i].familyId == familyId)
+      return &ai_Chars[i];
+  return 0;
+}
+
+/* the number of dead in the entry's graves */
+static int tp_EntryDead(const GVENTRY *e) {
+  const GVGRAVE *z = gv_GraveOf(e->grave);
+  int i, n = 0;
+
+  for (i = 0; i < gv_EntryCounts[e->size]; i++)
+    if (z[i].id != -1)
+      n++;
+  return n;
+}
+
+/* GRAVEMOVE: the grave move 0x61 of the graveyard's (of any owner) entry of the size from that a living family
+   holds, the one with the most dead, by a member of the family to a free entry of the size to, without a price: the
+   message the graveyard window's move sends (gv_OrderMoveGrave), from this machine. The town's dead (familyId
+   0x7fff) count as a family once one of them is raised (gv_RaiseDead gives him that family) */
+static void tp_GraveMove(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Graveyard(st, line);
+  GVENTRY *e, *pick = 0;
+  AICHAR *holder = 0, *c;
+
+  if (b == 0)
+    return;
+  for (e = gv_FindEntry(0, b, 0, gv_EntryIsUsed, st->args[2]); e != 0;
+       e = gv_FindEntry(0, b, e, gv_EntryIsUsed, st->args[2])) {
+    if (e->familyId == 0xffff || (c = tp_FamilyMember(e->familyId)) == 0)
+      continue;
+    if (pick == 0 || tp_EntryDead(e) > tp_EntryDead(pick)) {
+      pick = e;
+      holder = c;
+    }
+  }
+  if (pick == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": graveyard %d has no entry of the size %d a family holds", line, b->id,
+                 st->args[2]);
+    return;
+  }
+  if (gv_FindEntry(0, b, 0, gv_EntryIsFree, st->args[3]) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": graveyard %d has no free entry of the size %d", line, b->id,
+                 st->args[3]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d, entry %d of %u, %d dead)", line, b->id, b->owner,
+               gv_EntryIndex(gv_Yard(b), pick), holder->netId, tp_EntryDead(pick));
+  gv_OrderMoveGrave(holder, st->args[3], b, st->args[2], gv_EntryIndex(gv_Yard(b), pick), 0);
+}
+
+/* the raised dead's title the raise window offers first (grave.c gv_RaiseDead takes 0x1b and 0x1c) */
+#define TP_RAISE_KIND 0x1b
+
+/* RAISE: the raising 0x62 of the first dead in the graveyard's (of any owner) graves, by the lists' order, as its
+   owner's raise window sends it (gv_OrderRaiseDead), from this machine */
+static void tp_Raise(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Graveyard(st, line);
+  GVENTRY *e;
+  GVGRAVE *z;
+  int i;
+
+  if (b == 0)
+    return;
+  for (e = gv_FindEntry(0, b, 0, gv_EntryIsUsed, 0xff); e != 0; e = gv_FindEntry(0, b, e, gv_EntryIsUsed, 0xff)) {
+    z = gv_GraveOf(e->grave);
+    for (i = 0; i < gv_EntryCounts[e->size]; i++)
+      if (z[i].id != -1) {
+        netsum_Trace("testplayer: \"%s\" (graveyard %d of %d, size %d entry %d, dead %d)", line, b->id, b->owner,
+                     e->size, gv_EntryIndex(gv_Yard(b), e), z[i].id);
+        gv_OrderRaiseDead(b, e->size, gv_EntryIndex(gv_Yard(b), e), z[i].id, TP_RAISE_KIND);
+        return;
+      }
+  }
+  netsum_Trace("testplayer: skipped \"%s\": graveyard %d has no dead", line, b->id);
+}
+
 /* the feast window's guests at most, its time (lcdom.c ai_FeastWindow: tomorrow at 20:00) and the question kinds
    ANSWER takes */
 #define TP_FEAST_GUESTS 4
@@ -3410,6 +3511,15 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_THEFT:
     tp_Theft(st, line);
+    return;
+  case TP_LEVELUP:
+    tp_LevelUp(st, line);
+    return;
+  case TP_GRAVEMOVE:
+    tp_GraveMove(st, line);
+    return;
+  case TP_RAISE:
+    tp_Raise(st, line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:

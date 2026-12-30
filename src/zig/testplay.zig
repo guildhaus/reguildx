@@ -295,6 +295,17 @@
 //!                                  without a job, else the first but its owner: the owner's opinion of him set to -50
 //!                                  (at which the graveyard workers' event sends the theft's message by a draw), then
 //!                                  that message to the owner: a piece of a good of the graveyard's store is lost
+//!   RAISE <type>.<n>               the raising 0x62 of the first dead in the graves of the graveyard (of any owner),
+//!                                  as its owner's raise window sends it (grave.c gv_OrderRaiseDead): the dead
+//!                                  becomes a living character at the graveyard, its grave cleared
+//!   GRAVEMOVE <type>.<n> <from> <to>  the grave move 0x61 of the entry of the size from (0 .. 3) of the graveyard (of
+//!                                  any owner) that a living family holds, the one with the most dead, by one of
+//!                                  the family, to a free entry of the size to, without a price (gv_OrderMoveGrave):
+//!                                  its dead packed into the new entry's graves; the town's dead are a family once
+//!                                  RAISE raised one of them
+//!   LEVELUP <type>.<n>             the next level of the building of any owner, the message 0x3a the end of its
+//!                                  upgrade's work sends (he_b.c he_RunUpgrade): its type the next one, a graveyard's
+//!                                  record grown (grave.c gv_GrowGraveyard); skipped at the type's highest level
 //!   WATCH <type>.<n> <type>.<n> <k>  the watch 0x43 of the second building (of any owner) by the first (of any
 //!                                  owner, a town guard) with up to k (1 .. 4) of its free people, then of those on
 //!                                  a watch, a country patrol or training in it, as a human's city watch window
@@ -636,6 +647,9 @@ pub const commands = [_]Command{
     .{ .name = "STAYED", .sig = "b", .player = false },
     .{ .name = "BOMBFIGHT", .sig = "vv", .player = false },
     .{ .name = "CANNON", .sig = "ba", .player = false, .frame = true },
+    .{ .name = "LEVELUP", .sig = "a", .player = false },
+    .{ .name = "GRAVEMOVE", .sig = "avv", .player = false },
+    .{ .name = "RAISE", .sig = "a", .player = false },
 };
 
 pub const max_steps = 256;

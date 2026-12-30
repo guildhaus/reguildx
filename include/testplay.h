@@ -40,7 +40,7 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
        TP_AUCTION = 106, TP_BID = 107, TP_OFFICEDUEL = 108, TP_MONEY = 109,
        TP_MARKETBUY = 110, TP_GUARDFIGHT = 111, TP_LOSSFIGHT = 112, TP_CAPTURE = 113, TP_AICAPTURE = 114,
        TP_DAMAGED = 115, TP_OPINION = 116, TP_STAYED = 117, TP_BOMBFIGHT = 118,
-       TP_CANNON = 119 };
+       TP_CANNON = 119, TP_LEVELUP = 120, TP_GRAVEMOVE = 121, TP_RAISE = 122 };
 
 /* whether the test setups (pcmd.h pcmd_Test*) apply: a game flag, the host's command line's TESTSETUP, which the
    session hands to every machine with its net player (cm.c CMSYS_NET_PLAYER), so that every machine applies or

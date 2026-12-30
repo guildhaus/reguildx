@@ -260,6 +260,16 @@ year 2 18:30 SCENE 11 0 30 expect issued
 # day's round report has him.
 year 0 17:40 DEATH 0 0 3 expect issued
 year 0 20:40 DEATH 0 3000 2 expect issued
+# The graveyard 72.0's records after its last haunting and theft: its owner raises its first dead (RAISE), whose
+# family, the town's dead, then moves the grave it holds with the most dead to a free one of the same size
+# (GRAVEMOVE, the yard's one open size),
+# the graveyard goes up a level (LEVELUP, its record grown into a new one: the graveyard 73.0 from then on), and the
+# grown record raises and moves again.
+year 2 12:00 RAISE 72.0 expect issued
+year 2 12:10 GRAVEMOVE 72.0 0 0 expect issued
+year 2 12:30 LEVELUP 72.0 expect issued
+year 2 12:40 RAISE 73.0 expect issued
+year 2 12:50 GRAVEMOVE 73.0 0 0 expect issued
 # The lease auction player 0 calls (p0.txt): the test player bids the round's price plus 300.
 year 2 07:00 BID 300 expect issued
 # The market stand's goods dropped on the inventory without the money for them (MARKETBUY, the transport window's
