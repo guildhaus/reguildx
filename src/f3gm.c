@@ -2985,7 +2985,7 @@ void gm_CountCharacters(void) {
                                     100.0f;
 }
 
-/* a job record (ai.h AIJOB, he_NextEvent's list) as gm_SellBuilding and gm_FreeObject stamp it */
+/* a job record (ai.h HEEVENT, he_NextEvent's list) as gm_SellBuilding and gm_FreeObject stamp it */
 
 extern int gm_ClassBuildingTbl[32];
 extern int gm_GoodBld[732];

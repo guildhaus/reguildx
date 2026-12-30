@@ -2,7 +2,7 @@
    use them (f3gm.c, he.c, main.c defines them). */
 #ifndef F3GM_CARRY_H
 #define F3GM_CARRY_H
-struct AIJOB;
+struct HEEVENT;
 #pragma pack(push, 1)
 /* the 0xe-byte goods description a carried-goods record holds and gm_CollectCarried copies whole (ls.c saves it
    as one block of 0xe bytes) */
@@ -15,9 +15,9 @@ typedef struct GMCARRYSPEC {
    +4 / +8 / +0xc / +0x10 / +0x14 (0xe bytes) / +0x22 (0x80 bytes) of each used one) */
 typedef struct GMCARRYREC {
   union {
-    struct AIJOB
+    struct HEEVENT
         *ref;  /* 0x00, the event the goods belong to, 0: the record is free */
-    int refId; /* 0x00, its AIJOB.id while saved (ls_ReadEventTables reads it, ls_FixupAfterLoad
+    int refId; /* 0x00, its HEEVENT.id while saved (ls_ReadEventTables reads it, ls_FixupAfterLoad
                   turns it back into the event) */
   };
   unsigned char
@@ -35,7 +35,7 @@ typedef char gm_AssertGMCARRYREC[sizeof(GMCARRYREC) == 0xa4 ? 1 : -1];
 #pragma pack(push, 1)
 /* an entry of gm_CollectCarried's list (0x1e bytes) */
 typedef struct GMCARRYENTRY {
-  struct AIJOB *ref; /* 0x00, the record's event */
+  struct HEEVENT *ref; /* 0x00, the record's event */
   GMCARRYREC *rec;   /* 0x04, the record */
   char *data;        /* 0x08, the record's data */
   int value;         /* 0x0c, the record's value when it has one */

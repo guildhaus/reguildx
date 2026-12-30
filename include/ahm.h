@@ -30,9 +30,9 @@ extern int ai_RecipePrototypeCount;  /* 0x6f0e30 */
 extern AHMGRID *ai_RecipePrototypes; /* 0x6f0e34 */
 extern int ahm_Tab[8];                      /* 0x60f1b0 */
 #include "ai_types.h"                       /* AITIME */
-struct AIJOB *he_FindEvent(int n, ...);     /* 0x53e400 */
-struct AIJOB *he_NextEvent(void);           /* 0x53e300 */
-int cm_SendExSetHE(int kind, struct AIJOB *p); /* 0x4c4c60, cm.c */
+struct HEEVENT *he_FindEvent(int n, ...);     /* 0x53e400 */
+struct HEEVENT *he_NextEvent(void);           /* 0x53e300 */
+int cm_SendExSetHE(int kind, struct HEEVENT *p); /* 0x4c4c60, cm.c */
 
 struct AICHAR *ahm_OwnerChar(
     struct AIBLD

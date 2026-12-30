@@ -50,8 +50,9 @@ The rules:
   `ahm_WriteRecord`; netsum: table `alch`.
 - `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
   src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: table `route`.
-- `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
-  main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
+- `he_Evts` (HEEVENT x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
+  src/zig/world/event.zig, its tail as words, whose fields per kind C names (include/he_tail.h); save:
+  `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
 - `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot in `he_Evts`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
   In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.
@@ -140,7 +141,7 @@ The rules:
 - AICHAR `kind` (PLAYER on its own machine, NETPLAYER on the others): Session. Written as the first human's machine has
   it; hashed as one kind, the raw kind local.
 - AICHAR `scene` (CHARACTER *): View pointer to a World body. Written as the body's place in the save's order.
-- AICHAR `workplace`, `residence` (AIBLD *), `job` (AIJOB *): World, as pointers. Written as ids.
+- AICHAR `workplace`, `residence` (AIBLD *), `job` (HEEVENT *): World, as pointers. Written as ids.
 - AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.
 - AICHAR the job state outside an owned business, a human's own job: View. Hashed local.
 - AIBLD `objList` (AIOBJ *): Derived. Rebuilt from `ownerId` on load.
@@ -151,7 +152,7 @@ The rules:
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
 - AIOBJ `list`, `next`: Derived. Rebuilt on load.
 - AIOBJ `obj`, `sceneObj` (D3OBJECT *): View. Not written.
-- AIOBJ `cart.job24` (AIJOB *): Derived: its transport event. Written 0, found again on load.
+- AIOBJ `cart.job24` (HEEVENT *): Derived: its transport event. Written 0, found again on load.
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.

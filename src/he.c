@@ -18,7 +18,7 @@ struct D3SM;
 #include "he_errand.h" /* the port's: the AI's errands on every machine */
 #include "aishared.h"  /* the port's: a shared region's searches */
 void he_NoHandler(
-    struct AIJOB *
+    struct HEEVENT *
         ev); /* unlinked, defined at the end of the unit: the empty handler of the event types without one */
 #include "hmt_types.h"
 #include "d3.h"
@@ -56,14 +56,14 @@ struct G15PLANT;
 struct HMTSONG;
 struct AITIME;
 
-/* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
+/* one of the ten 16-byte slots of the walk event 0x7a at the tail's +0x00 (he_StartWalk clears them) */
 typedef struct
     HEDETECT { /* he_DetectAttack's question and answer (he_RunRobbery builds it on its stack) */
   struct AIBLD *bld; /* 0x0, the building attacked */
   float
       range; /* 0x4, how near a watch character has to stand to see it (5000.0f) */
-  AIJOB *ev;    /* 0x8, the attack event */
-  AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
+  HEEVENT *ev;    /* 0x8, the attack event */
+  HEEVENT *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
 typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
@@ -168,19 +168,19 @@ typedef struct
   'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 /* 0x53d430, the allocation handler of an event of an unknown type (debug text only) */
 
-void he_AllocNone(AIJOB *e) {
+void he_AllocNone(HEEVENT *e) {
   char buf[256];
 
   sprintf(buf, "he_AllocNone(): Invalid HE-Type : %i, von Spieler %s", e->kind,
-          ai_Chars[e->chr].first);
+          ai_Chars[e->charId].first);
 }
 /* 0x53d470, the run handler of an event of an unknown type (debug text only) */
 
-void he_RunNone(AIJOB *e) {
+void he_RunNone(HEEVENT *e) {
   char buf[256];
 
   sprintf(buf, "he_RunNone(): Invalid HE-Type : %i, von Spieler %s", e->kind,
-          ai_Chars[e->chr].first);
+          ai_Chars[e->charId].first);
 }
 /* 0x53d4b0, the init of the event module: registers the alloc / run handlers of the types 0 and 1, runs the init of the other event modules (0x553060 .. 0x573260; non 0 = failed) and clears the tables */
 
@@ -213,7 +213,7 @@ int he_InitEvents(void) {
 /* 0x53d590, frees every used record (0x14c bytes each from 0x6fab40) up to 0x6f261c */
 
 void he_FreeEvents(void) {
-  AIJOB *p;
+  HEEVENT *p;
   int i = 0;
 
   he_ErrandsFreeAll(1);
@@ -254,7 +254,7 @@ int he_SetEventHandlers(int type, HEHANDLER alloc, HEHANDLER run) {
 
 int he_FreeOldestSlot(void) {
   AITIME oldest;
-  AIJOB *best = 0;
+  HEEVENT *best = 0;
   int bi = -1;
   int i;
 
@@ -285,7 +285,7 @@ int he_FreeOldestSlot(void) {
    nor freed by he_FreeOldestSlot): the slot's picture object (pic, at 32 * the slot index) and its event window, the view
    form opened at (x, y); the slot is kept in the event's slot field; 0 */
 
-int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
+int he_OpenEventSlot(HEEVENT *job, short x, short y, char *form, int pic) {
   int i;
 
   if ((job->opts & 8) == 0) {
@@ -327,7 +327,7 @@ int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
    the slots after the first free one down by one (their objects 32 to the left, d2_MoveObj) and sets he_LastSlot to the
    highest slot still used */
 
-void he_ReleaseSlot(AIJOB *job) {
+void he_ReleaseSlot(HEEVENT *job) {
   int i, k;
 
   if (he_View(job)->slot == 0)
@@ -653,7 +653,7 @@ int he_NoticeQuickjumpShown(int shown, int pid, int from, char *text, int tflags
 
 #include <stdarg.h>
 #include <math.h>
-void he_AllocDueIsStart(AIJOB *ev);
+void he_AllocDueIsStart(HEEVENT *ev);
 
 struct D3OBJECT;
 int sprintf(char *buf, const char *fmt, ...);
@@ -669,12 +669,12 @@ int sprintf(char *buf, const char *fmt, ...);
 static HEEVENTVIEW he_EventViews[HE_ALL_EVENTS];
 static HEEVENTTEXT he_EventTexts[HE_ALL_EVENTS];
 
-HEEVENTVIEW *he_View(const AIJOB *ev) { return &he_EventViews[ev - he_Evts]; }
+HEEVENTVIEW *he_View(const HEEVENT *ev) { return &he_EventViews[ev - he_Evts]; }
 
-HEEVENTTEXT *he_Text(const AIJOB *ev) { return &he_EventTexts[ev - he_Evts]; }
+HEEVENTTEXT *he_Text(const HEEVENT *ev) { return &he_EventTexts[ev - he_Evts]; }
 
 /* a record's own state as a new record has it: the handles' -1 is a script's none */
-static void he_ResetView(const AIJOB *ev) {
+static void he_ResetView(const HEEVENT *ev) {
   HEEVENTVIEW *v = he_View(ev);
 
   memset(v, 0, sizeof(*v));
@@ -683,7 +683,7 @@ static void he_ResetView(const AIJOB *ev) {
   v->meetSceneObj = -1;
 }
 
-AIJOB *he_FreeRecord(int kind) {
+HEEVENT *he_FreeRecord(int kind) {
   int shared = he_KindShared((unsigned char)kind), i, end = shared ? HE_EVENTS : HE_ALL_EVENTS;
 
   for (i = shared ? 0 : HE_EVENTS; i < end; i++)
@@ -696,9 +696,9 @@ AIJOB *he_FreeRecord(int kind) {
   return 0;
 }
 
-AIJOB *he_CreateEvent(AIMSG *msg) {
+HEEVENT *he_CreateEvent(AIMSG *msg) {
   AICHAR *ch = 0;
-  AIJOB *ev;
+  HEEVENT *ev;
   int j, k;
 
   if (msg->type >= 0xa7 || he_AllocHandlersTbl[msg->type] == 0 ||
@@ -710,11 +710,11 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   if (ev == 0)
     return 0;
   if (msg->to == -1) {
-    ev->netId = -1;
-    ev->chr = 0xffff;
+    ev->charNetId = -1;
+    ev->charId = 0xffff;
   } else {
-    ev->netId = ch->netId;
-    ev->chr = ch->id;
+    ev->charNetId = ch->netId;
+    ev->charId = ch->id;
   }
   if (msg->flags & 8) {
     for (j = 0; j < 0x100; j++)
@@ -733,9 +733,9 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   ev->kind = msg->type;
   ev->id = ai_Ids.nextEventId;
   ai_Ids.nextEventId++;
-  ev->from = msg->fromId;
+  ev->fromId = msg->fromId;
   for (k = 0; k < 0xc; k++)
-    ev->words14[k] = (&msg->nIds)[k]; /* the message words +0x10..+0x3f */
+    ev->words[k] = (&msg->nIds)[k]; /* the message words +0x10..+0x3f */
   ev->start = msg->time;
   ev->opts = msg->flags;
   ev->stage = 0;
@@ -757,9 +757,9 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
    end it or drop a member. A record of a kind that is not shared takes its slot from each machine's own pool (ai.h
    HE_LOCAL_EVENTS), so that move could hit another record on each machine. This record stays as a freed one:
    cleared, never made, its id 0 as the freed slot's was */
-static AIJOB he_FreedJob;
+static HEEVENT he_FreedJob;
 
-static void he_DetachFreedJob(const AIJOB *ev) {
+static void he_DetachFreedJob(const HEEVENT *ev) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
@@ -771,8 +771,8 @@ static void he_DetachFreedJob(const AIJOB *ev) {
 /* 0x53e1f0, frees the event record `ev`: its message box text (+0x7c), its entry in he_QuickList when it is shown in the
    event bar (flags 8: releases its slot first, shrinks he_QuickTop), counts it off (he_EventCnt), clears it and,
    when it was the last used record, shrinks he_EventTop */
-void he_FreeEvent(AIJOB *ev) {
-  AIJOB *q;
+void he_FreeEvent(HEEVENT *ev) {
+  HEEVENT *q;
   int i, t;
 
   if (ev == 0)
@@ -811,7 +811,7 @@ void he_FreeEvent(AIJOB *ev) {
   he_EventCnt--;
   if (!GAME_SOLO())
     he_DetachFreedJob(ev);
-  memset(ev, 0, sizeof(AIJOB));
+  memset(ev, 0, sizeof(HEEVENT));
   if (ev == &he_Evts[he_EventTop]) {
     t = he_EventTop;
     for (; t >= 0 && he_Evts[t].kind == 0; t--)
@@ -829,13 +829,13 @@ char he_FindOrdered;
 int he_FindAfter;
 static char he_FindById;
 
-int he_SeenShared(const AIJOB *e) {
+int he_SeenShared(const HEEVENT *e) {
   return !ai_InShared() || GAME_SOLO() || he_KindShared(e->kind);
 }
 
 /* he_NextEvent's filter: every key set matches, and at least one is set (the original's loop matches nothing
    without a key) */
-static int he_FindMatches(const AIJOB *e) {
+static int he_FindMatches(const HEEVENT *e) {
   int keys = 0;
 
   if (e->kind == 0)
@@ -851,12 +851,12 @@ static int he_FindMatches(const AIJOB *e) {
     keys++;
   }
   if (he_FindChr != 0xffff) {
-    if (e->chr != he_FindChr)
+    if (e->charId != he_FindChr)
       return 0;
     keys++;
   }
   if (he_FindFrom != -1) {
-    if (e->from != he_FindFrom)
+    if (e->fromId != he_FindFrom)
       return 0;
     keys++;
   }
@@ -864,8 +864,8 @@ static int he_FindMatches(const AIJOB *e) {
 }
 
 /* the match of the lowest id after the last one found (he_FindAfter) */
-static AIJOB *he_NextEventById(void) {
-  AIJOB *e, *best = 0;
+static HEEVENT *he_NextEventById(void) {
+  HEEVENT *e, *best = 0;
   int i;
 
   if (main_CursorPtr == 0)
@@ -887,9 +887,9 @@ static AIJOB *he_NextEventById(void) {
 /* 0x53e300, the next event record after main_CursorPtr that passes he_FindEvent's filter (he_FindKind, he_FindId, he_FindChr,
    he_FindFrom; a record whose first filters matched stays matched through the free records after it), up to the last
    used record he_EventTop (an error when that is out of range); 0 at the end */
-AIJOB *he_NextEvent(void) {
+HEEVENT *he_NextEvent(void) {
   char ok = 0;
-  AIJOB *last = 0;
+  HEEVENT *last = 0;
   char match;
 
   if (he_FindOrdered)
@@ -924,7 +924,7 @@ AIJOB *he_NextEvent(void) {
         }
       }
       if (match && he_FindChr != 0xffff) {
-        if (main_CursorPtr->chr == he_FindChr)
+        if (main_CursorPtr->charId == he_FindChr)
           ok = 1;
         else {
           ok = 0;
@@ -932,7 +932,7 @@ AIJOB *he_NextEvent(void) {
         }
       }
       if (match && he_FindFrom != -1) {
-        if (main_CursorPtr->from == he_FindFrom)
+        if (main_CursorPtr->fromId == he_FindFrom)
           ok = 1;
         else {
           ok = 0;
@@ -953,7 +953,7 @@ AIJOB *he_NextEvent(void) {
 /* 0x53e400, starts a search of the event records: n pairs (key, value) set the filter, key 0 the kind (he_FindKind),
    1 the event id (he_FindId), 2 the character index (he_FindChr), 3 the sending building (he_FindFrom), the others
    unset; puts main_CursorPtr on the first used record (0 when there is none) and returns he_NextEvent's first match */
-AIJOB *he_FindEvent(int n, ...) {
+HEEVENT *he_FindEvent(int n, ...) {
   va_list ap;
   int i;
 
@@ -993,8 +993,8 @@ AIJOB *he_FindEvent(int n, ...) {
   return he_NextEvent();
 }
 
-AIJOB *he_FindKindById(int kind) {
-  AIJOB *e;
+HEEVENT *he_FindKindById(int kind) {
+  HEEVENT *e;
 
   he_FindById = 1;
   e = he_FindEvent(1, HE_FIND_KIND, kind);
@@ -1002,8 +1002,8 @@ AIJOB *he_FindKindById(int kind) {
   return e;
 }
 
-AIJOB *he_FindCharKindById(int chr, int kind) {
-  AIJOB *e;
+HEEVENT *he_FindCharKindById(int chr, int kind) {
+  HEEVENT *e;
 
   he_FindById = 1;
   e = he_FindEvent(2, HE_FIND_CHR, chr, HE_FIND_KIND, kind);
@@ -1098,7 +1098,7 @@ D3OBJECT *he_CreateGfxObject(HEGFXINFO *e, char *name, D3OBJECT *obj) {
    he_GraphicsInfos_arr (he_CreateGfxObject), with the 3D option (ai_GameSwitches byte 3) only; an unknown parent gives the
    message "he_CreateGfxInfo(): invalid parent :%s" (formatted, never shown; %s prints the parent's name at its
    offset 0). Selects scene 0 meanwhile */
-void he_CreateGfxInfo(AIJOB *ev, char *name, D3OBJECT *parent) {
+void he_CreateGfxInfo(HEEVENT *ev, char *name, D3OBJECT *parent) {
   int scene = d3_CurrentScene;
   int i;
   HEGFXINFO *e;
@@ -1151,7 +1151,7 @@ void he_FreeGfxInfo(HEGFXINFO *g) {
    a gold (saw) hammer, 0x1f / 2 a plus hammer, 0x40 binoculars (the player's), 0x1a blows over the event's building;
    an exclamation mark over the notice board (0x35, the pamphlet's victim, scene 0), the tribune (0x6b at stage
    2, scene 0, unless the player's flags1c8 has 0x20000) or the building of a kind 4 event of the player with argc8 */
-void he_AddEventGfxInfo(AIJOB *ev) {
+void he_AddEventGfxInfo(HEEVENT *ev) {
   AIBLD *b;
   unsigned short *ch;
   D3OBJECT *o;
@@ -1182,13 +1182,13 @@ void he_AddEventGfxInfo(AIJOB *ev) {
       he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
     break;
   case HE_UPGRADE_DUMMY:
-    b = gm_FindBuildingById(ev->from);
+    b = gm_FindBuildingById(ev->fromId);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
     break;
   case HE_GEB_SPIONAGE:
     b = gm_FindBuildingById(ev->bldId);
-    if (b != 0 && b->object != 0 && ev->chr == ai_PlayerId)
+    if (b != 0 && b->object != 0 && ev->charId == ai_PlayerId)
       he_CreateGfxInfo(ev, "he_fernglas", b->object);
     break;
   case HE_PAMPHLET:
@@ -1213,7 +1213,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
       he_CreateGfxInfo(ev, "he_schlaege", b->object);
     break;
   case HE_PRODUKTION:
-    if (ev->chr == ai_PlayerId && ev->argc8 != 0) {
+    if (ev->charId == ai_PlayerId && ev->argc8 != 0) {
       b = gm_FindBuildingById(ev->prodBld);
       if (b != 0 && b->object != 0)
         he_CreateGfxInfo(ev, "he_ausrufezeichen", b->object);
@@ -1255,12 +1255,12 @@ void he_ShowObjectInfos(D3OBJECT *obj, int a) {
 /* 0x53ec40, makes the event `r` due now (stage -2, end = the game clock) when its character is gone (another netId
    or kind 0xf) or dead (lifeState 0) for the kinds of the list */
 
-void he_RecheckEventPerson(AIJOB *ev) {
-  unsigned short us = ev->chr;
+void he_RecheckEventPerson(HEEVENT *ev) {
+  unsigned short us = ev->charId;
 
   if (us == 0xffff)
     return;
-  if ((int)ai_Chars[us].netId != ev->netId || ai_Chars[us].kind == AICHAR_DEAD)
+  if ((int)ai_Chars[us].netId != ev->charNetId || ai_Chars[us].kind == AICHAR_DEAD)
     goto reset;
   if (ai_Chars[us].lifeState > 0)
     return;
@@ -1300,14 +1300,14 @@ reset:
 /* 0x53ed40, runs 0x53ec40 on every record of the player *pl (type 2 filter) */
 
 void he_RecheckPersonEvents(unsigned short *pl) {
-  AIJOB *iv = he_FindEvent(1, 2, *pl);
+  HEEVENT *iv = he_FindEvent(1, 2, *pl);
 
   while (iv != 0) {
     he_RecheckEventPerson(iv);
     iv = he_NextEvent();
   }
 }
-AIJOB *he_EventById(int id) {
+HEEVENT *he_EventById(int id) {
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++)
@@ -1393,7 +1393,7 @@ static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
 
 /* an older save's record e of a shared kind that is no state every machine can keep: each machine's save held its own
    copy under its own id. Single player's one machine held every human's, so it keeps those it reads as written */
-static int he_LoadedCopyDropped(const AIJOB *e) {
+static int he_LoadedCopyDropped(const HEEVENT *e) {
   if ((e->opts & HE_OPT_COPY_MARKS) == 0)
     return 0;
   if (HE_KIND_IN(e->kind, he_TownSimKinds) || HE_KIND_IN(e->kind, he_GraveyardWorkerKinds) ||
@@ -1408,10 +1408,10 @@ static int he_LoadedCopyDropped(const AIJOB *e) {
 /* an older save's record of the town's daily affairs as the port's: the town's, of no character, but an
    alchemist's day; the council's passive copy that its post has not reached yet takes the due its active copy's
    alloc set (he_council.c he_ShareLoadedCouncil); the applicants' send slots (stage 1), which no load keeps, none */
-static void he_ShareLoadedDaily(AIJOB *e) {
+static void he_ShareLoadedDaily(HEEVENT *e) {
   if (e->kind != HE_ALCHIMIST_LABOR) {
-    e->chr = AI_NO_CHAR;
-    e->netId = -1;
+    e->charId = AI_NO_CHAR;
+    e->charNetId = -1;
   }
   if (e->kind == HE_HANSE_POLITIK)
     he_ShareLoadedCouncil(e);
@@ -1426,7 +1426,7 @@ static void he_ShareLoadedDaily(AIJOB *e) {
    effects); a worker hire's spawn, which its slot alone named, spawned anew; a burglary's accusation, which its slot
    alone named, none (it ends as an unreported one), a robbery's too; an attack's, a raid's, an ambush's party, which
    its slot alone named, none (each ends as after its fight; a patrol of the surroundings waiting on it goes home) */
-static void he_ShareLoadedErrand(AIJOB *e) {
+static void he_ShareLoadedErrand(HEEVENT *e) {
   switch (e->kind) {
   case HE_RAUBZUG:
     e->robberyCrime = -1;
@@ -1482,7 +1482,7 @@ static void he_ShareLoadedErrand(AIJOB *e) {
    slot alone named, spawns anew; a promotion's rank drop slot, which no load keeps, none. A passed exam's ceremony
    0x26 waiting for its window's click (stage 2) asks again, as one at stage 1 (its voices played) does: the other
    ceremonies' and offers' stage 1, their window shown, is the asking stage */
-static void he_ShareLoadedStaff(AIJOB *e) {
+static void he_ShareLoadedStaff(HEEVENT *e) {
   if (e->kind == HE_MEISTER_EINSTELLEN && e->stage == 2)
     e->stage = 1;
   if (e->kind == HE_BEFOERDERN)
@@ -1494,7 +1494,7 @@ static void he_ShareLoadedStaff(AIJOB *e) {
 /* an older save's dark deed as the port's: the send slots it kept, which no load keeps, none. A sabotage's, a
    beating's accusation, which its slot alone named, none (it ends as an unreported one); a spy or carrier its stage 0
    still waits for, which its slot alone named, none (the spying is due at its end, the dark corner a day later) */
-static void he_ShareLoadedDeed(AIJOB *e) {
+static void he_ShareLoadedDeed(HEEVENT *e) {
   switch (e->kind) {
   case HE_SABOTAGE:
     e->sabotageCrime = -1;
@@ -1516,39 +1516,39 @@ static void he_ShareLoadedDeed(AIJOB *e) {
 /* an older save's haunting as the port's: its haunter on his way (the stages 2 to 4) on its job on every machine,
    where only the active copy's machine had moved him (the job kind came to every machine by its field value). The
    job still holds the loaded event id here, which ls.c ls_FixupAfterLoad resolves */
-static void he_ShareLoadedHaunting(AIJOB *e) {
+static void he_ShareLoadedHaunting(HEEVENT *e) {
   AICHAR *c = gm_FindChar(e->hauntHaunter);
 
   if (c != 0 && e->stage >= 2 && e->stage <= 4) {
-    c->job = (AIJOB *)(intptr_t)e->id;
+    c->job = (HEEVENT *)(intptr_t)e->id;
     c->jobKind = HE_SPUK;
   }
 }
 
 /* an older save's plunder offer 0x8b or grave lease offer 0x92 as the port's question, asked until its due time:
    the original's stage 0 opened the window that its stage 1, HE_QUESTION_ASKING, waited on */
-static void he_ShareLoadedOffer(AIJOB *e) {
+static void he_ShareLoadedOffer(HEEVENT *e) {
   if (e->stage == 0)
     e->stage = HE_QUESTION_ASKING;
 }
 
 /* single player's older ransom demand 0x3e to the human as the port's question: the original's stage 0 opened the
    window that its stage 1, HE_QUESTION_ASKING, waited on */
-static void he_ShareLoadedDemand(AIJOB *e) {
-  if (e->stage == 0 && e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+static void he_ShareLoadedDemand(HEEVENT *e) {
+  if (e->stage == 0 && e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
     e->stage = HE_QUESTION_ASKING;
 }
 
 /* single player's older denunciation 0x2f or duel challenge 0x46 to a human as the port's question: the original's
    stage 0 opened the window, due in a day / two hours from then, that its stage 1, HE_QUESTION_ASKING, waited on */
-static void he_ShareLoadedChallenge(AIJOB *e) {
-  if (e->stage == 0 && e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+static void he_ShareLoadedChallenge(HEEVENT *e) {
+  if (e->stage == 0 && e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
     he_AskQuestion(e, e->kind == HE_ANSCHWAERZEN_MSG ? 0x18 : 2);
 }
 
 /* a network game's older blackmail 0x45, dropped: its partners' marks go with it, so that both may blackmail and be
    blackmailed again */
-static void he_DropLoadedBlackmail(const AIJOB *e) {
+static void he_DropLoadedBlackmail(const HEEVENT *e) {
   AICHAR *a = gm_FindChar(e->partner1);
   AICHAR *b = gm_FindChar(e->partner2);
 
@@ -1560,26 +1560,26 @@ static void he_DropLoadedBlackmail(const AIJOB *e) {
 
 /* a network game's older university 0x5f, dropped: its child loses the mark of the study offered, so that he may be
    sent again */
-static void he_DropLoadedUniversity(const AIJOB *e) {
-  if (e->chr != AI_NO_CHAR)
-    ai_Chars[e->chr].flags1c8 &= ~AI_CHF_STUDY_OFFERED;
+static void he_DropLoadedUniversity(const HEEVENT *e) {
+  if (e->charId != AI_NO_CHAR)
+    ai_Chars[e->charId].flags1c8 &= ~AI_CHF_STUDY_OFFERED;
 }
 
 /* a network game's older healing 0x6c or show 0xa1, dropped: its workers, whose jobs still hold the loaded event id
    here (ls.c ls_FixupAfterLoad resolves them), leave it */
-static void he_DropLoadedWorkers(const AIJOB *e) {
+static void he_DropLoadedWorkers(const HEEVENT *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
     if (c->id != 0xffff && c->job != 0 && (int)(intptr_t)c->job == e->id) {
-      c->job = (AIJOB *)(intptr_t)-1;
+      c->job = (HEEVENT *)(intptr_t)-1;
       c->jobKind = 0;
     }
 }
 
 /* a dropped room upgrade 0x1f or demolition 0x20 takes back its building's mark, which every machine got by its
    alloc's message and which would block the building's next one */
-static void he_DropLoadedBuildingMark(const AIJOB *e) {
+static void he_DropLoadedBuildingMark(const HEEVENT *e) {
   AIBLD *b;
 
   if (e->kind == HE_GEB_RAUM_UPGRADEN && (b = gm_FindBuildingById(e->upgradeBld)) != 0)
@@ -1593,7 +1593,7 @@ static void he_DropLoadedBuildingMark(const AIJOB *e) {
    that waited for its building ends (the building, which only its slot named, stays without a construction); one
    past it takes the building as its `from`, which the original set on its active copy only. A new master's worker,
    which only its slot named, none (the record ends) */
-static void he_ShareLoadedBuildWork(AIJOB *e) {
+static void he_ShareLoadedBuildWork(HEEVENT *e) {
   switch (e->kind) {
   case HE_TRANSPORT:
     e->transportRoute = -1;
@@ -1606,7 +1606,7 @@ static void he_ShareLoadedBuildWork(AIJOB *e) {
     else if (e->stage == 3)
       e->stage = -1;
     else if (e->stage >= 4)
-      e->from = e->constructBld;
+      e->fromId = e->constructBld;
     break;
   case HE_OBJEKT_BAUEN:
     e->researchSlot = -1;
@@ -1620,7 +1620,7 @@ static void he_ShareLoadedBuildWork(AIJOB *e) {
 
 /* an older trial 0x2c at its stage 0 as the port's: the hand-over's answer, which its send slot alone named, as the
    crimes now show it: some handed over to the trial (the crime's state its id), done (he_person.c he_AllocTrial) */
-static void he_ShareLoadedTrial(AIJOB *e) {
+static void he_ShareLoadedTrial(HEEVENT *e) {
   int k;
 
   if (e->stage != 0)
@@ -1635,7 +1635,7 @@ static void he_ShareLoadedTrial(AIJOB *e) {
    agent, which its spawn's slot alone named, none (it ends); the due time of the walks' waits (the stages 1 and 5),
    which its active copy moved without a post, now on every machine; a spy hunt's tries, which it counted in the
    followed spying's id, none yet */
-static void he_ShareLoadedSecretRoom(AIJOB *e) {
+static void he_ShareLoadedSecretRoom(HEEVENT *e) {
   e->secretRoomWalkSlot = -1;
   e->secretRoomTries = 0;
   if (e->stage == 0)
@@ -1646,20 +1646,20 @@ static void he_ShareLoadedSecretRoom(AIJOB *e) {
 
 /* a loaded blackmail 0x45 at its stage 2 holds its partners' marks (he_person.c he_ClearBlackmailMarks), which an
    older save's record did not note */
-static void he_ShareLoadedBlackmail(AIJOB *e) {
+static void he_ShareLoadedBlackmail(HEEVENT *e) {
   if (e->stage == 2)
     e->blackmailMarks = 1;
 }
 
 /* a loaded insult 0x47 at its stage 1 or 2 holds its partners' quarrel marks (he_person.c he_ClearInsultMarks),
    which an older save's record did not note */
-static void he_ShareLoadedInsult(AIJOB *e) {
+static void he_ShareLoadedInsult(HEEVENT *e) {
   if (e->stage == 1 || e->stage == 2)
     e->insultMarks = 1;
 }
 
 void he_ShareLoadedEvents(void) {
-  AIJOB *e;
+  HEEVENT *e;
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
@@ -1778,7 +1778,7 @@ void he_MakeTownDay(void) {
 }
 
 void he_RemakeLoadedTownDay(void) {
-  AIJOB *market;
+  HEEVENT *market;
   int i;
 
   if (!he_TownDayDropped)
@@ -1855,7 +1855,7 @@ void he_MakeLoadedHumanEvents(void) {
    comment 0x52, the investment's return 0x56 and a computer's master exam 0x24. An ended credit (paid back by its
    post, its partner gone) runs at the next minute, which frees it, where the original's borrower freed his own at
    once (lc.c ai_RepayLoan) */
-static int he_RunsByRound(const AIJOB *e) {
+static int he_RunsByRound(const HEEVENT *e) {
   return e->kind == HE_SPIELER_ENTFUEHRT || e->kind == HE_BERUFSAUSBILDUNG || e->kind == HE_UNI ||
          e->kind == HE_EVT_RAUBRITTER || e->kind == HE_EVT_KOMMENTARE || e->kind == HE_EVT_BETEILIGUNG ||
          e->kind == HE_MEISTER_PRUEFUNG ||
@@ -1864,7 +1864,7 @@ static int he_RunsByRound(const AIJOB *e) {
 
 /* whether the record e of a shared kind is due at a minute's pass: one that runs by the round at none, another whose
    message asked for a run every frame at every one */
-static int he_SharedDue(const AIJOB *e) {
+static int he_SharedDue(const HEEVENT *e) {
   if (he_RunsByRound(e))
     return 0;
   return (e->opts & HE_OPT_EVERY_FRAME) != 0 || gm_CompareTime(&ai_Clock, &e->end) > 0;
@@ -1894,7 +1894,7 @@ static int he_SharedPassOrder(const void *a, const void *b) {
 static void he_RunSharedPass(int round) {
   int below = ai_Ids.nextEventId, n = 0, i;
   AISHARED region;
-  AIJOB *e;
+  HEEVENT *e;
 
   for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
     e = &he_Evts[i];
@@ -1927,7 +1927,7 @@ void he_RunRoundEvents(void) { he_RunSharedPass(1); }
 
 void he_RunEvents(void) {
   int iv, i;
-  AIJOB *pb;
+  HEEVENT *pb;
 
   he_RemoveStaleGfxInfos();
   he_RunSharedPass(0);
@@ -1971,7 +1971,7 @@ void he_SetQuestionClick(int kind, HECLICK click) {
     he_QuestionClicks[kind] = click;
 }
 
-void he_AskQuestion(AIJOB *ev, int hours) {
+void he_AskQuestion(HEEVENT *ev, int hours) {
   ev->start = ai_Clock;
   ev->end = ai_Clock;
   gm_AddTime(&ev->end, hours, 0, 0);
@@ -1987,7 +1987,7 @@ static int he_AnswerSent(int id) {
   return 0;
 }
 
-int he_AnswerQuestion(AIJOB *ev, int answer) {
+int he_AnswerQuestion(HEEVENT *ev, int answer) {
   int slot = pcmd_EventAnswer(ev, ev->stage, answer);
 
   if (slot < 0)
@@ -1999,13 +1999,13 @@ int he_AnswerQuestion(AIJOB *ev, int answer) {
   return slot;
 }
 
-AIJOB *he_QuestionFor(int chr, int kind) {
-  AIJOB *e, *best = 0;
+HEEVENT *he_QuestionFor(int chr, int kind) {
+  HEEVENT *e, *best = 0;
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++) {
     e = &he_Evts[i];
-    if (e->kind == kind && e->kind != 0 && e->chr == chr && e->stage == HE_QUESTION_ASKING &&
+    if (e->kind == kind && e->kind != 0 && e->charId == chr && e->stage == HE_QUESTION_ASKING &&
         (best == 0 || e->id < best->id))
       best = e;
   }
@@ -2014,14 +2014,14 @@ AIJOB *he_QuestionFor(int chr, int kind) {
 
 /* the window of a shared question per frame, its presentation only: open while the record asks this machine's
    player, its click the answer. The record's stage, end and fate are the events' region's (he_RunEvents) */
-static void he_RunQuestionWindow(AIJOB *ev) {
+static void he_RunQuestionWindow(HEEVENT *ev) {
   HEWINDOW open = he_QuestionWindows[(unsigned char)ev->kind];
   HECLICK click;
   int asks, answer;
 
   if (open == 0)
     return;
-  asks = ev->stage == HE_QUESTION_ASKING && ev->chr != AI_NO_CHAR && ai_Chars[ev->chr].kind == AICHAR_PLAYER &&
+  asks = ev->stage == HE_QUESTION_ASKING && ev->charId != AI_NO_CHAR && ai_Chars[ev->charId].kind == AICHAR_PLAYER &&
          !he_AnswerSent(ev->id);
   if (!asks) {
     if (he_View(ev)->slot != 0)
@@ -2052,7 +2052,7 @@ static void he_RunQuestionWindow(AIJOB *ev) {
    plague's reaper 0x78, the tutorial's host 0x87 */
 
 void he_RunQuickList(void) {
-  AIJOB *pb;
+  HEEVENT *pb;
   int i = 0;
 
   if (he_QuickTop >= 0) {
@@ -2073,7 +2073,7 @@ void he_RunQuickList(void) {
 /* 0x53ee40, runs the run handler of the records with the option 0x10 (runs every frame) */
 
 void he_RunEveryFrameEvents(void) {
-  AIJOB *pb;
+  HEEVENT *pb;
   int i = 0;
 
   if (he_EventTop >= 0) {
@@ -2185,13 +2185,13 @@ void he_PostEvent7a(void) { HE_ONCE(0x7a) }
 void he_PostChurchServices(void) {
   AIMSG m;
   int found = 0;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIBLD *b;
 
   memset(&m, 0, sizeof(m));
   for (b = gm_BuildQuery(1, 5, gt_KIRCHE); b != 0; b = gm_BuildNext()) {
     for (ev = he_FindEvent(1, 0, HE_GOTTESDIENST); ev != 0; ev = he_NextEvent()) {
-      if (ev->from == b->id) {
+      if (ev->fromId == b->id) {
         found = 1;
         break;
       }
@@ -3061,7 +3061,7 @@ void he_PostEvent3a(void) { he_MakeTownEvent(HE_SIM_PERSONAL); }
 /* 0x541060, posts the message 0x3b (now, from -1, flag 1) to the player's character, after freeing a running event 0x3b */
 
 void he_PostEvent3b(void) {
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ev = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
   if (ev != 0)
@@ -3072,7 +3072,7 @@ void he_PostEvent3b(void) {
    replaces a running event 0x73 first */
 
 void he_PostEvent73(void) {
-  AIJOB *r;
+  HEEVENT *r;
 
   r = he_FindEvent(1, 0, HE_NACHTWAECHTER);
   if (r != 0)
@@ -3082,25 +3082,25 @@ void he_PostEvent73(void) {
 /* 0x541170, posts the message 0xa6 (now, from -1, flag 1) to the player's character, after freeing a running event 0xa6 */
 
 void he_PostEventA6(void) {
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ev = he_FindEvent(1, 0, HE_STADTWACHE_STREIFE);
   if (ev != 0)
     he_FreeEvent(ev);
   he_MakeTownEvent(HE_STADTWACHE_STREIFE);
 }
-void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
+void he_MoveToGroup(HEEVENT *e, AIBLD *o, AIOBJ *it, int c) {
   /* a shared errand's room move goes by its messages, applied in place in the events' region (he_errand.h) */
   if (he_IsSharedErrand(e->kind))
     sv_SendToGroup(o, it, c, e);
   else
     sv_MoveToGroup(o, it, c, e);
 }
-/* 0x541200, sets the end clock (AIJOB.end) of the event record to ai_Clock and posts it again when its opts bit 2
+/* 0x541200, sets the end clock (HEEVENT.end) of the event record to ai_Clock and posts it again when its opts bit 2
    (post when due) is set. The port's: a shared kind's record, which every machine ends alike where this runs (a
    character's release, f3gmt.c gm_ReleaseCharacter), ends in place, as its post would have */
 
-void he_EndEventNow(AIJOB *r) {
+void he_EndEventNow(HEEVENT *r) {
   r->end = ai_Clock;
   if (he_KindShared(r->kind))
     r->stage = HE_STAGE_ENDED;
@@ -3112,22 +3112,22 @@ void he_EndEventNow(AIJOB *r) {
    e first, so that this machine's minute step could run a round of e (or its owner's round with sends of its own)
    that the others did not run, until the message reached them; e now changes on every machine with the message */
 
-int he_SendDueNow(int key, AIJOB *e) {
-  AIJOB due = *e;
+int he_SendDueNow(int key, HEEVENT *e) {
+  HEEVENT due = *e;
 
   due.end = ai_Clock;
   return cm_SendExSetHE(key, &due);
 }
-/* 0x541250, sets the character slot (AIJOB.chr, +0x8) of the event record and its netId (+0xc), -1 for 0xffff */
+/* 0x541250, sets the character slot (HEEVENT.chr, +0x8) of the event record and its netId (+0xc), -1 for 0xffff */
 
-void he_SetEventChar(AIJOB *e, int pl) {
+void he_SetEventChar(HEEVENT *e, int pl) {
 
-  e->chr = (unsigned short)pl;
+  e->charId = (unsigned short)pl;
   if (pl != 0xffff) {
-    e->netId = ai_Chars[pl].netId;
+    e->charNetId = ai_Chars[pl].netId;
     return;
   }
-  e->netId = -1;
+  e->charNetId = -1;
 }
 
 /* 0x541280, the idle behaviour of the event's characters (ids[], 8 of them) in the default scene: each one whose scene
@@ -3137,7 +3137,7 @@ void he_SetEventChar(AIJOB *e, int pl) {
    region on every machine: the draws from the events' stream, the walks and gestures (cm_SendChrWalkTo,
    cm_SendChrAnim) applied in place, whatever scene the machine shows. The original queued them in place on any
    machine whose run reached here while it showed the town: the town's bodies walked there only */
-void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
+void he_CharacterBehavior(HEEVENT *ev, D3VECTOR *pos) {
   int *id;
   int k, n;
   AICHAR *c;
@@ -3193,13 +3193,13 @@ static void he_WorkerNews(int pid, int bldId, char *text, int news, char *text2)
 
 /* the death message 0x71 of c: to the event ev's character, else the boss. The port's: the town's simulations have
    no character (he_MakeTownSims) */
-static void he_SendDie(AIJOB *ev, AICHAR *c, AICHAR *boss) {
+static void he_SendDie(HEEVENT *ev, AICHAR *c, AICHAR *boss) {
   AIMSG m;
 
   memset(&m, 0, sizeof(m));
   m.type = HE_DIE_PLAYER;
-  if (ev != 0 && ev->chr != AI_NO_CHAR)
-    m.to = ai_Chars[ev->chr].netId;
+  if (ev != 0 && ev->charId != AI_NO_CHAR)
+    m.to = ai_Chars[ev->charId].netId;
   else
     m.to = boss->netId;
   m.fromId = -1;
@@ -3216,7 +3216,7 @@ static void he_SendDie(AIJOB *ev, AICHAR *c, AICHAR *boss) {
    carried there ("Unfall") and the boss gets the news 0x1baf; else the boss gets 0x1bae, or 0x4149 for kind 0x14.
    value: the float the simulation rolls (reasoned guess: what is left of the character after the accident) */
 
-void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
+void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
                      float value, int quiet) {
   char buf[0x800];
   int place, obj;
@@ -3273,7 +3273,7 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
    to carry it to (he_FindFigurePlace) it is carried there ("Unfall") and the boss gets the news 0x1631, else
    0x1630; both name the disease (text 0x1626 + disease) */
 
-void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
+void he_CharIllness(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
                     float value) {
   char buf[0x800];
   int place, obj;
@@ -3363,6 +3363,6 @@ typedef struct
 
 /* unlinked: the empty alloc / run handler of the event types without one; LINK folds it (/OPT:ICF) into
    d3io_NoopCallback, 0x44ee40, where the original's registrations (he_SetEventHandlers) point */
-void he_NoHandler(AIJOB *ev) {
+void he_NoHandler(HEEVENT *ev) {
   (void)ev;
 }

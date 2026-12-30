@@ -71,7 +71,7 @@ gm_CharStatistics; /* 0x91b500, the character statistics (gm_CountCharacters fil
    */
 
 int ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *ch;
   AICHAR *p;
   int r, found, ok;
@@ -181,7 +181,7 @@ int ord_MedicusOrder(AICHAR *c, ORDMSG *m) {
 /* 0x4f50f0, an order handler (c, m; kinds 1 / 3): characters with the byte +0x166 = 0xd are not handled; so are those that already own an order 0x2c (0x53e400 (1, 0, 0x2c) .. +0xac = c's id); kind 3 goes to ai_AccusationWindow, kind 1 of a player gets the text 0x1d44; else 2 */
 
 int ord_AccusationOrder(AICHAR *c, ORDMSG *m) {
-  AIJOB *o;
+  HEEVENT *o;
 
   if (m->kind != 3 && m->kind != 1)
     return 1;

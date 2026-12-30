@@ -170,7 +170,9 @@ extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 #define HE_EVENTS 0x400
 #define HE_LOCAL_EVENTS 0x400
 #define HE_ALL_EVENTS (HE_EVENTS + HE_LOCAL_EVENTS)
-extern AIJOB he_Evts[HE_ALL_EVENTS]; /* 0x6fab40, the event / job records */
+#ifndef WORLD_OPAQUE
+_Static_assert(sizeof(he_Evts) == HE_ALL_EVENTS * sizeof(he_Evts[0]), "he_Evts"); /* the World's (world.h) */
+#endif
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
 #define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */
 #define AI_MAX_BUILDINGS 256 /* the port's: ai_lpBuildings' entries (f3gmt.c gm_InitBuildingTables allocates them) */
@@ -370,7 +372,7 @@ float gm_GoodsPrice(unsigned id, unsigned char p);   /* 0x5089c0, a price */
 int gm_EquipmentValue(struct AIBLD *b, int condition);   /* 0x509b10 */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o); /* 0x50aaf0 */
 float gm_Liking(unsigned a, unsigned b, int c);      /* 0x50c550 */
-struct AIJOB *he_NextEvent(void);       /* 0x53e300, next of he_FindEvent */
-struct AIJOB *he_FindEvent(int n, ...); /* 0x53e400, n (key, value) pairs */
+struct HEEVENT *he_NextEvent(void);       /* 0x53e300, next of he_FindEvent */
+struct HEEVENT *he_FindEvent(int n, ...); /* 0x53e400, n (key, value) pairs */
 
 #endif

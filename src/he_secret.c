@@ -52,14 +52,14 @@ struct G15PLANT;
 struct HMTSONG;
 struct AITIME;
 
-/* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
+/* one of the ten 16-byte slots of the walk event 0x7a at the tail's +0x00 (he_StartWalk clears them) */
 typedef struct
     HEDETECT { /* he_DetectAttack's question and answer (he_RunRobbery builds it on its stack) */
   struct AIBLD *bld; /* 0x0, the building attacked */
   float
       range; /* 0x4, how near a watch character has to stand to see it (5000.0f) */
-  AIJOB *ev;    /* 0x8, the attack event */
-  AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
+  HEEVENT *ev;    /* 0x8, the attack event */
+  HEEVENT *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
 typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
@@ -197,34 +197,34 @@ typedef struct
       [0x24]; /* 0x95, the second office (the same texts, + secondOffice) */
 } HERANKLINE;
 #pragma pack(pop)
-void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
+void he_FreeEventNow(HEEVENT *r); /* 0x56f040 */
 
 /* unit split: the declarations of he_b before the moved functions */
 struct D3OBJECT *
 ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
-void he_AllocRecipeResearch(AIJOB *ev);
-void he_RunRecipeResearch(AIJOB *ev);
-void he_AllocResearchRecipe(AIJOB *ev);
-void he_RunResearchRecipe(AIJOB *ev);
-void he_AllocTrainShare(AIJOB *ev);
-void he_RunTrainShare(AIJOB *ev);
-void he_AllocAlchemistDay(AIJOB *ev);
-void he_RunAlchemistDay(AIJOB *ev);
-void he_AllocSecretRoom(AIJOB *ev);
-void he_RunSecretRoom(AIJOB *ev);
-void he_AllocEvent9a(AIJOB *ev);
-void he_RunDomizilEvent(AIJOB *ev);
-void he_AllocDomizilEvent(AIJOB *ev);
+void he_AllocRecipeResearch(HEEVENT *ev);
+void he_RunRecipeResearch(HEEVENT *ev);
+void he_AllocResearchRecipe(HEEVENT *ev);
+void he_RunResearchRecipe(HEEVENT *ev);
+void he_AllocTrainShare(HEEVENT *ev);
+void he_RunTrainShare(HEEVENT *ev);
+void he_AllocAlchemistDay(HEEVENT *ev);
+void he_RunAlchemistDay(HEEVENT *ev);
+void he_AllocSecretRoom(HEEVENT *ev);
+void he_RunSecretRoom(HEEVENT *ev);
+void he_AllocEvent9a(HEEVENT *ev);
+void he_RunDomizilEvent(HEEVENT *ev);
+void he_AllocDomizilEvent(HEEVENT *ev);
 
 /* unit split: the definitions of he_b the functions of he_secret use */
-void he_AllocRecipeResearch(AIJOB *e);
-void he_RunRecipeResearch(AIJOB *e);
-void he_AllocResearchRecipe(AIJOB *e);
-void he_RunResearchRecipe(AIJOB *e);
-void he_AllocTrainShare(AIJOB *e);
-void he_RunTrainShare(AIJOB *e);
-void he_AllocAlchemistDay(AIJOB *e);
-void he_RunAlchemistDay(AIJOB *e);
+void he_AllocRecipeResearch(HEEVENT *e);
+void he_RunRecipeResearch(HEEVENT *e);
+void he_AllocResearchRecipe(HEEVENT *e);
+void he_RunResearchRecipe(HEEVENT *e);
+void he_AllocTrainShare(HEEVENT *e);
+void he_RunTrainShare(HEEVENT *e);
+void he_AllocAlchemistDay(HEEVENT *e);
+void he_RunAlchemistDay(HEEVENT *e);
 
 /* 0x56e400, registers the event types 0x99 .. 0x9b (called by 0x53d4b0): the pairs (0x56e460, 0x56e5b0), (0x56efc0, 0x56f040) and (0x56f050, 0x56f0b0); 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypes99(void) {
@@ -246,13 +246,13 @@ int he_RegisterEventTypes99(void) {
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: the agent's spawn applies in place, so its netId is kept at once, where the original kept the slot for its
    run's stage 0; its news a notice */
-void he_AllocSecretRoom(AIJOB *e) {
+void he_AllocSecretRoom(HEEVENT *e) {
   char text[0x400];
-  AIJOB *r;
+  HEEVENT *r;
   AICHAR *agent;
 
   for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM); r != 0; r = he_NextEvent()) {
-    if (r != e && r->chr == e->chr)
+    if (r != e && r->charId == e->charId)
       goto taken;
   }
   e->start = ai_Clock;
@@ -265,8 +265,8 @@ void he_AllocSecretRoom(AIJOB *e) {
   cm_SendExSetHE(0, e);
   return;
 taken:
-  txt_Format(text, TXT_ATTENTAETER_FEEDBACK_NEG, e->chr);
-  he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
+  txt_Format(text, TXT_ATTENTAETER_FEEDBACK_NEG, e->charId);
+  he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5fa, 0);
   he_FreeEvent(e);
 }
 
@@ -284,12 +284,12 @@ taken:
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    and posts in place, its news notices; the agent spawned in the alloc (secretRoomAgent), its walks waited for by
    their bodies' actions alone */
-void he_RunSecretRoom(AIJOB *e) {
+void he_RunSecretRoom(HEEVENT *e) {
   char text[0x100];
-  AIJOB *s = e;
+  HEEVENT *s = e;
   AICHAR *per, *agent, *victim;
   AIBLD *bld;
-  AIJOB *spy;
+  HEEVENT *spy;
   int minutes, rest, caught;
   union {
     struct {
@@ -302,12 +302,12 @@ void he_RunSecretRoom(AIJOB *e) {
     if (gm_FindChar(s->secretRoomAgent) != 0)
       cm_SendKillCharacter(s->secretRoomAgent, 1);
     if (e->stage == -1)
-      he_Notice(ai_Chars[e->chr].netId, -1, txt_Ptrs[TXT_ATTENTAETER_FEEDBACK_BACK], 1, 0x5fa,
+      he_Notice(ai_Chars[e->charId].netId, -1, txt_Ptrs[TXT_ATTENTAETER_FEEDBACK_BACK], 1, 0x5fa,
                 "_NACHRICHTEN_DOMIZIL_08");
     he_FreeEvent(e);
     return;
   }
-  per = &ai_Chars[e->chr];
+  per = &ai_Chars[e->charId];
   switch (e->stage) {
   case 0:
     if ((agent = gm_FindChar(s->secretRoomAgent)) != 0) {
@@ -524,7 +524,7 @@ void he_RunSecretRoom(AIJOB *e) {
    0x56f360 (no event 0x9a holds the building +0xac and the character of +0xb0 yet) answers 1, due in 0x18
    hours and the stage 0 posted; the stage -1 is posted in every case and its send slot kept at +0x84 */
 
-void he_AllocEvent9a(AIJOB *e) {
+void he_AllocEvent9a(HEEVENT *e) {
 
   e->end = ai_Clock;
   if (he_NoEvent9aFor(e->bldId, gm_FindChar(e->id2)) != 0) {
@@ -537,7 +537,7 @@ void he_AllocEvent9a(AIJOB *e) {
    scheduled (0x4c4c60).
    The port's: a shared kind, its alloc in the events' region on every machine, its post in place */
 
-void he_AllocDomizilEvent(AIJOB *e) {
+void he_AllocDomizilEvent(HEEVENT *e) {
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x30, 0, 0);
   cm_SendExSetHE(0, e);
@@ -546,7 +546,7 @@ void he_AllocDomizilEvent(AIJOB *e) {
    0x5fb (its second text "_NACHRICHTEN_DOMIZIL_11") to the character partner1 when it exists, and the text 0x4036 with the
    news 0x5fa to the character partner2 when it exists (the first character's id as its argument), then frees.
    The port's: a shared kind, run in the events' region on every machine, its news notices */
-void he_RunDomizilEvent(AIJOB *e) {
+void he_RunDomizilEvent(HEEVENT *e) {
   char text[0x100];
   AICHAR *c, *c2;
 
@@ -569,7 +569,7 @@ void he_RunDomizilEvent(AIJOB *e) {
 /* 0x56f170, 1 when a running event of the type 0x99 has the owner +0xb0 == `owner` (the search 0x53e400 / 0x53e300) */
 
 int he_EventOnBuilding(int owner) {
-  AIJOB *r;
+  HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM); r != 0; r = he_NextEvent()) {
     if (r->secretRoomHome == owner)
@@ -643,7 +643,7 @@ int he_SecretRoomAttack(AICHAR *a, AICHAR *b, int c) {
 /* 0x56f360, 1 when no running event of the type 0x9a has both the building bldId and the netId of the character c; 0 when one does */
 
 int he_NoEvent9aFor(int bldId, AICHAR *c) {
-  AIJOB *r;
+  HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM_SPERRE); r != 0; r = he_NextEvent()) {
     if (r->bldId == bldId && r->id2 == (int)c->netId)
@@ -655,7 +655,7 @@ int he_NoEvent9aFor(int bldId, AICHAR *c) {
    one does */
 
 int he_NoEvent9bFor(AICHAR *a) {
-  AIJOB *r;
+  HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_DOMIZIL); r != 0; r = he_NextEvent()) {
     if (r->partner1 == (int)a->netId)
@@ -722,13 +722,13 @@ int he_SecretRoomDomizil(int bldId, AICHAR *victim) {
   return 0;
 }
 /* 0x56f600, the spy hunt's search (he_RunSecretRoom stage 6): of the running spying events 24 that spy on the
-   character per (AIJOB.spyingVictim) and are not the event skip (an event id), the one whose spied building
-   (AIJOB.spyingAt, gm_FindById) stands nearest to the agent's body; 0 when none (or the agent has no scene character) */
-AIJOB *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
+   character per (HEEVENT.spyingVictim) and are not the event skip (an event id), the one whose spied building
+   (HEEVENT.spyingAt, gm_FindById) stands nearest to the agent's body; 0 when none (or the agent has no scene character) */
+HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   float best = 1.0e7f;
   D3VECTOR4 here, diff;
   float d;
-  AIJOB *found, *ev;
+  HEEVENT *found, *ev;
   AIBLD *bld;
   D3OBJECT *body;
 
@@ -776,10 +776,10 @@ AIJOB *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
    ends, both are told (texts 0x4028 / 0x4029, the news "_NACHRICHTEN_DOMIZIL_10") and 1; else -1. match-deep
    2026-11-10: parenthesized member copies (the FPU-copy lever) ins 16 -> 8.
    The port's: in the events' region on every machine, its news notices */
-int he_SecretRoomCatchSpy(AICHAR *agent, AIJOB *ev, AIJOB *spy) {
+int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
   char text[0x400];
-  AIJOB *s = ev;
-  AIJOB *sp = spy;
+  HEEVENT *s = ev;
+  HEEVENT *sp = spy;
   AICHAR *spyChr, *employer, *victim;
   D3VECTOR4 d, there;
   float dist, spyBonus, guard, skill;
@@ -806,7 +806,7 @@ int he_SecretRoomCatchSpy(AICHAR *agent, AIJOB *ev, AIJOB *spy) {
   d.z -= there.z;
   dist = sqrt(d.z * d.z + d.y * d.y + d.x * d.x);
   if (dist < 1850.0f) {
-    employer = &ai_Chars[spy->chr];
+    employer = &ai_Chars[spy->charId];
     victim = gm_FindChar(sp->spyingVictim);
     spyBonus = (sp->spyingDays + 1) * 0.5f;
     guard = (s->secretRoomStrength + 1) * 0.5f;

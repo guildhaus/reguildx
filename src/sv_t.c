@@ -1317,7 +1317,7 @@ void ai_HookChapter5Step6(int end) {
    the intro text 0x7d (io_PrintText) and its object in continueObj (d2_GetWinObj (win, 3, text)); -1 without the
    run record, else 0. The host -> slot -> window chain is reloaded before every call as in the original */
 int ai_TutorialOpenIntro(void) {
-  AIJOB *host;
+  HEEVENT *host;
 
   host = ai_Tutorial->host;
   if (!host)
@@ -1341,7 +1341,7 @@ int ai_TutorialOpenIntro(void) {
    (he_ReleaseSlot) and answers 0 */
 
 int ai_TutorialCloseIntro(void) {
-  AIJOB *host;
+  HEEVENT *host;
 
   host = ai_Tutorial->host;
   if (!host)
@@ -1355,7 +1355,7 @@ int ai_TutorialCloseIntro(void) {
    slot window's form 1 and 2, each followed by the "$C" text clear (io_PrintText); 0 */
 
 int ai_TutorialClearRunWindow(void) {
-  AIJOB *host;
+  HEEVENT *host;
 
   host = ai_Tutorial->host;
   if (!host)
@@ -1634,7 +1634,7 @@ int ai_TutorialStepClicked(void) {
 /* 0x578120, attaches the tutorial's event record (host, the tutorial intro event 0x87's record) and resets the
    intro window's control object (continueObj) to -1 (43 B): -4 without the gate 0x6f265c, else 0 */
 
-int ai_TutorialSetHost(AIJOB *per) {
+int ai_TutorialSetHost(HEEVENT *per) {
   if (!ai_TutorialOn)
     return -4;
   ai_Tutorial->host = per;

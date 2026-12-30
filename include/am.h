@@ -190,7 +190,7 @@ int ai_CanBuildType(int a, struct AICHAR *p, int b, struct AIARG *s1,
 int ai_ExecBuildBuilding(struct AICHAR *p, struct AIARG *s1,
                          struct AIARG *s2);                    /* 0x4a5320 */
 int ai_FindGoodToMake(int *item, int *obj, AIBLD *bld, int f); /* 0x4a5540 */
-void gm_SellBuilding(int a, int b, int c, struct AIJOB *d,
+void gm_SellBuilding(int a, int b, int c, struct HEEVENT *d,
                      int e);    /* 0x502fd0 */
 int gm_JobBuildingType(int k);  /* 0x504050 */
 int gm_FirstTitleNumber(int k); /* 0x504290 */

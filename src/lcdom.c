@@ -148,7 +148,7 @@ typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
-  AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
+  HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 int ai_ShowBuildingRows(AICHAR *ch, int max,
                         int *ctrls); /* 0x5bd470, defined below */
@@ -159,7 +159,7 @@ typedef struct SVSAVEDVIEW {
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
-  AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
+  HEEVENT *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
@@ -412,15 +412,15 @@ void ai_DomizilFreeRow(G9DOMIZILROW *row) {
   }
 }
 /* 0x5aa520, fills the personnel book row row of an empty or touring place (469 B): when bld's sales-tour
-   event of kind (6 / 7, he_FindEvent by AIJOB.kind and the building id) counts a ware on the row's counter
-   (AIJOB.workerHireRequests[slot]), the text 0x1a24 and the state 2; else a living character on the row: its name and
+   event of kind (6 / 7, he_FindEvent by HEEVENT.kind and the building id) counts a ware on the row's counter
+   (HEEVENT.workerHireRequests[slot]), the text 0x1a24 and the state 2; else a living character on the row: its name and
    the state 1; else the row's controls are freed (ai_DomizilFreeRow), the text "no character" with the state 0,
    the name control emptied and the picture's user record cleared */
 
 void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
                                int slot) {
   char text[256];
-  AIJOB *job;
+  HEEVENT *job;
   AICHAR *ch;
 
   job = he_FindEvent(2, 0, kind, 3, bld->id);
@@ -667,7 +667,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   int id;
   AICHAR *c;
   AICHAR *owner;
-  AIJOB *job;
+  HEEVENT *job;
 
   nWorkers = 0;
   fireMasterButton = -1;
@@ -1143,7 +1143,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   double f;
   AICHAR *master;
   AICHAR *c;
-  AIJOB *job;
+  HEEVENT *job;
   AICHAR *owner;
 
   nWorkers = 0;
@@ -1535,7 +1535,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
   double f;
   AICHAR *master;
   AICHAR *c;
-  AIJOB *job;
+  HEEVENT *job;
   AICHAR *owner;
 
   nWorkers = 0;
@@ -2040,7 +2040,7 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
   int fee = 0;
   AIMSG msg;
   AIGOODSLIST goods;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ev = he_FindEvent(2, 3, cart->objId, 0, HE_MESSAGEBOX);
   while (ev != 0) {
@@ -2078,7 +2078,7 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
    it for each cart of the picked building before it sends the new order (ai_SendTransportOrder) */
 
 void ai_TransportOrderDue(AIOBJ *cart) {
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ev = he_FindEvent(1, 0, HE_TRANSPORT);
   while (ev != 0) {
@@ -2363,8 +2363,8 @@ int ai_OpenTransportBuy(AIBLD *building) {
 typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
-  AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
+  HEEVENT *
+      job; /* 0x04, its running transport order (event 0xf, HEEVENT.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
@@ -2429,7 +2429,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIOBJ *cart;
   AIOBJ *c;
   AIOBJ *sobj;
-  AIJOB *ev;
+  HEEVENT *ev;
   LCINVSLOT *s;
   LCCARTROW rows[16];
   AIOBJ *pickCarts[32];
@@ -3663,8 +3663,8 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
 }
 /* the port's: ai_StorageWindow's parts, for the test player (testplay.c) as well. The running slot order
    (HE_LAGERSLOTS_BAUEN) of bld that builds slots of the row */
-static AIJOB *lc_StoreSlotOrder(AIBLD *bld, int row) {
-  AIJOB *ev;
+static HEEVENT *lc_StoreSlotOrder(AIBLD *bld, int row) {
+  HEEVENT *ev;
 
   for (ev = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, bld->id); ev != 0; ev = he_NextEvent())
     if ((row == LC_STORE_ROW_FIRST ? ev->slotOrder1c : ev->slotOrder1d) != 0)
@@ -3688,7 +3688,7 @@ AIOBJ *lc_StoreOf(AIBLD *bld, AIOBJ *list) {
 
 int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
   AIBTYPE *bt = &ai_BTypesPtr[bld->type];
-  AIJOB *order = lc_StoreSlotOrder(bld, row);
+  HEEVENT *order = lc_StoreSlotOrder(bld, row);
 
   if (row == LC_STORE_ROW_FIRST)
     return store->level.lvl1c + (order != 0 ? order->slotOrder1c : 0) <
@@ -3732,7 +3732,7 @@ static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *
 }
 
 int lc_BuyStoreSlot(AIBLD *bld, AIOBJ *store, int row) {
-  AIJOB *order = lc_StoreSlotOrder(bld, row);
+  HEEVENT *order = lc_StoreSlotOrder(bld, row);
   int first = row == LC_STORE_ROW_FIRST;
 
   return lc_PayStoreOrder(bld, store, LC_STORE_SLOT_PRICE, HE_LAGERSLOTS_BAUEN,
@@ -3740,7 +3740,7 @@ int lc_BuyStoreSlot(AIBLD *bld, AIOBJ *store, int row) {
 }
 
 int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
-  AIJOB *upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
+  HEEVENT *upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
 
   return lc_PayStoreOrder(bld, store, LC_STORE_CAPACITY_PRICE, HE_LAGER_ERWEITERN,
                           upgrade != 0 ? &upgrade->storeExtRounds : 0, 1, 0);
@@ -3761,9 +3761,9 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
 void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
   AIBTYPE *bt;
   AIOBJ *store;
-  AIJOB *slots1;
-  AIJOB *slots2;
-  AIJOB *upgrade;
+  HEEVENT *slots1;
+  HEEVENT *slots2;
+  HEEVENT *upgrade;
   int btns[8];
   int btn0, btn1;
   int win;
@@ -3969,7 +3969,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
   unsigned char price;
   float level;
   float total;
-  AIJOB *ev;
+  HEEVENT *ev;
   ORDMSG arg;
 
   (void)bld;
@@ -4112,7 +4112,7 @@ int ai_SabotageCallback(AIBLD *place, AIBLD *target) {
   int price;
   int win;
   int ok;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIWINDOWROW row;
   union {
     AIMSG msg;
@@ -4231,7 +4231,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
   int buttons[2];
   float factor;
   float own;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIMSG msg;
   char text[0x400];
 
@@ -4330,7 +4330,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
   int ok;
   int price;
   int win;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIWINDOWROW row;
   union {
     AIMSG msg;
@@ -4959,7 +4959,7 @@ void ai_PamphletWindow(AIBLD *bld) {
 /* 0x5b5690, the notice board window "misc\pamphlet_brett" (the SCHWARZES_BRETT plate of the market,
    ai_MarketStandListener; text 0x1912): every half second (d3_Time + 500) it lists up to four running pamphlet
    events 0x35 whose stage is set and whose character exists, two forms each (text 0x1913 with the variant's word
-   0x1916 + AIJOB.pamphletText and the character, and the tear-down button 0x1914), and hides the forms of the
+   0x1916 + HEEVENT.pamphletText and the character, and the tear-down button 0x1914), and hides the forms of the
    empty rows. A clicked button tears that pamphlet down for 2 AP: the event is sent with its end now
    (he_SendDueNow, waiting for its slot; the original set the end in the record first) and on success the 2 go off
    (gm_SendApDelta); a right click closes the window. The camera follows */
@@ -4970,7 +4970,7 @@ void ai_NoticeBoardWindow(void) {
   int i;
   int slot;
   unsigned long refresh;
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *ch;
   int ctl[4] = {-1, -1, -1, -1};   /* the rows' tear-down buttons */
   int evIds[4] = {-1, -1, -1, -1}; /* the rows' pamphlet events */
@@ -5045,7 +5045,7 @@ void ai_NoticeBoardWindow(void) {
 }
 
 /* 0x5b5a20, the bard's window "special\barde" (the TRIBUENE plate of the market, ai_MarketStandListener): without
-   a bard event 0x6b at its stage 2 the text 0x1e26; else the song's hmt record (AIJOB.bardRec), the player's
+   a bard event 0x6b at its stage 2 the text 0x1e26; else the song's hmt record (HEEVENT.bardRec), the player's
    waiting event 0x11 for it is dropped (stage -1), a player who already bought a song (flags1c8 0x20000) gets
    the text 0x1e27, one too poor for it (hmt_GetPrice 0) 0x1e28. Else the offer 0x1e2a (the record's text + 1,
    the price) asks: the first button buys the song (hmt_ApplyRecord), then the window "special\barde2" shows the
@@ -5059,8 +5059,8 @@ void ai_BardWindow(void) {
   int text;
   int price;
   int bought;
-  AIJOB *ev;
-  AIJOB *wait;
+  HEEVENT *ev;
+  HEEVENT *wait;
   const HMTSONG *rec;
   char path[0x100];
 
@@ -5199,7 +5199,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
   int invite;
   int ok;
   int cancel;
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *ch;
   AICHAR *pick;
   unsigned short *id;
@@ -5225,7 +5225,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
   when.hour = 0x14;
   when.min = 0;
   for (ev = he_FindEvent(1, 0, HE_FEST); ev != 0; ev = he_NextEvent())
-    if (ev->from == bld->id)
+    if (ev->fromId == bld->id)
       break;
   hasStage = gm_Query(bld->objList, 1, 0, ob_MUSIKZIMMER) != 0;
   if (ev == 0) {
@@ -5676,13 +5676,13 @@ void ai_RenovationWindow(AIBLD *bld) {
 }
 /* 0x5b6eb0, the window of a building that is up for sale (ai_BuildingWindow): the sale window
    "Panel\Gebaeude_Verkaufen_pergament" shows the text 0x17cc (the building, the asking price of its sale event
-   0x1b, AIJOB.salePrice); its first button withdraws the sale (the building's field 0x5a loses the flag 2,
+   0x1b, HEEVENT.salePrice); its first button withdraws the sale (the building's field 0x5a loses the flag 2,
    cm_SendSetField, and the event is freed), the second button, a right click, the building gone or no longer
    enterable (AIBLD_FL_DEMOLISH) close it */
 
 /* the port's: the sale ends by its record's post, on every machine; the original freed this machine's copy, so the
    others' copies ran on and could still find a buyer */
-void lc_WithdrawSale(AIBLD *bld, AIJOB *sale) {
+void lc_WithdrawSale(AIBLD *bld, HEEVENT *sale) {
   cm_SendSetField(bld->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_FOR_SALE);
   he_SendDueNow(-1, sale);
 }
@@ -5692,7 +5692,7 @@ void ai_WithdrawSaleWindow(AIBLD *bld) {
   int win;
   int withdraw;
   AIBLD *found;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   bldId = bld->id;
   for (ev = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); ev != 0; ev = he_NextEvent())
@@ -5768,7 +5768,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
   int up;
   int bar;
   AIOBJ *obj;
-  AIJOB *ev;
+  HEEVENT *ev;
   float total;
   AIBLD *found;
 
@@ -6220,7 +6220,7 @@ void ai_FireFightingWindow(AIBLD *bld) {
   int cost;
   float chance;
   AIBLD *found;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   bldId = bld->id;
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Brand_loeschen");
@@ -6293,7 +6293,7 @@ void ai_FireFightingWindow(AIBLD *bld) {
 
 void ai_BuildingWindow(AIBLD *bld) {
   int level;
-  AIJOB *saleEv;
+  HEEVENT *saleEv;
   int upgradeBtn;
   int sellBtn;
   int offerBtn;
@@ -6308,7 +6308,7 @@ void ai_BuildingWindow(AIBLD *bld) {
   int withdrawBtn;
   int buyOutBtn;
   int bossBtn;
-  AIJOB *fireEv;
+  HEEVENT *fireEv;
   int buyBtn;
   int fireBtn;
   int takeOverBtn;
@@ -6325,7 +6325,7 @@ void ai_BuildingWindow(AIBLD *bld) {
   int cond;
   int price;
   AIBLD *found;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   lastFlags = -1;
   techBtn = -1;
@@ -7962,7 +7962,7 @@ void ai_TrainingWindow(AIBLD *bld) {
   int cls;
   double alpha;
   AICHAR *ch;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   type = &ai_BTypesPtr[bld->type];
   en2 = 0;
@@ -8254,7 +8254,7 @@ int ai_OpenMoneyInfoPage(void) {
   int n;
   int up;
   int bar;
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   CREDITLISTROW rows[9];
   int win;
   int i;

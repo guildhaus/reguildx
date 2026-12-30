@@ -6,7 +6,7 @@ pub const Ids = extern struct {
 
     /// the objects', the buildings', the characters' (their netId) and the graves' ids: one sequence
     next_object_id: i32 = 1,
-    /// the events' (AIJOB.id) and the messages' event ids
+    /// the events' (HEEVENT.id) and the messages' event ids
     next_event_id: i32 = 0,
     /// the forests' plants; a load counts it again from the plants it read
     next_plant_id: i32 = 0,

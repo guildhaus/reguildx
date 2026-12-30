@@ -651,15 +651,15 @@ void lc_BuyCart(struct AIBLD *bld, int kind);
 /* the building windows' sends (lcdom.c): the sale of bld for the price (ai_SellBuildingWindow), its withdrawal
    (ai_WithdrawSaleWindow) and the room upgrade of the goods good paid at the price (ai_RoomUpgradeWindow) */
 void lc_SellBuilding(struct AIBLD *bld, int price);
-void lc_WithdrawSale(struct AIBLD *bld, struct AIJOB *sale);
+void lc_WithdrawSale(struct AIBLD *bld, struct HEEVENT *sale);
 void lc_UpgradeRoom(struct AIBLD *bld, int good, int price);
 /* the bank windows' sends (lc.c): the credit offer taken by c (ai_NewCreditWindow), the message's slot; the loan paid
    back (ai_RepayLoan), its end's slot, -1 for one ended; the money messenger of the amount of the bank's money good
    good to the town slot player (ai_MoneyMessengerWindow) */
 struct ORDCREDIT;
-struct AIJOB;
+struct HEEVENT;
 int lc_TakeCredit(struct AIBLD *bank, struct AICHAR *c, const struct ORDCREDIT *offer);
-int lc_RepayLoan(struct AIBLD *bank, struct AIJOB *loan);
+int lc_RepayLoan(struct AIBLD *bank, struct HEEVENT *loan);
 void lc_SendMoneyMessenger(struct AIBLD *bank, int good, int amount, unsigned char town);
 /* the offers' and the ceremonies' sends: the player's offer of the price for another master's building
    (lcdom.c ai_BuyBuildingOfferWindow), his bribe of the amount to the jailer (townwin.c ai_DungeonBribeWindow), the
@@ -694,7 +694,7 @@ void lc_PromoteWorker(struct AIBLD *bld, struct AICHAR *c);
 #define LC_PRODUCTION_COLUMNS 16
 int lc_ProductionGoods(struct AIOBJ *room, int *goods, int n);
 int lc_ProductionRefusal(struct AIOBJ *store, int good);
-struct AIJOB *lc_ProductionJob(struct AIBLD *bld, struct AIOBJ *store, int good);
+struct HEEVENT *lc_ProductionJob(struct AIBLD *bld, struct AIOBJ *store, int good);
 /* the courtship's confirm (lcamt.c ai_CourtshipConfirm): the courtship message of the player and the character
    partner, waited for; its slot state */
 int lc_SendCourtship(struct AICHAR *partner);

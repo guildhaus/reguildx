@@ -405,7 +405,7 @@ int ai_EvalOwnYearTurn(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 
 int ai_DecideSuitor(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   unsigned short ids[12];
-  AIJOB *r;
+  HEEVENT *r;
   unsigned int n;
   unsigned int fl;
 
@@ -700,7 +700,7 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   ORDMSG ctx;
   int l1[19], l2[19];
   int n1, n2, i, k, kind, side, r;
-  AIJOB *j;
+  HEEVENT *j;
 
   (void)c;
   memset(&ctx, 0, sizeof(ctx));
@@ -831,7 +831,7 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
 
 int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
   ORDMSG ctx;
-  AIJOB *j;
+  HEEVENT *j;
 
   if (in->kind == 0x10) {
     memset(&ctx, 0, sizeof(ctx));
@@ -894,7 +894,7 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   ORDMSG ctx;
   int l1[3], l2[3];
   int n1, n2, i, k, kind, side, r;
-  AIJOB *j;
+  HEEVENT *j;
 
   (void)c;
   memset(&ctx, 0, sizeof(ctx));
@@ -990,7 +990,7 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
   char name[64];
   ORDMSG ctx;
   char text[256];
-  AIJOB *j;
+  HEEVENT *j;
 
   if (in->kind == 0x10) {
     memset(&ctx, 0, sizeof(ctx));

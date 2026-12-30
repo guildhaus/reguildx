@@ -1458,7 +1458,7 @@ void sv_RedrawScreen(void) {
 /* 0x524100, enters the character c (index) into the first free (-1) of the 8 member slots of the group record
    g, unless he is a member already; a member slot holds the character's AICHAR.netId */
 
-void sv_AddGroupMember(int c, AIJOB *g) {
+void sv_AddGroupMember(int c, HEEVENT *g) {
   AICHAR *ch;
   int i;
 
@@ -1476,7 +1476,7 @@ void sv_AddGroupMember(int c, AIJOB *g) {
 }
 /* 0x524160, removes the character c (index) from the member slots (+0x8c) of the group record g */
 
-void sv_RemoveGroupMember(int c, AIJOB *g) {
+void sv_RemoveGroupMember(int c, HEEVENT *g) {
   AICHAR *ch;
   int i;
 
@@ -1489,7 +1489,7 @@ void sv_RemoveGroupMember(int c, AIJOB *g) {
 }
 /* 0x5241b0, the number of used member slots (+0x8c, 8 of them) of the group record g */
 
-int sv_UsedGroupSlots(AIJOB *g) {
+int sv_UsedGroupSlots(HEEVENT *g) {
   int n, i;
   int *p;
 
@@ -1508,7 +1508,7 @@ int sv_UsedGroupSlots(AIJOB *g) {
    first title rank of their building's type (+0x22f; for a kind 0x1e building, one accepted by ahm_HasRecord),
    rank2Count those of the second rank (+0x230). */
 
-void sv_CountGroupMembers(AIJOB *g) {
+void sv_CountGroupMembers(HEEVENT *g) {
   int i;
   int *p;
   AICHAR *c;
@@ -1580,17 +1580,17 @@ static void sv_StopModelScript(AICHAR *ch) {
 /* how the job kind (AICHAR.jobKind) of a move goes: the original's field value, or a player command's in place */
 enum { SV_KIND_SEND, SV_KIND_SET };
 
-static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay);
+static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay);
 
-void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) { sv_MoveMember(o, it, c, g, SV_KIND_SEND); }
+void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, HEEVENT *g) { sv_MoveMember(o, it, c, g, SV_KIND_SEND); }
 
 /* the port's: the move of a player command (pcmd.h pcmd_JobMove), which every machine applies at its arrival: the job
    kind written in place, a leave's 0 also where the character has no job */
-void sv_SetJobHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_SET); }
+void sv_SetJobHere(int c, HEEVENT *g) { sv_MoveMember(0, 0, c, g, SV_KIND_SET); }
 
-static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
+static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
   AICHAR *ch;
-  AIJOB *old;
+  HEEVENT *old;
   char *msg;
   EVTSCRIPT *ev;
   int w;
@@ -1784,11 +1784,11 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
   return 0;
 }
 /* 0x524900, collects the state icon numbers of the character c into out[]: the icons sv_Activities holds for the
-   kind of c's job (AIJOB.kind: the entry's icon, and, when the entry's valueOff is not -1, a short of the job
+   kind of c's job (HEEVENT.kind: the entry's icon, and, when the entry's valueOff is not -1, a short of the job
    record at that offset + 0xdf), then cm_CharWeapon's image + 0xdf; returns the count. */
 
 int sv_CharStateIcons(AICHAR *c, int *out) {
-  AIJOB *job;
+  HEEVENT *job;
   unsigned short *word;
   int n, i;
   AIWEAPON *w;
@@ -3485,7 +3485,7 @@ void sv_ColourBanners(int c) {
    running smoke effect is stopped and b->smokeEffect set to -1 */
 void sv_UpdateChimneySmoke(AIBLD *b) {
   int season, i, scene;
-  AIJOB *job;
+  HEEVENT *job;
   D3OBJECT *d;
   EVTSCRIPT *e;
   D3VECTOR4 pos;
@@ -3901,7 +3901,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
    building of its job and one picture with its amount per goods of its load, at most four */
 void sv_RefreshPanel(void) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AITIME *from;
   AITIME t;
   float prog, total;
@@ -4953,14 +4953,14 @@ void sv_RunFramesUntilStopped(int id) {
    docs/simulation.md): of a patrol only the guards taken out are posted, as a patrol step (pcmd_PatrolStep), since
    the whole record's post could wipe the watch's binding to an attack (watch_bind's rule) */
 void sv_SendSelectedToBuilding(void) {
-  AIJOB *job;
+  HEEVENT *job;
   AICHAR *c;
   AIBLD *owner;
   AIOBJ *room;
   int *out, *p;
   int n, done, kind, i, k, drop;
   AIMSG msg;
-  AIJOB sent; /* the job with its guards taken out, for the message: the record changes when it arrives */
+  HEEVENT sent; /* the job with its guards taken out, for the message: the record changes when it arrives */
 
   n = 0;
   done = 0;
@@ -5285,7 +5285,7 @@ void sv_SpeakPicked(void) {
   AIBLD *b;
   AIBLD *r;
   AICHAR *c;
-  AIJOB *job;
+  HEEVENT *job;
   CHARACTER *ch;
   int v, kind, id, n;
   char plain;
@@ -5842,7 +5842,7 @@ void sv_CameraFollow(void) {
 void sv_HandleRightClick(unsigned fl) {
   AIBLD *bld;
   int placed, i;
-  AIJOB *job;
+  HEEVENT *job;
   HEEVSLOT *s;
   AIBLD *rb;
   AIOBJ *room;
@@ -8067,7 +8067,7 @@ int sv_PickNothing(AICHAR *c, int n) {
    to a place in the room where the room is loaded, as positions inside buildings are each machine's display). Where
    0x30 differs: the main room (ob_AUSSEN_RAUM) of a building that is no home (the kind ZIGEUNERLAGER's) is the town,
    as for the hired workers and the customers it sends */
-static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, AIJOB *g) {
+static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, HEEVENT *g) {
   if (o == 0)
     o = ch->workplace;
   if (ch->job != g && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
@@ -8077,7 +8077,7 @@ static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, AIJOB *g) {
   }
 }
 
-void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
+void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, HEEVENT *g) {
   if (c >= AI_MAX_CHARS) {
     sv_MoveToGroup(o, it, c, g);
     return;
@@ -8088,7 +8088,7 @@ void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
 
 /* the port's: sv_SendToGroup of the player's windows: the room move by its messages, the job move by the player's
    command (pcmd.h pcmd_JobMove), which every machine applies */
-void sv_SendToJob(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
+void sv_SendToJob(AIBLD *o, AIOBJ *it, int c, HEEVENT *g) {
   if (c >= AI_MAX_CHARS)
     return;
   sv_SendRoomMove(o, it, &ai_Chars[c], g);

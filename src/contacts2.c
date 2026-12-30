@@ -601,7 +601,7 @@ void ai_TheaterWindow(AIBLD *building) {
   int share, play, form;
   int value, cls;
   unsigned tick;
-  AIJOB *ev;
+  HEEVENT *ev;
   int elapsed, total;
 
   tick = 0;

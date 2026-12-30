@@ -4,7 +4,7 @@
 
 struct D3OBJECT;
 struct D3VECTOR;
-struct AIJOB;
+struct HEEVENT;
 struct HEEVSLOT;
 struct AIMSG;
 struct AICHAR;
@@ -12,21 +12,21 @@ struct AIBLD;
 struct AIOBJ;
 
 typedef void (*HEHANDLER)(
-    struct AIJOB *
+    struct HEEVENT *
         ev); /* an event type's alloc or run handler (he_SetEventHandlers, he_AllocHandlersTbl / he_aRunHandlers) */
 
 typedef struct
     HEGFXINFO { /* 16 bytes, a gfx info: a 3D model shown over an object for an event (he_CreateGfxInfo) */
-  int eventId;  /* 0x0, the event's AIJOB.id */
-  struct AIJOB *ev; /* 0x4, the event */
+  int eventId;  /* 0x0, the event's HEEVENT.id */
+  struct HEEVENT *ev; /* 0x4, the event */
   struct D3OBJECT *
       parent; /* 0x8, the object it is shown over (he_CreateGfxObject sets it), 0: a free entry */
   struct D3OBJECT *obj; /* 0xc, its model object (he_CreateGfxObject) */
 } HEGFXINFO;
 extern HEGFXINFO he_GraphicsInfos_arr[0x40]; /* 0x7588a0, the gfx infos */
 
-void he_AllocNone(struct AIJOB *ev);
-void he_RunNone(struct AIJOB *ev);
+void he_AllocNone(struct HEEVENT *ev);
+void he_RunNone(struct HEEVENT *ev);
 int he_InitEvents(void);
 void he_FreeEvents(void);
 int he_ReleaseEvents(void);
@@ -42,8 +42,8 @@ int he_SetEventHandlers(int type, HEHANDLER alloc, HEHANDLER run);
 int he_BuildingMarks(struct AIBLD *b, int marks); /* the port's (he_c.c) */
 int he_FreeOldestSlot(void);
 /* x / y are shorts (he_OpenEventSlot tl:0x52bdde reads them with movsx word) */
-int he_OpenEventSlot(struct AIJOB *ev, short x, short y, char *form, int pic);
-void he_ReleaseSlot(struct AIJOB *ev);
+int he_OpenEventSlot(struct HEEVENT *ev, short x, short y, char *form, int pic);
+void he_ReleaseSlot(struct HEEVENT *ev);
 void he_CreateEventBar(void);
 void he_CloseEventSlots(void);
 void he_ShowEventBar(int pl);
@@ -53,8 +53,8 @@ void he_ActivateSlot(struct HEEVSLOT *sl);
 
 typedef struct
     HEEVSLOT { /* 12 bytes, a slot of the event bar (he_EventSlots_tbl) */
-  struct AIJOB *
-      ev; /* 0x00, the event record the slot shows (ai.h AIJOB: its kind at +0) */
+  struct HEEVENT *
+      ev; /* 0x00, the event record the slot shows (ai.h HEEVENT: its kind at +0) */
   int obj; /* 0x04, the slot's d2 object, -1 = the slot is free (0x53d6f0) */
   int win; /* 0x08, the event window (0x53dcb0 enables / raises it) */
 } HEEVSLOT;
@@ -80,8 +80,8 @@ typedef struct HEEVENTTEXT {
   int size;
 } HEEVENTTEXT;
 /* ev a record of he_Evts */
-HEEVENTVIEW *he_View(const struct AIJOB *ev);
-HEEVENTTEXT *he_Text(const struct AIJOB *ev);
+HEEVENTVIEW *he_View(const struct HEEVENT *ev);
+HEEVENTTEXT *he_Text(const struct HEEVENT *ev);
 typedef struct
     HEHINT { /* 16 bytes, an entry of the tutorial hint table he_Hints_arr */
   int year;  /* 0x00, the due day */
@@ -98,9 +98,9 @@ extern HEHANDLER he_AllocHandlersTbl
     [0xa8]; /* 0x74df40, the event alloc handlers by type (he_SetEventHandlers; 0xa7 types) */
 extern HEHANDLER he_aRunHandlers
     [0xa8]; /* 0x758600, the event run handlers by type (he_SetEventHandlers) */
-extern struct AIJOB *he_QuickList
+extern struct HEEVENT *he_QuickList
     [0x100]; /* 0x74db40, the event records shown in the event bar (he_QuickTop the last used) */
-extern struct AIJOB *
+extern struct HEEVENT *
     main_CursorPtr; /* 0x7585e0, the record he_NextEvent stands on, 0: the search ended */
 extern int he_TipOrder_gzu2
     [0x20]; /* 0x6fa1e0, the tip order: 27 indices into TXT_HINTS_D (gm_Shuffled fills it) */
@@ -122,36 +122,36 @@ extern char he_OptsPathArr
     [256]; /* 0x6fa0e0, the options INI path he_LoadMessageFilter copies from ai_OptionsFileArray */
 /* the event kinds with handlers: a record's kind below it runs (he_SetEventHandlers' range) */
 #define HE_KINDS 0xa7
-/* AIJOB.opts 1, 2 and 4, the message's flags: 1 the record is made only where its target plays (a computer's where
+/* HEEVENT.opts 1, 2 and 4, the message's flags: 1 the record is made only where its target plays (a computer's where
    the message was sent; cm.c cm_MakeLongMessageEvent), 2 the original's handlers post it when due. A shared kind's
    record has none of them; an older network save's records carry them as copy marks (2 active, 4 passive), which
    its load takes off (he_ShareLoadedEvents) */
 #define HE_OPT_TARGET_ONLY 0x1
 #define HE_OPT_POST 0x2
 #define HE_OPT_COPY_MARKS 0x7
-/* AIJOB.opts 8: the record is listed in the event bar's quick list (he_QuickList), whose runner runs it every frame;
+/* HEEVENT.opts 8: the record is listed in the event bar's quick list (he_QuickList), whose runner runs it every frame;
    a shared question's window only (he.c he_RunQuickList) */
 #define HE_OPT_IN_BAR 0x8
-/* AIJOB.opts 0x10: its run handler runs whatever its due clock, at the round's start (he_RunEveryFrameEvents, whose
+/* HEEVENT.opts 0x10: its run handler runs whatever its due clock, at the round's start (he_RunEveryFrameEvents, whose
    one caller is main.c main_BeginPlayerRound); a shared kind's record runs once a round too (he.c he_RunsByRound,
    he_RunSharedPass) */
 #define HE_OPT_EVERY_FRAME 0x10
-/* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
+/* HEEVENT.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)
-/* AIJOB.stage of a job a window gives its workers (lc.c ai_ProductionWindow, the mining and deposit windows): it
+/* HEEVENT.stage of a job a window gives its workers (lc.c ai_ProductionWindow, the mining and deposit windows): it
    waits until the window has put its first workers on it, then works (he_b.c he_RunProduktion's stage 1) */
 #define HE_JOB_WAITING 0
 #define HE_JOB_WORKING 1
-/* the port's AIJOB.productionSlot: what a production's last make or order did (he_b.c he_RunProduktion), taken in
+/* the port's HEEVENT.productionSlot: what a production's last make or order did (he_b.c he_RunProduktion), taken in
    the run that sent it, where the original kept the send's slot to ask in a later run. The send applies in place in
    the events' region, and a slot's number is each machine's own (he.c he_RunSharedPass) */
 #define HE_PRODUCTION_NONE (-1) /* none since the last refusal */
 #define HE_PRODUCTION_SENT (-2)
 #define HE_PRODUCTION_REFUSED (-3)
 #define HE_PRODUCTION_NO_INPUTS (-4) /* refused for want of the inputs or room (cm.c cm_ExMakeGoods' kind 8) */
-/* AIJOB.workerHired when the worker hire's spawn made none (he_c.c he_RunHireWorker) */
+/* HEEVENT.workerHired when the worker hire's spawn made none (he_c.c he_RunHireWorker) */
 #define HE_NO_HIRE (-1)
-/* AIJOB.workerHireTarget (the message's hireRoom) for the building's main object (he_c.c he_RunHireWorker) */
+/* HEEVENT.workerHireTarget (the message's hireRoom) for the building's main object (he_c.c he_RunHireWorker) */
 #define HE_HIRE_MAIN_OBJECT (-1)
 /* the worker hire event 6 of bld for the character chr (a netId) asking for the row (0 .. HE_HIRE_ROWS - 1), the
    hired worker walking to the object target (-1: the building's main object), with the message's flag and the staff
@@ -161,7 +161,7 @@ void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int fla
    book's mercenaries */
 #define HE_HIRE_APPRENTICE 0
 #define HE_HIRE_MERCENARY 1
-/* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
+/* HEEVENT.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */
 #define HE_WATCH_BIND_MINUTES 8
@@ -203,11 +203,11 @@ void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int fla
 int he_KindShared(int kind);
 /* a free record of the pool of the event kind `kind` (ai.h HE_EVENTS), he_EventTop raised to it; 0 when the pool is
    full */
-struct AIJOB *he_FreeRecord(int kind);
+struct HEEVENT *he_FreeRecord(int kind);
 /* the running blackmail 0x45 of the blackmailer netId (he_person.c), 0 none */
-struct AIJOB *he_BlackmailOf(int netId);
+struct HEEVENT *he_BlackmailOf(int netId);
 /* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */
-struct AIJOB *he_EventById(int id);
+struct HEEVENT *he_EventById(int id);
 /* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them; an older
    save's machine copy of a town simulation is dropped, he_RemakeLoadedTownSims makes the town's own, and so is a
    network game's machine copy of a human's own event (he_MakeLoadedHumanEvents) and of a day's routine
@@ -252,19 +252,19 @@ void he_MakeLoadedHumanEvents(void);
 #define HE_ANSWER_NO 1
 #define HE_ANSWER_DISMISS 2
 #define HE_ANSWERS 3
-typedef void (*HEWINDOW)(struct AIJOB *ev);
+typedef void (*HEWINDOW)(struct HEEVENT *ev);
 /* the question kind's window: opens ev's slot with its text (he_OpenEventSlot), presentation only */
 void he_SetQuestionWindow(int kind, HEWINDOW open);
-typedef void (*HECLICK)(struct AIJOB *ev, int answer);
+typedef void (*HECLICK)(struct HEEVENT *ev, int answer);
 /* what the question kind's window shows on its click (HE_ANSWER_*) before the answer goes, presentation only */
 void he_SetQuestionClick(int kind, HECLICK click);
 /* a question's record from now on waits `hours` for the answer */
-void he_AskQuestion(struct AIJOB *ev, int hours);
+void he_AskQuestion(struct HEEVENT *ev, int hours);
 /* the answer of this machine's player to the question ev (HE_ANSWER_*), as its window's click sends it: the player
    command, the window closed until the record moves on; the send slot, -1 none */
-int he_AnswerQuestion(struct AIJOB *ev, int answer);
+int he_AnswerQuestion(struct HEEVENT *ev, int answer);
 /* the first question of the kind, by id, that asks the character `chr` (an index of ai_Chars) now; 0 none */
-struct AIJOB *he_QuestionFor(int chr, int kind);
+struct HEEVENT *he_QuestionFor(int chr, int kind);
 int he_ShowNews(int pid, int from, char *text, int tflags, int news,
                 char *text2);
 /* the port's: he_ShowNews as a local output: called on every machine alike, the box only where `pid` plays (he.c) */
@@ -274,7 +274,7 @@ void he_NoticeAll(int except, int from, char *text, int tflags, int news,
                   char *text2);
 /* he_ShowNews' buffer of the two texts with their NULs */
 #define HE_NEWS_TEXT_MAX 0x1fa0
-/* the port's name of a news id (the box's picture, AIJOB.msgBoxPic): the office news, as amt_SendOfficeNews and
+/* the port's name of a news id (the box's picture, HEEVENT.msgBoxPic): the office news, as amt_SendOfficeNews and
    ai_ShowOfficeNews tell it */
 #define HE_NEWS_OFFICE 0x5fd
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
@@ -287,10 +287,10 @@ int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int 
 int he_NoticeQuickjumpShown(int shown, int pid, int from, char *text, int tflags, int news, int obj, int obj2,
                             char *jump, char *text2);
 
-struct AIJOB *he_CreateEvent(struct AIMSG *msg);
-void he_FreeEvent(struct AIJOB *r);
-struct AIJOB *he_NextEvent(void);
-struct AIJOB *he_FindEvent(int n, ...);
+struct HEEVENT *he_CreateEvent(struct AIMSG *msg);
+void he_FreeEvent(struct HEEVENT *r);
+struct HEEVENT *he_NextEvent(void);
+struct HEEVENT *he_FindEvent(int n, ...);
 int he_NoEvent9aFor(
     int bldId,
     struct AICHAR *
@@ -298,7 +298,7 @@ int he_NoEvent9aFor(
 int he_NoEvent9bFor(
     struct AICHAR *
         a); /* 0x56f3b0, 1 when no running domicile event 0x9b has the netId of the character a as its partner1 */
-void he_LabIncident(struct AICHAR *c, struct AIJOB *ev, struct AIBLD *b,
+void he_LabIncident(struct AICHAR *c, struct HEEVENT *ev, struct AIBLD *b,
                     int state); /* 0x56e070 */
 int he_SecretRoomAccuse(struct AICHAR *a, struct AICHAR *b,
                         int c); /* 0x56f1b0 */
@@ -306,30 +306,30 @@ int he_FindMeetingSlot(int c);  /* 0x56f260 */
 int he_SecretRoomAttack(struct AICHAR *a, struct AICHAR *b,
                         int c);                             /* 0x56f2e0 */
 int he_SecretRoomDomizil(int bldId, struct AICHAR *victim); /* 0x56f3f0 */
-struct AIJOB *he_FindNearestSpying(struct AICHAR *per, struct AICHAR *agent,
+struct HEEVENT *he_FindNearestSpying(struct AICHAR *per, struct AICHAR *agent,
                                    int skip); /* 0x56f600 */
-int he_SecretRoomCatchSpy(struct AICHAR *agent, struct AIJOB *ev,
-                          struct AIJOB *spy); /* 0x56f740 */
+int he_SecretRoomCatchSpy(struct AICHAR *agent, struct HEEVENT *ev,
+                          struct HEEVENT *spy); /* 0x56f740 */
 int he_RoomBusy(
     struct AIBLD *b,
     unsigned short
         kind); /* 0x56ddc0, 1 when the room `kind` of the building b is locked */
 struct AIBLD *he_FindMeetingRoom(
-    struct AIJOB *
+    struct HEEVENT *
         ev); /* 0x574fe0, the first building of the meeting event's room classes, 0 when none */
 void he_ShowConstruction(
-    struct AIJOB
+    struct HEEVENT
         *ev); /* 0x56b780, the construction state of the building event ev */
 void he_SpreadGfxInfos(struct D3OBJECT *obj);
 struct D3OBJECT *he_CreateGfxObject(HEGFXINFO *e, char *name,
                                     struct D3OBJECT *obj);
-void he_CreateGfxInfo(struct AIJOB *ev, char *name, struct D3OBJECT *parent);
+void he_CreateGfxInfo(struct HEEVENT *ev, char *name, struct D3OBJECT *parent);
 void he_FreeGfxInfo(HEGFXINFO *g);
-void he_AddEventGfxInfo(struct AIJOB *ev);
+void he_AddEventGfxInfo(struct HEEVENT *ev);
 void he_RemoveStaleGfxInfos(void);
 void he_RemoveGfxInfos(struct D3OBJECT *obj);
 void he_ShowObjectInfos(struct D3OBJECT *obj, int a);
-void he_RecheckEventPerson(struct AIJOB *r);
+void he_RecheckEventPerson(struct HEEVENT *r);
 void he_RecheckPersonEvents(unsigned short *pl);
 void he_RunEvents(void);
 void he_RunQuickList(void);
@@ -379,42 +379,42 @@ void he_InnReport(void);
 void he_DailyEventChecks(void);
 /* an older network save's council 0xa2 (he_council.c): a passive copy whose alloc set nothing (opts 4) and that its
    first post had not reached takes the due its active copy's alloc gave it at the same start */
-void he_ShareLoadedCouncil(struct AIJOB *e);
+void he_ShareLoadedCouncil(struct HEEVENT *e);
 void he_PostEvent3a(void);
 void he_PostEvent3b(void);
 void he_PostEvent73(void);
 void he_PostEventA6(void);
-void he_EndEventNow(struct AIJOB *r);
+void he_EndEventNow(struct HEEVENT *r);
 /* the port's: sv_MoveToGroup of the character c into the room it of building o for the job e from e's alloc
    handler: sent from an event on one machine (sv_SendToGroup), in place where every machine has the event */
-void he_MoveToGroup(struct AIJOB *e, struct AIBLD *o, struct AIOBJ *it, int c);
-int he_SendDueNow(int key, struct AIJOB *e);
-void he_SetEventChar(struct AIJOB *r, int pl);
+void he_MoveToGroup(struct HEEVENT *e, struct AIBLD *o, struct AIOBJ *it, int c);
+int he_SendDueNow(int key, struct HEEVENT *e);
+void he_SetEventChar(struct HEEVENT *r, int pl);
 
-void he_CharacterBehavior(struct AIJOB *ev, struct D3VECTOR *pos);
+void he_CharacterBehavior(struct HEEVENT *ev, struct D3VECTOR *pos);
 void he_CharAccident(
-    struct AIJOB *ev, struct AICHAR *c, struct AICHAR *boss, struct AIBLD *bld,
+    struct HEEVENT *ev, struct AICHAR *c, struct AICHAR *boss, struct AIBLD *bld,
     float value,
     int quiet); /* 0x5414a0, a character's accident: carried away ("Unfall") or dead, with the boss's news */
 void he_CharIllness(
-    struct AIJOB *ev, struct AICHAR *c, struct AICHAR *boss, struct AIBLD *bld,
+    struct HEEVENT *ev, struct AICHAR *c, struct AICHAR *boss, struct AIBLD *bld,
     int disease,
     float
         value); /* 0x5417d0, a character's illness: carried away ("Unfall") or dead, with the boss's news */
-void he_AllocStammtisch(struct AIJOB *r);
+void he_AllocStammtisch(struct HEEVENT *r);
 
-void he_RunPamphlet(struct AIJOB *ev);
-void he_DrawPairPicks(struct AIJOB *ev, struct AICHAR *a, struct AICHAR *b);
-void he_AllocCourtship(struct AIJOB *ev);
-void he_DuelAccepted(struct AIJOB *ev, struct AICHAR *p2, struct AICHAR *p3);
+void he_RunPamphlet(struct HEEVENT *ev);
+void he_DrawPairPicks(struct HEEVENT *ev, struct AICHAR *a, struct AICHAR *b);
+void he_AllocCourtship(struct HEEVENT *ev);
+void he_DuelAccepted(struct HEEVENT *ev, struct AICHAR *p2, struct AICHAR *p3);
 
-void he_RunFeast(struct AIJOB *ev);
+void he_RunFeast(struct HEEVENT *ev);
 
-void he_RunRandomMessage(struct AIJOB *ev);
+void he_RunRandomMessage(struct HEEVENT *ev);
 
-void he_AllocPatrol(struct AIJOB *ev);
+void he_AllocPatrol(struct HEEVENT *ev);
 
-void he_AllocPamphlet(struct AIJOB *ev);
+void he_AllocPamphlet(struct HEEVENT *ev);
 
 void he_SpawnFounders(void);
 extern const float he_FounderOdds[5]; /* 0x5eebc4 */
@@ -429,22 +429,22 @@ void he_StammtischCommand(
     unsigned cmd, struct AIBLD *inn, struct AIOBJ *table,
     int figId); /* 0x541b40, the inn meeting hears of a table request: join / leav / cler / exec / new */
 
-void he_AllocChurchService(struct AIJOB *ev);
+void he_AllocChurchService(struct HEEVENT *ev);
 
-void he_RunChurchService(struct AIJOB *ev);
+void he_RunChurchService(struct HEEVENT *ev);
 
-void he_AllocThreat(struct AIJOB *ev);
-void he_RunThreat(struct AIJOB *ev);
+void he_AllocThreat(struct HEEVENT *ev);
+void he_RunThreat(struct HEEVENT *ev);
 
-void he_RunDenounceMsg(struct AIJOB *ev);
+void he_RunDenounceMsg(struct HEEVENT *ev);
 
-void he_AllocFeast(struct AIJOB *ev);
+void he_AllocFeast(struct HEEVENT *ev);
 
-void he_AllocTrial(struct AIJOB *ev);
+void he_AllocTrial(struct HEEVENT *ev);
 
-void he_RunTrial(struct AIJOB *ev);
+void he_RunTrial(struct HEEVENT *ev);
 
-void he_RunStammtisch(struct AIJOB *ev);
+void he_RunStammtisch(struct HEEVENT *ev);
 
 void he_SaveMessageFilter(void); /* 0x575600 */
 
@@ -461,7 +461,7 @@ int he_IsMessageKindFiltered(int id);                        /* 0x575640 */
 struct D3OBJECT *he_RandomTransporter(struct D3OBJECT *obj); /* 0x555210 */
 struct D3OBJECT *he_SharedTransporter(struct D3OBJECT *obj); /* the port's: by the shared generator */
 void he_UpdateCartSpeeds(void); /* the port's: the minute step's cart speeds, on every machine */
-struct AIJOB *ai_FindTheaterPlay(struct AIBLD *a);            /* 0x5741d0 */
+struct HEEVENT *ai_FindTheaterPlay(struct AIBLD *a);            /* 0x5741d0 */
 int he_HasGraveWork(
     struct AIBLD *bld, int size,
     int index); /* 0x573200, 1 when a work event 0x8d of bld is pending on the grave (size, index) */
@@ -469,12 +469,12 @@ int he_NoPamphletAgainst(struct AICHAR *a, struct AICHAR *b,
                      int *count); /* 0x553db0 */
 
 extern unsigned char
-    he_FindKind; /* 0x625708, he_FindEvent's filter on AIJOB.kind (key 0), 0xff = any */
-extern int he_FindId; /* 0x62570c, its filter on AIJOB.id (key 1), -1 = any */
+    he_FindKind; /* 0x625708, he_FindEvent's filter on HEEVENT.kind (key 0), 0xff = any */
+extern int he_FindId; /* 0x62570c, its filter on HEEVENT.id (key 1), -1 = any */
 extern unsigned short
-    he_FindChr; /* 0x625710, its filter on AIJOB.chr (key 2), 0xffff = any */
+    he_FindChr; /* 0x625710, its filter on HEEVENT.chr (key 2), 0xffff = any */
 extern int
-    he_FindFrom; /* 0x625714, its filter on AIJOB.from (key 3: the sending building), -1 = any */
+    he_FindFrom; /* 0x625714, its filter on HEEVENT.from (key 3: the sending building), -1 = any */
 extern int
     he_FindUnused; /* 0x6f2628, set 0 by he_FindEvent; nothing reads it (the name says only that) */
 extern char
@@ -485,12 +485,12 @@ extern char
    he_SeenShared(e): whether the code running now may read e */
 extern char he_FindOrdered;
 extern int he_FindAfter;
-int he_SeenShared(const struct AIJOB *e);
+int he_SeenShared(const struct HEEVENT *e);
 /* the port's: he_FindEvent of the kind (key 0) walked by the records' id outside a shared region too (he_NextEvent
    goes on so): for a message's handler that walks a shared kind's records with an effect of its order */
-struct AIJOB *he_FindKindById(int kind);
+struct HEEVENT *he_FindKindById(int kind);
 /* the same for the character's records (key 2, the index) of the kind */
-struct AIJOB *he_FindCharKindById(int chr, int kind);
+struct HEEVENT *he_FindCharKindById(int chr, int kind);
 extern int
     he_LastSlot; /* 0x625718, the highest slot index given an event (he_OpenEventSlot), -1 = none; sv_UpdateCityPanel places the bar's end by it */
 extern int

@@ -28,6 +28,8 @@ pub const PlantMap = plant.PlantMap;
 pub const alchemist = @import("alchemist.zig");
 pub const Alchemist = alchemist.Alchemist;
 pub const route = @import("route.zig");
+pub const event = @import("event.zig");
+pub const Event = event.Event;
 pub const Route = route.Route;
 /// a global of the World, by its name
 pub const get = storage.get;
@@ -46,6 +48,7 @@ pub const globals = [_]Global{
     .{ .c_name = "gm_PlantMaps", .T = [plant.map_count]PlantMap },
     .{ .c_name = "ahm_Alchemists", .T = [alchemist.count]Alchemist },
     .{ .c_name = "rt_Routes", .T = [route.count]Route },
+    .{ .c_name = "he_Evts", .T = [event.count]Event },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -56,6 +59,7 @@ pub const player_records = get(global("gm_PlayerRecords"));
 pub const plant_maps = get(global("gm_PlantMaps"));
 pub const alchemists = get(global("ahm_Alchemists"));
 pub const routes = get(global("rt_Routes"));
+pub const events = get(global("he_Evts"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {

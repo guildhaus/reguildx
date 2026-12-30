@@ -134,7 +134,7 @@ typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
-  AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
+  HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
@@ -143,7 +143,7 @@ typedef struct SVSAVEDVIEW {
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
-  AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
+  HEEVENT *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
@@ -176,8 +176,8 @@ typedef struct
 typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
-  AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
+  HEEVENT *
+      job; /* 0x04, its running transport order (event 0xf, HEEVENT.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
@@ -1320,17 +1320,17 @@ done:
    place */
 
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
-  AIJOB *ev;
+  HEEVENT *ev;
 
   (void)use;
   ev = he_FindEvent(1, 0, HE_PAMPHLET);
   while (ev != 0) {
     if ((int)ch->netId == ev->pamphletVictim) {
       if (ch->kind == AICHAR_PLAYER) {
-        ai_ShowTributeClaimNews(ch, &ai_Chars[ev->chr]);
+        ai_ShowTributeClaimNews(ch, &ai_Chars[ev->charId]);
         he_SendDueNow(-1, ev);
       } else {
-        ai_NoticeTributeClaim(ch, &ai_Chars[ev->chr]);
+        ai_NoticeTributeClaim(ch, &ai_Chars[ev->charId]);
         he_SendDueNow(-1, ev);
       }
     }

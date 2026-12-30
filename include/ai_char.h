@@ -3,7 +3,7 @@
 #ifndef AI_CHAR_H
 #define AI_CHAR_H
 #include "ai_bld.h"   /* AIBLD */
-#include "ai_types.h" /* AIJOB */
+#include "ai_types.h" /* HEEVENT */
 
 typedef struct
     AIARG { /* 0x18 bytes, what a decide callback fills for its execute callback (am.h; AICHAR.arg1 / arg2) */
@@ -270,7 +270,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       inventory; /* 0x178, the character's goods inventory (a G8 object list of item ids,
                     next at +0x3f): gm_Query finds a prototype kind in it, gm_SumSlotAmounts
                     sums a need slot over it (am.c 0x4a5760) */
-  AIJOB *job; /* 0x17c */
+  HEEVENT *job; /* 0x17c */
   unsigned char
       jobKind; /* 0x180, the kind (first byte) of job, refreshed on load */
   char pad181[3];

@@ -64,7 +64,7 @@ type '%' (AIGOOD.type), the job kind '(' and the character action '-' (walk, CHA
 
 ## he: the event types
 
-`closure.py he` names the event types (AIMSG.type, AIJOB.kind) by the exe's own table cm_EventNames ("HE_NULL" ..
+`closure.py he` names the event types (AIMSG.type, HEEVENT.kind) by the exe's own table cm_EventNames ("HE_NULL" ..
 "HE_KILL_PLAYER", 115 x 0x20 bytes at 0x625820, indexed by the type). Seeds: the two fields, he_SetEventHandlers'
 type, he_FindKind and he_FindEvent's key 0 (QUERIES in scan.py: n pairs of key and value, keys 0 .. 3). Vetted
 fields: AICHAR.jobKind (a copy of the job's kind) and AIINFO.type (ai_SendJobOrders sends it as msg.type). The types

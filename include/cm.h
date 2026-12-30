@@ -171,8 +171,8 @@ extern signed char
     f3gmt_Relations_tbl[0x300][0x300]; /* 0x7e5360, relations between the characters */
 extern signed char ai_RelationMem_arr[0x300][0x300]; /* 0x889f80 */
 int he_IsMessageKindFiltered(int id);               /* 0x575640 */
-struct AIJOB *he_CreateEvent(struct AIMSG *msg);    /* 0x53e040, AIMSG * */
-struct AIJOB *he_FindEvent(int n, ...); /* 0x53e400, ai.h: AIJOB * */
+struct HEEVENT *he_CreateEvent(struct AIMSG *msg);    /* 0x53e040, AIMSG * */
+struct HEEVENT *he_FindEvent(int n, ...); /* 0x53e400, ai.h: HEEVENT * */
 struct AIBLD *gm_CreateBuilding(unsigned char kind,
                                 unsigned short owner); /* 0x501580 */
 struct AIBLD;
@@ -318,7 +318,7 @@ int cm_SendLongMessage(
     struct AIMSG *msg); /* 0x4c4b70, AIMSG (am.h, 0xf8 bytes) */
 int cm_SendLongMessageText(struct AIMSG *msg, unsigned int len,
                            void *extra);                /* 0x4c4bc0 */
-int cm_SendExSetHE(int kind, struct AIJOB *p);             /* 0x4c4c60 */
+int cm_SendExSetHE(int kind, struct HEEVENT *p);             /* 0x4c4c60 */
 int cm_SendTime(AITIME *t);                             /* 0x4c4d40 */
 int cm_SendExSysMessage(unsigned char id, void *msg);   /* 0x4c4db0 */
 /* the port's: CMSYS_BUILDING_SCENE's effect, the building bld's scene shown anew at its room obj (an objId; none:
@@ -544,7 +544,7 @@ void ord_AddGridAmount(int who, unsigned char kind, int *px,
                        int *py);  /* 0x4f8460, gv.h (ord.c) */
 void ord_AdvanceRatingBase(void); /* 0x4f9c00, ord.c */
 void gm_CountCharacters(void);    /* 0x4fdfd0 */
-struct AIJOB *he_NextEvent(void); /* 0x53e300 */
+struct HEEVENT *he_NextEvent(void); /* 0x53e300 */
 void ai_NotifyPlayerOfChar(struct AICHAR *cRec,
                            struct AICHAR *pRec); /* 0x5a9170 */
 void lc_UpdateGoodsReserves(void);               /* 0x5ba750 */

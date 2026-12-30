@@ -137,7 +137,7 @@ typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
-  AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
+  HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 int ai_ShowBuildingRows(AICHAR *ch, int max,
                         int *ctrls); /* 0x5bd470, defined below */
@@ -150,7 +150,7 @@ typedef struct SVSAVEDVIEW {
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
-  AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
+  HEEVENT *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
@@ -187,8 +187,8 @@ typedef struct
 typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
-  AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
+  HEEVENT *
+      job; /* 0x04, its running transport order (event 0xf, HEEVENT.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
@@ -311,7 +311,7 @@ void ai_ShowWindowRow(AIWINDOWROW *row) {
 
 int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
                     int form) {
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   int n;
   int w;
   int i;
@@ -688,7 +688,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
    icon is the player's running blackmail's (he_BlackmailOf): fixes the original's bug, which took any record of the
    pair (0x5be2dd, the lists' 0x5bed92 and 0x5c178f), a refused one too in the two minutes before it is freed */
 int ai_AmountRowStatus(LCAMOUNTROW *row) {
-  AIJOB *ev;
+  HEEVENT *ev;
   float health;
 
   if (row->rec == 0)
@@ -710,7 +710,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
     row->icons[2] = 0x6cd;
   } else {
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->chr == ai_PlayerId && (int)row->rec->netId == ev->spyingVictim) {
+      if (ev->charId == ai_PlayerId && (int)row->rec->netId == ev->spyingVictim) {
         row->icons[2] = 0x6ce;
         break;
       }
@@ -882,7 +882,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
   AICHAR *chosen;
   AICHAR *viewer;
   AICHAR *c;
-  AIJOB *ev;
+  HEEVENT *ev;
   float health;
   int redraw;
   int win;
@@ -973,7 +973,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->chr == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
+            if (ev->charId == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -1071,7 +1071,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
 unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                               AMOUNTCFG *filter) {
   AICHAR *c;
-  AIJOB *ev;
+  HEEVENT *ev;
   int found;
   int j;
   int i;
@@ -1280,7 +1280,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bf6f0, the fill of the special-amount window's lovers tab (tab 3, 195 B): the partners (gm_FindChar) of up to
-   four pair events 0x6f of me (AIJOB.partner1 me's netId); with max set it clears max rows of rows and fills the
+   four pair events 0x6f of me (HEEVENT.partner1 me's netId); with max set it clears max rows of rows and fills the
    first min(max, count) of them (LCAMOUNTROW.rec) with the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count */
 
@@ -1290,7 +1290,7 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   unsigned int i;
   AICHAR *lovers[4];
   AICHAR *c;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   n = 0;
   ev = he_FindEvent(1, 0, HE_GELIEBTE);
@@ -1326,7 +1326,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
   AICHAR *seats[6];
   int roles[6];
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *c;
   unsigned int n;
   int j;
@@ -1444,7 +1444,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
 
 unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *c;
   unsigned int count;
   unsigned int n;
@@ -2254,7 +2254,7 @@ void ai_AmountListWindow(int kind) {
   AMTOFFICE seats7[6];
   AMTOFFICE seats[6];
   AICHAR *c;
-  AIJOB *ev;
+  HEEVENT *ev;
   float health;
   int redraw;
   int n;
@@ -2322,7 +2322,7 @@ void ai_AmountListWindow(int kind) {
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->chr == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
+            if (ev->charId == ai_PlayerId && (int)rows[i].rec->netId == ev->spyingVictim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -2882,7 +2882,7 @@ void ai_MasterLetterKindWindow(AIBLD *bld) {
    bld (its hireJob 0) already runs */
 int lc_SendMasterHire(AIBLD *bld, int room) {
   AIMSG msg;
-  AIJOB *job;
+  HEEVENT *job;
 
   for (job = he_FindEvent(2, HE_FIND_KIND, HE_MEISTER_EINSTELLEN, HE_FIND_FROM, bld->id); job != 0;
        job = he_NextEvent())
@@ -3169,7 +3169,7 @@ void ai_MasterLetterWindow(AIBLD *bld) {
   AIBTYPE *type;
   AICHAR *me;
   AICHAR *master;
-  AIJOB *job;
+  HEEVENT *job;
   int mode;
   int job2;
   int i;
@@ -3942,7 +3942,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
   char text2[512];
   AICHAR *rel;
   AICHAR *betrothed;
-  AIJOB *ev;
+  HEEVENT *ev;
   int officeBase;
   int any;
   int row;
@@ -4548,7 +4548,7 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
   return result;
 }
 /* 0x5c6d00, the courtship order's ask (ord.c ord_ApplyForOffice, kind 3; 1479 B): ch the asking character, m the order
-   message. ch's courtship event 0x41 (he_FindEvent, AIJOB.partner1 = ch) gives the state: none 1, running 2, done
+   message. ch's courtship event 0x41 (he_FindEvent, HEEVENT.partner1 = ch) gives the state: none 1, running 2, done
    (pairDone) 3, a round to pay (pairDrawn) 4. A character that is no player (kind != 6) without a courtship posts
    the courtship message 0x41 for m->target when that character exists and lives (returns 0x10); else it returns 0x20.
    A player without one gets the candidate list (ai_CourtshipListWindow); else the window "privillegien\werbung2": the
@@ -4574,7 +4574,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int prices[3];
   int btns
       [9]; /* the gift buttons and the close button in [0 .. 3]; the original's frame holds nine */
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *p;
   char answer[0x200];
   char closing[0x200];
@@ -5179,7 +5179,7 @@ void ai_PrivilegesPanel(void) {
   int answers[0x3a];
   int ids[0x3a];
   AICHAR *old;
-  AIJOB *job;
+  HEEVENT *job;
   int page;
   int win;
   int i;
@@ -5528,14 +5528,14 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
    (gv_HeldCrimeIdsOf: the count of those crimes). Null or me not of kind 6 / 7: 0. Button 0 draws util_Random(8):
    more than the evidence count fails (relations -26, me pays 2, the text 0x1d59), else the blackmail message 0x45
    (me to me, arg[0] me, arg[1] the victim, flags 2, sent now) goes out and waits for its event to finish
-   (AIJOB.stage -1) or me's powerFlags 0x100 (the victim gave in: the text 0x1d5a with the clock 0x60 hours ahead),
+   (HEEVENT.stage -1) or me's powerFlags 0x100 (the victim gave in: the text 0x1d5a with the clock 0x60 hours ahead),
    returns 1; button 1 or the right button close it */
 int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
   char text[256];
   int crimes[0x20];
   AITIME due;
   AIMSG msg;
-  AIJOB *job;
+  HEEVENT *job;
   int win;
   int h;
   int held;
@@ -5571,7 +5571,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
           msg.arg[1] = victim->netId;
           h = cm_SendLongMessage(&msg);
           cm_AwaitSlot(h, SV_FRAME_WAIT);
-          job = (AIJOB *)cm_GetSlotValue(h);
+          job = (HEEVENT *)cm_GetSlotValue(h);
           while ((me->flags1c8 & AI_CHF_BLACKMAILER) == 0 && job->stage != -1)
             cm_AwaitStep(SV_FRAME_WAIT);
           if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
@@ -6388,8 +6388,8 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   AIMSG msg;
   char text[0x200];
   char *p;
-  AIJOB *ev;
-  AIJOB sent;
+  HEEVENT *ev;
+  HEEVENT sent;
   int win;
   int t;
   int ok;
@@ -6416,7 +6416,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
         sent.end = ai_Clock;
         sent.spyingUntil = ai_Clock;
         cm_SendExSetHE(sent.stage, &sent);
-        msg.espionage.target = ai_Chars[ev->chr].netId;
+        msg.espionage.target = ai_Chars[ev->charId].netId;
         cm_SendLongMessage(&msg);
       }
     }
@@ -6448,10 +6448,10 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
             if (ev->spyingVictim == (int)me->netId) {
               caught |= 1;
               he_SendDueNow(0, ev);
-              msg.espionage.target = ai_Chars[ev->chr].netId;
+              msg.espionage.target = ai_Chars[ev->charId].netId;
               cm_SendLongMessage(&msg);
               txt_Format(p, TXT_PA_UNIQUE_GEGENSPIONAGE_MENU_JA_ERFOLG + 1,
-                         ev->chr);
+                         ev->charId);
               p = text + strlen(text);
             }
           }

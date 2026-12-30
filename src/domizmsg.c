@@ -125,7 +125,7 @@ typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
-  AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
+  HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
@@ -134,7 +134,7 @@ typedef struct SVSAVEDVIEW {
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
-  AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
+  HEEVENT *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;

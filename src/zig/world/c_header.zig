@@ -12,7 +12,10 @@
 //!   `<prefix><Type>Of(ref)` (the record or null), `<prefix><Type>Ref(p)` (none for null) and `<prefix><Type>Retire(p)`
 //!   (a freed record's slot: its references stop resolving), the prefix the table's up to its first '_'.
 //! - `c_pack`: C's `#pragma pack` of its typedef, the layout its Zig fields' `align` gives (layout.zig);
-//! - `c_by_value`: C records outside the World hold it by value, so that their translation for Zig needs its fields.
+//! - `c_by_value`: C records outside the World hold it by value, so that their translation for Zig needs its fields;
+//! - `c_includes`: the C headers of the types its `c_members` name, which the header includes before the records;
+//! - `c_members`, of an inline union: a C header whose members C names over its bytes besides its Zig fields, which
+//!   the header includes in the union (a raw Zig field, whose parts C still names).
 //! An enum declares `c_prefix` for its values' defines.
 //!
 //! With WORLD_OPAQUE defined (the translation of C's headers for Zig, which takes the records from the Zig types
@@ -51,7 +54,10 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     try w.writeAll("\n#ifdef WORLD_OPAQUE\n");
     inline for (records) |T| if (comptime isRecord(T) and !byValue(T))
         try w.print("typedef {s} {s} {s};\n", .{ keyword(T), T.c_name, T.c_name });
-    try w.writeAll("#else\n#pragma pack(push, 8)\n");
+    try w.writeAll("#else\n");
+    inline for (records) |T| if (@hasDecl(T, "c_includes")) inline for (T.c_includes) |inc|
+        try w.print("#include \"{s}\"\n", .{inc});
+    try w.writeAll("#pragma pack(push, 8)\n");
     inline for (records) |T| switch (@typeInfo(T)) {
         .@"enum" => |e| {
             try w.writeByte('\n');
@@ -240,6 +246,7 @@ fn writeFields(w: *Writer, comptime T: type, depth: usize) Writer.Error!void {
         if (comptime isRecord(E) and !named(E)) {
             try w.print("{s} {{\n", .{keyword(E)});
             try writeFields(w, E, depth + 1);
+            if (@hasDecl(E, "c_members")) try w.print("#include \"{s}\"\n", .{E.c_members});
             try writeIndent(w, depth);
             try w.print("}}{s}{s}{s};\n", .{ if (c_field.len > 0) " " else "", c_field, comptime cDims(F) });
         } else {
@@ -334,6 +341,26 @@ test "write: a record, its asserts, its table and accessors" {
             return error.TestUnexpectedResult;
         }
     }
+}
+
+test "write: a union's members named by a C header, and the header of their types" {
+    const Rec = extern struct {
+        pub const c_name = "TESTTAIL";
+        pub const c_anonymous = .{"data"};
+        pub const c_includes = .{"t_types.h"};
+        id: i32,
+        data: extern union {
+            pub const c_members = "t_members.h";
+            words: [2]u32,
+        },
+    };
+    var buf: [4096]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try write(&w, "the test", &.{.{ .c_name = "t_Tails", .T = [2]Rec }});
+    const h = w.buffered();
+    const types_at = std.mem.indexOf(u8, h, "#else\n#include \"t_types.h\"\n").?;
+    const union_at = std.mem.indexOf(u8, h, "  union {\n    unsigned int words[2];\n#include \"t_members.h\"\n  };\n").?;
+    try std.testing.expect(types_at < union_at);
 }
 
 test "write: a record of C's pack, held by value outside the World" {

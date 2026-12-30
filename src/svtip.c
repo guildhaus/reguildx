@@ -684,7 +684,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
   char line[0x100];
   AICHAR *c;
   AICHAR *p;
-  AIJOB *ev;
+  HEEVENT *ev;
   int rank;
   int any;
   int i;
@@ -810,7 +810,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
   char line[0x100];
   AICHAR *c;
   AICHAR *p;
-  AIJOB *ev;
+  HEEVENT *ev;
   int any;
   int i;
 

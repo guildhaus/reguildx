@@ -45,7 +45,7 @@ extern char ai_aDataPathname[];    /* 0x75dca0 */
 void err_Message(char *text); /* 0x4222b0 */
 struct AIMSG;
 int cm_SendLongMessage(struct AIMSG *msg);              /* 0x4c4b70 */
-struct AIJOB *he_FindEvent(int n, ...);                 /* 0x53e400 */
+struct HEEVENT *he_FindEvent(int n, ...);                 /* 0x53e400 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 void cm_SendApDelta(int charId, int delta);                   /* 0x4c5f60 */
 int sv_MessageBox(intptr_t text, unsigned flags);       /* 0x521150, sv.c */

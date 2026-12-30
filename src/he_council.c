@@ -52,14 +52,14 @@ struct G15PLANT;
 struct HMTSONG;
 struct AITIME;
 
-/* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
+/* one of the ten 16-byte slots of the walk event 0x7a at the tail's +0x00 (he_StartWalk clears them) */
 typedef struct
     HEDETECT { /* he_DetectAttack's question and answer (he_RunRobbery builds it on its stack) */
   struct AIBLD *bld; /* 0x0, the building attacked */
   float
       range; /* 0x4, how near a watch character has to stand to see it (5000.0f) */
-  AIJOB *ev;    /* 0x8, the attack event */
-  AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
+  HEEVENT *ev;    /* 0x8, the attack event */
+  HEEVENT *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
 typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
@@ -196,92 +196,92 @@ typedef struct
 /* unit split: the declarations of he_b before the moved functions */
 struct D3OBJECT *
 ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
-void he_AllocRecipeResearch(AIJOB *ev);
-void he_RunRecipeResearch(AIJOB *ev);
-void he_AllocResearchRecipe(AIJOB *ev);
-void he_RunResearchRecipe(AIJOB *ev);
-void he_AllocTrainShare(AIJOB *ev);
-void he_RunTrainShare(AIJOB *ev);
-void he_AllocAlchemistDay(AIJOB *ev);
-void he_RunAlchemistDay(AIJOB *ev);
-void he_AllocSecretRoom(AIJOB *ev);
-void he_RunSecretRoom(AIJOB *ev);
-void he_AllocEvent9a(AIJOB *ev);
-void he_RunDomizilEvent(AIJOB *ev);
-void he_AllocDomizilEvent(AIJOB *ev);
-void he_AllocHaunting(struct AIJOB *ev);          /* 0x56fc50 */
-void he_RunHaunting(struct AIJOB *ev);            /* 0x56fda0 */
-void he_AllocDecay(struct AIJOB *ev);             /* 0x570130 */
-void he_RunDecay(struct AIJOB *ev);               /* 0x5702e0 */
-void he_AllocMasterWork(struct AIJOB *ev);        /* 0x570ef0 */
-void he_RunMasterWork(struct AIJOB *ev);          /* 0x571000 */
-void he_AllocGraveCare(struct AIJOB *ev);         /* 0x571550 */
-void he_RunGraveCare(struct AIJOB *ev);           /* 0x571640 */
-void he_AllocPlunder(struct AIJOB *ev);           /* 0x5706e0 */
-void he_RunPlunder(struct AIJOB *ev);             /* 0x5707a0 */
-void he_AllocPlunderOfferLease(struct AIJOB *ev); /* 0x572860 */
-void he_RunPlunderOffer(struct AIJOB *ev);        /* 0x570cc0 */
-void he_AllocPactDue(struct AIJOB *ev);          /* 0x571990 */
-void he_RunPactDue(struct AIJOB *ev);            /* 0x5719e0 */
-void he_AllocGraveTraining(struct AIJOB *ev);     /* 0x571ac0 */
-void he_RunGraveTraining(struct AIJOB *ev);       /* 0x571c30 */
-void he_AllocMeeting(struct AIJOB *ev);           /* 0x571f60 */
-void he_RunMeeting(struct AIJOB *ev);             /* 0x5725b0 */
-void he_AllocMeetingScene(struct AIJOB *ev);      /* 0x5726a0 */
-void he_RunMeetingScene(struct AIJOB *ev);        /* 0x5726b0 */
-void he_AllocGraveyardWorkers(struct AIJOB *ev);  /* 0x572b90 */
-void he_RunGraveyardWorkers(struct AIJOB *ev);    /* 0x572bf0 */
-void he_RunGraveyardTheft(struct AIJOB *ev);      /* 0x572fd0 */
-void he_RunGraveLease(struct AIJOB *ev);          /* 0x572a50 */
+void he_AllocRecipeResearch(HEEVENT *ev);
+void he_RunRecipeResearch(HEEVENT *ev);
+void he_AllocResearchRecipe(HEEVENT *ev);
+void he_RunResearchRecipe(HEEVENT *ev);
+void he_AllocTrainShare(HEEVENT *ev);
+void he_RunTrainShare(HEEVENT *ev);
+void he_AllocAlchemistDay(HEEVENT *ev);
+void he_RunAlchemistDay(HEEVENT *ev);
+void he_AllocSecretRoom(HEEVENT *ev);
+void he_RunSecretRoom(HEEVENT *ev);
+void he_AllocEvent9a(HEEVENT *ev);
+void he_RunDomizilEvent(HEEVENT *ev);
+void he_AllocDomizilEvent(HEEVENT *ev);
+void he_AllocHaunting(struct HEEVENT *ev);          /* 0x56fc50 */
+void he_RunHaunting(struct HEEVENT *ev);            /* 0x56fda0 */
+void he_AllocDecay(struct HEEVENT *ev);             /* 0x570130 */
+void he_RunDecay(struct HEEVENT *ev);               /* 0x5702e0 */
+void he_AllocMasterWork(struct HEEVENT *ev);        /* 0x570ef0 */
+void he_RunMasterWork(struct HEEVENT *ev);          /* 0x571000 */
+void he_AllocGraveCare(struct HEEVENT *ev);         /* 0x571550 */
+void he_RunGraveCare(struct HEEVENT *ev);           /* 0x571640 */
+void he_AllocPlunder(struct HEEVENT *ev);           /* 0x5706e0 */
+void he_RunPlunder(struct HEEVENT *ev);             /* 0x5707a0 */
+void he_AllocPlunderOfferLease(struct HEEVENT *ev); /* 0x572860 */
+void he_RunPlunderOffer(struct HEEVENT *ev);        /* 0x570cc0 */
+void he_AllocPactDue(struct HEEVENT *ev);          /* 0x571990 */
+void he_RunPactDue(struct HEEVENT *ev);            /* 0x5719e0 */
+void he_AllocGraveTraining(struct HEEVENT *ev);     /* 0x571ac0 */
+void he_RunGraveTraining(struct HEEVENT *ev);       /* 0x571c30 */
+void he_AllocMeeting(struct HEEVENT *ev);           /* 0x571f60 */
+void he_RunMeeting(struct HEEVENT *ev);             /* 0x5725b0 */
+void he_AllocMeetingScene(struct HEEVENT *ev);      /* 0x5726a0 */
+void he_RunMeetingScene(struct HEEVENT *ev);        /* 0x5726b0 */
+void he_AllocGraveyardWorkers(struct HEEVENT *ev);  /* 0x572b90 */
+void he_RunGraveyardWorkers(struct HEEVENT *ev);    /* 0x572bf0 */
+void he_RunGraveyardTheft(struct HEEVENT *ev);      /* 0x572fd0 */
+void he_RunGraveLease(struct HEEVENT *ev);          /* 0x572a50 */
 void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
 void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
-void he_AnswerGraveLease(struct AIJOB *ev); /* 0x5728d0 */
-void he_ExamCancelled(struct AIJOB *ev);    /* 0x5729c0 */
-void he_AllocCouncil(struct AIJOB *ev); /* 0x573280 */
-void he_RunCouncil(struct AIJOB *ev);   /* 0x5732d0 */
+void he_AnswerGraveLease(struct HEEVENT *ev); /* 0x5728d0 */
+void he_ExamCancelled(struct HEEVENT *ev);    /* 0x5729c0 */
+void he_AllocCouncil(struct HEEVENT *ev); /* 0x573280 */
+void he_RunCouncil(struct HEEVENT *ev);   /* 0x5732d0 */
 
 /* unit split: the definitions of he_b the functions of he_council use */
-void he_AllocRecipeResearch(AIJOB *e);
-void he_RunRecipeResearch(AIJOB *e);
-void he_AllocResearchRecipe(AIJOB *e);
-void he_RunResearchRecipe(AIJOB *e);
-void he_AllocTrainShare(AIJOB *e);
-void he_RunTrainShare(AIJOB *e);
-void he_AllocAlchemistDay(AIJOB *e);
-void he_RunAlchemistDay(AIJOB *e);
-void he_AllocSecretRoom(AIJOB *e);
-void he_RunSecretRoom(AIJOB *e);
-void he_AllocEvent9a(AIJOB *e);
-void he_AllocDomizilEvent(AIJOB *e);
-void he_RunDomizilEvent(AIJOB *e);
-void he_AllocHaunting(AIJOB *e);
-void he_RunHaunting(AIJOB *e);
-void he_AllocDecay(AIJOB *e);
-void he_RunDecay(AIJOB *e);
-void he_AllocPlunder(AIJOB *e);
-void he_RunPlunder(AIJOB *e);
+void he_AllocRecipeResearch(HEEVENT *e);
+void he_RunRecipeResearch(HEEVENT *e);
+void he_AllocResearchRecipe(HEEVENT *e);
+void he_RunResearchRecipe(HEEVENT *e);
+void he_AllocTrainShare(HEEVENT *e);
+void he_RunTrainShare(HEEVENT *e);
+void he_AllocAlchemistDay(HEEVENT *e);
+void he_RunAlchemistDay(HEEVENT *e);
+void he_AllocSecretRoom(HEEVENT *e);
+void he_RunSecretRoom(HEEVENT *e);
+void he_AllocEvent9a(HEEVENT *e);
+void he_AllocDomizilEvent(HEEVENT *e);
+void he_RunDomizilEvent(HEEVENT *e);
+void he_AllocHaunting(HEEVENT *e);
+void he_RunHaunting(HEEVENT *e);
+void he_AllocDecay(HEEVENT *e);
+void he_RunDecay(HEEVENT *e);
+void he_AllocPlunder(HEEVENT *e);
+void he_RunPlunder(HEEVENT *e);
 void he_PlunderTakePrice(int *a, AICHAR *c);
 void he_PlunderFailNews(int *a, AICHAR *c);
-void he_RunPlunderOffer(AIJOB *e);
-void he_AllocMasterWork(AIJOB *e);
-void he_RunMasterWork(AIJOB *e);
-void he_AllocGraveCare(AIJOB *e);
-void he_RunGraveCare(AIJOB *e);
-void he_AllocPactDue(AIJOB *e);
-void he_RunPactDue(AIJOB *e);
-void he_AllocGraveTraining(AIJOB *e);
-void he_RunGraveTraining(AIJOB *e);
-void he_AllocMeeting(AIJOB *e);
-void he_RunMeeting(AIJOB *e);
-void he_AllocMeetingScene(AIJOB *e);
-void he_RunMeetingScene(AIJOB *e);
-void he_AllocPlunderOfferLease(AIJOB *e);
-void he_AnswerGraveLease(AIJOB *e);
-void he_ExamCancelled(AIJOB *e);
-void he_RunGraveLease(AIJOB *ev);
-void he_AllocGraveyardWorkers(AIJOB *e);
-void he_RunGraveyardWorkers(AIJOB *e);
-void he_RunGraveyardTheft(AIJOB *ev);
+void he_RunPlunderOffer(HEEVENT *e);
+void he_AllocMasterWork(HEEVENT *e);
+void he_RunMasterWork(HEEVENT *e);
+void he_AllocGraveCare(HEEVENT *e);
+void he_RunGraveCare(HEEVENT *e);
+void he_AllocPactDue(HEEVENT *e);
+void he_RunPactDue(HEEVENT *e);
+void he_AllocGraveTraining(HEEVENT *e);
+void he_RunGraveTraining(HEEVENT *e);
+void he_AllocMeeting(HEEVENT *e);
+void he_RunMeeting(HEEVENT *e);
+void he_AllocMeetingScene(HEEVENT *e);
+void he_RunMeetingScene(HEEVENT *e);
+void he_AllocPlunderOfferLease(HEEVENT *e);
+void he_AnswerGraveLease(HEEVENT *e);
+void he_ExamCancelled(HEEVENT *e);
+void he_RunGraveLease(HEEVENT *ev);
+void he_AllocGraveyardWorkers(HEEVENT *e);
+void he_RunGraveyardWorkers(HEEVENT *e);
+void he_RunGraveyardTheft(HEEVENT *ev);
 
 /* 0x573260, registers the event type 0xa2 (called by 0x53d4b0): the pair (0x573280, 0x5732d0); 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypeA2(void) {
@@ -290,14 +290,14 @@ int he_RegisterEventTypeA2(void) {
 /* the hour of the council's day: its stage 0 (he_RunCouncil's stage 4 sets it) */
 #define HE_COUNCIL_HOUR 0xa
 
-/* 0x573280, the alloc of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4) or
-   while the hour (ai_Clock.hour) is 0xa or less; else the due clock AIJOB.end = now + 24 hours (0x4fe140), its hour 0xa,
+/* 0x573280, the alloc of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (HEEVENT.opts & 4)
+   or while the hour (ai_Clock.hour) is 0xa or less; else the due clock HEEVENT.end = now + 24 hours (0x4fe140), its hour 0xa,
    minute and second 0, stage 0.
    @original the day is added to the new record's cleared clock, not to now: a record made after the year 0 runs its
    first stage at the next minute's pass, and the cycle takes its hours from its stage 4 on.
    The port's: a shared kind (docs/events.md, the town's daily affairs), its every record run alike */
 
-void he_AllocCouncil(AIJOB *e) {
+void he_AllocCouncil(HEEVENT *e) {
 
   if (ai_Clock.hour <= HE_COUNCIL_HOUR)
     return;
@@ -308,7 +308,7 @@ void he_AllocCouncil(AIJOB *e) {
   e->stage = 0;
 }
 
-void he_ShareLoadedCouncil(AIJOB *e) {
+void he_ShareLoadedCouncil(HEEVENT *e) {
   if ((e->opts & 4) == 0 || e->stage != 0 || e->end.year != 0 || e->end.hour != 0 || e->end.min != 0 ||
       e->end.sec != 0 || e->start.hour <= HE_COUNCIL_HOUR)
     return;
@@ -322,12 +322,12 @@ void hmt_Election(void);         /* 0x4ad1c0, hmt_Election */
 void hmt_ClearOffices(void); /* 0x4ad510 */
 void hmt_DecideElection(void);   /* 0x4ad580 */
 
-/* 0x5732d0, the run of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4); the
-   stage 0 .. 4 picks the step, each schedules the next state with 0x4c4c60: 0 hmt_Update and +2 hours, 1 hmt_Begin and
+/* 0x5732d0, the run of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (HEEVENT.opts & 4);
+   the stage 0 .. 4 picks the step, each schedules the next state with 0x4c4c60: 0 hmt_Update and +2 hours, 1 hmt_Begin and
    +2 hours, 2 hmt_Election and the time of day 0x16 (0x4fe1e0), 3 hmt_ClearOffices and the time of day 6:05 with the day +1,
    4 hmt_DecideElection and the time of day 0xa.
    The port's: it runs in the events' region on every machine, its steps' sends in place and their news notices */
-void he_RunCouncil(AIJOB *e) {
+void he_RunCouncil(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:

@@ -151,7 +151,7 @@ int ai_WorkLimit(void) {
 
 int ai_WorkLoad(void) {
   int n;
-  AIJOB *j;
+  HEEVENT *j;
 
   n = 0;
   for (j = he_FindEvent(1, 0, HE_AI_WATCH_TRANSPORT); j; j = he_NextEvent()) {
@@ -1095,7 +1095,7 @@ done:
 
 void ai_EvaluateProductionCategory2(AICHAR *ch) {
   AIOBJ *a, *b, *c, *o, *o2;
-  AIJOB *job;
+  HEEVENT *job;
   D3FLMAP *map;
   G15TREE *plant;
   void *x;
@@ -1653,7 +1653,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   AICHAR *me;
   AIOBJ *o;
   AIBLD *bb, *best;
-  AIJOB *job;
+  HEEVENT *job;
   AIBTYPE *bt;
   char *name;
   int i, j, k, c, t;
@@ -1838,7 +1838,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   AICHAR *me;
   AIOBJ *o, *obj;
   AIBLD *bb, *best;
-  AIJOB *job;
+  HEEVENT *job;
   AIBTYPE *bt;
   AIOBJ *item;
   char *name;
@@ -2335,7 +2335,7 @@ lauer:
 
 void ai_CalcMeisterBank(AICHAR *ch) {
   AIDEC rate;
-  AIJOB *job;
+  HEEVENT *job;
   AIBLD *b;
   int i, n, v, d, m, sum;
 
@@ -2417,7 +2417,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
 
 void ai_CalcMeisterFernhaendler(AICHAR *ch) {
   AIOBJ *obj, *o;
-  AIJOB *job;
+  HEEVENT *job;
   AIOBJ *it;
   float f;
   int i, ok, c;
@@ -3082,7 +3082,7 @@ done:
 void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
   AIOBJ *it;
   AIOBJ *o;
-  AIJOB *job;
+  HEEVENT *job;
   void *p;
   AIGOODSLIST rec;
   AIENTRY tmp;
@@ -3353,7 +3353,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
 /* 0x486190, the workshop's slot table: the goods of two fixed lists, and what the running jobs bring in and out */
 
 void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
-  AIJOB *job;
+  HEEVENT *job;
   AIGOODSLIST rec;
   void *p;
   unsigned short id;
@@ -3455,7 +3455,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
   AIOBJ *o, *o2;
   AIOBJ *it, *it2;
   GMSTOCK *q;
-  AIJOB *job;
+  HEEVENT *job;
   void *p;
   AIGOODSLIST rec;
   AIENTRY etmp;
@@ -4051,7 +4051,7 @@ void ai_UpdateStaff(AICHAR *ch) {
   AIMSG msg;
   AIBTYPE *bt;
   AICHAR *oc;
-  AIJOB *job;
+  HEEVENT *job;
   int *jp;
   unsigned int fl;
   int i, n, k, v;
@@ -4288,7 +4288,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
 
 void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   AICHAR *c = ch;
-  AIJOB *job;
+  HEEVENT *job;
   AIBLD *bld;
   AIMSG msg;
   char buf[1024];
@@ -4380,7 +4380,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
 
 void ai_FreeJobCharacters(AICHAR *ch, int n) {
   AICHAR *c = ch;
-  AIJOB *job;
+  HEEVENT *job;
   int i, found;
 
   for (job = he_FindEvent(2, 0, n, 3, c->workplace->id); job; job = he_NextEvent()) {
@@ -4421,7 +4421,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
    message goes as one cm_SendLongMessage (0x28: one per free character, then the round ends). */
 
 void ai_SendJobOrders(AIINFO *info) {
-  AIJOB *job;
+  HEEVENT *job;
   AIOBJ *o;
   G15PLANT *map, *pl, *found;
   int type, n, total, base, i, k;
@@ -4913,7 +4913,7 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
 
 void ai_MeisterCollectTrans(AICHAR *ch) {
   AIOBJ *t;
-  AIJOB *job;
+  HEEVENT *job;
   AIBLD *own;
   AIOBJ *q;
   AIBTYPE *bt;
@@ -5118,7 +5118,7 @@ void ai_UnloadCarts(AICHAR *ch) {
 int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   AIOBJ *car, *market, *o;
   AISLOT *s;
-  AIJOB *job;
+  HEEVENT *job;
   AIGOODSLIST stA, rec, stB;
   AIMSG msg;
   char buf[1024];
@@ -5575,7 +5575,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
 int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
   AIOBJ *car, *market, *o;
   AISLOT *s;
-  AIJOB *job;
+  HEEVENT *job;
   AIGOODSLIST stA, rec;
   AIMSG msg;
   char buf[1024];

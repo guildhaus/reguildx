@@ -3737,13 +3737,13 @@ void main_RoundReport(void) {
       [0x15]; /* gm_BuildingBalance's summary: [3] / [0x10] costs, [0x11] income, [0x14] net */
   GMINCOME inc;
   GMDATE date;
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   ORDWAGES wages;
   D2FADE *fade;
   AIPLAYERREC *fig;
   GMPLAYERVIEW *view;
   AIBLD *b;
-  AIJOB *o;
+  HEEVENT *o;
   int iv, cash, v, t, win, nrow, i, j, k;
   int costs, net, income, wageCost, incomeSum;
 
@@ -3994,7 +3994,7 @@ float gm_TitlePeriodServed(int n, struct AITIME *out);
 void main_UpdateFigure(int i) {
   AICHAR *c;
   int rank;
-  AIJOB *ev;
+  HEEVENT *ev;
   float f;
   AITIME when; /* gm_TitlePeriodServed's completion date (not used here) */
   AIMSG msg;
@@ -5797,14 +5797,13 @@ HEHINT he_Hints_arr
     [128]; /* 0x6fa260, he.h: the tutorial hint table (he_OpenHelpEvents fills it, he_RunHint walks it) */
 int he_BarView_val;             /* 0x6faa60, he.h */
 HEEVSLOT he_EventSlots_tbl[16]; /* 0x6faa80, he.h: the event bar's 16 slots */
-AIJOB he_Evts[HE_ALL_EVENTS]; /* 0x6fab40, the event / job records */
-AIJOB *he_QuickList
+HEEVENT *he_QuickList
     [0x100]; /* 0x74db40, the event records shown in the event bar (he_QuickTop the last used) */
 HEHANDLER he_AllocHandlersTbl
     [0xa8]; /* 0x74df40, he.h: the event alloc handlers by type (he_SetEventHandlers) */
 GMCARRYREC
 gm_CarryRecords[0x100]; /* 0x74e1e0, f3gm_carry.h: the carried-goods records */
-struct AIJOB *
+struct HEEVENT *
     main_CursorPtr; /* 0x7585e0, he.h: the record he_NextEvent stands on, 0: the search ended */
 int he_EventCnt; /* 0x7585e4 */
 HEHANDLER he_aRunHandlers

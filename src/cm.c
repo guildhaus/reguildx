@@ -490,7 +490,7 @@ void cm_SharedClose(void) {
 /* the kind of the event a send names: a long message's new record by its kind, a post's record, the record of the
    job a character leaves (0x47); -1 none */
 static int cm_SendEvent(const G17MSG *src) {
-  AIJOB *e = 0;
+  HEEVENT *e = 0;
   AICHAR *c;
 
   switch (src->type) {
@@ -1496,9 +1496,9 @@ int cm_SendLongMessageText(AIMSG *msg, unsigned int len, void *extra) {
 /* 0x4c4c60, message 0x1d about p (three AITIMEs, its name from cm_EventNames); p + 0xac as the long message.
    Returns cm_QueueSend's result (the callers' slot; the key is pushed as an int and stored as a byte) */
 
-int cm_SendExSetHE(int kind, AIJOB *p) {
+int cm_SendExSetHE(int kind, HEEVENT *p) {
   G17MSG m;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ev = p;
   m.type = CMMSG_SET_HE;
@@ -2184,7 +2184,7 @@ void cm_SendRoundIncome(AIBLD *b, int v) {
   cm_SendFieldDeltas();
 }
 /* the port's: adds v to the bank b's round interest on every machine. Only the copy of a loan event on the machine
-   that made the loan charges it (he_RunKredit, AIJOB.opts 2), so its own += left the other machines behind */
+   that made the loan charges it (he_RunKredit, HEEVENT.opts 2), so its own += left the other machines behind */
 
 void cm_SendRoundInterest(AIBLD *b, int v) {
   cm_BeginFieldBlock(b, b->id);
@@ -3611,7 +3611,7 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
 
 static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   AICHAR *c;
-  AIJOB *ev;
+  HEEVENT *ev;
   const char *t2;
 
   c = gm_FindChar(msg.to);
@@ -3681,7 +3681,7 @@ int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
 
 int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   char buf[0x100];
-  AIJOB *ev;
+  HEEVENT *ev;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
@@ -4081,7 +4081,7 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   CRIME *rec;
   AICHAR *c;
   AIBLD *b;
-  AIJOB *j;
+  HEEVENT *j;
   int slot, place;
   int x, y;
   D3VECTOR4 pos; /* the engine pads its vectors to 16 bytes */
@@ -4125,11 +4125,11 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
        news (he_Notice counts event ids) and the evidence's first refusal follow the walk */
     for (j = he_FindKindById(HE_SPIONAGE); j != 0; j = he_NextEvent()) {
       if (j->spyingVictim == ai_Crimes[slot].culprit) {
-        if (gv_AddEvidence(rec->id, ai_Chars[j->chr].netId) == 0)
+        if (gv_AddEvidence(rec->id, ai_Chars[j->charId].netId) == 0)
           break;
         c = gm_FindChar(j->spyingVictim);
         if (c != 0)
-          ai_NotifyPlayerOfChar(c, &ai_Chars[j->chr]);
+          ai_NotifyPlayerOfChar(c, &ai_Chars[j->charId]);
       }
     }
     if (s != 0) {

@@ -197,6 +197,63 @@ export fn ns_WorldCompare(t: c_int, i: c_int, old: *NSROW) callconv(.c) void {
     }
 }
 
+/// A row that takes an event's group values (the rank counts over its first words, its members) as local, as its
+/// errand's group is where only an owned business's masters run (src/netsum.c ns_EvtGroupLocal).
+const GroupRow = struct {
+    row: *netsum.Row,
+    group_local: bool,
+    local: bool,
+
+    pub fn put(g: *GroupRow, name: [*:0]const u8, index: i16, kind: netsum.Kind, v: u32) void {
+        const n = std.mem.span(name);
+        const group = std.mem.eql(u8, n, "ids") or (std.mem.eql(u8, n, "words") and index < group_counts);
+        g.row.local = g.local or (g.group_local and group);
+        g.row.put(name, index, kind, v);
+        g.row.local = g.local;
+    }
+
+    pub fn str(g: *GroupRow, name: [*:0]const u8, text: []const u8) void {
+        g.row.local = g.local;
+        g.row.str(name, text);
+    }
+
+    const group_counts = @typeInfo(@FieldType(world.event.MessageWords, "group")).@"struct".field_names.len;
+};
+
+/// the fields of the event record in slot into r, on from r's local
+fn eventFields(slot: usize, group_local: bool, r: *netsum.Row) void {
+    // the host's tests have no game to hold the records
+    if (@import("builtin").is_test) return;
+    var g: GroupRow = .{ .row = r, .group_local = group_local, .local = r.local };
+    world.putNetsumRow(&g, world.Event, &world.events[slot]);
+}
+
+export fn ns_EventCompare(slot: c_int, group_local: c_int, old: *NSROW) callconv(.c) void {
+    const a = rowOf(old);
+    const b = &compare_row;
+    b.clear();
+    b.local = a.loc[0];
+    eventFields(@intCast(slot), group_local != 0, b);
+    if (compared_apart >= compare_limit) return;
+    for (0..@max(a.n, b.n)) |k| {
+        const same = k < a.n and k < b.n and a.v[k] == b.v[k] and a.loc[k] == b.loc[k] and a.index[k] == b.index[k];
+        if (same) continue;
+        compared_apart += 1;
+        if (!@import("builtin").is_test) netsum_Trace(
+            "netsum compare: event %d value %u: C %s[%d]=%u, Zig %s[%d]=%u",
+            slot,
+            @as(c_uint, @intCast(k)),
+            if (k < a.n) a.name[k] else "-",
+            @as(c_int, if (k < a.n) a.index[k] else 0),
+            if (k < a.n) a.v[k] else 0,
+            if (k < b.n) b.name[k] else "-",
+            @as(c_int, if (k < b.n) b.index[k] else 0),
+            if (k < b.n) b.v[k] else 0,
+        );
+        return;
+    }
+}
+
 /// The minute's lines: its summary line and notes, its detail lines (the field changes since the last minute) and,
 /// in a key minute, every field of every entry in use (`key`), which a record can start from. ns_MinuteEnd writes
 /// them to the files and keeps them in the ring.

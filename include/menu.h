@@ -184,7 +184,7 @@ int gm_MinutesBetween(
     struct AITIME *a,
     struct AITIME
         *b); /* 0x4fe280, f3gm.c: the minutes from clock a to clock b */
-struct AIJOB *ai_FindTheaterPlay(
+struct HEEVENT *ai_FindTheaterPlay(
     struct AIBLD *
         a); /* 0x5741d0, he.c: the pending theatre play of the building (as poker.h) */
 int gm_CurseObjectCount(

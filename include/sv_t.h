@@ -5,7 +5,7 @@
 struct VFSFILE;
 
 struct HEEVSLOT;
-struct AIJOB;
+struct HEEVENT;
 struct SBSAMPLE;
 struct AHMCANDIDATE;
 struct AIBLD;
@@ -98,7 +98,7 @@ typedef struct
   int campaignSteps; /* 0x10, counts ai_CampaignStep's handled steps, 0 when a run starts */
   struct SBSAMPLE *voice; /* 0x14, the playing voice */
   TUTRUN *run;            /* 0x18, the current run record */
-  struct AIJOB *
+  struct HEEVENT *
       host; /* 0x1c, the tutorial intro event 0x87's record (ai_TutorialSetHost): its
                event bar slot holds the tutorial's window */
   int continueObj; /* 0x20, the intro window's control 3 text object (0x577740; text 0x7d): a click on it answers the intro (ai_TutorialIntroAnswered), -1 = none */
@@ -240,7 +240,7 @@ int ai_TutorialStepForm(void); /* 0x577e50, the tutorial chapter form */
 int ai_TutorialStepClicked(
     void); /* 0x5780e0, the control predicate on S+0x4c */
 int ai_TutorialSetHost(
-    struct AIJOB
+    struct HEEVENT
         *per); /* 0x578120, attaches the tutorial's event record (host) */
 void ai_TutorialClearHost(
     void); /* 0x578150, detaches the tutorial's event record (host) */

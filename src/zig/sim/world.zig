@@ -564,7 +564,7 @@ pub const SettingSlot = struct {
 
 pub const hire_rows = c.HE_HIRE_ROWS;
 
-/// A row of the personnel book that a worker hire asks for (AIJOB.workerHireRequests).
+/// A row of the personnel book that a worker hire asks for (HEEVENT.workerHireRequests).
 pub const HireRow = struct {
     index: std.math.IntFittingRange(0, hire_rows - 1),
 
@@ -979,16 +979,16 @@ pub const PatrolStage = enum(i32) {
     next = c.HE_PATROL_NEXT,
 };
 
-pub const patrol_guards = @typeInfo(CFieldType(c.AIJOB, "patrolGuards")).array.len;
-pub const patrol_way = @typeInfo(CFieldType(c.AIJOB, "patrolWay")).array.len;
+pub const patrol_guards = @typeInfo(CFieldType(c.HEEVENTTAIL, "patrolGuards")).array.len;
+pub const patrol_way = @typeInfo(CFieldType(c.HEEVENTTAIL, "patrolWay")).array.len;
 
-/// Places of a watch's guards (AIJOB.patrolGuards), as pcmd_PatrolStep's drop names them.
+/// Places of a watch's guards (HEEVENT.patrolGuards), as pcmd_PatrolStep's drop names them.
 pub const PatrolGuards = std.bit_set.Integer(patrol_guards);
 
-/// A watch's way points (AIJOB.patrolWay): buildings, null none.
+/// A watch's way points (HEEVENT.patrolWay): buildings, null none.
 pub const PatrolWay = [patrol_way]?BuildingId;
 
-/// The index of a watch's next way point (AIJOB.patrolStep): 0 .. patrol_way, past the last one at patrol_way.
+/// The index of a watch's next way point (HEEVENT.patrolStep): 0 .. patrol_way, past the last one at patrol_way.
 pub const PatrolStep = struct {
     index: u8,
 
@@ -1017,8 +1017,8 @@ pub const PatrolSet = packed struct(u6) {
     }
 };
 
-/// An event record (he_Evts; AIJOB), with the fields of a watch, the patrol event HE_STREIFE.
-/// The jobs the player's windows put a building's workers on (AIJOB.kind): lc.c ai_ProductionWindow, the mining and
+/// An event record (he_Evts; HEEVENT), with the fields of a watch, the patrol event HE_STREIFE.
+/// The jobs the player's windows put a building's workers on (HEEVENT.kind): lc.c ai_ProductionWindow, the mining and
 /// deposit windows, the thieves' guild's attack and pickpocket windows (lc.c, crimewin.c).
 pub const WindowJob = enum(u8) {
     production = c.HE_PRODUKTION,
@@ -1080,11 +1080,11 @@ pub const question_asking: i32 = c.HE_QUESTION_ASKING;
 /// an answered question's stage, plus the answer
 pub const question_answered: i32 = c.HE_QUESTION_ANSWERED;
 
-/// One of a courtship round's gifts (AIJOB.pairPick / pairPrice), the courtship window's buttons.
+/// One of a courtship round's gifts (HEEVENT.pairPick / pairPrice), the courtship window's buttons.
 pub const PairGift = struct {
     index: u8,
 
-    pub const count = @typeInfo(CFieldType(c.AIJOB, "pairPick")).array.len;
+    pub const count = @typeInfo(CFieldType(c.HEEVENTTAIL, "pairPick")).array.len;
 
     pub fn fromInt(v: i32) ?PairGift {
         if (v < 0 or v >= count) return null;
@@ -1110,7 +1110,7 @@ pub const LoverStage = enum(i32) {
 };
 
 pub const Event = struct {
-    raw: *c.AIJOB,
+    raw: *the_world.Event,
 
     /// null: no question
     pub fn question(e: Event) ?Question {
@@ -1130,7 +1130,7 @@ pub const Event = struct {
 
     /// the netId of the character it is for
     pub fn character(e: Event) NetId {
-        return @fromBackingInt(@as(u32, @bitCast(e.raw.netId)));
+        return @fromBackingInt(@as(u32, @bitCast(e.raw.char_net_id)));
     }
 
     pub fn isWatch(e: Event) bool {
@@ -1210,9 +1210,9 @@ pub const Event = struct {
         for (cField(e.raw, "patrolWay"), way) |*o, v| o.* = if (v) |b| @backingInt(b) else no_building;
     }
 
-    /// the building it belongs to (AIJOB.from)
+    /// the building it belongs to (HEEVENT.from)
     pub fn from(e: Event) BuildingId {
-        return @fromBackingInt(e.raw.from);
+        return @fromBackingInt(e.raw.from_id);
     }
 
     /// null: no job a window gives
@@ -1231,7 +1231,7 @@ pub const Event = struct {
     /// a way point without a building
     pub const no_building: i32 = -1;
 
-    /// whether a worker hire asks for the row (AIJOB.workerHireRequests)
+    /// whether a worker hire asks for the row (HEEVENT.workerHireRequests)
     pub fn hireAsked(e: Event, r: HireRow) bool {
         return cField(e.raw, "workerHireRequests")[r.index] != 0;
     }
@@ -1250,12 +1250,12 @@ pub const Event = struct {
         return e.raw.kind == c.HE_GELIEBTE;
     }
 
-    /// a pair event's first partner (AIJOB.partner1): the courting character
+    /// a pair event's first partner (HEEVENT.partner1): the courting character
     pub fn partner1(e: Event) NetId {
         return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "partner1").*)));
     }
 
-    /// a pair event's second partner (AIJOB.partner2): the courted character
+    /// a pair event's second partner (HEEVENT.partner2): the courted character
     pub fn partner2(e: Event) NetId {
         return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "partner2").*)));
     }
@@ -1295,7 +1295,7 @@ pub const Event = struct {
         return cField(e.raw, "pairPrice")[g.index];
     }
 
-    /// the year of a lover's last affair (AIJOB.loverAffairYear), -1 none
+    /// the year of a lover's last affair (HEEVENT.loverAffairYear), -1 none
     pub fn loverAffairYear(e: Event) i32 {
         return cField(e.raw, "loverAffairYear").*;
     }
@@ -1311,12 +1311,23 @@ pub const Event = struct {
 
 /// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record, and
 /// a member's field as "member.field".
-fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(@TypeOf(raw.*), name) {
+fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(CFields(@TypeOf(raw.*)), name) {
+    if (@TypeOf(raw.*) == the_world.Event) return cField(@as(*c.HEEVENTTAIL, @ptrCast(&raw.kind_data)), name);
     const offset = comptime fieldOffset(@TypeOf(raw.*), name).?;
     return @ptrCast(@as([*]u8, @ptrCast(raw)) + offset);
 }
 
-/// the comptime branches a search of AIJOB's union of event kinds takes
+/// an event record of the fields in init, the others 0: for the tests, which make the records C makes
+fn newEvent(init: anytype) the_world.Event {
+    return std.mem.zeroInit(the_world.Event, init);
+}
+
+/// the C record whose fields cField names in a T: of an event its kinds' over its tail
+fn CFields(comptime T: type) type {
+    return if (T == the_world.Event) c.HEEVENTTAIL else T;
+}
+
+/// the comptime branches a search of HEEVENT's union of event kinds takes
 const field_search_quota = 100_000;
 
 fn CFieldType(comptime T: type, comptime name: []const u8) type {
@@ -1574,7 +1585,7 @@ pub const Office = struct {
     const no_owner: c_int = -1;
 };
 
-/// A news box's picture, he_ShowNews' news id (AIJOB.msgBoxPic), by the names he.h gives them.
+/// A news box's picture, he_ShowNews' news id (HEEVENT.msgBoxPic), by the names he.h gives them.
 pub const NewsPicture = enum(c_int) {
     office = c.HE_NEWS_OFFICE,
 };
@@ -1663,7 +1674,7 @@ pub const World = struct {
     object_counters: ?ObjectCounters = null,
     /// the town's character (World.town); null: none
     town_char: ?CharId = null,
-    events: []c.AIJOB = &.{},
+    events: []the_world.Event = &.{},
     /// the game clock (ai_Clock); null: none, World.now reads a zero clock
     clock: ?*const the_world.Clock = null,
     /// what World.assignBuilding runs; the tests' worlds write the two fields only
@@ -1708,7 +1719,7 @@ pub const World = struct {
                 0,
             .object_counters = .{ .next_id = &the_world.ids.next_object_id, .in_use = &c.f3gm_ObjectCount },
             .town_char = if (@as(?*c.AICHAR, c.ai_TownChar)) |t| CharId.of(t.id) else null,
-            .events = c.he_Evts[0..c.HE_EVENTS],
+            .events = the_world.events[0..the_world.event.shared_count],
             .clock = the_world.clock,
             .assign_building = gameAssignBuilding,
             .make_notice = gameNotice,
@@ -1881,21 +1892,21 @@ pub const World = struct {
     }
 
     fn gameMoveToJob(q: Person, e: ?Event) void {
-        c.sv_SetJobHere(q.raw.id, if (e) |x| x.raw else null);
+        c.sv_SetJobHere(q.raw.id, if (e) |x| @ptrCast(x.raw) else null);
     }
 
     /// of what sv_SetJobHere does, the job and its kind: for the tests, which have no C game
     fn jobFields(q: Person, e: ?Event) void {
-        q.raw.job = if (e) |x| x.raw else null;
+        q.raw.job = if (e) |x| @ptrCast(x.raw) else null;
         q.raw.jobKind = if (e) |x| x.raw.kind else 0;
     }
 
     /// The worker hire of b (the event HE_ARBEITER_EINSTELLEN from it) of the lowest id; null: none.
     pub fn workerHire(w: World, b: Building) ?Event {
         // as he.c he_FindEvent finds it in a shared region, by the ids, which are the same on every machine
-        var best: ?*c.AIJOB = null;
+        var best: ?*the_world.Event = null;
         for (w.events) |*e| {
-            if (e.kind != c.HE_ARBEITER_EINSTELLEN or e.from != b.raw.id) continue;
+            if (e.kind != c.HE_ARBEITER_EINSTELLEN or e.from_id != b.raw.id) continue;
             if (best == null or e.id < best.?.id) best = e;
         }
         return if (best) |e| .{ .raw = e } else null;
@@ -1950,8 +1961,8 @@ pub const World = struct {
         for (w.events) |e| next = @max(next, e.id + 1);
         for (w.events) |*e| {
             if (e.kind != 0) continue;
-            e.* = .{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = next, .from = h.building.raw.id };
-            e.netId = @bitCast(h.player.raw.netId);
+            e.* = newEvent(.{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = next, .from_id = h.building.raw.id });
+            e.char_net_id = @bitCast(h.player.raw.netId);
             cField(e, "hireTitle").* = h.title;
             cField(e, "workerHireTarget").* = hireTarget(h.target);
             (Event{ .raw = e }).askHire(h.row);
@@ -2150,7 +2161,7 @@ pub const World = struct {
     /// ai_FeastWindow finds it (he_FindEvent, he_NextEvent). Every machine makes and ends the feast (he_person.c).
     pub fn buildingFeast(w: World, b: Building) ?Event {
         for (w.events) |*e| {
-            if (e.kind == c.HE_FEST and e.from == b.raw.id) return .{ .raw = e };
+            if (e.kind == c.HE_FEST and e.from_id == b.raw.id) return .{ .raw = e };
         }
         return null;
     }
@@ -2216,7 +2227,7 @@ pub const World = struct {
         return n;
     }
 
-    fn endNow(e: *c.AIJOB, t: Time) void {
+    fn endNow(e: *the_world.Event, t: Time) void {
         e.stage = c.HE_STAGE_ENDED;
         (Event{ .raw = e }).setEnd(t);
     }
@@ -2427,7 +2438,7 @@ pub const TestWorld = struct {
     objects_in_use: c_int = 0,
     town_char: ?CharId = null,
     notices: NoticeLog = .{},
-    events: [4]c.AIJOB = @splat(.{}),
+    events: [4]the_world.Event = @splat(std.mem.zeroes(the_world.Event)),
     clock: the_world.Clock = .{ .year = 0, .hour = 0, .min = 0, .sec = 0 },
     test_setups: bool = false,
     offices: [4]the_world.Office = @splat(.{
@@ -2549,7 +2560,7 @@ pub const TestWorld = struct {
     /// Record i as a free watch (the patrol event HE_STREIFE) for the character for_net_id, with the guards (netIds,
     /// -1 none), at its first stage, its step and round 0.
     pub fn addWatch(t: *TestWorld, i: usize, id: i32, for_net_id: u32, guards: [patrol_guards]i32) Event {
-        t.events[i] = .{ .kind = c.HE_STREIFE, .id = id, .netId = @bitCast(for_net_id), .stage = c.HE_PATROL_TARGET };
+        t.events[i] = newEvent(.{ .kind = c.HE_STREIFE, .id = id, .char_net_id = @as(i32, @bitCast(for_net_id)), .stage = c.HE_PATROL_TARGET });
         const e: Event = .{ .raw = &t.events[i] };
         e.setPatrolWait(null);
         cField(e.raw, "patrolGuards").* = guards;
@@ -2559,25 +2570,25 @@ pub const TestWorld = struct {
 
     /// Record i as the feast of the building (HE_FEST), planned or running.
     pub fn addFeast(t: *TestWorld, i: usize, id: i32, b: Building) Event {
-        t.events[i] = .{ .kind = c.HE_FEST, .id = id, .from = b.raw.id };
+        t.events[i] = newEvent(.{ .kind = c.HE_FEST, .id = id, .from_id = b.raw.id });
         return .{ .raw = &t.events[i] };
     }
 
     /// Record i as the question of the kind to the character for_net_id, waiting for the answer.
     pub fn addQuestion(t: *TestWorld, i: usize, id: i32, kind: Question, for_net_id: u32) Event {
-        t.events[i] = .{ .kind = @backingInt(kind), .id = id, .netId = @bitCast(for_net_id), .stage = question_asking };
+        t.events[i] = newEvent(.{ .kind = @backingInt(kind), .id = id, .char_net_id = @as(i32, @bitCast(for_net_id)), .stage = question_asking });
         return .{ .raw = &t.events[i] };
     }
 
     /// Record i as the insult (HE_BELEIDIGUNG) of b by a (netIds) at the stage, and with challenge, record i + 1 as
     /// its duel challenge (HE_BELEIDIGUNG_MSG) asking b.
     pub fn addInsult(t: *TestWorld, i: usize, id: i32, a: u32, b: u32, stage: i32, challenge: bool) Event {
-        t.events[i] = .{ .kind = c.HE_BELEIDIGUNG, .id = id, .netId = @bitCast(a), .stage = stage };
+        t.events[i] = newEvent(.{ .kind = c.HE_BELEIDIGUNG, .id = id, .char_net_id = @as(i32, @bitCast(a)), .stage = stage });
         cField(&t.events[i], "partner1").* = @bitCast(a);
         cField(&t.events[i], "partner2").* = @bitCast(b);
         if (challenge) {
             const kind = c.HE_BELEIDIGUNG_MSG;
-            t.events[i + 1] = .{ .kind = kind, .id = id + 1, .netId = @bitCast(b), .stage = question_asking };
+            t.events[i + 1] = newEvent(.{ .kind = kind, .id = id + 1, .char_net_id = @as(i32, @bitCast(b)), .stage = question_asking });
             cField(&t.events[i + 1], "challengeInsult").* = id;
         }
         return .{ .raw = &t.events[i] };
@@ -2596,7 +2607,7 @@ pub const TestWorld = struct {
         picks: [PairGift.count]u8,
         prices: [PairGift.count]i32,
     ) Event {
-        t.events[i] = .{ .kind = c.HE_WERBUNG, .id = id, .netId = @bitCast(a), .stage = c.HE_COURTSHIP_ROUNDS };
+        t.events[i] = newEvent(.{ .kind = c.HE_WERBUNG, .id = id, .char_net_id = @as(i32, @bitCast(a)), .stage = c.HE_COURTSHIP_ROUNDS });
         const r = &t.events[i];
         cField(r, "partner1").* = @bitCast(a);
         cField(r, "partner2").* = @bitCast(b);
@@ -2610,7 +2621,7 @@ pub const TestWorld = struct {
 
     /// Record i as the lover b (netId) that a keeps, running, without an affair yet.
     pub fn addLover(t: *TestWorld, i: usize, id: i32, a: u32, b: u32) Event {
-        t.events[i] = .{ .kind = c.HE_GELIEBTE, .id = id, .netId = @bitCast(a), .stage = c.HE_LOVER_RUNNING };
+        t.events[i] = newEvent(.{ .kind = c.HE_GELIEBTE, .id = id, .char_net_id = @as(i32, @bitCast(a)), .stage = c.HE_LOVER_RUNNING });
         cField(&t.events[i], "loverKeeper").* = @bitCast(a);
         cField(&t.events[i], "loverLover").* = @bitCast(b);
         cField(&t.events[i], "loverAffairYear").* = -1;
@@ -2623,17 +2634,17 @@ pub const TestWorld = struct {
 
     /// Record i as an event of another kind, a burglary (HE_EINBRUCH).
     pub fn addAttack(t: *TestWorld, i: usize, id: i32, for_net_id: u32) Event {
-        t.events[i] = .{ .kind = c.HE_EINBRUCH, .id = id, .netId = @bitCast(for_net_id) };
+        t.events[i] = newEvent(.{ .kind = c.HE_EINBRUCH, .id = id, .char_net_id = @as(i32, @bitCast(for_net_id)) });
         return .{ .raw = &t.events[i] };
     }
 
-    /// AIJOB.stage of a window's job before and after its first workers (Event.startWork)
+    /// HEEVENT.stage of a window's job before and after its first workers (Event.startWork)
     pub const job_waiting: i32 = c.HE_JOB_WAITING;
     pub const job_working: i32 = c.HE_JOB_WORKING;
 
     /// Record i as the building's job of the kind, waiting for its first workers.
     pub fn addJob(t: *TestWorld, i: usize, id: i32, kind: WindowJob, b: Building) Event {
-        t.events[i] = .{ .kind = @backingInt(kind), .id = id, .from = b.raw.id, .stage = c.HE_JOB_WAITING };
+        t.events[i] = newEvent(.{ .kind = @backingInt(kind), .id = id, .from_id = b.raw.id, .stage = c.HE_JOB_WAITING });
         return .{ .raw = &t.events[i] };
     }
 
@@ -2646,7 +2657,7 @@ pub const TestWorld = struct {
 
     /// Record i as the building's worker hire, which asks for no row yet.
     pub fn addWorkerHire(t: *TestWorld, i: usize, id: i32, b: Building, for_net_id: u32) Event {
-        t.events[i] = .{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = id, .from = b.raw.id, .netId = @bitCast(for_net_id) };
+        t.events[i] = newEvent(.{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = id, .from_id = b.raw.id, .char_net_id = @as(i32, @bitCast(for_net_id)) });
         return .{ .raw = &t.events[i] };
     }
 
@@ -2672,13 +2683,13 @@ pub const TestWorld = struct {
         return .{
             .title = cField(e.raw, "hireTitle").*,
             .target = cField(e.raw, "workerHireTarget").*,
-            .for_net_id = @bitCast(e.raw.netId),
+            .for_net_id = @bitCast(e.raw.char_net_id),
         };
     }
 
     /// q's job; null: none
     pub fn jobOf(_: *TestWorld, q: Person) ?EventId {
-        const e: *c.AIJOB = q.raw.job orelse return null;
+        const e: *the_world.Event = @ptrCast(@alignCast(q.raw.job orelse return null));
         return @fromBackingInt(e.id);
     }
 
@@ -2989,8 +3000,8 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIJOB", c.AIJOB }, .{ "AITIME", c.AITIME },
+        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ },             .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "HEEVENTTAIL", c.HEEVENTTAIL }, .{ "AITIME", c.AITIME },
     } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
     var checked: usize = 0;
     for (entries) |e| {

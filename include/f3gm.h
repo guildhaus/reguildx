@@ -232,7 +232,7 @@ int gm_GetCreditOffers(struct AIBLD *b, struct AICHAR *p, unsigned cnt,
                        struct ORDCREDIT *out); /* 0x50a250 */
 int gm_ExpectedDeathAge(struct AICHAR *c);     /* 0x4fc7a0 */
 int gm_MayTakeJob(int k, int c);               /* 0x5020e0 */
-void gm_SellBuilding(int a, int b, int c, struct AIJOB *d,
+void gm_SellBuilding(int a, int b, int c, struct HEEVENT *d,
                      int e);                                  /* 0x502fd0 */
 struct AIOBJ *gm_PlayerSeat(int p);                           /* 0x504a80 */
 void gm_SendApDelta(int a, int b);                         /* 0x50cc50 */
@@ -394,11 +394,11 @@ int gm_GoodPicture(
         o); /* 0x502570, the string-table number (0x60e + n) of the good's picture, -1 when none */
 int gm_ResearchClass(int k, int *out); /* 0x50b090 */
 int gm_DonationRank(int c, int d);     /* 0x50b170 */
-struct AIJOB;
+struct HEEVENT;
 int gm_CreditEvents(int c, struct AIBLD *bld,
-                    struct AIJOB **out); /* 0x50a150 */
+                    struct HEEVENT **out); /* 0x50a150 */
 int gm_BuildingEvents(unsigned owner, struct AIBLD *b, int c,
-                      struct AIJOB **out);                     /* 0x50a1c0 */
+                      struct HEEVENT **out);                     /* 0x50a1c0 */
 void gm_UpdateTechTree(struct AIBLD *bld, struct AIOBJ *item); /* 0x50b9f0 */
 int gm_TechTreeWindow(char *form, struct AIBLD *bld,
                       struct AIOBJ *item); /* 0x50c340 */
@@ -424,7 +424,7 @@ typedef struct GMQUERIES {
   unsigned char qKind;
   char qFirst, qScanAll, qChildren, qStopFirst;
   struct AIOBJ *qStack[GM_SAVED_QUERY_DEPTH];
-  struct AIJOB *evCursor;
+  struct HEEVENT *evCursor;
   int evId, evFrom, evUnused;
   unsigned short evChr;
   unsigned char evKind;

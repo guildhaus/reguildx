@@ -161,7 +161,7 @@ typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
-  AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
+  HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
@@ -170,7 +170,7 @@ typedef struct SVSAVEDVIEW {
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
-  AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
+  HEEVENT *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
@@ -317,7 +317,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   AIBTYPE *type;
   AIBLD *bld;
   AIOBJ *o;
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *ch;
 
   (void)place;
@@ -544,7 +544,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
   int n;
   AICHAR **pp;
   AICHAR *ch;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   (void)place;
   done = 0;
@@ -653,7 +653,7 @@ void ai_PickpocketGangWindow(AIBLD *bld) {
   memset(
       msg.ids, 0xff,
       6 * sizeof(
-              int)); /* the gang's six members (AIJOB.gang*: AIJOB.ids[0..5]) */
+              int)); /* the gang's six members (HEEVENT.gang*: HEEVENT.ids[0..5]) */
   n = 0;
   do {
     sv_UpdateMemberList(bld);
@@ -675,7 +675,7 @@ void ai_PickpocketGangWindow(AIBLD *bld) {
         msg.fromId = bld->id;
         msg.time = ai_Clock;
         msg.arg[10] =
-            msg.to; /* 0x80: the gang's leader (the event's AIJOB.gangLeader, 0x54 further on) */
+            msg.to; /* 0x80: the gang's leader (the event's HEEVENT.gangLeader, 0x54 further on) */
         msg.flags = 1;
         cm_SendLongMessage(&msg);
         snd_PlayFavourComment();
@@ -963,7 +963,7 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
 void ai_KidnapStart(AIBLD *bld) {
   AMOUNTCFG cfg;
   char buf[0x40];
-  AIJOB *rec;
+  HEEVENT *rec;
   AICHAR *ch;
 
   if (sv_CheckCharacterFlag(bld) != 0)
@@ -1023,8 +1023,8 @@ void ai_RansomWindow(AIBLD *bld) {
   char releaseText[0x200];
   char text[0x400];
   AICHAR *victim;
-  AIJOB *ev;
-  AIJOB *demand;
+  HEEVENT *ev;
+  HEEVENT *demand;
   int ransom;
   int win;
   int base;
@@ -1133,7 +1133,7 @@ void ai_HostageEscape(AIBLD *bld) {
   char text[0x400];
   AICHAR *ch;
   AICHAR *owner;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ch = &ai_Chars[ai_PlayerId];
   owner = &ai_Chars[bld->owner];
@@ -1280,8 +1280,8 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
     if (d2_ClickId == -1)
       continue;
     if (d2_PointerObj == ok) {
-      /* arg[2..5], 0x60: the way (AIJOB.patrolWay), which the patrol keeps where it finds no buildings near the
-         target; arg[6..9], 0x70: the group's members (AIJOB.patrolGuards, 0x54 further on) */
+      /* arg[2..5], 0x60: the way (HEEVENT.patrolWay), which the patrol keeps where it finds no buildings near the
+         target; arg[6..9], 0x70: the group's members (HEEVENT.patrolGuards, 0x54 further on) */
       memset(&msg, 0, sizeof(msg));
       n = 0;
       for (i = 0; i < 4; i++) {

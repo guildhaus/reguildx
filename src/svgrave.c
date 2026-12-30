@@ -1345,7 +1345,7 @@ void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
    ends the window */
 void ai_GypsyHelperWindow(AIBLD *rec) {
   AIBTYPE *type;
-  AIJOB *job;
+  HEEVENT *job;
   AIOBJ *res;
   int win;
   int counts[3];

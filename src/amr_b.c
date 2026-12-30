@@ -610,7 +610,7 @@ int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
                              AIARG *o1, AIARG *o2) {
   AIDEC d;
   AIACT *act;
-  AIJOB *job;
+  HEEVENT *job;
   AICHAR *c[3];
   float dist[3], best;
   int x, y, j, bi;
@@ -1050,7 +1050,7 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIBLD *bld;
   AIBTYPE *t;
   AIOBJ *o;
-  AIJOB *j;
+  HEEVENT *j;
   AICHAR *c;
   int v, n;
 
@@ -1191,7 +1191,7 @@ int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ORDMSG buf;
   int ok[4];
   AIBLD *bl;
-  AIJOB *j;
+  HEEVENT *j;
   AIBTYPE *bt;
   unsigned int lo, hi;
   int i, n, lim, r;
@@ -1323,7 +1323,7 @@ found:
 /* 0x498470, execute of action 16 (ai_DecideBuyBuilding): buys the building s1->ref at the price of its offer (event 0x1b) through gm_SellBuilding, 16; 0 without an offer */
 
 int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
-  AIJOB *j;
+  HEEVENT *j;
 
   (void)s2;
   if (s1->kind != 4)
@@ -1584,7 +1584,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIARG t1 = {0}, t2 = {0}, s1 = {0}, s2 = {0};
   AIBTYPE *bt;
   AIBLD *bl;
-  AIJOB *j;
+  HEEVENT *j;
   int i, tot, cnt, ones, sel, maxn, lim, k, n, v, r, h;
 
   tot = 0;
@@ -1751,7 +1751,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 
 int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
-  AIJOB *j;
+  HEEVENT *j;
 
   if (s1->kind == 4 && s2->kind == 8) {
     j = he_FindEvent(1, 1, s2->ref);
@@ -2807,7 +2807,7 @@ int ai_DecideUseDynastyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int k, i, n, r;
   AICHAR *w;
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   int st[3];
   AIARG s1 = {0};
   AIARG s2 = {0};
@@ -4882,7 +4882,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int cnt[17];
   int own[17];
   AIPLAYERREC *q;
-  AIJOB *j;
+  HEEVENT *j;
   AIBTYPE *bt;
   int money, k, n, r, c, x, y;
 

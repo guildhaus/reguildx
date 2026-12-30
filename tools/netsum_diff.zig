@@ -8,11 +8,11 @@
 //! changes and the entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building,
 //! "obj 5001 kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object holding
 //! it, the next of its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the town,
-//! "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays with its
-//! place in AIJOB: "tail[3] +0xb8"), "er 1234 kind=0x4" one of the AI's errands, as an event, "se 1234 kind=0x80" an
-//! event of a shared kind, "m 87" a market's goods record (its block times 86, then the record + 1), "f 0" the first
-//! fight slot's simulation and "f 1" .. "f 32" its fighters' copies, "f 33" the next slot's, "pl 3" a plant map, "al 3"
-//! an alchemist record, "rt 3" a route, by slot.
+//! "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its tail with its
+//! place there, as include/he_tail.h counts: "tail[3] +0xc"), "er 1234 kind=0x4" one of the AI's errands, as an event,
+//! "se 1234 kind=0x80" an event of a shared kind, "m 87" a market's goods record (its block times 86, then the record
+//! + 1), "f 0" the first fight slot's simulation and "f 1" .. "f 32" its fighters' copies, "f 33" the next slot's, "pl
+//! 3" a plant map, "al 3" an alchemist record, "rt 3" a route, by slot.
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local. An entry whose fields are all local (a news box) is local too.
 //!
@@ -522,7 +522,7 @@ fn printDiff(out: *Io.Writer, d: Difference) !void {
     }
     if (d.field) |f| {
         try out.print(" {s}", .{f});
-        if (isEvent(table)) if (netsum.evtWordOffset(f)) |off| try out.print(" +0x{x}", .{off});
+        if (isEvent(table)) if (netsum.tailWordOffset(f)) |off| try out.print(" +0x{x}", .{off});
     }
     try out.print(": {s} / {s}\n", .{ d.a, d.b });
 }
@@ -795,7 +795,7 @@ test "an event is named by its id and kind, a word by its place; a news box only
     var buf: [512]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);
     for (diffs) |d| if (counts(d, .{})) try printDiff(&w, d);
-    try t.expectEqualStrings("  e 40 kind=0xf tail[3] +0xb8: 7 / 8\n  m 87 item=12 price: 1.5 / 2\n", w.buffered());
+    try t.expectEqualStrings("  e 40 kind=0xf tail[3] +0xc: 7 / 8\n  m 87 item=12 price: 1.5 / 2\n", w.buffered());
 }
 
 test "an object is named by its objId and kind, its field and its place in its list" {

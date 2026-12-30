@@ -53,14 +53,14 @@ struct G15PLANT;
 struct HMTSONG;
 struct AITIME;
 
-/* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
+/* one of the ten 16-byte slots of the walk event 0x7a at the tail's +0x00 (he_StartWalk clears them) */
 typedef struct
     HEDETECT { /* he_DetectAttack's question and answer (he_RunRobbery builds it on its stack) */
   struct AIBLD *bld; /* 0x0, the building attacked */
   float
       range; /* 0x4, how near a watch character has to stand to see it (5000.0f) */
-  AIJOB *ev;    /* 0x8, the attack event */
-  AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
+  HEEVENT *ev;    /* 0x8, the attack event */
+  HEEVENT *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
 typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
@@ -202,108 +202,108 @@ typedef struct
 int he_HasEvent9f(AICHAR *a);
 struct D3OBJECT *
 ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
-void he_AllocRecipeResearch(AIJOB *ev);
-void he_RunRecipeResearch(AIJOB *ev);
-void he_AllocResearchRecipe(AIJOB *ev);
-void he_RunResearchRecipe(AIJOB *ev);
-void he_AllocTrainShare(AIJOB *ev);
-void he_RunTrainShare(AIJOB *ev);
-void he_AllocAlchemistDay(AIJOB *ev);
-void he_RunAlchemistDay(AIJOB *ev);
-void he_AllocSecretRoom(AIJOB *ev);
-void he_RunSecretRoom(AIJOB *ev);
-void he_AllocEvent9a(AIJOB *ev);
-void he_RunDomizilEvent(AIJOB *ev);
-void he_AllocDomizilEvent(AIJOB *ev);
-void he_AllocHaunting(struct AIJOB *ev);          /* 0x56fc50 */
-void he_RunHaunting(struct AIJOB *ev);            /* 0x56fda0 */
-void he_AllocDecay(struct AIJOB *ev);             /* 0x570130 */
-void he_RunDecay(struct AIJOB *ev);               /* 0x5702e0 */
-void he_AllocMasterWork(struct AIJOB *ev);        /* 0x570ef0 */
-void he_RunMasterWork(struct AIJOB *ev);          /* 0x571000 */
-void he_AllocGraveCare(struct AIJOB *ev);         /* 0x571550 */
-void he_RunGraveCare(struct AIJOB *ev);           /* 0x571640 */
-void he_AllocPlunder(struct AIJOB *ev);           /* 0x5706e0 */
-void he_RunPlunder(struct AIJOB *ev);             /* 0x5707a0 */
-void he_AllocPlunderOfferLease(struct AIJOB *ev); /* 0x572860 */
-void he_RunPlunderOffer(struct AIJOB *ev);        /* 0x570cc0 */
-void he_AllocPactDue(struct AIJOB *ev);          /* 0x571990 */
-void he_RunPactDue(struct AIJOB *ev);            /* 0x5719e0 */
-void he_AllocGraveTraining(struct AIJOB *ev);     /* 0x571ac0 */
-void he_RunGraveTraining(struct AIJOB *ev);       /* 0x571c30 */
-void he_AllocMeeting(struct AIJOB *ev);           /* 0x571f60 */
-void he_RunMeeting(struct AIJOB *ev);             /* 0x5725b0 */
-void he_AllocMeetingScene(struct AIJOB *ev);      /* 0x5726a0 */
-void he_RunMeetingScene(struct AIJOB *ev);        /* 0x5726b0 */
-void he_AllocGraveyardWorkers(struct AIJOB *ev);  /* 0x572b90 */
-void he_RunGraveyardWorkers(struct AIJOB *ev);    /* 0x572bf0 */
-void he_RunGraveyardTheft(struct AIJOB *ev);      /* 0x572fd0 */
-void he_RunGraveLease(struct AIJOB *ev);          /* 0x572a50 */
+void he_AllocRecipeResearch(HEEVENT *ev);
+void he_RunRecipeResearch(HEEVENT *ev);
+void he_AllocResearchRecipe(HEEVENT *ev);
+void he_RunResearchRecipe(HEEVENT *ev);
+void he_AllocTrainShare(HEEVENT *ev);
+void he_RunTrainShare(HEEVENT *ev);
+void he_AllocAlchemistDay(HEEVENT *ev);
+void he_RunAlchemistDay(HEEVENT *ev);
+void he_AllocSecretRoom(HEEVENT *ev);
+void he_RunSecretRoom(HEEVENT *ev);
+void he_AllocEvent9a(HEEVENT *ev);
+void he_RunDomizilEvent(HEEVENT *ev);
+void he_AllocDomizilEvent(HEEVENT *ev);
+void he_AllocHaunting(struct HEEVENT *ev);          /* 0x56fc50 */
+void he_RunHaunting(struct HEEVENT *ev);            /* 0x56fda0 */
+void he_AllocDecay(struct HEEVENT *ev);             /* 0x570130 */
+void he_RunDecay(struct HEEVENT *ev);               /* 0x5702e0 */
+void he_AllocMasterWork(struct HEEVENT *ev);        /* 0x570ef0 */
+void he_RunMasterWork(struct HEEVENT *ev);          /* 0x571000 */
+void he_AllocGraveCare(struct HEEVENT *ev);         /* 0x571550 */
+void he_RunGraveCare(struct HEEVENT *ev);           /* 0x571640 */
+void he_AllocPlunder(struct HEEVENT *ev);           /* 0x5706e0 */
+void he_RunPlunder(struct HEEVENT *ev);             /* 0x5707a0 */
+void he_AllocPlunderOfferLease(struct HEEVENT *ev); /* 0x572860 */
+void he_RunPlunderOffer(struct HEEVENT *ev);        /* 0x570cc0 */
+void he_AllocPactDue(struct HEEVENT *ev);          /* 0x571990 */
+void he_RunPactDue(struct HEEVENT *ev);            /* 0x5719e0 */
+void he_AllocGraveTraining(struct HEEVENT *ev);     /* 0x571ac0 */
+void he_RunGraveTraining(struct HEEVENT *ev);       /* 0x571c30 */
+void he_AllocMeeting(struct HEEVENT *ev);           /* 0x571f60 */
+void he_RunMeeting(struct HEEVENT *ev);             /* 0x5725b0 */
+void he_AllocMeetingScene(struct HEEVENT *ev);      /* 0x5726a0 */
+void he_RunMeetingScene(struct HEEVENT *ev);        /* 0x5726b0 */
+void he_AllocGraveyardWorkers(struct HEEVENT *ev);  /* 0x572b90 */
+void he_RunGraveyardWorkers(struct HEEVENT *ev);    /* 0x572bf0 */
+void he_RunGraveyardTheft(struct HEEVENT *ev);      /* 0x572fd0 */
+void he_RunGraveLease(struct HEEVENT *ev);          /* 0x572a50 */
 void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
 void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
-void he_AnswerGraveLease(struct AIJOB *ev); /* 0x5728d0 */
-void he_ExamCancelled(struct AIJOB *ev);    /* 0x5729c0 */
-void he_AllocCouncil(struct AIJOB *ev); /* 0x573280 */
-void he_RunCouncil(struct AIJOB *ev);   /* 0x5732d0 */
-void he_AllocGypsyApproach(struct AIJOB *ev); /* 0x5734b0 */
-void he_RunGypsyApproach(struct AIJOB *ev);   /* 0x573580 */
-void he_AllocGypsyCurse(struct AIJOB *ev);    /* 0x573f20 */
-void he_RunGypsyCurse(struct AIJOB *ev);      /* 0x573fb0 */
-void he_AllocGypsySlowdown(struct AIJOB *ev); /* 0x574060 */
-void he_RunGypsySlowdown(struct AIJOB *ev);   /* 0x5740d0 */
-void he_AllocTheaterPlay(struct AIJOB *ev);    /* 0x574120 */
-void he_RunTheaterPlay(struct AIJOB *ev);      /* 0x5743c0 */
-void he_AllocMeeting4(struct AIJOB *ev);      /* 0x574550 */
-void he_RunCircusShow(struct AIJOB *ev);      /* 0x5748d0 */
-void he_AllocPettyLoss(struct AIJOB *ev);     /* 0x575150 */
-void he_RunPettyLoss(struct AIJOB *ev);       /* 0x5751e0 */
-void he_AllocEventGood(struct AIJOB *ev);     /* 0x575320 */
-void he_RunEventGood(struct AIJOB *ev);       /* 0x5753a0 */
+void he_AnswerGraveLease(struct HEEVENT *ev); /* 0x5728d0 */
+void he_ExamCancelled(struct HEEVENT *ev);    /* 0x5729c0 */
+void he_AllocCouncil(struct HEEVENT *ev); /* 0x573280 */
+void he_RunCouncil(struct HEEVENT *ev);   /* 0x5732d0 */
+void he_AllocGypsyApproach(struct HEEVENT *ev); /* 0x5734b0 */
+void he_RunGypsyApproach(struct HEEVENT *ev);   /* 0x573580 */
+void he_AllocGypsyCurse(struct HEEVENT *ev);    /* 0x573f20 */
+void he_RunGypsyCurse(struct HEEVENT *ev);      /* 0x573fb0 */
+void he_AllocGypsySlowdown(struct HEEVENT *ev); /* 0x574060 */
+void he_RunGypsySlowdown(struct HEEVENT *ev);   /* 0x5740d0 */
+void he_AllocTheaterPlay(struct HEEVENT *ev);    /* 0x574120 */
+void he_RunTheaterPlay(struct HEEVENT *ev);      /* 0x5743c0 */
+void he_AllocMeeting4(struct HEEVENT *ev);      /* 0x574550 */
+void he_RunCircusShow(struct HEEVENT *ev);      /* 0x5748d0 */
+void he_AllocPettyLoss(struct HEEVENT *ev);     /* 0x575150 */
+void he_RunPettyLoss(struct HEEVENT *ev);       /* 0x5751e0 */
+void he_AllocEventGood(struct HEEVENT *ev);     /* 0x575320 */
+void he_RunEventGood(struct HEEVENT *ev);       /* 0x5753a0 */
 
 /* unit split: the definitions of he_b the functions of he_gypsy use */
-void he_AllocRecipeResearch(AIJOB *e);
-void he_RunRecipeResearch(AIJOB *e);
-void he_AllocResearchRecipe(AIJOB *e);
-void he_RunResearchRecipe(AIJOB *e);
-void he_AllocTrainShare(AIJOB *e);
-void he_RunTrainShare(AIJOB *e);
-void he_AllocAlchemistDay(AIJOB *e);
-void he_RunAlchemistDay(AIJOB *e);
-void he_AllocSecretRoom(AIJOB *e);
-void he_RunSecretRoom(AIJOB *e);
-void he_AllocEvent9a(AIJOB *e);
-void he_AllocDomizilEvent(AIJOB *e);
-void he_RunDomizilEvent(AIJOB *e);
-void he_AllocHaunting(AIJOB *e);
-void he_RunHaunting(AIJOB *e);
-void he_AllocDecay(AIJOB *e);
-void he_RunDecay(AIJOB *e);
-void he_AllocPlunder(AIJOB *e);
-void he_RunPlunder(AIJOB *e);
+void he_AllocRecipeResearch(HEEVENT *e);
+void he_RunRecipeResearch(HEEVENT *e);
+void he_AllocResearchRecipe(HEEVENT *e);
+void he_RunResearchRecipe(HEEVENT *e);
+void he_AllocTrainShare(HEEVENT *e);
+void he_RunTrainShare(HEEVENT *e);
+void he_AllocAlchemistDay(HEEVENT *e);
+void he_RunAlchemistDay(HEEVENT *e);
+void he_AllocSecretRoom(HEEVENT *e);
+void he_RunSecretRoom(HEEVENT *e);
+void he_AllocEvent9a(HEEVENT *e);
+void he_AllocDomizilEvent(HEEVENT *e);
+void he_RunDomizilEvent(HEEVENT *e);
+void he_AllocHaunting(HEEVENT *e);
+void he_RunHaunting(HEEVENT *e);
+void he_AllocDecay(HEEVENT *e);
+void he_RunDecay(HEEVENT *e);
+void he_AllocPlunder(HEEVENT *e);
+void he_RunPlunder(HEEVENT *e);
 void he_PlunderTakePrice(int *a, AICHAR *c);
 void he_PlunderFailNews(int *a, AICHAR *c);
-void he_RunPlunderOffer(AIJOB *e);
-void he_AllocMasterWork(AIJOB *e);
-void he_RunMasterWork(AIJOB *e);
-void he_AllocGraveCare(AIJOB *e);
-void he_RunGraveCare(AIJOB *e);
-void he_AllocPactDue(AIJOB *e);
-void he_RunPactDue(AIJOB *e);
-void he_AllocGraveTraining(AIJOB *e);
-void he_RunGraveTraining(AIJOB *e);
-void he_AllocMeeting(AIJOB *e);
-void he_RunMeeting(AIJOB *e);
-void he_AllocMeetingScene(AIJOB *e);
-void he_RunMeetingScene(AIJOB *e);
-void he_AllocPlunderOfferLease(AIJOB *e);
-void he_AnswerGraveLease(AIJOB *e);
-void he_ExamCancelled(AIJOB *e);
-void he_RunGraveLease(AIJOB *ev);
-void he_AllocGraveyardWorkers(AIJOB *e);
-void he_RunGraveyardWorkers(AIJOB *e);
-void he_RunGraveyardTheft(AIJOB *ev);
-void he_AllocCouncil(AIJOB *e);
-void he_RunCouncil(AIJOB *e);
+void he_RunPlunderOffer(HEEVENT *e);
+void he_AllocMasterWork(HEEVENT *e);
+void he_RunMasterWork(HEEVENT *e);
+void he_AllocGraveCare(HEEVENT *e);
+void he_RunGraveCare(HEEVENT *e);
+void he_AllocPactDue(HEEVENT *e);
+void he_RunPactDue(HEEVENT *e);
+void he_AllocGraveTraining(HEEVENT *e);
+void he_RunGraveTraining(HEEVENT *e);
+void he_AllocMeeting(HEEVENT *e);
+void he_RunMeeting(HEEVENT *e);
+void he_AllocMeetingScene(HEEVENT *e);
+void he_RunMeetingScene(HEEVENT *e);
+void he_AllocPlunderOfferLease(HEEVENT *e);
+void he_AnswerGraveLease(HEEVENT *e);
+void he_ExamCancelled(HEEVENT *e);
+void he_RunGraveLease(HEEVENT *ev);
+void he_AllocGraveyardWorkers(HEEVENT *e);
+void he_RunGraveyardWorkers(HEEVENT *e);
+void he_RunGraveyardTheft(HEEVENT *ev);
+void he_AllocCouncil(HEEVENT *e);
+void he_RunCouncil(HEEVENT *e);
 
 /* 0x5733c0, registers the event types 0x9d .. 0xa1, 0xa3 and 0xa4 (called by 0x53d4b0): the pairs
    (he_AllocGypsyApproach, he_RunGypsyApproach), (he_AllocGypsyCurse, he_RunGypsyCurse),
@@ -335,15 +335,15 @@ int he_RegisterEventTypes9d(void) {
   }
   return 1;
 }
-/* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (AIJOB.opts & 4); both clocks AIJOB.start /
-   AIJOB.end = now; the gypsy figure AIJOB.gypsyFigure (gm_FindChar): without one the event is scheduled with -1; else gv_Accuse
-   (0x1c, 1, the player's netId AIJOB.netId, the figure's netId, the id of the figure's building AICHAR.residence ? its
-   id : -1) and the handler scheduled with 0.
+/* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (HEEVENT.opts & 4); both clocks HEEVENT.start /
+   HEEVENT.end = now; the gypsy figure HEEVENT.gypsyFigure (gm_FindChar): without one the event is scheduled with -1; else gv_Accuse
+   (0x1c, 1, the player's netId HEEVENT.netId, the figure's netId, the id of the figure's building AICHAR.residence ?
+   its id : -1) and the handler scheduled with 0.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its accusation and post in place */
 
-void he_AllocGypsyApproach(AIJOB *e) {
-  AIJOB *g = e;
+void he_AllocGypsyApproach(HEEVENT *e) {
+  HEEVENT *g = e;
   AICHAR *per;
   AIBLD *b;
   int x;
@@ -358,7 +358,7 @@ void he_AllocGypsyApproach(AIJOB *e) {
   }
   b = per->residence;
   x = b != 0 ? b->id : -1;
-  gv_Accuse(0x1c, 1, e->netId, per->netId, x);
+  gv_Accuse(0x1c, 1, e->charNetId, per->netId, x);
   cm_SendExSetHE(0, e);
 }
 
@@ -367,14 +367,14 @@ void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,
 void he_GypsyFee(AICHAR *pl, int a); /* 0x573e30 */
 
 /* 0x573580, the run of the event 0x9d: -2 / -1 free; nothing while paused or while the pending handle HEEVENTVIEW.exSlot is not done
-   (0x4c3ae0); then exSlot = -1, the due clock AIJOB.end = now, the figure AIJOB.gypsyFigure (0x505df0) and the player record
+   (0x4c3ae0); then exSlot = -1, the due clock HEEVENT.end = now, the figure HEEVENT.gypsyFigure (0x505df0) and the player record
    ai_Chars[e->chr] (0x770b80) must exist (else scheduled with -1): stage 0 calls he_GypsyApproach (player, figure, the
    approach) and retries in 24 hours with the hour 6 and the minute 15 * random (4) + 5; stage 1 calls he_GypsyFee (player,
    the approach) and schedules -1.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    and posts in place, its news notices */
-void he_RunGypsyApproach(AIJOB *e) {
-  AIJOB *g = e;
+void he_RunGypsyApproach(HEEVENT *e) {
+  HEEVENT *g = e;
   AICHAR *per, *pl;
 
   if (e->stage == -1 || e->stage == -2) {
@@ -383,11 +383,11 @@ void he_RunGypsyApproach(AIJOB *e) {
   }
   e->end = ai_Clock;
   per = gm_FindChar(g->gypsyFigure);
-  if (per == 0 || ai_Chars[e->chr].id == 0xffff) {
+  if (per == 0 || ai_Chars[e->charId].id == 0xffff) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  pl = &ai_Chars[e->chr];
+  pl = &ai_Chars[e->charId];
   switch (e->stage) {
   case 0:
     he_GypsyApproach(pl, per, g->gypsyApproach);
@@ -659,11 +659,11 @@ void he_GypsyFee(AICHAR *pl, int a) {
     he_GypsyApproach(pl, pl, a);
   }
 }
-/* 0x573f20, the alloc of the gypsy curse event 0x9e: stage 0, the start and the due clock AIJOB.start / AIJOB.end = now, the
+/* 0x573f20, the alloc of the gypsy curse event 0x9e: stage 0, the start and the due clock HEEVENT.start / HEEVENT.end = now, the
    due clock + 24 hours (0x4fe140), the hour 6 and the minute 5 + random (0x10). The port's: a shared kind, its alloc
    in the events' region on every machine, its draw from the events' stream */
 
-void he_AllocGypsyCurse(AIJOB *e) {
+void he_AllocGypsyCurse(HEEVENT *e) {
 
   e->stage = 0;
   e->start = ai_Clock;
@@ -677,8 +677,8 @@ void he_AllocGypsyCurse(AIJOB *e) {
    while the stage stays below 2 the due clock +0x52 moves 24 hours ahead (gm_AddTime), else the event is freed. The
    port's: a shared kind, run in the events' region on every machine, its payments in place */
 
-void he_RunGypsyCurse(AIJOB *e) {
-  AIJOB *g = e;
+void he_RunGypsyCurse(HEEVENT *e) {
+  HEEVENT *g = e;
   AICHAR *a, *b;
   int n, x;
 
@@ -709,7 +709,7 @@ void he_RunGypsyCurse(AIJOB *e) {
 /* 0x574060, the alloc of the event 0x9f: stage -1, start and end = now, the end clock + 24 hours (gm_AddTime). The
    port's: a shared kind, made on every machine, where the original's was its character's machine's alone */
 
-void he_AllocGypsySlowdown(AIJOB *e) {
+void he_AllocGypsySlowdown(HEEVENT *e) {
 
   e->stage = -1;
   e->start = ai_Clock;
@@ -718,7 +718,7 @@ void he_AllocGypsySlowdown(AIJOB *e) {
 }
 /* 0x5740d0, the run of the event 0x9f: the stage -2 / -1 (a free record) frees the event */
 
-void he_RunGypsySlowdown(AIJOB *e) {
+void he_RunGypsySlowdown(HEEVENT *e) {
 
   if (e->stage == -1 || e->stage == -2)
     he_FreeEvent(e);
@@ -731,7 +731,7 @@ int he_HasEvent9f(AICHAR *a) { return he_FindEvent(2, 0, HE_ZIGEUNER_TRAEGHEIT, 
    with 0. The port's: a shared kind, its alloc in the events' region on every machine, where the original's passive
    copies left it out: its draw from the events' stream, its post in place */
 
-void he_AllocTheaterPlay(AIJOB *e) {
+void he_AllocTheaterPlay(HEEVENT *e) {
   e->start = ai_Clock;
   e->end = ai_Clock;
   if (gm_AllowAll != 0) {
@@ -747,7 +747,7 @@ void he_AllocTheaterPlay(AIJOB *e) {
 /* 0x5741d0, the theatre play 0xa0 the building `a` sent (he_FindEvent (2, 0, 0xa0, 3, a->id): its from id), 0 when
    none */
 
-AIJOB *ai_FindTheaterPlay(AIBLD *a) {
+HEEVENT *ai_FindTheaterPlay(AIBLD *a) {
   return he_FindEvent(2, 0, HE_THEATERSTUECK, 3, a->id);
 }
 /* 0x5741f0, the takings of the theatre play 0xa0 (state 1 of he_RunTheaterPlay): the building from (gm_FindById) and
@@ -759,18 +759,18 @@ AIJOB *ai_FindTheaterPlay(AIBLD *a) {
    (the news 0x5fa, the text 0x41fa with the building, the heads and the sum) and gets heads * fee from the own player
    (cm_SendMoveGoodsUnchecked). The port's: in the events' region on every machine, its draw from the events' stream,
    its payment in place, its news a notice */
-void he_TheaterTakings(AIJOB *e) {
-  AIJOB *t = e;
+void he_TheaterTakings(HEEVENT *e) {
+  HEEVENT *t = e;
   char text[0x200];
   AIBLD *bld;
   AICHAR *per, *ch;
   int kind, bonus, cnt, fee, sum, i;
   float bar;
 
-  gm_FindById(&bld, 0, 0, e->from);
+  gm_FindById(&bld, 0, 0, e->fromId);
   if (bld == 0)
     return;
-  per = gm_FindChar(e->netId);
+  per = gm_FindChar(e->charNetId);
   if (per == 0)
     return;
   kind = gm_TheaterLevel(bld);
@@ -829,8 +829,8 @@ void he_TheaterTakings(AIJOB *e) {
    (he_TheaterTakings) unless paused (opts 4) and schedules the next run with cm_SendExSetHE.
    The port's: a shared kind, run in the events' region on every machine: its post in place, the owner's news a
    notice; the play's script is each machine's display */
-void he_RunTheaterPlay(AIJOB *e) {
-  AIJOB *t = e;
+void he_RunTheaterPlay(HEEVENT *e) {
+  HEEVENT *t = e;
   char text[0x400];
   AIBLD *bld;
   AIOBJ *grp;
@@ -844,7 +844,7 @@ void he_RunTheaterPlay(AIJOB *e) {
   }
   if (e->stage == 0) {
     grp = 0;
-    bld = gm_FindBuildingById(e->from);
+    bld = gm_FindBuildingById(e->fromId);
     if (bld != 0)
       grp = gm_Query(bld->objList, 1, 0, ob_ZIRKUSZELT);
     gm_AddTime(&e->end, 2, 0, 0);
@@ -879,8 +879,8 @@ void he_RunTheaterPlay(AIJOB *e) {
    The port's: a shared errand (he_errand.h), its alloc in the events' region on every machine, its draws from the
    events' stream */
 
-void he_AllocMeeting4(AIJOB *e) {
-  AIJOB *m = e;
+void he_AllocMeeting4(HEEVENT *e) {
+  HEEVENT *m = e;
   unsigned short w[4];
   int out[4];
   AICHAR *per;
@@ -898,7 +898,7 @@ void he_AllocMeeting4(AIJOB *e) {
     bld = per->workplace;
     if (bld == 0)
       continue;
-    if (bld->id == e->from)
+    if (bld->id == e->fromId)
       goto done;
   }
   he_FreeEvent(e);
@@ -930,8 +930,8 @@ done: /* no contact object: -1 */
    text 0x41f0 with the building around 0x41f2 (objects given) or 0x41f1 (none), both with the income). The objects
    are read by the record's index from objs[] again (equal to the found ones while no zero lies between them). The
    port's: in the events' region on every machine, its sends in place, its news a notice */
-void he_CircusShowPayout(AIJOB *e) {
-  AIJOB *m = e;
+void he_CircusShowPayout(HEEVENT *e) {
+  HEEVENT *m = e;
   AIBLD *bld;
   int st[3]; /* ai_FindWantedItems: st[0] the inventory's entries */
   int given[4];
@@ -944,10 +944,10 @@ void he_CircusShowPayout(AIJOB *e) {
   G9REC *row;
   int n, i, ngiven;
 
-  per = gm_FindChar(e->netId);
+  per = gm_FindChar(e->charNetId);
   if (per == 0)
     return;
-  gm_FindById(&bld, 0, 0, e->from);
+  gm_FindById(&bld, 0, 0, e->fromId);
   if (bld == 0)
     return;
   memset(want, 0, sizeof(want));
@@ -990,9 +990,9 @@ void he_CircusShowPayout(AIJOB *e) {
   he_Notice(per->netId, -1, text2, 0, 0x5ff, 0);
 }
 
-void he_CircusShowIncome(struct AIJOB *ev, int n); /* 0x575030 */
+void he_CircusShowIncome(struct HEEVENT *ev, int n); /* 0x575030 */
 
-/* 0x5748d0, the run of the event 0xa1, a circus show of up to four figures (AIJOB.ids, the ones gm_FindChar finds):
+/* 0x5748d0, the run of the event 0xa1, a circus show of up to four figures (HEEVENT.ids, the ones gm_FindChar finds):
    -1 / -2 or no figure: they leave the group (sv_MoveToGroup) and the event is freed. Stage 0 picks the building:
    with time left (room > 0) one of the show's building classes (he_FindMeetingRoom, walked to as a room), else the
    building from, at its main room (gm_GetGebaeudeHauptraum); without a building the event ends (stage -1, due now).
@@ -1004,8 +1004,8 @@ void he_CircusShowIncome(struct AIJOB *ev, int n); /* 0x575030 */
    figures, takes the show's income (he_CircusShowIncome), takes 120 off the time and goes back to stage 0, due now.
    The port's: a shared errand (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its moves and sends in place */
-void he_RunCircusShow(AIJOB *e) {
-  AIJOB *m = e;
+void he_RunCircusShow(HEEVENT *e) {
+  HEEVENT *m = e;
   AIBLD *bld;
   AICHAR *pers[4];
   int viaRoom, place;
@@ -1033,7 +1033,7 @@ void he_RunCircusShow(AIJOB *e) {
       viaRoom = 1;
       m->circusStart++;
     } else {
-      gm_FindById(&bld, 0, 0, e->from);
+      gm_FindById(&bld, 0, 0, e->fromId);
       viaRoom = 0;
       if (bld != 0 && (hall = gm_GetGebaeudeHauptraum(bld)) != 0)
         place = hall->objId;
@@ -1113,7 +1113,7 @@ void he_RunCircusShow(AIJOB *e) {
    [n % 4 + 1], ... are looked up as buildings by their class (0x501190 (1, 5, word)); returns the
    first hit, 0 when none */
 
-AIBLD *he_FindMeetingRoom(AIJOB *e) {
+AIBLD *he_FindMeetingRoom(HEEVENT *e) {
   int i, n;
   AIBLD *r;
 
@@ -1140,17 +1140,17 @@ ai_RandomDomizilGoodNotIn(int param_1, unsigned short *param_2); /* 0x5a9e90 */
    0x1d / 60 (gm_BuildingSkill), the character's skill 2 (gm_GetSkill) squared the base; n times the income grows by
    32 * (int)(((random + base) * 75 + 25) * rate). Then, when random + 1 is below the rate, the first free one of the
    show's four objects may (random above 0.4) become a Domizil good not among the ones before it (ai_RandomDomizilGoodNotIn). */
-void he_CircusShowIncome(AIJOB *e, int n) {
-  AIJOB *m = e;
+void he_CircusShowIncome(HEEVENT *e, int n) {
+  HEEVENT *m = e;
   AICHAR *per;
   AIBLD *bld;
   float rate, base, skill;
   int i;
 
-  per = gm_FindChar(e->netId);
+  per = gm_FindChar(e->charNetId);
   if (per == 0)
     return;
-  gm_FindById(&bld, 0, 0, e->from);
+  gm_FindById(&bld, 0, 0, e->fromId);
   if (bld == 0)
     return;
   rate = gm_BuildingSkill(bld, 0x1d, 1) * 0.0166666675f + 1.0f;
@@ -1173,7 +1173,7 @@ void he_CircusShowIncome(AIJOB *e, int n) {
    minutes (gm_AddTime). The port's: a shared kind, its alloc in the events' region on every machine, its draws from
    the events' stream */
 
-void he_AllocPettyLoss(AIJOB *e) {
+void he_AllocPettyLoss(HEEVENT *e) {
 
   e->start = ai_Clock;
   e->end = ai_Clock;
@@ -1186,12 +1186,12 @@ void he_AllocPettyLoss(AIJOB *e) {
    kinds 6 / 7 is told (the news 0x5fb, the text 0x1008 with the amount); past the stage 3 the event is due now (and freed then).
    "Petty loss" is a reasoned guess from that effect. The port's: a shared kind, run in the events' region on every
    machine: its draws from the events' stream, its payment in place, its news a notice */
-void he_RunPettyLoss(AIJOB *e) {
+void he_RunPettyLoss(HEEVENT *e) {
   char text[0x400];
   AICHAR *per;
   int x;
 
-  per = gm_FindChar(e->netId);
+  per = gm_FindChar(e->charNetId);
   if (e->stage == -1 || e->stage == -2 || e->stage > 3 || per == 0) {
     he_FreeEvent(e);
     return;
@@ -1215,7 +1215,7 @@ void he_RunPettyLoss(AIJOB *e) {
 /* 0x575320, the alloc of the event 0xa4: stage 0, start and end = now, the end plus random (0x20) hours (gm_AddTime).
    The port's: a shared kind, its alloc in the events' region on every machine, its draw from the events' stream */
 
-void he_AllocEventGood(AIJOB *e) {
+void he_AllocEventGood(HEEVENT *e) {
 
   e->start = ai_Clock;
   e->end = ai_Clock;
@@ -1231,12 +1231,12 @@ void he_EventGoodRefund(AICHAR *per); /* 0x575570 */
    the good outcome above 0.8 (he_GiveDomizilGood), the AP one above 0.4 (he_EventGoodAp), else the refund
    (he_EventGoodRefund); then free. The port's: a shared kind, run in the events' region on every machine: its draws
    from the events' stream, its sends in place */
-void he_RunEventGood(AIJOB *e) {
+void he_RunEventGood(HEEVENT *e) {
   AICHAR *per;
   float r;
   int state;
 
-  per = gm_FindChar(e->netId);
+  per = gm_FindChar(e->charNetId);
   state = e->stage;
   if (state == -1 || state == -2 || per == 0) {
     he_FreeEvent(e);

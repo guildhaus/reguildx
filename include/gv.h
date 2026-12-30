@@ -290,7 +290,7 @@ int gm_CharLevel(unsigned short id, int again); /* 0x505e60 */
 void gv_SendCrimes(void);                 /* 0x4f3700 */
 int gv_RetireCrime(int id, int m);        /* 0x4f37e0 */
 void gv_SortCrimesByLaw(int n, CRIME *r); /* 0x4f4390 */
-struct AIJOB *he_FindEvent(int n, ...);   /* 0x53e400, as he.h */
+struct HEEVENT *he_FindEvent(int n, ...);   /* 0x53e400, as he.h */
 extern unsigned short ai_PlayerId;        /* 0x6f25b8 */
 
 struct AICHAR;
@@ -332,7 +332,7 @@ void gv_PassSentence(struct AICHAR *c, int a, struct AICHAR *judge,
 void gv_SentenceText(struct AICHAR *c, int a, char *out); /* 0x4f48f0 */
 
 int ord_ApplyForOffice(struct AICHAR *c, ORDMSG *m); /* 0x4f4e20 */
-struct AIJOB *he_NextEvent(void);                         /* 0x53e300 */
+struct HEEVENT *he_NextEvent(void);                         /* 0x53e300 */
 
 int ord_ResidenceHouseOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */
 int ord_ChangeProfessionOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f4ff0 */

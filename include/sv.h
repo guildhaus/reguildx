@@ -68,16 +68,16 @@ void sv_UpdateGroundplan(unsigned flags);                       /* 0x5229b0 */
 void sv_SetResearchClass(struct AIBLD *o);                      /* 0x522ec0 */
 void sv_UpdateCityPanel(unsigned char a, int b);                /* 0x522f10 */
 void sv_RedrawScreen(void);                                     /* 0x524010 */
-struct AIJOB;
-void sv_AddGroupMember(int c, struct AIJOB *g);    /* 0x524100 */
-void sv_RemoveGroupMember(int c, struct AIJOB *g); /* 0x524160 */
-int sv_UsedGroupSlots(struct AIJOB *g);            /* 0x5241b0 */
-void sv_CountGroupMembers(struct AIJOB *g);        /* 0x5241d0 */
+struct HEEVENT;
+void sv_AddGroupMember(int c, struct HEEVENT *g);    /* 0x524100 */
+void sv_RemoveGroupMember(int c, struct HEEVENT *g); /* 0x524160 */
+int sv_UsedGroupSlots(struct HEEVENT *g);            /* 0x5241b0 */
+void sv_CountGroupMembers(struct HEEVENT *g);        /* 0x5241d0 */
 void sv_MoveToGroup(struct AIBLD *o, struct AIOBJ *it, int c,
-                    struct AIJOB *g);                     /* 0x524260 */
-void sv_SendToGroup(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);
-void sv_SendToJob(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);
-void sv_SetJobHere(int c, struct AIJOB *g);
+                    struct HEEVENT *g);                     /* 0x524260 */
+void sv_SendToGroup(struct AIBLD *o, struct AIOBJ *it, int c, struct HEEVENT *g);
+void sv_SendToJob(struct AIBLD *o, struct AIOBJ *it, int c, struct HEEVENT *g);
+void sv_SetJobHere(int c, struct HEEVENT *g);
 void sv_LeaveJob(struct AICHAR *c);
 int sv_IsAtDoor(struct AICHAR *g, struct AIBLD *o);       /* 0x524770 */
 int sv_IsCartAtDoor(struct AIOBJ *g, struct AIBLD *o);    /* 0x524810 */

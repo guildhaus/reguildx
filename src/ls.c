@@ -1083,16 +1083,16 @@ int ls_WriteAvatars(void *f) { return gv_WriteAvatars(f); }
    bytes from +0xac); then the used carried-goods records (gm_CarryRecords, ref != 0: the id of the event ref points to,
    ttl, hasValue, owner, value, spec, data) and the used AP events (he_ApEvents with apIncome, cost or a name). The
    reader is 0x51fb90. Returns 1, 0 when a write fails */
-static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
+static int ls_WriteEvent(VFSFILE *f, HEEVENT *job) {
   int k;
   int zero;
 
   LS_W(&job->kind, 1)
   LS_W(&job->id, 4)
-  LS_W(&job->chr, 2)
-  LS_W(&job->netId, 4)
-  LS_W(&job->from, 4)
-  LS_W(job->words14, 0x30)
+  LS_W(&job->charId, 2)
+  LS_W(&job->charNetId, 4)
+  LS_W(&job->fromId, 4)
+  LS_W(job->words, 0x30)
   LS_W(&job->start, 0xe)
   LS_W(&job->end, 0xe)
   LS_W(&job->workClock, 0xe)
@@ -1113,15 +1113,15 @@ static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
 }
 /* the port's: a message box (he.c he_Notice) is made only where its player plays, so it is this machine's: in the
    local trailer */
-static int ls_IsLocalEvent(const AIJOB *job) { return job->kind == HE_MESSAGEBOX; }
+static int ls_IsLocalEvent(const HEEVENT *job) { return job->kind == HE_MESSAGEBOX; }
 
 static int ls_EventIdCmp(const void *a, const void *b) {
-  unsigned int i = (*(AIJOB *const *)a)->id, j = (*(AIJOB *const *)b)->id;
+  unsigned int i = (*(HEEVENT *const *)a)->id, j = (*(HEEVENT *const *)b)->id;
 
   return i < j ? -1 : i > j;
 }
 /* the used records of he_Evts that are shared (local 0) or this machine's (local 1), by their ids: their count */
-static int ls_EventsById(AIJOB **out, int local) {
+static int ls_EventsById(HEEVENT **out, int local) {
   int i, n = 0;
 
   for (i = 0; i < HE_ALL_EVENTS; i++)
@@ -1132,7 +1132,7 @@ static int ls_EventsById(AIJOB **out, int local) {
 }
 
 int ls_WriteEventTables(VFSFILE *f) {
-  static AIJOB *jobs[HE_ALL_EVENTS];
+  static HEEVENT *jobs[HE_ALL_EVENTS];
   int i;
   int n;
 
@@ -1387,7 +1387,7 @@ static int ls_WriteGameTicks(VFSFILE *f) {
 static void ls_ReadGameTicks(VFSFILE *h) {
   char tag[sizeof(ls_TicksTag)];
   unsigned ticks;
-  AIJOB *j;
+  HEEVENT *j;
 
   if (LS_RD(tag, sizeof(tag)) && memcmp(tag, ls_TicksTag, sizeof(tag)) == 0 && LS_RD(&ticks, sizeof(ticks))) {
     tb_GameTicks = ticks;
@@ -1544,7 +1544,7 @@ static int ls_WriteNoBookmarks(VFSFILE *f) {
 }
 
 static int ls_WriteLocal(VFSFILE *f) {
-  static AIJOB *boxes[HE_ALL_EVENTS];
+  static HEEVENT *boxes[HE_ALL_EVENTS];
   LSLOCAL l;
   AICHAR *c;
   long start = vfs_ftell(f);
@@ -2838,7 +2838,7 @@ int ls_ReadStatistics(VFSFILE *f) {
 
 int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
 /* 0x51fb90, the load game step that reads the event tables (the counterpart of ls_WriteEventTables): the count
-   and then each of the n used AIJOB records of he_Evts (kind, id, chr, netId, from, the 12 words, the three
+   and then each of the n used HEEVENT records of he_Evts (kind, id, chr, netId, from, the 12 words, the three
    clocks, stage, opts, the eight ids from version 0x1002f, the text's size and buffer (mem_Alloc "messagebox")
    or 0, and the kind-specific block +0xac: the kind 0xc gets a 0x58-byte "f3_alwin_t:d" record at +0xbc, the
    kind 0xd -1 in it and, for stage 6, the byte +0xd0 = 0); the records flagged 8 go to he_QuickList; then the
@@ -2848,8 +2848,8 @@ int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
 /* one record of the event table into a free record of its kind's pool (he.c he_FreeRecord), dropped when that is
    full: listed in he_QuickList when flagged 8, counted */
 static int ls_ReadEvent(VFSFILE *f, int size2) {
-  static AIJOB read;
-  AIJOB *rec = &read;
+  static HEEVENT read;
+  HEEVENT *rec = &read;
   HEEVENTTEXT text = {0, 0};
   char *tb;
 
@@ -2857,10 +2857,10 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
 
   LS_R(&rec->kind, 1)
   LS_R(&rec->id, 4)
-  LS_R(&rec->chr, 2)
-  LS_R(&rec->netId, 4)
-  LS_R(&rec->from, 4)
-  LS_R(rec->words14, 0x30)
+  LS_R(&rec->charId, 2)
+  LS_R(&rec->charNetId, 4)
+  LS_R(&rec->fromId, 4)
+  LS_R(rec->words, 0x30)
   LS_R(&rec->start, 0xe)
   LS_R(&rec->end, 0xe)
   LS_R(&rec->workClock, 0xe)
@@ -3142,7 +3142,7 @@ int ls_FixupAfterLoad(void) {
   int i, saved, v;
   AICHAR *c;
   AIOBJ *o, *last;
-  AIJOB *j;
+  HEEVENT *j;
 
   ai_TownChar = gm_FindChar((int)ai_TownChar);
   if (ai_TownChar == 0)
@@ -3237,7 +3237,7 @@ int ls_FixupAfterLoad(void) {
       if (bld != 0)
         he_ShowConstruction(j);
     } else if (j->kind == HE_TRANSPORT) {
-      o = gm_FindObjectInst(j->from);
+      o = gm_FindObjectInst(j->fromId);
       if (o != 0)
         o->cart.job24 = j;
     } else if (j->kind == HE_SENSENMANN) {

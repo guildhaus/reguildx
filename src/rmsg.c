@@ -864,13 +864,13 @@ int ai_MsgGainAp3to5Type21(G14MSG *m) {
 
 int ai_MsgCartFillDropType22(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n, r;
   unsigned char v;
   AIOBJ *os[8];
-  AIJOB *js[8];
+  HEEVENT *js[8];
   char buf[0x200];
 
   n = 0;
@@ -920,12 +920,12 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
 
 int ai_MsgJobTime(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIOBJ *e;
   AIBLD *w, *u;
   int n, r, s;
-  AIJOB *js[8];
+  HEEVENT *js[8];
   AIOBJ *os[8];
   char buf[0x200];
 
@@ -977,12 +977,12 @@ int ai_MsgJobTime(G14MSG *m) {
 
 int ai_MsgJobEndPlayerType24(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n;
   AIOBJ *os[8];
-  AIJOB *js[8];
+  HEEVENT *js[8];
   char buf[0x800];
 
   n = 0;
@@ -1026,12 +1026,12 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
 
 int ai_MsgJobEndPayType25(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n, v;
   float k;
-  AIJOB *js[8];
+  HEEVENT *js[8];
   AIOBJ *os[8];
   char buf[0x200];
 
@@ -1081,12 +1081,12 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
 
 int ai_MsgJobBothEndsType26(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n, s;
   AIOBJ *os[8];
-  AIJOB *js[8];
+  HEEVENT *js[8];
   char buf[0x200];
 
   n = 0;
@@ -1126,12 +1126,12 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
 /* 0x4b9630, message 0x27: as 0x26 (0x4b9420), without any check against item 0x290 */
 int ai_MsgJobBothEndsType27(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n, s;
   AIOBJ *os[8];
-  AIJOB *js[8];
+  HEEVENT *js[8];
   char buf[0x200];
 
   n = 0;
@@ -1176,13 +1176,13 @@ int ai_MsgUnusedSlot(G14MSG *m) {
 
 int ai_MsgJobEndDateType29(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n;
   AITIME t;
   AIOBJ *os[8];
-  AIJOB *js[8];
+  HEEVENT *js[8];
   char buf[0x200];
 
   n = 0;
@@ -1231,12 +1231,12 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
 
 int ai_MsgJobEndValueType2a(G14MSG *m) {
   AICHAR *c;
-  AIJOB *j;
+  HEEVENT *j;
   AIOBJ *o;
   AIBLD *w, *u;
   int n, s;
   AIOBJ *os[8];
-  AIJOB *js[8];
+  HEEVENT *js[8];
   char buf[0x200];
 
   n = 0;

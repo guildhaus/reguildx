@@ -5,7 +5,7 @@
 
 #include "am.h"
 
-/* G14MSG, the argument of the callbacks: ai_types.h (the random-message event 0x42 holds one, AIJOB.msg) */
+/* G14MSG, the argument of the callbacks: ai_types.h (the random-message event 0x42 holds one, HEEVENT.msg) */
 
 struct GMDATE;
 void gm_ClockToDate(struct AITIME *c, struct GMDATE *out); /* 0x4fe2c0 */

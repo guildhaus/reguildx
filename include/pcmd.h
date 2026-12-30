@@ -15,7 +15,7 @@
 struct AIBLD;
 struct AICHAR;
 struct AIOBJ;
-struct AIJOB;
+struct HEEVENT;
 struct G17SYSMSG;
 
 #define PCMD_KEEP (-1) /* a requested setting that stays as it is */
@@ -103,10 +103,10 @@ int pcmd_TownBuyout(struct AIBLD *bld);
    (sim_BindWatchHere): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
    with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
    first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
-int pcmd_BindWatch(struct AIJOB *watch, int attack, int attacker);
+int pcmd_BindWatch(struct HEEVENT *watch, int attack, int attacker);
 /* pcmd_BindWatch's rule applied in place, for an attack of a shared kind that every machine runs at one point
    (he_c.c he_WatchCatchesHere): 0 bound, -1 refused */
-int sim_BindWatchHere(struct AIJOB *watch, int attack, int attacker);
+int sim_BindWatchHere(struct HEEVENT *watch, int attack, int attacker);
 
 /* a watch's post (seam C; the selection's sv.c sv_SendSelectedToBuilding) in place of the whole record's
    cm_SendExSetHE, which could wipe a claim: the parts of set (HE_PATROL_SET_*): the stage (HE_STAGE_ENDED or
@@ -115,18 +115,18 @@ int sim_BindWatchHere(struct AIJOB *watch, int attack, int attacker);
    none), the release of the bound attack; bit k of drop clears patrolGuards[k]. A step that sets the stage, end,
    step or round or releases applies only while the watch's patrolWait is still the one it was computed from, the
    issuer's at the call. The send slot, -1: none (also for a value out of its range) */
-int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds, int step,
+int pcmd_PatrolStep(struct HEEVENT *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds, int step,
                     int round, int drop, const int *way);
 /* pcmd_PatrolStep's step applied in place, for the run of a watch, a shared kind that every machine runs at one
    point (he_person.c he_AllocPatrol, he_RunPatrol): 0 applied, -1 refused or out of its range */
-int sim_PatrolStepHere(struct AIJOB *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds,
+int sim_PatrolStepHere(struct HEEVENT *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds,
                        int step, int round, int drop, const int *way);
 
 /* the windows' move of the character worker into the job job or, job 0, out of his job (sv.c sv_SendToJob, the
    member list, the orders of the selection, the training): on arrival every machine moves him (sv.c sv_SetJobHere);
    refused unless the issuer owns the worker's building (he leads him) and the building of the job, a kind the windows
    give (production, mining, the deposits, the guild's attack). The send slot, -1: none */
-int pcmd_JobMove(struct AICHAR *worker, struct AIJOB *job);
+int pcmd_JobMove(struct AICHAR *worker, struct HEEVENT *job);
 
 /* the personnel book's (staff HE_HIRE_APPRENTICE, the type's apprentices) or the mercenary book's
    (HE_HIRE_MERCENARY) hire of a worker for the applicant row (0 .. HE_HIRE_ROWS - 1) of bld, who walks to the
@@ -146,20 +146,20 @@ int pcmd_BookSpending(int kind, int amount);
    HE_QUESTION_ANSWERED + the answer and its end to the clock; refused unless the record is a question (world.zig
    Question) for the issuer's character and still in that stage, its asking one (a second or late answer). The send
    slot, -1: none (also for an answer that is none of HE_ANSWER_*) */
-int pcmd_EventAnswer(struct AIJOB *ev, int stage, int answer);
+int pcmd_EventAnswer(struct HEEVENT *ev, int stage, int answer);
 
 /* the courtship window's buttons (lcamt.c ai_CourtshipWindow): the gift 0 .. 2 of the issuer's courtship ev's round,
    or -1 the close button. On arrival every machine, while the round still waits for its gift (HE_COURTSHIP_ROUNDS,
    pairDrawn), takes the gift's price from the issuer, counts its rounds (HE_COURTSHIP_GIFT_*; the gift that reaches
    the rounds makes the courtship due HE_COURTSHIP_GIFT_MINUTES on) and closes the round; refused unless the issuer
    courts in ev and has the price. The send slot, -1: none (also for another gift) */
-int pcmd_CourtshipGift(struct AIJOB *ev, int gift);
+int pcmd_CourtshipGift(struct HEEVENT *ev, int gift);
 /* the mistress window's buttons (lc.c ai_MistressAffairWindow) on the lover event ev the issuer keeps: its end (the
    stage HE_LOVER_ENDING, due now), and once a year the affair against her (the stage HE_LOVER_AFFAIR, for
    HE_LOVER_AFFAIR_COST action points); both stamp the year. Refused once the affair is no longer running (an affair
    still ends). The send slot, -1: none */
-int pcmd_LoverEnd(struct AIJOB *ev);
-int pcmd_LoverAffair(struct AIJOB *ev);
+int pcmd_LoverEnd(struct HEEVENT *ev);
+int pcmd_LoverAffair(struct HEEVENT *ev);
 
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only in a game whose host
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level

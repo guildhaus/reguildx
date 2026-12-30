@@ -3642,7 +3642,7 @@ int cm_FightStartDialog(CMPARTY *a) {
   int b1, b2, b3, b4;
   AIBLD *place, *home;
   float fv;
-  AIJOB *job;
+  HEEVENT *job;
   void *bld;
 
   win = d2_OpenForm(0, 0, "cutscenes\\combat_start");

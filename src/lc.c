@@ -260,8 +260,8 @@ int lc_ProductionRefusal(AIOBJ *store, int good) {
   return 0;
 }
 
-AIJOB *lc_ProductionJob(AIBLD *bld, AIOBJ *store, int good) {
-  AIJOB *job;
+HEEVENT *lc_ProductionJob(AIBLD *bld, AIOBJ *store, int good) {
+  HEEVENT *job;
   AIMSG msg;
   int slot;
 
@@ -288,7 +288,7 @@ AIJOB *lc_ProductionJob(AIBLD *bld, AIOBJ *store, int good) {
   slot = cm_SendLongMessage(&msg);
   while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
     sv_RunFrame(0, 0x20007);
-  job = (AIJOB *)cm_GetSlotValue(slot);
+  job = (HEEVENT *)cm_GetSlotValue(slot);
   ai_CampaignStep(0x20, 0, 0, 0);
   return job;
 }
@@ -323,7 +323,7 @@ int ai_ProductionWindow(AIBLD *bld) {
   AIOBJ *room;
   AIOBJ *store;
   AIOBJ *item;
-  AIJOB *job;
+  HEEVENT *job;
   int i;
   LCPRODCOL *col;
 
@@ -381,7 +381,7 @@ int ai_ProductionWindow(AIBLD *bld) {
             if (sv_MemberLines_list[i].chr == 0xffff)
               break;
             job = ai_Chars[sv_MemberLines_list[i].chr].job;
-            if (job != 0 && job->kind == HE_PRODUKTION && job->from == bld->id &&
+            if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
                 (ai_Chars[sv_MemberLines_list[i].chr].flags1c8 & AI_CHF_SENT_HOME) == 0 &&
                 job->prodGood == ai_ProdColumns_arr[c].good)
               ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
@@ -484,7 +484,7 @@ struct D3VECTOR;
    argument is not read */
 void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
   AIBLD *bld;
-  AIJOB *job;
+  HEEVENT *job;
   int c;
   int k;
   int j;
@@ -619,7 +619,7 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
                           int mode) {
   LCPRODCOL *t;
   AIBLD *bld;
-  AIJOB *job;
+  HEEVENT *job;
   int c;
   int k;
   int j;
@@ -1219,7 +1219,7 @@ void ai_LayoutMarketGoodsList(int view, int part, int pointer, AIBLD *bld) {
 void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
                      unsigned char side, AIBLD *bld) {
   D2WIN *win;
-  AIJOB *job;
+  HEEVENT *job;
   AIBTYPE *bt;
   int style;
   int value;
@@ -2746,7 +2746,7 @@ void ai_GameFrame(void) {
    (the record, +2, the text 0x631090) reports it; the errors 0x62b1d8 / 0x62b198 go to 0x4222b0 */
 
 void lc_PlayerInJail(void) {
-  AIJOB *b;
+  HEEVENT *b;
   AIBLD *it;
   AIOBJ *r;
 
@@ -3054,7 +3054,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
   AIOBJ *store;
   AIOBJ *res;
   AIOBJ *item;
-  AIJOB *job;
+  HEEVENT *job;
   LCPRODCOL *col;
   int win;
   int ncols;
@@ -3114,11 +3114,11 @@ int ai_SearchResourceWindow(AIBLD *bld) {
               break;
             if (c == 0) {
               job = ai_Chars[sv_MemberLines_list[i].chr].job;
-              if (job != 0 && job->kind == HE_NEUE_VORKOMMEN_SUCHEN && job->from == bld->id)
+              if (job != 0 && job->kind == HE_NEUE_VORKOMMEN_SUCHEN && job->fromId == bld->id)
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
             } else {
               job = ai_Chars[sv_MemberLines_list[i].chr].job;
-              if (job != 0 && job->kind == HE_VORKOMMEN_SUCHEN && job->from == bld->id &&
+              if (job != 0 && job->kind == HE_VORKOMMEN_SUCHEN && job->fromId == bld->id &&
                   job->prodGood == ai_ProdColumns_arr[c].good)
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
             }
@@ -3143,7 +3143,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             slot = cm_SendLongMessage(&msg);
             while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x20007);
-            job = (AIJOB *)cm_GetSlotValue(slot);
+            job = (HEEVENT *)cm_GetSlotValue(slot);
           }
         } else {
           snd_PlayFavourComment();
@@ -3166,7 +3166,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             slot = cm_SendLongMessage(&msg);
             while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x20007);
-            job = (AIJOB *)cm_GetSlotValue(slot);
+            job = (HEEVENT *)cm_GetSlotValue(slot);
           }
         }
         if (job == 0)
@@ -3259,7 +3259,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
   AIOBJ *store;
   AIOBJ *res;
   AIOBJ *item;
-  AIJOB *job;
+  HEEVENT *job;
   int win;
   int ncols;
   int any;
@@ -3315,7 +3315,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
             if (sv_MemberLines_list[i].chr == 0xffff)
               break;
             job = ai_Chars[sv_MemberLines_list[i].chr].job;
-            if (job != 0 && job->kind == HE_ABBAU && job->from == bld->id &&
+            if (job != 0 && job->kind == HE_ABBAU && job->fromId == bld->id &&
                 job->prodGood == ai_ProdColumns_arr[c].good)
               ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
           }
@@ -3342,7 +3342,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
           slot = cm_SendLongMessage(&msg);
           while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
-          job = (AIJOB *)cm_GetSlotValue(slot);
+          job = (HEEVENT *)cm_GetSlotValue(slot);
         }
         for (i = 0; i < 0x20; i++) {
           if (sv_MemberLines_list[i].chr == 0xffff)
@@ -3425,7 +3425,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
   AIOBJ *room;
   AIOBJ *store;
   AIOBJ *item;
-  AIJOB *job;
+  HEEVENT *job;
   AIGOOD *g;
   LCPRODCOL *col;
   struct AIOBJ *target;
@@ -3481,7 +3481,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
               if (sv_MemberLines_list[i].chr == 0xffff)
                 break;
               job = ai_Chars[sv_MemberLines_list[i].chr].job;
-              if (job != 0 && job->kind == HE_PRODUKTION && job->from == bld->id &&
+              if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
                   job->prodGood == ai_ProdColumns_arr[c].good)
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
             }
@@ -3510,7 +3510,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
               slot = cm_SendLongMessage(&msg);
               while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
                 sv_RunFrame(0, 0x20007);
-              job = (AIJOB *)cm_GetSlotValue(slot);
+              job = (HEEVENT *)cm_GetSlotValue(slot);
             }
             for (i = 0; i < 0x20; i++) {
               if (sv_MemberLines_list[i].chr == 0xffff)
@@ -3885,7 +3885,7 @@ int ai_BreakInCallback(char *place, char *same) {
   AICHAR **ch;
   int *dst;
   int base;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIBLD *bld;
 
   (void)same;
@@ -3930,7 +3930,7 @@ int ai_BreakInCallback(char *place, char *same) {
         cm_SendLongMessage(&msg);
       }
       sv_ClearSelection();
-      ev = (AIJOB *)1; /* the result: the ambush was ordered */
+      ev = (HEEVENT *)1; /* the result: the ambush was ordered */
       sv_PopRequest = 1;
     } else if (d2_PointerObj == cancel)
       sv_PopRequest = 1;
@@ -3969,7 +3969,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
   int base;
   int n;
   AICHAR **ch;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIBLD *bld;
 
   (void)place;
@@ -4075,7 +4075,7 @@ int ai_BribeCallback(AIBLD *place, AIBLD *target) {
   int cancel;
   int base;
   int i;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   (void)place;
   if (target == 0)
@@ -4187,7 +4187,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   AIBTYPE *type;
   AIBLD *bld;
   AIOBJ *o;
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *ch;
 
   (void)place;
@@ -4636,7 +4636,7 @@ void ai_CarpenterContact(AIBLD *bld, AIOBJ *room) {
 /* 0x595480, the search window of a building ("HANDEL\HANDEL_SUCHEN", frame texts 0x70f / 0x741, title 0x17fe):
    the goods the building's people can search for (0x1c4 .. 0x1c6; type class 0x20: 0x2af, with level 2 also
    0x2b0; class 0x1f: 0x293 .. 0x295; class 8 or level 1: the first two) as picture buttons, each captioned
-   with the searches running (the search events 0x14 of the building, AIJOB.groupSize / groupGood: 1 the text 0x17ff, more
+   with the searches running (the search events 0x14 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x17ff, more
    0x1800, none the good's name), next to the store's goods list. A click on a good posts the search message
    0x14 (the good, the room object, up to six selected characters) and waits for its slot; no selected
    character gives the text 0x1801. Nothing when the building's character is busy (sv_CheckCharacterFlag) */
@@ -4658,7 +4658,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
   int id;
   int picked;
   AIBTYPE *type;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   goods[0] = 0x1c4;
   goods[1] = 0x1c5;
@@ -4789,7 +4789,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
 }
 /* 0x595a00, the second search window of a building (as ai_TradeSearchWindow: "HANDEL\HANDEL_SUCHEN", frame
    texts 0x70f / 0x741, title 0x1806): always the three goods 0x1c1 .. 0x1c3 as picture buttons, captioned with
-   the searches running (the search events 0x15 of the building, AIJOB.groupSize / groupGood: 1 the text 0x1807, more 0x1808,
+   the searches running (the search events 0x15 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x1807, more 0x1808,
    none the good's name). A click on a good posts the search message 0x15 (AIMSG.goodsOrder's count and good, the
    room object in arg[2] where 0x14 has it in arg[1], up to six selected characters) and waits for its slot; no selected character gives the text 0x1801.
    Nothing when the building's character is busy (sv_CheckCharacterFlag) */
@@ -4809,7 +4809,7 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
   int slot;
   int id;
   int picked;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   goods[0] = 0x1c1;
   goods[1] = 0x1c2;
@@ -5287,7 +5287,7 @@ void ai_FeastContact(AIBLD *bld, AIOBJ *room) {
    the whole record, stamped first, which could undo a day's round its run had counted meanwhile. The relation goes
    once the affair is done */
 
-void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
+void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, HEEVENT *ev) {
   int win;
   int visit;
   int affair;
@@ -5410,7 +5410,7 @@ void ai_MistressWindow(AIBLD *bld) {
   int evIds[4];   /* their pair events */
   int enabled[4]; /* the event's stage is 0 */
   AMOUNTCFG cfg;
-  AIJOB *ev;
+  HEEVENT *ev;
   AICHAR *pick;
   char prompt[0x40];
   char title[0x40];
@@ -5563,7 +5563,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
   int slider;
   int title;
   AICHAR *ch;
-  AIJOB *exam; /* a pending exam event 0x26 of the player */
+  HEEVENT *exam; /* a pending exam event 0x26 of the player */
   float served;
   AITIME left;
   char text[0x100];
@@ -6551,7 +6551,7 @@ void ai_StammtischJoinWindow(AIBLD *bld, AIOBJ *table) {
 
 void ai_OpenStammtisch(AIBLD *bld, AIOBJ *room) {
   AIOBJ *rec;
-  AIJOB *b;
+  HEEVENT *b;
 
   rec = gm_Query(room->list, 1, 0, ob_STAMMTISCH);
   if (rec != 0) {
@@ -6590,7 +6590,7 @@ void ai_DarkCornerMenu(AIBLD *bld, AIOBJ *room, AIOBJ *corner) {
   int half;
   int x;
   int found;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   vals[0] = 0;
   vals[1] = 0;
@@ -7431,7 +7431,7 @@ void gm_SortCharsByName(int n, int *ids, int flag);
    the borrower's record counts it as repaid (AIPLAYERREC.loansRepaid), the bank's owner gets the news 0x18d8 unless it
    is of kind 5, and the loan event is freed. The port's: the loan ends on every machine by its post (lc_RepayLoan),
    which the window waits for, so that the list it rebuilds no longer holds it */
-void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
+void ai_RepayLoan(AIBLD *bank, HEEVENT *loan) {
   char text[0x400];
   AICHAR *borrower;
   int handle;
@@ -7452,7 +7452,7 @@ void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
 /* the port's: the loan `loan` of the bank bank paid back by its borrower: the sum moved, booked as repaid, the news
    0x18d8 to a human owner and the loan ended (stage -1) on every machine. Returns the end's slot, -1 for a loan
    already ended */
-int lc_RepayLoan(AIBLD *bank, AIJOB *loan) {
+int lc_RepayLoan(AIBLD *bank, HEEVENT *loan) {
   char news[0x200];
   AICHAR *borrower = gm_FindChar(loan->loanPartner);
   AICHAR *owner = &ai_Chars[bank->owner];
@@ -7471,7 +7471,7 @@ typedef struct
     CREDITLISTROW { /* a row of the credit list window (ai_CreditListWindow) */
   int child; /* 0x0, the row's child window (d2_CreateChildWindow), -1: none */
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
-  AIJOB *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
+  HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
 /* 0x59b160, the money lender's credit list "locations\geldleihe\geldleihe_Kreditaufnehmen" of the bank bank
    (1224 B): the form with the paddings 0x18, the text 0x18c9 (the object name of the home town's money good);
@@ -7497,7 +7497,7 @@ void ai_CreditListWindow(AIBLD *bank) {
   int repayCtl;
   int out[4];
   CREDITLISTROW rows[9];
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   int rebuild;
   int full;
   int rowW;
@@ -7636,7 +7636,7 @@ void ai_BorrowerLoansWindow(AIBLD *bank, int borrower) {
   int rowH;
   int win;
   int rowW;
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   CREDITLISTROW rows[9];
   int rebuild;
   int n;
@@ -7760,7 +7760,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
    borrower's row ai_BorrowerLoansWindow (then the list is rebuilt); a right click closes it */
 void ai_CreditGiverWindow(AIBLD *bank) {
   CREDITLISTROW rows[16];
-  AIJOB *loans[16];
+  HEEVENT *loans[16];
   int buttons[8];
   int borrowers[16];
   int bar;
@@ -8484,7 +8484,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
   LCEXCHROW bankRows[16];
   LCEXCHROW townRows[16];
   char text[8];
-  AIJOB *payment;
+  HEEVENT *payment;
   int feesButton;
   int exchangeButton;
   int buttons[8];
@@ -9551,7 +9551,7 @@ void ai_RunObjectRoom(AIOBJ *room) {
 typedef struct
     LCSALEROW { /* a row of ai_BuyBuildingWindow's list: a building offered for sale */
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
-  AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
+  HEEVENT *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
@@ -9604,8 +9604,8 @@ typedef struct
 typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
-  AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
+  HEEVENT *
+      job; /* 0x04, its running transport order (event 0xf, HEEVENT.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */

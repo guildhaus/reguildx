@@ -14,7 +14,7 @@ struct D3SM;
 #include <stdlib.h>
 #include "he.h"
 void he_NoHandlerB(
-    struct AIJOB *
+    struct HEEVENT *
         ev); /* unlinked, defined at the end of the unit: the empty handler of the event types without one */
 #include "he_b.h"
 #include "hmt_types.h"
@@ -54,14 +54,14 @@ struct G15PLANT;
 struct HMTSONG;
 struct AITIME;
 
-/* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
+/* one of the ten 16-byte slots of the walk event 0x7a at the tail's +0x00 (he_StartWalk clears them) */
 typedef struct
     HEDETECT { /* he_DetectAttack's question and answer (he_RunRobbery builds it on its stack) */
   struct AIBLD *bld; /* 0x0, the building attacked */
   float
       range; /* 0x4, how near a watch character has to stand to see it (5000.0f) */
-  AIJOB *ev;    /* 0x8, the attack event */
-  AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
+  HEEVENT *ev;    /* 0x8, the attack event */
+  HEEVENT *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
 typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
@@ -201,15 +201,15 @@ typedef struct
       [0x24]; /* 0x95, the second office (the same texts, + secondOffice) */
 } HERANKLINE;
 #pragma pack(pop)
-void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
+void he_FreeEventNow(HEEVENT *r); /* 0x56f040 */
 
-/* 0x568aa0, ends every started loan event 0x23 (he_EndEventNow) whose partner (AIJOB.loanPartner, the other party's
+/* 0x568aa0, ends every started loan event 0x23 (he_EndEventNow) whose partner (HEEVENT.loanPartner, the other party's
    netId) is the character c: gm_ReleaseCharacter calls it before the character is released. The original's test
    of the copy marks (opts & 3) picked the active copy; a shared record is every machine's, without marks */
 
 void he_EndLoansWith(AICHAR *rec) {
   AICHAR *c = rec;
-  AIJOB *e;
+  HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_KREDIT); e != 0; e = he_NextEvent()) {
     if (e->loanPartner == (int)c->netId)
@@ -224,7 +224,7 @@ float gm_MeanLiking(int c, int n, int *ids);
    the rate +0xc4 is (gm_MeanLiking (+8, 8, +0x8c) - 0.5) * 0.25 and the counter +0xc8 is 0; every character whose job +0x17c is
    this event joins the group of the building +0xb8; the next run is one minute ahead */
 
-void he_AllocExtraction(AIJOB *e) {
+void he_AllocExtraction(HEEVENT *e) {
   AIBLD *b;
   AICHAR *rec;
   double d;
@@ -235,7 +235,7 @@ void he_AllocExtraction(AIJOB *e) {
   e->end = e->start;
   e->extractionWorkTime = (float)v;
   e->workClock = e->start;
-  d = gm_MeanLiking(e->chr, 8, e->ids) - 0.5;
+  d = gm_MeanLiking(e->charId, 8, e->ids) - 0.5;
   e->extractionMinutes = 0;
   e->extractionRate = (float)(d * 0.25);
   b = gm_FindBuildingById(e->extractionBld);
@@ -257,7 +257,7 @@ void he_AllocExtraction(AIJOB *e) {
    owner gets the news 0x1bb7 ("_NACHRICHTEN_HS_07"), the characters leave the group and the event is freed; workClock
    takes the due clock, which moves 5 seconds on. Stage 2 goes back to 1 while workers are left, else the characters
    leave the building's group and the event is freed (stage -1 when the building is gone); -1 / -2 free it too */
-void he_RunExtraction(AIJOB *ev) {
+void he_RunExtraction(HEEVENT *ev) {
   AIBLD *bld;
   float factor;
   float amount;
@@ -321,7 +321,7 @@ void he_RunExtraction(AIJOB *ev) {
         if (stock == 0) {
           txt_Format(text, TXT_NEV_VORKOMMEN_ERSCHOEPFT,
                      ev->extractionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
-          he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_07");
+          he_NoticeQuickjump(ai_Chars[ev->charId].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_07");
           for (i = 0; i < 768; i++) {
             if (ai_Chars[i].job == ev)
               he_ErrandMoveOut(ev, &ai_Chars[i]);
@@ -371,8 +371,8 @@ void he_RunExtraction(AIJOB *ev) {
 }
 /* 0x5690c0, the allocation handler of the production event ("he_AllocProduktion()"): the building (0xbc) and the good (0xac) are taken; both clocks (0x52 / 0x60) are the start clock (0x44), the amount (0xb4 / 0xb8) is the good's work time (its record's 0x22), due 1 unit later; the state 0xc4 = -1 and 0xc8 = 0; every character whose job (0x17c) is this event moves to the building's group; the rate 0xcc = (the owner's mean liking - 0.5) * 0.25 and 0xd4 = 1.0; an unset owner (chr 0xffff) with a found building prints the debug text */
 
-void he_AllocProduktion(AIJOB *ev) {
-  AIJOB *p = ev;
+void he_AllocProduktion(HEEVENT *ev) {
+  HEEVENT *p = ev;
   char buf[0x200];
   AIBLD *b;
   AIGOOD *g;
@@ -380,7 +380,7 @@ void he_AllocProduktion(AIJOB *ev) {
   AICHAR *rec;
   float v;
 
-  if (ev->chr == 0xffff) {
+  if (ev->charId == 0xffff) {
     o = (int)gm_FindBuildingById(p->productionBld);
     if (o != 0)
       txt_Format(buf, (intptr_t)"he_AllocProduktion(): geb:%G", o);
@@ -400,7 +400,7 @@ void he_AllocProduktion(AIJOB *ev) {
     if (rec->job == ev)
       sv_MoveToGroup(b, 0, rec->id, ev);
   }
-  p->productionRate = (gm_MeanLiking(ev->chr, 8, ev->ids) - 0.5) * 0.25;
+  p->productionRate = (gm_MeanLiking(ev->charId, 8, ev->ids) - 0.5) * 0.25;
   p->productionStaff = 1.0f;
 }
 
@@ -409,7 +409,7 @@ int he_HasEvent9f(AICHAR *a);
 /* cm.c cm_ExMakeGoods' refusal kind of a slot: the inputs or the room missing */
 #define HE_SLOT_NO_INPUTS 8
 
-/* what the make or order of the slot `slot` did, as AIJOB.productionSlot keeps it (he.h HE_PRODUCTION_SENT) */
+/* what the make or order of the slot `slot` did, as HEEVENT.productionSlot keeps it (he.h HE_PRODUCTION_SENT) */
 static int he_ProductionSent(int slot) {
   if (cm_GetSlotState(slot) != CM_SLOT_REFUSED)
     return HE_PRODUCTION_SENT;
@@ -423,7 +423,7 @@ static void he_DropNewsOf(int from) {
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++)
-    if (he_Evts[i].kind == HE_MESSAGEBOX && he_Evts[i].from == from) {
+    if (he_Evts[i].kind == HE_MESSAGEBOX && he_Evts[i].fromId == from) {
       he_FreeEvent(&he_Evts[i]);
       return;
     }
@@ -444,8 +444,8 @@ static void he_DropNewsOf(int from) {
    (cm_SendMakeGoods); without units and the good no longer in the store, the good is ordered (cm_SendExSellObject).
    A shortage reports as above (once), stops the smoke and waits 5 minutes. Stage 2 goes back to 1 while workers are
    left, else the workers leave the building's group, the smoke stops and the event is freed; -1 / -2 free it */
-void he_RunProduktion(AIJOB *ev) {
-  AIJOB *p = ev;
+void he_RunProduktion(HEEVENT *ev) {
+  HEEVENT *p = ev;
   AIBLD *bld;
   AIOBJ *store;
   float f;
@@ -468,7 +468,7 @@ void he_RunProduktion(AIJOB *ev) {
   int units;
 
   name[0] = 0;
-  if (ev->chr == 0xffff) {
+  if (ev->charId == 0xffff) {
     bld = gm_FindBuildingById(p->productionBld);
     if (bld != 0)
       txt_Format(buf, (intptr_t)"he_RunProduktion(): geb:%G", bld);
@@ -761,7 +761,7 @@ void he_RunProduktion(AIJOB *ev) {
 /* 0x56a100, the allocation handler of a search event 8 / 9: both clocks (end and workClock) start at the event's
    start clock, and the end is a random 0 .. 59 minutes later (kind 4) */
 
-void he_AllocDepositSearch(AIJOB *e) {
+void he_AllocDepositSearch(HEEVENT *e) {
   e->end = e->start;
   e->workClock = e->start;
   gm_AddTime(&e->end, 4, util_Random(0x3c), 0);
@@ -772,8 +772,8 @@ void he_AllocDepositSearch(AIJOB *e) {
    handed to the event's store (cm_SendExSellObject from nobody), the building's owner gets the news 0x1bb8
    ("_NACHRICHTEN_HS_08"), the workers join the building's group and the event is freed; -1 / -2 send the workers off
    and free it */
-void he_RunDepositSearch(AIJOB *ev) {
-  AIJOB *s = ev;
+void he_RunDepositSearch(HEEVENT *ev) {
+  HEEVENT *s = ev;
   AIBLD *bld;
   char text[0x200];
   AIGOOD *g;
@@ -823,7 +823,7 @@ void he_RunDepositSearch(AIJOB *ev) {
 /* 0x56a360, the allocation handler of the search event 9: both clocks (end and workClock) start at the event's start
    clock, and the end is 7 hours and a random 30 .. 59 minutes later */
 
-void he_AllocNewDepositSearch(AIJOB *e) {
+void he_AllocNewDepositSearch(HEEVENT *e) {
   e->end = e->start;
   e->workClock = e->start;
   gm_AddTime(&e->end, 7, util_Random(0x1e) + 0x1e, 0);
@@ -837,8 +837,8 @@ void he_AllocNewDepositSearch(AIJOB *e) {
    (random(batch * 30) + batch * 30) times the workers of it to the event's store; the owner gets the news 0x1bb8
    ("_NACHRICHTEN_HS_08"). The workers join the building's group and the event is freed; -1 / -2 send the
    workers off and free it */
-void he_RunNewDepositSearch(AIJOB *ev) {
-  AIJOB *s = ev;
+void he_RunNewDepositSearch(HEEVENT *ev) {
+  HEEVENT *s = ev;
   AIBLD *bld;
   AIOBJ *src;
   int i;
@@ -922,8 +922,8 @@ void he_RunNewDepositSearch(AIJOB *ev) {
    the good and goes to stage 1; stage 1 frees the event once that panel's window was clicked on (gfx_ClickedForm, the
    id 0); -1 / -2 release the slot and free it */
 
-void he_RunNewOccurrenceMsg(AIJOB *ev) {
-  AIJOB *v = ev;
+void he_RunNewOccurrenceMsg(HEEVENT *ev) {
+  HEEVENT *v = ev;
   int good;
 
   switch (ev->stage) {
@@ -952,12 +952,12 @@ void he_RunNewOccurrenceMsg(AIJOB *ev) {
 }
 
 /* 0x56a7b0, the allocation handler of the trade event 0xb: when another event of the same kind already works for the same good (0xac) of another sender (0x10) this record is freed; else both clocks (0x52 / 0x60) are the start clock (0x44), due 1 unit later, the handles 0xe8 / 0xec = -1, and a move-goods message 0xf (AIMSG: type 0xf, to the character chr, fromId -1, the clock, the good (arg[0]), the buyer (from, arg[1]), the building (0xb0, arg[2]), the event id (0xa0)) is posted unless the flag 0xf1 is set (then due 1 + 0x1e later); modes 0xf0 = 4 when the character (0xb4) exists */
-void he_AllocTrade(AIJOB *ev) {
-  AIJOB *p = ev;
+void he_AllocTrade(HEEVENT *ev) {
+  HEEVENT *p = ev;
   AIMSG msg;
-  AIJOB *e2;
+  HEEVENT *e2;
 
-  for (e2 = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ev->from); e2 != 0;
+  for (e2 = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ev->fromId); e2 != 0;
        e2 = he_NextEvent()) {
     if (e2->cart == p->cart && e2->id != ev->id) {
       he_FreeEvent(ev);
@@ -972,11 +972,11 @@ void he_AllocTrade(AIJOB *ev) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TRANSPORT;
   msg.fromId = -1;
-  msg.to = ai_Chars[ev->chr].netId;
+  msg.to = ai_Chars[ev->charId].netId;
   msg.flags = 2;
   msg.time = ev->start;
   msg.arg[0] = p->cart;
-  msg.arg[1] = ev->from;
+  msg.arg[1] = ev->fromId;
   msg.arg[2] = p->tradeBld;
   msg.postingEvent = ev->id;
   if (gm_FindObjectInst(p->cart) != 0) {
@@ -1009,8 +1009,8 @@ void he_AllocTrade(AIJOB *ev) {
    @original the exits share one free (done) and one 5-minute wait (wait) by goto, the transport loop tests e == 0
    inside its body and the cart / building tests are two ifs: that flow graph lays the transport-match block out
    last, in front of the wait, as the original does */
-void he_RunTrade(AIJOB *ev) {
-  AIJOB *t = ev;
+void he_RunTrade(HEEVENT *ev) {
+  HEEVENT *t = ev;
   AIBLD *bld;
   int left;
   int n;
@@ -1023,7 +1023,7 @@ void he_RunTrade(AIJOB *ev) {
   int flags;
   AIMSG m;
   char buf[0x80];
-  AIJOB *e;
+  HEEVENT *e;
   AIOBJ *g;
   int i;
   int found;
@@ -1037,7 +1037,7 @@ void he_RunTrade(AIJOB *ev) {
   if (ev->stage == -2) {
     ev->stage = 0;
     /* the port's: the player the original's machine read is the character's home's (aishared.h) */
-    he_SetEventChar(ev, (ev->chr != 0xffff ? ai_HomePlayer(&ai_Chars[ev->chr]) : ai_FirstHomePlayer())->id);
+    he_SetEventChar(ev, (ev->charId != 0xffff ? ai_HomePlayer(&ai_Chars[ev->charId]) : ai_FirstHomePlayer())->id);
   }
   gm_FindById(0, &cart, 0, t->cart);
   gm_FindById(&bld, 0, 0, t->tradeBld);
@@ -1046,7 +1046,7 @@ void he_RunTrade(AIJOB *ev) {
     goto done;
   if (bld == 0)
     goto done;
-  for (e = he_FindEvent(2, 0, HE_TRANSPORT, 2, ev->chr);; e = he_NextEvent()) {
+  for (e = he_FindEvent(2, 0, HE_TRANSPORT, 2, ev->charId);; e = he_NextEvent()) {
     if (e == 0)
       break;
     if (e->transportCart == t->cart)
@@ -1186,7 +1186,7 @@ void he_RunTrade(AIJOB *ev) {
   if (t->tradeBld == -1) {
     AIBLD *home;
 
-    gm_FindById(&home, 0, 0, ev->from);
+    gm_FindById(&home, 0, 0, ev->fromId);
     t->tradeBld = home->id;
   }
   if (t->tradeDeferred != 0) {
@@ -1197,7 +1197,7 @@ void he_RunTrade(AIJOB *ev) {
   m.type = HE_TRANSPORT;
   m.fromId = -1;
   m.flags = 2;
-  m.to = ai_Chars[ev->chr].netId;
+  m.to = ai_Chars[ev->charId].netId;
   m.time = ai_Clock;
   m.cart = cart->objId;
   m.startBld = bld->id;
@@ -1224,8 +1224,8 @@ done:
    at the event's start clock, the end is one minute later, and the order's countdown words (wbc, limit, rounds)
    are cleared. The port's: not wbc, which nothing reads */
 
-void he_AllocBuildObject(AIJOB *ev) {
-  AIJOB *r = ev;
+void he_AllocBuildObject(HEEVENT *ev) {
+  HEEVENT *r = ev;
 
   ev->end = ev->start;
   ev->workClock = ev->start;
@@ -1234,7 +1234,7 @@ void he_AllocBuildObject(AIJOB *ev) {
   r->researchRounds = 0;
 }
 
-/* 0x56b3f0, the run handler of the research event 0xc (AIJOB.research*: researchBuyer .. researchSlot): stage 0, once due, orders the good it
+/* 0x56b3f0, the run handler of the research event 0xc (HEEVENT.research*: researchBuyer .. researchSlot): stage 0, once due, orders the good it
    researches (cm_SendExSellObject: the building +0xac as buyer, the good +0xb4, one piece) and keeps the send
    slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the objId of
    the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
@@ -1244,8 +1244,8 @@ void he_AllocBuildObject(AIJOB *ev) {
    0x20); here each minute counts one, so the event ends after 0x21 minutes.
    The port's: a shared kind, run in the events' region on every machine: the order in place, its answer taken in the
    run that sent it (stage 0 goes on as stage 1 at once) */
-void he_RunBuildObject(AIJOB *e) {
-  AIJOB *r = e;
+void he_RunBuildObject(HEEVENT *e) {
+  HEEVENT *r = e;
   AIOBJ *o;
 
   switch (e->stage) {
@@ -1303,11 +1303,11 @@ ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
    plots are searched in the scene 0 (ai_FindBauplaetze into tab), each checked against the position pos
    (ai_FindNearestObject); without plots or with a miss the record is freed, else the error text is formatted into buf
    and exSlot = -1 */
-void he_AllocConstruction(AIJOB *e) {
-  AIJOB *b = e;
+void he_AllocConstruction(HEEVENT *e) {
+  HEEVENT *b = e;
   char buf[0x80];
   D3OBJECT *tab[0x100];
-  AIJOB *e2;
+  HEEVENT *e2;
   int n, i, scene;
 
   for (e2 = he_FindEvent(1, 0, HE_GEBAEUDE_BAUEN); e2 != 0; e2 = he_NextEvent()) {
@@ -1337,7 +1337,7 @@ void he_AllocConstruction(AIJOB *e) {
       return;
     }
   }
-  txt_Format(buf, (intptr_t)"he_AllocGebaeudeBauen: %1N1", e->chr);
+  txt_Format(buf, (intptr_t)"he_AllocGebaeudeBauen: %1N1", e->charId);
   d3if_SelectScene(scene, 1);
   he_View(e)->exSlot = -1;
   return;
@@ -1347,7 +1347,7 @@ done:
 /* 0x56b700, the object callback of the building event 0xd (o: its pos +0x4c and rotation +0x84): places the object
    at its position with its rotation lifted by 1.47 (d3t_PlaceObjectV, the kind 0x46) and counts the event's
    placements (+0xd0) down */
-void he_PlaceGebaeudeObject(struct D3OBJECT *o, AIJOB *ev) {
+void he_PlaceGebaeudeObject(struct D3OBJECT *o, HEEVENT *ev) {
   D3VECTOR t;
 
   t.x = o->rotation.x + 1.47;
@@ -1371,8 +1371,8 @@ char he_CollectChild(D3OBJECT *o, void *ctx) {
    object out of the quad tree and the tree is hidden; below the last stage each child is shown or hidden by the
    numbers its name ends in ("..._n": from stage n on, "..._n1_n2": for the stages n2 .. n1); past the last stage
    the building's own object shows and the construction object is deleted */
-void he_ShowConstruction(AIJOB *ev) {
-  AIJOB *c = ev;
+void he_ShowConstruction(HEEVENT *ev) {
+  HEEVENT *c = ev;
   int i;
   int scene;
   char digits[0x10];
@@ -1455,7 +1455,7 @@ void he_ShowConstruction(AIJOB *ev) {
 /* 0x56bac0, the construction stage the scene object "he_<id>" of the building event ev shows: the highest number
    among the "_nn" suffixes of its children's names (he_CollectChild, in the default scene, the current one restored
    at the end); after cutting a suffix the next search starts at the cut, so only the last suffix of each name is read */
-int he_ConstructionStage(AIJOB *ev) {
+int he_ConstructionStage(HEEVENT *ev) {
   int best;
   int scene;
   char digits[0x10];
@@ -1539,7 +1539,7 @@ HEBLDMODEL he_BuildingModels[37] = {
    (not below pos) and hooked to the building (init_HookObject); both are placed at pos and rot, the construction
    shows its first stage (he_ShowConstruction, not started); returns the building's object, 0 when a load failed */
 D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
-                                unsigned char *type, char *model, AIJOB *ev) {
+                                unsigned char *type, char *model, HEEVENT *ev) {
   int scene;
   char name[0x100];
   D3OBJECT *obj;
@@ -1614,8 +1614,8 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
    payment's and the building's answers are read in the run that sent them (stage 0 goes on at 2, stage 2 at 4); its
    news notices, the town's height map built anew in place (cm_RebuildTownGround), where the system message has no
    place */
-void he_RunConstruction(AIJOB *e) {
-  AIJOB *c = e;
+void he_RunConstruction(HEEVENT *e) {
+  HEEVENT *c = e;
   AIBLD *bld;
   float best;
   float dist;
@@ -1667,7 +1667,7 @@ void he_RunConstruction(AIJOB *e) {
       return;
     }
     c->constructBld = bld->id;
-    e->from = bld->id;
+    e->fromId = bld->id;
     cm_SendExSetHE(4, e);
     return;
   case 4:
@@ -1897,11 +1897,11 @@ void he_RunConstruction(AIJOB *e) {
       if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
         if (bld->type >= 4 && bld->type <= 7) {
           txt_Format(text, TXT_NEV_WOHNSITZ_FERTIG, bld);
-          he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->from, text, 1, 0x5f6, bld->id, -1, 0,
+          he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->fromId, text, 1, 0x5f6, bld->id, -1, 0,
                              "_NACHRICHTEN_HS_49");
         } else {
           txt_Format(text, TXT_NEV_SPIELER_UPGRADE_NEUBAU, bld);
-          he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->from, text, 0, 0x5f6, bld->id, -1, 0,
+          he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->fromId, text, 0, 0x5f6, bld->id, -1, 0,
                              "_NACHRICHTEN_HS_49");
         }
         if (ai_Chars[bld->owner].kind == AICHAR_PLAYER)
@@ -1958,8 +1958,8 @@ void he_RunConstruction(AIJOB *e) {
 /* 0x56cdd0, the allocation handler of the mission check event 0x4c (he_RunMissionCheck): both clocks (end and
    workClock) start at the event's start clock, the end is 10 minutes later, the stage is 0 and the slot is -1 */
 
-void he_AllocMissionCheck(AIJOB *ev) {
-  AIJOB *m = ev;
+void he_AllocMissionCheck(HEEVENT *ev) {
+  HEEVENT *m = ev;
 
   ev->end = ev->start;
   ev->workClock = ev->start;
@@ -1977,7 +1977,7 @@ void he_AllocMissionCheck(AIJOB *ev) {
    where a system message has no place: stage 1 makes its owner the mission partner in place, as the message's
    arrival did (cm.c CMSYS_MISSION_PARTNER: taken while there is none and the owner lives, else refused), and goes on
    as the answer; stage 2 is an older save's record that sent the message */
-void he_RunMissionCheck(AIJOB *e) {
+void he_RunMissionCheck(HEEVENT *e) {
   int i;
   int owner;
 
@@ -1987,7 +1987,7 @@ void he_RunMissionCheck(AIJOB *e) {
   }
   for (i = 0; i < 0x80; i++) {
     if (ai_Missions[i].type != 0 &&
-        ai_Missions[i].owner == (int)ai_Chars[e->chr].netId)
+        ai_Missions[i].owner == (int)ai_Chars[e->charId].netId)
       break;
   }
   if (i >= 0x80) {
@@ -2042,21 +2042,21 @@ void he_RunMissionCheck(AIJOB *e) {
 }
 /* tl:0x55b650, frees the event record it is handed (he_FreeEvent): the alloc / run handler of the event types the
    game drops at once (5, 0x2d, 0x30, 0x4d, 0x7b) and the run handler of 0x29 / 0x9a */
-void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
+void he_FreeEventNow(HEEVENT *r) { he_FreeEvent(r); }
 /* 0x56d050, registers the event types of the construction / production group (called by 0x53d4b0): the alloc / run pairs of 3, 4, 5, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0x4c, 0x4d and the type texts of 3, 4, 8, 9; 0 = ok, 1 = a registration failed */
 
 int he_RegisterEventTypes03(void) {
   if (he_SetEventHandlers(HE_ABBAU, he_AllocExtraction, he_RunExtraction) != 0)
     return 1;
-  sv_RegisterActivity(3, "Abbau", 1, 0x501, AI_FIELD(AIJOB, extractionGood));
+  sv_RegisterActivity(3, "Abbau", 1, 0x501, AI_FIELD(HEEVENT, extractionGood));
   if (he_SetEventHandlers(HE_PRODUKTION, he_AllocProduktion, he_RunProduktion) != 0)
     return 1;
-  sv_RegisterActivity(4, "Produktion", 1, 0x4ff, AI_FIELD(AIJOB, prodGood));
+  sv_RegisterActivity(4, "Produktion", 1, 0x4ff, AI_FIELD(HEEVENT, prodGood));
   if (he_SetEventHandlers(HE_PRODUKTION_FERTIG_MSG, he_FreeEventNow, he_NoHandlerB) != 0)
     return 1;
   if (he_SetEventHandlers(HE_VORKOMMEN_SUCHEN, he_AllocDepositSearch, he_RunDepositSearch) != 0)
     return 1;
-  sv_RegisterActivity(8, "Suchen", 1, 0x500, AI_FIELD(AIJOB, searchGood));
+  sv_RegisterActivity(8, "Suchen", 1, 0x500, AI_FIELD(HEEVENT, searchGood));
   if (he_SetEventHandlers(HE_NEUE_VORKOMMEN_SUCHEN, he_AllocNewDepositSearch, he_RunNewDepositSearch) != 0)
     return 1;
   sv_RegisterActivity(9, "Suchen", 1, 0x500, -1);
@@ -2080,13 +2080,13 @@ int he_RegisterEventTypes03(void) {
 /* unit split: the declarations that moved to he_grave (copies: drop what he_b does not use) */
 void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
 void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
-void he_AnswerGraveLease(struct AIJOB *ev); /* 0x5728d0 */
-void he_ExamCancelled(struct AIJOB *ev);    /* 0x5729c0 */
+void he_AnswerGraveLease(struct HEEVENT *ev); /* 0x5728d0 */
+void he_ExamCancelled(struct HEEVENT *ev);    /* 0x5729c0 */
 /* unit split: the functions of he_grave the rest of he_b uses */
 void he_PlunderTakePrice(int *a, AICHAR *c);
 void he_PlunderFailNews(int *a, AICHAR *c);
-void he_AnswerGraveLease(AIJOB *e);
-void he_ExamCancelled(AIJOB *e);
+void he_AnswerGraveLease(HEEVENT *e);
+void he_ExamCancelled(HEEVENT *e);
 
 /* unit split: the declarations that moved to he_gypsy (copies: drop what he_b does not use) */
 void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,
@@ -2098,7 +2098,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per); /* 0x573970 */
 void he_GypsySwapSkills(AICHAR *pl, AICHAR *per);  /* 0x573ae0 */
 void he_GypsyCurse(AICHAR *pl, AICHAR *per);       /* 0x573c20 */
 void he_GypsySlowdown(AICHAR *pl, AICHAR *per);    /* 0x573d30 */
-void he_CircusShowIncome(struct AIJOB *ev, int n); /* 0x575030 */
+void he_CircusShowIncome(struct HEEVENT *ev, int n); /* 0x575030 */
 unsigned short
 ai_RandomDomizilGoodNotIn(int param_1, unsigned short *param_2); /* 0x5a9e90 */
 void he_GiveDomizilGood(AICHAR *per); /* 0x575430 */
@@ -2113,13 +2113,13 @@ void he_GypsySwapSkills(AICHAR *pl, AICHAR *per);
 void he_GypsyCurse(AICHAR *pl, AICHAR *per);
 void he_GypsySlowdown(AICHAR *pl, AICHAR *per);
 void he_GypsyFee(AICHAR *pl, int a);
-void he_CircusShowIncome(AIJOB *e, int n);
+void he_CircusShowIncome(HEEVENT *e, int n);
 void he_GiveDomizilGood(AICHAR *per);
 void he_EventGoodAp(AICHAR *per);
 void he_EventGoodRefund(AICHAR *per);
 
 /* unlinked: the empty alloc / run handler of the event types without one; LINK folds it (/OPT:ICF) into
    d3io_NoopCallback, 0x44ee40, where the original's registrations (he_SetEventHandlers) point */
-void he_NoHandlerB(AIJOB *ev) {
+void he_NoHandlerB(HEEVENT *ev) {
   (void)ev;
 }

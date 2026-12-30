@@ -2658,7 +2658,7 @@ int gm_ListWorkers(AIBLD *b, int *out) {
    (cm_SendOwnership) and for a home (type 2) with boss set the boss too (cm_SendBoss); the job's HE message sent
    with its end now + 1 second (cm_SendExSetHE; the original stamped the job and kept the slot in it), and the
    building's field 0x5a set (cm_SendSetField (id, 0x5a, 2, 0, 2)) */
-void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
+void gm_SellBuilding(int id, int buyer, int price, HEEVENT *job, int boss) {
   AIBLD *bl;
   AICHAR *ch;
   const AIBTYPE *k;
@@ -2691,7 +2691,7 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
      kept the slot there, so the buyer's minute step ran a round of the offer (he_RunBuildingSale: a draw of the
      simulation's generator) that the other machines did not, until the message reached them */
   if (job != 0) {
-    AIJOB ended = *job;
+    HEEVENT ended = *job;
 
     ended.end = ai_Clock;
     gm_AddTime(&ended.end, 0, 0, 1);
@@ -2787,7 +2787,7 @@ int gm_RemoveObjectFromBuilding(AIBLD *b, int id) {
    list of the building that holds it (0x50a0f0 finds the building, 0x5000c0 frees the record by its objId) */
 
 void gm_FreeObject(AIOBJ *obj) {
-  AIJOB *job;
+  HEEVENT *job;
   AIBLD *bld;
   struct CHARACTER *model;
   int saved;
@@ -3762,7 +3762,7 @@ float gm_Mix2(float u, float v) {
    their slots, outside a shared region each machine's own, could round a sum of three or more otherwise */
 float gm_GetSkill(AICHAR *c, int skill) {
   AICHAR *ch;
-  AIJOB *it;
+  HEEVENT *it;
   float s, acc, r;
   int v;
 
@@ -6390,9 +6390,9 @@ AIBLD *gm_ObjectBuilding(AIOBJ *o) {
    returns their number. The port's: not an ended one, which the next minute frees (he_c.c he_RunKredit), so that a
    loan paid back leaves the lists when its post arrives, as the original's local free took it from its own list */
 
-int gm_CreditEvents(int c, AIBLD *bld, AIJOB **out) {
+int gm_CreditEvents(int c, AIBLD *bld, HEEVENT **out) {
   int n;
-  AIJOB *ev;
+  HEEVENT *ev;
 
   n = 0;
   ev = he_FindEvent(1, 0, HE_KREDIT);
@@ -6410,9 +6410,9 @@ int gm_CreditEvents(int c, AIBLD *bld, AIJOB **out) {
    (AIBLD.owner), only of the building b when b is not 0 and of the character slot c when c is not 0xffff; returns
    their number. The port's: not an ended one (gm_CreditEvents) */
 
-int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, AIJOB **out) {
+int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, HEEVENT **out) {
   int n;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIBLD *bl;
 
   n = 0;
@@ -6436,7 +6436,7 @@ int gm_GetCreditOffers(AIBLD *b, AICHAR *p, unsigned cnt, ORDCREDIT *out) {
   int budget, worth, maxAmount, i, all, amount, term, interest;
   unsigned k;
   float f, add, rate, lim;
-  AIJOB *events[9];
+  HEEVENT *events[9];
   ORDMSG orders;
 
   all = 0;
@@ -7178,7 +7178,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
   AIBLD *bl;
   AIOBJ *ob;
   RTNODE *q;
-  AIJOB *o;
+  HEEVENT *o;
   int i, k, cnt, state, saved, parent;
 
   bl = bld;

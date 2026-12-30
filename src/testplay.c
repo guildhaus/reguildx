@@ -495,7 +495,7 @@ static void tp_Court(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *spouse = me->relatives[0] != -1 ? gm_FindChar(me->relatives[0]) : 0;
   AICHAR *partner;
-  AIJOB *ev;
+  HEEVENT *ev;
   int ids[LC_COURTSHIP_CANDIDATES];
   int n;
 
@@ -567,7 +567,7 @@ static void tp_Produce(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
   AICHAR *worker;
   AIOBJ *store;
-  AIJOB *job;
+  HEEVENT *job;
   int good;
   int refusal;
 
@@ -607,7 +607,7 @@ static void tp_Job(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
   AICHAR *worker = b != 0 ? tp_Worker(b, st->args[2]) : 0;
   AIOBJ *store;
-  AIJOB *job = 0;
+  HEEVENT *job = 0;
   int good;
 
   if (worker == 0) {
@@ -688,7 +688,7 @@ static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
 static void tp_Purchase(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
   AIOBJ *rec = 0;
-  AIJOB *o;
+  HEEVENT *o;
   int arg = st->args[2];
   int price, points, good = 0;
 
@@ -1141,7 +1141,7 @@ static AICHAR *tp_OtherPlayer(int k) {
   return 0;
 }
 
-/* the haunting's price (AIJOB.hauntPaid) the graveyard owner's way 0 sets (am_grave.c ai_DecideGraveyardOwner0) */
+/* the haunting's price (HEEVENT.hauntPaid) the graveyard owner's way 0 sets (am_grave.c ai_DecideGraveyardOwner0) */
 #define TP_HAUNT_PAID 4
 
 /* HAUNT's haunter: one of the graveyard's raised dead, as the owner picks them (am_grave.c ai_PickRandomBuildingChar:
@@ -1481,8 +1481,8 @@ static void tp_Lover(const TPSTEP *st, const char *line) {
 
 /* the player's first event of the kind by id whose first partner (the courting one, a lover's keeper) is the player,
    in the stage when stage is not -1; 0 none */
-static AIJOB *tp_OwnPairEvent(int kind, int stage) {
-  AIJOB *e, *first = 0;
+static HEEVENT *tp_OwnPairEvent(int kind, int stage) {
+  HEEVENT *e, *first = 0;
 
   for (e = he_FindEvent(1, 0, kind); e != 0; e = he_NextEvent())
     if (e->partner1 == (int)ai_Chars[ai_PlayerId].netId && (stage == -1 || e->stage == stage) &&
@@ -1494,7 +1494,7 @@ static AIJOB *tp_OwnPairEvent(int kind, int stage) {
 /* ENDLOVER / AFFAIR: the mistress window's buttons (lc.c ai_MistressAffairWindow, confirmed) for the player's first
    affair by id that runs: the affair ends, or the affair against her */
 static void tp_LoverButton(int command, const char *line) {
-  AIJOB *e = tp_OwnPairEvent(HE_GELIEBTE, HE_LOVER_RUNNING);
+  HEEVENT *e = tp_OwnPairEvent(HE_GELIEBTE, HE_LOVER_RUNNING);
 
   if (e == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no affair of the player runs", line);
@@ -1510,7 +1510,7 @@ static void tp_LoverButton(int command, const char *line) {
 /* GIFT: the courtship window's gift button k, or -1 its close button (lcamt.c ai_CourtshipWindow), for the player's
    first courtship by id, whatever its round's state */
 static void tp_Gift(const TPSTEP *st, const char *line) {
-  AIJOB *e = tp_OwnPairEvent(HE_WERBUNG, -1);
+  HEEVENT *e = tp_OwnPairEvent(HE_WERBUNG, -1);
 
   if (e == 0) {
     netsum_Trace("testplayer: skipped \"%s\": the player courts nobody", line);
@@ -1791,7 +1791,7 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
   AIOBJ *table = b != 0 ? gm_Query(b->objList, 1, 0, ob_SALON) : 0;
   AICHAR *guests[TP_FEAST_GUESTS] = {0};
   AITIME when;
-  AIJOB *ev;
+  HEEVENT *ev;
   AIMSG msg;
   int k, n = 0, none = -1;
 
@@ -1801,7 +1801,7 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
     return;
   }
   for (ev = he_FindEvent(1, 0, HE_FEST); ev != 0; ev = he_NextEvent())
-    if (ev->from == b->id)
+    if (ev->fromId == b->id)
       break;
   if (ev != 0) {
     netsum_Trace("testplayer: skipped \"%s\": building %d has its feast planned", line, b->id);
@@ -1851,7 +1851,7 @@ static void tp_Trial(const TPSTEP *st, const char *line) {
   AICHAR *c = 0;
   int ids[0x20], open[0x20], total[0x20];
   int held[0x200];
-  AIJOB *ev;
+  HEEVENT *ev;
   int count, i, k, booked = 0;
 
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent())
@@ -2107,8 +2107,8 @@ static void tp_Transport(const TPSTEP *st, const char *line) {
   ai_SendTransportOrder(ai_PlayerId, cart, b, to);
 }
 
-static AIJOB *tp_Sale(const AIBLD *b) {
-  AIJOB *e;
+static HEEVENT *tp_Sale(const AIBLD *b) {
+  HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); e != 0; e = he_NextEvent())
     if (e->bldId == b->id)
@@ -2121,7 +2121,7 @@ static AIJOB *tp_Sale(const AIBLD *b) {
    sends it, while it is; from this machine */
 static void tp_SellBuilding(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
-  AIJOB *sale = b != 0 ? tp_Sale(b) : 0;
+  HEEVENT *sale = b != 0 ? tp_Sale(b) : 0;
   int value;
 
   if (b == 0 || (st->cmd == TP_SELL) != (sale == 0) ||
@@ -2145,7 +2145,7 @@ static void tp_SellBuilding(const TPSTEP *st, const char *line) {
    button), its offer slot marked taken as the window marks it; from this machine */
 static void tp_Credit(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   ORDCREDIT offers[3];
   int k = st->args[2], i;
 
@@ -2173,7 +2173,7 @@ static void tp_Credit(const TPSTEP *st, const char *line) {
    owner), while the player has its amount; from this machine */
 static void tp_Repay(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  AIJOB *loans[9];
+  HEEVENT *loans[9];
   int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
 
   if (b == 0 || gm_CreditEvents(ai_PlayerId, b, loans) == 0 || money < loans[0]->loanAmount) {
@@ -2192,7 +2192,7 @@ static void tp_Repay(const TPSTEP *st, const char *line) {
 static void tp_Promote(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
   AICHAR *c = b != 0 ? tp_Worker(b, st->args[2]) : 0;
-  AIJOB *e;
+  HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != (int)c->netId; e = he_NextEvent())
     ;
@@ -2215,7 +2215,7 @@ static void tp_Messenger(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
   int good = ai_Towns[ai_TownSlot].moneyGood;
   int money = b != 0 ? gm_SumSlotAmounts(b->objList, ai_TownSlot) : 0;
-  AIJOB *e;
+  HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_GELDBOTE); e != 0 && b != 0 && e->bldId != b->id; e = he_NextEvent())
     ;
@@ -2363,7 +2363,7 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
 static void tp_Research(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
   AIBTYPE *bt;
-  AIJOB *o;
+  HEEVENT *o;
   int k = st->args[2], good = 0, price, g, i;
 
   for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BTypesPtr[b->type].objCount; i++) {
@@ -2395,7 +2395,7 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
   AIBTYPE *bt = b != 0 ? &ai_BTypesPtr[b->type] : 0;
   AIOBJ *obj;
-  AIJOB *e;
+  HEEVENT *e;
   int k = st->args[2], good = 0, rooms = 0, price = 0, g, i;
 
   for (e = b != 0 ? he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id) : 0; e != 0; e = he_NextEvent())
@@ -2473,7 +2473,7 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
    id, with the answer (HE_ANSWER_*); not the window's own check of an answer sent, so that a second one in the same
    minute shows the command's refusal */
 static void tp_Answer(const TPSTEP *st, const char *line) {
-  AIJOB *e = he_QuestionFor(ai_PlayerId, st->args[0]);
+  HEEVENT *e = he_QuestionFor(ai_PlayerId, st->args[0]);
 
   if (e == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no question of the kind 0x%x asks the player", line, st->args[0]);

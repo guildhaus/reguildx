@@ -10,7 +10,7 @@ const command = @import("command.zig");
 
 pub const CBuilding = c.AIBLD;
 pub const CObject = c.AIOBJ;
-pub const CEvent = c.AIJOB;
+pub const CEvent = @import("world").Event;
 pub const CChar = c.AICHAR;
 pub const CSysMessage = c.G17SYSMSG;
 pub const CSetting = c.AIPRODSETTING;

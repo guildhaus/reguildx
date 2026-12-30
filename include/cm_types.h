@@ -340,11 +340,11 @@ typedef struct
 typedef struct
     G17SETHEMSG { /* 0x4f bytes, the data of message 0x1d (cm_SendExSetHE, its handler
                     0x4c87a0 "cm_ExSetHE") */
-  int id;         /* 0x00, the event's id (AIJOB.id) */
-  AITIME start;       /* 0x04, AIJOB.start */
-  AITIME end;         /* 0x12, AIJOB.end */
-  AITIME workClock;     /* 0x20, AIJOB.workClock */
-  unsigned char kind; /* 0x2e, AIJOB.kind */
+  int id;         /* 0x00, the event's id (HEEVENT.id) */
+  AITIME start;       /* 0x04, HEEVENT.start */
+  AITIME end;         /* 0x12, HEEVENT.end */
+  AITIME workClock;     /* 0x20, HEEVENT.workClock */
+  unsigned char kind; /* 0x2e, HEEVENT.kind */
   char name[0x20];    /* 0x2f, the kind's name (cm_EventNames) */
 } G17SETHEMSG;
 
@@ -1248,7 +1248,7 @@ typedef struct CMPARTY {
                the leading characters, [0] the attacker (cm_FightAttacker), [1] the defender
                (cm_FightDefender); cm_MemberStates[i] is the member state of members[i] */
   unsigned char
-      offerKind; /* 0x74, of a wedding party (he.c's offer event): the offer's kind (AIJOB.trialAt.kind) */
+      offerKind; /* 0x74, of a wedding party (he.c's offer event): the offer's kind (HEEVENT.trialAt.kind) */
   char pad75[3];
   unsigned int
       seed; /* 0x78, the random seed the scene runs with (cut_RandSeed) */
@@ -1260,7 +1260,7 @@ typedef struct CMPARTY {
           quiet; /* 0x7d, of an execution: 1, the aftermath sends no notes (cm_ExecutionAftermath;
                     ai_CommandExecution sets it, gv_PassSentence clears it) */
     };
-    int eventId; /* 0x7c, of a wedding party: the id of the offer event (AIJOB.id) that made it */
+    int eventId; /* 0x7c, of a wedding party: the id of the offer event (HEEVENT.id) that made it */
     int crimeState; /* 0x7c, of a trial: the state its crimes were handed over in (cm_CheckTrial opens them
                        again with cm_SendHandOverCrimes) */
     struct {        /* 0x7c, of an auction (kind 10, cm_RunAuction) */

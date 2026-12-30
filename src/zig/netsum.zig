@@ -151,7 +151,7 @@ pub const Table = enum(u8) {
     evt,
     /// the AI's errands (include/he_errand.h: the work orders, trainings and crimes the AI gives itself, one record
     /// of a shared kind on every machine), out of evt and sevt by their kind, in the same row and in the total. Their
-    /// group's members (ids, the rank counts w14[0..1]) are local where the business has no owner (src/netsum.c
+    /// group's members (ids, the rank counts words[0..1]) are local where the business has no owner (src/netsum.c
     /// ns_EvtRow), as its workers' job states are: only an owned business's masters run, on every machine
     errand,
     /// the events of the shared kinds (include/he.h he_KindShared): one record on every machine, without copies,
@@ -212,24 +212,13 @@ pub const Table = enum(u8) {
 
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
 
-/// the event row's word arrays (src/netsum.c ns_EvtRow) and where they start in the record (include/ai_types.h
-/// AIJOB), for naming a word's place
-pub const evt_words = [_]struct { name: []const u8, offset: u32 }{
-    .{ .name = "w14", .offset = 0x14 },
-    .{ .name = "ids", .offset = 0x8c },
-    .{ .name = "tail", .offset = 0xac },
-};
-
-/// the place in AIJOB of an event row's array element ("tail[3]", "~tail[3]"), null for another field
-pub fn evtWordOffset(field: []const u8) ?u32 {
+/// the place in an event's tail of a word of its row ("tail[3]", "~tail[3]"), as include/he_tail.h counts the
+/// kinds' fields over it; null for another field
+pub fn tailWordOffset(field: []const u8) ?u32 {
     const name = if (field.len > 0 and field[0] == '~') field[1..] else field;
-    const open = std.mem.indexOfScalar(u8, name, '[') orelse return null;
-    if (name[name.len - 1] != ']') return null;
-    const k = std.fmt.parseInt(u32, name[open + 1 .. name.len - 1], 10) catch return null;
-    for (evt_words) |w| {
-        if (std.mem.eql(u8, w.name, name[0..open])) return w.offset + k * @sizeOf(u32);
-    }
-    return null;
+    if (!std.mem.startsWith(u8, name, "tail[") or name[name.len - 1] != ']') return null;
+    const k = std.fmt.parseInt(u32, name["tail[".len .. name.len - 1], 10) catch return null;
+    return k * @sizeOf(u32);
 }
 
 /// the parts of the summary line, in its order
@@ -858,12 +847,11 @@ test "a place that holds another key ends the old entry and writes the new one w
         "year 1 08:02 e 41 id=41 stage=1\nyear 1 08:03 e 41 -\n", w.buffered());
 }
 
-test "evtWordOffset names a word's place in the record" {
-    try testing.expectEqual(@as(?u32, 0xb8), evtWordOffset("tail[3]"));
-    try testing.expectEqual(@as(?u32, 0x14), evtWordOffset("~w14[0]"));
-    try testing.expectEqual(@as(?u32, 0x90), evtWordOffset("ids[1]"));
-    try testing.expectEqual(@as(?u32, null), evtWordOffset("stage"));
-    try testing.expectEqual(@as(?u32, null), evtWordOffset("mood[1]"));
+test "tailWordOffset names a tail word's place" {
+    try testing.expectEqual(@as(?u32, 0xc), tailWordOffset("tail[3]"));
+    try testing.expectEqual(@as(?u32, 0), tailWordOffset("~tail[0]"));
+    try testing.expectEqual(@as(?u32, null), tailWordOffset("ids[1]"));
+    try testing.expectEqual(@as(?u32, null), tailWordOffset("stage"));
 }
 
 test "the objects are in the total, named by objId and kind" {

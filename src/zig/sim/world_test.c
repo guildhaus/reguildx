@@ -33,13 +33,13 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AIGOOD),         SIM_FIELD(AIGOOD, type),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs), SIM_FIELD(AIBTYPE, apprenticeKind),
-    SIM_SIZE(AIJOB),          SIM_FIELD(AIJOB, kind),     SIM_FIELD(AIJOB, id),      SIM_FIELD(AIJOB, netId),
-    SIM_FIELD(AIJOB, from),   SIM_FIELD(AIJOB, end),    SIM_FIELD(AIJOB, stage),   SIM_FIELD(AIJOB, patrolWay),
-    SIM_FIELD(AIJOB, patrolGuards), SIM_FIELD(AIJOB, patrolWait), SIM_FIELD(AIJOB, patrolStep),
-    SIM_FIELD(AIJOB, patrolRound), SIM_FIELD(AIJOB, partner1), SIM_FIELD(AIJOB, partner2),
-    SIM_FIELD(AIJOB, pairRound), SIM_FIELD(AIJOB, pairRounds), SIM_FIELD(AIJOB, pairDrawn), SIM_FIELD(AIJOB, pairPick),
-    SIM_FIELD(AIJOB, pairPrice), SIM_FIELD(AIJOB, loverKeeper), SIM_FIELD(AIJOB, loverAffairYear),
-    SIM_FIELD(AIJOB, hireTitle), SIM_FIELD(AIJOB, workerHireRequests), SIM_FIELD(AIJOB, workerHireTarget),
+    SIM_SIZE(HEEVENTTAIL),      SIM_FIELD(HEEVENTTAIL, patrolWay), SIM_FIELD(HEEVENTTAIL, patrolGuards),
+    SIM_FIELD(HEEVENTTAIL, patrolWait), SIM_FIELD(HEEVENTTAIL, patrolStep), SIM_FIELD(HEEVENTTAIL, patrolRound),
+    SIM_FIELD(HEEVENTTAIL, partner1), SIM_FIELD(HEEVENTTAIL, partner2), SIM_FIELD(HEEVENTTAIL, pairRound),
+    SIM_FIELD(HEEVENTTAIL, pairRounds), SIM_FIELD(HEEVENTTAIL, pairDrawn), SIM_FIELD(HEEVENTTAIL, pairPick),
+    SIM_FIELD(HEEVENTTAIL, pairPrice), SIM_FIELD(HEEVENTTAIL, loverKeeper), SIM_FIELD(HEEVENTTAIL, loverAffairYear),
+    SIM_FIELD(HEEVENTTAIL, hireTitle), SIM_FIELD(HEEVENTTAIL, workerHireRequests),
+    SIM_FIELD(HEEVENTTAIL, workerHireTarget),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
     SIM_FIELD(AITIME, sec),
     SIM_SIZE(AIPRODSETTING), SIM_FIELD(AIPRODSETTING, bldId), SIM_FIELD(AIPRODSETTING, rotate),
@@ -60,7 +60,6 @@ int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_TownChar;
-AIJOB he_Evts[HE_ALL_EVENTS];
 int tp_SetupsOn;
 AIPRODSETTING *ai_Settings;
 
@@ -101,7 +100,7 @@ void tp_RunHistory(int command) {
   (void)command;
 }
 
-void sv_SetJobHere(int c, AIJOB *g) {
+void sv_SetJobHere(int c, HEEVENT *g) {
   (void)c;
   (void)g;
 }

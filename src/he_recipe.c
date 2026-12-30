@@ -52,14 +52,14 @@ struct G15PLANT;
 struct HMTSONG;
 struct AITIME;
 
-/* one of the ten 16-byte slots of the walk event 0x7a at AIJOB +0xac (he_StartWalk clears them) */
+/* one of the ten 16-byte slots of the walk event 0x7a at the tail's +0x00 (he_StartWalk clears them) */
 typedef struct
     HEDETECT { /* he_DetectAttack's question and answer (he_RunRobbery builds it on its stack) */
   struct AIBLD *bld; /* 0x0, the building attacked */
   float
       range; /* 0x4, how near a watch character has to stand to see it (5000.0f) */
-  AIJOB *ev;    /* 0x8, the attack event */
-  AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
+  HEEVENT *ev;    /* 0x8, the attack event */
+  HEEVENT *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
 typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
@@ -199,14 +199,14 @@ typedef struct
 /* unit split: the declarations of he_b before the moved functions */
 struct D3OBJECT *
 ai_FindNearestObject(float *ref, struct D3OBJECT **list); /* 0x58fe10 (lc.c) */
-void he_AllocRecipeResearch(AIJOB *ev);
-void he_RunRecipeResearch(AIJOB *ev);
-void he_AllocResearchRecipe(AIJOB *ev);
-void he_RunResearchRecipe(AIJOB *ev);
-void he_AllocTrainShare(AIJOB *ev);
-void he_RunTrainShare(AIJOB *ev);
-void he_AllocAlchemistDay(AIJOB *ev);
-void he_RunAlchemistDay(AIJOB *ev);
+void he_AllocRecipeResearch(HEEVENT *ev);
+void he_RunRecipeResearch(HEEVENT *ev);
+void he_AllocResearchRecipe(HEEVENT *ev);
+void he_RunResearchRecipe(HEEVENT *ev);
+void he_AllocTrainShare(HEEVENT *ev);
+void he_RunTrainShare(HEEVENT *ev);
+void he_AllocAlchemistDay(HEEVENT *ev);
+void he_RunAlchemistDay(HEEVENT *ev);
 
 /* 0x56d220, registers the research event types 0x95 .. 0x98 (called by 0x53d4b0) and the texts of 0x95 / 0x96; 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypes95(void) {
@@ -236,8 +236,8 @@ void snd_PlayFavourComment(void);
    character is registered in its building's group (gm_Query / sv_MoveToGroup); without a character or recipe the
    event frees itself */
 
-void he_AllocRecipeResearch(AIJOB *e) {
-  AIJOB *r = e;
+void he_AllocRecipeResearch(HEEVENT *e) {
+  HEEVENT *r = e;
   AICHAR *c;
   AHMGRID *p;
   int v;
@@ -255,7 +255,7 @@ void he_AllocRecipeResearch(AIJOB *e) {
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
       he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
-      if (e->chr == ai_PlayerId)
+      if (e->charId == ai_PlayerId)
         snd_PlayFavourComment();
       return;
     }
@@ -276,8 +276,8 @@ void ai_DomizilMessage(struct AICHAR *to, struct AICHAR *c, struct AIOBJ *obj,
    region on every machine: the recipe's draw from the events' stream, the room moves and the record's sends in
    place, the Domizil messages notices; the order's comment of the selected workers is the display of the machine
    whose player ordered it */
-void he_RunRecipeResearch(AIJOB *e) {
-  AIJOB *r = e;
+void he_RunRecipeResearch(HEEVENT *e) {
+  HEEVENT *r = e;
   AICHAR *c;
   AICHAR *to;
   AIOBJ *o;
@@ -295,7 +295,7 @@ void he_RunRecipeResearch(AIJOB *e) {
         (float)ai_Clock.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
       o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
-      to = gm_FindChar(e->netId);
+      to = gm_FindChar(e->charNetId);
       if (to != 0)
         ai_DomizilMessage(to, c, o, r->recipeRecipe);
       ahm_SendAddRecipe(c, r->recipeRecipe);
@@ -327,8 +327,8 @@ void he_RunRecipeResearch(AIJOB *e) {
    progress is above ai_FloatZero the amount = the minutes it started with, both clocks (clock / end) = now, due 5,
    stage 0, and the character is registered in its building's group (gm_Query / sv_MoveToGroup); else the event
    frees itself */
-void he_AllocResearchRecipe(AIJOB *e) {
-  AIJOB *r = e;
+void he_AllocResearchRecipe(HEEVENT *e) {
+  HEEVENT *r = e;
   AICHAR *c;
   AHMGRID *p;
 
@@ -344,7 +344,7 @@ void he_AllocResearchRecipe(AIJOB *e) {
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
         he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
-        if (e->chr == ai_PlayerId)
+        if (e->charId == ai_PlayerId)
         snd_PlayFavourComment();
         return;
       }
@@ -364,8 +364,8 @@ void ai_DomizilMessageResearchKind(struct AICHAR *param_1,
    event's character, the recipe's value raised by the progress (ahm_SendSetRecipeProgress), the alchemist out of the
    laboratory group, the event freed; stage 0 takes the minutes worked off the amount and goes on in 5 minutes, at
    none left stage 1 */
-void he_RunResearchRecipe(AIJOB *e) {
-  AIJOB *r = e;
+void he_RunResearchRecipe(HEEVENT *e) {
+  HEEVENT *r = e;
   AICHAR *c;
   AICHAR *to;
   AHMRECIPE *p;
@@ -388,7 +388,7 @@ void he_RunResearchRecipe(AIJOB *e) {
       }
       if (e->stage == 1) {
         o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
-        to = gm_FindChar(e->netId);
+        to = gm_FindChar(e->charNetId);
         if (to != 0)
           ai_DomizilMessageResearchKind(to, c, o, r->ahmResearchId);
         ahm_SendSetRecipeProgress(c, r->ahmResearchId,
@@ -422,8 +422,8 @@ void ai_DomizilMessageResearch(struct AICHAR *param_1, struct AICHAR *param_2,
    (gm_FindChar, ahm_TalentProgress into progress, its minutes into start); when that progress is above ai_FloatZero
    the amount = the minutes it started with, both clocks (clock / end) = now, due 5, stage 0, and the character is
    registered in its building's group (gm_Query / sv_MoveToGroup); else the event frees itself */
-void he_AllocTrainShare(AIJOB *e) {
-  AIJOB *r = e;
+void he_AllocTrainShare(HEEVENT *e) {
+  HEEVENT *r = e;
   AICHAR *c;
 
   c = gm_FindChar(r->ahmResearchChr);
@@ -437,7 +437,7 @@ void he_AllocTrainShare(AIJOB *e) {
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
       he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
-      if (e->chr == ai_PlayerId)
+      if (e->charId == ai_PlayerId)
         snd_PlayFavourComment();
       return;
     }
@@ -451,8 +451,8 @@ void he_AllocTrainShare(AIJOB *e) {
    alchemist out of the laboratory group, the event freed; while the laboratory (room 0x24b of the character's
    building) is busy it waits 15 minutes; stage 0 takes the minutes worked off the amount and goes on in 5 minutes, at
    none left stage 1 */
-void he_RunTrainShare(AIJOB *e) {
-  AIJOB *r = e;
+void he_RunTrainShare(HEEVENT *e) {
+  HEEVENT *r = e;
   AICHAR *c;
   AICHAR *to;
   struct AIOBJ *o;
@@ -473,7 +473,7 @@ void he_RunTrainShare(AIJOB *e) {
         (float)ai_Clock.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
       o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
-      to = gm_FindChar(e->netId);
+      to = gm_FindChar(e->charNetId);
       if (to != 0)
         ai_DomizilMessageResearch(to, c, o, r->ahmResearchId);
       ahm_SendSetTalent(c, r->ahmResearchId, share + r->ahmResearchProgress);
@@ -504,8 +504,8 @@ void he_RunTrainShare(AIJOB *e) {
    scheduled (0x4c4c60) into +0x84.
    The port's: a shared kind (docs/events.md, the town's daily affairs), its draw the events' stream's */
 
-void he_AllocAlchemistDay(AIJOB *e) {
-  AIJOB *d = e;
+void he_AllocAlchemistDay(HEEVENT *e) {
+  HEEVENT *d = e;
   int h;
 
   e->end = ai_Clock;
@@ -537,16 +537,16 @@ int he_RoomBusy(AIBLD *b, unsigned short kind) {
 }
 
 /* 0x56de10, the run handler of the alchemist's daily laboratory event 0x98 (alloc he_AllocAlchemistDay; the character
-   AIJOB.netId): stages -1 / -2 free it, a paused event (opts & 4) waits; without the character or its alchemist record
-   the event is ended through cm_SendExSetHE (-1); it is due again next year at a random hour of the next season's
+   HEEVENT.netId): stages -1 / -2 free it, a paused event (opts & 4) waits; without the character or its alchemist
+   record the event is ended through cm_SendExSetHE (-1); it is due again next year at a random hour of the next season's
    day hours and a random quarter hour; a pending bonus adds 0.25 .. 0.5 to the alchemist's contentment; else a roll of
    0.25 .. 0.5 above the contentment runs the laboratory scene he_LabIncident with the research state
    (ahm_ResearchState), otherwise the value changes by the state: 1 -0.1 .. -0.2, 2 -0.1 .. -0.25, 3 / 4 -0.1 .. -0.3,
    none +0.05 .. +0.2 (ahm_SendAddContentment); then the event goes on (cm_SendExSetHE 0).
    The port's: it runs in the events' region on every machine, its sends in place, the incident's news notices; the
    research events 0x95 .. 0x97 it reads are shared as well */
-void he_RunAlchemistDay(AIJOB *e) {
-  AIJOB *d = e;
+void he_RunAlchemistDay(HEEVENT *e) {
+  HEEVENT *d = e;
   AICHAR *c;
   AHMREC *rec;
   float done;
@@ -555,7 +555,7 @@ void he_RunAlchemistDay(AIJOB *e) {
   int season, state;
 
   season = (gm_ClockSeason(&ai_Clock) + 1) % 4;
-  c = gm_FindChar(e->netId);
+  c = gm_FindChar(e->charNetId);
   if (e->stage == -1 || e->stage == -2) {
     he_FreeEvent(e);
     return;
@@ -617,9 +617,9 @@ void ai_DomizilMessageRecipe(struct AICHAR *to, struct AICHAR *c,
    +0x20 by 3 .. 6), 2 the building's condition drops by 4 .. 6 / 6 .. 8 / 8 .. 10 by the type's level 3 / 2 / other
    (only above condition 10), 3 the alchemist ages by 1 .. 3 years (he_SetLifeByAge; always possible), 4 a recipe of
    the alchemist record above 0.2 loses 0.05 .. 0.15 (not in research state 2); the owner gets the message of the
-   mishap; the mishap (0 none) goes to the event's +0xac (AIJOB.ahmDayBonus) */
-void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
-  AIJOB *d = ev;
+   mishap; the mishap (0 none) goes to the event's +0xac (HEEVENT.ahmDayBonus) */
+void he_LabIncident(AICHAR *c, HEEVENT *ev, AIBLD *b, int state) {
+  HEEVENT *d = ev;
   AIBTYPE *bt;
   AHMREC *rec;
   AIOBJ *task[3];

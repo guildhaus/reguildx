@@ -72,7 +72,7 @@ int he_IsSharedErrand(int kind) { return he_IsErrandKind(kind) && he_KindShared(
 
 /* the members on a record that is freed: a member's job points to its record, one in another slot on each machine,
    which a network game drops at the same point */
-static void he_ErrandDropWorkers(AIJOB *e) {
+static void he_ErrandDropWorkers(HEEVENT *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
@@ -80,17 +80,17 @@ static void he_ErrandDropWorkers(AIJOB *e) {
       he_ErrandLeaveAtFree(e, c);
 }
 
-void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
+void he_ErrandLeaveAtFree(HEEVENT *e, AICHAR *c) {
   (void)e;
   c->job = 0;
   c->jobKind = 0;
 }
 
-void he_GroupEmptied(AIJOB *e) { he_ErrandEndDue(e); }
+void he_GroupEmptied(HEEVENT *e) { he_ErrandEndDue(e); }
 
-void he_ErrandJoin(AIJOB *e, AICHAR *c) { sv_MoveToGroup(0, 0, c->id, e); }
+void he_ErrandJoin(HEEVENT *e, AICHAR *c) { sv_MoveToGroup(0, 0, c->id, e); }
 
-void he_ErrandFreeCrew(AIJOB *e) {
+void he_ErrandFreeCrew(HEEVENT *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
@@ -99,25 +99,25 @@ void he_ErrandFreeCrew(AIJOB *e) {
   he_FreeEvent(e);
 }
 
-void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
+void he_ErrandMoveOut(HEEVENT *e, AICHAR *c) {
   (void)e;
   sv_MoveToGroup(0, 0, c->id, 0);
 }
 
-void he_ErrandFreeMember(AIJOB *e, AICHAR *c) {
+void he_ErrandFreeMember(HEEVENT *e, AICHAR *c) {
   if (c != 0 && c->job == e)
     he_ErrandMoveOut(e, c);
   if (e->kind != 0)
     he_FreeEvent(e);
 }
 
-void he_ErrandAtFree(AIJOB *e) {
+void he_ErrandAtFree(HEEVENT *e) {
   /* single player keeps the original's job on a freed shared errand */
   if (!he_ErrandFreeAll && he_IsSharedErrand(e->kind) && !GAME_SOLO())
     he_ErrandDropWorkers(e);
 }
 
-void he_ErrandEndDue(AIJOB *e) {
+void he_ErrandEndDue(HEEVENT *e) {
   e->end = ai_Clock;
   e->stage = HE_STAGE_ENDED;
 }

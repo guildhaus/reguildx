@@ -281,13 +281,13 @@ float ahm_RecipeFactor(AICHAR *c, int id) {
    case 0x95 in its own variable (the original keeps it in the dead `a` argument slot, 0x96 / 0x97 in the `o` slot).
    The port's: the first by id, not by slot: the records are shared, in other slots on each machine */
 
-static int ahm_IsStateKind(const AIJOB *ev) {
+static int ahm_IsStateKind(const HEEVENT *ev) {
   return ev->kind == HE_ALCHIMIST_NEUES_REZEPT || ev->kind == HE_ALCHIMIST_REZEPT_VERBESSERN ||
          ev->kind == HE_ALCHIMIST_TRAINIEREN || ev->kind == HE_PRODUKTION;
 }
 
 int ahm_ResearchState(AIBLD *o, int *a, float *f, int flag) {
-  AIJOB *ev, *first = 0;
+  HEEVENT *ev, *first = 0;
   float s, v;
 
   for (ev = he_FindEvent(1, 3, o->id); ev != 0; ev = he_NextEvent())
@@ -330,7 +330,7 @@ int ahm_ResearchState(AIBLD *o, int *a, float *f, int flag) {
    (0x4c4c60, -2). The port's: the end goes with the post (he_SendDueNow), the window's end of shared records */
 
 void ahm_RescheduleResearch(AIBLD *o) {
-  AIJOB *ev;
+  HEEVENT *ev;
 
   ev = he_FindEvent(1, 3, o->id);
   while (ev != 0) {
