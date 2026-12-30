@@ -80,7 +80,7 @@ extern GAPDATA full_data_602568[];
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
               may not set it on a character that has it */
 typedef struct
-    CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 cm_RunSceneParty sends (cm_SendExSysMessage) */
+    CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
   int party;       /* 0x00, the party's id (G28REC.id) */
   char text[0x78]; /* 0x04, "cut_type:%i" with the scene kind */
 } CMCUTTYPEMSG;
@@ -1600,20 +1600,6 @@ void cm_SendDropEvidence(int id, int netId, int value) {
   m.dropEvidence.id = id;
   m.dropEvidence.value = value;
   cm_QueueSend(&m);
-}
-/* 0x4c4f50, message 0x26: asks the server for the cutscene record of player playerId in fight fightId
-   (cm_ExSendCutInfo) */
-
-int cm_RequestSendCutInfo(int playerId, int fightId) {
-  G17MSG m;
-  char buf[0x100];
-
-  m.type = CMMSG_CUT_INFO;
-  m.cut.playerId = playerId;
-  m.cut.fightId = fightId;
-  sprintf(buf, "cm_RequestSendCutInfo(): PlayerId:%i Time:%i", playerId,
-          d3_Time);
-  return cm_QueueSend(&m);
 }
 /* 0x4c4fa0, message 0x27: p (0x114 bytes) as the long message */
 
@@ -3990,12 +3976,8 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       }
       ai_NetSaveAcked(msg.sys.arg[CMSYS_SAVE_ACK_CHAR], (unsigned int)msg.sys.arg[CMSYS_SAVE_ACK_HASH]);
       break;
-    case CMSYS_PARTY_NOTICE:
-      if (ai_PlayerId != AI_NO_CHAR) {
-        if (ai_Chars[ai_PlayerId].partyId != msg.sys.arg[0] ||
-            msg.sys.arg[0] == -1)
-          cm_NoticeCount++;
-      }
+    case CMSYS_PARTY_NOTICE: /* an older recording's: the parties run shared, their scenes are no barrier */
+      ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_SPEED:
       k = m->sys.arg[0];
@@ -4021,9 +4003,8 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       if (cm_PartyPostponeArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
       break;
-    case CMSYS_PARTY_END: /* the port's */
-      if (cm_PartyEndArrived(msg.sys.arg) == 0)
-        ret = CM_SLOT_REFUSED;
+    case CMSYS_PARTY_END: /* an older recording's: every party ends in its shared run */
+      ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_PARTY_ANSWER: /* the port's */
       if (cm_PartyAnswerArrived(msg.sys.arg) == 0)
@@ -4211,8 +4192,9 @@ int cm_ExDropEvidence(G17MSG *m, G17STAT *s) {
   }
   return 1;
 }
-/* 0x4c9170, handler of type 0x26, "cm_ExSendCutInfo": the joined long message (a CMCUTINFO) becomes the cutscene
-   record of the player m->cut.playerId when it belongs to the current fight; 1 when the player has no record */
+/* 0x4c9170, handler of type 0x26, "cm_ExSendCutInfo" (0x4c4f50's, no sender in the port): the joined long message
+   (a CMCUTINFO) becomes the cutscene record of the player m->cut.playerId when it belongs to the current fight; 1
+   when the player has no record */
 
 int cm_ExSendCutInfo(G17MSG *m, G17STAT *s) {
   char buf[0x100];
@@ -6859,7 +6841,6 @@ int (*cm_Checks[0x6a])(G17MSG *m) = {
     cm_CheckNothing,       cm_CheckNothing,     cm_CheckNothing,
     cm_CheckNothing};      /* 0x60bf40, the check of each type (groups 5..6) */
 int cm_RecvCount = 0;      /* 0x6f0cd0, received messages */
-int cm_NoticeCount = 0;    /* 0x6f0cd4 */
 G17MSG cm_RxPoolArr[CM_RX_RECORDS]; /* 0x9367e0, the free receive records */
 int cm_LastSyncCount;       /* 0xa687e0, "cm_LastSyncCount" (net.h) */
 int cm_nStepNextNet;         /* 0xa687e4, d3_Time of the start */

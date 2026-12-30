@@ -459,7 +459,7 @@ typedef struct
 typedef char cm_AssertCMCUTINFO[sizeof(CMCUTINFO) == 0x35c ? 1 : -1];
 
 typedef struct
-    CMAUCTION { /* 0x50 bytes, the state of an auction (cm_RunAuction) that cm_RunSceneParty hands to the
+    CMAUCTION { /* 0x50 bytes, the state of an auction (cm_RunAuction) that 0x4e3830 hands to the
                    bidders' callbacks (cm_AuctionAskPlayer the player, cm_AuctionAskAI a computer character) */
   int bids
       [8]; /* 0x00, a bidder's bid of the last round; 0 none yet, -1 out (not found, no bid) */
@@ -472,7 +472,7 @@ typedef struct
 typedef char cm_AssertCMAUCTION[sizeof(CMAUCTION) == 0x50 ? 1 : -1];
 
 typedef struct
-    CMSESSIONREQ { /* 0x1c bytes, the request of a council session vote that cm_RunSceneParty hands to the
+    CMSESSIONREQ { /* 0x1c bytes, the request of a council session vote that 0x4e3830 hands to the
                       member callbacks (cm_SessionAskPlayer) */
   int mode;        /* 0x00, 1: deposition, 2: election */
   unsigned char office; /* 0x04, the office's index (AMTOFFICE.office) */
@@ -955,7 +955,7 @@ typedef struct
 #define CMSYS_SAVE_ACK 16  /* answers it: arg[CMSYS_SAVE_ACK_CHAR] the player's netId, arg[CMSYS_SAVE_ACK_HASH] its save header's hash */
 #define CMSYS_SAVE_ACK_CHAR 0
 #define CMSYS_SAVE_ACK_HASH 1
-#define CMSYS_PARTY_NOTICE 17  /* a scene party's notice (CMCUTTYPEMSG): arg[0] the party */
+#define CMSYS_PARTY_NOTICE 17  /* reserved: an older recording's scene party notice (CMCUTTYPEMSG), refused */
 #define CMSYS_SPEED 18  /* the game speed 0 .. 4: arg[0] */
 #define CM_SPEED_LEVELS 5  /* cm_SpeedTicks's */
 #define CM_SPEED_DEFAULT 2 /* the level the server's clock starts at */
@@ -989,7 +989,7 @@ typedef struct
 /* the port's: a scene party's shared changes, which the original made in place on one machine (cmscene.c, the
    parties' shared lifetime) */
 #define CMSYS_PARTY_POSTPONE 0x45 /* the owner moves the party's time: arg[CMSYS_PARTY_AT] the new one */
-#define CMSYS_PARTY_END 0x46      /* the party ends (cm_EndsParty's machine sends it) */
+#define CMSYS_PARTY_END 0x46      /* reserved: an older recording's party end, refused */
 #define CMSYS_PARTY_ID 0          /* the party's id */
 #define CMSYS_PARTY_AT 1          /* CMSYS_PARTY_POSTPONE's AITIME, from this arg on */
 /* the port's: a fight's member entered the fight loop; the fight's simulation starts on every machine of the fight
@@ -1295,17 +1295,17 @@ typedef struct G28REC {
 } G28REC;
 typedef char cm_AssertG28REC[sizeof(G28REC) == 0x114 ? 1 : -1];
 
-/* a member's ask callback of a scene kind: his record and cm_RunSceneParty's context, which is the kind's own
+/* a member's ask callback of a scene kind: his record and 0x4e3830's context, which is the kind's own
    (CMSESSIONREQ *, AIPLAN *, CMAUCTION *, the party ..) */
 typedef void (*CMASK)(CMCUTINFO *r, void *ctx);
 
 /* a scene kind (cm_KindsArr, 0x92c500, 12 of 0x14 bytes, filled by cm_RegisterSceneKind) */
 typedef struct CMKIND {
   void (*run)(G28REC *party); /* 0x00, the scene (cm_ExecCutscene) */
-  CMASK askPlayer;            /* 0x04, asks a player's character (kind 6), cm_RunSceneParty */
+  CMASK askPlayer;            /* 0x04, asks a player's character (kind 6), 0x4e3830 */
   CMASK askOther;             /* 0x08, asks the other members */
   signed char
-      allAtOnce; /* 0x0c, 1: cm_RunSceneParty asks the members all at once, 0: one after the other */
+      allAtOnce; /* 0x0c, 1: 0x4e3830 asks the members all at once, 0: one after the other */
   char pad0d[3];
   int (*check)(G28REC *party); /* 0x10, 0 cancels the party (cm_UpdateParties), 0: none */
 } CMKIND;

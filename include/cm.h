@@ -345,8 +345,6 @@ int cm_SendCrime(void *crime);                              /* 0x4c4e40 */
 int cm_SendRetireCrime(int a, int b);                   /* 0x4c4e90 */
 void cm_SendProofExecuted(int a, int b);                /* 0x4c4ed0 */
 void cm_SendDropEvidence(int id, int netId, int value); /* 0x4c4f10 */
-int cm_RequestSendCutInfo(
-    int playerId, int fightId); /* 0x4c4f50, its send slot (cm_GetSlotState) */
 int cm_SendNewParty(void *p);   /* 0x4c4fa0 */
 int cm_SendLeaveParty(
     int partyId, int member); /* 0x4c4fd0, its send slot (cm_GetSlotState) */
@@ -509,7 +507,6 @@ int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
 /* the port's: the parties' shared lifetime (cmscene.c) */
 int cm_EndParty(int id);                        /* ends the party id here: 0 when there is none */
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
-int cm_PartyEndArrived(const int *arg);         /* CMSYS_PARTY_END's */
 int cm_PartyAnswerArrived(const int *arg);      /* CMSYS_PARTY_ANSWER's: 0 when the run is not open */
 int cm_TakeOverAnswered(int taken); /* 1: a death's family tree picked the heir taken, its party's answer */
 int cm_RunsShared(const struct G28REC *p);      /* 1 when the party resolves in place on every machine */
@@ -546,7 +543,7 @@ void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM
 void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
                       const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
                       const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
-/* this machine's stage with the party p (netsum, local): not done with, done, its end sent; 3 a run owed */
+/* 1 while this machine owes the party p's cutscene after its end (netsum, local), else 0 */
 int cm_PartyStageHere(const struct G28REC *p);
 /* the outcome of the fight of the party record slot, until another party takes the record (cmfight.c): 0 none, else
    its head (party, winner, loot, the counts of the health pairs and of the weapons lost, the end's choice and value),
@@ -583,7 +580,6 @@ extern int
 extern struct D3FLMAP
     *d3_Terrain;             /* 0x633738, d3_fl.c: the current terrain map */
 extern int ai_TradeMsgCount; /* 0x6f046c */
-extern int cm_NoticeCount;   /* 0x6f0cd4 */
 extern int ai_GameFlags;     /* 0x6f23f8 */
 extern int cm_RequestedSaveSlot;    /* 0x6f25c8 */
 extern char cm_RequestedSaveName[]; /* 0x6f25d0 */
@@ -1003,7 +999,6 @@ extern int cm_TextBox;                /* 0x60d368 */
 void cm_RunFight(G28REC *a);          /* 0x4d63e0, runs a fight record */
 unsigned int cut_GetRandSeed(void);   /* 0x4e52c0 */
 void cut_RandSeed(unsigned int seed); /* 0x4e52a0 */
-void cm_RunSceneParty(G28REC *party, void *ctx); /* 0x4e3830 */
 char d3_SetLightSet(unsigned int set, float t, float scale,
                     char calc); /* 0x449de0 */
 extern int cm_SceneDuration;    /* 0x60d364 */
@@ -1294,8 +1289,6 @@ struct D3SKY;
 struct D3SKYLAYER;
 void d3sky_DeleteLayer(struct D3SKY *s, struct D3SKYLAYER *l); /* 0x45d800 */
 void cm_ShowPartyTexts(G28REC *party);                          /* 0x4e37a0 */
-int cm_PartyAnswered(G28REC *party);                           /* 0x4e3750 */
-int cm_PrevPartyMember(G28REC *party, int n);                  /* 0x4e3800 */
 struct D3SKY;
 struct D3SKY *d3sky_Create(float horizon, float fogstart,
                            float fogscale); /* 0x45da30 */
@@ -1353,8 +1346,6 @@ int cm_IsPartyMember(
         party); /* 0x4e4870, 1 when the character id is one of the scene party m's members and still exists */
 void gm_AddTime(struct AITIME *c, int hours, int mins, int secs); /* 0x4fe140 */
 
-char ai_RunPendingParties(
-    int pl); /* 0x4e4f80, runs the pending parties of the player pl */
 void ai_DebugDumpPerson(
     struct AICHAR *c); /* 0x4e5bf0, the debug dump of a person */
 struct G28REC *cm_FindPartyOfKind(

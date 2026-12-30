@@ -86,7 +86,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
               may not set it on a character that has it */
 typedef struct
-    CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 cm_RunSceneParty sends (cm_SendExSysMessage) */
+    CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
   int party;       /* 0x00, the party's id (G28REC.id) */
   char text[0x78]; /* 0x04, "cut_type:%i" with the scene kind */
 } CMCUTTYPEMSG;
@@ -306,7 +306,8 @@ static struct {
    The event scene "Sitzung_*.ed3" with the members' figures and its fly-in is loaded once per column when there is something
    to vote on, and left at the end of the column.
    The port's: presentation only, of the outcome every machine settled when the party's run ended (cm_ResolveCouncil,
-   its log cm_SessionLog): the votes and results are the log's, nothing is elected or sent here */
+   its log cm_SessionLog): the votes and results are the log's, nothing is elected or sent here. The original's syncs
+   (sv_SyncText) after the setup and each column are left out: a member's machine shows it alone */
 
 void cm_RunCouncilSession(G28REC *a) {
   int columns[6] = {6, 5, 4, 3, 2, 1};
@@ -406,7 +407,6 @@ void cm_RunCouncilSession(G28REC *a) {
       a->members[m] = -1;
       cm_CutInfos[m].playerId = -1;
     }
-    sv_SyncText("");
     view = d2_OpenForm(0, 0, "cutscenes\\sitzung_main");
     d2_SetViewEnabled(view, 0);
     d2_PlaceMainWindow(view, 3);
@@ -436,7 +436,6 @@ void cm_RunCouncilSession(G28REC *a) {
       txt_Format(name, (intptr_t)"cutscenes\\sitzungen\\%s", fly[k]);
       cm_WaitEvent(cm_StartEventArg(name, ""));
       loaded = 1;
-      sv_SyncText("");
     }
     for (e = 0; e < col->nvotes; e++) {
       vote = &col->votes[e];
@@ -577,7 +576,6 @@ void cm_RunCouncilSession(G28REC *a) {
       d2_CloseView(viewTop);
       d2_CloseView(viewBottom);
       cm_RunSceneTicks(0x3e8);
-      sv_SyncText("");
     }
 
     /* the elections */
@@ -604,7 +602,6 @@ void cm_RunCouncilSession(G28REC *a) {
       txt_Format(name2, (intptr_t)"cutscenes\\sitzungen\\%s", fly[k]);
       cm_WaitEvent(cm_StartEventArg(name2, ""));
       loaded = 1;
-      sv_SyncText("");
     }
     for (m = 0; m < col->nvotes; m++) {
       vote = &col->votes[m];
@@ -772,7 +769,6 @@ void cm_RunCouncilSession(G28REC *a) {
       d2_CloseView(viewLeft);
       d2_CloseView(viewBottom);
       cm_RunSceneTicks(0x3e8);
-      sv_SyncText("");
     }
     if (loaded != 0) {
       cm_FadeToBlack();
@@ -886,7 +882,7 @@ int cm_AskElectVote(unsigned char office, AICHAR *b, int *ids, int *click) {
   d2_CloseView(view);
   return res;
 }
-/* 0x4dada0, the session member callback for the player's character (cm_RunSceneParty, scene kind 1): r is the member's record, m
+/* 0x4dada0, the session member callback for the player's character (0x4e3830, scene kind 1): r is the member's record, m
    the vote (cm_RunCouncilSession). No answer (-1) for an observer, or a character without an office or held; else the
    player is asked: mode 1 the deposition of the holder m->ids[0] by the challenger m->ids[1] (cm_AskDeposeVote), mode 2 the
    election among the applicants m->ids (cm_AskElectVote, when the character may take the office). The answer and its click
@@ -924,7 +920,7 @@ void cm_SessionAskPlayer(CMCUTINFO *r, void *ctx) {
     sprintf(r->text, "");
   }
 }
-/* 0x4dae90, the session member callback for the other characters (cm_RunSceneParty, scene kind 1), as cm_SessionAskPlayer but the
+/* 0x4dae90, the session member callback for the other characters (0x4e3830, scene kind 1), as cm_SessionAskPlayer but the
    character decides itself: mode 1 the one of holder and challenger it trusts more (ai_TrustedOfTwo), mode 2 the applicant
    it trusts most (ai_TrustedOfFour); the answer and its click go to r's session fields, r's text is cleared */
 
@@ -1510,7 +1506,7 @@ static const CMTRIALLOG *cm_TrialLogOf(int party) {
    participants are m->members[0 .. 5] (c0 the accuser, c1 the accused, c2 the judge, c3 / c4 the assessors, c5 a sixth
    one; the request plan carries them as ids). The judge opens (texts 0x1491 / 0x1492), the accuser states the charge
    (0x1499), every group of crimes of the same law is read (gv_CrimeText, the guilt summed into the plan's score by the
-   severity of the law record 0's value), the accused pleads (cm_RunSceneParty, mode 4: guilty or not; a confession lowers
+   severity of the law record 0's value), the accused pleads (0x4e3830, mode 4: guilty or not; a confession lowers
    the score by the liking of the accused for the judge). Without a plea of guilt and with more than two crimes and a sixth
    participant the accused is tortured (mode 1: the accuser decides; mode 2 picks the instrument of the seven, mode 3 the
    accused's answer; the plan's roll decides whether he confesses: texts 0x14ca .. 0x1522, the torture chamber scene).
@@ -2098,7 +2094,7 @@ void cm_RunTrial(G28REC *m) {
     }                                                                          \
   }
 
-/* 0x4dd960, the trial's member callback for the player's character (cm_RunSceneParty, scene kind 2): r is the member's record,
+/* 0x4dd960, the trial's member callback for the player's character (0x4e3830, scene kind 2): r is the member's record,
    m the trial's plan (cm_RunTrial). By m->mode the player, when he is the one asked, answers in a dialog ("cutscenes\prozess",
    "cutscenes\folterwahl") before the timer slider runs out (cm_DialogTimer, 1500 ms); the answer goes to r->session.answer:
    0 the accused's plea (ids[1], text 0x14bc: 1 guilty; his worth as the amount), 1 the accuser on the torture (ids[0], 0x14cb),
@@ -2727,7 +2723,7 @@ static int cm_DuelSettled(int id) {
   return CM_DUEL_ROUNDS + 1;
 }
 
-/* the original's question of the duel's phase k in its scene (cm_RunSceneParty), on the machine of a duellist it
+/* the original's question of the duel's phase k in its scene (0x4e3830), on the machine of a duellist it
    asks while that phase is open: his pick (the dialog's default when its time ran out); then the scene runs on until
    the phase is settled. The shared run waits for no scene: a phase that ends closes its question (cm_CloseQuestion),
    and a scene behind it shows what was settled */
@@ -4415,7 +4411,7 @@ static const CMAUCTIONLOG *cm_AuctionLogOf(int party) {
    VERSTEIGERUNG_INTRO / _GEBOTE / _KOMMENTARE, the scene "Versteigerung.ed3" (the easel "ub_STAFELEI" textured by the
    kind), one of three auctioneers at random (model, voice "M1" / "M2" / "W1", speaker -5 / -4 / -2) on "dummy_AUKTIONATOR",
    every bidder found on his place "dummy_RP_%02i" (his head record's model). Text 0x1aa2, then up to 5 rounds: the bidders
-   answer through cm_RunSceneParty (CMAUCTION; the bids in cm_CutInfos[i].session), fewer than 2 bids end it, else the
+   answer through 0x4e3830 (CMAUCTION; the bids in cm_CutInfos[i].session), fewer than 2 bids end it, else the
    highest bid leads and the price rises by 0x20 (the auctioneer's voice by how many bid, text 0x1aa3). The leader wins
    (text 0x1aa4); the host's game sends the building's price (field 0x69) and year (0x6d), the ownership and the payment
    (9/10 to the object 0x115 of the first building, 1/10 to the holder of office kind 0xb when there is one); with no
@@ -4610,7 +4606,7 @@ void cm_RunAuction(G28REC *m) {
   cm_UnloadVoiceBank(bankRemarks);
   cm_EndSpecialTrack();
 }
-/* 0x4e24c0, the auction's member callback for the player's character (cm_RunSceneParty, scene kind 10): r is the member's
+/* 0x4e24c0, the auction's member callback for the player's character (0x4e3830, scene kind 10): r is the member's
    record, m the auction (cm_RunAuction). Nothing unless r->playerId is one of the bidders still in (m->bids[i] != -1) and his
    goods are worth the price; else r->session.answer = the price and the dialog "cutscenes\\pacht" (texts 0x1aa6 / 0x1aa7)
    with a value box between the price and the limit ai_AmountLimit gives (the price raised by 0x20 * 10000, at most the worth;
@@ -4665,7 +4661,7 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, void *ctx) {
   }
   d2_CloseView(view);
 }
-/* 0x4e26d0, the auction's member callback for a computer bidder (cm_RunSceneParty, scene kind 10): r is the member's record,
+/* 0x4e26d0, the auction's member callback for a computer bidder (0x4e3830, scene kind 10): r is the member's record,
    m the auction (cm_RunAuction). Nothing unless r->playerId is one of the bidders still in (m->bids[i] != -1); else
    r->session.answer = the price, and the bidder's limit is m->countdown * 32000 + the price, or his worth
    (gm_CharCash) times a random factor 0.3 .. 0.47 when that is less. A limit below the price, or price / limit not
@@ -5422,36 +5418,6 @@ void cm_ResetCutInfos(G28REC *party) {
     cm_CutInfos[j].text[0] = 0;
   }
 }
-/* 0x4e3750, 1 when every member of the party m has answered: no cutscene record of its first m->used ones is still fresh
-   (as cm_ResetCutInfos left it) without being valid and with a player (playerId != -1); cm_RunSceneParty waits on it */
-
-int cm_PartyAnswered(G28REC *party) {
-  int i, ok;
-
-  ok = 1;
-  for (i = 0; i < party->used; i++) {
-    if (cm_CutInfos[i].fresh != 0 && cm_CutInfos[i].valid == 0 &&
-        cm_CutInfos[i].playerId != -1) {
-      ok = 0;
-      break;
-    }
-  }
-  return ok;
-}
-/* the port's: cm_PartyAnswered for cm_RunSceneParty's waits, from the scene tick start on. Games that differ may run
-   different votes (other office holders, other applicants): a member's answer that the other machine never sends
-   would hold this machine in the wait and the other at its next sync, both for good. Once the server has said
-   that the games differ (cm_GamesApart), the wait ends when every member had his answer time and more; never in
-   a synced game */
-static int cm_PartyWaitOver(G28REC *party, int start) {
-  if (cm_PartyAnswered(party) != 0)
-    return 1;
-  if (cm_GamesApart == 0 || cm_SceneTicks - start <= (party->used + 2) * cm_SceneDuration)
-    return 0;
-  netsum_Trace("cm: party %d (kind %d): the games differ, the wait for its members' answers is given up", party->id,
-               party->kind);
-  return 1;
-}
 /* 0x4e37a0, shows the texts of the scene party m: every one of its used members' cutscene records
    (cm_CutInfos) that is valid and not yet announced (recvFlag) gets its text printed in the party's
    window, separated by "$A" */
@@ -5470,193 +5436,11 @@ void cm_ShowPartyTexts(G28REC *party) {
     }
   }
 }
-/* 0x4e3800, the highest index below n (1 ..) of the scene party m's members that is not -1; 0 without */
-
-int cm_PrevPartyMember(G28REC *party, int n) {
-  int i;
-
-  for (i = n - 1; i > 0; i--)
-    if (party->members[i] != -1)
-      return i;
-  return 0;
-}
 /* the port's: a member whom the party's host answers for (the computer callback cm_KindsArr[].askOther): a
    computer's character, and a human's whose player left the game (ai_HumanLeft), whom no machine answers for else,
    so the party waited for him for ever (the original ended the game at a leave) */
 static int cm_HostAnswers(const AICHAR *c) { return !AICHAR_IS_HUMAN(c->kind) || ai_HumanLeft(c); }
 
-/* 0x4e3830, runs the scene party m for the scene context ctx: the party's cutscene records are reset (cm_ResetCutInfos),
-   the owner announces the scene ("cut_type:%i", message 0x11). In the local run (ai_GameFlags & GAME_SINGLE) every member's callback
-   of the scene kind (cm_KindsArr[].askPlayer for a player's character, kind 6, .askOther for the others) fills his record and its
-   text is shown. In the net run (& 4) the records are sent as the long message with cm_RequestSendCutInfo: with the kind's
-   flag cm_KindsArr[].allAtOnce 1 the owner answers for the computer members, then each player for his own character, all at once;
-   with 0 the members answer one after the other (a member once the one before him has answered, the owner the computer
-   ones), until cm_PartyAnswered. The counter cm_ScenePartyRuns grows by one per run; the random seed is kept */
-
-void cm_RunSceneParty(G28REC *party, void *ctx) {
-  CMCUTTYPEMSG msg;
-  CMCUTINFO next;
-  int saved, i, me, prev, h, start;
-  AICHAR *c;
-  CMASK cb;
-
-  saved = cut_GetRandSeed();
-  cm_ResetCutInfos(party);
-  if (ai_GameFlags & GAME_NETWORK) {
-    if (party->host == ai_Chars[ai_PlayerId].netId && cm_SkipEvents == 0) {
-      memset(&msg, 0, sizeof(msg));
-      msg.party = party->id;
-      sprintf(msg.text, "cut_type:%i", party->kind);
-      cm_SendExSysMessage(CMSYS_PARTY_NOTICE, &msg);
-    }
-    if (cm_SkipEvents == 0)
-      sv_SyncText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SYNC]);
-  }
-  sv_SetStatusText("");
-  if (ai_GameFlags & GAME_SINGLE) {
-    for (i = 0; i < party->used; i++) {
-      cm_PartyTurn = i;
-      if (party->members[i] == -1)
-        continue;
-      cm_CutChar = gm_FindChar(party->members[i]);
-      if (cm_CutChar == 0) {
-        party->members[i] = -1;
-        continue;
-      }
-      if (cm_CutChar->kind == 6) {
-        cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
-        cm_SceneTimedOut = 0;
-        cm_KindsArr[party->kind].askPlayer(&cm_CutInfos[i], ctx);
-      } else {
-        cb = cm_KindsArr[party->kind].askOther;
-        if (cb != 0)
-          cb(&cm_CutInfos[i], ctx);
-      }
-      d2_SetForm(party->window, 0);
-      io_PrintText((intptr_t)cm_CutInfos[i].text);
-      io_PrintText((intptr_t)"$A");
-    }
-  } else if (ai_GameFlags & GAME_NETWORK) {
-    cm_CutChar = &ai_Chars[ai_PlayerId];
-    if (cm_KindsArr[party->kind].allAtOnce == 1) {
-      if (party->host == ai_Chars[ai_PlayerId].netId) {
-        /* the owner answers for the computer members */
-        for (i = 0; i < party->used; i++) {
-          CMCUTINFO r;
-
-          c = gm_FindChar(party->members[i]);
-          /* @original an empty slot (-1) is skipped on its own, although the test below skips it
-             too: VC6 threads this test away, but its load of members[i] keeps the members walk in
-             esi over the tests and takes one scratch register step */
-          if (c == 0 && party->members[i] == -1)
-            continue;
-          if (c == 0 || !cm_HostAnswers(c) || cm_CutInfos[i].valid != 0)
-            continue;
-          r = cm_CutInfos[i];
-          cm_CutChar = c;
-          cb = cm_KindsArr[party->kind].askOther;
-          if (cb != 0)
-            cb(&r, ctx);
-          r.valid = 1;
-          r.ready = 0;
-          cm_SetLongMsg(0x35c, &r);
-          h = cm_RequestSendCutInfo(c->netId, party->id);
-          cm_AwaitSlot(h, CM_SCENE_FRAME);
-          cm_ShowPartyTexts(party);
-          sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
-        }
-      }
-      /* each player answers for his own character */
-      cm_CutChar = &ai_Chars[ai_PlayerId];
-      for (i = 0; i < party->used; i++) {
-        if (party->members[i] == cm_CutChar->netId) {
-          CMCUTINFO r;
-
-          r = cm_CutInfos[i];
-          cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
-          cm_SceneTimedOut = 0;
-          cm_KindsArr[party->kind].askPlayer(&r, ctx);
-          r.valid = 1;
-          r.ready = 0;
-          cm_SetLongMsg(0x35c, &r);
-          h = cm_RequestSendCutInfo(cm_CutChar->netId, party->id);
-          cm_AwaitSlot(h, CM_SCENE_FRAME);
-          break;
-        }
-      }
-      start = cm_SceneTicks;
-      while (cm_PartyWaitOver(party, start) == 0) {
-        cm_ShowPartyTexts(party);
-        sv_SetStatusText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
-        sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
-      }
-    } else if (cm_KindsArr[party->kind].allAtOnce == 0) {
-      /* one after the other: the player's character answers once the member before him has */
-      me = -1;
-      prev = -1;
-      for (i = 0; i < party->used; i++) {
-        if (party->members[i] == ai_Chars[ai_PlayerId].netId) {
-          me = i;
-          break;
-        }
-      }
-      if (me != -1)
-        prev = cm_PrevPartyMember(party, me);
-      start = cm_SceneTicks;
-      while (cm_PartyWaitOver(party, start) == 0) {
-        cm_ShowPartyTexts(party);
-        sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
-        if (me != -1 && (me == 0 || cm_CutInfos[prev].valid == 1) &&
-            cm_CutInfos[me].valid == 0) {
-          CMCUTINFO r;
-
-          r = cm_CutInfos[me];
-          cm_PartyTurn = me;
-          cm_CutChar = gm_FindChar(party->members[me]);
-          cm_ShowPartyTexts(party);
-          cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
-          cm_SceneTimedOut = 0;
-          cm_KindsArr[party->kind].askPlayer(&r, ctx);
-          r.valid = 1;
-          r.ready = 0;
-          cm_SetLongMsg(0x35c, &r);
-          h = cm_RequestSendCutInfo(cm_CutChar->netId, party->id);
-          cm_AwaitSlot(h, CM_SCENE_FRAME);
-          cm_ShowPartyTexts(party);
-          sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
-        }
-        /* the owner answers for the first computer member whose turn it is */
-        if (party->host == ai_Chars[ai_PlayerId].netId) {
-          for (i = 0; i < party->used; i++) {
-            c = gm_FindChar(party->members[i]);
-            if (c == 0 || !cm_HostAnswers(c))
-              continue;
-            if (i != 0 && cm_CutInfos[cm_PrevPartyMember(party, i)].valid != 1)
-              continue;
-            if (cm_CutInfos[i].valid != 0)
-              continue;
-            next = cm_CutInfos[i];
-            cm_PartyTurn = i;
-            cm_CutChar = c;
-            cb = cm_KindsArr[party->kind].askOther;
-            if (cb != 0)
-              cb(&next, ctx);
-            next.valid = 1;
-            next.ready = 0;
-            cm_SetLongMsg(0x35c, &next);
-            h = cm_RequestSendCutInfo(c->netId, party->id);
-            cm_AwaitSlot(h, CM_SCENE_FRAME);
-            break;
-          }
-        }
-      }
-      cm_ShowPartyTexts(party);
-      sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
-    }
-  }
-  cm_ScenePartyRuns = cm_ScenePartyRuns + 1;
-  cut_RandSeed(saved);
-}
 /* 0x4e3fe0, switches the scene mode on: stops the clock (sv_SetClockOff), then pauses the
    animation of every character of ch_List whose flags bit 4 (+0x8c) is not set */
 
@@ -5957,23 +5741,12 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
    machine that did not run it dropped it at its time and one that ran it at its cutscene's end, so the shared
    handlers that look for it (he_c.c's ambush, raids and kill, he_person.c's raid and gathering, the gang's
    cm_FindPartyOfKind) saw it gone on one machine and running on another. Now its decisions before its time run in the
-   minute step on every machine (cm_DecideParties), the end goes as a message (CMSYS_PARTY_END); a machine done with a
-   party keeps its record until the end arrives, and the cutscene runs on a copy (cm_RunParty), which the end does not
-   touch. What stays this machine's own: whether it runs the cutscene (G28REC.done, he_c.c's invitation sets it), the
-   run, and this state. */
-enum {
-  CM_CHECK_IDLE,  /* not done with here */
-  CM_CHECK_DONE,  /* ran here or not run here: the record waits for its end */
-  CM_CHECK_ENDED  /* its end (CMSYS_PARTY_END) went out from here */
-};
-typedef struct CMPARTYCHECK {
-  int id;    /* the party's id when the stage began: a record cleared or loaded since drops it */
-  int stage; /* CM_CHECK_* */
-} CMPARTYCHECK;
-static CMPARTYCHECK cm_PartyChecks[CM_PARTY_RECORDS];
+   minute step on every machine (cm_DecideParties), and its run and end are shared (cm_StepPartyRun); its cutscene
+   runs on a copy (cm_RunParty), which the end does not touch. What stays this machine's own: whether it would have
+   run the cutscene (G28REC.done, he_c.c's invitation sets it) and the cutscene. */
 /* the copy a cutscene runs on (cm_RunParty): its record can end meanwhile */
 static G28REC cm_RunRecord;
-/* the parties whose end came before this machine ran them (cm_PartyEndArrived); id -1: free */
+/* the cutscenes this machine owes after their parties' shared end (cm_PartyOwed); id -1: free */
 static G28REC cm_OwedParties[CM_PARTY_RECORDS];
 
 /* cm_UpdateParties' times (the original's numbers) */
@@ -6059,29 +5832,6 @@ int cm_CutsceneReady(G28REC *party) {
   cm_EndGroup("cut_CutsceneReady");
   return cm_GetSlotState(h) != CM_SLOT_REFUSED;
 }
-/* the port's: 1 when this machine sends the party's end: the host's while the host is a player's character in the
-   game, else the master's (as for an ownerless party); every machine of a network game answers alike */
-static int cm_EndsParty(G28REC *p) {
-  AICHAR *c;
-
-  if (GAME_SOLO())
-    return 1;
-  c = p->host != -1 ? gm_FindChar(p->host) : 0;
-  if (c != 0 && AICHAR_IS_HUMAN(c->kind) && p->host != cm_LeftPlayerId)
-    return p->host == ai_Chars[ai_PlayerId].netId;
-  return cm_IsDayMaster();
-}
-/* the port's: this machine is done with the party p (k CM_CHECK_DONE); the end goes out when it is this machine's */
-static void cm_PartyDoneHere(G28REC *p, CMPARTYCHECK *k) {
-  int arg[CMSYS_ARGS];
-
-  if (k->stage != CM_CHECK_DONE || cm_EndsParty(p) == 0)
-    return;
-  memset(arg, 0, sizeof(arg));
-  arg[CMSYS_PARTY_ID] = p->id;
-  cm_SendExSysMessage(CMSYS_PARTY_END, arg);
-  k->stage = CM_CHECK_ENDED;
-}
 /* the port's: the owner postpones the party p by the minutes (CM_PARTY_NIGHT_HOUR: by the night's hours more) */
 static void cm_SendPostpone(G28REC *p, int minutes) {
   int arg[CMSYS_ARGS];
@@ -6135,13 +5885,12 @@ static int cm_PartyOwed(G28REC *p) {
   return p->host == ai_Chars[ai_PlayerId].netId && (p->flags & 2);
 }
 int cm_PartyStageHere(const G28REC *p) {
-  const CMPARTYCHECK *k = &cm_PartyChecks[p - cm_Parties_arr];
   int i;
 
   for (i = 0; i < CM_PARTY_RECORDS; i++)
     if (cm_OwedParties[i].id == p->id)
-      return CM_CHECK_ENDED + 1;
-  return k->id == p->id ? k->stage : CM_CHECK_IDLE;
+      return 1;
+  return 0;
 }
 /* the port's: the cutscenes owed (cm_OwedParties), as the original ran them from its own record after the others
    dropped theirs */
@@ -6178,23 +5927,6 @@ int cm_PartyPostponeArrived(const int *arg) {
   return 1;
 }
 
-int cm_PartyEndArrived(const int *arg) {
-  G28REC *p;
-  CMPARTYCHECK *k;
-  int i;
-
-  p = cm_PartyById(arg[CMSYS_PARTY_ID]);
-  if (p == 0)
-    return 0;
-  k = &cm_PartyChecks[p - cm_Parties_arr];
-  if ((k->id != p->id || (k->stage != CM_CHECK_DONE && k->stage != CM_CHECK_ENDED)) && cm_PartyOwed(p)) {
-    for (i = 0; i < CM_PARTY_RECORDS && cm_OwedParties[i].id != -1; i++)
-      ;
-    if (i < CM_PARTY_RECORDS)
-      cm_OwedParties[i] = *p;
-  }
-  return cm_EndParty(p->id);
-}
 /* the port's: the party p's decisions before its time, cm_UpdateParties' part that changes the record: an ownerless
    party gets the first player still playing's character (the original: the master's player, cm_NetFlags &
    CM_NET_MASTER, or single player's); within the hour before its time the owner asks cm_CutsceneReady (-1: again in 5
@@ -6244,11 +5976,10 @@ static G28REC *cm_NextPartyById(int after, int below) {
    ends it. A kind that asks nothing ends in the minute step after the opening. A kind that asks waits for the humans
    it asks, fixed at the opening, and ends in a tick's step (cm_PartyRunsTick) once each is done or its deadline in
    the game's ticks has passed, whatever the game's speed. Its cutscene is presentation only, run from a copy
-   (cm_OwedParties) where the original ran it (cm_PartyOwed). The kinds that run so are cm_SharedKinds'; the others
-   still end by CMSYS_PARTY_END after a machine's cutscene. What the original asked a player in the cutscene is asked
-   while the run is open, on the machine of the player who answers (the kind's ask), and goes out as an input
-   (CMSYS_PARTY_ANSWER) that every machine takes into the run's answers; a kind that asks in its cutscene shows it
-   then, not after the end. */
+   (cm_OwedParties) where the original ran it (cm_PartyOwed). Every kind runs so (cm_SharedKinds). What the original
+   asked a player in the cutscene is asked while the run is open, on the machine of the player who answers (the
+   kind's ask), and goes out as an input (CMSYS_PARTY_ANSWER) that every machine takes into the run's answers; a kind
+   that asks in its cutscene shows it then, not after the end. */
 typedef struct CMSHAREDKIND {
   void (*resolve)(G28REC *p); /* the party's bookings, from the original's run function */
   /* the answer slots of the humans the kind asks, a bit each, and *ticks their time; 0 none: no question */
@@ -6352,7 +6083,7 @@ static unsigned cm_BirthAsked(G28REC *p, unsigned *ticks) {
   return cm_HumanPlaying(gm_FindChar(p->members[0])) ? 1u : 0u;
 }
 /* a shared run's cutscene is this machine's: a pending party's (flags 1, the council's, which the original ran at
-   the round's start, ai_RunPendingParties) for each member, another's as cm_PartyOwed */
+   the round's start, 0x4e4f80) for each member, another's as cm_PartyOwed */
 static int cm_SharedOwed(G28REC *p) {
   if (p->flags & 1)
     return p->used != 0 && cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) != 0;
@@ -6827,112 +6558,17 @@ void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
    (the port's cm_DecideParties): once its time has come the party is done when it has no check, when the player's
    character is a member of it running in its own party (flags 0x80) or owns it with flags 2; else it is dropped
    (cm_ClearParty). A done party within its hour runs (cm_ExecCutscene) and is dropped.
-   The port's: a party is not dropped here but waits for its end (above, the shared lifetime). It stays per frame: it
-   starts the cutscenes, which run frames */
+   The port's: every kind runs shared (cm_StepPartyRun), so what stays per frame is this machine's: its questions
+   (cm_AskOpenParties) and the cutscenes it owes after their end (cm_RunOwedParties), which run frames */
 
 int cm_UpdateParties(void) {
-  G28REC *p;
-  CMPARTYCHECK *chk;
-  AITIME soon;
-  int i, id;
-
   /* the port's: a cutscene runs on cm_RunRecord, which another one started from its frames would overwrite; a
      question's dialog stands for the cutscene the original asked it in */
   if (cm_CurrentFight != 0 || cm_AskingNow)
     return 0;
   cm_RunOwedParties();
   cm_AskOpenParties();
-  for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    p = &cm_Parties_arr[i];
-    chk = &cm_PartyChecks[i];
-    if (chk->stage != CM_CHECK_IDLE && chk->id != p->id)
-      chk->stage = CM_CHECK_IDLE;
-    if (chk->stage == CM_CHECK_DONE || chk->stage == CM_CHECK_ENDED) {
-      /* the host may have left since: the end is the master's then */
-      cm_PartyDoneHere(p, chk);
-      continue;
-    }
-    if (p->used == 0 || (p->flags & 5) || cm_RunsShared(p))
-      continue;
-    soon = p->time;
-    gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
-    if (cm_KindsArr[p->kind].check == 0 && gm_CompareTime(&ai_Time_rec, &p->time) > 0)
-      p->done = 1;
-    if (gm_CompareTime(&ai_Time_rec, &p->time) > 0 && p->done == 0) {
-      if (cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) != 0 &&
-          (p->flags & 0x80)) {
-        if (ai_Chars[ai_PlayerId].partyId == p->id)
-          p->done = 1;
-      } else if (p->host == ai_Chars[ai_PlayerId].netId && (p->flags & 2))
-        p->done = 1;
-      else {
-        chk->id = p->id;
-        chk->stage = CM_CHECK_DONE;
-        cm_PartyDoneHere(p, chk);
-        continue;
-      }
-    }
-    if (gm_CompareTime(&ai_Time_rec, &soon) > 0 && p->done != 0) {
-      id = p->id;
-      chk->id = id;
-      chk->stage = CM_CHECK_DONE;
-      sv_QuickJump.panelFlag = 0;
-      cm_RunParty(p);
-      /* the record may have ended during the run, and another party taken it */
-      if (p->id == id)
-        cm_PartyDoneHere(p, chk);
-    }
-  }
   return 0;
-}
-/* the pending scene party with the smallest id (used, id not -1, flags 1), as the original's 0x4e4f40; the port's:
-   without the parties this machine is done with and those that run shared */
-static G28REC *cm_NextPendingParty(void) {
-  G28REC *p, *best;
-  CMPARTYCHECK *k;
-  int i;
-
-  best = 0;
-  for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    p = &cm_Parties_arr[i];
-    k = &cm_PartyChecks[i];
-    if (p->used == 0 || p->id == -1 || (p->flags & 1) == 0 || cm_RunsShared(p))
-      continue;
-    if (k->id == p->id && (k->stage == CM_CHECK_DONE || k->stage == CM_CHECK_ENDED))
-      continue;
-    if (best == 0 || (unsigned int)p->id < (unsigned int)best->id)
-      best = p;
-  }
-  return best;
-}
-/* 0x4e4f80, runs all pending parties (cm_NextPendingParty) of the player pl that he is a member of: his
-   partyId holds the id of the party while it runs (cm_ExecCutscene), every party is dropped (cm_ClearParty)
-   and the field is sent back (cm_AddFieldValue / cm_SendFieldValues); 1 when one ran.
-   The port's: the link is left alone. The original wrote it on this machine alone for the run and sent the old
-   one back after it, which brought back the link to a party ended meanwhile; what read it for the run goes by the
-   running cutscene (cm_PartyIsOurs) */
-
-char ai_RunPendingParties(int pl) {
-  G28REC *p;
-  CMPARTYCHECK *chk;
-  char ret;
-  int id;
-
-  ret = 0;
-  /* the port's: done with here instead of dropped (the shared lifetime, above); their ends come later */
-  while ((p = cm_NextPendingParty()) != 0) {
-    id = p->id;
-    chk = &cm_PartyChecks[p - cm_Parties_arr];
-    chk->id = id;
-    chk->stage = CM_CHECK_DONE;
-    if (cm_IsPartyMember(ai_Chars[pl].netId, p) != 0) {
-      cm_RunParty(p);
-      ret = 1;
-    }
-    if (p->id == id)
-      cm_PartyDoneHere(p, chk);
-  }
-  return ret;
 }
 /* 0x4e5050, the used party of the kind a with the thing b: its record, 0 without */
 
@@ -7215,7 +6851,7 @@ int cm_MessageBox(intptr_t id, int flags) {
 /* the picture show's member callback: it asks nobody (the original's 0x44ee40, an empty function of the engine) */
 static void cm_AskNobody(CMCUTINFO *r, void *ctx) {}
 /* 0x4e5730, registers the scene kind: the run function (+0), the callbacks of the members of the kind 6 (+4) and of the others (+8), the check (+0x10) and
-   the flag +0xc (1: cm_RunSceneParty asks the members all at once, 0: one after the other) */
+   the flag +0xc (1: 0x4e3830 asks the members all at once, 0: one after the other) */
 
 void cm_RegisterSceneKind(int kind, void (*run)(G28REC *), CMASK cb4, CMASK cb8, int (*check)(G28REC *),
                           char flag) {
@@ -7233,7 +6869,6 @@ void cm_InitScenes(void) {
   int i;
 
   memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
-  memset(cm_PartyChecks, 0, sizeof(cm_PartyChecks));
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   cm_FightResetAll();
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));

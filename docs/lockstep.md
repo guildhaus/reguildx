@@ -106,9 +106,8 @@ machine has its fields in the total, so a break shows at its first minute. docs/
 and how to find the first differing field.
 
 Games that differ play on to their end. What they apply can then not fit: a message's object, building or cart that
-another machine has and this one has not, a scene vote or sync that only one machine runs. Each such path skips the
+another machine has and this one has not, a sync that only one machine sends. Each such path skips the
 message with a trace line (`he: ...`, `cm: party ...`, the server's `desync: ...`) instead of crashing or waiting for
 good; in games that agree none fires. Once the server has said they differ (`Hashes.ever_apart`, `cm_GamesApart`),
-a scene party stops waiting for its members' answers after their answer time and more, a sync that the same
-connection's next one finds still held is answered, and a SYNC barrier still missing a sync after
+a sync that the same connection's next one finds still held is answered, and a SYNC barrier still missing a sync after
 `apart_sync_ms` is released.

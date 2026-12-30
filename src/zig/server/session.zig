@@ -721,9 +721,8 @@ pub const Session = struct {
             try s.release();
             // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is
             // released before the next turn. One still waiting for a sync does not: a game runs messages only at
-            // turns, and the missing sync can be the answer to one (the non-member's to a scene party's notice,
-            // cmscene.c cm_RunSceneParty, sv.c sv_RunFrame), which would wait for a turn the barrier withholds. The
-            // C's wall clock stood for any held sync, its games ran messages as they came.
+            // turns, and the missing sync can be the answer to one, which would wait for a turn the barrier
+            // withholds. The C's wall clock stood for any held sync, its games ran messages as they came.
             const complete = s.anyConn("sync", true) and !s.anyConn("sync", false);
             if (complete or !s.turnDue()) break;
             if (s.solo != null) {

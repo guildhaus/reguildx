@@ -201,9 +201,9 @@ day end and recording are those of a network game, without a lookahead.
 A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one made by the session
 (`CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games mark the index in `ai_HomesLeft`, so the leaver's
 homes fall to the first index still playing (docs/simulation.md, the home machine). A question to the leaver waits out
-its time; his own events stop (docs/events.md). A party whose human host left is not readied and ends by the master's
-message; in a scene party the host answers for the leaver's character as for a computer's (cmscene.c
-`cm_HostAnswers`). The leaver's character stays a human. A network save (the round's autosave) waits for the acks of
+its time; his own events stop (docs/events.md). A party whose human host left is not readied and ends in its shared run;
+there the kind's AI callback answers for the leaver's character as for a computer's (docs/simulation.md, parties).
+The leaver's character stays a human. A network save (the round's autosave) waits for the acks of
 the humans still in the game; the day's barriers do not wait for a machine that left.
 
 ## The network overview

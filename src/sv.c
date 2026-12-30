@@ -7371,7 +7371,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
       di_ClearButtons();
     if (ai_PlayerId != AI_NO_CHAR) {
       /* the port's: his party is the cutscene running here, else his link, which the original's day end set for
-         its run on this machine alone (cmscene.c ai_RunPendingParties) */
+         its run on this machine alone (0x4e4f80) */
       if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
            ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
           ai_Chars[ai_PlayerId].health == 0 && sv_FrameDepth > sv_FrameBase &&
@@ -7695,10 +7695,6 @@ l2:
     ai_MissionCompleteSequence(0x65fff);
     sv_SetClockOff(0);
     sv_InMissionComplete = 0;
-  }
-  if ((unsigned)cm_NoticeCount > 0 && (sv_FrameMask & SV_FRAME_NOSAVE) == 0) {
-    cm_NoticeCount--;
-    sv_BroadcastText(mask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SYNC]);
   }
   if (0 < ai_FrameWait)
     ai_FrameWait--;

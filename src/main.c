@@ -4443,14 +4443,6 @@ void main_BeginPlayerRound(void) {
   if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
   cm_ResetCutInfos(0);
-  if (ai_RunPendingParties(cur) != 0 && main_GfxOn != 0) {
-    d2_rRectDirty.right = 0;
-    d2_rRectDirty.left = d2_ScreenWidth;
-    d2_rRectDirty.top = 0;
-    d2_rRectDirty.bottom = d2_ScreenHVar;
-    d2_ClearSurface(d2_ScreenSurf);
-    d2_ShowPicture(0x79d);
-  }
   he_AgeCarryRecs();
   /* the port's: the AP events count down in main_RundenBeginn, right before the round's grant */
   if (main_GfxOn != 0) {

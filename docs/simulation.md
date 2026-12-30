@@ -213,12 +213,15 @@ The turn comes before `main_EndRound` and the next day's clock.
 ## Parties and fights
 
 **Parties** (cmscene.c, `G28REC`): a party record is the same on every machine at every message point. It comes by
-message and every change goes by message: joins, leaves, the master change, postponements, the ready, the cancel and
-the end (`CMSYS_PARTY_END`, sent by the host's machine while the host plays, else the master's). No machine drops or
-changes a party on its own. In a shared region these messages but the end apply in place: a new party takes its id
-from every machine's counter and its seed from simrng. A send applied in place never goes on the wire, so no change
-applies twice. A cutscene runs on a copy of the record, so a machine that still owes a run when the end arrives runs
-it from a kept copy. The members' and the host's links to the party (`partyId`) clear at its end, not at a cutscene's.
+message and every change goes by message or is made in place: joins, leaves, the master change, postponements, the
+ready and the cancel; its end comes in its shared run (below). No machine drops or changes a party on its own. In a
+shared region these messages apply in place: a new party takes its id from every machine's counter and its seed from
+simrng. A send applied in place never goes on the wire, so no change applies twice. A cutscene runs on a copy of the
+record, so a machine that still owes it when the end comes runs it from a kept copy. No cutscene sends: what a player
+answers in it goes out as his input (`CMSYS_PARTY_ANSWER`, below), and no machine waits in it for another. The
+message numbers 0x26 (the cutscene record, which nothing sends), `CMSYS_PARTY_NOTICE` and `CMSYS_PARTY_END` (both
+refused) stay reserved, so that no other number shifts. The members' and the host's links to the party (`partyId`)
+clear at its end, not at a cutscene's.
 
 A party's decisions before its time run in the minute step on every machine (`cm_DecideParties`), in the events'
 region, by ascending id:
