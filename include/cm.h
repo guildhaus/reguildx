@@ -1101,6 +1101,8 @@ int cm_FightEnterParty(int id, int *scene);
 void cm_FightLeaveParty(int was, int scene);
 #define CM_FIGHTS 8 /* the fights at once: MAIN_NET_PLAYERS_MAX (cmfight.c) */
 int cm_FightSelectSlot(int k, unsigned int *rng); /* netsum: the globals hold the fight slot k's; 1 when built */
+/* netsum: the thrown bomb i of the fight the globals hold, its flight's object and target cell: 1, else 0 */
+int cm_FightGrenade(int i, struct D3OBJECT **obj, int *x, int *y);
 int *cm_FightGround(const struct D3SM *hmap); /* a fight's walk map's ground as built (ch_RestoreGround), else 0 */
 void cm_FightActionCB(struct CHACTION *a);   /* a fight body's action callback, with its fight's state */
 /* the fight's countdown in cm_SceneTick's periods (the original's cm_SceneDuration for it) */

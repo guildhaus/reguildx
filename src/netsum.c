@@ -38,6 +38,8 @@
 #include "amt.h"
 #include "ch.h"
 #include "cm.h"
+#include "d3.h" /* a fight's scene */
+#include "d3_fl.h"
 #include "evt.h"
 #include "f3gm.h"
 #include "f3init.h" /* init_SceneKey */
@@ -1053,10 +1055,16 @@ static int ns_FillPos(NSROW *r, int i) {
 #define NS_FIGHT_OUTCOMES (CM_FIGHTS * NS_FIGHT_ROWS)
 #define NS_FIGHT_ENTRIES (NS_FIGHT_OUTCOMES + CM_PARTY_RECORDS)
 
-/* a fight's simulation (cmfight.c cm_Sim): its clock, its generator, its members' orders (their records' entries, by
-   their bytes) and the goods' holders in it */
+/* a fight's simulation (cmfight.c cm_Sim): its clock, its generator, its sides, its members' orders (their records'
+   entries, by their bytes), the goods' holders in it, the fields taken (their flags' holders), the bombs laid and
+   thrown, and its ground, which the thrown bombs dig */
 static int ns_FightRow(NSROW *r, unsigned int rng) {
-  int i, n;
+  const D3SCENE *sc;
+  const D3SM *h;
+  D3OBJECT *o;
+  const AICHAR *c;
+  unsigned int sum;
+  int i, n, x, y;
 
   ns_Int(r, "party", cm_Sim.partyId);
   ns_Int(r, "phase", cm_Sim.phase);
@@ -1074,11 +1082,56 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
     ns_Int(r, "ware", cm_Sim.wares[i].objId);
     ns_Int(r, "holder", cm_Sim.wares[i].holder);
   }
+  ns_Int(r, "attacker", cm_FightAttacker != 0 ? cm_FightAttacker->netId : -1);
+  ns_Int(r, "defender", cm_FightDefender != 0 ? cm_FightDefender->netId : -1);
+  ns_Float(r, "defense", -1, cm_DefenseFactor);
+  ns_Int(r, "orderTicks", cm_OrderTicksVal);
+  for (i = 0; i < cm_FlagObjectCount; i++) {
+    o = cm_FlagObjects[i];
+    if (o == 0 || strstr(o->name, "sp_CONQUER") == 0)
+      continue;
+    c = o->owner;
+    ns_Int(r, "field", c != 0 ? c->netId : -1);
+  }
+  for (i = 0; i < 32; i++) {
+    if ((o = cm_Bombs[i].obj) == 0)
+      continue;
+    ns_Int(r, "bomb", (int)cm_Bombs[i].time);
+    ns_Int(r, "bombX", ns_Step(o->pos.x));
+    ns_Int(r, "bombZ", ns_Step(o->pos.z));
+  }
+  for (i = 0; i < 32; i++) {
+    if (!cm_FightGrenade(i, &o, &x, &y))
+      continue;
+    ns_Int(r, "throw", x);
+    ns_Int(r, "throwY", y);
+    ns_Int(r, "throwPosX", ns_Step(o->pos.x));
+    ns_Int(r, "throwPosY", ns_Step(o->pos.y));
+    ns_Int(r, "throwPosZ", ns_Step(o->pos.z));
+    if (o->path != 0) {
+      ns_Int(r, "throw.key", o->path->key);
+      ns_Int(r, "throw.time", o->path->time);
+    }
+  }
+  if (cm_Sim.scene >= 0) {
+    sc = &d3_Scenes_afa5[cm_Sim.scene];
+    if (sc->map != 0) {
+      n = sc->map->size * sc->map->size;
+      ns_Hex(r, "ground", ns_Fnv32(sc->map->height, n));
+      ns_Hex(r, "groundTypes", ns_Fnv32(sc->map->types, n));
+    }
+    if ((h = sc->hmap) != 0) {
+      sum = 0;
+      for (i = 0; i < h->size * h->size; i++)
+        sum = sum * 31 + (unsigned int)h->entries[i].type;
+      ns_Hex(r, "walkMap", sum);
+    }
+  }
   return 1;
 }
 
-/* a fighter's copy in the fight's scene: its health, its decaying hit value, its order, its ware and its body's
-   place, angle and action */
+/* a fighter's copy in the fight's scene: its health, its decaying hit value, its order, its side, its ware and its
+   body's place, angle and walk state */
 static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   const D3OBJECT *o;
 
@@ -1088,6 +1141,7 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "health", c->health);
   ns_Int(r, "v024", c->v024);
   ns_Int(r, "formation", c->formation);
+  ns_Int(r, "side", c->side != 0 ? c->side->netId : -1);
   ns_Int(r, "ware", c->fightWare != 0);
   ns_Int(r, "fled", c->scene->flags.fled);
   ns_Int(r, "action", c->scene->actions != 0 ? c->scene->actions->type : 0);
@@ -1095,6 +1149,7 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "y", ns_Step(o->pos.y));
   ns_Int(r, "z", ns_Step(o->pos.z));
   ns_Int(r, "yaw", ns_Step(o->rotation.y));
+  ns_WalkRow(r, c->scene);
   return 1;
 }
 /* the fight slot's row i (0 its simulation, else a fighter) */

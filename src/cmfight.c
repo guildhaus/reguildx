@@ -726,7 +726,9 @@ int cm_Unseen(AICHAR *c) {
 /* the port's: whether the fighter c left the fight, his cheer at the escape having hidden him (cm_CheerAction,
    ch_SetVisible). The original read his model's type (1: hidden), which the shadow dagger's display sets too */
 int cm_Gone(AICHAR *c) { return c->scene->flags.hidden; }
-/* 0x4ce290, a bomb object "ob_BOMBE" at the position p in a free slot of the 32 (object, time) of cm_Bombs */
+/* 0x4ce290, a bomb object "ob_BOMBE" at the position p in a free slot of the 32 (object, time) of cm_Bombs. The
+   port's time is the fight's clock (cm_Sim.clock), where the original took d3_Time: each machine's own clock, which
+   the steps a poll owes run behind */
 
 CMBOMB *cm_LayBomb(D3VECTOR *p) {
   D3VECTOR rot;
@@ -740,15 +742,15 @@ CMBOMB *cm_LayBomb(D3VECTOR *p) {
     if (cm_Bombs[i].obj == 0) {
       b = &cm_Bombs[i];
       b->obj = d3_CreateObject(0, p, &rot, "ob_BOMBE");
-      cm_Bombs[i].time = d3_Time;
+      cm_Bombs[i].time = cm_Sim.clock;
       return b;
     }
   }
   return 0;
 }
-/* 0x4ce300, updates the bombs of cm_Bombs: a bomb older than 0x15e ms explodes (the sound "Explosion_s", smoke, earth
-   and explosion effects at its position) and hurts every scene character within 170.0 by a random weapon damage (0x174)
-   scaled by its life value and the distance; returns the number of used slots */
+/* 0x4ce300, updates the bombs of cm_Bombs: a bomb older than 0x15e ticks explodes (the sound "Explosion_s", smoke,
+   earth and explosion effects at its position) and hurts every scene character within 170.0 by a random weapon damage
+   (0x174) scaled by its life value and the distance; returns the number of used slots */
 
 int cm_UpdateBombs(void) {
   int cnt;
@@ -771,7 +773,7 @@ int cm_UpdateBombs(void) {
     if (rec->obj == 0)
       continue;
     cnt++;
-    if (d3_Time <= rec->time + 0x15e)
+    if (cm_Sim.clock <= rec->time + 0x15e)
       continue;
     a.x = -243.0f;
     a.y = -90.0f;
@@ -5012,6 +5014,14 @@ int cm_FightSelectSlot(int k, unsigned int *rng) {
   cm_FightSwitch(k, 0);
   *rng = cm_Fights[k].rng;
   return cm_Sim.phase != CM_FIGHT_NONE;
+}
+int cm_FightGrenade(int i, D3OBJECT **obj, int *x, int *y) {
+  if (cm_GrenadesArr[i].obj == 0)
+    return 0;
+  *obj = cm_GrenadesArr[i].obj;
+  *x = cm_GrenadesArr[i].x;
+  *y = cm_GrenadesArr[i].y;
+  return 1;
 }
 
 int cm_FightPauseArrived(const int *arg) {
