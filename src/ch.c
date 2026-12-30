@@ -105,34 +105,11 @@ int ch_arGround0[65536]; /* 0x146aa00, ground types of d3_Scenes_afa5[0] */
 int ch_arGround1[65536]; /* 0x14aaa20, ground types of the default scene */
 CHFADE ch_Fades[16];   /* 0x14eaa20 */
 
-/* 0x402140, creates the height map of the character's scene on first use */
-struct D3SM *ch_GetHMap(CHARACTER *ch) {
-  int cur = d3_CurrentScene;
-  unsigned int flags = 0;
-  unsigned int df;
-  struct D3SM *h;
-
-  if (!(h = ch->scene->hmap)) {
-    df = d3_SceneFlags;
-    if (ch->scene != d3_DefaultScene)
-      df = ch->scene->sceneFlags;
-    if (!ch->scene->dirty && df) {
-      d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
-      flags = df & ~2;
-      d3_InflateScene(flags);
-    }
-    ch->scene->hmap = d3sm_Create(d3_Terrain, ch->scene->mapSize, 2);
-    h = ch->scene->hmap;
-    if (ch->scene != &d3_Scenes_afa5[0] && d3_DefaultScene == ch->scene && h)
-      ch_SaveGround(h);
-    if (flags) {
-      d3_DeflateScene(flags);
-      d3if_SelectScene(cur, 1);
-    }
-  }
-  return h;
-}
-/* 0x402220, the same for a scene */
+/* 0x402140, creates the height map of the character's scene on first use (the same as ch_GetSceneHMap) */
+struct D3SM *ch_GetHMap(CHARACTER *ch) { return ch_GetSceneHMap(ch->scene); }
+/* 0x402220, the same for a scene. The port's: built from the scene's own objects and terrain, which it selects for
+   the build; the original selected it only to inflate it, and else built the map out of the selected scene's, the one
+   this machine shows */
 
 struct D3SM *ch_GetSceneHMap(D3SCENE *scene) {
   int cur = d3_CurrentScene;
@@ -142,20 +119,21 @@ struct D3SM *ch_GetSceneHMap(D3SCENE *scene) {
 
   if (!(h = scene->hmap)) {
     df = d3_SceneFlags;
-    if (scene != d3_DefaultScene)
+    if (scene != d3_DefaultScene) {
       df = scene->sceneFlags;
-    if (!scene->dirty && df) {
       d3if_SelectScene(d3t_SceneIndex(scene), 1);
+    }
+    if (!scene->dirty && df) {
       flags = df & ~2;
       d3_InflateScene(flags);
     }
-    h = scene->hmap = d3sm_Create(d3_Terrain, scene->mapSize, 2);
-    if (scene != &d3_Scenes_afa5[0] && d3_DefaultScene == scene && h)
+    h = scene->hmap = d3sm_Create(scene->map, scene->mapSize, 2);
+    if (scene != &d3_Scenes_afa5[0] && h)
       ch_SaveGround(h);
-    if (flags) {
+    if (flags)
       d3_DeflateScene(flags);
+    if (cur != d3_CurrentScene)
       d3if_SelectScene(cur, 1);
-    }
   }
   return h;
 }
@@ -1730,7 +1708,13 @@ int ch_Random(unsigned short n) {
     r = rand() % n;
   return r;
 }
-/* 0x404e60, saves the ground types of a scene's height map */
+/* the port's: the map whose ground ch_arGround1 holds, ch_Saved1's when it was saved */
+static D3SM *ch_Saved1Map;
+
+/* 0x404e60, saves the ground types of a scene's height map. The port's: of any scene's but the town's and a fight's,
+   into ch_arGround1, for the walks in it (ch_SetGroundDiamond); the original's was the shown scene's only
+   (d3_DefaultScene, saved when this machine showed another scene, ch_Update), and a walk in another scene marked no
+   ground around the bodies it met */
 
 void ch_SaveGround(struct D3SM *hmap) {
   D3SM *h = hmap;
@@ -1741,10 +1725,15 @@ void ch_SaveGround(struct D3SM *hmap) {
     buf = ch_arGround0;
   else if (cm_FightGround(hmap) != 0)
     return; /* the port's: a fight's, saved once as built (cmfight.c) */
-  else if (d3_DefaultScene->hmap == hmap)
+  else {
+    for (i = 0; i < D3_MAX_SCENES && d3_Scenes_afa5[i].hmap != hmap; i++)
+      ;
+    if (i == D3_MAX_SCENES || !hmap)
+      return;
+    ch_Saved1 = &d3_Scenes_afa5[i];
+    ch_Saved1Map = hmap;
     buf = ch_arGround1;
-  else
-    return;
+  }
   for (i = 0; i < h->size; i++)
     for (j = 0; j < h->size; j++)
       buf[h->size * j + i] = h->entries[h->size * j + i].type;
@@ -1772,7 +1761,7 @@ void ch_RestoreGround(struct D3SM *hmap) {
     buf = ch_arGround0;
   else if ((buf = cm_FightGround(hmap)) != 0)
     ;
-  else if (d3_DefaultScene->hmap == hmap)
+  else if (hmap && ch_Saved1Map == hmap && ch_Saved1 && ch_Saved1->hmap == hmap)
     buf = ch_arGround1;
   else
     return;
@@ -1798,10 +1787,13 @@ int ch_SetGroundDiamond(int x, int z, unsigned char scene, int type, int r) {
   int d, xx, zz, x1, z1;
 
   h = d3_Scenes_afa5[scene].hmap;
-  if (d3_Scenes_afa5[0].hmap != h && d3_DefaultScene->hmap != h && cm_FightGround(h) == 0)
-    return 0;
   if (!h)
     return 0;
+  /* the port's: any scene's map, whose ground is saved before its first mark (ch_SaveGround); the original's map
+     check was the shown scene's (d3_DefaultScene) */
+  if (d3_Scenes_afa5[0].hmap != h && cm_FightGround(h) == 0 &&
+      (ch_Saved1Map != h || ch_Saved1 != &d3_Scenes_afa5[scene]))
+    ch_SaveGround(h);
   for (; i < h->size; i++) {
     if (i >= r)
       break;
@@ -2272,14 +2264,10 @@ int ch_Update(void) {
   ch_StepSounds = 0;
   if (!ch_Enabled)
     return 0;
-  /* the port's: the town's ground once after ch_Reset, then at its map's builds (ch_SaveTownGround), not at a change
-     of the shown scene */
+  /* the port's: the town's ground once after ch_Reset, then at its map's builds (ch_SaveTownGround), another scene's
+     at a walk's first mark in it (ch_SetGroundDiamond), not at a change of the shown scene */
   if (ch_Saved0 == 0)
     ch_SaveTownGround();
-  if (d3_DefaultScene && d3_CurrentScene && d3_DefaultScene->hmap && ch_Saved1 != d3_DefaultScene) {
-    ch_SaveGround(d3_DefaultScene->hmap);
-    ch_Saved1 = d3_DefaultScene;
-  }
   ch_SortOrder();
   for (k = 0; k < ch_NOrder; k++) {
     i = ch_Order[k];
@@ -2578,8 +2566,9 @@ void ch_ActUsingGate(CHACTION *a) {
               ch->scene->name, obj->name);
   }
   d3if_SelectScene(cur, 1);
-  /* the port's: a shared body's fade whatever its model's state here */
-  if (ch->obj->type != 1 || ch_SharedInterior(ch))
+  /* the port's: a shared body's fade whatever its model's state here; in the town by its shared visibility, where
+     its model's type follows the low-poly swap (ch_UpdateLowPoly, the camera's distance) */
+  if (ch_SharedInterior(ch) || (ch_InTown(ch) ? !ch->flags.hidden : ch->obj->type != 1))
     ch_InsertAction(ch, a, 0x38, 0);
   b = ch_InsertAction(ch, a, 0x33, a->u.obj.scene, a->u.obj.group,
                       a->moveScriptGroup);
@@ -3469,7 +3458,8 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
   if (steps > 10)
     steps = 10;
   k = a->u.walk.cur;
-  if (d3_DefaultScene[scene].map)
+  /* the port's: the body's scene; the original indexed from the selected scene (d3_DefaultScene[scene]) */
+  if (d3_Scenes_afa5[scene].map)
     ch_PathMap->cell.x = 60.0f;
   else
     ch_PathMap->cell.x = 60.0f;

@@ -30,7 +30,10 @@ The rules:
   drawing fills (ch.c `ch_AttachTransport`).
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
 - A path search writes back the town's map as last built (`ch_SaveTownGround`), not a copy taken when the shown scene
-  changes.
+  changes. Another scene's ground (not a fight's, which each fight keeps) is saved at a walk's first mark in it
+  (ch.c `ch_SetGroundDiamond`, `ch_SaveGround`), whatever scene this machine shows.
+- A scene's walk map is built from its own objects and terrain (ch.c `ch_GetSceneHMap`, `ch_GetHMap`), not from the
+  selected scene's, which is the one this machine shows.
 - A path search marks the cells it reaches with its map's own stamp (path.c `path_NextStamp`), counted from the map's
   build and cleared before it comes round: the original's one counter ran through the interiors' searches too, which
   are each machine's, and a cell that still held a stamp come round counted as reached.
@@ -47,8 +50,10 @@ The rules:
   chose one yet (ch.c `ch_MorphMesh`): the original made none for a model its machine never drew, while a morph's time
   delays the next animation and the turns and walk ends that wait for it. A fade runs over its time for such a model
   too (chwalk.c `ch_ActFade`).
-- A path search's free cell range follows the terrain of the body's own scene (ch.c `ch_GetNewPath`), not the selected
-  scene's, which is the one this machine shows.
+- A path search's free cell range and its cell size follow the terrain of the body's own scene (ch.c
+  `ch_GetNewPath`), not the selected scene's, which is the one this machine shows.
+- A gate's fade-out of a town body follows its shared visibility, not its model's low-poly swap, which the camera's
+  distance decides (ch.c `ch_ActUsingGate`).
 - A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
   leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
   group this machine shows (ch.c `ch_ActMove2Universe`).
