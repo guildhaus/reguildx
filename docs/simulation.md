@@ -28,7 +28,8 @@ The rules:
   (options.c `ai_ApplyLodOption`, lc.c `ai_ShowVgObjects`).
 - A new cart starts behind its body's place as taken from the body's position, not from its matrix, which only a
   drawing fills (ch.c `ch_AttachTransport`).
-- Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
+- Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows, and a shared body's
+  are shared: a machine's own bodies (below) step around its own alone.
 - A path search writes back the town's map as last built (`ch_SaveTownGround`), not a copy taken when the shown scene
   changes. Another scene's ground (not a fight's, which each fight keeps) is saved at a walk's first mark in it
   (ch.c `ch_SetGroundDiamond`, `ch_SaveGround`), whatever scene this machine shows.

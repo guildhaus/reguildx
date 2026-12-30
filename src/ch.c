@@ -2048,8 +2048,10 @@ void ch_AnimTest(void) {
 
 /* the port's: whether the walks step around o. The original took the characters whose body or low-poly body was
    shown, which the camera's distance (ch_UpdateLowPoly) and the group on screen decide on each machine; the
-   shared walks take the ones not hidden (ch_SetVisible), as a near camera shows them */
-static int ch_Obstacle(const CHARACTER *o) { return !o->flags.hidden; }
+   shared walks take the ones not hidden (ch_SetVisible), as a near camera shows them. A shared body steps around
+   the shared ones only and a machine's own around its own: a display script's figure in the town would otherwise
+   turn a shared walk aside, make it wait or hold its fade (CH_NOFADE) on that machine alone */
+static int ch_Obstacle(const CHARACTER *ch, const CHARACTER *o) { return !o->flags.hidden && o->local == ch->local; }
 
 /* 0x405260, up to 16 other characters of the same scene within dist of ch */
 
@@ -2062,7 +2064,7 @@ int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist) {
       break;
     o = ch_List[ch_Order[k]];
     if (o && ch != o && ch->scene == o->scene && ch->group == o->group &&
-        (!CH_ACTIONS(o) || CH_ACTIONS(o)->type != '-') && ch_Obstacle(o) &&
+        (!CH_ACTIONS(o) || CH_ACTIONS(o)->type != '-') && ch_Obstacle(ch, o) &&
         d3_VecEqual(&ch->obj->pos, &o->obj->pos, dist))
       out[n++] = o;
   }
@@ -3336,7 +3338,7 @@ int ch_FindNear300(CHARACTER *ch, CHARACTER **out) {
     if (n >= 16)
       break;
     o = ch_List[ch_Order[k]];
-    if (o && ch != o && ch->scene == o->scene && ch->group == o->group && ch_Obstacle(o) &&
+    if (o && ch != o && ch->scene == o->scene && ch->group == o->group && ch_Obstacle(ch, o) &&
         d3_VecEqual(&ch->obj->pos, &o->obj->pos, 300.0f))
       out[n++] = o;
   }
