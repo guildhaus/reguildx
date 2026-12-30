@@ -43,11 +43,11 @@ static int ai_Players(void) { return ai_NumPlayers != 0 ? ai_NumPlayers : 1; }
 /* a worker, foreman or master with a job in a building someone owns runs for the owner (0x47e840,
    0x47e8b0); a master without a job runs for itself (the original's master gate, 0x47dd90) */
 static int ai_WorksForOwner(const AICHAR *c) {
-  if (c->bld == 0 || c->bld->owner == 0xffff)
+  if (c->workplace == 0 || c->workplace->owner == 0xffff)
     return 0;
   if (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN)
     return 1;
-  return c->kind == AICHAR_MASTER && c->jobId != 0;
+  return c->kind == AICHAR_MASTER && c->professionTitle != 0;
 }
 
 /* a human's index from the table, else (a save without it) its netId share: the same on every machine, where the
@@ -68,7 +68,7 @@ int ai_HomeSlot(const AICHAR *c) {
   int slot;
 
   if (ai_WorksForOwner(c))
-    o = &ai_Chars[c->bld->owner];
+    o = &ai_Chars[c->workplace->owner];
   slot = AICHAR_IS_HUMAN(o->kind) ? ai_HumanSlot(o) : (int)(o->netId % (unsigned int)ai_Players());
   return ai_LiveSlot(slot, ai_Players(), ai_HomesLeft);
 }

@@ -556,7 +556,7 @@ void ai_PokerSeatPanel(int seat, int n, int *cards) {
   who = ai_PokerState.seat[seat].who;
   sprintf(text, "%s %s %s",
           txt_Ptrs[(who->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   who->level],
+                   who->titleLevel],
           who->first, who->family);
   o = d2_CreateWinText(0, 5, text, ai_PokerUi.panel[seat].win);
   d2_Objs_ptr[o].w = w;

@@ -657,7 +657,7 @@ int ai_TokenCityTreasury(int mode, HSTLIST *row, int k, char *fmt, char *out) {
 
 /* 0x4af3f0, the same as 0x4aec00 for a character whose byte 0x164 is 13..18 */
 /* jobs 13 .. 18 are the church offices (the token's name, RND_ ... church profession) */
-#define G12_CHURCHJOB(i) (ai_Chars[i].jobId >= 13 && ai_Chars[i].jobId <= 18)
+#define G12_CHURCHJOB(i) (ai_Chars[i].professionTitle >= 13 && ai_Chars[i].professionTitle <= 18)
 
 /* 0x4af3f0, text token for a living character holding a church office (job 13 .. 18) and in none of the lists of
    0x4adfb0: fmt "...-n", n 0 any character, 1 (the default) a non-player, 2 a non-player first, else a human taking
@@ -857,10 +857,10 @@ int ai_TokenRandomNpcInhabitant(int mode, HSTLIST *row, int k, char *fmt,
 /* jobs 19 .. 69 without 31 .. 33, 40 .. 45 and 52 .. 57: the merchant trades (the token's name, RND_HANDELSHERR);
    @original the job byte is read at each test (a local gives another strength-reduced base) */
 #define G12_MERCHANTJOB(i)                                                     \
-  (ai_Chars[i].jobId >= 19 && ai_Chars[i].jobId <= 69 &&                       \
-   (ai_Chars[i].jobId < 31 || ai_Chars[i].jobId > 33) &&                       \
-   (ai_Chars[i].jobId < 40 || ai_Chars[i].jobId > 45) &&                       \
-   (ai_Chars[i].jobId < 52 || ai_Chars[i].jobId > 57))
+  (ai_Chars[i].professionTitle >= 19 && ai_Chars[i].professionTitle <= 69 &&     \
+   (ai_Chars[i].professionTitle < 31 || ai_Chars[i].professionTitle > 33) &&     \
+   (ai_Chars[i].professionTitle < 40 || ai_Chars[i].professionTitle > 45) &&     \
+   (ai_Chars[i].professionTitle < 52 || ai_Chars[i].professionTitle > 57))
 
 /* 0x4afa20, one of the five richest characters (0x50a640) passing 0x4adff0 with a merchant job
    (G12_MERCHANTJOB)

@@ -134,7 +134,7 @@ int ai_MsgPayPct1to3(G14MSG *m) {
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
-/* 0x4b6920, message: c pays 1..4 % (not if 0x504ad0 of jobId is 7) */
+/* 0x4b6920, message: c pays 1..4 % (not if 0x504ad0 of professionTitle is 7) */
 
 int ai_MsgPayPct1to4(G14MSG *m) {
   AICHAR *c;
@@ -145,7 +145,7 @@ int ai_MsgPayPct1to4(G14MSG *m) {
   c = gm_FindChar(m->id);
   if (c == 0)
     return 1;
-  if (gm_TitleGroup(c->jobId) == 7)
+  if (gm_TitleGroup(c->professionTitle) == 7)
     return 0x400;
   k = util_Random(4) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
@@ -346,7 +346,7 @@ int ai_MsgPayPct1to2Type0e(G14MSG *m) {
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
-/* 0x4b7310, message 0x0f: c pays 1..4 % of its worth (0x50a640), skipped with item 0x290 and for title group 7 (gm_TitleGroup of jobId) */
+/* 0x4b7310, message 0x0f: c pays 1..4 % of its worth (0x50a640), skipped with item 0x290 and for title group 7 (gm_TitleGroup of professionTitle) */
 
 int ai_MsgPayPct1to4Type0f(G14MSG *m) {
   AICHAR *c;
@@ -359,7 +359,7 @@ int ai_MsgPayPct1to4Type0f(G14MSG *m) {
     return 1;
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
-  if (gm_TitleGroup(c->jobId) == 7)
+  if (gm_TitleGroup(c->professionTitle) == 7)
     return 0x400;
   k = util_Random(4) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
@@ -586,10 +586,10 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
   if (c == 0)
     return 1;
   if (c->secondOffice >= 0x1e && c->secondOffice <= 0x21 &&
-      (g = gm_TitleGroup(c->jobId)) != 0 && !ai_InventoryHas(c, ob_KRISTALLKUGEL)) {
+      (g = gm_TitleGroup(c->professionTitle)) != 0 && !ai_InventoryHas(c, ob_KRISTALLKUGEL)) {
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER &&
-          g == gm_TitleGroup(ai_Chars[i].jobId))
+          g == gm_TitleGroup(ai_Chars[i].professionTitle))
         cm_SendRelations(c->netId, ai_Chars[i].netId, util_Random(8) + 1, 1);
     }
     k = util_Random(4) + 1.0;
@@ -713,8 +713,8 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].bld == b && /* @original: also kind != 0xffff, always true of the byte */
-        ai_Chars[i].title != 0)
+    if (ai_Chars[i].workplace == b && /* @original: also kind != 0xffff, always true of the byte */
+        ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k != 0)
@@ -723,7 +723,7 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
     return 0x400;
   if (util_Random(2)) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
-               (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id);
+               (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->staffKind, p->id);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     x = (int)(p->vitality * 0.3);
     y = (int)(p->vitality * 0.1);
@@ -758,8 +758,8 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].bld == b && /* @original: also kind != 0xffff, always true of the byte */
-        ai_Chars[i].title != 0)
+    if (ai_Chars[i].workplace == b && /* @original: also kind != 0xffff, always true of the byte */
+        ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 2) {
@@ -773,7 +773,7 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
     return 0x400;
   if (util_Random(2)) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
-               (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id,
+               (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->staffKind, p->id,
                p->id);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     gm_AddHealth(p->id, (int)-(p->vitality + 1.0f));
@@ -806,8 +806,8 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
   w = -1;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].bld == b && /* @original: also kind != 0xffff, always true of the byte */
-        ai_Chars[i].title != 0)
+    if (ai_Chars[i].workplace == b && /* @original: also kind != 0xffff, always true of the byte */
+        ai_Chars[i].staffKind != 0)
       w = i;
   }
   if (w == -1 || b == 0)
@@ -1306,7 +1306,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b && ai_Chars[i].title != 0)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b && ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 2)
@@ -1318,7 +1318,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
     AIMSG msg;
 
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-               (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id, b);
+               (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->staffKind, p->id, b);
     he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_ENTLASSEN;
@@ -1356,14 +1356,14 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b && ai_Chars[i].title != 0)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b && ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 1)
     p = a[util_Random(k)];
   if (b == 0 || p == 0)
     return 0x400;
-  t = (p->sex ? 0x230 : 0x20d) + (unsigned char)p->title;
+  t = (p->sex ? 0x230 : 0x20d) + (unsigned char)p->staffKind;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, t, p->id, p->id,
              t);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
@@ -1400,7 +1400,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
   b = a[util_Random(n)];
   t = &ai_BTypesPtr[b->type];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b) {
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b) {
       if (gm_Liking(c->id, i, 1) < r)
         goto none;
       if (++k >= t->staffPlaces0 + t->staffPlaces1)
@@ -1452,7 +1452,7 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
     return 0x400;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].bld == b) {
+    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].workplace == b) {
       p = &ai_Chars[i];
       break;
     }
@@ -1491,7 +1491,7 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
     return 0x400;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].bld == b) {
+    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].workplace == b) {
       p = &ai_Chars[i];
       break;
     }

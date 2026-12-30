@@ -388,7 +388,7 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
    the n rows in columns by n (1 .. 3: one column of n, 4 .. 6: two, 7 / 8: three; a column of three spaced 0xca
    apart, of two centred in pairs, of one at 0xca; the columns 0x80 apart), then per row the frame picture 0x5da
    (clickable with the character as its user record when the filter passes it, ai_PassesPartnerFilter), and for a
-   character: the family picture (AICHAR.ref54) of the kinds 5 .. 7, the portrait, the four icons in the
+   character: the family picture (AICHAR.crestPicture) of the kinds 5 .. 7, the portrait, the four icons in the
    corners, the title and name ("%s %1N7") and below it the office of kind 7 ("%s", the deputy office text) or the
    name ("%1N5"); a character other than viewer and not of kind 6 gets the liking slider (gm_Liking of the viewer,
    0 for kind 7); a viewer of kind 6 marks its partner with the picture 0x6d3; returns 0 */
@@ -481,7 +481,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
     if (row->rec == 0)
       continue;
     if (row->rec->kind == 6 || row->rec->kind == 7 || row->rec->kind == 5)
-      d2_WinOpenPic(left - 0x20, y, row->rec->ref54, d2_LastWindow);
+      d2_WinOpenPic(left - 0x20, y, row->rec->crestPicture, d2_LastWindow);
     row->portrait = d2_WinOpenPic(x - d2_Pics[gm_Portrait(row->rec)].w / 2 - 3,
                                   y + 1, gm_Portrait(row->rec), d2_LastWindow);
     d2_WinOpenPic(left + 3, y + 3, row->icons[0], d2_LastWindow);
@@ -496,7 +496,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
     if (kind == 7) {
       txt_Format(text, (intptr_t)"%s %1N7",
                  (row->rec->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     row->rec->level,
+                     row->rec->titleLevel,
                  row->rec->id);
       ai_CentredText(text, x, row->y, 0xca, 0x56);
       txt_Format(text, (intptr_t)"%s",
@@ -506,7 +506,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
     } else {
       txt_Format(text, (intptr_t)"%s %1N7",
                  (row->rec->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     row->rec->level,
+                     row->rec->titleLevel,
                  row->rec->id);
       ai_CentredText(text, x, row->y, 0xca, 0x56);
       txt_Format(text, (intptr_t)"%1N5", row->rec->id);
@@ -602,7 +602,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
     if (rows[i].rec != 0) {
       if (rows[i].rec->kind == 6 || rows[i].rec->kind == 7 ||
           rows[i].rec->kind == 5)
-        d2_WinOpenPic(left - 0x20, y, rows[i].rec->ref54, d2_LastWindow);
+        d2_WinOpenPic(left - 0x20, y, rows[i].rec->crestPicture, d2_LastWindow);
       rows[i].portrait =
           d2_WinOpenPic(x - d2_Pics[gm_Portrait(rows[i].rec)].w / 2 - 3, y + 1,
                         gm_Portrait(rows[i].rec), d2_LastWindow);
@@ -619,7 +619,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
         txt_Format(
             text, (intptr_t)"%s %1N7",
             (rows[i].rec->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                rows[i].rec->level,
+                rows[i].rec->titleLevel,
             rows[i].rec->id);
         ai_CentredText(text, x, rows[i].y, 0xca, 0x56);
         txt_Format(text, (intptr_t)"%1N5", rows[i].rec->id);
@@ -737,7 +737,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
    a character the portrait, the corner icons of ai_AmountRowStatus, the title and name ("%s %1N7", only with titled
    and a title) or the name ("%1N7") and below it "%1N5" in the font font, the liking slider of the player
    (disabled; 0 for kind 7, none for kind 6), the frame clickable with the character as its user record when the
-   row is pickable, and the family picture (AICHAR.ref54) of the kinds 5 .. 7; a vacant row shows the picture
+   row is pickable, and the family picture (AICHAR.crestPicture) of the kinds 5 .. 7; a vacant row shows the picture
    0x4fb; returns 0 */
 
 int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
@@ -763,10 +763,10 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
                     d2_LastWindow);
     d2_WinOpenPic(d2_Pics[0x5da].w + x - 0x10, d2_Pics[0x5da].h + y + 9,
                   row->icons[3], d2_LastWindow);
-    if (row->rec->level != 0 && titled != 0)
+    if (row->rec->titleLevel != 0 && titled != 0)
       txt_Format(text, (intptr_t)"%s %1N7",
                  (row->rec->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     row->rec->level,
+                     row->rec->titleLevel,
                  row->rec->id);
     else
       txt_Format(text, (intptr_t)"%1N7", row->rec->id);
@@ -789,7 +789,7 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
       d2_Objs_ptr[row->ctl[0]].user = row->rec;
     }
     if (row->rec->kind == 5 || row->rec->kind == 6 || row->rec->kind == 7)
-      d2_WinOpenPic(x - 0x20, frameY, row->rec->ref54, d2_LastWindow);
+      d2_WinOpenPic(x - 0x20, frameY, row->rec->crestPicture, d2_LastWindow);
   } else {
     d2_WinOpenPic(cx - d2_Pics[0x4fb].w / 2 - 3, y + 0x1d, 0x4fb,
                   d2_LastWindow);
@@ -800,7 +800,7 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
    the frame picture 0x5da; for a character the portrait, the corner icons (ai_AmountRowStatus), the liking slider of
    the player (disabled; 0 for kind 7, none for kind 6), the mark 0x6d3 right of the frame when the character is the
    player's partner, the frame clickable with the character as its user record when the row is pickable, and the
-   family picture (AICHAR.ref54) of the kinds 5 .. 7 left of it; a vacant row shows the picture 0x4fb; win is
+   family picture (AICHAR.crestPicture) of the kinds 5 .. 7 left of it; a vacant row shows the picture 0x4fb; win is
    not read (the pictures go to d2_LastWindow); returns 0 */
 
 int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
@@ -840,7 +840,7 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
       d2_Objs_ptr[row->ctl[0]].user = row->rec;
     }
     if (row->rec->kind == 5 || row->rec->kind == 6 || row->rec->kind == 7)
-      d2_WinOpenPic(x - 0x20, y, row->rec->ref54, d2_LastWindow);
+      d2_WinOpenPic(x - 0x20, y, row->rec->crestPicture, d2_LastWindow);
   } else {
     d2_WinOpenPic(cx - d2_Pics[0x4fb].w / 2 - 3, y + 1, 0x4fb, d2_LastWindow);
   }
@@ -1062,7 +1062,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
 }
 /* 0x5bf0d0, the fill of the special-amount window's family tab (tab 0, 551 B): the characters other than me, alive
    (id != 0xffff) and of a kind below 10 that are one of my relatives (the relation class 4 / 5 for relatives[0],
-   0 for [1], 1 for [2], 6 / 7 for the others; the odd class: a female character) or share my w050 and b058 (2 / 3),
+   0 for [1], 1 for [2], 6 / 7 for the others; the odd class: a female character) or share my familyId and b058 (2 / 3),
    then the partner of my running pair event 0x41 (8 / 9, unless it is relatives[0]). With max 0 it only counts
    them; else it clears max rows of rows and fills up to max of them (LCAMOUNTROW.rec, x2c the class), gives each
    its corner icons (ai_AmountRowStatus) and makes it pickable when it passes the partner filter filter
@@ -1091,7 +1091,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
           break;
         }
       }
-      if (found || (c->w050 == me->w050 && c->generation == me->generation))
+      if (found || (c->familyId == me->familyId && c->generation == me->generation))
         cnt++;
     }
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
@@ -1134,7 +1134,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
         break;
       }
       n++;
-    } else if (c->w050 == me->w050 && c->generation == me->generation) {
+    } else if (c->familyId == me->familyId && c->generation == me->generation) {
       rows[n].rec = c;
       rows[n].x2c = (c->sex != 0) + 2;
       n++;
@@ -3226,7 +3226,7 @@ int gm_IsUnderAge(unsigned short id);
 /* 0x5c33c0, whether the character id passes the amount menu's partner filter cfg for the character me (982 B):
    never me itself, an empty record, a held character or the player's own; no filter or no filter bits pass all.
    Then a kind above 9 fails, with option14 bit 2 the ids listed in cfg->ids fail, and the bits of cfg->mode:
-   1 / 2 not a woman / not a man, 0x1000 no living first relative, 4 of me's family (the same w050) or me's
+   1 / 2 not a woman / not a man, 0x1000 no living first relative, 4 of me's family (the same familyId) or me's
    relative, 8 neither, 0x40 kind 1, 0x10 a title and kind 0, 0x100 an office or the kinds 5 .. 7, 0x200 / 0x400
    under age / not (gm_IsUnderAge), 0x2000 no model, 0x4000 not the kinds 5 .. 7, 0x8000 one of them, 0x800 an office,
    0x10000 an own building, 0x20000 / 0x20 not the power flags 0x800000 / 0x40000000, 0x80 the word +0x1f0 set,
@@ -3273,11 +3273,11 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
       if (rel != 0 && rel->lifeState > 0)
         goto reject;
     }
-    if ((cfg->mode & 4) && ai_Chars[id].w050 != ai_Chars[me].w050 &&
+    if ((cfg->mode & 4) && ai_Chars[id].familyId != ai_Chars[me].familyId &&
         ai_Chars[id].relatives[0] != (int)ai_Chars[me].netId)
       goto reject;
     if (cfg->mode & 8) {
-      if (ai_Chars[id].w050 == ai_Chars[me].w050)
+      if (ai_Chars[id].familyId == ai_Chars[me].familyId)
         goto reject;
       if (ai_Chars[id].relatives[0] == (int)ai_Chars[me].netId)
         goto reject;
@@ -3285,7 +3285,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     if ((cfg->mode & 0x40) && ai_Chars[id].kind != AICHAR_FOREMAN)
       goto reject;
     if (cfg->mode & 0x10) {
-      if (ai_Chars[id].title == 0)
+      if (ai_Chars[id].staffKind == 0)
         goto reject;
       if (ai_Chars[id].kind != AICHAR_WORKER)
         goto reject;
@@ -3310,13 +3310,13 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     if ((mask & 0x800) && ai_Chars[id].officeKind == 0 &&
         ai_Chars[id].secondOffice == 0)
       goto reject;
-    if ((mask & 0x10000) && ai_Chars[id].bld2 == 0)
+    if ((mask & 0x10000) && ai_Chars[id].residence == 0)
       goto reject;
     if ((mask & 0x20000) && (ai_Chars[id].flags1c8 & AI_CHF_KEPT))
       goto reject;
     if ((mask & 0x20) && (ai_Chars[id].flags1c8 & AI_CHF_WALKING))
       goto reject;
-    if ((mask & 0x80) && ai_Chars[id].v1f0 == 0)
+    if ((mask & 0x80) && ai_Chars[id].avatarId == 0)
       goto reject;
     if (!(mask & 0x40000) && (ai_Chars[id].flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)))
       goto reject;
@@ -3524,7 +3524,7 @@ typedef struct LCFAMILYBOX { /* 0x10 bytes, one box of the family tree window */
    one of the two has the powerFlags bit 0x40000), its siblings (the father's relatives[3..7] but itself, up to two on
    each side) and its children (relatives[3..7] of a kind below 10, up to five) as portrait boxes (the
    picture 0x5db, the portrait inside, an empty box 0x4fb) joined by lines, each box labelled with the
-   character's name ("%1N7") and the character itself marked with its ref54 picture. The caption is the text
+   character's name ("%1N7") and the character itself marked with its crestPicture picture. The caption is the text
    caption (0x9f when 0). The flags pick which boxes can be clicked: the middle row and the children with 1 and
    without 0xc, or with 0x10; the parents without 0xc; a child also with 2 and 8 when it is older than 10. A
    click opens the info panel of the picked character (ai_CharInfoPanel: without its take-over button with 0x10
@@ -3833,7 +3833,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
           txt_Format(rowText, (intptr_t)"%1N7", row[i].id);
           ai_CentredText(rowText, row[i].x, row[i].y + h + 3, 0x50, 0x56);
           if (row[i].id == ch->id)
-            d2_WinOpenPic(row[i].x - w / 2 - 10, row[i].y - 10, ch->ref54,
+            d2_WinOpenPic(row[i].x - w / 2 - 10, row[i].y - 10, ch->crestPicture,
                           d2_LastWindow);
         }
       }
@@ -3846,7 +3846,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
                          0x56);
           if (parents[i].id == ch->id)
             d2_WinOpenPic(parents[i].x - w / 2 - 10, parents[i].y - 10,
-                          ch->ref54, d2_LastWindow);
+                          ch->crestPicture, d2_LastWindow);
         }
       }
       for (i = 0; i < 5; i++) {
@@ -3862,7 +3862,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
                          0x56);
           if (children[i].id == ch->id)
             d2_WinOpenPic(children[i].x - w / 2 - 10, children[i].y - 10,
-                          ch->ref54, d2_LastWindow);
+                          ch->crestPicture, d2_LastWindow);
         }
       }
     }
@@ -3976,22 +3976,22 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1,
                  (int)gm_CharAge(chr->id));
   }
-  if (chr->jobId != 0) {
+  if (chr->professionTitle != 0) {
     if (chr->sex)
       base = TXT_BERUFE_WEIBLICH;
     else
       base = TXT_BERUFE_MAENNLICH;
     io_PrintText((intptr_t)"$5<$R%s$0<$3>$L%s$A$0>",
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 1,
-                 chr->jobId + base);
-  } else if (chr->title != 0) {
+                 chr->professionTitle + base);
+  } else if (chr->staffKind != 0) {
     if (chr->sex)
       base = TXT_PERSONAL_WEIBLICH;
     else
       base = TXT_PERSONAL_MAENNLICH;
     io_PrintText((intptr_t)"$5<$R%s$0<$3>$L%s$A$0>",
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 2,
-                 chr->title + base);
+                 chr->staffKind + base);
   }
   officeBase = chr->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH;
   if (chr->officeKind == 0 && chr->secondOffice == 0) {
@@ -4164,7 +4164,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
             chr->relatives[1] == (int)ai_Chars[ai_PlayerId].netId) ||
         (ai_Chars[ai_PlayerId].sex == 1 &&
             chr->relatives[2] == (int)ai_Chars[ai_PlayerId].netId)) {
-      if (chr->jobId == 0) {
+      if (chr->professionTitle == 0) {
         if (he_FindEvent(2, 2, chr->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
             chr->adultAge <= chr->age + 4) {
           if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
@@ -4633,7 +4633,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
     io_PrintText(TXT_PA_WERBUNG_EVENT_ZUSAGE, p->id);
   } else if (state == 4) {
     p = gm_FindChar(partner);
-    level = p->level;
+    level = p->titleLevel;
     for (i = 0; i < 3; i++) {
       prices[i] = ev->pairPrice[i];
       picks[i] = ev->pairPick[i];
@@ -5097,8 +5097,8 @@ void ai_CityStatsPanel(void) {
 /* 0x5c82f0, the player comparison panel (837 B): when there are ranked players (gm_RankPlayers, up to 8) and the run
    allows it (ai_RunAllows 4), between the campaign steps 10 it opens "panel\pcompare4plus6" (up to 6 players) or
    "panel\pcompare8" and prints the caption 0x1f35; per player a column: the dynasty picture of the character
-   (AICHAR.ref54, its object linked to the character), the name, a slider of the weighted sum (GMRANK.sum * 100) in
-   the dynasty's colour and the points. The columns lie 0x50 apart from 0x14, or 0x3a apart from 2 for more than four
+   (AICHAR.crestPicture, its object linked to the character), the name, a slider of the weighted sum (GMRANK.sum * 100)
+   in the dynasty's colour and the points. The columns lie 0x50 apart from 0x14, or 0x3a apart from 2 for more than four
    players. The right button closes the panel */
 
 void ai_PlayerComparePanel(void) {
@@ -5137,14 +5137,14 @@ void ai_PlayerComparePanel(void) {
   for (i = 0; i < count; i++) {
     rank = &ranks[i];
     value = (int)(rank->sum * 100.0f);
-    obj = d2_WinOpenPic(0x28, LC_COMPARE_X(count, i), ai_Chars[rank->id].ref54,
+    obj = d2_WinOpenPic(0x28, LC_COMPARE_X(count, i), ai_Chars[rank->id].crestPicture,
                         d2_LastWindow);
     d2_Objs_ptr[obj].interactive = 1;
     d2_Objs_ptr[obj].style = 3;
     d2_Objs_ptr[obj].user = &ai_Chars[rank->id];
     txt_Format(buf, (intptr_t)"%1N3", rank->id);
     ai_CentredText(buf, 0x36, LC_COMPARE_X(count, i) + 0x22, 300, 0x56);
-    colour = min(max(ai_Chars[rank->id].ref54 - AI_CREST_PICTURE, 0), AI_CRESTS - 1);
+    colour = min(max(ai_Chars[rank->id].crestPicture - AI_CREST_PICTURE, 0), AI_CRESTS - 1);
     obj = d2_WinOpenSlider(0x5a, LC_COMPARE_X(count, i) + 7, 300, 0, 100,
                            sliderPics[colour], 0x42, d2_LastWindow);
     d2_SetObjValue(obj, 0, 100, value);
@@ -5435,7 +5435,7 @@ int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
   cm_AwaitSlot(slot, SV_FRAME_WAIT);
   cm_BeginFieldBlock(spouse, spouse->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
-  cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
+  cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, familyId), &none);
   slot = cm_SendFieldValues();
   cm_AwaitSlot(slot, SV_FRAME_WAIT);
   slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_TownSlot, price);
@@ -5475,7 +5475,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
     cm_SendFieldDeltas();
     cm_BeginFieldBlock(spouse, spouse->netId);
     cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
-    cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
+    cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, familyId), &none);
     cm_SendFieldDeltas();
     slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_TownSlot,
                             (int)(worth * 0.08));
@@ -5493,7 +5493,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   text = (ch->sex != 0 ? 10 : 0) + TXT_TITEL_MAENNLICH;
-  slot = io_PrintText(TXT_PA_SCHEIDUNG_MENU, text + ch->level, LC_DIVORCE_COST,
+  slot = io_PrintText(TXT_PA_SCHEIDUNG_MENU, text + ch->titleLevel, LC_DIVORCE_COST,
                       price - (int)(worth * -0.04), spouse->id, spouse->id);
   d2_GetWinObj(win, 1, slot);
   d2_GetWinObj(win, 1, slot + 1);
@@ -6916,7 +6916,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
           worker = 0;
           i = util_Random(0x300);
           for (n = 0x300; n != 0; n--, i = (i + 1) % 0x300) {
-            if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == bld &&
+            if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == bld &&
                 ai_Chars[i].kind == AICHAR_WORKER) {
               worker = &ai_Chars[i];
               break;
@@ -7530,7 +7530,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
         caption[0] = 0;
       d2_SetCaption(obj, caption);
       d2_Objs_ptr[obj].w = 0xa4;
-      if (job == me->jobId) {
+      if (job == me->professionTitle) {
         d2_SetObjEnabled(obj, 0);
       } else if (job == 0) {
         d2_Objs_ptr[obj].u.capfont = 0x56;
@@ -7552,7 +7552,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
           else
             titles = TXT_BERUFE_MAENNLICH;
           txt_Format(caption, TXT_BERUF_TRAINING_IM_TRAINING, ai_PlayerId,
-                     titles + ai_Chars[ai_PlayerId].jobId - 1);
+                     titles + ai_Chars[ai_PlayerId].professionTitle - 1);
           sv_MessageBox((intptr_t)caption, 4);
         } else {
           d2_EnableViewObjects(win, 0);
@@ -7562,7 +7562,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
           if (i <= AI_PROFESSIONS) {
             job = gm_TitleJob(me->id, i + AI_PROFESSION_FIRST);
             cost = ai_ProfessionCost(me, i + AI_PROFESSION_FIRST);
-            if (job != me->jobId && sv_CheckActionPoints(me, cost) != 0) {
+            if (job != me->professionTitle && sv_CheckActionPoints(me, cost) != 0) {
               for (i = 0; i <= AI_PROFESSIONS; i++) {
                 if (d2_ClickId == i + 0x5a2) {
                   group = i + AI_PROFESSION_FIRST;

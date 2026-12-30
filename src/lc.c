@@ -2262,7 +2262,7 @@ int lc_BuildGroupOpen(int group) {
   if (group == LC_BUILD_GROUP_TOWN)
     return me->officeKind == AI_OFFICE_MAYOR || me->officeKind == AI_OFFICE_BUILDER;
   if (group == LC_BUILD_GROUP_GUARD)
-    return me->jobId >= GM_TITLE_GUARD_FIRST && me->jobId <= GM_TITLE_GUARD_LAST;
+    return me->professionTitle >= GM_TITLE_GUARD_FIRST && me->professionTitle <= GM_TITLE_GUARD_LAST;
   return 1;
 }
 
@@ -2577,11 +2577,11 @@ void ai_CampaignKey1(void) {
 }
 /* 0x591520, the main game frame loop (1445 B): the season of the clock, the terrain divided once
    (init_TerrainDivide), the mouse limits saved and restored around the loop, the ambient sounds on; in a network
-   game (ai_GameFlags & GAME_NETWORK) a relative of the player (the same AICHAR.ref54, kind 5 .. 7) with a higher netId makes
-   the player choose a coat of arms; in the first round of a single game (& 1) the camera goes to the player's first
-   building that is not the home. Per frame (sv_RunFrame (this, 0x67fff)): the jail check of a held player, the
-   camera, the chimney smoke of the buildings by the day hours of the season (off before gm_DayStartHours / from
-   gm_DayEndHours, on in between; mode 0 .. 3), the campaign key, the camera flight to the hovered building, the
+   game (ai_GameFlags & GAME_NETWORK) a relative of the player (the same AICHAR.crestPicture, kind 5 .. 7) with a higher
+   netId makes the player choose a coat of arms; in the first round of a single game (& 1) the camera goes to the
+   player's first building that is not the home. Per frame (sv_RunFrame (this, 0x67fff)): the jail check of a held
+   player, the camera, the chimney smoke of the buildings by the day hours of the season (off before gm_DayStartHours /
+   from gm_DayEndHours, on in between; mode 0 .. 3), the campaign key, the camera flight to the hovered building, the
    construction window from the panel's build button, entering the selected building (the right click or a
    left release with the pointer look 0xb, permission bit 1: the own / home building by the script query 0x1b,
    another one by 0x19), the market stands and the building the info panel picked (its room word, the camera,
@@ -2616,7 +2616,7 @@ void ai_GameFrame(void) {
   if (ai_GameFlags & GAME_NETWORK) {
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
-      if (c->id != 0xffff && c->ref54 == ai_Chars[ai_PlayerId].ref54 &&
+      if (c->id != 0xffff && c->crestPicture == ai_Chars[ai_PlayerId].crestPicture &&
           c->id != ai_PlayerId &&
           (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER) &&
           c->netId > ai_Chars[ai_PlayerId].netId) {
@@ -2627,7 +2627,7 @@ void ai_GameFrame(void) {
   }
   if ((ai_GameFlags & GAME_NEW) && main_Round == 1) {
     for (it = gm_BuildQuery(1, 4, ai_PlayerId); it != 0; it = gm_BuildNext()) {
-      if (it != ai_Chars[ai_PlayerId].bld2) {
+      if (it != ai_Chars[ai_PlayerId].residence) {
         sv_CameraToObject(it);
         break;
       }
@@ -5569,7 +5569,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
 
   (void)bld;
   ch = &ai_Chars[ai_PlayerId];
-  next = gm_TitlesLeft(ch->jobId) + 1;
+  next = gm_TitlesLeft(ch->professionTitle) + 1;
   win = d2_OpenForm(0, 0, "locations\\wohnsitz\\meisterpruefung");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
@@ -5583,11 +5583,11 @@ void ai_MasterExamWindow(AIBLD *bld) {
             ? TXT_BERUFE_WEIBLICH
             : TXT_BERUFE_MAENNLICH; /* the job titles' texts: 0x130.., female 0x18f.. */
 
-    gm_TitleGroup(ch->jobId);
+    gm_TitleGroup(ch->professionTitle);
     d2_SetForm(win, 1);
     io_PrintText(TXT_BERUF_TRAINING_UEBERSCHRIFT);
     d2_SetForm(win, 2);
-    io_PrintText(TXT_BERUF_TRAINING_MENUE, ch->id, 4, ch->jobId - 1 + title);
+    io_PrintText(TXT_BERUF_TRAINING_MENUE, ch->id, 4, ch->professionTitle - 1 + title);
     if (next % 2 != 0)
       io_PrintText(TXT_BERUF_TRAINING_MENUE + 1);
     d2_SetForm(win, 3);
@@ -5600,7 +5600,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
       title = TXT_BERUFE_WEIBLICH;
     else
       title = TXT_BERUFE_MAENNLICH;
-    io_PrintText(TXT_BERUF_TRAINING_IM_TRAINING, ch->id, ch->jobId - 1 + title);
+    io_PrintText(TXT_BERUF_TRAINING_IM_TRAINING, ch->id, ch->professionTitle - 1 + title);
   } else if (next >= 7) {
     d2_SetForm(win, 1);
     io_PrintText(TXT_BERUF_TRAINING_UEBERSCHRIFT);

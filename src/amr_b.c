@@ -285,7 +285,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ids[4] = 0x19;
   if (b)
     return 0;
-  if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+  if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
@@ -381,7 +381,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       id = 0x15;
     else
       id = k == 3 ? 0x17 : 0x14;
-    if (!gm_Query(p->bld2->objList, 1, 0, id)) {
+    if (!gm_Query(p->residence->objList, 1, 0, id)) {
       AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
@@ -389,7 +389,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       s1.arg = 1;
       s1.fvalue = 0.44f;
       s2.kind = 4;
-      s2.ref = p->bld2->id;
+      s2.ref = p->residence->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(4, p->id, 1, &s1, &s2);
       if (r) {
@@ -445,7 +445,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ids[4] = 0x19;
   if (b)
     return 0;
-  if (p->jobId == 0) {
+  if (p->professionTitle == 0) {
     AIARG s1 = {0}, s2 = {0};
 
     s2.kind = 0;
@@ -461,8 +461,8 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
     return r;
   }
-  jt = gm_GetJobTalents(p->jobId);
-  if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+  jt = gm_GetJobTalents(p->professionTitle);
+  if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
@@ -563,7 +563,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       id = 0x15;
     else
       id = k == 3 ? 0x17 : 0x14;
-    if (!gm_Query(p->bld2->objList, 1, 0, id)) {
+    if (!gm_Query(p->residence->objList, 1, 0, id)) {
       AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
@@ -571,7 +571,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       s1.arg = 1;
       s1.fvalue = 0.44f;
       s2.kind = 4;
-      s2.ref = p->bld2->id;
+      s2.ref = p->residence->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(5, p->id, 1, &s1, &s2);
       if (r) {
@@ -692,7 +692,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   (void)a;
   if (b)
     return 0;
-  if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+  if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
@@ -714,7 +714,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (p->kind == AICHAR_CITIZEN) {
     if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
       return 0;
-  } else if (!gm_Query(p->bld2->objList, 2, 6, 0, ob_HINTERZIMMER)) {
+  } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_HINTERZIMMER)) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 2;
@@ -722,7 +722,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     s1.arg = 1;
     s1.fvalue = 0.22f;
     s2.kind = 4;
-    s2.ref = p->bld2->id;
+    s2.ref = p->residence->id;
     s2.arg = 1;
     r = ai_ChooseSubAction(9, p->id, 1, &s1, &s2);
     if (r) {
@@ -853,7 +853,7 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int r, k;
 
   if (f == 0) {
-    if (p->level < 2) {
+    if (p->titleLevel < 2) {
       AIARG s1 = {0};
       AIARG s2 = {0};
 
@@ -1248,8 +1248,8 @@ found:
     ok[3] = 1;
   else
     ok[3] = 0;
-  if (p->bld2) {
-    n = ai_BTypesPtr[p->bld2->type].level;
+  if (p->residence) {
+    n = ai_BTypesPtr[p->residence->type].level;
     for (i = 0; i <= n - 1; i++)
       ok[i] = 0;
   }
@@ -1391,7 +1391,7 @@ found:
   s2.ref = 0;
   s2.arg = 0;
   if (o1->kind == 0) {
-    h = p->bld2;
+    h = p->residence;
     if (h != 0 && ai_BTypesPtr[h->type].kind == gt_WOHNUNG &&
         he_BuildingMarks(h, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE) == 0) {
       t = ai_BTypesPtr[h->type].level;
@@ -1463,7 +1463,7 @@ found:
 
     if (o1->kind != 5)
       return 0;
-    h = p->bld2;
+    h = p->residence;
     s1 = *o1;
     if (h != 0) {
       t = h->type;
@@ -1555,9 +1555,9 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   if (f == 0 && o1->kind != 0)
     return 0;
-  if (p->bld2 == 0 || o1->kind != 0)
+  if (p->residence == 0 || o1->kind != 0)
     return 0;
-  if (ai_FindGoodToMake(&item, &cart, p->bld2, 0) == 0)
+  if (ai_FindGoodToMake(&item, &cart, p->residence, 0) == 0)
     return 0;
   s1.kind = 2;
   s1.ref = item;
@@ -1567,7 +1567,7 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     s2.ref = cart;
   } else {
     s2.kind = 4;
-    s2.ref = p->bld2->id;
+    s2.ref = p->residence->id;
   }
   s2.arg = 1;
   s2.fvalue = 0.44f;
@@ -1618,9 +1618,9 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
   }
   if (tot &&
-      (!p->bld2 ||
-       (p->bld2->type != gb_PALAZZO &&
-        (float)(ai_BTypesPtr[p->bld2->type].level - ai_BTypesPtr[4].level + 1) / tot <
+      (!p->residence ||
+       (p->residence->type != gb_PALAZZO &&
+        (float)(ai_BTypesPtr[p->residence->type].level - ai_BTypesPtr[4].level + 1) / tot <
             0.33f))) {
     AI_ZERO(&t1, sizeof(t1));
     AI_ZERO(&t1, sizeof(t1));
@@ -1680,7 +1680,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return 0;
   }
   if (!sel) {
-    sel = gm_FirstTitleNumber(p->jobId);
+    sel = gm_FirstTitleNumber(p->professionTitle);
     if (!sel)
       return 0;
   }
@@ -1705,8 +1705,8 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return 0;
     }
   } else {
-    k = gm_JobBuildingType(gm_TitleGroup(p->jobId));
-    n = gm_TitlesLeft(p->jobId);
+    k = gm_JobBuildingType(gm_TitleGroup(p->professionTitle));
+    n = gm_TitlesLeft(p->professionTitle);
     h = n % 2 + n / 2;
     if (k == gt_RAEUBERLAGER)
       h = 3;
@@ -1884,7 +1884,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   (void)a;
   m = gm_CharCurrency(p, ai_TownSlot);
   if (!b) {
-    if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
       s1.kind = 0;
       s1.ref = 0;
       s1.arg = 0;
@@ -1901,13 +1901,13 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (p->kind == AICHAR_CITIZEN) {
       if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
         return 0;
-    } else if (!gm_Query(p->bld2->objList, 2, 6, 0, ob_HINTERZIMMER)) {
+    } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_HINTERZIMMER)) {
       s1.kind = 2;
       s1.ref = 0x14;
       s1.arg = 1;
       s1.fvalue = 0.22f;
       s2.kind = 4;
-      s2.ref = p->bld2->id;
+      s2.ref = p->residence->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(0x17, p->id, 1, &s1, &s2);
       if (r) {
@@ -1989,8 +1989,8 @@ int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_SABOTAGE;
   msg.to = p->netId;
-  if (p->bld2)
-    msg.fromId = p->bld2->id;
+  if (p->residence)
+    msg.fromId = p->residence->id;
   else
     msg.fromId = -1;
   msg.flags = 1;
@@ -2040,7 +2040,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (ord_DispatchOrder(0x1b, p, &buf) & 2)
       v /= 2;
     if (!(m * 0.22f < v)) {
-      if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+      if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
         s1.kind = 5;
         s1.ref = 4;
         s1.arg = 1;
@@ -2057,13 +2057,13 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       if (p->kind == AICHAR_CITIZEN) {
         if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
           return 0;
-      } else if (!gm_Query(p->bld2->objList, 2, 6, 0, ob_HINTERZIMMER)) {
+      } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_HINTERZIMMER)) {
         s1.kind = 2;
         s1.ref = 0x14;
         s1.arg = 1;
         s1.fvalue = 0.22f;
         s2.kind = 4;
-        s2.ref = p->bld2->id;
+        s2.ref = p->residence->id;
         s2.arg = 1;
         r = ai_ChooseSubAction(0x18, p->id, 1, &s1, &s2);
         if (r) {
@@ -2134,8 +2134,8 @@ int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PRUEGEL;
   msg.to = p->netId;
-  if (p->bld2)
-    msg.fromId = p->bld2->id;
+  if (p->residence)
+    msg.fromId = p->residence->id;
   else
     msg.fromId = -1;
   msg.flags = 1;
@@ -2164,7 +2164,7 @@ int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   } else if (o1->kind != 0xd || o1->ref != 2)
     return 0;
   {
-    if (p->level < 2 && (p->flags1c8 & AI_CHF_CITIZENSHIP_DUE)) {
+    if (p->titleLevel < 2 && (p->flags1c8 & AI_CHF_CITIZENSHIP_DUE)) {
       m = gm_CharCurrency(p, ai_TownSlot);
       if (m >= 0 && !(m * 0.44f < 16000.0f)) {
         o1->kind = 0xd;
@@ -2201,7 +2201,7 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0;
   cm_SendMoveGoodsUnchecked(o->objId, p->netId, 0, 16000);
   cm_BeginFieldBlock(p, p->netId);
-  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &rank);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &rank);
   cm_SendFieldDeltas();
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_CITIZENSHIP_DUE);
   t = ai_Time_rec;
@@ -2304,7 +2304,7 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   n = 0;
   sum = 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].bld == b) {
+    if (ai_Chars[i].workplace == b) {
       n++;
       sum += ai_Chars[i].b1c5;
     }
@@ -3062,7 +3062,7 @@ int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         break;
       case ob_KROETENSCHLEIM:
         s2.kind = 4;
-        s2.ref = ai_Chars[id[0]].bld2->id;
+        s2.ref = ai_Chars[id[0]].residence->id;
         s2.arg = -1;
         break;
       case ob_UNKENDUNK:
@@ -3433,8 +3433,8 @@ int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.flags = 2;
   m.to = p->netId;
   m.fromId = -1;
-  if (p->bld2)
-    m.arg[0] = p->bld2->id;
+  if (p->residence)
+    m.arg[0] = p->residence->id;
   else
     m.arg[0] = -1;
   m.arg[6] = s1->ref;
@@ -3639,7 +3639,7 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   (void)a;
   if (f == 0) {
-    if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
       s1.arg = 1;
       s1.kind = 5;
       s1.ref = 4;
@@ -3656,13 +3656,13 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (p->kind == AICHAR_CITIZEN) {
       if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
         return 0;
-    } else if (!gm_Query(p->bld2->objList, 2, 6, 0, ob_BIBLIOTHEK)) {
+    } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_BIBLIOTHEK)) {
       s1.kind = 2;
       s1.ref = 0x15;
       s1.arg = 1;
       s1.fvalue = 0.44f;
       s2.kind = 4;
-      s2.ref = p->bld2->id;
+      s2.ref = p->residence->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(0x28, p->id, 1, &s1, &s2);
       if (r) {
@@ -3733,7 +3733,7 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   (void)a;
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_PAMPHLETS) || util_Random(4) == 0)) {
-    if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
       s1.arg = 1;
       s1.kind = 5;
@@ -3752,14 +3752,14 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         /* kind 3 only with flag 4 */
         if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
           return 0;
-      } else if (gm_Query(p->bld2->objList, 2, 6, 0, ob_BIBLIOTHEK) == 0) {
+      } else if (gm_Query(p->residence->objList, 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
         s1.kind = 2;
         s1.ref = 0x15;
         s1.arg = 1;
         s1.fvalue = 0.44f;
         s2.kind = 4;
-        s2.ref = p->bld2->id;
+        s2.ref = p->residence->id;
         s2.arg = 1;
         r = ai_ChooseSubAction(0x29, p->id, 1, &s1, &s2);
         if (r != 0) {
@@ -3798,7 +3798,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   (void)a;
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_DENOUNCED) || util_Random(8) == 0)) {
-    if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
+    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
       s1.arg = 1;
       s1.kind = 5;
@@ -3817,14 +3817,14 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         /* kind 3 only with flag 4 */
         if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
           return 0;
-      } else if (gm_Query(p->bld2->objList, 2, 6, 0, ob_BIBLIOTHEK) == 0) {
+      } else if (gm_Query(p->residence->objList, 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
         s1.kind = 2;
         s1.ref = 0x15;
         s1.arg = 1;
         s1.fvalue = 0.44f;
         s2.kind = 4;
-        s2.ref = p->bld2->id;
+        s2.ref = p->residence->id;
         s2.arg = 1;
         r = ai_ChooseSubAction(0x28, p->id, 1, &s1, &s2);
         if (r != 0) {
@@ -4858,7 +4858,7 @@ int ai_EvalChangeProfession(float *a, float *b, int i, AICHAR *p, int f,
   }
   if (p->kind != AICHAR_COMPUTER || p->secondOffice != 0)
     return 0;
-  n = gm_TitlesLeft(p->jobId);
+  n = gm_TitlesLeft(p->professionTitle);
   if (n < 3)
     return 0;
   if (n < 6) {
@@ -4896,7 +4896,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (j->ownerCh == (int)p->netId)
       return 0;
   }
-  gm_TitlesLeft(p->jobId);
+  gm_TitlesLeft(p->professionTitle);
   for (k = 1; k < 16; k++) {
     cnt[k] = 0;
     own[k] = gm_TitlesLeft(q->jobByGroup[k]);
@@ -5242,7 +5242,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   n = 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].bld == y)
+    if (ai_Chars[i].workplace == y)
       n++;
   }
   if (n == 0)
@@ -5721,8 +5721,8 @@ int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
   return 0x39;
 }
 /* 0x4a1000, eval callback: not for kind-5 characters' partners of kind 5 (or busy, 0x47dd70); the oldest (0x0a) of
-   the five children 0x68.. who is grown up (0x0a + 4 >= adultAge), has no job (jobId 0x164) and no job event 0x5e;
-   rated only when that child is old enough */
+   the five children 0x68.. who is grown up (0x0a + 4 >= adultAge), has no job (professionTitle 0x164) and no job event
+   0x5e; rated only when that child is old enough */
 
 int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
                           AIARG *o1, AIARG *o2) {
@@ -5747,7 +5747,7 @@ int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
     if (c != 0 && c->lifeState > 0 && (float)(c->age + 4) >= c->adultAge &&
-        c->jobId == 0 && he_FindEvent(2, 2, c->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
+        c->professionTitle == 0 && he_FindEvent(2, 2, c->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
         (best == 0 || c->age > best->age))
       best = c;
   }
@@ -5789,7 +5789,7 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
     if (c != 0 && c->lifeState > 0 && (float)(c->age + 4) >= c->adultAge &&
-        c->jobId == 0 && he_FindEvent(2, 2, c->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
+        c->professionTitle == 0 && he_FindEvent(2, 2, c->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
         (best == 0 || c->age > best->age))
       best = c;
   }
@@ -5809,8 +5809,8 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       }
       m = (m + 1) % 0x10;
     }
-  } else if (p->jobId != 0) {
-    q = gm_TitleGroup(p->jobId);
+  } else if (p->professionTitle != 0) {
+    q = gm_TitleGroup(p->professionTitle);
   }
   o1->kind = 7;
   o1->ref = best->netId;
@@ -5873,14 +5873,14 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   best = 0;
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
-    if (c != 0 && c->lifeState > 0 && c->jobId != 0 && !(c->flags1c8 & AI_CHF_STUDY_OFFERED) &&
+    if (c != 0 && c->lifeState > 0 && c->professionTitle != 0 && !(c->flags1c8 & AI_CHF_STUDY_OFFERED) &&
         (best == 0 || c->age > best->age))
       best = c;
   }
   if (best == 0)
     return 0;
   ai_RollStudyOffers(p, rec);
-  x = gm_GetJobTalents(best->jobId);
+  x = gm_GetJobTalents(best->professionTitle);
   for (n = 0; n < 3; n++) {
     va = max((float)x.skills[rec[n].subject], 1.0f);
     sk = rec[n].level;

@@ -332,9 +332,9 @@ void ai_CreatePersonnelRow(int x, int y, G9DOMIZILROW *row) {
   }
 }
 /* 0x5aa1f0, fills the personnel book row row with the worker ch (700 B): the worker's portrait (+0x18c) as the
-   icon, its name in the first text control, the opinion slider; a worker without a job (jobId 0) gets the status
-   line by its staff kind against the building type's two (AIBTYPE.apprenticeKind / journeymanKind): with v174 the
-   texts 0x1a39 / 0x1a3a after it ("Lehrlingsjahre" / "Gesellenjahre"), else 0x1a3b / 0x1a3c ("Lehrling" /
+   icon, its name in the first text control, the opinion slider; a worker without a job (professionTitle 0) gets the
+   status line by its staff kind against the building type's two (AIBTYPE.apprenticeKind / journeymanKind): with v174
+   the texts 0x1a39 / 0x1a3a after it ("Lehrlingsjahre" / "Gesellenjahre"), else 0x1a3b / 0x1a3c ("Lehrling" /
    "Geselle"); with bars the skills [3] / [2] as value bars; the slider
    shows the player's opinion of the owner (gm_Opinion, -128 .. 127 as 0 .. 100) */
 
@@ -344,7 +344,7 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   int v;
   double f;
 
-  bt = &ai_BTypesPtr[ch->bld->type];
+  bt = &ai_BTypesPtr[ch->workplace->type];
   d2_SetForm(row->view, 3);
   row->icon = d2_WinOpenPic(row->x + 2, row->y, gm_Portrait(ch), d2_LastWindow);
   io_CharacterName(ch->id, 1, 1, text);
@@ -357,18 +357,18 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   row->state = 1;
   d2_Objs_ptr[row->pic].user = ch;
   v = ch->jobDays;
-  if (v != 0 && ch->jobId == 0) {
-    if (row->ch->title == bt->apprenticeKind)
+  if (v != 0 && ch->professionTitle == 0) {
+    if (row->ch->staffKind == bt->apprenticeKind)
       txt_Format(text, (intptr_t)"%i %s", v, TXT_MN_PERSONALBUCH_QUARTALE);
-    else if (row->ch->title == bt->journeymanKind)
+    else if (row->ch->staffKind == bt->journeymanKind)
       txt_Format(text, (intptr_t)"%i %s", v, TXT_MN_PERSONALBUCH_QUARTALE + 1);
     d2_SetObjText(row->name, text);
     d2_Objs_ptr[row->name].centred = 1;
     d2_Objs_ptr[row->name].w = 0xa0;
-  } else if (ch->jobId == 0) {
-    if (row->ch->title == bt->apprenticeKind)
+  } else if (ch->professionTitle == 0) {
+    if (row->ch->staffKind == bt->apprenticeKind)
       txt_Format(text, (intptr_t)"%s", TXT_MN_PERSONALBUCH_QUARTALE + 2);
-    else if (row->ch->title == bt->journeymanKind)
+    else if (row->ch->staffKind == bt->journeymanKind)
       txt_Format(text, (intptr_t)"%s", TXT_MN_PERSONALBUCH_QUARTALE + 3);
     d2_SetObjText(row->name, text);
     d2_Objs_ptr[row->name].centred = 1;
@@ -977,7 +977,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
               if (rows[k].ch == 0) {
                 c = &ai_Chars[id];
                 rows[k].ch = c;
-                rows[k].title = c->title;
+                rows[k].title = c->staffKind;
                 break;
               }
             }
@@ -1038,7 +1038,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
               d2_GetWinObj(rows[i].view, 2,
                            io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_ENTLASSEN,
                                         rows[i].ch->id));
-          if (rows[i].ch->title == bt->apprenticeKind)
+          if (rows[i].ch->staffKind == bt->apprenticeKind)
             promoteButton = d2_GetWinObj(
                 rows[i].view, 2,
                 io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN,
@@ -1293,7 +1293,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
     nWorkers = gm_ListWorkers(bld, workers);
     for (i = 0; i < 12; i++) {
       v = workers[0x19 + i];
-      if (v != 0xffff && ai_Chars[v].jobId == 0) {
+      if (v != 0xffff && ai_Chars[v].professionTitle == 0) {
         for (k = 0; k < n; k++)
           if (rows[k].ch == &ai_Chars[v])
             break;
@@ -1413,7 +1413,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
               d2_GetWinObj(rows[i].view, 2,
                            io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_ENTLASSEN,
                                         rows[i].ch->id));
-          if (rows[i].ch->title == bt->apprenticeKind)
+          if (rows[i].ch->staffKind == bt->apprenticeKind)
             promoteButton = d2_GetWinObj(
                 rows[i].view, 2,
                 io_PrintText(TXT_MN_PERSONALBUCH_OPTIONEN_BEFOERDERN,
@@ -1783,7 +1783,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
     nWorkers = gm_ListWorkers(bld, workers);
     for (i = 0; i < 12; i++) {
       v = workers[0xd + i];
-      if (v != 0xffff && ai_Chars[v].jobId == 0) {
+      if (v != 0xffff && ai_Chars[v].professionTitle == 0) {
         for (k = 0; k < n; k++)
           if (rows[k].ch == &ai_Chars[v])
             break;
@@ -4315,7 +4315,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
       msg.fromId = -1;
       msg.espionage.target = ch->netId;
       msg.espionage.bld =
-          ai_Chars[ai_PlayerId].bld2 != 0 ? ai_Chars[ai_PlayerId].bld2->id : -1;
+          ai_Chars[ai_PlayerId].residence != 0 ? ai_Chars[ai_PlayerId].residence->id : -1;
       msg.espionage.price = price;
       cm_BeginGroup("spionage");
       msg.espionage.length = d2_GetObjValue(slider);
@@ -6495,7 +6495,7 @@ void ai_BuildingWindow(AIBLD *bld) {
               win, 1, io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_BRAND_LOESCHEN));
         if (bld->owner == ai_PlayerId) {
           d2_SetForm(win, 1);
-          if (type->kind == gt_WOHNUNG && ai_Chars[ai_PlayerId].bld2 != bld)
+          if (type->kind == gt_WOHNUNG && ai_Chars[ai_PlayerId].residence != bld)
             bossBtn = d2_GetWinObj(
                 win, 1,
                 io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_WOHNSITZ_FESTLEGEN));
@@ -7682,7 +7682,7 @@ int ai_UpdateEquipRows(int view, int form) {
        sc++) {
     if (*sc == 0)
       continue;
-    group = gm_TitleJobGroup(((AICHAR *)*sc)->title);
+    group = gm_TitleJobGroup(((AICHAR *)*sc)->staffKind);
     if (group < 10 || group > 12)
       continue;
     found = 0;
@@ -7736,7 +7736,7 @@ int ai_GoodFitsBuilding(void *ch, int good) {
   AIBTYPE *type;
   AIBLD *bld;
 
-  if (ch != 0 && (bld = (chrec = ch)->bld) != 0) {
+  if (ch != 0 && (bld = (chrec = ch)->workplace) != 0) {
     type = &ai_BTypesPtr[bld->type];
     if (((good == ob_SCHATTENDOLCH || good == ob_BOMBE) && type->kind != gt_DIEBESGILDE) ||
         ((good == ob_GROSSSCHWERT || good == ob_ARMBRUST) && type->kind != gt_STADTWACHE) ||
@@ -8171,9 +8171,9 @@ void ai_FreePicture(void) {
 }
 /* 0x5bc110, the coat of arms choice "misc\choosewappen" (ai_GameFrame, when a relative of the player took the
    player's crest): the eight crests 0x59a .. 0x5a1 as a radio group, each disabled while another player character
-   (kind 5 .. 7) bears it (AICHAR.ref54); the OK button (text 0x7f) is enabled with a crest picked. OK sets the
+   (kind 5 .. 7) bears it (AICHAR.crestPicture); the OK button (text 0x7f) is enabled with a crest picked. OK sets the
    player's crest (the port's: the player command pcmd_ChooseCrest, refused when another player character bears it;
-   the original: a cm field block on ref54) and, when no other player character bears it, closes the window and
+   the original: a cm field block on crestPicture) and, when no other player character bears it, closes the window and
    sends the system message 0xd with the player's id */
 
 void ai_ChooseCoatOfArms(void) {
@@ -8205,7 +8205,7 @@ void ai_ChooseCoatOfArms(void) {
   /* the crests other player characters bear (the original counts the crest down against the button up) */
   for (i = 0; i < AI_CRESTS; i++) {
     for (c = 0; c < 0x300; c++) {
-      if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == AI_CREST_PICTURE - i &&
+      if (ai_Chars[c].id != 0xffff && ai_Chars[c].crestPicture == AI_CREST_PICTURE - i &&
           ai_Chars[c].id != ai_PlayerId &&
           (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
            ai_Chars[c].kind == AICHAR_COMPUTER))
@@ -8220,7 +8220,7 @@ void ai_ChooseCoatOfArms(void) {
     for (i = 0; i < AI_CRESTS; i++) {
       d2_SetObjEnabled(arms[i], 1);
       for (c = 0; c < 0x300; c++) {
-        if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == i + AI_CREST_PICTURE &&
+        if (ai_Chars[c].id != 0xffff && ai_Chars[c].crestPicture == i + AI_CREST_PICTURE &&
             ai_Chars[c].id != ai_PlayerId &&
             (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
              ai_Chars[c].kind == AICHAR_COMPUTER))
@@ -8236,12 +8236,12 @@ void ai_ChooseCoatOfArms(void) {
       value = d2_arRadios[group].sel + AI_CREST_PICTURE;
       taken = 0;
       /* the port's: the crest as the player's command (pcmd.h), refused when another player character bears it */
-      slot = value != ch->ref54 ? pcmd_ChooseCrest(value) : -1;
+      slot = value != ch->crestPicture ? pcmd_ChooseCrest(value) : -1;
       cm_AwaitSlot(slot, SV_FRAME_WAIT);
       for (k = 0; k < AI_CRESTS; k++) {
         for (c = 0; c < 0x300; c++) {
           if (ai_Chars[c].id != 0xffff &&
-              ai_Chars[c].ref54 == d2_arRadios[group].sel + AI_CREST_PICTURE &&
+              ai_Chars[c].crestPicture == d2_arRadios[group].sel + AI_CREST_PICTURE &&
               ai_Chars[c].id != ai_PlayerId &&
               (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
                ai_Chars[c].kind == AICHAR_COMPUTER))

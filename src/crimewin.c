@@ -882,13 +882,13 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
   if (victim == 0)
     return 0;
   if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 3) != 0 &&
-      (victim->bld == 0 || victim->bld->owner != victim->id)) {
+      (victim->workplace == 0 || victim->workplace->owner != victim->id)) {
     if (victim->heldRounds != 0) {
       txt_Format(text, TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT, victim->id);
       sv_MessageBox((intptr_t)text, 0);
     } else {
-      if (victim->bld2 != 0)
-        bld = victim->bld2;
+      if (victim->residence != 0)
+        bld = victim->residence;
       else {
         LARGE_INTEGER mask;
 

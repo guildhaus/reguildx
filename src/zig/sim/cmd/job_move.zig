@@ -3,7 +3,7 @@
 //! (sv_MoveToGroup), and the others learnt only the job kind by its field message: the job and its group stayed that
 //! machine's. Now every machine moves him at the command's arrival.
 //!
-//! The rule is the windows': a character the issuer leads, whose building (AICHAR.bld) he owns (f3gmt.c
+//! The rule is the windows': a character the issuer leads, whose building (AICHAR.workplace) he owns (f3gmt.c
 //! gm_PermissionBits' 0x800, without which he cannot select him), into a job of a building the issuer owns of the
 //! kinds the windows give (world.WindowJob), unless its master runs it: the windows that join stay shut then (sv.c
 //! sv_CheckCharacterFlag). A job waiting for its first workers starts work in the same move, as the windows set its

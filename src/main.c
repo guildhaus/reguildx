@@ -3142,7 +3142,7 @@ void main_EndGame(void) {
   ai_PlayerBuilding = 0;
   ai_FallbackBuilding = 0;
 }
-/* 0x538140, "main_RundenBeginn": the start of a game round (main_Round): for every active character (kind 1 .. 8; in a network game only those 0x47e7f0 allows, not kind 7) the one-shot message texts are queued as AP events (he_AddApEvent decrements the counter byte of an existing entry): the outstanding bills of the title groups of the kinds 6 / 5, the items 0x2c1 / 0x15b / 0x2c4, the flags 0x100000 / 0x200000 of flags1cc (sent back cleared), the guild house (bld2) and the buildings of the character; finally the money delta (the free capacity of what it carries + 4 + the sum of the AP events of the character) */
+/* 0x538140, "main_RundenBeginn": the start of a game round (main_Round): for every active character (kind 1 .. 8; in a network game only those 0x47e7f0 allows, not kind 7) the one-shot message texts are queued as AP events (he_AddApEvent decrements the counter byte of an existing entry): the outstanding bills of the title groups of the kinds 6 / 5, the items 0x2c1 / 0x15b / 0x2c4, the flags 0x100000 / 0x200000 of flags1cc (sent back cleared), the guild house (residence) and the buildings of the character; finally the money delta (the free capacity of what it carries + 4 + the sum of the AP events of the character) */
 
 void main_RundenBeginn(void) {
   GMCARRY carry;
@@ -3221,8 +3221,8 @@ void main_RundenBeginn(void) {
         cm_SendSetField(ch->netId, 0x1cc, 4, 0, AI_CHF2_DRAIN_AP8);
       }
       gm_CollectCarried(ch->id, &carry);
-      if (ch->bld2 != 0 && (k = gm_BuildingSkill(ch->bld2, 3, 1)) != 0) {
-        txt_Format(b5, TXT_RB_AP_WOHNSITZ, ch->bld2);
+      if (ch->residence != 0 && (k = gm_BuildingSkill(ch->residence, 3, 1)) != 0) {
+        txt_Format(b5, TXT_RB_AP_WOHNSITZ, ch->residence);
         e = (char *)he_AddApEvent(ch->id, b5, k, 0);
         if (e != 0)
           *e = *e - 1;
@@ -3694,7 +3694,7 @@ void main_EndRound(void) {
       ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
       /* the port's: every master of an owned business (ai.c ai_MasterShared), as it runs on every machine */
       if (ai_MasterShared(&ai_Chars[k]))
-        ai_Chars[k].budget = ai_Chars[k].bld->budget;
+        ai_Chars[k].budget = ai_Chars[k].workplace->budget;
     }
   }
   for (k = 0; k < 0x300; k++) {
@@ -4004,7 +4004,7 @@ void main_UpdateFigure(int i) {
     c = &ai_Chars[i];
     one = 1;
     counted = 0;
-    if (ai_Chars[i].bld != 0 || ai_Chars[i].kind == AICHAR_COMPUTER ||
+    if (ai_Chars[i].workplace != 0 || ai_Chars[i].kind == AICHAR_COMPUTER ||
         ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER ||
         ai_Chars[i].kind == AICHAR_FOUNDER) {
       cm_BeginFieldBlock(c, c->netId);
@@ -4014,9 +4014,9 @@ void main_UpdateFigure(int i) {
          counted the day below for every character */
       counted = ai_InShared();
     }
-    if (ai_Chars[i].jobId != 0) {
+    if (ai_Chars[i].professionTitle != 0) {
       /* the master exam: due once the title period is served (counted with this day) */
-      left = gm_TitlesLeft(ai_Chars[i].jobId);
+      left = gm_TitlesLeft(ai_Chars[i].professionTitle);
       ev = he_FindEvent(2, 2, c->id, 0, 0x24);
       c->jobDays += 1 - counted;
       f = gm_TitlePeriodServed(i, &when);
@@ -4036,7 +4036,7 @@ void main_UpdateFigure(int i) {
         sprintf(txt,
                 "MeisterPr\xfc"
                 "fung started: player_id:%i beruf:%i grad:%i",
-                c->netId, c->jobId, left + 1);
+                c->netId, c->professionTitle, left + 1);
         gm_SendApDelta(c->netId, -4);
       }
     }
@@ -4062,7 +4062,7 @@ void main_UpdateFigures(void) {
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
     if (ch->id != 0xffff) {
-      if (ch->jobId != 0 || ch->title != 0)
+      if (ch->professionTitle != 0 || ch->staffKind != 0)
         main_UpdateFigure(i);
       if (ch->kind == AICHAR_MASTER || ch->kind == AICHAR_COMPUTER || ch->kind == AICHAR_FOUNDER) {
         if (gm_IsBankrupt(ch, 0) != 0) {
@@ -4202,7 +4202,7 @@ void main_SettleRound(unsigned short pl) {
             msg2.arg[1] = gm_EquipmentValue(c, c->condition);
             cm_SendLongMessage(&msg2);
             for (i = 0; i < 0x300; i++) {
-              if (ai_Chars[i].bld == c) {
+              if (ai_Chars[i].workplace == c) {
                 memset(&msg2, 0, sizeof(msg2));
                 msg2.type = 0x31;
                 msg2.to = ai_TownChar->netId;
@@ -4228,7 +4228,7 @@ void main_SettleRound(unsigned short pl) {
     }
   }
   {
-    int t = gm_TitleNumberGroup(ai_Chars[pl].jobId);
+    int t = gm_TitleNumberGroup(ai_Chars[pl].professionTitle);
 
     if (t >= 2 && t <= 5)
       gm_HasBuilding(t);
@@ -4264,10 +4264,10 @@ void main_SettleRound(unsigned short pl) {
                 int m, before;
 
                 if (q->scene == 0) {
-                  if (q->bld2 != 0) {
-                    o = gm_HomeObject(q->bld2);
+                  if (q->residence != 0) {
+                    o = gm_HomeObject(q->residence);
                     if (o != 0 && o->objId != -1) {
-                      gm_PlaceOnStage(q->netId, q->bld2->id, o->objId, 0, 0);
+                      gm_PlaceOnStage(q->netId, q->residence->id, o->objId, 0, 0);
                     }
                   } else {
                     o = gm_BuildingMainObject(p);
@@ -4338,8 +4338,8 @@ void main_SettleRound(unsigned short pl) {
                       cm_SendLongMessage(&msg1);
                     }
                   }
-                  if (q->title == 2 || q->title == 1 || q->title == 0x13 ||
-                      q->title == 0x14 || q->title == 0x10 || q->title == 0xf) {
+                  if (q->staffKind == 2 || q->staffKind == 1 || q->staffKind == 0x13 ||
+                      q->staffKind == 0x14 || q->staffKind == 0x10 || q->staffKind == 0xf) {
                     char lower;
 
                     cm_BeginFieldBlock(q, q->netId);
@@ -4541,8 +4541,8 @@ void main_CreateStartCouple(void) {
     mother = (AICHAR *)cm_GetSlotValue(h1);
     father = (AICHAR *)cm_GetSlotValue(h2);
     strncpy(father->family, init_PlayerProfileData.familyName, 0x10);
-    mother->w050 = a->w050;
-    mother->ref54 = a->ref54;
+    mother->familyId = a->familyId;
+    mother->crestPicture = a->crestPicture;
     mother->relatives[3] = a->netId;
     t = txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)];
     d = mother->first;
@@ -4551,8 +4551,8 @@ void main_CreateStartCouple(void) {
       *d++ = c;
     } while (c != 0);
     gm_CharNameRecord(mother->id);
-    father->w050 = a->w050;
-    father->ref54 = a->ref54;
+    father->familyId = a->familyId;
+    father->crestPicture = a->crestPicture;
     father->relatives[3] = a->netId;
     t = txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)];
     d = father->first;

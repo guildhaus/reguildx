@@ -30,7 +30,7 @@ typedef struct
       traits[5]; /* 0x24, five values 42 .. 189 (random 0 .. 7 * 21 + 42) */
   char pad29[3];
   int office;     /* 0x2c, the dead one's office kind (AICHAR.prevOffice; 1 .. 9 for the town's dead) */
-  int titleLevel; /* 0x30, the dead one's title level (AICHAR.level; 1 .. 2 for the town's dead) */
+  int titleLevel; /* 0x30, the dead one's title level (AICHAR.titleLevel; 1 .. 2 for the town's dead) */
   int nameId; /* 0x34, 1 .. 0x5e, the id of its gm_NameRecord */
   int sex; /* 0x38, 0 male, 1 female (picks the first-name list and the gm_NameRecord table) */
   int icon; /* 0x3c, 0x639 + one of the name record's four words +0x34 (0xff: none) */
@@ -71,7 +71,7 @@ typedef struct
   unsigned char skills[5]; /* 0x24, the five skill bytes (AICHAR.skills) */
   char pad29[3];
   AIDESIRE desires[AI_DESIRES]; /* 0x2c, AICHAR.desires */
-  unsigned char jobId; /* 0xd4, AICHAR.jobId */
+  unsigned char professionTitle; /* 0xd4, AICHAR.professionTitle */
   unsigned char sex;   /* 0xd5, AICHAR.sex */
   unsigned char faith; /* 0xd6, AICHAR.faith */
   char ownName[0x1b];  /* 0xd7, AICHAR.ownName, the head name */

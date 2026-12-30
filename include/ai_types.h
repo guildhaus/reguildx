@@ -1524,7 +1524,7 @@ typedef struct
                 he_RunMasterExamPassed); the character is AIJOB.ownerCh */
       char examPassPadac[0x4];
       unsigned char
-          examPassJob; /* 0xb0, the character's job (AICHAR.jobId) when the event first ran */
+          examPassJob; /* 0xb0, the character's job (AICHAR.professionTitle) when the event first ran */
       unsigned char
           examPassNewJob; /* 0xb1, the job it gets (cm_SendSetJob): job - 1; 0 until the first run sets both */
     };
@@ -1691,7 +1691,7 @@ typedef struct
       unsigned short
           huntGood; /* 0xae, the good caught (cm_SendExSellObject; its name is the text 0x9a8 + 2 * good) */
       char huntPadb0[4];
-      int huntRoom; /* 0xb4, the object (room) of each hunter's building (AICHAR.bld) it goes to */
+      int huntRoom; /* 0xb4, the object (room) of each hunter's building (AICHAR.workplace) it goes to */
     };
     struct
     { /* of the study event 22 (he_AllocStudy / he_RunStudy;
@@ -2547,7 +2547,7 @@ extern int declpad_aijob_44;
 
 
 
-/* the title numbers 0 .. GM_TITLES - 1 (AICHAR.jobId, AIBTYPE.jobs) gm_TitleGroup maps to their group, one of
+/* the title numbers 0 .. GM_TITLES - 1 (AICHAR.professionTitle, AIBTYPE.jobs) gm_TitleGroup maps to their group, one of
    0 .. GM_TITLE_GROUPS - 1 */
 #define GM_TITLES 0x5f
 #define GM_TITLE_GROUPS 0x11
@@ -2571,7 +2571,7 @@ extern int declpad_aijob_44;
 #define AI_MISSION_MONEYS 5
 typedef struct AIPLAYERREC { /* what gm_PlayerRecord finds for a character */
   unsigned short
-      familyId; /* 0x00, the character's AICHAR.w050 (cm.c 0x4c6cd0 copies it) */
+      familyId; /* 0x00, the character's AICHAR.familyId (cm.c 0x4c6cd0 copies it) */
   char family
       [0x10]; /* 0x02, the family name (cm.c 0x4c6cd0 sets it with the character's) */
   char pad12[2];       /* 0x12 */
@@ -3036,7 +3036,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       int room; /* 0x60, of 0x15 the objId of the workshop or room (-1: none) */
     } goodsOrder;
     struct {              /* the rank message 0x69 (gv_CheckRankUp) */
-      unsigned char rank; /* 0x58, the new rank (AICHAR.level) */
+      unsigned char rank; /* 0x58, the new rank (AICHAR.titleLevel) */
       int ch; /* 0x5c, the netId of the character who rose */
     } rankUp;
     struct {       /* the pamphlet message 0x35 (0x4aa940) */
@@ -3173,7 +3173,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     struct
     { /* the espionage message 0x18 (lc.c ai_EspionageAmountCB); the event keeps
          the words 0x54 further on (AIJOB.spyingVictim is the target) */
-      int bld; /* 0x58, the spying player's own building (AICHAR.bld2's id), -1: none */
+      int bld; /* 0x58, the spying player's own building (AICHAR.residence's id), -1: none */
       char pad5c[0x14];
       int target; /* 0x70, the netId of the character spied on */
       char pad74[0x1c];

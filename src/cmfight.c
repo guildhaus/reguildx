@@ -513,10 +513,10 @@ char cm_FightWeaponLoss(AICHAR *ch) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(1, 1, (char *)&c->b1c5 - cm_FieldObject, &v);
       cm_SendFieldDeltas();
-      if (c->bld != 0 && c->bld->owner != 0xffff) {
-        owner = &ai_Chars[c->bld->owner];
+      if (c->workplace != 0 && c->workplace->owner != 0xffff) {
+        owner = &ai_Chars[c->workplace->owner];
         if (AICHAR_IS_HUMAN(owner->kind) && w->id != 0) {
-          txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id, c->bld);
+          txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id, c->workplace);
           he_Notice(owner->netId, -1, buf, 0, 0x5f2, 0);
         }
       }
@@ -726,7 +726,7 @@ float cm_CharCellDistXZ(AICHAR *c, int x, int y) {
 }
 /* 0x4ce270, 1 when the two characters are not in the same building (+0x16c) */
 
-int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return a->bld != b->bld; }
+int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return a->workplace != b->workplace; }
 
 /* the original's display shows the shadow dagger's holder to the other side only while a living fighter of another
    building stands this close (0x4cf000) */
@@ -3919,7 +3919,8 @@ static void cm_FightHonour(void) {
 
   for (i = 0; i < 0x300; i++) {
     ch = &ai_Chars[i];
-    if (ch->id != 0xffff && ch->lifeState != 0 && ((k = gm_TitleGroup(ch->jobId)) == 10 || k == 11 || k == 12))
+    if (ch->id != 0xffff && ch->lifeState != 0 &&
+        ((k = gm_TitleGroup(ch->professionTitle)) == 10 || k == 11 || k == 12))
       cm_SendRelations(cm_FightAttacker->netId, ch->netId, 6, 1);
   }
 }
@@ -4064,7 +4065,7 @@ void cm_FightFinish(G28REC *p, int answer) {
           int z = 0;
 
           cm_BeginFieldBlock(c, c->netId);
-          cm_AddFieldValue(4, 1, (char *)&c->bld - cm_FieldObject, &z);
+          cm_AddFieldValue(4, 1, (char *)&c->workplace - cm_FieldObject, &z);
           cm_SendFieldDeltas();
         }
         total += cm_FightBounty(c);
@@ -5393,8 +5394,8 @@ void cm_FightSlotWinner(CMCUTENTRY *f) {
 }
 /* 0x4d7190, the escape flag of a fighter action f: the escape dummy named by f gets the fighter as its owner (the
    fighter marked fled, text 0x11b8); when the owner changes the old flag is deleted and a new "ub_FLUCHTFLAGGE" object
-   (animated, the texture set 'g' + ref54 of the side leader of the kinds 5 .. 7, named "CONQUER_FLAG") is put at the
-   dummy's place (the name of the fled bit is a reasoned guess from the flag). */
+   (animated, the texture set 'g' + crestPicture of the side leader of the kinds 5 .. 7, named "CONQUER_FLAG") is put at
+   the dummy's place (the name of the fled bit is a reasoned guess from the flag). */
 
 void cm_PlantEscapeFlag(CMCUTENTRY *f) {
   AICHAR *c = 0;
@@ -5428,9 +5429,9 @@ void cm_PlantEscapeFlag(CMCUTENTRY *f) {
             d3_CreateObject(0, &pos.v, &rot, "");
         d3t_PlayAnim(r, "sonstiges/anim_FLUCHTFLAGGE.baf", 1);
         side = c->side; /* in a fight: the leader of the fighter's side */
-        if (side != 0 && side->ref54 != 0 &&
+        if (side != 0 && side->crestPicture != 0 &&
             (side->kind == AICHAR_COMPUTER || side->kind == AICHAR_PLAYER || side->kind == AICHAR_NETPLAYER))
-          k = side->ref54 + 'g';
+          k = side->crestPicture + 'g';
         else
           k = 0;
         if (k != 0)

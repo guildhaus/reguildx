@@ -187,7 +187,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -254,7 +254,7 @@ void he_AllocRecipeResearch(AIJOB *e) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+      he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
       if (e->chr == ai_PlayerId)
         snd_PlayFavourComment();
       return;
@@ -294,7 +294,7 @@ void he_RunRecipeResearch(AIJOB *e) {
   if (!((float)ai_Time_rec.hour >= gm_DayEndHours[season] ||
         (float)ai_Time_rec.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
-      o = gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+      o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->netId);
       if (to != 0)
         ai_DomizilMessage(to, c, o, r->recipeRecipe);
@@ -303,7 +303,7 @@ void he_RunRecipeResearch(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    if (he_RoomBusy(c->bld, 0x24b) != 0) {
+    if (he_RoomBusy(c->workplace, 0x24b) != 0) {
       r->recipeWorked = ai_Time_rec;
       gm_AddTime(&e->end, 0, 0xf, 0);
       return;
@@ -343,7 +343,7 @@ void he_AllocResearchRecipe(AIJOB *e) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
-        he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+        he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
         if (e->chr == ai_PlayerId)
         snd_PlayFavourComment();
         return;
@@ -381,13 +381,13 @@ void he_RunResearchRecipe(AIJOB *e) {
   if (e->stage != -2) {
     if (!((float)ai_Time_rec.hour >= gm_DayEndHours[season] ||
           (float)ai_Time_rec.hour < gm_DayStartHours[season])) {
-      if (he_RoomBusy(c->bld, 0x24b) != 0) {
+      if (he_RoomBusy(c->workplace, 0x24b) != 0) {
         r->ahmResearchClock = ai_Time_rec;
         gm_AddTime(&e->end, 0, 0xf, 0);
         return;
       }
       if (e->stage == 1) {
-        o = gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+        o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
         to = gm_FindChar(e->netId);
         if (to != 0)
           ai_DomizilMessageResearchKind(to, c, o, r->ahmResearchId);
@@ -436,7 +436,7 @@ void he_AllocTrainShare(AIJOB *e) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+      he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
       if (e->chr == ai_PlayerId)
         snd_PlayFavourComment();
       return;
@@ -472,7 +472,7 @@ void he_RunTrainShare(AIJOB *e) {
   if (!((float)ai_Time_rec.hour >= gm_DayEndHours[season] ||
         (float)ai_Time_rec.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
-      o = gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+      o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->netId);
       if (to != 0)
         ai_DomizilMessageResearch(to, c, o, r->ahmResearchId);
@@ -481,7 +481,7 @@ void he_RunTrainShare(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    if (he_RoomBusy(c->bld, 0x24b) != 0) {
+    if (he_RoomBusy(c->workplace, 0x24b) != 0) {
       r->ahmResearchClock = ai_Time_rec;
       gm_AddTime(&e->end, 0, 0xf, 0);
       return;
@@ -564,7 +564,7 @@ void he_RunAlchemistDay(AIJOB *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  rec = c->bld->ahm;
+  rec = c->workplace->ahm;
   e->end = ai_Time_rec;
   e->end.year++;
   e->end.hour =
@@ -577,9 +577,9 @@ void he_RunAlchemistDay(AIJOB *e) {
     cm_SendExSetHE(0, e);
     return;
   }
-  state = ahm_ResearchState(c->bld, &id, &done, 1);
+  state = ahm_ResearchState(c->workplace, &id, &done, 1);
   if ((util_RandomF() + 1.0f) * 0.25f > rec->contentment) {
-    he_LabIncident(c, e, c->bld, state);
+    he_LabIncident(c, e, c->workplace, state);
     cm_SendExSetHE(0, e);
     return;
   }

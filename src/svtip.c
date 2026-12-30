@@ -470,7 +470,7 @@ int ai_OpenItemTooltip(int idx) {
     gm_BuildingSkill(bld, 1, 1);
     master = gm_FindCharacterByMaster(bld);
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].bld == bld && &ai_Chars[i] != master)
+      if (ai_Chars[i].workplace == bld && &ai_Chars[i] != master)
         list[n++] = ai_Chars[i].netId;
     }
     factor = gm_StaffFactor(bld, n, list);
@@ -721,8 +721,8 @@ int ai_OpenCharTooltip(AICHAR *ch) {
     } else {
       io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                    (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
-                       c->jobId,
-                   gm_TitlesLeft(c->jobId));
+                       c->professionTitle,
+                   gm_TitlesLeft(c->professionTitle));
     }
   } else {
     if (c->flags1cc & AI_CHF2_HISTEVENT)
@@ -737,8 +737,8 @@ int ai_OpenCharTooltip(AICHAR *ch) {
       rank = (c->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
     io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                  (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
-                     c->jobId,
-                 gm_TitlesLeft(c->jobId));
+                     c->professionTitle,
+                 gm_TitlesLeft(c->professionTitle));
     io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
     if (c->flags1cc & 0xe00)
       io_PrintText((intptr_t)"$3>%s$A",
@@ -756,7 +756,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
   if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0)
     io_PrintText(TXT_TOOLTIP_PERSONEN_TITEL,
                  (c->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     c->level);
+                     c->titleLevel);
   io_PrintText(TXT_TOOLTIP_PERSONEN_VERMOEGEN, gm_GetWorth(c->id));
   if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND);
@@ -829,8 +829,8 @@ void ai_CharInfoWindow(AICHAR *ch) {
   if (c->kind != AICHAR_UNDEAD)
     io_PrintText(TXT_TOOLTIP_PERSONEN_ALTER, (int)gm_CharAge(c->id));
   io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
-               (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + c->jobId,
-               gm_TitlesLeft(c->jobId));
+               (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + c->professionTitle,
+               gm_TitlesLeft(c->professionTitle));
   io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
   if (c->officeKind == 0 && c->secondOffice == 0) {
     io_PrintText((intptr_t)"$3>%s$A", TXT_AEMTER_MAENNLICH);
@@ -845,7 +845,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
                        c->secondOffice);
   }
   io_PrintText(TXT_TOOLTIP_PERSONEN_TITEL,
-               (c->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) + c->level);
+               (c->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) + c->titleLevel);
   io_PrintText(TXT_TOOLTIP_PERSONEN_VERMOEGEN, gm_GetWorth(c->id));
   io_PrintText(TXT_TOOLTIP_PERSONEN_STAND);
   p = gm_FindChar(c->relatives[0]);
@@ -1268,7 +1268,7 @@ void ai_BookmarkSetBuilding(int i, AIBLD *b) {
 }
 
 /* 0x589e50, presets the function-key bookmarks: F1 the market, F2 the town hall (gm_BuildQuery (1, 5, 0xf), the
-   building type 0xf) when there is one, the next key the home (AICHAR.bld2) of the first character of the kind 6,
+   building type 0xf) when there is one, the next key the home (AICHAR.residence) of the first character of the kind 6,
    then from F4 on every building the player's character owns (key 4) whose type's kind is not 2 */
 void ai_BookmarksPreset(void) {
   AIBLD *b;
@@ -1284,7 +1284,7 @@ void ai_BookmarksPreset(void) {
   b = gm_BuildQuery(1, 5, gt_RATHAUS);
   if (b != 0)
     ai_BookmarkSetBuilding(n++, b);
-  b = ai_Chars[i].bld2;
+  b = ai_Chars[i].residence;
   if (b != 0)
     ai_BookmarkSetBuilding(n, b);
   n = 3;

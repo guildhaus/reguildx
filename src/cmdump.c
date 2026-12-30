@@ -107,9 +107,9 @@ void ai_DumpPersonHead(AICHAR *c, char *buf) {
           p->netId, p->id, name, p->first, p->lifeState,
           txt_Ptrs[TXT_GESCHLECHT + p->sex], p->age,
           txt_Ptrs[TXT_RELIGION + p->faith],
-          txt_Ptrs[TXT_TITEL_MAENNLICH + p->level],
-          txt_Ptrs[TXT_BERUFE_MAENNLICH + p->jobId],
-          txt_Ptrs[TXT_PERSONAL_MAENNLICH + (unsigned char)p->title]);
+          txt_Ptrs[TXT_TITEL_MAENNLICH + p->titleLevel],
+          txt_Ptrs[TXT_BERUFE_MAENNLICH + p->professionTitle],
+          txt_Ptrs[TXT_PERSONAL_MAENNLICH + (unsigned char)p->staffKind]);
 }
 /* 0x4e5980, the debug dump of the floats +0x10 .. +0x20, the int +0x24 (the original printed it with "%5.2f", which
    read it and the word as one double), the word +0x28 and the bit fields of +0x2c */

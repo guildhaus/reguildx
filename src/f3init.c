@@ -1090,7 +1090,7 @@ int init_CreateStartCharacters(int unused) {
     ch = f0[k];
     cm_SendMoveGoods(ch->netId, -1, ai_TownSlot, msg3);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &lvl);
     if (ch->kind == AICHAR_CITIZEN) {
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, skills[4]), &msg5);
       if (util_Random(2) != 0) {
@@ -1154,7 +1154,7 @@ int init_CreateStartCharacters(int unused) {
         unsigned lvl;
 
         w = gm_TitleNumber(
-            gm_TitleGroup(util_Random(2) != 0 ? u->jobId : v->jobId), 1);
+            gm_TitleGroup(util_Random(2) != 0 ? u->professionTitle : v->professionTitle), 1);
         lvl = 2;
         j = cm_SendCreateCharacter(AICHAR_CHILD, u->netId, v->netId, n, -1, w, 0, 2);
         while (j != -1 && cm_GetSlotState(j) == CM_SLOT_PENDING)
@@ -1163,7 +1163,7 @@ int init_CreateStartCharacters(int unused) {
         cm_SendMoveGoods(ch->netId, -1, ai_TownSlot,
                          (util_Random(0x400) + 0x200) * 0x20);
         cm_BeginFieldBlock(ch, ch->netId);
-        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &lvl);
         cm_SendFieldDeltas();
       }
       cm_SendRelations(u->netId, v->netId, util_Random(0x20) + 0x60, 0);
@@ -1186,7 +1186,7 @@ int init_CreateStartCharacters(int unused) {
     cm_SendMoveGoods(ch->netId, -1, ai_TownSlot,
                      (util_Random(0x400) + 0x200) * 0x20);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &lvl);
     cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &num);
     cm_SendFieldDeltas();
     h = cm_SendCreateCharacter(
@@ -1198,7 +1198,7 @@ int init_CreateStartCharacters(int unused) {
     cm_SendMoveGoods(ch->netId, -1, ai_TownSlot,
                      (util_Random(0x400) + 0x200) * 0x20);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &lvl);
     cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &num);
     cm_SendFieldDeltas();
   }
@@ -2253,7 +2253,7 @@ void init_OpenTown(void) {
       if (b->type != 0 && b->owner == 0xffff) {
         cl = &ai_BTypesPtr[b->type];
         for (j = 0; j < 6; j++) {
-          if (cl->jobs[j] != 0 && cl->jobs[j] == c->jobId) {
+          if (cl->jobs[j] != 0 && cl->jobs[j] == c->professionTitle) {
             h = cm_SendOwnership(b->id, c->netId, c->netId);
             while (cm_GetSlotState(h) == CM_SLOT_PENDING)
               sv_PumpNet();
@@ -2267,7 +2267,7 @@ void init_OpenTown(void) {
       k++;
     } while (k < 0x100);
     if (!ok) {
-      int proto = gm_FirstTitleNumber(c->jobId);
+      int proto = gm_FirstTitleNumber(c->professionTitle);
 
       if (ai_BuildingName(proto, buf260) != 0 &&
           (n = ai_FindBauplaetze(buf260, list200)) != 0) {
@@ -3019,7 +3019,7 @@ int init_SetupNewGame(int n) {
         if (c->kind == 6 || c->kind == 7) {
           i = 0;
           do {
-            if (c->jobId == tab[i]) {
+            if (c->professionTitle == tab[i]) {
               tab[i] = 0;
               break;
             }
@@ -3947,7 +3947,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
   c = ai_Chars;
   do {
     ch = c->scene;
-    if (ch != 0 && (c->bld == b || ch->group == b->id)) {
+    if (ch != 0 && (c->workplace == b || ch->group == b->id)) {
       ch_PreloadAnims(ch, 0x10, r->names[0], r->names[1], r->names[2],
                       r->names[3], r->names[4], r->names[5], r->names[6],
                       r->names[7], r->names[8], r->names[9], r->names[10],

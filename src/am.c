@@ -84,7 +84,7 @@ int ai_FindMasterBuilding(AICHAR *p, int *out) {
       return 2;
     if (p->kind == AICHAR_COMPUTER)
       return 1;
-    if ((p->kind == AICHAR_MASTER || p->kind == AICHAR_FOUNDER) && p->level > 6)
+    if ((p->kind == AICHAR_MASTER || p->kind == AICHAR_FOUNDER) && p->titleLevel > 6)
       return 1;
   }
   return 0;
@@ -410,10 +410,10 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.arg[1] = msg.fromId;
   msg.arg[4] = 4;
   msg.arg[5] = 0;
-  if (c->bld2)
-    msg.arg[0] = c->bld2->id;
-  else if (c->bld)
-    msg.arg[0] = c->bld->id;
+  if (c->residence)
+    msg.arg[0] = c->residence->id;
+  else if (c->workplace)
+    msg.arg[0] = c->workplace->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
@@ -452,10 +452,10 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.arg[3] = -1;
   msg.arg[4] = 1;
   msg.arg[5] = s2->arg2;
-  if (c->bld2)
-    msg.arg[0] = c->bld2->id;
-  else if (c->bld)
-    msg.arg[0] = c->bld->id;
+  if (c->residence)
+    msg.arg[0] = c->residence->id;
+  else if (c->workplace)
+    msg.arg[0] = c->workplace->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
@@ -495,10 +495,10 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.arg[3] = -1;
   msg.arg[4] = 2;
   msg.arg[5] = s2->arg2;
-  if (c->bld2)
-    msg.arg[0] = c->bld2->id;
-  else if (c->bld)
-    msg.arg[0] = c->bld->id;
+  if (c->residence)
+    msg.arg[0] = c->residence->id;
+  else if (c->workplace)
+    msg.arg[0] = c->workplace->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
@@ -629,7 +629,7 @@ int ai_FindOwnBuilding(AICHAR *p, AIBLD **out) {
       return 2;
     if (p->kind == AICHAR_COMPUTER)
       return 1;
-    if ((p->kind == AICHAR_MASTER || p->kind == AICHAR_FOUNDER) && p->level > 6)
+    if ((p->kind == AICHAR_MASTER || p->kind == AICHAR_FOUNDER) && p->titleLevel > 6)
       return 1;
   }
   return 0;
@@ -751,7 +751,7 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (!st[2]) {
       if (ai_Time_rec.year < 0x14)
         goto fail;
-      if (p->level <= 4)
+      if (p->titleLevel <= 4)
         goto fail;
       if (ai_Time_rec.year % 8 != (unsigned int)p->netId % 8)
         goto fail;

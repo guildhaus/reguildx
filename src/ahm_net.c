@@ -78,13 +78,13 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   ai_Chars[n].id = 0xffff;
   for (i = 0; i < 8; i++)
     ai_Chars[n].relatives[i] = -1;
-  c->bld2 = o;
-  c->bld = o;
+  c->residence = o;
+  c->workplace = o;
   ai_CharCount++;
   c->id = (unsigned short)n;
   c->netId = ai_NextObjectId;
   c->kind = AICHAR_WORKER;
-  c->v1f0 = 0;
+  c->avatarId = 0;
   c->feudRival = -1;
   c->feudStep = 0;
   c->feudLength = 0;
@@ -94,16 +94,16 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->moneyDesireRate = 1.0f;
   c->lifeState = 100;
   c->age = m->proto.plr.attr[4];
-  c->jobId = 0x52;
+  c->professionTitle = 0x52;
   c->officeKind = 0;
-  c->title = 0;
+  c->staffKind = 0;
   c->ownName[0] = 0;
   c->apPerRound = 4;
   c->actionPoints = 0;
-  c->level = 1;
+  c->titleLevel = 1;
   c->picture = -1;
   c->partyId = -1;
-  c->w050 = 0x7fff;
+  c->familyId = 0x7fff;
   for (i = 0; i < 5; i++)
     c->skills[i] = (unsigned char)(util_Random(0x40) + 0x54);
   c->sex = 0;
@@ -333,8 +333,8 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   c = gm_FindChar(rec->alchemist);
   if (c != 0) {
     sp = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);
-    c->bld2 = 0;
-    c->bld = 0;
+    c->residence = 0;
+    c->workplace = 0;
     q = rec->recipes;
     for (i = 6; i != 0; i--) {
       if (q->id != 0) {

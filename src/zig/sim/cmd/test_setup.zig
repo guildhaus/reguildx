@@ -5,11 +5,11 @@
 //! Refused unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command
 //! line, which the session hands to every machine, so that all apply or all refuse).
 //!
-//! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.level), at once
-//! instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points: AICHAR.actionPoints, as
-//! cm_ExApDelta keeps it. spouse: the partner married as the courtship's stage 1 links the two (World.marry);
-//! refused while the player has a living spouse, for a partner that is gone, dead, human or married, and of the
-//! player's sex.
+//! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.titleLevel), at
+//! once instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points:
+//! AICHAR.actionPoints, as cm_ExApDelta keeps it. spouse: the partner married as the courtship's stage 1 links the two
+//! (World.marry); refused while the player has a living spouse, for a partner that is gone, dead, human or married, and
+//! of the player's sex.
 //! sickness: the disease 2 at its least severity (Player.catchDisease), refused while sick. office: the first record of
 //! the kind held by the player (World.giveOffice), refused when it is the player's. home_room: the room built into
 //! the player's residence (Player.home) as the room upgrade adds it (World.addRoom), at once instead of the upgrade's

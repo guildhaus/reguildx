@@ -175,7 +175,8 @@ static void tp_Build(const TPSTEP *st, const char *line) {
   group = gm_BuildingClass(kind);
   if (!lc_BuildGroupOpen(group) || group == LC_BUILD_GROUP_TOWN || gm_MayTakeJob(kind, ai_PlayerId) != 1 ||
       ai_BTypesPtr[kind].kind == gt_RATHAUS || ai_BTypesPtr[kind].kind == gt_GEFAENGNIS) {
-    netsum_Trace("testplayer: skipped \"%s\": the player may not build the kind %d (job %d)", line, kind, me->jobId);
+    netsum_Trace("testplayer: skipped \"%s\": the player may not build the kind %d (job %d)", line, kind,
+                 me->professionTitle);
     return;
   }
   cost = gm_BuildingKindCost(me, kind);
@@ -209,8 +210,8 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
   int group = st->args[0];
 
   if (group >= AI_PROFESSION_FIRST && group <= AI_PROFESSIONS) {
-    if (gm_TitleJob(me->id, group) == me->jobId) {
-      netsum_Trace("testplayer: skipped \"%s\": the button is disabled (job %d)", line, me->jobId);
+    if (gm_TitleJob(me->id, group) == me->professionTitle) {
+      netsum_Trace("testplayer: skipped \"%s\": the button is disabled (job %d)", line, me->professionTitle);
       return;
     }
     if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0) {
@@ -222,7 +223,7 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
       return;
     }
   }
-  netsum_Trace("testplayer: \"%s\" (job %d, action points %d)", line, me->jobId, me->actionPoints);
+  netsum_Trace("testplayer: \"%s\" (job %d, action points %d)", line, me->professionTitle, me->actionPoints);
   pcmd_ChangeProfession(group);
 }
 
@@ -540,7 +541,7 @@ static AICHAR *tp_Worker(AIBLD *b, int k) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     if (ai_Chars[i].id == AI_NO_CHAR || ai_Chars[i].kind != AICHAR_WORKER || ai_Chars[i].lifeState == 0 ||
-        ai_Chars[i].bld != b)
+        ai_Chars[i].workplace != b)
       continue;
     if (k-- == 0)
       return &ai_Chars[i];
@@ -744,7 +745,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
 
   switch (st->cmd) {
   case TP_LEVEL:
-    netsum_Trace("testplayer: \"%s\" (level %d)", line, me->level);
+    netsum_Trace("testplayer: \"%s\" (level %d)", line, me->titleLevel);
     pcmd_TestLevel(st->args[0]);
     return;
   case TP_POINTS:
@@ -770,7 +771,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     pcmd_TestOffice(st->args[0]);
     return;
   case TP_ROOM:
-    netsum_Trace("testplayer: \"%s\" (home %d)", line, me->bld2 != 0 ? me->bld2->id : -1);
+    netsum_Trace("testplayer: \"%s\" (home %d)", line, me->residence != 0 ? me->residence->id : -1);
     pcmd_TestHomeRoom(st->args[0]);
     return;
   case TP_CONDITION:
@@ -846,7 +847,7 @@ static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
   for (pass = 0; pass < (busy ? (int)(sizeof(jobs) / sizeof(jobs[0])) : 1); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
-      if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->bld != b || !c->title)
+      if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || !c->staffKind)
         continue;
       if (c->job == 0 ? pass == 0 : pass != 0 && c->job->kind == jobs[pass])
         ids[k++] = c->netId;
@@ -868,8 +869,8 @@ static int tp_Gang(const AIBLD *b, int n, int *ids) {
   for (pass = 0; pass < (int)(sizeof(jobs) / sizeof(jobs[0])); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
-      if (c->id != AI_NO_CHAR && c->lifeState != 0 && c->bld == b && c->title && i != b->owner && c->job != 0 &&
-          c->job->kind == jobs[pass])
+      if (c->id != AI_NO_CHAR && c->lifeState != 0 && c->workplace == b && c->staffKind && i != b->owner &&
+          c->job != 0 && c->job->kind == jobs[pass])
         ids[k++] = c->netId;
     }
   }
@@ -1047,7 +1048,7 @@ static int tp_Offered(const char *line, int order) {
     return 1;
   netsum_Trace("testplayer: skipped \"%s\": the panel does not offer the order %d (level %d, spouse %d, ailments "
                "0x%x, flags 0x%x 0x%x, office %d)",
-               line, order, me->level, me->relatives[0], me->ailments, me->flags1c8, me->flags1cc, me->officeKind);
+               line, order, me->titleLevel, me->relatives[0], me->ailments, me->flags1c8, me->flags1cc, me->officeKind);
   return 0;
 }
 
@@ -1078,7 +1079,7 @@ static void tp_Sabotage(const TPSTEP *st, const char *line) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_SABOTAGE;
   msg.to = me->netId;
-  msg.fromId = me->bld2 != 0 ? me->bld2->id : -1;
+  msg.fromId = me->residence != 0 ? me->residence->id : -1;
   msg.time = ai_Time_rec;
   msg.flags = 1;
   msg.sabotage.price = price;
@@ -1152,7 +1153,7 @@ static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->bld != b || c->jobKind == HE_SPUK || i == b->owner)
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || c->jobKind == HE_SPUK || i == b->owner)
       continue;
     rank = ((c->job != 0) == (busy != 0)) * 4 + (c->kind == AICHAR_UNDEAD) * 2 +
            (c->kind == AICHAR_UNDEAD || c->kind == AICHAR_WORKER);
@@ -1178,7 +1179,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
                  st->args[1]);
     return;
   }
-  home = victim->bld2 != 0 ? victim->bld2 : victim->bld;
+  home = victim->residence != 0 ? victim->residence : victim->workplace;
   if (home == 0) {
     netsum_Trace("testplayer: skipped \"%s\": the player %u has no home", line, victim->netId);
     return;
@@ -1460,14 +1461,14 @@ static void tp_Lover(const TPSTEP *st, const char *line) {
   AICHAR *c = tp_LoverPick(st->args[0]);
   AIMSG msg;
 
-  if (c == 0 || me->bld2 == 0) {
+  if (c == 0 || me->residence == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no townsperson %d or no residence", line, st->args[0]);
     return;
   }
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_GELIEBTE;
   msg.to = me->netId;
-  msg.fromId = me->bld2->id;
+  msg.fromId = me->residence->id;
   msg.flags = 2;
   msg.arg[0] = me->netId;
   msg.arg[1] = c->netId;
@@ -1600,7 +1601,7 @@ static AICHAR *tp_Thief(const AIBLD *b) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->bld != b || i == b->owner)
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || i == b->owner)
       continue;
     if (c->job == 0)
       return c;
@@ -1809,10 +1810,10 @@ static void tp_Show(const TPSTEP *st, const char *line) {
       camp = &ai_lpBuildings[i];
   memset(&msg, 0, sizeof(msg));
   for (i = 0; camp != 0 && i < AI_MAX_CHARS && n < st->args[0] && n < 4; i++)
-    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_Chars[i].bld == camp && i != camp->owner)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == camp && i != camp->owner)
       msg.ids[n++] = ai_Chars[i].netId;
   if (camp != 0 && n < st->args[0] && n < 4 && ai_Chars[camp->owner].lifeState != 0 &&
-      ai_Chars[camp->owner].bld == camp)
+      ai_Chars[camp->owner].workplace == camp)
     msg.ids[n++] = ai_Chars[camp->owner].netId;
   if (n == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no gypsy camp with people (%d)", line, camp != 0 ? camp->id : -1);
@@ -1858,13 +1859,13 @@ static void tp_Curse(const TPSTEP *st, const char *line) {
 static void tp_SecretRoom(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *c = tp_Other(st->args[1], line);
-  AIBLD *home = me->bld2;
+  AIBLD *home = me->residence;
   AIBLD *at;
   AIMSG msg;
 
   if (c == 0)
     return;
-  at = c->bld2 != 0 ? c->bld2 : c->bld;
+  at = c->residence != 0 ? c->residence : c->workplace;
   if (home == 0 || at == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no residence of the player or the victim", line);
     return;
@@ -1895,7 +1896,7 @@ static void tp_Use(const TPSTEP *st, const char *line) {
 
   if (c == 0)
     return;
-  at = c->bld2 != 0 ? c->bld2 : c->bld;
+  at = c->residence != 0 ? c->residence : c->workplace;
   memset(&msg, 0, sizeof(msg));
   msg.fromId = -1;
   msg.time = ai_Time_rec;
@@ -2060,7 +2061,7 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
 
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promoteCh != c->netId; e = he_NextEvent())
     ;
-  if (c == 0 || c->title != ai_BTypesPtr[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
+  if (c == 0 || c->staffKind != ai_BTypesPtr[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
       e != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no worker %d of the second title in the player's building %d.%d "
                  "without a promotion",
@@ -2128,13 +2129,13 @@ static void tp_Exam(const TPSTEP *st, const char *line) {
 
   (void)st;
   if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0 || served < 1.0f ||
-      gm_TitlesLeft(me->jobId) + 1 > 6 || me->actionPoints < 4) {
+      gm_TitlesLeft(me->professionTitle) + 1 > 6 || me->actionPoints < 4) {
     netsum_Trace("testplayer: skipped \"%s\": an exam runs, the title period is %d percent served, no title is "
                  "left (job %d) or %d action points",
-                 line, (int)(served * 100.0f), me->jobId, me->actionPoints);
+                 line, (int)(served * 100.0f), me->professionTitle, me->actionPoints);
     return;
   }
-  netsum_Trace("testplayer: \"%s\" (job %d, event id %d)", line, me->jobId, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (job %d, event id %d)", line, me->professionTitle, ai_EventId);
   lc_TakeMasterExam(me);
 }
 
@@ -2466,8 +2467,8 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
   int applied;
   int i;
 
-  if (me->level < AI_LEVEL_CITIZEN || me->appliedOffice != 0) {
-    netsum_Trace("testplayer: skipped \"%s\": level %d, applied for %d", line, me->level, me->appliedOffice);
+  if (me->titleLevel < AI_LEVEL_CITIZEN || me->appliedOffice != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": level %d, applied for %d", line, me->titleLevel, me->appliedOffice);
     return;
   }
   n = amt_GetOfficeCandidates(me, LC_OFFICE_CANDIDATES, list);
@@ -2503,7 +2504,7 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
 
 /* a defender of the forced fight (tp_Fight): a living worker of a building, plain or its foreman */
 static int tp_Defender(const AICHAR *c) {
-  return c->id != AI_NO_CHAR && c->lifeState != 0 && c->bld != 0 &&
+  return c->id != AI_NO_CHAR && c->lifeState != 0 && c->workplace != 0 &&
          (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN);
 }
 
@@ -2515,17 +2516,17 @@ static int tp_Defenders(const AIBLD *skip, int *ids) {
   int i, j, n, most = 0;
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
-    if (!tp_Defender(&ai_Chars[i]) || ai_Chars[i].bld == skip)
+    if (!tp_Defender(&ai_Chars[i]) || ai_Chars[i].workplace == skip)
       continue;
     for (n = 0, j = 0; j < AI_MAX_CHARS; j++)
-      n += tp_Defender(&ai_Chars[j]) && ai_Chars[j].bld == ai_Chars[i].bld;
+      n += tp_Defender(&ai_Chars[j]) && ai_Chars[j].workplace == ai_Chars[i].workplace;
     if (n > most) {
       most = n;
-      best = ai_Chars[i].bld;
+      best = ai_Chars[i].workplace;
     }
   }
   for (n = 0, i = 0; i < AI_MAX_CHARS && n < TP_FIGHTERS && best != 0; i++)
-    if (tp_Defender(&ai_Chars[i]) && ai_Chars[i].bld == best)
+    if (tp_Defender(&ai_Chars[i]) && ai_Chars[i].workplace == best)
       ids[n++] = ai_Chars[i].netId;
   return n;
 }
@@ -2538,9 +2539,9 @@ static int tp_Guards(int *ids) {
 
   for (i = 0; i < TP_GUARDS && n < TP_FIGHTERS; i++) {
     c = ai_KindBChars[i];
-    if (c == 0 || c->id == AI_NO_CHAR || c->lifeState == 0 || (n != 0 && c->bld != bld))
+    if (c == 0 || c->id == AI_NO_CHAR || c->lifeState == 0 || (n != 0 && c->workplace != bld))
       continue;
-    bld = c->bld;
+    bld = c->workplace;
     ids[n++] = c->netId;
   }
   return n;
@@ -2593,7 +2594,7 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   }
   na = tp_Guards(party.fight.attackers);
   guard = na != 0 ? gm_FindChar(party.fight.attackers[0]) : 0;
-  nd = kind == TP_FIGHT_CAPTURE ? 0 : tp_Defenders(guard != 0 ? guard->bld : 0, party.fight.defenders);
+  nd = kind == TP_FIGHT_CAPTURE ? 0 : tp_Defenders(guard != 0 ? guard->workplace : 0, party.fight.defenders);
   if (na == 0 || (nd == 0 && kind != TP_FIGHT_CAPTURE) || (kind == TP_FIGHT_GUARDS && house == 0)) {
     netsum_Trace("testplayer: skipped \"%s\": %d guards, %d workers of one building", line, na, nd);
     return;
@@ -2845,8 +2846,8 @@ static void tp_Death(const TPSTEP *st, const char *line) {
      one. The player's title, its days and his skills too, so that a take-over leaves what the script's later lines
      read of the player as it was */
   cm_BeginFieldBlock(child, child->netId);
-  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, ref54), &me->ref54);
-  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobId), &me->jobId);
+  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, crestPicture), &me->crestPicture);
+  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, professionTitle), &me->professionTitle);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, jobDays), &me->jobDays);
   cm_AddFieldValue(1, 5, AI_FIELD(AICHAR, skills), me->skills);
   cm_SendFieldValues();
@@ -3039,7 +3040,7 @@ static void tp_Stayed(const TPSTEP *st, const char *line) {
   }
   for (j = 0; j < tp_OpinionCount; j++) {
     q = gm_FindChar(tp_OpinionWorkers[j]);
-    if (q == 0 || q->bld != b) {
+    if (q == 0 || q->workplace != b) {
       netsum_Trace("testplayer: skipped \"%s\": worker %d left", line, tp_OpinionWorkers[j]);
       return;
     }
@@ -3518,7 +3519,7 @@ static void tp_Run(const TPSTEP *st) {
     tp_Talent(st, line);
     return;
   case TP_CREST:
-    netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);
+    netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].crestPicture);
     pcmd_ChooseCrest(AI_CREST_PICTURE + st->args[0]);
     return;
   }

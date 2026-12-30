@@ -191,7 +191,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -442,16 +442,16 @@ void he_RunHaunting(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 3:
-    if (haunter->bld == 0) {
+    if (haunter->workplace == 0) {
       e->end = ai_Time_rec;
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    cm_SendChrGotoBuilding(haunter->netId, haunter->bld->id, -1, 0, 0, "HEIMSUCHUNG");
+    cm_SendChrGotoBuilding(haunter->netId, haunter->workplace->id, -1, 0, 0, "HEIMSUCHUNG");
     e->exSlot = cm_SendExSetHE(4, e);
     return;
   case 4:
-    if (haunter->bld == 0) {
+    if (haunter->workplace == 0) {
       e->end = ai_Time_rec;
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
@@ -509,8 +509,8 @@ void he_AllocDecay(AIJOB *e) {
   gm_AddTime(&e->end, 0, 1, 0);
   gm_SendApDelta(ai_Chars[e->chr].netId, -d->decayPaid);
   e->stage = 0;
-  if (per != 0 && per->bld2 != 0)
-    id = per->bld2->id;
+  if (per != 0 && per->residence != 0)
+    id = per->residence->id;
   else
     id = -1;
   if (per != 0)
@@ -596,7 +596,7 @@ void he_RunDecay(AIJOB *e) {
     chance = gm_Mix(agent, victim, 2);
     if (victim != 0) {
       if (util_RandomF() + chance > 1.0) {
-        bld = agent->bld;
+        bld = agent->workplace;
         bt = &ai_BTypesPtr[bld->type];
         d->decayAged = 1;
         age = util_Random(3) + bt->level * 2 + bld->condition / 50;
@@ -612,7 +612,7 @@ void he_RunDecay(AIJOB *e) {
     return;
   case 3:
     agent = gm_FindChar(d->decayAgent);
-    if (agent == 0 || (bld = agent->bld) == 0) {
+    if (agent == 0 || (bld = agent->workplace) == 0) {
       e->stage = -1;
       return;
     }
@@ -622,7 +622,7 @@ void he_RunDecay(AIJOB *e) {
     return;
   case 4:
     agent = gm_FindChar(d->decayAgent);
-    if (agent == 0 || agent->bld == 0) {
+    if (agent == 0 || agent->workplace == 0) {
       e->stage = -1;
       return;
     }
@@ -778,17 +778,17 @@ void he_RunPlunder(AIJOB *e) {
     return;
   case 3:
     agent = gm_FindChar(p->plunderAgent);
-    if (agent == 0 || agent->bld == 0) {
+    if (agent == 0 || agent->workplace == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(p->plunderAgent, agent->bld->id, -1, 0, 0,
+    cm_SendChrGotoBuilding(p->plunderAgent, agent->workplace->id, -1, 0, 0,
                            "PAKT MIT DEM TOD");
     e->stage++;
     return;
   case 4:
     agent = gm_FindChar(p->plunderAgent);
-    if (agent == 0 || agent->bld == 0 || agent->scene->actions == 0) {
+    if (agent == 0 || agent->workplace == 0 || agent->scene->actions == 0) {
       e->stage = -1;
       return;
     }
@@ -982,7 +982,7 @@ void he_RunMasterWork(AIJOB *e) {
     if (w != 0) {
       cnt++;
       busy++;
-      if ((w->title == 0x1b || w->title == 0x1c) && (w->flags1b4 & 1))
+      if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->flags1b4 & 1))
         busy--;
     }
   }
@@ -1156,7 +1156,7 @@ void he_RunGraveCare(AIJOB *e) {
   if (e->stage == 0) {
     minutes = gm_MinutesBetween(&g->graveCareSince, &ai_Time_rec);
     x = (float)(4 - entry->size) * minutes * 0.1f;
-    if ((w->title == 0x1b || w->title == 0x1c) && (w->flags1b4 & 1))
+    if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->flags1b4 & 1))
       x *= 0.25f;
     g->graveCareDone += x;
     e->end = ai_Time_rec;
@@ -1466,7 +1466,7 @@ int he_CatchMeetingDisease(AICHAR *ch, float chance, int kind, float *health) {
    0x12 .. 0x16, 0x1f and 0x20) with an owner who is not the player and an object within the radius (radius kind 2:
    1500, 1: 800, else 400) is visited; each character of the round's quarter (netId & 3 == group: the meeting
    passes its round AIJOB.meetingRounds) who works there (bld:
-   mode 3), lives there (bld2: mode 2) or owns it (mode 1) gets the disease lottery he_CatchMeetingDisease of the
+   mode 3), lives there (residence: mode 2) or owns it (mode 1) gets the disease lottery he_CatchMeetingDisease of the
    kind group `kind` with the chance (1 - dist / radius) * 0.5 + 0.25. A disease caught by a worker is reported as
    the owner's character illness (he_CharIllness); one caught by a player owner (kind 6 / 7) is told to it (the
    text 0x163c with the disease's name 0x1632 + kind). The positions are three 16-byte vectors as the original's
@@ -1524,9 +1524,9 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
       ch = &ai_Chars[i];
       if (ch->id == 0xffff || ch->kind >= AICHAR_FIRST_SPECIAL || (int)(ch->netId & 3) != group)
         continue;
-      if (ch->bld != 0 && ch->bld == rec)
+      if (ch->workplace != 0 && ch->workplace == rec)
         mode = 3;
-      else if (ch->bld2 != 0 && ch->bld2 == rec)
+      else if (ch->residence != 0 && ch->residence == rec)
         mode = 2;
       else if (owner == ch)
         mode = 1;
@@ -1802,7 +1802,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
         chance = (float)gm_BuildingSkill(bld, 0x15, 1) * 0.0025f;
         n = 0;
         for (ch = ai_Chars; (intptr_t)ch < (intptr_t)&ai_Chars[768]; ch++) {
-          if (ch->id != 0xffff && ch->bld == bld)
+          if (ch->id != 0xffff && ch->workplace == bld)
             chars[n++] = ch;
         }
         i = 0;
@@ -1849,7 +1849,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
       n = 0;
       master = gm_FindCharacterByMaster(bld);
       for (ch = ai_Chars; (intptr_t)ch < (intptr_t)&ai_Chars[768]; ch++) {
-        if (ch->id != 0xffff && ch->bld == bld)
+        if (ch->id != 0xffff && ch->workplace == bld)
           chars[n++] = ch;
       }
       gm_BuildingSkill(bld, 0x15, 1);
@@ -1924,7 +1924,7 @@ void he_RunGraveyardTheft(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  bld = per->bld;
+  bld = per->workplace;
   if (bld == 0) {
     he_FreeEvent(ev);
     return;
@@ -1956,12 +1956,12 @@ void he_RunGraveyardTheft(AIJOB *ev) {
   switch (ls_GetLanguage()) {
   case 0:
   case 2:
-    txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, per->bld,
+    txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, per->workplace,
                obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     break;
   case 1:
     txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-               per->bld);
+               per->workplace);
     break;
   }
   he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f2, bld->id, main->objId, 0, "_NACHRICHTEN_FRIEDHOF_06");

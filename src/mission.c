@@ -474,16 +474,16 @@ int ai_CondMissionMoney3(AICHAR *c, G13TYPE *t) {
   return gm_ConvertMoney(f->missionMoney[3], ai_TownSlot) > t->goal;
 }
 /* 0x4b4590, mission condition (types 2 / 7): the titles left in the job title group of c's title number
-   (AICHAR.jobId, gm_TitlesLeft) reach t->goal */
+   (AICHAR.professionTitle, gm_TitlesLeft) reach t->goal */
 
 int ai_CondTitlesLeft(AICHAR *c, G13TYPE *t) {
-  return gm_TitlesLeft(c->jobId) >= t->goal;
+  return gm_TitlesLeft(c->professionTitle) >= t->goal;
 }
-/* 0x4b45c0, mission condition (types 3 / 10 / 24): the character's rank (AICHAR.level) reaches
+/* 0x4b45c0, mission condition (types 3 / 10 / 24): the character's rank (AICHAR.titleLevel) reaches
    t->goal, held for t->threshold minutes */
 
 int ai_CondRankTimed(AICHAR *c, MISSION *m, G13TYPE *t) {
-  return ai_TimedCondition(m, c->level >= t->goal, t->threshold);
+  return ai_TimedCondition(m, c->titleLevel >= t->goal, t->threshold);
 }
 /* 0x4b45f0, mission condition (types 5 / 13 / 21 / 30): the worth of the character (gm_GetWorth, its objects
    and buildings in player money) reaches t->goal */
@@ -531,7 +531,7 @@ int ai_CondOldBuilding(AICHAR *c, G13TYPE *t) {
   return 0;
 }
 /* 0x4b4760, mission condition: c has three buildings of the building type of its job (gm_BuildingTypeOfJob
-   of AICHAR.jobId +0x164) that stock every needed good of their type's list (AIBTYPE.treeObjects +0x23 of the
+   of AICHAR.professionTitle +0x164) that stock every needed good of their type's list (AIBTYPE.treeObjects +0x23 of the
    0x24d-byte records at ai_BTypesPtr, bit 15 = flag) */
 
 int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
@@ -540,7 +540,7 @@ int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
   int k, n, j, ok;
 
   (void)t;
-  k = gm_BuildingTypeOfJob(c->jobId);
+  k = gm_BuildingTypeOfJob(c->professionTitle);
   if (k == 0)
     return 0;
   n = 0;

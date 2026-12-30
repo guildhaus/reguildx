@@ -347,8 +347,8 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
     if (entry->minutes == 0)
       cm_SendExSellObject(-1, ch->netId, use->obj->id, 1, ai_TownSlot, 0);
     if (entry->law != -1) {
-      if (ch->bld2 != 0)
-        gv_Accuse(entry->law, 1, ch->netId, -1, ch->bld2->id);
+      if (ch->residence != 0)
+        gv_Accuse(entry->law, 1, ch->netId, -1, ch->residence->id);
       else
         gv_Accuse(entry->law, 1, ch->netId, -1, -1);
     }
@@ -780,7 +780,7 @@ int ai_UseGoodCureAilment(AICHAR *ch, G8USE *use) {
 }
 /* 0x5d0780, the use callback of the Domizil good 0x161 (reached through its table entry +0x14): picks the target
    building, for a player (kind 6) on the town map (ai_MapPick with the prompt 0x9b, the class filter 0x90010,
-   kind 4), else the building use->target; none -> 0. Every character in that building (AICHAR.bld) has its
+   kind 4), else the building use->target; none -> 0. Every character in that building (AICHAR.workplace) has its
    b1c5 halved, rounded up, sent as a field delta. Returns 1. (am.c's AI uses the good where the workers' b1c5
    averages at least 6; what b1c5 means is not known.) */
 
@@ -813,7 +813,7 @@ int ai_UseGoodHalveWorkerValue(AICHAR *ch, G8USE *use) {
     ret = 1;
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].bld == bld) {
+    if (ai_Chars[i].workplace == bld) {
       value = ai_Chars[i].b1c5 % 2 + ai_Chars[i].b1c5 / 2;
       cm_BeginFieldBlock(&ai_Chars[i], ai_Chars[i].netId);
       cm_AddFieldDelta(
@@ -1471,7 +1471,7 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
      a netId, so the relation of another character or of none changed */
   cm_SendRelations(target->netId, ai_Chars[bld->owner].netId, -20 - util_Random(0x20), 1);
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == bld)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == bld)
       gm_AddHealth(i, -((util_RandomF() * 0.2f + 0.1f) * ai_Chars[i].vitality));
   }
   if (AICHAR_IS_HUMAN(target->kind)) {
@@ -1892,11 +1892,11 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
   }
   i = rand() % n;
   gv_Accuse(laws[i], 1, target->netId, ch->netId,
-            ch->bld2 != 0 ? ch->bld2->id : -1);
+            ch->residence != 0 ? ch->residence->id : -1);
   if (twice) {
     i = rand() % n;
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
-              ch->bld2 != 0 ? ch->bld2->id : -1);
+              ch->residence != 0 ? ch->residence->id : -1);
   }
   if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_HEXERDOKUMENT_I);
@@ -1965,17 +1965,17 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
   }
   i = rand() % n;
   gv_Accuse(laws[i], 1, target->netId, ch->netId,
-            ch->bld2 != 0 ? ch->bld2->id : -1);
+            ch->residence != 0 ? ch->residence->id : -1);
   i = rand() % n;
   gv_Accuse(laws[i], 1, target->netId, ch->netId,
-            ch->bld2 != 0 ? ch->bld2->id : -1);
+            ch->residence != 0 ? ch->residence->id : -1);
   if (twice) {
     i = rand() % n;
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
-              ch->bld2 != 0 ? ch->bld2->id : -1);
+              ch->residence != 0 ? ch->residence->id : -1);
     i = rand() % n;
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
-              ch->bld2 != 0 ? ch->bld2->id : -1);
+              ch->residence != 0 ? ch->residence->id : -1);
   }
   if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_HEXERDOKUMENT_II);

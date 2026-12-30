@@ -119,7 +119,7 @@ float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
   r = 0.0f;
   if (k > 0 && k < 7) {
     for (i = 0; i < 15; i++) {
-      if (gm_TitleGroup(a->jobId) == amt_TabA[i].id) {
+      if (gm_TitleGroup(a->professionTitle) == amt_TabA[i].id) {
         r = amt_TabA[i].col[k];
         if ((unsigned int)mode >= 2)
           r = r + (float)abs((int)amt_TabA[i].col[k]);
@@ -1399,7 +1399,7 @@ int amt_InitApplicant(AICHAR *c, int k) {
   x = util_Random(r.i5 - r.i4 + 1);
   b = x + r.i4;
   cm_BeginFieldBlock(c, c->netId);
-  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &b);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &b);
   cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &three);
   cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &k);
   cm_SendFieldDeltas();
@@ -1855,7 +1855,7 @@ void amt_ElectDeputies(void) {
     if (id != 0xffff && id != ai_TownChar->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
-      k = ch->jobId;
+      k = ch->professionTitle;
       if (k >= 1 && k <= 6) {
         for (i = 0; i < 16; i++) {
           if (cand[i] == ch)
@@ -1875,7 +1875,7 @@ void amt_ElectDeputies(void) {
     if (id != 0xffff && id != ai_TownChar->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
-      k = ch->jobId;
+      k = ch->professionTitle;
       if (k >= 0x28 && k <= 0x2d) {
         for (i = 0; i < 16; i++) {
           if (cand[i] == ch)
@@ -1926,17 +1926,17 @@ void amt_ElectDeputies(void) {
     }
     if (pick != 0 && pick != cur) {
       if (cur != 0) {
-        if (abs(cur->jobId - pick->jobId) < 6) {
+        if (abs(cur->professionTitle - pick->professionTitle) < 6) {
           amt_SendOfficeLost(cur, cur->secondOffice);
           amt_SendOfficeNews(pick, cur->secondOffice);
-          if (pick->jobId >= 1 && pick->jobId <= 6) {
+          if (pick->professionTitle >= 1 && pick->professionTitle <= 6) {
             amt_SendOfficeMessage((char)b.office, pick, 0, 1, 0xff);
             return;
           }
           amt_SendOfficeMessage((char)a.office, pick, 0, 1, 0xff);
           return;
         }
-        if (pick->jobId >= 1 && pick->jobId <= 6) {
+        if (pick->professionTitle >= 1 && pick->professionTitle <= 6) {
           amt_SendOfficeMessage((char)b.office, pick, 0, 1, 0xff);
           amt_SendOfficeMessage((char)a.office, 0, 0, 1, 0xff);
           v = 0x1c;
@@ -1949,7 +1949,7 @@ void amt_ElectDeputies(void) {
         amt_SendOfficeNews(pick, v);
         return;
       }
-      if (pick->jobId >= 1 && pick->jobId <= 6) {
+      if (pick->professionTitle >= 1 && pick->professionTitle <= 6) {
         amt_SendOfficeMessage((char)b.office, pick, 0, 1, 0xff);
         v = 0x1c;
       } else {
@@ -1992,7 +1992,7 @@ void amt_ElectTownPreacher(void) {
     if (id != 0xffff && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
-      k = ch->jobId;
+      k = ch->professionTitle;
       if (k >= 0xd && k <= 0x12) {
         for (i = 0; i < 16; i++) {
           if (cand[i] == ch)
@@ -2047,7 +2047,7 @@ void amt_ElectTownPreacher(void) {
   }
 }
 /* 0x4e8dc0, fills the office of the kind `kind` (0x1e .. 0x21, the mayors of the four towns) from the owners of the buildings of the matching kind whose
-   jobId lies in the town's range (up to 16): the richest by gm_GetWorth takes it, unless the holder is richer. With fewer than 3 such buildings nothing
+   professionTitle lies in the town's range (up to 16): the richest by gm_GetWorth takes it, unless the holder is richer. With fewer than 3 such buildings nothing
    happens. When the town's building (kind 0x17 .. 0x1a) does not exist yet it is built for the player: the building type 0x38 / 0x3b / 0x3e / 0x41 goes on a
    free plot (ai_FindBauplaetze, a random one, else the first; none: "amt_calc_zuenfte(): could not find a free place...") with the build message 0xd
    (cm_SendLongMessage). The name is the function's own error string at 0x60f11c. The port's: it runs in the round's
@@ -2110,7 +2110,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
     if (id != 0xffff && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
-      k = ch->jobId;
+      k = ch->professionTitle;
       if (k >= lo && k <= hi) {
         for (i = 0; i < 16; i++) {
           if (cand[i] == ch)
@@ -2278,7 +2278,7 @@ void amt_CheckOffices(void) {
       }
       c = gm_FindChar(p->holder);
       if (c != 0 && c->lifeState != 0 && (char)c->secondOffice == (char)p->kind &&
-          c->jobId >= lo && c->jobId <= hi)
+          c->professionTitle >= lo && c->professionTitle <= hi)
         continue;
       amt_SendOfficeLost(c, p->kind);
       r = amt_SendOfficeMessage((char)p->office, 0, 0, 4, 0xff);
@@ -2563,7 +2563,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
         i = 0;
         cnt = 0;
         do {
-          if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == o &&
+          if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == o &&
               o->owner != i) {
             cm_SendRelations(ai_Chars[o->owner].netId, ai_Chars[i].netId, -loss,
                              1);
@@ -2574,7 +2574,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
         if (cnt != 0) {
           loss = (int)((float)m->b / cnt) + 0x20;
           for (i = 0; i < 768; i++) {
-            if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == o &&
+            if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == o &&
                 o->owner != i)
               cm_SendMoveGoodsUnchecked(ai_Chars[i].netId, -1, ai_TownSlot,
                                         loss);
@@ -2925,7 +2925,7 @@ void amt_TellOpenOffices(AICHAR *c) {
   char buf[2048];
   int n, i;
 
-  if (ch->level >= 2 && (n = amt_GetOfficeCandidates(c, 6, cand)) != 0) {
+  if (ch->titleLevel >= 2 && (n = amt_GetOfficeCandidates(c, 6, cand)) != 0) {
     memset(buf, 0, sizeof(buf));
     txt_Format(buf, TXT_AMTLISTMSG);
     for (i = 0; i < n; i++)

@@ -193,7 +193,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -590,7 +590,7 @@ void he_RunProduktion(AIJOB *ev) {
         worker = gm_FindChar(ev->ids[i]);
         if (worker != 0) {
           fv = gm_HealthRatio(worker);
-          if (worker->title == 0x1b || worker->title == 0x1c) {
+          if (worker->staffKind == 0x1b || worker->staffKind == 0x1c) {
             skill = gm_GetSkill(worker, 1);
             fv = (skill + 0.5) * fv;
             if (worker->flags1b4 & 1)
@@ -1118,8 +1118,8 @@ void he_RunTrade(AIJOB *ev) {
       }
     }
   } else {
-    if (chr != 0 && chr->bld != 0) {
-      left = gm_CharCurrency(&ai_Chars[chr->bld->owner], ai_TownSlot);
+    if (chr != 0 && chr->workplace != 0) {
+      left = gm_CharCurrency(&ai_Chars[chr->workplace->owner], ai_TownSlot);
       if (left >= chr->budget)
         left = chr->budget;
     }
@@ -1145,11 +1145,11 @@ void he_RunTrade(AIJOB *ev) {
           n = n < 0 ? 0 : n;
           if (n != 0)
             cm_SendExSellObject(cargo->objId, store->objId, g->id, n, ai_TownSlot, price);
-          if (chr != 0 && chr->bld != 0)
+          if (chr != 0 && chr->workplace != 0)
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %i Credits (hat %i) %i "
                     "Einheiten %s",
-                    chr->first, chr->bld->name, price * n, left, n,
+                    chr->first, chr->workplace->name, price * n, left, n,
                     (&ai_Goods[g->id])->name);
           left -= price * n;
           if (chr != 0)
@@ -1920,11 +1920,11 @@ void he_RunConstruction(AIJOB *e) {
       }
       cm_RebuildTownGround();
       /* the port's: the owner moves in by the building window's boss message (cm_SendBoss), in place; the original
-         set bld2 and called gm_MoveIntoHome on every machine when its own copy of the event ended. A lodging (only
+         set residence and called gm_MoveIntoHome on every machine when its own copy of the event ended. A lodging (only
          gb_ARBEITERUNTERKUNFT .. _GROSS have room in ord_KindTable) is gm_MoveIntoHome's case: cm_ExSetHome checks
          its room */
       if (bld->type >= gb_HAUS && bld->type <= gb_PALAZZO) {
-        home = ai_Chars[bld->owner].bld2;
+        home = ai_Chars[bld->owner].residence;
         if (home == 0 || home->type <= bld->type)
           cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
       } else if (ai_BTypesPtr[bld->type].kind == gt_PERSONALWOHNUNG)

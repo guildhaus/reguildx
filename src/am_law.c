@@ -69,7 +69,7 @@ int ai_DecideLawSeverity(AICHAR *p, int a, int *out) {
   int t, n, r;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -109,7 +109,7 @@ int ai_DecideLaw1(AICHAR *p, int a, int *out) {
   int t, n, r;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -187,7 +187,7 @@ int ai_DecideLaw3(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -218,7 +218,7 @@ int ai_DecideLaw4(AICHAR *p, int a, int *out) {
   int n;
 
   (void)a;
-  gm_TitleGroup(p->jobId);
+  gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -246,7 +246,7 @@ int ai_DecideUpkeepRate(AICHAR *p, int a, int *out) {
 
   (void)a;
   n = min((int)((3.0f - p->desires[AI_DESIRE_GELD].growth) * 5.0f), 4);
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   if ((t == 8 || t == 9) && n > 1)
     n = 1;
   gv_GetTableRecord(5, &d);
@@ -278,7 +278,7 @@ int ai_DecideLaw7(AICHAR *p, int a, int *out) {
   int n;
 
   (void)a;
-  gm_TitleGroup(p->jobId);
+  gm_TitleGroup(p->professionTitle);
   n = min((int)((p->desires[AI_DESIRE_GELD].growth - 2.0f) * 5.0f), 4);
   n = max(1, n);
   gv_GetTableRecord(7, &d);
@@ -298,7 +298,7 @@ int ai_DecideIncomeTaxRate(AICHAR *p, int a, int *out) {
   int t, n, m, k;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   if (ai_Time_rec.year >= 4) {
     gv_GetTableRecord(9, &d);
     f = ord_BuildingCapacityRatio();
@@ -339,7 +339,7 @@ int ai_DecideGuildTaxRate(AICHAR *p, int a, int *out) {
   int t, n, m, k;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   k = 0;
   if (ai_Time_rec.year >= 10) {
     if (gm_BuildQuery(1, 5, gt_ZUNFTHAUS_PARFUMEURE))
@@ -388,7 +388,7 @@ int ai_DecideChurchTaxRate(AICHAR *p, int a, int *out) {
   int t, n, k;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   gv_GetTableRecord(11, &d);
   k = d.max - d.min;
   if (t == 7) {
@@ -415,7 +415,7 @@ int ai_DecideTradeTaxRate(AICHAR *p, int a, int *out) {
   int t, k;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   if (ai_Time_rec.year >= 4) {
     gv_GetTableRecord(12, &d);
     k = d.max - d.min;
@@ -456,7 +456,7 @@ int ai_DecideBankRate(AICHAR *p, int a, int *out) {
   int t, k;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   if (ai_Time_rec.year >= 4) {
     gv_GetTableRecord(14, &d);
     k = d.max - d.min;
@@ -517,7 +517,7 @@ int ai_DecideGuiltWeights(AICHAR *p, int a, int *out) {
   int t;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   x = max(p->desires[AI_DESIRE_ANSEHEN].growth - 2.0, p->desires[AI_DESIRE_AMT].growth - 2.0);
   u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
   w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
@@ -547,7 +547,7 @@ int ai_DecideGoodsGuiltWeights(AICHAR *p, int a, int *out) {
   int t;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   x = (float)(p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0);
   u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
   w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
@@ -575,7 +575,7 @@ int ai_DecideTrankGuiltWeights(AICHAR *p, int a, int *out) {
   int t;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   x = (float)(p->desires[AI_DESIRE_GEMEINHEIT].growth - 2.0);
   u = (p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].growth - 2.0) * p->desires[AI_DESIRE_RECHTSCHAFFENHEIT].value;
   w = (p->desires[AI_DESIRE_SICHERHEIT].growth - 2.0) * p->desires[AI_DESIRE_SICHERHEIT].value;
@@ -603,7 +603,7 @@ int ai_DecideThreatenGuiltWeights(AICHAR *p, int a, int *out) {
   int n;
 
   (void)a;
-  gm_TitleGroup(p->jobId);
+  gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -630,7 +630,7 @@ int ai_DecideLaw20(AICHAR *p, int a, int *out) {
   int n;
 
   (void)a;
-  gm_TitleGroup(p->jobId);
+  gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -658,7 +658,7 @@ int ai_DecideBeatUpGuiltWeights(AICHAR *p, int a, int *out) {
   int n;
 
   (void)a;
-  gm_TitleGroup(p->jobId);
+  gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -686,7 +686,7 @@ int ai_DecideBlackmailGuiltWeights(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 4);
   n = ord_GetRatingByte(4);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -717,7 +717,7 @@ int ai_DecideLaw23(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -748,7 +748,7 @@ int ai_DecideSabotageGuiltWeights(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -777,7 +777,7 @@ int ai_DecideLaw25(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 3);
   n = ord_GetRatingByte(3);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -808,7 +808,7 @@ int ai_DecideLaw26(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -898,7 +898,7 @@ int ai_DecideLaw27(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;
@@ -929,7 +929,7 @@ int ai_DecideLaw28(AICHAR *p, int a, int *out) {
   int t, n;
 
   (void)a;
-  t = gm_TitleGroup(p->jobId);
+  t = gm_TitleGroup(p->professionTitle);
   f = gm_GetSkill(p, 2);
   n = ord_GetRatingByte(2);
   x = (f - (n + 1.0f) / 252.0f) / 42.0f;

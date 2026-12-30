@@ -892,7 +892,7 @@ int ai_DecideSentence(AICHAR *ch, AIPLAN *q) {
   if (n == 5) {
     if (c->officeKind == 0)
       n = 4;
-  } else if (n == 7 && c->level < 2)
+  } else if (n == 7 && c->titleLevel < 2)
     n = 6;
   n = n <= 0 ? 0 : n;
   if (n >= 9)

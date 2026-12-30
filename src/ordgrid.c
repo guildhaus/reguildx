@@ -57,7 +57,7 @@ typedef struct ORDCHARKIND { /* the character record seen from its kind byte */
   char pad01[5];
   unsigned char lifeState; /* 0x06 (AICHAR + 0x08) */
   char pad07[4];
-  unsigned char level; /* 0x0b (AICHAR + 0x0d) */
+  unsigned char titleLevel; /* 0x0b (AICHAR + 0x0d) */
   char pad0c[0x72];
   unsigned char stats
       [5]; /* 0x7e (AICHAR + 0x80), the five skill bytes 0x4f9020 averages */
@@ -207,7 +207,7 @@ char ord_RandomCellPoint(int x, int y, D3VECTOR *out) {
   return d3sm_GetVertex(hmap, a, b, out);
 }
 /* 0x4f8700, picks a random object id for the character c (-1 without one): the ids of its two buildings
-   (bld / bld2, when their object is present) and, up to 0x20 times, of up to 3 random buildings (3 of 4
+   (workplace / residence, when their object is present) and, up to 0x20 times, of up to 3 random buildings (3 of 4
    chances each) of a random one of the 20 kinds of the table (4 x 5), through gm_BuildQuery(1, 5, kind),
 until 16 are collected; then one of them at random */
 
@@ -245,12 +245,12 @@ int ord_RandomObjectId(AICHAR *c) {
     return -1;
   n = 0;
   tries = 0x20;
-  if (c->bld != 0 && c->bld->object != 0) {
-    list[0] = c->bld->id;
+  if (c->workplace != 0 && c->workplace->object != 0) {
+    list[0] = c->workplace->id;
     n = 1;
   }
-  if (c->bld2 != 0 && c->bld2->object != 0) {
-    list[n] = c->bld2->id;
+  if (c->residence != 0 && c->residence->object != 0) {
+    list[n] = c->residence->id;
     n++;
   }
   while (n < 16 && tries != 0) {

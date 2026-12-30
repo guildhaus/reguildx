@@ -540,8 +540,8 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
     memset(list, 0, sizeof(list));
     n = ai_FindBauplaetze(buf, list);
     if (n != 0) {
-      if (p->bld2 != 0 && (p->bld2)->object != 0 && util_Random(3) != 0) {
-        obj = (p->bld2)->object;
+      if (p->residence != 0 && (p->residence)->object != 0 && util_Random(3) != 0) {
+        obj = (p->residence)->object;
         d3_PointToWorld(obj, &obj->pos, &o.v);
         r = 0;
         best = 1e21f;
@@ -613,7 +613,7 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
     return 0;
   k = s1->ref;
   if (ai_BTypesPtr[k].kind == gt_WOHNUNG) {
-    h = p->bld2;
+    h = p->residence;
     if (h != 0 && ai_BTypesPtr[h->type].level >= ai_BTypesPtr[k].level &&
         ai_BTypesPtr[h->type].kind == gt_WOHNUNG)
       return 0;
@@ -1013,7 +1013,7 @@ int ai_PickPartnerRandomWalk(AICHAR *p, unsigned int fl, int n,
   return 1;
 }
 /* 0x4a5ef0: up to n candidates for an action with the flags fl, from two random walks over all 768 characters
-   (no kinds 8 / 7 / 5 / 9 / 0x14; first the ones with a jobId (+0x164) other than 'R', then those without),
+   (no kinds 8 / 7 / 5 / 9 / 0x14; first the ones with a professionTitle (+0x164) other than 'R', then those without),
    accepted by ai_PassesPartnerFilter, with a previous-office level (gm_CharPrevLevel) within 5 of p's and, when
    the window is narrower than 0..100, a liking in [lo, hi]; ids into out[], returns the number */
 
@@ -1040,7 +1040,7 @@ unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
   while (cnt < n && k != 0) {
     t = ai_Chars[i].kind;
     if (t != 8 && t != 7 && t != 5 && t != 9 && t != 0x14 &&
-        ai_Chars[i].jobId != 0 && ai_Chars[i].jobId != 'R' &&
+        ai_Chars[i].professionTitle != 0 && ai_Chars[i].professionTitle != 'R' &&
         ai_PassesPartnerFilter(p->id, (unsigned short)i, &q, 0) != 0 &&
         abs(rank - gm_CharPrevLevel((unsigned short)i, 0)) < 6 &&
         (!win || (r = gm_Liking(i, p->id, 1), !(r < lo) && !(r > hi)))) {
@@ -1054,7 +1054,7 @@ unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
   while (cnt < n && k != 0) {
     t = ai_Chars[i].kind;
     if (t != 8 && t != 7 && t != 5 && t != 9 && t != 0x14 &&
-        ai_Chars[i].jobId == 0 &&
+        ai_Chars[i].professionTitle == 0 &&
         ai_PassesPartnerFilter(p->id, (unsigned short)i, &q, 0) != 0 &&
         abs(rank - gm_CharPrevLevel((unsigned short)i, 0)) < 6 &&
         (!win || (r = gm_Liking(i, p->id, 1), !(r < lo) && !(r > hi)))) {

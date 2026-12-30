@@ -1504,7 +1504,7 @@ extern char *txt_Ptrs[0x4800]; /* 0x143a1c0, each text in its file's buffer */
 #define TXT_MN_RATHAUS_BUERGERRECHT_GELD_FEHLT                                 \
   0x1a00 /* "$Z$[Bürgerrecht$]$N$ZLeider fehlt Euch etwas Geld ... wen..." */
 #define TXT_MN_RATHAUS_BEWERBEN_MENUE                                          \
-  0x1a01 /* "$ZAmtsbewerbung$N"; +1: ai_OfficeApplicationWindow's message when no office is open to the player; +2: ai_OfficeApplicationWindow's message when the player's AICHAR.level is below 2 (the slots 0x1a04 / 0x1a05 follow: 0x1a04 formats an office button); +5: ai_OfficeApplicationWindow's message when the offices open to the player all hold 4 applicants */
+  0x1a01 /* "$ZAmtsbewerbung$N"; +1: ai_OfficeApplicationWindow's message when no office is open to the player; +2: ai_OfficeApplicationWindow's message when the player's AICHAR.titleLevel is below 2 (the slots 0x1a04 / 0x1a05 follow: 0x1a04 formats an office button); +5: ai_OfficeApplicationWindow's message when the offices open to the player all hold 4 applicants */
 #define TXT_MN_RATHAUS_BEWERBEN_NEW1                                           \
   0x1a07 /* "$C$Z$[Auf %s - Amt bewerben$]" */
 #define TXT_MN_RATHAUS_BEWERBEN_CMD0                                           \

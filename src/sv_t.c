@@ -1038,7 +1038,7 @@ void ai_HookChapter3Step2(int end) {
   if (end)
     return;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].bld && ai_Chars[i].bld->owner == ai_PlayerId) {
+    if (ai_Chars[i].workplace && ai_Chars[i].workplace->owner == ai_PlayerId) {
       chr = &ai_Chars[i];
       if (!chr)
         return;

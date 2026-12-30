@@ -1250,7 +1250,7 @@ int gm_FreeList(AIOBJ **list) {
   }
   return 0;
 }
-/* 0x500190, creates an object instance of the prototype proto with the amount n in the list of the holder id (a building, an object or a character, gm_FindById): takes a free record (gm_FindFreeObject) and appends it to the holder's list (AIBLD.objList, AIOBJ.list or the character's list at +0x178), fills it (the prototype, a new object id ai_NextObjectId, the holder id, the holder's own id, the amount, fill 100) and counts it (f3gm_ObjectCount); a few prototypes get their own start values (0xb8, 300, 0x12d, 0x15e / 0x160, 0x174 / 0x176, 0x24b / 0x256 / 0x266), the goods kinds 0x17 / 0x20 / 0x25 clear +0x1c, and the three carts 0x134 / 0x135 / 0x136 get the id of their building, a load object (prototype 0x1dd), a model (a cart man or the horse, ch_Create at the building's "dummy_TRANSPORTER") pulling the cart object ob_KARREN_klein / _mittel / _GROSS (textured by the owner character's v054). Returns the instance, 0 on failure */
+/* 0x500190, creates an object instance of the prototype proto with the amount n in the list of the holder id (a building, an object or a character, gm_FindById): takes a free record (gm_FindFreeObject) and appends it to the holder's list (AIBLD.objList, AIOBJ.list or the character's list at +0x178), fills it (the prototype, a new object id ai_NextObjectId, the holder id, the holder's own id, the amount, fill 100) and counts it (f3gm_ObjectCount); a few prototypes get their own start values (0xb8, 300, 0x12d, 0x15e / 0x160, 0x174 / 0x176, 0x24b / 0x256 / 0x266), the goods kinds 0x17 / 0x20 / 0x25 clear +0x1c, and the three carts 0x134 / 0x135 / 0x136 get the id of their building, a load object (prototype 0x1dd), a model (a cart man or the horse, ch_Create at the building's "dummy_TRANSPORTER") pulling the cart object ob_KARREN_klein / _mittel / _GROSS (textured by the owner character's crestPicture). Returns the instance, 0 on failure */
 AIOBJ *gm_CreateObject(int id, int proto, int n) {
   AIBLD *b;
   AIOBJ *o;
@@ -1424,9 +1424,9 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
       owner = c;
       if (owner == 0 && b != 0 && b->owner != 0xffff)
         owner = &ai_Chars[b->owner];
-      if (owner != 0 && owner->ref54 != 0 &&
+      if (owner != 0 && owner->crestPicture != 0 &&
           (owner->kind == AICHAR_COMPUTER || owner->kind == AICHAR_PLAYER || owner->kind == AICHAR_NETPLAYER))
-        set = (unsigned char)owner->ref54 + 0x67;
+        set = (unsigned char)owner->crestPicture + 0x67;
       else
         set = 0;
       if (set != 0)
@@ -1860,10 +1860,10 @@ int gm_FreeBuilding(AIBLD *b) {
     break;
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].bld2 == b)
-      ai_Chars[i].bld2 = 0;
-    if (ai_Chars[i].bld == b)
-      ai_Chars[i].bld = 0;
+    if (ai_Chars[i].residence == b)
+      ai_Chars[i].residence = 0;
+    if (ai_Chars[i].workplace == b)
+      ai_Chars[i].workplace = 0;
   }
   if (b->objList != 0)
     gm_FreeList(&b->objList);
@@ -2401,7 +2401,7 @@ int gm_MayTakeJob(int k, int c) {
       lim = 5;
       break;
     }
-    return (ch->level < lim) + 1;
+    return (ch->titleLevel < lim) + 1;
   }
   if (cls == 8) {
     JOB_FIND(p, v, 1);
@@ -2527,7 +2527,7 @@ extern int ai_Unk770ae0_day;      /* the clock's day (0x770ae0) */
 extern char ai_Unk770ce4
     []; /* 0x770ce4: the field +0x164 of the character records (stride 0x21c) */
 
-/* 0x502b60, hands the building b to the owner own (a character slot, 0xffff: only the master is set) with the master character master: a player owner (kind 6) loses the building's production setting (ai_FreeProdSetting), a player new owner gets one (ai_ProdSetting); the old owner's home (bld2) link is cleared; a home (type 2) shows its objects (gm_ShowBuildingObjects) and becomes the new owner's home unless it has one of a higher type; for a person owner (kind 6 / 7) the character working there under the master (gm_FindCharacterByMaster) loses title and flag, and its building for the types 5 / 9; every cart (goods kind 0x1d) of the building gets the owner's netId and its model the owner's texture set (v054 - 0x599 for the kinds 5 / 6 / 7); last the banners are removed in scene 0 (sv_RemoveBanners) and, for another character of kind 5 / 6 / 7 than the player's with a model, made again (sv_CreateBanners) */
+/* 0x502b60, hands the building b to the owner own (a character slot, 0xffff: only the master is set) with the master character master: a player owner (kind 6) loses the building's production setting (ai_FreeProdSetting), a player new owner gets one (ai_ProdSetting); the old owner's home (residence) link is cleared; a home (type 2) shows its objects (gm_ShowBuildingObjects) and becomes the new owner's home unless it has one of a higher type; for a person owner (kind 6 / 7) the character working there under the master (gm_FindCharacterByMaster) loses title and flag, and its building for the types 5 / 9; every cart (goods kind 0x1d) of the building gets the owner's netId and its model the owner's texture set (crestPicture - 0x599 for the kinds 5 / 6 / 7); last the banners are removed in scene 0 (sv_RemoveBanners) and, for another character of kind 5 / 6 / 7 than the player's with a model, made again (sv_CreateBanners) */
 void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
   AIBLD *bd;
   unsigned char *p;
@@ -2553,25 +2553,25 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
         ai_ProdSetting(b);
     }
     o = bd->owner;
-    if (o != 0xffff && ai_Chars[o].bld2 == bd)
-      ai_Chars[o].bld2 = 0;
+    if (o != 0xffff && ai_Chars[o].residence == bd)
+      ai_Chars[o].residence = 0;
     bd->owner = own;
     if (*p == 2) {
       gm_ShowBuildingObjects(b);
       if (*p == 2) {
-        home = ai_Chars[bd->owner].bld2;
+        home = ai_Chars[bd->owner].residence;
         if (home == 0 || home->type <= bd->type)
-          ai_Chars[bd->owner].bld2 = bd;
+          ai_Chars[bd->owner].residence = bd;
       }
     }
     t = ai_Chars[own].kind;
     if (t == 6 || t == 7) {
       per = gm_FindCharacterByMaster(b);
       if (per != 0) {
-        per->title = 0;
+        per->staffKind = 0;
         per->flags1b4 &= ~AI_WORK_ORDER_ACTIVE;
         if (*p == 5 || *p == 9)
-          per->bld = 0;
+          per->workplace = 0;
       }
     }
     cnt = 0x5008;
@@ -2584,11 +2584,11 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
           w->list->holderId = ai_Chars[own].netId;
         scn = d3_CurrentScene;
         ob = w->sceneObj;
-        if (ai_Chars[own].ref54 == 0 ||
+        if (ai_Chars[own].crestPicture == 0 ||
             ((t = ai_Chars[own].kind) != 5 && t != 6 && t != 7))
           owid = 0;
         else
-          owid = ai_Chars[own].ref54 - 0x599;
+          owid = ai_Chars[own].crestPicture - 0x599;
         d3if_SelectScene(d3t_SceneIndex(ob->scene), 1);
         if (ob->obj->info == 0)
           ch_InflateModel(ob);
@@ -2652,13 +2652,13 @@ int gm_ListWorkers(AIBLD *b, int *out) {
   n2 = 0;
   n3 = 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].bld == b) {
-      if (k[0x22f] == (unsigned char)ai_Chars[i].title)
+    if (ai_Chars[i].workplace == b) {
+      if (k[0x22f] == (unsigned char)ai_Chars[i].staffKind)
         out[1 + n1++] = ai_Chars[i].id;
-      else if (k[0x230] == (unsigned char)ai_Chars[i].title)
+      else if (k[0x230] == (unsigned char)ai_Chars[i].staffKind)
         out[0xd + n2++] = ai_Chars[i].id;
       else if (k[0x223] != 0 && k[0x224] != 0 &&
-               (k[0x223] == ai_Chars[i].jobId || k[0x224] == ai_Chars[i].jobId))
+               (k[0x223] == ai_Chars[i].professionTitle || k[0x224] == ai_Chars[i].professionTitle))
         out[0x25] = i;
       else
         out[0x19 + n3++] = ai_Chars[i].id;
@@ -2998,7 +2998,7 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
       break;
     case 0x1c:
       ch = &ai_Chars[p];
-      if (gm_TitleGroup(ch->jobId) != 8 &&
+      if (gm_TitleGroup(ch->professionTitle) != 8 &&
           gm_BuildQuery(2, 5, gt_LAGERHAUS, 4, ch->id) == 0)
         break;
     case 10:
@@ -3029,7 +3029,7 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
       break;
     }
   } else if (c != 0) {
-    if (c->bld != 0 && c->bld->owner == p)
+    if (c->workplace != 0 && c->workplace->owner == p)
       v = 0x800;
   } else if (obj != 0) {
     ot = obj->id;
@@ -3128,12 +3128,12 @@ void gm_KillSpieler(int c, int mode) {
     ch_Delete(ch->scene);
     ch->scene = 0;
   }
-  if (ch->bld2 != 0) {
-    if (ai_BTypesPtr[ch->bld2->type].kind == gt_PERSONALWOHNUNG && ch->bld2->residents > 0)
-      ch->bld2->residents--;
-    ch->bld2 = 0;
+  if (ch->residence != 0) {
+    if (ai_BTypesPtr[ch->residence->type].kind == gt_PERSONALWOHNUNG && ch->residence->residents > 0)
+      ch->residence->residents--;
+    ch->residence = 0;
   }
-  ch->bld = 0;
+  ch->workplace = 0;
   if (mode != 0) {
     if (ch->id != 0xffff)
       ai_CharCount--;
@@ -3498,8 +3498,8 @@ int gm_TitleNumber(int a, int r) {
 int gm_TitleJob(int i, int p) {
   AIPLAYERREC *rec; /* the job record: a job byte per group (jobByGroup) */
 
-  if (gm_TitleGroup((unsigned char)ai_Chars[i].jobId) == p)
-    return (unsigned char)ai_Chars[i].jobId;
+  if (gm_TitleGroup((unsigned char)ai_Chars[i].professionTitle) == p)
+    return (unsigned char)ai_Chars[i].professionTitle;
   rec = gm_PlayerRecord(&ai_Chars[i]);
   if (rec == 0)
     return 0;
@@ -3518,10 +3518,10 @@ float gm_TitlePeriodServed(int n, AITIME *out) {
   unsigned short hour;
   float f, share;
 
-  k = gm_TitlesLeft(ai_Chars[n].jobId);
+  k = gm_TitlesLeft(ai_Chars[n].professionTitle);
   if (k == 0 || k >= 6)
     return 0.0f;
-  group = gm_TitleGroup(ai_Chars[n].jobId);
+  group = gm_TitleGroup(ai_Chars[n].professionTitle);
   if (group == 0xb)
     f = gm_GetSkill(&ai_Chars[n], 2);
   else if (group == 0xc)
@@ -3566,18 +3566,18 @@ void gm_SetJob(int i, unsigned n) {
   AIPLAYERREC *rec; /* the job record: a job byte per group (jobByGroup) */
   int k;
 
-  if (n != ai_Chars[i].jobId)
+  if (n != ai_Chars[i].professionTitle)
     ai_Chars[i].jobDays = 0;
   rec = gm_PlayerRecord(&ai_Chars[i]);
   if (rec != 0 && (ai_Chars[i].kind == AICHAR_PLAYER || ai_Chars[i].kind == AICHAR_NETPLAYER ||
                    ai_Chars[i].kind == AICHAR_COMPUTER)) {
-    rec->jobByGroup[gm_TitleGroup(ai_Chars[i].jobId)] = ai_Chars[i].jobId;
+    rec->jobByGroup[gm_TitleGroup(ai_Chars[i].professionTitle)] = ai_Chars[i].professionTitle;
     k = gm_TitleGroup(n);
     if ((int)n < rec->jobByGroup[k] || rec->jobByGroup[k] == 0)
       rec->jobByGroup[k] = (unsigned char)n;
     ai_PermsDirty = 1;
   }
-  ai_Chars[i].jobId = (unsigned char)n;
+  ai_Chars[i].professionTitle = (unsigned char)n;
 }
 /* 0x504840, drops the character c one title rank (title - 1; 0xc when its building is of type 0x20, 0xb for type 0x1f) and clears its jobDays, both sent as field values (cm_AddFieldValue). Returns -1 */
 
@@ -3585,14 +3585,14 @@ int gm_DropRank(AICHAR *c) {
   int v;
 
   v = 0;
-  if (c->bld != 0 && c->bld->type == gb_MINE)
+  if (c->workplace != 0 && c->workplace->type == gb_MINE)
     v = 0xc;
-  else if (c->bld != 0 && c->bld->type == gb_STEINBRUCH)
+  else if (c->workplace != 0 && c->workplace->type == gb_STEINBRUCH)
     v = 0xb;
   else
-    v = (unsigned char)c->title - 1;
+    v = (unsigned char)c->staffKind - 1;
   cm_BeginFieldBlock(c, c->netId);
-  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, title), &v);
+  cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, staffKind), &v);
   cm_SendFieldValues();
   v = 0;
   cm_BeginFieldBlock(c, c->netId);
@@ -4524,7 +4524,7 @@ void gm_RankPlayers(int *count, GMRANK *out) {
     for (j = 0; j < 5; j++)
       skills += *sk++;
     r->talents = (float)skills * 0.0007936508f;            /* / 1260 */
-    r->title = (float)ai_Chars[r->id].level * 0.11111111f; /* / 9 */
+    r->title = (float)ai_Chars[r->id].titleLevel * 0.11111111f; /* / 9 */
     amt_GetKind(ai_Chars[r->id].officeKind, &kind);
     office1 = (float)kind.level;
     amt_GetKind(ai_Chars[r->id].secondOffice, &kind);
@@ -4557,15 +4557,15 @@ void gm_RankPlayers(int *count, GMRANK *out) {
   }
 }
 /* 0x506430, the player record (gm_PlayerRecsArr, AIPLAYERREC) of the character c: for the kinds 5 / 6 / 7 whose
-   w050 has AI_PLAYER_RECORD set its bits AI_PLAYER_RECORD_SLOT are the slot; 0 for any other character */
+   familyId has AI_PLAYER_RECORD set its bits AI_PLAYER_RECORD_SLOT are the slot; 0 for any other character */
 
 AIPLAYERREC *gm_PlayerRecord(AICHAR *c) {
   AICHAR *ch = c;
   int slot;
 
   if ((ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER || ch->kind == AICHAR_COMPUTER) &&
-      (ch->w050 & AI_PLAYER_RECORD))
-    slot = ch->w050 & AI_PLAYER_RECORD_SLOT;
+      (ch->familyId & AI_PLAYER_RECORD))
+    slot = ch->familyId & AI_PLAYER_RECORD_SLOT;
   else
     slot = -1;
   if (slot >= 0 && slot < AI_PLAYER_RECORDS)
@@ -4632,38 +4632,38 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   he_EndPersonEvents(ca);
   he_EndPersonEvents(cb);
   sb = cb->id;
-  if (ca->w050 != cb->w050)
-    cb->w050 = ca->w050;
+  if (ca->familyId != cb->familyId)
+    cb->familyId = ca->familyId;
   amt_ClearOffices(ca);
   newA = *cb;
   newA.id = ca->id;
   newA.netId = ca->netId;
   newA.kind = ca->kind;
-  newA.level = ca->level;
-  newA.bld2 = ca->bld2;
-  group = gm_TitleGroup(cb->jobId);
+  newA.titleLevel = ca->titleLevel;
+  newA.residence = ca->residence;
+  group = gm_TitleGroup(cb->professionTitle);
   if (group != 0) {
     rec = gm_PlayerRecord(ca);
     if (rec != 0) {
       job = gm_TitleJob(ca->id, group);
       if (job != 0) {
-        left = gm_TitlesLeft(cb->jobId);
+        left = gm_TitlesLeft(cb->professionTitle);
         if (gm_TitlesLeft(job) < left)
           rec->jobByGroup[group] =
-              cb->jobId; /* the player record's title byte of the group */
+              cb->professionTitle; /* the player record's title byte of the group */
         else
-          newA.jobId = ca->jobId;
+          newA.professionTitle = ca->professionTitle;
       }
     }
   } else {
-    newA.jobId = ca->jobId;
+    newA.professionTitle = ca->professionTitle;
   }
   if (ca->sex == newA.sex) {
     strcpy(newA.ownName, ca->ownName);
     newA.picture = ca->picture;
   } else {
     newA.ownName[0] = 0;
-    head = gm_NameRecord(newA.sex, newA.jobId);
+    head = gm_NameRecord(newA.sex, newA.professionTitle);
     if (head != 0) {
       strcpy(newA.ownName, head->name);
       newA.picture = head->heads[0] + 0x639;
@@ -4764,7 +4764,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
       cm_SendLongMessage(&m);
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
-        if (c->bld == s && c->netId != dead->netId) {
+        if (c->workplace == s && c->netId != dead->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
           m.to = ai_TownChar->netId;
@@ -4839,10 +4839,10 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
   gm_EstateNews(heir->netId, t2, 1, 0x5ff, "_NACHRICHTEN_HS_63");
 }
 /* 0x506e70, the character c forfeits its estate after a lost fight (cm.c 0x4e1250 / 0x4e1700; the name is a reasoned
-   guess): of the buildings c is master of (gm_BuildQuery (1, 3, id)) it keeps its home (bld2) and the most valuable one
-   (gm_EquipmentValue) of the house-owner kinds (ai_BuildingTypeMasks[2..3]); every other building of those kinds and
-   every other home (kind 2) goes to the player (cm_SendOwnership, the message 0x1b with its value, a message 0x31 to
-   every other character living in it). c's money (gm_CharSumAmounts) goes to the player, the objects of its
+   guess): of the buildings c is master of (gm_BuildQuery (1, 3, id)) it keeps its home (residence) and the most
+   valuable one (gm_EquipmentValue) of the house-owner kinds (ai_BuildingTypeMasks[2..3]); every other building of those
+   kinds and every other home (kind 2) goes to the player (cm_SendOwnership, the message 0x1b with its value, a message
+   0x31 to every other character living in it). c's money (gm_CharSumAmounts) goes to the player, the objects of its
    inventory are dropped (cm_SendMoveObject) and it gets the start money (gm_PlayerFactor (0x5dc)). With flag set c
    starts anew: lifeState 100, age 16, v194 3, the sums and counters 0, no relatives, its pregnancy, life values and
    skills reset. The announcement goes into out: 0x1c4f (name, start money), the kept buildings, 0x1c50 and at most
@@ -4858,7 +4858,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
   int n, bestv, v, i, house;
 
   best = 0;
-  own = c->bld2;
+  own = c->residence;
   n = 0;
   bestv = 0;
   pl = ai_TownChar;
@@ -4905,7 +4905,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
       cm_SendLongMessage(&m);
       for (i = 0; i < 0x300; i++) {
         t = &ai_Chars[i];
-        if (t->bld == h && t->netId != c->netId) {
+        if (t->workplace == h && t->netId != c->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
           m.to = ai_TownChar->netId;
@@ -5075,13 +5075,13 @@ extern JOBTALENTS gm_TitleTalents[0x24]; /* 0x61a8c8 */
    7). The record is cleared and gets its id, netId (ai_NextObjectId), kind, job a6, title a7, age a4, lifeState 100,
    level 1 (2 for the kinds 3 / 0x10 / 0x13). Kind 0x10 takes a free avatar record (gv_AllocAvatar: names, skills,
    desires, head) and becomes kind 3; the kinds 0x15 / 0x16 are made by hmt_Create. Else the building a5 becomes its
-   home (kind 1) or its workplace (bld), the sex is a8 (2: random) or what the job / title needs, and with both
+   home (kind 1) or its workplace, the sex is a8 (2: random) or what the job / title needs, and with both
    parents a2 / a3 (netIds) found it inherits from them (b00c, loyalty, warActionMask from a player parent or the one of
    the higher level, the desires mixed at random, the skills: half the parents' best, else half a random mix), is
-   entered as their child, takes the number, generation and v054 of a player mother a3 (else of a2) and that one's
-   family name; else the desires come from the title group's ranges (gm_DesireRanges), the skills from the title's
+   entered as their child, takes the number, generation and crestPicture of a player mother a3 (else of a2) and that
+   one's family name; else the desires come from the title group's ranges (gm_DesireRanges), the skills from the title's
    (gm_TitleTalents, a7 without a6) or the job's talents (gm_JobTalents), it gets a player number (kinds 5 / 6 / 7:
-   also its player record and, for 5 / 7, the first free v054 0x59a .. 0x5a1) or a character number and a random
+   also its player record and, for 5 / 7, the first free crestPicture 0x59a .. 0x5a1) or a character number and a random
    family name. Then a random first name by sex, the life values (vitalityLoss by chance or from the parents, vitality
    1000 aged down to its age), the head (gm_ChooseHeadIcon), the job reset (ai_ResetJob) and, for the kinds 2 / 3 / 4 /
    0x13, 0x2a more of a random one of the skills 2 .. 4 */
@@ -5118,9 +5118,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     ai_Chars[idx].relatives[i] = -1;
   c->id = (unsigned short)idx;
   c->kind = (unsigned char)type;
-  c->bld2 = 0;
-  c->bld = 0;
-  c->v1f0 = 0;
+  c->residence = 0;
+  c->workplace = 0;
+  c->avatarId = 0;
   c->feudRival = -1;
   c->feudStep = 0;
   c->feudLength = 0;
@@ -5132,27 +5132,27 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->moneyDesireRate = 1.0f;
   c->lifeState = 100;
   c->age = (unsigned short)a4;
-  c->jobId = (unsigned char)a6;
+  c->professionTitle = (unsigned char)a6;
   c->officeKind = 0;
-  c->title = (char)a7;
+  c->staffKind = (char)a7;
   c->ownName[0] = 0;
   c->picture = -1;
   c->partyId = -1;
   c->apPerRound = 4;
   c->actionPoints = 0;
-  c->level = 1;
+  c->titleLevel = 1;
   if (c->kind == AICHAR_CITIZEN || c->kind == AICHAR_NEW_AVATAR || c->kind == AICHAR_NEW_APPLICANT) {
     c->flags1e8 = AI_CHF3_ROLLED;
-    c->level = 2;
+    c->titleLevel = 2;
   }
   if (c->kind == AICHAR_NEW_AVATAR) {
     av = gv_AllocAvatar();
     c->kind = AICHAR_CITIZEN;
     if (av != 0) {
       r = util_Random(8);
-      c->ref54 = AI_CREST_PICTURE;
-      c->v1f0 = av->id;
-      c->jobId = av->jobId;
+      c->crestPicture = AI_CREST_PICTURE;
+      c->avatarId = av->id;
+      c->professionTitle = av->professionTitle;
       c->sex = av->sex;
       c->faith = av->faith;
       strcpy(c->first, av->name);
@@ -5163,7 +5163,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->loyalty = util_RandomF() * 0.5f + 0.25f;
       c->picture = gm_HeadIconNumber(av->ownName) + 0x639;
       c->vitality = 1000.0f;
-      c->w050 = (unsigned short)ai_NextCharNumber++;
+      c->familyId = (unsigned short)ai_NextCharNumber++;
       c->vitalityLoss = util_RandomSq() * 7.0f + 30.0f;
       c->adultAge = 12.0f;
       c->birthVitality =
@@ -5202,11 +5202,11 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
         a5->type * 0x24d; /* the type record: its first byte is the kind */
     if (*t != 1) {
       if (*t > 3 && *t < 0x17 && *t != 10 && *t != 0xf && *t != 0x11)
-        c->bld = a5;
+        c->workplace = a5;
     } else
-      c->bld2 = a5;
+      c->residence = a5;
   }
-  c->level = (c->officeKind != 0) + 1;
+  c->titleLevel = (c->officeKind != 0) + 1;
   if (type != 6 && type != 7 && type < 10)
     c->b1b0 = (unsigned char)util_Random(8);
   if (a8 == 2)
@@ -5222,7 +5222,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     if (w != 2)
       c->sex = (unsigned char)w;
   }
-  c->ref54 = AI_CREST_PICTURE;
+  c->crestPicture = AI_CREST_PICTURE;
   if (gm_AllowAll != 0) {
     c->actionPoints = 10;
     c->apPerRound = 10;
@@ -5230,7 +5230,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   p1 = gm_FindChar(a2);
   p2 = gm_FindChar(a3);
   if (p1 != 0 && p2 != 0) {
-    c->level = 1;
+    c->titleLevel = 1;
     if (p1->kind == AICHAR_PLAYER || p1->kind == AICHAR_NETPLAYER || p1->kind == AICHAR_COMPUTER) {
       c->faith = p1->faith;
       c->loyalty = p1->loyalty;
@@ -5239,7 +5239,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->faith = p2->faith;
       c->loyalty = p2->loyalty;
       c->warActionMask = p2->warActionMask;
-    } else if (p1->level >= p2->level) {
+    } else if (p1->titleLevel >= p2->titleLevel) {
       c->faith = p1->faith;
       c->loyalty = p1->loyalty;
       c->warActionMask = p1->warActionMask;
@@ -5304,13 +5304,13 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     }
     c->pregnancy = 0;
     if (p2->kind == AICHAR_PLAYER || p2->kind == AICHAR_NETPLAYER || p2->kind == AICHAR_COMPUTER) {
-      c->w050 = p2->w050;
+      c->familyId = p2->familyId;
       c->generation = p2->generation + 1;
-      c->ref54 = p2->ref54;
+      c->crestPicture = p2->crestPicture;
     } else {
-      c->w050 = p1->w050;
+      c->familyId = p1->familyId;
       c->generation = p1->generation + 1;
-      c->ref54 = p1->ref54;
+      c->crestPicture = p1->crestPicture;
     }
     c->vitality = 1000.0f;
     c->vitalityLoss =
@@ -5334,9 +5334,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     else
       strcpy(c->family, p1->family);
   } else {
-    c->jobId = (unsigned char)a6;
+    c->professionTitle = (unsigned char)a6;
     c->officeKind = 0;
-    c->title = (char)a7;
+    c->staffKind = (char)a7;
     w = gm_TitleGroup((unsigned char)a6);
     r = util_Random(8);
     if (c->kind != AICHAR_CITIZEN) {
@@ -5376,13 +5376,13 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     if (a7 != 0 && a6 == 0) {
       for (i = 0; i < 5; i++)
         c->skills[i] =
-            gm_RandomAge(gm_TitleTalents[(unsigned char)c->title].skills[i]);
+            gm_RandomAge(gm_TitleTalents[(unsigned char)c->staffKind].skills[i]);
     } else {
       for (i = 0; i < 5; i++)
-        c->skills[i] = gm_RandomAge(gm_JobTalents[c->jobId].skills[i]);
+        c->skills[i] = gm_RandomAge(gm_JobTalents[c->professionTitle].skills[i]);
     }
     if (type != 6 && type != 7)
-      c->level = gm_JobTalents[c->jobId].rank;
+      c->titleLevel = gm_JobTalents[c->professionTitle].rank;
     for (i = 0; i < 8; i++)
       c->relatives[i] = -1;
     c->relatives[2] = a3;
@@ -5398,30 +5398,30 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     }
     if (type != 6 && type != 7 && type != 5) {
       if (type >= 10)
-        c->w050 = 0x7fff;
+        c->familyId = 0x7fff;
       else
-        c->w050 = (unsigned short)ai_NextCharNumber++;
+        c->familyId = (unsigned short)ai_NextCharNumber++;
     } else {
       if (ai_NextPlayerNumber >= AI_PLAYER_RECORDS)
         return 0xffff;
-      c->w050 = (unsigned short)ai_NextPlayerNumber | AI_PLAYER_RECORD;
+      c->familyId = (unsigned short)ai_NextPlayerNumber | AI_PLAYER_RECORD;
       rec = gm_PlayerRecord(c);
       if (rec != 0) {
         rec->camAngle = -1.0f;
-        rec->familyId = c->w050;
+        rec->familyId = c->familyId;
       }
       if (type == AICHAR_NETPLAYER || type == AICHAR_COMPUTER) {
         /* the first cart texture set AI_CREST_PICTURE .. + AI_CRESTS - 1 no character uses */
         for (v = AI_CREST_PICTURE; v < AI_CREST_PICTURE + AI_CRESTS; v++) {
           n = 0;
           for (i = 0; i < AI_MAX_CHARS; i++) {
-            if (ai_Chars[i].ref54 == v) {
+            if (ai_Chars[i].crestPicture == v) {
               n = 1;
               break;
             }
           }
           if (n == 0) {
-            c->ref54 = v;
+            c->crestPicture = v;
             break;
           }
         }
@@ -5743,11 +5743,11 @@ int gm_BuildingBalance(AIBLD *b, unsigned id, int *out) {
     } else {
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
-        if (c->bld != bld)
+        if (c->workplace != bld)
           continue;
         found = 0;
         for (j = 0; j < 6; j++) {
-          if (kind[0x223 + j] != 0 && kind[0x223 + j] == c->jobId &&
+          if (kind[0x223 + j] != 0 && kind[0x223 + j] == c->professionTitle &&
               c->kind != AICHAR_UNDEAD) {
             wage = (int)(gm_JobWage(own, bld->type, j, -1) *
                          (bld->wageRate * 0.01));
@@ -5758,7 +5758,7 @@ int gm_BuildingBalance(AIBLD *b, unsigned id, int *out) {
         }
         for (j = 0; j < 2; j++) {
           if (kind[0x22f + j] != 0 &&
-              kind[0x22f + j] == (unsigned char)c->title && c->kind != AICHAR_UNDEAD) {
+              kind[0x22f + j] == (unsigned char)c->staffKind && c->kind != AICHAR_UNDEAD) {
             wage = (int)(gm_JobWage(own, bld->type, -1, j) *
                          (bld->wageRate * 0.01));
             found = 1;
@@ -6569,8 +6569,8 @@ int gm_IsBankrupt(AICHAR *p, int n) {
   he_ShowNews(c->netId, c->netId, msg, 1, 0x5ff, "_NACHRICHTEN_HS_69");
   return got <= share / 2;
 }
-/* 0x50a810, the first character of the kinds 6 / 7 / 1 / 2 with a job (jobId) whose building (bld) is m; 0 when none
-   or m is 0 */
+/* 0x50a810, the first character of the kinds 6 / 7 / 1 / 2 with a job (professionTitle) whose workplace is m; 0
+   when none or m is 0 */
 
 struct AICHAR *gm_FindCharacterByMaster(AIBLD *m) {
   AICHAR *found = 0;
@@ -6579,7 +6579,7 @@ struct AICHAR *gm_FindCharacterByMaster(AIBLD *m) {
   if (m == 0)
     return found;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].jobId != 0 && ai_Chars[i].bld == m &&
+    if (ai_Chars[i].professionTitle != 0 && ai_Chars[i].workplace == m &&
         (ai_Chars[i].kind == AICHAR_PLAYER || ai_Chars[i].kind == AICHAR_NETPLAYER ||
          ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER)) {
       found = &ai_Chars[i];
@@ -7461,8 +7461,8 @@ float gm_Liking(unsigned a, unsigned b, int c) {
     return 100.0f;
   if (a == 0xffff || b == 0xffff)
     return 50.0f;
-  if (ai_Chars[a].bld2 != 0)
-    sum = (float)gm_BuildingSkill(ai_Chars[a].bld2, 4, 1);
+  if (ai_Chars[a].residence != 0)
+    sum = (float)gm_BuildingSkill(ai_Chars[a].residence, 4, 1);
   if (ai_Chars[a].officeKind != 0) {
     amt_GetKind(ai_Chars[a].officeKind, &kind);
     if (kind.col == 4) {
@@ -7527,7 +7527,7 @@ float gm_Liking(unsigned a, unsigned b, int c) {
     if ((ai_Chars[b].flags1cc & 0x3e00) != 0)
       sum += 5.0f;
   }
-  if (ai_Chars[b].bld != 0 && ai_Chars[b].bld->owner == a)
+  if (ai_Chars[b].workplace != 0 && ai_Chars[b].workplace->owner == a)
     sum += (float)ai_InventoryHas(&ai_Chars[a], ob_LAGERPLAN) * 7.0f;
   flags = ai_Chars[a].ailments;
   n = flags >> 14 & 7;
@@ -7739,7 +7739,7 @@ float gm_StaffFactor(AIBLD *b, int n, int *ids) {
       id = ids[i];
       if (id != -1 && (c = gm_FindChar(id)) != 0) {
         sum += gm_HealthRatio(c);
-        if (t->journeymanKind == c->title)
+        if (t->journeymanKind == c->staffKind)
           fit = fit + 0.3;
         cnt++;
       }
@@ -8142,7 +8142,7 @@ JOBTALENTS gm_TitleTalents[0x24] = {
     {{0, 0, 0, 0, 0}, 0},
     {{0, 0, 0, 0, 0}, 0},
     {{0, 0, 0, 0, 0},
-     0}}; /* 0x61a8c8, the talents record per title (AICHAR.title, gm_CreateCharacter); the records from 0x21 on are zero (the count is a reasoned guess: the table tiles the bytes up to gm_CurrencyRates) */
+     0}}; /* 0x61a8c8, the talents record per title (AICHAR.staffKind, gm_CreateCharacter); the records from 0x21 on are zero (the count is a reasoned guess: the table tiles the bytes up to gm_CurrencyRates) */
 int gm_CurrencyRates[GM_CURRENCIES] = {
     32, 32, 32, 32, 32, 32, 32, 32, 32,
     32, 32, 32, 32, 32, 32, 32}; /* 0x61a9a0, the rate per currency object, indexed by its prototype id - 0x3d (the code indexes from 0x61a8ac: VC6 folds the base; gm_PlayerFactor ..) */

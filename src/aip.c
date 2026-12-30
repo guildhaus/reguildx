@@ -240,7 +240,7 @@ int ai_DecideNearChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   return 1;
 }
 /* 0x4a8db0, decide callback: a building for action 4 of ai_FeudRival (or action 6 of p, rated 32..63), then from a
-   random start the first living character of kind 0 whose building (bld) it is, into m (kind 7, netId, building) */
+   random start the first living character of kind 0 whose workplace it is, into m (kind 7, netId, building) */
 
 int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
                               AIARG *m) {
@@ -277,7 +277,7 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   n = 0x300;
   o = 0;
   while (n != 0) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == b &&
+    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == b &&
         ai_Chars[i].kind == AICHAR_WORKER) {
       o = &ai_Chars[i];
       break;
@@ -292,14 +292,14 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   m->arg = b->id;
   return 1;
 }
-/* 0x4a8ee0, eval callback: two in three if p's jobId is of kind 7, else one in four */
+/* 0x4a8ee0, eval callback: two in three if p's professionTitle is of kind 7, else one in four */
 
 int ai_EvalTitleGroup7(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
   (void)m;
-  if (gm_TitleGroup(p->jobId) == 7 && util_Random(3) != 0)
+  if (gm_TitleGroup(p->professionTitle) == 7 && util_Random(3) != 0)
     return 1;
   return util_Random(4) == 0;
 }

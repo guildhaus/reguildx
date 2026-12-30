@@ -234,14 +234,14 @@ typedef struct
   int parent2; /* 0x08 */
   unsigned short age; /* 0x0c */
   unsigned char job;  /* 0x0e */
-  int ref54;          /* 0x0f, the new character's AICHAR.ref54 */
+  int crestPicture;          /* 0x0f, the new character's AICHAR.crestPicture */
   unsigned char a8;   /* 0x13, gm_CreateCharacter's last argument */
   unsigned char faith; /* 0x14, the new character's AICHAR.faith */
   char first[0x10];   /* 0x15, its first name */
   char family
       [0x10]; /* 0x25, its family name (also its player record's and its relatives[1]'s) */
   int seed; /* 0x35, rand() when not connected, the port's leaves it (the handler seeds with the misaligned dword
-               at 0x12: ref54's top byte, a8, faith and first[0]) */
+               at 0x12: crestPicture's top byte, a8, faith and first[0]) */
 } G17NAMEDCHARMSG;
 typedef char declpad_sizeG17NAMEDCHARMSG[sizeof(G17NAMEDCHARMSG) == 0x39 ? 1 : -1];
 
@@ -1263,7 +1263,7 @@ typedef struct G28REC {
       char pad7d[3];
       int defenders
           [16]; /* 0x80, the netIds of the defending fighters (up to six living characters whose
-                   building, AICHAR.bld, is the one raided), -1: none */
+                   building, AICHAR.workplace, is the one raided), -1: none */
       int attackers
           [16]; /* 0xc0, the netIds of the attacking fighters (up to six raiders), -1: none */
       int carts

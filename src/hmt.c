@@ -125,7 +125,7 @@ void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k) {
     } else if (e->kind == 1) {
       for (i = 0; i < 768; i++) {
         if (ai_Chars[i].netId != p->netId &&
-            gm_TitleGroup(ai_Chars[i].jobId) == e->id)
+            gm_TitleGroup(ai_Chars[i].professionTitle) == e->id)
           cm_SendRelations(p->netId, ai_Chars[i].netId, util_Random(4) + 3, 0);
       }
     }
@@ -486,7 +486,7 @@ void hmt_Election(void) {
         for (i = 0; i < 768; i++) {
           c = &ai_Chars[i];
           if ((excl & c->flags1cc) == 0 && (mask & c->flags1cc) != 0 &&
-              c->level >= 7 &&
+              c->titleLevel >= 7 &&
               (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_FOUNDER ||
                c->kind == AICHAR_CITIZEN || c->kind == AICHAR_MASTER)) {
             s = hmt_Score(c, obj, type, 0);
@@ -536,7 +536,7 @@ float hmt_Score(AICHAR *c, AICHAR *obj, int type, int twice) {
   rel = gm_Liking(c->id, obj->id, 1) * 0.01f;
   if (twice)
     rel = rel + rel;
-  age = (c->level + 1) * 0.1f;
+  age = (c->titleLevel + 1) * 0.1f;
   age = age + age;
   w1 = (float)amt_GetKindLevel(c->officeKind) / (float)amt_GetKindLevel(0x1b);
   w2 = (float)amt_GetKindLevel(c->prevOffice) / (float)amt_GetKindLevel(0x1b);
@@ -686,7 +686,7 @@ void hmt_FillCouncils(void) {
   titles[2] = 0x1b;
   for (j = 0; j < 768; j++) {
     p = &ai_Chars[j];
-    if (p->level >= 7 && (p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER || p->kind == AICHAR_COMPUTER ||
+    if (p->titleLevel >= 7 && (p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER || p->kind == AICHAR_COMPUTER ||
                           p->kind == AICHAR_FOUNDER || p->kind == AICHAR_CITIZEN || p->kind == AICHAR_MASTER)) {
       for (n = 3; n != 0; n--) {
         i = n - 1;
@@ -716,7 +716,7 @@ void hmt_FillCouncils(void) {
       p = cm_GetSlotValue(h);
       cm_SendMoveGoods(p->netId, -1, ai_TownSlot, money);
       cm_BeginFieldBlock(p, p->netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &rank);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &rank);
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &title);
       cm_SendFieldDeltas();
       bits = hmt_ElectionGroupBits[i];
@@ -788,13 +788,13 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
       ai_RelationMem_arr[j][k] = 0;
     }
   }
-  c->w050 = 0x7fff;
+  c->familyId = 0x7fff;
   c->pregnancy = 0.0f;
   c->generation = 0;
   for (i = 0; i < 8; i++)
     c->relatives[i] = -1;
-  c->bld2 = 0;
-  c->bld = 0;
+  c->residence = 0;
+  c->workplace = 0;
   c->vitality = 1000.0f;
   c->vitalityLoss = 1.0f;
   c->adultAge = 12.0f;
@@ -802,7 +802,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   c->adultVitality = 1000.0f;
   for (j = 0; j < 5; j++)
     c->skills[j] = (unsigned char)(util_Random(0x2a) + 210.0f);
-  c->level = 9;
+  c->titleLevel = 9;
   gm_AddObjekt(c->netId, ai_Towns[ai_TownSlot].moneyGood,
                HMT_START_MONEY);
   /* the port's: every human player is told (he_NoticeAll), where each machine told its own (the first of kind 6) by a

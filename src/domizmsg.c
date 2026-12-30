@@ -162,7 +162,7 @@ void ai_DomizilMessageResearch(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
   c = cRec;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ATTR_VERBESSERT, c->first,
              c->family, kind + TXT_AHM_ATTRIBNAME);
-  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_03");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->workplace->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_03");
 }
 /* 0x5a9bc0, the Domizil message of a researched kind (110 B): as ai_DomizilMessageResearch with the text 0x4075
    and the kind text 0x9a8 + 2 * kind in place of the study name; he_LabIncident sends it when the research event
@@ -179,7 +179,7 @@ void ai_DomizilMessageResearchKind(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
   c = cRec;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_REZ_VERBESSERT, c->first,
              c->family, kind * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_03");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->workplace->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_03");
 }
 
 /* 0x5a9c30, the Domizil message of the character c to `to` (108 B): for a kind 6 / 7 character the text 0x4077
@@ -191,7 +191,7 @@ void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ERFUNDEN, c->first,
              c->family, level * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_01");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->workplace->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_01");
 }
 /* 0x5a9ca0, the Domizil news _NACHRICHTEN_DOMIZIL_04 of the building bld to the character to (98 B): for a
    kind 6 / 7 character, the text 0x407a with the first and family names of c and bld as its third argument

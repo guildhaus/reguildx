@@ -205,7 +205,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -756,8 +756,8 @@ void he_RunHireMaster(AIJOB *e) {
       break;
     bt = &ai_BTypesPtr[b->type];
     n = p;
-    n->jobId = bt->jobs[h->hireJob];
-    n->title = 0;
+    n->professionTitle = bt->jobs[h->hireJob];
+    n->staffKind = 0;
     for (i = 0; i < 1; i++) {
       if (h->hireCount[i] > 0) {
         owner = &ai_Chars[b->owner];
@@ -2295,8 +2295,8 @@ void he_AllocAnimalHunt(AIJOB *e) {
   gm_AddTime(&e->end, 0, 1, 0);
 }
 /* 0x558550, the run handler of the animal hunt event 21 (AIJOB.hunt*; allocated by he_AllocAnimalHunt, which gathers the
-   group). Stage 0: every hunter with a building (AICHAR.bld) is sent to its room there ("Getier"); the catch is due
-   in 2 units + random 30. Stage 1, once due: with the event's building (AIJOB.from; gone: cancelled) its object
+   group). Stage 0: every hunter with a building (AICHAR.workplace) is sent to its room there ("Getier"); the catch is
+   due in 2 units + random 30. Stage 1, once due: with the event's building (AIJOB.from; gone: cancelled) its object
    0xdd (else its main object) is the quick jump and its store object 0x2a (none: cancelled) gets the catch,
    (5 + random 5) times 1 + the building's skill 0xb / 100, sold to the own player (cm_SendExSellObject); the news
    0x1809 + 0x180a (0x1805, the building) goes to the event's character of kind 6 / 7 unless its master has flags1b4
@@ -2315,9 +2315,9 @@ void he_RunAnimalHunt(AIJOB *e) {
   case 0:
     for (i = 0; i < h->huntN; i++) {
       c = gm_FindChar(e->ids[i]);
-      if (c != 0 && c->bld != 0) {
+      if (c != 0 && c->workplace != 0) {
         cm_SendChrStop(e->ids[i]);
-        cm_SendChrGotoBuilding(e->ids[i], c->bld->id, h->huntRoom, 0, 0,
+        cm_SendChrGotoBuilding(e->ids[i], c->workplace->id, h->huntRoom, 0, 0,
                                "Getier");
       }
     }
@@ -3131,8 +3131,8 @@ void he_AllocBrawl(AIJOB *e) {
     e->stage = HE_STAGE_ENDED;
     return;
   }
-  if (victim->bld2 != 0)
-    home = victim->bld2;
+  if (victim->residence != 0)
+    home = victim->residence;
   else
     home = gm_BuildQuery(1, 4, victim->id);
   if (home == 0) {
@@ -3508,11 +3508,11 @@ void he_AllocRepair(AIJOB *e) {
   gm_AddTime(&e->end, 0, 10, 0);
   r->repairUntil = e->end;
   c = &ai_Chars[e->chr];
-  if (c->level >= 9)
+  if (c->titleLevel >= 9)
     f = 0.4f;
-  else if (c->level == 8)
+  else if (c->titleLevel == 8)
     f = 0.6f;
-  else if (c->level == 7)
+  else if (c->titleLevel == 7)
     f = 0.8f;
   else
     f = 1.0f;
@@ -3768,7 +3768,7 @@ void he_AllocDemolish(AIJOB *e) {
   e->end = ai_Time_rec;
 }
 /* 0x55bd80, the run handler of the demolition event 0x20 ("GebAbreissen"; its init he_AllocDemolish sets the building's
-   0x5a mark 0x400). Stage 0 (the building found): every character working in the building (AICHAR.bld) is halted
+   0x5a mark 0x400). Stage 0 (the building found): every character working in the building (AICHAR.workplace) is halted
    when it has a model and sent home (gm_CharacterHome: to its home object, else into the building), the due
    clock is set 5 minutes from now. Stage 1: unless the building is of the kind 0xf, every other player (kind 6 / 7,
    not the owner) gets the news 0x1c52 (0x5ed, "_NACHRICHTEN_HS_67") and the building is destroyed
@@ -3788,7 +3788,7 @@ void he_RunDemolish(AIJOB *e) {
       return;
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
-      if (c->bld == b) {
+      if (c->workplace == b) {
         if (c->scene != 0)
           cm_SendCharHalt(c->netId);
         if (gm_CharacterHome(c, &homeBld, &homeObj) != 0) {
@@ -3946,12 +3946,12 @@ void he_RunBuyBuilding(AIJOB *ev) {
     bt = &ai_BTypesPtr[b->type];
     value = gm_EquipmentValue(b, b->condition);
     if (bt->kind == gt_WOHNUNG) {
-      home = ai_Chars[b->masterId].bld2;
+      home = ai_Chars[b->masterId].residence;
       if (home != 0) {
         if (home == b)
           factor = 5.0f;
-        else if (ai_Chars[b->masterId].bld2 != 0 &&
-                 ai_Chars[b->masterId].bld2->type < b->type)
+        else if (ai_Chars[b->masterId].residence != 0 &&
+                 ai_Chars[b->masterId].residence->type < b->type)
           factor = 1.2f;
       }
     } else {
@@ -4144,8 +4144,8 @@ void he_RunKredit(AIJOB *e) {
 }
 /* 0x55cb00, the run handler of the event 0x24 (AIJOB.ev24*): stage 0 counts daysLeft down; once it is below 0 and the
    character AIJOB.ownerCh is found, a player character (kind 6 / 7) gets the long message 0x26 (to and arg[0] the
-   character, from -1, now, flags 9), the character's job becomes jobId - 1 (cm_SendSetJob) and the event is freed.
-   Stages -2 / -1 free the event.
+   character, from -1, now, flags 9), the character's job becomes professionTitle - 1 (cm_SendSetJob) and the event is
+   freed. Stages -2 / -1 free the event.
    Its message's flag 0x10 has it run once a round (he.c he_RunRoundEvents), so it counts rounds.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: the job and the passed exam
    0x26, a shared question, in place. A human's job goes only by the 0x26, which notes his job at its first run: the
@@ -4171,7 +4171,7 @@ void he_RunMasterExam(AIJOB *e) {
         msg.arg[0] = e->ownerCh;
         cm_SendLongMessage(&msg);
       } else
-        cm_SendSetJob(c->netId, c->jobId - 1);
+        cm_SendSetJob(c->netId, c->professionTitle - 1);
       he_FreeEvent(e);
     }
     return;
@@ -4188,7 +4188,7 @@ static int he_ExamNoticeHolds(AIJOB *e) {
   AICHAR *c = gm_FindChar(e->ownerCh);
 
   return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c) && (c->flags1c8 & AI_CHF_TITLE_TOLD) != 0 &&
-         c->jobId == e->examNoticeJob;
+         c->professionTitle == e->examNoticeJob;
 }
 
 /* the port's alloc handler of the master exam announcement 0x25: he_RunDueNow, and a human is asked at once (the
@@ -4201,15 +4201,15 @@ void he_AllocExamNotice(AIJOB *e) {
   he_RunDueNow(e);
   if (c == 0 || !AICHAR_IS_HUMAN(c->kind))
     return;
-  e->examNoticeJob = c->jobId;
+  e->examNoticeJob = c->professionTitle;
   he_AskQuestion(e, 0);
 }
 
 /* 0x55cc10's stage 0, the window of the master exam announcement 0x25 (he.h HEWINDOW): the event box
    "Berufe\Messagebox_Meisterpruefung" (picture 0x5fd); for the character AIJOB.ownerCh the training voice of its
-   title group (gm_TitleGroup of its jobId: the "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH" variant group - 1,
-   from the ADDON_ bank for the groups above 12) and the text 0x159a (the character, the text 0x1556 + titles left +
-   1, the group's text from 0x159b, 0x15ab for a woman) */
+   title group (gm_TitleGroup of its professionTitle: the "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH" variant group
+   - 1, from the ADDON_ bank for the groups above 12) and the text 0x159a (the character, the text 0x1556 + titles left
+   + 1, the group's text from 0x159b, 0x15ab for a woman) */
 static void he_ExamNoticeWindow(AIJOB *ev) {
   AICHAR *c;
   struct SBBANK *bank;
@@ -4221,9 +4221,9 @@ static void he_ExamNoticeWindow(AIJOB *ev) {
   c = gm_FindChar(ev->ownerCh);
   if (c == 0)
     return;
-  left = gm_TitlesLeft(c->jobId) + 1;
+  left = gm_TitlesLeft(c->professionTitle) + 1;
   text = (c->sex != 0 ? 0x10 : 0) + 0x159b;
-  group = gm_TitleGroup(c->jobId);
+  group = gm_TitleGroup(c->professionTitle);
   if (c->sex == 0) {
     if (group <= 12) {
       bank = sb_FindBank("BERUF_TRAINING_SPIELER_MAENNLICH");
@@ -4245,7 +4245,7 @@ static void he_ExamNoticeWindow(AIJOB *ev) {
 }
 
 /* 0x55cc10's stage 1, the click on the announcement's window (he.h HECLICK): yes selects the object of the kind 0x13
-   of the character's home bld2 in the panel (sv_SelectPanelObject), a home without one (the original read it
+   of the character's home residence in the panel (sv_SelectPanelObject), a home without one (the original read it
    unchecked) selects nothing */
 static void he_ExamNoticeClick(AIJOB *ev, int answer) {
   AICHAR *c;
@@ -4254,10 +4254,10 @@ static void he_ExamNoticeClick(AIJOB *ev, int answer) {
   if (answer != HE_ANSWER_YES)
     return;
   c = gm_FindChar(ev->ownerCh);
-  if (c != 0 && c->bld2 != 0) {
-    o = gm_Query((void *)c->bld2->objList, 2, 0, ob_ARBEITSZIMMER, 6);
+  if (c != 0 && c->residence != 0) {
+    o = gm_Query((void *)c->residence->objList, 2, 0, ob_ARBEITSZIMMER, 6);
     if (o != 0)
-      sv_SelectPanelObject(c->bld2, o->objId, "");
+      sv_SelectPanelObject(c->residence, o->objId, "");
   }
 }
 
@@ -4391,8 +4391,8 @@ void he_RunMasterExamPassed(AIJOB *e) {
     }
     c = gm_FindChar(e->ownerCh);
     if (x->examPassNewJob == 0) {
-      x->examPassJob = c->jobId;
-      x->examPassNewJob = c->jobId - 1;
+      x->examPassJob = c->professionTitle;
+      x->examPassNewJob = c->professionTitle - 1;
     }
     sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
     cm_SendSetJob(c->netId, x->examPassNewJob);
@@ -4652,10 +4652,10 @@ void he_RunHarvest(AIJOB *e) {
   }
 }
 /* 0x55dbe0, the run handler of the dismissal event 0x31 ("Entlassen"): stages -2 / -1 free the record, a later stage
-   leaves it. At stage 0 the worker AIJOB.dismissWorker (missing or dead: stage -1) loses its building (AICHAR.bld is sent
-   as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 - the liking when that is
-   above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to its home object, else
-   into the building); the record is freed.
+   leaves it. At stage 0 the worker AIJOB.dismissWorker (missing or dead: stage -1) loses its building (AICHAR.workplace
+   is sent as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 - the liking when
+   that is above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to its home object,
+   else into the building); the record is freed.
    The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is the
    one the worker had before his field cleared it */
 void he_RunDismissal(AIJOB *ev) {
@@ -4677,9 +4677,9 @@ void he_RunDismissal(AIJOB *ev) {
       return;
     }
     drop = 0;
-    if ((b = c->bld) != 0) {
+    if ((b = c->workplace) != 0) {
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValue(4, 1, (char *)&c->bld - cm_FieldObject, &drop);
+      cm_AddFieldValue(4, 1, (char *)&c->workplace - cm_FieldObject, &drop);
       cm_SendFieldValues();
       if (gm_Opinion(b->owner, c->id) > -30)
         drop = -30 - gm_Opinion(b->owner, c->id);
@@ -4844,13 +4844,13 @@ void he_AllocWorkerQuits(AIJOB *ev) {
   he_FreeEvent(ev);
 }
 /* 0x55e1d0, the run handler of the event 0x33 (its alloc handler he_AllocWorkerQuits), a worker who quits: stages -2 / -1 free
-   the record, a later stage leaves it. At stage 0 the character AIJOB.ownerCh must still work in a building (AICHAR.bld)
-   whose owner it likes -26 or less (gm_Opinion), else the record is freed. It is cleared and halted, loses its building
-   (AICHAR.bld sent as 0) and is sent home (gm_CharacterHome: to its home object, else into the building; the walk tag
-   "Entlassen"); the owner's liking of it drops by 5 and the owner gets the message box 0x1bac (the character, the
-   building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the record is freed.
-   The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is the
-   one the worker had before his field cleared it, its news a notice */
+   the record, a later stage leaves it. At stage 0 the character AIJOB.ownerCh must still work in a building
+   (AICHAR.workplace) whose owner it likes -26 or less (gm_Opinion), else the record is freed. It is cleared and halted,
+   loses its building (AICHAR.workplace sent as 0) and is sent home (gm_CharacterHome: to its home object, else into the
+   building; the walk tag "Entlassen"); the owner's liking of it drops by 5 and the owner gets the message box 0x1bac
+   (the character, the building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the record is
+   freed. The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is
+   the one the worker had before his field cleared it, its news a notice */
 void he_RunWorkerQuits(AIJOB *ev) {
   AICHAR *c;
   AIBLD *b;
@@ -4866,14 +4866,14 @@ void he_RunWorkerQuits(AIJOB *ev) {
     break;
   case 0:
     c = gm_FindChar(ev->ownerCh);
-    if (c == 0 || (b = c->bld) == 0 || gm_Opinion(b->owner, c->id) > -26) {
+    if (c == 0 || (b = c->workplace) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(ev);
       return;
     }
     cm_SendCharClear(c->netId, 0, 0);
     cm_SendCharHalt(c->netId);
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValue(4, 1, (char *)&c->bld - cm_FieldObject, &v);
+    cm_AddFieldValue(4, 1, (char *)&c->workplace - cm_FieldObject, &v);
     cm_SendFieldValues();
     if (gm_CharacterHome(c, &homeBld, &homeObj) != 0) {
       if (homeObj != -1)
@@ -4891,10 +4891,10 @@ void he_RunWorkerQuits(AIJOB *ev) {
   }
 }
 /* 0x55e3d0, the run handler of the event 0x34 (its alloc handler he_AllocDueIsStart), a worker who steals: stages -2 / -1 free
-   the record, a later stage leaves it. At stage 0 the character AIJOB.ownerCh must work in a building (AICHAR.bld)
-   whose owner it likes -26 or less (gm_Opinion), else the record is freed. One good of the building's store (the
-   object 0x2a, else 0x116; up to 0x20 goods of its list) is picked at random and taken out of the store
-   (cm_SendExSellObject to nobody, one piece); the event character gets the message box 0x1bb9 (the building, the
+   the record, a later stage leaves it. At stage 0 the character AIJOB.ownerCh must work in a building
+   (AICHAR.workplace) whose owner it likes -26 or less (gm_Opinion), else the record is freed. One good of the
+   building's store (the object 0x2a, else 0x116; up to 0x20 goods of its list) is picked at random and taken out of the
+   store (cm_SendExSellObject to nobody, one piece); the event character gets the message box 0x1bb9 (the building, the
    good's name 0x9a8 + 2 * good, its price; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_09");
    the record is freed (reasoned: a theft, from the dislike and the good leaving the store unpaid).
    The port's: a shared kind, run in the events' region on every machine: the pick from the events' stream, the sale
@@ -4914,7 +4914,7 @@ void he_RunWorkerTheft(AIJOB *e) {
     break;
   case 0:
     c = gm_FindChar(e->ownerCh);
-    if (c == 0 || (b = c->bld) == 0 || gm_Opinion(b->owner, c->id) > -26) {
+    if (c == 0 || (b = c->workplace) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(e);
       return;
     }
@@ -4930,7 +4930,7 @@ void he_RunWorkerTheft(AIJOB *e) {
       if (n != 0 && (g = goods[util_Random(n)]) != 0) {
         price = (int)gm_GoodsPrice(g->id, ai_TownSlot);
         cm_SendExSellObject(-1, store->objId, g->id, 1, ai_TownSlot, 0);
-        txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, c->bld, TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->id,
+        txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, c->workplace, TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->id,
                    price);
         he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5f2, b->id, o->objId, 0, "_NACHRICHTEN_HS_09");
       }
@@ -4947,10 +4947,10 @@ void he_AllocCarousal(AIJOB *ev) {
 }
 /* 0x55e600, the run handler of the event 0x38 (its alloc handler he_AllocCarousal makes it due in 4 hours): stages -2 / -1
    free the record, a later stage leaves it. At stage 0 the building AIJOB.from (none: freed) is looked up and the
-   event character's relation to every character working there (AICHAR.bld) changes by 20 times AIJOB.carousalSpent /
-   gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets the message box
-   0x19ab (the building; 0x5ec, quick jump to it); the record is freed. The port's: a shared kind, run in the events'
-   region on every machine: its sends in place, its news a notice */
+   event character's relation to every character working there (AICHAR.workplace) changes by 20 times
+   AIJOB.carousalSpent / gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets
+   the message box 0x19ab (the building; 0x5ec, quick jump to it); the record is freed. The port's: a shared kind, run
+   in the events' region on every machine: its sends in place, its news a notice */
 void he_RunCarousal(AIJOB *e) {
   AIJOB *x = e;
   AIBLD *b;
@@ -4970,7 +4970,7 @@ void he_RunCarousal(AIJOB *e) {
     }
     d = x->carousalSpent / gm_PlayerFactor(1000, ai_TownSlot) * 20;
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == b)
+      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == b)
         cm_SendRelations(ai_Chars[e->chr].netId, ai_Chars[i].netId, d, 0);
     }
     if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
@@ -5105,7 +5105,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
   AIOBJ *o;
   unsigned char kind;
 
-  if (p == 0 || p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER || p->bld == 0 ||
+  if (p == 0 || p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER || p->workplace == 0 ||
       p->scene == 0)
     return 0;
   kind = p->jobKind;
@@ -5116,17 +5116,17 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
     return 0;
   if (p->heldRounds != 0)
     return 0;
-  if (gm_IsCountrySite(p->bld) == 0) {
-    if (p->scene->group == p->bld->id)
+  if (gm_IsCountrySite(p->workplace) == 0) {
+    if (p->scene->group == p->workplace->id)
       return 0;
-    o = gm_BuildingMainObject(p->bld);
+    o = gm_BuildingMainObject(p->workplace);
     if (o == 0)
       return 0;
   } else {
     if (p->jobKind == HE_ABBAU || p->jobKind == HE_VORKOMMEN_SUCHEN || p->jobKind == HE_NEUE_VORKOMMEN_SUCHEN)
-      o = gm_Query((void *)p->bld->objList, 1, 0, ob_MINENSTOLLEN);
+      o = gm_Query((void *)p->workplace->objList, 1, 0, ob_MINENSTOLLEN);
     else
-      o = gm_Query((void *)p->bld->objList, 1, 0, ob_AUSSEN_RAUM);
+      o = gm_Query((void *)p->workplace->objList, 1, 0, ob_AUSSEN_RAUM);
     if (o == 0)
       goto done;
     if (o->objId == p->scene->scriptGroup)
@@ -5136,16 +5136,16 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
   }
   id = o->objId;
 done: /* no contact object: -1 */
-  *bldId = p->bld->id;
+  *bldId = p->workplace->id;
   *contact = id;
   return 1;
 }
 /* 0x55eba0, where the character `p` is to be found: 1 with *bldId the building, *objId the object there (-1: none)
    and, for a `scene` pointer, the scene to show (init_BuildingSceneUniverse for a home, init_ObjectSceneUniverse for
    the object, else -1); 0 for the kinds 0xd / 0xe and, in a building, for the building kinds 4, 0x10, 0x13, 0x1d,
-   0x1e, the busy job kinds (as he_FigureContact) or held (AICHAR.heldRounds). Without an own building (bld2) the
+   0x1e, the busy job kinds (as he_FigureContact) or held (AICHAR.heldRounds). Without an own building (residence) the
    place is its home (gm_CharacterHome; the scene 0 when neither applies). In a home building the object is 0x2c (else
-   0x109; none: 0); otherwise its own building bld2 and its home object (gm_HomeObject), unless it is in a home */
+   0x109; none: 0); otherwise its own building residence and its home object (gm_HomeObject), unless it is in a home */
 int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
   AIOBJ *o = 0;
   AIBLD *b = 0;
@@ -5156,8 +5156,8 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
 
   if (p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER)
     return 0;
-  if (p->bld != 0) {
-    bt = &ai_BTypesPtr[p->bld->type];
+  if (p->workplace != 0) {
+    bt = &ai_BTypesPtr[p->workplace->type];
     if (bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER || bt->kind == gt_STADTWACHE ||
         bt->kind == gt_FRIEDHOF || bt->kind == gt_DOMIZIL)
       return 0;
@@ -5169,7 +5169,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
     if (p->heldRounds != 0)
       return 0;
   }
-  if (p->bld2 == 0) {
+  if (p->residence == 0) {
     home = gm_CharacterHome(p, bldId, objId);
     if (home == 0)
       return 0;
@@ -5187,18 +5187,18 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
       return 1;
     }
   } else {
-    if (p->bld != 0 && gm_IsCountrySite(p->bld) != 0) {
-      o = gm_Query((void *)p->bld->objList, 1, 0, ob_ARBEITERHUETTE);
+    if (p->workplace != 0 && gm_IsCountrySite(p->workplace) != 0) {
+      o = gm_Query((void *)p->workplace->objList, 1, 0, ob_ARBEITERHUETTE);
       if (o == 0) {
-        o = gm_Query((void *)p->bld->objList, 1, 0, ob_RAEUBERZELT);
+        o = gm_Query((void *)p->workplace->objList, 1, 0, ob_RAEUBERZELT);
         if (o == 0)
           return 0;
       }
-      b = p->bld;
+      b = p->workplace;
     }
-    if (o == 0 && p->bld2 != 0 && (p->bld == 0 || gm_IsCountrySite(p->bld) == 0)) {
-      o = gm_HomeObject(p->bld2);
-      b = p->bld2;
+    if (o == 0 && p->residence != 0 && (p->workplace == 0 || gm_IsCountrySite(p->workplace) == 0)) {
+      o = gm_HomeObject(p->residence);
+      b = p->residence;
     }
     if (b == 0)
       return 0;
@@ -5219,7 +5219,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
 }
 
 /* 0x55ee40, picks one of the `n` buildings `blds` for the character `c` (the inns of he_StepWalk's walk):
-   each one not AIBLD_FL_UNBUILT, with a 3D object and the character's own building (bld2) placed, scores
+   each one not AIBLD_FL_UNBUILT, with a 3D object and the character's own building (residence) placed, scores
    1 - its distance to that building / the largest such distance (at least 0.01) plus 0.0125 times its skill 9
    (gm_BuildingSkill); the best one (the first when none beats -1) gives *bldId its id and *objId its object 0x120's
    id; 1 when that building has a 3D object. The original scored the others from an uninitialized distance, which
@@ -5236,10 +5236,10 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
 
   for (i = 0; i < n; i++) {
     score[i] = -1.0f;
-    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && blds[i]->object != 0 && c->bld2 != 0 &&
-        c->bld2->object != 0) {
+    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && blds[i]->object != 0 && c->residence != 0 &&
+        c->residence->object != 0) {
       a = blds[i]->object;
-      h = c->bld2->object;
+      h = c->residence->object;
       dx = a->pos.x - h->pos.x;
       dy = a->pos.y - h->pos.y;
       dz = a->pos.z - h->pos.z;
@@ -5306,16 +5306,16 @@ void he_RunRoutine(AIJOB *ev) {
       int bld, contact;
 
       c = &ai_Chars[i];
-      if ((c->title != 0 || c->jobId != 0) && c->bld != 0 && c->scene != 0 &&
+      if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0 &&
           (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
           he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
-        if (gm_IsCountrySite(c->bld) == 0 && c->bld->object != 0) {
-          if (ai_Chars[c->bld->owner].kind != AICHAR_PLAYER &&
-              ai_Chars[c->bld->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
+        if (gm_IsCountrySite(c->workplace) == 0 && c->workplace->object != 0) {
+          if (ai_Chars[c->workplace->owner].kind != AICHAR_PLAYER &&
+              ai_Chars[c->workplace->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
             b = gm_FindBuildingById(c->scene->group);
             dist = 0.0f;
             if (b != 0 && b->object != 0) {
-              d3_PointToWorld(c->bld->object, &c->bld->object->pos, &from.v);
+              d3_PointToWorld(c->workplace->object, &c->workplace->object->pos, &from.v);
               d3_PointToWorld(b->object, &b->object->pos, &to.v);
               dx = from.x - to.x;
               dy = from.y - to.y;
@@ -5348,8 +5348,8 @@ void he_RunRoutine(AIJOB *ev) {
       for (i = 0; i < 768; i++) {
         int bld, contact;
 
-        if ((ai_Chars[i].title != 0 || ai_Chars[i].jobId != 0) &&
-            ai_Chars[i].bld != 0 && ai_Chars[i].scene != 0 &&
+        if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
+            ai_Chars[i].workplace != 0 && ai_Chars[i].scene != 0 &&
             (ai_Chars[i].flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
             he_FigureContact(&ai_Chars[i], &contact, &bld) != 0 &&
             contact != ai_Chars[i].scene->group) {
@@ -5384,14 +5384,14 @@ void he_RunRoutine(AIJOB *ev) {
       int place, obj;
 
       c = &ai_Chars[i];
-      if ((c->title != 0 || c->jobId != 0) && c->bld != 0 && c->scene != 0) {
-        bt = &ai_BTypesPtr[c->bld->type];
+      if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0) {
+        bt = &ai_BTypesPtr[c->workplace->type];
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
             (c->flags1c8 & AI_CHF_SENT_HOME) == 0 &&
-            (ai_Chars[c->bld->owner].kind == AICHAR_PLAYER ||
-             ai_Chars[c->bld->owner].kind == AICHAR_NETPLAYER)) {
+            (ai_Chars[c->workplace->owner].kind == AICHAR_PLAYER ||
+             ai_Chars[c->workplace->owner].kind == AICHAR_NETPLAYER)) {
           cm_SendCharHalt(c->netId);
           if (n != 0 && gm_CharCash(c) > 0xc80 &&
               (short)util_Random(2) != 0) {
@@ -5414,8 +5414,8 @@ void he_RunRoutine(AIJOB *ev) {
       int place, obj;
 
       c = &ai_Chars[i];
-      if ((c->title != 0 || c->jobId != 0) && c->bld != 0 && c->scene != 0) {
-        bt = &ai_BTypesPtr[c->bld->type];
+      if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0) {
+        bt = &ai_BTypesPtr[c->workplace->type];
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
@@ -5446,10 +5446,10 @@ void he_RunRoutine(AIJOB *ev) {
       for (i = 0; i < 768; i++) {
         int bld, contact;
 
-        if ((ai_Chars[i].title != 0 || ai_Chars[i].jobId != 0) &&
-            ai_Chars[i].bld != 0 && ai_Chars[i].bld2 != 0 &&
+        if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
+            ai_Chars[i].workplace != 0 && ai_Chars[i].residence != 0 &&
             ai_Chars[i].scene != 0) {
-          bt = &ai_BTypesPtr[ai_Chars[i].bld->type];
+          bt = &ai_BTypesPtr[ai_Chars[i].workplace->type];
           if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
               he_FindFigurePlace(&ai_Chars[i], &bld, &contact, 0) != 0 &&
               (bld != ai_Chars[i].scene->group ||
@@ -7119,7 +7119,7 @@ void he_RunAttack(AIJOB *ev) {
       }
       n = 0;
       for (i = 0; i < 768 && n < 6; i++) {
-        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].bld == b) {
+        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == b) {
           party.fight.defenders[n] = ai_Chars[i].netId;
           n++;
         }
@@ -7920,7 +7920,7 @@ void he_RunDiePlayer(AIJOB *ev) {
     if (p != 0) {
       p->lifeState = 0;
       sv_MoveToGroup(0, 0, p->id, 0);
-      p->bld = 0;
+      p->workplace = 0;
       if (p->scene != 0) {
         ch_StopActions(p->scene);
         a = ch_AddAction(p->scene, 0x36, 1);
@@ -8028,11 +8028,12 @@ void he_RunKillPlayer(AIJOB *ev) {
     if (p->scene->scriptId != -1)
       evt_Stop(evt_FindById(p->scene->scriptId));
     sv_MoveToGroup(0, 0, p->id, 0);
-    if ((q = p->bld) != 0 && AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
+    if ((q = p->workplace) != 0 && AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
       txt_Format(text, TXT_NEV_EMPLOYEE_DIES, p->id, q);
-      he_NoticeQuickjump(ai_Chars[p->bld->owner].netId, p->bld->id, text, 0, 0x60a, p->bld->id, -1, "", "");
+      he_NoticeQuickjump(ai_Chars[p->workplace->owner].netId, p->workplace->id, text, 0, 0x60a, p->workplace->id, -1,
+                         "", "");
     }
-    p->bld = 0;
+    p->workplace = 0;
     ev->stage++;
     return;
   case 1:
@@ -8077,9 +8078,10 @@ void he_RunKillPlayer(AIJOB *ev) {
       ev->stage = 5;
       return;
     }
-    if ((p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER || p->kind == AICHAR_COMPUTER) && p->level > h->level) {
+    if ((p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER || p->kind == AICHAR_COMPUTER) &&
+        p->titleLevel > h->titleLevel) {
       cm_BeginFieldBlock(h, h->netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &p->level);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &p->titleLevel);
       cm_SendFieldDeltas();
     }
     he_KillInherited(p, h);
@@ -8660,7 +8662,7 @@ void he_OpenHelpEvents(char *name) {
 void he_AllocHint(AIJOB *ev) {
   int k;
 
-  k = gm_TitleGroup(ai_Chars[ai_PlayerId].jobId);
+  k = gm_TitleGroup(ai_Chars[ai_PlayerId].professionTitle);
   if (k == 1 || k == 2 || k == 3)
     he_OpenHelpEvents("help_events_hw");
   else if (k == 5 || k == 6)

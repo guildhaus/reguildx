@@ -198,7 +198,7 @@ void ai_PlaceMapControls(int screen, int id) {
    'D' / 'E' nor an AIBLD_FL_UNBUILT one, a foreign city 'G' only while the player has a town hall) become marks;
    a building with a scene object is mapped from its scene cell (ai_MapCellToScreen), one without (a foreign city)
    is placed at once on the map edge in its side's direction (0.48 / 0.435 of the map width out from the centre)
-   with its name and the owner's crest (ref54) when the owner is of kind 5 .. 7. The marks are sorted by their
+   with its name and the owner's crest (crestPicture) when the owner is of kind 5 .. 7. The marks are sorted by their
    scene row and the rest placed (the picture kind + 0x47f, named by the city or town slot); a mark that fails
    the request filter (ai_PassesMapPickFilter) is greyed out; then the crests. With the flag 4 the ambush spots
    (picture 0x550) and with 8 the building placement sites (0x54f) are added; the window scrolls to the player's
@@ -308,7 +308,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
     if (m->marks[i].bld->owner != 0xffff) {
       owner = &ai_Chars[m->marks[i].bld->owner];
       if (owner->kind == AICHAR_COMPUTER || owner->kind == AICHAR_PLAYER || owner->kind == AICHAR_NETPLAYER)
-        d2_WinOpenPic(x - 8, y - 8, owner->ref54, d2_LastWindow);
+        d2_WinOpenPic(x - 8, y - 8, owner->crestPicture, d2_LastWindow);
     }
   }
 
@@ -363,7 +363,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
       owner = &ai_Chars[m->marks[i].bld->owner];
       if (owner->kind == AICHAR_COMPUTER || owner->kind == AICHAR_PLAYER || owner->kind == AICHAR_NETPLAYER)
         d2_WinOpenPic(m->marks[i].cellX - 8, m->marks[i].cellZ - 8,
-                      owner->ref54, d2_LastWindow);
+                      owner->crestPicture, d2_LastWindow);
     }
   }
 
@@ -585,8 +585,8 @@ int ai_ScrollTownMap(D2WIN *win) {
    scroll, with the right button held, the mark under the pointer opens the info window of its building's owner
    (ai_CharInfoWindow, kinds below 10). Then every character of scene 0 (ch_List) is placed on the map as
    ai_MapCellToScreen places a mark: a body standing for a character in a building owned by a player (kind 5 .. 7),
-   or a cart (transport) whose owner (gm_ObjectBuildingOwner) is one, gets that player's crest (ref54 - 0x53) as a
-   picture control clipped to the window; a placed control follows the window's scroll; the control of a character
+   or a cart (transport) whose owner (gm_ObjectBuildingOwner) is one, gets that player's crest (crestPicture - 0x53) as
+   a picture control clipped to the window; a placed control follows the window's scroll; the control of a character
    that left the scene, or whose body is of type 1 without a transport, is removed. The arrow keys scroll the
    window by 4 pixels */
 
@@ -664,14 +664,14 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
              d2_LastWindowPtr ahead of the index, tl:0x596065) and the two tails stay apart; with the picture
              inline in both our compile cross-jumped the tails (219 bytes short). */
           if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
-            bld = owner->bld;
+            bld = owner->workplace;
             if (bld == 0 || bld->owner == 0xffff)
               goto removed;
             kind = ai_Chars[bld->owner].kind;
             if (kind != 6 && kind != 7 && kind != 5)
               goto removed;
             m->controls[i] = d2_CreatePicObj(d2_LastWindowPtr->x + px, d2_LastWindowPtr->y + py,
-                                             ai_Chars[bld->owner].ref54 - 0x53);
+                                             ai_Chars[bld->owner].crestPicture - 0x53);
             if (m->controls[i] == -1)
               continue;
             d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
@@ -686,7 +686,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
             kind = rec->kind;
             if (kind != 6 && kind != 7 && kind != 5)
               goto removed;
-            pic = rec->ref54 - 0x53;
+            pic = rec->crestPicture - 0x53;
             m->controls[i] = d2_CreatePicObj(d2_LastWindowPtr->x + px, d2_LastWindowPtr->y + py, pic);
             if (m->controls[i] == -1)
               continue;
@@ -1736,11 +1736,11 @@ void ai_TellGraveWorkFailure(AICHAR *chRec) {
 void ai_GraveyardMessage(AICHAR *to, AICHAR *worker, AICHAR *other,
                          int detail) {
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_ERFOLG,
-             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->bld,
+             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->workplace,
              other->id);
   if (detail != 0) {
     txt_Format(ai_NewsSecond, TXT_MN_ALTERN_LASSEN_EVENT_ERFOLG_SELBST,
-               (worker->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + worker->title);
+               (worker->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + worker->staffKind);
     strcat(ai_NewsText, ai_NewsSecond);
   }
   he_Notice(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
@@ -1760,7 +1760,7 @@ void ai_GraveyardMessagePlain(AICHAR *toRec, AICHAR *workerRec,
   worker = workerRec;
   other = otherRec;
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_MISSERFOLG,
-             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->bld,
+             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->workplace,
              other->id);
   he_Notice(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
 }

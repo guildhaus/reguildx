@@ -688,7 +688,7 @@ void he_RunTrial(AIJOB *e) {
 }
 /* 0x543020, the alloc handler of the quarrel event 0x2e between the figures partner1 (+0xac) and partner2 (+0xb0):
    re-posts the event in 0x30 units, takes 0x14 relation points of partner2 towards partner1, tells partner1 (news
-   0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.bld2) id of
+   0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.residence) id of
    partner2, else of partner1. A gone partner ends it at once: fixes the original's bug, which posted the end and
    read on through the null pointer (0x54306c, 0x5430db).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
@@ -716,12 +716,12 @@ void he_AllocThreat(AIJOB *e) {
     txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_OPFER, b->id, b->id);
     he_Notice(a->netId, -1, buf, 0, 0x5fb, "");
   }
-  t = b->bld2;
+  t = b->residence;
   id = -1;
   if (t != 0) {
     id = t->id;
   } else {
-    t = a->bld2;
+    t = a->residence;
     if (t != 0)
       id = t->id;
   }
@@ -1148,7 +1148,7 @@ void he_AllocPamphlet(AIJOB *e) {
   gm_AddTime(&e->pamphletUntil, 0x18, 0, 0);
   gm_SendApDelta(ai_Chars[e->chr].netId, -1);
   gv_Accuse(3, 1, ai_Chars[e->chr].netId, e->pamphletVictim,
-            ai_Chars[e->chr].bld2 != 0 ? ai_Chars[e->chr].bld2->id : -1);
+            ai_Chars[e->chr].residence != 0 ? ai_Chars[e->chr].residence->id : -1);
   e->pamphletNext = util_Random(0x300);
   e->pamphletStride = ai_CharWalkSteps[util_Random(0x10)];
   e->pamphletSkill = gm_GetSkill(&ai_Chars[e->chr], 4);
@@ -1297,7 +1297,7 @@ int ai_MarriageTest(int param_1, int param_2);
    relatives[1] while alive and b no kind 5, else b); 1 recomputes the rounds (ai_CourtshipRounds) and counts one;
    once pairRound reaches pairRounds it is posted with key 1, else a player hears the rounds left (0x1cf3 / 0x1cf4),
    a kind 5 a counts 1 .. 2 rounds, others one by a chance of 1 in 4, and the next round is due tomorrow at 8:00 with
-   new picks. Stage 1 links the partners (group "werbung": each other's relatives[0], b takes a's family w050, both
+   new picks. Stage 1 links the partners (group "werbung": each other's relatives[0], b takes a's family familyId, both
    get the flag 0x40000) and posts it with key 5. Stage 4 re-posts it. Stage 5: when they are each other's
    relatives[0], both relations go to 0x7f, a player or kind 5 a hears 0x1d31 and the partner of sex 1 gets f07c 1.1,
    b's reserved grave entry is ordered, and the wedding party (G28REC kind 6, flags 0xb2, two hours on, between 7 and
@@ -1447,7 +1447,7 @@ void he_RunCourtship(AIJOB *e) {
       cm_BeginGroup("werbung");
       cm_BeginFieldBlock(b, b->netId);
       cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, relatives[0]), &a->netId); /* b->relatives[0] = a->netId */
-      cm_AddFieldDelta(2, 1, AI_FIELD(AICHAR, w050), &a->w050);  /* b->w050 = a->w050 */
+      cm_AddFieldDelta(2, 1, AI_FIELD(AICHAR, familyId), &a->familyId);  /* b->familyId = a->familyId */
       cm_SendFieldDeltas();
       cm_BeginFieldBlock(a, a->netId);
       cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, relatives[0]), &b->netId); /* a->relatives[0] = b->netId */
@@ -1989,7 +1989,7 @@ void he_RunRaid(AIJOB *e) {
       }
       n = 0;
       for (i = 0; i < 768 && n < 16 && n < 6; i++) {
-        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].bld == b) {
+        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == b) {
           party.fight.defenders[n] = ai_Chars[i].netId;
           n++;
         }
@@ -2130,11 +2130,11 @@ void he_AllocBlackmail(AIJOB *e) {
       he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_21");
     }
     place = -1;
-    home = a->bld2;
+    home = a->residence;
     if (home != 0)
       place = home->id;
     else {
-      home = b->bld2;
+      home = b->residence;
       if (home != 0)
         place = home->id;
     }
@@ -2423,10 +2423,10 @@ void he_AllocInsult(AIJOB *e) {
     return;
   }
   place = -1;
-  if (a->bld2 != 0)
-    place = a->bld2->id;
-  else if (b->bld2 != 0)
-    place = b->bld2->id;
+  if (a->residence != 0)
+    place = a->residence->id;
+  else if (b->residence != 0)
+    place = b->residence->id;
   gv_Accuse(4, 1, a->netId, b->netId, place);
   if (AICHAR_IS_HUMAN(b->kind)) {
     AIMSG msg;
@@ -2596,7 +2596,7 @@ void he_RunGeselle(AIJOB *e) {
   if (e->stage == 0) {
     c = e->geselleHired != -1 ? gm_FindChar(e->geselleHired) : 0;
     if (c != 0) {
-      title = (c->sex ? 0x230 : 0x20d) + (unsigned char)c->title;
+      title = (c->sex ? 0x230 : 0x20d) + (unsigned char)c->staffKind;
       cm_SendChrGotoBuilding(c->netId, e->geselleBldId, e->geselleBldArg, 0, 0,
                              "RndGeselle");
       txt_Format(text, e->geselleNewsId, c->id, title, bld);
@@ -3161,8 +3161,8 @@ void he_RunOffspring(AIJOB *e) {
           cm_SendNewParty(&party);
         }
         s->offspringProgress = 0;
-        if (c->bld2 != 0)
-          home = c->bld2->id;
+        if (c->residence != 0)
+          home = c->residence->id;
         if (c->sex == 0)
           cm_SendCreateCharacter(8, c->netId, partner->netId, 0, home, 0, 0, 2);
         else
@@ -3663,11 +3663,11 @@ void he_RunPlague(AIJOB *e) {
       for (k = 0; k < 768; k++) {
         if (cnt >= 16)
           break;
-        if (ai_Chars[k].kind == AICHAR_WORKER && ai_Chars[k].bld == o) {
+        if (ai_Chars[k].kind == AICHAR_WORKER && ai_Chars[k].workplace == o) {
           value[cnt] = 1000.0f;
           ids[cnt] = k;
           cnt++;
-        } else if (ai_Chars[k].kind == AICHAR_FOREMAN && ai_Chars[k].bld == o)
+        } else if (ai_Chars[k].kind == AICHAR_FOREMAN && ai_Chars[k].workplace == o)
           other = &ai_Chars[k];
       }
       if (cnt != 0) {
@@ -3850,8 +3850,8 @@ void he_RunGang(AIJOB *e) {
           r = util_Random(0x300);
           tries--;
           if (ai_Chars[r].id != 0xffff && ai_Chars[r].lifeState > 0 &&
-              ai_Chars[r].kind < AICHAR_FIRST_SPECIAL && ai_Chars[r].title != 2 &&
-              ai_Chars[r].title != 1 && ai_Chars[r].netId != leader->netId) {
+              ai_Chars[r].kind < AICHAR_FIRST_SPECIAL && ai_Chars[r].staffKind != 2 &&
+              ai_Chars[r].staffKind != 1 && ai_Chars[r].netId != leader->netId) {
             victim = &ai_Chars[r];
             if (gm_CharCash(victim) < v)
               victim = 0;
@@ -4478,7 +4478,7 @@ int he_IsAtWork(AICHAR *rec) {
     ok = 0;
   if (c->lifeState == 0)
     ok = 0;
-  return c->kind == AICHAR_WORKER && ok && c->bld != 0 && c->scene != 0 && c->scene->group == c->bld->id;
+  return c->kind == AICHAR_WORKER && ok && c->workplace != 0 && c->scene != 0 && c->scene->group == c->workplace->id;
 }
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4531,14 +4531,14 @@ void he_RunAccidentSim(AIJOB *e) {
   cur = e->simCursor;
   for (n = 12; n != 0; n--) {
     if (he_IsAtWork(&ai_Chars[cur]) != 0 &&
-        ai_Chars[cur].bld->owner != 0xffff) {
+        ai_Chars[cur].workplace->owner != 0xffff) {
       roll = util_RandomF() * 100.0f;
-      skill = gm_BuildingSkill(ai_Chars[cur].bld, 2, 1);
+      skill = gm_BuildingSkill(ai_Chars[cur].workplace, 2, 1);
       if (25.0f - 20.0f * (skill * 0.0125f) > roll) {
         lim = MIN(MAX(2.0f - skill * 0.0125f, 0.0f), 2.0f);
         health =
             gm_AddHealth(cur, -50 - util_Random((int)(lim * 255.0f + 1.0f)));
-        b = ai_Chars[cur].bld;
+        b = ai_Chars[cur].workplace;
         he_CharAccident(e, &ai_Chars[cur], &ai_Chars[b->owner], b, health, 0);
       }
     }
@@ -4833,7 +4833,7 @@ void he_RunTitleCeremony(AIJOB *e) {
     }
     if (c == &ai_Chars[e->chr] && t->titleSent == 0) {
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &t->titleTitle);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &t->titleTitle);
       cm_SendFieldDeltas();
       t->titleSent = 1;
     }
@@ -5303,7 +5303,7 @@ void he_RunPopulation(AIJOB *e) {
       n = 0x300;
       do {
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
-            ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == 0) {
+            ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == 0) {
           gm_AddHealth(i, -2000);
           p->populationCount++;
           break;
@@ -5329,8 +5329,8 @@ void he_RunPopulation(AIJOB *e) {
     n = 0x300;
     do {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
-          ((ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld2 == 0) ||
-           (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].bld2 == 0))) {
+          ((ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].residence == 0) ||
+           (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].residence == 0))) {
         found = 1;
         break;
       }
@@ -5546,19 +5546,19 @@ void he_RunDiseaseSim(AIJOB *e) {
       roll = util_RandomF() * 100.0f;
       risk = 0.0f;
       immunity = 0.0f;
-      if (ai_Chars[cur].bld2 != 0) {
-        if (ai_BTypesPtr[ai_Chars[cur].bld2->type].kind == gt_WOHNUNG)
+      if (ai_Chars[cur].residence != 0) {
+        if (ai_BTypesPtr[ai_Chars[cur].residence->type].kind == gt_WOHNUNG)
           immunity =
-              20.0f * (gm_BuildingSkill(ai_Chars[cur].bld2, 8, 1) * 0.0125f);
+              20.0f * (gm_BuildingSkill(ai_Chars[cur].residence, 8, 1) * 0.0125f);
         else
           immunity =
-              20.0f * (gm_BuildingSkill(ai_Chars[cur].bld2, 8, 1) * 0.02f);
+              20.0f * (gm_BuildingSkill(ai_Chars[cur].residence, 8, 1) * 0.02f);
       } else
         risk = (float)(25.0 - util_RandomF() * 20.0f * 0.5);
       if (ai_InventoryHas(c, ob_WOLLUMHANG) != 0)
         risk *= 0.75f;
       if (roll < risk - immunity && gm_CatchDisease(c, &kind, &health) != 0) {
-        b = ai_Chars[cur].bld;
+        b = ai_Chars[cur].workplace;
         if (b != 0 && b->owner != 0xffff && &ai_Chars[b->owner] != 0)
           he_CharIllness(e, c, &ai_Chars[b->owner], b, kind, health);
         else if (gm_CharacterHealth(c) > health &&
@@ -6050,14 +6050,14 @@ void he_RunSendHomeEvent(AIJOB *e) {
   }
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].lifeState > 0 && ai_Chars[i].scene != 0 &&
-        ai_Chars[i].bld == bld && ai_Chars[i].bld2 != 0 &&
+        ai_Chars[i].workplace == bld && ai_Chars[i].residence != 0 &&
         util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->homeBld) {
       c = &ai_Chars[i];
-      home = gm_HomeObject(c->bld2);
+      home = gm_HomeObject(c->residence);
       cm_SendCharClear(c->netId, 0, 0);
       cm_SendCharHalt(c->netId);
       if (home != 0)
-        cm_SendChrGotoBuilding(c->netId, c->bld2->id, home->objId, 0, 0,
+        cm_SendChrGotoBuilding(c->netId, c->residence->id, home->objId, 0, 0,
                                "Unkendunk");
     }
   }
@@ -6494,7 +6494,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -6556,12 +6556,12 @@ void he_RunRanking(AIJOB *e) {
       line.name[0x17] = 0;
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
-                     c->jobId);
+                     c->professionTitle);
       strncpy(line.job, tmp, sizeof(line.job));
       line.job[0x1f] = 0;
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     c->level);
+                     c->titleLevel);
       strncpy(line.rank, tmp, sizeof(line.rank));
       line.job[0x1f] = 0; /* sic: the original ends job again, not rank */
       txt_Format(tmp, (intptr_t)"%s",
@@ -6658,7 +6658,7 @@ int he_StepWalkSlot(HEWALKSLOT *s) {
 /* 0x551440, fills a free slot of the walk event 0x5512c0 with a character on a walk through town: none (-1) when
    the n walkers plus the weather (snow 1, rain 4) reach 10, the slot is in use or it is before 11 o'clock; a
    partner for the player's character is looked for (ai_FindPartnersRandomWalk, the two kind masks 0x20a0 /
-   0x402c20, the second first when (n - m) / (n + 1) is below 0.66); its building is its own (bld2)
+   0x402c20, the second first when (n - m) / (n + 1) is below 0.66); its building is its own (residence)
    or one picked for the player (ai_PickActionBuilding); a random roll below n / 10 gives none; else the character
    gets the bit 0x40000000 of field 0x1c8, the slot its id, the building, stage 1, state 9 (0x29 with +0x1f0), a
    random step and the building's index, and it is placed on the stage there: the result is the message's handle. The
@@ -6693,8 +6693,8 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
   ch = &ai_Chars[id];
   mask.s.lo = 0xa7f4c3a0;
   mask.s.hi = 1; /* HE_WALK_BUILDINGS, set as two dwords */
-  if (ch->bld2 != 0)
-    tgt = ch->bld2->id;
+  if (ch->residence != 0)
+    tgt = ch->residence->id;
   else if (ai_PickActionBuilding(host, 0, mask.q, 0, 100.0f, &tgt) == 0)
     return -1;
   if (util_RandomF() > n * 0.1f) {
@@ -6709,7 +6709,7 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
     slot->target = tgt;
     slot->stage = 1;
     slot->state = 9;
-    if (ch->v1f0 != 0)
+    if (ch->avatarId != 0)
       slot->state = 0x29;
     slot->step = (unsigned char)ai_RandomStrides[util_Random(0x10)];
     slot->bldIndex = (unsigned char)idx;
@@ -6992,7 +6992,7 @@ void he_RunSixGroupEvent(AIJOB *ev) {
         hit = 0;
         for (i = 0; i < 768; i++) {
           c = &ai_Chars[i];
-          if (c->bld != 0 && c->netId != p->netId && c->bld->owner == p->id) {
+          if (c->workplace != 0 && c->netId != p->netId && c->workplace->owner == p->id) {
             hit++;
             cm_SendRelations(p->netId, c->netId,
                              -util_Random(kind.level * 3) - kind.level * 3, 1);
@@ -7403,13 +7403,13 @@ static void he_OfficeAwardWindow(AIJOB *e) {
     char voice[0x200];
 
     officeNews = 0;
-    if (c->level == 9) {
+    if (c->titleLevel == 9) {
       addrNews = 0x42a9;
       if (c->sex == 1)
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_02");
       else
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_02");
-    } else if (c->level == 8) {
+    } else if (c->titleLevel == 8) {
       addrNews = 0x42a7;
       if (c->sex == 1)
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_01");

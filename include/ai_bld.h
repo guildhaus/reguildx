@@ -176,7 +176,7 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
     };
     struct { /* the workers' lodgings (gt_PERSONALWOHNUNG) */
       unsigned char
-          residents; /* 0x65, the characters whose bld2 it is, below the capacity of its ord kind
+          residents; /* 0x65, the characters whose residence it is, below the capacity of its ord kind
                         record (cm_ExSetHome) */
     };
     struct { /* the Kontor (gb_KONTOR) and the foreign cities */
@@ -227,7 +227,7 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
   unsigned char jobWage4; /* 0x22d */
   unsigned char jobWage5; /* 0x22e */
   unsigned char
-      journeymanKind; /* 0x22f, the staff kind of the type's journeymen (AICHAR.title, TXT_PERSONAL_MAENNLICH + it:
+      journeymanKind; /* 0x22f, the staff kind of the type's journeymen (AICHAR.staffKind, TXT_PERSONAL_MAENNLICH + it:
                          "Schmiedegeselle", the personnel book's "Geselle"); f3gm.c's worker lists take the
                          characters of this kind */
   unsigned char

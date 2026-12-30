@@ -20,7 +20,7 @@ typedef struct
   int size; /* 0x00, the list (grave size) 0 .. 3 it belongs to */
   int id;   /* 0x04, -1 when free */
   unsigned short
-      familyId; /* 0x08, the holding family's AICHAR.w050, 0xffff when free (0x7fff for the town's dead) */
+      familyId; /* 0x08, the holding family's AICHAR.familyId, 0xffff when free (0x7fff for the town's dead) */
   unsigned short
       leaseEnd; /* 0x0a, the year the lease runs out: ai_Time_rec.year + 5 at the burial, later the lease's years */
   unsigned char care; /* 0x0c, the grave's care 0 .. 255 (the care order), 0xff for a new dead person */

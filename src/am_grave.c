@@ -73,7 +73,7 @@ AICHAR *ai_PickRandomBuildingChar(AIBLD *b) {
     if (n >= 8)
       break;
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind == AICHAR_UNDEAD &&
-        ai_Chars[i].bld == b && ai_Chars[i].lifeState > 0 &&
+        ai_Chars[i].workplace == b && ai_Chars[i].lifeState > 0 &&
         ai_Chars[i].jobKind != HE_SPUK && ai_Chars[i].jobKind != HE_TREFFEN &&
         ai_Chars[i].jobKind != HE_HAUCH_DES_VERFALLS && ai_Chars[i].jobKind != HE_PAKT_MIT_DEM_TOD)
       list[n++] = i;
@@ -106,10 +106,10 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   if (!ai_PickPartnerChain(p, 1, &flags, 0, util_Random(0x20) + 32.0f, &id))
     return 0;
   q = &ai_Chars[id];
-  if (q->bld2)
-    o2->arg = q->bld2->id;
-  else if (q->bld)
-    o2->arg = q->bld->id;
+  if (q->residence)
+    o2->arg = q->residence->id;
+  else if (q->workplace)
+    o2->arg = q->workplace->id;
   else {
     union {
       struct {
@@ -236,10 +236,10 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   o2->ref2 = q->netId;
   o2->ref = c->netId;
   o2->arg2 = 4;
-  if (q->bld2)
-    o2->arg = q->bld2->id;
-  else if (q->bld)
-    o2->arg = q->bld->id;
+  if (q->residence)
+    o2->arg = q->residence->id;
+  else if (q->workplace)
+    o2->arg = q->workplace->id;
   else {
     int x;
 
@@ -382,7 +382,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   int n, i, k, v, m;
 
   r = 0;
-  if (b != 0 || a != 0 || p->w050 == 0x7fff)
+  if (b != 0 || a != 0 || p->familyId == 0x7fff)
     return 0;
   if (ai_Time_rec.hour % 6 != p->netId % 6)
     return 0;

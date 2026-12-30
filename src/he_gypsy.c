@@ -188,7 +188,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -336,8 +336,8 @@ int he_RegisterEventTypes9d(void) {
 }
 /* 0x5734b0, the alloc of the gypsy event 0x9d: stage 0; nothing while paused (AIJOB.opts & 4); both clocks AIJOB.start /
    AIJOB.end = now; the gypsy figure AIJOB.gypsyFigure (gm_FindChar): without one the event is scheduled with -1; else gv_Accuse
-   (0x1c, 1, the player's netId AIJOB.netId, the figure's netId, the id of the figure's building AIBLD.bld2 ? its id : -1) and
-   the handler scheduled with 0.
+   (0x1c, 1, the player's netId AIJOB.netId, the figure's netId, the id of the figure's building AICHAR.residence ? its
+   id : -1) and the handler scheduled with 0.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its accusation and post in place */
 
@@ -355,7 +355,7 @@ void he_AllocGypsyApproach(AIJOB *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  b = per->bld2;
+  b = per->residence;
   x = b != 0 ? b->id : -1;
   gv_Accuse(0x1c, 1, e->netId, per->netId, x);
   cm_SendExSetHE(0, e);
@@ -485,11 +485,11 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
   txt_Format(text, fmt, what);
   he_Notice(per->netId, -1, text, 1, 0x5fb, 0);
 }
-/* 0x573970, the approach 2 of the event 0x9d (he_GypsyApproach): the first worker (kind 0, a building, no jobId) of a
-   building per owns is made to quit: the message 0x33 (the worker who quits, its run handler 0x55e1d0) to per from
-   that building, arg[0] the worker's netId. Then per's player is told (the news 0x5fb, the text 0x41dd when per is
-   the event's own character pl, else 0x41dc, around 0x41e0 with the worker and the building) with the voice
-   "_NACHRICHTEN_ZIGEUNER_02" (pl) or "_NACHRICHTEN_ZIGEUNER_01" (another). No such worker: nothing. */
+/* 0x573970, the approach 2 of the event 0x9d (he_GypsyApproach): the first worker (kind 0, a building, no
+   professionTitle) of a building per owns is made to quit: the message 0x33 (the worker who quits, its run handler
+   0x55e1d0) to per from that building, arg[0] the worker's netId. Then per's player is told (the news 0x5fb, the text
+   0x41dd when per is the event's own character pl, else 0x41dc, around 0x41e0 with the worker and the building) with
+   the voice "_NACHRICHTEN_ZIGEUNER_02" (pl) or "_NACHRICHTEN_ZIGEUNER_01" (another). No such worker: nothing. */
 void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
   AIMSG msg;
   char voice[100];
@@ -500,8 +500,8 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
 
   ch = 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld != 0 &&
-        ai_Chars[i].jobId == 0 && ai_Chars[i].bld->owner == per->id) {
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace != 0 &&
+        ai_Chars[i].professionTitle == 0 && ai_Chars[i].workplace->owner == per->id) {
       ch = &ai_Chars[i];
       break;
     }
@@ -511,7 +511,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PERSONAL_KUENDIGEN;
   msg.to = per->netId;
-  msg.fromId = ch->bld->id;
+  msg.fromId = ch->workplace->id;
   msg.time = ai_Time_rec;
   msg.flags = 1;
   msg.arg[0] = ch->netId;
@@ -523,7 +523,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
     fmt = TXT_MN_FLUCH_WIRKEN_EVENT_OPFER;
     strcpy(voice, "_NACHRICHTEN_ZIGEUNER_01");
   }
-  txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 2, ch->id, ch->bld);
+  txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 2, ch->id, ch->workplace);
   txt_Format(text, fmt, what);
   he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
@@ -894,7 +894,7 @@ void he_AllocMeeting4(AIJOB *e) {
     per = gm_FindChar(e->ids[i]);
     if (per == 0)
       continue;
-    bld = per->bld;
+    bld = per->workplace;
     if (bld == 0)
       continue;
     if (bld->id == e->from)

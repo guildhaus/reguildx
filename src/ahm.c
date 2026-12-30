@@ -39,7 +39,7 @@ int ahm_RecipeCount(AICHAR *c) {
   if (ahm_HasRecord(c) == 0)
     return 0;
   n = 0;
-  p = c->bld->ahm->recipes;
+  p = c->workplace->ahm->recipes;
   for (i = 6; i != 0; i--) {
     if (p->id != 0)
       n++;
@@ -52,9 +52,9 @@ int ahm_RecipeCount(AICHAR *c) {
 int ahm_HasRecord(AICHAR *c) {
   AICHAR *ch = c;
 
-  if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ch->bld != 0) {
-    if (ai_BTypesPtr[ch->bld->type].kind == gt_DOMIZIL)
-      return ch->bld->ahm != 0;
+  if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ch->workplace != 0) {
+    if (ai_BTypesPtr[ch->workplace->type].kind == gt_DOMIZIL)
+      return ch->workplace->ahm != 0;
     return 0;
   }
   return 0;
@@ -64,13 +64,13 @@ int ahm_HasRecord(AICHAR *c) {
 float ahm_Talent(AICHAR *c, int i) {
   if (ahm_HasRecord(c) != 0) {
     if (i == 0)
-      return (float)(c)->bld->ahm->talents[0] * 0.003968254f;
+      return (float)(c)->workplace->ahm->talents[0] * 0.003968254f;
     if (i == 1)
-      return (float)(c)->bld->ahm->talents[1] * 0.003968254f;
+      return (float)(c)->workplace->ahm->talents[1] * 0.003968254f;
     if (i == 2)
-      return (float)(c)->bld->ahm->talents[2] * 0.003968254f;
+      return (float)(c)->workplace->ahm->talents[2] * 0.003968254f;
     if (i == 3)
-      return (float)(c)->bld->ahm->talents[3] * 0.003968254f;
+      return (float)(c)->workplace->ahm->talents[3] * 0.003968254f;
   }
   return -1.0f;
 }
@@ -84,8 +84,8 @@ AHMRECIPE *ahm_FindOwnRecipe(AICHAR *c, int id) {
 
   if (ahm_HasRecord(c) != 0) {
     for (i = 0; i < 6; i++) {
-      if (c->bld->ahm->recipes[i].id == id)
-        return c->bld->ahm->recipes + i;
+      if (c->workplace->ahm->recipes[i].id == id)
+        return c->workplace->ahm->recipes + i;
     }
   }
   return 0;

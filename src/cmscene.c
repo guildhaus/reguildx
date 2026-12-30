@@ -3251,10 +3251,10 @@ int cm_DuelAftermath(G28REC *m) {
     }
     if (flag != 0) {
       bld = -1;
-      if (a->bld2 != 0)
-        bld = a->bld2->id;
-      else if (b->bld2 != 0)
-        bld = b->bld2->id;
+      if (a->residence != 0)
+        bld = a->residence->id;
+      else if (b->residence != 0)
+        bld = b->residence->id;
       gv_Accuse(0x14, 1, a->netId, b->netId, bld);
     }
     return flag;

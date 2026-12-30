@@ -454,7 +454,7 @@ pub const Crest = enum(u3) {
     }
 };
 
-/// A title number (AICHAR.jobId, AIBTYPE.jobs, AIPLAYERREC.jobByGroup), whose group gm_TitleGroup gives.
+/// A title number (AICHAR.professionTitle, AIBTYPE.jobs, AIPLAYERREC.jobByGroup), whose group gm_TitleGroup gives.
 pub const Title = enum(u8) {
     /// no job
     none = 0,
@@ -1361,21 +1361,21 @@ pub const Player = struct {
     }
 
     pub fn crest(p: Player) i32 {
-        return p.raw.ref54;
+        return p.raw.crestPicture;
     }
 
-    /// the player's own building (AICHAR.bld2), the residence; null: none, or a free record
+    /// the player's own building (AICHAR.residence), the residence; null: none, or a free record
     pub fn home(p: Player) ?Building {
-        const b: *c.AIBLD = p.raw.bld2 orelse return null;
+        const b: *c.AIBLD = p.raw.residence orelse return null;
         return if (b.type != 0) .{ .raw = b } else null;
     }
 
     pub fn setCrest(p: Player, v: Crest) void {
-        p.raw.ref54 = v.picture();
+        p.raw.crestPicture = v.picture();
     }
 
     pub fn job(p: Player) Title {
-        return @fromBackingInt(p.raw.jobId);
+        return @fromBackingInt(p.raw.professionTitle);
     }
 
     /// the days served in the job (World.setJob clears them for a new one)
@@ -1392,11 +1392,11 @@ pub const Player = struct {
     }
 
     pub fn level(p: Player) u8 {
-        return p.raw.level;
+        return p.raw.titleLevel;
     }
 
     pub fn setLevel(p: Player, v: TitleLevel) void {
-        p.raw.level = v.level;
+        p.raw.titleLevel = v.level;
     }
 
     pub fn person(p: Player) Person {
@@ -1423,7 +1423,7 @@ pub const Player = struct {
     }
 };
 
-/// A title level (AICHAR.level), which the level orders test (ord.c).
+/// A title level (AICHAR.titleLevel), which the level orders test (ord.c).
 pub const TitleLevel = struct {
     level: u8,
 
@@ -1478,7 +1478,7 @@ pub const Person = struct {
     }
 
     pub fn level(q: Person) u8 {
-        return q.raw.level;
+        return q.raw.titleLevel;
     }
 
     /// the husband or wife (AICHAR.relatives[0]); null: none
@@ -1487,15 +1487,15 @@ pub const Person = struct {
         return if (v == no_relative) null else @fromBackingInt(@as(u32, @bitCast(v)));
     }
 
-    /// the family word (AICHAR.w050), the player record's slot of a dynasty head
+    /// the family word (AICHAR.familyId), the player record's slot of a dynasty head
     pub fn family(q: Person) u16 {
-        return q.raw.w050;
+        return q.raw.familyId;
     }
 
-    /// the building the character works for (AICHAR.bld); null: none. Its owner leads him (f3gmt.c
+    /// the building the character works for (AICHAR.workplace); null: none. Its owner leads him (f3gmt.c
     /// gm_PermissionBits' 0x800, which lets a player select him)
     pub fn workplace(q: Person) ?Building {
-        const b: ?*c.AIBLD = cField(q.raw, "bld").*;
+        const b: ?*c.AIBLD = cField(q.raw, "workplace").*;
         return .{ .raw = b orelse return null };
     }
 
@@ -1772,11 +1772,11 @@ pub const World = struct {
     }
 
     /// p and partner married as he_person.c he_RunCourtship's stage 1 links them: each other's relatives[0], the
-    /// partner takes p's family word (w050). The wedding party, its relations and the courting flags are left out.
+    /// partner takes p's family word (familyId). The wedding party, its relations and the courting flags are left out.
     pub fn marry(_: World, p: Player, partner: Person) void {
         p.raw.relatives[0] = @bitCast(partner.raw.netId);
         partner.raw.relatives[0] = @bitCast(p.raw.netId);
-        partner.raw.w050 = p.raw.w050;
+        partner.raw.familyId = p.raw.familyId;
     }
 
     fn gameAssignBuilding(b: Building, master: CharId, owner: CharId) void {
@@ -2062,7 +2062,7 @@ pub const World = struct {
         // as f3gmt.c gm_FindCharacterByMaster, the first in the table; that also takes a free record, which netsum.c
         // leaves out, so its stale fields may differ between machines
         for (w.chars) |*ch| {
-            if (CharId.of(ch.id) == null or ch.jobId == 0 or cField(ch, "bld").* != b.raw) continue;
+            if (CharId.of(ch.id) == null or ch.professionTitle == 0 or cField(ch, "workplace").* != b.raw) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.mastersBuildings()) return .{ .raw = ch };
         }
@@ -2226,7 +2226,7 @@ pub const World = struct {
 
     fn titleJob(w: World, p: Player, group: u8) u8 {
         // as f3gmt.c gm_TitleJob: the current job when it is of the group, else the player record's of the group
-        const job = p.raw.jobId;
+        const job = p.raw.professionTitle;
         if (w.titleGroup(job) == group) return job;
         const rec = w.playerRecord(p) orelse return 0;
         return if (group < rec.jobByGroup.len) rec.jobByGroup[group] else 0;
@@ -2253,7 +2253,7 @@ pub const World = struct {
     /// job it leaves in that job's group and takes t in t's group when the group's slot is empty or t is lower.
     pub fn setJob(w: World, p: Player, t: Title) void {
         const n = @backingInt(t);
-        const old = p.raw.jobId;
+        const old = p.raw.professionTitle;
         if (n != old) p.raw.jobDays = 0;
         if (w.playerRecord(p)) |rec| {
             const slots = &rec.jobByGroup;
@@ -2262,7 +2262,7 @@ pub const World = struct {
             const k = w.titleGroup(n);
             if (k < slots.len and (n < slots[k] or slots[k] == 0)) slots[k] = n;
         }
-        p.raw.jobId = n;
+        p.raw.professionTitle = n;
     }
 
     /// null: p has no player record
@@ -2273,8 +2273,8 @@ pub const World = struct {
     fn playerRecord(w: World, p: Player) ?*c.AIPLAYERREC {
         // as f3gmt.c gm_PlayerRecord
         const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
-        if (!kind.isPlayerCharacter() or p.raw.w050 & c.AI_PLAYER_RECORD == 0) return null;
-        const slot = p.raw.w050 & @as(u16, c.AI_PLAYER_RECORD_SLOT);
+        if (!kind.isPlayerCharacter() or p.raw.familyId & c.AI_PLAYER_RECORD == 0) return null;
+        const slot = p.raw.familyId & @as(u16, c.AI_PLAYER_RECORD_SLOT);
         return if (slot < w.player_records.len) &w.player_records[slot] else null;
     }
 
@@ -2291,7 +2291,7 @@ pub const World = struct {
         // as lcdom.c ai_ChooseCoatOfArms disables a crest
         for (w.chars) |*ch| {
             const id = CharId.of(ch.id) orelse continue;
-            if (id == p.id() or ch.ref54 != v.picture()) continue;
+            if (id == p.id() or ch.crestPicture != v.picture()) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.isPlayerCharacter()) return id;
         }
@@ -2416,7 +2416,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setFamily(_: *TestWorld, q: Person, v: u16) void {
-        q.raw.w050 = v;
+        q.raw.familyId = v;
     }
 
     pub const disease2 = c.AI_AILMENT_DISEASE2;
@@ -2501,7 +2501,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setLevel(_: *TestWorld, q: Person, v: u8) void {
-        q.raw.level = v;
+        q.raw.titleLevel = v;
     }
 
     /// Record i as an event of another kind, a burglary (HE_EINBRUCH).
@@ -2523,7 +2523,7 @@ pub const TestWorld = struct {
     /// Record i as a worker of the building without a job; its CharId i.
     pub fn addWorker(t: *TestWorld, i: u16, net_id: u32, b: Building) Person {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .lifeState = alive };
-        cField(&t.chars[i], "bld").* = b.raw;
+        cField(&t.chars[i], "workplace").* = b.raw;
         return .{ .raw = &t.chars[i] };
     }
 
@@ -2626,15 +2626,15 @@ pub const TestWorld = struct {
     }
 
     pub fn setHome(_: *TestWorld, p: Player, b: Building) void {
-        p.raw.bld2 = b.raw;
+        p.raw.residence = b.raw;
     }
 
     pub fn addComputer(t: *TestWorld, i: u16, crest: Crest) void {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_COMPUTER, .ref54 = crest.picture() };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_COMPUTER, .crestPicture = crest.picture() };
     }
 
     pub fn setStoredCrest(_: *TestWorld, p: Player, v: i32) void {
-        p.raw.ref54 = v;
+        p.raw.crestPicture = v;
     }
 
     /// holder: a character's netId or a building's id (AIOBJ.holderId)
@@ -2718,7 +2718,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setJob(t: *TestWorld, p: Player, job: u8, group: u8) void {
-        p.raw.jobId = job;
+        p.raw.professionTitle = job;
         t.title_groups[job] = group;
     }
 
@@ -2788,11 +2788,11 @@ pub const TestWorld = struct {
         @sizeOf(@FieldType(TestWorld, "player_records"));
 
     pub fn setRecord(_: *TestWorld, p: Player, slot: u4) void {
-        p.raw.w050 = @as(u16, c.AI_PLAYER_RECORD) | slot;
+        p.raw.familyId = @as(u16, c.AI_PLAYER_RECORD) | slot;
     }
 
     pub fn setRecordJob(t: *TestWorld, p: Player, slot: u4, job: u8, group: u8) void {
-        p.raw.w050 = @as(u16, c.AI_PLAYER_RECORD) | slot;
+        p.raw.familyId = @as(u16, c.AI_PLAYER_RECORD) | slot;
         t.player_records[slot].jobByGroup[group] = job;
         t.title_groups[job] = group;
     }
@@ -2800,8 +2800,8 @@ pub const TestWorld = struct {
     /// Record i as a hired master (AICHAR_FOREMAN, as he_c.c he_RunHireMaster hires) with a job at b, and with every
     /// bit of AICHAR.flags1b4 set, so that a test sees which of them a write touched.
     pub fn addMaster(t: *TestWorld, i: u16, b: Building) Master {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .jobId = job_a };
-        cField(&t.chars[i], "bld").* = b.raw;
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .professionTitle = job_a };
+        cField(&t.chars[i], "workplace").* = b.raw;
         const m: Master = .{ .raw = &t.chars[i] };
         cField(m.raw, "flags1b4").* = std.math.maxInt(u32);
         return m;
@@ -2813,7 +2813,7 @@ pub const TestWorld = struct {
     }
 
     pub fn dropJob(_: *TestWorld, m: Master) void {
-        m.raw.jobId = 0;
+        m.raw.professionTitle = 0;
     }
 
     pub fn freeChar(_: *TestWorld, m: Master) void {
@@ -2916,8 +2916,8 @@ test "buildingMaster: a hired master, a human with a job there; not a worker, th
     t.makeWorker(m);
     try std.testing.expectEqual(null, w.buildingMaster(b));
     const p = t.addPlayer(2, 623);
-    p.raw.jobId = job_a;
-    cField(p.raw, "bld").* = b.raw;
+    p.raw.professionTitle = job_a;
+    cField(p.raw, "workplace").* = b.raw;
     try std.testing.expectEqual(p.raw, w.buildingMaster(b).?.raw);
     const m2 = t.addMaster(3, b);
     t.freeChar(Master{ .raw = p.raw });
@@ -3346,10 +3346,10 @@ test "worksBuilding: a job of another group, the player record's of the type's" 
     p.raw.kind = c.AICHAR_CITIZEN;
     try std.testing.expect(!w.worksBuilding(smithy, p));
     p.raw.kind = c.AICHAR_NETPLAYER;
-    p.raw.w050 &= ~@as(u16, c.AI_PLAYER_RECORD);
+    p.raw.familyId &= ~@as(u16, c.AI_PLAYER_RECORD);
     try std.testing.expect(!w.worksBuilding(smithy, p));
     // the current job of the group is taken, not the record's
-    p.raw.w050 |= @as(u16, c.AI_PLAYER_RECORD);
+    p.raw.familyId |= @as(u16, c.AI_PLAYER_RECORD);
     t.setJob(p, job_a2, group_a);
     try std.testing.expect(!w.worksBuilding(smithy, p));
 }
@@ -3464,7 +3464,7 @@ test "player handle: crest; crestBearer: another player character" {
     const p = t.addPlayer(0, 77);
     const q = t.addPlayer(1, 78);
     t.addComputer(2, crests[1]);
-    t.chars[3] = .{ .id = 3, .kind = c.AICHAR_CHILD, .ref54 = crests[2].picture() };
+    t.chars[3] = .{ .id = 3, .kind = c.AICHAR_CHILD, .crestPicture = crests[2].picture() };
     const w = t.world();
     try std.testing.expectEqual(@as(i32, 0), p.crest());
     p.setCrest(crests[0]);
@@ -3571,7 +3571,7 @@ test "setJob: gm_SetJob's days and player record" {
     w.setJob(p, @fromBackingInt(job_a));
     try std.testing.expectEqual(job_a2, t.recordJob(slot, group_a));
     // a character without a record: the job only
-    p.raw.w050 = 0;
+    p.raw.familyId = 0;
     const before = t.player_records;
     w.setJob(p, @fromBackingInt(job_b));
     try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());

@@ -667,7 +667,7 @@ int sv_PanelImage(void) {
         break;
       i++;
     }
-    k = gm_TitleGroup((unsigned char)ai_Chars[i].jobId);
+    k = gm_TitleGroup((unsigned char)ai_Chars[i].professionTitle);
     if (k == 1 || k == 2 || k == 10)
       img = 0x534;
     else if (k == 3 || k == 4)
@@ -1231,7 +1231,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       sv_PanelCompass = -1;
     }
     sv_ButtonFamilyTree =
-        d2_WinOpenPic(0x10, 8, ai_Chars[ai_PlayerId].ref54, sv_BarWindow);
+        d2_WinOpenPic(0x10, 8, ai_Chars[ai_PlayerId].crestPicture, sv_BarWindow);
     d2_Objs_ptr[sv_ButtonFamilyTree].style = 0x43;
     d2_Objs_ptr[sv_ButtonFamilyTree].interactive = 1;
     sv_ButtonCompare = d2_WinOpenPic(0x23a, 0xd, 0x522, sv_BarWindow);
@@ -1405,11 +1405,11 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
     }
   }
   if (sv_ButtonFamilyTree != -1 &&
-      d2_Objs_ptr[sv_ButtonFamilyTree].pic != ai_Chars[ai_PlayerId].ref54) {
+      d2_Objs_ptr[sv_ButtonFamilyTree].pic != ai_Chars[ai_PlayerId].crestPicture) {
     d2_RemoveObj(sv_ButtonFamilyTree);
     sv_ButtonFamilyTree = -1;
     sv_ButtonFamilyTree =
-        d2_WinOpenPic(0x10, 8, ai_Chars[ai_PlayerId].ref54, sv_BarWindow);
+        d2_WinOpenPic(0x10, 8, ai_Chars[ai_PlayerId].crestPicture, sv_BarWindow);
     d2_Objs_ptr[sv_ButtonFamilyTree].style = 3;
     d2_Objs_ptr[sv_ButtonFamilyTree].interactive = 1;
   }
@@ -1524,11 +1524,11 @@ void sv_CountGroupMembers(AIJOB *g) {
   do {
     if (*p != -1) {
       c = gm_FindChar(*p);
-      if (c != 0 && c->bld != 0) {
-        b = &ai_BTypesPtr[c->bld->type];
-        if (c->title == b->journeymanKind) {
+      if (c != 0 && c->workplace != 0) {
+        b = &ai_BTypesPtr[c->workplace->type];
+        if (c->staffKind == b->journeymanKind) {
           g->rank1Count++;
-        } else if (c->title == b->apprenticeKind) {
+        } else if (c->staffKind == b->apprenticeKind) {
           g->rank2Count++;
         } else if (b->kind == gt_DOMIZIL) {
           if (ahm_HasRecord(c) != 0)
@@ -1610,7 +1610,7 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
     return;
   }
   if (o == 0)
-    o = ch->bld;
+    o = ch->workplace;
   if (it != 0 && (w = sv_RoomScene(o, it, ch)) >= 0) {
     msg = (char *)ch_AddAction(ch->scene, 0x33, w, o->id, it->objId);
     strcpy(msg + 0x70, "sv_ChangePlayerHE");
@@ -1866,17 +1866,17 @@ void sv_UpdateMemberList(AIBLD *g) {
     }
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].bld != g || ai_Chars[i].scene == 0 ||
+    if (ai_Chars[i].workplace != g || ai_Chars[i].scene == 0 ||
         ai_Chars[i].lifeState == 0)
       continue;
     if (sv_PlayerBarKind == 0) {
-      if (!((ai_Chars[i].title == bt->journeymanKind ||
-             ai_Chars[i].title == bt->apprenticeKind) &&
-            ai_Chars[i].jobId == 0))
+      if (!((ai_Chars[i].staffKind == bt->journeymanKind ||
+             ai_Chars[i].staffKind == bt->apprenticeKind) &&
+            ai_Chars[i].professionTitle == 0))
         continue;
     } else if (sv_PlayerBarKind == 1) {
-      n = gm_TitleJobGroup(ai_Chars[i].title);
-      if (ai_Chars[i].jobId != 0)
+      n = gm_TitleJobGroup(ai_Chars[i].staffKind);
+      if (ai_Chars[i].professionTitle != 0)
         continue;
       if (n != 10 && n != 0xb && n != 0xc)
         continue;
@@ -2089,7 +2089,7 @@ void sv_OpenPlayerBar(AIBLD *a, char k) {
     d2_Objs_ptr[f].interactive = 1;
     d2_Objs_ptr[f].style = 3;
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].selected != 0 && ai_Chars[i].jobId != 0)
+      if (ai_Chars[i].selected != 0 && ai_Chars[i].professionTitle != 0)
         ai_Chars[i].selected = 0;
   }
 }
@@ -3376,8 +3376,9 @@ void sv_MoveCameraToView(void) {
 }
 /* 0x528180, the d3_ForEachObject callback of 0x5282f0 over the model parts of the building b: for the part named
    "dummy_FAHNE" it creates the banner object "sp_WIMPEL" in b's model scene at the dummy's world position, turned by pi
-   around the y axis, coloured for the owner like 0x528290 (texture set 'f' + the owner's ref54 byte, kind 4), starts its
-   animation "sonstiges\sp_WIMPEL.baf" and sets its flags (stateFlags 0x44 on, 8 off; objectFlags 2 off); returns 1 */
+   around the y axis, coloured for the owner like 0x528290 (texture set 'f' + the owner's crestPicture byte, kind 4),
+   starts its animation "sonstiges\sp_WIMPEL.baf" and sets its flags (stateFlags 0x44 on, 8 off; objectFlags 2 off);
+   returns 1 */
 char sv_CreateBannerCB(D3OBJECT *part, void *arg) {
   AIBLD *b = arg;
   D3VECTOR rot;
@@ -3398,7 +3399,7 @@ char sv_CreateBannerCB(D3OBJECT *part, void *arg) {
     d3_SetWorldPosRot(o, &pos.v, &m);
     if (b->owner != 0xffff) {
       d3if_SelectTextureSet(
-          o, o->info, (unsigned char)((char)ai_Chars[b->owner].ref54 + 'f'), 1);
+          o, o->info, (unsigned char)((char)ai_Chars[b->owner].crestPicture + 'f'), 1);
       o->kind = 4;
     }
     d3t_PlayAnim(o, "sonstiges\\sp_WIMPEL.baf", 1);
@@ -3408,7 +3409,7 @@ char sv_CreateBannerCB(D3OBJECT *part, void *arg) {
   return 1;
 }
 /* 0x528290, an object callback (the object o, the building b): for the model part named "sp_WIMPEL" (the banner)
-   sets its texture set to 'f' + the low byte of its owner's character ref54 (the owner's colour) when the owner
+   sets its texture set to 'f' + the low byte of its owner's character crestPicture (the owner's colour) when the owner
    is valid; returns 1 */
 
 char sv_ColourBannerCB(D3OBJECT *o, void *arg) {
@@ -3417,7 +3418,7 @@ char sv_ColourBannerCB(D3OBJECT *o, void *arg) {
   if (stricmp(o->name, "sp_WIMPEL") == 0) {
     if (b->owner != 0xffff)
       d3if_SelectTextureSet(
-          o, o->info, (unsigned char)((char)ai_Chars[b->owner].ref54 + 'f'), 1);
+          o, o->info, (unsigned char)((char)ai_Chars[b->owner].crestPicture + 'f'), 1);
   }
   return 1;
 }
@@ -3449,8 +3450,8 @@ void sv_CreateBanners(AIBLD *b) {
 }
 /* 0x528390, colours the banners and carts of the character c (index): in scene 0 the model of every building of c
    (gm_BuildQuery(1, 4, c)) is walked with sv_ColourBannerCB; then each cart of c (gm_Query kind 0x1d) shown by a scene
-   character gets, in that character's scene, the texture set ref54 - 0x599 (when c is a kind 5 / 6 / 7 character with a
-   ref54 and the set is not 0); the current scene is restored */
+   character gets, in that character's scene, the texture set crestPicture - 0x599 (when c is a kind 5 / 6 / 7 character
+   with a crestPicture and the set is not 0); the current scene is restored */
 void sv_ColourBanners(int c) {
   int scene;
   AICHAR *ch;
@@ -3470,9 +3471,9 @@ void sv_ColourBanners(int c) {
     m = o->sceneObj;
     if (m != 0) {
       d3if_SelectScene(d3t_SceneIndex(m->scene), 1);
-      if (ch != 0 && ch->ref54 != 0 &&
+      if (ch != 0 && ch->crestPicture != 0 &&
           (ch->kind == AICHAR_COMPUTER || ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER)) {
-        set = ch->ref54 - 0x599;
+        set = ch->crestPicture - 0x599;
         if (set != 0)
           d3if_SelectTextureSet(m->transport->obj, m->transport->obj->info, set,
                                 1);
@@ -3497,7 +3498,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   if (ai_BTypesPtr[b->type].kind != gt_KIRCHE && b->object != 0) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
-          ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].bld == b &&
+          ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
         job = ai_Chars[i].job;
         if (job == 0 || job->argc8 == 0) {
@@ -3831,8 +3832,8 @@ void sv_OpenDefaultPanel(void) {
 /* 0x5290f0, opens the person info panel ("panel\\infopanel_personen") unless a panel is open: for no character or
    several selected the text "%i %s" (ai_SelectedCount, TXT_SEL_ARBEITER); for the character c its name markup and
    health in percent ("%s %i%%"), the opinion bar (sv_PanelHealthBar: gm_Opinion of the player for c, -127 .. 127),
-   the standing picture c->ref54 for the kinds 5 / 6 / 7, for the title job groups 10 .. 12 the pictures 0x5df / 0x5e0
-   with the value bars of the skills[2] / skills[3]; then the portrait (sv_PanelPortrait: gm_Portrait(c),
+   the standing picture c->crestPicture for the kinds 5 / 6 / 7, for the title job groups 10 .. 12 the pictures 0x5df /
+   0x5e0 with the value bars of the skills[2] / skills[3]; then the portrait (sv_PanelPortrait: gm_Portrait(c),
    interactive, its user record c; the picture 0x521 for none) */
 void sv_OpenPersonPanel(AICHAR *c) {
   char text[512];
@@ -3850,8 +3851,8 @@ void sv_OpenPersonPanel(AICHAR *c) {
   } else {
     opinion = gm_Opinion(ai_PlayerId, c->id);
     group = 0;
-    if (c->title != 0)
-      group = gm_TitleJobGroup((unsigned char)c->title);
+    if (c->staffKind != 0)
+      group = gm_TitleJobGroup((unsigned char)c->staffKind);
     health = (int)(gm_HealthRatio(c) * 100.0);
     io_CharacterNameMarkup(c->id, 1, 4, text);
     io_PrintText((intptr_t)"%s %i%%", text, health);
@@ -3862,7 +3863,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
     d2_SetObjValue(sv_PanelHealthBar, -127, 0x7f, opinion);
     kind = c->kind;
     if (kind == 5 || kind == 6 || kind == 7)
-      d2_WinOpenPic(x - 8, 0x30, c->ref54, d2_LastWindow);
+      d2_WinOpenPic(x - 8, 0x30, c->crestPicture, d2_LastWindow);
     if (group == 0xb || group == 0xc || group == 10) {
       skill = c->skills[2];
       d2_WinOpenPic(0x19, 0x7e, 0x5df, d2_LastWindow);
@@ -4011,7 +4012,7 @@ void sv_RefreshPanel(void) {
       io_CharacterNameMarkup(c->id, 1, 4, text);
       io_PrintText((intptr_t)"$C%s %i%%", text, n);
     }
-    if (c->bld == 0 || c->bld->owner != (unsigned short)ai_PlayerId ||
+    if (c->workplace == 0 || c->workplace->owner != (unsigned short)ai_PlayerId ||
         ai_SelectedCount >= 2) {
       SV_CLEAR_PANEL_WIDGETS(i)
       return;
@@ -4451,7 +4452,7 @@ void sv_HoverPick(void) {
       sv_PanelPerms = gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
       if (ai_PickedChar != 0) {
         io_CharacterName(ai_PickedChar->id, 1, 4, d2_TitleCopyArr);
-        if (ai_PickedChar->title == 0x1c &&
+        if (ai_PickedChar->staffKind == 0x1c &&
             (ai_PickedChar->flags1b4 & 1) != 0 &&
             (sv_PanelPerms & 0x800) != 0 && d3_CurrentScene != 0) {
           txt_Format(d2_TitleCopyArr, TXT_NEV_GEHILFE_PRUEGEL,
@@ -4665,7 +4666,7 @@ void sv_HandleObjects(void) {
         netsum_Trace("pres: step %u, character %d clicked", netsum_Steps(), ai_PickedChar->id);
         perms = gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
         sv_ClearSelection();
-        if ((perms & 0x800) != 0 && (ai_PickedChar->title != 0x1c ||
+        if ((perms & 0x800) != 0 && (ai_PickedChar->staffKind != 0x1c ||
                                      (ai_PickedChar->flags1b4 & 1) == 0)) {
           ai_Chars[ai_PickedChar->id].selected = 1;
           sv_SelectedChrPtr = ai_PickedChar;
@@ -4750,7 +4751,7 @@ int sv_ActivityName(AICHAR *c, AIBLD *b, char *out) {
   season = gm_ClockSeason(&ai_Time_rec);
   for (i = 0; sv_Activities[i].kind != 0; i++) {
     if (sv_Activities[i].kind == c->jobKind) {
-      if ((c->flags1cc & (1 << 24)) == 0 && c->bld == b &&
+      if ((c->flags1cc & (1 << 24)) == 0 && c->workplace == b &&
           (sv_Activities[i].dayOnly == 0 ||
            ((float)ai_Time_rec.hour < gm_DayEndHours[season] &&
             gm_DayStartHours[season] <= (float)ai_Time_rec.hour))) {
@@ -4851,20 +4852,20 @@ void sv_RunLocationScripts(AIBLD *a) {
                (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "besucher");
       ok = 1;
-    } else if (kind->kind == gt_PERSONALWOHNUNG && c->bld2 == a && (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
+    } else if (kind->kind == gt_PERSONALWOHNUNG && c->residence == a && (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
-    } else if (c->jobKind == 0 && c->bld == a && c->scene->scriptId == -1) {
-      if (c->jobId != 0)
+    } else if (c->jobKind == 0 && c->workplace == a && c->scene->scriptId == -1) {
+      if (c->professionTitle != 0)
         strcpy(name, "meister");
-      else if (c->title == 0x1c && (c->flags1b4 & 1) != 0)
+      else if (c->staffKind == 0x1c && (c->flags1b4 & 1) != 0)
         strcpy(name, "faulenzen");
       else
         strcpy(name, "pause");
       ok = 1;
     }
   lstart:
-    if (c->title == 0x1c && (c->flags1b4 & 1) != 0 && c->scene->scriptId == -1)
+    if (c->staffKind == 0x1c && (c->flags1b4 & 1) != 0 && c->scene->scriptId == -1)
       strcpy(name, "faulenzen");
     else if (!ok)
       goto lstop;
@@ -4912,7 +4913,7 @@ void sv_RunLocationScripts(AIBLD *a) {
     }
   lstop:
     ok = 0;
-    if (c->bld != a || c->scene == 0 || c->scene->scriptId == -1)
+    if (c->workplace != a || c->scene == 0 || c->scene->scriptId == -1)
       continue;
     if (c->jobKind == 0 || (float)ai_Time_rec.hour > gm_DayEndHours[season])
       ok = 1;
@@ -4979,16 +4980,16 @@ void sv_SendSelectedToBuilding(void) {
     if (c->selected == 0)
       continue;
     if (kind == 0) {
-      if (c->job != 0 && c->bld != 0) {
+      if (c->job != 0 && c->workplace != 0) {
         kind = 'C';
         job = c->job;
         sent = *job;
         if (c->job->kind == HE_STREIFE) {
-          if (c->bld != sv_ClickedBuildingObj) {
+          if (c->workplace != sv_ClickedBuildingObj) {
             msg.type = HE_STREIFE;
             msg.flags = 2;
             msg.to = ai_Chars[ai_PlayerId].netId;
-            owner = c->bld;
+            owner = c->workplace;
             msg.arg[0] = sv_ClickedBuildingObj->id;
             msg.arg[1] = owner->id;
             *out++ = c->netId;
@@ -5016,8 +5017,8 @@ void sv_SendSelectedToBuilding(void) {
           }
         }
       }
-    } else if (kind == 'C' && c->bld == owner && c->job == job) {
-      if (c->bld != sv_ClickedBuildingObj) {
+    } else if (kind == 'C' && c->workplace == owner && c->job == job) {
+      if (c->workplace != sv_ClickedBuildingObj) {
         *out = c->netId;
         n++;
         out++;
@@ -5132,7 +5133,7 @@ void sv_HandleSelectionMouse(void) {
               }
             } while (ix < 0 || ix >= map->size || iy < 0 || iy >= map->size ||
                      cell == 0 || cell == 0xd);
-            if (c->bld != 0)
+            if (c->workplace != 0)
               sv_LeaveJob(c);
             if (c->scene->scriptId != -1 &&
                 (sc = evt_FindById(c->scene->scriptId)) != 0)
@@ -5160,7 +5161,7 @@ void sv_HandleSelectionMouse(void) {
         b = 0;
         if (c != 0 && c->selected != 0) {
           cm_SendChrStop(c->netId);
-          if (c->bld != 0)
+          if (c->workplace != 0)
             sv_LeaveJob(c);
           if (sv_ClickedContact->id != ob_AUSSEN_RAUM)
             t = init_ObjectSceneUniverse(sv_ClickedContact);
@@ -5197,7 +5198,7 @@ void sv_HandleSelectionMouse(void) {
         if (ai_SelectedCount == 0)
           sv_SelectedChrPtr = c;
         ai_SelectedCount++;
-        if (c->bld != 0 && c->bld->id == c->scene->group &&
+        if (c->workplace != 0 && c->workplace->id == c->scene->group &&
             (ai_FallbackBuilding != 0 ||
              (sv_PanelShown != 0 && sv_PanelShown->id != ob_WIRTSHAUS_ARBEITSRAUM)))
           d2_AddPointerItem(gm_Portrait(c), 1);
@@ -5210,7 +5211,7 @@ void sv_HandleSelectionMouse(void) {
 }
 /* 0x52c420, marks the carts (gm_Query kind 0x1d) of every building whose master works (a kind 1 character with a
    building whose flags1b4 has AI_WORK_ORDER_ACTIVE): clears AIOBJ.cart.flags20 of each cart, then sets its bit 0
-   when such a character's building is the cart's (AICHAR.bld id vs AIOBJ.cart.bldId) */
+   when such a character's building is the cart's (AICHAR.workplace id vs AIOBJ.cart.bldId) */
 
 void sv_MarkMasterCarts(void) {
   AIOBJ *cart;
@@ -5219,8 +5220,8 @@ void sv_MarkMasterCarts(void) {
   for (cart = gm_Query(0, 2, 7, 4, 0x1d); cart != 0; cart = gm_QueryNext()) {
     cart->cart.flags20 = 0;
     for (ch = ai_Chars; ch < ai_Chars + 768; ch++) {
-      if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->bld != 0 &&
-          ch->bld->id == cart->cart.bldId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+      if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->workplace != 0 &&
+          ch->workplace->id == cart->cart.bldId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         cart->cart.flags20 |= 1;
     }
   }
@@ -5330,10 +5331,10 @@ void sv_SpeakPicked(void) {
       c = ai_PickedChar;
       plain = 1;
       v = 0;
-      if (c->jobId != 0)
-        v = gm_TitleGroup(c->jobId);
-      else if (c->title != 0)
-        v = gm_TitleJobGroup((unsigned char)c->title);
+      if (c->professionTitle != 0)
+        v = gm_TitleGroup(c->professionTitle);
+      else if (c->staffKind != 0)
+        v = gm_TitleJobGroup((unsigned char)c->staffKind);
       if (v == 0xb || v == 0xc)
         plain = 0;
       if (plain) {
@@ -5374,8 +5375,8 @@ void sv_SpeakPicked(void) {
                        c->id);
           break;
         case HE_KRAEUTER_SAMMELN:
-          if (c->bld != 0) {
-            if (ai_BTypesPtr[c->bld->type].kind == gt_SCHNEIDEREI)
+          if (c->workplace != 0) {
+            if (ai_BTypesPtr[c->workplace->type].kind == gt_SCHNEIDEREI)
               txt_Format(
                   text,
                   util_Random(3) +
@@ -5468,8 +5469,8 @@ void sv_SpeakPicked(void) {
                                TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_BETTELN);
           break;
         case HE_MEISTER_PRODUKTION:
-          if (c->bld != 0) {
-            cls = &ai_BTypesPtr[c->bld->type];
+          if (c->workplace != 0) {
+            cls = &ai_BTypesPtr[c->workplace->type];
             if (cls->kind == gt_FRIEDHOF)
               txt_Format(text,
                          util_Random(3) +
@@ -6938,8 +6939,8 @@ typedef struct
   char text[0x60]; /* +0x20, "$<colour>FF " + the typed line + "$A" */
 } SVCHATMSG;
 
-/* 0x52fe10, the chat console form "misc\chatconsole", also its own sv_RunFrame callback: one recipient button per human player (AICHAR.kind 7, the portrait ref54,
-   the state kept in sv_ChatRecipients), the chat log cm_ChatLogList and an input line; Enter or the send button sends the line coloured by the player's ref54
+/* 0x52fe10, the chat console form "misc\chatconsole", also its own sv_RunFrame callback: one recipient button per human player (AICHAR.kind 7, the portrait crestPicture,
+   the state kept in sv_ChatRecipients), the chat log cm_ChatLogList and an input line; Enter or the send button sends the line coloured by the player's crestPicture
    to the checked players (cm_SendChat) and closes the form, the right button or Escape closes it */
 void sv_ChatConsole(void) {
   int ids[8];
@@ -6961,7 +6962,7 @@ void sv_ChatConsole(void) {
   i = 0;
   for (k = 0; k < 768; k++) {
     if (ai_Chars[k].kind == AICHAR_NETPLAYER) {
-      w = d2_WinOpenPic(i * 0x30 + 100, 4, ai_Chars[k].ref54, d2_LastWindow);
+      w = d2_WinOpenPic(i * 0x30 + 100, 4, ai_Chars[k].crestPicture, d2_LastWindow);
       ids[i] = w;
       d2_Objs_ptr[w].checkable = 1;
       d2_Objs_ptr[w].user = &ai_Chars[k];
@@ -6989,7 +6990,7 @@ void sv_ChatConsole(void) {
         if (ids[i] != -1 && d2_GetObjValue(ids[i]) != 0)
           msg.to[i] = ((AICHAR *)d2_Objs_ptr[ids[i]].user)->netId;
       }
-      sprintf(msg.text, "$%iFF ", ai_Chars[ai_PlayerId].ref54 - AI_CREST_PICTURE);
+      sprintf(msg.text, "$%iFF ", ai_Chars[ai_PlayerId].crestPicture - AI_CREST_PICTURE);
       strcat(msg.text, (char *)d2_GetObjValue(ed));
       strcat(msg.text, "$A");
       d2_SetObjValue(ed, "");
@@ -8072,7 +8073,7 @@ int sv_PickNothing(AICHAR *c, int n) {
    as for the hired workers and the customers it sends */
 static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, AIJOB *g) {
   if (o == 0)
-    o = ch->bld;
+    o = ch->workplace;
   if (ch->job != g && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
     cm_RequestChrMoveToUniverse(ch->netId, o->id, it->objId, "");
     cm_RequestChrMove(ch->netId, o->id, it->objId, "");

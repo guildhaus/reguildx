@@ -22,7 +22,7 @@ typedef struct
       fvalue; /* 0x14, a float value of the kind: the share 0..1 of a money amount to use (0x4a.. callbacks scale by it), a weight factor, a count */
 } AIARG;
 
-/* the player records (gm_PlayerRecsArr) and how a dynasty head's AICHAR.w050 names its own: AI_PLAYER_RECORD set,
+/* the player records (gm_PlayerRecsArr) and how a dynasty head's AICHAR.familyId names its own: AI_PLAYER_RECORD set,
    the record's index in the bits AI_PLAYER_RECORD_SLOT (f3gmt.c gm_CreateCharacter, gm_PlayerRecord) */
 #define AI_PLAYER_RECORDS 16
 #define AI_PLAYER_RECORD 0x8000
@@ -30,8 +30,8 @@ typedef struct
 
 /* AICHAR.kind, what a character is (gm_CreateCharacter). 5 / 6 / 7 are the dynasty heads with a player record;
    the creation kinds marked "becomes" are only passed to the creators */
-#define AICHAR_WORKER 0     /* a plain worker or inhabitant: a building's title, no job */
-#define AICHAR_FOREMAN 1    /* an employee who runs a building's job for its owner (hired with its second title and a job) */
+#define AICHAR_WORKER 0     /* a plain worker or inhabitant: a building's staff kind, no job */
+#define AICHAR_FOREMAN 1    /* an employee who runs a building's job for its owner (hired with a staff kind and job) */
 #define AICHAR_MASTER 2     /* a computer-run business owner (hired with a job, then given the building) */
 #define AICHAR_CITIZEN 3    /* a citizen without a business: holds or seeks offices, paid wages, never buys or builds */
 #define AICHAR_FOUNDER 4    /* a computer-run entrepreneur: founds the businesses the town lacks (he_SpawnFounders); also
@@ -60,14 +60,14 @@ typedef struct
 #define AI_OFFICE_BUILDER 0xa
 #define AI_OFFICE_MAYOR 0xf
 
-/* the coats of arms a dynasty bears (AICHAR.ref54): pictures AI_CREST_PICTURE .. + AI_CRESTS - 1 */
+/* the coats of arms a dynasty bears (AICHAR.crestPicture): pictures AI_CREST_PICTURE .. + AI_CRESTS - 1 */
 #define AI_CREST_PICTURE 0x59a
 #define AI_CRESTS 8
 
 /* the most action points a character holds (AICHAR.actionPoints; cm_ExApDelta keeps it in 0 .. this) */
 #define AI_ACTION_POINTS_MAX 0x32
 
-/* the title levels (AICHAR.level): gv_CheckRankUp raises a character no higher than AI_LEVEL_LAST, the title
+/* the title levels (AICHAR.titleLevel): gv_CheckRankUp raises a character no higher than AI_LEVEL_LAST, the title
    ceremony's highest (he_RunTitleCeremony) */
 #define AI_LEVEL_FIRST 1
 #define AI_LEVEL_LAST 9
@@ -167,9 +167,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       faith; /* 0x00c, the faith, 0 / 1: the person tooltip names it (text 0x486 + it,
                 ai_OpenCharTooltip), the baptism window sets it to 1 - it (text 0x197a + it),
                 the church donation reaches the characters of the owner's faith (lc.c) */
-  unsigned char
-      level; /* 0x00d, the level the level orders test (gv.h ord.c), 1 .. 2 (gv: kept in a
-                grave as GVGRAVE.titleLevel) */
+  unsigned char titleLevel; /* 0x00d, AI_LEVEL_FIRST .. AI_LEVEL_LAST: the rank gv_CheckRankUp and the title ceremony
+                               raise (he_RunTitleCeremony); a grave keeps it (GVGRAVE.titleLevel) */
   char pad00e[2];
   /* the life model (gm_CharacterHealth): a child's vitality runs from birthVitality at birth to vitality at adultAge;
      from then on vitality falls by v = v - loss + loss / v a year (gm_AgeCharacter from adultVitality, the daily step
@@ -193,14 +192,13 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       [0x10]; /* 0x030, the first name (gv: copied to the grave, GVGRAVE.first); its first four bytes
                  read as one number (*(unsigned int *)first) are gm_BirthDate's seed for the birthday */
   char family[0x10]; /* 0x040, the family name (GVGRAVE.family) */
-  unsigned short
-      w050; /* 0x050, must equal the grave entry's GVENTRY.familyId to be buried there (gv_BuryCharacter);
-               a running number (ai_NextCharNumber; the start couple get the
-               player's, main_CreateStartCouple) */
+  unsigned short familyId; /* 0x050, the dynasty: a running number (ai_NextCharNumber), a child's from its parent,
+                              a spouse's from the wedding; a dynasty head with a player record has AI_PLAYER_RECORD
+                              and the record's index; a family grave is its (GVENTRY.familyId, gv_BuryCharacter) */
   char pad052[2];
-  int ref54; /* 0x054, a reference word (the save adds the base 0x59a back,
-                ls_ReadCharacters); its low byte picks a cart's texture set
-                ('g' + it, ls_ReadSceneRecords) */
+  int crestPicture; /* 0x054, the dynasty's coat of arms, AI_CREST_PICTURE + 0 .. AI_CRESTS - 1 (the save keeps it
+                       less AI_CREST_PICTURE); its low byte picks a cart's texture set ('g' + it,
+                       ls_ReadSceneRecords) */
   unsigned char
       generation; /* 0x058, 1 for a character created without parents, else the parent's + 1
                      (gm_CreateCharacter; reasoned guess: the generation); 0 at creation by hmt_Create */
@@ -226,8 +224,10 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   AIARG
   arg1; /* 0x134, what the current action's decide callback filled (am.h) */
   AIARG arg2;          /* 0x14c */
-  unsigned char jobId; /* 0x164 */
-  unsigned char title; /* 0x165, the title rank (f3gm.c 0x4fda70 / 0x504840) */
+  unsigned char professionTitle; /* 0x164, the profession's title 0 .. 0x5e (TXT_BERUFE_MAENNLICH + it;
+                                    gm_TitleGroup gives its group of six), 0 "Kein Meistergrad" */
+  unsigned char staffKind; /* 0x165, the kind of a worker (TXT_PERSONAL_MAENNLICH + it), as AIBTYPE.journeymanKind /
+                              apprenticeKind name the ones a building hires; its talents gm_TitleTalents */
   unsigned char
       officeKind; /* 0x166, the kind of the office held, 0 = none (amt.h AMTCHARVIEW.officeKind;
                      amt_KindColumn / amt_GetKind take it) */
@@ -239,13 +239,13 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       secondOffice; /* 0x169, the second office kind, the deputy one (amt.h AMTCHARVIEW.secondOffice) */
   char pad16a[2];
   union {
-    AIBLD *bld; /* 0x16c */
+    AIBLD *workplace; /* 0x16c, the building the character works in or runs (its job's), 0 none */
     struct AICHAR *
         side; /* 0x16c, of a fighter record (cm_FightersTbl): the leader of its side,
                  cm_FightAttacker or cm_FightDefender (cm_SetupFightScene 0x4d0fa0) */
   };
-  AIBLD *
-      bld2; /* 0x170, the character's own building (the f3gm.c 0x4fdcb0 comment: its home), 0 when none */
+  AIBLD *residence; /* 0x170, where the character lives (the desire WOHNUNG grows without it; the daily step's skill 8,
+                       the residence's AP), 0 none */
   int jobDays; /* 0x174, the days served in the current job: 0 when hired (cm_ExHire), a job change
                   clears it (gm_SetJob), gm_TitlePeriodServed weighs it against the title period; ai.c 0x487b40 wants it >= 4 with a title
                   (reasoned: rounds in the job) */
@@ -332,7 +332,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       flags1e8; /* 0x1e8, AI_CHF3_*; 1 at creation for the kinds 3 / 0x10 / 0x13 (gm_CreateCharacter) */
   unsigned int
       goodsMask; /* 0x1ec, the classes of the Domizil goods in use (am.h / lc.c goodsMask: ai_UseGood sets them), cleared for every character at the round start (main_BeginPlayerRound) */
-  int v1f0;      /* 0x1f0, 0 at creation */
+  int avatarId;  /* 0x1f0, the avatar record the character came from (gv_AllocAvatar's GVAVATAR.id), 0 none: a
+                    newcomer (gm_PopulationStep counts them) */
   char ownName
       [0x18]; /* 0x1f4, the character's own name, empty: the job's name record
                  (gm_CharNameRecord) */

@@ -559,12 +559,12 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
 }
 /* 0x5a0590, the office application list "locations
 athausmtsbewerbung" of the town hall: a player whose
-   AICHAR.level is below 2 gets TXT_MN_RATHAUS_BEWERBEN_MENUE + 2; one who has applied already (appliedOffice) goes straight to
-   that office's applicants (ai_OfficeApplicantsWindow). Otherwise amt_GetOfficeCandidatesFull lists the offices
-   open to the player (TXT_MN_RATHAUS_BEWERBEN_MENUE + 5 when they are all full, TXT_MN_RATHAUS_BEWERBEN_MENUE + 1 when there is none);
-   the window shows one button per office (text 0x1a04 with the office's name, 0x253 + kind), rebuilt whenever
-   the candidate count changes, and a click on one opens its applicants, TXT_MN_RATHAUS_BEWERBEN_FEEDBACK and the window
-   closes once the application went in; a right click closes it */
+   AICHAR.titleLevel is below 2 gets TXT_MN_RATHAUS_BEWERBEN_MENUE + 2; one who has applied already (appliedOffice) goes
+   straight to that office's applicants (ai_OfficeApplicantsWindow). Otherwise amt_GetOfficeCandidatesFull lists the
+   offices open to the player (TXT_MN_RATHAUS_BEWERBEN_MENUE + 5 when they are all full, TXT_MN_RATHAUS_BEWERBEN_MENUE +
+   1 when there is none); the window shows one button per office (text 0x1a04 with the office's name, 0x253 + kind),
+   rebuilt whenever the candidate count changes, and a click on one opens its applicants,
+   TXT_MN_RATHAUS_BEWERBEN_FEEDBACK and the window closes once the application went in; a right click closes it */
 
 void ai_OfficeApplicationWindow(void) {
   int changed;
@@ -581,7 +581,7 @@ void ai_OfficeApplicationWindow(void) {
   full = 0;
   changed = 1;
   me = &ai_Chars[ai_PlayerId];
-  if (me->level < AI_LEVEL_CITIZEN) {
+  if (me->titleLevel < AI_LEVEL_CITIZEN) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_RATHAUS_BEWERBEN_MENUE + 2], 0);
     return;
   }
@@ -677,7 +677,7 @@ void ai_LawBookContact(AIBLD *bld, AIOBJ *room) {
     else
       bewerben = 0;
     if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_CITIZENSHIP_DUE) == 0 ||
-        ai_Chars[ai_PlayerId].level != 1 || ai_RunAllowsContact(0x2000) != 1)
+        ai_Chars[ai_PlayerId].titleLevel != 1 || ai_RunAllowsContact(0x2000) != 1)
       recht = 0;
     else
       recht =

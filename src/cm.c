@@ -1299,7 +1299,7 @@ int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned ch
   m.named.parent2 = parent2;
   m.named.age = age;
   m.named.job = job;
-  m.named.ref54 = coat;
+  m.named.crestPicture = coat;
   m.named.a8 = sex;
   m.named.faith = faith;
   strncpy(m.named.first, first, sizeof(m.named.first));
@@ -2732,7 +2732,7 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
 }
 /* 0x4c6cd0, handler of type 0xc: creates a named character (gm_CreateCharacter, AICHAR_PLAYER with s: our own message, else AICHAR_NETPLAYER) with its first
    and family name; a player character's record and its relatives[1] get the family name too. The generator is
-   seeded with the message's dword at 0x12 (inside age / job / ref54), not with its seed: as the original does */
+   seeded with the message's dword at 0x12 (inside age / job / crestPicture), not with its seed: as the original does */
 
 int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   AICHAR *c;
@@ -2741,7 +2741,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   unsigned int k;
   int type;
 
-  util_Seed(*(int *)((char *)&m->named.ref54 + 3));
+  util_Seed(*(int *)((char *)&m->named.crestPicture + 3));
   if (s != 0)
     type = AICHAR_PLAYER;
   else
@@ -2755,7 +2755,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   c = &ai_Chars[k];
   t = gm_PlayerRecord(c);
   if (t != 0) {
-    t->familyId = ai_Chars[k].w050;
+    t->familyId = ai_Chars[k].familyId;
     strncpy(t->family, m->named.family, sizeof(t->family));
     strncpy(ai_Chars[k].family, m->named.family, sizeof(ai_Chars[k].family));
     r = gm_FindChar(ai_Chars[k].relatives[1]);
@@ -2763,7 +2763,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
       strncpy(r->family, m->named.family, sizeof(r->family));
     t->camAngle = -1.0f; /* the server has no camera */
   }
-  ai_Chars[k].ref54 = m->named.ref54;
+  ai_Chars[k].crestPicture = m->named.crestPicture;
   ai_Chars[k].faith = m->named.faith;
   /* the port's: the human of the sender's player index, every machine's table alike (aishared.h) */
   ai_SetHomeChar(m->sender, (int)ai_Chars[k].netId);
@@ -4062,9 +4062,9 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
 /* 0x4c8e70, handler of type 0x22, "cm_ExAddStraftat": stores the crime m->crime in a free slot of ai_Crimes under a
    new id (the server's when connected, else the next of ai_NextCrimeId; the port's: the next one on every machine
    alike, the counter is shared); a culprit of kind 6 counts mission event
-   0x17; without a place the victim's building (bld2, else bld) is it; the culprit's grid cells around the place get
-   an amount (ord_AddGridAmount); every job 0x18 about the culprit gets the evidence, its character told (with a
-   state; the port's: on every machine, a he_Notice); the state 1, kind 6, the record; -1 when ai_Crimes is full */
+   0x17; without a place the victim's building (residence, else workplace) is it; the culprit's grid cells around the
+   place get an amount (ord_AddGridAmount); every job 0x18 about the culprit gets the evidence, its character told (with
+   a state; the port's: on every machine, a he_Notice); the state 1, kind 6, the record; -1 when ai_Crimes is full */
 
 int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   char buf[0x200];
@@ -4093,10 +4093,10 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
     if (place == -1) {
       c = gm_FindChar(m->crime.victim);
       if (c != 0) {
-        if (c->bld2 != 0)
-          place = c->bld2->id;
-        else if (c->bld != 0)
-          place = c->bld->id;
+        if (c->residence != 0)
+          place = c->residence->id;
+        else if (c->workplace != 0)
+          place = c->workplace->id;
         else
           util_Seed(m->crime.seed);
       } else
@@ -4970,7 +4970,7 @@ int cm_ExOwnership(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cab40, handler of message 0x39 (cm_SendBoss): the building bldId becomes the home (bld2) of the character
+/* 0x4cab40, handler of message 0x39 (cm_SendBoss): the building bldId becomes the home (residence) of the character
    charId (-1: none); a home building (AIBTYPE.kind 1) counts its residents up to the capacity of its ord kind record
    (fails when full), the former home counts one down */
 int cm_ExSetHome(G17MSG *m, G17STAT *s) {
@@ -4990,12 +4990,12 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
       return 1;
     b->residents++;
   }
-  o = c->bld2;
+  o = c->residence;
   if (o != 0) {
     if (ai_BTypesPtr[o->type].kind == gt_PERSONALWOHNUNG && o->residents > 0)
       o->residents--;
   }
-  c->bld2 = b;
+  c->residence = b;
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -5145,7 +5145,7 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
       gm_FreeObject(o);
   }
   /* the bld of every character record (the end is the field of the record after the table) */
-  for (bld = &ai_Chars[0].bld; (intptr_t)bld < (intptr_t)&ai_Chars[0x300].bld;
+  for (bld = &ai_Chars[0].workplace; (intptr_t)bld < (intptr_t)&ai_Chars[0x300].workplace;
        bld = (AIBLD **)((char *)bld + sizeof(AICHAR))) {
     if (*bld == b)
       *bld = 0;
@@ -5209,11 +5209,11 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   c = gm_FindApplicant(b, m->hire.title, m->hire.job);
   if (c == 0)
     home = gm_FindHome(AI_NO_CHAR, b);
-  else if (c->bld2 == 0)
+  else if (c->residence == 0)
     home = gm_FindHome(c->id, b);
   else
-    home = c->bld2;
-  if (c == 0 || c->bld != 0)
+    home = c->residence;
+  if (c == 0 || c->workplace != 0)
     c = gm_SpawnCharacter(6, m->hire.kind, 0x12, m->hire.job, m->hire.title,
                           home);
   if (c == 0) {
@@ -5225,11 +5225,11 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
     return 2;
   }
   if (m->hire.title != 0)
-    c->title = m->hire.title;
+    c->staffKind = m->hire.title;
   if (m->hire.job != 0)
-    c->jobId = m->hire.job;
+    c->professionTitle = m->hire.job;
   else
-    c->jobId = 0;
+    c->professionTitle = 0;
   c->kind = m->hire.kind;
   if (c->scene == 0) {
     if (home != 0) {
@@ -5257,7 +5257,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
       cm_UpdateHandObject(c);
     }
   }
-  c->bld = b;
+  c->workplace = b;
   if (home != 0)
     gm_MoveIntoHome(c, home);
   c->jobDays = 0;
@@ -5406,15 +5406,15 @@ int cm_ExUpdateSmoke(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cb850, message 0x43 (cm_SendSkillsChanged): shows the objects of the building (bld2) of the character whose
+/* 0x4cb850, message 0x43 (cm_SendSkillsChanged): shows the objects of the building (residence) of the character whose
    skills were raised */
 
 int cm_ExSkillsChanged(G17MSG *m, G17STAT *s) {
   AICHAR *c;
 
   c = gm_FindChar(m->skills.charId);
-  if (c != 0 && c->bld2 != 0)
-    gm_ShowBuildingObjects(c->bld2);
+  if (c != 0 && c->residence != 0)
+    gm_ShowBuildingObjects(c->residence);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -5535,7 +5535,7 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
     gm_PlaceOnStage(ai_Chars[id].netId, b->id, t->objId, 0, 0);
   else
     gm_PlaceOnStage(ai_Chars[id].netId, b->id, -1, 0, 0);
-  ai_Chars[id].bld = 0;
+  ai_Chars[id].workplace = 0;
   ai_Chars[id].kind = AICHAR_SPAWNED;
   if (m->spawn.item != 0) {
     gm_CreateObject(ai_Chars[id].netId, m->spawn.item, 1);
@@ -6460,24 +6460,24 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
   o = &m->ahmOrder;
   switch ((unsigned int)o->tag) {
   case AHM_CMD_ADD_CONTENTMENT:
-    r = ahm_AddContentment(o, c->bld->ahm);
+    r = ahm_AddContentment(o, c->workplace->ahm);
     break;
   case AHM_CMD_DELETE:
-    g = c->bld;
+    g = c->workplace;
     r = ahm_DeleteAlchemist(o, g->ahm, g);
     break;
   case AHM_CMD_SET_TALENT:
-    r = ahm_SetTalent(o, c->bld->ahm);
+    r = ahm_SetTalent(o, c->workplace->ahm);
     break;
   case AHM_CMD_SET_RECIPE:
-    r = ahm_SetRecipeProgress(o, c->bld->ahm);
+    r = ahm_SetRecipeProgress(o, c->workplace->ahm);
     break;
   case AHM_CMD_ADD_RECIPE:
-    g = c->bld;
+    g = c->workplace;
     r = ahm_AddRecipe(o, g->ahm, g);
     break;
   case AHM_CMD_REMOVE_RECIPE:
-    g = c->bld;
+    g = c->workplace;
     r = ahm_RemoveRecipe(o, g->ahm, g);
     break;
   default:

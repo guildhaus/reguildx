@@ -1154,7 +1154,7 @@ void gv_SortCrimesByLaw(int n, CRIME *r) {
 }
 /* 0x4f4420, whether the sentence k (0 .. 9, the trial's punishment choices of cm.c's "cutscenes\prozess") can be passed on
    the character c: 0 yes, -1 without c, -3 for k >= 10, -4 when c lacks what it takes (5: an office, AICHAR.officeKind;
-   7: AICHAR.level). The name is a reasoned guess from the trial window. */
+   7: AICHAR.titleLevel). The name is a reasoned guess from the trial window. */
 
 int gv_CheckSentence(AICHAR *c, unsigned k) {
   int r;
@@ -1168,7 +1168,7 @@ int gv_CheckSentence(AICHAR *c, unsigned k) {
     if (c->officeKind == 0)
       r = -4;
   } else if (k == 7) {
-    if (c->level == 0)
+    if (c->titleLevel == 0)
       r = -4;
   }
   return r;
@@ -1176,7 +1176,7 @@ int gv_CheckSentence(AICHAR *c, unsigned k) {
 /* 0x4f4460, carries out the sentence a (0 .. 9, the trial's punishments, see gv_CheckSentence) on the character c:
    0 / 2 the long message 0x5c (arg 3, kind 1 / 3) and 1 / 3 the message 0x5b (3 per cent of c's worth, kind 1 / 4), due in
    an hour; 4 / 6 / 8 cm_SendHeldRounds (c, 1 / 2 / 3, 0); 5 takes his office (amt_SendOfficeMessage, mode 4); 7 raises
-   lowers the rank AICHAR.level (to 2 when above 2, else 1) and sends it; 9 cm_SendHeldRounds (c, 0xff, 1) and a scene party (G28REC, message
+   lowers the rank AICHAR.titleLevel (to 2 when above 2, else 1) and sends it; 9 cm_SendHeldRounds (c, 0xff, 1) and a scene party (G28REC, message
    0x27) of c, both judges and up to 13 player characters (kinds 5 / 6 / 7) held by the player's character a day later
    at 10, then frees an office of c (amt_FindOffice, mode 3). */
 
@@ -1249,9 +1249,9 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     cm_SendHeldRounds(c->netId, 2, 0);
     break;
   case 7:
-    b = (c->level > 2) + 1;
+    b = (c->titleLevel > 2) + 1;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &b);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &b);
     cm_SendFieldDeltas();
     break;
   case 8:
@@ -1307,8 +1307,8 @@ void gv_SentenceText(AICHAR *c, int a, char *out) {
   }
 }
 /* 0x4f4970, the rank check of the character slot i (in use, kind 1 .. 9, alive): when his worth (gm_GetWorth) exceeds
-   the threshold gv_RankWorth [rank + 1] (at most [9]) his rank AICHAR.level rises. From rank 1 only with the item 0x110
-   in the building (5, 0xf): field 0x1c8 gets 0x4000 (cm_SendSetField) and a player's character the news 0x161d
+   the threshold gv_RankWorth [rank + 1] (at most [9]) his rank AICHAR.titleLevel rises. From rank 1 only with the item
+   0x110 in the building (5, 0xf): field 0x1c8 gets 0x4000 (cm_SendSetField) and a player's character the news 0x161d
    ("_NACHRICHTEN_HS_25"), the rank itself is not raised here. Below rank 9 the new rank goes to a player's character as
    the message 0x69 (flags 9, due at 7 o'clock), to any other one as the field 0xd; the rise of a kind 5 / 6 / 7 character
    is told to the other player characters (the first ai_NumPlayers of them; a kind 5 one's news a few hours later).
@@ -1328,7 +1328,7 @@ void gv_CheckRankUp(unsigned i) {
   if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || c->lifeState == 0 || c->kind == AICHAR_WORKER)
     return;
   worth = gm_GetWorth(i);
-  rank = c->level;
+  rank = c->titleLevel;
   next = rank + 1;
   /* @original 0x4f4970: capped at 10, past the table; rank 9 and up rise no further, so the value is unused */
   if (next > 9)
@@ -1362,7 +1362,7 @@ void gv_CheckRankUp(unsigned i) {
       cm_SendLongMessage(&m);
     } else {
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &nb);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &nb);
       cm_SendFieldDeltas();
     }
     if (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER)

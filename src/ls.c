@@ -584,7 +584,8 @@ int ls_WritePlayerRecords(VFSFILE *f) {
 /* 0x51a4b0, writes the characters (the counterpart of ls_ReadCharacters 0x51de70): the player character, the count
    of the used AICHAR records of ai_Chars (a record is used when its id is not 0xffff), the two judges and the eight
    characters of ai_KindBChars as netIds (-1 for none), then each used record field by field (the building, job and
-   scene pointers as their ids, ref54 and picture less their bases 0x59a / 0x639). Returns 1, 0 when a write fails. */
+   scene pointers as their ids, crestPicture and picture less their bases 0x59a / 0x639). Returns 1, 0 when a write
+   fails. */
 
 /* the port's: the bodies saved (ls_WriteSceneRecords), in their order there, and their ids in the save: their places
    in it. The ids, ch_List's slots, are each machine's (ch.c ch_Alloc) */
@@ -659,7 +660,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->sex, 1)
       LS_W(&c->age, 2)
       LS_W(&c->faith, 1)
-      LS_W(&c->level, 1)
+      LS_W(&c->titleLevel, 1)
       LS_W(&c->birthVitality, 4)
       LS_W(&c->vitalityLoss, 4)
       LS_W(&c->adultVitality, 4)
@@ -670,29 +671,29 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->ailments, 4)
       LS_W(c->first, 0x10)
       LS_W(c->family, 0x10)
-      LS_W(&c->w050, 2)
-      cnt = c->ref54 - AI_CREST_PICTURE;
+      LS_W(&c->familyId, 2)
+      cnt = c->crestPicture - AI_CREST_PICTURE;
       LS_W(&cnt, 4)
       LS_W(&c->generation, 1)
       LS_W(c->relatives, 0x20)
       LS_W(&c->pregnancy, 4)
       LS_W(c->skills, 5)
       LS_W(c->desires, 0xa8)
-      LS_W(&c->jobId, 1)
-      LS_W(&c->title, 1)
+      LS_W(&c->professionTitle, 1)
+      LS_W(&c->staffKind, 1)
       LS_W(&c->officeKind, 1)
       LS_W(&c->prevOffice, 1)
       LS_W(&c->appliedOffice, 1)
       LS_W(&c->secondOffice, 1)
-      if (c->bld != 0) {
-        LS_W(&c->bld->id, 4)
+      if (c->workplace != 0) {
+        LS_W(&c->workplace->id, 4)
       } else {
         int tmp = -1;
 
         LS_W(&tmp, 4)
       }
-      if (c->bld2 != 0) {
-        LS_W(&c->bld2->id, 4)
+      if (c->residence != 0) {
+        LS_W(&c->residence->id, 4)
       } else {
         int tmp = -1;
 
@@ -727,7 +728,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->moneyDesireRate, 4)
       LS_W(&c->flags1e8, 4)
       LS_W(&c->goodsMask, 4)
-      LS_W(&c->v1f0, 4)
+      LS_W(&c->avatarId, 4)
       LS_W(&c->b1c5, 1)
       if (c->scene != 0)
         model = ls_BodyIds[c->scene->id];
@@ -2323,7 +2324,7 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->sex, 1)
     LS_R(&c->age, 2)
     LS_R(&c->faith, 1)
-    LS_R(&c->level, 1)
+    LS_R(&c->titleLevel, 1)
     LS_R(&c->birthVitality, 4)
     LS_R(&c->vitalityLoss, 4)
     LS_R(&c->adultVitality, 4)
@@ -2337,25 +2338,25 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(c->first, 0x10)
     if (ls_Version >= 0x10031)
       LS_R(c->family, 0x10)
-    LS_R(&c->w050, 2)
-    LS_R(&c->ref54, 4)
-    c->ref54 += AI_CREST_PICTURE;
+    LS_R(&c->familyId, 2)
+    LS_R(&c->crestPicture, 4)
+    c->crestPicture += AI_CREST_PICTURE;
     LS_R(&c->generation, 1)
     LS_R(c->relatives, 0x20)
     if (ls_Version >= 0x10024)
       LS_R(&c->pregnancy, 4)
     LS_R(c->skills, 5)
     LS_R(c->desires, 0xa8)
-    LS_R(&c->jobId, 1)
-    LS_R(&c->title, 1)
+    LS_R(&c->professionTitle, 1)
+    LS_R(&c->staffKind, 1)
     LS_R(&c->officeKind, 1)
     LS_R(&c->prevOffice, 1)
     LS_R(&c->appliedOffice, 1)
     LS_R(&c->secondOffice, 1)
-    c->bld = 0; /* the building ids, resolved after the load */
-    LS_R(&c->bld, 4)
-    c->bld2 = 0;
-    LS_R(&c->bld2, 4)
+    c->workplace = 0; /* the building ids, resolved after the load */
+    LS_R(&c->workplace, 4)
+    c->residence = 0;
+    LS_R(&c->residence, 4)
     if (ls_Version >= 0x10020) {
       LS_R(&c->jobDays, 4)
     } else {
@@ -2391,7 +2392,7 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->flags1e8, 4)
     LS_R(&c->goodsMask, 4)
     if (ls_Version >= 0x1002a)
-      LS_R(&c->v1f0, 4)
+      LS_R(&c->avatarId, 4)
     if (ls_Version >= 0x10021)
       LS_R(&c->b1c5, 1)
     LS_R(&model, 4)
@@ -2551,9 +2552,9 @@ int ls_ReadSceneRecords(VFSFILE *f) {
           cart = 0;
         if (cart != 0) {
           keeper = gm_ObjectOwnerChar(o);
-          if (keeper != 0 && keeper->ref54 != 0 &&
+          if (keeper != 0 && keeper->crestPicture != 0 &&
               (keeper->kind == AICHAR_COMPUTER || keeper->kind == AICHAR_PLAYER || keeper->kind == AICHAR_NETPLAYER))
-            colour = (unsigned char)keeper->ref54 + 'g';
+            colour = (unsigned char)keeper->crestPicture + 'g';
           else
             colour = 0;
           d3if_SelectTextureSet(cart, cart->info, colour, 1);
@@ -3117,7 +3118,7 @@ int ls_ReadEnvironment(VFSFILE *f) {
     return 1;
   return 0;
 }
-/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketBuilding = gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / bld2 by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job24), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
+/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketBuilding = gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job24), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
 
 int ls_FixupAfterLoad(void) {
   int i, saved, v;
@@ -3136,14 +3137,14 @@ int ls_FixupAfterLoad(void) {
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff) {
-      if ((int)c->bld == -1)
-        c->bld = 0;
+      if ((int)c->workplace == -1)
+        c->workplace = 0;
       else
-        gm_FindById(&c->bld, 0, 0, (int)c->bld);
-      if ((int)c->bld2 == -1)
-        c->bld2 = 0;
+        gm_FindById(&c->workplace, 0, 0, (int)c->workplace);
+      if ((int)c->residence == -1)
+        c->residence = 0;
       else
-        gm_FindById(&c->bld2, 0, 0, (int)c->bld2);
+        gm_FindById(&c->residence, 0, 0, (int)c->residence);
       if ((int)c->job == -1)
         c->job = 0;
       else

@@ -53,7 +53,7 @@ typedef struct ORDCHARKIND { /* the character record seen from its kind byte */
   char pad01[5];
   unsigned char lifeState; /* 0x06 (AICHAR + 0x08) */
   char pad07[4];
-  unsigned char level; /* 0x0b (AICHAR + 0x0d) */
+  unsigned char titleLevel; /* 0x0b (AICHAR + 0x0d) */
   char pad0c[0x72];
   unsigned char stats
       [5]; /* 0x7e (AICHAR + 0x80), the five skill bytes 0x4f9020 averages */
@@ -133,12 +133,12 @@ int ord_ResidenceHouseOrder(AICHAR *c, ORDMSG *m) {
   if (m->kind != 3 && m->kind != 1)
     return 1;
   ok = 0;
-  if (c->level < 3) {
+  if (c->titleLevel < 3) {
     r = 2;
     if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
       txt_Format(buf, TXT_PP_WOHNSITZ_HAUS_HILFE,
                  (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                     c->level);
+                     c->titleLevel);
       ord_PrivilegeDialog(buf, 0, 0x657c7);
     } else
       ok = 1;
@@ -237,14 +237,14 @@ int ord_ResidenceTownHouseOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level > 3)
+  if (c->titleLevel > 3)
     return 4;
-  if (c->level < 3)
+  if (c->titleLevel < 3)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_WOHNSITZ_BUERGERHAUS_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -257,7 +257,7 @@ int ord_ResidenceTownHouseOrder(AICHAR *c, ORDMSG *m) {
 int ord_IntimidateOrder(AICHAR *c, ORDMSG *m) {
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level < 3)
+  if (c->titleLevel < 3)
     return 1;
   if (m->kind == 3) {
     ai_IntimidateContact(c, m);
@@ -270,7 +270,7 @@ int ord_IntimidateOrder(AICHAR *c, ORDMSG *m) {
 /* 0x4f5350, an order handler (c, m; kinds 1 / 3): not for level below 3 or the flag 0x400 of +0x1c8; kind 3 goes to 0x5c9c50, kind 1 of a player writes the text 0x1d65; else 2 */
 
 int ord_BlackmailContactOrder(AICHAR *c, ORDMSG *m) {
-  if ((m->kind == 3 || m->kind == 1) && c->level >= 3 &&
+  if ((m->kind == 3 || m->kind == 1) && c->titleLevel >= 3 &&
       (c->flags1c8 & AI_CHF_QUARREL) == 0) {
     if (m->kind == 3) {
       ai_BlackmailContact(c, m);
@@ -289,14 +289,14 @@ int ord_ResidenceVillaOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level > 4)
+  if (c->titleLevel > 4)
     return 4;
-  if (c->level < 4)
+  if (c->titleLevel < 4)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_WOHNSITZ_VILLA_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -311,14 +311,14 @@ int ord_Bodyguard1Order(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level > 4)
+  if (c->titleLevel > 4)
     return 4;
-  if (c->level < 4)
+  if (c->titleLevel < 4)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_LEIBWAECHTER_1_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -333,14 +333,14 @@ int ord_Credit50Order(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level >= 6)
+  if (c->titleLevel >= 6)
     return 4;
-  if (c->level < 4)
+  if (c->titleLevel < 4)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_ERHOEHTE_KREDITWUERDIGKEIT_50_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 1, 0x657c7);
     return 2;
   }
@@ -356,12 +356,12 @@ int ord_ResidencePalazzoOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level < 5)
+  if (c->titleLevel < 5)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_WOHNSITZ_PALAZZO_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -376,12 +376,12 @@ int ord_Bodyguard2Order(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level < 5)
+  if (c->titleLevel < 5)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_LEIBWAECHTER_2_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -401,7 +401,7 @@ int ord_DivorceOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (ch->level < 5)
+  if (ch->titleLevel < 5)
     return 1;
   for (i = 0; i < 0x300; i++) {
     if (ai_Chars[i].id != 0xffff &&
@@ -430,12 +430,12 @@ int ord_Credit100Order(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level < 6)
+  if (c->titleLevel < 6)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_ERHOEHTE_KREDITWUERDIGKEIT_100_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 1, 0x657c7);
     return 2;
   }
@@ -451,12 +451,12 @@ int ord_ShorterCourtshipOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level < 6)
+  if (c->titleLevel < 6)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_GERINGERE_WERBUNGSDAUER_50_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 1, 0x657c7);
     return 2;
   }
@@ -1319,14 +1319,14 @@ int ord_CheapRestorationDukeOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level > 7)
+  if (c->titleLevel > 7)
     return 4;
-  if (c->level < 7)
+  if (c->titleLevel < 7)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_BILLIGE_RESTAURATION_HERZOG_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1342,14 +1342,14 @@ int ord_CheapRestorationPrinceOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level > 8)
+  if (c->titleLevel > 8)
     return 4;
-  if (c->level < 8)
+  if (c->titleLevel < 8)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_BILLIGE_RESTAURATION_FUERST_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1365,12 +1365,12 @@ int ord_CheapRestorationImperialPrinceOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->level < 9)
+  if (c->titleLevel < 9)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     txt_Format(buf, TXT_PP_BILLIGE_RESTAURATION_REICHSFUERST_HILFE,
                (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
-                   c->level);
+                   c->titleLevel);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }

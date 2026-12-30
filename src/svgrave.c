@@ -1731,7 +1731,7 @@ EVTSCRIPT *ai_SeanceRitual(AIBLD *rec, GVSEANCE *ev) {
   if (script != 0) {
     GVGRAVE *g = &ev->grave;
     name1 =
-        gm_NameRecord(ai_Chars[ai_PlayerId].sex, ai_Chars[ai_PlayerId].jobId);
+        gm_NameRecord(ai_Chars[ai_PlayerId].sex, ai_Chars[ai_PlayerId].professionTitle);
     if (name1 == 0)
       /* clang-format off */
       gm_NameRecord(ai_Chars[ai_PlayerId].sex, 0);   /* @original drops the result: name1 stays 0 */
@@ -2290,10 +2290,10 @@ void ai_GraveHauntContact(AIBLD *rec) {
           msg.arg[1] = p->netId;
           msg.arg[2] = f->netId;
           msg.ids[0] = f->netId;
-          if (p->bld2 != 0)
-            msg.arg[0] = p->bld2->id;
-          else if (p->bld != 0)
-            msg.arg[0] = p->bld->id;
+          if (p->residence != 0)
+            msg.arg[0] = p->residence->id;
+          else if (p->workplace != 0)
+            msg.arg[0] = p->workplace->id;
           else {
             int pick;
 
@@ -2400,10 +2400,10 @@ void ai_GraveAgeContact(AIBLD *rec) {
             msg.arg[2] = f->netId;
             msg.ids[0] = f->netId;
             msg.arg[1] = p->netId;
-            if (p->bld2 != 0)
-              msg.arg[0] = p->bld2->id;
-            else if (p->bld != 0)
-              msg.arg[0] = p->bld->id;
+            if (p->residence != 0)
+              msg.arg[0] = p->residence->id;
+            else if (p->workplace != 0)
+              msg.arg[0] = p->workplace->id;
             else {
               int pick;
 

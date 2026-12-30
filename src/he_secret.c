@@ -189,7 +189,7 @@ typedef struct
   unsigned char skills[5]; /* 0x14, AICHAR.skills */
   char name[0x18];         /* 0x19, the name */
   char job
-      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + jobId) */
+      [0x20]; /* 0x31, the profession (text 0x130, + 0x5f for a woman, + professionTitle) */
   char rank[0x20]; /* 0x51, the rank (text 0x114, + 0xa for a woman, + b00d) */
   char office
       [0x24]; /* 0x71, the office (text 0x253, + 0x28 for a woman, + officeKind) */
@@ -588,10 +588,10 @@ int he_SecretRoomAccuse(AICHAR *a, AICHAR *b, int c) {
     fa = gm_GetSkill(a, 4);
     fb = gm_GetSkill(b, 4);
     if (fa - fb * 0.5f + util_RandomF() >= 1.0f) {
-      if (b->bld2 != 0)
-        id = b->bld2->id;
-      else if (b->bld != 0)
-        id = b->bld->id;
+      if (b->residence != 0)
+        id = b->residence->id;
+      else if (b->workplace != 0)
+        id = b->workplace->id;
       else
         id = -1;
       gv_Accuse(slot, 1, b->netId, a->netId, id);

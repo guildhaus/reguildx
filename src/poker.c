@@ -69,7 +69,7 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
       n->sex = ai_PokerOpponents[0].sex == 0;
     else
       n->sex = (unsigned char)util_Random(2);
-    n->level = (unsigned char)util_Random(4) + 1;
+    n->titleLevel = (unsigned char)util_Random(4) + 1;
     strncpy(n->family, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)], 15);
     if (n->sex == 0) {
       strncpy(n->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],

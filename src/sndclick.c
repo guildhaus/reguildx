@@ -152,7 +152,7 @@ void ai_FavourComment(CHARACTER *a) {
   c = (AICHAR *)a->obj->owner;
   if (c == 0)
     return;
-  g = c->bld;
+  g = c->workplace;
   level = (int)gm_Liking((unsigned short)ai_PlayerId, g->owner, 1) / 33;
   /* the three building kinds with their own goods list, all others the generic one */
   if (g->type == gb_MINE || g->type == gb_STEINBRUCH || g->type == gb_WALDSTUECK) {
