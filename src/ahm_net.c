@@ -130,7 +130,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
     f3gmt_Relations_tbl[c->id][j] = (signed char)util_Random(0x40) - 0x20;
     ai_RelationMem_arr[c->id][j] = 0;
   }
-  g = gm_Query(o->objList, 1, 0, ob_ALCHIMISTENKAMMER);
+  g = gm_Query(AI_BLD_OBJECTS(o), 1, 0, ob_ALCHIMISTENKAMMER);
   gm_PlaceOnStage(c->netId, o->id, g != 0 ? g->objId : -1, 0, 0);
   gm_ChooseHeadIcon(c);
   rec = ahm_Record(o);
@@ -146,7 +146,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   rec->talents[2] = m->proto.plr.attr[2];
   rec->talents[3] = m->proto.plr.attr[3];
   rec->recipes[0].good = m->proto.plr.id;
-  place = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);
+  place = gm_Query(AI_BLD_OBJECTS(o), 2, 6, 0, ob_POTENTIAL);
   if (place != 0) {
     while (place->list != 0)
       gm_RemoveObject(&place->list, place->list->id);
@@ -228,7 +228,7 @@ int ahm_AddRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   i = 0;
   do {
     if (q->good == 0) {
-      sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
+      sp = gm_Query(AI_BLD_OBJECTS(obj), 2, 6, 0, ob_POTENTIAL);
       r->recipes[i].good = m->id;
       r->recipes[i].progress = m->value.f;
       if (sp != 0)
@@ -254,7 +254,7 @@ int ahm_RemoveRecipe(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   i = 0;
   do {
     if (q->good == m->id) {
-      sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
+      sp = gm_Query(AI_BLD_OBJECTS(obj), 2, 6, 0, ob_POTENTIAL);
       if (sp != 0)
         gm_RemoveObject(&sp->list, m->id);
       r->recipes[i].good = 0;
@@ -343,7 +343,7 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   (void)m;
   c = gm_FindChar(rec->alchemist);
   if (c != 0) {
-    sp = gm_Query(o->objList, 2, 6, 0, ob_POTENTIAL);
+    sp = gm_Query(AI_BLD_OBJECTS(o), 2, 6, 0, ob_POTENTIAL);
     c->residence = 0;
     c->workplace = 0;
     q = rec->recipes;

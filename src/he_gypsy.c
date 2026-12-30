@@ -846,7 +846,7 @@ void he_RunTheaterPlay(HEEVENT *e) {
     grp = 0;
     bld = gm_FindBuildingById(e->fromId);
     if (bld != 0)
-      grp = gm_Query(bld->objList, 1, 0, ob_ZIRKUSZELT);
+      grp = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_ZIRKUSZELT);
     gm_AddTime(&e->end, 2, 0, 0);
     if (grp != 0) {
       ch = &ai_Chars[bld->owner];

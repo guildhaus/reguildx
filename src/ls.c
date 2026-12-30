@@ -332,8 +332,8 @@ void ls_RefsToIds(void) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0x100; k++) {
     b = &ai_Buildings[k];
-    if (b->type != 0 && b->object != 0)
-      b->object->owner = (void *)b->id;
+    if (b->type != 0 && AI_BLD_VIEW(b)->object != 0)
+      AI_BLD_VIEW(b)->object->owner = (void *)b->id;
   }
   d3if_SelectScene(saved, 1);
   for (p = cm_TxStates_tbl;
@@ -363,8 +363,8 @@ void ls_IdsToRefs(void) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < AI_MAX_BUILDINGS; k++) {
     b = &ai_Buildings[k];
-    if (b->type != 0 && b->object != 0)
-      b->object->owner = b;
+    if (b->type != 0 && AI_BLD_VIEW(b)->object != 0)
+      AI_BLD_VIEW(b)->object->owner = b;
   }
   d3if_SelectScene(saved, 1);
   for (p = cm_TxStates_tbl;
@@ -391,16 +391,16 @@ int ls_RelinkScene(VFSFILE *f) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0x100; k++) {
     b = &ai_Buildings[k];
-    if (b->type != 0 && b->object != 0)
-      b->object->owner = (void *)b->id;
+    if (b->type != 0 && AI_BLD_VIEW(b)->object != 0)
+      AI_BLD_VIEW(b)->object->owner = (void *)b->id;
   }
   d3_SaveShared = 1;
   d3_SaveScene(0, f);
   d3_SaveShared = 0;
   for (k = 0; k < 0x100; k++) {
     b = &ai_Buildings[k];
-    if (b->type != 0 && b->object != 0)
-      b->object->owner = b;
+    if (b->type != 0 && AI_BLD_VIEW(b)->object != 0)
+      AI_BLD_VIEW(b)->object->owner = b;
   }
   d3if_SelectScene(saved, 1);
   return 1;
@@ -509,12 +509,11 @@ int ls_WriteBuildings(VFSFILE *f) {
         if (ahm_WriteRecord(f, b) == 0)
           return 0;
       } else if (ls_IsBank(b)) {
-        char data[0x30];
+        char data[0x30] = {0};
 
-        /* the port's: the offers a bank keeps are for this machine's player (f3gmt.c gm_GetCreditOffers), in
+        /* the rest is the place of the offers, which are this machine's player's (f3gmt.c gm_GetCreditOffers), in
            the local trailer */
-        memcpy(data, b->kindData, sizeof(data));
-        memset(data + offsetof(AIBLD, credits) - offsetof(AIBLD, kindData), 0, sizeof(b->credits));
+        memcpy(data, b->kindData, offsetof(AIBLD, exchangeFee) + sizeof(b->exchangeFee) - offsetof(AIBLD, kindData));
         LS_W(data, 0x30)
       } else {
         LS_W(b->kindData, 0x30)
@@ -1519,7 +1518,7 @@ typedef struct LSLOCAL {
 #define LS_LOCAL_V1 offsetof(LSLOCAL, rand)
 
 typedef struct LSLOCALBLD { /* a building's own view: its panel's room (lc.c ai_PanelRoom) and, a bank's, the offers
-                               kept for this machine's player (AIBLD.credits) */
+                               kept for this machine's player (AIBLDVIEW.credits) */
   int id;
   unsigned short panelRoom;
   unsigned short pad;
@@ -1597,7 +1596,7 @@ static int ls_WriteLocal(VFSFILE *f) {
       bld.id = ai_Buildings[k].id;
       bld.panelRoom = ai_PanelRoom(&ai_Buildings[k]);
       if (ls_IsBank(&ai_Buildings[k]))
-        memcpy(bld.credits, ai_Buildings[k].credits, sizeof(bld.credits));
+        memcpy(bld.credits, AI_BLD_VIEW(&ai_Buildings[k])->credits, sizeof(bld.credits));
       LS_W(&bld, sizeof(bld))
     }
   for (k = 0; k < n; k++)
@@ -1835,7 +1834,7 @@ static void ls_ApplyLocalBuildings(void) {
     if (bld.panelRoom != b->mainRoom)
       ai_SetPanelRoom(b, bld.panelRoom);
     if (ls_IsBank(b))
-      memcpy(b->credits, bld.credits, sizeof(b->credits));
+      memcpy(AI_BLD_VIEW(b)->credits, bld.credits, sizeof(bld.credits));
   }
 }
 
@@ -2236,7 +2235,7 @@ int ls_ReadBuildings(VFSFILE *f) {
       b->workSet.flags |= AI_WORK_ORDER_ACTIVE;
     }
     b->travel30 = 5000;
-    b->smokeEffect = -1;
+    AI_BLD_VIEW(b)->smokeEffect = -1;
   }
   LS_R(&ai_NSites, 4)
   ai_Bauplaetze = (G15BK *)realloc(ai_Bauplaetze, ai_NSites * 0x60);
@@ -2498,7 +2497,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       part = 0;
       bld = gm_BuildQuery(1, 1, ch->group);
       if (bld != 0) {
-        part = gm_Query(bld->objList, 2, 6, 1, ch->scriptGroup);
+        part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, ch->scriptGroup);
         if (part != 0 && part->id != ob_AUSSEN_RAUM)
           uni = init_ObjectSceneUniverse(part);
         else
@@ -2630,7 +2629,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       if (a->type == '3') {
         bld = gm_BuildQuery(1, 1, a->args[1]);
         if (bld != 0) {
-          part = gm_Query(bld->objList, 2, 6, 1, a->args[2]);
+          part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, a->args[2]);
           if (part != 0 && part->id != ob_AUSSEN_RAUM)
             uni = init_ObjectSceneUniverse(part);
           else
@@ -3181,10 +3180,10 @@ int ls_FixupAfterLoad(void) {
       o->cart.job24 = 0;
     if (o->ownerId != -1 && gm_FindById(&bld, &obj, &chr, o->ownerId) != 0) {
       if (bld != 0) {
-        if (bld->objList == 0) {
-          bld->objList = o;
+        if (AI_BLD_OBJECTS(bld) == 0) {
+          AI_BLD_OBJECTS(bld) = o;
         } else {
-          for (last = bld->objList; last->next != 0; last = last->next)
+          for (last = AI_BLD_OBJECTS(bld); last->next != 0; last = last->next)
             ;
           last->next = o;
         }

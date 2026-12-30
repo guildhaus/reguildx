@@ -132,9 +132,9 @@ static AIOBJ *tp_StoreGoods(AIBLD *b, int k) {
   AIOBJ *store;
   AIOBJ *o;
 
-  store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6);
+  store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE, 6);
   if (store == 0)
-    store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
   if (store == 0)
     return 0;
   for (o = store->list; o != 0; o = o->next)
@@ -385,7 +385,7 @@ static void tp_Quicksave(const char *line) {
    box answered yes */
 static void tp_Store(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
-  AIOBJ *store = b != 0 ? lc_StoreOf(b, b->objList) : 0;
+  AIOBJ *store = b != 0 ? lc_StoreOf(b, AI_BLD_OBJECTS(b)) : 0;
   AICHAR *master;
   int slot = st->cmd == TP_STORESLOT;
   int price = slot ? LC_STORE_SLOT_PRICE : LC_STORE_CAPACITY_PRICE;
@@ -446,7 +446,7 @@ static void tp_MarketBuy(const TPSTEP *st, const char *line) {
   for (n = 0; n < TP_MARKET_STANDS && slot == 0 && b != 0 && st->args[0] >= 0 && st->args[0] < TP_MARKET_STANDS &&
               st->args[2] >= 1;
        n++) {
-    stand = gm_Query(b->objList, 2, 0, tp_MarketStands[(st->args[0] + n) % TP_MARKET_STANDS], 6);
+    stand = gm_Query(AI_BLD_OBJECTS(b), 2, 0, tp_MarketStands[(st->args[0] + n) % TP_MARKET_STANDS], 6);
     if (stand == 0 || (market = gm_Query(stand->list, 2, 0, ob_POTENTIAL, 6)) == 0)
       continue;
     if ((stall = gm_Query(stand->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0)
@@ -554,10 +554,10 @@ static AICHAR *tp_Worker(AIBLD *b, int k) {
 
 /* the goods of the production window's column of b, -1 none; its store in *store */
 static int tp_ColumnGood(AIBLD *b, int column, AIOBJ **store) {
-  AIOBJ *room = gm_Query(b->objList, 2, 6, 0, ob_POTENTIAL);
+  AIOBJ *room = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_POTENTIAL);
   int goods[LC_PRODUCTION_COLUMNS];
 
-  *store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  *store = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
   if (room == 0 || *store == 0 || column < 0 || column >= lc_ProductionGoods(room, goods, 0))
     return -1;
   return goods[column];
@@ -673,8 +673,8 @@ static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
       continue;
     if (ai_Goods[good].type == 2 || ai_Goods[good].type == 6)
       first = good;
-    else if (first != 0 && gm_Query(bld->objList, 2, 6, 0, good) == 0 && k-- == 0) {
-      *rec = gm_Query(bld->objList, 1, 0, first);
+    else if (first != 0 && gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, good) == 0 && k-- == 0) {
+      *rec = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, first);
       return *rec != 0 ? good : 0;
     }
   }
@@ -905,7 +905,7 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
   msg.time = ai_Clock;
   msg.flags = 1;
   if (st->cmd == TP_KIDNAP) {
-    if (kind != gt_DIEBESGILDE || gm_Query(from->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS) == 0 ||
+    if (kind != gt_DIEBESGILDE || gm_Query(AI_BLD_OBJECTS(from), 1, 0, ob_DIEBESGILDE_GEFAENGNIS) == 0 ||
         from->hostage != -1) {
       netsum_Trace("testplayer: skipped \"%s\": building %d is no thieves' guild with a prison and no hostage", line,
                    from->id);
@@ -1102,12 +1102,12 @@ static void tp_DarkCorner(const TPSTEP *st, const char *line) {
   AIMSG msg;
 
   if (b == 0 || b->owner == AI_NO_CHAR || ai_BTypesPtr[b->type].kind != gt_WIRTSHAUS ||
-      gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE) == 0) {
+      gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE) == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no owned inn %d.%d with a dark corner", line, st->args[0],
                  st->args[1]);
     return;
   }
-  room = gm_Query(b->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+  room = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
   if (room == 0)
     room = gm_GetGebaeudeHauptraum(b);
   memset(&msg, 0, sizeof(msg));
@@ -1788,7 +1788,7 @@ static void tp_Raise(const TPSTEP *st, const char *line) {
    HE_QUESTION_ASKING), from this machine; the other player characters k1 and k2 (tp_OtherPlayer, -1 none) */
 static void tp_Invite(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
-  AIOBJ *table = b != 0 ? gm_Query(b->objList, 1, 0, ob_SALON) : 0;
+  AIOBJ *table = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_SALON) : 0;
   AICHAR *guests[TP_FEAST_GUESTS] = {0};
   AITIME when;
   HEEVENT *ev;
@@ -2166,7 +2166,7 @@ static void tp_Credit(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (bank %d of %d, amount %d, term %d, interest %d, event id %d)", line, b->id,
                b->owner, offers[i].amount, offers[i].term, offers[i].interest, ai_Ids.nextEventId);
   lc_TakeCredit(b, &ai_Chars[ai_PlayerId], &offers[i]);
-  b->credits[i].amount = -1;
+  AI_BLD_VIEW(b)->credits[i].amount = -1;
 }
 
 /* REPAY: the credit list's payback (lc.c ai_RepayLoan, confirmed) of the player's first loan at the bank (of any
@@ -2214,7 +2214,7 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
 static void tp_Messenger(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
   int good = ai_Towns[ai_TownSlot].moneyGood;
-  int money = b != 0 ? gm_SumSlotAmounts(b->objList, ai_TownSlot) : 0;
+  int money = b != 0 ? gm_SumSlotAmounts(AI_BLD_OBJECTS(b), ai_TownSlot) : 0;
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_GELDBOTE); e != 0 && b != 0 && e->bldId != b->id; e = he_NextEvent())
@@ -2337,8 +2337,8 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
   int what = st->args[0], k = st->args[1], a;
   float f;
 
-  if (c == 0 || gm_Query(b->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER) == 0 || ahm_ResearchState(b, &a, &f, 0) != 0 ||
-      what < 0 || what > 2 ||
+  if (c == 0 || gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_ALCHIMISTENKAMMER) == 0 ||
+      ahm_ResearchState(b, &a, &f, 0) != 0 || what < 0 || what > 2 ||
       (what == 1 && (k < 0 || k >= 6 || rec->recipes[k].good == 0 || ahm_RandomRecipe(c) == 0)) ||
       (what == 2 && (k < 0 || k > 2))) {
     netsum_Trace("testplayer: skipped \"%s\": no domicile of the player with an alchemist and laboratory without a "
@@ -2369,7 +2369,7 @@ static void tp_Research(const TPSTEP *st, const char *line) {
   for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BTypesPtr[b->type].objCount; i++) {
     bt = &ai_BTypesPtr[b->type];
     g = bt->treeObjects[i] & 0x7fff;
-    if (g == 0 || ai_Goods[g].type != 6 || gm_Query(b->objList, 1, 0, g) != 0)
+    if (g == 0 || ai_Goods[g].type != 6 || gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
       continue;
     for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, b->id); o != 0 && o->researchGood != g; o = he_NextEvent())
       ;
@@ -2400,13 +2400,13 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
 
   for (e = b != 0 ? he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id) : 0; e != 0; e = he_NextEvent())
     rooms++;
-  for (obj = b != 0 ? gm_Query(b->objList, 1, 5) : 0; obj != 0; obj = gm_QueryNext())
+  for (obj = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 5) : 0; obj != 0; obj = gm_QueryNext())
     if ((ai_Goods[obj->id].type == 2 || ai_Goods[obj->id].type == 6) && obj->id != ob_AUSSEN_RAUM)
       rooms++;
   for (i = 0; bt != 0 && good == 0 && i < 0x40; i++) {
     g = bt->treeObjects[i] & 0x7fff;
     if (bt->treeObjects[i] == 0xffff || (ai_Goods[g].type != 2 && ai_Goods[g].type != 6) || g == 0xfd ||
-        gm_Query(b->objList, 1, 0, g) != 0)
+        gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
       continue;
     for (e = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id); e != 0 && e->upgradeGood != g; e = he_NextEvent())
       ;
@@ -3211,7 +3211,7 @@ static void tp_Visit(const TPSTEP *st, const char *line) {
   AIOBJ *room = 0;
 
   if (b != 0)
-    room = gm_IsCountrySite(b) ? gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
+    room = gm_IsCountrySite(b) ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
   if (b == 0 || room == 0 || gm_IsMarketplace(b) || (b->marks & AIBLD_FL_UNBUILT) != 0 || st->args[2] < 1 ||
       tp_VisitBld != 0 || ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a room to show, or one shown", line, st->args[0],
@@ -3346,15 +3346,15 @@ static void tp_Run(const TPSTEP *st) {
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, stock %d, owner's money %d)", line, b->id, b->owner,
-                 gm_SumSlotAmounts(b->objList, ai_TownSlot),
+                 gm_SumSlotAmounts(AI_BLD_OBJECTS(b), ai_TownSlot),
                  b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_TownSlot) : 0);
     pcmd_SetBankStock(b, st->args[2]);
     return;
   case TP_CELLAR:
     b = tp_AnyBuilding(st->args[0], st->args[1]);
-    room = b != 0 ? gm_Query(b->objList, 1, 0, ob_WEINKELLER) : 0;
+    room = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_WEINKELLER) : 0;
     if (room == 0 && b != 0)
-      room = b->objList;
+      room = AI_BLD_OBJECTS(b);
     if (room == 0) {
       netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with an object", line, st->args[0], st->args[1]);
       return;
@@ -3385,9 +3385,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_FEAST:
     b = tp_AnyBuilding(st->args[0], st->args[1]);
-    room = b != 0 ? gm_Query(b->objList, 1, 0, ob_SALON) : 0;
+    room = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_SALON) : 0;
     if (room == 0 && b != 0)
-      room = b->objList;
+      room = AI_BLD_OBJECTS(b);
     if (room == 0) {
       netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with an object", line, st->args[0], st->args[1]);
       return;

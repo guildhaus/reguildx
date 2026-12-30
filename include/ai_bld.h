@@ -115,8 +115,6 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_Buildings[256] */
                   reader read yet */
   int roundInterest; /* 0x55, of a bank: the interest its loans paid this round (he.c's loan event),
                         its income in gm_BuildingBalance; cleared at every round settlement */
-  signed char
-      prodScroll; /* 0x59, the scroll position of the production window, in rows (lc.c ai_ProductionWindow restores and saves it) */
   unsigned short
       marks; /* 0x5a, the AIBLD_FL_* marks, saved as a word; mostly tested by its low byte, AIBLD_FL_ROUND_MARKS are
                 cleared at the round settlement */
@@ -124,10 +122,6 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_Buildings[256] */
       condition; /* 0x5c, the building's condition 0 .. AI_BLD_CONDITION_MAX ("Zustand", the building window's
                     TXT_MN_GEBAEUDE_ZUSTAND + 9 - condition / 10): damage lowers it, 0 destroys the building
                     (gm_ChangeBuildingCondition), renovation below a rolled threshold raises it (am.c) */
-  struct AIOBJ *
-      objList; /* 0x5d, head of the building's object-instance list (gm_Query 0x4ffe90,
-                  released with gm_RemoveObject) */
-  struct D3OBJECT *object; /* 0x61, its 3D object in the scene */
   union { /* 0x65 .. 0x95, by the building's type (ls_WriteBuildings saves the 0x30 bytes whole for the types
              without a writer of their own; the create message (type 10, cm_ExCreateBuilding) carries them as one) */
     char kindData[0x30]; /* 0x65 */
@@ -159,7 +153,6 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_Buildings[256] */
                            lc_SendMoneyMessenger takes it of the paid value) */
       int exchangeFee; /* 0x6d, the exchange fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX (lc.c
                           ai_ExchangeWindow takes it of the exchanged value; set as messengerFee) */
-      ORDCREDIT credits[3]; /* 0x71, the credit offers kept for the player (gm_GetCreditOffers) */
     };
     struct { /* the houses (gt_WOHNUNG, gb_HAUS .. gb_PALAZZO) */
       int ownerNetId; /* 0x65, the netId of the character it was built for, -1 none (gm_CreateBuilding) */
@@ -195,7 +188,6 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_Buildings[256] */
       AHMREC_REF alchemist; /* 0x65, its alchemist's record (ahm_Alchemists, ahm.c ahm_Record) */
     };
   };
-  int smokeEffect; /* 0x95, the id of the running chimney smoke effect (evt_FindById), -1 none (sv.c 0x528490) */
   AIWORKSET
   workSet; /* 0x99, the work settings a hired worker takes over into AICHAR flags1b4 ..
               target (cm_ExHire copies the 16 bytes; AICHAR.workSet) */
@@ -322,4 +314,22 @@ typedef struct
 } AIPRODSETTINGTAIL;
 extern AIPRODSETTING *
     ai_Settings; /* 0x6f26c0, the head of the production settings chain, 0: none */
+#define AI_MAX_BUILDINGS 256
+extern AIBLD ai_Buildings[AI_MAX_BUILDINGS]; /* the buildings */
+/* the head of each building's object list (gm_Query, gm_RemoveObject), by its place in ai_Buildings: kept beside the
+   World's records as it is a pointer */
+extern struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
+#define AI_BLD_OBJECTS(b) (ai_BuildingObjects[(b) - ai_Buildings])
+/* what each machine keeps of a building for its own player and its scene, by its place in ai_Buildings; natural
+   layout wherever it is included (cm_types.h is read under pack(1)) */
+#pragma pack(push, 8)
+typedef struct AIBLDVIEW {
+  struct D3OBJECT *object; /* its 3D object in the scene */
+  int smokeEffect;         /* the id of the running chimney smoke effect (evt_FindById), -1 none */
+  signed char prodScroll;  /* the production window's scroll position in rows (lc.c ai_ProductionWindow) */
+  ORDCREDIT credits[3];    /* a bank's credit offers for this machine's player (gm_GetCreditOffers) */
+} AIBLDVIEW;
+#pragma pack(pop)
+extern AIBLDVIEW ai_BuildingViews[AI_MAX_BUILDINGS];
+#define AI_BLD_VIEW(b) (&ai_BuildingViews[(b) - ai_Buildings])
 #endif

@@ -254,7 +254,8 @@ void he_AllocRecipeResearch(HEEVENT *e) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+      he_MoveToGroup(e, c->workplace,
+                     gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
       if (e->charId == ai_PlayerId)
         snd_PlayFavourComment();
       return;
@@ -294,7 +295,7 @@ void he_RunRecipeResearch(HEEVENT *e) {
   if (!((float)ai_Clock.hour >= gm_DayEndHours[season] ||
         (float)ai_Clock.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
-      o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+      o = gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->charNetId);
       if (to != 0)
         ai_DomizilMessage(to, c, o, r->recipeRecipe);
@@ -343,7 +344,8 @@ void he_AllocResearchRecipe(HEEVENT *e) {
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
-        he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+        he_MoveToGroup(e, c->workplace,
+                     gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
         if (e->charId == ai_PlayerId)
         snd_PlayFavourComment();
         return;
@@ -387,7 +389,7 @@ void he_RunResearchRecipe(HEEVENT *e) {
         return;
       }
       if (e->stage == 1) {
-        o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+        o = gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER);
         to = gm_FindChar(e->charNetId);
         if (to != 0)
           ai_DomizilMessageResearchKind(to, c, o, r->ahmResearchId);
@@ -436,7 +438,8 @@ void he_AllocTrainShare(HEEVENT *e) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      he_MoveToGroup(e, c->workplace, gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
+      he_MoveToGroup(e, c->workplace,
+                     gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
       if (e->charId == ai_PlayerId)
         snd_PlayFavourComment();
       return;
@@ -472,7 +475,7 @@ void he_RunTrainShare(HEEVENT *e) {
   if (!((float)ai_Clock.hour >= gm_DayEndHours[season] ||
         (float)ai_Clock.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
-      o = gm_Query((void *)c->workplace->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+      o = gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->charNetId);
       if (to != 0)
         ai_DomizilMessageResearch(to, c, o, r->ahmResearchId);
@@ -529,7 +532,7 @@ int he_RoomBusy(AIBLD *b, unsigned short kind) {
   AIOBJ *o;
 
   if (kind == 0x24b || kind == 0x256 || kind == 0x266) {
-    o = gm_Query(b->objList, 2, 6, 0, kind);
+    o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, kind);
     if (o != 0 && o->room.locked > 0)
       return 1;
   }
@@ -646,13 +649,13 @@ void he_LabIncident(AICHAR *c, HEEVENT *ev, AIBLD *b, int state) {
         }
       }
     }
-    task[0] = gm_Query(b->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
+    task[0] = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_ALCHIMISTENKAMMER);
     if (task[0] != 0 && task[0]->lab.broken == 0)
       possible[1] = 1;
-    task[1] = gm_Query(b->objList, 2, 6, 0, ob_KANONENTURM);
+    task[1] = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_KANONENTURM);
     if (task[1] != 0 && task[1]->lab.broken == 0)
       possible[1] = 1;
-    task[2] = gm_Query(b->objList, 2, 6, 0, ob_GEHEIMKABINETT);
+    task[2] = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_GEHEIMKABINETT);
     if (task[2] != 0 && task[2]->lab.broken == 0)
       possible[1] = 1;
     pick = util_Random(4) + 1;

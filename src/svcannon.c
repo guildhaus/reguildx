@@ -235,7 +235,7 @@ void ai_CannonScene(AIBLD *rec) {
   memset(&sc, 0, 0xe4);
   sc.last = d3_Time;
   mask = sv_FrameMask | 0x80;
-  if (!rec->object)
+  if (!AI_BLD_VIEW(rec)->object)
     return;
   run = gv_FindEffect(rec->id);
   if (!run) {
@@ -303,7 +303,7 @@ void ai_CannonScene(AIBLD *rec) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_Sky)
     d3sky_Init(d3_Sky, 1);
-  d3t_GetObjectBounds(&sc.bmin, &sc.bmax, rec->object);
+  d3t_GetObjectBounds(&sc.bmin, &sc.bmax, AI_BLD_VIEW(rec)->object);
   if (gv_Cannon.bld != rec->id) {
     gv_Cannon.bld = rec->id;
     gv_Cannon.sliderA = 0;
@@ -311,7 +311,7 @@ void ai_CannonScene(AIBLD *rec) {
     gv_Cannon.selected = 0;
     memcpy(gv_Cannon.camTarget, &save3, sizeof(gv_Cannon.camTarget));
   }
-  d3_PointToWorld(rec->object, &rec->object->pos, &sc.pos);
+  d3_PointToWorld(AI_BLD_VIEW(rec)->object, &AI_BLD_VIEW(rec)->object->pos, &sc.pos);
   memcpy(&sc.rot, gv_Cannon.camTarget, sizeof(sc.rot));
   sc.pos.y = (sc.bmax.y - sc.bmin.y) * 0.8f + sc.pos.y;
   {
@@ -350,8 +350,8 @@ void ai_CannonScene(AIBLD *rec) {
   for (m = 0; m < 3; m++)
     d3if_Show(sc.obj8c[m], 0);
   d3if_Show(sc.obj8c[sc.selected], 1);
-  d3if_ShowTree(rec->object, 0);
-  he_ShowObjectInfos(rec->object, 0);
+  d3if_ShowTree(AI_BLD_VIEW(rec)->object, 0);
+  he_ShowObjectInfos(AI_BLD_VIEW(rec)->object, 0);
   d2_ClickId = -1;
   ai_CannonAxes(&sc);
   ai_ShotTable[2].id = -1;
@@ -407,8 +407,8 @@ void ai_CannonScene(AIBLD *rec) {
     d3if_Delete(sc.obj9c);
   if (sc.obj98)
     d3if_Delete(sc.obj98);
-  d3if_ShowTree(rec->object, 1);
-  he_ShowObjectInfos(rec->object, 1);
+  d3if_ShowTree(AI_BLD_VIEW(rec)->object, 1);
+  he_ShowObjectInfos(AI_BLD_VIEW(rec)->object, 1);
   for (m = 0; m < n; m++)
     d2_Objs_ptr[list[m]].disabled = 0;
   d3_SetViewport((float)(sv_ViewRectRight - sv_ViewRectLeft),

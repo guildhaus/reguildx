@@ -3587,7 +3587,7 @@ void main_EndRound(void) {
     d2_SetViewEnabled(sv_PanelForm, 1);
   if ((ai_GameFlags & GAME_SINGLE) != 0) {
     b = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
-    obj = gm_Query(b->objList, 1, 4, 0x1d);
+    obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 0x1d);
     while (obj != 0) {
       scene = obj->sceneObj;
       b = gm_BuildQuery(1, 1, obj->cart.bldId);
@@ -4116,7 +4116,7 @@ void main_SettleRound(unsigned short pl) {
         }
         kind = bt->kind;
         if (kind == 4 || kind == 0x10 || kind == 0x13) {
-          o = gm_Query(c->objList, 1, 0, 0xca);
+          o = gm_Query(AI_BLD_OBJECTS(c), 1, 0, 0xca);
           while (o != 0) {
             if (o->report.know <= 5)
               cm_SendMoveObject(c->id, -1, o->objId);
@@ -4138,14 +4138,10 @@ void main_SettleRound(unsigned short pl) {
             o = gm_QueryNext();
           }
         } else if (kind == 5) {
-          int zero = 0;
           int i;
 
-          cm_BeginFieldBlock(c, c->id);
           for (i = 0; i < 3; i++)
-            cm_AddFieldValue(4, 1, (char *)&c->credits[i].amount - cm_FieldObject,
-                             &zero);
-          cm_SendFieldValues();
+            AI_BLD_VIEW(c)->credits[i].amount = 0;
           if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
               gm_CharCash(&ai_Chars[pl]) < 160000) {
             cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_TownSlot,
@@ -4385,11 +4381,11 @@ void main_SettleRound(unsigned short pl) {
     if (gm_BuildingBalance(p, pl, sum) != 0) {
       int v;
 
-      if (sum[0xc] != 0 && (o = gm_Query(p->objList, 2, 6, 0, 0xe8)) != 0 &&
+      if (sum[0xc] != 0 && (o = gm_Query(AI_BLD_OBJECTS(p), 2, 6, 0, 0xe8)) != 0 &&
           (v = gm_SumListAmounts(o->list, ai_TownSlot)) > 0) {
         cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_TownSlot, v);
       }
-      if (sum[0xf] != 0 && (o = gm_Query(p->objList, 1, 0, 0xf0)) != 0 &&
+      if (sum[0xf] != 0 && (o = gm_Query(AI_BLD_OBJECTS(p), 1, 0, 0xf0)) != 0 &&
           (v = gm_SumListAmounts(o->list, ai_TownSlot)) > 0) {
         cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_TownSlot, v);
       }

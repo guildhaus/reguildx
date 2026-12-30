@@ -34,6 +34,11 @@ The rules:
   table `chars`.
 - `ai_Buildings` (AIBLD x 256): World, but the fields below. In f3gm.c; save: `ls_WriteBuildings`, by fields;
   netsum: table `bld`.
+- `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the
+  objects' holders, rebuilt from `ownerId` on load. In f3gm.c; save: no; netsum: `obj*` in the building's row.
+- `ai_BuildingViews` (AIBLDVIEW x 256, by the place in `ai_Buildings`): View: a building's scene object, chimney smoke
+  effect, production window scroll and a bank's offers for the machine's player. In f3gm.c; save: the offers in the
+  trailer; netsum: the offers, `prodScroll` and `smokeEffect` local in the building's row.
 - `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
   netsum: table `obj`, by objId.
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
@@ -146,9 +151,7 @@ The rules:
   as the event's id.
 - AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.
 - AICHAR the job state outside an owned business, a human's own job: View. Hashed local.
-- AIBLD `objList` (AIOBJ *): Derived. Rebuilt from `ownerId` on load.
-- AIBLD `object` (D3OBJECT *), `prodScroll`, `smokeEffect`, `travel30`: View. Not written; hashed local or not at all.
-- AIBLD a bank's `credits`: View: the machine's player's offers. The trailer; hashed local.
+- AIBLD `travel30`: World, but not written: each load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.

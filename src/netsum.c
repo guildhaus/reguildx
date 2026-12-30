@@ -165,7 +165,7 @@ static void ns_CollectObjects(void) {
       ns_WalkList(ai_Chars[i].inventory, -1, ai_Chars[i].id, &ns_CharObjs[i]);
   for (i = 0; i < AI_MAX_BUILDINGS; i++)
     if (ai_Buildings[i].type != 0)
-      ns_WalkList(ai_Buildings[i].objList, ai_Buildings[i].id, -1, &ns_BldObjs[i]);
+      ns_WalkList(AI_BLD_OBJECTS(&ai_Buildings[i]), ai_Buildings[i].id, -1, &ns_BldObjs[i]);
   qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
 }
 
@@ -538,7 +538,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
          (f3gmt.c gm_GetCreditOffers) */
       ns_Ints(r, "data", words, 3);
       ns_Local(r, 1);
-      ns_IntsAt(r, "data", 3, words + 3, 9);
+      ns_IntsAt(r, "data", 3, (const int *)AI_BLD_VIEW(b)->credits, 9);
       ns_Local(r, 0);
     } else
       ns_Ints(r, "data", words, 12);
@@ -560,8 +560,8 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   }
   /* local: the production scroll position, the chimney smoke effect */
   ns_Local(r, 1);
-  ns_Int(r, "prodScroll", b->prodScroll);
-  ns_Int(r, "smokeEffect", b->smokeEffect);
+  ns_Int(r, "prodScroll", AI_BLD_VIEW(b)->prodScroll);
+  ns_Int(r, "smokeEffect", AI_BLD_VIEW(b)->smokeEffect);
   ns_Local(r, 0);
 }
 

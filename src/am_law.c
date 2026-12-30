@@ -312,7 +312,7 @@ int ai_DecideIncomeTaxRate(AICHAR *p, int a, int *out) {
     if (t != 1 && t != 2 && t != 3 && t != 5)
       n--;
     b = gm_FirstBuilding(1);
-    o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+    o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
     m = gm_SumListAmounts(o->list, ai_TownSlot);
     if (m < (int)(amt_GetOwnedOfficePay() * 0.25f) * 3)
       n += util_Random(3) + 1;
@@ -363,7 +363,7 @@ int ai_DecideGuildTaxRate(AICHAR *p, int a, int *out) {
       if (t == 1 || t == 2 || t == 3 || t == 5)
         n--;
       b = gm_FirstBuilding(1);
-      o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
       m = gm_SumListAmounts(o->list, ai_TownSlot);
       if (m < amt_GetOwnedOfficePay() * 3)
         n += util_Random(3) + 1;
@@ -487,7 +487,7 @@ int ai_DecideOfficePayRate(AICHAR *p, int a, int *out) {
   gv_GetTableRecord(15, &d);
   ord_BuildingCapacityRatio();
   b = gm_FirstBuilding(1);
-  o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   m = gm_SumListAmounts(o->list, ai_TownSlot);
   k = amt_GetOwnedOfficePay();
   if (m < k * 3)

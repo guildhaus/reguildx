@@ -481,9 +481,9 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
   else if (ai_FallbackBuilding != 0)
     cur = ai_FallbackBuilding;
   sv_QuickJump.object = o;
-  sv_QuickJump.record = gm_Query(o->objList, 1, 1, b);
+  sv_QuickJump.record = gm_Query(AI_BLD_OBJECTS(o), 1, 1, b);
   if (o->type == gb_KONTOR)
-    sv_QuickJump.record = gm_Query(o->objList, 1, 0, ob_AUSSEN_RAUM);
+    sv_QuickJump.record = gm_Query(AI_BLD_OBJECTS(o), 1, 0, ob_AUSSEN_RAUM);
   strcpy(sv_QuickJump.contactName, c);
   sv_QuickJump.panelFlag = 1;
   if (sv_QuickJump.record == 0 || sv_QuickJump.record->id == 0) {
@@ -955,7 +955,7 @@ loaded:
         continue;
       cnt = 0;
       if (bt->kind == gt_WOHNUNG) {
-        for (obj = gm_Query(b->objList, 1, 4, 2); obj != 0;
+        for (obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); obj != 0;
              obj = gm_QueryNext())
           if (obj->id != ob_AUSSEN_RAUM) {
             if (cnt == i)
@@ -971,7 +971,7 @@ loaded:
           id = bt->treeObjects[slot] & 0x7fff;
           if ((g->type == 2 || g->type == 6) && id != 0xfd) {
             if (cnt == i) {
-              obj = gm_Query(b->objList, 1, 0, id);
+              obj = gm_Query(AI_BLD_OBJECTS(b), 1, 0, id);
               break;
             }
             cnt++;
@@ -1060,7 +1060,7 @@ void sv_UpdateGroundplan(unsigned flags) {
             bt = &ai_BTypesPtr[b->type];
             cnt = 0;
             if (bt->kind == gt_WOHNUNG) {
-              for (obj = gm_Query(b->objList, 1, 4, 2); obj != 0;
+              for (obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); obj != 0;
                    obj = gm_QueryNext())
                 if (obj->id != ob_AUSSEN_RAUM) {
                   if (cnt == i)
@@ -1075,7 +1075,7 @@ void sv_UpdateGroundplan(unsigned flags) {
                 id = bt->treeObjects[slot] & 0x7fff;
                 if ((g->type == 2 || g->type == 6) && id != 0xfd) {
                   if (cnt == i) {
-                    obj = gm_Query(b->objList, 1, 0, id);
+                    obj = gm_Query(AI_BLD_OBJECTS(b), 1, 0, id);
                     break;
                   }
                   cnt++;
@@ -1105,7 +1105,7 @@ void sv_UpdateGroundplan(unsigned flags) {
               id = bt->treeObjects[slot] & 0x7fff;
               if ((g->type == 2 || g->type == 6) && id != 0xfd) {
                 if (cnt == i) {
-                  obj = gm_Query(b->objList, 1, 0, id);
+                  obj = gm_Query(AI_BLD_OBJECTS(b), 1, 0, id);
                   break;
                 }
                 cnt++;
@@ -1733,14 +1733,14 @@ int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
   D3VECTOR4 pos;
 
   dst = g->scene;
-  if (o->object != 0) {
+  if (AI_BLD_VIEW(o)->object != 0) {
     if (dst == 0)
       return 0;
-    door = d3_FindObject((o)->object, 0x100, 0, "dummy_TUER");
+    door = d3_FindObject(AI_BLD_VIEW((o))->object, 0x100, 0, "dummy_TUER");
     if (door != 0)
       d3_PointToWorld(door, &door->pos, &pos.v);
     else
-      d3_PointToWorld((D3OBJECT *)(o)->object, &((D3OBJECT *)(o)->object)->pos,
+      d3_PointToWorld((D3OBJECT *)AI_BLD_VIEW((o))->object, &((D3OBJECT *)AI_BLD_VIEW((o))->object)->pos,
                       &pos.v);
     if (ch_InTown(dst) && d3_VecEqual(&dst->obj->pos, &pos.v, 750.0f) != 0 && dst->actions == 0)
       return 1;
@@ -1763,16 +1763,16 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
   if (ai_BTypesPtr[o->type].kind == gt_MARKTPLATZ)
     r = 1950.0f;
   dst = g->sceneObj;
-  if (o->object != 0) {
+  if (AI_BLD_VIEW(o)->object != 0) {
     if (dst == 0)
       return 0;
     if (dst->scene == &d3_Scenes_afa5[0]) {
-      door = d3_FindObject((o)->object, 0x100, 0, "dummy_TUER");
+      door = d3_FindObject(AI_BLD_VIEW((o))->object, 0x100, 0, "dummy_TUER");
       if (door != 0)
         d3_PointToWorld(door, &door->pos, &pos.v);
       else {
-        d3_PointToWorld((D3OBJECT *)(o)->object,
-                        &((D3OBJECT *)(o)->object)->pos, &pos.v);
+        d3_PointToWorld((D3OBJECT *)AI_BLD_VIEW((o))->object,
+                        &((D3OBJECT *)AI_BLD_VIEW((o))->object)->pos, &pos.v);
         r = 3250.0f;
       }
       if (d3_VecEqual(&dst->obj->pos, &pos.v, r) != 0)
@@ -3179,7 +3179,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
   const float *ax = (const float *)&d3_ZAxis;
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 
-  obj = b->object;
+  obj = AI_BLD_VIEW(b)->object;
   d3t_GetHeightRange(obj, &lo, &hi);
   d3_MatTranspose(&d3_pCamera->matrix, &rot);
   vx = ax[0] * -600.0f;
@@ -3234,7 +3234,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
     rec->camRot.z = dir.z;
   }
   sv_PickedObject = b;
-  sv_SelectedModel = b->object;
+  sv_SelectedModel = AI_BLD_VIEW(b)->object;
 }
 
 /* 0x527bb0, puts the camera directly 600 units back along its view from the building b's 3D object (its centre,
@@ -3256,7 +3256,7 @@ void sv_CameraToObject(AIBLD *b) {
   const float *ax = (const float *)&d3_ZAxis;
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 
-  obj = b->object;
+  obj = AI_BLD_VIEW(b)->object;
   d3t_GetHeightRange(obj, &lo, &hi);
   d3_MatTranspose(&d3_pCamera->matrix, &rot);
   vx = ax[0] * -600.0f;
@@ -3304,7 +3304,7 @@ void sv_CameraToObject(AIBLD *b) {
     rec->camRot.z = dir.z;
   }
   sv_PickedObject = b;
-  sv_SelectedModel = b->object;
+  sv_SelectedModel = AI_BLD_VIEW(b)->object;
 }
 /* 0x527e90, moves the camera (animated, d3t_PlaceObjectV) to 600 units back along its view from the 3D object
    m, like sv_FlyCameraToObject for a bare object: no stored view, no selection */
@@ -3387,7 +3387,7 @@ char sv_CreateBannerCB(D3OBJECT *part, void *arg) {
     rot.y = 0;
     rot.z = 0;
     d3_PointToWorld(part, &part->pos, &pos.v);
-    o = d3_CreateObject(b->object, &pos.v, &rot, "sp_WIMPEL");
+    o = d3_CreateObject(AI_BLD_VIEW(b)->object, &pos.v, &rot, "sp_WIMPEL");
     rot.x = 0;
     rot.y = 3.1415927f;
     rot.z = 0;
@@ -3428,16 +3428,16 @@ void sv_CreateBanners(AIBLD *b) {
   char c;
 
   bld = b;
-  m = bld->object;
+  m = AI_BLD_VIEW(bld)->object;
   if (m != 0 && bld->owner != 0xffff) {
     c = ai_Chars[bld->owner].kind;
     if (c == 6 || c == 7 || c == 5) {
       if ((m->state & 1) == 0) {
         save = m->next;
         m->next = 0;
-        d3_ForEachObject(d3_DefaultScene, bld->object, 0x100, sv_CreateBannerCB,
+        d3_ForEachObject(d3_DefaultScene, AI_BLD_VIEW(bld)->object, 0x100, sv_CreateBannerCB,
                          b);
-        bld->object->next = save;
+        AI_BLD_VIEW(bld)->object->next = save;
         return;
       }
       d3_ForEachObject(d3_DefaultScene, m, 0x100, sv_CreateBannerCB, b);
@@ -3460,8 +3460,8 @@ void sv_ColourBanners(int c) {
   ch = &ai_Chars[c];
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (b = gm_BuildQuery(1, 4, c); b != 0; b = gm_BuildNext()) {
-    if (b->object != 0)
-      d3_ForEachObject(d3_DefaultScene, b->object, 0x340, sv_ColourBannerCB, b);
+    if (AI_BLD_VIEW(b)->object != 0)
+      d3_ForEachObject(d3_DefaultScene, AI_BLD_VIEW(b)->object, 0x340, sv_ColourBannerCB, b);
   }
   for (o = gm_Query(0, 3, 7, 3, c, 4, 0x1d); o != 0; o = gm_QueryNext()) {
     m = o->sceneObj;
@@ -3491,27 +3491,27 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   D3VECTOR4 pos;
 
   season = gm_ClockSeason(&ai_Clock);
-  if (ai_BTypesPtr[b->type].kind != gt_KIRCHE && b->object != 0) {
+  if (ai_BTypesPtr[b->type].kind != gt_KIRCHE && AI_BLD_VIEW(b)->object != 0) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
           ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
         job = he_EventOf(ai_Chars[i].job);
         if (job == 0 || job->argc8 == 0) {
-          if (b->smokeEffect != -1)
+          if (AI_BLD_VIEW(b)->smokeEffect != -1)
             return;
           if (!((float)ai_Clock.hour >= gm_DayStartHours[season] &&
                 (float)ai_Clock.hour < gm_DayEndHours[season]))
             return;
           scene = d3_CurrentScene;
           d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-          d = d3_FindObject(b->object, 0x100, 0, "dummy_RAUCH_0");
+          d = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_RAUCH_0");
           if (d != 0 &&
               (e = evt_Load("effekte\\Schornstein_dunkel.esc")) != 0) {
             d3_PointToWorld(d, &d->pos, &pos.v);
             if (evt_RunScriptArgs(e, 3, (int)pos.x, (int)pos.y, (int)pos.z) !=
                 0)
-              b->smokeEffect = e->id;
+              AI_BLD_VIEW(b)->smokeEffect = e->id;
             e->group = 0;
           }
           d3if_SelectScene(scene, 1);
@@ -3520,11 +3520,11 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
         break;
       }
     }
-    if (b->smokeEffect != -1) {
-      e = evt_FindById(b->smokeEffect);
+    if (AI_BLD_VIEW(b)->smokeEffect != -1) {
+      e = evt_FindById(AI_BLD_VIEW(b)->smokeEffect);
       if (e != 0)
         evt_Stop(e);
-      b->smokeEffect = -1;
+      AI_BLD_VIEW(b)->smokeEffect = -1;
     }
   }
 }
@@ -3558,15 +3558,15 @@ void sv_RemoveBanners(AIBLD *bld) {
   D3OBJECT *m;
   D3OBJECT *save;
 
-  m = bld->object;
+  m = AI_BLD_VIEW(bld)->object;
   if (m != 0) {
     memset(&list, 0, sizeof(list));
     if ((m->state & 1) == 0) {
       save = m->next;
       m->next = 0;
-      d3_ForEachObject(d3_DefaultScene, bld->object, 0x40, sv_CollectBannerCB,
+      d3_ForEachObject(d3_DefaultScene, AI_BLD_VIEW(bld)->object, 0x40, sv_CollectBannerCB,
                        &list);
-      bld->object->next = save;
+      AI_BLD_VIEW(bld)->object->next = save;
     } else
       d3_ForEachObject(d3_DefaultScene, m, 0x40, sv_CollectBannerCB, &list);
     i = 0;
@@ -4197,8 +4197,8 @@ void sv_UpdatePanel(void) {
   if (ai_GameState == 0)
     return;
   if (sv_PickedObject != 0 &&
-      gm_Query(sv_PickedObject->objList, 2, 6, 0, ob_LAGERFLAECHE) == 0 &&
-      gm_Query(sv_PickedObject->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN) == 0)
+      gm_Query(AI_BLD_OBJECTS(sv_PickedObject), 2, 6, 0, ob_LAGERFLAECHE) == 0 &&
+      gm_Query(AI_BLD_OBJECTS(sv_PickedObject), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN) == 0)
     d2_SetObjEnabled(sv_PanelTransportBtn, 0);
   else
     d2_SetObjEnabled(sv_PanelTransportBtn, 1);
@@ -4210,7 +4210,7 @@ void sv_UpdatePanel(void) {
       if (sv_PanelShown == 0)
         perms = gm_PermissionBits(ai_PlayerId, ai_FallbackBuilding, 0, 0);
       else {
-        room = gm_Query(ai_FallbackBuilding->objList, 1, 0,
+        room = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 1, 0,
                         ai_PanelRoom(ai_FallbackBuilding));
         perms = gm_PermissionBits(ai_PlayerId, 0, room, 0);
       }
@@ -4469,9 +4469,9 @@ void sv_HoverPick(void) {
         strncmp(ai_PickedObject->name, "contact_gate_", 0xd) == 0) {
       strcpy(goods, ai_PickedObject->name + 0x10);
       if (ai_FallbackBuilding != 0)
-        it = gm_Query(b->objList, 1, 4, 6);
+        it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 6);
       else
-        it = gm_Query(b->objList, 1, 4, 2);
+        it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
       for (; it != 0; it = gm_QueryNext()) {
         g = &ai_Goods[it->id];
         if (strcmpi(goods, g->name) == 0)
@@ -4480,7 +4480,7 @@ void sv_HoverPick(void) {
       if (it != 0)
         sv_HoverContact = it;
       else if (ai_FallbackBuilding != 0)
-        sv_HoverContact = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+        sv_HoverContact = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
       if (sv_HoverContact != 0) {
         sv_PanelPerms = gm_PermissionBits(ai_PlayerId, b, sv_HoverContact, 0);
         if ((sv_PanelPerms & 1) != 0) {
@@ -4999,7 +4999,7 @@ void sv_SendSelectedToBuilding(void) {
               }
             }
           } else {
-            room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
+            room = gm_Query(AI_BLD_OBJECTS(sv_ClickedBuildingObj), 1, 0, ob_STADTWACHE_WACHZIMMER);
             for (k = 0; k < 4; k++) {
               if (sent.patrolGuards[k] == (int)c->netId) {
                 sent.patrolGuards[k] = -1;
@@ -5027,7 +5027,7 @@ void sv_SendSelectedToBuilding(void) {
         if (n > 3)
           done = 1;
       } else {
-        room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
+        room = gm_Query(AI_BLD_OBJECTS(sv_ClickedBuildingObj), 1, 0, ob_STADTWACHE_WACHZIMMER);
         for (k = 0; k < 4; k++) {
           if (sent.patrolGuards[k] == (int)c->netId) {
             sent.patrolGuards[k] = -1;
@@ -5594,9 +5594,9 @@ void sv_DrawGateName(D3OBJECT *part) {
     return;
   strcpy(name, part->name + 0x10);
   if (ai_FallbackBuilding != 0)
-    it = gm_Query(b->objList, 1, 4, 6);
+    it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 6);
   else
-    it = gm_Query(b->objList, 1, 4, 2);
+    it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
   for (; it != 0; it = gm_QueryNext()) {
     g = &ai_Goods[it->id];
     if (strcmpi(name, g->name) == 0) {
@@ -5606,7 +5606,7 @@ void sv_DrawGateName(D3OBJECT *part) {
   }
   if (ai_FallbackBuilding == 0)
     return;
-  obj = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+  obj = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
 found:
   if (obj == 0)
     return;
@@ -5667,11 +5667,11 @@ void sv_DrawItemNames(void) {
   } else {
     if (ai_FallbackBuilding == 0)
       return;
-    q = gm_Query(ai_FallbackBuilding->objList, 1, 0, ob_AUSSEN_RAUM);
+    q = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 1, 0, ob_AUSSEN_RAUM);
     if (q != 0)
       list = q->list;
     else
-      list = ai_FallbackBuilding->objList;
+      list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   }
   d2_SetFont(0x54);
   for (q = gm_Query(list, 1, 5); q != 0; q = gm_QueryNext()) {
@@ -5687,7 +5687,7 @@ void sv_DrawItemNames(void) {
   if (sv_PanelShown != 0)
     list = sv_PanelShown->list;
   else if (ai_FallbackBuilding != 0)
-    list = ai_FallbackBuilding->objList;
+    list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   for (q = gm_Query(list, 2, 5, 6); q != 0; q = gm_QueryNext()) {
     g = &ai_Goods[q->id];
     if (q->obj != 0 && (g->type == 6 || g->type == 2) &&

@@ -338,7 +338,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
     bld = ai_FallbackBuilding;
   type = &ai_BTypesPtr[ai_PlayerBuilding->type];
   if (bld != 0)
-    for (o = gm_Query(bld->objList, 1, 0, ob_WEIHPLAKETTE_1); o != 0; o = gm_QueryNext())
+    for (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WEIHPLAKETTE_1); o != 0; o = gm_QueryNext())
       if (o->report.bld != target->id)
         reports[n++] = o;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_GEB_SPIONAGE); ev != 0;
@@ -475,7 +475,7 @@ void ai_SpyReportsWindow(AIBLD *bld) {
       d2_SetForm(win, 2);
       io_PrintText((intptr_t)"$C");
       n = 0;
-      for (o = gm_Query(bld->objList, 1, 0, ob_WEIHPLAKETTE_1); o != 0 && n < 8;
+      for (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WEIHPLAKETTE_1); o != 0 && n < 8;
            o = gm_QueryNext()) {
         target = gm_BuildQuery(1, 1, o->report.bld);
         if (target != 0 && target->owner != 0xffff)
@@ -1654,11 +1654,11 @@ void ai_CityWatchListener(AIBLD *bld, AIOBJ *room) {
                                       txt_Ptrs[TXT_OBJ_PERSONALBUCH_NAME], 0xc);
       meister = sv_RegisterNamePlate("ob_MEISTERBRIEF",
                                      txt_Ptrs[TXT_OBJ_MEISTERBRIEF_NAME], 0x16);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_ZOLLKASSE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZOLLKASSE) != 0)
         zoll = sv_RegisterNamePlate(
             "ob_ZOLLKASSE",
             txt_Ptrs[TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_INFOZEILE], 0x16);
-      else if (gm_Query(bld->objList, 2, 6, 0, ob_ZOLLKASSE_MIT_GEHEIMFACH) != 0)
+      else if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZOLLKASSE_MIT_GEHEIMFACH) != 0)
         zoll = sv_RegisterNamePlate(
             "ob_ZOLLKASSE_MIT_GEHEIMFACH",
             txt_Ptrs[TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_INFOZEILE], 0x16);

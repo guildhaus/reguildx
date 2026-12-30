@@ -636,7 +636,7 @@ int ai_TokenCityTreasury(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   b = gm_FirstBuilding(1);
   if (b == 0)
     return 0;
-  o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   if (o == 0)
     return 0;
   for (o = gm_Query(o->list, 1, 5); o != 0; o = gm_QueryNext()) {
@@ -1123,7 +1123,7 @@ int ai_CommandCityTreasury(HSTLIST *row, int slot, char *fmt) {
       bld = gm_FirstBuilding(1);
       if (bld == 0)
         return 0;
-      o = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
+      o = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STADTKASSE);
       if (o == 0)
         return 0;
       for (g = gm_Query(o->list, 1, 5); g != 0; g = gm_QueryNext()) {
@@ -1159,7 +1159,7 @@ int ai_CommandWealthTax(HSTLIST *row, int slot, char *fmt) {
   bld = gm_FirstBuilding(1);
   if (bld == 0)
     return 0;
-  o = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STADTKASSE);
   if (o == 0)
     return 0;
   if (*fmt != '-')

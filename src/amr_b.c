@@ -381,7 +381,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       id = 0x15;
     else
       id = k == 3 ? 0x17 : 0x14;
-    if (!gm_Query(p->residence->objList, 1, 0, id)) {
+    if (!gm_Query(AI_BLD_OBJECTS(p->residence), 1, 0, id)) {
       AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
@@ -563,7 +563,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       id = 0x15;
     else
       id = k == 3 ? 0x17 : 0x14;
-    if (!gm_Query(p->residence->objList, 1, 0, id)) {
+    if (!gm_Query(AI_BLD_OBJECTS(p->residence), 1, 0, id)) {
       AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
@@ -714,7 +714,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (p->kind == AICHAR_CITIZEN) {
     if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
       return 0;
-  } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_HINTERZIMMER)) {
+  } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_HINTERZIMMER)) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 2;
@@ -959,7 +959,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     bld = gm_FindBuildingById(o2->ref);
     if (!bld)
       return 0;
-    if (gm_Query(bld->objList, 1, 0, o1->ref))
+    if (gm_Query(AI_BLD_OBJECTS(bld), 1, 0, o1->ref))
       return 0;
     t = &ai_BTypesPtr[bld->type];
     for (i = 0; i < t->objCount; i++)
@@ -967,10 +967,10 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         break;
     if (i >= t->objCount)
       return 0;
-    if (t->treeNeeds[i][0] && !gm_Query(bld->objList, 1, 0, t->treeNeeds[i][0]))
+    if (t->treeNeeds[i][0] && !gm_Query(AI_BLD_OBJECTS(bld), 1, 0, t->treeNeeds[i][0]))
       return 0;
     k = t->treeNeeds[i][1];
-    if (k && !gm_Query(bld->objList, 1, 0, k))
+    if (k && !gm_Query(AI_BLD_OBJECTS(bld), 1, 0, k))
       return 0;
   } else if (o2->kind == 7) {
     c = gm_FindChar(o2->ref);
@@ -1078,7 +1078,7 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 0;
   t = &ai_BTypesPtr[bld->type];
   n = 0;
-  for (o = gm_Query(bld->objList, 1, 4, 2); o; o = gm_QueryNext())
+  for (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 4, 2); o; o = gm_QueryNext())
     if (o->id != ob_AUSSEN_RAUM)
       n++;
   if (n >= t->maxRooms)
@@ -1901,7 +1901,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (p->kind == AICHAR_CITIZEN) {
       if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
         return 0;
-    } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_HINTERZIMMER)) {
+    } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_HINTERZIMMER)) {
       s1.kind = 2;
       s1.ref = 0x14;
       s1.arg = 1;
@@ -2057,7 +2057,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       if (p->kind == AICHAR_CITIZEN) {
         if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
           return 0;
-      } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_HINTERZIMMER)) {
+      } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_HINTERZIMMER)) {
         s1.kind = 2;
         s1.ref = 0x14;
         s1.arg = 1;
@@ -2196,7 +2196,7 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
   rank = 2;
   if (b == 0)
     return 0;
-  o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   if (o == 0)
     return 0;
   cm_SendMoveGoodsUnchecked(o->objId, p->netId, 0, 16000);
@@ -3562,7 +3562,7 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
   b = gm_BuildQuery(1, 1, s1->ref);
   if (b == 0 || b->owner == 0xffff)
     return 0;
-  o = gm_Query(b->objList, 2, 6, 0, ob_KIRCHE_BEICHTSTUHLRAUM);
+  o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_KIRCHE_BEICHTSTUHLRAUM);
   if (s2->kind == 0x12) {
     n = s1->arg2;
     d = (int)((float)n / log10(n));
@@ -3656,7 +3656,7 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (p->kind == AICHAR_CITIZEN) {
       if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
         return 0;
-    } else if (!gm_Query(p->residence->objList, 2, 6, 0, ob_BIBLIOTHEK)) {
+    } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_BIBLIOTHEK)) {
       s1.kind = 2;
       s1.ref = 0x15;
       s1.arg = 1;
@@ -3752,7 +3752,7 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         /* kind 3 only with flag 4 */
         if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
           return 0;
-      } else if (gm_Query(p->residence->objList, 2, 6, 0, ob_BIBLIOTHEK) == 0) {
+      } else if (gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
         s1.kind = 2;
         s1.ref = 0x15;
@@ -3817,7 +3817,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         /* kind 3 only with flag 4 */
         if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
           return 0;
-      } else if (gm_Query(p->residence->objList, 2, 6, 0, ob_BIBLIOTHEK) == 0) {
+      } else if (gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
         s1.kind = 2;
         s1.ref = 0x15;
@@ -4015,7 +4015,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   b = gm_FirstBuilding(1);
   if (b == 0)
     return 0;
-  o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
   ord_GetStatistics(&d);
   rec = ai_Buildings;
@@ -4217,7 +4217,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   gm_FindById(&y, 0, 0, x);
   if (y == 0)
     return 0;
-  o = gm_Query(y->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(y), 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
   if (!(y->marks & AIBLD_FL_REPAIR) && y->condition < util_Random(0x40) + 0x25) {
     s1.kind = 4;
@@ -4456,7 +4456,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   b = gm_FirstBuilding(1);
   if (b == 0)
     return 0;
-  o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
   if (money < (util_Random(3000) + 1000) * 32)
     return 0;
@@ -4980,7 +4980,7 @@ int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   while (n < 4 && i != 0) {
     b = &ai_Buildings[j];
     if (b->type == gb_GASTHAUS && b->owner != 0xffff && b->owner != p->id) {
-      o = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
       if (o != 0) {
         bl[n] = b;
         ob[n] = o;
@@ -5581,7 +5581,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     bl = gm_BuildQuery(1, 5, gt_ZUNFTHAUS_TISCHLER);
   if (bl == 0)
     return 0;
-  o = gm_Query(bl->objList, 2, 6, 0, ob_ZUNFTKASSE);
+  o = gm_Query(AI_BLD_OBJECTS(bl), 2, 6, 0, ob_ZUNFTKASSE);
   money = gm_SumListAmounts(o->list, ai_TownSlot);
   lvl = bl->condition;
   credit = 0;

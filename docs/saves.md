@@ -24,16 +24,15 @@ A save must bring the shared world back alike on every machine (docs/lockstep.md
   one whose block ends early leaves the missing parts at those defaults.
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL2` as the file's last 12 bytes, so that a reader finds it from the end
-  (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's
-  header fields (name, worth and the rest `main.c` reads for the join), the building and room its view showed, every
-  player record's camera and odds of the dice and poker games (`AIPLAYERREC.duelBias`, `tavernChance`, `pokerChance`,
-  which only the player's own machine sets), each building's room its panel shows (lc.c `ai_PanelRoom`; the original
-  kept it in `AIBLD.mainRoom`, which the port leaves to shared code), the banks' offers (`AIBLD.credits`, kept for the
-  machine's player, f3gmt.c `gm_GetCreditOffers`), the shown camera, the quick list's function keys, the message
-  boxes (`HE_MESSAGEBOX`, made only where their player plays) and rand()'s state, which the presentation and the
-  machine's other own draws move on it alone. A load reads the save whole first and lays the trailer over the shared
-  part; a save without one loads as written, and one with a `RGXLOCL1` trailer takes rand()'s state from the shared
-  part.
+  (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header
+  fields (name, worth and the rest `main.c` reads for the join), the building and room its view showed, every player
+  record's camera and odds of the dice and poker games (`AIPLAYERREC.duelBias`, `tavernChance`, `pokerChance`, which
+  only the player's own machine sets), each building's room its panel shows (lc.c `ai_PanelRoom`; the original kept it
+  in `AIBLD.mainRoom`, which the port leaves to shared code), the banks' offers (`AIBLDVIEW.credits`, kept for the
+  machine's player, f3gmt.c `gm_GetCreditOffers`), the shown camera, the quick list's function keys, the message boxes
+  (`HE_MESSAGEBOX`, made only where their player plays) and rand()'s state, which the presentation and the machine's
+  other own draws move on it alone. A load reads the save whole first and lays the trailer over the shared part; a save
+  without one loads as written, and one with a `RGXLOCL1` trailer takes rand()'s state from the shared part.
 
 The upgrade effect's mark lives in f3init.c's table while the game runs (`init_MarkUpgrade`); the save writes it into
 flags13 (0xa0) as the original did, and a load moves it back out.

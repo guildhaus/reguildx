@@ -1361,7 +1361,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   int x;
 
   kinds[2] = ob_LEICHENHEMD;
-  res = gm_Query(rec->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  res = gm_Query(AI_BLD_OBJECTS(rec), 2, 6, 0, ob_LAGERFLAECHE);
   type = &ai_BTypesPtr[rec->type];
   if (type->kind == gt_ZIGEUNERLAGER) {
     kinds[0] = ob_WEIDENHOLZ;
@@ -2606,7 +2606,7 @@ void ai_GraveyardTradeContact(AIBLD *rec) {
       else if (ai_ClickedObject == c3)
         ai_HelperBook(rec, "ob_GEHILFENBUCH");
       else if (ai_ClickedObject == c4)
-        ai_StorageWindow(rec, rec->objList);
+        ai_StorageWindow(rec, AI_BLD_OBJECTS(rec));
     }
   }
 }
@@ -2635,7 +2635,7 @@ int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
 
   txt_Format(line, TXT_MN_GEHILFEN_VERBESSERN_ACTION, ch->id);
   if (sv_MessageBox((intptr_t)line, 1) != 0) {
-    obj = gm_Query(rec->objList, 1, 0, ob_NEKROMANTENTURM);
+    obj = gm_Query(AI_BLD_OBJECTS(rec), 1, 0, ob_NEKROMANTENTURM);
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_FRIEDHOF_TRAINIEREN;
     msg.flags = 1;

@@ -178,10 +178,8 @@ _Static_assert(sizeof(he_Evts) == HE_ALL_EVENTS * sizeof(he_Evts[0]), "he_Evts")
 #endif
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
 #define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */
-#define AI_MAX_BUILDINGS 256
 extern AICHAR ai_Chars[AI_MAX_CHARS]; /* 0x770b80, the characters */
 extern AIBTYPE *ai_BTypesPtr;   /* 0x7e3f30, the building types */
-extern AIBLD ai_Buildings[AI_MAX_BUILDINGS]; /* the buildings */
 #define AI_OBJECT_TYPES 0x2dc /* the port's: ai_Goods' entries, the records of Data/A_Obj.dat (f3gmt.c gm_LoadTables) */
 #define AI_MAX_OBJECTS 0x5008 /* the port's: ai_Objects' entries (f3gmt.c gm_LoadTables allocates them) */
 extern AIGOOD

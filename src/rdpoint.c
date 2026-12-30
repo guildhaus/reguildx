@@ -28,16 +28,16 @@ int rd_DoorPos(D3VECTOR *pos) {
   n = 0;
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
+    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && AI_BLD_VIEW(b)->object != 0)
       bs[(unsigned short)n++] = b;
     b = gm_BuildNext();
   }
   b = bs[util_Random(n)];
-  o = d3_FindObject(b->object, 0x300, 0, "dummy_TUER");
+  o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x300, 0, "dummy_TUER");
   if (o != 0)
     d3_PointToWorld(o, &o->pos, pos);
   else
-    d3_PointToWorld(b->object, &b->object->pos, pos);
+    d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, pos);
   return 1;
 }
 /* 0x4bc390, n points pts near pos (a free cell within -4..5 cells, else pos's cell); returns n */

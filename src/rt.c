@@ -170,7 +170,7 @@ int rt_PutRouteMark(LCMAPWIN *win, int cart, RTPOINT *list, RTPOINT *p) {
   b = gm_FindBuildingById(p->buildingId);
   if (b == 0)
     return -1;
-  d3_PointToWorld(b->object, &b->object->pos, &pos.v);
+  d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &pos.v);
   if (!d3_GetHeightAt(hmap, &pos.v, &mark.cellX, &mark.cellZ, &y))
     return -1;
   ai_MapCellToScreen(&mark, originX, originY);
@@ -225,7 +225,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
   d2_GetWinObj(w, 4, io_PrintText(TXT_BUTTON_WEITER));
   d2_SetForm(w, 2);
   if (t->kind == gt_KONTOR) {
-    store = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
     n = 0;
     if (store != 0) {
       for (item = gm_Query(store->list, 1, 5); item != 0;
@@ -244,7 +244,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
     }
     gm_KindObjNum = (unsigned short)n;
   } else if (t->kind == gt_LAGERHAUS) {
-    store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
     n = 0;
     if (store != 0) {
       for (item = gm_Query(store->list, 1, 5); item != 0;
@@ -264,7 +264,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
     gm_KindObjNum = (unsigned short)n;
   } else {
     gm_BuildKindObjects(b);
-    store = gm_Query(b->objList, 2, 0, ob_POTENTIAL, 6);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_POTENTIAL, 6);
     n = 0;
     for (i = 0; i < gm_KindObjNum; i++) {
       item = gm_Query(store->list, 1, 0, gm_KindObjs[n]);
@@ -414,7 +414,7 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
     o = sv_AddPanelButton(0, y,
                           txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MARKTSTAND + i]);
     tabs[i] = o;
-    d2_Objs_ptr[o].user = gm_Query(b->objList, 2, 6, 0, kinds[i]);
+    d2_Objs_ptr[o].user = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, kinds[i]);
     d2_RadioAdd(g, o);
   }
   d2_RadioSelect(g, 0);
@@ -432,7 +432,7 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
       if (s != 0)
         s = gm_Query(s->list, 1, 0, ob_POTENTIAL);
       else
-        s = gm_Query(b->objList, 1, 0, ob_POTENTIAL);
+        s = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
       if (s != 0) {
         for (e = gm_Query(s->list, 1, 5); e != 0; e = gm_QueryNext(), n++) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, e->id + 0xdf,

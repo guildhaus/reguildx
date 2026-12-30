@@ -549,7 +549,7 @@ int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
     ok = 1;
     bt = &ai_BTypesPtr[b->type];
     for (j = 0; j < 0x40 && bt->treeObjects[j] != 0; j++) {
-      if (!gm_Query(b->objList, 2, 6, 0, bt->treeObjects[j] & 0x7fff)) {
+      if (!gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, bt->treeObjects[j] & 0x7fff)) {
         ok = 0;
         break;
       }

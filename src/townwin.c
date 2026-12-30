@@ -268,7 +268,7 @@ void ai_GuildCashWindow(AIBLD *bld) {
   int money;
   int win;
 
-  room = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
+  room = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(room->list, ai_TownSlot);
   win = d2_OpenForm(0, 0, "locations\\zunfthaus\\gildenkasse");
   d2_CentreViewWindows(win);
@@ -366,7 +366,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
 
   me = &ai_Chars[ai_PlayerId];
   worth = gm_CharCash(me);
-  cash = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+  cash = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   bought = 0;
   if (worth < 16000) {
     char text[0x100];
@@ -721,7 +721,7 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   payBtn = -1;
   text = 0;
   type = &ai_BTypesPtr[bld->type];
-  box = gm_Query(bld->objList, 2, 6, 0, ob_ZUNFTKASSE);
+  box = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZUNFTKASSE);
   cash = gm_SumListAmounts(box->list, ai_TownSlot);
   worth = gm_CharCash(&ai_Chars[ai_PlayerId]);
   if (type->kind == gt_ZUNFTHAUS_PARFUMEURE && ai_Chars[ai_PlayerId].secondOffice == 0x1e)
@@ -1227,7 +1227,7 @@ void ai_DonationWindow(AIBLD *bld) {
   cancelBtn = giveBtn = slider = -1;
   if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_PlayerId)
     return;
-  box = gm_Query(bld->objList, 2, 6, 0, ob_SPENDENKAESTCHEN);
+  box = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_SPENDENKAESTCHEN);
   if (box == 0)
     return;
   total = (float)(max(gm_GetWorth(ai_PlayerId), 1) +
@@ -1728,7 +1728,7 @@ void ai_SermonWindow(AIBLD *bld) {
   payBtn = 0;
   if (bld == 0 || bld->owner == 0xffff || bld->owner != ai_PlayerId)
     return;
-  sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
+  sermon = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
   if (sermon == 0) {
     settings.sermon.text1 = -1;
     settings.sermon.text2 = -1;
@@ -1769,7 +1769,7 @@ void ai_SermonWindow(AIBLD *bld) {
     if (d3_Time - lastTime > 100 && state != 3) {
       lastTime = d3_Time;
       changed = 1;
-      sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
+      sermon = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
       if (sermon != 0 && bld->owner == ai_PlayerId) {
         if (sermon->sermon.enabled == 0) {
           state = 0;
@@ -1868,7 +1868,7 @@ void ai_SermonWindow(AIBLD *bld) {
         cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
         txt_Format(title, TXT_MN_GOTTESDIENST_INIT_KANZEL_KEIN_THEMA_JA);
         priest = ai_AmountMenu(&cfg, title, 0, 0);
-        sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
+        sermon = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
         if (priest != 0 && (int)priest->netId != -1 && sermon != 0) {
           text1 = util_Random(8);
           text2 = util_Random(8);
@@ -1952,7 +1952,7 @@ void ai_ProductionWriteContact(AIBLD *building, AIOBJ *room) {
       if (ai_ClickedObject == personalbuch)
         ai_PersonnelBook(building, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(building, building->objList);
+        ai_StorageWindow(building, AI_BLD_OBJECTS(building));
       else if (ai_ClickedObject == schreiben)
         ai_ProductionWindow(building);
       else if (ai_ClickedObject == transport)
@@ -1989,7 +1989,7 @@ void ai_ChurchListener(AIBLD *building, AIOBJ *room) {
                                txt_Ptrs[TXT_MN_BESITZERTAUFE_INFOZEILE], 0x16);
     }
     if (building->owner != ai_PlayerId && building->owner != 0xffff) {
-      confessionRoom = gm_Query(building->objList, 2, 6, 0, ob_KIRCHE_BEICHTSTUHLRAUM);
+      confessionRoom = gm_Query(AI_BLD_OBJECTS(building), 2, 6, 0, ob_KIRCHE_BEICHTSTUHLRAUM);
       if (confessionRoom != 0)
         beichtstuhl =
             sv_RegisterNamePlate("ob_KIRCHE_BEICHTSTUHLRAUM",
@@ -2058,7 +2058,7 @@ void ai_DungeonPlanWindow(AIBLD *bld) {
   int n = 0;
   int i;
 
-  room = gm_Query(bld->objList, 1, 0, ob_GEFAENGNIS_ZELLE);
+  room = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_GEFAENGNIS_ZELLE);
   if (room == 0)
     return;
   win = d2_OpenForm(0, 0, "locations\\kerker\\kerkerplan");

@@ -1336,7 +1336,7 @@ void gv_CheckRankUp(unsigned i) {
     bld = gm_BuildQuery(rank, 5, gt_RATHAUS);
     if (bld == 0)
       return;
-    item = gm_Query(bld->objList, 2, 6, 0, ob_RATHAUS_SEKRETARIAT);
+    item = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_RATHAUS_SEKRETARIAT);
     if (item == 0)
       return;
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_CITIZENSHIP_DUE, 0);

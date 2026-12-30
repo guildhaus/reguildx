@@ -256,9 +256,9 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   }
   d2_LastWindow = m->screen;
   for (i = 0; i < m->nMarks; i++) {
-    if (m->marks[i].bld->object != 0) {
+    if (AI_BLD_VIEW(m->marks[i].bld)->object != 0) {
       bld = m->marks[i].bld;
-      d3_PointToWorld(bld->object, &bld->object->pos, &pos.v);
+      d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &pos.v);
       d3_GetHeightAt(hm, &pos.v, &x, &y, &py);
       m->marks[i].cellX = x;
       m->marks[i].cellZ = y;
@@ -424,8 +424,8 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   if ((bld = ai_PlayerBuilding) == 0 && (bld = ai_FallbackBuilding) == 0 &&
       obj == 0)
     return;
-  if (bld != 0 && bld->object != 0)
-    d3_PointToWorld(bld->object, &bld->object->pos, &pos.v);
+  if (bld != 0 && AI_BLD_VIEW(bld)->object != 0)
+    d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &pos.v);
   else
     d3_PointToWorld(obj, &obj->pos, &pos.v);
   d3_GetHeightAt(hm, &pos.v, &x, &y, &py);

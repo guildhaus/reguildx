@@ -282,7 +282,7 @@ void ai_ProductionContact(AIBLD *building, AIOBJ *arg) {
     }
     if ((click = ai_ClickedObject) != 0) {
       if (click == lager) {
-        ai_StorageWindow(building, building->objList);
+        ai_StorageWindow(building, AI_BLD_OBJECTS(building));
       } else if (click == schn) {
         ai_ProductionWindow(building);
       } else if (click == trans) {

@@ -1216,7 +1216,7 @@ void ai_HookChapter3Intro(int arg) {
   r = gm_BuildQuery(1, 5, gt_SCHMIEDE);
   if (!r)
     return;
-  q = gm_Query(r->objList, 1, 0, ob_SCHMIEDE_ARBEITSRAUM);
+  q = gm_Query(AI_BLD_OBJECTS(r), 1, 0, ob_SCHMIEDE_ARBEITSRAUM);
   if (!q)
     return;
   sv_SelectPanelObject(r, q->objId, "");
@@ -1240,7 +1240,7 @@ void ai_HookChapter5Intro(int arg) {
   r = gm_BuildQuery(2, 5, gt_WOHNUNG, 4, ai_PlayerId);
   if (!r)
     return;
-  q = gm_Query(r->objList, 1, 0, ob_ARBEITSZIMMER);
+  q = gm_Query(AI_BLD_OBJECTS(r), 1, 0, ob_ARBEITSZIMMER);
   if (!q)
     return;
   sv_SelectPanelObject(r, q->objId, "");

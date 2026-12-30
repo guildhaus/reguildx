@@ -337,7 +337,7 @@ void init_HookObject(D3OBJECT *o, void *p, int kind) {
   case 2:
     b = &ai_BTypesPtr[((AIBLD *)p)->type];
     sprintf(o->name, "gb_%s", b->name);
-    ((AIBLD *)p)->object = o;
+    AI_BLD_VIEW(((AIBLD *)p))->object = o;
     if (b->kind != 10) {
       o->kind = 3;
       if (o->type == 1 && (((AIBLD *)p)->marks & AIBLD_FL_UNBUILT) == 0)
@@ -441,7 +441,7 @@ void init_AllocSceneBuilding(D3OBJECT *o) {
         if (b != 0) {
           sprintf(buf, "f3_init:Geb\xe4ude des Typs %s allokiert",
                   txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (id * 0xe - 2)]);
-          b->object = o;
+          AI_BLD_VIEW(b)->object = o;
           obj->owner = b;
         }
       }
@@ -1203,8 +1203,8 @@ void init_CreateOpeningObjects(void) {
   do {
     b = gm_BuildQuery(1, 0, t);
     while (b != 0) {
-      o1 = gm_Query(b->objList, 1, 0, ob_POTENTIAL);
-      o2 = gm_Query(b->objList, 1, 0, ob_ROHSTOFFVORKOMMEN);
+      o1 = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
+      o2 = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_ROHSTOFFVORKOMMEN);
       if (o1 == 0)
         o1 = gm_CreateObject(b->id, ob_POTENTIAL, 1);
       if (o2 == 0)
@@ -1299,7 +1299,7 @@ void init_StockMarketStalls(void) {
   b = gm_BuildQuery(1, 0, INIT_KONTOR_BUILDING);
   while (b != 0) {
     owner = b->townSlot;
-    st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
+    st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_IMPORTLAGER, 6);
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
@@ -1320,7 +1320,7 @@ void init_StockMarketStalls(void) {
         }
       }
     }
-    st = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
+    st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
@@ -1365,7 +1365,7 @@ void init_Betrieb(AIBLD *b) {
   p = &ai_BTypesPtr[b->type];
   if (cls != 1 && cls != 4)
     return;
-  o1 = gm_Query(b->objList, 1, 0, ob_POTENTIAL);
+  o1 = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_POTENTIAL);
   if (o1 == 0)
     return;
   st = gm_Query(o1->list, 1, 5);
@@ -1390,7 +1390,7 @@ void init_Betrieb(AIBLD *b) {
       n = 16000 / sum;
     if (n <= 1)
       n = 1;
-    st = gm_Query(b->objList, 1, 4, 5);
+    st = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 5);
     if (st == 0)
       return;
     for (i = 0; i < 4; i++) {
@@ -3012,7 +3012,7 @@ int init_SetupNewGame(int n) {
   init_OpenTown();
   b = gm_FirstBuilding(1);
   if (b != 0) {
-    o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
+    o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
     if (o != 0)
       cm_SendMoveGoodsUnchecked(o->objId, -1, ai_TownSlot, 480000);
   }
@@ -3101,7 +3101,7 @@ void init_PrepareTownScene(void) {
 
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    o = b->object;
+    o = AI_BLD_VIEW(b)->object;
     if (o != 0) {
       o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
       sv_UpdateChimneySmoke(b);
@@ -3429,7 +3429,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   rec = 0;
   id = o->pickId & INIT_PROTO_MASK;
   kind = o->pickBytes[3];
-  base = ai_SceneObject != 0 ? ai_SceneObject->list : ai_pSceneBldg->objList;
+  base = ai_SceneObject != 0 ? ai_SceneObject->list : AI_BLD_OBJECTS(ai_pSceneBldg);
   if (kind == 1) {
     g = &ai_Goods[id];
     if (g->type != 2 && g->type != 0x1d && g->type != 0x21 && g->type != 6 &&
@@ -3511,7 +3511,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
         }
       }
     } else if (g->type != 0x1d &&
-               (rec = gm_Query(ai_pSceneBldg->objList, 2, 6, 0, id)) != 0) {
+               (rec = gm_Query(AI_BLD_OBJECTS(ai_pSceneBldg), 2, 6, 0, id)) != 0) {
       d3if_ShowTree(o, 1);
       o->owner = rec;
       if (g->type == 6 || g->type == 2) {
@@ -3548,7 +3548,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
     i = gm_FindObjectProto(o->name + 6);
     if (i != -1) {
       if (ai_Goods[i].type == 2) {
-        s = gm_Query(ai_pSceneBldg->objList, 1, 0, i);
+        s = gm_Query(AI_BLD_OBJECTS(ai_pSceneBldg), 1, 0, i);
         if (s != 0)
           d3if_ShowTree(o, 0);
         else
@@ -3958,7 +3958,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
 
   season = gm_ClockSeason(&ai_Clock);
   p = &ai_BTypesPtr[b->type];
-  o = gm_Query(b->objList, 1, 0, slot);
+  o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, slot);
   if (o == 0 || (proto = o->id) == 0xfd) {
     uni = init_BuildingUniverse[ai_BTypesPtr[b->type].kind];
     ai_SceneObject = 0;
@@ -4109,7 +4109,7 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
 
   p = &ai_BTypesPtr[b->type];
   if (o == 0)
-    o = gm_Query(b->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+    o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_AUSSEN_RAUM);
   d = d3_FindObject(0, 0xa0, 0, "contact_EINKAUF");
   if (d == 0)
     d = d3_FindObject(0, 0xa0, 0, "contact_EINKAUF_METALL");

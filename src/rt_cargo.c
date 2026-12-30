@@ -68,7 +68,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
       if (t->kind == 10)
         st = gm_FindMarketObject(s->good);
       else if (t->kind == 0x1c)
-        st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
+        st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_IMPORTLAGER, 6);
       else
         st = bi.store;
       g = gm_Query(ci.store->list, 1, 0, s->good);
@@ -135,7 +135,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
       if (t->kind == gt_MARKTPLATZ)
         st = gm_FindMarketObject(s->good);
       else if (t->kind == gt_KONTOR)
-        st = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
+        st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
       else
         st = bi.store;
       g = gm_Query(st->list, 1, 0, s->good);

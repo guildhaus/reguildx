@@ -726,7 +726,7 @@ void ai_AlchemistLabContact(AIBLD *rec, AIOBJ *room) {
     if (ai_ClickedObject == transport)
       ai_OpenTransport(rec);
     else if (ai_ClickedObject == storage)
-      ai_StorageWindow(rec, rec->objList);
+      ai_StorageWindow(rec, AI_BLD_OBJECTS(rec));
     else if (room->room.locked != 0)
       ai_UnlockRoomWindow(rec, room);
     else if (ai_ClickedObject == production) {

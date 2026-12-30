@@ -1750,7 +1750,7 @@ int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int no
     b = gm_FindBuildingById(bld);
     if (b != 0) {
       if (gm_IsCountrySite(b) != 0) {
-        o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+        o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
         if (o != 0)
           m.go.objId = o->objId;
       } else {
@@ -2355,7 +2355,7 @@ int cm_CheckMoveGoods(G17MSG *m) {
     if (gm_FindById(&b, &o, &c, m->moveGoods.to) == 0)
       return 1;
     if (b != 0)
-      list = &b->objList;
+      list = &AI_BLD_OBJECTS(b);
     else if (o != 0)
       list = &o->list;
     else
@@ -2383,7 +2383,7 @@ int cm_CheckSellObject(G17MSG *m) {
     if (gm_FindById(&b, &o, &c, m->sell.seller) == 0)
       return 1;
     if (b != 0)
-      list = &b->objList;
+      list = &AI_BLD_OBJECTS(b);
     else if (o != 0)
       list = &o->list;
     else
@@ -2538,14 +2538,14 @@ int cm_CheckDarkCorner(G17MSG *m) {
   if (m->script.op == 'cler') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b != 0) {
-      o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0)
         return ai_Clock.year - o->corner.cornerYear <= 1;
     }
   } else if (m->script.op == 'buy ') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b != 0) {
-      o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0) {
         for (i = 0; i < 3; i++)
           if (o->corner.recs[i] == m->script.offer)
@@ -2568,7 +2568,7 @@ int cm_CheckTableRequest(G17MSG *m) {
 
   if (m->table.op == 'join') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
-    if (b != 0 && (t = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH)) != 0) {
+    if (b != 0 && (t = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH)) != 0) {
       for (i = 0; i < 4; i++)
         if (t->seats[i] == m->table.charId)
           return 1;
@@ -2580,7 +2580,7 @@ int cm_CheckTableRequest(G17MSG *m) {
     }
   } else if (m->table.op == 'leav') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
-    if (b != 0 && (t = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH)) != 0) {
+    if (b != 0 && (t = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH)) != 0) {
       for (i = 0; i < 4; i++)
         if (t->seats[i] == m->table.charId)
           break;
@@ -2595,7 +2595,7 @@ int cm_CheckTableRequest(G17MSG *m) {
       if (c != 0 && c != ai_TownChar && c->lifeState != 0 && c->kind != AICHAR_DEAD)
         return 1;
     }
-    return gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH) == 0;
+    return gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH) == 0;
   }
   return 1;
 }
@@ -2906,7 +2906,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (gm_FindById(&x1, &y, &z, m->sell.seller) == 0)
       return 1;
     if (x1 != 0) {
-      p = &x1->objList;
+      p = &AI_BLD_OBJECTS(x1);
       if (x1->owner != 0xffff)
         r1 = &ai_Chars[x1->owner];
       else
@@ -2954,7 +2954,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (gm_FindById(&x2, &y, &z, m->sell.buyer) == 0)
       return 1;
     if (x2 != 0) {
-      q = &x2->objList;
+      q = &AI_BLD_OBJECTS(x2);
       if (x2->owner != 0xffff)
         r2 = &ai_Chars[x2->owner];
       else
@@ -3222,7 +3222,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   if (gm_FindById(&x, &y, &z, m->move.from) == 0)
     return 1;
   if (x != 0)
-    from = &x->objList;
+    from = &AI_BLD_OBJECTS(x);
   else if (y != 0)
     from = &y->list;
   else
@@ -3231,7 +3231,7 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   if (gm_FindById(&x, &y, &z, m->move.to) == 0)
     return 1;
   if (x != 0)
-    to = &x->objList;
+    to = &AI_BLD_OBJECTS(x);
   else if (y != 0)
     to = &y->list;
   else
@@ -3846,7 +3846,7 @@ void cm_ShowBuildingScene(int bld, int obj) {
   b = gm_BuildQuery(1, 1, bld);
   if (b == 0)
     return;
-  o = gm_Query(b->objList, 1, 1, obj);
+  o = gm_Query(AI_BLD_OBJECTS(b), 1, 1, obj);
   if (o != 0)
     init_ShowBuildingScene(b, o->id);
   else
@@ -4117,10 +4117,10 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
     gm_FindById(&b, 0, 0, place);
     if (b == 0)
       ord_RandomCellPoint(x, y, &pos.v);
-    else if (b->object != 0) {
-      pos.x = b->object->pos.x;
-      pos.y = b->object->pos.y;
-      pos.z = b->object->pos.z;
+    else if (AI_BLD_VIEW(b)->object != 0) {
+      pos.x = AI_BLD_VIEW(b)->object->pos.x;
+      pos.y = AI_BLD_VIEW(b)->object->pos.y;
+      pos.z = AI_BLD_VIEW(b)->object->pos.z;
     }
     /* the port's: by the spyings' ids, the same on every machine, where the original walked its record slots: the
        news (he_Notice counts event ids) and the evidence's first refusal follow the walk */
@@ -4295,9 +4295,9 @@ int cm_ExRemoveOwned(G17MSG *m, G17STAT *s) {
   gm_FindById(&bld, &obj, &chr, m->remove.holder);
   if (bld != 0) {
     if (m->remove.objId == -1)
-      r = gm_RemoveOwned(&bld->objList, m->remove.entry);
+      r = gm_RemoveOwned(&AI_BLD_OBJECTS(bld), m->remove.entry);
     else {
-      obj = gm_Query(bld->objList, 2, 6, 1, m->remove.objId);
+      obj = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, m->remove.objId);
       if (obj != 0)
         r = gm_RemoveOwned(&obj->list, m->remove.entry);
       else
@@ -4513,7 +4513,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
       return 2;
   }
   if (m->place.objId != -1) {
-    q = gm_Query(b->objList, 1, 1, m->place.objId);
+    q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, m->place.objId);
     if (q == 0)
       return 3;
   }
@@ -4521,7 +4521,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     k = init_ObjectSceneUniverse(q);
   else if (b != 0 && gm_IsCountrySite(b) != 0) {
     k = init_BuildingSceneUniverse(b);
-    q = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+    q = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
   } else
     k = 0;
   if (k >= 0) {
@@ -4540,12 +4540,12 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
       r = ch_AddAction(p, 0x33, k, x, v);
       if (r != 0)
         strcpy(r->u.name, m->place.name);
-    } else if (b->object != 0) {
+    } else if (AI_BLD_VIEW(b)->object != 0) {
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       if (r != 0) {
         save = d3_CurrentScene;
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-        o = d3_FindObject(b->object, 0x100, 0, m->place.name);
+        o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, m->place.name);
         if (o != 0) {
           d3_PointToWorld(o, &o->pos, &r->move.pos);
           r->move.hasPos = 1;
@@ -4697,11 +4697,11 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         strcpy(r->why, m->go.reason);
         strcpy(r->u.name, "dummy_TUER");
         if (cb != 0) {
-          o = d3_FindObject(cb->object, 0x100, 0, "dummy_TUER");
+          o = d3_FindObject(AI_BLD_VIEW(cb)->object, 0x100, 0, "dummy_TUER");
           if (o != 0)
             d3_PointToWorld(o, &o->pos, &v.v);
-          else if (cb->object != 0)
-            d3_PointToWorld(cb->object, &cb->object->pos, &v.v);
+          else if (AI_BLD_VIEW(cb)->object != 0)
+            d3_PointToWorld(AI_BLD_VIEW(cb)->object, &AI_BLD_VIEW(cb)->object->pos, &v.v);
           else
             err_Message("cm_ExChrGotoBuilding(): start->D3Object is NULL!");
           r->move.hasPos = 1;
@@ -4717,11 +4717,11 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     if (scene < 0)
       return 0;
     if (p->scriptGroup != -1) {
-      q = gm_Query(cb->objList, 1, 1, p->scriptGroup);
+      q = gm_Query(AI_BLD_OBJECTS(cb), 1, 1, p->scriptGroup);
       if (q != 0 && q->id != ob_AUSSEN_RAUM) {
         g = &ai_Goods[q->id];
         sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
-        q2 = gm_Query(cb->objList, 1, 0, ob_AUSSEN_RAUM);
+        q2 = gm_Query(AI_BLD_OBJECTS(cb), 1, 0, ob_AUSSEN_RAUM);
         k = init_BuildingSceneUniverse(cb);
         if (k >= 0 && q2 != 0) {
           ch_StandUp(p, "sitzend/aufstehen");
@@ -4755,15 +4755,15 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         return 1;
       }
       strcpy(r->why, m->go.reason);
-      if (cb->object != 0) {
+      if (AI_BLD_VIEW(cb)->object != 0) {
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-        o = d3_FindObject(cb->object, 0x100, 0, "dummy_TUER");
+        o = d3_FindObject(AI_BLD_VIEW(cb)->object, 0x100, 0, "dummy_TUER");
         if (o == 0)
-          o = d3_FindObjectNoCase(to->object, 0x100, 0, "dummy_TUER");
+          o = d3_FindObjectNoCase(AI_BLD_VIEW(to)->object, 0x100, 0, "dummy_TUER");
         if (o != 0)
           d3_PointToWorld(o, &o->pos, &v.v);
         else
-          d3_PointToWorld(cb->object, &cb->object->pos, &v.v);
+          d3_PointToWorld(AI_BLD_VIEW(cb)->object, &AI_BLD_VIEW(cb)->object->pos, &v.v);
         r->move.pos.x = v.x;
         r->move.pos.y = v.y;
         r->move.pos.z = v.z;
@@ -4775,16 +4775,16 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     if (m->go.text[0] != 0)
       o = d3_FindObject(0, 0x100, 0, m->go.text);
-    else if (to->object != 0) {
+    else if (AI_BLD_VIEW(to)->object != 0) {
       if (p->transport != 0)
-        o = he_SharedTransporter(to->object);
+        o = he_SharedTransporter(AI_BLD_VIEW(to)->object);
       else {
-        o = d3_FindObject(to->object, 0x100, 0, "dummy_TUER");
+        o = d3_FindObject(AI_BLD_VIEW(to)->object, 0x100, 0, "dummy_TUER");
         if (o == 0)
-          o = d3_FindObjectNoCase(to->object, 0x100, 0, "dummy_TUER");
+          o = d3_FindObjectNoCase(AI_BLD_VIEW(to)->object, 0x100, 0, "dummy_TUER");
       }
       if (o == 0)
-        o = to->object;
+        o = AI_BLD_VIEW(to)->object;
     }
     if (o != 0) {
       hm = d3_Scenes_afa5[0].hmap;
@@ -4797,13 +4797,13 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     }
     if (m->go.noObject == 0) {
       if (m->go.objId != -1)
-        i = init_ObjectSceneUniverse(gm_Query(to->objList, 1, 1, m->go.objId));
+        i = init_ObjectSceneUniverse(gm_Query(AI_BLD_OBJECTS(to), 1, 1, m->go.objId));
       else
         i = 0;
       if (i >= 0) {
         if (m->go.objId == -1)
           err_Message("cm_ExChrGotoBuilding(): invalid room-id (cm_ID_NONE)");
-        else if (gm_Query(to->objList, 1, 1, m->go.objId) == 0)
+        else if (gm_Query(AI_BLD_OBJECTS(to), 1, 1, m->go.objId) == 0)
           err_Message("cm_ExChrGotoBuilding(): invalid room-id (raum==NULL)");
         ch_AddAction(p, 0x38, 0);
         r = ch_AddAction(p, 0x33, i, to->id, m->go.objId);
@@ -4819,9 +4819,9 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   } else {
     if (to->id != p->group) {
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      o = d3_FindObject(to->object, 0x100, 0, "dummy_TUER");
+      o = d3_FindObject(AI_BLD_VIEW(to)->object, 0x100, 0, "dummy_TUER");
       if (o == 0)
-        o = d3_FindObjectNoCase(to->object, 0x100, 0, "dummy_TUER");
+        o = d3_FindObjectNoCase(AI_BLD_VIEW(to)->object, 0x100, 0, "dummy_TUER");
       if (o != 0) {
         hm = d3_Scenes_afa5[0].hmap;
         d3_PointToWorld(o, &o->pos, &v.v);
@@ -4833,9 +4833,9 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       }
     }
     if (m->go.noObject == 0) {
-      q = gm_Query(to->objList, 1, 1, m->go.objId);
+      q = gm_Query(AI_BLD_OBJECTS(to), 1, 1, m->go.objId);
       if (q == 0)
-        q = gm_Query(to->objList, 1, 0, ob_AUSSEN_RAUM);
+        q = gm_Query(AI_BLD_OBJECTS(to), 1, 0, ob_AUSSEN_RAUM);
       if (q == 0) {
         i = init_BuildingSceneUniverse(to);
         if (i >= 0) {
@@ -4912,11 +4912,11 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   if (p == 0)
     return 1;
   b = gm_BuildQuery(1, 1, m->gate.bldId);
-  q = gm_Query(b->objList, 1, 1, m->gate.objId);
+  q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, m->gate.objId);
   if (p->scriptGroup != -1)
-    r = gm_Query(b->objList, 1, 1, p->scriptGroup);
+    r = gm_Query(AI_BLD_OBJECTS(b), 1, 1, p->scriptGroup);
   else
-    r = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+    r = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
   if (q->id == ob_AUSSEN_RAUM) {
     k = init_BuildingSceneUniverse(b);
     sprintf(gate2, "dummy_gate_ob_AUSSEN_RAUM");
@@ -5063,7 +5063,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
     if (vfs_GetPath(path, vfs_Root, vfs_Root, found) != 0) {
       save = d3_CurrentScene;
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      d3_PointToWorld(b->object, &b->object->pos, &v.v);
+      d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &v.v);
       o = d3_LoadGroup(path, 0, 0);
       if (o == 0) {
         sprintf(name,
@@ -5073,7 +5073,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
       } else {
         float radius, key;
 
-        d3_DirToWorld(b->object, &d3_ZAxis.v, &dir);
+        d3_DirToWorld(AI_BLD_VIEW(b)->object, &d3_ZAxis.v, &dir);
         rot.x = 0;
         rot.y = 0;
         rot.z = 0;
@@ -5082,8 +5082,8 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
         d3_SetObjectRot(o, &rot);
         ai_DropObjectAt(o, &v.v);
         if (d3_QuadTree != 0)
-          d3q_RemoveObject(b->object, d3_QuadTree);
-        d3if_Delete(b->object);
+          d3q_RemoveObject(AI_BLD_VIEW(b)->object, d3_QuadTree);
+        d3if_Delete(AI_BLD_VIEW(b)->object);
         if (o->material != 0) {
           if (d3t_GetBoundingSphere(o, d3_pCamera, &v.v, &radius) != 0) {
             size = (int)(radius * 1.8);
@@ -5097,7 +5097,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
         }
         init_HookObject(o, b, 2);
         sv_CreateBanners(b);
-        if (b->object != 0) {
+        if (AI_BLD_VIEW(b)->object != 0) {
           season = gm_ClockSeason(&ai_Clock);
           if (season == 1)
             init_TextureSet = 1;
@@ -5107,18 +5107,18 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
             init_TextureSet = 2;
           else if (season == 3)
             init_TextureSet = 3;
-          init_TextureSetHook(b->object);
-          d3_ForEachObject2(d3_DefaultScene, b->object, 0x2c0,
+          init_TextureSetHook(AI_BLD_VIEW(b)->object);
+          d3_ForEachObject2(d3_DefaultScene, AI_BLD_VIEW(b)->object, 0x2c0,
                             init_StripTorches);
           key = (float)sv_DayPhase + sv_DayPhaseFrac;
-          d3_ForEachObject(d3_DefaultScene, b->object, 0x21e,
+          d3_ForEachObject(d3_DefaultScene, AI_BLD_VIEW(b)->object, 0x21e,
                            (D3OBJECTCB)d3_SetLightKeyCB, &key);
           d3_RelightObjects(b->object);
-          if (b->smokeEffect != -1) {
-            sc = evt_FindById(b->smokeEffect);
+          if (AI_BLD_VIEW(b)->smokeEffect != -1) {
+            sc = evt_FindById(AI_BLD_VIEW(b)->smokeEffect);
             if (sc != 0)
               evt_Stop(sc);
-            b->smokeEffect = -1;
+            AI_BLD_VIEW(b)->smokeEffect = -1;
             sv_UpdateChimneySmoke(b);
           }
         }
@@ -5163,13 +5163,13 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
   }
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (d3_QuadTree != 0)
-    d3q_RemoveObject(b->object, d3_QuadTree);
-  d3if_Delete(b->object);
-  if (b->smokeEffect != -1) {
-    sc = evt_FindById(b->smokeEffect);
+    d3q_RemoveObject(AI_BLD_VIEW(b)->object, d3_QuadTree);
+  d3if_Delete(AI_BLD_VIEW(b)->object);
+  if (AI_BLD_VIEW(b)->smokeEffect != -1) {
+    sc = evt_FindById(AI_BLD_VIEW(b)->smokeEffect);
     if (sc != 0)
       evt_Stop(sc);
-    b->smokeEffect = -1;
+    AI_BLD_VIEW(b)->smokeEffect = -1;
   }
   d3if_SelectScene(save, 1);
   gm_FreeBuilding(b);
@@ -5408,7 +5408,7 @@ int cm_ExUpdateSmoke(G17MSG *m, G17STAT *s) {
   AIBLD *b;
 
   b = gm_BuildQuery(1, 1, m->smoke.bldId);
-  if (b != 0 && b->object != 0 && gm_IsCountrySite(b) == 0)
+  if (b != 0 && AI_BLD_VIEW(b)->object != 0 && gm_IsCountrySite(b) == 0)
     sv_UpdateChimneySmoke(b);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
@@ -5690,7 +5690,7 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
             err_Message(
                 "cm_ExCreateGeb(): could not lc_GetGebaeudeBauplatz()...");
           sv_CreateBanners(b);
-          rd_BuildRoad(b->object, b->type);
+          rd_BuildRoad(AI_BLD_VIEW(b)->object, b->type);
         }
         d3if_SelectScene(scene, 1);
         break;
@@ -5873,7 +5873,7 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
+    q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
     if (ai_Clock.year - q->corner.cornerYear > 1) {
@@ -5890,7 +5890,7 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
+    q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
     k = m->script.offer;
@@ -5931,7 +5931,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     b = gm_BuildQuery(1, 1, m->table.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
+    q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     for (i = 0; i < 4; i++) {
@@ -5954,7 +5954,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     b = gm_BuildQuery(1, 1, m->table.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
+    q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     for (j = 0; j < 4; j++) {
@@ -5979,7 +5979,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
           ch->kind != AICHAR_DEAD)
         return 1;
     }
-    q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
+    q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     if (s != 0)
@@ -6304,7 +6304,7 @@ int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
   b = gm_FindBuildingById(m->spy.bldId);
   if (b == 0)
     return 1;
-  q = gm_Query(b->objList, 1, 0, ob_WEIHPLAKETTE_1);
+  q = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_WEIHPLAKETTE_1);
   while (q != 0) {
     if (q->report.bld == a->id)
       goto found;

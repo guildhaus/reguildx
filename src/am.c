@@ -194,7 +194,7 @@ int ai_DecideSecretRoom(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   bld = gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
   if (!bld)
     return 0;
-  if (!gm_Query(bld->objList, 2, 6, 0, ob_GEHEIMKABINETT)) {
+  if (!gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_GEHEIMKABINETT)) {
     s1.kind = 2;
     s1.ref = 0x266;
     s1.arg = 1;
@@ -563,7 +563,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   bld = gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
   if (!bld)
     return 0;
-  if (!gm_Query(bld->objList, 2, 6, 0, ob_KANONENTURM)) {
+  if (!gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_KANONENTURM)) {
     s1.kind = 2;
     s1.ref = 0x256;
     s1.arg = 1;
@@ -844,7 +844,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
     if (s1->arg2 == 2 && s2->kind == 4) {
       bl = gm_BuildQuery(2, 1, s2->ref2, 5, gt_DOMIZIL);
       if (bl) {
-        o = gm_Query(bl->objList, 2, 6, 0, ob_LAGERFLAECHE);
+        o = gm_Query(AI_BLD_OBJECTS(bl), 2, 6, 0, ob_LAGERFLAECHE);
         if (o) {
           q = gm_Query(o->list, 2, 6, 0, s1->ref);
           if (q && q->count > 1) {

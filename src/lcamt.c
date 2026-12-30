@@ -3384,7 +3384,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
   if (mask & 0x80000000) {
     if (bld->marks & AIBLD_FL_UNBUILT)
       return 0;
-    if (bld->object == 0)
+    if (AI_BLD_VIEW(bld)->object == 0)
       return 0;
   }
   if ((mask0 & lo) || (mask & hi))

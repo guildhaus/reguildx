@@ -701,7 +701,7 @@ pub const message_args = c.CMSYS_ARGS;
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
     if (builtin.cpu.arch == .x86) {
-        std.debug.assert(@sizeOf(c.AIBLD) == 0xa9);
+        std.debug.assert(@sizeOf(c.AIBLD) == 0x9c);
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
         std.debug.assert(@sizeOf(c.AIOBJ) == 0x43);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
@@ -1624,10 +1624,10 @@ pub const MoneyHolder = union(enum) {
     building: Building,
     object: Object,
 
-    fn list(h: MoneyHolder) *align(1) [*c]c.AIOBJ {
+    fn list(h: MoneyHolder, w: World) *align(1) [*c]c.AIOBJ {
         return switch (h) {
             .player => |p| cField(p.raw, "inventory"),
-            .building => |b| cField(b.raw, "objList"),
+            .building => |b| w.objectsOf(b),
             .object => |o| cField(o.raw, "list"),
         };
     }
@@ -1661,6 +1661,8 @@ pub const ObjectCounters = struct {
 
 pub const World = struct {
     buildings: []c.AIBLD,
+    /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
+    building_objects: [][*c]c.AIOBJ,
     chars: []c.AICHAR,
     building_types: []const c.AIBTYPE = &.{},
     objects: []c.AIOBJ = &.{},
@@ -1705,6 +1707,7 @@ pub const World = struct {
     pub fn game() World {
         return .{
             .buildings = &c.ai_Buildings,
+            .building_objects = &c.ai_BuildingObjects,
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
             .objects = if (c.ai_Objects == null) &.{} else c.ai_Objects[0..max_objects],
@@ -2003,7 +2006,7 @@ pub const World = struct {
     /// currency's objects in its list, not in the lists they hold.
     pub fn money(w: World, h: MoneyHolder) i32 {
         var sum: i32 = 0;
-        var at: ?*c.AIOBJ = h.list().*;
+        var at: ?*c.AIOBJ = h.list(w).*;
         while (at) |o| : (at = o.next) {
             if (o.id == w.currency and w.isMoney(o)) sum +%= o.count;
         }
@@ -2029,11 +2032,11 @@ pub const World = struct {
         var paying: ?*c.AIOBJ = null;
         if (payer) |h| {
             if (w.money(h) < n) return error.NoMoney;
-            const o = firstOf(h.list().*, w.currency) orelse return error.NoMoney;
+            const o = firstOf(h.list(w).*, w.currency) orelse return error.NoMoney;
             if (o.count < n) return error.NoMoney;
             paying = o;
         }
-        const taking = if (payee) |h| firstOf(h.list().*, w.currency) else null;
+        const taking = if (payee) |h| firstOf(h.list(w).*, w.currency) else null;
         if (payee != null and taking == null) {
             const counters_ok = w.object_counters != null;
             const freed = if (paying) |o| o.count - n <= 0 else false;
@@ -2041,7 +2044,7 @@ pub const World = struct {
         }
         if (paying) |o| {
             o.count -= n;
-            if (o.count <= 0) w.removeObject(payer.?.list(), o);
+            if (o.count <= 0) w.removeObject(payer.?.list(w), o);
         }
         if (payee) |h| {
             if (taking) |o| {
@@ -2051,6 +2054,10 @@ pub const World = struct {
                 w.createObject(h, w.freeObject().?, w.currency, n);
             }
         }
+    }
+
+    fn objectsOf(w: World, b: Building) *[*c]c.AIOBJ {
+        return &w.building_objects[(@intFromPtr(b.raw) - @intFromPtr(w.buildings.ptr)) / @sizeOf(c.AIBLD)];
     }
 
     fn firstOf(head: [*c]c.AIOBJ, proto: u16) ?*c.AIOBJ {
@@ -2093,7 +2100,7 @@ pub const World = struct {
         // as f3gmt.c gm_CreateObject for a prototype without start values of its own; AIOBJ.obj and sceneObj keep
         // what the record had, as there
         const counters = w.object_counters.?;
-        append(h.list(), r);
+        append(h.list(w), r);
         r.id = proto;
         r.objId = counters.next_id.*;
         counters.next_id.* += 1;
@@ -2122,8 +2129,8 @@ pub const World = struct {
 
     /// Whether the building has the room, as lcdom.c ai_FeastWindow asks for the music room, the stage it offers
     /// musicians for (gm_Query).
-    pub fn hasRoom(_: World, b: Building, r: HomeRoom) bool {
-        return firstOf(cField(b.raw, "objList").*, @backingInt(r)) != null;
+    pub fn hasRoom(w: World, b: Building, r: HomeRoom) bool {
+        return firstOf(w.objectsOf(b).*, @backingInt(r)) != null;
     }
 
     pub const ObjectError = error{ObjectsFull};
@@ -2149,8 +2156,8 @@ pub const World = struct {
     }
 
     /// Whether the building has the piece, as the choices ask (gm_Query of the list itself).
-    pub fn hasPiece(_: World, b: Building, p: BuildingPiece) bool {
-        return firstOf(cField(b.raw, "objList").*, @backingInt(p)) != null;
+    pub fn hasPiece(w: World, b: Building, p: BuildingPiece) bool {
+        return firstOf(w.objectsOf(b).*, @backingInt(p)) != null;
     }
 
     /// A new piece at the end of the building's objects, as addRoom adds a room: the upgrade's stage 0 (he_c.c
@@ -2429,6 +2436,7 @@ pub const World = struct {
 /// A small World of its own for tests (apply.zig's): records set up by value, no C types outside this file.
 pub const TestWorld = struct {
     buildings: [4]c.AIBLD = @splat(.{}),
+    building_objects: [4][*c]c.AIOBJ = @splat(null),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
     objects: [8]c.AIOBJ = @splat(.{}),
@@ -2468,6 +2476,7 @@ pub const TestWorld = struct {
         t.object_types[currency].type = c.AI_GOODS_MONEY;
         return .{
             .buildings = &t.buildings,
+            .building_objects = &t.building_objects,
             .chars = &t.chars,
             .building_types = &t.building_types,
             .objects = &t.objects,
@@ -2764,7 +2773,7 @@ pub const TestWorld = struct {
         r.* = .{ .id = currency, .objId = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
         r.ownerId = h.id();
         r.holderId = h.holderId();
-        append(h.list(), r);
+        append(h.list(t.world()), r);
         t.objects_in_use += 1;
         return .{ .raw = r };
     }
@@ -2774,9 +2783,9 @@ pub const TestWorld = struct {
     }
 
     /// The holder's objects in list order, as their objIds, up to out's length.
-    pub fn listIds(_: *const TestWorld, h: MoneyHolder, out: []i32) []i32 {
+    pub fn listIds(t: *TestWorld, h: MoneyHolder, out: []i32) []i32 {
         var n: usize = 0;
-        var at: ?*c.AIOBJ = h.list().*;
+        var at: ?*c.AIOBJ = h.list(t.world()).*;
         while (at) |o| : (at = o.next) {
             if (n == out.len) break;
             out[n] = o.objId;
@@ -2879,7 +2888,7 @@ pub const TestWorld = struct {
 
     fn addRoom(t: *TestWorld, i: usize, id: i32, proto: u16, b: Building) Object {
         t.objects[i] = .{ .id = proto, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
-        append(cField(b.raw, "objList"), &t.objects[i]);
+        append(t.world().objectsOf(b), &t.objects[i]);
         t.objects_in_use += 1;
         return .{ .raw = &t.objects[i] };
     }
@@ -3195,7 +3204,11 @@ test "event: the first used record with the id; now: the clock" {
     try std.testing.expectEqual(a.raw, w.event(@fromBackingInt(5)).?.raw);
     try std.testing.expectEqual(null, w.event(@fromBackingInt(9)));
     try std.testing.expectEqual(Time{ .year = 1, .hour = 6, .min = 12, .sec = 0 }, w.now());
-    try std.testing.expectEqual(null, (World{ .buildings = &.{}, .chars = &.{} }).event(@fromBackingInt(5)));
+    try std.testing.expectEqual(null, (World{
+        .buildings = &.{},
+        .building_objects = &.{},
+        .chars = &.{},
+    }).event(@fromBackingInt(5)));
     try std.testing.expect(watch.isWatch());
     try std.testing.expect(!a.isWatch());
     try std.testing.expectEqual(@as(NetId, @fromBackingInt(624)), watch.character());
@@ -3291,7 +3304,11 @@ test "building handle: a bank's fees; isBank: the class of its type" {
     bank.raw.type = building_types;
     try std.testing.expect(!w.isBank(bank));
     bank.raw.type = c.gb_GELDLEIHE;
-    try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isBank(bank));
+    try std.testing.expect(!(World{
+        .buildings = w.buildings,
+        .building_objects = w.building_objects,
+        .chars = w.chars,
+    }).isBank(bank));
 }
 
 test "building handle: a mine's earnings and daySum; isResource: the class 2 kinds" {
@@ -3389,7 +3406,11 @@ test "object handle: a cart's escort; isCart: the kind of its prototype" {
     cart.raw.id = object_types;
     try std.testing.expect(!w.isCart(cart));
     cart.raw.id = c.ob_KARREN;
-    try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isCart(cart));
+    try std.testing.expect(!(World{
+        .buildings = w.buildings,
+        .building_objects = w.building_objects,
+        .chars = w.chars,
+    }).isCart(cart));
 }
 
 test "CartPatrolLevel: only 0 .. AI_CART_PATROL_LEVELS - 1" {
@@ -3432,7 +3453,11 @@ test "object: the first used record with the objId" {
     try std.testing.expectEqual(b.raw, w.object(@fromBackingInt(7)).?.raw);
     try std.testing.expectEqual(a.raw, w.object(@fromBackingInt(5)).?.raw);
     try std.testing.expectEqual(null, w.object(@fromBackingInt(9)));
-    try std.testing.expectEqual(null, (World{ .buildings = &.{}, .chars = &.{} }).object(@fromBackingInt(5)));
+    try std.testing.expectEqual(null, (World{
+        .buildings = &.{},
+        .building_objects = &.{},
+        .chars = &.{},
+    }).object(@fromBackingInt(5)));
 }
 
 test "objectOwner: the holding character, else the holding building's owner" {
@@ -3574,11 +3599,16 @@ test "building: the first used record with the id" {
     blds[1] = .{ .type = 3, .id = 5 };
     blds[2] = .{ .type = 4, .id = 7 };
     blds[3] = .{ .type = 5, .id = 7 };
-    const w: World = .{ .buildings = &blds, .chars = &.{} };
+    var heads: [4][*c]c.AIOBJ = @splat(null);
+    const w: World = .{ .buildings = &blds, .building_objects = &heads, .chars = &.{} };
     try std.testing.expectEqual(&blds[2], w.building(@fromBackingInt(@intCast(7))).?.raw);
     try std.testing.expectEqual(&blds[1], w.building(@fromBackingInt(@intCast(5))).?.raw);
     try std.testing.expectEqual(null, w.building(@fromBackingInt(@intCast(9))));
-    try std.testing.expectEqual(null, (World{ .buildings = &.{}, .chars = &.{} }).building(@fromBackingInt(@intCast(5))));
+    try std.testing.expectEqual(null, (World{
+        .buildings = &.{},
+        .building_objects = &.{},
+        .chars = &.{},
+    }).building(@fromBackingInt(@intCast(5))));
 }
 
 test "player: the first used human with the network id" {
@@ -3587,7 +3617,7 @@ test "player: the first used human with the network id" {
     chars[1] = .{ .id = 1, .kind = c.AICHAR_CHILD, .netId = 3 }; // not human
     chars[2] = .{ .id = 2, .kind = c.AICHAR_NETPLAYER, .netId = 3 };
     chars[3] = .{ .id = 3, .kind = c.AICHAR_PLAYER, .netId = 4 };
-    const w: World = .{ .buildings = &.{}, .chars = &chars };
+    const w: World = .{ .buildings = &.{}, .building_objects = &.{}, .chars = &chars };
     try std.testing.expectEqual(&chars[2], w.player(@fromBackingInt(@intCast(3))).?.raw);
     try std.testing.expectEqual(&chars[3], w.player(@fromBackingInt(@intCast(4))).?.raw);
     try std.testing.expectEqual(null, w.player(@fromBackingInt(@intCast(5))));
@@ -3918,13 +3948,18 @@ test "moveMoney: refusals change nothing" {
     try std.testing.expectEqualSlices(u8, &before, &t.objectsAndCountersBytes());
     const no_counters: World = .{
         .buildings = &t.buildings,
+        .building_objects = &t.building_objects,
         .chars = &t.chars,
         .objects = &t.objects,
         .object_types = &t.object_types,
         .currency = TestWorld.currency,
     };
     try std.testing.expectError(error.ObjectsFull, no_counters.moveMoney(s.p, s.b, Money.fromInt(10).?));
-    const no_currency: World = .{ .buildings = &t.buildings, .chars = &t.chars };
+    const no_currency: World = .{
+        .buildings = &t.buildings,
+        .building_objects = &t.building_objects,
+        .chars = &t.chars,
+    };
     try std.testing.expectError(error.NoCurrency, no_currency.moveMoney(null, s.p, Money.fromInt(10).?));
     try std.testing.expectEqualSlices(u8, &before, &t.objectsAndCountersBytes());
 }

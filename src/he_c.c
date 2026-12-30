@@ -299,7 +299,7 @@ static AICHAR *he_GuardSeeing(HEDETECT *d, HEEVENT *w) {
     seen = gm_FindChar(w->patrolGuards[i]);
     if (seen == 0 || (ai_InShared() && (seen->scene == 0 || !ch_InTown(seen->scene))))
       continue;
-    a = d->bld->object;
+    a = AI_BLD_VIEW(d->bld)->object;
     b = seen->scene->obj;
     dx = a->pos.x - b->pos.x;
     dy = a->pos.y - b->pos.y;
@@ -322,7 +322,7 @@ int he_DetectAttack(intptr_t p) {
   HEDETECT *d = (HEDETECT *)p;
   HEEVENT *e;
 
-  if (d->bld == 0 || d->bld->object == 0)
+  if (d->bld == 0 || AI_BLD_VIEW(d->bld)->object == 0)
     return 0;
   for (e = he_FindEvent(1, 0, HE_STREIFE); e != 0; e = he_NextEvent()) {
     if (e->patrolWait != HE_WATCH_FREE || e->charNetId == d->ev->charNetId)
@@ -480,7 +480,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    gm_Query(b->objList, 1, 1, s->objUpgradeFrom);
+    gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objUpgradeFrom);
     p = (AIOBJ *)cm_GetSlotValue(cm_SendExSellObject(s->objUpgradeFrom, -1, s->objUpgradeGood, 1, ai_TownSlot, 0));
     s->objUpgradeMade = p != 0 ? p->objId : -1;
     e->stage = e->stage + 1;
@@ -517,7 +517,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
       char jump[0x80];
       char name[0x80];
 
-      q = gm_Query(b->objList, 1, 1, s->objUpgradeFrom);
+      q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objUpgradeFrom);
       g = (&ai_Goods[s->objUpgradeGood]);
       if (q != 0 && q->id != ob_AUSSEN_RAUM) {
         tid = 0x606;
@@ -555,7 +555,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
     }
     /* the port's: the sys message 4 (one second later) refreshed the scene on every machine; a shared run shows it
        in place, as a sys message is no shared send. The original read the sold object without a test */
-    q = gm_Query(b->objList, 1, 1, s->objUpgradeFrom);
+    q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objUpgradeFrom);
     cm_ShowBuildingScene(b->id, q != 0 ? q->objId : -1);
     he_FreeEvent(e);
   }
@@ -796,11 +796,11 @@ void he_RunHireMaster(HEEVENT *e) {
     tgt = h->hireTarget;
     if (tgt != 0) {
       if (tgt == -1) {
-        o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+        o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
         tgt = o != 0 ? o->objId : -1;
       }
     } else {
-      o = gm_Query(b->objList, 1, 0, b->mainRoom);
+      o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, b->mainRoom);
       tgt = o != 0 ? o->objId : -1;
     }
     cm_RequestChrMoveToUniverse(h->hirePerson, e->fromId, tgt, "dummy_EINGANG");
@@ -872,9 +872,9 @@ void he_AllocTransport(HEEVENT *e) {
   if (ai_BTypesPtr[to->type].kind == gt_MARKTPLATZ && o != 0 && (o->cart.flags20 & 1) != 0) {
     best = to;
     mind = 1e8f;
-    d3_PointToWorld(from->object, &from->object->pos, &p1.v);
+    d3_PointToWorld(AI_BLD_VIEW(from)->object, &AI_BLD_VIEW(from)->object->pos, &p1.v);
     for (b = gm_BuildQuery(1, 5, gt_MARKTPLATZ); b != 0; b = gm_BuildNext()) {
-      d3_PointToWorld(b->object, &b->object->pos, &p2.v);
+      d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &p2.v);
       dx = p2.x - p1.x;
       dy = p2.y - p1.y;
       dz = p2.z - p1.z;
@@ -1266,15 +1266,15 @@ void he_TransportStadtStadt(HEEVENT *ev) {
 
         sc = d3_CurrentScene;
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-        o = he_RandomTransporter(to->object);
+        o = he_RandomTransporter(AI_BLD_VIEW(to)->object);
         if (o != 0)
             d3_PointToWorld(o, &o->pos, &pos.v);
         else
-            d3_PointToWorld(to->object, &to->object->pos, &pos.v);
+            d3_PointToWorld(AI_BLD_VIEW(to)->object, &AI_BLD_VIEW(to)->object->pos, &pos.v);
         if (gm_IsMarketplace(from) != 0)
-            tr = gm_Query(guards->objList, 1, 1, t->transportCart);
+            tr = gm_Query(AI_BLD_OBJECTS(guards), 1, 1, t->transportCart);
         else
-            tr = gm_Query(from->objList, 1, 1, t->transportCart);
+            tr = gm_Query(AI_BLD_OBJECTS(from), 1, 1, t->transportCart);
         if (tr == 0)
             tr = gm_FindObjectInst(t->transportCart);
         if (tr != 0) {
@@ -1289,12 +1289,12 @@ void he_TransportStadtStadt(HEEVENT *ev) {
             t->transportLastPos.y = pos.y;
             t->transportLastPos.z = pos.z;
             if (gm_IsMarketplace(from) == 0) {
-                if (from->object != 0) {
-                    o = he_RandomTransporter(from->object);
+                if (AI_BLD_VIEW(from)->object != 0) {
+                    o = he_RandomTransporter(AI_BLD_VIEW(from)->object);
                     if (o != 0)
                         d3_PointToWorld(o, &o->pos, &back.v);
                     else {
-                        bo = to->object;
+                        bo = AI_BLD_VIEW(to)->object;
                         back.x = bo->pos.x;
                         back.y = bo->pos.y;
                         back.z = bo->pos.z;
@@ -1313,7 +1313,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
     }
     if (t->transportAt != guards->id)
         return;
-    tr = gm_Query(guards->objList, 1, 1, t->transportCart);
+    tr = gm_Query(AI_BLD_OBJECTS(guards), 1, 1, t->transportCart);
     if (tr == 0)
         tr = gm_Query(0, 2, 7, 1, t->transportCart);
     if (tr != 0) {
@@ -2138,10 +2138,10 @@ void he_RunHerbGathering(HEEVENT *e) {
         b = gm_BuildQuery(1, 1, e->fromId);
         if (b != 0) {
           best = 1e8f;
-          obj = b->object;
+          obj = AI_BLD_VIEW(b)->object;
           d3_PointToWorld(obj, &obj->pos, &at.v);
           for (f = gm_BuildQuery(1, 5, gt_WALDSTUECK); f != 0; f = gm_BuildNext()) {
-            obj = f->object;
+            obj = AI_BLD_VIEW(f)->object;
             d3_PointToWorld(obj, &obj->pos, &pos.v);
             dx = pos.x - at.x;
             dy = pos.y - at.y;
@@ -2234,7 +2234,7 @@ void he_RunHerbGathering(HEEVENT *e) {
           }
         }
         he_HerbGatherersOut(e);
-        o = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+        o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
         if (o == 0)
           break;
         season = gm_ClockSeason(&ai_Clock);
@@ -2353,10 +2353,10 @@ void he_RunAnimalHunt(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    q = gm_Query(b->objList, 1, 0, ob_KRAEUTERLADEN_MODRIGER_KELLER);
+    q = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_KRAEUTERLADEN_MODRIGER_KELLER);
     if (q == 0)
       q = gm_BuildingMainObject(b);
-    o = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
     if (o != 0) {
       m = gm_FindCharacterByMaster(b);
       rate = gm_BuildingSkill(b, 0xb, 1) * 0.01 + 1.0;
@@ -2412,7 +2412,7 @@ void he_AllocStudy(HEEVENT *e) {
     return;
   }
   if (s->studyRoom != -1)
-    room = gm_Query(b->objList, 2, 6, 1, s->studyRoom);
+    room = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 1, s->studyRoom);
   e->end = ai_Clock;
   e->start = ai_Clock;
   if (room != 0)
@@ -2496,9 +2496,9 @@ void he_RunStudy(HEEVENT *e) {
       q = 0;
       bt = &ai_BTypesPtr[b->type];
       if (bt->kind == gt_DIEBESGILDE)
-        q = gm_Query(b->objList, 1, 0, ob_DIEBESGILDE_TRAININGSRAUM);
+        q = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_DIEBESGILDE_TRAININGSRAUM);
       else if (bt->kind == gt_STADTWACHE)
-        q = gm_Query(b->objList, 1, 0, ob_STADTWACHE_MANNSCHAFTSRAUM);
+        q = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_STADTWACHE_MANNSCHAFTSRAUM);
       if (q == 0)
         q = gm_GetGebaeudeHauptraum(b);
       if (q != 0) {
@@ -2816,11 +2816,11 @@ void he_RunSabotage(HEEVENT *e) {
       if (x->sabotageBlasts == 0 && d3_CurrentScene == 0) {
         snd = sb_GetSample(0, "Explosion");
         if (snd != 0)
-          d3snd_PlayAt(snd, b->object, 0x6b, 12200.0f);
+          d3snd_PlayAt(snd, AI_BLD_VIEW(b)->object, 0x6b, 12200.0f);
         scale = 3.0f;
       }
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      o = b->object;
+      o = AI_BLD_VIEW(b)->object;
       if (o != 0) {
         if (x->sabotageBlasts == 0) {
           AIMSG msg;
@@ -2837,11 +2837,11 @@ void he_RunSabotage(HEEVENT *e) {
           msg.arg[1] = util_Random(0x10) - bt->level * 3 + 0x14;
           cm_SendLongMessage(&msg);
         } else {
-          o = d3_FindObject(b->object, 0x100, 0, dummies[util_Random(3)]);
+          o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, dummies[util_Random(3)]);
           if (o != 0)
             d3_PointToWorld(o, &o->pos, &a.v);
           else
-            o = d3_FindObject(b->object, 0x100, 0, "dummy_TUER");
+            o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_TUER");
         }
         if (o != 0 && scene == 0) {
           unsigned int *rng = rng_ScopeBegin(rng_PresState());
@@ -3432,7 +3432,7 @@ void he_AllocBuildingSale(HEEVENT *e) {
     }
   }
   if (bt->kind == gt_GELDLEIHE && master != 0 && master->kind != AICHAR_PLAYER && master->kind != AICHAR_NETPLAYER &&
-      (n = gm_SumListMoney(b->objList)) != 0)
+      (n = gm_SumListMoney(AI_BLD_OBJECTS(b))) != 0)
     sim_MoveBuildingMoney(b, master->id, n);
   he_View(e)->exSlot = -1;
 }
@@ -3747,7 +3747,7 @@ void he_RunRoomUpgrade(HEEVENT *e) {
   case 1:
     b = gm_BuildQuery(1, 1, e->upgradeBld);
     if (b != 0) {
-      o = gm_Query(b->objList, 1, 0, g->upgradeGood);
+      o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, g->upgradeGood);
       if (o != 0) {
         bt = &ai_BTypesPtr[b->type];
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_INNENOBJEKT_UPGRADE,
@@ -3761,7 +3761,7 @@ void he_RunRoomUpgrade(HEEVENT *e) {
                            "_NACHRICHTEN_HS_53");
       }
       if (gm_IsCountrySite(b)) {
-        q = gm_Query(b->objList, 1, 4, 2);
+        q = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
         cm_ShowBuildingScene(b->id, q->objId);
       }
     }
@@ -4062,7 +4062,7 @@ void he_AllocKredit(HEEVENT *e) {
   partner = gm_FindChar(l->loanPartner);
   if (AICHAR_IS_HUMAN(owner->kind)) {
     cash = 0;
-    o = gm_Query(b->objList, 1, 0, ai_Towns[ai_TownSlot].moneyGood);
+    o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ai_Towns[ai_TownSlot].moneyGood);
     if (o != 0)
       cash = o->count;
     txt_Format(text, TXT_MN_KREDITE_NEHMER_EVENTS_GENOMMEN, partner->id, b,
@@ -4276,7 +4276,7 @@ static void he_ExamNoticeClick(HEEVENT *ev, int answer) {
     return;
   c = gm_FindChar(ev->ownerCh);
   if (c != 0 && c->residence != 0) {
-    o = gm_Query((void *)c->residence->objList, 2, 0, ob_ARBEITSZIMMER, 6);
+    o = gm_Query((void *)AI_BLD_OBJECTS(c->residence), 2, 0, ob_ARBEITSZIMMER, 6);
     if (o != 0)
       sv_SelectPanelObject(c->residence, o->objId, "");
   }
@@ -4519,7 +4519,7 @@ void he_AllocHarvest(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+  o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
   he_MoveToGroup(e, b, o, c->id);
   cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->tree, 1, e->id);
   e->harvestSlot = -1;
@@ -4632,7 +4632,7 @@ void he_RunHarvest(HEEVENT *e) {
     cut = *pl;
     pl = &cut;
     cm_SetPlant(e->harvestBld, pl->x, pl->z, 0, 0, -1);
-    store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE, 6);
     if (store != 0)
       cm_SendExSellObject(store->objId, -1, pl->tree, 1 << (pl->growth - 1),
                           ai_TownSlot, 0);
@@ -4940,9 +4940,9 @@ void he_RunWorkerTheft(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
-      store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      store = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     o = gm_BuildingMainObject(b);
     if (store != 0) {
       n = 0;
@@ -5146,9 +5146,9 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
       return 0;
   } else {
     if (p->jobKind == HE_ABBAU || p->jobKind == HE_VORKOMMEN_SUCHEN || p->jobKind == HE_NEUE_VORKOMMEN_SUCHEN)
-      o = gm_Query((void *)p->workplace->objList, 1, 0, ob_MINENSTOLLEN);
+      o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_MINENSTOLLEN);
     else
-      o = gm_Query((void *)p->workplace->objList, 1, 0, ob_AUSSEN_RAUM);
+      o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_AUSSEN_RAUM);
     if (o == 0)
       goto done;
     if (o->objId == p->scene->scriptGroup)
@@ -5210,9 +5210,9 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
     }
   } else {
     if (p->workplace != 0 && gm_IsCountrySite(p->workplace) != 0) {
-      o = gm_Query((void *)p->workplace->objList, 1, 0, ob_ARBEITERHUETTE);
+      o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_ARBEITERHUETTE);
       if (o == 0) {
-        o = gm_Query((void *)p->workplace->objList, 1, 0, ob_RAEUBERZELT);
+        o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_RAEUBERZELT);
         if (o == 0)
           return 0;
       }
@@ -5258,10 +5258,10 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
 
   for (i = 0; i < n; i++) {
     score[i] = -1.0f;
-    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && blds[i]->object != 0 && c->residence != 0 &&
-        c->residence->object != 0) {
-      a = blds[i]->object;
-      h = c->residence->object;
+    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && AI_BLD_VIEW(blds[i])->object != 0 && c->residence != 0 &&
+        AI_BLD_VIEW(c->residence)->object != 0) {
+      a = AI_BLD_VIEW(blds[i])->object;
+      h = AI_BLD_VIEW(c->residence)->object;
       dx = a->pos.x - h->pos.x;
       dy = a->pos.y - h->pos.y;
       dz = a->pos.z - h->pos.z;
@@ -5279,10 +5279,10 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
       pick = i;
     }
   }
-  o = gm_Query(blds[pick]->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+  o = gm_Query(AI_BLD_OBJECTS(blds[pick]), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
   *bldId = blds[pick]->id;
   *objId = o->objId;
-  return blds[pick]->object != 0;
+  return AI_BLD_VIEW(blds[pick])->object != 0;
 }
 /* 0x55efc0, the run handler of the daily routine event 0x3a (HEEVENT.routine*, its alloc handler he_AllocRoutine):
    stages -2 / -1 free the record. Every character with a job or a title, a building and a model counts.
@@ -5331,14 +5331,14 @@ void he_RunRoutine(HEEVENT *ev) {
       if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0 &&
           (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
           he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
-        if (gm_IsCountrySite(c->workplace) == 0 && c->workplace->object != 0) {
+        if (gm_IsCountrySite(c->workplace) == 0 && AI_BLD_VIEW(c->workplace)->object != 0) {
           if (ai_Chars[c->workplace->owner].kind != AICHAR_PLAYER &&
               ai_Chars[c->workplace->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
             b = gm_FindBuildingById(c->scene->group);
             dist = 0.0f;
-            if (b != 0 && b->object != 0) {
-              d3_PointToWorld(c->workplace->object, &c->workplace->object->pos, &from.v);
-              d3_PointToWorld(b->object, &b->object->pos, &to.v);
+            if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
+              d3_PointToWorld(AI_BLD_VIEW(c->workplace)->object, &AI_BLD_VIEW(c->workplace)->object->pos, &from.v);
+              d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &to.v);
               dx = from.x - to.x;
               dy = from.y - to.y;
               dz = from.z - to.z;
@@ -5399,7 +5399,7 @@ void he_RunRoutine(HEEVENT *ev) {
     for (; b != 0; b = gm_BuildNext()) {
       if (n >= 0x20)
         break;
-      if (b->owner != 0xffff && b->object != 0)
+      if (b->owner != 0xffff && AI_BLD_VIEW(b)->object != 0)
         inns[n++] = b;
     }
     for (i = 0; i < 768; i++) {
@@ -5687,7 +5687,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
     b = gm_FindTownKontor(pl);
     if (b == 0)
       continue;
-    st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
+    st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_IMPORTLAGER, 6);
     if (st == 0)
       continue;
     for (i = 0; i < 0x55; i++) {
@@ -5737,7 +5737,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
         s.price = gm_StockPrice(pl, i);
       cm_SendGoodsDelta(&s, pl);
     }
-    st = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
+    st = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
     if (st == 0)
       continue;
     for (i = 0; i < 0x55; i++) {
@@ -5899,7 +5899,7 @@ void he_RunKidnap(HEEVENT *ev) {
     room = gm_GetGebaeudeHauptraum(b);
     /* the port's: fixes the original's stage 2, which used the guild's main room and its cell without a test: a guild
        without either is cancelled as one without the guild */
-    cell = gm_Query(b->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS);
+    cell = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_DIEBESGILDE_GEFAENGNIS);
     if (room == 0 || cell == 0) {
       ev->stage = -1;
       return;
@@ -6490,7 +6490,7 @@ void he_RunBurglary(HEEVENT *ev) {
     }
     if (g != 0) {
       room = gm_GetGebaeudeHauptraum(g);
-      store = gm_Query(g->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      store = gm_Query(AI_BLD_OBJECTS(g), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       for (k = 0; k < 8; k++) {
         if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
           cm_SendChrStop(ev->ids[k]);
@@ -6501,7 +6501,7 @@ void he_RunBurglary(HEEVENT *ev) {
           he_ErrandMoveOut(ev, c);
         }
       }
-      for (report = gm_Query(g->objList, 1, 0, ob_WEIHPLAKETTE_1); report != 0;
+      for (report = gm_Query(AI_BLD_OBJECTS(g), 1, 0, ob_WEIHPLAKETTE_1); report != 0;
            report = gm_QueryNext()) {
         if (report->report.bld == b->id)
           break;
@@ -6529,7 +6529,7 @@ void he_RunBurglary(HEEVENT *ev) {
       strcpy(loot, "");
       memset(loot + 1, 0, sizeof(loot) - 1);
       b = gm_BuildQuery(1, 1, x->targetBld);
-      stall = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+      stall = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
       gm_BuildingValues(b, vals);
       money = vals[0];
       money = (int)((util_Random(50) * 0.001f + 1.0) * money);
@@ -6743,7 +6743,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
       HESPYREPORT rec;
 
       owner = &ai_Chars[b->owner];
-      stall = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+      stall = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
       worth = gm_GetWorth(owner->id);
       if (worth >= 1600000)
         worth = 1600000;
@@ -7117,7 +7117,7 @@ void he_RunAttack(HEEVENT *ev) {
     owner = &ai_Chars[b->owner];
     me = &ai_Chars[ev->charId];
     defence = (float)(gm_BuildingSkill(b, 5, 1) * 0.01 + 1.0);
-    o = gm_Query(home->objList, 1, 0, ob_WEIHPLAKETTE_1);
+    o = gm_Query(AI_BLD_OBJECTS(home), 1, 0, ob_WEIHPLAKETTE_1);
     for (; o != 0; o = gm_QueryNext())
       if (o->report.bld == b->id)
         break;
@@ -7253,7 +7253,7 @@ void he_AllocFire(HEEVENT *ev) {
 
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
     t = &ai_BTypesPtr[b->type];
-    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0 &&
+    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && AI_BLD_VIEW(b)->object != 0 &&
         t->kind != gt_BRUNNEN)
       list[n++] = b;
   }
@@ -7267,9 +7267,9 @@ void he_AllocFire(HEEVENT *ev) {
   }
   for (i = 0; i < n && k < 0x10; i++) {
     b = list[i];
-    o = b->object;
+    o = AI_BLD_VIEW(b)->object;
     d3_PointToWorld(o, &o->pos, &p1.v);
-    o = c->object;
+    o = AI_BLD_VIEW(c)->object;
     d3_PointToWorld(o, &o->pos, &p2.v);
     if (b != c && d3_VecEqual(&p1.v, &p2.v, (float)x->fireRadius) != 0)
       x->fireBlds[k++] = b->id;
@@ -7314,8 +7314,8 @@ void he_RunFire(HEEVENT *ev) {
     for (k = 0; k < 16; k++) {
       if (c != 0 && x->fireBlds[k] != -1 && x->fireBlds[k] != c->id &&
           (b = gm_BuildQuery(1, 1, x->fireBlds[k])) != 0) {
-        d3_PointToWorld(c->object, &c->object->pos, &p1.v);
-        d3_PointToWorld(b->object, &b->object->pos, &p2.v);
+        d3_PointToWorld(AI_BLD_VIEW(c)->object, &AI_BLD_VIEW(c)->object->pos, &p1.v);
+        d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &p2.v);
         dx = p1.x - p2.x;
         dy = p1.y - p2.y;
         dz = p1.z - p2.z;
@@ -7401,8 +7401,8 @@ void he_AllocBurn(HEEVENT *ev) {
   }
   n = gm_NearestBuilding(b, 3);
   if (n != 0) {
-    d3_PointToWorld(b->object, &b->object->pos, &p1.v);
-    d3_PointToWorld(n->object, &n->object->pos, &p2.v);
+    d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &p1.v);
+    d3_PointToWorld(AI_BLD_VIEW(n)->object, &AI_BLD_VIEW(n)->object->pos, &p2.v);
     dx = p1.x - p2.x;
     dy = p1.y - p2.y;
     dz = p1.z - p2.z;
@@ -7462,19 +7462,19 @@ void he_RunBurn(HEEVENT *ev) {
       char text[0x400];
 
       scene = d3_CurrentScene;
-      if (b->object != 0) {
+      if (AI_BLD_VIEW(b)->object != 0) {
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         if (x->burnState == 1) {
           smp = sb_GetSample(0, "Brand_l");
           if (smp != 0) {
-            snd = d3snd_Attach(smp, b->object, 0x6b, 2200.0f);
+            snd = d3snd_Attach(smp, AI_BLD_VIEW(b)->object, 0x6b, 2200.0f);
             if (snd != 0)
               d3snd_Play(snd, 0, 0, 0);
           }
         } else if (x->burnState == 0) {
           smp = sb_GetSample(0, "Stichflamme_s");
           if (smp != 0)
-            d3snd_PlayAt(smp, b->object, 0x6b, 2200.0f);
+            d3snd_PlayAt(smp, AI_BLD_VIEW(b)->object, 0x6b, 2200.0f);
           if (b->owner == ai_PlayerId)
             snd_QueueVoice(-8, 0, "Brand_Betroffen", 0, 100);
           if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) && x->burnNews != 0) {
@@ -7482,11 +7482,11 @@ void he_RunBurn(HEEVENT *ev) {
             he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5ed, b->id, -1, 0, "");
           }
         }
-        o = d3_FindObject(b->object, 0x100, 0, names[x->burnState]);
+        o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, names[x->burnState]);
         if (o != 0)
           d3_PointToWorld(o, &o->pos, &p.v);
         else
-          o = d3_FindObject(b->object, 0x100, 0, "dummy_FAHNE");
+          o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_FAHNE");
         if (o != 0) {
           d3_PointToWorld(o, &o->pos, &p.v);
           p.x = p.x + util_Random(0x40) - 32.0f;
@@ -7583,7 +7583,7 @@ void he_RunBurn(HEEVENT *ev) {
           c = gm_FindChar(x->burnHelpers[k]);
           if (c != 0 && c->scene != 0 && c->scene->group == -1 &&
               CH_ACTIONS(c->scene) == 0) {
-            o = d3_FindObject(b->object, 0x100, 0, "dummy_TUER");
+            o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_TUER");
             if (o != 0) {
               d3_PointToWorld(o, &o->pos, &p.v);
               if (d3_VecEqual(&c->scene->obj->pos, &p.v, 80.0f) == 0)
@@ -7619,8 +7619,8 @@ void he_RunBurn(HEEVENT *ev) {
       if (sc != 0)
         evt_Stop(sc);
     }
-    if (b != 0 && b->object != 0 && b->object->sound != 0)
-      d3snd_Free(b->object->sound);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0 && AI_BLD_VIEW(b)->object->sound != 0)
+      d3snd_Free(AI_BLD_VIEW(b)->object->sound);
     he_FreeEvent(ev);
     return;
   }
@@ -7642,7 +7642,7 @@ void he_AllocStorm(HEEVENT *ev) {
   n = 0;
   k = 1;
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && b->object != 0)
+    if (gm_IsCountrySite(b) == 0 && gm_IsMarketplace(b) == 0 && AI_BLD_VIEW(b)->object != 0)
       list[n++ & 0xffff] = b;
   }
   for (i = 1; i < 0x10; i++)
@@ -7655,7 +7655,7 @@ void he_AllocStorm(HEEVENT *ev) {
   }
   for (i = 0; i < (n & 0xffff) && k < 0x10; i++) {
     b = list[i];
-    if (b != c && d3_VecEqual(&b->object->pos, &c->object->pos,
+    if (b != c && d3_VecEqual(&AI_BLD_VIEW(b)->object->pos, &AI_BLD_VIEW(c)->object->pos,
                               (float)ev->stormRadius) != 0)
       ev->stormBlds[k++] = b->id;
   }
@@ -8463,7 +8463,7 @@ void he_RunRobbery(HEEVENT *ev) {
     g = gm_BuildQuery(1, 1, x->robberyHome);
     if (g != 0) {
       room = gm_GetGebaeudeHauptraum(g);
-      store = gm_Query(g->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      store = gm_Query(AI_BLD_OBJECTS(g), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       for (k = 0; k < 8; k++) {
         if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
           cm_SendChrStop(ev->ids[k]);
@@ -8487,7 +8487,7 @@ void he_RunRobbery(HEEVENT *ev) {
       strcpy(loot, "");
       memset(loot + 1, 0, sizeof(loot) - 1);
       b = gm_BuildQuery(1, 1, x->robberyTarget);
-      stall = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+      stall = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
       gm_BuildingValues(b, vals);
       money = (int)(vals[0] * 0.35);
       txt_Format(line, (intptr_t)"$Z%T$A", money);

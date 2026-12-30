@@ -1523,7 +1523,7 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
       return 0;
   }
   owner = &ai_Chars[bld->owner];
-  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
   if (store != 0) {
     gm_Query(store->list, 1, 5);
     for (item = gm_Query(store->list, 1, 5); item != 0; item = gm_QueryNext()) {

@@ -351,7 +351,7 @@ void he_RunStammtisch(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  table = gm_Query(bld->objList, 2, 6, 0, ob_STAMMTISCH);
+  table = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STAMMTISCH);
   if (table == 0) {
     gm_AddTime(&e->end, 0, 5, 0);
     cm_SendExSetHE(-1, e);
@@ -422,7 +422,7 @@ void he_AllocChurchService(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  if (gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT) == 0) {
+  if (gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT) == 0) {
     memset(&v, 0, sizeof(v));
     v.sermon.text1 = -1;
     v.sermon.text2 = -1;
@@ -464,7 +464,7 @@ void he_RunChurchService(HEEVENT *e) {
     cm_SendExSetHE(0, e);
     return;
   }
-  t = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
+  t = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
   switch (e->stage) {
   case 0:
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
@@ -900,7 +900,7 @@ void he_RunFeast(HEEVENT *e) {
     return;
   }
   gm_FindById(&bld, 0, 0, e->fromId);
-  if (bld != 0 && (table = gm_Query(bld->objList, 1, 0, ob_SALON)) == 0) {
+  if (bld != 0 && (table = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_SALON)) == 0) {
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
     return;
@@ -985,7 +985,7 @@ static AICHAR *he_InvitationHost(HEEVENT *e, AIBLD **bld, AIOBJ **table, HEEVENT
     gm_FindById(bld, 0, 0, e->fromId);
     if (*bld == 0)
       return 0;
-    *table = gm_Query((*bld)->objList, 1, 0, ob_SALON);
+    *table = gm_Query(AI_BLD_OBJECTS((*bld)), 1, 0, ob_SALON);
     if (*table == 0 || (*bld)->owner == 0xffff)
       return 0;
     return &ai_Chars[(*bld)->owner];
@@ -1598,17 +1598,17 @@ void he_AllocPatrol(HEEVENT *e) {
   /* the port's: fixes the original's target and its scene object, read without a test (0x5456f7; 0x545709,
      0x54570f): a watch whose target is gone by its message's arrival, or has no scene object (the transport
      buildings, one under construction), ends at its first run, which frees it as its other ends (he_FreePatrol) */
-  if (target == 0 || target->object == 0) {
+  if (target == 0 || AI_BLD_VIEW(target)->object == 0) {
     e->stage = HE_STAGE_ENDED;
     return;
   }
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
     if (n >= 8)
       break;
-    p = b->object;
+    p = AI_BLD_VIEW(b)->object;
     if (p != 0 && b->id != target->id && b->id != e->patrolStart &&
         b->type != gb_KONTOR) {
-      q = target->object;
+      q = AI_BLD_VIEW(target)->object;
       dx = p->pos.x - q->pos.x;
       dy = p->pos.y - q->pos.y;
       dz = p->pos.z - q->pos.z;
@@ -1720,7 +1720,7 @@ void he_RunPatrol(HEEVENT *e) {
         he_PostPatrol(e, HE_STAGE_ENDED, 1, 0, 0, 0, 0);
       return;
     }
-    o = gm_Query(b->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
+    o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_STADTWACHE_WACHZIMMER);
     paid = 0;
     sum = 0;
     for (i = 0; i < 4; i++) {
@@ -1897,7 +1897,7 @@ void he_RunRaid(HEEVENT *e) {
     home = gm_BuildQuery(1, 1, e->raidStart);
     /* the port's: fixes the original's guard room, read without a test (0x5463ed): without it the raid ends as
        without its start building */
-    o = home != 0 ? gm_Query(home->objList, 1, 0, ob_STADTWACHE_WACHZIMMER) : 0;
+    o = home != 0 ? gm_Query(AI_BLD_OBJECTS(home), 1, 0, ob_STADTWACHE_WACHZIMMER) : 0;
     if (o == 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
@@ -1963,7 +1963,7 @@ void he_RunRaid(HEEVENT *e) {
     c = &ai_Chars[b->owner];
     raider = &ai_Chars[e->charId];
     defence = (float)(gm_BuildingSkill(b, 5, 1) * 0.01 + 1.0);
-    o = gm_Query(home->objList, 1, 0, ob_WEIHPLAKETTE_1);
+    o = gm_Query(AI_BLD_OBJECTS(home), 1, 0, ob_WEIHPLAKETTE_1);
     for (; o != 0; o = gm_QueryNext())
       if (o->report.bld == b->id)
         break;
@@ -2951,9 +2951,9 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
   }
   b = sel[util_Random(n)];
   if (b != 0) {
-    store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
-      store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      store = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (store != 0) {
       for (good = gm_Query(store->list, 1, 5); good != 0;
            good = gm_QueryNext()) {
@@ -4945,7 +4945,7 @@ void he_RunInnSim(HEEVENT *e) {
   n = 0;
   inns[0].inn = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (inns[n].inn != 0 && n < 16) {
-    AIOBJ *bar = gm_Query((void *)inns[n].inn->objList, 2, 0, ob_LAGERFLAECHE, 6);
+    AIOBJ *bar = gm_Query((void *)AI_BLD_OBJECTS(inns[n].inn), 2, 0, ob_LAGERFLAECHE, 6);
 
     if (bar != 0) {
       inns[n].drink1 = gm_Query(bar->list, 1, 0, ob_KOERNERMAHZEIT);
@@ -5618,7 +5618,7 @@ void he_StartDarkCorner(HEEVENT *e) {
     }
   }
   gm_FindById(&bld, 0, 0, d->darkCornerVictim);
-  if (bld == 0 || (jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE)) == 0) {
+  if (bld == 0 || (jt = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_DUNKLE_ECKE)) == 0) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
@@ -5808,7 +5808,7 @@ void he_RunDarkCorner(HEEVENT *e) {
       d->darkCornerLoot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
-      jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE);
+      jt = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_DUNKLE_ECKE);
       if (jt != 0) {
         cm_BeginFieldBlock(jt, jt->objId);
         for (k = 0; k < 3; k++)
@@ -5845,7 +5845,7 @@ void he_RunDarkCorner(HEEVENT *e) {
       d->darkCornerLoot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
-      jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE);
+      jt = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_DUNKLE_ECKE);
       if (jt != 0) {
         cm_BeginFieldBlock(jt, jt->objId);
         for (k = 0; k < 3; k++)
@@ -5873,7 +5873,7 @@ void he_StartEffectEvent(HEEVENT *e) {
   G9DOMIZIL *d;
 
   gm_FindById(&bld, 0, 0, e->effectBld);
-  if (bld != 0 && bld->object != 0 &&
+  if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 &&
       (d = ai_FindUsableGood(e->effectGood)) != 0) {
     if (d->minutes != 0) {
       e->effectEnd = ai_Clock;
@@ -5900,7 +5900,7 @@ D3PARTSYS *he_CreateSmokeEffect(AIBLD *o) {
   v.x = 0.0f;
   v.y = 200.0f;
   v.z = 0.0f;
-  return d3t_CreateEmitter(bld->object, "Rauch", 1, *color, &v.v, 0x12c, 1,
+  return d3t_CreateEmitter(AI_BLD_VIEW(bld)->object, "Rauch", 1, *color, &v.v, 0x12c, 1,
                            30.0f, 2.0f, 7.5f, 0.4f, 1.0f);
 }
 /* 0x54fc70, the points emitter of the effect event (like he_CreateSmokeEffect, the other colour 0x321e50 and
@@ -5919,7 +5919,7 @@ D3PARTSYS *he_CreatePointsEffect(AIBLD *o) {
   v.x = 0.0f;
   v.y = 50.0f;
   v.z = 0.0f;
-  return d3t_CreateEmitter(bld->object, "punkte_nm_2", 1, *color, &v.v, 0x12c,
+  return d3t_CreateEmitter(AI_BLD_VIEW(bld)->object, "punkte_nm_2", 1, *color, &v.v, 0x12c,
                            1, 50.0f, 1.0f, 2.0f, 0.5f, 0.5f);
 }
 /* the port's: the callback of an effect's emitter whose event has ended (he_RunEffectEvent): it spawns no more, and
@@ -5936,7 +5936,7 @@ static void he_ShowEffect(HEEVENT *e) {
   int scene;
 
   gm_FindById(&bld, 0, 0, e->effectBld);
-  if (bld == 0 || bld->object == 0)
+  if (bld == 0 || AI_BLD_VIEW(bld)->object == 0)
     return;
   scene = d3_CurrentScene;
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -5964,7 +5964,7 @@ void he_RunEffectEvent(HEEVENT *e) {
   switch (e->stage) {
   case 0:
     gm_FindById(&bld, 0, 0, e->effectBld);
-    if (bld == 0 || bld->object == 0) {
+    if (bld == 0 || AI_BLD_VIEW(bld)->object == 0) {
       he_FreeEvent(e);
       return;
     }
@@ -6080,18 +6080,18 @@ int he_CreateReaper(HEEVENT *e) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   gm_FindById(&bld, 0, 0, e->reaperFrom);
-  if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
-      bld->object->info->mesh != 0) {
+  if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
+      AI_BLD_VIEW(bld)->object->info->mesh != 0) {
     from = bld;
     gm_FindById(&bld, 0, 0, e->reaperTo);
-    if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
-        bld->object->info->mesh != 0) {
+    if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
+        AI_BLD_VIEW(bld)->object->info->mesh != 0) {
       to = bld;
       if (e->reaperPlaced == 0) {
-        d3_PointToWorld(from->object, &from->object->pos, &pos.v);
-        pos.y = pos.y + from->object->info->mesh->radius + 80.0f;
-        d3_PointToWorld(to->object, &to->object->pos, &target.v);
-        target.y = target.y + to->object->info->mesh->radius + 80.0f;
+        d3_PointToWorld(AI_BLD_VIEW(from)->object, &AI_BLD_VIEW(from)->object->pos, &pos.v);
+        pos.y = pos.y + AI_BLD_VIEW(from)->object->info->mesh->radius + 80.0f;
+        d3_PointToWorld(AI_BLD_VIEW(to)->object, &AI_BLD_VIEW(to)->object->pos, &target.v);
+        target.y = target.y + AI_BLD_VIEW(to)->object->info->mesh->radius + 80.0f;
         rot.x = 0.0f;
         rot.y = 0.0f;
         rot.z = 0.0f;
@@ -6106,8 +6106,8 @@ int he_CreateReaper(HEEVENT *e) {
         pos.x = e->reaperPos.x;
         pos.y = e->reaperPos.y;
         pos.z = e->reaperPos.z;
-        d3_PointToWorld(to->object, &to->object->pos, &target.v);
-        target.y = target.y + to->object->info->mesh->radius + 80.0f;
+        d3_PointToWorld(AI_BLD_VIEW(to)->object, &AI_BLD_VIEW(to)->object->pos, &target.v);
+        target.y = target.y + AI_BLD_VIEW(to)->object->info->mesh->radius + 80.0f;
         dir.x = target.x - pos.x;
         dir.y = target.y - pos.y;
         dir.z = target.z - pos.z;
@@ -6160,14 +6160,14 @@ int he_MoveReaper(HEEVENT *e) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
-    if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
-        bld->object->info->mesh != 0) {
+    if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
+        AI_BLD_VIEW(bld)->object->info->mesh != 0) {
       if (he_View(e)->reaper->path != 0) {
         e->reaperClock = tb_GameTicks;
         d3if_SelectScene(scene, 1);
         return 1;
       }
-      d3_PointToWorld(bld->object, &bld->object->pos, &target.v);
+      d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &target.v);
       d3_PointToWorld(he_View(e)->reaper, &he_View(e)->reaper->pos, &at.v);
       dir.x = target.x - at.x;
       /* @original: the full difference, then flattened; the dead y difference
@@ -6239,10 +6239,10 @@ int he_AimReaper(HEEVENT *e) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
-    if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
-        bld->object->info->mesh != 0) {
-      d3_PointToWorld(bld->object, &bld->object->pos, &target.v);
-      target.y = target.y + bld->object->info->mesh->radius + 80.0f;
+    if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
+        AI_BLD_VIEW(bld)->object->info->mesh != 0) {
+      d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &target.v);
+      target.y = target.y + AI_BLD_VIEW(bld)->object->info->mesh->radius + 80.0f;
       d3_PointToWorld(he_View(e)->reaper, &he_View(e)->reaper->pos, &at.v);
       dir.x = target.x - at.x;
       dir.y = target.y - at.y;
@@ -6276,10 +6276,10 @@ int he_TurnReaper(HEEVENT *e) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
-    if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
-        bld->object->info->mesh != 0) {
-      d3_PointToWorld(bld->object, &bld->object->pos, &target.v);
-      target.y = target.y + bld->object->info->mesh->radius + 80.0f;
+    if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
+        AI_BLD_VIEW(bld)->object->info->mesh != 0) {
+      d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &target.v);
+      target.y = target.y + AI_BLD_VIEW(bld)->object->info->mesh->radius + 80.0f;
       d3_PointToWorld(he_View(e)->reaper, &he_View(e)->reaper->pos, &at.v);
       dir.x = target.x - at.x;
       dir.y = target.y - at.y;
@@ -6824,7 +6824,7 @@ void he_StepWalk(HEWALKSLOT *s) {
       do {
         if (n >= 0x20)
           break;
-        if (e->owner != 0xffff && e->object != 0)
+        if (e->owner != 0xffff && AI_BLD_VIEW(e)->object != 0)
           inns[n++] = e;
         e = gm_BuildNext();
       } while (e != 0);
@@ -6847,7 +6847,7 @@ void he_StepWalk(HEWALKSLOT *s) {
           hi = 1 << (bt->kind - 0x20);
         else
           lo = 1 << bt->kind;
-        if (b->object != 0 &&
+        if (AI_BLD_VIEW(b)->object != 0 &&
             ((lo & (unsigned int)HE_WALK_BUILDINGS) != 0 ||
              (hi & (unsigned int)(HE_WALK_BUILDINGS >> 32)) != 0))
           break;

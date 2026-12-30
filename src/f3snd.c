@@ -440,8 +440,8 @@ void snd_UpdateAnimals(void) {
                       0, 0);
     }
     if (snd_AmbientTrack != 0 && ai_MarketBuilding != 0) {
-      d3_PointToWorld(ai_MarketBuilding->object,
-                      &ai_MarketBuilding->object->pos, &v.v);
+      d3_PointToWorld(AI_BLD_VIEW(ai_MarketBuilding)->object,
+                      &AI_BLD_VIEW(ai_MarketBuilding)->object->pos, &v.v);
       k = ch_CountAt(0, 0, &v.v, 900.0f) * 0x14;
       if (k >= 0x7f)
         k = 0x7f;
@@ -483,12 +483,12 @@ void snd_UpdateAnimals(void) {
       c = ch_Count(d3_CurrentScene, 0) * 6;
       vol = 64.0f < c ? 64.0f : c;
       if (snd_AtmoTrack == 0) {
-        if (ai_PlayerBuilding->smokeEffect == -1)
+        if (AI_BLD_VIEW(ai_PlayerBuilding)->smokeEffect == -1)
           return;
         snd_AtmoTrack = msx_PlayAmbient("Athmos\\Athmo_Handwerk.mp3", (int)vol);
         return;
       }
-      if (ai_PlayerBuilding->smokeEffect == -1) {
+      if (AI_BLD_VIEW(ai_PlayerBuilding)->smokeEffect == -1) {
         msx_StopAmbient(snd_AtmoTrack);
         snd_AtmoTrack = 0;
         return;

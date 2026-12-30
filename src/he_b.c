@@ -551,7 +551,7 @@ void he_RunProduktion(HEEVENT *ev) {
             else
               he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, mainObj->objId, 0, 0);
           }
-          if (bld != 0 && bld->smokeEffect != -1)
+          if (bld != 0 && AI_BLD_VIEW(bld)->smokeEffect != -1)
             cm_SendUpdateSmoke(bld->id);
           p->productionLacking = 1;
         }
@@ -566,7 +566,7 @@ void he_RunProduktion(HEEVENT *ev) {
       ev->stage = -1;
       return;
     }
-    if (bld->smokeEffect == -1)
+    if (AI_BLD_VIEW(bld)->smokeEffect == -1)
       cm_SendUpdateSmoke(bld->id);
     bt = &ai_BTypesPtr[bld->type];
     f = gm_BuildingSkill(bld, 1, 1) * 0.01 + 1.0;
@@ -715,7 +715,7 @@ void he_RunProduktion(HEEVENT *ev) {
       else
         he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, -1, 0, name);
     }
-    if (bld != 0 && p->productionLacking == 0 && bld->smokeEffect != -1)
+    if (bld != 0 && p->productionLacking == 0 && AI_BLD_VIEW(bld)->smokeEffect != -1)
       cm_SendUpdateSmoke(bld->id);
     p->productionLacking = 1;
     p->productionSlot = HE_PRODUCTION_NONE;
@@ -1071,10 +1071,10 @@ void he_RunTrade(HEEVENT *ev) {
       found = 1;
   }
   if (found == 0) {
-    if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
+    if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
       for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
         cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
-    } else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
+    } else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
       for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
         cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
     }
@@ -1094,8 +1094,8 @@ void he_RunTrade(HEEVENT *ev) {
         if (g != 0) {
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
             store = gm_FindMarketObject(t->tradeSell[i]);
-          else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) == 0)
-            store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+          else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
+            store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
           if (store != 0) {
             int have, put, price;
 
@@ -1127,8 +1127,8 @@ void he_RunTrade(HEEVENT *ev) {
       if (t->tradeBuy[i] != 0 && t->tradeBuyBld[i] == bld->id) {
         if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
           store = gm_FindMarketObject(t->tradeBuy[i]);
-        else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) == 0)
-          store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+        else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
+          store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
         if (store != 0) {
           g = gm_Query(store->list, 1, 0, t->tradeBuy[i]);
           if (g == 0)
@@ -1442,8 +1442,8 @@ void he_ShowConstruction(HEEVENT *ev) {
     }
   } else if (c->constructStage > c->constructStages) {
     bld = gm_FindBuildingById(c->constructBld);
-    if (bld != 0 && bld->object != 0)
-      d3if_ShowTree(bld->object, 1);
+    if (bld != 0 && AI_BLD_VIEW(bld)->object != 0)
+      d3if_ShowTree(AI_BLD_VIEW(bld)->object, 1);
     if (obj != 0) {
       if (d3_QuadTree != 0)
         d3q_RemoveObject(obj, d3_QuadTree);
@@ -1682,7 +1682,7 @@ void he_RunConstruction(HEEVENT *e) {
       d3if_SelectScene(scene, 1);
       return;
     }
-    init_HookObject(bld->object, bld, 2);
+    init_HookObject(AI_BLD_VIEW(bld)->object, bld, 2);
     bt = &ai_BTypesPtr[bld->type];
     if (gm_AllowAll != 0) {
       c->constructStages = he_ConstructionStage(e);
@@ -1709,15 +1709,15 @@ void he_RunConstruction(HEEVENT *e) {
     best = 1e35f;
     for (i = 0; i < 0x100; i++) {
       if (&ai_Buildings[i] != bld && ai_Buildings[i].type != 0 &&
-          ai_Buildings[i].object != 0) {
-        house = ai_Buildings[i].object;
+          AI_BLD_VIEW(&ai_Buildings[i])->object != 0) {
+        house = AI_BLD_VIEW(&ai_Buildings[i])->object;
         d3_PointToWorld(house, &house->pos, &v);
         v.x -= site.pos.x;
         v.y -= site.pos.y;
         v.z -= site.pos.z;
         dist = sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         if (dist < best &&
-            d3_FindObject(ai_Buildings[i].object, 0x100, 0, "dummy_TUER") != 0) {
+            d3_FindObject(AI_BLD_VIEW(&ai_Buildings[i])->object, 0x100, 0, "dummy_TUER") != 0) {
           nearest = &ai_Buildings[i];
           best = dist;
         }
@@ -1733,7 +1733,7 @@ void he_RunConstruction(HEEVENT *e) {
     c->constructPlacing = 0;
     for (i = 0; i < list.count; i++) {
       o = list.objs[i];
-      door = d3_FindObject(nearest->object, 0x100, 0, "dummy_TUER");
+      door = d3_FindObject(AI_BLD_VIEW(nearest)->object, 0x100, 0, "dummy_TUER");
       if (o != 0 && o->type != 1 && door != 0) {
         sc = evt_Load("SpecialEvents\\Hausbau.esc");
         if (sc != 0) {
@@ -1799,14 +1799,14 @@ void he_RunConstruction(HEEVENT *e) {
       best = 1e35f;
       for (i = 0; i < 0x100; i++) {
         if (&ai_Buildings[i] != bld && ai_Buildings[i].type != 0 &&
-            ai_Buildings[i].object != 0) {
-          house = ai_Buildings[i].object;
+            AI_BLD_VIEW(&ai_Buildings[i])->object != 0) {
+          house = AI_BLD_VIEW(&ai_Buildings[i])->object;
           d3_PointToWorld(house, &house->pos, &v);
           v.x -= at.x;
           v.y -= at.y;
           v.z -= at.z;
           dist = sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-          if (dist < best && (house = d3_FindObject(ai_Buildings[i].object, 0x100, 0,
+          if (dist < best && (house = d3_FindObject(AI_BLD_VIEW(&ai_Buildings[i])->object, 0x100, 0,
                                                     "dummy_TUER")) != 0) {
             best = dist;
             door = house;
@@ -1849,11 +1849,11 @@ void he_RunConstruction(HEEVENT *e) {
         c->constructScript = -1;
       }
       if (scene != 0) {
-        d3t_InflateObjectTree(bld->object);
-        bld->object->flags |= D3OF_INQUAD;
+        d3t_InflateObjectTree(AI_BLD_VIEW(bld)->object);
+        AI_BLD_VIEW(bld)->object->flags |= D3OF_INQUAD;
       }
       he_ShowConstruction(e);
-      if (bld->object != 0) {
+      if (AI_BLD_VIEW(bld)->object != 0) {
         season = gm_ClockSeason(&ai_Clock);
         if (season == 1)
           init_TextureSet = 1;
@@ -1863,28 +1863,28 @@ void he_RunConstruction(HEEVENT *e) {
           init_TextureSet = 2;
         else if (season == 3)
           init_TextureSet = 3;
-        init_TextureSetHook(bld->object);
+        init_TextureSetHook(AI_BLD_VIEW(bld)->object);
       }
       if (d3_QuadTree != 0)
-        d3q_Rebuild(bld->object, d3_QuadTree);
-      if (bld->object != 0 && bld->object->type == 1)
-        d3if_ShowTree(bld->object, 1);
+        d3q_Rebuild(AI_BLD_VIEW(bld)->object, d3_QuadTree);
+      if (AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->type == 1)
+        d3if_ShowTree(AI_BLD_VIEW(bld)->object, 1);
       if (ai_Chars[bld->owner].kind == AICHAR_PLAYER || ai_Chars[bld->owner].kind == AICHAR_COMPUTER ||
           ai_Chars[bld->owner].kind == AICHAR_NETPLAYER)
         sv_CreateBanners(bld);
       ai_CheckBuildSites();
-      if (bld->object->material != 0 &&
-          d3t_GetBoundingSphere(bld->object, d3_pCamera, &center.v, &radius) !=
+      if (AI_BLD_VIEW(bld)->object->material != 0 &&
+          d3t_GetBoundingSphere(AI_BLD_VIEW(bld)->object, d3_pCamera, &center.v, &radius) !=
               0) {
         size = (int)(radius * 1.8);
         sc = evt_Load("Effekte/geb_bauen.esc");
         if (sc != 0) {
           evt_RunScriptArgs(sc, 6, (int)center.x, (int)center.y, (int)center.z,
-                            (int)radius, size, bld->object);
+                            (int)radius, size, AI_BLD_VIEW(bld)->object);
           sc->group = 0;
         }
       }
-      rd_BuildRoad(bld->object, bld->type);
+      rd_BuildRoad(AI_BLD_VIEW(bld)->object, bld->type);
       cm_SendSetField(bld->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_UNBUILT);
       if (bld->type >= 4 && bld->type <= 7) {
         AITIME now;

@@ -1172,32 +1172,32 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
   case HE_GEB_VERKAUFEN:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0)
-      he_CreateGfxInfo(ev, "he_muenze", b->object);
+      he_CreateGfxInfo(ev, "he_muenze", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_RENOVIEREN:
     b = gm_FindBuildingById(ev->bldId);
-    if (b != 0 && b->object != 0)
-      he_CreateGfxInfo(ev, "he_hammer_gold", b->object);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0)
+      he_CreateGfxInfo(ev, "he_hammer_gold", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_UPGRADEN:
     b = gm_FindBuildingById(ev->bldId);
-    if (b != 0 && b->object != 0)
-      he_CreateGfxInfo(ev, "he_saege_hammer_gold", b->object);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0)
+      he_CreateGfxInfo(ev, "he_saege_hammer_gold", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_RAUM_UPGRADEN:
     b = gm_FindBuildingById(ev->upgradeBld);
-    if (b != 0 && b->object != 0)
-      he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0)
+      he_CreateGfxInfo(ev, "he_plus_hammer", AI_BLD_VIEW(b)->object);
     break;
   case HE_UPGRADE_DUMMY:
     b = gm_FindBuildingById(ev->fromId);
-    if (b != 0 && b->object != 0)
-      he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0)
+      he_CreateGfxInfo(ev, "he_plus_hammer", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_SPIONAGE:
     b = gm_FindBuildingById(ev->bldId);
-    if (b != 0 && b->object != 0 && ev->charId == ai_PlayerId)
-      he_CreateGfxInfo(ev, "he_fernglas", b->object);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0 && ev->charId == ai_PlayerId)
+      he_CreateGfxInfo(ev, "he_fernglas", AI_BLD_VIEW(b)->object);
     break;
   case HE_PAMPHLET:
     ch = (unsigned short *)gm_FindChar(ev->pamphletVictim);
@@ -1217,14 +1217,14 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
     break;
   case HE_PRUEGEL:
     b = gm_FindBuildingById(ev->brawlMeet);
-    if (b != 0 && b->object != 0)
-      he_CreateGfxInfo(ev, "he_schlaege", b->object);
+    if (b != 0 && AI_BLD_VIEW(b)->object != 0)
+      he_CreateGfxInfo(ev, "he_schlaege", AI_BLD_VIEW(b)->object);
     break;
   case HE_PRODUKTION:
     if (ev->charId == ai_PlayerId && ev->argc8 != 0) {
       b = gm_FindBuildingById(ev->prodBld);
-      if (b != 0 && b->object != 0)
-        he_CreateGfxInfo(ev, "he_ausrufezeichen", b->object);
+      if (b != 0 && AI_BLD_VIEW(b)->object != 0)
+        he_CreateGfxInfo(ev, "he_ausrufezeichen", AI_BLD_VIEW(b)->object);
     }
     break;
   }
@@ -2269,7 +2269,7 @@ void he_InnStaffLeave(void) {
 
   f = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (f != 0) {
-    r = gm_Query(f->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+    r = gm_Query(AI_BLD_OBJECTS(f), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
     if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_STAMMTISCH)) != 0) {
       p = r->seats;
       for (k = 4; k != 0; k--) {
@@ -2299,7 +2299,7 @@ void he_ClearInnDarkCorner(void) {
 
   f = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (f != 0) {
-    r = gm_Query(f->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+    r = gm_Query(AI_BLD_OBJECTS(f), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
     if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
         ai_Clock.year - r->corner.cornerYear > 1) {
       int arg

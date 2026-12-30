@@ -751,7 +751,7 @@ HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
     gm_FindById(&bld, 0, 0, ev->spyingAt);
     if (bld == 0)
       continue;
-    body = bld->object;
+    body = AI_BLD_VIEW(bld)->object;
     diff.x = (body->pos.x);
     diff.y = (body->pos.y);
     diff.z = (body->pos.z);

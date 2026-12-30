@@ -1265,19 +1265,19 @@ float gv_PreserveRate(AIBLD *bld) {
   int sum;
 
   sum = 0;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_STEINKREIS_DRUDENFUSS) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STEINKREIS_DRUDENFUSS) != 0)
     sum = 10;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_FRIEDHOFSBANK) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_FRIEDHOFSBANK) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_SANDUHR) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_SANDUHR) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_KAPELLENALTAR) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_KAPELLENALTAR) != 0)
     sum += 15;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_BILDNIS_DES_LEBENS) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_BILDNIS_DES_LEBENS) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_BALSAMIERKIT) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_BALSAMIERKIT) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_BLUME_IN_STEINMUND) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_BLUME_IN_STEINMUND) != 0)
     sum += 15;
   return (float)sum * 0.0125f;
 }
@@ -1566,7 +1566,7 @@ GVENTRY *gv_FindWornEntry(AIBLD *bld, unsigned char m) {
 
   best = 0;
   if (bld->owner != 0xffff && bld->owner != ai_TownChar->id &&
-      gm_Query(bld->objList, 2, 4, 0x1f8, 6) != 0) {
+      gm_Query(AI_BLD_OBJECTS(bld), 2, 4, 0x1f8, 6) != 0) {
     for (e = gv_FindEntry(0, bld, 0, gv_EntryIsUsed, 0xff); e != 0;
          e = gv_FindEntry(0, bld, e, gv_EntryIsUsed, 0xff)) {
       if (e->care < m && (best == 0 || e->care < best->care))
@@ -1675,13 +1675,13 @@ float gv_SeanceChance(AIBLD *o) {
   float x;
 
   x = 0.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_SANDRELIEF) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_SANDRELIEF) != 0)
     x = 30.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_SCHUTZZEICHEN) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_SCHUTZZEICHEN) != 0)
     x = x + 10.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_MECHANISCHER_GEIST) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_MECHANISCHER_GEIST) != 0)
     x = x + 15.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_BILDNIS_DES_VATERS) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_BILDNIS_DES_VATERS) != 0)
     x = x + 25.0f;
   x = x * 0.0125f;
   x = x *

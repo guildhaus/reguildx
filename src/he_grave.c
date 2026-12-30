@@ -913,7 +913,7 @@ void he_AllocMasterWork(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  grp = gm_Query(bld->objList, 2, 0, ob_AUSSEN_RAUM, 6);
+  grp = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_AUSSEN_RAUM, 6);
   for (i = 0; i < 4; i++) {
     w = gm_FindChar(e->ids[i]);
     if (w != 0) {
@@ -991,7 +991,7 @@ void he_RunMasterWork(HEEVENT *e) {
   bld = gm_BuildQuery(1, 1, e->fromId);
   if (bld != 0) {
     bt = &ai_BTypesPtr[bld->type];
-    store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
       e->stage = -1;
   } else
@@ -1092,7 +1092,7 @@ void he_AllocGraveCare(HEEVENT *e) {
   if (per != 0) {
     bld = gm_FindBuildingById(e->fromId);
     if (bld != 0) {
-      grp = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
+      grp = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_AUSSEN_RAUM);
       he_MoveToGroup(e, bld, grp, per->id);
       p->graveCareDone = 0.0f;
       p->graveCareLeft = 0x1fe;
@@ -1247,7 +1247,7 @@ void he_AllocGraveTraining(HEEVENT *e) {
   if (per != 0 && (per->job == 0 || he_JobKind(per->job) != HE_FRIEDHOF_TRAINIEREN) &&
       (bld = gm_BuildQuery(1, 1, e->fromId)) != 0) {
     if (p->graveTrainingObjId != -1)
-      grp = gm_Query(bld->objList, 2, 6, 1, p->graveTrainingObjId);
+      grp = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, p->graveTrainingObjId);
     e->end = ai_Clock;
     e->start = ai_Clock;
     if (grp != 0)
@@ -1332,7 +1332,7 @@ void he_RunGraveTraining(HEEVENT *e) {
   }
   master = gm_FindCharacterByMaster(bld);
   if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
-    obj = gm_Query(bld->objList, 1, 1, t->graveTrainingObjId);
+    obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 1, t->graveTrainingObjId);
     if (obj == 0)
       obj = gm_GetGebaeudeHauptraum(bld);
     if (obj != 0) {
@@ -1482,7 +1482,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
   AICHAR *owner, *ch;
   D3OBJECT *o;
 
-  if (b->object == 0)
+  if (AI_BLD_VIEW(b)->object == 0)
     return;
   if (radiusKind == 2)
     lim = 1500.0f;
@@ -1490,7 +1490,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
     lim = 800.0f;
   else
     lim = 400.0f;
-  o = b->object;
+  o = AI_BLD_VIEW(b)->object;
   pos.x = (o->pos.x);
   pos.y = (o->pos.y);
   pos.z = (o->pos.z);
@@ -1505,11 +1505,11 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
       lo = 1 << (unsigned char)bt->kind;
     if (rec->owner == 0xffff || rec->owner == ai_TownChar->id)
       continue;
-    if (rec->object == 0)
+    if (AI_BLD_VIEW(rec)->object == 0)
       continue;
     if ((lo & MEETING_KINDS_LO) == 0 && (hi & MEETING_KINDS_HI) == 0)
       continue;
-    o = rec->object;
+    o = AI_BLD_VIEW(rec)->object;
     at.x = (o->pos.x);
     at.y = (o->pos.y);
     at.z = (o->pos.z);
@@ -1605,7 +1605,7 @@ void he_RunMeetingScene(HEEVENT *e) {
 
   other = he_FindEvent(1, 1, m->meetScenePartner);
   bld = gm_BuildQuery(1, 1, e->fromId);
-  if (bld != 0 && bld->object != 0 && other != 0 && other->stage != -2 &&
+  if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && other != 0 && other->stage != -2 &&
       other->stage != -1) {
     if (he_View(m)->meetSceneObj != -1) {
       obj = evt_FindById(he_View(m)->meetSceneObj);
@@ -1628,7 +1628,7 @@ void he_RunMeetingScene(HEEVENT *e) {
     obj->tag[1] = e->fromId;
     scene = d3_CurrentScene;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    o = bld->object;
+    o = AI_BLD_VIEW(bld)->object;
     d3_PointToWorld(o, &o->pos, &p.v);
     p.y += 500.0f;
     evt_RunScriptArgs(obj, 3, (int)p.x, (int)p.y, (int)p.z);
@@ -1933,9 +1933,9 @@ void he_RunGraveyardTheft(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   }
-  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
   if (store == 0)
-    store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   main = gm_BuildingMainObject(bld);
   if (store == 0)
     goto done;

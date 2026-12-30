@@ -239,16 +239,16 @@ void anm_UpdateBird(ANMREC *a) {
     return;
   n = 0;
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (!gm_IsCountrySite(b) && !gm_IsMarketplace(b) && b->object != 0)
+    if (!gm_IsCountrySite(b) && !gm_IsMarketplace(b) && AI_BLD_VIEW(b)->object != 0)
       bs[n++] = b;
   }
   f = bs[util_Random(n)];
-  e = f->object;
+  e = AI_BLD_VIEW(f)->object;
   d3_PointToWorld(e, &e->pos, &q.v);
   k = 0;
   for (i = 0; i < n && k < 0x10; i++) {
     b = bs[i];
-    e = b->object;
+    e = AI_BLD_VIEW(b)->object;
     d3_PointToWorld(e, &e->pos, &p.v);
     if (b != f && d3_VecEqual(&q.v, &p.v, 6000.0f)) {
       pts[k++].x = p.x;

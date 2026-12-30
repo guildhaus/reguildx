@@ -100,7 +100,7 @@ void ord_CountGridObjects(void) {
     }
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (b->object != 0 && ord_GetGridCell(&b->object->pos, &x, &y) != 0) {
+    if (AI_BLD_VIEW(b)->object != 0 && ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y) != 0) {
       f[y + x * 8] = (float)gm_EquipmentValue(b, b->condition);
       ORD_CELLS[y + x * 8].used++;
     }
@@ -134,8 +134,8 @@ void ord_AddGridAmount(int who, unsigned char kind, int *px, int *py) {
   gm_FindById(&b, 0, 0, who);
   x = util_Random(8);
   y = util_Random(8);
-  if (b != 0 && b->object != 0) {
-    ord_GetGridCell(&b->object->pos, &x, &y);
+  if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
+    ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y);
     ORD_CELLS[y + x * 8].b += rec.guilt;
     xhi = x + 1 > 8 ? 8 : x + 1;
     yhi = y + 1 > 8 ? 8 : y + 1;
@@ -167,8 +167,8 @@ void ord_SubGridAmount(int who, unsigned char kind) {
   gm_FindById(&b, 0, 0, who);
   x = util_Random(8);
   y = util_Random(8);
-  if (b != 0 && b->object != 0) {
-    ord_GetGridCell(&b->object->pos, &x, &y);
+  if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
+    ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y);
     ORD_CELLS[y + x * 8].b -= rec.guilt;
     xhi = x + 1 > 8 ? 8 : x + 1;
     yhi = y + 1 > 8 ? 8 : y + 1;
@@ -233,11 +233,11 @@ int ord_RandomObjectId(AICHAR *c) {
     return -1;
   n = 0;
   tries = 0x20;
-  if (c->workplace != 0 && c->workplace->object != 0) {
+  if (c->workplace != 0 && AI_BLD_VIEW(c->workplace)->object != 0) {
     list[0] = c->workplace->id;
     n = 1;
   }
-  if (c->residence != 0 && c->residence->object != 0) {
+  if (c->residence != 0 && AI_BLD_VIEW(c->residence)->object != 0) {
     list[n] = c->residence->id;
     n++;
   }

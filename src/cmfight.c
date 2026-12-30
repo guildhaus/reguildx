@@ -3452,8 +3452,8 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
   AIPLAYERREC *fin;
   int cnt, v;
 
-  oa = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
-  ob = gm_Query(a->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  oa = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+  ob = gm_Query(AI_BLD_OBJECTS(a), 2, 6, 0, ob_LAGERFLAECHE);
   v = gm_CharCash(t);
   v = v < 0 ? 0 : v;
   v = v < 0x9c400 ? v : 0x9c400;
@@ -3488,7 +3488,7 @@ int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, float f) {
   if (cm_FightAttacker == 0 || cm_FightDefender == 0)
     return 0;
   {
-    ob = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+    ob = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     for (i = 0; i < 3; i++) {
       if (a->fight.carts[i] != -1) {
         p = gm_Query(0, 2, 7, 1, a->fight.carts[i]);
@@ -3875,9 +3875,9 @@ static void cm_FightRob(CMFIGHTEND *e, const CMPARTY *a, AIBLD *ca, AIOBJ *obj) 
   AIOBJ *ob;
   int v, cnt, i, n;
 
-  ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  ob = gm_Query(AI_BLD_OBJECTS(ca), 2, 6, 0, ob_LAGERFLAECHE);
   if (ob == 0)
-    ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+    ob = gm_Query(AI_BLD_OBJECTS(ca), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   v = gm_CharCash(cm_FightDefender);
   v = v < 0x9c400 ? v : 0x9c400;
   v = (int)((float)((double)cm_CutRandom(0x32) * 0.001 + 0.07) * (v < 0 ? 0 : v));
@@ -3975,9 +3975,9 @@ void cm_FightFinish(CMPARTY *p, int answer) {
   }
   cm_LossByRun = 0;
   if (a->fight.attackerBld != -1 && (b = gm_BuildQuery(1, 1, a->fight.attackerBld)) != 0) {
-    obj = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+    obj = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (obj == 0)
-      obj = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+      obj = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_LAGERFLAECHE);
   }
   side = cm_FightSide(a);
   ca = gm_BuildQuery(1, 1, a->targetId);
@@ -4953,7 +4953,7 @@ void cm_RunFight(CMPARTY *a) {
       box = 0;
       bld = gm_BuildQuery(1, 1, cm_FightRecord->fight.attackerBld);
       if (bld != 0)
-        box = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+        box = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       if (cm_Sim.loot > 0)
         txt_Format(buf, TXT_K_B2A_EVENT_ANGREIFER_FLUCHT_GELINGT + (box != 0), cm_Sim.loot);
       else

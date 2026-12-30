@@ -192,7 +192,7 @@ void snd_StartMarketAmbience(void) {
   struct SBSAMPLE *smp;
 
   if (snd_AmbientTrack == 0) {
-    o = ai_MarketBuilding->object;
+    o = AI_BLD_VIEW(ai_MarketBuilding)->object;
     if (o != 0) {
       smp = sb_GetSample(0, "Athmo_Marktplatz_Mono_4Bit");
       snd_AmbientTrack = d3snd_Attach(smp, o, 0x7f, 2200.0f);

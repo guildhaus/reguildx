@@ -4883,7 +4883,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
   cm_SendFieldDeltas();
   cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
   first = gm_FirstBuilding(1);
-  q = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
+  q = gm_Query(AI_BLD_OBJECTS(first), 2, 6, 0, ob_STADTKASSE);
   if (w == holder)
     cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0, (int)(a->req.bids[a->best] * 0.9f));
   else if (holder != 0) {
@@ -4991,7 +4991,7 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
     }
     return;
   }
-  if (gm_Query(b->objList, 1, 0, id) != 0) {
+  if (gm_Query(AI_BLD_OBJECTS(b), 1, 0, id) != 0) {
     if (gm_IsCountrySite(o) == 0) {
       if (init_ObjectUniverse[id] != -2) {
         if (init_ObjectUniverse[id] == -1 ||
@@ -5771,7 +5771,7 @@ void cm_SendPartyNote(AICHAR *a, CMPARTY *b, char *text, char *extra) {
         if (o != 0)
           note.head.arg[2] = o->objId;
       } else {
-        o = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
+        o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_AUSSEN_RAUM);
         if (o != 0)
           note.head.arg[2] = o->objId;
       }

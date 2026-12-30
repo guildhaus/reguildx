@@ -187,7 +187,7 @@ void ord_RebuildGridSums(void) {
     if (b == 0 || b->type == 0)
       continue;
     bt = &ai_BTypesPtr[b->type];
-    q = b->object;
+    q = AI_BLD_VIEW(b)->object;
     if (q == 0)
       continue;
     if ((bt->kind >= 0xb && bt->kind <= 0xd) || bt->kind == 0x10)
@@ -252,8 +252,8 @@ void ord_ComputeStatistics(ORDSTATS *out) {
 
       bt = &ai_BTypesPtr[c->workplace->type];
       n0++;
-      if (c->workplace->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
-          ord_GetGridCell(&c->workplace->object->pos, &x, &y) != 0)
+      if (AI_BLD_VIEW(c->workplace)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
+          ord_GetGridCell(&AI_BLD_VIEW(c->workplace)->object->pos, &x, &y) != 0)
         ai_Grid[x][y].buildingCount += 1.0f;
     }
     if (c->residence != 0) {
@@ -261,8 +261,8 @@ void ord_ComputeStatistics(ORDSTATS *out) {
 
       bt = &ai_BTypesPtr[c->residence->type];
       n1++;
-      if (c->residence->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
-          ord_GetGridCell(&c->residence->object->pos, &x, &y) != 0)
+      if (AI_BLD_VIEW(c->residence)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
+          ord_GetGridCell(&AI_BLD_VIEW(c->residence)->object->pos, &x, &y) != 0)
         ai_Grid[x][y].buildingCount += 1.0f;
     }
   }
@@ -827,7 +827,7 @@ int gm_IncomeKind1(unsigned id, GMINCOME *out, unsigned char flags) {
     out->rate[k] = rec.cur;
     if (flags & 1) {
       b = gm_FirstBuilding(1);
-      o = gm_Query(b->objList, 2, 6, 0, 0x115);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
       cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[(unsigned short)id].netId, 0,
                                 n);
       gm_NetMsgCount++;
@@ -865,7 +865,7 @@ int gm_IncomeKind2(unsigned id, GMINCOME *out, unsigned char flags) {
     out->rate[k] = rec.cur;
     if (flags & 1) {
       b = gm_FirstBuilding(1);
-      o = gm_Query(b->objList, 2, 6, 0, 0x115);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
       cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[(unsigned short)id].netId, 0,
                                 n);
       gm_NetMsgCount++;
@@ -891,7 +891,7 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
   gv_GetTableRecord(0xd, &rec);
   rate = rec.cur;
   b = gm_FirstBuilding(1);
-  gm_Query(b->objList, 2, 6, 0, 0x115);
+  gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
   for (k = 0; k < 6; k++) {
     if (out->kind[k] == 0)
       break;
@@ -911,7 +911,7 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
     out->rate[k] = rate;
     if (flags & 1) {
       b = gm_FirstBuilding(1);
-      o = gm_Query(b->objList, 2, 6, 0, 0x115);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
       if (gm_CharCash(&ai_Chars[id]) >= n)
         cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[id].netId, ai_TownSlot,
                                   n);
@@ -939,7 +939,7 @@ int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
   gv_GetTableRecord(0xc, &rec);
   rate = rec.cur;
   b = gm_FirstBuilding(1);
-  gm_Query(b->objList, 2, 6, 0, 0x115);
+  gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
   id &= 0xffff;
   base = ai_Chars[id].kontorTrade + ai_Chars[id].kontorTradeReverse;
   x = (float)(rate * 0.01f);
@@ -959,7 +959,7 @@ int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
     out->amount[k] = n;
     if (flags & 1) {
       b = gm_FirstBuilding(1);
-      o = gm_Query(b->objList, 2, 6, 0, 0x115);
+      o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
       cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[id].netId, 0, n);
       gm_NetMsgCount++;
     }
@@ -1136,7 +1136,7 @@ int gm_CharacterWages(
       b = gm_FirstBuilding(1);
       if (b == 0)
         return 0;
-      if (gm_Query(b->objList, 2, 6, 0, 0x115) == 0)
+      if (gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115) == 0)
         return 0;
       if (out->salary != 0) {
         cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->salary);
@@ -1879,7 +1879,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
     o = gm_BuildQuery(1, 1, a);
     if (o != 0) {
       if (b != -1) {
-        o2 = gm_Query(o->objList, 1, 1, b);
+        o2 = gm_Query(AI_BLD_OBJECTS(o), 1, 1, b);
         if (o2 == 0)
           return 0;
       }
@@ -1897,7 +1897,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
           else
             gm_CreateCharModel(c, sc, p, ori, 0, "dummy_EINGANG");
         } else
-          gm_CreateCharModel(c, sc, 0, 0, o->object, "dummy_TUER");
+          gm_CreateCharModel(c, sc, 0, 0, AI_BLD_VIEW(o)->object, "dummy_TUER");
         gm_TakeOwnName(c);
         if (c->scene != 0)
           ch_PreloadAnims(c->scene, 1, "bewegung/gehen");
@@ -2734,9 +2734,9 @@ AIBLD *gm_FindHome(int unused, AIBLD *o) {
       ord_GetKindRecord(b->type, &kind);
       if ((unsigned short)b->residents < (unsigned short)kind.pair[0] &&
           (b->marks & AIBLD_FL_UNBUILT) == 0) {
-        if (o != 0 && o->object != 0 && b->object != 0) {
-          d3_PointToWorld(b->object, &b->object->pos, &v1.v);
-          d3_PointToWorld(o->object, &o->object->pos, &v2.v);
+        if (o != 0 && AI_BLD_VIEW(o)->object != 0 && AI_BLD_VIEW(b)->object != 0) {
+          d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &v1.v);
+          d3_PointToWorld(AI_BLD_VIEW(o)->object, &AI_BLD_VIEW(o)->object->pos, &v2.v);
           v1.x -= v2.x;
           v1.y -= v2.y;
           v1.z -= v2.z;
@@ -2832,13 +2832,13 @@ AIOBJ *gm_HomeObject(AIBLD *bld) {
 
   type = &ai_BTypesPtr[bld->type];
   if (type->kind == 1)
-    o = gm_Query(bld->objList, 1, o, 0x12);
+    o = gm_Query(AI_BLD_OBJECTS(bld), 1, o, 0x12);
   else if (type->kind == 2)
-    o = gm_Query(bld->objList, 1, 0, 0x13);
+    o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, 0x13);
   else if (type->kind == 0x1d)
-    o = gm_Query(bld->objList, 1, 0, 0xfd);
+    o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, 0xfd);
   else if (type->kind == 0x16)
-    o = gm_Query(bld->objList, 1, 0, 0x120);
+    o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, 0x120);
   return o;
 }
 /* 0x4fdcb0, the home of the character c: its own building residence with the object of gm_HomeObject (out3 = its id, -1 without) and out2 = the building id; without one the next building of ai_Buildings (round-robin from gm_HomeSearchStart) of kind 3 / 0x16 / 0x0f. Returns the building, 0 when none */
@@ -3291,6 +3291,8 @@ float gm_BirthChance[6] = {
     0.240015402f,  0.222200006f, 0.125f, 0.0555500016f,
     0.0138499998f, 0.0f}; /* 0x617734, a float per number of children / relatives */
 AIBLD ai_Buildings[AI_MAX_BUILDINGS]; /* the original's heap block 0x889f74 */
+struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
+AIBLDVIEW ai_BuildingViews[AI_MAX_BUILDINGS];
 signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */
 int gm_GoodBld[732];                /* 0x919f80 */
 AIGOOD *ai_Goods;                        /* 0x91aaf0, the object prototypes ( */

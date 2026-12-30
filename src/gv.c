@@ -656,8 +656,8 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
     sel = -1;
     margin = shot->energy * 0.1f;
     bld = &ai_Buildings[i];
-    if (bld->id != -1 && bld->type != 0 && bld->object != 0) {
-      d3_PointToWorld(bld->object, &bld->object->pos, &pos.v);
+    if (bld->id != -1 && bld->type != 0 && AI_BLD_VIEW(bld)->object != 0) {
+      d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &pos.v);
       dx = c.x - pos.x;
       dy = c.y - pos.y;
       dz = c.z - pos.z;
@@ -669,7 +669,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
       }
       w1 = 1.0f / (fd * 0.005f + 1.0f);
       w2 = 1.0f / ((fd * 0.0002f + 0.005f) * fd + 1.0f);
-      d3t_GetMeshBounds(&mn.v, &half.v, bld->object);
+      d3t_GetMeshBounds(&mn.v, &half.v, AI_BLD_VIEW(bld)->object);
       half.x -= mn.x;
       half.y -= mn.y;
       half.z -= mn.z;
@@ -761,7 +761,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
   d3t_CreateExplosion(0, &c.v, 150, radius, height, z, 80.0f, 200);
   snd = sb_GetSample(0, "Explosion");
   if (snd != 0)
-    d3snd_PlayAt(snd, nearest->object, 0x6b, 12200.0f);
+    d3snd_PlayAt(snd, AI_BLD_VIEW(nearest)->object, 0x6b, 12200.0f);
   if (damage != 0) {
     AIBLD *hit;
     for (i = 0; i < 3; i++) {

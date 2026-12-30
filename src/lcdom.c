@@ -2109,7 +2109,7 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
   rec = cart->sceneObj;
   if (rec == 0)
     return 0;
-  obj = bld->object;
+  obj = AI_BLD_VIEW(bld)->object;
   if (obj != 0) {
     d3_PointToWorld(obj, &obj->pos, &v.v);
     if (d3_VecEqual(&rec->obj->pos, &v.v, 1350.0f) != 0) {
@@ -2478,8 +2478,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       marketObj = gm_Query(sv_PanelShown->list, 2, 0, ob_POTENTIAL, 6);
       if ((stall = gm_Query(sv_PanelShown->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0 &&
           (stall = gm_Query(sv_PanelShown->list, 1, 4, AI_GOODS_STORE)) == 0 &&
-          (stall = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6)) == 0)
-        stall = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+          (stall = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE, 6)) == 0)
+        stall = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
     } else if (mode == 2) {
       stall = gm_Query(sv_PanelShown->list, 2, 0, ob_IMPORTLAGER, 6);
     } else if (mode == 4) {
@@ -2488,12 +2488,12 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   } else {
     mode1 = mode & 1;
     if (mode1) {
-      if ((stall = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6)) == 0)
-        stall = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+      if ((stall = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE, 6)) == 0)
+        stall = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
     } else if (mode == 2) {
-      stall = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
+      stall = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_IMPORTLAGER, 6);
     } else if (mode == 4) {
-      stall = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
+      stall = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_EXPORTLAGER, 6);
     }
   }
   if (stall != 0)
@@ -2655,7 +2655,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     for (i = 0; i < 16; i++) {
       if (rows[i].cart == 0)
         continue;
-      if (gm_Query(src->objList, 2, 1, rows[i].cart->objId, 3,
+      if (gm_Query(AI_BLD_OBJECTS(src), 2, 1, rows[i].cart->objId, 3,
                    ai_PlayerId) != 0 &&
           rows[i].job == 0 &&
           (gm_IsMarketplace(bld) == 0 ||
@@ -2688,7 +2688,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     }
 
     /* the player's carts at the building get a row each */
-    cart = gm_Query(src->objList, 2, 4, AI_GOODS_CART, 3, ai_PlayerId);
+    cart = gm_Query(AI_BLD_OBJECTS(src), 2, 4, AI_GOODS_CART, 3, ai_PlayerId);
     for (i = 0; i < 16; i++) {
       if (cart == 0)
         break;
@@ -3677,12 +3677,12 @@ AIOBJ *lc_StoreOf(AIBLD *bld, AIOBJ *list) {
   AIOBJ *store;
 
   if (list == 0) {
-    room = gm_Query(bld->objList, 1, 4, 2);
-    list = room != 0 ? room->list : bld->objList;
+    room = gm_Query(AI_BLD_OBJECTS(bld), 1, 4, 2);
+    list = room != 0 ? room->list : AI_BLD_OBJECTS(bld);
   }
   if ((store = gm_Query(list, 2, 0, ob_LAGERFLAECHE, 6)) == 0 &&
       (store = gm_Query(list, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6)) == 0)
-    store = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE, 6);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_LAGERFLAECHE, 6);
   return store;
 }
 
@@ -5227,7 +5227,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
   for (ev = he_FindEvent(1, 0, HE_FEST); ev != 0; ev = he_NextEvent())
     if (ev->fromId == bld->id)
       break;
-  hasStage = gm_Query(bld->objList, 1, 0, ob_MUSIKZIMMER) != 0;
+  hasStage = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_MUSIKZIMMER) != 0;
   if (ev == 0) {
     int refresh;
 
@@ -5796,7 +5796,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
       }
     }
   }
-  for (obj = gm_Query(bld->objList, 1, 5); obj != 0; obj = gm_QueryNext()) {
+  for (obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 5); obj != 0; obj = gm_QueryNext()) {
     g = &ai_Goods[obj->id];
     if ((g->type == 2 || g->type == 6) && obj->id != ob_AUSSEN_RAUM)
       built++;
@@ -5875,7 +5875,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
     }
     built = 0;
     for (k = 0; k < nRows; k++) {
-      if (gm_Query(bld->objList, 1, 0, rows[k].good) != 0) {
+      if (gm_Query(AI_BLD_OBJECTS(bld), 1, 0, rows[k].good) != 0) {
         d2_Objs_ptr[rows[k].pic].interactive = 0;
         d2_SetObjText(rows[k].text,
                       txt_Ptrs[TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 4]);
@@ -5983,7 +5983,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
      the if / else: lea ecx, 49 ins) */
   if (cls == 3) {
     first = gm_FirstBuilding(1);
-    treasury = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
+    treasury = gm_Query(AI_BLD_OBJECTS(first), 2, 6, 0, ob_STADTKASSE);
     if (sv_MessageBox((intptr_t)text, 0x11) == 0)
       return;
     if (sv_CheckStock((short *)treasury, treasury->list, price, ai_TownSlot) !=
@@ -6769,9 +6769,9 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
       cls = gm_BuildingClass(bld->type);
       if (cls != 1 && cls != 2 && cls != 8)
         continue;
-      store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+      store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
       if (store == 0) {
-        store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+        store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
         if (store == 0)
           continue;
       }
@@ -6809,7 +6809,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
       cls = gm_BuildingClass(bld->type);
       if (cls != 1 && cls != 2 && cls != 8)
         continue;
-      store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+      store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
       if (store == 0)
         continue;
       for (item = gm_Query(store->list, 1, 5); item != 0;
@@ -6911,7 +6911,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
     if (strstr(d3_Terrain->typenames[i], "PFLANZBAR"))
       ground = i;
   }
-  room = gm_Query(bld->objList, 1, 0, ob_POTENTIAL);
+  room = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_POTENTIAL);
   if (room == 0)
     return;
   for (item = gm_Query(room->list, 1, 4, 0x17); item != 0;
@@ -7758,9 +7758,9 @@ void ai_EquipWindow(AIBLD *bld) {
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
   mask = (sv_FrameMask & 0x10000) ? 0x7d6c6 : 0x677c7;
-  store = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE, 6);
+  store = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_LAGERFLAECHE, 6);
   if (store == 0) {
-    store = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
     if (store == 0) {
       sv_MessageBox(
           (intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_AUSRUESTUNG_KEIN_LAGER], 0);
@@ -7987,15 +7987,15 @@ void ai_TrainingWindow(AIBLD *bld) {
     d2_SetBackgroundTexture("Training_SOLDAT", d2_LastWindowPtr->id);
   d2_LastWindowPtr->alpha = 0;
   start = d3_Time;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_STROHPUPPE) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STROHPUPPE) != 0)
     row = 1;
-  if (gm_Query(bld->objList, 2, 6, 0, ob_ZIELSCHEIBE) != 0)
+  if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZIELSCHEIBE) != 0)
     n2 = 1;
   if (type->kind == gt_DIEBESGILDE) {
-    if (gm_Query(bld->objList, 2, 6, 0, ob_INNENRAUM_BRUNNEN) != 0)
+    if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_INNENRAUM_BRUNNEN) != 0)
       en2 = 1;
   } else if (type->kind == gt_RAEUBERLAGER) {
-    if (gm_Query(bld->objList, 2, 6, 0, ob_HEILBRUNNEN) != 0)
+    if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_HEILBRUNNEN) != 0)
       en2 = 1;
   } else {
     en2 = 1;

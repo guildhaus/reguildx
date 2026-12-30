@@ -85,12 +85,12 @@ int ai_BuildingAimPoints(AIBLD *x, D3VECTOR *a, AIBLD *y, D3VECTOR *b) {
   D3VECTOR4 mn;
   D3VECTOR4 mx;
 
-  if (x != 0 && y != 0 && x->object != 0 && y->object != 0 && x != y) {
+  if (x != 0 && y != 0 && AI_BLD_VIEW(x)->object != 0 && AI_BLD_VIEW(y)->object != 0 && x != y) {
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    d3_PointToWorld(x->object, &x->object->pos, a);
-    d3t_GetObjectBounds(&mn.v, &mx.v, x->object);
+    d3_PointToWorld(AI_BLD_VIEW(x)->object, &AI_BLD_VIEW(x)->object->pos, a);
+    d3t_GetObjectBounds(&mn.v, &mx.v, AI_BLD_VIEW(x)->object);
     a->y = (mx.y - mn.y) * 0.8f + a->y;
-    d3_PointToWorld(y->object, &y->object->pos, b);
+    d3_PointToWorld(AI_BLD_VIEW(y)->object, &AI_BLD_VIEW(y)->object->pos, b);
     d3if_SelectScene(scene, 1);
     return 0;
   }

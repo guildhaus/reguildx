@@ -981,7 +981,7 @@ void ai_SetBookmark(int idx) {
       if (sv_PanelShown != 0)
         o = sv_PanelShown;
       else
-        o = gm_Query(a->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+        o = gm_Query(AI_BLD_OBJECTS(a), 2, 6, 0, ob_AUSSEN_RAUM);
     } else {
       a = sv_PickedObject;
       if (a == 0)

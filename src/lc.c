@@ -361,10 +361,10 @@ int ai_ProductionWindow(AIBLD *bld) {
   d2_SetPointerSprite(0, 0);
   do {
     d2_SetForm(win, 2);
-    room = gm_Query(bld->objList, 2, 6, 0, ob_POTENTIAL);
+    room = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_POTENTIAL);
     if (room == 0)
       return 0;
-    store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
       return 0;
     if (d2_ClickId != -1 && gfx_ClickedForm == win) {
@@ -456,13 +456,13 @@ int ai_ProductionWindow(AIBLD *bld) {
       d2_SetForm(win, 2);
       first = 0;
       d2_WinsTbl[d2_LastWindow].scrollY =
-          d2_WinsTbl[d2_LastWindow].visible * bld->prodScroll;
+          d2_WinsTbl[d2_LastWindow].visible * AI_BLD_VIEW(bld)->prodScroll;
     }
     ai_UpdateProdGoodsList(bld, store);
     ai_LayoutProdGoodsList(win, 1, 0, bld);
   } while (sv_RunFrame(ai_ProductionWindow, 0x677c7) != 0);
   d2_SetForm(win, 2);
-  bld->prodScroll = (char)((d2_WinsTbl[d2_LastWindow].scrollY +
+  AI_BLD_VIEW(bld)->prodScroll = (char)((d2_WinsTbl[d2_LastWindow].scrollY +
                             d2_WinsTbl[d2_LastWindow].scrollRemY) /
                            d2_WinsTbl[d2_LastWindow].visible);
   d2_CloseView(win);
@@ -1622,7 +1622,7 @@ char ai_BauplatzFilter(D3OBJECT *obj, void *ctx) {
   }
   d3_PointToWorld(obj, &obj->pos, &pos.v);
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    c = b->object;
+    c = AI_BLD_VIEW(b)->object;
     if (c != 0) {
       d3_PointToWorld(c, &c->pos, &q.v);
       if (d3_VecEqual(&q.v, &pos.v, 100.0f) != 0)
@@ -1655,7 +1655,7 @@ int ai_FindBauplaetze(char *prefix, D3OBJECT **list) {
     if (obj->parent != 0) {
       d3_PointToWorld(obj->parent, &obj->parent->pos, &at.v);
       for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-        o = b->object;
+        o = AI_BLD_VIEW(b)->object;
         if (o != 0) {
           d3_PointToWorld(o, &o->pos, &pos.v);
           if (d3_VecEqual(&pos.v, &at.v, 100.0f) != 0) {
@@ -1669,7 +1669,7 @@ int ai_FindBauplaetze(char *prefix, D3OBJECT **list) {
       if (strncmp(obj->name, "bk_", 3) == 0) {
         d3_PointToWorld(obj, &obj->pos, &at.v);
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-          o = b->object;
+          o = AI_BLD_VIEW(b)->object;
           if (o != 0) {
             d3_PointToWorld(o, &o->pos, &pos.v);
             if (d3_VecEqual(&pos.v, &at.v, 100.0f) != 0) {
@@ -1740,7 +1740,7 @@ void ai_CheckBuildable(D3OBJECT *obj) {
   if (owner != 0) {
     d3_PointToWorld(owner, &owner->pos, &here.v);
     for (bld = gm_BuildQuery(1, 6); bld != 0; bld = gm_BuildNext()) {
-      site = bld->object;
+      site = AI_BLD_VIEW(bld)->object;
       if (site != 0) {
         d3_PointToWorld(site, &site->pos, &there.v);
         if (d3_VecEqual(&there.v, &here.v, 100.0f) != 0) {
@@ -1755,7 +1755,7 @@ void ai_CheckBuildable(D3OBJECT *obj) {
         strncmp(view->name, "!bk_", 4) == 0) {
       d3_PointToWorld(view, &view->pos, &here.v);
       for (bld = gm_BuildQuery(1, 6); bld != 0; bld = gm_BuildNext()) {
-        site = bld->object;
+        site = AI_BLD_VIEW(bld)->object;
         if (site != 0) {
           d3_PointToWorld(site, &site->pos, &there.v);
           if (d3_VecEqual(&there.v, &here.v, 100.0f) != 0) {
@@ -1817,7 +1817,7 @@ int lc_GetGebaeudeBauplatz(AIBUILDSITE *out, AIBLD *b) {
   char text[0x100];
   int scene;
 
-  if (b->object == 0)
+  if (AI_BLD_VIEW(b)->object == 0)
     return 0;
   scene = d3_CurrentScene;
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -1826,7 +1826,7 @@ int lc_GetGebaeudeBauplatz(AIBUILDSITE *out, AIBLD *b) {
     d3if_SelectScene(scene, 1);
     return 0;
   }
-  d3_PointToWorld(b->object, &b->object->pos, &out->pos.v);
+  d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &out->pos.v);
   sprintf(text, "lc_GetGebaeudeBauplatz(): FindPos->Pos:%f  %f  %f",
           (double)out->pos.x, (double)out->pos.y, (double)out->pos.z);
   out->object = 0;
@@ -2523,7 +2523,7 @@ void ai_TradeContactChecks(void) {
     if ((g->type == 6 || g->type == 2) &&
         (gm_PermissionBits(ai_PlayerId, ai_FallbackBuilding, item, 0) &
          0x4000) != 0) {
-      room = gm_Query(ai_FallbackBuilding->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+      room = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 2, 6, 0, ob_AUSSEN_RAUM);
       ai_RunObjectRoom(sv_ClickedItemCurrent);
       init_ShowBuildingScene(ai_FallbackBuilding, ob_AUSSEN_RAUM);
       init_FinishBuildingScene(ai_FallbackBuilding, room);
@@ -2532,7 +2532,7 @@ void ai_TradeContactChecks(void) {
   }
   if (sv_QuickJump.panelFlag != 0 && sv_QuickJump.record != 0 &&
       sv_QuickJump.object == ai_FallbackBuilding) {
-    room = gm_Query(ai_FallbackBuilding->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+    room = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 2, 6, 0, ob_AUSSEN_RAUM);
     if (sv_QuickJump.record != room) {
       ai_RunObjectRoom(sv_QuickJump.record);
       init_ShowBuildingScene(ai_FallbackBuilding, ob_AUSSEN_RAUM);
@@ -2544,7 +2544,7 @@ void ai_TradeContactChecks(void) {
     }
   }
   if (sv_ClickedContact != 0 && ai_SelectedCount == 0) {
-    room = gm_Query(ai_FallbackBuilding->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+    room = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 2, 6, 0, ob_AUSSEN_RAUM);
     ai_RunObjectRoom(sv_ClickedContact);
     init_ShowBuildingScene(ai_FallbackBuilding, ob_AUSSEN_RAUM);
     init_FinishBuildingScene(ai_FallbackBuilding, room);
@@ -2646,11 +2646,11 @@ void ai_GameFrame(void) {
       if ((float)ai_Clock.hour < gm_DayStartHours[season] ||
           (float)ai_Clock.hour >= gm_DayEndHours[season]) {
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-          if (b->smokeEffect != -1) {
-            e = evt_FindById(b->smokeEffect);
+          if (AI_BLD_VIEW(b)->smokeEffect != -1) {
+            e = evt_FindById(AI_BLD_VIEW(b)->smokeEffect);
             if (e != 0)
               evt_Stop(e);
-            b->smokeEffect = -1;
+            AI_BLD_VIEW(b)->smokeEffect = -1;
           }
         }
         mode = 1;
@@ -2659,7 +2659,7 @@ void ai_GameFrame(void) {
       if ((float)ai_Clock.hour >= gm_DayStartHours[season] &&
           (float)ai_Clock.hour < gm_DayEndHours[season]) {
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-          if (b->smokeEffect == -1)
+          if (AI_BLD_VIEW(b)->smokeEffect == -1)
             sv_UpdateChimneySmoke(b);
         }
         mode = 2;
@@ -2668,11 +2668,11 @@ void ai_GameFrame(void) {
       if ((float)ai_Clock.hour < gm_DayStartHours[season] ||
           (float)ai_Clock.hour >= gm_DayEndHours[season]) {
         for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-          if (b->smokeEffect != -1) {
-            e = evt_FindById(b->smokeEffect);
+          if (AI_BLD_VIEW(b)->smokeEffect != -1) {
+            e = evt_FindById(AI_BLD_VIEW(b)->smokeEffect);
             if (e != 0)
               evt_Stop(e);
-            b->smokeEffect = -1;
+            AI_BLD_VIEW(b)->smokeEffect = -1;
           }
         }
         mode = 3;
@@ -2707,7 +2707,7 @@ void ai_GameFrame(void) {
         if ((b->marks & AIBLD_FL_UNBUILT) != 0) {
           sv_QuickJump.panelFlag = 0;
         } else {
-          if (b->object != 0 && gm_IsMarketplace(b) == 0)
+          if (AI_BLD_VIEW(b)->object != 0 && gm_IsMarketplace(b) == 0)
             sv_CameraToObject(b);
           if (gm_IsCountrySite(b) != 0) {
             ai_EnterOwnBuilding(b);
@@ -2768,7 +2768,7 @@ void lc_PlayerInJail(void) {
           "lc_PlayerInJail(): Could not find ob_DIEBESGILDE_GEFAENGNIS...");
       return;
     }
-    r = gm_Query(it->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS);
+    r = gm_Query(AI_BLD_OBJECTS(it), 1, 0, ob_DIEBESGILDE_GEFAENGNIS);
     if (r == 0 || sv_PanelShown == r)
       return;
     sv_SelectPanelObject(it, r->objId, "");
@@ -2779,7 +2779,7 @@ void lc_PlayerInJail(void) {
     err_Message("lc_PlayerInJail(): Could not find a jail...");
     return;
   }
-  r = gm_Query(it->objList, 1, 0, ob_GEFAENGNIS_ZELLE);
+  r = gm_Query(AI_BLD_OBJECTS(it), 1, 0, ob_GEFAENGNIS_ZELLE);
   if (r == 0 || sv_PanelShown == r)
     return;
   sv_SelectPanelObject(it, r->objId, "");
@@ -2869,9 +2869,9 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
     ai_CampaignStep(0x11, bld, 0, room);
   }
   me = &ai_Chars[ai_PlayerId];
-  rec = gm_Query(b->objList, 1, 0, room);
+  rec = gm_Query(AI_BLD_OBJECTS(b), 1, 0, room);
   if (rec == 0) {
-    rec = gm_Query(b->objList, 1, 4, 2);
+    rec = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
     if (rec == 0)
       return;
   }
@@ -2907,7 +2907,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
           if (rec != 0)
             found = gm_Query(rec->list, 1, 0, i);
           else
-            found = gm_Query(b->objList, 2, 6, 0, i);
+            found = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, i);
           if (found == 0) {
             /* research it */
             lc_TechOrder(b, rec, i, &msg);
@@ -3090,13 +3090,13 @@ int ai_SearchResourceWindow(AIBLD *bld) {
   d2_SetPointerSprite(0, 0);
   do {
     d2_SetForm(win, 2);
-    room = gm_Query(bld->objList, 2, 6, 0, ob_POTENTIAL);
+    room = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_POTENTIAL);
     if (room == 0)
       return 0;
-    store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
       return 0;
-    res = gm_Query(bld->objList, 1, 0, ob_ROHSTOFFVORKOMMEN);
+    res = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_ROHSTOFFVORKOMMEN);
     if (res == 0)
       return 0;
     if (d2_ClickId != -1 && gfx_ClickedForm == win) {
@@ -3292,13 +3292,13 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
   d2_Objs_ptr[bar].font = 0x54;
   do {
     d2_SetForm(win, 2);
-    room = gm_Query(bld->objList, 2, 6, 0, ob_POTENTIAL);
+    room = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_POTENTIAL);
     if (room == 0)
       return 0;
-    res = gm_Query(bld->objList, 1, 0, ob_ROHSTOFFVORKOMMEN);
+    res = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_ROHSTOFFVORKOMMEN);
     if (res == 0)
       return 0;
-    store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
       return 0;
     if (d2_ClickId != -1 && gfx_ClickedForm == win) {
@@ -3462,10 +3462,10 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
   d2_Objs_ptr[bar].font = 0x54;
   do {
     d2_SetForm(win, 2);
-    room = gm_Query(bld->objList, 2, 6, 0, ob_POTENTIAL);
+    room = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_POTENTIAL);
     if (room == 0)
       return 0;
-    store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+    store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
       return 0;
     if (d2_ClickId != -1 && gfx_ClickedForm == win) {
@@ -3518,7 +3518,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
               if (sv_MemberLines_list[i].selected != 0) {
                 target = sv_PanelShown;
                 if (target == 0)
-                  target = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
+                  target = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_AUSSEN_RAUM);
                 sv_SendToJob(bld, target, sv_MemberLines_list[i].chr, job);
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
               }
@@ -3676,10 +3676,10 @@ void ai_KontorContact(AIBLD *bld) {
                                    txt_Ptrs[TXT_HILFE_CONTACT_LAGER], 0xe);
       gelage = sv_RegisterNamePlate("contact_GELAGE",
                                     txt_Ptrs[TXT_HILFE_CONTACT_GELAGE], 0x16);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_STROHPUPPE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STROHPUPPE) != 0)
         stroh = sv_RegisterNamePlate(
             "ob_STROHPUPPE", txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_NACHT], 0x17);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_ZIELSCHEIBE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZIELSCHEIBE) != 0)
         ziel = sv_RegisterNamePlate("ob_ZIELSCHEIBE",
                                     txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_KAMPF],
                                     0x17);
@@ -3751,7 +3751,7 @@ void ai_WoodKontorContact(AIBLD *bld) {
       if (ai_ClickedObject == transport)
         ai_OpenTransport(bld);
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == holz)
         ai_ProductionGoodsWindow(bld);
       else if (ai_ClickedObject == gelage)
@@ -3810,10 +3810,10 @@ void ai_StoneKontorContact(AIBLD *bld) {
           "contact_TRANSPORT", txt_Ptrs[TXT_HILFE_CONTACT_TRANSPORT], 0x15);
       gelage = sv_RegisterNamePlate("contact_GELAGE",
                                     txt_Ptrs[TXT_HILFE_CONTACT_GELAGE], 0x16);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_STROHPUPPE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STROHPUPPE) != 0)
         stroh = sv_RegisterNamePlate(
             "ob_STROHPUPPE", txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_NACHT], 0x17);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_ZIELSCHEIBE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZIELSCHEIBE) != 0)
         ziel = sv_RegisterNamePlate("ob_ZIELSCHEIBE",
                                     txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_KAMPF],
                                     0x17);
@@ -3821,7 +3821,7 @@ void ai_StoneKontorContact(AIBLD *bld) {
     ai_TradeContactChecks();
     if (ai_ClickedObject != 0) {
       if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == gelage)
         ai_GelageWindow(bld);
       else if (ai_ClickedObject == abbau)
@@ -4205,7 +4205,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   if (bld == 0)
     bld = ai_FallbackBuilding;
   if (bld != 0)
-    for (o = gm_Query(bld->objList, 1, 0, ob_WEIHPLAKETTE_1); o != 0; o = gm_QueryNext())
+    for (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WEIHPLAKETTE_1); o != 0; o = gm_QueryNext())
       if (o->report.bld != target->id)
         reports[n++] = o;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_GEB_SPIONAGE); ev != 0;
@@ -4425,10 +4425,10 @@ void ai_CriminalContact(AIBLD *bld) {
                                    0x15);
       angriff = sv_RegisterNamePlate("contact_ANGRIFF",
                                      txt_Ptrs[TXT_HILFE_CONTACT_ANGRIFF], 0x17);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_STROHPUPPE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_STROHPUPPE) != 0)
         stroh = sv_RegisterNamePlate(
             "ob_STROHPUPPE", txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_NACHT], 0x17);
-      if (gm_Query(bld->objList, 2, 6, 0, ob_ZIELSCHEIBE) != 0)
+      if (gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZIELSCHEIBE) != 0)
         ziel = sv_RegisterNamePlate("ob_ZIELSCHEIBE",
                                     txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_KAMPF],
                                     0x17);
@@ -4456,7 +4456,7 @@ void ai_CriminalContact(AIBLD *bld) {
     ai_TradeContactChecks();
     if (ai_ClickedObject != 0) {
       if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == gelage)
         ai_GelageWindow(bld);
       else if (ai_ClickedObject == transport)
@@ -4563,7 +4563,7 @@ void ai_SmithyContact(AIBLD *bld, AIOBJ *room) {
     }
     if (ai_ClickedObject != 0) {
       if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == schmieden)
         ai_ProductionWindow(bld);
       else if (ai_ClickedObject == transport)
@@ -4625,7 +4625,7 @@ void ai_CarpenterContact(AIBLD *bld, AIOBJ *room) {
       else if (ai_ClickedObject == personal)
         ai_PersonnelBook(bld, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == meister)
         ai_MasterLetterWindow(bld);
     }
@@ -4663,7 +4663,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
   goods[0] = 0x1c4;
   goods[1] = 0x1c5;
   goods[2] = 0x1c6;
-  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
   type = &ai_BTypesPtr[bld->type];
   if (type->kind == gt_SCHNEIDEREI) {
     goods[0] = 0x2af;
@@ -4814,7 +4814,7 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
   goods[0] = 0x1c1;
   goods[1] = 0x1c2;
   goods[2] = 0x1c3;
-  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
   for (i = 0; i < 3; i++)
@@ -4969,7 +4969,7 @@ void ai_PerfumeryContact(AIBLD *building, AIOBJ *room) {
       else if (ai_ClickedObject == personal)
         ai_PersonnelBook(building, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(building, building->objList);
+        ai_StorageWindow(building, AI_BLD_OBJECTS(building));
       else if (ai_ClickedObject == sammeln)
         ai_TradeSearchWindow(building, room);
       else if (ai_ClickedObject == meister)
@@ -5066,7 +5066,7 @@ void ai_MixingContact(AIBLD *bld, AIOBJ *room) {
       else if (ai_ClickedObject == personal)
         ai_PersonnelBook(bld, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == sammeln)
         ai_TradeSearchWindow(bld, room);
       else if (ai_ClickedObject == meister)
@@ -5125,7 +5125,7 @@ void ai_StonecutterContact(AIBLD *bld, AIOBJ *room) {
       else if (ai_ClickedObject == personal)
         ai_PersonnelBook(bld, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == meister)
         ai_MasterLetterWindow(bld);
     }
@@ -6470,7 +6470,7 @@ void ai_StammtischJoinWindow(AIBLD *bld, AIOBJ *table) {
       if (mode == 0) {
         mode = 3;
         for (b = gm_BuildQuery(1, 0, gb_GASTHAUS); b != 0; b = gm_BuildNext()) {
-          t = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
+          t = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
           if (t != 0) {
             for (i = 0; i < 4; i++) {
               if (t->seats[i] == (int)ai_Chars[ai_PlayerId].netId) {
@@ -6895,7 +6895,7 @@ void ai_BreweryContact(AIBLD *bld, AIOBJ *room) {
       if (ai_ClickedObject == personal)
         ai_PersonnelBook(bld, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == meister)
         ai_MasterLetterWindow(bld);
       else if (ai_ClickedObject == brauen)
@@ -6986,10 +6986,10 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
       d2_SetBackgroundTexture(text, bg->id);
       bg->alpha = 0;
       start = d3_Time;
-      group1 = gm_Query(city->objList, 2, 0, ob_IMPORTLAGER, 6);
+      group1 = gm_Query(AI_BLD_OBJECTS(city), 2, 0, ob_IMPORTLAGER, 6);
       if (group1 == 0)
         return;
-      group2 = gm_Query(city->objList, 2, 0, ob_EXPORTLAGER, 6);
+      group2 = gm_Query(AI_BLD_OBJECTS(city), 2, 0, ob_EXPORTLAGER, 6);
       if (group2 == 0)
         return;
       d2_SetForm(win, 3);
@@ -7131,7 +7131,7 @@ void ai_MapTableContact(AIBLD *bld, AIOBJ *room) {
       if (ai_ClickedObject == transport)
         ai_OpenTransport(bld);
       if (ai_ClickedObject == lager)
-        ai_StorageWindow(bld, bld->objList);
+        ai_StorageWindow(bld, AI_BLD_OBJECTS(bld));
       else if (ai_ClickedObject == meister)
         ai_MasterLetterWindow(bld);
       else if (ai_ClickedObject == kartentisch) {
@@ -7157,7 +7157,7 @@ void ai_MarketStandWindow(AIBLD *bld, int kind) {
   ai_PermsDirty = 1;
   if (sv_PanelForm != -1)
     d2_SetViewEnabled(sv_PanelForm, 0);
-  sv_PanelShown = gm_Query(ai_MarketBuilding->objList, 1, 0, kind);
+  sv_PanelShown = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, kind);
   if (sv_PanelShown != 0) {
     ai_CampaignStep(0x17, sv_PanelShown, 0, kind);
     while (sv_PanelShown != 0) {
@@ -7411,7 +7411,7 @@ void ai_NewCreditWindow(AIBLD *bank) {
           sv_MessageBox(
               (intptr_t)txt_Ptrs[TXT_MN_KREDITE_NEHMER_NEHMEN_RUECKMELDUNG], 4);
           d2_EnableViewObjects(win, 1);
-          bank->credits[rows[i].index].amount = -1;
+          AI_BLD_VIEW(bank)->credits[rows[i].index].amount = -1;
           sv_PopRequest = 1;
           break;
         }
@@ -7718,7 +7718,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_KREDITE_GEBER_FREIGABE);
-  stock = gm_SumSlotAmounts(bank->objList, ai_TownSlot);
+  stock = gm_SumSlotAmounts(AI_BLD_OBJECTS(bank), ai_TownSlot);
   d2_SetForm(win, 2);
   text = io_PrintText(TXT_MN_KREDITE_GEBER_FREIGABE + 1,
                       ai_Towns[ai_TownSlot].moneyGood * 2 +
@@ -8180,7 +8180,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
     d2_ClearPointerItems();
     picked = -1;
     if (side != 2)
-      picked = ai_FillExchangeRows(bank->objList, bankRows, win, 5, 1);
+      picked = ai_FillExchangeRows(AI_BLD_OBJECTS(bank), bankRows, win, 5, 1);
     if (picked != -1) {
       if (d2_TitleCopyArr[0] == 0 || side == 0) {
         txt_Format(text, TXT_MN_GELDWECHSEL_NEHMER_INFOZEILE_ACTION + 2,
@@ -8293,7 +8293,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
               sv_RunFrame(0, 0x677c7);
             ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ownRows, win,
                                 4, 1);
-            ai_FillExchangeRows(bank->objList, bankRows, win, 5, 1);
+            ai_FillExchangeRows(AI_BLD_OBJECTS(bank), bankRows, win, 5, 1);
             sv_SetStatusText(
                 txt_Ptrs[TXT_MN_GELDWECHSEL_NEHMER_INFOZEILE_ERGEBNIS + 2]);
             d2_EndInputEdit();
@@ -8349,7 +8349,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
               sv_RunFrame(0, 0x677c7);
             ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ownRows, win,
                                 4, 1);
-            ai_FillExchangeRows(bank->objList, bankRows, win, 5, 1);
+            ai_FillExchangeRows(AI_BLD_OBJECTS(bank), bankRows, win, 5, 1);
             sv_SetStatusText(
                 txt_Ptrs[TXT_MN_GELDWECHSEL_NEHMER_INFOZEILE_ERGEBNIS + 2]);
             d2_EndInputEdit();
@@ -8547,7 +8547,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
                txt_Ptrs[TXT_GELDLEIHE_GELDWECHSEL_BESITZER]);
   feesButton = buttons[0];
   exchangeButton = buttons[1];
-  if (gm_SumListMoney(bank->objList) <= 0) {
+  if (gm_SumListMoney(AI_BLD_OBJECTS(bank)) <= 0) {
     d2_SetForm(win, 5);
     io_PrintText(TXT_MN_GELDWECHSEL_GEBER_OPTIONEN_GELDBOTE_KEIN_GELD, bank);
   }
@@ -8572,7 +8572,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
       sv_PopRequest = 1;
     d2_ClearPointerItems();
     if (payment == 0)
-      sel = ai_FillExchangeRows(bank->objList, bankRows, win, 5, 1);
+      sel = ai_FillExchangeRows(AI_BLD_OBJECTS(bank), bankRows, win, 5, 1);
     idx = ai_ClickedExchangeRecord(townRows);
     if (payment == 0 && idx != -1 && sel != -1) {
       d2_ClearPointerItems();
@@ -8834,7 +8834,7 @@ void ai_SwitchRoom(int index, unsigned room) {
   int i;
 
   if (index != -1) {
-    p = gm_Query(ai_PlayerBuilding->objList, 1, 4, 2);
+    p = gm_Query(AI_BLD_OBJECTS(ai_PlayerBuilding), 1, 4, 2);
     if (p == 0)
       return;
     for (i = 1; i < index; i++) {
@@ -9000,11 +9000,11 @@ void ai_EnterBuilding(AIBLD *b, int mainRoom) {
     sb_PlaySample(snd_RoomBank, "FremdesGeschaeftBetreten_s", 1, 0x3f, 0x7f, 0,
                   0);
   strcpy(ch_StepSample, "normal_s");
-  gm_Query(b->objList, 1, 0, ai_PanelRoom(b));
+  gm_Query(AI_BLD_OBJECTS(b), 1, 0, ai_PanelRoom(b));
   snd_LoadBuildingVoices(b);
   do {
     sv_FrameBase = sv_FrameDepth + 1;
-    room = gm_Query(b->objList, 1, 0, ai_PanelRoom(b));
+    room = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ai_PanelRoom(b));
     if (room != 0) {
       universe = init_ObjectUniverse[room->id];
       if (universe != -2) {
@@ -9287,9 +9287,9 @@ void ai_EnterOwnBuilding(AIBLD *b) {
     ai_FallbackBuilding = b;
     evt_NoGroup = b->id;
     ch_CurrentGroup = b->id;
-    room = gm_Query(b->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+    room = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_AUSSEN_RAUM);
     if (room == 0)
-      room = gm_Query(b->objList, 2, 6, 4, 2);
+      room = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 4, 2);
     ch_CurrentScriptGroup = room->objId;
     d3if_SelectScene(universe, 0);
     d3_InflateScene(3);
@@ -9536,7 +9536,7 @@ void ai_RunObjectRoom(AIOBJ *room) {
   ai_SetPanelRoom(ai_FallbackBuilding, ob_AUSSEN_RAUM);
   evt_NoGroup = 0;
   ch_CurrentGroup = ai_FallbackBuilding->id;
-  home = gm_Query(ai_FallbackBuilding->objList, 2, 6, 0, ob_AUSSEN_RAUM);
+  home = gm_Query(AI_BLD_OBJECTS(ai_FallbackBuilding), 2, 6, 0, ob_AUSSEN_RAUM);
   ch_CurrentScriptGroup = home->objId;
   sv_FrameBase = sv_FrameDepth;
   sv_BorderViewY = borderY;

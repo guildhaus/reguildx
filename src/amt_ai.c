@@ -541,8 +541,8 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
     memset(list, 0, sizeof(list));
     n = ai_FindBauplaetze(buf, list);
     if (n != 0) {
-      if (p->residence != 0 && (p->residence)->object != 0 && util_Random(3) != 0) {
-        obj = (p->residence)->object;
+      if (p->residence != 0 && AI_BLD_VIEW((p->residence))->object != 0 && util_Random(3) != 0) {
+        obj = AI_BLD_VIEW((p->residence))->object;
         d3_PointToWorld(obj, &obj->pos, &o.v);
         r = 0;
         best = 1e21f;
@@ -563,7 +563,7 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
         d3if_SelectScene(scene, 1);
         return r;
       }
-      if (ai_MarketBuilding != 0 && (obj = (ai_MarketBuilding)->object) != 0) {
+      if (ai_MarketBuilding != 0 && (obj = AI_BLD_VIEW((ai_MarketBuilding))->object) != 0) {
         d3_PointToWorld(obj, &obj->pos, &o.v);
         r = 0;
         best = 1e21f;
@@ -717,7 +717,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
   AIGOOD *g;
 
   (void)f;
-  list = b->objList;
+  list = AI_BLD_OBJECTS(b);
   t = &ai_BTypesPtr[b->type];
   cart = 0;
   for (i = 0; i < t->objCount; i++) {
@@ -728,7 +728,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
       found = 0;
       n = 0;
       cart = 0;
-      for (o = gm_Query(b->objList, 1, 4, 2); o != 0; o = gm_QueryNext()) {
+      for (o = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); o != 0; o = gm_QueryNext()) {
         if (o->id != ob_AUSSEN_RAUM)
           n++;
         if (o->id == (t->treeObjects[i] & 0x7fff)) {
@@ -741,7 +741,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
       /* @original 0x4a5540: read as name[0x20], the byte after the name */
       if (n >= t->maxRooms || found)
         continue;
-      o = gm_Query(b->objList, 1, 4, 6);
+      o = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 6);
       while (1) {
         if (!o)
           break;

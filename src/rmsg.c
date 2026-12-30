@@ -1588,7 +1588,7 @@ int ai_SellBuildingGoodsShare(AICHAR *c, int *id, float f) {
     k = 0;
     b = a[util_Random(n)];
     *id = b->id;
-    o = gm_Query(b->objList, 2, 6, k, 0x2a);
+    o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, k, 0x2a);
     if (o != 0) {
       for (e = gm_Query(o->list, 1, 5); e != 0 && k < 12; e = gm_QueryNext())
         a[k++] = e;
