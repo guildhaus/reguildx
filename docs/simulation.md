@@ -57,8 +57,9 @@ The rules:
 - The character list's first `CH_SHARED_MAX` slots (the original's 768) are the shared bodies'. The bodies of a
   machine's own display (the figures of a script that is not shared, a stand-in, a cutscene's copies:
   `ch_LocalBegin`) take slots after them and are local (ch.c `ch_Alloc`), so they never take a slot a shared body would
-  take nor fill the list on one machine alone. A body found by its name is the first created of the name
-  (`ch_FindByName`), not the first by slot.
+  take nor fill the list on one machine alone. A shown fight's copies, which its machine keeps for the outro, become
+  local at the run's end, their actions moved into the presentation's pool (`ch_MakeLocal`). A body found by its name
+  is the first created of the name (`ch_FindByName`), not the first by slot, and shared code finds no local body.
 - A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
   leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
   group this machine shows (ch.c `ch_ActMove2Universe`).
@@ -344,7 +345,7 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 - At the run's end every machine books the end in place (`cm_FightFinish`), drawing from the run's generator: the
   weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
   bounty. Then it carries the fighters' health back and drops the scene, unless it shows it (then after the
-  outro); the dropped scene's slot is free again (`d3if_FreeScene`).
+  outro, its copies local until then); the dropped scene's slot is free again (`d3if_FreeScene`).
 - The globals of the original's one fight hold one fight at a time (`cm_FightSwitch`): the one whose code runs, else
   the one this machine shows, else none.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the

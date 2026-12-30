@@ -535,6 +535,8 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to);
    the shared ones (ch_Alloc) */
 void ch_LocalBegin(void);
 void ch_LocalEnd(void);
+/* a body made shared becomes this machine's own, as if made between ch_LocalBegin and ch_LocalEnd */
+void ch_MakeLocal(CHARACTER *ch);
 /* the shared code sends the body to the object name ("" a dummy drawn) of the building's or room's scene slot (message
    0x2f): its spot on every machine, and where the scene is loaded and the body in it the walk there as presentation */
 void ch_SendToSpot(CHARACTER *ch, int scene, const char *name);

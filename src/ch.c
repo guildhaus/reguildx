@@ -434,19 +434,23 @@ CHARACTER *ch_AllocAt(int id) {
   ch->birth = ++ch_Births;
   return ch;
 }
-/* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none. The port's: the
-   first created (CHARACTER.birth), where the original's was the first by slot: a shared script's figures share a name
-   (evt.h evt_Share), and a machine that kept a shown fight's copies for its outro gives them other slots */
-
-CHARACTER *ch_FindByName(char *name) {
+/* the first created body named name, this machine's own bodies (CHARACTER.local) only with local */
+static CHARACTER *ch_FindNamed(const char *name, int local) {
   CHARACTER *found = 0;
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && !strcmpi(ch_List[i]->obj->name, name) && (!found || ch_List[i]->birth < found->birth))
+    if (ch_List[i] && (local || !ch_List[i]->local) && !strcmpi(ch_List[i]->obj->name, name) &&
+        (!found || ch_List[i]->birth < found->birth))
       found = ch_List[i];
   return found;
 }
+/* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none. The port's: the
+   first created (CHARACTER.birth), where the original's was the first by slot: a shared script's figures share a name
+   (evt.h evt_Share). Shared code never finds a body of this machine's own: a shown fight's copies kept for its outro
+   bear the names of a later fight's */
+
+CHARACTER *ch_FindByName(char *name) { return ch_FindNamed(name, ch_Display()); }
 /* 0x402ac0, finds the character whose object is obj, 0 when none */
 
 CHARACTER *ch_FindByObject(D3OBJECT *obj) {
@@ -1435,6 +1439,35 @@ CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
     a->presScene = d3t_SceneIndex(ch->scene);
   ch_CheckQueue(ch, a);
   return a;
+}
+
+/* the body becomes this machine's own (CHARACTER.local): a slot after the shared ones (ch_Alloc) and its actions in
+   the presentation's pool, a walk's path kept. Without a free local slot it stays where it is */
+void ch_MakeLocal(CHARACTER *ch) {
+  CHACTION *a, *b, *next;
+  int i;
+
+  if (ch->local)
+    return;
+  for (i = CH_SHARED_MAX; i < CH_MAX && ch_List[i]; i++)
+    ;
+  if (i == CH_MAX)
+    return;
+  ch_List[ch->id] = 0;
+  ch_List[i] = ch;
+  ch->id = i;
+  ch->local = 1;
+  a = CH_ACTIONS(ch);
+  CH_ACTIONS(ch) = 0;
+  for (; a; a = next) {
+    next = a->next;
+    if ((b = ch_GetFreePresEntry()) != 0) {
+      *b = *a;
+      ch_Append(ch, CH_LIST_SHARED, b);
+    } else if ((a->type == '-' || a->type == 0x3a) && a->u.walk.path)
+      mem_Free(a->u.walk.path);
+    memset(a, 0, sizeof(*a));
+  }
 }
 
 /* 0x4047a0, unlinks the action from its character's queue and frees it */
@@ -3846,7 +3879,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     return 0;
   }
   if (a->u.walk.flags & CH_WALK_TARGET)
-    a->u.walk.target = ch_FindByName(a->u.walk.tname);
+    a->u.walk.target = ch_FindNamed(a->u.walk.tname, a->ch->local || ch_Display());
   if (!d3_GetHeightAt(h, &a->ch->obj->pos, &x, &z, &y)) {
     if (ch_MarkWalkErrors)
       a->ch->flags.bytes.lo |= 8;

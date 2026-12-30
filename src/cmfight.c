@@ -4720,6 +4720,13 @@ void cm_FightClose(G28REC *a) {
   netsum_Trace("fight: party %d ends%s", a->id, cm_Sim.shown ? ", shown here" : "");
   if (!cm_Sim.shown)
     cm_FightDropScene(&cm_Fights[f]);
+  else {
+    /* the copies kept for the outro are this machine's alone: the shared bodies made meanwhile take the same slots
+       and actions on every machine, and the shared code finds a later fight's copies of the same names */
+    for (i = 0; i < 32; i++)
+      if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0)
+        ch_MakeLocal(cm_FightersTbl[i].scene);
+  }
   cm_Sim.phase = CM_FIGHT_NONE;
   cm_FightRest();
 }
