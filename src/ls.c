@@ -812,13 +812,10 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   }
   LS_W(&type, 1)
   LS_W(&owner, 4)
-  if (c->rightHand != 0) {
-    LS_W(c->rightHand->name, 0x40)
-  } else {
-    strcpy(blank, "");
-    memset(blank + 1, 0, 0x3f);
-    LS_W(blank, 0x40)
-  }
+  /* the port's: without the object the presentation of a building put in the hand (ch.c ch_PresStop) */
+  memset(blank, 0, sizeof(blank));
+  strncpy(blank, ch_SharedRightHand(c), sizeof(blank) - 1);
+  LS_W(blank, 0x40)
   if (c->sitSlot != 0 && c->sitSlot != c->slot && c->sitSlot->data != 0 && !c->presOn) {
     if (vfs_fwrite(c->sitSlot->data->name, 1, 0x40, f) != 0x40)
       return 0;

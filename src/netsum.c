@@ -40,6 +40,7 @@
 #include "cm.h"
 #include "evt.h"
 #include "f3gm.h"
+#include "f3init.h" /* init_SceneKey */
 #include "he.h"
 #include "gv.h"
 #include "he_errand.h"
@@ -243,6 +244,32 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 #define NS_CHF_STAFF AI_CHF_STAFF_CHECKED
 #define NS_CHF_MASTER (AI_CHF_MASTER_DONE | AI_CHF_DEPOSITS_ORDERED)
 
+/* a body's shared place (docs/simulation.md, interiors): its scene by its key (a building's or a room's interior,
+   whose slot is each machine's), its shared queue by each action's type, count and stop, whose head is what the body
+   does there, and the object in its right hand, which the saves hold. A walk's arguments name a scene slot, and the
+   presentation's and parked walks are each machine's, so neither is in it; a town body's walk state is in its pos
+   row */
+static void ns_Place(NSROW *r, CHARACTER *ch) {
+  const CHACTION *a;
+  unsigned int h = 0;
+  int fields[3], n = 0;
+
+  if (ch == 0) {
+    ns_Int(r, "scene", -1);
+    return;
+  }
+  ns_Int(r, "scene", init_SceneKey(d3t_SceneIndex(ch->scene)));
+  for (a = CH_ACTIONS(ch); a != 0; a = a->next, n++) {
+    fields[0] = (int)a->type;
+    fields[1] = a->count;
+    fields[2] = a->stop;
+    h = h * 16777619u + ns_Fnv32(fields, sizeof(fields));
+  }
+  ns_Int(r, "queue", n);
+  ns_Hex(r, "queue.acts", h);
+  ns_Hex(r, "hand", ns_Fnv32(ch_SharedRightHand(ch), (int)strlen(ch_SharedRightHand(ch))));
+}
+
 /* the humans' worth (gm_GetWorth: cash, and per owned building its equipment's value at its condition and its
    stall's goods) and the parts, by character and building slot; -1 none. Taken with the global searches' cursors kept
    (gm_SaveQueries), as the minute's message can come inside a search. The prices' cache it may fill holds the same
@@ -383,6 +410,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
      take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
   ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
+  ns_Place(r, c->scene);
   /* a human's worth (gm_GetWorth) as the dynasties' window shows it: his cash here, his buildings' parts in their
      rows (ns_Worth) */
   if (AICHAR_IS_HUMAN(c->kind)) {
@@ -1576,7 +1604,7 @@ void netsum_Tick(void) {
   n = ch_OrderCount();
   for (k = 0; k < n; k++) {
     ch = ch_OrderAt(k);
-    if (ch == 0 || ch->obj == 0 || ch->local || ch->ghost || !ch_InTown(ch))
+    if (ch == 0 || ch->obj == 0 || ch->local || ch->ghost || (!ch_InTown(ch) && !(ch->flags.all & 0x8000)))
       continue;
     v[0] = ch->obj->pos.x;
     v[1] = ch->obj->pos.y;

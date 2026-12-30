@@ -159,6 +159,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
     unsigned char contactSteps, pathState;
     float speedScale;
     struct CHCONTACT contacts[16];
+    char hands[3][0x40]; /* the names of the objects in the left and right hand and on the head, "" none */
   } presSaved;
 } CHARACTER;
 #define CH_IDLE_NONE 0
@@ -505,6 +506,8 @@ int ch_Busy(const CHARACTER *ch);
 CHACTION *ch_ViewHead(CHARACTER *ch);
 /* the body's flags without what its presentation changed (ls_WriteSceneCharacter) */
 unsigned short ch_SharedFlags(const CHARACTER *ch);
+/* the name of the object in the body's right hand without what its presentation changed, "" none */
+const char *ch_SharedRightHand(const CHARACTER *ch);
 /* the queue a new action of ch goes to (CH_LIST_*), and a cleared entry appended to it from its pool */
 int ch_ActionList(const CHARACTER *ch);
 CHACTION *ch_NewActionIn(CHARACTER *ch, int list);

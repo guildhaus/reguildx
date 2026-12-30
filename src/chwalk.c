@@ -958,7 +958,9 @@ void ch_ActSetVisible(CHACTION *a) {
 /* 0x40ac00, action callback 0x38: fades the character in (args[0] != 0) or out over 50 time units. The port's: a
    character in the town fades over its time whatever this machine shows; the original's ended at once where the
    town was not on screen (another group current), so its walk went on earlier there than on the machines that
-   showed the town, and its wait for a neighbour (0x3b) looked at the shown scene only */
+   showed the town, and its wait for a neighbour (0x3b) looked at the shown scene only. A model this machine has not
+   drawn yet (no D3OBJECT.info) fades too, where the original's ended at once, and so does a fight's body (flag
+   0x8000), whose fight runs on every machine, whatever building a machine shows */
 
 void ch_ActFade(CHACTION *a) {
   CHARACTER *ch = a->ch;
@@ -980,9 +982,10 @@ void ch_ActFade(CHACTION *a) {
         ch_SetVisible(ch, a->args[0]);
       goto done;
     }
-    if (!ch->obj->info)
+    if (!ch->obj->material)
       goto done;
-    if ((ch_CurrentGroup != ch->group || ch_CurrentScriptGroup != ch->scriptGroup) && !ch_InTown(ch)) {
+    if ((ch_CurrentGroup != ch->group || ch_CurrentScriptGroup != ch->scriptGroup) && !ch_InTown(ch) &&
+        !(ch->flags.all & 0x8000)) {
       if (ch->group != -1)
         ch_SetVisible(ch, 0);
       else

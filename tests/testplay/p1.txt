@@ -263,3 +263,7 @@ year 2 07:00 BID 300 expect issued
 # end, so that nothing after it depends on it.
 year 2 19:40 MONEY 0 expect applied
 year 2 19:41 MARKETBUY 1 0 1 expect issued
+# The interiors each machine shows on its own (docs/simulation.md, interiors): the player shows the other player's
+# foundry 41.0 through the afternoon, its workers coming and going and the town's walks going on outside, which
+# player 0 never shows; player 0 shows the joinery 50.1 in the late morning.
+year 1 14:10 VISIT 41.0 100 expect issued

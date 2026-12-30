@@ -286,14 +286,14 @@ the hashes alone 1.0 ms per game minute, with the ring's detail lines 3.1 ms; th
 the command line turns the ring off (for such a measurement).
 
 A minute's hashes bound where the walks parted to its 55 ticks; the tick ring names the step and the body (src/netsum.c
-`netsum_Tick`, src/zig/netsum_c.zig). After every sim step of a network game it keeps each town body's place and
-angles (x y z, rotation x y z, by their bits), in the step's order (ch.c `ch_Order`), with the step's hash, for the
-last 512 steps (some 9 minutes at the default speed). A body is named by its name's hash and its rank among the
-bodies of that name; the steps are counted from the game's first minute. The record's netsum-p1.ticks has the bodies'
-names (`body <key> <name> [c<index>]`), then per step a line `tick <step> year <y> <hh>:<mm> total=<hash> bodies=<n>`
-and the bodies that changed since the step before (` <key> x y z rx ry rz`, ` <key> -` gone), all of them at the
-first. It costs some 7 µs per step, 0.4 ms per game minute (the scripted run, docs/testing.md), and holds some
-2.2 MB.
+`netsum_Tick`, src/zig/netsum_c.zig). After every sim step of a network game it keeps each town body's and each fight
+body's place and angles (x y z, rotation x y z, by their bits), in the step's order (ch.c `ch_Order`), with the step's
+hash, for the last 512 steps (some 9 minutes at the default speed). A body is named by its name's hash and its rank
+among the bodies of that name; the steps are counted from the game's first minute. The record's netsum-p1.ticks has
+the bodies' names (`body <key> <name> [c<index>]`), then per step a line
+`tick <step> year <y> <hh>:<mm> total=<hash> bodies=<n>` and the bodies that changed since the step before
+(` <key> x y z rx ry rz`, ` <key> -` gone), all of them at the first. It costs some 7 µs per step, 0.4 ms per game
+minute (the scripted run, docs/testing.md), and holds some 2.2 MB.
 
 The pos rows hold what the walks read besides a body's place (include/netsum.h, src/netsum.c `ns_WalkRow`): its other
 angles and offset, `hidden` (the walks step around the bodies not hidden), its contacts by name and their flags with
@@ -303,13 +303,13 @@ angles and offset, `hidden` (the walks step around the bodies not hidden), its c
 turn's path animation (`turn.*`) and a cart's pulled object. All of it is shared and in the total, so that a
 difference is reported at its minute; local are the flags word (its low-poly and fade bits are the drawing's) and
 `inflated`, whether the body's model is loaded: the drawing and a return from an interior (f3init.c
-`init_AfterTownLoad`) load models, and only a loaded one gets a morph (ch.c `ch_StopAnim`, `ch_CheckAniMorph`).
+`init_AfterTownLoad`) load models; a morph is made for a model not loaded too (ch.c `ch_MorphMesh`).
 
 What each machine showed is in its trace, as lines `pres: step <n>, ...` with the sim step they follow: the shown
 scene, the selected character, the camera object, its flight, the mouse camera, the focused object and the screens'
 depth at each change (sv.c `sv_TraceShown`), a character clicked, a building shown (f3init.c `init_ShowBuildingScene`)
 with the town bodies it showed or hid, the town shown again with the town bodies it loaded or showed, and a morph
-found cached or not made for a body whose model is not loaded.
+found cached or not made for a body without a mesh.
 
 Two machines' records compare like their logs: `zig build netsum-diff -- <folder> <folder>` names the first
 differing minute, its part, the first step whose bodies differ with those bodies' values (from the .ticks files)

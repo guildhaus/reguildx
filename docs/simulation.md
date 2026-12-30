@@ -43,14 +43,22 @@ The rules:
   `ch_WalkAnim`). A morph that finds no free slot is freed at once (`ch_DropMorph`), not left for the cache, which
   each machine's frames empty.
 - The cutscene's speed factor slows only bodies outside the town.
+- A morph takes its points from the surface the last drawing chose, and from the model's first one where no drawing
+  chose one yet (ch.c `ch_MorphMesh`): the original made none for a model its machine never drew, while a morph's time
+  delays the next animation and the turns and walk ends that wait for it. A fade runs over its time for such a model
+  too (chwalk.c `ch_ActFade`).
+- A path search's free cell range follows the terrain of the body's own scene (ch.c `ch_GetNewPath`), not the selected
+  scene's, which is the one this machine shows.
 - A body that comes into the town from another scene faces the town walk queued after its move, with its walk's
   speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays
   on the machine that showed the interior.
 
-**Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are
-local: shared logic never reads them, and netsum's `pos` covers the town only. The idle animation of a body in the
-shown interior plays in a slot of its own beside the body's, without root motion (`CHARACTER.idle`). The head a body
-shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.picture`.
+**Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are local:
+shared logic never reads them, and netsum's `pos` covers the town only. A body's shared place is its scene's key
+(`init_SceneKey`), its shared queue, whose head is what it does there, and the object in its right hand: netsum's
+character row holds them (`scene`, `queue`, `queue.acts`, `hand`), and they are alike whatever each machine shows. The
+idle animation of a body in the shown interior plays in a slot of its own beside the body's, without root motion
+(`CHARACTER.idle`). The head a body shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.picture`.
 
 What a shared body does inside a building (a building's or a room's scene, `ch_IsInterior`) takes no shared time, as
 on a machine that never loaded the scene; the machine that shows the building shows it (ch.c ch_PresQueue):
@@ -62,13 +70,14 @@ on a machine that never loaded the scene; the machine that shows the building sh
 - The 0x2f message's walk to a room's object is presentation alone; its result is that of the unloaded scene.
 - The display's actions on the body (scripts that are not shared, `ch_Display`) go to its presentation queue
   (`CHARACTER.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
-  its actions are dropped and the body's animation, sitting, flags and walk state are as they were before it began.
-  The shared code and the saves see the body without it (`ch_SharedFlags`); the display's scripts wait for both
-  queues (`ch_Busy`).
+  its actions are dropped and the body's animation, sitting, hand objects, flags and walk state are as they were
+  before it began. The shared code and the saves see the body without it (`ch_SharedFlags`, `ch_SharedRightHand`);
+  the display's scripts wait for both queues (`ch_Busy`).
 - The presentation's actions and those of the characters the display creates (`CHARACTER.local`) come from a pool of
   their own (`ch_PresQueue`), not the shared queue's.
 
-A fight's copies (flag 0x8000) and the scenes of no building (fights, cutscenes) keep their walks.
+A fight's copies (flag 0x8000) and the scenes of no building (fights, cutscenes) keep their walks, and a fight's
+copies fade over their time whatever building a machine shows.
 
 **The weather**: main.c `main_EndRound` rolls the day's weather in place on every machine, rand() seeded from
 simrng's state. Readers use `sv_RainLevel`, `sv_SnowLevel`, `sv_HasRain`, `sv_HasSnow`, never the particle emitters.

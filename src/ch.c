@@ -927,6 +927,15 @@ static void ch_DropMorph(const char *name) {
   if (a && a->refs == 0)
     d3anim_Release(a, 1);
 }
+/* the port's: the mesh a morph takes its points from. The original's was the surface the last drawing chose
+   (D3OBJECT.info, by the camera's distance), and a model this machine never drew made no morph, while the morph's
+   time delays the next animation and the turns and walk ends that wait for it; the first surface, which every loaded
+   model has, stands in for a surface not drawn yet */
+static D3BGF *ch_MorphMesh(const D3OBJECT *obj) {
+  if (obj->info)
+    return obj->info->mesh;
+  return obj->material ? obj->material->surf[0].mesh : 0;
+}
 /* 0x403c10, ends the current animation, blending from its frame into a morph */
 
 void ch_StopAnim(CHARACTER *ch) {
@@ -934,16 +943,16 @@ void ch_StopAnim(CHARACTER *ch) {
   CHANIMFLAGS f;
   char name[0x60];
   D3ANIMSLOT *s;
+  D3BGF *mesh;
 
   if (ch->slot) {
     ch_MorphName(ch, name);
     if (!d3_FindAnim(name)) {
-      if (!obj->info && ch_InTown(ch))
-        netsum_Trace("pres: step %u, ch_StopAnim: %s not inflated, no morph", netsum_Steps(), obj->name);
-      if (obj->info &&
-          d3anim_CreateMorphAnim(obj->info->mesh, ch->slot->data,
-                                 &ch->slot->data->frames[ch->slot->frame], 0, 0,
-                                 obj->info->mesh, name, 4)) {
+      mesh = ch_MorphMesh(obj);
+      if (!mesh && ch_InTown(ch))
+        netsum_Trace("pres: step %u, ch_StopAnim: %s has no mesh, no morph", netsum_Steps(), obj->name);
+      if (mesh && d3anim_CreateMorphAnim(mesh, ch->slot->data, &ch->slot->data->frames[ch->slot->frame], 0, 0, mesh,
+                                         name, 4)) {
         f.u.all = 0;
         f.b8 = 1;
         f.u.c.b1 = 0x18;
@@ -992,6 +1001,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   char name[0x60];
   char msg[0x200];
   D3ANIMDATA *a;
+  D3BGF *mesh;
   int n, i;
   signed char loops;
 
@@ -1026,10 +1036,11 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     n = (int)(n + 0.5f);
     if (d3_FindAnim(name))
       netsum_Trace("pres: step %u, ch_CheckAniMorph finds %s cached for %s", netsum_Steps(), name, obj->name);
-    if (!obj->info && ch_InTown(ch))
-      netsum_Trace("pres: step %u, ch_CheckAniMorph: %s not inflated, no morph", netsum_Steps(), obj->name);
-    if (obj->info) {
-      if (d3anim_CreateMorphAnim(obj->info->mesh, a,
+    mesh = ch_MorphMesh(obj);
+    if (!mesh && ch_InTown(ch))
+      netsum_Trace("pres: step %u, ch_CheckAniMorph: %s has no mesh, no morph", netsum_Steps(), obj->name);
+    if (mesh) {
+      if (d3anim_CreateMorphAnim(mesh, a,
                                  &a->frames[ch->slot->frame], ch->next,
                                  &ch->next->frames[i], 0, name, n)) {
         f.u.all = 0;
@@ -1299,6 +1310,16 @@ unsigned short ch_SharedFlags(const CHARACTER *ch) {
   if (!ch->presOn)
     return ch->flags.all;
   return (ch->flags.all & ~CH_PRES_FLAGS) | (ch->presSaved.flags & CH_PRES_FLAGS);
+}
+
+static D3OBJECT **ch_Hand(CHARACTER *ch, int i) {
+  return i == 0 ? &ch->leftHand : i == 1 ? &ch->rightHand : &ch->headObject;
+}
+
+const char *ch_SharedRightHand(const CHARACTER *ch) {
+  if (ch->presOn)
+    return ch->presSaved.hands[1];
+  return ch->rightHand ? ch->rightHand->name : "";
 }
 
 static CHACTION **ch_ListHead(CHARACTER *ch, int list) {
@@ -2079,6 +2100,8 @@ void ch_ShowFadeIn(CHARACTER *ch) {
    state the shared code reads: the body is as it is where its building is not shown */
 static void ch_PresStop(CHARACTER *ch) {
   D3ANIMSLOT *s = ch->slot;
+  D3OBJECT *hand;
+  int i;
 
   ch_FreeList(ch, CH_LIST_PRES);
   if (!ch->presOn)
@@ -2097,6 +2120,12 @@ static void ch_PresStop(CHARACTER *ch) {
   }
   ch_ReleaseSit(ch);
   ch->flags.all = ch_SharedFlags(ch);
+  /* the hand objects the presentation took or dropped (ch_ActTakingObject), which a shared drop reads */
+  for (i = 0; i < 3; i++) {
+    hand = *ch_Hand(ch, i);
+    if (strcmp(hand ? hand->name : "", ch->presSaved.hands[i]))
+      ch_SetHandObject(ch, i + 1, ch->presSaved.hands[i][0] ? ch->presSaved.hands[i] : 0);
+  }
   ch->lastActionFrame = ch->presSaved.lastActionFrame;
   ch->contactSteps = ch->presSaved.contactSteps;
   ch->pathState = ch->presSaved.pathState;
@@ -2108,6 +2137,8 @@ static void ch_PresStop(CHARACTER *ch) {
 /* the presentation's next action, once the body rests from its shared ones; dropped when the body left its scene */
 static void ch_UpdatePres(CHARACTER *ch) {
   CHACTION *a = ch->pres;
+  D3OBJECT *hand;
+  int i;
 
   if (a->presScene != d3t_SceneIndex(ch->scene)) {
     ch_PresStop(ch);
@@ -2122,6 +2153,10 @@ static void ch_UpdatePres(CHARACTER *ch) {
     ch->presSaved.pathState = ch->pathState;
     ch->presSaved.speedScale = ch->speedScale;
     memcpy(ch->presSaved.contacts, ch->contacts, sizeof ch->contacts);
+    for (i = 0; i < 3; i++) {
+      hand = *ch_Hand(ch, i);
+      strncpy(ch->presSaved.hands[i], hand ? hand->name : "", sizeof ch->presSaved.hands[i] - 1);
+    }
     ch->presOn = 1;
   }
   ch_RunAction(ch, a);
@@ -2401,14 +2436,15 @@ CHACTION *ch_QueueAnimSpeed(CHARACTER *ch, char *name, int n, float speed) {
   a->speed = speed;
   return a;
 }
-/* 0x405870, action callback: sits down with the animation a->u.name */
+/* 0x405870, action callback: sits down with the animation a->u.name. The port's: the first surface, where the
+   animations run, stands in for a model not drawn yet, whose D3OBJECT.info the original read through */
 
 void ch_ActSitDown(CHACTION *a) {
   CHARACTER *ch = a->ch;
   int cur;
 
   if (!a->count) {
-    if (a->u.name[0] && !ch->obj->info->slots[0].data) {
+    if (a->u.name[0] && !(ch->obj->info ? ch->obj->info : &ch->obj->material->surf[0])->slots[0].data) {
       ch->flags.all |= 2;
       if (a->scriptAction.flags & 1) {
         ch->sitSlot = ch->slot = ch_AttachAni(a->ch, a->u.name, 1);
@@ -3582,7 +3618,9 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         }
         gx = a->u.walk.path[last].x;
         gz = a->u.walk.path[last].z;
-        m = ch->scene == d3_Scenes_afa5 || d3_Terrain ? 5 : 2;
+        /* the port's: the body's scene's terrain; the original's d3_Terrain was the selected scene's, the shown one
+           where the shared walks step, which only there was the body's */
+        m = ch->scene == d3_Scenes_afa5 || ch->scene->map ? 5 : 2;
         if (!ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, gx, gz, &fx,
                              &fz, steps * m, a->u.walk.flags | 1)) {
           ch_RestoreGround(h);
@@ -3593,7 +3631,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         ch_Path.xy = ch_achPathnameBuf;
         ch_Path.max = 0x200;
         if (h->entries[h->size * sz + sx].type == 0xd) {
-          m = ch->scene == d3_Scenes_afa5 || d3_Terrain ? 5 : 2;
+          m = ch->scene == d3_Scenes_afa5 || ch->scene->map ? 5 : 2;
           if (ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, sx, sz, &fx,
                               &fz, steps * m, a->u.walk.flags | 1)) {
             sx = fx;
