@@ -8,7 +8,7 @@ const c = @import("game_c");
 const world = @import("world.zig");
 const command = @import("command.zig");
 
-pub const CBuilding = c.AIBLD;
+pub const CBuilding = @import("world").Building;
 pub const CObject = c.AIOBJ;
 pub const CEvent = @import("world").Event;
 pub const CChar = c.AICHAR;

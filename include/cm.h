@@ -290,7 +290,7 @@ void cm_SendLoadSize(int size);                    /* 0x4c44d0 */
 int cm_SendLoadBlock(void *p);                  /* 0x4c4500 */
 void cm_BeginGroup(const char *s);              /* 0x4c4540 */
 int cm_EndGroup(const char *s);                 /* 0x4c4580 */
-int cm_SendCreateBuilding(unsigned char kind, int owner, void *block, short flags); /* 0x4c45c0 */
+int cm_SendCreateBuilding(unsigned char kind, int owner, short flags); /* 0x4c45c0 */
 int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigned short age,
                            int bldId, unsigned char job, unsigned char title,
                            unsigned char a8); /* 0x4c4650 */

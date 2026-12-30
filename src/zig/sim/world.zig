@@ -686,7 +686,7 @@ pub const BuildingName = struct {
     }
 };
 
-const stored_name_len = @typeInfo(@FieldType(c.AIBLD, "name")).array.len;
+const stored_name_len = @typeInfo(@FieldType(the_world.Building, "name")).array.len;
 
 pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
@@ -701,7 +701,6 @@ pub const message_args = c.CMSYS_ARGS;
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
     if (builtin.cpu.arch == .x86) {
-        std.debug.assert(@sizeOf(c.AIBLD) == 0x9c);
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
         std.debug.assert(@sizeOf(c.AIOBJ) == 0x43);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
@@ -711,7 +710,7 @@ comptime {
 }
 
 pub const Building = struct {
-    raw: *c.AIBLD,
+    raw: *the_world.Building,
 
     pub fn id(b: Building) BuildingId {
         return @fromBackingInt(@intCast(b.raw.id));
@@ -730,7 +729,7 @@ pub const Building = struct {
     }
 
     pub fn master(b: Building) ?CharId {
-        return CharId.of(b.raw.masterId);
+        return CharId.of(b.raw.master_id);
     }
 
     pub fn isMasteredBy(b: Building, p: Player) bool {
@@ -738,21 +737,25 @@ pub const Building = struct {
     }
 
     pub fn name(b: Building) BuildingName {
-        const len = std.mem.indexOfScalar(u8, &b.raw.name, 0) orelse stored_name_len;
-        return .{ .bytes = b.raw.name, .len = @intCast(len) };
+        const len = std.mem.indexOfScalar(u8, b.nameBytes(), 0) orelse stored_name_len;
+        return .{ .bytes = b.nameBytes().*, .len = @intCast(len) };
     }
 
     pub fn setName(b: Building, n: BuildingName) void {
-        b.raw.name = @splat(0);
-        @memcpy(b.raw.name[0..n.len], n.slice());
+        b.nameBytes().* = @splat(0);
+        @memcpy(b.nameBytes()[0..n.len], n.slice());
+    }
+
+    fn nameBytes(b: Building) *[stored_name_len]u8 {
+        return @ptrCast(&b.raw.name);
     }
 
     pub fn wageRate(b: Building) i32 {
-        return b.raw.wageRate;
+        return b.raw.wage_rate;
     }
 
     pub fn setWageRate(b: Building, v: Wage) void {
-        b.raw.wageRate = v.percent;
+        b.raw.wage_rate = v.percent;
     }
 
     pub fn treatment(b: Building) i32 {
@@ -764,35 +767,35 @@ pub const Building = struct {
     }
 
     pub fn messengerFee(b: Building) i32 {
-        return cField(b.raw, "messengerFee").*;
+        return (&b.raw.data.bank.messenger_fee).*;
     }
 
     pub fn setMessengerFee(b: Building, v: BankFee) void {
-        cField(b.raw, "messengerFee").* = v.percent;
+        (&b.raw.data.bank.messenger_fee).* = v.percent;
     }
 
     pub fn exchangeFee(b: Building) i32 {
-        return cField(b.raw, "exchangeFee").*;
+        return (&b.raw.data.bank.exchange_fee).*;
     }
 
     pub fn setExchangeFee(b: Building, v: BankFee) void {
-        cField(b.raw, "exchangeFee").* = v.percent;
+        (&b.raw.data.bank.exchange_fee).* = v.percent;
     }
 
     pub fn interest(b: Building) i32 {
-        return cField(b.raw, "interest").*;
+        return (&b.raw.data.bank.interest).*;
     }
 
     pub fn setInterest(b: Building, v: BankInterest) void {
-        cField(b.raw, "interest").* = v.percent;
+        (&b.raw.data.bank.interest).* = v.percent;
     }
 
     pub fn workOrder(b: Building, o: WorkOrder) bool {
-        return cField(b.raw, "workSet.flags").* & o.flag() != 0;
+        return (&b.raw.work_set.flags).* & o.flag() != 0;
     }
 
     pub fn setWorkOrder(b: Building, o: WorkOrder, on: bool) void {
-        setFlag(cField(b.raw, "workSet.flags"), o.flag(), on);
+        setFlag((&b.raw.work_set.flags), o.flag(), on);
     }
 
     pub fn budget(b: Building) i32 {
@@ -814,16 +817,16 @@ pub const Building = struct {
     /// Of a forest, quarry or mine (World.isResource) the value its lease is priced by with daySum; other classes
     /// hold other fields in these bytes.
     pub fn earnings(b: Building) i32 {
-        return cField(b.raw, "earnings").*;
+        return (&b.raw.data.income.earnings).*;
     }
 
     pub fn addEarnings(b: Building, v: Money) void {
-        cField(b.raw, "earnings").* +%= v.units;
+        (&b.raw.data.income.earnings).* +%= v.units;
     }
 
     /// Of a forest, quarry or mine, as earnings.
     pub fn daySum(b: Building) i32 {
-        return cField(b.raw, "daySum").*;
+        return (&b.raw.data.income.day_sum).*;
     }
 };
 
@@ -864,6 +867,15 @@ fn append(list: *align(1) [*c]c.AIOBJ, r: *c.AIOBJ) void {
     } else {
         list.* = r;
     }
+}
+
+/// a building as C's records point at it (AICHAR.workplace, residence), whose translation for Zig knows only its tag
+fn fromC(p: ?*c.AIBLD) ?*the_world.Building {
+    return @ptrCast(@alignCast(p));
+}
+
+fn toC(b: *the_world.Building) *c.AIBLD {
+    return @ptrCast(b);
 }
 
 fn setFlag(flags: *align(1) u32, flag: u32, on: bool) void {
@@ -1419,7 +1431,7 @@ pub const Player = struct {
 
     /// the player's own building (AICHAR.residence), the residence; null: none, or a free record
     pub fn home(p: Player) ?Building {
-        const b: *c.AIBLD = p.raw.residence orelse return null;
+        const b = fromC(p.raw.residence) orelse return null;
         return if (b.type != 0) .{ .raw = b } else null;
     }
 
@@ -1548,8 +1560,7 @@ pub const Person = struct {
     /// the building the character works for (AICHAR.workplace); null: none. Its owner leads him (f3gmt.c
     /// gm_PermissionBits' 0x800, which lets a player select him)
     pub fn workplace(q: Person) ?Building {
-        const b: ?*c.AIBLD = cField(q.raw, "workplace").*;
-        return .{ .raw = b orelse return null };
+        return .{ .raw = fromC(cField(q.raw, "workplace").*) orelse return null };
     }
 
     /// the kind of his job (AICHAR.jobKind), 0: none
@@ -1660,7 +1671,7 @@ pub const ObjectCounters = struct {
 };
 
 pub const World = struct {
-    buildings: []c.AIBLD,
+    buildings: []the_world.Building,
     /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
     building_objects: [][*c]c.AIOBJ,
     chars: []c.AICHAR,
@@ -1706,7 +1717,7 @@ pub const World = struct {
 
     pub fn game() World {
         return .{
-            .buildings = &c.ai_Buildings,
+            .buildings = the_world.buildings,
             .building_objects = &c.ai_BuildingObjects,
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
@@ -1757,7 +1768,7 @@ pub const World = struct {
     }
 
     fn gameMakeSetting(_: World, b: Building) ?*c.AIPRODSETTING {
-        _ = c.ai_ProdSetting(b.raw);
+        _ = c.ai_ProdSetting(toC(b.raw));
         return c.ai_FindSetting(b.raw.id);
     }
 
@@ -1839,12 +1850,12 @@ pub const World = struct {
     }
 
     fn gameAssignBuilding(b: Building, master: CharId, owner: CharId) void {
-        c.gm_AssignBuilding(b.raw, @backingInt(master), @backingInt(owner));
+        c.gm_AssignBuilding(toC(b.raw), @backingInt(master), @backingInt(owner));
     }
 
     /// of what gm_AssignBuilding does, only the two fields: for the tests, which have no C game
     fn assignFields(b: Building, master: CharId, owner: CharId) void {
-        b.raw.masterId = @backingInt(master);
+        b.raw.master_id = @backingInt(master);
         b.raw.owner = @backingInt(owner);
     }
 
@@ -1946,7 +1957,7 @@ pub const World = struct {
 
     fn gameStartWorkerHire(_: World, h: WorkerHire) void {
         c.he_StartWorkerHire(
-            h.building.raw,
+            toC(h.building.raw),
             @bitCast(h.player.raw.netId),
             h.row.index,
             hireTarget(h.target),
@@ -2057,7 +2068,7 @@ pub const World = struct {
     }
 
     fn objectsOf(w: World, b: Building) *[*c]c.AIOBJ {
-        return &w.building_objects[(@intFromPtr(b.raw) - @intFromPtr(w.buildings.ptr)) / @sizeOf(c.AIBLD)];
+        return &w.building_objects[(@intFromPtr(b.raw) - @intFromPtr(w.buildings.ptr)) / @sizeOf(the_world.Building)];
     }
 
     fn firstOf(head: [*c]c.AIOBJ, proto: u16) ?*c.AIOBJ {
@@ -2194,7 +2205,8 @@ pub const World = struct {
         // as f3gmt.c gm_FindCharacterByMaster, the first in the table; that also takes a free record, which netsum.c
         // leaves out, so its stale fields may differ between machines
         for (w.chars) |*ch| {
-            if (CharId.of(ch.id) == null or ch.professionTitle == 0 or cField(ch, "workplace").* != b.raw) continue;
+            if (CharId.of(ch.id) == null or ch.professionTitle == 0) continue;
+            if (fromC(cField(ch, "workplace").*) != b.raw) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.mastersBuildings()) return .{ .raw = ch };
         }
@@ -2435,7 +2447,7 @@ pub const World = struct {
 
 /// A small World of its own for tests (apply.zig's): records set up by value, no C types outside this file.
 pub const TestWorld = struct {
-    buildings: [4]c.AIBLD = @splat(.{}),
+    buildings: [4]the_world.Building = @splat(.{}),
     building_objects: [4][*c]c.AIOBJ = @splat(null),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
@@ -2697,7 +2709,7 @@ pub const TestWorld = struct {
     /// Record i as a worker of the building without a job; its CharId i.
     pub fn addWorker(t: *TestWorld, i: u16, net_id: u32, b: Building) Person {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .lifeState = alive };
-        cField(&t.chars[i], "workplace").* = b.raw;
+        cField(&t.chars[i], "workplace").* = toC(b.raw);
         return .{ .raw = &t.chars[i] };
     }
 
@@ -2761,8 +2773,8 @@ pub const TestWorld = struct {
         const b = t.addBuilding(i, id, owner, 100, 2);
         b.raw.type = c.gb_MINE;
         t.building_types[c.gb_MINE].kind = c.gt_MINE;
-        cField(b.raw, "earnings").* = earnings;
-        cField(b.raw, "daySum").* = day_sum;
+        (&b.raw.data.income.earnings).* = earnings;
+        (&b.raw.data.income.day_sum).* = day_sum;
         return b;
     }
 
@@ -2804,7 +2816,14 @@ pub const TestWorld = struct {
     /// Record i as a used building of the type gb_HAUS, owner its master too, without a name.
     pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
         const o = if (owner) |v| @backingInt(v) else @backingInt(CharId.none);
-        t.buildings[i] = .{ .type = c.gb_HAUS, .id = id, .masterId = o, .owner = o, .wageRate = wage, .treatment = treatment };
+        t.buildings[i] = .{
+            .type = c.gb_HAUS,
+            .id = id,
+            .master_id = o,
+            .owner = o,
+            .wage_rate = wage,
+            .treatment = treatment,
+        };
         return .{ .raw = &t.buildings[i] };
     }
 
@@ -2812,8 +2831,8 @@ pub const TestWorld = struct {
         const b = t.addBuilding(i, id, owner, 100, 2);
         b.raw.type = c.gb_GELDLEIHE;
         t.building_types[c.gb_GELDLEIHE].kind = c.gt_GELDLEIHE;
-        cField(b.raw, "messengerFee").* = messenger_fee;
-        cField(b.raw, "exchangeFee").* = exchange_fee;
+        (&b.raw.data.bank.messenger_fee).* = messenger_fee;
+        (&b.raw.data.bank.exchange_fee).* = exchange_fee;
         return b;
     }
 
@@ -2822,12 +2841,12 @@ pub const TestWorld = struct {
     }
 
     pub fn setMaster(_: *TestWorld, b: Building, master: ?CharId) void {
-        b.raw.masterId = if (master) |v| @backingInt(v) else @backingInt(CharId.none);
+        b.raw.master_id = if (master) |v| @backingInt(v) else @backingInt(CharId.none);
     }
 
     /// Any bytes, as a save game may hold them.
     pub fn setStoredName(_: *TestWorld, b: Building, bytes: [stored_name_len]u8) void {
-        b.raw.name = bytes;
+        b.nameBytes().* = bytes;
     }
 
     /// Record i as a human player (its CharId is i).
@@ -2837,7 +2856,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setHome(_: *TestWorld, p: Player, b: Building) void {
-        p.raw.residence = b.raw;
+        p.raw.residence = toC(b.raw);
     }
 
     pub fn addComputer(t: *TestWorld, i: u16, crest: Crest) void {
@@ -3012,7 +3031,7 @@ pub const TestWorld = struct {
     /// bit of AICHAR.flags1b4 set, so that a test sees which of them a write touched.
     pub fn addMaster(t: *TestWorld, i: u16, b: Building) Master {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .professionTitle = job_a };
-        cField(&t.chars[i], "workplace").* = b.raw;
+        cField(&t.chars[i], "workplace").* = toC(b.raw);
         const m: Master = .{ .raw = &t.chars[i] };
         cField(m.raw, "flags1b4").* = std.math.maxInt(u32);
         return m;
@@ -3043,7 +3062,7 @@ pub const TestWorld = struct {
 
 // ---- tests ----------------------------------------------------------------------------------------------------
 
-/// src/zig/sim/world_test.c: a size ("AIBLD") or a field's offset ("AIBLD.id") as the C compiler has it
+/// src/zig/sim/world_test.c: a size ("AIOBJ") or a field's offset ("AIOBJ.id") as the C compiler has it
 const LayoutEntry = extern struct { name: [*:0]const u8, value: c_uint };
 extern const sim_layout: LayoutEntry;
 extern const sim_layout_count: c_uint;
@@ -3051,7 +3070,7 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ },   .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AICHAR", c.AICHAR },   .{ "AIOBJ", c.AIOBJ },   .{ "G17SYSMSG", c.G17SYSMSG },
         .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AITIME", c.AITIME },
     } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } } ++
         .{.{ "HEEVENTTAIL", c.HEEVENTTAIL }};
@@ -3128,7 +3147,7 @@ test "buildingMaster: a hired master, a human with a job there; not a worker, th
     try std.testing.expectEqual(null, w.buildingMaster(b));
     const p = t.addPlayer(2, 623);
     p.raw.professionTitle = job_a;
-    cField(p.raw, "workplace").* = b.raw;
+    cField(p.raw, "workplace").* = toC(b.raw);
     try std.testing.expectEqual(p.raw, w.buildingMaster(b).?.raw);
     const m2 = t.addMaster(3, b);
     t.freeChar(Master{ .raw = p.raw });
@@ -3169,7 +3188,7 @@ test "buildingType: null for a value that is no type" {
 
 test "game: ai_Chars and ai_Buildings, and no objects before a game" {
     const w = World.game();
-    try std.testing.expectEqual(@as([*]c.AIBLD, &c.ai_Buildings), w.buildings.ptr);
+    try std.testing.expectEqual(@as([*]the_world.Building, the_world.buildings), w.buildings.ptr);
     try std.testing.expectEqual(@as(usize, max_buildings), w.buildings.len);
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
@@ -3594,7 +3613,7 @@ test "Treatment: five values, clamp to the nearest" {
 }
 
 test "building: the first used record with the id" {
-    var blds = [_]c.AIBLD{ .{}, .{}, .{}, .{} };
+    var blds = [_]the_world.Building{ .{}, .{}, .{}, .{} };
     blds[0] = .{ .type = 0, .id = 7 }; // free: skipped even with the id
     blds[1] = .{ .type = 3, .id = 5 };
     blds[2] = .{ .type = 4, .id = 7 };
@@ -3674,7 +3693,7 @@ test "building handle: master, name" {
     b.setName(BuildingName.fromBytes("Gro\xdfes Haus").?);
     try std.testing.expectEqualStrings("Gro\xdfes Haus", b.name().slice());
     // the rest of the field cleared
-    try std.testing.expectEqualSlices(u8, &@as([21]u8, @splat(0)), b.raw.name[11..]);
+    try std.testing.expectEqualSlices(u8, &@as([21]u8, @splat(0)), b.nameBytes()[11..]);
 }
 
 test "Crest: only the AI_CRESTS pictures from AI_CREST_PICTURE" {

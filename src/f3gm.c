@@ -3290,7 +3290,7 @@ int gm_RichestWorth =
 float gm_BirthChance[6] = {
     0.240015402f,  0.222200006f, 0.125f, 0.0555500016f,
     0.0138499998f, 0.0f}; /* 0x617734, a float per number of children / relatives */
-AIBLD ai_Buildings[AI_MAX_BUILDINGS]; /* the original's heap block 0x889f74 */
+_Static_assert(sizeof(ai_Buildings) / sizeof(ai_Buildings[0]) == AI_MAX_BUILDINGS, "ai_Buildings");
 struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 AIBLDVIEW ai_BuildingViews[AI_MAX_BUILDINGS];
 signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */

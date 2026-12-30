@@ -1661,7 +1661,7 @@ void he_RunConstruction(HEEVENT *e) {
     cm_SendExSetHE(cm_GetSlotState(slot) == CM_SLOT_REFUSED ? -1 : 2, e);
     break;
   case 2:
-    bld = (AIBLD *)cm_GetSlotValue(cm_SendCreateBuilding((unsigned char)c->constructBldType, c->constructPayer, 0, 1));
+    bld = (AIBLD *)cm_GetSlotValue(cm_SendCreateBuilding((unsigned char)c->constructBldType, c->constructPayer, 1));
     if (bld == 0) {
       cm_SendExSetHE(-1, e);
       return;

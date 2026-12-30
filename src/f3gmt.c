@@ -1944,11 +1944,9 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   b->masterId = own;
   b->owner = own;
   b->mainRoom = 0;
-  b->saved2b = 0;
-  b->saved2f = 0;
   AI_BLD_OBJECTS(b) = 0;
   AI_BLD_VIEW(b)->object = 0;
-  b->travel30 = 0;
+  b->travelWeight = 0;
   b->budget = 0x7d00;
   b->wageRate = 100;
   b->treatment = 2;
@@ -2022,7 +2020,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   if (s != 0)
     b->mainRoom = s->id;
   if (gm_IsCountrySite(b) != 0)
-    b->travel30 = 0x1388;
+    b->travelWeight = 0x1388;
   switch (k) {
   case gb_HAUS:
   case gb_BUERGERHAUS:
@@ -2046,16 +2044,16 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     }
     break;
   case gb_KONTOR:
-    b->travel30 = 0x13880;
+    b->travelWeight = 0x13880;
     break;
   case gb_WALDSTUECK:
     b->plantMap = gm_PlantMapRef(veg_AllocMap());
-    b->travel30 = 100;
+    b->travelWeight = 100;
     b->storePriceFactor = 0.8f;
     break;
   case gb_STEINBRUCH:
   case gb_MINE:
-    b->travel30 = 100;
+    b->travelWeight = 100;
     b->storePriceFactor = 0.8f;
     break;
   case gb_SCHAENKE:

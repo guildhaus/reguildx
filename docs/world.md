@@ -32,8 +32,8 @@ The rules:
 
 - `ai_Chars` (AICHAR x 768): World, but the fields below. In f3gmt.c; save: `ls_WriteCharacters`, by fields; netsum:
   table `chars`.
-- `ai_Buildings` (AIBLD x 256): World, but the fields below. In f3gm.c; save: `ls_WriteBuildings`, by fields;
-  netsum: table `bld`.
+- `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save:
+  `ls_WriteBuildings`, by fields; netsum: table `bld`.
 - `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the
   objects' holders, rebuilt from `ownerId` on load. In f3gm.c; save: no; netsum: `obj*` in the building's row.
 - `ai_BuildingViews` (AIBLDVIEW x 256, by the place in `ai_Buildings`): View: a building's scene object, chimney smoke
@@ -151,7 +151,7 @@ The rules:
   as the event's id.
 - AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.
 - AICHAR the job state outside an owned business, a human's own job: View. Hashed local.
-- AIBLD `travel30`: World, but not written: each load sets 5000 for every building.
+- AIBLD `travelWeight`: World, but not written: each load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.

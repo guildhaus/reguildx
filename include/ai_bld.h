@@ -1,20 +1,10 @@
-/* ai.h's building record and building type for the units that read buildings without the rest of ai.h (he.c): types only.
-   ai.h includes it. */
+/* ai.h's building defines, building type and the tables beside the buildings (world.h's AIBLD, ai_Buildings) for the
+   units that read buildings without the rest of ai.h (he.c): types only. ai.h includes it. */
 #ifndef AI_BLD_H
 #define AI_BLD_H
-#include "ai_types.h" /* AITIME */
+#include "ai_types.h" /* world.h: AIBLD, AIWORKSET */
 struct D3OBJECT;
-struct G15PLANT;
 #pragma pack(push, 1)
-typedef struct
-    AIWORKSET { /* 0x10 bytes, a building's work settings (AIBLD.workSet), AICHAR.flags1b4 .. target */
-  unsigned int
-      flags; /* 0x0, the order flags (AICHAR.flags1b4; ls_ReadBuildings sets bit 0 for saves
-                below 0x10043) */
-  int budget; /* 0x4, AICHAR.budget */
-  int prod;   /* 0x8, AICHAR.prod */
-  int target; /* 0xc, AICHAR.target, a building id or -1 */
-} AIWORKSET;
 /* the order flags of the work settings (AIWORKSET.flags, AICHAR.flags1b4) that the master letter's checkboxes set
    (lcamt.c ai_ShowWorkSettingsPage, the texts TXT_MN_MEISTERBRIEF_MENU_AKTIV .. _UPGRADES); the higher bits of
    AICHAR.flags1b4 are the local AI's marks */
@@ -76,122 +66,6 @@ typedef struct
 #define AI_MASTER_BUDGET_MAX 9000
 /* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
 #define AI_BUILDING_TYPES 0x58
-typedef struct AIBLD { /* 0xa9 bytes, ai_Buildings[256] */
-  unsigned char type;  /* 0x00, index into ai_BTypesPtr */
-  int id;              /* 0x01 */
-  char name[0x20]; /* 0x05 */
-  unsigned short
-      masterId; /* 0x25, the character id of the building's master (the AI looks its
-                   buildings up by it, am.c 0x497cf0; the upgrade message goes to it) */
-  unsigned short owner; /* 0x27, index into ai_Chars */
-  unsigned short
-      mainRoom; /* 0x29, the building's main room (scene record), as its creation chose it; the original also kept the
-                   room its panel showed here, the port's own on each machine (lc.c ai_PanelRoom) */
-  int saved2b; /* 0x2b, saved and loaded whole (ls_WriteBuildings); no reader read yet */
-  unsigned char
-      saved2f; /* 0x2f, saved and loaded (ls_WriteBuildings); no reader read yet */
-  int travel30; /* 0x30, he_AllocTransport sums it over the start and the goal building into
-                   HEEVENT.transportTravel (reasoned guess: a travel weight; no other reader read yet) */
-  unsigned char
-      side; /* 0x34, of a foreign city (kind 'G') the side of the town map it lies at,
-               0 .. 7 (lc.c ai_BuildTownMap's direction table: north, then clockwise) */
-  int saved35; /* 0x35, saved and loaded (ls_WriteBuildings); no reader read yet */
-  int budget; /* 0x39, the money the building may spend this round: main_EndRound spreads its owner's goods value (x 75) over the buildings by AIBTYPE.level (2 / 4 / 8 shares, capped) and copies it to the AICHAR.budget of the local jobs; ai.c buys up to it */
-  int wageRate; /* 0x3d, the percent of the job wages its workers get, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
-  int treatment; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c
-                    ai_PersonnelBook); main_SettleRound moves the workers' opinion of the owner by it: 0 / 1 raise it,
-                    3 / 4 lower it */
-  int storePriceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
-                         price * rate * 0.01f); 100 from the creation on, never written otherwise */
-  float
-      storePriceFactor; /* 0x49, the factor on the goods price of the goods taken out of the building's store: a
-                           trade cart's purchase (he_RunTrade), the transport window, gm_CollectOffers (a market
-                           (AIBTYPE.kind 0xa) asks 1.1 instead) */
-  int roundIncome; /* 0x4d, the round's takings: the value of the goods made (cm.c), the loot, ransoms and
-                       protection money brought home (he.c, cmfight.c); gm_BuildingBalance shows it (its
-                       out[0x12]); cleared at every round settlement (main_SettleRound) and day end
-                       (gm_EndDayIncomes) */
-  int round51; /* 0x51, cleared at every round settlement (main_SettleRound), saved and loaded; no
-                  reader read yet */
-  int roundInterest; /* 0x55, of a bank: the interest its loans paid this round (he.c's loan event),
-                        its income in gm_BuildingBalance; cleared at every round settlement */
-  unsigned short
-      marks; /* 0x5a, the AIBLD_FL_* marks, saved as a word; mostly tested by its low byte, AIBLD_FL_ROUND_MARKS are
-                cleared at the round settlement */
-  signed char
-      condition; /* 0x5c, the building's condition 0 .. AI_BLD_CONDITION_MAX ("Zustand", the building window's
-                    TXT_MN_GEBAEUDE_ZUSTAND + 9 - condition / 10): damage lowers it, 0 destroys the building
-                    (gm_ChangeBuildingCondition), renovation below a rolled threshold raises it (am.c) */
-  union { /* 0x65 .. 0x95, by the building's type (ls_WriteBuildings saves the 0x30 bytes whole for the types
-             without a writer of their own; the create message (type 10, cm_ExCreateBuilding) carries them as one) */
-    char kindData[0x30]; /* 0x65 */
-    struct { /* the churches (gt_KIRCHE), the town guards (gt_STADTWACHE), the robbers' camps and the class 2
-                forest / quarry / mine (gm_BuildingClass) */
-      int earnings; /* 0x65, a guard house adds the rewards to it (he.c, field 0x65); with daySum it prices
-                       the lease of a forest / quarry / mine (he_PostEvent67's message 0x67, ai_BuildingWindow's
-                       sale to the town pays half of both and adds that payment to it, a field delta); a
-                       church's goes into gm_BuildingBalance */
-      int daySum; /* 0x69, a per-day sum: a church's goes into gm_BuildingBalance and is cleared at every
-                     round start (main_BeginPlayerRound); a robbers' camp gets the loot of a robbery added
-                     (he.c, field 0x69) */
-      int v6d; /* 0x6d, no reader read yet */
-      G15PLANTMAP_REF plantMap; /* 0x71, of the forest: its plant places (gm_PlantMaps, rd.c veg_Plants) */
-    };
-    struct { /* the thieves' guilds (gt_DIEBESGILDE) */
-      int hostage; /* 0x65, the netId of the kidnapped character it holds, -1 none (ai_CalcMeisterDiebe
-                      posts the kidnap event 0x3c only then, he_AllocKidnap cancels one otherwise; the
-                      ransom window, sv_SelectPanelObject and gm_Homeless look the character up by it) */
-      int loot; /* 0x69, the ransoms and the burglaries' loot of the day (he.c, field 0x69), cleared at
-                   the end of the day (gm_EndDayIncomes) */
-    };
-    struct { /* the banks (gt_GELDLEIHE) */
-      int interest; /* 0x65, the interest rate its owner sets, AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX
-                       (lc.c ai_CreditReleaseWindow sets it, the port's: by the player command
-                       pcmd_SetBankInterest) */
-      int messengerFee; /* 0x69, the money messenger's fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX
-                           (lc.c ai_ExchangeFeesWindow sets it, the port's: by the player command pcmd_SetBankFees;
-                           lc_SendMoneyMessenger takes it of the paid value) */
-      int exchangeFee; /* 0x6d, the exchange fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX (lc.c
-                          ai_ExchangeWindow takes it of the exchanged value; set as messengerFee) */
-    };
-    struct { /* the houses (gt_WOHNUNG, gb_HAUS .. gb_PALAZZO) */
-      int ownerNetId; /* 0x65, the netId of the character it was built for, -1 none (gm_CreateBuilding) */
-      AITIME
-      created; /* 0x69, the game time it was created (gm_CreateBuilding; mission.c's goals measure
-                  its age) */
-    };
-    struct { /* the inns (gt_WIRTSHAUS): the round's counters of the inn simulation (he.c 0x54d260 adds
-                to them per sale, he_InnReport reports and resets them) */
-      int takings; /* 0x65, what the guests paid this round (the prices of the sales) */
-      short guests; /* 0x69, the guests of the round */
-      short
-          served; /* 0x6b, the guests who bought (served / guests below 0.5: the bad report) */
-      int lastTakings; /* 0x6d, the takings of the last round (he_InnReport copies them) */
-    };
-    struct { /* a building an auction sold (cm_ResolveAuction): its price and year; no reader is known */
-      char padAuction65[4];
-      int auctionPrice; /* 0x69 */
-      int auctionYear;  /* 0x6d */
-    };
-    struct { /* the workers' lodgings (gt_PERSONALWOHNUNG) */
-      unsigned char
-          residents; /* 0x65, the characters whose residence it is, below the capacity of its ord kind
-                        record (cm_ExSetHome) */
-    };
-    struct { /* the Kontor (gb_KONTOR) and the foreign cities */
-      int townSlot; /* 0x65 (reguild: playerSlot), its town's slot (ai_Towns; sv_OpenBuildingPanel) */
-    };
-    struct { /* the graveyards (gt_FRIEDHOF) */
-      GVYARD_REF yard; /* 0x65, its graveyard record (gv.h, gv_AllocGraveyard) */
-    };
-    struct { /* the alchemist's buildings (gt_DOMIZIL) */
-      AHMREC_REF alchemist; /* 0x65, its alchemist's record (ahm_Alchemists, ahm.c ahm_Record) */
-    };
-  };
-  AIWORKSET
-  workSet; /* 0x99, the work settings a hired worker takes over into AICHAR flags1b4 ..
-              target (cm_ExHire copies the 16 bytes; AICHAR.workSet) */
-} AIBLD;
 
 typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
   unsigned char
@@ -314,8 +188,7 @@ typedef struct
 } AIPRODSETTINGTAIL;
 extern AIPRODSETTING *
     ai_Settings; /* 0x6f26c0, the head of the production settings chain, 0: none */
-#define AI_MAX_BUILDINGS 256
-extern AIBLD ai_Buildings[AI_MAX_BUILDINGS]; /* the buildings */
+#define AI_MAX_BUILDINGS 256 /* ai_Buildings' records (world.h) */
 /* the head of each building's object list (gm_Query, gm_RemoveObject), by its place in ai_Buildings: kept beside the
    World's records as it is a pointer */
 extern struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];

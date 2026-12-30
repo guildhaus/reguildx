@@ -429,7 +429,7 @@
     int transportStart; /* +0x04, the id of the start building */
     int transportGoal; /* +0x08, the id of the goal building (a kind 0xa goal of an escorted cart: the
                       nearest one) */
-    int transportTravel; /* +0x0c, the two buildings' AIBLD.travel30 summed */
+    int transportTravel; /* +0x0c, the two buildings' AIBLD.travelWeight summed */
     char transportPad10[4];
     float
         transportSpeed; /* +0x14, the cart's walk speed (its CHARACTER.walkSpeed after the driver's skill) */

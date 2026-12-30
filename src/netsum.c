@@ -502,26 +502,22 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Str(r, "name", b->name, sizeof(b->name));
   ns_Uint(r, "masterId", b->masterId);
   ns_Uint(r, "owner", b->owner);
-  ns_Int(r, "saved2b", b->saved2b);
-  ns_Uint(r, "saved2f", b->saved2f);
-  ns_Int(r, "travel30", b->travel30);
+  ns_Int(r, "travelWeight", b->travelWeight);
   ns_Uint(r, "side", b->side);
-  ns_Int(r, "saved35", b->saved35);
   ns_Int(r, "wageRate", b->wageRate);
   ns_Int(r, "treatment", b->treatment);
   ns_Int(r, "storePriceRate", b->storePriceRate);
   ns_Float(r, "storePriceFactor", -1, b->storePriceFactor);
   ns_Int(r, "roundIncome", b->roundIncome);
-  ns_Int(r, "round51", b->round51);
   ns_Int(r, "roundInterest", b->roundInterest);
   ns_Hex(r, "marks", b->marks);
   ns_Int(r, "condition", b->condition);
-  /* the per-type data, but its pointers: the forest's plants (0x71), the graveyard's and the alchemist's
-     records (0x65), as gm_FreeBuilding frees them */
+  /* the per-type data, but its references: the forest's plant map, the graveyard's and the alchemist's records,
+     whose rows are their own */
   memcpy(words, b->kindData, sizeof(words));
   switch (b->type) {
   case gb_WALDSTUECK:
-    ns_Ints(r, "data", words, 3);
+    ns_Ints(r, "data", words, 2);
     break;
   case gb_TOTENFELD:
   case gb_GOTTESACKER:

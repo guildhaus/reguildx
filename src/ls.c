@@ -456,7 +456,7 @@ int ls_WriteObjects(VFSFILE *f) {
 static int ls_IsBank(const AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_GELDLEIHE; }
 
 int ls_WriteBuildings(VFSFILE *f) {
-  int n = 0, k, i, j;
+  int n = 0, k, i, j, none = 0;
   AIBLD *b;
   char c;
 
@@ -473,24 +473,23 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(&b->masterId, 2)
       LS_W(&b->owner, 2)
       LS_W(&b->mainRoom, 2)
-      LS_W(&b->saved2b, 4)
-      LS_W(&b->saved2f, 1)
+      LS_W(&none, 4) /* the save's places of fields nothing read */
+      LS_W(&none, 1)
       LS_W(&b->side, 1)
-      LS_W(&b->saved35, 4)
+      LS_W(&none, 4)
       LS_W(&b->budget, 4)
       LS_W(&b->wageRate, 4)
       LS_W(&b->treatment, 4)
       LS_W(&b->storePriceRate, 4)
       LS_W(&b->storePriceFactor, 4)
       LS_W(&b->roundIncome, 4)
-      LS_W(&b->round51, 4)
+      LS_W(&none, 4)
       LS_W(&b->roundInterest, 4)
       LS_W(&b->marks, 2)
       LS_W(&b->condition, 1)
       c = b->type;
       if (c == gb_WALDSTUECK) {
         G15PLANT *p = veg_Plants(b);
-        int none = 0;
 
         for (j = 0; j < VEG_PLACES; j++) {
           LS_W(&p[j].id, 4)
@@ -2134,13 +2133,13 @@ void ls_HookBuildingCB(D3OBJECT *o) {
 void ls_ClearObjectFlag(D3OBJECT *o) {
   o->flags &= ~D3OF_INQUAD;
 }
-/* 0x51d550, reads the buildings ai_Buildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
-   AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from
-   0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map (veg_AllocMap, 64 places, their
-   models 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
-   ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes; then
-   the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travel30 = 5000 and no smoke effect; at the
-   end the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
+/* 0x51d550, reads the buildings ai_Buildings from the save file f (the counterpart of ls_WriteBuildings): for each
+   of n AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from
+   0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map (veg_AllocMap, 64 places, their models
+   0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
+   ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes;
+   then the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travelWeight = 5000 and no smoke
+   effect; at the end the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
 
 int ls_ReadBuildings(VFSFILE *f) {
   int n, k, i, j;
@@ -2161,10 +2160,10 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->masterId, 2)
     LS_R(&b->owner, 2)
     LS_R(&b->mainRoom, 2)
-    LS_R(&b->saved2b, 4)
-    LS_R(&b->saved2f, 1)
+    LS_R(&dummy, 4)
+    LS_R(&dummy, 1)
     LS_R(&b->side, 1)
-    LS_R(&b->saved35, 4)
+    LS_R(&dummy, 4)
     LS_R(&b->budget, 4)
     LS_R(&b->wageRate, 4)
     LS_R(&b->treatment, 4)
@@ -2177,7 +2176,7 @@ int ls_ReadBuildings(VFSFILE *f) {
       LS_R(&dummy, 4)
     if (ls_Version >= 0x10057) {
       LS_R(&b->roundIncome, 4)
-      LS_R(&b->round51, 4)
+      LS_R(&dummy, 4)
       LS_R(&b->roundInterest, 4)
     }
     LS_R(&b->marks, 2)
@@ -2234,7 +2233,7 @@ int ls_ReadBuildings(VFSFILE *f) {
       b->workSet.target = -1;
       b->workSet.flags |= AI_WORK_ORDER_ACTIVE;
     }
-    b->travel30 = 5000;
+    b->travelWeight = 5000;
     AI_BLD_VIEW(b)->smokeEffect = -1;
   }
   LS_R(&ai_NSites, 4)

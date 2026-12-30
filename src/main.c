@@ -4107,7 +4107,6 @@ void main_SettleRound(unsigned short pl) {
         AIBTYPE *bt = &ai_BTypesPtr[c->type];
         char kind;
 
-        c->round51 = 0;
         c->roundInterest = 0;
         c->roundIncome = 0;
         if ((c->marks & AIBLD_FL_AUDITED) || (c->marks & AIBLD_FL_STAFF_BONUS) ||

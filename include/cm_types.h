@@ -109,9 +109,9 @@ typedef struct
   int objectId; /* 0x00, the next object id (the original's server's; the port's counts on every machine) */
   unsigned short kind; /* 0x04, the building kind (gm_CreateBuilding) */
   int owner;           /* 0x06, the owner character's id, -1: none */
-  short flags;         /* 0x0a, the building's flags (AIBLD +0x5a) */
-  int hasBlock; /* 0x0c, 1: block holds the building's 0x30 bytes at +0x65 */
-  unsigned char block[0x30]; /* 0x10 */
+  short flags;         /* 0x0a, the building's marks (AIBLD.marks) */
+  int hasBlock;              /* 0x0c, 0: no sender gives a block */
+  unsigned char block[0x30]; /* 0x10, zeros */
 } G17BUILDMSG;
 
 typedef struct

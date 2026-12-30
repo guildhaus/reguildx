@@ -7,7 +7,7 @@
 #include "amt.h"
 
 typedef struct SIMLAYOUT {
-  const char *name; /* "AIBLD" (the size) or "AIBLD.id" (a field's offset) */
+  const char *name; /* "AIOBJ" (the size) or "AIOBJ.id" (a field's offset) */
   unsigned int value;
 } SIMLAYOUT;
 
@@ -15,11 +15,6 @@ typedef struct SIMLAYOUT {
 #define SIM_FIELD(T, m) {#T "." #m, offsetof(T, m)}
 
 const SIMLAYOUT sim_layout[] = {
-    SIM_SIZE(AIBLD),          SIM_FIELD(AIBLD, type),     SIM_FIELD(AIBLD, id),      SIM_FIELD(AIBLD, name),
-    SIM_FIELD(AIBLD, masterId), SIM_FIELD(AIBLD, owner),
-    SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, treatment),
-    SIM_FIELD(AIBLD, interest), SIM_FIELD(AIBLD, messengerFee), SIM_FIELD(AIBLD, exchangeFee),
-    SIM_FIELD(AIBLD, workSet.flags), SIM_FIELD(AIBLD, budget), SIM_FIELD(AIBLD, earnings), SIM_FIELD(AIBLD, daySum),
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, crestPicture), SIM_FIELD(AICHAR, residence), SIM_FIELD(AICHAR, inventory),
     SIM_FIELD(AICHAR, actionPoints), SIM_FIELD(AICHAR, professionTitle), SIM_FIELD(AICHAR, jobDays),
@@ -49,7 +44,6 @@ const SIMLAYOUT sim_layout[] = {
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
 AICHAR ai_Chars[AI_MAX_CHARS];
-AIBLD ai_Buildings[AI_MAX_BUILDINGS];
 struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 AIBTYPE *ai_BTypesPtr;
 AIOBJ *ai_Objects;

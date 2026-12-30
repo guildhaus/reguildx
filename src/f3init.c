@@ -249,8 +249,7 @@ struct SBSAMPLE *init_TownSounds
 AIBLD *ai_pSceneBldg; /* 0x76fdc0 */
 /* 0x50a810, f3gm.c: the first kind 6 / 7 / 1 / 2 character with a job whose master is m */
 void amt_InitTable(void);  /* 0x4e5cd0, amt.h */
-int cm_SendCreateBuilding(unsigned char kind, int owner, void *block,
-                     short flags);     /* 0x4c45c0, cm.h */
+int cm_SendCreateBuilding(unsigned char kind, int owner, short flags); /* 0x4c45c0, cm.h */
 void gm_SyncMarket(unsigned p);    /* 0x4fec10, f3gm.c */
 static void init_RoomNoOp(
     void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene); tl:0x5015e0 */
@@ -2639,8 +2638,8 @@ int init_InitTown(char *city) {
   init_LoadSiteScene("bk_DOMIZIL");
   init_LoadSiteScene("bk_STATUEN");
   cm_BeginSendGroup();
-  cm_SendCreateBuilding(0x44, -1, 0, 0);
-  cm_SendCreateBuilding(0x45, -1, 0, 0);
+  cm_SendCreateBuilding(0x44, -1, 0);
+  cm_SendCreateBuilding(0x45, -1, 0);
   bank = cm_SendCreateCharacter(AICHAR_GAMBLER, -1, -1, 0x12, -1, 0, 0, 1);
   cm_EndSendGroup();
   i = cm_SendGroupState();

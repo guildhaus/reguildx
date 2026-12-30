@@ -920,7 +920,7 @@ void he_AllocTransport(HEEVENT *e) {
       return;
     }
   }
-  t->transportTravel = to->travel30 + from->travel30;
+  t->transportTravel = to->travelWeight + from->travelWeight;
   t->transportAt = from->id;
   t->transportStarted = 0;
   gm_AddTime(&e->end, 0, 0, 1);

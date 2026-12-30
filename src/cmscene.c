@@ -4845,14 +4845,15 @@ static int cm_NextAuction(CMPARTY *m, CMPARTYRUN *r) {
 
 /* the auction's bookings at its end, as cm_RunAuction's host sent them: the leader pays his last bid, 9/10 to the
    town's chest and 1/10 to the holder of the office of kind 0xb (all to the chest without one), and takes the
-   building, its price and year set; without a leader the town keeps it. One who died or left since takes nothing */
+   building, its price added to the day sum by which its lease is priced; without a leader the town keeps it. One who
+   died or left since takes nothing */
 static void cm_ResolveAuction(CMPARTY *m) {
   CMAUCTIONRUN *a = cm_AuctionOf(m);
   CMAUCTIONLOG *log = &cm_AuctionLogs[cm_AuctionLogNext];
   AICHAR *w, *holder;
   AIBLD *b, *first;
   AIOBJ *q;
-  int i, price, year;
+  int i, price;
 
   cm_AuctionLogNext = (cm_AuctionLogNext + 1) % 4;
   log->party = m->id;
@@ -4869,7 +4870,6 @@ static void cm_ResolveAuction(CMPARTY *m) {
   }
   log->won = 1;
   price = a->req.bids[a->best];
-  year = ai_Clock.year;
   holder = 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].officeKind == 0xb) {
@@ -4878,8 +4878,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
     }
   }
   cm_BeginFieldBlock(b, b->id);
-  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, auctionPrice), &price);
-  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, auctionYear), &year);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, daySum), &price);
   cm_SendFieldDeltas();
   cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
   first = gm_FirstBuilding(1);

@@ -1248,9 +1248,9 @@ int cm_EndGroup(const char *s) {
   strncpy((char *)m.data, s, 0x80);
   return cm_QueueSend(&m);
 }
-/* 0x4c45c0, message 10: creates a building of kind n for the character b (the 0x30 bytes of p, or zeros) */
+/* 0x4c45c0, message 10: creates a building of the kind for the owner character's id, -1 none */
 
-int cm_SendCreateBuilding(unsigned char kind, int owner, void *block, short flags) {
+int cm_SendCreateBuilding(unsigned char kind, int owner, short flags) {
   G17MSG m;
 
   m.type = CMMSG_CREATE_BUILDING;
@@ -1259,13 +1259,8 @@ int cm_SendCreateBuilding(unsigned char kind, int owner, void *block, short flag
   m.build.kind = kind;
   m.build.owner = owner;
   m.build.flags = flags;
-  if (block != 0) {
-    memcpy(m.build.block, block, sizeof(m.build.block));
-    m.build.hasBlock = 1;
-  } else {
-    memset(m.build.block, 0, sizeof(m.build.block));
-    m.build.hasBlock = 0;
-  }
+  memset(m.build.block, 0, sizeof(m.build.block));
+  m.build.hasBlock = 0;
   return cm_QueueSend(&m);
 }
 /* 0x4c4650, message 0xb */
@@ -2666,8 +2661,8 @@ int cm_ExLoadBlock(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_DONE;
   return 0;
 }
-/* 0x4c6b20, handler of type 10: creates the building the message names (its kind, owner, flags and 0x30-byte
-   block), the owner character resolved by id */
+/* 0x4c6b20, handler of type 10: creates the building the message names (its kind, owner and flags), the owner
+   character resolved by id */
 
 int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   AIBLD *b;
@@ -2690,8 +2685,6 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
     return 1;
   cm_LastBuildingId = b->id;
   b->marks = m->build.flags;
-  if (m->build.hasBlock != 0)
-    memcpy(b->kindData, m->build.block, sizeof(b->kindData));
   cm_KeepValue(2, b);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
