@@ -969,6 +969,59 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(robbery.target);
     HE_TAKE(robbery.home);
     break;
+  case HE_SPUK:
+    HE_TAKE(haunting.home);
+    HE_TAKE(haunting.victim);
+    HE_TAKE(haunting.haunter);
+    HE_TAKE(haunting.paid);
+    break;
+  case HE_HAUCH_DES_VERFALLS:
+    HE_TAKE(decay.home);
+    HE_TAKE(decay.victim);
+    HE_TAKE(decay.agent);
+    HE_TAKE(decay.paid);
+    break;
+  case HE_PAKT_MIT_DEM_TOD:
+    HE_TAKE(plunder.agent);
+    break;
+  case HE_PAKT_ANGEBOT:
+    HE_TAKE(plunderOffer.deal);
+    break;
+  case HE_MEISTER_PRODUKTION:
+    ev->masterwork.good = msg->itemId;
+    break;
+  case HE_GRABPFLEGE:
+    ev->graveCare.size = msg->graveWork.size;
+    ev->graveCare.entry = msg->graveWork.index;
+    break;
+  case HE_PAKT_FRIST:
+    HE_TAKE(pactDue.price);
+    break;
+  case HE_FRIEDHOF_TRAINIEREN:
+    HE_TAKE(graveTraining.trainee);
+    HE_TAKE(graveTraining.skill);
+    HE_TAKE(graveTraining.object);
+    break;
+  case HE_TREFFEN:
+    HE_TAKE(meeting.building);
+    HE_TAKE(meeting.radius);
+    HE_TAKE(meeting.kind);
+    break;
+  case HE_TREFFEN_SZENE:
+    HE_TAKE(meetingScene.partner);
+    HE_TAKE(meetingScene.kind);
+    break;
+  case HE_GRABPACHT:
+    ev->graveLease.building = msg->lease.bld;
+    ev->graveLease.size = msg->lease.size;
+    ev->graveLease.entry = msg->lease.entry;
+    ev->graveLease.price = msg->lease.price;
+    ev->graveLease.years = (unsigned short)msg->lease.years;
+    break;
+  case HE_FRIEDHOF_DIEBSTAHL:
+    HE_TAKE(graveyardTheft.worker);
+    break;
+  case HE_FRIEDHOF_ARBEITER:
   case HE_NACHTWAECHTER:
   case HE_TITEL_FRIST:
   case HE_TUTORIAL_HINWEIS:
@@ -1806,7 +1859,7 @@ static void he_ShareLoadedDeed(HEEVENT *e) {
    where only the active copy's machine had moved him (the job kind came to every machine by its field value). The
    job still holds the loaded event id here, which ls.c ls_FixupAfterLoad resolves */
 static void he_ShareLoadedHaunting(HEEVENT *e) {
-  AICHAR *c = gm_FindChar(e->hauntHaunter);
+  AICHAR *c = gm_FindChar(e->haunting.haunter);
 
   if (c != 0 && e->stage >= 2 && e->stage <= 4) {
     c->job = (HEEVENT_REF)e->id;

@@ -3319,7 +3319,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, ch->workplace->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
-        if (ai_Slots[j].item == job->masterworkGood)
+        if (ai_Slots[j].item == job->masterwork.good)
           ai_Slots[j].pending +=
               (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
       }

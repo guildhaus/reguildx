@@ -8,8 +8,7 @@
       struct {
         union {
           int cart; /* +0x00, the tail's first word, where the save reads it from (ls.c) */
-          int bldId; /* +0x00, of a grave lease its graveyard (he_grave.c he_ExamCancelled), of the event 0x9a its
-                        building (he_secret.c) */
+          int bldId; /* +0x00, of the event 0x9a its building (he_secret.c) */
           int partner1; /* +0x00, of a pair event (kinds 0x41 / 0x6f / 0x45, he_EndPersonEvents; the
                            domicile event 0x9b, he_NoEvent9bFor) the first partner's netId */
           int ownerCh; /* +0x00, of an event 0x24 (and others: 0x26, 0x33, 0x6c) the netId of the character it is for
@@ -464,24 +463,6 @@
                         event 0x98 reads it, cm_SendExSetHE sends it in the event's data block */
     int ahmDayPayloadB4; /* +0x08, the second such word, -1: none */
   };
-  struct
-  { /* of the graveyard owner's haunting event 0x88 (the message's
-       arg[0 .. 3]: am.c ai_ExecGraveyardOwner0, sv_t.c; he_AllocHaunting / he_RunHaunting) */
-    int hauntHome; /* +0x00, the id of the victim's building the haunter goes to */
-    int hauntVictim; /* +0x04, the netId of the character haunted */
-    int hauntHaunter; /* +0x08, the netId of the character who haunts (the one selected), -1: none */
-    int hauntPaid;     /* +0x0c, the money paid for it (the slider's amount) */
-    int hauntWalkSlot; /* +0x10, the cm slot of the haunter's walk, -1: none */
-  };
-  struct
-  { /* of the graveyard owner's "breath of decay" event 0x89 (the
-       message's arg[0 .. 3]: am.c ai_ExecGraveyardOwner2, sv_t.c; he_AllocDecay / he_RunDecay) */
-    int decayHome; /* +0x00, the id of the victim's building the agent goes to */
-    int decayVictim; /* +0x04, the netId of the character it is against */
-    int decayAgent; /* +0x08, the netId of the character who goes (the one selected) */
-    int decayPaid; /* +0x0c, the price (sv_t.c: 4) */
-    int decayAged; /* +0x10, 1 when the victim aged, 0 when it failed */
-  };
   struct { /* of the secret room event 0x99 (am.c ai_ExecSecretRoom0 .. 3
               post it; he_AllocSecretRoom / he_RunSecretRoom) */
     int secretRoomTarget; /* +0x00, the id of the building the agent goes to (of the way 3: the spied
@@ -525,94 +506,6 @@
     int ahmResearchStart; /* +0x10, the amount the research started with (the minutes the progress is measured in) */
     AITIME
     ahmResearchClock; /* +0x14, the clock the elapsed minutes are measured from (ai_Clock) */
-  };
-  struct
-  { /* of the plunder event 0x8a (its alloc he_AllocPlunder and run
-       handler 0x5707a0): the buildings the character plunders one after the other */
-    int plunderAgent; /* +0x00, the netId of the character who walks the round (the run handler finds it
-                     with gm_FindChar, sends it to the buildings and names it in the message 0x8b) */
-    int plunderAt;    /* +0x04, the index of the building being plundered */
-    int plunderBld
-        [5]; /* +0x08, the ids of the buildings to plunder (ai_PickActionBuildings' out) */
-    unsigned short plunderVictims
-        [5]; /* +0x1c, the character picked at each building (ai_PickPartnerRandomWalk's
-           exclusion list: the run handler passes it with n = 4) */
-  };
-  struct { /* of the plunder offer 0x8b (the message's arg[0..3] from
-              he_RunPlunder; its run handler 0x570cc0) */
-    int plunderOffer
-        [4]; /* +0x00, the deal he_PlunderTakePrice / he_PlunderFailNews take: [0] the client's
-            netId (the plunder event's character), [1] the agent's, [2] the victim's,
-            [3] the price */
-  };
-  struct
-  { /* of the a master's production job 0x8c (its alloc handler
-       0x570ef0 and run handler 0x571000; the workers are ids[0..3], the building from) */
-    unsigned short
-        masterworkGood; /* +0x00, the goods produced (an ai_Goods index; its name is the text 0x9a8 + 2 * good) */
-    char masterworkPad02[2];
-    float masterworkMade; /* +0x04, the units made so far, 0 at the start */
-    int masterworkLeft; /* +0x08, the working minutes left, 0x168 at the start */
-    AITIME
-    masterworkSince; /* +0x0c, the time the last production step counted up to */
-  };
-  struct
-  { /* of the grave care job 0x8d (the message's graveWork words
-       from ai_GraveCare; its alloc handler 0x571550, run handler 0x571640; the worker is ids[0]) */
-    float
-        graveCareDone; /* +0x00, the care done so far, 0 at the start (handed to gv_OrderAdjustEntry at the end) */
-    int graveCareSize; /* +0x04, the grave's size: the list of the building's graveyard (gv_ListEntry's i) */
-    unsigned char graveCareEntry; /* +0x08, the entry in that list */
-    char graveCarePad09[3];
-    int graveCareLeft; /* +0x0c, the working minutes left, 0x1fe at the start */
-    AITIME
-    graveCareSince; /* +0x10, the time the last care step counted up to */
-  };
-  struct
-  { /* of the pact's due day 0x8e (HE_PAKT_FRIST; its alloc handler he_AllocPactDue 0x571990, run handler
-       he_RunPactDue 0x5719e0) */
-    int pactDuePrice; /* +0x00, the amount the character pays when it can (cm_SendMoveGoods) */
-  };
-  struct { /* of the graveyard worker's theft 0x94 (the message's
-              arg[0] from he_RunGraveyardWorkers; run handler 0x572fd0) */
-    int graveTheftWorker; /* +0x00, the netId of the worker */
-  };
-  struct
-  { /* of the training job 0x8f (the message's arg[0..2] from
-       ai_SendFreeSpies; its alloc handler 0x571ac0, run handler 0x571c30) */
-    int graveTrainingTrainee; /* +0x00, the netId of the character trained */
-    int graveTrainingSkill; /* +0x04, the index of the skill trained (AICHAR.skills: 1, 2 or 4) */
-    int graveTrainingObjId; /* +0x08, the id of the building's object it trains at (0x211), -1: none */
-    AITIME
-    graveTrainingUntil; /* +0x0c, the time the training ends: 3 hours after the first due time */
-  };
-  struct { /* of the meeting event 0x90 (its alloc he_AllocMeeting and
-              run handler 0x5725b0) */
-    int meetingBld; /* +0x00, the id of the building the meeting is held in */
-    int meetingRadius; /* +0x04, the radius kind of the disease spread (he_SpreadMeetingDisease's radiusKind), capped
-                          at 2 */
-    int meetingKind; /* +0x08, the kind of the meeting (he_SpreadMeetingDisease's kind), capped at 2 */
-    int meetingRounds; /* +0x0c, the rounds held (the run handler holds up to 4) */
-  };
-  struct {                /* of the meeting scene object event 0x91 (its alloc
-                             handler he_AllocMeetingScene and run handler 0x5726b0) */
-    int meetScenePartner; /* +0x00, the id of the partner event 0x90 the scene is shown for */
-    char meetScenePad04[4];
-    int meetSceneKind; /* +0x08, the meeting kind: 2 / 1 / other loads the big / middle / small script */
-  };
-  struct
-  {                    /* of the grave lease offer event 0x92 (the message
-                          0x92 lease gv_GraveyardTurn posts; its run handler 0x572a50 and the answer
-                          0x5728d0) */
-    int graveLeaseBld; /* +0x00, the graveyard building's id */
-    int graveLeaseSize; /* +0x04, the size of the grave the order names, an index into ai_GraveNames (of the
-                      master exam's order 0x93 too: he_ExamCancelled passes it as the order's size) */
-    unsigned char
-        graveLeaseEntry; /* +0x08, the grave entry the order names (gv_OrderSetGraveHolder's entry, a byte) */
-    char graveLeasePad09[3];
-    int graveLeasePrice; /* +0x0c, the lease price (gv_LeasePrice) */
-    unsigned short
-        graveLeaseYears; /* +0x10, the years the lease is extended by (10) */
   };
   struct
   { /* of the gypsy event 0x9d (its alloc he_AllocGypsyApproach,

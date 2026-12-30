@@ -110,7 +110,20 @@ pub const Event = extern struct {
             kinds.robbery => "robbery",
             kinds.hint => "hint",
             kinds.tip => "tip",
+            kinds.haunting => "haunting",
+            kinds.decay => "decay",
+            kinds.plunder => "plunder",
+            kinds.plunder_offer => "plunder_offer",
+            kinds.masterwork => "masterwork",
+            kinds.grave_care => "grave_care",
+            kinds.pact_due => "pact_due",
+            kinds.grave_training => "grave_training",
+            kinds.meeting => "meeting",
+            kinds.meeting_scene => "meeting_scene",
+            kinds.grave_lease => "grave_lease",
+            kinds.graveyard_theft => "graveyard_theft",
             kinds.history,
+            kinds.graveyard_workers,
             kinds.title_due,
             kinds.town_patrol,
             kinds.market_supervisor,
@@ -193,6 +206,19 @@ pub const kinds = struct {
     pub const title_due = 0x7c;
     pub const hint = 0x83;
     pub const tip = 0x84;
+    pub const haunting = 0x88;
+    pub const decay = 0x89;
+    pub const plunder = 0x8a;
+    pub const plunder_offer = 0x8b;
+    pub const masterwork = 0x8c;
+    pub const grave_care = 0x8d;
+    pub const pact_due = 0x8e;
+    pub const grave_training = 0x8f;
+    pub const meeting = 0x90;
+    pub const meeting_scene = 0x91;
+    pub const grave_lease = 0x92;
+    pub const graveyard_workers = 0x93;
+    pub const graveyard_theft = 0x94;
     pub const town_patrol = 0xa6;
 };
 
@@ -285,6 +311,18 @@ pub const KindData = extern union {
     robbery: Robbery,
     hint: Hint,
     tip: Tip,
+    haunting: Haunting,
+    decay: Decay,
+    plunder: Plunder,
+    plunder_offer: PlunderOffer,
+    masterwork: Masterwork,
+    grave_care: GraveCare,
+    pact_due: PactDue,
+    grave_training: GraveTraining,
+    meeting: Meeting,
+    meeting_scene: MeetingScene,
+    grave_lease: GraveLease,
+    graveyard_theft: GraveyardTheft,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1002,4 +1040,132 @@ pub const Hint = extern struct {
 pub const Tip = extern struct {
     /// the tip the run is at
     entry: i32,
+};
+
+/// a graveyard owner's haunting of a character (he_grave.c he_RunHaunting)
+pub const Haunting = extern struct {
+    /// the victim's building the haunter goes to
+    home: i32,
+    /// the netId of the character haunted
+    victim: i32,
+    /// the netId of the character who haunts, -1 none
+    haunter: i32,
+    /// the money paid for it
+    paid: i32,
+};
+
+/// a graveyard owner's "breath of decay" on a character (he_grave.c he_RunDecay)
+pub const Decay = extern struct {
+    /// the victim's building the agent goes to
+    home: i32,
+    /// the netId of the character it is against
+    victim: i32,
+    /// the netId of the character who goes
+    agent: i32,
+    /// the price
+    paid: i32,
+    /// 1 when the victim aged, 0 when it failed
+    aged: i32,
+};
+
+/// a character's plunder round over buildings (he_grave.c he_RunPlunder)
+pub const Plunder = extern struct {
+    /// the netId of the character who walks the round
+    agent: i32,
+    /// the index of the building being plundered
+    at: i32,
+    /// the buildings to plunder
+    buildings: [5]i32,
+    /// the character picked at each building
+    victims: [5]u16,
+};
+
+/// the insurance deal a plunder offers (he_grave.c he_RunPlunderOffer)
+pub const PlunderOffer = extern struct {
+    /// the netIds of the client, the agent and the victim, then the price (he_PlunderTakePrice's order)
+    deal: [4]i32,
+};
+
+/// a master's production job at a graveyard (he_grave.c he_RunMasterWork); the workers are the record's ids, the
+/// building its from_id
+pub const Masterwork = extern struct {
+    /// the good produced
+    good: u16,
+    /// the units made so far
+    made: f32,
+    /// the working minutes left
+    left: i32,
+    /// the time the last production step counted up to
+    since: Clock,
+};
+
+/// a worker's care of a grave (he_grave.c he_RunGraveCare); the worker is the record's ids[0]
+pub const GraveCare = extern struct {
+    /// the care done so far
+    done: f32,
+    /// the grave's size: the list of the graveyard it is in
+    size: i32,
+    /// the entry in that list
+    entry: u8,
+    /// the working minutes left
+    left: i32,
+    /// the time the last care step counted up to
+    since: Clock,
+};
+
+/// a death pact's due day (he_grave.c he_RunPactDue)
+pub const PactDue = extern struct {
+    /// the amount the character pays when it can
+    price: i32,
+};
+
+/// a character's training at a graveyard (he_grave.c he_RunGraveTraining)
+pub const GraveTraining = extern struct {
+    /// the netId of the character trained
+    trainee: i32,
+    /// the skill trained
+    skill: i32,
+    /// the building's object it trains at, -1 none
+    object: i32,
+    /// the time the training ends
+    until: Clock,
+};
+
+/// a meeting in a building that spreads a disease (he_grave.c he_RunMeeting)
+pub const Meeting = extern struct {
+    building: i32,
+    /// the radius kind of the disease spread, at most 2
+    radius: i32,
+    /// the meeting's kind, at most 2
+    kind: i32,
+    /// the rounds held, up to 4
+    rounds: i32,
+};
+
+/// the scene object shown for a meeting (he_grave.c he_RunMeetingScene)
+pub const MeetingScene = extern struct {
+    /// the meeting event it is shown for
+    partner: i32,
+    pad04: [4]u8,
+    /// the meeting's kind: 2 / 1 / other the big / middle / small script
+    kind: i32,
+};
+
+/// the offer to extend a grave's lease (he_grave.c he_RunGraveLease)
+pub const GraveLease = extern struct {
+    /// the graveyard
+    building: i32,
+    /// the grave's size, an index into the grave names
+    size: i32,
+    /// the grave's entry of that size
+    entry: u8,
+    price: i32,
+    /// the years the lease is extended by
+    years: u16,
+};
+
+/// a graveyard worker's theft (he_grave.c he_RunGraveyardTheft)
+pub const GraveyardTheft = extern struct {
+    /// the worker's netId
+    worker: i32,
 };

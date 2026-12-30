@@ -1141,7 +1141,8 @@ static AICHAR *tp_OtherPlayer(int k) {
   return 0;
 }
 
-/* the haunting's price (HEEVENT.hauntPaid) the graveyard owner's way 0 sets (am_grave.c ai_DecideGraveyardOwner0) */
+/* the haunting's price (HEEVENT.haunting.paid) the graveyard owner's way 0 sets (am_grave.c ai_DecideGraveyardOwner0)
+   */
 #define TP_HAUNT_PAID 4
 
 /* HAUNT's haunter: one of the graveyard's raised dead, as the owner picks them (am_grave.c ai_PickRandomBuildingChar:

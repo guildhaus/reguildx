@@ -1386,7 +1386,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, rec->id); job != 0;
        job = he_NextEvent()) {
     for (i = 0; i < 3; i++) {
-      if (job->masterworkGood == kinds[i]) {
+      if (job->masterwork.good == kinds[i]) {
         for (j = 0; j < 4; j++)
           if (job->helpers[j] != -1)
             counts[i]++;
@@ -1429,7 +1429,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
     for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, rec->id); job != 0;
          job = he_NextEvent()) {
       for (i = 0; i < 3; i++) {
-        if (job->masterworkGood == kinds[i]) {
+        if (job->masterwork.good == kinds[i]) {
           for (j = 0; j < 4; j++)
             if (job->helpers[j] != -1)
               counts[i]++;

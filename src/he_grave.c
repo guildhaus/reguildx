@@ -295,7 +295,7 @@ int he_RegisterEventTypes88(void) {
                               sv_RegisterActivity(0x8d, "grabpflege", 1, 0x513,
                                                   -1);
                               sv_RegisterActivity(0x8c, "Rohstoffsuchen", 1,
-                                                  0x500, AI_FIELD(HEEVENT, masterworkGood));
+                                                  0x500, AI_FIELD(HEEVENT, masterwork.good));
                               sv_RegisterActivity(0x8f, "Upgraden", 0, 0x512,
                                                   -1);
                               sv_RegisterActivity(0x8a, 0, 0, 0x514, -1);
@@ -338,7 +338,9 @@ void he_SetLifeByAge(AICHAR *c, unsigned short num) {
     v = v - f + (f / v);
   cm_SendFloatDelta(c->netId, 0x1c, v - c->vitality);
 }
-/* 0x56fc50, the alloc of the event 0x88 (a work at the building +0xb0 of the player +8): paused -> nothing; with a running event 0x88 of the same player and building the text 0x4096 and state -1; else the due clock now + 1 hour and state 0 (0x4c4c60), or -1 when +0xb4 is -1, and the message 0x50cc50 (pid, -(+0xb8)) */
+/* 0x56fc50, the alloc of the event 0x88 (a work at the victim (haunting.victim) of the player +8): paused -> nothing;
+   with a running event 0x88 of the same player and building the text 0x4096 and state -1; else the due clock now + 1
+   hour and state 0 (0x4c4c60), or -1 when the haunter is -1, and the message 0x50cc50 (pid, -paid) */
 
 void he_AllocHaunting(HEEVENT *e) {
   HEEVENT *h = e;
@@ -346,22 +348,22 @@ void he_AllocHaunting(HEEVENT *e) {
   char text[0x400];
 
   for (r = he_FindEvent(1, 0, HE_SPUK); r != 0; r = he_NextEvent()) {
-    if (r != e && r->charId == e->charId && r->hauntVictim == h->hauntVictim)
+    if (r != e && r->charId == e->charId && r->haunting.victim == h->haunting.victim)
       break;
   }
   if (r != 0) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
-    txt_Format(text, TXT_MN_HEIMSUCHUNG_BEREITS_ERSCHRECKT, h->hauntVictim);
+    txt_Format(text, TXT_MN_HEIMSUCHUNG_BEREITS_ERSCHRECKT, h->haunting.victim);
     he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5fa, 0);
     return;
   }
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
-  if (h->hauntHaunter == -1)
+  if (h->haunting.haunter == -1)
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
   else {
     he_View(e)->exSlot = cm_SendExSetHE(0, e);
-    gm_SendApDelta(ai_Chars[e->charId].netId, -h->hauntPaid);
+    gm_SendApDelta(ai_Chars[e->charId].netId, -h->haunting.paid);
   }
 }
 
@@ -386,7 +388,7 @@ void he_RunHaunting(HEEVENT *e) {
   AIBLD *bld;
   int years;
 
-  haunter = gm_FindChar(h->hauntHaunter);
+  haunter = gm_FindChar(h->haunting.haunter);
   if (haunter == 0) {
     he_FreeEvent(e);
     return;
@@ -410,7 +412,7 @@ void he_RunHaunting(HEEVENT *e) {
     if (cm_GetSlotState(he_View(e)->exSlot) == CM_SLOT_PENDING)
       return;
     sv_MoveToGroup(0, 0, haunter->id, e);
-    bld = gm_BuildQuery(1, 1, h->hauntHome);
+    bld = gm_BuildQuery(1, 1, h->haunting.home);
     if (bld == 0) {
       e->end = ai_Clock;
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
@@ -421,16 +423,15 @@ void he_RunHaunting(HEEVENT *e) {
     cm_SendExSetHE(2, e);
     return;
   case 2:
-    h->hauntWalkSlot = -1;
     if (haunter->scene->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
-    if (gm_BuildQuery(1, 1, h->hauntHome) != 0) {
+    if (gm_BuildQuery(1, 1, h->haunting.home) != 0) {
       e->end = ai_Clock;
-      victim = gm_FindChar(h->hauntVictim);
+      victim = gm_FindChar(h->haunting.victim);
       if (victim != 0) {
         gm_AddTime(&e->end, 0x18, 0, 0);
         ai_HauntingText(&ai_Chars[e->charId], victim, &e->end);
@@ -467,7 +468,7 @@ void he_RunHaunting(HEEVENT *e) {
        stage 5 keeps it */
     he_View(e)->exSlot = cm_SendExSetHE(5, e);
     sv_MoveToGroup(0, 0, haunter->id, 0);
-    years = h->hauntPaid >> 1;
+    years = h->haunting.paid >> 1;
     if (years < 1)
       years = 1;
     e->end.year += years + 1;
@@ -477,7 +478,10 @@ void he_RunHaunting(HEEVENT *e) {
     return;
   }
 }
-/* 0x570130, the alloc of the event 0x89 (a work at +0xb0 by the character +0xb4): paused -> nothing; with a running event 0x89 of the same player and building the text 0x40a2, state -1 and free; else the character +0xb4 missing -> free; the due clock now + 1 hour, 0x50cc50 (pid, -(+0xb8)), state 0 and 0x4f2e30 (0x1b, 1, pid, +4 of the character, the id +1 of +0x170 or -1) */
+/* 0x570130, the alloc of the event 0x89 (a work on the victim (decay.victim) by the agent): paused -> nothing; with a
+   running event 0x89 of the same player and building the text 0x40a2, state -1 and free; else the agent missing ->
+   free; the due clock now + 1 hour, 0x50cc50 (pid, -paid), state 0 and 0x4f2e30 (0x1b, 1, pid, +4 of the character, the
+   id +1 of +0x170 or -1) */
 
 void he_AllocDecay(HEEVENT *e) {
   HEEVENT *d = e;
@@ -486,9 +490,9 @@ void he_AllocDecay(HEEVENT *e) {
   char text[0x400];
   int id, netId;
 
-  per = gm_FindChar(d->decayVictim);
+  per = gm_FindChar(d->decay.victim);
   for (r = he_FindEvent(1, 0, HE_HAUCH_DES_VERFALLS); r != 0; r = he_NextEvent()) {
-    if (r != e && r->charId == e->charId && r->decayVictim == d->decayVictim)
+    if (r != e && r->charId == e->charId && r->decay.victim == d->decay.victim)
       break;
   }
   if (r != 0) {
@@ -500,14 +504,14 @@ void he_AllocDecay(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  if (gm_FindChar(d->decayAgent) == 0) {
+  if (gm_FindChar(d->decay.agent) == 0) {
     he_FreeEvent(e);
     return;
   }
-  d->decayAged = 0;
+  d->decay.aged = 0;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
-  gm_SendApDelta(ai_Chars[e->charId].netId, -d->decayPaid);
+  gm_SendApDelta(ai_Chars[e->charId].netId, -d->decay.paid);
   e->stage = 0;
   if (per != 0 && per->residence != 0)
     id = per->residence->id;
@@ -550,7 +554,7 @@ void he_RunDecay(HEEVENT *e) {
   int told;
   int age;
 
-  agent = gm_FindChar(d->decayAgent);
+  agent = gm_FindChar(d->decay.agent);
   if (e->stage == -1 || e->stage == -2) {
     if (agent != 0)
       he_ErrandMoveOut(e, agent);
@@ -568,18 +572,18 @@ void he_RunDecay(HEEVENT *e) {
     e->stage++;
     return;
   case 1:
-    bld = gm_BuildQuery(1, 1, d->decayHome);
+    bld = gm_BuildQuery(1, 1, d->decay.home);
     if (bld == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(d->decayAgent, bld->id, -1, 0, 1,
+    cm_SendChrGotoBuilding(d->decay.agent, bld->id, -1, 0, 1,
                            "HAUCH DES VERFALLS");
     e->stage++;
     break;
   case 2:
-    gm_BuildQuery(1, 1, d->decayHome);
-    agent = gm_FindChar(d->decayAgent);
+    gm_BuildQuery(1, 1, d->decay.home);
+    agent = gm_FindChar(d->decay.agent);
     if (agent == 0) {
       e->stage = -1;
       return;
@@ -591,14 +595,14 @@ void he_RunDecay(HEEVENT *e) {
     }
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
-    victim = gm_FindChar(d->decayVictim);
-    agent = gm_FindChar(d->decayAgent);
+    victim = gm_FindChar(d->decay.victim);
+    agent = gm_FindChar(d->decay.agent);
     chance = gm_Mix(agent, victim, 2);
     if (victim != 0) {
       if (util_RandomF() + chance > 1.0) {
         bld = agent->workplace;
         bt = &ai_BTypesPtr[bld->type];
-        d->decayAged = 1;
+        d->decay.aged = 1;
         age = util_Random(3) + bt->level * 2 + bld->condition / 50;
         he_SetLifeByAge(victim, age);
         ai_TellGraveWorkSuccess(victim);
@@ -606,22 +610,22 @@ void he_RunDecay(HEEVENT *e) {
         return;
       }
       ai_TellGraveWorkFailure(victim);
-      d->decayAged = 0;
+      d->decay.aged = 0;
     }
     e->stage++;
     return;
   case 3:
-    agent = gm_FindChar(d->decayAgent);
+    agent = gm_FindChar(d->decay.agent);
     if (agent == 0 || (bld = agent->workplace) == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(d->decayAgent, bld->id, -1, 0, 0,
+    cm_SendChrGotoBuilding(d->decay.agent, bld->id, -1, 0, 0,
                            "HAUCH DES VERFALLS");
     e->stage++;
     return;
   case 4:
-    agent = gm_FindChar(d->decayAgent);
+    agent = gm_FindChar(d->decay.agent);
     if (agent == 0 || agent->workplace == 0) {
       e->stage = -1;
       return;
@@ -631,12 +635,12 @@ void he_RunDecay(HEEVENT *e) {
       gm_AddTime(&e->end, 0, 4, 0);
       return;
     }
-    gm_BuildQuery(1, 1, d->decayHome);
-    victim = gm_FindChar(d->decayVictim);
+    gm_BuildQuery(1, 1, d->decay.home);
+    victim = gm_FindChar(d->decay.victim);
     per = &ai_Chars[e->charId];
-    agent = gm_FindChar(d->decayAgent);
+    agent = gm_FindChar(d->decay.agent);
     if (victim != 0 && per != 0 && agent != 0) {
-      if (d->decayAged != 0) {
+      if (d->decay.aged != 0) {
         chance = 1.0f - gm_GetSkill(agent, 1);
         if (!(util_RandomF() + chance > 1.0))
           told = 1;
@@ -662,14 +666,14 @@ void he_AllocPlunder(HEEVENT *e) {
   mask.LowPart = 4;
   mask.HighPart = 0;
   r = ai_PickActionBuildings(&ai_Chars[e->charId], 5, mask.QuadPart, 0, 0, 5,
-                             p->plunderBld);
+                             p->plunder.buildings);
   if (r == 0) {
     he_FreeEvent(e);
     return;
   }
   if (r < 5)
-    p->plunderBld[r] = 0;
-  p->plunderAt = 0;
+    p->plunder.buildings[r] = 0;
+  p->plunder.at = 0;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
@@ -679,7 +683,7 @@ void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
 void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
 
 /* 0x5707a0, the run handler of the plunder event 0x8a ("PAKT MIT DEM TOD"; alloc he_AllocPlunder): stage -1 / -2,
-   a missing agent (the netId +0xac) or one without health take the agent out of the event's group
+   a missing agent (plunder.agent) or one without health take the agent out of the event's group
    (sv_MoveToGroup) and free the event. Stage 0 puts the agent in the group; stage 1 sends it to the building
    bld[at] (stage 2), none ends the event; stage 2 waits 10 minutes while the agent is busy, else picks a
    victim near the event's character (ai_PickPartnerRandomWalk, liking up to 100, not one of victims[]), notes
@@ -702,7 +706,7 @@ void he_RunPlunder(HEEVENT *e) {
   AIBLD *bld;
   int price, worth;
 
-  agent = gm_FindChar(p->plunderAgent);
+  agent = gm_FindChar(p->plunder.agent);
   if (e->stage == -1 || e->stage == -2 || agent == 0 || agent->lifeState == 0) {
     if (agent != 0)
       he_ErrandMoveOut(e, agent);
@@ -716,17 +720,17 @@ void he_RunPlunder(HEEVENT *e) {
     he_View(e)->exSlot = -1;
     return;
   case 1:
-    bld = gm_BuildQuery(1, 1, p->plunderBld[p->plunderAt]);
+    bld = gm_BuildQuery(1, 1, p->plunder.buildings[p->plunder.at]);
     if (bld == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(p->plunderAgent, bld->id, -1, 0, 1,
+    cm_SendChrGotoBuilding(p->plunder.agent, bld->id, -1, 0, 1,
                            "PAKT MIT DEM TOD");
     e->stage++;
     break;
   case 2:
-    agent = gm_FindChar(p->plunderAgent);
+    agent = gm_FindChar(p->plunder.agent);
     if (agent == 0) {
       e->stage = -1;
       return;
@@ -737,10 +741,10 @@ void he_RunPlunder(HEEVENT *e) {
       return;
     }
     if (ai_PickPartnerRandomWalk(&ai_Chars[e->charId], PLUNDER_PARTNER_FLAGS, 4,
-                                 p->plunderVictims, 0, 100.0f, &idx) != 0) {
+                                 p->plunder.victims, 0, 100.0f, &idx) != 0) {
       price = gv_ProtectionPrice(&ai_Chars[idx]);
       worth = gm_ConvertMoney(gm_GetWorth(idx), ai_TownSlot);
-      p->plunderVictims[p->plunderAt] = idx;
+      p->plunder.victims[p->plunder.at] = idx;
       if (worth > price && !(ai_Chars[idx].flags1cc & AI_CHF2_DEATH_PACT)) {
         if (AICHAR_IS_HUMAN(ai_Chars[idx].kind)) {
           msg.type = HE_PAKT_ANGEBOT;
@@ -751,13 +755,13 @@ void he_RunPlunder(HEEVENT *e) {
           msg.time = ai_Clock;
           msg.flags = 9;
           msg.arg[0] = e->charNetId;
-          msg.arg[1] = p->plunderAgent;
+          msg.arg[1] = p->plunder.agent;
           msg.arg[2] = ai_Chars[idx].netId;
           msg.arg[3] = price;
           cm_SendLongMessage(&msg);
         } else {
           deal[0] = e->charNetId;
-          deal[1] = p->plunderAgent;
+          deal[1] = p->plunder.agent;
           deal[2] = ai_Chars[idx].netId;
           deal[3] = price;
           if (util_Random(2) != 0)
@@ -766,8 +770,8 @@ void he_RunPlunder(HEEVENT *e) {
             he_PlunderFailNews(deal, &ai_Chars[idx]);
         }
       }
-      p->plunderAt++;
-      if (p->plunderAt < 5 && p->plunderBld[p->plunderAt] != 0) {
+      p->plunder.at++;
+      if (p->plunder.at < 5 && p->plunder.buildings[p->plunder.at] != 0) {
         e->stage--;
         return;
       }
@@ -777,17 +781,17 @@ void he_RunPlunder(HEEVENT *e) {
     e->stage = -1;
     return;
   case 3:
-    agent = gm_FindChar(p->plunderAgent);
+    agent = gm_FindChar(p->plunder.agent);
     if (agent == 0 || agent->workplace == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(p->plunderAgent, agent->workplace->id, -1, 0, 0,
+    cm_SendChrGotoBuilding(p->plunder.agent, agent->workplace->id, -1, 0, 0,
                            "PAKT MIT DEM TOD");
     e->stage++;
     return;
   case 4:
-    agent = gm_FindChar(p->plunderAgent);
+    agent = gm_FindChar(p->plunder.agent);
     if (agent == 0 || agent->workplace == 0 || agent->scene->actions == 0) {
       e->stage = -1;
       return;
@@ -824,7 +828,7 @@ void he_PlunderFailNews(int *a, AICHAR *c) {
 static int he_PlunderOfferHolds(HEEVENT *e) {
   HEEVENT *d = e;
 
-  return gm_FindChar(d->plunderOffer[0]) != 0 && !(ai_Chars[e->charId].flags1cc & AI_CHF2_DEATH_PACT);
+  return gm_FindChar(d->plunderOffer.deal[0]) != 0 && !(ai_Chars[e->charId].flags1cc & AI_CHF2_DEATH_PACT);
 }
 /* the port's alloc handler of the plunder offer 0x8b: he_AllocPlunderOfferLease's due clock, until which its human
    is asked (the original's stage 0, which the window's per-frame run took at once); one that no longer holds ends at
@@ -841,7 +845,7 @@ static void he_AllocPlunderOffer(HEEVENT *e) {
    voice */
 static void he_PlunderOfferWindow(HEEVENT *e) {
   HEEVENT *d = e;
-  AICHAR *client = gm_FindChar(d->plunderOffer[0]);
+  AICHAR *client = gm_FindChar(d->plunderOffer.deal[0]);
 
   if (client == 0)
     return;
@@ -851,11 +855,11 @@ static void he_PlunderOfferWindow(HEEVENT *e) {
   d2_CentreViewWindows(he_View(e)->slot->win);
   d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_MN_UI_VERSICHERUNG, client->id, d->plunderOffer[3]);
+  io_PrintText(TXT_MN_UI_VERSICHERUNG, client->id, d->plunderOffer.deal[3]);
   snd_QueueVoice(-7, 0, "_NACHRICHTEN_FRIEDHOF_09", -1, 0);
 }
 /* 0x570cc0, the run handler of the plunder offer 0x8b (he_RunPlunder sends it to a player victim; its words over
-   HEEVENT's union are the plunder deal HEEVENT.plunderDeal*): a missing client (the deal's netId) or a player whose
+   HEEVENT's union are the plunder deal HEEVENT.plunderOffer): a missing client (the deal's netId) or a player whose
    AI_CHF2_DEATH_PACT is set (he_RunPlunder skips such a victim) end it (stage -2: the event bar slot is released, the
    event freed). Stage 0 opens the offer window ("Berufe\Messagebox_Meisterpruefung") with the text 0x40fd (the
    client, the price) and the voice "_NACHRICHTEN_FRIEDHOF_09", stage 1; a window that could not be opened frees the
@@ -872,12 +876,12 @@ void he_RunPlunderOffer(HEEVENT *e) {
   if (he_PlunderOfferHolds(e)) {
     switch (e->stage) {
     case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-      he_PlunderTakePrice(d->plunderOffer, &ai_Chars[e->charId]);
+      he_PlunderTakePrice(d->plunderOffer.deal, &ai_Chars[e->charId]);
       break;
     case HE_QUESTION_ASKING:
     case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
     case HE_QUESTION_ANSWERED + HE_ANSWER_DISMISS:
-      he_PlunderFailNews(d->plunderOffer, &ai_Chars[e->charId]);
+      he_PlunderFailNews(d->plunderOffer.deal, &ai_Chars[e->charId]);
       break;
     }
   }
@@ -885,12 +889,12 @@ void he_RunPlunderOffer(HEEVENT *e) {
 }
 
 /* 0x570ea0, 1 when no running haunting event 0x88 has b's netId as its character (+8) and a's netId as its victim
-   (+0xb0); 0 when one does */
+   (haunting.victim); 0 when one does */
 int he_NoEvent88Pair(AICHAR *a, AICHAR *b) {
   HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_SPUK); r != 0; r = he_NextEvent()) {
-    if ((unsigned int)b->netId == r->charId && r->hauntVictim == (int)a->netId)
+    if ((unsigned int)b->netId == r->charId && r->haunting.victim == (int)a->netId)
       return 0;
   }
   return 1;
@@ -925,9 +929,9 @@ void he_AllocMasterWork(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  p->masterworkMade = 0.0f;
-  p->masterworkSince = ai_Clock;
-  p->masterworkLeft = 0x168;
+  p->masterwork.made = 0.0f;
+  p->masterwork.since = ai_Clock;
+  p->masterwork.left = 0x168;
   e->end = ai_Clock;
   e->stage = 0;
   gm_AddTime(&e->end, 0, 5, 0);
@@ -997,7 +1001,7 @@ void he_RunMasterWork(HEEVENT *e) {
   } else
     e->stage = -1;
   if (e->stage == 0) {
-    minutes = gm_MinutesBetween(&p->masterworkSince, &ai_Clock);
+    minutes = gm_MinutesBetween(&p->masterwork.since, &ai_Clock);
     if (bt->kind == gt_FRIEDHOF) {
       rate = gm_BuildingSkill(bld, 0x12, 1) * 0.01f;
     } else {
@@ -1007,27 +1011,27 @@ void he_RunMasterWork(HEEVENT *e) {
     }
     step = (rate + 1.0f) * minutes * 0.01667f;
     for (i = busy; i > 0; i--)
-      p->masterworkMade += step;
-    p->masterworkLeft -= minutes;
-    p->masterworkSince = ai_Clock;
+      p->masterwork.made += step;
+    p->masterwork.left -= minutes;
+    p->masterwork.since = ai_Clock;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
-    if (p->masterworkLeft < 0)
+    if (p->masterwork.left < 0)
       e->stage = -1;
   }
   if (e->stage != -2 && e->stage != -1)
     return;
-  if ((int)p->masterworkMade > 1)
-    n = (int)p->masterworkMade;
+  if ((int)p->masterwork.made > 1)
+    n = (int)p->masterwork.made;
   else
     n = 1;
   if (e->stage == -1 && sv_UsedGroupSlots(e) <= 0)
     n = -1;
   if (bld != 0 && store != 0 && n > 0) {
     master = gm_FindCharacterByMaster(bld);
-    n = gm_FreeCapacity(store, p->masterworkGood, n);
+    n = gm_FreeCapacity(store, p->masterwork.good, n);
     if (n != 0) {
-      cm_SendExSellObject(store->objId, -1, p->masterworkGood, n, ai_TownSlot,
+      cm_SendExSellObject(store->objId, -1, p->masterwork.good, n, ai_TownSlot,
                           0);
       if (bt->kind == gt_ZIGEUNERLAGER) {
         txt_Format(text, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_EVENT_GEFUNDEN,
@@ -1035,20 +1039,20 @@ void he_RunMasterWork(HEEVENT *e) {
         strcpy(voice, "_NACHRICHTEN_ZIGEUNER_03");
         if (n == 1)
           txt_Format(what, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_EVENT_GEFUNDEN + 1,
-                     p->masterworkGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     p->masterwork.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         else
           txt_Format(what, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_EVENT_GEFUNDEN + 2, n,
-                     p->masterworkGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     p->masterwork.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       } else {
         txt_Format(text, TXT_MN_ZUTATEN_SUCHEN_EVENT_GEFUNDEN,
                    TXT_MN_ZUTATEN_SUCHEN_UEBERSCHRIFT, TXT_PERSONAL_MAENNLICH + 27, bld);
         strcpy(voice, "_NACHRICHTEN_FRIEDHOF_01");
         if (n == 1)
           txt_Format(what, TXT_MN_ZUTATEN_SUCHEN_EVENT_GEFUNDEN + 1,
-                     p->masterworkGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     p->masterwork.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         else
           txt_Format(what, TXT_MN_ZUTATEN_SUCHEN_EVENT_GEFUNDEN + 2, n,
-                     p->masterworkGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                     p->masterwork.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       }
       strcat(text, what);
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
@@ -1094,9 +1098,9 @@ void he_AllocGraveCare(HEEVENT *e) {
     if (bld != 0) {
       grp = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_AUSSEN_RAUM);
       he_MoveToGroup(e, bld, grp, per->id);
-      p->graveCareDone = 0.0f;
-      p->graveCareLeft = 0x1fe;
-      p->graveCareSince = ai_Clock;
+      p->graveCare.done = 0.0f;
+      p->graveCare.left = 0x1fe;
+      p->graveCare.since = ai_Clock;
       e->end = ai_Clock;
       e->stage = 0;
       gm_AddTime(&e->end, 0, 5, 0);
@@ -1131,7 +1135,7 @@ void he_RunGraveCare(HEEVENT *e) {
   if ((float)hour >= gm_DayEndHours[season] ||
       (float)hour < gm_DayStartHours[season]) {
     if (e->stage != -1 && e->stage != -2) {
-      g->graveCareSince = ai_Clock;
+      g->graveCare.since = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       return;
     }
@@ -1150,29 +1154,29 @@ void he_RunGraveCare(HEEVENT *e) {
     e->stage = -1;
   /* the port's: fixes the original's crash on a graveyard that is gone (0x571755 reads the yard through a null
      building): no building, no grave */
-  entry = bld != 0 ? gv_ListEntry(gv_Yard(bld), g->graveCareSize, g->graveCareEntry) : 0;
+  entry = bld != 0 ? gv_ListEntry(gv_Yard(bld), g->graveCare.size, g->graveCare.entry) : 0;
   if (entry == 0)
     e->stage = -1;
   if (e->stage == 0) {
-    minutes = gm_MinutesBetween(&g->graveCareSince, &ai_Clock);
+    minutes = gm_MinutesBetween(&g->graveCare.since, &ai_Clock);
     x = (float)(4 - entry->size) * minutes * 0.1f;
     if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->flags1b4 & 1))
       x *= 0.25f;
-    g->graveCareDone += x;
+    g->graveCare.done += x;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
-    g->graveCareLeft -= minutes;
-    g->graveCareSince = ai_Clock;
-    if (g->graveCareLeft <= 0)
+    g->graveCare.left -= minutes;
+    g->graveCare.since = ai_Clock;
+    if (g->graveCare.left <= 0)
       e->stage = -1;
-    if (entry->care + (int)g->graveCareDone >= 0xff)
+    if (entry->care + (int)g->graveCare.done >= 0xff)
       e->stage = -1;
   }
   if (e->stage < -2 || e->stage >= 0)
     return;
-  n = (int)g->graveCareDone;
+  n = (int)g->graveCare.done;
   if (entry != 0 && n > 0) {
-    gv_OrderAdjustEntry(bld, g->graveCareSize, g->graveCareEntry, n);
+    gv_OrderAdjustEntry(bld, g->graveCare.size, g->graveCare.entry, n);
     if (w != 0) {
       master = gm_FindCharacterByMaster(bld);
       txt_Format(text, TXT_MN_GRABPFLEGE_EVENT_ENDE,
@@ -1211,8 +1215,8 @@ void he_RunPactDue(HEEVENT *e) {
   ch = gm_FindChar(e->charNetId);
   if (ch != 0) {
     money = gm_CharCurrency(ch, ai_TownSlot);
-    if (money > d->pactDuePrice)
-      cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, d->pactDuePrice);
+    if (money > d->pactDue.price)
+      cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, d->pactDue.price);
     else {
       found = 0;
       for (i = 0; i < 5; i++) {
@@ -1231,23 +1235,23 @@ void he_RunPactDue(HEEVENT *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x571ac0, the alloc of the grave training job 0x8f: a missing trainee (HEEVENT.graveTrainingTrainee, gm_FindChar), a
+/* 0x571ac0, the alloc of the grave training job 0x8f: a missing trainee (HEEVENT.graveTraining.trainee, gm_FindChar), a
    trainee already on a running job 0x8f (AICHAR.job's kind) or a missing building (HEEVENT.from, gm_BuildQuery
-   0x501190) frees the event; with an object id (HEEVENT.graveTrainingObjId != -1) the group is gm_Query 0x4ffe90 on the
-   building's object list (key 0xfd, the object 6, the id); the due clock (HEEVENT.end) and the start clock
+   0x501190) frees the event; with an object id (HEEVENT.graveTraining.object != -1) the group is gm_Query 0x4ffe90 on
+   the building's object list (key 0xfd, the object 6, the id); the due clock (HEEVENT.end) and the start clock
    (HEEVENT.start) = now, the trainee is registered (sv_MoveToGroup 0x524260) in the group (or alone without one), the
    second clock (HEEVENT.workClock) = now, the due clock + 0x1e minutes (gm_AddTime 0x4fe140), and until = the due
    clock, 3 hours later */
 void he_AllocGraveTraining(HEEVENT *e) {
   HEEVENT *p = e;
   struct AIOBJ *grp = 0;
-  AICHAR *per = gm_FindChar(p->graveTrainingTrainee);
+  AICHAR *per = gm_FindChar(p->graveTraining.trainee);
   AIBLD *bld;
 
   if (per != 0 && (per->job == 0 || he_JobKind(per->job) != HE_FRIEDHOF_TRAINIEREN) &&
       (bld = gm_BuildQuery(1, 1, e->fromId)) != 0) {
-    if (p->graveTrainingObjId != -1)
-      grp = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, p->graveTrainingObjId);
+    if (p->graveTraining.object != -1)
+      grp = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, p->graveTraining.object);
     e->end = ai_Clock;
     e->start = ai_Clock;
     if (grp != 0)
@@ -1256,8 +1260,8 @@ void he_AllocGraveTraining(HEEVENT *e) {
       sv_MoveToGroup(bld, 0, per->id, e);
     e->workClock = ai_Clock;
     gm_AddTime(&e->end, 0, 0x1e, 0);
-    p->graveTrainingUntil = e->end;
-    gm_AddTime(&p->graveTrainingUntil, 3, 0, 0);
+    p->graveTraining.until = e->end;
+    gm_AddTime(&p->graveTraining.until, 3, 0, 0);
   } else
     he_FreeEvent(e);
 }
@@ -1265,7 +1269,7 @@ void he_AllocGraveTraining(HEEVENT *e) {
    it (stages -1 / -2 at 0x571c4f, the building gone at 0x571ccc and at the end at 0x571e6c, all to the free at
    0x571f3e; only the end moves him, at 0x571f24): he stayed on the freed job, idle for his master. Every exit moves
    him out as the end does (he_errand.h he_ErrandFreeMember) */
-static void he_GraveTrainingFree(HEEVENT *e) { he_ErrandFreeMember(e, gm_FindChar(e->graveTrainingTrainee)); }
+static void he_GraveTrainingFree(HEEVENT *e) { he_ErrandFreeMember(e, gm_FindChar(e->graveTraining.trainee)); }
 /* 0x571c30, the run handler of the training job 0x8f (ai_SendFreeSpies posts its message for the free characters
    of a graveyard building: the trainee's netId, the skill index 1 / 2 / 4, the object 0x211's id; alloc
    he_AllocGraveTraining): only at the stages -2 .. 0, -1 / -2 free the event. Stage 0, while the trainee's skill is
@@ -1297,9 +1301,9 @@ void he_RunGraveTraining(HEEVENT *e) {
   }
   if (e->stage != 0)
     return;
-  ch = gm_FindChar(t->graveTrainingTrainee);
-  if (ch != 0 && (float)ch->skills[t->graveTrainingSkill] < 252.0f &&
-      gm_CompareTime(&ai_Clock, &t->graveTrainingUntil) < 0) {
+  ch = gm_FindChar(t->graveTraining.trainee);
+  if (ch != 0 && (float)ch->skills[t->graveTraining.skill] < 252.0f &&
+      gm_CompareTime(&ai_Clock, &t->graveTraining.until) < 0) {
     unsigned char gain;
 
     bld = gm_BuildQuery(1, 1, e->fromId);
@@ -1310,13 +1314,13 @@ void he_RunGraveTraining(HEEVENT *e) {
     bskill = (float)gm_BuildingSkill(bld, 0xc, 1);
     minutes = gm_WorkMinutesBetween(&e->workClock, &ai_Clock, bld);
     gain = (unsigned char)((bskill * 0.01 + 1.0) * ((minutes / 30.0) * 8.0));
-    skill = &ch->skills[t->graveTrainingSkill];
+    skill = &ch->skills[t->graveTraining.skill];
     gain = (unsigned char)(gain / (*skill * (1.0f / 252) + 1.0));
     if ((float)(gain + *skill) > 252.0f)
       gain = (unsigned char)(252.0f - *skill);
     cm_BeginFieldBlock(ch, ch->netId);
     cm_AddFieldValues(
-        1, 1, (char *)&ch->skills[t->graveTrainingSkill] - cm_FieldObject,
+        1, 1, (char *)&ch->skills[t->graveTraining.skill] - cm_FieldObject,
         &gain);
     cm_SendFieldDeltas();
     e->end = ai_Clock;
@@ -1324,7 +1328,7 @@ void he_RunGraveTraining(HEEVENT *e) {
     gm_AddTime(&e->end, 0, 0x1e, 0);
     return;
   }
-  ch = gm_FindChar(t->graveTrainingTrainee);
+  ch = gm_FindChar(t->graveTraining.trainee);
   bld = gm_BuildQuery(1, 1, e->fromId);
   if (bld == 0 || ch == 0) {
     he_GraveTrainingFree(e);
@@ -1332,7 +1336,7 @@ void he_RunGraveTraining(HEEVENT *e) {
   }
   master = gm_FindCharacterByMaster(bld);
   if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
-    obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 1, t->graveTrainingObjId);
+    obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 1, t->graveTraining.object);
     if (obj == 0)
       obj = gm_GetGebaeudeHauptraum(bld);
     if (obj != 0) {
@@ -1365,20 +1369,20 @@ void he_AllocMeeting(HEEVENT *e) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TREFFEN_SZENE;
   msg.to = e->charNetId;
-  msg.fromId = m->meetingBld;
+  msg.fromId = m->meeting.building;
   msg.time = ai_Clock;
   msg.flags = 0xa;
   msg.arg[0] = e->id;
   msg.arg[1] = -1;
-  msg.arg[2] = m->meetingRadius;
+  msg.arg[2] = m->meeting.radius;
   cm_SendLongMessage(&msg);
-  m->meetingRounds = 0;
-  if (m->meetingKind > 2)
-    m->meetingKind = 2;
-  if (m->meetingRadius > 2)
-    m->meetingRadius = 2;
+  m->meeting.rounds = 0;
+  if (m->meeting.kind > 2)
+    m->meeting.kind = 2;
+  if (m->meeting.radius > 2)
+    m->meeting.radius = 2;
   gm_SendApDelta(ai_Chars[e->charId].netId,
-                    -((m->meetingKind + 2) * (m->meetingRadius + 2)));
+                    -((m->meeting.kind + 2) * (m->meeting.radius + 2)));
   gm_AddTime(&e->end, 0, 5, 0);
   cm_SendExSetHE(0, e);
 }
@@ -1465,7 +1469,7 @@ int he_CatchMeetingDisease(AICHAR *ch, float chance, int kind, float *health) {
    b (it needs its 3D object) every other building of a kind in the meeting mask (the kinds 1, 2, 4, 8, 0xa, 0xe,
    0x12 .. 0x16, 0x1f and 0x20) with an owner who is not the player and an object within the radius (radius kind 2:
    1500, 1: 800, else 400) is visited; each character of the round's quarter (netId & 3 == group: the meeting
-   passes its round HEEVENT.meetingRounds) who works there (bld:
+   passes its round HEEVENT.meeting.rounds) who works there (bld:
    mode 3), lives there (residence: mode 2) or owns it (mode 1) gets the disease lottery he_CatchMeetingDisease of the
    kind group `kind` with the chance (1 - dist / radius) * 0.5 + 0.25. A disease caught by a worker is reported as
    the owner's character illness (he_CharIllness); one caught by a player owner (kind 6 / 7) is told to it (the
@@ -1547,9 +1551,9 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
   }
 }
 /* 0x5725b0, the run handler of the meeting event 0x90: a stage -2 / -1 frees the event; paused (HEEVENT.opts bit 4)
-   -> nothing; the due clock (HEEVENT.end) = now; a missing building (HEEVENT.meetingBld, gm_BuildQuery 0x501190) tells
-   the client -1 (cm_SendExSetHE 0x4c4c60); a stage other than 0 does nothing; stage 0 with fewer than 4 rounds holds
-   one (he_SpreadMeetingDisease 0x572310 on the radius / kind / rounds, the due clock + 0x1e minutes, rounds + 1,
+   -> nothing; the due clock (HEEVENT.end) = now; a missing building (HEEVENT.meeting.building, gm_BuildQuery 0x501190)
+   tells the client -1 (cm_SendExSetHE 0x4c4c60); a stage other than 0 does nothing; stage 0 with fewer than 4 rounds
+   holds one (he_SpreadMeetingDisease 0x572310 on the radius / kind / rounds, the due clock + 0x1e minutes, rounds + 1,
    tells the client 0); else stage -1, the due clock + 0x16 hours and the client -1.
    The port's: a shared kind, its alloc and runs in the events' region on every machine: its draws from the events'
    stream, its sends in place (the scene's message, the payment, the posts, the diseases), its news notices. Its free
@@ -1564,18 +1568,18 @@ void he_RunMeeting(HEEVENT *e) {
     return;
   }
   e->end = ai_Clock;
-  bld = gm_BuildQuery(1, 1, p->meetingBld);
+  bld = gm_BuildQuery(1, 1, p->meeting.building);
   if (bld == 0) {
     cm_SendExSetHE(-1, e);
     return;
   }
   if (e->stage != 0)
     return;
-  if (p->meetingRounds < 4) {
-    he_SpreadMeetingDisease(bld, p->meetingRadius, p->meetingKind,
-                            p->meetingRounds);
+  if (p->meeting.rounds < 4) {
+    he_SpreadMeetingDisease(bld, p->meeting.radius, p->meeting.kind,
+                            p->meeting.rounds);
     gm_AddTime(&e->end, 0, 0x1e, 0);
-    p->meetingRounds = p->meetingRounds + 1;
+    p->meeting.rounds = p->meeting.rounds + 1;
     cm_SendExSetHE(0, e);
     return;
   }
@@ -1603,7 +1607,7 @@ void he_RunMeetingScene(HEEVENT *e) {
   D3VECTOR4 p; /* the engine's padded vector (the original's frame is 0x10) */
   int scene;
 
-  other = he_FindEvent(1, 1, m->meetScenePartner);
+  other = he_FindEvent(1, 1, m->meetingScene.partner);
   bld = gm_BuildQuery(1, 1, e->fromId);
   if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && other != 0 && other->stage != -2 &&
       other->stage != -1) {
@@ -1615,9 +1619,9 @@ void he_RunMeetingScene(HEEVENT *e) {
         he_View(m)->meetSceneObj = -1;
       }
     }
-    if (m->meetSceneKind == 2)
+    if (m->meetingScene.kind == 2)
       obj = evt_Load("LOCATIONS\\NEKROMANTENTURM\\NEBEL_DES_GRAUENS_GROSS.esc");
-    else if (m->meetSceneKind == 1)
+    else if (m->meetingScene.kind == 1)
       obj =
           evt_Load("LOCATIONS\\NEKROMANTENTURM\\NEBEL_DES_GRAUENS_MITTEL.esc");
     else
@@ -1669,48 +1673,48 @@ void he_AnswerGraveLease(struct HEEVENT *ev); /* 0x5728d0 */
 void he_ExamCancelled(struct HEEVENT *ev);    /* 0x5729c0 */
 
 /* 0x5728d0, the answer of the grave lease offer event 0x92 (the run handler 0x572a50 calls it with the event): when
-   the building (+0xac) is a graveyard (ai_BTypesPtr kind 0x1d), it extends the lease of the character (+0xc) on it
-   (gv_OrderExtendGrave: size +0xb0, entry +0xb4, years +0xbc, price +0xb8); when that character is not the building's
-   owner and its kind is 6 / 7, the owner is told (ai_ShowGraveOrderExtended with the size's sale share of the price).
-   The port's: the extension applies in place, as he_RunGraveLease runs in the events' region */
+   the building (graveLease.building) is a graveyard (ai_BTypesPtr kind 0x1d), it extends the lease of the character
+   (+0xc) on it (gv_OrderExtendGrave with the lease's size, entry, years and price); when that character is not the
+   building's owner and its kind is 6 / 7, the owner is told (ai_ShowGraveOrderExtended with the size's sale share of
+   the price). The port's: the extension applies in place, as he_RunGraveLease runs in the events' region */
 void he_AnswerGraveLease(HEEVENT *e) {
   HEEVENT *l = e;
   AIBLD *bld;
   AICHAR *per;
   int n;
 
-  bld = gm_BuildQuery(1, 1, l->graveLeaseBld);
+  bld = gm_BuildQuery(1, 1, l->graveLease.building);
   if (bld == 0 || ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return;
   per = gm_FindChar(e->charNetId);
   if (per == 0)
     return;
-  gv_OrderExtendGrave(per, bld, l->graveLeaseSize, l->graveLeaseEntry, l->graveLeaseYears, l->graveLeasePrice);
+  gv_OrderExtendGrave(per, bld, l->graveLease.size, l->graveLease.entry, l->graveLease.years, l->graveLease.price);
   if (per == &ai_Chars[bld->owner])
     return;
   if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
     return;
-  n = (int)((float)l->graveLeasePrice * gv_SaleShares[l->graveLeaseSize]);
-  ai_ShowGraveOrderExtended(&ai_Chars[bld->owner], per, (int)bld, l->graveLeaseSize,
-                            l->graveLeasePrice, n);
+  n = (int)((float)l->graveLease.price * gv_SaleShares[l->graveLease.size]);
+  ai_ShowGraveOrderExtended(&ai_Chars[bld->owner], per, (int)bld, l->graveLease.size,
+                            l->graveLease.price, n);
 }
 /* 0x5729c0, the master exam cancelled (the answer "no" of the exam window, its due time over): when the
-   answer's building (0x501190 (1, 1, bldId)) is of the kind 0x1d (a graveyard), the grave order is freed
-   (0x4f0900 (0, building, graveLeaseSize, graveLeaseEntry)) and the owner of the building is told of the character
-   (0x5a9880 (the owner record, the character, the building, graveLeaseSize)).
+   answer's building (graveLease.building) is a graveyard (kind 0x1d), the grave order is freed
+   (0x4f0900 (0, building, size, entry)) and the owner of the building is told of the character
+   (0x5a9880 (the owner record, the character, the building, size)).
    The port's: the grave freed in place, as he_RunGraveLease runs in the events' region */
 
 void he_ExamCancelled(HEEVENT *e) {
-  AIBLD *bld = gm_BuildQuery(1, 1, e->bldId);
+  AIBLD *bld = gm_BuildQuery(1, 1, e->graveLease.building);
   AICHAR *per;
 
   if (bld == 0 || ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return;
-  gv_OrderSetGraveHolder(0, bld, e->graveLeaseSize, e->graveLeaseEntry);
+  gv_OrderSetGraveHolder(0, bld, e->graveLease.size, e->graveLease.entry);
   per = gm_FindChar(e->charNetId);
   if (per != 0)
     ai_ShowGraveOrderCancelled(&ai_Chars[bld->owner], per, (int)bld,
-                               e->graveLeaseSize);
+                               e->graveLease.size);
 }
 /* the port's alloc handler of the grave lease offer 0x92: he_AllocPlunderOfferLease's due clock, until which its
    human is asked (the original's stage 0, which the window's per-frame run took at once) */
@@ -1728,11 +1732,11 @@ static void he_GraveLeaseWindow(HEEVENT *e) {
   d2_CentreViewWindows(he_View(e)->slot->win);
   d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_MN_RENT_LONGER, l->graveLeasePrice);
+  io_PrintText(TXT_MN_RENT_LONGER, l->graveLease.price);
   snd_QueueVoice(-7, 0, "_NACHRICHTEN_FRIEDHOF_07", -1, 0);
 }
 /* 0x572a50, the run handler of the grave lease offer 0x92 (gv_GraveyardTurn posts it to the player whose grave lease
-   runs out; its words over HEEVENT's union are HEEVENT.graveLease*): stage -2 releases the event bar slot and frees the
+   runs out; its words over HEEVENT's union are HEEVENT.graveLease): stage -2 releases the event bar slot and frees the
    event. Stage 0 opens the offer window ("Berufe\Messagebox_Meisterpruefung") with the text 0x411c (the price) and
    the voice "_NACHRICHTEN_FRIEDHOF_07", stage 1; a window that could not be opened frees the event. Stage 1: past
    the due time the lease ends (he_ExamCancelled frees the grave); without the window back to stage 0; a click on
@@ -1890,7 +1894,8 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
 /* tl:0x5615d0, the allocation handler of the events 0x24, 0x34, 0x54 and 0x94: the due clock is the start clock */
 void he_AllocDueIsStart(HEEVENT *ev) { ev->end = ev->start; }
 /* 0x572fd0, the run handler of the graveyard worker's theft 0x94 (he_RunGraveyardWorkers posts its message for a
-   worker without a job whose owner's opinion beat a random draw; arg[0], here HEEVENT.graveTheftWorker, is his netId):
+   worker without a job whose owner's opinion beat a random draw; arg[0], here HEEVENT.graveyardTheft.worker, is his
+   netId):
    -2 / -1 free the event. Stage 0: a missing worker or one without a building ends it, and so does an owner's
    opinion of him above -26. Else one object of the building's store (the object 0x2a, else 0x116 in its object
    list) is picked at random and sold away (cm_SendExSellObject (-1, the store, its good, 1, ai_TownSlot, 0)), the
@@ -1919,7 +1924,7 @@ void he_RunGraveyardTheft(HEEVENT *ev) {
   default:
     return;
   }
-  per = gm_FindChar(t->graveTheftWorker);
+  per = gm_FindChar(t->graveyardTheft.worker);
   if (per == 0) {
     he_FreeEvent(ev);
     return;
@@ -1970,7 +1975,7 @@ done:
   he_FreeEvent(ev);
 }
 /* 0x573200, 1 when a graveyard work is pending on a grave: an event of the type 0x8d (the work ai_StartBuildingWork
-   posts) of the building bld (its id, the event's search key) whose grave care words (HEEVENT.graveCareSize / entry)
+   posts) of the building bld (its id, the event's search key) whose grave care words (HEEVENT.graveCare.size / entry)
    are the grave's size (list) and its index in that list */
 int he_HasGraveWork(AIBLD *bld, int size, int index) {
   HEEVENT *g;
@@ -1979,7 +1984,7 @@ int he_HasGraveWork(AIBLD *bld, int size, int index) {
   ev = he_FindEvent(2, 3, bld->id, 0, HE_GRABPFLEGE);
   while (ev != 0) {
     g = ev;
-    if (g->graveCareSize == size && g->graveCareEntry == index)
+    if (g->graveCare.size == size && g->graveCare.entry == index)
       return 1;
     ev = he_NextEvent();
   }

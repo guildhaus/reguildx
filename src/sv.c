@@ -4032,7 +4032,7 @@ void sv_RefreshPanel(void) {
         return;
       kind = j->kind;
       if (kind == HE_FRIEDHOF_TRAINIEREN) {
-        total = (float)gm_MinutesBetween(&j->start, &j->graveTrainingUntil);
+        total = (float)gm_MinutesBetween(&j->start, &j->graveTraining.until);
         if (total != 0.0f)
           prog = (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
       } else if (kind == HE_SPIELER_TRAINIEREN) {
