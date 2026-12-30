@@ -239,6 +239,15 @@ void gm_InitBuildingTables(void) {
       gm_GoodBld[i] = gm_ClassBuildingTbl[ai_Goods[i].cls];
   }
 }
+/* the port's: the markets as gm_LoadTables made them, before any game */
+static GMMARKET gm_MarketsLoaded[5];
+
+/* the port's: a game's start gives every market back the state of a fresh process. A save and the city file leave
+   the day's counters (daily) and the other towns' offer counters (offer) out, so a game loaded or begun after another
+   in the same process would start from that game's, and a machine that played before would differ from one that
+   did not */
+void gm_ResetMarkets(void) { memcpy(gm_Markets, gm_MarketsLoaded, sizeof(gm_MarketsLoaded)); }
+
 /* 0x4fe570, loads the building and object tables of the data path root: resets the player records at 0x7d6a64 (stride 0xaa4 ints, each gets the 0xaa0 ints 0x6178c8), allocates the building prototypes (0xca78 = 0x58 * 0x24d, "f3_gm:lpGebaeudePROT") and instances (0xa900, "..INST"), reads "<root>A_Geb.dat" (0x58 records of 0x24d bytes), the object prototypes (0xb9dc = 0x2dc * 0x41, "..PROT"), instances (0x14f218) and "<root>A_Obj.dat"; builds the lookup tables (0x4fe370, 0x503e80) and adds the count of the flagged (bit 15) objects of the kinds 2 / 6 (except 0xfd) to each building type's maxRooms. Returns 0, or -1 .. -6 for the failed step. */
 
 int gm_LoadTables(char *root) {
@@ -260,6 +269,7 @@ int gm_LoadTables(char *root) {
     memcpy(gm_Markets[i].goods, gm_DefaultStock,
            sizeof(gm_Markets[i].goods));
   }
+  memcpy(gm_MarketsLoaded, gm_Markets, sizeof(gm_MarketsLoaded));
   ai_BTypesPtr = (AIBTYPE *)mem_Alloc(AI_BUILDING_TYPES * sizeof(AIBTYPE), "f3_gm:lpGebaeudePROT");
   if (ai_BTypesPtr == 0)
     return -1;

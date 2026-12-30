@@ -543,6 +543,33 @@ char d3if_ClearScene(int index) {
   }
   return ret;
 }
+/* the port's: every scene as a fresh process has it, the default one selected. The end of a game and the menu empty
+   their scenes (init_FreeScenes, main_Menue) but leave each used record's camera and height map size: a game after
+   another would step those cameras with its objects and make the height maps (ch_GetHMap) of the scenes the last one
+   used, where a fresh process makes none, and put a body there on other ground. A record left never used gets its
+   camera and settings from d3if_InitScene at its first selection, as in a fresh process; one only emptied
+   (d3if_ClearScene) would keep its list ends and lose the camera */
+void d3if_ResetScenes(void) {
+  int i;
+
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
+  for (i = 0; i < D3_MAX_SCENES; i++) {
+    d3if_ClearScene(i);
+    if (d3_Scenes_afa5[i].hmap != 0) {
+      d3sm_Destroy(d3_Scenes_afa5[i].hmap);
+      d3_Scenes_afa5[i].hmap = 0;
+    }
+    d3_Scenes_afa5[i].mapSize = 0;
+    d3_Scenes_afa5[i].loaded = 0;
+    d3_Scenes_afa5[i].dirty = 0;
+    d3_Scenes_afa5[i].name[0] = 0;
+    if (i != d3_CurrentScene) {
+      d3_Scenes_afa5[i].first = d3_Scenes_afa5[i].last = 0;
+      d3_Scenes_afa5[i].parHead = d3_Scenes_afa5[i].parTail = 0;
+      d3_Scenes_afa5[i].cam = 0;
+    }
+  }
+}
 /* 0x447f70, d3_ForEachObject callback of d3if_MoveObject: moves one object of the tree to the new scene and
    deletes the particle systems attached to it */
 

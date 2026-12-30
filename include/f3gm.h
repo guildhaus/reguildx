@@ -60,6 +60,7 @@ void gm_ClearObjects(
     void); /* 0x4fe830, returns the instances of live owners and clears the 0x5008-record table */
 
 int gm_LoadTables(char *root); /* 0x4fe570 */
+void gm_ResetMarkets(void);     /* the port's: the markets as before any game */
 void unk_LoadIconNames(void);  /* 0x4fde90 */
 void gm_ResetCharacters(void); /* 0x503e80 */
 void gm_FreeIconNames(void);   /* 0x4fdfb0 */

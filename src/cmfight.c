@@ -4710,6 +4710,10 @@ void cm_FightResetAll(void) {
   memset(cm_FightEnds, 0, sizeof(cm_FightEnds));
   cm_FightNext = 0;
   cm_FightDepth = 0;
+  /* the outcomes are a game's: one the last game left in a party record still free would be in this game's state */
+  memset(cm_Outcomes, 0, sizeof(cm_Outcomes));
+  cm_Outcome.set = 0;
+  cm_Outcome.party = -1;
 }
 
 /* the fight's scene as this machine shows it (cm_LoadEventScene's display and 0x4d0fa0's sounds): the scene selected

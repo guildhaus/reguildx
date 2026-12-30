@@ -129,7 +129,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   the options menu leaves; every game goes back to the main menu, where the host loads the quicksave as the network
   menu's saved game and the others join it again by address (REJOIN=, include/main.h). The second game's logs are
   netsum-p<k>-2.log; both games' logs agree. What a game leaves behind in its process (a counter, a cache, a buffer)
-  shows here and not in a fresh process's `--load`.
+  shows here and not in a fresh process's `--load`: with the second game's logs copied out of `zig-out/run` (the next
+  run deletes them), `--load QUICKSAVE` with the same options and `--minutes` plays the same game in fresh processes,
+  and `zig build netsum-diff -- <copy of netsum-p<k>-2.log> zig-out/run/netsum-p<k>.log` finds no difference.
 - **Exact positions** (the host's `[Network] ExactPositions`, default 1): every machine's netsum hashes the bodies'
   positions by their bits, not by steps of 1/64, so that the first minute of a last-bit difference is the first that
   differs (a game flag, the host's, include/netsum.h).

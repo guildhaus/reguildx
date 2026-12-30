@@ -139,6 +139,7 @@ int d3_SceneVersion(unsigned int version);                    /* 0x44a9e0 */
 void d3_SaveScene(char *name, struct VFSFILE *f);             /* 0x44aa10 */
 
 void d3if_Reset(void); /* 0x4473f0 */
+void d3if_ResetScenes(void); /* the port's: every scene as before any game */
 
 /* declared in other units' headers before (moved to the owner) */
 void d3if_FreeSprite(struct TSTEXTURE *t);                /* 0x4481e0 */

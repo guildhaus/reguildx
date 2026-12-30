@@ -22,6 +22,7 @@
 #include "lc.h"
 #include "ecmd.h"
 #include "ts_texture.h"
+#include "shp.h" /* d2_QuadCount */
 #include "menu.h"
 #include "ai.h"
 #include "gfx.h"
@@ -1467,7 +1468,9 @@ void main_Menue(void) {
   dii_Last = 0;
   msx_SetFadeTime(2000);
   do {
-    if (main_RejoinChoose()) /* the port's REJOIN= (main.h) */
+    /* the port's REJOIN= (main.h), as a click once the menu's frame stands: a pop requested before it would not pop
+       the menu but outlive it and close the game's lobby at its first frame (sv_RunFrame pops only its own frame) */
+    if (sv_Frames[sv_FrameDepth].cb == (SVSCREEN)main_Menue && main_RejoinChoose())
       sv_PopRequest = 1;
     d2_MenuNavigate(grp);
     if (again != 0) {
@@ -3003,6 +3006,7 @@ void main_FreeSoundBanks(void) {
    clears the selection (0x6f2308 .. 0x75ec60) before starting the modules (0x4bb810 anm, 0x50d460, 0x4e5770 ..) */
 
 void main_StartGame(void) {
+  d3if_ResetScenes();
   he_InitEvents();
   sv_ScreenDirty = 1;
   main_Round = 1;
@@ -3021,6 +3025,7 @@ void main_StartGame(void) {
   lc_Settings.reserveCursor = 0;
   gv_ClearCrimes();
   ord_ResetStatistics();
+  gm_ResetMarkets();
   main_BookObject = d3io_LoadObjectRef("Buch", "Buch");
   if (snd_SfxEnabled != 0) {
     snd_Bank = sb_LoadSampleBank("natur\\regen.sbf", 0);
@@ -3053,6 +3058,9 @@ void main_StartGame(void) {
 void main_EndGame(void) {
   int i;
 
+  /* the port's: quads queued since the last drawn frame (sv_RedrawScreen's panel, a frame NODRAW or ai_FrameWait left
+     undrawn) hold the textures this end frees; the next screen's first drawn frame would draw them */
+  d2_QuadCount = 0;
   sv_ClearNamePlates();
   d2_CopyCaption("");
   sv_SetStatusText("");
