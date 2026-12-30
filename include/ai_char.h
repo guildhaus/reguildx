@@ -111,8 +111,8 @@ typedef struct
 #define AI_CHF_WALKING 0x40000000     /* on a walk through town (he_FillWalkSlot / he_StepWalkSlot) */
 #define AI_CHF_TITLE_TOLD 0x80000000  /* told that the title period is served (he_RunTitleDue) */
 
-/* AICHAR.flags1cc bits; 0x40 .. 0x100, 0x4000 .. 0x10000 and 0x80000000 are not named yet. main_BeginPlayerRound
-   clears the round ones (all but 0x3d31ffc7) */
+/* AICHAR.flags1cc bits; main_BeginPlayerRound clears the round ones (all but 0x3d31ffc7). Nothing sets 0x80000000:
+   ai_DecideCannonTower reads it */
 #define AI_CHF2_DEATH_PACT 1 /* bought the pact with death, an insurance ("Pakt mit dem Tod", he_PlunderTakePrice):
                                 saved from death once (gm_DailyCharacterStep; a human: cm_RunDeath) */
 #define AI_CHF2_PACT_USED 2  /* the pact saved it: from then on its vitality wastes away daily
@@ -121,6 +121,11 @@ typedef struct
 #define AI_CHF2_BLOODFEUD_USED 8        /* called a blood feud (ai_ExecBlutrache, ai_BloodRevengeWindow) */
 #define AI_CHF2_CURSE_USED 0x10         /* cursed somebody (ai_ExecVerfluchen, ai_CurseWindow) */
 #define AI_CHF2_HOMAGE_USED 0x20        /* paid homage (ai_ExecEhrerbietung, ai_HomageWindow) */
+/* may stand in the yearly election for the office kind 0x23 / 0x24 / 0x25 (hmt_ElectionGroupBits): holding the
+   office 0x0f / 0x15 / 0x1b sets it (amt.c), as do the start's office holders and the citizens hmt.c adds */
+#define AI_CHF2_ELECTABLE23 0x40
+#define AI_CHF2_ELECTABLE24 0x80
+#define AI_CHF2_ELECTABLE25 0x100
 #define AI_CHF2_OFFICE23 0x200          /* holds the office kind 0x23 (amt_ExecuteOfficeMessage; +0.5 on skill 3) */
 #define AI_CHF2_OFFICE24 0x400          /* holds the office kind 0x24 (+0.5 on skill 4) */
 #define AI_CHF2_OFFICE25 0x800          /* holds the office kind 0x25 (+0.5 on skill 2) */
@@ -128,6 +133,11 @@ typedef struct
 #define AI_CHF2_HISTPERSON 0x2000       /* the historical person character (hmt_Create) */
 /* a character of the history (hmt_Create), which the original's gate 0x47e7f0 left out */
 #define AI_IS_HISTORY_CHAR(c) (((c)->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0)
+/* one of the four the yearly election picked for the office kind 0x23 / 0x24 / 0x25 (hmt_ElectionOfficeBits);
+   cleared at every character when the office is filled (amt.c) */
+#define AI_CHF2_CANDIDATE23 0x4000
+#define AI_CHF2_CANDIDATE24 0x8000
+#define AI_CHF2_CANDIDATE25 0x10000
 #define AI_CHF2_CHAT_HELD 0x20000       /* held a chat at the tailor's (ai_TailorChatWindow) */
 #define AI_CHF2_DISMISSAL_USED 0x40000  /* had an office holder dismissed (ai_DismissalHandler) */
 #define AI_CHF2_INTERROGATED 0x80000    /* held an interrogation (ai_Interrogate) */

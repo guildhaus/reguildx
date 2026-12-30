@@ -594,11 +594,11 @@ next:
     if (c->appliedOffice == c->officeKind)
       c->appliedOffice = 0;
     if (amt_Table_tbl[i].kind == 0x0f)
-      c->flags1cc |= 0x40;
+      c->flags1cc |= AI_CHF2_ELECTABLE23;
     else if (amt_Table_tbl[i].kind == 0x15)
-      c->flags1cc |= 0x80;
+      c->flags1cc |= AI_CHF2_ELECTABLE24;
     else if (amt_Table_tbl[i].kind == 0x1b)
-      c->flags1cc |= 0x100;
+      c->flags1cc |= AI_CHF2_ELECTABLE25;
     if (amt_Kinds[amt_Table_tbl[i].kind].twoHolders != 0) {
       for (j = 0; j < 30; j++) {
         if (amt_Table_tbl[j].kind == amt_Table_tbl[i].kind && j != i) {
@@ -625,13 +625,13 @@ next:
     c->flags1cc &= ~(AI_CHF2_OFFICE23 | AI_CHF2_OFFICE24 | AI_CHF2_OFFICE25);
     if (amt_Table_tbl[i].kind == 0x23) {
       c->flags1cc |= AI_CHF2_OFFICE23;
-      m = 0x4000;
+      m = AI_CHF2_CANDIDATE23;
     } else if (amt_Table_tbl[i].kind == 0x24) {
       c->flags1cc |= AI_CHF2_OFFICE24;
-      m = 0x8000;
+      m = AI_CHF2_CANDIDATE24;
     } else if (amt_Table_tbl[i].kind == 0x25) {
       c->flags1cc |= AI_CHF2_OFFICE25;
-      m = 0x10000;
+      m = AI_CHF2_CANDIDATE25;
     }
     for (j = 0; j < 768; j++) /* the 0x300 character records */
       ai_Chars[j].flags1cc &= ~m;

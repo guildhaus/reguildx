@@ -578,6 +578,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     }
     return r;
   }
+  /* @original tests flags1cc's bit 31, which nothing sets, not the flags1e8 bit it sets: the request repeats */
   if (!gv_FindEffect(bld->id) && !(p->flags1cc & 0x80000000)) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_EFFECT_ASKED, 0);
     gv_RequestEffectLoad(bld);

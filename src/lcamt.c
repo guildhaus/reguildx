@@ -2518,8 +2518,8 @@ void ai_OpenAgendaMenu(void) {
    0x253 + kind, 0x27b + kind for a female holder); page 3 lists, for the columns below 8 (0x13a0), every office
    open for applications (state 3: 0x13a1 with its name) with up to four characters applying for it
    (AICHAR.appliedOffice); for the column 8 (0x13a2) the pending election's office (hmt_GetElectionObjType:
-   0x13a3 with its name) and up to four characters of its group (AICHAR.flags1cc 0x8000 for 0x24, 0x10000
-   for 0x25, else 0x4000). An empty page says 0x139d. A right release closes it */
+   0x13a3 with its name) and up to four of its candidates (AI_CHF2_CANDIDATE24 for 0x24,
+   AI_CHF2_CANDIDATE25 for 0x25, else AI_CHF2_CANDIDATE23). An empty page says 0x139d. A right release closes it */
 
 void ai_AgendaOfficeList(int kind) {
   int shown;
@@ -2604,9 +2604,9 @@ void ai_AgendaOfficeList(int kind) {
     mask = 0;
     if (type != 0) {
       if (type == 0x24)
-        mask = 0x8000;
+        mask = AI_CHF2_CANDIDATE24;
       else
-        mask = type == 0x25 ? 0x10000 : 0x4000;
+        mask = type == 0x25 ? AI_CHF2_CANDIDATE25 : AI_CHF2_CANDIDATE23;
     }
     m = 0;
     for (c = ai_Chars; m < 4; c++) {

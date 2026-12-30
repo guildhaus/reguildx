@@ -61,10 +61,10 @@ void hmt_SetPendingElection(int v);   /* 0x4ad1b0 */
 extern const int
     hmt_ElectionObjTypes[3]; /* 0x5edb78, .rdata: object type per election */
 extern const unsigned int
-    hmt_ElectionGroupBits[3]; /* 0x5edb84, .rdata: candidates' group bits */
+    hmt_ElectionGroupBits[3]; /* 0x5edb84, .rdata: who may stand (AI_CHF2_ELECTABLE23 ..) */
 extern const unsigned int
-    hmt_ElectionExcludedBits[3]; /* 0x5edb90, .rdata: excluded group bits */
-extern const int hmt_ElectionOfficeBits[3]; /* 0x5edb9c, .rdata: the office */
+    hmt_ElectionExcludedBits[3]; /* 0x5edb90, .rdata: who may not (an office 0x23 .. 0x25, a history character) */
+extern const int hmt_ElectionOfficeBits[3]; /* 0x5edb9c, .rdata: the ones picked (AI_CHF2_CANDIDATE23 ..) */
 void hmt_Election(void);                    /* 0x4ad1c0 */
 void hmt_SendElectionMessage(int v);        /* 0x4ad3b0 */
 float hmt_Score(AICHAR *c, AICHAR *obj, int type, int twice); /* 0x4ad3e0 */

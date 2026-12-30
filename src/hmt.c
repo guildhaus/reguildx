@@ -927,10 +927,10 @@ const HMTSONG hmt_Records[51] = {
     {2, 0, 0, 0, 0x1ef6, "LEBENSLAUF"}}; /* 0x5ed1e8 */
 const int hmt_ElectionObjTypes[3] = {
     35, 36, 37}; /* 0x5edb78, .rdata: object type per election */
-const unsigned int hmt_ElectionGroupBits[3] = {
-    64, 128, 256}; /* 0x5edb84, .rdata: candidates' group bits */
+const unsigned int hmt_ElectionGroupBits[3] = {AI_CHF2_ELECTABLE23, AI_CHF2_ELECTABLE24,
+                                               AI_CHF2_ELECTABLE25}; /* 0x5edb84, .rdata */
 const unsigned int hmt_ElectionExcludedBits[3] = {
-    15872, 15872, 15872}; /* 0x5edb90, .rdata: excluded group bits */
-const int hmt_ElectionOfficeBits[3] = {
-    16384, 32768, 65536};          /* 0x5edb9c, .rdata: the office */
+    15872, 15872, 15872}; /* 0x5edb90, .rdata */
+const int hmt_ElectionOfficeBits[3] = {AI_CHF2_CANDIDATE23, AI_CHF2_CANDIDATE24,
+                                       AI_CHF2_CANDIDATE25}; /* 0x5edb9c, .rdata */
 HMTFILE hmt_File = {-1, -1, 0, 0}; /* 0x600f60, {-1, -1, 0, 0} */

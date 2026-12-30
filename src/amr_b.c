@@ -755,7 +755,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       unsigned short cid;
       int flags;
 
-      if (p->flags1cc & 0x1c000)
+      if (p->flags1cc & (AI_CHF2_CANDIDATE23 | AI_CHF2_CANDIDATE24 | AI_CHF2_CANDIDATE25))
         return 0;
       flags = 0x10000500;
       if (!ai_PickPartnerChain(p, 1, &flags, 0, util_Random(25) + 10.0, &cid))

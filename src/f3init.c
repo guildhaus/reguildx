@@ -78,8 +78,6 @@ typedef struct INIT_TORCHLIST {
 #define INIT_START_CHARACTERS_END                                              \
   ((intptr_t)&ai_Chars                                                         \
        [16]) /* one past the 16th character record, compared signed (init_StartNewGame) */
-#define INIT_FIELD_MONEY                                                       \
-  0x1ac /* the character's money field (the field block of the start purse) */
 
 /* the functions of f3gm.c this unit calls (declared by their addresses there) */
 int gm_IsBuildingKind(
@@ -763,8 +761,8 @@ void init_LoadBuildingScene(int k) {
     sv_SetClockOff(0);
 }
 /* 0x50e0d0, the start of a new game: the first 16 character records are opened in the game - every occupied
-   record of the kinds 0 .. 4 gets a start purse (the field INIT_FIELD_MONEY: rand() & 0xffff + 10 through the
-   player factor) as a field block of its own. Then the two judges are created (kind 0xc, money 0x12) in one
+   record of the kinds 0 .. 4 gets a start donation (AICHAR.donated: util_Random(0x122) + 10 through
+   the player factor) as a field block of its own. Then the two judges are created (kind 0xc, money 0x12) in one
    send group and fetched back through their send slots as ai_JudgeCatholic / ai_JudgeProtestant, whose
    religion field (AICHAR.faith) is set to 0 / 1 in a second group; eight characters of the kind 0
    (money rand(8) + 0x10, the 6th argument rand(3) + 4) follow in a third and eight of the kind 0xb (the 7th
@@ -788,7 +786,7 @@ void init_StartNewGame(int unused) {
     if (c->id != 0xffff && c->kind < 5) {
       money = gm_PlayerFactor(util_Random(0x122) + 10, ai_TownSlot);
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValues(4, 1, INIT_FIELD_MONEY, &money);
+      cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, donated), &money);
       cm_SendFieldDeltas();
     }
     c++;
@@ -1099,7 +1097,7 @@ int init_CreateStartCharacters(int unused) {
 
         fl = util_RandomF() + 1.0f;
         cash = (unsigned)(((util_Random(8) + 1) * fl) * (msg3 * 0.01f));
-        cm_AddFieldDelta(4, 1, 0x1ac, &cash);
+        cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, donated), &cash);
       }
     }
     cm_SendFieldDeltas();
@@ -1109,9 +1107,9 @@ int init_CreateStartCharacters(int unused) {
       sv_PumpNet();
     c = ch->officeKind;
     if (c == 0x18 || c == 0x1a || c == 0x1b) {
-      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0x80, 0);
+      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ELECTABLE24, 0);
     } else if (c == 0x16 || c == 0x17 || c == 0x19) {
-      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0x40, 0);
+      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ELECTABLE23, 0);
     } else {
       j = -1;
     }
