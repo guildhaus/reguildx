@@ -53,7 +53,8 @@
 # player 1, runs on every machine too, shown on player 1's, its first guard throwing pots, whose craters dig into the
 # fight's floor (he keeps them for the later fights); the HOSTFIGHT of 13:00, between two computers, is decided at
 # once by strength; the one of 20:30, the same attack, still runs at 23:00: the day ends, and its autosave is
-# written, after it. The DUEL of
+# written, after it. The FIGHT of 11:05 against the third other player character takes the BOMBFIGHT's guards and
+# defenders: it waits for that fight's end, as a character fights in one fight at a time. The DUEL of
 # year 1 17:30 is against player 1, at 18:00, after either player's last line of the day: it runs shared, a phase
 # each question both test players answer. The DEPOSE picks a held office: the column's others may stand open or
 # contested after the day's elections, which differ from run to run. The CONDITIONs run down two computers' buildings
@@ -207,6 +208,7 @@ year 1 10:20 ANSWER 47 0 expect applied
 year 1 10:22 ANSWER 47 0 expect skipped
 year 1 10:31 BLACKMAIL 0 1 expect issued
 year 1 11:00 BOMBFIGHT 1 0 expect issued
+year 1 11:05 FIGHT 2 expect issued
 year 1 13:00 HOSTFIGHT 1 2 expect issued
 year 1 20:30 HOSTFIGHT 1 0 expect issued
 # The fights' ends: the guards' fight pays its bounty; a computers' fight with a sure weapon loss; captures whose end

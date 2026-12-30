@@ -4480,7 +4480,42 @@ static int cm_FightFreeSlot(void) {
   }
   return -1;
 }
-int cm_FightCanOpen(void) { return cm_FightFreeSlot() != -1; }
+/* the fight built that has the character id among its fighters, -1 none */
+static int cm_FightOfFighter(int id) {
+  const G28REC *r;
+  int k, i;
+
+  for (k = 0; k < CM_FIGHTS; k++) {
+    if ((k == cm_FightCur ? cm_Sim.phase : cm_Fights[k].sim.phase) == CM_FIGHT_NONE)
+      continue;
+    r = &cm_Fights[k].rec;
+    for (i = 0; i < 16; i++)
+      if (r->fight.attackers[i] == id || r->fight.defenders[i] == id)
+        return k;
+  }
+  return -1;
+}
+/* the original ran one fight at a time, so no character fought in two at once: a fight whose fighter is in one
+   built waits for its end, as the original's waited for the one running. Two copies of one character would share
+   his body's name (cm_AddFighter) and walk contacts */
+int cm_FightCanOpen(const G28REC *a) {
+  static int traced[CM_PARTY_RECORDS]; /* the party id + 1 whose wait its record traced */
+  int i, id, k, r = (int)(a - cm_Parties_arr);
+
+  if (cm_FightFreeSlot() == -1)
+    return 0;
+  for (i = 0; i < 32; i++) {
+    id = i < 16 ? a->fight.attackers[i] : a->fight.defenders[i - 16];
+    if (id != -1 && (k = cm_FightOfFighter(id)) != -1) {
+      if (r >= 0 && r < CM_PARTY_RECORDS && traced[r] != a->id + 1) {
+        traced[r] = a->id + 1;
+        netsum_Trace("fight: party %d waits: its fighter %d is in party %d's", a->id, id, cm_Fights[k].rec.id);
+      }
+      return 0;
+    }
+  }
+  return 1;
+}
 
 int cm_FightsRunning(void) {
   int k;

@@ -1078,7 +1078,8 @@ void cm_FightFinish(G28REC *a, int answer);
 void cm_FightBegin(G28REC *a);                     /* the simulation runs from this tick */
 int cm_FightBusy(const G28REC *a);                 /* 1 while its simulation has not ended */
 void cm_FightClose(G28REC *a);                     /* its end: the health carried back, the scene left */
-int cm_FightCanOpen(void);                         /* a fight's slot is free */
+/* a fight's slot is free and none of a's fighters is in a fight built */
+int cm_FightCanOpen(const G28REC *a);
 /* a fight is built (its run open): no save then, as the original made none during a fight (docs/saves.md) */
 int cm_FightsRunning(void);
 void cm_FightResetAll(void); /* a new or loaded game */

@@ -6366,8 +6366,8 @@ static void cm_StepPartyRun(G28REC *p) {
   if (r->stage == CM_RUN_NONE) {
     if (p->used == 0 || (p->flags & 4) || gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
       return;
-    /* every fight's slot taken (cmfight.c CM_FIGHTS): it waits for one */
-    if (p->kind == CM_PARTY_FIGHT && !cm_FightCanOpen())
+    /* every fight's slot taken (cmfight.c CM_FIGHTS), or a fighter still in another fight: it waits */
+    if (p->kind == CM_PARTY_FIGHT && !cm_FightCanOpen(p))
       return;
     r->id = p->id;
     r->stage = CM_RUN_OPEN;

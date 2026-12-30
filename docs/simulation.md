@@ -324,7 +324,10 @@ come, the run, the owed runs and the end (`cm_UpdateParties`).
 - Its run opens in the minute step. A fight without a human member playing is decided at once by strength, in place
   (`cm_FightQuick`). Else the fight takes one of `CM_FIGHTS` slots (one per human player: a human is in one ready
   party at a time) and is built headless in a free scene slot: its walk map, its bodies (flag 0x8000), its cells.
-  With no slot free the run waits unopened, the party kept.
+  With no slot free the run waits unopened, the party kept. So does a fight one of whose fighters is in a fight built
+  (`cm_FightCanOpen`), until that one's end: a character fights in one fight at a time, as in the original, which ran
+  one fight at a time. Fights pick their fighters apart (a building's workers defend it while some of them raid
+  elsewhere; a gang at a gathering place meets two others), so without the wait one character could be in two.
 - Phase 0 is the start dialog: every human member playing is asked, until the intro's length, 120 s and a margin
   have passed (`CM_FIGHT_INTRO_MS`); the attacker's 1 settles, a raided defender's 10 / 50 / 90 offers that share.
   At its end every machine draws the offer's acceptance and the computer defender's escort roll from the run's
