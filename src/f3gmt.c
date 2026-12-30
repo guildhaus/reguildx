@@ -86,6 +86,7 @@ extern struct AICHAR *gm_RichestChar;
 #include "f3gm.h"
 #include "f3gmt.h"
 #include "simrng.h" /* the port's: the simulation's generator */
+#include "cm.h"
 void *ai_ProdSetting(AIBLD *bld); /* 0x5a8560 */
 extern struct D2COLKEY
     d2_TransparentCol; /* 0x6f0454, shp.c (the type in shp.h) */
@@ -5066,8 +5067,7 @@ int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
   (ai_Towns[(unsigned char)(k)]                                          \
        .moneyGood) /* the city id of the town slot k */
 
-extern int ai_CharCount, ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll,
-    ai_NextObjectId; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc, 0x6f2448, 0x61a654 */
+extern int ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll; /* 0x6f1bb8, 0x6f1bbc, 0x6f2448 */
 
 extern const float gm_DesireRanges[476];
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */

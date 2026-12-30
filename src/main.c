@@ -87,8 +87,6 @@ extern unsigned char
 extern struct SBBANK *main_BankWind; /* 0x75e630, the wind sound bank */
 
 extern int ai_NextCharNumber;
-extern AIJOB he_Evts
-    [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
 
 extern char main_MoviePath[0x104]; /* 0x624798, the movie directory */
 extern int main_Movie;             /* 0x6f241c, the playing movie's id */

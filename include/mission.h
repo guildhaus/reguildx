@@ -36,7 +36,6 @@ int ai_RandomMissionType(int kind);                      /* 0x4b3c40 */
 MISSION *ai_NewMission(int owner, int type, int x);       /* 0x4b3ca0 */
 
 /* declared in other units' headers before (moved to the owner) */
-extern unsigned char ai_NumPlayers;                 /* 0x62489c */
 extern int ai_GameOver;                             /* 0x6f259c */
 extern signed char ai_MissionMode;                  /* 0x624580 */
 extern int ai_MissionPartner;                       /* 0x6248a0 */

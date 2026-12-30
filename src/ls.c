@@ -112,8 +112,6 @@ static unsigned char ls_SharedKind(const AICHAR *c) {
 }
 
 /* he_EventTop: view of ai_EventId (tools/data_views.py) */
-extern AIJOB he_Evts
-    [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
 
 void he_FreeEvents(void); /* 0x53d590 */
 

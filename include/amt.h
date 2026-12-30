@@ -40,7 +40,6 @@ typedef struct AMTRANGE { /* 0x1c bytes, the ranges of 0x4e78f0 */
 extern int d3_CurrentScene;   /* 0x633444 */
 extern char ai_aDataPathname[];    /* 0x75dca0 */
 #include "ai_types.h"         /* AITIME */
-extern AITIME ai_Time_rec;        /* 0x770ae0, the game clock */
 void err_Message(char *text); /* 0x4222b0 */
 struct AIMSG;
 int cm_SendLongMessage(struct AIMSG *msg);              /* 0x4c4b70 */
@@ -55,7 +54,6 @@ extern int amt_Flip;                  /* 0x60f118, 2 at the start */
 extern G7GRP gm_BuildingItemGroups[]; /* 0x61a348 */
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,
                               int amount);     /* 0x4c4830 */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v);                                    /* 0x4c3c00 */

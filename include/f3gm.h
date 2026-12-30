@@ -311,7 +311,6 @@ float gm_GoodsPrice(unsigned id, unsigned char p);      /* 0x5089c0 */
 float gm_ItemPrice(int item, unsigned char n);          /* 0x5087f0 */
 float gm_Liking(unsigned a, unsigned b, int c);         /* 0x50c550 */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o);    /* 0x50aaf0 */
-extern struct AIOBJ *ai_Objects;                        /* 0x7e3f34 */
 extern int ai_GameFlags;                                /* 0x6f23f8 */ /* GAME_* */
 /* ai_GameFlags, the kind of game the main menu started (main_GameLoop sets it up by them) */
 #define GAME_NEW 0x01      /* a new game on a city (the start couple, the city file) */
@@ -326,11 +325,8 @@ extern int ai_GameFlags;                                /* 0x6f23f8 */ /* GAME_*
    rules apart from a network game's: this machine runs every character, its clock is its own (the pause, the speed,
    the night), its saves are local. Also true with no game at all (the menus: ai_GameFlags 0) */
 #define GAME_SOLO() ((ai_GameFlags & GAME_NETWORK) == 0)
-extern struct AIGOOD *ai_Goods;                         /* 0x91aaf0 */
 int gm_RemoveObject(struct AIOBJ **list, unsigned id);  /* 0x4ffff0 */
 void gm_KillSpieler(int c, int mode);                   /* 0x503c60 */
-extern struct AIBLD *ai_lpBuildings;                           /* 0x889f74 */
-extern int ai_Difficulty;                               /* 0x6f23fc */
 extern int ai_CharCount;                                /* 0x6f1bc0 */
 extern int ai_NextObjectId;                             /* 0x61a654 */
 int gm_AddObjekt(int id, int proto, int n);             /* 0x500970 */

@@ -378,33 +378,4 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
 
 typedef char ai_AssertAICHAR[sizeof(AICHAR) == 0x21c ? 1 : -1];
 
-/* declpad_*: not from the original, the prefix marks them. They keep the declaration count (notes/vc6/declarations.md,
-   period 64) of every unit that includes this header as before: the overlay unions at 0x030 and 0x1f4 (the views
-   name / nameKey / sk81 .. sk84 / spouse .. child / padname*, padOwnName and their anonymous structs) were 24
-   declarations more than the sequential fields. Never defined nor used. */
-extern int declpad_aichar_00;
-extern int declpad_aichar_01;
-extern int declpad_aichar_02;
-extern int declpad_aichar_03;
-extern int declpad_aichar_04;
-extern int declpad_aichar_05;
-extern int declpad_aichar_06;
-extern int declpad_aichar_07;
-extern int declpad_aichar_08;
-extern int declpad_aichar_09;
-extern int declpad_aichar_10;
-extern int declpad_aichar_11;
-extern int declpad_aichar_12;
-extern int declpad_aichar_13;
-extern int declpad_aichar_14;
-extern int declpad_aichar_15;
-extern int declpad_aichar_16;
-extern int declpad_aichar_17;
-extern int declpad_aichar_18;
-extern int declpad_aichar_19;
-extern int declpad_aichar_20;
-extern int declpad_aichar_21;
-extern int declpad_aichar_22;
-extern int declpad_aichar_23;
-
 #endif

@@ -2472,81 +2472,6 @@ typedef struct
 
 typedef char ai_AssertAIJOB[sizeof(AIJOB) == 0x14c ? 1 : -1];
 
-/* declpad_aijob_*: not from the original, the prefix marks them. They keep the declaration count (notes/vc6/declarations.md,
-   period 64) of every unit that includes this header as before: AIJOB's pad-led views and the u / w union were more
-   declarations than the plain fields and per-kind records that replace them. Never defined nor used. */
-extern int declpad_aijob_00;
-extern int declpad_aijob_01;
-extern int declpad_aijob_02;
-extern int declpad_aijob_03;
-extern int declpad_aijob_04;
-extern int declpad_aijob_05;
-extern int declpad_aijob_06;
-extern int declpad_aijob_07;
-extern int declpad_aijob_08;
-extern int declpad_aijob_09;
-extern int declpad_aijob_10;
-extern int declpad_aijob_11;
-extern int declpad_aijob_12;
-extern int declpad_aijob_13;
-extern int declpad_aijob_14;
-extern int declpad_aijob_15;
-extern int declpad_aijob_16;
-extern int declpad_aijob_17;
-extern int declpad_aijob_18;
-extern int declpad_aijob_19;
-extern int declpad_aijob_20;
-extern int declpad_aijob_21;
-extern int declpad_aijob_22;
-extern int declpad_aijob_23;
-extern int declpad_aijob_24;
-extern int declpad_aijob_25;
-extern int declpad_aijob_26;
-extern int declpad_aijob_27;
-extern int declpad_aijob_28;
-extern int declpad_aijob_29;
-extern int declpad_aijob_30;
-extern int declpad_aijob_31;
-extern int declpad_aijob_32;
-extern int declpad_aijob_33;
-extern int declpad_aijob_34;
-extern int declpad_aijob_35;
-extern int declpad_aijob_36;
-extern int declpad_aijob_37;
-extern int declpad_aijob_38;
-extern int declpad_aijob_39;
-extern int declpad_aijob_40;
-extern int declpad_aijob_41;
-extern int declpad_aijob_42;
-extern int declpad_aijob_43;
-extern int declpad_aijob_44;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* the title numbers 0 .. GM_TITLES - 1 (AICHAR.professionTitle, AIBTYPE.jobs) gm_TitleGroup maps to their group, one of
    0 .. GM_TITLE_GROUPS - 1 */
 #define GM_TITLES 0x5f
@@ -2672,10 +2597,7 @@ typedef struct
       enabled; /* 0x06, nonzero once the owner paid for the sermons (reasoned name) */
 } AISERMON;
 
-/* declpad_*: declarations not from the original, the prefix marks them. They keep VC6's declaration count
-   (notes/vc6/declarations.md, period 64) where the byte match needs it; the declpad_size* ones also check a
-   record's size and count 2 each. Removing or adding one moves unrelated functions: rebalance when you do. */
-typedef char declpad_sizeAISERMON[sizeof(AISERMON) == 7 ? 1 : -1];
+typedef char ai_AssertAISERMON[sizeof(AISERMON) == 7 ? 1 : -1];
 
 typedef struct
     HESPYREPORT { /* 0x1c bytes, the words 0x1c .. 0x37 of a spy report (AIOBJ kind 0xca, AIOBJ.report) that message
@@ -2690,7 +2612,7 @@ typedef struct
       know; /* 0x1b (0x37, AIOBJ.report.know), how much it knows, 2 .. 100 percent */
 } HESPYREPORT;
 
-typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
+typedef char ai_AssertHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
 /* a cart's escort kinds (AIOBJ.cart.escort): 0 .. AI_CART_ESCORTS - 1, the transport window's escort picture cycles
    them (lcdom.c ai_TransportWindow) */
 #define AI_CART_ESCORTS 3
@@ -2853,15 +2775,7 @@ typedef struct
 } AIOBJ;
 #pragma pack(pop)
 
-typedef char declpad_sizeAIOBJ[sizeof(AIOBJ) == 0x43 ? 1 : -1];
-
-/* declpad_*: not from the original, the prefix marks them. They keep the declaration count (notes/vc6/declarations.md,
-   period 64) of every unit that includes this header as before: the overlay unions of AIOBJ (21) and AIGOOD (3) were
-   24 declarations more than the plain fields and the per-kind union; the size asserts of AISERMON, HESPYREPORT, AIOBJ
-   and AIGOOD (2 each) take 8 of them; AIMSG's per-kind records from 0x58 are 14 declarations more than its overlay
-   views were, they take 14 more; these 2 the rest. Never defined nor used. */
-extern int declpad_aiobj_00;
-extern int declpad_aiobj_01;
+typedef char ai_AssertAIOBJ[sizeof(AIOBJ) == 0x43 ? 1 : -1];
 
 #pragma pack(push, 8) /* naturally aligned (the including units may be inside pack(1)) */
 typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
@@ -3218,6 +3132,6 @@ typedef struct AIGOOD { /* 0x41 bytes, ai_Goods[] */
 } AIGOOD;
 #pragma pack(pop)
 
-typedef char declpad_sizeAIGOOD[sizeof(AIGOOD) == 0x41 ? 1 : -1];
+typedef char ai_AssertAIGOOD[sizeof(AIGOOD) == 0x41 ? 1 : -1];
 
 #endif

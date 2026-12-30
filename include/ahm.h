@@ -33,7 +33,6 @@ typedef struct
       y; /* +0x10 / +0x14, its position on the 25 x 25 grid (also the name indexes 0x144a7a8 / 0x144a80c) */
 } AHMSTEP;
 
-extern struct AIBTYPE *ai_BTypesPtr;    /* 0x7e3f30, the building types */
 extern int ai_PlayerPrototypeCount;  /* 0x6f0e28 */
 extern AHMGRID *ai_PlayerPrototypes; /* 0x6f0e2c */
 extern int ai_RecipePrototypeCount;  /* 0x6f0e30 */
@@ -44,7 +43,6 @@ extern AHMSEED ai_WalkSeed;                 /* 0x6f0ddc */
 extern AHMSTEP ai_WalkSteps[3];             /* 0x6f0de0 */
 extern int ahm_Tab[8];                      /* 0x60f1b0 */
 #include "ai_types.h"                       /* AITIME */
-extern AITIME ai_Time_rec;                      /* 0x770ae0, the game clock */
 struct AIJOB *he_FindEvent(int n, ...);     /* 0x53e400 */
 struct AIJOB *he_NextEvent(void);           /* 0x53e300 */
 int cm_SendExSetHE(int kind, struct AIJOB *p); /* 0x4c4c60, cm.c */
@@ -123,9 +121,6 @@ void gm_KillSpieler(int c, int mode);           /* 0x503c60 */
 int cm_SendCommand(void *p);                    /* 0x4c61b0 */
 extern signed char f3gmt_Relations_tbl[768][768];      /* 0x7e5360 */
 extern signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */
-extern int ai_CharCount;           /* 0x6f1bc0, the number of characters */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
-extern int ai_NextObjectId;        /* 0x61a654 */
 
 int ahm_SaveWalk(void *f); /* 0x4ebfb0 */
 int ahm_LoadWalk(void *f); /* 0x4ec140 */

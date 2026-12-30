@@ -3029,8 +3029,7 @@ extern char ai_Unk770ce4
 extern float gm_DayStartHours[], gm_DayEndHours[]; /* 0x617830 / 0x617840 */
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */
-extern int ai_CharCount, ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll,
-    ai_NextObjectId; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc, 0x6f2448, 0x61a654 */
+extern int ai_NextCharNumber, ai_NextPlayerNumber, gm_AllowAll; /* 0x6f1bb8, 0x6f1bbc, 0x6f2448 */
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
 extern int f3gmt_TreeRanks;
 /* clang-format off */

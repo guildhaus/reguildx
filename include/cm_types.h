@@ -16,10 +16,7 @@ typedef struct G17B7 { /* 7 bytes, blocks copied as one */
   AISERMON
   sermon; /* 0x00, of the message 0x2d: the new sermon object's settings (cm_SendCreateSermon) */
 } G17B7;
-/* declpad_*: declarations not from the original, the prefix marks them. They keep VC6's declaration count
-   (notes/vc6/declarations.md, period 64) where the byte match needs it; the declpad_size* ones also check a
-   record's size and count 2 each. Removing or adding one moves unrelated functions: rebalance when you do. */
-typedef char declpad_sizeG17B7[sizeof(G17B7) == 7 ? 1 : -1];
+typedef char cm_AssertG17B7[sizeof(G17B7) == 7 ? 1 : -1];
 
 typedef struct
     G17OBJMSG { /* 0xf bytes, the data of message 0x2d (its handler 0x4c9740 creates an
@@ -28,7 +25,7 @@ typedef struct
   int owner;    /* 0x04, the building's id */
   G17B7 value; /* 0x08, copied to the new object's +0x1c */
 } G17OBJMSG;
-typedef char declpad_sizeG17OBJMSG[sizeof(G17OBJMSG) == 0xf ? 1 : -1];
+typedef char cm_AssertG17OBJMSG[sizeof(G17OBJMSG) == 0xf ? 1 : -1];
 
 typedef struct
     G17GOTOMSG { /* 0x4d bytes, the data of message 0x35 (cm_SendChrGotoBuilding, its handler
@@ -139,7 +136,7 @@ typedef struct
   D3VECTOR rot; /* 0x19, the rotation (d3_SetObjectRot); cm_RequestCreateGeb copies the three
                    floats as their bits */
 } G17GEBMSG;
-typedef char declpad_sizeG17GEBMSG[sizeof(G17GEBMSG) == 0x25 ? 1 : -1];
+typedef char cm_AssertG17GEBMSG[sizeof(G17GEBMSG) == 0x25 ? 1 : -1];
 
 typedef struct
     CMFIGHTORDER { /* 0x2c bytes, a fighter's current order in its member's state (messages 0x50 / 0x51
@@ -196,7 +193,7 @@ typedef struct
     };
   };
 } CMFIGHTORDER;
-typedef char declpad_sizeCMFIGHTORDER[sizeof(CMFIGHTORDER) == 0x2c ? 1 : -1];
+typedef char cm_AssertCMFIGHTORDER[sizeof(CMFIGHTORDER) == 0x2c ? 1 : -1];
 
 typedef struct
     G17FIGHTMSG { /* 0x51 bytes, the data of message 0x55 (cm_SendFightAction, its handler 0x4cc7b0
@@ -209,7 +206,7 @@ typedef struct
   int health;      /* 0x21, the fighter's AICHAR.healthOffset */
   CMFIGHTORDER slot; /* 0x25 */
 } G17FIGHTMSG;
-typedef char declpad_sizeG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x51 ? 1 : -1];
+typedef char cm_AssertG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x51 ? 1 : -1];
 
 typedef struct
     G17CHARMSG { /* 0x1a bytes, the data of message 0xb (cm_SendCreateCharacter, its handler 0x4c6bf0
@@ -244,7 +241,7 @@ typedef struct
   int seed; /* 0x35, rand() when not connected, the port's leaves it (the handler seeds with the misaligned dword
                at 0x12: crestPicture's top byte, a8, faith and first[0]) */
 } G17NAMEDCHARMSG;
-typedef char declpad_sizeG17NAMEDCHARMSG[sizeof(G17NAMEDCHARMSG) == 0x39 ? 1 : -1];
+typedef char cm_AssertG17NAMEDCHARMSG[sizeof(G17NAMEDCHARMSG) == 0x39 ? 1 : -1];
 
 typedef struct
     G17TAKEOVERMSG { /* 8 bytes, the data of message 0xd (0x4c4770, its handler 0x4c6e10): gm_TakeOverCharacter */
@@ -422,7 +419,7 @@ typedef struct
   int fightId; /* 0x30, the sender's *cm_RunningParty (-1: none); the receiver drops a message
                   whose fight is not its player's AICHAR.partyId */
 } G17FIGHTORDERMSG;
-typedef char declpad_sizeG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x34 ? 1 : -1];
+typedef char cm_AssertG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x34 ? 1 : -1];
 
 typedef struct
     CMMEMBERSTATE { /* 0x35c bytes, cm_MemberStates[16]: a party member's state in the running party (a fight's
@@ -572,7 +569,7 @@ typedef struct
                     kind 3 the game clock (an AITIME) from arg, kind 15 the save slot from arg[0]
                     and its name from arg[1] on */
 } G17SYSMSG;
-typedef char declpad_sizeG17SYSMSG[sizeof(G17SYSMSG) == 0x81 ? 1 : -1];
+typedef char cm_AssertG17SYSMSG[sizeof(G17SYSMSG) == 0x81 ? 1 : -1];
 
 typedef struct
     G17RELMSG { /* 0x18 bytes, the data of message 0x1b (cm_SendRelations, its handler 0x4c8240) */
@@ -1174,7 +1171,7 @@ typedef struct
     int nextIdx;         /* 0x95, the same */
   };
 } G17MSG;
-typedef char declpad_sizeG17MSG[sizeof(G17MSG) == 0x99 ? 1 : -1];
+typedef char cm_AssertG17MSG[sizeof(G17MSG) == 0x99 ? 1 : -1];
 
 typedef struct
     G17STAT { /* 10 bytes, cm_TxStates_tbl[]: the state of a sent message */

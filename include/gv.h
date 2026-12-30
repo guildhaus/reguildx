@@ -59,7 +59,6 @@ typedef struct
   int selected; /* 0x1c, the selected object (the scene's +0xa0) */
 } GVCANNON;
 extern GVCANNON gv_Cannon; /* 0x925100 */
-extern AITIME ai_Time_rec;     /* 0x770ae0, the game clock */
 
 typedef struct
     GVAVATAR { /* 0xf4 bytes, a record of the avatar table gv_Avatars (32) */
@@ -105,8 +104,6 @@ void cm_BeginFieldBlock(void *o, int id);  /* 0x4c3ba0 */
 int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v);      /* 0x4c3d00 */
 int cm_SendFieldDeltas(void);        /* 0x4c49a0 */
-extern struct AIBLD *ai_lpBuildings;        /* 0x889f74, 256 records of 0xa9 bytes */
-extern struct AICHAR *ai_TownChar; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 extern const struct D3VECTOR4 d3_Origin; /* 0x5ebba4, (0, 0, 0), d3_vec.c */
 extern const struct D3VECTOR d3_ZeroRot; /* 0x5ebbb4, (0, 0, 0), d3_vec.c */
 
@@ -182,7 +179,6 @@ float gv_SalvoCharge(int a, int b, int c);              /* 0x4eef50 */
 struct G9KIND;
 void gv_CannonKind(int n, struct G9KIND *out); /* 0x4ef000, am.h's record */
 void cm_SendApDelta(int charId, int delta);          /* 0x4c5f60 */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void gv_BuildingCannon(struct AIBLD *o, int *balls, int *kind); /* 0x4ef170 */
 void gv_CannonScatter(struct AIBLD *o, float *spread,
                       float *speedSpread);  /* 0x4ef260 */
@@ -191,7 +187,6 @@ int gv_GraveCount(struct AIBLD *o);         /* 0x4ef3c0 */
 int gv_GravesInUse(struct AIBLD *o);        /* 0x4ef440 */
 int gv_EntryCount(struct AIBLD *o);         /* 0x4ef470 */
 int gv_SizeOpen(struct GVYARD *r, int i);   /* 0x4ef4f0 */
-extern struct AIBTYPE *ai_BTypesPtr;           /* 0x7e3f30, the building types */
 struct GVENTRY *gv_ListEntry(struct GVYARD *r, int i,
                              unsigned char n);           /* 0x4ef570 */
 int gv_EntryIndex(struct GVYARD *g, struct GVENTRY *e);  /* 0x4ef6b0 */
@@ -218,7 +213,6 @@ GVYARD *gv_AllocGraveyard(
         o); /* 0x4efc10, allocates the graveyard record of the building o ("gv_AllocGraveyardField", at +0x65 of o) */
 extern const int gv_EntryTotals[]; /* 0x5ee064 */
 extern const int gv_GraveTotals[]; /* 0x5ee074 */
-extern int ai_NextObjectId;        /* 0x61a654 */
 
 void *mem_Alloc(int size, char *tag); /* 0x4223c0, allocates zeroed memory */
 void mem_Free(void *p);               /* 0x422620 */
@@ -263,8 +257,6 @@ int gv_ReadGraveyard(
     struct AIBLD *
         o); /* 0x4f1aa0, reads the graveyard record of o from the file f (allocated by 0x4efc10) */
 float util_RandomF(void); /* 0x42ec20 */
-extern int
-    ai_CharCount; /* 0x6f1bc0, the number of characters in use (of ai_Chars[0x300]) */
 struct CHARACTER *gm_PlaceOnStage(int id, int a, int b, struct D3VECTOR *p,
                                   struct D3VECTOR *ori);       /* 0x4fbd10 */
 void gm_ChooseHeadIcon(struct AICHAR *c);                      /* 0x4fb890 */
@@ -328,8 +320,6 @@ int gv_RankCulpritsAll(int *ids, int *open, int *total,
                        unsigned short t); /* 0x4f3dd0 */
 
 extern const int gv_RankWorth[10]; /* 0x5ee0f8, the worth each rank needs */
-extern unsigned char
-    ai_NumPlayers; /* 0x62489c, the number of players (as ai.h / cm.h / mission.c) */
 int gm_GetWorth(unsigned short id);                     /* 0x50a640 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 struct AIMSG;
@@ -515,8 +505,6 @@ int ord_RandomObjectId(struct AICHAR *c); /* 0x4f8700 */
 
 void ord_AppendStatisticsRound(void); /* 0x4f88c0 */
 
-extern CRIME
-    ai_Crimes[0x200]; /* 0x91f700, 0x200 records of 0x2d bytes (to 0x925100) */
 void ord_RebuildGridSums(void); /* 0x4f8920 */
 
 void ord_GetMessageRecord(ORDMSGREC *out);                    /* 0x4f9170 */

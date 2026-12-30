@@ -16,6 +16,7 @@
 #include "ai_bld.h" /* AIBLD */
 #include "rng.h"    /* rng_ScopeBegin */
 #include "simrng.h" /* simrng_State */
+#include "ai.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */

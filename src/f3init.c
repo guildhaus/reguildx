@@ -29,8 +29,6 @@ struct D3SM;
 #include "ai_types.h"
 #include "ai_bld.h"  /* AIBTYPE (ai_BTypes) */
 #include "ai_char.h" /* AICHAR (ai_Chars) */
-extern AICHAR
-    ai_Chars[768]; /* 0x770b80, the characters (ai.h is not included here) */
 extern AISTORE gm_Offers_xx7[]; /* 0x7e4b20 */
 
 #include "amt_types.h" /* AMTOFFICE, AMTKIND: the office and office kind records (amt_GetOffice / amt_GetKind) */
@@ -242,6 +240,7 @@ struct SBBANK;
 #include "netsum.h"       /* the port's network trace */
 #include "simrng.h"       /* the port's simulation generator */
 #include "netrec.h"       /* the port's netrec_Clock: single player's seed */
+#include "ai.h"
 signed char init_BuildingUniverse
     [0x22]; /* 0x76fa60, the universe of each building class's scene */
 struct AIOBJ *ai_SceneObject; /* 0x76fa84 */

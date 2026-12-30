@@ -312,22 +312,6 @@ typedef struct
                (mission's mission type, menu's gypsy row) */
 } D2OBJ;
 
-/* declpad_*: not from the original, the prefix marks them. They keep the declaration count (notes/vc6/declarations.md,
-   period 64) of every unit that includes this header as before: D2OBJ's per-kind records at 0x7c (u: the text /
-   caption one, raw, the slider s with label and list, the window caption wcap) are one declaration fewer than the
-   former u and the overlay union at 0x9c (label / list, pad9c + caption + capfont, pad9c2 + insertedLen) were;
-   declpad_d2win_*: D2WIN's plain lines[0x80], scrollY and scrollX are 8 declarations fewer than the line0 / lines /
-   linePos and int / short overlay unions were. Never defined nor used. */
-extern int declpad_d2obj_00;
-extern int declpad_d2win_00;
-extern int declpad_d2win_01;
-extern int declpad_d2win_02;
-extern int declpad_d2win_03;
-extern int declpad_d2win_04;
-extern int declpad_d2win_05;
-extern int declpad_d2win_06;
-extern int declpad_d2win_07;
-
 #pragma pack(push, 1)
 typedef struct
     D2KEY { /* unused: the colour keys are 3-byte D2COLKEYs (shp.h; with this pad byte VC6

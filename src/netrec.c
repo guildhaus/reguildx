@@ -25,6 +25,7 @@
 #include "ch.h"       /* DRAWLOG='s walkers */
 #include "d3.h"       /* DRAWLOG='s d3_RenderUs */
 #include "srv.h"      /* single player's session: srv_SoloDue */
+#include "ai.h"
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"

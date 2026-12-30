@@ -14,8 +14,8 @@
 #include "main.h"
 #include "mem.h"
 #include "tr.h"
+#include "ai.h"
 
-extern AICHAR ai_Chars[768]; /* 0x770b80, the characters (f3gmt.c) */
 
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the function masks its argument to 16 bits (0x42ec00: test si,si; and esi,0xffff) and the shuffler passes the count through mov cx,WORD PTR ds:0x6f0e28 (0x4eadd8), so this TU's callers were compiled against the 16-bit parameter and result; every calling unit declares it so) */

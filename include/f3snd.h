@@ -107,8 +107,6 @@ extern int snd_AnimalSeason; /* 0x6f0b9c, the season */
 extern struct D3SOUND *
     snd_AmbientTrack; /* 0x6f0b80, the d3snd handle of the ambient track (bird song, market ambience) */
 extern struct AIBLD
-    *ai_MarketBuilding; /* 0x6f1bc8, the market building (ai.c) */
-extern struct AIBLD
     *ai_PlayerBuilding; /* 0x6f2308, the building the player is in: an AIBLD */
 extern struct AIOBJ *sv_PanelShown; /* 0x6f2310, its room */
 extern void *snd_AtmoTrack; /* 0x6f0ba0, the atmosphere mp3 (MSXTRACK *) */
@@ -122,7 +120,6 @@ extern unsigned char snd_AmbientOn; /* 0x6f0b60, 1: ambient sounds on */
 extern int snd_Season;              /* 0x6f0b8c, the season */
 extern unsigned int snd_LastGust;   /* 0x6f0b90, time of the last gust */
 #include "ai_types.h"               /* AITIME */
-extern AITIME ai_Time_rec;              /* 0x770ae0, the game clock */
 extern struct D3TRAIN
     *d3t_RainCur; /* 0x760618, the rain system (its count: the rain level) */
 extern struct SBBANK *snd_Bank; /* 0x6f2404, the sample bank */
