@@ -8,6 +8,10 @@ pub const boundary = @import("boundary.zig");
 pub const wire = @import("wire.zig");
 const cmd_rules = @import("cmd_rules.zig");
 
+comptime {
+    @import("world").exportGlobals();
+}
+
 test {
     _ = world;
     _ = command;

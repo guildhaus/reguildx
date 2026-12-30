@@ -11,6 +11,11 @@ const WatchBind = @import("cmd/watch_bind.zig");
 const PatrolStep = @import("cmd/patrol_step.zig");
 const Lover = @import("cmd/lover.zig");
 
+// the sim's object holds the World's globals, which C and the game's other objects read by their names
+comptime {
+    @import("world").exportGlobals();
+}
+
 /// A panic ends in the game's crash record (include/crash.h crash_Panic): the default ends with exit code 3 and
 /// leaves none.
 pub const panic = if (@import("builtin").is_test)

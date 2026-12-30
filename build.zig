@@ -51,6 +51,9 @@ pub fn build(b: *std.Build) void {
     else
         b.graph.path(.install_prefix, "run");
 
+    // the World's records as C sees them (src/zig/world/c_header.zig): world.h in this directory
+    const world_h = worldHeader(b, "src/zig/world/world.zig", "world.h");
+
     // ---- the Zig half -------------------------------------------------------------------------------------
     const zig_mod = b.createModule(.{
         .root_source_file = b.path("src/zig/root.zig"),
@@ -62,6 +65,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "dmath", .module = dmathModule(b, target, optimize) }},
     });
     zig_mod.addIncludePath(b.path("include"));
+    zig_mod.addIncludePath(world_h);
     // the patches of assets/, built in: run from the install, the game makes its archives itself (assets_c.zig)
     const asset_patches = assetPatches(b);
     zig_mod.addImport("asset_patches", asset_patches);
@@ -87,6 +91,7 @@ pub fn build(b: *std.Build) void {
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
     const game_mod = cModule(b, target, optimize, sanitize, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
+    game_mod.addIncludePath(world_h);
     game_mod.addIncludePath(b.path("include/dx8"));
     game_mod.addIncludePath(sdl3_include);
     game_mod.addIncludePath(sdl3_net_include);
@@ -111,7 +116,7 @@ pub fn build(b: *std.Build) void {
     game_mod.addObject(d3dx_obj);
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
     // translated (game_c.h)
-    game_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize));
+    game_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, world_h));
     // miniupnpc (build.zig.zon), the host's port forwarding by UPnP IGD (src/zig/server/upnp.zig): a third-party
     // library, built here without the game's flags and linked in, so the release carries no DLL of it. It calls
     // Winsock and iphlpapi (the default route's interface) itself.
@@ -187,6 +192,7 @@ pub fn build(b: *std.Build) void {
     } else cdb_run.addArg("-");
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
+    cdb_run.addPrefixedDirectoryArg("-I", world_h);
     for ([_]std.Build.LazyPath{ b.path("include/dx8"), sdl3_include, sdl3_net_include } ++ decoder_includes) |dir|
         cdb_run.addPrefixedDirectoryArg("-I", dir);
     cdb_run.addArg("--");
@@ -512,12 +518,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
         .imports = &.{
-            .{ .name = "game_c", .module = gameC(b, zio_target, optimize) },
+            .{ .name = "game_c", .module = gameC(b, zio_target, optimize, world_h) },
             .{ .name = "dmath", .module = dmathModule(b, zio_target, optimize) },
             .{ .name = "aishared", .module = aisharedModule(b, zio_target, optimize) },
+            .{ .name = "world", .module = worldModule(b, zio_target, optimize) },
         },
     });
     sim_mod.addIncludePath(b.path("include"));
+    sim_mod.addIncludePath(world_h);
     sim_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/sim/world_test.c"}, .flags = c_flags });
     // the files of cmd/ for the test of the commands' rule (src/zig/sim/cmd_rules.zig): listed here, so that a new
     // command's file cannot be left out
@@ -546,9 +554,48 @@ pub fn build(b: *std.Build) void {
         }) }},
     });
     server_test_mod.addIncludePath(b.path("include"));
+    server_test_mod.addIncludePath(world_h);
     server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/server/layout_test.c"}, .flags = c_flags });
     const server_test = b.addTest(.{ .name = "server_test", .filters = test_filters, .root_module = server_test_mod });
     test_step.dependOn(&b.addRunArtifact(server_test).step);
+
+    // The World's own tests and its header's: a sample World round-trips through C (src/zig/world/sample.zig), on the
+    // game's own target as the sim's.
+    const world_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/zig/world/sample.zig"),
+        .target = zio_target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    world_test_mod.addIncludePath(b.path("include"));
+    world_test_mod.addIncludePath(worldHeader(b, "src/zig/world/sample.zig", "sample.h"));
+    world_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/world/sample.c"}, .flags = c_flags });
+    const world_test = b.addTest(.{ .name = "world_test", .filters = test_filters, .root_module = world_test_mod });
+    test_step.dependOn(&b.addRunArtifact(world_test).step);
+}
+
+/// The directory of the C header `name` that tools/world_header.zig writes from the World whose root is `root`.
+fn worldHeader(b: *std.Build, root: []const u8, name: []const u8) std.Build.LazyPath {
+    const tool = b.addExecutable(.{ .name = "world_header", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/world_header.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+        .imports = &.{.{ .name = "world", .module = b.createModule(.{ .root_source_file = b.path(root) }) }},
+    }) });
+    const run = b.addRunArtifact(tool);
+    const dir = run.addOutputDirectoryArg("world");
+    run.addArg(name);
+    return dir;
+}
+
+/// The World's records (src/zig/world/), for t.
+fn worldModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return b.createModule(.{
+        .root_source_file = b.path("src/zig/world/world.zig"),
+        .target = t,
+        .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
+    });
 }
 
 /// The private assembly's manifest (res/reguildx.exe.manifest names it): reguildx\\reguildx.manifest next to the exe.
@@ -570,7 +617,7 @@ fn assetPatches(b: *std.Build) *std.Build.Module {
 }
 
 /// The sim's object with the exports of root, which sees the records translated.
-fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Step.Compile {
+fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, world_h: std.Build.LazyPath) *std.Build.Step.Compile {
     return b.addObject(.{ .name = name, .root_module = b.createModule(.{
         .root_source_file = b.path(root),
         .target = t,
@@ -578,9 +625,10 @@ fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.Res
         .omit_frame_pointer = omit_frame_pointer,
         .link_libc = true,
         .imports = &.{
-            .{ .name = "game_c", .module = gameC(b, t, optimize) },
+            .{ .name = "game_c", .module = gameC(b, t, optimize, world_h) },
             .{ .name = "dmath", .module = dmathModule(b, t, optimize) },
             .{ .name = "aishared", .module = aisharedModule(b, t, optimize) },
+            .{ .name = "world", .module = worldModule(b, t, optimize) },
         },
     }) });
 }
@@ -606,10 +654,13 @@ fn dmathModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin
     });
 }
 
-/// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t.
-fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+/// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t; the World's records only by
+/// their tags, as the sim takes them from their Zig types (WORLD_OPAQUE).
+fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, world_h: std.Build.LazyPath) *std.Build.Module {
     const tc = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = t, .optimize = optimize });
     tc.addIncludePath(b.path("include"));
+    tc.addIncludePath(world_h);
+    tc.defineCMacro("WORLD_OPAQUE", null);
     return tc.createModule();
 }
 
