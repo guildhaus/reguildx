@@ -168,6 +168,9 @@ extern char he_OptsPathArr
    of the records' ids, not their slots) in the events' region (aishared.h, AI_PART_EVENTS), where its posts and
    messages apply in place; the per-frame runners leave it out, but for a question's window (he_RunQuickList) */
 int he_KindShared(int kind);
+/* a free record of the pool of the event kind `kind` (ai.h HE_EVENTS), he_EventTop raised to it; 0 when the pool is
+   full */
+struct AIJOB *he_FreeRecord(int kind);
 /* the running blackmail 0x45 of the blackmailer netId (he_person.c), 0 none */
 struct AIJOB *he_BlackmailOf(int netId);
 /* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */

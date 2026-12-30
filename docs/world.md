@@ -39,8 +39,8 @@ The rules:
 - `amt_Offices` (AMTOFFICE x 42): World. In amt.c; save: `amt_SaveAemter`; netsum: table `off`.
 - `gm_PlayerRecsArr` (AIPLAYERREC x 16): World, but the camera and the odds (View). In f3gmt.c; save:
   `ls_WritePlayerRecords`; the trailer; netsum: table `plr`.
-- `he_Evts` (AIJOB x 0x400): World; a news box (`HE_MESSAGEBOX`) is View. In main.c; save: `ls_WriteEventTables`, by id;
-  the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
+- `he_Evts` (AIJOB x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
+  main.c; save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`, `sevt`.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
 - `cm_Parties_arr` (CMPARTY x 96): World, but `runsHere`, `form` (View). In cmscene.c; save: `ls_WriteParties`; netsum:

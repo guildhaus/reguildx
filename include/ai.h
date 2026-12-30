@@ -165,8 +165,14 @@ extern const unsigned char gm_TitleGroups[GM_TITLES];
 extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 
 extern AITIME ai_Time_rec;       /* 0x770ae0, the game clock */
-#define HE_EVENTS 0x400 /* the port's: he_Evts' entries */
-extern AIJOB he_Evts[HE_EVENTS]; /* 0x6fab40, the event / job records */
+/* the port's: he_Evts holds two pools. The shared kinds' records (he.h he_KindShared) take the first free slot of
+   the first HE_EVENTS, so that every machine has them in the same slots; the other kinds' records, which each
+   machine makes, runs and frees its own way (its news boxes, its display), take theirs from the HE_LOCAL_EVENTS
+   after them (he.c he_FreeRecord) */
+#define HE_EVENTS 0x400
+#define HE_LOCAL_EVENTS 0x400
+#define HE_ALL_EVENTS (HE_EVENTS + HE_LOCAL_EVENTS)
+extern AIJOB he_Evts[HE_ALL_EVENTS]; /* 0x6fab40, the event / job records */
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
 #define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */
 #define AI_MAX_BUILDINGS 256 /* the port's: ai_lpBuildings' entries (f3gmt.c gm_InitBuildingTables allocates them) */

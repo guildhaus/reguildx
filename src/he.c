@@ -220,7 +220,7 @@ void he_FreeEvents(void) {
   if (he_EventTop >= 0) {
     p = he_Evts;
     do {
-      if ((intptr_t)p >= (intptr_t)&he_Evts[0x400])
+      if ((intptr_t)p >= (intptr_t)&he_Evts[HE_ALL_EVENTS])
         break;
       if (p->kind != 0)
         he_FreeEvent(p);
@@ -665,25 +665,32 @@ int sprintf(char *buf, const char *fmt, ...);
    he_EventTop), copies the message into it (the character's index and netId, the new event id ai_EventId, the
    words, the time, the flags, the ids and the arguments 0x58.. to 0xac..), lists it in he_QuickList when it is
    shown in the event bar (flags 8, he_QuickTop), calls the alloc handler and counts it (he_EventCnt); 0 when it
-   cannot */
+   cannot. The port's: the record comes from its kind's pool (he_FreeRecord) */
+AIJOB *he_FreeRecord(int kind) {
+  int shared = he_KindShared((unsigned char)kind), i, end = shared ? HE_EVENTS : HE_ALL_EVENTS;
+
+  for (i = shared ? 0 : HE_EVENTS; i < end; i++)
+    if (he_Evts[i].kind == 0) {
+      if (i > he_EventTop)
+        he_EventTop = i;
+      return &he_Evts[i];
+    }
+  return 0;
+}
+
 AIJOB *he_CreateEvent(AIMSG *msg) {
   AICHAR *ch = 0;
   AIJOB *ev;
-  int i, j, k;
+  int j, k;
 
   if (msg->type >= 0xa7 || he_AllocHandlersTbl[msg->type] == 0 ||
       he_aRunHandlers[msg->type] == 0)
     return 0;
   if (msg->to != -1 && (ch = gm_FindChar(msg->to)) == 0)
     return 0;
-  for (i = 0; i < 0x400; i++)
-    if (he_Evts[i].kind == 0)
-      break;
-  if (i == 0x400)
+  ev = he_FreeRecord(msg->type);
+  if (ev == 0)
     return 0;
-  ev = &he_Evts[i];
-  if (i > he_EventTop)
-    he_EventTop = i;
   if (msg->to == -1) {
     ev->netId = -1;
     ev->chr = 0xffff;
@@ -732,8 +739,9 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
 }
 /* the port's: the job of a character whose record was freed under him, in a network game. The original left his job on
    the freed slot, which the next record made takes: his next move left that record (sv.c sv_MoveMember), whose kind may
-   end it or drop a member. The slots differ between the machines, so that move hit another record on each machine.
-   This record stays as a freed one: cleared, never made, its id 0 as the freed slot's was */
+   end it or drop a member. A record of a kind that is not shared takes its slot from each machine's own pool (ai.h
+   HE_LOCAL_EVENTS), so that move could hit another record on each machine. This record stays as a freed one:
+   cleared, never made, its id 0 as the freed slot's was */
 static AIJOB he_FreedJob;
 
 static void he_DetachFreedJob(const AIJOB *ev) {
@@ -848,7 +856,7 @@ static AIJOB *he_NextEventById(void) {
 
   if (main_CursorPtr == 0)
     return 0;
-  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+  for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++) {
     e = &he_Evts[i];
     if (!he_FindMatches(e) || !he_SeenShared(e) || (!he_FindFirst && e->id <= he_FindAfter))
       continue;
@@ -872,7 +880,7 @@ AIJOB *he_NextEvent(void) {
 
   if (he_FindOrdered)
     return he_NextEventById();
-  if (he_EventTop < 0 || he_EventTop >= 0x400)
+  if (he_EventTop < 0 || he_EventTop >= HE_ALL_EVENTS)
     err_Message("he_fn_Handlung(): invalid Handlungen_LAST");
   else
     last = &he_Evts[he_EventTop];
@@ -962,7 +970,7 @@ AIJOB *he_FindEvent(int n, ...) {
   va_end(ap);
   main_CursorPtr = he_Evts;
   for (i = 0; main_CursorPtr->kind == 0; i++) {
-    if (i >= 0x400)
+    if (i >= HE_ALL_EVENTS)
       break;
     main_CursorPtr++;
   }
@@ -1288,7 +1296,7 @@ void he_RecheckPersonEvents(unsigned short *pl) {
 AIJOB *he_EventById(int id) {
   int i;
 
-  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++)
+  for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++)
     if (he_Evts[i].kind != 0 && he_Evts[i].id == id)
       return &he_Evts[i];
   return 0;
@@ -1913,7 +1921,7 @@ void he_RunEvents(void) {
   if (he_EventTop >= 0) {
     pb = he_Evts;
     do {
-      if ((int)pb >= (int)(he_Evts + 0x400))
+      if ((int)pb >= (int)(he_Evts + HE_ALL_EVENTS))
         return;
       if (pb->kind != 0 && (pb->opts & 0x18) == 0) {
         he_AddEventGfxInfo(pb);
@@ -1981,7 +1989,7 @@ AIJOB *he_QuestionFor(int chr, int kind) {
   AIJOB *e, *best = 0;
   int i;
 
-  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+  for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++) {
     e = &he_Evts[i];
     if (e->kind == kind && e->kind != 0 && e->chr == chr && e->stage == HE_QUESTION_ASKING &&
         (best == 0 || e->id < best->id))
@@ -2057,7 +2065,7 @@ void he_RunEveryFrameEvents(void) {
   if (he_EventTop >= 0) {
     pb = he_Evts;
     do {
-      if ((int)pb >= (int)(he_Evts + 0x400))
+      if ((int)pb >= (int)(he_Evts + HE_ALL_EVENTS))
         return;
       if (pb->kind != 0 && (pb->opts & HE_OPT_EVERY_FRAME) != 0 && (unsigned char)pb->kind < HE_KINDS &&
           !he_KindShared(pb->kind)) {

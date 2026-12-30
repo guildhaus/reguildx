@@ -16,7 +16,7 @@
    scripts, where they stand and face (NS_POS_STEPS), and what their walks read besides (ns_WalkRow); in the town
    only (positions inside buildings are each machine's display). Every sim step the town bodies' places and angles
    go into the tick ring too (netsum_Tick), which a desync record writes.
-   The events (table evt): every live record of he_Evts of a kind that is not shared, by its id (the records' slots
+   The events (table evt): every live record of he_Evts of a kind that is not shared, by its id (their pool's slots
    differ between machines: a news box takes one where its human plays only); its pointers local. A news box
    (HE_OPT_TARGET_ONLY) exists on one machine by design: all of its row local. The AI's errands (table errand) and
    the shared kinds' events (table sevt, he.h he_KindShared) are tables of their own; all three in the total.
@@ -101,7 +101,7 @@ typedef struct NSOBJSUM {
 
 static NSOBJPLACE ns_ObjPlace[AI_MAX_OBJECTS];
 static unsigned char ns_ObjFound[AI_MAX_OBJECTS];
-/* the records found, sorted by objId for the obj table (their slots need not be alike on every machine) */
+/* the records found, sorted by objId for the obj table */
 static int ns_ObjSlots[AI_MAX_OBJECTS];
 static int ns_NObjs;
 static NSOBJSUM ns_BldObjs[AI_MAX_BUILDINGS];
@@ -204,6 +204,7 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
   int words[NS_OBJ_DATA_WORDS];
 
   ns_Int(r, "objId", o->objId);
+  ns_Int(r, "slot", (int)(o - ai_Objects));
   ns_Uint(r, "kind", o->id);
   ns_Int(r, "inBld", p->bld);
   ns_Int(r, "inChr", p->chr);
@@ -1306,6 +1307,8 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
     tail[w] = 0;
   }
   ns_Int(r, "id", e->id);
+  if (he_KindShared((unsigned char)e->kind))
+    ns_Int(r, "slot", (int)(e - he_Evts));
   ns_Uint(r, "kind", e->kind);
   ns_Uint(r, "chr", e->chr);
   ns_Int(r, "netId", e->netId);
@@ -1398,9 +1401,9 @@ static const int ns_Count[NS_TABLES] = {1,
                                         1,
                                         AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1,
                                         CM_PARTY_RECORDS,
-                                        HE_EVENTS,
-                                        HE_EVENTS,
-                                        HE_EVENTS,
+                                        HE_ALL_EVENTS,
+                                        HE_ALL_EVENTS,
+                                        HE_ALL_EVENTS,
                                         NS_STOCK_BLOCKS * (1 + NS_STOCK_GOODS),
                                         NS_FIGHT_ENTRIES};
 
@@ -1469,7 +1472,7 @@ static int ns_FillRow(int t, int i, NSROW *r) {
   return ns_WorldRow(t, i, r);
 }
 
-static int ns_EvtSlots[HE_EVENTS];
+static int ns_EvtSlots[HE_ALL_EVENTS];
 
 static int ns_EvtOrder(const void *a, const void *b) {
   int x = he_Evts[*(const int *)a].id, y = he_Evts[*(const int *)b].id;
@@ -1500,12 +1503,12 @@ static void ns_SumObjects(void) {
 /* the events in the order of their ids, the AI's errands and the shared kinds' events into their own tables; the
    detail file keeps each record's previous values by its slot */
 static void ns_SumEvents(void) {
-  static unsigned char listed[HE_EVENTS];
+  static unsigned char listed[HE_ALL_EVENTS];
   const AIJOB *e;
   NSROW *r;
   int n = 0, i, s, t;
 
-  for (s = 0; s < HE_EVENTS; s++)
+  for (s = 0; s < HE_ALL_EVENTS; s++)
     if (he_Evts[s].kind != HE_NULL)
       ns_EvtSlots[n++] = s;
   qsort(ns_EvtSlots, n, sizeof(ns_EvtSlots[0]), ns_EvtOrder);
@@ -1527,7 +1530,7 @@ static void ns_SumEvents(void) {
     listed[s] = (unsigned char)(1 + t);
   }
   if (ns_Details)
-    for (s = 0; s < HE_EVENTS; s++)
+    for (s = 0; s < HE_ALL_EVENTS; s++)
       for (t = NS_T_EVT; t <= NS_T_SEVT; t++)
         if (listed[s] != 1 + t)
           ns_WriteDetail(t, s, 0, 0);

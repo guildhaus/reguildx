@@ -1116,7 +1116,7 @@ static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
   return 1;
 }
 /* the port's: a message box (he.c he_Notice) is made only where its player plays, so it is this machine's: in the
-   local trailer, and the shared records take other slots on each machine */
+   local trailer */
 static int ls_IsLocalEvent(const AIJOB *job) { return job->kind == HE_MESSAGEBOX; }
 
 static int ls_EventIdCmp(const void *a, const void *b) {
@@ -1128,7 +1128,7 @@ static int ls_EventIdCmp(const void *a, const void *b) {
 static int ls_EventsById(AIJOB **out, int local) {
   int i, n = 0;
 
-  for (i = 0; i < 0x400; i++)
+  for (i = 0; i < HE_ALL_EVENTS; i++)
     if (he_Evts[i].kind != 0 && ls_IsLocalEvent(&he_Evts[i]) == local)
       out[n++] = &he_Evts[i];
   qsort(out, n, sizeof(out[0]), ls_EventIdCmp);
@@ -1136,7 +1136,7 @@ static int ls_EventsById(AIJOB **out, int local) {
 }
 
 int ls_WriteEventTables(VFSFILE *f) {
-  static AIJOB *jobs[0x400];
+  static AIJOB *jobs[HE_ALL_EVENTS];
   int i;
   int n;
 
@@ -1398,7 +1398,7 @@ static void ls_ReadGameTicks(VFSFILE *h) {
     return;
   }
   tb_GameTicks = 0;
-  for (j = he_Evts; j < &he_Evts[HE_EVENTS]; j++) {
+  for (j = he_Evts; j < &he_Evts[HE_ALL_EVENTS]; j++) {
     if (j->kind == HE_SENSENMANN)
       j->reaperClock = 0;
     else if (j->kind == HE_EVT_BRAND)
@@ -1538,7 +1538,7 @@ static int ls_WriteNoBookmarks(VFSFILE *f) {
 }
 
 static int ls_WriteLocal(VFSFILE *f) {
-  static AIJOB *boxes[0x400];
+  static AIJOB *boxes[HE_ALL_EVENTS];
   LSLOCAL l;
   AICHAR *c;
   long start = vfs_ftell(f);
@@ -2815,10 +2815,14 @@ int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
    used gm_CarryRecords records and the used he_ApEvents (roundsLeft, chr, apIncome, cost and name). Returns 1, 0 when a
    read fails */
 
-/* one record of the event table into he_Evts[idx]: listed in he_QuickList when flagged 8, counted */
-static int ls_ReadEvent(VFSFILE *f, int idx, int size2) {
-  AIJOB *rec = &he_Evts[idx];
+/* one record of the event table into a free record of its kind's pool (he.c he_FreeRecord), dropped when that is
+   full: listed in he_QuickList when flagged 8, counted */
+static int ls_ReadEvent(VFSFILE *f, int size2) {
+  static AIJOB read;
+  AIJOB *rec = &read;
   char *tb;
+
+  memset(&read, 0, sizeof(read));
 
   LS_R(&rec->kind, 1)
   LS_R(&rec->id, 4)
@@ -2864,6 +2868,15 @@ static int ls_ReadEvent(VFSFILE *f, int idx, int size2) {
   } else {
     LS_R(&rec->cart, size2)
   }
+  rec = he_FreeRecord(read.kind);
+  if (rec == 0) {
+    if (read.text != 0)
+      mem_Free(read.text);
+    if (read.kind == HE_OBJEKT_BAUEN)
+      mem_Free(read.researchAlwin);
+    return 1;
+  }
+  *rec = read;
   if ((rec->opts & 8) != 0) {
     he_QuickList[he_QuickTop] = rec;
     he_QuickTop++;
@@ -2881,8 +2894,8 @@ static int ls_ReadLocalBoxes(void) {
   f = vfs_MemOpen((unsigned char *)ls_LocalBoxes, ls_LocalBoxesSize, "rn");
   if (f == 0)
     return 0;
-  for (i = 0; i < ls_Local.boxes && ok && he_EventCnt < HE_EVENTS; i++)
-    ok = ls_ReadEvent(f, he_EventCnt, 0xa0);
+  for (i = 0; i < ls_Local.boxes && ok; i++)
+    ok = ls_ReadEvent(f, 0xa0);
   vfs_fclose(f);
   return ok;
 }
@@ -2896,12 +2909,11 @@ int ls_ReadEventTables(VFSFILE *f) {
   he_EventTop = 0;
   he_QuickTop = 0;
   he_EventCnt = 0;
-  while (he_EventCnt < n)
-    if (ls_ReadEvent(f, he_EventCnt, size2) == 0)
+  for (i = 0; i < n; i++)
+    if (ls_ReadEvent(f, size2) == 0)
       return 0;
   if (ls_ReadLocalBoxes() == 0)
     return 0;
-  he_EventTop = he_EventCnt;
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
     gm_CarryRecords[i].ref = 0;
@@ -3172,7 +3184,7 @@ int ls_FixupAfterLoad(void) {
   }
   saved = d3_CurrentScene;
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
-  for (j = he_Evts; (intptr_t)j < (intptr_t)&he_Evts[0x400]; j++) {
+  for (j = he_Evts; (intptr_t)j < (intptr_t)&he_Evts[HE_ALL_EVENTS]; j++) {
     if (j->kind == 0)
       continue;
     if (j->kind == HE_STAMMTISCH_MSG || j->kind == HE_DROHEN_MSG || j->kind == HE_ANSCHWAERZEN_MSG ||

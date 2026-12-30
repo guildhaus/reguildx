@@ -5,8 +5,10 @@ The original ran an event as copies: one machine's active copy decided (opts 2),
 listed in aishared.zig `shared_kinds` (he.h `he_KindShared`); that list, with a line per kind and its handler, is the
 reference for which kinds are shared. Its records are one state on every machine. Every simulation event is of a
 shared kind; the kinds that are not shared are each machine's display: the news boxes, the plague's reaper, the tips
-and the tutorial, made only where their human plays (flag 1) and local in netsum. docs/simulation.md has the shared
-region and the seams this builds on.
+and the tutorial, made only where their human plays (flag 1) and local in netsum. The two keep their records in pools
+of their own in `he_Evts` (ai.h `HE_EVENTS`, he.c `he_FreeRecord`): a shared kind's record takes the first free slot
+of the first pool, the same slot on every machine; the others take theirs from the pool after it, each machine its
+own. docs/simulation.md has the shared region and the seams this builds on.
 
 ## The rules of a shared kind
 
@@ -15,8 +17,8 @@ region and the seams this builds on.
   for. An older save's marks come off at its load (docs/saves.md). Its alloc handler runs in the events' region
   (`AI_PART_EVENTS`). Every machine counts one event id for an event message, made or not, so no two records share an
   id.
-- **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id: the
-  slots differ between machines, the ids do not. A handler may free any record, its own too. A record made during the
+- **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id. A
+  handler may free any record, its own too. A record made during the
   pass runs from the next minute on. A record whose message asked for every frame (flag 0x10) runs at every minute's
   pass instead, but the ransom, a child's apprenticeship and university, a credit, the robber knights' countdown, the
   history's comment, the investment's return and a computer's master exam, which run once a round at the day end's
@@ -193,7 +195,7 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
   index still playing; a loot without a fight draws from the region's stream.
 - Where the original freed a job with its workers still on it (a training, a kidnap or an audit cancelled), they leave
   it in place in every game. A character left on a freed record keeps a job that stays a freed record in a network
-  game (`he_DetachFreedJob`): the next record made in that slot differs between machines, and his next move would
+  game (`he_DetachFreedJob`): the next record made in that slot may differ between machines, and his next move would
   end or recount a shared record on one machine alone.
 - The ambush's idle walks and waits draw from the events' stream once for the town, where each copy drew its own; it
   counts only members in the town as at its place.

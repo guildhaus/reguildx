@@ -5798,7 +5798,7 @@ HEHINT he_Hints_arr
     [128]; /* 0x6fa260, he.h: the tutorial hint table (he_OpenHelpEvents fills it, he_RunHint walks it) */
 int he_BarView_val;             /* 0x6faa60, he.h */
 HEEVSLOT he_EventSlots_tbl[16]; /* 0x6faa80, he.h: the event bar's 16 slots */
-AIJOB he_Evts[0x400];     /* 0x6fab40, the event / job records */
+AIJOB he_Evts[HE_ALL_EVENTS]; /* 0x6fab40, the event / job records */
 AIJOB *he_QuickList
     [0x100]; /* 0x74db40, the event records shown in the event bar (he_QuickTop the last used) */
 HEHANDLER he_AllocHandlersTbl

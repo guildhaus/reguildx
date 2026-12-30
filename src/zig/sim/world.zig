@@ -1667,7 +1667,7 @@ pub const World = struct {
                 0,
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
             .town_char = if (@as(?*c.AICHAR, c.ai_TownChar)) |t| CharId.of(t.id) else null,
-            .events = &c.he_Evts,
+            .events = c.he_Evts[0..c.HE_EVENTS],
             .clock = &c.ai_Time_rec,
             .assign_building = gameAssignBuilding,
             .make_notice = gameNotice,

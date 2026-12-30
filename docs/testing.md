@@ -8,15 +8,15 @@ src/netsum.c hashes the state at every minute's message point (cm.c `cm_ExTime`,
 include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and the summary line.
 
 - **In the total**: time, characters (their rooms too, their bodies' places: `scene`, `queue`, `queue.acts`, `spot`,
-  `hand`, a human's worth: `worth`, `worth.cash`), buildings (a graveyard's graves, a human's production setting and
-  his `worth.equip` and `worth.stall` too), objects (by objId), offices, player records, the global row (id counters,
-  simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the town's rating and
-  statistics, the cannon balls in flight, ...), town positions and the walk state the walks read (`pos`:
-  docs/network.md, the desync record), parties (`party`: the record and its shared run's stage, deadline, humans
+  `hand`, a human's worth: `worth`, `worth.cash`), buildings (a graveyard's graves, a human's production setting and his
+  `worth.equip` and `worth.stall` too), objects (by objId, their slot a value), offices, player records, the global row
+  (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the
+  town's rating and statistics, the cannon balls in flight, ...), town positions and the walk state the walks read
+  (`pos`: docs/network.md, the desync record), parties (`party`: the record and its shared run's stage, deadline, humans
   asked, those done, answers, phase, generator and kind's state), markets, the errands (`errand`), the shared kinds'
-  events (`sevt`), the other events (`evt`) and the fights (`fight`: each slot's fight with its clock, generator,
-  sides, orders, the goods' holders, fields taken, bombs, thrown pots and ground, its fighters' copies with their
-  walk state, the outcomes by their party's record).
+  events (`sevt`; an errand's and a shared event's slot a value), the other events (`evt`) and the fights (`fight`: each
+  slot's fight with its clock, generator, sides, orders, the goods' holders, fields taken, bombs, thrown pots and
+  ground, its fighters' copies with their walk state, the outcomes by their party's record).
 - **Not in the total**: the local fields (`loc`: a news box whole, which only its human's machine has, the job state
   and errand groups outside an owned business, a human's own job, the round's figures, a bank's credit offers, a
   party's cutscene on this machine: `done`, `window`, `stage`; presentation) and rand() (`rnd`).

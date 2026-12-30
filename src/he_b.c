@@ -422,7 +422,7 @@ static int he_ProductionSent(int slot) {
 static void he_DropNewsOf(int from) {
   int i;
 
-  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++)
+  for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++)
     if (he_Evts[i].kind == HE_MESSAGEBOX && he_Evts[i].from == from) {
       he_FreeEvent(&he_Evts[i]);
       return;

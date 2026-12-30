@@ -9,8 +9,9 @@
 //! errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=".
 //! A detail line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element
 //! as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry
-//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand, sevt: the
-//! slots differ between machines).
+//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand, sevt); an
+//! object's slot and a shared kind's event's are values of its row (`slot`), the other events' slots differ between
+//! machines.
 
 const std = @import("std");
 const Writer = std.Io.Writer;
