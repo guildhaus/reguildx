@@ -125,6 +125,11 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike. `--desync-test K=N` tests the desync check.
 - **A save** (`--load NAME`): starts from a save; network copies get `SAVETAG=P<k>`.
+- **A save in a party's run**: the scripted run's quicksave at year 0 21:30 falls while player 1's death waits for
+  his answer. `--minutes 600 --load QUICKSAVE --testplayer 0=../../tests/testplay/load.txt --testplayer
+  1=../../tests/testplay/load.txt`, with the scripted run's `--jitter`, `--ini` and `MO_MONEY`, loads it in fresh
+  processes: the death asks again, the test player plays on, the party resolves alike, and the logs and the day's
+  autosaves agree past the loaded game's first day end.
 - **A second game in the same processes** (`--rejoin 240 --minutes 300`, with the scripted run's other
   options): at the first game's 240th minute its host asks for the network quicksave and leaves 15 minutes later as
   the options menu leaves; every game goes back to the main menu, where the host loads the quicksave as the network

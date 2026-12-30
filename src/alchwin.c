@@ -261,8 +261,9 @@ void ai_AlchemistCandidates(AIBLD *obj) {
    player cannot pay it (sv_CheckGoodAmount), when the object already has an owner (the message text 0x4048)
    or when the confirmation (text 0x4044 with the candidate's first and last name) is declined. Else the
    creation is posted (ahm_SendCreateAlchemist) and its slot awaited (the frame pump while cm_GetSlotState
-   is 0); a slot that did not end in state 1 answers 0. On success the step is cleared, the price moved from
-   the player (cm_SendMoveGoods) and 1 answered */
+   is 0); a slot that did not end in state 1 answers 0. On success the step is cleared (the port's: by the
+   creation's handler on every machine, ahm_ClearHiredStep), the price moved from the player (cm_SendMoveGoods) and
+   1 answered */
 /* the port's: the hire once confirmed, for the test player as well */
 int ai_AlchemistSendHire(AIBLD *obj, AHMSTEP *step, int value) {
   int slot = ahm_SendCreateAlchemist(obj, step);
@@ -271,7 +272,6 @@ int ai_AlchemistSendHire(AIBLD *obj, AHMSTEP *step, int value) {
     sv_RunFrame(0, 0x20007);
   if (cm_GetSlotState(slot) != CM_SLOT_DONE)
     return 0;
-  ahm_ClearStep(step);
   cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, value);
   return 1;
 }

@@ -45,6 +45,7 @@
 #include "f3init.h" /* init_SceneKey */
 #include "he.h"
 #include "gv.h"
+#include "ahm.h" /* the alchemist candidates */
 #include "he_errand.h"
 #include "hmt.h"
 #include "hst.h"
@@ -750,6 +751,17 @@ static void ns_GlobRow(NSROW *r) {
      machine */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
   ns_Hex(r, "cannonBalls", ns_CannonBalls());
+  /* the alchemist candidates (ahm.c ai_WalkSteps): the round's end fills them, a hire clears one */
+  {
+    int on[3], ids[3], k;
+
+    for (k = 0; k < 3; k++) {
+      on[k] = ai_WalkSteps[k].on;
+      ids[k] = ai_WalkSteps[k].on ? ai_WalkSteps[k].grid.plr.id : 0;
+    }
+    ns_Ints(r, "candidates", on, 3);
+    ns_Ints(r, "candidateIds", ids, 3);
+  }
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
      at the round's start, the crimes' messages) */
   ns_Hex(r, "crimeGrid", ns_GridHash());

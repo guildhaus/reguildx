@@ -915,27 +915,12 @@ void ai_LoadScreenImage(char *path) {
   vfs_fclose(h);
 }
 /* 0x5d73e0, is there a character that can be quicksaved (78 B): 0 -> no game (ai_GameState 0x6f25ac
-   == 0, the port's: or a fight is built, cm_FightsRunning); otherwise walks the character records (ai_Chars + 2,
-   stride 0x21c) for a living player (kind 6 / 7) that belongs to a scene party (partyId != -1); 0 if found, 1 when
-   the walk passes the last record (its kind byte at 0x7d5f82) */
+   == 0, the port's: or a fight is built, cm_FightsRunning); 1 otherwise.
+   @original 0 too while a living player (kind 6 / 7) belonged to a scene party (partyId != -1), whose cutscene ran
+   on its machines alone. The port's party runs shared and its save holds its stage, answers, deadline and phase
+   (ls.c, RGXSTAT1), so a party is no reason to refuse */
 
-int ai_HasQuicksavePlayer(void) {
-  AICHAR *p;
-  int r;
-
-  r = 1;
-  if (ai_GameState == 0 || cm_FightsRunning())
-    r = 0;
-  else {
-    p = ai_Chars;
-    do {
-      if (p->health > 0 && AICHAR_IS_HUMAN(p->kind) && p->partyId != -1)
-        return 0;
-      p++;
-    } while (p < ai_Chars + 0x300);
-  }
-  return r;
-}
+int ai_HasQuicksavePlayer(void) { return ai_GameState != 0 && !cm_FightsRunning(); }
 /* 0x5d7430, the quicksave: in a normal game (ai_GameFlags bit 2 clear, bit 7 clear) it shows the
    "Quicksave" status text (sv_SetStatusText 0x52e330), pumps one frame (sv_RunFrame 0x5309a0 (0,
    0x657c7)), takes the screenshot (ai_Screenshot 0x5d7160), sets the save slot (ls_SaveSlot = 1),

@@ -6485,6 +6485,7 @@ int cm_ExCreateAlchemist(G17MSG *m, G17STAT *s) {
   id = ahm_CreateAlchemist(&m->ahmCreate);
   if (id == 0xffff)
     return -1;
+  ahm_ClearHiredStep(&m->ahmCreate);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 1;

@@ -1,0 +1,4 @@
+# The test player of a game loaded from the scripted run's quicksave (docs/testing.md, a save in a party's run): its
+# one line, an out of range level that is never sent, makes it the test player, who answers what the loaded game asks
+# as the scripted run's does (player 1's death: he plays on).
+year 0 21:40 LEVEL 10 expect not issued

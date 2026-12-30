@@ -7374,10 +7374,13 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
       di_ClearButtons();
     if (ai_PlayerId != AI_NO_CHAR) {
       /* the port's: his party is the cutscene running here, else his link, which the original's day end set for
-         its run on this machine alone (0x4e4f80) */
+         its run on this machine alone (0x4e4f80). Not the round loop's own frame: a game loaded while his death's
+         party runs has it open at the first game frame, before ai_GameFrame set the base (lc.c), and the pop would
+         end the loop */
       if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
            ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
           ai_Chars[ai_PlayerId].health == 0 && sv_FrameDepth > sv_FrameBase &&
+          sv_Frames[sv_FrameDepth].cb != main_GameLoop &&
           ((party = cm_CurrentFight) != 0 || (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0) &&
           party->kind == 8 && (mask & 0x10000) == 0) {
         sv_PopRequest = sv_FrameDepth - sv_FrameBase;

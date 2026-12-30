@@ -664,6 +664,19 @@ void ahm_ClearStep(AHMSTEP *p) {
     i++;
   } while (i < 3);
 }
+/* the port's: the candidate an alchemist's creation hired (its prototype and its names), cleared on every machine;
+   the original's hirer cleared it alone (alchwin.c ai_AlchemistSendHire), so the machines offered different
+   candidates until the round's end filled the steps again */
+void ahm_ClearHiredStep(const AHMCREATEMSG *m) {
+  int i;
+
+  for (i = 0; i < 3; i++)
+    if (ai_WalkSteps[i].on && ai_WalkSteps[i].grid.plr.id == m->proto.plr.id && ai_WalkSteps[i].x == m->firstName &&
+        ai_WalkSteps[i].y == m->familyName) {
+      ai_WalkSteps[i].on = 0;
+      return;
+    }
+}
 /* 0x4ec320, the value of the walk step p (as ahm_LoadIni stored them), used by the tutorial results window (0x57bf00 passes it to the text builder
    0x5176d0): the four attribute bytes (each / 252 = 0x5ecee0) squared and added, plus the two values of the recipe entry of the step's id (ahm_FindRecipe)
    when there is one, both times 500 (0x5ed098), as an int shifted by 5. The two sums are added, not chosen (the 0.0 at 0x5eb788 is the FPU value the

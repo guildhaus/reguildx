@@ -107,6 +107,8 @@ int ahm_ObjectId(char *name);   /* 0x4ebf50 */
 void ahm_FreePrototypes(void);  /* 0x4ebf60 */
 AHMSTEP *ahm_WalkStep(int i);   /* 0x4ec2d0 */
 void ahm_ClearStep(AHMSTEP *p); /* 0x4ec2f0 */
+/* the port's: the candidate the creation m hired, cleared on every machine (its handler, cm.c) */
+void ahm_ClearHiredStep(const struct AHMCREATEMSG *m);
 extern void *main_pInstance;     /* 0x75e140, the module handle */
 extern struct VFSDIR *vfs_Root; /* 0x6333fc, the VFS directory tree (vfs.h) */
 struct AIOBJ *gm_Query(void *list, int n, ...);          /* 0x4ffe90 */

@@ -3255,9 +3255,11 @@ static int main_RoundBegun;
 /* the port's (docs/simulation.md, the AI): the round begins at the day end's message (CMSYS_DAY_END, cm.c), the
    same point of the message stream on every machine. The round loop began it when its frames left the day, which
    the turns do not keep alike, while the round reads and clamps what the messages between could change (the AP,
-   `money`, kept in 0 .. AI_ACTION_POINTS_MAX). Not for a loaded game's first day, whose round the loop leaves out */
+   `money`, kept in 0 .. AI_ACTION_POINTS_MAX). A loaded game's first day end too: its flags (GAME_LOADED,
+   GAME_NETSAVED) are cleared after each machine's own round report, so that they would have the round begin here on
+   one machine and in the loop on another */
 void main_DayEndArrived(void) {
-  if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) != 0 || ai_GameOver != 0 || main_RoundBegun)
+  if (ai_GameOver != 0 || main_RoundBegun)
     return;
   main_RundenBeginn();
   main_RoundBegun = 1;

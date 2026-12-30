@@ -109,7 +109,9 @@ machine waits for the acks. netsim compares the saves of every run (tools/netsim
 
 No save holds a running fight, as the original saved during none: a network save requested while a fight is built
 (the round's autosave, the host's save from the menu) is held on every machine and written at the first minute
-without one, and a quicksave is refused then (options.c `ai_HasQuicksavePlayer`, `ai_Quicksave`).
+without one, and a quicksave is refused then (options.c `ai_HasQuicksavePlayer`, `ai_Quicksave`). A party's run is
+saved whatever its stage (`RGXSTAT1`), so a save may fall in one: the game loaded from it shows each member his
+party's presentation again and takes the answers still missing.
 
 A network game loads the host's .SAV on every machine (f3init.c `init_JoinNetworkGame`): the host uploads it, the
 server sends it on to every game, the host's too (docs/network.md, the start), and each loads its shared part with

@@ -1116,7 +1116,14 @@ static int ls_WriteEvent(VFSFILE *f, AIJOB *job) {
     zero = 0;
     LS_W(&zero, 4)
   }
-  LS_W(job->tail, 0xa0)
+  if (job->kind == HE_EFFEKT) {
+    AIJOB plain = *job;
+
+    /* the port's: the effect's particle system is a pointer into this machine's scene; the reader clears it */
+    plain.effectObj = 0;
+    LS_W(plain.tail, 0xa0)
+  } else
+    LS_W(job->tail, 0xa0)
   return 1;
 }
 /* the port's: a message box (he.c he_Notice) is made only where its player plays, so it is this machine's: in the

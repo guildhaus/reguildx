@@ -227,6 +227,9 @@ year 1 18:30 CAPTURE 11.0 1 expect issued
 year 1 19:30 AICAPTURE expect issued
 year 1 23:30 AICAPTURE expect skipped
 year 1 17:30 DUEL 0 expect issued
+# A quicksave while player 1's inheritance (its DEATH at 20:40, p1.txt) waits for its answer: the save holds the
+# party's run, which a game loaded from it (--load QUICKSAVE) resolves on both machines.
+year 0 21:30 QUICKSAVE expect issued
 year 2 08:58 PEACE expect applied
 year 2 09:00 INSULT 0 expect issued
 year 2 09:05 ANSWER 70 0 expect skipped
