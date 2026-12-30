@@ -306,6 +306,10 @@
 //!   LEVELUP <type>.<n>             the next level of the building of any owner, the message 0x3a the end of its
 //!                                  upgrade's work sends (he_b.c he_RunUpgrade): its type the next one, a graveyard's
 //!                                  record grown (grave.c gv_GrowGraveyard); skipped at the type's highest level
+//!   ROUTE <type>.<n> <type>.<n> <k> <amount>  the route 0x68 of the first cart of the player's building, as the
+//!                                  route editor sends it (rt.c rt_EditCartRoute): there it loads up to the amount of
+//!                                  the k-th goods of its store, at the second building (of any owner) it unloads
+//!                                  them; its patrol on
 //!   WATCH <type>.<n> <type>.<n> <k>  the watch 0x43 of the second building (of any owner) by the first (of any
 //!                                  owner, a town guard) with up to k (1 .. 4) of its free people, then of those on
 //!                                  a watch, a country patrol or training in it, as a human's city watch window
@@ -650,6 +654,7 @@ pub const commands = [_]Command{
     .{ .name = "LEVELUP", .sig = "a", .player = false },
     .{ .name = "GRAVEMOVE", .sig = "avv", .player = false },
     .{ .name = "RAISE", .sig = "a", .player = false },
+    .{ .name = "ROUTE", .sig = "bavv", .player = false },
 };
 
 pub const max_steps = 256;

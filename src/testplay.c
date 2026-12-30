@@ -28,6 +28,7 @@
 #include "ahm.h" /* the alchemist */
 #include "d2.h"
 #include "am.h" /* the cannon's aim */
+#include "rt.h"
 
 /* the action points of the threat letter (lcdom.c), the denunciation (ai_DenounceWindow) and the intimidation
    (lcamt.c) */
@@ -1663,6 +1664,36 @@ static void tp_LevelUp(const TPSTEP *st, const char *line) {
   }
   netsum_Trace("testplayer: \"%s\" (building %d of %d, type %d level %d)", line, b->id, b->owner, b->type, t->level);
   cm_SendUpgradeDone(b->id);
+}
+
+/* ROUTE: the route the route editor gives the first cart of the player's building (rt.c rt_EditCartRoute), sent as
+   it sends it: the building, where the cart loads up to the amount of the k-th goods of the building's store, then
+   the second building (of any owner), where it unloads it; the cart's patrol switched on first, as the editor does */
+static void tp_Route(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
+  AIOBJ *cart = b != 0 ? tp_Cart(b, 0) : 0;
+  AIOBJ *goods = b != 0 ? tp_StoreGoods(b, st->args[4]) : 0;
+  RTPOINT pts[2];
+
+  if (cart == 0 || goods == 0 || to == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no cart or goods %d of a building %d.%d or no building %d.%d", line,
+                 st->args[4], st->args[0], st->args[1], st->args[2], st->args[3]);
+    return;
+  }
+  memset(pts, 0, sizeof(pts));
+  pts[0].next = &pts[1];
+  pts[1].prev = &pts[0];
+  pts[0].cartId = pts[1].cartId = cart->objId;
+  pts[0].buildingId = b->id;
+  pts[1].buildingId = to->id;
+  pts[0].loadSlots[0] = pts[1].unloadSlots[0] = goods->id;
+  pts[0].loadSlots[1] = pts[1].unloadSlots[1] = st->args[5];
+  netsum_Trace("testplayer: \"%s\" (object %d, building %d to %d, good %d)", line, cart->objId, b->id, to->id,
+               goods->id);
+  if (cart->cart.patrolOn != AI_CART_PATROL_ON)
+    pcmd_SetCartPatrolOn(cart, AI_CART_PATROL_ON);
+  cm_SendSetRoute(cart, pts);
 }
 
 /* the first living character of the family, 0 none */
@@ -3521,6 +3552,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_RAISE:
     tp_Raise(st, line);
+    return;
+  case TP_ROUTE:
+    tp_Route(st, line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:
