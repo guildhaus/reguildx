@@ -681,9 +681,10 @@ void lc_Renovate(struct AIBLD *bld, int points, int cost);
    research message's send slot */
 int lc_TechPrice(int good);
 int lc_BuyTech(struct AIBLD *b, struct AIOBJ *rec, int good);
-/* the personnel books' buttons (lcdom.c): the hire of the applicant row row (its running hire marked, else the hire's
-   order with the hire's room room, flag and title), the fire of c and his promotion */
-void lc_HireWorker(struct AIBLD *bld, int row, struct AIOBJ *room, int flag, int title);
+/* the personnel books' buttons (lcdom.c): the hire of the applicant row row for the worker walking to the room room
+   (the player command pcmd_HireWorker, staff HE_HIRE_APPRENTICE or HE_HIRE_MERCENARY), the fire of c and his
+   promotion */
+void lc_HireWorker(struct AIBLD *bld, int row, struct AIOBJ *room, int staff);
 void lc_FireWorker(struct AIBLD *bld, struct AICHAR *c);
 void lc_PromoteWorker(struct AIBLD *bld, struct AICHAR *c);
 /* the production window's parts (lc.c ai_ProductionWindow): its columns' goods, goods[0 .. n) and the kinds of

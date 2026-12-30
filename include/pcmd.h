@@ -128,6 +128,13 @@ int sim_PatrolStepHere(struct AIJOB *watch, int set, int stage, int endFromEnd, 
    give (production, mining, the deposits, the guild's attack). The send slot, -1: none */
 int pcmd_JobMove(struct AICHAR *worker, struct AIJOB *job);
 
+/* the personnel book's (staff HE_HIRE_APPRENTICE, the type's apprentices) or the mercenary book's
+   (HE_HIRE_MERCENARY) hire of a worker for the applicant row (0 .. HE_HIRE_ROWS - 1) of bld, who walks to the
+   object target (its objId, HE_HIRE_MAIN_OBJECT: the building's main object): on arrival every machine has the
+   building's running worker hire ask for the row too, or starts one for it (he_c.c he_StartWorkerHire); refused
+   unless the issuer owns bld and target is a room of it. The send slot, -1: none (also for another row or staff) */
+int pcmd_HireWorker(struct AIBLD *bld, int row, int target, int staff);
+
 /* the windows' spending on a line of the player's round report: amount (above 0) added to the line kind
    (AI_SPENT_UPGRADE .. AI_SPENT_KINDS - 1) of the issuer's player record on arrival, which every machine clears at
    the day end (main.c main_CloseRoundFigures); refused for an issuer without a record. The send slot, -1: none (also

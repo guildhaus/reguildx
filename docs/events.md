@@ -188,6 +188,8 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
 - The player's windows move a worker into or out of a job by the command `job_move`, which every machine applies on
   arrival; a job waiting for its first workers starts work in that move. A join is refused while the building's master
   runs it.
+- The personnel books' hire of a worker for a row is the command `hire_worker`: at its arrival every machine has the
+  building's running worker hire ask for the row too, or starts a new one for it.
 - What they send applies in place, the skill training's level up and the passed exam too. The trade watch's
   transports are made in place.
 - A burglary or a robbery the watch sees binds it in place by `watch_bind`'s rule, reading only the guards in the

@@ -530,8 +530,6 @@ static AICHAR *tp_Candidate(int k, int *n) {
 
 /* JOB's column of a move out of his job */
 #define TP_NO_COLUMN (-1)
-/* the personnel book's applicant rows a hire names (AIMSG.hireRows) */
-#define TP_HIRE_ROWS ((int)(sizeof(((AIMSG *)0)->hireRows) / sizeof(int)))
 
 /* whether the building's master runs it, which keeps the player's windows of it shut (sv_CheckCharacterFlag) */
 static int tp_MasterRuns(AIBLD *b) {
@@ -645,12 +643,12 @@ static void tp_Staff(const TPSTEP *st, const char *line) {
     return;
   }
   if (st->cmd == TP_HIREWORKER) {
-    if (st->args[2] < 0 || st->args[2] >= TP_HIRE_ROWS) {
+    if (st->args[2] < 0 || st->args[2] >= HE_HIRE_ROWS) {
       netsum_Trace("testplayer: skipped \"%s\": no applicant row %d", line, st->args[2]);
       return;
     }
     netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
-    lc_HireWorker(b, st->args[2], gm_BuildingMainObject(b), 1, ai_BTypesPtr[b->type].apprenticeKind);
+    lc_HireWorker(b, st->args[2], gm_BuildingMainObject(b), HE_HIRE_APPRENTICE);
     return;
   }
   worker = tp_Worker(b, st->args[2]);

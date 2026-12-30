@@ -912,6 +912,8 @@ typedef struct AIDESIRE {
 #define HE_FIND_ID 1
 #define HE_FIND_CHR 2
 #define HE_FIND_FROM 3
+/* the personnel book's applicant rows a worker hire asks for (AIMSG.hireRows, AIJOB.workerHireRequests) */
+#define HE_HIRE_ROWS 12
 #define HE_NULL                         0x00
 #define HE_HISTORIE                     0x01
 #define HE_UPGRADE_DUMMY                0x02
@@ -1528,8 +1530,9 @@ typedef struct
                         same byte is hireJob) */
       char workerHirePadad[3];
       int workerHireRequests
-          [12]; /* 0xb0 .. 0xdc, per row of the personnel book the hires asked (lcdom.c lc_HireWorker sets
-                   1), hired one by one; ai_UpdateStaff counts the nonzero ones as staff already busy */
+          [HE_HIRE_ROWS]; /* 0xb0 .. 0xdc, per row of the personnel book the hires asked (the player command
+                   hire_worker sets 1), hired one by one; ai_UpdateStaff counts the nonzero ones as staff already
+                   busy */
       int workerHireTarget; /* 0xe0, the objId the hired worker walks to, -1: the building's main object */
       int workerHireSlot;   /* 0xe4, the spawn's send slot, -1 none; the port keeps the message's value (he_c.c
                               he_RunHireWorker reads the spawn in the run that sent it) */
@@ -2799,7 +2802,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       union {
         struct {
           int hireRows
-              [12];     /* 0x5c, of 6: 1 for the row the worker is hired for */
+              [HE_HIRE_ROWS];     /* 0x5c, of 6: 1 for the row the worker is hired for */
           int hireRoom; /* 0x8c, of 6: the objId of the room the panel shows (sv_PanelShown), -1 at home */
         };
         struct {

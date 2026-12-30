@@ -343,6 +343,31 @@ export fn pcmd_JobMove(worker: ?*boundary.CChar, job: ?*boundary.CEvent) callcon
     return issue(.{ .job_move = .{ .worker = q.netId(), .job = if (e) |x| x.id() else null } });
 }
 
+export fn pcmd_HireWorker(bld: ?*boundary.CBuilding, row: c_int, target: c_int, staff: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id: c_int = @backingInt(b.id());
+    boundary.trace("pcmd: issue hire worker building %d row %d target %d staff %d", id, row, target, staff);
+    const r = world.HireRow.fromInt(row) orelse {
+        boundary.trace("pcmd: hire worker building %d not issued: no applicant row", id);
+        return -1;
+    };
+    const k = std.enums.fromInt(world.HireStaff, staff) orelse {
+        boundary.trace("pcmd: hire worker building %d not issued: no staff of a book", id);
+        return -1;
+    };
+    const no_target = @FieldType(command.Command, "hire_worker").no_target;
+    if (target < no_target) {
+        boundary.trace("pcmd: hire worker building %d not issued: no object", id);
+        return -1;
+    }
+    return issue(.{ .hire_worker = .{
+        .building = b.id(),
+        .row = r,
+        .target = if (target == no_target) null else @fromBackingInt(target),
+        .staff = k,
+    } });
+}
+
 export fn pcmd_BookSpending(kind: c_int, amount: c_int) callconv(.c) c_int {
     boundary.trace("pcmd: issue round spending kind %d amount %d", kind, amount);
     const k = std.enums.fromInt(world.Spending, kind) orelse {

@@ -686,6 +686,26 @@ void he_RunHireWorker(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
+/* the port's: the worker hire event 6 of bld for the character chr (a netId) asking for the row, its worker walking to
+   the object target (-1: the building's main object), as the personnel book's message made it, in the events' region:
+   every machine makes it alike at the arrival of the player command hire_worker */
+void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int title) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ARBEITER_EINSTELLEN;
+  msg.flags = 1;
+  msg.to = chr;
+  msg.fromId = bld->id;
+  msg.time = ai_Clock;
+  msg.hireRows[row] = 1;
+  msg.hireRoom = target;
+  msg.hireFlag = (unsigned char)flag;
+  msg.hireTitle = (unsigned char)title;
+  cm_SendLongMessage(&msg);
+  ai_SharedEnd(region);
+}
 /* 0x554860, the run handler of the hire event 7 (AIJOB.hire*; its alloc handler he_AllocHire), he_RunHireWorker' frame
    with one count: stages -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building AIJOB.from (gone:
    freed); when the job's cost (gm_JobCost for the owner) is above the owner's goods value the owner gets the news

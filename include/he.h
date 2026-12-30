@@ -128,6 +128,16 @@ extern char he_OptsPathArr
 #define HE_PRODUCTION_NO_INPUTS (-4) /* refused for want of the inputs or room (cm.c cm_ExMakeGoods' kind 8) */
 /* AIJOB.workerHired when the worker hire's spawn made none (he_c.c he_RunHireWorker) */
 #define HE_NO_HIRE (-1)
+/* AIJOB.workerHireTarget (the message's hireRoom) for the building's main object (he_c.c he_RunHireWorker) */
+#define HE_HIRE_MAIN_OBJECT (-1)
+/* the worker hire event 6 of bld for the character chr (a netId) asking for the row (0 .. HE_HIRE_ROWS - 1), the
+   hired worker walking to the object target (-1: the building's main object), with the message's flag and the staff
+   kind title; made in the events' region, for a command every machine applies (he_c.c) */
+void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int flag, int title);
+/* the book a worker hire is asked from (pcmd.h pcmd_HireWorker): the personnel book's apprentices, the mercenary
+   book's mercenaries */
+#define HE_HIRE_APPRENTICE 0
+#define HE_HIRE_MERCENARY 1
 /* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */

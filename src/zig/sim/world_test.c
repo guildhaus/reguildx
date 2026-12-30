@@ -32,13 +32,14 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AIOBJ, list), SIM_FIELD(AIOBJ, feast.essen), SIM_FIELD(AIOBJ, feast.musik),
     SIM_SIZE(AIGOOD),         SIM_FIELD(AIGOOD, type),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
-    SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs),
+    SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs), SIM_FIELD(AIBTYPE, apprenticeKind),
     SIM_SIZE(AIJOB),          SIM_FIELD(AIJOB, kind),     SIM_FIELD(AIJOB, id),      SIM_FIELD(AIJOB, netId),
     SIM_FIELD(AIJOB, from),   SIM_FIELD(AIJOB, end),    SIM_FIELD(AIJOB, stage),   SIM_FIELD(AIJOB, patrolWay),
     SIM_FIELD(AIJOB, patrolGuards), SIM_FIELD(AIJOB, patrolWait), SIM_FIELD(AIJOB, patrolStep),
     SIM_FIELD(AIJOB, patrolRound), SIM_FIELD(AIJOB, partner1), SIM_FIELD(AIJOB, partner2),
     SIM_FIELD(AIJOB, pairRound), SIM_FIELD(AIJOB, pairRounds), SIM_FIELD(AIJOB, pairDrawn), SIM_FIELD(AIJOB, pairPick),
     SIM_FIELD(AIJOB, pairPrice), SIM_FIELD(AIJOB, loverKeeper), SIM_FIELD(AIJOB, loverAffairYear),
+    SIM_FIELD(AIJOB, hireTitle), SIM_FIELD(AIJOB, workerHireRequests), SIM_FIELD(AIJOB, workerHireTarget),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
     SIM_FIELD(AITIME, sec),
     SIM_SIZE(AIPRODSETTING), SIM_FIELD(AIPRODSETTING, bldId), SIM_FIELD(AIPRODSETTING, rotate),
@@ -103,4 +104,13 @@ void tp_RunHistory(int command) {
 void sv_SetJobHere(int c, AIJOB *g) {
   (void)c;
   (void)g;
+}
+
+void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int title) {
+  (void)bld;
+  (void)chr;
+  (void)row;
+  (void)target;
+  (void)flag;
+  (void)title;
 }

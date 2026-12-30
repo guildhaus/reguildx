@@ -25,6 +25,9 @@ typedef struct
 #define AI_WORK_ORDERS 4           /* the checkboxes, one a flag from AI_WORK_ORDER_ACTIVE on */
 /* AIBLD.condition of a new building (f3gmt.c), kept up to it (gm_ChangeBuildingCondition) */
 #define AI_BLD_CONDITION_MAX 100
+/* the staff kind the mercenary book hires (lcdom.c ai_MercenaryBook), where the personnel book hires its type's
+   apprenticeKind */
+#define AI_STAFF_MERCENARY 0x13
 /* marks of a building's works (AIBLD.marks), each set and cleared by messages of its event's machine; 0x8 and
    0x10 have no setter (only the building menu's demolish button tests them, lcdom.c), 0x4000 and 0x8000 no use */
 #define AIBLD_FL_UNBUILT 0x1  /* under construction until the building event clears it (he_b.c) */

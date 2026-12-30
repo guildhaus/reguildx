@@ -567,31 +567,11 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
     }
   }
 }
-/* the port's: the personnel books' hire and fire buttons, for the test player (testplay.c) as well */
-void lc_HireWorker(AIBLD *bld, int row, AIOBJ *room, int flag, int title) {
-  AIJOB *job;
-  AIMSG msg;
-
-  job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, bld->id);
-  if (job != 0) {
-    /* the hire's tail, which its active copy, this machine's (cm.c cm_MakeLongMessageEvent), posts */
-    job->workerHireRequests[row] = 1;
-    return;
-  }
-  memset(&msg, 0, sizeof(msg));
-  msg.type = HE_ARBEITER_EINSTELLEN;
-  msg.flags = 1;
-  msg.to = ai_Chars[ai_PlayerId].netId;
-  msg.fromId = bld->id;
-  msg.time = ai_Clock;
-  msg.hireRows[row] = 1;
-  if (gm_IsCountrySite(bld) != 0)
-    msg.hireRoom = -1;
-  else
-    msg.hireRoom = room->objId;
-  msg.hireFlag = flag;
-  msg.hireTitle = title;
-  cm_SendLongMessage(&msg);
+/* the port's: the personnel books' hire and fire buttons, for the test player (testplay.c) as well. The hire is a
+   player command (pcmd.h pcmd_HireWorker), where the original posted the hire's message or, with a hire running,
+   wrote the row into the event's active copy on this machine */
+void lc_HireWorker(AIBLD *bld, int row, AIOBJ *room, int staff) {
+  pcmd_HireWorker(bld, row, gm_IsCountrySite(bld) != 0 ? HE_HIRE_MAIN_OBJECT : room->objId, staff);
 }
 
 void lc_FireWorker(AIBLD *bld, AICHAR *c) {
@@ -1048,7 +1028,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       }
     }
     if (d2_PointerObj == hireButton && sel != -1) {
-      lc_HireWorker(bld, sel, sv_PanelShown, 1, bt->apprenticeKind);
+      lc_HireWorker(bld, sel, sv_PanelShown, HE_HIRE_APPRENTICE);
       sel = -1;
       for (k = 0; k < 3; k++) {
         d2_SetForm(book->views[k], 2);
@@ -1348,7 +1328,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
           f = (v + 128.0) * 100.0;
           d2_SetObjValue(rows[i].slider, 0, 100, (int)(f / 255.0));
         }
-      } else if (job != 0 && job->hireTitle == 0x13 &&
+      } else if (job != 0 && job->hireTitle == AI_STAFF_MERCENARY &&
                  job->workerHireRequests[i] != 0) {
         strcpy(hireText, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
         rows[i].state = 2;
@@ -1423,7 +1403,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
       }
     }
     if (d2_PointerObj == hireButton && sel != -1) {
-      lc_HireWorker(bld, sel, sv_PanelShown, 0, 0x13);
+      lc_HireWorker(bld, sel, sv_PanelShown, HE_HIRE_MERCENARY);
       sel = -1;
       for (k = 0; k < 3; k++) {
         d2_SetForm(book->views[k], 2);
@@ -1838,7 +1818,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
           f = (v + 128.0) * 100.0;
           d2_SetObjValue(rows[i].slider, 0, 100, (int)(f / 255.0));
         }
-      } else if (job != 0 && job->hireTitle == 0x13 &&
+      } else if (job != 0 && job->hireTitle == AI_STAFF_MERCENARY &&
                  job->workerHireRequests[i] != 0) {
         strcpy(hireText, txt_Ptrs[TXT_MN_PERSONALBUCH_OPTIONEN_SUCHEN + 2]);
         rows[i].state = 2;

@@ -562,6 +562,33 @@ pub const SettingSlot = struct {
     }
 };
 
+pub const hire_rows = c.HE_HIRE_ROWS;
+
+/// A row of the personnel book that a worker hire asks for (AIJOB.workerHireRequests).
+pub const HireRow = struct {
+    index: std.math.IntFittingRange(0, hire_rows - 1),
+
+    pub fn fromInt(v: i32) ?HireRow {
+        if (v < 0 or v >= hire_rows) return null;
+        return .{ .index = @intCast(v) };
+    }
+};
+
+/// The book a worker is hired from: the personnel book hires the building type's apprentices, the mercenary book
+/// mercenaries (lcdom.c ai_PersonnelBook, ai_MercenaryBook).
+pub const HireStaff = enum(u1) {
+    apprentice = c.HE_HIRE_APPRENTICE,
+    mercenary = c.HE_HIRE_MERCENARY,
+
+    /// the hire message's flag (AIMSG.hireFlag) each book sent
+    pub fn flag(k: HireStaff) u8 {
+        return switch (k) {
+            .apprentice => 1,
+            .mercenary => 0,
+        };
+    }
+};
+
 /// A production setting's sales factor in percent: the master letter's slider.
 pub const SettingFactor = struct {
     percent: u8,
@@ -1204,6 +1231,17 @@ pub const Event = struct {
     /// a way point without a building
     pub const no_building: i32 = -1;
 
+    /// whether a worker hire asks for the row (AIJOB.workerHireRequests)
+    pub fn hireAsked(e: Event, r: HireRow) bool {
+        return cField(e.raw, "workerHireRequests")[r.index] != 0;
+    }
+
+    /// A worker hire asks for the row too, as the personnel book's click asked a running hire (he_c.c
+    /// he_RunHireWorker hires the asked rows one by one).
+    pub fn askHire(e: Event, r: HireRow) void {
+        cField(e.raw, "workerHireRequests")[r.index] = 1;
+    }
+
     pub fn isCourtship(e: Event) bool {
         return e.raw.kind == c.HE_WERBUNG;
     }
@@ -1648,6 +1686,8 @@ pub const World = struct {
     /// what World.runHistory runs; the tests' worlds keep the command in history_log
     run_history: *const fn (World, HistoryCommand) void = logHistory,
     history_log: ?*?HistoryCommand = null,
+    /// what World.startWorkerHire runs; the tests' worlds write the record's fields in a free one
+    start_worker_hire: *const fn (World, WorkerHire) void = workerHireFields,
 
     pub fn game() World {
         return .{
@@ -1680,6 +1720,7 @@ pub const World = struct {
             .make_setting = gameMakeSetting,
             .move_to_job = gameMoveToJob,
             .run_history = gameRunHistory,
+            .start_worker_hire = gameStartWorkerHire,
         };
     }
 
@@ -1847,6 +1888,75 @@ pub const World = struct {
     fn jobFields(q: Person, e: ?Event) void {
         q.raw.job = if (e) |x| x.raw else null;
         q.raw.jobKind = if (e) |x| x.raw.kind else 0;
+    }
+
+    /// The worker hire of b (the event HE_ARBEITER_EINSTELLEN from it) of the lowest id; null: none.
+    pub fn workerHire(w: World, b: Building) ?Event {
+        // as he.c he_FindEvent finds it in a shared region, by the ids, which are the same on every machine
+        var best: ?*c.AIJOB = null;
+        for (w.events) |*e| {
+            if (e.kind != c.HE_ARBEITER_EINSTELLEN or e.from != b.raw.id) continue;
+            if (best == null or e.id < best.?.id) best = e;
+        }
+        return if (best) |e| .{ .raw = e } else null;
+    }
+
+    /// A new worker hire, as the personnel book's message (he_c.c he_StartWorkerHire).
+    pub const WorkerHire = struct {
+        building: Building,
+        /// the player it is for, who pays
+        player: Player,
+        row: HireRow,
+        /// the object the hired worker walks to; null: the building's main object
+        target: ?Object,
+        staff: HireStaff,
+        /// the staff kind hired (AIMSG.hireTitle)
+        title: u8,
+    };
+
+    /// The staff kind the book hires for b: its type's apprenticeKind or AI_STAFF_MERCENARY; null: b has no type.
+    pub fn hireTitle(w: World, b: Building, k: HireStaff) ?u8 {
+        return switch (k) {
+            .apprentice => if (b.raw.type < w.building_types.len) w.building_types[b.raw.type].apprenticeKind else null,
+            .mercenary => c.AI_STAFF_MERCENARY,
+        };
+    }
+
+    /// Starts a worker hire every machine makes alike: its event made in the events' region (seam A's event id,
+    /// counted on every machine), which hires the row's worker when due.
+    pub fn startWorkerHire(w: World, h: WorkerHire) void {
+        w.start_worker_hire(w, h);
+    }
+
+    fn gameStartWorkerHire(_: World, h: WorkerHire) void {
+        c.he_StartWorkerHire(
+            h.building.raw,
+            @bitCast(h.player.raw.netId),
+            h.row.index,
+            hireTarget(h.target),
+            h.staff.flag(),
+            h.title,
+        );
+    }
+
+    fn hireTarget(o: ?Object) c_int {
+        return if (o) |x| x.raw.objId else c.HE_HIRE_MAIN_OBJECT;
+    }
+
+    /// of what he_StartWorkerHire makes, the record's kind, id, building, player, row, target and title: for the
+    /// tests, which have no C game
+    fn workerHireFields(w: World, h: WorkerHire) void {
+        var next: i32 = 1;
+        for (w.events) |e| next = @max(next, e.id + 1);
+        for (w.events) |*e| {
+            if (e.kind != 0) continue;
+            e.* = .{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = next, .from = h.building.raw.id };
+            e.netId = @bitCast(h.player.raw.netId);
+            cField(e, "hireTitle").* = h.title;
+            cField(e, "workerHireTarget").* = hireTarget(h.target);
+            (Event{ .raw = e }).askHire(h.row);
+            return;
+        }
     }
 
     /// Whether b is a forest, a quarry or a mine, the class 2 of f3gmt.c gm_BuildingClass: leased, never built.
@@ -2532,6 +2642,38 @@ pub const TestWorld = struct {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .lifeState = alive };
         cField(&t.chars[i], "workplace").* = b.raw;
         return .{ .raw = &t.chars[i] };
+    }
+
+    /// Record i as the building's worker hire, which asks for no row yet.
+    pub fn addWorkerHire(t: *TestWorld, i: usize, id: i32, b: Building, for_net_id: u32) Event {
+        t.events[i] = .{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = id, .from = b.raw.id, .netId = @bitCast(for_net_id) };
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// Every event record used, by an attack for the player: a full table.
+    pub fn fillEvents(t: *TestWorld, for_net_id: u32) void {
+        for (0..t.events.len) |i| _ = t.addAttack(i, @intCast(first_filled_event + i), for_net_id);
+    }
+
+    /// any: the id of fillEvents' first record
+    const first_filled_event = 50;
+
+    pub fn setApprenticeKind(t: *TestWorld, b: Building, title: u8) void {
+        t.building_types[b.raw.type].apprenticeKind = title;
+    }
+
+    pub const mercenary_title: u8 = c.AI_STAFF_MERCENARY;
+    pub const hire_main_object: i32 = c.HE_HIRE_MAIN_OBJECT;
+
+    /// What a worker hire was made with: the staff kind, the target's objId and the player's netId.
+    pub const HireFields = struct { title: u8, target: i32, for_net_id: u32 };
+
+    pub fn hireFields(_: *TestWorld, e: Event) HireFields {
+        return .{
+            .title = cField(e.raw, "hireTitle").*,
+            .target = cField(e.raw, "workerHireTarget").*,
+            .for_net_id = @bitCast(e.raw.netId),
+        };
     }
 
     /// q's job; null: none

@@ -86,7 +86,9 @@
 //!                                  (from 0, lc.h lc_ProductionGoods), -1 out of his job (the member list's button);
 //!                                  skipped for an own building whose master runs it (the window stays shut), and
 //!                                  for a column without its running job (PRODUCE orders it)
-//!   HIREWORKER <type>.<n> <row>    the personnel book's hire of the applicant row (from 0) for the player's building
+//!   HIREWORKER <type>.<n> <row>    the personnel book's hire of an apprentice for the applicant row (from 0,
+//!                                  below HE_HIRE_ROWS) of the player's building, who walks to its main object: the
+//!                                  building's running worker hire asks for the row too, else one starts for it
 //!   FIRE <type>.<n> <k>            the personnel book's fire of the k-th worker of the player's building
 //!   CART <type>.<n> <kind>         a new cart of the kind, 0 .. LC_CART_KINDS - 1, for the player's building (the
 //!                                  new cart window's buy button, confirmed), below LC_CARTS_MAX carts; its price
@@ -574,7 +576,7 @@ pub const commands = [_]Command{
     .{ .name = "SETTING", .sig = "avvv" },
     .{ .name = "PRODUCE", .sig = "bvv", .frame = true },
     .{ .name = "JOB", .sig = "avv" },
-    .{ .name = "HIREWORKER", .sig = "bv", .player = false },
+    .{ .name = "HIREWORKER", .sig = "bv" },
     .{ .name = "FIRE", .sig = "bv", .player = false },
     .{ .name = "CART", .sig = "bv" },
     .{ .name = "RENOVATE", .sig = "bv" },
