@@ -3873,9 +3873,9 @@ void main_RoundReport(void) {
     if (nrow > 0) {
       do {
         o = loans[j];
-        income = (int)(income + (o->loanInterest * 0.01) * o->loanAmount);
-        v = (int)(v + (o->loanInterest * 0.01) * o->loanAmount);
-        net = (int)(net + (o->loanInterest * 0.01) * o->loanAmount);
+        income = (int)(income + (o->loan.interest * 0.01) * o->loan.amount);
+        v = (int)(v + (o->loan.interest * 0.01) * o->loan.amount);
+        net = (int)(net + (o->loan.interest * 0.01) * o->loan.amount);
         j++;
       } while (j < nrow);
       if (v != 0)
@@ -3922,9 +3922,9 @@ void main_RoundReport(void) {
     if (0 < j) {
       do {
         o = loans[k];
-        costs = (int)(costs + (o->loanInterest * 0.01) * o->loanAmount);
-        iv = (int)(iv + (o->loanInterest * 0.01) * o->loanAmount);
-        net = (int)(net - (o->loanInterest * 0.01) * o->loanAmount);
+        costs = (int)(costs + (o->loan.interest * 0.01) * o->loan.amount);
+        iv = (int)(iv + (o->loan.interest * 0.01) * o->loan.amount);
+        net = (int)(net - (o->loan.interest * 0.01) * o->loan.amount);
         k++;
       } while (k < j);
     }

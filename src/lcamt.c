@@ -333,10 +333,10 @@ int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
     rows[i].loan = loans[i];
     d2_WinsTbl[rows[i].child].font = 0x56;
     d2_WinsTbl[rows[i].child].ml = 0x10;
-    bank = (int)gm_FindBuildingById(rows[i].loan->bldId);
+    bank = (int)gm_FindBuildingById(rows[i].loan->loan.building);
     if (bank != 0)
-      io_PrintText(TXT_GELDINFO_KREDITE, bank, rows[i].loan->loanAmount,
-                   rows[i].loan->loanInterest, &rows[i].loan->loanDue);
+      io_PrintText(TXT_GELDINFO_KREDITE, bank, rows[i].loan->loan.amount,
+                   rows[i].loan->loan.interest, &rows[i].loan->loan.due);
   }
   return n;
 }

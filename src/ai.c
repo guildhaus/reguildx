@@ -4442,7 +4442,7 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     for (job = he_FindEvent(2, 0, HE_ERNTEN, 3, info->ch->workplace->id); job;
          job = he_NextEvent()) {
-      pl = veg_FindPlantId(map, job->harvestPlant);
+      pl = veg_FindPlantId(map, job->harvest.plant);
       if (pl && pl->tree == info->e->item)
         total--;
     }

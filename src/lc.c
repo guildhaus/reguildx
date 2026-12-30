@@ -7436,11 +7436,11 @@ void ai_RepayLoan(AIBLD *bank, HEEVENT *loan) {
   AICHAR *borrower;
   int handle;
 
-  borrower = gm_FindChar(loan->loanPartner);
-  txt_Format(text, TXT_MN_KREDITE_NEHMER_TILGEN, loan->loanAmount);
+  borrower = gm_FindChar(loan->loan.partner);
+  txt_Format(text, TXT_MN_KREDITE_NEHMER_TILGEN, loan->loan.amount);
   if (bank == 0)
     return;
-  if (sv_CheckGoodAmount(borrower, loan->loanAmount, ai_TownSlot) == 0)
+  if (sv_CheckGoodAmount(borrower, loan->loan.amount, ai_TownSlot) == 0)
     return;
   if (sv_MessageBox((intptr_t)text, 1) == 0)
     return;
@@ -7454,15 +7454,15 @@ void ai_RepayLoan(AIBLD *bank, HEEVENT *loan) {
    already ended */
 int lc_RepayLoan(AIBLD *bank, HEEVENT *loan) {
   char news[0x200];
-  AICHAR *borrower = gm_FindChar(loan->loanPartner);
+  AICHAR *borrower = gm_FindChar(loan->loan.partner);
   AICHAR *owner = &ai_Chars[bank->owner];
 
   if (loan->stage != 0 || borrower == 0)
     return -1;
-  cm_SendMoveGoods(bank->id, loan->loanPartner, ai_TownSlot, loan->loanAmount);
-  pcmd_BookSpending(AI_SPENT_REPAID, loan->loanAmount); /* the port's: a player command (pcmd.h) */
+  cm_SendMoveGoods(bank->id, loan->loan.partner, ai_TownSlot, loan->loan.amount);
+  pcmd_BookSpending(AI_SPENT_REPAID, loan->loan.amount); /* the port's: a player command (pcmd.h) */
   if (owner->kind != AICHAR_COMPUTER) {
-    txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank, loan->loanAmount);
+    txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank, loan->loan.amount);
     he_MessageBoxQuickjump(owner->netId, -1, news, 0, 0x5ec, bank->id, -1, 0, 0);
   }
   return he_SendDueNow(HE_STAGE_ENDED, loan);
@@ -7579,8 +7579,8 @@ void ai_CreditListWindow(AIBLD *bank) {
         rows[i].loan = loans[i];
         d2_WinsTbl[rows[i].child].font = 0x56;
         d2_WinsTbl[rows[i].child].ml = 0x10;
-        io_PrintText(TXT_MN_KREDITE_NEHMER_ANZEIGE, loans[i]->loanAmount,
-                     loans[i]->loanInterest, &loans[i]->loanDue);
+        io_PrintText(TXT_MN_KREDITE_NEHMER_ANZEIGE, loans[i]->loan.amount,
+                     loans[i]->loan.interest, &loans[i]->loan.due);
       }
       if (radio != -1) {
         d2_RadioClear(radio);
@@ -7681,11 +7681,11 @@ void ai_BorrowerLoansWindow(AIBLD *bank, int borrower) {
         d2_WinsTbl[rows[i].child].font = 0x56;
         d2_WinsTbl[rows[i].child].ml = 0x10;
         io_PrintText(TXT_MN_KREDITE_GEBER_ANZEIGE_PERSONEN + 2,
-                     rows[i].loan->loanAmount);
+                     rows[i].loan->loan.amount);
         io_PrintText(TXT_MN_KREDITE_GEBER_ANZEIGE_PERSONEN + 3,
-                     &rows[i].loan->loanDue);
+                     &rows[i].loan->loan.due);
         io_PrintText(TXT_MN_KREDITE_GEBER_ANZEIGE_PERSONEN + 4,
-                     rows[i].loan->loanInterest);
+                     rows[i].loan->loan.interest);
       }
       rebuild = 0;
     }
@@ -7821,10 +7821,10 @@ void ai_CreditGiverWindow(AIBLD *bank) {
       count = 0;
       for (i = 0; i < n; i++) {
         for (j = 0; j < count + 1; j++) {
-          if ((int)ai_Chars[borrowers[j]].netId == loans[i]->loanPartner)
+          if ((int)ai_Chars[borrowers[j]].netId == loans[i]->loan.partner)
             break;
           if (borrowers[j] == -1) {
-            ch = gm_FindChar(loans[i]->loanPartner);
+            ch = gm_FindChar(loans[i]->loan.partner);
             if (ch != 0) {
               borrowers[j] = ch->id;
               count++;
@@ -7844,7 +7844,7 @@ void ai_CreditGiverWindow(AIBLD *bank) {
         n = gm_BuildingEvents(bank->owner, bank, borrowers[i], loans);
         sum = 0;
         for (j = 0; j < n; j++)
-          sum += loans[j]->loanAmount;
+          sum += loans[j]->loan.amount;
         rows[i].pic =
             d2_GetWinObj(win, 2,
                          io_PrintText(TXT_MN_KREDITE_GEBER_ANZEIGE_PERSONEN + 1,

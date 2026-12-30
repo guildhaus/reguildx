@@ -222,7 +222,7 @@ void ai_BuyBuildingWindow(void) {
         if ((b->marks & AIBLD_FL_FOR_SALE) == 0)
           continue;
         for (sale = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); sale != 0; sale = he_NextEvent())
-          if (sale->bldId == b->id)
+          if (sale->buildingSale.building == b->id)
             break;
         if (sale == 0)
           continue;
@@ -230,7 +230,7 @@ void ai_BuyBuildingWindow(void) {
         rows[n].control = d2_GetWinObj(
             win, 2,
             io_PrintText(TXT_MN_GEBAEUDE_EVENT_ZU_VERKAUFEN + 1,
-                         b->type + 0x427, b->owner, b, sale->salePrice));
+                         b->type + 0x427, b->owner, b, sale->buildingSale.price));
         rows[n].bld = b;
         rows[n].flags = b->marks;
         n++;
@@ -251,7 +251,7 @@ void ai_BuyBuildingWindow(void) {
       for (i = 0; i < n; i++) {
         if (d2_PointerObj == rows[i].control &&
             rows[i].bld->owner != ai_PlayerId &&
-            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], rows[i].sale->salePrice,
+            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], rows[i].sale->buildingSale.price,
                                ai_TownSlot) != 0)
           sv_SelectPanelObject(rows[i].bld, -1, "");
       }

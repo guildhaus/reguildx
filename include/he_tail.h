@@ -73,19 +73,6 @@
         AITIME homeUntil; /* +0x04, the time it ends: now + the duration of the goods 0x178 */
       };
       struct
-      { /* +0x00, of the harvest event (its alloc handler 0x55d490, run handler 0x55d5c0) */
-        int harvestBld; /* +0x00, the id of the building whose vegetation map (AIBLD.plants) holds the plant */
-        int harvestWorker; /* +0x04, the worker's netId (gm_FindChar), the spot "sp_%i" of its cutscene */
-        char harvestPad08[4];
-        int harvestPlant; /* +0x0c, the plant's id (veg_FindPlantId; unkb8) */
-        unsigned short
-            harvestType; /* +0x10, the plant's type (G15PLANT.type) when the alloc handler took it */
-        char padharvbe[2];
-        int harvestSlot; /* +0x14, the cm send slot of the plant message (cm_SetPlant (.., 1) of the alloc
-                            handler); the run handler waits on it (cm_GetSlotState), -1: dropped (the port's
-                            always: the send applies in place) */
-      };
-      struct
       { /* +0x00, of the feast event (its run handler 0x5437c0), read when its
            building has no feast table object (AIOBJ.feast.guests) */
         int festGuests[4];       /* +0x00, the guests' character ids */
@@ -180,18 +167,6 @@
                               character's to the relation change */
       };
       struct
-      { /* +0x00, of the loan event 0x23 (he.c he_AllocKredit / he_RunKredit, lc.c ai_RepayLoan;
-           its building is bldId) */
-        int padloan;
-        int loanPartner; /* +0x04, the netId of the other party (gm_FindChar; the loan's money moves between
-                            it and the event character, cm_SendMoveGoodsUnchecked) */
-        int loanAmount; /* +0x08, the sum (reasoned: the news 0x18d7 names it before the interest) */
-        int loanDays; /* +0x0c, the term in days (the payback date is days * 24 hours ahead) */
-        int loanDaysLeft; /* +0x10, days at the start */
-        int loanInterest; /* +0x14, the interest (the value gv_Accuse checks against the law 0xe) */
-        AITIME loanDue; /* +0x18, the payback date, at 8:00 */
-      };
-      struct
       { /* +0x00, of the ransom event 0x3d (he.c he_AllocRansom / he_RunRansom; he_RunKidnap's
            ransom message 0x3d posts it) */
         int ransomVictim; /* +0x00, the netId of the kidnapped character (gm_FindChar) */
@@ -260,25 +235,6 @@
     char awardPad0e[2];
     int awardCh; /* +0x10, the netId of the character who gets the office (gm_FindChar) */
     int awardOffice; /* +0x14, the office kind 0x23 .. 0x25 (the voice and news by it) */
-  };
-  struct { /* of the object upgrade event 2 (HE_UPGRADE_DUMMY; he_c.c he_AllocObjectUpgrade 0x553e10 /
-              he_RunObjectUpgrade 0x553e90): a building's object is replaced by its upgrade; the building is
-              HEEVENT.from */
-    unsigned short
-        objUpgradeGood; /* +0x00, the upgrade's object prototype (gm_UpdateTechTree; waited for its production time
-                           AIGOOD.workTime) */
-    char objUpgradePad02[2];
-    int objUpgradeFrom; /* +0x04, the object upgraded (its objId: gm_Query key 1 in the building's list) */
-    int objUpgradeMade; /* +0x08, the objId of the upgraded object (cm_SendExSellObject in place), -1 none; the
-                           original kept the send slot to ask in stage 2 (he_c.c he_RunObjectUpgrade) */
-    int objUpgradeNotify; /* +0x0c, nonzero: a master's kind 1 character with flags1b4 bit 0 makes the news
-                             0x60b (no setter found, also in reguild) */
-  };
-  struct { /* of the building purchase event 0x21 (he_AllocBuyBuilding /
-              he_RunBuyBuilding); the building is HEEVENT.bldId */
-    char buyPad00[0x4];
-    int buyPrice; /* +0x04, the price offered (paid with cm_SendMoveGoodsUnchecked) */
-    int buyBuyer; /* +0x08, the buyer's netId (gm_FindChar) */
   };
   struct { /* of the event 0x24 (he_AllocDueIsStart / he_RunMasterExam); the
               character is HEEVENT.ownerCh */
@@ -421,22 +377,6 @@
     int brawlWatch; /* +0x28, the id of the watch event that caught the thug (HEDETECT.found, HEEVENT.patrolGuards /
                        patrolWait) */
     int brawlFee;   /* +0x2c, the money the event's character pays for it */
-  };
-  struct { /* of the building sale event 0x1b (HE_GEB_VERKAUFEN; he_AllocBuildingSale / he_RunBuildingSale); its
-              asking price is HEEVENT.salePrice */
-    int saleBld; /* +0x00, the id of the building for sale (HEEVENT.bldId) */
-    char salePad04[8];
-    int saleRounds; /* +0x0c, 0 at the start (the run handler looks for a buyer from 2 on) */
-  };
-  struct
-  {                /* of the repair event 28 (he_AllocRepair / he_RunRepair):
-                      the run handler raises the building's state (gm_ChangeBuildingCondition) by the
-                      minutes passed since HEEVENT.workClock */
-    int repairBld; /* +0x00, the id of the building repaired */
-    int repairPoints; /* +0x04, the state points still to repair (the run handler counts them down) */
-    char repairPad08[4];
-    AITIME
-    repairUntil; /* +0x0c, the planned end: 10 minutes per point, less for a higher ranked character */
   };
   struct
   {               /* of the inn meeting event 0x2a (HEEVENT has no name at
@@ -627,11 +567,6 @@
     int protectionAnswer; /* +0x0c, -1 open, 0 refused, 1 paid, 2 asked a player (the event 0x63) */
     int protectionHome; /* +0x10, the collector's building, which counts the money, -1: none */
     int protectionHomeRoom; /* +0x14, the room object there the collector goes back to */
-  };
-  struct { /* of the room upgrade event 0x1f (he_AllocRoomUpgrade / he_RunRoomUpgrade) */
-    int upgradeBld; /* +0x00, the id of the building the room is built in (he.c shows its gfx info over it) */
-    unsigned short
-        upgradeGood; /* +0x04, the good being built in (AIMSG.roomUpgrade.good; lcdom.c ai_RoomUpgradeWindow) */
   };
   struct { /* of the promotion event 0x32 (he_AllocPromotion / he_RunPromotion) */
     int promoteCh; /* +0x00, the netId of the character promoted (gm_FindChar) */

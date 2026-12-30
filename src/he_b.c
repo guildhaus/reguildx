@@ -203,7 +203,7 @@ typedef struct
 #pragma pack(pop)
 void he_FreeEventNow(HEEVENT *r); /* 0x56f040 */
 
-/* 0x568aa0, ends every started loan event 0x23 (he_EndEventNow) whose partner (HEEVENT.loanPartner, the other party's
+/* 0x568aa0, ends every started loan event 0x23 (he_EndEventNow) whose partner (HEEVENT.loan.partner, the other party's
    netId) is the character c: gm_ReleaseCharacter calls it before the character is released. The original's test
    of the copy marks (opts & 3) picked the active copy; a shared record is every machine's, without marks */
 
@@ -212,7 +212,7 @@ void he_EndLoansWith(AICHAR *rec) {
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_KREDIT); e != 0; e = he_NextEvent()) {
-    if (e->loanPartner == (int)c->netId)
+    if (e->loan.partner == (int)c->netId)
       he_EndEventNow(e);
   }
 }

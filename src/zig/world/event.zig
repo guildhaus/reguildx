@@ -65,6 +65,15 @@ pub const Event = extern struct {
             kinds.message_box => "message_box",
             kinds.slot_order => "slot_order",
             kinds.store_extension => "store_extension",
+            kinds.object_upgrade => "object_upgrade",
+            kinds.building_sale => "building_sale",
+            kinds.renovation => "renovation",
+            kinds.building_upgrade => "building_upgrade",
+            kinds.room_upgrade => "room_upgrade",
+            kinds.demolition => "demolition",
+            kinds.purchase_offer => "purchase_offer",
+            kinds.loan => "loan",
+            kinds.harvest => "harvest",
             kinds.history,
             kinds.production_done_news,
             kinds.wall,
@@ -79,23 +88,32 @@ pub const Event = extern struct {
 /// the kinds whose data is a variant of KindData (include/ai_types.h HE_*)
 pub const kinds = struct {
     pub const history = 0x01;
+    pub const object_upgrade = 0x02;
     pub const extraction = 0x03;
     pub const production = 0x04;
     pub const production_done_news = 0x05;
+    pub const worker_hire = 0x06;
+    pub const master_hire = 0x07;
     pub const deposit_search = 0x08;
     pub const new_deposit_search = 0x09;
     pub const occurrence_news = 0x0a;
     pub const trade = 0x0b;
     pub const build_object = 0x0c;
     pub const construction = 0x0d;
-    pub const worker_hire = 0x06;
-    pub const master_hire = 0x07;
+    pub const wall = 0x0e;
     pub const transport = 0x0f;
     pub const cart_repair = 0x10;
     pub const message_box = 0x11;
     pub const slot_order = 0x12;
     pub const store_extension = 0x13;
-    pub const wall = 0x0e;
+    pub const building_sale = 0x1b;
+    pub const renovation = 0x1c;
+    pub const building_upgrade = 0x1e;
+    pub const room_upgrade = 0x1f;
+    pub const demolition = 0x20;
+    pub const purchase_offer = 0x21;
+    pub const loan = 0x23;
+    pub const harvest = 0x28;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
 };
@@ -144,6 +162,15 @@ pub const KindData = extern union {
     message_box: MessageBox,
     slot_order: SlotOrder,
     store_extension: StoreExtension,
+    object_upgrade: ObjectUpgrade,
+    building_sale: BuildingSale,
+    renovation: Renovation,
+    building_upgrade: BuildingUpgrade,
+    room_upgrade: RoomUpgrade,
+    demolition: Demolition,
+    purchase_offer: PurchaseOffer,
+    loan: Loan,
+    harvest: Harvest,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -409,4 +436,90 @@ pub const MasterHire = extern struct {
     pad0c: [4]u8,
     /// the netId of the character hired, HE_NO_HIRE none
     hired: i32,
+};
+
+/// the replacement of a building's object by its upgrade (he_c.c he_RunObjectUpgrade); the building is the record's
+/// from_id
+pub const ObjectUpgrade = extern struct {
+    /// the upgrade's object prototype, waited for its production time
+    good: u16,
+    /// the objId of the object upgraded
+    from: i32,
+    /// the objId of the upgraded object, -1 none
+    made: i32,
+    /// nonzero: a master's character with the work order bit gets the news (the AI's upgrades)
+    notify: i32,
+};
+
+/// a building offered for sale (he_c.c he_RunBuildingSale)
+pub const BuildingSale = extern struct {
+    building: i32,
+    /// the asking price, which the buyer's money must cover
+    price: i32,
+    pad08: [4]u8,
+    /// the rounds run; a buyer is looked for from 2 on
+    rounds: i32,
+};
+
+/// the repair of a building's state (he_c.c he_RunRepair)
+pub const Renovation = extern struct {
+    building: i32,
+    /// the state points still to repair
+    points: i32,
+    pad08: [4]u8,
+    /// the planned end: 10 minutes per point, less for a higher ranked character (the panel's progress)
+    until: Clock,
+};
+
+/// the upgrade of a building to its type's next level (he_c.c he_RunUpgrade)
+pub const BuildingUpgrade = extern struct {
+    building: i32,
+};
+
+/// a room built into a building (he_c.c he_RunRoomUpgrade)
+pub const RoomUpgrade = extern struct {
+    building: i32,
+    /// the upgrade good built in
+    good: u16,
+};
+
+/// the demolition of a building (he_c.c he_RunDemolish)
+pub const Demolition = extern struct {
+    building: i32,
+};
+
+/// an offer to buy a building from its master (he_c.c he_RunBuyBuilding)
+pub const PurchaseOffer = extern struct {
+    building: i32,
+    price: i32,
+    /// the buyer's netId
+    buyer: i32,
+};
+
+/// a loan between a bank's owner and another character (he_c.c he_RunKredit)
+pub const Loan = extern struct {
+    /// the bank
+    building: i32,
+    /// the netId of the other party, between whom and the record's character the money moves
+    partner: i32,
+    amount: i32,
+    /// the term in days
+    days: i32,
+    days_left: i32,
+    /// the rate, which the law against usury checks
+    interest: i32,
+    /// the payback date, at 8:00
+    due: Clock,
+};
+
+/// a worker's harvest of a plant on a building's vegetation map (he_c.c he_RunHarvest)
+pub const Harvest = extern struct {
+    building: i32,
+    /// the worker's netId, also the spot of its cutscene
+    worker: i32,
+    pad08: [4]u8,
+    /// the plant's id on the map
+    plant: i32,
+    /// the plant's type when the harvest began: the good the character panel shows for the work
+    type: u16,
 };

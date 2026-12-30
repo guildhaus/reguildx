@@ -718,7 +718,7 @@ static void tp_Purchase(const TPSTEP *st, const char *line) {
       return;
     }
     for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, b->id); o != 0; o = he_NextEvent())
-      if (o->objUpgradeFrom == rec->objId && o->objUpgradeGood == good)
+      if (o->objectUpgrade.from == rec->objId && o->objectUpgrade.good == good)
         break;
     if (o != 0) {
       netsum_Trace("testplayer: skipped \"%s\": building %d has the goods %d on order", line, b->id, good);
@@ -2111,7 +2111,7 @@ static HEEVENT *tp_Sale(const AIBLD *b) {
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); e != 0; e = he_NextEvent())
-    if (e->bldId == b->id)
+    if (e->buildingSale.building == b->id)
       return e;
   return 0;
 }
@@ -2176,13 +2176,13 @@ static void tp_Repay(const TPSTEP *st, const char *line) {
   HEEVENT *loans[9];
   int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
 
-  if (b == 0 || gm_CreditEvents(ai_PlayerId, b, loans) == 0 || money < loans[0]->loanAmount) {
+  if (b == 0 || gm_CreditEvents(ai_PlayerId, b, loans) == 0 || money < loans[0]->loan.amount) {
     netsum_Trace("testplayer: skipped \"%s\": no loan of the player at building %d.%d that its %d money pay",
                  line, st->args[0], st->args[1], money);
     return;
   }
   netsum_Trace("testplayer: \"%s\" (bank %d, event %d, amount %d of %d money)", line, b->id, loans[0]->id,
-               loans[0]->loanAmount, money);
+               loans[0]->loan.amount, money);
   lc_RepayLoan(b, loans[0]);
 }
 
@@ -2408,7 +2408,7 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
     if (bt->treeObjects[i] == 0xffff || (ai_Goods[g].type != 2 && ai_Goods[g].type != 6) || g == 0xfd ||
         gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
       continue;
-    for (e = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id); e != 0 && e->upgradeGood != g; e = he_NextEvent())
+    for (e = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id); e != 0 && e->roomUpgrade.good != g; e = he_NextEvent())
       ;
     if (e == 0 && k-- == 0)
       good = g;

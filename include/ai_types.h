@@ -1593,7 +1593,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     } sabotage;
     struct
     { /* the room upgrade message 0x1f (lc.c ai_RoomUpgradeWindow); the event
-         keeps the words 0x54 further on (HEEVENT.bldId, upgradeGood) */
+         keeps the words 0x54 further on (HEEVENT.roomUpgrade) */
       int bld; /* 0x58, the building upgraded (AIBLD.id) */
       unsigned short
           good; /* 0x5c, the upgrade good built in (ai_Goods type 2 or 6) */

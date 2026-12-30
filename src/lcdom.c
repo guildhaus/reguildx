@@ -5696,14 +5696,14 @@ void ai_WithdrawSaleWindow(AIBLD *bld) {
 
   bldId = bld->id;
   for (ev = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); ev != 0; ev = he_NextEvent())
-    if (ev->bldId == bld->id)
+    if (ev->buildingSale.building == bld->id)
       break;
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Verkaufen_pergament");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 2);
   withdraw = d2_GetWinObj(win, 2,
                           io_PrintText(TXT_MN_GEBAEUDE_VERKAUFEN_ZURUECKZIEHEN,
-                                       bld, ev->salePrice));
+                                       bld, ev->buildingSale.price));
   d2_SetPointerSprite(0, 0);
   sv_RunFrame(0, 0x677c7);
   do {
@@ -5861,7 +5861,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
          ev = he_NextEvent()) {
       for (k = 0; k < nRows; k++) {
         d2_Objs_ptr[rows[k].pic].fillFraction = 0;
-        if (ev->upgradeGood == rows[k].good) {
+        if (ev->roomUpgrade.good == rows[k].good) {
           d2_Objs_ptr[rows[k].pic].interactive = 0;
           d2_SetObjText(rows[k].text,
                         txt_Ptrs[TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 3]);
@@ -6368,7 +6368,7 @@ void ai_BuildingWindow(AIBLD *bld) {
   if ((bld->marks & AIBLD_FL_FOR_SALE) != 0 && bld->masterId != ai_PlayerId) {
     for (saleEv = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); saleEv != 0;
          saleEv = he_NextEvent())
-      if (saleEv->bldId == bld->id)
+      if (saleEv->buildingSale.building == bld->id)
         break;
   }
   do {
@@ -6568,12 +6568,12 @@ void ai_BuildingWindow(AIBLD *bld) {
         continue;
       }
       d2_SetViewEnabled(win, 0);
-      price = saleEv->salePrice;
+      price = saleEv->buildingSale.price;
       if (gm_CharCash(&ai_Chars[ai_PlayerId]) > price) {
         txt_Format(buyText, TXT_MN_GEBAEUDE_KAUFEN, bld->masterId, bld, price);
         if (sv_MessageBox((intptr_t)buyText, 1) != 0)
           gm_SellBuilding(bld->id, ai_Chars[ai_PlayerId].netId,
-                          saleEv->salePrice, saleEv, 0);
+                          saleEv->buildingSale.price, saleEv, 0);
       }
       d2_SetViewEnabled(win, 1);
       redraw = 1;
@@ -8314,10 +8314,10 @@ int ai_OpenMoneyInfoPage(void) {
     rows[i].loan = loans[i];
     d2_WinsTbl[rows[i].child].font = 0x56;
     d2_WinsTbl[rows[i].child].ml = 0x10;
-    bank = (char *)gm_FindBuildingById(rows[i].loan->bldId);
+    bank = (char *)gm_FindBuildingById(rows[i].loan->loan.building);
     if (bank != 0)
-      io_PrintText(TXT_GELDINFO_KREDITE, bank, rows[i].loan->loanAmount,
-                   rows[i].loan->loanInterest, &rows[i].loan->loanDue);
+      io_PrintText(TXT_GELDINFO_KREDITE, bank, rows[i].loan->loan.amount,
+                   rows[i].loan->loan.interest, &rows[i].loan->loan.due);
   }
   return win;
 }

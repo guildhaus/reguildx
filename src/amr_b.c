@@ -1259,8 +1259,8 @@ found:
           ((bl->type == gb_HAUS && ok[0]) || (bl->type == gb_BUERGERHAUS && ok[1]) ||
            (bl->type == gb_VILLA && ok[2]) || (bl->type == gb_PALAZZO && ok[3]))) {
         for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j; j = he_NextEvent()) {
-          if (j->bldId == bl->id) {
-            int price = j->salePrice;
+          if (j->buildingSale.building == bl->id) {
+            int price = j->buildingSale.price;
             if (lim < price) {
               int worth = gm_EquipmentValue(bl, bl->condition);
               if ((float)(price - lim) / price <
@@ -1295,8 +1295,8 @@ found:
     for (bl = gm_BuildQuery(1, 6); o1->kind == 5 && bl; bl = gm_BuildNext()) {
       if ((unsigned char)ai_BTypesPtr[bl->type].kind == o1->ref) {
         for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j; j = he_NextEvent()) {
-          if (j->bldId == bl->id) {
-            int price = j->salePrice;
+          if (j->buildingSale.building == bl->id) {
+            int price = j->buildingSale.price;
             if (lim < price) {
               int worth = gm_EquipmentValue(bl, bl->condition);
               if ((float)(price - lim) / price <
@@ -1329,12 +1329,12 @@ int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 4)
     return 0;
   for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j != 0; j = he_NextEvent()) {
-    if (j->bldId == s1->ref)
+    if (j->buildingSale.building == s1->ref)
       break;
   }
   if (j == 0)
     return 0;
-  gm_SellBuilding(s1->ref, p->netId, j->salePrice, j, 1);
+  gm_SellBuilding(s1->ref, p->netId, j->buildingSale.price, j, 1);
   return 0x10;
 }
 /* 0x4984d0, decide callback: buy or upgrade the character's house (a building of kind 2) when it owns a building
@@ -1715,8 +1715,8 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     for (bl = gm_BuildQuery(1, 5, k); s1.kind == 0 && bl; bl = gm_BuildNext()) {
       if (ai_BTypesPtr[bl->type].level <= h && (bl->marks & AIBLD_FL_FOR_SALE)) {
         for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j; j = he_NextEvent()) {
-          if (j->bldId == bl->id) {
-            v = j->salePrice;
+          if (j->buildingSale.building == bl->id) {
+            v = j->buildingSale.price;
             if (lim < v) {
               r = gm_EquipmentValue(bl, bl->condition);
               lim = v - lim;
@@ -1757,7 +1757,7 @@ int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
     j = he_FindEvent(1, 1, s2->ref);
     if (!j)
       return 0;
-    gm_SellBuilding(s1->ref, p->netId, j->salePrice, j, 1);
+    gm_SellBuilding(s1->ref, p->netId, j->buildingSale.price, j, 1);
     return 0x13;
   }
   if (s2->kind == 4) {

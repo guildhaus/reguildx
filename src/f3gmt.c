@@ -6395,8 +6395,8 @@ int gm_CreditEvents(int c, AIBLD *bld, HEEVENT **out) {
   n = 0;
   ev = he_FindEvent(1, 0, HE_KREDIT);
   while (ev != 0 && n < 9) {
-    if (ev->loanPartner == (int)ai_Chars[c].netId && ev->stage >= 0 &&
-        (bld == 0 || ev->bldId == bld->id)) {
+    if (ev->loan.partner == (int)ai_Chars[c].netId && ev->stage >= 0 &&
+        (bld == 0 || ev->loan.building == bld->id)) {
       out[n] = ev;
       n++;
     }
@@ -6416,9 +6416,9 @@ int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, HEEVENT **out) {
   n = 0;
   ev = he_FindEvent(1, n, 0x23);
   while (ev != 0 && n < 9) {
-    bl = gm_BuildQuery(1, 1, ev->bldId);
+    bl = gm_BuildQuery(1, 1, ev->loan.building);
     if (bl != 0 && bl->owner == owner && ev->stage >= 0 && (b == 0 || b == bl) &&
-        (c == 0xffff || (int)ai_Chars[c].netId == ev->loanPartner)) {
+        (c == 0xffff || (int)ai_Chars[c].netId == ev->loan.partner)) {
       out[n++] = ev;
     }
     ev = he_NextEvent();
@@ -7242,7 +7242,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
         state = 2;
       if (state == 2) {
         for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, bl->id); o != 0; o = he_NextEvent())
-          if (o->objUpgradeFrom == ob->objId && o->objUpgradeGood == gm_TreeNodes[i].id) {
+          if (o->objectUpgrade.from == ob->objId && o->objectUpgrade.good == gm_TreeNodes[i].id) {
             state = 3;
             break;
           }
@@ -7348,7 +7348,7 @@ void gm_UpdateTechTree(AIBLD *bld, AIOBJ *item) {
               break;
       } else {
         for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, bl->id); o != 0; o = he_NextEvent())
-          if (o->objUpgradeFrom == ob->objId && o->objUpgradeGood == gm_TreeNodes[i].id)
+          if (o->objectUpgrade.from == ob->objId && o->objectUpgrade.good == gm_TreeNodes[i].id)
             break;
       }
       if (o != 0)

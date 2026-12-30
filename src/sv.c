@@ -3942,7 +3942,7 @@ void sv_RefreshPanel(void) {
       j = he_FindEvent(2, 0, HE_GEB_RENOVIEREN, 3, sv_PickedObject->id);
       if (j == 0)
         return;
-      total = (float)gm_MinutesBetween(&j->start, &j->repairUntil);
+      total = (float)gm_MinutesBetween(&j->start, &j->renovation.until);
       d2_Objs_ptr[sv_PanelBldPic].fillFraction =
           (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
       if (sv_PanelWidgets[0] == -1) {

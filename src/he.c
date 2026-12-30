@@ -758,6 +758,46 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     }
     memcpy(ev->construction.model, msg->build.path, sizeof(ev->construction.model));
     break;
+  case HE_UPGRADE_DUMMY:
+    HE_TAKE(objectUpgrade.good);
+    HE_TAKE(objectUpgrade.from);
+    HE_TAKE(objectUpgrade.notify);
+    break;
+  case HE_GEB_VERKAUFEN:
+    HE_TAKE(buildingSale.building);
+    HE_TAKE(buildingSale.price);
+    break;
+  case HE_GEB_RENOVIEREN:
+    HE_TAKE(renovation.building);
+    HE_TAKE(renovation.points);
+    break;
+  case HE_GEB_UPGRADEN:
+    HE_TAKE(buildingUpgrade.building);
+    break;
+  case HE_GEB_RAUM_UPGRADEN:
+    ev->roomUpgrade.building = msg->roomUpgrade.bld;
+    ev->roomUpgrade.good = msg->roomUpgrade.good;
+    break;
+  case HE_GEB_ABREISSEN:
+    HE_TAKE(demolition.building);
+    break;
+  case HE_GEB_KAUFANGEBOT:
+    HE_TAKE(purchaseOffer.building);
+    HE_TAKE(purchaseOffer.price);
+    HE_TAKE(purchaseOffer.buyer);
+    break;
+  case HE_KREDIT:
+    ev->loan.building = msg->credit.bld;
+    ev->loan.partner = msg->credit.from;
+    ev->loan.amount = msg->credit.amount;
+    ev->loan.days = msg->credit.term;
+    ev->loan.interest = msg->credit.interest;
+    break;
+  case HE_ERNTEN:
+    HE_TAKE(harvest.building);
+    HE_TAKE(harvest.worker);
+    HE_TAKE(harvest.plant);
+    break;
   case HE_ARBEITER_EINSTELLEN:
     ev->workerHire.title = msg->hireTitle;
     for (k = 0; k < HE_HIRE_ROWS; k++)
@@ -1286,22 +1326,22 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
     return;
   switch ((unsigned char)ev->kind) {
   case HE_GEB_VERKAUFEN:
-    b = gm_FindBuildingById(ev->bldId);
+    b = gm_FindBuildingById(ev->buildingSale.building);
     if (b != 0)
       he_CreateGfxInfo(ev, "he_muenze", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_RENOVIEREN:
-    b = gm_FindBuildingById(ev->bldId);
+    b = gm_FindBuildingById(ev->renovation.building);
     if (b != 0 && AI_BLD_VIEW(b)->object != 0)
       he_CreateGfxInfo(ev, "he_hammer_gold", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_UPGRADEN:
-    b = gm_FindBuildingById(ev->bldId);
+    b = gm_FindBuildingById(ev->buildingUpgrade.building);
     if (b != 0 && AI_BLD_VIEW(b)->object != 0)
       he_CreateGfxInfo(ev, "he_saege_hammer_gold", AI_BLD_VIEW(b)->object);
     break;
   case HE_GEB_RAUM_UPGRADEN:
-    b = gm_FindBuildingById(ev->upgradeBld);
+    b = gm_FindBuildingById(ev->roomUpgrade.building);
     if (b != 0 && AI_BLD_VIEW(b)->object != 0)
       he_CreateGfxInfo(ev, "he_plus_hammer", AI_BLD_VIEW(b)->object);
     break;
@@ -1585,11 +1625,8 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     else
       e->production.slot = HE_PRODUCTION_NONE;
     break;
-  case HE_ERNTEN:
-    e->harvestSlot = -1;
-    break;
   case HE_UPGRADE_DUMMY:
-    e->objUpgradeMade = -1;
+    e->objectUpgrade.made = -1;
     break;
   case HE_ARBEITER_EINSTELLEN:
     if (e->stage == 2)
@@ -1702,9 +1739,9 @@ static void he_DropLoadedWorkers(const HEEVENT *e) {
 static void he_DropLoadedBuildingMark(const HEEVENT *e) {
   AIBLD *b;
 
-  if (e->kind == HE_GEB_RAUM_UPGRADEN && (b = gm_FindBuildingById(e->upgradeBld)) != 0)
+  if (e->kind == HE_GEB_RAUM_UPGRADEN && (b = gm_FindBuildingById(e->roomUpgrade.building)) != 0)
     b->marks &= ~AIBLD_FL_ROOM_UPGRADE;
-  if (e->kind == HE_GEB_ABREISSEN && (b = gm_FindBuildingById(e->bldId)) != 0)
+  if (e->kind == HE_GEB_ABREISSEN && (b = gm_FindBuildingById(e->demolition.building)) != 0)
     b->marks &= ~AIBLD_FL_DEMOLISH;
 }
 

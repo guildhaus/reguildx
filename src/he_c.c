@@ -435,13 +435,13 @@ int he_NoPamphletAgainst(AICHAR *a, AICHAR *b, int *count) {
   return 1;
 }
 /* 0x553e10, the alloc handler of the object upgrade event 2: the due clock (HEEVENT.end) is now, one second later
-   with gm_AllowAll set, else after the production time (AIGOOD.workTime) of the upgrade (HEEVENT.objUpgradeGood) */
+   with gm_AllowAll set, else after the production time (AIGOOD.workTime) of the upgrade (HEEVENT.objectUpgrade.good) */
 
 void he_AllocObjectUpgrade(HEEVENT *e) {
   HEEVENT *s = e;
   AIGOOD *good;
 
-  good = (&ai_Goods[s->objUpgradeGood]);
+  good = (&ai_Goods[s->objectUpgrade.good]);
   e->end = ai_Clock;
   if (gm_AllowAll != 0)
     gm_AddTime(&e->end, 0, 0, 1);
@@ -449,10 +449,10 @@ void he_AllocObjectUpgrade(HEEVENT *e) {
     gm_AddTime(&e->end, 0, good->workTime, 0);
 }
 
-/* 0x553e90, the run handler of the object upgrade event 2 (HEEVENT.objUpgrade*; its init he_AllocObjectUpgrade sets it
-   due after the good's production time): stage 0 goes to 1; stage 1, once due, replaces the object objUpgradeFrom of
+/* 0x553e90, the run handler of the object upgrade event 2 (HEEVENT.objectUpgrade; its init he_AllocObjectUpgrade sets
+   it due after the good's production time): stage 0 goes to 1; stage 1, once due, replaces the object `from` of
    the building HEEVENT.from (cm_SendExSellObject: the upgrade, one piece, to the own player) and keeps the send slot
-   (stage 2; the port's: the object the send made, HEEVENT.objUpgradeMade, as the send applies in place); a gone
+   (stage 2; the port's: the object the send made, HEEVENT.objectUpgrade.made, as the send applies in place); a gone
    building frees the event. Stage 2 waits for the slot and its object: a grave (0x1f9 / 0x1fd / 0x201) opens a
    grave order of the size 1 / 2 / 3 for the building's owner (gv_OrderOpenSize), a 0x12d sends the message 0x2a
    to the player character; an owner of the kind 6 (a player character) gets the news 0x606 (0x60b when the
@@ -480,15 +480,16 @@ void he_RunObjectUpgrade(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objUpgradeFrom);
-    p = (AIOBJ *)cm_GetSlotValue(cm_SendExSellObject(s->objUpgradeFrom, -1, s->objUpgradeGood, 1, ai_TownSlot, 0));
-    s->objUpgradeMade = p != 0 ? p->objId : -1;
+    gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objectUpgrade.from);
+    p = (AIOBJ *)cm_GetSlotValue(
+        cm_SendExSellObject(s->objectUpgrade.from, -1, s->objectUpgrade.good, 1, ai_TownSlot, 0));
+    s->objectUpgrade.made = p != 0 ? p->objId : -1;
     e->stage = e->stage + 1;
     return;
   case 2:
     p = 0;
-    if (s->objUpgradeMade != -1)
-      gm_FindById(0, &p, 0, s->objUpgradeMade);
+    if (s->objectUpgrade.made != -1)
+      gm_FindById(0, &p, 0, s->objectUpgrade.made);
     b = gm_BuildQuery(1, 1, e->fromId);
     if (b == 0 || p == 0) {
       he_FreeEvent(e);
@@ -517,23 +518,23 @@ void he_RunObjectUpgrade(HEEVENT *e) {
       char jump[0x80];
       char name[0x80];
 
-      q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objUpgradeFrom);
-      g = (&ai_Goods[s->objUpgradeGood]);
+      q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objectUpgrade.from);
+      g = (&ai_Goods[s->objectUpgrade.good]);
       if (q != 0 && q->id != ob_AUSSEN_RAUM) {
         tid = 0x606;
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
           if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
-              s->objUpgradeNotify != 0)
+              s->objectUpgrade.notify != 0)
             tid = 0x60b;
         }
         strcpy(name, g->name);
         strupr(name);
         sprintf(jump, "ob_%s", name);
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_INNENOBJEKT_UPGRADE,
-                   b, s->objUpgradeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-        he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, tid, b->id, s->objUpgradeFrom, jump,
+                   b, s->objectUpgrade.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+        he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, tid, b->id, s->objectUpgrade.from, jump,
                            "_NACHRICHTEN_HS_53");
       } else {
         tid = 0x606;
@@ -541,11 +542,11 @@ void he_RunObjectUpgrade(HEEVENT *e) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
           if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
-              s->objUpgradeNotify != 0)
+              s->objectUpgrade.notify != 0)
             tid = 0x60b;
         }
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_AUSSENOBJEKT_UPGRADE,
-                   b, s->objUpgradeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   b, s->objectUpgrade.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         he_NoticeQuickjump(ai_Chars[b->owner].netId, e->fromId, text, 0, tid, b->id, -1, 0, "_NACHRICHTEN_HS_54");
       }
       /* the port's: the effect's mark is this machine's display state, not the shared object's flags13; the
@@ -555,7 +556,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
     }
     /* the port's: the sys message 4 (one second later) refreshed the scene on every machine; a shared run shows it
        in place, as a sys message is no shared send. The original read the sold object without a test */
-    q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objUpgradeFrom);
+    q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, s->objectUpgrade.from);
     cm_ShowBuildingScene(b->id, q != 0 ? q->objId : -1);
     he_FreeEvent(e);
   }
@@ -3377,15 +3378,15 @@ void he_RunBrawl(HEEVENT *e) {
     return;
   }
 }
-/* 0x55af70, the allocation handler of the building sale event 0x1b (HEEVENT.sale*; run handler he_RunBuildingSale):
-   due in 4 + random 3 hours; without the building for sale, or one of the kinds 0xb / 0xc / 0xd, the event is
-   freed. Else the building's marks get AIBLD_FL_FOR_SALE (cm_SendSetField) and the round counter cleared; for an
-   event shown when due (opts 2) at a building with a master, not of the type 0x27, every other player gets the news
-   0x17f4 ("_NACHRICHTEN_HS_43", the master, the building and the asking price); a building of the kind 5 whose master
-   is no player hands its object list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1).
-   The port's (docs/simulation.md, seam B): a shared kind, its alloc in the events' region on every machine, which sets
-   the mark and moves the money itself (sim_MoveBuildingMoney, the message's move), where every machine sent them and
-   they took effect when they came back: a later copy of the move could take the list's money again once it was
+/* 0x55af70, the allocation handler of the building sale event 0x1b (HEEVENT.buildingSale; run handler
+   he_RunBuildingSale): due in 4 + random 3 hours; without the building for sale, or one of the kinds 0xb / 0xc / 0xd,
+   the event is freed. Else the building's marks get AIBLD_FL_FOR_SALE (cm_SendSetField) and the round counter cleared;
+   for an event shown when due (opts 2) at a building with a master, not of the type 0x27, every other player gets the
+   news 0x17f4 ("_NACHRICHTEN_HS_43", the master, the building and the asking price); a building of the kind 5 whose
+   master is no player hands its object list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot
+   -1). The port's (docs/simulation.md, seam B): a shared kind, its alloc in the events' region on every machine, which
+   sets the mark and moves the money itself (sim_MoveBuildingMoney, the message's move), where every machine sent them
+   and they took effect when they came back: a later copy of the move could take the list's money again once it was
    refilled, a later copy of the mark set it again after a sale had cleared it. Its draw from the events' stream, its
    news notices */
 void he_AllocBuildingSale(HEEVENT *e) {
@@ -3398,7 +3399,7 @@ void he_AllocBuildingSale(HEEVENT *e) {
 
   e->end = ai_Clock;
   gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
-  b = gm_BuildQuery(1, 1, t->saleBld);
+  b = gm_BuildQuery(1, 1, t->buildingSale.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
@@ -3409,7 +3410,7 @@ void he_AllocBuildingSale(HEEVENT *e) {
     return;
   }
   b->marks |= AIBLD_FL_FOR_SALE;
-  t->saleRounds = 0;
+  t->buildingSale.rounds = 0;
   if (b->masterId != 0xffff) {
     master = &ai_Chars[b->masterId];
     if (master != 0 && b->type != gb_RAUBRITTERFESTE) {
@@ -3417,7 +3418,7 @@ void he_AllocBuildingSale(HEEVENT *e) {
         if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
             ai_Chars[i].netId != master->netId) {
           txt_Format(text, TXT_MN_GEBAEUDE_EVENT_ZU_VERKAUFEN, master->id, b,
-                     t->salePrice);
+                     t->buildingSale.price);
           he_NoticeQuickjump(ai_Chars[i].netId, -1, text, 0, 0x5ec, b->id, -1, "", "_NACHRICHTEN_HS_43");
         }
       }
@@ -3428,10 +3429,10 @@ void he_AllocBuildingSale(HEEVENT *e) {
     sim_MoveBuildingMoney(b, master->id, n);
   he_View(e)->exSlot = -1;
 }
-/* 0x55b140, the run handler of the building sale event 0x1b (HEEVENT.sale*; allocated by he_AllocBuildingSale). A shown
-   event (opts 2) waits while its cm request is pending. Stage 0, from the third round on: without the building, or one
-   of the kinds 0xb / 0xc / 0xd, the event is freed; a shown event at a building not of the type 0x27 (or of it with a
-   player for owner) rolls random 100 against 50 * price / (the building's equipment value + 256): above it the
+/* 0x55b140, the run handler of the building sale event 0x1b (HEEVENT.buildingSale; allocated by he_AllocBuildingSale).
+   A shown event (opts 2) waits while its cm request is pending. Stage 0, from the third round on: without the building,
+   or one of the kinds 0xb / 0xc / 0xd, the event is freed; a shown event at a building not of the type 0x27 (or of it
+   with a player for owner) rolls random 100 against 50 * price / (the building's equipment value + 256): above it the
    buyer's message 0x6e (the building, the price) goes to the event's character, the event is posted
    (cm_SendExSetHE -1) and the building's AIBLD_FL_FOR_SALE mark taken back; every round counts up and is due again in 4
    + random 3 hours. Stages -2 / -1 take the mark back (when the building still exists) and free the event. The port's:
@@ -3448,8 +3449,8 @@ void he_RunBuildingSale(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    if (t->saleRounds >= 2) {
-      b = gm_BuildQuery(1, 1, t->saleBld);
+    if (t->buildingSale.rounds >= 2) {
+      b = gm_BuildQuery(1, 1, t->buildingSale.building);
       if (b == 0) {
         he_FreeEvent(e);
         return;
@@ -3463,7 +3464,7 @@ void he_RunBuildingSale(HEEVENT *e) {
            (b->owner != 0xffff &&
             AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)))) {
         value = (float)gm_EquipmentValue(b, b->condition) + 256.0f;
-        chance = (float)t->salePrice / value;
+        chance = (float)t->buildingSale.price / value;
         r = util_Random(100);
         if ((float)r > chance * 50.0f) {
           memset(&msg, 0, sizeof(msg));
@@ -3472,8 +3473,8 @@ void he_RunBuildingSale(HEEVENT *e) {
           msg.flags = 1;
           msg.to = ai_Chars[e->charId].netId;
           msg.time = ai_Clock;
-          msg.arg[2] = t->saleBld;
-          msg.arg[4] = t->salePrice;
+          msg.arg[2] = t->buildingSale.building;
+          msg.arg[4] = t->buildingSale.price;
           cm_SendLongMessage(&msg);
           cm_SendExSetHE(-1, e);
           cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_FOR_SALE);
@@ -3481,13 +3482,13 @@ void he_RunBuildingSale(HEEVENT *e) {
         }
       }
     }
-    t->saleRounds++;
+    t->buildingSale.rounds++;
     e->end = ai_Clock;
     gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, t->saleBld);
+    b = gm_BuildQuery(1, 1, t->buildingSale.building);
     if (b == 0) {
       he_FreeEvent(e);
       return;
@@ -3498,7 +3499,7 @@ void he_RunBuildingSale(HEEVENT *e) {
   }
 }
 
-/* 0x55b3e0, the allocation handler of the repair event 28 (HEEVENT.repair*; run handler he_RunRepair): without the
+/* 0x55b3e0, the allocation handler of the repair event 28 (HEEVENT.renovation; run handler he_RunRepair): without the
    building the event is freed; else it is the event's place, the building's field 0x5a gets the mark 4
    (cm_SendSetField), the clocks start now, the event is due in 10 minutes, and the planned end is 10 minutes per
    point from then, times 0.4 / 0.6 / 0.8 for an event character of the rank 9 and up / 8 / 7 */
@@ -3508,7 +3509,7 @@ void he_AllocRepair(HEEVENT *e) {
   AICHAR *c;
   float f;
 
-  b = gm_BuildQuery(1, 1, r->repairBld);
+  b = gm_BuildQuery(1, 1, r->renovation.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
@@ -3519,7 +3520,7 @@ void he_AllocRepair(HEEVENT *e) {
   e->end = ai_Clock;
   e->start = ai_Clock;
   gm_AddTime(&e->end, 0, 10, 0);
-  r->repairUntil = e->end;
+  r->renovation.until = e->end;
   c = &ai_Chars[e->charId];
   if (c->titleLevel >= 9)
     f = 0.4f;
@@ -3529,13 +3530,13 @@ void he_AllocRepair(HEEVENT *e) {
     f = 0.8f;
   else
     f = 1.0f;
-  f = f * r->repairPoints * 10.0;
-  gm_AddTime(&r->repairUntil, 0, (int)f, 0);
+  f = f * r->renovation.points * 10.0;
+  gm_AddTime(&r->renovation.until, 0, (int)f, 0);
 }
-/* 0x55b530, the run handler of the repair event 28 (HEEVENT.repair*; allocated by he_AllocRepair). Stage 0: without the
-   building the event is freed; else the minutes since HEEVENT.workClock, one point per 10 (rounded), are taken off the
-   points left and added to the building's state (gm_ChangeBuildingCondition). Points left: the clocks restart and it is
-   due in 10 minutes. Done: the event's character (a player) gets the news 0x17cb with the building type's name
+/* 0x55b530, the run handler of the repair event 28 (HEEVENT.renovation; allocated by he_AllocRepair). Stage 0: without
+   the building the event is freed; else the minutes since HEEVENT.workClock, one point per 10 (rounded), are taken off
+   the points left and added to the building's state (gm_ChangeBuildingCondition). Points left: the clocks restart and
+   it is due in 10 minutes. Done: the event's character (a player) gets the news 0x17cb with the building type's name
    (the text 0x48e + 14 * type; "_NACHRICHTEN_HS_68"; the news 0x60b when the building's master is a kind 1
    character with AI_WORK_ORDER_ACTIVE, else 0x5f6) and the stage is -1. Stages -2 / -1 clear the building's 0x5a mark
    4 and free the event */
@@ -3548,13 +3549,13 @@ void he_RunRepair(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, r->repairBld);
+    b = gm_BuildQuery(1, 1, r->renovation.building);
     if (b == 0)
       break;
     n = (int)(gm_MinutesBetween(&e->workClock, &ai_Clock) * 0.1 + 0.5);
-    r->repairPoints -= n;
+    r->renovation.points -= n;
     gm_ChangeBuildingCondition(b, n);
-    if (r->repairPoints > 0) {
+    if (r->renovation.points > 0) {
       e->workClock = ai_Clock;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 10, 0);
@@ -3573,7 +3574,7 @@ void he_RunRepair(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, r->repairBld);
+    b = gm_BuildQuery(1, 1, r->renovation.building);
     if (b != 0)
       cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_REPAIR);
     break;
@@ -3615,7 +3616,7 @@ void he_AllocUpgrade(HEEVENT *e) {
 
   e->end = ai_Clock;
   e->start = ai_Clock;
-  b = gm_BuildQuery(1, 1, e->bldId);
+  b = gm_BuildQuery(1, 1, e->buildingUpgrade.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
@@ -3651,7 +3652,7 @@ void he_RunUpgrade(HEEVENT *e) {
   news = 0x5f6;
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->buildingUpgrade.building);
     if (b != 0) {
       m = gm_FindCharacterByMaster(b);
       if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
@@ -3678,7 +3679,7 @@ void he_RunUpgrade(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    at = gm_BuildQuery(1, 1, e->bldId);
+    at = gm_BuildQuery(1, 1, e->buildingUpgrade.building);
     if (at != 0)
       cm_SendSetField(at->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_UPGRADE);
     he_FreeEvent(e);
@@ -3699,7 +3700,7 @@ void he_AllocRoomUpgrade(HEEVENT *e) {
     gm_AddTime(&e->end, 0, 0, 1);
   else
     gm_AddTime(&e->end, 5, 0, 0);
-  b = gm_BuildQuery(1, 1, e->upgradeBld);
+  b = gm_BuildQuery(1, 1, e->roomUpgrade.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
@@ -3708,7 +3709,7 @@ void he_AllocRoomUpgrade(HEEVENT *e) {
   if ((b->marks & AIBLD_FL_ROOM_UPGRADE) == 0)
     cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_ROOM_UPGRADE, 0);
 }
-/* 0x55bad0, the run handler of the building event 0x1f (HEEVENT.upgradeGood; its init he_AllocRoomUpgrade sets the
+/* 0x55bad0, the run handler of the building event 0x1f (HEEVENT.roomUpgrade.good; its init he_AllocRoomUpgrade sets the
    building's 0x5a mark 0x80). Stage 0: the building (when found) makes one piece of the good for the own player
    (cm_SendExSellObject) and its mark 0x80 is cleared; stage 1: the event character gets the news 0x1c2b about the
    good's object in the building ("_NACHRICHTEN_HS_53"; 0x60b when the building is no kind 6 and its master is a
@@ -3729,21 +3730,21 @@ void he_RunRoomUpgrade(HEEVENT *e) {
   news = 0x606;
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, e->upgradeBld);
+    b = gm_BuildQuery(1, 1, e->roomUpgrade.building);
     if (b != 0) {
-      cm_SendExSellObject(b->id, -1, g->upgradeGood, 1, ai_TownSlot, 0);
+      cm_SendExSellObject(b->id, -1, g->roomUpgrade.good, 1, ai_TownSlot, 0);
       cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_ROOM_UPGRADE);
     }
     e->stage++;
     return;
   case 1:
-    b = gm_BuildQuery(1, 1, e->upgradeBld);
+    b = gm_BuildQuery(1, 1, e->roomUpgrade.building);
     if (b != 0) {
-      o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, g->upgradeGood);
+      o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, g->roomUpgrade.good);
       if (o != 0) {
         bt = &ai_BTypesPtr[b->type];
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_INNENOBJEKT_UPGRADE,
-                   b, g->upgradeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   b, g->roomUpgrade.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         if (bt->kind != gt_GEFAENGNIS) {
           m = gm_FindCharacterByMaster(b);
           if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
@@ -3761,7 +3762,7 @@ void he_RunRoomUpgrade(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, e->upgradeBld);
+    b = gm_BuildQuery(1, 1, e->roomUpgrade.building);
     if (b != 0)
       cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_ROOM_UPGRADE);
     he_FreeEvent(e);
@@ -3775,7 +3776,7 @@ void he_RunRoomUpgrade(HEEVENT *e) {
 void he_AllocDemolish(HEEVENT *e) {
   AIBLD *b;
 
-  b = gm_BuildQuery(1, 1, e->bldId);
+  b = gm_BuildQuery(1, 1, e->demolition.building);
   if (b != 0)
     cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_DEMOLISH, 0);
   e->end = ai_Clock;
@@ -3796,7 +3797,7 @@ void he_RunDemolish(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->demolition.building);
     if (b == 0)
       return;
     for (i = 0; i < 768; i++) {
@@ -3818,7 +3819,7 @@ void he_RunDemolish(HEEVENT *e) {
     e->stage++;
     return;
   case 1:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->demolition.building);
     if (b != 0 && ai_BTypesPtr[b->type].kind != gt_RATHAUS) {
       for (i = 0; i < 768; i++) {
         c = &ai_Chars[i];
@@ -3844,11 +3845,12 @@ void he_RunDemolish(HEEVENT *e) {
 void he_AllocBuyBuilding(HEEVENT *e) {
   AIBLD *b;
 
-  b = gm_FindBuildingById(e->bldId);
+  b = gm_FindBuildingById(e->purchaseOffer.building);
   /* the port's: a building another machine has and this one has not (a desynced game's), which the original
      crashed on; never in a synced game */
   if (b == 0) {
-    netsum_Trace("he: building purchase event %d: no building %d, the event is dropped", e->id, e->bldId);
+    netsum_Trace("he: building purchase event %d: no building %d, the event is dropped", e->id,
+                 e->purchaseOffer.building);
     he_FreeEvent(e);
     return;
   }
@@ -3868,7 +3870,7 @@ static void he_SellBuilding(HEEVENT *ev, AICHAR *buyer, AIBLD *b) {
   txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner, b);
   he_NoticeQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
   cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_FOR_SALE, AIBLD_FL_PURCHASE_OFFER);
-  cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId, ai_TownSlot, p->buyPrice);
+  cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId, ai_TownSlot, p->purchaseOffer.price);
   if (b->owner == b->masterId)
     cm_SendOwnership(b->id, buyer->netId, buyer->netId);
   else
@@ -3900,8 +3902,8 @@ static int he_BuildingOfferHolds(HEEVENT *ev, AICHAR *buyer, AIBLD *b) {
    "misc\EventMessagebox_NULL" with the offer 0x17e8 */
 static void he_BuildingOfferWindow(HEEVENT *ev) {
   HEEVENT *p = ev;
-  AICHAR *buyer = gm_FindChar(p->buyBuyer);
-  AIBLD *b = gm_FindBuildingById(ev->bldId);
+  AICHAR *buyer = gm_FindChar(p->purchaseOffer.buyer);
+  AIBLD *b = gm_FindBuildingById(ev->purchaseOffer.building);
 
   if (buyer == 0 || b == 0)
     return;
@@ -3909,10 +3911,10 @@ static void he_BuildingOfferWindow(HEEVENT *ev) {
   if (he_View(ev)->slot == 0)
     return;
   d2_SetForm(he_View(ev)->slot->win, 0);
-  io_PrintText(TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT, buyer->id, b, p->buyPrice);
+  io_PrintText(TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT, buyer->id, b, p->purchaseOffer.price);
 }
 
-/* 0x55bfd0, the run handler of the building purchase event 0x21 (HEEVENT.buy*: the buyer offers price for the
+/* 0x55bfd0, the run handler of the building purchase event 0x21 (HEEVENT.purchaseOffer: the buyer offers price for the
    building). Stage 0: a building whose master is a player (kind 6 / 7) opens the event box "misc\EventMessagebox_NULL"
    with the text 0x17e8 and waits for the answer (stage 1); a computer master decides once the event is due: the
    building's equipment value (gm_EquipmentValue) times (1.5 - liking * 0.01) times a factor (15; 5 for the
@@ -3936,8 +3938,8 @@ void he_RunBuyBuilding(HEEVENT *ev) {
   float factor;
   float liking;
 
-  buyer = gm_FindChar(p->buyBuyer);
-  b = gm_FindBuildingById(ev->bldId);
+  buyer = gm_FindChar(p->purchaseOffer.buyer);
+  b = gm_FindBuildingById(ev->purchaseOffer.building);
   switch (ev->stage) {
   case 0:
     if (buyer == 0 || b == 0) {
@@ -3954,8 +3956,8 @@ void he_RunBuyBuilding(HEEVENT *ev) {
     if (gm_CompareTime(&ev->end, &ai_Clock) >= 0)
       return;
     factor = 15.0f;
-    buyer = gm_FindChar(p->buyBuyer);
-    b = gm_FindBuildingById(ev->bldId);
+    buyer = gm_FindChar(p->purchaseOffer.buyer);
+    b = gm_FindBuildingById(ev->purchaseOffer.building);
     bt = &ai_BTypesPtr[b->type];
     value = gm_EquipmentValue(b, b->condition);
     if (bt->kind == gt_WOHNUNG) {
@@ -3985,7 +3987,7 @@ void he_RunBuyBuilding(HEEVENT *ev) {
         factor = 1.6f;
     }
     liking = gm_Liking(buyer->id, b->masterId, 1) * 0.01f;
-    if (p->buyPrice > (float)((1.5 - liking) * factor) * value)
+    if (p->purchaseOffer.price > (float)((1.5 - liking) * factor) * value)
       he_SellBuilding(ev, buyer, b);
     else
       he_RefuseBuildingOffer(ev, buyer, b);
@@ -4024,7 +4026,7 @@ void he_RunBuyBuilding(HEEVENT *ev) {
     return;
   }
 }
-/* 0x55c540, the allocation handler of the loan event 0x23 (HEEVENT.loan*; run handler he_RunKredit): the
+/* 0x55c540, the allocation handler of the loan event 0x23 (HEEVENT.loan; run handler he_RunKredit): the
    due clock is now, the payback date is days days from now at 8:00, daysLeft = days. A posted event (opts 2) whose
    building has a player owner (kind 6 / 7) gives the owner the news 0x18d7 (the partner, the building, amount,
    interest, days, the building's money: its object of the player's moneyGood) and reports the owner for the law
@@ -4041,29 +4043,29 @@ void he_AllocKredit(HEEVENT *e) {
   char text[0x200];
 
   e->end = ai_Clock;
-  l->loanDue = ai_Clock;
-  gm_AddTime(&l->loanDue, l->loanDays * 24, 0, 0);
-  l->loanDue.hour = 8;
-  l->loanDue.min = 0;
-  l->loanDue.sec = 0;
-  l->loanDaysLeft = l->loanDays;
-  b = gm_BuildQuery(1, 1, e->bldId);
+  l->loan.due = ai_Clock;
+  gm_AddTime(&l->loan.due, l->loan.days * 24, 0, 0);
+  l->loan.due.hour = 8;
+  l->loan.due.min = 0;
+  l->loan.due.sec = 0;
+  l->loan.daysLeft = l->loan.days;
+  b = gm_BuildQuery(1, 1, e->loan.building);
   if (b == 0)
     return;
   owner = &ai_Chars[b->owner];
-  partner = gm_FindChar(l->loanPartner);
+  partner = gm_FindChar(l->loan.partner);
   if (AICHAR_IS_HUMAN(owner->kind)) {
     cash = 0;
     o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ai_Towns[ai_TownSlot].moneyGood);
     if (o != 0)
       cash = o->count;
     txt_Format(text, TXT_MN_KREDITE_NEHMER_EVENTS_GENOMMEN, partner->id, b,
-               l->loanAmount, l->loanInterest, l->loanDays, TXT_QUARTAL, cash);
+               l->loan.amount, l->loan.interest, l->loan.days, TXT_QUARTAL, cash);
     he_NoticeQuickjump(owner->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-    gv_Accuse(0xe, l->loanInterest, owner->netId, l->loanPartner, b->id);
+    gv_Accuse(0xe, l->loan.interest, owner->netId, l->loan.partner, b->id);
   }
 }
-/* 0x55c700, the run handler of the loan event 0x23 (HEEVENT.loan*), daily while the send slot exSlot is free. Stage 0:
+/* 0x55c700, the run handler of the loan event 0x23 (HEEVENT.loan), daily while the send slot exSlot is free. Stage 0:
    a posted event (opts 2) charges the interest (interest % of amount): without the partner the building's owner gets
    the news 0x18e7 and the event goes to the cm (cm_SendExSetHE); a partner short of goods value pays by
    ai_LiquidateAssets (the news 0x18e8, shown to the partner when the owner is a player), else by
@@ -4089,17 +4091,17 @@ void he_RunKredit(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->loan.building);
     if (b != 0) {
-      partner = gm_FindChar(l->loanPartner);
+      partner = gm_FindChar(l->loan.partner);
       owner = &ai_Chars[b->owner];
       if (partner == 0) {
-        txt_Format(text, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loanAmount);
+        txt_Format(text, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loan.amount);
         he_Notice(owner->netId, -1, text, 0, 0x5ff, 0);
         cm_SendExSetHE(-1, e);
         return;
       }
-      due = l->loanAmount * (l->loanInterest * 0.01);
+      due = l->loan.amount * (l->loan.interest * 0.01);
       value = gm_CharCash(partner);
       if (value < due) {
         n = (int)due;
@@ -4107,45 +4109,45 @@ void he_RunKredit(HEEVENT *e) {
         paid = ai_LiquidateAssets(b->id, partner, n, text2);
         cm_SendRoundInterest(b, paid); /* the port's: on every machine (cm.c) */
         if (AICHAR_IS_HUMAN(owner->kind))
-          he_Notice(l->loanPartner, -1, text2, 0, 0x5ff, 0);
+          he_Notice(l->loan.partner, -1, text2, 0, 0x5ff, 0);
       } else {
-        cm_SendMoveGoodsUnchecked(b->id, l->loanPartner, ai_TownSlot, (int)due);
+        cm_SendMoveGoodsUnchecked(b->id, l->loan.partner, ai_TownSlot, (int)due);
         cm_SendRoundInterest(b, (int)due); /* the port's: on every machine (cm.c) */
       }
     } else {
-      sprintf(dbg, "he_RunKredit(): Could not find GebaeudeId '%i'", e->bldId);
+      sprintf(dbg, "he_RunKredit(): Could not find GebaeudeId '%i'", e->loan.building);
       he_FreeEvent(e);
       return;
     }
-    if (--l->loanDaysLeft >= 0)
+    if (--l->loan.daysLeft >= 0)
       return;
     owner = &ai_Chars[b->owner];
     value = gm_CharCash(partner);
-    if (value < l->loanAmount)
-      txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_PFAENDUNG, l->loanAmount);
+    if (value < l->loan.amount)
+      txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_PFAENDUNG, l->loan.amount);
     else
-      txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_FAELLIG, l->loanAmount);
-    ai_LiquidateAssets(b->id, partner, l->loanAmount, text);
-    if (value < l->loanAmount)
-      he_Notice(l->loanPartner, -1, text, 0, 0x5ff, "_NACHRICHTEN_HS_69");
+      txt_Format(text, TXT_MN_KREDITE_EVENTS_KREDIT_FAELLIG, l->loan.amount);
+    ai_LiquidateAssets(b->id, partner, l->loan.amount, text);
+    if (value < l->loan.amount)
+      he_Notice(l->loan.partner, -1, text, 0, 0x5ff, "_NACHRICHTEN_HS_69");
     else
-      he_Notice(l->loanPartner, -1, text, 0, 0x5ff, "");
+      he_Notice(l->loan.partner, -1, text, 0, 0x5ff, "");
     if (AICHAR_IS_HUMAN(owner->kind)) {
-      txt_Format(text2, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, partner->id, b, l->loanAmount);
+      txt_Format(text2, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, partner->id, b, l->loan.amount);
       he_Notice(owner->netId, -1, text2, 0, 0x5ff, 0);
     }
     he_FreeEvent(e);
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->loan.building);
     if (b != 0) {
-      partner = gm_FindChar(l->loanPartner);
+      partner = gm_FindChar(l->loan.partner);
       owner = &ai_Chars[b->owner];
       /* a dead partner whose body is kept (gm_KillSpieler mode 0) is found as well: the original told the owner
          only of a removed one (0x55ca95), so the death of a kept one freed his loan unsaid */
       if (partner == 0 || partner->kind == AICHAR_DEAD) {
-        txt_Format(text2, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loanAmount);
+        txt_Format(text2, TXT_MN_KREDITE_EVENTS_NEHMER_TOT, l->loan.amount);
         he_Notice(owner->netId, -1, text2, 0, 0x5ff, 0);
       }
     }
@@ -4478,11 +4480,11 @@ void he_RunMoneyMessenger(HEEVENT *e) {
     break;
   }
 }
-/* 0x55d490, the allocation handler of the harvest event: due in a second, stage 0; the building harvestBld, its plant
-   harvestPlant and the worker harvestWorker. A plant missing or held by another event (fallId) lets the worker leave
+/* 0x55d490, the allocation handler of the harvest event: due in a second, stage 0; the building, its plant
+   and the worker (HEEVENT.harvest). A plant missing or held by another event (fallId) lets the worker leave
    the building's group and frees the record, as does a missing worker or one already harvesting (job kind 0x28).
    Else the worker joins the group at the building's object 0xfd, the plant is taken under the event's id
-   (cm_SetPlant, fall 1; its send slot to harvestSlot, the port's -1: the send applies in place), no script runs yet
+   (cm_SetPlant, fall 1; the original kept its send slot, the port's send applies in place), no script runs yet
    and the plant's type is noted */
 void he_AllocHarvest(HEEVENT *e) {
   AIBLD *b;
@@ -4493,14 +4495,14 @@ void he_AllocHarvest(HEEVENT *e) {
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 0, 1);
   e->stage = 0;
-  b = gm_BuildQuery(1, 1, e->harvestBld);
+  b = gm_BuildQuery(1, 1, e->harvest.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
   }
   plants = veg_Plants(b);
-  pl = veg_FindPlantId(plants, e->harvestPlant);
-  c = gm_FindChar(e->harvestWorker);
+  pl = veg_FindPlantId(plants, e->harvest.plant);
+  c = gm_FindChar(e->harvest.worker);
   if (pl == 0 || pl->fallId != -1) {
     if (c != 0)
       he_ErrandMoveOut(e, c);
@@ -4513,15 +4515,14 @@ void he_AllocHarvest(HEEVENT *e) {
   }
   o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
   he_MoveToGroup(e, b, o, c->id);
-  cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->tree, 1, e->id);
-  e->harvestSlot = -1;
-  e->harvestType = pl->tree;
+  cm_SetPlant(e->harvest.building, pl->x, pl->z, pl->tree, 1, e->id);
+  e->harvest.type = pl->tree;
   he_View(e)->harvestScript = -1;
 }
-/* 0x55d5c0, the run handler of the harvest event, by its stage (the jump table 0x55dbc0 after the code): the building
-   harvestBld, its plant harvestPlant and the worker harvestWorker; a missing plant or one another event holds (fallId)
+/* 0x55d5c0, the run handler of the harvest event, by its stage (the jump table 0x55dbc0 after the code): the
+   building, its plant and the worker (HEEVENT.harvest); a missing plant or one another event holds (fallId)
    lets the worker leave the building's group (0x524260) and frees the record. Stage 0 waits for the plant message slot
-   (the port's: none, harvestSlot -1), then where this machine shows the building's scene plays the cutscene
+   (the port's: none), then where this machine shows the building's scene plays the cutscene
    "Ernten_start_<tree>" ("%slocations/<type>/<script>_<type>.esc" at the spot "sp_<worker>", the worker's scene
    character runs it; harvestScript is each machine's own, he.h HEEVENTVIEW), else drops the slot; due in a
    second. Stage 1: due in the plant's state x the goods' work time / 4 minutes. Stage 2 stops the script and plays
@@ -4549,14 +4550,14 @@ void he_RunHarvest(HEEVENT *e) {
   char path[0x80];
   char name[0x80];
 
-  b = gm_BuildQuery(1, 1, e->harvestBld);
+  b = gm_BuildQuery(1, 1, e->harvest.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
   }
   plants = veg_Plants(b);
-  pl = veg_FindPlantId(plants, e->harvestPlant);
-  c = gm_FindChar(e->harvestWorker);
+  pl = veg_FindPlantId(plants, e->harvest.plant);
+  c = gm_FindChar(e->harvest.worker);
   if (pl == 0 || c == 0 || (pl->fallId != -1 && pl->fallId != e->id)) {
     if (c != 0)
       he_ErrandMoveOut(e, c);
@@ -4577,20 +4578,18 @@ void he_RunHarvest(HEEVENT *e) {
               bt->name);
       if (vfs_FindFile(path, vfs_Root, &dir) != 0 &&
           (sc = evt_LoadScript(path)) != 0) {
-        sprintf(spot, "sp_%i", e->harvestWorker);
+        sprintf(spot, "sp_%i", e->harvest.worker);
         evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
         ch->scriptId = sc->id;
         he_View(e)->harvestScript = sc->id;
       }
-    } else
-      e->harvestSlot = -1;
+    }
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0, 1);
     e->stage++;
     break;
   case 1:
-    e->harvestSlot = -1;
     g = (&ai_Goods[pl->tree]);
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, (int)(pl->growth * g->workTime * 0.25), 0);
@@ -4607,7 +4606,7 @@ void he_RunHarvest(HEEVENT *e) {
               bt->name);
       if (vfs_FindFile(path, vfs_Root, &dir) != 0 &&
           (sc = evt_LoadScript(path)) != 0) {
-        sprintf(spot, "sp_%i", e->harvestWorker);
+        sprintf(spot, "sp_%i", e->harvest.worker);
         evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
         ch->scriptId = sc->id;
@@ -4623,14 +4622,14 @@ void he_RunHarvest(HEEVENT *e) {
        plant as it was. Applied in place, the clear leaves state -1 and type 0. */
     cut = *pl;
     pl = &cut;
-    cm_SetPlant(e->harvestBld, pl->x, pl->z, 0, 0, -1);
+    cm_SetPlant(e->harvest.building, pl->x, pl->z, 0, 0, -1);
     store = gm_Query(AI_BLD_OBJECTS(b), 2, 0, ob_LAGERFLAECHE, 6);
     if (store != 0)
       cm_SendExSellObject(store->objId, -1, pl->tree, 1 << (pl->growth - 1),
                           ai_TownSlot, 0);
     ripe = 0;
     for (i = 0; i < 0x40; i++) {
-      if (plants[i].growth != -1 && plants[i].id != e->harvestPlant &&
+      if (plants[i].growth != -1 && plants[i].id != e->harvest.plant &&
           plants[i].growth >= pl->growth && pl->tree == plants[i].tree &&
           pl->x < t->size + plants[i].x + 2 &&
           pl->x > plants[i].x - (size = t->size) - 2 &&
@@ -4650,7 +4649,7 @@ void he_RunHarvest(HEEVENT *e) {
       m.arg[0] = b->id;
       m.reserved14 = 0;
       m.arg[3] = i;
-      m.arg[1] = e->harvestWorker;
+      m.arg[1] = e->harvest.worker;
       m.flags = 1;
       cm_SendLongMessage(&m);
     }
@@ -4659,7 +4658,7 @@ void he_RunHarvest(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->tree, 0, e->id);
+    cm_SetPlant(e->harvest.building, pl->x, pl->z, pl->tree, 0, e->id);
     he_FreeEvent(e);
     return;
   }
@@ -9051,7 +9050,7 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_ERNTEN, he_AllocHarvest, he_RunHarvest) != 0)
     return 1;
-  sv_RegisterActivity(40, 0, 1, 1279, AI_FIELD(HEEVENT, harvestType));
+  sv_RegisterActivity(40, 0, 1, 1279, AI_FIELD(HEEVENT, harvest.type));
   if (he_SetEventHandlers(HE_ENTLASSEN, he_AllocDueInOne, he_RunDismissal) != 0)
     return 1;
   if (he_SetEventHandlers(HE_BEFOERDERN, he_AllocPromotion, he_RunPromotion) != 0)
