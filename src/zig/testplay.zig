@@ -202,7 +202,7 @@
 //!                                  their life: the guards' fight (G28REC.fight.flags 4), whose end pays the bounty
 //!                                  for the dead and moves those standing out of their building
 //!   LOSSFIGHT <a> <d>              HOSTFIGHT's fight, its fighters marked as having fought with a sure weapon loss
-//!                                  (AICHAR.b1c5 10): computers' fight decided at once takes their weapons
+//!                                  (AICHAR.weaponWear 10): computers' fight decided at once takes their weapons
 //!   BOMBFIGHT <a> <d>              HOSTFIGHT's fight, its first guard's weapons given up for a thrown bomb (a pot,
 //!                                  ob_TOPFGRANATE) for good, which he throws at the defenders in a computer's attack
 //!                                  (cmfight.c cm_ThrowGrenade, cm_UpdateGrenades: the crater in the fight's floor)

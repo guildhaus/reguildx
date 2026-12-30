@@ -781,10 +781,10 @@ int ai_UseGoodCureAilment(AICHAR *ch, G8USE *use) {
 /* 0x5d0780, the use callback of the Domizil good 0x161 (reached through its table entry +0x14): picks the target
    building, for a player (kind 6) on the town map (ai_MapPick with the prompt 0x9b, the class filter 0x90010,
    kind 4), else the building use->target; none -> 0. Every character in that building (AICHAR.workplace) has its
-   b1c5 halved, rounded up, sent as a field delta. Returns 1. (am.c's AI uses the good where the workers' b1c5
-   averages at least 6; what b1c5 means is not known.) */
+   weaponWear halved, rounded up, sent as a field delta. Returns 1. (am.c's AI uses the good where the workers'
+   weaponWear averages at least 6.) */
 
-int ai_UseGoodHalveWorkerValue(AICHAR *ch, G8USE *use) {
+int ai_UseGoodWhetstone(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   unsigned char value;
@@ -814,10 +814,10 @@ int ai_UseGoodHalveWorkerValue(AICHAR *ch, G8USE *use) {
   }
   for (i = 0; i < 0x300; i++) {
     if (ai_Chars[i].workplace == bld) {
-      value = ai_Chars[i].b1c5 % 2 + ai_Chars[i].b1c5 / 2;
+      value = ai_Chars[i].weaponWear % 2 + ai_Chars[i].weaponWear / 2;
       cm_BeginFieldBlock(&ai_Chars[i], ai_Chars[i].netId);
       cm_AddFieldDelta(
-          1, 1, (unsigned short)((char *)&ai_Chars[i].b1c5 - cm_FieldObject),
+          1, 1, (unsigned short)((char *)&ai_Chars[i].weaponWear - cm_FieldObject),
           &value);
       cm_SendFieldDeltas();
     }

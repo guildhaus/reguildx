@@ -3023,11 +3023,11 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       gm_AddObjekt(r1->netId, ai_Towns[m->sell.town].moneyGood,
                    m->sell.count * m->sell.price);
       if (ys != 0 && ys->id == ob_IMPORTLAGER)
-        r1->v1a4 += m->sell.count * m->sell.price;
+        r1->kontorTradeReverse += m->sell.count * m->sell.price;
       else if (ys != 0 && ys->id == ob_EXPORTLAGER)
-        r1->v1a0 += m->sell.count * m->sell.price;
+        r1->kontorTrade += m->sell.count * m->sell.price;
       else
-        r1->wage += m->sell.count * m->sell.price;
+        r1->earnings += m->sell.count * m->sell.price;
     }
   }
   if (m->sell.buyer != -1) {
@@ -3066,11 +3066,11 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       gm_TakeObjekt(r2->netId, ai_Towns[m->sell.town].moneyGood,
                     m->sell.count * m->sell.price);
       if (y2 != 0 && y2->id == ob_IMPORTLAGER)
-        r2->v1a0 += m->sell.count * m->sell.price;
+        r2->kontorTrade += m->sell.count * m->sell.price;
       else if (y2 != 0 && y2->id == ob_EXPORTLAGER)
-        r2->v1a4 += m->sell.count * m->sell.price;
+        r2->kontorTradeReverse += m->sell.count * m->sell.price;
       else
-        r2->spent198 += m->sell.count * m->sell.price;
+        r2->goodsBought += m->sell.count * m->sell.price;
     }
   }
   if (ys != 0 && (ys->id == ob_LAGERFLAECHE || ys->id == ob_LAGERFLAECHE_ALLGEMEIN) && r1 != 0 &&

@@ -4599,8 +4599,8 @@ int gm_HasAdultRelative(AICHAR *c, int *n) {
    head name and picture copied from a when the sex is the same, else looked up for b's sex and title), b's slot
    gets a's old record under b's id and netId as a kind 9 character. The inventories are re-pointed at the new
    netIds, a and b are swapped in every character's relatives, the kind 9 goods of a's old inventory are added to
-   a, a's worth is put into v1a8 and b's slot is removed (gm_KillSpieler). Returns a's slot, -1 / -2 when a / b
-   is unknown */
+   a, a's worth is put into its inheritance and b's slot is removed (gm_KillSpieler). Returns a's slot, -1 / -2 when a /
+   b is unknown */
 
 unsigned gm_TakeOverCharacter(int a, int b) {
   AICHAR *ca, *cb;
@@ -4691,7 +4691,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
     if (o->id != 0 && ai_Goods[o->id].type == 9)
       gm_AddObjekt(newA.netId, o->id, o->count);
   }
-  ai_Chars[sa].v1a8 = worth;
+  ai_Chars[sa].inheritance = worth;
   ai_Chars[sa].actionPoints = 4;
   ai_Chars[sa].flags1c8 = 0;
   gm_KillSpieler(oldA.id, 0);
@@ -4718,7 +4718,7 @@ static void gm_EstateNews(int pid, char *text, int tflags, int news, char *text2
    (1, 4, id)) goes to the heir (cm_SendOwnership; class 2 to the player), and when the player inherits a building
    (class not 2, not AIBLD_FL_UNBUILT) the message 0x1b (its value gm_EquipmentValue) and to every character living
    in it a message 0x31 are sent; a heir other than the player gets dead's money (gm_CharSumAmounts,
-   cm_SendMoveGoods), dead's worth in its field 0x1a8 and, for a building taken over and a heir of kind 3 / 8 / 9,
+   cm_SendMoveGoods), dead's worth added to its inheritance and, for a building taken over and a heir of kind 3 / 8 / 9,
    the kind 4 (5 when dead was of kind 5). The news: a heir that is not a player (kind 6 / 7) leads to news 0x1c4d
    to every other player when dead was a player (or kind 5) and the player inherits, else news 0x1c4e to the first
    player who has dead among its relatives; a player heir gets 0x1c4a with the list of the buildings (0x1c4b, at
@@ -4787,7 +4787,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
     cm_SendMoveGoods(heir->netId, -1, ai_TownSlot, k);
     k = gm_GetWorth(dead->id);
     cm_BeginFieldBlock(heir, heir->netId);
-    cm_AddFieldValues(4, 1, (char *)&heir->v1a8 - cm_FieldObject, &k);
+    cm_AddFieldValues(4, 1, (char *)&heir->inheritance - cm_FieldObject, &k);
     if (taken && (heir->kind == AICHAR_CITIZEN || heir->kind == AICHAR_CHILD || heir->kind == 9))
       cm_AddFieldDelta(1, 1, (char *)&heir->kind - cm_FieldObject, &kind);
     cm_SendFieldDeltas();
@@ -4928,33 +4928,34 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
   cm_SendMoveGoods(c->netId, -1, ai_TownSlot,
                    gm_PlayerFactor(0x5dc, ai_TownSlot));
   if (flag != 0) {
-    char health, skill, b1b0, b1b1;
-    int none, age, v194, v198, wage, v1a0, v1a4, v1a8, healthOffset, deathYear;
+    char health, skill, handoutChance, heldRounds;
+    int none, age, actionPoints, goodsBought, earnings, kontorTrade, kontorTradeReverse, inheritance;
+    int healthOffset, deathYear;
 
     health = 100;
     age = 0x10;
-    v194 = 3;
-    v198 = 0;
-    wage = 0;
-    v1a0 = 0;
-    v1a4 = 0;
-    v1a8 = 0;
-    b1b0 = 0;
-    b1b1 = 0;
+    actionPoints = 3;
+    goodsBought = 0;
+    earnings = 0;
+    kontorTrade = 0;
+    kontorTradeReverse = 0;
+    inheritance = 0;
+    handoutChance = 0;
+    heldRounds = 0;
     none = -1;
     healthOffset = 0;
     deathYear = 0;
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldDelta(1, 1, (char *)&c->lifeState - cm_FieldObject, &health);
     cm_AddFieldDelta(2, 1, (char *)&c->age - cm_FieldObject, &age);
-    cm_AddFieldDelta(4, 1, (char *)&c->actionPoints - cm_FieldObject, &v194);
-    cm_AddFieldDelta(4, 1, (char *)&c->spent198 - cm_FieldObject, &v198);
-    cm_AddFieldDelta(4, 1, (char *)&c->wage - cm_FieldObject, &wage);
-    cm_AddFieldDelta(4, 1, (char *)&c->v1a0 - cm_FieldObject, &v1a0);
-    cm_AddFieldDelta(4, 1, (char *)&c->v1a4 - cm_FieldObject, &v1a4);
-    cm_AddFieldDelta(4, 1, (char *)&c->v1a8 - cm_FieldObject, &v1a8);
-    cm_AddFieldDelta(1, 1, (char *)&c->b1b0 - cm_FieldObject, &b1b0);
-    cm_AddFieldDelta(1, 1, (char *)&c->heldRounds - cm_FieldObject, &b1b1);
+    cm_AddFieldDelta(4, 1, (char *)&c->actionPoints - cm_FieldObject, &actionPoints);
+    cm_AddFieldDelta(4, 1, (char *)&c->goodsBought - cm_FieldObject, &goodsBought);
+    cm_AddFieldDelta(4, 1, (char *)&c->earnings - cm_FieldObject, &earnings);
+    cm_AddFieldDelta(4, 1, (char *)&c->kontorTrade - cm_FieldObject, &kontorTrade);
+    cm_AddFieldDelta(4, 1, (char *)&c->kontorTradeReverse - cm_FieldObject, &kontorTradeReverse);
+    cm_AddFieldDelta(4, 1, (char *)&c->inheritance - cm_FieldObject, &inheritance);
+    cm_AddFieldDelta(1, 1, (char *)&c->handoutChance - cm_FieldObject, &handoutChance);
+    cm_AddFieldDelta(1, 1, (char *)&c->heldRounds - cm_FieldObject, &heldRounds);
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, ORD_F1C8_ANEW, 0);
     cm_SendFieldDeltas();
     cm_BeginFieldBlock(c, c->netId);
@@ -5208,7 +5209,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   }
   c->titleLevel = (c->officeKind != 0) + 1;
   if (type != 6 && type != 7 && type < 10)
-    c->b1b0 = (unsigned char)util_Random(8);
+    c->handoutChance = (unsigned char)util_Random(8);
   if (a8 == 2)
     c->sex = (unsigned char)util_Random(2);
   else

@@ -8614,7 +8614,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use);
 int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use);
 int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use);
 int ai_UseGoodCureAilment(AICHAR *ch, G8USE *use);
-int ai_UseGoodHalveWorkerValue(AICHAR *ch, G8USE *use);
+int ai_UseGoodWhetstone(AICHAR *ch, G8USE *use);
 int ai_TrialStep1(AICHAR *ch, G8USE *use);
 int ai_TrialStep3(AICHAR *ch, G8USE *use);
 int ai_TrialStep4(AICHAR *ch, G8USE *use);
@@ -8670,7 +8670,7 @@ G9DOMIZIL ai_DomizilTable[0x42] = {  /* 0x62c420, the 0x42 entries of 0x1c: id +
     { ob_SCHUTZKREUZ, 4320, -1, 2.5f, 0x00000000, ai_UseGoodTributeClaim, TXT_OBJ_ANWENDUNG_SCHUTZKREUZ_ERKLAERUNG, { 1, 0 } },
     { ob_KAMM, 7200, -1, 2.5f, 0x00000000, 0, TXT_OBJ_ANWENDUNG_KAMM_ERKLAERUNG, { 2, 0 } },
     { ob_STAB_DES_EDELMANNS, 5760, -1, 2.5f, 0x00000000, 0, TXT_OBJ_ANWENDUNG_STAB_DES_EDELMANNS_ERKLAERUNG, { 3, 0 } },
-    { ob_SCHLEIFSTEIN, 0, -1, 2.0f, 0x00000001, ai_UseGoodHalveWorkerValue, TXT_OBJ_ANWENDUNG_SCHLEIFSTEIN_ERKLAERUNG, { 1, 0 } },
+    { ob_SCHLEIFSTEIN, 0, -1, 2.0f, 0x00000001, ai_UseGoodWhetstone, TXT_OBJ_ANWENDUNG_SCHLEIFSTEIN_ERKLAERUNG, { 1, 0 } },
     { ob_STEINKREISEL, 0, -1, 1.0f, 0x00000002, ai_TrialStep1, TXT_OBJ_ANWENDUNG_STEINKREISEL_ERKLAERUNG, { 1, 0 } },
     { ob_STEINSOLDAT, 0, -1, 1.0f, 0x00000004, ai_TrialStep3, TXT_OBJ_ANWENDUNG_STEINSOLDAT_ERKLAERUNG, { 2, 0 } },
     { ob_SCHIEFERTAFEL, 0, -1, 1.0f, 0x00000008, ai_TrialStep4, TXT_OBJ_ANWENDUNG_SCHIEFERTAFEL_ERKLAERUNG, { 2, 0 } },

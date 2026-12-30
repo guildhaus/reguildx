@@ -2548,10 +2548,10 @@ static int tp_Guards(int *ids) {
 }
 
 /* the forced fight's variants: in the mountain pass, no building at stake (FIGHT, HOSTFIGHT), its fighters having
-   fought, sure to lose their weapons when it ends (LOSSFIGHT: cmfight.c cm_FightWeaponLoss, AICHAR.b1c5 10 in 10), on a
-   building (G28REC.fight.flags 2) without defenders, which its attackers take at once (CAPTURE, AICAPTURE), and the
-   pass's fight from the guards' building, which makes it theirs, against defenders wounded to a twentieth of their
-   life (GUARDFIGHT), and HOSTFIGHT's with its first guard armed with a pot alone, which he throws (BOMBFIGHT) */
+   fought, sure to lose their weapons when it ends (LOSSFIGHT: cmfight.c cm_FightWeaponLoss, AICHAR.weaponWear 10 in
+   10), on a building (G28REC.fight.flags 2) without defenders, which its attackers take at once (CAPTURE, AICAPTURE),
+   and the pass's fight from the guards' building, which makes it theirs, against defenders wounded to a twentieth of
+   their life (GUARDFIGHT), and HOSTFIGHT's with its first guard armed with a pot alone, which he throws (BOMBFIGHT) */
 enum { TP_FIGHT_PLAIN, TP_FIGHT_WORN, TP_FIGHT_CAPTURE, TP_FIGHT_GUARDS, TP_FIGHT_BOMBS };
 /* the choices the test player makes in CAPTURE's end dialogs (cm_MessageBox's value), by their target building's
    id, the last first */
@@ -2633,7 +2633,7 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
       }
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, b1c5), &sure);
+      cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, weaponWear), &sure);
       cm_SendFieldValues();
     }
   }

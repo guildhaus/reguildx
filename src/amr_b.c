@@ -2273,7 +2273,7 @@ int ai_ExecuteSaveAps(AICHAR *p, AIARG *s1, AIARG *s2) {
   return 0x1a;
 }
 /* 0x49a390, decide callback of "UseObject (Military)" (0x1b): for one of the character's buildings of the kinds in
-   mask 0x90010 (ai_PickActionBuilding) whose workers average at least 6 - a random 0..3 in AICHAR.b1c5, the good
+   mask 0x90010 (ai_PickActionBuilding) whose workers average at least 6 - a random 0..3 in AICHAR.weaponWear, the good
    0x161: with fewer than six goods and none usable, the sub-action 0x1c to get it from the character (weight
    0.05; k is a or 0x1c, and only a = 0 gets this far), else with a usable one the action 0x1b on it (o1 kind 1,
    its inventory entry; o2 the building) */
@@ -2306,7 +2306,7 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].workplace == b) {
       n++;
-      sum += ai_Chars[i].b1c5;
+      sum += ai_Chars[i].weaponWear;
     }
   }
   if (util_Random(4) + (float)sum / n < 6.0f)

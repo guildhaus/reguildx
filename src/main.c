@@ -3381,7 +3381,7 @@ void main_CloseRoundFigures(void) {
     if (done & (1u << slot))
       continue;
     done |= 1u << slot;
-    fin->missionMoney[AI_MISSION_MONEY_TRADE] += ai_Chars[i].v1a0 + ai_Chars[i].v1a4;
+    fin->missionMoney[AI_MISSION_MONEY_TRADE] += ai_Chars[i].kontorTrade + ai_Chars[i].kontorTradeReverse;
     if (i == ai_PlayerId)
       main_ReportFigures = *fin;
     fin->missionMoney[AI_MISSION_MONEY_THEFT] += fin->gangTakings + fin->burglaryTakings;
@@ -3777,12 +3777,12 @@ void main_RoundReport(void) {
     d2_SetForm(win, 1);
     io_PrintText(TXT_AR_2_UEBERSCHRIFT);
     /* the character's own money: wage in, goods bought out */
-    cash = ai_Chars[ai_PlayerId].wage - ai_Chars[ai_PlayerId].spent198;
-    income = ai_Chars[ai_PlayerId].wage - ai_Chars[ai_PlayerId].spent198;
-    if (ai_Chars[ai_PlayerId].wage != 0)
-      io_PrintText(TXT_AR_2_PUNKTE_VERKAUF, ai_Chars[ai_PlayerId].wage);
-    if (ai_Chars[ai_PlayerId].spent198 != 0)
-      io_PrintText(TXT_AR_2_PUNKTE_EINKAUF, ai_Chars[ai_PlayerId].spent198);
+    cash = ai_Chars[ai_PlayerId].earnings - ai_Chars[ai_PlayerId].goodsBought;
+    income = ai_Chars[ai_PlayerId].earnings - ai_Chars[ai_PlayerId].goodsBought;
+    if (ai_Chars[ai_PlayerId].earnings != 0)
+      io_PrintText(TXT_AR_2_PUNKTE_VERKAUF, ai_Chars[ai_PlayerId].earnings);
+    if (ai_Chars[ai_PlayerId].goodsBought != 0)
+      io_PrintText(TXT_AR_2_PUNKTE_EINKAUF, ai_Chars[ai_PlayerId].goodsBought);
     /* the round's record: the costs, then the incomes (the port's: as the day end took them) */
     fig = &main_ReportFigures;
     if (fig->upgradeSpent != 0) {
@@ -4307,7 +4307,7 @@ void main_SettleRound(unsigned short pl) {
                   cm_SendRelations(ai_Chars[pl].netId, q->netId, rel, 0);
                 }
                 cm_BeginFieldBlock(q, q->netId);
-                cm_AddFieldDelta(4, 1, 0x19c, &wage);
+                cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, earnings), &wage);
                 cm_SendFieldDeltas();
                 m = before + rel;
                 if (m < -0x1a) {
@@ -4369,7 +4369,7 @@ void main_SettleRound(unsigned short pl) {
               cm_SendMoveGoodsUnchecked(ai_Chars[w].netId, ai_Chars[pl].netId,
                                         ai_TownSlot, wage2);
               cm_BeginFieldBlock(q, q->netId);
-              cm_AddFieldDelta(4, 1, 0x19c, &wage2);
+              cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, earnings), &wage2);
               cm_SendFieldDeltas();
             }
           }

@@ -489,21 +489,22 @@ int cm_FightOutcome(int slot, int *head, const int **health, const int **lost) {
   *lost = o->lost;
   return 1;
 }
-/* 0x4cdb80, after a fight, of a character c with the flag 0x20000000: with the chance c->b1c5 in 10 its weapons are
-   taken (cm_DiscardWeapons), b1c5 is negated and the owner of its building (a character of kind 6 / 7) gets the news
-   0x1bca naming the weapon; returns 1. Else b1c5 becomes 1, the flag is cleared; returns 0. The port's: in place on
-   every machine, the news a notice; the weapon is named before it goes, which the original's message left */
+/* 0x4cdb80, after a fight, of a character c with the flag 0x20000000: with the chance c->weaponWear in 10 its
+   weapons are taken (cm_DiscardWeapons), weaponWear is cleared and the owner of its building (a character of kind 6 /
+   7) gets the news 0x1bca naming the weapon; returns 1. Else weaponWear grows by 1, the flag is cleared; returns 0. The
+   port's: in place on every machine, the news a notice; the weapon is named before it goes, which the original's
+   message left */
 
 char cm_FightWeaponLoss(AICHAR *ch) {
   char buf[0x800];
-  char v = 1; /* the value sent for b1c5: 1, or the negated chance */
+  char v = 1; /* the value added to weaponWear: 1, or the negated chance */
   char neg;
   AICHAR *c = ch;
   AICHAR *owner;
   AIWEAPON *w;
 
   if (c != 0 && (c->flags1c8 & AI_CHF_FOUGHT) != 0) {
-    neg = c->b1c5;
+    neg = c->weaponWear;
     if (cm_LossRandom(10) < (unsigned char)neg) {
       v = -neg;
       if (cm_Outcome.party != -1 && cm_Outcome.nLost < 32)
@@ -511,7 +512,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
       w = cm_CharWeapon(c);
       cm_DiscardWeapons(c);
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldValues(1, 1, (char *)&c->b1c5 - cm_FieldObject, &v);
+      cm_AddFieldValues(1, 1, (char *)&c->weaponWear - cm_FieldObject, &v);
       cm_SendFieldDeltas();
       if (c->workplace != 0 && c->workplace->owner != 0xffff) {
         owner = &ai_Chars[c->workplace->owner];
@@ -523,7 +524,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
       return 1;
     }
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValues(1, 1, (char *)&c->b1c5 - cm_FieldObject, &v);
+    cm_AddFieldValues(1, 1, (char *)&c->weaponWear - cm_FieldObject, &v);
     cm_SendFieldDeltas();
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_FOUGHT);
   }
@@ -1813,7 +1814,7 @@ int cm_OrderConquer(CMCUTINFO *rec, AICHAR *c, D3OBJECT *tgt) {
 /* 0x4d0380, an order kind 6 (walk to the goods store) for the character c: its entry (cm_CutEntrySlot, b0c cleared
    there) is copied with state 6, the name of the object tgt (dummy), the ground cell of tgt's point (d3_GetHeightAt's x / z)
    as storeX / storeZ, and sent as message 0x50 (cm_SendCutEntry, whose result it returns). -1 when the point is not on
-   the ground or the character c is in a job (AICHAR.v1ac). */
+   the ground or the character c carries a ware already (AICHAR.fightWare). */
 
 int cm_OrderWare(CMCUTINFO *rec, AICHAR *c, D3OBJECT *tgt) {
   D3SM *hmap = d3_DefaultScene->hmap;
@@ -1825,7 +1826,7 @@ int cm_OrderWare(CMCUTINFO *rec, AICHAR *c, D3OBJECT *tgt) {
 
   cm_CharWeapon(c);
   d3_PointToWorld(tgt, &tgt->pos, &v.v);
-  if (d3_GetHeightAt(hmap, &v.v, &x, &z, &y) == 0 || c->v1ac != 0)
+  if (d3_GetHeightAt(hmap, &v.v, &x, &z, &y) == 0 || c->fightWare != 0)
     return -1;
   q = cm_CutEntrySlot(rec, c);
   cm_OrderCopy(q, &order, 0);
@@ -1998,10 +1999,10 @@ void cm_ClearMarks(void) {
   cm_CloseFightView();
 }
 /* 0x4d0920, the fight copy of the character with the netId id: the first free record of cm_FightersTbl (id 0xffff; 0 when
-   all 32 are taken) gets a copy of the AICHAR, without its object v1ac and scene character, and a new scene character
-   (gm_CreateCharModel at the dummy object, path type 4, flag 0x8000) with its hand object, the speed of its weapon
-   (AIWEAPON.speed * 2/7) and "cmb_<netId>" as its body's name; the weapon item's uses are reset to AI_WEAPON_THROWS
-   (kind 2) or AI_WEAPON_SHOTS */
+   all 32 are taken) gets a copy of the AICHAR, without the ware it carries (fightWare) and scene character, and a new
+   scene character (gm_CreateCharModel at the dummy object, path type 4, flag 0x8000) with its hand object, the speed of
+   its weapon (AIWEAPON.speed * 2/7) and "cmb_<netId>" as its body's name; the weapon item's uses are reset to
+   AI_WEAPON_THROWS (kind 2) or AI_WEAPON_SHOTS */
 
 struct AICHAR *cm_AddFighter(int id, char *dummy) {
   AICHAR *c;
@@ -3197,8 +3198,8 @@ void cm_FallDownAction(CHACTION *a) {
 /* 0x4d3390, the death of the fighter c once its health ratio (gm_HealthRatio) is below 0.05: blood spray at the body
    (d3t_CreateBlood), its actions stopped and the fall queued (cm_FallDownAction with the sound "kampf/todumfallen"),
    lifeState 0, the body's kind cleared, the cry "Schmerzschrei", healthOffset set below zero (-life - 20 with a chance
-   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (v1ac) is put at the body,
-   shown and handed to the defender. Returns 1, 0 while it lives */
+   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (fightWare) is put at the
+   body, shown and handed to the defender. Returns 1, 0 while it lives */
 
 int cm_CheckDeath(AICHAR *c) {
   char buf[0x100];
@@ -3361,7 +3362,7 @@ void cm_CheerAction(CHACTION *ev) {
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
    attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.holderId), is carried by the fighter
-   (AICHAR.v1ac) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
+   (AICHAR.fightWare) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
    tick on every machine (sv_SimTick) */
 
 void cm_PickUpAction(CHACTION *ev) {
@@ -5359,7 +5360,7 @@ void cm_FightSlotPickUp(CMCUTENTRY *f) {
     }
   }
 }
-/* 0x4d70a0, the fighter slot f puts down the object it carries (AICHAR.v1ac) at its place */
+/* 0x4d70a0, the fighter slot f puts down the object it carries (AICHAR.fightWare) at its place */
 
 void cm_FightSlotPutDown(CMCUTENTRY *f) {
   AICHAR *c;

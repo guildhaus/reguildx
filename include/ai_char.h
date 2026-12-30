@@ -271,25 +271,31 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                   main_CreateStartCouple), shared. Windows draw gm_Portrait: the head the body shows when it has one */
   int apPerRound; /* 0x190, the AP per round the round change prints on the player's balance page (text 0x1eff, main.c 0x5384e0) */
   int actionPoints; /* 0x194, 0 .. AI_ACTION_POINTS_MAX (sv_CheckActionPoints, cm_ExApDelta) */
-  int spent198; /* 0x198, the money paid for goods bought (cm.c 0x4c70b0 adds count * price, unless the
-                   goods go to an object of kind 0x1db / 0x1dc) */
-  int wage; /* 0x19c, the wage the character was paid in the last round settlement (main_SettleRound sends it as a field delta) */
-  int v1a0; /* 0x1a0, the money of sales from an object of kind 0x1dc / purchases into one of kind
-               0x1db (cm.c 0x4c70b0) */
-  int v1a4; /* 0x1a4, the same for sales from 0x1db / purchases into 0x1dc */
-  int v1a8; /* 0x1a8, saved and loaded (ls_WriteCharacters); no reader read yet */
+  int goodsBought; /* 0x198, the round's money paid for goods (cm.c 0x4c70b0 adds count * price, unless the goods go
+                      into a trading post's store ob_IMPORTLAGER / ob_EXPORTLAGER); the round's balance page shows it
+                      (TXT_AR_2_PUNKTE_EINKAUF), gm_EndDayIncomes clears it */
+  int earnings; /* 0x19c, the round's money from goods sold (cm.c 0x4c70b0, not from a trading post's store) and the
+                   wages main_SettleRound pays; the balance page shows it (TXT_AR_2_PUNKTE_VERKAUF), the income laws
+                   of the decisions 9 / 10 / 0xb tax it, gm_EndDayIncomes clears it */
+  int kontorTrade; /* 0x1a0, the money of a trading post's trade in its stores' own directions: sales from
+                      ob_EXPORTLAGER and purchases into ob_IMPORTLAGER (cm.c 0x4c70b0); the decision 0xc taxes it
+                      with kontorTradeReverse (gm_IncomeKind4), missions count both (AI_MISSION_MONEY_TRADE) */
+  int kontorTradeReverse; /* 0x1a4, the same the other way: sales from ob_IMPORTLAGER and purchases into
+                             ob_EXPORTLAGER; what such trade means in the game is not known */
+  int inheritance; /* 0x1a8, the worth inherited: a heir gets the dead's (gm_InheritEstate), a character taking
+                      over another its own (gm_TakeOverCharacter); the decision 0xd taxes it once (gm_IncomeKind3) */
   union {
     int donated; /* 0x1ac, the money the character gave the church: ai_IndulgenceWindow adds the
                     price (cm_AddFieldValues 0x1ac) and shows it (text 0x1964), gm_DonationRank
                     ranks the characters by it */
-    int v1ac; /* 0x1ac, the word ls_WriteCharacters saves */
     struct D3OBJECT *
         fightWare; /* 0x1ac, in a fight: the ware the fighter picked up and carries (cm_PickUpAction
                       sets it, a fallen fighter's is put at the body, shown and cleared; the fighter
                       copy cm_AddFighter starts with 0) */
   };
   unsigned char
-      b1b0; /* 0x1b0, saved and loaded (ls_WriteCharacters); no reader read yet */
+      handoutChance; /* 0x1b0, 0 .. 7 at creation: a quarter of it is the chance to be paid when a building's
+                        owner hands out money (gm_HandOutMoney) */
   unsigned char
       heldRounds; /* 0x1b1, rounds the character is held: message 0x5b (cm.c 0x4ccb10) adds to it, each
                      round adds 0xff (main.c); nonzero: the AI chooses no new action (ai.c
@@ -307,16 +313,14 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
         int prodAll;         /* 0x1bc, prod read as the whole int */
         unsigned short prod; /* 0x1bc, the item the workshop makes */
       };
-      union {
-        int target; /* 0x1c0, a building id or -1 */
-        int unk1c0; /* 0x1c0 */
-      };
+      int target; /* 0x1c0, a building id or -1 */
     };
   };
   unsigned char
       formation; /* 0x1c4, the fighter's formation type 0 .. 5 (cm.c 0x4d3120 switches on it, 0x4d2e30 rates by it) */
   unsigned char
-      b1c5; /* 0x1c5, a per-worker value am.c 0x49a390 averages over a building's workers (at least 6 with a random 0..3 added lets the AI use the good 0x161 there); the meaning is not known */
+      weaponWear; /* 0x1c5, the chance in 10 that a fight takes the weapons (cm_FightWeaponLoss): each fight kept
+                     adds 1, a loss clears it, the whetstone ob_SCHLEIFSTEIN halves it (ai_UseGoodWhetstone) */
   char pad1c6[2];
   unsigned int flags1c8; /* 0x1c8, AI_CHF_* */
   unsigned int flags1cc; /* 0x1cc, AI_CHF2_* */

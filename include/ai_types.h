@@ -2567,7 +2567,7 @@ extern int declpad_aijob_44;
 #define AI_MISSION_MONEY_LOOT 1   /* lootTakings */
 #define AI_MISSION_MONEY_RANSOM 2 /* ransomTakings */
 #define AI_MISSION_MONEY_MADE 3   /* madeValue */
-#define AI_MISSION_MONEY_TRADE 4  /* the character's AICHAR.v1a0 + v1a4 */
+#define AI_MISSION_MONEY_TRADE 4  /* the character's AICHAR.kontorTrade + kontorTradeReverse */
 #define AI_MISSION_MONEYS 5
 typedef struct AIPLAYERREC { /* what gm_PlayerRecord finds for a character */
   unsigned short
@@ -2590,8 +2590,8 @@ typedef struct AIPLAYERREC { /* what gm_PlayerRecord finds for a character */
   int missionMoney
       [AI_MISSION_MONEYS]; /* 0x2c .. 0x3f, the money statistics: the round report (main_RoundReport) adds the
               round parts in ([0] burglaryTakings + gangTakings, [1] lootTakings, [2] ransomTakings, [3]
-              madeValue, [4] the character's AICHAR.v1a4 + v1a0); read by the mission conditions, converted with
-              gm_ConvertMoney: 0x38 by the types 1 / 6 / 14 / 22 / 32, 0x2c + 0x34 by
+              madeValue, [4] the character's AICHAR.kontorTradeReverse + kontorTrade); read by the mission conditions,
+              converted with gm_ConvertMoney: 0x38 by the types 1 / 6 / 14 / 22 / 32, 0x2c + 0x34 by
               20 / 25 / 36, 0x30 by 26 / 37, 0x3c by 27 */
   int upgradeSpent; /* 0x40, the money the record has paid for workshop upgrades (ai_BuyUpgrade) */
   int renovationSpent; /* 0x44, the money it has paid for renovations (ai_BuyUpgrade, am.c 0x497ee0) */

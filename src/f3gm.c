@@ -809,7 +809,7 @@ float gm_IncomeRating(void) {
   }
   return sum + x;
 }
-/* 0x4f9f60, income kind 1 of the character id (rate of the record 9 * 0.01 * the character's int at +0x19c, not below 0): stores kind 1, the amount (+8 + 4k) and the record's rate (+0x20 + 4k) in the first free slot k of the 6 of out;
+/* 0x4f9f60, income kind 1 of the character id (rate of the record 9 * 0.01 * the character's earnings, not below 0): stores kind 1, the amount (+8 + 4k) and the record's rate (+0x20 + 4k) in the first free slot k of the 6 of out;
    flag 1 sends the amount to the player, flag 2 adds it to the sum 0x91b5c0. Returns 1 (slot found) or 0 */
 
 int gm_IncomeKind1(unsigned id, GMINCOME *out, unsigned char flags) {
@@ -826,7 +826,7 @@ int gm_IncomeKind1(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   if (k >= 6)
     return 0;
-  cnt = ai_Chars[(unsigned short)id].wage;
+  cnt = ai_Chars[(unsigned short)id].earnings;
   x = rec.cur * 0.01f;
   x = x * cnt;
   if (!(x > 0.0f))
@@ -848,7 +848,7 @@ int gm_IncomeKind1(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   return 1;
 }
-/* 0x4fa060, income kind 2 (the record 10, the int at +0x19c; sum 0x91b604): a copy of 0x4f9f60 */
+/* 0x4fa060, income kind 2 (the record 10, the earnings; sum 0x91b604): a copy of 0x4f9f60 */
 
 int gm_IncomeKind2(unsigned id, GMINCOME *out, unsigned char flags) {
   AIDEC rec;
@@ -864,7 +864,7 @@ int gm_IncomeKind2(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   if (k >= 6)
     return 0;
-  cnt = ai_Chars[(unsigned short)id].wage;
+  cnt = ai_Chars[(unsigned short)id].earnings;
   x = rec.cur * 0.01f;
   x = x * cnt;
   if (!(x > 0.0f))
@@ -886,10 +886,10 @@ int gm_IncomeKind2(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   return 1;
 }
-/* 0x4fa160, the income kind 3 of the character id: the rate of the decision 0xd percent of the character's v1a8
-   into the first free entry of out (0 when out is full; no entry, but 1, when v1a8 is not positive); flags 1 moves
+/* 0x4fa160, the income kind 3 of the character id: the rate of the decision 0xd percent of the character's inheritance
+   into the first free entry of out (0 when out is full; no entry, but 1, when it is not positive); flags 1 moves
    the amount from the character to the player's object of the first building when the character's goods are
-   worth it, flags 2 clears v1a8 and adds the amount to the income sum of row 2 */
+   worth it, flags 2 clears the inheritance and adds the amount to the income sum of row 2 */
 
 int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
   int rate;
@@ -910,7 +910,7 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
   if (k >= 6)
     return 0;
   id &= 0xffff;
-  base = ai_Chars[id].v1a8;
+  base = ai_Chars[id].inheritance;
   x = rate * 0.01f;
   x = x * base;
   if (!(x > 0))
@@ -928,15 +928,15 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
                                   n);
     }
     if (flags & 2) {
-      ai_Chars[id].v1a8 = 0;
+      ai_Chars[id].inheritance = 0;
       gm_IncomeHistory[2][16] += n;
     }
   }
   return 1;
 }
 /* 0x4fa2a0, the income kind 4 of the character id: the rate of the decision 0xc percent of the character's trade
-   sums v1a0 + v1a4 into the first free entry of out (0 when out is full; no entry, but 1, when the sum is not
-   positive); flags 1 moves the amount from the character to the object of the first building (one more net
+   sums kontorTrade + kontorTradeReverse into the first free entry of out (0 when out is full; no entry, but 1, when the
+   sum is not positive); flags 1 moves the amount from the character to the object of the first building (one more net
    message), flags 2 adds it to the income sum of row 3 */
 
 int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
@@ -952,7 +952,7 @@ int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
   b = gm_FirstBuilding(1);
   gm_Query(b->objList, 2, 6, 0, 0x115);
   id &= 0xffff;
-  base = ai_Chars[id].v1a0 + ai_Chars[id].v1a4;
+  base = ai_Chars[id].kontorTrade + ai_Chars[id].kontorTradeReverse;
   x = (float)(rate * 0.01f);
   x = (float)(x * base);
   if (!(x > 0))
@@ -979,8 +979,8 @@ int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   return 1;
 }
-/* 0x4fa3d0, income kind 5 of the character id: the rate of the record 0xb percent of the character's wage at
-   0x19c into the first free entry of out; flag 1 sends the amount from the character to all players (-1), flag 2
+/* 0x4fa3d0, income kind 5 of the character id: the rate of the record 0xb percent of the character's earnings
+   into the first free entry of out; flag 1 sends the amount from the character to all players (-1), flag 2
    adds it to the income sum of row 4 */
 
 int gm_IncomeKind5(unsigned id, GMINCOME *out, unsigned char flags) {
@@ -995,7 +995,7 @@ int gm_IncomeKind5(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   if (k >= 6)
     return 0;
-  cnt = ai_Chars[(unsigned short)id].wage;
+  cnt = ai_Chars[(unsigned short)id].earnings;
   x = rec.cur * 0.01f;
   x = x * cnt;
   if (!(x > 0.0f))
@@ -1016,7 +1016,8 @@ int gm_IncomeKind5(unsigned id, GMINCOME *out, unsigned char flags) {
 }
 /* 0x4fa4b0, collects the incomes of the character id into the record out (cleared first): none (0) for a free
    record, one not in use (lifeState 0) or one under age (gm_IsUnderAge); else the kind 1 or 2 (2 when the title group
-   of the character's job has a town object, amt_HasTownObject), 5, 3 (only when v1a8 is positive) and 4. Returns 1 */
+   of the character's job has a town object, amt_HasTownObject), 5, 3 (only when the inheritance is positive) and 4.
+   Returns 1 */
 
 int gm_CharacterIncomes(unsigned id, GMINCOME *out, unsigned char flags) {
   int i, k;
@@ -1037,7 +1038,7 @@ int gm_CharacterIncomes(unsigned id, GMINCOME *out, unsigned char flags) {
   else
     gm_IncomeKind1(id, out, flags);
   gm_IncomeKind5(id, out, flags);
-  if (ai_Chars[i].v1a8 > 0)
+  if (ai_Chars[i].inheritance > 0)
     gm_IncomeKind3(id, out, flags);
   gm_IncomeKind4(id, out, flags);
   return 1;
@@ -1241,10 +1242,10 @@ void gm_UpdateWorthDesire(void) {
   gm_NetMsgCount = 0;
 }
 /* 0x4fabe0, the end of the day for the incomes: shifts the 17-round history of each of the five income sums one
-   place and clears the current sums; settles every character's incomes (gm_CharacterIncomes) and clears its
-   v198 / wage; with flag 1 also shifts the loyalties (gm_ShiftLoyalty) and lists up to 8 owned buildings of the
-   query (1, 5, 7) with their type levels (the list is not used further); then clears every building's roundSum
-   and, for the kinds 11 .. 13, its daySum. */
+   place and clears the current sums; settles every character's incomes (gm_CharacterIncomes) and clears its goodsBought
+   / earnings; with flag 1 also shifts the loyalties (gm_ShiftLoyalty) and lists up to 8 owned buildings of the query
+   (1, 5, 7) with their type levels (the list is not used further); then clears every building's roundSum and, for the
+   kinds 11 .. 13, its daySum. */
 
 void gm_EndDayIncomes(unsigned flags) {
   AIBLD *b;
@@ -1269,8 +1270,8 @@ void gm_EndDayIncomes(unsigned flags) {
   gm_NetMsgCount = 0;
   for (i = 0; i < 0x300; i++) {
     gm_CharacterIncomes(i, &u.inc, flags);
-    ai_Chars[i].wage = 0;
-    ai_Chars[i].spent198 = 0;
+    ai_Chars[i].earnings = 0;
+    ai_Chars[i].goodsBought = 0;
     if (gm_NetMsgCount > 0x40) {
       cm_PumpSends();
       gm_NetMsgCount = 0;
@@ -1342,9 +1343,9 @@ int gm_FindRichest(short *id, int *worth) {
   *worth = gm_RichestWorth;
   return r;
 }
-/* 0x4fae50, the owner of the building b hands out money to the other characters (in use, of kind < 10 but not 6 / 7 / 8,
-   not the owner): each one with the chance b1b0 * 0.25 * (1 + 0.0125 * the building's skill 9), times 0.8 / 0.7 / 0.6
-   when its b00c differs from the owner's (the decision 2's value 2 / equal to the owner's / else), gets
+/* 0x4fae50, the owner of the building b hands out money to the other characters (in use, of kind < 10 but not 6 / 7 /
+   8, not the owner): each one with the chance handoutChance * 0.25 * (1 + 0.0125 * the building's skill 9), times 0.8 /
+   0.7 / 0.6 when its b00c differs from the owner's (the decision 2's value 2 / equal to the owner's / else), gets
    (max(its worth / the richest worth * 160, 0) + 160) * that chance; its loyalty moves by +0.05 (same b00c) or -0.05
    while inside 0.05 .. 0.95, and with a partner in out->partner the relation is sent too. out->count = the number of
    characters paid, out->sum = the sum (the caller takes it from the owner). Returns 1, or 0 when b has no owner.
@@ -1375,7 +1376,7 @@ int gm_HandOutMoney(AIBLD *b, GMHANDOUT *out) {
     c = &ai_Chars[i];
     if (c->id != 0xffff && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD &&
         c->kind < AICHAR_FIRST_SPECIAL && c->netId != u->netId) {
-      p = (float)c->b1b0 * 0.25f;
+      p = (float)c->handoutChance * 0.25f;
       if (c->faith == u->faith) {
         p *= f;
         lo = 0.05f;
