@@ -7342,6 +7342,8 @@ static void sv_TraceShown(void) {
    and restores them after it. */
 extern SVSCREEN sv_FrameCb;
 extern int d2_HintAllowed; /* tl:0x628090, gfx.c */
+int sv_FrameNest;
+
 int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   int r, i, inSync, more;
   unsigned frame;
@@ -7352,6 +7354,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   unsigned names;
   RNGSTREAM rng;
 
+  sv_FrameNest++;
   sv_FrameMask = mask;
   inSync = sv_InFrameSync;
   sv_InFrameSync = 1;
@@ -7700,6 +7703,7 @@ l2:
     ai_FrameWait--;
   /* the port's: a handler that waits in frames goes on in the simulation's modes after the frame's drawing */
   fpenv_Fix();
+  sv_FrameNest--;
   return r;
 }
 /* the port's: the switch of the original's clock update sv_UpdateClock (0x5315c0), a time base function

@@ -344,6 +344,8 @@ extern int sv_ZoomStartY;                      /* 0x6f1c8c */
 extern int sv_ZoomStartX;                      /* 0x6f2290 */
 extern int sv_SavedMinY;                       /* 0x6f2298 */
 extern int sv_FrameDepth;                      /* 0x6f229c */
+/* the port's: the sv_RunFrame calls running, the inner ones in a frame's waits (a box's, cm_AwaitGroup's) */
+extern int sv_FrameNest;
 extern int sv_PopRequest;                      /* 0x6f22a0 */
 extern int sv_FrameBase;                       /* 0x6f22a4 */
 extern int sv_FocusDepth;                      /* 0x6f22a8 */

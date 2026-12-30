@@ -240,6 +240,12 @@ int cm_FlushSendQueue(void) {
   }
   return 0;
 }
+/* the port's: the frame nesting (sv_FrameNest) each slot was sent at and the group's. A message box or a wait inside
+   a group runs frames, whose sends (a turn's, a question's answer, another window's) are no part of it: the original's
+   group took them in, so that its state followed what those frames happened to send and whether that was refused */
+static int cm_SentNest[CM_SEND_SLOTS];
+static int cm_GroupNest;
+
 /* 0x4c3720, queues cm_SplitMsg as parts of type 7 (0x80 bytes each); returns the seq of the first part */
 
 int cm_QueueSplit(void) {
@@ -256,6 +262,7 @@ int cm_QueueSplit(void) {
   for (off = 0; off < cm_SplitLenMsg; off += CM_BLOCK) {
     cm_TailSeqNo++;
     i = cm_TailSeqNo & (CM_SEND_SLOTS - 1);
+    cm_SentNest[i] = sv_FrameNest;
     m = &cm_SendRing[i];
     m->type = CMMSG_SPLIT;
     m->size = cm_MessageSize(m);
@@ -372,6 +379,7 @@ static int cm_TakeSlot(int state) {
   unsigned int i = (cm_TailSeqNo + 1) & (CM_SEND_SLOTS - 1);
 
   cm_TailSeqNo++;
+  cm_SentNest[i] = sv_FrameNest;
   cm_TxStates_tbl[i].state = (unsigned char)state;
   cm_TxStates_tbl[i].kind = 0;
   cm_TxStates_tbl[i].idx = (int)i;
@@ -628,6 +636,7 @@ int cm_QueueSend(G17MSG *src) {
     cm_LastSent = (int)i;
   cm_TxStates_tbl[i].state = answered ? CM_SLOT_PENDING : CM_SLOT_DONE;
   cm_TxStates_tbl[i].idx = i;
+  cm_SentNest[i] = sv_FrameNest;
   cm_EchoedHere[i] = 0;
   p = cm_SendFifo_ptr;
   if (p != 0) {
@@ -663,7 +672,10 @@ void *cm_GetSlotValue(int h) {
 }
 /* 0x4c3b30, marks the start of a group of messages */
 
-void cm_BeginSendGroup(void) { cm_FirstSeqGroup = cm_TailSeqNo + 1; }
+void cm_BeginSendGroup(void) {
+  cm_FirstSeqGroup = cm_TailSeqNo + 1;
+  cm_GroupNest = sv_FrameNest;
+}
 /* 0x4c3b40, marks its end */
 
 void cm_EndSendGroup(void) { cm_GroupEndSeqNo = cm_TailSeqNo + 1; }
@@ -676,6 +688,8 @@ int cm_SendGroupState(void) {
   ret = 1;
   if (cm_FirstSeqGroup != cm_GroupEndSeqNo) {
     for (s = cm_FirstSeqGroup; s < cm_GroupEndSeqNo; s++) {
+      if (cm_SentNest[s & (CM_SEND_SLOTS - 1)] > cm_GroupNest)
+        continue;
       if (cm_TxStates_tbl[s & (CM_SEND_SLOTS - 1)].state == CM_SLOT_PENDING) {
         ret = 0;
         break;
