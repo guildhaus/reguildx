@@ -1127,19 +1127,19 @@ int cm_ExecCommands(void) {
               char buf[0x100];
               sprintf(buf,
                       "cm_ExecCommand(): Received a Command with Count == "
-                      "cm_LastSyncCount, cmd->Count is %li, LastRequCnt is %li",
+                      "cm_LastSyncCount, cmd->Count is %u, LastRequCnt is %u",
                       t->seq, cm_LastReqCount);
             } else if (t->type == CMMSG_SYS && t->data[0] == CMSYS_SYNC) {
               char buf[0x100];
               sprintf(buf,
-                      "cm_ExecCommand(): Received Sync, cmd->Count is %li, "
-                      "LastRequCnt is %li",
+                      "cm_ExecCommand(): Received Sync, cmd->Count is %u, "
+                      "LastRequCnt is %u",
                       t->seq, cm_LastReqCount);
             } else {
               char buf[0x100];
               sprintf(buf,
-                      "cm_ExecCommand(): Lost a Command, cmd->Count is %li, "
-                      "cm_LastRequCount is %li",
+                      "cm_ExecCommand(): Lost a Command, cmd->Count is %u, "
+                      "cm_LastRequCount is %u",
                       t->seq, cm_LastReqCount);
               cm_LastReqCount = t->seq;
             }
@@ -2926,7 +2926,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       sprintf(
           buf,
           "cm_ExSellObjekt(): Object not found: ObjProt:%i Menge:%i CmdCnt:",
-          m->sell.item, m->sell.count, m->seq);
+          m->sell.item, m->sell.count);
       return 1;
     }
     if (ys != 0 && gm_ListAmount(ys, o) < m->sell.count) {
@@ -4197,7 +4197,7 @@ int cm_ExMemberState(G17MSG *m, G17STAT *s) {
         memcpy(&cm_MemberStates[i], cm_LongMessage_arr, sizeof(CMMEMBERSTATE));
         cm_MemberStates[i].textShown = 0;
         sprintf(buf,
-                "cm_ExMemberState: PlayerId:%i Valid:%i  Ready:%i  Time:%i",
+                "cm_ExMemberState: PlayerId:%i Valid:%i  Ready:%i  Time:%lu",
                 cm_MemberStates[i].memberId, cm_MemberStates[i].valid,
                 cm_MemberStates[i].ready, d3_Time);
       }

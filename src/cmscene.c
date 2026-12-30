@@ -177,7 +177,7 @@ void cm_DrawFightTime(void) {
   char buf[128];
 
   d2_SetFont(0x54);
-  sprintf(buf, "%2i : %2i : %3i ms", (d3_Time - cm_FightStart) * 14 / 60000,
+  sprintf(buf, "%2lu : %2lu : %3lu ms", (d3_Time - cm_FightStart) * 14 / 60000,
           (d3_Time - cm_FightStart) * 14 / 1000 % 60,
           (d3_Time - cm_FightStart) * 14 % 1000);
   d2_DrawTextBox(0, 10, 200, 24, d2_ScreenSurf, buf, 0x30);
