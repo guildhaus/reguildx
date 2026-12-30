@@ -288,10 +288,7 @@ int gm_LoadTables(char *root) {
   ai_Goods = (AIGOOD *)mem_Alloc(AI_OBJECT_TYPES * sizeof(AIGOOD), "f3_gm:lpObjektePROT");
   if (ai_Goods == 0)
     return -4;
-  ai_Objects = mem_Alloc(AI_MAX_OBJECTS * sizeof(AIOBJ), "f3_gm:lpObjekteINST");
-  if (ai_Objects == 0)
-    return -5;
-  memset(ai_Objects, 0, AI_MAX_OBJECTS * sizeof(AIOBJ));
+  memset(ai_Objects, 0, sizeof(ai_Objects));
   sprintf(path, "%s%s", root, "A_Obj.dat");
   f = fopen(path, "rb");
   if (f == 0)
@@ -432,10 +429,7 @@ void gm_Free(void) {
     mem_Free(ai_Goods);
     ai_Goods = 0;
   }
-  if (ai_Objects != 0) {
-    mem_Free(ai_Objects);
-    ai_Objects = 0;
-  }
+  memset(ai_Objects, 0, sizeof(ai_Objects));
 }
 /* 0x4fea50, finds what has the id: a character (0x300 records, int +4; stored in *chr, returns 3), a building (*bld, returns 1) or an object instance (*obj, returns 2); each result pointer is cleared first; 0 when nothing (or the prototype table is not loaded) */
 
@@ -8257,7 +8251,7 @@ unsigned short gm_aStartRankTree[64]; /* 0x770b00 */
 int gm_CntNodeTree; /* 0x7d6a40, the number of family records */
 GMMARKET gm_Markets
     [5]; /* 0x7d6a60, the five town markets (four header ints, then 0x55 goods records of 0x80 bytes) */
-struct AIOBJ *ai_Objects; /* 0x7e3f34, the object instances (AIOBJ, ai.h) */
+AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the original's heap block 0x7e3f34 */
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */
 AISTORE gm_Offers_xx7

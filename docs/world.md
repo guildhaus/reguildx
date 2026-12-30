@@ -39,7 +39,7 @@ The rules:
 - `ai_BuildingViews` (AIBLDVIEW x 256, by the place in `ai_Buildings`): View: a building's scene object, chimney smoke
   effect, production window scroll and a bank's offers for the machine's player. In f3gm.c; save: the offers in the
   trailer; netsum: the offers, `prodScroll` and `smokeEffect` local in the building's row.
-- `ai_Objects` (AIOBJ x 0x5008, heap): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
+- `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In f3gmt.c; save: `ls_WriteObjects`, by fields;
   netsum: table `obj`, by objId.
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
 - `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
@@ -168,7 +168,6 @@ The rules:
 
 ## The heap blocks of the World
 
-- `ai_Objects` (0x5008 x AIOBJ): made by f3gmt.c `gm_LoadTables`; freed by `gm_Free`.
 - the route editor's list (RTPOINT): made by rt.c `rt_AddPoint`, `rt_RoutePoints`; freed by rt.c `rt_RemovePoint`,
   `rt_FreePoints`.
 - a production setting (AIPRODSETTING): made by lcmap.c `ai_ProdSetting`, `ai_LoadSettings`; freed by lcmap.c

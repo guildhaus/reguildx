@@ -157,8 +157,6 @@ static void ns_CollectObjects(void) {
   int i;
 
   ns_NObjs = 0;
-  if (ai_Objects == 0)
-    return;
   memset(ns_ObjFound, 0, sizeof(ns_ObjFound));
   for (i = 0; i < AI_MAX_CHARS; i++)
     if (ai_Chars[i].id != AI_NO_CHAR)
@@ -780,7 +778,7 @@ static void ns_CollectCarts(void) {
   int i;
 
   ns_NCarts = 0;
-  if (ai_Objects == 0 || ai_Goods == 0)
+  if (ai_Goods == 0)
     return;
   for (i = 0; i < AI_MAX_OBJECTS && ns_NCarts < NS_MAX_CARTS; i++)
     if (ai_Objects[i].id != 0 && ai_Goods[ai_Objects[i].id].type == AI_GOODS_CART && ai_Objects[i].sceneObj != 0)
@@ -1350,7 +1348,7 @@ static void ns_SumObjects(void) {
     if (ns_Details)
       ns_WriteDetail(NS_T_OBJ, k, ai_Objects[k].objId, r);
   }
-  if (ns_Details && ai_Objects != 0)
+  if (ns_Details)
     for (k = 0; k < AI_MAX_OBJECTS; k++)
       if (!ns_ObjFound[k])
         ns_WriteDetail(NS_T_OBJ, k, 0, 0);

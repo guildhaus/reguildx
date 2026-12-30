@@ -1721,7 +1721,7 @@ pub const World = struct {
             .building_objects = &c.ai_BuildingObjects,
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
-            .objects = if (c.ai_Objects == null) &.{} else c.ai_Objects[0..max_objects],
+            .objects = &c.ai_Objects,
             .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
             .player_records = the_world.player_records,
             .title_groups = &c.gm_TitleGroups,
@@ -3186,14 +3186,15 @@ test "buildingType: null for a value that is no type" {
     }
 }
 
-test "game: ai_Chars and ai_Buildings, and no objects before a game" {
+test "game: ai_Chars, ai_Buildings and ai_Objects" {
     const w = World.game();
     try std.testing.expectEqual(@as([*]the_world.Building, the_world.buildings), w.buildings.ptr);
     try std.testing.expectEqual(@as(usize, max_buildings), w.buildings.len);
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
     try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
-    try std.testing.expectEqual(@as(usize, 0), w.objects.len);
+    try std.testing.expectEqual(@as([*]c.AIOBJ, &c.ai_Objects), w.objects.ptr);
+    try std.testing.expectEqual(@as(usize, max_objects), w.objects.len);
     try std.testing.expectEqual(@as(usize, 0), w.object_types.len);
     try std.testing.expectEqual(@as(usize, c.AI_PLAYER_RECORDS), w.player_records.len);
     try std.testing.expectEqual(@as(usize, c.GM_TITLES), w.title_groups.len);

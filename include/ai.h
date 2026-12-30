@@ -181,10 +181,10 @@ _Static_assert(sizeof(he_Evts) == HE_ALL_EVENTS * sizeof(he_Evts[0]), "he_Evts")
 extern AICHAR ai_Chars[AI_MAX_CHARS]; /* 0x770b80, the characters */
 extern AIBTYPE *ai_BTypesPtr;   /* 0x7e3f30, the building types */
 #define AI_OBJECT_TYPES 0x2dc /* the port's: ai_Goods' entries, the records of Data/A_Obj.dat (f3gmt.c gm_LoadTables) */
-#define AI_MAX_OBJECTS 0x5008 /* the port's: ai_Objects' entries (f3gmt.c gm_LoadTables allocates them) */
+#define AI_MAX_OBJECTS 0x5008
 extern AIGOOD
     *ai_Goods;        /* 0x91aaf0, the goods: AIGOOD records, 0x41 bytes each */
-extern AIOBJ *ai_Objects; /* 0x7e3f34, the object instances, AI_MAX_OBJECTS records (AIOBJ.id 0: free) */
+extern AIOBJ ai_Objects[AI_MAX_OBJECTS]; /* the object instances (AIOBJ.id 0: free) */
 extern int f3gm_ObjectCount; /* 0x6f1bdc, the object instances in use (gm_CreateObject, gm_RemoveObject) */
 extern int ai_NSlots; /* 0xf86a28 */
 extern int ai_NEntries_pt7;        /* 0xf86a2c */
