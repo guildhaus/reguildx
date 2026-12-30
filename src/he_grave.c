@@ -396,7 +396,7 @@ void he_RunHaunting(HEEVENT *e) {
        alloc's end of a duplicate) joined the record it freed, leaving whatever job he had, and kept the job kind
        0x88, which the owner's picks pass over for good (am_grave.c ai_PickRandomBuildingChar); one in the group
        kept it too. His leave frees the record (sv.c sv_MoveMember) */
-    if (haunter->job == e)
+    if (haunter->job == he_EventRef(e))
       sv_MoveToGroup(0, 0, haunter->id, 0);
     if (e->kind != 0)
       he_FreeEvent(e);
@@ -1244,7 +1244,7 @@ void he_AllocGraveTraining(HEEVENT *e) {
   AICHAR *per = gm_FindChar(p->graveTrainingTrainee);
   AIBLD *bld;
 
-  if (per != 0 && (per->job == 0 || (unsigned char)per->job->kind != HE_FRIEDHOF_TRAINIEREN) &&
+  if (per != 0 && (per->job == 0 || he_JobKind(per->job) != HE_FRIEDHOF_TRAINIEREN) &&
       (bld = gm_BuildQuery(1, 1, e->fromId)) != 0) {
     if (p->graveTrainingObjId != -1)
       grp = gm_Query(bld->objList, 2, 6, 1, p->graveTrainingObjId);

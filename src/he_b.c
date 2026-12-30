@@ -240,7 +240,7 @@ void he_AllocExtraction(HEEVENT *e) {
   e->extractionRate = (float)(d * 0.25);
   b = gm_FindBuildingById(e->extractionBld);
   for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-    if (rec->job == e)
+    if (rec->job == he_EventRef(e))
       sv_MoveToGroup(b, 0, rec->id, e);
   }
   gm_AddTime(&e->end, 0, 0, 1);
@@ -274,7 +274,7 @@ void he_RunExtraction(HEEVENT *ev) {
   gm_FindById(&bld, 0, 0, ev->extractionBld);
   if (bld == 0) {
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].job == ev)
+      if (ai_Chars[i].job == he_EventRef(ev))
         he_ErrandMoveOut(ev, &ai_Chars[i]);
     }
     he_FreeEvent(ev);
@@ -323,7 +323,7 @@ void he_RunExtraction(HEEVENT *ev) {
                      ev->extractionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
           he_NoticeQuickjump(ai_Chars[ev->charId].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_07");
           for (i = 0; i < 768; i++) {
-            if (ai_Chars[i].job == ev)
+            if (ai_Chars[i].job == he_EventRef(ev))
               he_ErrandMoveOut(ev, &ai_Chars[i]);
           }
           he_FreeEvent(ev);
@@ -352,7 +352,7 @@ void he_RunExtraction(HEEVENT *ev) {
       return;
     }
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].job == ev)
+      if (ai_Chars[i].job == he_EventRef(ev))
         he_ErrandMoveOut(ev, &ai_Chars[i]);
     }
     he_FreeEvent(ev);
@@ -360,7 +360,7 @@ void he_RunExtraction(HEEVENT *ev) {
   case -2:
   case -1:
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].job == ev)
+      if (ai_Chars[i].job == he_EventRef(ev))
         he_ErrandMoveOut(ev, &ai_Chars[i]);
     }
     he_FreeEvent(ev);
@@ -397,7 +397,7 @@ void he_AllocProduktion(HEEVENT *ev) {
   p->productionSlot = HE_PRODUCTION_NONE;
   p->productionLacking = 0;
   for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-    if (rec->job == ev)
+    if (rec->job == he_EventRef(ev))
       sv_MoveToGroup(b, 0, rec->id, ev);
   }
   p->productionRate = (gm_MeanLiking(ev->charId, 8, ev->ids) - 0.5) * 0.25;
@@ -493,7 +493,7 @@ void he_RunProduktion(HEEVENT *ev) {
         name[0] = 0;
         master = gm_FindCharacterByMaster(bld);
         for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-          if (rec->job == ev)
+          if (rec->job == he_EventRef(ev))
             worker = rec;
         }
         if (worker != 0 && (master == 0 || (master->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) &&
@@ -624,7 +624,7 @@ void he_RunProduktion(HEEVENT *ev) {
          leave loop at 0x56a0a3): they stayed on the freed job, busy for their master, until a production event in the
          same record took them up. They leave as at the stage -1 exit */
       for (rec = ai_Chars; rec < &ai_Chars[AI_MAX_CHARS]; rec++) {
-        if (rec->job == ev)
+        if (rec->job == he_EventRef(ev))
           he_ErrandMoveOut(ev, rec);
       }
       he_FreeEvent(ev);
@@ -736,7 +736,7 @@ void he_RunProduktion(HEEVENT *ev) {
       return;
     }
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-      if (rec->job == ev)
+      if (rec->job == he_EventRef(ev))
         he_ErrandMoveOut(ev, rec);
     }
     if (bld != 0)
@@ -749,7 +749,7 @@ void he_RunProduktion(HEEVENT *ev) {
     if (bld != 0)
       cm_SendUpdateSmoke(bld->id);
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-      if (rec->job == ev)
+      if (rec->job == he_EventRef(ev))
         he_ErrandMoveOut(ev, rec);
     }
     he_FreeEvent(ev);
@@ -803,7 +803,7 @@ void he_RunDepositSearch(HEEVENT *ev) {
                s->searchGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
     he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-      if (rec->job == ev)
+      if (rec->job == he_EventRef(ev))
         he_ErrandMoveOut(ev, rec);
     }
     he_FreeEvent(ev);
@@ -811,7 +811,7 @@ void he_RunDepositSearch(HEEVENT *ev) {
   case -2:
   case -1:
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-      if (rec->job == ev)
+      if (rec->job == he_EventRef(ev))
         he_ErrandMoveOut(ev, rec);
     }
     break;
@@ -900,7 +900,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
       he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     }
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-      if (rec->job == ev)
+      if (rec->job == he_EventRef(ev))
         he_ErrandMoveOut(ev, rec);
     }
     he_FreeEvent(ev);
@@ -908,7 +908,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
   case -2:
   case -1:
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
-      if (rec->job == ev)
+      if (rec->job == he_EventRef(ev))
         he_ErrandMoveOut(ev, rec);
     }
     break;

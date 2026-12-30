@@ -76,7 +76,7 @@ static void he_ErrandDropWorkers(HEEVENT *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
-    if (c->id != 0xffff && c->job == e)
+    if (c->id != 0xffff && c->job == he_EventRef(e))
       he_ErrandLeaveAtFree(e, c);
 }
 
@@ -94,7 +94,7 @@ void he_ErrandFreeCrew(HEEVENT *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
-    if (c->id != 0xffff && c->job == e)
+    if (c->id != 0xffff && c->job == he_EventRef(e))
       he_ErrandLeaveAtFree(e, c);
   he_FreeEvent(e);
 }
@@ -105,7 +105,7 @@ void he_ErrandMoveOut(HEEVENT *e, AICHAR *c) {
 }
 
 void he_ErrandFreeMember(HEEVENT *e, AICHAR *c) {
-  if (c != 0 && c->job == e)
+  if (c != 0 && c->job == he_EventRef(e))
     he_ErrandMoveOut(e, c);
   if (e->kind != 0)
     he_FreeEvent(e);

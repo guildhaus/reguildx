@@ -196,9 +196,9 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
   town, whose bodies every machine has alike, and not the claims in flight. A fight's host is the human of the first
   index still playing; a loot without a fight draws from the region's stream.
 - Where the original freed a job with its workers still on it (a training, a kidnap or an audit cancelled), they leave
-  it in place in every game. A character left on a freed record keeps a job that stays a freed record in a network
-  game (`he_DetachFreedJob`): the next record made in that slot may differ between machines, and his next move would
-  end or recount a shared record on one machine alone.
+  it in place in every game. A character left on a freed record has the freed reference as his job in a network game
+  (`he_DetachFreedJob`, `WORLD_REF_FREED`): the next record made in that slot may differ between machines, and his
+  next move would end or recount a shared record on one machine alone.
 - The ambush's idle walks and waits draw from the events' stream once for the town, where each copy drew its own; it
   counts only members in the town as at its place.
 - Their group's members are in netsum's total where the business's masters run on every machine, local elsewhere.

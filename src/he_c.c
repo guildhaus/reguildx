@@ -2402,7 +2402,7 @@ void he_AllocStudy(HEEVENT *e) {
   AIOBJ *room = 0;
 
   c = gm_FindChar(s->studyChr);
-  if (c == 0 || (c->job != 0 && c->job->kind == HE_SPIELER_TRAINIEREN)) {
+  if (c == 0 || (c->job != 0 && he_JobKind(c->job) == HE_SPIELER_TRAINIEREN)) {
     he_FreeEvent(e);
     return;
   }
@@ -6025,7 +6025,7 @@ void he_RunKidnap(HEEVENT *ev) {
        (0x5610b6 skips the leave at 0x5610e9, to the free at 0x561100): they stayed on the freed job, idle for their
        master. They leave it as with the building */
     for (k = 0; k < 8; k++) {
-      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 && c->job == ev) {
+      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 && c->job == he_EventRef(ev)) {
         cm_SendChrStop(ev->ids[k]);
         if (room != 0)
           cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 0, "Entf\374hren");

@@ -380,7 +380,7 @@ int ai_ProductionWindow(AIBLD *bld) {
           for (i = 0; i < 0x20; i++) {
             if (sv_MemberLines_list[i].chr == 0xffff)
               break;
-            job = ai_Chars[sv_MemberLines_list[i].chr].job;
+            job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
             if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
                 (ai_Chars[sv_MemberLines_list[i].chr].flags1c8 & AI_CHF_SENT_HOME) == 0 &&
                 job->prodGood == ai_ProdColumns_arr[c].good)
@@ -3113,11 +3113,11 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             if (sv_MemberLines_list[i].chr == 0xffff)
               break;
             if (c == 0) {
-              job = ai_Chars[sv_MemberLines_list[i].chr].job;
+              job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
               if (job != 0 && job->kind == HE_NEUE_VORKOMMEN_SUCHEN && job->fromId == bld->id)
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
             } else {
-              job = ai_Chars[sv_MemberLines_list[i].chr].job;
+              job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
               if (job != 0 && job->kind == HE_VORKOMMEN_SUCHEN && job->fromId == bld->id &&
                   job->prodGood == ai_ProdColumns_arr[c].good)
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
@@ -3314,7 +3314,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
           for (i = 0; i < 0x20; i++) {
             if (sv_MemberLines_list[i].chr == 0xffff)
               break;
-            job = ai_Chars[sv_MemberLines_list[i].chr].job;
+            job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
             if (job != 0 && job->kind == HE_ABBAU && job->fromId == bld->id &&
                 job->prodGood == ai_ProdColumns_arr[c].good)
               ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
@@ -3480,7 +3480,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
             for (i = 0; i < 0x20; i++) {
               if (sv_MemberLines_list[i].chr == 0xffff)
                 break;
-              job = ai_Chars[sv_MemberLines_list[i].chr].job;
+              job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
               if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
                   job->prodGood == ai_ProdColumns_arr[c].good)
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 1;

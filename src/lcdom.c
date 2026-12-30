@@ -8077,7 +8077,7 @@ void ai_TrainingWindow(AIBLD *bld) {
             if (ai_Chars[i].selected == 0)
               continue;
             memset(&msg, 0, sizeof(msg));
-            if (ai_Chars[i].job != 0 && ai_Chars[i].job->kind == HE_SPIELER_TRAINIEREN)
+            if (ai_Chars[i].job != 0 && he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
               count--;
             if (count >= 3) {
               count = 4;

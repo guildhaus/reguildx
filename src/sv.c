@@ -1600,8 +1600,8 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
   if (c >= 0x300)
     return;
   ch = &ai_Chars[c];
-  old = ch->job;
-  if (old == g) {
+  old = he_EventOf(ch->job);
+  if (ch->job == he_EventRef(g)) {
     if (kindWay == SV_KIND_SET)
       ch->jobKind = g != 0 ? g->kind : 0;
     return;
@@ -1689,7 +1689,7 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
     case HE_FRIEDHOF_TRAINIEREN:
       he_FreeEvent(old);
     }
-  } else if (ch->scene != 0 && ch->scene->scriptId != -1) {
+  } else if (ch->job == WORLD_REF_NONE && ch->scene != 0 && ch->scene->scriptId != -1) {
     ev = evt_FindById(ch->scene->scriptId);
     if (ev != 0 &&
         (strstr((char *)ev, "pause") != 0 || strstr((char *)ev, "Pause") != 0))
@@ -1717,7 +1717,7 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
       cm_SendFieldValues();
     } else
       ch->jobKind = newkind;
-    ch->job = g;
+    ch->job = he_EventRef(g);
   }
 }
 
@@ -1793,7 +1793,7 @@ int sv_CharStateIcons(AICHAR *c, int *out) {
   int n, i;
   AIWEAPON *w;
 
-  job = c->job;
+  job = he_EventOf(c->job);
   n = 0;
   if (job != 0 && job->kind != 0) {
     for (i = 0; i < 0x30; i++) {
@@ -3496,7 +3496,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
       if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
           ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
-        job = ai_Chars[i].job;
+        job = he_EventOf(ai_Chars[i].job);
         if (job == 0 || job->argc8 == 0) {
           if (b->smokeEffect != -1)
             return;
@@ -4026,7 +4026,7 @@ void sv_RefreshPanel(void) {
         sv_PanelWidgets[i] =
             d2_WinOpenPic(x + 0x32, i * 0x1a + 0x38, icon, d2_LastWindow);
     }
-    j = c->job;
+    j = he_EventOf(c->job);
     if (j != 0) {
       if (sv_PanelPortrait == -1)
         return;
@@ -4832,14 +4832,14 @@ void sv_RunLocationScripts(AIBLD *a) {
             goto lstart;
         }
         ok = 1;
-        if (c->job != 0 && c->job->argc8 != 0)
+        if (he_EventOf(c->job) != 0 && he_EventOf(c->job)->argc8 != 0)
           ok = 0;
       } else if (kind->kind == gt_KRAEUTERLADEN && sv_PanelShown->id == ob_KRAEUTERLADEN_MODRIGER_KELLER &&
                  c->jobKind == HE_GETIER_FANGEN) {
         ok = 1;
       } else {
         ok = 1;
-        if (c->job != 0 && c->job->kind == HE_PRODUKTION && c->job->argc8 != 0)
+        if (he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->argc8 != 0)
           ok = 0;
       }
     } else if (kind->kind == gt_WIRTSHAUS && sv_PanelShown != 0 &&
@@ -4913,7 +4913,7 @@ void sv_RunLocationScripts(AIBLD *a) {
       continue;
     if (c->jobKind == 0 || (float)ai_Clock.hour > gm_DayEndHours[season])
       ok = 1;
-    if ((c->job != 0 && c->job->kind == HE_PRODUKTION && c->job->argc8 != 0) || ok) {
+    if ((he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->argc8 != 0) || ok) {
       ok = 0;
       s = evt_FindById(c->scene->scriptId);
       if (s != 0) {
@@ -4976,11 +4976,11 @@ void sv_SendSelectedToBuilding(void) {
     if (c->selected == 0)
       continue;
     if (kind == 0) {
-      if (c->job != 0 && c->workplace != 0) {
+      if (he_EventOf(c->job) != 0 && c->workplace != 0) {
         kind = 'C';
-        job = c->job;
+        job = he_EventOf(c->job);
         sent = *job;
-        if (c->job->kind == HE_STREIFE) {
+        if (he_JobKind(c->job) == HE_STREIFE) {
           if (c->workplace != sv_ClickedBuildingObj) {
             msg.type = HE_STREIFE;
             msg.flags = 2;
@@ -5013,7 +5013,7 @@ void sv_SendSelectedToBuilding(void) {
           }
         }
       }
-    } else if (kind == 'C' && c->workplace == owner && c->job == job) {
+    } else if (kind == 'C' && c->workplace == owner && c->job == he_EventRef(job)) {
       if (c->workplace != sv_ClickedBuildingObj) {
         *out = c->netId;
         n++;
@@ -5341,7 +5341,7 @@ void sv_SpeakPicked(void) {
           kind = 4;
       }
       c = ai_PickedChar;
-      job = c->job;
+      job = he_EventOf(c->job);
       if (job != 0) {
         kind = -1;
         switch (c->jobKind) {
@@ -8070,7 +8070,7 @@ int sv_PickNothing(AICHAR *c, int n) {
 static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, HEEVENT *g) {
   if (o == 0)
     o = ch->workplace;
-  if (ch->job != g && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
+  if (ch->job != he_EventRef(g) && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
     cm_RequestChrMoveToUniverse(ch->netId, o->id, it->objId, "");
     cm_RequestChrMove(ch->netId, o->id, it->objId, "");
     sv_StopModelScript(ch);

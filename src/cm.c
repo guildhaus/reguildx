@@ -500,8 +500,9 @@ static int cm_SendEvent(const G17MSG *src) {
     e = he_EventById(src->setHE.id);
     break;
   case CMMSG_CHANGE_PLAYER_HE:
-    if ((c = gm_FindChar(src->clear.charId)) != 0)
-      e = c->job;
+    /* a job freed under him reads as the cleared slot's kind 0 (he.c he_DetachFreedJob) */
+    if ((c = gm_FindChar(src->clear.charId)) != 0 && c->job != WORLD_REF_NONE)
+      return he_JobKind(c->job);
     break;
   default:
     return -1;

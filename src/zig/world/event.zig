@@ -15,6 +15,8 @@ pub const Event = extern struct {
     pub const c_name = "HEEVENT";
     pub const c_anonymous = .{ "message_words", "members", "kind_data" };
     pub const c_includes = .{"he_tail_types.h"};
+    /// a record of the local pool takes a slot of each machine's own
+    pub const netsum_local = .{"generation"};
 
     /// the message type it was made from, 0 a free record
     kind: u8,
@@ -38,6 +40,7 @@ pub const Event = extern struct {
     stage: i32,
     /// the message's options (include/he.h HE_OPT_*)
     opts: u8,
+    generation: u16,
     members: Members,
     kind_data: KindData,
 

@@ -699,12 +699,11 @@ int ls_WriteCharacters(VFSFILE *f) {
         LS_W(&tmp, 4)
       }
       LS_W(&c->jobDays, 4)
-      if (c->job != 0) {
-        LS_W(&c->job->id, 4)
-      } else {
-        int tmp = -1;
+      {
+        /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
+        int id = he_EventOf(c->job) != 0 ? he_EventOf(c->job)->id : c->job != WORLD_REF_NONE ? 0 : -1;
 
-        LS_W(&tmp, 4)
+        LS_W(&id, 4)
       }
       LS_W(&c->jobKind, 1)
       cnt = c->picture - 0x639;
@@ -2547,7 +2546,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         ch->obj->pickId = c->id | 0x3000000;
         c->scene = ch;
         if (c->job != 0)
-          c->jobKind = c->job->kind;
+          c->jobKind = he_JobKind(c->job);
         cm_UpdateHandObject(c);
       } else if (ch->owner != 0) {
         o = (AIOBJ *)c;
@@ -2900,6 +2899,7 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
       mem_Free(text.text);
     return 1;
   }
+  read.generation = rec->generation;
   *rec = read;
   *he_Text(rec) = text;
   if ((rec->opts & 8) != 0) {
@@ -3166,7 +3166,7 @@ int ls_FixupAfterLoad(void) {
       if ((int)c->job == -1)
         c->job = 0;
       else
-        c->job = he_FindEvent(1, 1, (int)c->job);
+        c->job = he_EventRef(he_FindEvent(1, 1, (int)c->job));
       c->scene = 0;
     }
   }

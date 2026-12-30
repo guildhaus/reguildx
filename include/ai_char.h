@@ -270,7 +270,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       inventory; /* 0x178, the character's goods inventory (a G8 object list of item ids,
                     next at +0x3f): gm_Query finds a prototype kind in it, gm_SumSlotAmounts
                     sums a need slot over it (am.c 0x4a5760) */
-  HEEVENT *job; /* 0x17c */
+  HEEVENT_REF job; /* 0x17c, the event it works in; WORLD_REF_FREED: its record was freed under him (he.c) */
   unsigned char
       jobKind; /* 0x180, the kind (first byte) of job, refreshed on load */
   char pad181[3];

@@ -1028,7 +1028,7 @@ done:
           ai_Chars[j].scene &&
           ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
           (!ai_Chars[j].job ||
-           (ai_Chars[j].job->kind != HE_KRAEUTER_SAMMELN && ai_Chars[j].job->kind != HE_GETIER_FANGEN))) {
+           (he_JobKind(ai_Chars[j].job) != HE_KRAEUTER_SAMMELN && he_JobKind(ai_Chars[j].job) != HE_GETIER_FANGEN))) {
         sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
         info.n2++;
       }
@@ -1158,7 +1158,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   found = 0;
   job = he_FindEvent(2, 0, HE_NEUE_VORKOMMEN_SUCHEN, 3, ch->workplace->id);
   if (job) {
-    if (ch->job != job)
+    if (ch->job != he_EventRef(job))
       sv_MoveToGroup(ch->workplace, 0, ch->id, job);
     found = 1;
   }
@@ -1267,7 +1267,7 @@ check:
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
-        (!ai_Chars[j].job || ai_Chars[j].job->kind != HE_ERNTEN) &&
+        (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) != HE_ERNTEN) &&
         (!found || ch != &ai_Chars[j])) {
       sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
       info.n2++;
@@ -2518,8 +2518,8 @@ void ai_StartBuildingWork(AICHAR *ch) {
           }
           if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
               ai_Chars[c].staffKind &&
-              (!ai_Chars[c].job || ai_Chars[c].job->kind == HE_PRODUKTION ||
-               ai_Chars[c].job->kind == HE_MEISTER_PRODUKTION) &&
+              (!ai_Chars[c].job || he_JobKind(ai_Chars[c].job) == HE_PRODUKTION ||
+               he_JobKind(ai_Chars[c].job) == HE_MEISTER_PRODUKTION) &&
               ai_Chars[c].scene &&
               ai_Chars[c].scene->group == ai_Chars[c].workplace->id)
             f = &ai_Chars[c];
@@ -2773,7 +2773,7 @@ done:
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
-        (!ai_Chars[j].job || ai_Chars[j].job->kind == HE_PRODUKTION)) {
+        (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) == HE_PRODUKTION)) {
       sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
       info.n2++;
     }
@@ -3023,7 +3023,7 @@ done:
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
-        (!ai_Chars[j].job || ai_Chars[j].job->kind == HE_PRODUKTION)) {
+        (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) == HE_PRODUKTION)) {
       sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
       info.n2++;
     }
@@ -4406,7 +4406,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
         /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
            one's job may be a record of a kind that is not shared (he.h he_KindShared), in a slot that may be this
            job's on one machine alone */
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
+        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == he_EventRef(job) && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->workplace, 0, ai_Chars[i].id, 0);
       }
     }
@@ -4705,8 +4705,8 @@ int ai_CheckFreeStaff(AICHAR *ch) {
       break;
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
         ai_Chars[i].staffKind &&
-        (ai_Chars[i].job == 0 || ai_Chars[i].job->kind == HE_PRODUKTION ||
-         ai_Chars[i].job->kind == HE_MEISTER_PRODUKTION) &&
+        (ai_Chars[i].job == 0 || he_JobKind(ai_Chars[i].job) == HE_PRODUKTION ||
+         he_JobKind(ai_Chars[i].job) == HE_MEISTER_PRODUKTION) &&
         !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
         ((float)ai_Chars[i].skills[AI_SKILL_CRAFT] < 168.0f || (float)ai_Chars[i].skills[AI_SKILL_STEALTH] < 168.0f ||
          (float)ai_Chars[i].skills[AI_SKILL_RHETORIC] < 168.0f))
@@ -4725,8 +4725,8 @@ int ai_CheckFreeStaff(AICHAR *ch) {
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
         ai_Chars[i].staffKind &&
-        (ai_Chars[i].job == 0 || ai_Chars[i].job->kind == HE_PRODUKTION ||
-         ai_Chars[i].job->kind == HE_MEISTER_PRODUKTION) &&
+        (ai_Chars[i].job == 0 || he_JobKind(ai_Chars[i].job) == HE_PRODUKTION ||
+         he_JobKind(ai_Chars[i].job) == HE_MEISTER_PRODUKTION) &&
         !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED))
       ai_Chars[i].flags1b4 |= 0x10;
   }
@@ -4744,7 +4744,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
   n = 2;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
-        ai_Chars[i].staffKind && ai_Chars[i].job && ai_Chars[i].job->kind == HE_SPIELER_TRAINIEREN)
+        ai_Chars[i].staffKind && ai_Chars[i].job && he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
       n--;
   }
   if (0 < n) {
@@ -4772,7 +4772,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
           ai_Chars[i].staffKind && (ai_Chars[i].flags1b4 & 0x10)) {
         if (ai_Chars[i].job) {
-          if (ai_Chars[i].job->kind == HE_SPIELER_TRAINIEREN)
+          if (he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
             ai_Chars[i].flags1b4 &= ~0x10;
         } else {
           if (ai_Chars[i].scene &&
@@ -4812,7 +4812,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
   n = 1;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
-        ai_Chars[i].staffKind && ai_Chars[i].job && ai_Chars[i].job->kind == HE_FRIEDHOF_TRAINIEREN)
+        ai_Chars[i].staffKind && ai_Chars[i].job && he_JobKind(ai_Chars[i].job) == HE_FRIEDHOF_TRAINIEREN)
       n--;
   }
   if (0 < n && ai_BTypesPtr[ch->workplace->type].kind == gt_FRIEDHOF &&
@@ -4831,7 +4831,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
           ai_Chars[i].staffKind && (ai_Chars[i].flags1b4 & 0x10)) {
         if (ai_Chars[i].job) {
-          if (ai_Chars[i].job->kind == HE_FRIEDHOF_TRAINIEREN)
+          if (he_JobKind(ai_Chars[i].job) == HE_FRIEDHOF_TRAINIEREN)
             ai_Chars[i].flags1b4 &= ~0x10;
         } else {
           if (ai_Chars[i].scene &&

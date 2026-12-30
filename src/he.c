@@ -752,20 +752,26 @@ HEEVENT *he_CreateEvent(AIMSG *msg) {
     he_AllocHandlersTbl[msg->type](ev);
   return ev;
 }
+unsigned char he_JobKind(HEEVENT_REF job) {
+  const HEEVENT *e = he_EventOf(job);
+
+  return e != 0 ? e->kind : 0;
+}
+
 /* the port's: the job of a character whose record was freed under him, in a network game. The original left his job on
    the freed slot, which the next record made takes: his next move left that record (sv.c sv_MoveMember), whose kind may
    end it or drop a member. A record of a kind that is not shared takes its slot from each machine's own pool (ai.h
-   HE_LOCAL_EVENTS), so that move could hit another record on each machine. This record stays as a freed one:
-   cleared, never made, its id 0 as the freed slot's was */
-static HEEVENT he_FreedJob;
-
-static void he_DetachFreedJob(const HEEVENT *ev) {
+   HE_LOCAL_EVENTS), so that move could hit another record on each machine. His job is WORLD_REF_FREED instead, the
+   slot's references stop resolving; his next move leaves nothing, as the cleared slot's kind 0 did. A single player
+   game keeps the original's: his job follows the slot */
+static void he_DetachFreedJob(HEEVENT *ev) {
+  HEEVENT_REF r = he_EventRef(ev);
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
-    if (c->job == ev)
-      c->job = &he_FreedJob;
-  memset(&he_FreedJob, 0, sizeof(he_FreedJob));
+    if (c->job == r)
+      c->job = WORLD_REF_FREED;
+  he_EventRetire(ev);
 }
 
 /* 0x53e1f0, frees the event record `ev`: its message box text (+0x7c), its entry in he_QuickList when it is shown in the
@@ -774,6 +780,7 @@ static void he_DetachFreedJob(const HEEVENT *ev) {
 void he_FreeEvent(HEEVENT *ev) {
   HEEVENT *q;
   int i, t;
+  unsigned short gen;
 
   if (ev == 0)
     return;
@@ -811,7 +818,9 @@ void he_FreeEvent(HEEVENT *ev) {
   he_EventCnt--;
   if (!GAME_SOLO())
     he_DetachFreedJob(ev);
+  gen = ev->generation;
   memset(ev, 0, sizeof(HEEVENT));
+  ev->generation = gen;
   if (ev == &he_Evts[he_EventTop]) {
     t = he_EventTop;
     for (; t >= 0 && he_Evts[t].kind == 0; t--)
@@ -1520,7 +1529,7 @@ static void he_ShareLoadedHaunting(HEEVENT *e) {
   AICHAR *c = gm_FindChar(e->hauntHaunter);
 
   if (c != 0 && e->stage >= 2 && e->stage <= 4) {
-    c->job = (HEEVENT *)(intptr_t)e->id;
+    c->job = (HEEVENT_REF)e->id;
     c->jobKind = HE_SPUK;
   }
 }
@@ -1571,8 +1580,8 @@ static void he_DropLoadedWorkers(const HEEVENT *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
-    if (c->id != 0xffff && c->job != 0 && (int)(intptr_t)c->job == e->id) {
-      c->job = (HEEVENT *)(intptr_t)-1;
+    if (c->id != 0xffff && c->job != 0 && (int)c->job == e->id) {
+      c->job = (HEEVENT_REF)-1;
       c->jobKind = 0;
     }
 }

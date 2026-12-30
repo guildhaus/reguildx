@@ -1317,6 +1317,8 @@ fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(CFields(
     return @ptrCast(@as([*]u8, @ptrCast(raw)) + offset);
 }
 
+const EventRef = the_world.Ref(the_world.Event);
+
 /// an event record of the fields in init, the others 0: for the tests, which make the records C makes
 fn newEvent(init: anytype) the_world.Event {
     return std.mem.zeroInit(the_world.Event, init);
@@ -1692,7 +1694,7 @@ pub const World = struct {
     /// what World.makeProductionSetting runs; the tests' worlds link spare_setting
     make_setting: *const fn (World, Building) ?*c.AIPRODSETTING = linkSpareSetting,
     /// what World.moveToJob runs; the tests' worlds write the job and its kind only
-    move_to_job: *const fn (Person, ?Event) void = jobFields,
+    move_to_job: *const fn (World, Person, ?Event) void = jobFields,
     spare_setting: ?*c.AIPRODSETTING = null,
     /// what World.runHistory runs; the tests' worlds keep the command in history_log
     run_history: *const fn (World, HistoryCommand) void = logHistory,
@@ -1888,16 +1890,16 @@ pub const World = struct {
     /// sv_SetJobHere (sv_MoveToGroup with the job kind written in place: the groups' member lists and counts, the old
     /// job's end where its last worker left). The C function: the masters' moves run it too.
     pub fn moveToJob(w: World, q: Person, e: ?Event) void {
-        w.move_to_job(q, e);
+        w.move_to_job(w, q, e);
     }
 
-    fn gameMoveToJob(q: Person, e: ?Event) void {
+    fn gameMoveToJob(_: World, q: Person, e: ?Event) void {
         c.sv_SetJobHere(q.raw.id, if (e) |x| @ptrCast(x.raw) else null);
     }
 
     /// of what sv_SetJobHere does, the job and its kind: for the tests, which have no C game
-    fn jobFields(q: Person, e: ?Event) void {
-        q.raw.job = if (e) |x| @ptrCast(x.raw) else null;
+    fn jobFields(w: World, q: Person, e: ?Event) void {
+        q.raw.job = @backingInt(if (e) |x| EventRef.of(w.events, x.raw) else .none);
         q.raw.jobKind = if (e) |x| x.raw.kind else 0;
     }
 
@@ -2688,8 +2690,8 @@ pub const TestWorld = struct {
     }
 
     /// q's job; null: none
-    pub fn jobOf(_: *TestWorld, q: Person) ?EventId {
-        const e: *the_world.Event = @ptrCast(@alignCast(q.raw.job orelse return null));
+    pub fn jobOf(t: *TestWorld, q: Person) ?EventId {
+        const e = EventRef.get(@fromBackingInt(q.raw.job), &t.events) orelse return null;
         return @fromBackingInt(e.id);
     }
 

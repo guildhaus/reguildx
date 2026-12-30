@@ -405,7 +405,8 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
      everywhere in an owned business, whose masters run on every machine (ai.c ai_BuildingMastersShared); local
      elsewhere (an unowned building's, a human's own) */
   ns_Local(r, !ai_JobShared(c));
-  ns_Int(r, "job", (int)ns_JobId(c->job));
+  /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
+  ns_Int(r, "job", c->job == WORLD_REF_FREED ? 0 : (int)ns_JobId(he_EventOf(c->job)));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
   ns_Hex(r, "flags1b4", c->flags1b4);
   ns_Hex(r, "flags1c8.staff", c->flags1c8 & NS_CHF_STAFF);

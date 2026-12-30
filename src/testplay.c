@@ -852,7 +852,7 @@ static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
       c = &ai_Chars[i];
       if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || !c->staffKind)
         continue;
-      if (c->job == 0 ? pass == 0 : pass != 0 && c->job->kind == jobs[pass])
+      if (c->job == 0 ? pass == 0 : pass != 0 && he_JobKind(c->job) == jobs[pass])
         ids[k++] = c->netId;
     }
   }
@@ -873,7 +873,7 @@ static int tp_Gang(const AIBLD *b, int n, int *ids) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
       if (c->id != AI_NO_CHAR && c->lifeState != 0 && c->workplace == b && c->staffKind && i != b->owner &&
-          c->job != 0 && c->job->kind == jobs[pass])
+          c->job != 0 && he_JobKind(c->job) == jobs[pass])
         ids[k++] = c->netId;
     }
   }

@@ -170,6 +170,9 @@ extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 #define HE_EVENTS 0x400
 #define HE_LOCAL_EVENTS 0x400
 #define HE_ALL_EVENTS (HE_EVENTS + HE_LOCAL_EVENTS)
+/* the kind of the event a job reference names (AICHAR.job), 0 for none and for one freed under its worker, as the
+   original's freed slot read (he.c) */
+unsigned char he_JobKind(HEEVENT_REF job);
 #ifndef WORLD_OPAQUE
 _Static_assert(sizeof(he_Evts) == HE_ALL_EVENTS * sizeof(he_Evts[0]), "he_Evts"); /* the World's (world.h) */
 #endif
