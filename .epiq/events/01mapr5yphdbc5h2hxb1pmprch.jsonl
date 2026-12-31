@@ -1821,3 +1821,4 @@
 {"v":1,"id":["01MB5X2YB5YFKMG9MXEXWRDVRP","01MB5X2Y9VX5VPR75Q1JSB6EWZ"],"add.issue.comment":{"id":"01MB5X2YB5MK31SC2B4F5HPK2C","issue":"01MB5WDAYPQMCQDPGX8VYSEZ7Z","md":"User decision: everyone waits at the barrier until the late player arrives, with a \"waiting for <player>\" indication; a really lost connection goes through the existing disconnect/leave handling.","author":"01MAPR5YPHDBC5H2HXB1PMPRCH"}}
 {"v":1,"id":["01MB5X375EWDCYPJ5W817QDHT1","01MB5X2YB5YFKMG9MXEXWRDVRP"],"add.issue.goal":{"id":"01MB5X2Y8MPQHACHA1VBBDV8YG","goal":"01MAS64HV0SWT7EPMZJ6D5BHJ8"}}
 {"v":1,"id":["01MB5X376PK5N4RPKCJBEPJDBW","01MB5X375EWDCYPJ5W817QDHT1"],"add.issue.goal":{"id":"01MB5WDAYPQMCQDPGX8VYSEZ7Z","goal":"01MAS64HV0SWT7EPMZJ6D5BHJ8"}}
+{"v":1,"id":["01MB60SWM5P7MFA8B3JBZAVMER","01MB5X376PK5N4RPKCJBEPJDBW"],"move.node":{"id":"01MB5P8270X4NTQJGTNVD44FRE","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"fffffffffffbffffffffffff"}}
