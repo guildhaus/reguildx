@@ -921,8 +921,8 @@ fn run(
 
 /// the network saves' folder in the run directory (Gamedata\network, the vfs root Resources)
 const saves_dir = "Resources/gamedata/network";
-/// the local trailer's end (src/ls.c ls_LocalTag): its length (u32), then this tag
-const local_tag = "RGXLOCL2";
+/// the local trailer's end (src/ls.c ls_LocalTag): its length (u32), then a tag of this start and the version digit
+const local_tag = "RGXLOCL";
 
 const SaveTime = struct { name: []const u8, mtime: i96 };
 
@@ -954,8 +954,9 @@ fn sharedPart(io: Io, gpa: Allocator, saves: Dir, name: []const u8) ![]u8 {
     var window: [std.compress.flate.max_window_len]u8 = undefined;
     var dec: std.compress.flate.Decompress = .init(&in, .gzip, &window);
     const data = try dec.reader.allocRemaining(gpa, .unlimited);
-    const foot = local_tag.len + 4;
-    if (data.len < foot or !std.mem.eql(u8, data[data.len - local_tag.len ..], local_tag)) return data;
+    const foot = local_tag.len + 1 + 4;
+    if (data.len < foot or !std.mem.eql(u8, data[data.len - local_tag.len - 1 ..][0..local_tag.len], local_tag))
+        return data;
     const len = std.mem.readInt(u32, data[data.len - foot ..][0..4], .little);
     if (len > data.len - foot) return data;
     return gpa.realloc(data, data.len - foot - len);

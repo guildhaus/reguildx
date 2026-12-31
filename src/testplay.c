@@ -335,6 +335,15 @@ static void tp_Cannon(const TPSTEP *st, const char *line) {
       sv_RunFrame(0, 0x20007);
   }
   tp_InDialog = 0;
+  /* the window's state as its close leaves it (svcannon.c ai_CannonPanel): this machine's own, which a save keeps
+     in its local trailer */
+  gv_Cannon.bld = from->id;
+  gv_Cannon.sliderA = 0;
+  gv_Cannon.sliderB = k;
+  gv_Cannon.selected = 0;
+  gv_Cannon.camTarget[0] = elev;
+  gv_Cannon.camTarget[1] = yaw;
+  gv_Cannon.camTarget[2] = 0;
   tp_Answered(line, m == -1 ? CM_SLOT_REFUSED : cm_GetSlotState(m));
 }
 

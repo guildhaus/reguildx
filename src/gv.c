@@ -182,10 +182,11 @@ int gv_EffectNotifyOwner(GVEFFARG *a) {
   return 0;
 }
 /* 0x4ed480, writes the game state of the effect slots to the save file f: gv_LastTime field by field, the cannon
-   scene state gv_Cannon*, then per slot of gv_Effects its saved fields (id, the three floats, the three parts
-   without their pos, the tail); 1 when all was written */
+   scene state's place (GVCANNON, as reset), then per slot of gv_Effects its saved fields (id, the three charges, the
+   three parts without their pos, busy); 1 when all was written */
 
 int gv_WriteEffects(struct VFSFILE *f) {
+  static const GVCANNON noCannon = {.bld = -1};
   int i;
   GVEFFECT *e;
   SHOTREC *p;
@@ -198,17 +199,19 @@ int gv_WriteEffects(struct VFSFILE *f) {
     return 0;
   if (vfs_fwrite(&gv_LastTime.sec, sizeof(gv_LastTime.sec), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.bld, sizeof(gv_Cannon.bld), 1, f) <= 0)
+  /* the cannon window's state is each machine's own (ls.c's local trailer keeps it): the shared part holds it as
+     a new game's reset leaves it, so that the machines' saves agree */
+  if (vfs_fwrite(&noCannon.bld, sizeof(noCannon.bld), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.spare, sizeof(gv_Cannon.spare), 1, f) <= 0)
+  if (vfs_fwrite(&noCannon.spare, sizeof(noCannon.spare), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.camTarget, sizeof(gv_Cannon.camTarget), 1, f) <= 0)
+  if (vfs_fwrite(&noCannon.camTarget, sizeof(noCannon.camTarget), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.sliderA, sizeof(gv_Cannon.sliderA), 1, f) <= 0)
+  if (vfs_fwrite(&noCannon.sliderA, sizeof(noCannon.sliderA), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.sliderB, sizeof(gv_Cannon.sliderB), 1, f) <= 0)
+  if (vfs_fwrite(&noCannon.sliderB, sizeof(noCannon.sliderB), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.selected, sizeof(gv_Cannon.selected), 1, f) <= 0)
+  if (vfs_fwrite(&noCannon.selected, sizeof(noCannon.selected), 1, f) <= 0)
     return 0;
   for (i = 0; i < 8; i++) {
     e = &gv_Effects[i];

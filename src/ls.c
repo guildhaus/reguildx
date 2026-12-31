@@ -1479,8 +1479,10 @@ static int ls_WriteGameState(VFSFILE *f) {
 }
 /* the port's local trailer (docs/saves.md): this machine's view of the game, behind the shared part. Its length and
    its tag end the file, so that a reader finds it from there (ls_FindLocal) and a comparison of the machines' saves
-   leaves it out. A save's trailer of the first version (RGXLOCL1) has no rand() state, which its shared part has */
-static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '2'};
+   leaves it out. A save's trailer of the first version (RGXLOCL1) has no rand() state, which its shared part has;
+   one before the third (RGXLOCL3) no cannon window state, which its shared part has */
+static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '3'};
+static const char ls_LocalTag2[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '2'};
 static const char ls_LocalTag1[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
 
 typedef struct LSLOCALREC { /* a player's view (GMPLAYERVIEW): its camera and odds (ls_DayOdds) */
@@ -1504,9 +1506,12 @@ typedef struct LSLOCAL {
   int boxes;            /* the message boxes after them, as the event table's records (ls_WriteEvent) */
   /* appended in RGXLOCL2: rand()'s state, which presentation and other local draws move on one machine alone */
   unsigned int rand;
+  /* appended in RGXLOCL3: the cannon window's sliders, aim and selection, which the shared part holds fixed */
+  GVCANNON cannon;
 } LSLOCAL;
-/* the size of a RGXLOCL1 trailer's record */
+/* the sizes of a RGXLOCL1 and a RGXLOCL2 trailer's record */
 #define LS_LOCAL_V1 offsetof(LSLOCAL, rand)
+#define LS_LOCAL_V2 offsetof(LSLOCAL, cannon)
 
 typedef struct LSLOCALBLD { /* a building's own view: its panel's room (lc.c ai_PanelRoom) and, a bank's, the offers
                                kept for this machine's player (AIBLDVIEW.credits) */
@@ -1522,7 +1527,8 @@ static const LSLOCALBLD *ls_LocalBlds;
 static const unsigned char *ls_LocalBoxes;
 static unsigned int ls_LocalBoxesSize;
 static int ls_HasLocal;
-static int ls_LocalRand; /* the trailer holds rand()'s state (RGXLOCL2) */
+static int ls_LocalRand;   /* the trailer holds rand()'s state (RGXLOCL2) */
+static int ls_LocalCannon; /* the trailer holds the cannon window's state (RGXLOCL3) */
 
 /* the quick list in the save's place: none, its keys in the local trailer */
 static int ls_WriteNoBookmarks(VFSFILE *f) {
@@ -1573,6 +1579,7 @@ static int ls_WriteLocal(VFSFILE *f) {
   }
   memcpy(l.books, ai_Bookmarks, sizeof(l.books));
   l.rand = rng_State();
+  l.cannon = gv_Cannon;
   for (k = 0; k < 0x100; k++)
     if (ai_Buildings[k].type != 0)
       l.blds++;
@@ -1598,13 +1605,17 @@ static int ls_WriteLocal(VFSFILE *f) {
   LS_W(ls_LocalTag, sizeof(ls_LocalTag))
   return 1;
 }
-/* the version of the trailer at the end of the save's bytes data: 2, 1, 0 none */
+/* the version of the trailer at the end of the save's bytes data: 3, 2, 1, 0 none */
 static int ls_LocalVersion(const unsigned char *data, unsigned int size) {
+  const unsigned char *tag = data + size - sizeof(ls_LocalTag);
+
   if (size < sizeof(ls_LocalTag) + sizeof(unsigned int))
     return 0;
-  if (memcmp(data + size - sizeof(ls_LocalTag), ls_LocalTag, sizeof(ls_LocalTag)) == 0)
+  if (memcmp(tag, ls_LocalTag, sizeof(ls_LocalTag)) == 0)
+    return 3;
+  if (memcmp(tag, ls_LocalTag2, sizeof(ls_LocalTag2)) == 0)
     return 2;
-  return memcmp(data + size - sizeof(ls_LocalTag1), ls_LocalTag1, sizeof(ls_LocalTag1)) == 0;
+  return memcmp(tag, ls_LocalTag1, sizeof(ls_LocalTag1)) == 0;
 }
 unsigned int ls_SharedSize(const unsigned char *data, unsigned int size) {
   unsigned int len;
@@ -1621,12 +1632,15 @@ static int ls_FindLocal(const unsigned char *data, unsigned int size) {
   unsigned int shared = data != 0 ? ls_SharedSize(data, size) : size;
   unsigned int len = size - shared - sizeof(ls_LocalTag) - sizeof(unsigned int);
   unsigned int rec;
+  int v;
 
   ls_HasLocal = 0;
   if (shared == size)
     return 0;
-  ls_LocalRand = ls_LocalVersion(data, size) == 2;
-  rec = ls_LocalRand ? sizeof(LSLOCAL) : LS_LOCAL_V1;
+  v = ls_LocalVersion(data, size);
+  ls_LocalRand = v >= 2;
+  ls_LocalCannon = v >= 3;
+  rec = v >= 3 ? sizeof(LSLOCAL) : v == 2 ? LS_LOCAL_V2 : LS_LOCAL_V1;
   if (len < rec)
     return 0;
   memset(&ls_Local, 0, sizeof(ls_Local));
@@ -1948,6 +1962,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if ((ls_Version >= 0x1002e && ls_ReadEnvironment(h) == 0) ||
       ls_FixupAfterLoad() == 0)
     goto close;
+  if (ls_HasLocal && ls_LocalCannon)
+    gv_Cannon = ls_Local.cannon;
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   init_PrepareTownScene();
   init_RecreateQuadTree();
