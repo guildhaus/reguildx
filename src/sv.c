@@ -463,7 +463,7 @@ int sv_OpenMessageBox(intptr_t text, unsigned char flags) {
    (init_LoadObjectScene for a scene universe that is still dirty); finally sv_PopTo(0x591520) */
 
 void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIBLD *cur = 0;
   int w;
   AIOBJ *old;
@@ -854,10 +854,10 @@ extern float gm_DayStartHours[], gm_DayEndHours[];    /* 0x617830 / 0x617840 */
    slots of b, x, y, rgb and white differ (b at esp+0x20 in the image, ours 0x14; x / y swapped), noted. */
 void sv_LoadGroundplan(void) {
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int x, y, i, n, slot, cnt, pic, cls;
   unsigned id;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AIOBJ *obj;
   unsigned char white[3];
   unsigned char rgb[3];
@@ -998,9 +998,9 @@ void sv_UpdateGroundplan(unsigned flags) {
   int i, x, y, cnt, slot, pic;
   void *shape;
   unsigned id;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *obj;
   unsigned char rgb[4];
   char name[0x80];
@@ -1511,7 +1511,7 @@ void sv_CountGroupMembers(HEEVENT *g) {
   int i;
   int *p;
   AICHAR *c;
-  AIBLDPROTO *b;
+  const AIBLDPROTO *b;
 
   g->rank1Count = 0;
   g->rank2Count = 0;
@@ -1541,7 +1541,7 @@ void sv_CountGroupMembers(HEEVENT *g) {
    (gm_DayStartHours .. gm_DayEndHours of the season) or in a building of kind 4 / 0x13 / 0x1d, when the model is in
    another scene */
 static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int w, k;
 
   bt = &ai_BldProtos[o->type];
@@ -1823,7 +1823,7 @@ void snd_PlayWorkerClick(struct AICHAR *c);                  /* 0x4c2c70 */
    (sv_CharStateIcons, styled for the pictures 0xdf .. 0x3bb); with the button 0x51d the selected characters leave
    their job (sv_MoveToGroup) */
 void sv_UpdateMemberList(AIBLD *g) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   SVMEMBERROW *r;
   int i, n, cnt, y;
   int im[8];
@@ -3629,7 +3629,7 @@ int sv_AddPanelButton(int x, int y, char *text) {
 void sv_OpenBuildingPanel(AIBLD *b) {
   int level, cls;
   char name[128];
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   unsigned perm;
 
   level = gm_BuildingCondition(b);
@@ -3698,7 +3698,7 @@ void sv_OpenItemPanel(AIOBJ *p) {
   AIBLD *b;
   AICHAR *owner;
   unsigned perm;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   b = 0;
   if (sv_PanelForm == -1 && (p->proto < 0x92 || p->proto > 0x97) &&
@@ -4189,7 +4189,7 @@ int sv_ReturnZero(void) { return 0; }
    room or the building, and the sv_Shown* state is stored */
 void sv_UpdatePanel(void) {
   AIBLD *b, *sel;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int cls, perms;
   struct AIOBJ *room;
   AMOUNTCFG st;
@@ -4360,7 +4360,7 @@ void sv_HoverPick(void) {
   D3OBJECT *o;
   AIBLD *b;
   AIOBJ *it;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int x, y, n;
   char goods[0x60];
 
@@ -4585,7 +4585,7 @@ void sv_ClearSelection(void) {
    selection */
 void sv_HandleObjects(void) {
   AIBLD *subj;
-  AIOBJPROTO *cls;
+  const AIOBJPROTO *cls;
   D3OBJECT *o;
   int found, door, perms;
   char msg[0x80];
@@ -4790,8 +4790,8 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
    word +0x1c is set: of a production its shortage) stops its activity script. Every 500 ms it fires event 6 of the
    default scene first */
 void sv_RunLocationScripts(AIBLD *a) {
-  AIOBJPROTO *cls;
-  AIBLDPROTO *kind;
+  const AIOBJPROTO *cls;
+  const AIBLDPROTO *kind;
   AICHAR *c, *e;
   CHARACTER *m;
   EVTSCRIPT *s;
@@ -5286,7 +5286,7 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
    nothing ever fills (hst.c ai_CommandComments) */
 
 void sv_SpeakPicked(void) {
-  AIBLDPROTO *cls;
+  const AIBLDPROTO *cls;
   AIBLD *b;
   AIBLD *r;
   AICHAR *c;
@@ -5578,7 +5578,7 @@ void sv_DrawGateName(D3OBJECT *part) {
   char buf[0x100];
   D3RECT box;
   int x, y;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   if (ai_FallbackBuilding != 0)
     b = ai_FallbackBuilding;
@@ -5654,7 +5654,7 @@ void sv_DrawNamePlates(void) {
 void sv_DrawItemNames(void) {
   AIOBJ *list;
   int x, y;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AIOBJ *q;
   D3RECT box;
 

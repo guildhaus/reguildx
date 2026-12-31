@@ -917,10 +917,10 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIOBJ *obj;
   AIBLD *bld;
   AICHAR *c, *owner;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   int i, v;
   unsigned short k;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   (void)p;
   if (b != 1 || o1->kind != 2 || ai_ObjProtos[o1->ref].noSale ||
@@ -1050,7 +1050,7 @@ int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
 
 int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIBLD *bld;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AIOBJ *o;
   HEEVENT *j;
   AICHAR *c;
@@ -1194,7 +1194,7 @@ int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   int ok[4];
   AIBLD *bl;
   HEEVENT *j;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   unsigned int lo, hi;
   int i, n, lim, r;
 
@@ -1350,7 +1350,7 @@ int ai_DecideBuildResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG s2 = {0};
   AIBLD *b;
   AIBLD *h;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   unsigned int lo, hi;
   int money, cost, j;
   unsigned char t;
@@ -1584,7 +1584,7 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
 int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIARG t1 = {0}, t2 = {0}, s1 = {0}, s2 = {0};
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIBLD *bl;
   HEEVENT *j;
   int i, tot, cnt, ones, sel, maxn, lim, k, n, v, r, h;
@@ -4885,7 +4885,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int own[17];
   AIPLAYERREC *q;
   HEEVENT *j;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int money, k, n, r, c, x, y;
 
   q = gm_PlayerRecord(p);
@@ -5112,7 +5112,7 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int all[7];
   int own[7];
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   LARGE_INTEGER k;
   unsigned int mlo, mhi;
   unsigned char hit;
@@ -5558,7 +5558,7 @@ int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 
 int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIBLD *bl;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AIOBJ *o;
   unsigned char k;
   signed char lvl;

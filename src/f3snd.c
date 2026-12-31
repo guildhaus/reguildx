@@ -307,7 +307,7 @@ void snd_UpdateAnimals(void) {
   D3VECTOR4 v;
   char *name;
   int k;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *panel;
 
   if (d3_Terrain != 0 && snd_AmbientOn != 0) {

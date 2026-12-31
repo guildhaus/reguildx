@@ -314,7 +314,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   int base;
   int n;
   int i;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   AIBLD *bld;
   AIOBJ *o;
   HEEVENT *ev;
@@ -711,7 +711,7 @@ void ai_ThievesGuildListener(AIBLD *building, AIOBJ *room) {
   D3OBJECT *obj;
   D3OBJECT *click;
   AIBLD *bld;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
 
   (void)room;
   sv_ReleaseNamePlates();

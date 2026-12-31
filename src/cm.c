@@ -3074,7 +3074,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       } else
         return 1;
     } else {
-      AIOBJPROTO *gd;
+      const AIOBJPROTO *gd;
 
       o2 = gm_CreateObject(m->sell.buyer, m->sell.item, m->sell.count);
       if (o2 == 0)
@@ -3142,10 +3142,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
 
 int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIOBJ *y;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int n;
   AICHAR *r;
-  unsigned short *pp;
+  const unsigned short *pp;
   AIOBJ *o;
   AIBLD *b;
   AIPLAYERREC *f;
@@ -4681,7 +4681,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   CHACTION *r;
   D3SM *hm;
   int save, scene, k, i;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   cb = 0;
   o = 0;
@@ -4746,7 +4746,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       q = gm_Query(AI_BLD_OBJECTS(cb), 1, 1, p->scriptGroup);
       if (q != 0 && q->proto != ob_AUSSEN_RAUM) {
         g = &ai_ObjProtos[q->proto];
-        sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
+        sprintf(gate, "dummy_gate_ob_%s", gm_UpperName(g->name));
         q2 = gm_Query(AI_BLD_OBJECTS(cb), 1, 0, ob_AUSSEN_RAUM);
         k = init_BuildingSceneUniverse(cb);
         if (k >= 0 && q2 != 0) {
@@ -4903,7 +4903,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       } else {
         i = init_ObjectSceneUniverse(q);
         g = &ai_ObjProtos[q->proto];
-        sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
+        sprintf(gate, "dummy_gate_ob_%s", gm_UpperName(g->name));
         if (cb != 0) {
           r = ch_UseGate(p, "dummy_EINGANG", gate, i, cb->id, q->objId);
           if (r != 0)
@@ -4930,7 +4930,7 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   CHARACTER *p;
   AIBLD *b;
   AIOBJ *q, *r;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int k;
 
   sprintf(buf, "sp_%i", m->gate.charId);
@@ -4949,10 +4949,10 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   } else {
     g = &ai_ObjProtos[q->proto];
     k = init_ObjectSceneUniverse(q);
-    sprintf(gate2, "dummy_gate_ob_%s", strupr(g->name));
+    sprintf(gate2, "dummy_gate_ob_%s", gm_UpperName(g->name));
   }
   g = &ai_ObjProtos[r->proto];
-  sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
+  sprintf(gate, "dummy_gate_ob_%s", gm_UpperName(g->name));
   if (k >= 0)
     ch_UseGate(p, gate, gate2, k, b->id, q->objId);
   if (s != 0) {
@@ -5053,7 +5053,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   D3VECTOR rot;
   D3VECTOR dir;
   AIBLD *b;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   D3OBJECT *o;
   EVTSCRIPT *sc;
   int i, save, season, size;

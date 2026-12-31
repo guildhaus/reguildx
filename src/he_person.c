@@ -2544,7 +2544,7 @@ void he_RunInsult(HEEVENT *e) {
 void he_AllocGeselle(HEEVENT *e) {
   HEEVENT *g = e;
   AIBLD *b = 0;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AICHAR *c;
   int slot;
 
@@ -2912,7 +2912,7 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
   AIBLD *sel[16];
   int n = 0, total = 0, amount;
   AIBLD *b;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AIOBJ *store;
   AIOBJ *good;
 
@@ -3552,7 +3552,7 @@ void he_StartPlague(HEEVENT *e) {
 void he_RunPlague(HEEVENT *e) {
   HEEVENT *p = e;
   AIBLD *o;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AICHAR *c, *owner, *other;
   int *carrier;
   unsigned lo, hi;
@@ -3775,7 +3775,7 @@ void he_RunGang(HEEVENT *e) {
   HEEVENT *g = e;
   AICHAR *member, *leader, *c, *victim;
   AIBLD *s, *b, *o;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *room;
   AIPLAYERREC *fin;
   int dt, idx, i, k, n, r, lvl, loot, sum, v, amt, tries, kind, diff;
@@ -5668,7 +5668,7 @@ void he_RunDarkCorner(HEEVENT *e) {
   AICHAR *c;
   AIOBJ *jt;
   unsigned lo, hi;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int n, idx, i, k;
   int loot[3];
   float skill;
@@ -6298,7 +6298,7 @@ void ai_PlagueMessageAll(void);
 void he_StartReaper(HEEVENT *e) {
   char text[0x200];
   AIBLD *o;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   unsigned int lo, hi;
   int n, k;
 
@@ -6342,7 +6342,7 @@ void he_StartReaper(HEEVENT *e) {
 void he_RunReaper(HEEVENT *e) {
   char text[0x200];
   AIBLD *o;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   unsigned int lo, hi;
   int n, k, r;
 
@@ -6748,7 +6748,7 @@ void he_StepWalk(HEWALKSLOT *s) {
   int weather, n, hour;
   int idx = 0;
   unsigned int lo, hi;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
 
   c = gm_FindChar(s->chr);
   if (c == 0) {

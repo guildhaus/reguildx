@@ -60,6 +60,12 @@ void gm_ClearObjects(
     void); /* 0x4fe830, returns the instances of live owners and clears the 0x5008-record table */
 
 int gm_LoadTables(char *root); /* 0x4fe570 */
+/* the port's: the prototypes of the files' records obj (A_Obj.dat) and bld (A_Geb.dat), src/zig/world/proto.zig */
+void proto_Load(const unsigned char *obj, const unsigned char *bld);
+void gm_ComputePrices(void); /* the port's: every object prototype's price (ai_ObjPrices) */
+/* the port's: name upper-cased in a buffer of its own, which the next call reuses. The original upper-cased an object
+   prototype's name in place, so that its case followed which gate or fight had been made first */
+const char *gm_UpperName(const char *name);
 void gm_ResetMarkets(void);     /* the port's: the markets as before any game */
 void unk_LoadIconNames(void);  /* 0x4fde90 */
 void gm_ResetCharacters(void); /* 0x503e80 */

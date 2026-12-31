@@ -4520,7 +4520,7 @@ void cm_RunAuction(CMPARTY *m) {
   char model[0x40];
   char buf[0x200];
   AIBLD *b;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AICHAR *chars[8];
   AICHAR *w;
   CHARACTER *persons[8];

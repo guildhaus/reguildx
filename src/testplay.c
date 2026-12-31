@@ -663,7 +663,7 @@ static void tp_Staff(const TPSTEP *st, const char *line) {
 /* the k-th (from 0) upgrade of bld's type that bld lacks, as the master's ai.c ai_BuyUpgrade's first pass finds
    them (the type's slots: a workshop's goods, of type 2 or 6, then its upgrades), and its workshop; 0: none */
 static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
-  AIBLDPROTO *bt = &ai_BldProtos[bld->type];
+  const AIBLDPROTO *bt = &ai_BldProtos[bld->type];
   int first = 0;
   int good, i;
 
@@ -2373,7 +2373,7 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
    its owner: the research event 0xc to the master; from this machine */
 static void tp_Research(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   HEEVENT *o;
   int k = st->args[2], good = 0, price, g, i;
 
@@ -2404,7 +2404,7 @@ static void tp_Research(const TPSTEP *st, const char *line) {
    stay below the type's maxRooms; from this machine */
 static void tp_Extend(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
-  AIBLDPROTO *bt = b != 0 ? &ai_BldProtos[b->type] : 0;
+  const AIBLDPROTO *bt = b != 0 ? &ai_BldProtos[b->type] : 0;
   AIOBJ *obj;
   HEEVENT *e;
   int k = st->args[2], good = 0, rooms = 0, price = 0, g, i;

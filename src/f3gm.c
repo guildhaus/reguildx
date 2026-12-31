@@ -145,7 +145,7 @@ void ord_RebuildGridSums(ORDGRIDSUMS *sums) {
   int y;
   float w;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   struct D3OBJECT *q;
   int n;
   int i;
@@ -543,7 +543,7 @@ float ord_BuildingCapacityRatio(void) {
   int b;
   int i;
   AIBLD *p;
-  AIBLDPROTO *r;
+  const AIBLDPROTO *r;
 
   a = 0;
   b = 0;
@@ -1212,7 +1212,7 @@ void gm_UpdateWorthDesire(void) {
 void gm_EndDayIncomes(unsigned flags) {
   AIBLD *b;
   int i, n;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   unsigned levels[8];
   union { /* one buffer: the original's frame holds the list where the incomes were */
     GMINCOME inc;
@@ -2817,7 +2817,7 @@ AIOBJ *gm_HomeObject(AIBLD *bld) {
 AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
   AICHAR *ch = c;
   AIOBJ *o;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int i;
   int n;
 
@@ -3265,4 +3265,3 @@ struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 AIBLDVIEW ai_BuildingViews[AI_MAX_BUILDINGS];
 signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */
 int gm_GoodBld[732];                /* 0x919f80 */
-AIOBJPROTO *ai_ObjProtos;                        /* 0x91aaf0, the object prototypes ( */

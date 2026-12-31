@@ -2062,7 +2062,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
   D3OBJECT *list[64];
   AIBLD *it;
   AICHAR *ch, *cur, *pick, *cp;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   int n, total, i, j, best, s, bld, cnt, scene, k1, k2;
   int lo, hi, k;
   unsigned short id;
@@ -2436,7 +2436,7 @@ static void amt_NoticeQuickjump(int inPlace, int pid, char *text, int news, int 
 
 int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
   int best;
-  AIBLDPROTO *bt; /* the building's type */
+  const AIBLDPROTO *bt; /* the building's type */
   AIBLD *it;
   unsigned int id, id2, r;
   int i, n, t, pick[10], cands[10];

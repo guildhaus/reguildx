@@ -715,7 +715,7 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   int text;
   int worth;
   int sum;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
 
   cancelBtn = -1;
   payBtn = -1;

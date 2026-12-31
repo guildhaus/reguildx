@@ -766,9 +766,9 @@ pub const MessageBox = extern struct {
 pub const SlotOrder = extern struct {
     /// the workshop object's objId
     object: i32,
-    /// the slots of the first kind it adds (AIOBJ.slots.first, at most AIBLDPROTO.storeLevel0Max)
+    /// the slots of the first kind it adds (AIOBJ.slots.first, at most AIBLDPROTO.storeLevelMax[0])
     first: i32,
-    /// the slots of the second kind (AIOBJ.slots.second, at most AIBLDPROTO.storeLevel1Max)
+    /// the slots of the second kind (AIOBJ.slots.second, at most AIBLDPROTO.storeLevelMax[1])
     second: i32,
 };
 

@@ -3142,7 +3142,7 @@ void he_SpawnFounders(void) {
   float gate;
   int amt, title, slot;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AICHAR *c;
 
   n7b = 0;

@@ -243,7 +243,7 @@ void ai_GraveSizeButtons(AIBLD *rec, GVWIN *w) {
     w->sizeBtns[i] = d2_WinOpenPic(i * 0x6c + 6, 0, ai_GravePics[i], w->sizes);
     d2_Objs_ptr[w->sizeBtns[i]].interactive = 1;
     d2_Objs_ptr[w->sizeBtns[i]].style = 3;
-    d2_Objs_ptr[w->sizeBtns[i]].user = &ai_ObjProtos[ai_GraveGoods[i]];
+    d2_Objs_ptr[w->sizeBtns[i]].user = (void *)&ai_ObjProtos[ai_GraveGoods[i]];
   }
   d2_SetObjEnabled(w->sizeBtns[1], yard->open[1]);
   d2_SetObjEnabled(w->sizeBtns[2], yard->open[2]);
@@ -792,7 +792,7 @@ void ai_GraveSizeButtonsAt(AIBLD *rec, int win, int section, int *btns,
     btns[i] = d2_WinOpenPic(i * 0x6c + 6, 0, ai_GravePics[i], d2_LastWindow);
     d2_Objs_ptr[btns[i]].interactive = 1;
     d2_Objs_ptr[btns[i]].style = 3;
-    d2_Objs_ptr[btns[i]].user = &ai_ObjProtos[ai_GraveGoods[i]];
+    d2_Objs_ptr[btns[i]].user = (void *)&ai_ObjProtos[ai_GraveGoods[i]];
   }
   d2_SetObjEnabled(btns[1], yard->open[1]);
   d2_SetObjEnabled(btns[2], yard->open[2]);
@@ -1344,7 +1344,7 @@ void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
    waits for it; with no character selected the message txt 0x4093; the selection is cleared. A right click
    ends the window */
 void ai_GypsyHelperWindow(AIBLD *rec) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   HEEVENT *job;
   AIOBJ *res;
   int win;
@@ -2785,7 +2785,7 @@ void ai_GraveyardFogContact(AIBLD *rec) {
    the six job bytes at bldg + 0x223 is v (a 0 byte ends the scan), 0x2200; x of the prototype 0x21b -> 0x5000.
    gm_AllowAll set: -1 */
 int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
-  AIBLDPROTO *bldg;
+  const AIBLDPROTO *bldg;
   int v;
   int f;
   int i;

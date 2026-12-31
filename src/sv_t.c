@@ -590,7 +590,7 @@ int ai_QueryChapter2Step5(TUTEVENT *args) {
    another type kind than 0xf or 2, allows everything else */
 
 int ai_QueryChapter2Step6(TUTEVENT *args) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
 
   if (args->event == 0x19 && args->obj) {
     type = &ai_BldProtos[((AIBLD *)args->obj)->type];
@@ -603,7 +603,7 @@ int ai_QueryChapter2Step6(TUTEVENT *args) {
    another type kind than 0xf, 2 or 0x12, allows everything else */
 
 int ai_QueryChapter2Step7(TUTEVENT *args) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
 
   if (args->event == 0x19 && args->obj) {
     type = &ai_BldProtos[((AIBLD *)args->obj)->type];
@@ -650,7 +650,7 @@ int ai_StepChapter1Step5(TUTEVENT *args) {
 /* 0x5767d0, the kind 0xd with a building whose table byte is 0xa moves the pending state to 0xb (1), else 3 */
 
 int ai_StepChapter1Step10(TUTEVENT *p) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
 
   if (p->event == 0xd && p->obj) {
     type = &ai_BldProtos[((AIBLD *)p->obj)->type];

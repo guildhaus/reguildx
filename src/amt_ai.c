@@ -709,11 +709,11 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
    *item gets the good, *obj the cart's id (-1 for none) */
 
 int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AIOBJ *o, *cart;
   AIOBJ *list;
   int n, i, found;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   (void)f;
   list = AI_BLD_OBJECTS(b);

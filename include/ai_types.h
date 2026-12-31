@@ -1524,26 +1524,5 @@ typedef char ai_AssertAIMSG[sizeof(AIMSG) == 0xf8 ? 1 : -1];
 #define AI_GOODS_MONEY 9
 /* AIOBJ.fill of a new object (gm_CreateObject): full */
 #define AI_OBJ_FULL 100
-#pragma pack(push, 1)
-typedef struct AIOBJPROTO { /* 0x41 bytes, ai_ObjProtos[] */
-  signed char type;     /* 0x00, the goods' kind (AI_GOODS_CART ..; gm_Query's criterion 4) */
-  char name[0x20]; /* 0x01 */
-  unsigned char cls; /* 0x21, the goods class (gm_ClassBuildingTbl's index) */
-  unsigned int
-      workTime; /* 0x22, reasoned: the production time of one unit (the item tooltip shows it, in a building divided by the staff factor; ai_CalcEntryCost divides the margin by it) */
-  unsigned short need[4]; /* 0x26 */
-  unsigned short in[4];   /* 0x2e, the goods it is made of */
-  unsigned short
-      batch; /* 0x36, the amount one production run makes (the store needs room for
-                it and the market that much plus the stock; he.c 0x5690c0 hands it out) */
-  int price; /* 0x38, the cached price of 100 pieces / 32 (gm_ItemPrice), 0: not computed yet */
-  char pad3c[4];
-  unsigned char
-      noSale; /* 0x40, nonzero: shown in the item tooltip instead of the price (text 0x21,
-                 ai_OpenItemTooltip; reasoned: not for sale, ai_DecideProduceGood never produces such a good) */
-} AIOBJPROTO;
-#pragma pack(pop)
-
-typedef char ai_AssertAIOBJPROTO[sizeof(AIOBJPROTO) == 0x41 ? 1 : -1];
 
 #endif

@@ -55,11 +55,11 @@ pub const World = struct {
     /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
     building_objects: []?*c.AIOBJ,
     chars: []c.AICHAR,
-    building_types: []const c.AIBLDPROTO = &.{},
+    building_types: []const the_world.proto.BuildingProto = &.{},
     objects: []the_world.Object = &.{},
     /// each object's place among the lists, by its place in objects (ai_ObjectLinks)
     object_links: []c.AIOBJLINKS = &.{},
-    object_types: []const c.AIOBJPROTO = &.{},
+    object_types: []const the_world.proto.ObjectProto = &.{},
     player_records: []the_world.PlayerRecord = &.{},
     title_groups: []const u8 = &.{},
     building_jobs: []const u8 = &.{},
@@ -102,10 +102,10 @@ pub const World = struct {
             .buildings = the_world.buildings,
             .building_objects = &c.ai_BuildingObjects,
             .chars = &c.ai_Chars,
-            .building_types = if (c.ai_BldProtos == null) &.{} else c.ai_BldProtos[0..building_types],
+            .building_types = the_world.bld_protos,
             .objects = the_world.objects,
             .object_links = &c.ai_ObjectLinks,
-            .object_types = if (c.ai_ObjProtos == null) &.{} else c.ai_ObjProtos[0..object_types],
+            .object_types = the_world.obj_protos,
             .player_records = the_world.player_records,
             .title_groups = &c.gm_TitleGroups,
             .building_jobs = &c.gm_BuildingJobs,
@@ -327,7 +327,10 @@ pub const World = struct {
     /// The staff kind the book hires for b: its type's apprenticeKind or AI_STAFF_MERCENARY; null: b has no type.
     pub fn hireTitle(w: World, b: Building, k: HireStaff) ?u8 {
         return switch (k) {
-            .apprentice => if (b.raw.type < w.building_types.len) w.building_types[b.raw.type].apprenticeKind else null,
+            .apprentice => if (b.raw.type < w.building_types.len)
+                w.building_types[b.raw.type].apprentice_kind
+            else
+                null,
             .mercenary => c.AI_STAFF_MERCENARY,
         };
     }
@@ -740,7 +743,7 @@ pub const World = struct {
         };
     }
 
-    fn holdsJobOf(w: World, t: *const c.AIBLDPROTO, p: Player) bool {
+    fn holdsJobOf(w: World, t: *const the_world.proto.BuildingProto, p: Player) bool {
         // gm_PermissionBits: gm_TitleJob(p, gm_BuildingJob(class)) among the type's jobs, up to the first 0
         const group = if (t.kind < w.building_jobs.len) w.building_jobs[t.kind] else 0;
         const job = w.titleJob(p, group);
@@ -837,12 +840,12 @@ test "game: ai_Chars, ai_Buildings and ai_Objects" {
     try std.testing.expectEqual(@as(usize, max_buildings), w.buildings.len);
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
-    try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
+    try std.testing.expectEqual(@as(usize, building_types), w.building_types.len);
     try std.testing.expectEqual(@as([*]the_world.Object, the_world.objects), w.objects.ptr);
     try std.testing.expectEqual(@as(usize, max_objects), w.objects.len);
     try std.testing.expectEqual(@as([*]c.AIOBJLINKS, &c.ai_ObjectLinks), w.object_links.ptr);
     try std.testing.expectEqual(@as(usize, max_objects), w.object_links.len);
-    try std.testing.expectEqual(@as(usize, 0), w.object_types.len);
+    try std.testing.expectEqual(@as(usize, object_types), w.object_types.len);
     try std.testing.expectEqual(@as(usize, c.AI_PLAYER_RECORDS), w.player_records.len);
     try std.testing.expectEqual(@as(usize, c.GM_TITLES), w.title_groups.len);
     try std.testing.expectEqual(@as(usize, c.GM_BUILDING_CLASSES), w.building_jobs.len);

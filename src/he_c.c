@@ -442,7 +442,7 @@ int he_NoPamphletAgainst(AICHAR *a, AICHAR *b, int *count) {
 
 void he_AllocObjectUpgrade(HEEVENT *e) {
   HEEVENT *s = e;
-  AIOBJPROTO *good;
+  const AIOBJPROTO *good;
 
   good = (&ai_ObjProtos[s->objectUpgrade.good]);
   e->end = ai_Clock;
@@ -468,7 +468,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
   AIOBJ *p, *q;
   AIBLD *b;
   unsigned short ty;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int tid;
 
   switch (e->stage) {
@@ -726,7 +726,7 @@ void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int 
 void he_RunHireMaster(HEEVENT *e) {
   HEEVENT *h = e;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AICHAR *p, *n;
   AIOBJ *o;
   int cost, tgt;
@@ -1085,7 +1085,7 @@ static int he_CartAtLastPos(const CHARACTER *ch, const HEEVENT *t, float eps) {
 void he_TransportFromHome(HEEVENT *e) {
   HEEVENT *t = e;
   AIBLD *guards, *from, *to;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *tr, *o;
   CHARACTER *ch;
   int sc;
@@ -1155,7 +1155,7 @@ void he_TransportFromHome(HEEVENT *e) {
 void he_TransportToHome(HEEVENT *e) {
   HEEVENT *t = e;
   AIBLD *guards, *from, *to;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *tr;
   int sc, icon, shown;
   char quick[0x104];
@@ -1371,7 +1371,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
 void he_TransportHomeHome(HEEVENT *e) {
   HEEVENT *t = e;
   AIBLD *guards, *from, *to;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *tr;
   CHARACTER *ch;
   int sc, u, shown;
@@ -1914,15 +1914,16 @@ void he_RunMessageBox(HEEVENT *e) {
    allocated by he_AllocSlotOrderStore). Stage 0 goes on to 1. Stage 1, once due: with the workshop object (gm_FindById) and
    the event's building (HEEVENT.from; either gone: the event is freed), one slot a round is added: of the first
    kind (slots.first) while add1c lasts, then of the second (slots.second) while add1d lasts, each only below the
-   building type's limit (AIBLDPROTO.storeLevel0Max / storeLevel1Max; an object of type 0x116 has generalStoreLevelMax
-   for both), as a field delta of 1. Both counts done: the news 0x1bba (the building) goes to the event's character with
-   the quick jump to the building's main object (icon 0x5f6, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE)
-   and the event is freed; else the next round is due in 15 minutes. Stages -2 / -1 free the event */
+   building type's limit (AIBLDPROTO.storeLevelMax[0] / storeLevelMax[1]; an object of type 0x116 has
+   generalStoreLevelMax for both), as a field delta of 1. Both counts done: the news 0x1bba (the building) goes to the
+   event's character with the quick jump to the building's main object (icon 0x5f6, 0x60b for a master's character with
+   AI_WORK_ORDER_ACTIVE) and the event is freed; else the next round is due in 15 minutes. Stages -2 / -1 free the
+   event */
 void he_RunSlotOrder(HEEVENT *e) {
   HEEVENT *s = e;
   AIOBJ *o, *q;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AICHAR *m;
   int one, lim0, lim1, tid;
   char text[0x400];
@@ -1943,8 +1944,8 @@ void he_RunSlotOrder(HEEVENT *e) {
       break;
     bt = &ai_BldProtos[b->type];
     if (o->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
-      lim0 = bt->storeLevel0Max;
-      lim1 = bt->storeLevel1Max;
+      lim0 = bt->storeLevelMax[0];
+      lim1 = bt->storeLevelMax[1];
     } else {
       lim0 = bt->generalStoreLevelMax;
       lim1 = lim0;
@@ -2446,7 +2447,7 @@ void he_RunStudy(HEEVENT *e) {
   AIBLD *b;
   AIOBJ *q;
   AICHAR *m;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   float mins;
   unsigned char gain;
   unsigned char *skill;
@@ -2800,7 +2801,7 @@ void he_RunSabotage(HEEVENT *e) {
       char dummies[3][0x40] = {"dummy_TUER", "dummy_FAHNE", "dummy_RAUCH_0"};
 
       D3OBJECT *o;
-      AIBLDPROTO *bt;
+      const AIBLDPROTO *bt;
       struct SBSAMPLE *snd;
 
       scene = d3_CurrentScene;
@@ -2985,7 +2986,7 @@ void he_RunSpying(HEEVENT *e) {
   AIPLAYERREC *fin;
   unsigned lo, hi;
   int n, idx;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
 
   if (e->stage == -1 || e->stage == -2) {
     if (s->spying.spy != -1) {
@@ -3395,7 +3396,7 @@ void he_AllocBuildingSale(HEEVENT *e) {
   HEEVENT *t = e;
   AICHAR *master = 0;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int i, n;
   char text[0x800];
 
@@ -3444,7 +3445,7 @@ void he_AllocBuildingSale(HEEVENT *e) {
 void he_RunBuildingSale(HEEVENT *e) {
   HEEVENT *t = e;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   float value, chance;
   int r;
   AIMSG msg;
@@ -3613,7 +3614,7 @@ int he_BuildingMarks(AIBLD *b, int marks) {
    0x40 in its field 0x5a frees the event, else the mark is set (cm_SendSetField) */
 void he_AllocUpgrade(HEEVENT *e) {
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int hours;
 
   e->end = ai_Clock;
@@ -3725,7 +3726,7 @@ void he_RunRoomUpgrade(HEEVENT *e) {
   AIBLD *b;
   AIOBJ *o, *q;
   AICHAR *m;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int news;
   char text[0x400];
 
@@ -3935,7 +3936,7 @@ void he_RunBuyBuilding(HEEVENT *ev) {
   HEEVENT *p = ev;
   AICHAR *buyer;
   AIBLD *b, *home;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int n, value;
   float factor;
   float liking;
@@ -4542,10 +4543,10 @@ void he_RunHarvest(HEEVENT *e) {
   G15PLANT *pl, *plants, *ripe;
   G15PLANT cut;
   G15TREE *t;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   EVTSCRIPT *sc;
   AIOBJ *store;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   struct CHARACTER *ch;
 
   int i, size;
@@ -5167,7 +5168,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
   int id = -1;
   unsigned char k;
   AIBLD *home;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
 
   if (p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER)
     return 0;
@@ -5298,7 +5299,7 @@ void he_RunRoutine(HEEVENT *ev) {
   AICHAR *c;
   AIBLD *b;
   AIBLD *inns[0x20];
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   D3VECTOR4 from, to;
   float dx, dy, dz, dist;
   int count = 0;
@@ -5527,7 +5528,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
   GMSTOCK s;
   AIOBJ *o, *q, *st;
   AIBLD *b;
-  AIOBJPROTO *good;
+  const AIOBJPROTO *good;
   int minutes, i, pl, inStore, amount, k, n;
   float g, f;
 
@@ -7233,7 +7234,7 @@ void he_AllocFire(HEEVENT *ev) {
   HEEVENT *x = ev;
   AIBLD *list[0x100];
   AIBLD *b, *c;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   D3OBJECT *o;
   D3VECTOR4 p1, p2;
   unsigned short n = 0, k = 1;
@@ -7792,7 +7793,7 @@ void he_RunHealing(HEEVENT *ev) {
 void he_AllocInitBusiness(HEEVENT *ev) {
   HEEVENT *w = ev;
   AIBLD *b;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AICHAR *c;
   int i, title, slot;
   int job = 0;

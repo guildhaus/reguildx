@@ -241,7 +241,7 @@ int lc_ProductionGoods(AIOBJ *room, int *goods, int n) {
 }
 
 int lc_ProductionRefusal(AIOBJ *store, int good) {
-  AIOBJPROTO *g = &ai_ObjProtos[good];
+  const AIOBJPROTO *g = &ai_ObjProtos[good];
   AIOBJ *item;
   int k;
 
@@ -315,7 +315,7 @@ int ai_ProductionWindow(AIBLD *bld) {
   int k;
   int first;
   int text;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int down;
   int up;
   int bar;
@@ -1220,7 +1220,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
                      unsigned char side, AIBLD *bld) {
   D2WIN *win;
   HEEVENT *job;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int style;
   int value;
   int max;
@@ -1978,7 +1978,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   D3VECTOR4 pos; /* the engine's padded vector */
   struct D3SM *hmap;
   D3OBJECT *model;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   unsigned char *b;
   float f; /* the shown model's fade */
   float best;
@@ -2301,7 +2301,7 @@ void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model)
    lc_GebaeudeAusrichten places it and the build message 0xd (the kind, its cost, the site's position and angles,
    the model) is sent; the right button closes the window */
 void ai_ConstructionWindow(void) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   char amount[0x80];    /* the cost text of a kind */
   char model[MAX_PATH]; /* the model lc_GebaeudeAusrichten picked */
   int groups[10];       /* the group buttons */
@@ -2514,8 +2514,8 @@ void ai_TradeContactChecks(void) {
   AIOBJ *item; /* the clicked object record: its first word is its goods id */
   AIOBJ *room;
   AIBLD *b;
-  AIBLDPROTO *type;
-  AIOBJPROTO *g;
+  const AIBLDPROTO *type;
+  const AIOBJPROTO *g;
 
   item = sv_ClickedItemCurrent;
   if (item != 0) {
@@ -2850,7 +2850,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
   AIBLD *b;
   AIOBJ *rec; /* the research object */
   AIOBJ *treasury;
-  AIOBJPROTO *good;
+  const AIOBJPROTO *good;
   AICHAR *me;
   int win;
   int button;
@@ -3426,7 +3426,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
   AIOBJ *store;
   AIOBJ *item;
   HEEVENT *job;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   LCPRODCOL *col;
   struct AIOBJ *target;
   int win;
@@ -4184,7 +4184,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   int n;
   int uncovered;
   int i;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   AIBLD *bld;
   AIOBJ *o;
   HEEVENT *ev;
@@ -4657,7 +4657,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
   int slot;
   int id;
   int picked;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   HEEVENT *ev;
 
   goods[0] = 0x1c4;
@@ -8857,7 +8857,7 @@ void ai_SwitchRoom(int index, unsigned room) {
    The row's hours go to *open / *close when they are not null */
 
 int ai_IsBuildingOpen(AIBLD *b, unsigned int *open, unsigned int *close) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int i;
 
   type = &ai_BldProtos[b->type];
@@ -8882,7 +8882,7 @@ int ai_IsBuildingOpen(AIBLD *b, unsigned int *open, unsigned int *close) {
    classes 3 / 5) or already closed (0x2057 / 0x205a), and its hours (0x2058) */
 
 int ai_MayEnterBuilding(AIBLD *b) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int cls;
   unsigned int perm;
   unsigned int open;
@@ -9253,7 +9253,7 @@ void ai_EnterOwnBuilding(AIBLD *b) {
   int universe;
   AIOBJ *room;
   int cls;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   EVTSCRIPT *ev;
 
   lastEvent = -1;

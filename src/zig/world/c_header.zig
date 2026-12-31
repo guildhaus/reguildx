@@ -30,6 +30,8 @@ const Writer = std.Io.Writer;
 pub const Global = struct {
     c_name: [:0]const u8,
     T: type,
+    /// C reads it only: its writer is Zig
+    c_const: bool = false,
 };
 
 /// Writes the header of the World whose globals are `globals`; `source` names where its Zig types are.
@@ -68,7 +70,8 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     };
     try w.writeAll("#pragma pack(pop)\n\n");
     inline for (globals) |g| {
-        try w.print("extern {s} {s}{s};\n", .{ comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
+        const qualifier = if (g.c_const) "const " else "";
+        try w.print("extern {s}{s} {s}{s};\n", .{ qualifier, comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
         try w.print("_Static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ g.c_name, layout.sizeOf(g.T), g.c_name });
     }
     inline for (globals) |g| if (comptime tableRecord(g.T)) |T| if (comptime referable(T, globals) != null)

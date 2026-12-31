@@ -82,7 +82,7 @@ GVENTRY *gv_List(GVYARD *g, int size) {
    open[1], + 16 with open[2], + 8 with open[3] */
 
 int gv_GraveCount(AIBLD *bld) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVYARD *g;
   int n;
 
@@ -135,7 +135,7 @@ int gv_GravesInUse(AIBLD *bld) {
    16 / 24 with open[1], + 4 with open[2], + 2 with open[3] (each open size adds its entries, gv_AllocGraveyard) */
 
 int gv_EntryCount(AIBLD *bld) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVYARD *g;
   int n;
 
@@ -294,7 +294,7 @@ int gv_EntryHasId(void *a, GVENTRY *e) {
    after walks as the cursor (the original keeps the two in one register) */
 
 GVENTRY *gv_FindEntry(void *a, AIBLD *bld, GVENTRY *after, GVENTRYTEST cb, int l) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVYARD *g;
   GVENTRY *end;
 
@@ -344,7 +344,7 @@ GVENTRY *gv_LoadGraveyard(AIBLD *o, int *e) {
    random start among its gv_GraveCount small graves; 0 when none or o is no graveyard (kind 0x1d) of level 1 .. 3 */
 
 GVGRAVE *gv_RandomGrave(AIBLD *bld) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVYARD *g;
   int n, k, i;
 
@@ -370,7 +370,7 @@ GVGRAVE *gv_RandomGrave(AIBLD *bld) {
    family and first name by sex and an icon from its gm_NameRecord; returns how many were buried (0 for no graveyard) */
 
 int gv_BuryNewDead(AIBLD *bld, int n) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVENTRY *e;
   GVGRAVE *z;
   GMHEAD *rec;
@@ -431,7 +431,7 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
    entries of the sizes 0 .. 3. Stores it as AIBLD.yard and returns it; 0 when no record is free or o is no graveyard */
 
 GVYARD *gv_AllocGraveyard(AIBLD *bld) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVYARD *g;
   GVENTRY *e;
   GVGRAVE *gr;
@@ -471,7 +471,7 @@ GVYARD *gv_AllocGraveyard(AIBLD *bld) {
    (gv_FreeGraveyard); returns the new record, or 0 (the old one stays) when o does not qualify or no record is free */
 
 GVYARD *gv_GrowGraveyard(AIBLD *bld) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GVYARD *old, *nw;
   GVENTRY *from, *to;
   GVGRAVE *src, *dst;
@@ -1435,7 +1435,7 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
    a building that is no graveyard (kind 0x1d) or has no GVYARD */
 
 int gv_RoomForRaised(AIBLD *bld, int *n) {
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AICHAR *c;
   int places;
   int cnt;
@@ -1445,7 +1445,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
     return -1;
   if (gv_Yard(bld) == 0)
     return -1;
-  places = t->staffPlaces1 + t->staffPlaces0;
+  places = t->staffPlaces;
   cnt = 0;
   for (c = ai_Chars; c < ai_Chars + 768; c++) {
     if (c->id != 0xffff && c->kind == AICHAR_UNDEAD && c->workplace == bld)

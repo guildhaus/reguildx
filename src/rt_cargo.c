@@ -105,7 +105,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   RTSTOP *q;
   AICHAR *o;
   AIBLD *b;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AIOBJ *st;
   AIOBJ *g;
   const RTCARGO *s;

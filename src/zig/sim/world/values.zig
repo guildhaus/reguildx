@@ -430,8 +430,6 @@ comptime {
     if (builtin.cpu.arch == .x86) {
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
-        std.debug.assert(@sizeOf(c.AIBLDPROTO) == 0x24d);
-        std.debug.assert(@sizeOf(c.AIOBJPROTO) == 0x41);
     }
 }
 

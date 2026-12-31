@@ -257,7 +257,7 @@ void ai_HandleItemDrag(void) {
   D3OBJECT *sel;
   AICHAR *ch;
   void *user;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   item = 0;
   bkind = 0;
@@ -307,7 +307,7 @@ void ai_HandleItemDrag(void) {
                  (char *)user <
                      (char *)&ai_BldProtos
                          [0x58]) { /* ai_BldProtos[0x58]: one past the table */
-        bkind = (AIBLDPROTO *)user - ai_BldProtos;
+        bkind = (const AIBLDPROTO *)user - ai_BldProtos;
       } else if (
           (char *)user >= (char *)ai_Objects &&
           (char *)user <
@@ -320,7 +320,7 @@ void ai_HandleItemDrag(void) {
                  (char *)user <
                      (char *)&ai_ObjProtos
                          [0x2dc]) { /* ai_ObjProtos[0x2dc]: one past the table */
-        item = (AIOBJPROTO *)user - ai_ObjProtos;
+        item = (const AIOBJPROTO *)user - ai_ObjProtos;
       }
     } else {
       if (d2_RightHeldObjectVal >= 0xdf && d2_RightHeldObjectVal < 0x427)
@@ -383,7 +383,7 @@ char *strupr(char *);
    character (gm_BuildingKindCost, text 0x28) and the value +0x243 (text 0x29); returns the view */
 int ai_OpenBuildingTooltip(int idx) {
   char roman[7][4] = {"", "I", "II", "III", "IV", "V", "VI"};
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int view;
 
   bt = ai_BldProtos + idx;
@@ -422,7 +422,7 @@ int ai_OpenItemTooltip(int idx) {
   int n;
   int slot;
   int view;
-  AIOBJPROTO *item;
+  const AIOBJPROTO *item;
   float factor;
   AIWEAPON *w;
   AIBLD *bld;
@@ -581,10 +581,10 @@ int ai_OpenItemTooltip(int idx) {
    class * 2 + 0xf98), with the object's value; returns the view */
 int ai_OpenUpgradeTooltip(int idx) {
   int view;
-  AIOBJPROTO *item;
+  const AIOBJPROTO *item;
   D2WIN *win;
   AIBLD *bld;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int i;
   int cls;
   int value;

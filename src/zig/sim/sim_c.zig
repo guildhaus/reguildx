@@ -10,10 +10,20 @@ const arrive = @import("arrive.zig");
 const WatchBind = @import("cmd/watch_bind.zig");
 const PatrolStep = @import("cmd/patrol_step.zig");
 const Lover = @import("cmd/lover.zig");
+const proto = @import("world").proto;
 
 // the sim's object holds the World's globals, which C and the game's other objects read by their names
 comptime {
     @import("world").exportGlobals();
+}
+
+/// Makes the prototypes of the files' records (f3gmt.c gm_LoadTables).
+export fn proto_Load(
+    obj: *const [proto.object_bytes]u8,
+    bld: *const [proto.building_bytes]u8,
+) callconv(.c) void {
+    const the_world = @import("world");
+    proto.load(the_world.obj_protos, the_world.bld_protos, obj, bld);
 }
 
 /// A panic ends in the game's crash record (include/crash.h crash_Panic): the default ends with exit code 3 and

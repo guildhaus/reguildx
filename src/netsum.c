@@ -212,7 +212,7 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
   ns_Int(r, "count", o->count);
   ns_Uint(r, "fill", o->fill);
   ns_Hex(r, "flags13", (unsigned char)o->flags);
-  if (ai_ObjProtos != 0 && ai_ObjProtos[o->proto].type == AI_GOODS_CART) {
+  if (ai_ObjProtos[o->proto].type == AI_GOODS_CART) {
     /* a cart: its data holds pointers (job24, route) */
     ns_Int(r, "cartBld", o->cart.buildingId);
     ns_Hex(r, "flags20", (unsigned char)o->cart.flags);
@@ -294,8 +294,6 @@ static void ns_CollectWorth(void) {
     ns_Equip[i] = ns_Stall[i] = -1;
   for (i = 0; i < AI_MAX_CHARS; i++)
     ns_Worths[i] = ns_Cash[i] = -1;
-  if (ai_ObjProtos == 0)
-    return;
   gm_SaveQueries(&q);
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
@@ -723,8 +721,6 @@ static void ns_CollectCarts(void) {
   int i;
 
   ns_NCarts = 0;
-  if (ai_ObjProtos == 0)
-    return;
   for (i = 0; i < AI_MAX_OBJECTS && ns_NCarts < NS_MAX_CARTS; i++)
     if (ai_Objects[i].proto != 0 && ai_ObjProtos[ai_Objects[i].proto].type == AI_GOODS_CART &&
         AI_OBJ_VIEW(&ai_Objects[i])->sceneObj != 0)

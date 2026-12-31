@@ -47,6 +47,7 @@ pub const town = @import("town.zig");
 pub const Town = town.Town;
 pub const history = @import("history.zig");
 pub const statistics = @import("statistics.zig");
+pub const proto = @import("proto.zig");
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -94,6 +95,10 @@ pub const globals = [_]Global{
     .{ .c_name = "sv_Weather", .T = weather.Weather },
     .{ .c_name = "ai_EffectState", .T = weather.Wind },
     .{ .c_name = "ai_CannonShot", .T = cannon.AimedShot },
+    // the Assets the records name by index and the prices Derived from them: beside the World, not of it
+    .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
+    .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },
+    .{ .c_name = "ai_ObjPrices", .T = [proto.object_count]proto.ObjectPrice },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -112,6 +117,8 @@ pub const evidence = get(global("ai_Evidence"));
 pub const markets = get(global("gm_Markets"));
 pub const parties = get(global("cm_Parties_arr"));
 pub const towns = get(global("ai_Towns"));
+pub const obj_protos = get(global("ai_ObjProtos"));
+pub const bld_protos = get(global("ai_BldProtos"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {
@@ -156,4 +163,5 @@ test {
     _ = ref;
     _ = reflect;
     _ = simrng;
+    _ = proto;
 }

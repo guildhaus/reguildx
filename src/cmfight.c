@@ -571,14 +571,14 @@ void cm_UpdateHandObject(AICHAR *ch) {
   char buf[0x80];
   AICHAR *c = ch;
   AIWEAPON *w;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   w = cm_CharWeapon(ch);
   if (w != 0 && w->id != 0) {
     g = &ai_ObjProtos[w->id];
     if (c->scene == 0)
       return;
-    sprintf(buf, "ob_%s", strupr(g->name));
+    sprintf(buf, "ob_%s", gm_UpperName(g->name));
     if (c->scene->rightHand != 0 &&
         strcmpi(c->scene->rightHand->name, buf) == 0)
       return;
@@ -2205,7 +2205,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   D3OBJECT *o;
   AICHAR *r;
   D3SM *sc;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   signed char *p;
 
   char *scene = "Kampfszenario_BERGPASS.ed3";
@@ -3521,7 +3521,7 @@ int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, float f) {
 /* 0x4d4050, the fight role of a building kind (first byte of its 0x24d-byte record): 0x13 -> 0, 0x10 -> 1, 4 -> 2, else 0 */
 
 int cm_FightRole(AIBLD *b) {
-  AIBLDPROTO *t = &ai_BldProtos[b->type];
+  const AIBLDPROTO *t = &ai_BldProtos[b->type];
 
   if (t->kind == gt_STADTWACHE)
     return 0;
@@ -3946,7 +3946,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
   CMPARTY *a;
   AICHAR *side, *c;
   AIBLD *b, *ca;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *obj = 0, *q, *cart;
   AIPLAYERREC *rec;
   int f = cm_FightOfParty(p->id), i, j, n, id, k, v, total;

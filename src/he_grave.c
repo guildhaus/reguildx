@@ -549,7 +549,7 @@ void he_RunDecay(HEEVENT *e) {
   HEEVENT *d = e;
   AICHAR *agent, *victim, *per;
   AIBLD *bld;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   float chance;
   int told;
   int age;
@@ -960,7 +960,7 @@ void he_RunMasterWork(HEEVENT *e) {
   int season, hour, i, n, cnt, busy, minutes;
   float rate, step;
   AICHAR *w, *master;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIBLD *bld;
   AIOBJ *store;
 
@@ -1481,7 +1481,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
   D3VECTOR4 pos, at, d;
   unsigned int lo, hi;
   int i, n, v, mode;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIBLD *rec;
   AICHAR *owner, *ch;
   D3OBJECT *o;

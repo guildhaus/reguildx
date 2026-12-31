@@ -265,7 +265,7 @@ void he_RunExtraction(HEEVENT *ev) {
   AIOBJ *to;
   char text[0x100];
   AICHAR *owner;
-  AIOBJPROTO *good;
+  const AIOBJPROTO *good;
   AIOBJ *stock;
   int i;
   int n;
@@ -379,7 +379,7 @@ void he_AllocProduktion(HEEVENT *ev) {
   HEEVENT *p = ev;
   char buf[0x200];
   AIBLD *b;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int o, id;
   AICHAR *rec;
   float v;
@@ -457,7 +457,7 @@ void he_RunProduktion(HEEVENT *ev) {
   float fv;
   float skill;
   float sum;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   char name[MAX_PATH];
   char text[0x400];
   char buf[0x200];
@@ -466,7 +466,7 @@ void he_RunProduktion(HEEVENT *ev) {
   AICHAR *master;
   AIOBJ *mainObj;
   AIOBJ *o;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int news;
   int n;
   int i;
@@ -782,7 +782,7 @@ void he_RunDepositSearch(HEEVENT *ev) {
   HEEVENT *s = ev;
   AIBLD *bld;
   char text[0x200];
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AICHAR *rec;
   int amount;
 
@@ -851,7 +851,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
   char text[0x200];
   AIOBJ *found;
   AIOBJ *o;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AICHAR *rec;
   int j;
   int ok;
@@ -1636,7 +1636,7 @@ void he_RunConstruction(HEEVENT *e) {
   AICHAR *ch;
   AIBLD *home;
   AIPLAYERREC *fin;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int i, size, season, slot;
 
   scene = d3_CurrentScene;

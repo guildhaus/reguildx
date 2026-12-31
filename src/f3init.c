@@ -1358,7 +1358,7 @@ void init_Betrieb(AIBLD *b) {
   int cls, i, sum, n, v;
   const AIBLDPROTO *p;
   AIOBJ *o1, *st;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
 
   cls = gm_BuildingClass(b->type);
   p = &ai_BldProtos[b->type];
@@ -2201,7 +2201,7 @@ void init_OpenTown(void) {
   AICHAR *hc;
   AIBLD *b;
   AICHAR *c;
-  AIBLDPROTO *cl; /* the type record of the building b */
+  const AIBLDPROTO *cl; /* the type record of the building b */
   int bk;      /* the class of the type (cl->kind) */
 
   memset(cnt, 0, sizeof(cnt));
@@ -3419,7 +3419,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   const AIOBJPROTO *g; /* o's prototype */
   AIOBJ *rec, *s, *e;
   D3OBJECT *parent;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   EVTSCRIPT *sc;
   unsigned id;
   unsigned short a, b;
@@ -3589,7 +3589,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
   int i;
   const AIOBJPROTO *goods; /* the prototype name of o (null-checked, the home type wins) */
   EVTSCRIPT *h, *old;
-  char *name;
+  const char *name;
   int id;
   char buf[0x104];
   VFSDIR *dir; /* the directory vfs_FindFile found the script in (unread) */

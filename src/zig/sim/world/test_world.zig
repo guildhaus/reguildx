@@ -3,6 +3,8 @@
 const std = @import("std");
 const c = @import("game_c");
 const the_world = @import("world");
+const BuildingProto = the_world.proto.BuildingProto;
+const ObjectProto = the_world.proto.ObjectProto;
 
 const Building = @import("building.zig").Building;
 const CartEscort = @import("building.zig").CartEscort;
@@ -45,10 +47,10 @@ pub const TestWorld = struct {
     buildings: [4]the_world.Building = @splat(.{}),
     building_objects: [4]?*c.AIOBJ = @splat(null),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
-    building_types: [building_types]c.AIBLDPROTO = @splat(.{}),
+    building_types: [building_types]BuildingProto = @splat(std.mem.zeroes(BuildingProto)),
     objects: [8]the_world.Object = @splat(.{}),
     object_links: [8]c.AIOBJLINKS = @splat(.{}),
-    object_types: [object_types]c.AIOBJPROTO = @splat(.{}),
+    object_types: [object_types]ObjectProto = @splat(std.mem.zeroes(ObjectProto)),
     player_records: [c.AI_PLAYER_RECORDS]the_world.PlayerRecord = @splat(std.mem.zeroes(the_world.PlayerRecord)),
     title_groups: [c.GM_TITLES]u8 = @splat(0),
     building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
@@ -330,7 +332,7 @@ pub const TestWorld = struct {
     const first_filled_event = 50;
 
     pub fn setApprenticeKind(t: *TestWorld, b: Building, title: u8) void {
-        t.building_types[b.raw.type].apprenticeKind = title;
+        t.building_types[b.raw.type].apprentice_kind = title;
     }
 
     pub const mercenary_title: u8 = c.AI_STAFF_MERCENARY;

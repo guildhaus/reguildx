@@ -1666,7 +1666,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   int v, k, n, i;
   int r;
   AIBLD *b, *best;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
 
   (void)o2;
   v = gm_TitleJob(p->id, 0xe);

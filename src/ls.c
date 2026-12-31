@@ -405,7 +405,7 @@ int ls_RelinkScene(VFSFILE *f) {
 /* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags as the original
    kept it there, so the saves of either read alike */
 static int ls_UpgradeMarkable(const AIOBJ *o) {
-  return ai_ObjProtos != 0 && ai_ObjProtos[o->proto].type != AI_GOODS_CART;
+  return ai_ObjProtos[o->proto].type != AI_GOODS_CART;
 }
 
 int ls_WriteObjects(VFSFILE *f) {

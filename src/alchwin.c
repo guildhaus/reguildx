@@ -385,7 +385,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
     pid = d2_WinOpenPic(x, y, slot->good + 0xdf, w.win2);
     *pic = pid;
     d2_Objs_ptr[pid].interactive = 1;
-    d2_Objs_ptr[pid].user = &ai_ObjProtos[slot->good];
+    d2_Objs_ptr[pid].user = (void *)&ai_ObjProtos[slot->good];
     d2_RadioAdd(w.group, pid);
     txt_Format(msg, (intptr_t)"%s", slot->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     u = d2_CreateWinText(x + 0x3c, y + 5, msg, w.win2);
@@ -438,7 +438,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
         pid = d2_WinOpenPic(x, y, slot->good + 0xdf, w.win2);
         *pic = pid;
         d2_Objs_ptr[pid].interactive = 1;
-        d2_Objs_ptr[pid].user = &ai_ObjProtos[slot->good];
+        d2_Objs_ptr[pid].user = (void *)&ai_ObjProtos[slot->good];
         d2_RadioAdd(w.group, pid);
         txt_Format(line, (intptr_t)"%s",
                    slot->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);

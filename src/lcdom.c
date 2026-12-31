@@ -341,7 +341,7 @@ void ai_CreatePersonnelRow(int x, int y, G9DOMIZILROW *row) {
 
 void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   char text[128];
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int v;
   double f;
 
@@ -605,7 +605,7 @@ void lc_PromoteWorker(AIBLD *bld, AICHAR *c) {
    the wage slider (AIBLD.wageRate AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX), the workers' treatment list (AIBLD.treatment, the texts 0x1a2e ..
    0x1a32; not for the guild classes), the bonus button 0x1a20 and, but for the classes 5 / 9, the master's row
    (the text 0x1a2d above it); pages 2 .. 4 hold up to 12 worker rows, two columns and two rows a page, as many as
-   the type has places (AIBLDPROTO.staffPlaces0 + staffPlaces1), all of them in one radio group. Then the cart list
+   the type has places (AIBLDPROTO.staffPlaces), all of them in one radio group. Then the cart list
    (ai_ShowBldCarts) and the frame pump (sv_RunFrame, this, 0x677c7): every frame the carts, the book and its
    keys (right / left turn the page); on page 1 a changed wage is sent as the field 0x3d, the balance line 0x1a2c
    is printed and the master's row follows the building's master (gm_FindCharacterByMaster). A click on a row
@@ -625,7 +625,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   int sel;
   int fireButton;
   int promoteButton;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int hireButton;
   AICHAR *master;
   int n;
@@ -754,7 +754,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   j = 0;
   vp = &book->views[1];
   for (i = 0, pg = 1; i < 12; i++) {
-    if (i >= bt->staffPlaces1 + bt->staffPlaces0)
+    if (i >= bt->staffPlaces)
       break;
     r = j / 2;
     if (r >= 2) {
@@ -1113,7 +1113,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   int hireButton;
   int halfW;
   int promoteButton;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int radio;
   int nWorkers;
   int halfH;
@@ -1193,7 +1193,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   pg = 1;
   vp = &book->views[1];
   for (i = 0; i < 12; i++) {
-    if (i >= bt->staffPlaces1 + bt->staffPlaces0)
+    if (i >= bt->staffPlaces)
       break;
     r = j / 2;
     if (r >= 2) {
@@ -1502,7 +1502,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
   int halfW;
   int radio;
   int fireMasterButton;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int nWorkers;
   int hireMasterButton;
   int bonusButton;
@@ -1585,7 +1585,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
   pg = 1;
   vp = &book->views[1];
   for (i = 0; i < 12; i++) {
-    if (i >= bt->staffPlaces1 + bt->staffPlaces0)
+    if (i >= bt->staffPlaces)
       break;
     r = j / 2;
     if (r >= 2) {
@@ -2148,7 +2148,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
   float total;
   float price;
   AIOBJ *lager;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   char text[256];
   LCPRODSLOT *slot;
   int n;
@@ -2303,7 +2303,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float negotiation, int mode) {
   int i;
   float price;
   int owner;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   float sum;
 
   (void)negotiation;
@@ -2423,7 +2423,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIBLD *b = bld;
   unsigned int mode8 = mode & 8;
   unsigned int mode1;
-  AIBLDPROTO *bt, *ht;
+  const AIBLDPROTO *bt, *ht;
   AIBLD *home;
   AIBLD *dest;
   AIOBJ *cart;
@@ -3598,7 +3598,7 @@ void *ai_MapPickSpot(char *name, LCSPOTPICK cb) { return lc_MapPickRun(4, 0, nam
 /* 0x5b2530, the new storage slot window "Handel\Handel_Lager_Neuer_Slot" of the store obj in the building bld
    (384 B, ai_StorageWindow): the caption 0x10b; a store of type 0x116 offers one upgrade (0x10e) while level is
    below the type's generalStoreLevelMax, else the text 0x111; the others offer the first slot (0x10c) while level is
-   below storeLevel0Max (else 0x110) and the second (0x10d) while level2 is below storeLevel1Max (else 0x111); the
+   below storeLevelMax[0] (else 0x110) and the second (0x10d) while level2 is below storeLevelMax[1] (else 0x111); the
    closing text 0x10f.
    Returns 1 for the first offer, 2 for the second, 0 when closed (the button 1 or the right button) */
 
@@ -3609,7 +3609,7 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
   int win;
   int pop;
   int txt;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
 
   r = 0;
   second = -1;
@@ -3619,14 +3619,14 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
   d2_CentreViewWindows(win);
   io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN);
   if (obj->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
-    if (level >= bt->storeLevel0Max)
+    if (level >= bt->storeLevelMax[0])
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 5);
     else
       first = d2_GetWinObj(
           win, 0,
           io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 1,
                        0x1f40));
-    if (level2 >= bt->storeLevel1Max)
+    if (level2 >= bt->storeLevelMax[1])
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN + 6);
     else
       second = d2_GetWinObj(
@@ -3687,14 +3687,14 @@ AIOBJ *lc_StoreOf(AIBLD *bld, AIOBJ *list) {
 }
 
 int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
-  AIBLDPROTO *bt = &ai_BldProtos[bld->type];
+  const AIBLDPROTO *bt = &ai_BldProtos[bld->type];
   HEEVENT *order = lc_StoreSlotOrder(bld, row);
 
   if (row == LC_STORE_ROW_FIRST)
     return store->slots.first + (order != 0 ? order->slotOrder.first : 0) <
-           (store->proto == ob_LAGERFLAECHE_ALLGEMEIN ? bt->generalStoreLevelMax : bt->storeLevel0Max);
+           (store->proto == ob_LAGERFLAECHE_ALLGEMEIN ? bt->generalStoreLevelMax : bt->storeLevelMax[0]);
   return store->proto != ob_LAGERFLAECHE_ALLGEMEIN &&
-         store->slots.second + (order != 0 ? order->slotOrder.second : 0) < bt->storeLevel1Max;
+         store->slots.second + (order != 0 ? order->slotOrder.second : 0) < bt->storeLevelMax[1];
 }
 
 int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
@@ -3750,16 +3750,16 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
    listeners of the production buildings, kontors and stores): the store is the list's object of type 0x2a or
    0x116 (the list: the given one, else the list of the room object 2 of the building, else its objList), else
    the building's own 0x2a. Each frame it shows the store's two slot levels (slots.first / slots.second) against the
-   type's limits (storeLevel0Max / storeLevel1Max, generalStoreLevelMax for a 0x116 store) with the slot orders running
-   (event 0x12: slotOrder1c / slotOrder1d), the price 0x1f40 and the store's capacity level (count, text 0x107 + it, the
-   price 0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with the slot
-   wait) counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1: the first
-   slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200, message 0x13) after the confirmation
-   0x113. The buttons grey out at the limits; at capacity 3 with both slots full the text 0x112 replaces them. The
-   tutorial steps 0x1d frame the window */
+   type's limits (storeLevelMax[0] / storeLevelMax[1], generalStoreLevelMax for a 0x116 store) with the slot orders
+   running (event 0x12: slotOrder1c / slotOrder1d), the price 0x1f40 and the store's capacity level (count, text 0x107 +
+   it, the price 0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with
+   the slot wait) counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1:
+   the first slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200, message 0x13) after the
+   confirmation 0x113. The buttons grey out at the limits; at capacity 3 with both slots full the text 0x112 replaces
+   them. The tutorial steps 0x1d frame the window */
 
 void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *store;
   HEEVENT *slots1;
   HEEVENT *slots2;
@@ -3800,7 +3800,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
     d2_SetForm(win, 2);
     if (store->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH, store->slots.first,
-                   bt->storeLevel0Max);
+                   bt->storeLevelMax[0]);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots1 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 2,
@@ -3808,7 +3808,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       else
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 3);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 4, store->slots.second,
-                   bt->storeLevel1Max);
+                   bt->storeLevelMax[1]);
       io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 1, 0x1f40);
       if (slots2 != 0)
         io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_RECHTER_BEREICH + 2,
@@ -3854,10 +3854,10 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
       }
     }
     if (store->proto != ob_LAGERFLAECHE_ALLGEMEIN) {
-      lim1 = bt->storeLevel0Max;
+      lim1 = bt->storeLevelMax[0];
       if (slots1 != 0)
         lim1 -= slots1->slotOrder.first;
-      lim2 = bt->storeLevel1Max;
+      lim2 = bt->storeLevelMax[1];
       if (slots2 != 0)
         lim2 -= slots2->slotOrder.second;
       if (store->slots.first >= lim1 && store->slots.second >= lim2 && btn0 != -1) {
@@ -5757,12 +5757,12 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
   int built;
   int running;
   int bldId;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int win;
   int i;
   int k;
   int good;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int price;
   int down;
   int up;
@@ -5897,7 +5897,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
 void ai_UpgradeBuilding(AIBLD *bld) {
   char text[0x200];
   AIBUILDSITE site;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   AIOBJ *treasury;
   AIBLD *found;
   AIBLD *first;
@@ -6299,7 +6299,7 @@ void ai_BuildingWindow(AIBLD *bld) {
   int offerBtn;
   int cls;
   int roomBtn;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int demolishBtn;
   int techBtn;
   int nameInput;
@@ -6633,7 +6633,7 @@ void ai_ManagedBuildingWindow(AIBLD *bld) {
   int value;
   int roomBtn;
   int bldId;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int upgradeBtn;
   int redraw;
   int win;
@@ -6743,7 +6743,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
   int take;
   int n;
   int price;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   int cls;
   AIBLD *bld;
   AIOBJ *store;
@@ -7715,7 +7715,7 @@ int ai_UpdateEquipRows(int view, int form) {
 
 int ai_GoodFitsBuilding(void *ch, int good) {
   AICHAR *chrec;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   AIBLD *bld;
 
   if (ch != 0 && (bld = (chrec = ch)->workplace) != 0) {
@@ -7749,7 +7749,7 @@ void ai_EquipWindow(AIBLD *bld) {
   int i;
   int k;
   AIOBJ *store;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AICHAR *ch;
   char count[0x100];
 
@@ -7953,7 +7953,7 @@ void ai_TrainingWindow(AIBLD *bld) {
   __int64 elapsed;
   AIMSG msg;
   char text[0x800];
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int parent;
   int en2;
   int n6c;
@@ -8355,7 +8355,7 @@ int ai_OpenBuildingListPage(void) {
 
 void ai_BuildingDetailWindow(AIBLD *bld) {
   int balance[0x15];
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   int win;
 
   type = &ai_BldProtos[bld->type];

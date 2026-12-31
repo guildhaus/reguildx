@@ -315,7 +315,7 @@ AICHAR *ai_StepFeud(AICHAR *c) {
 void ai_MasterUpdate(AICHAR *c) {
   AIBLD *b;
   AICHAR *p;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   char buf[1024];
   unsigned int lo, hi;
   int n, found, v;
@@ -1648,7 +1648,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   AIOBJ *o;
   AIBLD *bb, *best;
   HEEVENT *job;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   char *name;
   int i, j, k, c, t;
   float max, v, w, bestw;
@@ -1833,7 +1833,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   AIOBJ *o, *obj;
   AIBLD *bb, *best;
   HEEVENT *job;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *item;
   char *name;
   int i, j, k, c, n, all, half, r, t;
@@ -2140,7 +2140,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   AICHAR *me;
   AIOBJ *obj, *room;
   AIBLD *bb, *best;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int i, j, k, c, n, all, half, r, t, want;
   float max, v, w, bestw;
   char *src;
@@ -4043,7 +4043,7 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
 
 void ai_UpdateStaff(AICHAR *ch) {
   AIMSG msg;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AICHAR *oc;
   HEEVENT *job;
   int *jp;
@@ -4093,7 +4093,7 @@ void ai_UpdateStaff(AICHAR *ch) {
         }
       }
       t = ch->workplace->type;
-      if (n < ai_BldProtos[t].staffPlaces0 + ai_BldProtos[t].staffPlaces1) {
+      if (n < ai_BldProtos[t].staffPlaces) {
         oc = &ai_Chars[ch->workplace->owner];
         v = (int)gm_JobCost(oc, t, -1, 1);
         if (n != 0) {
@@ -4149,7 +4149,7 @@ void ai_OfferGrave(AICHAR *ch) {
               ai_Chars[i].staffKind != 0)
             n++;
         }
-        if (n < ai_BldProtos[bld->type].staffPlaces0 + ai_BldProtos[bld->type].staffPlaces1) {
+        if (n < ai_BldProtos[bld->type].staffPlaces) {
           if (n == 0 ||
               (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
             gv_SendGrave(ch->workplace);
@@ -4166,10 +4166,10 @@ void ai_OfferGrave(AICHAR *ch) {
 
 void ai_BuyUpgrade(AICHAR *ch) {
   AIBLD *bld;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AIOBJ *o;
   AIPLAYERREC *fin;
-  AIOBJPROTO *g;
+  const AIOBJPROTO *g;
   AIMSG msg, msg2;
   float f;
   unsigned int flags;
@@ -4298,9 +4298,9 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       d += job->slotOrder.second;
     }
     bld = c->workplace;
-    mb = ai_BldProtos[bld->type].storeLevel1Max;
+    mb = ai_BldProtos[bld->type].storeLevelMax[1];
     y = mb - d;
-    ma = ai_BldProtos[bld->type].storeLevel0Max;
+    ma = ai_BldProtos[bld->type].storeLevelMax[0];
     x = ma - a;
     if ((0 < x || 0 < y) && c->budget >= 24000) {
       memset(&msg, 0, sizeof(msg));
@@ -4730,7 +4730,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
   AIOBJ *o;
   AIMSG msg;
   int i, n;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
 
   n = 2;
   for (i = 0; i < 768; i++) {
@@ -4907,7 +4907,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
   HEEVENT *job;
   AIBLD *own;
   AIOBJ *q;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   char buf[1024];
   int i, n, n136, v, item, price;
 

@@ -1378,7 +1378,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
 int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
   AICHAR *c;
   AIBLD *b;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   AIOBJ *e;
   int n, k, i, r;
   void *a[8];
@@ -1402,7 +1402,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
     if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b) {
       if (gm_Liking(c->id, i, 1) < r)
         goto none;
-      if (++k >= t->staffPlaces0 + t->staffPlaces1)
+      if (++k >= t->staffPlaces)
         goto none;
     }
   }

@@ -21,10 +21,7 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AICHAR, familyId), SIM_FIELD(AICHAR, workplace), SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget),
     SIM_FIELD(AICHAR, lifeState), SIM_FIELD(AICHAR, sex), SIM_FIELD(AICHAR, titleLevel), SIM_FIELD(AICHAR, ailments),
     SIM_FIELD(AICHAR, relatives), SIM_FIELD(AICHAR, officeKind), SIM_FIELD(AICHAR, job), SIM_FIELD(AICHAR, jobKind),
-    SIM_SIZE(AIOBJPROTO),         SIM_FIELD(AIOBJPROTO, type),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
-    SIM_SIZE(AIBLDPROTO),     SIM_FIELD(AIBLDPROTO, kind), SIM_FIELD(AIBLDPROTO, jobs),
-    SIM_FIELD(AIBLDPROTO, apprenticeKind),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
     SIM_FIELD(AITIME, sec),
     SIM_SIZE(AIPRODSETTING), SIM_FIELD(AIPRODSETTING, bldId), SIM_FIELD(AIPRODSETTING, rotate),
@@ -35,10 +32,8 @@ const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0])
 
 AICHAR ai_Chars[AI_MAX_CHARS];
 struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
-AIBLDPROTO *ai_BldProtos;
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
-AIOBJPROTO *ai_ObjProtos;
 unsigned char ai_TownSlot;
 int gm_CurrencyRates[GM_CURRENCIES];
 int f3gm_ObjectCount;

@@ -209,7 +209,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
   int ret;
   AIOBJ *store;
   int objs[10];
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   int w;
   AIOBJ *item;
   int n;
@@ -535,7 +535,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   int *selc;
   AIBLD *bld;
   AIOBJ *cart;
-  AIBLDPROTO *t;
+  const AIBLDPROTO *t;
   int w;
   int v2;
   int btns[8];

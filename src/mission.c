@@ -536,7 +536,7 @@ int ai_CondOldBuilding(AICHAR *c, G13TYPE *t) {
 
 int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   int k, n, j, ok;
 
   (void)t;

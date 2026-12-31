@@ -4103,7 +4103,7 @@ void main_SettleRound(unsigned short pl) {
   {
     for (n = 0; n < 0x100; n++, c++) {
       if (c->type != 0 && c->owner == pl) {
-        AIBLDPROTO *bt = &ai_BldProtos[c->type];
+        const AIBLDPROTO *bt = &ai_BldProtos[c->type];
         char kind;
 
         c->roundInterest = 0;
@@ -4406,7 +4406,7 @@ void main_BeginPlayerRound(void) {
   int sv = snd_AmbientOn;
   int i, w;
   AIBLD *b;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   GMDATE date;
   char buf[256];
 

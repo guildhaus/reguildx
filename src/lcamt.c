@@ -2781,7 +2781,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
                              int *factorCtrl, AIPRODSETTINGTAIL *setting) {
   int ctrl, text;
   unsigned int on;
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
 
   d2_SetForm(win, 1);
   io_PrintText((intptr_t)"$C");
@@ -2975,7 +2975,7 @@ void ai_ShowSettingGoods(int win, AIPRODSLOT *slots, int *sliders, int *locks) {
     if (slots[i].good != 0) {
       pic = d2_WinOpenPic(0xf, i * 0x30, slots[i].good + 0xdf, d2_LastWindow);
       d2_Objs_ptr[pic].style = 3;
-      d2_Objs_ptr[pic].user = &ai_ObjProtos[slots[i].good];
+      d2_Objs_ptr[pic].user = (void *)&ai_ObjProtos[slots[i].good];
       d2_SetObjEnabled(pic, 1);
       d2_Objs_ptr[pic].interactive = 1;
       d2_Objs_ptr[pic].checked = slots[i].lock == 0;
@@ -3166,7 +3166,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
    masterHire.job 0) makes it 0x50 (ai_MasterLetterNoticeWindow). sv_CameraFollow after the window */
 
 void ai_MasterLetterWindow(AIBLD *bld) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   AICHAR *me;
   AICHAR *master;
   HEEVENT *job;
@@ -3353,7 +3353,7 @@ reject:
    option14 bit 0 an owner listed in cfg->ids fails */
 
 int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   unsigned int lo;
   unsigned int hi;
   int match;
@@ -3437,7 +3437,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
    option14 bit 0 as in ai_PassesBuildingFilter */
 
 int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
-  AIBLDPROTO *type;
+  const AIBLDPROTO *type;
   unsigned int lo;
   unsigned int hi;
   int match;

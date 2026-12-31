@@ -621,7 +621,7 @@ void ai_DomizilMessageRecipe(struct AICHAR *to, struct AICHAR *c,
    mishap; the mishap (0 none) goes to HEEVENT.alchemistDay.bonus */
 void he_LabIncident(AICHAR *c, HEEVENT *ev, AIBLD *b, int state) {
   HEEVENT *d = ev;
-  AIBLDPROTO *bt;
+  const AIBLDPROTO *bt;
   AHMREC *rec;
   AIOBJ *task[3];
   int mishap = 0;
