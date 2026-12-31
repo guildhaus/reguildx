@@ -1540,7 +1540,7 @@ int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2) {
 }
 /* 0x498b80, decide callback of "Wohnsitz upgraden (Credits)" (0x12): when the character's house can make a
    good it does not hold yet (ai_FindGoodToMake), chooses the sub-action 0x15 for it (s1: the good, s2: the cart
-   that carries it or the house itself, weight 0.44) */
+   that carries it or the house itself; s1's share 0.44 of the money to use) */
 
 int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG s1 = {0};
@@ -1568,7 +1568,9 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     s2.ref = ai_BuildingOf(p->residence)->id;
   }
   s2.arg = 1;
-  s2.fvalue = 0.44f;
+  /* the port's: the share in s1, which the leaves read (0x497660, ai_DecideBuyRoom); @original put it in s2, which
+     nothing reads, so the leaves weighed the price against all the buyer's money */
+  s1.fvalue = 0.44f;
   r = ai_ChooseSubAction(0x15, p->id, 1, &s1, &s2);
   if (r == 0)
     return 0;
@@ -4182,7 +4184,8 @@ int ai_DecideMayorUpgrade(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       s2.ref = y->id;
     }
     s2.arg = 1;
-    s2.fvalue = 0.44f;
+    /* the share in s1, as 0x498b80 */
+    s1.fvalue = 0.44f;
     r = ai_ChooseSubAction(0x15, p->id, 1, &s1, &s2);
     if (r != 0) {
       *o1 = s1;
@@ -4251,7 +4254,8 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       s2.ref = y->id;
     }
     s2.arg = 1;
-    s2.fvalue = 0.44f;
+    /* the share in s1, as 0x498b80 */
+    s1.fvalue = 0.44f;
     r = ai_ChooseSubAction(0x15, p->id, 1, &s1, &s2);
     if (r != 0) {
       *o1 = s1;
@@ -4374,7 +4378,8 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       s2.ref = y->id;
     }
     s2.arg = 1;
-    s2.fvalue = 0.44f;
+    /* the share in s1, as 0x498b80 */
+    s1.fvalue = 0.44f;
     r = ai_ChooseSubAction(0x15, p->id, 1, &s1, &s2);
     if (r != 0) {
       *o1 = s1;
