@@ -720,10 +720,10 @@ static int ns_Step(float v);
 
 /* What the walks read of a town body besides its place (docs/network.md, the desync record): its other angles,
    offset, visibility (ch_Obstacle), the contacts and the speed its last path search left (ch_GetNewPath), the
-   running action's walk state, the animation that moves it (its root motion, d3anim_StepObject) and the one queued
-   after, its turn's path animation and its cart. The town's walks step on every machine alike, so all of it is
-   shared but the flags word, whose low-poly and fade bits are each machine's drawing (the shared bits: hidden),
-   and whether the model is inflated */
+   running action (its record, ns_ActionFields) and its walk's path, the animation that moves it (its root motion,
+   d3anim_StepObject) and the one queued after, its turn's path animation and its cart. The town's walks step on every
+   machine alike, so all of it is shared but the flags word, whose low-poly and fade bits are each machine's drawing
+   (the shared bits: hidden), whether the model is inflated, and the action's fields its type names local */
 static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o = ch->obj;
   const CHACTION *a = CH_ACTIONS(ch);
@@ -747,28 +747,16 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   }
   ns_Ints(r, "contact", ids, 16);
   ns_Ints(r, "contactFlags", flags, 16);
-  ns_Int(r, "act", a != 0 ? a->type : -1);
   if (a != 0) {
-    ns_Int(r, "actCount", a->count);
-    ns_Int(r, "actStop", a->stop);
-  }
-  if (a != 0 && (a->type == 0x2d || a->type == 0x3a)) {
-    ns_Int(r, "w.pathLen", a->walk.pathLen);
-    path = CH_WALK_PATH(a);
-    ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
-    ns_Int(r, "w.cur", a->walk.cur);
-    ns_Float(r, "w.endX", -1, a->walk.end.x);
-    ns_Float(r, "w.endY", -1, a->walk.end.y);
-    ns_Float(r, "w.endZ", -1, a->walk.end.z);
-    ns_Float(r, "w.dist", -1, a->walk.dist);
-    ns_Float(r, "w.angle", -1, a->walk.angle);
-    ns_Int(r, "w.started", a->walk.started);
-    ns_Int(r, "w.retries", a->walk.retries);
-    /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200), not its time: ch_Time counts
-       from each machine's start, and outside the turns (the day end) by each machine's frames */
-    k = a->walk.retryAt == -1 ? -1 : a->walk.retryAt + (a->type == 0x2d ? 225 : 200) - ch_Time;
-    ns_Int(r, "w.retryWait", k < -1 ? 0 : k);
-    ns_Hex(r, "w.flags", (unsigned int)a->walk.flags);
+    ns_ActionFields(r, a);
+    if (a->type == 0x2d || a->type == 0x3a) {
+      path = CH_WALK_PATH(a);
+      ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
+      /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200), not its time: ch_Time counts
+         from each machine's start, and outside the turns (the day end) by each machine's frames */
+      k = a->walk.retryAt == -1 ? -1 : a->walk.retryAt + (a->type == 0x2d ? 225 : 200) - ch_Time;
+      ns_Int(r, "w.retryWait", k < -1 ? 0 : k);
+    }
   }
   if (s != 0 && s->data != 0) {
     ns_Str(r, "anim", s->data->name, 0x40);

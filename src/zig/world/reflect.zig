@@ -10,7 +10,7 @@
 //!   the ids do not. -1 for none, -2 for one that names no live record (freed, or its slot reused);
 //! - an extern union holds only the variant the record's `netsumVariant(rec, "field")` names (null: none of them),
 //!   as its other bytes are no state;
-//! - the fields a record names in `netsum_local` go to the machine's own hash, not the total;
+//! - the fields a record, or a struct in it, names in `netsum_local` go to the machine's own hash, not the total;
 //! - a field named `pad…` is no state: the bytes a layout kept for C keeps between two fields.
 
 const std = @import("std");
@@ -83,13 +83,18 @@ fn label(comptime name: []const u8) [*:0]const u8 {
     return comptime std.fmt.comptimePrint("{s}", .{name}).ptr;
 }
 
+/// the prefix of a struct's or a union's fields: an anonymous one's path is its record's prefix, which ends in a dot
+fn subPrefix(comptime path: []const u8) []const u8 {
+    return if (path.len == 0 or path[path.len - 1] == '.') path else path ++ ".";
+}
+
 fn isPad(comptime name: []const u8) bool {
     return std.mem.startsWith(u8, name, "pad");
 }
 
-fn isLocal(comptime R: type, comptime field: []const u8) bool {
-    if (!@hasDecl(R, "netsum_local")) return false;
-    for (R.netsum_local) |l| if (std.mem.eql(u8, l, field)) return true;
+fn isLocal(comptime T: type, comptime field: []const u8) bool {
+    if (!@hasDecl(T, "netsum_local")) return false;
+    for (T.netsum_local) |l| if (std.mem.eql(u8, l, field)) return true;
     return false;
 }
 
@@ -115,7 +120,7 @@ fn putFields(
         if (comptime isPad(name)) continue;
         const path = comptime if (anonymous(T, name)) prefix else prefix ++ c_header.camel(name);
         const was = row.local;
-        if (T == R and comptime isLocal(R, name)) row.local = true;
+        if (comptime isLocal(T, name)) row.local = true;
         putValue(row, globals, R, rec, name, F, &@field(v, name), path, in_array, index);
         row.local = was;
     }
@@ -169,7 +174,7 @@ fn putValue(
         .@"struct" => |s| switch (s.layout) {
             .@"packed" => row.put(label(path), index, .hex, @as(u32, @backingInt(v.*))),
             else => {
-                const sub = comptime if (path.len == 0) "" else path ++ ".";
+                const sub = comptime subPrefix(path);
                 putFields(row, globals, R, rec, F, v, sub, in_array, index);
             },
         },
@@ -179,7 +184,7 @@ fn putValue(
                 if (!@hasDecl(R, "netsumVariant"))
                     @compileError(@typeName(R) ++ ": netsumVariant names the variant of its union " ++ field);
                 const active = R.netsumVariant(rec, field) orelse return;
-                const sub = comptime if (path.len == 0) "" else path ++ ".";
+                const sub = comptime subPrefix(path);
                 inline for (u.field_names, u.field_types) |name, V| {
                     if (std.mem.eql(u8, name, active)) {
                         const p = sub ++ comptime c_header.camel(name);
@@ -325,4 +330,29 @@ test "putRecord: a Ref none, one to a reused slot; a union without its variant" 
     r = .{};
     putRecord(&r, &test_globals, Rec, &rec);
     try r.expect(5, "target", -1, ref_dead);
+}
+
+test "putRecordAs: an anonymous union's variant after the prefix; a local field of a struct in the record" {
+    const Inner = extern struct {
+        pub const netsum_local = .{"stamp"};
+        stamp: i32,
+        cells: i32,
+    };
+    const R = extern struct {
+        pub const c_anonymous = .{"data"};
+        kind: u8,
+        data: extern union { walk: Inner, none: i32 },
+
+        pub fn netsumVariant(_: *const @This(), comptime _: []const u8) ?[]const u8 {
+            return "walk";
+        }
+    };
+    const rec: R = .{ .kind = 1, .data = .{ .walk = .{ .stamp = 7, .cells = 3 } } };
+    var r: TestRow = .{};
+    putRecordAs(&r, &test_globals, R, &rec, "act.");
+    try std.testing.expectEqual(@as(usize, 3), r.n);
+    try r.expect(0, "act.kind", -1, 1);
+    try r.expect(1, "act.walk.stamp", -1, 7);
+    try r.expect(2, "act.walk.cells", -1, 3);
+    try std.testing.expect(!r.loc[0] and r.loc[1] and !r.loc[2]);
 }

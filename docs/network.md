@@ -322,13 +322,15 @@ minute (the scripted run, docs/testing.md), and holds some 2.2 MB.
 
 The pos rows hold what the walks read besides a body's place (include/netsum.h, src/netsum.c `ns_WalkRow`): its other
 angles and offset, `hidden` (the walks step around the bodies not hidden), its contacts by name and their flags with
-`contactSteps` and `speedScale` (the last path search's), the running walk action (`w.path` the path's cells hashed,
-`w.cur`, `w.end*`, `w.dist`, `w.angle`, `w.retries`, `w.retryWait`, `w.flags`), the animation slot that moves it
-(`anim`, `frame`, `subFrame`, `frameTime`, `speed`, `stop*`, `stopRadius`), the morph and the next animation, the
-turn's path animation (`turn.*`) and a cart's pulled object. All of it is shared and in the total, so that a
-difference is reported at its minute; local are the flags word (its low-poly and fade bits are the drawing's) and
-`inflated`, whether the body's model is loaded: the drawing and a return from an interior (f3init.c
-`init_AfterTownLoad`) load models; a morph is made for a model not loaded too (ch.c `ch_MorphMesh`).
+`contactSteps` and `speedScale` (the last path search's), the running action's record (`act.*`, walked from its type
+in src/zig/world/action.zig: its type's and its callback's variant; local the stamps of a machine's clock, the scene
+universes, a walk's target index and step sound frame) and a walk's `w.path` (its cells hashed) and `w.retryWait`,
+the animation slot that moves it (`anim`, `frame`, `subFrame`, `frameTime`, `speed`, `stop*`, `stopRadius`), the morph
+and the next animation, the turn's path animation (`turn.*`) and a cart's pulled object. All of it is shared and in
+the total, so that a difference is reported at its minute; local are the action's fields above, the flags word (its
+low-poly and fade bits are the drawing's) and `inflated`, whether the body's model is loaded: the drawing and a
+return from an interior (f3init.c `init_AfterTownLoad`) load models; a morph is made for a model not loaded too (ch.c
+`ch_MorphMesh`).
 
 What each machine showed is in its trace, as lines `pres: step <n>, ...` with the sim step they follow: the shown
 scene, the selected character, the camera object, its flight, the mouse camera, the focused object and the screens'

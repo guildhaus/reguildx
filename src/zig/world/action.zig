@@ -164,6 +164,9 @@ pub const KindData = extern union {
     },
     /// the move to another scene
     move: extern struct {
+        /// a scene universe: the order of each machine's loaded scenes
+        pub const netsum_local = .{"scene"};
+
         scene: i32,
         /// the body's group and script group there
         group: i32,
@@ -188,14 +191,21 @@ pub const KindData = extern union {
         shown: i32,
     },
     fade: extern struct {
+        /// a stamp of each machine's clock, ch_Time
+        pub const netsum_local = .{"start"};
+
         fade_in: i32,
         start: f32,
     },
     walk_to_dummy: extern struct {
+        pub const netsum_local = .{"scene"};
+
         /// the scene whose dummies it picks from
         scene: i32,
     },
     wait: extern struct {
+        pub const netsum_local = .{"start"};
+
         /// milliseconds
         length: i32,
         /// d3_Time at its start
@@ -204,6 +214,10 @@ pub const KindData = extern union {
 };
 
 pub const Walk = extern struct {
+    /// the stamp of each machine's clock (ch_Time), the target's ch_List index, which the save leaves out, and the
+    /// frame of the step sound, which only the machine that shows the body plays
+    pub const netsum_local = .{ "target", "retry_at", "lastframe" };
+
     /// the cell walked to, and its scene
     x: i32,
     z: i32,

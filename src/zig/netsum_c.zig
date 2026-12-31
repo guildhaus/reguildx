@@ -269,6 +269,13 @@ export fn ns_EventFields(r: *NSROW, slot: c_int) callconv(.c) void {
     eventFields(@intCast(slot), rowOf(r));
 }
 
+/// the fields of the action a (of ch_Queue or the presentation's pool, both of its type) into r, by their names after
+/// "act."
+export fn ns_ActionFields(r: *NSROW, a: *const world.Action) callconv(.c) void {
+    if (@import("builtin").is_test) return;
+    world.putNetsumRowAs(rowOf(r), world.Action, a, "act.");
+}
+
 /// The minute's lines: its summary line and notes, its detail lines (the field changes since the last minute) and,
 /// in a key minute, every field of every entry in use (`key`), which a record can start from. ns_MinuteEnd writes
 /// them to the files and keeps them in the ring.

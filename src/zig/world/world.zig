@@ -155,6 +155,11 @@ pub fn putNetsumRow(row: anytype, comptime T: type, rec: *const T) void {
     reflect.putRecord(row, &globals, T, rec);
 }
 
+/// putNetsumRow with each field's name after prefix, for a record that shares its row with others
+pub fn putNetsumRowAs(row: anytype, comptime T: type, rec: *const T, comptime prefix: []const u8) void {
+    reflect.putRecordAs(row, &globals, T, rec, prefix);
+}
+
 /// Puts global g into a netsum row: a single record's fields by their names after prefix, another value (a number, a
 /// table) by the name prefix.
 pub fn putNetsumGlobal(row: anytype, comptime g: Global, comptime prefix: []const u8) void {
