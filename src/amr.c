@@ -1306,7 +1306,7 @@ int ai_ChooseAction(int i) {
   memset(&b2s2, 0, sizeof(b2s2));
   for (k = 0; k < 0x49; k++) {
     act = &ai_Actions[k];
-    if (act->id != 0 && act->id != p->act && (p->actionMask & act->flags) != 0) {
+    if (act->id != 0 && act->id != p->action && (p->actionMask & act->flags) != 0) {
       memset(&s1, 0, sizeof(s1));
       memset(&s2, 0, sizeof(s2));
       r = act->eval != 0 ? act->eval(&a, &b, k, p, 0, &s1, &s2) : 0;
@@ -1335,17 +1335,17 @@ int ai_ChooseAction(int i) {
     }
   }
   if (best1 != 0.0f && best1 >= best2) {
-    p->prev = (unsigned char)id1;
+    p->prevAction = (unsigned char)id1;
     p->arg1 = b1s1;
-    p->act = (unsigned char)r1;
+    p->action = (unsigned char)r1;
     p->arg2 = b1s2;
   } else {
-    p->prev = (unsigned char)id2;
+    p->prevAction = (unsigned char)id2;
     p->arg1 = b2s1;
-    p->act = (unsigned char)r2;
+    p->action = (unsigned char)r2;
     p->arg2 = b2s2;
   }
-  return p->act;
+  return p->action;
 }
 
 /* ---- out of address order: 0x495a50 belongs between 0x4957d0 and 0x495ce0. Defined above its callers, the
@@ -1379,7 +1379,7 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
     p->actionMask = 1;
   for (k = 0; k < 0x49; k++) {
     act = &ai_Actions[k];
-    if (act->id != 0 && act->id != p->act && ai_ActionOnStack(act->id) == 0) {
+    if (act->id != 0 && act->id != p->action && ai_ActionOnStack(act->id) == 0) {
       ai_PushAction(ai_Actions[k].id);
       s1 = *o1;
       s2 = *o2;

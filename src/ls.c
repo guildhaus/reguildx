@@ -703,12 +703,12 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->jobKind, 1)
       cnt = c->picture - 0x639;
       LS_W(&cnt, 4)
-      LS_W(&c->apPerRound, 4)
+      LS_W(&c->apPerRoundShown, 4)
       LS_W(&c->actionPoints, 4)
       LS_W(&c->goodsBought, 4)
       LS_W(&c->earnings, 4)
-      LS_W(&c->kontorTrade, 4)
-      LS_W(&c->kontorTradeReverse, 4)
+      LS_W(&c->kontorOwnDirection, 4)
+      LS_W(&c->kontorOtherDirection, 4)
       LS_W(&c->inheritance, 4)
       LS_W(&c->donated, 4)
       LS_W(&c->collectionChance, 1)
@@ -717,7 +717,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->flags1c8, 4)
       LS_W(&c->flags1cc, 4)
       LS_W(&c->loyalty, 4)
-      LS_W(c->worth, 0x10)
+      LS_W(c->worthHistory, 0x10)
       LS_W(&c->moneyDesireRate, 4)
       LS_W(&c->flags1e8, 4)
       LS_W(&c->goodsMask, 4)
@@ -2467,14 +2467,14 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->jobKind, 1)
     LS_R(&c->picture, 4)
     c->picture += 0x639;
-    LS_R(&c->apPerRound, 4)
+    LS_R(&c->apPerRoundShown, 4)
     if (ls_Version < 0x1003e)
-      c->apPerRound = 4;
+      c->apPerRoundShown = 4;
     LS_R(&c->actionPoints, 4)
     LS_R(&c->goodsBought, 4)
     LS_R(&c->earnings, 4)
-    LS_R(&c->kontorTrade, 4)
-    LS_R(&c->kontorTradeReverse, 4)
+    LS_R(&c->kontorOwnDirection, 4)
+    LS_R(&c->kontorOtherDirection, 4)
     LS_R(&c->inheritance, 4)
     LS_R(&c->donated, 4)
     LS_R(&c->collectionChance, 1)
@@ -2487,7 +2487,7 @@ int ls_ReadCharacters(VFSFILE *f) {
       c->flags1cc = 0;
     }
     LS_R(&c->loyalty, 4)
-    LS_R(c->worth, 0x10)
+    LS_R(c->worthHistory, 0x10)
     LS_R(&c->moneyDesireRate, 4)
     LS_R(&c->flags1e8, 4)
     LS_R(&c->goodsMask, 4)

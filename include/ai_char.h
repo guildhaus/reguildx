@@ -237,8 +237,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   char pad085[3];
   AIDESIRE desires[AI_DESIRES]; /* 0x088 */
   unsigned char currentDesire;  /* 0x130, the desire the AI follows (ai_GrowDesires picks the strongest) */
-  unsigned char prev; /* 0x131, the previous action */
-  unsigned char act;  /* 0x132, the current action */
+  unsigned char prevAction; /* 0x131, the previous action */
+  unsigned char action;     /* 0x132, the current action */
   char pad133;
   AIARG
   arg1; /* 0x134, what the current action's decide callback filled (am.h) */
@@ -281,7 +281,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   char pad189[3];
   int picture; /* 0x18c, the portrait picture of the head record (gm_ChooseHeadIcon; the player's INIT_PLAYER.modelId,
                   main_CreateStartCouple), shared. Windows draw gm_Portrait: the head the body shows when it has one */
-  int apPerRound; /* 0x190, the AP per round the round change prints on the player's balance page (text 0x1eff, main.c 0x5384e0) */
+  int apPerRoundShown; /* 0x190, the AP per round the round change prints on the player's balance page (text 0x1eff,
+                          main.c 0x5384e0) */
   int actionPoints; /* 0x194, 0 .. AI_ACTION_POINTS_MAX (sv_CheckActionPoints, cm_ExApDelta) */
   int goodsBought; /* 0x198, the round's money paid for goods (cm.c 0x4c70b0 adds count * price, unless the goods go
                       into a trading post's store ob_IMPORTLAGER / ob_EXPORTLAGER); the round's balance page shows it
@@ -289,10 +290,10 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   int earnings; /* 0x19c, the round's money from goods sold (cm.c 0x4c70b0, not from a trading post's store) and the
                    wages main_SettleRound pays; the balance page shows it (TXT_AR_2_PUNKTE_VERKAUF), the income laws
                    of the decisions 9 / 10 / 0xb tax it, gm_EndDayIncomes clears it */
-  int kontorTrade; /* 0x1a0, the money of a trading post's trade in its stores' own directions: sales from
+  int kontorOwnDirection; /* 0x1a0, the money of a trading post's trade in its stores' own directions: sales from
                       ob_EXPORTLAGER and purchases into ob_IMPORTLAGER (cm.c 0x4c70b0); the decision 0xc taxes it
-                      with kontorTradeReverse (gm_IncomeKind4), missions count both (AI_MISSION_MONEY_TRADE) */
-  int kontorTradeReverse; /* 0x1a4, the same the other way: sales from ob_IMPORTLAGER and purchases into
+                      with kontorOtherDirection (gm_IncomeKind4), missions count both (AI_MISSION_MONEY_TRADE) */
+  int kontorOtherDirection; /* 0x1a4, the same the other way: sales from ob_IMPORTLAGER and purchases into
                              ob_EXPORTLAGER; what such trade means in the game is not known */
   int inheritance; /* 0x1a8, the worth inherited: a heir gets the dead's (gm_InheritEstate), a character taking
                       over another its own (gm_TakeOverCharacter); the decision 0xd taxes it once (gm_IncomeKind3) */
@@ -337,7 +338,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   float
       loyalty; /* 0x1d0, 0 .. 1, starts at 0.25 .. 0.75; gm_ShiftLoyalty / gm_TakeChurchCollection move it
                   (reasoned guess: the loyalty) */
-  int worth
+  int worthHistory
       [4]; /* 0x1d4, the character's worth (gm_GetWorth) of the last rounds, worth[3] the newest
               (gm_UpdateWorthDesire shifts it); saved and loaded as one block (ls_WriteCharacters) */
   float

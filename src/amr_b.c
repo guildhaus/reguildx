@@ -90,21 +90,21 @@ int ai_ExecuteAction(int i) {
   unsigned char msg;
   int k;
 
-  if (p->act != 0 && ai_Actions[p->act].exec != 0 &&
-      ai_Actions[p->act].exec(p, &p->arg1, &p->arg2) != 0) {
-    ai_CountAction(p->act); /* the port's counts (aishared.h) */
+  if (p->action != 0 && ai_Actions[p->action].exec != 0 &&
+      ai_Actions[p->action].exec(p, &p->arg1, &p->arg2) != 0) {
+    ai_CountAction(p->action); /* the port's counts (aishared.h) */
     ai_BeginDesireBlock(p);
     for (k = 0; k < 4; k++) {
-      if (ai_Actions[p->prev].w1[k].k < 14)
-        ai_AddDesireDelta(ai_Actions[p->prev].w1[k].k,
-                        ai_Actions[p->prev].w1[k].w * -0.5f);
+      if (ai_Actions[p->prevAction].w1[k].k < 14)
+        ai_AddDesireDelta(ai_Actions[p->prevAction].w1[k].k,
+                        ai_Actions[p->prevAction].w1[k].w * -0.5f);
     }
     for (k = 0; k < 4; k++) {
-      if (ai_Actions[p->act].w1[k].k < 14)
-        ai_AddDesireDelta(ai_Actions[p->act].w3[k].k,
-                        ai_Actions[p->act].w3[k].w * -0.5f);
+      if (ai_Actions[p->action].w1[k].k < 14)
+        ai_AddDesireDelta(ai_Actions[p->action].w3[k].k,
+                        ai_Actions[p->action].w3[k].w * -0.5f);
     }
-    if (p->prev == p->act) {
+    if (p->prevAction == p->action) {
       ai_AddDesireDelta(13, 500.0f);
       if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {
         msg = 2;
@@ -122,7 +122,7 @@ int ai_ExecuteAction(int i) {
       }
     }
     ai_SendDesireBlock();
-    memmove(ai_Actions[p->act].w3, ai_Actions[p->act].w1, sizeof(ai_Actions[p->act].w3));
+    memmove(ai_Actions[p->action].w3, ai_Actions[p->action].w1, sizeof(ai_Actions[p->action].w3));
     return 1;
   }
   if (ai_FeudRival != 0 && ai_FeudRival->netId == (unsigned int)p->feudRival) {

@@ -3381,7 +3381,7 @@ void main_CloseRoundFigures(void) {
     if (done & (1u << slot))
       continue;
     done |= 1u << slot;
-    fin->missionMoney[AI_MISSION_MONEY_TRADE] += ai_Chars[i].kontorTrade + ai_Chars[i].kontorTradeReverse;
+    fin->missionMoney[AI_MISSION_MONEY_TRADE] += ai_Chars[i].kontorOwnDirection + ai_Chars[i].kontorOtherDirection;
     if (i == ai_PlayerId)
       main_ReportFigures = *fin;
     fin->missionMoney[AI_MISSION_MONEY_THEFT] += fin->gangTakings + fin->burglaryTakings;
@@ -3522,7 +3522,7 @@ void main_EndRound(void) {
     io_PrintText(TXT_RB_ARBEITSZEIT, &clk, (int)gm_DayStartHours[season],
                  (int)gm_DayEndHours[season] % 0xc);
     io_PrintText(TXT_PANEL_AP);
-    io_PrintText(TXT_PANEL_AP_RUNDEN, ai_Chars[ai_PlayerId].apPerRound);
+    io_PrintText(TXT_PANEL_AP_RUNDEN, ai_Chars[ai_PlayerId].apPerRoundShown);
     k = 0;
     do {
       if ((he_ApEvents[k].apIncome != 0 || he_ApEvents[k].cost != 0 ||

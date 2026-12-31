@@ -1112,7 +1112,7 @@ typedef struct AISTORE { /* 24 bytes, a stock list per building, gm_Offers_xx7[]
 #define AI_MISSION_MONEY_LOOT 1   /* lootTakings */
 #define AI_MISSION_MONEY_RANSOM 2 /* ransomTakings */
 #define AI_MISSION_MONEY_MADE 3   /* madeValue */
-#define AI_MISSION_MONEY_TRADE 4  /* the character's AICHAR.kontorTrade + kontorTradeReverse */
+#define AI_MISSION_MONEY_TRADE 4  /* the character's AICHAR.kontorOwnDirection + kontorOtherDirection */
 #define AI_MISSION_MONEYS 5
 /* a player record's (AIPLAYERREC, src/zig/world/player_record.zig) state that is its player's machine's alone: the
    camera the view restores, and the odds of the dice and poker games, which the round change sets on that machine and

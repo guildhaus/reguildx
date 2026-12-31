@@ -898,10 +898,10 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
   }
   return 1;
 }
-/* 0x4fa2a0, the income kind 4 of the character id: the rate of the decision 0xc percent of the character's trade
-   sums kontorTrade + kontorTradeReverse into the first free entry of out (0 when out is full; no entry, but 1, when the
-   sum is not positive); flags 1 moves the amount from the character to the object of the first building (one more net
-   message), flags 2 adds it to the income sum of row 3 */
+/* 0x4fa2a0, the income kind 4 of the character id: the rate of the decision 0xc percent of the character's trade sums
+   kontorOwnDirection + kontorOtherDirection into the first free entry of out (0 when out is full; no entry, but 1, when
+   the sum is not positive); flags 1 moves the amount from the character to the object of the first building (one more
+   net message), flags 2 adds it to the income sum of row 3 */
 
 int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
   int rate;
@@ -916,7 +916,7 @@ int gm_IncomeKind4(unsigned id, GMINCOME *out, unsigned char flags) {
   b = gm_FirstBuilding(1);
   gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, 0x115);
   id &= 0xffff;
-  base = ai_Chars[id].kontorTrade + ai_Chars[id].kontorTradeReverse;
+  base = ai_Chars[id].kontorOwnDirection + ai_Chars[id].kontorOtherDirection;
   x = (float)(rate * 0.01f);
   x = (float)(x * base);
   if (!(x > 0))
@@ -1183,14 +1183,14 @@ void gm_UpdateWorthDesire(void) {
     a = gm_GetWorth(c->id);
     cm_BeginFieldBlock(c, c->netId);
     for (k = 0; k < 3; k++) {
-      v = c->worth[k + 1];
+      v = c->worthHistory[k + 1];
       sum += v;
       cnt += v != 0;
-      cm_AddFieldDelta(4, 1, (short)((char *)&c->worth[k] - cm_FieldObject),
+      cm_AddFieldDelta(4, 1, (short)((char *)&c->worthHistory[k] - cm_FieldObject),
                        &v);
     }
     avg = (a + sum) / (cnt + 1);
-    cm_AddFieldDelta(4, 1, (short)((char *)&c->worth[3] - cm_FieldObject), &a);
+    cm_AddFieldDelta(4, 1, (short)((char *)&c->worthHistory[3] - cm_FieldObject), &a);
     lim = (float)avg / (float)a < 1.0 ? (float)avg / (float)a : 1.0;
     q = 1.0f - (float)a / top;
     cm_SendFieldDeltas();

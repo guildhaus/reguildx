@@ -1166,7 +1166,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->ownName[0] = 0;
       c->picture = -1;
       c->partyId = -1;
-      c->apPerRound = 4;
+      c->apPerRoundShown = 4;
       c->actionPoints = 0;
       c->titleLevel = 1;
       c->familyId = 0x7fff;

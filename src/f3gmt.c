@@ -4864,7 +4864,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
                    gm_PlayerFactor(0x5dc, ai_TownSlot));
   if (flag != 0) {
     char health, skill, collectionChance, heldRounds;
-    int none, age, actionPoints, goodsBought, earnings, kontorTrade, kontorTradeReverse, inheritance;
+    int none, age, actionPoints, goodsBought, earnings, kontorOwnDirection, kontorOtherDirection, inheritance;
     int healthOffset, deathYear;
 
     health = 100;
@@ -4872,8 +4872,8 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     actionPoints = 3;
     goodsBought = 0;
     earnings = 0;
-    kontorTrade = 0;
-    kontorTradeReverse = 0;
+    kontorOwnDirection = 0;
+    kontorOtherDirection = 0;
     inheritance = 0;
     collectionChance = 0;
     heldRounds = 0;
@@ -4886,8 +4886,8 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     cm_AddFieldDelta(4, 1, (char *)&c->actionPoints - cm_FieldObject, &actionPoints);
     cm_AddFieldDelta(4, 1, (char *)&c->goodsBought - cm_FieldObject, &goodsBought);
     cm_AddFieldDelta(4, 1, (char *)&c->earnings - cm_FieldObject, &earnings);
-    cm_AddFieldDelta(4, 1, (char *)&c->kontorTrade - cm_FieldObject, &kontorTrade);
-    cm_AddFieldDelta(4, 1, (char *)&c->kontorTradeReverse - cm_FieldObject, &kontorTradeReverse);
+    cm_AddFieldDelta(4, 1, (char *)&c->kontorOwnDirection - cm_FieldObject, &kontorOwnDirection);
+    cm_AddFieldDelta(4, 1, (char *)&c->kontorOtherDirection - cm_FieldObject, &kontorOtherDirection);
     cm_AddFieldDelta(4, 1, (char *)&c->inheritance - cm_FieldObject, &inheritance);
     cm_AddFieldDelta(1, 1, (char *)&c->collectionChance - cm_FieldObject, &collectionChance);
     cm_AddFieldDelta(1, 1, (char *)&c->heldRounds - cm_FieldObject, &heldRounds);
@@ -5074,7 +5074,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->ownName[0] = 0;
   c->picture = -1;
   c->partyId = -1;
-  c->apPerRound = 4;
+  c->apPerRoundShown = 4;
   c->actionPoints = 0;
   c->titleLevel = 1;
   if (c->kind == AICHAR_CITIZEN || c->kind == AICHAR_NEW_AVATAR || c->kind == AICHAR_NEW_APPLICANT) {
@@ -5160,7 +5160,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->crestPicture = AI_CREST_PICTURE;
   if (gm_AllowAll != 0) {
     c->actionPoints = 10;
-    c->apPerRound = 10;
+    c->apPerRoundShown = 10;
   }
   p1 = gm_FindChar(a2);
   p2 = gm_FindChar(a3);

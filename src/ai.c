@@ -364,9 +364,9 @@ void ai_MasterUpdate(AICHAR *c) {
     if (c->lifeState > 0) {
       ai_FeudRival = ai_StepFeud(c);
       ai_FillNearRing(c);
-      sel = c->act;
+      sel = c->action;
       if (!c->heldRounds)
-        execute = ai_ChooseAction(c->id) && (c->act != sel || (ai_Actions[c->act].flags & 0x200));
+        execute = ai_ChooseAction(c->id) && (c->action != sel || (ai_Actions[c->action].flags & 0x200));
       /* ai_FeudRival stays the feud step's for the execute, as in the original */
       if (execute)
         ai_ExecuteAction(c->id);

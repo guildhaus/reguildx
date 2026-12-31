@@ -107,7 +107,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->officeKind = 0;
   c->staffKind = 0;
   c->ownName[0] = 0;
-  c->apPerRound = 4;
+  c->apPerRoundShown = 4;
   c->actionPoints = 0;
   c->titleLevel = 1;
   c->picture = -1;

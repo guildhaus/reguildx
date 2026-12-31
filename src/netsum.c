@@ -348,7 +348,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_PutList(r, "invFirst", "invObjects", "invAmount", "invBroken", &ns_CharObjs[c - ai_Chars]);
   ns_Uint(r, "jobKind", c->jobKind);
   ns_Int(r, "picture", c->picture);
-  ns_Int(r, "apPerRound", c->apPerRound);
+  ns_Int(r, "apPerRoundShown", c->apPerRoundShown);
   ns_Int(r, "ap", c->actionPoints);
   /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `ap` on every machine, and
      its player's machine takes their cost, money, at the round change (main_BeginPlayerRound) */
@@ -357,8 +357,8 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "apRounds", ns_ApRounds[c - ai_Chars]);
   ns_Int(r, "goodsBought", c->goodsBought);
   ns_Int(r, "earnings", c->earnings);
-  ns_Int(r, "kontorTrade", c->kontorTrade);
-  ns_Int(r, "kontorTradeReverse", c->kontorTradeReverse);
+  ns_Int(r, "kontorOwnDirection", c->kontorOwnDirection);
+  ns_Int(r, "kontorOtherDirection", c->kontorOtherDirection);
   ns_Int(r, "inheritance", c->inheritance);
   ns_Int(r, "donated", c->donated);
   ns_Uint(r, "collectionChance", c->collectionChance);
@@ -368,7 +368,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Hex(r, "flags1c8", c->flags1c8 & ~(NS_CHF_STAFF | NS_CHF_MASTER));
   ns_Hex(r, "flags1cc", c->flags1cc);
   ns_Float(r, "loyalty", -1, c->loyalty);
-  ns_Ints(r, "worth", c->worth, 4);
+  ns_Ints(r, "worthHistory", c->worthHistory, 4);
   ns_Float(r, "moneyDesireRate", -1, c->moneyDesireRate);
   ns_Hex(r, "flags1e8", c->flags1e8);
   ns_Hex(r, "goodsMask", c->goodsMask);
@@ -379,8 +379,8 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   /* the desires' pick (ai_GrowDesires, every machine) and the AI's choice and feud, every machine's (ai.c
      ai_MasterUpdate) */
   ns_Uint(r, "currentDesire", c->currentDesire);
-  ns_Uint(r, "prev", c->prev);
-  ns_Uint(r, "act", c->act);
+  ns_Uint(r, "prevAction", c->prevAction);
+  ns_Uint(r, "action", c->action);
   ns_Arg(r, "arg1.kind", "arg1.ref", "arg1.arg", "arg1.ref2", "arg1.arg2", "arg1.fvalue", &c->arg1);
   ns_Arg(r, "arg2.kind", "arg2.ref", "arg2.arg", "arg2.ref2", "arg2.arg2", "arg2.fvalue", &c->arg2);
   ns_Int(r, "feudStartMemory", c->feudStartMemory);
