@@ -608,8 +608,8 @@ int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
    character's event 0x2c (no judge at +0xb4) the one that likes p least (gm_Liking) becomes the target (o1 kind 7)
    and the action's weights count against the moods; no such event or office kind 0xd: the guilt or mood weights */
 
-int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
-                             AIARG *o1, AIARG *o2) {
+int ai_EvalTrialSeatLeastFond(float *a, float *b, int i, AICHAR *p, int f,
+                              AIARG *o1, AIARG *o2) {
   AIDEC d;
   AIACT *act;
   HEEVENT *job;
@@ -5274,7 +5274,7 @@ int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
    kind (of p's previous office) has level <= 1; with one the other applicants for its applied office (kept
    only when that one's liking of p stays <= 8 * applicants + 52); else a partner-chain pick (0xc00, 25.0) */
 
-AICHAR *ai_PickLeastLikedRival(AICHAR *p) {
+AICHAR *ai_PickRivalLeastFond(AICHAR *p) {
   AICHAR *best = 0;
   AICHAR *o;
   float d, bd;
@@ -5338,7 +5338,7 @@ AICHAR *ai_PickLeastLikedRival(AICHAR *p) {
    runs up (level 1..3 of p's applied / held / previous office kind), from 5 (4..6) or down (7..9), then each
    half is shuffled six times */
 
-int ai_PickDislikedColumn(AICHAR *p) {
+int ai_PickColumnNotFond(AICHAR *p) {
   int order[6];
   unsigned int k;
   AMTKIND kind;
@@ -5395,7 +5395,7 @@ int ai_PickDislikedColumn(AICHAR *p) {
    over 33), tried in an order that depends on the character's home (0x168 / 0x166 / 0x167, 0x4e6f80) and is
    shuffled within 1..3 and 4..6; 0 when none */
 
-int ai_PickLikedColumn(AICHAR *p) {
+int ai_PickFriendlyColumn(AICHAR *p) {
   int order[6];
   AMTKIND kind;
   AMTOFFICE seat[6];
@@ -5480,7 +5480,7 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   k = p->secondOffice;
   if (k == 0x1e) {
-    c = ai_PickLeastLikedRival(p);
+    c = ai_PickRivalLeastFond(p);
     if (c == 0)
       return 0;
     o1->kind = 7;
@@ -5489,9 +5489,9 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x38;
   }
   if (k == 0x20)
-    n = ai_PickDislikedColumn(p);
+    n = ai_PickColumnNotFond(p);
   else if (k == 0x1f || k == 0x21)
-    n = ai_PickLikedColumn(p);
+    n = ai_PickFriendlyColumn(p);
   else
     return 0;
   if (n == 0)
@@ -6020,7 +6020,7 @@ int ai_RegisterBaseActions(int a) {
   AI_ZERO(&act, sizeof(act));
   act.id = 0x9;
   strcpy(act.name, "Bestechung");
-  act.eval = ai_EvalLeastLikedOfEvent;
+  act.eval = ai_EvalTrialSeatLeastFond;
   act.decide = ai_DecideBribe;
   act.exec = ai_ExecuteBribe;
   act.flags = 0x19;

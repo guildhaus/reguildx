@@ -2623,7 +2623,7 @@ void he_AllocIntimidate(HEEVENT *e) {
   cm_SendExSetHE(0, e);
 }
 
-void gm_ChangeRelationToJobs(unsigned short subject, int delta);
+void gm_ChangeOfficeHoldersOpinion(unsigned short subject, int delta);
 void ai_PlagueNews(void);
 /* clang-format off */
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);  /* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home building through a register (push edi) */
@@ -2753,8 +2753,8 @@ void he_RunTownFestival(HEEVENT *ev) {
 /* the share of his worth the donation 0x54 asks of its human (the original's 0.03f) and the investment 0x55 (0.05f) */
 #define HE_DONATION_SHARE 0.03f
 #define HE_INVESTMENT_SHARE 0.05f
-/* how a donation's yes and no change the opinion every character with a profession has of the donor
-   (gm_ChangeRelationToJobs) */
+/* how a donation's yes and no change the opinion every office holder has of the donor
+   (gm_ChangeOfficeHoldersOpinion) */
 #define HE_DONATION_YES_RELATION 8
 #define HE_DONATION_NO_RELATION (-6)
 /* the investment offer's time to answer (the original's due clock, its start + 3 hours) */
@@ -2777,8 +2777,8 @@ static void he_DonationWindow(HEEVENT *e) {
    started, stage 0 opens the message box "Berufe\Messagebox_Meisterpruefung" with the news 0x10b1 (the character, the
    fee: 3% of its worth) and goes to stage 1; stage 1 waits for the answer without an end: yes (0) moves the fee
    from the event's character to the town's (reguild's ai_PlayerChar, cm_SendMoveGoods) and changes the opinion every
-   character with a profession has of the character by +8 (gm_ChangeRelationToJobs), no (1) by -6; both release the
-   slot and free the event.
+   office holder has of the character by +8 (gm_ChangeOfficeHoldersOpinion), no (1) by -6; both release the slot and
+   free the event.
    The port's: a shared question (he.h HE_QUESTION_ASKING) without an end, as the original's box waited for its click.
    The window is he_DonationWindow, its click the command event_answer; this handler runs in the events' region on
    every machine and asks while its human plays; another click frees it, as the feast invitation's does */
@@ -2799,10 +2799,10 @@ void he_RunDonation(HEEVENT *e) {
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
     cm_SendMoveGoods(ai_TownChar->netId, c->netId, ai_TownSlot, (int)(gm_GetWorth(e->charId) * HE_DONATION_SHARE));
-    gm_ChangeRelationToJobs(e->charId, HE_DONATION_YES_RELATION);
+    gm_ChangeOfficeHoldersOpinion(e->charId, HE_DONATION_YES_RELATION);
     break;
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
-    gm_ChangeRelationToJobs(e->charId, HE_DONATION_NO_RELATION);
+    gm_ChangeOfficeHoldersOpinion(e->charId, HE_DONATION_NO_RELATION);
     break;
   }
   he_FreeEvent(e);

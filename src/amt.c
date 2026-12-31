@@ -2606,14 +2606,15 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
   return 0;
 }
 
-/* 0x4e9ce0, executes the office-power request m of the mayor c, picked by the office c[0x169] (the offices 0x1e .. 0x21):
-   0x1e (m = {1, target}): the target (a character with an office, not c) is denounced - its office goes out as the office
-   message 4 and its opinion of c drops; 0x1f / 0x21 (m = {4, district 1 .. 6}): every pair of the district's office owners
-   loses the damage roll of c's skill, the opinion of both ways; 0x20: the same one-sided (only the office owners' opinion of c).
-   Every power takes 8 AP of c (cm_SendApDelta), sets the power bit 0x10000000 of +0x1c8 and tells the news (texts
-   0x166e .. 0x1685, the channels 0x5fb / 0x5fd / 0x5fe) to the other characters and, when the kind of c is 6, to c itself.
-   Returns -1 when the damage roll is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. The
-   port's: the news by inPlace (amt_Notice) */
+/* 0x4e9ce0, executes the office-power request m of the mayor c, picked by his second office (0x1e .. 0x21); each
+   works only when the roll is above 0.3. 0x1e (m = {1, target}): the target (a character with an office, not c) is
+   denounced, its office goes out as the office message 4. 0x1f / 0x21 (m = {4, column 1 .. 6}): of every pair of the
+   column's office holders but c, each one's opinion of the other falls by the damage roll of c's skill 4. 0x20 (the
+   same m): each of the column's office holders but c thinks that much better of c. Every power takes 8 AP of c
+   (cm_SendApDelta), sets the power bit 0x10000000 of +0x1c8 and tells the news (texts 0x166e .. 0x1685, the channels
+   0x5fb / 0x5fd / 0x5fe) to the other characters and, when the kind of c is 6, to c itself. Returns -1 when the roll
+   is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. The port's: the news by inPlace
+   (amt_Notice) */
 int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
   float rf;
   int ret, n, dmg, i, j, ci, id, found;

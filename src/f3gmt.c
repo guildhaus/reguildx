@@ -7527,11 +7527,10 @@ float gm_MeanLiking(int c, int n, int *ids) {
   }
   return 0.5f;
 }
-/* 0x50ca10, changes the opinion every character that has a profession (job at +0x166) set has of the character
-   subject by delta (the donation: 8 given, -6 refused); the job byte of the 0x300 records is walked. The original
-   sent the two indexes as the message's netIds */
+/* 0x50ca10, changes the opinion every office holder (officeKind) has of the character subject by delta (the
+   donation: 8 given, -6 refused). The original sent the two indexes as the message's netIds */
 
-void gm_ChangeRelationToJobs(unsigned short subject, int delta) {
+void gm_ChangeOfficeHoldersOpinion(unsigned short subject, int delta) {
   int i;
 
   for (i = 0; i < AI_MAX_CHARS; i++)

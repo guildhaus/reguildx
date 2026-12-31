@@ -227,7 +227,7 @@
     int trialSeats
         [6]; /* +0x00, the netIds of the trial (trialwin.c ai_OpenTrial): the accuser, the accused, the judge, two
                 assessors, then the holder of the office 0x11, -1 for none; of 0x2f the culprit, the denouncer
-                and the judge; ai_EvalLeastLikedOfEvent weighs the judge and the assessors for the accused */
+                and the judge; ai_EvalTrialSeatLeastFond weighs the judge and the assessors for the accused */
     AITRIALAT trialAt; /* +0x18, the trial kind and the trial's clock (+0x19) */
     char trialPad27;
     int trialCrimesAnswer; /* +0x28, the answer to the crimes' hand-over (cm_SendHandOverCrimes; the original kept

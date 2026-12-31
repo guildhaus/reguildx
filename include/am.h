@@ -121,8 +121,8 @@ int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4965b0 */
 int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1,
                            AIARG *o2);                        /* 0x496610 */
 int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x496ab0 */
-int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
-                             AIARG *o1, AIARG *o2); /* 0x496b10 */
+int ai_EvalTrialSeatLeastFond(float *a, float *b, int i, AICHAR *p, int f,
+                              AIARG *o1, AIARG *o2); /* 0x496b10 */
 int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1,
                    AIARG *o2);                        /* 0x496e40 */
 int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4972d0 */
@@ -430,9 +430,9 @@ extern G6CURSOR *const
 extern int ai_NearRingCount; /* 0x6f070c, the number of entries */
 
 int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49ee20 */
-AICHAR *ai_PickLeastLikedRival(AICHAR *p);                 /* 0x4a0240 */
+AICHAR *ai_PickRivalLeastFond(AICHAR *p);                 /* 0x4a0240 */
 G6RING *ai_NextNearRingEntry(void);                        /* 0x4a3a90 */
-int ai_PickDislikedColumn(AICHAR *p);                      /* 0x4a0410 */
+int ai_PickColumnNotFond(AICHAR *p);                      /* 0x4a0410 */
 int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1,
                                AIARG *o2); /* 0x49fc90 */
 int amt_MayorBonusStep(struct AICHAR *c);  /* 0x4e94a0 */
@@ -595,7 +595,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                              /* 0x4a0090 */
 int amt_ExecuteShareMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
 int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2);       /* 0x4a01f0 */
-int ai_PickLikedColumn(AICHAR *p);                              /* 0x4a05e0 */
+int ai_PickFriendlyColumn(AICHAR *p);                              /* 0x4a05e0 */
 int amt_CanUseMayorPower(struct AICHAR *c);                    /* 0x4e95a0 */
 int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1,
                          AIARG *o2); /* 0x4a0890 */
