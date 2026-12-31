@@ -73,6 +73,7 @@
 #include "rt.h"
 #include "crash.h" /* the port's crash record's test hooks */
 #include "cachecheck.h"
+#include "worldguard.h"
 #include "testplay.h" /* the port's scripted test player */
 #include "viewchaos.h"
 #include "simrng.h" /* the port's simulation generator */
@@ -3819,6 +3820,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
        sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
     ai_UpdateWind();
     cachecheck_Minute();
+    worldguard_Minute();
     memset(&ai_Watch, 0, sizeof(ai_Watch));
     /* the port's: the masters, on every machine before the events run (ai.c ai_RunSharedMasters); the original ran
        each on its machine after ai_UpdateDesires */

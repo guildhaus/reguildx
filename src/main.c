@@ -173,6 +173,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "assets.h"   /* the port's patched archives */
 #include "crash.h"    /* the port's crash record */
 #include "cachecheck.h"
+#include "worldguard.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -4943,6 +4944,7 @@ void main_GameLoop(int ctl) {
   /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
      ends too, single player's included (docs/network.md, the lockstep clock) */
   netrec_EnterTurns();
+  worldguard_Arm();
   main_RoundBegun = 0;
   /* the rounds */
   while (ai_GameOver == 0 && (iv = sv_RunFrame(main_GameLoop, 0x20007)) != 0 &&
@@ -5073,6 +5075,7 @@ void main_GameLoop(int ctl) {
     }
     main_Round++;
   }
+  worldguard_Disarm();
   netsum_Cost();
   netsum_Trace("game: ends (over %d, leave %d, frame %d, round %d, online %d, player %d kind %d, left %d)", ai_GameOver,
                ai_LeaveGame, iv, main_Round, NET_ONLINE(), ai_PlayerId,
@@ -5275,6 +5278,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   char bm[0x100];
 
   (void)prev;
+  world_SetStarts();
   main_pInstance = hInst;
   vi.dwOSVersionInfoSize = 0x94;
   GetVersionExA(&vi);
@@ -5453,6 +5457,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
+  worldguard_Configure(cmd);
   /* the port's test hooks: TESTPLAYER=<file>, the scripted test player (testplay.h; its setups' TESTSETUP is the
      host's word, which the session reads and hands to every machine: tp_SetupsOn); DIRECTSTART, the direct single
      player start (main_DirectStart, which nothing set), for a test of a single player game without the menus */

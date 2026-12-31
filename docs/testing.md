@@ -218,6 +218,12 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   first difference ends the game through the crash record, its message (`cachecheck: <time>: <cache> ...`) in the
   trace and in crash.txt. Every 600 minutes the trace has the check's cost (`cachecheck: 600 minutes, 0.5 ms a
   minute`).
+- **The World's guard** (include/worldguard.h, src/worldguard.c; WORLDGUARD=1 or 2): the World's section is
+  read-only in a game outside the simulation's write points. WORLDGUARD=1 traces a write from elsewhere (`worldguard:
+  write to <global>[<index>]+<offset> ...`) and ends the game through the crash record, whose dump has the writer's
+  stack; WORLDGUARD=2 traces each writing instruction once with its global and its 4 callers, by function and source
+  line where the exe's pdb is beside it (else as `reguildx+0x<offset>`), lets the write through and runs on. Every 600
+  minutes the trace has the guard's cost (`worldguard: 600 minutes, ... ms a minute in VirtualProtect`).
 - **A sanitizer build** (`-Dsanitize`, e.g. `zig build netsim -Dsanitize -- ...` or `zig build run -Dsanitize`):
   the game's C with clang's UBSan and the stack protector; the default build has neither. A failed check does not
   stop the game: src/sanitize/ubsan.c writes each check site once to `ubsan-<pid>.log` in the game's working

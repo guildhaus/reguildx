@@ -20,6 +20,7 @@ struct VFSDIR;
 #include "gv.h"
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netrec.h"        /* the port's fast replay */
+#include "worldguard.h"
 #include "netstats.h"      /* the port's network overview */
 #include "desync.h"
 #include "d3.h"
@@ -7004,7 +7005,9 @@ void sv_SyncText(char *t) {
 void(sv_PumpNet)(void) {
   cm_FlushSendQueue();
   (cm_ReceiveMessages)();
+  worldguard_Open();
   cm_ExecCommands();
+  worldguard_Close();
 }
 typedef struct
     SVCHATMSG { /* 0x80 bytes, the data of message 0x4b (cm_SendChat; cm.c's handler appends text to cm_ChatLogList) */
@@ -7436,7 +7439,9 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   /* the ticks draw from the game's rand(), not from a scope a presentation running these frames began (cmscene.c
      cm_RunOwedParties) */
   rng = rng_StreamBegin(rng_Stream());
+  worldguard_Open();
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
+  worldguard_Close();
   rng_StreamEnd(rng);
   sv_InFrameSync = inSync;
   sv_TraceShown();
@@ -7526,6 +7531,7 @@ l64:
        presentation these frames run in (cmscene.c cm_AskOpenParties), which ran a message's draws on its machine
        alone */
     rng = rng_StreamBegin(rng_Stream());
+    worldguard_Open();
     do {
       cm_FlushSendQueue();
       netrec_FramePoll(1);
@@ -7537,6 +7543,7 @@ l64:
       more = netrec_NextTurn(frame); /* its ticks are the frame's: they step (sv_SimTick) */
       sv_InFrameSync = inSync;
     } while (more);
+    worldguard_Close();
     rng_StreamEnd(rng);
     cm_nStepNextNet = d3_Time + 7;
   }

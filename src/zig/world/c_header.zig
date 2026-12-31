@@ -35,6 +35,14 @@ pub const Global = struct {
     /// its value at the program's start, a `*const T`, where that is not zero (as the C original's initialised
     /// global); null: zero
     initial: ?*const anyopaque = null,
+    /// not of the World (an Asset's, a Derived value): outside the World's guarded section (include/worldguard.h)
+    unguarded: bool = false,
+
+    /// in the World's guarded section, whose storage is C's (world.h WORLD_STORAGE): zero bytes in the exe; a start
+    /// of other values is set at the program's start (storage.zig setStarts)
+    pub fn guarded(comptime g: Global) bool {
+        return !g.c_const and !g.unguarded;
+    }
 };
 
 /// Writes the header of the World whose globals are `globals`; `source` names where its Zig types are.
@@ -79,7 +87,50 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     }
     inline for (globals) |g| if (comptime tableRecord(g.T)) |T| if (comptime referable(T, globals) != null)
         try writeAccessors(w, T, g);
+    try writeStorage(w, globals);
     try w.writeAll("#endif\n\n#endif\n");
+}
+
+/// The guarded globals' storage for the one C file that defines WORLD_STORAGE (src/worldguard.c): in the section's
+/// zeroed part, which clang's bss pragma makes (a named section's variable is initialised data else), and their
+/// table: name, address, size and the size of an element.
+fn writeStorage(w: *Writer, comptime globals: []const Global) Writer.Error!void {
+    try w.writeAll("\n#ifdef WORLD_STORAGE\n#pragma clang section bss=\".world$m\"\n");
+    inline for (globals) |g| if (comptime g.guarded()) {
+        try w.print("{s} {s}{s};\n", .{ comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
+    };
+    try w.writeAll("#pragma clang section bss=\"\"\nconst WORLDGUARDSYM worldguard_ZigGlobals[] = {\n");
+    inline for (globals) |g| if (comptime g.guarded())
+        try w.print("    {{\"{s}\", &{s}, {d}, {d}}},\n", .{
+            g.c_name, g.c_name, layout.sizeOf(g.T), layout.sizeOf(elementType(g.T)),
+        });
+    try w.writeAll("    {0, 0, 0, 0}};\n#endif\n");
+}
+
+/// T's start (std.mem.zeroInit, storage.zig) is all zero: no field's default is other than zero
+pub fn zeroStart(comptime T: type) bool {
+    @setEvalBranchQuota(1_000_000);
+    return switch (@typeInfo(T)) {
+        .array => |a| zeroStart(a.child),
+        .@"struct" => |st| for (st.field_types, st.field_attrs) |F, attrs| {
+            if (attrs.default_value_ptr) |v| if (!zeroValue(F, @as(*const F, @ptrCast(@alignCast(v))).*)) break false;
+            if (!zeroStart(F)) break false;
+        } else true,
+        else => true,
+    };
+}
+
+fn zeroValue(comptime T: type, comptime v: T) bool {
+    return switch (@typeInfo(T)) {
+        .array => for (v) |e| {
+            if (!zeroValue(@TypeOf(e), e)) break false;
+        } else true,
+        .@"struct" => |st| for (st.field_names, st.field_types) |name, F| {
+            if (!zeroValue(F, @field(v, name))) break false;
+        } else true,
+        .@"union" => false,
+        else => std.mem.eql(u8, std.mem.asBytes(&v), std.mem.asBytes(&std.mem.zeroes(T))),
+    };
 }
 
 /// the typedef of the record T, with its asserts when `asserts`

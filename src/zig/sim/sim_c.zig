@@ -17,6 +17,11 @@ comptime {
     @import("world").exportGlobals();
 }
 
+/// The World's starts that are not zero, before anything reads it (main.c WinMain; world.h WORLD_STORAGE).
+export fn world_SetStarts() callconv(.c) void {
+    @import("world").setStarts();
+}
+
 /// Makes the prototypes of the files' records (f3gmt.c gm_LoadTables).
 export fn proto_Load(
     obj: *const [proto.object_bytes]u8,

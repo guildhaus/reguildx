@@ -9,7 +9,7 @@ pub const wire = @import("wire.zig");
 const cmd_rules = @import("cmd_rules.zig");
 
 comptime {
-    @import("world").exportGlobals();
+    @import("world").exportAllGlobals();
 }
 
 test {

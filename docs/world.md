@@ -214,19 +214,26 @@ The rules:
 
 ## The records in Zig
 
-The World's records that Zig owns are src/zig/world/'s extern structs; the globals that hold them are defined by the
-sim's object. The build writes the C header `world.h` from their types (src/zig/world/c_header.zig): the typedefs with
-C's field names, a size and offset assert for every field, the globals' `extern` declarations, and for a record that a
-reference (src/zig/world/ref.zig: slot and generation) can name, its accessors. C declares none of them itself. netsum
-walks such a record's row from its type (src/zig/world/reflect.zig): the clock (`ai_Clock`), the offices
-(`amt_Offices`), the player records (`gm_PlayerRecords`), the plant maps, the alchemists and the routes (`gm_PlantMaps`,
-`ahm_Alchemists`, `rt_Routes`, by slot, a slot's generation local), and table `glob`'s row starts with the ids
-(`ai_Ids`), the candidates' walk with its candidates (`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A
-global starts at its `initial` value (the mission kind -2, chosen none yet, which a joining machine waits on), else
-at its record's field defaults (the first object and party id 1, the simulation's generator seeded 0), zero where it
-has none. A record that C's records outside the World still hold by value (the clock, in the jobs, the
-messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers sees its typedef
-too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c `ns_Yard`).
+The World's records that Zig owns are src/zig/world/'s extern structs. The Assets and Derived globals among them are
+defined by the sim's object; the World's own are C's, in the World's guarded section (below). The build writes the C
+header `world.h` from their types (src/zig/world/c_header.zig): the typedefs with C's field names, a size and offset
+assert for every field, the globals' `extern` declarations, and for a record that a reference (src/zig/world/ref.zig:
+slot and generation) can name, its accessors. C declares none of them itself. netsum walks such a record's row from its
+type (src/zig/world/reflect.zig): the clock (`ai_Clock`), the offices (`amt_Offices`), the player records
+(`gm_PlayerRecords`), the plant maps, the alchemists and the routes (`gm_PlantMaps`, `ahm_Alchemists`, `rt_Routes`, by
+slot, a slot's generation local), and table `glob`'s row starts with the ids (`ai_Ids`), the candidates' walk with its
+candidates (`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A global starts at its `initial` value (the
+mission kind -2, chosen none yet, which a joining machine waits on), else at its record's field defaults (the first
+object and party id 1, the simulation's generator seeded 0), zero where it has none. A record that C's records outside
+the World still hold by value (the clock, in the jobs, the messages and the objects) keeps their layout (its `c_pack`),
+and the sim's translation of C's headers sees its typedef too. The graveyards (`gv_Yards`) are still hashed by C's row
+of their building (netsum.c `ns_Yard`).
+
+The guarded section (include/worldguard.h, src/worldguard.c): world.h defines the World's globals for src/worldguard.c
+alone, in the section `.world` of the exe, which holds no bytes in the file (clang's bss pragma; a variable of a named
+section is initialised data else). A global whose start is not zero gets it first thing at the program's start
+(sim_c.zig `world_SetStarts`). With WORLDGUARD the section is read-only while a game runs, but inside the
+simulation's write points (worldguard.h), so that a write from elsewhere faults.
 
 A pool is a table of such records sized by what the game can create, in place of the heap blocks that C's records named
 by pointers: its holder names a record by a reference, and a field of the record says whether it is in use (a yard's

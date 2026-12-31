@@ -1,0 +1,37 @@
+/* The port's guard of the World (src/worldguard.c, docs/world.md): the World's globals lie in a section of their own
+   (.world, world.h WORLD_STORAGE), which is read-only while a game runs outside the simulation's write points. A
+   write there by anything else faults:
+
+     WORLDGUARD=1   the write is traced ("worldguard: write to <global>[<index>]+<offset> ...") and the fault goes on
+                    to the crash record (crash.h), whose dump has the writer's stack
+     WORLDGUARD=2   the log: each writing instruction is traced once with its global, function, source line and
+                    callers, and the write is let through; the run goes on
+
+   The write points open it (worldguard_Open / worldguard_Close, nested): a frame's ticks and its turns' messages
+   (sv.c sv_RunFrame), the game loop's own steps (main.c). Outside a game (the menus, a new game's setup, a load) it
+   is open. */
+#ifndef WORLDGUARD_H
+#define WORLDGUARD_H
+
+/* a guarded global: its name, address, size and the size of its table's element (its own size for a record) */
+typedef struct WORLDGUARDSYM {
+  const char *name;
+  void *addr;
+  unsigned size;
+  unsigned elemSize;
+} WORLDGUARDSYM;
+
+/* the World's starts that are not zero (src/zig/sim/sim_c.zig): first thing at the program's start */
+void world_SetStarts(void);
+/* reads WORLDGUARD=<mode> of the (upper-cased) command line and installs the handler */
+void worldguard_Configure(const char *cmd);
+/* the game runs (main.c main_GameLoop's rounds): the guard closes outside the write points; and ends */
+void worldguard_Arm(void);
+void worldguard_Disarm(void);
+/* a write point's begin and end */
+void worldguard_Open(void);
+void worldguard_Close(void);
+/* a new game minute (cm.c cm_ExTime): the guard's cost traced now and then */
+void worldguard_Minute(void);
+
+#endif

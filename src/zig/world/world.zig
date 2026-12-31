@@ -111,7 +111,7 @@ pub const globals = [_]Global{
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
     .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },
-    .{ .c_name = "ai_ObjPrices", .T = [proto.object_count]proto.ObjectPrice },
+    .{ .c_name = "ai_ObjPrices", .T = [proto.object_count]proto.ObjectPrice, .unguarded = true },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -142,8 +142,19 @@ pub fn global(comptime c_name: []const u8) Global {
     @compileError("the World has no global " ++ c_name);
 }
 
-/// Defines the globals: once in the game, by the object that holds the World (src/zig/sim/sim_c.zig).
+/// Defines the globals: once in the game, by the object that holds the World (src/zig/sim/sim_c.zig); the guarded
+/// ones' storage is C's (src/worldguard.c).
 pub fn exportGlobals() void {
+    storage.exportUnguarded(&globals);
+}
+
+/// Sets the guarded globals' starts (storage.zig setStarts).
+pub fn setStarts() void {
+    storage.setStarts(&globals);
+}
+
+/// Defines every global: the sim's tests, which link no C storage.
+pub fn exportAllGlobals() void {
     storage.exportAll(&globals);
 }
 
