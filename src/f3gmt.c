@@ -22,8 +22,7 @@ struct AICHAR;
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-#define GM_INHABITANTS_TABLE(p)                                                          \
-  (ai_Towns[p].inhabitants) /* the town slot's yearly inhabitants */
+#define GM_INHABITANTS_TABLE(p) (gm_TownInhabitants[p])
 #define GM_OBJ_PROTO_MASK                                                      \
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */
 
@@ -8238,8 +8237,7 @@ AIBTYPE *ai_BTypesPtr;                 /* 0x7e3f30 */
 signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
 GMPLAYERVIEW gm_PlayerViews[AI_PLAYER_RECORDS];
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
-GMTOWN ai_Towns
-    [GM_TOWNS]; /* 0x7e3f40 (reguild: ai_PlayerSlotsArr, type GMPLAYERSLOT), the region's towns from the city file: slot 0 the home town (ai_TownSlot), 1 .. 3 the other towns of the market hall's map; no player's */
+GMPOINT gm_TownInhabitants[GM_TOWNS][GM_YEAR_POINTS]; /* where ai_Towns kept them at +0x64 */
 
 void gm_SaveQueries(GMQUERIES *q) {
   int i;

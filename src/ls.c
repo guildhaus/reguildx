@@ -924,6 +924,15 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     return 1;
   /* clang-format on */
 }
+/* the bytes of a town's record in the save that nothing reads, zeros: the history's years; 8 kept bytes, "Land",
+   "Sprache"; the ten splendour pairs and 2 kept bytes; the freezing chance, the privileges, 12 kept bytes, the
+   Umland entries, 8 kept bytes and the laws */
+#define LS_TOWN_GAP_HISTORY 8
+#define LS_TOWN_GAP_LAND 10
+#define LS_TOWN_GAP_SPLENDOUR 82
+#define LS_TOWN_GAP_REST 387
+static const char ls_TownGap[LS_TOWN_GAP_REST];
+
 /* 0x51b340, writes the five town markets of gm_Markets and the four town slots of ai_Towns: first the
    record count 0x55, then per market its four header words and its 0x55 goods records of 0x80 bytes (each the fields
    +0 (2 bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then per town slot of
@@ -932,7 +941,8 @@ int ls_WriteSceneRecords(VFSFILE *f) {
    bytes each), +0x104, +0x105, the four words +0x108 and +0x118, +0x128, the eleven privilege bytes +0x12c, +0x137,
    the seven bytes +0x138, +0x13f .. +0x142, the eight 0x12-byte entries +0x144, +0x1d4, +0x1d8, the 0xd0 bytes
    +0x1dc and the map offset +0x2ec (8). Returns 1, 0 when a write fails. The port's: zeros where a market's
-   splendour and its factor and a goods record's +0xc were, which nothing read */
+   splendour and its factor, a goods record's +0xc and a town's fields that nothing read were (LS_TOWN_GAP_*); the
+   ten pairs +0x64 are the town's yearly inhabitants (gm_TownInhabitants) */
 
 int ls_WritePlayerSlots(VFSFILE *f) {
   int zero = 0;
@@ -972,33 +982,16 @@ int ls_WritePlayerSlots(VFSFILE *f) {
     LS_W(&t->mapX, 4)
     LS_W(&t->mapY, 4)
     LS_W(&t->maxPlayers, 1)
-    LS_W(&t->historyStart, 4)
-    LS_W(&t->historyEnd, 4)
+    LS_W(ls_TownGap, LS_TOWN_GAP_HISTORY)
     LS_W(&t->moneyGood, 2)
-    LS_W(t->savedBytes058, sizeof(t->savedBytes058))
-    LS_W(&t->land, 1)
-    LS_W(&t->language, 1)
-    for (j = 0; j < 10; j++)
-      LS_W(&t->inhabitants[j], sizeof(GMPOINT))
-    for (j = 0; j < 10; j++)
-      LS_W(&t->splendour[j], sizeof(GMPOINT))
-    LS_W(t->savedBytes104, sizeof(t->savedBytes104))
+    LS_W(ls_TownGap, LS_TOWN_GAP_LAND)
+    LS_W(gm_TownInhabitants[n], sizeof(gm_TownInhabitants[n]))
+    LS_W(ls_TownGap, LS_TOWN_GAP_SPLENDOUR)
     for (j = 0; j < 4; j++)
       LS_W(&t->rainChance[j], 4)
     for (j = 0; j < 4; j++)
       LS_W(&t->snowChance[j], 4)
-    LS_W(&t->freezeChance, 4)
-    LS_W(t->privileges, sizeof(t->privileges))
-    LS_W(t->savedBytes137, sizeof(t->savedBytes137))
-    for (j = 0; j < 8; j++)
-      LS_W(&t->umland[j], sizeof(GMUMLAND))
-    LS_W(t->savedBytes1d4, sizeof(t->savedBytes1d4))
-    LS_W(t->constitutionLaws, sizeof(t->constitutionLaws))
-    LS_W(t->financeLaws, sizeof(t->financeLaws))
-    LS_W(t->penalLaws, sizeof(t->penalLaws))
-    LS_W(t->guildLaws, sizeof(t->guildLaws))
-    LS_W(t->churchLaws, sizeof(t->churchLaws))
-    LS_W(t->thiefLaws, sizeof(t->thiefLaws))
+    LS_W(ls_TownGap, LS_TOWN_GAP_REST)
     LS_W(&t->mapOffsetX, 4)
     LS_W(&t->mapOffsetY, 4)
   }
@@ -2673,13 +2666,14 @@ int ls_ReadSceneRecords(VFSFILE *f) {
 /* 0x51f080, reads what ls_WritePlayerSlots writes: the record count of the town markets (from version 0x10048, else
    0x3e), the five markets of gm_Markets (four header words, then that many goods records with the fields +0 (2
    bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of
-   ai_Towns field by field (the map offset +0x2ec from version 0x10037); a market's splendour and its factor and a
-   goods record's +0xc, which nothing reads, are skipped. Finally the town text of the first
+   ai_Towns field by field (the map offset +0x2ec from version 0x10037); a market's splendour and its factor, a
+   goods record's +0xc and a town's fields that nothing reads are skipped (LS_TOWN_GAP_*), the yearly inhabitants go
+   to gm_TownInhabitants. Finally the town text of the first
    slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its +0x20, the slot's own name when
    there is none. Returns 1, 0 when a read fails. */
 
 int ls_ReadPlayerSlots(VFSFILE *f) {
-  int skip;
+  char skip[LS_TOWN_GAP_REST];
   int n;
   int b, j, k;
   GMMARKET *blk;
@@ -2693,15 +2687,14 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     blk = &gm_Markets[b];
     LS_R(&blk->inhabitants, 4)
     LS_R(&blk->inhabitantsFactor, 4)
-    LS_R(&skip, 4)
-    LS_R(&skip, 4)
+    LS_R(skip, 8)
     for (j = 0; j < n; j++) {
       GMSTOCK *s = &blk->goods[j];
 
       LS_R(&s->item, 2)
       LS_R(&s->traded, 4)
       LS_R(&s->rate, 4)
-      LS_R(&skip, 4)
+      LS_R(skip, 4)
       LS_R(&s->demand, 4)
       LS_R(&s->currentDemand, 4)
       LS_R(&s->baseStock, 4)
@@ -2717,33 +2710,16 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     LS_R(&t->mapX, 4)
     LS_R(&t->mapY, 4)
     LS_R(&t->maxPlayers, 1)
-    LS_R(&t->historyStart, 4)
-    LS_R(&t->historyEnd, 4)
+    LS_R(skip, LS_TOWN_GAP_HISTORY)
     LS_R(&t->moneyGood, 2)
-    LS_R(t->savedBytes058, sizeof(t->savedBytes058))
-    LS_R(&t->land, 1)
-    LS_R(&t->language, 1)
-    for (j = 0; j < 10; j++)
-      LS_R(&t->inhabitants[j], sizeof(GMPOINT))
-    for (j = 0; j < 10; j++)
-      LS_R(&t->splendour[j], sizeof(GMPOINT))
-    LS_R(t->savedBytes104, sizeof(t->savedBytes104))
+    LS_R(skip, LS_TOWN_GAP_LAND)
+    LS_R(gm_TownInhabitants[b], sizeof(gm_TownInhabitants[b]))
+    LS_R(skip, LS_TOWN_GAP_SPLENDOUR)
     for (j = 0; j < 4; j++)
       LS_R(&t->rainChance[j], 4)
     for (j = 0; j < 4; j++)
       LS_R(&t->snowChance[j], 4)
-    LS_R(&t->freezeChance, 4)
-    LS_R(t->privileges, sizeof(t->privileges))
-    LS_R(t->savedBytes137, sizeof(t->savedBytes137))
-    for (j = 0; j < 8; j++)
-      LS_R(&t->umland[j], sizeof(GMUMLAND))
-    LS_R(t->savedBytes1d4, sizeof(t->savedBytes1d4))
-    LS_R(t->constitutionLaws, sizeof(t->constitutionLaws))
-    LS_R(t->financeLaws, sizeof(t->financeLaws))
-    LS_R(t->penalLaws, sizeof(t->penalLaws))
-    LS_R(t->guildLaws, sizeof(t->guildLaws))
-    LS_R(t->churchLaws, sizeof(t->churchLaws))
-    LS_R(t->thiefLaws, sizeof(t->thiefLaws))
+    LS_R(skip, LS_TOWN_GAP_REST)
     if (ls_Version >= 0x10037) {
       LS_R(&t->mapOffsetX, 4)
       LS_R(&t->mapOffsetY, 4)

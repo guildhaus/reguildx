@@ -63,81 +63,14 @@ typedef struct GMDISEASE {
   int range;  /* 0x08, the severity is util_Random(range) */
 } GMDISEASE;
 
-/* a point of a town slot's yearly tables (ten of them at ai_Towns[p] + 0x64 and + 0xb4, increasing
-   years until the first that is not; gm_UpdateMarket interpolates between them by month) */
+/* a point of a town's yearly inhabitants (ten of them per town in gm_TownInhabitants, the city file's
+   "Einwohner_%i", increasing years until the first that is not; gm_UpdateMarket interpolates between them by month) */
 typedef struct GMPOINT {
   int year;
   int value;
 } GMPOINT;
 
-/* an Umland entry of a town slot (0x12 bytes, eight at +0x144): a building kind of the surroundings with its
-   number and up to eight object prototypes (the city file's "Umland%i" = kind, number, objects ..; init_LoadCityINI) */
-typedef struct GMUMLAND {
-  unsigned char
-      kind; /* 0x00, the building kind (gm_FindBuildingKind of the name 3 characters in) */
-  unsigned char count;       /* 0x01, the number */
-  unsigned short objects[8]; /* 0x02, object prototypes (gm_FindObjectProto) */
-} GMUMLAND;
-
 #define GM_TOWNS 4 /* the port's: ai_Towns's entries */
-/* a town (reguild: GMPLAYERSLOT; 0x2f4 bytes, four of them at ai_Towns 0x7e3f40): the home town or one of the
-   other towns of the region, read from the city file by init_LoadCityINI (the INI key names in quotes) */
-typedef struct GMTOWN {
-  char name
-      [0x20]; /* 0x00, "Stadtname" (ls_WriteSaveHeader copies it into LSHDR.player and
-                 writes 0x20 bytes of it) */
-  char townName
-      [0x20]; /* 0x20, the town's name the datelines print before the date (hst.c's
-                 "%s, %i %s %i", the statistics panel's text 0x1f0e with ai_Clock) */
-  int mapX; /* 0x40, "KartenPosition": the town's place on the map (am.c 0x4948f0 measures */
-  int mapY; /* 0x44   gm_MapDistance from it to the other slots' places; the save header keeps both) */
-  signed char
-      maxPlayers; /* 0x48, "MaxPlayer" (saved in the save header, LSHDR.playerByte; signed: init_SetupNewGame reads it with movsx) */
-  unsigned char faith; /* 0x49, "Glaube" */
-  char pad04a[2];
-  int historyStart; /* 0x4c, "HistorieStart" (the year) */
-  int historyEnd;   /* 0x50, "HistorieEnde" */
-  unsigned short
-      moneyGood; /* 0x54, "Waehrung": the good the town's money is counted in (cm.c 0x4c70b0 pays a
-                    sale's price with gm_AddObjekt / gm_TakeObjekt of it) */
-  char pad056[2];
-  unsigned char savedBytes058[8]; /* 0x58, kept by the save; nothing sets or reads them */
-  unsigned char land;     /* 0x60, "Land" */
-  unsigned char language; /* 0x61, "Sprache" */
-  char pad062[2];
-  GMPOINT inhabitants
-      [10]; /* 0x64, "Einwohner_%i" (year, value): the yearly tables gm_UpdateMarket interpolates */
-  GMPOINT splendour[10]; /* 0xb4, "Prunk_%i" */
-  unsigned char savedBytes104[2]; /* 0x104, kept by the save; nothing sets or reads them */
-  char pad106[2];
-  int rainChance[4]; /* 0x108, "Regenwahrscheinlichkeit" per season */
-  int snowChance[4]; /* 0x118, "Schneewahrscheinlichkeit" */
-  int freezeChance;  /* 0x128, "Zufrierenwahrscheinlichkeit" */
-  unsigned char privileges[11]; /* 0x12c, "Privilegien" */
-  unsigned char savedBytes137[0xc]; /* 0x137, kept by the save; nothing sets or reads them */
-  char pad143;
-  GMUMLAND umland[8]; /* 0x144, "Umland0" .. "Umland7" */
-  unsigned char savedBytes1d4[8]; /* 0x1d4, kept by the save; nothing sets or reads them */
-  int constitutionLaws[12]; /* 0x1dc, "Verfassungsgesetze" */
-  int financeLaws
-      [8]; /* 0x20c, "Finanzgesetze" (the reader parses up to 12 into it; the next lists are
-              read after it) */
-  int penalLaws[12]; /* 0x22c, "Strafgesetze" */
-  int guildLaws[6];  /* 0x25c, "Gildengesetze" (up to 12 parsed, as above) */
-  int churchLaws[7]; /* 0x274, "Kirchengesetze" (up to 12 parsed, as above) */
-  int thiefLaws
-      [7]; /* 0x290, "DiebeRaeubergesetze" (up to 12 parsed: the rest runs into import, read
-              after it) */
-  unsigned short
-      import[16]; /* 0x2ac, "Import" (the KONTOR goods, object prototypes) */
-  unsigned short export[16]; /* 0x2cc, "Export" */
-  int mapOffsetX; /* 0x2ec, "KartenOffset": where the town lies on the town map bitmap: its
-                scene cells are drawn around it (lc.c ai_BuildTownMap, ai_MapCellToScreen's origin) */
-  int mapOffsetY; /* 0x2f0 */
-} GMTOWN;
-
-typedef char gm_AssertGMTOWN[sizeof(GMTOWN) == 0x2f4 ? 1 : -1];
-
 /* a player's line of the ranking gm_RankPlayers fills (0x24 bytes; the names from its log format 0x61ac40) */
 typedef struct GMRANK {
   unsigned short id; /* 0x00, the character index */

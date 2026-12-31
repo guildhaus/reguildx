@@ -102,8 +102,8 @@ int gm_HeadIconNumber(char *name);        /* 0x4fb770 */
 int gm_FindRichest(short *id, int *rate); /* 0x4fad60 */
 void gm_Shuffle(unsigned n, int *out);    /* 0x505d30 */
 int gm_SexForJob(int x);                  /* 0x503f30 */
-extern GMTOWN ai_Towns
-    [GM_TOWNS]; /* 0x7e3f40 (reguild: ai_PlayerSlotsArr, type GMPLAYERSLOT), the region's towns from the city file: slot 0 the home town (ai_TownSlot), 1 .. 3 the other towns of the market hall's map; no player's */
+#define GM_YEAR_POINTS 10
+extern GMPOINT gm_TownInhabitants[GM_TOWNS][GM_YEAR_POINTS]; /* the towns' yearly inhabitants, Assets */
 /* the currency objects whose rates gm_CurrencyRates holds, by the prototype id from GM_CURRENCY_FIRST (ai_types.h) */
 #define GM_CURRENCY_FIRST ob_KOELNISCHE_MARK
 #define GM_CURRENCIES 16

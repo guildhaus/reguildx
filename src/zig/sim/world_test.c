@@ -44,7 +44,6 @@ AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 AIGOOD *ai_Goods;
 unsigned char ai_TownSlot;
-GMTOWN ai_Towns[GM_TOWNS];
 int gm_CurrencyRates[GM_CURRENCIES];
 int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];

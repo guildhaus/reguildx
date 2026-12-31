@@ -1302,7 +1302,7 @@ void init_StockMarketStalls(void) {
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
-        if (ai_Towns[owner].import[i] != 0)
+        if (ai_Towns[owner].imports[i] != 0)
           n++;
       }
       cm_BeginFieldBlock(st, st->objId);
@@ -1311,10 +1311,10 @@ void init_StockMarketStalls(void) {
       cm_AddFieldDelta(4, 1, (char *)&st->count - cm_FieldObject, &n);
       cm_SendFieldDeltas();
       for (i = 0; i < 0x10; i++) {
-        if (ai_Towns[owner].import[i] != 0) {
-          cm_SendExSellObject(st->objId, -1, ai_Towns[owner].import[i], 1,
+        if (ai_Towns[owner].imports[i] != 0) {
+          cm_SendExSellObject(st->objId, -1, ai_Towns[owner].imports[i], 1,
                               ai_TownSlot, 0);
-          cm_SendExSellObject(-1, st->objId, ai_Towns[owner].import[i], 1,
+          cm_SendExSellObject(-1, st->objId, ai_Towns[owner].imports[i], 1,
                               ai_TownSlot, 0);
         }
       }
@@ -1323,7 +1323,7 @@ void init_StockMarketStalls(void) {
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
-        if (ai_Towns[owner].export[i] != 0)
+        if (ai_Towns[owner].exports[i] != 0)
           n++;
       }
       cm_BeginFieldBlock(st, st->objId);
@@ -1332,10 +1332,10 @@ void init_StockMarketStalls(void) {
       cm_AddFieldDelta(4, 1, (char *)&st->count - cm_FieldObject, &n);
       cm_SendFieldDeltas();
       for (i = 0; i < 0x10; i++) {
-        if (ai_Towns[owner].export[i] != 0) {
-          cm_SendExSellObject(st->objId, -1, ai_Towns[owner].export[i], 1,
+        if (ai_Towns[owner].exports[i] != 0) {
+          cm_SendExSellObject(st->objId, -1, ai_Towns[owner].exports[i], 1,
                               ai_TownSlot, 0);
-          cm_SendExSellObject(-1, st->objId, ai_Towns[owner].export[i], 1,
+          cm_SendExSellObject(-1, st->objId, ai_Towns[owner].exports[i], 1,
                               ai_TownSlot, 0);
         }
       }
@@ -4325,7 +4325,13 @@ int init_ParseNumberList(char *s, int *out, int n) {
   }
   return cnt;
 }
-/* 0x513a20, reads the city file "<gfx dir><cities dir>/<name>.ini" (sections "A - ALLGEMEIN", "A - EINWOHNER", "A - PRUNK", "B - WETTER", "C - PRIVILEGIEN", "E - UMLAND", "F - GESETZE", "KONTOR") into the town slot `slot` of the table 0x7e3f40 (0x2f4 bytes each): the name "Stadtname" (+0), the map position "KartenPosition" (+0x40, two numbers), the faith "Glaube" (+0x49), the history "HistorieStart" / "HistorieEnde" (+0x4c / +0x50), the currency "Waehrung" (+0x54, an object name 3 characters in), "Land" (+0x60) and "Sprache" (+0x61), the map offset "KartenOffset" (+0x2ec), "MaxPlayer" (+0x48), the ten "Einwohner_%i" / "Prunk_%i" pairs (+0x64 / +0xb4), the weather chances (+0x108 / +0x118 four numbers, +0x128 the freezing chance), the eleven privileges (+0x12c), the eight "Umland%i" entries (+0x145: type, number, up to eight object ids), the six law lists of 12 numbers (+0x1dc .. +0x290), and the "Import" / "Export" lists of up to 16 goods (+0x2ac / +0x2cc); slot 0 additionally clears the whole table first and loads the neighbour cities "NachbarStadt" (up to 8, recursive with the slot numbers 1 ..). Returns 1. */
+/* 0x513a20, reads the city file "<gfx dir><cities dir>/<name>.ini" into the town slot `slot` of ai_Towns: the name
+   "Stadtname", the map position "KartenPosition", the currency "Waehrung" (an object name 3 characters in), the map
+   offset "KartenOffset", "MaxPlayer", the weather chances "Regenwahrscheinlichkeit" / "Schneewahrscheinlichkeit" and
+   the "Import" / "Export" lists of up to 16 goods, and the ten "Einwohner_%i" pairs into gm_TownInhabitants; slot 0
+   first clears both tables and loads the neighbour cities "NachbarStadt" (up to 8, recursive with the slot numbers
+   1 ..). Returns 1. The port's: the file's keys that nothing read (the faith, the history's years, "Land",
+   "Sprache", "Prunk_%i", the freezing chance, the privileges, "Umland%i", the laws) are not read */
 
 int init_LoadCityINI(char *city, int slot) {
   char val[0x100];
@@ -4336,8 +4342,10 @@ int init_LoadCityINI(char *city, int slot) {
   char *p;
   int i;
 
-  if (slot == 0)
+  if (slot == 0) {
     memset(ai_Towns, 0, sizeof ai_Towns);
+    memset(gm_TownInhabitants, 0, sizeof gm_TownInhabitants);
+  }
   s = &ai_Towns[slot];
   snprintf(val, sizeof(val), "%s/%s.ini", main_CitiesDir, city);
   main_GfxFile(ini, val); /* the port's: the install's below the own folder */
@@ -4347,21 +4355,9 @@ int init_LoadCityINI(char *city, int slot) {
   GetPrivateProfileStringA("A - ALLGEMEIN", "KartenPosition", "0,0", val, sizeof(val),
                            ini);
   init_ParseNumberList(val, &s->mapX, 2);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Glaube", "0", val, sizeof(val), ini);
-  s->faith = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "HistorieStart", "1400", val, sizeof(val),
-                           ini);
-  s->historyStart = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "HistorieEnde", "1400", val, sizeof(val),
-                           ini);
-  s->historyEnd = atoi(val);
   GetPrivateProfileStringA("A - ALLGEMEIN", "Waehrung", "ob_GOLDGULDEN", val,
                            sizeof(val), ini);
   s->moneyGood = gm_FindObjectProto(val + 3);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Land", "0", val, sizeof(val), ini);
-  s->land = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Sprache", "0", val, sizeof(val), ini);
-  s->language = atoi(val);
   GetPrivateProfileStringA("A - ALLGEMEIN", "KartenOffset", "0, 0", val, sizeof(val),
                            ini);
   init_ParseNumberList(val, &s->mapOffsetX, 2);
@@ -4382,19 +4378,12 @@ int init_LoadCityINI(char *city, int slot) {
   }
   GetPrivateProfileStringA("A - ALLGEMEIN", "MaxPlayer", "4", val, sizeof(val), ini);
   s->maxPlayers = atoi(val);
-  for (i = 0; i < 10; i++) {
+  for (i = 0; i < GM_YEAR_POINTS; i++) {
     sprintf(buf, "Einwohner_%i", i);
     GetPrivateProfileStringA("A - EINWOHNER", buf, "1400,0", val, sizeof(val), ini);
     init_ParseNumberList(val, nums, 2);
-    s->inhabitants[i].year = nums[0];
-    s->inhabitants[i].value = nums[1];
-  }
-  for (i = 0; i < 10; i++) {
-    sprintf(buf, "Prunk_%i", i);
-    GetPrivateProfileStringA("A - PRUNK", buf, "1400,0", val, sizeof(val), ini);
-    init_ParseNumberList(val, nums, 2);
-    s->splendour[i].year = nums[0];
-    s->splendour[i].value = nums[1];
+    gm_TownInhabitants[slot][i].year = nums[0];
+    gm_TownInhabitants[slot][i].value = nums[1];
   }
   GetPrivateProfileStringA("B - WETTER", "Regenwahrscheinlichkeit", "0,0,0,0",
                            val, sizeof(val), ini);
@@ -4402,53 +4391,6 @@ int init_LoadCityINI(char *city, int slot) {
   GetPrivateProfileStringA("B - WETTER", "Schneewahrscheinlichkeit", "0,0,0,0",
                            val, sizeof(val), ini);
   init_ParseNumberList(val, s->snowChance, 4);
-  GetPrivateProfileStringA("B - WETTER", "Zufrierenwahrscheinlichkeit", "0",
-                           val, sizeof(val), ini);
-  s->freezeChance = atoi(val);
-  GetPrivateProfileStringA("C - PRIVILEGIEN", "Privilegien",
-                           "0,0,0,0,0,0,0,0,0,0,0", val, sizeof(val), ini);
-  init_ParseNumberList(val, nums, 11);
-  for (i = 0; i < 11; i++)
-    s->privileges[i] = nums[i];
-  {
-    int k;
-
-    for (k = 0; k < 8; k++) {
-      i = 0;
-      sprintf(buf, "Umland%i", k);
-      GetPrivateProfileStringA("E - UMLAND", buf, "", val, sizeof(val), ini);
-      p = strtok(val, ",");
-      for (; p != 0 && i < 10; i++) {
-        while (*p == ' ')
-          p++;
-        if (i == 0)
-          s->umland[k].kind = gm_FindBuildingKind(p + 3);
-        else if (i == 1)
-          s->umland[k].count = atoi(p);
-        else
-          s->umland[k].objects[i - 2] = gm_FindObjectProto(p + 3);
-        p = strtok(0, ",");
-      }
-    }
-  }
-  GetPrivateProfileStringA("F - GESETZE", "Verfassungsgesetze", "0,0,0,0", val,
-                           sizeof(val), ini);
-  init_ParseNumberList(val, s->constitutionLaws, 12);
-  GetPrivateProfileStringA("F - GESETZE", "Finanzgesetze", "0,0,0,0", val,
-                           sizeof(val), ini);
-  init_ParseNumberList(val, s->financeLaws, 12);
-  GetPrivateProfileStringA("F - GESETZE", "Strafgesetze", "0,0,0,0", val, sizeof(val),
-                           ini);
-  init_ParseNumberList(val, s->penalLaws, 12);
-  GetPrivateProfileStringA("F - GESETZE", "Gildengesetze", "0,0,0,0", val,
-                           sizeof(val), ini);
-  init_ParseNumberList(val, s->guildLaws, 12);
-  GetPrivateProfileStringA("F - GESETZE", "Kirchengesetze", "0,0,0,0", val,
-                           sizeof(val), ini);
-  init_ParseNumberList(val, s->churchLaws, 12);
-  GetPrivateProfileStringA("F - GESETZE", "DiebeRaeubergesetze", "0,0,0,0", val,
-                           sizeof(val), ini);
-  init_ParseNumberList(val, s->thiefLaws, 12);
   {
     char sep[] = ",";
 
@@ -4458,7 +4400,7 @@ int init_LoadCityINI(char *city, int slot) {
     for (; p != 0 && i < 16; i++) {
       while (isspace(*p))
         p++;
-      s->import[i] = gm_FindObjectProto(p + 3);
+      s->imports[i] = gm_FindObjectProto(p + 3);
       p = strtok(0, sep);
     }
   }
@@ -4471,7 +4413,7 @@ int init_LoadCityINI(char *city, int slot) {
     for (; p != 0 && i < 16; i++) {
       while (isspace(*p))
         p++;
-      s->export[i] = gm_FindObjectProto(p + 3);
+      s->exports[i] = gm_FindObjectProto(p + 3);
       p = strtok(0, sep);
     }
   }

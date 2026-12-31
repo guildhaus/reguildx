@@ -77,7 +77,8 @@ The rules:
 - `cm_PartyRuns` (CMPARTYRUN x 96, by the place in `cm_Parties_arr`): World. In src/zig/world/party.zig; save:
   `RGXSTAT1`; netsum: in `party`.
 - `gm_Markets` (GMMARKET x 5): World. In src/zig/world/market.zig; save: `ls_WritePlayerSlots`; netsum: table `mkt`.
-- `ai_Towns` (GMTOWN x 4): World. In f3gmt.c; save: `ls_WritePlayerSlots`; the header; netsum: `currency` in `glob`.
+- `ai_Towns` (GMTOWN x 4): World. In src/zig/world/town.zig; save: `ls_WritePlayerSlots`; the header; netsum:
+  `currency` in `glob`.
 - `f3gmt_Relations_tbl`, `ai_RelationMem_arr`: World. In f3gmt.c, f3gm.c; save: `ls_WriteRelations`; netsum: in `chars`,
   by row.
 - `ai_Crimes` (CRIME x 0x200), `ai_Evidence` (EVIDENCE x 0x800): World. In src/zig/world/crime.zig; save:
@@ -136,6 +137,8 @@ The rules:
 - the humans' worth (`gm_GetWorth`): Derived. In f3gmt.c; save: the header's; netsum: `worth*`.
 - `ai_BTypesPtr`, `ai_Goods`, `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In f3gmt.c,
   amt.c, gm_jobs.c; save: no; netsum: no.
+- `gm_TownInhabitants` (GMPOINT x 10 per town, the city file's yearly inhabitants): Assets, read with the towns. In
+  f3gmt.c; save: `ls_WritePlayerSlots`, with its town, as a load reads no city file; netsum: no.
 - `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets; the walk takes the player prototypes in its order. In ahm.c;
   save: no; netsum: no.
 - `ai_PlayerId`: Session: this machine's player. In main.c; save: the trailer; the shared part has the first human's;
