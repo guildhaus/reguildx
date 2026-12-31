@@ -1011,7 +1011,7 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "healthOffset", c->healthOffset);
   ns_Int(r, "formation", c->formation);
   ns_Int(r, "side", cm_SideOf(c) != 0 ? cm_SideOf(c)->netId : -1);
-  ns_Int(r, "ware", c->fightWare != 0);
+  ns_Int(r, "ware", cm_FighterCarries(c));
   ns_Int(r, "fled", ch_Flag(c->scene, CH_FLED));
   ns_Int(r, "action", c->scene->actions != 0 ? c->scene->actions->type : 0);
   ns_Int(r, "x", ns_Step(o->pos.x));

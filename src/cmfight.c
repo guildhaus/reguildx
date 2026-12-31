@@ -341,12 +341,26 @@ static CMFIGHT *cm_Fights[CM_FIGHTS + 2] = {
 /* 0x930600, the fight copies of the characters in the fight */
 AICHAR *cm_FightersTbl = cm_FightStores[CM_FIGHT_IDLE].fighters;
 CMMEMBERSTATE *cm_FightCuts = cm_FightStores[CM_FIGHT_IDLE].cuts;
+/* View, beside the stores by store and fighter slot: the ware a fighter copy carries (cm_PickUpAction), a scene
+   object of each machine's; the original's AICHAR +0x1ac */
+static D3OBJECT *cm_FightWares[CM_FIGHTS + 2][32];
 static int cm_FightCur = CM_FIGHT_IDLE; /* the fight the globals hold */
 static int cm_FightDepth;    /* cm_FightEnter's nesting */
 static unsigned int cm_OutsideRng; /* cut_RandomState outside the fights' code */
 static int cm_FightNext;     /* the slot the next fight looks for a free one from */
 #define CM_AUTOFIGHT_SLOTS 32
 static unsigned int cm_AutoFightAt[CM_AUTOFIGHT_SLOTS];
+
+/* the ware slot of the fighter copy c, in whichever store it is */
+static D3OBJECT **cm_FightWare(const AICHAR *c) {
+  int k;
+
+  for (k = 0; k < CM_FIGHTS + 2; k++)
+    if (c >= cm_FightStores[k].fighters && c < cm_FightStores[k].fighters + 32)
+      return &cm_FightWares[k][c - cm_FightStores[k].fighters];
+  return 0;
+}
+int cm_FighterCarries(const AICHAR *c) { return *cm_FightWare(c) != 0; }
 
 static void cm_FightStore(CMFIGHT *f, int rng) {
   f->sim = cm_Sim;
@@ -1815,7 +1829,7 @@ int cm_OrderConquer(CMMEMBERSTATE *rec, AICHAR *c, D3OBJECT *tgt) {
 /* 0x4d0380, an order kind 6 (walk to the goods store) for the character c: its entry (cm_FightOrderSlot, stepSent
    cleared there) is copied with state 6, the name of the object tgt (dummy), the ground cell of tgt's point
    (d3_GetHeightAt's x / z) as storeX / storeZ, and sent as message 0x50 (cm_SendFightOrder, whose result it returns).
-   -1 when the point is not on the ground or the character c carries a ware already (AICHAR.fightWare). */
+   -1 when the point is not on the ground or the character c carries a ware already (cm_FightWares). */
 
 int cm_OrderWare(CMMEMBERSTATE *rec, AICHAR *c, D3OBJECT *tgt) {
   D3SM *hmap = d3_DefaultScene->hmap;
@@ -1827,7 +1841,7 @@ int cm_OrderWare(CMMEMBERSTATE *rec, AICHAR *c, D3OBJECT *tgt) {
 
   cm_CharWeapon(c);
   d3_PointToWorld(tgt, &tgt->pos, &v.v);
-  if (d3_GetHeightAt(hmap, &v.v, &x, &z, &y) == 0 || c->fightWare != 0)
+  if (d3_GetHeightAt(hmap, &v.v, &x, &z, &y) == 0 || *cm_FightWare(c) != 0)
     return -1;
   q = cm_FightOrderSlot(rec, c);
   cm_OrderCopy(q, &order, 0);
@@ -2000,7 +2014,7 @@ void cm_ClearMarks(void) {
   cm_CloseFightView();
 }
 /* 0x4d0920, the fight copy of the character with the netId id: the first free record of cm_FightersTbl (id 0xffff; 0 when
-   all 32 are taken) gets a copy of the AICHAR, without the ware it carries (fightWare) and scene character, and a new
+   all 32 are taken) gets a copy of the AICHAR, without a ware (cm_FightWares) and scene character, and a new
    scene character (gm_CreateCharModel at the dummy object, path type 4, flag 0x8000) with its hand object, the speed of
    its weapon (AIWEAPON.speed * 2/7) and "cmb_<netId>" as its body's name; the weapon item's uses are reset to
    AI_WEAPON_THROWS (kind 2) or AI_WEAPON_SHOTS */
@@ -2015,7 +2029,7 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
   for (i = 0; i < 32; i++) {
     if (cm_FightersTbl[i].id == 0xffff) {
       memcpy(&cm_FightersTbl[i], c, sizeof(AICHAR));
-      cm_FightersTbl[i].fightWare = 0;
+      *cm_FightWare(&cm_FightersTbl[i]) = 0;
       cm_FightersTbl[i].scene = 0;
       gm_CreateCharModel(&cm_FightersTbl[i], d3_CurrentScene, 0, 0, 0, dummy);
       cm_FightersTbl[i].scene->pathType = 4;
@@ -2259,6 +2273,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   memset(cm_Bombs, 0, sizeof(cm_Bombs));
   memset(cm_GrenadesArr, 0, sizeof(cm_GrenadesArr));
   memset(cm_FightersTbl, 0, 32 * sizeof(AICHAR));
+  memset(cm_FightWare(cm_FightersTbl), 0, 32 * sizeof(D3OBJECT *));
   for (i = 0; i < 32; i++)
     cm_FightersTbl[i].id = 0xffff;
   cm_BootsObject = d3io_LoadObjectRef("ub_STIEFEL", "ub_STIEFEL");
@@ -3201,8 +3216,8 @@ void cm_FallDownAction(CHACTION *a) {
 /* 0x4d3390, the death of the fighter c once its health ratio (gm_HealthRatio) is below 0.05: blood spray at the body
    (d3t_CreateBlood), its actions stopped and the fall queued (cm_FallDownAction with the sound "kampf/todumfallen"),
    lifeState 0, the body's kind cleared, the cry "Schmerzschrei", healthOffset set below zero (-life - 20 with a chance
-   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (fightWare) is put at the
-   body, shown and handed to the defender. Returns 1, 0 while it lives */
+   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (cm_FightWares) is put at
+   the body, shown and handed to the defender. Returns 1, 0 while it lives */
 
 int cm_CheckDeath(AICHAR *c) {
   char buf[0x100];
@@ -3225,11 +3240,11 @@ int cm_CheckDeath(AICHAR *c) {
       c->healthOffset = (int)(10.0 - (int)c->vitality);
       txt_Format(buf, TXT_K_C2C_EVENTS_PHASE_2_WIRD_OHNMAECHTIG, c->id);
     }
-    ware = c->fightWare;
+    ware = *cm_FightWare(c);
     if (ware != 0) {
       d3_SetWorldPosRot(ware, &c->scene->obj->pos, &c->scene->obj->matrix);
       d3if_Show(ware, 1);
-      c->fightWare = 0;
+      *cm_FightWare(c) = 0;
       cm_SetWareHolder(cm_ObjectOwner(ware), cm_FightDefender->id);
     }
     cm_FightStatus(buf);
@@ -3362,7 +3377,7 @@ void cm_CheerAction(CHACTION *ev) {
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
    attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.belongsTo), is carried by the fighter
-   (AICHAR.fightWare) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
+   (cm_FightWares) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
    tick on every machine (sv_SimTick) */
 
 void cm_PickUpAction(CHACTION *ev) {
@@ -3374,7 +3389,7 @@ void cm_PickUpAction(CHACTION *ev) {
   p = cm_ObjectOwner(o);
   if (p != 0) {
     cm_SetWareHolder(p, cm_FightAttacker->id);
-    att->fightWare = o;
+    *cm_FightWare(att) = o;
   }
   d3if_ShowTree(o, 0);
 }
@@ -5358,7 +5373,7 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
     }
   }
 }
-/* 0x4d70a0, the fighter slot f puts down the object it carries (AICHAR.fightWare) at its place */
+/* 0x4d70a0, the fighter slot f puts down the object it carries (cm_FightWares) at its place */
 
 void cm_FightSlotPutDown(CMFIGHTORDER *f) {
   AICHAR *c;
@@ -5369,12 +5384,12 @@ void cm_FightSlotPutDown(CMFIGHTORDER *f) {
     c = cm_FindFighter(f->charId);
     ch_StopActions(c->scene);
     d3_FindObject(0, 0x40, 0, f->dummy);
-    o = c->fightWare;
+    o = *cm_FightWare(c);
     if (o != 0) {
       body = c->scene->obj;
       d3_SetWorldPosRot(o, &body->pos, &body->matrix);
       d3if_Show(o, 1);
-      c->fightWare = 0;
+      *cm_FightWare(c) = 0;
     }
     a = ch_AddAction(c->scene, 0x2e, 1);
     strcpy(a->animName, "spezial/einhaendig_vom_boden_nehmen");

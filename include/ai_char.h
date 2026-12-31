@@ -589,15 +589,9 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                              ob_EXPORTLAGER; what such trade means in the game is not known */
   int inheritance; /* 0x1a8, the worth inherited: a heir gets the dead's (gm_InheritEstate), a character taking
                       over another its own (gm_TakeOverCharacter); the decision 0xd taxes it once (gm_IncomeKind3) */
-  union {
-    int donated; /* 0x1ac, the money the character gave the church: ai_IndulgenceWindow adds the
-                    price (cm_AddFieldValues 0x1ac) and shows it (text 0x1964), gm_DonationRank
-                    ranks the characters by it */
-    struct D3OBJECT *
-        fightWare; /* 0x1ac, in a fight: the ware the fighter picked up and carries (cm_PickUpAction
-                      sets it, a fallen fighter's is put at the body, shown and cleared; the fighter
-                      copy cm_AddFighter starts with 0) */
-  };
+  int donated; /* 0x1ac, the money the character gave the church: ai_IndulgenceWindow adds the price
+                  (cm_AddFieldValues 0x1ac) and shows it (text 0x1964), gm_DonationRank ranks the characters by it.
+                  The original held a fighter copy's ware here (cmfight.c cm_FightWares) */
   unsigned char
       collectionChance; /* 0x1b0, 0 .. 7 at creation: a quarter of it is the chance to give to a church
                            service's collection (gm_TakeChurchCollection) */

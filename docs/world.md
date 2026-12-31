@@ -144,6 +144,8 @@ The rules:
   `ls_WriteBuildings`; netsum: no.
 - `cm_Sim`, `cm_FightStores`, `cm_FightersTbl`, `cm_FightCuts`, `cm_Bombs` (the fights) and their outcomes: World. In
   cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
+- `cm_FightWares` (D3OBJECT * x 32 per fight store, by the store and the fighter copy's slot): View: the scene object
+  a fighter carries. In cmfight.c; save: no; netsum: `ware` in the fighter's row, whether it carries one.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
   The actions (CHACTION x 2000) in src/zig/world/action.zig: a body by its `ch_List` index, its queue's neighbours by
