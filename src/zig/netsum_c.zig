@@ -165,6 +165,10 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     // the cannon balls' slots, which every machine flies and lands alike, and the clock of their last step
     .{ .global = world.global("gv_Effects"), .prefix = "cannonBalls", .hashed = true },
     .{ .global = world.global("gv_LastTime"), .prefix = "cannonClock" },
+    // the mission kind the host sends at the start (cm.c CMSYS_MISSION_MODE) and the running missions: the host of a
+    // new network game sends none (f3init.c init_StartNetworkGame), a saved one loads the same on every machine
+    .{ .global = world.global("ai_MissionMode"), .prefix = "missionMode" },
+    .{ .global = world.global("ai_Missions"), .prefix = "missions", .hashed = true },
 };
 
 var hashed_row: netsum.Row = .{};

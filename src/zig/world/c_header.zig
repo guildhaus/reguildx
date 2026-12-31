@@ -32,6 +32,9 @@ pub const Global = struct {
     T: type,
     /// C reads it only: its writer is Zig
     c_const: bool = false,
+    /// its value at the program's start, a `*const T`, where that is not zero (as the C original's initialised
+    /// global); null: zero
+    initial: ?*const anyopaque = null,
 };
 
 /// Writes the header of the World whose globals are `globals`; `source` names where its Zig types are.

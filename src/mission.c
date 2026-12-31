@@ -47,7 +47,6 @@ void ai_RestartMission(AICHAR *c) {
 
   if (e != 0) {
     e->time = ai_Clock;
-    e->v18 = 0;
     e->progress = 0;
     e->fulfilled = 0;
   }
@@ -1382,4 +1381,3 @@ void ai_MissionCompleteSequence(int id) {
     ai_MissionCompleteSingle(id);
 }
 
-MISSION ai_Missions[0x80]; /* 0xf82320 */

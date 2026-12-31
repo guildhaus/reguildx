@@ -40,7 +40,6 @@ extern char main_GamePath[]; /* 0x624690, main.c: the game directory */
 extern float gm_DayEndHours[];
 
 #include "cm_types.h"
-#include "mission_types.h"
 #include "ahm_types.h" /* AHMRECIPE */
 extern const float gm_DesireRanges[476];
 extern const float gv_SaleShares[];

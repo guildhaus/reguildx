@@ -2173,7 +2173,6 @@ INIT_ANIMSET init_ClassAnims[19] = {{20,
                                       "",
                                       "",
                                       ""}}}; /* 0x61ae08 .. */
-extern signed char ai_MissionMode;           /* 0x624580 */
 /* 0x50f910, the opening of a new town's buildings (called by the new-game setup 0x511400; no return
    value, the caller ignores it). For each of up to eight player characters (kind 5 / 6 / 7) the first free building
    whose class lists the character's job (+0x164) is opened (0x50f750); a character without one gets a building of its

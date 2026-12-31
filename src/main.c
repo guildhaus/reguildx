@@ -5585,8 +5585,6 @@ int cm_RunRating =
     1; /* 0x624574, 1: a later server time also advances the rating base and recounts the characters every 6 minutes */
 int cm_RunEvents =
     1; /* 0x624578, 1: a later server time also runs the event handlers */
-signed char ai_MissionMode =
-    -2; /* 0x624580, the mission kind chosen (5: one mission only, -1: none) */
 int main_AmbientSoundOn =
     1; /* 0x624584, the [Sound] ambient key of game.INI (WinMain stores it; no reader in the image) */
 char main_GfxPath[264] = {

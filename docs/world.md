@@ -128,7 +128,8 @@ The rules:
 - `gm_IncomeHistory`: World. In src/zig/world/world.zig; save: `ls_WriteStatistics`; netsum: `incomeHistory` in
   `glob`.
 - `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
-- `ai_Missions`, `ai_MissionMode`: World. In mission.c, main.c; save: `ai_SaveMissions`; netsum: no.
+- `ai_Missions` (MISSION x 0x80), `ai_MissionMode`: World. In src/zig/world/mission.zig, world.zig; save:
+  `ai_SaveMissions` (a mission's 4 zero bytes after its time); netsum: `missionMode`, `missions` in `glob`.
 - `ai_Settings` (AIPRODSETTING x 256, a pool): World; a record's `rotate` and its slots' `lock`, which the player's
   command and the spread of weights set, are not saved (a load starts them at 0, as the original's). In
   src/zig/world/setting.zig, world.zig; save: `ai_SaveSettings`; netsum: `setting.*` in `bld`.
@@ -212,8 +213,9 @@ walks such a record's row from its type (src/zig/world/reflect.zig): the clock (
 (`amt_Offices`), the player records (`gm_PlayerRecords`), the plant maps, the alchemists and the routes (`gm_PlantMaps`,
 `ahm_Alchemists`, `rt_Routes`, by slot, a slot's generation local), and table `glob`'s row starts with the ids
 (`ai_Ids`), the candidates' walk with its candidates (`ahm_CandidateWalk`) and the generators (`simrng_Generators`). A
-global starts at its record's field defaults (the first object and party id 1, the simulation's generator seeded 0),
-zero where it has none. A record that C's records outside the World still hold by value (the clock, in the jobs, the
+global starts at its `initial` value (the mission kind -2, chosen none yet, which a joining machine waits on), else
+at its record's field defaults (the first object and party id 1, the simulation's generator seeded 0), zero where it
+has none. A record that C's records outside the World still hold by value (the clock, in the jobs, the
 messages and the objects) keeps their layout (its `c_pack`), and the sim's translation of C's headers sees its typedef
 too. The graveyards (`gv_Yards`) are still hashed by C's row of their building (netsum.c `ns_Yard`).
 

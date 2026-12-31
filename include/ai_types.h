@@ -1,5 +1,5 @@
-/* ai.h's records other units need without the rest of ai.h: the game time (mission_types.h's MISSION)
-   and the offer row (f3gm.c's gm_Offers_xx7), the goods list AIGOODSLIST f3gm.c fills: types only. ai.h includes it. */
+/* ai.h's records other units need without the rest of ai.h: the offer row (f3gm.c's gm_Offers_xx7), the goods list
+   AIGOODSLIST f3gm.c fills: types only. ai.h includes it. */
 #ifndef AI_TYPES_H
 #define AI_TYPES_H
 

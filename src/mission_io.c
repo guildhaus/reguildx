@@ -46,9 +46,10 @@ void ai_CharBuildingShare(AICHAR *c, int k, G13STAT *s);
 void ai_PlayerShare(int k, G13STAT *s);
 void ai_MissionInfoDialog(int type, int id);
 
-/* 0x4b62e0, saves the mission kind and the running missions to f */
+/* 0x4b62e0, saves the mission kind and the running missions to f; a mission's fourth field is 0, the 4 bytes of the
+   original's field that nothing read */
 int ai_SaveMissions(void *f) {
-  int i;
+  int i, zero = 0;
 
   if (f == 0)
     return 0;
@@ -61,7 +62,7 @@ int ai_SaveMissions(void *f) {
       return 0;
     if (vfs_fwrite(&ai_Missions[i].time, sizeof(ai_Missions[i].time), 1, f) == (unsigned int)-1)
       return 0;
-    if (vfs_fwrite(&ai_Missions[i].v18, sizeof(ai_Missions[i].v18), 1, f) == (unsigned int)-1)
+    if (vfs_fwrite(&zero, sizeof(zero), 1, f) == (unsigned int)-1)
       return 0;
     if (vfs_fwrite(&ai_Missions[i].progress, sizeof(ai_Missions[i].progress), 1, f) == (unsigned int)-1)
       return 0;
@@ -71,9 +72,9 @@ int ai_SaveMissions(void *f) {
   return 1;
 }
 
-/* 0x4b63b0, loads the mission kind and the running missions from f (cf. 0x4b62e0) */
+/* 0x4b63b0, loads the mission kind and the running missions from f (cf. 0x4b62e0), the fourth field skipped */
 int ai_LoadMissions(void *f) {
-  int i;
+  int i, skip;
 
   if (f == 0)
     return 0;
@@ -86,7 +87,7 @@ int ai_LoadMissions(void *f) {
       return 0;
     if (!ls_Read(&ai_Missions[i].time, sizeof(ai_Missions[i].time), 1, f))
       return 0;
-    if (!ls_Read(&ai_Missions[i].v18, sizeof(ai_Missions[i].v18), 1, f))
+    if (!ls_Read(&skip, sizeof(skip), 1, f))
       return 0;
     if (!ls_Read(&ai_Missions[i].progress, sizeof(ai_Missions[i].progress), 1, f))
       return 0;

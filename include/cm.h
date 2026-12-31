@@ -564,7 +564,6 @@ extern int
     cm_RunRating; /* 0x624574, 1: a later server time also advances the rating base */
 extern int
     cm_RunEvents; /* 0x624578, 1: a later server time also runs the event handlers */
-extern signed char ai_MissionMode;  /* 0x624580 */
 extern int
     ai_MissionPartner; /* 0x6248a0, the netId of the other player in a network mission (-1 none; set by message 8, cleared by 10) */
 extern struct D3FLMAP

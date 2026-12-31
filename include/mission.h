@@ -4,7 +4,7 @@
 
 #include "am.h"
 
-#include "mission_types.h" /* MISSION */
+#include "world.h" /* MISSION, ai_Missions, ai_MissionMode */
 typedef struct
     G13TYPE { /* 0x1c bytes, ai_MissionTypes[48], the mission types */
   int type;   /* 0x00 */
@@ -19,7 +19,6 @@ typedef struct
                     hold (the other timed readers); -1: unused */
 } G13TYPE;
 
-extern MISSION ai_Missions[0x80];    /* 0xf82320 */
 extern G13TYPE ai_MissionTypes[48]; /* 0x601f88 */
 
 int ai_ClearMissions(void);                              /* 0x4b39f0 */
@@ -37,7 +36,6 @@ MISSION *ai_NewMission(int owner, int type, int x);       /* 0x4b3ca0 */
 
 /* declared in other units' headers before (moved to the owner) */
 extern int ai_GameOver;                             /* 0x6f259c */
-extern signed char ai_MissionMode;                  /* 0x624580 */
 extern int ai_MissionPartner;                       /* 0x6248a0 */
 int ai_CountMissionEvent(struct AICHAR *c, int ev); /* 0x4b44e0 */
 int ai_IsMissionFulfilled(
