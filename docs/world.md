@@ -153,7 +153,7 @@ The rules:
   (`ch_ActionObjects`, View). `ch_PresQueue` (the same type x 2000): View, the presentation's actions.
 - the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the
   lights' blend, the paths. In d3_fl.c, d3_wr_io.c; save: `d3_SaveScene`, the shared form; netsum: a fight's `ground`,
-  `walkMap`.
+  `walkMap`, the town's walk map (`townWalkMap`, `townHeights` in `glob`).
 - `f3gm_ObjectCount`: Derived: the object records in use. In f3gmt.c; save: no: set by the reader; netsum:
   `objectsInUse`.
 - `ai_DefaultEffect`: Derived: from the wind. In shot.c; save: no; netsum: `windScale`.

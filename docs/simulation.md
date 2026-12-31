@@ -25,7 +25,9 @@ The rules:
 - A body is placed on the finest terrain mesh (`CH_GROUND_LOD`), not the camera's level of detail.
 - The town's walk map (d3_sm.c `d3sm_Build`) stamps the shown objects' meshes. A network game loads the full meshes
   and shows the building sites' vegetation as the highest detail does, whatever each machine's graphics options
-  (options.c `ai_ApplyLodOption`, lc.c `ai_ShowVgObjects`).
+  (options.c `ai_ApplyLodOption`, lc.c `ai_ShowVgObjects`). A walk map's build takes each object's finest surface,
+  not the one the last drawing chose by the camera's distance, and its world matrix from its place, not the one the
+  object holds (d3_sm.c `d3sm_Surf`, `d3sm_World`). netsum hashes the town's map (`townWalkMap`, `townHeights`).
 - A new cart starts behind its body's place as taken from the body's position, not from its matrix, which only a
   drawing fills (ch.c `ch_AttachTransport`).
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows, and a shared body's

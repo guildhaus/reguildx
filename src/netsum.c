@@ -556,6 +556,8 @@ static unsigned int ns_EvidenceSet(void) {
 /* the rest of table glob's row, after its World records' part (src/zig/netsum_c.zig glob_records) */
 static void ns_GlobRow(NSROW *r) {
   int k;
+  unsigned int sum;
+  const D3SM *h;
   int laws[GV_DECISIONS];
 
   /* the round's mark that the next minute makes the town's routines of the day (he.h he_TownDayBegins) */
@@ -572,6 +574,15 @@ static void ns_GlobRow(NSROW *r) {
   /* the wind a cannon ball takes when it is fired (shot.c ai_InitShot), which the minute step makes from the World's
      wind (cm.c cm_ExTime) */
   ns_Float(r, "windScale", -1, ai_DefaultEffect.scale);
+  /* the town's walk map as last built (d3_sm.c d3sm_Build), by which the walks put the bodies on the ground and step
+     around the objects: its ground types, which the path searches write back after their marks, and its heights */
+  if ((h = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap) != 0 && h->entries != 0 && h->data != 0) {
+    sum = 0;
+    for (k = 0; k < h->size * h->size; k++)
+      sum = sum * 31 + (unsigned int)h->entries[k].type;
+    ns_Hex(r, "townWalkMap", sum);
+    ns_Hex(r, "townHeights", ns_Fnv32(h->data, h->size * h->size));
+  }
   /* the sex the applicants' event gives its next new applicant (amt.c amt_CreateApplicant) */
   ns_Int(r, "amtFlip", amt_Flip);
   /* the laws (gv_Decisions' current values: cm.c's message 0x46, applied in place by the office privileges), the

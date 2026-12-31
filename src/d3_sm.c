@@ -14,6 +14,7 @@
 #include "d3_fl.h"
 #include "data_views.h"
 #include "d3_engine.h"
+#include "d3_pose.h"
 #include "d3_vec.h"
 #include "d3s.h"
 #include "mem.h"
@@ -138,20 +139,48 @@ void d3sm_Sample(D3FLMAP *t, D3SM *h) {
     }
   }
 }
+/* the port's: a walk map's build (one with ground types) takes each object's finest surface. The original took the
+   one the last drawing chose by the camera's distance (d3_SelectSurf), so the walk map, by which the walks put the
+   bodies on the ground and step around the objects, followed what each machine had drawn */
+static int d3sm_Walk;
+
+static D3SURF *d3sm_Surf(D3OBJECT *obj) {
+  D3MESH *m = obj->material;
+  int k;
+
+  if (!d3sm_Walk)
+    return obj->info;
+  for (k = 0; m && k < m->nsurf; k++)
+    if (m->surf[k].nkeys && m->surf[k].ntris && m->surf[k].mesh)
+      return &m->surf[k];
+  return 0;
+}
+
+/* the port's: and the world matrix from the object's place, not the one the object holds, which a drawing on this
+   machine can have left otherwise while marked current */
+static D3MATRIX d3sm_WalkWorld;
+
+static D3MATRIX *d3sm_World(D3OBJECT *obj) {
+  if (d3sm_Walk) {
+    d3_WorldMatrix(obj, 0, 0, &d3sm_WalkWorld);
+    return &d3sm_WalkWorld;
+  }
+  if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+  return &obj->material->worldMatrix;
+}
 /* 0x45e180, d3_ForEachObject callback: grows box[0..1] (min, max) by the object's vertices */
 
 char d3sm_BoundsCB(D3OBJECT *obj, D3VECTOR4 *box) {
-  D3SURF *m = obj->info;
+  D3SURF *m = d3sm_Surf(obj);
   D3VERTEX *v;
   int i, k;
 
   /* tl:0x44f9d0, the TL's: the eight corners of the stock object's box (GetBox, world space); a transient object
      counts when blocked or 8 is set */
-  if (obj->material && (m = obj->info) &&
+  if (obj->material && (m = d3sm_Surf(obj)) &&
       (!(obj->stateFlags & D3OF_TRANSIENT) || (obj->stateFlags & (D3OF_BLOCKED | D3OF_S5)))) {
-    if (!(obj->stateFlags & D3OF_WORLDCURRENT))
-      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
-    v = m->mesh->GetBox(obj, m, &obj->material->worldMatrix);
+    v = m->mesh->GetBox(obj, m, d3sm_World(obj));
     for (i = 0; i < 8; i++, v++) {
       for (k = 0; k < 3; k++) {
         (&box[0].x)[k] = min((&box[0].x)[k], (&v->x)[k]);
@@ -203,15 +232,15 @@ char d3sm_ShadowCB(D3OBJECT *obj, D3SM *h) {
   float f, lo, hi, dx, dz, lim;
   int i, k, j, last, radius;
   unsigned char fl, solid, ccw;
+  D3MATRIX *w;
 
-  s = obj->info;
+  s = d3sm_Surf(obj);
   if (s && obj->material &&
       !((h->mask & (obj->stateFlags >> D3OF_TRANSIENT_SH & 3)) && !(obj->stateFlags & D3OF_BLOCKED))) {
-    /* the port's: d3sm_BoundsCB brings only the objects it counts up to date, so a transient object stamped here
-       (a cart, a flag: transient 1 is in the walk map) kept the world matrix of when this machine last drew it,
-       and the town's walk map, by which the walks put the bodies on the ground, differed between machines */
-    if (!(obj->stateFlags & D3OF_WORLDCURRENT))
-      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+    /* the port's: brought up to date here too. d3sm_BoundsCB does only the objects it counts, so a transient object
+       stamped here (a cart, a flag: transient 1 is in the walk map) kept the world matrix of this machine's last
+       drawing */
+    w = d3sm_World(obj);
     pts = mem_Alloc(s->nkeys * sizeof(D3VERTEX), "d3sm:Points");
     fl = ((!(h->mask & ((obj->stateFlags >> D3OF_TRANSIENT_SH) & 3)) | (((obj->stateFlags & D3OF_S5) == D3OF_S5) << 1))
           << 1) |
@@ -225,15 +254,15 @@ char d3sm_ShadowCB(D3OBJECT *obj, D3SM *h) {
     for (i = 0; i < 3; i++)
       inv[i] = 1.0f / (&h->cell.x)[i];
     for (i = 0, v = pts; i < s->nkeys; i++, v++) {
-      v->x = (s->mesh->points[i].z) * obj->material->worldMatrix._31 +
-             (s->mesh->points[i].y) * obj->material->worldMatrix._21 +
-             obj->material->worldMatrix._11 * s->mesh->points[i].x + obj->material->worldMatrix._41;
-      v->y = (s->mesh->points[i].z) * obj->material->worldMatrix._32 +
-             (s->mesh->points[i].y) * obj->material->worldMatrix._22 +
-             obj->material->worldMatrix._12 * s->mesh->points[i].x + obj->material->worldMatrix._42;
-      v->z = (s->mesh->points[i].z) * obj->material->worldMatrix._33 +
-             (s->mesh->points[i].y) * obj->material->worldMatrix._23 +
-             obj->material->worldMatrix._13 * s->mesh->points[i].x + obj->material->worldMatrix._43;
+      v->x = (s->mesh->points[i].z) * w->_31 +
+             (s->mesh->points[i].y) * w->_21 +
+             w->_11 * s->mesh->points[i].x + w->_41;
+      v->y = (s->mesh->points[i].z) * w->_32 +
+             (s->mesh->points[i].y) * w->_22 +
+             w->_12 * s->mesh->points[i].x + w->_42;
+      v->z = (s->mesh->points[i].z) * w->_33 +
+             (s->mesh->points[i].y) * w->_23 +
+             w->_13 * s->mesh->points[i].x + w->_43;
       v->gx = (v->x - h->origin.x) * inv[0] + 0.875f;
       v->gz = (v->z - h->origin.z) * inv[2] + 0.875f;
       v->hmHeight = (unsigned char)min(254.0f, max(1.0f, (v->y - h->origin.y) * inv[1]));
@@ -355,6 +384,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
   /* the port's: the ground table made afresh for each build. The original kept it by the terrain's address, which a
      later terrain can take when an earlier one is freed (the menu's, a game's before), with other materials */
   d3sm_Last = 0;
+  d3sm_Walk = h->entries != 0;
 /* the TL's (tl:0x450350): world space, nothing transformed here, no busy count */
   box[0].x = 1e10f;
   box[0].y = 1e10f;
@@ -445,6 +475,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
     D3_ZERO(h->data, h->size * h->size);
   /* the TL's d3sm_ShadowCB (tl:0x44fa90) rasterizes each object's triangles itself: no sort */
   d3_ForEachObject(d3_DefaultScene, 0, 0x40, (D3OBJECTCB)d3sm_ShadowCB, h);
+  d3sm_Walk = 0;
   if (h->entries) {
     d3sm_Replace(h, 0xb, 0xc);
     for (i = 0; i < h->size; i++) {
