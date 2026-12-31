@@ -529,7 +529,11 @@ void ai_DuelNextPhase(AGDUEL *d) {
     return;
   }
 }
-/* 0x493be0, sets object o's target (field 0x1e) for its owner p: an office holder (sel 7) picks a colleague of his office column he dislikes, sel 10 a partner from the random walk; without one the target is cleared to -1 (always for sel 3 / 4, else two times in three) */
+/* 0x493be0, a computer owner p's sermon in his church, its sermon object o (AISERMON): by p's current desire 7 (an
+   office) the target is a holder of p's office column who stands badly with him (gm_Liking below 40 .. 69), by 10 a
+   character of the random walk below as much (ai_FindPartnersRandomWalk); with a target the sermon is paid and gets
+   two random texts. Without one it is paid with no target and no texts (always for the desires 3 / 4, else one time
+   in three), or 0 is returned and no sermon is held */
 
 int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
   AMTOFFICE offices[6];
@@ -579,7 +583,7 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
   if (q != 0) {
     v = 1;
     cm_BeginFieldBlock(o, o->objId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &q->netId);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &q->netId);
     cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &v);
     v = (signed char)util_Random(8);
     cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &v);
@@ -597,7 +601,7 @@ release:
     v = 1;
     target = -1; /* no target */
     cm_BeginFieldBlock(o, o->objId);
-    cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &target);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &target);
     cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &v);
     v = -1;
     cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &v);

@@ -426,27 +426,24 @@ void he_AllocChurchService(HEEVENT *e) {
     memset(&v, 0, sizeof(v));
     v.sermon.text1 = -1;
     v.sermon.text2 = -1;
-    v.sermon.priest = -1;
+    v.sermon.target = -1;
     cm_SendCreateSermon(bld->id, v);
   }
   cm_SendExSetHE(0, e);
 }
 
-void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
-                             int param_3);
-
-/* 0x542590, a Ghidra miss (disassembled): the run handler of the church service event 0x2b (HE_GOTTESDIENST) of the building `from` (no owner:
-   again in a day at 7:00). Stage 0: an AI owner may hire a helper (ai_ChooseObjectTarget on the church's sermon object
-   0x1b5), a player's helper is hired when the object says so (hired): then stage 1 in an hour, else again in a day.
-   Stage 1 waits 1 .. 2 hours. Stage 2: the hired helper is done: its news (ai_ShowSermonNews), the object is
-   reset (no helper), and when the service pays out (gm_HandOutMoney) its owner gets the takings (the news 0x19a7 for a
-   player) and the building's field 0x69 the amount; again in a day at 7:00.
+/* 0x542590, a Ghidra miss (disassembled): the run handler of the church service event 0x2b (HE_GOTTESDIENST) of the
+   building `from` (no owner: again in a day at 7:00). Stage 0: a computer owner may set the sermon of the church's
+   sermon object 0x1b5 (ai_ChooseObjectTarget), a human's is held when he paid for it (enabled): then stage 1 in an
+   hour, else again in a day. Stage 1 waits 1 .. 2 hours. Stage 2: the sermon is held: with a target its news
+   (ai_ShowSermonNews), the object is reset (not paid, no texts, no target), and the collection
+   (gm_TakeChurchCollection), which turns its donors against the target, goes to the owner (the news 0x19a7 for a
+   human) and the building's day sum; again in a day at 7:00.
    The port's: it runs in the events' region on every machine; its sends apply in place, so no post waits (exSlot),
    and its news are notices */
 void he_RunChurchService(HEEVENT *e) {
   AIBLD *bld = 0;
-  AIOBJ *t;
-  AICHAR *helper;
+  AIOBJ *sermon;
   char buf[0x100];
 
   if (e->stage == -1 || e->stage == -2) {
@@ -464,11 +461,11 @@ void he_RunChurchService(HEEVENT *e) {
     cm_SendExSetHE(0, e);
     return;
   }
-  t = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
+  sermon = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
   switch (e->stage) {
   case 0:
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
-      if (t != 0 && t->sermon.enabled != 0) {
+      if (sermon != 0 && sermon->sermon.enabled != 0) {
         gm_AddTime(&e->end, 1, 0, 0);
         cm_SendExSetHE(1, e);
       } else {
@@ -477,8 +474,8 @@ void he_RunChurchService(HEEVENT *e) {
         cm_SendExSetHE(0, e);
       }
     } else {
-      if (t != 0) {
-        if (ai_ChooseObjectTarget(&ai_Chars[bld->owner], t) != 0) {
+      if (sermon != 0) {
+        if (ai_ChooseObjectTarget(&ai_Chars[bld->owner], sermon) != 0) {
           gm_AddTime(&e->end, 1, 0, 0);
           cm_SendExSetHE(1, e);
         } else {
@@ -498,27 +495,21 @@ void he_RunChurchService(HEEVENT *e) {
     cm_SendExSetHE(2, e);
     return;
   case 2:
-    if (t != 0 && t->sermon.enabled != 0) {
-      GMHANDOUT out;
-      unsigned char no, none;
-      int noId;
+    if (sermon != 0 && sermon->sermon.enabled != 0) {
+      GMCOLLECTION out;
+      unsigned char notPaid = 0, noText = 0xff;
+      int noTarget = -1;
 
-      no = 0;
-      none = 0xff;
-      noId = -1;
-      out.partner = 0;
-      helper = gm_FindChar(t->sermon.priest);
-      if (helper != 0) {
-        out.partner = helper;
-        ai_ShowSermonNews(&ai_Chars[bld->owner], helper, (int)bld);
-      }
-      cm_BeginFieldBlock(t, t->objId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &no);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &none);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &none);
-      cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &noId);
+      out.target = gm_FindChar(sermon->sermon.target);
+      if (out.target != 0)
+        ai_ShowSermonNews(&ai_Chars[bld->owner], out.target, (int)bld);
+      cm_BeginFieldBlock(sermon, sermon->objId);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &notPaid);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &noText);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &noText);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &noTarget);
       cm_SendFieldDeltas();
-      if (gm_HandOutMoney(bld, &out) != 0) {
+      if (gm_TakeChurchCollection(bld, &out) != 0) {
         if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
           txt_Format(buf, TXT_MN_GOTTESDIENST_ABRECHNUNG, out.count, out.sum);
           he_Notice(ai_Chars[bld->owner].netId, -1, buf, 0, 0x5ff, "");

@@ -2009,7 +2009,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
       o->sermon.enabled = 0;
       o->sermon.text1 = -1;
       o->sermon.text2 = -1;
-      o->sermon.priest = -1;
+      o->sermon.target = -1;
     }
     break;
   case gb_KONTOR:

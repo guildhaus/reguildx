@@ -60,8 +60,10 @@ bounty), LOSSFIGHT (a sure weapon loss), BOMBFIGHT (a thrown pot and its crater)
 and AICAPTURE (a computer's capture), DUEL and OFFICEDUEL, WEDDING and SCENE (the other kinds), TRIAL, AUCTION with BID,
 and DEATH, whose mode plays on as the insured, picks the heir in the family tree, or leaves the heir to the default.
 CANNON fires a ball that every machine flies and lands. OPINION sets the player's opinion of a building's workers; the
-checks DAMAGED (a riot's damage) and STAYED (the round's quit roll) send nothing. tests/testplay/load.txt is the test
-player of the game loaded from the scripted run's quicksave (a save in a party's run, below).
+checks DAMAGED (a riot's damage) and STAYED (the round's quit roll) send nothing. SERMON has the player's church preach
+against a character, and the check PREACHED sees the others' opinion of him fall (tests/testplay/sermon.txt).
+tests/testplay/load.txt is the test player of the game loaded from the scripted run's quicksave (a save in a party's
+run, below).
 
 What a computer does only by a rare draw or after years (a fight, a kidnapping, an attack, a haunting, a theft), a
 window's order of a human's crime building, a demolition and a trial's sentence, the test player sends as that

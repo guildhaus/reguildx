@@ -1,0 +1,9 @@
+# the test player of player 0 as a priest (--profession 0=13): its church 20.0 (f3init.c init_OpenTown gives every
+# player the first ownerless building of its job) preaches against the first other player character
+# zig build netsim -- --minutes 1800 --profession 0=13 --testplayer 0=../../tests/testplay/sermon.txt
+# (paths from the run directory zig-out/run)
+# The church's service runs each day from 7:00: its sermon is held one hour later and one to two after that, and the
+# collection turns each donor's opinion of the target down. PREACHED is issued once the others' opinions of the target
+# sum below what they were at SERMON.
+year 1 06:30 SERMON 20.0 0 expect issued
+year 1 11:00 PREACHED expect issued

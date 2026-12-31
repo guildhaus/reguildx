@@ -226,6 +226,13 @@
 //!                                  works in the building and no event 0x33 (he quits) or 0x34 (he steals) of the
 //!                                  building is pending, skipped otherwise (the round's quit roll, main.c
 //!                                  main_SettleRound)
+//!   SERMON <type>.<n> <k>          the sermon of the player's church against the k-th other living player character
+//!                                  (as INSULT's), paid, with its texts, as the sermon window sends it (townwin.c
+//!                                  ai_SermonWindow), while the church's service has not begun: the service's
+//!                                  collection turns its donors against the target
+//!   PREACHED                       a check that sends nothing: issued once the last SERMON's sermon is held (its
+//!                                  object reset) and the sum of the other characters' opinions of its target is below
+//!                                  what it was at SERMON, skipped otherwise
 //!   DUEL <k>                       half an hour later a duel against the k-th other living player character (as
 //!                                  FIGHT's), the party an insult's challenge taken up posts (he_person.c
 //!                                  he_RunInsult), the player its host and its first duellist; it runs shared
@@ -657,6 +664,8 @@ pub const commands = [_]Command{
     .{ .name = "GRAVEMOVE", .sig = "avv", .player = false },
     .{ .name = "RAISE", .sig = "a", .player = false },
     .{ .name = "ROUTE", .sig = "bavv", .player = false },
+    .{ .name = "SERMON", .sig = "bv", .player = false },
+    .{ .name = "PREACHED", .sig = "", .player = false },
 };
 
 pub const max_steps = 256;

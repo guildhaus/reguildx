@@ -311,8 +311,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                       copy cm_AddFighter starts with 0) */
   };
   unsigned char
-      handoutChance; /* 0x1b0, 0 .. 7 at creation: a quarter of it is the chance to be paid when a building's
-                        owner hands out money (gm_HandOutMoney) */
+      handoutChance; /* 0x1b0, 0 .. 7 at creation: a quarter of it is the chance to give to a church service's
+                        collection (gm_TakeChurchCollection) */
   unsigned char
       heldRounds; /* 0x1b1, rounds the character is held: message 0x5b (cm.c 0x4ccb10) adds to it, each
                      round adds 0xff (main.c); nonzero: the AI chooses no new action (ai.c
@@ -342,7 +342,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned int flags1c8; /* 0x1c8, AI_CHF_* */
   unsigned int flags1cc; /* 0x1cc, AI_CHF2_* */
   float
-      loyalty; /* 0x1d0, 0 .. 1, starts at 0.25 .. 0.75; gm_ShiftLoyalty / gm_HandOutMoney move it
+      loyalty; /* 0x1d0, 0 .. 1, starts at 0.25 .. 0.75; gm_ShiftLoyalty / gm_TakeChurchCollection move it
                   (reasoned guess: the loyalty) */
   int worth
       [4]; /* 0x1d4, the character's worth (gm_GetWorth) of the last rounds, worth[3] the newest

@@ -1308,28 +1308,23 @@ void ai_NoticeTributeClaim(AICHAR *collector, AICHAR *payer) {
   txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_ABGERISSEN, collector->id);
   he_Notice(payer->netId, -1, ai_NewsText, 0, 0x5fb, "");
 }
-/* 0x5a8e10, the church service helper's news (texts TXT_MESSAGES_PREDIGT_*) (201 B, a reasoned guess at the texts' meaning): the helper gets the text
-   0x20c1 with the owner's id and the building (event 0x5fb) when it is a kind 6 / 7 character; then the text
-   0x20c2 with the building, the owner's id, the owner's sex variant (0x20c3 / 0x20c4, from the byte +9) and the
-   helper's id goes to every other kind 6 / 7 character of the 0x300 ai_Chars records (event 0x5ec). Its only
-   caller is the church service run handler (0x542590) when the sermon object's helper figure +0x1e is let go.
+/* 0x5a8e10, the news of a sermon against target (201 B): a human target gets the text 0x20c1 ("Es wird gegen Euch
+   gepredigt") with the owner's id and the church (event 0x5fb); every other human but the owner the text 0x20c2
+   with the church, the owner's id, the owner's sex variant (0x20c3 / 0x20c4) and the target's id (event 0x5ec). Its
+   only caller is the church service run handler (he_person.c he_RunChurchService) as the sermon is held.
    The port's: notices, as the church service runs on every machine */
 
-void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
-  AICHAR *owner;
-  AICHAR *helper;
+void ai_ShowSermonNews(AICHAR *owner, AICHAR *target, int bld) {
   AICHAR *c;
 
-  owner = ownerRec;
-  helper = helperRec;
-  if (AICHAR_IS_HUMAN(helper->kind)) {
+  if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_OPFER, owner->id, bld);
-    he_Notice(helper->netId, -1, ai_NewsText, 0, 0x5fb, "");
+    he_Notice(target->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
   txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_ALLE, bld, owner->id,
-             (owner->sex != 0) + TXT_MESSAGES_PREDIGT_ALLE_REPLACE, helper->id);
+             (owner->sex != 0) + TXT_MESSAGES_PREDIGT_ALLE_REPLACE, target->id);
   for (c = ai_Chars; c < ai_Chars + 0x300; c++) {
-    if (c != owner && c != helper && AICHAR_IS_HUMAN(c->kind))
+    if (c != owner && c != target && AICHAR_IS_HUMAN(c->kind))
       he_Notice(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
   }
 }

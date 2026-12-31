@@ -1328,22 +1328,24 @@ int gm_FindRichest(short *id, int *worth) {
   *worth = gm_RichestWorth;
   return r;
 }
-/* 0x4fae50, the owner of the building b hands out money to the other characters (in use, of kind < 10 but not 6 / 7 /
-   8, not the owner): each one with the chance handoutChance * 0.25 * (1 + 0.0125 * the building's skill 9), times 0.8 /
-   0.7 / 0.6 when its b00c differs from the owner's (the decision 2's value 2 / equal to the owner's / else), gets
-   (max(its worth / the richest worth * 160, 0) + 160) * that chance; its loyalty moves by +0.05 (same b00c) or -0.05
-   while inside 0.05 .. 0.95, and with a partner in out->partner the relation is sent too. out->count = the number of
-   characters paid, out->sum = the sum (the caller takes it from the owner). Returns 1, or 0 when b has no owner.
-   out->partner: the tavern run handler he_RunTavern passes its hired helper there (0 for none).
-   The port's: in a shared region (the church service, he_person.c he_RunChurchService) the richest character is
-   searched afresh, as gm_FindRichest's cache is each machine's */
+/* 0x4fae50, the collection of the church b's service (he_person.c he_RunChurchService, its only caller): every other
+   character in use (of kind < 10 but no player, net player or child, not of the owner's netId) gives with the chance
+   handoutChance * 0.25 * (1 + 0.0125 * the building's skill 9), times 0.8 / 0.7 / 0.6 when its faith differs from the
+   owner's (the decision 2's value 2 / the owner's faith / else), (max(its worth / the richest worth * 160, 0) + 160) *
+   that chance; its loyalty moves by +0.05 (the owner's faith) or -0.05 while inside 0.05 .. 0.95, and with a sermon's
+   target in out->target its opinion of the target falls by 1 .. 11 (gm_Mix of the owner and it, skill 4).
+   out->count = the number of donors, out->sum = what they gave (the caller gives it to the owner). Returns 1, or 0
+   when b has no owner.
+   The port's: the opinion falls, as the sermon's news says (0x20c1, "Es wird gegen Euch gepredigt"); the original
+   raised it by as much. In a shared region the richest character is searched afresh, as gm_FindRichest's cache is
+   each machine's */
 
-int gm_HandOutMoney(AIBLD *b, GMHANDOUT *out) {
-  int n, sum, i, a, v, top;
+int gm_TakeChurchCollection(AIBLD *b, GMCOLLECTION *out) {
+  int n, sum, i, fall, v, top;
   short id;
   AIDEC rec;
-  AICHAR *c;
-  AICHAR *u;
+  AICHAR *donor;
+  AICHAR *owner;
   float f, p, lo;
 
   sum = 0;
@@ -1353,41 +1355,41 @@ int gm_HandOutMoney(AIBLD *b, GMHANDOUT *out) {
   gm_FindRichest(&id, &top);
   if (b->owner == 0xffff)
     return 0;
-  u = &ai_Chars[b->owner];
-  gm_GetSkill(u, 4);
+  owner = &ai_Chars[b->owner];
+  gm_GetSkill(owner, 4);
   gv_GetTableRecord(2, &rec);
   f = (float)gm_BuildingSkill(b, 9, 1) * 0.0125f + 1.0f;
   for (i = 0; i < 0x300; i++) {
-    c = &ai_Chars[i];
-    if (c->id != 0xffff && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD &&
-        c->kind < AICHAR_FIRST_SPECIAL && c->netId != u->netId) {
-      p = (float)c->handoutChance * 0.25f;
-      if (c->faith == u->faith) {
+    donor = &ai_Chars[i];
+    if (donor->id != 0xffff && donor->kind != AICHAR_PLAYER && donor->kind != AICHAR_NETPLAYER &&
+        donor->kind != AICHAR_CHILD && donor->kind < AICHAR_FIRST_SPECIAL && donor->netId != owner->netId) {
+      p = (float)donor->handoutChance * 0.25f;
+      if (donor->faith == owner->faith) {
         p *= f;
         lo = 0.05f;
       } else {
         if (rec.cur == 2)
           p = (float)((double)p * f * 0.8);
-        else if (u->faith == rec.cur)
+        else if (owner->faith == rec.cur)
           p = (float)((double)p * f * 0.7);
         else
           p = (float)((double)p * f * 0.6);
         lo = -0.05f;
       }
       if (util_RandomF() * 2.0f <= p) {
-        v = (int)((((float)gm_GetWorth(c->id) / (float)top * 160.0f > 0.0f
-                        ? (float)gm_GetWorth(c->id) / (float)top * 160.0f
+        v = (int)((((float)gm_GetWorth(donor->id) / (float)top * 160.0f > 0.0f
+                        ? (float)gm_GetWorth(donor->id) / (float)top * 160.0f
                         : 0.0f) +
                    160.0f) *
                   p);
         sum += v;
-        cm_SendMoveGoodsUnchecked(-1, c->netId, ai_TownSlot, v);
+        cm_SendMoveGoodsUnchecked(-1, donor->netId, ai_TownSlot, v);
         n++;
-        if (c->loyalty < 0.95f && c->loyalty > 0.05f)
-          cm_SendFloatDelta(c->netId, 0x1d0, lo);
-        if (out->partner != 0) {
-          a = (int)(gm_Mix(u, c, 4) * 10.0f + 1.0f);
-          cm_SendRelations(out->partner->netId, c->netId, a, 1);
+        if (donor->loyalty < 0.95f && donor->loyalty > 0.05f)
+          cm_SendFloatDelta(donor->netId, 0x1d0, lo);
+        if (out->target != 0) {
+          fall = (int)(gm_Mix(owner, donor, 4) * 10.0f + 1.0f);
+          cm_SendRelations(out->target->netId, donor->netId, -fall, 1);
         }
       }
     }

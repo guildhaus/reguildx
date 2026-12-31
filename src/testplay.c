@@ -3190,6 +3190,69 @@ static void tp_Stayed(const TPSTEP *st, const char *line) {
   }
   netsum_Trace("testplayer: \"%s\" (building %d, %d workers)", line, b->id, tp_OpinionCount);
 }
+/* SERMON's church (id) and target (netId), and the target's standing then, which PREACHED compares */
+static int tp_SermonChurch = -1;
+static int tp_SermonTarget = -1;
+static int tp_SermonStanding;
+
+/* the sum of every other character's opinion of c: cm_SendRelations(c, other) moves f3gmt_Relations_tbl[c][other] */
+static int tp_Standing(const AICHAR *c) {
+  int j, sum = 0;
+
+  for (j = 0; j < AI_MAX_CHARS; j++)
+    if (j != c->id && ai_Chars[j].id != AI_NO_CHAR)
+      sum += f3gmt_Relations_tbl[c->id][j];
+  return sum;
+}
+/* SERMON: the sermon of the player's church against the k-th other player character, paid, with its texts, as the
+   sermon window sends it (townwin.c ai_SermonWindow), while the church's service has not begun */
+static void tp_Sermon(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AICHAR *target = tp_OtherPlayer(st->args[2]);
+  AIOBJ *sermon = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_THEMA_PREDIGT) : 0;
+  HEEVENT *ev = b != 0 ? he_FindEvent(2, 0, HE_GOTTESDIENST, 3, b->id) : 0;
+  signed char paid = 1, text1 = 0, text2 = 1;
+
+  if (sermon == 0 || target == 0 || ev == 0 || ev->stage > 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no church of the player, no target or its service begun", line);
+    return;
+  }
+  tp_SermonChurch = b->id;
+  tp_SermonTarget = target->netId;
+  tp_SermonStanding = tp_Standing(target);
+  cm_BeginFieldBlock(sermon, sermon->objId);
+  cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &target->netId);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.enabled), &paid);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &text1);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text2), &text2);
+  cm_SendFieldDeltas();
+  netsum_Trace("testplayer: \"%s\" (church %d, target %d, standing %d)", line, b->id, target->netId,
+               tp_SermonStanding);
+}
+/* PREACHED: SERMON's sermon held (its object reset) and its target's standing below what it was */
+static void tp_Preached(const char *line) {
+  AIBLD *b = 0;
+  AICHAR *target = tp_SermonTarget != -1 ? gm_FindChar(tp_SermonTarget) : 0;
+  AIOBJ *sermon;
+  int standing;
+
+  if (tp_SermonChurch != -1)
+    gm_FindById(&b, 0, 0, tp_SermonChurch);
+  sermon = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_THEMA_PREDIGT) : 0;
+  if (sermon == 0 || target == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no SERMON before", line);
+    return;
+  }
+  if (sermon->sermon.enabled != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the sermon is not held yet", line);
+    return;
+  }
+  standing = tp_Standing(target);
+  if (standing >= tp_SermonStanding)
+    netsum_Trace("testplayer: skipped \"%s\": standing %d, %d before", line, standing, tp_SermonStanding);
+  else
+    netsum_Trace("testplayer: \"%s\" (standing %d, %d before)", line, standing, tp_SermonStanding);
+}
 int tp_CaptureChoice(int building) {
   int i, k;
 
@@ -3557,6 +3620,12 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_ROUTE:
     tp_Route(st, line);
+    return;
+  case TP_SERMON:
+    tp_Sermon(st, line);
+    return;
+  case TP_PREACHED:
+    tp_Preached(line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:

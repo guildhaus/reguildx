@@ -369,7 +369,7 @@ struct AIBLD *gm_FindTownKontor(int p); /* 0x501000 */
 struct GMDISEASE;
 int gm_GetDisease(int n, struct GMDISEASE *out); /* 0x5051d0 */
 struct AIBLD;
-int gm_HandOutMoney(struct AIBLD *b, GMHANDOUT *out); /* 0x4fae50 */
+int gm_TakeChurchCollection(struct AIBLD *b, GMCOLLECTION *out); /* 0x4fae50 */
 int gm_JobSlots(int job, int *a, int *b);             /* 0x504100 */
 int gm_LikingChance(int a, int b, int c, int d);      /* 0x50b290 */
 struct AICHAR;

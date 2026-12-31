@@ -21,8 +21,8 @@ pub const Sermon = extern struct {
     text1: i8,
     /// its second text, 0x1998 + it (0 .. 7), -1 none
     text2: i8,
-    /// the netId of the priest who preaches, the hired helper (he_AllocChurchService), -1 none
-    priest: i32 align(1),
+    /// the netId of the character the sermon speaks against, picked by the owner, -1 none
+    target: i32 align(1),
     /// nonzero once the owner paid for the sermons
     enabled: u8,
 };

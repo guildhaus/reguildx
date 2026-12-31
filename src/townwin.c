@@ -1690,13 +1690,13 @@ void ai_ConfessionListener(AIBLD *building, AIOBJ *room) {
 
 /* 0x5a2e60, the sermon window "Locations\Kirche\Predigt" of the player's own church bld: its sermon object (gm_Query
    kind 0x1b5 of the objList; made by cm_SendCreateSermon with every setting -1 when missing) and its event 0x2b
-   (posted when missing, its slot awaited) give the state: 0 (sermons not paid for), 2 (a sermon with a priest,
+   (posted when missing, its slot awaited) give the state: 0 (sermons not paid for), 2 (a sermon against a target,
    gm_FindChar), 1 (none set), 3 (the building or its ownership gone: the window closes); every 100 ticks of d3_Time
    it is read again. State 0: the text 0x19a5 (the event's end) and the buttons 0x19a6: paying 1 (sv_CheckActionPoints /
    gm_SendApDelta) sets AISERMON.enabled. State 1: the text 0x19a0 and the buttons 0x19a1: the first (enabled
-   while the event's stage is below 1) picks a priest (ai_AmountMenu, the gypsy filter, the text 0x19a2) and sets
-   the two random texts (util_Random 8). State 2: the text 0x198e (the end, the texts 0x1990 + text1 / 0x1998 +
-   text2, the priest) with the priest's amount row and the buttons 0x198f: the first clears the sermon. Each
+   while the event's stage is below 1) picks the target (ai_AmountMenu, the gypsy filter, the text 0x19a2) and
+   sets the two random texts (util_Random 8). State 2: the text 0x198e (the end, the texts 0x1990 + text1 / 0x1998 +
+   text2, the target) with the target's amount row and the buttons 0x198f: the first clears the sermon. Each
    change waits for its slot (sv_RunFrame) */
 void ai_SermonWindow(AIBLD *bld) {
 
@@ -1705,7 +1705,7 @@ void ai_SermonWindow(AIBLD *bld) {
   int state;
   HEEVENT *ev;
   int cancelBtn;
-  AICHAR *priest;
+  AICHAR *target;
 
   int payBtn;
   int pickBtn;
@@ -1732,7 +1732,7 @@ void ai_SermonWindow(AIBLD *bld) {
   if (sermon == 0) {
     settings.sermon.text1 = -1;
     settings.sermon.text2 = -1;
-    settings.sermon.priest = -1;
+    settings.sermon.target = -1;
     sermon = (AIOBJ *)cm_GetSlotValue(cm_SendCreateSermon(bld->id, settings));
     cm_AwaitGroup(SV_FRAME_WAIT);
   }
@@ -1749,11 +1749,11 @@ void ai_SermonWindow(AIBLD *bld) {
       sv_RunFrame(0, 0x677c7);
     ev = (HEEVENT *)cm_GetSlotValue(slot);
   }
-  priest = 0;
+  target = 0;
   if (sermon->sermon.enabled == 0)
     state = 0;
   else if (sermon->sermon.text1 != -1 && sermon->sermon.text2 != -1 &&
-           (priest = gm_FindChar(sermon->sermon.priest)) != 0)
+           (target = gm_FindChar(sermon->sermon.target)) != 0)
     state = 2;
   else
     state = 1;
@@ -1774,9 +1774,9 @@ void ai_SermonWindow(AIBLD *bld) {
         if (sermon->sermon.enabled == 0) {
           state = 0;
         } else if (sermon->sermon.text1 != -1 && sermon->sermon.text2 != -1 &&
-                   sermon->sermon.priest != -1) {
-          priest = gm_FindChar(sermon->sermon.priest);
-          if (priest != 0)
+                   sermon->sermon.target != -1) {
+          target = gm_FindChar(sermon->sermon.target);
+          if (target != 0)
             state = 2;
           else
             state = 1;
@@ -1823,11 +1823,11 @@ void ai_SermonWindow(AIBLD *bld) {
         io_PrintText((intptr_t)"$C");
         io_PrintText(TXT_MN_GOTTESDIENST_INIT_KANZEL_THEMA_BESTIMMT, &ev->end,
                      sermon->sermon.text1 + TXT_MN_GOTTESDIENST_INIT_A,
-                     sermon->sermon.text2 + TXT_MN_GOTTESDIENST_INIT_B, priest->id);
+                     sermon->sermon.text2 + TXT_MN_GOTTESDIENST_INIT_B, target->id);
         row.x = d2_LastWindowPtr->w / 2 - d2_Pics[0x5da].w / 2;
         row.y = 0xc3;
         row.pickable = 1;
-        row.rec = priest;
+        row.rec = target;
         ai_AmountRowStatus(&row);
         ai_AmountRow(row.x, row.y, d2_LastWindow, 0x54, &row, 1);
         d2_SetForm(win, 2);
@@ -1867,13 +1867,13 @@ void ai_SermonWindow(AIBLD *bld) {
         cfg.classMask[0] = (unsigned int)gypsyFilter;
         cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
         txt_Format(title, TXT_MN_GOTTESDIENST_INIT_KANZEL_KEIN_THEMA_JA);
-        priest = ai_AmountMenu(&cfg, title, 0, 0);
+        target = ai_AmountMenu(&cfg, title, 0, 0);
         sermon = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
-        if (priest != 0 && (int)priest->netId != -1 && sermon != 0) {
+        if (target != 0 && (int)target->netId != -1 && sermon != 0) {
           text1 = util_Random(8);
           text2 = util_Random(8);
           cm_BeginFieldBlock(sermon, sermon->objId);
-          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &priest->netId);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &target->netId);
           cm_SendFieldDeltas();
           cm_BeginFieldBlock(sermon, sermon->objId);
           cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &text1);
@@ -1889,13 +1889,13 @@ void ai_SermonWindow(AIBLD *bld) {
       } else if (d2_PointerObj == clearBtn) {
         signed char noText1;
         signed char noText2;
-        int noPriest;
+        int noTarget;
 
         noText1 = -1;
         noText2 = -1;
-        noPriest = -1;
+        noTarget = -1;
         cm_BeginFieldBlock(sermon, sermon->objId);
-        cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.priest), &noPriest);
+        cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &noTarget);
         cm_SendFieldDeltas();
         cm_BeginFieldBlock(sermon, sermon->objId);
         cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, sermon.text1), &noText1);

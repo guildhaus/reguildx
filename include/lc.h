@@ -445,6 +445,7 @@ void ai_ShowEvidenceVoidNews(struct AICHAR *toldRec,
 void ai_NoticeEvidenceVoid(struct AICHAR *told, struct AICHAR *culprit);
 /* the port's: ai_ShowTributeClaimNews (0x5a8d80) by he_Notice, for a computer's claim, which every machine runs */
 void ai_NoticeTributeClaim(struct AICHAR *collector, struct AICHAR *payer);
+void ai_ShowSermonNews(struct AICHAR *owner, struct AICHAR *target, int bld); /* 0x5a8e10 */
 void ai_TellGraveNeglect(struct AICHAR *plRec, int bld); /* 0x5a9690 */
 void ai_NotifySale(
     struct AICHAR *owner, struct AICHAR *buyer, int bld, int size, int price,
