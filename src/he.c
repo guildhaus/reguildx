@@ -664,19 +664,13 @@ int sprintf(char *buf, const char *fmt, ...);
    shown in the event bar (flags 8, he_QuickTop), calls the alloc handler and counts it (he_EventCnt); 0 when it
    cannot. The port's: the record comes from its kind's pool (he_FreeRecord) */
 static HEEVENTVIEW he_EventViews[HE_ALL_EVENTS];
-/* the texts by the record's slot: the shared kinds' the World's, the others' each machine's own */
-WORLD_BEGIN
-static HEEVENTTEXT he_EventTexts[HE_EVENTS];
-WORLD_END
-static HEEVENTTEXT he_LocalEventTexts[HE_LOCAL_EVENTS];
+/* the texts by the record's slot: only a message box has one (cm.c cm_MakeLongMessageEvent), a kind of each
+   machine's own */
+static HEEVENTTEXT he_EventTexts[HE_ALL_EVENTS];
 
 HEEVENTVIEW *he_View(const HEEVENT *ev) { return &he_EventViews[he_EventSlot(ev)]; }
 
-HEEVENTTEXT *he_Text(const HEEVENT *ev) {
-  unsigned slot = he_EventSlot(ev);
-
-  return slot < HE_EVENTS ? &he_EventTexts[slot] : &he_LocalEventTexts[slot - HE_EVENTS];
-}
+HEEVENTTEXT *he_Text(const HEEVENT *ev) { return &he_EventTexts[he_EventSlot(ev)]; }
 
 /* a record's own state as a new record has it: the handles' -1 is a script's none */
 static void he_ResetView(const HEEVENT *ev) {

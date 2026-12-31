@@ -71,9 +71,9 @@ The rules:
 - `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot, `he_EventSlot`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
   In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.
-- `he_EventTexts` (HEEVENTTEXT x 0x400, by the record's slot): World, heap: a message box's text;
-  `he_LocalEventTexts` (the same x 0x400, the slots after): View, the local kinds'. In he.c; save:
-  `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
+- `he_EventTexts` (HEEVENTTEXT x 0x800, by the record's slot): View, heap: a message box's text, a kind of each
+  machine's own (no shared kind has a text). In he.c; save: `ls_WriteEventTables`, by value with its record; netsum:
+  `text` in its record's row.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
 - `cm_Parties_arr` (CMPARTY x 96): World. In src/zig/world/party.zig; save:
@@ -209,10 +209,6 @@ The rules:
 
 ## The heap blocks of the World
 
-- the route editor's list (RTPOINT): made by rt.c `rt_AddPoint`, `rt_RoutePoints`; freed by rt.c `rt_RemovePoint`,
-  `rt_FreePoints`.
-- an event's text, a research's record: made by cm.c `cm_MakeLongMessageEvent`, ls.c `ls_ReadEvent`; freed by with their
-  event.
 - a fight's ground (the copy of its walk map): made by cmfight.c `cm_FightSaveGround`; freed by cmfight.c
   `cm_FightDropScene`, `cm_FightResetAll`.
 
