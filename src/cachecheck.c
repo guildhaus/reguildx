@@ -166,7 +166,8 @@ static void cc_CartJobs(void) {
       cc_Fail("cart.job of object %d (id %d) names event %d of kind %d, from %d", i, o->objId,
               e != 0 ? e->id : -1, e != 0 ? e->kind : -1, e != 0 ? e->fromId : -1);
   }
-  for (e = he_Evts; e < &he_Evts[HE_ALL_EVENTS]; e++) {
+  for (i = 0; i < HE_EVENTS; i++) {
+    e = &he_Evts[i];
     if (e->kind != HE_TRANSPORT || (k = cc_Find(cc_ObjIds, cc_NObjs, e->fromId)) < 0)
       continue;
     o = &ai_Objects[k];

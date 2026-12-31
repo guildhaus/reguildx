@@ -262,7 +262,11 @@ export fn ns_WorldCompare(t: c_int, i: c_int, old: *NSROW) callconv(.c) void {
 fn eventFields(slot: usize, r: *netsum.Row) void {
     // the host's tests have no game to hold the records
     if (@import("builtin").is_test) return;
-    world.putNetsumRow(r, world.Event, &world.events[slot]);
+    const e = if (slot < world.event.shared_count)
+        &world.events[slot]
+    else
+        &world.local_events[slot - world.event.shared_count];
+    world.putNetsumRow(r, world.Event, e);
 }
 
 export fn ns_EventFields(r: *NSROW, slot: c_int) callconv(.c) void {

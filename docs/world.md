@@ -63,14 +63,15 @@ The rules:
   `ahm_WriteRecord`; netsum: table `alch`.
 - `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
   src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: table `route`.
-- `he_Evts` (HEEVENT x 0x800): the shared kinds' 0x400 (`HE_EVENTS`) World; the other kinds' pool after them View. In
-  src/zig/world/event.zig, its tail a kind's variant there (decoded from its message, he.c `he_TakeKindData`) or
-  the message's words, whose fields per kind C names (include/he_tail.h); save: `ls_WriteEventTables`, by id; the
-  boxes in the trailer; netsum: `evt`, `errand`, `sevt`, the variant's fields or the words.
-- `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot in `he_Evts`): View, a record's place in the event bar,
+- `he_Evts` (HEEVENT x 0x400, `HE_EVENTS`): World, the shared kinds' records; `he_LocalEvts` (the same x 0x400): View,
+  the other kinds', whose slots follow (world.h `he_EventAt`, `he_EventSlot`). In src/zig/world/event.zig, its tail a
+  kind's variant there (decoded from its message, he.c `he_TakeKindData`) or the message's words, whose fields per kind
+  C names (include/he_tail.h); save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`,
+  `sevt`, the variant's fields or the words.
+- `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot, `he_EventSlot`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
   In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.
-- `he_EventTexts` (HEEVENTTEXT x 0x800, by the record's slot in `he_Evts`): World, heap: a message box's text. In he.c;
+- `he_EventTexts` (HEEVENTTEXT x 0x800, by the record's slot): World, heap: a message box's text. In he.c;
   save: `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.

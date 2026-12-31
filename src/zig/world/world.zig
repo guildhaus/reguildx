@@ -70,7 +70,7 @@ pub const globals = [_]Global{
     .{ .c_name = "gm_PlantMaps", .T = [plant.map_count]PlantMap },
     .{ .c_name = "ahm_Alchemists", .T = [alchemist.count]Alchemist },
     .{ .c_name = "rt_Routes", .T = [route.count]Route },
-    .{ .c_name = "he_Evts", .T = [event.count]Event },
+    .{ .c_name = "he_Evts", .T = [event.shared_count]Event },
     .{ .c_name = "ai_Buildings", .T = [building.count]Building },
     .{ .c_name = "ai_Objects", .T = [object.count]Object },
     .{ .c_name = "ai_Crimes", .T = [crime.count]Crime },
@@ -112,6 +112,8 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
     .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },
     .{ .c_name = "ai_ObjPrices", .T = [proto.object_count]proto.ObjectPrice, .unguarded = true },
+    // the events of each machine's own kinds (View), whose slots follow the shared kinds' (he_EventAt)
+    .{ .c_name = "he_LocalEvts", .T = [event.local_count]Event, .unguarded = true, .continues = "he_Evts" },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -124,6 +126,7 @@ pub const alchemists = get(global("ahm_Alchemists"));
 pub const routes = get(global("rt_Routes"));
 pub const settings = get(global("ai_Settings"));
 pub const events = get(global("he_Evts"));
+pub const local_events = get(global("he_LocalEvts"));
 pub const buildings = get(global("ai_Buildings"));
 pub const objects = get(global("ai_Objects"));
 pub const crimes = get(global("ai_Crimes"));

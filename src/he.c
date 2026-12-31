@@ -217,14 +217,13 @@ void he_FreeEvents(void) {
 
   he_ErrandsFreeAll(1);
   if (he_EventTop >= 0) {
-    p = he_Evts;
     do {
-      if ((intptr_t)p >= (intptr_t)&he_Evts[HE_ALL_EVENTS])
+      if (i >= HE_ALL_EVENTS)
         break;
+      p = he_EventAt((unsigned)i);
       if (p->kind != 0)
         he_FreeEvent(p);
       i++;
-      p++;
     } while (i <= he_EventTop);
   }
   he_ErrandsFreeAll(0);
@@ -668,9 +667,9 @@ int sprintf(char *buf, const char *fmt, ...);
 static HEEVENTVIEW he_EventViews[HE_ALL_EVENTS];
 static HEEVENTTEXT he_EventTexts[HE_ALL_EVENTS];
 
-HEEVENTVIEW *he_View(const HEEVENT *ev) { return &he_EventViews[ev - he_Evts]; }
+HEEVENTVIEW *he_View(const HEEVENT *ev) { return &he_EventViews[he_EventSlot(ev)]; }
 
-HEEVENTTEXT *he_Text(const HEEVENT *ev) { return &he_EventTexts[ev - he_Evts]; }
+HEEVENTTEXT *he_Text(const HEEVENT *ev) { return &he_EventTexts[he_EventSlot(ev)]; }
 
 /* a record's own state as a new record has it: the handles' -1 is a script's none */
 static void he_ResetView(const HEEVENT *ev) {
@@ -686,11 +685,11 @@ HEEVENT *he_FreeRecord(int kind) {
   int shared = he_KindShared((unsigned char)kind), i, end = shared ? HE_EVENTS : HE_ALL_EVENTS;
 
   for (i = shared ? 0 : HE_EVENTS; i < end; i++)
-    if (he_Evts[i].kind == 0) {
+    if (he_EventAt((unsigned)i)->kind == 0) {
       if (i > he_EventTop)
         he_EventTop = i;
-      he_ResetView(&he_Evts[i]);
-      return &he_Evts[i];
+      he_ResetView(he_EventAt((unsigned)i));
+      return he_EventAt((unsigned)i);
     }
   return 0;
 }
@@ -1422,9 +1421,9 @@ void he_FreeEvent(HEEVENT *ev) {
   gen = ev->generation;
   memset(ev, 0, sizeof(HEEVENT));
   ev->generation = gen;
-  if (ev == &he_Evts[he_EventTop]) {
+  if (ev == he_EventAt((unsigned)he_EventTop)) {
     t = he_EventTop;
-    for (; t >= 0 && he_Evts[t].kind == 0; t--)
+    for (; t >= 0 && he_EventAt((unsigned)t)->kind == 0; t--)
       ;
     he_EventTop = t < 0 ? 0 : t;
   }
@@ -1481,7 +1480,7 @@ static HEEVENT *he_NextEventById(void) {
   if (main_CursorPtr == 0)
     return 0;
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++) {
-    e = &he_Evts[i];
+    e = he_EventAt((unsigned)i);
     if (!he_FindMatches(e) || !he_SeenShared(e) || (!he_FindFirst && e->id <= he_FindAfter))
       continue;
     if (best == 0 || e->id < best->id)
@@ -1507,13 +1506,13 @@ HEEVENT *he_NextEvent(void) {
   if (he_EventTop < 0 || he_EventTop >= HE_ALL_EVENTS)
     err_Message("he_fn_Handlung(): invalid Handlungen_LAST");
   else
-    last = &he_Evts[he_EventTop];
-  if (main_CursorPtr == 0 || main_CursorPtr == last || main_CursorPtr > last)
+    last = he_EventAt((unsigned)he_EventTop);
+  if (main_CursorPtr == 0 || last == 0 || he_EventSlot(main_CursorPtr) >= he_EventSlot(last))
     return 0;
   if (he_FindFirst != 0)
     he_FindFirst = 0;
   else
-    main_CursorPtr++;
+    main_CursorPtr = he_EventAt(he_EventSlot(main_CursorPtr) + 1);
   for (;;) {
     if (main_CursorPtr->kind != 0) {
       match = 1;
@@ -1552,11 +1551,11 @@ HEEVENT *he_NextEvent(void) {
     }
     if (ok)
       break;
-    if (main_CursorPtr >= last) {
+    if (he_EventSlot(main_CursorPtr) >= he_EventSlot(last)) {
       main_CursorPtr = 0;
       break;
     }
-    main_CursorPtr++;
+    main_CursorPtr = he_EventAt(he_EventSlot(main_CursorPtr) + 1);
   }
   return main_CursorPtr;
 }
@@ -1592,12 +1591,9 @@ HEEVENT *he_FindEvent(int n, ...) {
     }
   }
   va_end(ap);
-  main_CursorPtr = he_Evts;
-  for (i = 0; main_CursorPtr->kind == 0; i++) {
-    if (i >= HE_ALL_EVENTS)
-      break;
-    main_CursorPtr++;
-  }
+  for (i = 0; i < HE_ALL_EVENTS && he_EventAt((unsigned)i)->kind == 0; i++)
+    ;
+  main_CursorPtr = he_EventAt((unsigned)(i < HE_ALL_EVENTS ? i : HE_ALL_EVENTS - 1));
   if (i >= 0x400)
     main_CursorPtr = 0;
   return he_NextEvent();
@@ -1922,8 +1918,8 @@ HEEVENT *he_EventById(int id) {
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++)
-    if (he_Evts[i].kind != 0 && he_Evts[i].id == id)
-      return &he_Evts[i];
+    if (he_EventAt((unsigned)i)->kind != 0 && he_EventAt((unsigned)i)->id == id)
+      return he_EventAt((unsigned)i);
   return 0;
 }
 
@@ -2525,10 +2521,10 @@ void he_RunEvents(void) {
   he_RunSharedPass(0);
   i = 0;
   if (he_EventTop >= 0) {
-    pb = he_Evts;
     do {
-      if ((int)pb >= (int)(he_Evts + HE_ALL_EVENTS))
+      if (i >= HE_ALL_EVENTS)
         return;
+      pb = he_EventAt((unsigned)i);
       if (pb->kind != 0 && (pb->opts & 0x18) == 0) {
         he_AddEventGfxInfo(pb);
         iv = gm_CompareTime(&ai_Clock, &pb->end);
@@ -2539,7 +2535,6 @@ void he_RunEvents(void) {
         }
       }
       i++;
-      pb++;
     } while (i <= he_EventTop);
   }
 }
@@ -2596,7 +2591,7 @@ HEEVENT *he_QuestionFor(int chr, int kind) {
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++) {
-    e = &he_Evts[i];
+    e = he_EventAt((unsigned)i);
     if (e->kind == kind && e->kind != 0 && e->charId == chr && e->stage == HE_QUESTION_ASKING &&
         (best == 0 || e->id < best->id))
       best = e;
@@ -2669,17 +2664,16 @@ void he_RunEveryFrameEvents(void) {
   int i = 0;
 
   if (he_EventTop >= 0) {
-    pb = he_Evts;
     do {
-      if ((int)pb >= (int)(he_Evts + HE_ALL_EVENTS))
+      if (i >= HE_ALL_EVENTS)
         return;
+      pb = he_EventAt((unsigned)i);
       if (pb->kind != 0 && (pb->opts & HE_OPT_EVERY_FRAME) != 0 && (unsigned char)pb->kind < HE_KINDS &&
           !he_KindShared(pb->kind)) {
         he_RecheckEventPerson(pb);
         he_aRunHandlers[(unsigned char)pb->kind](pb);
       }
       i++;
-      pb++;
     } while (i <= he_EventTop);
   }
 }

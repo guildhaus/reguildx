@@ -1,13 +1,14 @@
 //! The events: the jobs, errands and happenings the AI messages start (he_CreateEvent), each run by its kind's
-//! handlers until it frees itself. he_Evts holds two pools: the shared kinds' records, which every machine makes and
-//! runs alike, and after them each machine's own (its display: the news boxes, the reaper).
+//! handlers until it frees itself. Two pools whose slots run on from one to the other: he_Evts, the shared kinds'
+//! records, which every machine makes and runs alike (World), and he_LocalEvts, each machine's own (View: its
+//! display, the news boxes, the reaper).
 
 const std = @import("std");
 const Clock = @import("clock.zig").Clock;
 
-/// the shared kinds' pool (include/he.h he_KindShared), the first records of he_Evts
+/// the shared kinds' pool (include/he.h he_KindShared), he_Evts
 pub const shared_count = 0x400;
-/// each machine's own kinds' pool after it
+/// each machine's own kinds' pool, he_LocalEvts, its slots after the shared ones
 pub const local_count = 0x400;
 pub const count = shared_count + local_count;
 

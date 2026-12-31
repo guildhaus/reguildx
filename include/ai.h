@@ -149,10 +149,11 @@ extern GMPLAYERVIEW gm_PlayerViews[AI_PLAYER_RECORDS]; /* the player records' vi
 extern const unsigned char gm_TitleGroups[GM_TITLES];
 extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 
-/* the port's: he_Evts holds two pools. The shared kinds' records (he.h he_KindShared) take the first free slot of
-   the first HE_EVENTS, so that every machine has them in the same slots; the other kinds' records, which each
-   machine makes, runs and frees its own way (its news boxes, its display), take theirs from the HE_LOCAL_EVENTS
-   after them (he.c he_FreeRecord) */
+/* the port's: the event records are two pools, whose slots run on from one to the other (world.h he_EventAt,
+   he_EventSlot). The shared kinds' records (he.h he_KindShared) take the first free of the HE_EVENTS of he_Evts, the
+   World's, so that every machine has them in the same slots; the other kinds' records, which each machine makes, runs
+   and frees its own way (its news boxes, its display), take theirs from the HE_LOCAL_EVENTS of he_LocalEvts (View),
+   slots HE_EVENTS on (he.c he_FreeRecord) */
 #define HE_EVENTS 0x400
 #define HE_LOCAL_EVENTS 0x400
 #define HE_ALL_EVENTS (HE_EVENTS + HE_LOCAL_EVENTS)
@@ -160,7 +161,8 @@ extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
    original's freed slot read (he.c) */
 unsigned char he_JobKind(HEEVENT_REF job);
 #ifndef WORLD_OPAQUE
-_Static_assert(sizeof(he_Evts) == HE_ALL_EVENTS * sizeof(he_Evts[0]), "he_Evts"); /* the World's (world.h) */
+_Static_assert(sizeof(he_Evts) == HE_EVENTS * sizeof(he_Evts[0]), "he_Evts"); /* the World's (world.h) */
+_Static_assert(sizeof(he_LocalEvts) == HE_LOCAL_EVENTS * sizeof(he_LocalEvts[0]), "he_LocalEvts");
 #endif
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
 #define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */

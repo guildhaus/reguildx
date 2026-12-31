@@ -6,9 +6,9 @@ listed in aishared.zig `shared_kinds` (he.h `he_KindShared`); that list, with a 
 reference for which kinds are shared. Its records are one state on every machine. Every simulation event is of a
 shared kind; the kinds that are not shared are each machine's display: the news boxes, the plague's reaper, the tips
 and the tutorial, made only where their human plays (flag 1) and local in netsum. The two keep their records in pools
-of their own in `he_Evts` (ai.h `HE_EVENTS`, he.c `he_FreeRecord`): a shared kind's record takes the first free slot
-of the first pool, the same slot on every machine; the others take theirs from the pool after it, each machine its
-own. docs/simulation.md has the shared region and the seams this builds on.
+of their own (ai.h `HE_EVENTS`, he.c `he_FreeRecord`): a shared kind's record takes the first free slot of `he_Evts`,
+the same slot on every machine; the others take theirs from `he_LocalEvts`, each machine its own, at the slots after
+the first pool's (world.h `he_EventAt`). docs/simulation.md has the shared region and the seams this builds on.
 
 ## The rules of a shared kind
 

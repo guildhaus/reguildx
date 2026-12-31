@@ -3587,11 +3587,12 @@ void he_RunRepair(HEEVENT *e) {
 }
 /* the port's: an upgrade event of the building b other than self, 0 when none */
 static HEEVENT *he_UpgradeEventOf(AIBLD *b, HEEVENT *self) {
+  HEEVENT *e;
   int i;
 
   for (i = 0; i <= he_EventTop; i++)
-    if (&he_Evts[i] != self && (unsigned char)he_Evts[i].kind == HE_GEB_UPGRADEN && he_Evts[i].fromId == b->id)
-      return &he_Evts[i];
+    if ((e = he_EventAt((unsigned)i)) != self && (unsigned char)e->kind == HE_GEB_UPGRADEN && e->fromId == b->id)
+      return e;
   return 0;
 }
 /* the port's: the marks of `marks` the building b has (AIBLD.marks), AIBLD_FL_UPGRADE also while an upgrade event
@@ -4304,8 +4305,8 @@ void he_AllocMasterExamPass(HEEVENT *e) {
   int i;
 
   for (i = 0; i <= he_EventTop; i++)
-    if (&he_Evts[i] != e && (unsigned char)he_Evts[i].kind == HE_MEISTER_BESTANDEN &&
-        he_Evts[i].examPassed.character == e->examPassed.character) {
+    if (he_EventAt((unsigned)i) != e && (unsigned char)he_EventAt((unsigned)i)->kind == HE_MEISTER_BESTANDEN &&
+        he_EventAt((unsigned)i)->examPassed.character == e->examPassed.character) {
       he_FreeEvent(e);
       return;
     }

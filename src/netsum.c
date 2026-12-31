@@ -1067,9 +1067,9 @@ static void ns_EvtRow(NSROW *r, const HEEVENT *e) {
   int base = (e->opts & HE_OPT_TARGET_ONLY) != 0;
 
   ns_Local(r, base);
-  ns_EventFields(r, (int)(e - he_Evts));
+  ns_EventFields(r, (int)he_EventSlot(e));
   if (he_KindShared((unsigned char)e->kind))
-    ns_Int(r, "slot", (int)(e - he_Evts));
+    ns_Int(r, "slot", (int)he_EventSlot(e));
   ns_Hex(r, "text", text->text != 0 ? ns_Fnv32(text->text, text->size) : 0);
   ns_Local(r, 1);
   ns_Int(r, "exSlot", v->exSlot);
@@ -1206,7 +1206,7 @@ static int ns_FillRow(int t, int i, NSROW *r) {
 static int ns_EvtSlots[HE_ALL_EVENTS];
 
 static int ns_EvtOrder(const void *a, const void *b) {
-  int x = he_Evts[*(const int *)a].id, y = he_Evts[*(const int *)b].id;
+  int x = he_EventAt((unsigned)*(const int *)a)->id, y = he_EventAt((unsigned)*(const int *)b)->id;
 
   return x < y ? -1 : x > y;
 }
@@ -1240,13 +1240,13 @@ static void ns_SumEvents(void) {
   int n = 0, i, s, t;
 
   for (s = 0; s < HE_ALL_EVENTS; s++)
-    if (he_Evts[s].kind != HE_NULL)
+    if (he_EventAt((unsigned)s)->kind != HE_NULL)
       ns_EvtSlots[n++] = s;
   qsort(ns_EvtSlots, n, sizeof(ns_EvtSlots[0]), ns_EvtOrder);
   memset(listed, 0, sizeof(listed));
   for (i = 0; i < n; i++) {
     s = ns_EvtSlots[i];
-    e = &he_Evts[s];
+    e = he_EventAt((unsigned)s);
     r = ns_RowStart();
     if (e->opts & HE_OPT_TARGET_ONLY)
       ns_Local(r, 1);

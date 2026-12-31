@@ -37,6 +37,8 @@ pub const Global = struct {
     initial: ?*const anyopaque = null,
     /// not of the World (an Asset's, a Derived value): outside the World's guarded section (include/worldguard.h)
     unguarded: bool = false,
+    /// the table whose slots this one's continue: a reference's slot past that table's end names a record here
+    continues: ?[:0]const u8 = null,
 
     /// in the World's guarded section, whose storage is C's (world.h WORLD_STORAGE): zero bytes in the exe; a start
     /// of other values is set at the program's start (storage.zig setStarts)
@@ -85,8 +87,9 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
         try w.print("extern {s}{s} {s}{s};\n", .{ qualifier, comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
         try w.print("_Static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ g.c_name, layout.sizeOf(g.T), g.c_name });
     }
-    inline for (globals) |g| if (comptime tableRecord(g.T)) |T| if (comptime referable(T, globals) != null)
-        try writeAccessors(w, T, g);
+    inline for (globals) |g| if (comptime tableRecord(g.T)) |T| if (comptime g.continues == null and
+        referable(T, globals) != null)
+        try writeAccessors(w, T, g, comptime continuation(g, globals));
     try writeStorage(w, globals);
     try w.writeAll("#endif\n\n#endif\n");
 }
@@ -339,29 +342,50 @@ fn shortName(comptime T: type) []const u8 {
     return full[if (std.mem.lastIndexOfScalar(u8, full, '.')) |d| d + 1 else 0..];
 }
 
-fn writeAccessors(w: *Writer, comptime T: type, comptime g: Global) Writer.Error!void {
+fn writeAccessors(w: *Writer, comptime T: type, comptime g: Global, comptime cont: ?Global) Writer.Error!void {
     const fn_name = comptime blk: {
         const k = std.mem.indexOfScalar(u8, g.c_name, '_') orelse
             @compileError(g.c_name ++ ": a table's C name has a prefix");
         break :blk g.c_name[0 .. k + 1] ++ shortName(T);
     };
     const n = @typeInfo(g.T).array.len;
+    if (cont) |c| {
+        try w.print(
+            \\
+            \\static inline {0s} *{1s}At(unsigned int slot) {{
+            \\  return slot < {3d}u ? &{2s}[slot] : &{4s}[slot - {3d}u];
+            \\}}
+            \\static inline unsigned int {1s}Slot(const {0s} *p) {{
+            \\  return p >= {2s} && p < {2s} + {3d} ? (unsigned int)(p - {2s}) : {3d}u + (unsigned int)(p - {4s});
+            \\}}
+            \\
+        , .{ T.c_name, fn_name, g.c_name, n, c.c_name });
+    }
+    const all = n + if (cont) |c| @typeInfo(c.T).array.len else 0;
+    const at = if (cont != null) fn_name ++ "At(slot)" else "&" ++ g.c_name ++ "[slot]";
+    const slot = if (cont != null) fn_name ++ "Slot(p)" else "(unsigned int)(p - " ++ g.c_name ++ ")";
     try w.print(
         \\
         \\static inline {0s} *{1s}Of({0s}_REF ref) {{
         \\  unsigned int slot = ref & 0xffffu;
         \\
         \\  if (ref == WORLD_REF_NONE || ref == WORLD_REF_FREED || slot >= {3d}u ||
-        \\      {2s}[slot].generation + 1u != ref >> 16)
+        \\      ({2s})->generation + 1u != ref >> 16)
         \\    return 0;
-        \\  return &{2s}[slot];
+        \\  return {2s};
         \\}}
         \\static inline {0s}_REF {1s}Ref(const {0s} *p) {{
-        \\  return p == 0 ? WORLD_REF_NONE : (p->generation + 1u) << 16 | (unsigned int)(p - {2s});
+        \\  return p == 0 ? WORLD_REF_NONE : (p->generation + 1u) << 16 | {5s};
         \\}}
         \\static inline void {1s}Retire({0s} *p) {{ p->generation = p->generation >= {4d} ? 0 : p->generation + 1; }}
         \\
-    , .{ T.c_name, fn_name, g.c_name, n, ref.max_generation });
+    , .{ T.c_name, fn_name, at, all, ref.max_generation, slot });
+}
+
+/// the global whose slots continue g's (Global.continues)
+fn continuation(comptime g: Global, comptime globals: []const Global) ?Global {
+    for (globals) |c| if (c.continues) |name| if (std.mem.eql(u8, name, g.c_name)) return c;
+    return null;
 }
 
 test "camel: C's names of the Zig fields" {

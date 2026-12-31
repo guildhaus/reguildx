@@ -423,11 +423,12 @@ static int he_ProductionSent(int slot) {
    shows, whatever the code around: each machine's display, which a shared region's search does not see
    (he_SeenShared) */
 static void he_DropNewsOf(int from) {
+  HEEVENT *e;
   int i;
 
   for (i = 0; i <= he_EventTop && i < HE_ALL_EVENTS; i++)
-    if (he_Evts[i].kind == HE_MESSAGEBOX && he_Evts[i].fromId == from) {
-      he_FreeEvent(&he_Evts[i]);
+    if ((e = he_EventAt((unsigned)i))->kind == HE_MESSAGEBOX && e->fromId == from) {
+      he_FreeEvent(e);
       return;
     }
 }
