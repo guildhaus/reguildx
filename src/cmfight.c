@@ -724,9 +724,10 @@ float cm_CharCellDistXZ(AICHAR *c, int x, int y) {
   d.z = v.z - b.z;
   return (float)sqrt(d.z * d.z + d.x * d.x);
 }
-/* 0x4ce270, 1 when the two characters are not in the same building (+0x16c) */
+/* 0x4ce270, 1 when the two fighters are on different sides: the original compared the pointers its fighter copies
+   held at +0x16c, the sides' leaders (sideId) */
 
-int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return ai_BuildingOf(a->workplace) != ai_BuildingOf(b->workplace); }
+int cm_OtherSide(AICHAR *a, AICHAR *b) { return a->sideId != b->sideId; }
 
 /* the original's display shows the shadow dagger's holder to the other side only while a living fighter of another
    building stands this close (0x4cf000) */
@@ -744,7 +745,7 @@ int cm_Unseen(AICHAR *c) {
     return 0;
   for (i = 0; i < 32; i++) {
     d = ai_SceneCharsEntries[i];
-    if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->lifeState != 0 &&
+    if (d != 0 && cm_OtherSide(c, d) != 0 && d->lifeState != 0 &&
         cm_CharObjDistXZ(c, d->scene->obj) < CM_SHADOW_REACH)
       return 0;
   }
@@ -1324,7 +1325,7 @@ void cm_UpdateSceneChars(void) {
         found = 0;
         for (j = 0; j < 32; j++) {
           d = ai_SceneCharsEntries[j];
-          if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->lifeState != 0) {
+          if (d != 0 && cm_OtherSide(c, d) != 0 && d->lifeState != 0) {
             dist = cm_CharObjDistXZ(c, d->scene->obj);
             if (dist < 100.0f) {
               found = 1;
@@ -1652,7 +1653,7 @@ void cm_ClickSceneChar(void) {
     if (sel != 0 && sel->kind == 2) {
       o = sel->owner;
       if ((ai_LedSelectBits(t->id, o) & 0x800) && kb_Down[DIK_RSHIFT] == 0 &&
-          (c == 0 || cm_OtherBuilding(c, o) == 0)) {
+          (c == 0 || cm_OtherSide(c, o) == 0)) {
         cm_ClearMarks();
         o->selected = 1;
         if (cm_SideOf(o) == cm_FightAttacker)
@@ -1896,7 +1897,7 @@ char cm_OrderClick(CMMEMBERSTATE *rec, AICHAR *c) {
     if (sel != 0) {
       if (sel->kind == 2) {
         o = sel->owner;
-        if (cm_OtherBuilding(c, o) != 0 || kb_Down[DIK_RSHIFT] != 0) {
+        if (cm_OtherSide(c, o) != 0 || kb_Down[DIK_RSHIFT] != 0) {
           if (cm_OrderAttack(rec, c, o, 0, 0) != -1)
             ret = 1;
         }
@@ -2483,7 +2484,7 @@ void cm_FightOutro(void) {
   d2_CutsceneActive = 0;
 }
 /* 0x4d1f10, the enemy of the fighter c to go for: among the scene characters ai_SceneCharsEntries of another side
-   (cm_OtherBuilding) still alive, the one whose distance to c weighted by its health ratio (gm_HealthRatio) is less
+   (cm_OtherSide) still alive, the one whose distance to c weighted by its health ratio (gm_HealthRatio) is less
    than the plain distance of the one found before (from 1e6 on); 0 when none. The loops for a weapon of kind 2 and
    for the others are the same. The port's: not a shadow dagger's holder his enemies cannot find (cm_Unseen); the
    original chose him and his attack order ended at its next step, the target's model hidden (cmorders.c) */
@@ -2498,7 +2499,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
   res = 0;
   if (cm_CharWeapon(c)->kind != 2) {
     for (i = 0; i < 32; i++) {
-      if (ai_SceneCharsEntries[i] != 0 && cm_OtherBuilding(c, ai_SceneCharsEntries[i]) != 0 &&
+      if (ai_SceneCharsEntries[i] != 0 && cm_OtherSide(c, ai_SceneCharsEntries[i]) != 0 &&
           ai_SceneCharsEntries[i]->lifeState != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
         d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
@@ -2509,7 +2510,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
     }
   } else {
     for (i = 0; i < 32; i++) {
-      if (ai_SceneCharsEntries[i] != 0 && cm_OtherBuilding(c, ai_SceneCharsEntries[i]) != 0 &&
+      if (ai_SceneCharsEntries[i] != 0 && cm_OtherSide(c, ai_SceneCharsEntries[i]) != 0 &&
           ai_SceneCharsEntries[i]->lifeState != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
         d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
@@ -2729,7 +2730,7 @@ char cm_CollectConquerPoint(D3OBJECT *o, void *ctx) {
   return 1;
 }
 /* 0x4d2680, the conquer point (an "sp_CONQUER" object, cm_CollectConquerPoint) to go for: the least distance to the
-   fighter c's body, weighted by the point's owner (10 for an owner of another side (cm_OtherBuilding), 15 for an
+   fighter c's body, weighted by the point's owner (10 for an owner of another side (cm_OtherSide), 15 for an
    owner of c's own side other than c, 25 for c itself); 0 when the point chosen is c's own */
 
 D3OBJECT *cm_NearestConquerPoint(AICHAR *c) {
@@ -2752,9 +2753,9 @@ D3OBJECT *cm_NearestConquerPoint(AICHAR *c) {
     dy = v.y - o->pos.y;
     dz = v.z - o->pos.z;
     d = (float)sqrt(dx * dx + dy * dy + dz * dz);
-    if (o->owner != 0 && cm_OtherBuilding(c, o->owner) != 0)
+    if (o->owner != 0 && cm_OtherSide(c, o->owner) != 0)
       d = (float)(d * 10.0);
-    else if (o->owner != 0 && cm_OtherBuilding(c, o->owner) == 0 &&
+    else if (o->owner != 0 && cm_OtherSide(c, o->owner) == 0 &&
              o->owner != c)
       d = (float)(d * 15.0);
     else if (o->owner != 0)

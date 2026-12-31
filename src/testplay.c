@@ -2670,8 +2670,7 @@ static int tp_Defender(const AICHAR *c) {
 }
 
 /* the defenders of the forced fight into ids (TP_FIGHTERS, -1 ended): the workers of the building with the most of
-   them, not the attackers' building skip (the sides are told apart by their buildings, cmfight.c cm_OtherBuilding);
-   the count */
+   them, not the attackers' building skip; the count */
 static int tp_Defenders(const AIBLD *skip, int *ids) {
   const AIBLD *best = 0;
   int i, j, n, most = 0;

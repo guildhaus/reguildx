@@ -432,7 +432,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       if (o != 0) {
         tgt = o->owner;
         d3_PointToWorld(o, &o->pos, &q.v);
-        if (tgt == 0 || (cm_OtherBuilding(c, tgt) != 0 &&
+        if (tgt == 0 || (cm_OtherSide(c, tgt) != 0 &&
                          (tgt->lifeState == 0 ||
                           !d3_VecEqual(&q.v, &tgt->scene->obj->pos, 49.5f)))) {
           if (p->stepSent == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 49.5f) &&
@@ -459,7 +459,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         }
       }
       d3_PointToWorld(o, &o->pos, &q.v);
-      if (cm_OtherBuilding(c, o->owner) != 0 && tgt->lifeState > 0 &&
+      if (cm_OtherSide(c, o->owner) != 0 && tgt->lifeState > 0 &&
           d3_VecEqual(&q.v, &tgt->scene->obj->pos, 49.5f)) {
         p->orderSlot = cm_Attack(rec, c, o->owner);
         break;
