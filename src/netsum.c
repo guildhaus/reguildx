@@ -566,8 +566,8 @@ static unsigned int ns_EvidenceSet(void) {
   int i;
 
   for (i = 0; i < (int)(sizeof(ai_Evidence) / sizeof(ai_Evidence[0])); i++)
-    if (ai_Evidence[i][0] != -1 || ai_Evidence[i][1] != -1)
-      sum += ns_Fnv32(ai_Evidence[i], sizeof(ai_Evidence[i]));
+    if (ai_Evidence[i].holder != -1 || ai_Evidence[i].crime != -1)
+      sum += ns_Fnv32(&ai_Evidence[i], sizeof(ai_Evidence[i]));
   return sum;
 }
 

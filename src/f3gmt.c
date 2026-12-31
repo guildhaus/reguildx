@@ -2503,7 +2503,6 @@ void gm_ShowSlotObjects(AIBLD *unused, AIOBJ *scene, int c) {
 }
 
 /* ---- the character and building life cycle 0x502b60 .. 0x504510 (ROUGH drafts, written out of address order at the end of the file) ---- */
-extern int ai_Evidence[0x800][2]; /* 0x91b6e0 .. 0x91f6e0: pairs of ints */
 
 /* 0x502b60, hands the building b to the owner own (a character slot, 0xffff: only the master is set) with the master character master: a player owner (kind 6) loses the building's production setting (ai_FreeProdSetting), a player new owner gets one (ai_ProdSetting); the old owner's home (residence) link is cleared; a home (type 2) shows its objects (gm_ShowBuildingObjects) and becomes the new owner's home unless it has one of a higher type; for a person owner (kind 6 / 7) the character working there under the master (gm_FindCharacterByMaster) loses title and flag, and its building for the types 5 / 9; every cart (goods kind 0x1d) of the building gets the owner's netId and its model the owner's texture set (crestPicture - 0x599 for the kinds 5 / 6 / 7); last the banners are removed in scene 0 (sv_RemoveBanners) and, for another character of kind 5 / 6 / 7 than the player's with a model, made again (sv_CreateBanners) */
 void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
@@ -3084,12 +3083,12 @@ void gm_KillSpieler(int c, int mode) {
       if (ai_Crimes[i].culprit == (int)ch->netId) {
         crime = ai_Crimes[i].id;
         for (j = 0; j < 0x800; j++) {
-          if (ai_Evidence[j][1] == crime) {
-            peer = gm_FindChar(ai_Evidence[j][0]);
+          if (ai_Evidence[j].crime == crime) {
+            peer = gm_FindChar(ai_Evidence[j].holder);
             if (peer != 0)
               told[peer - ai_Chars] = 1;
-            ai_Evidence[j][1] = -1;
-            ai_Evidence[j][0] = -1;
+            ai_Evidence[j].crime = -1;
+            ai_Evidence[j].holder = -1;
           }
         }
         ai_Crimes[i].victim = -1;

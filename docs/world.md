@@ -79,7 +79,8 @@ The rules:
 - `ai_Towns` (GMTOWN x 4): World. In f3gmt.c; save: `ls_WritePlayerSlots`; the header; netsum: `currency` in `glob`.
 - `f3gmt_Relations_tbl`, `ai_RelationMem_arr`: World. In f3gmt.c, f3gm.c; save: `ls_WriteRelations`; netsum: in `chars`,
   by row.
-- `ai_Crimes`, `ai_Evidence`: World. In amt.c, gs.c; save: `gv_WriteCrimes`, with the next crime id; netsum: `glob`.
+- `ai_Crimes` (CRIME x 0x200), `ai_Evidence` (EVIDENCE x 0x800): World. In src/zig/world/crime.zig; save:
+  `gv_WriteCrimes`, with the next crime id; netsum: `crimes`, `evidence` in `glob`.
 - `gv_Decisions` (the laws): World. In gs.c; save: `gv_WriteCrimes`, the current values; netsum: `laws` in `glob`.
 - `ai_Clock` (AITIME): World. In src/zig/world/clock.zig; save: the header; the globals; netsum: table `time`.
 - `tb_GameTicks`: World. In tb.c; save: `RGXTICK1`; netsum: `gameTick` in `glob`.

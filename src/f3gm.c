@@ -3007,7 +3007,6 @@ extern unsigned short gm_BQMaster, gm_BQOwner; /* 0x61a674 / 0x61a676 */
 extern char gm_BQStopFirst,
     gm_BQFirstCall; /* 0x6f1bd4, 0x6f1bd5, stop at the first, first call */
 extern int ai_CharCount; /* 0x6f1bc0 */
-extern int ai_Evidence[0x800][2]; /* 0x91b6e0 .. 0x91f6e0: pairs of ints */
 extern float gm_DayStartHours[], gm_DayEndHours[]; /* 0x617830 / 0x617840 */
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */

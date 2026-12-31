@@ -1,9 +1,9 @@
 /* The message records of cm's rings cm_SendRing / cm_RxPoolArr (G17MSG) and cm_TxStates_tbl (G17STAT) and the
-   network game record cm_GameNet (udp_types.h's UDPSERVER) and the crime record CRIME (ai_Crimes), for the units that declare them without the rest of cm.h:
+   network game record cm_GameNet (udp_types.h's UDPSERVER), for the units that declare them without the rest of cm.h:
    types only. cm.h includes it. */
 #ifndef CM_TYPES_H
 #define CM_TYPES_H
-#include "ai_types.h"  /* AITIME, for CRIME */
+#include "ai_types.h"  /* AITIME, CRIME (world.h) */
 #include "d3_types.h"  /* D3VECTOR, D3VECTOR4 */
 #include "amt_types.h" /* AMTAPP, AMTMSG, for messages 0x44 / 0x45 */
 #include "gv_types.h" /* GVDECMSG, GVMOVE, GVSHOTMSG, for messages 0x46 / 0x61 / 0x67 */
@@ -374,23 +374,6 @@ typedef struct
   int netId; /* 0x04, the character's netId the proof is paired with (ai_Evidence) */
   int value; /* 0x08, unread by the handler; 0 at its only call (he_AllocBlackmail) */
 } G17DROPEVIDENCEMSG;
-
-typedef struct
-    CRIME { /* 0x2d bytes, a crime record of ai_Crimes (message 0x22, "cm_ExAddStraftat"; saved by gv_WriteCrimes) */
-  int id;   /* 0x00, ai_Ids.nextCrimeId at the record's creation, -1 when free */
-  AITIME time; /* 0x04, the game time of the crime (ai_Clock) */
-  int victim;  /* 0x12, the victim's netId ("opfer") */
-  int culprit; /* 0x16, the culprit's netId ("taeter"), -1 when free */
-  short count; /* 0x1a, counts down to the record's retirement (0x4f37e0) */
-  unsigned char
-      law; /* 0x1c, the AI decision (law) record broken (gv_GetTableRecord) */
-  int v1d; /* 0x1d */
-  int place; /* 0x21, the object id of the scene (ord_AddGridAmount), -1 for none */
-  unsigned int
-      state; /* 0x25, 0 free, 1 open, above 1 handed over (a job id; unsigned: gv_SendCrimes, gv_FindAccused) */
-  int seed;  /* 0x29, a random seed (util_Seed when there is no place) */
-} CRIME;
-typedef char cm_AssertCRIME[sizeof(CRIME) == 0x2d ? 1 : -1];
 
 typedef struct
     G17SKILLMSG { /* 12 bytes, the data of message 0x5d (cm_SendAddSkill sends, the handler 0x4ccc20

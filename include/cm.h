@@ -572,10 +572,6 @@ extern unsigned int
     ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */
 #define CM_SAVE_ACKS 8 /* cm_SaveAcks' slots */
 extern int cm_SaveAcks[][2]; /* 0x76fa20 */
-extern int ai_Evidence
-    [0x800]
-    [2]; /* 0x91b6e0, pairs (character netId, crime id): the character holds evidence of the crime (0x4f3640) */
-extern CRIME ai_Crimes[0x200];    /* 0x91f700, the crime records */
 extern CMMEMBERSTATE cm_MemberStates[16]; /* 0x92cae0, the cutscene (fight) records */
 extern int cm_DayEndRequest;      /* 0xf31144 */
 struct D3SM;

@@ -179,7 +179,7 @@ int gv_WriteCrimes(void *f) {
       crimes++;
   }
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] != -1 && ai_Evidence[i][1] != -1)
+    if (ai_Evidence[i].holder != -1 && ai_Evidence[i].crime != -1)
       evidence++;
   }
   if (vfs_fwrite(&crimes, sizeof(crimes), 1, f) == (unsigned)-1)
@@ -200,7 +200,7 @@ int gv_WriteCrimes(void *f) {
         return 0;
       if (vfs_fwrite(&ai_Crimes[i].law, 1, 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].v1d, sizeof(ai_Crimes[i].v1d), 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].value, sizeof(ai_Crimes[i].value), 1, f) == (unsigned)-1)
         return 0;
       if (vfs_fwrite(&ai_Crimes[i].place, sizeof(ai_Crimes[i].place), 1, f) == (unsigned)-1)
         return 0;
@@ -209,10 +209,10 @@ int gv_WriteCrimes(void *f) {
     }
   }
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] != -1 && ai_Evidence[i][1] != -1) {
-      if (vfs_fwrite(&ai_Evidence[i][0], sizeof(ai_Evidence[i][0]), 1, f) == (unsigned)-1)
+    if (ai_Evidence[i].holder != -1 && ai_Evidence[i].crime != -1) {
+      if (vfs_fwrite(&ai_Evidence[i].holder, sizeof(ai_Evidence[i].holder), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Evidence[i][1], sizeof(ai_Evidence[i][1]), 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Evidence[i].crime, sizeof(ai_Evidence[i].crime), 1, f) == (unsigned)-1)
         return 0;
     }
   }
@@ -261,7 +261,7 @@ int gv_ReadCrimes(VFSFILE *f) {
       return 0;
     if (ls_Read(&ai_Crimes[i].law, 1, 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].v1d, sizeof(ai_Crimes[i].v1d), 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].value, sizeof(ai_Crimes[i].value), 1, f) == 0)
       return 0;
     if (ls_Read(&ai_Crimes[i].place, sizeof(ai_Crimes[i].place), 1, f) == 0)
       return 0;
@@ -277,9 +277,9 @@ int gv_ReadCrimes(VFSFILE *f) {
   }
   memset(ai_Evidence, 0xff, sizeof(ai_Evidence));
   for (i = 0; (unsigned int)i < evidence; i++) {
-    if (ls_Read(&ai_Evidence[i][0], sizeof(ai_Evidence[i][0]), 1, f) == 0)
+    if (ls_Read(&ai_Evidence[i].holder, sizeof(ai_Evidence[i].holder), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Evidence[i][1], sizeof(ai_Evidence[i][1]), 1, f) == 0)
+    if (ls_Read(&ai_Evidence[i].crime, sizeof(ai_Evidence[i].crime), 1, f) == 0)
       return 0;
   }
   return 1;
@@ -359,7 +359,7 @@ int gv_Accuse(int i, int v, int a, int b, int obj) {
   if (ai_InventoryHas(culprit, ob_SCHAEDELKERZE) != 0 && util_RandomF() > 0.5)
     goto unreported;
   m.time = ai_Clock;
-  m.v1d = v;
+  m.value = v;
   m.law = (unsigned char)rec.id;
   m.victim = b;
   m.culprit = a;
@@ -423,10 +423,10 @@ int gv_CrimeTextLaw2to8(char *out, CRIME r, int mode) {
   case 2:
     if (r.time.year < 0x75)
       txt_Format(out, text + TXT_STADTGESETZE_STADTGLAUBEN_VORWURF, &r.time,
-                 r.v1d + TXT_STADTGESETZE_EVANG_KATHOL);
+                 r.value + TXT_STADTGESETZE_EVANG_KATHOL);
     else
       txt_Format(out, text + TXT_STADTGESETZE_STADTGLAUBEN_VORWURF, &r.time,
-                 r.v1d + TXT_STADTGESETZE_EVANG_KATHOL_1517);
+                 r.value + TXT_STADTGESETZE_EVANG_KATHOL_1517);
     break;
   case 3:
     txt_Format(out, text + TXT_STADTGESETZE_BUECHER_UND_PAMPHLETE_VORWURF,
@@ -581,8 +581,8 @@ int gv_AddEvidence(int crime, int owner) {
 
   slot = gv_EvidenceSlot(owner, crime);
   if (slot > -1) {
-    ai_Evidence[slot][0] = owner;
-    ai_Evidence[slot][1] = crime;
+    ai_Evidence[slot].holder = owner;
+    ai_Evidence[slot].crime = crime;
     sprintf(buf,
             "gs_AddBeweis(): Executed---- owner = %i, st_id = %i, slot = %i",
             owner, crime, slot);
@@ -637,18 +637,16 @@ void gv_SendCrimes(void) {
 
 int gv_EvidenceSlot(int a, int b) {
   int ok, r, i;
-  int *t;
 
   ok = 0;
   r = -1;
   i = 0;
-  t = (int *)ai_Evidence;
   while (1) {
-    if (!ok && t[i * 2] == -1 && t[i * 2 + 1] == -1) {
+    if (!ok && ai_Evidence[i].holder == -1 && ai_Evidence[i].crime == -1) {
       r = i;
       ok = 1;
     }
-    if (t[i * 2] == a && t[i * 2 + 1] == b)
+    if (ai_Evidence[i].holder == a && ai_Evidence[i].crime == b)
       break;
     i++;
     if (i >= 0x800) {
@@ -685,13 +683,13 @@ int gv_RetireCrime(int id, int force) {
   culprit = gm_FindChar(ai_Crimes[k].culprit);
   ord_SubGridAmount(ai_Crimes[k].place, ai_Crimes[k].law);
   for (i = 0; i < 0x800; i++) {
-    if (id == ai_Evidence[i][1]) {
-      holder = gm_FindChar(ai_Evidence[i][0]);
+    if (id == ai_Evidence[i].crime) {
+      holder = gm_FindChar(ai_Evidence[i].holder);
       if (holder != 0 && AICHAR_IS_HUMAN(holder->kind) && culprit != 0 &&
           force == 0)
         ai_NoticeEvidenceVoid(holder, culprit);
-      ai_Evidence[i][0] = -1;
-      ai_Evidence[i][1] = -1;
+      ai_Evidence[i].holder = -1;
+      ai_Evidence[i].crime = -1;
     }
   }
   ai_Crimes[k].state = 0;
@@ -708,9 +706,9 @@ int gv_HandOverCrimes(int owner, int culprit, unsigned int state, int hand) {
   count = 0;
   if (hand != 0) {
     for (i = 0; i < 0x800; i++) {
-      if (ai_Evidence[i][0] == owner) {
+      if (ai_Evidence[i].holder == owner) {
         for (k = 0; k < 0x200; k++) {
-          if (ai_Crimes[k].id == ai_Evidence[i][1]) {
+          if (ai_Crimes[k].id == ai_Evidence[i].crime) {
             if (ai_Crimes[k].state == 1 && ai_Crimes[k].culprit == culprit) {
               ai_Crimes[k].state = state;
               count++;
@@ -790,8 +788,8 @@ int gv_RetireCrimesOf(int culprit, int n, void (*tell)(AICHAR *told, AICHAR *cul
     if (ai_Crimes[i].culprit == culprit && ai_Crimes[i].state == 1) {
       for (k = 0; k < 0x800; k++) {
         for (j = 0; j < m; j++) {
-          if (ai_Evidence[k][0] == (int)who[j]->netId &&
-              ai_Evidence[k][1] == ai_Crimes[i].id)
+          if (ai_Evidence[k].holder == (int)who[j]->netId &&
+              ai_Evidence[k].crime == ai_Crimes[i].id)
             told[j] = 1;
         }
       }
@@ -835,7 +833,7 @@ int gv_RetireCrimeIds(int culprit, int n, int *ids) {
       if (ai_Crimes[k].id == id) {
         for (e = 0; e < 0x800; e++) {
           for (j = 0; j < m; j++) {
-            if (ai_Evidence[e][0] == (int)who[j]->netId && ai_Evidence[e][1] == id)
+            if (ai_Evidence[e].holder == (int)who[j]->netId && ai_Evidence[e].crime == id)
               told[j] = 1;
           }
         }
@@ -869,8 +867,8 @@ int gv_RankCulprits(int *ids, int *cnt, unsigned short t) {
   m = 0;
   ch = &ai_Chars[t];
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] == (int)ch->netId) {
-      k = gv_FindCrime(ai_Evidence[i][1]);
+    if (ai_Evidence[i].holder == (int)ch->netId) {
+      k = gv_FindCrime(ai_Evidence[i].crime);
       if (k != -1 && ai_Crimes[k].state == 1)
         culprits[m++] = ai_Crimes[k].culprit;
     }
@@ -925,8 +923,8 @@ int gv_RankCulpritsAll(int *ids, int *open, int *total, unsigned short t) {
   ch = &ai_Chars[t];
   m = 0;
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] == (int)ch->netId) {
-      k = gv_FindCrime(ai_Evidence[i][1]);
+    if (ai_Evidence[i].holder == (int)ch->netId) {
+      k = gv_FindCrime(ai_Evidence[i].crime);
       if (k != -1 && (unsigned)ai_Crimes[k].state > 0)
         rec[m++] = &ai_Crimes[k];
     }
@@ -986,8 +984,8 @@ int gv_HeldCrimesOf(int culprit, int *out, unsigned short t) {
     return 0;
   memset(out, 0xff, 0x20 * sizeof(int));
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] == (int)ch->netId) {
-      k = gv_FindCrime(ai_Evidence[i][1]);
+    if (ai_Evidence[i].holder == (int)ch->netId) {
+      k = gv_FindCrime(ai_Evidence[i].crime);
       if (k != -1 && ai_Crimes[k].culprit == culprit) {
         out[n++] = k;
         if (n > 0x20)
@@ -1012,8 +1010,8 @@ int gv_HeldCrimeIdsOf(int culprit, int *out, unsigned short t) {
     return 0;
   memset(out, 0xff, 0x20 * sizeof(int));
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] == (int)ch->netId) {
-      k = gv_FindCrime(ai_Evidence[i][1]);
+    if (ai_Evidence[i].holder == (int)ch->netId) {
+      k = gv_FindCrime(ai_Evidence[i].crime);
       if (k != -1 && ai_Crimes[k].culprit == culprit) {
         out[n++] = ai_Crimes[k].id;
         if (n > 0x20)
@@ -1038,8 +1036,8 @@ int gv_HeldCrimeCount(int culprit, unsigned short t) {
   if (ch == 0)
     return 0;
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] == (int)ch->netId) {
-      k = gv_FindCrime(ai_Evidence[i][1]);
+    if (ai_Evidence[i].holder == (int)ch->netId) {
+      k = gv_FindCrime(ai_Evidence[i].crime);
       if (k != -1 && ai_Crimes[k].culprit == culprit) {
         n++;
         if (n > 0x20)
@@ -1075,8 +1073,8 @@ struct AICHAR *gv_FindAccused(struct AICHAR *c, int max, int *ids, int *cnt) {
       o = gm_FindChar(ai_Crimes[i].culprit);
       if (o != 0) {
         for (k = 0; k < 0x800; k++)
-          if (ai_Evidence[k][0] == (int)ch->netId &&
-              ai_Evidence[k][1] == ai_Crimes[i].id)
+          if (ai_Evidence[k].holder == (int)ch->netId &&
+              ai_Evidence[k].crime == ai_Crimes[i].id)
             goto next; /* c holds evidence of it already */
         rec[nr++] = &ai_Crimes[i];
         for (j = 0; j < nw; j++) {
@@ -1130,8 +1128,8 @@ void gv_ClearCrimes(void) {
     ai_Crimes[i].state = 0;
   }
   for (i = 0; i < 0x800; i++) {
-    ai_Evidence[i][0] = -1;
-    ai_Evidence[i][1] = -1;
+    ai_Evidence[i].holder = -1;
+    ai_Evidence[i].crime = -1;
   }
 }
 /* 0x4f4390, sorts the n crime records at r by the law broken (CRIME.law), ascending: an exchange sort with whole-record

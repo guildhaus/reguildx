@@ -4144,8 +4144,8 @@ int cm_ExProofExecuted(G17MSG *m, G17STAT *s) {
 
   i = gv_EvidenceSlot(m->proof.netId, m->proof.id);
   if (i > -1) {
-    ai_Evidence[i][0] = m->proof.netId;
-    ai_Evidence[i][1] = m->proof.id;
+    ai_Evidence[i].holder = m->proof.netId;
+    ai_Evidence[i].crime = m->proof.id;
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;
@@ -4157,10 +4157,10 @@ int cm_ExDropEvidence(G17MSG *m, G17STAT *s) {
   int i;
 
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i][0] == m->dropEvidence.netId &&
-        ai_Evidence[i][1] == m->dropEvidence.id) {
-      ai_Evidence[i][0] = -1;
-      ai_Evidence[i][1] = -1;
+    if (ai_Evidence[i].holder == m->dropEvidence.netId &&
+        ai_Evidence[i].crime == m->dropEvidence.id) {
+      ai_Evidence[i].holder = -1;
+      ai_Evidence[i].crime = -1;
       if (s != 0)
         s->state = CM_SLOT_DONE;
       return 0;

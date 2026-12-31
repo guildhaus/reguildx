@@ -35,6 +35,8 @@ pub const building = @import("building.zig");
 pub const Building = building.Building;
 pub const object = @import("object.zig");
 pub const Object = object.Object;
+pub const crime = @import("crime.zig");
+pub const Crime = crime.Crime;
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -55,6 +57,8 @@ pub const globals = [_]Global{
     .{ .c_name = "he_Evts", .T = [event.count]Event },
     .{ .c_name = "ai_Buildings", .T = [building.count]Building },
     .{ .c_name = "ai_Objects", .T = [object.count]Object },
+    .{ .c_name = "ai_Crimes", .T = [crime.count]Crime },
+    .{ .c_name = "ai_Evidence", .T = [crime.evidence_count]crime.Evidence },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -68,6 +72,8 @@ pub const routes = get(global("rt_Routes"));
 pub const events = get(global("he_Evts"));
 pub const buildings = get(global("ai_Buildings"));
 pub const objects = get(global("ai_Objects"));
+pub const crimes = get(global("ai_Crimes"));
+pub const evidence = get(global("ai_Evidence"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {

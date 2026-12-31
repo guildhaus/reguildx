@@ -1262,9 +1262,6 @@ const AMTRATEROW amt_TabB[5] = {
       0.0f}}}; /* 0x5edef0, the 5 rows of amt_Rating's status keys 0x23 .. 0x27 */
 const float amt_Pay[5] = {1.10000002f, 1.04999995f, 1.0f, 0.949999988f,
                           0.899999976f}; /* 0x5edfbc */
-int ai_Evidence[0x800][2];               /* 0x91b6e0 */
-CRIME ai_Crimes
-    [0x200]; /* 0x91f700, the crime records (0x2d bytes each) up to 0x925100 */
 GVCANNON gv_Cannon;   /* 0x925100, the cannon scene state */
 
 /* 0x4e78a0, the highest office kind <= k (at most 0x1b) that is open for applications (state 3) and has at most one
