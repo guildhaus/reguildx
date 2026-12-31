@@ -168,8 +168,9 @@ struct AIBLD *gm_BuildQuery(int n, ...);      /* 0x501190, ai.h: AIBLD * */
 int amt_CheckApplication(struct AMTAPP *m);   /* 0x4e6360 */
 int amt_CheckOfficeMessage(struct AMTMSG *m); /* 0x4e6710 */
 extern signed char
-    f3gmt_Relations_tbl[0x300][0x300]; /* 0x7e5360, relations between the characters */
-extern signed char ai_RelationMem_arr[0x300][0x300]; /* 0x889f80 */
+    f3gmt_Relations_tbl[0x300][0x300]; /* 0x7e5360, [subject][viewer]: the viewer's opinion of the subject */
+extern signed char ai_RelationMem_arr[0x300][0x300]; /* 0x889f80, [subject][viewer]: what the viewer remembers of
+                                                        the subject (cm_ExRelations kind 1) */
 int he_IsMessageKindFiltered(int id);               /* 0x575640 */
 struct HEEVENT *he_CreateEvent(struct AIMSG *msg);    /* 0x53e040, AIMSG * */
 struct HEEVENT *he_FindEvent(int n, ...); /* 0x53e400, ai.h: HEEVENT * */
@@ -312,7 +313,7 @@ int cm_SendFieldValues(void); /* 0x4c49e0, returns the cm slot of the send */
 void ai_SendDesireBlock(void);  /* 0x4c4a20 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 int cm_SendFloatDelta(int id, int field, float delta);  /* 0x4c4ac0 */
-int cm_SendRelations(int from, int to, int delta, int kind);       /* 0x4c4b00 */
+int cm_SendRelations(int subject, int viewer, int delta, int kind);       /* 0x4c4b00 */
 struct AIMSG;
 int cm_SendLongMessage(
     struct AIMSG *msg); /* 0x4c4b70, AIMSG (am.h, 0xf8 bytes) */

@@ -1147,7 +1147,7 @@ static AICHAR *tp_OtherPlayer(int k) {
 
 /* HAUNT's haunter: one of the graveyard's raised dead, as the owner picks them (am_grave.c ai_PickRandomBuildingChar:
    not haunting already), else one of its workers (a short run raises few), else another of its people but its owner
-   (a run's course may take its workers: one its owner dislikes quits by a draw at a round's end, main.c
+   (a run's course may take its workers: one who dislikes its owner quits by a draw at a round's end, main.c
    main_EndRound); without a job, or for busy one on a job (one of the graveyard's errands: a production, the grave
    care, a training), which the haunting takes him from, before one of the other kind; 0 none */
 static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
@@ -1592,7 +1592,7 @@ static void tp_Lease(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
-/* THEFT's opinion of the graveyard's owner of his worker: between the lowest at which the graveyard workers' event
+/* THEFT's opinion of the graveyard's worker of its owner: between the lowest at which the graveyard workers' event
    sends the theft's message (he_grave.c he_RunGraveyardWorkers: above -random(0x4a)) and the highest at which the
    theft goes on (he_RunGraveyardTheft: -0x1a) */
 #define TP_THEFT_OPINION (-50)
@@ -1616,7 +1616,7 @@ static AICHAR *tp_Thief(const AIBLD *b) {
   return pick;
 }
 
-/* THEFT: the graveyard worker's theft 0x94 by one of the graveyard's people (tp_Thief): its owner's opinion of him
+/* THEFT: the graveyard worker's theft 0x94 by one of the graveyard's people (tp_Thief): his opinion of its owner
    set to TP_THEFT_OPINION (cm_SendRelations), then the message he_grave.c he_RunGraveyardWorkers sends, from this
    machine */
 static void tp_Theft(const TPSTEP *st, const char *line) {
@@ -3141,7 +3141,7 @@ static void tp_Damaged(const TPSTEP *st, const char *line) {
 static int tp_OpinionWorkers[24];
 static int tp_OpinionCount;
 
-/* OPINION: the player's opinion of each worker of the building set to the value, from this machine */
+/* OPINION: each worker's opinion of the player, the building's owner, set to the value, from this machine */
 static void tp_Opinion(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
   int workers[0x26];

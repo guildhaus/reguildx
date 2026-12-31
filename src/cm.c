@@ -1462,13 +1462,14 @@ int cm_SendFloatDelta(int id, int field, float delta) {
   m.floatDelta.delta = delta;
   return cm_QueueSend(&m);
 }
-/* 0x4c4b00, sends message 0x1b: the relation of the character a to b changes by c (d: 0 / 1 / 2, the callers' kind of change), with the difficulty values; returns the send slot (cm_QueueSend) */
+/* 0x4c4b00, sends message 0x1b: the viewer's opinion of the subject (netIds) changes by delta, by the kind of change
+   (cm_ExRelations), with the difficulty values; returns the send slot (cm_QueueSend) */
 
-int cm_SendRelations(int from, int to, int delta, int kind) {
+int cm_SendRelations(int subject, int viewer, int delta, int kind) {
   G17MSG m;
 
-  m.rel.from = from;
-  m.rel.to = to;
+  m.rel.subject = subject;
+  m.rel.viewer = viewer;
   m.type = CMMSG_RELATIONS;
   m.rel.delta = delta;
   m.rel.kind = kind;
@@ -3487,21 +3488,22 @@ int cm_ExFloatDelta(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_DONE;
   return 0;
 }
-/* 0x4c8240, handler of type 0x1b (cm_SendRelations): changes the relations f3gmt_Relations_tbl / ai_RelationMem_arr between
-   the characters m->rel.from and m->rel.to (netIds); kind 4 drifts every relation towards 0 by the level (the
-   higher, the narrower the band left alone), 3 scales everyone's memory towards `to` (but its partner's) by scale,
-   0..2 add delta to from's relation to `to` (1 half of it, a positive one, to the memory as well, 2 clears the
-   memory); each kept in -0x7f..0x7f */
+/* 0x4c8240, handler of type 0x1b (cm_SendRelations): changes the opinions f3gmt_Relations_tbl and their memory
+   ai_RelationMem_arr, both [subject][viewer], of the viewer m->rel.viewer of the subject m->rel.subject (netIds);
+   kind 4 drifts every opinion towards 0 by the level (the higher, the narrower the band left alone), 3 scales the
+   viewer's memory of every character but its feud rival by scale, 0..2 add delta to the viewer's opinion of the
+   subject (1 adds the new opinion to the memory as well, halved for a delta of 0 or more; 2 clears the memory); each
+   kept in -0x7f..0x7f */
 
 int cm_ExRelations(G17MSG *m, G17STAT *s) {
-  int from, to, kind, i, j, v, hi, lo, dn, dp;
-  unsigned int n, ci, cj;
+  int subject, viewer, kind, i, j, v, hi, lo, dn, dp;
+  unsigned int n, vi, si;
 
-  from = cm_ResolveId(m->rel.from);
-  m->rel.from = from;
-  to = cm_ResolveId(m->rel.to);
+  subject = cm_ResolveId(m->rel.subject);
+  m->rel.subject = subject;
+  viewer = cm_ResolveId(m->rel.viewer);
   kind = m->rel.kind;
-  m->rel.to = to;
+  m->rel.viewer = viewer;
   if (kind == 4) {
     n = min(max(m->rel.level, 0), 4);
     if (n == 4) {
@@ -3544,41 +3546,41 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
       }
     }
   } else {
-    for (ci = 0; ci < 0x300; ci++)
-      if ((int)ai_Chars[ci].netId == to)
+    for (vi = 0; vi < 0x300; vi++)
+      if ((int)ai_Chars[vi].netId == viewer)
         break;
-    if (ci >= 0x300 || ai_Chars[ci].id == 0xffff)
+    if (vi >= 0x300 || ai_Chars[vi].id == 0xffff)
       return 1;
     if (kind == 3) {
-      v = ai_Chars[ci].feudRival;
+      v = ai_Chars[vi].feudRival;
       for (j = 0; j < 0x300; j++)
         if ((int)ai_Chars[j].netId != v)
-          ai_RelationMem_arr[j][ci] =
-              (signed char)(int)(ai_RelationMem_arr[j][ci] * m->rel.scale);
+          ai_RelationMem_arr[j][vi] =
+              (signed char)(int)(ai_RelationMem_arr[j][vi] * m->rel.scale);
     } else {
-      for (cj = 0; cj < 0x300; cj++)
-        if ((int)ai_Chars[cj].netId == from)
+      for (si = 0; si < 0x300; si++)
+        if ((int)ai_Chars[si].netId == subject)
           break;
-      if (cj >= 0x300 || ai_Chars[cj].id == 0xffff)
+      if (si >= 0x300 || ai_Chars[si].id == 0xffff)
         return 1;
       if (kind == 2) {
-        v = f3gmt_Relations_tbl[cj][ci];
-        ai_RelationMem_arr[cj][ci] = 0;
+        v = f3gmt_Relations_tbl[si][vi];
+        ai_RelationMem_arr[si][vi] = 0;
         v += m->rel.delta;
         v = min(max(-0x7f, v), 0x7f);
-        f3gmt_Relations_tbl[cj][ci] = (signed char)v;
+        f3gmt_Relations_tbl[si][vi] = (signed char)v;
       } else if (kind == 1) {
-        v = f3gmt_Relations_tbl[cj][ci] + m->rel.delta;
+        v = f3gmt_Relations_tbl[si][vi] + m->rel.delta;
         v = min(max(-0x7f, v), 0x7f);
-        f3gmt_Relations_tbl[cj][ci] = (signed char)v;
+        f3gmt_Relations_tbl[si][vi] = (signed char)v;
         if (m->rel.delta >= 0)
           v /= 2;
-        v += ai_RelationMem_arr[cj][ci];
-        ai_RelationMem_arr[cj][ci] = (signed char)min(max(-0x7f, v), 0x7f);
+        v += ai_RelationMem_arr[si][vi];
+        ai_RelationMem_arr[si][vi] = (signed char)min(max(-0x7f, v), 0x7f);
       } else if (kind == 0) {
-        v = f3gmt_Relations_tbl[cj][ci] + m->rel.delta;
+        v = f3gmt_Relations_tbl[si][vi] + m->rel.delta;
         v = min(max(-0x7f, v), 0x7f);
-        f3gmt_Relations_tbl[cj][ci] = (signed char)v;
+        f3gmt_Relations_tbl[si][vi] = (signed char)v;
       }
     }
   }

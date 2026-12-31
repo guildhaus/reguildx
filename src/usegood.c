@@ -1056,7 +1056,7 @@ int ai_UseGoodTrialStep(AICHAR *ch, G8USE *use) {
    use handled and picks the target character, for a player (kind 6) with the special-amount menu (the gypsy
    filter, mode 0x400, the prompt 0x9c), else the character use->target (gm_FindChar); none -> 0. Three random
    office holders (ai_Chars from a random start, steps 1 / 7 / 13: a used record of kind below 10 with an office,
-   not the target, the user or an earlier pick) each get the target's relation lowered by 20, 40 when the user
+   not the target, the user or an earlier pick) each lower their opinion of the target by 20, 40 when the user
    holds the good 0x2c5 (cm_SendRelations). A player target (kind 6 / 7) gets the news 0xfec naming the three,
    each player pick the news 0xfed naming the target (key 0x5fb); a player user sees the text 0xfe8 (the good's
    rank + 1 and the three) in the use-object panel. Returns 1. */
@@ -1419,8 +1419,8 @@ int ai_UseGoodDrainSkill(AICHAR *ch, G8USE *use) {
    building and a character, for a player (kind 6) on the town map (ai_MapPick with the prompt txt_Ptrs[TXT_M_VERSCHIEDENE_BETRIEB],
    the class filter 0x1a0744300, kind 6) and then with the special-amount menu (the gypsy filter, mode 0x400,
    leaving out the building's owner: option14 3, ids[0]; the prompt txt_Ptrs[TXT_M_VERSCHIEDENE_OPFER]), else the character
-   use->target (gm_FindChar) and the building use->arg (gm_FindById); a missing one -> 0. The character's
-   relation to the building's owner falls by 20 + a random 0 .. 31 (cm_SendRelations; the original hands it
+   use->target (gm_FindChar) and the building use->arg (gm_FindById); a missing one -> 0. The building
+   owner's opinion of the character falls by 20 + a random 0 .. 31 (cm_SendRelations; the original hands it
    the character's record id), and every kind 0 character in the building loses 10 .. 30% of its life
    (gm_AddHealth). A player character (kind 6 / 7) gets the news 0x100b (the owner, the building; key 0x5fb), a
    player user sees the text 0x109b (the character, the owner, the building) inside 0xfe8 in the use-object
@@ -1547,7 +1547,7 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
    character, for a player (kind 6) with the special-amount menu (the gypsy filter, mode 0x400, option14 3,
    the prompt txt_Ptrs[TXT_M_VERSCHIEDENE_OPFER]), else the character use->target (gm_FindChar); none -> 0. Three office holders
    (ai_Chars from a random start with a random ai_CharWalkSteps step: a used record holding an office, not the
-   user nor the target) each get the target's relation to them raised by 20 .. 51 (cm_SendRelations), and the
+   user nor the target) each raise their opinion of the target by 20 .. 51 (cm_SendRelations), and the
    target loses 50 .. 113 life (gm_AddHealth). The target, if a player (kind 6 / 7), gets the news 0x100d,
    each player office holder 0x100e / 0x100f (key 0x5fb); marks the use handled, and a player user sees the
    text 0x10a1 (the target, the three) inside 0xfe8 in the use-object panel. Returns 1. */

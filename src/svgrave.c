@@ -2099,7 +2099,7 @@ void ai_GraveSeance(AIBLD *rec) {
 
 /* 0x5867c0, the graveyard "Schlag" action (114 B): when the character under the pointer (ai_PickedChar) exists
    with the at-work flag bit 0 of +0x1b4 and the left button (dm_L.lup) is latched: ends its extra (ai_EndCharExtra,
-   0), sends the player character's relation change towards it (-5, 0), then starts its role pose
+   0), lowers its opinion of the player character by 5 (cm_SendRelations kind 0), then starts its role pose
    "locations/friedhof/schlag_FRIEDHOF.esc" (sv_StartPoseScript) and marks that script to run in its own scene. The
    port's: the bit by message, as the masters and the graveyard workers' event 0x93 that read it run on every machine
    (he_grave.c he_RunGraveyardWorkers); the pose ends here, each machine's display */

@@ -553,11 +553,11 @@ typedef char cm_AssertG17SYSMSG[sizeof(G17SYSMSG) == 0x81 ? 1 : -1];
 
 typedef struct
     G17RELMSG { /* 0x18 bytes, the data of message 0x1b (cm_SendRelations, its handler 0x4c8240) */
-  int from;     /* 0x00, the character (netId) whose relation changes */
-  int to;       /* 0x04, the character (netId) it is towards */
-  int delta;    /* 0x08, added to f3gmt_Relations_tbl[from][to] (kinds 0..2) */
+  int subject;  /* 0x00, the character (netId) the opinion is of */
+  int viewer;   /* 0x04, the character (netId) whose opinion changes */
+  int delta;    /* 0x08, added to f3gmt_Relations_tbl[subject][viewer] (kinds 0..2) */
   int kind; /* 0x0c, 0..2 add delta (1 also to the memory, 2 clears it), 3 scales the
-               memory of everyone towards `to`, 4 drifts all relations */
+               viewer's memory of everyone, 4 drifts all opinions */
   float scale; /* 0x10, ai_DifficultyScale (kind 3) */
   unsigned int
       level; /* 0x14, (int)ai_DifficultyValue: the drift's strength (kind 4) */

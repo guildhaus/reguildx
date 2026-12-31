@@ -1125,9 +1125,9 @@ unsigned int ai_PickPartnerChainLevel(AICHAR *p, unsigned int a,
 }
 /* 0x4a63f0: a building for p's action a: a random walk over the 256 buildings for one that ai_PassesBuildingFilter
    accepts with the kind mask (bit 63 forced: no dead or homeless buildings) and, when [lo, hi] is narrower than
-   0..100, whose owner's liking (gm_Liking) equals the filter record's liking minimum (+0x44, as ai_PassesPartnerFilter
-   reads it): the original compares both bounds against that float, which it never sets (lo and hi only switch the
-   test on); its id into *out (-1 for none), returns 1 when found */
+   0..100, p's liking of whose owner (gm_Liking) equals the filter record's liking minimum (+0x44, as
+   ai_PassesPartnerFilter reads it): the original compares both bounds against that float, which it never sets (lo and
+   hi only switch the test on); its id into *out (-1 for none), returns 1 when found */
 
 int ai_PickActionBuilding(AICHAR *p, int a, __int64 mask, float lo, float hi,
                           int *out) {
@@ -1168,8 +1168,8 @@ int ai_PickActionBuilding(AICHAR *p, int a, __int64 mask, float lo, float hi,
 }
 /* 0x4a6570: ai_PickActionBuilding collecting up to n buildings: a random walk over the 256 buildings, the ones
    ai_PassesBuildingFilter accepts with the kind mask (bit 63 forced) and, when [lo, hi] is narrower than 0..100,
-   whose owner's liking equals the filter record's unset minimum (+0x44, both bounds, as in ai_PickActionBuilding);
-   ids into out[], returns the number */
+   p's liking of whose owner equals the filter record's unset minimum (+0x44, both bounds, as in
+   ai_PickActionBuilding); ids into out[], returns the number */
 
 int ai_PickActionBuildings(AICHAR *p, int a, __int64 mask, float lo, float hi,
                            unsigned char n, int *out) {

@@ -3827,7 +3827,7 @@ void sv_OpenDefaultPanel(void) {
 }
 /* 0x5290f0, opens the person info panel ("panel\\infopanel_personen") unless a panel is open: for no character or
    several selected the text "%i %s" (ai_SelectedCount, TXT_SEL_ARBEITER); for the character c its name markup and
-   health in percent ("%s %i%%"), the opinion bar (sv_PanelHealthBar: gm_Opinion of the player for c, -127 .. 127),
+   health in percent ("%s %i%%"), the opinion bar (sv_PanelHealthBar: c's opinion of the player, -127 .. 127),
    the standing picture c->crestPicture for the kinds 5 / 6 / 7, for the title job groups 10 .. 12 the pictures 0x5df /
    0x5e0 with the value bars of the skills[2] / skills[3]; then the portrait (sv_PanelPortrait: gm_Portrait(c),
    interactive, its user record c; the picture 0x521 for none) */

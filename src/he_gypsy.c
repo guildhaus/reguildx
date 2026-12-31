@@ -755,7 +755,7 @@ HEEVENT *ai_FindTheaterPlay(AIBLD *a) {
    the bar (the liking a figure needs) and a bonus count are: level 3: 40 + 20 / 10 / 0 and 10 / 20 / 25 for a play
    below 4 / below 7 / else; level 2: 50 + 10 / 0 and 10 / 15 for a play below 4 / else; else 70 and 10. The fee per
    head is 32 * (15 + random(24)) / 32 * (12 + random(16)) / 32 * (10 + random(8)). Every other figure (kind below
-   10) whose liking from the character (gm_Liking) is above the bar adds a head to the bonus; the character is told
+   10) whose liking of the character (gm_Liking) is above the bar adds a head to the bonus; the character is told
    (the news 0x5fa, the text 0x41fa with the building, the heads and the sum) and gets heads * fee from the own player
    (cm_SendMoveGoodsUnchecked). The port's: in the events' region on every machine, its draw from the events' stream,
    its payment in place, its news a notice */

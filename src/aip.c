@@ -36,7 +36,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 
 /* 0x4a8760, decide callback: character p (or the one of the ctx record, kind 2) picks a partner in its district
-   (a character with flag 1 within 33 units, else one of a higher rank within 40..71), into m (kind 7) */
+   (a holder of state 1 whom p likes below 33, else one of a higher rank whom p likes below 40..71), into m (kind 7) */
 
 int ai_DecideOfficePartner(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   AMTKIND info, info2;
@@ -1058,7 +1058,7 @@ int ai_PickPamphletTarget(AICHAR *p, AIARG *in, AIARG *m) {
   m->ref = ai_Chars[id].netId;
   return 1;
 }
-/* 0x4aa6a0, decide callback: p (money > 1) picks a random acquaintance within 20..80 units that 0x553d10
+/* 0x4aa6a0, decide callback: p (money > 1) picks a random acquaintance that likes p below 20..80, that 0x553d10
    accepts and it knows little (fewer than 2..5), into m (kind 7, its id at 0x10); in gets a count and a kind */
 
 int ai_DecideLittleKnownChar(AICHAR *p, AIARG *in, AIARG *m) {

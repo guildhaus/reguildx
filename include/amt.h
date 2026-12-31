@@ -32,7 +32,7 @@ typedef struct AMTRATEROW { /* 0x28 bytes, a row of amt_TabA / amt_TabB */
 } AMTRATEROW;
 extern const AMTRATEROW amt_TabA[15]; /* 0x5edc90 */
 extern const AMTRATEROW amt_TabB[5];  /* 0x5edef0 */
-float amt_Rating(struct AICHAR *a, struct AICHAR *b, int mode,
+float amt_Rating(struct AICHAR *subject, struct AICHAR *viewer, int mode,
                  int flag); /* 0x4e5e50 */
 
 typedef struct AMTRANGE { /* 0x1c bytes, the ranges of 0x4e78f0 */
@@ -60,7 +60,7 @@ void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v);                                    /* 0x4c3c00 */
 int cm_SendFieldDeltas(void);                                     /* 0x4c49a0 */
-int cm_SendRelations(int from, int to, int delta, int kind);                 /* 0x4c4b00 */
+int cm_SendRelations(int subject, int viewer, int delta, int kind);                 /* 0x4c4b00 */
 int cm_GetSlotState(int h);                                       /* 0x4c3ae0 */
 int amt_ApplyForOffice(struct AICHAR *c, unsigned int kind);      /* 0x4e6180 */
 int amt_CheckApplication(struct AMTAPP *m);                       /* 0x4e6360 */

@@ -463,7 +463,7 @@ int ai_MsgPayPct1to3Count2to16Type14(G14MSG *m) {
   return 0;
 }
 /* 0x4b78c0, message 0x15: c befriends a random character (ai_FindPartnersRandomWalk, filter bits 0x600c00,
-   liking 0..100): c's relation to it rises by 4..10 (cm_SendRelations) */
+   liking 0..100): its opinion of c rises by 4..10 (cm_SendRelations) */
 
 int ai_MsgPartnerRelation4to10Type15(G14MSG *m) {
   AICHAR *c, *p;
@@ -485,8 +485,7 @@ int ai_MsgPartnerRelation4to10Type15(G14MSG *m) {
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
-/* 0x4b79c0, message 0x16: as 0x4b78c0 but only for a partner whose liking of c is 33..100; the relation rises
-   by 6..14 */
+/* 0x4b79c0, message 0x16: as 0x4b78c0 but only for a partner c likes 33..100; its opinion of c rises by 6..14 */
 
 int ai_MsgPartnerRelation6to14Type16(G14MSG *m) {
   AICHAR *c, *p;
@@ -611,7 +610,7 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
   }
   return 0x400;
 }
-/* 0x4b7f40, message 0x1a: as 0x4b78c0 but c's relation to the random partner (liking 0..100) falls by 6..14;
+/* 0x4b7f40, message 0x1a: as 0x4b78c0 but the random partner's (liking 0..100) opinion of c falls by 6..14;
    skipped with item 0x290 */
 
 int ai_MsgPartnerRelationMinus6to14Type1a(G14MSG *m) {
@@ -636,7 +635,7 @@ int ai_MsgPartnerRelationMinus6to14Type1a(G14MSG *m) {
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
-/* 0x4b8060, message 0x1b: as 0x4b78c0 but c's relation to the random partner (liking 0..100) falls by 10..38;
+/* 0x4b8060, message 0x1b: as 0x4b78c0 but the random partner's (liking 0..100) opinion of c falls by 10..38;
    skipped with item 0x290 */
 
 int ai_MsgPartnerRelationMinus10to38Type1b(G14MSG *m) {

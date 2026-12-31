@@ -337,7 +337,7 @@ void ai_CreatePersonnelRow(int x, int y, G9DOMIZILROW *row) {
    status line by its staff kind against the building type's two (AIBTYPE.apprenticeKind / journeymanKind): with v174
    the texts 0x1a39 / 0x1a3a after it ("Lehrlingsjahre" / "Gesellenjahre"), else 0x1a3b / 0x1a3c ("Lehrling" /
    "Geselle"); with bars the skills [3] / [2] as value bars; the slider
-   shows the player's opinion of the owner (gm_Opinion, -128 .. 127 as 0 .. 100) */
+   shows the worker's opinion of the player (gm_Opinion, -128 .. 127 as 0 .. 100) */
 
 void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   char text[128];

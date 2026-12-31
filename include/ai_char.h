@@ -362,10 +362,10 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                   cm_PartyById) */
   /* the family feud of an office holder or a computer player (ai_StepFeud; the news "Eine Warnung", "Familienfehde",
      "Ein Friedensangebot") */
-  int feudRival; /* 0x210, the netId of the rival, -1 none: the character that likes it least, once its dislike
-                    runs deep enough */
-  signed char feudStartMemory; /* 0x214, the rival's relation memory of the character when the feud began: the
-                                  feud ends once the memory now outweighs it */
+  int feudRival; /* 0x210, the netId of the rival, -1 none: the character it remembers worst, once its dislike
+                    of that one runs deep enough */
+  signed char feudStartMemory; /* 0x214, the character's memory of the rival when the feud began: the feud ends
+                                  once the memory now outweighs it */
   unsigned char feudStep;   /* 0x215, the feud's step: war past 3, stepped on by the actions at war (ai_ExecuteAction);
                                from feudLength on it cools down, past feudLength + 5 it is over */
   unsigned char feudLength; /* 0x216, from the dislike, clamped by ai_Difficulty */

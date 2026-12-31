@@ -4665,9 +4665,9 @@ void he_RunHarvest(HEEVENT *e) {
 }
 /* 0x55dbe0, the run handler of the dismissal event 0x31 ("Entlassen"): stages -2 / -1 free the record, a later stage
    leaves it. At stage 0 the worker HEEVENT.dismissal.worker (missing or dead: stage -1) loses its building
-   (AICHAR.workplace is sent as 0); the building's owner's liking of it drops to -30 at most (cm_SendRelations by -30 -
-   the liking when that is above -30, else by 0). The worker is cleared and halted and sent home (gm_CharacterHome: to
-   its home object, else into the building); the record is freed.
+   (AICHAR.workplace is sent as 0); its opinion of the building's owner drops to -30 at most (cm_SendRelations by
+   -30 - the opinion when that is above -30, else by 0). The worker is cleared and halted and sent home
+   (gm_CharacterHome: to its home object, else into the building); the record is freed.
    The port's: a shared kind, run in the events' region on every machine: its sends in place, so the building is the
    one the worker had before his field cleared it */
 void he_RunDismissal(HEEVENT *ev) {
@@ -4859,7 +4859,7 @@ void he_AllocWorkerQuits(HEEVENT *ev) {
    the record, a later stage leaves it. At stage 0 the character HEEVENT.workerQuits.character must still work in a
    building (AICHAR.workplace) whose owner it likes -26 or less (gm_Opinion), else the record is freed. It is cleared
    and halted, loses its building (AICHAR.workplace sent as 0) and is sent home (gm_CharacterHome: to its home object,
-   else into the building; the walk tag "Entlassen"); the owner's liking of it drops by 5 and the owner gets the message
+   else into the building; the walk tag "Entlassen"); its opinion of the owner drops by 5 and the owner gets the message
    box 0x1bac (the character, the building; 0x5f2, quick jump to the building's main object, "_NACHRICHTEN_HS_01"); the
    record is freed. The port's: a shared kind, run in the events' region on every machine: its sends in place, so the
    building is the one the worker had before his field cleared it, its news a notice */
@@ -4959,7 +4959,7 @@ void he_AllocCarousal(HEEVENT *ev) {
 }
 /* 0x55e600, the run handler of the event 0x38 (its alloc handler he_AllocCarousal makes it due in 4 hours): stages -2 / -1
    free the record, a later stage leaves it. At stage 0 the building HEEVENT.from (none: freed) is looked up and the
-   event character's relation to every character working there (AICHAR.workplace) changes by 20 times
+   opinion every character working there (AICHAR.workplace) has of the event character changes by 20 times
    HEEVENT.carousal.spent / gm_PlayerFactor (1000, the own player); an event character of the kind 6 / 7 (a player) gets
    the message box 0x19ab (the building; 0x5ec, quick jump to it); the record is freed. The port's: a shared kind, run
    in the events' region on every machine: its sends in place, its news a notice */
@@ -5037,8 +5037,8 @@ static void he_RefuseBribe(HEEVENT *e, AICHAR *held, AICHAR *jailer) {
    "Berufe\Messagebox_Meisterpruefung" (0x5ec) and prints the request 0x19b2 (the held character, the amount);
    stage 1 reads the answer: yes tells the held character 0x19b3 (the jailer) and frees it (message 0x5b takes its
    held rounds back), no tells it 0x19b4 (the jailer, the amount). Stage 2 pays by gm_LikingChance (the amount
-   against 16000 per held round): paid as yes, refused as no and the held character's relation to the jailer
-   changes (cm_SendRelations 10, 1).
+   against 16000 per held round): paid as yes, refused as no and the jailer's opinion of the held character changes
+   (cm_SendRelations 10, 1).
    The port's: a shared question (he.h HE_QUESTION_ASKING) to a human jailer, its window he_BribeJailerWindow, its
    click the command event_answer; this handler runs in the events' region on every machine: the record asks while
    it holds (he_BribeJailerHolds), yes frees the held character, no refuses, another click ends it unsaid as the

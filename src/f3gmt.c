@@ -6934,12 +6934,13 @@ void gm_DonationTop5(unsigned *ids, int *sc) {
     }
   }
 }
-/* 0x50b290, a chance by liking: 1 when a random number plus 0.15 is below c percent of the liking of a for b (gm_Liking) divided by d */
+/* 0x50b290, a chance by liking: 1 when a random number plus 0.15 is below c percent of the viewer's liking of the
+   subject (gm_Liking) divided by d */
 
-int gm_LikingChance(int a, int b, int c, int d) {
+int gm_LikingChance(int subject, int viewer, int c, int d) {
   float share;
 
-  share = gm_Liking(a, b, 1) * 0.01f;
+  share = gm_Liking(subject, viewer, 1) * 0.01f;
   if (c * share / d > util_RandomF() + 0.15)
     return 1;
   return 0;
@@ -7387,24 +7388,25 @@ int gm_AddToTreasury(int a) {
   o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STADTKASSE);
   return cm_SendMoveGoodsUnchecked(-1, o->objId, ai_TownSlot, a);
 }
-/* 0x50c520, the opinion of the character a of the character b (0x7f for oneself) */
+/* 0x50c520, the viewer's opinion of the subject, -127 .. 127 (0x7f for oneself) */
 
-int gm_Opinion(int a, int b) {
-  if (a == b)
+int gm_Opinion(int subject, int viewer) {
+  if (subject == viewer)
     return 0x7f;
-  return f3gmt_Relations_tbl[a][b];
+  return f3gmt_Relations_tbl[subject][viewer];
 }
 
 extern AISTORE gm_Offers_xx7[88];
-/* 0x50c550, how much the character a likes the character b, 0 .. 100 (100 for the same character, 50 when one of them is
-   none (0xffff)): the sum of the skill (gm_BuildingSkill) of a's own building, of the first kind 1 building when a's
-   office has the rate column 4, of the guild building 0x17 .. 0x1a of a's second office 0x1e .. 0x21 (unless it is
-   flagged), the stored relation a -> b (f3gmt_Relations_tbl, -127 .. 128 scaled to 0 .. 100), amt_Rating with the highest
-   level of the kind '!' types among a's buildings (up to 3), the goods a holds that suit b's office level (1 .. 3:
-   0x155 / 0x15d x 10, 4 .. 7: 0x157 x 10, 0x15f x 8, 8 .. 9: 0x159 / 0x165 x 7, 0x166 x 15), with the good 0x2b6
-   +5 when b holds an office and +5 for b's privileges 0x3e00, the good 0x16b x 7 when b sits in a building of a,
-   minus 3 per step of the counters bits 14 .. 16 (when the sexes differ) and 23 .. 24 of a's v02c */
-float gm_Liking(unsigned a, unsigned b, int c) {
+/* 0x50c550, how much the viewer likes the subject (character ids), 0 .. 100 (100 for the same character, 50 when one
+   of them is none (0xffff)): the sum of the skill (gm_BuildingSkill) of the subject's own building, of the first kind
+   1 building when the subject's office has the rate column 4, of the guild building 0x17 .. 0x1a of the subject's
+   second office 0x1e .. 0x21 (unless it is flagged), the viewer's opinion of the subject (f3gmt_Relations_tbl, -127 ..
+   128 scaled to 0 .. 100), amt_Rating with the highest level of the kind '!' types among the subject's buildings (up
+   to 3), the goods the subject holds that suit the viewer's office level (1 .. 3: 0x155 / 0x15d x 10, 4 .. 7: 0x157 x
+   10, 0x15f x 8, 8 .. 9: 0x159 / 0x165 x 7, 0x166 x 15), with the good 0x2b6 +5 when the viewer holds an office and
+   +5 for the viewer's privileges 0x3e00, the good 0x16b x 7 when the viewer works in a building of the subject, minus
+   3 per step of the subject's ailments bits 14 .. 16 (when the sexes differ) and 23 .. 24 */
+float gm_Liking(unsigned subject, unsigned viewer, int c) {
   float sum = 0.0f;
   int g;
   unsigned best;
@@ -7415,23 +7417,23 @@ float gm_Liking(unsigned a, unsigned b, int c) {
   AIBTYPE *t;
   AMTKIND kind;
 
-  if (a == b)
+  if (subject == viewer)
     return 100.0f;
-  if (a == 0xffff || b == 0xffff)
+  if (subject == 0xffff || viewer == 0xffff)
     return 50.0f;
-  if (ai_Chars[a].residence != 0)
-    sum = (float)gm_BuildingSkill(ai_Chars[a].residence, 4, 1);
-  if (ai_Chars[a].officeKind != 0) {
-    amt_GetKind(ai_Chars[a].officeKind, &kind);
+  if (ai_Chars[subject].residence != 0)
+    sum = (float)gm_BuildingSkill(ai_Chars[subject].residence, 4, 1);
+  if (ai_Chars[subject].officeKind != 0) {
+    amt_GetKind(ai_Chars[subject].officeKind, &kind);
     if (kind.col == 4) {
       bp = gm_FirstBuilding(1);
       if (bp != 0)
         sum += (float)gm_BuildingSkill(bp, 4, 1);
     }
   }
-  if (ai_Chars[a].secondOffice >= 0x1e && ai_Chars[a].secondOffice <= 0x21) {
+  if (ai_Chars[subject].secondOffice >= 0x1e && ai_Chars[subject].secondOffice <= 0x21) {
     g = 0;
-    switch (ai_Chars[a].secondOffice) {
+    switch (ai_Chars[subject].secondOffice) {
     case 0x1f:
       g = 0x18;
       break;
@@ -7449,14 +7451,14 @@ float gm_Liking(unsigned a, unsigned b, int c) {
     if (bp != 0 && (bp->marks & AIBLD_FL_UNBUILT) == 0)
       sum += (float)gm_BuildingSkill(bp, 4, 1);
   }
-  rel = (f3gmt_Relations_tbl[a][b] + 0x7f) *
+  rel = (f3gmt_Relations_tbl[subject][viewer] + 0x7f) *
         0.003921569f; /* the relation -127 .. 128 as 0 .. 1 */
   sum += rel * 100.0f;
   bp = ai_Buildings;
   i = 0;
   best = 0;
   for (; i < 0x100; i++, bp++) {
-    if (bp->type != 0 && bp->owner == ai_Chars[a].id) {
+    if (bp->type != 0 && bp->owner == ai_Chars[subject].id) {
       t = &ai_BTypesPtr[bp->type];
       if (t->kind == gt_STATUE && t->level > best)
         best = t->level;
@@ -7464,32 +7466,32 @@ float gm_Liking(unsigned a, unsigned b, int c) {
         break;
     }
   }
-  sum += amt_Rating(&ai_Chars[a], &ai_Chars[b], best, c);
-  if (ai_Chars[b].officeKind != 0) {
-    amt_GetKind(ai_Chars[b].officeKind, &kind);
+  sum += amt_Rating(&ai_Chars[subject], &ai_Chars[viewer], best, c);
+  if (ai_Chars[viewer].officeKind != 0) {
+    amt_GetKind(ai_Chars[viewer].officeKind, &kind);
     if (kind.level > 0 && kind.level < 4) {
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_SILBERRING) * 10.0f;
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_KAMM) * 10.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_SILBERRING) * 10.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_KAMM) * 10.0f;
     } else if (kind.level > 3 && kind.level < 8) {
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_SILBERKETTE) * 10.0f;
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_STAB_DES_EDELMANNS) * 8.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_SILBERKETTE) * 10.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_STAB_DES_EDELMANNS) * 8.0f;
     } else if (kind.level > 7 && kind.level < 10) {
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_GOLDKETTE) * 7.0f;
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_DIAMANT) * 7.0f;
-      sum += (float)ai_InventoryHas(&ai_Chars[a], ob_GLUECKSSTEIN) * 15.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_GOLDKETTE) * 7.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_DIAMANT) * 7.0f;
+      sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_GLUECKSSTEIN) * 15.0f;
     }
   }
-  if (ai_InventoryHas(&ai_Chars[a], ob_GOLDGEWIRKTE_SCHAERPE) != 0) {
-    if (ai_Chars[b].officeKind != 0)
+  if (ai_InventoryHas(&ai_Chars[subject], ob_GOLDGEWIRKTE_SCHAERPE) != 0) {
+    if (ai_Chars[viewer].officeKind != 0)
       sum += 5.0f;
-    if ((ai_Chars[b].flags1cc & 0x3e00) != 0)
+    if ((ai_Chars[viewer].flags1cc & 0x3e00) != 0)
       sum += 5.0f;
   }
-  if (ai_Chars[b].workplace != 0 && ai_Chars[b].workplace->owner == a)
-    sum += (float)ai_InventoryHas(&ai_Chars[a], ob_LAGERPLAN) * 7.0f;
-  flags = ai_Chars[a].ailments;
+  if (ai_Chars[viewer].workplace != 0 && ai_Chars[viewer].workplace->owner == subject)
+    sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_LAGERPLAN) * 7.0f;
+  flags = ai_Chars[subject].ailments;
   n = flags >> 14 & 7;
-  if (n != 0 && ai_Chars[a].sex != ai_Chars[b].sex)
+  if (n != 0 && ai_Chars[subject].sex != ai_Chars[viewer].sex)
     sum -= n * 3;
   n = flags >> 23 & 3;
   if (n != 0)
@@ -7525,16 +7527,16 @@ float gm_MeanLiking(int c, int n, int *ids) {
   }
   return 0.5f;
 }
-/* 0x50ca10, changes the relation of the character a to every character that has a profession (job at +0x166)
-   set, by the delta b (the donation: 8 given, -6 refused); the job byte of the 0x300 records is walked. The
-   original sent the two indexes as the message's netIds */
+/* 0x50ca10, changes the opinion every character that has a profession (job at +0x166) set has of the character
+   subject by delta (the donation: 8 given, -6 refused); the job byte of the 0x300 records is walked. The original
+   sent the two indexes as the message's netIds */
 
-void gm_ChangeRelationToJobs(unsigned short a, int b) {
+void gm_ChangeRelationToJobs(unsigned short subject, int delta) {
   int i;
 
   for (i = 0; i < AI_MAX_CHARS; i++)
     if (ai_Chars[i].officeKind != 0)
-      cm_SendRelations(ai_Chars[a].netId, ai_Chars[i].netId, b, 1);
+      cm_SendRelations(ai_Chars[subject].netId, ai_Chars[i].netId, delta, 1);
 }
 /* 0x50ca50, changes the state byte of the object id (fill at +0x12, how full a cart is) by d, not below 0, and
    sends the field delta (its debug text names it gm_ChangeObjektZustand) */

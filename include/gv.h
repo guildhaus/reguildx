@@ -347,7 +347,7 @@ int gv_Accuse(int i, int v, int a, int b, int obj); /* 0x4f2e30 */
 void gv_GraveyardTurn(struct AIBLD *o); /* 0x4f1de0 */
 int gv_LeasePrice(struct AICHAR *c, unsigned char care, int kind, int flag,
                   int *out);                          /* 0x4f2330 */
-int cm_SendRelations(int from, int to, int delta, int kind);     /* 0x4c4b00 */
+int cm_SendRelations(int subject, int viewer, int delta, int kind);     /* 0x4c4b00 */
 int gm_CharCurrency(struct AICHAR *c, signed char p); /* 0x509ee0 */
 
 int ord_MedicusOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f5070 */

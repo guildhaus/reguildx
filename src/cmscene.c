@@ -285,7 +285,7 @@ static struct {
    observers, and
    - every office with a deposition vote (amt_HasDeposalVote) is voted on (the "_ABSETZEN_*" voices, texts 0x12c4 .. 0x12d7):
      more yes than no deposes the holder (the host sends the office message 3), else the holder keeps it (message 1, or 4
-     without a holder); the members' relations to the holder change by their answers;
+     without a holder); the holder's opinion of each member changes by its answer;
    - every office open for applications (state 3, with applicants) is filled from its applicants (at most 4, AICHAR
      appliedOffice): a single one takes it, without voters one is drawn, else the members vote (texts 0x12d8 .. 0x12e5, a
      tie drawn with cm_CutRandom); the host sends the office message 1 for the winner.
@@ -1496,13 +1496,14 @@ static const CMTRIALLOG *cm_TrialLogOf(int party) {
    one; the request plan carries them as ids). The judge opens (texts 0x1491 / 0x1492), the accuser states the charge
    (0x1499), every group of crimes of the same law is read (gv_CrimeText, the guilt summed into the plan's score by the
    severity of the law record 0's value), the accused pleads (0x4e3830, mode 4: guilty or not; a confession lowers
-   the score by the liking of the accused for the judge). Without a plea of guilt and with more than two crimes and a sixth
+   the score by the judge's liking of the accused). Without a plea of guilt and with more than two crimes and a sixth
    participant the accused is tortured (mode 1: the accuser decides; mode 2 picks the instrument of the seven, mode 3 the
    accused's answer; the plan's roll decides whether he confesses: texts 0x14ca .. 0x1522, the torture chamber scene).
    Then the judge and the assessors vote (0x1528 .. 0x152e); with fewer than two votes for guilt the accused goes free,
    else the judge picks the sentence (mode 5, gv_CheckSentence / gv_PassSentence, texts 0x152f .. 0x1531). On the host the
    accuser, the judge and the assessors get the fees (cm_SendMoveGoodsUnchecked, a third of the plan's rating each) and
-   with the item 0x22e the accused's relations change. Every voice bank loaded is freed at the end. */
+   with the item 0x22e on the accused the judge's and the assessors' opinion of him falls and of the accuser rises.
+   Every voice bank loaded is freed at the end. */
 
 void cm_RunTrial(CMPARTY *m) {
   CRIME crime, other;
@@ -2086,11 +2087,12 @@ void cm_RunTrial(CMPARTY *m) {
    "cutscenes\folterwahl") before the timer slider runs out (cm_DialogTimer, 1500 ms); the answer goes to r->session.answer:
    0 the accused's plea (ids[1], text 0x14bc: 1 guilty; his worth as the amount), 1 the accuser on the torture (ids[0], 0x14cb),
    2 the accuser's pick of three instruments in random order (0x14db / 0x14dc with their prices by the two worths), 3 the
-   torturer's mercy (ids[5], 0x14e3; giving in raises his relation to the accuser by 0x23), 4 the vote of the judge or an
-   assessor (ids[2] .. ids[4], 0x1529 ..), 5 the judge's sentence of three by the plan's rank (0x1532 / 0x1533, the ones
-   gv_CheckSentence refuses disabled), 6 the accused's confession (0x1512). Without a click the default stays.
+   torturer's mercy (ids[5], 0x14e3; giving in raises the accused's opinion of him by 0x23), 4 the vote of the judge
+   or an assessor (ids[2] .. ids[4], 0x1529 ..), 5 the judge's sentence of three by the plan's rank (0x1532 / 0x1533,
+   the ones gv_CheckSentence refuses disabled), 6 the accused's confession (0x1512). Without a click the default stays.
    The port's: a dialog only, of the trial's shared run (cm_AskTrial): a click sets r->session.click, and the
-   torturer's mercy raises his relation at the run's end (cm_ResolveTrial), where the original sent it from here */
+   torturer's mercy raises the accused's opinion of him at the run's end (cm_ResolveTrial), where the original sent it
+   from here */
 
 void cm_TrialAskPlayer(CMMEMBERSTATE *r, void *ctx) {
   AIPLAN *m = ctx;
@@ -2282,7 +2284,8 @@ void cm_TrialAskPlayer(CMMEMBERSTATE *r, void *ctx) {
 /* 0x4de340, the trial's ask-AI callback (cm_RunTrial's scene party, scene kind 2; the plan m, the member's record r): when
    r->memberId is the one the plan asks, the character answers its mode 0 .. 6 by the decision functions 0x494020 ..
    0x4946c0 and the answer goes to r->session.answer (mode 0 the plea's amount into r->session.amount too).
-   The port's: the torturer's mercy raises his relation at the trial run's end (cm_ResolveTrial), not here */
+   The port's: the torturer's mercy raises the accused's opinion of him at the trial run's end (cm_ResolveTrial), not
+   here */
 
 void cm_TrialAskAI(CMMEMBERSTATE *r, void *ctx) {
   AIPLAN *m = ctx;

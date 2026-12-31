@@ -3904,7 +3904,8 @@ static void cm_FightRob(CMFIGHTEND *e, const CMPARTY *a, AIBLD *ca, AIOBJ *obj) 
   }
   cm_Outcome.endValue += v;
 }
-/* honour (the choice 0, the box's TXT_K_D4_EHRE): every guard (title groups 10 .. 12) gets the attacker's relation 6 */
+/* honour (the choice 0, the box's TXT_K_D4_EHRE): every guard's (title groups 10 .. 12) opinion of the attacker
+   rises by 6 */
 static void cm_FightHonour(void) {
   AICHAR *ch;
   int i, k;

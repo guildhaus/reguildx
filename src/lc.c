@@ -5281,7 +5281,7 @@ void ai_FeastContact(AIBLD *bld, AIOBJ *room) {
    the year stamped (cm_SendExSetHE 1) and waits for its slot. The second, enabled once a year (the event's
    loverAffairYear against the year of ai_Clock), picks a character in the amount menu (mode 0x20400, the gypsy
    filter, kind 6; title 0x1a5a), asks (0x1a5b) and, the player paying 2, sends the event with the year stamped
-   (cm_SendExSetHE 3), takes the 2 off the player's money and lowers the picked character's relation to her by 0x21
+   (cm_SendExSetHE 3), takes the 2 off the player's money and lowers her opinion of the picked character by 0x21
    (player: the player's record). The port's: both buttons are player commands (pcmd.h pcmd_LoverEnd,
    pcmd_LoverAffair) that set only the stage, the end, the year and the action points on arrival; the original sent
    the whole record, stamped first, which could undo a day's round its run had counted meanwhile. The relation goes

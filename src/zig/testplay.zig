@@ -220,8 +220,9 @@
 //!                                  the script waits up to 2 hours for such a building
 //!   DAMAGED <type>.<n> <value>     a check that sends nothing: issued while the condition of the building of any
 //!                                  owner (AIBLD.condition) is below the value, skipped otherwise (a riot's end)
-//!   OPINION <type>.<n> <value>     the player's opinion of each worker of his building (gm_ListWorkers' two job
-//!                                  ranks, as the round's wages take them) set to the value (cm_SendRelations)
+//!   OPINION <type>.<n> <value>     each worker's opinion of the player, the owner of his building (gm_ListWorkers'
+//!                                  two job ranks, as the round's wages take them), set to the value
+//!                                  (cm_SendRelations)
 //!   STAYED <type>.<n>              a check that sends nothing: issued while every worker of the last OPINION still
 //!                                  works in the building and no event 0x33 (he quits) or 0x34 (he steals) of the
 //!                                  building is pending, skipped otherwise (the round's quit roll, main.c
@@ -277,8 +278,8 @@
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
 //! waits for the year 7 - the difficulty (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff); a graveyard owner's haunting
 //! needs two raised dead, which a short run does not raise (am_grave.c ai_DecideGraveyardOwner0), his meeting a
-//! necromancer's tower (ai_DecideGraveyardOwner1), a graveyard worker's theft his owner's dislike, which a short run
-//! does not bring (he_grave.c he_RunGraveyardWorkers):
+//! necromancer's tower (ai_DecideGraveyardOwner1), a graveyard worker's theft his dislike of his owner, which a short
+//! run does not bring (he_grave.c he_RunGraveyardWorkers):
 //!
 //!   KIDNAP <type>.<n> <type>.<n> <k>  the kidnapping 0x3c of the second building's owner from it by the first
 //!                                  building (of any owner, a thieves' guild with its prison and no hostage) with up
@@ -301,7 +302,7 @@
 //!                                  building, its fog of the radius and the kind (0 .. 2) bringing diseases around it
 //!                                  four times, half an hour apart
 //!   THEFT <type>.<n>               the theft 0x94 by one of the people of the graveyard (of any owner), the first
-//!                                  without a job, else the first but its owner: the owner's opinion of him set to -50
+//!                                  without a job, else the first but its owner: his opinion of the owner set to -50
 //!                                  (at which the graveyard workers' event sends the theft's message by a draw), then
 //!                                  that message to the owner: a piece of a good of the graveyard's store is lost
 //!   RAISE <type>.<n>               the raising 0x62 of the first dead in the graves of the graveyard (of any owner),
@@ -387,7 +388,7 @@
 //!                                  player character (as INSULT's), whose trial ends refused; skipped while the
 //!                                  player accuses in a trial
 //!   CAROUSAL <type>.<n> <amount>   the carousal 0x38 at the mine, forest or quarry of any owner for the amount in the
-//!                                  player's currency: four hours later the player likes its workers better
+//!                                  player's currency: four hours later its workers like the player better
 //!   HEAL <type>.<n> <k>            the healing 0x6c of the k-th worker of the player's building in it (the training
 //!                                  window's healing row): he leaves his job until he is healed
 //!   SHOW <k>                       the show 0xa1 of the first gypsy camp of any owner with up to k (1 .. 4) of its

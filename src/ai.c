@@ -171,11 +171,11 @@ int ai_WorksForMaster(AICHAR *c) {
   return 1;
 }
 /* 0x47ddf0, the family feud's step of an office holder or a computer player c: without a rival it picks the character
-   that likes it least and, when that one's dislike runs deep enough, begins a feud with it (the warning news); the
-   feud steps on to war past step 3 (actionMask = warActionMask, the war news), at war by each action c carries out
-   (ai_ExecuteAction), ends early once the rival's memory of c outweighs its memory at the start, cools down from
-   feudLength on and is over past feudLength + 5 or when either side no longer qualifies (actionMask 1, the peace news).
-   Returns the rival at war, else 0 */
+   c remembers worst (and likes below 34) and, when c's dislike of that one runs deep enough, begins a feud with it
+   (the warning news); the feud steps on to war past step 3 (actionMask = warActionMask, the war news), at war by each
+   action c carries out (ai_ExecuteAction), ends early once c's memory of the rival outweighs its memory at the start,
+   cools down from feudLength on and is over past feudLength + 5 or when either side no longer qualifies (actionMask 1,
+   the peace news). Returns the rival at war, else 0 */
 
 AICHAR *ai_StepFeud(AICHAR *c) {
   AICHAR *o, *p;
@@ -273,7 +273,7 @@ AICHAR *ai_StepFeud(AICHAR *c) {
     cm_SendFieldDeltas();
     p = 0;
   } else if (k == 2) {
-    /* the rival remembers the character well again: the feud jumps to its end */
+    /* the character remembers the rival well again: the feud jumps to its end */
     unsigned char a;
 
     a = c->feudLength + 1;
@@ -1375,9 +1375,9 @@ check:
    staff, slots, capacity, upgrade and thieves; then, at most once in the hours past 6 whose (netId + hour) is a
    multiple of 3 (flags1b4 0x20 marks it, cleared outside them), it counts his idle guards (title, no job, standing
    in his building) and, when at least half are free, picks one of: an attack (ai_CalcAngriff), a patrol in the
-   town (message 0x43 to the best-rated grid cell's building of kind 6 he likes best, up to four guards), a check of
-   a workshop there (message 100, one guard) or a patrol of the surroundings (message 0x65 to one of the eight
-   ai_AmbushSpots, up to six guards, at least two) */
+   town (message 0x43 to the best-rated grid cell's building of kind 6 whose owner thinks best of him, up to four
+   guards), a check of a workshop there (message 100, one guard) or a patrol of the surroundings (message 0x65 to one
+   of the eight ai_AmbushSpots, up to six guards, at least two) */
 
 void ai_CalcMeisterWache(AICHAR *ch) {
   AIOBJ *b, *o;
@@ -1456,7 +1456,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       r = 0;
   }
   if (r == 0) {
-    /* a patrol in the town: the best-rated grid cell, there the building of kind 6 whose owner he likes best */
+    /* a patrol in the town: the best-rated grid cell, there the building of kind 6 whose owner thinks best of him */
     sprintf(buf,
             "ai_CalcMeisterWache(): Meister %s m\xf6"
             "chte in der Stadt patroullieren",
@@ -1517,7 +1517,8 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     r = 2;
   }
   if (r == 1) {
-    /* a check of a workshop: as the town patrol, but the building he likes least (one not flagged 1) */
+    /* a check of a workshop: as the town patrol, but the building whose owner thinks least of him (one not
+       flagged 1) */
     name = ch->first;
     sprintf(buf,
             "ai_CalcMeisterWache(): Meister %s m\xf6"

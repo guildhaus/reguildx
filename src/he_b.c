@@ -249,10 +249,10 @@ void he_AllocExtraction(HEEVENT *e) {
    (extraction.building) every character on the event leaves the group and the event is freed. The building's owner
    counts unless it is the player's character. Stage 0 goes to 1. Stage 1 goes to 2 when no workers are left (the
    rank1Count / rank2Count); else the factor is 1 + 0.01 * the building's skill (gm_BuildingSkill); every 60 minutes
-   (extraction.minutes) the owner sends his relations to the eight characters ids[] (2 - treatment, unless it is 2) and
-   the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since workClock add to the counter. While the due clock is
-   past, the work left extraction.unitLeft loses the work minutes since workClock times (2 * rank1Count + rank2Count)
-   times (factor + rate); a used-up unit takes the next batch of the goods (at most the goods' batch) from
+   (extraction.minutes) the opinion the eight characters ids[] have of the owner changes by 2 - treatment (unless it is
+   2) and the rate becomes (gm_MeanLiking - 0.5) * 0.25; the minutes since workClock add to the counter. While the due
+   clock is past, the work left extraction.unitLeft loses the work minutes since workClock times (2 * rank1Count +
+   rank2Count) times (factor + rate); a used-up unit takes the next batch of the goods (at most the goods' batch) from
    extraction.source to extraction.store and adds the goods' work time, until it is positive; without the goods left the
    owner gets the news 0x1bb7 ("_NACHRICHTEN_HS_07"), the characters leave the group and the event is freed; workClock
    takes the due clock, which moves 5 seconds on. Stage 2 goes back to 1 while workers are left, else the characters
@@ -369,7 +369,11 @@ void he_RunExtraction(HEEVENT *ev) {
     return;
   }
 }
-/* 0x5690c0, the allocation handler of the production event ("he_AllocProduktion()"): the building (0xbc) and the good (0xac) are taken; both clocks (0x52 / 0x60) are the start clock (0x44), the amount (0xb4 / 0xb8) is the good's work time (its record's 0x22), due 1 unit later; the state 0xc4 = -1 and 0xc8 = 0; every character whose job (0x17c) is this event moves to the building's group; the rate 0xcc = (the owner's mean liking - 0.5) * 0.25 and 0xd4 = 1.0; an unset owner (chr 0xffff) with a found building prints the debug text */
+/* 0x5690c0, the allocation handler of the production event ("he_AllocProduktion()"): the building (0xbc) and the good
+   (0xac) are taken; both clocks (0x52 / 0x60) are the start clock (0x44), the amount (0xb4 / 0xb8) is the good's work
+   time (its record's 0x22), due 1 unit later; the state 0xc4 = -1 and 0xc8 = 0; every character whose job (0x17c) is
+   this event moves to the building's group; the rate 0xcc = (the workers' mean liking of the owner - 0.5) * 0.25 and
+   0xd4 = 1.0; an unset owner (chr 0xffff) with a found building prints the debug text */
 
 void he_AllocProduktion(HEEVENT *ev) {
   HEEVENT *p = ev;
@@ -429,21 +433,22 @@ static void he_DropNewsOf(int from) {
     }
 }
 
-/* 0x569210, the run handler of the production event (he_AllocProduktion; "he_RunProduktion()"): without a character
-   it frees itself (the debug text names the building). Stage 1 goes to 2 when no workers are left (rank1Count /
+/* 0x569210, the run handler of the production event (he_AllocProduktion; "he_RunProduktion()"): without a character it
+   frees itself (the debug text names the building). Stage 1 goes to 2 when no workers are left (rank1Count /
    rank2Count). A make message sent (slot) is waited for; once it failed (state 2) and a worker is on the event, the
    master is not away (flags1b4 bit 1) and no shortage was reported yet, the owner of kind 6 / 7 gets the news why: the
-   store holds the good and has no room for it (0x1bb3, "_NACHRICHTEN_HS_04"), no room at all (0x1bb4, "_HS_05") or
-   the inputs were missing (0x1bb2, the shortage news of the building type, cm_TxStates_tbl kind 8); the smoke stops.
+   store holds the good and has no room for it (0x1bb3, "_NACHRICHTEN_HS_04"), no room at all (0x1bb4, "_HS_05") or the
+   inputs were missing (0x1bb2, the shortage news of the building type, cm_TxStates_tbl kind 8); the smoke stops.
    Without a pending message the work runs: the factor is 1 + 0.01 * the building's skill, plus the master's skill
-   skills[1] / 1008 for an owner of kind 6 / 7, halved with flag 0x20 and the item 0x178; every 60 minutes the owner sends
-   his relations to the workers ids[], their mean factor (health, skill for the titles 0x1b / 0x1c, the place factor,
-   x 1.25 with the item 0x2ba; x 0.9 with an event 0x9f) and the liking rate are taken anew. While the due clock is
-   past and the store (kind 0x2a / 0x116) has the inputs (AIGOOD.in / need) and room, the work minutes times
-   (1.3 * rank1Count + rank2Count) times the rate wear the amount down; every work time used up makes one unit
-   (cm_SendMakeGoods); without units and the good no longer in the store, the good is ordered (cm_SendExSellObject).
-   A shortage reports as above (once), stops the smoke and waits 5 minutes. Stage 2 goes back to 1 while workers are
-   left, else the workers leave the building's group, the smoke stops and the event is freed; -1 / -2 free it */
+   skills[1] / 1008 for an owner of kind 6 / 7, halved with flag 0x20 and the item 0x178; every 60 minutes the opinion
+   the workers ids[] have of the owner changes by 2 - treatment, their mean factor (health, skill for the titles 0x1b /
+   0x1c, the place factor, x 1.25 with the item 0x2ba; x 0.9 with an event 0x9f) and the liking rate are taken anew.
+   While the due clock is past and the store (kind 0x2a / 0x116) has the inputs (AIGOOD.in / need) and room, the work
+   minutes times (1.3 * rank1Count + rank2Count) times the rate wear the amount down; every work time used up makes one
+   unit (cm_SendMakeGoods); without units and the good no longer in the store, the good is ordered
+   (cm_SendExSellObject). A shortage reports as above (once), stops the smoke and waits 5 minutes. Stage 2 goes back to
+   1 while workers are left, else the workers leave the building's group, the smoke stops and the event is freed; -1 /
+   -2 free it */
 void he_RunProduktion(HEEVENT *ev) {
   HEEVENT *p = ev;
   AIBLD *bld;

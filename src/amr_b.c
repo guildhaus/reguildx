@@ -604,7 +604,9 @@ int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   cm_SendLongMessage(&m);
   return 5;
 }
-/* 0x496b10, evaluate: without an office application, the least liked (gm_Liking) of the three characters +0xb4 / +0xb8 / +0xbc of the character's event 0x2c (no judge at +0xb4) becomes the target (o1 kind 7) and the action's weights count against the moods; no such event or office kind 0xd: the guilt or mood weights */
+/* 0x496b10, evaluate: without an office application, of the three characters +0xb4 / +0xb8 / +0xbc of the
+   character's event 0x2c (no judge at +0xb4) the one that likes p least (gm_Liking) becomes the target (o1 kind 7)
+   and the action's weights count against the moods; no such event or office kind 0xd: the guilt or mood weights */
 
 int ai_EvalLeastLikedOfEvent(float *a, float *b, int i, AICHAR *p, int f,
                              AIARG *o1, AIARG *o2) {
@@ -4953,7 +4955,7 @@ int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2) {
 }
 /* 0x49f850, decide callback of "Stammtisch" (0x35), the regulars' table: finds up to four kind-0x37 buildings
    of other owners with a table object 0x12d (AIOBJ.seats). A member of one ('leav' it): alone there 1 in 4, else
-   when its mean liking of the others / 100 is above 0.666 and a random + 1/6 stays below it; not a member:
+   when the others' mean liking of it / 100 is above 0.666 and a random + 1/6 stays below it; not a member:
    'join' a table with a free seat 1 in 4 (o2 = its owner); 'noop' (kind 0) otherwise */
 
 int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
@@ -5268,9 +5270,9 @@ int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
   }
   return 0;
 }
-/* 0x4a0240, the character p likes least among its rivals: without an office the holders of an office whose
+/* 0x4a0240, the one among p's rivals that likes p least: without an office the holders of an office whose
    kind (of p's previous office) has level <= 1; with one the other applicants for its applied office (kept
-   only when the liking stays <= 8 * applicants + 52); else a partner-chain pick (0xc00, 25.0) */
+   only when that one's liking of p stays <= 8 * applicants + 52); else a partner-chain pick (0xc00, 25.0) */
 
 AICHAR *ai_PickLeastLikedRival(AICHAR *p) {
   AICHAR *best = 0;
@@ -5332,7 +5334,7 @@ AICHAR *ai_PickLeastLikedRival(AICHAR *p) {
   }
   return best;
 }
-/* 0x4a0410, an office column (1..6) whose three or more holders p likes on average below 66, else 0: the order
+/* 0x4a0410, an office column (1..6) whose three or more holders like p on average below 66, else 0: the order
    runs up (level 1..3 of p's applied / held / previous office kind), from 5 (4..6) or down (7..9), then each
    half is shuffled six times */
 

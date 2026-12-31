@@ -274,7 +274,7 @@ float gm_JobCost(struct AICHAR *c, int k, int a, int b); /* 0x50cd40 */
 struct AIOBJ *gm_QueryNext(void);                        /* 0x4ffcc0 */
 int gm_OwnerWorth(struct AIBLD *b, int flag);            /* 0x509c80 */
 struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *c);         /* 0x506430 */
-int gm_Opinion(int a, int b);                            /* 0x50c520 */
+int gm_Opinion(int subject, int viewer);                          /* 0x50c520 */
 extern int f3gmt_NOffers_cnt;                                   /* 0x7e3f3c */
 float gm_ObjectValue(int n);                             /* 0x5086b0 */
 int gm_ListStock(struct AIOBJ *l, int id);               /* 0x50ab50 */
@@ -307,7 +307,7 @@ int gm_CharCash(struct AICHAR *c);                 /* 0x509e60 */
 int gm_StallValue(struct AIBLD *b);                 /* 0x509f80 */
 float gm_GoodsPrice(unsigned id, unsigned char p);      /* 0x5089c0 */
 float gm_ItemPrice(int item, unsigned char n);          /* 0x5087f0 */
-float gm_Liking(unsigned a, unsigned b, int c);         /* 0x50c550 */
+float gm_Liking(unsigned subject, unsigned viewer, int c);         /* 0x50c550 */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o);    /* 0x50aaf0 */
 extern int ai_GameFlags;                                /* 0x6f23f8 */ /* GAME_* */
 /* ai_GameFlags, the kind of game the main menu started (main_GameLoop sets it up by them) */
@@ -371,7 +371,7 @@ int gm_GetDisease(int n, struct GMDISEASE *out); /* 0x5051d0 */
 struct AIBLD;
 int gm_TakeChurchCollection(struct AIBLD *b, GMCOLLECTION *out); /* 0x4fae50 */
 int gm_JobSlots(int job, int *a, int *b);             /* 0x504100 */
-int gm_LikingChance(int a, int b, int c, int d);      /* 0x50b290 */
+int gm_LikingChance(int subject, int viewer, int c, int d);      /* 0x50b290 */
 struct AICHAR;
 int gm_MayRemoveChar(struct AICHAR *c);    /* 0x5075c0 */
 int gm_TheaterLevel(struct AIBLD *b); /* 0x50d060 */

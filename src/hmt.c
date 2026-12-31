@@ -105,7 +105,8 @@ int hmt_GetPrice(AICHAR *p) {
   return 0;
 }
 /* 0x4ac2f0, applies record k to character p (message to the player d): kind 0 (ids 0..4) raises skill id by
-   8..15, at most to 252; kind 1 sends a message from every other character whose class (0x504ad0) is id */
+   8..15, at most to 252; kind 1 raises the opinion every other character whose class (0x504ad0) is id has of p by
+   3..6 */
 
 void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k) {
   const HMTSONG *e;
@@ -527,7 +528,7 @@ void hmt_Election(void) {
    message, so the election is set in place, as the message's arrival set it on every machine */
 
 void hmt_SendElectionMessage(int v) { hmt_SetPendingElection(v); }
-/* 0x4ad3e0, the election score of candidate c for the office of obj: relation to obj's holder (0x50c550, * 0.01,
+/* 0x4ad3e0, the election score of candidate c for the office of obj: obj's liking of c (0x50c550, * 0.01,
    twice if `twice`), (age byte + 1) * 0.1 * 2, and the two titles (0x166 / 0x167) weighted against title 0x1b */
 
 float hmt_Score(AICHAR *c, AICHAR *obj, int type, int twice) {

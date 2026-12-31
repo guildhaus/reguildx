@@ -1034,8 +1034,8 @@ void gm_ShiftLoyalty(void);                                  /* 0x4fb0e0 */
 
 /* 0x4fa580, the upkeep of the characters: rate = gm_PlayerFactor (0xe - the decision 5's value, the own player); for
    every character in use of the kind 0 with a home (residence): in debt (gm_CharCash negative), one without a
-   building or partner whose debt is above twice the rate loses 5000 health, one with a building lowers its relation
-   to the building's owner by 10; then a home of the building kind 1 pays the rate to the player's seat object
+   building or partner whose debt is above twice the rate loses 5000 health, one with a building thinks 10 worse of
+   the building's owner; then a home of the building kind 1 pays the rate to the player's seat object
    (gm_PlayerSeat (1)). Pumps the net after every 0x40 messages */
 void gm_CharacterUpkeep(void) {
   AIOBJ *seat;
@@ -2786,9 +2786,9 @@ void gm_MoveIntoHome(AICHAR *c, AIBLD *b) {
 /* 0x4fda70, finds the applicant the building o hires for the job (and, when title is not 0, the title): a
    character in use, not yet taken (flags1c8 0x2000), of kind 0 / 1, with the job, no building, of the sex the
    job / title needs (gm_SexForJob / gm_SexForTitle, 2 = either), with the title or none and grown up (w00a
-   not below adultAge) when a title is asked for, and one the master of o (its owner, 0xffff = none) does not
-   dislike (gm_Opinion above -30); marks it taken and returns it, 0 when there is none (or neither title nor
-   job is given) */
+   not below adultAge) when a title is asked for, and one that does not dislike the master of o (its owner, 0xffff
+   = none; the applicant's gm_Opinion of him above -30); marks it taken and returns it, 0 when there is none (or
+   neither title nor job is given) */
 
 AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   int i, sex;

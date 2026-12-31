@@ -101,26 +101,28 @@ void amt_InitTable(void) {
   amt_Offices[40].kind = 38;
   amt_Offices[41].kind = 39;
 }
-/* 0x4e5e50, the rating of the character a (+0x164 / +0x166 the office rank and party bytes) as seen by b: the float tables 0x5edc90 (15 rows of 10: an int id, 9
-   columns) and 0x5edef0 (5 rows, an int status key, 9 columns) by the rank (amt_KindColumn, 1 .. 6: b's for 0x5edc90, a's for 0x5edef0) and the status bits +0x1cc (0x400 .. 0x2000, 0x200 give the keys
-   0x24 .. 0x27, 0x23); mode (>= 2: plus the absolute value of the entry, >= 3: plus 10.0); with flag the friendship value of amt_GetKind / 0x4f2720 is taken off
-   (a = b's party: added, times 0.75 while the decision record 2's current value is 2) */
+/* 0x4e5e50, the rating of the character subject (+0x164 / +0x166 the office rank and party bytes) as seen by viewer:
+   the float tables 0x5edc90 (15 rows of 10: an int id, 9 columns) and 0x5edef0 (5 rows, an int status key, 9 columns)
+   by the rank (amt_KindColumn, 1 .. 6: viewer's for 0x5edc90, subject's for 0x5edef0) and the status bits +0x1cc
+   (0x400 .. 0x2000, 0x200 give the keys 0x24 .. 0x27, 0x23); mode (>= 2: plus the absolute value of the entry, >= 3:
+   plus 10.0); with flag the friendship value of amt_GetKind / 0x4f2720 is taken off (subject of viewer's party: added,
+   times 0.75 while the decision record 2's current value is 2) */
 
-float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
+float amt_Rating(AICHAR *subject, AICHAR *viewer, int mode, int flag) {
   float r, fl;
   struct {
-    AMTKIND kind; /* b's kind of office (amt_GetKind) */
+    AMTKIND kind; /* viewer's kind of office (amt_GetKind) */
     AIDEC
     dec; /* the decision record 2: its cur == 2 scales the friendship value */
   } rec;
   int k, i, key, akey, n;
   unsigned int f2;
 
-  k = amt_KindColumn(b->officeKind);
+  k = amt_KindColumn(viewer->officeKind);
   r = 0.0f;
   if (k > 0 && k < 7) {
     for (i = 0; i < 15; i++) {
-      if (gm_TitleGroup(a->professionTitle) == amt_TabA[i].id) {
+      if (gm_TitleGroup(subject->professionTitle) == amt_TabA[i].id) {
         r = amt_TabA[i].col[k];
         if ((unsigned int)mode >= 2)
           r = r + (float)abs((int)amt_TabA[i].col[k]);
@@ -128,7 +130,7 @@ float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
       }
     }
   }
-  f2 = b->flags1cc;
+  f2 = viewer->flags1cc;
   if (f2 & 0x1000)
     key = 0x26;
   else if (f2 & 0x2000)
@@ -140,8 +142,8 @@ float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
   else
     key = (f2 & 0x200) ? 0x23 : 0;
   if (key != 0) {
-    /* a's own status key: only an a without one gets b's entry from amt_TabB */
-    f2 = a->flags1cc;
+    /* subject's own status key: only a subject without one gets viewer's entry from amt_TabB */
+    f2 = subject->flags1cc;
     if (f2 & 0x1000)
       akey = 0x26;
     else if (f2 & 0x2000)
@@ -155,7 +157,7 @@ float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
     if (akey == 0) {
       for (n = 0; n < 5; n++) {
         if (amt_TabB[n].id == key) {
-          r = r + amt_TabB[n].col[amt_KindColumn(a->officeKind)];
+          r = r + amt_TabB[n].col[amt_KindColumn(subject->officeKind)];
           break;
         }
       }
@@ -164,12 +166,12 @@ float amt_Rating(AICHAR *a, AICHAR *b, int mode, int flag) {
       r = r + 10.0f;
   }
   if (flag != 0) {
-    amt_GetKind(b->officeKind, &rec.kind);
+    amt_GetKind(viewer->officeKind, &rec.kind);
     gv_GetTableRecord(2, &rec.dec);
     fl = rec.kind.friendship;
     if (rec.dec.cur == 2)
       fl = fl * 0.75f;
-    if (a->faith == b->faith)
+    if (subject->faith == viewer->faith)
       return fl + r;
     if (mode == 0)
       return r - fl;
@@ -2535,13 +2537,14 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
   }
   return 0;
 }
-/* 0x4e9a00, executes the guild-house gift message m (kind 2, +4 the object id, +8 the goods amount) of the character c: when the object's
-   owner (+0x27) is not c and not -1, c's gift (the skill 4 of c, times a random factor 1 .. 2, times 15, plus 5, times 2.55) costs every
-   character at the object (the +0x16c pointer, the owner itself skipped) that many relations points (cm_SendRelations), the amount m->b
-   leaves c (cm_SendMoveGoodsUnchecked) and m->b / count + 0x20 goes back to each of them; c pays 5 money and uses its power flag
-   0x8000000, the owner gets the text 0x1663 as a quick jump, every player character the text 0x1662 (channel 0x5fd) and c the text 0x1661
-   as a message box. Returns 1 when done, 0 for another message, a missing object or its own / no owner. The port's:
-   the news by inPlace (amt_Notice, amt_NoticeQuickjump) */
+/* 0x4e9a00, executes the guild-house gift message m (kind 2, +4 the object id, +8 the goods amount) of the character
+   c: when the object's owner (+0x27) is not c and not -1, c's gift (the skill 4 of c, times a random factor 1 .. 2,
+   times 15, plus 5, times 2.55) lowers the opinion every character at the object (the +0x16c pointer, the owner itself
+   skipped) has of the owner by that many points (cm_SendRelations), the amount m->b leaves c
+   (cm_SendMoveGoodsUnchecked) and m->b / count + 0x20 goes back to each of them; c pays 5 money and uses its power flag
+   0x8000000, the owner gets the text 0x1663 as a quick jump, every player character the text 0x1662 (channel 0x5fd)
+   and c the text 0x1661 as a message box. Returns 1 when done, 0 for another message, a missing object or its own / no
+   owner. The port's: the news by inPlace (amt_Notice, amt_NoticeQuickjump) */
 
 int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
   AIBLD *o;

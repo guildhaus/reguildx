@@ -1397,7 +1397,7 @@ void gv_CheckRankUps(void) {
     gv_CheckRankUp(i);
 }
 /* 0x4f4d30, the price of the evidence of the crime id offered by the character seller (the 'dunkle ecke' shops,
-   ai_DecideBuyDunkleEcke): (liking of the culprit for the seller * 0.005 + 0.5) * (the culprit's level gm_CharLevel + the
+   ai_DecideBuyDunkleEcke): (the seller's liking of the culprit * 0.005 + 0.5) * (the culprit's level gm_CharLevel + the
    law's AIDEC.guilt) * 1600 into *price, the culprit's id into *culprit, the law into *law; 1 when the crime exists, its
    law carries guilt and the culprit exists, else 0 */
 

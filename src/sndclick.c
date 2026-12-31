@@ -67,7 +67,7 @@ void snd_PlaySelectedClick(void) {
   }
 }
 /* 0x4c2d20, now and then (40% of the calls) a comment of the selected workers (ai_SceneCharsEntries[0x20]) about
-   their favour with the player: the average gm_Liking favour over the selected workers selects the text
+   how much they like the player: their average liking of the player (gm_Liking) selects the text
    ("SCHLECHTE_GUNST" < 0x32, "MITTLERE_GUNST" < 0x4b, "GUTE_GUNST" above), spoken by the more numerous
    sex (w / m, the last selected woman / man), -5 (a neutral voice) when the preferred one is missing */
 
@@ -134,7 +134,7 @@ void snd_PlayFavourComment(void) {
   else if (f >= 2)
     snd_PlayVoice(m, snd_VoiceBankOrders, "GUTE_GUNST", -1);
 }
-/* 0x4c2f30, plays the greeting of the character a's building: the player's favour for the building's owner
+/* 0x4c2f30, plays the greeting of the character a's building: the building owner's liking of the player
    (gm_Liking / 33) picks "_SCHLECHTE_GUNST" (0), "_MITTLERE_GUNST" (1) or "_GUTE_GUNST" (2 and up); with the
    building's goods list empty (AIGOODSLIST.count 0) the variation is 3, else the random r. a is the character's
    scene record (CHARACTER). */

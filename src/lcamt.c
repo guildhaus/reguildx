@@ -390,8 +390,8 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
    (clickable with the character as its user record when the filter passes it, ai_PassesPartnerFilter), and for a
    character: the family picture (AICHAR.crestPicture) of the kinds 5 .. 7, the portrait, the four icons in the
    corners, the title and name ("%s %1N7") and below it the office of kind 7 ("%s", the deputy office text) or the
-   name ("%1N5"); a character other than viewer and not of kind 6 gets the liking slider (gm_Liking of the viewer,
-   0 for kind 7); a viewer of kind 6 marks its partner with the picture 0x6d3; returns 0 */
+   name ("%1N5"); a character other than viewer and not of kind 6 gets the liking slider (how much it likes the
+   viewer, gm_Liking; 0 for kind 7); a viewer of kind 6 marks its partner with the picture 0x6d3; returns 0 */
 
 int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
                       LCAMOUNTROW *rows, AICHAR *viewer) {
@@ -735,10 +735,10 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
 }
 /* 0x5be3b0, one row of a special-amount list at (x, y) in the current window (872 B): the frame picture 0x5da; for
    a character the portrait, the corner icons of ai_AmountRowStatus, the title and name ("%s %1N7", only with titled
-   and a title) or the name ("%1N7") and below it "%1N5" in the font font, the liking slider of the player
-   (disabled; 0 for kind 7, none for kind 6), the frame clickable with the character as its user record when the
-   row is pickable, and the family picture (AICHAR.crestPicture) of the kinds 5 .. 7; a vacant row shows the picture
-   0x4fb; returns 0 */
+   and a title) or the name ("%1N7") and below it "%1N5" in the font font, the slider of the character's liking
+   of the player (disabled; 0 for kind 7, none for kind 6), the frame clickable with the character as its user
+   record when the row is pickable, and the family picture (AICHAR.crestPicture) of the kinds 5 .. 7; a vacant row
+   shows the picture 0x4fb; returns 0 */
 
 int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
                  int titled) {
@@ -797,11 +797,11 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
   return 0;
 }
 /* 0x5be720, one compact special-amount row at (x, y) in the current window (734 B, ai_AmountRow without the texts):
-   the frame picture 0x5da; for a character the portrait, the corner icons (ai_AmountRowStatus), the liking slider of
-   the player (disabled; 0 for kind 7, none for kind 6), the mark 0x6d3 right of the frame when the character is the
-   player's partner, the frame clickable with the character as its user record when the row is pickable, and the
-   family picture (AICHAR.crestPicture) of the kinds 5 .. 7 left of it; a vacant row shows the picture 0x4fb; win is
-   not read (the pictures go to d2_LastWindow); returns 0 */
+   the frame picture 0x5da; for a character the portrait, the corner icons (ai_AmountRowStatus), the slider of the
+   character's liking of the player (disabled; 0 for kind 7, none for kind 6), the mark 0x6d3 right of the frame
+   when the character is the player's partner, the frame clickable with the character as its user record when the
+   row is pickable, and the family picture (AICHAR.crestPicture) of the kinds 5 .. 7 left of it; a vacant row shows
+   the picture 0x4fb; win is not read (the pictures go to d2_LastWindow); returns 0 */
 
 int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
   int cx;
@@ -1161,11 +1161,11 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bf300, the fill of the special-amount window's friends tab (tab 1, 488 B): the characters other than me,
-   alive and of the kinds 2 .. 7 whom me likes at least 75 (gm_Liking) and who are not me's partner. With max 0 it
-   only counts them; else it clears max rows of rows and keeps the max best liked: a character liked more than the
-   last row takes it (LCAMOUNTROW.rec, x2c the liking) and bubbles up the list; the count (at most max) gets the
-   corner icons (ai_AmountRowStatus) and the partner filter filter (ai_PassesPartnerFilter, pickable); returns the
-   count */
+   alive and of the kinds 2 .. 7 who like me at least 75 (gm_Liking) and who are not me's partner. With max 0 it
+   only counts them; else it clears max rows of rows and keeps the max who like me most: a character liking me more
+   than the last row's takes it (LCAMOUNTROW.rec, x2c the liking) and bubbles up the list; the count (at most max)
+   gets the corner icons (ai_AmountRowStatus) and the partner filter filter (ai_PassesPartnerFilter, pickable);
+   returns the count */
 
 unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
@@ -1218,10 +1218,10 @@ unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bf4f0, the fill of the special-amount window's enemies tab (tab 2, 501 B): the characters other than me,
-   alive and of the kinds 2 .. 7 whom me likes at most 33 (gm_Liking), and me's partner (taken as liking 0). With
-   max 0 it only counts them; else it sets max rows of rows to the liking 100 and keeps the max least liked: a
-   character liked less than the last row takes it (LCAMOUNTROW.rec, x2c the liking) and bubbles up the list; the
-   count (at most max) gets the corner icons (ai_AmountRowStatus) and the partner filter filter
+   alive and of the kinds 2 .. 7 who like me at most 33 (gm_Liking), and me's partner (taken as liking 0). With
+   max 0 it only counts them; else it sets max rows of rows to the liking 100 and keeps the max who like me least: a
+   character liking me less than the last row's takes it (LCAMOUNTROW.rec, x2c the liking) and bubbles up the list;
+   the count (at most max) gets the corner icons (ai_AmountRowStatus) and the partner filter filter
    (ai_PassesPartnerFilter, pickable); returns the count */
 
 unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
@@ -3231,8 +3231,8 @@ int gm_IsUnderAge(unsigned short id);
    under age / not (gm_IsUnderAge), 0x2000 no model, 0x4000 not the kinds 5 .. 7, 0x8000 one of them, 0x800 an office,
    0x10000 an own building, 0x20000 / 0x20 not the power flags 0x800000 / 0x40000000, 0x80 the word +0x1f0 set,
    unless 0x40000 none of the flags1cc bits 0x3000; of the bits 0x100000 (kinds 6 / 7), 0x200000 (kind 5), 0x400000
-   (not 5, working for a master: ai_WorksForMaster) and 0x800000 (kind 0) one must hold. With cfg->liking me's
-   liking of id (gm_Liking) must lie in [likingMin, likingMax]. unused is never read */
+   (not 5, working for a master: ai_WorksForMaster) and 0x800000 (kind 0) one must hold. With cfg->liking id's
+   liking of me (gm_Liking) must lie in [likingMin, likingMax]. unused is never read */
 
 int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
                            int unused) {
@@ -4378,7 +4378,7 @@ int ai_MarriageTest(int idA, int idB) {
 /* 0x5c6620, the courtship rounds the suitor idA needs for idB (742 B; the netIds, 0 when either is not found):
    idB's standing is the larger of idB's worth (gm_GetWorth, at least 0) and half the worth of either parent
    (AICHAR.relatives[1] / [2]); a suitor worth less than that pays (standing - worth) / standing * 5 + 1, else 1;
-   to that come (100 - the liking of idA for idB) * 0.05 + 1, the age of idB clamped to 15 .. 30 as (1 - age / 15) * 4
+   to that come (100 - idB's liking of idA) * 0.05 + 1, the age of idB clamped to 15 .. 30 as (1 - age / 15) * 4
    + 1, and idB's five skills / 252 each. An order handler 0x10 of the suitor (ord_DispatchOrder) with the bit 2 set
    halves it; the result is clamped to 2 .. 15 */
 
@@ -6114,7 +6114,7 @@ int lc_DeposeOffice(AICHAR *me, AICHAR *owner, AICHAR *ch) {
    for kind 3, m->partner for kind 4; none or another kind: 0x60) has an office holder of the same office column
    (AMTKIND.col of owner's officeKind) removed ("absetzen"). The AI (not kind 6): the character m->target, its
    office found (amt_FindOffice) and of owner's column (else 0x60), is removed in the group "absetzen": its
-   candidates (amt_SendOfficeCandidates), owner's flag 0x200000 (powerFlags) and the relation to it -40: 0x10. A
+   candidates (amt_SendOfficeCandidates), owner's flag 0x200000 (powerFlags) and its opinion of me -40: 0x10. A
    player picks the character in the special-amount list of owner's column (mode 0x400, kind 6, the gypsy filter,
    option 3, leaving out me and, of a partner's ask, owner; the captions 0x1d98 / 0x1d99): an office in state 1 is
    removed as above with the relation -20, the flag's send and the group waited for; unless the group failed

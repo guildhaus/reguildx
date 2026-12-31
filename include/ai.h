@@ -337,7 +337,7 @@ int cm_SendMoveGoods(int from, int to, unsigned char town, int amount); /* 0x4c4
 int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town,
                         int price); /* 0x4c4880, cm.c */
 int cm_SendFieldDeltas(void);   /* 0x4c49a0, sends the message */
-int cm_SendRelations(int from, int to, int delta, int kind); /* 0x4c4b00 */
+int cm_SendRelations(int subject, int viewer, int delta, int kind); /* 0x4c4b00 */
 struct AIMSG;
 int cm_SendLongMessage(struct AIMSG *msg); /* 0x4c4b70 */
 struct AIWEAPON;
@@ -375,7 +375,7 @@ float gm_ItemPrice(int item, unsigned char n);       /* 0x5087f0 */
 float gm_GoodsPrice(unsigned id, unsigned char p);   /* 0x5089c0, a price */
 int gm_EquipmentValue(struct AIBLD *b, int condition);   /* 0x509b10 */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o); /* 0x50aaf0 */
-float gm_Liking(unsigned a, unsigned b, int c);      /* 0x50c550 */
+float gm_Liking(unsigned subject, unsigned viewer, int c);      /* 0x50c550 */
 struct HEEVENT *he_NextEvent(void);       /* 0x53e300, next of he_FindEvent */
 struct HEEVENT *he_FindEvent(int n, ...); /* 0x53e400, n (key, value) pairs */
 

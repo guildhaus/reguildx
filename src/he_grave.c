@@ -1776,7 +1776,7 @@ void he_AllocGraveyardWorkers(HEEVENT *e) {
    cycle over every graveyard building (gm_BuildQuery (1, 5, 0x1d)): -2 / -1 free the event. Stage 0, for each owned
    graveyard: its workers (the characters whose bld is it) are tested against 0.75 + 0.0025 * the building's skill
    0x15; one above it whose job is 4 / 0x8c / 0x8d and who is not player-led (flags1b4 bit 0) ends that job
-   (ai_EndCharExtra (.., 1)); one below it and above 0.5, without a job, whose owner's opinion of him beats
+   (ai_EndCharExtra (.., 1)); one below it and above 0.5, without a job, whose opinion of the owner beats
    -random(0x4a), gets the message 0x94 (to the event's character, from the building, arg[0] his netId). Stage 1, for
    each graveyard: its player-led workers of the job 0 / 4 / 0x8c / 0x8d other than the master
    (gm_FindCharacterByMaster) end their job (ai_EndCharExtra (.., 0)) above 0.75, or below it when the master is
@@ -1894,10 +1894,10 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
 /* tl:0x5615d0, the allocation handler of the events 0x24, 0x34, 0x54 and 0x94: the due clock is the start clock */
 void he_AllocDueIsStart(HEEVENT *ev) { ev->end = ev->start; }
 /* 0x572fd0, the run handler of the graveyard worker's theft 0x94 (he_RunGraveyardWorkers posts its message for a
-   worker without a job whose owner's opinion beat a random draw; arg[0], here HEEVENT.graveyardTheft.worker, is his
-   netId):
-   -2 / -1 free the event. Stage 0: a missing worker or one without a building ends it, and so does an owner's
-   opinion of him above -26. Else one object of the building's store (the object 0x2a, else 0x116 in its object
+   worker without a job whose opinion of the owner beat a random draw; arg[0], here HEEVENT.graveyardTheft.worker, is
+   his netId):
+   -2 / -1 free the event. Stage 0: a missing worker or one without a building ends it, and so does his opinion of
+   the owner above -26. Else one object of the building's store (the object 0x2a, else 0x116 in its object
    list) is picked at random and sold away (cm_SendExSellObject (-1, the store, its good, 1, ai_TownSlot, 0)), the
    player of the event is told (the text 0x414b with 0x229, the building and the good's name 0x9a8 + 2 * good, their
    order by the language; the voice "_NACHRICHTEN_FRIEDHOF_06", the quick jump to the building's main object), and

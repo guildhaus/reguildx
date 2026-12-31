@@ -676,7 +676,7 @@ void he_RunTrial(HEEVENT *e) {
   }
 }
 /* 0x543020, the alloc handler of the quarrel event 0x2e between the figures partner1 (+0xac) and partner2 (+0xb0):
-   re-posts the event in 0x30 units, takes 0x14 relation points of partner2 towards partner1, tells partner1 (news
+   re-posts the event in 0x30 units, lowers partner1's opinion of partner2 by 0x14, tells partner1 (news
    0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.residence) id of
    partner2, else of partner1. A gone partner ends it at once: fixes the original's bug, which posted the end and
    read on through the null pointer (0x54306c, 0x5430db).
@@ -771,7 +771,7 @@ static void he_DenounceWindow(HEEVENT *e) {
   snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_20", 0);
 }
 
-/* the judge r believes the denouncer q (the answer 0x1764 to q, the culprit p's relation to r drops by 20), or not
+/* the judge r believes the denouncer q (the answer 0x1764 to q, r's opinion of the culprit p drops by 20), or not
    (0x1765, q and r drop by 15 each way) */
 static void he_DenounceDecided(AICHAR *p, AICHAR *q, AICHAR *r, int believed) {
   char buf[0x100];
@@ -791,7 +791,7 @@ static void he_DenounceDecided(AICHAR *p, AICHAR *q, AICHAR *r, int believed) {
    a judge who is no player skips to stage 2. Stage 0 opens the window "Berufe\Messagebox_Meisterpruefung" (news
    0x5ec) with the text 0x1763 and the voice "_NACHRICHTEN_HS_20", due in a day. Stage 1 waits for the answer in that
    window (d2_ClickId 0: believed, 1: not) or for the due time (then stage 2). Stage 2 decides by chance
-   (gm_Mix(q, p, 4) + a random 0 .. 1 below 1: not believed). Believed: q hears 0x1764 and p's relation to r drops by
+   (gm_Mix(q, p, 4) + a random 0 .. 1 below 1: not believed). Believed: q hears 0x1764 and r's opinion of p drops by
    20; not: 0x1765 and q and r drop by 15 each way.
    The port's: a shared question (he.h HE_QUESTION_ASKING) to a human judge, its window he_DenounceWindow, its click
    the command event_answer; this handler runs in the events' region on every machine: the answer decides as the
@@ -1158,7 +1158,7 @@ void he_AllocPamphlet(HEEVENT *e) {
    clear) and once its last post is settled (exSlot -1 or cm_GetSlotState nonzero). Without its victim (pamphletVictim)
    it re-posts itself a minute later. Else one round visits up to 0x10 of the characters left (from pamphletNext,
    stepping pamphletStride mod 0x300): each living one (id not 0xffff, lifeState above 0) of a kind below 10 other than
-   the victim gets the relation change 1 - 10 * gm_Mix2(pamphletSkill, its skill 4) from him, doubled while the
+   the victim changes its opinion of the victim by 1 - 10 * gm_Mix2(pamphletSkill, its skill 4), doubled while the
    event's character holds the good 0x2c5. While pamphletUntil is later than now the next round is due in an hour,
    else the event is re-posted a minute later.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place */
@@ -2076,8 +2076,8 @@ void he_RunRaid(HEEVENT *e) {
    partner2 (b), its run handler 0x546ef0 the end: the event is due from now, stage 2. Unless it is started (opts 2)
    nothing more; with a or b gone, a already fighting (flags1c8 0x100) or b already fought (0x200) it ends in two
    minutes. With +0xb4 set (id3) it runs a day and a player b hears the news 0x1e18 (code -4); else it runs four
-   days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), a's
-   relation to b gets 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
+   days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), b's
+   opinion of a rises by 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
    random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag (the
    record's blackmailMarks) and cm_SendApDelta(a, code).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
@@ -2172,7 +2172,7 @@ HEEVENT *he_BlackmailOf(int netId) {
 }
 /* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocBlackmail): at stage 2
    (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200, he_ClearBlackmailMarks); with both
-   found the outcome id3 tells: 1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else a's relation to b
+   found the outcome id3 tells: 1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else b's opinion of a
    drops by 0x68 and b hears 0x1d5d, a player a hears 0x1d5c; the event ends in two minutes. Stage -1 / -2 (left)
    clears the flags (those the record still holds) and frees the event.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, its news
@@ -2280,7 +2280,7 @@ static void he_ClearInsultMarks(HEEVENT *e) {
    event ev it runs for): a player p hears the news 0x1d81 (0x1d68 + 1 for a q of sex 1) and both lose the flag
    0x400 (flags1c8, he_ClearInsultMarks); q's district (the district of its office, else a random 1 .. 3) loses
    9 + 8 * p's skill 4 + random(8) of its opinion of q (amt_ChangeDistrictOpinion, district 0 without an office),
-   p's relation to q drops by 0x14, and ev ends now. The port's: in the events' region on every machine, its draws
+   q's opinion of p drops by 0x14, and ev ends now. The port's: in the events' region on every machine, its draws
    from the events' stream, its sends and post in place, its news a notice */
 void he_DuelDeclined(HEEVENT *ev, AICHAR *p, AICHAR *q) {
   char text[0x400];
@@ -2388,7 +2388,7 @@ void he_RunDuelChallenge(HEEVENT *e) {
    both in a quarrel (the record's insultMarks). Else b answers by
    itself: with util_RandomF() + gm_Mix(b, a, 3) of 1 or more it challenges (both in a quarrel, a player a hears the
    duel intro news 0x1d83) -> 2; below, it declines as he_DuelDeclined does (a hears 0x1d81, b's district's opinion
-   and b's relation to a drop) and the event ends in two minutes.
+   and a's opinion of b drop) and the event ends in two minutes.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place, the challenge 0x46 made in place, its news
    notices */
@@ -2623,7 +2623,7 @@ void he_AllocIntimidate(HEEVENT *e) {
   cm_SendExSetHE(0, e);
 }
 
-void gm_ChangeRelationToJobs(unsigned short a, int b);
+void gm_ChangeRelationToJobs(unsigned short subject, int delta);
 void ai_PlagueNews(void);
 /* clang-format off */
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);  /* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home building through a register (push edi) */
@@ -2753,7 +2753,8 @@ void he_RunTownFestival(HEEVENT *ev) {
 /* the share of his worth the donation 0x54 asks of its human (the original's 0.03f) and the investment 0x55 (0.05f) */
 #define HE_DONATION_SHARE 0.03f
 #define HE_INVESTMENT_SHARE 0.05f
-/* the relation to every character with a profession a donation's yes and no change (gm_ChangeRelationToJobs) */
+/* how a donation's yes and no change the opinion every character with a profession has of the donor
+   (gm_ChangeRelationToJobs) */
 #define HE_DONATION_YES_RELATION 8
 #define HE_DONATION_NO_RELATION (-6)
 /* the investment offer's time to answer (the original's due clock, its start + 3 hours) */
@@ -2775,8 +2776,9 @@ static void he_DonationWindow(HEEVENT *e) {
    ai_CommandViewDonation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
    started, stage 0 opens the message box "Berufe\Messagebox_Meisterpruefung" with the news 0x10b1 (the character, the
    fee: 3% of its worth) and goes to stage 1; stage 1 waits for the answer without an end: yes (0) moves the fee
-   from the event's character to the town's (reguild's ai_PlayerChar, cm_SendMoveGoods) and changes the character's
-   relation to jobs by +8, no (1) by -6; both release the slot and free the event.
+   from the event's character to the town's (reguild's ai_PlayerChar, cm_SendMoveGoods) and changes the opinion every
+   character with a profession has of the character by +8 (gm_ChangeRelationToJobs), no (1) by -6; both release the
+   slot and free the event.
    The port's: a shared question (he.h HE_QUESTION_ASKING) without an end, as the original's box waited for its click.
    The window is he_DonationWindow, its click the command event_answer; this handler runs in the events' region on
    every machine and asks while its human plays; another click frees it, as the feast invitation's does */
@@ -5365,8 +5367,8 @@ void he_RunPopulation(HEEVENT *e) {
    keeper +0xac and its lover +0xb0 (both even while the event is not started yet), then, unless opts still says so
    (bit 4), the due clock is the clock now + a day and the event is posted at once. A gone lover or one already kept
    (AICHAR flag 0x800000) ends it (posted -1); else the lover is marked kept (cm_SendSetField 0x1c8 bit 0x800000), the
-   keeper's relation to it falls by 0x32, the rounds / the daily pay / the spare id are set (0 / 2 / -1) and the event
-   is posted with the key 2.
+   lover's opinion of the keeper rises by 0x32, the rounds / the daily pay / the spare id are set (0 / 2 / -1) and
+   the event is posted with the key 2.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its group and posts in place */
 void he_StartLover(HEEVENT *e) {
@@ -6936,11 +6938,11 @@ void he_InitSixGroupEvent(HEEVENT *e) {
    character (kind 6 / 7) the news (text 0x10bc, of the variant 1 0x10be, with the own player's name) and starts
    stage 0 an hour later; the stages 0 .. 5 take the officials of the column groups[stage] (amt_GetColumnOffices, up
    to 6): of the variant 1 an official of level 9 / 6 sends an office message two times in three; every official who
-   is not of kind 3 loses 3 x level + random(3 x level) of opinion with each character whose building he owns, and a
-   player character among them who lost any is told (0x10bd / 0x10bf); then the next stage an hour later. Other
-   stages free the event. The port's: one record for the town in the events' region on every machine, its office
-   messages and opinions in place and its news notices, where the original's ran on the machine of the player it was
-   posted to */
+   is not of kind 3 loses 3 x level + random(3 x level) of the opinion of each character working in a building he
+   owns, and a player character among them who lost any is told (0x10bd / 0x10bf); then the next stage an hour
+   later. Other stages free the event. The port's: one record for the town in the events' region on every machine,
+   its office messages and opinions in place and its news notices, where the original's ran on the machine of the
+   player it was posted to */
 void he_RunSixGroupEvent(HEEVENT *ev) {
   AMTKIND kind;
   AMTOFFICE offices[6];

@@ -530,10 +530,10 @@ void ai_DuelNextPhase(AGDUEL *d) {
   }
 }
 /* 0x493be0, a computer owner p's sermon in his church, its sermon object o (AISERMON): by p's current desire 7 (an
-   office) the target is a holder of p's office column who stands badly with him (gm_Liking below 40 .. 69), by 10 a
-   character of the random walk below as much (ai_FindPartnersRandomWalk); with a target the sermon is paid and gets
-   two random texts. Without one it is paid with no target and no texts (always for the desires 3 / 4, else one time
-   in three), or 0 is returned and no sermon is held */
+   office) the target is a holder of p's office column who does not like p (likes him below 40 .. 69), by 10 a
+   character of the random walk whom p likes at most 40 .. 69 (ai_FindPartnersRandomWalk); with a target the sermon
+   is paid and gets two random texts. Without one it is paid with no target and no texts (always for the desires
+   3 / 4, else one time in three), or 0 is returned and no sermon is held */
 
 int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
   AMTOFFICE offices[6];
@@ -679,7 +679,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
 
 /* 0x494020, decides whether plan q is worth it for the character a (c18): score 3 or below no, 18 or above
    yes, else the character's life + health against a limit of ai_PlanLevel times 190 / 90 / 70 by its
-   desires[AI_DESIRE_SICHERHEIT].growth, then its liking against c1c's and c14's, and a coin toss */
+   desires[AI_DESIRE_SICHERHEIT].growth, then c1c's liking of it against c1c's liking of c14, and a coin toss */
 int ai_PlanWorth(AIPLAN *q) {
   AICHAR *a, *b, *c;
   unsigned int n;
@@ -789,9 +789,9 @@ int ai_PlanRollTries(AIPLAN *q) {
   return q->success;
 }
 /* 0x494410, the vote of a trial judge or assessor (request kind 4 of the trial's ask-AI callback cm_TrialAskAI):
-   1 for the accused when his liking of and mix with the voter (c18) outweigh the accuser's (c14) plus the plan's
-   score^2 * 0.0025, 0 otherwise; the accused's item 0x22e tips it and a torture raises his side, while a confession
-   (success) or a guilty plea gives no vote for him */
+   1 for the accused (c18) when the voter's liking of him and his mix with the voter outweigh the accuser's (c14)
+   plus the plan's score^2 * 0.0025, 0 otherwise; the accused's item 0x22e tips it and a torture raises his side,
+   while a confession (success) or a guilty plea gives no vote for him */
 
 int ai_DecideAcquittal(AICHAR *ch, AIPLAN *q) {
   AICHAR *a, *b;
@@ -968,8 +968,8 @@ void ai_RollStudyOffers(AICHAR *ch, AISTUDYOFFER *out) {
   }
 }
 /* 0x494a30, whether the examinee b passes the guild master a's master exam (the event he_RunFeastInvitation): no when
-   the master's partner is the examinee, else 1 when the examinee's liking plus 2.5 per level he is above the
-   master reaches a random * 75 */
+   the master's partner is the examinee, else 1 when the examinee's liking of the master plus 2.5 per level he is
+   above the master reaches a random * 75 */
 
 int ai_MasterExamPassed(AICHAR *a, AICHAR *b) {
   float t, s;

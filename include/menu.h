@@ -146,8 +146,8 @@ void sv_BuildScreenLayout(
     int s); /* 0x521e70, sv.c: builds the main screen layout for the panel image s */
 /* The gypsy windows' callees (the special-amount list of lc.c, the money / relation messages). */
 int cm_SendRelations(
-    int from, int to, int delta,
-    int kind); /* 0x4c4b00, cm.c: message 0x1b, the relation of a to b changes by c */
+    int subject, int viewer, int delta,
+    int kind); /* 0x4c4b00, cm.c: message 0x1b, the viewer's opinion of the subject changes by delta */
 float gm_Mix(struct AICHAR *a, struct AICHAR *b,
              int c); /* 0x504e20, f3gm.c: the mix of two relation values */
 int sv_MessageBoxGreen(

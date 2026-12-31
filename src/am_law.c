@@ -100,7 +100,9 @@ int ai_DecideLawSeverity(AICHAR *p, int a, int *out) {
   }
   return 0;
 }
-/* 0x490fc0, the callback of law record 1 (AIDEC.fn, office 0x18 no 2, a boolean law): raises it when the office holder's skill, age and guilt say so, or the office 0x11 holder dislikes the character, and lowers it when that holder likes it */
+/* 0x490fc0, the callback of law record 1 (AIDEC.fn, office 0x18 no 2, a boolean law): raises it when the office
+   holder's skill, age and guilt say so, or the holder dislikes the office 0x11 holder, and lowers it when it likes
+   that holder */
 
 int ai_DecideLaw1(AICHAR *p, int a, int *out) {
   AIDEC d;
