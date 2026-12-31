@@ -398,21 +398,16 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   /* local: the raw kind */
   ns_Local(r, 1);
   ns_Uint(r, "ownKind", c->kind);
-  /* the job state of a worker or master (the event it works in, the order flags, budget, product, target): alike
-     everywhere in an owned business, whose masters run on every machine (ai.c ai_BuildingMastersShared); local
-     elsewhere (an unowned building's, a human's own) */
-  ns_Local(r, !ai_JobShared(c));
+  ns_Local(r, 0);
   /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
   ns_Int(r, "job", c->job == WORLD_REF_FREED ? 0 : (int)ns_JobId(he_EventOf(c->job)));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
   ns_Hex(r, "flags1b4", c->flags1b4);
   ns_Hex(r, "flags1c8.staff", c->flags1c8 & NS_CHF_STAFF);
-  ns_Local(r, !ai_MasterShared(c));
   ns_Int(r, "budget", c->budget);
   ns_Int(r, "prod", c->prodAll);
   ns_Int(r, "target", c->target);
   ns_Hex(r, "flags1c8.master", c->flags1c8 & NS_CHF_MASTER);
-  ns_Local(r, 0);
   /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle
      workers by and sv_IsAtDoor reads: moved by message or an event's move in place, and an interior's walks and fades
      take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */
@@ -1127,12 +1122,6 @@ static unsigned int ns_EvtHandles(const HEEVENTVIEW *v) {
 /* a row of the errand table: an AI's errand */
 static int ns_EvtIsErrand(const HEEVENT *e) { return he_IsSharedErrand(e->kind); }
 
-/* its group's values, the rank counts over the first words and the members (Table.errand in src/zig/netsum.zig), are
-   local unless the errand's business's masters run on every machine (ai.c ai_BuildingMastersShared) */
-static int ns_EvtGroupLocal(const HEEVENT *e) {
-  return ns_EvtIsErrand(e) && !ai_BuildingMastersShared(gm_FindBuildingById(e->fromId));
-}
-
 /* the record's fields, walked from its type (src/zig/world/event.zig), then what the tables beside it hold */
 static void ns_EvtRow(NSROW *r, const HEEVENT *e) {
   const HEEVENTVIEW *v = he_View(e);
@@ -1140,7 +1129,7 @@ static void ns_EvtRow(NSROW *r, const HEEVENT *e) {
   int base = (e->opts & HE_OPT_TARGET_ONLY) != 0;
 
   ns_Local(r, base);
-  ns_EventFields(r, (int)(e - he_Evts), ns_EvtGroupLocal(e));
+  ns_EventFields(r, (int)(e - he_Evts));
   if (he_KindShared((unsigned char)e->kind))
     ns_Int(r, "slot", (int)(e - he_Evts));
   ns_Hex(r, "text", text->text != 0 ? ns_Fnv32(text->text, text->size) : 0);

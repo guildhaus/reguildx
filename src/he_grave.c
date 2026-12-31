@@ -120,7 +120,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "f3gm.h"
 #include "cm.h"
 #include "gv.h"
-#include "ai.h"        /* ai_JobShared */
+#include "ai.h"
 #include "he_errand.h" /* the AI's errands on every machine */
 #include "ahm.h"
 #include "am.h"

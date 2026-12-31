@@ -150,9 +150,7 @@ pub const Table = enum(u8) {
     /// made where their human plays (include/he.h HE_OPT_TARGET_ONLY), only in loc (Sums.addLocal)
     evt,
     /// the AI's errands (include/he_errand.h: the work orders, trainings and crimes the AI gives itself, one record
-    /// of a shared kind on every machine), out of evt and sevt by their kind, in the same row and in the total. Their
-    /// group's members (ids, the rank counts words[0..1]) are local where the business has no owner (src/netsum.c
-    /// ns_EvtRow), as its workers' job states are: only an owned business's masters run, on every machine
+    /// of a shared kind on every machine), out of evt and sevt by their kind, in the same row and in the total
     errand,
     /// the events of the shared kinds (include/he.h he_KindShared): one record on every machine, without copies,
     /// run alike in the events' region; out of evt by their kind, in the same row and in the total

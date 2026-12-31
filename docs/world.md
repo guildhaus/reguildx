@@ -169,7 +169,6 @@ The rules:
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
   as the event's id.
 - AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.
-- AICHAR the job state outside an owned business, a human's own job: View. Hashed local.
 - AIBLD `travelWeight`: World, but not written: each load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - AIBLD, AIOBJ `generation`: World, but not written: the save holds the records in use only, a load puts them

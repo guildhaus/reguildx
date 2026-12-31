@@ -201,7 +201,6 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
   would end, free or recount, and in a network game it may differ between machines.
 - The ambush's idle walks and waits draw from the events' stream once for the town, where each copy drew its own; it
   counts only members in the town as at its place.
-- Their group's members are in netsum's total where the business's masters run on every machine, local elsewhere.
 
 **The graveyard owner's haunting** (0x88) is no errand but runs as one: its sends in place, the haunter's leave on his
 way ends it, and back home the record is kept for its years, in which its owner does not haunt that victim again.

@@ -461,13 +461,6 @@ int ai_BuildingMastersShared(const AIBLD *b) { return b != 0 && b->owner != 0xff
    production setting (lcmap.c ai_DrawSettingGood, ai_SettingFactor) on every machine */
 static int ai_HumanBusiness(const AICHAR *ch) { return AICHAR_IS_HUMAN(ai_Chars[ch->workplace->owner].kind); }
 
-int ai_JobShared(const AICHAR *c) {
-  /* the graveyard's raised dead (gv.c gv_RaiseDead) work for its master as its hired workers do */
-  return (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER ||
-          c->kind == AICHAR_UNDEAD) &&
-         ai_BuildingMastersShared(c->workplace);
-}
-
 int ai_MasterShared(const AICHAR *c) {
   if ((c->kind != AICHAR_FOREMAN && c->kind != AICHAR_MASTER) || c->professionTitle == 0)
     return 0;
@@ -4404,11 +4397,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     }
     if (found) {
       for (i = 0; i < 768; i++) {
-        /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
-           one's job may be a record of a kind that is not shared (he.h he_KindShared), in a slot that may be this
-           job's on one machine alone */
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == he_EventRef(job) &&
-            (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
+        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == he_EventRef(job))
           sv_MoveToGroup(c->workplace, 0, ai_Chars[i].id, 0);
       }
     }

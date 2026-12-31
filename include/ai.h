@@ -243,9 +243,6 @@ void ai_ResetJob(AICHAR *c);       /* 0x47e940 */
 void ai_RunSharedMasters(void);
 int ai_MasterShared(const AICHAR *c);
 int ai_BuildingMastersShared(const AIBLD *b);
-/* the port's: a worker, foreman or master of a business whose masters run on every machine: his job moves on every
-   machine alike (the masters' region, the messages, an errand's end, he_errand.c) */
-int ai_JobShared(const AICHAR *c);
 /* the production settings (lcmap.c, ai_bld.h AIPRODSETTING) */
 AIPRODSETTING *ai_FindSetting(int id);                               /* 0x5a84b0 */
 void *ai_ProdSetting(AIBLD *bld);                                /* 0x5a8560 */

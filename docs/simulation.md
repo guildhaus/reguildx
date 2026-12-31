@@ -180,7 +180,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   region at the minute's start. What they make (job orders' events, hires, buys, repairs, room moves, the workers'
   leaves and lazing, the money moves) applies in place. Where the original read the local player they read the home's
   human, and a human owner's production setting where it tested the owner's kind. Each master starts from empty work
-  tables. A master frees a job's workers only among the characters whose job is alike everywhere (`ai_JobShared`).
+  tables.
 - The player's budget and order flags for a master change by player commands (`master_budget`, `work_order`).
 - **The production settings** (lcmap.c `ai_Settings`) are shared: every machine makes a human's building's record
   when the building is made or handed to him, its seed from the masters' stream. The master letter edits its own copy
