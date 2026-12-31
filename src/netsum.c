@@ -22,7 +22,7 @@
    (HE_OPT_TARGET_ONLY) exists on one machine by design: all of its row local. The AI's errands (table errand) and
    the shared kinds' events (table sevt, he.h he_KindShared) are tables of their own; all three in the total.
    The markets (table mkt): the town markets and their goods records (gm_Markets: demand, stock, prices).
-   The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
+   The history: the historical persons and events in play (hmt.c), in glob.
    The fight (table fight): each running fight's simulation and its fighters' copies, which every machine steps, and
    the outcomes of the fights, by their party's record until another party takes it. */
 #include "sdl3_time.h"
@@ -660,8 +660,7 @@ static void ns_GlobRow(NSROW *r) {
      minute step (cm.c cm_ExTime), kept by a load */
   ns_Float(r, "windAngle", -1, ai_EffectState.angle);
   ns_Float(r, "windScale", -1, ai_DefaultEffect.scale);
-  /* the history: the historical persons and events in play and the next ones, the election pending (hmt.c), the
-     KOMMENTARE command's place in the key list (hst.c) */
+  /* the history: the historical persons and events in play and the next ones, the election pending (hmt.c) */
   ns_Int(r, "hmtPerson", hmt_CurrentPerson);
   ns_Int(r, "hmtNextPerson", hmt_Person);
   ns_Int(r, "hmtEvent", hmt_CurrentEvent);
@@ -669,9 +668,6 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "hmtElection", hmt_PendingElection);
   /* the sex the applicants' event gives its next new applicant (amt.c amt_CreateApplicant) */
   ns_Int(r, "amtFlip", amt_Flip);
-  ns_Int(r, "hstKeyFirst", hst_KeyFirst);
-  ns_Int(r, "hstKeyLast", hst_KeyLast);
-  ns_Int(r, "hstKeyNext", hst_KeyNext);
   /* the laws (gv_Decisions' current values: cm.c's message 0x46, applied in place by the office privileges), the
      crime records and the evidence pairs (cm.c's messages, the crimes retired in place) */
   for (k = 0; k < GV_DECISIONS; k++) {

@@ -44,11 +44,8 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 extern int f3gm_ObjectCount;     /* 0x6f1bdc */
 char d3if_ClearScene(int index); /* 0x447e60 */
 
-extern int hst_TextCurrent, hst_TextFirst, hst_KeyNext,
-    hst_KeyFirst; /* 0x601060, 0x601058, 0x60106c, 0x601064 .. 0x60106c */
-extern unsigned char hst_TextsOn; /* 0x6f0724 */
-extern char hst_KeyArray
-    []; /* 0xf83520, the history key ("G12", 0x20 bytes; the save keeps 0x10) */
+extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
+extern unsigned char hst_TextsOn;          /* 0x6f0724 */
 #include "hst_types.h"
 #include "f3init.h"
 #include "sv.h"
@@ -1207,22 +1204,21 @@ int ls_WriteParties(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51c450, saves the history (hst.c) part of a save game: the texts-on byte hst_TextsOn, the offsets of the
-   current text (hst_TextCurrent - hst_TextFirst) and of the next key-list entry (hst_KeyNext - hst_KeyFirst),
-   the 0x10 bytes of the key hst_KeyArray and the four 0x44-byte lists hst_Lists (used flag and eight id/value
-   pairs each). Returns 1, or 0 when a write fails. */
+/* 0x51c450, saves the history (hst.c) part of a save game: the texts-on byte hst_TextsOn, the offset of the
+   current text (hst_TextCurrent - hst_TextFirst), the place of a key list's entry and its key (0 and 0x10 zero
+   bytes: no key list is ever filled, hst.c ai_CommandComments) and the four 0x44-byte lists hst_Lists (used flag
+   and eight id/value pairs each). Returns 1, or 0 when a write fails. */
 
 int ls_WriteHistory(VFSFILE *f) {
+  static const char noKey[0x10];
   int n, i, j;
 
   LS_W(&hst_TextsOn, 1)
   n = hst_TextCurrent - hst_TextFirst;
   LS_W(&n, 4)
-  n = hst_KeyNext - hst_KeyFirst;
+  n = 0;
   LS_W(&n, 4)
-  for (i = 0; i < 0x10; i++) {
-    LS_W(hst_KeyArray + i, 1)
-  }
+  LS_W(noKey, sizeof(noKey))
   for (i = 0; i < 4; i++) {
     LS_W(&hst_Lists[i].inUse, 4)
     for (j = 0; j < 8; j++) {
@@ -2981,19 +2977,23 @@ int ls_ReadParties(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x520200, reads the history (hst.c) part of a save game, the counterpart of ls_WriteHistory 0x51c450: the texts-on byte hst_TextsOn (then hst_LoadPlayerTexts resets the lists and opens the player's texts), the offsets of the current text and of the next key-list entry (hst_TextCurrent / hst_KeyNext from hst_TextFirst / hst_KeyFirst), the 0x10 bytes of the key hst_KeyArray and the four lists hst_Lists (used flag and eight id/value pairs each). Returns 1, 0 when a read fails. */
+/* 0x520200, reads the history (hst.c) part of a save game, the counterpart of ls_WriteHistory 0x51c450: the texts-on
+   byte hst_TextsOn (then hst_LoadPlayerTexts resets the lists and opens the player's texts), the offset of the current
+   text (hst_TextCurrent from hst_TextFirst), the place of a key list's entry and the 0x10 bytes of its key (skipped: no
+   key list is ever filled, hst.c ai_CommandComments) and the four lists hst_Lists (used flag and eight id/value pairs
+   each). Returns 1, 0 when a read fails. */
 
 int ls_ReadHistory(VFSFILE *f) {
   int n, i, j;
+  char key;
 
   LS_R(&hst_TextsOn, 1)
   hst_LoadPlayerTexts();
   LS_R(&n, 4)
   hst_TextCurrent = hst_TextFirst + n;
   LS_R(&n, 4)
-  hst_KeyNext = hst_KeyFirst + n;
   for (i = 0; i < 0x10; i++)
-    LS_R(hst_KeyArray + i, 1)
+    LS_R(&key, 1)
   for (i = 0; i < 4; i++) {
     LS_R(&hst_Lists[i].inUse, 4)
     for (j = 0; j < 8; j++) {

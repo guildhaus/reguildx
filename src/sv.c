@@ -38,7 +38,6 @@ struct VFSDIR;
 
 #include "cm_bomb.h" /* cm_Bombs (sv_InitTick clears them) */
 
-extern int hst_KeyNext;
 
 extern int ai_PermsDirty;
 extern float d3s_QuadUVArr[6];
@@ -5279,7 +5278,8 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
    member of a job says a line on the job (txt_Format by the job kind, with the character or building it names), the
    others one of four topics 0x11e9 + kind * 15 (a title group 0xb / 0xc never topic 3) graded by a rating of the
    statistics record or ord_BuildingCapacityRatio (5 grades of 3 lines); with an active history key event (0x52) every
-   second time one of the lines of the history entry before hst_KeyNext */
+   second time the topic's first line, ungraded: the original said a line of the key list's entry there, which
+   nothing ever fills (hst.c ai_CommandComments) */
 
 void sv_SpeakPicked(void) {
   AIBTYPE *cls;
@@ -5288,7 +5288,7 @@ void sv_SpeakPicked(void) {
   AICHAR *c;
   HEEVENT *job;
   CHARACTER *ch;
-  int v, kind, id, n;
+  int v, kind, id;
   char plain;
 
   if (ai_PickedChar == 0) {
@@ -5509,15 +5509,6 @@ void sv_SpeakPicked(void) {
     case 4:
       id = (int)(3.0 * (st.col[0] * 5.0) + id);
       id += util_Random(3);
-      break;
-    case 5:
-      if (hst_KeyNext != -1) {
-        for (n = 1; n < 5; n++) {
-          if (*txt_Ptrs[hst_KeyNext - 5 + n] == 0)
-            break;
-        }
-        id = util_Random(n - 1) + hst_KeyNext - 5;
-      }
       break;
     }
     if (ai_PickedChar != 0) {

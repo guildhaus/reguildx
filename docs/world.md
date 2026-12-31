@@ -108,8 +108,7 @@ The rules:
   generator in `RGXSTAT1`; netsum: `walk.*` in `glob`.
 - `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In hmt.c; save:
   `hmt_Save`; netsum: `hmt*`.
-- `hst_KeyFirst`, `hst_KeyLast`, `hst_KeyNext`, `hst_Lists`, `hst_TextsOn`: World. In hst.c; save: `ls_WriteHistory`;
-  netsum: `hstKey*`.
+- `hst_Lists`, `hst_TextsOn`: World. In hst.c; save: `ls_WriteHistory`; netsum: no.
 - `ai_Grid` (the crime grid): World; its average and sums Derived. In ord.c; save: `ls_WriteStatistics`; netsum:
   `crimeGrid`.
 - `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`: World. In f3gm.c; save: `ls_WriteStatistics`; netsum: `rating*`.

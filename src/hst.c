@@ -1836,54 +1836,13 @@ int ai_CommandParticipation(HSTLIST *row, int slot, char *fmt) {
   return 1;
 }
 
-/* G12_COPY: AI_ZERO's copy twin, from a global */
-#define G12_COPY(dst, src, size) { memcpy((dst), &(src), (size)); }
-
-extern int hst_KeyFirst;
-extern int hst_KeyLast;
-extern int hst_KeyNext;
-extern char hst_KeyArray[0x20];
-int hst_ParseDate(int k, int mode, int *year, char *name); /* 0x4b2ed0 */
-
-/* 0x4b1a20, the KOMMENTARE text command (callback 0x601b50[24], name 0x601070[24]): looks for the key hst_KeyArray in
-   the list from hst_KeyNext on (entries of 6, up to today); found: sends message 0x52 with its index */
+/* 0x4b1a20, the KOMMENTARE text command (callback 0x601b50[24], name 0x601070[24]): the original looked for a key in
+   a key list and sent message 0x52 for the entry found. Nothing ever filled the list: its first and last entries
+   (0x601064 / 0x601068) stayed -1, which ended the search before it began. Returns 0, as it did */
 int ai_CommandComments(HSTLIST *row, int slot, char *fmt) {
-  AIMSG msg;
-  char key[16];
-  int day[4];
-  char name[16];
-  int pos;
-
   (void)row;
   (void)slot;
   (void)fmt;
-  pos = hst_KeyNext;
-  if (hst_KeyFirst <= -1 &&
-      (hst_KeyNext < hst_KeyFirst || hst_KeyNext >= hst_KeyLast))
-    return 0;
-  AI_ZERO(key, 16);
-  G12_COPY(key, hst_KeyArray, strlen(hst_KeyArray));
-  AI_ZERO(name, 16);
-  if (!hst_ParseDate(pos, 4, day, name))
-    return 0;
-  do {
-    if (memcmp(key, name, strlen(name)) == 0) {
-      hst_KeyNext = pos + 6;
-      memset(&msg, 0, sizeof(msg));
-      msg.type = HE_EVT_KOMMENTARE;
-      msg.to = ai_TownChar->netId;
-      msg.arg[0] = pos - hst_KeyFirst;
-      msg.fromId = -1;
-      msg.flags = 0x12;
-      cm_SendLongMessage(&msg);
-      return 1;
-    }
-    if (day[0] > ai_Clock.year)
-      break;
-    pos += 6;
-    if (!hst_ParseDate(pos, 4, day, name))
-      break;
-  } while (hst_KeyNext < hst_KeyLast);
   return 0;
 }
 /* 0x4b1bd0, the PEST text command (callback 0x601b50[25], name 0x601070[25]) "-n": message 0x59 with n clamped to
@@ -1934,9 +1893,6 @@ int ai_CommandInventoryPlus(HSTLIST *row, int k, char *fmt) {
   return 0;
 }
 
-/* G12_ZERO_G: AI_ZERO on a global */
-#define G12_ZERO_G(dst, size) { memset(&(dst), 0, (size)); }
-
 int hst_TextFirst = -1;        /* 0x601058, first text of the history file */
 int hst_TextLast = -1;         /* 0x60105c, last text of the history file */
 int hst_TextCurrent = -1;      /* 0x601060, the current text */
@@ -1966,9 +1922,6 @@ void hst_LoadPlayerTexts(void) {
   hst_TextFirst = txt_FilesTbl[k].first;
   hst_TextLast = txt_FilesTbl[k].last;
   hst_TextCurrent = txt_FilesTbl[k].first;
-  G12_ZERO_G(hst_KeyArray, 16);
-  hst_KeyFirst = -1;
-  hst_KeyLast = -1;
 }
 /* 0x4b1e40, marks the lists hst_Lists used and empty, frees the player's history texts, resets the text
    positions */
@@ -1989,9 +1942,6 @@ void hst_ResetPlayerTexts(void) {
   hst_TextFirst = -1;
   hst_TextLast = -1;
   hst_TextCurrent = -1;
-  hst_KeyFirst = -1;
-  hst_KeyLast = -1;
-  hst_KeyNext = -1;
 }
 /* 0x4b1ee0, marks list i of hst_Lists used and empty (the [_SET_n command of a history text) */
 
@@ -2102,9 +2052,6 @@ int hst_ParseText_Fake_1st_Pass(char *out, int k) {
   return 1;
 }
 
-int hst_KeyFirst = -1; /* 0x601064, first entry of the key list (-1: none) */
-int hst_KeyLast = -1;  /* 0x601068, end of the key list (-1: none) */
-int hst_KeyNext = -1;  /* 0x60106c, next entry to look at */
 char hst_CommandNames[27][0x40] = {
     "FEST",
     "BELAGERUNG_START",
@@ -2598,13 +2545,10 @@ void hst_ParseText_Real(char *out, int k) {
 /* G12_COPY2 into a pointer variable */
 #define G12_COPY2_V(dst, src, size) { memcpy((void *)(dst), (src), (size)); }
 
-/* G12_COPY2 into a global */
-#define G12_COPY2_G(dst, src, size) { memcpy(&(dst), (src), (size)); }
-
 /* 0x4b2ed0, leaked name (its message): text k is a date "DD.MM.YYYY..." (DD / MM 00: unknown); *year = YYYY -
-   1400; mode 4: name = the text, mode 2: name = "<town>, d <month> y" (as far as known); mode 1: the first 10
-   characters become the key hst_KeyArray. The date is read into a GMDATE record (the original's 12-byte frame slot
-   next to buf; day and month stay in memory, the year in a register) */
+   1400; mode 4: name = the text, mode 2: name = "<town>, d <month> y" (as far as known). The date is read into a
+   GMDATE record (the original's 12-byte frame slot next to buf; day and month stay in memory, the year in a
+   register) */
 int hst_ParseDate(int k, int mode, int *year, char *name) {
   char buf[0x17d0];
   char tmp[16];
@@ -2669,10 +2613,6 @@ int hst_ParseDate(int k, int mode, int *year, char *name) {
                  ai_Towns[ai_TownSlot].townName, date.year);
       break;
     }
-  }
-  if (mode & 1) {
-    G12_ZERO_G(hst_KeyArray, 16);
-    G12_COPY2_G(hst_KeyArray, buf, 10);
   }
   return 1;
 }
@@ -2851,5 +2791,4 @@ void hst_YearlyHistory(int cmd) {
   }
 }
 
-char hst_KeyArray[0x20];  /* 0xf83520, the key to look for */
 HSTLIST hst_Lists[4]; /* 0xf83540 */
