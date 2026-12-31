@@ -387,9 +387,10 @@ void d3fl_MakeDivide(D3FLMAP *map) {
   map->dirty = 1;
 }
 /* tl:0x435210, builds every tile's type layers (the inputs of d3fl_Inflate's meshes; its first loop, the level-0
-   divide map's diagonals from the types at the cell's corners, is d3fl_Divide's): per tile the set of base types (mode 1) whose blend cells can be
-   drawn opaque at the least overdraw (the mask search), and per type the vertices (map index, alpha in the top
-   byte; random texture coordinates inside the tile, "d3fl:TexUVs") and triangles of its cells: the cells with that
+   divide map's diagonals from the types at the cell's corners, is d3fl_Divide's): per tile the set of base types
+   (mode 1) whose blend cells can be drawn opaque at the least overdraw (the mask search), and per type the
+   vertices (map index, alpha in the top byte; random texture coordinates inside the tile, "d3fl:TexUVs") and
+   triangles of its cells: the cells with that
    type at all four corners (unique) and those with it at one to three corners (blend). blendVerts is freed
    twice, as in the image (tl:0x43560c / 0x435628). 
    The corner tests index map->types per row (tl:0x4353f3 / 0x435731: the row below recomputed as (y + 1) *
