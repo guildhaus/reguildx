@@ -101,8 +101,11 @@ The rules:
   save: `ls_WriteEnvironment`; netsum: `winterWx`, `weather` in `glob`.
 - `ai_EffectState` (EFFECTSTATE, the wind): World. In src/zig/world/weather.zig; save: `ai_SaveWind`; netsum: `wind`
   in `glob`.
-- `gv_Effects` (the cannon balls), `gv_Cannon`, `gv_LastTime`: World; a ball's flag 1 (the shooter's machine) Session.
-  In gv.c, amt.c; save: `gv_WriteEffects`; the flights in `RGXSTAT1`; netsum: `cannonBalls`.
+- `gv_Effects` (GVEFFECT, the cannon balls), `gv_LastTime`: World. In src/zig/world/cannon.zig, world.zig; save:
+  `gv_WriteEffects`, the flights in `RGXSTAT1`; netsum: `cannonBalls`, `cannonClock` in `glob`. A slot's balls' scene
+  objects, its callback and argument (the cannon window's shot table) are View (gv.c's `gv_EffectViews`).
+- `gv_Cannon` (GVCANNON, the cannon window's sliders, aim and selection): View. In amt.c; save: `gv_WriteEffects`, in
+  the shared part, each machine its own player's; netsum: no.
 - `ai_CannonShot` (G9SHOT, the computers' aimed shot): World. In src/zig/world/cannon.zig; save: no; netsum:
   `cannonShot` in `glob`.
 - `ahm_CandidateWalk` (AHMWALK: the walk that picks the alchemist candidates, the order it takes the player

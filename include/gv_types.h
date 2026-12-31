@@ -3,8 +3,7 @@
    gv.h includes it. */
 #ifndef GV_TYPES_H
 #define GV_TYPES_H
-#include "shot_types.h" /* SHOTREC, for GVSHOTMSG */
-#include "world.h"       /* GVENTRY, ORDMSGREC */
+#include "world.h" /* GVENTRY, ORDMSGREC, SHOTREC */
 
 struct AICHAR;
 
@@ -108,7 +107,7 @@ typedef struct
   SHOTREC
   shot; /* 0x0c, the ball as sent (gv_FireShots); gv_StartShot copies it into the
            effect slot's part */
-  int pad74[3];
+  int pad70[4];
 } GVSHOTMSG;
 
 #pragma pack(push, 1)

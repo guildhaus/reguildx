@@ -162,16 +162,29 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("ai_EffectState"), .prefix = "wind", .hashed = true },
     // the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute
     .{ .global = world.global("ai_CannonShot"), .prefix = "cannonShot", .hashed = true },
+    // the cannon balls' slots, which every machine flies and lands alike, and the clock of their last step
+    .{ .global = world.global("gv_Effects"), .prefix = "cannonBalls", .hashed = true },
+    .{ .global = world.global("gv_LastTime"), .prefix = "cannonClock" },
 };
 
 var hashed_row: netsum.Row = .{};
 
 /// puts global g into r as one value, the hash of its walked values: a large one, whose values a difference would
-/// not name usefully
+/// not name usefully. A table of records more than a row holds is walked record by record, their hashes chained.
 fn putHashed(r: *netsum.Row, comptime g: world.Global, comptime name: []const u8) void {
-    hashed_row.clear();
-    world.putNetsumGlobal(&hashed_row, g, "");
-    const h = hashed_row.hash().shared;
+    var h: u64 = 0;
+    if (comptime world.valueCount(g.T) > netsum.max_values) {
+        const E = @typeInfo(g.T).array.child;
+        for (world.get(g)) |*e| {
+            hashed_row.clear();
+            world.putNetsumRow(&hashed_row, E, e);
+            h = (h ^ hashed_row.hash().shared) *% 0x100000001b3;
+        }
+    } else {
+        hashed_row.clear();
+        world.putNetsumGlobal(&hashed_row, g, "");
+        h = hashed_row.hash().shared;
+    }
     r.hex(comptime std.fmt.comptimePrint("{s}", .{name}).ptr, @truncate(h ^ h >> 32));
 }
 

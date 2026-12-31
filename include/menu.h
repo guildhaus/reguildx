@@ -6,8 +6,7 @@
 struct D3SM;
 
 #include "menu_types.h" /* OPTIONBYTES */
-#include "shot_types.h" /* EFFECTREC, SHOTVEL, SHOTREC */
-#include "world.h"      /* EFFECTSTATE, ai_EffectState */
+#include "world.h" /* EFFECTREC, SHOTVEL, SHOTREC, EFFECTSTATE, ai_EffectState */
 
 typedef struct FILEREC { /* 0x210 bytes, a file of ai_ListFiles's list */
   int ctrl; /* 0x00, the caller's slot header: ai_FilePickWindow keeps the file's text control here */
@@ -42,6 +41,11 @@ extern float cm_SpeedFactor; /* 0x5f1290, the game speed factor (cm.h) */
 extern int
     ai_CameraStep; /* 0x623814, the camera move step, 100 - camera speed; sv.c converts
                       it with fild at the float uses (the original loads an int) */
+
+/* a World vector (WVECTOR) is the engine's D3VECTOR: the same three floats */
+_Static_assert(sizeof(WVECTOR) == sizeof(D3VECTOR), "WVECTOR");
+static inline D3VECTOR *d3_WorldVec(WVECTOR *v) { return (D3VECTOR *)v; }
+static inline WVECTOR d3_ToWorldVec(const D3VECTOR *v) { return (WVECTOR){v->x, v->y, v->z}; }
 
 extern EFFECTREC ai_DefaultEffect; /* 0x62de60 */
 extern float

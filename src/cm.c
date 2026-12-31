@@ -6577,7 +6577,7 @@ int cm_ExShots(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  r = gv_StartShot(&m->shots, s);
+  r = gv_StartShot(&m->shots);
   if (s != 0 && r != 0)
     s->state = CM_SLOT_DONE;
   if (r != 0)

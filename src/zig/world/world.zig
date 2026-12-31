@@ -95,6 +95,8 @@ pub const globals = [_]Global{
     .{ .c_name = "sv_Weather", .T = weather.Weather },
     .{ .c_name = "ai_EffectState", .T = weather.Wind },
     .{ .c_name = "ai_CannonShot", .T = cannon.AimedShot },
+    .{ .c_name = "gv_Effects", .T = [cannon.slot_count]cannon.EffectSlot },
+    .{ .c_name = "gv_LastTime", .T = Clock },
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
     .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },

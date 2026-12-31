@@ -2,6 +2,7 @@
 /// engine takes a D3VECTOR.
 pub const Vector = extern struct {
     pub const c_name = "WVECTOR";
+    pub const c_by_value = true;
 
     x: f32,
     y: f32,

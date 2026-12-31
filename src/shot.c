@@ -339,7 +339,7 @@ int ai_InitShot(SHOTREC *shot, D3VECTOR *pos, D3VECTOR *dir, float charge,
   SPHEREVOLUME ball;
 
   ai_SphereVolume(density, size, &ball);
-  shot->velStart.v = *dir;
+  shot->velStart.v = d3_ToWorldVec(dir);
   shot->velStart.speed = charge / ball.reach * ai_ReachScale;
   shot->velStart.v.x = shot->velStart.speed * shot->velStart.v.x;
   shot->velStart.v.y = shot->velStart.speed * shot->velStart.v.y;
@@ -350,12 +350,11 @@ int ai_InitShot(SHOTREC *shot, D3VECTOR *pos, D3VECTOR *dir, float charge,
   shot->wind.pos.x = shot->wind.scale * shot->wind.pos.x;
   shot->wind.pos.y = shot->wind.scale * shot->wind.pos.y;
   shot->wind.pos.z = shot->wind.scale * shot->wind.pos.z;
-  shot->posStart = *pos;
-  shot->pos = *pos;
+  shot->posStart = d3_ToWorldVec(pos);
+  shot->pos = shot->posStart;
   shot->mass = ball.reach;
   shot->area = ball.surface;
   shot->state = 1;
-  shot->time = d3_Time;
   shot->steps = 0;
   return 1;
 }
@@ -438,7 +437,7 @@ int ai_StepShot(SHOTREC *shot) {
   /* the port's: one step a sim tick (sv.c sv_SimTick), on every machine at the same one; the original's were the
      d3_Time ticks since the last step, which each machine's frames counted */
   ticks = 1;
-  if (!d3_GetHeightAt(map, &shot->pos, &px, &pz, &height)) {
+  if (!d3_GetHeightAt(map, d3_WorldVec(&shot->pos), &px, &pz, &height)) {
     shot->state = 3;
     shot->energy = 0;
     return 0;
@@ -470,7 +469,6 @@ int ai_StepShot(SHOTREC *shot) {
     next.x = shot->pos.x;
     next.y = shot->pos.y;
     next.z = shot->pos.z;
-    shot->time++;
     shot->steps++;
     b.y = d.y + wind.y;
     b.z = d.z + wind.z;
@@ -493,7 +491,7 @@ int ai_StepShot(SHOTREC *shot) {
     next.x += m.x;
     next.y += m.y;
     next.z += m.z;
-    if (ai_ShotHitsGround(map, &shot->pos, &next.v, px, pz, &npx, &npz) &&
+    if (ai_ShotHitsGround(map, d3_WorldVec(&shot->pos), &next.v, px, pz, &npx, &npz) &&
         shot->steps > 50) {
       shot->pos.x = next.x;
       shot->state = 2;
@@ -530,7 +528,7 @@ int ai_StepShotSlow(SHOTREC *shot) {
   /* the port's: one step a sim tick (sv.c sv_SimTick), on every machine at the same one; the original's were the
      d3_Time ticks since the last step, which each machine's frames counted */
   ticks = 1;
-  if (!d3_GetHeightAt(map, &shot->pos, &px, &pz, &height)) {
+  if (!d3_GetHeightAt(map, d3_WorldVec(&shot->pos), &px, &pz, &height)) {
     shot->state = 3;
     shot->energy = 0;
     return 0;
@@ -562,7 +560,6 @@ int ai_StepShotSlow(SHOTREC *shot) {
     next.x = shot->pos.x;
     next.y = shot->pos.y;
     next.z = shot->pos.z;
-    shot->time++;
     shot->steps++;
     b.y = d.y + wind.y;
     b.z = d.z + wind.z;
@@ -585,7 +582,7 @@ int ai_StepShotSlow(SHOTREC *shot) {
     next.x += m.x;
     next.y += m.y;
     next.z += m.z;
-    if (ai_ShotHitsGround(map, &shot->pos, &next.v, px, pz, &npx, &npz) &&
+    if (ai_ShotHitsGround(map, d3_WorldVec(&shot->pos), &next.v, px, pz, &npx, &npz) &&
         shot->steps > 50) {
       shot->pos.x = next.x;
       shot->state = 2;
@@ -759,5 +756,5 @@ float ai_ShotDrag =
 float ai_ShotHitHeight =
     98.4252014f; /* 0x62de5c, 2.5 m in inches: a ball within this height above the ground hits it (ai_ShotHitsGround) */
 EFFECTREC ai_DefaultEffect = {
-    {{{0.0f, 0.0f, 1.0f}}},
+    {0.0f, 0.0f, 1.0f},
     25.0f}; /* 0x62de60, the default effect: the vector (0, 0, 1) and the scale 25.0 (0x62de6c) */

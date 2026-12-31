@@ -18,8 +18,6 @@ struct G15PLANT;
 #include "cm_types.h" /* CRIME */
 #include "gv_types.h" /* GVENTRY, AIDEC, ORDSTATS, ORDSTATROUND, ORDMSGREC */
 
-extern AITIME
-    gv_LastTime; /* 0x6f0e38, ai_Clock at the last effect step (struct copies of it) */
 /* a yard's slot in gv_Yards owns the same slots of gv_Entries and gv_Graves (src/zig/world/graveyard.zig) */
 #define GV_YARD_ENTRIES 30
 #define GV_YARD_GRAVES 64
@@ -104,37 +102,11 @@ typedef struct GVEFFREC { /* 16 bytes, a record of an effect slot's argument */
       value; /* 0x0c, the explosion's strength at the building (0 .. 100), compared with 25 */
 } GVEFFREC;
 typedef struct
-    GVEFFARG { /* 0x38 bytes, the argument of an effect slot's default callback (gv_EffectArgs, one per slot) */
+    GVEFFARG { /* 0x38 bytes, the argument of an effect slot's callback (gv.c's view of the slot) */
   int cur;     /* 0x00, the record at hand (0 .. 2) */
   int effectId;     /* 0x04, the effect slot's id (gv_ExplodeShot) */
   GVEFFREC recs[3]; /* 0x08 */
 } GVEFFARG;
-typedef struct GVEFFECT { /* 0x170 bytes, an effect slot of gv_Effects (8) */
-  int id;                 /* 0x000, -1: free */
-  int flags;              /* 0x004, 4: to be released (gv_ReleaseEffect) */
-  union {
-    struct {
-      float f08, f0c,
-          f10; /* 0x008, 1.0 after the reset; the per-frame step adds dt up to 1.0 */
-    };
-    float charge
-        [3]; /* 0x008, by the salvo's mode (0 .. 2): a received salvo takes its value off (0x4eee00, not below 0) */
-  };
-  int f14; /* 0x014 */
-  SHOTREC parts
-      [3]; /* 0x018, the balls in flight (saved field by field: not time, not pos) */
-  int tail
-      [3]; /* 0x150, 0: the part is free (gv_UpdateEffects clears it when the part ends) */
-  struct D3OBJECT *objs
-      [3]; /* 0x15c, the parts' "kugel" objects (gv_UpdateEffects creates them, gv_FreeEffectObjects frees them) */
-  int (*cb)(
-      GVEFFARG *
-          arg); /* 0x168, the slot's callback (gv_EffectNotifyOwner by default), called when a part ends */
-  GVEFFARG *arg; /* 0x16c, its argument: cur = the part that ended */
-} GVEFFECT;
-extern GVEFFECT gv_Effects[8]; /* 0x6f1008, the effect slots */
-typedef char gv_AssertGVEFFECT[sizeof(GVEFFECT) == 0x170 ? 1 : -1];
-extern GVEFFARG gv_EffectArgs[8]; /* 0x6f0e48, one per effect slot */
 int gv_EffectNotifyOwner(
     GVEFFARG *
         a); /* 0x4ed3f0, the default effect slot callback: tells the owner of the current record's building */
@@ -158,7 +130,7 @@ int gv_FireShots(struct AIBLD *bld, struct AICHAR *ch, struct SHOTREC *a,
                  struct SHOTREC *b, struct SHOTREC *d, float v, int cost,
                  int x);                                /* 0x4eeb70 */
 GVEFFECT *gv_GetEffect(int id);                         /* 0x4eedd0 */
-int gv_StartShot(struct GVSHOTMSG *m, G17STAT *st);     /* 0x4eee00 */
+int gv_StartShot(struct GVSHOTMSG *m);                  /* 0x4eee00 */
 void gv_SetEffectCallback(int id, void *cb, void *arg); /* 0x4eeee0 */
 float gv_SalvoCharge(int a, int b, int c);              /* 0x4eef50 */
 struct G9KIND;

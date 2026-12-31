@@ -564,51 +564,6 @@ static unsigned int ns_EvidenceSet(void) {
   return sum;
 }
 
-/* the cannon balls' slots (gv_Effects): what every machine flies and lands alike; not the part's d3_Time, its
-   objects or callback, nor flag 1 (the machine that sent the ball) */
-static unsigned int ns_CannonBalls(void) {
-  struct {
-    int id, flags, tail[3];
-    float charge[3];
-    struct {
-      SHOTVEL velStart, vel;
-      D3VECTOR posStart, pos;
-      EFFECTREC wind;
-      float area, mass, energy;
-      int state;
-      unsigned steps;
-    } parts[3];
-  } b[8];
-  int i, j;
-
-  memset(b, 0, sizeof(b));
-  for (i = 0; i < 8; i++) {
-    const GVEFFECT *e = &gv_Effects[i];
-
-    b[i].id = e->id;
-    if (e->id == -1)
-      continue;
-    b[i].flags = e->flags & ~1;
-    for (j = 0; j < 3; j++) {
-      const SHOTREC *s = &e->parts[j];
-
-      b[i].tail[j] = e->tail[j];
-      b[i].charge[j] = e->charge[j];
-      b[i].parts[j].velStart = s->velStart;
-      b[i].parts[j].vel = s->vel;
-      b[i].parts[j].posStart = s->posStart;
-      b[i].parts[j].pos = s->pos;
-      b[i].parts[j].wind = s->wind;
-      b[i].parts[j].area = s->area;
-      b[i].parts[j].mass = s->mass;
-      b[i].parts[j].energy = s->energy;
-      b[i].parts[j].state = s->state;
-      b[i].parts[j].steps = s->steps;
-    }
-  }
-  return ns_Fnv32(b, sizeof(b));
-}
-
 /* the rest of table glob's row, after its World records' part (src/zig/netsum_c.zig glob_records) */
 static void ns_GlobRow(NSROW *r) {
   int k;
@@ -640,7 +595,6 @@ static void ns_GlobRow(NSROW *r) {
   ns_Ints(r, "laws", laws, GV_DECISIONS);
   ns_Hex(r, "crimes", ns_Fnv32(ai_Crimes, sizeof(ai_Crimes)));
   ns_Hex(r, "evidence", ns_EvidenceSet());
-  ns_Hex(r, "cannonBalls", ns_CannonBalls());
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message or made in

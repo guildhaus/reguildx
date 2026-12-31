@@ -616,7 +616,7 @@ void ai_CannonCamera(CANNONSCENE *sc) {
     pos.w = 0;
     def = ai_GetDefaultEffect();
     d3_MatTranspose(&sc->obj98->matrix, &t);
-    angle = d3_VecAngle2(&d3_ZAxis.v, &def->pos) - 1.5707964f;
+    angle = d3_VecAngle2(&d3_ZAxis.v, d3_WorldVec(&def->pos)) - 1.5707964f;
     pos.y = angle - sc->rot.y;
     pos.z = 0;
     pos.x = 0;
