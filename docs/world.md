@@ -106,9 +106,10 @@ The rules:
   prototypes in, its generator and the three candidates offered): World, started at a new game by the game seed's
   message (ahm.c `ahm_StartWalk`). In src/zig/world/candidate_walk.zig; save: `ahm_SaveWalk`, the order and the
   generator in `RGXSTAT1`; netsum: `walk.*` in `glob`.
-- `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In hmt.c; save:
-  `hmt_Save`; netsum: `hmt*`.
-- `hst_Lists`, `hst_TextsOn`: World. In hst.c; save: `ls_WriteHistory`; netsum: no.
+- `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In
+  src/zig/world/world.zig; save: `hmt_Save`; netsum: `hmt*` in `glob`.
+- `hst_Lists` (HSTLIST x 4), `hst_TextsOn`: World. In src/zig/world/history.zig, world.zig; save: `ls_WriteHistory`;
+  netsum: `hstLists`, `hstTextsOn` in `glob`.
 - `ai_Grid` (the crime grid): World; its average and sums Derived. In ord.c; save: `ls_WriteStatistics`; netsum:
   `crimeGrid`.
 - `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`: World. In f3gm.c; save: `ls_WriteStatistics`; netsum: `rating*`.

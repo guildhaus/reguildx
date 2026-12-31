@@ -69,7 +69,6 @@ extern char main_AppDir[];
 #include "f3init_types.h"
 extern char ai_OptionsFileArray[288];
 
-extern unsigned char hst_TextsOn;
 extern int ai_Rivals[7];
 
 extern float gm_DayStartHours[],

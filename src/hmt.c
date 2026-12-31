@@ -868,13 +868,6 @@ void hmt_NextPerson(void) {
 
 int hmt_RandomHeadIcon(void) { return util_Random(2) + 0x639; }
 
-int hmt_CurrentPerson =
-    0;                    /* 0x6f0710, idx of the person in play, -1 for none */
-int hmt_Person = 0;       /* 0x6f0714, idx of the person to appear next */
-int hmt_CurrentEvent = 0; /* 0x6f0718, idx of the event in play, -1 for none */
-int hmt_Event = 0;        /* 0x6f071c, idx of the event to appear next */
-int hmt_PendingElection =
-    0; /* 0x6f0720, the election to decide (0..2), -1 for none */
 const HMTSONG hmt_Records[51] = {
     {0, 1, 0, 1, 0x1e60, "HANDWERKSKUNST"},
     {0, 2, 0, 0, 0x1e63, "NACHTUNDNEBEL"},

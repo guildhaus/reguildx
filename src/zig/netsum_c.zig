@@ -125,12 +125,21 @@ comptime {
     }
 }
 
-/// The World's single records that table glob's row starts with, and their fields' prefix there; C puts the rest
-/// (src/netsum.c ns_GlobRow).
+/// The World's globals that table glob's row starts with: a single record's fields after its prefix, another global by
+/// its name; C puts the rest (src/netsum.c ns_GlobRow).
 const glob_records = [_]struct { global: world.Global, prefix: []const u8 }{
     .{ .global = world.global("ai_Ids"), .prefix = "ids." },
     .{ .global = world.global("ahm_CandidateWalk"), .prefix = "walk." },
     .{ .global = world.global("simrng_Generators"), .prefix = "rng." },
+    // the history: the historical persons and events in play and the next ones, the election pending (hmt.c), whether
+    // the year's history texts show and the picks their commands made (hst.c)
+    .{ .global = world.global("hmt_CurrentPerson"), .prefix = "hmtPerson" },
+    .{ .global = world.global("hmt_Person"), .prefix = "hmtNextPerson" },
+    .{ .global = world.global("hmt_CurrentEvent"), .prefix = "hmtEvent" },
+    .{ .global = world.global("hmt_Event"), .prefix = "hmtNextEvent" },
+    .{ .global = world.global("hmt_PendingElection"), .prefix = "hmtElection" },
+    .{ .global = world.global("hst_TextsOn"), .prefix = "hstTextsOn" },
+    .{ .global = world.global("hst_Lists"), .prefix = "hstLists" },
 };
 
 /// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not

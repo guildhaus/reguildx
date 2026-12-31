@@ -37,6 +37,17 @@ pub fn putRecordAs(
     putFields(row, globals, T, rec, T, rec, prefix, false, -1);
 }
 
+/// Puts v, a global of type T that is no single record (a number, a table of records), into row by name.
+pub fn putValueAs(
+    row: anytype,
+    comptime globals: []const c_header.Global,
+    comptime T: type,
+    v: *const T,
+    comptime name: []const u8,
+) void {
+    putValue(row, globals, T, v, name, T, v, name, false, -1);
+}
+
 /// the most values the row of a record of type T holds: a union's longest variant
 pub fn valueCount(comptime T: type) comptime_int {
     @setEvalBranchQuota(100_000);

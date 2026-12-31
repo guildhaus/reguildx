@@ -39,14 +39,6 @@ int hmt_GetPrice(
         p); /* 0x4ac200, 500 * p's worth / the richest's, 1600..16000; 0 above p's goods value */
 void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k); /* 0x4ac2f0 */
 extern HMTFILE hmt_File; /* 0x600f60, {-1, -1, 0, 0} */
-extern int
-    hmt_CurrentPerson; /* 0x6f0710, idx of the person in play, -1 for none */
-extern int hmt_Person; /* 0x6f0714, idx of the person to appear next */
-extern int
-    hmt_CurrentEvent; /* 0x6f0718, idx of the event in play, -1 for none */
-extern int hmt_Event; /* 0x6f071c, idx of the event to appear next */
-extern int
-    hmt_PendingElection; /* 0x6f0720, the election to decide (0..2), -1 for none */
 int hmt_CreateBinaryFile(void);       /* 0x4ac440 */
 int hmt_WriteBinaryFile(HMTFILE *h);  /* 0x4ac8a0 */
 int hmt_Init(void);                   /* 0x4aca90 */

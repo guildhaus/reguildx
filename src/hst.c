@@ -1896,7 +1896,6 @@ int ai_CommandInventoryPlus(HSTLIST *row, int k, char *fmt) {
 int hst_TextFirst = -1;        /* 0x601058, first text of the history file */
 int hst_TextLast = -1;         /* 0x60105c, last text of the history file */
 int hst_TextCurrent = -1;      /* 0x601060, the current text */
-unsigned char hst_TextsOn = 0; /* 0x6f0724, history texts on */
 
 /* 0x4b1d20, resets the lists hst_Lists and opens the player's history texts "historie\text_H_<name>"
    (txt.c); none: hst_TextsOn = 0 */
@@ -2791,4 +2790,3 @@ void hst_YearlyHistory(int cmd) {
   }
 }
 
-HSTLIST hst_Lists[4]; /* 0xf83540 */

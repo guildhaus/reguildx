@@ -43,6 +43,7 @@ pub const party = @import("party.zig");
 pub const Party = party.Party;
 pub const town = @import("town.zig");
 pub const Town = town.Town;
+pub const history = @import("history.zig");
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -69,6 +70,13 @@ pub const globals = [_]Global{
     .{ .c_name = "cm_Parties_arr", .T = [party.count]Party },
     .{ .c_name = "cm_PartyRuns", .T = [party.count]party.Run },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
+    .{ .c_name = "hmt_CurrentPerson", .T = i32 },
+    .{ .c_name = "hmt_Person", .T = i32 },
+    .{ .c_name = "hmt_CurrentEvent", .T = i32 },
+    .{ .c_name = "hmt_Event", .T = i32 },
+    .{ .c_name = "hmt_PendingElection", .T = i32 },
+    .{ .c_name = "hst_TextsOn", .T = u8 },
+    .{ .c_name = "hst_Lists", .T = [history.list_count]history.List },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -107,9 +115,13 @@ pub fn putNetsumRow(row: anytype, comptime T: type, rec: *const T) void {
     reflect.putRecord(row, &globals, T, rec);
 }
 
-/// Puts the single record of global g into a netsum row, each field's name after prefix.
+/// Puts global g into a netsum row: a single record's fields by their names after prefix, another value (a number, a
+/// table) by the name prefix.
 pub fn putNetsumGlobal(row: anytype, comptime g: Global, comptime prefix: []const u8) void {
-    reflect.putRecordAs(row, &globals, g.T, get(g), prefix);
+    if (@typeInfo(g.T) == .@"struct")
+        reflect.putRecordAs(row, &globals, g.T, get(g), prefix)
+    else
+        reflect.putValueAs(row, &globals, g.T, get(g), prefix);
 }
 
 pub fn writeHeader(w: *std.Io.Writer) std.Io.Writer.Error!void {

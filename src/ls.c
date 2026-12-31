@@ -45,8 +45,6 @@ extern int f3gm_ObjectCount;     /* 0x6f1bdc */
 char d3if_ClearScene(int index); /* 0x447e60 */
 
 extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
-extern unsigned char hst_TextsOn;          /* 0x6f0724 */
-#include "hst_types.h"
 #include "f3init.h"
 #include "sv.h"
 #include "ahm.h"

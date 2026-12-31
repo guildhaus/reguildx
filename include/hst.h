@@ -4,8 +4,7 @@
 
 #include "am.h"
 
-#include "hst_types.h"      /* HSTLIST */
-extern HSTLIST hst_Lists[4]; /* 0xf83540 */
+#include "world.h" /* HSTLIST, hst_Lists */
 
 void ai_SplitTokenFormat(char *src, char *dst, int *n1, int *n2); /* 0x4adf40 */
 int ai_NotInLists(int id);                                        /* 0x4adfb0 */
