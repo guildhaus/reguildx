@@ -117,7 +117,6 @@ int cm_DuelVariantCount =
     1; /* 0x60d370, the number of duel variants in cm_VariantsDuel (cm_DuelInitVariants) */
 int cm_DialogLength = 1; /* 0x60d374 */
 int cm_StoredScene;       /* 0x925510 */
-CMPARTY cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520 */
 AICHAR *
     cm_DuelRightPtr; /* 0x92bca0, the right duellist: cm_RunDuel's copy of its character record */
 AICHAR *cm_DuelLeftPtr; /* 0x92bca4, the left duellist (the copy) */
@@ -237,25 +236,16 @@ void cm_TallyStack(int b, int c) {
 #define CM_PARTY_ANSWERS 16
 #define CM_NO_ANSWER (-1)
 #define CM_NO_SLOT (-1)
-/* the run of each party record, shared (saved: ls.c's game state block) */
+/* a party record's run's stage (CMPARTYRUN.stage, world.h cm_PartyRuns, saved in ls.c's game state block) */
 enum {
   CM_RUN_NONE, /* its time has not come */
   CM_RUN_OPEN  /* answers are taken until the end */
 };
-typedef struct CMPARTYRUN {
-  int id; /* the party's while not CM_RUN_NONE: a record ended or taken since drops it */
-  int stage;
-  unsigned deadline; /* a kind that asks: the game's tick (tb_GameTicks) its answers are taken until */
-  unsigned asked;    /* the answer slots it waits for, a bit each */
-  unsigned answered; /* those done */
-  int answers[CM_PARTY_ANSWERS]; /* by slot, CM_NO_ANSWER none yet */
-  int phase;    /* a kind that asks in phases: the one whose answers are taken, from 0 */
-  unsigned rnd; /* the party's generator (cut_RandomState, cm_CutRandom) between its phases, from its seed */
-  int state[CM_RUN_STATE_WORDS]; /* the kind's: what its phases settled */
-} CMPARTYRUN;
 _Static_assert(CM_PARTY_RUN_WORDS == 6 + CM_PARTY_ANSWERS, "cm_SavePartyRuns' layout");
 _Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
-static CMPARTYRUN cm_PartyRuns[CM_PARTY_RECORDS];
+_Static_assert(sizeof(cm_PartyRuns[0].answers) == CM_PARTY_ANSWERS * sizeof(int), "CMPARTYRUN.answers");
+_Static_assert(sizeof(cm_PartyRuns[0].state) == CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
+_Static_assert(sizeof(cm_Parties_arr) == CM_PARTY_RECORDS * sizeof(CMPARTY), "cm_Parties_arr");
 /* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.first */
 #define CM_BIRTH_NAME_SLOTS 4
 /* the port's: a council session's outcome, which every machine settles in place when the party's run ends
@@ -6679,7 +6669,7 @@ CMPARTY *cm_FreePartySlot(void) {
   }
   return 0;
 }
-/* 0x4e5150, stores a copy of the party src (0x114 bytes) in a free record, with the next id 0x61a658; the byte +0x31 defaults to 8; the record */
+/* 0x4e5150, stores a copy of the party src (0x114 bytes) in a free record, with the next id 0x61a658; the record */
 
 CMPARTY *cm_AllocParty(void *src) {
   CMPARTY *r;
@@ -6688,8 +6678,6 @@ CMPARTY *cm_AllocParty(void *src) {
   if (r != 0) {
     memcpy(r, src, sizeof(CMPARTY));
     r->id = ai_Ids.nextPartyId;
-    if (r->b31 == 0)
-      r->b31 = 8;
   }
   return r;
 }

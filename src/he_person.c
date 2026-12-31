@@ -4662,7 +4662,6 @@ void he_RunLeaseAuction(HEEVENT *e) {
       party.targetId = -1;
       party.used = n;
       party.auction.building = a->auctionBld;
-      party.auction.zero84 = 0;
       party.time = ai_Clock;
       gm_AddTime(&party.time, 0, 0x1e, 0);
       cm_SendNewParty(&party);

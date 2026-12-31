@@ -487,7 +487,6 @@ void ai_UpdateCharacters(void);                /* 0x47e560 */
 void ai_SetFirstMission(int owner, int type);  /* 0x4b3bd0 */
 struct CMPARTY *cm_PartyById(
     int id); /* 0x4e50a0, the used party with the id: its record, 0 without */
-extern CMPARTY cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520, the scene party records (cm.c) */
 struct CMPARTY *cm_AllocParty(void *src);   /* 0x4e5150 */
 int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
 /* the port's: the parties' shared lifetime (cmscene.c) */

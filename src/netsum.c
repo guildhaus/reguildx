@@ -719,7 +719,6 @@ static void ns_PartyRow(NSROW *r, const CMPARTY *p) {
   ns_Uint(r, "flags", p->flags);
   ns_Int(r, "ready", p->ready);
   ns_Uint(r, "used", p->used);
-  ns_Uint(r, "b31", p->b31);
   ns_Ints(r, "members", p->members, (int)(sizeof(p->members) / sizeof(p->members[0])));
   ns_Uint(r, "offerKind", p->offerKind);
   ns_Hex(r, "seed", p->seed);

@@ -39,6 +39,8 @@ pub const crime = @import("crime.zig");
 pub const Crime = crime.Crime;
 pub const market = @import("market.zig");
 pub const Market = market.Market;
+pub const party = @import("party.zig");
+pub const Party = party.Party;
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -62,6 +64,8 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_Crimes", .T = [crime.count]Crime },
     .{ .c_name = "ai_Evidence", .T = [crime.evidence_count]crime.Evidence },
     .{ .c_name = "gm_Markets", .T = [market.count]Market },
+    .{ .c_name = "cm_Parties_arr", .T = [party.count]Party },
+    .{ .c_name = "cm_PartyRuns", .T = [party.count]party.Run },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -78,6 +82,7 @@ pub const objects = get(global("ai_Objects"));
 pub const crimes = get(global("ai_Crimes"));
 pub const evidence = get(global("ai_Evidence"));
 pub const markets = get(global("gm_Markets"));
+pub const parties = get(global("cm_Parties_arr"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {

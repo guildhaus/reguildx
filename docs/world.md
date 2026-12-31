@@ -72,9 +72,10 @@ The rules:
   save: `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
-- `cm_Parties_arr` (CMPARTY x 96): World, but `runsHere`, `form` (View). In cmscene.c; save: `ls_WriteParties`; netsum:
-  table `party`.
-- `cm_PartyRuns`: World. In cmscene.c; save: `RGXSTAT1`; netsum: in `party`.
+- `cm_Parties_arr` (CMPARTY x 96): World, but `runsHere`, `form` (View). In src/zig/world/party.zig; save:
+  `ls_WriteParties`; netsum: table `party`.
+- `cm_PartyRuns` (CMPARTYRUN x 96, by the place in `cm_Parties_arr`): World. In src/zig/world/party.zig; save:
+  `RGXSTAT1`; netsum: in `party`.
 - `gm_Markets` (GMMARKET x 5): World. In src/zig/world/market.zig; save: `ls_WritePlayerSlots`; netsum: table `mkt`.
 - `ai_Towns` (GMTOWN x 4): World. In f3gmt.c; save: `ls_WritePlayerSlots`; the header; netsum: `currency` in `glob`.
 - `f3gmt_Relations_tbl`, `ai_RelationMem_arr`: World. In f3gmt.c, f3gm.c; save: `ls_WriteRelations`; netsum: in `chars`,
