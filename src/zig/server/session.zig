@@ -755,9 +755,9 @@ pub const Session = struct {
         return false;
     }
 
-    /// The port's CMSYS_SYNC_LATE: a partial SYNC barrier that has waited late_sync_ms names the players it waits for to
-    /// the games at it, again when they change. It is only shown: the barrier waits for them, and a lost connection's
-    /// game leaves (announceLeave)
+    /// The port's CMSYS_SYNC_LATE: a partial SYNC barrier that has waited late_sync_ms names the players it waits for
+    /// to the games at it, again when they change. It is only shown: the barrier waits for them, and a lost
+    /// connection's game leaves (announceLeave)
     fn tellLate(s: *Session, now: u64) Allocator.Error!void {
         const since = s.sync_wait_since orelse return;
         if (now - since < late_sync_ms) return;
