@@ -498,6 +498,9 @@ struct CMPARTY *cm_AllocParty(void *src);   /* 0x4e5150 */
 int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
 /* the port's: the parties' shared lifetime (cmscene.c) */
 int cm_EndParty(int id);                        /* ends the party id here: 0 when there is none */
+/* the port's: whether this machine runs the party's cutscene once its hour has come (cmscene.c cm_RunsHere) */
+void cm_SetRunsHere(const struct CMPARTY *p);
+int cm_PartyRunsHere(const struct CMPARTY *p);
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
 int cm_PartyAnswerArrived(const int *arg);      /* CMSYS_PARTY_ANSWER's: 0 when the run is not open */
 int cm_TakeOverAnswered(int taken); /* 1: a death's family tree picked the heir taken, its party's answer */

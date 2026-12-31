@@ -1646,13 +1646,13 @@ void cm_SendDropEvidence(int id, int netId, int value) {
   m.dropEvidence.value = value;
   cm_QueueSend(&m);
 }
-/* 0x4c4fa0, message 0x27: p (0x114 bytes) as the long message */
+/* 0x4c4fa0, message 0x27: p (a CMPARTY) as the long message */
 
 int cm_SendNewParty(void *p) {
   G17MSG m;
 
   m.type = CMMSG_NEW_PARTY;
-  cm_SetLongMsg(0x114, p);
+  cm_SetLongMsg(sizeof(CMPARTY), p);
   return cm_QueueSend(&m);
 }
 /* 0x4c4fd0, message 0x2a: removes the member netId from the scene party partyId (cm_RemovePartyMember) */
@@ -4261,14 +4261,14 @@ int cm_ExMemberState(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4c9280, message 0x27: adds the joined party record (cm_LongMessage_arr, 0x114 bytes) as a new scene party, with the
+/* 0x4c9280, message 0x27: adds the joined party record (cm_LongMessage_arr, a CMPARTY) as a new scene party, with the
    party id and the random seed the message carries. The port's: the next party id of every machine's own counter and
    a seed drawn by the handler (cm_DrawSeed), as the object ids and the creations' seeds (B2): the original's clients
    took both from the message, where its server wrote them, and the port's server relays it as sent. With every
    party record in use no party is made and the message refused; the original went on to read the missing record */
 
 int cm_ExNewParty(G17MSG *m, G17STAT *s) {
-  char buf[0x114];
+  char buf[sizeof(CMPARTY)];
   CMPARTY *o;
   CMNEWPARTYMSG *d;
   int ret = 0;

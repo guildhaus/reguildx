@@ -75,7 +75,7 @@ The rules:
   save: `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
-- `cm_Parties_arr` (CMPARTY x 96): World, but `runsHere`, `form` (View). In src/zig/world/party.zig; save:
+- `cm_Parties_arr` (CMPARTY x 96): World. In src/zig/world/party.zig; save:
   `ls_WriteParties`; netsum: table `party`.
 - `cm_PartyRuns` (CMPARTYRUN x 96, by the place in `cm_Parties_arr`): World. In src/zig/world/party.zig; save:
   `RGXSTAT1`; netsum: in `party`.
@@ -199,7 +199,8 @@ The rules:
 - AIOBJ `cart.job`: Derived: a reference to its transport event in `he_Evts`. Written none, found again on load.
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
-- CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.
+- a party's `cm_RunsHere`, the running cutscene's form `cm_RunForm` (cmscene.c) and its stage on this machine: View.
+  Not written; hashed local.
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
   the save (`ls_ClearLocalAction`); hashed local.
 

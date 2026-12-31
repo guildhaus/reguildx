@@ -632,8 +632,7 @@ static void ns_PartyRow(NSROW *r, const CMPARTY *p) {
   ns_Hex(r, "rnd", run.rnd);
   ns_Ints(r, "runState", run.state, CM_RUN_STATE_WORDS);
   ns_Local(r, 1);
-  ns_Int(r, "runsHere", p->runsHere);
-  ns_Int(r, "form", p->form);
+  ns_Int(r, "runsHere", cm_PartyRunsHere(p));
   ns_Int(r, "stage", cm_PartyStageHere(p));
   ns_Local(r, 0);
 }

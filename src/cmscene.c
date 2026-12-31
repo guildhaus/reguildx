@@ -112,6 +112,9 @@ int cm_DialogFrameFlags =
     464838;                   /* 0x60d360, the frame wait of the dialogs ( */
 int cm_SceneDuration = 10;    /* 0x60d364 */
 int cm_TextBox = -1;          /* 0x60d368 */
+/* the form the running party's cutscene prints its members' texts in (d2_SetForm): the original's CMPARTY.form, of
+   the record the cutscene runs on; this machine's own */
+static int cm_RunForm = -1;
 int cm_SceneEnterScript = -1; /* 0x60d36c, -1 or the object waited for ( */
 int cm_DuelVariantCount =
     1; /* 0x60d370, the number of duel variants in cm_VariantsDuel (cm_DuelInitVariants) */
@@ -5524,7 +5527,7 @@ void cm_ShowPartyTexts(CMPARTY *party) {
   s = cm_MemberStates;
   for (i = 0; i < party->used; i++, s++) {
     if (s->textShown == 0 && s->valid != 0) {
-      d2_SetForm(party->form, 0);
+      d2_SetForm(cm_RunForm, 0);
       io_PrintText((intptr_t)s->text);
       io_PrintText((intptr_t)"$A");
       s->textShown = 1;
@@ -5682,12 +5685,12 @@ void cm_ExecCutscene(CMPARTY *m) {
     cm_ResetMemberStates(party);
   savedBox = cm_TextBox;
   if (party->kind == 2)
-    party->form = d2_OpenForm(0, 0, "cutscenes\\prozess_main");
+    cm_RunForm = d2_OpenForm(0, 0, "cutscenes\\prozess_main");
   else if (party->flags & CM_PARTYF_CINEMASCOPE)
-    party->form = d2_OpenForm(0, 0, "cutscenes\\announcement_cinemascope");
+    cm_RunForm = d2_OpenForm(0, 0, "cutscenes\\announcement_cinemascope");
   else
-    party->form = d2_OpenForm(0, 0, "cutscenes\\announcement");
-  cm_TextBox = party->form;
+    cm_RunForm = d2_OpenForm(0, 0, "cutscenes\\announcement");
+  cm_TextBox = cm_RunForm;
   d2_PlaceMainWindow(cm_TextBox, 3);
   if (cm_SkipEvents != 0)
     d2_SetViewEnabled(cm_TextBox, 0);
@@ -5695,7 +5698,7 @@ void cm_ExecCutscene(CMPARTY *m) {
   sprintf(buf, "Exec Cutscene(Mainfunc) <Type = %i>", party->kind);
   cm_RunningParty = party;
   cm_KindsArr[party->kind].run(party);
-  d2_CloseView(party->form);
+  d2_CloseView(cm_RunForm);
   cm_TextBox = savedBox;
   if (cm_SkipEvents == 0) {
     cm_DeleteSceneChars();
@@ -5830,7 +5833,13 @@ void cm_SendPartyNote(AICHAR *a, CMPARTY *b, char *text, char *extra) {
    cm_FindPartyOfKind) saw it gone on one machine and running on another. Now its decisions before its time run in the
    minute step on every machine (cm_DecideParties), and its run and end are shared (cm_StepPartyRun); its cutscene
    runs on a copy (cm_RunParty), which the end does not touch. What stays this machine's own: whether it would have
-   run the cutscene (CMPARTY.runsHere, he_c.c's invitation sets it) and the cutscene. */
+   run the cutscene (cm_RunsHere, he_c.c's invitation sets it) and the cutscene. */
+/* by the party's record: 1, this machine runs its cutscene once its hour has come (cm_PartyOwed; an invitation
+   accepted, he_c.c); this machine's own, the original's CMPARTY.runsHere */
+static unsigned char cm_RunsHere[CM_PARTY_RECORDS];
+
+void cm_SetRunsHere(const CMPARTY *p) { cm_RunsHere[p - cm_Parties_arr] = 1; }
+int cm_PartyRunsHere(const CMPARTY *p) { return cm_RunsHere[p - cm_Parties_arr]; }
 /* the copy a cutscene runs on (cm_RunParty): its record can end meanwhile */
 static CMPARTY cm_RunRecord;
 /* the cutscenes this machine owes after their parties' shared end (cm_PartyOwed); id -1: free */
@@ -5961,7 +5970,7 @@ static int cm_PartyOwed(CMPARTY *p) {
   gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
   if (gm_CompareTime(&ai_Clock, &soon) <= 0)
     return 0;
-  if (p->runsHere != 0)
+  if (cm_PartyRunsHere(p))
     return 1;
   if (gm_CompareTime(&ai_Clock, &p->time) <= 0)
     return 0;
@@ -6713,7 +6722,7 @@ CMPARTY *cm_FreePartySlot(void) {
   }
   return 0;
 }
-/* 0x4e5150, stores a copy of the party src (0x114 bytes) in a free record, with the next id 0x61a658; the record */
+/* 0x4e5150, stores a copy of the party src (a CMPARTY) in a free record, with the next id 0x61a658; the record */
 
 CMPARTY *cm_AllocParty(void *src) {
   CMPARTY *r;
@@ -6723,6 +6732,7 @@ CMPARTY *cm_AllocParty(void *src) {
   if (r != 0) {
     generation = r->generation;
     memcpy(r, src, sizeof(CMPARTY));
+    cm_RunsHere[r - cm_Parties_arr] = 0;
     r->id = ai_Ids.nextPartyId;
     r->generation = generation;
   }
@@ -6761,6 +6771,7 @@ void cm_ClearParty(int id) {
     cm_ForgetEstate(id);
     generation = r->generation;
     memset(r, 0, sizeof(CMPARTY));
+    cm_RunsHere[r - cm_Parties_arr] = 0;
     r->id = -1;
     r->generation = generation;
     cm_PartyRetire(r);
@@ -6957,6 +6968,7 @@ void cm_InitScenes(void) {
   int i;
 
   memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
+  memset(cm_RunsHere, 0, sizeof(cm_RunsHere));
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   cm_FightResetAll();
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));

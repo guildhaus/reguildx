@@ -1816,7 +1816,7 @@ void he_RunMessageBox(HEEVENT *e) {
         if ((p->flags & CM_PARTYF_INVITED) != 0) {
           if ((m->messageBox.flags & 2) == 0 || m->messageBox.building == -1 ||
               (p->flags & CM_PARTYF_AT_BUILDING) == 0)
-            p->runsHere = 1;
+            cm_SetRunsHere(p);
           he_ReleaseSlot(e);
           he_FreeEvent(e);
           return;
@@ -1848,7 +1848,7 @@ void he_RunMessageBox(HEEVENT *e) {
             if ((p->flags & CM_PARTYF_INVITED) != 0) {
               if ((m->messageBox.flags & 2) == 0 || m->messageBox.building == -1 ||
                   (p->flags & CM_PARTYF_AT_BUILDING) == 0)
-                p->runsHere = 1;
+                cm_SetRunsHere(p);
             } else if ((ai_GameFlags & (GAME_SINGLE | GAME_NETWORK)) != 0) /* the port's, as above */
               cm_SendLeaveParty(m->messageBox.party, ai_Chars[ai_PlayerId].netId);
           }
@@ -1871,7 +1871,7 @@ void he_RunMessageBox(HEEVENT *e) {
         if ((m->messageBox.flags & 4) != 0 && (p = cm_PartyById(m->messageBox.party)) != 0) {
           if ((m->messageBox.flags & 2) == 0 || m->messageBox.building == -1 ||
               (p->flags & CM_PARTYF_AT_BUILDING) == 0)
-            p->runsHere = 1;
+            cm_SetRunsHere(p);
         }
         if ((m->messageBox.flags & 2) != 0) {
           bld = gm_BuildQuery(1, 1, m->messageBox.building);
