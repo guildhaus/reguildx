@@ -1470,10 +1470,10 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     gy = 8;
     for (; (int)cell < (int)ai_Grid[1]; cell++) {
       for (i = 0; i < 8; i++) {
-        if (!best->used)
+        if (!best->objects)
           best = &cell[i * 8];
-        else if (cell[i * 8].used && (cell[i * 8].a >> 3) + cell[i * 8].b >
-                                       (best->a >> 3) + best->b)
+        else if (cell[i * 8].objects && (cell[i * 8].nearGuilt >> 3) + cell[i * 8].guilt >
+                                       (best->nearGuilt >> 3) + best->guilt)
           best = &cell[i * 8];
       }
     }
@@ -1531,10 +1531,10 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     gy = 8;
     for (; (int)cell < (int)ai_Grid[1]; cell++) {
       for (i = 0; i < 8; i++) {
-        if (!best->used)
+        if (!best->objects)
           best = &cell[i * 8];
-        else if (cell[i * 8].used && (cell[i * 8].a >> 3) + cell[i * 8].b >
-                                       (best->a >> 3) + best->b)
+        else if (cell[i * 8].objects && (cell[i * 8].nearGuilt >> 3) + cell[i * 8].guilt >
+                                       (best->nearGuilt >> 3) + best->guilt)
           best = &cell[i * 8];
       }
     }
@@ -1682,7 +1682,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
     max = 0.0f;
     for (j = 0; j < 8; j++) {
       for (i = 0; i < 8; i++) {
-        v = ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b;
+        v = ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt;
         if (!(max > v))
           max = v;
       }
@@ -1702,7 +1702,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
         if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
           w = 0.0f;
         else
-          w = 1.0f - (ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b) / max;
+          w = 1.0f - (ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt) / max;
         w = (8.0f - gm_BuildingRank(bb)) * w * 0.5;
         w = util_Random(100) * w * 0.01;
         if (!best) {
@@ -1936,7 +1936,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       max = 0.0f;
       for (j = 0; j < 8; j++) {
         for (i = 0; i < 8; i++) {
-          v = ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b;
+          v = ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt;
           if (!(max > v))
             max = v;
         }
@@ -1957,7 +1957,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
           if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
             w = 0.0f;
           else
-            w = 1.0f - (ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b) / max;
+            w = 1.0f - (ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt) / max;
           r = gm_BuildingRank(bb);
           w = (8.0f - r) * w * 0.5;
           w = util_Random(100) * w * 0.01;
@@ -2061,7 +2061,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     max = 0.0f;
     for (j = 0; j < 8; j++) {
       for (i = 0; i < 8; i++) {
-        v = ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b;
+        v = ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt;
         if (!(max > v))
           max = v;
       }
@@ -2081,7 +2081,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
           if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
             w = 0.0f;
           else
-            w = 1.0f - (ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b) / max;
+            w = 1.0f - (ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt) / max;
           w = util_Random(100) * w * 0.01;
           if (!best) {
             bestw = w;
@@ -2224,7 +2224,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       max = 0.0f;
       for (j = 0; j < 8; j++) {
         for (i = 0; i < 8; i++) {
-          v = ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b;
+          v = ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt;
           if (!(max > v))
             max = v;
         }
@@ -2244,7 +2244,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
             if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
               w = 0.0f;
             else
-              w = 1.0f - (ai_Grid[i][j].a * 0.125f + ai_Grid[i][j].b) / max;
+              w = 1.0f - (ai_Grid[i][j].nearGuilt * 0.125f + ai_Grid[i][j].guilt) / max;
             w = util_Random(100) * w * 0.01;
             if (best == 0) {
               bestw = w;

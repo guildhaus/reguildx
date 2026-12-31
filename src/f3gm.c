@@ -105,24 +105,12 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
   float rate;            /* 0x28, ord_RatingRate */
   AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClockRec) */
 } ORDSAVE;
-extern ORDSTATROUND ord_StatisticsHistory_arr [16];
-extern ORDMSGREC ord_MessageRecord;
-extern ORDSTATS ord_StatisticsInfo;
 extern GMHEAD gm_OwnNameHeadsTbl [8];
-extern AIGRID ai_Grid[8][8];
 extern GMCHARSTATS gm_CharStatistics;
-
-/* unit split: the declarations of ord before the moved functions */
-#define ORD_CELLS                                                              \
-  ((AIGRID *)ai_Grid) /* the grid as flat cells (row y, column x = y * 8 + x) */
 
 /* unit split: the definitions of ord the functions of f3gm use */
 int ord_GetGridCell(struct D3VECTOR *p, int *x, int *y);
 
-float
-    ord_RatingRate; /* 0x91aaf4, the change rate of the rating (ord_AdvanceRatingBase; ls.c saves it) */
-extern char ord_RatingBytes_arr[16]; /* 0x91b460, ord.c's */
-extern AITIME ord_StatisticsClockRec; /* 0x91b470, ord.c's */
 
 /* 0x4f8890, copies the kind record i (below 0x58) of ord_KindTable to out; 0 for a bad i */
 int ord_GetKindRecord(int i, ORDKIND *out) {
@@ -142,14 +130,14 @@ void ord_AppendStatisticsRound(void) {
   ord_StatisticsHistory_arr[15].score = ord_StatisticsInfo.score;
   ord_StatisticsHistory_arr[15].base = (int)ai_RatingBase;
 }
-/* 0x4f8920, rebuilds the three float sums of every cell of the 8 x 8 grid ai_Grid from the open crimes of ai_Crimes
+/* 0x4f8920, rebuilds the three float sums of every cell of the 8 x 8 grid (sums) from the open crimes of ai_Crimes
    (state set, id not -1): the building of the crime's place (gm_BuildQuery(1, 1, place)) must have a scene object
    and a kind outside 0xb .. 0xd and not 0x10; its cell x, y (ord_GetGridCell), the law record of the crime
    (gv_GetTableRecord): w = count / crimeCount * guilt (the share of the crime's weight still to run); the center
    cell gets w * 0.5 in halfWeightSum, each cell of the 3 x 3 neighbourhood w in weightSum and w * 0.5 in
-   halfWeightSum */
+   halfWeightSum. The original kept the sums in the grid's cells; they are scratch of ord_ComputeStatistics. */
 
-void ord_RebuildGridSums(void) {
+void ord_RebuildGridSums(ORDGRIDSUMS *sums) {
   CRIME *p;
   CRIME r;
   AIDEC dec;
@@ -167,13 +155,7 @@ void ord_RebuildGridSums(void) {
   int xlo;
   int ylo;
 
-  for (i = 0; i < 8; i++) {
-    for (j = 0; j < 8; j++) {
-      ai_Grid[i][j].weightSum = 0;
-      ai_Grid[i][j].halfWeightSum = 0;
-      ai_Grid[i][j].buildingCount = 0;
-    }
-  }
+  memset(sums, 0, sizeof *sums);
   for (n = 0; n < 0x200; n++) {
     p = &ai_Crimes[n];
     if (p->state == 0 || p->id == -1)
@@ -192,15 +174,15 @@ void ord_RebuildGridSums(void) {
       continue;
     gv_GetTableRecord(r.law, &dec);
     w = (float)r.count / dec.crimeCount * dec.guilt;
-    ai_Grid[x][y].halfWeightSum += w * 0.5f;
+    sums->halfWeightSum[x][y] += w * 0.5f;
     xhi = x + 1 > 8 ? 8 : x + 1;
     yhi = y + 1 > 8 ? 8 : y + 1;
     xlo = x - 1 < 0 ? 0 : x - 1;
     for (i = xlo; i <= xhi; i++) {
       ylo = y - 1 < 0 ? 0 : y - 1;
       for (j = ylo; j <= yhi; j++) {
-        ORD_CELLS[j + i * 8].weightSum += w;
-        ORD_CELLS[j + i * 8].halfWeightSum += w * 0.5f;
+        sums->weightSum[i][j] += w;
+        sums->halfWeightSum[i][j] += w * 0.5f;
       }
     }
   }
@@ -210,13 +192,13 @@ float gm_IncomeRating(void);        /* 0x4f9ec0 */
 
 /* 0x4f8ae0, the statistics of the characters and buildings into the 10-dword record out (floats but for the ints
    out[4], out[7], out[8]): counts the characters of kind 0 / 1 and their two buildings (workplace / residence), adds
-   1.0 to the grid cell of each building object (but kinds 0xb .. 0xd and 0x10); sums the kind table values of the 0x100
-   building records (kind below 0x44, with an owner) and the building kind bytes +0x247 / +0x248; then normalises
-   the grid cells and rates the result (ord_WeightedRecordSum, ord_StatisticsRating, gm_IncomeRating). out[0] the
-   income rating, out[1] / out[3] the shares without a workplace / residence, out[2] the combined rating, out[4] the
-   number of
-characters, out[5] the rating, out[7] / out[8] the kind sums, out[9] the overall score */
+   1.0 to the grid sums' cell of each building object (but kinds 0xb .. 0xd and 0x10); sums the kind table values of
+   the 0x100 building records (kind below 0x44, with an owner) and the building kind bytes +0x247 / +0x248; then
+   normalises the grid sums and rates the result (ord_WeightedRecordSum, ord_StatisticsRating, gm_IncomeRating).
+   out[0] the income rating, out[1] / out[3] the shares without a workplace / residence, out[2] the combined rating,
+   out[4] the number of characters, out[5] the rating, out[7] / out[8] the kind sums, out[9] the overall score */
 void ord_ComputeStatistics(ORDSTATS *out) {
+  ORDGRIDSUMS sums;
   int cnt, n1, n0, i, j, k;
   int sumA, sumC, sumD, s58, s54, s50, s4c;
   float cntf, f, m, sum, w, g;
@@ -237,7 +219,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
   sumC = 0;
   m = 0;
   sum = 0;
-  ord_RebuildGridSums();
+  ord_RebuildGridSums(&sums);
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (c->id == 0xffff || (c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN))
@@ -250,7 +232,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
       n0++;
       if (AI_BLD_VIEW(c->workplace)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
           ord_GetGridCell(&AI_BLD_VIEW(c->workplace)->object->pos, &x, &y) != 0)
-        ai_Grid[x][y].buildingCount += 1.0f;
+        sums.buildingCount[x][y] += 1.0f;
     }
     if (c->residence != 0) {
       int x, y;
@@ -259,7 +241,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
       n1++;
       if (AI_BLD_VIEW(c->residence)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
           ord_GetGridCell(&AI_BLD_VIEW(c->residence)->object->pos, &x, &y) != 0)
-        ai_Grid[x][y].buildingCount += 1.0f;
+        sums.buildingCount[x][y] += 1.0f;
     }
   }
   s50 = 0;
@@ -301,12 +283,10 @@ void ord_ComputeStatistics(ORDSTATS *out) {
 
   for (i = 0; i < 8; i++) {
     for (j = 0; j < 8; j++) {
-      m = max(m, ai_Grid[i][j].halfWeightSum);
-      w = ai_Grid[i][j].weightSum > 1.0f ? ai_Grid[i][j].weightSum : 1.0f;
-      ai_Grid[i][j].weightSum = w;
-      g = ai_Grid[i][j].buildingCount / (cntf + cntf);
-      ai_Grid[i][j].buildingCount = g;
-      sum += ai_Grid[i][j].halfWeightSum / w * g;
+      m = max(m, sums.halfWeightSum[i][j]);
+      w = sums.weightSum[i][j] > 1.0f ? sums.weightSum[i][j] : 1.0f;
+      g = sums.buildingCount[i][j] / (cntf + cntf);
+      sum += sums.halfWeightSum[i][j] / w * g;
     }
   }
   f = ord_WeightedRecordSum(rec);
@@ -357,20 +337,19 @@ void ord_UpdateStatistics(void) {
   cm_SendLoadStatistics(&m);
 }
 /* 0x4f9020, restores the statistics record from a saved record of 15 words (the fields of ORDSAVE): the five
-   columns, ai_Rating / ai_RatingBase, the three values, the rate and the clock stamp; then rebuilds the rating
-   bytes 0x91b460[0..4] from the characters' skill bytes +0x80..+0x84 (kind below 10, lifeState above 0) and [5] from
-   the weighted level +0xd, and runs ord_ReportStatistics. The inverse of ord_UpdateStatistics (0x4f8ed0).
-   */
+   columns, ai_Rating / ai_RatingBase, the three values, the rate and the clock stamp; then rebuilds the average
+   skills ord_RatingBytes_arr of the characters of kind below 10 alive, and runs ord_ReportStatistics. The inverse of
+   ord_UpdateStatistics (0x4f8ed0). The original also kept their weighted title level after them, which nothing
+   read */
 
 void ord_LoadStatistics(void *p) {
   ORDSAVE *s = p;
   AITIME *clk;
   float rating, base;
   int sum[5];
-  int n, w, i, j;
+  int n, i, j;
 
   n = 0;
-  w = 0;
   ord_StatisticsInfo.col[0] = s->col[0];
   ord_StatisticsInfo.col[1] = s->col[1];
   ord_StatisticsInfo.col[2] = s->col[2];
@@ -395,14 +374,12 @@ void ord_LoadStatistics(void *p) {
         ai_Chars[j].lifeState > 0) {
       n++;
       i = 0;
-      w += ai_Chars[j].titleLevel * 5;
       for (; i < 5; i++)
         sum[i] += ai_Chars[j].skills[i];
     }
   }
   for (i = 0; i < 5; i++)
     ord_RatingBytes_arr[i] = (char)(int)((double)sum[i] / (double)n);
-  ord_RatingBytes_arr[5] = (char)(int)((double)w / (double)n);
   ord_ReportStatistics();
 }
 
@@ -1474,10 +1451,6 @@ extern GMHEAD gm_BoyHead[1], gm_GirlHead[1], gm_TitleHeadsMale[35],
 int gm_IconNameCount = 0; /* 0x6f1b90, the number of icon names */
 char *gm_IconNames = 0;   /* 0x6f1b94, the icon names ( */
 int gm_NetMsgCount = 0;   /* 0x6f1b98, the number of queued messages ( */
-float ai_RatingBase =
-    0; /* 0x6f1b9c, the running rating (it moves towards ai.h's ai_Rating) */
-float ai_Rating =
-    0; /* 0x6f1ba0, the smoothed game rating (statistics out[5]; the running rating ai_RatingBase follows it) */
 AICHAR *gm_RichestChar =
     0; /* 0x6f1bac, the richest character of gm_FindRichest's last search, 0 = none */
 int gm_OwnNameHeadLast = 0; /* 0x6f1bb0 */

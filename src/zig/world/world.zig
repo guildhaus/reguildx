@@ -44,6 +44,7 @@ pub const Party = party.Party;
 pub const town = @import("town.zig");
 pub const Town = town.Town;
 pub const history = @import("history.zig");
+pub const statistics = @import("statistics.zig");
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -77,6 +78,16 @@ pub const globals = [_]Global{
     .{ .c_name = "hmt_PendingElection", .T = i32 },
     .{ .c_name = "hst_TextsOn", .T = u8 },
     .{ .c_name = "hst_Lists", .T = [history.list_count]history.List },
+    .{ .c_name = "ai_Grid", .T = [statistics.grid_size][statistics.grid_size]statistics.GridCell },
+    .{ .c_name = "ai_Rating", .T = f32 },
+    .{ .c_name = "ai_RatingBase", .T = f32 },
+    .{ .c_name = "ord_RatingRate", .T = f32 },
+    .{ .c_name = "ord_RatingBytes_arr", .T = [statistics.rated_skills]i8 },
+    .{ .c_name = "ord_StatisticsInfo", .T = statistics.Statistics },
+    .{ .c_name = "ord_StatisticsClockRec", .T = Clock },
+    .{ .c_name = "ord_StatisticsHistory_arr", .T = [statistics.rounds]statistics.Round },
+    .{ .c_name = "ord_MessageRecord", .T = statistics.Disasters },
+    .{ .c_name = "gm_IncomeHistory", .T = [statistics.income_sums][statistics.income_row]i32 },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -98,6 +109,7 @@ pub const towns = get(global("ai_Towns"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {
+    @setEvalBranchQuota(10 * globals.len * 100);
     for (globals) |g| if (comptime std.mem.eql(u8, g.c_name, c_name)) return g;
     @compileError("the World has no global " ++ c_name);
 }

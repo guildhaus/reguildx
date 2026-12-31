@@ -142,20 +142,6 @@ typedef struct
       [0x400]; /* 0x700 .. 0xaff, no reader known (cm.c's daily clear covers 0xb00 bytes) */
 } AIWATCH;
 
-typedef struct
-    AIGRID {        /* 24 bytes, a cell of the statistics grid ai_Grid[8][8] */
-  unsigned short a; /* 0x00, the sum over the 3 x 3 neighbourhood */
-  unsigned short b; /* 0x02, the sum over the cell itself */
-  unsigned char
-      used; /* 0x04, the number of objects of the cell (ord.c reads it unsigned: and eax,0xff) */
-  char pad05[3];
-  int average; /* 0x08, the average equipment value of the cell's objects (0x4f8360) */
-  float
-      halfWeightSum; /* 0x0c, the sum of half the weights w of 0x4f8920 (w * 0.5f) */
-  float weightSum; /* 0x10, the sum of the weights w of 0x4f8920 */
-  float
-      buildingCount; /* 0x14, 0x4f8ae0 adds 1.0 per building object of the cell */
-} AIGRID;
 
 extern GMPLAYERVIEW gm_PlayerViews[AI_PLAYER_RECORDS]; /* the player records' view state, by their slots */
 /* the port's: the original's switches of gm_TitleGroup and gm_BuildingJob as tables (gm_jobs.c, the game's and the
@@ -203,8 +189,6 @@ extern char ai_AmbushSpots[8][32]; /* 0x625720, "sp_AUFLAUERLEGEN_NORDEN" ... */
 extern AICHAR *ai_FeudRival; /* 0x6f0468, the rival at war of the character the AI runs now (ai_StepFeud), else 0 */
 extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
-extern float
-    ai_Rating; /* 0x6f1ba0, the smoothed game rating (statistics out[5]; the running rating ai_RatingBase follows it) */
 extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 extern AIBLD_REF ai_MarketRef; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 #define ai_MarketBuilding() ai_BuildingOf(ai_MarketRef)
@@ -217,7 +201,6 @@ extern int
     ai_CurrentPlayer; /* 0x6f2590, the player index whose turn the local round loop simulates */
 extern int ai_Difficulty;    /* 0x6f23fc, the game difficulty 0 .. 4 */
 extern AISTORE gm_Offers_xx7[];  /* 0x7e4b20 */
-extern AIGRID ai_Grid[8][8]; /* 0x91ae60 */
 extern char *cm_FieldObject; /* 0xa68d2c */
 extern int
     ai_TradeMsgOff; /* 0xf86a24, read-only in every source: nonzero suppresses the trade

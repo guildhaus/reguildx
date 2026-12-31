@@ -1007,10 +1007,11 @@ int ls_WriteRelations(VFSFILE *f) {
 }
 /* 0x51b910, writes the statistics: ord_StatisticsInfo field by field, ord_RatingRate, the clock ord_StatisticsClockRec,
    ai_RatingBase, ai_Rating, the message record ord_MessageRecord, the 16 rounds of ord_StatisticsHistory_arr, the five
-   0x44-byte rows of gm_IncomeHistory and the 8 x 8 cells of the grid ai_Grid (a, b, used, average). Returns 1, 0 when
-   a write fails */
+   0x44-byte rows of gm_IncomeHistory and the 8 x 8 cells of the grid ai_Grid (nearGuilt, guilt, objects and the 4
+   bytes of the original's equipment average, 0). Returns 1, 0 when a write fails */
 
 int ls_WriteStatistics(VFSFILE *f) {
+  static const int noEquipment = 0;
   int i, j;
 
   LS_W(&ord_StatisticsInfo.col[0], 4)
@@ -1053,10 +1054,10 @@ int ls_WriteStatistics(VFSFILE *f) {
   LS_W(gm_IncomeHistory[4], 0x44)
   for (i = 0; i < 8; i++) {
     for (j = 0; j < 8; j++) {
-      LS_W(&ai_Grid[i][j].a, 2)
-      LS_W(&ai_Grid[i][j].b, 2)
-      LS_W(&ai_Grid[i][j].used, 1)
-      LS_W(&ai_Grid[i][j].average, 4)
+      LS_W(&ai_Grid[i][j].nearGuilt, 2)
+      LS_W(&ai_Grid[i][j].guilt, 2)
+      LS_W(&ai_Grid[i][j].objects, 1)
+      LS_W(&noEquipment, 4)
     }
   }
   return 1;
@@ -2752,9 +2753,11 @@ int ls_ReadRelations(VFSFILE *f) {
 /* 0x51f720, reads what ls_WriteStatistics writes: the ten words of ord_StatisticsInfo, ord_RatingRate, the
    statistics clock (a word, a short and two words), ai_RatingBase, ai_Rating, the nine words of ord_MessageRecord,
    the 16 records of five words of ord_StatisticsHistory_arr, the five 0x44-byte rows of gm_IncomeHistory and the
-   8 x 8 cells of ai_Grid (a, b, used, average). Returns 1, 0 when a read fails. */
+   8 x 8 cells of ai_Grid (nearGuilt, guilt, objects; the original's equipment average skipped). Returns 1, 0 when a
+   read fails. */
 
 int ls_ReadStatistics(VFSFILE *f) {
+  int equipment;
   int i, j;
 
   LS_R(&ord_StatisticsInfo.col[0], 4)
@@ -2797,10 +2800,10 @@ int ls_ReadStatistics(VFSFILE *f) {
   LS_R(gm_IncomeHistory[4], 0x44)
   for (i = 0; i < 8; i++) {
     for (j = 0; j < 8; j++) {
-      LS_R(&ai_Grid[i][j].a, 2)
-      LS_R(&ai_Grid[i][j].b, 2)
-      LS_R(&ai_Grid[i][j].used, 1)
-      LS_R(&ai_Grid[i][j].average, 4)
+      LS_R(&ai_Grid[i][j].nearGuilt, 2)
+      LS_R(&ai_Grid[i][j].guilt, 2)
+      LS_R(&ai_Grid[i][j].objects, 1)
+      LS_R(&equipment, 4)
     }
   }
   return 1;

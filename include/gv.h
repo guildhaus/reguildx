@@ -433,19 +433,6 @@ int gm_CharacterWages(
         out); /* 0x4fa700, the wage record (ORDWAGES) of the character id for the report */
 
 /* the tables 0x4f82a0 clears */
-extern ORDMSGREC
-    ord_MessageRecord; /* 0x91b480, the record the messages carry */
-extern int gm_IncomeHistory
-    [5][17]; /* 0x91b580, the 17-round history of the five income sums (rows of
-               0x44 bytes, the running sums behind them) */
-extern ORDSTATROUND ord_StatisticsHistory_arr
-    [16]; /* 0x91ab00, the statistics of the last 16 rounds */
-extern ORDSTATS
-    ord_StatisticsInfo; /* 0x91b4c0, the last statistics (ord_UpdateStatistics) */
-extern float
-    ai_RatingBase; /* 0x6f1b9c, the running rating: it moves towards ai_Rating (ai.h, 0x6f1ba0) by ord_RatingRate */
-extern float
-    ord_RatingRate; /* 0x91aaf4, the change rate of the rating (ord.c 0x4f8ed0; ls.c saves it) */
 char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
                     float *py); /* 0x45f170 */
 void ord_ResetStatistics(void); /* 0x4f82a0 */
@@ -490,12 +477,16 @@ int ord_RandomObjectId(struct AICHAR *c); /* 0x4f8700 */
 
 void ord_AppendStatisticsRound(void); /* 0x4f88c0 */
 
-void ord_RebuildGridSums(void); /* 0x4f8920 */
+typedef struct { /* the sums ord_ComputeStatistics weighs the grid's cells by, [x][y] as ai_Grid */
+  float halfWeightSum[8][8];
+  float weightSum[8][8];
+  float buildingCount[8][8];
+} ORDGRIDSUMS;
+void ord_RebuildGridSums(ORDGRIDSUMS *sums); /* 0x4f8920 */
 
 void ord_GetMessageRecord(ORDMSGREC *out);                    /* 0x4f9170 */
 void ord_InitMessageRecord(int a, float b, float c, float d); /* 0x4f9190 */
 
-extern char ord_RatingBytes_arr[];              /* 0x91b460, 5 + 1 bytes */
 void ord_ComputeStatistics(ORDSTATS *out);  /* 0x4f8ae0 */
 void ord_UpdateStatistics(void);            /* 0x4f8ed0 */
 void ord_LoadStatistics(void *p);           /* 0x4f9020 */
@@ -510,8 +501,6 @@ float ord_WeightedRecordSum(int *out); /* 0x4f9d40 */
 struct ORDSTATS;
 float ord_GetStatistics(struct ORDSTATS *o); /* 0x4f9e00 */
 
-extern AITIME
-    ord_StatisticsClockRec; /* 0x91b470, the clock of the last rating step (ord_AdvanceRatingBase) */
 void ord_AdvanceRatingBase(void); /* 0x4f9c00 */
 
 /* declared in other units' headers before (moved to the owner) */

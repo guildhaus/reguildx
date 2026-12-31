@@ -110,13 +110,17 @@ The rules:
   src/zig/world/world.zig; save: `hmt_Save`; netsum: `hmt*` in `glob`.
 - `hst_Lists` (HSTLIST x 4), `hst_TextsOn`: World. In src/zig/world/history.zig, world.zig; save: `ls_WriteHistory`;
   netsum: `hstLists`, `hstTextsOn` in `glob`.
-- `ai_Grid` (the crime grid): World; its average and sums Derived. In ord.c; save: `ls_WriteStatistics`; netsum:
-  `crimeGrid`.
-- `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`: World. In f3gm.c; save: `ls_WriteStatistics`; netsum: `rating*`.
-- `ord_StatisticsInfo`, `ord_StatisticsClockRec`, `ord_StatisticsHistory_arr`: World. In ord.c, f3gm.c; save:
-  `ls_WriteStatistics`; netsum: `statistics`.
-- `ord_MessageRecord` (the disasters): World. In ord.c; save: `ls_WriteStatistics`; netsum: `disasters`.
-- `gm_IncomeHistory`: World. In gv.c; save: `ls_WriteStatistics`; netsum: `incomeHistory`.
+- `ai_Grid` (AIGRID x 8 x 8, the crime grid): World. In src/zig/world/statistics.zig; save: `ls_WriteStatistics`
+  (a cell's 4 zero bytes after the objects); netsum: `crimeGrid` in `glob`.
+- `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`, `ord_RatingBytes_arr` (the characters' average skills): World. In
+  src/zig/world/world.zig; save: `ls_WriteStatistics`, but the skills (message 0x41 makes them); netsum: `rating*`,
+  `skillAverages` in `glob`.
+- `ord_StatisticsInfo` (ORDSTATS), `ord_StatisticsClockRec`, `ord_StatisticsHistory_arr` (ORDSTATROUND x 16): World.
+  In src/zig/world/statistics.zig; save: `ls_WriteStatistics`; netsum: `statistics*` in `glob`.
+- `ord_MessageRecord` (ORDMSGREC, the disasters): World. In src/zig/world/statistics.zig; save:
+  `ls_WriteStatistics`; netsum: `disasters` in `glob`.
+- `gm_IncomeHistory`: World. In src/zig/world/world.zig; save: `ls_WriteStatistics`; netsum: `incomeHistory` in
+  `glob`.
 - `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
 - `ai_Missions`, `ai_MissionMode`: World. In mission.c, main.c; save: `ai_SaveMissions`; netsum: no.
 - `ai_Settings` (AIPRODSETTING chain, heap): World, but `rotate` (Derived) and `next`. In lcmap.c; save:

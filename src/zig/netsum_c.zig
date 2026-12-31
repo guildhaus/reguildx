@@ -126,8 +126,8 @@ comptime {
 }
 
 /// The World's globals that table glob's row starts with: a single record's fields after its prefix, another global by
-/// its name; C puts the rest (src/netsum.c ns_GlobRow).
-const glob_records = [_]struct { global: world.Global, prefix: []const u8 }{
+/// its name, a hashed one as one value of that name, the hash of its values; C puts the rest (src/netsum.c ns_GlobRow).
+const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashed: bool = false }{
     .{ .global = world.global("ai_Ids"), .prefix = "ids." },
     .{ .global = world.global("ahm_CandidateWalk"), .prefix = "walk." },
     .{ .global = world.global("simrng_Generators"), .prefix = "rng." },
@@ -140,14 +140,42 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8 }{
     .{ .global = world.global("hmt_PendingElection"), .prefix = "hmtElection" },
     .{ .global = world.global("hst_TextsOn"), .prefix = "hstTextsOn" },
     .{ .global = world.global("hst_Lists"), .prefix = "hstLists" },
+    // the town's statistics: the crime grid (ord.c's counts at the round's start, the crimes' messages), the day's
+    // statistics and their rounds (main.c main_DayTurn, the message 0x41 in place), the running rating the minute step
+    // moves (ord_AdvanceRatingBase), which the markets' demand reads, the characters' average skills, the disasters'
+    // record the day's turn moves (f3gm.c ord_UpdateMessageEvent) and the income sums' histories (main.c
+    // main_DayIncomes)
+    .{ .global = world.global("ai_Grid"), .prefix = "crimeGrid", .hashed = true },
+    .{ .global = world.global("ai_Rating"), .prefix = "rating" },
+    .{ .global = world.global("ai_RatingBase"), .prefix = "ratingBase" },
+    .{ .global = world.global("ord_RatingRate"), .prefix = "ratingRate" },
+    .{ .global = world.global("ord_RatingBytes_arr"), .prefix = "skillAverages" },
+    .{ .global = world.global("ord_StatisticsInfo"), .prefix = "statistics", .hashed = true },
+    .{ .global = world.global("ord_StatisticsClockRec"), .prefix = "statisticsClock", .hashed = true },
+    .{ .global = world.global("ord_StatisticsHistory_arr"), .prefix = "statisticsRounds", .hashed = true },
+    .{ .global = world.global("ord_MessageRecord"), .prefix = "disasters", .hashed = true },
+    .{ .global = world.global("gm_IncomeHistory"), .prefix = "incomeHistory", .hashed = true },
 };
+
+var hashed_row: netsum.Row = .{};
+
+/// puts global g into r as one value, the hash of its walked values: a large one, whose values a difference would
+/// not name usefully
+fn putHashed(r: *netsum.Row, comptime g: world.Global, comptime name: []const u8) void {
+    hashed_row.clear();
+    world.putNetsumGlobal(&hashed_row, g, "");
+    const h = hashed_row.hash().shared;
+    r.hex(comptime std.fmt.comptimePrint("{s}", .{name}).ptr, @truncate(h ^ h >> 32));
+}
 
 /// a row walked from the World record of entry i of table t; null when t holds no World records or the record is not
 /// in use (its type's `netsumUsed`). Table glob's row gets only its World records' part.
 fn worldRow(t: netsum.Table, i: usize, r: *netsum.Row) ?void {
     if (t == .glob) {
         if (@import("builtin").is_test) return null;
-        inline for (glob_records) |g| world.putNetsumGlobal(r, g.global, g.prefix);
+        inline for (glob_records) |g| {
+            if (g.hashed) putHashed(r, g.global, g.prefix) else world.putNetsumGlobal(r, g.global, g.prefix);
+        }
         return;
     }
     inline for (reflected) |x| if (x.table == t) {

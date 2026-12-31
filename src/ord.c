@@ -48,17 +48,8 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
   float rate;            /* 0x28, ord_RatingRate */
   AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClockRec) */
 } ORDSAVE;
-ORDSTATROUND ord_StatisticsHistory_arr
-    [16];                 /* 0x91ab00, the statistics of the last 16 rounds */
-ORDMSGREC ord_MessageRecord; /* 0x91b480, the record the messages carry */
-ORDSTATS
-ord_StatisticsInfo; /* 0x91b4c0, the last statistics (ord_UpdateStatistics) */
 GMHEAD gm_OwnNameHeadsTbl
     [8]; /* 0x91ac40, the ring of the heads of characters with their own name (gm_CharNameRecord) */
-AIGRID ai_Grid[8][8]; /* 0x91ae60 */
-char ord_RatingBytes_arr[16]; /* 0x91b460, 5 + 1 bytes (f3gm's ord_AdvanceRatingBase writes them) */
-AITIME
-ord_StatisticsClockRec; /* 0x91b470, the clock of the last rating step (ord_AdvanceRatingBase) */
 GMCHARSTATS
 gm_CharStatistics; /* 0x91b500, the character statistics (gm_CountCharacters fills them) */
 

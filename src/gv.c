@@ -1877,6 +1877,3 @@ AITIME gv_LastTime = {
 GVEFFARG gv_EffectArgs[8] = {
     0}; /* 0x6f0e48, the argument of each effect slot's default callback */
 GVEFFECT gv_Effects[8] = {0}; /* 0x6f1008, 8 slots of */
-int gm_IncomeHistory
-    [5]
-    [17]; /* 0x91b580, the 17-round history of the five income sums (five rows of 17 ints; [row][16] is the current sum) */

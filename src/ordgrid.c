@@ -52,13 +52,7 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
   float rate;            /* 0x28, ord_RatingRate */
   AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClockRec) */
 } ORDSAVE;
-extern ORDSTATROUND ord_StatisticsHistory_arr [16];
-extern ORDMSGREC ord_MessageRecord;
-extern ORDSTATS ord_StatisticsInfo;
 extern GMHEAD gm_OwnNameHeadsTbl [8];
-extern AIGRID ai_Grid[8][8];
-extern char ord_RatingBytes_arr[16];
-extern AITIME ord_StatisticsClockRec;
 extern GMCHARSTATS gm_CharStatistics;
 
 /* 0x4f8300, the 8 x 8 grid cell of a position: d3_GetHeightAt gives the cell on scene 0's height map (d3_Scenes[0].hmap) and x / y are divided by the map's cell count per side (D3SM.size, +0x20) over 8; 0 when the call fails. The height is unread: VC6 keeps h in y's dead parameter slot (the original passes &y as the float out) */
@@ -81,38 +75,23 @@ int ord_GetGridCell(struct D3VECTOR *p, int *x, int *y) {
 #define ORD_CELLS                                                              \
   ((AIGRID *)ai_Grid) /* the grid as flat cells (row y, column x = y * 8 + x) */
 
-/* 0x4f8360, fills the 8 x 8 grid ai_Grid (cells of 0x18 bytes: +4 the number of objects, +8 the average):
-   counts the objects of kind 6 (0x501190 / 0x501030 iteration; +0x61 a pointer, its +0x4c the position through
-   0x4f8300 -> x, y) per cell with the value 0x509b10 (o, o[0x5c]) stored in a local float table (stored, not summed:
-   the last object of a cell wins, as the original), then cell +8 = value / count (0 for empty cells). No result.
-   */
+/* 0x4f8360, counts the buildings of gm_BuildQuery(1, 6) with a scene object per cell of the 8 x 8 grid ai_Grid
+   (ord_GetGridCell). The original also kept the average equipment value (gm_EquipmentValue) of a cell's buildings,
+   which nothing read */
 void ord_CountGridObjects(void) {
-  float f[64];
   AIBLD *b;
   int y;
   int x;
   int i;
   int j;
   for (i = 0; i < 8; i++)
-    for (j = 0; j < 8; j++) {
-      f[i * 8 + j] = 0;
-      ai_Grid[i][j].used = 0;
-    }
+    for (j = 0; j < 8; j++)
+      ai_Grid[i][j].objects = 0;
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (AI_BLD_VIEW(b)->object != 0 && ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y) != 0) {
-      f[y + x * 8] = (float)gm_EquipmentValue(b, b->condition);
-      ORD_CELLS[y + x * 8].used++;
-    }
+    if (AI_BLD_VIEW(b)->object != 0 && ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y) != 0)
+      ai_Grid[x][y].objects++;
     b = gm_BuildNext();
-  }
-  for (i = 0; i < 8; i++) {
-    for (j = 0; j < 8; j++) {
-      if (ai_Grid[i][j].used != 0)
-        ai_Grid[i][j].average = (int)(f[i * 8 + j] / ai_Grid[i][j].used);
-      else
-        ai_Grid[i][j].average = 0;
-    }
   }
 }
 
@@ -136,14 +115,14 @@ void ord_AddGridAmount(int who, unsigned char kind, int *px, int *py) {
   y = util_Random(8);
   if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
     ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y);
-    ORD_CELLS[y + x * 8].b += rec.guilt;
+    ORD_CELLS[y + x * 8].guilt += rec.guilt;
     xhi = x + 1 > 8 ? 8 : x + 1;
     yhi = y + 1 > 8 ? 8 : y + 1;
     xlo = x - 1 < 0 ? 0 : x - 1;
     for (i = xlo; i <= xhi; i++) {
       ylo = y - 1 < 0 ? 0 : y - 1;
       for (j = ylo; j <= yhi; j++)
-        ORD_CELLS[j + i * 8].a += rec.guilt;
+        ORD_CELLS[j + i * 8].nearGuilt += rec.guilt;
     }
     *px = x;
     *py = y;
@@ -169,14 +148,14 @@ void ord_SubGridAmount(int who, unsigned char kind) {
   y = util_Random(8);
   if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
     ord_GetGridCell(&AI_BLD_VIEW(b)->object->pos, &x, &y);
-    ORD_CELLS[y + x * 8].b -= rec.guilt;
+    ORD_CELLS[y + x * 8].guilt -= rec.guilt;
     xhi = x + 1 > 8 ? 8 : x + 1;
     yhi = y + 1 > 8 ? 8 : y + 1;
     xlo = x - 1 < 0 ? 0 : x - 1;
     for (i = xlo; i <= xhi; i++) {
       ylo = y - 1 < 0 ? 0 : y - 1;
       for (j = ylo; j <= yhi; j++)
-        ORD_CELLS[j + i * 8].a -= rec.guilt;
+        ORD_CELLS[j + i * 8].nearGuilt -= rec.guilt;
     }
   }
 }

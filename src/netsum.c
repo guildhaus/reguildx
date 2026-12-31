@@ -571,11 +571,6 @@ static unsigned int ns_EvidenceSet(void) {
   return sum;
 }
 
-/* the crime grid's cells, the fields the crime masters read (AIGRID has padding). Not the average and the sums: the
-   sums are the statistics' scratch (f3gm.c ord_ComputeStatistics rebuilds them first), made at a new game's setup on
-   the host alone and not saved */
-#define NS_GRID_CELL_FIELDS 3
-
 /* the cannon balls' slots (gv_Effects): what every machine flies and lands alike; not the part's d3_Time, its
    objects or callback, nor flag 1 (the machine that sent the ball) */
 static unsigned int ns_CannonBalls(void) {
@@ -620,19 +615,6 @@ static unsigned int ns_CannonBalls(void) {
   }
   return ns_Fnv32(b, sizeof(b));
 }
-static unsigned int ns_GridHash(void) {
-  const AIGRID *g = &ai_Grid[0][0];
-  unsigned int h = 0;
-  int i, fields[NS_GRID_CELL_FIELDS];
-
-  for (i = 0; i < (int)(sizeof(ai_Grid) / sizeof(AIGRID)); i++, g++) {
-    fields[0] = g->a;
-    fields[1] = g->b;
-    fields[2] = g->used;
-    h = h * NS_YARD_MIX + ns_Fnv32(fields, sizeof(fields));
-  }
-  return h;
-}
 
 /* the rest of table glob's row, after its World records' part (src/zig/netsum_c.zig glob_records) */
 static void ns_GlobRow(NSROW *r) {
@@ -674,19 +656,6 @@ static void ns_GlobRow(NSROW *r) {
      machine */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
   ns_Hex(r, "cannonBalls", ns_CannonBalls());
-  /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
-     at the round's start, the crimes' messages) */
-  ns_Hex(r, "crimeGrid", ns_GridHash());
-  /* the town's rating: the day's statistics (main.c main_DayTurn, the message 0x41 in place) and the running rating
-     the minute step moves (ord_AdvanceRatingBase), which the markets' demand reads */
-  ns_Float(r, "rating", -1, ai_Rating);
-  ns_Float(r, "ratingBase", -1, ai_RatingBase);
-  ns_Float(r, "ratingRate", -1, ord_RatingRate);
-  ns_Hex(r, "statistics", ns_Fnv32(&ord_StatisticsInfo, sizeof(ord_StatisticsInfo)));
-  /* the town's disasters' record, which the day's turn moves on every machine (f3gm.c ord_UpdateMessageEvent) */
-  ns_Hex(r, "disasters", ns_Fnv32(&ord_MessageRecord, sizeof(ord_MessageRecord)));
-  /* the income sums' histories, which the day's incomes move on every machine (main.c main_DayIncomes) */
-  ns_Hex(r, "incomeHistory", ns_Fnv32(gm_IncomeHistory, sizeof(gm_IncomeHistory)));
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message or made in
