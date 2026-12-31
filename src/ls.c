@@ -2345,7 +2345,10 @@ int ls_ReadBuildings(VFSFILE *f) {
     AI_BLD_VIEW(b)->smokeEffect = -1;
   }
   LS_R(&ai_NSites, 4)
-  ai_Bauplaetze = (G15BK *)realloc(ai_Bauplaetze, ai_NSites * 0x60);
+  if (ai_NSites < 0 || ai_NSites > AI_SITES) {
+    netsum_Trace("load: %d building sites, a town has at most %d", ai_NSites, AI_SITES);
+    return 0;
+  }
   for (i = 0; i < ai_NSites; i++) {
     LS_R(ai_Bauplaetze[i].name, 0x40)
     LS_R(&ai_Bauplaetze[i].x0, 0x10)

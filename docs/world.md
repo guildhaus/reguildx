@@ -98,7 +98,8 @@ The rules:
 - `ai_UpdateInfo`: World. In ai.c; save: the globals, whole; netsum: no.
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
   src/zig/world/simrng.zig, cm.c; save: `RGXSTAT1`; netsum: `rng.*` in `glob`.
-- the animals (`anm_Animals`, their generator and clocks): World. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
+- the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
+  record's place): View, as AICHAR `scene`. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT1`; netsum: `glob`.
 - `sv_WinterWx_idx`, `sv_Weather` (SVWEATHER, the day's weather): World. In src/zig/world/weather.zig, world.zig;
@@ -139,7 +140,8 @@ The rules:
   src/zig/world/setting.zig, world.zig; save: `ai_SaveSettings`; netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
   netsum: no.
-- `ai_NSites`, `ai_Bauplaetze` (the building sites): World. In rdroad.c; save: `ls_WriteBuildings`; netsum: no.
+- `ai_NSites`, `ai_Bauplaetze` (the building sites, G15BK x 16, `AI_SITES`): World. In rdroad.c; save:
+  `ls_WriteBuildings`; netsum: no.
 - `cm_Sim`, `cm_FightStores`, `cm_FightersTbl`, `cm_FightCuts`, `cm_Bombs` (the fights) and their outcomes: World. In
   cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
@@ -209,7 +211,6 @@ The rules:
 
 - the route editor's list (RTPOINT): made by rt.c `rt_AddPoint`, `rt_RoutePoints`; freed by rt.c `rt_RemovePoint`,
   `rt_FreePoints`.
-- the building sites (`ai_Bauplaetze`): made by rdroad.c; ls.c resizes it on save and load; freed by none.
 - an event's text, a research's record: made by cm.c `cm_MakeLongMessageEvent`, ls.c `ls_ReadEvent`; freed by with their
   event.
 - a fight's ground (the copy of its walk map): made by cmfight.c `cm_FightSaveGround`; freed by cmfight.c

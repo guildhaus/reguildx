@@ -120,7 +120,7 @@ int init_SceneSlot(int key);          /* this machine's slot of the key, -1 when
 extern struct SBSAMPLE *init_TownSounds[16];    /* 0x76fd80 */
 extern struct AIBLD *ai_pSceneBldg;          /* 0x76fdc0 */
 extern int ai_NSites;                      /* 0xf812e0 */
-extern G15BK *ai_Bauplaetze;                    /* 0xf812e4 */
+extern G15BK ai_Bauplaetze[AI_SITES];          /* 0xf812e4 */
 extern int evt_NoGroup;                         /* 0x5f8430 */
 
 #endif

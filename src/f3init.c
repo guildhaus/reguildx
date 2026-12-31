@@ -2547,8 +2547,6 @@ void init_LoadSiteScene(char *name) {
       if (i >= ai_NSites) {
         d3_MatIdentity(&cam);
         box = o->info->mesh->GetBox(o, o->info, &cam);
-        ai_Bauplaetze =
-            (G15BK *)realloc(ai_Bauplaetze, (ai_NSites * 3 + 3) * 0x20);
         strcpy(ai_Bauplaetze[ai_NSites].name, name);
         ai_Bauplaetze[ai_NSites].x0 = box[0].x;
         ai_Bauplaetze[ai_NSites].y0 = box[0].y;

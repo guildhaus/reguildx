@@ -11,6 +11,9 @@ typedef struct
   float x1, y1, z1; /* 0x50, the maximum corner */
   char pad5c[4];
 } G15BK;
+/* the port's: the building sites a town can have, one per site group of f3init.c init_LoadSiteScene's callers (each
+   name recorded once), whatever the town's scene; the original grew a heap block per site */
+#define AI_SITES 16
 
 #include "world.h" /* G15PLANT, G15PLANTMAP, the World's */
 
