@@ -412,8 +412,8 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.arg[5] = 0;
   if (ai_BuildingOf(c->residence))
     msg.arg[0] = ai_BuildingOf(c->residence)->id;
-  else if (c->workplace)
-    msg.arg[0] = c->workplace->id;
+  else if (ai_BuildingOf(c->workplace))
+    msg.arg[0] = ai_BuildingOf(c->workplace)->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
@@ -454,8 +454,8 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.arg[5] = s2->arg2;
   if (ai_BuildingOf(c->residence))
     msg.arg[0] = ai_BuildingOf(c->residence)->id;
-  else if (c->workplace)
-    msg.arg[0] = c->workplace->id;
+  else if (ai_BuildingOf(c->workplace))
+    msg.arg[0] = ai_BuildingOf(c->workplace)->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;
@@ -497,8 +497,8 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.arg[5] = s2->arg2;
   if (ai_BuildingOf(c->residence))
     msg.arg[0] = ai_BuildingOf(c->residence)->id;
-  else if (c->workplace)
-    msg.arg[0] = c->workplace->id;
+  else if (ai_BuildingOf(c->workplace))
+    msg.arg[0] = ai_BuildingOf(c->workplace)->id;
   else {
     v = -1;
     m.s.lo = 0x7b4c4a0;

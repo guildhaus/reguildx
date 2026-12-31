@@ -277,7 +277,7 @@ int ai_DecideBuildingResident(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   n = 0x300;
   o = 0;
   while (n != 0) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == b &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == b &&
         ai_Chars[i].kind == AICHAR_WORKER) {
       o = &ai_Chars[i];
       break;

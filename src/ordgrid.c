@@ -212,8 +212,8 @@ int ord_RandomObjectId(AICHAR *c) {
     return -1;
   n = 0;
   tries = 0x20;
-  if (c->workplace != 0 && AI_BLD_VIEW(c->workplace)->object != 0) {
-    list[0] = c->workplace->id;
+  if (ai_BuildingOf(c->workplace) != 0 && AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object != 0) {
+    list[0] = ai_BuildingOf(c->workplace)->id;
     n = 1;
   }
   if (ai_BuildingOf(c->residence) != 0 && AI_BLD_VIEW(ai_BuildingOf(c->residence))->object != 0) {

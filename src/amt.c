@@ -2563,7 +2563,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
         i = 0;
         cnt = 0;
         do {
-          if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == o &&
+          if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == o &&
               o->owner != i) {
             cm_SendRelations(ai_Chars[o->owner].netId, ai_Chars[i].netId, -loss,
                              1);
@@ -2574,7 +2574,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
         if (cnt != 0) {
           loss = (int)((float)m->b / cnt) + 0x20;
           for (i = 0; i < 768; i++) {
-            if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == o &&
+            if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == o &&
                 o->owner != i)
               cm_SendMoveGoodsUnchecked(ai_Chars[i].netId, -1, ai_TownSlot,
                                         loss);

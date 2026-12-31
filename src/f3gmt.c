@@ -1792,8 +1792,8 @@ int gm_FreeBuilding(AIBLD *b) {
   for (i = 0; i < 0x300; i++) {
     if (ai_BuildingOf(ai_Chars[i].residence) == b)
       ai_Chars[i].residence = WORLD_REF_NONE;
-    if (ai_Chars[i].workplace == b)
-      ai_Chars[i].workplace = 0;
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b)
+      ai_Chars[i].workplace = WORLD_REF_NONE;
   }
   if (AI_BLD_OBJECTS(b) != 0)
     gm_FreeList(&AI_BLD_OBJECTS(b));
@@ -2489,7 +2489,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
         per->staffKind = 0;
         per->flags1b4 &= ~AI_WORK_ORDER_ACTIVE;
         if (p->kind == 5 || p->kind == 9)
-          per->workplace = 0;
+          per->workplace = WORLD_REF_NONE;
       }
     }
     cnt = 0x5008;
@@ -2570,7 +2570,7 @@ int gm_ListWorkers(AIBLD *b, int *out) {
   n2 = 0;
   n3 = 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].workplace == b) {
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b) {
       if (k->journeymanKind == (unsigned char)ai_Chars[i].staffKind)
         out[1 + n1++] = ai_Chars[i].id;
       else if (k->apprenticeKind == (unsigned char)ai_Chars[i].staffKind)
@@ -2947,7 +2947,7 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
       break;
     }
   } else if (c != 0) {
-    if (c->workplace != 0 && c->workplace->owner == p)
+    if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->owner == p)
       v = 0x800;
   } else if (obj != 0) {
     ot = obj->proto;
@@ -3052,7 +3052,7 @@ void gm_KillSpieler(int c, int mode) {
       ai_BuildingOf(ch->residence)->residents--;
     ch->residence = WORLD_REF_NONE;
   }
-  ch->workplace = 0;
+  ch->workplace = WORLD_REF_NONE;
   if (mode != 0) {
     if (ch->id != 0xffff)
       ai_CharCount--;
@@ -3507,9 +3507,9 @@ int gm_DropRank(AICHAR *c) {
   int v;
 
   v = 0;
-  if (c->workplace != 0 && c->workplace->type == gb_MINE)
+  if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->type == gb_MINE)
     v = 0xc;
-  else if (c->workplace != 0 && c->workplace->type == gb_STEINBRUCH)
+  else if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->type == gb_STEINBRUCH)
     v = 0xb;
   else
     v = (unsigned char)c->staffKind - 1;
@@ -4693,7 +4693,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
       cm_SendLongMessage(&m);
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
-        if (c->workplace == s && c->netId != dead->netId) {
+        if (ai_BuildingOf(c->workplace) == s && c->netId != dead->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
           m.to = ai_TownChar->netId;
@@ -4833,7 +4833,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
       cm_SendLongMessage(&m);
       for (i = 0; i < 0x300; i++) {
         t = &ai_Chars[i];
-        if (t->workplace == h && t->netId != c->netId) {
+        if (ai_BuildingOf(t->workplace) == h && t->netId != c->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
           m.to = ai_TownChar->netId;
@@ -5047,7 +5047,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->id = (unsigned short)idx;
   c->kind = (unsigned char)type;
   c->residence = WORLD_REF_NONE;
-  c->workplace = 0;
+  c->workplace = WORLD_REF_NONE;
   c->avatarId = 0;
   c->feudRival = -1;
   c->feudStep = 0;
@@ -5129,7 +5129,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     t = &ai_BldProtos[a5->type];
     if (t->kind != 1) {
       if (t->kind > 3 && t->kind < 0x17 && t->kind != 10 && t->kind != 0xf && t->kind != 0x11)
-        c->workplace = a5;
+        c->workplace = ai_BuildingRef(a5);
     } else
       c->residence = ai_BuildingRef(a5);
   }
@@ -5699,7 +5699,7 @@ int gm_BuildingBalance(AIBLD *b, unsigned id, int *out) {
     } else {
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
-        if (c->workplace != bld)
+        if (ai_BuildingOf(c->workplace) != bld)
           continue;
         found = 0;
         for (j = 0; j < 6; j++) {
@@ -6535,7 +6535,7 @@ struct AICHAR *gm_FindCharacterByMaster(AIBLD *m) {
   if (m == 0)
     return found;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].professionTitle != 0 && ai_Chars[i].workplace == m &&
+    if (ai_Chars[i].professionTitle != 0 && ai_BuildingOf(ai_Chars[i].workplace) == m &&
         (ai_Chars[i].kind == AICHAR_PLAYER || ai_Chars[i].kind == AICHAR_NETPLAYER ||
          ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER)) {
       found = &ai_Chars[i];
@@ -7484,7 +7484,7 @@ float gm_Liking(unsigned subject, unsigned viewer, int c) {
     if ((ai_Chars[viewer].flags1cc & 0x3e00) != 0)
       sum += 5.0f;
   }
-  if (ai_Chars[viewer].workplace != 0 && ai_Chars[viewer].workplace->owner == subject)
+  if (ai_BuildingOf(ai_Chars[viewer].workplace) != 0 && ai_BuildingOf(ai_Chars[viewer].workplace)->owner == subject)
     sum += (float)ai_InventoryHas(&ai_Chars[subject], ob_LAGERPLAN) * 7.0f;
   flags = ai_Chars[subject].ailments;
   n = flags >> 14 & 7;

@@ -2306,7 +2306,7 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   n = 0;
   sum = 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].workplace == b) {
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b) {
       n++;
       sum += ai_Chars[i].weaponWear;
     }
@@ -5244,7 +5244,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   n = 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].workplace == y)
+    if (ai_BuildingOf(ai_Chars[i].workplace) == y)
       n++;
   }
   if (n == 0)

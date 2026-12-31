@@ -2293,8 +2293,8 @@ void ai_GraveHauntContact(AIBLD *rec) {
           msg.ids[0] = f->netId;
           if (ai_BuildingOf(p->residence) != 0)
             msg.arg[0] = ai_BuildingOf(p->residence)->id;
-          else if (p->workplace != 0)
-            msg.arg[0] = p->workplace->id;
+          else if (ai_BuildingOf(p->workplace) != 0)
+            msg.arg[0] = ai_BuildingOf(p->workplace)->id;
           else {
             int pick;
 
@@ -2403,8 +2403,8 @@ void ai_GraveAgeContact(AIBLD *rec) {
             msg.arg[1] = p->netId;
             if (ai_BuildingOf(p->residence) != 0)
               msg.arg[0] = ai_BuildingOf(p->residence)->id;
-            else if (p->workplace != 0)
-              msg.arg[0] = p->workplace->id;
+            else if (ai_BuildingOf(p->workplace) != 0)
+              msg.arg[0] = ai_BuildingOf(p->workplace)->id;
             else {
               int pick;
 

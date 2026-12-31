@@ -796,7 +796,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   for (i = 0; i < 8; i++)
     c->relatives[i] = -1;
   c->residence = WORLD_REF_NONE;
-  c->workplace = 0;
+  c->workplace = WORLD_REF_NONE;
   c->vitality = 1000.0f;
   c->vitalityLoss = 1.0f;
   c->adultAge = 12.0f;

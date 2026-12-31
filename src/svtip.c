@@ -471,7 +471,7 @@ int ai_OpenItemTooltip(int idx) {
     gm_BuildingSkill(bld, 1, 1);
     master = gm_FindCharacterByMaster(bld);
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].workplace == bld && &ai_Chars[i] != master)
+      if (ai_BuildingOf(ai_Chars[i].workplace) == bld && &ai_Chars[i] != master)
         list[n++] = ai_Chars[i].netId;
     }
     factor = gm_StaffFactor(bld, n, list);

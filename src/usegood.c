@@ -808,7 +808,7 @@ int ai_UseGoodWhetstone(AICHAR *ch, G8USE *use) {
     ret = 1;
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].workplace == bld) {
+    if (ai_BuildingOf(ai_Chars[i].workplace) == bld) {
       value = ai_Chars[i].weaponWear % 2 + ai_Chars[i].weaponWear / 2;
       cm_BeginFieldBlock(&ai_Chars[i], ai_Chars[i].netId);
       cm_AddFieldDelta(
@@ -1466,7 +1466,7 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
      a netId, so the relation of another character or of none changed */
   cm_SendRelations(target->netId, ai_Chars[bld->owner].netId, -20 - util_Random(0x20), 1);
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == bld)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].workplace) == bld)
       gm_AddHealth(i, -((util_RandomF() * 0.2f + 0.1f) * ai_Chars[i].vitality));
   }
   if (AICHAR_IS_HUMAN(target->kind)) {

@@ -1118,8 +1118,8 @@ void he_RunTrade(HEEVENT *ev) {
       }
     }
   } else {
-    if (chr != 0 && chr->workplace != 0) {
-      left = gm_CharCurrency(&ai_Chars[chr->workplace->owner], ai_TownSlot);
+    if (chr != 0 && ai_BuildingOf(chr->workplace) != 0) {
+      left = gm_CharCurrency(&ai_Chars[ai_BuildingOf(chr->workplace)->owner], ai_TownSlot);
       if (left >= chr->budget)
         left = chr->budget;
     }
@@ -1145,11 +1145,11 @@ void he_RunTrade(HEEVENT *ev) {
           n = n < 0 ? 0 : n;
           if (n != 0)
             cm_SendExSellObject(cargo->objId, store->objId, g->proto, n, ai_TownSlot, price);
-          if (chr != 0 && chr->workplace != 0)
+          if (chr != 0 && ai_BuildingOf(chr->workplace) != 0)
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %i Credits (hat %i) %i "
                     "Einheiten %s",
-                    chr->first, chr->workplace->name, price * n, left, n,
+                    chr->first, ai_BuildingOf(chr->workplace)->name, price * n, left, n,
                     (&ai_ObjProtos[g->proto])->name);
           left -= price * n;
           if (chr != 0)

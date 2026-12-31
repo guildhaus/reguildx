@@ -415,14 +415,10 @@ pub const Master = struct {
     }
 };
 
-/// a building as C's records name it (AICHAR.residence)
+/// a building as C's records name it (AICHAR.workplace, residence)
 pub const BuildingRef = the_world.Ref(the_world.Building);
 
-/// a building as C's records point at it (AICHAR.workplace), whose translation for Zig knows only its tag
-pub fn fromC(p: ?*c.AIBLD) ?*the_world.Building {
-    return @ptrCast(@alignCast(p));
-}
-
+/// a building as C's functions take it, whose translation for Zig knows only its tag
 pub fn toC(b: *the_world.Building) *c.AIBLD {
     return @ptrCast(b);
 }
@@ -444,7 +440,7 @@ test "buildingMaster: a hired master, a human with a job there; not a worker, th
     try std.testing.expectEqual(null, w.buildingMaster(b));
     const p = t.addPlayer(2, 623);
     p.raw.professionTitle = job_a;
-    cField(p.raw, "workplace").* = toC(b.raw);
+    cField(p.raw, "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
     try std.testing.expectEqual(p.raw, w.buildingMaster(b).?.raw);
     const m2 = t.addMaster(3, b);
     t.freeChar(Master{ .raw = p.raw });

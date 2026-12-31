@@ -5,6 +5,7 @@ const c = @import("game_c");
 const the_world = @import("world");
 
 const Building = @import("building.zig").Building;
+const BuildingRef = @import("building.zig").BuildingRef;
 const BuildingId = @import("values.zig").BuildingId;
 const BuildingPiece = @import("values.zig").BuildingPiece;
 const CharId = @import("values.zig").CharId;
@@ -41,7 +42,6 @@ const Title = @import("values.zig").Title;
 const appendTo = @import("object.zig").appendTo;
 const building_types = @import("values.zig").building_types;
 const cField = @import("c_fields.zig").cField;
-const fromC = @import("building.zig").fromC;
 const max_buildings = @import("values.zig").max_buildings;
 const max_chars = @import("values.zig").max_chars;
 const max_objects = @import("values.zig").max_objects;
@@ -594,7 +594,7 @@ pub const World = struct {
         // leaves out, so its stale fields may differ between machines
         for (w.chars) |*ch| {
             if (CharId.of(ch.id) == null or ch.professionTitle == 0) continue;
-            if (fromC(cField(ch, "workplace").*) != b.raw) continue;
+            if (BuildingRef.get(@fromBackingInt(cField(ch, "workplace").*), w.buildings) != b.raw) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.mastersBuildings()) return .{ .raw = ch };
         }

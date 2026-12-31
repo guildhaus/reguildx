@@ -3694,7 +3694,7 @@ void main_EndRound(void) {
       ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
       /* the port's: every master of an owned business (ai.c ai_MasterRuns), as it runs on every machine */
       if (ai_MasterRuns(&ai_Chars[k]))
-        ai_Chars[k].budget = ai_Chars[k].workplace->budget;
+        ai_Chars[k].budget = ai_BuildingOf(ai_Chars[k].workplace)->budget;
     }
   }
   for (k = 0; k < 0x300; k++) {
@@ -4004,7 +4004,7 @@ void main_UpdateFigure(int i) {
     c = &ai_Chars[i];
     one = 1;
     counted = 0;
-    if (ai_Chars[i].workplace != 0 || ai_Chars[i].kind == AICHAR_COMPUTER ||
+    if (ai_BuildingOf(ai_Chars[i].workplace) != 0 || ai_Chars[i].kind == AICHAR_COMPUTER ||
         ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER ||
         ai_Chars[i].kind == AICHAR_FOUNDER) {
       cm_BeginFieldBlock(c, c->netId);
@@ -4197,7 +4197,7 @@ void main_SettleRound(unsigned short pl) {
             msg2.arg[1] = gm_EquipmentValue(c, c->condition);
             cm_SendLongMessage(&msg2);
             for (i = 0; i < 0x300; i++) {
-              if (ai_Chars[i].workplace == c) {
+              if (ai_BuildingOf(ai_Chars[i].workplace) == c) {
                 memset(&msg2, 0, sizeof(msg2));
                 msg2.type = 0x31;
                 msg2.to = ai_TownChar->netId;

@@ -1148,7 +1148,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->id = (unsigned short)slot;
       c->kind = AICHAR_UNDEAD;
       c->residence = ai_BuildingRef(bld);
-      c->workplace = bld;
+      c->workplace = ai_BuildingRef(bld);
       c->avatarId = 0;
       c->feudRival = -1;
       c->feudStep = 0;
@@ -1244,7 +1244,7 @@ int gv_DecayRaisedDead(AICHAR *c) {
   float loss, rest;
 
   if (c != 0 && c->kind == AICHAR_UNDEAD && c->lifeState != 0) {
-    bld = c->workplace;
+    bld = ai_BuildingOf(c->workplace);
     if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_TownChar->id) {
       cm_SendFloatDelta(c->netId, 0x1c, -1000.0f);
     } else {
@@ -1448,7 +1448,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
   places = t->staffPlaces;
   cnt = 0;
   for (c = ai_Chars; c < ai_Chars + 768; c++) {
-    if (c->id != 0xffff && c->kind == AICHAR_UNDEAD && c->workplace == bld)
+    if (c->id != 0xffff && c->kind == AICHAR_UNDEAD && ai_BuildingOf(c->workplace) == bld)
       cnt++;
   }
   if (n != 0)

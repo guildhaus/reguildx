@@ -516,10 +516,10 @@ char cm_FightWeaponLoss(AICHAR *ch) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(1, 1, (char *)&c->weaponWear - cm_FieldObject, &v);
       cm_SendFieldDeltas();
-      if (c->workplace != 0 && c->workplace->owner != 0xffff) {
-        owner = &ai_Chars[c->workplace->owner];
+      if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->owner != 0xffff) {
+        owner = &ai_Chars[ai_BuildingOf(c->workplace)->owner];
         if (AICHAR_IS_HUMAN(owner->kind) && w->id != 0) {
-          txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id, c->workplace);
+          txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id, ai_BuildingOf(c->workplace));
           he_Notice(owner->netId, -1, buf, 0, 0x5f2, 0);
         }
       }
@@ -729,7 +729,7 @@ float cm_CharCellDistXZ(AICHAR *c, int x, int y) {
 }
 /* 0x4ce270, 1 when the two characters are not in the same building (+0x16c) */
 
-int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return a->workplace != b->workplace; }
+int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return ai_BuildingOf(a->workplace) != ai_BuildingOf(b->workplace); }
 
 /* the original's display shows the shadow dagger's holder to the other side only while a living fighter of another
    building stands this close (0x4cf000) */

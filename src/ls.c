@@ -679,8 +679,8 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->prevOffice, 1)
       LS_W(&c->appliedOffice, 1)
       LS_W(&c->secondOffice, 1)
-      if (c->workplace != 0) {
-        LS_W(&c->workplace->id, 4)
+      if (ai_BuildingOf(c->workplace) != 0) {
+        LS_W(&ai_BuildingOf(c->workplace)->id, 4)
       } else {
         int tmp = -1;
 
@@ -2453,9 +2453,9 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->prevOffice, 1)
     LS_R(&c->appliedOffice, 1)
     LS_R(&c->secondOffice, 1)
-    c->workplace = 0; /* the building ids, resolved after the load */
+    c->workplace = WORLD_REF_NONE; /* the building ids, resolved after the load */
     LS_R(&c->workplace, 4)
-    c->residence = WORLD_REF_NONE; /* the building's id, resolved after the load */
+    c->residence = WORLD_REF_NONE;
     LS_R(&c->residence, 4)
     if (ls_Version >= 0x10020) {
       LS_R(&c->jobDays, 4)
@@ -3240,7 +3240,7 @@ int ls_ReadEnvironment(VFSFILE *f) {
 int ls_FixupAfterLoad(void) {
   int i, saved, v;
   AICHAR *c;
-  AIBLD *home;
+  AIBLD *bld;
   AIOBJ *o, *last;
   HEEVENT *j;
 
@@ -3255,15 +3255,17 @@ int ls_FixupAfterLoad(void) {
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff) {
-      if ((int)c->workplace == -1)
-        c->workplace = 0;
-      else
-        gm_FindById(&c->workplace, 0, 0, (int)c->workplace);
+      if ((int)c->workplace == -1) {
+        c->workplace = WORLD_REF_NONE;
+      } else {
+        gm_FindById(&bld, 0, 0, (int)c->workplace);
+        c->workplace = ai_BuildingRef(bld);
+      }
       if ((int)c->residence == -1) {
         c->residence = WORLD_REF_NONE;
       } else {
-        gm_FindById(&home, 0, 0, (int)c->residence);
-        c->residence = ai_BuildingRef(home);
+        gm_FindById(&bld, 0, 0, (int)c->residence);
+        c->residence = ai_BuildingRef(bld);
       }
       if ((int)c->job == -1)
         c->job = 0;

@@ -225,13 +225,14 @@ void ord_ComputeStatistics(ORDSTATS *out) {
     if (c->id == 0xffff || (c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN))
       continue;
     cnt++;
-    if (c->workplace != 0) {
+    if (ai_BuildingOf(c->workplace) != 0) {
       int x, y;
 
-      bt = &ai_BldProtos[c->workplace->type];
+      bt = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
       n0++;
-      if (AI_BLD_VIEW(c->workplace)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
-          ord_GetGridCell(&AI_BLD_VIEW(c->workplace)->object->pos, &x, &y) != 0)
+      if (AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) &&
+          bt->kind != 0x10 &&
+          ord_GetGridCell(&AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object->pos, &x, &y) != 0)
         sums.buildingCount[x][y] += 1.0f;
     }
     if (ai_BuildingOf(c->residence) != 0) {
@@ -1038,13 +1039,13 @@ void gm_CharacterUpkeep(void) {
     b = &ai_BldProtos[ai_BuildingOf(c->residence)->type];
     v = gm_CharCash(c);
     if (v < 0) {
-      if (c->workplace == 0 && c->relatives[0] == -1 && abs(v) > rate * 2) {
+      if (ai_BuildingOf(c->workplace) == 0 && c->relatives[0] == -1 && abs(v) > rate * 2) {
         gm_AddHealth(i, -5000);
         gm_NetMsgCount++;
         continue;
       }
-      if (c->workplace != 0) {
-        cm_SendRelations(ai_Chars[c->workplace->owner].netId, c->netId, -10, 1);
+      if (ai_BuildingOf(c->workplace) != 0) {
+        cm_SendRelations(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, c->netId, -10, 1);
         gm_NetMsgCount++;
       }
     }
@@ -1945,11 +1946,11 @@ float gm_DailyCharacterStep(AICHAR *id) {
       cm_AddFieldValue(1, 1, (char *)&c->lifeState - cm_FieldObject, &b);
       cm_SendFieldValues();
       GM_SENDDEATH(m, c);
-      mst = c->workplace;
+      mst = ai_BuildingOf(c->workplace);
       if (mst != 0 && mst->owner != 0xffff &&
           AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
         txt_Format(buf, TXT_NEV_GEHILFE_TOT, c->id, mst);
-        he_Notice(ai_Chars[c->workplace->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, -1, buf, 0, 0x60a,
                     "");
       }
     }
@@ -2036,11 +2037,11 @@ float gm_DailyCharacterStep(AICHAR *id) {
       gm_NetMsgCount++;
       GM_SENDDEATH(m, c);
       gm_NetMsgCount++;
-      mst = c->workplace;
+      mst = ai_BuildingOf(c->workplace);
       if (mst != 0 && mst->owner != 0xffff &&
           AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
         txt_Format(buf, TXT_NEV_PERSONAL_TOD, mst, c->id);
-        he_Notice(ai_Chars[c->workplace->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, -1, buf, 0, 0x60a,
                     "");
         gm_NetMsgCount++;
       }
@@ -2089,17 +2090,17 @@ float gm_DailyCharacterStep(AICHAR *id) {
     gm_NetMsgCount++;
     GM_SENDDEATH(m, c);
     gm_NetMsgCount++;
-    mst = c->workplace;
+    mst = ai_BuildingOf(c->workplace);
     if (mst != 0 && mst->owner != 0xffff &&
         AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
       if (c->flags1cc & AI_CHF2_ALCHEMIST) {
         txt_Format(buf, TXT_NEV_DOMIZIL_ALCHIMIST_TOT, c->first, c->family,
                    c->age);
-        he_Notice(ai_Chars[c->workplace->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, -1, buf, 0, 0x60a,
                     "_NACHRICHTEN_DOMIZIL_05");
       } else {
         txt_Format(buf, TXT_NEV_PERSONAL_TOD, mst, c->id);
-        he_Notice(ai_Chars[c->workplace->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, -1, buf, 0, 0x60a,
                     "");
       }
       gm_NetMsgCount++;
@@ -2773,7 +2774,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
           ai_Chars[i].kind <= 1 &&
           ((unsigned char)ai_Chars[i].staffKind == title ||
            ai_Chars[i].staffKind == 0) &&
-          ai_Chars[i].workplace == 0 && (float)ai_Chars[i].age >= ai_Chars[i].adultAge &&
+          ai_BuildingOf(ai_Chars[i].workplace) == 0 && (float)ai_Chars[i].age >= ai_Chars[i].adultAge &&
           ai_Chars[i].professionTitle == job) {
         sex = gm_SexForTitle(title);
         if ((sex == 2 || ai_Chars[i].sex == sex) &&
@@ -2786,7 +2787,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 && ai_Chars[i].professionTitle == job &&
-          ai_Chars[i].workplace == 0 && (sex == 2 || ai_Chars[i].sex == sex) &&
+          ai_BuildingOf(ai_Chars[i].workplace) == 0 && (sex == 2 || ai_Chars[i].sex == sex) &&
           (o->owner == 0xffff || gm_Opinion(o->owner, i) > -0x1e))
         goto found;
     }

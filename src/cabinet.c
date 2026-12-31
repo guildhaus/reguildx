@@ -420,8 +420,8 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
           msg.arg[1] = rec->id;
           if (ai_BuildingOf(p->residence) != 0)
             msg.arg[0] = ai_BuildingOf(p->residence)->id;
-          else if (p->workplace != 0)
-            msg.arg[0] = p->workplace->id;
+          else if (ai_BuildingOf(p->workplace) != 0)
+            msg.arg[0] = ai_BuildingOf(p->workplace)->id;
           else {
             int pick;
 
@@ -536,8 +536,8 @@ void ai_CabinetSpyByMoney(AIBLD *rec) {
           msg.arg[5] = i;
           if (ai_BuildingOf(p->residence) != 0)
             msg.arg[0] = ai_BuildingOf(p->residence)->id;
-          else if (p->workplace != 0)
-            msg.arg[0] = p->workplace->id;
+          else if (ai_BuildingOf(p->workplace) != 0)
+            msg.arg[0] = ai_BuildingOf(p->workplace)->id;
           else {
             int pick;
 
@@ -645,8 +645,8 @@ void ai_CabinetIntrigueWindow(AIBLD *rec) {
           msg.arg[5] = 0;
           if (ai_BuildingOf(p->residence) != 0)
             msg.arg[0] = ai_BuildingOf(p->residence)->id;
-          else if (p->workplace != 0)
-            msg.arg[0] = p->workplace->id;
+          else if (ai_BuildingOf(p->workplace) != 0)
+            msg.arg[0] = ai_BuildingOf(p->workplace)->id;
           else {
             int pick;
 

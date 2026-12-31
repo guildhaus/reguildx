@@ -41,7 +41,6 @@ const patrol_guards = @import("event.zig").patrol_guards;
 const question_asking = @import("event.zig").question_asking;
 const setting_slots = @import("building.zig").setting_slots;
 const stored_name_len = @import("building.zig").stored_name_len;
-const toC = @import("building.zig").toC;
 
 /// A small World of its own for tests (apply.zig's): records set up by value, no C types outside this file.
 pub const TestWorld = struct {
@@ -308,7 +307,7 @@ pub const TestWorld = struct {
     /// Record i as a worker of the building without a job; its CharId i.
     pub fn addWorker(t: *TestWorld, i: u16, net_id: u32, b: Building) Person {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .lifeState = alive };
-        cField(&t.chars[i], "workplace").* = toC(b.raw);
+        cField(&t.chars[i], "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
         return .{ .raw = &t.chars[i] };
     }
 
@@ -632,7 +631,7 @@ pub const TestWorld = struct {
     /// bit of AICHAR.flags1b4 set, so that a test sees which of them a write touched.
     pub fn addMaster(t: *TestWorld, i: u16, b: Building) Master {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .professionTitle = job_a };
-        cField(&t.chars[i], "workplace").* = toC(b.raw);
+        cField(&t.chars[i], "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
         const m: Master = .{ .raw = &t.chars[i] };
         cField(m.raw, "flags1b4").* = std.math.maxInt(u32);
         return m;

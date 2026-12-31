@@ -73,7 +73,7 @@ AICHAR *ai_PickRandomBuildingChar(AIBLD *b) {
     if (n >= 8)
       break;
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind == AICHAR_UNDEAD &&
-        ai_Chars[i].workplace == b && ai_Chars[i].lifeState > 0 &&
+        ai_BuildingOf(ai_Chars[i].workplace) == b && ai_Chars[i].lifeState > 0 &&
         ai_Chars[i].jobKind != HE_SPUK && ai_Chars[i].jobKind != HE_TREFFEN &&
         ai_Chars[i].jobKind != HE_HAUCH_DES_VERFALLS && ai_Chars[i].jobKind != HE_PAKT_MIT_DEM_TOD)
       list[n++] = i;
@@ -108,8 +108,8 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   q = &ai_Chars[id];
   if (ai_BuildingOf(q->residence))
     o2->arg = ai_BuildingOf(q->residence)->id;
-  else if (q->workplace)
-    o2->arg = q->workplace->id;
+  else if (ai_BuildingOf(q->workplace))
+    o2->arg = ai_BuildingOf(q->workplace)->id;
   else {
     union {
       struct {
@@ -238,8 +238,8 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   o2->arg2 = 4;
   if (ai_BuildingOf(q->residence))
     o2->arg = ai_BuildingOf(q->residence)->id;
-  else if (q->workplace)
-    o2->arg = q->workplace->id;
+  else if (ai_BuildingOf(q->workplace))
+    o2->arg = ai_BuildingOf(q->workplace)->id;
   else {
     int x;
 

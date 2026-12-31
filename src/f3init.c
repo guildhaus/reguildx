@@ -3919,7 +3919,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
   c = ai_Chars;
   do {
     ch = c->scene;
-    if (ch != 0 && (c->workplace == b || ch->group == b->id)) {
+    if (ch != 0 && (ai_BuildingOf(c->workplace) == b || ch->group == b->id)) {
       ch_PreloadAnims(ch, 0x10, r->names[0], r->names[1], r->names[2],
                       r->names[3], r->names[4], r->names[5], r->names[6],
                       r->names[7], r->names[8], r->names[9], r->names[10],

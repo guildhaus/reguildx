@@ -4139,8 +4139,8 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       if (c != 0) {
         if (ai_BuildingOf(c->residence) != 0)
           place = ai_BuildingOf(c->residence)->id;
-        else if (c->workplace != 0)
-          place = c->workplace->id;
+        else if (ai_BuildingOf(c->workplace) != 0)
+          place = ai_BuildingOf(c->workplace)->id;
         else
           util_Seed(m->crime.seed);
       } else
@@ -5149,7 +5149,7 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
   int save = d3_CurrentScene;
   AIBLD *b;
   AIOBJ *o;
-  AIBLD **bld;
+  int i;
   EVTSCRIPT *sc;
 
   b = gm_BuildQuery(1, 1, m->destroy.bldId);
@@ -5161,11 +5161,9 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
     if (o->cart.buildingId == b->id)
       gm_FreeObject(o);
   }
-  /* the bld of every character record (the end is the field of the record after the table) */
-  for (bld = &ai_Chars[0].workplace; (intptr_t)bld < (intptr_t)&ai_Chars[0x300].workplace;
-       bld = (AIBLD **)((char *)bld + sizeof(AICHAR))) {
-    if (*bld == b)
-      *bld = 0;
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b)
+      ai_Chars[i].workplace = WORLD_REF_NONE;
   }
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (d3_QuadTree != 0)
@@ -5230,7 +5228,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
     home = gm_FindHome(c->id, b);
   else
     home = ai_BuildingOf(c->residence);
-  if (c == 0 || c->workplace != 0)
+  if (c == 0 || ai_BuildingOf(c->workplace) != 0)
     c = gm_SpawnCharacter(6, m->hire.kind, 0x12, m->hire.job, m->hire.title,
                           home);
   if (c == 0) {
@@ -5274,7 +5272,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
       cm_UpdateHandObject(c);
     }
   }
-  c->workplace = b;
+  c->workplace = ai_BuildingRef(b);
   if (home != 0)
     gm_MoveIntoHome(c, home);
   c->jobDays = 0;
@@ -5549,7 +5547,7 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
     gm_PlaceOnStage(ai_Chars[id].netId, b->id, t->objId, 0, 0);
   else
     gm_PlaceOnStage(ai_Chars[id].netId, b->id, -1, 0, 0);
-  ai_Chars[id].workplace = 0;
+  ai_Chars[id].workplace = WORLD_REF_NONE;
   ai_Chars[id].kind = AICHAR_SPAWNED;
   if (m->spawn.item != 0) {
     gm_CreateObject(ai_Chars[id].netId, m->spawn.item, 1);
@@ -6473,24 +6471,24 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
   o = &m->ahmOrder;
   switch ((unsigned int)o->tag) {
   case AHM_CMD_ADD_CONTENTMENT:
-    r = ahm_AddContentment(o, ahm_Record(c->workplace));
+    r = ahm_AddContentment(o, ahm_Record(ai_BuildingOf(c->workplace)));
     break;
   case AHM_CMD_DELETE:
-    g = c->workplace;
+    g = ai_BuildingOf(c->workplace);
     r = ahm_DeleteAlchemist(o, ahm_Record(g), g);
     break;
   case AHM_CMD_SET_TALENT:
-    r = ahm_SetTalent(o, ahm_Record(c->workplace));
+    r = ahm_SetTalent(o, ahm_Record(ai_BuildingOf(c->workplace)));
     break;
   case AHM_CMD_SET_RECIPE:
-    r = ahm_SetRecipeProgress(o, ahm_Record(c->workplace));
+    r = ahm_SetRecipeProgress(o, ahm_Record(ai_BuildingOf(c->workplace)));
     break;
   case AHM_CMD_ADD_RECIPE:
-    g = c->workplace;
+    g = ai_BuildingOf(c->workplace);
     r = ahm_AddRecipe(o, ahm_Record(g), g);
     break;
   case AHM_CMD_REMOVE_RECIPE:
-    g = c->workplace;
+    g = ai_BuildingOf(c->workplace);
     r = ahm_RemoveRecipe(o, ahm_Record(g), g);
     break;
   default:

@@ -588,8 +588,8 @@ int he_SecretRoomAccuse(AICHAR *a, AICHAR *b, int c) {
     if (fa - fb * 0.5f + util_RandomF() >= 1.0f) {
       if (ai_BuildingOf(b->residence) != 0)
         id = ai_BuildingOf(b->residence)->id;
-      else if (b->workplace != 0)
-        id = b->workplace->id;
+      else if (ai_BuildingOf(b->workplace) != 0)
+        id = ai_BuildingOf(b->workplace)->id;
       else
         id = -1;
       gv_Accuse(slot, 1, b->netId, a->netId, id);

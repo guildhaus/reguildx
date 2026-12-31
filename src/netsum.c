@@ -342,7 +342,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "prevOffice", c->prevOffice);
   ns_Uint(r, "appliedOffice", c->appliedOffice);
   ns_Uint(r, "secondOffice", c->secondOffice);
-  ns_Int(r, "workplace", (int)ns_BldId(c->workplace));
+  ns_Int(r, "workplace", (int)ns_BldId(ai_BuildingOf(c->workplace)));
   ns_Int(r, "residence", (int)ns_BldId(ai_BuildingOf(c->residence)));
   ns_Int(r, "jobDays", c->jobDays);
   ns_PutList(r, "invFirst", "invObjects", "invAmount", "invBroken", &ns_CharObjs[c - ai_Chars]);

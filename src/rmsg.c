@@ -712,7 +712,7 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].workplace == b && /* @original: also kind != 0xffff, always true of the byte */
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b && /* @original: also kind != 0xffff, always true of the byte */
         ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
@@ -757,7 +757,7 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].workplace == b && /* @original: also kind != 0xffff, always true of the byte */
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b && /* @original: also kind != 0xffff, always true of the byte */
         ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
@@ -805,7 +805,7 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
   w = -1;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].workplace == b && /* @original: also kind != 0xffff, always true of the byte */
+    if (ai_BuildingOf(ai_Chars[i].workplace) == b && /* @original: also kind != 0xffff, always true of the byte */
         ai_Chars[i].staffKind != 0)
       w = i;
   }
@@ -1305,7 +1305,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b && ai_Chars[i].staffKind != 0)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].workplace) == b && ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 2)
@@ -1355,7 +1355,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b && ai_Chars[i].staffKind != 0)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].workplace) == b && ai_Chars[i].staffKind != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 1)
@@ -1399,7 +1399,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
   b = a[util_Random(n)];
   t = &ai_BldProtos[b->type];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b) {
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].workplace) == b) {
       if (gm_Liking(c->id, i, 1) < r)
         goto none;
       if (++k >= t->staffPlaces)
@@ -1451,7 +1451,7 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
     return 0x400;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].workplace == b) {
+    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_BuildingOf(ai_Chars[i].workplace) == b) {
       p = &ai_Chars[i];
       break;
     }
@@ -1490,7 +1490,7 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
     return 0x400;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].workplace == b) {
+    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_BuildingOf(ai_Chars[i].workplace) == b) {
       p = &ai_Chars[i];
       break;
     }

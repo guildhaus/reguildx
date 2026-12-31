@@ -40,7 +40,7 @@ int ahm_RecipeCount(AICHAR *c) {
   if (ahm_HasRecord(c) == 0)
     return 0;
   n = 0;
-  p = ahm_Record(c->workplace)->recipes;
+  p = ahm_Record(ai_BuildingOf(c->workplace))->recipes;
   for (i = 6; i != 0; i--) {
     if (p->good != 0)
       n++;
@@ -53,9 +53,9 @@ int ahm_RecipeCount(AICHAR *c) {
 int ahm_HasRecord(AICHAR *c) {
   AICHAR *ch = c;
 
-  if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ch->workplace != 0) {
-    if (ai_BldProtos[ch->workplace->type].kind == gt_DOMIZIL)
-      return ahm_Record(ch->workplace) != 0;
+  if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ai_BuildingOf(ch->workplace) != 0) {
+    if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_DOMIZIL)
+      return ahm_Record(ai_BuildingOf(ch->workplace)) != 0;
     return 0;
   }
   return 0;
@@ -65,13 +65,13 @@ int ahm_HasRecord(AICHAR *c) {
 float ahm_Talent(AICHAR *c, int i) {
   if (ahm_HasRecord(c) != 0) {
     if (i == 0)
-      return (float)ahm_Record((c)->workplace)->talents[0] * 0.003968254f;
+      return (float)ahm_Record(ai_BuildingOf((c)->workplace))->talents[0] * 0.003968254f;
     if (i == 1)
-      return (float)ahm_Record((c)->workplace)->talents[1] * 0.003968254f;
+      return (float)ahm_Record(ai_BuildingOf((c)->workplace))->talents[1] * 0.003968254f;
     if (i == 2)
-      return (float)ahm_Record((c)->workplace)->talents[2] * 0.003968254f;
+      return (float)ahm_Record(ai_BuildingOf((c)->workplace))->talents[2] * 0.003968254f;
     if (i == 3)
-      return (float)ahm_Record((c)->workplace)->talents[3] * 0.003968254f;
+      return (float)ahm_Record(ai_BuildingOf((c)->workplace))->talents[3] * 0.003968254f;
   }
   return -1.0f;
 }
@@ -85,8 +85,8 @@ AHMRECIPE *ahm_FindOwnRecipe(AICHAR *c, int id) {
 
   if (ahm_HasRecord(c) != 0) {
     for (i = 0; i < 6; i++) {
-      if (ahm_Record(c->workplace)->recipes[i].good == id)
-        return ahm_Record(c->workplace)->recipes + i;
+      if (ahm_Record(ai_BuildingOf(c->workplace))->recipes[i].good == id)
+        return ahm_Record(ai_BuildingOf(c->workplace))->recipes + i;
     }
   }
   return 0;

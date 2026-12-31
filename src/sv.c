@@ -1523,8 +1523,8 @@ void sv_CountGroupMembers(HEEVENT *g) {
   do {
     if (*p != -1) {
       c = gm_FindChar(*p);
-      if (c != 0 && c->workplace != 0) {
-        b = &ai_BldProtos[c->workplace->type];
+      if (c != 0 && ai_BuildingOf(c->workplace) != 0) {
+        b = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
         if (c->staffKind == b->journeymanKind) {
           g->rank1Count++;
         } else if (c->staffKind == b->apprenticeKind) {
@@ -1609,7 +1609,7 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
     return;
   }
   if (o == 0)
-    o = ch->workplace;
+    o = ai_BuildingOf(ch->workplace);
   if (it != 0 && (w = sv_RoomScene(o, it, ch)) >= 0) {
     msg = (char *)ch_AddAction(ch->scene, 0x33, w, o->id, it->objId);
     strcpy(msg + 0x70, "sv_ChangePlayerHE");
@@ -1864,7 +1864,7 @@ void sv_UpdateMemberList(AIBLD *g) {
     }
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].workplace != g || ai_Chars[i].scene == 0 ||
+    if (ai_BuildingOf(ai_Chars[i].workplace) != g || ai_Chars[i].scene == 0 ||
         ai_Chars[i].lifeState == 0)
       continue;
     if (sv_PlayerBarKind == 0) {
@@ -3500,7 +3500,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   if (ai_BldProtos[b->type].kind != gt_KIRCHE && AI_BLD_VIEW(b)->object != 0) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
-          ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == b &&
+          ai_Chars[i].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[i].workplace) == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
         job = he_EventOf(ai_Chars[i].job);
         if (job == 0 || job->production.lacking == 0) {
@@ -4043,7 +4043,7 @@ void sv_RefreshPanel(void) {
       io_CharacterNameMarkup(c->id, 1, 4, text);
       io_PrintText((intptr_t)"$C%s %i%%", text, n);
     }
-    if (c->workplace == 0 || c->workplace->owner != (unsigned short)ai_PlayerId ||
+    if (ai_BuildingOf(c->workplace) == 0 || ai_BuildingOf(c->workplace)->owner != (unsigned short)ai_PlayerId ||
         ai_SelectedCount >= 2) {
       SV_CLEAR_PANEL_WIDGETS(i)
       return;
@@ -4782,7 +4782,7 @@ int sv_ActivityName(AICHAR *c, AIBLD *b, char *out) {
   season = gm_ClockSeason(&ai_Clock);
   for (i = 0; sv_Activities[i].kind != 0; i++) {
     if (sv_Activities[i].kind == c->jobKind) {
-      if ((c->flags1cc & (1 << 24)) == 0 && c->workplace == b &&
+      if ((c->flags1cc & (1 << 24)) == 0 && ai_BuildingOf(c->workplace) == b &&
           (sv_Activities[i].dayOnly == 0 ||
            ((float)ai_Clock.hour < gm_DayEndHours[season] &&
             gm_DayStartHours[season] <= (float)ai_Clock.hour))) {
@@ -4888,7 +4888,7 @@ void sv_RunLocationScripts(AIBLD *a) {
                (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
-    } else if (c->jobKind == 0 && c->workplace == a && c->scene->scriptId == -1) {
+    } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && c->scene->scriptId == -1) {
       if (c->professionTitle != 0)
         strcpy(name, "meister");
       else if (c->staffKind == 0x1c && (c->flags1b4 & 1) != 0)
@@ -4946,7 +4946,7 @@ void sv_RunLocationScripts(AIBLD *a) {
     }
   lstop:
     ok = 0;
-    if (c->workplace != a || c->scene == 0 || c->scene->scriptId == -1)
+    if (ai_BuildingOf(c->workplace) != a || c->scene == 0 || c->scene->scriptId == -1)
       continue;
     if (c->jobKind == 0 || (float)ai_Clock.hour > gm_DayEndHours[season])
       ok = 1;
@@ -5013,16 +5013,16 @@ void sv_SendSelectedToBuilding(void) {
     if (c->selected == 0)
       continue;
     if (kind == 0) {
-      if (he_EventOf(c->job) != 0 && c->workplace != 0) {
+      if (he_EventOf(c->job) != 0 && ai_BuildingOf(c->workplace) != 0) {
         kind = 'C';
         job = he_EventOf(c->job);
         sent = *job;
         if (he_JobKind(c->job) == HE_STREIFE) {
-          if (c->workplace != sv_ClickedBuildingObj) {
+          if (ai_BuildingOf(c->workplace) != sv_ClickedBuildingObj) {
             msg.type = HE_STREIFE;
             msg.flags = 2;
             msg.to = ai_Chars[ai_PlayerId].netId;
-            owner = c->workplace;
+            owner = ai_BuildingOf(c->workplace);
             msg.arg[0] = sv_ClickedBuildingObj->id;
             msg.arg[1] = owner->id;
             *out++ = c->netId;
@@ -5050,8 +5050,8 @@ void sv_SendSelectedToBuilding(void) {
           }
         }
       }
-    } else if (kind == 'C' && c->workplace == owner && c->job == he_EventRef(job)) {
-      if (c->workplace != sv_ClickedBuildingObj) {
+    } else if (kind == 'C' && ai_BuildingOf(c->workplace) == owner && c->job == he_EventRef(job)) {
+      if (ai_BuildingOf(c->workplace) != sv_ClickedBuildingObj) {
         *out = c->netId;
         n++;
         out++;
@@ -5166,7 +5166,7 @@ void sv_HandleSelectionMouse(void) {
               }
             } while (ix < 0 || ix >= map->size || iy < 0 || iy >= map->size ||
                      cell == 0 || cell == 0xd);
-            if (c->workplace != 0)
+            if (ai_BuildingOf(c->workplace) != 0)
               sv_LeaveJob(c);
             if (c->scene->scriptId != -1 &&
                 (sc = evt_FindById(c->scene->scriptId)) != 0)
@@ -5194,7 +5194,7 @@ void sv_HandleSelectionMouse(void) {
         b = 0;
         if (c != 0 && c->selected != 0) {
           cm_SendChrStop(c->netId);
-          if (c->workplace != 0)
+          if (ai_BuildingOf(c->workplace) != 0)
             sv_LeaveJob(c);
           if (sv_ClickedContact->proto != ob_AUSSEN_RAUM)
             t = init_ObjectSceneUniverse(sv_ClickedContact);
@@ -5231,7 +5231,7 @@ void sv_HandleSelectionMouse(void) {
         if (ai_SelectedCount == 0)
           sv_SelectedChrPtr = c;
         ai_SelectedCount++;
-        if (c->workplace != 0 && c->workplace->id == c->scene->group &&
+        if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->id == c->scene->group &&
             (ai_FallbackBuilding != 0 ||
              (sv_PanelShown != 0 && sv_PanelShown->proto != ob_WIRTSHAUS_ARBEITSRAUM)))
           d2_AddPointerItem(gm_Portrait(c), 1);
@@ -5253,8 +5253,8 @@ void sv_MarkMasterCarts(void) {
   for (cart = gm_Query(0, 2, 7, 4, 0x1d); cart != 0; cart = gm_QueryNext()) {
     cart->cart.flags = 0;
     for (ch = ai_Chars; ch < ai_Chars + 768; ch++) {
-      if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->workplace != 0 &&
-          ch->workplace->id == cart->cart.buildingId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+      if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ai_BuildingOf(ch->workplace) != 0 &&
+          ai_BuildingOf(ch->workplace)->id == cart->cart.buildingId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         cart->cart.flags |= 1;
     }
   }
@@ -5409,8 +5409,8 @@ void sv_SpeakPicked(void) {
                        c->id);
           break;
         case HE_KRAEUTER_SAMMELN:
-          if (c->workplace != 0) {
-            if (ai_BldProtos[c->workplace->type].kind == gt_SCHNEIDEREI)
+          if (ai_BuildingOf(c->workplace) != 0) {
+            if (ai_BldProtos[ai_BuildingOf(c->workplace)->type].kind == gt_SCHNEIDEREI)
               txt_Format(
                   text,
                   util_Random(3) +
@@ -5503,8 +5503,8 @@ void sv_SpeakPicked(void) {
                                TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_BETTELN);
           break;
         case HE_MEISTER_PRODUKTION:
-          if (c->workplace != 0) {
-            cls = &ai_BldProtos[c->workplace->type];
+          if (ai_BuildingOf(c->workplace) != 0) {
+            cls = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
             if (cls->kind == gt_FRIEDHOF)
               txt_Format(text,
                          util_Random(3) +
@@ -8146,7 +8146,7 @@ int sv_PickNothing(AICHAR *c, int n) {
    as for the hired workers and the customers it sends */
 static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, HEEVENT *g) {
   if (o == 0)
-    o = ch->workplace;
+    o = ai_BuildingOf(ch->workplace);
   if (ch->job != he_EventRef(g) && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
     cm_RequestChrMoveToUniverse(ch->netId, o->id, it->objId, "");
     cm_RequestChrMove(ch->netId, o->id, it->objId, "");

@@ -345,7 +345,7 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   int v;
   double f;
 
-  bt = &ai_BldProtos[ch->workplace->type];
+  bt = &ai_BldProtos[ai_BuildingOf(ch->workplace)->type];
   d2_SetForm(row->view, 3);
   row->icon = d2_WinOpenPic(row->x + 2, row->y, gm_Portrait(ch), d2_LastWindow);
   io_CharacterName(ch->id, 1, 1, text);
@@ -7718,7 +7718,7 @@ int ai_GoodFitsBuilding(void *ch, int good) {
   const AIBLDPROTO *type;
   AIBLD *bld;
 
-  if (ch != 0 && (bld = (chrec = ch)->workplace) != 0) {
+  if (ch != 0 && (bld = ai_BuildingOf((chrec = ch)->workplace)) != 0) {
     type = &ai_BldProtos[bld->type];
     if (((good == ob_SCHATTENDOLCH || good == ob_BOMBE) && type->kind != gt_DIEBESGILDE) ||
         ((good == ob_GROSSSCHWERT || good == ob_ARMBRUST) && type->kind != gt_STADTWACHE) ||

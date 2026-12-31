@@ -343,7 +343,7 @@ void ai_MasterUpdate(AICHAR *c) {
           while (1) {
             if (p >= ai_Chars + 0x300)
               break;
-            if (p->id != 0xffff && p->workplace == b &&
+            if (p->id != 0xffff && ai_BuildingOf(p->workplace) == b &&
                 (p->kind == AICHAR_FOREMAN || p->kind == AICHAR_MASTER))
               found = 1;
             p++;
@@ -459,12 +459,14 @@ int ai_BuildingRunsMasters(const AIBLD *b) { return b != 0 && b->owner != 0xffff
 /* the original's test of the owner's kind 6 (AICHAR_PLAYER) in a master's step, true on the owner's machine alone,
    where the original ran a human's master as the owner's netId share fell (0x47e8b0): the master follows the human's
    production setting (lcmap.c ai_DrawSettingGood, ai_SettingFactor) on every machine */
-static int ai_HumanBusiness(const AICHAR *ch) { return AICHAR_IS_HUMAN(ai_Chars[ch->workplace->owner].kind); }
+static int ai_HumanBusiness(const AICHAR *ch) {
+  return AICHAR_IS_HUMAN(ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind);
+}
 
 int ai_MasterRuns(const AICHAR *c) {
   if ((c->kind != AICHAR_FOREMAN && c->kind != AICHAR_MASTER) || c->professionTitle == 0)
     return 0;
-  return ai_BuildingRunsMasters(c->workplace);
+  return ai_BuildingRunsMasters(ai_BuildingOf(c->workplace));
 }
 
 static int ai_MasterDue(const AICHAR *c) {
@@ -511,30 +513,30 @@ static void ai_EvaluateMaster(AICHAR *c) {
 
   if (c == ai_MasterLogged) {
     sprintf(buf, "Evaluation von Meister %s in %s beginnt...",
-            ai_MasterLogged->first, ai_MasterLogged->workplace->name);
+            ai_MasterLogged->first, ai_BuildingOf(ai_MasterLogged->workplace)->name);
     sprintf(buf, "Aktuelles Budget: %i", ai_MasterLogged->budget);
     sprintf(buf,
             "Tats\xe4"
             "chlich verf\xfc"
             "gbares Budget: %i",
-            gm_CharCash(&ai_Chars[c->workplace->owner]));
+            gm_CharCash(&ai_Chars[ai_BuildingOf(c->workplace)->owner]));
   }
-  if (c->workplace->owner == c->id)
+  if (ai_BuildingOf(c->workplace)->owner == c->id)
     c->budget = gm_CharCash(c);
-  if (c->workplace == ai_PlayerBuilding || c->workplace == ai_FallbackBuilding) {
+  if (ai_BuildingOf(c->workplace) == ai_PlayerBuilding || ai_BuildingOf(c->workplace) == ai_FallbackBuilding) {
     w = &ai_Watch;
-    w->bld = c->workplace;
+    w->bld = ai_BuildingOf(c->workplace);
     w->ch = c;
-    w->owner = &ai_Chars[c->workplace->owner];
+    w->owner = &ai_Chars[ai_BuildingOf(c->workplace)->owner];
     w->budget = c->budget;
   }
-  if (gm_BuildingClass(c->workplace->type) != 1 &&
-      gm_BuildingClass(c->workplace->type) != 4) {
-    if (gm_BuildingClass(c->workplace->type) == 2) {
+  if (gm_BuildingClass(ai_BuildingOf(c->workplace)->type) != 1 &&
+      gm_BuildingClass(ai_BuildingOf(c->workplace)->type) != 4) {
+    if (gm_BuildingClass(ai_BuildingOf(c->workplace)->type) == 2) {
       ai_EvaluateProductionCategory2(c);
       return;
     }
-    k = ai_BldProtos[c->workplace->type].kind;
+    k = ai_BldProtos[ai_BuildingOf(c->workplace)->type].kind;
     if (k == gt_STADTWACHE) {
       ai_CalcMeisterWache(c);
       return;
@@ -556,7 +558,7 @@ static void ai_EvaluateMaster(AICHAR *c) {
     ai_CalcMeisterFernhaendler(c);
     return;
   }
-  k = ai_BldProtos[c->workplace->type].kind;
+  k = ai_BldProtos[ai_BuildingOf(c->workplace)->type].kind;
   if (k != gt_PARFUMERIE && k != gt_KRAEUTERLADEN && k != gt_SCHNEIDEREI) {
     if (k == gt_FRIEDHOF)
       ai_EvaluateProductionGraveyard(c);
@@ -622,10 +624,10 @@ void ai_EvaluateProduction(AICHAR *ch) {
   char buf[256];
   int i, j, k, id, r, t, found;
 
-  a = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_POTENTIAL);
+  a = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_POTENTIAL);
   if (!a)
     return;
-  b = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE);
+  b = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE);
   if (!b)
     return;
   ai_UpdateProduction(ch, a, b);
@@ -670,7 +672,7 @@ void ai_EvaluateProduction(AICHAR *ch) {
   if (found)
     goto done;
   if (ai_HumanBusiness(ch) &&
-      (id = ai_DrawSettingGood(ch->workplace)) != 0) {
+      (id = ai_DrawSettingGood(ai_BuildingOf(ch->workplace))) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
         if (b->slots.first >= ai_arEntries[i].need1c &&
@@ -760,7 +762,7 @@ void ai_EvaluateProduction(AICHAR *ch) {
 done:
   ai_SendRemoveEmptyGoods(b);
   ai_PlanSlots(ch, b);
-  if (ai_Watch.bld != ch->workplace) {
+  if (ai_Watch.bld != ai_BuildingOf(ch->workplace)) {
     ai_FreeJobCharacters(ch, 4);
   } else {
     for (j = 0; ai_Watch.nslots < 4; j++) {
@@ -781,14 +783,14 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_Chars[j].workplace->id) {
-      sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
+        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id) {
+      sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
     }
   }
-  if (ai_Watch.bld == ch->workplace)
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace))
     ai_Watch.n = info.n2;
   info.n1 = 0;
   for (i = 0; i < ai_NEntries_pt7; i++) {
@@ -809,7 +811,7 @@ done:
         info.type = 4;
         info.e = &ai_arEntries[j];
         ai_SendJobOrders(&info.head);
-        if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+        if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
           ai_Watch.entries[ai_Watch.nentries] = *info.e;
           ai_Watch.nentries++;
         }
@@ -832,10 +834,10 @@ void ai_EvaluateProductionFlags(AICHAR *ch) {
   int i, j, k, id, r, t, found;
 
   found = 0;
-  a = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_POTENTIAL);
+  a = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_POTENTIAL);
   if (!a)
     return;
-  b = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE);
+  b = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE);
   if (!b)
     return;
   ai_UpdateProduction(ch, a, b);
@@ -879,7 +881,7 @@ void ai_EvaluateProductionFlags(AICHAR *ch) {
   if (found)
     goto done;
   if (ai_HumanBusiness(ch) &&
-      (id = ai_DrawSettingGood(ch->workplace)) != 0) {
+      (id = ai_DrawSettingGood(ai_BuildingOf(ch->workplace))) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
         if (b->slots.first >= ai_arEntries[i].need1c &&
@@ -995,7 +997,7 @@ done:
         (ai_Slots[i].flags & 0x10) && ai_Slots[i].entry >= 0)
       ai_arEntries[ai_Slots[i].entry].flags |= 0x10;
   }
-  if (ai_Watch.bld != ch->workplace) {
+  if (ai_Watch.bld != ai_BuildingOf(ch->workplace)) {
     ai_FreeJobCharacters(ch, 4);
   } else {
     for (j = 0; ai_Watch.nslots < 4; j++) {
@@ -1017,17 +1019,17 @@ done:
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
         ai_Chars[j].kind != AICHAR_GAMBLER) {
-      if (ai_Chars[j].workplace == ch->workplace && ai_Chars[j].staffKind &&
+      if (ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) && ai_Chars[j].staffKind &&
           ai_Chars[j].scene &&
-          ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
+          ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
           (!ai_Chars[j].job ||
            (he_JobKind(ai_Chars[j].job) != HE_KRAEUTER_SAMMELN && he_JobKind(ai_Chars[j].job) != HE_GETIER_FANGEN))) {
-        sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
+        sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
         info.n2++;
       }
     }
   }
-  if (ai_Watch.bld == ch->workplace)
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace))
     ai_Watch.n = info.n2;
   info.n1 = 0;
   for (i = 0; i < ai_NEntries_pt7; i++) {
@@ -1055,7 +1057,7 @@ done:
         info.type = 0x14;
         info.e = e;
         ai_SendJobOrders(&info.head);
-        if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+        if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
           ai_Watch.entries[ai_Watch.nentries] = *info.e;
           ai_Watch.nentries++;
         }
@@ -1063,7 +1065,7 @@ done:
         info.type = 0x15;
         info.e = e;
         ai_SendJobOrders(&info.head);
-        if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+        if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
           ai_Watch.entries[ai_Watch.nentries] = *info.e;
           ai_Watch.nentries++;
         }
@@ -1072,7 +1074,7 @@ done:
       info.type = 4;
       info.e = e;
       ai_SendJobOrders(&info.head);
-      if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+      if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
         ai_Watch.entries[ai_Watch.nentries] = *info.e;
         ai_Watch.nentries++;
       }
@@ -1097,13 +1099,13 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   struct G15PLANT *v71;
   int r, y, idx;
 
-  a = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_POTENTIAL);
+  a = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_POTENTIAL);
   if (!a)
     return;
-  b = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE);
+  b = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE);
   if (!b)
     return;
-  c = gm_Query(AI_BLD_OBJECTS(ch->workplace), 1, 0, ob_ROHSTOFFVORKOMMEN);
+  c = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 1, 0, ob_ROHSTOFFVORKOMMEN);
   if (!c)
     return;
   ai_UpdateProduction(ch, a, b);
@@ -1124,20 +1126,21 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   ai_BuySlots(b, ch, 10);
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
-  if (!(ch->flags1c8 & AI_CHF_DEPOSITS_ORDERED) && ai_BldProtos[ch->workplace->type].kind != gt_WALDSTUECK) {
+  if (!(ch->flags1c8 & AI_CHF_DEPOSITS_ORDERED) &&
+      ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind != gt_WALDSTUECK) {
     for (o = gm_Query(AI_OBJ_LINKS(a)->list, 1, 4, 0x17); o; o = gm_QueryNext()) {
       if (o->count == 1) {
         AIMSG msg;
 
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_NEUE_VORKOMMEN_SUCHEN;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.nIds = 0;
         msg.reserved14 = 0;
         msg.time = ai_Clock;
         msg.flags = 1;
-        msg.arg[0] = ch->workplace->id;
+        msg.arg[0] = ai_BuildingOf(ch->workplace)->id;
         msg.arg[1] = a->objId;
         msg.arg[2] = c->objId;
         cm_SendLongMessage(&msg);
@@ -1149,14 +1152,14 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   /* @original o is never set when the message was already sent (AI_CHF_DEPOSITS_ORDERED) or for kind 11: the original
      reads the stack slot it shares with a (mov esi, [a]), so the setting-good test below sees the workshop object */
   found = 0;
-  job = he_FindEvent(2, 0, HE_NEUE_VORKOMMEN_SUCHEN, 3, ch->workplace->id);
+  job = he_FindEvent(2, 0, HE_NEUE_VORKOMMEN_SUCHEN, 3, ai_BuildingOf(ch->workplace)->id);
   if (job) {
     if (ch->job != he_EventRef(job))
-      sv_MoveToGroup(ch->workplace, 0, ch->id, job);
+      sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ch->id, job);
     found = 1;
   }
   if (ai_HumanBusiness(ch)) {
-    id = ai_DrawSettingGood(ch->workplace);
+    id = ai_DrawSettingGood(ai_BuildingOf(ch->workplace));
     if (o) {
       for (i = 0; i < 32; i++) {
         if (ai_arEntries[i].item == id) {
@@ -1233,7 +1236,7 @@ check:
   for (i = 0; i < ai_NEntries_pt7; i++) {
     if (ai_arEntries[i].flags & 8) {
       if (ai_ObjProtos[ai_arEntries[i].item].type == 0x17) {
-        if (ai_BldProtos[ch->workplace->type].kind == gt_WALDSTUECK) {
+        if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_WALDSTUECK) {
           ai_arEntries[i].flags |= 0x10;
         } else {
           o2 = gm_Query(AI_OBJ_LINKS(c)->list, 1, 0, ai_arEntries[i].item);
@@ -1257,22 +1260,22 @@ check:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
+        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
         (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) != HE_ERNTEN) &&
         (!found || ch != &ai_Chars[j])) {
-      sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
+      sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
     }
   }
-  if (ai_Watch.bld == ch->workplace)
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace))
     ai_Watch.n = info.n2;
   info.n1 = 0;
   for (i = 0; i < ai_NEntries_pt7; i++) {
     if (ai_arEntries[i].flags & 8)
       info.n1++;
-    if ((ai_arEntries[i].flags & 0x10) && ai_BldProtos[ch->workplace->type].kind != gt_WALDSTUECK)
+    if ((ai_arEntries[i].flags & 0x10) && ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind != gt_WALDSTUECK)
       info.n1++;
   }
   if (info.n1 >= info.n2)
@@ -1283,16 +1286,16 @@ check:
     info.c = c;
     info.z2 = 0;
     info.z1 = 0;
-    if (ai_BldProtos[ch->workplace->type].kind == gt_WALDSTUECK) {
+    if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_WALDSTUECK) {
       if (ai_Clock.hour % 2 == 0) {
         ch->flags1b4 &= ~0x20;
       } else if (!(ch->flags1b4 & 0x20)) {
         /* alike on every machine, though a scene's: the forests' scene is loaded at the town's start everywhere
            (main.c init_LoadTypeBScene) and kept, and the tile types come from its file */
-        map = d3_Scenes_afa5[init_BuildingSceneUniverse(ch->workplace)].map;
+        map = d3_Scenes_afa5[init_BuildingSceneUniverse(ai_BuildingOf(ch->workplace))].map;
         if (!map)
           return;
-        v71 = veg_Plants(ch->workplace);
+        v71 = veg_Plants(ai_BuildingOf(ch->workplace));
         for (j = 0; j < 8; j++) {
           if (strstr(map->typenames[j], "PFLANZBAR"))
             idx = j;
@@ -1311,7 +1314,7 @@ check:
             for (i = 0; n < 4 && i < map->size; i++) {
               if (map->types[map->size * y + i] == idx &&
                   veg_Fits(v71, i, y, plant->size)) {
-                cm_SetPlant(ch->workplace->id, i, y, plant->id, 0, -1);
+                cm_SetPlant(ai_BuildingOf(ch->workplace)->id, i, y, plant->id, 0, -1);
                 n++;
               }
             }
@@ -1321,18 +1324,18 @@ check:
       }
     }
     for (i = 0; i < ai_NEntries_pt7; i++) {
-      if ((ai_arEntries[i].flags & 0x10) && ai_BldProtos[ch->workplace->type].kind != gt_WALDSTUECK) {
+      if ((ai_arEntries[i].flags & 0x10) && ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind != gt_WALDSTUECK) {
         info.type = HE_VORKOMMEN_SUCHEN;
         info.e = &ai_arEntries[i];
         ai_SendJobOrders(&info);
       }
       if (ai_arEntries[i].flags & 8) {
         if (ai_ObjProtos[ai_arEntries[i].item].type == 0x17) {
-          if (ai_BldProtos[ch->workplace->type].kind != gt_WALDSTUECK) {
+          if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind != gt_WALDSTUECK) {
             info.type = HE_ABBAU;
             info.e = &ai_arEntries[i];
             ai_SendJobOrders(&info);
-            if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+            if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
               ai_Watch.entries[ai_Watch.nentries] = *info.e;
               ai_Watch.nentries++;
             }
@@ -1340,7 +1343,7 @@ check:
             info.type = HE_ERNTEN;
             info.e = &ai_arEntries[i];
             ai_SendJobOrders(&info);
-            if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+            if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
               ai_Watch.entries[ai_Watch.nentries] = *info.e;
               ai_Watch.nentries++;
             }
@@ -1349,7 +1352,7 @@ check:
           info.type = HE_PRODUKTION;
           info.e = &ai_arEntries[i];
           ai_SendJobOrders(&info);
-          if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+          if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
             ai_Watch.entries[ai_Watch.nentries] = *info.e;
             ai_Watch.nentries++;
           }
@@ -1384,12 +1387,12 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   int r;
   unsigned char kind;
 
-  b = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE);
+  b = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE);
   if (b) {
     ai_NEntries_pt7 = 0;
     ai_NSlots = 0;
     ai_FillSlotTable(ch, b);
-    ai_AddEquipmentNeeds(ch, b, ch->workplace->budget);
+    ai_AddEquipmentNeeds(ch, b, ai_BuildingOf(ch->workplace)->budget);
     ai_MeisterBewaffnen(ch, b);
     ai_MeisterCollectTrans(ch);
     ai_MeisterTrade(ch, b);
@@ -1411,15 +1414,15 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   idle = 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
-        ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == ch->workplace &&
+        ai_Chars[i].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].scene &&
-        ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+        ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
       total++;
       if (!ai_Chars[i].job)
         idle++;
     }
   }
-  if (ai_Watch.bld == ch->workplace) {
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
     ai_Watch.n = idle;
     if (ch->target != -1)
       ai_Watch.target = gm_FindBuildingById(ch->target);
@@ -1430,7 +1433,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
             ch->first);
     return;
   }
-  kind = ai_Chars[ch->workplace->owner].kind;
+  kind = ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind;
   if (kind != 6 && kind != 7) {
     if (!(util_RandomF() > 0.85) || idle < 3 ||
         ai_Clock.year < 7 - ai_Difficulty)
@@ -1486,18 +1489,18 @@ void ai_CalcMeisterWache(AICHAR *ch) {
               ch->first, sel->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_STREIFE;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.time = ai_Clock;
       msg.flags = 2;
       msg.patrol.target = sel->id;
-      msg.patrol.bld = ch->workplace->id;
+      msg.patrol.bld = ai_BuildingOf(ch->workplace)->id;
       msg.patrol.roll = util_Random(4) + 2;
       n = min(idle, 4);
       for (k = 0, c = 0; k < n && c < 768; c++) {
-        if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+        if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
             ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-            ai_Chars[c].scene->group == ai_Chars[c].workplace->id)
+            ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
           msg.patrol.guards[k++] = ai_Chars[c].netId;
       }
       for (; k < 4; k++)
@@ -1550,13 +1553,13 @@ void ai_CalcMeisterWache(AICHAR *ch) {
               name, sel->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_BETRIEBS_PRUEFUNG;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.time = ai_Clock;
       msg.flags = 1;
       msg.arg[1] = sel->id;
-      msg.arg[2] = ch->workplace->id;
-      o = gm_GetGebaeudeHauptraum(ch->workplace);
+      msg.arg[2] = ai_BuildingOf(ch->workplace)->id;
+      o = gm_GetGebaeudeHauptraum(ai_BuildingOf(ch->workplace));
       if (!o) {
         sprintf(buf,
                 "ai_CalcMeisterWache() : gm_GetGebaeudeHauptraum() failed !!!");
@@ -1569,9 +1572,9 @@ void ai_CalcMeisterWache(AICHAR *ch) {
          shares with name, nonzero): the search never ran and no check was ever sent. The first idle guard goes */
       found = 0;
       for (c = 0; !found && c < 768; c++) {
-        if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+        if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
             ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-            ai_Chars[c].scene->group == ai_Chars[c].workplace->id) {
+            ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
           guard = ai_Chars[c].netId;
           found++;
           msg.arg[0] = guard;
@@ -1589,13 +1592,13 @@ void ai_CalcMeisterWache(AICHAR *ch) {
           ch->first);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_UMLAND_PATROL;
-  msg.to = ai_Chars[ch->workplace->owner].netId;
-  msg.fromId = ch->workplace->id;
+  msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+  msg.fromId = ai_BuildingOf(ch->workplace)->id;
   msg.time = ai_Clock;
   msg.flags = 2;
   strcpy((char *)&msg.arg[0], ai_AmbushSpots[util_Random(8)]);
-  msg.arg[8] = ch->workplace->id;
-  o = gm_GetGebaeudeHauptraum(ch->workplace);
+  msg.arg[8] = ai_BuildingOf(ch->workplace)->id;
+  o = gm_GetGebaeudeHauptraum(ai_BuildingOf(ch->workplace));
   if (!o) {
     sprintf(buf,
             "ai_CalcMeisterWache() : gm_GetGebaeudeHauptraum() failed !!!");
@@ -1604,9 +1607,9 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   msg.arg[9] = o->objId;
   n = min(idle, 6);
   for (cnt = 0, k = 0, c = 0; cnt < n && c < 768; c++) {
-    if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+    if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_Chars[c].workplace->id) {
+        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       msg.ids[k++] = ai_Chars[c].netId;
       cnt++;
     }
@@ -1627,9 +1630,9 @@ int ai_CalcAngriff(AICHAR *ch, int n);
   for (c = 0; k < (n); c++) {                                                  \
     if (c >= 768)                                                              \
       break;                                                                   \
-    if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&  \
+    if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&  \
         ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&      \
-        ai_Chars[c].scene->group == ai_Chars[c].workplace->id)                 \
+        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)                 \
       msg.ids[k++] = ai_Chars[c].netId;                                        \
   }                                                                            \
   for (; k < 8; k++)                                                           \
@@ -1664,7 +1667,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
     best = gm_FindBuildingById(ch->target);
     if (!best)
       ch->target = -1;
-    else if (best->owner == ch->workplace->owner)
+    else if (best->owner == ai_BuildingOf(ch->workplace)->owner)
       ch->target = -1;
   }
   if (ch->target == -1) {
@@ -1688,7 +1691,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
       if (!bb->type)
         continue;
       bt = &ai_BldProtos[bb->type];
-      if (bb->owner != ch->workplace->owner && bb->owner != 0xffff &&
+      if (bb->owner != ai_BuildingOf(ch->workplace)->owner && bb->owner != 0xffff &&
           !(bb->marks & AIBLD_FL_UNBUILT) && bb->owner != me->id &&
           (bt->kind == gt_STADTWACHE || bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER) &&
           he_NoProtectionEvent(bb)) {
@@ -1718,22 +1721,22 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   }
   if (!best)
     return 0;
-  for (o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 1, 0, ob_WEIHPLAKETTE_1); o; o = gm_QueryNext())
+  for (o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 1, 0, ob_WEIHPLAKETTE_1); o; o = gm_QueryNext())
     if (o->report.bld == best->id)
       goto report;
 spy:
   /* no report on the building, or one that knows too little: spy on it (again) */
-  for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
+  for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ai_BuildingOf(ch->workplace)->id); job;
        job = he_NextEvent())
     if (job->buildingSpying.target == best->id)
       break;
   if (!job) {
-    for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ai_BuildingOf(ch->workplace)->id); job;
          job = he_NextEvent())
       if (job->burglary.target == best->id)
         break;
     if (!job) {
-      for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ch->workplace->id); job;
+      for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ai_BuildingOf(ch->workplace)->id); job;
            job = he_NextEvent())
         if (job->attack.target == best->id)
           break;
@@ -1742,17 +1745,17 @@ spy:
                 best->name);
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_GEB_SPIONAGE;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = best->id;
-        msg.arg[1] = ch->workplace->id;
+        msg.arg[1] = ai_BuildingOf(ch->workplace)->id;
         t = min(n, 8);
         for (k = 0, c = 0; k < t && c < 768; c++) {
-          if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+          if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
               ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-              ai_Chars[c].scene->group == ai_Chars[c].workplace->id)
+              ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
             msg.ids[k++] = ai_Chars[c].netId;
         }
         for (; k < 8; k++)
@@ -1773,17 +1776,17 @@ report:
   if (o->report.know < util_Random(0x32) + 0x32)
     goto spy;
   if (n >= 3) {
-  for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
+  for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ai_BuildingOf(ch->workplace)->id); job;
        job = he_NextEvent())
     if (job->buildingSpying.target == best->id)
       break;
   if (!job) {
-    for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ai_BuildingOf(ch->workplace)->id); job;
          job = he_NextEvent())
       if (job->burglary.target == best->id)
         break;
     if (!job) {
-      for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ch->workplace->id); job;
+      for (job = he_FindEvent(2, 0, HE_ANGRIFF, 3, ai_BuildingOf(ch->workplace)->id); job;
            job = he_NextEvent())
         if (job->attack.target == best->id)
           break;
@@ -1792,17 +1795,17 @@ report:
                 best->name);
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_ANGRIFF;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = best->id;
-        msg.arg[1] = ch->workplace->id;
+        msg.arg[1] = ai_BuildingOf(ch->workplace)->id;
         t = min(n, 8);
         for (k = 0, c = 0; k < t && c < 768; c++) {
-          if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+          if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
               ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-              ai_Chars[c].scene->group == ai_Chars[c].workplace->id)
+              ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
             msg.ids[k++] = ai_Chars[c].netId;
         }
         for (; k < 8; k++)
@@ -1842,7 +1845,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   char buf[1024];
 
   obj = 0;
-  o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+  o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   for (; !obj && o; o = gm_QueryNext()) {
     if (gm_FindById(0, &item, 0, o->heldBy) && ai_ObjProtos[item->proto].type == 2)
       obj = o;
@@ -1851,9 +1854,9 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     ai_NEntries_pt7 = 0;
     ai_NSlots = 0;
     ai_FillSlotTable(ch, obj);
-    ai_AddEquipmentNeeds(ch, obj, ch->workplace->budget);
+    ai_AddEquipmentNeeds(ch, obj, ai_BuildingOf(ch->workplace)->budget);
     ai_MeisterBewaffnen(ch, obj);
-    if (ai_Watch.bld == ch->workplace) {
+    if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
       for (c = 0; ai_Watch.nslots < 4 && c < ai_NSlots; c++) {
         ai_Watch.slots[ai_Watch.nslots] = ai_Slots[c];
         ai_Watch.nslots++;
@@ -1866,7 +1869,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   ai_BuySlots(obj, ch, 10);
   ai_BuyCapacity(obj, ch, 10);
   ai_BuyUpgrade(ch);
-  if (gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_DIEBESGILDE_TRAININGSRAUM))
+  if (gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_DIEBESGILDE_TRAININGSRAUM))
     ai_CheckFreeThieves(ch);
   ai_SendFreeThieves(ch);
   if (ai_Clock.hour <= 6 || (ch->netId + ai_Clock.hour) % 3 != 0) {
@@ -1880,15 +1883,15 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   n = 0;
   for (c = 0; c < 768; c++) {
     if (ai_Chars[c].lifeState > 0 && ai_Chars[c].id != 0xffff &&
-        ai_Chars[c].kind != AICHAR_GAMBLER && ai_Chars[c].workplace == ch->workplace &&
+        ai_Chars[c].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[c].staffKind && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_Chars[c].workplace->id) {
+        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       all++;
       if (!ai_Chars[c].job)
         n++;
     }
   }
-  if (ai_Watch.bld == ch->workplace) {
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
     ai_Watch.n = n;
     if (ch->target != -1)
       ai_Watch.target = gm_FindBuildingById(ch->target);
@@ -1899,8 +1902,8 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
             ch->first);
     return;
   }
-  if (ai_Chars[ch->workplace->owner].kind == AICHAR_PLAYER ||
-      ai_Chars[ch->workplace->owner].kind == AICHAR_NETPLAYER) {
+  if (ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
+      ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) {
     r = util_Random(2);
     if (r && ch->target != -1 && util_Random(2))
       r = 0;
@@ -1922,7 +1925,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       best = gm_FindBuildingById(ch->target);
       if (!best)
         ch->target = -1;
-      else if (best->owner == ch->workplace->owner)
+      else if (best->owner == ai_BuildingOf(ch->workplace)->owner)
         ch->target = -1;
     }
     if (ch->target == -1) {
@@ -1944,7 +1947,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
         if (!bb->type)
           continue;
         bt = &ai_BldProtos[bb->type];
-        if (bb->owner != ch->workplace->owner && bb->owner != 0xffff &&
+        if (bb->owner != ai_BuildingOf(ch->workplace)->owner && bb->owner != 0xffff &&
             !(bb->marks & AIBLD_FL_UNBUILT) && bb->owner != me->id &&
             !gm_IsCountrySite(bb) && bt->kind != gt_STATUE && he_NoProtectionEvent(bb)) {
           if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
@@ -1971,7 +1974,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     }
     if (!best)
       goto pick;
-    for (o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 1, 0, ob_WEIHPLAKETTE_1); o; o = gm_QueryNext())
+    for (o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 1, 0, ob_WEIHPLAKETTE_1); o; o = gm_QueryNext())
       if (o->report.bld == best->id)
         break;
     /* a report on the building that knows enough (reportKnow 0x5f, or a random 0 .. 19 plus twice its burglary
@@ -1979,12 +1982,12 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     if (o &&
         (o->report.know >= 0x5f ||
          !((float)o->report.know < util_Random(20) + o->report.burglaryProtection * 2.0f))) {
-      for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
+      for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ai_BuildingOf(ch->workplace)->id); job;
            job = he_NextEvent())
         if (job->buildingSpying.target == best->id)
           break;
       if (!job)
-        for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
+        for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ai_BuildingOf(ch->workplace)->id); job;
              job = he_NextEvent())
           if (job->burglary.target == best->id)
             break;
@@ -1993,12 +1996,12 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
                 name, best->name);
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_EINBRUCH;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[0] = best->id;
-        msg.arg[1] = ch->workplace->id;
+        msg.arg[1] = ai_BuildingOf(ch->workplace)->id;
         t = min(n, 8);
         AI_FILL_IDS(t)
         if (msg.ids[0] != -1) {
@@ -2013,12 +2016,12 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
               name, best->name);
       return;
     }
-    for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_GEB_SPIONAGE, 3, ai_BuildingOf(ch->workplace)->id); job;
          job = he_NextEvent())
       if (job->buildingSpying.target == best->id)
         break;
     if (!job)
-      for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ch->workplace->id); job;
+      for (job = he_FindEvent(2, 0, HE_EINBRUCH, 3, ai_BuildingOf(ch->workplace)->id); job;
            job = he_NextEvent())
         if (job->burglary.target == best->id)
           break;
@@ -2027,12 +2030,12 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
               best->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_GEB_SPIONAGE;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.time = ai_Clock;
       msg.flags = 1;
       msg.arg[0] = best->id;
-      msg.arg[1] = ch->workplace->id;
+      msg.arg[1] = ai_BuildingOf(ch->workplace)->id;
       t = min(n, 8);
       AI_FILL_IDS(t)
       cm_SendLongMessage(&msg);
@@ -2066,10 +2069,10 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
     for (t = 0; t < 256; t++, bb++) {
       if (bb->type) {
         r = gm_BuildingClass(bb->type);
-        if (bb->owner != ch->workplace->owner && bb->owner != 0xffff &&
+        if (bb->owner != ai_BuildingOf(ch->workplace)->owner && bb->owner != 0xffff &&
             !(bb->marks & AIBLD_FL_UNBUILT) && r != 3 && r != 5 && r != 0 &&
-            (!ai_Chars[bb->owner].workplace ||
-             ai_Chars[bb->owner].workplace->owner != ch->workplace->owner) &&
+            (!ai_BuildingOf(ai_Chars[bb->owner].workplace) ||
+             ai_BuildingOf(ai_Chars[bb->owner].workplace)->owner != ai_BuildingOf(ch->workplace)->owner) &&
             ai_Chars[bb->owner].kind <= 7) {
           if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
             w = 0.0f;
@@ -2088,9 +2091,9 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
         }
       }
     }
-    if (gm_Query(AI_BLD_OBJECTS(ch->workplace), 1, 0, ob_DIEBESGILDE_GEFAENGNIS) && best &&
-        ch->workplace->hostage == -1) {
-      if (he_FindEvent(2, 0, HE_ENTFUEHREN, 3, ch->workplace->id))
+    if (gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 1, 0, ob_DIEBESGILDE_GEFAENGNIS) && best &&
+        ai_BuildingOf(ch->workplace)->hostage == -1) {
+      if (he_FindEvent(2, 0, HE_ENTFUEHREN, 3, ai_BuildingOf(ch->workplace)->id))
         return;
       sprintf(buf,
               "ai_CalcMeisterDiebe(): Meister %s entf\xfc"
@@ -2098,13 +2101,13 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
               ch->first, ai_Chars[best->owner].first, best->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_ENTFUEHREN;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.time = ai_Clock;
       msg.flags = 1;
       msg.arg[0] = ai_Chars[best->owner].netId;
       msg.arg[1] = best->id;
-      msg.arg[2] = ch->workplace->id;
+      msg.arg[2] = ai_BuildingOf(ch->workplace)->id;
       t = min(n, util_Random(3) + 1);
       AI_FILL_IDS(t)
       if (msg.ids[0] != -1) {
@@ -2122,11 +2125,11 @@ pick:
           ch->first);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TASCHENDIEB;
-  msg.to = ai_Chars[ch->workplace->owner].netId;
-  msg.fromId = ch->workplace->id;
+  msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+  msg.fromId = ai_BuildingOf(ch->workplace)->id;
   msg.time = ai_Clock;
   msg.flags = 1;
-  msg.arg[10] = ai_Chars[ch->workplace->owner].netId;
+  msg.arg[10] = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
   t = min(n, 8);
   AI_FILL_IDS(t)
   if (msg.ids[0] != -1)
@@ -2148,12 +2151,12 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   char buf[1024];
 
   k = 0;
-  obj = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+  obj = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   if (obj) {
     ai_NEntries_pt7 = 0;
     ai_NSlots = 0;
     ai_FillSlotTable(ch, obj);
-    ai_AddEquipmentNeeds(ch, obj, ch->workplace->budget);
+    ai_AddEquipmentNeeds(ch, obj, ai_BuildingOf(ch->workplace)->budget);
     ai_MeisterBewaffnen(ch, obj);
     ai_MeisterCollectTrans(ch);
     ai_MeisterTrade(ch, obj);
@@ -2175,15 +2178,15 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   n = 0;
   for (c = 0; c < 768; c++) {
     if (ai_Chars[c].lifeState > 0 && ai_Chars[c].id != 0xffff &&
-        ai_Chars[c].kind != AICHAR_GAMBLER && ai_Chars[c].workplace == ch->workplace &&
+        ai_Chars[c].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[c].staffKind && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_Chars[c].workplace->id) {
+        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       all++;
       if (!ai_Chars[c].job)
         n++;
     }
   }
-  if (ai_Watch.bld == ch->workplace) {
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
     ai_Watch.n = n;
     if (ch->target != -1)
       ai_Watch.target = gm_FindBuildingById(ch->target);
@@ -2195,8 +2198,8 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
             ch->first);
     return;
   }
-  if (ai_Chars[ch->workplace->owner].kind == AICHAR_PLAYER ||
-      ai_Chars[ch->workplace->owner].kind == AICHAR_NETPLAYER) {
+  if (ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
+      ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) {
     r = util_Random(2);
     if (r && ch->target != -1 && util_Random(2))
       goto lauer;
@@ -2231,7 +2234,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       for (t = 0; t < 256; t++, bb++) {
         if (bb->type) {
           bt = &ai_BldProtos[bb->type];
-          if (bb->owner != ch->workplace->owner && bb->owner != 0xffff &&
+          if (bb->owner != ai_BuildingOf(ch->workplace)->owner && bb->owner != 0xffff &&
               !(bb->marks & AIBLD_FL_UNBUILT) && bb->owner != me->id &&
               !gm_IsCountrySite(bb) && bt->kind != gt_STATUE) {
             if (!AI_BLD_VIEW(bb)->object || !ord_GetGridCell(&AI_BLD_VIEW(bb)->object->pos, &i, &j))
@@ -2260,14 +2263,14 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
               ch->first, best->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_SCHUTZGELD;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.time = ai_Clock;
       msg.flags = 2;
       msg.arg[0] = -1;
       msg.arg[1] = best->id;
-      msg.arg[4] = ch->workplace->id;
-      room = gm_GetGebaeudeHauptraum(ch->workplace);
+      msg.arg[4] = ai_BuildingOf(ch->workplace)->id;
+      room = gm_GetGebaeudeHauptraum(ai_BuildingOf(ch->workplace));
       if (!room) {
         sprintf(buf,
                 "ai_CalcMeisterWache() : gm_GetGebaeudeHauptraum() failed !!!");
@@ -2277,9 +2280,9 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       for (c = 0; k == 0; c++) {
         if (c >= 768)
           break;
-        if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+        if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
             ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-            ai_Chars[c].scene->group == ai_Chars[c].workplace->id) {
+            ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
           msg.arg[0] = ai_Chars[c].netId;
           k++;
         }
@@ -2298,8 +2301,8 @@ lauer:
           ch->first);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_UEBERFALL;
-  msg.to = ai_Chars[ch->workplace->owner].netId;
-  msg.fromId = ch->workplace->id;
+  msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+  msg.fromId = ai_BuildingOf(ch->workplace)->id;
   msg.time = ai_Clock;
   msg.flags = 2;
   src = ai_AmbushSpots[util_Random(8)];
@@ -2310,9 +2313,9 @@ lauer:
   for (c = 0; k < want; c++) {
     if (k >= 4 || c >= 768)
       break;
-    if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+    if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_Chars[c].workplace->id) {
+        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       msg.ids[t++] = ai_Chars[c].netId;
       k++;
     }
@@ -2338,67 +2341,67 @@ void ai_CalcMeisterBank(AICHAR *ch) {
   if (!gv_GetTableRecord(0xe, &rate))
     return;
   n = 0;
-  for (job = he_FindEvent(2, 0, HE_KREDIT, 3, ch->workplace->id); job;
+  for (job = he_FindEvent(2, 0, HE_KREDIT, 3, ai_BuildingOf(ch->workplace)->id); job;
        job = he_NextEvent())
     n++;
-  if (abs(ch->workplace->interest - rate.cur) > 3) {
-    if (ch->workplace->interest > rate.cur)
-      v = ch->workplace->interest - 1;
+  if (abs(ai_BuildingOf(ch->workplace)->interest - rate.cur) > 3) {
+    if (ai_BuildingOf(ch->workplace)->interest > rate.cur)
+      v = ai_BuildingOf(ch->workplace)->interest - 1;
     else
-      v = ch->workplace->interest + 1;
-    cm_BeginFieldBlock(ch->workplace, ch->workplace->id);
-    cm_AddFieldDelta(4, 1, (char *)&ch->workplace->interest - cm_FieldObject, &v);
+      v = ai_BuildingOf(ch->workplace)->interest + 1;
+    cm_BeginFieldBlock(ai_BuildingOf(ch->workplace), ai_BuildingOf(ch->workplace)->id);
+    cm_AddFieldDelta(4, 1, (char *)&ai_BuildingOf(ch->workplace)->interest - cm_FieldObject, &v);
     cm_SendFieldDeltas();
   } else if (n == 0) {
-    if (ch->workplace->interest > rate.cur - 2) {
-      v = ch->workplace->interest - util_Random(3) - 1;
+    if (ai_BuildingOf(ch->workplace)->interest > rate.cur - 2) {
+      v = ai_BuildingOf(ch->workplace)->interest - util_Random(3) - 1;
       if (rate.cur - 2 > v)
         v = rate.cur - 2;
       if (v < 4)
         v = 4;
-      cm_BeginFieldBlock(ch->workplace, ch->workplace->id);
-      cm_AddFieldDelta(4, 1, (char *)&ch->workplace->interest - cm_FieldObject, &v);
+      cm_BeginFieldBlock(ai_BuildingOf(ch->workplace), ai_BuildingOf(ch->workplace)->id);
+      cm_AddFieldDelta(4, 1, (char *)&ai_BuildingOf(ch->workplace)->interest - cm_FieldObject, &v);
       cm_SendFieldDeltas();
     }
-  } else if (n > 3 && ch->workplace->interest < rate.cur) {
-    v = util_Random(3) + 1 + ch->workplace->interest;
+  } else if (n > 3 && ai_BuildingOf(ch->workplace)->interest < rate.cur) {
+    v = util_Random(3) + 1 + ai_BuildingOf(ch->workplace)->interest;
     if (v >= rate.cur + 3)
       v = rate.cur + 3;
-    cm_BeginFieldBlock(ch->workplace, ch->workplace->id);
-    cm_AddFieldDelta(4, 1, (char *)&ch->workplace->interest - cm_FieldObject, &v);
+    cm_BeginFieldBlock(ai_BuildingOf(ch->workplace), ai_BuildingOf(ch->workplace)->id);
+    cm_AddFieldDelta(4, 1, (char *)&ai_BuildingOf(ch->workplace)->interest - cm_FieldObject, &v);
     cm_SendFieldDeltas();
   }
   sum = 0;
   for (i = 1; i < 4; i++) {
-    v = gm_SumSlotAmounts(AI_BLD_OBJECTS(ch->workplace), i);
+    v = gm_SumSlotAmounts(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), i);
     m = ch->budget;
     if (v < m * 3 / 20) {
       d = m * 5 / 20 - v;
       sum += d;
       cm_BeginGroup("Bankmeister");
-      cm_SendMoveGoods(ch->workplace->id, -1, i, d);
-      cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+      cm_SendMoveGoods(ai_BuildingOf(ch->workplace)->id, -1, i, d);
+      cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                        (int)(d * 1.03));
       cm_EndGroup("Bankmeister");
     } else if (v > m * 6 / 20) {
       d = v - m * 4 / 20;
       sum -= d;
       cm_BeginGroup("Bankmeister");
-      cm_SendMoveGoods(ai_Chars[ch->workplace->owner].netId, -1, ai_TownSlot, d);
-      cm_SendMoveGoods(-1, ch->workplace->id, i, (int)(d * 1.03));
+      cm_SendMoveGoods(ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, -1, ai_TownSlot, d);
+      cm_SendMoveGoods(-1, ai_BuildingOf(ch->workplace)->id, i, (int)(d * 1.03));
       cm_EndGroup("Bankmeister");
     }
   }
-  v = gm_SumSlotAmounts(AI_BLD_OBJECTS(ch->workplace), ai_TownSlot);
+  v = gm_SumSlotAmounts(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), ai_TownSlot);
   m = ch->budget;
   if (!(v < m * 1.5) || m - sum <= 0) {
-    b = ch->workplace;
+    b = ai_BuildingOf(ch->workplace);
     if (ai_Chars[b->owner].kind != AICHAR_PLAYER && ai_Chars[b->owner].kind != AICHAR_NETPLAYER &&
         v > m * 2)
       cm_SendMoveGoods(ai_Chars[b->owner].netId, b->id, ai_TownSlot,
                        (int)(v - m * 2.25));
   } else {
-    b = ch->workplace;
+    b = ai_BuildingOf(ch->workplace);
     cm_SendMoveGoods(b->id, ai_Chars[b->owner].netId, ai_TownSlot,
                      (int)((m - sum) * 0.8));
   }
@@ -2418,7 +2421,7 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
 
   if ((ch->netId + ai_Clock.hour) % 3 == 0) {
     if (!(ch->flags1b4 & 0x20)) {
-      obj = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
+      obj = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       if (!obj)
         return;
       ai_BuySlots(obj, ch, 0x14);
@@ -2428,14 +2431,15 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
       it = ai_Objects;
       for (i = 0; ok && i < 0x5008; it++, i++) {
         if (it->proto && ai_ObjProtos[it->proto].type == 0x1d &&
-            it->cart.buildingId == ch->workplace->id && it->proto == ob_KARREN_GROSS)
+            it->cart.buildingId == ai_BuildingOf(ch->workplace)->id && it->proto == ob_KARREN_GROSS)
           ok = 0;
       }
       ai_CountCarts = 0;
-      for (o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner); o;
+      for (o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 3, 6, 4, 0x1d, 3,
+                        ai_BuildingOf(ch->workplace)->owner); o;
            o = gm_QueryNext()) {
-        if (o->cart.buildingId == ch->workplace->id) {
-          for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+        if (o->cart.buildingId == ai_BuildingOf(ch->workplace)->id) {
+          for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
                job = he_NextEvent()) {
             if (job->trade.cart == o->objId)
               break;
@@ -2450,12 +2454,12 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
       }
       ch->flags1b4 |= 0x20;
       ai_BuildTradeOffers(ch, obj, ok);
-      if (ai_BldProtos[ch->workplace->type].level == 1)
-        f = ch->workplace->budget * 1.5625e-05f;
-      else if (ai_BldProtos[ch->workplace->type].level == 2)
-        f = ch->workplace->budget * 7.8125e-06f;
-      else if (ai_BldProtos[ch->workplace->type].level == 3)
-        f = ch->workplace->budget * 3.90625e-06f;
+      if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].level == 1)
+        f = ai_BuildingOf(ch->workplace)->budget * 1.5625e-05f;
+      else if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].level == 2)
+        f = ai_BuildingOf(ch->workplace)->budget * 7.8125e-06f;
+      else if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].level == 3)
+        f = ai_BuildingOf(ch->workplace)->budget * 3.90625e-06f;
       else
         f = 0.0f;
       f = f * 0.5f + 0.25f;
@@ -2470,7 +2474,7 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
           ai_MeisterTradeFernEinkauf(ch, obj);
       } else if (ai_NEntries_pt7 != 0)
         ai_MeisterTradeFernEinkauf2(ch, obj);
-      if (ai_Watch.bld == ch->workplace) {
+      if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
         for (c = 0; ai_Watch.nslots < 4; c++) {
           if (c >= ai_NSlots)
             break;
@@ -2498,8 +2502,8 @@ void ai_StartBuildingWork(AICHAR *ch) {
   }
   if (!(ch->flags1b4 & 0x800)) {
     ch->flags1b4 |= 0x800;
-    if (!he_FindEvent(2, 0, HE_GRABPFLEGE, 3, ch->workplace->id)) {
-      p = gv_FindWornEntry(ch->workplace, (char)util_Random(0x40) - 0x80);
+    if (!he_FindEvent(2, 0, HE_GRABPFLEGE, 3, ai_BuildingOf(ch->workplace)->id)) {
+      p = gv_FindWornEntry(ai_BuildingOf(ch->workplace), (char)util_Random(0x40) - 0x80);
       if (p) {
         AIMSG msg;
 
@@ -2510,22 +2514,22 @@ void ai_StartBuildingWork(AICHAR *ch) {
               return;
             break;
           }
-          if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+          if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
               ai_Chars[c].staffKind &&
               (!ai_Chars[c].job || he_JobKind(ai_Chars[c].job) == HE_PRODUKTION ||
                he_JobKind(ai_Chars[c].job) == HE_MEISTER_PRODUKTION) &&
               ai_Chars[c].scene &&
-              ai_Chars[c].scene->group == ai_Chars[c].workplace->id)
+              ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
             f = &ai_Chars[c];
         }
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_GRABPFLEGE;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.time = ai_Clock;
         msg.flags = 1;
         msg.graveWork.size = p->size;
-        msg.graveWork.index = gv_EntryIndex(gv_Yard(ch->workplace), p);
+        msg.graveWork.index = gv_EntryIndex(gv_Yard(ai_BuildingOf(ch->workplace)), p);
         msg.ids[0] = f->netId;
         cm_SendLongMessage(&msg);
       }
@@ -2557,10 +2561,10 @@ void ai_EndWorkerPose(AICHAR *ch) {
           return;
         break;
       }
-      if (ai_Chars[c].id != 0xffff && ai_Chars[c].workplace == ch->workplace &&
+      if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
           ai_Chars[c].staffKind == 0x1c && ai_Chars[c].kind == AICHAR_UNDEAD &&
           (ai_Chars[c].flags1b4 & 1) && ai_Chars[c].scene &&
-          ai_Chars[c].scene->group == ai_Chars[c].workplace->id)
+          ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
         f = &ai_Chars[c];
     }
     if (util_RandomF() > 0.75f)
@@ -2580,10 +2584,10 @@ void ai_EvaluateProductionGraveyard(AICHAR *ch) {
   int i, j, k, id, r, t, found;
 
   found = 0;
-  a = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_POTENTIAL);
+  a = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_POTENTIAL);
   if (!a)
     return;
-  b = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE);
+  b = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE);
   if (!b)
     return;
   ai_UpdateProduction(ch, a, b);
@@ -2630,7 +2634,7 @@ void ai_EvaluateProductionGraveyard(AICHAR *ch) {
   if (found)
     goto done;
   if (ai_HumanBusiness(ch) &&
-      (id = ai_DrawSettingGood(ch->workplace)) != 0) {
+      (id = ai_DrawSettingGood(ai_BuildingOf(ch->workplace))) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
         if (b->slots.first >= ai_arEntries[i].need1c &&
@@ -2745,7 +2749,7 @@ done:
         ai_Slots[i].entry >= 0)
       ai_arEntries[ai_Slots[i].entry].flags |= 0x10;
   }
-  if (ai_Watch.bld == ch->workplace) {
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
     for (j = 0; ai_Watch.nslots < 4; j++) {
       if (j >= ai_NEntries_pt7)
         break;
@@ -2764,15 +2768,15 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
+        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
         (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) == HE_PRODUKTION)) {
-      sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
+      sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
     }
   }
-  if (ai_Watch.bld == ch->workplace)
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace))
     ai_Watch.n = info.n2;
   ai_StartBuildingWork(ch);
   info.n1 = 0;
@@ -2795,7 +2799,7 @@ done:
           info.type = 0x8c;
           info.e = &ai_arEntries[j];
           ai_SendJobOrders(&info.head);
-          if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+          if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
             ai_Watch.entries[ai_Watch.nentries] = *info.e;
             ai_Watch.nentries++;
           }
@@ -2804,7 +2808,7 @@ done:
         info.type = 4;
         info.e = &ai_arEntries[j];
         ai_SendJobOrders(&info.head);
-        if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+        if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
           ai_Watch.entries[ai_Watch.nentries] = *info.e;
           ai_Watch.nentries++;
         }
@@ -2829,10 +2833,10 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
   char buf[256];
   int i, j, k, id, r, t, found;
 
-  a = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_POTENTIAL);
+  a = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_POTENTIAL);
   if (!a)
     return;
-  b = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_LAGERFLAECHE);
+  b = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_LAGERFLAECHE);
   if (!b)
     return;
   ai_UpdateProduction(ch, a, b);
@@ -2879,7 +2883,7 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
   if (found)
     goto done;
   if (ai_HumanBusiness(ch) &&
-      (id = ai_DrawSettingGood(ch->workplace)) != 0) {
+      (id = ai_DrawSettingGood(ai_BuildingOf(ch->workplace))) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
         if (b->slots.first >= ai_arEntries[i].need1c &&
@@ -2995,7 +2999,7 @@ done:
         ai_Slots[i].entry >= 0)
       ai_arEntries[ai_Slots[i].entry].flags |= 0x10;
   }
-  if (ai_Watch.bld == ch->workplace) {
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace)) {
     for (j = 0; ai_Watch.nslots < 4; j++) {
       if (j >= ai_NEntries_pt7)
         break;
@@ -3014,15 +3018,15 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].workplace == ch->workplace &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_Chars[j].workplace->id &&
+        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
         (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) == HE_PRODUKTION)) {
-      sv_MoveToGroup(ch->workplace, 0, ai_Chars[j].id, 0);
+      sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
     }
   }
-  if (ai_Watch.bld == ch->workplace)
+  if (ai_Watch.bld == ai_BuildingOf(ch->workplace))
     ai_Watch.n = info.n2;
   info.n1 = 0;
   for (i = 0; i < ai_NEntries_pt7; i++) {
@@ -3044,7 +3048,7 @@ done:
           info.type = 0x8c;
           info.e = &ai_arEntries[j];
           ai_SendJobOrders(&info.head);
-          if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+          if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
             ai_Watch.entries[ai_Watch.nentries] = *info.e;
             ai_Watch.nentries++;
           }
@@ -3053,7 +3057,7 @@ done:
         info.type = 4;
         info.e = &ai_arEntries[j];
         ai_SendJobOrders(&info.head);
-        if (ai_Watch.bld == ch->workplace && ai_Watch.nentries < 4) {
+        if (ai_Watch.bld == ai_BuildingOf(ch->workplace) && ai_Watch.nentries < 4) {
           ai_Watch.entries[ai_Watch.nentries] = *info.e;
           ai_Watch.nentries++;
         }
@@ -3132,7 +3136,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
       }
     }
   }
-  kind = ai_BldProtos[ch->workplace->type].kind;
+  kind = ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind;
   if (kind == gt_PARFUMERIE || kind == gt_KRAEUTERLADEN || kind == gt_SCHNEIDEREI) {
     for (j = 0; j < ai_NSlots; j++) {
       int is24 = ai_Slots[j].item == ob_MOSCHUS || ai_Slots[j].item == ob_LAVENDEL ||
@@ -3190,7 +3194,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
       }
     }
   }
-  kind = ai_BldProtos[ch->workplace->type].kind;
+  kind = ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind;
   if (kind == gt_FRIEDHOF || kind == gt_ZIGEUNERLAGER) {
     for (j = 0; j < ai_NSlots; j++) {
       if (ai_Slots[j].item == ob_KNOCHEN || ai_Slots[j].item == ob_SCHAEDEL ||
@@ -3248,7 +3252,7 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
     }
     ai_Slots[j].capacity = gm_FreeCapacity(b, ai_Slots[j].item, 1000000);
   }
-  for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+  for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
        job = he_NextEvent()) {
     p = gm_FindObjectInst(job->trade.cart);
     if (!p)
@@ -3287,35 +3291,35 @@ void ai_UpdateProduction(AICHAR *ch, AIOBJ *a, AIOBJ *b) {
       }
     }
   }
-  kind = ai_BldProtos[ch->workplace->type].kind;
+  kind = ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind;
   if (kind == gt_KRAEUTERLADEN || kind == gt_PARFUMERIE) {
-    for (job = he_FindEvent(2, 0, HE_KRAEUTER_SAMMELN, 3, ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_KRAEUTER_SAMMELN, 3, ai_BuildingOf(ch->workplace)->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
         if (ai_Slots[j].item == job->herbGathering.good)
           ai_Slots[j].pending +=
-              (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
+              (gm_BuildingSkill(ai_BuildingOf(ch->workplace), 11, 1) * 0.01f + 1.0f) * 7.5f;
       }
     }
   }
-  if (ai_BldProtos[ch->workplace->type].kind == gt_KRAEUTERLADEN) {
-    for (job = he_FindEvent(2, 0, HE_GETIER_FANGEN, 3, ch->workplace->id); job;
+  if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_KRAEUTERLADEN) {
+    for (job = he_FindEvent(2, 0, HE_GETIER_FANGEN, 3, ai_BuildingOf(ch->workplace)->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
         if (ai_Slots[j].item == job->herbGathering.good)
           ai_Slots[j].pending +=
-              (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
+              (gm_BuildingSkill(ai_BuildingOf(ch->workplace), 11, 1) * 0.01f + 1.0f) * 7.5f;
       }
     }
   }
-  kind = ai_BldProtos[ch->workplace->type].kind;
+  kind = ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind;
   if (kind == gt_FRIEDHOF || kind == gt_ZIGEUNERLAGER) {
-    for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, ai_BuildingOf(ch->workplace)->id); job;
          job = he_NextEvent()) {
       for (j = 0; j < ai_NSlots; j++) {
         if (ai_Slots[j].item == job->masterwork.good)
           ai_Slots[j].pending +=
-              (gm_BuildingSkill(ch->workplace, 11, 1) * 0.01f + 1.0f) * 7.5f;
+              (gm_BuildingSkill(ai_BuildingOf(ch->workplace), 11, 1) * 0.01f + 1.0f) * 7.5f;
       }
     }
   }
@@ -3401,7 +3405,7 @@ void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
         gm_FreeCapacity(obj, ai_WpnList2[k], 1000000);
     ai_NSlots++;
   }
-  for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+  for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
        job = he_NextEvent()) {
     p = gm_FindObjectInst(job->trade.cart);
     if (!p)
@@ -3628,7 +3632,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
     } else
       ai_Slots[i].saving = -1000000.0f;
   }
-  for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+  for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
        job = he_NextEvent()) {
     p = gm_FindObjectInst(job->trade.cart);
     if (p) {
@@ -3775,11 +3779,11 @@ int ai_HasMaterials(AICHAR *ch, AIENTRY *e, int f) {
               if (j >= f3gmt_NOffers_cnt)
                 break;
               row = &gm_Offers_xx7[j];
-              if (row->bld != ch->workplace &&
+              if (row->bld != ai_BuildingOf(ch->workplace) &&
                   gm_BuildingClass(row->bld->type) != 2 && row->goodsObj != 0) {
                 cnt = row->count;
                 if (cnt >= ai_ObjProtos[e->item].need[k]) {
-                  if (row->bld->owner != ch->workplace->owner) {
+                  if (row->bld->owner != ai_BuildingOf(ch->workplace)->owner) {
                     m = e->capacity >> 1;
                     if (m < 1)
                       m = 1;
@@ -3863,12 +3867,12 @@ int ai_StartProduction(AICHAR *ch, AIENTRY *e) {
           if (j >= f3gmt_NOffers_cnt)
             break;
           row = &gm_Offers_xx7[j];
-          if (row->bld != ch->workplace && gm_BuildingClass(row->bld->type) != 2 &&
+          if (row->bld != ai_BuildingOf(ch->workplace) && gm_BuildingClass(row->bld->type) != 2 &&
               row->goodsObj != 0) {
             cnt = row->count;
             if (cnt >= ai_ObjProtos[e->item].need[k]) {
               s->bld = row->bld;
-              if (row->bld->owner == ch->workplace->owner) {
+              if (row->bld->owner == ai_BuildingOf(ch->workplace)->owner) {
                 s->make = s->capacity;
               } else {
                 m = e->capacity >> 1;
@@ -3947,7 +3951,7 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
   (void)obj;
   n = ai_NSlots;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[i].staffKind != 0) {
       item = ai_NextWeapon(&ai_Chars[i]);
       s = item != 0 ? ai_FindSlot(item, n) : 0;
@@ -4059,18 +4063,18 @@ void ai_UpdateStaff(AICHAR *ch) {
   if (!(fl & 0x40)) {
     fl |= 0x40;
     ch->flags1b4 = fl;
-    if ((ai_Chars[ch->workplace->owner].kind != AICHAR_PLAYER &&
-         ai_Chars[ch->workplace->owner].kind != AICHAR_NETPLAYER) ||
+    if ((ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind != AICHAR_PLAYER &&
+         ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind != AICHAR_NETPLAYER) ||
         (fl & AI_WORK_ORDER_STAFF)) {
-      bt = &ai_BldProtos[ch->workplace->type];
+      bt = &ai_BldProtos[ai_BuildingOf(ch->workplace)->type];
       for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
+        if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
             ai_Chars[i].staffKind != 0 && ai_Chars[i].staffKind == bt->apprenticeKind &&
             ai_Chars[i].jobDays >= 4) {
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_BEFOERDERN;
-          msg.to = ai_Chars[ch->workplace->owner].netId;
-          msg.fromId = ch->workplace->id;
+          msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+          msg.fromId = ai_BuildingOf(ch->workplace)->id;
           msg.flags = 2;
           msg.time = ai_Clock;
           msg.arg[0] = ai_Chars[i].netId;
@@ -4079,11 +4083,11 @@ void ai_UpdateStaff(AICHAR *ch) {
       }
       n = 0;
       for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
+        if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
             ai_Chars[i].staffKind != 0)
           n++;
       }
-      job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, ch->workplace->id);
+      job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, ai_BuildingOf(ch->workplace)->id);
       if (job != 0) {
         jp = job->workerHire.requests;
         for (k = 0; k < 12; k++) {
@@ -4092,9 +4096,9 @@ void ai_UpdateStaff(AICHAR *ch) {
           jp++;
         }
       }
-      t = ch->workplace->type;
+      t = ai_BuildingOf(ch->workplace)->type;
       if (n < ai_BldProtos[t].staffPlaces) {
-        oc = &ai_Chars[ch->workplace->owner];
+        oc = &ai_Chars[ai_BuildingOf(ch->workplace)->owner];
         v = (int)gm_JobCost(oc, t, -1, 1);
         if (n != 0) {
           if (ch->flags1c8 & AI_CHF_MASTER_DONE)
@@ -4107,15 +4111,15 @@ void ai_UpdateStaff(AICHAR *ch) {
         if (job == 0) {
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_ARBEITER_EINSTELLEN;
-          msg.to = ai_Chars[ch->workplace->owner].netId;
-          msg.fromId = ch->workplace->id;
+          msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+          msg.fromId = ai_BuildingOf(ch->workplace)->id;
           msg.flags = 1;
           msg.time = ai_Clock;
           msg.hireRows[0] = 1;
-          gm_IsCountrySite(ch->workplace);
+          gm_IsCountrySite(ai_BuildingOf(ch->workplace));
           msg.hireRoom = -1;
           msg.hireFlag = 1;
-          msg.hireTitle = ai_BldProtos[ch->workplace->type].apprenticeKind;
+          msg.hireTitle = ai_BldProtos[ai_BuildingOf(ch->workplace)->type].apprenticeKind;
           cm_SendLongMessage(&msg);
           ch->budget -= v;
         }
@@ -4138,21 +4142,21 @@ void ai_OfferGrave(AICHAR *ch) {
   if (ai_Clock.hour == 7 || ai_Clock.hour == 0xc || ai_Clock.hour == 0x12) {
     fl = ch->flags1b4;
     if (!(fl & 0x40)) {
-      bld = ch->workplace;
+      bld = ai_BuildingOf(ch->workplace);
       fl |= 0x40;
       ch->flags1b4 = fl;
       if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind) ||
           (fl & AI_WORK_ORDER_STAFF)) {
         n = 0;
         for (i = 0; i < 768; i++) {
-          if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == bld &&
+          if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == bld &&
               ai_Chars[i].staffKind != 0)
             n++;
         }
         if (n < ai_BldProtos[bld->type].staffPlaces) {
           if (n == 0 ||
               (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
-            gv_SendGrave(ch->workplace);
+            gv_SendGrave(ai_BuildingOf(ch->workplace));
           }
         }
       }
@@ -4187,7 +4191,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
   flags = ch->flags1b4;
   if (flags & 0x400)
     return;
-  bld = ch->workplace;
+  bld = ai_BuildingOf(ch->workplace);
   flags |= 0x400;
   ch->flags1b4 = flags;
   if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
@@ -4195,30 +4199,30 @@ void ai_BuyUpgrade(AICHAR *ch) {
   if (!(flags & AI_WORK_ORDER_UPGRADES))
     return;
   if (gm_BuildingCondition(bld) < util_Random(0x14) + 0x4b) {
-    f = (float)gm_EquipmentValue(ch->workplace, 100) * 0.005f;
+    f = (float)gm_EquipmentValue(ai_BuildingOf(ch->workplace), 100) * 0.005f;
     f = f * 0.005f;
     if (128.0f > f)
       f = 128.0f;
     if ((float)ch->budget * 0.75f > f) {
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_GEB_RENOVIEREN;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
       msg.fromId = -1;
       msg.flags = 1;
-      msg.arg[0] = ch->workplace->id;
-      msg.arg[1] = 100 - ch->workplace->condition;
+      msg.arg[0] = ai_BuildingOf(ch->workplace)->id;
+      msg.arg[1] = 100 - ai_BuildingOf(ch->workplace)->condition;
       cm_BeginGroup("renovieren");
-      cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+      cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                        (int)f);
       cm_SendLongMessage(&msg);
       cm_EndGroup("renovieren");
-      fin = gm_PlayerRecord(&ai_Chars[ch->workplace->owner]);
+      fin = gm_PlayerRecord(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]);
       if (fin)
         fin->renovationSpent = (int)(fin->renovationSpent + f);
       ch->budget = (int)(ch->budget - f);
     }
   }
-  bt = &ai_BldProtos[ch->workplace->type];
+  bt = &ai_BldProtos[ai_BuildingOf(ch->workplace)->type];
   for (i = 0; i < bt->objCount; i++) {
     if (ret)
       break;
@@ -4227,7 +4231,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
       if (g->type == 2 || g->type == 6)
         first = bt->treeObjects[i] & 0x7fff;
       else if (first != 0xfd &&
-               !gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, bt->treeObjects[i] & 0x7fff))
+               !gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, bt->treeObjects[i] & 0x7fff))
         ret = bt->treeObjects[i] & 0x7fff;
     }
   }
@@ -4244,31 +4248,31 @@ void ai_BuyUpgrade(AICHAR *ch) {
         if (g->type == 2 || g->type == 6)
           first = bt->treeObjects[i] & 0x7fff;
         else if (first == 0xfd &&
-                 !gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, bt->treeObjects[i] & 0x7fff))
+                 !gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, bt->treeObjects[i] & 0x7fff))
           ret = bt->treeObjects[i] & 0x7fff;
       }
     }
     if (!ret)
       return;
   }
-  o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 1, 0, first);
+  o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 1, 0, first);
   if (o) {
     cost = (int)gm_ItemPrice(ret, 100);
     if (ch->budget > cost * 3) {
       memset(&msg2, 0, sizeof(msg2));
       msg2.type = HE_UPGRADE_DUMMY;
-      msg2.to = ai_Chars[ch->workplace->masterId].netId;
-      msg2.fromId = ch->workplace->id;
+      msg2.to = ai_Chars[ai_BuildingOf(ch->workplace)->masterId].netId;
+      msg2.fromId = ai_BuildingOf(ch->workplace)->id;
       msg2.time = ai_Clock;
       msg2.flags = 1;
       msg2.arg[1] = o->objId;
       msg2.itemId = ret;
       msg2.arg[3] = 1;
-      fin = gm_PlayerRecord(&ai_Chars[ch->workplace->masterId]);
+      fin = gm_PlayerRecord(&ai_Chars[ai_BuildingOf(ch->workplace)->masterId]);
       if (fin)
         fin->upgradeSpent += cost;
       cm_BeginGroup("upgrade_meister_ai");
-      cm_SendMoveGoods(-1, ai_Chars[ch->workplace->masterId].netId, ai_TownSlot,
+      cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->masterId].netId, ai_TownSlot,
                        cost);
       cm_SendLongMessage(&msg2);
       cm_EndGroup("upgrade_meister_ai");
@@ -4292,12 +4296,12 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE) && (int)util_Random(100) >= n) {
     a = b->slots.first;
     d = b->slots.second;
-    for (job = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, c->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, ai_BuildingOf(c->workplace)->id); job;
          job = he_NextEvent()) {
       a += job->slotOrder.first;
       d += job->slotOrder.second;
     }
-    bld = c->workplace;
+    bld = ai_BuildingOf(c->workplace);
     mb = ai_BldProtos[bld->type].storeLevelMax[1];
     y = mb - d;
     ma = ai_BldProtos[bld->type].storeLevelMax[0];
@@ -4316,25 +4320,26 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       msg.arg[3] = 1;
       cm_BeginGroup("AI-Slots");
       cm_SendLongMessage(&msg);
-      cm_SendMoveGoods(-1, ai_Chars[c->workplace->owner].netId, ai_TownSlot, 8000);
+      cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, ai_TownSlot, 8000);
       end = cm_EndGroup("AI-Slots");
       switch (ls_GetLanguage()) {
       case 0:
         if (cnt == 1)
-          txt_Format(buf, TXT_NEV_LAGER_MEISTER, c->id, c->workplace);
+          txt_Format(buf, TXT_NEV_LAGER_MEISTER, c->id, ai_BuildingOf(c->workplace));
         else
-          txt_Format(buf, TXT_NEV_LAGER_MEISTER + 1, c->id, c->workplace, cnt);
+          txt_Format(buf, TXT_NEV_LAGER_MEISTER + 1, c->id, ai_BuildingOf(c->workplace), cnt);
         break;
       case 1:
         if (cnt == 1)
-          txt_Format(buf, TXT_NEV_LAGER_MEISTER, c->id, c->workplace);
+          txt_Format(buf, TXT_NEV_LAGER_MEISTER, c->id, ai_BuildingOf(c->workplace));
         else
-          txt_Format(buf, TXT_NEV_LAGER_MEISTER + 1, c->id, c->workplace, cnt);
+          txt_Format(buf, TXT_NEV_LAGER_MEISTER + 1, c->id, ai_BuildingOf(c->workplace), cnt);
         break;
       }
       if (cm_GetSlotState(end) == CM_SLOT_DONE)
-        he_NoticeQuickjump(ai_Chars[c->workplace->owner].netId, ai_Chars[c->workplace->owner].netId, buf, 0, 0x60b,
-                           c->workplace->id, -1, 0, 0);
+        he_NoticeQuickjump(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId,
+                           ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, buf, 0, 0x60b,
+                           ai_BuildingOf(c->workplace)->id, -1, 0, 0);
       c->budget += cnt * -8000;
       c->flags1c8 |= AI_CHF_MASTER_DONE;
     }
@@ -4348,12 +4353,12 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
 
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE)) {
     if ((int)util_Random(100) >= n) {
-      if (!he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, c->workplace->id) && b->count < 3 &&
+      if (!he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, ai_BuildingOf(c->workplace)->id) && b->count < 3 &&
           c->budget >= 0x9600) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_LAGER_ERWEITERN;
-        msg.to = ai_Chars[c->workplace->owner].netId;
-        msg.fromId = c->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(c->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(c->workplace)->id;
         msg.flags = 1;
         msg.time = ai_Clock;
         msg.arg[0] = b->objId;
@@ -4361,7 +4366,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
         msg.arg[3] = 1;
         cm_BeginGroup("AI-kapazit\344t");
         cm_SendLongMessage(&msg);
-        cm_SendMoveGoods(-1, ai_Chars[c->workplace->owner].netId, ai_TownSlot,
+        cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, ai_TownSlot,
                          0x3200);
         c->budget += -0x3200;
         cm_EndGroup("AI-kapazit\344t");
@@ -4377,7 +4382,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
   HEEVENT *job;
   int i, found;
 
-  for (job = he_FindEvent(2, 0, n, 3, c->workplace->id); job; job = he_NextEvent()) {
+  for (job = he_FindEvent(2, 0, n, 3, ai_BuildingOf(c->workplace)->id); job; job = he_NextEvent()) {
     found = 0;
     if (n == 4) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
@@ -4398,7 +4403,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     if (found) {
       for (i = 0; i < 768; i++) {
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == he_EventRef(job))
-          sv_MoveToGroup(c->workplace, 0, ai_Chars[i].id, 0);
+          sv_MoveToGroup(ai_BuildingOf(c->workplace), 0, ai_Chars[i].id, 0);
       }
     }
   }
@@ -4420,7 +4425,7 @@ void ai_SendJobOrders(AIINFO *info) {
 
   type = info->type;
   if (type == HE_ERNTEN) {
-    map = veg_Plants(info->ch->workplace);
+    map = veg_Plants(ai_BuildingOf(info->ch->workplace));
     if (info->n1 <= 1 || info->z1 != 0) {
       total = info->n2 / info->n1;
       base = info->z2;
@@ -4430,16 +4435,16 @@ void ai_SendJobOrders(AIINFO *info) {
       total = info->z2 + info->n2 % info->n1;
       total += base;
     }
-    for (job = he_FindEvent(2, 0, HE_ERNTEN, 3, info->ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, HE_ERNTEN, 3, ai_BuildingOf(info->ch->workplace)->id); job;
          job = he_NextEvent()) {
       pl = veg_FindPlantId(map, job->harvest.plant);
       if (pl && pl->tree == info->e->item)
         total--;
     }
     for (i = 0; info->z2 < total && i < 768; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == info->ch->workplace &&
+      if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
           ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-          ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+          ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
         AIMSG msg;
 
         found = 0;
@@ -4453,14 +4458,14 @@ void ai_SendJobOrders(AIINFO *info) {
         k = found->id;
         memset(&msg, 0, sizeof(msg));
         msg.type = info->type;
-        msg.to = ai_Chars[info->ch->workplace->owner].netId;
-        msg.fromId = info->ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(info->ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(info->ch->workplace)->id;
         msg.nIds = 1;
         msg.reserved14 = 0;
         msg.time = ai_Clock;
         msg.flags = 1;
         msg.arg[3] = k;
-        msg.arg[0] = info->ch->workplace->id;
+        msg.arg[0] = ai_BuildingOf(info->ch->workplace)->id;
         msg.arg[1] = ai_Chars[i].netId;
         cm_SendLongMessage(&msg);
         info->z2++;
@@ -4475,19 +4480,19 @@ void ai_SendJobOrders(AIINFO *info) {
       total = info->z2 + info->n2 / info->n1 + info->n2 % info->n1;
     memset(&msg, 0, sizeof(msg));
     msg.type = info->type;
-    msg.to = ai_Chars[info->ch->workplace->owner].netId;
-    msg.fromId = info->ch->workplace->id;
+    msg.to = ai_Chars[ai_BuildingOf(info->ch->workplace)->owner].netId;
+    msg.fromId = ai_BuildingOf(info->ch->workplace)->id;
     msg.nIds = 0;
     msg.reserved14 = 0;
     msg.time = ai_Clock;
     msg.flags = 1;
     msg.goodsOrder.item = info->e->item;
-    o = gm_BuildingMainObject(info->ch->workplace);
+    o = gm_BuildingMainObject(ai_BuildingOf(info->ch->workplace));
     msg.goodsOrder.obj = o->objId;
     for (i = 0; info->z2 < total && i < 768; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == info->ch->workplace &&
+      if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
           ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-          ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+          ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
         msg.ids[msg.nIds] = ai_Chars[i].netId;
         msg.nIds++;
         info->z2++;
@@ -4511,11 +4516,11 @@ void ai_SendJobOrders(AIINFO *info) {
       total = info->z2 + info->n2 % n;
     }
     total += base;
-    o = gm_Query(AI_BLD_OBJECTS(info->ch->workplace), 2, 6, 0, ob_KRAEUTERLADEN_MODRIGER_KELLER);
+    o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(info->ch->workplace)), 2, 6, 0, ob_KRAEUTERLADEN_MODRIGER_KELLER);
     memset(&msg, 0, sizeof(msg));
     msg.type = info->type;
-    msg.to = ai_Chars[info->ch->workplace->owner].netId;
-    msg.fromId = info->ch->workplace->id;
+    msg.to = ai_Chars[ai_BuildingOf(info->ch->workplace)->owner].netId;
+    msg.fromId = ai_BuildingOf(info->ch->workplace)->id;
     msg.nIds = 0;
     msg.time = ai_Clock;
     msg.reserved14 = 0;
@@ -4524,16 +4529,16 @@ void ai_SendJobOrders(AIINFO *info) {
     if (o) {
       msg.goodsOrder.room = o->objId;
     } else {
-      o = gm_BuildingMainObject(info->ch->workplace);
+      o = gm_BuildingMainObject(ai_BuildingOf(info->ch->workplace));
       if (o)
         msg.goodsOrder.room = o->objId;
       else
         msg.goodsOrder.room = -1;
     }
     for (i = 0; info->z2 < total && i < 768; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == info->ch->workplace &&
+      if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
           ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-          ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+          ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
         msg.ids[msg.nIds] = ai_Chars[i].netId;
         msg.nIds++;
         info->z2++;
@@ -4548,15 +4553,15 @@ void ai_SendJobOrders(AIINFO *info) {
   } else if (type == HE_MEISTER_PRODUKTION) {
     AIMSG msg;
 
-    gm_Query(AI_BLD_OBJECTS(info->ch->workplace), 1, 0, ob_AUSSEN_RAUM);
+    gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(info->ch->workplace)), 1, 0, ob_AUSSEN_RAUM);
     if (info->n1 <= 1 || info->z1 != 0)
       total = info->n2 / info->n1 + info->z2;
     else
       total = info->n2 % info->n1 + info->z2 + info->n2 / info->n1;
     memset(&msg, 0, sizeof(msg));
     msg.type = info->type;
-    msg.to = ai_Chars[info->ch->workplace->owner].netId;
-    msg.fromId = info->ch->workplace->id;
+    msg.to = ai_Chars[ai_BuildingOf(info->ch->workplace)->owner].netId;
+    msg.fromId = ai_BuildingOf(info->ch->workplace)->id;
     msg.nIds = 0;
     msg.reserved14 = 0;
     msg.time = ai_Clock;
@@ -4564,9 +4569,9 @@ void ai_SendJobOrders(AIINFO *info) {
     msg.itemId = info->e->item;
     if (info->z2 < total) {
       for (i = 0; info->z2 < total && i < 768; i++) {
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == info->ch->workplace &&
+        if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
             ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-            ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+            ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
           msg.ids[msg.nIds] = ai_Chars[i].netId;
           msg.nIds++;
           info->z2++;
@@ -4583,7 +4588,7 @@ void ai_SendJobOrders(AIINFO *info) {
 
     /* the constant-first 8 / 3 compares, n only in the 0x15 branch and the harvest total += base in
        each arm are the spellings whose ranks give VC6 the original's operand order of the arm sums */
-    for (job = he_FindEvent(2, 0, type, 3, info->ch->workplace->id); job;
+    for (job = he_FindEvent(2, 0, type, 3, ai_BuildingOf(info->ch->workplace)->id); job;
          job = he_NextEvent()) {
       if ((info->type == HE_PRODUKTION && job->production.good == (unsigned int)info->e->item) ||
           (HE_VORKOMMEN_SUCHEN == info->type && job->depositSearch.good == (unsigned int)info->e->item) ||
@@ -4593,8 +4598,8 @@ void ai_SendJobOrders(AIINFO *info) {
     if (job == 0) {
       memset(&msg, 0, sizeof(msg));
       msg.type = info->type;
-      msg.to = ai_Chars[info->ch->workplace->owner].netId;
-      msg.fromId = info->ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(info->ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(info->ch->workplace)->id;
       msg.nIds = 0;
       msg.reserved14 = 0;
       msg.time = ai_Clock;
@@ -4602,17 +4607,17 @@ void ai_SendJobOrders(AIINFO *info) {
       if (info->type == HE_PRODUKTION) {
         msg.itemId = info->e->item;
         msg.arg[1] = -1;
-        msg.arg[4] = info->ch->workplace->id;
+        msg.arg[4] = ai_BuildingOf(info->ch->workplace)->id;
         msg.arg[5] = info->b->objId;
       }
       if (info->type == HE_VORKOMMEN_SUCHEN) {
         msg.itemId = info->e->item;
-        msg.arg[1] = info->ch->workplace->id;
+        msg.arg[1] = ai_BuildingOf(info->ch->workplace)->id;
         msg.arg[2] = info->c->objId;
       }
       if (info->type == HE_ABBAU) {
         msg.itemId = info->e->item;
-        msg.arg[3] = info->ch->workplace->id;
+        msg.arg[3] = ai_BuildingOf(info->ch->workplace)->id;
         msg.arg[5] = info->b->objId;
         msg.arg[4] = info->c->objId;
       }
@@ -4625,13 +4630,13 @@ void ai_SendJobOrders(AIINFO *info) {
       k = info->type;
       v = 0;
       if (k == HE_VORKOMMEN_SUCHEN || k == HE_ABBAU)
-        v = gm_Query(AI_BLD_OBJECTS(info->ch->workplace), 1, 0, ob_MINENSTOLLEN);
+        v = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(info->ch->workplace)), 1, 0, ob_MINENSTOLLEN);
       else if (k == HE_PRODUKTION)
-        v = gm_BuildingMainObject(info->ch->workplace);
+        v = gm_BuildingMainObject(ai_BuildingOf(info->ch->workplace));
       for (i = 0; info->z2 < total && i < 768; i++) {
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == info->ch->workplace &&
+        if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
             ai_Chars[i].staffKind && !ai_Chars[i].job) {
-          sv_SendToGroup(info->ch->workplace, v, ai_Chars[i].id, job);
+          sv_SendToGroup(ai_BuildingOf(info->ch->workplace), v, ai_Chars[i].id, job);
           info->z2++;
         }
       }
@@ -4653,7 +4658,7 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   while (1) {
     if (i >= 768)
       break;
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].job == 0 &&
         !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
         ((float)ai_Chars[i].skills[AI_SKILL_COMBAT] < 168.0f || (float)ai_Chars[i].skills[AI_SKILL_STEALTH] < 168.0f))
@@ -4669,7 +4674,7 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   if (!found && util_Random(0x80) > 0x60)
     return 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].job == 0 &&
         !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED))
       ai_Chars[i].flags1b4 |= 0x10;
@@ -4694,7 +4699,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
   while (1) {
     if (i >= 768)
       break;
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind &&
         (ai_Chars[i].job == 0 || he_JobKind(ai_Chars[i].job) == HE_PRODUKTION ||
          he_JobKind(ai_Chars[i].job) == HE_MEISTER_PRODUKTION) &&
@@ -4714,7 +4719,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
   if (!found && util_Random(0x80) > 0x20)
     return 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind &&
         (ai_Chars[i].job == 0 || he_JobKind(ai_Chars[i].job) == HE_PRODUKTION ||
          he_JobKind(ai_Chars[i].job) == HE_MEISTER_PRODUKTION) &&
@@ -4734,22 +4739,22 @@ void ai_SendFreeThieves(AICHAR *ch) {
 
   n = 2;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].job && he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
       n--;
   }
   if (0 < n) {
-    bt = &ai_BldProtos[c->workplace->type];
+    bt = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
     if (bt->kind == gt_DIEBESGILDE)
-      o = gm_Query(AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_DIEBESGILDE_TRAININGSRAUM);
+      o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(c->workplace)), 2, 6, 0, ob_DIEBESGILDE_TRAININGSRAUM);
     else if (bt->kind == gt_STADTWACHE)
-      o = gm_Query(AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_STADTWACHE_MANNSCHAFTSRAUM);
+      o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(c->workplace)), 2, 6, 0, ob_STADTWACHE_MANNSCHAFTSRAUM);
     else
       o = 0;
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_SPIELER_TRAINIEREN;
-    msg.to = ai_Chars[c->workplace->owner].netId;
-    msg.fromId = c->workplace->id;
+    msg.to = ai_Chars[ai_BuildingOf(c->workplace)->owner].netId;
+    msg.fromId = ai_BuildingOf(c->workplace)->id;
     msg.time = ai_Clock;
     msg.flags = 1;
     if (o)
@@ -4760,14 +4765,14 @@ void ai_SendFreeThieves(AICHAR *ch) {
     while (1) {
       if (i >= 768)
         break;
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == c->workplace &&
+      if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
           ai_Chars[i].staffKind && (ai_Chars[i].flags1b4 & 0x10)) {
         if (ai_Chars[i].job) {
           if (he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
             ai_Chars[i].flags1b4 &= ~0x10;
         } else {
           if (ai_Chars[i].scene &&
-              ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+              ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
             if (ai_Chars[i].skills[AI_SKILL_COMBAT] < ai_Chars[i].skills[AI_SKILL_STEALTH]) {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 3;
@@ -4802,16 +4807,16 @@ void ai_SendFreeSpies(AICHAR *ch) {
 
   n = 1;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
+    if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].job && he_JobKind(ai_Chars[i].job) == HE_FRIEDHOF_TRAINIEREN)
       n--;
   }
-  if (0 < n && ai_BldProtos[ch->workplace->type].kind == gt_FRIEDHOF &&
-      (o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 2, 6, 0, ob_NEKROMANTENTURM)) != 0) {
+  if (0 < n && ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_FRIEDHOF &&
+      (o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_NEKROMANTENTURM)) != 0) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_FRIEDHOF_TRAINIEREN;
-    msg.to = ai_Chars[ch->workplace->owner].netId;
-    msg.fromId = ch->workplace->id;
+    msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+    msg.fromId = ai_BuildingOf(ch->workplace)->id;
     msg.time = ai_Clock;
     msg.flags = 1;
     msg.arg[2] = o->objId;
@@ -4819,14 +4824,14 @@ void ai_SendFreeSpies(AICHAR *ch) {
     while (1) {
       if (i >= 768)
         break;
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == ch->workplace &&
+      if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
           ai_Chars[i].staffKind && (ai_Chars[i].flags1b4 & 0x10)) {
         if (ai_Chars[i].job) {
           if (he_JobKind(ai_Chars[i].job) == HE_FRIEDHOF_TRAINIEREN)
             ai_Chars[i].flags1b4 &= ~0x10;
         } else {
           if (ai_Chars[i].scene &&
-              ai_Chars[i].scene->group == ai_Chars[i].workplace->id) {
+              ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
             if (ai_Chars[i].skills[AI_SKILL_CRAFT] < ai_Chars[i].skills[AI_SKILL_STEALTH]) {
               ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[0] = ai_Chars[i].netId;
@@ -4875,8 +4880,8 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
 
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->workplace == ch->workplace && c->staffKind && c->scene &&
-        c->scene->group == c->workplace->id) {
+    if (c->id != 0xffff && ai_BuildingOf(c->workplace) == ai_BuildingOf(ch->workplace) && c->staffKind && c->scene &&
+        c->scene->group == ai_BuildingOf(c->workplace)->id) {
       item = ai_NextWeapon(c);
       sel = item != 0 ? ai_FindSlot(item, ai_NSlots) : 0;
       if (sel && sel->amount > 0) {
@@ -4923,17 +4928,17 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
     i = 0x5008;
     do {
       if (t->proto && ai_ObjProtos[t->proto].type == 0x1d &&
-          t->cart.buildingId == ch->workplace->id) {
+          t->cart.buildingId == ai_BuildingOf(ch->workplace)->id) {
         n++;
         if (t->proto == ob_KARREN_GROSS)
           n136++;
         /* a cart a unload (11) or collect (15) job already moves is left alone */
-        for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+        for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
              job = he_NextEvent()) {
           if (job->trade.cart == t->objId)
             goto next;
         }
-        for (job = he_FindEvent(2, 0, HE_TRANSPORT, 2, ch->workplace->owner); job;
+        for (job = he_FindEvent(2, 0, HE_TRANSPORT, 2, ai_BuildingOf(ch->workplace)->owner); job;
              job = he_NextEvent()) {
           if (job->transport.cart == t->objId)
             goto next;
@@ -4947,37 +4952,37 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
           else if (q)
             v = q->heldBy;
         }
-        if (own && own != ch->workplace) {
+        if (own && own != ai_BuildingOf(ch->workplace)) {
           AIMSG msg;
 
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_TRANSPORT;
-          msg.to = ai_Chars[ch->workplace->owner].netId;
+          msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
           msg.flags = 2;
           msg.fromId = -1;
           msg.time = ai_Clock;
           msg.cart = t->objId;
           msg.startBld = own->id;
-          msg.target = ch->workplace->id;
+          msg.target = ai_BuildingOf(ch->workplace)->id;
           msg.postingEvent = -1;
           cm_SendLongMessage(&msg);
           sprintf(buf,
                   "ai_MeisterCollectTrans(): Verlorener Transporter wird von "
                   "%s nach %s geschickt",
-                  own->name, ch->workplace->name);
+                  own->name, ai_BuildingOf(ch->workplace)->name);
         }
       }
     next:
       t++;
     } while (--i);
-    bt = &ai_BldProtos[ch->workplace->type];
+    bt = &ai_BldProtos[ai_BuildingOf(ch->workplace)->type];
     if (bt->kind == gt_LAGERHAUS) {
       if (n - n136 == 0) {
-        cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+        cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(ob_KARREN, 100));
-        cm_SendExSellObject(ch->workplace->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
+        cm_SendExSellObject(ai_BuildingOf(ch->workplace)->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
         sprintf(buf, "ai_MeisterCollectTrans(): Transporter f\xfcr %s gekauft",
-                ch->workplace->name);
+                ai_BuildingOf(ch->workplace)->name);
         return;
       }
       if (!n136) {
@@ -4990,13 +4995,13 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         price = (int)gm_ItemPrice(ob_KARREN_GROSS, 100);
         if (ch->budget <= price * 2)
           return;
-        cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+        cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(ob_KARREN_GROSS, 100));
-        cm_SendExSellObject(ch->workplace->id, -1, ob_KARREN_GROSS, 1, ai_TownSlot, 0);
+        cm_SendExSellObject(ai_BuildingOf(ch->workplace)->id, -1, ob_KARREN_GROSS, 1, ai_TownSlot, 0);
         sprintf(buf,
                 "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
-                ai_Clock.hour, ai_Clock.min, ch->workplace->name);
+                ai_Clock.hour, ai_Clock.min, ai_BuildingOf(ch->workplace)->name);
         ch->flags1c8 |= AI_CHF_MASTER_DONE;
         return;
       } else {
@@ -5010,31 +5015,31 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         price = (int)gm_ItemPrice(item, 100);
         if (ch->budget <= price * 2)
           return;
-        cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+        cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(item, 100));
-        cm_SendExSellObject(ch->workplace->id, -1, item, 1, ai_TownSlot, 0);
+        cm_SendExSellObject(ai_BuildingOf(ch->workplace)->id, -1, item, 1, ai_TownSlot, 0);
         sprintf(buf,
                 "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
-                ai_Clock.hour, ai_Clock.min, ch->workplace->name);
+                ai_Clock.hour, ai_Clock.min, ai_BuildingOf(ch->workplace)->name);
         ch->flags1c8 |= AI_CHF_MASTER_DONE;
         return;
       }
     } else {
       if (n == 0) {
-        if ((ai_Chars[ch->workplace->owner].kind == AICHAR_PLAYER ||
-             ai_Chars[ch->workplace->owner].kind == AICHAR_NETPLAYER) &&
+        if ((ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
+             ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) &&
             !(ch->flags1b4 & AI_WORK_ORDER_CARTS))
           return;
-        cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+        cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(ob_KARREN, 100));
-        cm_SendExSellObject(ch->workplace->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
+        cm_SendExSellObject(ai_BuildingOf(ch->workplace)->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
         sprintf(buf, "ai_MeisterCollectTrans(): Transporter f\xfcr %s gekauft",
-                ch->workplace->name);
+                ai_BuildingOf(ch->workplace)->name);
         return;
       }
-      if ((ai_Chars[ch->workplace->owner].kind == AICHAR_PLAYER ||
-           ai_Chars[ch->workplace->owner].kind == AICHAR_NETPLAYER) &&
+      if ((ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
+           ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) &&
           !(ch->flags1b4 & AI_WORK_ORDER_CARTS))
         return;
       if (ch->flags1c8 & AI_CHF_MASTER_DONE)
@@ -5046,13 +5051,13 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
       price = (int)gm_ItemPrice(ob_KARREN_MITTEL, 100);
       if (ch->budget <= price * 2)
         return;
-      cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+      cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                        (int)gm_ItemPrice(ob_KARREN_MITTEL, 100));
-      cm_SendExSellObject(ch->workplace->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
+      cm_SendExSellObject(ai_BuildingOf(ch->workplace)->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
       sprintf(buf,
               "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
               "Transporter f\xfcr %s gekauft",
-              ai_Clock.hour, ai_Clock.min, ch->workplace->name);
+              ai_Clock.hour, ai_Clock.min, ai_BuildingOf(ch->workplace)->name);
       ch->flags1c8 |= AI_CHF_MASTER_DONE;
     }
   } else {
@@ -5070,15 +5075,16 @@ void ai_UnloadCarts(AICHAR *ch) {
 
   if (ai_MasterRuns(ch) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
     region = ai_SharedBegin(AI_PART_MASTERS);
-    for (car = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner);
+    for (car = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 3, 6, 4, 0x1d, 3,
+                        ai_BuildingOf(ch->workplace)->owner);
          car; car = gm_QueryNext()) {
       AIMSG msg;
 
       if (car->fill < util_Random(0x20) + 0x28) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_REPARATUR;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.flags = 1;
         msg.time = ai_Clock;
         gm_AddTime(&msg.time, 0, 0, 10);
@@ -5123,7 +5129,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   for (m = 0; m < ai_NSlots; m++) {
     if (!(ai_Slots[m].flags & 6) && (ai_Slots[m].flags & 8)) {
       if (ai_Slots[m].amount > gm_ListStock(b, ai_Slots[m].item) / 3) {
-        if (ai_BldProtos[ch->workplace->type].kind == gt_WIRTSHAUS)
+        if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_WIRTSHAUS)
           ai_Slots[m].sellAmount = ai_Slots[m].amount / 2;
         else
           ai_Slots[m].sellAmount = ai_Slots[m].amount;
@@ -5136,7 +5142,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         if (!(ai_arEntries[i].flags & 6) &&
             (!(ai_arEntries[i].flags & 8) || ai_arEntries[i].amount > 3)) {
           if (ai_HumanBusiness(ch)) {
-            f = ai_SettingFactor(ch->workplace);
+            f = ai_SettingFactor(ai_BuildingOf(ch->workplace));
             g = gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
             if (f <= g / gm_ItemPrice(ai_arEntries[i].item, 100)) {
               ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
@@ -5162,8 +5168,8 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         }
       }
       if (ch->budget < 3200 ||
-          gm_CharCash(&ai_Chars[ch->workplace->owner]) < 8000) {
-        v = min(ch->budget, gm_CharCash(&ai_Chars[ch->workplace->owner]));
+          gm_CharCash(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]) < 8000) {
+        v = min(ch->budget, gm_CharCash(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]));
         for (i = 0; v < 32000 && i < ai_NEntries_pt7; i++) {
           if (!(ai_arEntries[i].flags & 6)) {
             k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
@@ -5201,8 +5207,8 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   } else {
     ch->flags1b4 &= ~0x200;
   }
-  gm_BuildingGoodsList(ch->workplace, &stA, 1);
-  gm_BuildingGoodsList(ch->workplace, &stB, 0);
+  gm_BuildingGoodsList(ai_BuildingOf(ch->workplace), &stA, 1);
+  gm_BuildingGoodsList(ai_BuildingOf(ch->workplace), &stB, 0);
   for (j = 0; j < ai_NSlots; j++) {
     if ((ai_Slots[j].flags & 6) &&
         (o = gm_Query(AI_OBJ_LINKS(b)->list, 1, 0, ai_Slots[j].item)) != NULL) {
@@ -5215,7 +5221,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
       }
     }
   }
-  kind = ai_BldProtos[ch->workplace->type].kind;
+  kind = ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind;
   if (kind == gt_MINE || kind == gt_WALDSTUECK || kind == gt_STEINBRUCH) {
     for (i = 0; i < ai_NEntries_pt7; i++) {
       if (!(ai_arEntries[i].flags & 6) &&
@@ -5228,14 +5234,14 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
       }
     }
   }
-  car = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner);
+  car = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 3, 6, 4, 0x1d, 3, ai_BuildingOf(ch->workplace)->owner);
   while (car) {
-    if (car->cart.buildingId == ch->workplace->id) {
+    if (car->cart.buildingId == ai_BuildingOf(ch->workplace)->id) {
       if (car->fill < 0x21) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_REPARATUR;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.flags = 1;
         msg.time = ai_Clock;
         gm_AddTime(&msg.time, 0, 0, 10);
@@ -5247,7 +5253,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         car = gm_QueryNext();
         continue;
       }
-      for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+      for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
            job = he_NextEvent()) {
         if (job->trade.cart == car->objId)
           break;
@@ -5275,7 +5281,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           sprintf(
               buf,
               "ai_MeisterTrade(): Von Auto in \"%s\" %i Einheiten %s entladen",
-              ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+              ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
           s = NULL;
           for (m = 0; !s && m < 128; m++) {
             if (ai_Slots[m].item == rec.item[i])
@@ -5287,7 +5293,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               if (stA.item[j] == rec.item[i]) {
                 sprintf(buf,
                         "ai_MeisterTrade(): %s ist in \"%s\" schon vorhanden",
-                        ai_ObjProtos[rec.item[i]].name, ch->workplace->name);
+                        ai_ObjProtos[rec.item[i]].name, ai_BuildingOf(ch->workplace)->name);
                 n = min(rec.amount[i], stA.limit[j] - stA.amount[j]);
                 if (n) {
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
@@ -5306,7 +5312,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               if (!stA.item[j]) {
                 sprintf(buf,
                         "ai_MeisterTrade(): \"%s\" hat leeren Slot f\xfcr %s",
-                        ch->workplace->name, ai_ObjProtos[rec.item[i]].name);
+                        ai_BuildingOf(ch->workplace)->name, ai_ObjProtos[rec.item[i]].name);
                 n = gm_ListStock(b, rec.item[i]);
                 if (rec.amount[i] < n)
                   n = rec.amount[i];
@@ -5331,7 +5337,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                   sprintf(buf,
                           "ai_MeisterTrade(): Fake-Verkauf aus Lager in \"%s\" "
                           "von %i Einheiten %s",
-                          ch->workplace->name, stA.amount[j],
+                          ai_BuildingOf(ch->workplace)->name, stA.amount[j],
                           ai_ObjProtos[stA.item[j]].name);
                   sprintf(
                       buf, SELL_FMT, -1, b->objId, stA.item[j], stA.amount[j],
@@ -5364,7 +5370,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             sprintf(buf,
                     "ai_MeisterTrade(): Fake-Verkauf aus Auto in \"%s\" von "
                     "%i Einheiten %s",
-                    ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                    ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
                     (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
@@ -5476,7 +5482,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             sprintf(buf,
                     "ai_MeisterTrade(): Fake-Verkauf in \"%s\" von %i "
                     "Einheiten %s, weil kein Marktlager",
-                    ch->workplace->name, ai_Slots[i].sellAmount,
+                    ai_BuildingOf(ch->workplace)->name, ai_Slots[i].sellAmount,
                     ai_ObjProtos[ai_Slots[i].item].name);
             sprintf(buf, SELL_FMT, -1, b->objId, ai_Slots[i].item,
                     ai_Slots[i].sellAmount, ai_TownSlot,
@@ -5534,8 +5540,8 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           if (n == -1)
             n = msg.dst[3];
           msg.type = HE_AI_WATCH_TRANSPORT;
-          msg.to = ai_Chars[ch->workplace->owner].netId;
-          msg.fromId = ch->workplace->id;
+          msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+          msg.fromId = ai_BuildingOf(ch->workplace)->id;
           msg.time = ai_Clock;
           msg.flags = 1;
           msg.cart = car->objId;
@@ -5548,7 +5554,8 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         }
       }
     }
-    for (o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner);
+    for (o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 3, 6, 4, 0x1d, 3,
+                      ai_BuildingOf(ch->workplace)->owner);
          o != car; o = gm_QueryNext())
       ;
     car = gm_QueryNext();
@@ -5599,8 +5606,8 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         }
       }
       if (ch->budget < 3200 ||
-          gm_CharCash(&ai_Chars[ch->workplace->owner]) < 8000) {
-        v = min(ch->budget, gm_CharCash(&ai_Chars[ch->workplace->owner]));
+          gm_CharCash(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]) < 8000) {
+        v = min(ch->budget, gm_CharCash(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]));
         for (i = 0; v < 32000 && i < ai_NEntries_pt7; i++) {
           if (!(ai_arEntries[i].flags & 6)) {
             k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
@@ -5638,15 +5645,15 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
   } else {
     ch->flags1b4 &= ~0x200;
   }
-  gm_BuildingGoodsList(ch->workplace, &stA, 0);
-  car = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner);
+  gm_BuildingGoodsList(ai_BuildingOf(ch->workplace), &stA, 0);
+  car = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 3, 6, 4, 0x1d, 3, ai_BuildingOf(ch->workplace)->owner);
   while (car) {
-    if (car->cart.buildingId == ch->workplace->id) {
+    if (car->cart.buildingId == ai_BuildingOf(ch->workplace)->id) {
       if (car->fill < 0x21) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_REPARATUR;
-        msg.to = ai_Chars[ch->workplace->owner].netId;
-        msg.fromId = ch->workplace->id;
+        msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+        msg.fromId = ai_BuildingOf(ch->workplace)->id;
         msg.flags = 1;
         msg.time = ai_Clock;
         gm_AddTime(&msg.time, 0, 0, 10);
@@ -5658,7 +5665,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         car = gm_QueryNext();
         continue;
       }
-      for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ch->workplace->id); job;
+      for (job = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ai_BuildingOf(ch->workplace)->id); job;
            job = he_NextEvent()) {
         if (job->trade.cart == car->objId)
           break;
@@ -5684,7 +5691,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           sprintf(buf,
                   "ai_MeisterTradeAllgemein(): Von Auto in \"%s\" %i "
                   "Einheiten %s entladen",
-                  ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                  ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
           s = NULL;
           for (m = 0; !s && m < 128; m++) {
             if (ai_Slots[m].item == rec.item[i])
@@ -5697,7 +5704,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 sprintf(buf,
                         "ai_MeisterTradeAllgemein(): %s ist in \"%s\" schon "
                         "vorhanden",
-                        ai_ObjProtos[rec.item[i]].name, ch->workplace->name);
+                        ai_ObjProtos[rec.item[i]].name, ai_BuildingOf(ch->workplace)->name);
                 n = min(rec.amount[i], stA.limit[j] - stA.amount[j]);
                 if (n) {
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
@@ -5717,7 +5724,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 sprintf(buf,
                         "ai_MeisterTradeAllgemein(): \"%s\" hat leeren Slot "
                         "f\xfcr %s",
-                        ch->workplace->name, ai_ObjProtos[rec.item[i]].name);
+                        ai_BuildingOf(ch->workplace)->name, ai_ObjProtos[rec.item[i]].name);
                 n = gm_ListStock(b, rec.item[i]);
                 if (rec.amount[i] < n)
                   n = rec.amount[i];
@@ -5742,7 +5749,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                   sprintf(buf,
                           "ai_MeisterTradeAllgemein(): Fake-Verkauf aus Lager "
                           "in \"%s\" von %i Einheiten %s",
-                          ch->workplace->name, stA.amount[j],
+                          ai_BuildingOf(ch->workplace)->name, stA.amount[j],
                           ai_ObjProtos[stA.item[j]].name);
                   sprintf(
                       buf, SELL_FMT, -1, b->objId, stA.item[j], stA.amount[j],
@@ -5775,7 +5782,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             sprintf(buf,
                     "ai_MeisterTradeAllgemein(): Fake-Verkauf aus Auto in "
                     "\"%s\" von %i Einheiten %s",
-                    ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                    ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
                     (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
@@ -5852,7 +5859,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             sprintf(buf,
                     "ai_MeisterTrade(): Fake-Verkauf in \"%s\" von %i "
                     "Einheiten %s, weil kein Marktlager",
-                    ch->workplace->name, ai_Slots[i].sellAmount,
+                    ai_BuildingOf(ch->workplace)->name, ai_Slots[i].sellAmount,
                     ai_ObjProtos[ai_Slots[i].item].name);
             sprintf(buf, SELL_FMT, -1, b->objId, ai_Slots[i].item,
                     ai_Slots[i].sellAmount, ai_TownSlot,
@@ -5912,8 +5919,8 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           if (n == -1)
             n = msg.dst[3];
           msg.type = HE_AI_WATCH_TRANSPORT;
-          msg.to = ai_Chars[ch->workplace->owner].netId;
-          msg.fromId = ch->workplace->id;
+          msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+          msg.fromId = ai_BuildingOf(ch->workplace)->id;
           msg.time = ai_Clock;
           msg.flags = 1;
           msg.cart = car->objId;
@@ -5926,7 +5933,8 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         }
       }
     }
-    for (o = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner);
+    for (o = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 3, 6, 4, 0x1d, 3,
+                      ai_BuildingOf(ch->workplace)->owner);
          o != car; o = gm_QueryNext())
       ;
     car = gm_QueryNext();
@@ -5951,7 +5959,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
     nB = 0;
     if (ai_Slots[0].saving <= 0.0f || ai_Slots[0].buyAmount == 0)
         return 0;
-    gm_BuildingGoodsList(ch->workplace, &stA, 0);
+    gm_BuildingGoodsList(ai_BuildingOf(ch->workplace), &stA, 0);
     for (k = 0; k < ai_CountCarts; k++) {
         if (nB > 3)
             __debugbreak();
@@ -5959,8 +5967,8 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
         if (car->fill < 0x21) {
             memset(&msg, 0, sizeof(msg));
             msg.type = HE_REPARATUR;
-            msg.to = ai_Chars[ch->workplace->owner].netId;
-            msg.fromId = ch->workplace->id;
+            msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+            msg.fromId = ai_BuildingOf(ch->workplace)->id;
             msg.flags = 1;
             msg.time = ai_Clock;
             gm_AddTime(&msg.time, 0, 0, 10);
@@ -5984,7 +5992,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             for (i = 0; i < rec.capacity; i++) {
                 if (rec.item[i]) {
                     sprintf(buf, "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i Einheiten %s entladen",
-                            ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                            ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
                     hit = NULL;
                     for (m = 0; !hit && m < 128; m++) {
                         if (ai_Slots[m].item == rec.item[i])
@@ -5993,7 +6001,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                     if (rec.amount[i]) {
                         sprintf(buf,
                                 "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %i Einheiten %s",
-                                ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                                ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
                         sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
                                 (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
                         cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
@@ -6035,18 +6043,19 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                 }
             }
             for (i = 1; i < 4; i++) {
-                v = gm_SumSlotAmounts(ai_Chars[ch->workplace->owner].inventory, i);
+                v = gm_SumSlotAmounts(ai_Chars[ai_BuildingOf(ch->workplace)->owner].inventory, i);
                 if (v < exp[i]) {
                     d = exp[i] * 9 / 8;
                     cm_BeginGroup("Fernh\xe4ndler");
-                    cm_SendMoveGoods(ai_Chars[ch->workplace->owner].netId, -1, i, d);
-                    cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot, (int)(d * 1.03));
+                    cm_SendMoveGoods(ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, -1, i, d);
+                    cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
+                                     (int)(d * 1.03));
                     cm_EndGroup("Fernh\xe4ndler");
                 } else if (v > exp[i] * 2) {
                     d = v - exp[i] * 9 / 8;
                     cm_BeginGroup("Fernh\xe4ndler");
-                    cm_SendMoveGoods(ai_Chars[ch->workplace->owner].netId, -1, ai_TownSlot, d);
-                    cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, i, (int)(d * 1.03));
+                    cm_SendMoveGoods(ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, -1, ai_TownSlot, d);
+                    cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, i, (int)(d * 1.03));
                     cm_EndGroup("Fernh\xe4ndler");
                 }
             }
@@ -6071,8 +6080,8 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             if (n == -1)
                 n = msg.dst[3];
             msg.type = HE_AI_WATCH_TRANSPORT;
-            msg.to = ai_Chars[ch->workplace->owner].netId;
-            msg.fromId = ch->workplace->id;
+            msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+            msg.fromId = ai_BuildingOf(ch->workplace)->id;
             msg.time = ai_Clock;
             msg.flags = 1;
             msg.cart = car->objId;
@@ -6108,14 +6117,14 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
   nB = 0;
   if (ai_arEntries[0].margin <= 0.0f || ai_arEntries[0].buyAmount == 0)
     return 0;
-  gm_BuildingGoodsList(ch->workplace, &stA, 0);
+  gm_BuildingGoodsList(ai_BuildingOf(ch->workplace), &stA, 0);
   for (k = 0; k < ai_CountCarts; k++) {
     car = ai_Carts[k];
     if (car->fill < 0x21) {
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_REPARATUR;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.flags = 1;
       msg.time = ai_Clock;
       gm_AddTime(&msg.time, 0, 0, 10);
@@ -6141,7 +6150,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
           sprintf(buf,
                   "ai_MeisterTradeFernEinkauf(): Von Auto in \"%s\" %i "
                   "Einheiten %s entladen",
-                  ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                  ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
           hit = NULL;
           for (m = 0; !hit && m < 128; m++) {
             if (ai_Slots[m].item == rec.item[i])
@@ -6151,7 +6160,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
             sprintf(buf,
                     "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in "
                     "\"%s\" von %i Einheiten %s",
-                    ch->workplace->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
+                    ai_BuildingOf(ch->workplace)->name, rec.amount[i], ai_ObjProtos[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
                     rec.amount[i], ai_TownSlot,
                     (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
@@ -6212,19 +6221,19 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
         }
       }
       for (i = 1; i < 4; i++) {
-        v = gm_SumSlotAmounts(ai_Chars[ch->workplace->owner].inventory, i);
+        v = gm_SumSlotAmounts(ai_Chars[ai_BuildingOf(ch->workplace)->owner].inventory, i);
         if (v < exp[i]) {
           d = exp[i] * 9 / 8;
           cm_BeginGroup("Fernh\xe4ndler");
-          cm_SendMoveGoods(ai_Chars[ch->workplace->owner].netId, -1, i, d);
-          cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, ai_TownSlot,
+          cm_SendMoveGoods(ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, -1, i, d);
+          cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
                            (int)(d * 1.03));
           cm_EndGroup("Fernh\xe4ndler");
         } else if (v > exp[i] * 2) {
           d = v - exp[i] * 9 / 8;
           cm_BeginGroup("Fernh\xe4ndler");
-          cm_SendMoveGoods(ai_Chars[ch->workplace->owner].netId, -1, ai_TownSlot, d);
-          cm_SendMoveGoods(-1, ai_Chars[ch->workplace->owner].netId, i,
+          cm_SendMoveGoods(ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, -1, ai_TownSlot, d);
+          cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, i,
                            (int)(d * 1.03));
           cm_EndGroup("Fernh\xe4ndler");
         }
@@ -6233,8 +6242,8 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       if (n == -1)
         n = msg.dst[3];
       msg.type = HE_AI_WATCH_TRANSPORT;
-      msg.to = ai_Chars[ch->workplace->owner].netId;
-      msg.fromId = ch->workplace->id;
+      msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
+      msg.fromId = ai_BuildingOf(ch->workplace)->id;
       msg.time = ai_Clock;
       msg.flags = 1;
       msg.cart = car->objId;

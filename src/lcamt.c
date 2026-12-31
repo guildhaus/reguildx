@@ -6916,7 +6916,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
           worker = 0;
           i = util_Random(0x300);
           for (n = 0x300; n != 0; n--, i = (i + 1) % 0x300) {
-            if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == bld &&
+            if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == bld &&
                 ai_Chars[i].kind == AICHAR_WORKER) {
               worker = &ai_Chars[i];
               break;

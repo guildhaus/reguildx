@@ -2331,9 +2331,9 @@ void he_RunAnimalHunt(HEEVENT *e) {
   case 0:
     for (i = 0; i < h->animalHunt.count; i++) {
       c = gm_FindChar(e->ids[i]);
-      if (c != 0 && c->workplace != 0) {
+      if (c != 0 && ai_BuildingOf(c->workplace) != 0) {
         cm_SendChrStop(e->ids[i]);
-        cm_SendChrGotoBuilding(e->ids[i], c->workplace->id, h->animalHunt.room, 0, 0,
+        cm_SendChrGotoBuilding(e->ids[i], ai_BuildingOf(c->workplace)->id, h->animalHunt.room, 0, 0,
                                "Getier");
       }
     }
@@ -3804,7 +3804,7 @@ void he_RunDemolish(HEEVENT *e) {
       return;
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
-      if (c->workplace == b) {
+      if (ai_BuildingOf(c->workplace) == b) {
         if (c->scene != 0)
           cm_SendCharHalt(c->netId);
         if (gm_CharacterHome(c, &homeBld, &homeObj) != 0) {
@@ -4692,7 +4692,7 @@ void he_RunDismissal(HEEVENT *ev) {
       return;
     }
     drop = 0;
-    if ((b = c->workplace) != 0) {
+    if ((b = ai_BuildingOf(c->workplace)) != 0) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValue(4, 1, (char *)&c->workplace - cm_FieldObject, &drop);
       cm_SendFieldValues();
@@ -4881,7 +4881,7 @@ void he_RunWorkerQuits(HEEVENT *ev) {
     break;
   case 0:
     c = gm_FindChar(ev->workerQuits.character);
-    if (c == 0 || (b = c->workplace) == 0 || gm_Opinion(b->owner, c->id) > -26) {
+    if (c == 0 || (b = ai_BuildingOf(c->workplace)) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(ev);
       return;
     }
@@ -4929,7 +4929,7 @@ void he_RunWorkerTheft(HEEVENT *e) {
     break;
   case 0:
     c = gm_FindChar(e->workerTheft.character);
-    if (c == 0 || (b = c->workplace) == 0 || gm_Opinion(b->owner, c->id) > -26) {
+    if (c == 0 || (b = ai_BuildingOf(c->workplace)) == 0 || gm_Opinion(b->owner, c->id) > -26) {
       he_FreeEvent(e);
       return;
     }
@@ -4945,7 +4945,8 @@ void he_RunWorkerTheft(HEEVENT *e) {
       if (n != 0 && (g = goods[util_Random(n)]) != 0) {
         price = (int)gm_GoodsPrice(g->proto, ai_TownSlot);
         cm_SendExSellObject(-1, store->objId, g->proto, 1, ai_TownSlot, 0);
-        txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, c->workplace, TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->proto,
+        txt_Format(text, TXT_NEV_ARBEITER_DIEBSTAHL, ai_BuildingOf(c->workplace),
+                   TXT_OBJ_KEIN_OBJEKT_NAME + 2 * g->proto,
                    price);
         he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5f2, b->id, o->objId, 0, "_NACHRICHTEN_HS_09");
       }
@@ -4985,7 +4986,7 @@ void he_RunCarousal(HEEVENT *e) {
     }
     d = x->carousal.spent / gm_PlayerFactor(1000, ai_TownSlot) * 20;
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].workplace == b)
+      if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == b)
         cm_SendRelations(ai_Chars[e->charId].netId, ai_Chars[i].netId, d, 0);
     }
     if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
@@ -5120,7 +5121,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
   AIOBJ *o;
   unsigned char kind;
 
-  if (p == 0 || p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER || p->workplace == 0 ||
+  if (p == 0 || p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER || ai_BuildingOf(p->workplace) == 0 ||
       p->scene == 0)
     return 0;
   kind = p->jobKind;
@@ -5131,17 +5132,17 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
     return 0;
   if (p->heldRounds != 0)
     return 0;
-  if (gm_IsCountrySite(p->workplace) == 0) {
-    if (p->scene->group == p->workplace->id)
+  if (gm_IsCountrySite(ai_BuildingOf(p->workplace)) == 0) {
+    if (p->scene->group == ai_BuildingOf(p->workplace)->id)
       return 0;
-    o = gm_BuildingMainObject(p->workplace);
+    o = gm_BuildingMainObject(ai_BuildingOf(p->workplace));
     if (o == 0)
       return 0;
   } else {
     if (p->jobKind == HE_ABBAU || p->jobKind == HE_VORKOMMEN_SUCHEN || p->jobKind == HE_NEUE_VORKOMMEN_SUCHEN)
-      o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_MINENSTOLLEN);
+      o = gm_Query((void *)AI_BLD_OBJECTS(ai_BuildingOf(p->workplace)), 1, 0, ob_MINENSTOLLEN);
     else
-      o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_AUSSEN_RAUM);
+      o = gm_Query((void *)AI_BLD_OBJECTS(ai_BuildingOf(p->workplace)), 1, 0, ob_AUSSEN_RAUM);
     if (o == 0)
       goto done;
     if (o->objId == p->scene->scriptGroup)
@@ -5151,7 +5152,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
   }
   id = o->objId;
 done: /* no contact object: -1 */
-  *bldId = p->workplace->id;
+  *bldId = ai_BuildingOf(p->workplace)->id;
   *contact = id;
   return 1;
 }
@@ -5171,8 +5172,8 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
 
   if (p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER)
     return 0;
-  if (p->workplace != 0) {
-    bt = &ai_BldProtos[p->workplace->type];
+  if (ai_BuildingOf(p->workplace) != 0) {
+    bt = &ai_BldProtos[ai_BuildingOf(p->workplace)->type];
     if (bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER || bt->kind == gt_STADTWACHE ||
         bt->kind == gt_FRIEDHOF || bt->kind == gt_DOMIZIL)
       return 0;
@@ -5202,16 +5203,17 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
       return 1;
     }
   } else {
-    if (p->workplace != 0 && gm_IsCountrySite(p->workplace) != 0) {
-      o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_ARBEITERHUETTE);
+    if (ai_BuildingOf(p->workplace) != 0 && gm_IsCountrySite(ai_BuildingOf(p->workplace)) != 0) {
+      o = gm_Query((void *)AI_BLD_OBJECTS(ai_BuildingOf(p->workplace)), 1, 0, ob_ARBEITERHUETTE);
       if (o == 0) {
-        o = gm_Query((void *)AI_BLD_OBJECTS(p->workplace), 1, 0, ob_RAEUBERZELT);
+        o = gm_Query((void *)AI_BLD_OBJECTS(ai_BuildingOf(p->workplace)), 1, 0, ob_RAEUBERZELT);
         if (o == 0)
           return 0;
       }
-      b = p->workplace;
+      b = ai_BuildingOf(p->workplace);
     }
-    if (o == 0 && ai_BuildingOf(p->residence) != 0 && (p->workplace == 0 || gm_IsCountrySite(p->workplace) == 0)) {
+    if (o == 0 && ai_BuildingOf(p->residence) != 0 && (ai_BuildingOf(p->workplace) == 0 ||
+                                                       gm_IsCountrySite(ai_BuildingOf(p->workplace)) == 0)) {
       o = gm_HomeObject(ai_BuildingOf(p->residence));
       b = ai_BuildingOf(p->residence);
     }
@@ -5321,16 +5323,18 @@ void he_RunRoutine(HEEVENT *ev) {
       int bld, contact;
 
       c = &ai_Chars[i];
-      if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0 &&
+      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0 &&
           (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
           he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
-        if (gm_IsCountrySite(c->workplace) == 0 && AI_BLD_VIEW(c->workplace)->object != 0) {
-          if (ai_Chars[c->workplace->owner].kind != AICHAR_PLAYER &&
-              ai_Chars[c->workplace->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
+        if (gm_IsCountrySite(ai_BuildingOf(c->workplace)) == 0 &&
+            AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object != 0) {
+          if (ai_Chars[ai_BuildingOf(c->workplace)->owner].kind != AICHAR_PLAYER &&
+              ai_Chars[ai_BuildingOf(c->workplace)->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
             b = gm_FindBuildingById(c->scene->group);
             dist = 0.0f;
             if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
-              d3_PointToWorld(AI_BLD_VIEW(c->workplace)->object, &AI_BLD_VIEW(c->workplace)->object->pos, &from.v);
+              d3_PointToWorld(AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object,
+                              &AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object->pos, &from.v);
               d3_PointToWorld(AI_BLD_VIEW(b)->object, &AI_BLD_VIEW(b)->object->pos, &to.v);
               dx = from.x - to.x;
               dy = from.y - to.y;
@@ -5364,7 +5368,7 @@ void he_RunRoutine(HEEVENT *ev) {
         int bld, contact;
 
         if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
-            ai_Chars[i].workplace != 0 && ai_Chars[i].scene != 0 &&
+            ai_BuildingOf(ai_Chars[i].workplace) != 0 && ai_Chars[i].scene != 0 &&
             (ai_Chars[i].flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
             he_FigureContact(&ai_Chars[i], &contact, &bld) != 0 &&
             contact != ai_Chars[i].scene->group) {
@@ -5399,14 +5403,14 @@ void he_RunRoutine(HEEVENT *ev) {
       int place, obj;
 
       c = &ai_Chars[i];
-      if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0) {
-        bt = &ai_BldProtos[c->workplace->type];
+      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0) {
+        bt = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
             (c->flags1c8 & AI_CHF_SENT_HOME) == 0 &&
-            (ai_Chars[c->workplace->owner].kind == AICHAR_PLAYER ||
-             ai_Chars[c->workplace->owner].kind == AICHAR_NETPLAYER)) {
+            (ai_Chars[ai_BuildingOf(c->workplace)->owner].kind == AICHAR_PLAYER ||
+             ai_Chars[ai_BuildingOf(c->workplace)->owner].kind == AICHAR_NETPLAYER)) {
           cm_SendCharHalt(c->netId);
           if (n != 0 && gm_CharCash(c) > 0xc80 &&
               (short)util_Random(2) != 0) {
@@ -5429,8 +5433,8 @@ void he_RunRoutine(HEEVENT *ev) {
       int place, obj;
 
       c = &ai_Chars[i];
-      if ((c->staffKind != 0 || c->professionTitle != 0) && c->workplace != 0 && c->scene != 0) {
-        bt = &ai_BldProtos[c->workplace->type];
+      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0) {
+        bt = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
@@ -5462,9 +5466,9 @@ void he_RunRoutine(HEEVENT *ev) {
         int bld, contact;
 
         if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
-            ai_Chars[i].workplace != 0 && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
+            ai_BuildingOf(ai_Chars[i].workplace) != 0 && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
             ai_Chars[i].scene != 0) {
-          bt = &ai_BldProtos[ai_Chars[i].workplace->type];
+          bt = &ai_BldProtos[ai_BuildingOf(ai_Chars[i].workplace)->type];
           if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
               he_FindFigurePlace(&ai_Chars[i], &bld, &contact, 0) != 0 &&
               (bld != ai_Chars[i].scene->group ||
@@ -7130,7 +7134,7 @@ void he_RunAttack(HEEVENT *ev) {
       }
       n = 0;
       for (i = 0; i < 768 && n < 6; i++) {
-        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == b) {
+        if (ai_Chars[i].lifeState != 0 && ai_BuildingOf(ai_Chars[i].workplace) == b) {
           party.fight.defenders[n] = ai_Chars[i].netId;
           n++;
         }
@@ -7926,7 +7930,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
     if (p != 0) {
       p->lifeState = 0;
       sv_MoveToGroup(0, 0, p->id, 0);
-      p->workplace = 0;
+      p->workplace = WORLD_REF_NONE;
       if (p->scene != 0) {
         ch_StopActions(p->scene);
         a = ch_AddAction(p->scene, 0x36, 1);
@@ -8032,12 +8036,13 @@ void he_RunKillPlayer(HEEVENT *ev) {
     if (p->scene->scriptId != -1)
       evt_Stop(evt_FindById(p->scene->scriptId));
     sv_MoveToGroup(0, 0, p->id, 0);
-    if ((q = p->workplace) != 0 && AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
+    if ((q = ai_BuildingOf(p->workplace)) != 0 && AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
       txt_Format(text, TXT_NEV_EMPLOYEE_DIES, p->id, q);
-      he_NoticeQuickjump(ai_Chars[p->workplace->owner].netId, p->workplace->id, text, 0, 0x60a, p->workplace->id, -1,
+      he_NoticeQuickjump(ai_Chars[ai_BuildingOf(p->workplace)->owner].netId, ai_BuildingOf(p->workplace)->id, text, 0,
+                         0x60a, ai_BuildingOf(p->workplace)->id, -1,
                          "", "");
     }
-    p->workplace = 0;
+    p->workplace = WORLD_REF_NONE;
     ev->stage++;
     return;
   case 1:

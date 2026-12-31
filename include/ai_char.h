@@ -258,7 +258,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
       secondOffice; /* 0x169, the second office kind, the deputy one (amt.h AMTCHARVIEW.secondOffice) */
   char pad16a[2];
   union {
-    AIBLD *workplace; /* 0x16c, the building the character works in or runs (its job's), 0 none */
+    AIBLD_REF workplace; /* 0x16c, the building the character works in or runs (its job's), WORLD_REF_NONE none */
     unsigned int sideId; /* 0x16c, of a fighter record (cm_FightersTbl): the leader of its side, cm_FightAttacker or
                             cm_FightDefender (cm_SetupFightScene 0x4d0fa0), by cm_SideId; the original held the
                             pointer */

@@ -16,7 +16,6 @@ const TestWorld = @import("test_world.zig").TestWorld;
 const Title = @import("values.zig").Title;
 const World = @import("seam.zig").World;
 const cField = @import("c_fields.zig").cField;
-const fromC = @import("building.zig").fromC;
 const group_a = @import("test_world.zig").group_a;
 const group_b = @import("test_world.zig").group_b;
 const job_a = @import("test_world.zig").job_a;
@@ -221,8 +220,9 @@ pub const Person = struct {
 
     /// the building the character works for (AICHAR.workplace); null: none. Its owner leads him (f3gmt.c
     /// gm_PermissionBits' 0x800, which lets a player select him)
-    pub fn workplace(q: Person) ?Building {
-        return .{ .raw = fromC(cField(q.raw, "workplace").*) orelse return null };
+    pub fn workplace(q: Person, w: World) ?Building {
+        const r: BuildingRef = @fromBackingInt(cField(q.raw, "workplace").*);
+        return .{ .raw = r.get(w.buildings) orelse return null };
     }
 
     /// the kind of his job (AICHAR.jobKind), 0: none

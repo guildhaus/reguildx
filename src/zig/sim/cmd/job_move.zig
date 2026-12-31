@@ -50,7 +50,7 @@ pub const Effect = struct {
 
 pub fn apply(f: JobMove, w: *const world.World, p: world.Player) ApplyError!Effect {
     const q = w.person(f.worker) orelse return error.NoWorker;
-    const place = q.workplace() orelse return error.NotLed;
+    const place = q.workplace(w.*) orelse return error.NotLed;
     if (!place.isOwnedBy(p)) return error.NotLed;
     const effect: Effect = .{ .worker = q, .kind = q.jobKind(), .stage = null };
     const id = f.job orelse {
@@ -181,7 +181,7 @@ test "apply: refusals change nothing" {
 test "apply: a master who runs the building keeps its jobs shut, not the leave" {
     var t: world.TestWorld = .{};
     const s = jobWorld(&t);
-    const m = t.addMaster(3, s.worker.workplace().?);
+    const m = t.addMaster(3, s.worker.workplace(s.w).?);
     const events = t.eventsBytes();
     try testing.expectError(error.MasterRuns, sim_apply.apply(&s.w, p623, move(900, 57)));
     try testing.expectEqual(@as(?world.EventId, null), t.jobOf(s.worker));

@@ -1978,7 +1978,7 @@ void he_RunRaid(HEEVENT *e) {
       }
       n = 0;
       for (i = 0; i < 768 && n < 16 && n < 6; i++) {
-        if (ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == b) {
+        if (ai_Chars[i].lifeState != 0 && ai_BuildingOf(ai_Chars[i].workplace) == b) {
           party.fight.defenders[n] = ai_Chars[i].netId;
           n++;
         }
@@ -3649,11 +3649,11 @@ void he_RunPlague(HEEVENT *e) {
       for (k = 0; k < 768; k++) {
         if (cnt >= 16)
           break;
-        if (ai_Chars[k].kind == AICHAR_WORKER && ai_Chars[k].workplace == o) {
+        if (ai_Chars[k].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[k].workplace) == o) {
           value[cnt] = 1000.0f;
           ids[cnt] = k;
           cnt++;
-        } else if (ai_Chars[k].kind == AICHAR_FOREMAN && ai_Chars[k].workplace == o)
+        } else if (ai_Chars[k].kind == AICHAR_FOREMAN && ai_BuildingOf(ai_Chars[k].workplace) == o)
           other = &ai_Chars[k];
       }
       if (cnt != 0) {
@@ -4462,7 +4462,8 @@ int he_IsAtWork(AICHAR *rec) {
     ok = 0;
   if (c->lifeState == 0)
     ok = 0;
-  return c->kind == AICHAR_WORKER && ok && c->workplace != 0 && c->scene != 0 && c->scene->group == c->workplace->id;
+  return c->kind == AICHAR_WORKER && ok && ai_BuildingOf(c->workplace) != 0 && c->scene != 0 &&
+         c->scene->group == ai_BuildingOf(c->workplace)->id;
 }
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4515,14 +4516,14 @@ void he_RunAccidentSim(HEEVENT *e) {
   cur = e->townSim.cursor;
   for (n = 12; n != 0; n--) {
     if (he_IsAtWork(&ai_Chars[cur]) != 0 &&
-        ai_Chars[cur].workplace->owner != 0xffff) {
+        ai_BuildingOf(ai_Chars[cur].workplace)->owner != 0xffff) {
       roll = util_RandomF() * 100.0f;
-      skill = gm_BuildingSkill(ai_Chars[cur].workplace, 2, 1);
+      skill = gm_BuildingSkill(ai_BuildingOf(ai_Chars[cur].workplace), 2, 1);
       if (25.0f - 20.0f * (skill * 0.0125f) > roll) {
         lim = MIN(MAX(2.0f - skill * 0.0125f, 0.0f), 2.0f);
         health =
             gm_AddHealth(cur, -50 - util_Random((int)(lim * 255.0f + 1.0f)));
-        b = ai_Chars[cur].workplace;
+        b = ai_BuildingOf(ai_Chars[cur].workplace);
         he_CharAccident(e, &ai_Chars[cur], &ai_Chars[b->owner], b, health, 0);
       }
     }
@@ -5286,7 +5287,7 @@ void he_RunPopulation(HEEVENT *e) {
       n = 0x300;
       do {
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
-            ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == 0) {
+            ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].workplace) == 0) {
           gm_AddHealth(i, -2000);
           p->population.count++;
           break;
@@ -5541,7 +5542,7 @@ void he_RunDiseaseSim(HEEVENT *e) {
       if (ai_InventoryHas(c, ob_WOLLUMHANG) != 0)
         risk *= 0.75f;
       if (roll < risk - immunity && gm_CatchDisease(c, &kind, &health) != 0) {
-        b = ai_Chars[cur].workplace;
+        b = ai_BuildingOf(ai_Chars[cur].workplace);
         if (b != 0 && b->owner != 0xffff && &ai_Chars[b->owner] != 0)
           he_CharIllness(e, c, &ai_Chars[b->owner], b, kind, health);
         else if (gm_CharacterHealth(c) > health &&
@@ -6033,7 +6034,7 @@ void he_RunSendHomeEvent(HEEVENT *e) {
   }
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].lifeState > 0 && ai_Chars[i].scene != 0 &&
-        ai_Chars[i].workplace == bld && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
+        ai_BuildingOf(ai_Chars[i].workplace) == bld && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
         util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->sendHome.building) {
       c = &ai_Chars[i];
       home = gm_HomeObject(ai_BuildingOf(c->residence));
@@ -6975,7 +6976,7 @@ void he_RunSixGroupEvent(HEEVENT *ev) {
         hit = 0;
         for (i = 0; i < 768; i++) {
           c = &ai_Chars[i];
-          if (c->workplace != 0 && c->netId != p->netId && c->workplace->owner == p->id) {
+          if (ai_BuildingOf(c->workplace) != 0 && c->netId != p->netId && ai_BuildingOf(c->workplace)->owner == p->id) {
             hit++;
             cm_SendRelations(p->netId, c->netId,
                              -util_Random(kind.level * 3) - kind.level * 3, 1);

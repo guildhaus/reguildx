@@ -442,16 +442,16 @@ void he_RunHaunting(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 3:
-    if (haunter->workplace == 0) {
+    if (ai_BuildingOf(haunter->workplace) == 0) {
       e->end = ai_Clock;
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    cm_SendChrGotoBuilding(haunter->netId, haunter->workplace->id, -1, 0, 0, "HEIMSUCHUNG");
+    cm_SendChrGotoBuilding(haunter->netId, ai_BuildingOf(haunter->workplace)->id, -1, 0, 0, "HEIMSUCHUNG");
     he_View(e)->exSlot = cm_SendExSetHE(4, e);
     return;
   case 4:
-    if (haunter->workplace == 0) {
+    if (ai_BuildingOf(haunter->workplace) == 0) {
       e->end = ai_Clock;
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
@@ -599,7 +599,7 @@ void he_RunDecay(HEEVENT *e) {
     chance = gm_Mix(agent, victim, 2);
     if (victim != 0) {
       if (util_RandomF() + chance > 1.0) {
-        bld = agent->workplace;
+        bld = ai_BuildingOf(agent->workplace);
         bt = &ai_BldProtos[bld->type];
         d->decay.aged = 1;
         age = util_Random(3) + bt->level * 2 + bld->condition / 50;
@@ -615,7 +615,7 @@ void he_RunDecay(HEEVENT *e) {
     return;
   case 3:
     agent = gm_FindChar(d->decay.agent);
-    if (agent == 0 || (bld = agent->workplace) == 0) {
+    if (agent == 0 || (bld = ai_BuildingOf(agent->workplace)) == 0) {
       e->stage = -1;
       return;
     }
@@ -625,7 +625,7 @@ void he_RunDecay(HEEVENT *e) {
     return;
   case 4:
     agent = gm_FindChar(d->decay.agent);
-    if (agent == 0 || agent->workplace == 0) {
+    if (agent == 0 || ai_BuildingOf(agent->workplace) == 0) {
       e->stage = -1;
       return;
     }
@@ -781,17 +781,17 @@ void he_RunPlunder(HEEVENT *e) {
     return;
   case 3:
     agent = gm_FindChar(p->plunder.agent);
-    if (agent == 0 || agent->workplace == 0) {
+    if (agent == 0 || ai_BuildingOf(agent->workplace) == 0) {
       e->stage = -1;
       return;
     }
-    cm_SendChrGotoBuilding(p->plunder.agent, agent->workplace->id, -1, 0, 0,
+    cm_SendChrGotoBuilding(p->plunder.agent, ai_BuildingOf(agent->workplace)->id, -1, 0, 0,
                            "PAKT MIT DEM TOD");
     e->stage++;
     return;
   case 4:
     agent = gm_FindChar(p->plunder.agent);
-    if (agent == 0 || agent->workplace == 0 || agent->scene->actions == 0) {
+    if (agent == 0 || ai_BuildingOf(agent->workplace) == 0 || agent->scene->actions == 0) {
       e->stage = -1;
       return;
     }
@@ -1527,7 +1527,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
       ch = &ai_Chars[i];
       if (ch->id == 0xffff || ch->kind >= AICHAR_FIRST_SPECIAL || (int)(ch->netId & 3) != group)
         continue;
-      if (ch->workplace != 0 && ch->workplace == rec)
+      if (ai_BuildingOf(ch->workplace) != 0 && ai_BuildingOf(ch->workplace) == rec)
         mode = 3;
       else if (ai_BuildingOf(ch->residence) != 0 && ai_BuildingOf(ch->residence) == rec)
         mode = 2;
@@ -1805,7 +1805,7 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
         chance = (float)gm_BuildingSkill(bld, 0x15, 1) * 0.0025f;
         n = 0;
         for (ch = ai_Chars; (intptr_t)ch < (intptr_t)&ai_Chars[768]; ch++) {
-          if (ch->id != 0xffff && ch->workplace == bld)
+          if (ch->id != 0xffff && ai_BuildingOf(ch->workplace) == bld)
             chars[n++] = ch;
         }
         i = 0;
@@ -1852,7 +1852,7 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
       n = 0;
       master = gm_FindCharacterByMaster(bld);
       for (ch = ai_Chars; (intptr_t)ch < (intptr_t)&ai_Chars[768]; ch++) {
-        if (ch->id != 0xffff && ch->workplace == bld)
+        if (ch->id != 0xffff && ai_BuildingOf(ch->workplace) == bld)
           chars[n++] = ch;
       }
       gm_BuildingSkill(bld, 0x15, 1);
@@ -1928,7 +1928,7 @@ void he_RunGraveyardTheft(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   }
-  bld = per->workplace;
+  bld = ai_BuildingOf(per->workplace);
   if (bld == 0) {
     he_FreeEvent(ev);
     return;
@@ -1960,12 +1960,12 @@ void he_RunGraveyardTheft(HEEVENT *ev) {
   switch (ls_GetLanguage()) {
   case 0:
   case 2:
-    txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, per->workplace,
+    txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, ai_BuildingOf(per->workplace),
                obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     break;
   case 1:
     txt_Format(text, TXT_NEV_GEHILFE_DIEBSTAHL, TXT_PERSONAL_MAENNLICH + 28, obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-               per->workplace);
+               ai_BuildingOf(per->workplace));
     break;
   }
   he_NoticeQuickjump(ai_Chars[ev->charId].netId, -1, text, 0, 0x5f2, bld->id, main->objId, 0,

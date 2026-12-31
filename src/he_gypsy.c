@@ -500,8 +500,8 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
 
   ch = 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace != 0 &&
-        ai_Chars[i].professionTitle == 0 && ai_Chars[i].workplace->owner == per->id) {
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].workplace) != 0 &&
+        ai_Chars[i].professionTitle == 0 && ai_BuildingOf(ai_Chars[i].workplace)->owner == per->id) {
       ch = &ai_Chars[i];
       break;
     }
@@ -511,7 +511,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PERSONAL_KUENDIGEN;
   msg.to = per->netId;
-  msg.fromId = ch->workplace->id;
+  msg.fromId = ai_BuildingOf(ch->workplace)->id;
   msg.time = ai_Clock;
   msg.flags = 1;
   msg.arg[0] = ch->netId;
@@ -523,7 +523,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
     fmt = TXT_MN_FLUCH_WIRKEN_EVENT_OPFER;
     strcpy(voice, "_NACHRICHTEN_ZIGEUNER_01");
   }
-  txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 2, ch->id, ch->workplace);
+  txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 2, ch->id, ai_BuildingOf(ch->workplace));
   txt_Format(text, fmt, what);
   he_Notice(per->netId, -1, text, 1, 0x5fb, voice);
 }
@@ -894,7 +894,7 @@ void he_AllocMeeting4(HEEVENT *e) {
     per = gm_FindChar(e->ids[i]);
     if (per == 0)
       continue;
-    bld = per->workplace;
+    bld = ai_BuildingOf(per->workplace);
     if (bld == 0)
       continue;
     if (bld->id == e->fromId)

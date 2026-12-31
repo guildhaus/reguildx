@@ -664,7 +664,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
              d2_LastWindowPtr ahead of the index, tl:0x596065) and the two tails stay apart; with the picture
              inline in both our compile cross-jumped the tails (219 bytes short). */
           if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
-            bld = owner->workplace;
+            bld = ai_BuildingOf(owner->workplace);
             if (bld == 0 || bld->owner == 0xffff)
               goto removed;
             kind = ai_Chars[bld->owner].kind;
@@ -1666,7 +1666,7 @@ void ai_TellGraveWorkFailure(AICHAR *chRec) {
 void ai_GraveyardMessage(AICHAR *to, AICHAR *worker, AICHAR *other,
                          int detail) {
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_ERFOLG,
-             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->workplace,
+             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, ai_BuildingOf(worker->workplace),
              other->id);
   if (detail != 0) {
     txt_Format(ai_NewsSecond, TXT_MN_ALTERN_LASSEN_EVENT_ERFOLG_SELBST,
@@ -1690,7 +1690,7 @@ void ai_GraveyardMessagePlain(AICHAR *toRec, AICHAR *workerRec,
   worker = workerRec;
   other = otherRec;
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_MISSERFOLG,
-             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->workplace,
+             TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, ai_BuildingOf(worker->workplace),
              other->id);
   he_Notice(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
 }

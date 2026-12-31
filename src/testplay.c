@@ -554,7 +554,7 @@ static AICHAR *tp_Worker(AIBLD *b, int k) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     if (ai_Chars[i].id == AI_NO_CHAR || ai_Chars[i].kind != AICHAR_WORKER || ai_Chars[i].lifeState == 0 ||
-        ai_Chars[i].workplace != b)
+        ai_BuildingOf(ai_Chars[i].workplace) != b)
       continue;
     if (k-- == 0)
       return &ai_Chars[i];
@@ -870,7 +870,7 @@ static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
   for (pass = 0; pass < (busy ? (int)(sizeof(jobs) / sizeof(jobs[0])) : 1); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
-      if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || !c->staffKind)
+      if (c->id == AI_NO_CHAR || c->lifeState == 0 || ai_BuildingOf(c->workplace) != b || !c->staffKind)
         continue;
       if (c->job == 0 ? pass == 0 : pass != 0 && he_JobKind(c->job) == jobs[pass])
         ids[k++] = c->netId;
@@ -892,7 +892,8 @@ static int tp_Gang(const AIBLD *b, int n, int *ids) {
   for (pass = 0; pass < (int)(sizeof(jobs) / sizeof(jobs[0])); pass++) {
     for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
       c = &ai_Chars[i];
-      if (c->id != AI_NO_CHAR && c->lifeState != 0 && c->workplace == b && c->staffKind && i != b->owner &&
+      if (c->id != AI_NO_CHAR && c->lifeState != 0 && ai_BuildingOf(c->workplace) == b && c->staffKind &&
+          i != b->owner &&
           c->job != 0 && he_JobKind(c->job) == jobs[pass])
         ids[k++] = c->netId;
     }
@@ -1177,7 +1178,8 @@ static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || c->jobKind == HE_SPUK || i == b->owner)
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || ai_BuildingOf(c->workplace) != b || c->jobKind == HE_SPUK ||
+        i == b->owner)
       continue;
     rank = ((c->job != 0) == (busy != 0)) * 4 + (c->kind == AICHAR_UNDEAD) * 2 +
            (c->kind == AICHAR_UNDEAD || c->kind == AICHAR_WORKER);
@@ -1203,7 +1205,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
                  st->args[1]);
     return;
   }
-  home = ai_BuildingOf(victim->residence) != 0 ? ai_BuildingOf(victim->residence) : victim->workplace;
+  home = ai_BuildingOf(victim->residence) != 0 ? ai_BuildingOf(victim->residence) : ai_BuildingOf(victim->workplace);
   if (home == 0) {
     netsum_Trace("testplayer: skipped \"%s\": the player %u has no home", line, victim->netId);
     return;
@@ -1626,7 +1628,7 @@ static AICHAR *tp_Thief(const AIBLD *b) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->workplace != b || i == b->owner)
+    if (c->id == AI_NO_CHAR || c->lifeState == 0 || ai_BuildingOf(c->workplace) != b || i == b->owner)
       continue;
     if (c->job == 0)
       return c;
@@ -1966,10 +1968,11 @@ static void tp_Show(const TPSTEP *st, const char *line) {
       camp = &ai_Buildings[i];
   memset(&msg, 0, sizeof(msg));
   for (i = 0; camp != 0 && i < AI_MAX_CHARS && n < st->args[0] && n < 4; i++)
-    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_Chars[i].workplace == camp && i != camp->owner)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].lifeState != 0 && ai_BuildingOf(ai_Chars[i].workplace) == camp &&
+        i != camp->owner)
       msg.ids[n++] = ai_Chars[i].netId;
   if (camp != 0 && n < st->args[0] && n < 4 && ai_Chars[camp->owner].lifeState != 0 &&
-      ai_Chars[camp->owner].workplace == camp)
+      ai_BuildingOf(ai_Chars[camp->owner].workplace) == camp)
     msg.ids[n++] = ai_Chars[camp->owner].netId;
   if (n == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no gypsy camp with people (%d)", line, camp != 0 ? camp->id : -1);
@@ -2021,7 +2024,7 @@ static void tp_SecretRoom(const TPSTEP *st, const char *line) {
 
   if (c == 0)
     return;
-  at = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence) : c->workplace;
+  at = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence) : ai_BuildingOf(c->workplace);
   if (home == 0 || at == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no residence of the player or the victim", line);
     return;
@@ -2052,7 +2055,7 @@ static void tp_Use(const TPSTEP *st, const char *line) {
 
   if (c == 0)
     return;
-  at = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence) : c->workplace;
+  at = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence) : ai_BuildingOf(c->workplace);
   memset(&msg, 0, sizeof(msg));
   msg.fromId = -1;
   msg.time = ai_Clock;
@@ -2662,7 +2665,7 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
 
 /* a defender of the forced fight (tp_Fight): a living worker of a building, plain or its foreman */
 static int tp_Defender(const AICHAR *c) {
-  return c->id != AI_NO_CHAR && c->lifeState != 0 && c->workplace != 0 &&
+  return c->id != AI_NO_CHAR && c->lifeState != 0 && ai_BuildingOf(c->workplace) != 0 &&
          (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN);
 }
 
@@ -2674,17 +2677,17 @@ static int tp_Defenders(const AIBLD *skip, int *ids) {
   int i, j, n, most = 0;
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
-    if (!tp_Defender(&ai_Chars[i]) || ai_Chars[i].workplace == skip)
+    if (!tp_Defender(&ai_Chars[i]) || ai_BuildingOf(ai_Chars[i].workplace) == skip)
       continue;
     for (n = 0, j = 0; j < AI_MAX_CHARS; j++)
-      n += tp_Defender(&ai_Chars[j]) && ai_Chars[j].workplace == ai_Chars[i].workplace;
+      n += tp_Defender(&ai_Chars[j]) && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ai_Chars[i].workplace);
     if (n > most) {
       most = n;
-      best = ai_Chars[i].workplace;
+      best = ai_BuildingOf(ai_Chars[i].workplace);
     }
   }
   for (n = 0, i = 0; i < AI_MAX_CHARS && n < TP_FIGHTERS && best != 0; i++)
-    if (tp_Defender(&ai_Chars[i]) && ai_Chars[i].workplace == best)
+    if (tp_Defender(&ai_Chars[i]) && ai_BuildingOf(ai_Chars[i].workplace) == best)
       ids[n++] = ai_Chars[i].netId;
   return n;
 }
@@ -2697,9 +2700,9 @@ static int tp_Guards(int *ids) {
 
   for (i = 0; i < TP_GUARDS && n < TP_FIGHTERS; i++) {
     c = ai_KindBChars[i];
-    if (c == 0 || c->id == AI_NO_CHAR || c->lifeState == 0 || (n != 0 && c->workplace != bld))
+    if (c == 0 || c->id == AI_NO_CHAR || c->lifeState == 0 || (n != 0 && ai_BuildingOf(c->workplace) != bld))
       continue;
-    bld = c->workplace;
+    bld = ai_BuildingOf(c->workplace);
     ids[n++] = c->netId;
   }
   return n;
@@ -2752,7 +2755,8 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
   }
   na = tp_Guards(party.fight.attackers);
   guard = na != 0 ? gm_FindChar(party.fight.attackers[0]) : 0;
-  nd = kind == TP_FIGHT_CAPTURE ? 0 : tp_Defenders(guard != 0 ? guard->workplace : 0, party.fight.defenders);
+  nd = kind == TP_FIGHT_CAPTURE ? 0 : tp_Defenders(guard != 0 ? ai_BuildingOf(guard->workplace) : 0,
+                                                   party.fight.defenders);
   if (na == 0 || (nd == 0 && kind != TP_FIGHT_CAPTURE) || (kind == TP_FIGHT_GUARDS && house == 0)) {
     netsum_Trace("testplayer: skipped \"%s\": %d guards, %d workers of one building", line, na, nd);
     return;
@@ -3198,7 +3202,7 @@ static void tp_Stayed(const TPSTEP *st, const char *line) {
   }
   for (j = 0; j < tp_OpinionCount; j++) {
     q = gm_FindChar(tp_OpinionWorkers[j]);
-    if (q == 0 || q->workplace != b) {
+    if (q == 0 || ai_BuildingOf(q->workplace) != b) {
       netsum_Trace("testplayer: skipped \"%s\": worker %d left", line, tp_OpinionWorkers[j]);
       return;
     }
