@@ -2,7 +2,7 @@
    its +0x58, as he_CreateEvent copies them, message 0x1d sends and takes them (cm_SendExSetHE / cm_ExSetHE) and the
    save writes them (ls.c), and each kind's own record over them (he.c's event handlers, the lc units' windows). The
    offsets count from the tail's start. Members of a union, no header of its own: world.h includes it in HEEVENT's
-   tail, ai_types.h in HEEVENTTAIL; its types come from he_tail_types.h. */
+   tail; its types come from he_tail_types.h. */
   struct {
     union { /* +0x00..+0x3f: the generic words, or a kind's own record over them */
       struct {

@@ -20,8 +20,7 @@ test "the records' sizes and field offsets are the C compiler's" {
         .{ "AICHAR", c.AICHAR },   .{ "G17SYSMSG", c.G17SYSMSG },
         .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD },
         .{ "AITIME", c.AITIME },
-    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } } ++
-        .{.{ "HEEVENTTAIL", c.HEEVENTTAIL }};
+    } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);

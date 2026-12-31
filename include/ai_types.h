@@ -1091,11 +1091,6 @@ typedef struct AISTORE { /* 24 bytes, a stock list per building, gm_Offers_xx7[]
   int stored; /* 0x14, 1 when the building's store object (0xff) holds the goods */
 } AISTORE;
 
-/* the kinds' own fields over an event's tail (HEEVENT.tail), for the sim, which sees HEEVENT only by its tag */
-typedef union HEEVENTTAIL {
-#include "he_tail.h"
-} HEEVENTTAIL;
-_Static_assert(sizeof(HEEVENTTAIL) <= sizeof(int[40]), "HEEVENTTAIL");
 
 /* the title numbers 0 .. GM_TITLES - 1 (AICHAR.professionTitle, AIBTYPE.jobs) gm_TitleGroup maps to their group, one of
    0 .. GM_TITLE_GROUPS - 1 */
