@@ -1277,7 +1277,7 @@ int ai_ActionOnStack(int k) {
 }
 /* 0x4957d0, chooses the next action of character i: the best short-term and the best long-term rating */
 
-int ai_ChooseAction(int i) {
+int ai_ChooseAction(int i, AIARG *out1, AIARG *out2) {
   float best1, best2, a, b;
   int k;
   unsigned int id2, id1;
@@ -1294,7 +1294,7 @@ int ai_ChooseAction(int i) {
   r1 = 0;
   r2 = 0;
   /* the port's: the records cleared whole, where the original cleared kind (and in the loop ref and arg): a decide
-     that sets less left the previous action's values or the stack's bytes in arg1 / arg2, which every machine
+     that sets less left the previous action's values or the stack's bytes in the chosen pair, which every machine
      computes (docs/simulation.md, the AI) */
   memset(&b1s1, 0, sizeof(b1s1));
   memset(&b2s1, 0, sizeof(b2s1));
@@ -1332,14 +1332,14 @@ int ai_ChooseAction(int i) {
   }
   if (best1 != 0.0f && best1 >= best2) {
     p->prevAction = (unsigned char)id1;
-    p->arg1 = b1s1;
+    *out1 = b1s1;
     p->action = (unsigned char)r1;
-    p->arg2 = b1s2;
+    *out2 = b1s2;
   } else {
     p->prevAction = (unsigned char)id2;
-    p->arg1 = b2s1;
+    *out1 = b2s1;
     p->action = (unsigned char)r2;
-    p->arg2 = b2s2;
+    *out2 = b2s2;
   }
   return p->action;
 }
@@ -1361,10 +1361,9 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
   p = &ai_Chars[id];
   r1 = 0;
   r2 = 0;
-  /* the port's: the records cleared whole, where the original cleared kind: with no sub-action decided the caller
-     got the stack's bytes back. The decides (amr_b.c, am.c, am_grave.c) clear their own records at the
-     declaration, where the original set only the fields they ask by; both reach arg1 / arg2, which every machine
-     computes */
+  /* the port's: the records cleared whole, where the original cleared kind: with no sub-action decided the caller got
+     the stack's bytes back. The decides (amr_b.c, am.c, am_grave.c) clear their own records at the declaration, where
+     the original set only the fields they ask by; both reach the chosen pair, which every machine computes */
   memset(&b1s1, 0, sizeof(b1s1));
   memset(&b2s1, 0, sizeof(b2s1));
   memset(&b1s2, 0, sizeof(b1s2));

@@ -81,13 +81,13 @@ int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
    ai_MasterUpdate calls it in the character pass's shared region on every machine, where its desire block and feud step
    are applied in place */
 
-int ai_ExecuteAction(int i) {
+int ai_ExecuteAction(int i, AIARG *s1, AIARG *s2) {
   AICHAR *p = &ai_Chars[i];
   unsigned char msg;
   int k;
 
   if (p->action != 0 && ai_Actions[p->action].exec != 0 &&
-      ai_Actions[p->action].exec(p, &p->arg1, &p->arg2) != 0) {
+      ai_Actions[p->action].exec(p, s1, s2) != 0) {
     ai_CountAction(p->action); /* the port's counts (aishared.h) */
     ai_BeginDesireBlock(p);
     for (k = 0; k < 4; k++) {

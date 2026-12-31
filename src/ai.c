@@ -323,6 +323,7 @@ void ai_MasterUpdate(AICHAR *c) {
   unsigned int sel;
   AISHARED region;
   int execute;
+  AIARG s1, s2; /* the chosen action's, from its decide to its execute */
 
   if (ai_WorksForMaster(c) && (c->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) == 0) {
     region = ai_SharedBegin(AI_PART_CHARS);
@@ -367,10 +368,10 @@ void ai_MasterUpdate(AICHAR *c) {
       ai_FillNearRing(c);
       sel = c->action;
       if (!c->heldRounds)
-        execute = ai_ChooseAction(c->id) && (c->action != sel || (ai_Actions[c->action].flags & 0x200));
+        execute = ai_ChooseAction(c->id, &s1, &s2) && (c->action != sel || (ai_Actions[c->action].flags & 0x200));
       /* ai_FeudRival stays the feud step's for the execute, as in the original */
       if (execute)
-        ai_ExecuteAction(c->id);
+        ai_ExecuteAction(c->id, &s1, &s2);
     }
     ai_SharedEnd(region);
     ai_FeudRival = 0;

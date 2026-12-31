@@ -742,8 +742,8 @@ int ai_ScatterShot(struct SHOTREC *shot, float sideSpread,
 #undef amt_GetKindLevel
 
 /* declared in other units' headers before (moved to the owner) */
-int ai_ChooseAction(int i);      /* 0x4957d0 */
-int ai_ExecuteAction(int i);     /* 0x495ce0 */
+int ai_ChooseAction(int i, AIARG *s1, AIARG *s2);  /* 0x4957d0 */
+int ai_ExecuteAction(int i, AIARG *s1, AIARG *s2); /* 0x495ce0 */
 void ai_FillNearRing(AICHAR *c); /* 0x4a3af0 */
 
 #endif

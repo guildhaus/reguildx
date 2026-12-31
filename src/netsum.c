@@ -231,16 +231,6 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
 
 /* ---- the entries ---------------------------------------------------------------------------------------------- */
 
-static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg, const char *ref2, const char *arg2,
-                   const char *fvalue, const AIARG *a) {
-  ns_Uint(r, kind, a->kind);
-  ns_Int(r, ref, a->kind == 0xc ? 0 : a->ref); /* kind 0xc: a pointer (plot) */
-  ns_Uint(r, arg, a->arg);
-  ns_Int(r, ref2, a->ref2);
-  ns_Int(r, arg2, a->arg2);
-  ns_Float(r, fvalue, -1, a->fvalue);
-}
-
 /* NS_CHF_STAFF: the round's "staff checked" of a master and his workers (ai.c ai_CheckFreeStaff, ai_SendFreeSpies; a
    crime master's ai_CheckFreeThieves, ai_SendFreeThieves), alike where the master runs on every machine.
    NS_CHF_MASTER: the round's bits of a master's AI, alike there too */
@@ -382,8 +372,6 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "currentDesire", c->currentDesire);
   ns_Uint(r, "prevAction", c->prevAction);
   ns_Uint(r, "action", c->action);
-  ns_Arg(r, "arg1.kind", "arg1.ref", "arg1.arg", "arg1.ref2", "arg1.arg2", "arg1.fvalue", &c->arg1);
-  ns_Arg(r, "arg2.kind", "arg2.ref", "arg2.arg", "arg2.ref2", "arg2.arg2", "arg2.fvalue", &c->arg2);
   ns_Int(r, "feudStartMemory", c->feudStartMemory);
   ns_Uint(r, "feudStep", c->feudStep);
   ns_Uint(r, "feudLength", c->feudLength);

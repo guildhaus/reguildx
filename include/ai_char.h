@@ -5,21 +5,25 @@
 #include "ai_bld.h"   /* AIBLD */
 #include "ai_types.h" /* HEEVENT */
 
-typedef struct
-    AIARG { /* 0x18 bytes, what a decide callback fills for its execute callback (am.h; AICHAR.arg1 / arg2) */
-  unsigned char kind; /* 0x00 */
-  char pad01[3];
-  union {
-    int ref; /* 0x04, what the kind refers to: a building id, an item, a character's netId (kind 7) */
-    struct D3OBJECT
-        *plot; /* 0x04, kind 0xc: the building site object (ai_PickBuildSite) */
-  };
-  unsigned int
-      arg; /* 0x08, a second value of the kind: a count (kind 7 at 0x4a8ad0: 1..5), -1 = none */
-  int ref2; /* 0x0c, a second reference: a character's netId (the helper at 0x4ab3e0, the sender msg.fromId) */
-  int arg2; /* 0x10, a third value of the kind, passed on in the action's message (msg.arg[3] at 0x48ff40): a count (0x4a9030: graves), a step */
-  float
-      fvalue; /* 0x14, a float value of the kind: the share 0..1 of a money amount to use (0x4a.. callbacks scale by it), a weight factor, a count */
+/* a site to build on, the town scene's build site object's place and angles taken when the decide picks it
+   (ai_CanBuildType, ai_PickBuildSite) */
+typedef struct AISITE {
+  D3VECTOR4 pos; /* ai_ObjectPosition */
+  float rot[3];  /* ai_ObjectAngle: [1] the turn */
+} AISITE;
+
+/* what a decide callback fills for its execute callback (am.h): ai_ChooseAction hands the chosen action's two to
+   ai_ExecuteAction in the same call, so no record keeps them */
+typedef struct AIARG {
+  unsigned char kind;
+  int ref;      /* what the kind refers to: a building id, an item, a character's netId (kind 7) */
+  unsigned int arg; /* a second value of the kind: a count (kind 7 at 0x4a8ad0: 1..5), -1 = none */
+  int ref2;     /* a second reference: a character's netId (the helper at 0x4ab3e0, the sender msg.fromId) */
+  int arg2;     /* a third value of the kind, passed on in the action's message (msg.arg[3] at 0x48ff40): a count
+                   (0x4a9030: graves), a step */
+  float fvalue; /* a float value of the kind: the share 0..1 of a money amount to use (0x4a.. callbacks scale by it),
+                   a weight factor, a count */
+  AISITE site;  /* kind 0xc: the site to build on (the original's D3OBJECT * in ref) */
 } AIARG;
 
 /* the player records (gm_PlayerRecords) and how a dynasty head's AICHAR.familyId names its own: AI_PLAYER_RECORD set,
@@ -246,9 +250,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char prevAction; /* 0x131, the previous action */
   unsigned char action;     /* 0x132, the current action */
   char pad133;
-  AIARG
-  arg1; /* 0x134, what the current action's decide callback filled (am.h) */
-  AIARG arg2;          /* 0x14c */
+  char pad134[0x30]; /* 0x134, the original's two AIARG of the current action (ai_ChooseAction's now) */
   unsigned char professionTitle; /* 0x164, the profession's title 0 .. 0x5e (TXT_BERUFE_MAENNLICH + it;
                                     gm_TitleGroup gives its group of six), 0 "Kein Meistergrad" */
   unsigned char staffKind; /* 0x165, the kind of a worker (TXT_PERSONAL_MAENNLICH + it), as AIBLDPROTO.journeymanKind /

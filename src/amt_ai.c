@@ -594,7 +594,7 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
 }
 /* 0x4a5140: may character p build the building type s1->unk04 (s1 kind 5)? A type of class 2 must rank above
    the one it has (0x170) and pass 0x4f81c0 (2 or 4) for types 4..7; other types ask gm_MayTakeJob. With f, s2 becomes
-   the plot (kind 0xc) that 0x4a4e70 finds */
+   the site (kind 0xc) that 0x4a4e70 finds, its place and angles */
 
 int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
   ORDMSG q;
@@ -639,12 +639,13 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
   site = ai_PickBuildSite(p, s1->ref);
   if (site == 0)
     return 0;
-  s2->plot = site;
+  ai_ObjectPosition(&s2->site.pos.v, site);
+  ai_ObjectAngle(s2->site.rot, site);
   s2->kind = 0xc;
   s2->arg = 1;
   return 1;
 }
-/* 0x4a5320, amt_ExecGebaeudeBauen: builds the building type s1->unk04 (kind 5) on the plot s2->unk04 (kind 0xc):
+/* 0x4a5320, amt_ExecGebaeudeBauen: builds the building type s1->unk04 (kind 5) on the site s2->site (kind 0xc):
    finds its model group "gb_<NAME>" (with a "_A" variant), message 0xd with the price, place and group path */
 
 int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -652,7 +653,6 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   char name[0x104];
   char path[0x104];
   char found[0x100];
-  D3OBJECT *plot;
   int alt, ok;
 
   if (s1->kind != 5)
@@ -662,7 +662,6 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
-  plot = s2->plot;
   strcpy(name, "gb_");
   strcat(name, ai_BldProtos[s1->ref].name);
   strupr(name + 2);
@@ -696,8 +695,8 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.flags = 2;
   m.build.kind = s1->ref;
   m.build.cost = gm_BuildingKindCost(p, s1->ref);
-  ai_ObjectPosition(&m.build.pos.v, plot);
-  ai_ObjectAngle(m.build.rot, plot);
+  m.build.pos = s2->site.pos;
+  memcpy(m.build.rot, s2->site.rot, sizeof(m.build.rot));
   cm_SendLongMessage(&m);
   return 1;
 }
