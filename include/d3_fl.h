@@ -330,6 +330,8 @@ void d3fl_MakeLight(D3FLMAP *map); /* 0x441860 */
 
 /* declared in other units' headers before (moved to the owner) */
 void d3fl_MakeDivide(D3FLMAP *map);  /* 0x441300 */
+/* the divide maps alone, which the simulation's ground heights read (map_Pick) */
+void d3fl_Divide(D3FLMAP *map);
 void d3fl_SetShift(D3FLMAP *map, unsigned char shift,
                    char light);                               /* 0x446dc0 */
 void d3fl_Exit(void);                                         /* 0x43fed0 */

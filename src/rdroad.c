@@ -181,8 +181,12 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
       }
     }
   }
+  /* the port's: the divide maps at once on every machine, as the types: the walks' ground heights read them
+     (map_Pick). The TL left the whole division to a later game frame (tl:0x4ab746; ai_GameFrame tl:0x57f686), at
+     each machine's own tick and not at all with the town put away (flag 2), so that the walkers near the road
+     stood at other heights on another machine; the frame still rebuilds the meshes */
+  d3fl_Divide(rd_Road.map);
   if ((d3_Scenes_afa5[0].sceneFlags & 2) == 0)
-    /* the TL leaves the division to the game frame (tl:0x4ab746; ai_GameFrame tl:0x57f686) */
     init_TerrainDivide = 1;
   return 1;
 }

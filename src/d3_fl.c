@@ -286,20 +286,21 @@ char d3fl_SameType(D3FLMAP *map, int x, int y, int n) {
     }
   return 1;
 }
-/* tl:0x434e90, the divide maps: per map quad, which diagonal splits it (bit 7) and whether all its
-   corners have the same tile type (bit 6); then the height range of each tile.
+/* tl:0x434e90's first half, the divide maps: per map quad, which diagonal splits it (bit 7) and whether all its
+   corners have the same tile type (bit 6), the shore's diagonals (d3fl_PrepareWater) and, at level 0, the diagonal
+   between two tile types (the first loop of tl:0x435210). map_Pick takes a ground height of the simulation from
+   them, so that a change of the types redivides them at once on every machine (rd_BuildRoad); the meshes follow in
+   a frame (d3fl_MakeDivide).
    The level loop's divide store after d3fl_SameType (tl:0x43505a) takes the image's registers once the level-0
    pass counts its columns with j (round 18; with x: the other order, 28 bytes) */
 
-void d3fl_MakeDivide(D3FLMAP *map) {
+void d3fl_Divide(D3FLMAP *map) {
   unsigned char step[3] = {1, 2, 4};
   unsigned int mask = map->mask;
   int size = map->size;
-  int x, y, l, s, n, i, j;
+  int x, y, l, s, n, j;
   unsigned int x1, y1;
   unsigned char *h;
-  unsigned char mn, mx, v;
-  int k;
 
   n = size;
   /* the level-0 pass counts its columns with j, not x (round 18, climb.py: ours; with x 28 bytes of the level
@@ -334,6 +335,24 @@ void d3fl_MakeDivide(D3FLMAP *map) {
     }
   }
   d3fl_PrepareWater(map);
+  for (y = 0; y < map->size - 1; y++)
+    for (x = 0; x < map->size - 1; x++) {
+      if (map->types[y * map->size + x] != map->types[(y + 1) * map->size + x + 1])
+        map->divide[0][y * map->size + x] |= 0x80;
+      else if (map->types[y * map->size + x + 1] != map->types[(y + 1) * map->size + x])
+        map->divide[0][y * map->size + x] &= 0x7f;
+    }
+}
+/* tl:0x434e90, the divide maps (d3fl_Divide), the height range of each tile and the tiles' layers and meshes */
+
+void d3fl_MakeDivide(D3FLMAP *map) {
+  unsigned int mask = map->mask;
+  int x, y, l, i, j;
+  unsigned int x1;
+  unsigned char mn, mx, v;
+  int k;
+
+  d3fl_Divide(map);
   for (y = 0; y < 8; y++)
     for (x = 0; x < 8; x++) {
       mx = 0;
@@ -367,8 +386,8 @@ void d3fl_MakeDivide(D3FLMAP *map) {
   d3fl_Inflate(map);
   map->dirty = 1;
 }
-/* tl:0x435210, builds every tile's type layers (the inputs of d3fl_Inflate's meshes): bit 7 of the level-0 divide
-   map from the types at the cell's corners, then per tile the set of base types (mode 1) whose blend cells can be
+/* tl:0x435210, builds every tile's type layers (the inputs of d3fl_Inflate's meshes; its first loop, the level-0
+   divide map's diagonals from the types at the cell's corners, is d3fl_Divide's): per tile the set of base types (mode 1) whose blend cells can be
    drawn opaque at the least overdraw (the mask search), and per type the vertices (map index, alpha in the top
    byte; random texture coordinates inside the tile, "d3fl:TexUVs") and triangles of its cells: the cells with that
    type at all four corners (unique) and those with it at one to three corners (blend). blendVerts is freed
@@ -426,13 +445,6 @@ void d3fl_BuildLayers(D3FLMAP *map) {
   int nunique, nblend, nv, n, nb, nbv, xlim, ylim, bxlim, bylim, v00, v01, v10, v11;
   float ju, jv, jbu, jbv;
 
-  for (ty = 0; ty < map->size - 1; ty++)
-    for (tx = 0; tx < map->size - 1; tx++) {
-      if (map->types[ty * map->size + tx] != map->types[(ty + 1) * map->size + tx + 1])
-        map->divide[0][ty * map->size + tx] |= 0x80;
-      else if (map->types[ty * map->size + tx + 1] != map->types[(ty + 1) * map->size + tx])
-        map->divide[0][ty * map->size + tx] &= 0x7f;
-    }
   mat = mem_Alloc(map->n * map->n, "d3fl:MaterialSubMap");
   ovr = mem_Alloc(map->n * map->n, "d3fl:OverDrawSubMap");
   best = mem_Alloc(map->n * map->n, "d3fl:BestOverDrawSubMap");
