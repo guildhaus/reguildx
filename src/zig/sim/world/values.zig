@@ -326,6 +326,7 @@ pub const HistoryCommand = enum(u8) {
     participation = c.HST_PARTICIPATION,
     remote_trade_raider = c.HST_REMOTE_TRADE_RAIDER,
     plague = c.HST_PLAGUE,
+    uprising = c.HST_UPRISING,
 };
 
 /// One of the order flags of the work settings that the master letter's checkboxes set (AIWORKSET.flags).

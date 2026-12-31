@@ -22,7 +22,7 @@
 //! class's building and one that has it.
 //! history: the yearly history's text command (World.runHistory), which a run's history texts may never hold; its
 //! events (the conversion 0x81, the delay 0x80, the exam offer 0x7f, the donation 0x54, the investment 0x55, the
-//! robber knights 0x51, the plague 0x59) are shared kinds.
+//! robber knights 0x51, the plague 0x59, the uprising 0x7d) are shared kinds.
 //! peace: the player's quarrels end (World.endQuarrels), so that a computer's insult the run may bring before the
 //! player's own insult does not take its order from the panel (ord.c ord_BlackmailContactOrder: not in a quarrel).
 //! money: the player's money (World.money), the difference entering or leaving the game (World.moveMoney), so that a
@@ -321,6 +321,7 @@ test "encode and decode: a round trip" {
         .{ .history = .participation },
         .{ .history = .remote_trade_raider },
         .{ .history = .plague },
+        .{ .history = .uprising },
         .peace,
         .{ .money = .{ .units = 0 } },
         .{ .money = .{ .units = std.math.maxInt(u31) } },

@@ -62,7 +62,8 @@ and DEATH, whose mode plays on as the insured, picks the heir in the family tree
 CANNON fires a ball that every machine flies and lands. OPINION sets a building's workers' opinion of the player; the
 checks DAMAGED (a riot's damage) and STAYED (the round's quit roll) send nothing. SERMON has the player's church preach
 against a character, and the check PREACHED sees the others' opinion of him fall (tests/testplay/sermon.txt).
-HISTORY 21 and 25 bring the robber knights 0x51 and the plague 0x59 (tests/testplay/disasters.txt).
+HISTORY 21, 25 and 2 bring the robber knights 0x51, the plague 0x59 and the uprising 0x7d
+(tests/testplay/disasters.txt).
 tests/testplay/load.txt is the test player of the game loaded from the scripted run's quicksave (a save in a party's
 run, below).
 

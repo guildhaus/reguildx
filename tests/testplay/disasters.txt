@@ -1,6 +1,8 @@
-# the test player of player 0 brings the history's robber knights (21, the event 0x51 for three rounds) and plague (25,
-# the event 0x59 and its carriers) on every machine, events no scripted run's history text holds
+# the test player of player 0 brings the history's robber knights (21, the event 0x51 for three rounds), plague (25, the
+# event 0x59, its carriers and each human's reaper 0x78) and uprising (2, the event 0x7d) on every machine, events no
+# scripted run's history text holds
 # zig build netsim -- --minutes 1700 --testplayer 0=../../tests/testplay/disasters.txt MO_MONEY
 # (paths from the run directory zig-out/run)
 year 0 08:02 HISTORY 21 expect applied
 year 0 08:04 HISTORY 25 expect applied
+year 0 08:06 HISTORY 2 expect applied
