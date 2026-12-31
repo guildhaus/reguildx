@@ -100,6 +100,9 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
         return 0;
       if (he_BuildingMarks(bld, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
         return 0;
+      /* the port's: the kind, which ai_CanBuildType asks first; @original set the type and count only, so its master
+         never upgraded his building (as the builder's well, ai_DecideMasterBuilder) */
+      s2.kind = 5;
       s2.ref = t + 1;
       s2.arg = 1;
       s1.kind = 4;
@@ -656,6 +659,8 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if ((unsigned char)ai_BldProtos[bl->type].level >= 3 || he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
       return 0;
     t = bl->type + 1;
+    /* the port's: the kind, as ai_DecideBuildDomizil */
+    L.s2.kind = 5;
     L.s2.ref = t;
     L.s2.arg = 1;
     L.s1.kind = 4;
