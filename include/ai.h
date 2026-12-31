@@ -241,8 +241,8 @@ void ai_ResetJob(AICHAR *c);       /* 0x47e940 */
 /* 0x47e990 for every master, the port's: the masters of the owned businesses, which run on every machine, in the
    masters' shared region at the minute's message point (cm.c cm_ExTime) */
 void ai_RunSharedMasters(void);
-int ai_MasterShared(const AICHAR *c);
-int ai_BuildingMastersShared(const AIBLD *b);
+int ai_MasterRuns(const AICHAR *c);
+int ai_BuildingRunsMasters(const AIBLD *b);
 /* the production settings (lcmap.c, ai_bld.h AIPRODSETTING) */
 AIPRODSETTING *ai_FindSetting(int id);                               /* 0x5a84b0 */
 void *ai_ProdSetting(AIBLD *bld);                                /* 0x5a8560 */

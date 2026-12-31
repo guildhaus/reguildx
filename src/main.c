@@ -3692,8 +3692,8 @@ void main_EndRound(void) {
   for (k = 0; k < 0x300; k++) {
     if (ai_Chars[k].id != 0xffff) {
       ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
-      /* the port's: every master of an owned business (ai.c ai_MasterShared), as it runs on every machine */
-      if (ai_MasterShared(&ai_Chars[k]))
+      /* the port's: every master of an owned business (ai.c ai_MasterRuns), as it runs on every machine */
+      if (ai_MasterRuns(&ai_Chars[k]))
         ai_Chars[k].budget = ai_Chars[k].workplace->budget;
     }
   }

@@ -176,7 +176,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 
 - **The character pass** (ai.c `ai_MasterUpdate`) runs in the characters' region on every machine. The events,
   deaths and grave orders it creates apply in place; its cannon balls start in place (the cannon balls, below).
-- **The masters** of an owned business, a computer's or a human's (`ai_BuildingMastersShared`), run in the masters'
+- **The masters** of an owned business, a computer's or a human's (`ai_BuildingRunsMasters`), run in the masters'
   region at the minute's start. What they make (job orders' events, hires, buys, repairs, room moves, the workers'
   leaves and lazing, the money moves) applies in place. Where the original read the local player they read the home's
   human, and a human owner's production setting where it tested the owner's kind. Each master starts from empty work

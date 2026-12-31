@@ -453,18 +453,18 @@ void ai_ResetJob(AICHAR *c) {
   }
 }
 /* the port's: an owned business, whose masters run on every machine (ai_RunSharedMasters). The original ran a
-   master on the machine of its owner's netId share (0x47e8b0, ai_IsLocalJob) */
-int ai_BuildingMastersShared(const AIBLD *b) { return b != 0 && b->owner != 0xffff; }
+   master on the machine of its owner's netId share and an unowned building's on none (0x47e8b0, ai_IsLocalJob) */
+int ai_BuildingRunsMasters(const AIBLD *b) { return b != 0 && b->owner != 0xffff; }
 
 /* the original's test of the owner's kind 6 (AICHAR_PLAYER) in a master's step, true on the owner's machine alone,
    where the original ran a human's master as the owner's netId share fell (0x47e8b0): the master follows the human's
    production setting (lcmap.c ai_DrawSettingGood, ai_SettingFactor) on every machine */
 static int ai_HumanBusiness(const AICHAR *ch) { return AICHAR_IS_HUMAN(ai_Chars[ch->workplace->owner].kind); }
 
-int ai_MasterShared(const AICHAR *c) {
+int ai_MasterRuns(const AICHAR *c) {
   if ((c->kind != AICHAR_FOREMAN && c->kind != AICHAR_MASTER) || c->professionTitle == 0)
     return 0;
-  return ai_BuildingMastersShared(c->workplace);
+  return ai_BuildingRunsMasters(c->workplace);
 }
 
 static int ai_MasterDue(const AICHAR *c) {
@@ -476,7 +476,7 @@ static void ai_EvaluateMaster(AICHAR *c);
 
 /* 0x47e990's gate, the original's per character after the events (ai_RunMasterEvaluation): a master from 6:30 on
    whose flags1b4 has AI_WORK_ORDER_ACTIVE, of a job on this machine (0x47e8b0). The port's: the masters of the owned
-   businesses (ai_BuildingMastersShared), in the masters' shared region (aishared.h) at the minute's message point
+   businesses (ai_BuildingRunsMasters), in the masters' shared region (aishared.h) at the minute's message point
    before the events run (cm.c cm_ExTime): a master reads his business's errands (he_errand.h, one record on every
    machine) as the last minute's events left them */
 
@@ -487,7 +487,7 @@ void ai_RunSharedMasters(void) {
   ai_TradeMsgCount = 0;
   region = ai_SharedBegin(AI_PART_MASTERS);
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++) {
-    if (c->id != 0xffff && ai_MasterDue(c) && ai_MasterShared(c)) {
+    if (c->id != 0xffff && ai_MasterDue(c) && ai_MasterRuns(c)) {
       /* the port's: the production choice scans the entries in a random order of all 32 places, as many as the
          count (0x47f1be: perm[i] for i below ai_NEntries_pt7), so it reads places past the count, which the master
          evaluated before left: another workshop's goods, chosen as this one's product. The masters before differ
@@ -5060,7 +5060,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
   }
 }
 /* 0x48a380, the unload order of the stolen goods carts of a master's building. The port's: a master of an owned
-   business (ai_MasterShared) orders in the masters' shared region on every machine, the order applied in place;
+   business (ai_MasterRuns) orders in the masters' shared region on every machine, the order applied in place;
    the original's gate was its job's machine (0x47e8b0) */
 
 void ai_UnloadCarts(AICHAR *ch) {
@@ -5068,7 +5068,7 @@ void ai_UnloadCarts(AICHAR *ch) {
   int id, fill;
   AISHARED region;
 
-  if (ai_MasterShared(ch) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
+  if (ai_MasterRuns(ch) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
     region = ai_SharedBegin(AI_PART_MASTERS);
     for (car = gm_Query(AI_BLD_OBJECTS(ch->workplace), 3, 6, 4, 0x1d, 3, ch->workplace->owner);
          car; car = gm_QueryNext()) {

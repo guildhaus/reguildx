@@ -3764,7 +3764,7 @@ void he_CharacterBehavior(HEEVENT *ev, D3VECTOR *pos) {
 }
 /* the port's: a worker an accident or illness takes from his job leaves it by the message 0x47 (cm_ExChangePlayerHe),
    which every machine applies, where one machine rolls it (a graveyard's, he_grave.c), as the job of a business whose
-   masters run on every machine is alike everywhere (ai.c ai_BuildingMastersShared); the original left it in place on
+   masters run on every machine is alike everywhere (ai.c ai_BuildingRunsMasters); the original left it in place on
    its machine. The town's simulations and the plague run in the events' region on every machine, and there the leave
    is in place */
 static void he_LeaveJob(AICHAR *c) {
