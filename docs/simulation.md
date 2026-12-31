@@ -100,8 +100,9 @@ on a machine that never loaded the scene; the machine that shows the building sh
 - The display's actions on the body (scripts that are not shared, `ch_Display`) go to its presentation queue
   (`CHARACTER.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
   its actions are dropped and the body's animation, sitting, hand objects, flags and walk state are as they were
-  before it began. The shared code and the saves see the body without it (`ch_SharedFlags`, `ch_SharedRightHand`);
-  the display's scripts wait for both queues (`ch_Busy`).
+  before it began, but for a hand object the shared code changed meanwhile (a weapon lost in a fight, ch.c
+  `ch_SetHandObject`): that one stays. The shared code and the saves see the body without it (`ch_SharedFlags`,
+  `ch_SharedRightHand`); the display's scripts wait for both queues (`ch_Busy`).
 - The presentation's actions and those of the characters the display creates (`CHARACTER.local`) come from a pool of
   their own (`ch_PresQueue`), not the shared queue's.
 

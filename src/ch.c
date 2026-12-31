@@ -38,8 +38,8 @@
 
 int ch_LastUpdate = -1; /* 0x5f1224 */
 char ch_ShadowEnabled = 1; /* 0x5f122c */
-char ch_StepSample[0x60] =
-    "normal_s"; /* 0x5f1230, the step sound sample name (a buffer: chc.c SetCharacterStepSample and lc.c strcpy into it) */
+/* 0x5f1230, the step sound sample name (a buffer: chc.c SetCharacterStepSample and lc.c strcpy into it) */
+char ch_StepSample[0x60] = "normal_s";
 float cm_SpeedFactor = 1.0f; /* 0x5f1290, 1.0 */
 /* the port's: the original's cutscene set cm_SpeedFactor to 0.6 on the machines that show it, which slowed every
    walk there, the town's too; the town's walks are every machine's (docs/simulation.md, the fixed sim tick), so the
@@ -2247,6 +2247,9 @@ void ch_ShowFadeIn(CHARACTER *ch) {
   ch_SetFlag(ch, CH_FADING, 1);
 }
 
+/* the body whose presentation's action runs: its hand objects are the presentation's */
+static CHARACTER *ch_PresRunning;
+
 /* drops the presentation's actions and, when one ran, what it did to the body's animation and to the flags and walk
    state the shared code reads: the body is as it is where its building is not shown */
 static void ch_PresStop(CHARACTER *ch) {
@@ -2271,6 +2274,7 @@ static void ch_PresStop(CHARACTER *ch) {
   }
   ch_ReleaseSit(ch);
   ch->flags = ch_SharedFlags(ch);
+  ch->presOn = 0;
   /* the hand objects the presentation took or dropped (ch_ActTakingObject), which a shared drop reads */
   for (i = 0; i < 3; i++) {
     hand = *ch_Hand(ch, i);
@@ -2282,12 +2286,12 @@ static void ch_PresStop(CHARACTER *ch) {
   ch->pathState = ch->presSaved.pathState;
   ch->speedScale = ch->presSaved.speedScale;
   memcpy(ch->contacts, ch->presSaved.contacts, sizeof ch->contacts);
-  ch->presOn = 0;
 }
 
 /* the presentation's next action, once the body rests from its shared ones; dropped when the body left its scene */
 static void ch_UpdatePres(CHARACTER *ch) {
   CHACTION *a = ch->pres;
+  CHARACTER *prev;
   D3OBJECT *hand;
   int i;
 
@@ -2310,7 +2314,10 @@ static void ch_UpdatePres(CHARACTER *ch) {
     }
     ch->presOn = 1;
   }
+  prev = ch_PresRunning;
+  ch_PresRunning = ch;
   ch_RunAction(ch, a);
+  ch_PresRunning = prev;
 }
 
 /* the shared queue is done: the parked walks in the body's scene are shown on it, the others dropped */
@@ -3298,6 +3305,10 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     slot = &ch->rightHand;
   else if (hand == 3)
     slot = &ch->headObject;
+  /* a shared change while the presentation runs on the body is the hand its end restores and the shared code reads
+     (ch_SharedRightHand), as on a machine that does not show the body's building */
+  if (slot && ch->presOn && ch_PresRunning != ch && !ch_Display())
+    strncpy(ch->presSaved.hands[hand - 1], name ? name : "", sizeof ch->presSaved.hands[hand - 1] - 1);
   if (name) {
     cur = d3_CurrentScene;
     d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
