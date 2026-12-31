@@ -1063,6 +1063,16 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(alchemistStudy.id);
     HE_TAKE(alchemistStudy.start);
     break;
+  case HE_EVT_RAUBRITTER:
+    ev->robberKnights.runs = msg->countdownRuns;
+    break;
+  case HE_EVT_BETEILIGUNG:
+    ev->investmentReturn.wait = msg->investment.wait;
+    ev->investmentReturn.stake = (unsigned)msg->investment.amount;
+    break;
+  case HE_EVT_PEST:
+    HE_TAKE(plague.left);
+    break;
   case HE_STAMMTISCH:
     HE_TAKE(innMeeting.inn);
     break;
@@ -1144,6 +1154,13 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
   case HE_MAUER_BAUEN:
   case HE_MISSION_SUPERVISOR:
   case HE_MISSION_DONE_MSG:
+  case HE_EVT_KOMMENTARE:
+  case HE_EVT_STADTFEST:
+  case HE_EVT_SPENDE:
+  case HE_EVT_BETEILIGUNG_MSG:
+  case HE_EVT_SOELDNER_PLUENDERN:
+  case HE_EVT_SOELDNER_MARODIEREN:
+  case HE_ESKORTE_VERHINDERN:
     break;
   default:
     memcpy(ev->tail, msg->arg, sizeof(ev->tail));

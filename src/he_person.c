@@ -2659,22 +2659,19 @@ void he_RunRobberKnights(HEEVENT *e) {
   if (e->stage != -2) {
     if (e->stage != 0)
       return;
-    if (c->countdownRuns > 0) {
-      c->countdownRuns--;
+    if (c->robberKnights.runs > 0) {
+      c->robberKnights.runs--;
       return;
     }
   }
   he_FreeEvent(e);
 }
 /* 0x548330, the alloc handler of the history comment event 0x52 (the KOMMENTARE text command, ai_CommandComments,
-   posts the message): the end clock is one day (0x18 hours) ahead and the entry index the message carries is kept
-   with its successor (entry + 1) */
+   posts the message): the end clock is one day (0x18 hours) ahead. The original also kept the entry index the
+   message carries with its successor (entry + 1), which nothing reads */
 
 void he_AllocComment(HEEVENT *e) {
-  HEEVENT *c = e;
-
   e->end = ai_Clock;
-  c->commentNext = c->commentEntry + 1;
   gm_AddTime(&e->end, 0x18, 0, 0);
 }
 /* 0x548380, the run handler of the history comment event 0x52 (he_AllocComment): it frees the record in the
@@ -2685,13 +2682,11 @@ void he_RunComment(HEEVENT *e) {
   if (e->stage == -2 || e->stage == 0)
     he_FreeEvent(e);
 }
-/* 0x5483a0, the alloc handler of the character payouts event 0x53 (he_RunTownFestival): the word +0xb0 is -1, the
-   end clock is the start clock with 2 .. 5 hours added, the stage is 0 */
+/* 0x5483a0, the alloc handler of the character payouts event 0x53 (he_RunTownFestival): the
+   end clock is the start clock with 2 .. 5 hours added, the stage is 0. The original also set the word +0xb0 to -1,
+   which nothing reads */
 
 void he_AllocTownFestival(HEEVENT *e) {
-  HEEVENT *f = e;
-
-  f->festPayoutBld = -1;
   e->end = e->start;
   e->end.hour += (short)util_Random(4) + 2;
   e->stage = 0;
@@ -2760,7 +2755,7 @@ void he_RunTownFestival(HEEVENT *ev) {
 /* the investment offer's time to answer (the original's due clock, its start + 3 hours) */
 #define HE_INVESTMENT_ASK_HOURS 3
 /* the investment's return 0x56 message's AIMSG.investment.wait: the runs it waits before it pays
-   (HEEVENT.investmentWait) */
+   (HEEVENT.investmentReturn.wait) */
 #define HE_INVESTMENT_RETURN_WAIT 4
 
 /* the window of the donation 0x54 (he.h HEWINDOW): the news 0x10b1 with the character and the fee */
@@ -2819,7 +2814,7 @@ static void he_InvestmentOfferWindow(HEEVENT *e) {
     return;
   d2_SetForm(he_View(e)->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_H2_BETEILIGUNG, e->charId, e->investmentFee);
+  io_PrintText(TXT_H2_BETEILIGUNG, e->charId, e->investmentOffer.fee);
 }
 /* 0x548790, a Ghidra miss: the run handler of the investment offer event 0x55 (the BETEILIGUNG text command, hst.c
    ai_CommandParticipation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
@@ -2842,18 +2837,18 @@ void he_RunInvestmentOffer(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    e->investmentFee = (int)(gm_GetWorth(e->charId) * HE_INVESTMENT_SHARE);
+    e->investmentOffer.fee = (int)(gm_GetWorth(e->charId) * HE_INVESTMENT_SHARE);
     he_AskQuestion(e, HE_INVESTMENT_ASK_HOURS);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoodsUnchecked(ai_TownChar->netId, c->netId, ai_TownSlot, e->investmentFee);
+    cm_SendMoveGoodsUnchecked(ai_TownChar->netId, c->netId, ai_TownSlot, e->investmentOffer.fee);
     memset(&m, 0, sizeof(m));
     m.type = HE_EVT_BETEILIGUNG;
     m.fromId = -1;
     m.to = c->netId;
     m.flags = 0x11;
     m.investment.wait = HE_INVESTMENT_RETURN_WAIT;
-    m.investment.amount = e->investmentFee;
+    m.investment.amount = e->investmentOffer.fee;
     cm_SendLongMessage(&m);
     break;
   }
@@ -2884,21 +2879,21 @@ void he_RunInvestmentReturn(HEEVENT *e) {
   }
   if (e->stage != 0)
     return;
-  if (p->investmentWait > 0) {
-    p->investmentWait--;
+  if (p->investmentReturn.wait > 0) {
+    p->investmentReturn.wait--;
     return;
   }
   r = util_Random(0x100);
   if (r < ai_Chars[e->charId].skills[AI_SKILL_NEGOTIATION] * 0.5 + 64.0) {
-    txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->investmentStake * 2);
+    txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->investmentReturn.stake * 2);
     he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->charId].netId, -1, ai_TownSlot,
-                     p->investmentStake * 2);
+                     p->investmentReturn.stake * 2);
   } else {
-    txt_Format(text, TXT_H2_BETEILIGUNG + 2, (int)(p->investmentStake * 0.5f));
+    txt_Format(text, TXT_H2_BETEILIGUNG + 2, (int)(p->investmentReturn.stake * 0.5f));
     he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->charId].netId, -1, ai_TownSlot,
-                     (int)(p->investmentStake * 0.5f));
+                     (int)(p->investmentReturn.stake * 0.5f));
   }
   he_FreeEvent(e);
 }
@@ -3482,15 +3477,15 @@ void he_BeginPlague(HEEVENT *e) {
   do {
     b = &ai_Buildings[i];
     if (ai_BTypesPtr[b->type].kind == gt_KIRCHE) {
-      p->plagueWalk = util_Random(0x100);
-      p->plagueStep = ai_RandomStrides[util_Random(0x10)];
+      p->plague.walk = util_Random(0x100);
+      p->plague.step = ai_RandomStrides[util_Random(0x10)];
       D3_ZERO(&msg, sizeof(msg));
       msg.plague.bld = b->id;
       msg.plague.target = b->id;
       msg.plague.next = -1;
-      msg.plague.walk = p->plagueWalk;
-      msg.plague.step = p->plagueStep;
-      msg.plague.left = p->plagueLeft;
+      msg.plague.walk = p->plague.walk;
+      msg.plague.step = p->plague.step;
+      msg.plague.left = p->plague.left;
       msg.fromId = -1;
       msg.type = HE_SENSENMANN;
       msg.flags = 9;
@@ -3502,9 +3497,9 @@ void he_BeginPlague(HEEVENT *e) {
         }
       }
       for (i = 0; i < HE_PLAGUE_CARRIERS; i++)
-        p->plagueCarriers[i] =
+        p->plague.carriers[i] =
             he_SpawnedCarrier(cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST"));
-      p->plagueHome = b->id;
+      p->plague.home = b->id;
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(0, e);
       ai_PlagueNews();
@@ -3567,7 +3562,7 @@ void he_RunPlague(HEEVENT *e) {
   char text[0x200];
 
   if (e->stage == -1 || e->stage == -2) {
-    carrier = p->plagueCarriers;
+    carrier = p->plague.carriers;
     for (i = 4; i != 0; i--) {
       c = gm_FindChar(*carrier);
       if (c != 0) {
@@ -3590,7 +3585,7 @@ void he_RunPlague(HEEVENT *e) {
     break;
   case 1:
     n = 0x100;
-    k = p->plagueWalk;
+    k = p->plague.walk;
     do {
       o = &ai_Buildings[k];
       hi = 0;
@@ -3604,9 +3599,9 @@ void he_RunPlague(HEEVENT *e) {
         break;
       o = 0;
       n--;
-      k = (k + p->plagueStep) % 0x100;
+      k = (k + p->plague.step) % 0x100;
     } while (n != 0);
-    p->plagueWalk = (p->plagueStep + k) % 0x100;
+    p->plague.walk = (p->plague.step + k) % 0x100;
     if (o == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
@@ -3614,7 +3609,7 @@ void he_RunPlague(HEEVENT *e) {
     }
     txt_Format(text, (intptr_t)"EvtPest: next target = %G", o);
     n = 0;
-    carrier = p->plagueCarriers;
+    carrier = p->plague.carriers;
     for (i = 4; i != 0; i--) {
       c = gm_FindChar(*carrier);
       if (c != 0) {
@@ -3625,18 +3620,18 @@ void he_RunPlague(HEEVENT *e) {
       carrier++;
     }
     gm_AddTime(&e->end, 0, n > 0 ? 5 : 0x14, 0);
-    p->plagueTarget = o->id;
+    p->plague.target = o->id;
     he_View(e)->exSlot = cm_SendExSetHE(2, e);
     break;
   case 2:
-    gm_FindById(&o, 0, 0, p->plagueTarget);
+    gm_FindById(&o, 0, 0, p->plague.target);
     gm_AddTime(&e->end, 0, 5, 0);
     if (o == 0) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     for (i = 0; i < 4; i++) {
-      c = gm_FindChar(p->plagueCarriers[i]);
+      c = gm_FindChar(p->plague.carriers[i]);
       if (c != 0 && sv_IsAtDoor(c, o) == 0) {
         e->stage = 2;
         gm_AddTime(&e->end, 0, 5, 0);
@@ -3689,14 +3684,14 @@ void he_RunPlague(HEEVENT *e) {
           he_CharIllness(e, other, owner, o, 1, otherValue);
       }
     }
-    if (--p->plagueLeft <= 0) {
-      gm_FindById(&o, 0, 0, p->plagueHome);
+    if (--p->plague.left <= 0) {
+      gm_FindById(&o, 0, 0, p->plague.home);
       if (o == 0) {
         he_View(e)->exSlot = cm_SendExSetHE(-1, e);
         return;
       }
       n = 0;
-      carrier = p->plagueCarriers;
+      carrier = p->plague.carriers;
       for (i = 4; i != 0; i--) {
         c = gm_FindChar(*carrier);
         if (c != 0) {
@@ -3714,13 +3709,13 @@ void he_RunPlague(HEEVENT *e) {
     break;
   case 3:
     gm_AddTime(&e->end, 0, 5, 0);
-    gm_FindById(&o, 0, 0, p->plagueHome);
+    gm_FindById(&o, 0, 0, p->plague.home);
     if (o == 0) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     for (i = 0; i < 4; i++) {
-      c = gm_FindChar(p->plagueCarriers[i]);
+      c = gm_FindChar(p->plague.carriers[i]);
       if (c != 0 && sv_IsAtDoor(c, o) == 0) {
         e->stage = 3;
         gm_AddTime(&e->end, 0, 5, 0);

@@ -148,6 +148,10 @@ pub const Event = extern struct {
             kinds.pamphlet => "pamphlet",
             kinds.feast_invitation => "feast_invitation",
             kinds.feast => "feast",
+            kinds.robber_knights => "robber_knights",
+            kinds.investment_offer => "investment_offer",
+            kinds.investment_return => "investment_return",
+            kinds.plague => "plague",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -161,6 +165,12 @@ pub const Event = extern struct {
             kinds.wall,
             kinds.mission_check,
             kinds.mission_done_news,
+            kinds.comment,
+            kinds.town_festival,
+            kinds.donation,
+            kinds.mercenary_plunder,
+            kinds.mercenary_marauding,
+            kinds.prevent_escort,
             => null,
             else => "tail",
         };
@@ -241,6 +251,16 @@ pub const kinds = struct {
     pub const fire = 0x4e;
     pub const burning = 0x4f;
     pub const storm = 0x50;
+    pub const robber_knights = 0x51;
+    pub const comment = 0x52;
+    pub const town_festival = 0x53;
+    pub const donation = 0x54;
+    pub const investment_offer = 0x55;
+    pub const investment_return = 0x56;
+    pub const mercenary_plunder = 0x57;
+    pub const mercenary_marauding = 0x58;
+    pub const plague = 0x59;
+    pub const prevent_escort = 0x5a;
     pub const healing = 0x6c;
     pub const new_worker = 0x6e;
     pub const lover = 0x6f;
@@ -408,6 +428,10 @@ pub const KindData = extern union {
     pamphlet: Pamphlet,
     feast_invitation: FeastInvitation,
     feast: Feast,
+    robber_knights: RobberKnights,
+    investment_offer: InvestmentOffer,
+    investment_return: InvestmentReturn,
+    plague: Plague,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1569,4 +1593,43 @@ pub const Feast = extern struct {
     pad12: [2]u8,
     /// 1: the alloc handler sends the guests the invitation
     invite_guests: i32,
+};
+
+/// the robber knights' countdown (he_person.c he_RunRobberKnights)
+pub const RobberKnights = extern struct {
+    /// the runs left, counted down once per run; 0 frees the event
+    runs: u8,
+};
+
+/// the offer to invest in the town (he_person.c he_RunInvestmentOffer)
+pub const InvestmentOffer = extern struct {
+    pad00: [4]u8,
+    /// the sum the message box asks to invest (HE_INVESTMENT_SHARE of the character's worth), paid on yes
+    fee: i32,
+};
+
+/// an investment's return (he_person.c he_RunInvestmentReturn)
+pub const InvestmentReturn = extern struct {
+    /// the runs left before it pays, counted down
+    wait: u8,
+    pad01: [3]u8,
+    /// the sum invested: twice it or half of it is paid back
+    stake: u32,
+};
+
+/// the plague, carried from building to building (he_person.c he_RunPlague)
+pub const Plague = extern struct {
+    /// the targets left, counted down at every infected one
+    left: i32,
+    /// the walk over the 0x100 buildings: the index it is at
+    walk: i32,
+    /// the walk's step, a random ai_RandomStrides entry
+    step: i32,
+    pad0c: [4]u8,
+    /// the four carriers' netIds, -1 none
+    carriers: [4]i32,
+    /// the id of the building the carriers are sent to
+    target: i32,
+    /// the id of the start building, where they go back after each target
+    home: i32,
 };

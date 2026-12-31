@@ -1257,7 +1257,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     struct
     { /* the countdown message 0x51 (hst.c's FERNHANDEL_RAUBRITTER command,
          ai_CommandRemoteTradeRaider); the event keeps the words 0x54 further on
-         (HEEVENT.countdownRuns) */
+         (HEEVENT.robberKnights.runs) */
       unsigned char
           countdownRuns; /* 0x58, the runs the countdown event lasts */
       char
@@ -1456,8 +1456,8 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     struct
     { /* the investment's return 0x56 (he_RunInvestmentOffer posts it) */
       unsigned char
-          wait; /* 0x58, the runs it waits before it pays (HE_INVESTMENT_RETURN_WAIT; HEEVENT.investmentWait) */
-      int amount; /* 0x5c, the sum invested (HEEVENT.investmentStake) */
+          wait; /* 0x58, the runs it waits before it pays (HE_INVESTMENT_RETURN_WAIT; HEEVENT.investmentReturn.wait) */
+      int amount; /* 0x5c, the sum invested (HEEVENT.investmentReturn.stake) */
     } investment;
     struct
     { /* the AI message 0x6a he_RunTraining posts when a player's skill reaches a

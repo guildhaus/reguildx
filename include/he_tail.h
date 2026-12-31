@@ -135,39 +135,6 @@
     int geselleHired; /* +0x10, the port's: the netId of the journeyman its hire made (cm_SendHire, in place),
                          -1 none; the original kept the hire's cm slot, which differs between machines */
   };
-  struct { /* of the investment offer 0x55 (the BETEILIGUNG text command; he_RunInvestmentOffer) */
-    char investmentPad00[0x4];
-    int investmentFee; /* +0x04, the sum the message box asks to invest (5% of the character's worth,
-                          HE_INVESTMENT_SHARE, TXT_H2_BETEILIGUNG), paid on yes */
-  };
-  struct
-  { /* of the investment's return 0x56 (its init 0x5482c0, run handler he_RunInvestmentReturn) */
-    unsigned char
-        investmentWait; /* +0x00, the runs left before it pays, counted down */
-    char investmentPad01[3];
-    unsigned int
-        investmentStake; /* +0x04, the sum invested: twice it or half of it is paid back */
-  };
-  struct
-  { /* of the countdown event 0x51 (its init he_AllocNextDay, run
-       handler he_RunRobberKnights): counted down once per run, 0 frees the event */
-    unsigned char
-        countdownRuns; /* +0x00, the runs left (the message's first word) */
-  };
-  struct
-  { /* of the history comment event 0x52 (the KOMMENTARE text
-       command ai_CommandComments posts message 0x52; its init he_AllocComment, run
-       handler 0x548380) */
-    int commentEntry; /* +0x00, the index into the history list (AIMSG.arg[0]) */
-    int commentNext;  /* +0x04, the next index (entry + 1) */
-  };
-  struct
-  { /* of the festival payouts event 0x53 (the FEST text command
-       posts message 0x53; its init he_AllocTownFestival, run handler he_RunTownFestival) */
-    char festPayoutPad00[0x4];
-    int festPayoutBld; /* +0x04, -1 at the init (reasoned: no building; the run handler picks one per
-                      character and keeps no event-level word, so nothing reads it back) */
-  };
   struct { /* of the offspring event (its run handler he_RunOffspring) */
     float
         offspringProgress; /* +0x00, stage 0: the chance built up run by run; stage 1: the runs waited (to 3) */
@@ -243,18 +210,6 @@
     int darkCornerLoot; /* +0x14, the loot level 0 .. 3, 0 at the start */
     int darkCornerCursor; /* +0x18, the walk over the 0x100 buildings: the index it is at, random */
     int darkCornerStep; /* +0x1c, the walk's step, a random ai_RandomStrides entry */
-  };
-  struct
-  { /* of the plague event 0x59 (he_BeginPlague, its run handler 0x54a020) */
-    int plagueLeft; /* +0x00, counted down by the run handler at every infected target */
-    int plagueWalk; /* +0x04, the walk over the 0x100 buildings: the index it is at, random at the start */
-    int plagueStep; /* +0x08, the walk's step, a random ai_RandomStrides entry */
-    char plaguePad0c[4];
-    int plagueCarriers
-        [4]; /* +0x10, the four carriers: the cm slots of their creation, then their ids (the port's: their
-                ids at once, -1 none) */
-    int plagueTarget; /* +0x20, the id of the building the carriers are sent to */
-    int plagueHome; /* +0x24, the id of the start building, where they go back after each target */
   };
   struct
   { /* of the pickpocket gang event 0x61 (its alloc handler
