@@ -71,7 +71,8 @@ pub const PatrolGuards = std.bit_set.Integer(patrol_guards);
 /// A watch's way points (the_world.event.Patrol way): buildings, null none.
 pub const PatrolWay = [patrol_way]?BuildingId;
 
-/// The index of a watch's next way point (the_world.event.Patrol step): 0 .. patrol_way, past the last one at patrol_way.
+/// The index of a watch's next way point (the_world.event.Patrol step): 0 .. patrol_way, past the last one at
+/// patrol_way.
 pub const PatrolStep = struct {
     index: u8,
 
