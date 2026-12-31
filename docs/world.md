@@ -152,6 +152,9 @@ The rules:
   `objectsInUse`.
 - `ai_DefaultEffect`: Derived: from the wind. In shot.c; save: no; netsum: `windScale`.
 - the humans' worth (`gm_GetWorth`): Derived. In f3gmt.c; save: the header's; netsum: `worth*`.
+- `gm_RichestChar`, `gm_RichestYear`, `gm_RichestWorth` (`gm_FindRichest`'s cache): View: the richest of the
+  machine's first search in the game year; a shared reader clears it and searches afresh. In f3gm.c; save: no;
+  netsum: no.
 - `ai_BldProtos`, `ai_ObjProtos`: Assets, the records of A_Geb.dat and A_Obj.dat made into src/zig/world/proto.zig's
   types at the start (f3gmt.c gm_LoadTables); C reads them const. Save: no; netsum: no.
 - `ai_ObjPrices`: Derived from the object prototypes at the start (f3gmt.c gm_ComputePrices): every price of n pieces

@@ -8,10 +8,11 @@
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
-//! NETSUMDETAIL NETTRACE, so that the game needs no clicks (the lobby, the pages of a day) and every machine writes
-//! its checksum log (include/netsum.h). Further arguments are passed to every game. MINIMIZED: the windows start
-//! minimised and do not take the focus, so that they do not cover the user's windows. NOSOUND: no audio device, so
-//! that a run does not depend on the PC's audio (and the copies do not play over each other).
+//! NETSUMDETAIL NETTRACE CACHECHECK, so that the game needs no clicks (the lobby, the pages of a day), every machine
+//! writes its checksum log (include/netsum.h) and checks its Derived caches each minute (include/cachecheck.h).
+//! Further arguments are passed to every game. MINIMIZED: the windows start minimised and do not take the focus, so
+//! that they do not cover the user's windows. NOSOUND: no audio device, so that a run does not depend on the PC's
+//! audio (and the copies do not play over each other).
 //!
 //! --minutes M ends the game once every machine's log has M game minutes; without it the games run until their
 //! windows are closed. --timeout S ends them after S seconds. Then the logs are compared (tools/netsum_diff.zig;
@@ -610,8 +611,9 @@ fn startGame(
     const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, port, o)});
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{
-        exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NOSOUND", "NETSUMDETAIL", "NETTRACE", ini, role,
+        exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NOSOUND", "NETSUMDETAIL", "NETTRACE", "CACHECHECK",
     });
+    try argv.appendSlice(arena, &.{ ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
     if (o.testplayer[k]) |script| try argv.append(arena, try std.fmt.allocPrint(arena, "TESTPLAYER={s}", .{script}));
     // the host's word is the game's, which the session hands to every machine

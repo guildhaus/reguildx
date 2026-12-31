@@ -208,6 +208,14 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   record is read with the reguildx.pdb of its release, which `zig build dist` writes beside the zip and the release
   workflow attaches to the GitHub release as `reguildx-<tag>.pdb` (saved as reguildx.pdb in the record's folder);
   its crash.txt's link time tells the build.
+- **The Derived caches** (include/cachecheck.h, src/cachecheck.c; CACHECHECK, which netsim passes): every game
+  minute each machine recomputes its Derived caches (docs/world.md) from the World and compares them with the live
+  ones: the object lists (`ai_BuildingObjects`, `ai_ObjectLinks`, AICHAR `inventory`) by the objects' `heldBy`,
+  `f3gm_ObjectCount`, the carts' `cart.job` against the transport events, `ai_DefaultEffect` by the wind, the town
+  floor's divide maps, and at 06:00 `ai_ObjPrices`; a walk's path (`ch_WalkPaths`) is checked for its cell. The
+  first difference ends the game through the crash record, its message (`cachecheck: <time>: <cache> ...`) in the
+  trace and in crash.txt. Every 600 minutes the trace has the check's cost (`cachecheck: 600 minutes, 0.5 ms a
+  minute`).
 - **A sanitizer build** (`-Dsanitize`, e.g. `zig build netsim -Dsanitize -- ...` or `zig build run -Dsanitize`):
   the game's C with clang's UBSan and the stack protector; the default build has neither. A failed check does not
   stop the game: src/sanitize/ubsan.c writes each check site once to `ubsan-<pid>.log` in the game's working
