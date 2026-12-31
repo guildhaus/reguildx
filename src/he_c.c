@@ -294,9 +294,9 @@ static AICHAR *he_GuardSeeing(HEDETECT *d, HEEVENT *w) {
   int i;
 
   for (i = 0; i < 4; i++) {
-    if (w->patrolGuards[i] == -1)
+    if (w->patrol.guards[i] == -1)
       continue;
-    seen = gm_FindChar(w->patrolGuards[i]);
+    seen = gm_FindChar(w->patrol.guards[i]);
     if (seen == 0 || (ai_InShared() && (seen->scene == 0 || !ch_InTown(seen->scene))))
       continue;
     a = AI_BLD_VIEW(d->bld)->object;
@@ -325,7 +325,7 @@ int he_DetectAttack(intptr_t p) {
   if (d->bld == 0 || AI_BLD_VIEW(d->bld)->object == 0)
     return 0;
   for (e = he_FindEvent(1, 0, HE_STREIFE); e != 0; e = he_NextEvent()) {
-    if (e->patrolWait != HE_WATCH_FREE || e->charNetId == d->ev->charNetId)
+    if (e->patrol.wait != HE_WATCH_FREE || e->charNetId == d->ev->charNetId)
       continue;
     if (he_GuardSeeing(d, e) != 0) {
       d->found = e;
@@ -344,14 +344,14 @@ static void he_SendWatchGuards(HEDETECT *d) {
   int i;
 
   for (i = 0; i < 4; i++) {
-    if (w->patrolGuards[i] == -1 || gm_FindChar(w->patrolGuards[i]) == 0)
+    if (w->patrol.guards[i] == -1 || gm_FindChar(w->patrol.guards[i]) == 0)
       continue;
-    cm_SendChrStop(w->patrolGuards[i]);
-    if (seen != 0 && (int)seen->netId == w->patrolGuards[i])
-      cm_SendChrAnim(w->patrolGuards[i], "gestik/herranwinken", 2);
-    cm_SendChrGotoBuilding(w->patrolGuards[i], d->bld->id, -1, 0, 1,
+    cm_SendChrStop(w->patrol.guards[i]);
+    if (seen != 0 && (int)seen->netId == w->patrol.guards[i])
+      cm_SendChrAnim(w->patrol.guards[i], "gestik/herranwinken", 2);
+    cm_SendChrGotoBuilding(w->patrol.guards[i], d->bld->id, -1, 0, 1,
                            "Detected");
-    cm_SendChrAnim(w->patrolGuards[i], "gestik/abfaellig", util_Random(2) + 1);
+    cm_SendChrAnim(w->patrol.guards[i], "gestik/abfaellig", util_Random(2) + 1);
   }
 }
 
@@ -2664,7 +2664,7 @@ void he_RunSabotage(HEEVENT *e) {
 
     b = gm_BuildQuery(1, 1, x->sabotage.target);
     w = he_FindEvent(1, 1, x->sabotage.watch);
-    if (b == 0 || w == 0 || w->patrolWait != e->id || x->sabotage.crime == -1) {
+    if (b == 0 || w == 0 || w->patrol.wait != e->id || x->sabotage.crime == -1) {
       e->stage = -1;
       return;
     }
@@ -2681,7 +2681,7 @@ void he_RunSabotage(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (w->patrolWait == e->id) {
+    if (w->patrol.wait == e->id) {
       gm_AddTime(&e->end, 0, 6, 0);
       return;
     }
@@ -3258,7 +3258,7 @@ void he_RunBrawl(HEEVENT *e) {
 
     b = gm_BuildQuery(1, 1, br->brawl.place);
     w = he_FindEvent(1, 1, br->brawl.watch);
-    if (b == 0 || w == 0 || w->patrolWait != e->id || br->brawl.crime == -1) {
+    if (b == 0 || w == 0 || w->patrol.wait != e->id || br->brawl.crime == -1) {
       e->stage = -1;
       return;
     }
@@ -3275,7 +3275,7 @@ void he_RunBrawl(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (w->patrolWait == e->id) {
+    if (w->patrol.wait == e->id) {
       gm_AddTime(&e->end, 0, 6, 0);
       return;
     }
@@ -6385,7 +6385,7 @@ void he_RunBurglary(HEEVENT *ev) {
         slot = gv_Accuse(0x17, 1, ai_Chars[ev->charId].netId, owner->netId, b->id);
         cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
         x->burglary.crime = cr != 0 ? cr->id : -1;
-        x->burglary.guardBuilding = patrol->patrolStart;
+        x->burglary.guardBuilding = patrol->patrol.start;
         ev->stage = 3;
         ev->end = ai_Clock;
         return;
@@ -6398,7 +6398,7 @@ void he_RunBurglary(HEEVENT *ev) {
   case 3:
     b = gm_BuildQuery(1, 1, x->burglary.target);
     w = he_FindEvent(1, 1, x->burglary.watch);
-    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->burglary.crime == -1) {
+    if (b == 0 || w == 0 || w->patrol.wait != ev->id || x->burglary.crime == -1) {
       ev->stage = -1;
       return;
     }
@@ -6411,7 +6411,7 @@ void he_RunBurglary(HEEVENT *ev) {
     w = he_FindEvent(1, 1, x->burglary.watch);
     if (w == 0)
       ev->stage = -1;
-    else if (w->patrolWait == ev->id)
+    else if (w->patrol.wait == ev->id)
       gm_AddTime(&ev->end, 0, 6, 0);
     else {
       b = gm_BuildQuery(1, 1, x->burglary.target);
@@ -8349,7 +8349,7 @@ void he_RunRobbery(HEEVENT *ev) {
         slot = gv_Accuse(0x17, 1, ai_Chars[ev->charId].netId, owner->netId, b->id);
         cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
         x->robbery.crime = cr != 0 ? cr->id : -1;
-        x->robbery.guardBuilding = patrol->patrolStart;
+        x->robbery.guardBuilding = patrol->patrol.start;
         ev->stage = 3;
         ev->end = ai_Clock;
         return;
@@ -8370,7 +8370,7 @@ void he_RunRobbery(HEEVENT *ev) {
   case 3:
     b = gm_BuildQuery(1, 1, x->robbery.target);
     w = he_FindEvent(1, 1, x->robbery.watch);
-    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->robbery.crime == -1) {
+    if (b == 0 || w == 0 || w->patrol.wait != ev->id || x->robbery.crime == -1) {
       ev->stage = -1;
       return;
     }
@@ -8384,7 +8384,7 @@ void he_RunRobbery(HEEVENT *ev) {
       ev->stage = -1;
       return;
     }
-    if (w->patrolWait == ev->id) {
+    if (w->patrol.wait == ev->id) {
       gm_AddTime(&ev->end, 0, 6, 0);
       return;
     }

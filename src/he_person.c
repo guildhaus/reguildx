@@ -1561,7 +1561,7 @@ void he_RunRandomMessage(HEEVENT *e) {
 /* 0x545670, a Ghidra miss (disassembled): the alloc handler of the patrol event 0x43, once it is started (opts bit
    4 clear): the start clock is now; of the buildings of kind 6 (gm_BuildQuery 1, 6) up to 8 with a scene object,
    other than the target and the start and not of type 0x47, within 950 of the target's object are collected, and
-   up to four of them in a random order (gm_Shuffled) become its way (patrolWay, -1 the rest); prints the
+   up to four of them in a random order (gm_Shuffled) become its way (patrol.way, -1 the rest); prints the
    "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0.
    The port's: a shared kind (he_errand.h), its alloc in the events' region on every machine: the way drawn from the
    events' stream and set as a patrol step in place (pcmd.h sim_PatrolStepHere). Without a building near the target
@@ -1581,11 +1581,11 @@ void he_AllocPatrol(HEEVENT *e) {
   e->start = ai_Clock;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 0, 1);
-  e->patrolStep = 0;
-  e->patrolRound = 0;
-  e->patrolWait = HE_WATCH_FREE;
+  e->patrol.step = 0;
+  e->patrol.round = 0;
+  e->patrol.wait = HE_WATCH_FREE;
   memset(cand, -1, sizeof(cand));
-  target = gm_BuildQuery(1, 1, e->patrolTarget);
+  target = gm_BuildQuery(1, 1, e->patrol.target);
   /* the port's: fixes the original's target and its scene object, read without a test (0x5456f7; 0x545709,
      0x54570f): a watch whose target is gone by its message's arrival, or has no scene object (the transport
      buildings, one under construction), ends at its first run, which frees it as its other ends (he_FreePatrol) */
@@ -1597,7 +1597,7 @@ void he_AllocPatrol(HEEVENT *e) {
     if (n >= 8)
       break;
     p = AI_BLD_VIEW(b)->object;
-    if (p != 0 && b->id != target->id && b->id != e->patrolStart &&
+    if (p != 0 && b->id != target->id && b->id != e->patrol.start &&
         b->type != gb_KONTOR) {
       q = AI_BLD_VIEW(target)->object;
       dx = p->pos.x - q->pos.x;
@@ -1616,12 +1616,12 @@ void he_AllocPatrol(HEEVENT *e) {
   }
   sim_PatrolStepHere(e, HE_PATROL_SET_WAY, 0, 0, 0, 0, 0, 0, 0, way);
   sprintf(buf, "STREIFE_INIT: Target: %i, Way: %i, %i, %i, %i, Start: %i",
-          e->patrolTarget, e->patrolWay[0], e->patrolWay[1], e->patrolWay[2],
-          e->patrolWay[3], e->patrolStart);
+          e->patrol.target, e->patrol.way[0], e->patrol.way[1], e->patrol.way[2],
+          e->patrol.way[3], e->patrol.start);
 }
 
 /* the port's: he_RunPatrol's post of the next stage, due mins minutes from now, the guards of drop (bit k:
-   patrolGuards[k]) dropped and the parts of more (HE_PATROL_SET_STEP / _ROUND) set, as a patrol step in place */
+   patrol.guards[k]) dropped and the parts of more (HE_PATROL_SET_STEP / _ROUND) set, as a patrol step in place */
 static void he_PostPatrol(HEEVENT *e, int stage, int mins, int drop, int more, int step, int round) {
   sim_PatrolStepHere(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END | more, stage, 0, mins, 0, step, round, drop, 0);
 }
@@ -1634,12 +1634,12 @@ static void he_FreePatrol(HEEVENT *e) { he_ErrandFreeCrew(e); }
 
 /* 0x545840, a Ghidra miss (disassembled): the run handler of the patrol event 0x43 (he_AllocPatrol); each stage
    posts the next one with cm_SendExSetHE, due after gm_AddTime (hours, minutes, seconds). While none of the four
-   patrolGuards is found the event is put off a minute and ends (-1). Stage -2 runs stage 1 once and frees the event;
-   a set patrolWait enters stage 0x400. Stage 0 sends the guards with a scene character to the target building
+   patrol.guards is found the event is put off a minute and ends (-1). Stage -2 runs stage 1 once and frees the event;
+   a set patrol.wait enters stage 0x400. Stage 0 sends the guards with a scene character to the target building
    ("Streife"; "GOTO_TARGET: %i", not shown; the others are dropped) -> 2; stage 2 / 0x400 wait while a guard's
-   scene character has actions queued (0x400 looks every 4 minutes and clears patrolWait) -> 3; stage 3 sends them
-   to the next way point (patrolStep) with a random gesture ("gestik/..." once or twice; "GOTO_NEXT: %i") -> 2, past
-   the last one counts patrolRound and starts at the target again -> 0, and 8 hours (0x1e0 minutes) after the start
+   scene character has actions queued (0x400 looks every 4 minutes and clears patrol.wait) -> 3; stage 3 sends them
+   to the next way point (patrol.step) with a random gesture ("gestik/..." once or twice; "GOTO_NEXT: %i") -> 2, past
+   the last one counts patrol.round and starts at the target again -> 0, and 8 hours (0x1e0 minutes) after the start
    turns home -> 1; stage 1 sends them to the start building's object 0x146 and pays the event's character for
    each guard 3 .. 6 rolls of random(v * (v + 1)) + 2v, v = skills[2] / 42 + 1 (gm_PlayerFactor of the sum: the news
    0x1a6a and cm_SendMoveGoods; "GOTO_START: %i") -> -1, the end; a building not found ends it as well.
@@ -1663,7 +1663,7 @@ void he_RunPatrol(HEEVENT *e) {
   if (e->stage == -2)
     leaving = 1;
   for (i = 0; i < 4; i++) {
-    if (gm_FindChar(e->patrolGuards[i]) != 0)
+    if (gm_FindChar(e->patrol.guards[i]) != 0)
       break;
     gone++;
   }
@@ -1678,23 +1678,23 @@ void he_RunPatrol(HEEVENT *e) {
   stage = e->stage;
   if (leaving)
     stage = HE_PATROL_HOME;
-  else if (e->patrolWait != HE_WATCH_FREE)
+  else if (e->patrol.wait != HE_WATCH_FREE)
     stage = HE_PATROL_BOUND;
   switch (stage) {
   case HE_PATROL_TARGET:
-    b = gm_BuildQuery(1, 1, e->patrolTarget);
+    b = gm_BuildQuery(1, 1, e->patrol.target);
     if (b == 0) {
       he_PostPatrol(e, HE_STAGE_ENDED, 1, 0, 0, 0, 0);
       return;
     }
     for (i = 0; i < 4; i++) {
-      if (e->patrolGuards[i] == -1)
+      if (e->patrol.guards[i] == -1)
         continue;
-      c = gm_FindChar(e->patrolGuards[i]);
+      c = gm_FindChar(e->patrol.guards[i]);
       if (c != 0 && c->scene != 0) {
         he_ErrandJoin(e, c);
-        cm_SendChrStop(e->patrolGuards[i]);
-        cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, -1, 0, 1, "Streife");
+        cm_SendChrStop(e->patrol.guards[i]);
+        cm_SendChrGotoBuilding(e->patrol.guards[i], b->id, -1, 0, 1, "Streife");
       } else {
         drop |= 1 << i;
       }
@@ -1703,7 +1703,7 @@ void he_RunPatrol(HEEVENT *e) {
     he_PostPatrol(e, HE_PATROL_WALKING, 2, drop, 0, 0, 0);
     return;
   case HE_PATROL_HOME:
-    b = gm_BuildQuery(1, 1, e->patrolStart);
+    b = gm_BuildQuery(1, 1, e->patrol.start);
     if (b == 0) {
       if (leaving)
         he_FreePatrol(e);
@@ -1715,19 +1715,19 @@ void he_RunPatrol(HEEVENT *e) {
     paid = 0;
     sum = 0;
     for (i = 0; i < 4; i++) {
-      if (e->patrolGuards[i] == -1)
+      if (e->patrol.guards[i] == -1)
         continue;
-      c = gm_FindChar(e->patrolGuards[i]);
+      c = gm_FindChar(e->patrol.guards[i]);
       if (c != 0 && c->scene != 0) {
         v = (int)((float)c->skills[AI_SKILL_STEALTH] * 0.023809524f + 1.0f);
         for (k = util_Random(4) + 3; k > 0; k--)
           sum += util_Random((v + 1) * v) + v * 2;
         paid++;
-        cm_SendChrStop(e->patrolGuards[i]);
+        cm_SendChrStop(e->patrol.guards[i]);
         /* the port's: fixes the original's guard room, read without a test (0x545a27; its query 0x54593f): a
            start building without one sends nobody home, and the watch ends as with it */
         if (o != 0)
-          cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, o->objId, 0, 0, "Streife");
+          cm_SendChrGotoBuilding(e->patrol.guards[i], b->id, o->objId, 0, 0, "Streife");
         he_ErrandJoin(e, c);
       } else {
         drop |= 1 << i;
@@ -1748,8 +1748,8 @@ void he_RunPatrol(HEEVENT *e) {
     return;
   case HE_PATROL_WALKING:
     for (i = 0; i < 4; i++) {
-      if (e->patrolGuards[i] != -1 &&
-          (c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0 &&
+      if (e->patrol.guards[i] != -1 &&
+          (c = gm_FindChar(e->patrol.guards[i])) != 0 && c->scene != 0 &&
           c->scene->actions != 0)
         return;
     }
@@ -1757,8 +1757,8 @@ void he_RunPatrol(HEEVENT *e) {
     return;
   case HE_PATROL_BOUND:
     for (i = 0; i < 4; i++) {
-      if (e->patrolGuards[i] != -1 &&
-          (c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0 &&
+      if (e->patrol.guards[i] != -1 &&
+          (c = gm_FindChar(e->patrol.guards[i])) != 0 && c->scene != 0 &&
           c->scene->actions != 0) {
         sim_PatrolStepHere(e, HE_PATROL_SET_END, 0, 1, 4, 0, 0, 0, 0, 0);
         return;
@@ -1767,36 +1767,36 @@ void he_RunPatrol(HEEVENT *e) {
     he_PostPatrol(e, HE_PATROL_NEXT, 2, 0, HE_PATROL_SET_RELEASE, 0, 0);
     return;
   case HE_PATROL_NEXT:
-    if (e->patrolStep <= 3 && e->patrolWay[e->patrolStep] != -1) {
+    if (e->patrol.step <= 3 && e->patrol.way[e->patrol.step] != -1) {
       if (gm_MinutesBetween(&e->start, &ai_Clock) > 0x1e0) {
         he_PostPatrol(e, HE_PATROL_HOME, 2, 0, 0, 0, 0);
         return;
       }
-      b = gm_BuildQuery(1, 1, e->patrolWay[e->patrolStep]);
+      b = gm_BuildQuery(1, 1, e->patrol.way[e->patrol.step]);
       if (b == 0) {
-        he_PostPatrol(e, HE_PATROL_HOME, 2, 0, HE_PATROL_SET_STEP, e->patrolStep + 1, 0);
+        he_PostPatrol(e, HE_PATROL_HOME, 2, 0, HE_PATROL_SET_STEP, e->patrol.step + 1, 0);
         return;
       }
       for (i = 0; i < 4; i++) {
-        if (e->patrolGuards[i] == -1)
+        if (e->patrol.guards[i] == -1)
           continue;
-        c = gm_FindChar(e->patrolGuards[i]);
+        c = gm_FindChar(e->patrol.guards[i]);
         if (c != 0 && c->scene != 0) {
           char gestures[3][0x20] = {"gestik/kopf_kratzen",
                                     "gestik/durch_haar_fahr",
                                     "gestik/kinn_kratzen"};
 
           he_ErrandJoin(e, c);
-          cm_SendChrStop(e->patrolGuards[i]);
-          cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, -1, 0, 1,
+          cm_SendChrStop(e->patrol.guards[i]);
+          cm_SendChrGotoBuilding(e->patrol.guards[i], b->id, -1, 0, 1,
                                  "Streife");
           k = util_Random(2) + 1;
-          cm_SendChrAnim(e->patrolGuards[i], gestures[util_Random(3)], k);
+          cm_SendChrAnim(e->patrol.guards[i], gestures[util_Random(3)], k);
         } else {
           drop |= 1 << i;
         }
       }
-      he_PostPatrol(e, HE_PATROL_WALKING, 2, drop, HE_PATROL_SET_STEP, e->patrolStep + 1, 0);
+      he_PostPatrol(e, HE_PATROL_WALKING, 2, drop, HE_PATROL_SET_STEP, e->patrol.step + 1, 0);
       sprintf(line, "GOTO_NEXT: %i", b->id);
       return;
     }
@@ -1805,7 +1805,7 @@ void he_RunPatrol(HEEVENT *e) {
       return;
     }
     he_PostPatrol(e, HE_PATROL_TARGET, 2, 0, HE_PATROL_SET_STEP | HE_PATROL_SET_ROUND, 0,
-                  (unsigned char)(e->patrolRound + 1));
+                  (unsigned char)(e->patrol.round + 1));
     return;
   }
 }
@@ -1816,7 +1816,7 @@ void he_RunPatrol(HEEVENT *e) {
 
 void he_AllocRaid(HEEVENT *e) {
 
-  if (gm_BuildQuery(1, 1, e->raidTarget) == 0) {
+  if (gm_BuildQuery(1, 1, e->raid.target) == 0) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 0, 1);
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
@@ -1826,7 +1826,7 @@ void he_AllocRaid(HEEVENT *e) {
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x5461c0, a Ghidra miss (disassembled): the run handler of the raid event 0x44 ("Razzia"; the raiders are ids[],
-   the buildings raidTarget / raidStart). It waits for the event's cm send slot (exSlot); stage -2 (left) runs
+   the buildings raid.target / raid.start). It waits for the event's cm send slot (exSlot); stage -2 (left) runs
    stage 1 once and frees the event. Stage 0 sends the raiders to the target ("Razzia"; the others are dropped) -> 2,
    while the target has an owner, else the event ends (-1, as when a building is not found); stage 2 waits until no
    raider's scene character has actions queued -> 3; stage 3 rolls random(0x4b) + 100 * the start building's spy
@@ -1861,7 +1861,7 @@ void he_RunRaid(HEEVENT *e) {
   case 0:
     if ((e->opts == 0) & 2)
       return;
-    b = gm_BuildQuery(1, 1, e->raidTarget);
+    b = gm_BuildQuery(1, 1, e->raid.target);
     if (b == 0 || b->owner == 0xffff) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
@@ -1885,7 +1885,7 @@ void he_RunRaid(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 1:
-    home = gm_BuildQuery(1, 1, e->raidStart);
+    home = gm_BuildQuery(1, 1, e->raid.start);
     /* the port's: fixes the original's guard room, read without a test (0x5463ed): without it the raid ends as
        without its start building */
     o = home != 0 ? gm_Query(AI_BLD_OBJECTS(home), 1, 0, ob_STADTWACHE_WACHZIMMER) : 0;
@@ -1936,8 +1936,8 @@ void he_RunRaid(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 3:
-    b = gm_BuildQuery(1, 1, e->raidTarget);
-    home = gm_BuildQuery(1, 1, e->raidStart);
+    b = gm_BuildQuery(1, 1, e->raid.target);
+    home = gm_BuildQuery(1, 1, e->raid.start);
     /* the port's: fixes the original's stage 3, which read the target (0x546567) and the start building (0x5465c3)
        without a test: without its start building the raid is freed, as its end could send the raiders nowhere;
        without its target or the target's owner it ends, as at stage 0 */
@@ -1985,7 +1985,7 @@ void he_RunRaid(HEEVENT *e) {
       }
       for (i = 0; i < 3; i++)
         party.fight.carts[i] = -1;
-      home = gm_BuildQuery(1, 1, e->raidStart);
+      home = gm_BuildQuery(1, 1, e->raid.start);
       party.fight.attackerBld = home->id;
       k = 0;
       for (i = 0; i < 8 && k < 6; i++) {
@@ -1998,15 +1998,14 @@ void he_RunRaid(HEEVENT *e) {
         party.time = ai_Clock;
         gm_AddTime(&party.time, 0, 0x1e, 0);
         made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
-        e->raidSlot = -1;
-        e->raidParty = made != 0 ? made->id : -1;
+        e->raid.party = made != 0 ? made->id : -1;
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 0, 1);
         e->stage = 4;
         return;
       }
     } else {
-      role = cm_FightRole(gm_BuildQuery(1, 1, e->raidStart)) +
+      role = cm_FightRole(gm_BuildQuery(1, 1, e->raid.start)) +
              TXT_K_ALLGEMEIN_ORGAS;
       txt_Format(text, TXT_K_B2B_EVENT_ANGREIFER_TARNUNG_NICHT_DURCHSCHAUT,
                  role, b->owner, b, role);
@@ -2018,8 +2017,8 @@ void he_RunRaid(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    home = gm_BuildQuery(1, 1, e->raidStart);
-    b = gm_BuildQuery(1, 1, e->raidTarget);
+    home = gm_BuildQuery(1, 1, e->raid.start);
+    b = gm_BuildQuery(1, 1, e->raid.target);
     loot = cm_LootStock(b, home, &ai_Chars[e->charId], &ai_Chars[b->owner]);
     if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
       txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_OPFER, b, loot);
@@ -2040,7 +2039,7 @@ void he_RunRaid(HEEVENT *e) {
     e->stage = 5;
     return;
   case 5:
-    if (cm_PartyById(e->raidParty) != 0) {
+    if (cm_PartyById(e->raid.party) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       return;
@@ -2050,7 +2049,7 @@ void he_RunRaid(HEEVENT *e) {
     e->stage = 1;
     return;
   case -1:
-    home = gm_BuildQuery(1, 1, e->raidStart);
+    home = gm_BuildQuery(1, 1, e->raid.start);
     /* the port's: fixes the original's end, which read the start building (0x546b8c, 0x546bc8) and its main room
        (0x546bd2) without a test: without the building the raiders leave the job where they stand, without the room
        they are not sent */

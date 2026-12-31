@@ -1280,8 +1280,8 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
     if (d2_ClickId == -1)
       continue;
     if (d2_PointerObj == ok) {
-      /* arg[2..5], 0x60: the way (HEEVENT.patrolWay), which the patrol keeps where it finds no buildings near the
-         target; arg[6..9], 0x70: the group's members (HEEVENT.patrolGuards, 0x54 further on) */
+      /* arg[2..5], 0x60: the way (HEEVENT.patrol.way), which the patrol keeps where it finds no buildings near the
+         target; arg[6..9], 0x70: the group's members (HEEVENT.patrol.guards, 0x54 further on) */
       memset(&msg, 0, sizeof(msg));
       n = 0;
       for (i = 0; i < 4; i++) {

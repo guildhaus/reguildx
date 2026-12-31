@@ -140,6 +140,8 @@ pub const Event = extern struct {
             kinds.lover => "lover",
             kinds.threat => "threat",
             kinds.intimidation => "intimidation",
+            kinds.patrol => "patrol",
+            kinds.raid => "raid",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -214,6 +216,8 @@ pub const kinds = struct {
     pub const burglary = 0x3f;
     pub const building_spying = 0x40;
     pub const courtship = 0x41;
+    pub const patrol = 0x43;
+    pub const raid = 0x44;
     pub const blackmail = 0x45;
     pub const duel_challenge = 0x46;
     pub const insult = 0x47;
@@ -384,6 +388,8 @@ pub const KindData = extern union {
     lover: Lover,
     threat: Threat,
     intimidation: Intimidation,
+    patrol: Patrol,
+    raid: Raid,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1429,4 +1435,33 @@ pub const Intimidation = extern struct {
     intimidator: i32,
     /// the netId of the character intimidated
     victim: i32,
+};
+
+/// a watch: guards walking from the target building along its way and back (he_person.c he_RunPatrol)
+pub const Patrol = extern struct {
+    /// the id of the building watched
+    target: i32,
+    /// the id of the building the guards start from and go back to
+    start: i32,
+    /// up to four buildings near the target, in a random order, -1 none
+    way: [4]i32,
+    /// the guards' netIds, -1 a free place
+    guards: [4]i32,
+    /// the id of the attack bound to the watch (he_c.c he_WatchCatchesHere), HE_WATCH_FREE none
+    wait: i32,
+    /// the index into way of the next way point
+    step: i32,
+    /// the rounds walked
+    round: u8,
+};
+
+/// a raid on a building (he_person.c he_RunRaid); the raiders are the record's ids
+pub const Raid = extern struct {
+    /// the id of the building raided
+    target: i32,
+    /// the id of the building the raiders start from and go back to
+    start: i32,
+    pad08: [4]u8,
+    /// the id of the raid's fight party (cm_PartyById), -1 none
+    party: i32,
 };

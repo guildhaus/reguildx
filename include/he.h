@@ -161,7 +161,7 @@ void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int fla
    book's mercenaries */
 #define HE_HIRE_APPRENTICE 0
 #define HE_HIRE_MERCENARY 1
-/* HEEVENT.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
+/* HEEVENT.patrol.wait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */
 #define HE_WATCH_BIND_MINUTES 8
@@ -194,7 +194,7 @@ void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int fla
 #define HE_PATROL_SET_STEP 0x4
 #define HE_PATROL_SET_ROUND 0x8
 #define HE_PATROL_SET_WAY 0x10
-#define HE_PATROL_SET_RELEASE 0x20 /* patrolWait back to HE_WATCH_FREE */
+#define HE_PATROL_SET_RELEASE 0x20 /* patrol.wait back to HE_WATCH_FREE */
 /* the port's (docs/events.md, the shared events): an event kind whose records are shared simulation
    (src/zig/aishared.zig shared_kinds). Every machine makes such a record from its message without copy marks (cm.c
    cm_MakeLongMessageEvent), runs its alloc handler (he_CreateEvent) and its run handler (he_RunEvents, in the order

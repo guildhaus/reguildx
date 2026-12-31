@@ -101,7 +101,7 @@ int pcmd_TownBuyout(struct AIBLD *bld);
 
 /* the watch's claim of an attack (seam C, docs/simulation.md), which no code issues: every attack binds in place
    (sim_BindWatchHere): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
-   with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
+   with a guard) to the attack event attack while its patrol.wait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
    first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
 int pcmd_BindWatch(struct HEEVENT *watch, int attack, int attacker);
 /* pcmd_BindWatch's rule applied in place, for an attack of a shared kind that every machine runs at one point
@@ -111,9 +111,9 @@ int sim_BindWatchHere(struct HEEVENT *watch, int attack, int attacker);
 /* a watch's post (seam C; the selection's sv.c sv_SendSelectedToBuilding) in place of the whole record's
    cm_SendExSetHE, which could wipe a claim: the parts of set (HE_PATROL_SET_*): the stage (HE_STAGE_ENDED or
    HE_PATROL_TARGET .. HE_PATROL_NEXT), the end (endMinutes and endSeconds, 0 .. 59 each, after the clock or,
-   endFromEnd 1, after the end), patrolStep (0 .. the way's length), patrolRound (0 .. 255), patrolWay (way, -1:
-   none), the release of the bound attack; bit k of drop clears patrolGuards[k]. A step that sets the stage, end,
-   step or round or releases applies only while the watch's patrolWait is still the one it was computed from, the
+   endFromEnd 1, after the end), patrol.step (0 .. the way's length), patrol.round (0 .. 255), patrol.way (way, -1:
+   none), the release of the bound attack; bit k of drop clears patrol.guards[k]. A step that sets the stage, end,
+   step or round or releases applies only while the watch's patrol.wait is still the one it was computed from, the
    issuer's at the call. The send slot, -1: none (also for a value out of its range) */
 int pcmd_PatrolStep(struct HEEVENT *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds, int step,
                     int round, int drop, const int *way);

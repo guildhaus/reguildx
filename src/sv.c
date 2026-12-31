@@ -4948,7 +4948,7 @@ void sv_RunFramesUntilStopped(int id) {
    (sv_ClickedBuildingObj): a member already belonging to it is moved in at once (sv_MoveToGroup, its actions stopped and
    a goto message to the building's room object 0x146), the others (up to four) are collected into one 'C' message to
    the player with the clicked and the owning building's ids; each leaves the job's member slots and the selection.
-   The job is announced (cm_SendExSetHE) afterwards, with the guards taken out of its patrol (patrolGuards) in the
+   The job is announced (cm_SendExSetHE) afterwards, with the guards taken out of its patrol (patrol.guards) in the
    message only: the original took them out of the record first, where the owner's patrol (he_RunPatrol) and the
    watch's search (he_DetectAttack) read them before the others' records changed. The port's (seam C,
    docs/simulation.md): of a patrol only the guards taken out are posted, as a patrol step (pcmd_PatrolStep), since
@@ -4994,16 +4994,16 @@ void sv_SendSelectedToBuilding(void) {
             for (p = out, k = n; k < 4; k++)
               *p++ = -1;
             for (k = 0; k < 4; k++) {
-              if (sent.patrolGuards[k] == (int)c->netId) {
-                sent.patrolGuards[k] = -1;
+              if (sent.patrol.guards[k] == (int)c->netId) {
+                sent.patrol.guards[k] = -1;
                 break;
               }
             }
           } else {
             room = gm_Query(AI_BLD_OBJECTS(sv_ClickedBuildingObj), 1, 0, ob_STADTWACHE_WACHZIMMER);
             for (k = 0; k < 4; k++) {
-              if (sent.patrolGuards[k] == (int)c->netId) {
-                sent.patrolGuards[k] = -1;
+              if (sent.patrol.guards[k] == (int)c->netId) {
+                sent.patrol.guards[k] = -1;
                 break;
               }
             }
@@ -5020,8 +5020,8 @@ void sv_SendSelectedToBuilding(void) {
         n++;
         out++;
         for (k = 0; k < 4; k++) {
-          if (sent.patrolGuards[k] == (int)c->netId) {
-            sent.patrolGuards[k] = -1;
+          if (sent.patrol.guards[k] == (int)c->netId) {
+            sent.patrol.guards[k] = -1;
             break;
           }
         }
@@ -5030,8 +5030,8 @@ void sv_SendSelectedToBuilding(void) {
       } else {
         room = gm_Query(AI_BLD_OBJECTS(sv_ClickedBuildingObj), 1, 0, ob_STADTWACHE_WACHZIMMER);
         for (k = 0; k < 4; k++) {
-          if (sent.patrolGuards[k] == (int)c->netId) {
-            sent.patrolGuards[k] = -1;
+          if (sent.patrol.guards[k] == (int)c->netId) {
+            sent.patrol.guards[k] = -1;
             break;
           }
         }
@@ -5046,7 +5046,7 @@ void sv_SendSelectedToBuilding(void) {
   if (job != 0 && job->kind == HE_STREIFE) {
     drop = 0;
     for (k = 0; k < 4; k++)
-      if (sent.patrolGuards[k] != job->patrolGuards[k])
+      if (sent.patrol.guards[k] != job->patrol.guards[k])
         drop |= 1 << k;
     if (drop != 0)
       pcmd_PatrolStep(job, 0, 0, 0, 0, 0, 0, 0, drop, 0);
@@ -5354,7 +5354,7 @@ void sv_SpeakPicked(void) {
                        r->owner, r);
           break;
         case HE_RAZZIA:
-          if ((r = gm_FindBuildingById(job->raidTarget)) != 0)
+          if ((r = gm_FindBuildingById(job->raid.target)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_RAZZIA,

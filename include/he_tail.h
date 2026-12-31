@@ -83,29 +83,6 @@
         int inviteFeast; /* +0x14, the id of that feast event (kind 0x37, he_FindEvent) */
       };
       struct
-      { /* +0x00, of the patrol event 0x43 ("STREIFE_INIT"; alloc handler 0x545670, run
-           handler 0x545840) */
-        int patrolTarget; /* +0x00, the id of the target building */
-        int patrolStart;  /* +0x04, the id of the building it starts from */
-        int patrolWay
-            [4]; /* +0x08, up to four buildings of kind 6 within 950 of the target, in a random
-                    order, -1: none */
-        int patrolGuards[4]; /* +0x18, its guards (the run handler) */
-        int patrolWait; /* +0x28, -1 at the start; the run handler waits while it is set */
-        int patrolStep; /* +0x2c, the index into patrolWay of the next way point, 0 at the start */
-        unsigned char
-            patrolRound; /* +0x30, the rounds walked, 0 at the start */
-      };
-      struct
-      { /* +0x00, of the raid event 0x44 ("Razzia"; alloc handler 0x546100, run handler
-           0x5461c0; the raiders are ids[]) */
-        int raidTarget; /* +0x00, the id of the building raided */
-        int raidStart; /* +0x04, the id of the building the raiders start from and go back to */
-        int raidSlot; /* +0x08, the cm send slot of the raid's fight party (cm_SendNewParty); an attack's
-                         (he_c.c he_RunAttack) none, -1: its party made in place gives raidParty at once */
-        int raidParty; /* +0x0c, the id of that party (cm_GetSlotValue of the slot; cm_PartyById) */
-      };
-      struct
       { /* +0x00, of the pamphlet event 0x35 (HE_PAMPHLET; he_person.c he_AllocPamphlet 0x544070 / he_RunPamphlet
            0x544330): the event's character spreads pamphlets against pamphletVictim, who is accused and loses
            relations with every character visited */

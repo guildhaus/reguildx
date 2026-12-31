@@ -6,12 +6,10 @@ const aishared = @import("aishared");
 const the_world = @import("world");
 
 const BuildingId = @import("values.zig").BuildingId;
-const CFieldType = @import("c_fields.zig").CFieldType;
 const HireRow = @import("building.zig").HireRow;
 const NetId = @import("values.zig").NetId;
 const TestWorld = @import("test_world.zig").TestWorld;
 const World = @import("seam.zig").World;
-const cField = @import("c_fields.zig").cField;
 
 pub const EventId = enum(i32) { _ };
 
@@ -64,16 +62,16 @@ pub const PatrolStage = enum(i32) {
     next = c.HE_PATROL_NEXT,
 };
 
-pub const patrol_guards = @typeInfo(CFieldType(c.HEEVENTTAIL, "patrolGuards")).array.len;
-pub const patrol_way = @typeInfo(CFieldType(c.HEEVENTTAIL, "patrolWay")).array.len;
+pub const patrol_guards = @typeInfo(@FieldType(the_world.event.Patrol, "guards")).array.len;
+pub const patrol_way = @typeInfo(@FieldType(the_world.event.Patrol, "way")).array.len;
 
-/// Places of a watch's guards (HEEVENT.patrolGuards), as pcmd_PatrolStep's drop names them.
+/// Places of a watch's guards (the_world.event.Patrol guards), as pcmd_PatrolStep's drop names them.
 pub const PatrolGuards = std.bit_set.Integer(patrol_guards);
 
-/// A watch's way points (HEEVENT.patrolWay): buildings, null none.
+/// A watch's way points (the_world.event.Patrol way): buildings, null none.
 pub const PatrolWay = [patrol_way]?BuildingId;
 
-/// The index of a watch's next way point (HEEVENT.patrolStep): 0 .. patrol_way, past the last one at patrol_way.
+/// The index of a watch's next way point (the_world.event.Patrol step): 0 .. patrol_way, past the last one at patrol_way.
 pub const PatrolStep = struct {
     index: u8,
 
@@ -240,20 +238,20 @@ pub const Event = struct {
 
     /// the attack the watch is bound to; null: free
     pub fn patrolWait(e: Event) ?EventId {
-        const v = cField(e.raw, "patrolWait").*;
+        const v = e.raw.kind_data.patrol.wait;
         return if (v == free_watch) null else @fromBackingInt(v);
     }
 
     pub fn setPatrolWait(e: Event, attack: ?EventId) void {
-        cField(e.raw, "patrolWait").* = if (attack) |a| @backingInt(a) else free_watch;
+        e.raw.kind_data.patrol.wait = if (attack) |a| @backingInt(a) else free_watch;
     }
 
-    /// patrolWait of a watch no attack is bound to
+    /// the wait of a watch no attack is bound to
     pub const free_watch: i32 = c.HE_WATCH_FREE;
 
     /// the netIds of its guards, -1 none
     pub fn patrolGuards(e: Event) [patrol_guards]i32 {
-        return cField(e.raw, "patrolGuards").*;
+        return e.raw.kind_data.patrol.guards;
     }
 
     pub fn hasGuard(e: Event) bool {
@@ -261,7 +259,7 @@ pub const Event = struct {
     }
 
     pub fn dropGuards(e: Event, places: PatrolGuards) void {
-        const g = cField(e.raw, "patrolGuards");
+        const g = &e.raw.kind_data.patrol.guards;
         var it = places.iterator(.{});
         while (it.next()) |i| g[i] = no_guard;
     }
@@ -270,29 +268,29 @@ pub const Event = struct {
     pub const no_guard: i32 = -1;
 
     pub fn patrolStep(e: Event) i32 {
-        return cField(e.raw, "patrolStep").*;
+        return e.raw.kind_data.patrol.step;
     }
 
     pub fn setPatrolStep(e: Event, v: PatrolStep) void {
-        cField(e.raw, "patrolStep").* = v.index;
+        e.raw.kind_data.patrol.step = v.index;
     }
 
     pub fn patrolRound(e: Event) u8 {
-        return cField(e.raw, "patrolRound").*;
+        return e.raw.kind_data.patrol.round;
     }
 
     pub fn setPatrolRound(e: Event, v: u8) void {
-        cField(e.raw, "patrolRound").* = v;
+        e.raw.kind_data.patrol.round = v;
     }
 
     pub fn patrolWay(e: Event) PatrolWay {
         var out: PatrolWay = undefined;
-        for (&out, cField(e.raw, "patrolWay").*) |*o, v| o.* = if (v == no_building) null else @fromBackingInt(v);
+        for (&out, e.raw.kind_data.patrol.way) |*o, v| o.* = if (v == no_building) null else @fromBackingInt(v);
         return out;
     }
 
     pub fn setPatrolWay(e: Event, way: PatrolWay) void {
-        for (cField(e.raw, "patrolWay"), way) |*o, v| o.* = if (v) |b| @backingInt(b) else no_building;
+        for (&e.raw.kind_data.patrol.way, way) |*o, v| o.* = if (v) |b| @backingInt(b) else no_building;
     }
 
     /// the building it belongs to (HEEVENT.from)
@@ -434,7 +432,7 @@ test "event handle: a watch's binding, guards, stage, end, step, round and way" 
     e.setPatrolWait(@fromBackingInt(12));
     try std.testing.expectEqual(@as(?EventId, @fromBackingInt(12)), e.patrolWait());
     e.setPatrolWait(null);
-    try std.testing.expectEqual(@as(i32, c.HE_WATCH_FREE), cField(e.raw, "patrolWait").*);
+    try std.testing.expectEqual(@as(i32, c.HE_WATCH_FREE), e.raw.kind_data.patrol.wait);
     try std.testing.expect(e.hasGuard());
     var places: PatrolGuards = .empty;
     places.set(0);
@@ -454,7 +452,7 @@ test "event handle: a watch's binding, guards, stage, end, step, round and way" 
     const way: PatrolWay = .{ @fromBackingInt(420), null, @fromBackingInt(428), null };
     e.setPatrolWay(way);
     try std.testing.expectEqual(way, e.patrolWay());
-    try std.testing.expectEqual(@as(i32, -1), cField(e.raw, "patrolWay")[1]);
+    try std.testing.expectEqual(@as(i32, -1), e.raw.kind_data.patrol.way[1]);
 }
 
 test "event handle: a question's kind and its answer" {

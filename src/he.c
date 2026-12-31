@@ -1063,6 +1063,16 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(alchemistStudy.id);
     HE_TAKE(alchemistStudy.start);
     break;
+  case HE_STREIFE:
+    HE_TAKE(patrol.target);
+    HE_TAKE(patrol.start);
+    HE_TAKE(patrol.way);
+    HE_TAKE(patrol.guards);
+    break;
+  case HE_RAZZIA:
+    HE_TAKE(raid.target);
+    HE_TAKE(raid.start);
+    break;
   case HE_DROHEN:
     HE_TAKE(threat.victim);
     HE_TAKE(threat.threatener);
@@ -1859,8 +1869,7 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
     break;
   case HE_RAZZIA:
     if (e->stage == 4)
-      e->raidParty = -1;
-    e->raidSlot = -1;
+      e->raid.party = -1;
     break;
   case HE_UEBERFALL:
     if (e->stage == 2) {

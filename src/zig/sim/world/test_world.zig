@@ -188,7 +188,7 @@ pub const TestWorld = struct {
         });
         const e: Event = .{ .raw = &t.events[i] };
         e.setPatrolWait(null);
-        cField(e.raw, "patrolGuards").* = guards;
+        e.raw.kind_data.patrol.guards = guards;
         e.setPatrolWay(@splat(null));
         return e;
     }

@@ -1314,7 +1314,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       int guards[4]; /* 0x70, the netIds of up to four idle guards, -1 the rest */
       char pad80[9];
       signed char
-          roll; /* 0x89, a random 2 .. 5; it lands at the event's +0xdd, after patrolRound; no
+          roll; /* 0x89, a random 2 .. 5; it lands at the event's +0xdd, after patrol.round; no
                    reader known */
     } patrol;
     struct
