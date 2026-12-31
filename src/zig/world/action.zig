@@ -298,3 +298,76 @@ pub const CallbackData = extern union {
         fighter: i32,
     },
 };
+
+/// the names and values reflect.putRecordAs puts, for the tests
+const TestRow = struct {
+    local: bool = false,
+    n: usize = 0,
+    names: [64][]const u8 = undefined,
+    v: [64]u32 = undefined,
+    loc: [64]bool = undefined,
+
+    pub fn put(r: *TestRow, name: [*:0]const u8, _: i16, comptime _: enum { int, uint, hex, float, str }, v: u32) void {
+        r.names[r.n] = std.mem.span(name);
+        r.v[r.n] = v;
+        r.loc[r.n] = r.local;
+        r.n += 1;
+    }
+
+    pub fn str(r: *TestRow, name: [*:0]const u8, _: []const u8) void {
+        r.put(name, -1, .str, 0);
+    }
+
+    fn value(r: *const TestRow, name: []const u8) ?u32 {
+        for (r.names[0..r.n], r.v[0..r.n]) |n, v| if (std.mem.eql(u8, n, name)) return v;
+        return null;
+    }
+};
+
+fn testRow(a: *const Action) TestRow {
+    var r: TestRow = .{};
+    @import("reflect.zig").putRecordAs(&r, &.{}, Action, a, "act.");
+    return r;
+}
+
+test "the callbacks no scripted run reaches put their variant: a script's with its argument, a pot's, a pick-up's" {
+    var a = std.mem.zeroes(Action);
+    a.in_use = 1;
+    a.type = types.play_shown;
+    a.kind_data = .{ .play = .{ .times = 2, .speed = 0 } };
+
+    a.callback = callbacks.script_int;
+    a.callback_data = .{ .script = .{ .group = 3, .arg = 77, .name = @splat(0) } };
+    var r = testRow(&a);
+    try std.testing.expectEqual(@as(?u32, 2), r.value("act.play.times"));
+    try std.testing.expectEqual(@as(?u32, 3), r.value("act.script.group"));
+    try std.testing.expectEqual(@as(?u32, 77), r.value("act.script.arg"));
+    try std.testing.expect(r.value("act.script.name") != null);
+
+    a.callback = callbacks.lay_bomb;
+    a.callback_data = .{ .pot = .{ .thrower = 1234, .x = 5, .y = 6 } };
+    r = testRow(&a);
+    try std.testing.expectEqual(@as(?u32, 1234), r.value("act.pot.thrower"));
+    try std.testing.expectEqual(@as(?u32, 6), r.value("act.pot.y"));
+    try std.testing.expectEqual(@as(?u32, null), r.value("act.script.arg"));
+
+    a.callback = callbacks.pick_up;
+    a.callback_data = .{ .pick_up = .{ .fighter = 4321 } };
+    r = testRow(&a);
+    try std.testing.expectEqual(@as(?u32, 4321), r.value("act.pickUp.fighter"));
+}
+
+test "a stand-up holds its animation alone; the stamps of a machine's clock are local" {
+    var a = std.mem.zeroes(Action);
+    a.in_use = 1;
+    a.type = 0x30;
+    var r = testRow(&a);
+    try std.testing.expect(r.value("act.animName") != null);
+    try std.testing.expectEqual(@as(?u32, null), r.value("act.play.times"));
+
+    a.type = types.wait;
+    a.kind_data = .{ .wait = .{ .length = 500, .start = 99 } };
+    r = testRow(&a);
+    for (r.names[0..r.n], r.loc[0..r.n]) |n, l|
+        try std.testing.expectEqual(std.mem.eql(u8, n, "act.wait.start"), l);
+}
