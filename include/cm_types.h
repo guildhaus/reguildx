@@ -404,8 +404,7 @@ typedef char cm_AssertG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x34 ? 1 : -1
 typedef struct
     CMMEMBERSTATE { /* 0x35c bytes, cm_MemberStates[16]: a party member's state in the running party (a fight's
                        orders, a council member's vote, a duel's round), received whole by cm_ExMemberState */
-  int fresh; /* 0x00, set 1 by cm_ResetMemberStates, cleared at the host's cutscene end; no reader known, the
-                name a reasoned guess */
+  char pad00[4];
   int ready;      /* 0x04, "Ready" in cm_ExMemberState's trace */
   int valid;      /* 0x08, "Valid" */
   int textShown;  /* 0x0c, its text is printed (cm_ShowPartyTexts); cleared when the state is received */

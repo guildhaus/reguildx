@@ -5438,7 +5438,7 @@ void cm_ApplySeason(void) {
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_TextureSetHook);
   init_SetSeasonTextures();
 }
-/* 0x4e36a0, resets the 16 member states cm_MemberStates for the party m: each one fresh 1, ready / valid 0, textShown
+/* 0x4e36a0, resets the 16 member states cm_MemberStates for the party m: each one ready / valid 0, textShown
    1, no text, and the member's netId m->members[j] as its playerId (-1 without a party); for a fight (kind 3) the 16
    entries of each of the first m->used records whose playerId is set are freed (charId -1, state 0) */
 
@@ -5446,7 +5446,6 @@ void cm_ResetMemberStates(CMPARTY *party) {
   int j, i, q;
 
   for (j = 0; j < 16; j++) {
-    cm_MemberStates[j].fresh = 1;
     cm_MemberStates[j].valid = 0;
     cm_MemberStates[j].ready = 0;
     cm_MemberStates[j].textShown = 1;
@@ -5708,7 +5707,6 @@ void cm_ExecCutscene(CMPARTY *m) {
   if (party->host == (int)ai_Chars[ai_PlayerId].netId) {
     for (i = 0; i < 16; i++) {
       cm_MemberStates[i].ready = 0;
-      cm_MemberStates[i].fresh = 0;
       cm_MemberStates[i].valid = 0;
     }
   }
