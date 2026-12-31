@@ -157,8 +157,9 @@ The rules:
   The actions (CHACTION x 2000) in src/zig/world/action.zig: a body by its `ch_List` index, its queue's neighbours by
   their slots, its update by its type and its frame callback by index (`ch_ActionCallbacks`); a type's data and a
   callback's are named variants, and the save holds each type's fields (ls.c `LS_ACTION_FIELDS`). Beside them by the
-  action's slot: a walk's path cells (`ch_WalkPaths`, Derived) and the scene object a turn or a pick-up names
-  (`ch_ActionObjects`, View). `ch_PresQueue` (the same type x 2000): View, the presentation's actions.
+  action's slot: a walk's path cells (`ch_WalkPaths`, Derived), the scene object a turn or a pick-up names
+  (`ch_ActionObjects`, View) and a walk's frame of its last step sound (`ch_StepFrames`, View). `ch_PresQueue` (the
+  same type x 2000): View, the presentation's actions.
 - the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the
   lights' blend, the paths. In d3_fl.c, d3_wr_io.c; save: `d3_SaveScene`, the shared form; netsum: a fight's `ground`,
   `walkMap`, the town's walk map (`townWalkMap`, `townHeights` in `glob`).

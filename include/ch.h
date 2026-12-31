@@ -374,12 +374,21 @@ void ch_SetActNext(CHACTION *a, const CHACTION *next);
    machine's pointer, beside the action */
 extern struct D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
 #define CH_ACTION_OBJECT(a) (ch_ActionObjects[ch_ActionSlot(a)])
+/* the port's: a walk's animation frame of its last step sound, by its slot: the sound plays only where the body is
+   shown */
+extern unsigned char ch_StepFrames[CH_QUEUE + CH_PRES_QUEUE];
+#define CH_STEP_FRAME(a) (ch_StepFrames[ch_ActionSlot(a)])
 /* queues the turn of ch to the object obj (0x35) */
 CHACTION *ch_TurnToObject(CHARACTER *ch, struct D3OBJECT *obj);
 /* frees the action's walk path */
 void ch_DropWalkPath(const CHACTION *a);
 /* the scene slot is a building's or a room's (init_SceneKey), whose walks take no shared time */
 int ch_IsInterior(int slot);
+/* a move's (0x33) and a walk-to-dummy's (0x39) scene is a key every machine gives alike (init_SceneKey), not the
+   slot, which each machine's order of loaded scenes gives; the queuing keys the slot it is given */
+int ch_SceneKey(int slot);
+int ch_SceneSlot(int key);
+void ch_KeyQueuedScene(struct CHACTION *a);
 /* the running code is this machine's display: a script that is not shared, or ch_PresBegin's */
 int ch_Display(void);
 void ch_PresBegin(void);

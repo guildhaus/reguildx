@@ -30,6 +30,7 @@
 #include "d3_pose.h"
 #include "vfs.h"
 #include "chc.h"
+#include "tb.h" /* tb_GameTicks */
 
 extern int ch_LastUpdate;
 extern char ch_ShadowEnabled;
@@ -75,7 +76,7 @@ void ch_WalkSound(CHACTION *a, int ground) {
   char name[0x80];
 
   if (ch->slot && ch_SndLib && d3_DefaultScene == ch->scene &&
-      ch_CurrentGroup == ch->group && ch->slot->frame != a->walk.lastframe) {
+      ch_CurrentGroup == ch->group && ch->slot->frame != CH_STEP_FRAME(a)) {
     if (ch->slot->frame == 4 || ch->slot->frame == 12 ||
         ch->slot->frame == 18 || ch->slot->frame == 24) {
       if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch->scene)) {
@@ -99,7 +100,7 @@ void ch_WalkSound(CHACTION *a, int ground) {
           ch_StepSounds++;
         }
       }
-      a->walk.lastframe = ch->slot->frame;
+      CH_STEP_FRAME(a) = ch->slot->frame;
     }
   }
 }
@@ -199,7 +200,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       } else if (r == -1) {
         if (ch->slot)
           ch->slot->speed = 0.01f;
-        a->walk.retryAt = ch_Time;
+        a->walk.retryAt = (int)tb_GameTicks;
         return 0;
       } else if (r == -2) {
         ch_StopAnim(ch);
@@ -429,7 +430,7 @@ void ch_ActWalk(CHACTION *a) {
     return;
   }
   if (a->walk.retryAt != -1) {
-    if (ch_Time < a->walk.retryAt + 225)
+    if ((int)tb_GameTicks < a->walk.retryAt + 225)
       return;
     if (ch->slot)
       ch->slot->speed = 1.0f;
@@ -537,7 +538,7 @@ void ch_ActWalkCells(CHACTION *a) {
     char name2[0x80];
 
     if (a->walk.retryAt != -1) {
-        if (ch_Time < a->walk.retryAt + 200)
+        if ((int)tb_GameTicks < a->walk.retryAt + 200)
             return;
         if (ch->slot)
             ch->slot->speed = 1.0f;
@@ -663,7 +664,7 @@ void ch_ActWalkCells(CHACTION *a) {
         return;
     ground = ch_FollowGround(a);
     if (ch->slot && ch_SndLib && d3_DefaultScene == ch->scene && ch_CurrentGroup == ch->group
-        && ch->slot->frame != a->walk.lastframe) {
+        && ch->slot->frame != CH_STEP_FRAME(a)) {
         if (ch->slot->frame == 4 || ch->slot->frame == 12 || ch->slot->frame == 18
             || ch->slot->frame == 24) {
             if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch->scene)) {
@@ -687,7 +688,7 @@ void ch_ActWalkCells(CHACTION *a) {
                     ch_StepSounds++;
                 }
             }
-            a->walk.lastframe = ch->slot->frame;
+            CH_STEP_FRAME(a) = ch->slot->frame;
         }
     }
     if (ch->speedScale < 1.0)
@@ -899,7 +900,7 @@ void ch_ActWalk2RndDummy(CHACTION *a) {
     h = ch_GetHMap(ch_ActBody(a));
     cur = d3_CurrentScene;
     scene = d3t_SceneIndex(ch_ActBody(a)->scene);
-    if (scene != a->walkToDummy.scene) {
+    if (scene != ch_SceneSlot(a->walkToDummy.scene)) {
       ch_RemoveAction(a);
       return;
     }
@@ -999,11 +1000,11 @@ void ch_ActFade(CHACTION *a) {
       d3_SetObjectAlpha(ch->transport->obj, ch->transport->obj->info, g);
     if (ch->lowPolyBody)
       d3_SetObjectAlpha(ch->lowPolyBody, ch->lowPolyBody->info, g);
-    a->fade.start = (float)(ch_Time - 1);
+    a->fade.start = (float)((int)tb_GameTicks - 1);
     ch->flags = (ch->flags & ~CH_NOFADE) | CH_FADING;
   }
-  t = a->fade.fadeIn ? ((float)ch_Time - a->fade.start) * 0.02f
-                 : 1.0f - ((float)ch_Time - a->fade.start) * 0.02f;
+  t = a->fade.fadeIn ? ((float)(int)tb_GameTicks - a->fade.start) * 0.02f
+                 : 1.0f - ((float)(int)tb_GameTicks - a->fade.start) * 0.02f;
   if (!(t > 0.0f))
     t = 0.0f;
   else if (!(t < 1.0f))
@@ -1011,7 +1012,7 @@ void ch_ActFade(CHACTION *a) {
   if ((ch->scene == d3_DefaultScene || ch_InTown(ch) || ch_Flag(ch, CH_FIGHT_BODY)) && a->fade.fadeIn &&
       !ch_Flag(ch, CH_NOFADE) && t < 0.1 &&
       ch_FindNear(ch, others, 30.0f)) {
-    a->fade.start = (float)(ch_Time - 1);
+    a->fade.start = (float)((int)tb_GameTicks - 1);
     ch_SetFlag(others[0], CH_NOFADE, 1);
     ch_InsertAction(ch, a, 0x3b, 75);
     return;
@@ -1048,8 +1049,8 @@ void ch_ActFade(CHACTION *a) {
 
 void ch_ActWait(CHACTION *a) {
   if (!a->count)
-    a->wait.start = d3_Time;
-  if (d3_Time > (unsigned long)(a->wait.start + a->wait.length) || a->stop)
+    a->wait.start = (int)tb_GameTicks;
+  if (tb_GameTicks > (unsigned)(a->wait.start + a->wait.length) || a->stop)
     ch_RemoveAction(a);
 }
 /* 0x40af90, drops the character's current group and its script group (-1: none) and the two saved
@@ -1158,6 +1159,7 @@ CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
     a->count = 0;
     for (i = 0; i < ch_ActDefinitionsTbl[a->type].nargs; i++)
         a->queuedArgs[i] = v[i];
+    ch_KeyQueuedScene(a);
     ch_SetActNext(a, 0);
     a->started = 0;
     if (type == 0x33) {
@@ -1196,6 +1198,7 @@ CHACTION *ch_AddActionCB(CHARACTER *ch, int callback, unsigned char frame,
   va_start(args, type);
   for (i = 0; i < ch_ActDefinitionsTbl[a->type].nargs; i++)
     a->queuedArgs[i] = va_arg(args, int);
+  ch_KeyQueuedScene(a);
   ch_SetActNext(a, 0);
   a->started = 0;
   a->callback = callback;

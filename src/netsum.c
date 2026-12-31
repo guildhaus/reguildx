@@ -751,9 +751,8 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     if (a->type == 0x2d || a->type == 0x3a) {
       path = CH_WALK_PATH(a);
       ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
-      /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200), not its time: ch_Time counts
-         from each machine's start, and outside the turns (the day end) by each machine's frames */
-      k = a->walk.retryAt == -1 ? -1 : a->walk.retryAt + (a->type == 0x2d ? 225 : 200) - ch_Time;
+      /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200) */
+      k = a->walk.retryAt == -1 ? -1 : a->walk.retryAt + (a->type == 0x2d ? 225 : 200) - (int)tb_GameTicks;
       ns_Int(r, "w.retryWait", k < -1 ? 0 : k);
     }
   }

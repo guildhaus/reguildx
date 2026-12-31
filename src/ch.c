@@ -1347,6 +1347,7 @@ const CHACTCB ch_ActionCallbacks[CH_CB_COUNT] = {
 
 CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
 D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
+unsigned char ch_StepFrames[CH_QUEUE + CH_PRES_QUEUE];
 
 int ch_ActionSlot(const CHACTION *a) {
   return ch_InPresPool(a) ? CH_QUEUE + (int)(a - ch_PresQueue) : (int)(a - ch_Queue);
@@ -1378,6 +1379,24 @@ void ch_DropWalkPath(const CHACTION *a) {
 }
 
 int ch_IsInterior(int slot) { return slot > 0 && init_SceneKey(slot) >= INIT_SCENE_KEY_BUILDING; }
+
+/* a move's or a walk-to-dummy's scene: a slot no key names (a fight's, a cutscene's) is kept below
+   INIT_SCENE_KEY_NONE */
+int ch_SceneKey(int slot) {
+  int key;
+
+  if (slot < 0)
+    return INIT_SCENE_KEY_NONE;
+  key = init_SceneKey(slot);
+  return key == INIT_SCENE_KEY_NONE ? INIT_SCENE_KEY_NONE - 1 - slot : key;
+}
+
+int ch_SceneSlot(int key) { return key < INIT_SCENE_KEY_NONE ? INIT_SCENE_KEY_NONE - 1 - key : init_SceneSlot(key); }
+
+void ch_KeyQueuedScene(CHACTION *a) {
+  if (a->type == 0x33 || a->type == 0x39)
+    a->queuedArgs[0] = ch_SceneKey(a->queuedArgs[0]);
+}
 
 int ch_Display(void) { return ch_PresDepth > 0 || (evt_Cur && !evt_IsShared(evt_Cur)); }
 
@@ -1478,7 +1497,7 @@ static int ch_MovesBefore(CHARACTER *ch, CHACTION *before, int *scene) {
   for (p = CH_ACTIONS(ch); p && p != before; p = ch_ActNext(p))
     if (p->type == 0x33) {
       n++;
-      *scene = p->move.scene;
+      *scene = ch_SceneSlot(p->move.scene);
     } else if (p->type == 0x34) {
       n++;
       *scene = p->gate.scene;
@@ -1502,6 +1521,7 @@ static CHACTION *ch_Park(CHARACTER *ch, CHACTION *before, unsigned int type, con
   if (scene != args[2] || !(a = ch_GetFreePresEntry()))
     return 0;
   memset(a, 0, sizeof(*a));
+  CH_STEP_FRAME(a) = 0;
   a->inUse = 1;
   a->type = type;
   a->queuedArgs[0] = args[0];
@@ -1531,6 +1551,7 @@ CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
     return 0;
   }
   memset(a, 0, sizeof(*a));
+  CH_STEP_FRAME(a) = 0;
   ch_Append(ch, list, a);
   if (list == CH_LIST_PRES)
     a->presScene = d3t_SceneIndex(ch->scene);
@@ -1567,10 +1588,12 @@ void ch_MakeLocal(CHARACTER *ch) {
       CH_WALK_PATH(b) = CH_WALK_PATH(a);
       CH_WALK_PATH(a) = 0;
       CH_ACTION_OBJECT(b) = CH_ACTION_OBJECT(a);
+      CH_STEP_FRAME(b) = CH_STEP_FRAME(a);
       ch_Append(ch, CH_LIST_SHARED, b);
     } else
       ch_DropWalkPath(a);
     CH_ACTION_OBJECT(a) = 0;
+    CH_STEP_FRAME(a) = 0;
     memset(a, 0, sizeof(*a));
   }
 }
@@ -1597,6 +1620,7 @@ int ch_RemoveAction(CHACTION *a) {
   }
   ch_DropWalkPath(a);
   CH_ACTION_OBJECT(a) = 0;
+  CH_STEP_FRAME(a) = 0;
   memset(a, 0, sizeof(*a));
   return 1;
 }
@@ -1662,6 +1686,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
     err_Message("ch_InsertAction(): Could not ch_GetFreeQueueEntry()");
     return 0;
   }
+  CH_STEP_FRAME(a) = 0;
   a->queue = before->queue;
   a->presScene = before->presScene;
   prev = ch_ActPrev(before);
@@ -1699,6 +1724,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
     }
   } else if (type == 0)
     a->queuedArgs[0] = arg0;
+  ch_KeyQueuedScene(a);
   a->started = 0;
   ch_CheckQueue(ch, a);
   return a;
@@ -3142,16 +3168,17 @@ void ch_ActMove2Universe(CHACTION *a) {
   D3OBJECT *obj;
   D3VECTOR4 pos;
   char name[0x80];
-  int intoTown = a->move.scene == D3_DEFAULT_SCENE && !ch_InTown(ch);
+  int scene = ch_SceneSlot(a->move.scene);
+  int intoTown = scene == D3_DEFAULT_SCENE && !ch_InTown(ch);
   int shared, at;
 
-  if (a->move.scene < 0) {
+  if (scene < 0) {
     err_Message("ch_Move2Universe(): Invalid universe (<0)!");
     ch_RemoveAction(a);
     return;
   }
-  if ((!a->move.scene && a->move.group != -1) || (a->move.scene && a->move.group == -1)) {
-    if (!a->move.scene && a->move.group != -1)
+  if ((!scene && a->move.group != -1) || (scene && a->move.group == -1)) {
+    if (!scene && a->move.group != -1)
       err_Message(
           "ch_Move2Universe(): invalid combination of ids and universeindex "
           "(Action->Data[0]==0 && Action->Data[1]!=CH_ID_NONE)");
@@ -3163,15 +3190,15 @@ void ch_ActMove2Universe(CHACTION *a) {
     return;
   }
   if (a->queue == CH_LIST_SHARED)
-    ch_LeaveScene(ch, d3t_SceneIndex(ch->scene), a->move.scene);
-  if (!ch_MoveToScene(ch, &d3_Scenes_afa5[a->move.scene])) {
+    ch_LeaveScene(ch, d3t_SceneIndex(ch->scene), scene);
+  if (!ch_MoveToScene(ch, &d3_Scenes_afa5[scene])) {
     err_Message("ch_Move2Universe(): Could not change universe...");
     ch_RemoveAction(a);
     return;
   }
   cur = d3_CurrentScene;
-  d3if_SelectScene(a->move.scene, 1);
-  if (!a->move.scene && ch_CurrentGroup == ch->group)
+  d3if_SelectScene(scene, 1);
+  if (!scene && ch_CurrentGroup == ch->group)
     d3if_SelectTextureSet(ch->obj, &ch->obj->material->surf[0], 0, 0);
   else if (ch_CurrentGroup == ch->group)
     d3if_SelectTextureSet(ch->obj, &ch->obj->material->surf[0], ch->texSet, 1);
@@ -3202,7 +3229,7 @@ void ch_ActMove2Universe(CHACTION *a) {
   ch->pos.z = 0;
   ch_SetVisible(ch, 1);
   /* the port's: not into the town, where the visibility is shared (ch_Obstacle) and the shown group each machine's */
-  if (cur == a->move.scene && a->move.scene != D3_DEFAULT_SCENE) {
+  if (cur == scene && scene != D3_DEFAULT_SCENE) {
     if ((ch->group != -1 && ch_CurrentGroup != ch->group) ||
         (ch_CurrentScriptGroup != -1 && ch_CurrentScriptGroup != ch->scriptGroup))
       ch_SetVisible(ch, 0);

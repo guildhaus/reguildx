@@ -108,7 +108,8 @@ static unsigned char ls_SharedKind(const AICHAR *c) {
 
 void he_FreeEvents(void); /* 0x53d590 */
 
-/* 0x519010, the language number of the name s (case-insensitive, one of the five of the table 0x5ee978), 0xffff when unknown; kept in 0x62364c */
+/* 0x519010, the language number of the name s (case-insensitive, one of the five of the table 0x5ee978), 0xffff when
+   unknown; kept in 0x62364c */
 
 int ls_LanguageOf(char *s) {
   char buf[0x40];
@@ -376,7 +377,8 @@ void ls_IdsToRefs(void) {
     }
   }
 }
-/* 0x519b50, after a load: the buildings' objects point back to their buildings, the scene is restored (0x44aa10) and the pointers are set again */
+/* 0x519b50, after a load: the buildings' objects point back to their buildings, the scene is restored (0x44aa10) and
+   the pointers are set again */
 
 int ls_RelinkScene(VFSFILE *f) {
   int saved = d3_CurrentScene;
@@ -400,7 +402,8 @@ int ls_RelinkScene(VFSFILE *f) {
   d3if_SelectScene(saved, 1);
   return 1;
 }
-/* 0x519bf0, the object list ai_Objects (0x5008 records of 0x43 bytes; the used ones have a nonzero first word): the count, then each used record in pieces (2, 4, 4, 4, 4, 1, 1 bytes and 0x1f bytes at +0x1c) */
+/* 0x519bf0, the object list ai_Objects (0x5008 records of 0x43 bytes; the used ones have a nonzero first word): the
+   count, then each used record in pieces (2, 4, 4, 4, 4, 1, 1 bytes and 0x1f bytes at +0x1c) */
 
 /* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags as the original
    kept it there, so the saves of either read alike */
@@ -818,6 +821,9 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   return 1;
 }
 
+/* the byte of a walk's step sound frame, which a machine keeps beside the action (ch.c ch_StepFrames): written 0 */
+static unsigned char ls_StepFrame;
+
 /* the port's: the fields of an action's type that the save holds, each by itself (X: LS_W or LS_R); the frame
    callback is not written: the reader drops it, as the original did its pointer */
 #define LS_ACTION_FIELDS(X, a)                                                                                         \
@@ -843,7 +849,7 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     X(&(a)->walk.scene, 4)                                                                                             \
     X(&(a)->walk.pathLen, 4)                                                                                           \
     X(&(a)->walk.cur, 4)                                                                                               \
-    X(&(a)->walk.lastframe, 1)                                                                                         \
+    X(&ls_StepFrame, 1)                                                                                                \
     X(&(a)->walk.retries, 1)                                                                                           \
     X(&(a)->walk.started, 4)                                                                                           \
     X(&(a)->walk.angle, 4)                                                                                             \
@@ -897,9 +903,9 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     break;                                                                                                             \
   }
 
-/* the port's: clears what a saved action holds of this machine, which the reader or the action's next update sets
-   again: a walk's path and target (its allocations), and the stamps of this machine's clock (ch_Time, d3_Time) that
-   chwalk.c takes into an action: a walk's retry (both walk kinds), a fade's start and a wait's start */
+/* the port's: clears what a saved action holds that the reader or the action's next update sets again: a walk's path
+   and target (its allocations), and the game tick stamps of a walk's retry (both walk kinds), a fade's start and a
+   wait's start, which the original took of each machine's clock and a load starts afresh */
 static void ls_ClearLocalAction(CHACTION *rec) {
   switch (rec->type) {
   case 0x2d:
@@ -913,7 +919,7 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   case 0x3b:
     rec->wait.start = 0;
     break;
-  /* a scene universe: the order of this machine's loaded scenes; the reader takes it again */
+  /* the reader takes the scene again from the move's building and room */
   case '3':
     rec->move.scene = 0;
     break;
@@ -996,6 +1002,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         /* a free record, and one of type 0 (which the reader takes for free, as the original did), holds no more */
         if (flag != 0) {
           LS_W(rec.animName, sizeof(rec.animName))
+          ls_StepFrame = 0;
           LS_ACTION_FIELDS(LS_W, &rec)
         }
         LS_W(&rec.stop, 1)
@@ -1426,8 +1433,9 @@ int ls_Read(void *buf, int size, int count, VFSFILE *f) {
 }
 
 unsigned short ai_ScrImage_arr[19200]; /* 0x766320, the */
-LSHDR
-ls_LoadedHeader; /* 0x76f920, the 0x100-byte header of the loaded save game (id, flag byte, name, ..; ls_ReadSaveHeader fills it up to +0xfc) */
+/* 0x76f920, the 0x100-byte header of the loaded save game (id, flag byte, name, ..; ls_ReadSaveHeader fills it up to
+   +0xfc) */
+LSHDR ls_LoadedHeader;
 int cm_SaveAcks[8][2];   /* 0x76fa20 */
 #define LS_RD(p, sz) ls_Read((p), (sz), 1, h)
 #define LS_CLOSEFAIL                                                           \
@@ -2541,7 +2549,11 @@ int ls_ReadCharacters(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51e750, reads one ch.c CHARACTER record from the save (allocated by ch_AllocAt from the id read first): its name (+8, 0x20 bytes), the group / script group (+0x2c / +0x30), the flag word +0x8c (bit 5 set when the flag byte read is 1), the full name +0x170 (0x30) and the body name +0x130 (0x40), +0x38 (0x10), +0x48 (0xc), the texts +0x1a8 (from 0x10013) and +0x1e8 (from 0x1005a), the flags &= 0xdffb, then the reference index read last goes to +0x12c (0x51e900 turns it into a pointer). Returns the record */
+/* 0x51e750, reads one ch.c CHARACTER record from the save (allocated by ch_AllocAt from the id read first): its name
+   (+8, 0x20 bytes), the group / script group (+0x2c / +0x30), the flag word +0x8c (bit 5 set when the flag byte read is
+   1), the full name +0x170 (0x30) and the body name +0x130 (0x40), +0x38 (0x10), +0x48 (0xc), the texts +0x1a8 (from
+   0x10013) and +0x1e8 (from 0x1005a), the flags &= 0xdffb, then the reference index read last goes to +0x12c (0x51e900
+   turns it into a pointer). Returns the record */
 
 struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   int id;
@@ -2579,7 +2591,8 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
    the body is hooked up with its owner: a character (ai_Chars) gets "sp_<netId>", the owner and pick id on the body
    and the hand object of its good (cm_UpdateHandObject); an object gets "sp_<objId>" and, for the carts 0x134 /
    0x135 / 0x136, a cart model "ob_KARREN_klein / mittel / GROSS" with the texture set of its keeper; hidden
-   characters stay hidden. Then the action records of ch_Queue (0x300, from version 0x10044 0x500, from 0x10058 2000) and their links:
+   characters stay hidden. Then the action records of ch_Queue (0x300, from version 0x10044 0x500, from 0x10058 2000)
+   and their links:
    the character, prev / next and the function of the action type; an action without prev becomes its character's
    queue head ("invalid stockptr" without one), '3' actions get their scene universe (0x39 the one of its '3'),
    walks are reset; an action with a broken link ("invalid next or prev-action pointer") is unlinked and cleared.
@@ -2776,13 +2789,13 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         } else {
           uni = 0;
         }
-        a->move.scene = uni;
+        a->move.scene = ch_SceneKey(uni);
       } else if (a->type == 0x39) {
         /* the port's: its scene is its '3''s before it (cm.c cm_ExChrGotoBuilding), else the one its body is in
            (cm_ExChrWalkToDummy), whose universe the writer cleared */
         for (w = ch_ActPrev(a); w != 0 && w->type != '3'; w = ch_ActPrev(w))
           ;
-        a->walkToDummy.scene = w != 0 ? w->move.scene : d3t_SceneIndex(ch_ActBody(a)->scene);
+        a->walkToDummy.scene = w != 0 ? w->move.scene : ch_SceneKey(d3t_SceneIndex(ch_ActBody(a)->scene));
       } else if (a->type == '-' || a->type == 0x3a) {
         /* the port's: the walk on cells too, whose path the writer cleared as well */
         a->walk.retryAt = -1;
@@ -3184,7 +3197,12 @@ static void ls_TakeQueuedApEvents(void) {
         netsum_Trace("ls: a queued AP event of %d registered", m->sys.arg[CMSYS_AP_KEY]);
       }
 }
-/* 0x520310, reads cm's message queues, the counterpart of ls_WriteMessageQueues 0x51c560: the 0x2000 records of cm_RecvPool and the heads cm_RecvQueue / cm_RecvFree, then (all 0x8000 cm_SendStates reset first: free, idx -1, value 0) the records of cm_SendRing (0x2000 of them before version 0x1003c, 0x8000 from it) and its head cm_SendQueue, cm_LastSeq, as many states of cm_SendStates, the group bounds cm_GroupFirstSeq / cm_GroupEndSeq and the three ids cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. The records' prev / next and the heads are saved as record indices (-1 for none) and turned back into pointers. Returns 1, 0 when a read fails. */
+/* 0x520310, reads cm's message queues, the counterpart of ls_WriteMessageQueues 0x51c560: the 0x2000 records of
+   cm_RecvPool and the heads cm_RecvQueue / cm_RecvFree, then (all 0x8000 cm_SendStates reset first: free, idx -1, value
+   0) the records of cm_SendRing (0x2000 of them before version 0x1003c, 0x8000 from it) and its head cm_SendQueue,
+   cm_LastSeq, as many states of cm_SendStates, the group bounds cm_GroupFirstSeq / cm_GroupEndSeq and the three ids
+   cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. The records' prev / next and the heads are saved as record
+   indices (-1 for none) and turned back into pointers. Returns 1, 0 when a read fails. */
 
 static int ls_SkipMessageQueues(VFSFILE *f) {
   G17MSG m;
@@ -3266,7 +3284,17 @@ int ls_ReadEnvironment(VFSFILE *f) {
     return 1;
   return 0;
 }
-/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
+/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids
+   back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by
+   gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields
+   of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of
+   ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory,
+   linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d
+   0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2
+   and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the
+   events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3
+   gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's
+   character is gone */
 
 int ls_FixupAfterLoad(void) {
   int i, k, saved, v;
@@ -3349,7 +3377,8 @@ int ls_FixupAfterLoad(void) {
     if (j->kind == 0)
       continue;
     if (j->kind == HE_STAMMTISCH_MSG || j->kind == HE_DROHEN_MSG || j->kind == HE_ANSCHWAERZEN_MSG ||
-        j->kind == HE_MESSAGEBOX || j->kind == HE_MEISTER_PRUEFUNG_MSG || j->kind == HE_PRODUKTION_FERTIG_MSG || j->kind == HE_NEUE_VORKOMMEN_SUCHEN_MSG ||
+        j->kind == HE_MESSAGEBOX || j->kind == HE_MEISTER_PRUEFUNG_MSG || j->kind == HE_PRODUKTION_FERTIG_MSG ||
+        j->kind == HE_NEUE_VORKOMMEN_SUCHEN_MSG ||
         j->kind == HE_MEISTER_BESTANDEN || (j->opts & 8) != 0) {
       v = j->stage;
       /* the port's: a shared kind's record is no window's: its run is the events' region's, its question's window
@@ -3431,7 +3460,11 @@ static void ls_SendBlocks(char *buf, int size) {
   }
 }
 
-/* 0x520a30, sends the save game file `name` to the other players: opens it "rbn" (vfs_Tfopen), takes its length (vfs_ftell, rounded up to a multiple of 0x80), reads it into a mem_Alloc'd "ls_SendGame" buffer (vfs_fread) and hands it out in blocks of 0x80 bytes (cm_SendLoadBlock, the size first in cm_SendLoadSize; a Sleep(15) after every 16th block; the network pumps sv_PumpMessages / sv_PumpNet between), then waits until nothing is queued in cm_SendFifo_ptr. Closes the file and frees the buffer. Returns 1, 0 when the file or the buffer fails */
+/* 0x520a30, sends the save game file `name` to the other players: opens it "rbn" (vfs_Tfopen), takes its length
+   (vfs_ftell, rounded up to a multiple of 0x80), reads it into a mem_Alloc'd "ls_SendGame" buffer (vfs_fread) and hands
+   it out in blocks of 0x80 bytes (cm_SendLoadBlock, the size first in cm_SendLoadSize; a Sleep(15) after every 16th
+   block; the network pumps sv_PumpMessages / sv_PumpNet between), then waits until nothing is queued in
+   cm_SendFifo_ptr. Closes the file and frees the buffer. Returns 1, 0 when the file or the buffer fails */
 
 int ls_SendGame(char *name) {
   VFSFILE *fh;

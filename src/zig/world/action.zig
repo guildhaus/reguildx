@@ -164,9 +164,7 @@ pub const KindData = extern union {
     },
     /// the move to another scene
     move: extern struct {
-        /// a scene universe: the order of each machine's loaded scenes
-        pub const netsum_local = .{"scene"};
-
+        /// its key (ch.c ch_SceneKey)
         scene: i32,
         /// the body's group and script group there
         group: i32,
@@ -191,32 +189,25 @@ pub const KindData = extern union {
         shown: i32,
     },
     fade: extern struct {
-        /// a stamp of each machine's clock, ch_Time
-        pub const netsum_local = .{"start"};
-
         fade_in: i32,
+        /// tb_GameTicks less 1 at its start
         start: f32,
     },
     walk_to_dummy: extern struct {
-        pub const netsum_local = .{"scene"};
-
-        /// the scene whose dummies it picks from
+        /// the scene whose dummies it picks from, by its key (ch.c ch_SceneKey)
         scene: i32,
     },
     wait: extern struct {
-        pub const netsum_local = .{"start"};
-
-        /// milliseconds
+        /// ticks
         length: i32,
-        /// d3_Time at its start
+        /// tb_GameTicks at its start
         start: i32,
     },
 };
 
 pub const Walk = extern struct {
-    /// the stamp of each machine's clock (ch_Time), the target's ch_List index, which the save leaves out, and the
-    /// frame of the step sound, which only the machine that shows the body plays
-    pub const netsum_local = .{ "target", "retry_at", "lastframe" };
+    /// the target's ch_List index, which the save leaves out
+    pub const netsum_local = .{"target"};
 
     /// the cell walked to, and its scene
     x: i32,
@@ -225,8 +216,6 @@ pub const Walk = extern struct {
     path_len: i32,
     /// the next path cell
     cur: i32,
-    /// the walk animation's frame of the last step sound
-    lastframe: u8,
     retries: u8,
     started: i32,
     /// the turn still to do; < 0 left, > 0 right
@@ -243,7 +232,7 @@ pub const Walk = extern struct {
     /// the target's position when the path was made
     tpos: Vector,
     dest: Vector,
-    /// ch_Time of the last failed path search, -1 none
+    /// tb_GameTicks of the last failed path search, -1 none
     retry_at: i32,
     /// CH_WALK_*
     flags: i32,
@@ -357,7 +346,7 @@ test "the callbacks no scripted run reaches put their variant: a script's with i
     try std.testing.expectEqual(@as(?u32, 4321), r.value("act.pickUp.fighter"));
 }
 
-test "a stand-up holds its animation alone; the stamps of a machine's clock are local" {
+test "a stand-up holds its animation alone; a wait's start is shared" {
     var a = std.mem.zeroes(Action);
     a.in_use = 1;
     a.type = 0x30;
@@ -368,6 +357,6 @@ test "a stand-up holds its animation alone; the stamps of a machine's clock are 
     a.type = types.wait;
     a.kind_data = .{ .wait = .{ .length = 500, .start = 99 } };
     r = testRow(&a);
-    for (r.names[0..r.n], r.loc[0..r.n]) |n, l|
-        try std.testing.expectEqual(std.mem.eql(u8, n, "act.wait.start"), l);
+    try std.testing.expectEqual(@as(?u32, 99), r.value("act.wait.start"));
+    for (r.loc[0..r.n]) |l| try std.testing.expect(!l);
 }
