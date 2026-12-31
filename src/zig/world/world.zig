@@ -16,6 +16,7 @@ pub const Global = c_header.Global;
 
 pub const Clock = @import("clock.zig").Clock;
 pub const weather = @import("weather.zig");
+pub const cannon = @import("cannon.zig");
 pub const Ids = @import("ids.zig").Ids;
 pub const CandidateWalk = @import("candidate_walk.zig").CandidateWalk;
 pub const simrng = @import("simrng.zig");
@@ -92,6 +93,7 @@ pub const globals = [_]Global{
     .{ .c_name = "sv_WinterWx_idx", .T = i32 },
     .{ .c_name = "sv_Weather", .T = weather.Weather },
     .{ .c_name = "ai_EffectState", .T = weather.Wind },
+    .{ .c_name = "ai_CannonShot", .T = cannon.AimedShot },
 };
 
 pub const clock = get(global("ai_Clock"));

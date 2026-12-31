@@ -709,22 +709,6 @@ void d3t_GetObjectBounds(struct D3VECTOR *mn, struct D3VECTOR *mx,
                          struct D3OBJECT *obj); /* 0x413150, d3_tools.c */
 int ai_BuildingAimPoints(AIBLD *x, struct D3VECTOR *a, AIBLD *y,
                          struct D3VECTOR *b); /* 0x4a66f0 */
-typedef struct
-    G9SHOT {   /* 0x74 bytes, the AI's cannon shot at 0x6f0698 (0x4a67a0) */
-  int who;     /* 0x00, the shooter's id */
-  int bld;     /* 0x04, the cannon building's id */
-  D3VECTOR4 a; /* 0x08, start */
-  D3VECTOR4 b; /* 0x18, the barrel direction */
-  D3VECTOR4 d; /* 0x28, the side */
-  D3VECTOR4 c; /* 0x38, up */
-  float ang;   /* 0x48, the elevation */
-  int charge;  /* 0x4c */
-  int k;       /* 0x50, the elevation in percent of the range */
-  int kind;    /* 0x54, the cannon type */
-  int par[5];  /* 0x58, from 0x5dc1a0 */
-  int cost;    /* 0x6c */
-  int x;       /* 0x70 */
-} G9SHOT;
 typedef struct G9BALL { /* 12 bytes, the table at 0x5edfe0 (3 cannon types) */
   float a;              /* 0x0, 2000 / 2450 / 3600 */
   float b;              /* 0x4, 3000 / 3850 / 5950 */
@@ -737,7 +721,6 @@ typedef struct G9KIND { /* 0x20 bytes, a cannon kind's stats (gv_CannonKind) */
       [3]; /* 0x08, the salvos of 1 .. 3 balls: 500 * 32 * balls * (kind / 4 + 1) */
   int hi[3]; /* 0x14, 700 * 32 * balls * (kind / 4 + 1) */
 } G9KIND;
-extern G9SHOT ai_CannonShot;           /* 0x6f0698 */
 extern const G9BALL ai_CannonBalls[5]; /* 0x5edfe0 */
 extern const float ai_IronDensity;     /* 0x5eee08, 7874 */
 struct SPHEREVOLUME;

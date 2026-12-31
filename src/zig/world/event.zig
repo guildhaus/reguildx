@@ -1862,14 +1862,7 @@ pub const SendHome = extern struct {
     until: Clock,
 };
 
-/// three floats of a position or of rotation angles (D3VECTOR's layout)
-pub const Vector = extern struct {
-    pub const c_name = "HEVECTOR";
-
-    x: f32,
-    y: f32,
-    z: f32,
-};
+pub const Vector = @import("vector.zig").Vector;
 
 /// the plague's reaper, flying from building to building, each human's display (he_person.c he_RunReaper)
 pub const Reaper = extern struct {

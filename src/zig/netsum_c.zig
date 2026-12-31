@@ -160,6 +160,8 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("sv_WinterWx_idx"), .prefix = "winterWx" },
     .{ .global = world.global("sv_Weather"), .prefix = "weather", .hashed = true },
     .{ .global = world.global("ai_EffectState"), .prefix = "wind", .hashed = true },
+    // the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute
+    .{ .global = world.global("ai_CannonShot"), .prefix = "cannonShot", .hashed = true },
 };
 
 var hashed_row: netsum.Row = .{};

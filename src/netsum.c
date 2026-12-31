@@ -642,9 +642,6 @@ static void ns_GlobRow(NSROW *r) {
   ns_Ints(r, "laws", laws, GV_DECISIONS);
   ns_Hex(r, "crimes", ns_Fnv32(ai_Crimes, sizeof(ai_Crimes)));
   ns_Hex(r, "evidence", ns_EvidenceSet());
-  /* the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute, both on every
-     machine */
-  ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
   ns_Hex(r, "cannonBalls", ns_CannonBalls());
 }
 

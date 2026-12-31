@@ -29,7 +29,6 @@
 G6CURSOR ai_NearRingCursorState = {
     ai_NearRing,
     1}; /* 0x60034c, the next entry of ai_NearRing and the stride */
-G9SHOT ai_CannonShot = {0}; /* 0x6f0698 */
 int ai_NearRingCount = 0;   /* 0x6f070c, the number of entries */
 extern char ai_aDataPathname[608];
 G6RING ai_NearRing[32]; /* 0xf83c20 */

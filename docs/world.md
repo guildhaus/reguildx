@@ -103,7 +103,8 @@ The rules:
   in `glob`.
 - `gv_Effects` (the cannon balls), `gv_Cannon`, `gv_LastTime`: World; a ball's flag 1 (the shooter's machine) Session.
   In gv.c, amt.c; save: `gv_WriteEffects`; the flights in `RGXSTAT1`; netsum: `cannonBalls`.
-- `ai_CannonShot`: World. In amt_ai.c; save: no; netsum: `cannonShot`.
+- `ai_CannonShot` (G9SHOT, the computers' aimed shot): World. In src/zig/world/cannon.zig; save: no; netsum:
+  `cannonShot` in `glob`.
 - `ahm_CandidateWalk` (AHMWALK: the walk that picks the alchemist candidates, the order it takes the player
   prototypes in, its generator and the three candidates offered): World, started at a new game by the game seed's
   message (ahm.c `ahm_StartWalk`). In src/zig/world/candidate_walk.zig; save: `ahm_SaveWalk`, the order and the

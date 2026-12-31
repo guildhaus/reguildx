@@ -26,7 +26,6 @@
 #include "poker.h"
 #include "mission.h"
 extern G6CURSOR ai_NearRingCursorState;
-extern G9SHOT ai_CannonShot;
 extern int ai_NearRingCount;
 extern char ai_aDataPathname[608];
 extern G6RING ai_NearRing[32];
@@ -147,27 +146,25 @@ int ai_AimCannon(AICHAR *p, AIBLD *b, AIBLD *t) {
     return 0;
   if ((int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.25f) < cost)
     return 0;
-  ai_CannonShot.a.x = pa.x;
-  ai_CannonShot.a.y = pa.y;
-  ai_CannonShot.a.z = pa.z;
-  ai_CannonShot.b.x = vb.x;
-  ai_CannonShot.b.y = vb.y;
-  ai_CannonShot.b.z = vb.z;
-  ai_CannonShot.c.x = vc.x;
-  ai_CannonShot.c.y = vc.y;
-  ai_CannonShot.c.z = vc.z;
-  ai_CannonShot.d.x = vd.x;
-  ai_CannonShot.d.y = vd.y;
-  ai_CannonShot.d.z = vd.z;
+  ai_CannonShot.start.x = pa.x;
+  ai_CannonShot.start.y = pa.y;
+  ai_CannonShot.start.z = pa.z;
+  ai_CannonShot.barrel.x = vb.x;
+  ai_CannonShot.barrel.y = vb.y;
+  ai_CannonShot.barrel.z = vb.z;
+  ai_CannonShot.up.x = vc.x;
+  ai_CannonShot.up.y = vc.y;
+  ai_CannonShot.up.z = vc.z;
+  ai_CannonShot.side.x = vd.x;
+  ai_CannonShot.side.y = vd.y;
+  ai_CannonShot.side.z = vd.z;
   ai_CannonShot.who = p->netId;
   ai_CannonShot.bld = b->id;
-  ai_CannonShot.x = x;
+  ai_CannonShot.goods = x;
   ai_CannonShot.cost = cost;
-  ai_CannonShot.k = k;
-  ai_CannonShot.ang = ang;
-  ai_CannonShot.charge = r2 + 1;
+  ai_CannonShot.elevation = k;
+  ai_CannonShot.balls = r2 + 1;
   ai_CannonShot.kind = r;
-  memcpy(ai_CannonShot.par, &par, sizeof(par));
   return 1;
 }
 /* 0x4a6ae0, execute callback of the cannon shot: fires the 1..3 balls ai_AimCannon planned into ai_CannonShot: one
@@ -187,112 +184,112 @@ int ai_FireCannon(AICHAR *p, AIBLD *b) {
   if (ai_CannonShot.who == (int)p->netId && ai_CannonShot.bld == b->id) {
     gv_CannonScatter(b, &u, &v);
     g = gv_CannonItemFactor(b);
-    x = ai_CannonShot.x;
+    x = ai_CannonShot.goods;
     cost = ai_CannonShot.cost;
     bl = &ai_CannonBalls[ai_CannonShot.kind];
     c = bl->c;
-    f = (g * bl->b - bl->a) * (ai_CannonShot.k * 0.01f) + bl->a;
-    if (ai_CannonShot.charge == 1) {
+    f = (g * bl->b - bl->a) * (ai_CannonShot.elevation * 0.01f) + bl->a;
+    if (ai_CannonShot.balls == 1) {
       D3VECTOR4 v1;
 
-      v1.x = ai_CannonShot.b.x * 50.0f;
-      v1.y = ai_CannonShot.b.y * 50.0f;
-      v1.z = ai_CannonShot.b.z * 50.0f;
-      v1.x = ai_CannonShot.a.x + v1.x;
-      v1.y = ai_CannonShot.a.y + v1.y;
-      v1.z = ai_CannonShot.a.z + v1.z;
-      ai_InitShot(&s1, &v1.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-      ai_ScatterShot(&s1, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
+      v1.x = ai_CannonShot.barrel.x * 50.0f;
+      v1.y = ai_CannonShot.barrel.y * 50.0f;
+      v1.z = ai_CannonShot.barrel.z * 50.0f;
+      v1.x = ai_CannonShot.start.x + v1.x;
+      v1.y = ai_CannonShot.start.y + v1.y;
+      v1.z = ai_CannonShot.start.z + v1.z;
+      ai_InitShot(&s1, &v1.v, (D3VECTOR *)&ai_CannonShot.barrel, f, c, ai_IronDensity);
+      ai_ScatterShot(&s1, u, (D3VECTOR *)&ai_CannonShot.side, u, (D3VECTOR *)&ai_CannonShot.up, v);
       gv_FireShots(b, p, &s1, 0, 0,
-                   gv_SalvoCharge(ai_CannonShot.kind, ai_CannonShot.k, 1), x,
+                   gv_SalvoCharge(ai_CannonShot.kind, ai_CannonShot.elevation, 1), x,
                    cost);
       return 1;
     }
-    if (ai_CannonShot.charge == 2) {
+    if (ai_CannonShot.balls == 2) {
       D3VECTOR4 v2;
       D3VECTOR4 b40, d5, dm5; /* the scaled offsets, one vector each */
 
-      b40.x = ai_CannonShot.b.x * 40.0f;
-      b40.y = ai_CannonShot.b.y * 40.0f;
-      b40.z = ai_CannonShot.b.z * 40.0f;
-      v2.x = b40.x + ai_CannonShot.a.x;
-      v2.y = b40.y + ai_CannonShot.a.y;
-      v2.z = b40.z + ai_CannonShot.a.z;
-      v3.x = b40.x + ai_CannonShot.a.x;
-      v3.y = b40.y + ai_CannonShot.a.y;
-      v3.z = b40.z + ai_CannonShot.a.z;
-      d5.x = ai_CannonShot.d.x * 5.0f;
-      d5.y = ai_CannonShot.d.y * 5.0f;
-      d5.z = ai_CannonShot.d.z * 5.0f;
+      b40.x = ai_CannonShot.barrel.x * 40.0f;
+      b40.y = ai_CannonShot.barrel.y * 40.0f;
+      b40.z = ai_CannonShot.barrel.z * 40.0f;
+      v2.x = b40.x + ai_CannonShot.start.x;
+      v2.y = b40.y + ai_CannonShot.start.y;
+      v2.z = b40.z + ai_CannonShot.start.z;
+      v3.x = b40.x + ai_CannonShot.start.x;
+      v3.y = b40.y + ai_CannonShot.start.y;
+      v3.z = b40.z + ai_CannonShot.start.z;
+      d5.x = ai_CannonShot.side.x * 5.0f;
+      d5.y = ai_CannonShot.side.y * 5.0f;
+      d5.z = ai_CannonShot.side.z * 5.0f;
       v2.x = d5.x + v2.x;
       v2.y = d5.y + v2.y;
       v2.z = d5.z + v2.z;
-      dm5.x = ai_CannonShot.d.x * -5.0f;
-      dm5.y = ai_CannonShot.d.y * -5.0f;
-      dm5.z = ai_CannonShot.d.z * -5.0f;
+      dm5.x = ai_CannonShot.side.x * -5.0f;
+      dm5.y = ai_CannonShot.side.y * -5.0f;
+      dm5.z = ai_CannonShot.side.z * -5.0f;
       v3.x = dm5.x + v3.x;
       v3.y = dm5.y + v3.y;
       v3.z = dm5.z + v3.z;
-      ai_InitShot(&s2, &v2.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-      ai_InitShot(&s1, &v3.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-      ai_ScatterShot(&s2, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
-      ai_ScatterShot(&s1, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
+      ai_InitShot(&s2, &v2.v, (D3VECTOR *)&ai_CannonShot.barrel, f, c, ai_IronDensity);
+      ai_InitShot(&s1, &v3.v, (D3VECTOR *)&ai_CannonShot.barrel, f, c, ai_IronDensity);
+      ai_ScatterShot(&s2, u, (D3VECTOR *)&ai_CannonShot.side, u, (D3VECTOR *)&ai_CannonShot.up, v);
+      ai_ScatterShot(&s1, u, (D3VECTOR *)&ai_CannonShot.side, u, (D3VECTOR *)&ai_CannonShot.up, v);
       gv_FireShots(b, p, &s2, &s1, 0,
-                   gv_SalvoCharge(ai_CannonShot.kind, ai_CannonShot.k, 2), x,
+                   gv_SalvoCharge(ai_CannonShot.kind, ai_CannonShot.elevation, 2), x,
                    cost);
       return 1;
     }
-    if (ai_CannonShot.charge == 3) {
+    if (ai_CannonShot.balls == 3) {
       D3VECTOR4 v1;
       D3VECTOR4 b40, c5, cm3, d5, dm5; /* the scaled offsets, one vector each */
 
-      b40.x = ai_CannonShot.b.x * 40.0f;
-      b40.y = ai_CannonShot.b.y * 40.0f;
-      b40.z = ai_CannonShot.b.z * 40.0f;
-      v4.x = b40.x + ai_CannonShot.a.x;
-      v4.y = b40.y + ai_CannonShot.a.y;
-      v4.z = b40.z + ai_CannonShot.a.z;
-      v3.x = b40.x + ai_CannonShot.a.x;
-      v3.y = b40.y + ai_CannonShot.a.y;
-      v3.z = b40.z + ai_CannonShot.a.z;
-      v1.x = b40.x + ai_CannonShot.a.x;
-      v1.y = b40.y + ai_CannonShot.a.y;
-      v1.z = b40.z + ai_CannonShot.a.z;
-      c5.x = ai_CannonShot.c.x * 5.0f;
-      c5.y = ai_CannonShot.c.y * 5.0f;
-      c5.z = ai_CannonShot.c.z * 5.0f;
+      b40.x = ai_CannonShot.barrel.x * 40.0f;
+      b40.y = ai_CannonShot.barrel.y * 40.0f;
+      b40.z = ai_CannonShot.barrel.z * 40.0f;
+      v4.x = b40.x + ai_CannonShot.start.x;
+      v4.y = b40.y + ai_CannonShot.start.y;
+      v4.z = b40.z + ai_CannonShot.start.z;
+      v3.x = b40.x + ai_CannonShot.start.x;
+      v3.y = b40.y + ai_CannonShot.start.y;
+      v3.z = b40.z + ai_CannonShot.start.z;
+      v1.x = b40.x + ai_CannonShot.start.x;
+      v1.y = b40.y + ai_CannonShot.start.y;
+      v1.z = b40.z + ai_CannonShot.start.z;
+      c5.x = ai_CannonShot.up.x * 5.0f;
+      c5.y = ai_CannonShot.up.y * 5.0f;
+      c5.z = ai_CannonShot.up.z * 5.0f;
       v1.x = c5.x + v1.x;
       v1.y = c5.y + v1.y;
       v1.z = c5.z + v1.z;
-      cm3.x = ai_CannonShot.c.x * -3.0f;
-      cm3.y = ai_CannonShot.c.y * -3.0f;
-      cm3.z = ai_CannonShot.c.z * -3.0f;
+      cm3.x = ai_CannonShot.up.x * -3.0f;
+      cm3.y = ai_CannonShot.up.y * -3.0f;
+      cm3.z = ai_CannonShot.up.z * -3.0f;
       v4.x = cm3.x + v4.x;
       v4.y = cm3.y + v4.y;
       v4.z = cm3.z + v4.z;
       v3.x = cm3.x + v3.x;
       v3.y = cm3.y + v3.y;
       v3.z = cm3.z + v3.z;
-      d5.x = ai_CannonShot.d.x * 5.0f;
-      d5.y = ai_CannonShot.d.y * 5.0f;
-      d5.z = ai_CannonShot.d.z * 5.0f;
+      d5.x = ai_CannonShot.side.x * 5.0f;
+      d5.y = ai_CannonShot.side.y * 5.0f;
+      d5.z = ai_CannonShot.side.z * 5.0f;
       v4.x = d5.x + v4.x;
       v4.y = d5.y + v4.y;
       v4.z = d5.z + v4.z;
-      dm5.x = ai_CannonShot.d.x * -5.0f;
-      dm5.y = ai_CannonShot.d.y * -5.0f;
-      dm5.z = ai_CannonShot.d.z * -5.0f;
+      dm5.x = ai_CannonShot.side.x * -5.0f;
+      dm5.y = ai_CannonShot.side.y * -5.0f;
+      dm5.z = ai_CannonShot.side.z * -5.0f;
       v3.x = dm5.x + v3.x;
       v3.y = dm5.y + v3.y;
       v3.z = dm5.z + v3.z;
-      ai_InitShot(&s3, &v4.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-      ai_InitShot(&s1, &v3.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-      ai_InitShot(&s2, &v1.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
-      ai_ScatterShot(&s3, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
-      ai_ScatterShot(&s1, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
-      ai_ScatterShot(&s2, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
+      ai_InitShot(&s3, &v4.v, (D3VECTOR *)&ai_CannonShot.barrel, f, c, ai_IronDensity);
+      ai_InitShot(&s1, &v3.v, (D3VECTOR *)&ai_CannonShot.barrel, f, c, ai_IronDensity);
+      ai_InitShot(&s2, &v1.v, (D3VECTOR *)&ai_CannonShot.barrel, f, c, ai_IronDensity);
+      ai_ScatterShot(&s3, u, (D3VECTOR *)&ai_CannonShot.side, u, (D3VECTOR *)&ai_CannonShot.up, v);
+      ai_ScatterShot(&s1, u, (D3VECTOR *)&ai_CannonShot.side, u, (D3VECTOR *)&ai_CannonShot.up, v);
+      ai_ScatterShot(&s2, u, (D3VECTOR *)&ai_CannonShot.side, u, (D3VECTOR *)&ai_CannonShot.up, v);
       gv_FireShots(b, p, &s3, &s1, &s2,
-                   gv_SalvoCharge(ai_CannonShot.kind, ai_CannonShot.k, 3), x,
+                   gv_SalvoCharge(ai_CannonShot.kind, ai_CannonShot.elevation, 3), x,
                    cost);
       return 1;
     }
