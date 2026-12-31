@@ -341,10 +341,10 @@ void ls_RefsToIds(void) {
     if (p->ref != 0) {
       if (p->kind == 1)
         p->value = ((AICHAR *)p->ref)->netId;
-      if (p->kind == 3)
-        p->value = ((AIOBJ *)p->ref)->objId;
-      if (p->kind == 2)
-        p->value = ((AIBLD *)p->ref)->id;
+      if (p->kind == CM_SLOT_OBJECT)
+        p->value = ai_ObjectOf(p->world) != 0 ? ai_ObjectOf(p->world)->objId : 0;
+      if (p->kind == CM_SLOT_BUILDING)
+        p->value = ai_BuildingOf(p->world) != 0 ? ai_BuildingOf(p->world)->id : 0;
       if (p->kind == CM_SLOT_PARTY)
         p->value = cm_PartyOf(p->world) != 0 ? cm_PartyOf(p->world)->id : 0;
     }
@@ -372,10 +372,10 @@ void ls_IdsToRefs(void) {
     if (p->value != 0) {
       if (p->kind == 1)
         p->ref = gm_FindChar(p->value);
-      if (p->kind == 3)
-        p->ref = gm_FindObjectInst(p->value);
-      if (p->kind == 2)
-        p->ref = gm_FindBuildingById(p->value);
+      if (p->kind == CM_SLOT_OBJECT)
+        p->world = ai_ObjectRef(gm_FindObjectInst(p->value));
+      if (p->kind == CM_SLOT_BUILDING)
+        p->world = ai_BuildingRef(gm_FindBuildingById(p->value));
       if (p->kind == CM_SLOT_PARTY)
         p->world = cm_PartyRef(cm_PartyById(p->value));
     }
@@ -3234,10 +3234,10 @@ int ls_FixupAfterLoad(void) {
     if (cm_TxStates_tbl[i].value != 0) {
       if (cm_TxStates_tbl[i].kind == 1)
         cm_TxStates_tbl[i].ref = gm_FindChar(cm_TxStates_tbl[i].value);
-      if (cm_TxStates_tbl[i].kind == 3)
-        cm_TxStates_tbl[i].ref = gm_FindObjectInst(cm_TxStates_tbl[i].value);
-      if (cm_TxStates_tbl[i].kind == 2)
-        cm_TxStates_tbl[i].ref = gm_FindBuildingById(cm_TxStates_tbl[i].value);
+      if (cm_TxStates_tbl[i].kind == CM_SLOT_OBJECT)
+        cm_TxStates_tbl[i].world = ai_ObjectRef(gm_FindObjectInst(cm_TxStates_tbl[i].value));
+      if (cm_TxStates_tbl[i].kind == CM_SLOT_BUILDING)
+        cm_TxStates_tbl[i].world = ai_BuildingRef(gm_FindBuildingById(cm_TxStates_tbl[i].value));
       if (cm_TxStates_tbl[i].kind == CM_SLOT_PARTY)
         cm_TxStates_tbl[i].world = cm_PartyRef(cm_PartyById(cm_TxStates_tbl[i].value));
     }

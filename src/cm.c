@@ -418,7 +418,11 @@ static void cm_KeepValue(int kind, void *ref) {
 /* sets the slot's value p of the kind: a World record's by its reference */
 static void cm_SetSlotValue(G17STAT *s, int kind, void *p) {
   s->kind = (unsigned char)kind;
-  if (kind == CM_SLOT_EVENT)
+  if (kind == CM_SLOT_BUILDING)
+    s->world = ai_BuildingRef(p);
+  else if (kind == CM_SLOT_OBJECT)
+    s->world = ai_ObjectRef(p);
+  else if (kind == CM_SLOT_EVENT)
     s->world = he_EventRef(p);
   else if (kind == CM_SLOT_PARTY)
     s->world = cm_PartyRef(p);
@@ -676,6 +680,10 @@ void *cm_GetSlotValue(int h) {
   if (h < 0 || h >= CM_SEND_SLOTS)
     return 0;
   s = &cm_TxStates_tbl[h];
+  if (s->kind == CM_SLOT_BUILDING)
+    return ai_BuildingOf(s->world);
+  if (s->kind == CM_SLOT_OBJECT)
+    return ai_ObjectOf(s->world);
   if (s->kind == CM_SLOT_EVENT)
     return he_EventOf(s->world);
   if (s->kind == CM_SLOT_PARTY)
@@ -2731,11 +2739,10 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
     return 1;
   cm_LastBuildingId = b->id;
   b->marks = m->build.flags;
-  cm_KeepValue(2, b);
+  cm_KeepValue(CM_SLOT_BUILDING, b);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    s->kind = 2;
-    s->ref = b;
+    cm_SetSlotValue(s, CM_SLOT_BUILDING, b);
   }
   return 0;
 }
@@ -3118,13 +3125,11 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       cm_UpdateHandObject(z);
   }
   if (m->sell.buyer != -1)
-    cm_KeepValue(3, o2);
+    cm_KeepValue(CM_SLOT_OBJECT, o2);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    if (m->sell.buyer != -1) {
-      s->kind = 3;
-      s->ref = o2;
-    }
+    if (m->sell.buyer != -1)
+      cm_SetSlotValue(s, CM_SLOT_OBJECT, o2);
   }
   return 0;
 }
@@ -3217,10 +3222,8 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
     f->madeValue += v;
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    if (m->make.objId != -1) {
-      s->kind = 3;
-      s->ref = o;
-    }
+    if (m->make.objId != -1)
+      cm_SetSlotValue(s, CM_SLOT_OBJECT, o);
   }
   return 0;
 }
@@ -4425,8 +4428,7 @@ int cm_ExCreateSermon(G17MSG *m, G17STAT *s) {
   o->sermon.enabled = 0;
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    s->kind = 3;
-    s->ref = o;
+    cm_SetSlotValue(s, CM_SLOT_OBJECT, o);
   }
   return 0;
 }
@@ -5720,8 +5722,7 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
   }
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    s->kind = 2;
-    s->ref = b;
+    cm_SetSlotValue(s, CM_SLOT_BUILDING, b);
   }
   return 0;
 }

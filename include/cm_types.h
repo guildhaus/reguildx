@@ -1023,8 +1023,10 @@ typedef struct
 #define CM_SLOT_DONE 1     /* run (also an idle slot) */
 #define CM_SLOT_REFUSED 2  /* refused: its check failed or the server rejected it */
 /* G17STAT.kind of a value that is a World record's reference (G17STAT.world) */
-#define CM_SLOT_EVENT 4 /* the event a message made or changed */
-#define CM_SLOT_PARTY 9 /* the scene party a message added */
+#define CM_SLOT_BUILDING 2 /* the building a message made or placed */
+#define CM_SLOT_OBJECT 3   /* the object a message made */
+#define CM_SLOT_EVENT 4    /* the event a message made or changed */
+#define CM_SLOT_PARTY 9    /* the scene party a message added */
 
 #define CM_HELLO_MAGIC 0xa03ef57c /* G17HELLOMSG.magic */
 #define CM_HELLO_HOST 1           /* G17HELLOMSG.value in the answer: the first connection (SRV_HOST) */
@@ -1168,8 +1170,9 @@ typedef struct
   int idx;  /* 0x02 */
   union {   /* 0x06, what the message made (kind): */
     void *ref; /* its record at run time (cm_GetSlotValue), but a World record's */
-    unsigned int world; /* of CM_SLOT_EVENT a HEEVENT_REF, of CM_SLOT_PARTY a CMPARTY_REF: a slot outlives its
-                           record, and no pointer names a World record */
+    unsigned int world; /* of CM_SLOT_BUILDING an AIBLD_REF, of CM_SLOT_OBJECT an AIOBJ_REF, of CM_SLOT_EVENT a
+                           HEEVENT_REF, of CM_SLOT_PARTY a CMPARTY_REF: a slot outlives its record, and no pointer
+                           names a World record */
     int value; /* the record's id while saved (ls_RefsToIds / ls_IdsToRefs,
                   ls_FixupAfterLoad; port-side: 4 bytes in the save game) */
   };
