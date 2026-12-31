@@ -1169,7 +1169,10 @@ int gm_RemoveOwned(AIOBJ **list, int id) {
   } while (cur != 0);
   return -2;
 }
-/* 0x500140, frees a whole list of object instances (and, recursively, the lists they hold at +0x14): walks the next pointers from *list */
+/* 0x500140, frees a whole list of object instances (and, recursively, the lists they hold at +0x14): walks the next pointers from *list.
+   The port's: each record is marked free and counted off as gm_RemoveOwned does; the original only unlinked them, so
+   a freed building's objects and a taken-over character's goods stayed in use, held by no list, until a load linked
+   them back to their holder */
 
 int gm_FreeList(AIOBJ **list) {
   AIOBJ *o;
@@ -1183,6 +1186,9 @@ int gm_FreeList(AIOBJ **list) {
       if (AI_OBJ_LINKS(o)->list != 0)
         gm_FreeList(&AI_OBJ_LINKS(o)->list);
       gm_FreeObjectExtra(o);
+      o->proto = 0;
+      ai_ObjectRetire(o);
+      f3gm_ObjectCount--;
       o = *list;
     } while (o != 0);
   }
