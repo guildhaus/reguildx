@@ -127,6 +127,12 @@ D3OBJECT *cm_HoverObject = 0; /* 0x6f0ce0 */
 int cm_FightPaused = 0;       /* 0x6f0ce4, fight paused */
 AICHAR *cm_FightDefender = 0; /* 0x6f0ce8, the defending side's leader */
 AICHAR *cm_FightAttacker = 0; /* 0x6f0cec, the attacking side's leader */
+
+AICHAR *cm_SideOf(const AICHAR *c) { return c->sideId == AI_SIDE_NONE ? 0 : &ai_Chars[c->sideId - 1]; }
+
+unsigned int cm_SideId(const AICHAR *leader) {
+  return leader == 0 ? AI_SIDE_NONE : (unsigned int)(leader - ai_Chars) + 1;
+}
 D3OBJECT *cm_PickMarker = 0;  /* 0x6f0cf0 */
 AICHAR *cm_FightWinner = 0;   /* 0x6f0cf4 */
 CMPARTY *cm_FightRecord = 0;                 /* 0x6f0d04 */
@@ -688,7 +694,7 @@ struct AICHAR *cm_FindFighter(int id) {
 int ai_LedSelectBits(int idx, AICHAR *c) {
   int r = 0;
 
-  if (c->side == &ai_Chars[idx])
+  if (cm_SideOf(c) == &ai_Chars[idx])
     r = 0x800;
   if (gm_AllowAll != 0)
     r = 0x800;
@@ -837,7 +843,7 @@ int cm_UpdateBombs(void) {
                   (c->vitality * 0.01));
         amt = (int)(t * (1.0 - dist * 0.0058823530562222f));
         ai_SceneCharsEntries[j]->healthOffset -= amt;
-        if (ai_SceneCharsEntries[j]->side == cm_FightAttacker)
+        if (cm_SideOf(ai_SceneCharsEntries[j]) == cm_FightAttacker)
           cm_ShowDamage(ai_SceneCharsEntries[j], amt, 1);
         else
           cm_ShowDamage(ai_SceneCharsEntries[j], amt, 2);
@@ -995,7 +1001,7 @@ int cm_UpdateGrenades(void) {
                   (c->vitality * 0.01));
         amt = (int)(t * (1.0 - dist * 0.01f));
         ai_SceneCharsEntries[j]->healthOffset -= amt;
-        if (ai_SceneCharsEntries[j]->side == cm_FightAttacker)
+        if (cm_SideOf(ai_SceneCharsEntries[j]) == cm_FightAttacker)
           cm_ShowDamage(ai_SceneCharsEntries[j], amt, 1);
         else
           cm_ShowDamage(ai_SceneCharsEntries[j], amt, 2);
@@ -1652,7 +1658,7 @@ void cm_ClickSceneChar(void) {
           (c == 0 || cm_OtherBuilding(c, o) == 0)) {
         cm_ClearMarks();
         o->selected = 1;
-        if (o->side == cm_FightAttacker)
+        if (cm_SideOf(o) == cm_FightAttacker)
           cm_FightVoice(o->id, cm_AttackerClickVoices,
                          "_ARBEITER_KOMMENTARE_KLICK", -1, 0);
         else
@@ -2279,7 +2285,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   for (i = 0; i < 16; i++) {
     if (rec->fight.attackers[i] != -1) {
       r = cm_AddFighter(rec->fight.attackers[i], "dummy_OFFENSE_ENTRY");
-      r->side = cm_FightAttacker; /* in a fight: the side's leader */
+      r->sideId = cm_SideId(cm_FightAttacker); /* in a fight: the side's leader */
       if (r->scene != 0)
         d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 5, 1);
     }
@@ -2287,7 +2293,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   for (i = 0; i < 16; i++) {
     if (rec->fight.defenders[i] != -1) {
       r = cm_AddFighter(rec->fight.defenders[i], "dummy_DEFENSE_ENTRY");
-      r->side = cm_FightDefender;
+      r->sideId = cm_SideId(cm_FightDefender);
       r->scene->walkSpeed *= 1.2;
       if (r->scene != 0)
         d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 4, 1);
@@ -2533,7 +2539,7 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
 
   sc = d3_DefaultScene->hmap;
   threat = 0.0f;
-  if (c->side == cm_FightAttacker) { /* in a fight: the side's leader */
+  if (cm_SideOf(c) == cm_FightAttacker) { /* in a fight: the side's leader */
     own = cm_FightRecord->fight.attackers;
     enemies = cm_FightRecord->fight.defenders;
   } else {
@@ -2682,7 +2688,7 @@ D3OBJECT *cm_NearestEscapeObject(AICHAR *c) {
 
 char cm_CollectWareObject(D3OBJECT *o, void *ctx) {
   AICHAR *c = ctx;
-  AICHAR *side = c->side;
+  AICHAR *side = cm_SideOf(c);
 
   if (strncmp(o->name, "WARE_", 5) == 0 &&
       cm_WareHolder((AIOBJ *)o->owner) != side->id)
@@ -2962,7 +2968,7 @@ float *cm_OrderChancesFor(AICHAR *side) {
     if (strstr(cm_FlagObjects[i]->name, "sp_CONQUER") != 0) {
       d3_PointToWorld(cm_FlagObjects[i], &cm_FlagObjects[i]->pos, &v.v);
       o = cm_FlagObjects[i]->owner;
-      if (o != 0 && o->side == cm_FightAttacker)
+      if (o != 0 && cm_SideOf(o) == cm_FightAttacker)
         cnt++;
     }
   }
@@ -3267,7 +3273,7 @@ void cm_HitAction(CHACTION *a) {
     return;
   if (damage != 0) {
     rnd = cm_CutRandom(10);
-    if (victim->side == cm_FightAttacker)
+    if (cm_SideOf(victim) == cm_FightAttacker)
       cm_ShowDamage(victim, damage, 1);
     else
       cm_ShowDamage(victim, damage, 2);
@@ -3418,7 +3424,7 @@ AICHAR *cm_CheckFightWinner(CMPARTY *rec) {
       d3_PointToWorld(cm_FlagObjects[i], &cm_FlagObjects[i]->pos, &v.v);
       flags++;
       c = cm_FlagObjects[i]->owner;
-      if (c != 0 && c->side == cm_FightAttacker)
+      if (c != 0 && cm_SideOf(c) == cm_FightAttacker)
         owned++;
     }
   }
@@ -5234,7 +5240,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     return;
   c = cm_FindFighter(f->charId);
   k = cm_CharWeapon(c);
-  side = c->side; /* in a fight: the leader of the fighter's side */
+  side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
   tgt = cm_FindFighter(f->stateArg);
   if (tgt != 0)
     tgt->healthOffset = f->targetHealth;
@@ -5340,7 +5346,7 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
 
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
-    side = c->side;
+    side = cm_SideOf(c);
     ch_StopActions(c->scene);
     o = d3_FindObject(0, 0x40, 0, f->dummy);
     if (o != 0) {
@@ -5421,7 +5427,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
         cm_FlagObjects[cm_FlagObjectCount] =
             d3_CreateObject(0, &pos.v, &rot, "");
         d3t_PlayAnim(r, "sonstiges/anim_FLUCHTFLAGGE.baf", 1);
-        side = c->side; /* in a fight: the leader of the fighter's side */
+        side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
         if (side != 0 && side->crestPicture != 0 &&
             (side->kind == AICHAR_COMPUTER || side->kind == AICHAR_PLAYER || side->kind == AICHAR_NETPLAYER))
           k = side->crestPicture + 'g';
@@ -5482,7 +5488,7 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
     if (c->scene->actions != 0)
       return -1;
     r = cm_CutRandom(0xff);
-    side = c->side; /* in a fight: the leader of the fighter's side */
+    side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
     if (r > 0xff - (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT]))
       hit = 1;
     else

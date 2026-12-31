@@ -168,6 +168,8 @@ typedef struct
 #define AI_SKILL_RHETORIC 4    /* "Rhetorik": sessions, court, pamphlets */
 #define AI_SKILLS 5
 
+#define AI_SIDE_NONE 0u /* AICHAR.sideId of no side */
+
 typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned short id;    /* 0x000 */
   unsigned char kind;   /* 0x002, AICHAR_* */
@@ -257,9 +259,9 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   char pad16a[2];
   union {
     AIBLD *workplace; /* 0x16c, the building the character works in or runs (its job's), 0 none */
-    struct AICHAR *
-        side; /* 0x16c, of a fighter record (cm_FightersTbl): the leader of its side,
-                 cm_FightAttacker or cm_FightDefender (cm_SetupFightScene 0x4d0fa0) */
+    unsigned int sideId; /* 0x16c, of a fighter record (cm_FightersTbl): the leader of its side, cm_FightAttacker or
+                            cm_FightDefender (cm_SetupFightScene 0x4d0fa0), by cm_SideId; the original held the
+                            pointer */
   };
   AIBLD *residence; /* 0x170, where the character lives (the desire WOHNUNG grows without it; the daily step's skill 8,
                        the residence's AP), 0 none */

@@ -744,6 +744,10 @@ struct CMGRENADE *cm_ThrowGrenade(struct D3VECTOR *p, int x,
 unsigned int cm_CutRandom(unsigned int n); /* 0x4e52f0, a random number below n */
 extern struct AICHAR
     *cm_FightAttacker;               /* 0x6f0cec, the attacking side's leader */
+/* the port's: the leader a fighter copy's side names (AICHAR.sideId), 0 none */
+struct AICHAR *cm_SideOf(const struct AICHAR *c);
+/* the port's: the sideId of the side the leader leads, AI_SIDE_NONE for none */
+unsigned int cm_SideId(const struct AICHAR *leader);
 extern struct SBBANK *cm_BombSounds; /* 0x6f0d14 */
 
 void *cm_ObjectOwner(struct D3OBJECT *c);                       /* 0x4ceb70 */

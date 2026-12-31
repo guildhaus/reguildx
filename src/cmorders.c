@@ -253,7 +253,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           if (k->kind == AI_WEAPON_KIND_THROWS)
             hit = 1;
           else {
-            AICHAR *side = c->side;
+            AICHAR *side = cm_SideOf(c);
             r = cm_CutRandom(0xff);
             if (side == cm_FightDefender)
               st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT] * cm_DefenseFactor);
@@ -275,7 +275,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           } else
             p->damage = 0;
           p->hit = hit;
-          if (hit != 0 && c->side != 0 && ai_InventoryHas(c->side, ob_WAFFENGIFT) != 0)
+          if (hit != 0 && cm_SideOf(c) != 0 && ai_InventoryHas(cm_SideOf(c), ob_WAFFENGIFT) != 0)
             p->damage = (int)(p->damage * 1.25f);
           if (k->kind == 0 && x != 0) {
             other = 0;
@@ -403,7 +403,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       } else if (p->storeStep == 1) {
         if (act != 0)
           break;
-        if (c->side == cm_FightAttacker)
+        if (cm_SideOf(c) == cm_FightAttacker)
           o = d3_FindObject(0, 0x100, 0, "dummy_sp_OFF_WARENSAVE");
         else
           o = d3_FindObject(0, 0x100, 0, "dummy_sp_DEF_WARENSAVE");
