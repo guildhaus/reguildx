@@ -31,6 +31,11 @@ static unsigned int anm_Rng;
 static int anm_Seeded;
 static unsigned int anm_Clock;
 WORLD_END
+/* each animal's body (ch_Create), 0 for a free record: beside the World's records, as a character's (AICHAR.scene) */
+static struct CHARACTER *anm_Bodies[ANM_MAX];
+#define ANM_BODY(a) anm_Bodies[(a) - anm_Animals]
+
+struct CHARACTER *anm_Body(int i) { return anm_Bodies[i]; }
 
 /* the animal limits of the detail levels (ai_GfxDetail 0, 1, 2) */
 #define ANM_LIMIT_LOW 0
@@ -41,8 +46,9 @@ WORLD_END
    every record cleared (the original cleared the first: mem_Alloc does not clear), the animals' generator and clock
    reset */
 void anm_Alloc(void) {
-  anm_Animals = mem_Alloc(ANM_MAX * sizeof(ANMREC), "anm:animals");
-  memset(anm_Animals, 0, ANM_MAX * sizeof(ANMREC));
+  memset(anm_Animals, 0, sizeof(anm_Animals));
+  memset(anm_Bodies, 0, sizeof(anm_Bodies));
+  anm_Live = 1;
   anm_NAnimals = 0;
   anm_NextAnimal = 0;
   anm_LastSpawn = 0;
@@ -51,12 +57,7 @@ void anm_Alloc(void) {
 }
 /* 0x4bb840, frees the animal list */
 
-void anm_Free(void) {
-  if (anm_Animals != 0) {
-    mem_Free(anm_Animals);
-    anm_Animals = 0;
-  }
-}
+void anm_Free(void) { anm_Live = 0; }
 
 unsigned int *anm_RngBegin(void) { return rng_ScopeBegin(&anm_Rng); }
 
@@ -98,11 +99,11 @@ static int anm_Limit(void) {
    0x38) and goes once hidden, or once its actions ended without (a fade of a body without a surface ends at once) */
 static int anm_FadedOut(ANMREC *a) {
   if (!a->fading) {
-    ch_AddAction(a->obj, 0x38, 0);
+    ch_AddAction(ANM_BODY(a), 0x38, 0);
     a->fading = 1;
     return 0;
   }
-  return ch_Flag(a->obj, CH_HIDDEN) || CH_ACTIONS(a->obj) == 0;
+  return ch_Flag(ANM_BODY(a), CH_HIDDEN) || CH_ACTIONS(ANM_BODY(a)) == 0;
 }
 
 /* 0x4bb860, the animal step: every 350 ticks maybe a new animal (not in season 3), then one of the 32 records is
@@ -112,7 +113,7 @@ void anm_Update(void) {
   int scene, s, m;
   unsigned int *prev;
 
-  if (anm_Animals == 0)
+  if (!anm_Live)
     return;
   if (!anm_Seeded) {
     /* read, not drawn: the shared generator's draws stay as they were */
@@ -153,7 +154,7 @@ void anm_Update(void) {
     }
     anm_LastSpawn = anm_Clock;
   }
-  if (anm_Animals[anm_NextAnimal].obj != 0) {
+  if (anm_Bodies[anm_NextAnimal] != 0) {
     if (!anm_Animals[anm_NextAnimal].fading) {
       switch (anm_Animals[anm_NextAnimal].kind) {
       case 0:
@@ -195,10 +196,10 @@ void anm_Update(void) {
 int anm_Index(const struct CHARACTER *ch) {
   int i;
 
-  if (anm_Animals == 0 || ch == 0)
+  if (!anm_Live || ch == 0)
     return -1;
   for (i = 0; i < ANM_MAX; i++)
-    if (anm_Animals[i].obj == ch)
+    if (anm_Bodies[i] == ch)
       return i;
   return -1;
 }
@@ -208,7 +209,7 @@ ANMREC *anm_NewAnimal(void) {
   int i;
 
   for (i = 0; i < 32; i++) {
-    if (anm_Animals[i].obj == 0)
+    if (anm_Bodies[i] == 0)
       break;
   }
   if (i == 32)
@@ -220,7 +221,8 @@ ANMREC *anm_NewAnimal(void) {
 /* 0x4bbb50, removes animal a (ch_Delete of its object) */
 
 void anm_RemoveAnimal(ANMREC *a) {
-  ch_Delete(a->obj);
+  ch_Delete(ANM_BODY(a));
+  ANM_BODY(a) = 0;
   memset(a, 0, sizeof(ANMREC));
   anm_NAnimals--;
 }
@@ -268,17 +270,17 @@ void anm_CreateCat(ANMREC *a) {
 
   if (!rd_DoorPos(&pos.v))
     return;
-  a->obj = ch_Create("katze_KATZE", &pos.v);
-  if (a->obj == 0)
+  ANM_BODY(a) = ch_Create("katze_KATZE", &pos.v);
+  if (ANM_BODY(a) == 0)
     return;
-  a->obj->walkSpeed = 1.0f;
+  ANM_BODY(a)->walkSpeed = 1.0f;
   a->pos.x = pos.x;
   a->pos.y = pos.y;
   a->pos.z = pos.z;
   a->kind = 1;
-  a->obj->kind = 2;
-  a->obj->obj->mask = 0;
-  ch_AddAction(a->obj, 0x38, 1);
+  ANM_BODY(a)->kind = 2;
+  ANM_BODY(a)->obj->mask = 0;
+  ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbd60, creates a dog (kind 0) at a free place (0x4bc2e0) */
 
@@ -287,17 +289,17 @@ void anm_CreateDog(ANMREC *a) {
 
   if (!rd_DoorPos(&pos.v))
     return;
-  a->obj = ch_Create("hund_HUND", &pos.v);
-  if (a->obj == 0)
+  ANM_BODY(a) = ch_Create("hund_HUND", &pos.v);
+  if (ANM_BODY(a) == 0)
     return;
-  a->obj->walkSpeed = 1.0f;
+  ANM_BODY(a)->walkSpeed = 1.0f;
   a->pos.x = pos.x;
   a->pos.y = pos.y;
   a->pos.z = pos.z;
   a->kind = 0;
-  a->obj->kind = 2;
-  a->obj->obj->mask = 0;
-  ch_AddAction(a->obj, 0x38, 1);
+  ANM_BODY(a)->kind = 2;
+  ANM_BODY(a)->obj->mask = 0;
+  ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbde0, creates a sheep (kind 4) at the dummy "dummy_SHEEP" */
 
@@ -309,17 +311,17 @@ void anm_CreateSheep(ANMREC *a) {
   if (o == 0)
     return;
   d3_PointToWorld(o, &o->pos, &pos.v);
-  a->obj = ch_Create("schaf_SCHAF", &pos.v);
-  if (a->obj == 0)
+  ANM_BODY(a) = ch_Create("schaf_SCHAF", &pos.v);
+  if (ANM_BODY(a) == 0)
     return;
-  a->obj->walkSpeed = 1.5f;
+  ANM_BODY(a)->walkSpeed = 1.5f;
   a->pos.x = pos.x;
   a->pos.y = pos.y;
   a->pos.z = pos.z;
   a->kind = 4;
-  a->obj->kind = 2;
-  a->obj->obj->mask = 0;
-  ch_AddAction(a->obj, 0x38, 1);
+  ANM_BODY(a)->kind = 2;
+  ANM_BODY(a)->obj->mask = 0;
+  ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbe70, creates a cow (kind 3) at the dummy "dummy_COW" */
 
@@ -331,17 +333,17 @@ void anm_CreateCow(ANMREC *a) {
   if (o == 0)
     return;
   d3_PointToWorld(o, &o->pos, &pos.v);
-  a->obj = ch_Create("kuh_KUH", &pos.v);
-  if (a->obj == 0)
+  ANM_BODY(a) = ch_Create("kuh_KUH", &pos.v);
+  if (ANM_BODY(a) == 0)
     return;
-  a->obj->walkSpeed = 1.5f;
+  ANM_BODY(a)->walkSpeed = 1.5f;
   a->pos.x = pos.x;
   a->pos.y = pos.y;
   a->pos.z = pos.z;
   a->kind = 3;
-  a->obj->kind = 2;
-  a->obj->obj->mask = 0;
-  ch_AddAction(a->obj, 0x38, 1);
+  ANM_BODY(a)->kind = 2;
+  ANM_BODY(a)->obj->mask = 0;
+  ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbf00, creates an animal of kind k at the dummy "dummy_<name of k>" (cows, pigs and horses with their own
    models, the others with the dummy's name) */
@@ -362,17 +364,17 @@ void anm_CreateAnimal(ANMREC *a, int k) {
     strcpy(buf, "pferd_PFERD");
   else if (k == 6)
     strcpy(buf, "schwein_SCHWEIN");
-  a->obj = ch_Create(buf, &pos.v);
-  if (a->obj == 0)
+  ANM_BODY(a) = ch_Create(buf, &pos.v);
+  if (ANM_BODY(a) == 0)
     return;
-  a->obj->walkSpeed = 1.0f;
+  ANM_BODY(a)->walkSpeed = 1.0f;
   a->pos.x = pos.x;
   a->pos.y = pos.y;
   a->pos.z = pos.z;
   a->kind = k;
-  a->obj->kind = 2;
-  a->obj->obj->mask = 0;
-  ch_AddAction(a->obj, 0x38, 1);
+  ANM_BODY(a)->kind = 2;
+  ANM_BODY(a)->obj->mask = 0;
+  ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bc030, dogs and cats (kinds 0 / 1; name from the string it puts into its actions): mostly stand (dogs also
    bark), else walk to 1..3 points near where they were created */
@@ -386,16 +388,16 @@ void anm_UpdateCat(ANMREC *a) {
   D3VECTOR4 pts[8];
   D3VECTOR4 *p;
 
-  if (a->obj->anim != 0)
+  if (ANM_BODY(a)->anim != 0)
     return;
   if (util_Random(100) > 0x1e) {
     if (a->kind == 0) {
       if (util_Random(100) > 0x32)
-        ch_QueueAnim(a->obj, "bewegung/stehen", util_Random(3) + 1);
+        ch_QueueAnim(ANM_BODY(a), "bewegung/stehen", util_Random(3) + 1);
       else
-        ch_QueueAnim(a->obj, "bewegung/bellen", util_Random(3) + 1);
+        ch_QueueAnim(ANM_BODY(a), "bewegung/bellen", util_Random(3) + 1);
     } else
-      ch_QueueAnim(a->obj, "bewegung/stehen", util_Random(3) + 1);
+      ch_QueueAnim(ANM_BODY(a), "bewegung/stehen", util_Random(3) + 1);
     return;
   }
   h = d3_DefaultScene->hmap;
@@ -404,7 +406,7 @@ void anm_UpdateCat(ANMREC *a) {
   if (n > 0) {
     for (p = pts; n != 0; n--, p++) {
       if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
-        ch_AddAction(a->obj, 0x2d, px, pz, 0);
+        ch_AddAction(ANM_BODY(a), 0x2d, px, pz, 0);
       }
     }
   }
@@ -421,13 +423,13 @@ void anm_UpdateSheep(ANMREC *a) {
   D3VECTOR4 pts[8];
   D3VECTOR4 *p;
 
-  if (a->obj->anim != 0)
+  if (ANM_BODY(a)->anim != 0)
     return;
   if (util_Random(100) > 0x14) {
     if (util_Random(100) > 0x32)
-      ch_QueueAnim(a->obj, "bewegung/stehen", util_Random(3) + 1);
+      ch_QueueAnim(ANM_BODY(a), "bewegung/stehen", util_Random(3) + 1);
     else
-      ch_QueueAnim(a->obj, "bewegung/fressen", util_Random(3) + 1);
+      ch_QueueAnim(ANM_BODY(a), "bewegung/fressen", util_Random(3) + 1);
     return;
   }
   h = d3_DefaultScene->hmap;
@@ -436,7 +438,7 @@ void anm_UpdateSheep(ANMREC *a) {
   if (n > 0) {
     for (p = pts; n != 0; n--, p++) {
       if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
-        ch_AddAction(a->obj, 0x2d, px, pz, 0);
+        ch_AddAction(ANM_BODY(a), 0x2d, px, pz, 0);
       }
     }
   }
@@ -447,7 +449,10 @@ char anm_KindNames[8][0x20] = {
     "CHICK", "PIG", "HORSE"}; /* 0x602688, "DOG", "CAT", "BIRD", "COW", "SHEEP", "CHICK", "PIG", "HORSE" */
 WORLD_BEGIN
 int anm_NAnimals; /* 0x6f0734, the number of animals */
-ANMREC *anm_Animals; /* 0x6f0738, the animal list (32 records, "anm:animals") */
+/* 0x6f0738, the original's animal list (32 records, "anm:animals"); the port's a table of the World's, its records
+   used while anm_Live (anm_Alloc .. anm_Free) */
+ANMREC anm_Animals[ANM_MAX];
+int anm_Live;
 int anm_NextAnimal;         /* 0x6f073c, the animal updated next */
 unsigned int anm_LastSpawn; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
 WORLD_END

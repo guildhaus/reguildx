@@ -858,9 +858,9 @@ static void ns_CollectFigures(void) {
       listed[ai_Chars[i].scene->id] = 1;
   for (i = 0; i < ns_NCarts; i++)
     listed[AI_OBJ_VIEW(ns_Carts[i])->sceneObj->id] = 1;
-  for (i = 0; anm_Animals != 0 && i < ANM_MAX; i++)
-    if (anm_Animals[i].obj != 0)
-      listed[anm_Animals[i].obj->id] = 1;
+  for (i = 0; anm_Live && i < ANM_MAX; i++)
+    if (anm_Body(i) != 0)
+      listed[anm_Body(i)->id] = 1;
   ns_NFigures = 0;
   for (i = 0; i < CH_MAX && ns_NFigures < NS_MAX_FIGURES; i++)
     if (ch_List[i] != 0 && ch_List[i]->obj != 0 && !listed[i] && ch_InTown(ch_List[i]))
@@ -874,7 +874,7 @@ static int ns_AnimalsRow(NSROW *r) {
   int scripts;
   unsigned int rngs;
 
-  if (anm_Animals == 0)
+  if (!anm_Live)
     return 0;
   ns_Hex(r, "anmRng", anm_RngState());
   ns_Uint(r, "anmClock", anm_ClockValue());
@@ -902,10 +902,10 @@ static int ns_FillPos(NSROW *r, int i) {
   }
   i -= NS_MAX_CARTS;
   if (i < ANM_MAX) {
-    if (anm_Animals == 0 || anm_Animals[i].obj == 0)
+    if (!anm_Live || anm_Body(i) == 0)
       return 0;
     ns_Int(r, "kind", anm_Animals[i].kind);
-    return ns_PosRow(r, anm_Animals[i].obj);
+    return ns_PosRow(r, anm_Body(i));
   }
   i -= ANM_MAX;
   if (i < NS_MAX_FIGURES) {

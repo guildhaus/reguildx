@@ -9,26 +9,24 @@ struct D3VECTOR;
 
 #define ANM_MAX 32 /* the records of anm_Animals */
 
-typedef struct ANMREC { /* 0x124 bytes, anm_Animals[32], an animal */
-  struct CHARACTER *
-      obj; /* 0x00, its character (ch_Create; its 3D object ->obj, flags byte 0x96d) */
-  int kind; /* 0x04, 0..7 */
-  int nPoints; /* 0x08, kind 2: collected coordinates, 3 per building; -1 = not yet */
-  unsigned char remove; /* 0x0c, 1: to be removed (anm_RemoveAnimal) */
-  unsigned char fading; /* 0x0d, the port's: 1 once its fade out is queued (anm_Update) */
-  char pad0e[2];
-  D3VECTOR pos; /* 0x10, where it was created */
-  char pad1c[4];
-  unsigned int birth; /* 0x20, the clock at its anm_NewAnimal (the port's: anm_Clock, the original's d3_Time) */
-  char pad24[0x100];
+typedef struct ANMREC { /* an animal: the original's 0x124-byte record, but its body (anm.c anm_Bodies) and its
+                           unused bytes */
+  int kind;             /* 0..7 */
+  int nPoints;          /* kind 2: collected coordinates, 3 per building; -1 = not yet */
+  unsigned char remove; /* 1: to be removed (anm_RemoveAnimal) */
+  unsigned char fading; /* the port's: 1 once its fade out is queued (anm_Update) */
+  D3VECTOR pos;         /* where it was created */
+  unsigned int birth;   /* the clock at its anm_NewAnimal (the port's: anm_Clock, the original's d3_Time) */
 } ANMREC;
 
 extern char anm_KindNames
     [8]
     [0x20]; /* 0x602688, "DOG", "CAT", "BIRD", "COW", "SHEEP", "CHICK", "PIG", "HORSE" */
 extern int anm_NAnimals; /* 0x6f0734, the number of animals */
-extern ANMREC
-    *anm_Animals; /* 0x6f0738, the animal list (32 records, "anm:animals") */
+extern ANMREC anm_Animals[ANM_MAX]; /* 0x6f0738 */
+extern int anm_Live;                /* the animals' records are used (anm_Alloc .. anm_Free) */
+/* the port's: the body of the animal i, 0 for a free record */
+struct CHARACTER *anm_Body(int i);
 extern int anm_NextAnimal;         /* 0x6f073c, the animal updated next */
 extern unsigned int anm_LastSpawn; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
 
