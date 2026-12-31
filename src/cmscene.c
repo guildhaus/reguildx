@@ -6818,6 +6818,9 @@ int cm_DialogTimer(int dlg, int a, int c) {
   d2_SetObjValue(dlg, 0, 100, v);
   return v;
 }
+/* how long the AUTOPLAY and the test player leave a message box open: shown, as a player would see it */
+#define CM_AUTO_BOX_MS 1000
+
 /* 0x4e5470, a message box for the text id with the flags (2: "Messagebox_Autosize", 0x10: "_BIG", 0x20: "_VERY_BIG", 0x100: "_NONE_PERGA" (form 1), else "misc\\Messagebox";
    8: the frame wait flags 0x717c6, 0x80: a timer slider (0x500 ms), 0x40: raises the dialog's windows every frame, 4: ends after 500 ms): the dialog's
    objects are put into a radio group (all but the type 0x40), the loop runs the frame wait sv_RunFrame until the stop request; the answer: the selected
@@ -6878,6 +6881,10 @@ int cm_MessageBox(intptr_t id, int flags) {
     if ((flags & 0x80) && slider != -1)
       d2_SetObjValue(slider, 0, 0x1f4, d3_Time - t0);
     if ((flags & 4) && d3_Time > t0 + 0x1f4)
+      sv_PopRequest = 1;
+    /* the port's AUTOPLAY and test player: no one clicks, and a box still open holds its machine in the cutscene
+       past the day end, which every machine waits for */
+    if ((main_AutoPlay != 0 || tp_ClicksCutscene()) && d3_Time > t0 + CM_AUTO_BOX_MS)
       sv_PopRequest = 1;
   }
   cm_MessageBoxOpen = 0;
