@@ -3113,7 +3113,7 @@ int ls_ReadEnvironment(VFSFILE *f) {
     return 1;
   return 0;
 }
-/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketBuilding = gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
+/* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory, linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d 0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2 and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's character is gone */
 
 int ls_FixupAfterLoad(void) {
   int i, saved, v;
@@ -3124,7 +3124,7 @@ int ls_FixupAfterLoad(void) {
   ai_TownChar = gm_FindChar((int)ai_TownChar);
   if (ai_TownChar == 0)
     return 0;
-  ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
+  ai_MarketRef = ai_BuildingRef(gm_BuildQuery(1, 5, gt_MARKTPLATZ));
   if (ls_Version >= 0x10017) {
     for (i = 0; i < 8; i++)
       ai_KindBChars[i] = gm_FindChar((int)ai_KindBChars[i]);

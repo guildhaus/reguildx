@@ -439,9 +439,9 @@ void snd_UpdateAnimals(void) {
                       (int)(h * snd_Animals[snd_AnimalSeason][2].vol * 127.0f),
                       0, 0);
     }
-    if (snd_AmbientTrack != 0 && ai_MarketBuilding != 0) {
-      d3_PointToWorld(AI_BLD_VIEW(ai_MarketBuilding)->object,
-                      &AI_BLD_VIEW(ai_MarketBuilding)->object->pos, &v.v);
+    if (snd_AmbientTrack != 0 && ai_MarketBuilding() != 0) {
+      d3_PointToWorld(AI_BLD_VIEW(ai_MarketBuilding())->object,
+                      &AI_BLD_VIEW(ai_MarketBuilding())->object->pos, &v.v);
       k = ch_CountAt(0, 0, &v.v, 900.0f) * 0x14;
       if (k >= 0x7f)
         k = 0x7f;

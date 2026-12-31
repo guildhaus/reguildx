@@ -563,7 +563,7 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
         d3if_SelectScene(scene, 1);
         return r;
       }
-      if (ai_MarketBuilding != 0 && (obj = AI_BLD_VIEW((ai_MarketBuilding))->object) != 0) {
+      if (ai_MarketBuilding() != 0 && (obj = AI_BLD_VIEW((ai_MarketBuilding()))->object) != 0) {
         d3_PointToWorld(obj, &obj->pos, &o.v);
         r = 0;
         best = 1e21f;

@@ -494,7 +494,7 @@ void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
     } else {
       dest = gm_ObjectBuilding(ai_BldCarts[i]);
       if (dest->type == gb_TRANSPORT_STADT)
-        dest = ai_MarketBuilding;
+        dest = ai_MarketBuilding();
       txt_Format(text, TXT_MN_PERSONALBUCH_TRANSPORTER + 1, dest);
     }
     ai_BldCartTexts[i] =
@@ -541,7 +541,7 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
     } else {
       dest = gm_ObjectBuilding(ai_BldCarts[i]);
       if (dest->type == gb_TRANSPORT_STADT)
-        dest = ai_MarketBuilding;
+        dest = ai_MarketBuilding();
       txt_Format(text, TXT_MN_PERSONALBUCH_TRANSPORTER + 2, dest);
     }
     if (ai_BldCartTexts[i] != -1) {
@@ -2380,7 +2380,7 @@ typedef struct
 /* 0x5af1d0, the transport window "Handel\Handel_Transport" of the building bld (11961 B; ai_OpenTransport /
    ai_OpenTransportSell / ai_OpenTransportBuy pass the modes 1 / 2 / 4, sv_UpdatePanel 1, the market stand 8 |
    1). Mode 8 first opens the market stand's info panel with its seven panel buttons (a click on one picks that
-   building and closes the window) and works on ai_MarketBuilding. The goods store the window trades with is
+   building and closes the window) and works on ai_MarketBuilding(). The goods store the window trades with is
    found in the shown panel object's list or the building's (gm_Query kinds 0xff / 5 / 0x11 / 0x2a / 0x116, the
    modes 2 / 4: 0x1db / 0x1dc); mode 1 has the four buttons send / repair / buy carts / sell carts, the others
    one. Each frame the player's carts at the building (gm_Query kind AI_GOODS_CART of the cart building src, the
@@ -2468,7 +2468,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         d2_Objs_ptr[panelBtns[i]].highlighted = 1;
       }
     }
-    b = ai_MarketBuilding;
+    b = ai_MarketBuilding();
   }
   lc_Settings.escort = 0;
   bt = &ai_BTypesPtr[b->type];

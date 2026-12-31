@@ -2697,8 +2697,8 @@ void ai_GameFrame(void) {
           ai_EnterBuilding(b, ai_PanelRoom(b));
       }
     }
-    if (ai_MarketBuilding != 0)
-      ai_MarketStandListener(ai_MarketBuilding);
+    if (ai_MarketBuilding() != 0)
+      ai_MarketStandListener(ai_MarketBuilding());
     if (sv_QuickJump.panelFlag != 0) {
       /* the building the info panel picked */
       b = sv_QuickJump.object;
@@ -7157,7 +7157,7 @@ void ai_MarketStandWindow(AIBLD *bld, int kind) {
   ai_PermsDirty = 1;
   if (sv_PanelForm != -1)
     d2_SetViewEnabled(sv_PanelForm, 0);
-  sv_PanelShown = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, kind);
+  sv_PanelShown = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, kind);
   if (sv_PanelShown != 0) {
     ai_CampaignStep(0x17, sv_PanelShown, 0, kind);
     while (sv_PanelShown != 0) {

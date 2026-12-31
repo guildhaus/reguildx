@@ -985,7 +985,7 @@ void ai_SetBookmark(int idx) {
     } else {
       a = sv_PickedObject;
       if (a == 0)
-        a = ai_MarketBuilding;
+        a = ai_MarketBuilding();
       o = 0;
     }
   }
@@ -1281,7 +1281,7 @@ void ai_BookmarksPreset(void) {
       break;
   }
   n = 1;
-  ai_BookmarkSetBuilding(0, ai_MarketBuilding);
+  ai_BookmarkSetBuilding(0, ai_MarketBuilding());
   b = gm_BuildQuery(1, 5, gt_RATHAUS);
   if (b != 0)
     ai_BookmarkSetBuilding(n++, b);

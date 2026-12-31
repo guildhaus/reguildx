@@ -5530,7 +5530,7 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
   int minutes, i, pl, inStore, amount, k, n;
   float g, f;
 
-  if (ai_MarketBuilding == 0) {
+  if (ai_MarketBuilding() == 0) {
     he_FreeEvent(ev);
     return;
   }
@@ -8790,10 +8790,10 @@ void he_RunTutorialBuildingTour(HEEVENT *ev) {
     for (b = gm_BuildQuery(1, 4, ev->charId); b != 0 && n < 0x40;
          b = gm_BuildNext())
       list[n++] = b;
-    list[n++] = ai_MarketBuilding;
+    list[n++] = ai_MarketBuilding();
     if (n != 0) {
       pick = list[util_Random(n)];
-      if (util_Random(4) != 0 && pick != ai_MarketBuilding) {
+      if (util_Random(4) != 0 && pick != ai_MarketBuilding()) {
         o = gm_BuildingMainObject(pick);
         if (o == 0)
           o = gm_GetGebaeudeHauptraum(pick);

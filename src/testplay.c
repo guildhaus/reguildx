@@ -437,7 +437,7 @@ static const int tp_MarketStands[] = {0x95, 0x92, 0x93, 0x94, 0x97, 0x96, 0x2db}
    the negotiation factor left at 1), which waits for its send group. The box of its money check is clicked away
    (tp_ClicksBox) */
 static void tp_MarketBuy(const TPSTEP *st, const char *line) {
-  AIBLD *b = ai_MarketBuilding;
+  AIBLD *b = ai_MarketBuilding();
   AIOBJ *stand = 0, *market, *stall = 0;
   LCPRODSLOT *slot = 0;
   int form, i, n, k, state, any = 0;

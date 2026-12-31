@@ -561,8 +561,8 @@ void gm_SyncMarket(unsigned p) {
   list[5] = 0x97;
   list[6] = 0x2db;
   list[7] = 0;
-  ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
-  if (ai_MarketBuilding == 0)
+  ai_MarketRef = ai_BuildingRef(gm_BuildQuery(1, 5, gt_MARKTPLATZ));
+  if (ai_MarketBuilding() == 0)
     return;
   stock = gm_Markets[p].goods;
   if (p == ai_TownSlot) {
@@ -593,7 +593,7 @@ void gm_SyncMarket(unsigned p) {
     for (i = 0; i < 0x55; i++) {
       rec = stock[i];
       g = &gm_Markets[p].goods[i];
-      o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, g->marketKind);
+      o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, g->marketKind);
       if (o != 0) {
         o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL);
         if (o2 == 0) {
@@ -621,7 +621,7 @@ void gm_SyncMarket(unsigned p) {
     for (i = 0; list[i] != 0; i++) {
       int cnt = 0;
 
-      o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, list[i]);
+      o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, list[i]);
       if (o != 0 && (o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL)) != 0) {
         o2 = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 5);
         while (o2 != 0) {
@@ -681,8 +681,8 @@ void gm_RefreshGoodsLists(unsigned p) {
   list[5] = 0x97;
   list[6] = 0x2db;
   list[7] = 0;
-  ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
-  if (ai_MarketBuilding == 0)
+  ai_MarketRef = ai_BuildingRef(gm_BuildQuery(1, 5, gt_MARKTPLATZ));
+  if (ai_MarketBuilding() == 0)
     return;
   stock = gm_Markets[p].goods;
   if (p != ai_TownSlot)
@@ -711,7 +711,7 @@ void gm_RefreshGoodsLists(unsigned p) {
   }
   for (i = 0; i < 0x55; i++) {
     g = &stock[i];
-    o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, g->marketKind);
+    o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, g->marketKind);
     if (o != 0) {
       o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL);
       if (g->traded != 0 && gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, g->item) == 0)
@@ -720,7 +720,7 @@ void gm_RefreshGoodsLists(unsigned p) {
   }
   for (i = 0; list[i] != 0; i++) {
     cnt = 0;
-    o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, list[i]);
+    o = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, list[i]);
     if (o != 0 && (o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_POTENTIAL)) != 0) {
       o2 = gm_Query(AI_OBJ_LINKS(o2)->list, 1, 5);
       while (o2 != 0) {
@@ -1570,7 +1570,7 @@ int gm_CollectOffers(int goods) {
     gm_Offers_xx7[f3gmt_NOffers_cnt].bld = 0;
     gm_Offers_xx7[f3gmt_NOffers_cnt].goodsObj = 0;
     gm_Offers_xx7[f3gmt_NOffers_cnt].stored = 0;
-    if (b == ai_MarketBuilding) {
+    if (b == ai_MarketBuilding()) {
       mk = gm_FindMarketObject(goods);
       if (mk != 0 && (o = gm_Query(AI_OBJ_LINKS(mk)->list, 1, 0, goods)) != 0) {
         gm_Offers_xx7[f3gmt_NOffers_cnt].bld = b;
@@ -1630,14 +1630,14 @@ AIOBJ *gm_FindMarketObject(int id) {
   AIOBJ *l[8];
   int i;
 
-  if (ai_MarketBuilding != 0) {
-    l[0] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_TISCHLER_SCHMIEDE);
-    l[1] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_STEINMETZ_WIRT);
-    l[2] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_PARFUM_KRAEUTER);
-    l[3] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_ROHSTOFFE);
-    l[4] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_IMPORTEUR);
-    l[5] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_KIRCHE);
-    l[6] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding), 1, 0, ob_MARKTSTAND_OKKULT);
+  if (ai_MarketBuilding() != 0) {
+    l[0] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_TISCHLER_SCHMIEDE);
+    l[1] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_STEINMETZ_WIRT);
+    l[2] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_PARFUM_KRAEUTER);
+    l[3] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_ROHSTOFFE);
+    l[4] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_IMPORTEUR);
+    l[5] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_KIRCHE);
+    l[6] = gm_Query(AI_BLD_OBJECTS(ai_MarketBuilding()), 1, 0, ob_MARKTSTAND_OKKULT);
     l[7] = 0;
     for (i = 0; l[i] != 0; i++) {
       if (gm_Query(AI_OBJ_LINKS(l[i])->list, 2, 6, 0, id) != 0)
@@ -8201,8 +8201,7 @@ const float gm_DesireRanges[476] = {
 int ai_CharCount = 0;        /* 0x6f1bc0 */
 unsigned char ai_TownSlot =
     0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
-AIBLD *ai_MarketBuilding =
-    0; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
+AIBLD_REF ai_MarketRef = WORLD_REF_NONE; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* 0x6f1bcc */
 char *gm_BQName = 0;       /* 0x6f1bd0 */
 char gm_BQStopFirst = 0;   /* 0x6f1bd4 */

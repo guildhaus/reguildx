@@ -30,7 +30,7 @@ typedef unsigned int SOCKET;
 #include "ch.h"
 #include "lcmap.h" /* the town map unit split from lc (ai_KindMaskTable); ai calls five of its functions */
 #include "menu.h"  /* gm_AddTime, gm_MinutesBetween, gm_PlayerRecord, cm_SendRelations, txt_Format .. */
-#include "f3snd.h" /* ai_PlayerBuilding, ai_MarketBuilding, ai_FallbackBuilding, util_RandomF */
+#include "f3snd.h" /* ai_PlayerBuilding, ai_FallbackBuilding, util_RandomF */
 #include "mem.h"
 #include "aishared.h" /* the port's shared region of the choice */
 /* clang-format off */
@@ -602,7 +602,7 @@ void ai_PlanSlots(AICHAR *ch, AIOBJ *b) {
           if (gm_ListAmount(x, o) -
                   (int)(gm_ListStock(x, o->proto) * (unsigned)o->reserve / AI_GOODS_RESERVE_QUARTERS) >=
               5)
-            s->bld = ai_MarketBuilding;
+            s->bld = ai_MarketBuilding();
         }
       }
     }
@@ -3615,7 +3615,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
         ai_arEntries[ai_NEntries_pt7].slot[1] = -1;
         ai_arEntries[ai_NEntries_pt7].slot[2] = -1;
         ai_arEntries[ai_NEntries_pt7].slot[3] = -1;
-        ai_arEntries[ai_NEntries_pt7].bld = ai_MarketBuilding;
+        ai_arEntries[ai_NEntries_pt7].bld = ai_MarketBuilding();
         ai_arEntries[ai_NEntries_pt7].store = p;
         ai_arEntries[ai_NEntries_pt7].sellAmount = 0;
         ai_arEntries[ai_NEntries_pt7].cost = 0;
@@ -5410,7 +5410,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 cm_SendExSellObject(market->objId, b->objId, stA.item[i], v,
                                     ai_TownSlot, 0);
                 msg.item[nsell] = stA.item[i];
-                msg.dst[nsell] = ai_MarketBuilding->id;
+                msg.dst[nsell] = ai_MarketBuilding()->id;
                 nsell++;
                 sold = 1;
                 stA.amount[i] -= v;
@@ -5446,7 +5446,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 cm_SendExSellObject(market->objId, b->objId, stB.item[i], v,
                                     ai_TownSlot, 0);
                 msg.item[nsell] = stB.item[i];
-                msg.dst[nsell] = ai_MarketBuilding->id;
+                msg.dst[nsell] = ai_MarketBuilding()->id;
                 nsell++;
                 sold = 1;
                 stB.amount[i] -= v;
@@ -5472,7 +5472,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               cm_SendExSellObject(market->objId, b->objId, ai_arEntries[i].item,
                                   v, ai_TownSlot, 0);
               msg.item[nsell] = ai_arEntries[i].item;
-              msg.dst[nsell] = ai_MarketBuilding->id;
+              msg.dst[nsell] = ai_MarketBuilding()->id;
               nsell++;
               ai_arEntries[i].sellAmount -= v;
               sold = 1;
@@ -5507,7 +5507,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 cm_SendExSellObject(market->objId, b->objId, ai_Slots[i].item,
                                     v, ai_TownSlot, 0);
                 msg.item[nsell] = ai_Slots[i].item;
-                msg.dst[nsell] = ai_MarketBuilding->id;
+                msg.dst[nsell] = ai_MarketBuilding()->id;
                 nsell++;
                 ai_Slots[i].sellAmount -= v;
                 sold = 1;
@@ -5821,7 +5821,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 cm_SendExSellObject(market->objId, b->objId, stA.item[i], n,
                                     ai_TownSlot, 0);
                 msg.item[nsell] = stA.item[i];
-                msg.dst[nsell] = ai_MarketBuilding->id;
+                msg.dst[nsell] = ai_MarketBuilding()->id;
                 nsell++;
                 sold = 1;
                 stA.amount[i] -= n;
@@ -5848,7 +5848,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
               cm_SendExSellObject(market->objId, b->objId, ai_arEntries[i].item,
                                   n, ai_TownSlot, 0);
               msg.item[nsell] = ai_arEntries[i].item;
-              msg.dst[nsell] = ai_MarketBuilding->id;
+              msg.dst[nsell] = ai_MarketBuilding()->id;
               nsell++;
               ai_arEntries[i].sellAmount -= n;
               sold = 1;
@@ -5885,7 +5885,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 cm_SendExSellObject(market->objId, b->objId, ai_Slots[i].item,
                                     n, ai_TownSlot, 0);
                 msg.item[nsell] = ai_Slots[i].item;
-                msg.dst[nsell] = ai_MarketBuilding->id;
+                msg.dst[nsell] = ai_MarketBuilding()->id;
                 nsell++;
                 ai_Slots[i].sellAmount -= n;
                 sold = 1;
