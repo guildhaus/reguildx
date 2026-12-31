@@ -743,7 +743,7 @@ CHTRANSPORT *ch_AttachTransport(CHARACTER *ch, D3OBJECT *obj) {
   obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
   obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   ch->transport = t;
-  t->reserved14 = 0;
+  t->away = 0;
   t->obj = obj;
   return t;
 }
@@ -761,6 +761,7 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   D3OBJECT *body = ch->obj;
   D3SM *hmap = ch_GetHMap(ch);
   D3OBJECT *obj;
+  CHACTION *walk;
   int z, x;
   float h2;
   D3VECTOR4 v;
@@ -773,6 +774,42 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   if (!ch->transport)
     return;
   obj = ch->transport->obj;
+  /* the port's: a cart's place and turn in an interior, and its body's turn when it is back, differ between the
+     machines that show the interior and the others; back in the town the cart starts 70 units behind the body,
+     away from the town walk queued after its move (as ch_EnterTown turns the body), else on the town's z axis,
+     and the step below turns it after the body */
+  if (!ch_InTown(ch))
+    ch->transport->away = 1;
+  else if (ch->transport->away) {
+    ch->transport->away = 0;
+    dx = 0.0f;
+    dz = 1.0f;
+    walk = CH_ACTIONS(ch);
+    if (walk != 0 && walk->type == 0x33)
+      walk = ch_ActNext(walk);
+    for (; walk != 0 && walk->type != 0x33; walk = ch_ActNext(walk))
+      if (walk->type == 0x2d && walk->walk.scene == D3_DEFAULT_SCENE) {
+        if (d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap != 0) {
+          d3sm_GetVertex(d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap, walk->walk.x, walk->walk.z, &d.v);
+          len = (float)sqrt((d.x - body->pos.x) * (d.x - body->pos.x) + (d.z - body->pos.z) * (d.z - body->pos.z));
+          if (len > 1.0f) {
+            dx = (d.x - body->pos.x) / len;
+            dz = (d.z - body->pos.z) / len;
+          }
+        }
+        break;
+      }
+    v.x = body->pos.x - 70.0f * dx;
+    v.y = body->pos.y;
+    v.z = body->pos.z - 70.0f * dz;
+    d3_SetObjectPos(obj, &v.v);
+    rot.x = rot.y = rot.z = 0.0f;
+    d3_SetObjectRot(obj, &rot);
+    ch->transport->pos.x = body->pos.x;
+    ch->transport->pos.y = body->pos.y;
+    ch->transport->pos.z = body->pos.z;
+    now = 1;
+  }
   if (d3_VecEqual(&body->pos, &ch->transport->pos, 0.01f) && !now)
     return;
   v.x = ch->obj->posOffset.x + ch->obj->pos.x;

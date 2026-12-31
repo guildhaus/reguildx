@@ -798,7 +798,9 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Int(r, "turn.time", p->time);
     ns_Float(r, "turn.frameTime", -1, p->frameTime);
   }
-  if (ch->transport != 0 && ch->transport->obj != 0) {
+  /* a cart's place outside the town is each machine's, as its body's (ns_PosRow); it is placed anew when the body
+     is back (ch_PlaceTransport) */
+  if (ch->transport != 0 && ch->transport->obj != 0 && ch_InTown(ch)) {
     o = ch->transport->obj;
     ns_Int(r, "cartX", ns_Step(o->pos.x));
     ns_Int(r, "cartY", ns_Step(o->pos.y));

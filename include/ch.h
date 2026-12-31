@@ -175,7 +175,10 @@ typedef struct
   D3OBJECT *obj;
   D3VECTOR pos; /* 0x04, character position at the last update */
   int unk10;
-  int reserved14; /* 0x14, only ever written 0 (ch_AttachTransport); no reader names it */
+  /* 0x14, the port's (the original's spare word, written 0): 1 after a placement outside the town, whose place is
+     each machine's (an interior's floor is loaded where it is shown); the next one in the town places it anew
+     (ch_PlaceTransport) */
+  int away;
 } CHTRANSPORT;
 
 typedef struct CHFADE { /* 12 bytes, 16 of them in ch_Fades */
