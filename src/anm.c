@@ -17,6 +17,7 @@
 #include "rng.h"    /* rng_ScopeBegin */
 #include "simrng.h" /* simrng_State */
 #include "ai.h"
+#include "worldguard.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -25,9 +26,11 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
    the town's walks step around them. They step per tick (sv_SimTick), draw from a generator of their own, seeded
    alike on every machine, and age by the count of their steps, not by d3_Time, which each machine's own timer moves
    in the lobby and the loading. Not saved: a game's start or load begins without animals on every machine. */
+WORLD_BEGIN
 static unsigned int anm_Rng;
 static int anm_Seeded;
 static unsigned int anm_Clock;
+WORLD_END
 
 /* the animal limits of the detail levels (ai_GfxDetail 0, 1, 2) */
 #define ANM_LIMIT_LOW 0
@@ -442,8 +445,9 @@ void anm_UpdateSheep(ANMREC *a) {
 char anm_KindNames[8][0x20] = {
     "DOG",   "CAT", "BIRD", "COW", "SHEEP",
     "CHICK", "PIG", "HORSE"}; /* 0x602688, "DOG", "CAT", "BIRD", "COW", "SHEEP", "CHICK", "PIG", "HORSE" */
-int anm_NAnimals = 0; /* 0x6f0734, the number of animals */
-ANMREC *anm_Animals =
-    0; /* 0x6f0738, the animal list (32 records, "anm:animals") */
-int anm_NextAnimal = 0;         /* 0x6f073c, the animal updated next */
-unsigned int anm_LastSpawn = 0; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
+WORLD_BEGIN
+int anm_NAnimals; /* 0x6f0734, the number of animals */
+ANMREC *anm_Animals; /* 0x6f0738, the animal list (32 records, "anm:animals") */
+int anm_NextAnimal;         /* 0x6f073c, the animal updated next */
+unsigned int anm_LastSpawn; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
+WORLD_END

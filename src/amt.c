@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "amt.h"
+#include "worldguard.h"
 #include "d3.h"
 #include "data_views.h"
 
@@ -1235,7 +1236,10 @@ AMTKIND amt_Kinds[40] = {{0, 0, 0, "", 0, 0, 5.0f},
                          {37, 8, 11, "", 30000, 0, 5.0f},
                          {38, 8, 12, "", 50000, 0, 5.0f},
                          {39, 8, 12, "", 50000, 0, 5.0f}}; /* 0x60ed58 */
-int amt_Flip = AMT_FLIP_DRAW;                              /* 0x60f118 */
+WORLD_BEGIN
+int amt_Flip; /* 0x60f118 */
+WORLD_END
+void amt_WorldStarts(void) { amt_Flip = AMT_FLIP_DRAW; }
 const AMTRATEROW amt_TabA[15] = {
     {11, {0.0f, -3.0f, -5.0f, -3.0f, -8.0f, -8.0f, -12.0f, 0.0f, -15.0f}},
     {12, {0.0f, -3.0f, -5.0f, -3.0f, -8.0f, -8.0f, -12.0f, 0.0f, -15.0f}},

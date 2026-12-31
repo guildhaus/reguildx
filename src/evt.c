@@ -23,6 +23,7 @@
 #include "rng.h"    /* rng_ScopeBegin */
 #include "simrng.h" /* simrng_State */
 #include "tb.h"     /* tb_GameTicks */
+#include "worldguard.h"
 
 /* the port's (docs/simulation.md, the fixed sim tick): the scripts the game's shared code starts on every
    machine at the same point (evt_Share: the construction's workers and the bard's crowd, bodies in the town that the
@@ -35,8 +36,10 @@ static unsigned char evt_Shared[128];
 /* the shared scripts' ids: their count from here, alike on every machine (the events keep them: the construction's
    workers, he_RunConstruction; the bard, he_RunBard), above the ids evt_NextId gives each machine's own scripts */
 #define EVT_SHARED_IDS 0x40000000
+WORLD_BEGIN
 static unsigned int evt_SharedRng[128];
 static unsigned int evt_SharedStarts; /* evt_Share's calls since the game began: the salt of each seed */
+WORLD_END
 
 /* 0x4273d0 */
 void evt_Error(EVTSCRIPT *sc, char *pos, char *msg) {

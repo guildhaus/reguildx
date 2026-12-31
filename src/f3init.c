@@ -43,6 +43,7 @@ extern AISTORE gm_Offers_xx7[]; /* 0x7e4b20 */
 #include "data_views.h"
 #include "d3_snd.h"
 #include "sblib.h"
+#include "worldguard.h"
 
 /* the object list of init_LoadSiteScene (0x510770): the count, the objects by name and the name substring the
    d3_ForEachObject callback init_CollectSiteObject keeps (a D3OBJECT's name is at its +0x00) */
@@ -159,9 +160,11 @@ int cm_SendHire(struct AIBLD *bld, unsigned char kind, int title,
 void cm_RequestChrMoveToUniverse(int a, int b, int c,
                                  const char *s); /* 0x4c51b0 */
 void d2_DrawAll(void);                           /* 0x46e150, d2.c */
-struct AICHAR *ai_JudgeCatholic = 0;       /* 0x6f1bfc / */
-struct AICHAR *ai_JudgeProtestant = 0;     /* 0x6f1c00 */
-AICHAR *ai_KindBChars[8] = {0}; /* 0x6f1c04, the characters of the kind 0xb */
+WORLD_BEGIN
+struct AICHAR *ai_JudgeCatholic;       /* 0x6f1bfc / */
+struct AICHAR *ai_JudgeProtestant;     /* 0x6f1c00 */
+AICHAR *ai_KindBChars[8]; /* 0x6f1c04, the characters of the kind 0xb */
+WORLD_END
 extern int cm_NetFlags;         /* 0x6f2594 */
 unsigned char init_TextureSet = 0; /* 0x6f1c24 */
 struct D3QNODE *d3_QuadTree = 0;   /* 0x6f1c28 */

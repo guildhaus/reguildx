@@ -9,6 +9,7 @@
 #include "netsum.h"
 #include "simrng.h"
 #include "aishared.h"
+#include "worldguard.h"
 
 typedef char ai_HomeSlotsAreThePlayers[AI_HOME_SLOTS == MAIN_NET_PLAYERS_MAX ? 1 : -1];
 
@@ -17,8 +18,10 @@ typedef char ai_HomeSlotsAreThePlayers[AI_HOME_SLOTS == MAIN_NET_PLAYERS_MAX ? 1
 
 /* ---- the home machine --------------------------------------------------------------------------------------- */
 
+WORLD_BEGIN
 int ai_HomeChars[AI_HOME_SLOTS];
 unsigned int ai_HomesLeft;
+WORLD_END
 
 void ai_ResetHomes(void) {
   int k;

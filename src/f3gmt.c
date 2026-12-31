@@ -85,6 +85,7 @@ extern struct AICHAR *gm_RichestChar;
 #include "simrng.h" /* the port's: the simulation's generator */
 #include "rt.h"
 #include "cm.h"
+#include "worldguard.h"
 void *ai_ProdSetting(AIBLD *bld); /* 0x5a8560 */
 extern struct D2COLKEY
     d2_TransparentCol; /* 0x6f0454, shp.c (the type in shp.h) */
@@ -8199,9 +8200,13 @@ const float gm_DesireRanges[476] = {
     0.0f,        0.0f,        0.0f,        0.0f,        0.0f,
     0.0f}; /* 0x5ee160, per title group (gm_TitleGroup) the (low, high) range of each of the 14 desires' growth of a
               new character */
-int ai_CharCount = 0;        /* 0x6f1bc0 */
-unsigned char ai_TownSlot =
-    0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
+WORLD_BEGIN
+int ai_CharCount;        /* 0x6f1bc0 */
+/* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its
+   currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine
+   (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
+unsigned char ai_TownSlot;
+WORLD_END
 AIBLD_REF ai_MarketRef = WORLD_REF_NONE; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* 0x6f1bcc */
 char *gm_BQName = 0;       /* 0x6f1bd0 */
@@ -8217,7 +8222,11 @@ char gm_QueryStopFirst =
     0; /* 0x6f1bea, first-step flag, scan all, descend into children, stop at the first */
 AIBLD *gm_BQCursor = 0;    /* 0x6f1bf0, the current building of the query */
 AIOBJ *gm_QueryCursor = 0; /* 0x6f1bf4, the current record */
-AICHAR *ai_TownChar = 0; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+WORLD_BEGIN
+/* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and
+   heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+AICHAR *ai_TownChar;
+WORLD_END
 unsigned short
     gm_KindObjNum; /* 0x76fdc4, common: tentative as in the original (the common block past LIBC's
                         .bss; gm_BuildKindObjects keeps it in a word register only when VC6 does not

@@ -33,6 +33,7 @@ typedef unsigned int SOCKET;
 #include "f3snd.h" /* ai_PlayerBuilding, ai_FallbackBuilding, util_RandomF */
 #include "mem.h"
 #include "aishared.h" /* the port's shared region of the choice */
+#include "worldguard.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -6268,7 +6269,9 @@ int ai_NEntries_pt7;        /* 0xf86a2c */
 AISLOT ai_Slots[128];   /* 0xf86a40 */
 AIENTRY ai_arEntries[32]; /* 0xf88a40 */
 AIOBJ *ai_Carts[16];    /* 0xf89540, the master's kind- */
+WORLD_BEGIN
 AIUPDATE ai_UpdateInfo;     /* 0xf89580, the per-frame character update cycle */
+WORLD_END
 int ai_WpnList2
     [10]; /* 0xf8a0a0, goods ids of the second weapon list (0-terminated; ends before */
 AICHAR *ai_MasterLogged; /* 0xf8a0c8, the master whose decisions are logged */

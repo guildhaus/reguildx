@@ -95,21 +95,6 @@ void worldguard_Minute(void) {
                (double)wg_Ticks * 1000.0 / (double)f.QuadPart / minutes);
 }
 
-/* the global at p and p's place in it */
-static int wg_Name(char *out, int n, const char *p) {
-  const WORLDGUARDSYM *s;
-
-  for (s = worldguard_ZigGlobals; s->name != 0; s++)
-    if (p >= (const char *)s->addr && p < (const char *)s->addr + s->size) {
-      unsigned off = (unsigned)(p - (const char *)s->addr);
-
-      if (s->elemSize != s->size)
-        return snprintf(out, n, "%s[%u]+0x%x", s->name, off / s->elemSize, off % s->elemSize);
-      return snprintf(out, n, "%s+0x%x", s->name, off);
-    }
-  return snprintf(out, n, "the section+0x%x", (unsigned)(p - wg_Lo));
-}
-
 /* the log's names of code addresses: dbghelp's, resolved at the first write */
 typedef BOOL(WINAPI *WGSYMINIT)(HANDLE, PCSTR, BOOL);
 typedef BOOL(WINAPI *WGSYMFROMADDR)(HANDLE, DWORD64, PDWORD64, PSYMBOL_INFO);
@@ -156,6 +141,23 @@ static int wg_Code(char *out, int n, DWORD addr) {
     return snprintf(out, n, "%s+0x%llx", sym.info.Name, disp);
   file = strrchr(line.FileName, '\\');
   return snprintf(out, n, "%s (%s:%lu)", sym.info.Name, file != 0 ? file + 1 : line.FileName, line.LineNumber);
+}
+
+/* the global at p and p's place in it */
+static int wg_Name(char *out, int n, const char *p) {
+  const WORLDGUARDSYM *s;
+
+  for (s = worldguard_ZigGlobals; s->name != 0; s++)
+    if (p >= (const char *)s->addr && p < (const char *)s->addr + s->size) {
+      unsigned off = (unsigned)(p - (const char *)s->addr);
+
+      if (s->elemSize != s->size)
+        return snprintf(out, n, "%s[%u]+0x%x", s->name, off / s->elemSize, off % s->elemSize);
+      return snprintf(out, n, "%s+0x%x", s->name, off);
+    }
+  /* a C file's World global (worldguard.h WORLD_BEGIN): dbghelp names no data, its place in the exe finds it */
+  return snprintf(out, n, "the section+0x%x (reguildx+0x%lx)", (unsigned)(p - wg_Lo),
+                  (unsigned long)(p - (const char *)GetModuleHandleA(0)));
 }
 
 /* the log's writing instructions seen (an open hash of their addresses) and the pages let through for the one
@@ -229,6 +231,13 @@ static LONG CALLBACK wg_Handler(EXCEPTION_POINTERS *e) {
   wg_Open[wg_NOpen++] = page;
   e->ContextRecord->EFlags |= 0x100;
   return EXCEPTION_CONTINUE_EXECUTION;
+}
+
+void worldguard_Starts(void) {
+  world_SetStarts();
+  amt_WorldStarts();
+  gs_WorldStarts();
+  gv_WorldStarts();
 }
 
 void worldguard_Configure(const char *cmd) {

@@ -39,6 +39,7 @@
 #include "d3_engine.h"
 #include "menu.h"
 #include "net.h"
+#include "worldguard.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -49,7 +50,10 @@ extern const float gv_GraveWear[];
 /* unit split: the declarations of gv before the moved functions */
 
 /* clang-format off */
-AIDEC gv_Decisions[GV_DECISIONS] = {  /* 0x611258 */
+WORLD_BEGIN
+AIDEC gv_Decisions[GV_DECISIONS]; /* 0x611258 */
+WORLD_END
+static const AIDEC gv_DecisionsStart[GV_DECISIONS] = {
     { 0, 1, 0, 0, 4, 0, 0, 1, 2, 0x18, 1, -1, 0, ai_DecideLawSeverity },
     { 1, 2, 0, 0, 1, 0, 0, 0, 0, 0x18, 2, -1, 0, ai_DecideLaw1 },
     { 2, 3, 0, 0, 2, 2, 6, 7, 0, 0x1a, 1, 0, 0, ai_DecideStateReligion },
@@ -81,6 +85,7 @@ AIDEC gv_Decisions[GV_DECISIONS] = {  /* 0x611258 */
     { 28, 2, 0, 0, 1, 5, 12, 1, 0, 0x1b, 2, 17, 0, ai_DecideLaw28 },
 };
 /* clang-format on */
+void gs_WorldStarts(void) { memcpy(gv_Decisions, gv_DecisionsStart, sizeof(gv_Decisions)); }
 const int gv_RankWorth[10] = {
     0,       160000,  320000,   640000,  1600000, 3200000,
     6400000, 8000000, 16000000, 32000000}; /* 0x5ee0f8, the worth each rank needs (hmt.c's council founders get up to [7]); 10 entries: the original's next object at 0x5ee120 is ord.c's literal -20.0. gv_CheckRankUp clamps the index to 10 and so reads [10], past the end (the low dword of that double, 0): the original's own overrun */

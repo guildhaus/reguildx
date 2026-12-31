@@ -139,6 +139,7 @@ int he_RegisterEventTypeA2(void);
 #include "mission.h"
 #include "rmsg.h"
 #include "pcmd.h"
+#include "worldguard.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
@@ -665,11 +666,19 @@ int sprintf(char *buf, const char *fmt, ...);
    shown in the event bar (flags 8, he_QuickTop), calls the alloc handler and counts it (he_EventCnt); 0 when it
    cannot. The port's: the record comes from its kind's pool (he_FreeRecord) */
 static HEEVENTVIEW he_EventViews[HE_ALL_EVENTS];
-static HEEVENTTEXT he_EventTexts[HE_ALL_EVENTS];
+/* the texts by the record's slot: the shared kinds' the World's, the others' each machine's own */
+WORLD_BEGIN
+static HEEVENTTEXT he_EventTexts[HE_EVENTS];
+WORLD_END
+static HEEVENTTEXT he_LocalEventTexts[HE_LOCAL_EVENTS];
 
 HEEVENTVIEW *he_View(const HEEVENT *ev) { return &he_EventViews[he_EventSlot(ev)]; }
 
-HEEVENTTEXT *he_Text(const HEEVENT *ev) { return &he_EventTexts[he_EventSlot(ev)]; }
+HEEVENTTEXT *he_Text(const HEEVENT *ev) {
+  unsigned slot = he_EventSlot(ev);
+
+  return slot < HE_EVENTS ? &he_EventTexts[slot] : &he_LocalEventTexts[slot - HE_EVENTS];
+}
 
 /* a record's own state as a new record has it: the handles' -1 is a script's none */
 static void he_ResetView(const HEEVENT *ev) {
@@ -1985,7 +1994,9 @@ static const unsigned char he_OneMachineKinds[] = {
    post came (the domicile's, whose alloc set no due time there), so a network game's copies differ */
 static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI, HE_DOMIZIL, HE_KREDIT};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
+WORLD_BEGIN
 static int he_TownDayDue;
+WORLD_END
 
 static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
   unsigned int k;

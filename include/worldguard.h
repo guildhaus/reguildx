@@ -23,6 +23,16 @@ typedef struct WORLDGUARDSYM {
   unsigned elemSize;
 } WORLDGUARDSYM;
 
+/* a C file's World globals are defined between WORLD_BEGIN and WORLD_END, without an initial value: the pragma puts
+   only zero-started (bss) ones into the section, one with a value would land in .data unguarded. A start that is not
+   zero is set by the file's <prefix>_WorldStarts, which world_SetStarts' caller runs next (worldguard_Starts): a
+   constructor would not do, the optimizer folds its stores into an initial value */
+#define WORLD_BEGIN _Pragma("clang section bss = \".world$m\"")
+#define WORLD_END _Pragma("clang section bss = \"\"")
+void worldguard_Starts(void);
+void amt_WorldStarts(void);
+void gs_WorldStarts(void);
+void gv_WorldStarts(void);
 /* the World's starts that are not zero (src/zig/sim/sim_c.zig): first thing at the program's start */
 void world_SetStarts(void);
 /* reads WORLDGUARD=<mode> of the (upper-cased) command line, the last one given, and installs the handler */

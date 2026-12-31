@@ -39,6 +39,7 @@
 #include "net.h"
 #include "aishared.h"
 #include "netsum.h"
+#include "worldguard.h"
 
 /* what a machine keeps for an effect slot of gv_Effects beside the World's: the balls' scene objects, the callback
    a cannon window sets for its shot table and its argument, and the default callback's argument */
@@ -1052,7 +1053,10 @@ const G9BALL ai_CannonBalls[5] = {
     {3600.0f, 5950.0f, 0.075000003f},
     {4200.0f, 7200.0f, 0.0799999982f},
     {4800.0f, 8600.0f, 0.0850000009f}}; /* 0x5edfe0 */
-GVAVATAR gv_Avatars[0x20] = {
+WORLD_BEGIN
+GVAVATAR gv_Avatars[0x20]; /* 0x60f310 */
+WORLD_END
+static const GVAVATAR gv_AvatarsStart[0x20] = {
     {'mVen',
      "Maven",
      "of Reading",
@@ -1884,4 +1888,5 @@ GVAVATAR gv_Avatars[0x20] = {
      {98, 117, 101, 114, 103, 101, 114, 51, 95, 68, 73, 67, 75, 69,
       82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
      0,
-     0}}; /* 0x60f310 */
+     0}};
+void gv_WorldStarts(void) { memcpy(gv_Avatars, gv_AvatarsStart, sizeof(gv_Avatars)); }

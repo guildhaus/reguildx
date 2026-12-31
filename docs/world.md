@@ -71,8 +71,9 @@ The rules:
 - `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot, `he_EventSlot`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
   In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.
-- `he_EventTexts` (HEEVENTTEXT x 0x800, by the record's slot): World, heap: a message box's text. In he.c;
-  save: `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
+- `he_EventTexts` (HEEVENTTEXT x 0x400, by the record's slot): World, heap: a message box's text;
+  `he_LocalEventTexts` (the same x 0x400, the slots after): View, the local kinds'. In he.c; save:
+  `ls_WriteEventTables`, by value with its record; netsum: `text` in its record's row.
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
 - `cm_Parties_arr` (CMPARTY x 96): World. In src/zig/world/party.zig; save:
@@ -234,9 +235,10 @@ of their building (netsum.c `ns_Yard`).
 The guarded section (include/worldguard.h, src/worldguard.c): world.h defines the World's globals for src/worldguard.c
 alone, in the section `.world` of the exe, which holds no bytes in the file (clang's bss pragma; a variable of a named
 section is initialised data else). A global whose start is not zero gets it first thing at the program's start
-(sim_c.zig `world_SetStarts`). With the guard on (a debug build, netsim, netreplay; WORLDGUARD=) the section is
-read-only while a game runs, but inside the simulation's write points (worldguard.h), so that a write from elsewhere
-faults.
+(sim_c.zig `world_SetStarts`). The World's globals that C defines are there too, between worldguard.h's `WORLD_BEGIN`
+and `WORLD_END` without an initial value; a start that is not zero is set by the file's `<prefix>_WorldStarts`
+(`worldguard_Starts`). With the guard on (a debug build, netsim, netreplay; WORLDGUARD=) the section is read-only while
+a game runs, but inside the simulation's write points (worldguard.h), so that a write from elsewhere faults.
 
 A pool is a table of such records sized by what the game can create, in place of the heap blocks that C's records named
 by pointers: its holder names a record by a reference, and a field of the record says whether it is in use (a yard's

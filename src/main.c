@@ -5285,7 +5285,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   char bm[0x100];
 
   (void)prev;
-  world_SetStarts();
+  worldguard_Starts();
   main_pInstance = hInst;
   vi.dwOSVersionInfoSize = 0x94;
   GetVersionExA(&vi);
@@ -5812,8 +5812,10 @@ HEEVENT *he_QuickList
     [0x100]; /* 0x74db40, the event records shown in the event bar (he_QuickTop the last used) */
 HEHANDLER he_AllocHandlersTbl
     [0xa8]; /* 0x74df40, he.h: the event alloc handlers by type (he_SetEventHandlers) */
+WORLD_BEGIN
 GMCARRYREC
 gm_CarryRecords[0x100]; /* 0x74e1e0, f3gm_carry.h: the carried-goods records */
+WORLD_END
 struct HEEVENT *
     main_CursorPtr; /* 0x7585e0, he.h: the record he_NextEvent stands on, 0: the search ended */
 int he_EventCnt; /* 0x7585e4 */
@@ -5821,8 +5823,10 @@ HEHANDLER he_aRunHandlers
     [0xa8]; /* 0x758600, the event run handlers by type (he_SetEventHandlers) */
 HEGFXINFO
 he_GraphicsInfos_arr[0x40]; /* 0x7588a0, he.h: the gfx infos (he_CreateGfxInfo) */
+WORLD_BEGIN
 HEAPEVENT
 he_ApEvents[0x100]; /* 0x758ca0, he.h: the AP events (he_AddApEvent) */
+WORLD_END
 struct SBBANK *main_SoundBanksArray
     [0x80]; /* 0x75df20, the loaded sample-bank handles (main_PreloadSound fills, main_FreeSoundBanks frees; the next object is ai_nSeedMission 0x75e120) */
 void *main_pInstance; /* 0x75e140, its instance handle (HINSTANCE) */
@@ -5843,8 +5847,10 @@ char main_NetSaveName_str
 int main_PlatformNT_dx7; /* 0x75e62c, the OS is NT based (dwPlatformId != VER_PLATFORM_WIN32_WINDOWS) */
 struct SBBANK *
     main_BankWind; /* 0x75e630, the wind sample bank (sb_LoadSampleBank "natur\wind.sbf" at the game start) */
+WORLD_BEGIN
 unsigned int
     ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */
+WORLD_END
 int ai_Rivals[7]; /* 0x75e160 .. */
 char ai_OptionsFileArray
     [288]; /* 0x75e480, the INI the options are read from and written to */

@@ -21,10 +21,13 @@
 #include "lc.h"
 #include "ch.h"
 #include "rdroad.h"
+#include "worldguard.h"
 
 G15ROAD rd_Road;                             /* 0xf81300 */
+WORLD_BEGIN
 int ai_NSites;   /* 0xf812e0, the number of building sites */
 G15BK *ai_Bauplaetze; /* 0xf812e4, the building sites */
+WORLD_END
 
 /* 0x4bcc20, lays a road from the building site of object obj (name: 0x58f640) to the next road (marks its cells
    as ground type "EINFACHER_WEG" on the town map, around each cell before 0x780). The parenthesized corner
