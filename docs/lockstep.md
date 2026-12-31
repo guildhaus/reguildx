@@ -102,8 +102,8 @@ and the drawing between ticks (docs/drawing.md). Nothing shared reads any of it:
 - display scripts, idle animations, flames and fight sounds draw from the presentation generator or rand();
 - what a player picks on the screen becomes a message, which carries no matrix.
 
-netsim's `--view-chaos` checks it (docs/testing.md): each machine's camera, shown room and panel change by
-themselves, differently on each, and the logs still agree.
+netsim's `--view-chaos` checks it (docs/testing.md): each machine's camera, shown room, panel, windows and options
+change by themselves, differently on each, and the logs still agree.
 
 ## The desync check
 

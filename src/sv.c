@@ -7470,6 +7470,8 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
      menus without a connection pause, and skip the drawing as before; AUTOPLAY runs on */
   if (main_Inactive != 0 && (NET_OFFLINE() || GAME_SOLO()) && main_NetStart == 0 && main_AutoPlay == 0)
     ai_FrameWait = 1;
+  if (sv_PopRequest == 0 && cb != 0 && sv_Frames[sv_FrameDepth].cb == cb && viewchaos_ClosesWindow(sv_FrameDepth))
+    sv_PopRequest = 1; /* the port's VIEWCHAOS= (viewchaos.h) */
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);
   sv_FrameCb = cb;

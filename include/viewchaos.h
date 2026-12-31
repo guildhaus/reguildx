@@ -1,8 +1,9 @@
-/* The port's VIEWCHAOS=<seed>, a test's (tools/netsim.zig --view-chaos): this machine's view changes by itself, by
-   its own generator from the seed, at its frames: the town's camera scrolls, zooms, turns, jumps and flies to a
-   building, a building's room is shown and left, the panel shows a building, a character of the player's or a cart
-   of his. The other machines' views differ, and the logs still agree: the View never feeds back into the World
-   (docs/lockstep.md). It issues no player command and clicks nothing. */
+/* The port's VIEWCHAOS=<seed>, a test's (tools/netsim.zig --view-chaos): this machine's view changes by itself, by its
+   own generator from the seed, at its frames: the town's camera scrolls, zooms, turns, jumps and flies to a building, a
+   building's room is shown and left, the panel shows a building, a character of the player's or a cart of his, a
+   read-only window of the panel's is opened and closed, the graphics and sound options change. The other machines'
+   views differ, and the logs still agree: the View never feeds back into the World (docs/lockstep.md). It issues no
+   player command and clicks nothing. */
 #ifndef VIEWCHAOS_H
 #define VIEWCHAOS_H
 
@@ -17,6 +18,9 @@ extern int viewchaos_ScrollKey;
    room's scene loading) send as every frame does, and a message the change causes later is not seen here: the logs'
    check finds what they do */
 extern int viewchaos_Acting;
+/* 1 when the frame at the frame stack's depth is a window it opened and its time is over: the frame pops it as a
+   right click does (sv_RunFrame) */
+int viewchaos_ClosesWindow(int depth);
 /* 1 while it shows a building or leaves it */
 int viewchaos_ShowsBuilding(void);
 

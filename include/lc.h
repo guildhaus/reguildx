@@ -874,6 +874,7 @@ int ai_GiftWindow(struct AICHAR *giver, struct AICHAR *chr);     /* 0x5c6050 */
 void ai_HandleMapKey(void);     /* 0x591170, a key of the map window */
 void ai_InventoryPanel(void);   /* 0x5bac10, the inventory panel */
 void ai_PlayerStatsPanel(void); /* 0x5bcc70, the player's stats panel */
+void ai_BuildingDetailWindow(struct AIBLD *bld); /* 0x5bc790, a building's balance (the stats panel's row) */
 void ai_CityStatsPanel(void);   /* 0x5c7f00, the city's stats panel */
 void ai_PlayerComparePanel(
     void);                     /* 0x5c82f0, the two players' comparison panel */

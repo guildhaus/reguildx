@@ -68,11 +68,11 @@
 //!
 //! --view-chaos K=SEED makes player k's view change by itself at its frames, by its own generator from SEED
 //! (VIEWCHAOS=, include/viewchaos.h): the camera scrolls, zooms, turns and goes to a building, a building's room is
-//! shown and left, the panel shows a building, a character or a cart of the player's. The logs still agree: the View
-//! never feeds back into the World (docs/lockstep.md). Each player's changes are counted by kind (reportViewChaos);
-//! one that made none, or that sent a message while making one ("viewchaos: sent"), fails the run. A message a change
-//! causes later is not traced: the logs' check finds what it does. A script's line not as expected is only reported
-//! (checkScripts). Repeatable.
+//! shown and left, the panel shows a building, a character or a cart of the player's, a read-only window of the panel's
+//! opens and closes, the graphics and sound options change. The logs still agree: the View never feeds back into the
+//! World (docs/lockstep.md). Each player's changes are counted by kind (reportViewChaos); one that made none, or that
+//! sent a message while making one ("viewchaos: sent"), fails the run. A message a change causes later is not traced:
+//! the logs' check finds what it does. A script's line not as expected is only reported (checkScripts). Repeatable.
 //!
 //! --netstats K shows player k's network overview from the start (NETSTATS, include/netstats.h), which then writes
 //! its lines to the trace every 10 s; repeatable. The last of them is printed at the end (reportNetstats), and a
@@ -1437,7 +1437,7 @@ fn reportNetstats(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *c
 
 /// Each --view-chaos player's changes by kind, from its trace: 1 when one made none or sent a message while making one
 fn reportViewChaos(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
-    const kinds = [_][]const u8{ "scroll", "zoom", "turn", "camera to", "panel", "visit", "left" };
+    const kinds = [_][]const u8{ "scroll", "zoom", "turn", "camera to", "panel", "visit", "left", "window", "options" };
     const sent = "viewchaos: sent";
     var code: u8 = 0;
     for (games, 0..) |g, k| {

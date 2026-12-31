@@ -5,7 +5,8 @@
 #include "cm.h"
 #include "d3.h"
 #include "f3gm.h"
-#include "lc.h" /* ai_stBldCartList */
+#include "lc.h" /* ai_stBldCartList, the panels */
+#include "menu.h"
 #include "netsum.h"
 #include "sv.h"
 #include "testplay.h"
@@ -22,11 +23,13 @@ static unsigned int vc_Frames, vc_Next, vc_KeyUntil;
 static AIBLD *vc_Visit, *vc_Left;
 static unsigned int vc_VisitUntil;
 static int vc_VisitEntered;
+static int vc_WindowDepth;
+static unsigned int vc_WindowFrames, vc_WindowUntil;
 
 /* the frames between two changes, and those a scroll or a shown building lasts: at about 55 frames a game minute
    (an unpaced netsim's frame takes one tick), a change every 1 to 4 game minutes */
 enum { VC_GAP_MIN = 40, VC_GAP_SPREAD = 160, VC_KEY_MIN = 10, VC_KEY_SPREAD = 80, VC_VISIT_MIN = 120,
-       VC_VISIT_SPREAD = 480 };
+       VC_VISIT_SPREAD = 480, VC_WINDOW_MIN = 20, VC_WINDOW_SPREAD = 200 };
 
 void viewchaos_Configure(unsigned int seed) {
   vc_On = 1;
@@ -174,6 +177,79 @@ static void vc_Panel(void) {
   }
 }
 
+/* a building of the player's, 0 none */
+static AIBLD *vc_OwnBuilding(void) {
+  AIBLD *b;
+  int i;
+
+  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+    b = &ai_Buildings[(i + vc_Random(AI_MAX_BUILDINGS)) % AI_MAX_BUILDINGS];
+    if (b->type != gb_NULL && b->owner == ai_PlayerId)
+      return b;
+  }
+  return 0;
+}
+
+/* a read-only window of the panel's, as its button opens it, until a right click's pop closes it
+   (viewchaos_ClosesWindow). Each sends nothing on its opening and closing, and changes nothing shared but by a
+   click into it (lcamt.c, lcdom.c, f3gm.c): the statistics, the ranking, the family tree, the player's books, a
+   building's balance, the income history */
+static void vc_Window(void) {
+  static const char *const names[] = {"city statistics", "players compared", "family tree", "player statistics",
+                                      "building balance", "income history"};
+  int k = (int)vc_Random(6);
+  AIBLD *b = k == 4 ? vc_OwnBuilding() : 0;
+
+  if (k == 4 && b == 0)
+    return;
+  vc_WindowDepth = sv_FrameDepth + 1;
+  vc_WindowFrames = 0;
+  vc_WindowUntil = VC_WINDOW_MIN + vc_Random(VC_WINDOW_SPREAD);
+  netsum_Trace("viewchaos: window %s", names[k]);
+  switch (k) {
+  case 0:
+    ai_CityStatsPanel();
+    break;
+  case 1:
+    ai_PlayerComparePanel();
+    break;
+  case 2:
+    ai_FamilyTreeWindow(ai_Chars[ai_PlayerId].netId, 0x11, 0, 0x657c7);
+    break;
+  case 3:
+    ai_PlayerStatsPanel();
+    break;
+  case 4:
+    ai_BuildingDetailWindow(b);
+    break;
+  default:
+    gm_StatisticsScreen();
+  }
+  vc_WindowDepth = 0;
+}
+
+int viewchaos_ClosesWindow(int depth) {
+  if (vc_WindowDepth == 0 || depth != vc_WindowDepth)
+    return 0;
+  return ++vc_WindowFrames >= vc_WindowUntil || tp_WantsScreen();
+}
+
+/* the graphics and sound options as the options' screens apply them, not written to the options file */
+static void vc_Options(void) {
+  ai_GfxDetail = (unsigned char)vc_Random(3);
+  ai_GfxShadowDetail = (unsigned char)vc_Random(3);
+  ai_GfxFloorLod = (unsigned char)vc_Random(3);
+  ai_GfxCharDetail = (unsigned char)vc_Random(2);
+  ai_GfxLodHandling = (unsigned char)vc_Random(2);
+  ai_ApplyGfxOptions();
+  ai_SoundOptions.masterVolume = vc_Random(0x80);
+  ai_SoundOptions.sfxVolume = vc_Random(0x80);
+  ai_SoundOptions.msxVolume = vc_Random(0x80);
+  ai_ApplyVolumes();
+  netsum_Trace("viewchaos: options details %d shadows %d floor %d bodies %d lod %d", ai_GfxDetail,
+               ai_GfxShadowDetail, ai_GfxFloorLod, ai_GfxCharDetail, ai_GfxLodHandling);
+}
+
 static void vc_StartVisit(void) {
   AIBLD *b = vc_AnyBuilding(1);
 
@@ -222,13 +298,17 @@ void viewchaos_Frame(void) {
     viewchaos_ScrollKey = 0;
   else if (vc_Frames >= vc_Next) {
     vc_Next = vc_Frames + VC_GAP_MIN + vc_Random(VC_GAP_SPREAD);
-    k = (int)vc_Random(8);
+    k = (int)vc_Random(10);
     if (k < 4)
       vc_Camera();
     else if (k < 7)
       vc_Panel();
-    else
+    else if (k == 7)
       vc_StartVisit();
+    else if (k == 8)
+      vc_Window();
+    else
+      vc_Options();
   }
   viewchaos_Acting = -1;
 }
