@@ -2827,9 +2827,9 @@ void cm_DuelShotAction(CHACTION *a) {
   int hit, dmg, n, shot;
 
   d2_SetForm(cm_TextBox, 0);
-  tg = a->shot.target;
+  tg = a->shot.shooterSide == 0 ? cm_DuelRightPtr : cm_DuelLeftPtr;
   /* the port's: the shot's outcome is the shared run's (cm_DuelShot), as cm_RunDuel / cm_DuelRound queued it */
-  shot = cm_DuelShownShot[cm_DuelSide(a->shot.shooter)];
+  shot = cm_DuelShownShot[a->shot.shooterSide];
   dmg = shot >= CM_DUEL_SANK ? shot - CM_DUEL_SANK : shot;
   hit = dmg >= 0;
   if (hit) {
@@ -2886,8 +2886,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b) {
     cm_WaitTicks(2);
     io_PrintText((intptr_t)"$N");
     act = ch_AddActionCB(a->scene, cm_DuelShotAction, 6, 0x2e, 1);
-    act->shot.target = b;
-    act->shot.shooter = a;
+    act->shot.shooterSide = s;
     cm_DuelShownShot[s] = turn;
     strcpy(act->u.name, "kampf/schiessen_pistole");
     break;
@@ -3043,11 +3042,9 @@ void cm_RunDuel(CMPARTY *m) {
       cm_WaitTicks(2);
   }
   ch_WalkToObject(ca.scene, d3_FindObject(0, 0x100, 0, "dummy_DUELL_START_A"));
-  ch_AddAction(ca.scene, 0x35,
-               d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_A"));
+  ch_TurnToObject(ca.scene, d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_A"));
   ch_WalkToObject(cb.scene, d3_FindObject(0, 0x100, 0, "dummy_DUELL_START_B"));
-  ch_AddAction(cb.scene, 0x35,
-               d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_B"));
+  ch_TurnToObject(cb.scene, d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_B"));
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_DUELL_INTRO_BEGRUESSUNG_RUECKEN);
@@ -3062,7 +3059,7 @@ void cm_RunDuel(CMPARTY *m) {
   else
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_A");
   ch_WalkToObject(ca.scene, mark);
-  ch_AddAction(ca.scene, 0x35, cb.scene->obj);
+  ch_TurnToObject(ca.scene, cb.scene->obj);
   if (cm_DuelShown->d.cheat[0]) {
     n = cm_DuelVariant(6);
     d2_SetForm(cm_TextBox, 0);
@@ -3070,8 +3067,7 @@ void cm_RunDuel(CMPARTY *m) {
     io_PrintText((intptr_t)"$A");
     snd_PlayVoice(r, snd2, "_DUELL_INTRO_C2_SEKUNDANTEN", n);
     act = ch_AddActionCB(ca.scene, cm_DuelShotAction, 6, 0x2e, 1);
-    act->shot.target = &cb;
-    act->shot.shooter = &ca;
+    act->shot.shooterSide = 0;
     cm_DuelShownShot[0] = cm_DuelShown->d.cheatShot[0];
     strcpy(act->u.name, "kampf/schiessen_pistole");
     hita = 1;
@@ -3081,15 +3077,14 @@ void cm_RunDuel(CMPARTY *m) {
   else
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_B");
   ch_WalkToObject(cb.scene, mark);
-  ch_AddAction(cb.scene, 0x35, ca.scene->obj);
+  ch_TurnToObject(cb.scene, ca.scene->obj);
   if (cm_DuelShown->d.cheat[1]) {
     n = cm_DuelVariant(6);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText(n + TXT_DUELL_INTRO_C2_SEKUNDANTEN_KOMMENTARE);
     snd_PlayVoice(r, snd2, "_DUELL_INTRO_C2_SEKUNDANTEN", n);
     act = ch_AddActionCB(cb.scene, cm_DuelShotAction, 6, 0x2e, 1);
-    act->shot.target = &ca;
-    act->shot.shooter = &cb;
+    act->shot.shooterSide = 1;
     cm_DuelShownShot[1] = cm_DuelShown->d.cheatShot[1];
     strcpy(act->u.name, "kampf/schiessen_pistole");
     hitb = 1;

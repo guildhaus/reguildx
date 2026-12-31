@@ -3248,9 +3248,9 @@ void cm_HitAction(CHACTION *a) {
   AICHAR *victim, *hitter;
   int rnd;
 
-  hitter = a->hit.hitter;
+  hitter = cm_FindFighter(a->hit.hitter);
   ok = 1;
-  victim = a->hit.victim;
+  victim = cm_FindFighter(a->hit.victim);
   damage = a->hit.damage;
   vw = cm_CharWeapon(victim);
   hw = cm_CharWeapon(hitter);
@@ -3327,7 +3327,7 @@ void cm_HitAction(CHACTION *a) {
 /* 0x4d3980, an explosion event: the fuse sound "ZuendschnurBrennt_l_01", the attacker's worker count synced, 0x4ce290 */
 
 void cm_LayBombAction(CHACTION *ev) {
-  AICHAR *att = ev->pot.thrower;
+  AICHAR *att = cm_FindFighter(ev->pot.thrower);
   AIWEAPON *k;
 
   k = cm_CharWeapon(att);
@@ -3341,7 +3341,7 @@ void cm_LayBombAction(CHACTION *ev) {
 
 void cm_ThrowBombAction(CHACTION *ev) {
   CHACTION *b = ev;
-  AICHAR *att = b->bomb.thrower;
+  AICHAR *att = cm_FindFighter(b->bomb.thrower);
 
   cm_FightUseWeapon(att);
   cm_ThrowGrenade(&att->scene->obj->pos, b->bomb.x, b->bomb.y);
@@ -3352,7 +3352,7 @@ void cm_ThrowBombAction(CHACTION *ev) {
 void cm_CheerAction(CHACTION *ev) {
   CHACTION *b = ev;
 
-  ch_SetVisible(b->cheer.fighter->scene, 0);
+  ch_SetVisible(cm_FindFighter(b->cheer.fighter)->scene, 0);
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
    attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.belongsTo), is carried by the fighter
@@ -3361,8 +3361,8 @@ void cm_CheerAction(CHACTION *ev) {
 
 void cm_PickUpAction(CHACTION *ev) {
   CHACTION *b = ev;
-  AICHAR *att = b->pickUp.fighter;
-  D3OBJECT *o = b->pickUp.object;
+  AICHAR *att = cm_FindFighter(b->pickUp.fighter);
+  D3OBJECT *o = CH_ACTION_OBJECT(b);
   AIOBJ *p;
 
   p = cm_ObjectOwner(o);
@@ -5266,8 +5266,8 @@ void cm_FighterAct(CMFIGHTORDER *f) {
         else
           ev = ch_AddActionCB(c->scene, cm_HitAction, 2, 0x2e, 1);
         ev->speed = 1.4f;
-        ev->hit.victim = tgt;
-        ev->hit.hitter = c;
+        ev->hit.victim = tgt != 0 ? (int)tgt->netId : -1;
+        ev->hit.hitter = c->netId;
         ev->hit.damage = dmg;
         ev->hit.sideId = side->netId;
         for (s = k->anim, d = ev->u.name; (*d++ = *s++) != 0;)
@@ -5282,8 +5282,8 @@ void cm_FighterAct(CMFIGHTORDER *f) {
   }
   if (k->id == ob_BOMBE && f->hit != 0) {
     ev = ch_AddActionCB(c->scene, cm_LayBombAction, 6, 0x2e, 1);
-    ev->pot.victim = tgt;
-    ev->pot.thrower = c;
+    ev->pot.victim = tgt != 0 ? (int)tgt->netId : -1;
+    ev->pot.thrower = c->netId;
     ev->pot.x = f->x;
     ev->pot.y = f->z;
     strcpy(ev->u.name, "spezial/einhaendig_vom_boden_nehmen");
@@ -5296,7 +5296,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
   }
   if (k->id == ob_TOPFGRANATE && f->turn != 0) {
     ev = ch_AddActionCB(c->scene, cm_ThrowBombAction, 5, 0x2e, 1);
-    ev->bomb.thrower = c;
+    ev->bomb.thrower = c->netId;
     ev->bomb.x = f->x;
     ev->bomb.y = f->z;
     ev->bomb.sideId = side->netId;
@@ -5328,7 +5328,7 @@ void cm_FightSlotCheer(CMFIGHTORDER *f) {
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
     ev = ch_AddActionCB(c->scene, cm_CheerAction, 5, 0x2e, 1);
-    ev->cheer.fighter = c;
+    ev->cheer.fighter = c->netId;
     strcpy(ev->u.name, "gestik/jubeln");
   }
 }
@@ -5348,8 +5348,8 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
     if (o != 0) {
       cm_SetWareHolder(o->owner, side->id);
       ev = ch_AddActionCB(c->scene, cm_PickUpAction, 5, 0x2e, 1);
-      ev->pickUp.fighter = c;
-      ev->pickUp.object = o;
+      ev->pickUp.fighter = c->netId;
+      CH_ACTION_OBJECT(ev) = o;
       strcpy(ev->u.name, "spezial/einhaendig_vom_boden_nehmen");
     }
   }

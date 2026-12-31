@@ -824,7 +824,7 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   switch (rec->type) {
   case 0x2d:
   case 0x3a:
-    rec->u.walk.target = 0;
+    rec->u.walk.target = -1;
     rec->u.walk.retryAt = -1;
     break;
   case 0x38:

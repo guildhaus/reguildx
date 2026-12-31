@@ -452,6 +452,8 @@ static CHARACTER *ch_FindNamed(const char *name, int local) {
    bear the names of a later fight's */
 
 CHARACTER *ch_FindByName(char *name) { return ch_FindNamed(name, ch_Display()); }
+
+static int ch_BodyIndex(const CHARACTER *ch) { return ch != 0 ? ch->id : -1; }
 /* 0x402ac0, finds the character whose object is obj, 0 when none */
 
 CHARACTER *ch_FindByObject(D3OBJECT *obj) {
@@ -1281,6 +1283,7 @@ static int ch_InPresPool(const CHACTION *a) {
 }
 
 CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
+D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
 
 int ch_ActionSlot(const CHACTION *a) {
   return ch_InPresPool(a) ? CH_QUEUE + (int)(a - ch_PresQueue) : (int)(a - ch_Queue);
@@ -1478,9 +1481,11 @@ void ch_MakeLocal(CHARACTER *ch) {
       *b = *a;
       CH_WALK_PATH(b) = CH_WALK_PATH(a);
       CH_WALK_PATH(a) = 0;
+      CH_ACTION_OBJECT(b) = CH_ACTION_OBJECT(a);
       ch_Append(ch, CH_LIST_SHARED, b);
     } else
       ch_DropWalkPath(a);
+    CH_ACTION_OBJECT(a) = 0;
     memset(a, 0, sizeof(*a));
   }
 }
@@ -1506,6 +1511,7 @@ int ch_RemoveAction(CHACTION *a) {
       *head = next;
   }
   ch_DropWalkPath(a);
+  CH_ACTION_OBJECT(a) = 0;
   memset(a, 0, sizeof(*a));
   return 1;
 }
@@ -2846,11 +2852,18 @@ int ch_DropObject1(CHARACTER *ch, char *name, char *obj, int frame) {
     a->u.obj.name2[0] = 0;
   return 1;
 }
-/* 0x406210, action callback: turns towards the object args[0] */
+CHACTION *ch_TurnToObject(CHARACTER *ch, D3OBJECT *obj) {
+  CHACTION *a = ch_AddAction(ch, 0x35, 0);
+
+  if (a != 0)
+    CH_ACTION_OBJECT(a) = obj;
+  return a;
+}
+/* 0x406210, action callback: turns towards the object (CH_ACTION_OBJECT, the original's args[0]) */
 
 void ch_ActTurnTo(CHACTION *a) {
   CHARACTER *ch = a->ch;
-  D3OBJECT *obj = (D3OBJECT *)a->args[0];
+  D3OBJECT *obj = CH_ACTION_OBJECT(a);
   float ang;
   D3VECTOR rot, from, to;
   D3VECTOR4 target;
@@ -3828,7 +3841,7 @@ int ch_PathToTarget(CHACTION *a) {
 
     if (!d3_GetHeightAt(h, &a->ch->obj->pos, &cx, &cz, &y))
         return 0;
-    if (!d3_GetHeightAt(h, &a->u.walk.target->obj->pos, &gx, &gz, &y))
+    if (!d3_GetHeightAt(h, &ch_List[a->u.walk.target]->obj->pos, &gx, &gz, &y))
         return 0;
     if (cx < 1)
         cx = 1;
@@ -3856,7 +3869,7 @@ int ch_PathToTarget(CHACTION *a) {
     if (!CH_WALK_PATH(a))
         __debugbreak();
     a->u.walk.pathLen = ch_ThinPath(ch, &ch_Path, CH_WALK_PATH(a), h);
-    t = a->u.walk.target;
+    t = ch_List[a->u.walk.target];
     a->u.walk.cur = 0;
     a->u.walk.prevCell = -1;
     a->u.walk.tpos.x = t->obj->pos.x;
@@ -3900,7 +3913,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     return 0;
   }
   if (a->u.walk.flags & CH_WALK_TARGET)
-    a->u.walk.target = ch_FindNamed(a->u.walk.tname, a->ch->local || ch_Display());
+    a->u.walk.target = ch_BodyIndex(ch_FindNamed(a->u.walk.tname, a->ch->local || ch_Display()));
   if (!d3_GetHeightAt(h, &a->ch->obj->pos, &x, &z, &y)) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(a->ch, CH_WALKING, 1);
@@ -3951,9 +3964,9 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   a->u.walk.end.y += ch_PathOffset.y;
   a->u.walk.end.z += ch_PathOffset.z;
   if (a->u.walk.flags & CH_WALK_TARGET) {
-    a->u.walk.tpos.x = a->u.walk.target->pos.x;
-    a->u.walk.tpos.y = a->u.walk.target->pos.y;
-    a->u.walk.tpos.z = a->u.walk.target->pos.z;
+    a->u.walk.tpos.x = ch_List[a->u.walk.target]->pos.x;
+    a->u.walk.tpos.y = ch_List[a->u.walk.target]->pos.y;
+    a->u.walk.tpos.z = ch_List[a->u.walk.target]->pos.z;
   } else {
     d3sm_GetVertex(h, ox, oz, &a->u.walk.tpos);
     a->u.walk.end.x += ch_PathOffset.x; /* sic: end, not tpos */

@@ -380,7 +380,7 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
       int started; /* 0x104, walk animation started */
       float angle; /* 0x108, turn still to do; < 0 left, > 0 right, 0 none */
       float dist;  /* 0x10c, distance to the next path cell when it was taken */
-      struct CHARACTER *target; /* 0x110, character to walk to */
+      int target;       /* 0x110, the body to walk to, its ch_List index (-1: none), found by tname */
       char tname[0x10];         /* 0x114, its name (CH_WALK_TARGET) */
       D3VECTOR end; /* 0x124, world position of the last path cell */
       char pad130[0x4];
@@ -429,39 +429,37 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     } move;
     struct
     { /* the fight's hit actions (cm.c: queued on the hitter, cm_HitAction) */
-      struct AICHAR *victim; /* 0x17c */
-      struct AICHAR *hitter; /* 0x180 */
-      int damage;            /* 0x184, 0 for a miss */
+      int victim; /* 0x17c, the fighters' netIds (cm_FindFighter), -1: none */
+      int hitter; /* 0x180 */
+      int damage; /* 0x184, 0 for a miss */
       int sideId; /* 0x188, the netId of the hitter's side leader (the attacker's: the
                      defenders' pain voices) */
     } hit;
     struct
     { /* the pot thrown in a fight (cm.c: cm_LayBombAction, queued by cm_FighterAct) */
-      struct AICHAR *victim;  /* 0x17c */
-      struct AICHAR *thrower; /* 0x180 */
-      int x;                  /* 0x184, the place aimed at */
+      int victim;  /* 0x17c, the fighters' netIds (cm_FindFighter), -1: none */
+      int thrower; /* 0x180 */
+      int x;       /* 0x184, the place aimed at */
       int y;                  /* 0x188 */
     } pot;
     struct
     { /* the bomb thrown in a fight (cm.c: cm_ThrowBombAction, queued by cm_FighterAct) */
-      struct AICHAR *thrower; /* 0x17c */
-      int x;                  /* 0x180, the place aimed at */
+      int thrower; /* 0x17c, the fighter's netId (cm_FindFighter) */
+      int x;       /* 0x180, the place aimed at */
       int y;                  /* 0x184 */
       int sideId; /* 0x188, the netId of the thrower's side leader */
     } bomb;
     struct
     { /* the duel's pistol shot (cm.c: cm_DuelShotAction, queued by cm_DuelRound) */
-      struct AICHAR *target;  /* 0x17c */
-      struct AICHAR *shooter; /* 0x180 */
+      int shooterSide; /* 0x17c, 0 the left duellist (cm_DuelLeftPtr), 1 the right: he shoots at the other */
     } shot;
     struct
     { /* a fighter's cheer (cm.c: cm_FightSlotCheer queues it, cm_CheerAction) */
-      struct AICHAR *fighter; /* 0x17c, the cheering character */
+      int fighter; /* 0x17c, the cheering fighter's netId (cm_FindFighter) */
     } cheer;
     struct
     { /* the pick-up of a lying object (cm.c: cm_FightSlotPickUp queues it, cm_PickUpAction) */
-      struct AICHAR *fighter;  /* 0x17c, the character picking it up */
-      struct D3OBJECT *object; /* 0x180, the object picked up */
+      int fighter; /* 0x17c, the netId of the fighter picking it up (cm_FindFighter); the object: CH_ACTION_OBJECT */
     } pickUp;
   };
   signed char stop; /* 0x190 */
@@ -496,6 +494,12 @@ extern CHACTION *ch_PresQueue; /* the pool of the presentation's actions and the
 extern CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
 int ch_ActionSlot(const CHACTION *a);
 #define CH_WALK_PATH(a) (ch_WalkPaths[ch_ActionSlot(a)])
+/* the port's: the scene object an action names (the turn to an object 0x35, a fight's pick-up), by its slot: each
+   machine's pointer, beside the action */
+extern struct D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
+#define CH_ACTION_OBJECT(a) (ch_ActionObjects[ch_ActionSlot(a)])
+/* queues the turn of ch to the object obj (0x35) */
+CHACTION *ch_TurnToObject(CHARACTER *ch, struct D3OBJECT *obj);
 /* frees the action's walk path */
 void ch_DropWalkPath(const CHACTION *a);
 /* the scene slot is a building's or a room's (init_SceneKey), whose walks take no shared time */
