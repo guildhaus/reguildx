@@ -146,4 +146,6 @@ pub const Building = extern struct {
     data: KindData = .{ .kind_data = @splat(0) },
     /// what a hired master takes over
     work_set: WorkSet = .{},
+    /// counts the slot's reuses: a reference to the building stops resolving once it is freed
+    generation: u16 align(1) = 0,
 };

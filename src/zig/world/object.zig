@@ -187,4 +187,6 @@ pub const Object = extern struct {
     /// saves' AI_OBJ_UPGRADE_MARK (ls.c)
     flags: i8 = 0,
     data: KindData = .{ .kind_data = @splat(0) },
+    /// counts the slot's reuses: a reference to the object stops resolving once it is freed
+    generation: u16 align(1) = 0,
 };

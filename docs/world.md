@@ -166,6 +166,9 @@ The rules:
 - AICHAR the job state outside an owned business, a human's own job: View. Hashed local.
 - AIBLD `travelWeight`: World, but not written: each load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
+- AIBLD, AIOBJ `generation`: World, but not written: the save holds the records in use only, a load puts them
+  in the first slots and the references to them are written as ids, so every machine's load starts every slot at
+  generation 0.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
 - AIOBJ `cart.job`: Derived: a reference to its transport event in `he_Evts`. Written none, found again on load.

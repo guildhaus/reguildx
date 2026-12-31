@@ -203,6 +203,7 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
 
   ns_Int(r, "objId", o->objId);
   ns_Int(r, "slot", (int)(o - ai_Objects));
+  ns_Uint(r, "generation", o->generation);
   ns_Uint(r, "kind", o->proto);
   ns_Int(r, "inBld", p->bld);
   ns_Int(r, "inChr", p->chr);
@@ -497,6 +498,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
 
   ns_Uint(r, "type", b->type);
   ns_Int(r, "id", b->id);
+  ns_Uint(r, "generation", b->generation);
   ns_Str(r, "name", b->name, sizeof(b->name));
   ns_Uint(r, "masterId", b->masterId);
   ns_Uint(r, "owner", b->owner);

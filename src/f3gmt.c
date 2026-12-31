@@ -358,6 +358,7 @@ void gm_ClearObjects(void) {
       } else {
         gm_FreeObjectExtra(&ai_Objects[i]);
         ai_Objects[i].proto = 0;
+        ai_ObjectRetire(&ai_Objects[i]);
         f3gm_ObjectCount--;
       }
     }
@@ -1153,6 +1154,7 @@ int gm_RemoveObject(AIOBJ **list, unsigned id) {
       else
         AI_OBJ_LINKS(prev)->next = AI_OBJ_LINKS(cur)->next;
       cur->proto = 0;
+      ai_ObjectRetire(cur);
       f3gm_ObjectCount--;
       return 0;
     }
@@ -1190,6 +1192,7 @@ int gm_RemoveOwned(AIOBJ **list, int id) {
       else
         AI_OBJ_LINKS(prev)->next = AI_OBJ_LINKS(cur)->next;
       cur->proto = 0;
+      ai_ObjectRetire(cur);
       f3gm_ObjectCount--;
       return 0;
     }
@@ -1830,6 +1833,7 @@ int gm_FreeBuilding(AIBLD *b) {
   if (AI_BLD_OBJECTS(b) != 0)
     gm_FreeList(&AI_BLD_OBJECTS(b));
   b->type = 0;
+  ai_BuildingRetire(b);
   return 0;
 }
 

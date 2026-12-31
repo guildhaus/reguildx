@@ -493,6 +493,7 @@ pub const World = struct {
             }
         }
         o.proto = 0;
+        o.generation = the_world.nextGeneration(o.generation);
         w.object_counters.?.in_use.* -= 1;
     }
 
