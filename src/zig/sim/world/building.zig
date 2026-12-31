@@ -4,13 +4,13 @@ const std = @import("std");
 const c = @import("game_c");
 const the_world = @import("world");
 
-const BuildingCondition = @import("../world.zig").BuildingCondition;
+const BuildingCondition = @import("player.zig").BuildingCondition;
 const BuildingId = @import("values.zig").BuildingId;
 const BuildingType = @import("values.zig").BuildingType;
 const CharId = @import("values.zig").CharId;
 const Money = @import("values.zig").Money;
 const NetId = @import("values.zig").NetId;
-const Player = @import("../world.zig").Player;
+const Player = @import("player.zig").Player;
 const TestWorld = @import("../world.zig").TestWorld;
 const WorkOrder = @import("values.zig").WorkOrder;
 const World = @import("../world.zig").World;

@@ -67,6 +67,16 @@ const objectOf = @import("world/object.zig").objectOf;
 pub const Object = @import("world/object.zig").Object;
 pub const MoneyHolder = @import("world/object.zig").MoneyHolder;
 pub const ObjectCounters = @import("world/object.zig").ObjectCounters;
+pub const Profession = @import("world/player.zig").Profession;
+pub const ActionPoints = @import("world/player.zig").ActionPoints;
+pub const RoundFigures = @import("world/player.zig").RoundFigures;
+pub const Player = @import("world/player.zig").Player;
+pub const TitleLevel = @import("world/player.zig").TitleLevel;
+pub const BuildingCondition = @import("world/player.zig").BuildingCondition;
+const no_relative = @import("world/player.zig").no_relative;
+pub const Person = @import("world/player.zig").Person;
+pub const OfficeKind = @import("world/player.zig").OfficeKind;
+pub const Office = @import("world/player.zig").Office;
 pub const BuildingId = @import("world/values.zig").BuildingId;
 pub const ObjectId = @import("world/values.zig").ObjectId;
 pub const NetId = @import("world/values.zig").NetId;
@@ -92,243 +102,6 @@ pub const titles = @import("world/values.zig").titles;
 pub const max_player_records = @import("world/values.zig").max_player_records;
 pub const object_types = @import("world/values.zig").object_types;
 pub const message_args = @import("world/values.zig").message_args;
-
-/// A profession the profession window offers: a title group (lcamt.c ai_ChangeProfessionWindow).
-pub const Profession = struct {
-    group: u8,
-
-    pub const first = c.AI_PROFESSION_FIRST;
-    pub const last = c.AI_PROFESSIONS;
-    /// the action points a change costs: to a group whose title the character holds, to another (ai_ProfessionCost)
-    pub const cost_held = c.AI_PROFESSION_COST_HELD;
-    pub const cost_new = c.AI_PROFESSION_COST_NEW;
-
-    pub fn fromInt(v: i32) ?Profession {
-        if (v < first or v > last) return null;
-        return .{ .group = @intCast(v) };
-    }
-};
-
-/// A character's action points (AICHAR.actionPoints).
-pub const ActionPoints = struct {
-    points: u8,
-
-    pub const max = c.AI_ACTION_POINTS_MAX;
-
-    pub fn clamp(v: i32) ActionPoints {
-        return .{ .points = @intCast(std.math.clamp(v, 0, max)) };
-    }
-};
-
-/// A player's record of the round's figures (the_world.PlayerRecord), which every machine clears at the day end (main.c
-/// main_CloseRoundFigures).
-pub const RoundFigures = struct {
-    raw: *the_world.PlayerRecord,
-
-    pub fn spent(r: RoundFigures, kind: Spending) i32 {
-        return r.line(kind).*;
-    }
-
-    /// added as the original's += did, which wrapped in the image
-    pub fn book(r: RoundFigures, kind: Spending, amount: Spent) void {
-        const l = r.line(kind);
-        l.* +%= amount.units;
-    }
-
-    fn line(r: RoundFigures, kind: Spending) *i32 {
-        return switch (kind) {
-            .upgrade => &r.raw.upgrade_spent,
-            .renovation => &r.raw.renovation_spent,
-            .repaid => &r.raw.loans_repaid,
-            .dark => &r.raw.spy_paid,
-            .other => &r.raw.cart_spent,
-        };
-    }
-};
-
-pub const Player = struct {
-    raw: *c.AICHAR,
-
-    pub fn id(p: Player) CharId {
-        return @fromBackingInt(@intCast(p.raw.id));
-    }
-
-    pub fn netId(p: Player) NetId {
-        return @fromBackingInt(@intCast(p.raw.netId));
-    }
-
-    pub fn crest(p: Player) i32 {
-        return p.raw.crestPicture;
-    }
-
-    /// the player's own building (AICHAR.residence), the residence; null: none, or a free record
-    pub fn home(p: Player) ?Building {
-        const b = fromC(p.raw.residence) orelse return null;
-        return if (b.type != 0) .{ .raw = b } else null;
-    }
-
-    pub fn setCrest(p: Player, v: Crest) void {
-        p.raw.crestPicture = v.picture();
-    }
-
-    pub fn job(p: Player) Title {
-        return @fromBackingInt(p.raw.professionTitle);
-    }
-
-    /// the days served in the job (World.setJob clears them for a new one)
-    pub fn jobDays(p: Player) i32 {
-        return p.raw.jobDays;
-    }
-
-    pub fn actionPoints(p: Player) i32 {
-        return p.raw.actionPoints;
-    }
-
-    pub fn setActionPoints(p: Player, v: ActionPoints) void {
-        p.raw.actionPoints = v.points;
-    }
-
-    pub fn level(p: Player) u8 {
-        return p.raw.titleLevel;
-    }
-
-    pub fn setLevel(p: Player, v: TitleLevel) void {
-        p.raw.titleLevel = v.level;
-    }
-
-    pub fn person(p: Player) Person {
-        return .{ .raw = p.raw };
-    }
-
-    pub fn ailments(p: Player) u32 {
-        return p.raw.ailments;
-    }
-
-    /// sick by a disease, as ord.c ord_MedicusOrder asks
-    pub fn hasDisease(p: Player) bool {
-        return p.raw.ailments & c.AI_AILMENTS_DISEASES != 0;
-    }
-
-    /// The disease 2 at its least severity in its field, as gm_CatchMinorDisease writes it; the health it would take
-    /// is left as it is.
-    pub fn catchDisease(p: Player) void {
-        p.raw.ailments |= c.AI_AILMENT_DISEASE2;
-    }
-
-    pub fn officeKind(p: Player) u8 {
-        return p.raw.officeKind;
-    }
-};
-
-/// A title level (AICHAR.titleLevel), which the level orders test (ord.c).
-pub const TitleLevel = struct {
-    level: u8,
-
-    pub const first = c.AI_LEVEL_FIRST;
-    pub const last = c.AI_LEVEL_LAST;
-
-    pub fn fromInt(v: i32) ?TitleLevel {
-        if (v < first or v > last) return null;
-        return .{ .level = @intCast(v) };
-    }
-};
-
-/// AIBLD.condition: renovated below a roll (main.c main_EndRound), destroyed at 0
-pub const BuildingCondition = struct {
-    condition: u8,
-
-    pub const max = c.AI_BLD_CONDITION_MAX;
-
-    pub fn fromInt(v: i32) ?BuildingCondition {
-        if (v < 0 or v > max) return null;
-        return .{ .condition = @intCast(v) };
-    }
-};
-
-/// AICHAR.relatives' none, as gm_KillSpieler and the divorce write it
-const no_relative: i32 = -1;
-
-/// Any character, as f3gmt.c gm_FindChar finds one by its netId (World.person).
-pub const Person = struct {
-    raw: *c.AICHAR,
-
-    pub fn id(q: Person) CharId {
-        return @fromBackingInt(@intCast(q.raw.id));
-    }
-
-    pub fn netId(q: Person) NetId {
-        return @fromBackingInt(@intCast(q.raw.netId));
-    }
-
-    pub fn isHuman(q: Person) bool {
-        const kind = std.enums.fromInt(CharKind, q.raw.kind) orelse return false;
-        return kind.isHuman();
-    }
-
-    /// alive as the courtship sees a spouse (ord.c ord_ApplyForOffice): a lifeState and not AICHAR_DEAD
-    pub fn isAlive(q: Person) bool {
-        return q.raw.lifeState != 0 and q.raw.kind != c.AICHAR_DEAD;
-    }
-
-    pub fn sex(q: Person) u8 {
-        return q.raw.sex;
-    }
-
-    pub fn level(q: Person) u8 {
-        return q.raw.titleLevel;
-    }
-
-    /// the husband or wife (AICHAR.relatives[0]); null: none
-    pub fn spouse(q: Person) ?NetId {
-        const v = q.raw.relatives[0];
-        return if (v == no_relative) null else @fromBackingInt(@as(u32, @bitCast(v)));
-    }
-
-    /// the family word (AICHAR.familyId), the player record's slot of a dynasty head
-    pub fn family(q: Person) u16 {
-        return q.raw.familyId;
-    }
-
-    /// the building the character works for (AICHAR.workplace); null: none. Its owner leads him (f3gmt.c
-    /// gm_PermissionBits' 0x800, which lets a player select him)
-    pub fn workplace(q: Person) ?Building {
-        return .{ .raw = fromC(cField(q.raw, "workplace").*) orelse return null };
-    }
-
-    /// the kind of his job (AICHAR.jobKind), 0: none
-    pub fn jobKind(q: Person) u8 {
-        return q.raw.jobKind;
-    }
-};
-
-/// An office kind (Office.kind, AICHAR.officeKind): an index of amt_Kinds, not 0 (none).
-pub const OfficeKind = struct {
-    kind: u8,
-
-    pub const max = c.AMT_KINDS - 1;
-
-    pub fn fromInt(v: i32) ?OfficeKind {
-        if (v < 1 or v > max) return null;
-        return .{ .kind = @intCast(v) };
-    }
-};
-
-/// An office record of amt_Offices (src/zig/world/office.zig).
-pub const Office = struct {
-    raw: *the_world.Office,
-
-    pub fn index(o: Office) u8 {
-        return o.raw.number;
-    }
-
-    /// the holder's netId; null: none
-    pub fn owner(o: Office) ?NetId {
-        return if (o.raw.holder == no_owner) null else @fromBackingInt(@as(u32, @bitCast(o.raw.holder)));
-    }
-
-    /// Office.holder's none (amt_InitTable)
-    const no_owner: c_int = -1;
-};
 
 pub const World = struct {
     buildings: []the_world.Building,
@@ -1873,58 +1646,6 @@ pub const job_a: u8 = c.GM_TITLES - 1;
 pub const job_a2: u8 = c.GM_TITLES - 2;
 pub const job_b: u8 = c.GM_TITLES - 3;
 
-test "player: the first used human with the network id" {
-    var chars = [_]c.AICHAR{ .{}, .{}, .{}, .{} };
-    chars[0] = .{ .id = @backingInt(CharId.none), .kind = c.AICHAR_PLAYER, .netId = 3 }; // free slot
-    chars[1] = .{ .id = 1, .kind = c.AICHAR_CHILD, .netId = 3 }; // not human
-    chars[2] = .{ .id = 2, .kind = c.AICHAR_NETPLAYER, .netId = 3 };
-    chars[3] = .{ .id = 3, .kind = c.AICHAR_PLAYER, .netId = 4 };
-    const w: World = .{ .buildings = &.{}, .building_objects = &.{}, .chars = &chars };
-    try std.testing.expectEqual(&chars[2], w.player(@fromBackingInt(@intCast(3))).?.raw);
-    try std.testing.expectEqual(&chars[3], w.player(@fromBackingInt(@intCast(4))).?.raw);
-    try std.testing.expectEqual(null, w.player(@fromBackingInt(@intCast(5))));
-}
-
-test "player handle: crest; crestBearer: another player character" {
-    const crests: [4]Crest = .{ @fromBackingInt(1), @fromBackingInt(2), @fromBackingInt(3), @fromBackingInt(4) };
-    var t: TestWorld = .{};
-    const p = t.addPlayer(0, 77);
-    const q = t.addPlayer(1, 78);
-    t.addComputer(2, crests[1]);
-    t.chars[3] = .{ .id = 3, .kind = c.AICHAR_CHILD, .crestPicture = crests[2].picture() };
-    const w = t.world();
-    try std.testing.expectEqual(@as(i32, 0), p.crest());
-    p.setCrest(crests[0]);
-    try std.testing.expectEqual(crests[0].picture(), p.crest());
-    try std.testing.expectEqual(null, w.crestBearer(crests[0], p));
-    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(0))), w.crestBearer(crests[0], q));
-    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(2))), w.crestBearer(crests[1], p));
-    try std.testing.expectEqual(null, w.crestBearer(crests[2], p));
-    try std.testing.expectEqual(null, w.crestBearer(crests[3], p));
-    t.chars[2].id = @backingInt(CharId.none);
-    try std.testing.expectEqual(null, w.crestBearer(crests[1], p));
-}
-
-test "Profession: only AI_PROFESSION_FIRST .. AI_PROFESSIONS" {
-    for ([_]i32{ c.AI_PROFESSION_FIRST - 1, c.AI_PROFESSIONS + 1, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
-        try std.testing.expectEqual(@as(?Profession, null), Profession.fromInt(v));
-    }
-    for (c.AI_PROFESSION_FIRST..c.AI_PROFESSIONS + 1) |v| {
-        try std.testing.expectEqual(@as(u8, @intCast(v)), Profession.fromInt(@intCast(v)).?.group);
-    }
-    // every profession is a slot of a player record
-    try std.testing.expect(Profession.last < c.GM_TITLE_GROUPS);
-}
-
-test "ActionPoints: clamp into 0 .. AI_ACTION_POINTS_MAX" {
-    try std.testing.expectEqual(@as(u8, 0), ActionPoints.clamp(std.math.minInt(i32)).points);
-    try std.testing.expectEqual(@as(u8, 0), ActionPoints.clamp(-1).points);
-    const below = c.AI_ACTION_POINTS_MAX - 1;
-    try std.testing.expectEqual(@as(u8, below), ActionPoints.clamp(below).points);
-    try std.testing.expectEqual(@as(u8, c.AI_ACTION_POINTS_MAX), ActionPoints.clamp(c.AI_ACTION_POINTS_MAX + 1).points);
-    try std.testing.expectEqual(@as(u8, c.AI_ACTION_POINTS_MAX), ActionPoints.clamp(std.math.maxInt(i32)).points);
-}
-
 test "budgetMoney: the budget times the currency's rate, none without a rate" {
     var t: TestWorld = .{};
     var w = t.world();
@@ -1943,73 +1664,12 @@ test "currencyRate: the table's by the currency, none outside it" {
     try std.testing.expectEqual(@as(i32, 0), World.currencyRate(0));
 }
 
-test "player handle: action points, job, the days served" {
-    var t: TestWorld = .{};
-    const p = t.addPlayer(1, 623);
-    try std.testing.expectEqual(Title.none, p.job());
-    t.setActionPoints(p, c.AI_ACTION_POINTS_MAX + 1);
-    try std.testing.expectEqual(@as(i32, c.AI_ACTION_POINTS_MAX + 1), p.actionPoints());
-    p.setActionPoints(ActionPoints.clamp(0));
-    try std.testing.expectEqual(@as(i32, 0), p.actionPoints());
-    t.setJobDays(p, c.AI_ACTION_POINTS_MAX);
-    try std.testing.expectEqual(@as(i32, c.AI_ACTION_POINTS_MAX), p.jobDays());
-}
-
-const profession_a: Profession = .{ .group = Profession.last };
-
-test "firstTitle: the group's last title number; heldTitle: the job of the group, else the record's" {
-    var t: TestWorld = .{};
-    const p = t.addPlayer(1, 623);
-    const w = t.world();
-    try std.testing.expectEqual(null, w.firstTitle(profession_a));
-    t.addTitle(job_b, profession_a.group);
-    t.addTitle(job_a2, profession_a.group);
-    try std.testing.expectEqual(@as(?Title, @fromBackingInt(job_a2)), w.firstTitle(profession_a));
-    try std.testing.expectEqual(Title.none, w.heldTitle(p, profession_a));
-    t.setJob(p, job_b, profession_a.group);
-    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), w.heldTitle(p, profession_a));
-    t.setRecordJob(p, c.AI_PLAYER_RECORDS - 1, job_a2, profession_a.group);
-    t.setJob(p, job_a, group_a);
-    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_a2)), w.heldTitle(p, profession_a));
-}
-
-test "setJob: gm_SetJob's days and player record" {
-    const slot = c.AI_PLAYER_RECORDS - 1;
-    var t: TestWorld = .{};
-    const p = t.addPlayer(1, 623);
-    t.setRecordJob(p, slot, job_a, group_a);
-    t.addTitle(job_a2, group_a);
-    t.addTitle(job_b, group_b);
-    t.setJobDays(p, 1);
-    const w = t.world();
-    // the job left stays in its group's slot; an empty slot takes the new job
-    w.setJob(p, @fromBackingInt(job_b));
-    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());
-    try std.testing.expectEqual(@as(i32, 0), p.jobDays());
-    try std.testing.expectEqual(job_a, t.recordJob(slot, group_a));
-    try std.testing.expectEqual(job_b, t.recordJob(slot, group_b));
-    // a lower title replaces a group's slot, a higher one does not
-    w.setJob(p, @fromBackingInt(job_a2));
-    try std.testing.expectEqual(job_a2, t.recordJob(slot, group_a));
-    t.setJobDays(p, 1);
-    w.setJob(p, @fromBackingInt(job_a2));
-    try std.testing.expectEqual(@as(i32, 1), p.jobDays());
-    t.setRecordJob(p, slot, job_a2, group_a);
-    w.setJob(p, @fromBackingInt(job_a));
-    try std.testing.expectEqual(job_a2, t.recordJob(slot, group_a));
-    // a character without a record: the job only
-    p.raw.familyId = 0;
-    const before = t.player_records;
-    w.setJob(p, @fromBackingInt(job_b));
-    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());
-    try std.testing.expectEqualSlices(u8, std.mem.asBytes(&before), std.mem.asBytes(&t.player_records));
-}
-
 test {
     _ = @import("world/building.zig");
     _ = @import("world/c_fields.zig");
     _ = @import("world/event.zig");
     _ = @import("world/notice.zig");
     _ = @import("world/object.zig");
+    _ = @import("world/player.zig");
     _ = @import("world/values.zig");
 }
