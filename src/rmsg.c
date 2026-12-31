@@ -1695,7 +1695,7 @@ int ai_MsgLoseGood(G14MSG *m) {
     return 0x400;
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
-  for (e = gm_Query(c->inventory, 1, 5); e != 0 && n < 6; e = gm_QueryNext()) {
+  for (e = gm_Query(AI_CHAR_OBJECTS(c), 1, 5); e != 0 && n < 6; e = gm_QueryNext()) {
     if (ai_ObjProtos[e->proto].type != 9)
       a[n++] = e;
   }

@@ -790,7 +790,7 @@ void ai_FindWantedItems(AICHAR *p, int n, G9REC *rec, int *st) {
   st[1] = 0;
   st[2] = 0;
   st[0] = 0;
-  for (e = p->inventory; e != 0; e = AI_OBJ_LINKS(e)->next) {
+  for (e = AI_CHAR_OBJECTS(p); e != 0; e = AI_OBJ_LINKS(e)->next) {
     if (ai_ObjProtos[e->proto].type == 9)
       continue;
     st[0]++;

@@ -2359,7 +2359,7 @@ int ai_ExecuteUseMilitaryObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2497,7 +2497,7 @@ int ai_ExecuteUseReputationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2594,7 +2594,7 @@ int ai_ExecuteUseApsObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   G9DOMIZIL *g;
 
   (void)s2;
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2686,7 +2686,7 @@ int ai_ExecuteUseEducationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   G9DOMIZIL *g;
 
   (void)s2;
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2777,7 +2777,7 @@ int ai_ExecuteUseHealthObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   G9DOMIZIL *g;
 
   (void)s2;
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2934,7 +2934,7 @@ int ai_ExecuteUseDynastyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -3109,7 +3109,7 @@ int ai_ExecuteUseMeanObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -3233,7 +3233,7 @@ int ai_ExecuteUseSafetyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   G9DOMIZIL *g;
 
   (void)s2;
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -3288,7 +3288,7 @@ int ai_ExecuteUsePerfume(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -3352,7 +3352,7 @@ int ai_ExecuteUseTrank(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(p->inventory, 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);

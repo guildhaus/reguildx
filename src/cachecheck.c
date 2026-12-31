@@ -100,7 +100,7 @@ static void cc_WalkList(AIOBJ *head, int holder, const char *list) {
   }
 }
 
-/* ai_BuildingObjects, ai_ObjectLinks, AICHAR.inventory (ls.c ls_FixupAfterLoad builds them from heldBy) and
+/* ai_BuildingObjects, ai_ObjectLinks, ai_CharObjects (ls.c ls_FixupAfterLoad builds them from heldBy) and
    f3gm_ObjectCount. Their order is not recomputed: a load's is the slots', play's the order of the appends */
 static void cc_ObjectLists(void) {
   int i, k, used = 0;
@@ -139,7 +139,7 @@ static void cc_ObjectLists(void) {
   }
   for (i = 0; i < AI_MAX_CHARS; i++)
     if (ai_Chars[i].id != 0xffff)
-      cc_WalkList(ai_Chars[i].inventory, i, "AICHAR.inventory");
+      cc_WalkList(ai_CharObjects[i], i, "ai_CharObjects");
   for (i = 0; i < 256; i++)
     if (ai_Buildings[i].type != 0)
       cc_WalkList(AI_BLD_OBJECTS(&ai_Buildings[i]), CC_BLD + i, "ai_BuildingObjects");

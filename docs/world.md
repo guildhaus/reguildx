@@ -32,6 +32,8 @@ The rules:
 
 - `ai_Chars` (AICHAR x 768): World, but the fields below. In f3gmt.c; save: `ls_WriteCharacters`, by fields; netsum:
   table `chars`.
+- `ai_CharObjects` (AIOBJ * x 768, a character's inventory by its place in `ai_Chars`): Derived from the objects'
+  holders, rebuilt from `ownerId` on load. In f3gmt.c; save: no; netsum: `inv*` in the character's row.
 - `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save:
   `ls_WriteBuildings`, by fields; netsum: table `bld`.
 - `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the
@@ -186,7 +188,6 @@ The rules:
 - AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
   as the event's id.
-- AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.
 - AIBLD `travelWeight`: World, but not written: each load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - AIBLD, AIOBJ `generation`: World, but not written: the save holds the records in use only, a load puts them

@@ -8190,7 +8190,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
       }
       side = 1;
       sel = picked;
-    } else if ((picked = ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory,
+    } else if ((picked = ai_FillExchangeRows(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]),
                                              ownRows, win, 4, 1)) != -1) {
       if (d2_TitleCopyArr[0] == 0 || side == 0) {
         txt_Format(text, TXT_MN_GELDWECHSEL_NEHMER_INFOZEILE_ACTION,
@@ -8291,7 +8291,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
             slot = cm_EndGroup("kredit");
             while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x677c7);
-            ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ownRows, win,
+            ai_FillExchangeRows(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ownRows, win,
                                 4, 1);
             ai_FillExchangeRows(AI_BLD_OBJECTS(bank), bankRows, win, 5, 1);
             sv_SetStatusText(
@@ -8347,7 +8347,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
             slot = cm_EndGroup("kredit");
             while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x677c7);
-            ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ownRows, win,
+            ai_FillExchangeRows(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ownRows, win,
                                 4, 1);
             ai_FillExchangeRows(AI_BLD_OBJECTS(bank), bankRows, win, 5, 1);
             sv_SetStatusText(

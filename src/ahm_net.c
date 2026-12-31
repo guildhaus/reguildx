@@ -82,6 +82,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
     ai_CharCount--;
   c = &ai_Chars[n];
   memset(c, 0, sizeof(AICHAR));
+  ai_CharObjects[n] = 0;
   ai_Chars[n].netId = -1;
   ai_Chars[n].id = 0xffff;
   for (i = 0; i < 8; i++)

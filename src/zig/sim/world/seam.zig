@@ -55,6 +55,8 @@ pub const World = struct {
     /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
     building_objects: []?*c.AIOBJ,
     chars: []c.AICHAR,
+    /// the head of each character's inventory, by the character's place in chars (ai_CharObjects)
+    char_objects: []?*c.AIOBJ = &.{},
     building_types: []const the_world.proto.BuildingProto = &.{},
     objects: []the_world.Object = &.{},
     /// each object's place among the lists, by its place in objects (ai_ObjectLinks)
@@ -101,6 +103,7 @@ pub const World = struct {
         return .{
             .buildings = the_world.buildings,
             .building_objects = &c.ai_BuildingObjects,
+            .char_objects = &c.ai_CharObjects,
             .chars = &c.ai_Chars,
             .building_types = the_world.bld_protos,
             .objects = the_world.objects,
@@ -453,6 +456,10 @@ pub const World = struct {
     /// the object's place among the lists, o one of objects
     pub fn links(w: World, o: *const the_world.Object) *c.AIOBJLINKS {
         return &w.object_links[(@intFromPtr(o) - @intFromPtr(w.objects.ptr)) / @sizeOf(the_world.Object)];
+    }
+
+    pub fn inventoryOf(w: World, p: Player) *?*c.AIOBJ {
+        return &w.char_objects[(@intFromPtr(p.raw) - @intFromPtr(w.chars.ptr)) / @sizeOf(c.AICHAR)];
     }
 
     pub fn objectsOf(w: World, b: Building) *?*c.AIOBJ {

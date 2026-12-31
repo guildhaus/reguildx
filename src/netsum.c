@@ -158,7 +158,7 @@ static void ns_CollectObjects(void) {
   memset(ns_ObjFound, 0, sizeof(ns_ObjFound));
   for (i = 0; i < AI_MAX_CHARS; i++)
     if (ai_Chars[i].id != AI_NO_CHAR)
-      ns_WalkList(ai_Chars[i].inventory, -1, ai_Chars[i].id, &ns_CharObjs[i]);
+      ns_WalkList(AI_CHAR_OBJECTS(&ai_Chars[i]), -1, ai_Chars[i].id, &ns_CharObjs[i]);
   for (i = 0; i < AI_MAX_BUILDINGS; i++)
     if (ai_Buildings[i].type != 0)
       ns_WalkList(AI_BLD_OBJECTS(&ai_Buildings[i]), ai_Buildings[i].id, -1, &ns_BldObjs[i]);

@@ -3839,7 +3839,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
         if (slots2 != 0)
           level2 += slots2->slotOrder.second;
         choice = ai_NewStorageSlotWindow(store, bld, level, level2);
-        gm_SumListAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
+        gm_SumListAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot);
         if ((choice == LC_STORE_ROW_FIRST || choice == LC_STORE_ROW_SECOND) &&
             sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_SLOT_PRICE, ai_TownSlot) != 0)
           lc_BuyStoreSlot(bld, store, choice);
@@ -7191,7 +7191,7 @@ int ai_UpdateInventoryWindow(void) {
   for (i = 0; i < 6; i++) {
     if (ai_InvSlots_tbl[i].obj == 0)
       continue;
-    if (gm_Query(ch->inventory, 1, 0, ai_InvSlots_tbl[i].obj->proto) == 0) {
+    if (gm_Query(AI_CHAR_OBJECTS(ch), 1, 0, ai_InvSlots_tbl[i].obj->proto) == 0) {
       /* the object left the inventory */
       ai_InvSlots_tbl[i].obj = 0;
       d2_RemoveObj(ai_InvSlots_tbl[i].ctl);
@@ -7220,7 +7220,7 @@ int ai_UpdateInventoryWindow(void) {
       picked = 1;
     }
   }
-  for (o = gm_Query(ch->inventory, 1, 5); o != 0; o = gm_QueryNext()) {
+  for (o = gm_Query(AI_CHAR_OBJECTS(ch), 1, 5); o != 0; o = gm_QueryNext()) {
     if (ai_ObjProtos[o->proto].type == 9)
       continue;
     for (k = 0; k < 6; k++)
@@ -7300,7 +7300,7 @@ G9DOMIZIL *ai_FindUsableGoodIndex(int id, int *index) {
 int ai_InventoryHas(AICHAR *ch, int id) {
   AIOBJ *o;
 
-  o = gm_Query(ch->inventory, 1, 0, id);
+  o = gm_Query(AI_CHAR_OBJECTS(ch), 1, 0, id);
   if (o != 0 && ai_FindUsableGood(o->proto) != 0 && o->good.active != 0)
     return 1;
   return 0;
@@ -7360,7 +7360,7 @@ void lc_UpdateGoodsReserves(void) {
     if (ai_Chars[i].id == 0xffff)
       continue;
     n = 0;
-    o = gm_Query(ai_Chars[i].inventory, 1, 5);
+    o = gm_Query(AI_CHAR_OBJECTS(&ai_Chars[i]), 1, 5);
     if (o != 0) {
       do {
         use = ai_FindUsableGood(o->proto);
@@ -7618,7 +7618,7 @@ int ai_UpdateEquipRows(int view, int form) {
     d2_LastWindow = ai_EquipRowTab[r].window;
     for (i = 0; i < 6; i++) {
       if (ai_EquipRowTab[r].slot[i].obj != 0 &&
-          gm_Query((void *)ai_EquipRowTab[r].ch->inventory, 1, 0,
+          gm_Query((void *)AI_CHAR_OBJECTS(ai_EquipRowTab[r].ch), 1, 0,
                    ai_EquipRowTab[r].slot[i].obj) == 0) {
         d2_RemoveObj(ai_EquipRowTab[r].slot[i].pic);
         ai_EquipRowTab[r].slot[i].pic = -1;
@@ -7632,7 +7632,7 @@ int ai_UpdateEquipRows(int view, int form) {
     sv_ValueBar(0x50, 0x16, ai_EquipRowTab[r].ch->skills[AI_SKILL_COMBAT], 0x4f1);
     io_PrintText(TXT_SKILL_LABELS_NUN);
     sv_ValueBar(0x50, 0x25, ai_EquipRowTab[r].ch->skills[AI_SKILL_STEALTH], 0x4f1);
-    for (item = gm_Query((void *)ai_EquipRowTab[r].ch->inventory, 1, 5);
+    for (item = gm_Query((void *)AI_CHAR_OBJECTS(ai_EquipRowTab[r].ch), 1, 5);
          item != 0; item = gm_QueryNext()) {
       if (ai_ObjProtos[item->proto].type == 9)
         continue;
@@ -8283,7 +8283,7 @@ int ai_OpenMoneyInfoPage(void) {
   d2_SetForm(win, 5);
   io_PrintText(TXT_GELDINFO_UEBERSCHRIFT + 2);
   d2_SetForm(win, 1);
-  ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ai_StatsMoneyRows_arr, win,
+  ai_FillExchangeRows(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_StatsMoneyRows_arr, win,
                       1, 0);
   for (i = 0; i < 9; i++) {
     if (rows[i].child != -1) {
@@ -8539,7 +8539,7 @@ void ai_PlayerStatsPanel(void) {
     }
     if (moneyPage != -1) {
       d2_SetForm(moneyPage, 1);
-      ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ai_StatsMoneyRows_arr,
+      ai_FillExchangeRows(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_StatsMoneyRows_arr,
                           moneyPage, 1, 0);
     }
     if (bldPage != -1 && d2_ClickId != -1) {

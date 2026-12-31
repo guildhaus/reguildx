@@ -186,7 +186,7 @@ static void tp_Build(const TPSTEP *st, const char *line) {
     return;
   }
   cost = gm_BuildingKindCost(me, kind);
-  money = gm_SumSlotAmounts(me->inventory, ai_TownSlot);
+  money = gm_SumSlotAmounts(AI_CHAR_OBJECTS(me), ai_TownSlot);
   if (money < cost) {
     netsum_Trace("testplayer: skipped \"%s\": %d money for a cost of %d", line, money, cost);
     return;
@@ -418,7 +418,7 @@ static void tp_Store(const TPSTEP *st, const char *line) {
                  store->slots.first, store->slots.second, store->count);
     return;
   }
-  money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
+  money = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot);
   if (money < price) {
     netsum_Trace("testplayer: skipped \"%s\": %d money for a price of %d", line, money, price);
     return;
@@ -486,7 +486,7 @@ static void tp_MarketBuy(const TPSTEP *st, const char *line) {
   d2_SetObjValue(slot->check, 0, slot->amount, st->args[2], 0);
   netsum_Trace("testplayer: \"%s\" (stand %d, goods %d, amount %d, price %d, money %d)", line, stand->objId,
                slot->good, slot->amount, (int)gm_GoodsPrice(slot->good, ai_TownSlot),
-               gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot));
+               gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot));
   tp_InDialog = 1;
   ai_TransportFromLager(ai_Chars[ai_PlayerId].netId, stall, b, 1, &ai_Chars[ai_PlayerId], 1.0f, ai_TownSlot,
                         TP_MARKET_MODE);
@@ -736,7 +736,7 @@ static void tp_Purchase(const TPSTEP *st, const char *line) {
     }
     price = lc_TechPrice(good);
   }
-  if (gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot) < price) {
+  if (gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot) < price) {
     netsum_Trace("testplayer: skipped \"%s\": not the money for a price of %d", line, price);
     return;
   }
@@ -815,7 +815,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     tp_SetupSlot = pcmd_TestPeace();
     return;
   case TP_MONEY:
-    netsum_Trace("testplayer: \"%s\" (money %d)", line, gm_SumSlotAmounts(me->inventory, ai_TownSlot));
+    netsum_Trace("testplayer: \"%s\" (money %d)", line, gm_SumSlotAmounts(AI_CHAR_OBJECTS(me), ai_TownSlot));
     tp_SetupSlot = pcmd_TestMoney(st->args[0]);
     return;
   }
@@ -1055,7 +1055,7 @@ static int tp_OrderOffered(int order) {
    would show a box instead); traced as skipped when not */
 static int tp_Affords(const char *line, int points, int price) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
-  int money = gm_SumSlotAmounts(me->inventory, ai_TownSlot);
+  int money = gm_SumSlotAmounts(AI_CHAR_OBJECTS(me), ai_TownSlot);
 
   if (me->actionPoints >= points && money >= price)
     return 1;
@@ -2198,7 +2198,7 @@ static void tp_Credit(const TPSTEP *st, const char *line) {
 static void tp_Repay(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
   HEEVENT *loans[9];
-  int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
+  int money = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot);
 
   if (b == 0 || gm_CreditEvents(ai_PlayerId, b, loans) == 0 || money < loans[0]->loan.amount) {
     netsum_Trace("testplayer: skipped \"%s\": no loan of the player at building %d.%d that its %d money pay",
@@ -2264,7 +2264,7 @@ float gm_TitlePeriodServed(int n, struct AITIME *out);
    player may hold its kind, has the price and no offer for it runs; from this machine */
 static void tp_BuyOffer(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot), price = 0;
+  int money = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot), price = 0;
 
   if (b != 0)
     price = (int)((float)gm_EquipmentValue(b, b->condition) * st->args[2] * 0.01f);
@@ -2334,7 +2334,7 @@ static AIBLD *tp_Domicile(void) {
 static void tp_Alchemist(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_Domicile();
   AHMCANDIDATE *step = 0;
-  int k = st->args[0], i, value, money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
+  int k = st->args[0], i, value, money = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot);
 
   for (i = 0; i < 3 && step == 0; i++)
     if (ahm_WalkStep(i)->offered && k-- == 0)
@@ -2441,7 +2441,7 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
   if (good != 0)
     price = (int)(gm_ItemPrice(good, 100) * (ai_Difficulty * 0.25 + 0.5));
   if (good == 0 || rooms >= bt->maxRooms ||
-      gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot) < price) {
+      gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), ai_TownSlot) < price) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of the player with a room %d to build (goods %d, "
                  "%d rooms of %d), or not the money for %d",
                  line, st->args[0], st->args[1], st->args[2], good, rooms, bt != 0 ? bt->maxRooms : 0, price);
@@ -3428,7 +3428,7 @@ static void tp_Run(const TPSTEP *st) {
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, stock %d, owner's money %d)", line, b->id, b->owner,
                  gm_SumSlotAmounts(AI_BLD_OBJECTS(b), ai_TownSlot),
-                 b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_TownSlot) : 0);
+                 b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[b->owner]), ai_TownSlot) : 0);
     pcmd_SetBankStock(b, st->args[2]);
     return;
   case TP_CELLAR:
@@ -3442,7 +3442,7 @@ static void tp_Run(const TPSTEP *st) {
     }
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, cellar %d, owner's money %d)", line,
                  b->id, b->owner, room->objId, room->proto, gm_SumSlotAmounts(AI_OBJ_LINKS(room)->list, ai_TownSlot),
-                 b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_TownSlot) : 0);
+                 b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[b->owner]), ai_TownSlot) : 0);
     pcmd_SetCellarMoney(room, st->args[2]);
     return;
   case TP_BUDGET:

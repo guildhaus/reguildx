@@ -280,6 +280,7 @@ int gm_LoadTables(char *root) {
   memset(ai_Objects, 0, sizeof(ai_Objects));
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
   memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
+  memset(ai_CharObjects, 0, sizeof(ai_CharObjects));
   sprintf(path, "%s%s", root, "A_Obj.dat");
   f = fopen(path, "rb");
   if (f == 0)
@@ -329,7 +330,7 @@ void gm_ClearObjects(void) {
       else if (o != 0)
         list = &AI_OBJ_LINKS(o)->list;
       else if (c != 0)
-        list = &c->inventory;
+        list = &AI_CHAR_OBJECTS(c);
       else
         list = 0;
       if (list != 0) {
@@ -348,6 +349,7 @@ void gm_ClearObjects(void) {
   memset(ai_Objects, 0, sizeof(ai_Objects));
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
   memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
+  memset(ai_CharObjects, 0, sizeof(ai_CharObjects));
 }
 /* 0x4fe900, the number of the object prototype with the given name (case-insensitive; the name is at +1 of each 0x41-byte record), 0 when none */
 
@@ -403,6 +405,7 @@ void gm_Free(void) {
   memset(ai_Objects, 0, sizeof(ai_Objects));
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
   memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
+  memset(ai_CharObjects, 0, sizeof(ai_CharObjects));
 }
 /* 0x4fea50, finds what has the id: a character (0x300 records, int +4; stored in *chr, returns 3), a building (*bld, returns 1) or an object instance (*obj, returns 2); each result pointer is cleared first; 0 when nothing */
 
@@ -1238,7 +1241,7 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   else if (o != 0)
     list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
-    list = &c->inventory;
+    list = &AI_CHAR_OBJECTS(c);
   else
     return 0;
   if (list != 0) {
@@ -1435,7 +1438,7 @@ int gm_AddObjekt(int id, int proto, int n) {
   else if (o != 0)
     list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
-    list = &c->inventory;
+    list = &AI_CHAR_OBJECTS(c);
   else
     return 0;
   r = gm_Query(*list, 1, 0, proto);
@@ -1460,7 +1463,7 @@ int gm_TakeObjekt(int id, int proto, int n) {
   else if (o != 0)
     list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
-    list = &c->inventory;
+    list = &AI_CHAR_OBJECTS(c);
   else
     return 0;
   r = gm_Query(*list, 1, 0, proto);
@@ -1487,7 +1490,7 @@ int gm_AddNegative(int id, int proto, int n) {
   else if (o != 0)
     list = &AI_OBJ_LINKS(o)->list;
   else if (c != 0)
-    list = &c->inventory;
+    list = &AI_CHAR_OBJECTS(c);
   else
     return 0;
   r = gm_Query(*list, 1, 0, proto);
@@ -3041,7 +3044,7 @@ void gm_KillSpieler(int c, int mode) {
       if (told[i] != 0 && AICHAR_IS_HUMAN(ai_Chars[i].kind))
         ai_NoticeEvidenceVoid(&ai_Chars[i], ch);
   }
-  gm_FreeList(&ch->inventory);
+  gm_FreeList(&AI_CHAR_OBJECTS(ch));
   if (ch->scene != 0) {
     ch_Delete(ch->scene);
     ch->scene = 0;
@@ -3063,6 +3066,7 @@ void gm_KillSpieler(int c, int mode) {
       }
     }
     memset(ch, 0, sizeof(AICHAR));
+    ai_CharObjects[c] = 0;
     ai_Chars[c].id = 0xffff;
     ai_Chars[c].netId = -1;
     for (i = 0; i < 8; i++)
@@ -4541,7 +4545,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   AIPLAYERREC *rec;
   GMHEAD *head;
   AIBLD *bl;
-  AIOBJ *o;
+  AIOBJ *o, *held;
 
   ca = (AICHAR *)(gm_FindChar(a));
   if (ca == 0)
@@ -4604,9 +4608,12 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   oldA.kind = 9;
   ai_Chars[sa] = newA;
   ai_Chars[sb] = oldA;
-  for (o = ai_Chars[sa].inventory; o != 0; o = AI_OBJ_LINKS(o)->next)
+  held = ai_CharObjects[sa];
+  ai_CharObjects[sa] = ai_CharObjects[sb];
+  ai_CharObjects[sb] = held;
+  for (o = ai_CharObjects[sa]; o != 0; o = AI_OBJ_LINKS(o)->next)
     o->heldBy = ai_Chars[sa].netId;
-  for (o = ai_Chars[sb].inventory; o != 0; o = AI_OBJ_LINKS(o)->next)
+  for (o = ai_CharObjects[sb]; o != 0; o = AI_OBJ_LINKS(o)->next)
     o->heldBy = ai_Chars[sb].netId;
   for (k = 0; k < 0x300; k++) {
     for (i = 0; i < 8; i++) {
@@ -4616,7 +4623,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
         ai_Chars[k].relatives[i] = a;
     }
   }
-  for (o = oldA.inventory; o != 0; o = AI_OBJ_LINKS(o)->next) {
+  for (o = ai_CharObjects[sb]; o != 0; o = AI_OBJ_LINKS(o)->next) {
     if (o->proto != 0 && ai_ObjProtos[o->proto].type == 9)
       gm_AddObjekt(newA.netId, o->proto, o->count);
   }
@@ -4848,7 +4855,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     b = gm_BuildNext();
   }
   cm_SendMoveGoods(pl->netId, -1, ai_TownSlot, gm_CharSumAmounts(c));
-  o = gm_Query(c->inventory, 1, 5);
+  o = gm_Query(AI_CHAR_OBJECTS(c), 1, 5);
   while (o != 0) {
     cm_SendMoveObject(c->netId, -1, o->objId);
     o = gm_QueryNext();
@@ -5039,6 +5046,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     return 0xffff;
   c = &ai_Chars[idx];
   memset(&ai_Chars[idx], 0, sizeof(AICHAR));
+  ai_CharObjects[idx] = 0;
   ai_Chars[idx].netId = -1;
   ai_Chars[idx].id = 0xffff;
   ai_CharCount++;
@@ -6213,7 +6221,7 @@ int gm_CharCash(AICHAR *c) {
   AIOBJ *o;
 
   s = 0;
-  o = gm_Query(c->inventory, 1, 0, PLW54(ai_TownSlot));
+  o = gm_Query(AI_CHAR_OBJECTS(c), 1, 0, PLW54(ai_TownSlot));
   while (o) {
     s += o->count;
     o = gm_QueryNext();
@@ -6227,7 +6235,7 @@ int gm_CharSumAmounts(AICHAR *c) {
   AIOBJ *o;
 
   s = 0;
-  o = gm_Query(c->inventory, 1, 4, 9);
+  o = gm_Query(AI_CHAR_OBJECTS(c), 1, 4, 9);
   while (o) {
     s += o->count;
     o = gm_QueryNext();
@@ -6241,7 +6249,7 @@ int gm_CharCurrency(AICHAR *c, signed char p) {
   int v;
 
   v = 0;
-  o = gm_Query(c->inventory, 1, 0, ai_Towns[p].moneyGood);
+  o = gm_Query(AI_CHAR_OBJECTS(c), 1, 0, ai_Towns[p].moneyGood);
   if (o)
     v = o->count;
   return v;
@@ -6261,7 +6269,7 @@ int gm_CharMoney(int c) {
   if (p == 0)
     return -1;
   s = 0;
-  o = gm_Query(p->inventory, 1, 4, 9);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 4, 9);
   while (o) {
     s += o->count;
     o = gm_QueryNext();
@@ -6756,7 +6764,7 @@ int gm_TakeableCount(AICHAR *c, int proto, int n) {
   if ((AICHAR_IS_HUMAN(ch->kind) && ai_FindWeaponRecord(proto) != 0) ||
       proto == ob_KOERNERMAHZEIT || proto == ob_DUENNBIER || !found)
     return 0;
-  o = gm_Query(ch->inventory, 1, 0, proto);
+  o = gm_Query(AI_CHAR_OBJECTS(ch), 1, 0, proto);
   if (o != 0) {
     ai_FindWeaponRecord(proto);
     if (o->count + n > 3)
@@ -6765,7 +6773,7 @@ int gm_TakeableCount(AICHAR *c, int proto, int n) {
       v = n;
   } else {
     kinds = 0;
-    w = gm_Query(ch->inventory, 1, 5);
+    w = gm_Query(AI_CHAR_OBJECTS(ch), 1, 5);
     if (w != 0) {
       do {
         if ((&ai_ObjProtos[w->proto])->type != 9)
@@ -8221,6 +8229,20 @@ unsigned short gm_aStartRankTree[64]; /* 0x770b00 */
 int gm_CntNodeTree; /* 0x7d6a40, the number of family records */
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
+AIOBJ *ai_CharObjects[AI_MAX_CHARS];
+
+/* a copy of a record outside ai_Chars (a fighter's, a window's) reads its original's list, found by the netId: the
+   original's copy carried the head; one without an original reads an empty list */
+AIOBJ **ai_CharObjectList(const AICHAR *c) {
+  static AIOBJ *none;
+  AICHAR *orig;
+
+  if ((uintptr_t)c >= (uintptr_t)ai_Chars && (uintptr_t)c < (uintptr_t)(ai_Chars + AI_MAX_CHARS))
+    return &ai_CharObjects[c - ai_Chars];
+  orig = gm_FindChar((int)c->netId);
+  none = 0;
+  return orig != 0 ? &ai_CharObjects[orig - ai_Chars] : &none;
+}
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */
 AISTORE gm_Offers_xx7

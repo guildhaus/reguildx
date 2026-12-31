@@ -112,7 +112,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
       cost = (int)(gm_BuildingKindValue(t + 1) * 0.3f);
       if (!ai_CanBuildType(a, p, 0, &s2, &s1, 0))
         return 0;
-      m = gm_SumListAmounts(p->inventory, ai_TownSlot);
+      m = gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot);
       lim = (int)(m * 0.95f);
       if (lim < cost) {
         if ((float)(cost - lim) / cost < 0.25f) {
@@ -132,7 +132,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     if (!ai_CanBuildType(a, p, 0, &s1, &s2, 1))
       return 0;
     cost = gm_BuildingKindCost(p, s1.ref);
-    m = gm_SumListAmounts(p->inventory, ai_TownSlot);
+    m = gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot);
     lim = (int)(m * 0.95f);
     if (lim < cost) {
       if ((float)(cost - lim) / cost < 0.25f) {
@@ -248,7 +248,7 @@ int ai_DecideSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   if (!ai_PickPartnerChain(p, 1, &flags, 0, util_Random(0x20) + 25.0f, &cid))
     return 0;
   c = &ai_Chars[cid];
-  m = gm_SumListAmounts(p->inventory, ai_TownSlot);
+  m = gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot);
   lim = (int)(m * 0.25f);
   {
     int s1v = gm_GetWorth(p->id);
@@ -318,7 +318,7 @@ int ai_DecideSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     sel = 0;
   else
     return 0;
-  gm_SumListAmounts(p->inventory, ai_TownSlot);
+  gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot);
   sum = gm_GetWorth(p->id) + gm_GetWorth(c->id);
   a[3] = (int)(sum * 0.01f);
   a[4] = (int)(sum * 0.015f);
@@ -346,7 +346,7 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   int s, m, lim, sel, a[3];
 
   s = gm_GetWorth(p->id);
-  m = gm_SumListAmounts(p->inventory, ai_TownSlot);
+  m = gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot);
   lim = (int)(m * 0.25f);
   a[0] = (int)(s * 0.01f);
   a[1] = (int)(s * 0.015f);
@@ -662,7 +662,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     v = (int)(gm_BuildingKindValue(t) * 0.3f);
     if (!ai_CanBuildType(a, p, 0, &L.s2, &L.s1, 0))
       return 0;
-    lim = (int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.5f);
+    lim = (int)(gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot) * 0.5f);
     if (lim < v) {
       if ((float)(v - lim) / v < 0.25f) {
         o1->arg = v - lim;
@@ -680,7 +680,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (!ai_CanBuildType(a, p, 0, &L.s1, &L.s2, 1))
       return 0;
     v = gm_BuildingKindCost(p, L.s1.ref);
-    lim = (int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.5f);
+    lim = (int)(gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot) * 0.5f);
     if (lim < v) {
       if ((float)(v - lim) / v < 0.25f) {
         o1->arg = v - lim;
@@ -856,7 +856,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
       }
     }
   } else if (s1->kind == 1) {
-    o = gm_Query(p->inventory, 1, 1, s1->ref);
+    o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
     if (!o)
       return 0;
     g = ai_FindUsableGood(o->proto);

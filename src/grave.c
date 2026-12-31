@@ -1139,6 +1139,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
         ai_CharCount--;
       c = &ai_Chars[slot];
       memset(c, 0, sizeof(AICHAR));
+      ai_CharObjects[slot] = 0;
       ai_Chars[slot].netId = -1;
       ai_Chars[slot].id = 0xffff;
       for (i = 0; i < 8; i++)

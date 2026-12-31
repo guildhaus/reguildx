@@ -172,6 +172,12 @@ extern AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 #define AI_OBJ_VIEW(o) (&ai_ObjectViews[(o) - ai_Objects])
 extern AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 #define AI_OBJ_LINKS(o) (&ai_ObjectLinks[(o) - ai_Objects])
+/* the port's: the head of each character's goods inventory (a G8 object list of item ids, linked by
+   AI_OBJ_LINKS(o)->next: gm_Query finds a prototype kind in it, gm_SumSlotAmounts sums a need slot over it), by the
+   character's place in ai_Chars; the original's AICHAR +0x178 */
+extern struct AIOBJ *ai_CharObjects[AI_MAX_CHARS];
+struct AIOBJ **ai_CharObjectList(const struct AICHAR *c);
+#define AI_CHAR_OBJECTS(c) (*ai_CharObjectList(c))
 extern int f3gm_ObjectCount; /* 0x6f1bdc, the object instances in use (gm_CreateObject, gm_RemoveObject) */
 extern int ai_NSlots; /* 0xf86a28 */
 extern int ai_NEntries_pt7;        /* 0xf86a2c */

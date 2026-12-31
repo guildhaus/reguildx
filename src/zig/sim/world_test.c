@@ -16,7 +16,7 @@ typedef struct SIMLAYOUT {
 
 const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
-    SIM_FIELD(AICHAR, crestPicture), SIM_FIELD(AICHAR, residence), SIM_FIELD(AICHAR, inventory),
+    SIM_FIELD(AICHAR, crestPicture), SIM_FIELD(AICHAR, residence),
     SIM_FIELD(AICHAR, actionPoints), SIM_FIELD(AICHAR, professionTitle), SIM_FIELD(AICHAR, jobDays),
     SIM_FIELD(AICHAR, familyId), SIM_FIELD(AICHAR, workplace), SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget),
     SIM_FIELD(AICHAR, lifeState), SIM_FIELD(AICHAR, sex), SIM_FIELD(AICHAR, titleLevel), SIM_FIELD(AICHAR, ailments),
@@ -29,6 +29,7 @@ const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0])
 
 AICHAR ai_Chars[AI_MAX_CHARS];
 struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
+struct AIOBJ *ai_CharObjects[AI_MAX_CHARS];
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 unsigned char ai_TownSlot;

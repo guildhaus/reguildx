@@ -77,7 +77,7 @@ int gv_CannonCost(AICHAR *o, int a, int b, int d, int *n, int *price) {
   *price =
       (int)((fl + fl + 500.0f) * ((float)kind * 0.25f + 1.0f) * balls * 32.0f);
   if (ch->actionPoints >= *n &&
-      gm_SumListAmounts(ch->inventory, ai_TownSlot) >= *price)
+      gm_SumListAmounts(AI_CHAR_OBJECTS(ch), ai_TownSlot) >= *price)
     return 1;
   return 0;
 }

@@ -193,7 +193,7 @@ int sv_CheckCharacterFlag(AIBLD *id) {
 int sv_CheckGoodAmount(AICHAR *o, int n, unsigned char t) {
   char buf[0x40];
 
-  if (gm_SumSlotAmounts(o->inventory, t) < n && n != 0) {
+  if (gm_SumSlotAmounts(AI_CHAR_OBJECTS(o), t) < n && n != 0) {
     txt_Format(buf, TXT_FEEDBACK_KEIN_GELD, t);
     sv_MessageBox((intptr_t)buf, 0);
     return 0;
@@ -1385,7 +1385,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
         who = ai_FallbackBuilding->townSlot;
       else
         who = ai_TownSlot;
-      n = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, who) +
+      n = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_PlayerId]), who) +
           sv_PendingMoney;
     } else {
       n = gm_SumListMoney(AI_OBJ_LINKS(gm_PlayerSeat(sv_ResearchClass))->list) +

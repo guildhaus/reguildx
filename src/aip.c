@@ -1620,7 +1620,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
                           (float)util_Random(0x20) + 25.0f, &id) == 0)
     return 0;
   o = &ai_Chars[id];
-  money = (int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.25f);
+  money = (int)(gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot) * 0.25f);
   gm_GetWorth(p->id);
   for (k = bestv - 1; k > 0; k--) {
     if (money > (k > 1 ? k : 1) * 32000)

@@ -3301,10 +3301,10 @@ int ls_FixupAfterLoad(void) {
           AI_OBJ_LINKS(last)->next = o;
         }
       } else {
-        if (chr->inventory == 0) {
-          chr->inventory = o;
+        if (AI_CHAR_OBJECTS(chr) == 0) {
+          AI_CHAR_OBJECTS(chr) = o;
         } else {
-          for (last = chr->inventory; AI_OBJ_LINKS(last)->next != 0; last = AI_OBJ_LINKS(last)->next)
+          for (last = AI_CHAR_OBJECTS(chr); AI_OBJ_LINKS(last)->next != 0; last = AI_OBJ_LINKS(last)->next)
             ;
           AI_OBJ_LINKS(last)->next = o;
         }

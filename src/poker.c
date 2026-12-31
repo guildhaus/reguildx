@@ -47,7 +47,7 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
   ai_PokerTab = g;
   memset(g, 0, sizeof(G10GAME));
   ai_PokerTab->seat[0].who = p;
-  k = gm_ConvertMoney(gm_SumListAmounts(p->inventory, ai_TownSlot),
+  k = gm_ConvertMoney(gm_SumListAmounts(AI_CHAR_OBJECTS(p), ai_TownSlot),
                       ai_TownSlot);
   d = k;
   if (10000.0 > d)

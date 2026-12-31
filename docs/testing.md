@@ -212,7 +212,7 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   its crash.txt's link time tells the build.
 - **The Derived caches** (include/cachecheck.h, src/cachecheck.c; CACHECHECK, which netsim passes): every game
   minute each machine recomputes its Derived caches (docs/world.md) from the World and compares them with the live
-  ones: the object lists (`ai_BuildingObjects`, `ai_ObjectLinks`, AICHAR `inventory`) by the objects' `heldBy`,
+  ones: the object lists (`ai_BuildingObjects`, `ai_ObjectLinks`, `ai_CharObjects`) by the objects' `heldBy`,
   `f3gm_ObjectCount`, the carts' `cart.job` against the transport events, `ai_DefaultEffect` by the wind, the town
   floor's divide maps, and at 06:00 `ai_ObjPrices`; a walk's path (`ch_WalkPaths`) is checked for its cell. The
   first difference ends the game through the crash record, its message (`cachecheck: <time>: <cache> ...`) in the

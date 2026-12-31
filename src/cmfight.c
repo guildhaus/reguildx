@@ -211,7 +211,7 @@ AIWEAPON *cm_CharWeaponAny(AICHAR *c) {
   AIOBJ *q;
   AIWEAPON *r;
 
-  for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
+  for (q = gm_Query(AI_CHAR_OBJECTS(c), 1, 5); q != 0; q = gm_QueryNext()) {
     r = ai_FindWeaponRecord(q->proto);
     if (r != 0)
       return r;
@@ -224,7 +224,7 @@ AIWEAPON *cm_CharWeapon(AICHAR *c) {
   AIOBJ *q;
   AIWEAPON *r;
 
-  for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
+  for (q = gm_Query(AI_CHAR_OBJECTS(c), 1, 5); q != 0; q = gm_QueryNext()) {
     r = ai_FindWeaponRecord(q->proto);
     if (r != 0) {
       if ((r->kind == AI_WEAPON_KIND_SHOTS || r->kind == AI_WEAPON_KIND_THROWS) && q->weapon.usesLeft <= 0)
@@ -240,7 +240,7 @@ AIOBJ *cm_CharWeaponItem(AICHAR *c) {
   AIOBJ *q;
   AIWEAPON *r;
 
-  for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
+  for (q = gm_Query(AI_CHAR_OBJECTS(c), 1, 5); q != 0; q = gm_QueryNext()) {
     r = ai_FindWeaponRecord(q->proto);
     if (r != 0) {
       if ((r->kind == AI_WEAPON_KIND_SHOTS || r->kind == AI_WEAPON_KIND_THROWS) && q->weapon.usesLeft <= 0)
@@ -258,7 +258,7 @@ void cm_DiscardWeapons(AICHAR *c) {
   int ids[32][2], n = 0, i;
 
   /* the port's: the weapons listed first, as the sales apply in place and take an item the walk is at */
-  for (q = gm_Query(ch->inventory, 1, 5); q != 0 && n < 32; q = gm_QueryNext()) {
+  for (q = gm_Query(AI_CHAR_OBJECTS(ch), 1, 5); q != 0 && n < 32; q = gm_QueryNext()) {
     if (ai_FindWeaponRecord(q->proto) != 0) {
       ids[n][0] = q->proto;
       ids[n][1] = q->count;

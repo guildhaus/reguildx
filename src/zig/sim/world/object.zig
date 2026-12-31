@@ -106,7 +106,7 @@ pub const MoneyHolder = union(enum) {
 
     pub fn list(h: MoneyHolder, w: World) *align(1) ?*c.AIOBJ {
         return switch (h) {
-            .player => |p| cField(p.raw, "inventory"),
+            .player => |p| w.inventoryOf(p),
             .building => |b| w.objectsOf(b),
             .object => |o| &w.links(o.raw).list,
         };
@@ -317,7 +317,7 @@ test "moveMoney: the payer's object unlinked from the middle of its list, its re
     const s = moneyWorld(&t);
     const before = t.addGoods(0, 900, 623);
     const p = s.p.player;
-    p.raw.inventory = objectToC(before.raw);
+    s.w.inventoryOf(p).* = objectToC(before.raw);
     _ = t.addMoney(1, s.p, 70);
     const after = t.addGoods(2, 901, 623);
     t.object_links[1].next = objectToC(after.raw);
@@ -391,6 +391,7 @@ test "moveMoney: refusals change nothing" {
         .buildings = &t.buildings,
         .building_objects = &t.building_objects,
         .chars = &t.chars,
+        .char_objects = &t.char_objects,
         .objects = &t.objects,
         .object_links = &t.object_links,
         .object_types = &t.object_types,
@@ -401,6 +402,7 @@ test "moveMoney: refusals change nothing" {
         .buildings = &t.buildings,
         .building_objects = &t.building_objects,
         .chars = &t.chars,
+        .char_objects = &t.char_objects,
     };
     try std.testing.expectError(error.NoCurrency, no_currency.moveMoney(null, s.p, Money.fromInt(10).?));
     try std.testing.expectEqualSlices(u8, &before, &t.objectsAndCountersBytes());

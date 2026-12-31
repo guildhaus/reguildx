@@ -6043,7 +6043,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                 }
             }
             for (i = 1; i < 4; i++) {
-                v = gm_SumSlotAmounts(ai_Chars[ai_BuildingOf(ch->workplace)->owner].inventory, i);
+                v = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]), i);
                 if (v < exp[i]) {
                     d = exp[i] * 9 / 8;
                     cm_BeginGroup("Fernh\xe4ndler");
@@ -6221,7 +6221,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
         }
       }
       for (i = 1; i < 4; i++) {
-        v = gm_SumSlotAmounts(ai_Chars[ai_BuildingOf(ch->workplace)->owner].inventory, i);
+        v = gm_SumSlotAmounts(AI_CHAR_OBJECTS(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]), i);
         if (v < exp[i]) {
           d = exp[i] * 9 / 8;
           cm_BeginGroup("Fernh\xe4ndler");
