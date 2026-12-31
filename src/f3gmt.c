@@ -8223,7 +8223,6 @@ AIOBJ *f3gmt_QueryChildStack
 unsigned gm_KindObjs[732];          /* 0x889400 */
 int f3gmt_TreeRanks;                   /* 0x889f70 */
 AICHAR ai_Chars[AI_MAX_CHARS];               /* 0x770b80, the characters */
-signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
 GMPLAYERVIEW gm_PlayerViews[AI_PLAYER_RECORDS];
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
 GMPOINT gm_TownInhabitants[GM_TOWNS][GM_YEAR_POINTS]; /* where ai_Towns kept them at +0x64 */

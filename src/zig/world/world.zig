@@ -17,6 +17,7 @@ pub const Global = c_header.Global;
 pub const Clock = @import("clock.zig").Clock;
 pub const weather = @import("weather.zig");
 pub const cannon = @import("cannon.zig");
+pub const relation = @import("relation.zig");
 pub const Ids = @import("ids.zig").Ids;
 pub const CandidateWalk = @import("candidate_walk.zig").CandidateWalk;
 pub const simrng = @import("simrng.zig");
@@ -97,6 +98,8 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_CannonShot", .T = cannon.AimedShot },
     .{ .c_name = "gv_Effects", .T = [cannon.slot_count]cannon.EffectSlot },
     .{ .c_name = "gv_LastTime", .T = Clock },
+    .{ .c_name = "f3gmt_Relations_tbl", .T = relation.Table },
+    .{ .c_name = "ai_RelationMem_arr", .T = relation.Table },
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
     .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },

@@ -167,10 +167,6 @@ int gm_TakeableCount(struct AICHAR *p, int item, int max); /* 0x50ad70 */
 struct AIBLD *gm_BuildQuery(int n, ...);      /* 0x501190, ai.h: AIBLD * */
 int amt_CheckApplication(struct AMTAPP *m);   /* 0x4e6360 */
 int amt_CheckOfficeMessage(struct AMTMSG *m); /* 0x4e6710 */
-extern signed char
-    f3gmt_Relations_tbl[0x300][0x300]; /* 0x7e5360, [subject][viewer]: the viewer's opinion of the subject */
-extern signed char ai_RelationMem_arr[0x300][0x300]; /* 0x889f80, [subject][viewer]: what the viewer remembers of
-                                                        the subject (cm_ExRelations kind 1) */
 int he_IsMessageKindFiltered(int id);               /* 0x575640 */
 struct HEEVENT *he_CreateEvent(struct AIMSG *msg);    /* 0x53e040, AIMSG * */
 struct HEEVENT *he_FindEvent(int n, ...); /* 0x53e400, ai.h: HEEVENT * */
