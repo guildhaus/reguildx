@@ -7,18 +7,6 @@
 /* the personnel book's applicant rows a worker hire asks for (AIMSG.hireRows, HEEVENT.workerHire.requests) */
 #define HE_HIRE_ROWS 12
 
-#pragma pack(push, 1)
-typedef struct
-    AITRIALAT { /* 15 bytes at the tail's +0x18 of the trial event 0x2c (HEEVENT.trialAt): the clock
-                   follows the kind byte unaligned, at +0x19 (the original's pack(1) words) */
-  signed char
-      kind; /* +0x0, the trial kind compared between the pending trials (CMPARTY.offerKind of its party) */
-  AITIME
-  clock; /* +0x1, the trial's clock: now + 0x18 units, its hour 0xa and minute 0 (the trial's day,
-            ai_FillTrialTab) */
-} AITRIALAT;
-#pragma pack(pop)
-
 typedef struct
     G14MSG { /* an AI message, the argument of rmsg.c's callbacks (ai_RunMessage) */
   int id;              /* 0x00, a character id */

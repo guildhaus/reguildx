@@ -1856,7 +1856,7 @@ static void tp_Trial(const TPSTEP *st, const char *line) {
   int count, i, k, booked = 0;
 
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent())
-    if (ev->trialSeats[0] == (int)me->netId) {
+    if (ev->trial.seats[0] == (int)me->netId) {
       netsum_Trace("testplayer: skipped \"%s\": the player accuses in the trial %d", line, ev->id);
       return;
     }

@@ -263,10 +263,11 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_PROZESS); e != 0; e = he_NextEvent()) {
-    a = e->trialSeats[0];
-    if (a == (int)c->netId || e->trialSeats[1] == (int)c->netId || e->trialSeats[2] == (int)c->netId ||
-        e->trialSeats[3] == (int)c->netId || e->trialSeats[4] == (int)c->netId || e->trialSeats[5] == (int)c->netId) {
-      gv_HandOverCrimes(a, e->trialSeats[1], e->id, 0);
+    a = e->trial.seats[0];
+    if (a == (int)c->netId || e->trial.seats[1] == (int)c->netId || e->trial.seats[2] == (int)c->netId ||
+        e->trial.seats[3] == (int)c->netId || e->trial.seats[4] == (int)c->netId ||
+        e->trial.seats[5] == (int)c->netId) {
+      gv_HandOverCrimes(a, e->trial.seats[1], e->id, 0);
       he_EndEventNow(e);
     }
   }
@@ -415,8 +416,9 @@ int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
   }
   return 1;
 }
-/* 0x553db0, 1 unless a pamphlet event 0x35 of the character *a is running about the character b (HEEVENT.pamphletVictim
-   is that character's netId; ai_PamphletAmountCB), then 0; *count (when given) receives the number of a's pamphlets */
+/* 0x553db0, 1 unless a pamphlet event 0x35 of the character *a is running about the character b
+   (HEEVENT.pamphlet.victim is that character's netId; ai_PamphletAmountCB), then 0; *count (when given) receives the
+   number of a's pamphlets */
 
 int he_NoPamphletAgainst(AICHAR *a, AICHAR *b, int *count) {
   AICHAR *c = b;
@@ -425,7 +427,7 @@ int he_NoPamphletAgainst(AICHAR *a, AICHAR *b, int *count) {
 
   e = he_FindEvent(2, 2, a->id, 0, HE_PAMPHLET);
   while (e != 0) {
-    if ((int)c->netId == e->pamphletVictim)
+    if ((int)c->netId == e->pamphlet.victim)
       return 0;
     e = he_NextEvent();
     n++;

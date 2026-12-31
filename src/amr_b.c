@@ -634,18 +634,18 @@ int ai_EvalTrialSeatLeastFond(float *a, float *b, int i, AICHAR *p, int f,
   x = ai_JudgeCatholic ? ai_JudgeCatholic->netId : -1;
   y = ai_JudgeProtestant ? ai_JudgeProtestant->netId : -1;
   for (job = he_FindEvent(1, 0, HE_PROZESS); job; job = he_NextEvent())
-    if (job->trialSeats[1] == (int)p->netId)
+    if (job->trial.seats[1] == (int)p->netId)
       break;
-  if (!job || job->trialSeats[2] == x || job->trialSeats[2] == y)
+  if (!job || job->trial.seats[2] == x || job->trial.seats[2] == y)
     goto fallback;
   dist[0] = 100.0f;
   dist[1] = 100.0f;
   dist[2] = 100.0f;
   best = 100.0f;
   bi = -1;
-  c[0] = gm_FindChar(job->trialSeats[2]);
-  c[1] = gm_FindChar(job->trialSeats[3]);
-  c[2] = gm_FindChar(job->trialSeats[4]);
+  c[0] = gm_FindChar(job->trial.seats[2]);
+  c[1] = gm_FindChar(job->trial.seats[3]);
+  c[2] = gm_FindChar(job->trial.seats[4]);
   if (c[0] && c[0] != ai_FeudRival)
     dist[0] = gm_Liking(p->id, c[0]->id, 1);
   if (c[1] && c[1] != ai_FeudRival)

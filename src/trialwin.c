@@ -252,7 +252,7 @@ extern AIAMOUNTTAB ai_AmountTabs[8];
    in when neither side holds it (his seat only from three crimes on), and two assessors come from the random walk
    (ai_PickPartnerRandomWalk, the ids already seated left out): 0x40 when one is missing, else 0x10. The message is
    cleared and carries the clock and the offer kind 0, as every trial's: fixes the original's bug, which sent it
-   (0x5cdb73) with the stack's leftovers in its time and its offer kind (HEEVENT.trialAt.kind), which the alloc's check
+   (0x5cdb73) with the stack's leftovers in its time and its offer kind (HEEVENT.trial.at.kind), which the alloc's check
    of the pending trials compares (he_person.c he_AllocTrial). The port's: a computer's accusation runs on every
    machine (aip.c ai_CheckVisitAction and ai_CheckLeisureAction in the character pass's region), the draws of the
    judge and the assessors with it, and the trial applies in place; its sender is me's home's human (aishared.h

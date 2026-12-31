@@ -62,48 +62,6 @@
         int homeBld; /* +0x00, the id of the building whose characters are sent home (AIMSG.effect.target) */
         AITIME homeUntil; /* +0x04, the time it ends: now + the duration of the goods 0x178 */
       };
-      struct
-      { /* +0x00, of the feast event (its run handler 0x5437c0), read when its
-           building has no feast table object (AIOBJ.feast.guests) */
-        int festGuests[4];       /* +0x00, the guests' character ids */
-        unsigned char festEssen; /* +0x10, the menu pick (AIGRP.essen) */
-        unsigned char festMusik; /* +0x11, the musician pick (AIGRP.musik) */
-        char padfestbe[2];
-        int inviteGuests; /* +0x14, 1: the alloc handler 0x5436a0 sends the guests the invitation
-                             message 0x36 (reasoned: its only read) */
-      };
-      struct
-      { /* +0x00, of the feast invitation 0x36 (HE_FEST_MSG; its run handler 0x543ac0, its window prints
-           TXT_MN_FEST_EVENT_EINLADUNG) */
-        AITIME inviteWhen; /* +0x00, the feast's time, which the invitation's text prints (AIMSG.inviteWhen:
-                              he_person.c, lcdom.c set it) */
-        char padinvite[2];
-        int inviteFrom; /* +0x10, where: 0 the feast table object of the building e->from (its owner
-                           examines; lcdom.c's salon), 1 the feast event inviteFeast (its host examines) */
-        int inviteFeast; /* +0x14, the id of that feast event (kind 0x37, he_FindEvent) */
-      };
-      struct
-      { /* +0x00, of the pamphlet event 0x35 (HE_PAMPHLET; he_person.c he_AllocPamphlet 0x544070 / he_RunPamphlet
-           0x544330): the event's character spreads pamphlets against pamphletVictim, who is accused and loses
-           relations with every character visited */
-        AITIME
-        pamphletUntil; /* +0x00, the end of the spreading: a day after its start */
-        char pamphletPad0e[2];
-        int pamphletVictim; /* +0x10, the netId of the character the pamphlet is against (he_NoPamphletAgainst; he.c
-                               shows an exclamation mark on the notice board for it) */
-        char pamphletPad14;
-        unsigned char
-            pamphletText; /* +0x15, the text variant the notice board shows (0x1916 + it;
-                             ai_NoticeBoardWindow) */
-        char pamphletPad16[2];
-        int pamphletNext; /* +0x18, the ai_Chars index the next round starts at, random at the start */
-        int pamphletStride; /* +0x1c, the step from one character to the next (mod 0x300), a random
-                               ai_CharWalkSteps entry */
-        int pamphletLeft; /* +0x20, the characters left to visit, 0x300 at the start */
-        float
-            pamphletSkill; /* +0x24, the event character's skill 4 (gm_GetSkill), mixed with each visited
-                              character's to the relation change */
-      };
       G14MSG
       msg; /* +0x00, of the random-message event 0x42: the message it runs (he_RunRandomMessage) */
     };
@@ -165,27 +123,6 @@
     char awardPad0e[2];
     int awardCh; /* +0x10, the netId of the character who gets the office (gm_FindChar) */
     int awardOffice; /* +0x14, the office kind 0x23 .. 0x25 (the voice and news by it) */
-  };
-  struct
-  { /* of the trial event 0x2c (HE_PROZESS: he_AllocTrial / he_RunTrial, ai_FillTrialTab) and the denunciation
-       event 0x2f (he_RunDenounceMsg keeps its three characters in trialSeats) */
-    int trialSeats
-        [6]; /* +0x00, the netIds of the trial (trialwin.c ai_OpenTrial): the accuser, the accused, the judge, two
-                assessors, then the holder of the office 0x11, -1 for none; of 0x2f the culprit, the denouncer
-                and the judge; ai_EvalTrialSeatLeastFond weighs the judge and the assessors for the accused */
-    AITRIALAT trialAt; /* +0x18, the trial kind and the trial's clock (+0x19) */
-    char trialPad27;
-    int trialCrimesAnswer; /* +0x28, the answer to the crimes' hand-over (cm_SendHandOverCrimes; the original kept
-                              its send slot, which cm_GetSlotState asked) */
-  };
-  struct
-  {               /* of the inn meeting event 0x2a (HEEVENT has no name at
-                     +0x04: a field there flips d3_CloneObject's bytes, the unit's lead comment) */
-    int innInnId; /* +0x00, the inn building's id (gm_FindById) */
-    AITIME
-    innMeeting; /* +0x04, when the meeting is held: the hour set to a random 0x13 .. 0x16 */
-    char innPad12[2];
-    int innState; /* +0x14, 1 after the start, counted down by the run handler 0x542100 */
   };
   struct { /* of the "RndGeselle" (a random journeyman) event (event 0x4a:
               its init 0x547ee0, run handler he_RunGeselle) */

@@ -1063,6 +1063,33 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(alchemistStudy.id);
     HE_TAKE(alchemistStudy.start);
     break;
+  case HE_STAMMTISCH:
+    HE_TAKE(innMeeting.inn);
+    break;
+  case HE_PROZESS:
+    HE_TAKE(trial.seats);
+    HE_TAKE(trial.at.kind);
+    break;
+  case HE_ANSCHWAERZEN_MSG:
+    HE_TAKE(denunciation.culprit);
+    HE_TAKE(denunciation.denouncer);
+    HE_TAKE(denunciation.judge);
+    break;
+  case HE_PAMPHLET:
+    ev->pamphlet.victim = msg->pamphlet.about;
+    ev->pamphlet.text = msg->pamphlet.variant;
+    break;
+  case HE_FEST_MSG:
+    ev->feastInvitation.when = msg->inviteWhen;
+    HE_TAKE(feastInvitation.from);
+    HE_TAKE(feastInvitation.feast);
+    break;
+  case HE_FEST:
+    HE_TAKE(feast.guests);
+    HE_TAKE(feast.menu);
+    HE_TAKE(feast.music);
+    HE_TAKE(feast.inviteGuests);
+    break;
   case HE_STREIFE:
     HE_TAKE(patrol.target);
     HE_TAKE(patrol.start);
@@ -1628,7 +1655,7 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
       he_CreateGfxInfo(ev, "he_fernglas", AI_BLD_VIEW(b)->object);
     break;
   case HE_PAMPHLET:
-    ch = (unsigned short *)gm_FindChar(ev->pamphletVictim);
+    ch = (unsigned short *)gm_FindChar(ev->pamphlet.victim);
     if (ch != 0 && *ch == ai_PlayerId && d3_CurrentScene == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_SCHWARZES_BRETT");
       if (o != 0)
@@ -2046,10 +2073,10 @@ static void he_ShareLoadedTrial(HEEVENT *e) {
 
   if (e->stage != 0)
     return;
-  e->trialCrimesAnswer = CM_SLOT_REFUSED;
+  e->trial.crimesAnswer = CM_SLOT_REFUSED;
   for (k = 0; k < 0x200; k++)
     if (ai_Crimes[k].id != -1 && (int)ai_Crimes[k].state == e->id)
-      e->trialCrimesAnswer = CM_SLOT_DONE;
+      e->trial.crimesAnswer = CM_SLOT_DONE;
 }
 
 /* an older secret room 0x99 as the port's: at stage 0 its agent, which its spawn's slot alone named, none (it

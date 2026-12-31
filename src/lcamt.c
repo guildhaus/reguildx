@@ -1339,33 +1339,33 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   if (max == 0) {
     for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
       mine = 0;
-      c = gm_FindChar(ev->trialSeats[0]);
+      c = gm_FindChar(ev->trial.seats[0]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->trialSeats[1]);
+      c = gm_FindChar(ev->trial.seats[1]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->trialSeats[2]);
+      c = gm_FindChar(ev->trial.seats[2]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->trialSeats[3]);
+      c = gm_FindChar(ev->trial.seats[3]);
       if (c == 0)
         continue;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->trialSeats[4]);
+      c = gm_FindChar(ev->trial.seats[4]);
       if (c == 0)
         continue;
       k = 5;
       if (c == me)
         mine = 1;
-      c = gm_FindChar(ev->trialSeats[5]);
+      c = gm_FindChar(ev->trial.seats[5]);
       if (c != 0) {
         k = 6;
         if (c == me)
@@ -1378,39 +1378,39 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
     mine = 0;
-    if (ev->trialAt.clock.year - ai_Clock.year > soonest)
+    if (ev->trial.at.clock.year - ai_Clock.year > soonest)
       continue;
-    seats[0] = gm_FindChar(ev->trialSeats[0]);
+    seats[0] = gm_FindChar(ev->trial.seats[0]);
     if (seats[0] == 0)
       continue;
     roles[0] = 0;
     if (seats[0] == me)
       mine = 1;
-    seats[1] = gm_FindChar(ev->trialSeats[1]);
+    seats[1] = gm_FindChar(ev->trial.seats[1]);
     if (seats[1] == 0)
       continue;
     roles[1] = 1;
     if (seats[1] == me)
       mine = 1;
-    seats[2] = gm_FindChar(ev->trialSeats[2]);
+    seats[2] = gm_FindChar(ev->trial.seats[2]);
     if (seats[2] == 0)
       continue;
     roles[2] = 2;
     if (seats[2] == me)
       mine = 1;
-    seats[3] = gm_FindChar(ev->trialSeats[3]);
+    seats[3] = gm_FindChar(ev->trial.seats[3]);
     if (seats[3] == 0)
       continue;
     roles[3] = 3;
     if (seats[3] == me)
       mine = 1;
-    seats[4] = gm_FindChar(ev->trialSeats[4]);
+    seats[4] = gm_FindChar(ev->trial.seats[4]);
     if (seats[4] == 0)
       continue;
     roles[4] = 3;
     if (seats[4] == me)
       mine = 1;
-    seats[5] = gm_FindChar(ev->trialSeats[5]);
+    seats[5] = gm_FindChar(ev->trial.seats[5]);
     if (seats[5] != 0) {
       roles[5] = 4;
       if (seats[5] == me)
@@ -1418,7 +1418,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
     if (!mine)
       continue;
-    soonest = ev->trialAt.clock.year - ai_Clock.year;
+    soonest = ev->trial.at.clock.year - ai_Clock.year;
     for (j = 0, k = 0; j < 6 && (unsigned int)j < max; j++) {
       if (seats[j] != 0) {
         rows[k].rec = seats[j];

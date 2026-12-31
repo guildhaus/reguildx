@@ -91,7 +91,7 @@ pub const Party = extern struct {
     /// attacker (cm_FightAttacker), [1] the defender (cm_FightDefender); cm_MemberStates[i] is the member state of
     /// members[i]
     members: [16]i32,
-    /// of a wedding party (he.c's offer event): the offer's kind (HEEVENT.trialAt.kind)
+    /// of a wedding party (he.c's offer event): the offer's kind (HEEVENT.trial.at.kind)
     offer_kind: u8,
     pad75: [3]u8,
     /// the random seed the scene runs with (cut_RandSeed)

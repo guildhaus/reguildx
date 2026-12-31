@@ -142,6 +142,12 @@ pub const Event = extern struct {
             kinds.intimidation => "intimidation",
             kinds.patrol => "patrol",
             kinds.raid => "raid",
+            kinds.inn_meeting => "inn_meeting",
+            kinds.trial => "trial",
+            kinds.denunciation => "denunciation",
+            kinds.pamphlet => "pamphlet",
+            kinds.feast_invitation => "feast_invitation",
+            kinds.feast => "feast",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -201,11 +207,17 @@ pub const kinds = struct {
     pub const exam_passed = 0x26;
     pub const money_messenger = 0x27;
     pub const harvest = 0x28;
+    pub const inn_meeting = 0x2a;
+    pub const trial = 0x2c;
     pub const threat = 0x2e;
+    pub const denunciation = 0x2f;
     pub const dismissal = 0x31;
     pub const promotion = 0x32;
     pub const worker_quits = 0x33;
     pub const worker_theft = 0x34;
+    pub const pamphlet = 0x35;
+    pub const feast_invitation = 0x36;
+    pub const feast = 0x37;
     pub const carousal = 0x38;
     pub const bribe = 0x39;
     pub const routine = 0x3a;
@@ -390,6 +402,12 @@ pub const KindData = extern union {
     intimidation: Intimidation,
     patrol: Patrol,
     raid: Raid,
+    inn_meeting: InnMeeting,
+    trial: Trial,
+    denunciation: Denunciation,
+    pamphlet: Pamphlet,
+    feast_invitation: FeastInvitation,
+    feast: Feast,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1464,4 +1482,91 @@ pub const Raid = extern struct {
     pad08: [4]u8,
     /// the id of the raid's fight party (cm_PartyById), -1 none
     party: i32,
+};
+
+/// the meetings at an inn's regulars' table (he_person.c he_RunStammtisch)
+pub const InnMeeting = extern struct {
+    /// the inn building's id
+    inn: i32,
+    /// when the next meeting is held: a day on, at a random hour 0x13 .. 0x16
+    meeting: Clock,
+    pad12: [2]u8,
+    /// 1 after the start, counted down and up again by the run handler
+    state: i32,
+};
+
+/// a trial's kind and day; the clock follows the kind unaligned, as the original's words lie
+pub const TrialAt = extern struct {
+    pub const c_name = "AITRIALAT";
+    pub const c_pack = 1;
+
+    /// the trial kind compared between the pending trials (CMPARTY.offerKind of its party)
+    kind: i8,
+    /// now + a day at 10:00, or a day after an older pending trial of another accuser (he_person.c he_AllocTrial)
+    clock: Clock align(1),
+};
+
+/// a trial (he_person.c he_RunTrial; trialwin.c ai_OpenTrial)
+pub const Trial = extern struct {
+    /// the netIds of the accuser, the accused, the judge, two assessors and the holder of the office 0x11, -1 none
+    seats: [6]i32,
+    at: TrialAt,
+    pad27: u8,
+    /// the answer to the crimes' hand-over (cm_SendHandOverCrimes): CM_SLOT_DONE or CM_SLOT_REFUSED
+    crimes_answer: i32,
+};
+
+/// a denunciation to a judge (he_person.c he_RunDenounceMsg)
+pub const Denunciation = extern struct {
+    /// the netId of the character denounced
+    culprit: i32,
+    /// the netId of the denouncer
+    denouncer: i32,
+    /// the netId of the judge asked
+    judge: i32,
+};
+
+/// pamphlets spread against a character (he_person.c he_RunPamphlet)
+pub const Pamphlet = extern struct {
+    /// the end of the spreading: a day after its start
+    until: Clock,
+    pad0e: [2]u8,
+    /// the netId of the character the pamphlet is against
+    victim: i32,
+    pad14: u8,
+    /// the text variant the notice board shows (0x1916 + it; ai_NoticeBoardWindow)
+    text: u8,
+    pad16: [2]u8,
+    /// the ai_Chars index the next round starts at
+    next: i32,
+    /// the step from one character to the next (mod 0x300), a random ai_CharWalkSteps entry
+    stride: i32,
+    /// the characters left to visit
+    left: i32,
+    /// the event character's skill 4, mixed with each visited character's to the opinion's change
+    skill: f32,
+};
+
+/// an invitation to a feast (he_person.c he_RunFeastInvitation)
+pub const FeastInvitation = extern struct {
+    /// the feast's time, which the invitation prints
+    when: Clock,
+    pad0e: [2]u8,
+    /// where the guests are kept: 0 the feast table object of the building the event is from, 1 the feast event
+    from: i32,
+    /// of from 1 the id of that feast event
+    feast: i32,
+};
+
+/// a feast (he_person.c he_RunFeast)
+pub const Feast = extern struct {
+    /// the guests' netIds, read when the building has no feast table object
+    guests: [4]i32,
+    /// the menu pick (AIGRP.essen)
+    menu: u8,
+    /// the musicians' pick (AIGRP.musik)
+    music: u8,
+    pad12: [2]u8,
+    /// 1: the alloc handler sends the guests the invitation
+    invite_guests: i32,
 };
