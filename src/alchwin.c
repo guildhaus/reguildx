@@ -304,8 +304,8 @@ int ai_AlchemistHire(AIBLD *obj, AHMCANDIDATE *step, int value) {
    ai_AlchemistSendRecipeResearch when ahm_RandomRecipe gives the owner a recipe, else the message 0x41b0. The first (0x4053) is enabled
    while no research runs and calls ai_AlchemistSendResearchStart. The right mouse button closes the window; the camera follows
    again at the end. x / y are each recipe loop's own (ours, from the TL's frame): with them at function scope the
-   TL's build gives the frame 0x260 against the TL image's 0x25c (the TL's spill of slot->id for &ai_Goods[..] gets a
-   slot of its own instead of sharing x + 0x3c's), and the code is otherwise the same */
+   TL's build gives the frame 0x260 against the TL image's 0x25c (the TL's spill of slot->id for &ai_ObjProtos[..] gets
+   a slot of its own instead of sharing x + 0x3c's), and the code is otherwise the same */
 void ai_AlchemistResearchWindow(AIBLD *obj) {
   char msg[0x100];
   char line[0x100];
@@ -385,7 +385,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
     pid = d2_WinOpenPic(x, y, slot->good + 0xdf, w.win2);
     *pic = pid;
     d2_Objs_ptr[pid].interactive = 1;
-    d2_Objs_ptr[pid].user = &ai_Goods[slot->good];
+    d2_Objs_ptr[pid].user = &ai_ObjProtos[slot->good];
     d2_RadioAdd(w.group, pid);
     txt_Format(msg, (intptr_t)"%s", slot->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     u = d2_CreateWinText(x + 0x3c, y + 5, msg, w.win2);
@@ -438,7 +438,7 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
         pid = d2_WinOpenPic(x, y, slot->good + 0xdf, w.win2);
         *pic = pid;
         d2_Objs_ptr[pid].interactive = 1;
-        d2_Objs_ptr[pid].user = &ai_Goods[slot->good];
+        d2_Objs_ptr[pid].user = &ai_ObjProtos[slot->good];
         d2_RadioAdd(w.group, pid);
         txt_Format(line, (intptr_t)"%s",
                    slot->good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);

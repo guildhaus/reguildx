@@ -279,7 +279,7 @@ typedef struct
                     makes goods in a workshop object) */
   int objId; /* 0x00, the workshop object (kind 0x2a / 0x116), resolved by cm_ResolveId */
   unsigned short item; /* 0x04, the goods prototype made */
-  int runs;     /* 0x06, the production runs asked for (AIGOOD.batch each) */
+  int runs;     /* 0x06, the production runs asked for (AIOBJPROTO.batch each) */
   int objectId; /* 0x0a, the next object id (the original's server's; the port's counts on every machine) */
 } G17MAKEMSG;
 

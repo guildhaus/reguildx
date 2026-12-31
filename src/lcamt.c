@@ -43,7 +43,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
@@ -2781,7 +2781,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
                              int *factorCtrl, AIPRODSETTINGTAIL *setting) {
   int ctrl, text;
   unsigned int on;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
 
   d2_SetForm(win, 1);
   io_PrintText((intptr_t)"$C");
@@ -2797,7 +2797,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   checks[1] = -1;
   checks[2] = -1;
   checks[3] = -1;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   if (type->kind != gt_GELDLEIHE) {
     on = (set.flags & AI_WORK_ORDER_STAFF) != 0;
     text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_PERSONAL, D2CLICK_TEXT, charId,
@@ -2945,7 +2945,7 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
       if (d2_PointerObj == hireButton) {
         if (lc_SendMasterHire(bld, gm_IsCountrySite(bld) != 0 ? -1 : sv_PanelShown->objId)) {
           txt_Format(text, TXT_MN_MEISTERBRIEF_INFORMATION_INSERAT_RUECKMELDUNG,
-                     ai_BTypesPtr[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
+                     ai_BldProtos[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
           d2_ClearInput();
           sv_MessageBox((intptr_t)text, 0);
         }
@@ -2958,7 +2958,7 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
   d2_CloseView(win);
 }
 /* 0x5c2a10, fills the master letter window's goods page (400 B): the title text 0x1949, then one row per slot of
-   the production setting (seven, 0x30 pixels apart): the good's picture (d2 style 3, its AIGOOD record as the
+   the production setting (seven, 0x30 pixels apart): the good's picture (d2 style 3, its AIOBJPROTO record as the
    object's user data, interactive, checked while the slot is not locked) into locks[i] and the weight slider
    (0 .. 100, the slot's weight, disabled while locked) into sliders[i]; an empty slot gives -1 in both */
 
@@ -2975,7 +2975,7 @@ void ai_ShowSettingGoods(int win, AIPRODSLOT *slots, int *sliders, int *locks) {
     if (slots[i].good != 0) {
       pic = d2_WinOpenPic(0xf, i * 0x30, slots[i].good + 0xdf, d2_LastWindow);
       d2_Objs_ptr[pic].style = 3;
-      d2_Objs_ptr[pic].user = &ai_Goods[slots[i].good];
+      d2_Objs_ptr[pic].user = &ai_ObjProtos[slots[i].good];
       d2_SetObjEnabled(pic, 1);
       d2_Objs_ptr[pic].interactive = 1;
       d2_Objs_ptr[pic].checked = slots[i].lock == 0;
@@ -3166,7 +3166,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
    masterHire.job 0) makes it 0x50 (ai_MasterLetterNoticeWindow). sv_CameraFollow after the window */
 
 void ai_MasterLetterWindow(AIBLD *bld) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   AICHAR *me;
   AICHAR *master;
   HEEVENT *job;
@@ -3177,7 +3177,7 @@ void ai_MasterLetterWindow(AIBLD *bld) {
   if (bld == 0 || ai_PlayerId != bld->owner)
     return;
   me = &ai_Chars[ai_PlayerId];
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   master = gm_FindCharacterByMaster(bld);
   if (type->kind == gt_GELDLEIHE || type->kind == gt_LAGERHAUS) {
     mode = 0x40;
@@ -3347,13 +3347,13 @@ reject:
 
 /* 0x5c37a0, whether the building bld passes the amount menu's building filter cfg for the character me (480 B
    .. its switch table 0x5c3980): no filter passes all, no building or character none, an empty filter (no kind
-   bits, case 0) all. The building's class (AIBTYPE.buildingClass, 0 .. 63) must be one of cfg->filter's bits (classMask); bit 63
+   bits, case 0) all. The building's class (AIBLDPROTO.buildingClass, 0 .. 63) must be one of cfg->filter's bits (classMask); bit 63
    also wants a building that can be entered (not AIBLD_FL_UNBUILT) with a scene object. cfg->kind is the owner test:
    0 any, 1 no owner, 2 an owner, 3 me or none, 4 me, 5 not me, 6 another one, 7 another one not the player; with
    option14 bit 0 an owner listed in cfg->ids fails */
 
 int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   unsigned int lo;
   unsigned int hi;
   int match;
@@ -3373,7 +3373,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
   match = 0;
   ownerOk = 0;
   listed = 1;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   mask = cfg->classMask[1];
   lo = 0;
   hi = 0;
@@ -3437,7 +3437,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
    option14 bit 0 as in ai_PassesBuildingFilter */
 
 int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   unsigned int lo;
   unsigned int hi;
   int match;
@@ -3451,7 +3451,7 @@ int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
     return 0;
   if (cfg->classMask[0] == 0 && cfg->kind == 0)
     return 1;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   lo = 0;
   hi = 0;
   if (type->kind > 0x1f)

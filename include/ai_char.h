@@ -243,7 +243,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   AIARG arg2;          /* 0x14c */
   unsigned char professionTitle; /* 0x164, the profession's title 0 .. 0x5e (TXT_BERUFE_MAENNLICH + it;
                                     gm_TitleGroup gives its group of six), 0 "Kein Meistergrad" */
-  unsigned char staffKind; /* 0x165, the kind of a worker (TXT_PERSONAL_MAENNLICH + it), as AIBTYPE.journeymanKind /
+  unsigned char staffKind; /* 0x165, the kind of a worker (TXT_PERSONAL_MAENNLICH + it), as AIBLDPROTO.journeymanKind /
                               apprenticeKind name the ones a building hires; its talents gm_TitleTalents */
   unsigned char
       officeKind; /* 0x166, the kind of the office held, 0 = none (amt.h AMTCHARVIEW.officeKind;

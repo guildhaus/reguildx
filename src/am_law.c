@@ -18,7 +18,7 @@
    sum was 0x6e8608 and the test read an unrelated bit. */
 
 #define AI_REPAIR_KINDS                                                        \
-  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBTYPE.kind) */
+  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBLDPROTO.kind) */
 
 #include "hst.h"
 #include "poker.h"

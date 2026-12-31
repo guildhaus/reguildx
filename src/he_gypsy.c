@@ -77,7 +77,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x20a0 /* the two partner masks of he_FillWalkSlot's ai_FindPartnersRandomWalk (bits not read yet) */
 #define HE_WALK_PARTNERS2 0x402c20
 #define HE_WALK_BUILDINGS                                                      \
-  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
+  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BldProtos kind k; he_StepWalk tests the same mask) */
 
 #include "ls.h"
 #include "f3init.h"
@@ -105,7 +105,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "ai_bld.h"
 #include "f3gm_carry.h"
 #include "ai_char.h"
-#include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
+#include "f3gm_types.h" /* AIOBJPROTO / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
 #include "ch.h"
 #include "am_types.h"

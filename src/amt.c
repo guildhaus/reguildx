@@ -2062,7 +2062,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
   D3OBJECT *list[64];
   AIBLD *it;
   AICHAR *ch, *cur, *pick, *cp;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   int n, total, i, j, best, s, bld, cnt, scene, k1, k2;
   int lo, hi, k;
   unsigned short id;
@@ -2134,7 +2134,7 @@ void amt_ElectGuildMasters(unsigned int kind) {
 
     scene = d3_CurrentScene;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    t = &ai_BTypesPtr[bld];
+    t = &ai_BldProtos[bld];
     ai_BuildingName(bld, buf);
     cnt = ai_FindBauplaetze(buf, list);
     plot = list[util_Random(cnt)];
@@ -2367,7 +2367,7 @@ int amt_CanUseMayorShare(AICHAR *c) {
       return 0;
     }
     it = gm_BuildQuery(1, 5, v);
-    if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BTypesPtr[it->type].level >= 2) {
+    if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BldProtos[it->type].level >= 2) {
       if ((cv->flags1c8 & AI_CHF_MAYOR_SHARE) != 0)
         return -1;
       return (((cv->actionPoints >= 5) - 1) & -3) + 1;
@@ -2401,7 +2401,7 @@ int amt_CanUseMayorPower(AICHAR *c) {
       return 0;
     }
     it = gm_BuildQuery(1, 5, v);
-    if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BTypesPtr[it->type].level >= 3) {
+    if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BldProtos[it->type].level >= 3) {
       if ((cv->flags1c8 & AI_CHF_MAYOR_POWER) != 0)
         return -1;
       return (((cv->actionPoints >= 8) - 1) & -3) + 1;
@@ -2436,7 +2436,7 @@ static void amt_NoticeQuickjump(int inPlace, int pid, char *text, int news, int 
 
 int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
   int best;
-  AIBTYPE *bt; /* the building's type */
+  AIBLDPROTO *bt; /* the building's type */
   AIBLD *it;
   unsigned int id, id2, r;
   int i, n, t, pick[10], cands[10];
@@ -2458,7 +2458,7 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
       it = gm_BuildQuery(1, 5, t);
       if (it != 0) {
         do {
-          bt = &ai_BTypesPtr[it->type];
+          bt = &ai_BldProtos[it->type];
           if (bt->level > best) {
             best = bt->level;
             id = it->type;

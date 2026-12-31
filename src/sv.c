@@ -60,7 +60,7 @@ extern int di_Absolute, di_MinX, di_MinY, di_MaxX,
 extern struct D2SURF *sv_GroundplanSurf,
     *sv_GroundplanView; /* 0x6f22c4, 0x6f22c8 */
 /* the object / character record fields sv.c reads (AIBLD / AICHAR in ai.h; ai.h cannot be included here: its
-   declarations of ai_Clock / ai_Chars / ai_BTypesPtr / ai_Buildings clash with gv.h's char views). Views, as gv.h's ORDCHAR was */
+   declarations of ai_Clock / ai_Chars / ai_BldProtos / ai_Buildings clash with gv.h's char views). Views, as gv.h's ORDCHAR was */
 #pragma pack(push, 1)
 typedef struct
     SVPLATE {    /* 200 bytes, a name plate record: the object it belongs to */
@@ -463,7 +463,7 @@ int sv_OpenMessageBox(intptr_t text, unsigned char flags) {
    (init_LoadObjectScene for a scene universe that is still dirty); finally sv_PopTo(0x591520) */
 
 void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIBLD *cur = 0;
   int w;
   AIOBJ *old;
@@ -472,7 +472,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
   if (sv_QuickJump.panelFlag != 0)
     return;
   if (!(ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].heldRounds == 0 ||
-        (bt = &ai_BTypesPtr[o->type])->kind == gt_GEFAENGNIS ||
+        (bt = &ai_BldProtos[o->type])->kind == gt_GEFAENGNIS ||
         (bt->kind == gt_DIEBESGILDE && o->hostage == (int)ai_Chars[ai_PlayerId].netId)))
     return;
   if (ai_PlayerBuilding != 0)
@@ -854,10 +854,10 @@ extern float gm_DayStartHours[], gm_DayEndHours[];    /* 0x617830 / 0x617840 */
    slots of b, x, y, rgb and white differ (b at esp+0x20 in the image, ours 0x14; x / y swapped), noted. */
 void sv_LoadGroundplan(void) {
   AIBLD *b;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int x, y, i, n, slot, cnt, pic, cls;
   unsigned id;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   AIOBJ *obj;
   unsigned char white[3];
   unsigned char rgb[3];
@@ -879,7 +879,7 @@ void sv_LoadGroundplan(void) {
     d2_FreeSurface(sv_GroundplanView);
     sv_GroundplanView = 0;
   }
-  bt = &ai_BTypesPtr[b->type];
+  bt = &ai_BldProtos[b->type];
   sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_szGfxDir, bt->name);
   sv_GroundplanSurf = d2_LoadBmpSurface(name);
   if (sv_GroundplanSurf == 0) {
@@ -966,7 +966,7 @@ loaded:
         for (slot = 0; slot < 0x40; slot++) {
           if (bt->treeObjects[slot] == 0xffff)
             continue;
-          g = &ai_Goods[bt->treeObjects[slot] & 0x7fff];
+          g = &ai_ObjProtos[bt->treeObjects[slot] & 0x7fff];
           id = bt->treeObjects[slot] & 0x7fff;
           if ((g->type == 2 || g->type == 6) && id != 0xfd) {
             if (cnt == i) {
@@ -998,9 +998,9 @@ void sv_UpdateGroundplan(unsigned flags) {
   int i, x, y, cnt, slot, pic;
   void *shape;
   unsigned id;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   AIBLD *b;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIOBJ *obj;
   unsigned char rgb[4];
   char name[0x80];
@@ -1056,7 +1056,7 @@ void sv_UpdateGroundplan(unsigned flags) {
           b = ai_PlayerBuilding;
           if (b != 0) {
             obj = 0;
-            bt = &ai_BTypesPtr[b->type];
+            bt = &ai_BldProtos[b->type];
             cnt = 0;
             if (bt->kind == gt_WOHNUNG) {
               for (obj = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2); obj != 0;
@@ -1070,7 +1070,7 @@ void sv_UpdateGroundplan(unsigned flags) {
               for (slot = 0; slot < 0x40; slot++) {
                 if (bt->treeObjects[slot] == 0xffff)
                   continue;
-                g = &ai_Goods[bt->treeObjects[slot] & 0x7fff];
+                g = &ai_ObjProtos[bt->treeObjects[slot] & 0x7fff];
                 id = bt->treeObjects[slot] & 0x7fff;
                 if ((g->type == 2 || g->type == 6) && id != 0xfd) {
                   if (cnt == i) {
@@ -1095,12 +1095,12 @@ void sv_UpdateGroundplan(unsigned flags) {
           if (b != 0) {
             /* obj first (tl:0x510fd3 xor esi,esi before the type's lookup) */
             obj = 0;
-            bt = &ai_BTypesPtr[b->type];
+            bt = &ai_BldProtos[b->type];
             cnt = 0;
             for (slot = 0; slot < 0x40; slot++) {
               if (bt->treeObjects[slot] == 0xffff)
                 continue;
-              g = &ai_Goods[bt->treeObjects[slot] & 0x7fff];
+              g = &ai_ObjProtos[bt->treeObjects[slot] & 0x7fff];
               id = bt->treeObjects[slot] & 0x7fff;
               if ((g->type == 2 || g->type == 6) && id != 0xfd) {
                 if (cnt == i) {
@@ -1511,7 +1511,7 @@ void sv_CountGroupMembers(HEEVENT *g) {
   int i;
   int *p;
   AICHAR *c;
-  AIBTYPE *b;
+  AIBLDPROTO *b;
 
   g->rank1Count = 0;
   g->rank2Count = 0;
@@ -1521,7 +1521,7 @@ void sv_CountGroupMembers(HEEVENT *g) {
     if (*p != -1) {
       c = gm_FindChar(*p);
       if (c != 0 && c->workplace != 0) {
-        b = &ai_BTypesPtr[c->workplace->type];
+        b = &ai_BldProtos[c->workplace->type];
         if (c->staffKind == b->journeymanKind) {
           g->rank1Count++;
         } else if (c->staffKind == b->apprenticeKind) {
@@ -1541,10 +1541,10 @@ void sv_CountGroupMembers(HEEVENT *g) {
    (gm_DayStartHours .. gm_DayEndHours of the season) or in a building of kind 4 / 0x13 / 0x1d, when the model is in
    another scene */
 static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int w, k;
 
-  bt = &ai_BTypesPtr[o->type];
+  bt = &ai_BldProtos[o->type];
   if (it->proto != ob_AUSSEN_RAUM)
     w = init_ObjectSceneUniverse(it);
   else
@@ -1759,7 +1759,7 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
   D3VECTOR4 pos;
 
   r = 650.0f;
-  if (ai_BTypesPtr[o->type].kind == gt_MARKTPLATZ)
+  if (ai_BldProtos[o->type].kind == gt_MARKTPLATZ)
     r = 1950.0f;
   dst = AI_OBJ_VIEW(g)->sceneObj;
   if (AI_BLD_VIEW(o)->object != 0) {
@@ -1823,7 +1823,7 @@ void snd_PlayWorkerClick(struct AICHAR *c);                  /* 0x4c2c70 */
    (sv_CharStateIcons, styled for the pictures 0xdf .. 0x3bb); with the button 0x51d the selected characters leave
    their job (sv_MoveToGroup) */
 void sv_UpdateMemberList(AIBLD *g) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   SVMEMBERROW *r;
   int i, n, cnt, y;
   int im[8];
@@ -1833,7 +1833,7 @@ void sv_UpdateMemberList(AIBLD *g) {
 
   if (sv_PlayerBarForm == -1)
     return;
-  bt = &ai_BTypesPtr[g->type];
+  bt = &ai_BldProtos[g->type];
   d2_SetForm(sv_PlayerBarForm, 1);
   d2_ClearPointerItems();
   for (n = 0; n < 0x20; n++) {
@@ -3494,7 +3494,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   D3VECTOR4 pos;
 
   season = gm_ClockSeason(&ai_Clock);
-  if (ai_BTypesPtr[b->type].kind != gt_KIRCHE && AI_BLD_VIEW(b)->object != 0) {
+  if (ai_BldProtos[b->type].kind != gt_KIRCHE && AI_BLD_VIEW(b)->object != 0) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
           ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].workplace == b &&
@@ -3629,7 +3629,7 @@ int sv_AddPanelButton(int x, int y, char *text) {
 void sv_OpenBuildingPanel(AIBLD *b) {
   int level, cls;
   char name[128];
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   unsigned perm;
 
   level = gm_BuildingCondition(b);
@@ -3665,7 +3665,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
   if ((b->marks & AIBLD_FL_UNBUILT) == 0 && b->type != gb_KONTOR && b->type != gb_MARKTPLATZ &&
       b->type != gb_MARKTFLECK) {
     cls = gm_BuildingClass(b->type);
-    bt = &ai_BTypesPtr[b->type];
+    bt = &ai_BldProtos[b->type];
     perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
     if (b->owner != ai_PlayerId && b->masterId != ai_PlayerId &&
         (perm & 0x10) == 0)
@@ -3698,7 +3698,7 @@ void sv_OpenItemPanel(AIOBJ *p) {
   AIBLD *b;
   AICHAR *owner;
   unsigned perm;
-  AIGOOD *g;
+  AIOBJPROTO *g;
 
   b = 0;
   if (sv_PanelForm == -1 && (p->proto < 0x92 || p->proto > 0x97) &&
@@ -3725,7 +3725,7 @@ void sv_OpenItemPanel(AIOBJ *p) {
     d2_Objs_ptr[d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) - 1, 0x48,
                           p->proto + 0xdf, d2_LastWindow)]
         .interactive = 1;
-    g = &ai_Goods[p->proto];
+    g = &ai_ObjProtos[p->proto];
     if (b != 0 && (g->type == 2 || g->type == 6)) {
       owner = gm_ObjectBuildingOwner(p);
       perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
@@ -4109,7 +4109,7 @@ void sv_RefreshPanel(void) {
     return;
   }
   SV_CLEAR_PANEL_WIDGETS(i)
-  if (sv_SelectedItemObj == 0 || ai_Goods[sv_SelectedItemObj->proto].type != 0x1d)
+  if (sv_SelectedItemObj == 0 || ai_ObjProtos[sv_SelectedItemObj->proto].type != 0x1d)
     return;
   if (sv_PanelCartBtn != -1 && d2_ClickId != -1 &&
       d2_PointerObj == sv_PanelCartBtn && (sv_FrameMask & 0x2000) != 0)
@@ -4189,7 +4189,7 @@ int sv_ReturnZero(void) { return 0; }
    room or the building, and the sv_Shown* state is stored */
 void sv_UpdatePanel(void) {
   AIBLD *b, *sel;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int cls, perms;
   struct AIOBJ *room;
   AMOUNTCFG st;
@@ -4243,7 +4243,7 @@ void sv_UpdatePanel(void) {
       sel = sv_PickedObject;
       if (sel != 0 && sel->type != gb_KONTOR) {
         cls = gm_BuildingClass(sel->type);
-        bt = &ai_BTypesPtr[sel->type];
+        bt = &ai_BldProtos[sel->type];
         if ((cls == 1 || cls == 2 || cls == 4 || cls == 7 || cls == 8 ||
              bt->kind == gt_RAEUBERLAGER || bt->kind == gt_DOMIZIL) &&
             ai_RunAllows(0x400) == 1) {
@@ -4276,7 +4276,7 @@ refresh:
     return;
   sv_PanelRebuild = 0;
   sv_ClosePanel();
-  if (sv_SelectedItemObj != 0 && ai_Goods[sv_SelectedItemObj->proto].type == 0x1d &&
+  if (sv_SelectedItemObj != 0 && ai_ObjProtos[sv_SelectedItemObj->proto].type == 0x1d &&
       ai_SelectedCount == 0 && sv_SelectedChrPtr == 0)
     sv_OpenCartPanel(sv_SelectedItemObj);
   else if (sv_SelectedModel == 0 && sv_OtherSelected == 0 &&
@@ -4360,7 +4360,7 @@ void sv_HoverPick(void) {
   D3OBJECT *o;
   AIBLD *b;
   AIOBJ *it;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int x, y, n;
   char goods[0x60];
 
@@ -4418,7 +4418,7 @@ void sv_HoverPick(void) {
         sv_PanelPerms = gm_PermissionBits(ai_PlayerId, 0, sv_HoverItem, 0);
       if (sv_HoverItem != 0) {
         n = sv_HoverItem->proto;
-        g = &ai_Goods[n];
+        g = &ai_ObjProtos[n];
         if ((g->type == 6 || g->type == 2) && (sv_PanelPerms & 0x4000) != 0) {
           sprintf(d2_TitleCopyArr, "%s %s",
                   txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + n * 2],
@@ -4476,7 +4476,7 @@ void sv_HoverPick(void) {
       else
         it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
       for (; it != 0; it = gm_QueryNext()) {
-        g = &ai_Goods[it->proto];
+        g = &ai_ObjProtos[it->proto];
         if (strcmpi(goods, g->name) == 0)
           break;
       }
@@ -4585,7 +4585,7 @@ void sv_ClearSelection(void) {
    selection */
 void sv_HandleObjects(void) {
   AIBLD *subj;
-  AIGOOD *cls;
+  AIOBJPROTO *cls;
   D3OBJECT *o;
   int found, door, perms;
   char msg[0x80];
@@ -4647,7 +4647,7 @@ void sv_HandleObjects(void) {
       sv_ClickedCharCurrent = ai_PickedChar;
       sv_ClickedContact = sv_HoverContact;
       if (sv_HoverItem != 0)
-        cls = &ai_Goods[sv_HoverItem->proto];
+        cls = &ai_ObjProtos[sv_HoverItem->proto];
       if (strcmp(ai_PickedObject->name, "tp_TUER") == 0 ||
           (cls != 0 && cls->type == 6) || sv_HoverContact != 0)
         door = 1;
@@ -4683,7 +4683,7 @@ void sv_HandleObjects(void) {
       if (sv_HoverBuilding != 0)
         sv_SelectedModel = ai_PickedObject;
       if (sv_HoverItem != 0) {
-        cls = &ai_Goods[sv_HoverItem->proto];
+        cls = &ai_ObjProtos[sv_HoverItem->proto];
         sv_SelectedModel = ai_PickedObject;
         if (cls->type == 0x1d)
           sv_ClearSelection();
@@ -4790,8 +4790,8 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
    word +0x1c is set: of a production its shortage) stops its activity script. Every 500 ms it fires event 6 of the
    default scene first */
 void sv_RunLocationScripts(AIBLD *a) {
-  AIGOOD *cls;
-  AIBTYPE *kind;
+  AIOBJPROTO *cls;
+  AIBLDPROTO *kind;
   AICHAR *c, *e;
   CHARACTER *m;
   EVTSCRIPT *s;
@@ -4806,8 +4806,8 @@ void sv_RunLocationScripts(AIBLD *a) {
 
   cls = 0;
   if (sv_PanelShown != 0 && sv_PanelShown->proto != ob_AUSSEN_RAUM)
-    cls = &ai_Goods[sv_PanelShown->proto];
-  kind = &ai_BTypesPtr[a->type];
+    cls = &ai_ObjProtos[sv_PanelShown->proto];
+  kind = &ai_BldProtos[a->type];
   if (d3_Time > sv_SceneEventTime + 500) {
     if (d3_DefaultScene != 0 && d3_DefaultScene->events != 0 &&
         d3_DefaultScene->events[6].fn != 0)
@@ -5286,7 +5286,7 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
    nothing ever fills (hst.c ai_CommandComments) */
 
 void sv_SpeakPicked(void) {
-  AIBTYPE *cls;
+  AIBLDPROTO *cls;
   AIBLD *b;
   AIBLD *r;
   AICHAR *c;
@@ -5308,7 +5308,7 @@ void sv_SpeakPicked(void) {
   else if (ai_FallbackBuilding != 0)
     b = ai_FallbackBuilding;
   if (b != 0)
-    cls = &ai_BTypesPtr[b->type];
+    cls = &ai_BldProtos[b->type];
   if (ai_PickedChar != 0)
     gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
   if (ai_PickedChar != 0)
@@ -5377,7 +5377,7 @@ void sv_SpeakPicked(void) {
           break;
         case HE_KRAEUTER_SAMMELN:
           if (c->workplace != 0) {
-            if (ai_BTypesPtr[c->workplace->type].kind == gt_SCHNEIDEREI)
+            if (ai_BldProtos[c->workplace->type].kind == gt_SCHNEIDEREI)
               txt_Format(
                   text,
                   util_Random(3) +
@@ -5471,7 +5471,7 @@ void sv_SpeakPicked(void) {
           break;
         case HE_MEISTER_PRODUKTION:
           if (c->workplace != 0) {
-            cls = &ai_BTypesPtr[c->workplace->type];
+            cls = &ai_BldProtos[c->workplace->type];
             if (cls->kind == gt_FRIEDHOF)
               txt_Format(text,
                          util_Random(3) +
@@ -5578,7 +5578,7 @@ void sv_DrawGateName(D3OBJECT *part) {
   char buf[0x100];
   D3RECT box;
   int x, y;
-  AIGOOD *g;
+  AIOBJPROTO *g;
 
   if (ai_FallbackBuilding != 0)
     b = ai_FallbackBuilding;
@@ -5594,7 +5594,7 @@ void sv_DrawGateName(D3OBJECT *part) {
   else
     it = gm_Query(AI_BLD_OBJECTS(b), 1, 4, 2);
   for (; it != 0; it = gm_QueryNext()) {
-    g = &ai_Goods[it->proto];
+    g = &ai_ObjProtos[it->proto];
     if (strcmpi(name, g->name) == 0) {
       obj = it;
       goto found;
@@ -5654,7 +5654,7 @@ void sv_DrawNamePlates(void) {
 void sv_DrawItemNames(void) {
   AIOBJ *list;
   int x, y;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   AIOBJ *q;
   D3RECT box;
 
@@ -5671,7 +5671,7 @@ void sv_DrawItemNames(void) {
   }
   d2_SetFont(0x54);
   for (q = gm_Query(list, 1, 5); q != 0; q = gm_QueryNext()) {
-    g = &ai_Goods[q->proto];
+    g = &ai_ObjProtos[q->proto];
     if (AI_OBJ_VIEW(q)->obj != 0 && g->type != 6 && g->type != 2 &&
         d3if_ScreenBox(AI_OBJ_VIEW(q)->obj, &box) != 0) {
       y = box.top;
@@ -5685,7 +5685,7 @@ void sv_DrawItemNames(void) {
   else if (ai_FallbackBuilding != 0)
     list = AI_BLD_OBJECTS(ai_FallbackBuilding);
   for (q = gm_Query(list, 2, 5, 6); q != 0; q = gm_QueryNext()) {
-    g = &ai_Goods[q->proto];
+    g = &ai_ObjProtos[q->proto];
     if (AI_OBJ_VIEW(q)->obj != 0 && (g->type == 6 || g->type == 2) &&
         d3if_ScreenBox(AI_OBJ_VIEW(q)->obj, &box) != 0) {
       y = box.top;
@@ -5914,7 +5914,7 @@ void sv_HandleRightClick(unsigned fl) {
     }
     if (dm_L.rup != 0 && (sv_OtherSelected != 0 ||
                           (sv_SelectedItemObj != 0 &&
-                           ai_Goods[sv_SelectedItemObj->proto].type == 0x1d))) {
+                           ai_ObjProtos[sv_SelectedItemObj->proto].type == 0x1d))) {
       sv_ResetSelection();
       di_ClearEvents(0x10);
     }

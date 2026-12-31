@@ -34,9 +34,9 @@ typedef struct AIDESIRE {
   float decay; /* growth * 0.001 for an avatar's (gv_AllocAvatar) */
   float value;
 } AIDESIRE;
-/* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.proto / ai_Goods index), one define per record
-   of Data/A_Obj.dat (0x2dc records of 0x41 bytes, gm_LoadTables; the record's index is the id). The names are the
-   game's own: "ob_" and the record's name (+0x01) upper-cased, as its scene objects ("ob_BOMBE", f3init.c), the
+/* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.proto / ai_ObjProtos index), one define per
+   record of Data/A_Obj.dat (0x2dc records of 0x41 bytes, gm_LoadTables; the record's index is the id). The names are
+   the game's own: "ob_" and the record's name (+0x01) upper-cased, as its scene objects ("ob_BOMBE", f3init.c), the
    alchemist file ("ob_NULL", ahm.c) and the history scripts (ob_GOLDKETTE) write them; that the original's sources
    had them as these defines is ours. They stand here and not in a header of their own: one more included file moves
    VC6's code in units that do not use them (tutchap.c's ai_TutorialInitChapter3; a define costs nothing). */
@@ -772,7 +772,7 @@ typedef struct AIDESIRE {
 #define ob_ROBE_DES_LEONARDO_DA_VINCI       0x2d9
 #define ob_STERN_VON_BETHLEHEM              0x2da
 #define ob_MARKTSTAND_OKKULT                0x2db
-/* the building types (AIBLD.type, an ai_BTypesPtr index), one define per record of Data/A_Geb.dat (0x58 records of
+/* the building types (AIBLD.type, an ai_BldProtos index), one define per record of Data/A_Geb.dat (0x58 records of
    0x24d bytes, gm_LoadTables; the record's index is the type). The names are the game's own: "gb_" and the record's
    name (+0x01) upper-cased, as the building scenes ("gb_%s", f3init.c's init_NameSceneObject; gb_SCHMIEDE ..) write
    them; that the original's sources had them as these defines is ours. */
@@ -864,7 +864,7 @@ typedef struct AIDESIRE {
 #define gb_STATUE_MITTEL             0x55
 #define gb_STATUE_GROSS              0x56
 #define gb_MARKTFLECK                0x57
-/* the building classes (AIBTYPE.kind, the byte +0x00 of an A_Geb.dat record: the sizes of one building share
+/* the building classes (AIBLDPROTO.kind, the byte +0x00 of an A_Geb.dat record: the sizes of one building share
    it). The names are the game's: Text_D_Gebaeude.res lists them in this order (gt_ALLGEMEIN .. gt_SCHNEIDEREI,
    each the class of the types named after it); that the sources had them as these defines is ours. */
 #define gt_ALLGEMEIN                 0x00
@@ -1092,8 +1092,8 @@ typedef struct AISTORE { /* 24 bytes, a stock list per building, gm_Offers_xx7[]
 } AISTORE;
 
 
-/* the title numbers 0 .. GM_TITLES - 1 (AICHAR.professionTitle, AIBTYPE.jobs) gm_TitleGroup maps to their group, one of
-   0 .. GM_TITLE_GROUPS - 1 */
+/* the title numbers 0 .. GM_TITLES - 1 (AICHAR.professionTitle, AIBLDPROTO.jobs) gm_TitleGroup maps to their group, one
+   of 0 .. GM_TITLE_GROUPS - 1 */
 #define GM_TITLES 0x5f
 #define GM_TITLE_GROUPS 0x11
 /* gm_TitleNumber's rank of a group's lowest title, the one a newcomer to the group gets */
@@ -1268,7 +1268,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
          a row, 7 the building's master; the event keeps the words 0x54 further on
          (HEEVENT.workerHire, masterHire) */
       unsigned char
-          hireTitle; /* 0x58, of 6 the staff kind hired (AIBTYPE.apprenticeKind), of 7 0 */
+          hireTitle; /* 0x58, of 6 the staff kind hired (AIBLDPROTO.apprenticeKind), of 7 0 */
       unsigned char hireFlag; /* 0x59, of 6: 1 */
       union {
         struct {
@@ -1434,7 +1434,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
          keeps the words 0x54 further on (HEEVENT.roomUpgrade) */
       int bld; /* 0x58, the building upgraded (AIBLD.id) */
       unsigned short
-          good; /* 0x5c, the upgrade good built in (ai_Goods type 2 or 6) */
+          good; /* 0x5c, the upgrade good built in (ai_ObjProtos type 2 or 6) */
     } roomUpgrade;
     struct
     { /* the blackmail contact's letter 0x47 (lc.c ai_BlackmailContactWindow,
@@ -1512,20 +1512,20 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
 
 typedef char ai_AssertAIMSG[sizeof(AIMSG) == 0xf8 ? 1 : -1];
 
-/* AIGOOD.type of the carts, the kind gm_Query's criterion 4 names them by */
+/* AIOBJPROTO.type of the carts, the kind gm_Query's criterion 4 names them by */
 #define AI_GOODS_CART 0x1d
-/* AIGOOD.type of the stores: a workshop's (ob_LAGERFLAECHE: the production window, lc.c ai_UpdateProdGoodsList) and
+/* AIOBJPROTO.type of the stores: a workshop's (ob_LAGERFLAECHE: the production window, lc.c ai_UpdateProdGoodsList) and
    the others (ob_LAGERFLAECHE_ALLGEMEIN, ob_IMPORTLAGER, ob_EXPORTLAGER: the store window, ai_UpdateStoreGoods); the
    transport window finds a room's store by them (lcdom.c ai_TransportWindow) */
 #define AI_GOODS_PRODUCTION_STORE 5
 #define AI_GOODS_STORE 0x11
-/* AIGOOD.type of the currencies, whose objects count a holder's money (gm_SumSlotAmounts, gm_Query's criterion 4 9);
-   a town slot's money good (GMTOWN.moneyGood) is one */
+/* AIOBJPROTO.type of the currencies, whose objects count a holder's money (gm_SumSlotAmounts, gm_Query's criterion 4
+   9); a town slot's money good (GMTOWN.moneyGood) is one */
 #define AI_GOODS_MONEY 9
 /* AIOBJ.fill of a new object (gm_CreateObject): full */
 #define AI_OBJ_FULL 100
 #pragma pack(push, 1)
-typedef struct AIGOOD { /* 0x41 bytes, ai_Goods[] */
+typedef struct AIOBJPROTO { /* 0x41 bytes, ai_ObjProtos[] */
   signed char type;     /* 0x00, the goods' kind (AI_GOODS_CART ..; gm_Query's criterion 4) */
   char name[0x20]; /* 0x01 */
   unsigned char cls; /* 0x21, the goods class (gm_ClassBuildingTbl's index) */
@@ -1541,9 +1541,9 @@ typedef struct AIGOOD { /* 0x41 bytes, ai_Goods[] */
   unsigned char
       noSale; /* 0x40, nonzero: shown in the item tooltip instead of the price (text 0x21,
                  ai_OpenItemTooltip; reasoned: not for sale, ai_DecideProduceGood never produces such a good) */
-} AIGOOD;
+} AIOBJPROTO;
 #pragma pack(pop)
 
-typedef char ai_AssertAIGOOD[sizeof(AIGOOD) == 0x41 ? 1 : -1];
+typedef char ai_AssertAIOBJPROTO[sizeof(AIOBJPROTO) == 0x41 ? 1 : -1];
 
 #endif

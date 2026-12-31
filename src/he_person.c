@@ -81,7 +81,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x20a0 /* the two partner masks of he_FillWalkSlot's ai_FindPartnersRandomWalk (bits not read yet) */
 #define HE_WALK_PARTNERS2 0x402c20
 #define HE_WALK_BUILDINGS                                                      \
-  0x1a7f4c3a0LL /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
+  0x1a7f4c3a0LL /* the building kinds of a walk (bit k: ai_BldProtos kind k; he_StepWalk tests the same mask) */
 
 int he_RegisterEventTypes22(void);
 
@@ -113,7 +113,7 @@ int he_RegisterEventTypes22(void);
 #include "f3gm_carry.h"
 #include "pcmd.h" /* sim_PatrolStepHere */
 #include "ai_char.h"
-#include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
+#include "f3gm_types.h" /* AIOBJPROTO / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
 #include "ch.h"
 #include "am_types.h"
@@ -2537,14 +2537,14 @@ void he_RunInsult(HEEVENT *e) {
 }
 /* 0x547ee0, the alloc handler of the "RndGeselle" (a random journeyman) event 0x4a (its run handler he_RunGeselle):
    the building g->randomJourneyman.building must exist (else the event is freed); the journeyman of the building's
-   kind record byte at +0x22f (0x24d bytes per kind, ai_BTypesPtr) is hired (cm_SendHire); the clock is six units
+   kind record byte at +0x22f (0x24d bytes per kind, ai_BldProtos) is hired (cm_SendHire); the clock is six units
    ahead.
    The port's: the hire applies in place in the events' region (a shared kind), so its character is known at once */
 
 void he_AllocGeselle(HEEVENT *e) {
   HEEVENT *g = e;
   AIBLD *b = 0;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AICHAR *c;
   int slot;
 
@@ -2553,7 +2553,7 @@ void he_AllocGeselle(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   slot = cm_SendHire(b, AICHAR_WORKER, t->journeymanKind, 0);
   c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
   g->randomJourneyman.hired = c != 0 ? (int)c->netId : -1;
@@ -2912,7 +2912,7 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
   AIBLD *sel[16];
   int n = 0, total = 0, amount;
   AIBLD *b;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AIOBJ *store;
   AIOBJ *good;
 
@@ -2930,7 +2930,7 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
   do {
     if (n >= 16)
       break;
-    t = &ai_BTypesPtr[b->type];
+    t = &ai_BldProtos[b->type];
     if (gm_BuildingClass(b->type) == 1 || t->kind == gt_LAGERHAUS)
       sel[n++] = b;
   } while ((b = gm_BuildNext()) != 0);
@@ -3477,7 +3477,7 @@ void he_BeginPlague(HEEVENT *e) {
   i = util_Random(0x100);
   do {
     b = &ai_Buildings[i];
-    if (ai_BTypesPtr[b->type].kind == gt_KIRCHE) {
+    if (ai_BldProtos[b->type].kind == gt_KIRCHE) {
       p->plague.walk = util_Random(0x100);
       p->plague.step = ai_RandomStrides[util_Random(0x10)];
       D3_ZERO(&msg, sizeof(msg));
@@ -3552,7 +3552,7 @@ void he_StartPlague(HEEVENT *e) {
 void he_RunPlague(HEEVENT *e) {
   HEEVENT *p = e;
   AIBLD *o;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AICHAR *c, *owner, *other;
   int *carrier;
   unsigned lo, hi;
@@ -3590,7 +3590,7 @@ void he_RunPlague(HEEVENT *e) {
     do {
       o = &ai_Buildings[k];
       hi = 0;
-      bt = &ai_BTypesPtr[o->type];
+      bt = &ai_BldProtos[o->type];
       lo = 0;
       if ((unsigned char)bt->kind > 0x1f)
         hi = 1 << ((unsigned char)bt->kind - 0x20);
@@ -3775,7 +3775,7 @@ void he_RunGang(HEEVENT *e) {
   HEEVENT *g = e;
   AICHAR *member, *leader, *c, *victim;
   AIBLD *s, *b, *o;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIOBJ *room;
   AIPLAYERREC *fin;
   int dt, idx, i, k, n, r, lvl, loot, sum, v, amt, tries, kind, diff;
@@ -3862,7 +3862,7 @@ void he_RunGang(HEEVENT *e) {
           }
         }
       }
-      bt = &ai_BTypesPtr[b->type];
+      bt = &ai_BldProtos[b->type];
       do
         kind = pick.kinds[util_Random(5)];
       while ((unsigned char)bt->kind == kind);
@@ -5255,7 +5255,7 @@ void he_RunPopulation(HEEVENT *e) {
     i = util_Random(0x100);
     while (found == 0 && n != 0) {
       b = &ai_Buildings[i];
-      if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG &&
+      if (ai_BldProtos[b->type].kind == gt_PERSONALWOHNUNG &&
           ord_GetKindRecord(b->type, &kind) != 0 &&
           (unsigned short)b->residents < kind.residents)
         found = 1;
@@ -5327,7 +5327,7 @@ void he_RunPopulation(HEEVENT *e) {
       j = util_Random(0x100);
       while (found == 0 && n != 0) {
         b = &ai_Buildings[j];
-        if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG &&
+        if (ai_BldProtos[b->type].kind == gt_PERSONALWOHNUNG &&
             ord_GetKindRecord(b->type, &kind) != 0 &&
             (unsigned short)b->residents < kind.residents)
           found = 1;
@@ -5531,7 +5531,7 @@ void he_RunDiseaseSim(HEEVENT *e) {
       risk = 0.0f;
       immunity = 0.0f;
       if (ai_Chars[cur].residence != 0) {
-        if (ai_BTypesPtr[ai_Chars[cur].residence->type].kind == gt_WOHNUNG)
+        if (ai_BldProtos[ai_Chars[cur].residence->type].kind == gt_WOHNUNG)
           immunity =
               20.0f * (gm_BuildingSkill(ai_Chars[cur].residence, 8, 1) * 0.0125f);
         else
@@ -5668,7 +5668,7 @@ void he_RunDarkCorner(HEEVENT *e) {
   AICHAR *c;
   AIOBJ *jt;
   unsigned lo, hi;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int n, idx, i, k;
   int loot[3];
   float skill;
@@ -5698,7 +5698,7 @@ void he_RunDarkCorner(HEEVENT *e) {
     do {
       bld = &ai_Buildings[idx];
       lo = 0;
-      bt = &ai_BTypesPtr[bld->type];
+      bt = &ai_BldProtos[bld->type];
       hi = 0;
       if ((unsigned char)bt->kind > 0x1f)
         hi = 1 << ((unsigned char)bt->kind - 0x20);
@@ -6298,7 +6298,7 @@ void ai_PlagueMessageAll(void);
 void he_StartReaper(HEEVENT *e) {
   char text[0x200];
   AIBLD *o;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   unsigned int lo, hi;
   int n, k;
 
@@ -6308,7 +6308,7 @@ void he_StartReaper(HEEVENT *e) {
   do {
     o = &ai_Buildings[k];
     hi = 0;
-    bt = &ai_BTypesPtr[o->type];
+    bt = &ai_BldProtos[o->type];
     lo = 0;
     if ((unsigned char)bt->kind > 0x1f)
       hi = 1 << ((unsigned char)bt->kind - 0x20);
@@ -6342,7 +6342,7 @@ void he_StartReaper(HEEVENT *e) {
 void he_RunReaper(HEEVENT *e) {
   char text[0x200];
   AIBLD *o;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   unsigned int lo, hi;
   int n, k, r;
 
@@ -6397,7 +6397,7 @@ void he_RunReaper(HEEVENT *e) {
       do {
         o = &ai_Buildings[k];
         lo = 0;
-        bt = &ai_BTypesPtr[o->type];
+        bt = &ai_BldProtos[o->type];
         hi = 0;
         if ((unsigned char)bt->kind > 0x1f)
           hi = 1 << ((unsigned char)bt->kind - 0x20);
@@ -6748,7 +6748,7 @@ void he_StepWalk(HEWALKSLOT *s) {
   int weather, n, hour;
   int idx = 0;
   unsigned int lo, hi;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
 
   c = gm_FindChar(s->chr);
   if (c == 0) {
@@ -6826,7 +6826,7 @@ void he_StepWalk(HEWALKSLOT *s) {
     do {
       b = &ai_Buildings[idx];
       if (b->type != 0) {
-        bt = &ai_BTypesPtr[b->type];
+        bt = &ai_BldProtos[b->type];
         lo = 0;
         hi = 0;
         if (bt->kind > 0x1f)
@@ -6850,7 +6850,7 @@ void he_StepWalk(HEWALKSLOT *s) {
   s->bldIndex = (unsigned char)idx;
   s->target = b->id;
   s->stage++;
-  bt = &ai_BTypesPtr[b->type];
+  bt = &ai_BldProtos[b->type];
   if (bt->kind == gt_WIRTSHAUS || bt->kind == gt_KIRCHE || bt->kind == gt_RATHAUS)
     cm_SendChrGotoBuilding(s->chr, s->target, -1, 0, 0, "Sim Politicians");
   else

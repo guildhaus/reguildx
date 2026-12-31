@@ -75,7 +75,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
@@ -241,7 +241,7 @@ int lc_ProductionGoods(AIOBJ *room, int *goods, int n) {
 }
 
 int lc_ProductionRefusal(AIOBJ *store, int good) {
-  AIGOOD *g = &ai_Goods[good];
+  AIOBJPROTO *g = &ai_ObjProtos[good];
   AIOBJ *item;
   int k;
 
@@ -315,7 +315,7 @@ int ai_ProductionWindow(AIBLD *bld) {
   int k;
   int first;
   int text;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int down;
   int up;
   int bar;
@@ -333,7 +333,7 @@ int ai_ProductionWindow(AIBLD *bld) {
   ai_CampaignStep(0x1f, 0, 0, 0);
   win = d2_OpenForm(0, 0, "Handel\\Handel_PRODUKTION");
   d2_CentreViewWindows(win);
-  if (ai_BTypesPtr[bld->type].kind == gt_DOMIZIL)
+  if (ai_BldProtos[bld->type].kind == gt_DOMIZIL)
     sv_OpenPlayerBar(bld, 2);
   else
     sv_OpenPlayerBar(bld, 0);
@@ -343,7 +343,7 @@ int ai_ProductionWindow(AIBLD *bld) {
   ncols = 0;
   d2_SetForm(win, 0);
   text = 0x70b;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   if (type->kind == gt_STADTWACHE || type->kind == gt_DIEBESGILDE || type->kind == gt_RAEUBERLAGER)
     text = 0x72f;
   else if (type->kind == gt_KRAEUTERLADEN || type->kind == gt_PARFUMERIE)
@@ -428,8 +428,8 @@ int ai_ProductionWindow(AIBLD *bld) {
     for (c = 0, col = ai_ProdColumns_arr; c < ncols; c++, col++) {
       col->maxAmount = 0x7fffffff;
       for (k = 0; k < 4; k++) {
-        col->in[k] = ai_Goods[col->good].in[k];
-        col->need[k] = ai_Goods[col->good].need[k];
+        col->in[k] = ai_ObjProtos[col->good].in[k];
+        col->need[k] = ai_ObjProtos[col->good].need[k];
         if (col->in[k] != 0) {
           item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->in[k]);
           if (item == 0)
@@ -437,10 +437,10 @@ int ai_ProductionWindow(AIBLD *bld) {
           else
             col->maxAmount =
                 min(col->maxAmount,
-                    gm_ListAmount(store, item) / ai_Goods[col->good].need[k]);
+                    gm_ListAmount(store, item) / ai_ObjProtos[col->good].need[k]);
         }
       }
-      col->maxAmount = ai_Goods[col->good].batch * col->maxAmount;
+      col->maxAmount = ai_ObjProtos[col->good].batch * col->maxAmount;
       item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->good);
       if (item != 0)
         col->stock = gm_ListAmount(store, item);
@@ -542,7 +542,7 @@ void ai_UpdateResourceColumns(int win, int part, int ncols, int unused) {
       if (j >= list.count) {
         d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].icon = 0x74f;
         worst = 2;
-      } else if (list.amount[j] < ai_Goods[ai_ProdColumns_arr[c].good].need[k]) {
+      } else if (list.amount[j] < ai_ObjProtos[ai_ProdColumns_arr[c].good].need[k]) {
         d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].icon = 0x74e;
         if (worst <= 1)
           worst = 1;
@@ -677,7 +677,7 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
               ai_ProdColumns_arr[c].win, -2);
           d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].interactive = 1;
           d2_SetObjFont(ai_ProdColumns_arr[c].inPics[k], 0x54);
-          itoa(ai_Goods[ai_ProdColumns_arr[c].good].need[k], buf, 10);
+          itoa(ai_ObjProtos[ai_ProdColumns_arr[c].good].need[k], buf, 10);
           d2_SetCaption(ai_ProdColumns_arr[c].inPics[k], buf);
           d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].captionX = -8;
           d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].captionY = 6;
@@ -700,12 +700,12 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
         d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].icon = 0x74f;
         worst = 2;
         if (ai_ProdColumns_arr[c].selected == k)
-          missing = ai_Goods[ai_ProdColumns_arr[c].good].need[k];
-      } else if (list.amount[j] < ai_Goods[ai_ProdColumns_arr[c].good].need[k]) {
+          missing = ai_ObjProtos[ai_ProdColumns_arr[c].good].need[k];
+      } else if (list.amount[j] < ai_ObjProtos[ai_ProdColumns_arr[c].good].need[k]) {
         d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].icon = 0x74e;
         if (worst <= 1)
           worst = 1;
-        missing = ai_Goods[ai_ProdColumns_arr[c].good].need[k] - list.amount[j];
+        missing = ai_ObjProtos[ai_ProdColumns_arr[c].good].need[k] - list.amount[j];
       } else {
         d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[k]].icon = 0x74d;
       }
@@ -777,30 +777,30 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
       d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[ai_ProdColumns_arr[c].selected]]
           .highlighted = 1;
       d2_LastWindow = ai_ProdColumns_arr[c].amountWin;
-      if (ai_Goods[ai_ProdColumns_arr[c].good].batch == 1) {
+      if (ai_ObjProtos[ai_ProdColumns_arr[c].good].batch == 1) {
         switch (ls_GetLanguage()) {
         case 0:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 1,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch,
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           break;
         case 1:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 1,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch);
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch);
           break;
         }
       } else {
         switch (ls_GetLanguage()) {
         case 0:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 2,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch,
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           break;
         case 1:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 2,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch);
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch);
           break;
         }
       }
@@ -821,30 +821,30 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
       d2_Objs_ptr[ai_ProdColumns_arr[c].inPics[ai_ProdColumns_arr[c].selected]]
           .highlighted = 1;
       d2_LastWindow = ai_ProdColumns_arr[c].amountWin;
-      if (ai_Goods[ai_ProdColumns_arr[c].good].batch == 1) {
+      if (ai_ObjProtos[ai_ProdColumns_arr[c].good].batch == 1) {
         switch (ls_GetLanguage()) {
         case 0:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 1,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch,
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           break;
         case 1:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 1,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch);
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch);
           break;
         }
       } else {
         switch (ls_GetLanguage()) {
         case 0:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 2,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch,
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           break;
         case 1:
           io_PrintText(TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT + 2,
                        ai_ProdColumns_arr[c].good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME,
-                       ai_Goods[ai_ProdColumns_arr[c].good].batch);
+                       ai_ObjProtos[ai_ProdColumns_arr[c].good].batch);
           break;
         }
       }
@@ -898,9 +898,9 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
   for (i = 0; i < 2; i++)
     ai_ProdRows2[i].slots = rows2[store->slots.second][i];
   for (item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 5); item != 0; item = gm_QueryNext()) {
-    if ((value == 2 && ai_Goods[item->proto].type == 0x17) ||
-        (value != 2 && (ai_Goods[item->proto].type == 0x17 ||
-                       ai_Goods[item->proto].type == 0x25))) {
+    if ((value == 2 && ai_ObjProtos[item->proto].type == 0x17) ||
+        (value != 2 && (ai_ObjProtos[item->proto].type == 0x17 ||
+                       ai_ObjProtos[item->proto].type == 0x25))) {
       for (i = 0; i < 16; i++)
         if (ai_ProdGoods[i].good == item->proto)
           break;
@@ -1220,7 +1220,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
                      unsigned char side, AIBLD *bld) {
   D2WIN *win;
   HEEVENT *job;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int style;
   int value;
   int max;
@@ -1256,7 +1256,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
             d2_WinOpenPic(slot->x + 0xf, slot->y + 0x3a, 0x746, d2_LastWindow);
     }
     if (side & 2) {
-      bt = &ai_BTypesPtr[bld->type];
+      bt = &ai_BldProtos[bld->type];
       gm_FormatAmount(
           (int)(bld->type == gb_KONTOR
                     ? gm_GoodsPrice(slot->good, (unsigned char)bld->townSlot)
@@ -1932,7 +1932,7 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]) {
 
   n = 0;
   strcpy(buf, "gb_");
-  strcat(buf, ai_BTypesPtr[kind].name);
+  strcat(buf, ai_BldProtos[kind].name);
   strupr(buf + 2);
   for (f = 0.0f; f < LC_MODELS; f += 1.0f) {
     if (f != 0.0f)
@@ -1956,7 +1956,7 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]) {
    a random model of names[] follows the mouse over the height map (d3sm_Pick) or the map window's pick
    (DIK_M, the building icon or the compass), snaps to the nearest site (ai_FindNearestObject, turned by
    ai_ObjectAngle; green 0x40c040 on a site, red 0xc04040 off it), and a left release on a site asks the
-   confirmation (text 0x17ef: the cost, the name, AIBTYPE.buildDays); returns the chosen site object and copies the
+   confirmation (text 0x17ef: the cost, the name, AIBLDPROTO.buildDays); returns the chosen site object and copies the
    picked model name names[idx] to out (out = "" and 0 when none was chosen) */
 /* Open (tl): scheduling of the head: the TL loads hmap after the pushes and the kind's byte into dl before its
    compare with 2 (tl:0x57e0ba mov dl; cmp dl, 2), ours compares memory (3 bytes shorter); the rest is that shift. */
@@ -1978,7 +1978,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   D3VECTOR4 pos; /* the engine's padded vector */
   struct D3SM *hmap;
   D3OBJECT *model;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   unsigned char *b;
   float f; /* the shown model's fade */
   float best;
@@ -2011,7 +2011,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   /* the TL reads the height map after the defaults (tl:0x57e079, behind mov eax,1) */
   hmap = d3_DefaultScene->hmap;
   firstPick = 1;
-  if (ai_BTypesPtr[kind].kind == gt_WOHNUNG) {
+  if (ai_BldProtos[kind].kind == gt_WOHNUNG) {
     for (b = (unsigned char *)gm_BuildQuery(2, 4, ai_PlayerId, 5, gt_WOHNUNG); b != 0;
          b = (unsigned char *)gm_BuildNext()) {
       if (*b == kind) {
@@ -2036,7 +2036,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
     return 0;
   }
   idx = util_Random(n);
-  if (ai_BTypesPtr[kind].kind == gt_STATUE)
+  if (ai_BldProtos[kind].kind == gt_STATUE)
     idx = ai_Chars[ai_PlayerId].sex != 1;
   if (ai_BuildingName(kind, bname) == 0)
     return 0;
@@ -2219,7 +2219,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
         d3_MatFromAngles(&v, &mat);
       }
       if (dm_L.lup != 0 && ok) {
-        type = ai_BTypesPtr + kind;
+        type = ai_BldProtos + kind;
         i = gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind);
         txt_Format(text, TXT_MN_GEBAEUDE_BAUEN_MB, i, kind * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME,
                    type->buildDays);
@@ -2301,7 +2301,7 @@ void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model)
    lc_GebaeudeAusrichten places it and the build message 0xd (the kind, its cost, the site's position and angles,
    the model) is sent; the right button closes the window */
 void ai_ConstructionWindow(void) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   char amount[0x80];    /* the cost text of a kind */
   char model[MAX_PATH]; /* the model lc_GebaeudeAusrichten picked */
   int groups[10];       /* the group buttons */
@@ -2382,7 +2382,7 @@ void ai_ConstructionWindow(void) {
       for (kind = 0; kind < AI_BUILDING_TYPES; kind++) {
         if (gm_BuildingClass(kind) != ai_BuildGroup)
           continue;
-        type = ai_BTypesPtr + kind;
+        type = ai_BldProtos + kind;
         ok = gm_MayTakeJob(kind, ai_PlayerId);
         if (ok == 1) {
           if (type->kind == gt_RATHAUS || type->kind == gt_GEFAENGNIS)
@@ -2514,12 +2514,12 @@ void ai_TradeContactChecks(void) {
   AIOBJ *item; /* the clicked object record: its first word is its goods id */
   AIOBJ *room;
   AIBLD *b;
-  AIBTYPE *type;
-  AIGOOD *g;
+  AIBLDPROTO *type;
+  AIOBJPROTO *g;
 
   item = sv_ClickedItemCurrent;
   if (item != 0) {
-    g = ai_Goods + item->proto;
+    g = ai_ObjProtos + item->proto;
     if ((g->type == 6 || g->type == 2) &&
         (gm_PermissionBits(ai_PlayerId, ai_FallbackBuilding, item, 0) &
          0x4000) != 0) {
@@ -2550,7 +2550,7 @@ void ai_TradeContactChecks(void) {
     init_FinishBuildingScene(ai_FallbackBuilding, room);
   }
   b = ai_FallbackBuilding;
-  type = ai_BTypesPtr + b->type;
+  type = ai_BldProtos + b->type;
   if (b->type == gb_MINE || b->type == gb_STEINBRUCH || b->type == gb_WALDSTUECK ||
       type->kind == gt_ZIGEUNERLAGER || type->kind == gt_FRIEDHOF)
     ai_MarketContact(b);
@@ -2794,7 +2794,7 @@ static void lc_TechOrder(AIBLD *b, AIOBJ *rec, int good, AIMSG *msg) {
   msg->to = ai_Chars[b->masterId].netId;
   msg->fromId = b->id;
   msg->time = ai_Clock;
-  if (ai_Goods[good].type == 6) {
+  if (ai_ObjProtos[good].type == 6) {
     msg->type = HE_OBJEKT_BAUEN;
     msg->arg[0] = b->id;
     msg->arg[2] = good;
@@ -2837,9 +2837,9 @@ int lc_BuyTech(AIBLD *b, AIOBJ *rec, int good) {
    (gm_Query (objList, 1, 0, room), else (1, 4, 2)) opens "techtree\TechTree" (gm_TechTreeWindow; a failure shows
    the text txt_Ptrs[TXT_TECHTREE_FEEDBACK]) with its effects button (text 0x17e2: ai_TechEffectsWindow). A click on a tree node
    (ids 0xdf .. 0x3bb, a node of gm_TreeNodes) researches the goods id - 0xdf when the script query 0x2b allows it:
-   not yet held (the room's list, or the building's rooms (2, 6, 0)) it costs either AIGOOD.noSale of the character's
-   AP (text 0x1b / 0x74, cm_SendApDelta) or the price gm_ItemPrice * (difficulty / 4 + 0.5) from the master's
-   goods or the treasury (text 0x1a / 0x1c, cm_SendMoveGoods); the research message (type 0xc for a building
+   not yet held (the room's list, or the building's rooms (2, 6, 0)) it costs either AIOBJPROTO.noSale of the
+   character's AP (text 0x1b / 0x74, cm_SendApDelta) or the price gm_ItemPrice * (difficulty / 4 + 0.5) from the
+   master's goods or the treasury (text 0x1a / 0x1c, cm_SendMoveGoods); the research message (type 0xc for a building
    upgrade, goods kind 6, else 2) goes out in the group "upgrade" and its slot is waited for; an object already
    held is selected on the panel ("ob_<NAME>"); gm_UpdateTechTree redraws the tree every frame */
 void ai_TechTreeWindow(AIBLD *bld, int room) {
@@ -2850,7 +2850,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
   AIBLD *b;
   AIOBJ *rec; /* the research object */
   AIOBJ *treasury;
-  AIGOOD *good;
+  AIOBJPROTO *good;
   AICHAR *me;
   int win;
   int button;
@@ -2903,7 +2903,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
           i = id - 0xdf;
           if (ai_ScriptQuery(0x2b, bld, 0, i) == 0)
             continue;
-          good = &ai_Goods[i];
+          good = &ai_ObjProtos[i];
           if (rec != 0)
             found = gm_Query(AI_OBJ_LINKS(rec)->list, 1, 0, i);
           else
@@ -3215,8 +3215,8 @@ int ai_SearchResourceWindow(AIBLD *bld) {
     for (c = 1, col = &ai_ProdColumns_arr[1]; c < ncols; c++, col++) {
       col->maxAmount = 0x7fffffff;
       for (k = 0; k < 4; k++) {
-        col->in[k] = ai_Goods[col->good].in[k];
-        col->need[k] = ai_Goods[col->good].need[k];
+        col->in[k] = ai_ObjProtos[col->good].in[k];
+        col->need[k] = ai_ObjProtos[col->good].need[k];
         if (col->in[k] != 0) {
           item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->in[k]);
           if (item == 0)
@@ -3224,10 +3224,10 @@ int ai_SearchResourceWindow(AIBLD *bld) {
           else
             col->maxAmount =
                 min(col->maxAmount,
-                    gm_ListAmount(store, item) / ai_Goods[col->good].need[k]);
+                    gm_ListAmount(store, item) / ai_ObjProtos[col->good].need[k]);
         }
       }
-      col->maxAmount = ai_Goods[col->good].batch * col->maxAmount;
+      col->maxAmount = ai_ObjProtos[col->good].batch * col->maxAmount;
       item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->good);
       if (item != 0)
         col->stock = gm_ListAmount(store, item);
@@ -3426,7 +3426,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
   AIOBJ *store;
   AIOBJ *item;
   HEEVENT *job;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   LCPRODCOL *col;
   struct AIOBJ *target;
   int win;
@@ -3555,7 +3555,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
     /* the columns: the objects the building can make whose inputs the room holds */
     gm_BuildKindObjects(bld);
     for (i = 0; ncols < 16 && i < gm_KindObjNum; i++) {
-      g = &ai_Goods[gm_KindObjs[i]];
+      g = &ai_ObjProtos[gm_KindObjs[i]];
       if (g->type != 0x17) {
         ok = 1;
         for (k = 0; ok && k < 4; k++) {
@@ -3578,8 +3578,8 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
     for (c = 0, col = ai_ProdColumns_arr; c < ncols; c++, col++) {
       col->maxAmount = 0x7fffffff;
       for (k = 0; k < 4; k++) {
-        col->in[k] = ai_Goods[col->good].in[k];
-        col->need[k] = ai_Goods[col->good].need[k];
+        col->in[k] = ai_ObjProtos[col->good].in[k];
+        col->need[k] = ai_ObjProtos[col->good].need[k];
         if (col->in[k] != 0) {
           item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->in[k]);
           if (item == 0)
@@ -3589,7 +3589,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
                 min(col->maxAmount, gm_ListAmount(store, item) / col->need[k]);
         }
       }
-      col->maxAmount = ai_Goods[col->good].batch * col->maxAmount;
+      col->maxAmount = ai_ObjProtos[col->good].batch * col->maxAmount;
       item = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, col->good);
       if (item != 0)
         col->stock = gm_ListAmount(store, item);
@@ -4184,7 +4184,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
   int n;
   int uncovered;
   int i;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   AIBLD *bld;
   AIOBJ *o;
   HEEVENT *ev;
@@ -4199,7 +4199,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
     sv_MessageBox((intptr_t)text, uncovered);
     return 0;
   }
-  type = &ai_BTypesPtr[target->type];
+  type = &ai_BldProtos[target->type];
   n = 0;
   bld = ai_PlayerBuilding;
   if (bld == 0)
@@ -4657,14 +4657,14 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
   int slot;
   int id;
   int picked;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   HEEVENT *ev;
 
   goods[0] = 0x1c4;
   goods[1] = 0x1c5;
   goods[2] = 0x1c6;
   store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   if (type->kind == gt_SCHNEIDEREI) {
     goods[0] = 0x2af;
     n = 1;
@@ -8852,15 +8852,15 @@ void ai_SwitchRoom(int index, unsigned room) {
   sv_BorderViewY = 0;
   sb_PlaySample(snd_RoomBank, "RaumWechseln_s", 1, 0x3f, 0x7f, 0, 0);
 }
-/* 0x59e170, whether the building b is open now: its type's class (AIBTYPE.buildingClass) is looked up in
+/* 0x59e170, whether the building b is open now: its type's class (AIBLDPROTO.buildingClass) is looked up in
    ai_OpeningHours; a class without a row is always open, else the game clock's hour must lie in [open, close).
    The row's hours go to *open / *close when they are not null */
 
 int ai_IsBuildingOpen(AIBLD *b, unsigned int *open, unsigned int *close) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int i;
 
-  type = &ai_BTypesPtr[b->type];
+  type = &ai_BldProtos[b->type];
   for (i = 0; ai_OpeningHours[i].buildingClass != 0; i++) {
     if (type->kind == ai_OpeningHours[i].buildingClass) {
       if (open != 0)
@@ -8882,7 +8882,7 @@ int ai_IsBuildingOpen(AIBLD *b, unsigned int *open, unsigned int *close) {
    classes 3 / 5) or already closed (0x2057 / 0x205a), and its hours (0x2058) */
 
 int ai_MayEnterBuilding(AIBLD *b) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int cls;
   unsigned int perm;
   unsigned int open;
@@ -8891,7 +8891,7 @@ int ai_MayEnterBuilding(AIBLD *b) {
   char title[0x80];
   char msg[0x400];
 
-  type = &ai_BTypesPtr[b->type];
+  type = &ai_BldProtos[b->type];
   cls = gm_BuildingClass(b->type);
   perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
   if ((b->marks & AIBLD_FL_DEMOLISH) != 0)
@@ -9253,7 +9253,7 @@ void ai_EnterOwnBuilding(AIBLD *b) {
   int universe;
   AIOBJ *room;
   int cls;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   EVTSCRIPT *ev;
 
   lastEvent = -1;
@@ -9309,7 +9309,7 @@ void ai_EnterOwnBuilding(AIBLD *b) {
     lastEvent = evt_LastId;
     if (b->owner != ai_PlayerId) {
       cls = gm_BuildingClass(b->type);
-      type = &ai_BTypesPtr[b->type];
+      type = &ai_BldProtos[b->type];
       if (cls == 2) {
         if (d3_VecEqual(&d3_pCamera->views[5].pos, &d3_Origin.v, 0.1f) == 0 &&
             d3_VecEqual(&d3_pCamera->views[5].dir, &d3_Origin.v, 0.1f) == 0) {

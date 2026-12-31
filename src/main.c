@@ -3613,14 +3613,14 @@ void main_EndRound(void) {
       b = gm_BuildQuery(1, 4, k);
       while (b != 0) {
         if (gm_BuildingClass(b->type) == 1 || gm_BuildingClass(b->type) == 4 ||
-            gm_BuildingClass(b->type) == 2 || ai_BTypesPtr[b->type].kind == 0x13 ||
-            ai_BTypesPtr[b->type].kind == 4 || ai_BTypesPtr[b->type].kind == 0x10 ||
-            ai_BTypesPtr[b->type].kind == 5 || ai_BTypesPtr[b->type].kind == 9) {
-          if (ai_BTypesPtr[b->type].level == 1)
+            gm_BuildingClass(b->type) == 2 || ai_BldProtos[b->type].kind == 0x13 ||
+            ai_BldProtos[b->type].kind == 4 || ai_BldProtos[b->type].kind == 0x10 ||
+            ai_BldProtos[b->type].kind == 5 || ai_BldProtos[b->type].kind == 9) {
+          if (ai_BldProtos[b->type].level == 1)
             weight += 2;
-          else if (ai_BTypesPtr[b->type].level == 2)
+          else if (ai_BldProtos[b->type].level == 2)
             weight += 4;
-          else if (ai_BTypesPtr[b->type].level == 3)
+          else if (ai_BldProtos[b->type].level == 3)
             weight += 8;
         }
         /* who renovates: the original's master gate (0x47dd90: kinds 2 .. 5) and a foreman (the port's: every machine
@@ -3657,27 +3657,27 @@ void main_EndRound(void) {
       b = gm_BuildQuery(1, 4, k);
       while (b != 0) {
         if (gm_BuildingClass(b->type) == 1 || gm_BuildingClass(b->type) == 4 ||
-            gm_BuildingClass(b->type) == 2 || ai_BTypesPtr[b->type].kind == 0x13 ||
-            ai_BTypesPtr[b->type].kind == 4 || ai_BTypesPtr[b->type].kind == 0x10 ||
-            ai_BTypesPtr[b->type].kind == 5 || ai_BTypesPtr[b->type].kind == 9) {
-          if (ai_BTypesPtr[b->type].level == 1) {
+            gm_BuildingClass(b->type) == 2 || ai_BldProtos[b->type].kind == 0x13 ||
+            ai_BldProtos[b->type].kind == 4 || ai_BldProtos[b->type].kind == 0x10 ||
+            ai_BldProtos[b->type].kind == 5 || ai_BldProtos[b->type].kind == 9) {
+          if (ai_BldProtos[b->type].level == 1) {
             b->budget = value * 2 / weight;
             b->budget = b->budget < 0 ? 0 : b->budget;
-            if (ai_BTypesPtr[b->type].kind == 5)
+            if (ai_BldProtos[b->type].kind == 5)
               b->budget = b->budget < 192000 ? b->budget : 192000;
             else
               b->budget = b->budget < 64000 ? b->budget : 64000;
-          } else if (ai_BTypesPtr[b->type].level == 2) {
+          } else if (ai_BldProtos[b->type].level == 2) {
             b->budget = value * 4 / weight;
             b->budget = b->budget < 0 ? 0 : b->budget;
-            if (ai_BTypesPtr[b->type].kind == 5)
+            if (ai_BldProtos[b->type].kind == 5)
               b->budget = b->budget < 320000 ? b->budget : 320000;
             else
               b->budget = b->budget < 128000 ? b->budget : 128000;
-          } else if (ai_BTypesPtr[b->type].level == 3) {
+          } else if (ai_BldProtos[b->type].level == 3) {
             b->budget = value * 8 / weight;
             b->budget = b->budget < 0 ? 0 : b->budget;
-            if (ai_BTypesPtr[b->type].kind == 5)
+            if (ai_BldProtos[b->type].kind == 5)
               b->budget = b->budget < 640000 ? b->budget : 640000;
             else
               b->budget = b->budget < 256000 ? b->budget : 256000;
@@ -4103,7 +4103,7 @@ void main_SettleRound(unsigned short pl) {
   {
     for (n = 0; n < 0x100; n++, c++) {
       if (c->type != 0 && c->owner == pl) {
-        AIBTYPE *bt = &ai_BTypesPtr[c->type];
+        AIBLDPROTO *bt = &ai_BldProtos[c->type];
         char kind;
 
         c->roundInterest = 0;
@@ -4150,7 +4150,7 @@ void main_SettleRound(unsigned short pl) {
             AICHAR *m = gm_FindCharacterByMaster(c);
 
             if (m == 0) {
-              cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BTypesPtr[c->type].jobs[0]);
+              cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BldProtos[c->type].jobs[0]);
             } else if ((m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
               AIWORKSET ws;
 
@@ -4233,7 +4233,7 @@ void main_SettleRound(unsigned short pl) {
   while (p != 0) {
     if (p->owner == pl) {
       ps = &ai_Chars[p->owner];
-      if (ai_BTypesPtr[p->type].kind == 0x1e) {
+      if (ai_BldProtos[p->type].kind == 0x1e) {
         AICHAR *r = ahm_OwnerChar(p);
 
         if (r != 0) {
@@ -4406,7 +4406,7 @@ void main_BeginPlayerRound(void) {
   int sv = snd_AmbientOn;
   int i, w;
   AIBLD *b;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GMDATE date;
   char buf[256];
 
@@ -4451,13 +4451,13 @@ void main_BeginPlayerRound(void) {
   }
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    bt = &ai_BTypesPtr[b->type];
+    bt = &ai_BldProtos[b->type];
     if (b->type == 0x1e) {
       i = init_BuildingSceneUniverse(b);
       if (i != -1) {
         int scene = d3_CurrentScene;
 
-        d3if_SelectScene(init_BuildingUniverse[ai_BTypesPtr[b->type].kind], 1);
+        d3if_SelectScene(init_BuildingUniverse[ai_BldProtos[b->type].kind], 1);
         d3_InflateScene(3);
         veg_GrowPlants(veg_Plants(b));
         d3_DeflateScene(3);

@@ -21,7 +21,7 @@
    sum was 0x6e8608 and the test read an unrelated bit. */
 
 #define AI_REPAIR_KINDS                                                        \
-  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBTYPE.kind) */
+  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBLDPROTO.kind) */
 
 #include "hst.h"
 #include "poker.h"
@@ -612,10 +612,10 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
   if (s1->kind != 5)
     return 0;
   k = s1->ref;
-  if (ai_BTypesPtr[k].kind == gt_WOHNUNG) {
+  if (ai_BldProtos[k].kind == gt_WOHNUNG) {
     h = p->residence;
-    if (h != 0 && ai_BTypesPtr[h->type].level >= ai_BTypesPtr[k].level &&
-        ai_BTypesPtr[h->type].kind == gt_WOHNUNG)
+    if (h != 0 && ai_BldProtos[h->type].level >= ai_BldProtos[k].level &&
+        ai_BldProtos[h->type].kind == gt_WOHNUNG)
       return 0;
     if (k == 4) {
       r = ord_DispatchOrder(1, p, &q);
@@ -667,7 +667,7 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   memset(&m, 0, sizeof(m));
   plot = s2->plot;
   strcpy(name, "gb_");
-  strcat(name, ai_BTypesPtr[s1->ref].name);
+  strcat(name, ai_BldProtos[s1->ref].name);
   strupr(name + 2);
   ok = 0;
   alt = 0;
@@ -688,7 +688,7 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   }
   if (!ok) {
     sprintf(name, "amt_ExecGebaeudeBauen(): Keine Group f\xfcr %s gefunden",
-            ai_BTypesPtr[s1->ref].name);
+            ai_BldProtos[s1->ref].name);
     return 0;
   }
   m.to = p->netId;
@@ -709,18 +709,18 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
    *item gets the good, *obj the cart's id (-1 for none) */
 
 int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AIOBJ *o, *cart;
   AIOBJ *list;
   int n, i, found;
-  AIGOOD *g;
+  AIOBJPROTO *g;
 
   (void)f;
   list = AI_BLD_OBJECTS(b);
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   cart = 0;
   for (i = 0; i < t->objCount; i++) {
-    g = &ai_Goods[t->treeObjects[i] & 0x7fff];
+    g = &ai_ObjProtos[t->treeObjects[i] & 0x7fff];
     if (g->type == '!')
       continue;
     if (g->type == 2 || g->type == 6) {
@@ -790,7 +790,7 @@ void ai_FindWantedItems(AICHAR *p, int n, G9REC *rec, int *st) {
   st[2] = 0;
   st[0] = 0;
   for (e = p->inventory; e != 0; e = AI_OBJ_LINKS(e)->next) {
-    if (ai_Goods[e->proto].type == 9)
+    if (ai_ObjProtos[e->proto].type == 9)
       continue;
     st[0]++;
     for (i = 0; i < n; i++) {

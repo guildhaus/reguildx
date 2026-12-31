@@ -14,7 +14,7 @@ parameters only (fields need a human: `closure.py cand` lists them, `deny.txt` k
 
 The spaces and their names (all the game's own spellings; `he` the event types, below): `ob` the object prototypes (Data/A_Obj.dat, "ob_" +
 the record name), `gb` the building types (Data/A_Geb.dat, "gb_" + the record name), `gt` the building classes
-(AIBTYPE.kind; the gt_ list of Resources/textbin_german.bin's Text_D_Gebaeude.res, gt_KONTOR / gt_STATUE ours).
+(AIBLDPROTO.kind; the gt_ list of Resources/textbin_german.bin's Text_D_Gebaeude.res, gt_KONTOR / gt_STATUE ours).
 The query functions' argument grammar (which criteria take a value) is QUERIES in scan.py, read from their
 switches: gm_Query (0 1 3 4), gm_BuildQuery (0 .. 5).
 
@@ -33,7 +33,7 @@ when the value is a multiple of the element size.
     uv run --no-project --with libclang python tools/names/sizes.py <root> sizes.json
 
 The rule: every `sizeof(var)` / `sizeof(T)` form and every multiple whose element is a struct
-(`0x100 * sizeof(AIBLD)`, `0x5008 * sizeof(AIOBJ)`, `0x58 * sizeof(AIBTYPE)`, ...) is written so, with the typedef
+(`0x100 * sizeof(AIBLD)`, `0x5008 * sizeof(AIOBJ)`, `0x58 * sizeof(AIBLDPROTO)`, ...) is written so, with the typedef
 names for clang's `struct X`; multiples of plain types (`0x8000 * sizeof(short)`) and forms longer than 48
 characters stay literals. sizeof is unsigned, but every site is a constant call argument: the images stay equal.
 
@@ -60,7 +60,7 @@ Note: libclang's offsets are byte offsets; the tools decode the sources as latin
 scan.py also takes character literals ('G', '!', ' '): the decompiler printed some ids as characters
 (`bl->type == 'G'` is gb_KONTOR, `bt->kind != '!'` gt_STATUE, ai_FindItemGroup's `c == ' '` gb_MINE). They are named
 only where they reach a vetted sink, like any literal. Left as characters, for want of names in the data: the good
-type '%' (AIGOOD.type), the job kind '(' and the character action '-' (walk, CHACTION.type).
+type '%' (AIOBJPROTO.type), the job kind '(' and the character action '-' (walk, CHACTION.type).
 
 ## he: the event types
 

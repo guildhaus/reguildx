@@ -640,7 +640,7 @@ int ai_TokenCityTreasury(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   if (o == 0)
     return 0;
   for (o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); o != 0; o = gm_QueryNext()) {
-    if (ai_Goods[o->proto].type == 9) {
+    if (ai_ObjProtos[o->proto].type == 9) {
       v = o->count;
       break;
     }
@@ -1127,7 +1127,7 @@ int ai_CommandCityTreasury(HSTLIST *row, int slot, char *fmt) {
       if (o == 0)
         return 0;
       for (g = gm_Query(AI_OBJ_LINKS(o)->list, 1, 5); g != 0; g = gm_QueryNext()) {
-        if (ai_Goods[g->proto].type == 9)
+        if (ai_ObjProtos[g->proto].type == 9)
           break;
       }
       if (g == 0)
@@ -1664,7 +1664,7 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
     case 1:
       for (i = 0; i < 0x55; i++) {
         p = &gm_Markets[ai_TownSlot].goods[i];
-        if (p->item != 0 && p->traded != 0 && ai_Goods[p->item].type == 8) {
+        if (p->item != 0 && p->traded != 0 && ai_ObjProtos[p->item].type == 8) {
           e = *p;
           e.currentDemand = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
@@ -1675,7 +1675,7 @@ int ai_CommandDemand(HSTLIST *row, int slot, char *fmt) {
     case 2:
       for (i = 0; i < 0x55; i++) {
         p = &gm_Markets[ai_TownSlot].goods[i];
-        if (p->item != 0 && p->traded != 0 && ai_Goods[p->item].type == 0x20) {
+        if (p->item != 0 && p->traded != 0 && ai_ObjProtos[p->item].type == 0x20) {
           e = *p;
           e.currentDemand = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);

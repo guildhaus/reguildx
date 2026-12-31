@@ -43,7 +43,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 

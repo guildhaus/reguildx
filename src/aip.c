@@ -1308,7 +1308,7 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
 
   for (bld = gm_BuildQuery(2, 4, p->id, 5, gt_WIRTSHAUS); bld != 0;
        bld = gm_BuildNext()) {
-    if (ai_BTypesPtr[bld->type].level > 1 &&
+    if (ai_BldProtos[bld->type].level > 1 &&
         (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
         (o2 = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
         he_FindEvent(2, 0, HE_DUNKLE_ECKE, 3, bld->id) == 0) {
@@ -1369,7 +1369,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
     if (bld != 0) {
       do {
         if (bld->owner != 0xffff && bld->owner != p->id &&
-            ai_BTypesPtr[bld->type].level > 1 &&
+            ai_BldProtos[bld->type].level > 1 &&
             (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
             (o = gm_Query(AI_OBJ_LINKS(o)->list, 1, 0, ob_DUNKLE_ECKE)) != 0) {
           shops[n].bld = bld;
@@ -1487,7 +1487,7 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
     return 0;
   b = ai_Buildings;
   for (i = 0x100; i != 0; i--) {
-    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
+    if (b->type != 0 && b->owner == p->id && ai_BldProtos[b->type].kind == gt_ZIGEUNERLAGER &&
         gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_AELTESTENHAUT) != 0) {
       if (best == 0) {
         best = b;
@@ -1598,7 +1598,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     return 0;
   b = ai_Buildings;
   for (i = 0x100; i != 0; i--) {
-    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
+    if (b->type != 0 && b->owner == p->id && ai_BldProtos[b->type].kind == gt_ZIGEUNERLAGER &&
         gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_WAHRSAGERWAGEN) != 0) {
       if (best == 0) {
         best = b;
@@ -1666,7 +1666,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   int v, k, n, i;
   int r;
   AIBLD *b, *best;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
 
   (void)o2;
   v = gm_TitleJob(p->id, 0xe);
@@ -1677,7 +1677,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     b = ai_Buildings;
     for (i = 0x100; i != 0; i--) {
       if (b->type != 0 && b->owner == p->id) {
-        bt = &ai_BTypesPtr[b->type];
+        bt = &ai_BldProtos[b->type];
         if (bt->kind == gt_ZIGEUNERLAGER && gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_ZIRKUSZELT) != 0 &&
             ai_FindTheaterPlay(b) == 0) {
           if (best == 0) {
@@ -1758,7 +1758,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     return 0;
   b = ai_Buildings;
   for (i = 0; i < 0x100; i++, b++) {
-    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
+    if (b->type != 0 && b->owner == p->id && ai_BldProtos[b->type].kind == gt_ZIGEUNERLAGER &&
         gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_AELTESTENWAGEN) != 0) {
       flags = PARTNER_FLAGS_ANY;
       if (ai_PickPartnerChain(p, 1, (int *)&flags, 0.0f,

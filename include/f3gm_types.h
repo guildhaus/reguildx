@@ -36,7 +36,7 @@ typedef struct
 
 #include "ai_types.h"
 
-#include "ai_bld.h" /* AIBTYPE (ai_BTypes) */
+#include "ai_bld.h" /* AIBLDPROTO (ai_BTypes) */
 
 /* an event of the kind 0x23 (he_FindEvent(1, 0, 0x23)) as gm_BuildingEvents / gm_CreditEvents read it */
 

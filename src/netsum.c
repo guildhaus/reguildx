@@ -212,7 +212,7 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
   ns_Int(r, "count", o->count);
   ns_Uint(r, "fill", o->fill);
   ns_Hex(r, "flags13", (unsigned char)o->flags);
-  if (ai_Goods != 0 && ai_Goods[o->proto].type == AI_GOODS_CART) {
+  if (ai_ObjProtos != 0 && ai_ObjProtos[o->proto].type == AI_GOODS_CART) {
     /* a cart: its data holds pointers (job24, route) */
     ns_Int(r, "cartBld", o->cart.buildingId);
     ns_Hex(r, "flags20", (unsigned char)o->cart.flags);
@@ -294,7 +294,7 @@ static void ns_CollectWorth(void) {
     ns_Equip[i] = ns_Stall[i] = -1;
   for (i = 0; i < AI_MAX_CHARS; i++)
     ns_Worths[i] = ns_Cash[i] = -1;
-  if (ai_Goods == 0)
+  if (ai_ObjProtos == 0)
     return;
   gm_SaveQueries(&q);
   for (i = 0; i < AI_MAX_CHARS; i++) {
@@ -522,7 +522,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   case gb_SCHLOSS:
     break;
   default:
-    if (ai_BTypesPtr[b->type].kind == gt_GELDLEIHE) {
+    if (ai_BldProtos[b->type].kind == gt_GELDLEIHE) {
       /* a bank's credit offers (0x71) are the interface's, drawn outside the simulation for its machine's player
          (f3gmt.c gm_GetCreditOffers) */
       ns_Ints(r, "data", words, 3);
@@ -723,10 +723,10 @@ static void ns_CollectCarts(void) {
   int i;
 
   ns_NCarts = 0;
-  if (ai_Goods == 0)
+  if (ai_ObjProtos == 0)
     return;
   for (i = 0; i < AI_MAX_OBJECTS && ns_NCarts < NS_MAX_CARTS; i++)
-    if (ai_Objects[i].proto != 0 && ai_Goods[ai_Objects[i].proto].type == AI_GOODS_CART &&
+    if (ai_Objects[i].proto != 0 && ai_ObjProtos[ai_Objects[i].proto].type == AI_GOODS_CART &&
         AI_OBJ_VIEW(&ai_Objects[i])->sceneObj != 0)
       ns_Carts[ns_NCarts++] = &ai_Objects[i];
   qsort(ns_Carts, ns_NCarts, sizeof(ns_Carts[0]), ns_CartOrder);

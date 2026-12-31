@@ -17,7 +17,7 @@
    sum was 0x6e8608 and the test read an unrelated bit. */
 
 #define AI_REPAIR_KINDS                                                        \
-  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBTYPE.kind) */
+  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBLDPROTO.kind) */
 
 #include "hst.h"
 #include "poker.h"
@@ -100,7 +100,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
       !he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id)) {
     if (bld) {
       t = bld->type;
-      if ((unsigned char)ai_BTypesPtr[t].level >= 3)
+      if ((unsigned char)ai_BldProtos[t].level >= 3)
         return 0;
       if (he_BuildingMarks(bld, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
         return 0;
@@ -651,7 +651,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id))
     return 0;
   if (bl) {
-    if ((unsigned char)ai_BTypesPtr[bl->type].level >= 3 || he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
+    if ((unsigned char)ai_BldProtos[bl->type].level >= 3 || he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
       return 0;
     t = bl->type + 1;
     L.s2.ref = t;

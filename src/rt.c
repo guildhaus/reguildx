@@ -209,7 +209,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
   int ret;
   AIOBJ *store;
   int objs[10];
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   int w;
   AIOBJ *item;
   int n;
@@ -218,7 +218,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
 
   (void)x;
   ret = def;
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   w = d2_OpenForm(0, 0, "misc\\routing_choose_good_enhanced");
   d2_CentreViewWindows(w);
   d2_SetForm(w, 4);
@@ -535,7 +535,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   int *selc;
   AIBLD *bld;
   AIOBJ *cart;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   int w;
   int v2;
   int btns[8];
@@ -566,7 +566,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   if (cart == 0 || bld == 0)
     return;
   d2_EnableViewObjects(win->view, 0);
-  t = &ai_BTypesPtr[bld->type];
+  t = &ai_BldProtos[bld->type];
   w = d2_OpenForm(0, 0, "misc/routing_edit_point");
   d2_CentreViewWindows(w);
   v2 = d2_GetViewWin(w, 2);

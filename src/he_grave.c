@@ -76,7 +76,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x20a0 /* the two partner masks of he_FillWalkSlot's ai_FindPartnersRandomWalk (bits not read yet) */
 #define HE_WALK_PARTNERS2 0x402c20
 #define HE_WALK_BUILDINGS                                                      \
-  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
+  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BldProtos kind k; he_StepWalk tests the same mask) */
 
 #include "ls.h"
 #include "f3init.h"
@@ -104,7 +104,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "ai_bld.h"
 #include "f3gm_carry.h"
 #include "ai_char.h"
-#include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
+#include "f3gm_types.h" /* AIOBJPROTO / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
 #include "ch.h"
 #include "am_types.h"
@@ -549,7 +549,7 @@ void he_RunDecay(HEEVENT *e) {
   HEEVENT *d = e;
   AICHAR *agent, *victim, *per;
   AIBLD *bld;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   float chance;
   int told;
   int age;
@@ -601,7 +601,7 @@ void he_RunDecay(HEEVENT *e) {
     if (victim != 0) {
       if (util_RandomF() + chance > 1.0) {
         bld = agent->workplace;
-        bt = &ai_BTypesPtr[bld->type];
+        bt = &ai_BldProtos[bld->type];
         d->decay.aged = 1;
         age = util_Random(3) + bt->level * 2 + bld->condition / 50;
         he_SetLifeByAge(victim, age);
@@ -960,7 +960,7 @@ void he_RunMasterWork(HEEVENT *e) {
   int season, hour, i, n, cnt, busy, minutes;
   float rate, step;
   AICHAR *w, *master;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIBLD *bld;
   AIOBJ *store;
 
@@ -994,7 +994,7 @@ void he_RunMasterWork(HEEVENT *e) {
     e->stage = -1;
   bld = gm_BuildQuery(1, 1, e->fromId);
   if (bld != 0) {
-    bt = &ai_BTypesPtr[bld->type];
+    bt = &ai_BldProtos[bld->type];
     store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
       e->stage = -1;
@@ -1481,7 +1481,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
   D3VECTOR4 pos, at, d;
   unsigned int lo, hi;
   int i, n, v, mode;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIBLD *rec;
   AICHAR *owner, *ch;
   D3OBJECT *o;
@@ -1501,7 +1501,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
   for (n = 0; n < 0x100; n++) {
     rec = &ai_Buildings[n];
     lo = 0;
-    bt = &ai_BTypesPtr[rec->type];
+    bt = &ai_BldProtos[rec->type];
     hi = 0;
     if ((unsigned char)bt->kind > 0x1f)
       hi = 1 << ((unsigned char)bt->kind - 0x20);
@@ -1673,7 +1673,7 @@ void he_AnswerGraveLease(struct HEEVENT *ev); /* 0x5728d0 */
 void he_ExamCancelled(struct HEEVENT *ev);    /* 0x5729c0 */
 
 /* 0x5728d0, the answer of the grave lease offer event 0x92 (the run handler 0x572a50 calls it with the event): when
-   the building (graveLease.building) is a graveyard (ai_BTypesPtr kind 0x1d), it extends the lease of the character
+   the building (graveLease.building) is a graveyard (ai_BldProtos kind 0x1d), it extends the lease of the character
    (+0xc) on it (gv_OrderExtendGrave with the lease's size, entry, years and price); when that character is not the
    building's owner and its kind is 6 / 7, the owner is told (ai_ShowGraveOrderExtended with the size's sale share of
    the price). The port's: the extension applies in place, as he_RunGraveLease runs in the events' region */
@@ -1684,7 +1684,7 @@ void he_AnswerGraveLease(HEEVENT *e) {
   int n;
 
   bld = gm_BuildQuery(1, 1, l->graveLease.building);
-  if (bld == 0 || ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (bld == 0 || ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return;
   per = gm_FindChar(e->charNetId);
   if (per == 0)
@@ -1708,7 +1708,7 @@ void he_ExamCancelled(HEEVENT *e) {
   AIBLD *bld = gm_BuildQuery(1, 1, e->graveLease.building);
   AICHAR *per;
 
-  if (bld == 0 || ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (bld == 0 || ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return;
   gv_OrderSetGraveHolder(0, bld, e->graveLease.size, e->graveLease.entry);
   per = gm_FindChar(e->charNetId);

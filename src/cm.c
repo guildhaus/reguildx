@@ -3018,7 +3018,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       q = &z->inventory;
       r2 = z;
     }
-    if (ai_Goods[m->sell.item].type == 0x1d)
+    if (ai_ObjProtos[m->sell.item].type == 0x1d)
       o2 = 0;
     else
       o2 = gm_Query(*q, 1, 0, m->sell.item);
@@ -3044,7 +3044,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (m->sell.seller != -1) {
     o->count -= m->sell.count;
     if (o->count <= 0) {
-      if (ai_Goods[m->sell.item].type != 2 && ai_Goods[m->sell.item].type != 6)
+      if (ai_ObjProtos[m->sell.item].type != 2 && ai_ObjProtos[m->sell.item].type != 6)
         gm_RemoveObject(p, m->sell.item);
       else if (x1 != 0)
         gm_RemoveObjectFromBuilding(x1, m->sell.item);
@@ -3065,8 +3065,8 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (m->sell.buyer != -1) {
     if (o2 != 0) {
       o2->count += m->sell.count;
-    } else if (ai_Goods[m->sell.item].type == 2 ||
-               ai_Goods[m->sell.item].type == 6) {
+    } else if (ai_ObjProtos[m->sell.item].type == 2 ||
+               ai_ObjProtos[m->sell.item].type == 6) {
       if (x2 != 0) {
         o2 = gm_AllocRaum(x2, m->sell.item);
         if (o2 == 0)
@@ -3074,7 +3074,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       } else
         return 1;
     } else {
-      AIGOOD *gd;
+      AIOBJPROTO *gd;
 
       o2 = gm_CreateObject(m->sell.buyer, m->sell.item, m->sell.count);
       if (o2 == 0)
@@ -3085,7 +3085,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
         cm_LastObjectId = o2->objId;
         goto price;
       }
-      gd = &ai_Goods[m->sell.item];
+      gd = &ai_ObjProtos[m->sell.item];
       o2->count++;
       if ((gd->type == 0x17 || gd->type == 0x25) &&
           (y2->proto == ob_LAGERFLAECHE || y2->proto == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
@@ -3134,15 +3134,15 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c78c0, handler of type 0x12: the workshop object y (kind 0x2a / 0x116, its building's owner r) makes up to
-   m->make.runs runs of the item: as many as each input (AIGOOD.in, AIGOOD.need of it per run) in y's list and the
-   room for the output allow (state kind 8: none); the inputs leave y's list (an emptied one is removed), the
+   m->make.runs runs of the item: as many as each input (AIOBJPROTO.in, AIOBJPROTO.need of it per run) in y's list and
+   the room for the output allow (state kind 8: none); the inputs leave y's list (an emptied one is removed), the
    output joins it (a new object: kind 6 of the state when that fails; one
    more in a store 0x2a; reserve AI_GOODS_RESERVE_QUARTERS for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7);
    its price value goes to the building's round sum and the owner's AIPLAYERREC.madeValue */
 
 int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIOBJ *y;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int n;
   AICHAR *r;
   unsigned short *pp;
@@ -3159,7 +3159,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   r = gm_ObjectBuildingOwner(y);
   if (r == 0)
     return 1;
-  g = &ai_Goods[m->make.item];
+  g = &ai_ObjProtos[m->make.item];
   n = m->make.runs;
   pp = g->need;
   for (i = 4; i != 0; i--, pp++) {
@@ -4376,7 +4376,7 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
       o = veg_FindPlantAt(veg_Plants(b), m->plant.x, m->plant.z);
       if (o != 0 && o->fallId == m->plant.fallId) {
         d3if_SelectScene(
-            init_BuildingUniverse[(unsigned char)ai_BTypesPtr[b->type].kind], 1);
+            init_BuildingUniverse[(unsigned char)ai_BldProtos[b->type].kind], 1);
         d3if_Delete(*veg_Model(o));
         *veg_Model(o) = 0;
         veg_LoadModel(o, 0);
@@ -4392,7 +4392,7 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
     }
     if (fits != 0) {
       d3if_SelectScene(
-          init_BuildingUniverse[(unsigned char)ai_BTypesPtr[b->type].kind], 1);
+          init_BuildingUniverse[(unsigned char)ai_BldProtos[b->type].kind], 1);
       o = veg_SetPlant(veg_Plants(b), m->plant.x, m->plant.z, m->plant.type,
                        m->plant.fall);
       d3if_SelectScene(save, 1);
@@ -4681,7 +4681,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   CHACTION *r;
   D3SM *hm;
   int save, scene, k, i;
-  AIGOOD *g;
+  AIOBJPROTO *g;
 
   cb = 0;
   o = 0;
@@ -4745,7 +4745,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     if (p->scriptGroup != -1) {
       q = gm_Query(AI_BLD_OBJECTS(cb), 1, 1, p->scriptGroup);
       if (q != 0 && q->proto != ob_AUSSEN_RAUM) {
-        g = &ai_Goods[q->proto];
+        g = &ai_ObjProtos[q->proto];
         sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
         q2 = gm_Query(AI_BLD_OBJECTS(cb), 1, 0, ob_AUSSEN_RAUM);
         k = init_BuildingSceneUniverse(cb);
@@ -4902,7 +4902,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         }
       } else {
         i = init_ObjectSceneUniverse(q);
-        g = &ai_Goods[q->proto];
+        g = &ai_ObjProtos[q->proto];
         sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
         if (cb != 0) {
           r = ch_UseGate(p, "dummy_EINGANG", gate, i, cb->id, q->objId);
@@ -4930,7 +4930,7 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   CHARACTER *p;
   AIBLD *b;
   AIOBJ *q, *r;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int k;
 
   sprintf(buf, "sp_%i", m->gate.charId);
@@ -4947,11 +4947,11 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
     k = init_BuildingSceneUniverse(b);
     sprintf(gate2, "dummy_gate_ob_AUSSEN_RAUM");
   } else {
-    g = &ai_Goods[q->proto];
+    g = &ai_ObjProtos[q->proto];
     k = init_ObjectSceneUniverse(q);
     sprintf(gate2, "dummy_gate_ob_%s", strupr(g->name));
   }
-  g = &ai_Goods[r->proto];
+  g = &ai_ObjProtos[r->proto];
   sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
   if (k >= 0)
     ch_UseGate(p, gate, gate2, k, b->id, q->objId);
@@ -5008,7 +5008,7 @@ int cm_ExOwnership(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4cab40, handler of message 0x39 (cm_SendBoss): the building bldId becomes the home (residence) of the character
-   charId (-1: none); a home building (AIBTYPE.kind 1) counts its residents up to the capacity of its ord kind record
+   charId (-1: none); a home building (AIBLDPROTO.kind 1) counts its residents up to the capacity of its ord kind record
    (fails when full), the former home counts one down */
 int cm_ExSetHome(G17MSG *m, G17STAT *s) {
   ORDKIND kind;
@@ -5021,7 +5021,7 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
   c = gm_FindChar(m->home.charId);
   if (c == 0 && m->home.charId != -1)
     return 1;
-  if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG) {
+  if (ai_BldProtos[b->type].kind == gt_PERSONALWOHNUNG) {
     ord_GetKindRecord(b->type, &kind);
     if (b->residents >= kind.residents)
       return 1;
@@ -5029,7 +5029,7 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
   }
   o = c->residence;
   if (o != 0) {
-    if (ai_BTypesPtr[o->type].kind == gt_PERSONALWOHNUNG && o->residents > 0)
+    if (ai_BldProtos[o->type].kind == gt_PERSONALWOHNUNG && o->residents > 0)
       o->residents--;
   }
   c->residence = b;
@@ -5053,7 +5053,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   D3VECTOR rot;
   D3VECTOR dir;
   AIBLD *b;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   D3OBJECT *o;
   EVTSCRIPT *sc;
   int i, save, season, size;
@@ -5061,7 +5061,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   b = gm_BuildQuery(1, 1, m->upgrade.bldId);
   if (b == 0)
     return 1;
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   if (t->level >= t->maxLevel) {
     err_Message("cm_ExSetGebUpgrade(): already highest level");
     return 1;
@@ -5073,7 +5073,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   if (t->kind == gt_FRIEDHOF)
     gv_GrowGraveyard(b);
   strcpy(name, "gb_");
-  strcat(name, ai_BTypesPtr[b->type].name);
+  strcat(name, ai_BldProtos[b->type].name);
   strupr(name + 2);
   for (i = 0; i < 4; i++) {
     if (t->kind == gt_STATUE) {
@@ -5668,7 +5668,7 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
     char name[MAX_PATH];
 
     strcpy(name, "gb_");
-    strcat(name, ai_BTypesPtr[b->type].name);
+    strcat(name, ai_BldProtos[b->type].name);
     strupr(name + 2);
     for (i = 0; i < 4; i++) {
       if (i != 0)

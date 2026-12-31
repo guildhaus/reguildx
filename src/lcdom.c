@@ -47,7 +47,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652, the CRT's sprintf */
 
@@ -334,18 +334,18 @@ void ai_CreatePersonnelRow(int x, int y, G9DOMIZILROW *row) {
 }
 /* 0x5aa1f0, fills the personnel book row row with the worker ch (700 B): the worker's portrait (+0x18c) as the
    icon, its name in the first text control, the opinion slider; a worker without a job (professionTitle 0) gets the
-   status line by its staff kind against the building type's two (AIBTYPE.apprenticeKind / journeymanKind): with v174
+   status line by its staff kind against the building type's two (AIBLDPROTO.apprenticeKind / journeymanKind): with v174
    the texts 0x1a39 / 0x1a3a after it ("Lehrlingsjahre" / "Gesellenjahre"), else 0x1a3b / 0x1a3c ("Lehrling" /
    "Geselle"); with bars the skills [3] / [2] as value bars; the slider
    shows the worker's opinion of the player (gm_Opinion, -128 .. 127 as 0 .. 100) */
 
 void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
   char text[128];
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int v;
   double f;
 
-  bt = &ai_BTypesPtr[ch->workplace->type];
+  bt = &ai_BldProtos[ch->workplace->type];
   d2_SetForm(row->view, 3);
   row->icon = d2_WinOpenPic(row->x + 2, row->y, gm_Portrait(ch), d2_LastWindow);
   io_CharacterName(ch->id, 1, 1, text);
@@ -605,7 +605,7 @@ void lc_PromoteWorker(AIBLD *bld, AICHAR *c) {
    the wage slider (AIBLD.wageRate AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX), the workers' treatment list (AIBLD.treatment, the texts 0x1a2e ..
    0x1a32; not for the guild classes), the bonus button 0x1a20 and, but for the classes 5 / 9, the master's row
    (the text 0x1a2d above it); pages 2 .. 4 hold up to 12 worker rows, two columns and two rows a page, as many as
-   the type has places (AIBTYPE.staffPlaces0 + staffPlaces1), all of them in one radio group. Then the cart list
+   the type has places (AIBLDPROTO.staffPlaces0 + staffPlaces1), all of them in one radio group. Then the cart list
    (ai_ShowBldCarts) and the frame pump (sv_RunFrame, this, 0x677c7): every frame the carts, the book and its
    keys (right / left turn the page); on page 1 a changed wage is sent as the field 0x3d, the balance line 0x1a2c
    is printed and the master's row follows the building's master (gm_FindCharacterByMaster). A click on a row
@@ -625,7 +625,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   int sel;
   int fireButton;
   int promoteButton;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int hireButton;
   AICHAR *master;
   int n;
@@ -679,7 +679,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   sel = -1;
   radio = -1;
   slot = -1;
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_STADTWACHE && bt->kind != gt_RAEUBERLAGER)
     book = sv_OpenBook(model, "Buch", 4, "Buch\\Personalbuch_1",
                        "Buch\\Personalbuch_2", "Buch\\Personalbuch_3",
@@ -899,7 +899,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
                   txt_Format(
                       text1,
                       TXT_MN_MEISTERBRIEF_INFORMATION_INSERAT_RUECKMELDUNG,
-                      ai_BTypesPtr[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
+                      ai_BldProtos[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
                   sv_MessageBox((intptr_t)text1, 0);
                 }
                 for (k = 0; k < 3; k++) {
@@ -1113,7 +1113,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   int hireButton;
   int halfW;
   int promoteButton;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int radio;
   int nWorkers;
   int halfH;
@@ -1152,7 +1152,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
   promoteButton = -1;
   sel = -1;
   radio = -1;
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   book = sv_OpenBook(model, "Buch", 4, "Buch\\Soeldnerbuch_1",
                      "Buch\\Personalbuch_2", "Buch\\Personalbuch_3",
                      "Buch\\Personalbuch_4");
@@ -1502,7 +1502,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
   int halfW;
   int radio;
   int fireMasterButton;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int nWorkers;
   int hireMasterButton;
   int bonusButton;
@@ -1544,7 +1544,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
   radio = -1;
   fireMasterButton = -1;
   hireMasterButton = -1;
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   book = sv_OpenBook(model, "Buch", 4, "Buch\\Soeldnerbuch_1",
                      "Buch\\Personalbuch_2", "Buch\\Personalbuch_3",
                      "Buch\\Personalbuch_4");
@@ -1728,7 +1728,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
             cm_SendLongMessage(&msg);
             txt_Format(text1,
                        TXT_MN_MEISTERBRIEF_INFORMATION_INSERAT_RUECKMELDUNG,
-                       ai_BTypesPtr[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
+                       ai_BldProtos[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
             sv_MessageBox((intptr_t)text1, 0);
           }
         }
@@ -2148,7 +2148,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
   float total;
   float price;
   AIOBJ *lager;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   char text[256];
   LCPRODSLOT *slot;
   int n;
@@ -2158,7 +2158,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
   lager = 0;
   bt = 0;
   if (bld != 0)
-    bt = &ai_BTypesPtr[bld->type];
+    bt = &ai_BldProtos[bld->type];
   if (source == 0) {
     lager = gm_Query(0, 2, 7, 1, lagerId);
     if (lager == 0) {
@@ -2303,12 +2303,12 @@ void ai_TransportGoodsTotal(AIBLD *bld, float negotiation, int mode) {
   int i;
   float price;
   int owner;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   float sum;
 
   (void)negotiation;
   sum = 0.0f;
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   if (bld->type == gb_KONTOR)
     owner = bld->townSlot;
   else
@@ -2404,7 +2404,7 @@ typedef struct
 int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIOBJ *stall = 0;
   AIOBJ *marketObj = 0;
-  const AIGOOD *goodsRec = 0;
+  const AIOBJPROTO *goodsRec = 0;
   AIBLD *src = bld;
   AIOBJ *picked = 0;
   int slotX[3][3] = {{0x51, 0, 0}, {0x30, 0x71, 0}, {0x11, 0x52, 0x93}};
@@ -2423,7 +2423,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIBLD *b = bld;
   unsigned int mode8 = mode & 8;
   unsigned int mode1;
-  AIBTYPE *bt, *ht;
+  AIBLDPROTO *bt, *ht;
   AIBLD *home;
   AIBLD *dest;
   AIOBJ *cart;
@@ -2471,7 +2471,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     b = ai_MarketBuilding();
   }
   lc_Settings.escort = 0;
-  bt = &ai_BTypesPtr[b->type];
+  bt = &ai_BldProtos[b->type];
   if (sv_PanelShown != 0) {
     mode1 = mode & 1;
     if (mode1) {
@@ -2497,7 +2497,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     }
   }
   if (stall != 0)
-    goodsRec = &ai_Goods[stall->proto];
+    goodsRec = &ai_ObjProtos[stall->proto];
   for (i = 0; i < 16; i++) {
     rows[i].pic = -1;
     rows[i].win = -1;
@@ -3327,7 +3327,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             if (home == 0)
               snd_PlayFavourComment();
             else {
-              ht = &ai_BTypesPtr[home->type];
+              ht = &ai_BldProtos[home->type];
               if (ht->kind != gt_DOMIZIL && ht->kind != gt_FRIEDHOF)
                 snd_PlayFavourComment();
             }
@@ -3352,7 +3352,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
             if (home == 0)
               snd_PlayFavourComment();
             else {
-              ht = &ai_BTypesPtr[home->type];
+              ht = &ai_BldProtos[home->type];
               if (ht->kind != gt_DOMIZIL && ht->kind != gt_FRIEDHOF)
                 snd_PlayFavourComment();
             }
@@ -3609,12 +3609,12 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
   int win;
   int pop;
   int txt;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
 
   r = 0;
   second = -1;
   first = -1;
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   win = d2_OpenForm(0, 0, "Handel\\Handel_Lager_Neuer_Slot");
   d2_CentreViewWindows(win);
   io_PrintText(TXT_M_HANDEL_LAGEROPTIONEN_MB_LAGERPLATZ_BAUEN);
@@ -3687,7 +3687,7 @@ AIOBJ *lc_StoreOf(AIBLD *bld, AIOBJ *list) {
 }
 
 int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
-  AIBTYPE *bt = &ai_BTypesPtr[bld->type];
+  AIBLDPROTO *bt = &ai_BldProtos[bld->type];
   HEEVENT *order = lc_StoreSlotOrder(bld, row);
 
   if (row == LC_STORE_ROW_FIRST)
@@ -3759,7 +3759,7 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
    tutorial steps 0x1d frame the window */
 
 void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIOBJ *store;
   HEEVENT *slots1;
   HEEVENT *slots2;
@@ -3773,7 +3773,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
 
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   if ((store = lc_StoreOf(bld, list)) == 0)
     return;
   ai_CampaignStep(0x1d, bld, 0, 0);
@@ -5741,11 +5741,11 @@ void lc_UpgradeRoom(AIBLD *bld, int good, int price) {
 }
 
 /* 0x5b6fe0, the room upgrade window of a building (ai_BuildingWindow, ai_ManagedBuildingWindow):
-   "Panel\Gebaeude_Raum_Erweitern" lists the upgrade goods its type can hold (AIBTYPE.treeObjects of ai_Goods type 2 or
-   6, not 0xfd) with their price (text 0x17d3: the goods price times 0.5 + difficulty / 4); a click on one buys it
-   (message 0x1f "room_upgrade", the price moved from the player) while the built and running upgrades stay below
-   AIBTYPE.maxRooms (else the message box 0x17d0); a running upgrade event 0x1f fills its picture by its progress
-   (text 0x17d1), a built one is marked (text 0x17d2); text 0x17cf shows the upgrades left */
+   "Panel\Gebaeude_Raum_Erweitern" lists the upgrade goods its type can hold (AIBLDPROTO.treeObjects of ai_ObjProtos
+   type 2 or 6, not 0xfd) with their price (text 0x17d3: the goods price times 0.5 + difficulty / 4); a click on one
+   buys it (message 0x1f "room_upgrade", the price moved from the player) while the built and running upgrades stay
+   below AIBLDPROTO.maxRooms (else the message box 0x17d0); a running upgrade event 0x1f fills its picture by its
+   progress (text 0x17d1), a built one is marked (text 0x17d2); text 0x17cf shows the upgrades left */
 
 void ai_RoomUpgradeWindow(AIBLD *bld) {
   struct {
@@ -5757,12 +5757,12 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
   int built;
   int running;
   int bldId;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int win;
   int i;
   int k;
   int good;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int price;
   int down;
   int up;
@@ -5783,13 +5783,13 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
   }
   for (ev = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, bldId); ev != 0; ev = he_NextEvent())
     running++;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   for (i = 0; i < 0x40; i++) {
     if (nRows >= 32)
       break;
     if (type->treeObjects[i] != 0xffff) {
       good = type->treeObjects[i] & 0x7fff;
-      g = &ai_Goods[good];
+      g = &ai_ObjProtos[good];
       if ((g->type == 2 || g->type == 6) && good != 0xfd) {
         rows[nRows].good = good;
         nRows++;
@@ -5797,7 +5797,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
     }
   }
   for (obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 5); obj != 0; obj = gm_QueryNext()) {
-    g = &ai_Goods[obj->proto];
+    g = &ai_ObjProtos[obj->proto];
     if ((g->type == 2 || g->type == 6) && obj->proto != ob_AUSSEN_RAUM)
       built++;
   }
@@ -5897,7 +5897,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
 void ai_UpgradeBuilding(AIBLD *bld) {
   char text[0x200];
   AIBUILDSITE site;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   AIOBJ *treasury;
   AIBLD *found;
   AIBLD *first;
@@ -5905,7 +5905,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
   int cls;
   int price;
 
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   bldId = bld->id;
   if (type->level >= type->maxLevel) {
     txt_Format(text, TXT_MN_GEBAEUDE_GEB_UPGRADEN + 2);
@@ -6299,7 +6299,7 @@ void ai_BuildingWindow(AIBLD *bld) {
   int offerBtn;
   int cls;
   int roomBtn;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int demolishBtn;
   int techBtn;
   int nameInput;
@@ -6344,7 +6344,7 @@ void ai_BuildingWindow(AIBLD *bld) {
   fireBtn = -1;
   effectsBtn = -1;
   redraw = 1;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   saleEv = 0;
   fireEv = 0;
   bldId = bld->id;
@@ -6633,7 +6633,7 @@ void ai_ManagedBuildingWindow(AIBLD *bld) {
   int value;
   int roomBtn;
   int bldId;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int upgradeBtn;
   int redraw;
   int win;
@@ -6646,7 +6646,7 @@ void ai_ManagedBuildingWindow(AIBLD *bld) {
   techBtn = -1;
   renovateBtn = -1;
   roomBtn = -1;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   bldId = bld->id;
   win = d2_OpenForm(0, 0, "Panel\\gebaeude_optionen_pergament");
   d2_CentreViewWindows(win);
@@ -6743,7 +6743,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
   int take;
   int n;
   int price;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int cls;
   AIBLD *bld;
   AIOBJ *store;
@@ -6779,7 +6779,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
            item = gm_QueryNext()) {
         if (remaining <= 0)
           break;
-        g = ai_Goods + item->proto;
+        g = ai_ObjProtos + item->proto;
         if (g->type == 0x17 || g->type == 0x25)
           continue;
         price = (int)(gm_GoodsPrice(item->proto, ai_TownSlot) * 0.5);
@@ -6816,7 +6816,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
            item = gm_QueryNext()) {
         if (remaining <= 0)
           break;
-        g = ai_Goods + item->proto;
+        g = ai_ObjProtos + item->proto;
         if (g->type != 0x17 && g->type != 0x25)
           continue;
         price = (int)(gm_GoodsPrice(item->proto, ai_TownSlot) * 0.5);
@@ -7221,7 +7221,7 @@ int ai_UpdateInventoryWindow(void) {
     }
   }
   for (o = gm_Query(ch->inventory, 1, 5); o != 0; o = gm_QueryNext()) {
-    if (ai_Goods[o->proto].type == 9)
+    if (ai_ObjProtos[o->proto].type == 9)
       continue;
     for (k = 0; k < 6; k++)
       if (ai_InvSlots_tbl[k].obj == o)
@@ -7634,7 +7634,7 @@ int ai_UpdateEquipRows(int view, int form) {
     sv_ValueBar(0x50, 0x25, ai_EquipRowTab[r].ch->skills[AI_SKILL_STEALTH], 0x4f1);
     for (item = gm_Query((void *)ai_EquipRowTab[r].ch->inventory, 1, 5);
          item != 0; item = gm_QueryNext()) {
-      if (ai_Goods[item->proto].type == 9)
+      if (ai_ObjProtos[item->proto].type == 9)
         continue;
       found = 0;
       for (i = 0; i < 6; i++)
@@ -7715,11 +7715,11 @@ int ai_UpdateEquipRows(int view, int form) {
 
 int ai_GoodFitsBuilding(void *ch, int good) {
   AICHAR *chrec;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   AIBLD *bld;
 
   if (ch != 0 && (bld = (chrec = ch)->workplace) != 0) {
-    type = &ai_BTypesPtr[bld->type];
+    type = &ai_BldProtos[bld->type];
     if (((good == ob_SCHATTENDOLCH || good == ob_BOMBE) && type->kind != gt_DIEBESGILDE) ||
         ((good == ob_GROSSSCHWERT || good == ob_ARMBRUST) && type->kind != gt_STADTWACHE) ||
         ((good == ob_GIFTDOLCH || good == ob_TOPFGRANATE) && type->kind != gt_RAEUBERLAGER))
@@ -7749,7 +7749,7 @@ void ai_EquipWindow(AIBLD *bld) {
   int i;
   int k;
   AIOBJ *store;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   AICHAR *ch;
   char count[0x100];
 
@@ -7779,7 +7779,7 @@ void ai_EquipWindow(AIBLD *bld) {
   sv_CreateScrollButtons(0x270, 0x15c, d2_LastWindow, d2_GetViewWin(win, 2),
                          0x78, &down, &up, &bar);
   d2_Objs_ptr[bar].font = 0x54;
-  g = &ai_Goods[store->proto];
+  g = &ai_ObjProtos[store->proto];
   do {
     if (store->proto == ob_LAGERFLAECHE_ALLGEMEIN || g->type == AI_GOODS_STORE) {
       listShown = ai_UpdateStoreGoods(bld, store);
@@ -7953,7 +7953,7 @@ void ai_TrainingWindow(AIBLD *bld) {
   __int64 elapsed;
   AIMSG msg;
   char text[0x800];
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int parent;
   int en2;
   int n6c;
@@ -7964,7 +7964,7 @@ void ai_TrainingWindow(AIBLD *bld) {
   AICHAR *ch;
   HEEVENT *ev;
 
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   en2 = 0;
   n2 = 0;
   row = 0;
@@ -8355,10 +8355,10 @@ int ai_OpenBuildingListPage(void) {
 
 void ai_BuildingDetailWindow(AIBLD *bld) {
   int balance[0x15];
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int win;
 
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   win = d2_OpenForm(0x3c, 0, "panel\\player_stats_geb_detail");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 2);

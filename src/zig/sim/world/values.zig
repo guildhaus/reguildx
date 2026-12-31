@@ -306,7 +306,7 @@ pub const BuildingPiece = enum(u16) {
     ruins = c.ob_RUINEN,
     dark_corner = c.ob_DUNKLE_ECKE,
 
-    /// the building class (AIBTYPE.kind) whose upgrades hold the piece
+    /// the building class (AIBLDPROTO.kind) whose upgrades hold the piece
     pub fn kind(p: BuildingPiece) u8 {
         return switch (p) {
             .prison => c.gt_DIEBESGILDE,
@@ -363,7 +363,8 @@ pub const Crest = enum(u3) {
     }
 };
 
-/// A title number (AICHAR.professionTitle, AIBTYPE.jobs, PlayerRecord.job_by_group), whose group gm_TitleGroup gives.
+/// A title number (AICHAR.professionTitle, AIBLDPROTO.jobs, PlayerRecord.job_by_group), whose group gm_TitleGroup
+/// gives.
 pub const Title = enum(u8) {
     /// no job
     none = 0,
@@ -429,8 +430,8 @@ comptime {
     if (builtin.cpu.arch == .x86) {
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
-        std.debug.assert(@sizeOf(c.AIBTYPE) == 0x24d);
-        std.debug.assert(@sizeOf(c.AIGOOD) == 0x41);
+        std.debug.assert(@sizeOf(c.AIBLDPROTO) == 0x24d);
+        std.debug.assert(@sizeOf(c.AIOBJPROTO) == 0x41);
     }
 }
 

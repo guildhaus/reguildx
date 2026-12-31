@@ -1295,7 +1295,7 @@ static int cm_IsHostage(const AICHAR *c) {
   int i;
 
   for (i = 0, b = ai_Buildings; i < AI_MAX_BUILDINGS; i++, b++)
-    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE && b->hostage == (int)c->netId)
+    if (b->type != 0 && ai_BldProtos[b->type].kind == gt_DIEBESGILDE && b->hostage == (int)c->netId)
       return 1;
   return 0;
 }
@@ -4520,7 +4520,7 @@ void cm_RunAuction(CMPARTY *m) {
   char model[0x40];
   char buf[0x200];
   AIBLD *b;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AICHAR *chars[8];
   AICHAR *w;
   CHARACTER *persons[8];
@@ -4547,7 +4547,7 @@ void cm_RunAuction(CMPARTY *m) {
   cm_PlaySpecialTrack(0);
   if (b == 0)
     return;
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   if (t->kind == gt_WALDSTUECK)
     sprintf(kindName, "%s", "WALDSTUECK");
   else if (t->kind == gt_MINE)
@@ -4808,7 +4808,7 @@ static void cm_OpenAuction(CMPARTY *m) {
 
   memset(a, 0, sizeof(*a));
   a->best = -1;
-  kind = b != 0 ? ai_BTypesPtr[b->type].kind : -1;
+  kind = b != 0 ? ai_BldProtos[b->type].kind : -1;
   if (kind != gt_WALDSTUECK && kind != gt_MINE && kind != gt_STEINBRUCH)
     a->done = 2;
   a->req.price = m->auction.price;
@@ -5041,12 +5041,12 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
         init_ShowBuildingScene(b, id);
       }
     } else {
-      k = (unsigned char)ai_BTypesPtr[b->type].kind;
+      k = (unsigned char)ai_BldProtos[b->type].kind;
       if (init_BuildingUniverse[k] != 0) {
         if (init_BuildingUniverse[k] == -1 ||
             d3_Scenes_afa5[init_BuildingUniverse[k]].dirty != 0)
           init_LoadBuildingScene(k);
-        k = (unsigned char)ai_BTypesPtr[b->type].kind;
+        k = (unsigned char)ai_BldProtos[b->type].kind;
         d3if_SelectScene(init_BuildingUniverse[k], 0);
         init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
       }

@@ -243,7 +243,7 @@ void ai_GraveSizeButtons(AIBLD *rec, GVWIN *w) {
     w->sizeBtns[i] = d2_WinOpenPic(i * 0x6c + 6, 0, ai_GravePics[i], w->sizes);
     d2_Objs_ptr[w->sizeBtns[i]].interactive = 1;
     d2_Objs_ptr[w->sizeBtns[i]].style = 3;
-    d2_Objs_ptr[w->sizeBtns[i]].user = &ai_Goods[ai_GraveGoods[i]];
+    d2_Objs_ptr[w->sizeBtns[i]].user = &ai_ObjProtos[ai_GraveGoods[i]];
   }
   d2_SetObjEnabled(w->sizeBtns[1], yard->open[1]);
   d2_SetObjEnabled(w->sizeBtns[2], yard->open[2]);
@@ -792,7 +792,7 @@ void ai_GraveSizeButtonsAt(AIBLD *rec, int win, int section, int *btns,
     btns[i] = d2_WinOpenPic(i * 0x6c + 6, 0, ai_GravePics[i], d2_LastWindow);
     d2_Objs_ptr[btns[i]].interactive = 1;
     d2_Objs_ptr[btns[i]].style = 3;
-    d2_Objs_ptr[btns[i]].user = &ai_Goods[ai_GraveGoods[i]];
+    d2_Objs_ptr[btns[i]].user = &ai_ObjProtos[ai_GraveGoods[i]];
   }
   d2_SetObjEnabled(btns[1], yard->open[1]);
   d2_SetObjEnabled(btns[2], yard->open[2]);
@@ -1344,7 +1344,7 @@ void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
    waits for it; with no character selected the message txt 0x4093; the selection is cleared. A right click
    ends the window */
 void ai_GypsyHelperWindow(AIBLD *rec) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   HEEVENT *job;
   AIOBJ *res;
   int win;
@@ -1362,7 +1362,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
 
   kinds[2] = ob_LEICHENHEMD;
   res = gm_Query(AI_BLD_OBJECTS(rec), 2, 6, 0, ob_LAGERFLAECHE);
-  type = &ai_BTypesPtr[rec->type];
+  type = &ai_BldProtos[rec->type];
   if (type->kind == gt_ZIGEUNERLAGER) {
     kinds[0] = ob_WEIDENHOLZ;
     kinds[1] = ob_HASE;
@@ -2779,18 +2779,18 @@ void ai_GraveyardFogContact(AIBLD *rec) {
 
 /* 0x587b70, the permission bits of the class 0x1d buildings, the graveyard (201 B), called from f3gm.c 0x50359b
    (gm_PermissionBits): ch = the character, b = the building record, x = the picked object or 0. bldg = the
-   building kind's record (ai_BTypesPtr + kind * 0x24d); v = the job of the character in the kind
+   building kind's record (ai_BldProtos + kind * 0x24d); v = the job of the character in the kind
    (gm_TitleJob, gm_BuildingJob). The mask 0x81, 0x10bd when the building's masterId is the character; x of the
    prototypes 0x211 / 0x205 clears bit 0. When the building's owner is the character: 0x4461 set and, when one of
    the six job bytes at bldg + 0x223 is v (a 0 byte ends the scan), 0x2200; x of the prototype 0x21b -> 0x5000.
    gm_AllowAll set: -1 */
 int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
-  AIBTYPE *bldg;
+  AIBLDPROTO *bldg;
   int v;
   int f;
   int i;
 
-  bldg = &ai_BTypesPtr[b->type];
+  bldg = &ai_BldProtos[b->type];
   v = gm_TitleJob(ch->id, gm_BuildingJob((unsigned char)bldg->kind));
   f = 0x81;
   if (b->masterId == ch->id)
@@ -2915,7 +2915,7 @@ const int ai_GraveNames[4] = {
     0xd94, 0xd9a, 0xda2, 0xdaa}; /* 0x5eecd0, the texts of the sizes' names */
 const int ai_GraveGoods[4] = {
     0x1f6, 0x1f9, 0x1fd,
-    0x201}; /* 0x5eece0, the ai_Goods index whose record the button keeps */
+    0x201}; /* 0x5eece0, the ai_ObjProtos index whose record the button keeps */
 unsigned int ai_GraveChatterAt =
     0xffffffff; /* 0x62a538, d3_Time at the last graveyard chatter tick (ai_GraveyardChatter runs every 0x1194 ms) */
 unsigned char ai_TurnTable

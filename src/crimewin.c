@@ -72,7 +72,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
@@ -314,7 +314,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   int base;
   int n;
   int i;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   AIBLD *bld;
   AIOBJ *o;
   HEEVENT *ev;
@@ -336,7 +336,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
     bld = ai_PlayerBuilding;
   else if (ai_FallbackBuilding != 0)
     bld = ai_FallbackBuilding;
-  type = &ai_BTypesPtr[ai_PlayerBuilding->type];
+  type = &ai_BldProtos[ai_PlayerBuilding->type];
   if (bld != 0)
     for (o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WEIHPLAKETTE_1); o != 0; o = gm_QueryNext())
       if (o->report.bld != target->id)
@@ -414,7 +414,7 @@ void ai_EspionageStart(AIBLD *bld) {
   sv_OpenPlayerBar(bld, 0);
   req.option4c = 0x727;
   req.kind = 7;
-  if (ai_BTypesPtr[bld->type].kind == gt_STADTWACHE) {
+  if (ai_BldProtos[bld->type].kind == gt_STADTWACHE) {
     req.classMask[0] = 0x90010;
     req.classMask[1] = 0;
   } else {
@@ -711,12 +711,12 @@ void ai_ThievesGuildListener(AIBLD *building, AIOBJ *room) {
   D3OBJECT *obj;
   D3OBJECT *click;
   AIBLD *bld;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
 
   (void)room;
   sv_ReleaseNamePlates();
   bld = building;
-  type = ai_BTypesPtr + bld->type;
+  type = ai_BldProtos + bld->type;
   if (type->level >= 2) {
     obj = d3_FindObject(0, 0xc0, 0, "ub_GROSSSCHWERT");
     if (obj != 0)

@@ -110,7 +110,7 @@ pub const Building = extern struct {
     pub const c_pack = 1;
     pub const c_anonymous = .{"data"};
 
-    /// its type, an index of ai_BTypesPtr (the gb_* defines); 0 a free slot
+    /// its type, an index of ai_BldProtos (the gb_* defines); 0 a free slot
     type: u8 = 0,
     id: i32 align(1) = 0,
     name: [0x20]c_char = @splat(0),

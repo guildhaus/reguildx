@@ -78,7 +78,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x20a0 /* the two partner masks of he_FillWalkSlot's ai_FindPartnersRandomWalk (bits not read yet) */
 #define HE_WALK_PARTNERS2 0x402c20
 #define HE_WALK_BUILDINGS                                                      \
-  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
+  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BldProtos kind k; he_StepWalk tests the same mask) */
 
 #include "ls.h"
 #include "f3init.h"
@@ -106,7 +106,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "ai_bld.h"
 #include "f3gm_carry.h"
 #include "ai_char.h"
-#include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
+#include "f3gm_types.h" /* AIOBJPROTO / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
 #include "ch.h"
 #include "am_types.h"
@@ -220,7 +220,7 @@ void he_EndLoansWith(AICHAR *rec) {
 float gm_MeanLiking(int c, int n, int *ids);
 
 /* 0x568ae0, the allocation handler of the extraction event 3 (its run handler 0x568be0): the work left and the
-   unit's work are the work time of its good (ai_Goods), both clocks are the start clock, the rate is
+   unit's work are the work time of its good (ai_ObjProtos), both clocks are the start clock, the rate is
    (gm_MeanLiking (charId, 8, ids) - 0.5) * 0.25 and the minutes counter is 0; every character whose job is this
    event joins the group of its building; the next run is one minute ahead */
 
@@ -230,7 +230,7 @@ void he_AllocExtraction(HEEVENT *e) {
   double d;
   int v;
 
-  v = (int)(&ai_Goods[e->extraction.good])->workTime;
+  v = (int)(&ai_ObjProtos[e->extraction.good])->workTime;
   e->extraction.unitLeft = v;
   e->end = e->start;
   e->extraction.unitWork = (float)v;
@@ -265,7 +265,7 @@ void he_RunExtraction(HEEVENT *ev) {
   AIOBJ *to;
   char text[0x100];
   AICHAR *owner;
-  AIGOOD *good;
+  AIOBJPROTO *good;
   AIOBJ *stock;
   int i;
   int n;
@@ -309,7 +309,7 @@ void he_RunExtraction(HEEVENT *ev) {
       ev->extraction.minutes += n;
     factor += ev->extraction.rate;
     while (gm_CompareTime(&ev->end, &ai_Clock) < 0) {
-      good = (&ai_Goods[ev->extraction.good]);
+      good = (&ai_ObjProtos[ev->extraction.good]);
       amount = (float)ev->extraction.unitLeft;
       n = gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
           (ev->rank1Count * 2 + ev->rank2Count);
@@ -379,7 +379,7 @@ void he_AllocProduktion(HEEVENT *ev) {
   HEEVENT *p = ev;
   char buf[0x200];
   AIBLD *b;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int o, id;
   AICHAR *rec;
   float v;
@@ -390,7 +390,7 @@ void he_AllocProduktion(HEEVENT *ev) {
       txt_Format(buf, (intptr_t)"he_AllocProduktion(): geb:%G", o);
   }
   b = gm_FindBuildingById(p->production.building);
-  g = ai_Goods;
+  g = ai_ObjProtos;
   id = p->production.good;
   v = (float)g[id].workTime;
   ev->end = ev->start;
@@ -443,9 +443,9 @@ static void he_DropNewsOf(int from) {
    skills[1] / 1008 for an owner of kind 6 / 7, halved with flag 0x20 and the item 0x178; every 60 minutes the opinion
    the workers ids[] have of the owner changes by 2 - treatment, their mean factor (health, skill for the titles 0x1b /
    0x1c, the place factor, x 1.25 with the item 0x2ba; x 0.9 with an event 0x9f) and the liking rate are taken anew.
-   While the due clock is past and the store (kind 0x2a / 0x116) has the inputs (AIGOOD.in / need) and room, the work
-   minutes times (1.3 * rank1Count + rank2Count) times the rate wear the amount down; every work time used up makes one
-   unit (cm_SendMakeGoods); without units and the good no longer in the store, the good is ordered
+   While the due clock is past and the store (kind 0x2a / 0x116) has the inputs (AIOBJPROTO.in / need) and room, the
+   work minutes times (1.3 * rank1Count + rank2Count) times the rate wear the amount down; every work time used up makes
+   one unit (cm_SendMakeGoods); without units and the good no longer in the store, the good is ordered
    (cm_SendExSellObject). A shortage reports as above (once), stops the smoke and waits 5 minutes. Stage 2 goes back to
    1 while workers are left, else the workers leave the building's group, the smoke stops and the event is freed; -1 /
    -2 free it */
@@ -457,7 +457,7 @@ void he_RunProduktion(HEEVENT *ev) {
   float fv;
   float skill;
   float sum;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   char name[MAX_PATH];
   char text[0x400];
   char buf[0x200];
@@ -466,7 +466,7 @@ void he_RunProduktion(HEEVENT *ev) {
   AICHAR *master;
   AIOBJ *mainObj;
   AIOBJ *o;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   int news;
   int n;
   int i;
@@ -492,7 +492,7 @@ void he_RunProduktion(HEEVENT *ev) {
         ev->stage = -1;
         return;
       }
-      bt = &ai_BTypesPtr[bld->type];
+      bt = &ai_BldProtos[bld->type];
       if (p->production.slot == HE_PRODUCTION_REFUSED || p->production.slot == HE_PRODUCTION_NO_INPUTS) {
         worker = 0;
         name[0] = 0;
@@ -573,7 +573,7 @@ void he_RunProduktion(HEEVENT *ev) {
     }
     if (AI_BLD_VIEW(bld)->smokeEffect == -1)
       cm_SendUpdateSmoke(bld->id);
-    bt = &ai_BTypesPtr[bld->type];
+    bt = &ai_BldProtos[bld->type];
     f = gm_BuildingSkill(bld, 1, 1) * 0.01 + 1.0;
     master = gm_FindCharacterByMaster(bld);
     if (master == 0)
@@ -645,7 +645,7 @@ void he_RunProduktion(HEEVENT *ev) {
                  p->production.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcpy(name, "_NACHRICHTEN_HS_05");
     } else {
-      g = (&ai_Goods[p->production.good]);
+      g = (&ai_ObjProtos[p->production.good]);
       for (i = 0; i < 4; i++) {
         if (g->in[i] != 0) {
           o = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, g->in[i]);
@@ -663,7 +663,7 @@ void he_RunProduktion(HEEVENT *ev) {
         ev->workClock = ev->end;
       }
       while (gm_CompareTime(&ev->end, &ai_Clock) < 0) {
-        g = (&ai_Goods[p->production.good]);
+        g = (&ai_ObjProtos[p->production.good]);
         p->production.unitLeft = p->production.unitLeft -
                               gm_WorkMinutesBetween(&ev->workClock, &ev->end, 0) *
                                   (ev->rank1Count * 1.3f + ev->rank2Count) * f;
@@ -774,15 +774,15 @@ void he_AllocDepositSearch(HEEVENT *e) {
 }
 /* 0x56a170, the run handler of the search event 8 ("Suchen", he_AllocDepositSearch): stage 0 goes to 1; stage 1 frees
    the event when no workers are left (rank1Count / rank2Count), else waits for the due clock; then, with its building
-   (else stage -1), the workers find (random(batch * 40) + batch * 40) times their number of the good (AIGOOD.batch),
-   handed to the event's store (cm_SendExSellObject from nobody), the building's owner gets the news 0x1bb8
-   ("_NACHRICHTEN_HS_08"), the workers join the building's group and the event is freed; -1 / -2 send the workers off
-   and free it */
+   (else stage -1), the workers find (random(batch * 40) + batch * 40) times their number of the good
+   (AIOBJPROTO.batch), handed to the event's store (cm_SendExSellObject from nobody), the building's owner gets the news
+   0x1bb8 ("_NACHRICHTEN_HS_08"), the workers join the building's group and the event is freed; -1 / -2 send the workers
+   off and free it */
 void he_RunDepositSearch(HEEVENT *ev) {
   HEEVENT *s = ev;
   AIBLD *bld;
   char text[0x200];
-  AIGOOD *g;
+  AIOBJPROTO *g;
   AICHAR *rec;
   int amount;
 
@@ -800,7 +800,7 @@ void he_RunDepositSearch(HEEVENT *ev) {
       ev->stage = -1;
       return;
     }
-    g = (&ai_Goods[s->depositSearch.good]);
+    g = (&ai_ObjProtos[s->depositSearch.good]);
     amount = (util_Random(g->batch * 40) + g->batch * 40) *
              (ev->rank1Count + ev->rank2Count);
     cm_SendExSellObject(s->depositSearch.store, -1, s->depositSearch.good, amount, ai_TownSlot,
@@ -851,7 +851,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
   char text[0x200];
   AIOBJ *found;
   AIOBJ *o;
-  AIGOOD *g;
+  AIOBJPROTO *g;
   AICHAR *rec;
   int j;
   int ok;
@@ -881,7 +881,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
       cm_SendExSellObject(src->objId, -1, found->proto, 1, ai_TownSlot, 0);
       gm_BuildKindObjects(bld);
       for (i = 0; i < gm_KindObjNum; i++) {
-        g = (&ai_Goods[gm_KindObjs[i]]);
+        g = (&ai_ObjProtos[gm_KindObjs[i]]);
         if (g->type == 0x17)
           continue;
         ok = 1;
@@ -896,7 +896,7 @@ void he_RunNewDepositSearch(HEEVENT *ev) {
           cm_SendExSellObject(src->objId, -1, gm_KindObjs[i], 3, ai_TownSlot,
                               0);
       }
-      g = (&ai_Goods[found->proto]);
+      g = (&ai_ObjProtos[found->proto]);
       amount = (util_Random(g->batch * 30) + g->batch * 30) *
                (ev->rank1Count + ev->rank2Count);
       cm_SendExSellObject(s->newDepositSearch.store, -1, found->proto, amount, ai_TownSlot,
@@ -1093,7 +1093,7 @@ void he_RunTrade(HEEVENT *ev) {
       if (t->trade.sell[i] != 0 && t->trade.sellBuilding[i] == bld->id) {
         g = gm_Query(AI_OBJ_LINKS(cargo)->list, 1, 0, t->trade.sell[i]);
         if (g != 0) {
-          if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
+          if (ai_BldProtos[bld->type].kind == gt_MARKTPLATZ)
             store = gm_FindMarketObject(t->trade.sell[i]);
           else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
             store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
@@ -1126,7 +1126,7 @@ void he_RunTrade(HEEVENT *ev) {
     }
     for (i = 0; i < slots; i++) {
       if (t->trade.buy[i] != 0 && t->trade.buyBuilding[i] == bld->id) {
-        if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
+        if (ai_BldProtos[bld->type].kind == gt_MARKTPLATZ)
           store = gm_FindMarketObject(t->trade.buy[i]);
         else if ((store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE)) == 0)
           store = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
@@ -1134,7 +1134,7 @@ void he_RunTrade(HEEVENT *ev) {
           g = gm_Query(AI_OBJ_LINKS(store)->list, 1, 0, t->trade.buy[i]);
           if (g == 0)
             continue;
-          if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
+          if (ai_BldProtos[bld->type].kind == gt_MARKTPLATZ)
             price = (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 1.1);
           else
             price =
@@ -1151,7 +1151,7 @@ void he_RunTrade(HEEVENT *ev) {
                     "Meister %s (%s) kauft f\xfcr %i Credits (hat %i) %i "
                     "Einheiten %s",
                     chr->first, chr->workplace->name, price * n, left, n,
-                    (&ai_Goods[g->proto])->name);
+                    (&ai_ObjProtos[g->proto])->name);
           left -= price * n;
           if (chr != 0)
             chr->budget -= price * n;
@@ -1636,7 +1636,7 @@ void he_RunConstruction(HEEVENT *e) {
   AICHAR *ch;
   AIBLD *home;
   AIPLAYERREC *fin;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   int i, size, season, slot;
 
   scene = d3_CurrentScene;
@@ -1685,7 +1685,7 @@ void he_RunConstruction(HEEVENT *e) {
       return;
     }
     init_HookObject(AI_BLD_VIEW(bld)->object, bld, 2);
-    bt = &ai_BTypesPtr[bld->type];
+    bt = &ai_BldProtos[bld->type];
     if (gm_AllowAll != 0) {
       c->construction.stages = he_ConstructionStage(e);
       c->construction.stageMinutes = 10;
@@ -1928,7 +1928,7 @@ void he_RunConstruction(HEEVENT *e) {
         home = ai_Chars[bld->owner].residence;
         if (home == 0 || home->type <= bld->type)
           cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
-      } else if (ai_BTypesPtr[bld->type].kind == gt_PERSONALWOHNUNG)
+      } else if (ai_BldProtos[bld->type].kind == gt_PERSONALWOHNUNG)
         cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
       d3if_SelectScene(scene, 1);
       he_Text(e)->text = 0;

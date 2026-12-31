@@ -179,7 +179,7 @@ static void tp_Build(const TPSTEP *st, const char *line) {
   }
   group = gm_BuildingClass(kind);
   if (!lc_BuildGroupOpen(group) || group == LC_BUILD_GROUP_TOWN || gm_MayTakeJob(kind, ai_PlayerId) != 1 ||
-      ai_BTypesPtr[kind].kind == gt_RATHAUS || ai_BTypesPtr[kind].kind == gt_GEFAENGNIS) {
+      ai_BldProtos[kind].kind == gt_RATHAUS || ai_BldProtos[kind].kind == gt_GEFAENGNIS) {
     netsum_Trace("testplayer: skipped \"%s\": the player may not build the kind %d (job %d)", line, kind,
                  me->professionTitle);
     return;
@@ -262,7 +262,7 @@ static void tp_Hire(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
     return;
   }
-  kind = ai_BTypesPtr[b->type].kind;
+  kind = ai_BldProtos[b->type].kind;
   if (kind == gt_GELDLEIHE || kind == gt_LAGERHAUS || gm_FindCharacterByMaster(b) != 0) {
     netsum_Trace("testplayer: skipped \"%s\": the master letter of building %d offers no hire", line, b->id);
     return;
@@ -663,7 +663,7 @@ static void tp_Staff(const TPSTEP *st, const char *line) {
 /* the k-th (from 0) upgrade of bld's type that bld lacks, as the master's ai.c ai_BuyUpgrade's first pass finds
    them (the type's slots: a workshop's goods, of type 2 or 6, then its upgrades), and its workshop; 0: none */
 static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
-  AIBTYPE *bt = &ai_BTypesPtr[bld->type];
+  AIBLDPROTO *bt = &ai_BldProtos[bld->type];
   int first = 0;
   int good, i;
 
@@ -671,7 +671,7 @@ static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
     good = bt->treeObjects[i] & 0x7fff;
     if (good == 0)
       continue;
-    if (ai_Goods[good].type == 2 || ai_Goods[good].type == 6)
+    if (ai_ObjProtos[good].type == 2 || ai_ObjProtos[good].type == 6)
       first = good;
     else if (first != 0 && gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, good) == 0 && k-- == 0) {
       *rec = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, first);
@@ -712,7 +712,7 @@ static void tp_Purchase(const TPSTEP *st, const char *line) {
     price = lc_RenovationCost(b, arg, &points);
   } else {
     good = tp_Upgrade(b, arg, &rec);
-    if (good == 0 || ai_ScriptQuery(0x2b, b, 0, good) == 0 || ai_Goods[good].noSale != 0) {
+    if (good == 0 || ai_ScriptQuery(0x2b, b, 0, good) == 0 || ai_ObjProtos[good].noSale != 0) {
       netsum_Trace("testplayer: skipped \"%s\": building %d offers no upgrade %d paid in goods (goods %d)", line,
                    b->id, arg, good);
       return;
@@ -907,7 +907,7 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": no two buildings of two owners", line);
     return;
   }
-  kind = ai_BTypesPtr[from->type].kind;
+  kind = ai_BldProtos[from->type].kind;
   memset(&msg, 0, sizeof(msg));
   msg.to = ai_Chars[from->owner].netId;
   msg.fromId = from->id;
@@ -984,7 +984,7 @@ static void tp_Watch(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": no owned building and another", line);
     return;
   }
-  if (ai_BTypesPtr[from->type].kind != gt_STADTWACHE) {
+  if (ai_BldProtos[from->type].kind != gt_STADTWACHE) {
     netsum_Trace("testplayer: skipped \"%s\": building %d is no town guard", line, from->id);
     return;
   }
@@ -1110,7 +1110,7 @@ static void tp_DarkCorner(const TPSTEP *st, const char *line) {
   AIOBJ *room;
   AIMSG msg;
 
-  if (b == 0 || b->owner == AI_NO_CHAR || ai_BTypesPtr[b->type].kind != gt_WIRTSHAUS ||
+  if (b == 0 || b->owner == AI_NO_CHAR || ai_BldProtos[b->type].kind != gt_WIRTSHAUS ||
       gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE) == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no owned inn %d.%d with a dark corner", line, st->args[0],
                  st->args[1]);
@@ -1187,7 +1187,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
   AIBLD *home;
   AIMSG msg;
 
-  if (b == 0 || b->owner == AI_NO_CHAR || ai_BTypesPtr[b->type].kind != gt_FRIEDHOF || victim == 0) {
+  if (b == 0 || b->owner == AI_NO_CHAR || ai_BldProtos[b->type].kind != gt_FRIEDHOF || victim == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no owned graveyard %d.%d or no such player", line, st->args[0],
                  st->args[1]);
     return;
@@ -1224,7 +1224,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
 static AIBLD *tp_Graveyard(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
 
-  if (b != 0 && b->owner != AI_NO_CHAR && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF && gv_Yard(b) != 0)
+  if (b != 0 && b->owner != AI_NO_CHAR && ai_BldProtos[b->type].kind == gt_FRIEDHOF && gv_Yard(b) != 0)
     return b;
   netsum_Trace("testplayer: skipped \"%s\": no owned graveyard %d.%d", line, st->args[0], st->args[1]);
   return 0;
@@ -1660,13 +1660,13 @@ static void tp_Theft(const TPSTEP *st, const char *line) {
    ends, from this machine; skipped at its type's highest level */
 static void tp_LevelUp(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  const AIBTYPE *t;
+  const AIBLDPROTO *t;
 
   if (b == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
     return;
   }
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   if (t->level >= t->maxLevel) {
     netsum_Trace("testplayer: skipped \"%s\": building %d is at its highest level %d", line, b->id, t->level);
     return;
@@ -1951,7 +1951,7 @@ static void tp_Show(const TPSTEP *st, const char *line) {
 
   for (i = 0; i < AI_MAX_BUILDINGS && camp == 0; i++)
     if (ai_Buildings[i].type != gb_NULL && ai_Buildings[i].owner != AI_NO_CHAR &&
-        ai_BTypesPtr[ai_Buildings[i].type].kind == gt_ZIGEUNERLAGER)
+        ai_BldProtos[ai_Buildings[i].type].kind == gt_ZIGEUNERLAGER)
       camp = &ai_Buildings[i];
   memset(&msg, 0, sizeof(msg));
   for (i = 0; camp != 0 && i < AI_MAX_CHARS && n < st->args[0] && n < 4; i++)
@@ -2159,7 +2159,7 @@ static void tp_Credit(const TPSTEP *st, const char *line) {
   ORDCREDIT offers[3];
   int k = st->args[2], i;
 
-  if (b == 0 || ai_BTypesPtr[b->type].kind != gt_GELDLEIHE || b->owner == AI_NO_CHAR || b->owner == ai_PlayerId ||
+  if (b == 0 || ai_BldProtos[b->type].kind != gt_GELDLEIHE || b->owner == AI_NO_CHAR || b->owner == ai_PlayerId ||
       gm_CreditEvents(ai_PlayerId, b, loans) >= 3) {
     netsum_Trace("testplayer: skipped \"%s\": no bank %d.%d of another owner with fewer than 3 loans of the player",
                  line, st->args[0], st->args[1]);
@@ -2207,7 +2207,7 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promotion.character != (int)c->netId;
        e = he_NextEvent())
     ;
-  if (c == 0 || c->staffKind != ai_BTypesPtr[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
+  if (c == 0 || c->staffKind != ai_BldProtos[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
       e != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no worker %d of the second title in the player's building %d.%d "
                  "without a promotion",
@@ -2230,7 +2230,7 @@ static void tp_Messenger(const TPSTEP *st, const char *line) {
 
   for (e = he_FindEvent(1, 0, HE_GELDBOTE); e != 0 && b != 0 && e->moneyMessenger.building != b->id; e = he_NextEvent())
     ;
-  if (b == 0 || b->owner != ai_PlayerId || ai_BTypesPtr[b->type].kind != gt_GELDLEIHE || e != 0 || st->args[3] <= 0 ||
+  if (b == 0 || b->owner != ai_PlayerId || ai_BldProtos[b->type].kind != gt_GELDLEIHE || e != 0 || st->args[3] <= 0 ||
       money < st->args[3] ||
       st->args[2] < 0 || st->args[2] > 3 || ai_Towns[st->args[2]].name[0] == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no bank %d.%d of the player without a messenger that holds %d of its "
@@ -2373,21 +2373,21 @@ static void tp_Alchemy(const TPSTEP *st, const char *line) {
    its owner: the research event 0xc to the master; from this machine */
 static void tp_Research(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   HEEVENT *o;
   int k = st->args[2], good = 0, price, g, i;
 
-  for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BTypesPtr[b->type].objCount; i++) {
-    bt = &ai_BTypesPtr[b->type];
+  for (i = 0; b != 0 && b->masterId != AI_NO_CHAR && good == 0 && i < ai_BldProtos[b->type].objCount; i++) {
+    bt = &ai_BldProtos[b->type];
     g = bt->treeObjects[i] & 0x7fff;
-    if (g == 0 || ai_Goods[g].type != 6 || gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
+    if (g == 0 || ai_ObjProtos[g].type != 6 || gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
       continue;
     for (o = he_FindEvent(2, 0, HE_OBJEKT_BAUEN, 3, b->id); o != 0 && o->buildObject.good != g; o = he_NextEvent())
       ;
     if (o == 0 && k-- == 0)
       good = g;
   }
-  if (good == 0 || ai_ScriptQuery(0x2b, b, 0, good) == 0 || ai_Goods[good].noSale != 0) {
+  if (good == 0 || ai_ScriptQuery(0x2b, b, 0, good) == 0 || ai_ObjProtos[good].noSale != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a master that offers research %d paid in goods "
                  "(goods %d)",
                  line, st->args[0], st->args[1], st->args[2], good);
@@ -2404,7 +2404,7 @@ static void tp_Research(const TPSTEP *st, const char *line) {
    stay below the type's maxRooms; from this machine */
 static void tp_Extend(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
-  AIBTYPE *bt = b != 0 ? &ai_BTypesPtr[b->type] : 0;
+  AIBLDPROTO *bt = b != 0 ? &ai_BldProtos[b->type] : 0;
   AIOBJ *obj;
   HEEVENT *e;
   int k = st->args[2], good = 0, rooms = 0, price = 0, g, i;
@@ -2412,11 +2412,11 @@ static void tp_Extend(const TPSTEP *st, const char *line) {
   for (e = b != 0 ? he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id) : 0; e != 0; e = he_NextEvent())
     rooms++;
   for (obj = b != 0 ? gm_Query(AI_BLD_OBJECTS(b), 1, 5) : 0; obj != 0; obj = gm_QueryNext())
-    if ((ai_Goods[obj->proto].type == 2 || ai_Goods[obj->proto].type == 6) && obj->proto != ob_AUSSEN_RAUM)
+    if ((ai_ObjProtos[obj->proto].type == 2 || ai_ObjProtos[obj->proto].type == 6) && obj->proto != ob_AUSSEN_RAUM)
       rooms++;
   for (i = 0; bt != 0 && good == 0 && i < 0x40; i++) {
     g = bt->treeObjects[i] & 0x7fff;
-    if (bt->treeObjects[i] == 0xffff || (ai_Goods[g].type != 2 && ai_Goods[g].type != 6) || g == 0xfd ||
+    if (bt->treeObjects[i] == 0xffff || (ai_ObjProtos[g].type != 2 && ai_ObjProtos[g].type != 6) || g == 0xfd ||
         gm_Query(AI_BLD_OBJECTS(b), 1, 0, g) != 0)
       continue;
     for (e = he_FindEvent(2, 0, HE_GEB_RAUM_UPGRADEN, 3, b->id); e != 0 && e->roomUpgrade.good != g; e = he_NextEvent())
@@ -2451,7 +2451,7 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
   for (i = 0; i < AI_MAX_BUILDINGS && camp == 0; i++)
     if (ai_Buildings[i].type != gb_NULL && ai_Buildings[i].owner != AI_NO_CHAR &&
         !AICHAR_IS_HUMAN(ai_Chars[ai_Buildings[i].owner].kind) &&
-        ai_BTypesPtr[ai_Buildings[i].type].kind == gt_RAEUBERLAGER)
+        ai_BldProtos[ai_Buildings[i].type].kind == gt_RAEUBERLAGER)
       camp = &ai_Buildings[i];
   room = camp != 0 ? gm_GetGebaeudeHauptraum(camp) : 0;
   if (b == 0 || room == 0) {
@@ -2710,7 +2710,7 @@ static AIBLD *tp_GuardHouse(void) {
   int i;
 
   for (i = 0; i < AI_MAX_BUILDINGS; i++)
-    if (ai_Buildings[i].type != gb_NULL && ai_BTypesPtr[ai_Buildings[i].type].kind == gt_STADTWACHE)
+    if (ai_Buildings[i].type != gb_NULL && ai_BldProtos[ai_Buildings[i].type].kind == gt_STADTWACHE)
       return &ai_Buildings[i];
   return 0;
 }
@@ -3094,7 +3094,7 @@ static int tp_AiCapture(AIBLD **b, AICHAR **c, AIBLD **home) {
     *b = &ai_Buildings[i];
     if ((*b)->type == gb_NULL || (*b)->owner == 0xffff || !AICHAR_IS_HUMAN(ai_Chars[(*b)->owner].kind))
       continue;
-    kind = ai_BTypesPtr[(*b)->type].kind;
+    kind = ai_BldProtos[(*b)->type].kind;
     if (kind == gt_MINE || kind == gt_STEINBRUCH || kind == gt_WALDSTUECK)
       continue;
     for (j = 0; j < AI_MAX_CHARS; j++) {

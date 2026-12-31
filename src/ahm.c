@@ -27,7 +27,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the funct
 AICHAR *ahm_OwnerChar(AIBLD *p) {
   AIBLD *o = p;
 
-  if (ai_BTypesPtr[o->type].kind == gt_DOMIZIL && ahm_Record(o) != 0)
+  if (ai_BldProtos[o->type].kind == gt_DOMIZIL && ahm_Record(o) != 0)
     return gm_FindChar(ahm_Record(o)->alchemist);
   return 0;
 }
@@ -54,7 +54,7 @@ int ahm_HasRecord(AICHAR *c) {
   AICHAR *ch = c;
 
   if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ch->workplace != 0) {
-    if (ai_BTypesPtr[ch->workplace->type].kind == gt_DOMIZIL)
+    if (ai_BldProtos[ch->workplace->type].kind == gt_DOMIZIL)
       return ahm_Record(ch->workplace) != 0;
     return 0;
   }

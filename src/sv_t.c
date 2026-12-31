@@ -539,7 +539,7 @@ int ai_QueryDefault(TUTEVENT *args) {
   if (args->event != 0x1a || !args->obj)
     return 1;
   bld = args->obj;
-  if (ai_BTypesPtr[bld->type].kind == gt_SCHMIEDE && sv_PanelShown->proto == ob_SCHMIEDE_ARBEITSRAUM)
+  if (ai_BldProtos[bld->type].kind == gt_SCHMIEDE && sv_PanelShown->proto == ob_SCHMIEDE_ARBEITSRAUM)
     return 0;
   return 1;
 }
@@ -549,12 +549,12 @@ int ai_QueryDefault(TUTEVENT *args) {
 
 int ai_QueryBuilding0f(TUTEVENT *args) {
   if (args->event == 0x19 && args->obj) {
-    if (ai_BTypesPtr[((AIBLD *)args->obj)->type].kind == gt_RATHAUS && args->arg == 0x10e)
+    if (ai_BldProtos[((AIBLD *)args->obj)->type].kind == gt_RATHAUS && args->arg == 0x10e)
       return 1;
     return 0;
   }
   if (args->event == 0x1a && args->obj) {
-    if (ai_BTypesPtr[((AIBLD *)args->obj)->type].kind == gt_RATHAUS &&
+    if (ai_BldProtos[((AIBLD *)args->obj)->type].kind == gt_RATHAUS &&
         sv_PanelShown->proto == ob_RATHAUS_HALLE)
       return 0;
     return 1;
@@ -566,7 +566,7 @@ int ai_QueryBuilding0f(TUTEVENT *args) {
 
 int ai_QueryChapter2Step3(TUTEVENT *args) {
   if (args->event == 0x19 && args->obj &&
-      ai_BTypesPtr[((AIBLD *)args->obj)->type].kind == gt_RATHAUS && args->arg == 0x110)
+      ai_BldProtos[((AIBLD *)args->obj)->type].kind == gt_RATHAUS && args->arg == 0x110)
     return 1;
   return 0;
 }
@@ -582,7 +582,7 @@ int ai_QueryChapter2Step4(TUTEVENT *p) {
 
 int ai_QueryChapter2Step5(TUTEVENT *args) {
   if (args->event == 0x19 && args->obj &&
-      ai_BTypesPtr[((AIBLD *)args->obj)->type].kind != gt_RATHAUS)
+      ai_BldProtos[((AIBLD *)args->obj)->type].kind != gt_RATHAUS)
     return 0;
   return 1;
 }
@@ -590,10 +590,10 @@ int ai_QueryChapter2Step5(TUTEVENT *args) {
    another type kind than 0xf or 2, allows everything else */
 
 int ai_QueryChapter2Step6(TUTEVENT *args) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
 
   if (args->event == 0x19 && args->obj) {
-    type = &ai_BTypesPtr[((AIBLD *)args->obj)->type];
+    type = &ai_BldProtos[((AIBLD *)args->obj)->type];
     if (type->kind != gt_RATHAUS && type->kind != gt_WOHNUNG)
       return 0;
   }
@@ -603,10 +603,10 @@ int ai_QueryChapter2Step6(TUTEVENT *args) {
    another type kind than 0xf, 2 or 0x12, allows everything else */
 
 int ai_QueryChapter2Step7(TUTEVENT *args) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
 
   if (args->event == 0x19 && args->obj) {
-    type = &ai_BTypesPtr[((AIBLD *)args->obj)->type];
+    type = &ai_BldProtos[((AIBLD *)args->obj)->type];
     if (type->kind != gt_RATHAUS && type->kind != gt_WOHNUNG && type->kind != gt_SCHMIEDE)
       return 0;
   }
@@ -650,10 +650,10 @@ int ai_StepChapter1Step5(TUTEVENT *args) {
 /* 0x5767d0, the kind 0xd with a building whose table byte is 0xa moves the pending state to 0xb (1), else 3 */
 
 int ai_StepChapter1Step10(TUTEVENT *p) {
-  AIBTYPE *type;
+  AIBLDPROTO *type;
 
   if (p->event == 0xd && p->obj) {
-    type = &ai_BTypesPtr[((AIBLD *)p->obj)->type];
+    type = &ai_BldProtos[((AIBLD *)p->obj)->type];
     if (type->kind == gt_MARKTPLATZ) {
       ai_Tutorial->state = 0xb;
       ai_Tutorial->next = 0xb;
@@ -753,7 +753,7 @@ int ai_StepChapter2Step5(TUTEVENT *p) {
     if (ai_Tutorial->next != 4)
       goto next;
     b = p->obj;
-    if (ai_BTypesPtr[b->type].kind != gt_MINE)
+    if (ai_BldProtos[b->type].kind != gt_MINE)
       goto fail;
     ai_Tutorial->state = 0xa;
     ai_Tutorial->next = 0xa;
@@ -765,7 +765,7 @@ next:
     if (!p->obj)
       goto fail;
     b = p->obj;
-    if (ai_BTypesPtr[b->type].kind != gt_MINE)
+    if (ai_BldProtos[b->type].kind != gt_MINE)
       goto fail;
     ai_Tutorial->state = 0xb;
     ai_Tutorial->next = 0xb;
@@ -838,7 +838,7 @@ int ai_StepChapter4Step2(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind != gt_SCHMIEDE)
+    if (ai_BldProtos[kind].kind != gt_SCHMIEDE)
       return 3;
     if (((AIBLD *)p->obj)->owner != ai_PlayerId)
       return 3;
@@ -855,7 +855,7 @@ int ai_StepChapter4Step2(TUTEVENT *p) {
   if (p->event != 0x10 || !p->obj)
     return 3;
   kind = ((AIBLD *)p->obj)->type;
-  if (ai_BTypesPtr[kind].kind != gt_SCHMIEDE)
+  if (ai_BldProtos[kind].kind != gt_SCHMIEDE)
     return 3;
   if (((AIBLD *)p->obj)->owner != ai_PlayerId)
     return 3;
@@ -879,7 +879,7 @@ int ai_QueryChapter4Step2(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind == gt_SCHMIEDE &&
+    if (ai_BldProtos[kind].kind == gt_SCHMIEDE &&
         ((AIBLD *)p->obj)->owner == ai_PlayerId &&
         (p->arg == 0xc || p->arg == 0x1df))
       return 1;
@@ -898,7 +898,7 @@ int ai_StepChapter4Step4(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind != gt_SCHMIEDE)
+    if (ai_BldProtos[kind].kind != gt_SCHMIEDE)
       return 3;
     if (((AIBLD *)p->obj)->owner != ai_PlayerId)
       return 3;
@@ -915,7 +915,7 @@ int ai_StepChapter4Step4(TUTEVENT *p) {
   if (p->event != 0x11 || !p->obj)
     return 3;
   kind = ((AIBLD *)p->obj)->type;
-  if (ai_BTypesPtr[kind].kind != gt_SCHMIEDE)
+  if (ai_BldProtos[kind].kind != gt_SCHMIEDE)
     return 3;
   if (((AIBLD *)p->obj)->owner != ai_PlayerId)
     return 3;
@@ -939,7 +939,7 @@ int ai_QueryChapter4Step4(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind == gt_SCHMIEDE &&
+    if (ai_BldProtos[kind].kind == gt_SCHMIEDE &&
         ((AIBLD *)p->obj)->owner == ai_PlayerId &&
         (p->arg == 0x79 || p->arg == 0x7a || p->arg == 0x78))
       return 1;
@@ -955,7 +955,7 @@ int ai_StepChapter4Step5(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind != gt_WOHNUNG)
+    if (ai_BldProtos[kind].kind != gt_WOHNUNG)
       return 3;
     if (((AIBLD *)p->obj)->owner != ai_PlayerId)
       return 3;
@@ -972,7 +972,7 @@ int ai_StepChapter4Step5(TUTEVENT *p) {
   if (p->event != 0x10 || !p->obj)
     return 3;
   kind = ((AIBLD *)p->obj)->type;
-  if (ai_BTypesPtr[kind].kind != gt_WOHNUNG)
+  if (ai_BldProtos[kind].kind != gt_WOHNUNG)
     return 3;
   if (((AIBLD *)p->obj)->owner != ai_PlayerId)
     return 3;
@@ -996,7 +996,7 @@ int ai_QueryChapter4Step5(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind == gt_WOHNUNG && ((AIBLD *)p->obj)->owner == ai_PlayerId &&
+    if (ai_BldProtos[kind].kind == gt_WOHNUNG && ((AIBLD *)p->obj)->owner == ai_PlayerId &&
         (p->arg == 5 || p->arg == 2 || p->arg == 0xd || p->arg == 8))
       return 1;
   }
@@ -1063,7 +1063,7 @@ int ai_QueryChapter3Step6(TUTEVENT *p) {
   }
   if (ai_Tutorial->goalDone >= 1 && p->obj && p->event == 0x24) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind == gt_MARKTPLATZ) {
+    if (ai_BldProtos[kind].kind == gt_MARKTPLATZ) {
       ai_Tutorial->goalDone = 2;
       return 1;
     }
@@ -1141,7 +1141,7 @@ int ai_QueryChapter3Step8(TUTEVENT *p) {
   }
   if (ai_Tutorial->goalDone >= 2 && p->obj && p->event == 0x24) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypesPtr[kind].kind == gt_SCHMIEDE &&
+    if (ai_BldProtos[kind].kind == gt_SCHMIEDE &&
         ((AIBLD *)p->obj)->owner == ai_PlayerId) {
       ai_Tutorial->goalDone = 3;
       return 1;
@@ -1210,7 +1210,7 @@ void ai_HookChapter3Intro(int arg) {
     return;
   if (ai_PlayerBuilding) {
     kind = ai_PlayerBuilding->type;
-    if (ai_BTypesPtr[kind].kind == gt_SCHMIEDE)
+    if (ai_BldProtos[kind].kind == gt_SCHMIEDE)
       return;
   }
   r = gm_BuildQuery(1, 5, gt_SCHMIEDE);
@@ -1234,7 +1234,7 @@ void ai_HookChapter5Intro(int arg) {
     return;
   if (ai_PlayerBuilding) {
     kind = ai_PlayerBuilding->type;
-    if (ai_BTypesPtr[kind].kind == gt_WOHNUNG)
+    if (ai_BldProtos[kind].kind == gt_WOHNUNG)
       return;
   }
   r = gm_BuildQuery(2, 5, gt_WOHNUNG, 4, ai_PlayerId);

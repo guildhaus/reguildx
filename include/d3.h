@@ -152,7 +152,7 @@ struct D3OBJECT {
       union {
         unsigned int
             pickId; /* 0x48, the game record the object stands for: 0x1000000 | an object
-                       prototype (ai_Goods), 0x2000000 | a building type (ai_BTypesPtr; f3init's
+                       prototype (ai_ObjProtos), 0x2000000 | a building type (ai_BldProtos; f3init's
                        init_SceneNameToPrototype), a character's body its AICHAR id | 0x3000000
                        (ls_ReadSceneRecords) */
         signed char pickBytes

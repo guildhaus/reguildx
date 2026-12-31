@@ -26,7 +26,7 @@ typedef struct AIBUILDNAME {
 extern AIBUILDNAME ai_BuildNames[0xf]; /* 0x62aae8 */
 extern int
     ai_BuildGroup; /* 0x62af98, the building group the construction window shows (1 .. 9) */
-/* 0x62afa0: the opening hours of a building class (AIBTYPE.buildingClass), 8 bytes a row, ended by class 0 */
+/* 0x62afa0: the opening hours of a building class (AIBLDPROTO.buildingClass), 8 bytes a row, ended by class 0 */
 typedef struct LCOPENHOURS {
   int buildingClass;  /* 0x0, the class the row is for */
   unsigned char open; /* 0x4, the hour it opens */
@@ -160,7 +160,7 @@ typedef struct LCPRODROW { /* 0x14 bytes */
   int title; /* 0x10, the row's title picture 0x743, -1 = not made yet */
 } LCPRODROW;
 typedef struct LCPRODSLOT { /* 0x38 bytes */
-  int good;  /* 0x00, the goods in the slot (an ai_Goods index), 0 = empty */
+  int good;  /* 0x00, the goods in the slot (an ai_ObjProtos index), 0 = empty */
   int obj04; /* 0x04, -1 at the init (no reader read yet) */
   int x;     /* 0x08, its place in the grid: (i % 4) * 0x40 + 0x10 */
   int y;     /* 0x0c, (i / 4) * 0x40 + 0x10 (the second grid + 0xd0) */
@@ -189,9 +189,9 @@ extern LCPRODSLOT ai_ProductionColumnSlots
 /* the goods columns of the production window "Handel\Handel_PRODUKTION" (ai_ProductionWindow; ai_InitProductionTables sets
    them up, ai_UpdateResourceColumns builds their windows) */
 typedef struct LCPRODCOL { /* 0x58 bytes */
-  int good;     /* 0x00, the goods the column makes (an ai_Goods index) */
-  int in[4];    /* 0x04, its input goods (AIGOOD.in), 0 = none */
-  int need[4];  /* 0x14, the amount of each input one run takes (AIGOOD.need) */
+  int good;     /* 0x00, the goods the column makes (an ai_ObjProtos index) */
+  int in[4];    /* 0x04, its input goods (AIOBJPROTO.in), 0 = none */
+  int need[4];  /* 0x14, the amount of each input one run takes (AIOBJPROTO.need) */
   int x;        /* 0x24, the column window's x (0x10) */
   int y;        /* 0x28, its y (8 + column * 0x78) */
   int selected; /* 0x2c, the selected entry of the column, -1 = none (ai_UpdateProdColumns sets it from
@@ -202,7 +202,7 @@ typedef struct LCPRODCOL { /* 0x58 bytes */
   int inPics[4]; /* 0x3c, the pictures of the four inputs */
   int amountWin; /* 0x4c, the child window of the amount text */
   int maxAmount; /* 0x50, what the inputs in store make: the fewest runs over the inputs
-                    times AIGOOD.batch */
+                    times AIOBJPROTO.batch */
   int stock; /* 0x54, the amount of the goods in store */
 } LCPRODCOL;
 extern LCPRODCOL ai_ProdColumns_arr[16]; /* 0x6f5320 */
@@ -677,7 +677,7 @@ void lc_TrainTalent(int talent, int price);
 #define LC_RENOVATE_ALL 2
 int lc_RenovationCost(struct AIBLD *bld, int part, int *points);
 void lc_Renovate(struct AIBLD *bld, int points, int cost);
-/* lc.c ai_TechTreeWindow's research or upgrade of the goods good paid in goods (AIGOOD.noSale 0): its price by the
+/* lc.c ai_TechTreeWindow's research or upgrade of the goods good paid in goods (AIOBJPROTO.noSale 0): its price by the
    difficulty, and its purchase into the workshop rec of b, confirmed, by b's owner or the town's treasury; the
    research message's send slot */
 int lc_TechPrice(int good);

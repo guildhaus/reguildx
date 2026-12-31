@@ -1,5 +1,5 @@
 //! The objects: the goods, rooms, stores, carts and devices the characters, the buildings and other objects hold
-//! in their lists, each made from a prototype of ai_Goods (src/f3gmt.c gm_CreateObject). An object's place among
+//! in their lists, each made from a prototype of ai_ObjProtos (src/f3gmt.c gm_CreateObject). An object's place among
 //! the lists and what each machine shows of it are tables beside it (ai.h ai_ObjectLinks, ai_ObjectViews).
 
 const Ref = @import("ref.zig").Ref;
@@ -68,7 +68,7 @@ pub const KindData = extern union {
         /// by the player command pcmd_SetGoodsReserve
         reserve: u32 align(1),
     },
-    /// of a cart (ai_Goods type AI_GOODS_CART)
+    /// of a cart (ai_ObjProtos type AI_GOODS_CART)
     cart: extern struct {
         pub const c_pack = 1;
         /// the id of its building (main_EndRound looks it up with gm_BuildQuery(1, 1, id))
@@ -170,7 +170,7 @@ pub const Object = extern struct {
     pub const c_pack = 1;
     pub const c_anonymous = .{"data"};
 
-    /// its prototype, an index of ai_Goods (the ob_* defines); 0 a free slot
+    /// its prototype, an index of ai_ObjProtos (the ob_* defines); 0 a free slot
     proto: u16 align(1) = 0,
     /// its own id (ai_Ids), which the messages name it by (gm_FindById)
     obj_id: i32 align(1) = 0,

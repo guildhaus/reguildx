@@ -71,7 +71,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
@@ -715,12 +715,12 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   int text;
   int worth;
   int sum;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
 
   cancelBtn = -1;
   payBtn = -1;
   text = 0;
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   box = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_ZUNFTKASSE);
   cash = gm_SumListAmounts(AI_OBJ_LINKS(box)->list, ai_TownSlot);
   worth = gm_CharCash(&ai_Chars[ai_PlayerId]);

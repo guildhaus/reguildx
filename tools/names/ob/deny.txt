@@ -1,7 +1,7 @@
 A:gm_Query#3
 A:gm_Query#4
 F:AIARG.ref
-F:AIGOOD.type
+F:AIOBJPROTO.type
 F:AIMSG.arg[]
 A:sprintf#2
 A:sprintf#4

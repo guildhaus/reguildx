@@ -41,7 +41,7 @@ extern struct AICHAR *gm_RichestChar;
 /* The five income sums are the last int of the five 17-int rows of gm_IncomeHistory (0x91b580, 0x154
    bytes): the rows start 0x44 apart, so these aliases sit at the end of each row. They are views, not
    separate globals - a separate definition would reserve its own memory here and the 0x154-byte
-   ord_ResetStatistics memset would zero whatever the COMMON linker put inside it (it hit ai_BTypesPtr). */
+   ord_ResetStatistics memset would zero whatever the COMMON linker put inside it (it hit ai_BldProtos). */
 #include "f3gm_carry.h" /* GMCARRYSPEC, GMCARRYREC, GMCARRY, gm_CarryRecs */
 
 int gm_IsUnderAge(unsigned short id); /* 0x4fd7e0 */
@@ -145,7 +145,7 @@ void ord_RebuildGridSums(ORDGRIDSUMS *sums) {
   int y;
   float w;
   AIBLD *b;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   struct D3OBJECT *q;
   int n;
   int i;
@@ -164,7 +164,7 @@ void ord_RebuildGridSums(ORDGRIDSUMS *sums) {
     b = gm_BuildQuery(1, 1, r.place);
     if (b == 0 || b->type == 0)
       continue;
-    bt = &ai_BTypesPtr[b->type];
+    bt = &ai_BldProtos[b->type];
     q = AI_BLD_VIEW(b)->object;
     if (q == 0)
       continue;
@@ -206,8 +206,8 @@ void ord_ComputeStatistics(ORDSTATS *out) {
       income; /* the inverted shares and the income rating of out->score */
   AICHAR *c;
   AIBLD *p;
-  const AIBTYPE *b;
-  const AIBTYPE *bt;
+  const AIBLDPROTO *b;
+  const AIBLDPROTO *bt;
   ORDKIND *t;
   int rec[12];
 
@@ -228,7 +228,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
     if (c->workplace != 0) {
       int x, y;
 
-      bt = &ai_BTypesPtr[c->workplace->type];
+      bt = &ai_BldProtos[c->workplace->type];
       n0++;
       if (AI_BLD_VIEW(c->workplace)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
           ord_GetGridCell(&AI_BLD_VIEW(c->workplace)->object->pos, &x, &y) != 0)
@@ -237,7 +237,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
     if (c->residence != 0) {
       int x, y;
 
-      bt = &ai_BTypesPtr[c->residence->type];
+      bt = &ai_BldProtos[c->residence->type];
       n1++;
       if (AI_BLD_VIEW(c->residence)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
           ord_GetGridCell(&AI_BLD_VIEW(c->residence)->object->pos, &x, &y) != 0)
@@ -253,7 +253,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
     if (p->type == 0 || p->type >= 0x44 || p->owner == 0xffff)
       continue;
     t = &ord_KindTable[p->type];
-    b = &ai_BTypesPtr[p->type];
+    b = &ai_BldProtos[p->type];
     sumA += t->residents;
     sumC += t->w4;
     sumD += t->w2;
@@ -536,21 +536,21 @@ unsigned char ord_GetRatingByte(int i) {
     return 0x7e;
   return ord_RatingBytes_arr[i];
 }
-/* 0x4f97c0, the ratio of the sums of the bytes +0x247 and +0x248 of the building records (ai_BTypesPtr, 0x24d bytes per kind) of the 32 slots (0xa9 bytes each, the byte +0xa9 of the table 0x889f74 points to = the kind, 0 = free); the first sum over the second, 0 when the second is 0 */
+/* 0x4f97c0, the ratio of the sums of the bytes +0x247 and +0x248 of the building records (ai_BldProtos, 0x24d bytes per kind) of the 32 slots (0xa9 bytes each, the byte +0xa9 of the table 0x889f74 points to = the kind, 0 = free); the first sum over the second, 0 when the second is 0 */
 
 float ord_BuildingCapacityRatio(void) {
   int a;
   int b;
   int i;
   AIBLD *p;
-  AIBTYPE *r;
+  AIBLDPROTO *r;
 
   a = 0;
   b = 0;
   p = &ai_Buildings[1];
   for (i = 0; i < 0x20; i++) {
     if (p->type != 0) {
-      r = &ai_BTypesPtr[p->type];
+      r = &ai_BldProtos[p->type];
       a += r->level;
       b += r->maxLevel;
     }
@@ -1018,7 +1018,7 @@ void gm_CharacterUpkeep(void) {
   AIOBJ *seat;
   AIDEC rec;
   AICHAR *c;
-  const AIBTYPE *b;
+  const AIBLDPROTO *b;
   int rate, i, v;
 
   seat = gm_PlayerSeat(1);
@@ -1034,7 +1034,7 @@ void gm_CharacterUpkeep(void) {
     }
     if (c->id == 0xffff || c->lifeState == 0 || c->kind != AICHAR_WORKER || c->residence == 0)
       continue;
-    b = &ai_BTypesPtr[c->residence->type];
+    b = &ai_BldProtos[c->residence->type];
     v = gm_CharCash(c);
     if (v < 0) {
       if (c->workplace == 0 && c->relatives[0] == -1 && abs(v) > rate * 2) {
@@ -1212,7 +1212,7 @@ void gm_UpdateWorthDesire(void) {
 void gm_EndDayIncomes(unsigned flags) {
   AIBLD *b;
   int i, n;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   unsigned levels[8];
   union { /* one buffer: the original's frame holds the list where the incomes were */
     GMINCOME inc;
@@ -1246,7 +1246,7 @@ void gm_EndDayIncomes(unsigned flags) {
     n = 0;
     while (b != 0 && n < 8) {
       if (b->owner != 0xffff) {
-        bt = &ai_BTypesPtr[b->type];
+        bt = &ai_BldProtos[b->type];
         levels[n] = bt->level;
         /* @original the level is stored twice: VC6 drops the repeated store after allocation and
            leaves its address (a dead lea ecx,[ebx+ecx*4]) behind, as the original has it */
@@ -2799,9 +2799,9 @@ found:
 
 AIOBJ *gm_HomeObject(AIBLD *bld) {
   AIOBJ *o = 0;
-  const AIBTYPE *type;
+  const AIBLDPROTO *type;
 
-  type = &ai_BTypesPtr[bld->type];
+  type = &ai_BldProtos[bld->type];
   if (type->kind == 1)
     o = gm_Query(AI_BLD_OBJECTS(bld), 1, o, 0x12);
   else if (type->kind == 2)
@@ -2817,7 +2817,7 @@ AIOBJ *gm_HomeObject(AIBLD *bld) {
 AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
   AICHAR *ch = c;
   AIOBJ *o;
-  AIBTYPE *type;
+  AIBLDPROTO *type;
   int i;
   int n;
 
@@ -2834,7 +2834,7 @@ AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
   i = gm_HomeSearchStart;
   for (; n != 0; n--) {
     if (ai_Buildings[i].type != 0) {
-      type = &ai_BTypesPtr[ai_Buildings[i].type];
+      type = &ai_BldProtos[ai_Buildings[i].type];
       if (type->kind == 3 || type->kind == 0x16 || type->kind == 0x0f) {
         gm_HomeSearchStart = i + 1;
         *out3 = -1;
@@ -3265,4 +3265,4 @@ struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 AIBLDVIEW ai_BuildingViews[AI_MAX_BUILDINGS];
 signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */
 int gm_GoodBld[732];                /* 0x919f80 */
-AIGOOD *ai_Goods;                        /* 0x91aaf0, the object prototypes ( */
+AIOBJPROTO *ai_ObjProtos;                        /* 0x91aaf0, the object prototypes ( */

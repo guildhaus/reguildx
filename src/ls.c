@@ -404,7 +404,9 @@ int ls_RelinkScene(VFSFILE *f) {
 
 /* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags as the original
    kept it there, so the saves of either read alike */
-static int ls_UpgradeMarkable(const AIOBJ *o) { return ai_Goods != 0 && ai_Goods[o->proto].type != AI_GOODS_CART; }
+static int ls_UpgradeMarkable(const AIOBJ *o) {
+  return ai_ObjProtos != 0 && ai_ObjProtos[o->proto].type != AI_GOODS_CART;
+}
 
 int ls_WriteObjects(VFSFILE *f) {
   int n = 0;
@@ -433,7 +435,7 @@ int ls_WriteObjects(VFSFILE *f) {
       kind = *o;
       /* the port's: a cart's job is a pointer into he_Evts, whose slots are each machine's; the reader drops it. Its
          route goes with the routes (rt_SaveRoutes) */
-      if (ai_Goods[o->proto].type == 0x1d) {
+      if (ai_ObjProtos[o->proto].type == 0x1d) {
         kind.cart.job = 0;
         kind.cart.route = WORLD_REF_NONE;
       }
@@ -448,7 +450,7 @@ int ls_WriteObjects(VFSFILE *f) {
    at the end the building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0
    when a write fails */
 
-static int ls_IsBank(const AIBLD *b) { return ai_BTypesPtr[b->type].kind == gt_GELDLEIHE; }
+static int ls_IsBank(const AIBLD *b) { return ai_BldProtos[b->type].kind == gt_GELDLEIHE; }
 
 int ls_WriteBuildings(VFSFILE *f) {
   int n = 0, k, i, j, none = 0;
@@ -596,7 +598,7 @@ static void ls_NumberBodies(void) {
     if (i < 768)
       c = ai_Chars[i].scene;
     else
-      c = ai_Goods[ai_Objects[i - 768].proto].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
+      c = ai_ObjProtos[ai_Objects[i - 768].proto].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
     if (c != 0 && ls_BodyIds[c->id] == -1 && ls_Bodies < CH_MAX) {
       ls_BodyIds[c->id] = ls_Bodies;
       ls_BodyList[ls_Bodies++] = c;
@@ -870,14 +872,14 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         AIOBJ *o = ai_Objects;
 
         for (i = 0x5008; i != 0; i--) {
-            if (ai_Goods[o->proto].type == 0x1d)
+            if (ai_ObjProtos[o->proto].type == 0x1d)
                 cnt++;
             o++;
         }
     }
     LS_W(&cnt, 4)
     for (i = 0; i < 0x5008; i++) {
-        if (ai_Goods[ai_Objects[i].proto].type == 0x1d) {
+        if (ai_ObjProtos[ai_Objects[i].proto].type == 0x1d) {
             c = AI_OBJ_VIEW(&ai_Objects[i])->sceneObj;
             if (ls_WriteSceneCharacter(c, ai_Objects[i].objId, f) == 0)
                 return 0;
@@ -2095,7 +2097,7 @@ int ls_ReadObjects(VFSFILE *f) {
     LS_R(&o->fill, 1)
     LS_R(&o->flags, 1)
     LS_R(o->kindData, sizeof(o->kindData))
-    if (ai_Goods[o->proto].type == 0x1d)
+    if (ai_ObjProtos[o->proto].type == 0x1d)
       o->cart.route = WORLD_REF_NONE; /* the routes come after (rt_LoadRoutes) */
     if (ls_UpgradeMarkable(o) && (o->flags & AI_OBJ_UPGRADE_MARK) != 0) {
       o->flags &= ~AI_OBJ_UPGRADE_MARK;
@@ -3155,7 +3157,7 @@ int ls_FixupAfterLoad(void) {
     AICHAR *chr;
 
     o = &ai_Objects[i];
-    if (ai_Goods[o->proto].type == 0x1d)
+    if (ai_ObjProtos[o->proto].type == 0x1d)
       o->cart.job = 0;
     if (o->heldBy != -1 && gm_FindById(&bld, &obj, &chr, o->heldBy) != 0) {
       if (bld != 0) {

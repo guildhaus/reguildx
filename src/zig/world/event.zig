@@ -572,7 +572,7 @@ pub const Extraction = extern struct {
 pub const Production = extern struct {
     good: u16,
     pad02: [6]u8,
-    /// the work left on the current unit, from the good's work time (AIGOOD.workTime) down by the work minutes
+    /// the work left on the current unit, from the good's work time (AIOBJPROTO.workTime) down by the work minutes
     unit_left: f32,
     /// the current unit's work time (the windows' progress: 1 - left / work)
     unit_work: f32,
@@ -766,9 +766,9 @@ pub const MessageBox = extern struct {
 pub const SlotOrder = extern struct {
     /// the workshop object's objId
     object: i32,
-    /// the slots of the first kind it adds (AIOBJ.slots.first, at most AIBTYPE.storeLevel0Max)
+    /// the slots of the first kind it adds (AIOBJ.slots.first, at most AIBLDPROTO.storeLevel0Max)
     first: i32,
-    /// the slots of the second kind (AIOBJ.slots.second, at most AIBTYPE.storeLevel1Max)
+    /// the slots of the second kind (AIOBJ.slots.second, at most AIBLDPROTO.storeLevel1Max)
     second: i32,
 };
 
@@ -786,7 +786,7 @@ pub const hire_rows = 12;
 /// the hire of workers for the rows of a building's personnel book (he_c.c he_RunHireWorker); the building is the
 /// record's from_id
 pub const WorkerHire = extern struct {
-    /// the staff kind hired (AIBTYPE.apprenticeKind)
+    /// the staff kind hired (AIBLDPROTO.apprenticeKind)
     title: u8,
     /// per row the hires asked (the player command hire_worker sets 1), hired one by one; the AI counts the asked
     /// rows as staff already busy

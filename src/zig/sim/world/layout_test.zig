@@ -17,8 +17,8 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AICHAR", c.AICHAR },   .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD },
+        .{ "AICHAR", c.AICHAR },         .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AIBLDPROTO", c.AIBLDPROTO }, .{ "AIOBJPROTO", c.AIOBJPROTO },
         .{ "AITIME", c.AITIME },
     } ++ .{ .{ "AIPRODSETTING", c.AIPRODSETTING }, .{ "AIPRODSLOT", c.AIPRODSLOT } };
     var checked: usize = 0;

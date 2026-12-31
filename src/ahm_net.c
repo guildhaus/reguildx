@@ -66,7 +66,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   gm_FindById(&o, 0, 0, m->building);
   if (o == 0)
     return 0xffff;
-  if (ai_BTypesPtr[o->type].kind != gt_DOMIZIL)
+  if (ai_BldProtos[o->type].kind != gt_DOMIZIL)
     return 0xffff;
   for (n = 0; n < 0x300; n++)
     if (ai_Chars[n].id == 0xffff)

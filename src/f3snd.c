@@ -307,7 +307,7 @@ void snd_UpdateAnimals(void) {
   D3VECTOR4 v;
   char *name;
   int k;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIOBJ *panel;
 
   if (d3_Terrain != 0 && snd_AmbientOn != 0) {
@@ -462,7 +462,7 @@ void snd_UpdateAnimals(void) {
     snd_Animals[snd_AnimalSeason][4].last = t;
   }
   if (ai_PlayerBuilding != 0 && snd_AmbientOn != 0) {
-    bt = &ai_BTypesPtr[ai_PlayerBuilding->type];
+    bt = &ai_BldProtos[ai_PlayerBuilding->type];
     panel = sv_PanelShown;
     if (bt->kind == gt_WIRTSHAUS && panel != 0 && panel->proto == ob_WIRTSHAUS_ARBEITSRAUM) {
       int c;
@@ -530,7 +530,7 @@ void snd_EnterBuilding(void) {
   if (b == 0 && (b = ai_FallbackBuilding) == 0)
     return;
   k = 0;
-  kind = ai_BTypesPtr[b->type].kind;
+  kind = ai_BldProtos[b->type].kind;
   season = gm_ClockSeason(&ai_Clock);
   i = snd_FindActiveTrack();
   if (i >= 0) {
@@ -787,7 +787,7 @@ void snd_UpdateMusic(void) {
            (b2 != 0 && snd_TrackBuilding != b2) ||
            (ai_PlayerBuilding == 0 && b2 == 0 && snd_TrackBuilding != 0))) &&
         (snd_TrackRoom == room || snd_TrackBuilding == 0 ||
-         ai_BTypesPtr[snd_TrackBuilding->type].kind != gt_WOHNUNG))
+         ai_BldProtos[snd_TrackBuilding->type].kind != gt_WOHNUNG))
       return;
     i = snd_FindActiveTrack();
     snd_TrackBuilding = ai_PlayerBuilding;
@@ -798,7 +798,7 @@ void snd_UpdateMusic(void) {
     if (rng_PresRandom(0x80) < prio) {
       k = 0;
       if (snd_TrackBuilding != 0)
-        kind = ai_BTypesPtr[snd_TrackBuilding->type].kind;
+        kind = ai_BldProtos[snd_TrackBuilding->type].kind;
       else
         kind = 0x2694;
       while (snd_LocationTracks[i].kinds[k] != 0 &&
@@ -994,11 +994,11 @@ void snd_LoadBuildingVoices(AIBLD *b) {
   char greet[0x100];
   char order[0x100];
   char click[0x100];
-  const AIBTYPE *t;
+  const AIBLDPROTO *t;
 
   strcpy(greet, "");
   memset(greet + 1, 0, sizeof(greet) - 1);
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   if (t->kind == 4) {
     strcpy(order, "ARBEITER_KOMMENTARE_BEFEHL_DIEBE.sbf");
     strcpy(click, "ARBEITER_KOMMENTARE_KLICK_DIEBE.sbf");

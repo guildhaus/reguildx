@@ -19,9 +19,9 @@ struct AITIME;
 #pragma pack(push, 1)
 #include "ai_bld.h" /* AIBLD */
 
-/* AIGOOD: ai_types.h */
+/* AIOBJPROTO: ai_types.h */
 
-/* AIBTYPE: ai_bld.h */
+/* AIBLDPROTO: ai_bld.h */
 #pragma pack(pop)
 
 #include "ai_types.h" /* AITIME, AISTORE, AIOBJ */
@@ -30,7 +30,7 @@ struct AITIME;
 
 typedef struct
     AIENTRY {  /* 0x58 bytes, ai_arEntries[32]: a good the workshop makes */
-  int item;    /* 0x00, index into ai_Goods */
+  int item;    /* 0x00, index into ai_ObjProtos */
   int slot[4]; /* 0x04, indices into ai_Slots */
   AIBLD *bld;  /* 0x14, where to buy it */
   void *store; /* 0x18 */
@@ -49,7 +49,7 @@ typedef struct
   float objectValue; /* 0x2c, gm_ObjectValue(item) */
   float price;       /* 0x30, the good's sale price (gm_GoodsPrice) */
   float
-      margin; /* 0x34, sort key and profit per unit: (price - cost) / AIGOOD.workTime */
+      margin; /* 0x34, sort key and profit per unit: (price - cost) / AIOBJPROTO.workTime */
   int pending; /* 0x38, the pieces in production: the running jobs (he_FindEvent 0xb) add
                   their in / out amounts here while they add the same to AISLOT.pending */
   int amount; /* 0x3c, of the good in the workshop's store (gm_ListAmount 0x50aaf0,
@@ -165,11 +165,12 @@ _Static_assert(sizeof(he_Evts) == HE_ALL_EVENTS * sizeof(he_Evts[0]), "he_Evts")
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
 #define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */
 extern AICHAR ai_Chars[AI_MAX_CHARS]; /* 0x770b80, the characters */
-extern AIBTYPE *ai_BTypesPtr;   /* 0x7e3f30, the building types */
-#define AI_OBJECT_TYPES 0x2dc /* the port's: ai_Goods' entries, the records of Data/A_Obj.dat (f3gmt.c gm_LoadTables) */
+extern AIBLDPROTO *ai_BldProtos;   /* 0x7e3f30, the building types */
+/* the port's: ai_ObjProtos' entries, the records of Data/A_Obj.dat (f3gmt.c gm_LoadTables) */
+#define AI_OBJECT_TYPES 0x2dc
 #define AI_MAX_OBJECTS 0x5008
-extern AIGOOD
-    *ai_Goods;        /* 0x91aaf0, the goods: AIGOOD records, 0x41 bytes each */
+extern AIOBJPROTO
+    *ai_ObjProtos;        /* 0x91aaf0, the goods: AIOBJPROTO records, 0x41 bytes each */
 extern AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 #define AI_OBJ_VIEW(o) (&ai_ObjectViews[(o) - ai_Objects])
 extern AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
@@ -345,7 +346,7 @@ struct AIBLD *
 gm_BuildQuery(int n,
               ...); /* 0x501190, n (key, value) filters; key 6 takes no value */
 int gm_BuildingClass(
-    int type); /* 0x501d80, the class 0 .. 9 of ai_BTypesPtr[type].kind: kinds 1 .. 0x20 index the byte table 0x501e14 and jump through 0x501dec (1..9), anything else is 0; ai.c dispatches its master / workshop logic on it, f3init.c's init_Betrieb stocks the classes 1 / 4 */
+    int type); /* 0x501d80, the class 0 .. 9 of ai_BldProtos[type].kind: kinds 1 .. 0x20 index the byte table 0x501e14 and jump through 0x501dec (1..9), anything else is 0; ai.c dispatches its master / workshop logic on it, f3init.c's init_Betrieb stocks the classes 1 / 4 */
 struct AIBLD *gm_FindBuildingById(int id);           /* 0x502020 */
 struct AICHAR *gm_FindChar(int id);                  /* 0x505df0 */
 int gm_CharLevel(unsigned short id, int again);      /* 0x505e60, f3gm.c */

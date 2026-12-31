@@ -43,7 +43,7 @@ extern int ai_DomizilCount;
 #include "cm_types.h"
 extern G17MSG cm_SendRing[];
 #include "gv_types.h"
-#include "ai_bld.h" /* AIBLD, AIBTYPE */
+#include "ai_bld.h" /* AIBLD, AIBLDPROTO */
 
 struct AMTOFFICE; /* file-scope tag for the prototypes below */
 
@@ -270,7 +270,7 @@ int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
   seated[2] = 0xffff;
   seated[3] = 0xffff;
   for (bld = gm_BuildQuery(1, 6); bld != 0; bld = gm_BuildNext())
-    if (ai_BTypesPtr[bld->type].kind == gt_RATHAUS)
+    if (ai_BldProtos[bld->type].kind == gt_RATHAUS)
       break;
   if (bld == 0)
     return 0x10;

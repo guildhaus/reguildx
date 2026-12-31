@@ -64,10 +64,10 @@ typedef struct
    letter's budget counter (lcamt.c ai_ShowWorkSettingsPage) and the masters page of the statistics (lcdom.c) */
 #define AI_MASTER_BUDGET_MIN 1000
 #define AI_MASTER_BUDGET_MAX 9000
-/* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
+/* the building types: the records of Data/A_Geb.dat (ai_BldProtos, gm_LoadTables), AIBLD.type below it */
 #define AI_BUILDING_TYPES 0x58
 
-typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
+typedef struct AIBLDPROTO { /* 0x24d bytes, ai_BldProtos[] */
   unsigned char
       kind; /* 0x000, the building class (gm_BuildingClass; zero-extended at the reads) */
   char name
@@ -139,12 +139,12 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
       maxLevel; /* 0x248, the highest level of the type's line (reasoned: ai_DecideUpgradeGuild builds the next type only while level is below it) */
   int baseValue; /* 0x249, the type's own value, x 0xf00 the base of gm_EquipmentValue (reasoned: the
                     worth before the equipment) */
-} AIBTYPE;
+} AIBLDPROTO;
 #pragma pack(pop)
 
 /* the bit of gm_PermissionBits that lets a character work a building: its production contacts and the reserve of
    its store's goods (lc.c ai_UpdateProdGoodsList, ai_UpdateStoreGoods); the owner has it in some classes, in others
-   only with a job of the building's type (AIBTYPE.jobs), in the town hall, the wells, the workers' lodgings and the
+   only with a job of the building's type (AIBLDPROTO.jobs), in the town hall, the wells, the workers' lodgings and the
    guild houses an office holder */
 #define GM_PERM_WORK 0x200
 

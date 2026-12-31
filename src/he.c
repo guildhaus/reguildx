@@ -80,7 +80,7 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
   0x20a0 /* the two partner masks of he_FillWalkSlot's ai_FindPartnersRandomWalk (bits not read yet) */
 #define HE_WALK_PARTNERS2 0x402c20
 #define HE_WALK_BUILDINGS                                                      \
-  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BTypesPtr kind k; he_StepWalk tests the same mask) */
+  0x1a7f4c3a0i64 /* the building kinds of a walk (bit k: ai_BldProtos kind k; he_StepWalk tests the same mask) */
 
 int he_RegisterEventTypes22(void);
 int he_RegisterEventTypes02(void);
@@ -117,7 +117,7 @@ int he_RegisterEventTypeA2(void);
 #include "ai_bld.h"
 #include "f3gm_carry.h"
 #include "ai_char.h"
-#include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
+#include "f3gm_types.h" /* AIOBJPROTO / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
 #include "ch.h"
 #include "am_types.h"
@@ -2942,7 +2942,7 @@ void he_TopUpCharMoney(void) {
 #define HE_FIND_OWN(k)                                                         \
   for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {                              \
     if (b->type != 0) {                                                        \
-      bt = &ai_BTypesPtr[b->type];                                                \
+      bt = &ai_BldProtos[b->type];                                                \
       if (bt->kind == (k) &&                                                   \
           (b->owner == 0xffff || b->owner == ai_TownChar->id))               \
         break;                                                                 \
@@ -3142,7 +3142,7 @@ void he_SpawnFounders(void) {
   float gate;
   int amt, title, slot;
   AIBLD *b;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AICHAR *c;
 
   n7b = 0;
@@ -3154,7 +3154,7 @@ void he_SpawnFounders(void) {
   memset(own, 0, sizeof(own));
   for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
     if (b->type != 0) {
-      bt = &ai_BTypesPtr[b->type];
+      bt = &ai_BldProtos[b->type];
       if (bt->kind < 0x21) {
         cnt[bt->kind]++;
         if (b->owner == 0xffff || b->owner == ai_TownChar->id)
@@ -3444,7 +3444,7 @@ void he_SpawnFounders(void) {
           fl = 1;
         for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
           if (b->type != 0) {
-            bt = &ai_BTypesPtr[b->type];
+            bt = &ai_BldProtos[b->type];
             if (bt->kind == gt_KIRCHE &&
                 (b->owner == 0xffff || b->owner == ai_TownChar->id)) {
               HE_OFFER_FOUND(7);

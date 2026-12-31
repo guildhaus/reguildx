@@ -55,11 +55,11 @@ pub const World = struct {
     /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
     building_objects: []?*c.AIOBJ,
     chars: []c.AICHAR,
-    building_types: []const c.AIBTYPE = &.{},
+    building_types: []const c.AIBLDPROTO = &.{},
     objects: []the_world.Object = &.{},
     /// each object's place among the lists, by its place in objects (ai_ObjectLinks)
     object_links: []c.AIOBJLINKS = &.{},
-    object_types: []const c.AIGOOD = &.{},
+    object_types: []const c.AIOBJPROTO = &.{},
     player_records: []the_world.PlayerRecord = &.{},
     title_groups: []const u8 = &.{},
     building_jobs: []const u8 = &.{},
@@ -102,10 +102,10 @@ pub const World = struct {
             .buildings = the_world.buildings,
             .building_objects = &c.ai_BuildingObjects,
             .chars = &c.ai_Chars,
-            .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
+            .building_types = if (c.ai_BldProtos == null) &.{} else c.ai_BldProtos[0..building_types],
             .objects = the_world.objects,
             .object_links = &c.ai_ObjectLinks,
-            .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
+            .object_types = if (c.ai_ObjProtos == null) &.{} else c.ai_ObjProtos[0..object_types],
             .player_records = the_world.player_records,
             .title_groups = &c.gm_TitleGroups,
             .building_jobs = &c.gm_BuildingJobs,
@@ -575,7 +575,7 @@ pub const World = struct {
     }
 
     pub fn isBank(w: World, b: Building) bool {
-        // as amr_b.c ai_DecideTakeCredit finds a bank: ai_BTypesPtr[type].kind
+        // as amr_b.c ai_DecideTakeCredit finds a bank: ai_BldProtos[type].kind
         if (b.raw.type >= w.building_types.len) return false;
         return w.building_types[b.raw.type].kind == c.gt_GELDLEIHE;
     }
@@ -655,7 +655,7 @@ pub const World = struct {
     }
 
     pub fn isCart(w: World, o: Object) bool {
-        // as gm_Query's criterion 4 (f3gmt.c gm_QueryNext): ai_Goods[id].type
+        // as gm_Query's criterion 4 (f3gmt.c gm_QueryNext): ai_ObjProtos[id].type
         if (o.raw.proto >= w.object_types.len) return false;
         return w.object_types[o.raw.proto].type == c.AI_GOODS_CART;
     }
@@ -740,7 +740,7 @@ pub const World = struct {
         };
     }
 
-    fn holdsJobOf(w: World, t: *const c.AIBTYPE, p: Player) bool {
+    fn holdsJobOf(w: World, t: *const c.AIBLDPROTO, p: Player) bool {
         // gm_PermissionBits: gm_TitleJob(p, gm_BuildingJob(class)) among the type's jobs, up to the first 0
         const group = if (t.kind < w.building_jobs.len) w.building_jobs[t.kind] else 0;
         const job = w.titleJob(p, group);

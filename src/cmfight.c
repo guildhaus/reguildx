@@ -571,11 +571,11 @@ void cm_UpdateHandObject(AICHAR *ch) {
   char buf[0x80];
   AICHAR *c = ch;
   AIWEAPON *w;
-  AIGOOD *g;
+  AIOBJPROTO *g;
 
   w = cm_CharWeapon(ch);
   if (w != 0 && w->id != 0) {
-    g = &ai_Goods[w->id];
+    g = &ai_ObjProtos[w->id];
     if (c->scene == 0)
       return;
     sprintf(buf, "ob_%s", strupr(g->name));
@@ -2205,7 +2205,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   D3OBJECT *o;
   AICHAR *r;
   D3SM *sc;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   signed char *p;
 
   char *scene = "Kampfszenario_BERGPASS.ed3";
@@ -2222,7 +2222,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   } else {
     b = gm_BuildQuery(1, 1, rec->targetId);
     if (gm_IsCountrySite(b) != 0) {
-      t = &ai_BTypesPtr[b->type];
+      t = &ai_BldProtos[b->type];
       if (t->kind == gt_RAEUBERLAGER) {
         scene = ("Kampfszenario_RAEUBERLAGER.ed3");
         border = 15;
@@ -2232,19 +2232,19 @@ void cm_SetupFightScene(CMPARTY *rec) {
         scene = ("Kampfszenario_WALDSTUECK.ed3");
       else if (t->kind == gt_MINE)
         scene = ("Kampfszenario_MINE.ed3");
-    } else if (ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE) {
-      if (ai_BTypesPtr[b->type].level == 1)
+    } else if (ai_BldProtos[b->type].kind == gt_DIEBESGILDE) {
+      if (ai_BldProtos[b->type].level == 1)
         scene = ("Kampfszenario_SCHMUGGLERLOCH.ed3");
-      else if (ai_BTypesPtr[b->type].level == 2)
+      else if (ai_BldProtos[b->type].level == 2)
         scene = ("Kampfszenario_UNTERSCHLUPF.ed3");
-      else if (ai_BTypesPtr[b->type].level == 3)
+      else if (ai_BldProtos[b->type].level == 3)
         scene = ("Kampfszenario_DIEBESGILDE.ed3");
-    } else if (ai_BTypesPtr[b->type].kind == gt_STADTWACHE) {
-      if (ai_BTypesPtr[b->type].level == 1)
+    } else if (ai_BldProtos[b->type].kind == gt_STADTWACHE) {
+      if (ai_BldProtos[b->type].level == 1)
         scene = ("Kampfszenario_STADTWACHE_KLEIN.ed3");
-      else if (ai_BTypesPtr[b->type].level == 2)
+      else if (ai_BldProtos[b->type].level == 2)
         scene = ("Kampfszenario_STADTWACHE_MITTEL.ed3");
-      else if (ai_BTypesPtr[b->type].level == 3)
+      else if (ai_BldProtos[b->type].level == 3)
         scene = ("Kampfszenario_STADTWACHE_GROSS.ed3");
     }
   }
@@ -3521,7 +3521,7 @@ int cm_LootCarts(CMPARTY *a, AIBLD *b, AICHAR *d, float f) {
 /* 0x4d4050, the fight role of a building kind (first byte of its 0x24d-byte record): 0x13 -> 0, 0x10 -> 1, 4 -> 2, else 0 */
 
 int cm_FightRole(AIBLD *b) {
-  AIBTYPE *t = &ai_BTypesPtr[b->type];
+  AIBLDPROTO *t = &ai_BldProtos[b->type];
 
   if (t->kind == gt_STADTWACHE)
     return 0;
@@ -3946,7 +3946,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
   CMPARTY *a;
   AICHAR *side, *c;
   AIBLD *b, *ca;
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   AIOBJ *obj = 0, *q, *cart;
   AIPLAYERREC *rec;
   int f = cm_FightOfParty(p->id), i, j, n, id, k, v, total;
@@ -3982,7 +3982,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
   side = cm_FightSide(a);
   ca = gm_BuildQuery(1, 1, a->targetId);
   b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-  bt = ca != 0 ? &ai_BTypesPtr[ca->type] : b != 0 ? &ai_BTypesPtr[b->type] : 0;
+  bt = ca != 0 ? &ai_BldProtos[ca->type] : b != 0 ? &ai_BldProtos[b->type] : 0;
   if (a->fight.flags & CM_FIGHT_AMBUSH) {
     /* the carts: all their goods to the attacker's store when he won, else those his fighters hold */
     for (i = 0; i < 3; i++) {
@@ -4048,7 +4048,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
       cm_FightHonour();
   } else if (a->fight.flags & CM_FIGHT_PATROL) {
     /* the defenders of the guards' fight: those standing leave their building, the dead are paid for */
-    if (b != 0 && ai_BTypesPtr[b->type].kind == gt_STADTWACHE && side == cm_FightAttacker) {
+    if (b != 0 && ai_BldProtos[b->type].kind == gt_STADTWACHE && side == cm_FightAttacker) {
       total = 0;
       for (i = 0; i < 16; i++) {
         id = a->fight.defenders[i];
@@ -4260,7 +4260,7 @@ void cm_FightEndDialog(CMPARTY *a) {
     wait = n == 2;
   } else if (a->fight.flags & CM_FIGHT_PATROL) {
     /* the defenders of a building of kind 0x13: their bars, the wounded paid for */
-    if (b != 0 && ai_BTypesPtr[b->type].kind == gt_STADTWACHE) {
+    if (b != 0 && ai_BldProtos[b->type].kind == gt_STADTWACHE) {
       total = 0;
       for (v = 0; v < 16; v++) {
         id = a->fight.defenders[v];

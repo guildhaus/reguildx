@@ -18,7 +18,7 @@
    sum was 0x6e8608 and the test read an unrelated bit. */
 
 #define AI_REPAIR_KINDS                                                        \
-  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBTYPE.kind) */
+  0x7c43b4 /* the building kinds ai_DecideRepairBuilding repairs (one bit per AIBLDPROTO.kind) */
 
 #include "hst.h"
 #include "poker.h"
@@ -402,7 +402,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   n = 0;
   for (i = 0; i < 256; i++, bld++) {
     if (bld->type != 0 && (bld->marks & AIBLD_FL_UNBUILT) == 0 &&
-        ai_BTypesPtr[bld->type].kind == gt_FRIEDHOF) {
+        ai_BldProtos[bld->type].kind == gt_FRIEDHOF) {
       if (n < 8)
         list[n++] = bld;
       r = gv_FindEntry(p, bld, 0, gv_EntryHeldBy, 0xff);

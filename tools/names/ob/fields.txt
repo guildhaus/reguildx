@@ -2,7 +2,7 @@ F:AISLOT.item
 F:AIENTRY.item
 F:GMSTOCK.item
 F:AIGOODSLIST.item[]
-F:AIGOOD.in[]
+F:AIOBJPROTO.in[]
 F:LCPRODSLOT.good
 F:G17SELLMSG.item
 A:ai_FindWeaponRecord#0

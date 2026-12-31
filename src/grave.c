@@ -77,16 +77,16 @@ GVENTRY *gv_List(GVYARD *g, int size) {
   return &gv_YardEntries(g)[first];
 }
 
-/* 0x4ef3c0, the number of small (0x44-byte) graves of the graveyard building o by its type's level (AIBTYPE +0x247) and the
+/* 0x4ef3c0, the number of small (0x44-byte) graves of the graveyard building o by its type's level (AIBLDPROTO +0x247) and the
    sizes in use (GVYARD.open): level 1: 8, 16 with open[1]; level 2: 12 / 24 with open[1], + 8 with open[2]; else 16 / 32 with
    open[1], + 16 with open[2], + 8 with open[3] */
 
 int gv_GraveCount(AIBLD *bld) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVYARD *g;
   int n;
 
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   g = gv_Yard(bld);
   if (bt->level == 1) {
     n = 8;
@@ -135,11 +135,11 @@ int gv_GravesInUse(AIBLD *bld) {
    16 / 24 with open[1], + 4 with open[2], + 2 with open[3] (each open size adds its entries, gv_AllocGraveyard) */
 
 int gv_EntryCount(AIBLD *bld) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVYARD *g;
   int n;
 
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   g = gv_Yard(bld);
   if (bt->level == 1) {
     n = 8;
@@ -294,11 +294,11 @@ int gv_EntryHasId(void *a, GVENTRY *e) {
    after walks as the cursor (the original keeps the two in one register) */
 
 GVENTRY *gv_FindEntry(void *a, AIBLD *bld, GVENTRY *after, GVENTRYTEST cb, int l) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVYARD *g;
   GVENTRY *end;
 
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   g = gv_Yard(bld);
   if (l != 0xff && gv_SizeOpen(g, l) == 0)
     return 0;
@@ -344,11 +344,11 @@ GVENTRY *gv_LoadGraveyard(AIBLD *o, int *e) {
    random start among its gv_GraveCount small graves; 0 when none or o is no graveyard (kind 0x1d) of level 1 .. 3 */
 
 GVGRAVE *gv_RandomGrave(AIBLD *bld) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVYARD *g;
   int n, k, i;
 
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   g = gv_Yard(bld);
   if (bt->kind == gt_FRIEDHOF && bt->level >= 1 && bt->level <= 3) {
     n = gv_GraveCount(bld);
@@ -370,13 +370,13 @@ GVGRAVE *gv_RandomGrave(AIBLD *bld) {
    family and first name by sex and an icon from its gm_NameRecord; returns how many were buried (0 for no graveyard) */
 
 int gv_BuryNewDead(AIBLD *bld, int n) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVENTRY *e;
   GVGRAVE *z;
   GMHEAD *rec;
   int i, k, r;
 
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   if (bt->kind == gt_FRIEDHOF && bt->level >= 1 && bt->level <= 3) {
     /* the port's: the dead draw from the simulation's generator (simrng.h), not rand(): every machine buries them,
        in the handlers of the building's creation and of the grave order 6, and a raised dead takes its names, sex
@@ -431,13 +431,13 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
    entries of the sizes 0 .. 3. Stores it as AIBLD.yard and returns it; 0 when no record is free or o is no graveyard */
 
 GVYARD *gv_AllocGraveyard(AIBLD *bld) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVYARD *g;
   GVENTRY *e;
   GVGRAVE *gr;
   int i, size;
 
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   if (bt->kind != gt_FRIEDHOF || bt->level < 1 || bt->level > 3)
     return 0;
   for (g = gv_Yards; g < gv_Yards + GV_YARDS && g->level != 0; g++)
@@ -471,14 +471,14 @@ GVYARD *gv_AllocGraveyard(AIBLD *bld) {
    (gv_FreeGraveyard); returns the new record, or 0 (the old one stays) when o does not qualify or no record is free */
 
 GVYARD *gv_GrowGraveyard(AIBLD *bld) {
-  AIBTYPE *bt;
+  AIBLDPROTO *bt;
   GVYARD *old, *nw;
   GVENTRY *from, *to;
   GVGRAVE *src, *dst;
   int size, i, n;
 
   old = gv_Yard(bld);
-  bt = &ai_BTypesPtr[bld->type];
+  bt = &ai_BldProtos[bld->type];
   if (bt->kind != gt_FRIEDHOF || old == 0 || old->level >= 3 || bt->level - old->level != 1)
     return 0;
   bld->yard = WORLD_REF_NONE;
@@ -580,7 +580,7 @@ int gv_BuryCharacter(int *p) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = gv_Yard(bld);
   if (g == 0)
@@ -665,7 +665,7 @@ int gv_ReserveGrave(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (gv_Yard(bld) == 0)
     return -3;
@@ -737,7 +737,7 @@ int gv_ExtendGrave(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = gv_Yard(bld);
   if (g == 0)
@@ -802,7 +802,7 @@ int gv_SetGraveHolder(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = gv_Yard(bld);
   if (g == 0)
@@ -855,7 +855,7 @@ int gv_OpenSize(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = gv_Yard(bld);
   if (g == 0)
@@ -922,7 +922,7 @@ int gv_AdjustEntry(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (gv_Yard(bld) == 0)
     return -3;
@@ -967,7 +967,7 @@ int gv_AddNewDead(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       (char *)&ai_Chars[bld->owner] == (char *)ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (gv_Yard(bld) == 0)
     return -3;
@@ -1015,7 +1015,7 @@ int gv_MoveGrave(GVMOVE *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (gv_Yard(bld) == 0)
     return -3;
@@ -1106,7 +1106,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_TownChar)
     return (unsigned)-1;
-  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
+  if (ai_BldProtos[bld->type].kind != gt_FRIEDHOF)
     return (unsigned)-2;
   if (gv_Yard(bld) == 0)
     return (unsigned)-3;
@@ -1435,12 +1435,12 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
    a building that is no graveyard (kind 0x1d) or has no GVYARD */
 
 int gv_RoomForRaised(AIBLD *bld, int *n) {
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AICHAR *c;
   int places;
   int cnt;
 
-  t = &ai_BTypesPtr[bld->type];
+  t = &ai_BldProtos[bld->type];
   if (t->kind != gt_FRIEDHOF)
     return -1;
   if (gv_Yard(bld) == 0)
@@ -1634,7 +1634,7 @@ int gv_FindHeldEntry(void *a, AIBLD **o, GVENTRY **e) {
   *o = 0;
   *e = 0;
   for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
-    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF) {
+    if (b->type != 0 && ai_BldProtos[b->type].kind == gt_FRIEDHOF) {
       r = gv_FindEntry(a, b, 0, gv_EntryHeldBy, 0xff);
       if (r != 0) {
         *o = b;
@@ -1657,7 +1657,7 @@ int gv_FindReservedEntry(void *a, AIBLD **o, GVENTRY **e) {
   *o = 0;
   *e = 0;
   for (i = 0, b = ai_Buildings; i < 0x100; i++, b++) {
-    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF) {
+    if (b->type != 0 && ai_BldProtos[b->type].kind == gt_FRIEDHOF) {
       r = gv_FindEntry(a, b, 0, gv_EntrySameId, 0xff);
       if (r != 0) {
         *o = b;
@@ -1699,8 +1699,8 @@ const float gv_GraveWear[] = {
 const int gv_EntryCounts[] = {1, 2, 4, 8};    /* 0x5ee054, entries per kind */
 const int gv_EntryTotals[] = {0, 12, 20, 30}; /* 0x5ee064 */
 const int gv_GraveTotals[] = {0, 16, 32, 64}; /* 0x5ee074 */
-/* the entries of the lists l = 0 .. 3 (the grave sizes) by the building's level (AIBTYPE.level): four arrays, not one
-   int[4][4]: VC6 gives a const object of 64 bytes or more 8-byte alignment (and its section), and the original's
+/* the entries of the lists l = 0 .. 3 (the grave sizes) by the building's level (AIBLDPROTO.level): four arrays, not
+   one int[4][4]: VC6 gives a const object of 64 bytes or more 8-byte alignment (and its section), and the original's
    section of these constants starts at 0x5ee034 (4 mod 8), so no object in it is that large */
 const int gv_ListEntries0[4] = {0, 8, 12, 16}; /* 0x5ee084 */
 const int gv_ListEntries1[4] = {0, 4, 6, 8};   /* 0x5ee094 */

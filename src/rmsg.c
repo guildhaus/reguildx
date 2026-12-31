@@ -1378,7 +1378,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
 int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
   AICHAR *c;
   AIBLD *b;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AIOBJ *e;
   int n, k, i, r;
   void *a[8];
@@ -1397,7 +1397,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
   k = 0;
   r = util_Random(0x14) + 0x19;
   b = a[util_Random(n)];
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == b) {
       if (gm_Liking(c->id, i, 1) < r)
@@ -1696,7 +1696,7 @@ int ai_MsgLoseGood(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (e = gm_Query(c->inventory, 1, 5); e != 0 && n < 6; e = gm_QueryNext()) {
-    if (ai_Goods[e->proto].type != 9)
+    if (ai_ObjProtos[e->proto].type != 9)
       a[n++] = e;
   }
   if (n == 0)

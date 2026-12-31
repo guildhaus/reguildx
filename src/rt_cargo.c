@@ -39,7 +39,7 @@ extern RTMARK rt_Marks[8];
 void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   RTSTOP *q;
   AIBLD *b;
-  const AIBTYPE *t;
+  const AIBLDPROTO *t;
   AICHAR *o;
   AIOBJ *st;
   AIOBJ *g;
@@ -56,7 +56,7 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
   b = gm_FindBuildingById(q->building);
   if (b == 0)
     return;
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   if (t->kind != 10 && t->kind != 0x1c && !gm_BuildingGoodsList(b, &bi, 0))
     return;
   o = gm_ObjectBuildingOwner(c);
@@ -105,7 +105,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   RTSTOP *q;
   AICHAR *o;
   AIBLD *b;
-  AIBTYPE *t;
+  AIBLDPROTO *t;
   AIOBJ *st;
   AIOBJ *g;
   const RTCARGO *s;
@@ -124,7 +124,7 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
   b = gm_FindBuildingById(q->building);
   if (b == 0)
     return;
-  t = &ai_BTypesPtr[b->type];
+  t = &ai_BldProtos[b->type];
   if ((t->kind != gt_MARKTPLATZ && t->kind != gt_KONTOR && !gm_BuildingGoodsList(b, &bi, 0)) ||
       !gm_CartGoodsList(c, &ci))
     return;

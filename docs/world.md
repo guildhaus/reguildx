@@ -142,8 +142,8 @@ The rules:
   `objectsInUse`.
 - `ai_DefaultEffect`: Derived: from the wind. In shot.c; save: no; netsum: `windScale`.
 - the humans' worth (`gm_GetWorth`): Derived. In f3gmt.c; save: the header's; netsum: `worth*`.
-- `ai_BTypesPtr`, `ai_Goods`, `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In f3gmt.c,
-  amt.c, gm_jobs.c; save: no; netsum: no.
+- `ai_BldProtos`, `ai_ObjProtos`, `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In
+  f3gmt.c, amt.c, gm_jobs.c; save: no; netsum: no.
 - `gm_TownInhabitants` (GMPOINT x 10 per town, the city file's yearly inhabitants): Assets, read with the towns. In
   f3gmt.c; save: `ls_WritePlayerSlots`, with its town, as a load reads no city file; netsum: no.
 - `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets; the walk takes the player prototypes in its order. In ahm.c;

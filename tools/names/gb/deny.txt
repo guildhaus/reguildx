@@ -2,7 +2,7 @@ F:AIARG.ref
 F:AIMSG.arg[]
 A:sprintf#3
 A:io_PrintText#3
-F:AIBTYPE.cap247
+F:AIBLDPROTO.cap247
 F:G8REQ.good1
 F:G8REQ.good2
 A:gm_FindGoods#1
