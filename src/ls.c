@@ -2866,7 +2866,7 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
     rec->construction.script = -1;
   } else if (rec->kind == HE_BARDE) {
     LS_R(&rec->cart, size2)
-    rec->bardScript = -1; /* the port's: as the construction's */
+    rec->bard.script = -1; /* the port's: as the construction's */
   } else {
     LS_R(&rec->cart, size2)
   }

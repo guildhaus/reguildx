@@ -4013,7 +4013,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
   sv_ValueBar(w / 2 - 0x23, 0x3c, ai_Chars[ai_PlayerId].skills[talent], 0x4df);
   d2_SetForm(form, 3);
   if (ev != 0) {
-    io_PrintText(TXT_MN_TALENT_VERBESSERN + 2, ev->trainSkill + TXT_TALENTE,
+    io_PrintText(TXT_MN_TALENT_VERBESSERN + 2, ev->talentTraining.skill + TXT_TALENTE,
                  text);
   } else if (ai_Chars[ai_PlayerId].skills[talent] >= 0xfc) {
     io_PrintText(TXT_MN_TALENT_VERBESSERN + 1);
@@ -5045,7 +5045,7 @@ void ai_NoticeBoardWindow(void) {
 }
 
 /* 0x5b5a20, the bard's window "special\barde" (the TRIBUENE plate of the market, ai_MarketStandListener): without
-   a bard event 0x6b at its stage 2 the text 0x1e26; else the song's hmt record (HEEVENT.bardRec), the player's
+   a bard event 0x6b at its stage 2 the text 0x1e26; else the song's hmt record (HEEVENT.bard.song), the player's
    waiting event 0x11 for it is dropped (stage -1), a player who already bought a song (flags1c8 0x20000) gets
    the text 0x1e27, one too poor for it (hmt_GetPrice 0) 0x1e28. Else the offer 0x1e2a (the record's text + 1,
    the price) asks: the first button buys the song (hmt_ApplyRecord), then the window "special\barde2" shows the
@@ -5082,8 +5082,8 @@ void ai_BardWindow(void) {
     sv_CameraFollow();
     return;
   }
-  rec = hmt_GetSong(ev->bardRec);
-  hmt_SongTextId(ev->bardRec, ev->bardTextOff);
+  rec = hmt_GetSong(ev->bard.song);
+  hmt_SongTextId(ev->bard.song, ev->bard.textOffset);
   wait = he_FindEvent(3, 0, HE_MESSAGEBOX, 3, ev->id, 2, ai_PlayerId);
   if (wait != 0)
     wait->stage = -1;
@@ -5117,7 +5117,7 @@ void ai_BardWindow(void) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        hmt_ApplyRecord(&ai_Chars[ai_PlayerId], price, ev->bardRec);
+        hmt_ApplyRecord(&ai_Chars[ai_PlayerId], price, ev->bard.song);
         bought = 1;
         sv_PopRequest = 1;
       } else if (d2_ClickId == 1) {

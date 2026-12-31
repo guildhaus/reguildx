@@ -3741,10 +3741,10 @@ float gm_GetSkill(AICHAR *c, int skill) {
     acc = 0.0f;
     it = he_FindCharKindById(ch->id, HE_TALENT_BONUS);
     while (it != 0) {
-      if (it->skillBonusSkill1 == skill)
-        acc = acc + it->skillBonusAdd1;
-      else if (it->skillBonusSkill2 == skill)
-        acc = acc + it->skillBonusAdd2;
+      if (it->skillBonus.skill1 == skill)
+        acc = acc + it->skillBonus.add1;
+      else if (it->skillBonus.skill2 == skill)
+        acc = acc + it->skillBonus.add2;
       it = he_NextEvent();
     }
     v = ai_InventoryHas(c, ob_ANTIDOT);

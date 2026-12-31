@@ -276,11 +276,11 @@ void he_EndPersonEvents(AICHAR *p) {
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_BERUFSAUSBILDUNG); e != 0; e = he_NextEvent()) {
-    if (e->apprenticeParent == (int)c->netId)
+    if (e->apprenticeship.parent == (int)c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_UNI); e != 0; e = he_NextEvent()) {
-    if (e->universityParent == (int)c->netId)
+    if (e->university.parent == (int)c->netId)
       he_EndEventNow(e);
   }
 }

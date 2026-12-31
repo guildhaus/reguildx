@@ -1329,14 +1329,14 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
           textId; /* 0x64, the news text (0x12e7 + the AI message type) */
     } freeBuilding;
     struct
-    { /* the skill-bonus message 0x82 (its event's words HEEVENT.skillBonus*, 0x54
+    { /* the skill-bonus message 0x82 (its event's words HEEVENT.skillBonus, 0x54
          further; he_StartSkillBonus) */
       unsigned char
-          skill1; /* 0x58, the first skill number (HEEVENT.skillBonusSkill1) */
+          skill1; /* 0x58, the first skill number (HEEVENT.skillBonus.skill1) */
       unsigned char skill2; /* 0x59, the second skill number */
       float bonus1; /* 0x5c, the bonus for skill1 (negative: a malus) */
       float bonus2; /* 0x60, the bonus for skill2 */
-      int hours;    /* 0x64, how long it lasts (HEEVENT.skillBonusHours) */
+      int hours;    /* 0x64, how long it lasts (HEEVENT.skillBonus.hours) */
     } skillBonus;
     struct
     { /* the effect message 0x76 of a Domizil good used on a target (the event
@@ -1409,7 +1409,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       int price; /* 0x60, the fee */
     } apprenticeship;
     struct {      /* the university message 0x5f ("Studium", ai_ExecuteStudy, trialwin.c's university window) */
-      int parent; /* 0x58, the netId of the parent who pays (HEEVENT.universityParent) */
+      int parent; /* 0x58, the netId of the parent who pays (HEEVENT.university.parent) */
       int pad5c;
       int price; /* 0x60, the offer's price (trialwin.c offers[i].price; the decide callback's s1->arg2) */
       unsigned char subject; /* 0x64, the offer chosen (s2->ref) */
@@ -1418,8 +1418,8 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     struct { /* the talent training message 0x60 (lc.c ai_TalentWindow, am.c
                 ai_ExecuteTrainSkill / ai_ExecuteTrainJobSkill) */
       unsigned char base;  /* 0x58, not written by the senders: the event's alloc (he_StartTraining) sets
-                              its trainBase there */
-      unsigned char range; /* 0x59, as base: the event's trainRange */
+                              its talentTraining.base there */
+      unsigned char range; /* 0x59, as base: the event's talentTraining.range */
       unsigned char
           talent; /* 0x5a, the talent (AICHAR.skills index) the training raises */
     } training;
@@ -1461,7 +1461,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     } investment;
     struct
     { /* the AI message 0x6a he_RunTraining posts when a player's skill reaches a
-         new level; the event 0x6a takes the words over at +0xac (he.c HEEVENT.skillUp*) */
+         new level; the event 0x6a takes the words over at +0xac (HEEVENT.skillUp) */
       unsigned char skill; /* 0x58, the skill (AICHAR.skills index) */
       int level; /* 0x5c, its new level: the value / 42 */
     } skillLevel;

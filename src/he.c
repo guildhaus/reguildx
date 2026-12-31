@@ -1073,6 +1073,33 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
   case HE_EVT_PEST:
     HE_TAKE(plague.left);
     break;
+  case HE_BERUFSAUSBILDUNG:
+    ev->apprenticeship.parent = msg->apprenticeship.parent;
+    ev->apprenticeship.job = msg->apprenticeship.bldClass;
+    ev->apprenticeship.cost = msg->apprenticeship.price;
+    break;
+  case HE_UNI:
+    ev->university.parent = msg->study.parent;
+    ev->university.cost = msg->study.price;
+    ev->university.skills[0] = msg->study.subject;
+    ev->university.skills[1] = msg->study.level;
+    break;
+  case HE_TALENT_SPIELER:
+    ev->talentTraining.skill = msg->training.talent;
+    break;
+  case HE_AMT_VERGABE:
+    ev->skillUp.skill = msg->skillLevel.skill;
+    ev->skillUp.level = msg->skillLevel.level;
+    break;
+  case HE_BARDE:
+    break;
+  case HE_TALENT_BONUS:
+    ev->skillBonus.skill1 = msg->skillBonus.skill1;
+    ev->skillBonus.skill2 = msg->skillBonus.skill2;
+    ev->skillBonus.add1 = msg->skillBonus.bonus1;
+    ev->skillBonus.add2 = msg->skillBonus.bonus2;
+    ev->skillBonus.hours = msg->skillBonus.hours;
+    break;
   case HE_STAMMTISCH:
     HE_TAKE(innMeeting.inn);
     break;

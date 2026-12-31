@@ -97,19 +97,6 @@
               he_RunDelay counts the days down) */
     int delayDays; /* +0x00, the days still to wait, one counted off per day, 0 frees the event */
   };
-  struct
-  { /* of the skill-bonus event 0x82 (he_StartSkillBonus
-       starts it, 0x552820 runs it; AIMSG.skillBonus's words): gm_GetSkill adds the
-       bonuses of a character's events for the two skills */
-    unsigned char
-        skillBonusSkill1; /* +0x00, the first skill number (0 .. 4) */
-    unsigned char skillBonusSkill2; /* +0x01, the second skill number */
-    char skillBonusPad02[2];
-    float
-        skillBonusAdd1; /* +0x04, the bonus added for skill1 (negative: a malus) */
-    float skillBonusAdd2; /* +0x08, the bonus added for skill2 */
-    int skillBonusHours; /* +0x0c, the hours the bonus lasts (its due clock) */
-  };
   struct { /* of the applicants event 0x86 (he_RunApplicants) */
     int applicantsOffice; /* +0x00, the office kind applied for (amt_GetOpenOffice), 0 none */
     int applicantsMaxKind; /* +0x04, the highest office kind looked at (0x1b at a restart) */
@@ -138,56 +125,6 @@
   struct { /* of the offspring event (its run handler he_RunOffspring) */
     float
         offspringProgress; /* +0x00, stage 0: the chance built up run by run; stage 1: the runs waited (to 3) */
-  };
-  struct { /* of the apprenticeship 0x5e (HE_BERUFSAUSBILDUNG; its alloc handler he_StartApprenticeship,
-              run handler he_RunApprenticeship): the child e->chr learns a job */
-    int apprenticeParent; /* +0x00, the netId of the parent who pays (AIMSG.apprenticeship.parent; gm_FindChar);
-                             the rounds' cost goes to its AP events, the news 0x1a9c to it */
-    unsigned char
-        apprenticeJob; /* +0x04, the job the child gets at the end (cm_SendSetJob; its title
-                 group picks the two abilities raised, the job title text 0x130 + it) */
-    char apprenticePad05[3];
-    int apprenticeCost; /* +0x08, the cost of a round (he_AddApEvent's cost, negated) */
-    unsigned char
-        apprenticeRounds; /* +0x0c, the round counter (he_StartApprenticeship clears it; 1 at the first
-                    round, the third one moves the event to the state 1) */
-  };
-  struct { /* of the university 0x5f (HE_UNI; its alloc handler he_StartUniversity, run handler
-              he_RunUniversity): the child e->chr studies in five steps */
-    int universityParent; /* +0x00, the netId of the parent who pays (AIMSG.study.parent; gm_FindChar) */
-    char universityPad04[4];
-    int universityCost; /* +0x08, the cost of a step (he_AddApEvent's cost, negated) */
-    unsigned char universitySkills
-        [2]; /* +0x0c, the two skills each step raises (ai_ApplyTrialStep's index 0 .. 4) */
-    unsigned char
-        universitySteps; /* +0x0e, the steps taken (he_StartUniversity clears it; 5 end it) */
-  };
-  struct {                   /* of the training event 0x60 (its alloc handler
-                                he_StartTraining, run handler 0x549aa0) */
-    unsigned char trainBase; /* +0x00, the most the skill rises: 0x15 */
-    unsigned char
-        trainRange; /* +0x01, the random amount taken off it (util_Random), 2 * (2 + skill / 42 + 1) */
-    unsigned char
-        trainSkill; /* +0x02, the skill trained (AICHAR.skills index; AIMSG.training.talent, the talent
-                   lcdom.c ai_TalentWindow names) */
-  };
-  struct
-  { /* of the skill level-up event 0x6a's words: AIMSG.skillLevel's words as the
-       event takes them over (its +0x58 at the tail's +0x00; its init he_StartSkillUp, run handler
-       he_RunSkillUp) */
-    unsigned char skillUpSkill; /* +0x00, the skill (AICHAR.skills index) */
-    char skillUpPad01[3];
-    int skillUpLevel; /* +0x04, its new level: below 6 the news 0x16e6 + level, else the skill's master news */
-    int skillUpVariant; /* +0x08, one of six texts per skill (random(6), its init) */
-  };
-  struct { /* of the bard event 0x6b (its init he_StartBard, run handler
-              he_RunBard; ai_BardWindow sells its song) */
-    unsigned short
-        bardRec; /* +0x00, the hmt record the song is about (hmt_GetSong) */
-    unsigned short
-        bardTextOff; /* +0x02, its text offset (hmt_SongTextId) */
-    char bardPad04[4];
-    int bardScript; /* +0x08, the id of the bard's script (barde_create.esc), -1: none */
   };
   struct { /* of the population event 0x6d (its init he_StartPopulation,
               run handler he_RunPopulation) */

@@ -152,6 +152,12 @@ pub const Event = extern struct {
             kinds.investment_offer => "investment_offer",
             kinds.investment_return => "investment_return",
             kinds.plague => "plague",
+            kinds.apprenticeship => "apprenticeship",
+            kinds.university => "university",
+            kinds.talent_training => "talent_training",
+            kinds.skill_up => "skill_up",
+            kinds.bard => "bard",
+            kinds.skill_bonus => "skill_bonus",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -261,6 +267,11 @@ pub const kinds = struct {
     pub const mercenary_marauding = 0x58;
     pub const plague = 0x59;
     pub const prevent_escort = 0x5a;
+    pub const apprenticeship = 0x5e;
+    pub const university = 0x5f;
+    pub const talent_training = 0x60;
+    pub const skill_up = 0x6a;
+    pub const bard = 0x6b;
     pub const healing = 0x6c;
     pub const new_worker = 0x6e;
     pub const lover = 0x6f;
@@ -269,6 +280,7 @@ pub const kinds = struct {
     pub const night_watch = 0x73;
     pub const robbery = 0x75;
     pub const title_due = 0x7c;
+    pub const skill_bonus = 0x82;
     pub const hint = 0x83;
     pub const tip = 0x84;
     pub const haunting = 0x88;
@@ -432,6 +444,12 @@ pub const KindData = extern union {
     investment_offer: InvestmentOffer,
     investment_return: InvestmentReturn,
     plague: Plague,
+    apprenticeship: Apprenticeship,
+    university: University,
+    talent_training: TalentTraining,
+    skill_up: SkillUp,
+    bard: Bard,
+    skill_bonus: SkillBonus,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1632,4 +1650,75 @@ pub const Plague = extern struct {
     target: i32,
     /// the id of the start building, where they go back after each target
     home: i32,
+};
+
+/// a child's apprenticeship, paid by a parent (he_person.c he_RunApprenticeship)
+pub const Apprenticeship = extern struct {
+    /// the netId of the parent who pays; the rounds' cost goes to its AP events, the end's news to it
+    parent: i32,
+    /// the job the child gets at the end; its title group picks the two skills raised
+    job: u8,
+    pad05: [3]u8,
+    /// the cost of a round
+    cost: i32,
+    /// the rounds held, the third moves the event to its end
+    rounds: u8,
+};
+
+/// a child's university course in five steps, paid by a parent (he_person.c he_RunUniversity)
+pub const University = extern struct {
+    /// the netId of the parent who pays
+    parent: i32,
+    pad04: [4]u8,
+    /// the cost of a step
+    cost: i32,
+    /// the two skills each step raises (ai_ApplyTrialStep's index 0 .. 4)
+    skills: [2]u8,
+    /// the steps taken, 5 end it
+    steps: u8,
+};
+
+/// a character's training of a talent (he_person.c he_RunTraining)
+pub const TalentTraining = extern struct {
+    /// the most the skill rises
+    base: u8,
+    /// the random amount taken off base, larger the higher the skill
+    range: u8,
+    /// the skill trained (AICHAR.skills index)
+    skill: u8,
+};
+
+/// a human's skill reaching a new level, asked as a question (he_person.c he_RunSkillUp)
+pub const SkillUp = extern struct {
+    /// the skill (AICHAR.skills index)
+    skill: u8,
+    pad01: [3]u8,
+    /// its new level: below 6 its level's news, else the skill's master news
+    level: i32,
+    /// one of six texts per skill
+    variant: i32,
+};
+
+/// the bard's song in the town (he_person.c he_RunBard; lcdom.c ai_BardWindow sells it)
+pub const Bard = extern struct {
+    /// the hmt record the song is about (hmt_GetSong); the record count before the first draw
+    song: u16,
+    /// its text offset (hmt_SongTextId)
+    text_offset: u16,
+    pad04: [4]u8,
+    /// the id of the bard's script (barde_create.esc), -1 none
+    script: i32,
+};
+
+/// a bonus or malus on two skills for a time (he_person.c he_RunSkillBonus; f3gmt.c gm_GetSkill adds it)
+pub const SkillBonus = extern struct {
+    skill1: u8,
+    skill2: u8,
+    pad02: [2]u8,
+    /// the bonus on skill1, negative a malus
+    add1: f32,
+    /// the bonus on skill2
+    add2: f32,
+    /// the hours it lasts
+    hours: i32,
 };

@@ -3183,7 +3183,7 @@ void he_RunOffspring(HEEVENT *e) {
 }
 /* 0x5493a0, the alloc handler of the apprenticeship (type 0x5e, the run handler 0x549430): it looks for another
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
-   in state 0 with apprenticeRounds cleared and is posted, else it ends at the clock now (posted as failed). The
+   in state 0 with apprenticeship.rounds cleared and is posted, else it ends at the clock now (posted as failed). The
    port's: no post (docs/simulation.md, seam B): the event is on every machine (message flags 0x12) and this handler
    runs on each, so each sets the stage the post would have (cm_ExSetHE: the stage, the times and the block as this
    copy has them). Every machine posted it in the original, and a late copy could set a running apprenticeship back to
@@ -3205,7 +3205,7 @@ void he_StartApprenticeship(HEEVENT *e) {
     } while (found != 0);
   }
   e->stage = 0;
-  e->apprenticeRounds = 0;
+  e->apprenticeship.rounds = 0;
 }
 /* 0x549430, a Ghidra miss (disassembled): the run handler of the apprenticeship 0x5e (the child e->chr learning a
    job, paid by the parent, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started or
@@ -3231,29 +3231,29 @@ void he_RunApprenticeship(HEEVENT *e) {
   switch (e->stage) {
   case 0:
     c = &ai_Chars[e->charId];
-    parent = gm_FindChar(t->apprenticeParent);
+    parent = gm_FindChar(t->apprenticeship.parent);
     if (parent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, TXT_CHILDREN_TRAINING_STATUS, c->id);
-    e->apprenticeRounds++;
+    e->apprenticeship.rounds++;
     e->end.hour += 0x18;
-    cm_SendExSetHE(e->apprenticeRounds >= 3, e);
-    he_AddApEvent(parent->id, text, 0, -t->apprenticeCost);
+    cm_SendExSetHE(e->apprenticeship.rounds >= 3, e);
+    he_AddApEvent(parent->id, text, 0, -t->apprenticeship.cost);
     return;
   case 1:
     c = &ai_Chars[e->charId];
-    gm_JobSlots(gm_TitleGroup(t->apprenticeJob), &skillA, &skillB);
+    gm_JobSlots(gm_TitleGroup(t->apprenticeship.job), &skillA, &skillB);
     cm_BeginFieldBlock(c, c->netId);
     raise = (unsigned char)(util_Random(0x10) + 0x10);
     cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, skills) + skillA, &raise);
     raise = (unsigned char)(util_Random(0x10) + 0x10);
     cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, skills) + skillB, &raise);
     cm_SendFieldDeltas();
-    cm_SendSetJob(c->netId, t->apprenticeJob);
-    parent = gm_FindChar(t->apprenticeParent);
+    cm_SendSetJob(c->netId, t->apprenticeship.job);
+    parent = gm_FindChar(t->apprenticeship.parent);
     if (parent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
@@ -3261,7 +3261,7 @@ void he_RunApprenticeship(HEEVENT *e) {
     }
     txt_Format(text, TXT_CHILDREN_TRAINING_STATUS + 1, c->id,
                (c->sex != 0 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
-                   t->apprenticeJob);
+                   t->apprenticeship.job);
     he_Notice(parent->netId, parent->netId, text, 0, 0x5f4, (char *)0);
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
@@ -3289,7 +3289,7 @@ void he_StartUniversity(HEEVENT *e) {
     } while (found != 0);
   }
   e->stage = 0;
-  e->universitySteps = 0;
+  e->university.steps = 0;
 }
 /* 0x549770, a Ghidra miss (disassembled): the run handler of the university event 0x5f (the child e->chr
    paid for by the parent, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started
@@ -3313,23 +3313,23 @@ void he_RunUniversity(HEEVENT *e) {
   switch (e->stage) {
   case 0:
     c = &ai_Chars[e->charId];
-    parent = gm_FindChar(t->universityParent);
+    parent = gm_FindChar(t->university.parent);
     if (parent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
       return;
     }
-    ai_ApplyTrialStep(c, t->universitySkills[0]);
-    ai_ApplyTrialStep(c, t->universitySkills[1]);
+    ai_ApplyTrialStep(c, t->university.skills[0]);
+    ai_ApplyTrialStep(c, t->university.skills[1]);
     txt_Format(text, TXT_CHILDREN_STUDY_STATUS, c->id);
-    e->universitySteps++;
-    e->stage = e->universitySteps >= 5;
+    e->university.steps++;
+    e->stage = e->university.steps >= 5;
     e->end.hour += 0x18;
-    he_AddApEvent(parent->id, text, 0, -t->universityCost);
+    he_AddApEvent(parent->id, text, 0, -t->university.cost);
     return;
   case 1:
     c = &ai_Chars[e->charId];
-    parent = gm_FindChar(t->universityParent);
+    parent = gm_FindChar(t->university.parent);
     if (parent == 0) {
       e->end = ai_Clock;
       cm_SendExSetHE(-1, e);
@@ -3354,7 +3354,7 @@ void he_StartTraining(HEEVENT *e) {
   HEEVENT *t = e;
   HEEVENT *found;
 
-  if ((float)ai_Chars[e->charId].skills[t->trainSkill] >= 252.0f) {
+  if ((float)ai_Chars[e->charId].skills[t->talentTraining.skill] >= 252.0f) {
     he_FreeEvent(e);
     return;
   }
@@ -3368,12 +3368,12 @@ void he_StartTraining(HEEVENT *e) {
       found = he_NextEvent();
     } while (found != 0);
   }
-  t->trainRange = (unsigned char)((int)(ai_Chars[e->charId].skills[t->trainSkill] *
+  t->talentTraining.range = (unsigned char)((int)(ai_Chars[e->charId].skills[t->talentTraining.skill] *
                                             (1.0f / 42.0f) +
                                         1.0f) +
                                   2) *
                   2;
-  t->trainBase = 0x15;
+  t->talentTraining.base = 0x15;
   e->stage = 0;
   e->end = ai_Clock;
   if (gm_AllowAll != 0)
@@ -3405,9 +3405,9 @@ void he_RunTraining(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   case 0:
-    rise = t->trainBase - util_Random(t->trainRange);
+    rise = t->talentTraining.base - util_Random(t->talentTraining.range);
     c = &ai_Chars[e->charId];
-    skill = t->trainSkill;
+    skill = t->talentTraining.skill;
     cur = c->skills[skill];
     if ((float)(cur + rise) > 252.0f)
       rise = (int)(252.0f - (float)cur);
@@ -3423,13 +3423,13 @@ void he_RunTraining(HEEVENT *e) {
         msg.fromId = -1;
         msg.time = ai_Clock;
         msg.flags = 9;
-        msg.skillLevel.skill = t->trainSkill;
+        msg.skillLevel.skill = t->talentTraining.skill;
         msg.skillLevel.level = level;
         cm_SendLongMessage(&msg);
       } else {
         sprintf(sound, "tal_0%i", skill);
         txt_Format(text, (intptr_t)"%s%s", TXT_SKILLMSG_SMALL_HEAD,
-                   t->trainSkill + TXT_SKILLMSG_SMALL_TEXT);
+                   t->talentTraining.skill + TXT_SKILLMSG_SMALL_TEXT);
         he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5fd, sound);
       }
     }
@@ -4993,7 +4993,7 @@ void he_StartSkillUp(HEEVENT *e) {
   HEEVENT *s = e;
 
   e->end = e->start;
-  s->skillUpVariant = util_Random(6);
+  s->skillUp.variant = util_Random(6);
 }
 /* 0x54d7d0's stage 0, the window of the skill level-up 0x6a (he.h HEWINDOW): "SPECIAL\TALENT_STUFE" with its
    news and voices */
@@ -5006,16 +5006,16 @@ static void he_SkillUpWindow(HEEVENT *e) {
   d2_CentreViewWindows(he_View(e)->slot->win);
   d2_SetForm(he_View(e)->slot->win, 1);
   io_PrintText(TXT_SKILLMSG_HEAD);
-  io_PrintText(s->skillUpVariant + s->skillUpSkill * 6 + TXT_SKILLMSG_TAL0);
+  io_PrintText(s->skillUp.variant + s->skillUp.skill * 6 + TXT_SKILLMSG_TAL0);
   snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
   snd_QueueVoice(-8, 0, "_TALENT_MAIN",
-                 s->skillUpVariant + s->skillUpSkill * 6, 0xfa);
-  if (s->skillUpLevel < 6) {
-    io_PrintText(s->skillUpLevel + (TXT_SKILLMSG_TAL4 + 5));
-    snd_QueueVoice(-8, 0, "_TALENT_STUFE", s->skillUpLevel - 1, 100);
+                 s->skillUp.variant + s->skillUp.skill * 6, 0xfa);
+  if (s->skillUp.level < 6) {
+    io_PrintText(s->skillUp.level + (TXT_SKILLMSG_TAL4 + 5));
+    snd_QueueVoice(-8, 0, "_TALENT_STUFE", s->skillUp.level - 1, 100);
   } else {
-    io_PrintText(s->skillUpSkill + TXT_SKILLMSG_MAX);
-    snd_QueueVoice(-8, 0, "_TALENT_MAX", s->skillUpSkill, 100);
+    io_PrintText(s->skillUp.skill + TXT_SKILLMSG_MAX);
+    snd_QueueVoice(-8, 0, "_TALENT_MAX", s->skillUp.skill, 100);
   }
   snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
   d2_SetForm(he_View(e)->slot->win, 2);
@@ -5052,8 +5052,8 @@ void he_RunSkillUp(HEEVENT *e) {
 void he_StartBard(HEEVENT *e) {
   HEEVENT *b = e;
 
-  b->bardRec = (unsigned short)hmt_RecordCount();
-  b->bardScript = -1;
+  b->bard.song = (unsigned short)hmt_RecordCount();
+  b->bard.script = -1;
   e->end = ai_Clock;
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
@@ -5081,8 +5081,8 @@ void he_RunBard(HEEVENT *e) {
   he_View(e)->exSlot = -1;
   switch (e->stage) {
   case 0:
-    b->bardRec = hmt_RandomSong(b->bardRec);
-    b->bardTextOff = hmt_RandomTextOffset(b->bardRec);
+    b->bard.song = hmt_RandomSong(b->bard.song);
+    b->bard.textOffset = hmt_RandomTextOffset(b->bard.song);
     e->end = ai_Clock;
     e->end.year += util_Random(4) + 3;
     e->end.hour = 0xa;
@@ -5103,11 +5103,11 @@ void he_RunBard(HEEVENT *e) {
   case 2:
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
-    sc = evt_FindById(b->bardScript);
+    sc = evt_FindById(b->bard.script);
     if (e->end.hour < 0x14) {
       if (sc == 0 || sc->tag[0] != HE_BARD_MARK) {
-        b->bardScript = -1;
-        rec = hmt_GetSong(b->bardRec);
+        b->bard.script = -1;
+        rec = hmt_GetSong(b->bard.song);
         sprintf(text, "%i", rec->textSet);
         scene = d3_CurrentScene;
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -5115,7 +5115,7 @@ void he_RunBard(HEEVENT *e) {
         if (sc != 0) {
           evt_Share(sc);
           sc->tag[0] = HE_BARD_MARK;
-          b->bardScript = sc->id;
+          b->bard.script = sc->id;
           evt_RunScriptArgs(sc, 1, rec->textSet);
           sc->group = 0;
         }
@@ -7177,16 +7177,16 @@ void he_RunConversion(HEEVENT *e) {
   gm_AddTime(&e->end, 0x18, 0, 0);
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
-/* 0x5527c0, the stage-0 start handler of the skill-bonus event 0x82 (its run handler 0x552820; HEEVENT.skillBonus*
+/* 0x5527c0, the stage-0 start handler of the skill-bonus event 0x82 (its run handler 0x552820; HEEVENT.skillBonus
    hold the bonus words): unless its option 4 says it is not started yet, the due clock is now + the
-   bonus's duration (HEEVENT.skillBonusHours) and the event is posted at once (its cm slot kept in exSlot). The port's:
+   bonus's duration (HEEVENT.skillBonus.hours) and the event is posted at once (its cm slot kept in exSlot). The port's:
    a shared kind, its alloc in the events' region on every machine, its post in place */
 
 void he_StartSkillBonus(HEEVENT *e) {
   HEEVENT *b = e;
 
   e->end = ai_Clock;
-  gm_AddTime(&e->end, b->skillBonusHours, 0, 0);
+  gm_AddTime(&e->end, b->skillBonus.hours, 0, 0);
   cm_SendExSetHE(0, e);
 }
 /* 0x552820, the run handler of the skill-bonus event 0x82 (its start handler he_StartSkillBonus): the states -1 / -2
