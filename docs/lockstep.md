@@ -102,6 +102,9 @@ and the drawing between ticks (docs/drawing.md). Nothing shared reads any of it:
 - display scripts, idle animations, flames and fight sounds draw from the presentation generator or rand();
 - what a player picks on the screen becomes a message, which carries no matrix.
 
+netsim's `--view-chaos` checks it (docs/testing.md): each machine's camera, shown room and panel change by
+themselves, differently on each, and the logs still agree.
+
 ## The desync check
 
 src/netsum.c hashes the shared state at every minute's message point, in every game. Every game sends its total

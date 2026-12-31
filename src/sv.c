@@ -30,6 +30,7 @@ struct VFSDIR;
 #include "evt.h"
 #include "data_views.h"
 #include "testplay.h" /* the port's scripted test player */
+#include "viewchaos.h"
 #include "sv.h"
 #include "sv_quickjump.h"
 
@@ -2593,7 +2594,7 @@ void sv_BorderCameraView(void) {
 /* the port's CAMTEST (netrec.h): the arrow key its loop holds, 0 for none */
 static int sv_CamTestKey;
 
-static int sv_ScrollKey(int key) { return kb_Down[key] != 0 || sv_CamTestKey == key; }
+static int sv_ScrollKey(int key) { return kb_Down[key] != 0 || sv_CamTestKey == key || viewchaos_ScrollKey == key; }
 
 /* 0x5263a0, one frame of the camera scroll by the screen border (a 0x40-pixel zone of the mouse window) or the
    arrow keys: the x / y scroll velocities sv_ScrollVelX / Y start at +-10 and grow by 5 * dt (dt = 0.4 * the
@@ -3606,6 +3607,35 @@ void sv_RefreshBanners(void) {
     o = gm_BuildNext();
   }
   d3if_SelectScene(scene, 1);
+}
+/* the port's: the room a click on the building b shows, its main room (a country site's: its outside), 0 when it has
+   none to show: the marketplace, a building not built yet */
+struct AIOBJ *sv_BuildingRoom(AIBLD *b) {
+  if (gm_IsMarketplace(b) || (b->marks & AIBLD_FL_UNBUILT) != 0)
+    return 0;
+  return gm_IsCountrySite(b) ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
+}
+
+AIBLD *sv_VisitedBuilding(void) { return ai_PlayerBuilding != 0 ? ai_PlayerBuilding : ai_FallbackBuilding; }
+
+int sv_VisitBuilding(AIBLD *b) {
+  AIOBJ *room = sv_BuildingRoom(b);
+
+  if (room == 0 || sv_VisitedBuilding() != 0)
+    return 0;
+  sv_SelectPanelObject(b, room->objId, "");
+  return 1;
+}
+
+/* the port's: a right click for leaving the shown building, which a later frame's right-click step takes
+   (sv_HandleRightClick) in a frame of the nesting it was asked in (sv_FrameNest): a frame run inside the building's
+   (a shown fight's) does not take it, as the building's own frame reads the building after it */
+static AIBLD *sv_LeaveBld;
+static int sv_LeaveNest;
+
+void sv_LeaveBuilding(void) {
+  sv_LeaveBld = sv_VisitedBuilding();
+  sv_LeaveNest = sv_FrameNest;
 }
 /* 0x528800, creates a panel button at (x + 3, y) from the image 0xc5 (0x46bf10) with the text, the state 0x54, the flag +0x5c = 1 and the frame 0x60; returns the widget id */
 
@@ -5837,7 +5867,7 @@ void sv_CameraFollow(void) {
 
 void sv_HandleRightClick(unsigned fl) {
   AIBLD *bld;
-  int placed, i;
+  int placed, i, leave;
   HEEVENT *job;
   HEEVSLOT *s;
   AIBLD *rb;
@@ -5845,6 +5875,9 @@ void sv_HandleRightClick(unsigned fl) {
   D3EVENT *ev;
 
   bld = 0;
+  if (sv_VisitedBuilding() == 0)
+    sv_LeaveBld = 0;
+  leave = sv_LeaveBld != 0 && sv_LeaveBld == sv_VisitedBuilding() && sv_FrameNest == sv_LeaveNest;
   if (dm_L.rup != 0 &&
       (sv_Frames[sv_FrameDepth].cb != ai_GameFrame || ai_SelectedCount != 0 ||
        sv_SelectedItemObj != 0 || sv_SelectedChrPtr != 0 || sv_PickedObject != 0))
@@ -5923,8 +5956,9 @@ void sv_HandleRightClick(unsigned fl) {
         (ai_FallbackBuilding != 0 &&
          ai_ScriptQuery(0x1c, ai_FallbackBuilding, 0, 0) == 0))
       di_ClearAxes();
-    if (ai_SelectedCount != 0 || sv_OtherSelected != 0 || dm_L.rup == 0)
+    if (ai_SelectedCount != 0 || sv_OtherSelected != 0 || (dm_L.rup == 0 && !leave))
       goto done;
+    sv_LeaveBld = 0;
     placed = 0;
     if (d3t_CamMove != 0) {
       if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0)
@@ -7690,6 +7724,7 @@ l2:
     if (ai_GameState != 0) {
       ai_SlotKeys();
       tp_Frame(); /* the port's scripted test player's dialogs, where a click on the panel opens one (testplay.h) */
+      viewchaos_Frame(); /* the port's VIEWCHAOS= (viewchaos.h) */
       main_RejoinFrame(); /* the port's REJOIN= test (main.h) */
     }
     if (ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].lifeState <= 0) {

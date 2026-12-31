@@ -12,6 +12,7 @@
 #include "netsum.h"
 #include "pcmd.h"
 #include "testplay.h"
+#include "viewchaos.h"
 #include "lc.h"
 #include "f3gm.h"
 #include "d3.h"
@@ -3281,9 +3282,7 @@ int tp_CaptureChoice(int building) {
   }
   return 0;
 }
-/* VISIT: the building's interior shown on this machine as the player's click on it shows it (sv_SelectPanelObject,
-   ai_GameFrame's quick jump into ai_EnterBuilding / ai_EnterOwnBuilding), its main room, for the minutes; then left
-   as the right click leaves it. Presentation only: no message, and every machine must run alike whatever it shows */
+/* VISIT: the building's room shown on this machine for the minutes (sv_VisitBuilding), then left (sv_LeaveBuilding) */
 static AIBLD *tp_VisitBld;
 static unsigned int tp_VisitUntil;
 static int tp_VisitEntered;
@@ -3291,12 +3290,9 @@ static char tp_VisitLine[TP_LINE_SIZE];
 
 static void tp_Visit(const TPSTEP *st, const char *line) {
   AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
-  AIOBJ *room = 0;
+  AIOBJ *room = b != 0 ? sv_BuildingRoom(b) : 0;
 
-  if (b != 0)
-    room = gm_IsCountrySite(b) ? gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM) : gm_GetGebaeudeHauptraum(b);
-  if (b == 0 || room == 0 || gm_IsMarketplace(b) || (b->marks & AIBLD_FL_UNBUILT) != 0 || st->args[2] < 1 ||
-      tp_VisitBld != 0 || ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0) {
+  if (room == 0 || st->args[2] < 1 || tp_VisitBld != 0 || sv_VisitedBuilding() != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with a room to show, or one shown", line, st->args[0],
                  st->args[1]);
     return;
@@ -3307,13 +3303,13 @@ static void tp_Visit(const TPSTEP *st, const char *line) {
   tp_VisitUntil = testplay_TimeKey(ai_Clock.year, ai_Clock.hour, ai_Clock.min) + (unsigned)st->args[2];
   strncpy(tp_VisitLine, line, sizeof(tp_VisitLine) - 1);
   tp_InDialog = 1;
-  sv_SelectPanelObject(b, room->objId, "");
+  sv_VisitBuilding(b);
   tp_InDialog = 0;
 }
 
 /* at a frame of the shown building: its time over, the right click's exit (sv.c, the camera at the stored view) */
 static void tp_VisitFrame(void) {
-  AIBLD *shown = ai_PlayerBuilding != 0 ? ai_PlayerBuilding : ai_FallbackBuilding;
+  AIBLD *shown = sv_VisitedBuilding();
 
   if (tp_VisitBld == 0)
     return;
@@ -3324,10 +3320,7 @@ static void tp_VisitFrame(void) {
   if (testplay_TimeKey(ai_Clock.year, ai_Clock.hour, ai_Clock.min) < tp_VisitUntil)
     return;
   if (shown == tp_VisitBld) {
-    ai_PlayerBuilding = 0;
-    ai_FallbackBuilding = 0;
-    sv_PanelShown = 0;
-    sv_PopRequest = 1;
+    sv_LeaveBuilding();
     return;
   }
   netsum_Trace("testplayer: left building %d", tp_VisitBld->id);
@@ -3786,6 +3779,9 @@ static void tp_RunDue(int frame) {
     }
     if (testplay_AtFrame(tp_Due.cmd) && cm_GetSlotState(tp_SetupSlot) == CM_SLOT_PENDING)
       return;
+    /* the view chaos leaves the building it shows for it (viewchaos.h) */
+    if (testplay_AtFrame(tp_Due.cmd) && viewchaos_ShowsBuilding())
+      return;
     if (tp_QuicksaveWaits(&tp_Due, now) || tp_AiCaptureWaits(&tp_Due, now))
       return;
     tp_HasDue = 0;
@@ -3806,6 +3802,10 @@ void tp_Minute(void) {
 }
 
 int tp_ClicksCutscene(void) { return tp_On; }
+
+int tp_WantsScreen(void) {
+  return tp_On && (tp_InDialog || tp_VisitBld != 0 || (tp_HasDue && testplay_AtFrame(tp_Due.cmd)));
+}
 
 void tp_Frame(void) {
   if (tp_On)

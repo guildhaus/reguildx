@@ -26,6 +26,7 @@
 #include "d3.h"       /* DRAWLOG='s d3_RenderUs */
 #include "srv.h"      /* single player's session: srv_SoloDue */
 #include "ai.h"
+#include "viewchaos.h"
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
@@ -1111,6 +1112,12 @@ void netrec_Configure(const char *cmd) {
   }
   if (strstr(cmd, "CAMTEST") != 0)
     netrec_CamTest = 1;
+  {
+    char n[12];
+
+    if (nr_Arg(cmd, "VIEWCHAOS=", n, sizeof(n)))
+      viewchaos_Configure((unsigned int)strtoul(n, 0, 10));
+  }
   {
     char n[12];
 

@@ -105,6 +105,17 @@ int sv_UpdateCamera(void);                    /* 0x527640 */
 /* the port's DRAWLOG= (netrec.h): " v <x y z> <mode>", the camera's place and what moves it: f a flight, t the last
    step (a script's cut), s the scroll, e the height's easing, - nothing; the characters written */
 int sv_DrawLogCamera(char *out);
+/* the port's: a building's interior on this machine alone, presentation only: no message, and every machine runs
+   alike whatever it shows (testplay.c VISIT, viewchaos.c). The room a click on b shows, 0 when b has none to show */
+struct AIOBJ *sv_BuildingRoom(struct AIBLD *b);
+/* the building shown, 0 in the town */
+struct AIBLD *sv_VisitedBuilding(void);
+/* shows b's room as the player's click on it does (sv_SelectPanelObject, ai_GameFrame's quick jump into
+   ai_EnterBuilding / ai_EnterOwnBuilding); 0 when b has no room to show or a building is shown */
+int sv_VisitBuilding(struct AIBLD *b);
+/* leaves the shown building by the right click's steps, one a frame: the caller asks again each frame while it is
+   shown. Unlike a click it answers no event window */
+void sv_LeaveBuilding(void);
 void sv_FlyCameraToObject(struct AIBLD *o);   /* 0x527840 */
 void sv_CameraToObject(struct AIBLD *o);      /* 0x527bb0 */
 void sv_FlyCameraToModel(struct D3OBJECT *m); /* 0x527e90 */

@@ -137,6 +137,13 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   `--ini 1=Gfx.character_detail=0 --ini 1=Gfx.floor_lod=2 --ini 1=Gfx.shadow_detail=0`): player 1's game drops its
   unused animations every 50 frames and loads the bodies' walks and turns as a display script names them (ANIMTEST=,
   include/netrec.h), so that its cache's first loaders differ from player 0's. The logs agree.
+- **Each machine's own view** (`--view-chaos 0=11 --view-chaos 1=22` on the scripted run): each player's view
+  changes by itself at its frames, by its own seed (VIEWCHAOS=, include/viewchaos.h): the camera scrolls, zooms,
+  turns and goes to a building, a building's room is shown and left, the panel shows a building, a character or a
+  cart of the player's. The logs agree: the View never feeds back into the World. A change that sends a message
+  itself fails the run ("viewchaos: sent"); one that causes a message later, or writes the World, shows as the logs'
+  difference. The scripts' lines are only reported: a step that waits for the game screen, or answers a question
+  after a shown fight, is issued later, as a player's click would be, and the World moves with it on every machine.
 - **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`, CAMTEST): how smoothly
   the frames draw between ticks (docs/drawing.md, checking the drawing).
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.

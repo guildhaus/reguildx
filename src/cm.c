@@ -73,6 +73,7 @@
 #include "rt.h"
 #include "crash.h" /* the port's crash record's test hooks */
 #include "testplay.h" /* the port's scripted test player */
+#include "viewchaos.h"
 #include "simrng.h" /* the port's simulation generator */
 #define CM_KEEPER_FLAG                                                                               \
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
@@ -613,6 +614,8 @@ int cm_QueueSend(G17MSG *src) {
   unsigned int i;
   int answered;
 
+  if (viewchaos_Acting == sv_FrameNest)
+    netsum_Trace("viewchaos: sent a message of type %d", src->type);
   if (net_Conn_rec.closed != 0)
     return -1;
   if (ai_InShared())

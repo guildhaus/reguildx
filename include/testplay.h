@@ -71,6 +71,9 @@ void tp_Minute(void);
 /* a frame of the game screen with no window open (sv_RunFrame, where a click on the panel opens one): issues the
    steps due, those that run a dialog's code (testplay_AtFrame) among them, as a click would */
 void tp_Frame(void);
+/* 1 while the test player has a step due that runs at a frame, runs a dialog's code or shows a building (VISIT): the
+   view chaos keeps the screen as it is for it (viewchaos.h) */
+int tp_WantsScreen(void);
 /* 1 when the test player clicks a cutscene shown for presentation alone away at its first wait, as its player may
    (cmscene.c cm_RunOwedParties): its script keeps its times, which the cutscene's real time would push back */
 int tp_ClicksCutscene(void);

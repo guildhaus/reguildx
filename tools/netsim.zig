@@ -3,7 +3,7 @@
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
 //! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
-//! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N] [--rejoin N]
+//! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N] [--view-chaos K=SEED] [--rejoin N]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -64,6 +64,14 @@
 //! --anim-test K=N makes player k's game drop the animations no body plays from its cache every N frames and load the
 //! bodies' walks and turns again as a display script names them (ANIMTEST=, include/netrec.h): what its presentation
 //! loads first differs from the others', and the logs still agree; repeatable.
+//!
+//! --view-chaos K=SEED makes player k's view change by itself at its frames, by its own generator from SEED
+//! (VIEWCHAOS=, include/viewchaos.h): the camera scrolls, zooms, turns and goes to a building, a building's room is
+//! shown and left, the panel shows a building, a character or a cart of the player's. The logs still agree: the View
+//! never feeds back into the World (docs/lockstep.md). Each player's changes are counted by kind (reportViewChaos);
+//! one that made none, or that sent a message while making one ("viewchaos: sent"), fails the run. A message a change
+//! causes later is not traced: the logs' check finds what it does. A script's line not as expected is only reported
+//! (checkScripts). Repeatable.
 //!
 //! --netstats K shows player k's network overview from the start (NETSTATS, include/netstats.h), which then writes
 //! its lines to the trace every 10 s; repeatable. The last of them is printed at the end (reportNetstats), and a
@@ -233,6 +241,8 @@ const Options = struct {
     crash_stack: [max_players]?u32 = @splat(null),
     /// --anim-test K=N: player k's ANIMTEST= (include/netrec.h)
     anim_test: [max_players]?u32 = @splat(null),
+    /// --view-chaos K=SEED: player k's VIEWCHAOS= (include/viewchaos.h)
+    view_chaos: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
     drop: [max_players]?u32 = @splat(null),
     /// --netstats K: player k's NETSTATS (include/netstats.h)
@@ -400,6 +410,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             const v = playerNumber(args[i]) orelse return error.BadDrop;
             if (v.k == 0 or v.n == 0) return error.BadDrop;
             o.drop[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--view-chaos") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadViewChaos;
+            o.view_chaos[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--netstats") and has_value) {
             i += 1;
             const k = try std.fmt.parseInt(u32, args[i], 10);
@@ -615,6 +629,7 @@ fn startGame(
     if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
     if (o.anim_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "ANIMTEST={d}", .{n}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
+    if (o.view_chaos[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "VIEWCHAOS={d}", .{seed}));
     if (o.rejoin) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "REJOIN={d}", .{n}));
     if (k == 0) {
         try argv.append(arena, "NOUPNP");
@@ -904,6 +919,7 @@ fn run(
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     try reportFrames(io, arena, dir, games.items, out);
     const netstats_code = try reportNetstats(io, arena, dir, games.items, &o, out);
+    const chaos_code = try reportViewChaos(io, arena, dir, games.items, &o, out);
     const draw_code = try reportDrawLogs(io, gpa, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
@@ -915,7 +931,7 @@ fn run(
         return stalled_code;
     }
     const net_checks = @max(drop_code, desync_code, record_code, leave_code);
-    const checks = @max(net_checks, unframed_code, netstats_code, draw_code, region_code, save_code);
+    const checks = @max(net_checks, unframed_code, netstats_code, chaos_code, draw_code, region_code, save_code);
     return @max(log_code, checks, script_code, end_code, crash_code);
 }
 
@@ -1417,6 +1433,37 @@ fn reportNetstats(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *c
     return code;
 }
 
+/// Each --view-chaos player's changes by kind, from its trace: 1 when one made none or sent a message while making one
+fn reportViewChaos(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const kinds = [_][]const u8{ "scroll", "zoom", "turn", "camera to", "panel", "visit", "left" };
+    const sent = "viewchaos: sent";
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        if (o.view_chaos[k] == null) continue;
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const text = readOptional(io, arena, dir, name) orelse "";
+        try out.print("netsim: player {d}'s view chaos:", .{k});
+        var all: usize = 0;
+        for (kinds) |kind| {
+            const n = std.mem.count(u8, text, try std.fmt.allocPrint(arena, "viewchaos: {s}", .{kind}));
+            all += n;
+            try out.print(" {s} {d}", .{ kind, n });
+        }
+        try out.print("\n", .{});
+        if (std.mem.indexOf(u8, text, sent)) |at| {
+            try out.print("netsim: player {d}'s view chaos sent {d} message(s), the first: {s}\n", .{
+                k, std.mem.count(u8, text, sent), lineAt(text[at..]),
+            });
+            code = 1;
+        }
+        if (all == 0) {
+            try out.print("netsim: player {d}'s view chaos changed nothing\n", .{k});
+            code = 1;
+        }
+    }
+    return code;
+}
+
 fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
     const marker = "netrec: frames by ticks taken: ";
     for (games, 0..) |g, k| {
@@ -1640,8 +1687,14 @@ fn dropCounts(arena: Allocator, text: []const u8) ![]DropCount {
 }
 
 /// Each test player's script line against the traces (tools/testplay_check.zig). 0 as expected (some perhaps not
-/// reached), 1 a line is not, 2 a script, trace or expectation is missing.
+/// reached), 1 a line is not, 2 a script, trace or expectation is missing. In a --view-chaos run a line not as
+/// expected is only reported: what a player's view shows moves the times its steps are issued at (a step waits for
+/// the game screen, a shown fight before its answer), as it would a player's clicks, and the World alike on every
+/// machine with them; the players' outcomes must still agree.
 fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const chaos = for (o.view_chaos) |c| {
+        if (c != null) break true;
+    } else false;
     const traces = try arena.alloc(?[]const u8, games.len);
     for (games, 0..) |g, k| traces[k] = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid}));
     var code: u8 = 0;
@@ -1687,8 +1740,12 @@ fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *con
                     try check.writeOutcome(out, l.expect.?);
                     try out.writeAll(", got ");
                     try check.writeGot(out, r.got);
-                    try out.writeAll("\n");
-                    code = @max(code, 1);
+                    if (chaos) {
+                        try out.writeAll(" (a view chaos run: reported only)\n");
+                    } else {
+                        try out.writeAll("\n");
+                        code = @max(code, 1);
+                    }
                 },
             }
             const n = r.outcome orelse continue;
