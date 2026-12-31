@@ -3708,18 +3708,18 @@ void main_EndRound(void) {
 
     x = -1;
     y = -1;
-    if (ai_Chars[k].scene != 0 &&
+    if (AI_SCENE(&ai_Chars[k]) != 0 &&
         he_FindFigurePlace(&ai_Chars[k], &x, &y, &place) != 0) {
-      fig = ai_Chars[k].scene;
+      fig = AI_SCENE(&ai_Chars[k]);
       if (x != fig->group || y != fig->scriptGroup) {
         if (fig->scriptId != -1)
           evt_Stop(evt_FindById(fig->scriptId));
-        ch_StopActions(ai_Chars[k].scene);
+        ch_StopActions(AI_SCENE(&ai_Chars[k]));
         if (y != -1)
-          ch_AddAction(ai_Chars[k].scene, 0x33, place, x, y);
+          ch_AddAction(AI_SCENE(&ai_Chars[k]), 0x33, place, x, y);
       }
     }
-    if ((ai_GameFlags & GAME_SINGLE) != 0 && ai_Chars[k].scene != 0 &&
+    if ((ai_GameFlags & GAME_SINGLE) != 0 && AI_SCENE(&ai_Chars[k]) != 0 &&
         ai_Chars[k].kind == AICHAR_SPAWNED && ai_Chars[k].job == 0)
       cm_SendKillCharacter(ai_Chars[k].netId, 1);
   }
@@ -4268,7 +4268,7 @@ void main_SettleRound(unsigned short pl) {
                 signed char rel = 0;
                 int m, before;
 
-                if (q->scene == 0) {
+                if (AI_SCENE(q) == 0) {
                   if (ai_BuildingOf(q->residence) != 0) {
                     o = gm_HomeObject(ai_BuildingOf(q->residence));
                     if (o != 0 && o->objId != -1) {
@@ -4281,7 +4281,7 @@ void main_SettleRound(unsigned short pl) {
                     }
                   }
                 } else
-                  ch_SetFlag(q->scene, CH_PAUSED, 0);
+                  ch_SetFlag(AI_SCENE(q), CH_PAUSED, 0);
                 if (q->kind != AICHAR_UNDEAD)
                   cm_SendMoveGoodsUnchecked(
                       ai_Chars[workers[1 + pass * 12 + j]].netId,

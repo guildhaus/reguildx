@@ -34,6 +34,11 @@ The rules:
   table `chars`.
 - `ai_CharObjects` (AIOBJ * x 768, a character's inventory by its place in `ai_Chars`): Derived from the objects'
   holders, rebuilt from `ownerId` on load. In f3gmt.c; save: no; netsum: `inv*` in the character's row.
+- `ai_CharScenes` (CHARACTER * x 768, a character's body by its place in `ai_Chars`, `AI_SCENE`): View pointers to
+  World bodies. In f3gmt.c; save: the body's place in the save's order; netsum: `pos`; `scene`, `queue`, `spot`,
+  `hand` in `chars`. A copy of a character finds its body in its own table: a fighter's in cmfight.c's
+  `cm_FightScenes`, a duellist's and the shown hostage's in f3gmt.c's `ai_SceneCopies` (`ai_SceneCopy`); another
+  copy's is its character's.
 - `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save:
   `ls_WriteBuildings`, by fields; netsum: table `bld`.
 - `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the
@@ -45,7 +50,7 @@ The rules:
   the objects an object holds and the next object of its own list, rebuilt from `ownerId` on load. In f3gmt.c; save:
   no; netsum: `parent`, `next` in the object's row.
 - `ai_ObjectViews` (AIOBJVIEW x 0x5008, by the place in `ai_Objects`): View: an object's scene object, and a cart's
-  man or horse, a View pointer to a World body (as AICHAR `scene`). In f3gmt.c; save: the body by its place in the
+  man or horse, a View pointer to a World body (as `ai_CharScenes`). In f3gmt.c; save: the body by its place in the
   save's order; netsum: finds the carts' bodies of table `pos` by it.
 - `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In src/zig/world/object.zig; save: `ls_WriteObjects`, by
   fields; netsum: table `obj`, by objId.
@@ -99,7 +104,7 @@ The rules:
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
   src/zig/world/simrng.zig, cm.c; save: `RGXSTAT1`; netsum: `rng.*` in `glob`.
 - the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
-  record's place): View, as AICHAR `scene`. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
+  record's place): View, as `ai_CharScenes`. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT1`; netsum: `glob`.
 - `sv_WinterWx_idx`, `sv_Weather` (SVWEATHER, the day's weather): World. In src/zig/world/weather.zig, world.zig;
@@ -144,8 +149,9 @@ The rules:
   `ls_WriteBuildings`; netsum: no.
 - `cm_Sim`, `cm_FightStores`, `cm_FightersTbl`, `cm_FightCuts`, `cm_Bombs` (the fights) and their outcomes: World. In
   cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
-- `cm_FightWares` (D3OBJECT * x 32 per fight store, by the store and the fighter copy's slot): View: the scene object
-  a fighter carries. In cmfight.c; save: no; netsum: `ware` in the fighter's row, whether it carries one.
+- `cm_FightWares`, `cm_FightScenes` (D3OBJECT *, CHARACTER * x 32 per fight store, by the store and the fighter
+  copy's slot): View: the scene object a fighter carries and its body. In cmfight.c; save: no; netsum: `ware` in the
+  fighter's row, whether it carries one; the body's place and action.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
   The actions (CHACTION x 2000) in src/zig/world/action.zig: a body by its `ch_List` index, its queue's neighbours by
@@ -190,7 +196,8 @@ The rules:
 
 - AICHAR `kind` (PLAYER on its own machine, NETPLAYER on the others): Session. Written as the first human's machine has
   it; hashed as one kind, the raw kind local.
-- AICHAR `scene` (CHARACTER *): View pointer to a World body. Written as the body's place in the save's order.
+- AICHAR `sideId`: World, of a fighter copy (`cm_FightersTbl`) only: its side by its leader's place in `ai_Chars`
+  plus 1 (cmfight.c `cm_SideId`), 0 none. Not written: no save holds a running fight.
 - AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
   as the event's id.

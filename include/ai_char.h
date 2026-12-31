@@ -565,9 +565,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char
       jobKind; /* 0x180, the kind (first byte) of job, refreshed on load */
   char pad181[3];
-  struct CHARACTER *
-      scene; /* 0x184, the scene character (ch.h): its group is the building the character
-                was sent to (f3gm.c 0x4fbd10), its obj the body */
+  char pad184[4]; /* 0x184, the original's scene character: AI_SCENE */
   unsigned char
       selected; /* 0x188, nonzero: the character is in the player's selection (sv_ClearSelection clears it, sv_HandleObjects sets it) */
   char pad189[3];

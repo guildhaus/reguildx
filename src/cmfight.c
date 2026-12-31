@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <math.h>
 #include <windows.h>
 #include "net.h"
@@ -342,8 +344,9 @@ static CMFIGHT *cm_Fights[CM_FIGHTS + 2] = {
 AICHAR *cm_FightersTbl = cm_FightStores[CM_FIGHT_IDLE].fighters;
 CMMEMBERSTATE *cm_FightCuts = cm_FightStores[CM_FIGHT_IDLE].cuts;
 /* View, beside the stores by store and fighter slot: the ware a fighter copy carries (cm_PickUpAction), a scene
-   object of each machine's; the original's AICHAR +0x1ac */
+   object of each machine's, the original's AICHAR +0x1ac; and the copy's body (AI_SCENE) */
 static D3OBJECT *cm_FightWares[CM_FIGHTS + 2][32];
+static CHARACTER *cm_FightScenes[CM_FIGHTS + 2][32];
 static int cm_FightCur = CM_FIGHT_IDLE; /* the fight the globals hold */
 static int cm_FightDepth;    /* cm_FightEnter's nesting */
 static unsigned int cm_OutsideRng; /* cut_RandomState outside the fights' code */
@@ -351,14 +354,28 @@ static int cm_FightNext;     /* the slot the next fight looks for a free one fro
 #define CM_AUTOFIGHT_SLOTS 32
 static unsigned int cm_AutoFightAt[CM_AUTOFIGHT_SLOTS];
 
-/* the ware slot of the fighter copy c, in whichever store it is */
-static D3OBJECT **cm_FightWare(const AICHAR *c) {
-  int k;
+/* the store and slot of the fighter copy c in whichever store it is, 0 for a record that is none */
+static int cm_FighterAt(const AICHAR *c, int *k, int *i) {
+  uintptr_t at = (uintptr_t)c - (uintptr_t)cm_FightStores, in;
 
-  for (k = 0; k < CM_FIGHTS + 2; k++)
-    if (c >= cm_FightStores[k].fighters && c < cm_FightStores[k].fighters + 32)
-      return &cm_FightWares[k][c - cm_FightStores[k].fighters];
-  return 0;
+  if ((uintptr_t)c < (uintptr_t)cm_FightStores || at >= sizeof(cm_FightStores))
+    return 0;
+  *k = (int)(at / sizeof(CMFIGHT));
+  in = at % sizeof(CMFIGHT) - offsetof(CMFIGHT, fighters);
+  if (in >= sizeof(cm_FightStores[0].fighters))
+    return 0;
+  *i = (int)(in / sizeof(AICHAR));
+  return 1;
+}
+static D3OBJECT **cm_FightWare(const AICHAR *c) {
+  int k, i;
+
+  return cm_FighterAt(c, &k, &i) ? &cm_FightWares[k][i] : 0;
+}
+CHARACTER **cm_FighterScene(const AICHAR *c) {
+  int k, i;
+
+  return cm_FighterAt(c, &k, &i) ? &cm_FightScenes[k][i] : 0;
 }
 int cm_FighterCarries(const AICHAR *c) { return *cm_FightWare(c) != 0; }
 
@@ -593,19 +610,19 @@ void cm_UpdateHandObject(AICHAR *ch) {
   w = cm_CharWeapon(ch);
   if (w != 0 && w->id != 0) {
     g = &ai_ObjProtos[w->id];
-    if (c->scene == 0)
+    if (AI_SCENE(c) == 0)
       return;
     sprintf(buf, "ob_%s", gm_UpperName(g->name));
-    if (c->scene->rightHand != 0 &&
-        strcmpi(c->scene->rightHand->name, buf) == 0)
+    if (AI_SCENE(c)->rightHand != 0 &&
+        strcmpi(AI_SCENE(c)->rightHand->name, buf) == 0)
       return;
-    if (c->scene->rightHand != 0)
-      ch_SetHandObject(c->scene, 2, 0);
-    ch_SetHandObject(c->scene, 2, buf);
+    if (AI_SCENE(c)->rightHand != 0)
+      ch_SetHandObject(AI_SCENE(c), 2, 0);
+    ch_SetHandObject(AI_SCENE(c), 2, buf);
     return;
   }
-  if (c->scene != 0 && c->scene->rightHand != 0)
-    ch_SetHandObject(c->scene, 2, 0);
+  if (AI_SCENE(c) != 0 && AI_SCENE(c)->rightHand != 0)
+    ch_SetHandObject(AI_SCENE(c), 2, 0);
 }
 /* 0x4cdf00, the record of the character c in the 16 records (0x2c bytes, id at +0) of rec + 0x94, else a free one
    (id -1), 0: none */
@@ -718,8 +735,8 @@ float cm_CharObjDistXZ(AICHAR *c, D3OBJECT *o) {
 
   v.x = o->pos.x;
   v.z = o->pos.z;
-  d.x = c->scene->obj->pos.x;
-  d.z = c->scene->obj->pos.z;
+  d.x = AI_SCENE(c)->obj->pos.x;
+  d.z = AI_SCENE(c)->obj->pos.z;
   d.x = v.x - d.x;
   d.z = v.z - d.z;
   return (float)sqrt(d.z * d.z + d.x * d.x);
@@ -732,8 +749,8 @@ float cm_CharCellDistXZ(AICHAR *c, int x, int y) {
 
   d3sm_GetVertex(d3_DefaultScene->hmap, x, y, &v.v);
   v.y = 0;
-  b.x = c->scene->obj->pos.x;
-  b.z = c->scene->obj->pos.z;
+  b.x = AI_SCENE(c)->obj->pos.x;
+  b.z = AI_SCENE(c)->obj->pos.z;
   d.x = v.x - b.x;
   d.z = v.z - b.z;
   return (float)sqrt(d.z * d.z + d.x * d.x);
@@ -760,14 +777,14 @@ int cm_Unseen(AICHAR *c) {
   for (i = 0; i < 32; i++) {
     d = ai_SceneCharsEntries[i];
     if (d != 0 && cm_OtherSide(c, d) != 0 && d->lifeState != 0 &&
-        cm_CharObjDistXZ(c, d->scene->obj) < CM_SHADOW_REACH)
+        cm_CharObjDistXZ(c, AI_SCENE(d)->obj) < CM_SHADOW_REACH)
       return 0;
   }
   return 1;
 }
 /* the port's: whether the fighter c left the fight, his cheer at the escape having hidden him (cm_CheerAction,
    ch_SetVisible). The original read his model's type (1: hidden), which the shadow dagger's display sets too */
-int cm_Gone(AICHAR *c) { return ch_Flag(c->scene, CH_HIDDEN); }
+int cm_Gone(AICHAR *c) { return ch_Flag(AI_SCENE(c), CH_HIDDEN); }
 /* 0x4ce290, a bomb object "ob_BOMBE" at the position p in a free slot of the 32 (object, time) of cm_Bombs. The
    port's time is the fight's clock (cm_Sim.clock), where the original took d3_Time: each machine's own clock, which
    the steps a poll owes run behind */
@@ -841,7 +858,7 @@ int cm_UpdateBombs(void) {
     for (j = 0; j < 32; j++) {
       if (ai_SceneCharsEntries[j] == 0)
         continue;
-      ch = ai_SceneCharsEntries[j]->scene;
+      ch = AI_SCENE(ai_SceneCharsEntries[j]);
       c = ai_SceneCharsEntries[j];
       if (c->lifeState == 0)
         continue;
@@ -999,7 +1016,7 @@ int cm_UpdateGrenades(void) {
     for (j = 0; j < 32; j++) {
       if (ai_SceneCharsEntries[j] == 0)
         continue;
-      ch = ai_SceneCharsEntries[j]->scene;
+      ch = AI_SCENE(ai_SceneCharsEntries[j]);
       c = ai_SceneCharsEntries[j];
       if (c->lifeState == 0)
         continue;
@@ -1102,7 +1119,7 @@ void cm_OpenCharInfoWin(CMMEMBERSTATE *a, AICHAR *c) {
   D3RECT r;
   int x0, y0, w, h, i, hp, bar;
 
-  if (d3if_ScreenBox(c->scene->obj, &r) == 0)
+  if (d3if_ScreenBox(AI_SCENE(c)->obj, &r) == 0)
     return;
   x0 = r.left - 0x10;
   y0 = r.top - 0x10;
@@ -1169,7 +1186,7 @@ void cm_UpdateDamagePops(void) {
     if (cm_DamagePops_arr[i].v == 0)
       continue;
     c = cm_DamagePops_arr[i].c;
-    if (d3if_ScreenBox(c->scene->obj, &box) == 0) {
+    if (d3if_ScreenBox(AI_SCENE(c)->obj, &box) == 0) {
       if (cm_DamagePops_arr[i].h != -1)
         d2_EnableObject(cm_DamagePops_arr[i].h, 0);
       return;
@@ -1286,9 +1303,9 @@ static void cm_TurnFighters(void) {
     if (e != 0 && e->state == 2 && e->turn != 0) {
       o = cm_FindFighter(e->stateArg);
       if (o != 0) {
-        if (d3_VecEqual(&c->scene->obj->pos, &o->scene->obj->pos, 10.0f) == 0) {
-          ang = d3_YawTo(c->scene->obj, &o->scene->obj->pos);
-          g = c->scene;
+        if (d3_VecEqual(&AI_SCENE(c)->obj->pos, &AI_SCENE(o)->obj->pos, 10.0f) == 0) {
+          ang = d3_YawTo(AI_SCENE(c)->obj, &AI_SCENE(o)->obj->pos);
+          g = AI_SCENE(c);
           if (g->actions == 0 ||
               (g->actions->type != 0x2d && g->actions->type != 0x3a)) {
             if (fabs(ang) > 0.08) {
@@ -1330,17 +1347,17 @@ void cm_UpdateSceneChars(void) {
         col.all = 0;
         col.b[2] = 0;
         col.b[0] = 0x80;
-        d3if_ShowTree(c->scene->obj, 1);
-        c->scene->obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
-        d3_SetObjectAlpha(c->scene->obj, c->scene->obj->info, col);
-        c->scene->obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
+        d3if_ShowTree(AI_SCENE(c)->obj, 1);
+        AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
+        d3_SetObjectAlpha(AI_SCENE(c)->obj, AI_SCENE(c)->obj->info, col);
+        AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
       } else {
         best = 999999.0f;
         found = 0;
         for (j = 0; j < 32; j++) {
           d = ai_SceneCharsEntries[j];
           if (d != 0 && cm_OtherSide(c, d) != 0 && d->lifeState != 0) {
-            dist = cm_CharObjDistXZ(c, d->scene->obj);
+            dist = cm_CharObjDistXZ(c, AI_SCENE(d)->obj);
             if (dist < 100.0f) {
               found = 1;
               if (dist < best)
@@ -1348,14 +1365,14 @@ void cm_UpdateSceneChars(void) {
             }
           }
         }
-        d3if_ShowTree(c->scene->obj, found);
+        d3if_ShowTree(AI_SCENE(c)->obj, found);
         if (found != 0) {
           col.all = 0;
           col.b[2] = 0;
           col.b[0] = (unsigned char)(int)(255.0f - 255.0f * (best * 0.01f));
-          c->scene->obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
-          d3_SetObjectAlpha(c->scene->obj, c->scene->obj->info, col);
-          c->scene->obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
+          AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
+          d3_SetObjectAlpha(AI_SCENE(c)->obj, AI_SCENE(c)->obj->info, col);
+          AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
         }
       }
     }
@@ -1659,7 +1676,7 @@ void cm_ClickSceneChar(void) {
   for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
     c = *pp;
     if (c != 0 && c->selected != 0 && (ai_LedSelectBits(t->id, c) & 0x800) &&
-        c->scene != 0 && c->lifeState != 0)
+        AI_SCENE(c) != 0 && c->lifeState != 0)
       break;
   }
   if (dm_L.lup != 0 && d2_PointerObj == -1) {
@@ -1716,9 +1733,9 @@ int cm_OrderAttack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *tgt, int x, int z) {
   if (ch == 0)
     return -1;
   w = cm_CharWeapon(c);
-  if (t == 0 || t->scene->obj == 0)
+  if (t == 0 || AI_SCENE(t)->obj == 0)
     return -1;
-  if (d3_GetHeightAt(hmap, &t->scene->obj->pos, &x, &z, &y) == 0)
+  if (d3_GetHeightAt(hmap, &AI_SCENE(t)->obj->pos, &x, &z, &y) == 0)
     return -1;
   e = cm_FightOrderSlot(rec, c);
   if (e == 0)
@@ -1865,7 +1882,7 @@ int cm_OrderToBestCell(CMMEMBERSTATE *rec, AICHAR *c) {
   int x, z;
   float y;
 
-  if (d3_GetHeightAt(hmap, &ch->scene->obj->pos, &x, &z, &y) != 0 &&
+  if (d3_GetHeightAt(hmap, &AI_SCENE(ch)->obj->pos, &x, &z, &y) != 0 &&
       cm_BestCellNear(c, x, z, 8, &x, &z) != 0) {
     e = cm_FightOrderSlot(rec, c);
     cm_OrderCopy(e, &order, 0);
@@ -1964,7 +1981,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
     for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
       c = *pp;
       if (c != 0 && c->selected != 0 &&
-          (ai_LedSelectBits(cm_CutChar->id, c) & 0x800) && c->scene != 0 &&
+          (ai_LedSelectBits(cm_CutChar->id, c) & 0x800) && AI_SCENE(c) != 0 &&
           c->lifeState != 0) {
         if (cm_OrderClick(rec, c)) {
           if (cm_CutChar == cm_FightAttacker)
@@ -1980,12 +1997,12 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
   }
   for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
     c = *pp;
-    if (c != 0 && !ch_Flag(c->scene, CH_FADING)) {
+    if (c != 0 && !ch_Flag(AI_SCENE(c), CH_FADING)) {
       if (c->selected) {
-        if (!(c->scene->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS))
-          d3t_SetGrey(c->scene->obj, 1);
-      } else if ((c->scene->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS) == D3OF_VERTEXCOLORS)
-        d3t_SetGrey(c->scene->obj, 0);
+        if (!(AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS))
+          d3t_SetGrey(AI_SCENE(c)->obj, 1);
+      } else if ((AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS) == D3OF_VERTEXCOLORS)
+        d3t_SetGrey(AI_SCENE(c)->obj, 0);
     }
   }
   if (dm_L.rup != 0)
@@ -1999,12 +2016,11 @@ void cm_ClearMarks(void) {
   AICHAR *r;
   D3OBJECT *body;
 
-  for (r = cm_FightersTbl; (intptr_t)&r->scene < (intptr_t)&cm_FightersTbl[32].scene;
-       r++) {
+  for (r = cm_FightersTbl; r < cm_FightersTbl + 32; r++) {
     if (r->selected != 0)
       r->selected = 0;
-    if (r->scene != 0) {
-      body = r->scene->obj;
+    if (AI_SCENE(r) != 0) {
+      body = AI_SCENE(r)->obj;
       if ((body->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS) == D3OF_VERTEXCOLORS)
         d3t_SetColor(body, 0, 0, 0);
     }
@@ -2030,14 +2046,14 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
     if (cm_FightersTbl[i].id == 0xffff) {
       memcpy(&cm_FightersTbl[i], c, sizeof(AICHAR));
       *cm_FightWare(&cm_FightersTbl[i]) = 0;
-      cm_FightersTbl[i].scene = 0;
+      AI_SCENE(&cm_FightersTbl[i]) = 0;
       gm_CreateCharModel(&cm_FightersTbl[i], d3_CurrentScene, 0, 0, 0, dummy);
-      cm_FightersTbl[i].scene->pathType = 4;
-      cm_FightersTbl[i].scene->flags |= CH_FIGHT_BODY;
+      AI_SCENE(&cm_FightersTbl[i])->pathType = 4;
+      AI_SCENE(&cm_FightersTbl[i])->flags |= CH_FIGHT_BODY;
       cm_UpdateHandObject(&cm_FightersTbl[i]);
       w = cm_CharWeapon(c);
-      cm_FightersTbl[i].scene->walkSpeed = w->speed * 0.2857142857142857;
-      sprintf(cm_FightersTbl[i].scene->obj->name, "cmb_%i", cm_FightersTbl[i].netId);
+      AI_SCENE(&cm_FightersTbl[i])->walkSpeed = w->speed * 0.2857142857142857;
+      sprintf(AI_SCENE(&cm_FightersTbl[i])->obj->name, "cmb_%i", cm_FightersTbl[i].netId);
       item = cm_CharWeaponItem(c);
       /* the port's: in place on every machine; the original reset it on every machine that showed the fight */
       if (item != 0)
@@ -2056,11 +2072,10 @@ void cm_CollectSceneChars(void) {
 
   memset(ai_SceneCharsEntries, 0, sizeof(ai_SceneCharsEntries));
   p = ai_SceneCharsEntries;
-  for (r = cm_FightersTbl; (intptr_t)&r->scene < (intptr_t)&cm_FightersTbl[32].scene;
-       r++) {
+  for (r = cm_FightersTbl; r < cm_FightersTbl + 32; r++) {
     if ((intptr_t)p >= (intptr_t)&ai_SceneCharsEntries[31])
       break;
-    if (r->scene != 0 && r->scene->scene == d3_DefaultScene)
+    if (AI_SCENE(r) != 0 && AI_SCENE(r)->scene == d3_DefaultScene)
       *p++ = r;
   }
 }
@@ -2274,6 +2289,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   memset(cm_GrenadesArr, 0, sizeof(cm_GrenadesArr));
   memset(cm_FightersTbl, 0, 32 * sizeof(AICHAR));
   memset(cm_FightWare(cm_FightersTbl), 0, 32 * sizeof(D3OBJECT *));
+  memset(cm_FighterScene(cm_FightersTbl), 0, 32 * sizeof(CHARACTER *));
   for (i = 0; i < 32; i++)
     cm_FightersTbl[i].id = 0xffff;
   cm_BootsObject = d3io_LoadObjectRef("ub_STIEFEL", "ub_STIEFEL");
@@ -2300,8 +2316,8 @@ void cm_SetupFightScene(CMPARTY *rec) {
       r = cm_AddFighter(rec->fight.attackers[i], "dummy_OFFENSE_ENTRY");
       r->sideId = cm_SideId(cm_FightAttacker); /* in a fight: the side's leader */
       r->workplace = WORLD_REF_NONE;
-      if (r->scene != 0)
-        d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 5, 1);
+      if (AI_SCENE(r) != 0)
+        d3if_SelectTextureSet(AI_SCENE(r)->obj, AI_SCENE(r)->obj->info, 5, 1);
     }
   }
   for (i = 0; i < 16; i++) {
@@ -2309,17 +2325,17 @@ void cm_SetupFightScene(CMPARTY *rec) {
       r = cm_AddFighter(rec->fight.defenders[i], "dummy_DEFENSE_ENTRY");
       r->sideId = cm_SideId(cm_FightDefender);
       r->workplace = WORLD_REF_NONE;
-      r->scene->walkSpeed *= 1.2;
-      if (r->scene != 0)
-        d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 4, 1);
+      AI_SCENE(r)->walkSpeed *= 1.2;
+      if (AI_SCENE(r) != 0)
+        d3if_SelectTextureSet(AI_SCENE(r)->obj, AI_SCENE(r)->obj->info, 4, 1);
     }
   }
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, cm_ClearKind3MaskCB);
   memset(ai_SceneCharsEntries, 0, sizeof(ai_SceneCharsEntries));
   n = 0;
   for (i = 0; i < 32; i++) {
-    if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0 &&
-        cm_FightersTbl[i].scene->scene == d3_DefaultScene)
+    if (cm_FightersTbl[i].id != 0xffff && AI_SCENE(&cm_FightersTbl[i]) != 0 &&
+        AI_SCENE(&cm_FightersTbl[i])->scene == d3_DefaultScene)
       ai_SceneCharsEntries[n++] = &cm_FightersTbl[i];
   }
   for (i = 0; i < 9; i++) {
@@ -2431,10 +2447,10 @@ void cm_PlaceFighters(int *ids, char *side) {
     d3_PointToWorld(o, &o->pos, &pos.v);
     if (d3_GetHeightAt(sc, &pos.v, &x, &z, &h) == 0)
       return;
-    ch_FindFreeCell(sc, &c->scene->obj->pos, &c->scene->obj->pos, x, z, &cx,
+    ch_FindFreeCell(sc, &AI_SCENE(c)->obj->pos, &AI_SCENE(c)->obj->pos, x, z, &cx,
                     &cz, 2, 0);
     d3sm_GetVertex(sc, cx, cz, &pos.v);
-    ch_SetPos(c->scene, &pos.v, 1);
+    ch_SetPos(AI_SCENE(c), &pos.v, 1);
     {
       D3VECTOR rot;
 
@@ -2443,7 +2459,7 @@ void cm_PlaceFighters(int *ids, char *side) {
       rot.z = 0;
       d3_DirToWorld(o, &d3_ZAxis.v, &dir);
       rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-      d3_SetObjectRot(c->scene->obj, &rot);
+      d3_SetObjectRot(AI_SCENE(c)->obj, &rot);
     }
   }
 }
@@ -2518,7 +2534,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
     for (i = 0; i < 32; i++) {
       if (ai_SceneCharsEntries[i] != 0 && cm_OtherSide(c, ai_SceneCharsEntries[i]) != 0 &&
           ai_SceneCharsEntries[i]->lifeState != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
-        d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
+        d = cm_CharObjDistXZ(c, AI_SCENE(ai_SceneCharsEntries[i])->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
           res = ai_SceneCharsEntries[i];
           best = d;
@@ -2529,7 +2545,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
     for (i = 0; i < 32; i++) {
       if (ai_SceneCharsEntries[i] != 0 && cm_OtherSide(c, ai_SceneCharsEntries[i]) != 0 &&
           ai_SceneCharsEntries[i]->lifeState != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
-        d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
+        d = cm_CharObjDistXZ(c, AI_SCENE(ai_SceneCharsEntries[i])->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
           res = ai_SceneCharsEntries[i];
           best = d;
@@ -2566,9 +2582,9 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
     if (enemies[i] != -1) {
       o = cm_FindFighter(enemies[i]);
       if (o != 0 && o->lifeState > 0) {
-        dx = v.x - o->scene->obj->pos.x;
-        dy = v.y - o->scene->obj->pos.y;
-        dz = v.z - o->scene->obj->pos.z;
+        dx = v.x - AI_SCENE(o)->obj->pos.x;
+        dy = v.y - AI_SCENE(o)->obj->pos.y;
+        dz = v.z - AI_SCENE(o)->obj->pos.z;
         d = sqrt(dx * dx + dy * dy + dz * dz);
         if (d <= limit)
           threat += 70.0f / d;
@@ -2579,9 +2595,9 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
     if (own[i] != -1) {
       o = cm_FindFighter(own[i]);
       if (o != 0 && o->lifeState > 0 && o != c) {
-        dx = v.x - o->scene->obj->pos.x;
-        dy = v.y - o->scene->obj->pos.y;
-        dz = v.z - o->scene->obj->pos.z;
+        dx = v.x - AI_SCENE(o)->obj->pos.x;
+        dy = v.y - AI_SCENE(o)->obj->pos.y;
+        dz = v.z - AI_SCENE(o)->obj->pos.z;
         d = sqrt(dx * dx + dy * dy + dz * dz);
         if (d <= limit)
           threat -= 70.0f / d;
@@ -2683,7 +2699,7 @@ D3OBJECT *cm_NearestEscapeObject(AICHAR *c) {
 
   cm_PointCount = 0;
   d3_ForEachObject(d3_DefaultScene, 0, 0xc0, cm_CollectEscapeObject, list);
-  m = c->scene->obj;
+  m = AI_SCENE(c)->obj;
   d3_PointToWorld(m, &m->pos, &v.v);
   for (i = 0; i < cm_PointCount; i++) {
     o = list[i];
@@ -2722,7 +2738,7 @@ D3OBJECT *cm_NearestWareObject(AICHAR *c) {
 
   cm_PointCount = 0;
   d3_ForEachObject(d3_DefaultScene, 0, 0x40, cm_CollectWareObject, c);
-  m = c->scene->obj;
+  m = AI_SCENE(c)->obj;
   d3_PointToWorld(m, &m->pos, &v.v);
   n = cm_PointCount;
   for (i = 0; i < n; i++) {
@@ -2762,7 +2778,7 @@ D3OBJECT *cm_NearestConquerPoint(AICHAR *c) {
   res = 0;
   cm_PointCount = 0;
   d3_ForEachObject(d3_DefaultScene, 0, 0x40, cm_CollectConquerPoint, c);
-  body = c->scene->obj;
+  body = AI_SCENE(c)->obj;
   d3_PointToWorld(body, &body->pos, &v.v);
   for (i = 0; i < cm_PointCount; i++) {
     o = cm_PointList[i];
@@ -3147,7 +3163,7 @@ void cm_CarryOutOrder(CMMEMBERSTATE *rec, AICHAR *c) {
   int x, y;
   float h;
 
-  if (c != 0 && c->scene != 0) {
+  if (c != 0 && AI_SCENE(c) != 0) {
     if (c->lifeState == 0)
       return;
     if (cm_Gone(c))
@@ -3160,7 +3176,7 @@ void cm_CarryOutOrder(CMMEMBERSTATE *rec, AICHAR *c) {
       return;
     if (k->kind == AI_WEAPON_KIND_THROWS) {
       sc = d3_DefaultScene->hmap;
-      if ((char)d3_GetHeightAt(sc, &c->scene->obj->pos, &x, &y, &h) == 0)
+      if ((char)d3_GetHeightAt(sc, &AI_SCENE(c)->obj->pos, &x, &y, &h) == 0)
         return;
       if (cm_MostThreatenedCellNear(c, x, y, (int)(500.0f / sc->cell.x), &x,
                                     &y) == 0)
@@ -3226,12 +3242,12 @@ int cm_CheckDeath(AICHAR *c) {
 
   cm_CharWeapon(c);
   if (gm_HealthRatio(c) < 0.05) {
-    d3t_CreateBlood(c->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
-    ch_StopActions(c->scene);
-    a = ch_AddActionCB(c->scene, CH_CB_FALL_DOWN, 0x14, 0x36, 1);
+    d3t_CreateBlood(AI_SCENE(c)->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
+    ch_StopActions(AI_SCENE(c));
+    a = ch_AddActionCB(AI_SCENE(c), CH_CB_FALL_DOWN, 0x14, 0x36, 1);
     strcpy(a->animName, "kampf/todumfallen");
     c->lifeState = 0;
-    c->scene->obj->kind = 0;
+    AI_SCENE(c)->obj->kind = 0;
     cm_FightSample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
     if (cm_CutRandom(100) > 50) {
       c->healthOffset = (int)(-(int)c->vitality - 20.0);
@@ -3242,7 +3258,7 @@ int cm_CheckDeath(AICHAR *c) {
     }
     ware = *cm_FightWare(c);
     if (ware != 0) {
-      d3_SetWorldPosRot(ware, &c->scene->obj->pos, &c->scene->obj->matrix);
+      d3_SetWorldPosRot(ware, &AI_SCENE(c)->obj->pos, &AI_SCENE(c)->obj->matrix);
       d3if_Show(ware, 1);
       *cm_FightWare(c) = 0;
       cm_SetWareHolder(cm_ObjectOwner(ware), cm_FightDefender->id);
@@ -3275,8 +3291,8 @@ void cm_HitAction(CHACTION *a) {
   damage = a->hit.damage;
   vw = cm_CharWeapon(victim);
   hw = cm_CharWeapon(hitter);
-  ch_GetHMap(victim->scene);
-  if (hw == 0 || cm_CharObjDistXZ(hitter, victim->scene->obj) > hw->range) {
+  ch_GetHMap(AI_SCENE(victim));
+  if (hw == 0 || cm_CharObjDistXZ(hitter, AI_SCENE(victim)->obj) > hw->range) {
     damage = 0;
     ok = 0;
   }
@@ -3322,11 +3338,11 @@ void cm_HitAction(CHACTION *a) {
       cm_FightSample(0, "Treffer", 1, 0x3f, 0x7f, 0, 0);
     if (cm_CheckDeath(victim) == 0) {
       if (damage != 0) {
-        d3t_CreateBlood(victim->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
-        if (victim->scene->actions == 0 ||
-            victim->scene->actions->type == 0x3b) {
-          ch_StopActions(victim->scene);
-          ch_QueueAnimSpeed(victim->scene, anims[cm_CutRandom(2)], 1, 1.4f);
+        d3t_CreateBlood(AI_SCENE(victim)->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
+        if (AI_SCENE(victim)->actions == 0 ||
+            AI_SCENE(victim)->actions->type == 0x3b) {
+          ch_StopActions(AI_SCENE(victim));
+          ch_QueueAnimSpeed(AI_SCENE(victim), anims[cm_CutRandom(2)], 1, 1.4f);
         }
         if (hw->id == ob_GIFTDOLCH) {
           victim->lifeState = 4;
@@ -3334,13 +3350,13 @@ void cm_HitAction(CHACTION *a) {
                      victim->id);
           cm_FightStatus(buf);
         }
-      } else if (victim->scene->actions == 0 ||
-                 victim->scene->actions->type == 0x3b) {
-        ch_StopActions(victim->scene);
+      } else if (AI_SCENE(victim)->actions == 0 ||
+                 AI_SCENE(victim)->actions->type == 0x3b) {
+        ch_StopActions(AI_SCENE(victim));
         if (hw->id == ob_PISTOLE || hw->id == ob_ARMBRUST)
-          ch_QueueAnimSpeed(victim->scene, "kampf/ausweichen_seite", 1, 1.4f);
+          ch_QueueAnimSpeed(AI_SCENE(victim), "kampf/ausweichen_seite", 1, 1.4f);
         else
-          ch_QueueAnimSpeed(victim->scene, "kampf/stich_abwehr", 1, 1.4f);
+          ch_QueueAnimSpeed(AI_SCENE(victim), "kampf/stich_abwehr", 1, 1.4f);
       }
     }
   }
@@ -3352,7 +3368,7 @@ void cm_LayBombAction(CHACTION *ev) {
   AIWEAPON *k;
 
   k = cm_CharWeapon(att);
-  cm_LayBomb(&att->scene->obj->pos);
+  cm_LayBomb(&AI_SCENE(att)->obj->pos);
   cm_FightSample(cm_BombSounds, "ZuendschnurBrennt_l_01", 3, 0x3f, 0x7f, 0, 0);
   if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS)
     cm_FightUseWeapon(att);
@@ -3365,7 +3381,7 @@ void cm_ThrowBombAction(CHACTION *ev) {
   AICHAR *att = cm_FindFighter(b->bomb.thrower);
 
   cm_FightUseWeapon(att);
-  cm_ThrowGrenade(&att->scene->obj->pos, b->bomb.x, b->bomb.y);
+  cm_ThrowGrenade(&AI_SCENE(att)->obj->pos, b->bomb.x, b->bomb.y);
 }
 /* 0x4d3ac0, a fighter's cheer (fight command 1, cm_FightSlotCheer with "gestik/jubeln"): the cheering character's
    model is hidden (ch_SetVisible, 0x402480) */
@@ -3373,7 +3389,7 @@ void cm_ThrowBombAction(CHACTION *ev) {
 void cm_CheerAction(CHACTION *ev) {
   CHACTION *b = ev;
 
-  ch_SetVisible(cm_FindFighter(b->cheer.fighter)->scene, 0);
+  ch_SetVisible(AI_SCENE(cm_FindFighter(b->cheer.fighter)), 0);
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
    attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.belongsTo), is carried by the fighter
@@ -4584,9 +4600,9 @@ static void cm_FightDropScene(CMFIGHT *f) {
   int i;
 
   for (i = 0; i < 32; i++) {
-    if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0) {
-      ch_Delete(cm_FightersTbl[i].scene);
-      cm_FightersTbl[i].scene = 0;
+    if (cm_FightersTbl[i].id != 0xffff && AI_SCENE(&cm_FightersTbl[i]) != 0) {
+      ch_Delete(AI_SCENE(&cm_FightersTbl[i]));
+      AI_SCENE(&cm_FightersTbl[i]) = 0;
     }
   }
   if (cm_BootsObject != 0) {
@@ -4747,14 +4763,14 @@ void cm_FightClose(CMPARTY *a) {
   cm_FightSwitch(f, 0);
   if (cm_Sim.phase == CM_FIGHT_RUNNING || cm_Sim.phase == CM_FIGHT_OVER) {
     for (i = 0; i < 32; i++) {
-      if (cm_FightersTbl[i].id == 0xffff || cm_FightersTbl[i].scene == 0)
+      if (cm_FightersTbl[i].id == 0xffff || AI_SCENE(&cm_FightersTbl[i]) == 0)
         continue;
       k = gm_FindChar(cm_FightersTbl[i].netId);
       if (k != 0 && k->kind != AICHAR_GUARD) {
         cm_OutcomeHealth(k, cm_FightersTbl[i].healthOffset - k->healthOffset);
         gm_AddHealth(k->id, cm_FightersTbl[i].healthOffset - k->healthOffset);
       }
-      ch_StopActions(cm_FightersTbl[i].scene);
+      ch_StopActions(AI_SCENE(&cm_FightersTbl[i]));
     }
   }
   cm_Outcome.winner = cm_FightWinner != 0 ? cm_FightWinner->netId : -1;
@@ -4766,8 +4782,8 @@ void cm_FightClose(CMPARTY *a) {
     /* the copies kept for the outro are this machine's alone: the shared bodies made meanwhile take the same slots
        and actions on every machine, and the shared code finds a later fight's copies of the same names */
     for (i = 0; i < 32; i++)
-      if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0)
-        ch_MakeLocal(cm_FightersTbl[i].scene);
+      if (cm_FightersTbl[i].id != 0xffff && AI_SCENE(&cm_FightersTbl[i]) != 0)
+        ch_MakeLocal(AI_SCENE(&cm_FightersTbl[i]));
   }
   cm_Sim.phase = CM_FIGHT_NONE;
   if (cm_Sim.shown)
@@ -5126,7 +5142,7 @@ int cm_FightPauseArrived(const int *arg) {
     for (i = 0; i < 32; i++) {
       o = ai_SceneCharsEntries[i];
       if (o != 0)
-        ch_PauseAnim(o->scene, cm_FightPaused);
+        ch_PauseAnim(AI_SCENE(o), cm_FightPaused);
     }
   }
   cm_FightRest();
@@ -5155,7 +5171,7 @@ static void cm_AutoFight(CMMEMBERSTATE *r) {
     return;
   for (i = 0; i < 32; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->scene == 0 || c->lifeState == 0 || !(ai_LedSelectBits(cm_CutChar->id, c) & 0x800))
+    if (c == 0 || AI_SCENE(c) == 0 || c->lifeState == 0 || !(ai_LedSelectBits(cm_CutChar->id, c) & 0x800))
       continue;
     if (cm_Sim.clock < cm_AutoFightAt[i])
       continue;
@@ -5261,7 +5277,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     tgt->healthOffset = f->targetHealth;
   if (!(k != 0 && (k->id == ob_BOMBE || k->id == ob_TOPFGRANATE))) {
     if (f->turn != 0 &&
-        ((x = c->scene->actions) == 0 || x->type == 0x2d || x->type == 0x3a)) {
+        ((x = AI_SCENE(c)->actions) == 0 || x->type == 0x2d || x->type == 0x3a)) {
       if (rng_PresRandom(10) > 8) {
         if (side->netId == cm_FightAttacker->netId)
           cm_FightVoice(c->id, cm_AttackerAttackVoices, "_K_C2C_ANGRIFF", -1,
@@ -5275,17 +5291,17 @@ void cm_FighterAct(CMFIGHTORDER *f) {
       if (lands != 0)
         tgt->healthOffset -= dmg;
       if (k == 0)
-        ch_QueueAnim(c->scene, "kampf/schlagen1", 1);
+        ch_QueueAnim(AI_SCENE(c), "kampf/schlagen1", 1);
       else {
         if (k->id == 0) {
           if (lands != 0)
-            ev = ch_AddActionCB(c->scene, CH_CB_HIT, 8, 0x2e, 1);
+            ev = ch_AddActionCB(AI_SCENE(c), CH_CB_HIT, 8, 0x2e, 1);
           else
-            ev = ch_AddActionCB(c->scene, CH_CB_HIT, 2, 0x2e, 1);
+            ev = ch_AddActionCB(AI_SCENE(c), CH_CB_HIT, 2, 0x2e, 1);
         } else if (lands != 0)
-          ev = ch_AddActionCB(c->scene, CH_CB_HIT, 6, 0x2e, 1);
+          ev = ch_AddActionCB(AI_SCENE(c), CH_CB_HIT, 6, 0x2e, 1);
         else
-          ev = ch_AddActionCB(c->scene, CH_CB_HIT, 2, 0x2e, 1);
+          ev = ch_AddActionCB(AI_SCENE(c), CH_CB_HIT, 2, 0x2e, 1);
         ev->play.speed = 1.4f;
         ev->hit.victim = tgt != 0 ? (int)tgt->netId : -1;
         ev->hit.hitter = c->netId;
@@ -5298,30 +5314,30 @@ void cm_FighterAct(CMFIGHTORDER *f) {
           f->state = 0;
         }
       }
-      ch_AddAction(c->scene, 0x3b, cm_CutRandom(0x1e) + 0x8c);
+      ch_AddAction(AI_SCENE(c), 0x3b, cm_CutRandom(0x1e) + 0x8c);
     }
   }
   if (k->id == ob_BOMBE && f->hit != 0) {
-    ev = ch_AddActionCB(c->scene, CH_CB_LAY_BOMB, 6, 0x2e, 1);
+    ev = ch_AddActionCB(AI_SCENE(c), CH_CB_LAY_BOMB, 6, 0x2e, 1);
     ev->pot.thrower = c->netId;
     ev->pot.x = f->x;
     ev->pot.y = f->z;
     strcpy(ev->animName, "spezial/einhaendig_vom_boden_nehmen");
-    if (!d3_GetHeightAt(h, &c->scene->obj->pos, &d2_HelpX, &d2_HelpY, &py))
+    if (!d3_GetHeightAt(h, &AI_SCENE(c)->obj->pos, &d2_HelpX, &d2_HelpY, &py))
       return;
     cm_BestCellNear(c, d2_HelpX, d2_HelpY, 8, &ox, &oy);
-    cm_SendObjCell(c->scene->obj->name, ox, oy, 0);
+    cm_SendObjCell(AI_SCENE(c)->obj->name, ox, oy, 0);
     f->charId = -1;
     f->state = 0;
   }
   if (k->id == ob_TOPFGRANATE && f->turn != 0) {
-    ev = ch_AddActionCB(c->scene, CH_CB_THROW_BOMB, 5, 0x2e, 1);
+    ev = ch_AddActionCB(AI_SCENE(c), CH_CB_THROW_BOMB, 5, 0x2e, 1);
     ev->bomb.thrower = c->netId;
     ev->bomb.x = f->x;
     ev->bomb.y = f->z;
     for (s = k->anim, d = ev->animName; (*d++ = *s++) != 0;)
       ;
-    ch_AddAction(c->scene, 0x3b, cm_CutRandom(0x1e) + 0x8c);
+    ch_AddAction(AI_SCENE(c), 0x3b, cm_CutRandom(0x1e) + 0x8c);
     cm_FightSample(cm_BombSounds, "topfwerfen_s", 1, 0x3f, 0x7f, 0, 0);
     f->charId = -1;
     f->state = 0;
@@ -5335,7 +5351,7 @@ void cm_FightSlotStop(CMFIGHTORDER *f) {
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
     if (c != 0)
-      ch_StopActions(c->scene);
+      ch_StopActions(AI_SCENE(c));
   }
 }
 /* 0x4d6f90, the cheer of the winner in the fight slot f: event 0x4d3ac0 with the animation "gestik/jubeln" */
@@ -5346,7 +5362,7 @@ void cm_FightSlotCheer(CMFIGHTORDER *f) {
 
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
-    ev = ch_AddActionCB(c->scene, CH_CB_CHEER, 5, 0x2e, 1);
+    ev = ch_AddActionCB(AI_SCENE(c), CH_CB_CHEER, 5, 0x2e, 1);
     ev->cheer.fighter = c->netId;
     strcpy(ev->animName, "gestik/jubeln");
   }
@@ -5362,11 +5378,11 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
     side = cm_SideOf(c);
-    ch_StopActions(c->scene);
+    ch_StopActions(AI_SCENE(c));
     o = d3_FindObject(0, 0x40, 0, f->dummy);
     if (o != 0) {
       cm_SetWareHolder(o->owner, side->id);
-      ev = ch_AddActionCB(c->scene, CH_CB_PICK_UP, 5, 0x2e, 1);
+      ev = ch_AddActionCB(AI_SCENE(c), CH_CB_PICK_UP, 5, 0x2e, 1);
       ev->pickUp.fighter = c->netId;
       CH_ACTION_OBJECT(ev) = o;
       strcpy(ev->animName, "spezial/einhaendig_vom_boden_nehmen");
@@ -5382,16 +5398,16 @@ void cm_FightSlotPutDown(CMFIGHTORDER *f) {
 
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
-    ch_StopActions(c->scene);
+    ch_StopActions(AI_SCENE(c));
     d3_FindObject(0, 0x40, 0, f->dummy);
     o = *cm_FightWare(c);
     if (o != 0) {
-      body = c->scene->obj;
+      body = AI_SCENE(c)->obj;
       d3_SetWorldPosRot(o, &body->pos, &body->matrix);
       d3if_Show(o, 1);
       *cm_FightWare(c) = 0;
     }
-    a = ch_AddAction(c->scene, 0x2e, 1);
+    a = ch_AddAction(AI_SCENE(c), 0x2e, 1);
     strcpy(a->animName, "spezial/einhaendig_vom_boden_nehmen");
   }
 }
@@ -5424,7 +5440,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
     o = d3_FindObject(0, 0x40, 0, f->dummy);
     if (f->charId != -1) {
       c = cm_FindFighter(f->charId);
-      ch_SetFlag(c->scene, CH_FLED, 1);
+      ch_SetFlag(AI_SCENE(c), CH_FLED, 1);
       txt_Format(buf, TXT_K_WEITERE_MELDUNGEN_EROBERT_FELD, c->id);
       cm_FightStatus(buf);
     }
@@ -5499,8 +5515,8 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
   }
   if (!(k->id == ob_DOLCH || k->id == ob_RAPIER || k->id == ob_GROSSSCHWERT || k->id == ob_GIFTDOLCH ||
         k->id == ob_SCHATTENDOLCH || k->id == 0 || k->id == ob_TOPFGRANATE) ||
-      !(cm_CharObjDistXZ(c, g->scene->obj) > k->range)) {
-    if (c->scene->actions != 0)
+      !(cm_CharObjDistXZ(c, AI_SCENE(g)->obj) > k->range)) {
+    if (AI_SCENE(c)->actions != 0)
       return -1;
     r = cm_CutRandom(0xff);
     side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
@@ -5543,12 +5559,12 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
     int ix, iz;
     float py;
 
-    if (c->scene->actions != 0 || s.held != 0)
+    if (AI_SCENE(c)->actions != 0 || s.held != 0)
       return -1;
-    if (!d3_GetHeightAt(h, &g->scene->obj->pos, &ix, &iz, &py))
+    if (!d3_GetHeightAt(h, &AI_SCENE(g)->obj->pos, &ix, &iz, &py))
       return -1;
     if (cm_FindNearCell(ix, iz, &ix, &iz) == 0)
       return -1;
-    return cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
+    return cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
   }
 }

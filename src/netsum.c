@@ -398,9 +398,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle
      workers by and sv_IsAtDoor reads: moved by message or an event's move in place, and an interior's walks and fades
      take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */
-  ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
-  ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
-  ns_Place(r, c->scene);
+  ns_Int(r, "room", AI_SCENE(c) != 0 ? AI_SCENE(c)->group : -1);
+  ns_Int(r, "scriptRoom", AI_SCENE(c) != 0 ? AI_SCENE(c)->scriptGroup : -1);
+  ns_Place(r, AI_SCENE(c));
   /* a human's worth (gm_GetWorth) as the dynasties' window shows it: his cash here, his buildings' parts in their
      rows (ns_Worth) */
   if (AICHAR_IS_HUMAN(c->kind)) {
@@ -853,8 +853,8 @@ static void ns_CollectFigures(void) {
 
   memset(listed, 0, sizeof(listed));
   for (i = 0; i < AI_MAX_CHARS; i++)
-    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].scene != 0)
-      listed[ai_Chars[i].scene->id] = 1;
+    if (ai_Chars[i].id != AI_NO_CHAR && AI_SCENE(&ai_Chars[i]) != 0)
+      listed[AI_SCENE(&ai_Chars[i])->id] = 1;
   for (i = 0; i < ns_NCarts; i++)
     listed[AI_OBJ_VIEW(ns_Carts[i])->sceneObj->id] = 1;
   for (i = 0; anm_Live && i < ANM_MAX; i++)
@@ -890,7 +890,7 @@ static int ns_FillPos(NSROW *r, int i) {
   const AIOBJ *cart;
 
   if (i < AI_MAX_CHARS)
-    return ai_Chars[i].id != AI_NO_CHAR && ns_PosRow(r, ai_Chars[i].scene);
+    return ai_Chars[i].id != AI_NO_CHAR && ns_PosRow(r, AI_SCENE(&ai_Chars[i]));
   i -= AI_MAX_CHARS;
   if (i < NS_MAX_CARTS) {
     if (i >= ns_NCarts)
@@ -1004,7 +1004,7 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
 static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   const D3OBJECT *o;
 
-  if (c->id == 0xffff || c->scene == 0 || (o = c->scene->obj) == 0)
+  if (c->id == 0xffff || AI_SCENE(c) == 0 || (o = AI_SCENE(c)->obj) == 0)
     return 0;
   ns_Int(r, "netId", c->netId);
   ns_Uint(r, "lifeState", c->lifeState);
@@ -1012,13 +1012,13 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "formation", c->formation);
   ns_Int(r, "side", cm_SideOf(c) != 0 ? cm_SideOf(c)->netId : -1);
   ns_Int(r, "ware", cm_FighterCarries(c));
-  ns_Int(r, "fled", ch_Flag(c->scene, CH_FLED));
-  ns_Int(r, "action", c->scene->actions != 0 ? c->scene->actions->type : 0);
+  ns_Int(r, "fled", ch_Flag(AI_SCENE(c), CH_FLED));
+  ns_Int(r, "action", AI_SCENE(c)->actions != 0 ? AI_SCENE(c)->actions->type : 0);
   ns_Int(r, "x", ns_Step(o->pos.x));
   ns_Int(r, "y", ns_Step(o->pos.y));
   ns_Int(r, "z", ns_Step(o->pos.z));
   ns_Int(r, "yaw", ns_Step(o->rotation.y));
-  ns_WalkRow(r, c->scene);
+  ns_WalkRow(r, AI_SCENE(c));
   return 1;
 }
 /* the fight slot's row i (0 its simulation, else a fighter) */

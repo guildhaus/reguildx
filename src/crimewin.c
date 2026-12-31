@@ -1154,7 +1154,7 @@ void ai_HostageEscape(AIBLD *bld) {
           &none);
       cm_SendFieldDeltas();
       cm_SendHeldRounds(ch->netId, -ch->heldRounds, 0);
-      if (ch->scene != 0 &&
+      if (AI_SCENE(ch) != 0 &&
           he_FindFigurePlace(ch, &placeBld, &placeObj, 0) != 0)
         cm_SendChrGotoBuilding(ch->netId, placeBld, placeObj, 0, 0,
                                "L\366segeld");
@@ -1200,13 +1200,14 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
     if (ch != 0) {
       /* the port's: a copy of the hostage is this machine's display (ch.c ch_LocalBegin), the hostage himself stays
          without a body as on the machines that do not show the cell; the original gave him the body here */
-      if (ch->scene == 0 && ch->kind != AICHAR_PLAYER && ch->kind != AICHAR_NETPLAYER) {
+      if (AI_SCENE(ch) == 0 && ch->kind != AICHAR_PLAYER && ch->kind != AICHAR_NETPLAYER) {
         shown = *ch;
+        ai_SceneCopy(&shown, ch);
         ch_LocalBegin();
         cell = gm_CreateCharModel(&shown, d3_CurrentScene, 0, 0, 0, "dummy_EINGANG_ZELLE");
         ch_LocalEnd();
       }
-      if (ch->scene != 0 && ch->scene->scriptGroup != rm->objId)
+      if (AI_SCENE(ch) != 0 && AI_SCENE(ch)->scriptGroup != rm->objId)
         cm_RequestChrMoveToUniverse(ch->netId, bld->id, rm->objId,
                                     "dummy_EINGANG_ZELLE");
     }
@@ -1238,6 +1239,7 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
   }
   if (cell != 0)
     ch_Delete(cell);
+  ai_SceneCopy(&shown, 0);
 }
 /* 0x5a5d70, the city watch window "LOCATIONS\STADTWACHE\STANDARD" (the map pick's callback in 0x5a5f60: its context,
    not read here, and the picked building target; 0 for none): with no character selected the text 0x1a5e and 0.

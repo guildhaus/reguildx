@@ -1048,7 +1048,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       }
     } else if (d2_PointerObj == promoteButton && sel != -1) {
       c = rows[sel].ch;
-      if (c->scene != 0 && c->scene->group != bld->id) {
+      if (AI_SCENE(c) != 0 && AI_SCENE(c)->group != bld->id) {
         txt_Format(text3, TXT_BEFOERDERN_NICHT_IM_GEBAEUDE, c->id);
         sv_MessageBox((intptr_t)text3, 4);
       } else if (gm_AllowAll == 0 && c->jobDays < 4) {

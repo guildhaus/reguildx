@@ -1560,7 +1560,7 @@ void gm_SelectModelVariant(AICHAR *o) {
   D3BGF *ops;
 
   v = 0;
-  if (o != 0 && (m = o->scene) != 0) {
+  if (o != 0 && (m = AI_SCENE(o)) != 0) {
     surf = &m->obj->material->surf[0];
     ops = surf->mesh;
     if (m->scene != d3_Scenes_afa5) {
@@ -1721,7 +1721,7 @@ void gm_ShowHeadIcon(AICHAR *c) {
 
   if (c == 0)
     return;
-  m = c->scene;
+  m = AI_SCENE(c);
   if (m == 0 || gm_IconNames == 0 || m->scene == d3_Scenes_afa5)
     return;
   surf = &m->obj->material->surf[0];
@@ -1749,8 +1749,8 @@ void gm_ShowHeadIcon(AICHAR *c) {
 /* the portrait the player sees: the head the character's body shows, else its picture */
 
 int gm_Portrait(const AICHAR *c) {
-  if (c->scene != 0 && c->scene->portrait != 0)
-    return c->scene->portrait;
+  if (AI_SCENE(c) != 0 && AI_SCENE(c)->portrait != 0)
+    return AI_SCENE(c)->portrait;
   return c->picture;
 }
 /* 0x4fbb80, creates the model of the character c (its model, ch_Create with the model name of its head record)
@@ -1800,20 +1800,20 @@ CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
   if (rec != 0) {
     name = rec->name;
     m = ch_Create(name, &pos.v);
-    c->scene = m;
+    AI_SCENE(c) = m;
     if (m != 0) {
       sprintf(m->obj->name, "sp_%i", c->netId);
-      c->scene->obj->owner = c;
-      c->scene->obj->pickId = c->id | 0x3000000;
+      AI_SCENE(c)->obj->owner = c;
+      AI_SCENE(c)->obj->pickId = c->id | 0x3000000;
       if (ori != 0)
-        d3_SetObjectRot(c->scene->obj, ori);
+        d3_SetObjectRot(AI_SCENE(c)->obj, ori);
       gm_SelectModelVariant(c);
       gm_ShowHeadIcon(c);
     }
   }
 done:
   d3if_SelectScene(saved, 1);
-  return c->scene;
+  return AI_SCENE(c);
 }
 /* 0x4fbd10, puts the character id (it must have no model yet) on the stage of its building, the building of
    the query (1, 1, a): with b != -1 at the object of the query (1, 1, b) over the building's object list,
@@ -1846,7 +1846,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
   o2 = 0;
   saved = d3_CurrentScene;
   c = gm_FindChar(id);
-  if (c != 0 && c->scene == 0) {
+  if (c != 0 && AI_SCENE(c) == 0) {
     o = gm_BuildQuery(1, 1, a);
     if (o != 0) {
       if (b != -1) {
@@ -1870,16 +1870,16 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
         } else
           gm_CreateCharModel(c, sc, 0, 0, AI_BLD_VIEW(o)->object, "dummy_TUER");
         gm_TakeOwnName(c);
-        if (c->scene != 0)
-          ch_PreloadAnims(c->scene, 1, "bewegung/gehen");
+        if (AI_SCENE(c) != 0)
+          ch_PreloadAnims(AI_SCENE(c), 1, "bewegung/gehen");
         d3if_SelectScene(saved, 1);
-        if (c->scene != 0) {
-          c->scene->group = a;
-          c->scene->scriptGroup = b;
+        if (AI_SCENE(c) != 0) {
+          AI_SCENE(c)->group = a;
+          AI_SCENE(c)->scriptGroup = b;
           if ((ai_PlayerBuilding != 0 && ai_PlayerBuilding != o) ||
               (ai_FallbackBuilding != 0 && ai_FallbackBuilding != o))
-            ch_HideForView(c->scene);
-          return c->scene;
+            ch_HideForView(AI_SCENE(c));
+          return AI_SCENE(c);
         }
       }
     }
@@ -2278,7 +2278,7 @@ void gm_DailyCharacters(void) {
     if ((c->kind < AICHAR_FIRST_SPECIAL || c->kind == AICHAR_UNDEAD) && c->lifeState != 0) {
       gm_DailyCharacterStep(c);
       v = c->age;
-      if ((float)v == c->adultAge - 1.0f && c->scene != 0) {
+      if ((float)v == c->adultAge - 1.0f && AI_SCENE(c) != 0) {
         if (c->sex == 0)
           cm_SendCharModel(c->netId, "stallbursche_MANN");
         else

@@ -3297,7 +3297,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     if ((cfg->mode & 0x400) && gm_IsUnderAge(id) != 0)
       goto reject;
     mask = cfg->mode;
-    if ((mask & 0x2000) && ai_Chars[id].scene != 0)
+    if ((mask & 0x2000) && AI_SCENE(&ai_Chars[id]) != 0)
       goto reject;
     if ((mask & 0x4000) && (ai_Chars[id].kind == AICHAR_PLAYER || ai_Chars[id].kind == AICHAR_NETPLAYER ||
                             ai_Chars[id].kind == AICHAR_COMPUTER))

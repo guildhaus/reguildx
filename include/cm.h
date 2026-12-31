@@ -753,6 +753,8 @@ struct AICHAR *cm_SideOf(const struct AICHAR *c);
 unsigned int cm_SideId(const struct AICHAR *leader);
 /* the port's: whether the fighter copy c carries a ware */
 int cm_FighterCarries(const struct AICHAR *c);
+/* the port's: the body of the fighter copy c (AI_SCENE), 0 for a record that is no fighter copy */
+struct CHARACTER **cm_FighterScene(const struct AICHAR *c);
 extern struct SBBANK *cm_BombSounds; /* 0x6f0d14 */
 
 void *cm_ObjectOwner(struct D3OBJECT *c);                       /* 0x4ceb70 */

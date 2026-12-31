@@ -1689,7 +1689,7 @@ void he_RunPatrol(HEEVENT *e) {
       if (e->patrol.guards[i] == -1)
         continue;
       c = gm_FindChar(e->patrol.guards[i]);
-      if (c != 0 && c->scene != 0) {
+      if (c != 0 && AI_SCENE(c) != 0) {
         he_ErrandJoin(e, c);
         cm_SendChrStop(e->patrol.guards[i]);
         cm_SendChrGotoBuilding(e->patrol.guards[i], b->id, -1, 0, 1, "Streife");
@@ -1716,7 +1716,7 @@ void he_RunPatrol(HEEVENT *e) {
       if (e->patrol.guards[i] == -1)
         continue;
       c = gm_FindChar(e->patrol.guards[i]);
-      if (c != 0 && c->scene != 0) {
+      if (c != 0 && AI_SCENE(c) != 0) {
         v = (int)((float)c->skills[AI_SKILL_STEALTH] * 0.023809524f + 1.0f);
         for (k = util_Random(4) + 3; k > 0; k--)
           sum += util_Random((v + 1) * v) + v * 2;
@@ -1747,8 +1747,8 @@ void he_RunPatrol(HEEVENT *e) {
   case HE_PATROL_WALKING:
     for (i = 0; i < 4; i++) {
       if (e->patrol.guards[i] != -1 &&
-          (c = gm_FindChar(e->patrol.guards[i])) != 0 && c->scene != 0 &&
-          c->scene->actions != 0)
+          (c = gm_FindChar(e->patrol.guards[i])) != 0 && AI_SCENE(c) != 0 &&
+          AI_SCENE(c)->actions != 0)
         return;
     }
     he_PostPatrol(e, HE_PATROL_NEXT, 2, 0, 0, 0, 0);
@@ -1756,8 +1756,8 @@ void he_RunPatrol(HEEVENT *e) {
   case HE_PATROL_BOUND:
     for (i = 0; i < 4; i++) {
       if (e->patrol.guards[i] != -1 &&
-          (c = gm_FindChar(e->patrol.guards[i])) != 0 && c->scene != 0 &&
-          c->scene->actions != 0) {
+          (c = gm_FindChar(e->patrol.guards[i])) != 0 && AI_SCENE(c) != 0 &&
+          AI_SCENE(c)->actions != 0) {
         sim_PatrolStepHere(e, HE_PATROL_SET_END, 0, 1, 4, 0, 0, 0, 0, 0);
         return;
       }
@@ -1779,7 +1779,7 @@ void he_RunPatrol(HEEVENT *e) {
         if (e->patrol.guards[i] == -1)
           continue;
         c = gm_FindChar(e->patrol.guards[i]);
-        if (c != 0 && c->scene != 0) {
+        if (c != 0 && AI_SCENE(c) != 0) {
           char gestures[3][0x20] = {"gestik/kopf_kratzen",
                                     "gestik/durch_haar_fahr",
                                     "gestik/kinn_kratzen"};
@@ -1921,7 +1921,7 @@ void he_RunRaid(HEEVENT *e) {
        idle, as the attack's (he_c.c he_RunAttack) */
     for (i = 0; i < 8; i++) {
       if (e->ids[i] != -1 && (c = gm_FindChar(e->ids[i])) != 0 &&
-          c->scene != 0 && c->scene->actions != 0) {
+          AI_SCENE(c) != 0 && AI_SCENE(c)->actions != 0) {
         idle = 0;
         break;
       }
@@ -3812,7 +3812,7 @@ void he_RunGang(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    if (member == 0 || member->scene->actions != 0)
+    if (member == 0 || AI_SCENE(member)->actions != 0)
       return;
     b = gm_BuildQuery(1, 1, g->pickpocketGang.targets[idx]);
     n = 0;
@@ -4043,7 +4043,7 @@ void he_RunProtection(HEEVENT *e) {
   }
   /* fixes the original's bug at 0x54b318: stage 2 read the collector's scene object unchecked, and a collector
      without one crashed the game; it ends the event as a missing collector does */
-  if (c == 0 || b == 0 || b->owner == 0xffff || (e->stage == 2 && c->scene == 0)) {
+  if (c == 0 || b == 0 || b->owner == 0xffff || (e->stage == 2 && AI_SCENE(c) == 0)) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
     e->stage = -1;
@@ -4061,7 +4061,7 @@ void he_RunProtection(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 2:
-    if (c->scene->actions != 0) {
+    if (AI_SCENE(c)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
@@ -4208,7 +4208,7 @@ void he_RunAudit(HEEVENT *e) {
   case 1:
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 4, 0);
-    if (c->scene->actions != 0) {
+    if (AI_SCENE(c)->actions != 0) {
       e->stage = 1;
       return;
     }
@@ -4309,7 +4309,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
   case 0:
     for (id = e->ids, k = 6; k != 0; k--, id++) {
       c = gm_FindChar(*id);
-      if (c != 0 && c->scene != 0) {
+      if (c != 0 && AI_SCENE(c) != 0) {
         he_ErrandJoin(e, c);
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, -1, -1, g->countryPatrol.place, 1,
@@ -4322,7 +4322,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
   case 1:
     for (i = 0; i < 6; i++) {
       c = gm_FindChar(e->ids[i]);
-      if (c != 0 && c->scene != 0 && c->scene->actions != 0) {
+      if (c != 0 && AI_SCENE(c) != 0 && AI_SCENE(c)->actions != 0) {
         gm_AddTime(&e->end, 0, 4, 0);
         he_View(e)->exSlot = cm_SendExSetHE(1, e);
         return;
@@ -4417,7 +4417,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
   case 5:
     for (id = e->ids, k = 6; k != 0; k--, id++) {
       c = gm_FindChar(*id);
-      if (c != 0 && c->scene != 0) {
+      if (c != 0 && AI_SCENE(c) != 0) {
         he_ErrandMoveOut(e, c);
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, g->countryPatrol.home, g->countryPatrol.homeRoom,
@@ -4459,8 +4459,8 @@ int he_IsAtWork(AICHAR *rec) {
     ok = 0;
   if (c->lifeState == 0)
     ok = 0;
-  return c->kind == AICHAR_WORKER && ok && ai_BuildingOf(c->workplace) != 0 && c->scene != 0 &&
-         c->scene->group == ai_BuildingOf(c->workplace)->id;
+  return c->kind == AICHAR_WORKER && ok && ai_BuildingOf(c->workplace) != 0 && AI_SCENE(c) != 0 &&
+         AI_SCENE(c)->group == ai_BuildingOf(c->workplace)->id;
 }
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4864,13 +4864,13 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
     return 0;
   /* the original's gate 0x47e7f0 (its netId share, or the own player) chose this machine's copy of the simulation;
      the port's town simulation keeps only the gate's leaving out of the history's characters */
-  if (c->scene == 0 || AI_IS_HISTORY_CHAR(rec))
+  if (AI_SCENE(c) == 0 || AI_IS_HISTORY_CHAR(rec))
     return 0;
   for (i = 0; i < 16; i++) {
     b = tab[i].inn;
     if (b == 0)
       return 0;
-    if (b->id == c->scene->group && b->owner != 0xffff) {
+    if (b->id == AI_SCENE(c)->group && b->owner != 0xffff) {
       *out = i;
       return 1;
     }
@@ -6030,9 +6030,9 @@ void he_RunSendHomeEvent(HEEVENT *e) {
     return;
   }
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].lifeState > 0 && ai_Chars[i].scene != 0 &&
+    if (ai_Chars[i].lifeState > 0 && AI_SCENE(&ai_Chars[i]) != 0 &&
         ai_BuildingOf(ai_Chars[i].workplace) == bld && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
-        util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->sendHome.building) {
+        util_RandomF() > 0.5 && AI_SCENE(&ai_Chars[i])->group == e->sendHome.building) {
       c = &ai_Chars[i];
       home = gm_HomeObject(ai_BuildingOf(c->residence));
       cm_SendCharClear(c->netId, 0, 0);
@@ -6608,7 +6608,7 @@ int he_StepWalkSlot(HEWALKSLOT *s) {
   }
   gm_FindById(&bld, 0, 0, s->target);
   if (bld == 0) {
-    if (c->scene != 0) {
+    if (AI_SCENE(c) != 0) {
       cm_SendChrDelete(s->chr);
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_WALKING);
     }
@@ -6622,7 +6622,7 @@ int he_StepWalkSlot(HEWALKSLOT *s) {
   }
   if (sv_IsAtDoor(c, bld) == 0 && ai_Clock.hour < 0x16)
     return 2;
-  if (c->scene != 0) {
+  if (AI_SCENE(c) != 0) {
     cm_SendChrStop(c->netId);
     cm_SendChrDelete(s->chr);
   }
@@ -6765,7 +6765,7 @@ void he_StepWalk(HEWALKSLOT *s) {
     budget = weather + util_Random(6) + 2;
     if (sv_IsAtDoor(c, b) == 0)
       return;
-    model = c->scene;
+    model = AI_SCENE(c);
     if (model != 0 && model->group != -1 && model->scriptGroup != -1) {
       hour = s->holdHour;
       s->state |= 0x40;

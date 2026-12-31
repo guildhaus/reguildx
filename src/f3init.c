@@ -3610,7 +3610,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
       w = c;
   }
   if (w != 0 && w->lifeState > 1 &&
-      (o == 0 || w->scene->scriptGroup == o->objId)) {
+      (o == 0 || AI_SCENE(w)->scriptGroup == o->objId)) {
     goods = 0;
     if (gm_IsCountrySite(b) != 0)
       name = ai_BldProtos[b->type].name;
@@ -3625,12 +3625,12 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
       sprintf(s2, "sp_%i", c->netId);
       h = evt_LoadScript(buf);
       if (h != 0) {
-        id = c->scene->scriptId;
+        id = AI_SCENE(c)->scriptId;
         if (id != -1 && (old = evt_FindById(id)) != 0)
           evt_Stop(old);
-        evt_RunScriptArgs(h, 2, c->scene, ai_FavourComment);
-        h->character = c->scene;
-        c->scene->scriptId = h->id;
+        evt_RunScriptArgs(h, 2, AI_SCENE(c), ai_FavourComment);
+        h->character = AI_SCENE(c);
+        AI_SCENE(c)->scriptId = h->id;
         init_ShopScript = h->id;
         return;
       }
@@ -3919,7 +3919,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
   sv_CollectGroupCharacters(b);
   c = ai_Chars;
   do {
-    ch = c->scene;
+    ch = AI_SCENE(c);
     if (ch != 0 && (ai_BuildingOf(c->workplace) == b || ch->group == b->id)) {
       ch_PreloadAnims(ch, 0x10, r->names[0], r->names[1], r->names[2],
                       r->names[3], r->names[4], r->names[5], r->names[6],
@@ -4029,11 +4029,11 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     }
     for (k = 0; k < INIT_CHARACTER_COUNT; k++) {
       c = &ai_Chars[k];
-      if (c->scene != 0 && d3t_SceneIndex(c->scene->scene) == uni) {
-        t = c->scene;
+      if (AI_SCENE(c) != 0 && d3t_SceneIndex(AI_SCENE(c)->scene) == uni) {
+        t = AI_SCENE(c);
         if ((t->group == b->id || t->scriptGroup == o->objId) && i < limit) {
           init_ShowBody(t, 1, &changed);
-          ch_PlaceOnGround(c->scene, 0);
+          ch_PlaceOnGround(AI_SCENE(c), 0);
           gm_SelectModelVariant(c);
           gm_ShowHeadIcon(c); /* the original's gm_ChooseHeadIcon, whose picture would follow what this machine shows */
           i++;
@@ -4253,16 +4253,16 @@ void init_AfterTownLoad(void) {
     }
     c = ai_Chars;
     do {
-      if (c->scene != 0) {
-        if (d3t_SceneIndex(c->scene->scene) == 0 && c->scene->group == -1) {
-          if (c->scene->obj->info == 0 ||
-              (c->scene->lowPolyBody != 0 && c->scene->lowPolyBody->info == 0)) {
-            ch_InflateModel(c->scene);
+      if (AI_SCENE(c) != 0) {
+        if (d3t_SceneIndex(AI_SCENE(c)->scene) == 0 && AI_SCENE(c)->group == -1) {
+          if (AI_SCENE(c)->obj->info == 0 ||
+              (AI_SCENE(c)->lowPolyBody != 0 && AI_SCENE(c)->lowPolyBody->info == 0)) {
+            ch_InflateModel(AI_SCENE(c));
             inflated++;
           }
-          if (ch_Flag(c->scene, CH_HIDDEN))
+          if (ch_Flag(AI_SCENE(c), CH_HIDDEN))
             hidden++;
-          ch_SetVisible(c->scene, !init_TownShownHere || !ch_Flag(c->scene, CH_HIDDEN));
+          ch_SetVisible(AI_SCENE(c), !init_TownShownHere || !ch_Flag(AI_SCENE(c), CH_HIDDEN));
           gm_SelectModelVariant(c);
         }
       }

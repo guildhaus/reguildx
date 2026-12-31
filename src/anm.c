@@ -31,7 +31,7 @@ static unsigned int anm_Rng;
 static int anm_Seeded;
 static unsigned int anm_Clock;
 WORLD_END
-/* each animal's body (ch_Create), 0 for a free record: beside the World's records, as a character's (AICHAR.scene) */
+/* each animal's body (ch_Create), 0 for a free record: beside the World's records, as a character's (AI_SCENE) */
 static struct CHARACTER *anm_Bodies[ANM_MAX];
 #define ANM_BODY(a) anm_Bodies[(a) - anm_Animals]
 

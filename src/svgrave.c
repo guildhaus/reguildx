@@ -2820,8 +2820,8 @@ void ai_EndCharExtra(AICHAR *ch, int f) {
   AICHAR *c = ch;
   EVTSCRIPT *script;
 
-  if (c->scene->scriptId != -1) {
-    script = evt_FindById(c->scene->scriptId);
+  if (AI_SCENE(c)->scriptId != -1) {
+    script = evt_FindById(AI_SCENE(c)->scriptId);
     if (script != 0)
       evt_Stop(script);
   }
@@ -2857,8 +2857,8 @@ void ai_GraveyardChatter(AIBLD *unused) {
     return;
   for (slot = ai_SceneCharsEntries; (int)slot < (int)(ai_SceneCharsEntries + 0x20); slot++) {
     c = *slot;
-    if (c != 0 && c->kind == AICHAR_UNDEAD && c->scene != 0 &&
-        (void *)c->scene->scene == (void *)d3_DefaultScene)
+    if (c != 0 && c->kind == AICHAR_UNDEAD && AI_SCENE(c) != 0 &&
+        (void *)AI_SCENE(c)->scene == (void *)d3_DefaultScene)
       list[cnt++] = c;
   }
   if (cnt == 0)
@@ -2887,7 +2887,7 @@ void ai_GraveyardChatter(AIBLD *unused) {
   }
   script = evt_Load("locations\\friedhof\\gespraeche.esc");
   if (script != 0)
-    evt_RunScriptArgs(script, 3, (int)x->scene, a, b);
+    evt_RunScriptArgs(script, 3, (int)AI_SCENE(x), a, b);
 }
 /* 0x587de0, clears the 0x4000-byte table ai_TurnTable (17 B), called from main.c main_OpenEngine 0x532160 right after
    ai_InitStates; the table has no other reader or writer in the binary, so its role is the function's name */

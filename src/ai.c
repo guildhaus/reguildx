@@ -786,8 +786,8 @@ done:
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id) {
+        ai_Chars[j].staffKind && AI_SCENE(&ai_Chars[j]) &&
+        AI_SCENE(&ai_Chars[j])->group == ai_BuildingOf(ai_Chars[j].workplace)->id) {
       sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
     }
@@ -1022,8 +1022,8 @@ done:
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
         ai_Chars[j].kind != AICHAR_GAMBLER) {
       if (ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) && ai_Chars[j].staffKind &&
-          ai_Chars[j].scene &&
-          ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
+          AI_SCENE(&ai_Chars[j]) &&
+          AI_SCENE(&ai_Chars[j])->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
           (!ai_Chars[j].job ||
            (he_JobKind(ai_Chars[j].job) != HE_KRAEUTER_SAMMELN && he_JobKind(ai_Chars[j].job) != HE_GETIER_FANGEN))) {
         sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
@@ -1263,8 +1263,8 @@ check:
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
+        ai_Chars[j].staffKind && AI_SCENE(&ai_Chars[j]) &&
+        AI_SCENE(&ai_Chars[j])->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
         (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) != HE_ERNTEN) &&
         (!found || ch != &ai_Chars[j])) {
       sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
@@ -1417,8 +1417,8 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].lifeState > 0 && ai_Chars[i].id != 0xffff &&
         ai_Chars[i].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[i].staffKind && ai_Chars[i].scene &&
-        ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+        ai_Chars[i].staffKind && AI_SCENE(&ai_Chars[i]) &&
+        AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
       total++;
       if (!ai_Chars[i].job)
         idle++;
@@ -1501,8 +1501,8 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       n = min(idle, 4);
       for (k = 0, c = 0; k < n && c < 768; c++) {
         if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-            ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-            ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
+            ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+            AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
           msg.patrol.guards[k++] = ai_Chars[c].netId;
       }
       for (; k < 4; k++)
@@ -1575,8 +1575,8 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       found = 0;
       for (c = 0; !found && c < 768; c++) {
         if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-            ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-            ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
+            ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+            AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
           guard = ai_Chars[c].netId;
           found++;
           msg.arg[0] = guard;
@@ -1610,8 +1610,8 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   n = min(idle, 6);
   for (cnt = 0, k = 0, c = 0; cnt < n && c < 768; c++) {
     if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
+        ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+        AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       msg.ids[k++] = ai_Chars[c].netId;
       cnt++;
     }
@@ -1633,8 +1633,8 @@ int ai_CalcAngriff(AICHAR *ch, int n);
     if (c >= 768)                                                              \
       break;                                                                   \
     if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&  \
-        ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&      \
-        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)                 \
+        ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) && \
+        AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id)                 \
       msg.ids[k++] = ai_Chars[c].netId;                                        \
   }                                                                            \
   for (; k < 8; k++)                                                           \
@@ -1756,8 +1756,8 @@ spy:
         t = min(n, 8);
         for (k = 0, c = 0; k < t && c < 768; c++) {
           if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-              ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-              ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
+              ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+              AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
             msg.ids[k++] = ai_Chars[c].netId;
         }
         for (; k < 8; k++)
@@ -1806,8 +1806,8 @@ report:
         t = min(n, 8);
         for (k = 0, c = 0; k < t && c < 768; c++) {
           if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-              ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-              ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
+              ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+              AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
             msg.ids[k++] = ai_Chars[c].netId;
         }
         for (; k < 8; k++)
@@ -1886,8 +1886,8 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   for (c = 0; c < 768; c++) {
     if (ai_Chars[c].lifeState > 0 && ai_Chars[c].id != 0xffff &&
         ai_Chars[c].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[c].staffKind && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
+        ai_Chars[c].staffKind && AI_SCENE(&ai_Chars[c]) &&
+        AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       all++;
       if (!ai_Chars[c].job)
         n++;
@@ -2181,8 +2181,8 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   for (c = 0; c < 768; c++) {
     if (ai_Chars[c].lifeState > 0 && ai_Chars[c].id != 0xffff &&
         ai_Chars[c].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[c].staffKind && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
+        ai_Chars[c].staffKind && AI_SCENE(&ai_Chars[c]) &&
+        AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       all++;
       if (!ai_Chars[c].job)
         n++;
@@ -2283,8 +2283,8 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
         if (c >= 768)
           break;
         if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-            ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-            ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
+            ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+            AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
           msg.arg[0] = ai_Chars[c].netId;
           k++;
         }
@@ -2316,8 +2316,8 @@ lauer:
     if (k >= 4 || c >= 768)
       break;
     if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[c].staffKind && !ai_Chars[c].job && ai_Chars[c].scene &&
-        ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
+        ai_Chars[c].staffKind && !ai_Chars[c].job && AI_SCENE(&ai_Chars[c]) &&
+        AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id) {
       msg.ids[t++] = ai_Chars[c].netId;
       k++;
     }
@@ -2520,8 +2520,8 @@ void ai_StartBuildingWork(AICHAR *ch) {
               ai_Chars[c].staffKind &&
               (!ai_Chars[c].job || he_JobKind(ai_Chars[c].job) == HE_PRODUKTION ||
                he_JobKind(ai_Chars[c].job) == HE_MEISTER_PRODUKTION) &&
-              ai_Chars[c].scene &&
-              ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
+              AI_SCENE(&ai_Chars[c]) &&
+              AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
             f = &ai_Chars[c];
         }
         memset(&msg, 0, sizeof(msg));
@@ -2565,8 +2565,8 @@ void ai_EndWorkerPose(AICHAR *ch) {
       }
       if (ai_Chars[c].id != 0xffff && ai_BuildingOf(ai_Chars[c].workplace) == ai_BuildingOf(ch->workplace) &&
           ai_Chars[c].staffKind == 0x1c && ai_Chars[c].kind == AICHAR_UNDEAD &&
-          (ai_Chars[c].workSet.flags & 1) && ai_Chars[c].scene &&
-          ai_Chars[c].scene->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
+          (ai_Chars[c].workSet.flags & 1) && AI_SCENE(&ai_Chars[c]) &&
+          AI_SCENE(&ai_Chars[c])->group == ai_BuildingOf(ai_Chars[c].workplace)->id)
         f = &ai_Chars[c];
     }
     if (util_RandomF() > 0.75f)
@@ -2771,8 +2771,8 @@ done:
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
+        ai_Chars[j].staffKind && AI_SCENE(&ai_Chars[j]) &&
+        AI_SCENE(&ai_Chars[j])->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
         (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) == HE_PRODUKTION)) {
       sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
@@ -3021,8 +3021,8 @@ done:
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].lifeState > 0 && ai_Chars[j].id != 0xffff &&
         ai_Chars[j].kind != AICHAR_GAMBLER && ai_BuildingOf(ai_Chars[j].workplace) == ai_BuildingOf(ch->workplace) &&
-        ai_Chars[j].staffKind && ai_Chars[j].scene &&
-        ai_Chars[j].scene->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
+        ai_Chars[j].staffKind && AI_SCENE(&ai_Chars[j]) &&
+        AI_SCENE(&ai_Chars[j])->group == ai_BuildingOf(ai_Chars[j].workplace)->id &&
         (!ai_Chars[j].job || he_JobKind(ai_Chars[j].job) == HE_PRODUKTION)) {
       sv_MoveToGroup(ai_BuildingOf(ch->workplace), 0, ai_Chars[j].id, 0);
       info.n2++;
@@ -4444,8 +4444,8 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     for (i = 0; info->z2 < total && i < 768; i++) {
       if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
-          ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-          ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+          ai_Chars[i].staffKind && !ai_Chars[i].job && AI_SCENE(&ai_Chars[i]) &&
+          AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
         AIMSG msg;
 
         found = 0;
@@ -4492,8 +4492,8 @@ void ai_SendJobOrders(AIINFO *info) {
     msg.goodsOrder.obj = o->objId;
     for (i = 0; info->z2 < total && i < 768; i++) {
       if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
-          ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-          ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+          ai_Chars[i].staffKind && !ai_Chars[i].job && AI_SCENE(&ai_Chars[i]) &&
+          AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
         msg.ids[msg.nIds] = ai_Chars[i].netId;
         msg.nIds++;
         info->z2++;
@@ -4538,8 +4538,8 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     for (i = 0; info->z2 < total && i < 768; i++) {
       if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
-          ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-          ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+          ai_Chars[i].staffKind && !ai_Chars[i].job && AI_SCENE(&ai_Chars[i]) &&
+          AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
         msg.ids[msg.nIds] = ai_Chars[i].netId;
         msg.nIds++;
         info->z2++;
@@ -4571,8 +4571,8 @@ void ai_SendJobOrders(AIINFO *info) {
     if (info->z2 < total) {
       for (i = 0; info->z2 < total && i < 768; i++) {
         if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(info->ch->workplace) &&
-            ai_Chars[i].staffKind && !ai_Chars[i].job && ai_Chars[i].scene &&
-            ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+            ai_Chars[i].staffKind && !ai_Chars[i].job && AI_SCENE(&ai_Chars[i]) &&
+            AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
           msg.ids[msg.nIds] = ai_Chars[i].netId;
           msg.nIds++;
           info->z2++;
@@ -4772,8 +4772,8 @@ void ai_SendFreeThieves(AICHAR *ch) {
           if (he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
             ai_Chars[i].workSet.flags &= ~0x10;
         } else {
-          if (ai_Chars[i].scene &&
-              ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+          if (AI_SCENE(&ai_Chars[i]) &&
+              AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
             if (ai_Chars[i].skills[AI_SKILL_COMBAT] < ai_Chars[i].skills[AI_SKILL_STEALTH]) {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 3;
@@ -4831,8 +4831,8 @@ void ai_SendFreeSpies(AICHAR *ch) {
           if (he_JobKind(ai_Chars[i].job) == HE_FRIEDHOF_TRAINIEREN)
             ai_Chars[i].workSet.flags &= ~0x10;
         } else {
-          if (ai_Chars[i].scene &&
-              ai_Chars[i].scene->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
+          if (AI_SCENE(&ai_Chars[i]) &&
+              AI_SCENE(&ai_Chars[i])->group == ai_BuildingOf(ai_Chars[i].workplace)->id) {
             if (ai_Chars[i].skills[AI_SKILL_CRAFT] < ai_Chars[i].skills[AI_SKILL_STEALTH]) {
               ai_Chars[i].workSet.flags &= ~0x10;
               msg.arg[0] = ai_Chars[i].netId;
@@ -4881,8 +4881,8 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
 
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && ai_BuildingOf(c->workplace) == ai_BuildingOf(ch->workplace) && c->staffKind && c->scene &&
-        c->scene->group == ai_BuildingOf(c->workplace)->id) {
+    if (c->id != 0xffff && ai_BuildingOf(c->workplace) == ai_BuildingOf(ch->workplace) && c->staffKind && AI_SCENE(c) &&
+        AI_SCENE(c)->group == ai_BuildingOf(c->workplace)->id) {
       item = ai_NextWeapon(c);
       sel = item != 0 ? ai_FindSlot(item, ai_NSlots) : 0;
       if (sel && sel->amount > 0) {

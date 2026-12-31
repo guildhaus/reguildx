@@ -1556,7 +1556,7 @@ static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
   k = gm_ClockSeason(&ai_Clock);
   if ((((float)ai_Clock.hour < gm_DayEndHours[k] && gm_DayStartHours[k] <= (float)ai_Clock.hour) ||
        bt->kind == gt_DIEBESGILDE || bt->kind == gt_STADTWACHE || bt->kind == gt_FRIEDHOF) &&
-      w >= 0 && ch->scene != 0 && &d3_Scenes_afa5[w] != ch->scene->scene)
+      w >= 0 && AI_SCENE(ch) != 0 && &d3_Scenes_afa5[w] != AI_SCENE(ch)->scene)
     return w;
   return -1;
 }
@@ -1564,8 +1564,8 @@ static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
 static void sv_StopModelScript(AICHAR *ch) {
   EVTSCRIPT *ev;
 
-  if (ch->scene->scriptId != -1) {
-    ev = evt_FindById(ch->scene->scriptId);
+  if (AI_SCENE(ch)->scriptId != -1) {
+    ev = evt_FindById(AI_SCENE(ch)->scriptId);
     if (ev != 0)
       evt_Stop(ev);
   }
@@ -1612,9 +1612,9 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
   if (o == 0)
     o = ai_BuildingOf(ch->workplace);
   if (it != 0 && (w = sv_RoomScene(o, it, ch)) >= 0) {
-    msg = (char *)ch_AddAction(ch->scene, 0x33, w, o->id, it->objId);
+    msg = (char *)ch_AddAction(AI_SCENE(ch), 0x33, w, o->id, it->objId);
     strcpy(msg + 0x70, "sv_ChangePlayerHE");
-    msg = (char *)ch_AddAction(ch->scene, 0x39, w);
+    msg = (char *)ch_AddAction(AI_SCENE(ch), 0x39, w);
     strcpy(msg + 0x70, "sv_ChangePlayerHE");
     sv_StopModelScript(ch);
   }
@@ -1634,8 +1634,8 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
       sv_CountGroupMembers(old);
       break;
     case HE_ERNTEN:
-      if (ch->scene != 0 && ch->scene->scriptId != -1)
-        evt_Stop(evt_FindById(ch->scene->scriptId));
+      if (AI_SCENE(ch) != 0 && AI_SCENE(ch)->scriptId != -1)
+        evt_Stop(evt_FindById(AI_SCENE(ch)->scriptId));
       if (old->stage < 3) {
         old->end = ai_Clock;
         old->stage = -1;
@@ -1692,8 +1692,8 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
     case HE_FRIEDHOF_TRAINIEREN:
       he_FreeEvent(old);
     }
-  } else if (ch->job == WORLD_REF_NONE && ch->scene != 0 && ch->scene->scriptId != -1) {
-    ev = evt_FindById(ch->scene->scriptId);
+  } else if (ch->job == WORLD_REF_NONE && AI_SCENE(ch) != 0 && AI_SCENE(ch)->scriptId != -1) {
+    ev = evt_FindById(AI_SCENE(ch)->scriptId);
     if (ev != 0 &&
         (strstr((char *)ev, "pause") != 0 || strstr((char *)ev, "Pause") != 0))
       evt_Stop(ev);
@@ -1735,7 +1735,7 @@ int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
   D3OBJECT *door;
   D3VECTOR4 pos;
 
-  dst = g->scene;
+  dst = AI_SCENE(g);
   if (AI_BLD_VIEW(o)->object != 0) {
     if (dst == 0)
       return 0;
@@ -1843,7 +1843,7 @@ void sv_UpdateMemberList(AIBLD *g) {
   for (n = 0; n < 0x20; n++) {
     r = &sv_MemberLines_list[n];
     if (r->chr != 0xffff &&
-        (ai_Chars[r->chr].scene == 0 || ai_Chars[r->chr].lifeState == 0)) {
+        (AI_SCENE(&ai_Chars[r->chr]) == 0 || ai_Chars[r->chr].lifeState == 0)) {
       if (r->icon[0] != -1) {
         d2_RemoveObj(r->icon[0]);
         r->icon[0] = -1;
@@ -1865,7 +1865,7 @@ void sv_UpdateMemberList(AIBLD *g) {
     }
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_BuildingOf(ai_Chars[i].workplace) != g || ai_Chars[i].scene == 0 ||
+    if (ai_BuildingOf(ai_Chars[i].workplace) != g || AI_SCENE(&ai_Chars[i]) == 0 ||
         ai_Chars[i].lifeState == 0)
       continue;
     if (sv_PlayerBarKind == 0) {
@@ -1931,7 +1931,7 @@ void sv_UpdateMemberList(AIBLD *g) {
       } else
         ai_Chars[r->chr].selected = 0;
     }
-    if (r->chr != 0xffff && ai_Chars[r->chr].scene->group == g->id &&
+    if (r->chr != 0xffff && AI_SCENE(&ai_Chars[r->chr])->group == g->id &&
         (ai_Chars[r->chr].roundDeeds & AI_DEED_SENT_HOME) == 0 &&
         ai_Chars[r->chr].jobKind != HE_KRAEUTER_SAMMELN)
       d2_SetObjEnabled(r->check, 1);
@@ -4702,11 +4702,11 @@ void sv_HandleObjects(void) {
                                      (ai_PickedChar->workSet.flags & 1) == 0)) {
           ai_Chars[ai_PickedChar->id].selected = 1;
           sv_SelectedChrPtr = ai_PickedChar;
-          sv_PanelCartChar = (int)ai_Chars[ai_PickedChar->id].scene;
+          sv_PanelCartChar = (int)AI_SCENE(&ai_Chars[ai_PickedChar->id]);
           ai_SelectedCount = 1;
           snd_PlayWorkerClick(ai_PickedChar);
         }
-        sv_PanelCartChar = (int)ai_Chars[ai_PickedChar->id].scene;
+        sv_PanelCartChar = (int)AI_SCENE(&ai_Chars[ai_PickedChar->id]);
       }
       if (ai_SelectedCount == 0 && sv_OtherSelected == 0 &&
           sv_HoverBuilding != 0 && sv_SelectedItemObj == 0)
@@ -4739,10 +4739,10 @@ void sv_CollectGroupCharacters(AIBLD *b) {
       if (n >= 31)
         return;
       c = &ai_Chars[i];
-      if (c->scene != 0 && c->scene->group == b->id) {
+      if (AI_SCENE(c) != 0 && AI_SCENE(c)->group == b->id) {
         ai_SceneCharsEntries[n++] = c;
         if (n > 8)
-          ch_HideForView(c->scene);
+          ch_HideForView(AI_SCENE(c));
       }
     }
   } else {
@@ -4750,7 +4750,7 @@ void sv_CollectGroupCharacters(AIBLD *b) {
     for (i = 0; i < 768; i++) {
       if (n >= 31)
         return;
-      if (ai_Chars[i].scene != 0 && ai_Chars[i].scene->group == -1)
+      if (AI_SCENE(&ai_Chars[i]) != 0 && AI_SCENE(&ai_Chars[i])->group == -1)
         ai_SceneCharsEntries[n++] = &ai_Chars[i];
     }
   }
@@ -4808,8 +4808,8 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
   script = evt_Load(name);
   if (script != 0) {
     evt_RunScriptArgs(script, 1, buf);
-    script->character = c->scene;
-    c->scene->scriptId = script->id;
+    script->character = AI_SCENE(c);
+    AI_SCENE(c)->scriptId = script->id;
   }
   return script;
 }
@@ -4851,8 +4851,8 @@ void sv_RunLocationScripts(AIBLD *a) {
   season = gm_ClockSeason(&ai_Clock);
   for (i = 0; i < 0x20; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->scene == 0 || c->scene->group != a->id || c->lifeState <= 0 ||
-        c->scene->scene != d3_DefaultScene)
+    if (c == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->group != a->id || c->lifeState <= 0 ||
+        AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
     ok = 0;
     name[0] = 0;
@@ -4860,12 +4860,12 @@ void sv_RunLocationScripts(AIBLD *a) {
       if (kind->kind == gt_MINE) {
         if (sv_PanelShown != 0) {
           if (sv_PanelShown->proto == ob_MINENSTOLLEN &&
-              c->scene->scriptGroup == sv_PanelShown->objId) {
+              AI_SCENE(c)->scriptGroup == sv_PanelShown->objId) {
             ok = 1;
             goto lstart;
           }
           if (sv_PanelShown->proto != ob_AUSSEN_RAUM ||
-              c->scene->scriptGroup != sv_PanelShown->objId)
+              AI_SCENE(c)->scriptGroup != sv_PanelShown->objId)
             goto lstart;
         }
         ok = 1;
@@ -4881,7 +4881,7 @@ void sv_RunLocationScripts(AIBLD *a) {
       }
     } else if (kind->kind == gt_WIRTSHAUS && sv_PanelShown != 0 &&
                sv_PanelShown->proto == ob_WIRTSHAUS_ARBEITSRAUM &&
-               c->scene->scriptGroup == sv_PanelShown->objId &&
+               AI_SCENE(c)->scriptGroup == sv_PanelShown->objId &&
                (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0) {
       strcpy(name, "besucher");
       ok = 1;
@@ -4889,7 +4889,7 @@ void sv_RunLocationScripts(AIBLD *a) {
                (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
-    } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && c->scene->scriptId == -1) {
+    } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && AI_SCENE(c)->scriptId == -1) {
       if (c->professionTitle != 0)
         strcpy(name, "meister");
       else if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0)
@@ -4899,12 +4899,12 @@ void sv_RunLocationScripts(AIBLD *a) {
       ok = 1;
     }
   lstart:
-    if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0 && c->scene->scriptId == -1)
+    if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0 && AI_SCENE(c)->scriptId == -1)
       strcpy(name, "faulenzen");
     else if (!ok)
       goto lstop;
     if (name[0] != 0) {
-      m = c->scene;
+      m = AI_SCENE(c);
       if (m->scriptId != -1 && evt_FindById(m->scriptId) != 0)
         continue;
       if (m->scriptId != -1)
@@ -4913,8 +4913,8 @@ void sv_RunLocationScripts(AIBLD *a) {
         used[n] = 1;
       for (j = 0; j < 0x20; j++) {
         e = ai_SceneCharsEntries[j];
-        if (e != 0 && e->scene != 0 && e->scene->scriptId != -1 &&
-            (s = evt_FindById(e->scene->scriptId)) != 0 &&
+        if (e != 0 && AI_SCENE(e) != 0 && AI_SCENE(e)->scriptId != -1 &&
+            (s = evt_FindById(AI_SCENE(e)->scriptId)) != 0 &&
             (r = strstr(s->name, name)) != 0) {
           d = r[strlen(name)] - '0';
           if (d < 0 || d > 9)
@@ -4947,13 +4947,13 @@ void sv_RunLocationScripts(AIBLD *a) {
     }
   lstop:
     ok = 0;
-    if (ai_BuildingOf(c->workplace) != a || c->scene == 0 || c->scene->scriptId == -1)
+    if (ai_BuildingOf(c->workplace) != a || AI_SCENE(c) == 0 || AI_SCENE(c)->scriptId == -1)
       continue;
     if (c->jobKind == 0 || (float)ai_Clock.hour > gm_DayEndHours[season])
       ok = 1;
     if ((he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->production.lacking != 0) || ok) {
       ok = 0;
-      s = evt_FindById(c->scene->scriptId);
+      s = evt_FindById(AI_SCENE(c)->scriptId);
       if (s != 0) {
         for (j = 0; j < 0x30; j++) {
           if (ok)
@@ -5149,7 +5149,7 @@ void sv_HandleSelectionMouse(void) {
         c = &ai_Chars[j];
         if (ai_Chars[j].selected != 0 && c->lifeState != 0 &&
             (gm_PermissionBits(ai_PlayerId, 0, 0, c) & 0x800) != 0 &&
-            c->scene != 0) {
+            AI_SCENE(c) != 0) {
           int off[9][2] = {{0, 0}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1},
                            {1, 0}, {1, 1},  {0, 1},   {-1, 1}};
           int cell = 0;
@@ -5169,8 +5169,8 @@ void sv_HandleSelectionMouse(void) {
                      cell == 0 || cell == 0xd);
             if (ai_BuildingOf(c->workplace) != 0)
               sv_LeaveJob(c);
-            if (c->scene->scriptId != -1 &&
-                (sc = evt_FindById(c->scene->scriptId)) != 0)
+            if (AI_SCENE(c)->scriptId != -1 &&
+                (sc = evt_FindById(AI_SCENE(c)->scriptId)) != 0)
               evt_Stop(sc);
             cm_SendChrWalkTo(c->netId, ix, iy, d3_CurrentScene);
           }
@@ -5221,18 +5221,18 @@ void sv_HandleSelectionMouse(void) {
   d2_ClearPointerItems();
   for (j = 0; j < 768; j++) {
     c = &ai_Chars[j];
-    if (c->scene != 0) {
-      if (c->selected != sv_SelectionFlagsTab[j] && ch_Flag(c->scene, CH_FADING) == 0) {
+    if (AI_SCENE(c) != 0) {
+      if (c->selected != sv_SelectionFlagsTab[j] && ch_Flag(AI_SCENE(c), CH_FADING) == 0) {
         if (c->selected != 0)
-          d3t_SetGrey(c->scene->obj, 1);
+          d3t_SetGrey(AI_SCENE(c)->obj, 1);
         else
-          d3t_SetGrey(c->scene->obj, 0);
+          d3t_SetGrey(AI_SCENE(c)->obj, 0);
       }
       if (c->selected != 0) {
         if (ai_SelectedCount == 0)
           sv_SelectedChrPtr = c;
         ai_SelectedCount++;
-        if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->id == c->scene->group &&
+        if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->id == AI_SCENE(c)->group &&
             (ai_FallbackBuilding != 0 ||
              (sv_PanelShown != 0 && sv_PanelShown->proto != ob_WIRTSHAUS_ARBEITSRAUM)))
           d2_AddPointerItem(gm_Portrait(c), 1);
@@ -5346,7 +5346,7 @@ void sv_SpeakPicked(void) {
   if (ai_PickedChar != 0)
     gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
   if (ai_PickedChar != 0)
-    ch = ai_PickedChar->scene;
+    ch = AI_SCENE(ai_PickedChar);
   else if (ai_PickedObject != 0)
     ch = ch_FindByObject(ai_PickedObject);
   else
@@ -5551,11 +5551,11 @@ void sv_SpeakPicked(void) {
     }
     if (ai_PickedChar != 0) {
       if (id != -1) {
-        sv_ShowBubble(ai_PickedChar->scene, id, 0);
+        sv_ShowBubble(AI_SCENE(ai_PickedChar), id, 0);
         return;
       }
       if (text[0] != 0)
-        sv_ShowBubble(ai_PickedChar->scene, 0, text);
+        sv_ShowBubble(AI_SCENE(ai_PickedChar), 0, text);
     } else if (ai_PickedObject != 0) {
       sv_ShowBubble(ch_FindByObject(ai_PickedObject), id, 0);
     }
@@ -6518,9 +6518,9 @@ void sv_UpdateBand(void) {
       continue;
     bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
     c->selected = 0;
-    if ((bits & 0x800) == 0 || c->scene == 0 || c->scene->scene != d3_DefaultScene)
+    if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
-    obj = c->scene->obj;
+    obj = AI_SCENE(c)->obj;
     if (obj->info == 0)
       continue;
     d3_DrawnMatrix(obj, d3_pCamera); /* the port's: the band takes the bodies where they are drawn */
@@ -6579,9 +6579,9 @@ void sv_UpdateBandLed(void) {
       continue;
     bits = ai_LedSelectBits(ai_PlayerId, c);
     c->selected = 0;
-    if ((bits & 0x800) == 0 || c->scene == 0 || c->scene->scene != d3_DefaultScene)
+    if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
-    obj = c->scene->obj;
+    obj = AI_SCENE(c)->obj;
     if (obj->info == 0)
       continue;
     d3_DrawnMatrix(obj, d3_pCamera); /* the port's: the band takes the bodies where they are drawn */

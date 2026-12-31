@@ -2171,8 +2171,8 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMFIGHTORDER *f) {
   m.type = CMMSG_FIGHT_COMMAND;
   m.fight.cmd = (unsigned char)cmd;
   m.fight.slot = *f;
-  if (c != 0 && c->scene != 0) {
-    b = c->scene->obj;
+  if (c != 0 && AI_SCENE(c) != 0) {
+    b = AI_SCENE(c)->obj;
     m.fight.pos.x = b->pos.x;
     m.fight.pos.y = b->pos.y;
     m.fight.pos.z = b->pos.z;
@@ -4094,8 +4094,8 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
   if (c != 0) {
     ok = 1;
     sv_SetJobHere(c->id, 0);
-    if (c->scene != 0 && c->scene->scriptId != -1)
-      evt_Stop(evt_FindById(c->scene->scriptId));
+    if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
     gm_KillSpieler(c->id, m->kill.mode);
   }
   if (s != 0 && ok)
@@ -5245,7 +5245,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   else
     c->professionTitle = 0;
   c->kind = m->hire.kind;
-  if (c->scene == 0) {
+  if (AI_SCENE(c) == 0) {
     if (home != 0) {
       t = gm_HomeObject(home);
       if (t != 0 && t->objId != -1)
@@ -5307,11 +5307,11 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   int save;
 
   c = gm_FindChar(m->model.charId);
-  if (c == 0 || c->scene == 0)
+  if (c == 0 || AI_SCENE(c) == 0)
     return 1;
   save = d3_CurrentScene;
-  d3if_SelectScene(d3t_SceneIndex(c->scene->scene), 1);
-  ch = c->scene;
+  d3if_SelectScene(d3t_SceneIndex(AI_SCENE(c)->scene), 1);
+  ch = AI_SCENE(c);
   pos.x = ch->obj->pos.x;
   pos.y = ch->obj->pos.y;
   pos.z = ch->obj->pos.z;
@@ -5321,15 +5321,15 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   owner = ch->obj->owner;
   t = d3_CreateObject(0, &pos.v, &rot, m->model.name);
   if (t != 0) {
-    strcpy(t->name, c->scene->obj->name);
-    strcpy(c->scene->name, m->model.name);
-    d3if_Delete(c->scene->obj);
-    c->scene->obj = t;
-    c->scene->obj->owner = owner;
-    c->scene->obj->pickId = 0x3000000;
+    strcpy(t->name, AI_SCENE(c)->obj->name);
+    strcpy(AI_SCENE(c)->name, m->model.name);
+    d3if_Delete(AI_SCENE(c)->obj);
+    AI_SCENE(c)->obj = t;
+    AI_SCENE(c)->obj->owner = owner;
+    AI_SCENE(c)->obj->pickId = 0x3000000;
     d3_RelightObject(c->scene->obj);
-    c->scene->obj->stateFlags = (c->scene->obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
-    c->scene->obj->kind = 2;
+    AI_SCENE(c)->obj->stateFlags = (AI_SCENE(c)->obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
+    AI_SCENE(c)->obj->kind = 2;
     strcpy(buf, m->model.name);
     p = strrchr(buf, '_');
     if (p != 0) {
@@ -5337,11 +5337,11 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
       q = strrchr(p, '_');
       if (q != 0)
         *q = 0;
-      strcpy(c->scene->body, p);
+      strcpy(AI_SCENE(c)->body, p);
       p[-1] = 0;
-      strcpy(c->scene->fullname, buf);
+      strcpy(AI_SCENE(c)->fullname, buf);
     } else
-      strcpy(c->scene->body, "");
+      strcpy(AI_SCENE(c)->body, "");
     d3if_SelectScene(save, 1);
     if (s != 0) {
       s->state = CM_SLOT_REFUSED;
@@ -5713,7 +5713,7 @@ int cm_ExCharHalt(G17MSG *m, G17STAT *s) {
   c = gm_FindChar(m->halt.charId);
   if (c == 0)
     return 1;
-  g = c->scene;
+  g = AI_SCENE(c);
   if (g != 0 && g->scriptId != -1)
     evt_Stop(evt_FindById(g->scriptId));
   if (s != 0) {
@@ -5996,11 +5996,11 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
    is not already within 8.0 of it, and stores v in c->healthOffset (the fight message's field at 0x21) */
 
 void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
-  if (c != 0 && c->scene != 0) {
-    if (d3_VecEqual(&c->scene->obj->pos, pos, 8.0f) == 0)
-      d3_SetObjectPos(c->scene->obj, pos);
-    if (d3_VecEqual(&c->scene->obj->rotation, rot, 8.0f) == 0)
-      d3_SetObjectRot(c->scene->obj, rot);
+  if (c != 0 && AI_SCENE(c) != 0) {
+    if (d3_VecEqual(&AI_SCENE(c)->obj->pos, pos, 8.0f) == 0)
+      d3_SetObjectPos(AI_SCENE(c)->obj, pos);
+    if (d3_VecEqual(&AI_SCENE(c)->obj->rotation, rot, 8.0f) == 0)
+      d3_SetObjectRot(AI_SCENE(c)->obj, rot);
     c->healthOffset = v;
   }
 }
@@ -6116,7 +6116,7 @@ int cm_ExMessageRecord(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4cc920, handler of message 0x57 (cm_SendChrDelete): deletes the scene character of the character
-   m->chrDelete.charId and clears its AICHAR.scene; s->state is 1 when deleted, 2 (refused) and 1 returned when
+   m->chrDelete.charId and clears its body (AI_SCENE); s->state is 1 when deleted, 2 (refused) and 1 returned when
    the character or its scene character is missing */
 
 int cm_ExChrDelete(G17MSG *m, G17STAT *s) {
@@ -6128,9 +6128,9 @@ int cm_ExChrDelete(G17MSG *m, G17STAT *s) {
     s->ref = 0;
   }
   c = gm_FindChar(m->chrDelete.charId);
-  if (c != 0 && c->scene != 0) {
-    ch_Delete(c->scene);
-    c->scene = 0;
+  if (c != 0 && AI_SCENE(c) != 0) {
+    ch_Delete(AI_SCENE(c));
+    AI_SCENE(c) = 0;
     if (s != 0)
       s->state = CM_SLOT_DONE;
     return 0;

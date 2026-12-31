@@ -330,7 +330,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    if (agent->scene->actions != 0) {
+    if (AI_SCENE(agent)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -417,7 +417,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    if (agent->scene->actions != 0) {
+    if (AI_SCENE(agent)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -731,9 +731,9 @@ HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   D3OBJECT *body;
 
   found = 0;
-  if (agent->scene == 0)
+  if (AI_SCENE(agent) == 0)
     return 0;
-  body = agent->scene->obj;
+  body = AI_SCENE(agent)->obj;
   /* @original: the position copies go through the FPU (fld / fstp), here and into diff before the
      subtracts; VC6 copies a parenthesised float member that way, a plain one through an integer register */
   here.x = (body->pos.x);
@@ -791,14 +791,14 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
     return -1;
   s->secretRoom.tries++;
   spyChr = gm_FindChar(sp->spying.spy);
-  if (spyChr == 0 || spyChr->scene == 0)
+  if (spyChr == 0 || AI_SCENE(spyChr) == 0)
     return -1;
-  d.x = (agent->scene->obj->pos.x);
-  d.y = (agent->scene->obj->pos.y);
-  d.z = (agent->scene->obj->pos.z);
-  there.x = (spyChr->scene->obj->pos.x);
-  there.y = (spyChr->scene->obj->pos.y);
-  there.z = (spyChr->scene->obj->pos.z);
+  d.x = (AI_SCENE(agent)->obj->pos.x);
+  d.y = (AI_SCENE(agent)->obj->pos.y);
+  d.z = (AI_SCENE(agent)->obj->pos.z);
+  there.x = (AI_SCENE(spyChr)->obj->pos.x);
+  there.y = (AI_SCENE(spyChr)->obj->pos.y);
+  there.z = (AI_SCENE(spyChr)->obj->pos.z);
   d.x -= there.x;
   d.y -= there.y;
   d.z -= there.z;

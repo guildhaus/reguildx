@@ -1089,7 +1089,7 @@ void he_RunCircusShow(HEEVENT *e) {
     e->stage = 2;
     for (i = 0; i < n; i++) {
       p = pers[i];
-      if (p->scene != 0) {
+      if (AI_SCENE(p) != 0) {
         for (k = 8; k != 0; k--)
           cm_SendChrAnim(p->netId, anims[util_Random(0xa)], util_Random(2) + 1);
       }

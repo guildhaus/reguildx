@@ -596,7 +596,7 @@ static void ls_NumberBodies(void) {
   ls_Bodies = 0;
   for (i = 0; i < 768 + 0x5008; i++) {
     if (i < 768)
-      c = ai_Chars[i].scene;
+      c = AI_SCENE(&ai_Chars[i]);
     else
       c = ai_ObjProtos[ai_Objects[i - 768].proto].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
     if (c != 0 && ls_BodyIds[c->id] == -1 && ls_Bodies < CH_MAX) {
@@ -724,8 +724,8 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->goodsMask, 4)
       LS_W(&c->avatarId, 4)
       LS_W(&c->weaponWear, 1)
-      if (c->scene != 0)
-        model = ls_BodyIds[c->scene->id];
+      if (AI_SCENE(c) != 0)
+        model = ls_BodyIds[AI_SCENE(c)->id];
       else
         model = -1;
       LS_W(&model, 4)
@@ -940,12 +940,12 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     char flag;
 
     for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].scene != 0)
+        if (AI_SCENE(&ai_Chars[i]) != 0)
             cnt++;
     }
     LS_W(&cnt, 4)
     for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].scene != 0 && ls_WriteSceneCharacter(ai_Chars[i].scene, ai_Chars[i].netId, f) == 0)
+        if (AI_SCENE(&ai_Chars[i]) != 0 && ls_WriteSceneCharacter(AI_SCENE(&ai_Chars[i]), ai_Chars[i].netId, f) == 0)
             return 0;
     }
     cnt = 0;
@@ -2667,7 +2667,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         sprintf(ch->obj->name, "sp_%i", c->netId);
         ch->obj->owner = c;
         ch->obj->pickId = c->id | 0x3000000;
-        c->scene = ch;
+        AI_SCENE(c) = ch;
         if (c->job != 0)
           c->jobKind = he_JobKind(c->job);
         cm_UpdateHandObject(c);
@@ -3302,7 +3302,7 @@ int ls_FixupAfterLoad(void) {
         c->job = 0;
       else
         c->job = he_EventRef(he_FindEvent(1, 1, (int)c->job));
-      c->scene = 0;
+      AI_SCENE(c) = 0;
     }
   }
   for (i = 0; i < f3gm_ObjectCount; i++) {

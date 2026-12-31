@@ -2221,8 +2221,8 @@ static void tp_Promote(const TPSTEP *st, const char *line) {
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0 && c != 0 && e->promotion.character != (int)c->netId;
        e = he_NextEvent())
     ;
-  if (c == 0 || c->staffKind != ai_BldProtos[b->type].apprenticeKind || (c->scene != 0 && c->scene->group != b->id) ||
-      e != 0) {
+  if (c == 0 || c->staffKind != ai_BldProtos[b->type].apprenticeKind ||
+      (AI_SCENE(c) != 0 && AI_SCENE(c)->group != b->id) || e != 0) {
     netsum_Trace("testplayer: skipped \"%s\": no worker %d of the second title in the player's building %d.%d "
                  "without a promotion",
                  line, st->args[2], st->args[0], st->args[1]);

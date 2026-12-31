@@ -3736,7 +3736,7 @@ void he_CharacterBehavior(HEEVENT *ev, D3VECTOR *pos) {
   D3VECTOR4 *p;
 
   for (id = ev->ids, k = 8; k != 0; k--, id++) {
-    if (*id != -1 && (c = gm_FindChar(*id)) != 0 && c->scene != 0 && c->scene->actions == 0) {
+    if (*id != -1 && (c = gm_FindChar(*id)) != 0 && AI_SCENE(c) != 0 && AI_SCENE(c)->actions == 0) {
       if (util_Random(100) > 40) {
         char gest[3][0x20] = {"gestik/durch_haar_fahr", "gestik/kopf_kratzen", "gestik/mit_faust_droh"};
 
@@ -3813,8 +3813,8 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
 
   if (value <= 0.0f) {
     he_LeaveJob(c);
-    if (c->scene != 0 && c->scene->scriptId != -1)
-      evt_Stop(evt_FindById(c->scene->scriptId));
+    if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
     he_SendDie(ev, c, boss);
     if (!AICHAR_IS_HUMAN(boss->kind))
       return;
@@ -3831,10 +3831,10 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
   }
   half = gm_CharacterBaseHealth(c) * 0.5f;
   if (value < half && he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
-      c->scene != 0) {
+      AI_SCENE(c) != 0) {
     he_LeaveJob(c);
-    if (c->scene->scriptId != -1)
-      evt_Stop(evt_FindById(c->scene->scriptId));
+    if (AI_SCENE(c)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_HOME, 0);
     if (obj == -1)
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
@@ -3878,10 +3878,10 @@ void he_CharIllness(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int diseas
   }
   half = gm_CharacterBaseHealth(c) * 0.5f;
   if (value < half && he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
-      c->scene != 0) {
+      AI_SCENE(c) != 0) {
     he_LeaveJob(c);
-    if (c->scene->scriptId != -1)
-      evt_Stop(evt_FindById(c->scene->scriptId));
+    if (AI_SCENE(c)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
     if (obj == -1)
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else

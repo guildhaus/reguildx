@@ -180,6 +180,15 @@ extern AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 extern struct AIOBJ *ai_CharObjects[AI_MAX_CHARS];
 struct AIOBJ **ai_CharObjectList(const struct AICHAR *c);
 #define AI_CHAR_OBJECTS(c) (*ai_CharObjectList(c))
+/* the port's: each character's body (ch.h), a View pointer to a World body: its group is the building the character
+   was sent to (f3gm.c 0x4fbd10), its obj the body; by the character's place in ai_Chars, the original's AICHAR +0x184.
+   AI_SCENE(c) is the body of c, a character or a copy of one (a fighter's, cmfight.c cm_FighterScene, or another's
+   with a body of its own, ai_SceneCopy) */
+extern struct CHARACTER *ai_CharScenes[AI_MAX_CHARS];
+struct CHARACTER **ai_SceneRef(const struct AICHAR *c);
+/* the copy has a body of its own from now on, at first its character from's, until ai_SceneCopy(copy, 0) */
+void ai_SceneCopy(const struct AICHAR *copy, const struct AICHAR *from);
+#define AI_SCENE(c) (*ai_SceneRef(c))
 extern int f3gm_ObjectCount; /* 0x6f1bdc, the object instances in use (gm_CreateObject, gm_RemoveObject) */
 extern int ai_NSlots; /* 0xf86a28 */
 extern int ai_NEntries_pt7;        /* 0xf86a2c */

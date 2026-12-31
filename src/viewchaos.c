@@ -77,7 +77,7 @@ static AICHAR *vc_OwnCharacter(void) {
 
     for (i = 0; i < AI_MAX_CHARS; i++) {
       c = &ai_Chars[i];
-      if (c->id == 0xffff || c->lifeState <= 0 || c->scene == 0 ||
+      if (c->id == 0xffff || c->lifeState <= 0 || AI_SCENE(c) == 0 ||
           (gm_PermissionBits(ai_PlayerId, 0, 0, c) & 0x800) == 0 ||
           (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0))
         continue;
@@ -163,7 +163,7 @@ static void vc_Panel(void) {
       return;
     ai_Chars[c->id].selected = 1;
     sv_SelectedChrPtr = c;
-    sv_PanelCartChar = (int)ai_Chars[c->id].scene;
+    sv_PanelCartChar = (int)AI_SCENE(&ai_Chars[c->id]);
     ai_SelectedCount = 1;
     netsum_Trace("viewchaos: panel of character %d", c->id);
     return;

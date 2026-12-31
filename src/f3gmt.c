@@ -3046,9 +3046,9 @@ void gm_KillSpieler(int c, int mode) {
         ai_NoticeEvidenceVoid(&ai_Chars[i], ch);
   }
   gm_FreeList(&AI_CHAR_OBJECTS(ch));
-  if (ch->scene != 0) {
-    ch_Delete(ch->scene);
-    ch->scene = 0;
+  if (AI_SCENE(ch) != 0) {
+    ch_Delete(AI_SCENE(ch));
+    AI_SCENE(ch) = 0;
   }
   if (ai_BuildingOf(ch->residence) != 0) {
     if (ai_BldProtos[ai_BuildingOf(ch->residence)->type].kind == gt_PERSONALWOHNUNG &&
@@ -3067,6 +3067,7 @@ void gm_KillSpieler(int c, int mode) {
       }
     }
     memset(ch, 0, sizeof(AICHAR));
+    AI_SCENE(ch) = 0;
     ai_CharObjects[c] = 0;
     ai_Chars[c].id = 0xffff;
     ai_Chars[c].netId = -1;
@@ -4547,6 +4548,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   GMHEAD *head;
   AIBLD *bl;
   AIOBJ *o, *held;
+  CHARACTER *body;
 
   ca = (AICHAR *)(gm_FindChar(a));
   if (ca == 0)
@@ -4609,6 +4611,9 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   oldA.kind = 9;
   ai_Chars[sa] = newA;
   ai_Chars[sb] = oldA;
+  body = ai_CharScenes[sa];
+  ai_CharScenes[sa] = ai_CharScenes[sb];
+  ai_CharScenes[sb] = body;
   held = ai_CharObjects[sa];
   ai_CharObjects[sa] = ai_CharObjects[sb];
   ai_CharObjects[sb] = held;
@@ -5054,6 +5059,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     return 0xffff;
   c = &ai_Chars[idx];
   memset(&ai_Chars[idx], 0, sizeof(AICHAR));
+  ai_CharScenes[idx] = 0;
   ai_CharObjects[idx] = 0;
   ai_Chars[idx].netId = -1;
   ai_Chars[idx].id = 0xffff;
@@ -8257,6 +8263,50 @@ AIOBJ **ai_CharObjectList(const AICHAR *c) {
   orig = gm_FindChar((int)c->netId);
   none = 0;
   return orig != 0 ? &ai_CharObjects[orig - ai_Chars] : &none;
+}
+CHARACTER *ai_CharScenes[AI_MAX_CHARS];
+/* the copies that have a body of their own outside the fights (cm_RunDuel's duellists, ai_KidnapContact's hostage) */
+#define AI_SCENE_COPIES 4
+static struct {
+  const AICHAR *copy;
+  CHARACTER *scene;
+} ai_SceneCopies[AI_SCENE_COPIES];
+
+void ai_SceneCopy(const AICHAR *copy, const AICHAR *from) {
+  int i, free = -1;
+
+  for (i = 0; i < AI_SCENE_COPIES; i++) {
+    if (ai_SceneCopies[i].copy == copy)
+      break;
+    if (ai_SceneCopies[i].copy == 0 && free == -1)
+      free = i;
+  }
+  if (i == AI_SCENE_COPIES)
+    i = free;
+  if (i == -1)
+    abort();
+  ai_SceneCopies[i].copy = from != 0 ? copy : 0;
+  ai_SceneCopies[i].scene = from != 0 ? AI_SCENE(from) : 0;
+}
+CHARACTER **ai_SceneRef(const AICHAR *c) {
+  static CHARACTER *none;
+  CHARACTER **f;
+  AICHAR *orig;
+  int i;
+
+  if ((uintptr_t)c >= (uintptr_t)ai_Chars && (uintptr_t)c < (uintptr_t)(ai_Chars + AI_MAX_CHARS))
+    return &ai_CharScenes[c - ai_Chars];
+  f = cm_FighterScene(c);
+  if (f != 0)
+    return f;
+  for (i = 0; i < AI_SCENE_COPIES; i++)
+    if (c != 0 && ai_SceneCopies[i].copy == c)
+      return &ai_SceneCopies[i].scene;
+  /* a copy without a body of its own had its character's, as AI_CHAR_OBJECTS; a made-up one (the duel's and the
+     poker's opponents) none */
+  orig = gm_FindChar((int)c->netId);
+  none = 0;
+  return orig != 0 ? &ai_CharScenes[orig - ai_Chars] : &none;
 }
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */

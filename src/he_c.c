@@ -295,10 +295,10 @@ static AICHAR *he_GuardSeeing(HEDETECT *d, HEEVENT *w) {
     if (w->patrol.guards[i] == -1)
       continue;
     seen = gm_FindChar(w->patrol.guards[i]);
-    if (seen == 0 || (ai_InShared() && (seen->scene == 0 || !ch_InTown(seen->scene))))
+    if (seen == 0 || (ai_InShared() && (AI_SCENE(seen) == 0 || !ch_InTown(AI_SCENE(seen)))))
       continue;
     a = AI_BLD_VIEW(d->bld)->object;
-    b = seen->scene->obj;
+    b = AI_SCENE(seen)->obj;
     dx = a->pos.x - b->pos.x;
     dy = a->pos.y - b->pos.y;
     dz = a->pos.z - b->pos.z;
@@ -2623,7 +2623,7 @@ void he_RunSabotage(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (c->scene->actions != 0) {
+    if (AI_SCENE(c)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
@@ -2872,7 +2872,7 @@ void he_RunSabotage(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (c->scene->actions != 0) {
+    if (AI_SCENE(c)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 6;
@@ -3221,7 +3221,7 @@ void he_RunBrawl(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (c->scene->actions != 0) {
+    if (AI_SCENE(c)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
@@ -3363,7 +3363,7 @@ void he_RunBrawl(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (c->scene->actions != 0) {
+    if (AI_SCENE(c)->actions != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -3804,7 +3804,7 @@ void he_RunDemolish(HEEVENT *e) {
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
       if (ai_BuildingOf(c->workplace) == b) {
-        if (c->scene != 0)
+        if (AI_SCENE(c) != 0)
           cm_SendCharHalt(c->netId);
         if (gm_CharacterHome(c, &homeBld, &homeObj) != 0) {
           if (homeObj != -1)
@@ -4566,7 +4566,7 @@ void he_RunHarvest(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  ch = c->scene;
+  ch = AI_SCENE(c);
   t = veg_FindType(pl->tree);
   switch (e->stage) {
     AIMSG m;
@@ -4764,8 +4764,8 @@ void he_RunPromotion(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  if (c->scene != 0 && (b = gm_FindBuildingById(e->fromId)) != 0 &&
-      c->scene->group != b->id)
+  if (AI_SCENE(c) != 0 && (b = gm_FindBuildingById(e->fromId)) != 0 &&
+      AI_SCENE(c)->group != b->id)
     return;
   switch (e->stage) {
   case 0:
@@ -4776,25 +4776,25 @@ void he_RunPromotion(HEEVENT *e) {
     cm_SendExSetHE(2, e);
     return;
   case 2:
-    if (c->scene == 0) {
+    if (AI_SCENE(c) == 0) {
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_PROMOTION);
       he_FreeEvent(e);
       return;
     }
-    if (c->scene->scriptId != -1)
-      evt_Stop(evt_FindById(c->scene->scriptId));
+    if (AI_SCENE(c)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
     e->stage++;
     return;
   case 3:
-    if (c->scene != 0 && c->scene->scriptId != -1)
-      evt_Stop(evt_FindById(c->scene->scriptId));
-    if (c->scene != 0) {
+    if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (AI_SCENE(c) != 0) {
       int saved = d3_CurrentScene;
-      int scene = d3t_SceneIndex(c->scene->scene);
+      int scene = d3t_SceneIndex(AI_SCENE(c)->scene);
       char hand[0x80] = "";
 
       d3if_SelectScene(scene, 1);
-      ch = c->scene;
+      ch = AI_SCENE(c);
       pos.x = ch->obj->pos.x;
       pos.y = ch->obj->pos.y;
       pos.z = ch->obj->pos.z;
@@ -4808,15 +4808,15 @@ void he_RunPromotion(HEEVENT *e) {
       while ((*d++ = *s++) != 0)
         ;
       ch_Delete(ch);
-      c->scene = 0;
+      AI_SCENE(c) = 0;
       c->ownName[0] = 0;
-      c->scene = gm_CreateCharModel(c, scene, &pos.v, &rot.v, 0, 0);
+      AI_SCENE(c) = gm_CreateCharModel(c, scene, &pos.v, &rot.v, 0, 0);
       gm_TakeOwnName(c);
-      if (c->scene != 0) {
-        c->scene->group = group;
-        c->scene->scriptGroup = scriptGroup;
+      if (AI_SCENE(c) != 0) {
+        AI_SCENE(c)->group = group;
+        AI_SCENE(c)->scriptGroup = scriptGroup;
         if (hand[0] != 0)
-          ch_SetHandObject(c->scene, 2, hand);
+          ch_SetHandObject(AI_SCENE(c), 2, hand);
         sc = evt_Load("Effekte/befoerdern.esc");
         if (sc != 0) {
           evt_RunScriptArgs(sc, 5, (int)pos.x, (int)pos.y, (int)pos.z, 0x28,
@@ -5118,7 +5118,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
   unsigned char kind;
 
   if (p == 0 || p->kind == AICHAR_SPAWNED || p->kind == AICHAR_SPAWN_CARRIER || ai_BuildingOf(p->workplace) == 0 ||
-      p->scene == 0)
+      AI_SCENE(p) == 0)
     return 0;
   kind = p->jobKind;
   if (kind == HE_EINBRUCH || kind == HE_GEB_SPIONAGE || kind == HE_UEBERFALL || kind == HE_ENTFUEHREN ||
@@ -5129,7 +5129,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
   if (p->heldRounds != 0)
     return 0;
   if (gm_IsCountrySite(ai_BuildingOf(p->workplace)) == 0) {
-    if (p->scene->group == ai_BuildingOf(p->workplace)->id)
+    if (AI_SCENE(p)->group == ai_BuildingOf(p->workplace)->id)
       return 0;
     o = gm_BuildingMainObject(ai_BuildingOf(p->workplace));
     if (o == 0)
@@ -5141,7 +5141,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
       o = gm_Query((void *)AI_BLD_OBJECTS(ai_BuildingOf(p->workplace)), 1, 0, ob_AUSSEN_RAUM);
     if (o == 0)
       goto done;
-    if (o->objId == p->scene->scriptGroup)
+    if (o->objId == AI_SCENE(p)->scriptGroup)
       return 0;
     if (o->proto == ob_AUSSEN_RAUM)
       goto done;
@@ -5319,14 +5319,14 @@ void he_RunRoutine(HEEVENT *ev) {
       int bld, contact;
 
       c = &ai_Chars[i];
-      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0 &&
+      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && AI_SCENE(c) != 0 &&
           (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0 &&
-          he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
+          he_FigureContact(c, &bld, &contact) != 0 && bld != AI_SCENE(c)->group) {
         if (gm_IsCountrySite(ai_BuildingOf(c->workplace)) == 0 &&
             AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object != 0) {
           if (ai_Chars[ai_BuildingOf(c->workplace)->owner].kind != AICHAR_PLAYER &&
               ai_Chars[ai_BuildingOf(c->workplace)->owner].kind != AICHAR_NETPLAYER && ch_CountVisibleInTown() < 0x20) {
-            b = gm_FindBuildingById(c->scene->group);
+            b = gm_FindBuildingById(AI_SCENE(c)->group);
             dist = 0.0f;
             if (b != 0 && AI_BLD_VIEW(b)->object != 0) {
               d3_PointToWorld(AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object,
@@ -5364,10 +5364,10 @@ void he_RunRoutine(HEEVENT *ev) {
         int bld, contact;
 
         if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
-            ai_BuildingOf(ai_Chars[i].workplace) != 0 && ai_Chars[i].scene != 0 &&
+            ai_BuildingOf(ai_Chars[i].workplace) != 0 && AI_SCENE(&ai_Chars[i]) != 0 &&
             (ai_Chars[i].roundDeeds & AI_DEED_SENT_TO_WORK) == 0 &&
             he_FigureContact(&ai_Chars[i], &contact, &bld) != 0 &&
-            contact != ai_Chars[i].scene->group) {
+            contact != AI_SCENE(&ai_Chars[i])->group) {
           cm_SendCharHalt(ai_Chars[i].netId);
           cm_RequestChrMoveToUniverse(ai_Chars[i].netId, contact, bld,
                                       "dummy_EINGANG");
@@ -5399,11 +5399,11 @@ void he_RunRoutine(HEEVENT *ev) {
       int place, obj;
 
       c = &ai_Chars[i];
-      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0) {
+      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && AI_SCENE(c) != 0) {
         bt = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
-            (place != c->scene->group || obj != c->scene->scriptGroup) &&
+            (place != AI_SCENE(c)->group || obj != AI_SCENE(c)->scriptGroup) &&
             (c->roundDeeds & AI_DEED_SENT_HOME) == 0 &&
             (ai_Chars[ai_BuildingOf(c->workplace)->owner].kind == AICHAR_PLAYER ||
              ai_Chars[ai_BuildingOf(c->workplace)->owner].kind == AICHAR_NETPLAYER)) {
@@ -5429,11 +5429,11 @@ void he_RunRoutine(HEEVENT *ev) {
       int place, obj;
 
       c = &ai_Chars[i];
-      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0) {
+      if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && AI_SCENE(c) != 0) {
         bt = &ai_BldProtos[ai_BuildingOf(c->workplace)->type];
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
-            (place != c->scene->group || obj != c->scene->scriptGroup) &&
+            (place != AI_SCENE(c)->group || obj != AI_SCENE(c)->scriptGroup) &&
             (c->roundDeeds & AI_DEED_SENT_HOME) == 0) {
           cm_SendCharHalt(c->netId);
           if (n != 0 && gm_CharCash(c) > 0xc80 &&
@@ -5463,12 +5463,12 @@ void he_RunRoutine(HEEVENT *ev) {
 
         if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
             ai_BuildingOf(ai_Chars[i].workplace) != 0 && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
-            ai_Chars[i].scene != 0) {
+            AI_SCENE(&ai_Chars[i]) != 0) {
           bt = &ai_BldProtos[ai_BuildingOf(ai_Chars[i].workplace)->type];
           if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
               he_FindFigurePlace(&ai_Chars[i], &bld, &contact, 0) != 0 &&
-              (bld != ai_Chars[i].scene->group ||
-               contact != ai_Chars[i].scene->scriptGroup) &&
+              (bld != AI_SCENE(&ai_Chars[i])->group ||
+               contact != AI_SCENE(&ai_Chars[i])->scriptGroup) &&
               (ai_Chars[i].roundDeeds & AI_DEED_SENT_HOME) == 0 && sent[i] == 0) {
             cm_SendCharHalt(ai_Chars[i].netId);
             if (n != 0 && gm_CharCash(&ai_Chars[i]) > 0xc80 &&
@@ -5864,7 +5864,7 @@ void he_RunKidnap(HEEVENT *ev) {
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1) {
         c = gm_FindChar(ev->ids[k]);
-        if (c->scene != 0 && sv_IsAtDoor(c, b) == 0) {
+        if (AI_SCENE(c) != 0 && sv_IsAtDoor(c, b) == 0) {
           ev->end = ai_Clock;
           gm_AddTime(&ev->end, 0, 10, 0);
           return;
@@ -5925,7 +5925,7 @@ void he_RunKidnap(HEEVENT *ev) {
         ev->stage = -1;
         return;
       }
-      if (victim->scene != 0) {
+      if (AI_SCENE(victim) != 0) {
         cm_SendChrStop(victim->netId);
         cm_RequestChrMoveToUniverse(victim->netId, b->id, cell->objId,
                                     "dummy_EINGANG_ZELLE");
@@ -6074,7 +6074,7 @@ void he_RunRansom(HEEVENT *ev) {
 
       txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_FREI);
       he_Notice(victim->netId, victim->netId, text, 0, 0x5fb, 0);
-      if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
+      if (AI_SCENE(victim) != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
         cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
       cm_BeginFieldBlock(b, b->id);
       cm_AddFieldDelta(4, 1, (char *)&b->hostage - cm_FieldObject, &none);
@@ -6175,7 +6175,7 @@ static void he_PayRansom(HEEVENT *ev, AICHAR *victim, AICHAR *master, AIBLD *b, 
   }
   cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
   cm_SendMoveGoodsUnchecked(master->netId, victim->netId, ai_TownSlot, x->ransomDemand.ransom);
-  if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
+  if (AI_SCENE(victim) != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
     cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
   if (b != 0) {
     fin = gm_PlayerRecord(master);
@@ -6363,7 +6363,7 @@ void he_RunBurglary(HEEVENT *ev) {
     }
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
-          c->scene != 0 && sv_IsAtDoor(c, b) == 0) {
+          AI_SCENE(c) != 0 && sv_IsAtDoor(c, b) == 0) {
         ev->end = ai_Clock;
         gm_AddTime(&ev->end, 0, 4, 0);
         return;
@@ -6663,8 +6663,8 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     }
     for (k = 0; k < 8; k++) {
       c = gm_FindChar(ev->ids[k]);
-      if (c != 0 && c->scene != 0 && sv_IsAtDoor(c, b) == 0 &&
-          c->scene->actions != 0)
+      if (c != 0 && AI_SCENE(c) != 0 && sv_IsAtDoor(c, b) == 0 &&
+          AI_SCENE(c)->actions != 0)
         all = 0;
     }
     if (all != 0) {
@@ -6879,7 +6879,7 @@ void he_RunAmbush(HEEVENT *ev) {
        (the original read his scene character unchecked, 0x5632cd) */
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
-          (c->scene == 0 || !ch_InTown(c->scene) || d3_VecEqual(&c->scene->obj->pos, &pos.v, 25000.0f) == 0)) {
+          (AI_SCENE(c) == 0 || !ch_InTown(AI_SCENE(c)) || d3_VecEqual(&AI_SCENE(c)->obj->pos, &pos.v, 25000.0f) == 0)) {
         all = 0;
         break;
       }
@@ -7084,8 +7084,8 @@ void he_RunAttack(HEEVENT *ev) {
       return;
     }
     for (i = 0; i < 8; i++) {
-      if (ev->ids[i] != -1 && (c = gm_FindChar(ev->ids[i]))->scene != 0 &&
-          c->scene->actions != 0) {
+      if (ev->ids[i] != -1 && AI_SCENE((c = gm_FindChar(ev->ids[i]))) != 0 &&
+          AI_SCENE(c)->actions != 0) {
         ev->end = ai_Clock;
         gm_AddTime(&ev->end, 0, 10, 0);
         return;
@@ -7506,8 +7506,8 @@ void he_RunBurn(HEEVENT *ev) {
       n = gm_NearestBuilding(b, 3);
       if (n != 0) {
         for (i = 0; i < 768; i++) {
-          if (ai_Chars[i].lifeState != 0 && ai_Chars[i].scene != 0 &&
-              ai_Chars[i].scene->group == b->id &&
+          if (ai_Chars[i].lifeState != 0 && AI_SCENE(&ai_Chars[i]) != 0 &&
+              AI_SCENE(&ai_Chars[i])->group == b->id &&
               (ai_Chars[i].jobKind == 0 || ai_Chars[i].jobKind == HE_PRODUKTION) &&
               k < 16) {
             c = &ai_Chars[i];
@@ -7570,12 +7570,12 @@ void he_RunBurn(HEEVENT *ev) {
             n = gm_NearestBuilding(b, 3);
           }
           c = gm_FindChar(x->burning.helpers[k]);
-          if (c != 0 && c->scene != 0 && c->scene->group == -1 &&
-              CH_ACTIONS(c->scene) == 0) {
+          if (c != 0 && AI_SCENE(c) != 0 && AI_SCENE(c)->group == -1 &&
+              CH_ACTIONS(AI_SCENE(c)) == 0) {
             o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_TUER");
             if (o != 0) {
               d3_PointToWorld(o, &o->pos, &p.v);
-              if (d3_VecEqual(&c->scene->obj->pos, &p.v, 80.0f) == 0)
+              if (d3_VecEqual(&AI_SCENE(c)->obj->pos, &p.v, 80.0f) == 0)
                 cm_SendChrGotoBuilding(x->burning.helpers[k], b->id, -1, 0, 1,
                                        "Brand");
               else if (n != 0)
@@ -7908,7 +7908,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
   case 0:
     p = gm_FindChar(ev->playerDeath.character);
     if (p != 0) {
-      if (p->scene != 0 && (o = p->scene->scriptId) != -1)
+      if (AI_SCENE(p) != 0 && (o = AI_SCENE(p)->scriptId) != -1)
         evt_Stop(evt_FindById(o));
       sv_MoveToGroup(0, 0, p->id, 0);
       ev->stage++;
@@ -7928,9 +7928,9 @@ void he_RunDiePlayer(HEEVENT *ev) {
       p->lifeState = 0;
       sv_MoveToGroup(0, 0, p->id, 0);
       p->workplace = WORLD_REF_NONE;
-      if (p->scene != 0) {
-        ch_StopActions(p->scene);
-        a = ch_AddAction(p->scene, 0x36, 1);
+      if (AI_SCENE(p) != 0) {
+        ch_StopActions(AI_SCENE(p));
+        a = ch_AddAction(AI_SCENE(p), 0x36, 1);
         strcpy(a->animName, "bewegung/zu_boden_sinken");
       }
       ev->end = ai_Clock;
@@ -8026,12 +8026,12 @@ void he_RunKillPlayer(HEEVENT *ev) {
   }
   switch (ev->stage) {
   case 0:
-    if (p->scene == 0) {
+    if (AI_SCENE(p) == 0) {
       ev->stage = 3;
       return;
     }
-    if (p->scene->scriptId != -1)
-      evt_Stop(evt_FindById(p->scene->scriptId));
+    if (AI_SCENE(p)->scriptId != -1)
+      evt_Stop(evt_FindById(AI_SCENE(p)->scriptId));
     sv_MoveToGroup(0, 0, p->id, 0);
     if ((q = ai_BuildingOf(p->workplace)) != 0 && AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
       txt_Format(text, TXT_NEV_EMPLOYEE_DIES, p->id, q);
@@ -8046,9 +8046,9 @@ void he_RunKillPlayer(HEEVENT *ev) {
     ev->stage++;
     return;
   case 2:
-    if (p->scene != 0) {
-      ch_StopActions(p->scene);
-      a = ch_AddAction(p->scene, 0x36, 1);
+    if (AI_SCENE(p) != 0) {
+      ch_StopActions(AI_SCENE(p));
+      a = ch_AddAction(AI_SCENE(p), 0x36, 1);
       if (a != 0)
         strcpy(a->animName, "bewegung/zu_boden_sinken");
     }
@@ -8324,7 +8324,7 @@ void he_RunRobbery(HEEVENT *ev) {
     }
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
-          c->scene != 0 && sv_IsAtDoor(c, b) == 0) {
+          AI_SCENE(c) != 0 && sv_IsAtDoor(c, b) == 0) {
         ev->end = ai_Clock;
         gm_AddTime(&ev->end, 0, 4, 0);
         return;
