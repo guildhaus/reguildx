@@ -63,67 +63,6 @@ typedef struct GMDISEASE {
   int range;  /* 0x08, the severity is util_Random(range) */
 } GMDISEASE;
 
-/* one of the four production groups of a goods record: the goods' building group and the amount one of its
-   buildings adds to the town's stock (gm_GoodsStock) */
-typedef struct GMSTOCKGROUP {
-  unsigned char
-      group; /* 0x00, the building group (gm_BuildQuery(1, 5, group) finds its buildings) */
-  char pad01[3];
-  float factor; /* 0x04, the amount one building of the group adds */
-} GMSTOCKGROUP;
-
-/* a town market's record of one goods (0x80 bytes; 0x55 of them at 0x7d6a70 + town * 0x2a90, gm_Markets + 0x10;
-   the template gm_DefaultStock has the same layout) */
-typedef struct GMSTOCK {
-  unsigned short item; /* 0x00, the goods prototype (an ai_Goods index) */
-  char pad02[2];
-  int traded; /* 0x04, 1 while the market trades the goods: the home town's while a building of the town holds it in
-                 its store or needs it for one it holds (gm_SyncMarket, gm_RefreshGoodsLists), another town's while
-                 its offer counter is up to 0x80; the market supervisor trades only these (he_c.c) */
-  float
-      rate; /* 0x08, the demand per unit of the rating (town 0) or of the market's inhabitants (gm_GoodsDemand) */
-  int v00c; /* 0x0c, copied from the template (gm_InitMarket); 0, 40, 80 or -1 there */
-  int daily[2]; /* 0x10, two counters gm_UpdateMarket clears every day: the goods made, the goods used */
-  char pad18[8];
-  float demand; /* 0x20, the amount the market wants (gm_GoodsDemand) */
-  float currentDemand; /* 0x24, the demand of the day: the market supervisor raises it while the goods are missing
-                          or unsold and lowers it after sales (he_c.c), the history's NACHFRAGE command and the
-                          mayor's price power set it as a share of demand; the price follows currentDemand / demand
-                          (gm_StockPrice), a raw material's stock too (gm_GoodsStock) */
-  unsigned char
-      offer; /* 0x28, another town's offer counter: random 0 .. 0xff, then + 0x18 .. 0x1f per market sync; up to 0x80 the good is offered (gm_SyncMarket) */
-  char pad29[3];
-  float
-      demandCarry; /* 0x2c, the demand's fraction of a unit carried to the next run of the market supervisor (he_c.c
-                      adds demand / 14 per hour and takes the whole units out) */
-  int baseStock; /* 0x30, the default stock (from the template; gm_UpdateMarket gives it to the towns other than the
-                    home town as +0x34) */
-  int stock;     /* 0x34, the stock of the kinds 0x17 / 0x25 (gm_GoodsStock) */
-  float price;   /* 0x38, the stored price (gm_ItemPrice of the item, 100) */
-  unsigned short
-      marketKind; /* 0x3c, the kind of the market object (0x92 .. 0x97, 0x2db) that holds the good (gm_SyncMarket) */
-  char pad3e[2];
-  union { /* groups first: gm_DefaultStock's initialiser fills them */
-    GMSTOCKGROUP
-    groups[4]; /* 0x40, the four production groups (gm_GoodsStock) */
-    unsigned char
-        demandIsStock; /* 0x40, set: gm_UpdateMarket takes the stock as the demand */
-  };
-  char pad60[0x20];
-} GMSTOCK;
-
-/* a town's market (0x2a90 bytes, five of them at gm_Markets 0x7d6a60, by town slot): the town's inhabitants and
-   splendour (gm_UpdateMarket interpolates them from the town's yearly tables GMTOWN.inhabitants / splendour and
-   scales them by their factors), then the goods records */
-typedef struct GMMARKET {
-  int inhabitants; /* 0x00, the town's inhabitants at the date ("Einwohner_%i"; gm_GoodsDemand scales the demand by
-                      it) */
-  int inhabitantsFactor; /* 0x04, its factor in permille */
-  int splendour;  /* 0x08, the town's splendour at the date ("Prunk_%i"; no other reader) */
-  int splendourFactor; /* 0x0c, its factor in permille */
-  GMSTOCK goods[0x55]; /* 0x10 */
-} GMMARKET;
-
 /* a point of a town slot's yearly tables (ten of them at ai_Towns[p] + 0x64 and + 0xb4, increasing
    years until the first that is not; gm_UpdateMarket interpolates between them by month) */
 typedef struct GMPOINT {

@@ -108,8 +108,6 @@ extern GMTOWN ai_Towns
 #define GM_CURRENCY_FIRST ob_KOELNISCHE_MARK
 #define GM_CURRENCIES 16
 extern int gm_CurrencyRates[GM_CURRENCIES]; /* 0x61a9a0, the money one unit of each currency is worth */
-extern GMMARKET gm_Markets
-    []; /* 0x7d6a60, the five town markets (one per town slot and one more) */
 extern unsigned short gm_KindObjNum;                    /* 0x76fdc4 */
 extern unsigned gm_KindObjs[732];                         /* 0x889400 */
 int gm_BuildKindObjects(struct AIBLD *b);                 /* 0x500b90 */

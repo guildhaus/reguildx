@@ -838,7 +838,7 @@ void gm_UpdateMarket(unsigned p, void *t) {
     else
       gm_Markets[p].goods[i].stock = gm_Markets[p].goods[i].baseStock;
     gm_Markets[p].goods[i].price = gm_StockPrice(p, i);
-    if (gm_Markets[p].goods[i].demandIsStock != 0)
+    if (gm_Markets[p].goods[i].groups[0].group != 0)
       gm_Markets[p].goods[i].demand =
           (float)gm_Markets[p].goods[i].stock;
     gm_Markets[p].goods[i].daily[0] = 0;
@@ -7423,7 +7423,6 @@ int gm_Opinion(int a, int b) {
   return f3gmt_Relations_tbl[a][b];
 }
 
-extern GMMARKET gm_Markets[5];
 extern AISTORE gm_Offers_xx7[88];
 /* 0x50c550, how much the character a likes the character b, 0 .. 100 (100 for the same character, 50 when one of them is
    none (0xffff)): the sum of the skill (gm_BuildingSkill) of a's own building, of the first kind 1 building when a's
@@ -7818,7 +7817,7 @@ GMDISEASE gm_Diseases[10] = {{0, 0.0f, 1},   {1, 40.0f, 16}, {2, 15.0f, 16},
 /* clang-format off */
 GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods records (gm_InitMarket, gm_AllocRaum) */
     { .item = ob_BESCHLAG, .rate = 5.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE,
-      .groups = { { 18, { 0 }, 12.0f }, { 21, { 0 }, 12.0f }, { 7, { 0 }, 6.0f } } },
+      .groups = { { 18, 12.0f }, { 21, 12.0f }, { 7, 6.0f } } },
     { .item = ob_SILBERRING, .rate = 6.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_RAPIER, .rate = 3.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_SILBERKETTE, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
@@ -7826,7 +7825,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_GOLDKETTE, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_GUERTEL_DER_METAPHYSIK, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_ZAPFEN, .rate = 20.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE,
-      .groups = { { 21, { 0 }, 0.0f }, { 14, { 0 }, 6.0f }, { 8, { 0 }, 12.0f }, { 22, { 0 }, 6.0f } } },
+      .groups = { { 21, 0.0f }, { 14, 6.0f }, { 8, 12.0f }, { 22, 6.0f } } },
     { .item = ob_GEHSTOCK, .rate = 6.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_SCHUTZKREUZ, .rate = 3.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_KAMM, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
@@ -7834,7 +7833,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_STAB_DES_EDELMANNS, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_ARMBRUST, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_SCHLEIFPAPIER, .rate = 10.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT,
-      .groups = { { 18, { 0 }, 6.0f }, { 21, { 0 }, 6.0f }, { 20, { 0 }, 6.0f }, { 7, { 0 }, 6.0f } } },
+      .groups = { { 18, 6.0f }, { 21, 6.0f }, { 20, 6.0f }, { 7, 6.0f } } },
     { .item = ob_SCHLEIFSTEIN, .rate = 6.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_STEINKREISEL, .rate = 3.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_STEINSOLDAT, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
@@ -7842,7 +7841,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_DIAMANT, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_GLUECKSSTEIN, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_POLITUR, .rate = 20.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER,
-      .groups = { { 18, { 0 }, 6.0f }, { 21, { 0 }, 6.0f }, { 20, { 0 }, 6.0f }, { 7, { 0 }, 6.0f } } },
+      .groups = { { 18, 6.0f }, { 21, 6.0f }, { 20, 6.0f }, { 7, 6.0f } } },
     { .item = ob_BLUME_DER_ZWIETRACHT, .rate = 6.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_GIFTDOLCH, .rate = 3.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_DARTAGNANS_DUFT, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
@@ -7850,7 +7849,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_HEILGENDUFT, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_SCHATTENDOLCH, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_FARBE, .rate = 10.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER,
-      .groups = { { 18, { 0 }, 7.0f }, { 20, { 0 }, 6.0f }, { 7, { 0 }, 5.0f }, { 14, { 0 }, 6.0f } } },
+      .groups = { { 18, 7.0f }, { 20, 6.0f }, { 7, 5.0f }, { 14, 6.0f } } },
     { .item = ob_AUSDAUERTRANK, .rate = 6.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_BOMBE, .rate = 3.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_LEBENSELEXIR, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
@@ -7858,7 +7857,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_KROETENSCHLEIM, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_UNKENDUNK, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_WEINGEIST, .rate = 10.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT,
-      .groups = { { 14, { 0 }, 7.0f }, { 8, { 0 }, 7.0f }, { 22, { 0 }, 7.0f } } },
+      .groups = { { 14, 7.0f }, { 8, 7.0f }, { 22, 7.0f } } },
     { .item = ob_KOERNERMAHZEIT, .rate = 12.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_DUENNBIER, .rate = 6.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_STARKBIER, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
@@ -7866,27 +7865,27 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_SCHAEDELBRAND, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_KRAEUTERSCHNAPPS, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_EISEN, .rate = 50.0f, .v00c = -1, .baseStock = 15, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 18, { 0 }, 26.0f }, { 21, { 0 }, 8.0f }, { 14, { 0 }, 4.0f }, { 8, { 0 }, 6.0f } } },
+      .groups = { { 18, 26.0f }, { 21, 8.0f }, { 14, 4.0f }, { 8, 6.0f } } },
     { .item = ob_SILBER, .rate = 30.0f, .baseStock = 10, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 18, { 0 }, 10.0f }, { 21, { 0 }, 10.0f } } },
+      .groups = { { 18, 10.0f }, { 21, 10.0f } } },
     { .item = ob_GOLD, .rate = 20.0f, .baseStock = 10, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 18, { 0 }, 2.0f }, { 21, { 0 }, 2.0f }, { 20, { 0 }, 8.0f }, { 7, { 0 }, 4.0f } } },
+      .groups = { { 18, 2.0f }, { 21, 2.0f }, { 20, 8.0f }, { 7, 4.0f } } },
     { .item = ob_EDELSTEIN, .rate = 20.0f, .baseStock = 10, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 18, { 0 }, 2.0f }, { 20, { 0 }, 2.0f } } },
+      .groups = { { 18, 2.0f }, { 20, 2.0f } } },
     { .item = ob_KIEFERNBRETT, .rate = 20.0f, .baseStock = 20, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 21, { 0 }, 26.0f }, { 7, { 0 }, 38.0f } } },
+      .groups = { { 21, 26.0f }, { 7, 38.0f } } },
     { .item = ob_BUCHENBRETT, .rate = 15.0f, .baseStock = 20, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 21, { 0 }, 28.0f }, { 7, { 0 }, 26.0f } } },
+      .groups = { { 21, 28.0f }, { 7, 26.0f } } },
     { .item = ob_EICHENBRETT, .rate = 20.0f, .baseStock = 20, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 18, { 0 }, 8.0f }, { 21, { 0 }, 20.0f }, { 20, { 0 }, 4.0f } } },
+      .groups = { { 18, 8.0f }, { 21, 20.0f }, { 20, 4.0f } } },
     { .item = ob_ZIEGEL, .rate = 50.0f, .baseStock = 20, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 20, { 0 }, 18.0f } } },
+      .groups = { { 20, 18.0f } } },
     { .item = ob_GRANIT, .rate = 40.0f, .baseStock = 20, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 20, { 0 }, 28.0f }, { 8, { 0 }, 2.0f } } },
+      .groups = { { 20, 28.0f }, { 8, 2.0f } } },
     { .item = ob_SCHIEFER, .rate = 25.0f, .baseStock = 20, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
-      .groups = { { 20, { 0 }, 8.0f } } },
+      .groups = { { 20, 8.0f } } },
     { .item = ob_PAPIER, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_KIRCHE,
-      .groups = { { 7, { 0 }, 12.0f } } },
+      .groups = { { 7, 12.0f } } },
     { .item = ob_GEDICHT, .rate = 6.0f, .marketKind = ob_MARKTSTAND_KIRCHE },
     { .item = ob_UEBER_TALENTE_I, .rate = 3.0f, .marketKind = ob_MARKTSTAND_KIRCHE },
     { .item = ob_HASSTIRADE, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_KIRCHE },
@@ -7894,17 +7893,17 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_LAGERPLAN, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_KIRCHE },
     { .item = ob_UEBER_TALENTE_II, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_KIRCHE },
     { .item = ob_MOSCHUS, .rate = 50.0f, .baseStock = 40, .marketKind = ob_MARKTSTAND_IMPORTEUR,
-      .groups = { { 14, { 0 }, 13.0f }, { 8, { 0 }, 13.0f } } },
+      .groups = { { 14, 13.0f }, { 8, 13.0f } } },
     { .item = ob_GERSTE, .rate = 10.0f, .baseStock = 30, .marketKind = ob_MARKTSTAND_IMPORTEUR,
-      .groups = { { 22, { 0 }, 46.0f } } },
+      .groups = { { 22, 46.0f } } },
     { .item = ob_ROGGEN, .rate = 10.0f, .baseStock = 30, .marketKind = ob_MARKTSTAND_IMPORTEUR,
-      .groups = { { 22, { 0 }, 50.0f } } },
+      .groups = { { 22, 50.0f } } },
     { .item = ob_WOLLE, .rate = 10.0f, .baseStock = 30, .marketKind = ob_MARKTSTAND_IMPORTEUR,
-      .groups = { { 32, { 0 }, 60.0f } } },
+      .groups = { { 32, 60.0f } } },
     { .item = 0, .rate = 25.0f, .baseStock = 20,
-      .groups = { { 0, { 0 }, 8.0f } } },
+      .groups = { { 0, 8.0f } } },
     { .item = ob_ECTOPLASMA, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_OKKULT,
-      .groups = { { 29, { 0 }, 12.0f } } },
+      .groups = { { 29, 12.0f } } },
     { .item = ob_KNOCHENARMREIF, .rate = 6.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_SCHAEDELKERZE, .rate = 3.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_HEXERDOKUMENT_I, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_OKKULT },
@@ -7912,7 +7911,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_HEXERDOKUMENT_II, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_NEKROMANTENROBE, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_TUCH, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_IMPORTEUR,
-      .groups = { { 32, { 0 }, 12.0f } } },
+      .groups = { { 32, 12.0f } } },
     { .item = ob_WARME_SOCKEN, .rate = 6.0f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
     { .item = ob_WOLLUMHANG, .rate = 3.0f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
     { .item = ob_LEDERWAMS, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_IMPORTEUR },
@@ -7920,7 +7919,7 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
     { .item = ob_GOLDGEWIRKTE_SCHAERPE, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_IMPORTEUR },
     { .item = ob_ZAUBERHUT, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_IMPORTEUR },
     { .item = ob_LEDER, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_OKKULT,
-      .groups = { { 32, { 0 }, 12.0f }, { 31, { 0 }, 12.0f } } },
+      .groups = { { 32, 12.0f }, { 31, 12.0f } } },
     { .item = ob_FLOETE, .rate = 6.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_WEIDENRUTE, .rate = 3.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_HYPNOSEPENDEL, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_OKKULT },
@@ -8251,8 +8250,6 @@ RTNODE gm_TreeNodes[64]; /* 0x76fde0, the family records ( */
 int gm_TechTreeView; /* 0x770af0, the view of the tech tree form (gm_TechTreeWindow) */
 unsigned short gm_aStartRankTree[64]; /* 0x770b00 */
 int gm_CntNodeTree; /* 0x7d6a40, the number of family records */
-GMMARKET gm_Markets
-    [5]; /* 0x7d6a60, the five town markets (four header ints, then 0x55 goods records of 0x80 bytes) */
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
