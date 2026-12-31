@@ -1491,9 +1491,9 @@ void he_RunCourtship(HEEVENT *e) {
         GVENTRY *entry;
         CMPARTY party;
 
-        cm_SendRelations(a->netId, b->netId, 0x7f - f3gmt_Relations_tbl[a->id][b->id],
+        cm_SendRelations(a->netId, b->netId, 0x7f - ai_Opinions[a->id][b->id],
                          1);
-        cm_SendRelations(b->netId, a->netId, 0x7f - f3gmt_Relations_tbl[b->id][a->id],
+        cm_SendRelations(b->netId, a->netId, 0x7f - ai_Opinions[b->id][a->id],
                          1);
         if (AICHAR_IS_HUMAN(a->kind) || a->kind == AICHAR_COMPUTER) {
           who = a;

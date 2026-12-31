@@ -196,17 +196,17 @@ AICHAR *ai_StepFeud(AICHAR *c) {
       if (i != id && (o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER ||
                       (ai_WorksForMaster(o) && (o->officeKind || o->secondOffice)))) {
         d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0));
-        if (ai_RelationMem_arr[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
+        if (ai_OpinionMemory[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
                 bestf &&
             gm_Liking(i, c->id, 1) < 34.0f) {
-          bestf = ai_RelationMem_arr[i][c->id] * f;
+          bestf = ai_OpinionMemory[i][c->id] * f;
           best = i;
         }
       }
     }
     if (best == -1)
       return 0;
-    d = f3gmt_Relations_tbl[best][c->id] / 2 + ai_RelationMem_arr[best][c->id];
+    d = ai_Opinions[best][c->id] / 2 + ai_OpinionMemory[best][c->id];
     if (d < -0x32 - util_Random(0x20)) {
       unsigned char a;
 
@@ -218,7 +218,7 @@ AICHAR *ai_StepFeud(AICHAR *c) {
       a = max(min(a, ai_Difficulty * 2 + 0x23), ai_Difficulty * 2 + 0xf);
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudLength), &a);
       cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, feudRival), &ai_Chars[best].netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStartMemory), &ai_RelationMem_arr[best][c->id]);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, feudStartMemory), &ai_OpinionMemory[best][c->id]);
       cm_SendFieldDeltas();
       cm_SendRelations(ai_Chars[best].netId, c->netId, 0, 2);
       ai_ShowFeudWarningNews(c, &ai_Chars[best]);
@@ -233,7 +233,7 @@ AICHAR *ai_StepFeud(AICHAR *c) {
       c->feudStep <= c->feudLength + 5) {
     if (c->feudStep >= c->feudLength)
       k = 1;
-    else if (ai_RelationMem_arr[p->id][c->id] + c->feudStartMemory > 0)
+    else if (ai_OpinionMemory[p->id][c->id] + c->feudStartMemory > 0)
       k = 2;
     else
       k = 3;

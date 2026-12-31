@@ -3523,8 +3523,8 @@ int cm_ExFloatDelta(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_DONE;
   return 0;
 }
-/* 0x4c8240, handler of type 0x1b (cm_SendRelations): changes the opinions f3gmt_Relations_tbl and their memory
-   ai_RelationMem_arr, both [subject][viewer], of the viewer m->rel.viewer of the subject m->rel.subject (netIds);
+/* 0x4c8240, handler of type 0x1b (cm_SendRelations): changes the opinions ai_Opinions and their memory
+   ai_OpinionMemory, both [subject][viewer], of the viewer m->rel.viewer of the subject m->rel.subject (netIds);
    kind 4 drifts every opinion towards 0 by the level (the higher, the narrower the band left alone), 3 scales the
    viewer's memory of every character but its feud rival by scale, 0..2 add delta to the viewer's opinion of the
    subject (1 adds the new opinion to the memory as well, halved for a delta of 0 or more; 2 clears the memory); each
@@ -3569,14 +3569,14 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
     }
     for (i = 0; i < 0x300; i++) {
       for (j = 0; j < 0x300; j++) {
-        v = f3gmt_Relations_tbl[i][j];
+        v = ai_Opinions[i][j];
         if (i != j && ai_Chars[i].id != 0xffff && ai_Chars[j].id != 0xffff) {
           if (v > hi)
             v += dn;
           else if (v < lo)
             v += dp;
           v = min(max(v, -0x7f), 0x7f);
-          f3gmt_Relations_tbl[i][j] = (signed char)v;
+          ai_Opinions[i][j] = (signed char)v;
         }
       }
     }
@@ -3590,8 +3590,8 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
       v = ai_Chars[vi].feudRival;
       for (j = 0; j < 0x300; j++)
         if ((int)ai_Chars[j].netId != v)
-          ai_RelationMem_arr[j][vi] =
-              (signed char)(int)(ai_RelationMem_arr[j][vi] * m->rel.scale);
+          ai_OpinionMemory[j][vi] =
+              (signed char)(int)(ai_OpinionMemory[j][vi] * m->rel.scale);
     } else {
       for (si = 0; si < 0x300; si++)
         if ((int)ai_Chars[si].netId == subject)
@@ -3599,23 +3599,23 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
       if (si >= 0x300 || ai_Chars[si].id == 0xffff)
         return 1;
       if (kind == 2) {
-        v = f3gmt_Relations_tbl[si][vi];
-        ai_RelationMem_arr[si][vi] = 0;
+        v = ai_Opinions[si][vi];
+        ai_OpinionMemory[si][vi] = 0;
         v += m->rel.delta;
         v = min(max(-0x7f, v), 0x7f);
-        f3gmt_Relations_tbl[si][vi] = (signed char)v;
+        ai_Opinions[si][vi] = (signed char)v;
       } else if (kind == 1) {
-        v = f3gmt_Relations_tbl[si][vi] + m->rel.delta;
+        v = ai_Opinions[si][vi] + m->rel.delta;
         v = min(max(-0x7f, v), 0x7f);
-        f3gmt_Relations_tbl[si][vi] = (signed char)v;
+        ai_Opinions[si][vi] = (signed char)v;
         if (m->rel.delta >= 0)
           v /= 2;
-        v += ai_RelationMem_arr[si][vi];
-        ai_RelationMem_arr[si][vi] = (signed char)min(max(-0x7f, v), 0x7f);
+        v += ai_OpinionMemory[si][vi];
+        ai_OpinionMemory[si][vi] = (signed char)min(max(-0x7f, v), 0x7f);
       } else if (kind == 0) {
-        v = f3gmt_Relations_tbl[si][vi] + m->rel.delta;
+        v = ai_Opinions[si][vi] + m->rel.delta;
         v = min(max(-0x7f, v), 0x7f);
-        f3gmt_Relations_tbl[si][vi] = (signed char)v;
+        ai_Opinions[si][vi] = (signed char)v;
       }
     }
   }

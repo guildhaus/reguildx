@@ -5240,15 +5240,15 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
         util_Random((int)(c->vitality * 0.2)) + c->vitality * 0.33f - c->vitality * 0.1f;
     c->adultVitality = c->vitality;
     for (i = 0; i < 0x300; i++) {
-      f3gmt_Relations_tbl[i][c->id] = (char)(util_Random(0x40) - 0x20);
-      ai_RelationMem_arr[i][c->id] = 0;
-      f3gmt_Relations_tbl[c->id][i] = (char)(util_Random(0x40) - 0x20);
-      ai_RelationMem_arr[c->id][i] = 0;
+      ai_Opinions[i][c->id] = (char)(util_Random(0x40) - 0x20);
+      ai_OpinionMemory[i][c->id] = 0;
+      ai_Opinions[c->id][i] = (char)(util_Random(0x40) - 0x20);
+      ai_OpinionMemory[c->id][i] = 0;
     }
-    f3gmt_Relations_tbl[c->id][p1->id] = 0x7f - util_Random(0x20);
-    f3gmt_Relations_tbl[p1->id][c->id] = 0x7f - util_Random(0x20);
-    f3gmt_Relations_tbl[c->id][p2->id] = 0x7f - util_Random(0x20);
-    f3gmt_Relations_tbl[p2->id][c->id] = 0x7f - util_Random(0x20);
+    ai_Opinions[c->id][p1->id] = 0x7f - util_Random(0x20);
+    ai_Opinions[p1->id][c->id] = 0x7f - util_Random(0x20);
+    ai_Opinions[c->id][p2->id] = 0x7f - util_Random(0x20);
+    ai_Opinions[p2->id][c->id] = 0x7f - util_Random(0x20);
     if (p2->kind == AICHAR_PLAYER || p2->kind == AICHAR_NETPLAYER || p2->kind == AICHAR_COMPUTER)
       strcpy(c->family, p2->family);
     else
@@ -5286,10 +5286,10 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     c->desires[AI_DESIRE_TRAEGHEIT].growth = (util_RandomF() + 2.0) * 8.0;
     c->desires[AI_DESIRE_TRAEGHEIT].decay = c->desires[AI_DESIRE_TRAEGHEIT].growth * 0.001;
     for (i = 0; i < 0x300; i++) {
-      f3gmt_Relations_tbl[i][c->id] = (char)(util_Random(0x40) - 0x20);
-      ai_RelationMem_arr[i][c->id] = 0;
-      f3gmt_Relations_tbl[c->id][i] = (char)(util_Random(0x40) - 0x20);
-      ai_RelationMem_arr[c->id][i] = 0;
+      ai_Opinions[i][c->id] = (char)(util_Random(0x40) - 0x20);
+      ai_OpinionMemory[i][c->id] = 0;
+      ai_Opinions[c->id][i] = (char)(util_Random(0x40) - 0x20);
+      ai_OpinionMemory[c->id][i] = 0;
     }
     c->faith = (unsigned char)util_Random(2);
     c->loyalty = util_RandomF() * 0.5f + 0.25f;
@@ -7383,14 +7383,14 @@ int gm_AddToTreasury(int a) {
 int gm_Opinion(int subject, int viewer) {
   if (subject == viewer)
     return 0x7f;
-  return f3gmt_Relations_tbl[subject][viewer];
+  return ai_Opinions[subject][viewer];
 }
 
 extern AISTORE gm_Offers_xx7[88];
 /* 0x50c550, how much the viewer likes the subject (character ids), 0 .. 100 (100 for the same character, 50 when one
    of them is none (0xffff)): the sum of the skill (gm_BuildingSkill) of the subject's own building, of the first kind
    1 building when the subject's office has the rate column 4, of the guild building 0x17 .. 0x1a of the subject's
-   second office 0x1e .. 0x21 (unless it is flagged), the viewer's opinion of the subject (f3gmt_Relations_tbl, -127 ..
+   second office 0x1e .. 0x21 (unless it is flagged), the viewer's opinion of the subject (ai_Opinions, -127 ..
    128 scaled to 0 .. 100), amt_Rating with the highest level of the kind '!' types among the subject's buildings (up
    to 3), the goods the subject holds that suit the viewer's office level (1 .. 3: 0x155 / 0x15d x 10, 4 .. 7: 0x157 x
    10, 0x15f x 8, 8 .. 9: 0x159 / 0x165 x 7, 0x166 x 15), with the good 0x2b6 +5 when the viewer holds an office and
@@ -7441,7 +7441,7 @@ float gm_Liking(unsigned subject, unsigned viewer, int c) {
     if (bp != 0 && (bp->marks & AIBLD_FL_UNBUILT) == 0)
       sum += (float)gm_BuildingSkill(bp, 4, 1);
   }
-  rel = (f3gmt_Relations_tbl[subject][viewer] + 0x7f) *
+  rel = (ai_Opinions[subject][viewer] + 0x7f) *
         0.003921569f; /* the relation -127 .. 128 as 0 .. 1 */
   sum += rel * 100.0f;
   bp = ai_Buildings;

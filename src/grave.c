@@ -1184,10 +1184,10 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->ailments = 0;
       c->vitalityLoss = 1000.0f / (r * 4.0f + 8.0f);
       for (j = 0; j < 0x300; j++) {
-        f3gmt_Relations_tbl[j][c->id] = (signed char)util_Random(0x40) - 0x20;
-        ai_RelationMem_arr[j][c->id] = 0;
-        f3gmt_Relations_tbl[c->id][j] = (signed char)util_Random(0x40) - 0x20;
-        ai_RelationMem_arr[c->id][j] = 0;
+        ai_Opinions[j][c->id] = (signed char)util_Random(0x40) - 0x20;
+        ai_OpinionMemory[j][c->id] = 0;
+        ai_Opinions[c->id][j] = (signed char)util_Random(0x40) - 0x20;
+        ai_OpinionMemory[c->id][j] = 0;
       }
       gm_PlaceOnStage(c->netId, bld->id, -1, 0, 0);
       gm_ChooseHeadIcon(c);

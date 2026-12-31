@@ -555,7 +555,7 @@ typedef struct
     G17RELMSG { /* 0x18 bytes, the data of message 0x1b (cm_SendRelations, its handler 0x4c8240) */
   int subject;  /* 0x00, the character (netId) the opinion is of */
   int viewer;   /* 0x04, the character (netId) whose opinion changes */
-  int delta;    /* 0x08, added to f3gmt_Relations_tbl[subject][viewer] (kinds 0..2) */
+  int delta;    /* 0x08, added to ai_Opinions[subject][viewer] (kinds 0..2) */
   int kind; /* 0x0c, 0..2 add delta (1 also to the memory, 2 clears it), 3 scales the
                viewer's memory of everyone, 4 drifts all opinions */
   float scale; /* 0x10, ai_DifficultyScale (kind 3) */

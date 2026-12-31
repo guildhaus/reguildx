@@ -3213,13 +3213,13 @@ static int tp_SermonChurch = -1;
 static int tp_SermonTarget = -1;
 static int tp_SermonStanding;
 
-/* the sum of every other character's opinion of c: cm_SendRelations(c, other) moves f3gmt_Relations_tbl[c][other] */
+/* the sum of every other character's opinion of c: cm_SendRelations(c, other) moves ai_Opinions[c][other] */
 static int tp_Standing(const AICHAR *c) {
   int j, sum = 0;
 
   for (j = 0; j < AI_MAX_CHARS; j++)
     if (j != c->id && ai_Chars[j].id != AI_NO_CHAR)
-      sum += f3gmt_Relations_tbl[c->id][j];
+      sum += ai_Opinions[c->id][j];
   return sum;
 }
 /* SERMON: the sermon of the player's church against the k-th other player character, paid, with its texts, as the

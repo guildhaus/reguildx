@@ -994,17 +994,17 @@ int ls_WritePlayerSlots(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51b890, writes the two relation maps f3gmt_Relations_tbl / ai_RelationMem_arr (0x300 x 0x300 bytes, row by row) */
+/* 0x51b890, writes the two relation maps ai_Opinions / ai_OpinionMemory (0x300 x 0x300 bytes, row by row) */
 
 int ls_WriteRelations(VFSFILE *f) {
   int i, j;
 
   for (i = 0; i < 0x300; i++)
     for (j = 0; j < 0x300; j++)
-      LS_W(&f3gmt_Relations_tbl[i][j], 1)
+      LS_W(&ai_Opinions[i][j], 1)
   for (i = 0; i < 0x300; i++)
     for (j = 0; j < 0x300; j++)
-      LS_W(&ai_RelationMem_arr[i][j], 1)
+      LS_W(&ai_OpinionMemory[i][j], 1)
   return 1;
 }
 /* 0x51b910, writes the statistics: ord_StatisticsInfo field by field, ord_RatingRate, the clock ord_StatisticsClockRec,
@@ -2747,7 +2747,8 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     strcpy(ai_Towns[0].townName, ai_Towns[0].name);
   return 1;
 }
-/* 0x51f650, reads the two relation maps f3gmt_Relations_tbl / ai_RelationMem_arr (n x n bytes, a row of 0x300: n = 0x100 below 0x1003a, 0x100 below 0x10042 else 0x300; the second map from 0x10036). Returns 1 */
+/* 0x51f650, reads the two relation maps ai_Opinions / ai_OpinionMemory (n x n bytes, a row of 0x300: n = 0x100
+   below 0x1003a, 0x100 below 0x10042 else 0x300; the second map from 0x10036). Returns 1 */
 
 int ls_ReadRelations(VFSFILE *f) {
   int n, i, j;
@@ -2760,11 +2761,11 @@ int ls_ReadRelations(VFSFILE *f) {
     n = 0x300;
   for (i = 0; i < n; i++)
     for (j = 0; j < n; j++)
-      LS_R(&f3gmt_Relations_tbl[i][j], 1)
+      LS_R(&ai_Opinions[i][j], 1)
   if (ls_Version >= 0x10036) {
     for (i = 0; i < n; i++)
       for (j = 0; j < n; j++)
-        LS_R(&ai_RelationMem_arr[i][j], 1)
+        LS_R(&ai_OpinionMemory[i][j], 1)
   }
   return 1;
 }

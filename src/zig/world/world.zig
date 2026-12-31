@@ -99,8 +99,8 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_CannonShot", .T = cannon.AimedShot },
     .{ .c_name = "gv_Effects", .T = [cannon.slot_count]cannon.EffectSlot },
     .{ .c_name = "gv_LastTime", .T = Clock },
-    .{ .c_name = "f3gmt_Relations_tbl", .T = relation.Table },
-    .{ .c_name = "ai_RelationMem_arr", .T = relation.Table },
+    .{ .c_name = "ai_Opinions", .T = relation.Table },
+    .{ .c_name = "ai_OpinionMemory", .T = relation.Table },
     .{ .c_name = "ai_Settings", .T = [setting.count]setting.ProductionSetting },
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },

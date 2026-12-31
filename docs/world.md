@@ -79,7 +79,7 @@ The rules:
 - `gm_Markets` (GMMARKET x 5): World. In src/zig/world/market.zig; save: `ls_WritePlayerSlots`; netsum: table `mkt`.
 - `ai_Towns` (GMTOWN x 4): World. In src/zig/world/town.zig; save: `ls_WritePlayerSlots`; the header; netsum:
   `currency` in `glob`.
-- `f3gmt_Relations_tbl`, `ai_RelationMem_arr`: World. In src/zig/world/relation.zig, world.zig; save:
+- `ai_Opinions`, `ai_OpinionMemory`: World. In src/zig/world/relation.zig, world.zig; save:
   `ls_WriteRelations`; netsum: in `chars`, a hash of each subject's row.
 - `ai_Crimes` (CRIME x 0x200), `ai_Evidence` (EVIDENCE x 0x800): World. In src/zig/world/crime.zig; save:
   `gv_WriteCrimes`, with the next crime id; netsum: `crimes`, `evidence` in `glob`.

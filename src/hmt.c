@@ -786,8 +786,8 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   c->faith = 0;
   for (j = 0; j < 768; j++) {
     for (k = 0; k < 768; k++) {
-      f3gmt_Relations_tbl[j][k] = (char)util_Random(0x40) - 0x20;
-      ai_RelationMem_arr[j][k] = 0;
+      ai_Opinions[j][k] = (char)util_Random(0x40) - 0x20;
+      ai_OpinionMemory[j][k] = 0;
     }
   }
   c->familyId = 0x7fff;

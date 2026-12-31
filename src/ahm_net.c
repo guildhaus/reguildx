@@ -125,10 +125,10 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
             c->vitality * 0.1f;
   c->adultVitality = c->vitality;
   for (j = 0; j < 0x300; j++) {
-    f3gmt_Relations_tbl[j][c->id] = (signed char)util_Random(0x40) - 0x20;
-    ai_RelationMem_arr[j][c->id] = 0;
-    f3gmt_Relations_tbl[c->id][j] = (signed char)util_Random(0x40) - 0x20;
-    ai_RelationMem_arr[c->id][j] = 0;
+    ai_Opinions[j][c->id] = (signed char)util_Random(0x40) - 0x20;
+    ai_OpinionMemory[j][c->id] = 0;
+    ai_Opinions[c->id][j] = (signed char)util_Random(0x40) - 0x20;
+    ai_OpinionMemory[c->id][j] = 0;
   }
   g = gm_Query(AI_BLD_OBJECTS(o), 1, 0, ob_ALCHIMISTENKAMMER);
   gm_PlaceOnStage(c->netId, o->id, g != 0 ? g->objId : -1, 0, 0);
