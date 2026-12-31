@@ -1384,7 +1384,7 @@ static void ls_ReadGameTicks(VFSFILE *h) {
   tb_GameTicks = 0;
   for (j = he_Evts; j < &he_Evts[HE_ALL_EVENTS]; j++) {
     if (j->kind == HE_SENSENMANN)
-      j->reaperClock = 0;
+      j->reaper.clock = 0;
     else if (j->kind == HE_EVT_BRAND)
       j->burning.voiceAt = 0;
   }

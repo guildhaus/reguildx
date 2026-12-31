@@ -66,7 +66,7 @@ pub fn offsetOf(comptime T: type, comptime name: []const u8) comptime_int {
 }
 
 /// a big record's fields, each with its nested ones
-const eval_quota = 1_000_000;
+const eval_quota = 4_000_000;
 
 fn intBytes(bits: u16) comptime_int {
     return switch (bits) {

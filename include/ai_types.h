@@ -9,7 +9,7 @@
 #define AI_FIELD(T, m) ((unsigned int)offsetof(T, m))
 #include "d3_types.h" /* D3VECTOR */
 #include "world.h"    /* AITIME */
-#include "he_tail_types.h" /* G14MSG, HEWALKSLOT */
+#include "he_tail_types.h" /* G14MSG */
 /* the AI's desires, by their names in ai_method_addon.ini (amt_ai.c ai_GetDesireByName): AICHAR.desires, the
    avatar's GVAVATAR.desires, the actions' weights (AIACT.w1 .. w3) */
 #define AI_DESIRE_APS 0
@@ -1340,7 +1340,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     } skillBonus;
     struct
     { /* the effect message 0x76 of a Domizil good used on a target (the event
-         keeps these words 0x54 further: HEEVENT.effectGood at 0xc2) and
+         keeps these words 0x54 further: HEEVENT.effect.good at 0xc2) and
          the send-home message 0x77 of the good 0x178 (target only) */
       int target; /* 0x58, the id of the target (a building) */
       char pad5c[0x12];

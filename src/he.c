@@ -1093,6 +1093,30 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     break;
   case HE_BARDE:
     break;
+  case HE_SIM_UNFALL:
+  case HE_SIM_WIRTSHAUS:
+  case HE_SIM_KRANKHEITEN:
+  case HE_SIM_EINWANDERUNG:
+  case HE_SPAZIERGANG:
+    break;
+  case HE_EFFEKT:
+    ev->effect.building = msg->effect.target;
+    ev->effect.good = msg->effect.good;
+    break;
+  case HE_HEIMSCHICKEN:
+    ev->sendHome.building = msg->effect.target;
+    break;
+  case HE_SENSENMANN:
+    ev->reaper.home = msg->plague.bld;
+    ev->reaper.from = msg->plague.target;
+    ev->reaper.to = msg->plague.next;
+    ev->reaper.next = msg->plague.walk;
+    ev->reaper.step = msg->plague.step;
+    ev->reaper.left = msg->plague.left;
+    break;
+  case HE_AUFRUHR:
+    HE_TAKE(riot.mode);
+    break;
   case HE_TALENT_BONUS:
     ev->skillBonus.skill1 = msg->skillBonus.skill1;
     ev->skillBonus.skill2 = msg->skillBonus.skill2;

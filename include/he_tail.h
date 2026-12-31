@@ -35,33 +35,6 @@
         int amount[3];         /* +0x30 */
         int worde8; /* +0x3c, a job-kind specific word */
       };
-      struct
-      { /* +0x00, of the reaper event ("Sensenmann"; alloc handler 0x5509f0, run handler 0x550b60:
-           its object flies from building to building) */
-        int reaperHome; /* +0x00, the id of the building it flies back to when reaperLeft has run out (the
-                           run handler 0x550b60) */
-        int reaperFrom; /* +0x04, the id of the building the reaper starts from */
-        int reaperTo; /* +0x08, the id of the building it flies to */
-        int reaperNext; /* +0x0c, the ai_Buildings index the search for the next target starts at */
-        int reaperStep; /* +0x10, the step of that search (mod 0x100) */
-        int reaperLeft; /* +0x14, the targets left to visit (reasoned: the run handler goes on while it is > 0) */
-        int reaperPlaced; /* +0x18, 1 once the object was created: reaperPos / reaperRot hold where */
-        char reaperPad1c[4];
-        int reaperWcc; /* +0x20, no use known */
-        D3VECTOR reaperPos; /* +0x24, the object's position (D3OBJECT.pos) */
-        int reaperWdc; /* +0x30, no use known */
-        D3VECTOR
-        reaperRot; /* +0x34, its rotation angles (D3OBJECT.rotation) */
-      };
-      struct { /* +0x00, of a six-group event 0x7d (its alloc handler 0x551d00, he_RunSixGroupEvent) */
-        int grpMode; /* +0x00, the variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf; 1 also lets
-                        the officials of level 6 / 9 send office messages) */
-        int groups[6]; /* +0x04, its six figure groups (gm_Shuffled, each + 1) */
-      };
-      struct { /* +0x00, of the send-home event 0x77 (its init 0x54fe80, he_RunSendHomeEvent) */
-        int homeBld; /* +0x00, the id of the building whose characters are sent home (AIMSG.effect.target) */
-        AITIME homeUntil; /* +0x04, the time it ends: now + the duration of the goods 0x178 */
-      };
       G14MSG
       msg; /* +0x00, of the random-message event 0x42: the message it runs (he_RunRandomMessage) */
     };
@@ -74,10 +47,6 @@
         flags; /* +0x45, a flags byte (nonzero defers the trade message posting; the bits are unknown) */
     char pad46
         [0x5a]; /* +0x46..+0x9f: the rest of the message's words */
-  };
-  struct { /* of the walk event 0x7a: its ten slots (its alloc handler
-              he_StartWalk clears them, its run handler steps them) */
-    HEWALKSLOT walkSlots[10]; /* +0x00, the walking characters */
   };
   struct {          /* of the master exam question 0x7e (from AIMSG.exam) */
     int examBoxChr; /* +0x00, the netId of the character asked */
@@ -125,15 +94,6 @@
   struct { /* of the offspring event (its run handler he_RunOffspring) */
     float
         offspringProgress; /* +0x00, stage 0: the chance built up run by run; stage 1: the runs waited (to 3) */
-  };
-  struct { /* of the population event 0x6d (its init he_StartPopulation,
-              run handler he_RunPopulation) */
-    int populationCount; /* +0x00, the newcomers and the dead of this round */
-    float
-        populationChance; /* +0x04, the chance of the next newcomer (or death) */
-    float populationStep; /* +0x08, what each failed draw takes off chance */
-    int populationNewcomer; /* +0x0c, the netId of the newcomer created, -1: none (the port's: the original kept
-                               the creation's cm slot, which differs between the machines) */
   };
   struct { /* of the "Dunkle Ecke" robbery event 0x74 (its init
               he_StartDarkCorner, run handler 0x54f160) */
@@ -207,14 +167,6 @@
     int titleCh;   /* +0x04, the netId of the character who gets it */
     int titleSent; /* +0x08, 1 once the title was sent as the character's field 0xd, 0 at the start */
   };
-  struct { /* of the effect event 0x76 (he_StartEffectEvent / he_RunEffectEvent; the effect
-              message 0x76's words 0x54 further) */
-    int effectBld; /* +0x00, the id of the building the effect is shown on (AIMSG.effect.target) */
-    char effectPad04[4];
-    AITIME effectEnd; /* +0x08, the end time: now + the duration of effectGood */
-    unsigned short
-        effectGood; /* +0x16, the Domizil table id (ai_FindUsableGood, AIMSG.effect.good) */
-  };
   struct
   { /* of the search events 0x14 / 0x15 (the two trade search windows count them) */
     unsigned char
@@ -229,12 +181,4 @@
     int punishAmount; /* +0x00, the amount of each payment (the message's first argument): taken from
                      the character by the fine, the negated income of the pillory's AP event */
     int punishPaymentsLeft; /* +0x04, the payments left (the message's second argument), counted down */
-  };
-  struct
-  { /* of the simulation events 0x66 (he_RunAccidentSim), 0x68 (the inn) and 0x70 (the
-       disease twin of 0x66); their alloc handlers clear them */
-    int simCursor; /* +0x00, the ai_Chars index the next run starts at */
-    int simStep; /* +0x04, the stride through ai_Chars, one of 16 numbers prime to 0x300; 0: not
-                started (the next run picks one and a random cursor) */
-    int simDone; /* +0x08, the characters visited this round */
   };

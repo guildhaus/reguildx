@@ -4439,17 +4439,17 @@ void he_RunCountryPatrol(HEEVENT *e) {
   }
 }
 /* 0x54c4c0, the allocation handler of the simulation events 0x66 (the accident simulation) and 0x70 (the disease
-   simulation): the due clock is now at hour 0xa with its minute and second cleared, and HEEVENT.simCursor, simStep and
-   done are cleared (the run starts at the first character) */
+   simulation): the due clock is now at hour 0xa with its minute and second cleared, and HEEVENT.townSim's cursor,
+   step and done are cleared (the run starts at the first character) */
 void he_AllocSim(HEEVENT *e) {
 
   e->end = ai_Clock;
   e->end.hour = 0xa;
   e->end.min = 0;
   e->end.sec = 0;
-  e->simCursor = 0;
-  e->simStep = 0;
-  e->simDone = 0;
+  e->townSim.cursor = 0;
+  e->townSim.step = 0;
+  e->townSim.done = 0;
 }
 
 /* 0x54c510, the test of a character for the accident simulation: alive (id not 0xffff, health not 0), kind 0, with
@@ -4492,7 +4492,7 @@ void he_RunAccidentSim(HEEVENT *e) {
              (intptr_t)"-------> RunSimUnfall: calculating at <Day = %i Time = "
                        "%i.2:%i.2>",
              ai_Clock.year, ai_Clock.hour, ai_Clock.min);
-  if (e->simStep == 0) {
+  if (e->townSim.step == 0) {
     primes[0] = 1;
     primes[1] = 3;
     primes[2] = 5;
@@ -4509,12 +4509,12 @@ void he_RunAccidentSim(HEEVENT *e) {
     primes[13] = 0x2fb;
     primes[14] = 0x2fd;
     primes[15] = 0x2ff;
-    e->simStep = primes[util_Random(0x10)];
-    e->simCursor = util_Random(0x300);
+    e->townSim.step = primes[util_Random(0x10)];
+    e->townSim.cursor = util_Random(0x300);
   }
   if (e->stage != 0)
     return;
-  cur = e->simCursor;
+  cur = e->townSim.cursor;
   for (n = 12; n != 0; n--) {
     if (he_IsAtWork(&ai_Chars[cur]) != 0 &&
         ai_Chars[cur].workplace->owner != 0xffff) {
@@ -4528,14 +4528,14 @@ void he_RunAccidentSim(HEEVENT *e) {
         he_CharAccident(e, &ai_Chars[cur], &ai_Chars[b->owner], b, health, 0);
       }
     }
-    cur = (e->simStep + cur) % 0x300;
-    e->simDone++;
+    cur = (e->townSim.step + cur) % 0x300;
+    e->townSim.done++;
   }
-  e->simCursor = cur;
-  if (e->simDone >= 0x300) {
-    e->simCursor = 0;
-    e->simStep = 0;
-    e->simDone = 0;
+  e->townSim.cursor = cur;
+  if (e->townSim.done >= 0x300) {
+    e->townSim.cursor = 0;
+    e->townSim.step = 0;
+    e->townSim.done = 0;
     e->end.year++;
     e->end.min = 0;
     e->end.hour = 0xa;
@@ -4836,17 +4836,17 @@ void he_RunTitleCeremony(HEEVENT *e) {
     return;
   }
 }
-/* 0x54d190, the allocation handler of the inn simulation event 0x68 ("SIM_WIRTSHAUS"; HEEVENT.simCursor): the due clock
-   is now at 22:30 with its second cleared, and HEEVENT.simCursor and step are cleared (the round starts at the first
-   character) */
+/* 0x54d190, the allocation handler of the inn simulation event 0x68 ("SIM_WIRTSHAUS"; HEEVENT.townSim): the due
+   clock is now at 22:30 with its second cleared, and HEEVENT.townSim's cursor and step are cleared (the round starts
+   at the first character) */
 void he_StartInnSim(HEEVENT *e) {
 
   e->end = ai_Clock;
   e->end.hour = 0x16;
   e->end.min = 0x1e;
   e->end.sec = 0;
-  e->simCursor = 0;
-  e->simStep = 0;
+  e->townSim.cursor = 0;
+  e->townSim.step = 0;
 }
 
 typedef struct
@@ -4909,7 +4909,7 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
     cm_EndGroup("SIM_WIRTSHAUS");                                              \
     HE_INN_GUEST(r);                                                           \
   }
-/* 0x54d260, a Ghidra miss: the run handler of the inn simulation, event 0x68 ("SIM_WIRTSHAUS"; HEEVENT.simCursor).
+/* 0x54d260, a Ghidra miss: the run handler of the inn simulation, event 0x68 ("SIM_WIRTSHAUS"; HEEVENT.townSim.cursor).
    Freed (stage -2) it frees the event. It lists up to 16 inns (buildings of kind 0x16) with their bar object (kind
    0x2a, 6) and its two drinks (the goods 0x179 / 0x17a, 0: none); each run (stage 0) visits the next 0x180
    characters: one sitting in an inn (he_FindGuestInn) whose wealth (gm_CharCash) is above 0.65 * the dearer
@@ -4943,7 +4943,7 @@ void he_RunInnSim(HEEVENT *e) {
   }
   if (e->stage != 0)
     return;
-  first = e->simCursor;
+  first = e->townSim.cursor;
   end = first + 0x180;
   for (i = first; i < end; i++) {
     if (he_FindGuestInn(&ai_Chars[i], inns, &idx) == 0)
@@ -4970,10 +4970,10 @@ void he_RunInnSim(HEEVENT *e) {
       }
     }
   }
-  e->simCursor = end;
+  e->townSim.cursor = end;
   if (end >= 0x300) {
-    e->simCursor = 0;
-    e->simStep = 0;
+    e->townSim.cursor = 0;
+    e->townSim.step = 0;
     e->end.year++;
     e->end.hour = 0x16;
     e->end.min = 0x1e;
@@ -5161,8 +5161,8 @@ void he_StartPopulation(HEEVENT *e) {
   HEEVENT *p = e;
 
   e->end = ai_Clock;
-  p->populationCount = 0;
-  p->populationChance = 0.0f;
+  p->population.count = 0;
+  p->population.chance = 0.0f;
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54dec0, the run handler of the population event: stage 1 rates the town (ord_GetStatistics: the free room
@@ -5188,27 +5188,27 @@ void he_RunPopulation(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    p->populationChance *= 0.0f;
-    p->populationStep = 0.0f;
-    p->populationCount = 0;
+    p->population.chance *= 0.0f;
+    p->population.step = 0.0f;
+    p->population.count = 0;
     gm_AddTime(&e->end, 0, 0, 5);
     he_View(e)->exSlot = cm_SendExSetHE(1, e);
     break;
   case 1:
     ord_GetStatistics(&st);
     x = (float)(st.sumA - st.chars) / st.sumA;
-    p->populationChance = 1.0f - x;
-    p->populationStep = x / (p->populationCount + 2);
+    p->population.chance = 1.0f - x;
+    p->population.step = x / (p->population.count + 2);
     gm_AddTime(&e->end, 1, 0, 0);
     if (st.col[3] < 0.1) {
-      p->populationChance = (2.0f - st.score) * p->populationChance;
+      p->population.chance = (2.0f - st.score) * p->population.chance;
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       break;
     }
     if (st.col[3] > 0.3) {
-      p->populationChance =
-          (float)fabs((st.score + 1.0f) * p->populationChance);
-      p->populationStep = (float)fabs(p->populationStep);
+      p->population.chance =
+          (float)fabs((st.score + 1.0f) * p->population.chance);
+      p->population.step = (float)fabs(p->population.step);
       he_View(e)->exSlot = cm_SendExSetHE(6, e);
       break;
     }
@@ -5223,31 +5223,31 @@ void he_RunPopulation(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(7, e);
       return;
     }
-    if (util_RandomF() > p->populationChance) {
-      p->populationNewcomer = -1;
+    if (util_RandomF() > p->population.chance) {
+      p->population.newcomer = -1;
       slot = cm_SendCreateCharacter(0xff, -1, -1, util_Random(0xc) + 0xf, -1, 0, 0, 2);
       c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
       if (c != 0)
-        p->populationNewcomer = c->netId;
+        p->population.newcomer = c->netId;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 0, 1);
       he_View(e)->exSlot = cm_SendExSetHE(3, e);
       break;
     }
-    p->populationChance -= p->populationStep;
+    p->population.chance -= p->population.step;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
     he_View(e)->exSlot = cm_SendExSetHE(2, e);
     break;
   case 3:
     /* the original waited here for the creation's slot; a refused one went on as no newcomer */
-    c = gm_FindChar(p->populationNewcomer);
+    c = gm_FindChar(p->population.newcomer);
     b = 0;
     id = util_Random(2);
     zero = 0;
     if (c == 0) {
       gm_AddTime(&e->end, 1, 0, 0);
-      p->populationNewcomer = -1;
+      p->population.newcomer = -1;
       he_View(e)->exSlot = cm_SendExSetHE(6, e);
       return;
     }
@@ -5273,7 +5273,7 @@ void he_RunPopulation(HEEVENT *e) {
     cm_SendFieldDeltas();
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
-    p->populationCount++;
+    p->population.count++;
     he_View(e)->exSlot = cm_SendExSetHE(1, e);
     break;
   case 6:
@@ -5283,26 +5283,26 @@ void he_RunPopulation(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(7, e);
       return;
     }
-    if (util_RandomF() > p->populationChance) {
+    if (util_RandomF() > p->population.chance) {
       i = util_Random(0x300);
       n = 0x300;
       do {
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
             ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].workplace == 0) {
           gm_AddHealth(i, -2000);
-          p->populationCount++;
+          p->population.count++;
           break;
         }
         n--;
         i = (i + 1) % 0x300;
       } while (n != 0);
-      p->populationNewcomer = -1;
+      p->population.newcomer = -1;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 0x1e, 0);
       he_View(e)->exSlot = cm_SendExSetHE(1, e);
       return;
     }
-    p->populationChance -= p->populationStep;
+    p->population.chance -= p->population.step;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
     he_View(e)->exSlot = cm_SendExSetHE(6, e);
@@ -5502,7 +5502,7 @@ void he_RunDiseaseSim(HEEVENT *e) {
              (intptr_t)"-------> RunSimKrankheiten: calculating at <Day = %i "
                        "Time = %i.2:%i.2>",
              ai_Clock.year, ai_Clock.hour, ai_Clock.min);
-  if (e->simStep == 0) {
+  if (e->townSim.step == 0) {
     primes[0] = 1;
     primes[1] = 3;
     primes[2] = 5;
@@ -5519,12 +5519,12 @@ void he_RunDiseaseSim(HEEVENT *e) {
     primes[13] = 0x2fb;
     primes[14] = 0x2fd;
     primes[15] = 0x2ff;
-    e->simStep = primes[util_Random(0x10)];
-    e->simCursor = util_Random(0x300);
+    e->townSim.step = primes[util_Random(0x10)];
+    e->townSim.cursor = util_Random(0x300);
   }
   if (e->stage != 0)
     return;
-  cur = e->simCursor;
+  cur = e->townSim.cursor;
   for (n = 12; n != 0; n--) {
     c = &ai_Chars[cur];
     if (he_IsSimCandidate(c) != 0) {
@@ -5554,15 +5554,15 @@ void he_RunDiseaseSim(HEEVENT *e) {
         }
       }
     }
-    cur = (e->simStep + cur) % 0x300;
-    e->simDone++;
+    cur = (e->townSim.step + cur) % 0x300;
+    e->townSim.done++;
   }
-  e->simCursor = cur;
-  if (e->simDone >= 0x300) {
+  e->townSim.cursor = cur;
+  if (e->townSim.done >= 0x300) {
     e->end.hour = 0xa;
-    e->simCursor = 0;
-    e->simStep = 0;
-    e->simDone = 0;
+    e->townSim.cursor = 0;
+    e->townSim.step = 0;
+    e->townSim.done = 0;
     e->end.year++;
     return;
   }
@@ -5859,12 +5859,12 @@ void he_StartEffectEvent(HEEVENT *e) {
   AIBLD *bld;
   G9DOMIZIL *d;
 
-  gm_FindById(&bld, 0, 0, e->effectBld);
+  gm_FindById(&bld, 0, 0, e->effect.building);
   if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 &&
-      (d = ai_FindUsableGood(e->effectGood)) != 0) {
+      (d = ai_FindUsableGood(e->effect.good)) != 0) {
     if (d->minutes != 0) {
-      e->effectEnd = ai_Clock;
-      gm_AddTime(&e->effectEnd, 0, d->minutes, 0);
+      e->effect.end = ai_Clock;
+      gm_AddTime(&e->effect.end, 0, d->minutes, 0);
       he_View(e)->effectObj = 0;
       e->stage = 0;
       return;
@@ -5922,21 +5922,21 @@ static void he_ShowEffect(HEEVENT *e) {
   AIBLD *bld;
   int scene;
 
-  gm_FindById(&bld, 0, 0, e->effectBld);
+  gm_FindById(&bld, 0, 0, e->effect.building);
   if (bld == 0 || AI_BLD_VIEW(bld)->object == 0)
     return;
   scene = d3_CurrentScene;
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  if (e->effectGood == ob_KROETENSCHLEIM)
+  if (e->effect.good == ob_KROETENSCHLEIM)
     he_View(e)->effectObj = he_CreateSmokeEffect(bld);
-  else if (e->effectGood == ob_UNKENDUNK)
+  else if (e->effect.good == ob_UNKENDUNK)
     he_View(e)->effectObj = he_CreatePointsEffect(bld);
   d3if_SelectScene(scene, 1);
 }
 
 /* 0x54fce0, the run handler of the effect event 0x76: stage 0 creates the emitter on the building's scene object
    (he_CreateSmokeEffect for the Domizil good 0x177, he_CreatePointsEffect for 0x178, in scene 0) and goes on to 1
-   (no emitter: -1); stage 1 waits for the end time effectEnd, then stops the emitter's spawning and goes to 2; stage
+   (no emitter: -1); stage 1 waits for the end time effect.end, then stops the emitter's spawning and goes to 2; stage
    2 waits until the emitter has run out (flag 2) and ends; freed (-1 / -2) it deletes a valid emitter.
    The port's: a shared kind, run in the events' region on every machine. The emitter (effectObj) is each machine's
    display: its particles spawn per drawn frame, so its run-out came at another time on each machine and not at all
@@ -5950,12 +5950,12 @@ void he_RunEffectEvent(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    gm_FindById(&bld, 0, 0, e->effectBld);
+    gm_FindById(&bld, 0, 0, e->effect.building);
     if (bld == 0 || AI_BLD_VIEW(bld)->object == 0) {
       he_FreeEvent(e);
       return;
     }
-    if (e->effectGood != ob_KROETENSCHLEIM && e->effectGood != ob_UNKENDUNK) {
+    if (e->effect.good != ob_KROETENSCHLEIM && e->effect.good != ob_UNKENDUNK) {
       e->stage = -1;
       return;
     }
@@ -5963,7 +5963,7 @@ void he_RunEffectEvent(HEEVENT *e) {
     e->stage = 1;
     return;
   case 1:
-    if (gm_CompareTime(&ai_Clock, &e->effectEnd) == 1) {
+    if (gm_CompareTime(&ai_Clock, &e->effect.end) == 1) {
       if (he_View(e)->effectObj != 0 && mem_IsValid(he_View(e)->effectObj) != 0) {
         he_View(e)->effectObj->spawnCount = 0;
         he_View(e)->effectObj->callback = he_EffectRunOutCB;
@@ -5980,7 +5980,7 @@ void he_RunEffectEvent(HEEVENT *e) {
     return;
   case -2:
   case -1:
-    gm_FindById(&bld, 0, 0, e->effectBld);
+    gm_FindById(&bld, 0, 0, e->effect.building);
     if (he_View(e)->effectObj != 0 && mem_IsValid(he_View(e)->effectObj) != 0) {
       scene = d3_CurrentScene;
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -5992,7 +5992,7 @@ void he_RunEffectEvent(HEEVENT *e) {
   }
 }
 /* 0x54fe80, the init of the send-home event 0x77 (its run handler he_RunSendHomeEvent): the due clock is now and
-   homeUntil (+0xb0) is now + the minutes of the Domizil record 0x178; without that record (or without minutes) the
+   sendHome.until (+0xb0) is now + the minutes of the Domizil record 0x178; without that record (or without minutes) the
    event is freed. The port's: a shared kind, made on every machine, where the original's was its user's machine's
    alone */
 
@@ -6002,14 +6002,14 @@ void he_StartSendHomeEvent(HEEVENT *e) {
   e->end = ai_Clock;
   goods = ai_FindUsableGood(ob_UNKENDUNK);
   if (goods != 0 && goods->minutes != 0) {
-    e->homeUntil = ai_Clock;
-    gm_AddTime(&e->homeUntil, 0, goods->minutes, 0);
+    e->sendHome.until = ai_Clock;
+    gm_AddTime(&e->sendHome.until, 0, goods->minutes, 0);
     return;
   }
   he_FreeEvent(e);
 }
-/* 0x54ff20, the run handler of the send-home event 0x77 (its init 0x54fe80): every 30 minutes until homeUntil, each
-   living character standing in the building bldId and sent there (model->bldId) who has a home goes home with a
+/* 0x54ff20, the run handler of the send-home event 0x77 (its init 0x54fe80): every 30 minutes until sendHome.until,
+   each living character standing in the building bldId and sent there (model->bldId) who has a home goes home with a
    chance of one half: its action is cleared (messages 0x47 / 0x4d) and it walks to its home object ("Unkendunk");
    a missing building or a freed event (-1 / -2) frees it. The port's: a shared kind, run in the events' region on
    every machine: its draws from the events' stream, its sends in place */
@@ -6028,7 +6028,7 @@ void he_RunSendHomeEvent(HEEVENT *e) {
   }
   if (e->stage != 0)
     return;
-  bld = gm_FindBuildingById(e->homeBld);
+  bld = gm_FindBuildingById(e->sendHome.building);
   if (bld == 0) {
     he_FreeEvent(e);
     return;
@@ -6036,7 +6036,7 @@ void he_RunSendHomeEvent(HEEVENT *e) {
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].lifeState > 0 && ai_Chars[i].scene != 0 &&
         ai_Chars[i].workplace == bld && ai_Chars[i].residence != 0 &&
-        util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->homeBld) {
+        util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->sendHome.building) {
       c = &ai_Chars[i];
       home = gm_HomeObject(c->residence);
       cm_SendCharClear(c->netId, 0, 0);
@@ -6048,15 +6048,15 @@ void he_RunSendHomeEvent(HEEVENT *e) {
   }
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 0x1e, 0);
-  if (gm_CompareTime(&ai_Clock, &e->homeUntil) == 1)
+  if (gm_CompareTime(&ai_Clock, &e->sendHome.until) == 1)
     he_FreeEvent(e);
 }
 
-/* 0x550070, creates the reaper object ("Sensenmann", in scene 0) of the reaper event: both buildings reaperFrom and
-   reaperTo must have a 3D object with a mesh driver; the first time it stands above reaperFrom's object (its height
-   + 80) turned (y angle) towards the same point above reaperTo's, later at the cached reaperPos / reaperRot; the
-   object's position and angles are cached (reaperPlaced = 1), its flags set and "*sensenmann.baf" played, the clock
-   reaperClock started (the port's: only the first time). 1 = created, 0 = a building or the object missing */
+/* 0x550070, creates the reaper object ("Sensenmann", in scene 0) of the reaper event: both buildings reaper.from and
+   reaper.to must have a 3D object with a mesh driver; the first time it stands above reaper.from's object (its height
+   + 80) turned (y angle) towards the same point above reaper.to's, later at the cached reaper.pos / reaper.rot; the
+   object's position and angles are cached (reaper.placed = 1), its flags set and "*sensenmann.baf" played, the clock
+   reaper.clock started (the port's: only the first time). 1 = created, 0 = a building or the object missing */
 int he_CreateReaper(HEEVENT *e) {
   int scene = d3_CurrentScene;
   AIBLD *bld, *from, *to;
@@ -6066,15 +6066,15 @@ int he_CreateReaper(HEEVENT *e) {
   int placed;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  gm_FindById(&bld, 0, 0, e->reaperFrom);
+  gm_FindById(&bld, 0, 0, e->reaper.from);
   if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
       AI_BLD_VIEW(bld)->object->info->mesh != 0) {
     from = bld;
-    gm_FindById(&bld, 0, 0, e->reaperTo);
+    gm_FindById(&bld, 0, 0, e->reaper.to);
     if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
         AI_BLD_VIEW(bld)->object->info->mesh != 0) {
       to = bld;
-      if (e->reaperPlaced == 0) {
+      if (e->reaper.placed == 0) {
         d3_PointToWorld(AI_BLD_VIEW(from)->object, &AI_BLD_VIEW(from)->object->pos, &pos.v);
         pos.y = pos.y + AI_BLD_VIEW(from)->object->info->mesh->radius + 80.0f;
         d3_PointToWorld(AI_BLD_VIEW(to)->object, &AI_BLD_VIEW(to)->object->pos, &target.v);
@@ -6087,12 +6087,12 @@ int he_CreateReaper(HEEVENT *e) {
         dir.z = target.z - pos.z;
         rot.y = d3_VecAngle2(&d3_ZAxis.v, &dir.v);
       } else {
-        rot.x = e->reaperRot.x;
-        rot.y = e->reaperRot.y;
-        rot.z = e->reaperRot.z;
-        pos.x = e->reaperPos.x;
-        pos.y = e->reaperPos.y;
-        pos.z = e->reaperPos.z;
+        rot.x = e->reaper.rot.x;
+        rot.y = e->reaper.rot.y;
+        rot.z = e->reaper.rot.z;
+        pos.x = e->reaper.pos.x;
+        pos.y = e->reaper.pos.y;
+        pos.z = e->reaper.pos.z;
         d3_PointToWorld(AI_BLD_VIEW(to)->object, &AI_BLD_VIEW(to)->object->pos, &target.v);
         target.y = target.y + AI_BLD_VIEW(to)->object->info->mesh->radius + 80.0f;
         dir.x = target.x - pos.x;
@@ -6102,14 +6102,14 @@ int he_CreateReaper(HEEVENT *e) {
       obj = d3_CreateObject(0, &pos.v, &rot.v, "Sensenmann");
       he_View(e)->reaper = obj;
       if (obj != 0) {
-        placed = e->reaperPlaced;
-        e->reaperPlaced = 1;
-        e->reaperRot.x = obj->rotation.x;
-        e->reaperRot.y = obj->rotation.y;
-        e->reaperRot.z = obj->rotation.z;
-        e->reaperPos.x = obj->pos.x;
-        e->reaperPos.y = obj->pos.y;
-        e->reaperPos.z = obj->pos.z;
+        placed = e->reaper.placed;
+        e->reaper.placed = 1;
+        e->reaper.rot.x = obj->rotation.x;
+        e->reaper.rot.y = obj->rotation.y;
+        e->reaper.rot.z = obj->rotation.z;
+        e->reaper.pos.x = obj->pos.x;
+        e->reaper.pos.y = obj->pos.y;
+        e->reaper.pos.z = obj->pos.z;
         obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
         he_View(e)->reaper->stateFlags |= D3OF_TRANSIENT;
         he_View(e)->reaper->flags &= ~D3OF_INQUAD;
@@ -6118,7 +6118,7 @@ int he_CreateReaper(HEEVENT *e) {
            game's tick and comes with the save, so its next step covers the time since its last one as without the
            load; the original restarted it here, the step after a load moved nothing */
         if (!placed)
-          e->reaperClock = tb_GameTicks;
+          e->reaper.clock = tb_GameTicks;
         d3if_SelectScene(scene, 1);
         return 1;
       } else {
@@ -6131,10 +6131,10 @@ int he_CreateReaper(HEEVENT *e) {
   return 0;
 }
 
-/* 0x550370, one step of the reaper's flight to the building reaperTo (in scene 0): while the object follows a path
-   animation only the clock reaperClock is refreshed; else the target is the point 80 above the ground under
-   reaperTo's object: closer than 45 (horizontally) the flight ends (reaperPlaced = 0, returns 2); otherwise the
-   object moves along the direction by the time since reaperClock times a speed of 0.5 + 0.25 per cm_SpeedLevel,
+/* 0x550370, one step of the reaper's flight to the building reaper.to (in scene 0): while the object follows a path
+   animation only the clock reaper.clock is refreshed; else the target is the point 80 above the ground under
+   reaper.to's object: closer than 45 (horizontally) the flight ends (reaper.placed = 0, returns 2); otherwise the
+   object moves along the direction by the time since reaper.clock times a speed of 0.5 + 0.25 per cm_SpeedLevel,
    rising (0.978 per time unit, with a tenth of the step) while it is less than 80 above the ground there, and its
    position and angles are cached; 1 = flying, 0 = the object or the building missing */
 int he_MoveReaper(HEEVENT *e) {
@@ -6146,11 +6146,11 @@ int he_MoveReaper(HEEVENT *e) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
-    gm_FindById(&bld, 0, 0, e->reaperTo);
+    gm_FindById(&bld, 0, 0, e->reaper.to);
     if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
         AI_BLD_VIEW(bld)->object->info->mesh != 0) {
       if (he_View(e)->reaper->path != 0) {
-        e->reaperClock = tb_GameTicks;
+        e->reaper.clock = tb_GameTicks;
         d3if_SelectScene(scene, 1);
         return 1;
       }
@@ -6176,16 +6176,16 @@ int he_MoveReaper(HEEVENT *e) {
       dir.z = target.z - at.z;
       if (dist < 45.0f) {
         ret = 2;
-        e->reaperPlaced = 0;
+        e->reaper.placed = 0;
       } else {
         D3SM *hm = d3_Scenes_afa5[0].hmap;
         int x, z;
         float h;
 
         ret = 1;
-        step = (float)tb_GameTicks - e->reaperClock;
+        step = (float)tb_GameTicks - e->reaper.clock;
         step = ((float)cm_GetSpeedLevel() * 0.25f + 0.5f) * step;
-        e->reaperClock = tb_GameTicks;
+        e->reaper.clock = tb_GameTicks;
         d3_Normalize(&dir.v);
         dir.x = step * dir.x;
         dir.y = step * dir.y;
@@ -6199,12 +6199,12 @@ int he_MoveReaper(HEEVENT *e) {
           target.x = step * dir.x * 0.1f + at.x;
           target.z = step * dir.z * 0.1f + at.z;
         }
-        e->reaperRot.x = he_View(e)->reaper->rotation.x;
-        e->reaperRot.y = he_View(e)->reaper->rotation.y;
-        e->reaperRot.z = he_View(e)->reaper->rotation.z;
-        e->reaperPos.x = target.x;
-        e->reaperPos.y = target.y;
-        e->reaperPos.z = target.z;
+        e->reaper.rot.x = he_View(e)->reaper->rotation.x;
+        e->reaper.rot.y = he_View(e)->reaper->rotation.y;
+        e->reaper.rot.z = he_View(e)->reaper->rotation.z;
+        e->reaper.pos.x = target.x;
+        e->reaper.pos.y = target.y;
+        e->reaper.pos.z = target.z;
         d3_SetObjectPos(he_View(e)->reaper, &target.v);
       }
       d3if_SelectScene(scene, 1);
@@ -6214,10 +6214,10 @@ int he_MoveReaper(HEEVENT *e) {
   d3if_SelectScene(scene, 1);
   return 0;
 }
-/* 0x5506c0, turns the reaper towards its next target: both the reaper object and the building reaperTo's object
-   need a mesh driver; the target is the point above reaperTo's object (its height + 80), the object's angles are
-   set from the direction to it (d3_VecAngle2 writes them), cached in reaperRot with the reaper's own world
-   position in reaperPos, and reaperPlaced = 1. 1 = done, 0 = an object missing */
+/* 0x5506c0, turns the reaper towards its next target: both the reaper object and the building reaper.to's object
+   need a mesh driver; the target is the point above reaper.to's object (its height + 80), the object's angles are
+   set from the direction to it (d3_VecAngle2 writes them), cached in reaper.rot with the reaper's own world
+   position in reaper.pos, and reaper.placed = 1. 1 = done, 0 = an object missing */
 int he_AimReaper(HEEVENT *e) {
   int scene = d3_CurrentScene;
   AIBLD *bld;
@@ -6225,7 +6225,7 @@ int he_AimReaper(HEEVENT *e) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
-    gm_FindById(&bld, 0, 0, e->reaperTo);
+    gm_FindById(&bld, 0, 0, e->reaper.to);
     if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
         AI_BLD_VIEW(bld)->object->info->mesh != 0) {
       d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &target.v);
@@ -6235,13 +6235,13 @@ int he_AimReaper(HEEVENT *e) {
       dir.y = target.y - at.y;
       dir.z = target.z - at.z;
       d3_VecAngle2(&dir.v, &he_View(e)->reaper->rotation);
-      e->reaperRot.x = he_View(e)->reaper->rotation.x;
-      e->reaperRot.y = he_View(e)->reaper->rotation.y;
-      e->reaperRot.z = he_View(e)->reaper->rotation.z;
-      e->reaperPos.x = at.x;
-      e->reaperPos.y = at.y;
-      e->reaperPos.z = at.z;
-      e->reaperPlaced = 1;
+      e->reaper.rot.x = he_View(e)->reaper->rotation.x;
+      e->reaper.rot.y = he_View(e)->reaper->rotation.y;
+      e->reaper.rot.z = he_View(e)->reaper->rotation.z;
+      e->reaper.pos.x = at.x;
+      e->reaper.pos.y = at.y;
+      e->reaper.pos.z = at.z;
+      e->reaper.placed = 1;
       d3if_SelectScene(scene, 1);
       return 1;
     }
@@ -6250,9 +6250,9 @@ int he_AimReaper(HEEVENT *e) {
   return 0;
 }
 
-/* 0x550850, turns the reaper around towards the building reaperTo once it arrived: both objects need a mesh driver;
+/* 0x550850, turns the reaper around towards the building reaper.to once it arrived: both objects need a mesh driver;
    the angle between the object's forward axis (its z axis in the world) and the direction to the point above
-   reaperTo's object (its height + 80) is added to its y angle, and d3t_PlaceObjectV moves it to its own position
+   reaper.to's object (its height + 80) is added to its y angle, and d3t_PlaceObjectV moves it to its own position
    with those angles over 0x78 (flags 8). 1 = done, 0 = an object missing */
 int he_TurnReaper(HEEVENT *e) {
   int scene = d3_CurrentScene;
@@ -6262,7 +6262,7 @@ int he_TurnReaper(HEEVENT *e) {
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (he_View(e)->reaper != 0 && he_View(e)->reaper->info != 0 && he_View(e)->reaper->info->mesh != 0) {
-    gm_FindById(&bld, 0, 0, e->reaperTo);
+    gm_FindById(&bld, 0, 0, e->reaper.to);
     if (bld != 0 && AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->info != 0 &&
         AI_BLD_VIEW(bld)->object->info->mesh != 0) {
       d3_PointToWorld(AI_BLD_VIEW(bld)->object, &AI_BLD_VIEW(bld)->object->pos, &target.v);
@@ -6291,9 +6291,9 @@ int he_TurnReaper(HEEVENT *e) {
 }
 void ai_PlagueMessageAll(void);
 
-/* 0x5509f0, the allocation handler of the reaper event ("Sensenmann"): due now; from reaperNext it walks the 0x100
-   buildings by reaperStep (mod 0x100) for the next one in use whose kind is in the 64-bit mask 0x1807c4110 (as the
-   plague event, he_RunPlague), notes where the next walk starts, and flies the reaper to it (reaperTo) by creating its
+/* 0x5509f0, the allocation handler of the reaper event ("Sensenmann"): due now; from reaper.next it walks the 0x100
+   buildings by reaper.step (mod 0x100) for the next one in use whose kind is in the 64-bit mask 0x1807c4110 (as the
+   plague event, he_RunPlague), notes where the next walk starts, and flies the reaper to it (reaper.to) by creating its
    object; nothing found or no object: the record is freed (the original read on through the freed record and, with
    none found, the null building). Posted again 15 minutes later */
 void he_StartReaper(HEEVENT *e) {
@@ -6305,7 +6305,7 @@ void he_StartReaper(HEEVENT *e) {
 
   e->end = ai_Clock;
   n = 0x100;
-  k = e->reaperNext;
+  k = e->reaper.next;
   do {
     o = &ai_Buildings[k];
     hi = 0;
@@ -6319,15 +6319,15 @@ void he_StartReaper(HEEVENT *e) {
       break;
     o = 0;
     n--;
-    k = (k + e->reaperStep) % 0x100;
+    k = (k + e->reaper.step) % 0x100;
   } while (n != 0);
-  e->reaperNext = (e->reaperStep + k) % 0x100;
+  e->reaper.next = (e->reaper.step + k) % 0x100;
   if (o == 0) {
     he_FreeEvent(e);
     return;
   }
   txt_Format(text, (intptr_t)"EvtSensenmann: next target = %G", o);
-  e->reaperTo = o->id;
+  e->reaper.to = o->id;
   if (he_CreateReaper(e) == 0) {
     he_FreeEvent(e);
     return;
@@ -6337,8 +6337,8 @@ void he_StartReaper(HEEVENT *e) {
 /* 0x550b60, the run handler of the reaper event ("Sensenmann"): freed (-1 / -2) it deletes the reaper object, stops
    its track and frees the record; it (re)creates the object when there is none (failing: freed) and starts the track
    "cd2\DerSeuchenzug.mp3" once (he_ReaperMusic). Stage 0 flies (he_MoveReaper, again in 2 minutes); arrived, the
-   target becomes reaperFrom and while reaperLeft > 0 the next building of the kind mask is the new target (none:
-   -1), at 0 the reaper turns back to reaperHome; turned (he_TurnReaper) it goes to stage 2 in 15 minutes, else -1.
+   target becomes reaper.from and while reaper.left > 0 the next building of the kind mask is the new target (none:
+   -1), at 0 the reaper turns back to reaper.home; turned (he_TurnReaper) it goes to stage 2 in 15 minutes, else -1.
    Stage 2 aims it (he_AimReaper) and flies on (0), or ends with the plague message to all (-1) */
 void he_RunReaper(HEEVENT *e) {
   char text[0x200];
@@ -6378,13 +6378,13 @@ void he_RunReaper(HEEVENT *e) {
       return;
     }
     if (r == 2) {
-      e->reaperFrom = e->reaperTo;
-      if (e->reaperLeft <= 0) {
-        if (e->reaperLeft == 0) {
-          e->reaperTo = e->reaperHome;
+      e->reaper.from = e->reaper.to;
+      if (e->reaper.left <= 0) {
+        if (e->reaper.left == 0) {
+          e->reaper.to = e->reaper.home;
           if (he_TurnReaper(e) != 0) {
             gm_AddTime(&e->end, 0, 0xf, 0);
-            e->reaperLeft--;
+            e->reaper.left--;
             e->stage = 2;
             return;
           }
@@ -6394,7 +6394,7 @@ void he_RunReaper(HEEVENT *e) {
         return;
       }
       n = 0x100;
-      k = e->reaperNext;
+      k = e->reaper.next;
       do {
         o = &ai_Buildings[k];
         lo = 0;
@@ -6408,16 +6408,16 @@ void he_RunReaper(HEEVENT *e) {
           break;
         o = 0;
         n--;
-        k = (k + e->reaperStep) % 0x100;
+        k = (k + e->reaper.step) % 0x100;
       } while (n != 0);
-      e->reaperNext = (e->reaperStep + k) % 0x100;
+      e->reaper.next = (e->reaper.step + k) % 0x100;
       if (o == 0) {
         e->stage = -1;
         return;
       }
       txt_Format(text, (intptr_t)"EvtSensenmann: next target = %G", o);
-      e->reaperTo = o->id;
-      e->reaperLeft--;
+      e->reaper.to = o->id;
+      e->reaper.left--;
       if (he_TurnReaper(e) != 0) {
         gm_AddTime(&e->end, 0, 0xf, 0);
         e->stage = 2;
@@ -6577,12 +6577,12 @@ void he_StartWalk(HEEVENT *e) {
 
   e->stage = 0;
   for (i = 0; i < 10; i++) {
-    w->walkSlots[i].chr = -1;
-    w->walkSlots[i].target = -1;
-    w->walkSlots[i].stage = 0;
-    w->walkSlots[i].state = 0;
-    w->walkSlots[i].step = 0;
-    w->walkSlots[i].bldIndex = 0;
+    w->walk.slots[i].chr = -1;
+    w->walk.slots[i].target = -1;
+    w->walk.slots[i].stage = 0;
+    w->walk.slots[i].state = 0;
+    w->walk.slots[i].step = 0;
+    w->walk.slots[i].bldIndex = 0;
   }
   e->end = ai_Clock;
   e->end.hour = 0xb;
@@ -6880,7 +6880,7 @@ void he_RunWalk(HEEVENT *e) {
   he_View(e)->exSlot = -1;
   n = 0;
   if (e->end.hour >= 0x11) {
-    s = w->walkSlots;
+    s = w->walk.slots;
     for (i = 10; i != 0; i--) {
       if (he_StepWalkSlot(s) == 2)
         n++;
@@ -6894,15 +6894,15 @@ void he_RunWalk(HEEVENT *e) {
     return;
   }
   for (i = 0; i < 10; i++) {
-    if ((w->walkSlots[i].state & 4) != 0)
-      he_StepWalkSlot(&w->walkSlots[i]);
+    if ((w->walk.slots[i].state & 4) != 0)
+      he_StepWalkSlot(&w->walk.slots[i]);
     else
-      he_StepWalk(&w->walkSlots[i]);
-    if ((w->walkSlots[i].state & 1) != 0)
+      he_StepWalk(&w->walk.slots[i]);
+    if ((w->walk.slots[i].state & 1) != 0)
       n++;
   }
   for (i = 0; i < 10; i++) {
-    r = he_FillWalkSlot(&w->walkSlots[i], n, 0);
+    r = he_FillWalkSlot(&w->walk.slots[i], n, 0);
     he_View(e)->exSlot = r;
     if (r != -1) {
       e->end = ai_Clock;
@@ -6920,8 +6920,8 @@ void he_InitSixGroupEvent(HEEVENT *e) {
   int i;
   int *q;
 
-  gm_Shuffled(6, e->groups);
-  for (q = e->groups, i = 0; i < 6; i++)
+  gm_Shuffled(6, e->riot.groups);
+  for (q = e->riot.groups, i = 0; i < 6; i++)
     *q++ += 1;
   e->end = ai_Clock;
   e->stage = 0xc;
@@ -6948,7 +6948,7 @@ void he_RunSixGroupEvent(HEEVENT *ev) {
   int n, i, k, hit;
 
   if (ev->stage == 0xc) {
-    if (ev->grpMode == 0)
+    if (ev->riot.mode == 0)
       txt_Format(text, TXT_H2_AUFRUHR, ai_Towns[ai_TownSlot].townName);
     else
       txt_Format(text, TXT_H2_AUFSTAND, ai_Towns[ai_TownSlot].townName);
@@ -6964,13 +6964,13 @@ void he_RunSixGroupEvent(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   }
-  col = ev->groups[ev->stage];
+  col = ev->riot.groups[ev->stage];
   n = amt_GetColumnOffices(col, 6, offices);
   for (k = 0; k < n; k++) {
     o = &offices[k];
     p = gm_FindChar(o->holder);
     if (p != 0 && amt_GetKind(o->kind, &kind) != 0) {
-      if (ev->grpMode == 1 && (kind.level == 9 || kind.level == 6) &&
+      if (ev->riot.mode == 1 && (kind.level == 9 || kind.level == 6) &&
           util_Random(3) != 0)
         amt_SendOfficeMessage(o->number, 0, 0, 4, 0xff);
       if (p->kind != AICHAR_CITIZEN) {
@@ -6984,7 +6984,7 @@ void he_RunSixGroupEvent(HEEVENT *ev) {
           }
         }
         if (hit != 0 && AICHAR_IS_HUMAN(p->kind)) {
-          if (ev->grpMode == 0) {
+          if (ev->riot.mode == 0) {
             txt_Format(text, TXT_H2_AUFRUHR + 1, p->id);
             he_Notice(p->netId, -1, text, 1, 0x5fd, "");
           } else {

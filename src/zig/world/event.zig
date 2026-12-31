@@ -158,6 +158,13 @@ pub const Event = extern struct {
             kinds.skill_up => "skill_up",
             kinds.bard => "bard",
             kinds.skill_bonus => "skill_bonus",
+            kinds.population => "population",
+            kinds.effect => "effect",
+            kinds.send_home => "send_home",
+            kinds.reaper => "reaper",
+            kinds.walk => "walk",
+            kinds.riot => "riot",
+            kinds.accident_sim, kinds.inn_sim, kinds.disease_sim => "town_sim",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -270,16 +277,25 @@ pub const kinds = struct {
     pub const apprenticeship = 0x5e;
     pub const university = 0x5f;
     pub const talent_training = 0x60;
+    pub const accident_sim = 0x66;
+    pub const inn_sim = 0x68;
     pub const skill_up = 0x6a;
     pub const bard = 0x6b;
     pub const healing = 0x6c;
+    pub const population = 0x6d;
     pub const new_worker = 0x6e;
     pub const lover = 0x6f;
+    pub const disease_sim = 0x70;
     pub const player_death = 0x71;
     pub const kill = 0x72;
     pub const night_watch = 0x73;
     pub const robbery = 0x75;
+    pub const effect = 0x76;
+    pub const send_home = 0x77;
+    pub const reaper = 0x78;
+    pub const walk = 0x7a;
     pub const title_due = 0x7c;
+    pub const riot = 0x7d;
     pub const skill_bonus = 0x82;
     pub const hint = 0x83;
     pub const tip = 0x84;
@@ -450,6 +466,13 @@ pub const KindData = extern union {
     skill_up: SkillUp,
     bard: Bard,
     skill_bonus: SkillBonus,
+    population: Population,
+    effect: Effect,
+    send_home: SendHome,
+    reaper: Reaper,
+    walk: Walk,
+    riot: Riot,
+    town_sim: TownSim,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1721,4 +1744,117 @@ pub const SkillBonus = extern struct {
     add2: f32,
     /// the hours it lasts
     hours: i32,
+};
+
+/// the town's daily round over its characters: the accidents 0x66, the inn's guests 0x68, the diseases 0x70
+/// (he_person.c he_RunAccidentSim, he_RunInnSim, he_RunDiseaseSim)
+pub const TownSim = extern struct {
+    /// the ai_Chars index the next run starts at
+    cursor: i32,
+    /// the stride through ai_Chars, one of 16 numbers prime to 0x300; 0: not started, the next run picks one and a
+    /// random cursor
+    step: i32,
+    /// the characters visited this round
+    done: i32,
+};
+
+/// the town's newcomers and dead of a round (he_person.c he_RunPopulation)
+pub const Population = extern struct {
+    /// the newcomers and the dead of this round
+    count: i32,
+    /// the chance of the next newcomer or death
+    chance: f32,
+    /// what each failed draw takes off the chance
+    step: f32,
+    /// the netId of the newcomer created, -1 none
+    newcomer: i32,
+};
+
+/// a Domizil good's effect shown on a building (he_person.c he_RunEffectEvent)
+pub const Effect = extern struct {
+    /// the id of the building
+    building: i32,
+    pad04: [4]u8,
+    /// now + the good's duration
+    end: Clock,
+    /// the Domizil good (G9DOMIZIL.id)
+    good: u16,
+};
+
+/// a building's characters sent home (he_person.c he_RunSendHomeEvent)
+pub const SendHome = extern struct {
+    /// the id of the building
+    building: i32,
+    /// now + the duration of the good that sends them
+    until: Clock,
+};
+
+/// three floats of a position or of rotation angles (D3VECTOR's layout)
+pub const Vector = extern struct {
+    pub const c_name = "HEVECTOR";
+
+    x: f32,
+    y: f32,
+    z: f32,
+};
+
+/// the plague's reaper, flying from building to building, each human's display (he_person.c he_RunReaper)
+pub const Reaper = extern struct {
+    /// the id of the building it flies back to once left has run out
+    home: i32,
+    /// the id of the building it starts from
+    from: i32,
+    /// the id of the building it flies to
+    to: i32,
+    /// the ai_Buildings index the search for the next target starts at
+    next: i32,
+    /// the search's step (mod 0x100)
+    step: i32,
+    /// the targets left to visit
+    left: i32,
+    /// 1 once its object was created: pos and rot hold where
+    placed: i32,
+    pad1c: [8]u8,
+    /// the object's position
+    pos: Vector,
+    pad30: [4]u8,
+    /// the object's rotation angles
+    rot: Vector,
+    /// tb_GameTicks at its last placing or move, 0 after a load
+    clock: u32,
+};
+
+/// a character's walk through the town, a slot of the walk event
+pub const WalkSlot = extern struct {
+    pub const c_name = "HEWALKSLOT";
+
+    /// the walking character's netId, -1 free
+    chr: i32,
+    /// the id of the building it walks to
+    target: i32,
+    /// the walk's stage counter
+    stage: u8,
+    /// flags: 1 counted, 4 done, 0x10 played, 0x20 a character with +0x1f0, 0x40 held
+    state: u8,
+    /// the step through ai_Buildings (a random ai_RandomStrides entry)
+    step: u8,
+    /// the ai_Buildings index of the building
+    bld_index: u8,
+    /// the hour the character was held at, 0xff none
+    hold_hour: u8,
+    pad: [3]u8,
+};
+
+/// the town's walkers (he_person.c he_RunWalk)
+pub const Walk = extern struct {
+    slots: [10]WalkSlot,
+};
+
+/// a riot or an uprising: six figure groups in turn (he_person.c he_RunSixGroupEvent)
+pub const Riot = extern struct {
+    /// 0 the riot (AUFRUHR), 1 the uprising (AUFSTAND), which also lets the officials of level 6 / 9 send office
+    /// messages
+    mode: i32,
+    /// the six figure groups, a shuffle of 1 .. 6
+    groups: [6]i32,
 };
