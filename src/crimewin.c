@@ -675,7 +675,7 @@ void ai_PickpocketGangWindow(AIBLD *bld) {
         msg.fromId = bld->id;
         msg.time = ai_Clock;
         msg.arg[10] =
-            msg.to; /* 0x80: the gang's leader (the event's HEEVENT.gangLeader, 0x54 further on) */
+            msg.to; /* 0x80: the gang's leader (the event's HEEVENT.pickpocketGang.leader, 0x54 further on) */
         msg.flags = 1;
         cm_SendLongMessage(&msg);
         snd_PlayFavourComment();

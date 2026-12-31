@@ -175,6 +175,14 @@ pub const Event = extern struct {
             kinds.conversion => "conversion",
             kinds.applicants => "applicants",
             kinds.office_award => "office_award",
+            kinds.random_message => "random_message",
+            kinds.random_journeyman => "random_journeyman",
+            kinds.offspring => "offspring",
+            kinds.pickpocket_gang => "pickpocket_gang",
+            kinds.protection => "protection",
+            kinds.protection_question => "protection_question",
+            kinds.dark_corner => "dark_corner",
+            kinds.fine, kinds.pillory => "punishment",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -275,6 +283,7 @@ pub const kinds = struct {
     pub const burglary = 0x3f;
     pub const building_spying = 0x40;
     pub const courtship = 0x41;
+    pub const random_message = 0x42;
     pub const patrol = 0x43;
     pub const raid = 0x44;
     pub const blackmail = 0x45;
@@ -282,6 +291,7 @@ pub const kinds = struct {
     pub const insult = 0x47;
     pub const ambush = 0x48;
     pub const attack = 0x49;
+    pub const random_journeyman = 0x4a;
     pub const intimidation = 0x4b;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
@@ -298,9 +308,15 @@ pub const kinds = struct {
     pub const mercenary_marauding = 0x58;
     pub const plague = 0x59;
     pub const prevent_escort = 0x5a;
+    pub const fine = 0x5b;
+    pub const pillory = 0x5c;
+    pub const offspring = 0x5d;
     pub const apprenticeship = 0x5e;
     pub const university = 0x5f;
     pub const talent_training = 0x60;
+    pub const pickpocket_gang = 0x61;
+    pub const protection = 0x62;
+    pub const protection_question = 0x63;
     pub const audit = 0x64;
     pub const country_patrol = 0x65;
     pub const accident_sim = 0x66;
@@ -317,6 +333,7 @@ pub const kinds = struct {
     pub const player_death = 0x71;
     pub const kill = 0x72;
     pub const night_watch = 0x73;
+    pub const dark_corner = 0x74;
     pub const robbery = 0x75;
     pub const effect = 0x76;
     pub const send_home = 0x77;
@@ -521,6 +538,14 @@ pub const KindData = extern union {
     conversion: Conversion,
     applicants: Applicants,
     office_award: OfficeAward,
+    random_message: RandomMessage,
+    random_journeyman: RandomJourneyman,
+    offspring: Offspring,
+    pickpocket_gang: PickpocketGang,
+    protection: Protection,
+    protection_question: ProtectionQuestion,
+    dark_corner: DarkCorner,
+    punishment: Punishment,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -2002,4 +2027,102 @@ pub const OfficeAward = extern struct {
     character: i32,
     /// the office kind 0x23 .. 0x25 (the voice and the news by it)
     office: i32,
+};
+
+/// an AI message the random-message event runs (he_person.c he_RunRandomMessage; rmsg.c's callbacks take it)
+pub const RandomMessage = extern struct {
+    pub const c_name = "G14MSG";
+
+    /// the netId of the character it is for
+    id: i32,
+    /// the message type 0 .. 0x44, the table index; its text 0x12e7 + type
+    type: u16,
+};
+
+/// a random journeyman sent to a building (he_person.c he_RunGeselle)
+pub const RandomJourneyman = extern struct {
+    /// the netId of the character the news goes to
+    character: i32,
+    /// the id of the building the journeyman is sent to
+    building: i32,
+    /// the objId of the building's main object: where he goes, the news box's jump target
+    room: i32,
+    /// the text id of the news
+    news: u16,
+    pad0e: [2]u8,
+    /// the netId of the journeyman its hire made, -1 none
+    hired: i32,
+};
+
+/// a couple's offspring on its way (he_person.c he_RunOffspring)
+pub const Offspring = extern struct {
+    /// stage 0: the chance built up run by run; stage 1: the runs waited, to 3
+    progress: f32,
+};
+
+/// a pickpocket gang at work (he_person.c he_RunGang); the members are the record's ids
+pub const PickpocketGang = extern struct {
+    /// the buildings the members are sent to, -1 at the start
+    targets: [6]i32,
+    /// the start; after 0x1e0 minutes the gang is collected
+    start: Clock,
+    /// the member the run handles next
+    next: u8,
+    pad27: u8,
+    /// the netId of the gang's leader
+    leader: i32,
+    /// the members the gang has (ids not -1)
+    members: u8,
+};
+
+/// a protection money collection (he_person.c he_RunProtection); the collector is the event's character
+pub const Protection = extern struct {
+    /// the collector figure's netId
+    collector: i32,
+    /// the victim building's id, whose owner pays
+    victim: i32,
+    /// the protection money
+    amount: i32,
+    /// -1 open, 0 refused, 1 paid, 2 asked a player (the question 0x63)
+    answer: i32,
+    /// the collector's building, which counts the money, -1 none
+    home: i32,
+    /// the room object there the collector goes back to
+    home_room: i32,
+};
+
+/// the question to a player whether he pays protection money (he_person.c he_RunProtectionAsk)
+pub const ProtectionQuestion = extern struct {
+    /// the id of the protection event it answers
+    protection: i32,
+};
+
+/// a robbery from an inn's dark corner (he_person.c he_RunDarkCorner)
+pub const DarkCorner = extern struct {
+    /// the netId of the carrier figure its creation made, -1 none
+    carrier: i32,
+    /// the id of the victim building
+    victim: i32,
+    /// the objId of the inn's workroom the carrier goes to and the news jumps to
+    room: i32,
+    /// the next target building, -1 at the start
+    target: i32,
+    /// the robbery steps left, 5 + random(4) at the start
+    steps: i32,
+    /// the loot level 0 .. 3, 0 at the start
+    loot: i32,
+    /// the walk over the 0x100 buildings: the index it is at, random
+    cursor: i32,
+    /// the walk's step, a random ai_RandomStrides entry
+    step: i32,
+};
+
+/// a trial's punishment in payments: the fine 0x5b and the pillory 0x5c (he_person.c he_RunFinePayment,
+/// he_RunPilloryPunishment)
+pub const Punishment = extern struct {
+    /// the amount of each payment: taken from the character by the fine, the negated income of the pillory's AP
+    /// event
+    amount: i32,
+    /// the payments left, counted down
+    payments_left: i32,
 };

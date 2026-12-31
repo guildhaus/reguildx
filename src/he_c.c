@@ -371,7 +371,7 @@ static int he_WatchCatchesHere(HEDETECT *d) {
   he_SendWatchGuards(d);
   return HE_CAUGHT;
 }
-/* 0x553cc0, 1 unless the building `p` has a protection money event 0x62 that was paid (HEEVENT.protectionVictim is its
+/* 0x553cc0, 1 unless the building `p` has a protection money event 0x62 that was paid (HEEVENT.protection.victim is its
    id and answer 1): only an unprotected building is attacked or robbed; a null building gives 1 */
 
 int he_NoProtectionEvent(AIBLD *p) {
@@ -383,7 +383,7 @@ int he_NoProtectionEvent(AIBLD *p) {
     return 1;
   for (e = he_FindEvent(1, 0, HE_SCHUTZGELD); e != 0; e = he_NextEvent()) {
     pr = e;
-    if (pr->protectionVictim == b->id && pr->protectionAnswer == 1)
+    if (pr->protection.victim == b->id && pr->protection.answer == 1)
       return 0;
   }
   return 1;

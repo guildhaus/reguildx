@@ -4636,7 +4636,7 @@ void ai_CarpenterContact(AIBLD *bld, AIOBJ *room) {
 /* 0x595480, the search window of a building ("HANDEL\HANDEL_SUCHEN", frame texts 0x70f / 0x741, title 0x17fe):
    the goods the building's people can search for (0x1c4 .. 0x1c6; type class 0x20: 0x2af, with level 2 also
    0x2b0; class 0x1f: 0x293 .. 0x295; class 8 or level 1: the first two) as picture buttons, each captioned
-   with the searches running (the search events 0x14 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x17ff,
+   with the searches running (the search events 0x14 of the building, HEEVENT.herbGathering: 1 the text 0x17ff,
    more 0x1800, none the good's name), next to the store's goods list. A click on a good posts the search message
    0x14 (the good, the room object, up to six selected characters) and waits for its slot; no selected
    character gives the text 0x1801. Nothing when the building's character is busy (sv_CheckCharacterFlag) */
@@ -4690,8 +4690,8 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
     searches[i] = 0;
   for (ev = he_FindEvent(2, 0, HE_KRAEUTER_SAMMELN, 3, bld->id); ev != 0; ev = he_NextEvent())
     for (i = 0; i < 3; i++)
-      if (ev->groupGood == goods[i]) {
-        searches[i] += ev->groupSize;
+      if (ev->herbGathering.good == goods[i]) {
+        searches[i] += ev->herbGathering.count;
         break;
       }
   win = d2_OpenForm(0, 0, "HANDEL\\HANDEL_SUCHEN");
@@ -4728,8 +4728,8 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
     for (ev = he_FindEvent(2, 0, HE_KRAEUTER_SAMMELN, 3, bld->id); ev != 0;
          ev = he_NextEvent())
       for (i = 0; i < 3; i++)
-        if (ev->groupGood == goods[i]) {
-          searches[i] += ev->groupSize;
+        if (ev->herbGathering.good == goods[i]) {
+          searches[i] += ev->herbGathering.count;
           break;
         }
     d2_SetForm(win, 2);
@@ -4789,7 +4789,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
 }
 /* 0x595a00, the second search window of a building (as ai_TradeSearchWindow: "HANDEL\HANDEL_SUCHEN", frame
    texts 0x70f / 0x741, title 0x1806): always the three goods 0x1c1 .. 0x1c3 as picture buttons, captioned with
-   the searches running (the search events 0x15 of the building, HEEVENT.groupSize / groupGood: 1 the text 0x1807, more
+   the searches running (the search events 0x15 of the building, HEEVENT.animalHunt: 1 the text 0x1807, more
    0x1808, none the good's name). A click on a good posts the search message 0x15 (AIMSG.goodsOrder's count and good,
    the room object in arg[2] where 0x14 has it in arg[1], up to six selected characters) and waits for its slot; no
    selected character gives the text 0x1801. Nothing when the building's character is busy (sv_CheckCharacterFlag) */
@@ -4821,8 +4821,8 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
     searches[i] = 0;
   for (ev = he_FindEvent(2, 0, HE_GETIER_FANGEN, 3, bld->id); ev != 0; ev = he_NextEvent())
     for (i = 0; i < 3; i++)
-      if (ev->groupGood == goods[i]) {
-        searches[i] += ev->groupSize;
+      if (ev->animalHunt.good == goods[i]) {
+        searches[i] += ev->animalHunt.count;
         break;
       }
   win = d2_OpenForm(0, 0, "HANDEL\\HANDEL_SUCHEN");
@@ -4859,8 +4859,8 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
     for (ev = he_FindEvent(2, 0, HE_GETIER_FANGEN, 3, bld->id); ev != 0;
          ev = he_NextEvent())
       for (i = 0; i < 3; i++)
-        if (ev->groupGood == goods[i]) {
-          searches[i] += ev->groupSize;
+        if (ev->animalHunt.good == goods[i]) {
+          searches[i] += ev->animalHunt.count;
           break;
         }
     d2_SetForm(win, 2);

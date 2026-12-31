@@ -1165,6 +1165,39 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(officeAward.character);
     HE_TAKE(officeAward.office);
     break;
+  case HE_RANDOM_EVENT:
+    ev->randomMessage.id = msg->aiMsg.chr;
+    ev->randomMessage.type = msg->aiMsg.type;
+    break;
+  case HE_RANDOM_GESELLE:
+    ev->randomJourneyman.character = msg->freeBuilding.chr;
+    ev->randomJourneyman.building = msg->freeBuilding.bld;
+    ev->randomJourneyman.room = msg->freeBuilding.obj;
+    ev->randomJourneyman.news = msg->freeBuilding.textId;
+    break;
+  case HE_GELDSTRAFE:
+  case HE_PRANGER:
+    HE_TAKE(punishment.amount);
+    HE_TAKE(punishment.paymentsLeft);
+    break;
+  case HE_NACHWUCHS:
+    break;
+  case HE_TASCHENDIEB:
+    HE_TAKE(pickpocketGang.leader);
+    break;
+  case HE_SCHUTZGELD:
+    HE_TAKE(protection.collector);
+    HE_TAKE(protection.victim);
+    HE_TAKE(protection.home);
+    HE_TAKE(protection.homeRoom);
+    break;
+  case HE_SCHUTZGELD_MSG:
+    HE_TAKE(protectionQuestion.protection);
+    break;
+  case HE_DUNKLE_ECKE:
+    HE_TAKE(darkCorner.victim);
+    HE_TAKE(darkCorner.room);
+    break;
   case HE_TALENT_BONUS:
     ev->skillBonus.skill1 = msg->skillBonus.skill1;
     ev->skillBonus.skill2 = msg->skillBonus.skill2;
@@ -2072,7 +2105,7 @@ static void he_ShareLoadedDeed(HEEVENT *e) {
     break;
   case HE_DUNKLE_ECKE:
     if (e->stage == 0)
-      e->darkCornerCarrier = -1;
+      e->darkCorner.carrier = -1;
     break;
   }
 }

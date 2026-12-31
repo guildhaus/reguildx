@@ -3220,7 +3220,7 @@ int ls_FixupAfterLoad(void) {
       j->wordcc = 0;
     } else if (j->kind == HE_KRAEUTER_SAMMELN) {
       sv_CountGroupMembers(j);
-      j->groupSize = (unsigned char)(j->rank1Count + j->rank2Count);
+      j->herbGathering.count = (unsigned char)(j->rank1Count + j->rank2Count);
     }
   }
   d3if_SelectScene(saved, 0);

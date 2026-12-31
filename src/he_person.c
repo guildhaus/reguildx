@@ -1550,13 +1550,13 @@ void he_AllocRandomMessage(HEEVENT *e) {
   e->end.min = util_Random(0x3b);
   e->end.sec = 0;
 }
-/* 0x545640, the run handler of the random-message event 0x42: runs the message it wraps (a G14MSG at 0xac) unless
-   the event is cancelled (stage -2), then frees the event record */
+/* 0x545640, the run handler of the random-message event 0x42: runs the message it wraps (HEEVENT.randomMessage at
+   0xac) unless the event is cancelled (stage -2), then frees the event record */
 void he_RunRandomMessage(HEEVENT *e) {
 
   /* the port's: a human who left the game gets no more of his own events (he.c he_MakeHumanEvents) */
   if (e->stage != -2 && e->charId != AI_NO_CHAR && !ai_HumanLeft(&ai_Chars[e->charId]))
-    ai_RunMessage(&e->msg);
+    ai_RunMessage(&e->randomMessage);
   he_FreeEvent(e);
 }
 /* 0x545670, a Ghidra miss (disassembled): the alloc handler of the patrol event 0x43, once it is started (opts bit
@@ -2536,8 +2536,9 @@ void he_RunInsult(HEEVENT *e) {
   }
 }
 /* 0x547ee0, the alloc handler of the "RndGeselle" (a random journeyman) event 0x4a (its run handler he_RunGeselle):
-   the building g->geselleBldId must exist (else the event is freed); the journeyman of the building's kind record
-   byte at +0x22f (0x24d bytes per kind, ai_BTypesPtr) is hired (cm_SendHire); the clock is six units ahead.
+   the building g->randomJourneyman.building must exist (else the event is freed); the journeyman of the building's
+   kind record byte at +0x22f (0x24d bytes per kind, ai_BTypesPtr) is hired (cm_SendHire); the clock is six units
+   ahead.
    The port's: the hire applies in place in the events' region (a shared kind), so its character is known at once */
 
 void he_AllocGeselle(HEEVENT *e) {
@@ -2547,7 +2548,7 @@ void he_AllocGeselle(HEEVENT *e) {
   AICHAR *c;
   int slot;
 
-  gm_FindById(&b, 0, 0, g->geselleBldId);
+  gm_FindById(&b, 0, 0, g->randomJourneyman.building);
   if (b == 0) {
     he_FreeEvent(e);
     return;
@@ -2555,7 +2556,7 @@ void he_AllocGeselle(HEEVENT *e) {
   t = &ai_BTypesPtr[b->type];
   slot = cm_SendHire(b, AICHAR_WORKER, t->journeymanKind, 0);
   c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
-  g->geselleHired = c != 0 ? (int)c->netId : -1;
+  g->randomJourneyman.hired = c != 0 ? (int)c->netId : -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 6, 0);
 }
@@ -2576,21 +2577,21 @@ void he_RunGeselle(HEEVENT *e) {
 
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 4, 0);
-  gm_FindById(&bld, 0, 0, e->geselleBldId);
-  gm_FindById(0, 0, &chr, e->geselleChrId);
+  gm_FindById(&bld, 0, 0, e->randomJourneyman.building);
+  gm_FindById(0, 0, &chr, e->randomJourneyman.character);
   if (e->stage == -2 || bld == 0) {
     he_FreeEvent(e);
     return;
   }
   if (e->stage == 0) {
-    c = e->geselleHired != -1 ? gm_FindChar(e->geselleHired) : 0;
+    c = e->randomJourneyman.hired != -1 ? gm_FindChar(e->randomJourneyman.hired) : 0;
     if (c != 0) {
       title = (c->sex ? 0x230 : 0x20d) + (unsigned char)c->staffKind;
-      cm_SendChrGotoBuilding(c->netId, e->geselleBldId, e->geselleBldArg, 0, 0,
+      cm_SendChrGotoBuilding(c->netId, e->randomJourneyman.building, e->randomJourneyman.room, 0, 0,
                              "RndGeselle");
-      txt_Format(text, e->geselleNewsId, c->id, title, bld);
-      he_NoticeQuickjump(e->geselleChrId, e->geselleChrId, text, 0, 0x5ec, e->geselleBldId, e->geselleBldArg, 0,
-                         "_NACHRICHTEN_HS_00");
+      txt_Format(text, e->randomJourneyman.news, c->id, title, bld);
+      he_NoticeQuickjump(e->randomJourneyman.character, e->randomJourneyman.character, text, 0, 0x5ec,
+                         e->randomJourneyman.building, e->randomJourneyman.room, 0, "_NACHRICHTEN_HS_00");
     }
     he_FreeEvent(e);
   }
@@ -3063,9 +3064,9 @@ void he_RunFinePayment(HEEVENT *e) {
       if (st != 0)
         return;
       cm_SendMoveGoods(-1, ai_Chars[e->charId].netId, ai_TownSlot,
-                       e->punishAmount);
-      e->punishPaymentsLeft = e->punishPaymentsLeft - 1;
-      if (e->punishPaymentsLeft != 0) {
+                       e->punishment.amount);
+      e->punishment.paymentsLeft = e->punishment.paymentsLeft - 1;
+      if (e->punishment.paymentsLeft != 0) {
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0x18, 0, 0);
         return;
@@ -3087,9 +3088,9 @@ void he_RunPilloryPunishment(HEEVENT *e) {
     if (st >= 0) {
       if (st != 0)
         return;
-      he_AddApEvent(e->charId, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishAmount, 0);
-      e->punishPaymentsLeft = e->punishPaymentsLeft - 1;
-      if (e->punishPaymentsLeft != 0) {
+      he_AddApEvent(e->charId, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishment.amount, 0);
+      e->punishment.paymentsLeft = e->punishment.paymentsLeft - 1;
+      if (e->punishment.paymentsLeft != 0) {
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0x18, 0, 0);
         return;
@@ -3105,7 +3106,7 @@ void he_AllocOffspring(HEEVENT *e) {
   HEEVENT *s = e;
 
   e->stage = 0;
-  s->offspringProgress = 0;
+  s->offspring.progress = 0;
 }
 /* 0x549120, a Ghidra miss (disassembled): the run handler of the offspring event 0x5d: frees it when the character or
    its partner (relatives[0]) is dead or at stage -2. Stage 0 counts the living children (relatives[3..7]); with all
@@ -3130,7 +3131,7 @@ void he_RunOffspring(HEEVENT *e) {
   }
   if (e->stage != 0) {
     if (e->stage == 1) {
-      if (s->offspringProgress >= 3.0) {
+      if (s->offspring.progress >= 3.0) {
         if (c->kind == AICHAR_PLAYER) {
           CMPARTY party;
 
@@ -3146,7 +3147,7 @@ void he_RunOffspring(HEEVENT *e) {
           gm_AddTime(&party.time, 0, 0x1e, 0);
           cm_SendNewParty(&party);
         }
-        s->offspringProgress = 0;
+        s->offspring.progress = 0;
         if (c->residence != 0)
           home = c->residence->id;
         if (c->sex == 0)
@@ -3156,7 +3157,7 @@ void he_RunOffspring(HEEVENT *e) {
         e->stage = 0;
         e->end.year += util_Random(8) + 1;
       } else {
-        s->offspringProgress += 1.0;
+        s->offspring.progress += 1.0;
         e->end.year++;
       }
     }
@@ -3172,13 +3173,13 @@ void he_RunOffspring(HEEVENT *e) {
     }
     f = (5.0f - n) * 0.2f;
     f = f * f;
-    odds = f * s->offspringProgress;
+    odds = f * s->offspring.progress;
     if (util_RandomF() + (1.0f - f) < odds) {
       e->stage = 1;
       e->end.year++;
-      s->offspringProgress = 0;
+      s->offspring.progress = 0;
     } else
-      s->offspringProgress += f * 0.1;
+      s->offspring.progress += f * 0.1;
   }
 }
 /* 0x5493a0, the alloc handler of the apprenticeship (type 0x5e, the run handler 0x549430): it looks for another
@@ -3736,21 +3737,21 @@ void he_StartGang(HEEVENT *e) {
   int *id;
   int i;
 
-  g->gangMembers = 0;
+  g->pickpocketGang.members = 0;
   id = e->ids;
   for (i = 6; i != 0; i--) {
     if (*id++ != -1)
-      g->gangMembers++;
+      g->pickpocketGang.members++;
   }
-  if (g->gangMembers == 0) {
+  if (g->pickpocketGang.members == 0) {
     he_FreeEvent(e);
     return;
   }
-  for (i = 0; i < (int)(sizeof(g->gangTargets) / sizeof(g->gangTargets[0]));
+  for (i = 0; i < (int)(sizeof(g->pickpocketGang.targets) / sizeof(g->pickpocketGang.targets[0]));
        i++)
-    g->gangTargets[i] = -1;
-  g->gangNext = 0;
-  g->gangStart = ai_Clock;
+    g->pickpocketGang.targets[i] = -1;
+  g->pickpocketGang.next = 0;
+  g->pickpocketGang.start = ai_Clock;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 2, 0);
 }
@@ -3784,10 +3785,10 @@ void he_RunGang(HEEVENT *e) {
   } pick;
   char text[0x400];
 
-  dt = gm_MinutesBetween(&g->gangStart, &ai_Clock);
+  dt = gm_MinutesBetween(&g->pickpocketGang.start, &ai_Clock);
   idx = 0;
   member = 0;
-  leader = gm_FindChar(g->gangLeader);
+  leader = gm_FindChar(g->pickpocketGang.leader);
   s = gm_BuildQuery(1, 1, e->fromId);
   if (s != 0 && s->owner != 0xffff)
     leader = &ai_Chars[s->owner];
@@ -3796,14 +3797,14 @@ void he_RunGang(HEEVENT *e) {
   } else {
     member = 0;
     for (;;) {
-      if (g->gangNext < 6) {
-        member = gm_FindChar(e->ids[g->gangNext]);
-        idx = g->gangNext;
-        g->gangNext++;
+      if (g->pickpocketGang.next < 6) {
+        member = gm_FindChar(e->ids[g->pickpocketGang.next]);
+        idx = g->pickpocketGang.next;
+        g->pickpocketGang.next++;
         if (member == 0)
           continue;
       } else if (member == 0) {
-        g->gangNext = 0;
+        g->pickpocketGang.next = 0;
         return;
       }
       break;
@@ -3811,13 +3812,13 @@ void he_RunGang(HEEVENT *e) {
     e->stage = dt > 0x1e0;
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 6, 0);
-    g->gangNext = g->gangNext % 6;
+    g->pickpocketGang.next = g->pickpocketGang.next % 6;
   }
   switch (e->stage) {
   case 0:
     if (member == 0 || member->scene->actions != 0)
       return;
-    b = gm_BuildQuery(1, 1, g->gangTargets[idx]);
+    b = gm_BuildQuery(1, 1, g->pickpocketGang.targets[idx]);
     n = 0;
     pick.kinds[0] = gt_MARKTPLATZ;
     pick.kinds[1] = gt_GELDLEIHE;
@@ -3829,7 +3830,7 @@ void he_RunGang(HEEVENT *e) {
       lvl = (int)(member->skills[AI_SKILL_STEALTH] * (1.0f / 42.0f) + 1.0f);
       loot = (util_Random((lvl + 1) * lvl) + lvl * 2) * 2;
       v = gm_PlayerFactor(loot, ai_TownSlot);
-      if (g->gangMembers != 0) {
+      if (g->pickpocketGang.members != 0) {
         victim = 0;
         tries = 0x20;
         do {
@@ -3843,7 +3844,7 @@ void he_RunGang(HEEVENT *e) {
               victim = 0;
           }
         } while (victim == 0 && tries != 0);
-        g->gangMembers--;
+        g->pickpocketGang.members--;
         if (victim != 0) {
           diff = victim->skills[AI_SKILL_STEALTH] - member->skills[AI_SKILL_STEALTH];
           if (diff > util_Random(0x7e)) {
@@ -3880,7 +3881,7 @@ void he_RunGang(HEEVENT *e) {
     he_ErrandJoin(e, member);
     cm_SendChrStop(member->netId);
     cm_SendChrGotoBuilding(member->netId, o->id, -1, 0, 1, "Taschendieb");
-    g->gangTargets[idx] = o->id;
+    g->pickpocketGang.targets[idx] = o->id;
     return;
   case 1:
     s = gm_BuildQuery(1, 1, e->fromId);
@@ -3934,9 +3935,9 @@ void he_AllocProtectionAsk(HEEVENT *e) {
 }
 /* the protection money event the question 0x63 e answers and its victim building, both or 0 */
 static HEEVENT *he_ProtectionAsked(HEEVENT *e, AIBLD **b) {
-  HEEVENT *p = he_EventById(e->protectionAskEvent);
+  HEEVENT *p = he_EventById(e->protectionQuestion.protection);
 
-  *b = p != 0 ? gm_FindBuildingById(p->protectionVictim) : 0;
+  *b = p != 0 ? gm_FindBuildingById(p->protection.victim) : 0;
   return *b != 0 ? p : 0;
 }
 /* the window of the question 0x63 (he.h HEWINDOW): the news 0x1a8c with the collector, the amount and the
@@ -3953,10 +3954,10 @@ static void he_ProtectionAskWindow(HEEVENT *e) {
   d2_SetForm(he_View(e)->slot->win, 0);
   switch (ls_GetLanguage()) {
   case 0:
-    io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->charId, p->protectionAmount, b);
+    io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->charId, p->protection.amount, b);
     break;
   case 1:
-    io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->charId, b, p->protectionAmount);
+    io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->charId, b, p->protection.amount);
     break;
   }
   snd_QueueVoice(-7, 0, "_NACHRICHTEN_HS_34", 0, 0);
@@ -3990,8 +3991,8 @@ void he_RunProtectionAsk(HEEVENT *e) {
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
-    if (p->stage == HE_PROTECTION_ASKED && p->protectionAnswer == HE_PROTECTION_ASKED_PLAYER) {
-      p->protectionAnswer = e->stage == HE_QUESTION_ANSWERED + HE_ANSWER_YES;
+    if (p->stage == HE_PROTECTION_ASKED && p->protection.answer == HE_PROTECTION_ASKED_PLAYER) {
+      p->protection.answer = e->stage == HE_QUESTION_ANSWERED + HE_ANSWER_YES;
       p->end = ai_Clock;
     }
     break;
@@ -4007,7 +4008,7 @@ void he_StartProtection(HEEVENT *e) {
   HEEVENT *p = e;
 
   he_View(e)->exSlot = -1;
-  p->protectionAnswer = -1;
+  p->protection.answer = -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 2, 0);
   e->stage = 1;
@@ -4033,8 +4034,8 @@ void he_RunProtection(HEEVENT *e) {
   int owner;
   char text[0x200];
 
-  b = gm_BuildQuery(1, 1, e->protectionVictim);
-  c = gm_FindChar(e->protectionCollector);
+  b = gm_BuildQuery(1, 1, e->protection.victim);
+  c = gm_FindChar(e->protection.collector);
   if (e->stage == -1 || e->stage == -2) {
     if (b != 0)
       cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, 0, AIBLD_FL_PROTECTED);
@@ -4071,7 +4072,7 @@ void he_RunProtection(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
-    e->protectionAmount = (int)((float)gm_EquipmentValue(b, 100) * 0.065f);
+    e->protection.amount = (int)((float)gm_EquipmentValue(b, 100) * 0.065f);
     owner = b->owner;
     if (AICHAR_IS_HUMAN(ai_Chars[owner].kind)) {
       AIMSG msg;
@@ -4087,7 +4088,7 @@ void he_RunProtection(HEEVENT *e) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 3, 0, 0);
       e->stage = 3;
-      e->protectionAnswer = 2;
+      e->protection.answer = 2;
       he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
@@ -4095,23 +4096,23 @@ void he_RunProtection(HEEVENT *e) {
     gm_AddTime(&e->end, 0, util_Random(0x10) + 2, 0);
     e->stage = 3;
     if ((b->marks & AIBLD_FL_PROTECTED) != 0)
-      e->protectionAnswer = 2;
+      e->protection.answer = 2;
     else if (ai_Chars[b->owner].currentDesire != 0xb &&
              !(ai_Chars[b->owner].desires[AI_DESIRE_SICHERHEIT].value * 0.001f > util_RandomF()))
-      e->protectionAnswer = util_Random(2);
+      e->protection.answer = util_Random(2);
     else
-      e->protectionAnswer = 1;
+      e->protection.answer = 1;
     he_View(e)->exSlot = cm_SendExSetHE(3, e);
     return;
   case 3:
-    if (e->protectionAnswer == 1) {
+    if (e->protection.answer == 1) {
       cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_PROTECTED, 0);
       cm_SendMoveGoodsUnchecked(ai_Chars[e->charId].netId,
                                 ai_Chars[b->owner].netId, 0,
-                                e->protectionAmount);
-      if (e->protectionHome != -1) {
-        home = gm_BuildQuery(1, 1, e->protectionHome);
-        cm_SendRoundIncome(home, e->protectionAmount); /* the port's: on every machine (cm.c) */
+                                e->protection.amount);
+      if (e->protection.home != -1) {
+        home = gm_BuildQuery(1, 1, e->protection.home);
+        cm_SendRoundIncome(home, e->protection.amount); /* the port's: on every machine (cm.c) */
       }
       e->end = ai_Clock;
       e->start = ai_Clock;
@@ -4119,11 +4120,11 @@ void he_RunProtection(HEEVENT *e) {
       e->stage = 4;
       he_View(e)->exSlot = cm_SendExSetHE(4, e);
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 1, b->owner, b,
-                 e->protectionAmount);
+                 e->protection.amount);
       he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_84");
       return;
     }
-    if (e->protectionAnswer == 0) {
+    if (e->protection.answer == 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 4;
@@ -4140,14 +4141,14 @@ void he_RunProtection(HEEVENT *e) {
     he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_85");
     return;
   case 4:
-    if (e->protectionAnswer == 1) {
+    if (e->protection.answer == 1) {
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 4, b);
       he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5f3, (char *)0);
       he_Notice(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0, 0x5f3, (char *)0);
     }
     he_ErrandMoveOut(e, c);
     cm_SendChrStop(c->netId);
-    cm_SendChrGotoBuilding(c->netId, e->protectionHome, e->protectionHomeRoom,
+    cm_SendChrGotoBuilding(c->netId, e->protection.home, e->protection.homeRoom,
                            0, 0, "Schutzgeld");
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -5587,22 +5588,22 @@ void he_StartDarkCorner(HEEVENT *e) {
   AICHAR *c;
   int slot;
 
-  d->darkCornerCarrier = -1;
-  d->darkCornerCursor = util_Random(0x100);
-  d->darkCornerStep = ai_RandomStrides[util_Random(0x10)];
-  d->darkCornerSteps = util_Random(4) + 5;
-  d->darkCornerLoot = 0;
-  d->darkCornerTarget = -1;
+  d->darkCorner.carrier = -1;
+  d->darkCorner.cursor = util_Random(0x100);
+  d->darkCorner.step = ai_RandomStrides[util_Random(0x10)];
+  d->darkCorner.steps = util_Random(4) + 5;
+  d->darkCorner.loot = 0;
+  d->darkCorner.target = -1;
   e->end = ai_Clock;
   e->start = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   for (o = he_FindEvent(1, 0, HE_DUNKLE_ECKE); o != 0; o = he_NextEvent()) {
-    if (o->id != e->id && o->darkCornerVictim == d->darkCornerVictim) {
+    if (o->id != e->id && o->darkCorner.victim == d->darkCorner.victim) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
   }
-  gm_FindById(&bld, 0, 0, d->darkCornerVictim);
+  gm_FindById(&bld, 0, 0, d->darkCorner.victim);
   if (bld == 0 || (jt = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_DUNKLE_ECKE)) == 0) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
@@ -5621,7 +5622,7 @@ void he_StartDarkCorner(HEEVENT *e) {
   cm_EndGroup("Dunkle Ecke");
   c = slot != -1 ? (AICHAR *)cm_GetSlotValue(slot) : 0;
   if (c != 0)
-    d->darkCornerCarrier = c->netId;
+    d->darkCorner.carrier = c->netId;
 }
 
 /* the port's: the open crimes of others since the robbery's start (state 1, not the victim owner's) the dark corner
@@ -5673,7 +5674,7 @@ void he_RunDarkCorner(HEEVENT *e) {
   float skill;
 
   if (e->stage == -1 || e->stage == -2) {
-    c = gm_FindChar(d->darkCornerCarrier);
+    c = gm_FindChar(d->darkCorner.carrier);
     if (c != 0) {
       cm_SendChrStop(c->netId);
       cm_SendKillCharacter(c->netId, 1);
@@ -5683,7 +5684,7 @@ void he_RunDarkCorner(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    if (gm_FindChar(d->darkCornerCarrier) != 0) {
+    if (gm_FindChar(d->darkCorner.carrier) != 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(1, e);
       return;
@@ -5692,7 +5693,7 @@ void he_RunDarkCorner(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(4, e);
     return;
   case 1:
-    idx = d->darkCornerCursor;
+    idx = d->darkCorner.cursor;
     n = 0x100;
     do {
       bld = &ai_Buildings[idx];
@@ -5704,25 +5705,25 @@ void he_RunDarkCorner(HEEVENT *e) {
       else
         lo = 1 << (unsigned char)bt->kind;
       if (((lo & 0xa7fcc3a6) != 0 || (hi & 1) != 0) &&
-          bld->id != d->darkCornerVictim)
+          bld->id != d->darkCorner.victim)
         break;
       bld = 0;
       n--;
-      idx = (idx + d->darkCornerStep) % 0x100;
+      idx = (idx + d->darkCorner.step) % 0x100;
     } while (n != 0);
-    d->darkCornerCursor = (d->darkCornerStep + idx) % 0x100;
+    d->darkCorner.cursor = (d->darkCorner.step + idx) % 0x100;
     if (bld == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
     txt_Format(text, (intptr_t)"Dunkle Ecke: next target = %G", bld);
-    c = gm_FindChar(d->darkCornerCarrier);
+    c = gm_FindChar(d->darkCorner.carrier);
     if (c != 0) {
       cm_SendChrStop(c->netId);
       cm_SendChrGotoBuilding(c->netId, bld->id, -1, 0, 1, "Dunkle Ecke");
       gm_AddTime(&e->end, 0, 5, 0);
-      d->darkCornerTarget = bld->id;
+      d->darkCorner.target = bld->id;
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
@@ -5730,13 +5731,13 @@ void he_RunDarkCorner(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 2:
-    gm_FindById(&bld, 0, 0, d->darkCornerTarget);
+    gm_FindById(&bld, 0, 0, d->darkCorner.target);
     gm_AddTime(&e->end, 0, 5, 0);
     if (bld == 0) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    c = gm_FindChar(d->darkCornerCarrier);
+    c = gm_FindChar(d->darkCorner.carrier);
     if (c == 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
@@ -5748,22 +5749,22 @@ void he_RunDarkCorner(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
       return;
     }
-    d->darkCornerSteps--;
+    d->darkCorner.steps--;
     skill = bld->owner != 0xffff ? gm_GetSkill(&ai_Chars[bld->owner], 2) : 0.0f;
-    if (d->darkCornerLoot < 1)
-      d->darkCornerLoot++;
+    if (d->darkCorner.loot < 1)
+      d->darkCorner.loot++;
     else
-      d->darkCornerLoot += util_RandomF() * 0.5f < skill ? 1 : 0;
-    if (d->darkCornerLoot > 2)
-      d->darkCornerSteps = 0;
-    gm_FindById(&bld, 0, 0, d->darkCornerVictim);
+      d->darkCorner.loot += util_RandomF() * 0.5f < skill ? 1 : 0;
+    if (d->darkCorner.loot > 2)
+      d->darkCorner.steps = 0;
+    gm_FindById(&bld, 0, 0, d->darkCorner.victim);
     if (bld == 0 || bld->owner == 0xffff) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    if (d->darkCornerSteps <= 0) {
+    if (d->darkCorner.steps <= 0) {
       cm_SendChrStop(c->netId);
-      cm_SendChrGotoBuilding(c->netId, bld->id, d->darkCornerRoom, 0, 0,
+      cm_SendChrGotoBuilding(c->netId, bld->id, d->darkCorner.room, 0, 0,
                              "Dunkle Ecke");
       he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
@@ -5772,25 +5773,25 @@ void he_RunDarkCorner(HEEVENT *e) {
     return;
   case 3:
     gm_AddTime(&e->end, 0, 5, 0);
-    gm_FindById(&bld, 0, 0, d->darkCornerVictim);
+    gm_FindById(&bld, 0, 0, d->darkCorner.victim);
     if (bld == 0 || bld->owner == 0xffff) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    c = gm_FindChar(d->darkCornerCarrier);
+    c = gm_FindChar(d->darkCorner.carrier);
     if (c != 0 && sv_IsAtDoor(c, bld) == 0) {
       e->stage = 3;
       gm_AddTime(&e->end, 0, 5, 0);
       he_View(e)->exSlot = cm_SendExSetHE(3, e);
       return;
     }
-    d->darkCornerLoot = MAX(MIN(d->darkCornerLoot, 3), 0);
-    if (d->darkCornerLoot != 0) {
+    d->darkCorner.loot = MAX(MIN(d->darkCorner.loot, 3), 0);
+    if (d->darkCorner.loot != 0) {
       loot[0] = -1;
       loot[1] = -1;
       loot[2] = -1;
-      i = he_DarkCornerProofs(e, bld, d->darkCornerLoot, loot);
-      d->darkCornerLoot = i;
+      i = he_DarkCornerProofs(e, bld, d->darkCorner.loot, loot);
+      d->darkCorner.loot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
       jt = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_DUNKLE_ECKE);
@@ -5802,32 +5803,32 @@ void he_RunDarkCorner(HEEVENT *e) {
         cm_SendFieldDeltas();
       }
     }
-    if (d->darkCornerLoot != 0) {
+    if (d->darkCorner.loot != 0) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCorner.room, 0, "");
     } else {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCorner.room, 0, "");
     }
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     break;
   case 4:
-    gm_FindById(&bld, 0, 0, d->darkCornerVictim);
+    gm_FindById(&bld, 0, 0, d->darkCorner.victim);
     if (bld == 0 || bld->owner == 0xffff) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    d->darkCornerLoot = 0;
+    d->darkCorner.loot = 0;
     for (k = 3; k != 0; k--) {
       float s = gm_GetSkill(&ai_Chars[bld->owner], 2);
-      d->darkCornerLoot += util_RandomF() * 0.66f < s ? 1 : 0;
+      d->darkCorner.loot += util_RandomF() * 0.66f < s ? 1 : 0;
     }
-    if (d->darkCornerLoot != 0) {
+    if (d->darkCorner.loot != 0) {
       loot[0] = -1;
       loot[1] = -1;
       loot[2] = -1;
-      i = he_DarkCornerProofs(e, bld, d->darkCornerLoot, loot);
-      d->darkCornerLoot = i;
+      i = he_DarkCornerProofs(e, bld, d->darkCorner.loot, loot);
+      d->darkCorner.loot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
       jt = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_DUNKLE_ECKE);
@@ -5839,12 +5840,12 @@ void he_RunDarkCorner(HEEVENT *e) {
         cm_SendFieldDeltas();
       }
     }
-    if (d->darkCornerLoot != 0) {
+    if (d->darkCorner.loot != 0) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCorner.room, 0, "");
     } else {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
-      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerRoom, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCorner.room, 0, "");
     }
     e->end = ai_Clock;
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);

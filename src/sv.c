@@ -4047,7 +4047,7 @@ void sv_RefreshPanel(void) {
             prog = (float)gm_MinutesBetween(&j->start, &ai_Clock) / total;
         }
       } else if (kind == HE_TASCHENDIEB) {
-        from = &j->gangStart;
+        from = &j->pickpocketGang.start;
         t = *from;
         gm_AddTime(&t, 8, 0, 0);
         total = (float)gm_MinutesBetween(from, &t);
