@@ -4053,9 +4053,48 @@ enum {
   CM_DEATH_OVER,    /* a single player game ends */
   CM_DEATH_FORFEIT  /* the estate is forfeited, the person starts anew */
 };
-/* the forfeit's announcement for its party's cutscene, made on every machine by cm_ResolveDeath */
-static char cm_EstateText[0x1fb8];
-static int cm_EstateParty = -1;
+/* the bytes gm_ForfeitEstate may write its announcement into, the original's buffer */
+#define CM_ESTATE_TEXT 0x1fb8
+/* the forfeits' announcements for their parties' cutscenes, made on every machine by cm_OpenDeath, by the party's
+   record: deaths opened at once each keep their own.
+   @original cm_RunDeath (0x4e1250) forfeited in its cutscene, so its text was the cutscene's own */
+static struct {
+  int party;
+  char *text;
+} cm_Estates[CM_PARTY_RECORDS];
+
+/* the record of the party id, -1 none: a cutscene runs on a copy (cm_RunParty) */
+static int cm_EstateSlot(int id) {
+  const CMPARTY *p = cm_PartyById(id);
+
+  return p != 0 ? (int)(p - cm_Parties_arr) : -1;
+}
+static void cm_KeepEstate(int id, const char *text) {
+  int k = cm_EstateSlot(id);
+
+  if (k == -1)
+    return;
+  free(cm_Estates[k].text);
+  cm_Estates[k].text = (char *)malloc(strlen(text) + 1);
+  if (cm_Estates[k].text != 0)
+    strcpy(cm_Estates[k].text, text);
+  cm_Estates[k].party = id;
+}
+/* the announcement of the party id's forfeit, 0 none */
+static const char *cm_EstateOf(int id) {
+  int k = cm_EstateSlot(id);
+
+  return k != -1 && cm_Estates[k].party == id ? cm_Estates[k].text : 0;
+}
+static void cm_ForgetEstate(int id) {
+  int k = cm_EstateSlot(id);
+
+  if (k == -1)
+    return;
+  free(cm_Estates[k].text);
+  cm_Estates[k].text = 0;
+  cm_Estates[k].party = -1;
+}
 
 /* the death's bookings, from cm_RunDeath (0x4e1250), when the run opens: its outcome, the revival without the
    question, the forfeit */
@@ -4078,6 +4117,7 @@ static void cm_ReviveInsured(AICHAR *a) {
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_PACT_USED, 0);
 }
 static void cm_OpenDeath(CMPARTY *m) {
+  char text[CM_ESTATE_TEXT];
   AICHAR *a = gm_FindChar(m->members[0]);
   int kin;
 
@@ -4092,8 +4132,8 @@ static void cm_OpenDeath(CMPARTY *m) {
     m->variant = CM_DEATH_OVER;
   else {
     m->variant = CM_DEATH_FORFEIT;
-    gm_ForfeitEstate(a, cm_EstateText, 1);
-    cm_EstateParty = m->id;
+    gm_ForfeitEstate(a, text, 1);
+    cm_KeepEstate(m->id, text);
   }
 }
 /* the insured person may play on: asked whether he does (cm_RunDeath) */
@@ -4145,6 +4185,7 @@ static int cm_NextDeath(CMPARTY *p, CMPARTYRUN *r) {
    character his machine plays. Else (a human who left) the death's event finds the successor (he_c.c
    he_RunKillPlayer) */
 static void cm_ResolveDeath(CMPARTY *m) {
+  char text[CM_ESTATE_TEXT];
   AICHAR *a = gm_FindChar(m->members[0]);
   int heir;
 
@@ -4156,9 +4197,9 @@ static void cm_ResolveDeath(CMPARTY *m) {
     cm_SendTakeOverCharacter(a->netId, heir);
   else if (cm_HumanPlaying(a)) {
     netsum_Trace("party %d: no heir, the estate forfeited", m->id);
-    gm_ForfeitEstate(a, cm_EstateText, 1);
-    cm_EstateText[HE_NEWS_TEXT_MAX - 1] = 0;
-    he_Notice(a->netId, -1, cm_EstateText, 0, 0, 0);
+    gm_ForfeitEstate(a, text, 1);
+    text[HE_NEWS_TEXT_MAX - 1] = 0;
+    he_Notice(a->netId, -1, text, 0, 0, 0);
   }
 }
 /* the party whose heir the family tree picks (cm_RunDeath), -1 none: its take-over is the answer */
@@ -4209,6 +4250,7 @@ int cm_DeathSceneCheck(CMPARTY *m) {
 
 void cm_RunDeath(CMPARTY *m) {
   char buf[0x400];
+  char estate[CM_ESTATE_TEXT];
   AICHAR *a = gm_FindChar(m->members[0]);
   int hours[6] = {8, 10, 12, 15, 18, 20};
   int stage, i, sc;
@@ -4307,8 +4349,11 @@ void cm_RunDeath(CMPARTY *m) {
       txt_Format(buf, TXT_CUT_TOD + 1, a->id);
     cm_MessageBox((intptr_t)buf, 0);
     sv_PopTo(main_GameLoop);
-  } else if (cm_EstateParty == m->id)
-    cm_MessageBox((intptr_t)cm_EstateText, 0x10);
+  } else if (cm_EstateOf(m->id) != 0) {
+    /* the box's frames may run the party's end, which forgets the text */
+    strcpy(estate, cm_EstateOf(m->id));
+    cm_MessageBox((intptr_t)estate, 0x10);
+  }
   cm_AnswerDone(m->id);
   cm_FadeToBlack();
   cm_StopScript(sc);
@@ -6718,6 +6763,7 @@ void cm_ClearParty(int id) {
 
   r = cm_PartyById(id);
   if (r != 0) {
+    cm_ForgetEstate(id);
     generation = r->generation;
     memset(r, 0, sizeof(CMPARTY));
     r->id = -1;
