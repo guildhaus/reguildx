@@ -4573,7 +4573,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, m->place.name);
         if (o != 0) {
-          d3_PointToWorld(o, &o->pos, &r->move.pos);
+          d3_PointToWorld(o, &o->pos, d3_WorldVec(&r->move.pos));
           r->move.hasPos = 1;
         } else
           strcpy(r->u.name, m->place.name);

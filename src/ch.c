@@ -11,6 +11,7 @@
 #include "d3_sm.h"
 #include "path.h"
 #include "ch.h"
+#include "menu.h" /* d3_WorldVec */
 #include "data_views.h"
 #include "d3_engine.h"
 #include "d3_fl.h"
@@ -86,7 +87,6 @@ void cm_DuelShotAction(struct CHACTION *a);
 extern int ch_arGround0[65536];
 extern int ch_arGround1[65536];
 extern CHFADE ch_Fades[16];
-CHACTION *ch_Queue = 0; /* 0x631050 */
 int ch_Time = 0;        /* 0x631054 */
 char ch_MarkWalkErrors =
     0; /* 0x631058, when set, a failed walk animation marks the character's
@@ -1276,7 +1276,7 @@ CHACTION *ch_GetFreeQueueEntry(void) {
    building is parked (CHARACTER.parked) and shown where the building is, the display's actions go to the body's
    presentation queue (CHARACTER.pres), which runs while the shared one is empty and gives way to it, and the
    characters this machine's display creates take their actions from a pool of their own */
-CHACTION *ch_PresQueue;
+CHACTION ch_PresQueue[CH_PRES_QUEUE];
 static int ch_PresDepth;
 
 static CHACTION *ch_GetFreePresEntry(void) {
@@ -1289,7 +1289,7 @@ static CHACTION *ch_GetFreePresEntry(void) {
 }
 
 static int ch_InPresPool(const CHACTION *a) {
-  return ch_PresQueue && a >= ch_PresQueue && a < ch_PresQueue + CH_PRES_QUEUE;
+  return a >= ch_PresQueue && a < ch_PresQueue + CH_PRES_QUEUE;
 }
 
 const CHACTCB ch_ActionCallbacks[CH_CB_COUNT] = {
@@ -3134,7 +3134,7 @@ void ch_ActMove2Universe(CHACTION *a) {
     d3if_SelectTextureSet(ch->obj, &ch->obj->material->surf[0], ch->texSet, 1);
   ch_ReleaseSit(ch);
   if (a->move.hasPos)
-    ch_SetPos(ch, &a->move.pos, 0);
+    ch_SetPos(ch, d3_WorldVec(&a->move.pos), 0);
   else {
     if (a->u.name[0])
       strcpy(name, a->u.name);
@@ -3401,7 +3401,7 @@ void ch_ActTurn(CHACTION *a) {
   }
   if (ch->slot && ch->slot->flags.b[1] & 0x20) {
     d3_ReleaseTexture(&ch_ActBody(a)->obj->material->surf[0], (char *)ch->slot->data);
-    d3_SetObjectRot(ch_ActBody(a)->obj, &a->rot);
+    d3_SetObjectRot(ch_ActBody(a)->obj, d3_WorldVec(&a->rot));
     d3anim_FreePath(ch_ActBody(a)->obj);
     ch->turnAnim = 0;
     ch_RemoveAction(a);
@@ -3820,7 +3820,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         /* the port's: the body's scene's terrain; the original's d3_Terrain was the selected scene's, the shown one
            where the shared walks step, which only there was the body's */
         m = ch->scene == d3_Scenes_afa5 || ch->scene->map ? 5 : 2;
-        if (!ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, gx, gz, &fx,
+        if (!ch_FindFreeCell(h, &ch->obj->pos, d3_WorldVec(&a->u.walk.dest), gx, gz, &fx,
                              &fz, steps * m, a->u.walk.flags | 1)) {
           ch_RestoreGround(h);
           return -1;
@@ -3831,7 +3831,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         ch_Path.max = 0x200;
         if (h->entries[h->size * sz + sx].type == 0xd) {
           m = ch->scene == d3_Scenes_afa5 || ch->scene->map ? 5 : 2;
-          if (ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, sx, sz, &fx,
+          if (ch_FindFreeCell(h, &ch->obj->pos, d3_WorldVec(&a->u.walk.dest), sx, sz, &fx,
                               &fz, steps * m, a->u.walk.flags | 1)) {
             sx = fx;
             sz = fz;
@@ -3856,7 +3856,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         a->u.walk.cur = 0;
         gx = CH_WALK_PATH(a)[a->u.walk.pathLen - 1].x;
         gz = CH_WALK_PATH(a)[a->u.walk.pathLen - 1].z;
-        d3sm_GetVertex(h, gx, gz, &a->u.walk.end);
+        d3sm_GetVertex(h, gx, gz, d3_WorldVec(&a->u.walk.end));
         a->u.walk.end.x += ch_PathOffset.x;
         a->u.walk.end.y += ch_PathOffset.y;
         a->u.walk.end.z += ch_PathOffset.z;
@@ -3901,7 +3901,7 @@ int ch_PathToTarget(CHACTION *a) {
     d3sm_FindGround(h, cx, cz, &ox, &oz);
     cx = ox;
     cz = oz;
-    ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, gx, gz, &ox, &oz, 4, 0);
+    ch_FindFreeCell(h, &ch->obj->pos, d3_WorldVec(&a->u.walk.dest), gx, gz, &ox, &oz, 4, 0);
     gx = ox;
     gz = oz;
     ch_Path.xy = ch_achPathnameBuf;
@@ -3981,7 +3981,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   if (ch->kind & 4)
     a->u.walk.flags &= ~CH_WALK_DEST;
   if (a->u.walk.flags & CH_WALK_DEST)
-    ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, gx, gz, &ox, &oz,
+    ch_FindFreeCell(h, &ch->obj->pos, d3_WorldVec(&a->u.walk.dest), gx, gz, &ox, &oz,
                     8, a->u.walk.flags);
   else
     ch_FindFreeCell(h, &ch->obj->pos, &ch->obj->pos, gx, gz, &ox, &oz,
@@ -4002,7 +4002,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   CH_WALK_PATH(a) = mem_Alloc(ch_Path.count * 2, "ch_t:waypoints");
   a->u.walk.pathLen = ch_ThinPath(ch, &ch_Path, CH_WALK_PATH(a), h);
   a->u.walk.cur = 0;
-  d3sm_GetVertex(h, CH_WALK_PATH(a)[0].x, CH_WALK_PATH(a)[0].z, &a->u.walk.end);
+  d3sm_GetVertex(h, CH_WALK_PATH(a)[0].x, CH_WALK_PATH(a)[0].z, d3_WorldVec(&a->u.walk.end));
   a->u.walk.end.x += ch_PathOffset.x;
   a->u.walk.end.y += ch_PathOffset.y;
   a->u.walk.end.z += ch_PathOffset.z;
@@ -4011,12 +4011,12 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     a->u.walk.tpos.y = ch_List[a->u.walk.target]->pos.y;
     a->u.walk.tpos.z = ch_List[a->u.walk.target]->pos.z;
   } else {
-    d3sm_GetVertex(h, ox, oz, &a->u.walk.tpos);
+    d3sm_GetVertex(h, ox, oz, d3_WorldVec(&a->u.walk.tpos));
     a->u.walk.end.x += ch_PathOffset.x; /* sic: end, not tpos */
     a->u.walk.end.y += ch_PathOffset.y;
     a->u.walk.end.z += ch_PathOffset.z;
     if ((a->u.walk.flags & CH_WALK_DEST) &&
-        !d3_VecEqual(&a->u.walk.tpos, &a->u.walk.dest, 30.0f)) {
+        !d3_VecEqual(d3_WorldVec(&a->u.walk.tpos), d3_WorldVec(&a->u.walk.dest), 30.0f)) {
       a->u.walk.dest.x = a->u.walk.tpos.x;
       a->u.walk.dest.y = a->u.walk.tpos.y;
       a->u.walk.dest.z = a->u.walk.tpos.z;

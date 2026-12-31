@@ -11,6 +11,7 @@
 #include "d3_sm.h"
 #include "path.h"
 #include "ch.h"
+#include "menu.h" /* d3_WorldVec */
 #include "chc.h"
 #include "d3_engine.h"
 #include "d3_interface.h"
@@ -640,7 +641,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
       }
       a = ch_List[i]->actions ? ch_List[i]->actions : ch_Display() ? ch_List[i]->pres : 0;
       if (a && a->type == '-' &&
-          d3_VecEqual(&a->u.walk.tpos, &pos.v, (float)*dist)) {
+          d3_VecEqual(d3_WorldVec(&a->u.walk.tpos), &pos.v, (float)*dist)) {
         found = ch_List[i];
         break;
       }

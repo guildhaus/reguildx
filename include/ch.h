@@ -12,6 +12,7 @@ struct D3SURF;
 #ifndef UNK_402140_H
 #define UNK_402140_H
 #include "d3.h" /* D3VECTOR / D3OBJECT / D3PATH / D3SCENE: the character record embeds them */
+#include "world.h" /* CHACTION */
 struct D3OBJECT;
 struct PATHOUT;
 
@@ -330,145 +331,6 @@ enum {
 };
 extern const CHACTCB ch_ActionCallbacks[CH_CB_COUNT];
 
-struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; inUse == 0: free */
-  unsigned char inUse; /* the port's: its update is ch_ActDefinitionsTbl[type].func, the original's func */
-  char pad01[0x3];
-  unsigned char callback; /* 0x04, CH_CB_*: called when the animation reaches frame callbackFrame */
-  char pad05[0x3];
-  unsigned char
-      callbackFrame; /* 0x08, the slot frame the callback is called at (ch_AddActionCB) */
-  unsigned char type; /* 0x09, index into ch_ActDefinitionsTbl; '-' (0x2d): walk */
-  unsigned char list;  /* the port's: the character's queue it is in, CH_LIST_* */
-  unsigned char moves; /* the port's: a parked walk's scene changes queued before it (0x33, 0x34) */
-  int count; /* 0x0c, updates so far */
-  unsigned char
-      started; /* 0x10, set once the action's initial wait for a free slot is over
-                  (ch_ActStandUp); ch_ActAnim returns it while its animation runs */
-  char pad11[0x3];
-  int body; /* 0x14, the port's: its character's ch_List index + 1, 0 none (ch_ActBody; the original's pointer) */
-  D3VECTOR rot; /* 0x18, turn actions: final angles (worker ch4) */
-  /* 0x24, the port's: the character's queue, by the slot + 1 in the action's own pool, 0 none (ch_ActPrev /
-     ch_ActNext; the original's pointers) */
-  int prevSlot;
-  int nextSlot; /* 0x28 */
-  int presScene;    /* 0x2c, the port's: a presentation action's scene: it is dropped once the body left it */
-  union {           /* 0x30 */
-    int args[0x30]; /* from ch_InsertAction's varargs */
-    struct {        /* fade actions (0x38): the time the fade started */
-      char pad30f[0x20];
-      float fstart; /* 0x50 */
-    };
-    struct {
-      char pad30w[0x40];
-      char why
-          [0x20]; /* 0x70, the reason the action was queued (cm_ExChrGotoBuilding copies its
-                     message's G17GOTOMSG.reason: "Unfall", "Pest", "RndGeselle") */
-    };
-    struct {
-      char pad30[0x60];
-      char scriptName
-          [0x5f]; /* 0x90, the script an animation-script action runs */
-    };
-  };
-  union {            /* 0xf0 */
-    char name[0x88]; /* animation name */
-    struct {
-      signed char started; /* turn actions (worker ch4) */
-    } turn;
-    struct
-    { /* the actions of type '3' (0x33): args[1] / args[2] name a building and its
-         object, the load puts their scene universe into args[0] and here */
-      char pad0f0[0x80];
-      int universe; /* 0x170 */
-    } scene;
-    struct {
-      int pathLen; /* 0xf0, number of cells in path (2 bytes each) */
-      char pad0f4[4];
-      int cur;      /* 0xf8, next path cell (from here: worker ch4) */
-      char pad0fc[0x4];
-      unsigned char
-          lastframe; /* 0x100, walk animation frame of the last step sound (worker ch5) */
-      char pad101[0x3];
-      int started; /* 0x104, walk animation started */
-      float angle; /* 0x108, turn still to do; < 0 left, > 0 right, 0 none */
-      float dist;  /* 0x10c, distance to the next path cell when it was taken */
-      int target;       /* 0x110, the body to walk to, its ch_List index (-1: none), found by tname */
-      char tname[0x10];         /* 0x114, its name (CH_WALK_TARGET) */
-      D3VECTOR end; /* 0x124, world position of the last path cell */
-      char pad130[0x4];
-      D3VECTOR tpos; /* 0x134, target position when the path was made */
-      char pad140[0x4];
-      D3VECTOR dest; /* 0x144 */
-      char pad150[0x4];
-      int retryAt; /* 0x154, ch_Time of the last failed path search + wait, -1: none */
-      unsigned char retries; /* 0x158 (worker ch5) */
-      char pad159[0x3];
-      char pad15c[0x4];
-      int flags;                 /* 0x160, the CH_WALK_* flags below */
-    } walk;
-    struct
-    { /* the gate and object actions (ch_UseGate, ch_ActTakingObject ..) */
-      char name[0x40];  /* 0xf0, animation */
-      char name2[0x40]; /* 0x130, object / gate name */
-      int scene; /* 0x170, a gate: the target scene of the move it queues */
-      int group; /* 0x174, a gate: the group of that move */
-    } obj;
-  } u;
-  union {        /* 0x178 */
-    float speed; /* a play action (ch_ActPlay, type 0x2e; the fight's hits too): its animation speed, 0 keeps the
-                    slot's */
-    int moveScriptGroup; /* a gate (ch_UseGate): the scriptGroup of the move it queues */
-  };
-  union {    /* 0x17c */
-    struct { /* animation-script actions (chc.c) */
-      int group; /* 0x17c, EVTSCRIPT.group for the script it runs */
-      int arg;   /* 0x180, its int argument */
-      char pad184[0x8];
-      int flags; /* 0x18c, bit 0: set by chc_SitDownAtOnce */
-    } scriptAction;
-    struct { /* move actions: where to place the character */
-      signed char hasPos; /* 0x17c, 1: pos holds the position */
-      char pad17d[0x3];
-      D3VECTOR pos; /* 0x180 */
-    } move;
-    struct
-    { /* the fight's hit actions (cm.c: queued on the hitter, cm_HitAction) */
-      int victim; /* 0x17c, the fighters' netIds (cm_FindFighter), -1: none */
-      int hitter; /* 0x180 */
-      int damage; /* 0x184, 0 for a miss */
-      int sideId; /* 0x188, the netId of the hitter's side leader (the attacker's: the
-                     defenders' pain voices) */
-    } hit;
-    struct
-    { /* the pot thrown in a fight (cm.c: cm_LayBombAction, queued by cm_FighterAct) */
-      int victim;  /* 0x17c, the fighters' netIds (cm_FindFighter), -1: none */
-      int thrower; /* 0x180 */
-      int x;       /* 0x184, the place aimed at */
-      int y;                  /* 0x188 */
-    } pot;
-    struct
-    { /* the bomb thrown in a fight (cm.c: cm_ThrowBombAction, queued by cm_FighterAct) */
-      int thrower; /* 0x17c, the fighter's netId (cm_FindFighter) */
-      int x;       /* 0x180, the place aimed at */
-      int y;                  /* 0x184 */
-      int sideId; /* 0x188, the netId of the thrower's side leader */
-    } bomb;
-    struct
-    { /* the duel's pistol shot (cm.c: cm_DuelShotAction, queued by cm_DuelRound) */
-      int shooterSide; /* 0x17c, 0 the left duellist (cm_DuelLeftPtr), 1 the right: he shoots at the other */
-    } shot;
-    struct
-    { /* a fighter's cheer (cm.c: cm_FightSlotCheer queues it, cm_CheerAction) */
-      int fighter; /* 0x17c, the cheering fighter's netId (cm_FindFighter) */
-    } cheer;
-    struct
-    { /* the pick-up of a lying object (cm.c: cm_FightSlotPickUp queues it, cm_PickUpAction) */
-      int fighter; /* 0x17c, the netId of the fighter picking it up (cm_FindFighter); the object: CH_ACTION_OBJECT */
-    } pickUp;
-  };
-  signed char stop; /* 0x190 */
-  char pad191[0x3];
-};
 
 typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
   CHACTFUNC func;
@@ -491,7 +353,7 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 #define CH_LIST_PRES 1   /* CHARACTER.pres */
 #define CH_LIST_PARKED 2 /* CHARACTER.parked */
 #define CH_PRES_QUEUE 2000
-extern CHACTION *ch_PresQueue; /* the pool of the presentation's actions and the local characters' */
+extern CHACTION ch_PresQueue[CH_PRES_QUEUE]; /* the presentation's actions and the local characters' */
 /* the port's: a walk's path cells (pathLen of them), beside the action by its slot (ch_ActionSlot: the shared pool's,
    then the presentation's): Derived from the World at the path search, which a load makes again; the walk steps
    along them and the other walkers' searches go round them */
@@ -552,7 +414,6 @@ void ch_SendToSpot(CHARACTER *ch, int scene, const char *name);
 /* the object of the body's spot in the selected scene, which must be the body's, 0 none */
 struct D3OBJECT *ch_SpotObject(CHARACTER *ch);
 
-extern CHACTION *ch_Queue;      /* 0x631050 */
 extern CHACTDEF ch_ActDefinitionsTbl[64]; /* 0x1469700 */
 extern int ch_arGround0[];        /* 0x146aa00, ground types of d3_Scenes_afa5[0] */
 extern int ch_arGround1[];  /* 0x14aaa20, ground types of the default scene */
