@@ -360,7 +360,9 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   s2->arg = a[sel];
   return 1;
 }
-/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The port's:
+/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The ways
+   0..2 take the partner the decide put in s2->ref2; @original looked him up by s1->ref2, the domizil's building id,
+   found no character and never ran them. The port's:
    every machine runs it in the character pass's region (the building's walk from its stream), the
    payments and the secret room's event (flag 2) applied in place, no group with them in the original */
 
@@ -377,7 +379,8 @@ int ai_ExecSecretRoom(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   }
   return 0;
 }
-/* 0x48eb50, execute of "UseSecretRoom" (0x41), way 0: pays 16 and the amount of s2, message 0x99 to the character of s1 */
+/* 0x48eb50, execute of "UseSecretRoom" (0x41), way 0: pays 16 and the amount of s2, message 0x99 to the partner of
+   s2 */
 
 int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   union {
@@ -390,7 +393,8 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AICHAR *c;
   int v;
 
-  c = gm_FindChar(s1->ref2);
+  (void)s1;
+  c = gm_FindChar(s2->ref2);
   if (!c)
     return 0;
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
@@ -398,7 +402,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
-  msg.fromId = s1->ref2;
+  msg.fromId = s2->ref2;
   msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
@@ -420,7 +424,8 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   cm_SendLongMessage(&msg);
   return 1;
 }
-/* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the amount of s1 in money, message 0x99 to the character of s1 */
+/* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the amount of s1 in money, message 0x99 to the partner
+   of s2 */
 
 int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   union {
@@ -433,18 +438,18 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AICHAR *c;
   int v;
 
-  c = gm_FindChar(s1->ref2);
+  c = gm_FindChar(s2->ref2);
   if (!c)
     return 0;
   gm_SendApDelta(p->netId, -(int)s1->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
-  msg.fromId = s1->ref2;
+  msg.fromId = s2->ref2;
   msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
-  msg.arg[1] = s1->ref2;
+  msg.arg[1] = s2->ref2;
   msg.arg[3] = -1;
   msg.arg[4] = 1;
   msg.arg[5] = s2->arg2;
@@ -462,7 +467,8 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   cm_SendLongMessage(&msg);
   return 1;
 }
-/* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the goods amount of s2 and the money of s1, message 0x99 to the character of s1 */
+/* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the goods amount of s2 and the money of s1, message 0x99
+   to the partner of s2 */
 
 int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   union {
@@ -475,7 +481,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AICHAR *c;
   int v;
 
-  c = gm_FindChar(s1->ref2);
+  c = gm_FindChar(s2->ref2);
   if (!c)
     return 0;
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
@@ -483,11 +489,11 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
-  msg.fromId = s1->ref2;
+  msg.fromId = s2->ref2;
   msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
-  msg.arg[1] = s1->ref2;
+  msg.arg[1] = s2->ref2;
   msg.arg[3] = -1;
   msg.arg[4] = 2;
   msg.arg[5] = s2->arg2;
