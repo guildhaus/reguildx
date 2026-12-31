@@ -214,10 +214,11 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   minute each machine recomputes its Derived caches (docs/world.md) from the World and compares them with the live
   ones: the object lists (`ai_BuildingObjects`, `ai_ObjectLinks`, `ai_CharObjects`) by the objects' `heldBy`,
   `f3gm_ObjectCount`, the carts' `cart.job` against the transport events, `ai_DefaultEffect` by the wind, the town
-  floor's divide maps, and at 06:00 `ai_ObjPrices`; a walk's path (`ch_WalkPaths`) is checked for its cell. The
-  first difference ends the game through the crash record, its message (`cachecheck: <time>: <cache> ...`) in the
-  trace and in crash.txt. Every 600 minutes the trace has the check's cost (`cachecheck: 600 minutes, 0.5 ms a
-  minute`).
+  floor's divide maps, and at 06:00 `ai_ObjPrices`; a walk's path (`ch_WalkPaths`) is checked for its cell. The town's
+  walk map is built into scratch beside each of its builds (ch.c `ch_SaveTownGround`), since the carts it stamps move
+  on, and every minute it is still as built. The first difference ends the game through the crash record, its message
+  (`cachecheck: <time>: <cache> ...`) in the trace and in crash.txt. Every 600 minutes the trace has the check's cost
+  (`cachecheck: 600 minutes, 0.5 ms a minute`).
 - **The World's guard** (include/worldguard.h, src/worldguard.c; WORLDGUARD=1, a debug build's default and
   netsim's and netreplay's, or 2; 0 off, a release build's default): the World's section is read-only in a game
   outside the simulation's write points. WORLDGUARD=1 traces a write from elsewhere (`worldguard:

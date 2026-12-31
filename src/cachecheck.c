@@ -232,6 +232,66 @@ static void cc_Divide(void) {
   }
 }
 
+/* The town's walk map (d3_sm.c d3sm_Build): its ground types, heights, origin and cell size. A build stamps the town
+   scene's objects where they then stand, and the carts among them move on, so a build at a later minute differs from
+   the live map (by a few cells within the hour). Each build is checked against one into scratch at once; at each
+   minute the map is still as built: the path searches write their marks back (ch.c ch_RestoreGround), and nothing
+   else writes it */
+static D3SM cc_Town;
+static D3SM *cc_TownOf;
+
+static void cc_TownCompare(const D3SM *live, const char *when) {
+  int k, n = live->size * live->size;
+
+  if (live->size != cc_Town.size)
+    cc_Fail("the town's walk map has %d cells a side, %d %s", live->size, cc_Town.size, when);
+  if (memcmp(&live->origin, &cc_Town.origin, sizeof(live->origin)) != 0 ||
+      memcmp(&live->cell, &cc_Town.cell, sizeof(live->cell)) != 0)
+    cc_Fail("the town's walk map has origin (%g %g %g) and cell (%g %g %g), (%g %g %g) and (%g %g %g) %s",
+            live->origin.x, live->origin.y, live->origin.z, live->cell.x, live->cell.y, live->cell.z,
+            cc_Town.origin.x, cc_Town.origin.y, cc_Town.origin.z, cc_Town.cell.x, cc_Town.cell.y, cc_Town.cell.z,
+            when);
+  for (k = 0; k < n; k++)
+    if (live->entries[k].type != cc_Town.entries[k].type || live->data[k] != cc_Town.data[k])
+      cc_Fail("the town's walk map at %d %d has type %d and height %d, %d and %d %s", k % live->size,
+              k / live->size, live->entries[k].type, live->data[k], cc_Town.entries[k].type, cc_Town.data[k], when);
+}
+
+void cachecheck_TownBuilt(void) {
+  D3SM *live = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
+  LARGE_INTEGER t0, t1;
+  int cur;
+
+  if (!cc_On || live == 0 || live->entries == 0 || live->data == 0)
+    return;
+  QueryPerformanceCounter(&t0);
+  if (cc_Town.size != live->size) {
+    free(cc_Town.entries);
+    free(cc_Town.data);
+    cc_Town.size = live->size;
+    cc_Town.entries = malloc((size_t)live->size * (size_t)live->size * sizeof(D3SMENTRY));
+    cc_Town.data = malloc((size_t)live->size * (size_t)live->size);
+  }
+  cc_Town.mask = live->mask;
+  /* as cm.c cm_RebuildTownGround builds it: d3sm_Build stamps the selected scene's objects */
+  cur = d3_CurrentScene;
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+  d3sm_Build(&cc_Town, d3_Terrain);
+  d3if_SelectScene(cur, 1);
+  cc_TownCompare(live, "built into scratch");
+  cc_TownOf = live;
+  QueryPerformanceCounter(&t1);
+  cc_Ticks += t1.QuadPart - t0.QuadPart;
+}
+
+static void cc_TownMap(void) {
+  D3SM *live = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
+
+  /* ch_Reset forgets the town's ground until the next build saves it (ch.c ch_SaveTownGround) */
+  if (live != 0 && live == cc_TownOf && ch_Saved0 != 0)
+    cc_TownCompare(live, "at its build");
+}
+
 /* ch_WalkPaths: searched at the walk's start, not to be recomputed. A walk holds a path only while it follows it
    (it walks on without one to its dest, chwalk.c ch_ActWalk), and then is at one of its cells */
 static void cc_WalkPaths(void) {
@@ -262,6 +322,7 @@ void cachecheck_Minute(void) {
     cc_Prices();
   cc_Divide();
   cc_WalkPaths();
+  cc_TownMap();
   QueryPerformanceCounter(&t1);
   cc_Ticks += t1.QuadPart - t0.QuadPart;
   if (++cc_Minutes % 600 == 0) {

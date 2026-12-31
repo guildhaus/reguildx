@@ -34,6 +34,7 @@
 #include "tb.h"         /* tb_GameTicks */
 #include "netrec.h" /* ANIMTEST */
 #include "netsum.h" /* the presentation's trace */
+#include "cachecheck.h"
 
 int ch_LastUpdate = -1; /* 0x5f1224 */
 char ch_ShadowEnabled = 1; /* 0x5f122c */
@@ -1901,6 +1902,7 @@ void ch_SaveTownGround(void) {
   if (d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap) {
     ch_SaveGround(d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap);
     ch_Saved0 = &d3_Scenes_afa5[D3_DEFAULT_SCENE];
+    cachecheck_TownBuilt();
   }
 }
 /* 0x404ed0, writes the saved ground types of the changed rectangle back into the height map */

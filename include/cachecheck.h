@@ -8,5 +8,7 @@
 void cachecheck_Configure(const char *cmd);
 /* a new game minute (cm.c cm_ExTime, after the wind's update): the checks, when on */
 void cachecheck_Minute(void);
+/* the town's walk map was built and its ground saved (ch.c ch_SaveTownGround): the build checked, when on */
+void cachecheck_TownBuilt(void);
 
 #endif
