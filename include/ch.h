@@ -58,7 +58,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   struct D3ANIMDATA *next; /* 0x80, animation to start next */
   signed char nextloops;   /* 0x84 */
   signed char
-      lastActionFrame; /* 0x85, the slot flags.b[0] value a->func2 last ran for, -1: not yet */
+      lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
   char pad086[0x2];
   D3SCENE *scene; /* 0x88 */
   unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
@@ -297,7 +297,7 @@ struct SBSAMPLE;
 typedef struct CHACTION CHACTION;
 typedef void (*CHACTFUNC)(CHACTION *a);
 typedef void (*CHACTCB)(
-    CHACTION *a); /* func2: its result is not read (ch_UpdateAction) */
+    CHACTION *a); /* a frame callback (ch_ActionCallbacks) */
 
 /* CHACTION.u.walk.flags */
 #define CH_WALK_TARGET                                                         \
@@ -312,11 +312,31 @@ typedef void (*CHACTCB)(
 typedef struct CHPATHPT {
   unsigned char x, z;
 } CHPATHPT;       /* a cell of a walk path (CHACTION.u.walk.path) */
-struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
-  CHACTFUNC func; /* 0x00, called every update */
-  CHACTCB func2;  /* 0x04, called when the animation reaches frame func2Frame */
+/* CHACTION.callback: the frame callbacks (ch_AddActionCB), ch_ActionCallbacks */
+enum {
+  CH_CB_NONE,
+  CH_CB_ANI_SOUND,
+  CH_CB_ANI_SCRIPT,
+  CH_CB_ANI_SCRIPT_INT,
+  CH_CB_FALL_DOWN,
+  CH_CB_HIT,
+  CH_CB_LAY_BOMB,
+  CH_CB_THROW_BOMB,
+  CH_CB_CHEER,
+  CH_CB_PICK_UP,
+  CH_CB_SINK_DOWN,
+  CH_CB_DUEL_SHOT,
+  CH_CB_COUNT
+};
+extern const CHACTCB ch_ActionCallbacks[CH_CB_COUNT];
+
+struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; inUse == 0: free */
+  unsigned char inUse; /* the port's: its update is ch_ActDefinitionsTbl[type].func, the original's func */
+  char pad01[0x3];
+  unsigned char callback; /* 0x04, CH_CB_*: called when the animation reaches frame callbackFrame */
+  char pad05[0x3];
   unsigned char
-      func2Frame; /* 0x08, the slot frame func2 is called at (ch_AddActionCB) */
+      callbackFrame; /* 0x08, the slot frame the callback is called at (ch_AddActionCB) */
   unsigned char type; /* 0x09, index into ch_ActDefinitionsTbl; '-' (0x2d): walk */
   unsigned char list;  /* the port's: the character's queue it is in, CH_LIST_* */
   unsigned char moves; /* the port's: a parked walk's scene changes queued before it (0x33, 0x34) */
@@ -372,8 +392,7 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
       int pathLen; /* 0xf0, number of cells in path (2 bytes each) */
       char pad0f4[4];
       int cur;      /* 0xf8, next path cell (from here: worker ch4) */
-      int prevCell; /* 0xfc, reasoned: set to -1 with cur at every new path (the cell walked from, -1
-                       before the first); no reader in the image */
+      char pad0fc[0x4];
       unsigned char
           lastframe; /* 0x100, walk animation frame of the last step sound (worker ch5) */
       char pad101[0x3];
@@ -391,23 +410,15 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
       int retryAt; /* 0x154, ch_Time of the last failed path search + wait, -1: none */
       unsigned char retries; /* 0x158 (worker ch5) */
       char pad159[0x3];
-      void (*fail)(CHACTION *a); /* 0x15c, called when no path is found */
+      char pad15c[0x4];
       int flags;                 /* 0x160, the CH_WALK_* flags below */
     } walk;
     struct
     { /* the gate and object actions (ch_UseGate, ch_ActTakingObject ..) */
       char name[0x40];  /* 0xf0, animation */
       char name2[0x40]; /* 0x130, object / gate name */
-      union {
-        int scene; /* 0x170, a gate: the target scene of the move it queues */
-        struct D3ANIMDATA
-            *takeAnim; /* the take action: the animation it started (unread) */
-      };
-      union {
-        int group; /* 0x174, a gate: the group of that move */
-        struct D3ANIMDATA
-            *dropAnim; /* the drop action: the animation it started (unread) */
-      };
+      int scene; /* 0x170, a gate: the target scene of the move it queues */
+      int group; /* 0x174, a gate: the group of that move */
     } obj;
   } u;
   union {        /* 0x178 */
@@ -476,7 +487,7 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 } CHACTDEF;
 
 /* CHARACTER fields that the declaration above does not name yet */
-#define CH_FRAME(ch) ((ch)->lastActionFrame) /* last frame func2 ran for */
+#define CH_FRAME(ch) ((ch)->lastActionFrame) /* last frame the action callback ran for */
 /* clang-format off */
 #define CH_ACTIONS(ch)  ((ch)->actions)                             /* 0x128, queue head */
 /* clang-format on */
@@ -765,7 +776,7 @@ void ch_Close(void);                                           /* 0x40b1a0 */
 void ch_DeleteAll(void);                                       /* 0x40b240 */
 CHACTION *ch_NewAction(CHARACTER *ch);                         /* 0x40b270 */
 CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...); /* 0x40b2f0 */
-struct CHACTION *ch_AddActionCB(struct CHARACTER *ch, CHACTCB func2,
+struct CHACTION *ch_AddActionCB(struct CHARACTER *ch, int callback,
                                 unsigned char frame, unsigned int type,
                                 ...);          /* 0x40b400 */
 void ch_ClearSceneCallbacks(D3SCENE *scene);   /* 0x40b4d0 */

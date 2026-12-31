@@ -3207,7 +3207,7 @@ int cm_CheckDeath(AICHAR *c) {
   if (gm_HealthRatio(c) < 0.05) {
     d3t_CreateBlood(c->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
     ch_StopActions(c->scene);
-    a = ch_AddActionCB(c->scene, cm_FallDownAction, 0x14, 0x36, 1);
+    a = ch_AddActionCB(c->scene, CH_CB_FALL_DOWN, 0x14, 0x36, 1);
     strcpy(a->u.name, "kampf/todumfallen");
     c->lifeState = 0;
     c->scene->obj->kind = 0;
@@ -5042,13 +5042,13 @@ void cm_FightActionCB(CHACTION *a) {
     if (idx >= 0 && (k == cm_FightCur ? cm_Sim.scene : cm_Fights[k]->sim.scene) == idx)
       break;
   if (k > CM_FIGHT_KEPT) {
-    a->func2(a);
+    ch_ActionCallbacks[a->callback](a);
     return;
   }
   cur = d3_CurrentScene;
   was = cm_FightEnter(k);
   d3if_SelectScene(idx, 1);
-  a->func2(a);
+  ch_ActionCallbacks[a->callback](a);
   d3if_SelectScene(cur, 1);
   cm_FightLeave(was);
 }
@@ -5258,13 +5258,13 @@ void cm_FighterAct(CMFIGHTORDER *f) {
       else {
         if (k->id == 0) {
           if (lands != 0)
-            ev = ch_AddActionCB(c->scene, cm_HitAction, 8, 0x2e, 1);
+            ev = ch_AddActionCB(c->scene, CH_CB_HIT, 8, 0x2e, 1);
           else
-            ev = ch_AddActionCB(c->scene, cm_HitAction, 2, 0x2e, 1);
+            ev = ch_AddActionCB(c->scene, CH_CB_HIT, 2, 0x2e, 1);
         } else if (lands != 0)
-          ev = ch_AddActionCB(c->scene, cm_HitAction, 6, 0x2e, 1);
+          ev = ch_AddActionCB(c->scene, CH_CB_HIT, 6, 0x2e, 1);
         else
-          ev = ch_AddActionCB(c->scene, cm_HitAction, 2, 0x2e, 1);
+          ev = ch_AddActionCB(c->scene, CH_CB_HIT, 2, 0x2e, 1);
         ev->speed = 1.4f;
         ev->hit.victim = tgt != 0 ? (int)tgt->netId : -1;
         ev->hit.hitter = c->netId;
@@ -5281,7 +5281,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     }
   }
   if (k->id == ob_BOMBE && f->hit != 0) {
-    ev = ch_AddActionCB(c->scene, cm_LayBombAction, 6, 0x2e, 1);
+    ev = ch_AddActionCB(c->scene, CH_CB_LAY_BOMB, 6, 0x2e, 1);
     ev->pot.victim = tgt != 0 ? (int)tgt->netId : -1;
     ev->pot.thrower = c->netId;
     ev->pot.x = f->x;
@@ -5295,7 +5295,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     f->state = 0;
   }
   if (k->id == ob_TOPFGRANATE && f->turn != 0) {
-    ev = ch_AddActionCB(c->scene, cm_ThrowBombAction, 5, 0x2e, 1);
+    ev = ch_AddActionCB(c->scene, CH_CB_THROW_BOMB, 5, 0x2e, 1);
     ev->bomb.thrower = c->netId;
     ev->bomb.x = f->x;
     ev->bomb.y = f->z;
@@ -5327,7 +5327,7 @@ void cm_FightSlotCheer(CMFIGHTORDER *f) {
 
   if (f->state != 0 && f->charId != -1) {
     c = cm_FindFighter(f->charId);
-    ev = ch_AddActionCB(c->scene, cm_CheerAction, 5, 0x2e, 1);
+    ev = ch_AddActionCB(c->scene, CH_CB_CHEER, 5, 0x2e, 1);
     ev->cheer.fighter = c->netId;
     strcpy(ev->u.name, "gestik/jubeln");
   }
@@ -5347,7 +5347,7 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
     o = d3_FindObject(0, 0x40, 0, f->dummy);
     if (o != 0) {
       cm_SetWareHolder(o->owner, side->id);
-      ev = ch_AddActionCB(c->scene, cm_PickUpAction, 5, 0x2e, 1);
+      ev = ch_AddActionCB(c->scene, CH_CB_PICK_UP, 5, 0x2e, 1);
       ev->pickUp.fighter = c->netId;
       CH_ACTION_OBJECT(ev) = o;
       strcpy(ev->u.name, "spezial/einhaendig_vom_boden_nehmen");

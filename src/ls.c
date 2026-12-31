@@ -2585,7 +2585,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   }
   d3if_SelectScene(saved, 1);
   i = 0;
-  ch_Queue[0].func = 0;
+  ch_Queue[0].inUse = 0;
   if (ls_Version < 0x10044)
     n = 0x300;
   else
@@ -2619,7 +2619,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       }
       a->prev = ls_ActionAt(a->prevIdx);
       a->next = ls_ActionAt(a->nextIdx);
-      a->func = ch_ActDefinitionsTbl[a->type].func;
+      a->inUse = 1;
       a->count = 0;
       if (a->prev == 0) {
         if (a->ch != 0) {

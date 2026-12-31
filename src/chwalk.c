@@ -570,7 +570,6 @@ void ch_ActWalkCells(CHACTION *a) {
             __debugbreak();
         a->u.walk.pathLen = 0x100;
         a->u.walk.cur = 0;
-        a->u.walk.prevCell = -1;
         for (i = 0; i < 0x100; i++) {
             CH_WALK_PATH(a)[i].x = 0;
             CH_WALK_PATH(a)[i].z = 0;
@@ -1167,7 +1166,7 @@ CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
     a = ch_NewActionIn(ch, list);
     if (!a)
         return 0;
-    a->func = ch_ActDefinitionsTbl[type].func;
+    a->inUse = 1;
     a->type = type;
     a->ch = ch;
     a->count = 0;
@@ -1184,14 +1183,14 @@ CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
         }
     }
     ch_CheckQueue(ch, a);
-    if (a->func == ch_ActAnimOnce)
+    if (ch_ActDefinitionsTbl[a->type].func == ch_ActAnimOnce)
         a->args[0] = a->type;
     return a;
   /* clang-format on */
 }
-/* 0x40b400, like ch_AddAction, with func2 called at the animation frame "frame"; no queue check */
+/* 0x40b400, like ch_AddAction, with the callback (CH_CB_*) called at the animation frame "frame"; no queue check */
 
-CHACTION *ch_AddActionCB(CHARACTER *ch, CHACTCB func2, unsigned char frame,
+CHACTION *ch_AddActionCB(CHARACTER *ch, int callback, unsigned char frame,
                          unsigned int type, ...) {
   CHACTION *a;
   int i;
@@ -1204,7 +1203,7 @@ CHACTION *ch_AddActionCB(CHARACTER *ch, CHACTCB func2, unsigned char frame,
   a = ch_NewAction(ch);
   if (!a)
     return 0;
-  a->func = ch_ActDefinitionsTbl[type].func;
+  a->inUse = 1;
   a->type = type;
   a->ch = ch;
   a->count = 0;
@@ -1213,9 +1212,9 @@ CHACTION *ch_AddActionCB(CHARACTER *ch, CHACTCB func2, unsigned char frame,
     a->args[i] = va_arg(args, int);
   a->next = 0;
   a->started = 0;
-  a->func2 = func2;
-  a->func2Frame = frame;
-  if (a->func == ch_ActAnimOnce)
+  a->callback = callback;
+  a->callbackFrame = frame;
+  if (ch_ActDefinitionsTbl[a->type].func == ch_ActAnimOnce)
     a->args[0] = a->type;
   return a;
 }
@@ -1225,13 +1224,14 @@ void ch_ClearSceneCallbacks(D3SCENE *scene) {
   int i;
 
   for (i = 0; i < CH_QUEUE; i++) {
-    if (ch_Queue[i].type && ch_Queue[i].func && ch_Queue[i].ch &&
-        ch_Queue[i].ch->scene == scene && ch_Queue[i].func2)
-      ch_Queue[i].func2 = 0;
+    if (ch_Queue[i].type && ch_Queue[i].inUse && ch_Queue[i].ch &&
+        ch_Queue[i].ch->scene == scene && ch_Queue[i].callback)
+      ch_Queue[i].callback = CH_CB_NONE;
   }
   for (i = 0; i < CH_PRES_QUEUE; i++) {
-    if (ch_PresQueue[i].func && ch_PresQueue[i].ch && ch_PresQueue[i].ch->scene == scene && ch_PresQueue[i].func2)
-      ch_PresQueue[i].func2 = 0;
+    if (ch_PresQueue[i].inUse && ch_PresQueue[i].ch && ch_PresQueue[i].ch->scene == scene &&
+        ch_PresQueue[i].callback)
+      ch_PresQueue[i].callback = CH_CB_NONE;
   }
 }
 /* 0x40b530, attaches the sitting animation at its last frame */

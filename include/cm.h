@@ -944,10 +944,6 @@ void cm_CarryOutOrder(struct CMMEMBERSTATE *rec, struct AICHAR *c); /* 0x4d3120 
 void cm_FallDownAction(struct CHACTION *a);                     /* 0x4d3300 */
 
 int cm_CheckDeath(struct AICHAR *c); /* 0x4d3390 */
-struct CHACTION *ch_AddActionCB(
-    struct CHARACTER *ch, void (*func2)(struct CHACTION *), unsigned char frame,
-    unsigned int type,
-    ...); /* 0x40b400, ch.h (CHACTFUNC func2; cm.c calls it through ch_AddActionCBK) */
 
 void cm_HitAction(struct CHACTION *a);           /* 0x4d3550 */
 void cm_LayBombAction(struct CHACTION *ev);      /* 0x4d3980 */

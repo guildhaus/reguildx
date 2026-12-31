@@ -229,7 +229,7 @@ int chc_PlayAnimationSound(CHARACTER **ch, char **name, int *n, int *frame,
               "PlayCharacterAniSound(): invalid character");
     return 1;
   }
-  a = ch_AddActionCB(*ch, chc_AniSoundCB, *frame, 0x2e, *n);
+  a = ch_AddActionCB(*ch, CH_CB_ANI_SOUND, *frame, 0x2e, *n);
   if (a) {
     strcpy(a->u.name, *name);
     strcpy(a->u.obj.name2, *sound);
@@ -267,7 +267,7 @@ int chc_PlayAnimationScript(CHARACTER **ch, char **name, int *n, int *frame,
               "PlayCharacterAniScript(): invalid character");
     return 1;
   }
-  a = ch_AddActionCB(*ch, chc_AniScriptCB, *frame, 0x2e, *n);
+  a = ch_AddActionCB(*ch, CH_CB_ANI_SCRIPT, *frame, 0x2e, *n);
   if (a) {
     if (strlen(*name) >= 0x5f) {
       evt_Error(evt_Cur, evt_Cur->pc,
@@ -311,7 +311,7 @@ int chc_PlayAnimationScriptInt(CHARACTER **ch, char **name, int *n, int *frame,
               "PlayCharacterAniScriptInt(): invalid character");
     return 1;
   }
-  a = ch_AddActionCB(*ch, chc_AniScriptIntCB, *frame, 0x2e, *n);
+  a = ch_AddActionCB(*ch, CH_CB_ANI_SCRIPT_INT, *frame, 0x2e, *n);
   if (a) {
     if (strlen(*name) >= 0x5f) {
       err_Message("PlayCharacterAniScript(): script name too long");
@@ -410,7 +410,7 @@ int chc_TakeObjectScript(CHARACTER **ch, char **name, int *n, D3OBJECT **obj,
     evt_Error(evt_Cur, evt_Cur->pc, "TakeObjectScript(): Invalid dummy");
     return 1;
   }
-  a = ch_AddActionCB(*ch, chc_AniScriptCB, *frame, 0x31, *n);
+  a = ch_AddActionCB(*ch, CH_CB_ANI_SCRIPT, *frame, 0x31, *n);
   if (a) {
     strcpy(a->u.name, *name);
     if (*obj && (*obj)->material && (*obj)->material->surf[0].mesh)
