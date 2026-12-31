@@ -345,19 +345,12 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; inUse == 0: free */
       started; /* 0x10, set once the action's initial wait for a free slot is over
                   (ch_ActStandUp); ch_ActAnim returns it while its animation runs */
   char pad11[0x3];
-  union {
-    CHARACTER *ch; /* 0x14 */
-    int chIdx; /* 0x14, its ch_List index while saved (ls_WriteCharacters / ls_LoadCharacter) */
-  };
+  int body; /* 0x14, the port's: its character's ch_List index + 1, 0 none (ch_ActBody; the original's pointer) */
   D3VECTOR rot; /* 0x18, turn actions: final angles (worker ch4) */
-  union {
-    CHACTION *prev; /* 0x24, the character's queue */
-    int prevIdx; /* 0x24, its ch_Queue index while saved (ls_ActionIndex; -1: none) */
-  };
-  union {
-    CHACTION *next; /* 0x28 */
-    int nextIdx;    /* 0x28, the same */
-  };
+  /* 0x24, the port's: the character's queue, by the slot + 1 in the action's own pool, 0 none (ch_ActPrev /
+     ch_ActNext; the original's pointers) */
+  int prevSlot;
+  int nextSlot; /* 0x28 */
   int presScene;    /* 0x2c, the port's: a presentation action's scene: it is dropped once the body left it */
   union {           /* 0x30 */
     int args[0x30]; /* from ch_InsertAction's varargs */
@@ -505,6 +498,13 @@ extern CHACTION *ch_PresQueue; /* the pool of the presentation's actions and the
 extern CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
 int ch_ActionSlot(const CHACTION *a);
 #define CH_WALK_PATH(a) (ch_WalkPaths[ch_ActionSlot(a)])
+/* the action's character, and its neighbours in the character's queue */
+CHARACTER *ch_ActBody(const CHACTION *a);
+CHACTION *ch_ActPrev(const CHACTION *a);
+CHACTION *ch_ActNext(const CHACTION *a);
+void ch_SetActBody(CHACTION *a, const CHARACTER *ch);
+void ch_SetActPrev(CHACTION *a, const CHACTION *prev);
+void ch_SetActNext(CHACTION *a, const CHACTION *next);
 /* the port's: the scene object an action names (the turn to an object 0x35, a fight's pick-up), by its slot: each
    machine's pointer, beside the action */
 extern struct D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];

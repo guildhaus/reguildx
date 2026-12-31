@@ -855,6 +855,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     CHACTION *a;
     CHARACTER *c;
     CHACTION rec;
+    int bodyIdx, prevIdx, nextIdx;
     char flag;
 
     for (i = 0; i < 768; i++) {
@@ -890,7 +891,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     for (i = 0; i < CH_QUEUE; i++)
         ls_ActionOrder[i] = -1;
     for (i = 0; i < ls_Bodies; i++)
-        for (a = ls_BodyList[i]->actions; a != 0 && n < CH_QUEUE; a = a->next)
+        for (a = ls_BodyList[i]->actions; a != 0 && n < CH_QUEUE; a = ch_ActNext(a))
             if (a >= ch_Queue && a < &ch_Queue[CH_QUEUE] && ls_ActionOrder[a - ch_Queue] == -1) {
                 ls_Actions[n] = a;
                 ls_ActionOrder[a - ch_Queue] = n++;
@@ -898,24 +899,25 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     for (i = 0; i < CH_QUEUE; i++) {
         flag = 0;
         memset(&rec, 0, sizeof(rec));
-        if (i < n && ls_Actions[i]->ch->obj->owner != 0) {
+        bodyIdx = prevIdx = nextIdx = 0;
+        if (i < n && ch_ActBody(ls_Actions[i])->obj->owner != 0) {
             a = ls_Actions[i];
             flag = a->type;
             rec = *a;
-            rec.chIdx = ls_BodyIds[a->ch->id];
-            rec.prevIdx = a->prev != 0 ? ls_ActionOrder[a->prev - ch_Queue] : -1;
-            rec.nextIdx = a->next != 0 ? ls_ActionOrder[a->next - ch_Queue] : -1;
+            bodyIdx = ls_BodyIds[ch_ActBody(a)->id];
+            prevIdx = ch_ActPrev(a) != 0 ? ls_ActionOrder[ch_ActPrev(a) - ch_Queue] : -1;
+            nextIdx = ch_ActNext(a) != 0 ? ls_ActionOrder[ch_ActNext(a) - ch_Queue] : -1;
             ls_ClearLocalAction(&rec);
         }
         LS_W(&flag, 1)
         LS_W(&rec.count, 4)
-        LS_W(&rec.chIdx, 4)
+        LS_W(&bodyIdx, 4)
         LS_W(&rec.args[0], 0x20)
         LS_W(&rec.args[8], 0x20)
         LS_W(rec.u.name, 0xa0)
         LS_W(&rec.stop, 1)
-        LS_W(&rec.prevIdx, 4)
-        LS_W(&rec.nextIdx, 4)
+        LS_W(&prevIdx, 4)
+        LS_W(&nextIdx, 4)
     }
     return 1;
   /* clang-format on */
@@ -2483,6 +2485,8 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   unsigned char colour;
   unsigned char type;
   CHACTION *a, *w;
+  static int bodyIdx[CH_QUEUE], prevIdx[CH_QUEUE], nextIdx[CH_QUEUE];
+  int linked;
   char buf[0x80], file[0x104], path[0x104];
 
   n = 0;
@@ -2592,40 +2596,45 @@ int ls_ReadSceneRecords(VFSFILE *f) {
     n = ls_Version < 0x10058 ? 0x500 : CH_QUEUE;
   for (j = 0; j < CH_QUEUE; j++)
     ch_DropWalkPath(&ch_Queue[j]);
+  memset(bodyIdx, 0, sizeof bodyIdx);
+  memset(prevIdx, 0, sizeof prevIdx);
+  memset(nextIdx, 0, sizeof nextIdx);
   do {
     a = &ch_Queue[i];
     memset(a, 0, sizeof(CHACTION));
     LS_R(&type, 1)
     a->type = type;
     LS_R(&a->count, 4)
-    LS_R(&a->chIdx, 4)
+    LS_R(&bodyIdx[i], 4)
     LS_R(&a->args[0], 0x20)
     LS_R(&a->args[8], 0x20)
     LS_R(&a->u, 0xa0)
     LS_R(&a->stop, 1)
-    LS_R(&a->prevIdx, 4)
-    LS_R(&a->nextIdx, 4)
+    LS_R(&prevIdx[i], 4)
+    LS_R(&nextIdx[i], 4)
     i++;
   } while (i < n);
   i = 0;
   do {
     a = &ch_Queue[i];
+    linked = 0;
     if (a->type != 0) {
-      a->ch = ch_List[a->chIdx];
-      if (a->ch == 0) {
+      ch_SetActBody(a, ch_List[bodyIdx[i]]);
+      if (ch_ActBody(a) == 0) {
         memset(a, 0, sizeof(CHACTION));
         i++;
         continue;
       }
-      a->prev = ls_ActionAt(a->prevIdx);
-      a->next = ls_ActionAt(a->nextIdx);
+      ch_SetActPrev(a, ls_ActionAt(prevIdx[i]));
+      ch_SetActNext(a, ls_ActionAt(nextIdx[i]));
+      linked = 1;
       a->inUse = 1;
       a->count = 0;
-      if (a->prev == 0) {
-        if (a->ch != 0) {
-          if (a->ch->actions != 0)
-            ch_ClearActions(a->ch);
-          a->ch->actions = a;
+      if (ch_ActPrev(a) == 0) {
+        if (ch_ActBody(a) != 0) {
+          if (ch_ActBody(a)->actions != 0)
+            ch_ClearActions(ch_ActBody(a));
+          ch_ActBody(a)->actions = a;
         } else {
           sprintf(path,
                   "ls_LoadCharacter(): invalid stockptr for action-type:%i "
@@ -2649,26 +2658,28 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       } else if (a->type == 0x39) {
         /* the port's: its scene is its '3''s before it (cm.c cm_ExChrGotoBuilding), else the one its body is in
            (cm_ExChrWalkToDummy), whose universe the writer cleared */
-        for (w = a->prev; w != 0 && w->type != '3'; w = w->prev)
+        for (w = ch_ActPrev(a); w != 0 && w->type != '3'; w = ch_ActPrev(w))
           ;
-        a->args[0] = w != 0 ? w->args[0] : d3t_SceneIndex(a->ch->scene);
+        a->args[0] = w != 0 ? w->args[0] : d3t_SceneIndex(ch_ActBody(a)->scene);
       } else if (a->type == '-' || a->type == 0x3a) {
         /* the port's: the walk on cells too, whose path the writer cleared as well */
         a->u.walk.retryAt = -1;
       }
     }
-    if (a->prevIdx == -1 || a->nextIdx == -1) {
+    /* the original tested the saved indices after the links took their place: only a record left unlinked still held
+       them */
+    if (!linked && (prevIdx[i] == -1 || nextIdx[i] == -1)) {
       sprintf(file,
               "ls_LoadCharacter(): invalid next or prev-action pointer for "
               "action-type:%i",
               a->type);
-      a->prev = 0;
-      a->next = 0;
+      ch_SetActPrev(a, 0);
+      ch_SetActNext(a, 0);
       for (j = 0; j < CH_QUEUE; j++) {
-        if (ch_Queue[j].next == a)
-          ch_Queue[j].next = 0;
-        if (ch_Queue[j].prev == a)
-          ch_Queue[j].prev = 0;
+        if (ch_ActNext(&ch_Queue[j]) == a)
+          ch_SetActNext(&ch_Queue[j], 0);
+        if (ch_ActPrev(&ch_Queue[j]) == a)
+          ch_SetActPrev(&ch_Queue[j], 0);
       }
       memset(a, 0, sizeof(CHACTION));
     }

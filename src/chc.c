@@ -199,7 +199,7 @@ int chc_PlayAnimation(CHARACTER **ch, char **name, int *n) {
 /* 0x40bf60, action callback: plays the sound named in the action */
 
 void chc_AniSoundCB(CHACTION *a) {
-  CHARACTER *ch = a->ch;
+  CHARACTER *ch = ch_ActBody(a);
   void *snd = sb_GetSample(0, a->u.obj.name2);
 
   if (snd) {
@@ -609,8 +609,8 @@ int chc_KillCharacterAnimations(CHARACTER **ch) {
   }
   if ((a = ch_ViewHead(*ch))) {
     a->stop = 1;
-    while (a->next)
-      ch_RemoveAction(a->next);
+    while (ch_ActNext(a))
+      ch_RemoveAction(ch_ActNext(a));
     return 0;
   }
   return 0;

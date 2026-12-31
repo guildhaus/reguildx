@@ -2773,7 +2773,7 @@ void cm_SinkDownAction(CHACTION *a) {
   rot.y = 0;
   rot.z = 0;
   rot.y = cm_CutRandom(0x168) * 3.14159274f * 0.005555555555555556;
-  b = d3_CreateObject(0, &a->ch->obj->pos, &rot, "ub_Blutlache");
+  b = d3_CreateObject(0, &ch_ActBody(a)->obj->pos, &rot, "ub_Blutlache");
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
 /* 0x4de530, a fighter whose life (0x4fc8e0) is under 0.2 sinks to the ground ("bewegung/zu_boden_sinken"): 1.

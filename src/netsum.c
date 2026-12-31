@@ -262,7 +262,7 @@ static void ns_Place(NSROW *r, CHARACTER *ch) {
     return;
   }
   ns_Int(r, "scene", init_SceneKey(d3t_SceneIndex(ch->scene)));
-  for (a = CH_ACTIONS(ch); a != 0; a = a->next, n++) {
+  for (a = CH_ACTIONS(ch); a != 0; a = ch_ActNext(a), n++) {
     fields[0] = (int)a->type;
     fields[1] = a->count;
     fields[2] = a->stop;

@@ -3189,7 +3189,7 @@ void cm_FallDownAction(CHACTION *a) {
   rot.z = 0;
   rot.y = (float)(cm_CutRandom(0x168) * 3.14159274f * 0.005555555555555556);
   cm_FightSample(0, "Koerperfaellt", 1, 0x3f, 0x7f, 0, 0);
-  b = d3_CreateObject(0, &a->ch->obj->pos, &rot, "ub_Blutlache");
+  b = d3_CreateObject(0, &ch_ActBody(a)->obj->pos, &rot, "ub_Blutlache");
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
 /* 0x4d3390, the death of the fighter c once its health ratio (gm_HealthRatio) is below 0.05: blood spray at the body
@@ -5036,7 +5036,7 @@ void cm_FightTick(void) {
 }
 /* a fight body's action callback (ch.c), with its fight's state, generator and scene */
 void cm_FightActionCB(CHACTION *a) {
-  int k, idx = d3t_SceneIndex(a->ch->scene), was, cur;
+  int k, idx = d3t_SceneIndex(ch_ActBody(a)->scene), was, cur;
 
   for (k = 0; k <= CM_FIGHT_KEPT; k++)
     if (idx >= 0 && (k == cm_FightCur ? cm_Sim.scene : cm_Fights[k]->sim.scene) == idx)
