@@ -97,6 +97,9 @@ pub const game_loop_ms = 1;
 /// can wait at a barrier for a sync the other never sends, and both stand for good: the clock waits for the barrier,
 /// the other game for the clock. Never in games that agree
 pub const apart_sync_ms = 10_000;
+/// The port's: a partial SYNC barrier tells the games waiting at it whom it waits for after this long, once the
+/// game's own waiting box shows (sv.c sv_NetworkSyncWait, 1.5 s)
+pub const late_sync_ms = 2000;
 /// the game's upload and loading loops sleep only every this many iterations
 pub const pace_every = 16;
 /// the load blocks a connection's send queue holds ahead in the fan-out: more than its link's buffer takes
@@ -412,6 +415,8 @@ pub const Session = struct {
     hashes: Hashes = .{},
     /// since when a SYNC barrier waits for a game's sync (apart_sync_ms)
     sync_wait_since: ?u64 = null,
+    /// the player index bits the games at the barrier were last told it waits for (tellLate), 0 none
+    late_told: u32 = 0,
     /// the port's turn order: the next turn batch to release (`release`); batch 0 is relayed as it comes
     next_batch: u32 = 1,
     /// the turns sent since the game began, the idle ones too: turn n follows batch n - 1 - lookahead
@@ -704,8 +709,12 @@ pub const Session = struct {
         s.out.sleep_ms = game_loop_ms;
         if (!s.ready) try s.traceChanges(&s.traced_game, "game");
         const partial = s.anyConn("sync", true) and s.anyConn("sync", false);
-        if (!partial) s.sync_wait_since = null;
+        if (!partial) {
+            s.sync_wait_since = null;
+            s.late_told = 0;
+        }
         const wait = partial and !try s.syncGivenUp(now);
+        if (wait) try s.tellLate(now);
         if (!wait) for (s.conns[0..conn_count], 0..) |*c, i| {
             if (c.flags.live() and c.flags.sync) {
                 c.flags.sync = false;
@@ -744,6 +753,30 @@ pub const Session = struct {
         // a minute that waited only for the hash of a connection closed since is complete now
         try s.compareHashes();
         return false;
+    }
+
+    /// The port's CMSYS_SYNC_LATE: a partial SYNC barrier that has waited late_sync_ms names the players it waits for to
+    /// the games at it, again when they change. It is only shown: the barrier waits for them, and a lost connection's
+    /// game leaves (announceLeave)
+    fn tellLate(s: *Session, now: u64) Allocator.Error!void {
+        const since = s.sync_wait_since orelse return;
+        if (now - since < late_sync_ms) return;
+        var late: u32 = 0;
+        for (s.conns[0..conn_count]) |c| {
+            if (!c.flags.live() or c.flags.sync) continue;
+            if (c.index) |k| late |= @as(u32, 1) << @intCast(k);
+        }
+        if (late == s.late_told) return;
+        s.late_told = late;
+        try s.trace("sync: the barrier waits for the player indexes {x}", .{late});
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (!c.flags.used or !c.flags.game or !c.flags.sync) continue;
+            var m = Msg.server(.sys);
+            const sys = m.view(frame.SysMsg);
+            sys.kind = @backingInt(frame.Sys.sync_late);
+            sys.arg[frame.sync_late_arg.indexes] = @bitCast(late);
+            try s.push(@intCast(i), &m);
+        }
     }
 
     /// A partial SYNC barrier of games apart that has waited apart_sync_ms: it is released as complete
@@ -3140,6 +3173,40 @@ test "the SYNC barrier: games apart get one released after apart_sync_ms without
         const line = "desync: the games differ, a sync barrier released after 10000 ms without every game's sync\n";
         try testing.expectEqual(apart, std.mem.indexOf(u8, t.s.out.trace.items, line) != null);
     }
+}
+
+test "the SYNC barrier: after late_sync_ms the games at it are told whom it waits for, and it still waits" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(2);
+    try t.send(0, sysMsg(.sync, 0));
+    try t.step();
+    try t.turnDone(2);
+    // the barrier's wait starts at the step after its first sync is in
+    try t.step();
+    t.drain();
+    t.now += late_sync_ms;
+    try t.step();
+    var told: ?frame.SysMsg = null;
+    while (t.s.nextSend(0)) |m| {
+        const sys = m.peek(frame.SysMsg).*;
+        if (sys.kind == @backingInt(frame.Sys.sync_late)) told = sys;
+    }
+    const late = told orelse return error.NotTold;
+    try testing.expectEqual(@as(i32, 1) << @intCast(t.s.conns[1].index.?), late.arg[frame.sync_late_arg.indexes]);
+    while (t.s.nextSend(1)) |m| try testing.expect(m.peek(frame.SysMsg).kind != @backingInt(frame.Sys.sync_late));
+    try testing.expect(t.traced("sync: the barrier waits for the player indexes 2\n"));
+    // told once, and the barrier holds
+    t.now += late_sync_ms;
+    try t.step();
+    while (t.s.nextSend(0)) |m| try testing.expect(m.peek(frame.SysMsg).kind != @backingInt(frame.Sys.sync_late));
+    try testing.expect(t.s.conns[0].flags.sync);
+    try t.send(1, sysMsg(.sync, 0));
+    try t.turnDone(2);
+    try t.step();
+    try testing.expect(!t.s.conns[0].flags.sync);
+    try testing.expectEqual(0, t.s.late_told);
 }
 
 test "the SYNC barrier: games apart answer a held sync when its connection sends the next" {

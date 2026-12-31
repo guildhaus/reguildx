@@ -4397,10 +4397,7 @@ void main_SettleRound(unsigned short pl) {
    sync comes back at the same turn's start once every machine still playing sent one, and runs turn
    there (cm.c CMSYS_SYNC) */
 static void main_AwaitDayTurn(void (*turn)(void)) {
-  int w;
-
-  w = cm_SendDayBarrier(turn);
-  cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
+  sv_AwaitSync(cm_SendDayBarrier(turn), SV_FRAME_ROUND_WAIT);
 }
 
 /* 0x53b2e0, starts the player's round: dumps every character and clears its round flags, takes the kind 6 one as the player, a random CD check loop (main_CheckCD, text 0x79), the parties, the round intro page, the alchemists' plants and the kind 7 buildings, then the daily steps of the world (each followed by sv_PumpNet / Sleep(100), main_SettleRound for every living character) or only the income histories when this machine is not the master; the goal fanfare and the outro, the yearly history.

@@ -130,6 +130,12 @@ host's setup has the stream to itself (the start).
 **Barriers.** A turn waits only while a SYNC barrier is complete (it is released at the next step), never while a
 sync is still missing: the missing one may be a game's answer to a message that only a turn runs. The answers go to
 every game right after the batch that completed the barrier.
+A game waits for its sync's answer by the sync's sequence number (cm.c `cm_SyncPending`), not by its send slot,
+which the game's own sends during a long wait take again (a TURN_DONE each turn). A barrier waits for every game still
+playing, however long: one that is still missing a sync after `late_sync_ms` gets the games at it told whom it waits
+for (`CMSYS_SYNC_LATE`, the player index bits), and they show "Warte auf <name>..." in the waiting box or the status
+line (sv.c `sv_NetworkSyncWait`, `sv_AwaitSync`). A lost connection leaves the game as any (`announceLeave`), and the
+barrier no longer waits for it.
 
 **Idle turns.** While the clock stands (the start, the day end), turns go on without a minute (`CMSYS_TURN_IDLE`),
 acknowledged, paced and kept in flight like the minutes'. The ready gate (every END_ROUND relayed, no SYNC held) is

@@ -995,6 +995,10 @@ typedef struct
 #define CMSYS_ANSWER_DONE 4
 /* the run's phase the input answers: one that arrives after it is dropped */
 #define CMSYS_ANSWER_PHASE 5
+/* the port's, the server's: the players its barrier (CMSYS_SYNC) still waits for, to the machines waiting at it, sent
+   again when they change; only shown (sv_NetworkSyncWait) */
+#define CMSYS_SYNC_LATE 0x4e
+#define CMSYS_SYNC_LATE_INDEXES 0 /* their player index bits */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

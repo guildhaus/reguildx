@@ -98,6 +98,8 @@ typedef struct
 /* the port's echoes run here (cm_EchoHereBegin): a slot whose echo ran from a copy, so that the server's is dropped */
 static unsigned char cm_EchoedHere[CM_SEND_SLOTS];
 static int cm_EchoHereOn;
+/* the sequence number of the last own sync the server sent back (cm_SyncPending) */
+static unsigned cm_SyncAnswered;
 
 /* 0x4c3480, init of the message layer: chains the 0x2000 receive records into the free list, empties the queues,
    sets the 0x8000 send states to idle, points the net receive at cm_RecvMsg and says hello to the server
@@ -123,6 +125,8 @@ void ai_InitStates(void) {
   cm_FifoRecv = 0;
   cm_RecvMsg.type = CMMSG_NONE;
   cm_TailSeqNo = 0;
+  cm_SyncAnswered = 0;
+  cm_SyncLate = 0;
   cm_SendFifo_ptr = 0;
   for (i = 0; i < CM_SEND_SLOTS; i++) {
     cm_TxStates_tbl[i].idx = -1;
@@ -156,6 +160,8 @@ void ai_ResetMessages(void) {
   cm_FifoRecv = 0;
   cm_RecvMsg.type = CMMSG_NONE;
   cm_TailSeqNo = 0;
+  cm_SyncAnswered = 0;
+  cm_SyncLate = 0;
   cm_SendFifo_ptr = 0;
   for (i = 0; i < CM_SEND_SLOTS; i++) {
     cm_TxStates_tbl[i].idx = -1;
@@ -738,12 +744,38 @@ int cm_AwaitGroup(unsigned mask) {
 
 int cm_AwaitSent(unsigned mask) { return cm_AwaitSlot(cm_LastSent, mask); }
 
-static int cm_DayBarrier = CM_SLOT_NONE;
+unsigned cm_SyncLate;
+
+unsigned cm_SendSync(void *msg) {
+  if (cm_SendExSysMessage(CMSYS_SYNC, msg) < 0)
+    return 0;
+  return (unsigned)cm_LastSyncCount;
+}
+
+int cm_SyncPending(unsigned seq) {
+  return seq != 0 && net_Conn_rec.closed == 0 && (int)(seq - cm_SyncAnswered) > 0;
+}
+
+void cm_SyncLateNames(char *out, int size) {
+  const AICHAR *c;
+  int k, n = 0;
+
+  out[0] = 0;
+  for (k = 0; k < AI_HOME_SLOTS; k++) {
+    if ((cm_SyncLate & (1u << k)) == 0 || ai_HomeChars[k] == -1 || (c = gm_FindChar(ai_HomeChars[k])) == 0)
+      continue;
+    n += snprintf(out + n, (size_t)(size - n), "%s%s %s", n != 0 ? ", " : "", c->first, c->family);
+    if (n >= size)
+      break;
+  }
+}
+
+static unsigned cm_DayBarrier;
 static void (*cm_DayBarrierTurn)(void);
 
-int cm_SendDayBarrier(void (*turn)(void)) {
+unsigned cm_SendDayBarrier(void (*turn)(void)) {
   cm_DayBarrierTurn = turn;
-  cm_DayBarrier = cm_SendExSysMessage(CMSYS_SYNC, 0);
+  cm_DayBarrier = cm_SendSync(0);
   return cm_DayBarrier;
 }
 
@@ -4002,11 +4034,19 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_SYNC:
       /* the port's: the server answers each machine with its own sync alone, every one at the same turn's start; a
-         sync carries no arguments, so its send slot names the day's barrier */
-      if (s != 0 && cm_DayBarrier != CM_SLOT_NONE && s == &cm_TxStates_tbl[cm_DayBarrier & (CM_SEND_SLOTS - 1)]) {
-        cm_DayBarrier = CM_SLOT_NONE;
-        cm_DayBarrierTurn();
+         sync carries no arguments, so its sequence number names the barrier */
+      if (s != 0) {
+        cm_SyncAnswered = m->seq;
+        cm_SyncLate = 0;
+        if (cm_DayBarrier != 0 && m->seq == cm_DayBarrier) {
+          cm_DayBarrier = 0;
+          cm_DayBarrierTurn();
+        }
       }
+      break;
+    case CMSYS_SYNC_LATE: /* the port's */
+      cm_SyncLate = (unsigned)msg.sys.arg[CMSYS_SYNC_LATE_INDEXES];
+      netsum_Trace("sync: waits for the player indexes %x", cm_SyncLate);
       break;
     case CMSYS_DESYNC: /* the port's */
       cm_DesyncArrived(msg.sys.arg);

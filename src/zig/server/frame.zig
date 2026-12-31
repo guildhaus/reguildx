@@ -149,6 +149,9 @@ pub const Sys = enum(u8) {
     /// the port's desync check, the server's: the players' hashes of a minute differ or agree again, args
     /// `hash_arg`'s minute and `desync_arg`
     desync = 0x4a,
+    /// the port's, the server's: the players a partial SYNC barrier waits for, to the games waiting at it, args
+    /// `sync_late_arg`
+    sync_late = 0x4e,
     _,
 };
 
@@ -293,6 +296,12 @@ pub const game_flag = struct {
 pub const desync_arg = struct {
     /// 1: the hashes differ, 0: they agree again
     pub const apart = 3;
+};
+
+/// CMSYS_SYNC_LATE_*: the args of the port's CMSYS_SYNC_LATE
+pub const sync_late_arg = struct {
+    /// the late players' index bits
+    pub const indexes = 0;
 };
 
 pub const data_len = 0x81;

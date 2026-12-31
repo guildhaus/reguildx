@@ -6871,22 +6871,60 @@ void sv_PopTo(SVSCREEN cb) {
 
 int sv_PumpMessages(void) { return sdl3_PumpEvents(); }
 
+/* the port's: the waiting text that names the players the server's barrier waits for (cm_SyncLate) into out, 0 when
+   it names none */
+static int sv_SyncLateText(char *out, int size) {
+  char names[0x100];
+
+  cm_SyncLateNames(names, sizeof(names));
+  if (names[0] == 0)
+    return 0;
+  snprintf(out, (size_t)size, "Warte auf %s...", names);
+  return 1;
+}
+void sv_AwaitSync(unsigned seq, unsigned mask) {
+  char text[0x180];
+  unsigned shown = 0;
+
+  while (cm_SyncPending(seq)) {
+    if (sv_SyncLateText(text, sizeof(text))) {
+      if (cm_SyncLate != shown)
+        netsum_Trace("sync: shown: %s", text);
+      sv_SetStatusText(text);
+    }
+    shown = cm_SyncLate;
+    cm_AwaitStep(mask);
+  }
+}
+
 /* 0x52fc10, the network sync wait screen: sends the "sv_NetworkSync" message (0x4c4db0 (0xe, text)) and runs the message loop (0x5309a0 (0, fl | 0x300000)) until the answer arrives (0x4c3ae0); after 1.5 s
    (0x5dc ms) it shows the waiting dialog (0x521900 (0x143a3a8 = the text)); fl is the key mask kept in 0x760638 */
 void sv_NetworkSyncWait(unsigned fl) {
-  unsigned t0;
+  char text[0x180], box[0x190];
+  unsigned t0, seq, shown = 0;
   char msg[0x7c];
-  int m, dlg;
+  int dlg;
 
   t0 = timeGetTime();
   memset(msg, 0, sizeof(msg));
   strcpy(msg, "sv_NetworkSync");
-  m = cm_SendExSysMessage(CMSYS_SYNC, msg);
+  seq = cm_SendSync(msg);
   sv_FrameMask = fl;
   fl |= SV_FRAME_SYNC;
   dlg = sv_OpenMessageBox((intptr_t)txt_Ptrs[TXT_FEEDBACK_NETWORK_WAIT], 0);
   d2_SetViewEnabled(dlg, 0);
-  while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
+  /* the port's: by the sync's sequence number. A wait by its send slot ended once the machine's own sends (a
+     TURN_DONE each turn) took the slot again, and the machine went on alone */
+  while (cm_SyncPending(seq)) {
+    if (cm_SyncLate != shown) {
+      shown = cm_SyncLate;
+      if (sv_SyncLateText(text, sizeof(text))) {
+        netsum_Trace("sync: shown: %s", text);
+        sprintf(box, "$2A$Z%s", text); /* the form's codes, as TXT_FEEDBACK_NETWORK_WAIT's */
+        d2_CloseView(dlg);
+        dlg = sv_OpenMessageBox((intptr_t)box, 0);
+      }
+    }
     if (timeGetTime() > t0 + 0x5dc)
       d2_SetViewEnabled(dlg, 1);
     sv_RunFrame(0, fl);
@@ -6896,15 +6934,18 @@ void sv_NetworkSyncWait(unsigned fl) {
 /* 0x52fcf0, sends the text t as a network message (0x4c4db0 (0xe, copy)) and shows it as the status line (0x52e330) until the answer arrives; clears the status line afterwards */
 
 void sv_BroadcastText(unsigned fl, char *t) {
+  char text[0x180];
   char msg[0x7c];
-  int m;
+  unsigned seq;
 
   memset(msg, 0, sizeof(msg));
   strcpy(msg, t);
-  m = cm_SendExSysMessage(CMSYS_SYNC, msg);
+  seq = cm_SendSync(msg);
   fl |= SV_FRAME_SYNC;
-  while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
-    sv_SetStatusText(t);
+  while (cm_SyncPending(seq)) {
+    if (!sv_SyncLateText(text, sizeof(text)))
+      strcpy(text, t);
+    sv_SetStatusText(text);
     sv_RunFrame(0, fl);
   }
   sv_SetStatusText("");
@@ -6912,14 +6953,17 @@ void sv_BroadcastText(unsigned fl, char *t) {
 /* 0x52fd80, like 0x52fcf0 with the key mask 0x60d360 | 0x210000 and no clearing of the status line */
 
 void sv_SyncText(char *t) {
+  char text[0x180];
   char msg[0x7c];
-  int m;
+  unsigned seq;
 
   memset(msg, 0, sizeof(msg));
   strcpy(msg, t);
-  m = cm_SendExSysMessage(CMSYS_SYNC, msg);
-  while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
-    sv_SetStatusText(t);
+  seq = cm_SendSync(msg);
+  while (cm_SyncPending(seq)) {
+    if (!sv_SyncLateText(text, sizeof(text)))
+      strcpy(text, t);
+    sv_SetStatusText(text);
     sv_RunFrame(0, cm_DialogFrameFlags | 0x210000);
   }
 }

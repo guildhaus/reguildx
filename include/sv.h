@@ -197,6 +197,8 @@ void sv_ScrollFormAnimate(void);                                /* 0x52fad0 */
 void sv_PopTo(SVSCREEN v);                                      /* 0x52fb50 */
 int sv_PumpMessages(void);                                      /* 0x52fb80 */
 void sv_NetworkSyncWait(unsigned fl);                           /* 0x52fc10 */
+/* the port's: until the barrier seq is answered (cm_SendSync), the players it waits for in the status line */
+void sv_AwaitSync(unsigned seq, unsigned mask);
 void sv_BroadcastText(unsigned fl, char *t);                    /* 0x52fcf0 */
 void sv_SyncText(char *t);                                      /* 0x52fd80 */
 void sv_PumpNet(void);                                          /* 0x52fe00 */

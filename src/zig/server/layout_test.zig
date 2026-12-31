@@ -143,6 +143,8 @@ const zig_values = .{
     .{ "CMSYS_HASH_HIGH", frame.hash_arg.high },
     .{ "CMSYS_DESYNC", @backingInt(frame.Sys.desync) },
     .{ "CMSYS_DESYNC_APART", frame.desync_arg.apart },
+    .{ "CMSYS_SYNC_LATE", @backingInt(frame.Sys.sync_late) },
+    .{ "CMSYS_SYNC_LATE_INDEXES", frame.sync_late_arg.indexes },
     .{ "CM_SPEED_LEVELS", frame.speed_ticks.len },
     .{ "CM_SPEED_DEFAULT", frame.speed_default },
     .{ "TB_TICK_MS", frame.tick_ms },

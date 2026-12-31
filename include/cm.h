@@ -259,9 +259,19 @@ void cm_EchoHereEnd(void);
 /* the original's pump between bursts of sends in the day end's steps (sv_PumpNet), which kept the send queue short;
    inside the turns it only sends: the answers wait for the next turn anyway, and a poll there takes no ticks */
 void cm_PumpSends(void);
+/* the port's: a barrier, a sync (CMSYS_SYNC) the server sends back once every machine still playing sent one: its
+   sequence number, 0 when it was not sent. A wait goes by the number, not the send slot, which the sends during a long
+   wait take again (CM_SEND_SLOTS) */
+unsigned cm_SendSync(void *msg);
+/* nonzero until the barrier seq is answered, or the connection is lost */
+int cm_SyncPending(unsigned seq);
+/* the port's: the players a barrier waits for, by their player index bits (CMSYS_SYNC_LATE), 0 none */
+extern unsigned cm_SyncLate;
+/* the names of the players cm_SyncLate names into out, ", " between them */
+void cm_SyncLateNames(char *out, int size);
 /* the port's: a day's barrier (docs/simulation.md, the day's turn), a sync whose answer runs turn on arrival (main.c
-   main_DayTurn); its send slot */
-int cm_SendDayBarrier(void (*turn)(void));
+   main_DayTurn); its sequence number */
+unsigned cm_SendDayBarrier(void (*turn)(void));
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v); /* 0x4c3c00 */
