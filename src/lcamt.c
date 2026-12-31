@@ -698,8 +698,8 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   if (ai_Chars[ai_PlayerId].sex != row->rec->sex &&
       (row->rec->flags1c8 & LC_LOVER_FLAG) != 0) {
     for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId &&
-          (int)row->rec->netId == ev->partner2) {
+      if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId &&
+          (int)row->rec->netId == ev->lover.lover) {
         row->icons[1] = 0x6cc;
         break;
       }
@@ -718,7 +718,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   }
   row->icons[3] = 0;
   ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
-  if (ev != 0 && ev->partner2 == (int)row->rec->netId)
+  if (ev != 0 && ev->blackmail.victim == (int)row->rec->netId)
     row->icons[3] = 0x6cb;
   if (row->icons[3] == 0) {
     health = gm_CharacterHealth(row->rec);
@@ -961,8 +961,8 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
             (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
           for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
-            if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId &&
-                (int)rows[i].rec->netId == ev->partner2) {
+            if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId &&
+                (int)rows[i].rec->netId == ev->lover.lover) {
               rows[i].icons[1] = 0x6cc;
               break;
             }
@@ -981,7 +981,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         }
         rows[i].icons[3] = 0;
         ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
-        if (ev != 0 && ev->partner2 == (int)rows[i].rec->netId)
+        if (ev != 0 && ev->blackmail.victim == (int)rows[i].rec->netId)
           rows[i].icons[3] = 0x6cb;
         if (rows[i].icons[3] == 0) {
           health = gm_CharacterHealth(rows[i].rec);
@@ -1095,7 +1095,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
         cnt++;
     }
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == (int)me->netId) {
+      if (ev->courtship.suitor == (int)me->netId) {
         cnt++;
         break;
       }
@@ -1142,8 +1142,8 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   if (n < max) {
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == (int)me->netId) {
-        c = gm_FindChar(ev->partner2);
+      if (ev->courtship.suitor == (int)me->netId) {
+        c = gm_FindChar(ev->courtship.courted);
         if (c != 0 && (int)c->netId != me->relatives[0]) {
           rows[n].rec = c;
           rows[n].x2c = (c->sex != 0) + 8;
@@ -1280,7 +1280,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bf6f0, the fill of the special-amount window's lovers tab (tab 3, 195 B): the partners (gm_FindChar) of up to
-   four pair events 0x6f of me (HEEVENT.partner1 me's netId); with max set it clears max rows of rows and fills the
+   four pair events 0x6f of me (HEEVENT.lover.keeper me's netId); with max set it clears max rows of rows and fills the
    first min(max, count) of them (LCAMOUNTROW.rec) with the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count */
 
@@ -1295,8 +1295,8 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   n = 0;
   ev = he_FindEvent(1, 0, HE_GELIEBTE);
   while (ev != 0 && n < 4) {
-    if (ev->partner1 == (int)me->netId) {
-      c = gm_FindChar(ev->partner2);
+    if (ev->lover.keeper == (int)me->netId) {
+      c = gm_FindChar(ev->lover.lover);
       if (c != 0) {
         lovers[n++] = c;
         ev = he_NextEvent();
@@ -1439,7 +1439,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    crime events 0x18 of me (role 1). With max 0 it only counts them; else it fills rows with them (LCAMOUNTROW.rec,
    x2c the role; the crimes up to max rows) and gives each the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count. The insult is one that holds the quarrel marks
-   (insultMarks): fixes the original's bug, which took the first record naming me (0x5bfab0, 0x5bfb55), a refused or
+   (insult.marks): fixes the original's bug, which took the first record naming me (0x5bfab0, 0x5bfb55), a refused or
    declined one too in the two minutes before it is freed */
 
 unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
@@ -1454,15 +1454,15 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   if (max == 0) {
     if ((me->flags1c8 & AI_CHF_QUARREL) != 0) {
       for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
-        if (ev->insultMarks == 0)
+        if (ev->insult.marks == 0)
           continue;
-        if (ev->partner1 == (int)me->netId) {
-          if (gm_FindChar(ev->partner2) != 0)
+        if (ev->insult.insulter == (int)me->netId) {
+          if (gm_FindChar(ev->insult.insulted) != 0)
             count = 1;
           break;
         }
-        if (ev->partner2 == (int)me->netId) {
-          if (gm_FindChar(ev->partner1) != 0)
+        if (ev->insult.insulted == (int)me->netId) {
+          if (gm_FindChar(ev->insult.insulter) != 0)
             count = 1;
           break;
         }
@@ -1479,14 +1479,14 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   c = 0;
   if ((me->flags1c8 & AI_CHF_QUARREL) != 0) {
     for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
-      if (ev->insultMarks == 0)
+      if (ev->insult.marks == 0)
         continue;
-      if (ev->partner1 == (int)me->netId) {
-        c = gm_FindChar(ev->partner2);
+      if (ev->insult.insulter == (int)me->netId) {
+        c = gm_FindChar(ev->insult.insulted);
         break;
       }
-      if (ev->partner2 == (int)me->netId) {
-        c = gm_FindChar(ev->partner1);
+      if (ev->insult.insulted == (int)me->netId) {
+        c = gm_FindChar(ev->insult.insulter);
         break;
       }
     }
@@ -2310,8 +2310,8 @@ void ai_AmountListWindow(int kind) {
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
             (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
           for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
-            if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId &&
-                (int)rows[i].rec->netId == ev->partner2) {
+            if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId &&
+                (int)rows[i].rec->netId == ev->lover.lover) {
               rows[i].icons[1] = 0x6cc;
               break;
             }
@@ -2330,7 +2330,7 @@ void ai_AmountListWindow(int kind) {
         }
         rows[i].icons[3] = 0;
         ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
-        if (ev != 0 && ev->partner2 == (int)rows[i].rec->netId)
+        if (ev != 0 && ev->blackmail.victim == (int)rows[i].rec->netId)
           rows[i].icons[3] = 0x6cb;
         if (rows[i].icons[3] == 0) {
           health = gm_CharacterHealth(rows[i].rec);
@@ -4031,9 +4031,9 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 5, text);
   } else {
     ev = he_FindEvent(1, 0, HE_WERBUNG);
-    while (ev != 0 && ev->partner1 != (int)chr->netId)
+    while (ev != 0 && ev->courtship.suitor != (int)chr->netId)
       ev = he_NextEvent();
-    if (ev != 0 && (betrothed = gm_FindChar(ev->partner2)) != 0) {
+    if (ev != 0 && (betrothed = gm_FindChar(ev->courtship.courted)) != 0) {
       txt_Format(text, TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_2 + 3,
                  betrothed->id);
       io_PrintText((intptr_t)"$5<$R%s$0<$3>$L%s$A$0>",
@@ -4548,20 +4548,20 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
   return result;
 }
 /* 0x5c6d00, the courtship order's ask (ord.c ord_ApplyForOffice, kind 3; 1479 B): ch the asking character, m the order
-   message. ch's courtship event 0x41 (he_FindEvent, HEEVENT.partner1 = ch) gives the state: none 1, running 2, done
-   (pairDone) 3, a round to pay (pairDrawn) 4. A character that is no player (kind != 6) without a courtship posts
-   the courtship message 0x41 for m->target when that character exists and lives (returns 0x10); else it returns 0x20.
-   A player without one gets the candidate list (ai_CourtshipListWindow); else the window "privillegien\werbung2": the
-   caption 0x1cf3 and 0x1ce7 (ch, the partner, the rounds left) while it runs, 0x1ce3 / 0x1d31 (the partner) once done,
-   and in a round to pay 0x1cf4 (the partner, the rounds left) and the three gift buttons 0x1cf5 .. 0x1cf7 (the gift
-   text 0x1d11 + pairPick, pairPrice) with the close button 0x1cf8. A gift the player can pay counts gain rounds,
-   (pick - the partner's b00d) / 9 * 3 + 0.5 clamped to 0 .. 3 (a round due when the rounds are reached: an hour on),
-   posts the event again (cm_SendExSetHE), pays pairPrice (cm_SendMoveGoods) and tells the partner's answer 0x1cf9
-   (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2. The
-   port's: the gift and the close button are the player command courtship_gift (pcmd.h pcmd_CourtshipGift), which
-   every machine applies on its arrival to the round's fields alone; the original's post of the whole record could
-   undo a change its run made meanwhile. A computer's ask runs on every machine (aip.c ai_CheckVisitAction in the
-   character pass's region): its courtship applies in place */
+   message. ch's courtship event 0x41 (he_FindEvent, HEEVENT.courtship.suitor = ch) gives the state: none 1, running 2,
+   done (courtship.done) 3, a round to pay (courtship.drawn) 4. A character that is no player (kind != 6) without a
+   courtship posts the courtship message 0x41 for m->target when that character exists and lives (returns 0x10); else it
+   returns 0x20. A player without one gets the candidate list (ai_CourtshipListWindow); else the window
+   "privillegien\werbung2": the caption 0x1cf3 and 0x1ce7 (ch, the partner, the rounds left) while it runs, 0x1ce3 /
+   0x1d31 (the partner) once done, and in a round to pay 0x1cf4 (the partner, the rounds left) and the three gift
+   buttons 0x1cf5 .. 0x1cf7 (the gift text 0x1d11 + courtship.picks, courtship.prices) with the close button 0x1cf8. A
+   gift the player can pay counts gain rounds, (pick - the partner's b00d) / 9 * 3 + 0.5 clamped to 0 .. 3 (a round due
+   when the rounds are reached: an hour on), posts the event again (cm_SendExSetHE), pays courtship.prices
+   (cm_SendMoveGoods) and tells the partner's answer 0x1cf9 (text 0x1d02 + a random pick by the gain); the close button
+   tells 0x1cfa and posts the event. Returns 2. The port's: the gift and the close button are the player command
+   courtship_gift (pcmd.h pcmd_CourtshipGift), which every machine applies on its arrival to the round's fields alone;
+   the original's post of the whole record could undo a change its run made meanwhile. A computer's ask runs on every
+   machine (aip.c ai_CheckVisitAction in the character pass's region): its courtship applies in place */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int state;
@@ -4586,12 +4586,12 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   level = 0;
   partner = -1;
   for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-    if (ev->partner1 == (int)ch->netId) {
+    if (ev->courtship.suitor == (int)ch->netId) {
       state = 2;
-      partner = ev->partner2;
-      if (ev->pairDone == 1)
+      partner = ev->courtship.courted;
+      if (ev->courtship.done == 1)
         state = 3;
-      if (ev->pairDrawn == 1)
+      if (ev->courtship.drawn == 1)
         state = 4;
       break;
     }
@@ -4626,7 +4626,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   if (state == 2) {
     p = gm_FindChar(partner);
     io_PrintText(TXT_PA_WERBUNG_EVENT_STATUS, ch->id, p->id,
-                 max(0, ev->pairRounds - ev->pairRound), TXT_QUARTAL);
+                 max(0, ev->courtship.rounds - ev->courtship.round), TXT_QUARTAL);
   } else if (state == 3) {
     p = gm_FindChar(partner);
     io_PrintText(TXT_PA_WERBUNG_NAME);
@@ -4635,11 +4635,11 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
     p = gm_FindChar(partner);
     level = p->titleLevel;
     for (i = 0; i < 3; i++) {
-      prices[i] = ev->pairPrice[i];
-      picks[i] = ev->pairPick[i];
+      prices[i] = ev->courtship.prices[i];
+      picks[i] = ev->courtship.picks[i];
     }
     io_PrintText(TXT_PA_WERBUNG_EVENT_WERBUNG + 1, p->id, TXT_QUARTAL,
-                 ev->pairRounds - ev->pairRound, TXT_QUARTAL);
+                 ev->courtship.rounds - ev->courtship.round, TXT_QUARTAL);
     btns[0] = d2_GetWinObj(
         win, 1,
         io_PrintText(TXT_PA_WERBUNG_EVENT_WERBUNG + 2,
@@ -5214,7 +5214,7 @@ void ai_PrivilegesPanel(void) {
       if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BLACKMAILER) != 0 || partner != 0) {
         job = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
         if (job != 0)
-          partner = gm_FindChar(job->partner2);
+          partner = gm_FindChar(job->blackmail.victim);
         else
           partner = 0;
       }

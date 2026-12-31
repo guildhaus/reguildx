@@ -133,6 +133,13 @@ pub const Event = extern struct {
             kinds.alchemist_study => "alchemist_study",
             kinds.alchemist_training => "alchemist_study",
             kinds.alchemist_day => "alchemist_day",
+            kinds.courtship => "courtship",
+            kinds.blackmail => "blackmail",
+            kinds.duel_challenge => "duel_challenge",
+            kinds.insult => "insult",
+            kinds.lover => "lover",
+            kinds.threat => "threat",
+            kinds.intimidation => "intimidation",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -192,6 +199,7 @@ pub const kinds = struct {
     pub const exam_passed = 0x26;
     pub const money_messenger = 0x27;
     pub const harvest = 0x28;
+    pub const threat = 0x2e;
     pub const dismissal = 0x31;
     pub const promotion = 0x32;
     pub const worker_quits = 0x33;
@@ -205,8 +213,13 @@ pub const kinds = struct {
     pub const ransom_demand = 0x3e;
     pub const burglary = 0x3f;
     pub const building_spying = 0x40;
+    pub const courtship = 0x41;
+    pub const blackmail = 0x45;
+    pub const duel_challenge = 0x46;
+    pub const insult = 0x47;
     pub const ambush = 0x48;
     pub const attack = 0x49;
+    pub const intimidation = 0x4b;
     pub const mission_check = 0x4c;
     pub const mission_done_news = 0x4d;
     pub const fire = 0x4e;
@@ -214,6 +227,7 @@ pub const kinds = struct {
     pub const storm = 0x50;
     pub const healing = 0x6c;
     pub const new_worker = 0x6e;
+    pub const lover = 0x6f;
     pub const player_death = 0x71;
     pub const kill = 0x72;
     pub const night_watch = 0x73;
@@ -363,6 +377,13 @@ pub const KindData = extern union {
     recipe_research: RecipeResearch,
     alchemist_study: AlchemistStudy,
     alchemist_day: AlchemistDay,
+    courtship: Courtship,
+    blackmail: Blackmail,
+    duel_challenge: DuelChallenge,
+    insult: Insult,
+    lover: Lover,
+    threat: Threat,
+    intimidation: Intimidation,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1322,4 +1343,90 @@ pub const AlchemistStudy = extern struct {
 pub const AlchemistDay = extern struct {
     /// nonzero: the next run adds a bonus to the alchemist's contentment instead of the roll
     bonus: i32,
+};
+
+/// a courtship (he_person.c he_RunCourtship), of two characters of different sex
+pub const Courtship = extern struct {
+    /// the netId of the courting character
+    suitor: i32,
+    /// the netId of the character courted
+    courted: i32,
+    pad08: [4]u8,
+    /// the rounds held
+    round: i8,
+    /// the rounds it takes (ai_CourtshipRounds of the two)
+    rounds: i8,
+    /// 1 once a round drew new picks, which a gift pays for
+    drawn: u8,
+    /// 1 once the two are each other's relatives[0] and the wedding party is sent
+    done: u8,
+    /// the gifts' values: three of twelve shuffled from half the suitor's level on (he_DrawPairPicks)
+    picks: [3]u8,
+    pad13: u8,
+    /// per pick (pick + 1) * the two's worths (gm_GetWorth, each at least 32000) / 640
+    prices: [3]i32,
+};
+
+/// a blackmail, or a refused interrogation (he_person.c he_AllocBlackmail)
+pub const Blackmail = extern struct {
+    /// the netId of the blackmailer, of an interrogation the interrogator
+    blackmailer: i32,
+    /// the netId of the character blackmailed or interrogated
+    victim: i32,
+    /// 0 a blackmail; 1 / 2 the interrogation's variant (trialwin.c ai_SendInterrogationRefusal), its news by it
+    interrogation: i32,
+    /// 1 while the two's marks (flags1c8 AI_CHF_BLACKMAILER / AI_CHF_BLACKMAILED) are this record's: one refused
+    /// because a partner was marked already leaves those of the other blackmail
+    marks: i32,
+};
+
+/// the question to the insulted whether he challenges his insulter to a duel (he_person.c he_RunDuelChallenge)
+pub const DuelChallenge = extern struct {
+    /// the id of its insult event
+    insult: i32,
+};
+
+/// an insult by letter (he_person.c he_AllocInsult)
+pub const Insult = extern struct {
+    /// the netId of the insulter
+    insulter: i32,
+    /// the netId of the character insulted
+    insulted: i32,
+    /// the letter's first text, the first value of the challenge's news
+    occasion: u16,
+    /// the letter's second text, the third value of that news
+    text: u16,
+    /// 1 while the two's quarrel marks (flags1c8 AI_CHF_QUARREL) are this record's: a declined or refused insult
+    /// leaves those of another quarrel
+    marks: i32,
+};
+
+/// a lover kept and paid by a character (he_person.c he_RunLover)
+pub const Lover = extern struct {
+    /// the netId of the character who keeps the lover and pays
+    keeper: i32,
+    /// the netId of the lover, flagged HE_LOVER_FLAG while it lasts
+    lover: i32,
+    /// the days paid
+    days: i32,
+    /// what the keeper pays a day
+    pay: i32,
+    /// the year of the last affair (once a year), -1 none
+    affair_year: i32,
+};
+
+/// a threatening letter (he_person.c he_AllocThreat)
+pub const Threat = extern struct {
+    /// the netId of the character threatened
+    victim: i32,
+    /// the netId of the threatener
+    threatener: i32,
+};
+
+/// an intimidation (he_person.c he_AllocIntimidate)
+pub const Intimidation = extern struct {
+    /// the netId of the intimidator
+    intimidator: i32,
+    /// the netId of the character intimidated
+    victim: i32,
 };

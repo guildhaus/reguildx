@@ -675,11 +675,11 @@ void he_RunTrial(HEEVENT *e) {
     return;
   }
 }
-/* 0x543020, the alloc handler of the quarrel event 0x2e between the figures partner1 (+0xac) and partner2 (+0xb0):
-   re-posts the event in 0x30 units, lowers partner1's opinion of partner2 by 0x14, tells partner1 (news
-   0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.residence) id of
-   partner2, else of partner1. A gone partner ends it at once: fixes the original's bug, which posted the end and
-   read on through the null pointer (0x54306c, 0x5430db).
+/* 0x543020, the alloc handler of the quarrel event 0x2e between its victim and its threatener:
+   re-posts the event in 0x30 units, lowers the victim's opinion of the threatener by 0x14, tells the victim (news
+   0x175a) and reports the crime (gv_Accuse 0x13, 1, threatener, victim) with the home building (AICHAR.residence) id of
+   the threatener, else of the victim. A gone partner ends it at once: fixes the original's bug, which posted the end
+   and read on through the null pointer (0x54306c, 0x5430db).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its posts and sends in place, its news a notice */
 
@@ -689,8 +689,8 @@ void he_AllocThreat(HEEVENT *e) {
   int id;
   char buf[0x200];
 
-  a = gm_FindChar(e->partner1);
-  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->threat.victim);
+  b = gm_FindChar(e->threat.threatener);
   he_View(e)->exSlot = -1;
   if (a == 0 || b == 0) {
     e->end = ai_Clock;
@@ -714,10 +714,10 @@ void he_AllocThreat(HEEVENT *e) {
     if (t != 0)
       id = t->id;
   }
-  gv_Accuse(0x13, 1, e->partner2, e->partner1, id);
+  gv_Accuse(0x13, 1, e->threat.threatener, e->threat.victim, id);
 }
-/* 0x543180, the run handler of the quarrel event 0x2e: tells partner2 (news 0x175d, message 0x5fa) when its option 2
-   is set, then re-posts the event in one unit (stage 0 only); a missing partner ends it at the current time.
+/* 0x543180, the run handler of the quarrel event 0x2e: tells the threatener (news 0x175d, message 0x5fa) when its
+   option 2 is set, then re-posts the event in one unit (stage 0 only); a missing partner ends it at the current time.
    The port's: a shared kind, run in the events' region on every machine: its posts in place, its news a notice */
 
 void he_RunThreat(HEEVENT *e) {
@@ -728,8 +728,8 @@ void he_RunThreat(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  a = gm_FindChar(e->partner1);
-  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->threat.victim);
+  b = gm_FindChar(e->threat.threatener);
   if (b == 0 || a == 0) {
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
@@ -1203,8 +1203,8 @@ void he_RunPamphlet(HEEVENT *ev) {
   cm_SendExSetHE(-1, ev);
 }
 /* 0x544550, draws the three picks of the pair event 0x41 for the partners a and b (its handlers 0x544630 /
-   0x544840): twelve values from half a's level (gm_CharLevel) on, shuffled; the first three go to pairPick with the
-   prices (pick + 1) * (a's worth + b's worth, each at least 32000) / 640 in pairPrice */
+   0x544840): twelve values from half a's level (gm_CharLevel) on, shuffled; the first three go to picks with the
+   prices (pick + 1) * (a's worth + b's worth, each at least 32000) / 640 in prices */
 void he_DrawPairPicks(HEEVENT *e, AICHAR *a, AICHAR *b) {
   int tab[12];
   int base, i, wa, wb;
@@ -1216,16 +1216,16 @@ void he_DrawPairPicks(HEEVENT *e, AICHAR *a, AICHAR *b) {
     tab[i] = i + base;
   gm_Shuffle(12, tab);
   for (i = 0; i < 3; i++) {
-    e->pairPick[i] = (unsigned char)tab[i];
-    e->pairPrice[i] = (int)((float)((unsigned char)tab[i] + 1) *
+    e->courtship.picks[i] = (unsigned char)tab[i];
+    e->courtship.prices[i] = (int)((float)((unsigned char)tab[i] + 1) *
                             (float)(wa + wb) * 0.0015625f);
   }
 }
-/* 0x544630, the alloc handler of the courtship event 0x41, run when posted (opts bit 2): the partners partner1 and
-   partner2 must exist and be of different sex, else it is re-posted two minutes later. Their relatives[0] links are
-   cleared (sent as field deltas); while another courtship names partner1 as its partner2 it is re-posted two minutes
-   later as well. Else its first round is due tomorrow at 8:00, the rounds start at 0 of 0x5c6620(partner1,
-   partner2), the picks are drawn (he_DrawPairPicks) and it is posted with key 0.
+/* 0x544630, the alloc handler of the courtship event 0x41, run when posted (opts bit 2): the suitor and the
+   courted must exist and be of different sex, else it is re-posted two minutes later. Their relatives[0] links are
+   cleared (sent as field deltas); while another courtship names the suitor as its courted it is re-posted two minutes
+   later as well. Else its first round is due tomorrow at 8:00, the rounds start at 0 of 0x5c6620(suitor,
+   courted), the picks are drawn (he_DrawPairPicks) and it is posted with key 0.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place */
 void he_AllocCourtship(HEEVENT *e) {
@@ -1233,8 +1233,8 @@ void he_AllocCourtship(HEEVENT *e) {
   HEEVENT *r;
 
   e->stage = 0;
-  a = gm_FindChar(e->partner1);
-  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->courtship.suitor);
+  b = gm_FindChar(e->courtship.courted);
   if (a == 0 || b == 0 || a->sex == b->sex) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -1256,7 +1256,7 @@ void he_AllocCourtship(HEEVENT *e) {
     cm_SendFieldDeltas();
   }
   for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
-    if (r->partner2 == (int)a->netId) {
+    if (r->courtship.courted == (int)a->netId) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 2, 0);
       cm_SendExSetHE(-1, e);
@@ -1267,24 +1267,24 @@ void he_AllocCourtship(HEEVENT *e) {
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.min = 0;
   e->stage = 0;
-  e->pairRound = 0;
+  e->courtship.round = 0;
   e->end.hour = 8;
-  e->pairRounds = (char)ai_CourtshipRounds(e->partner1, e->partner2);
-  e->pairDrawn = 0;
+  e->courtship.rounds = (char)ai_CourtshipRounds(e->courtship.suitor, e->courtship.courted);
+  e->courtship.drawn = 0;
   he_DrawPairPicks(e, a, b);
-  e->pairDone = 0;
+  e->courtship.done = 0;
   cm_SendExSetHE(0, e);
 }
 
 int ai_MarriageTest(int param_1, int param_2);
 
 /* 0x544840, a Ghidra miss (disassembled): the run handler of the courtship event 0x41 (see he_AllocCourtship) of
-   partner1 (a) and partner2 (b), of different sex. Ending it (stage -1 / -2) after it was posted clears the flag
+   the suitor (a) and the courted (b), of different sex. Ending it (stage -1 / -2) after it was posted clears the flag
    0x40000 of the one partner left when the other is gone. While a partner is missing it is re-posted two minutes
    later; it waits for its last post to settle (exSlot). Stage 0 asks ai_MarriageTest: -0x405 / -0x406 tell a the
    refusal 0x42f6 / 0x42f7; -0x403 and 0 tell a player a (kind 6) how b's family stands (0x1ceb .., naming b's
    relatives[1] while alive and b no kind 5, else b); 1 recomputes the rounds (ai_CourtshipRounds) and counts one;
-   once pairRound reaches pairRounds it is posted with key 1, else a player hears the rounds left (0x1cf3 / 0x1cf4),
+   once round reaches rounds it is posted with key 1, else a player hears the rounds left (0x1cf3 / 0x1cf4),
    a kind 5 a counts 1 .. 2 rounds, others one by a chance of 1 in 4, and the next round is due tomorrow at 8:00 with
    new picks. Stage 1 links the partners (group "werbung": each other's relatives[0], b takes a's family familyId, both
    get the flag 0x40000) and posts it with key 5. Stage 4 re-posts it. Stage 5: when they are each other's
@@ -1302,8 +1302,8 @@ void he_RunCourtship(HEEVENT *e) {
   char news[0x200];
   char gave[0x200];
 
-  a = gm_FindChar(e->partner1);
-  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->courtship.suitor);
+  b = gm_FindChar(e->courtship.courted);
   if (e->stage == -1 || e->stage == -2) {
     if (b != 0 && (b->flags1c8 & AI_CHF_COURTING) && a == 0)
       cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
@@ -1319,7 +1319,7 @@ void he_RunCourtship(HEEVENT *e) {
     }
     switch (e->stage) {
     case 0:
-      r = ai_MarriageTest(e->partner1, e->partner2);
+      r = ai_MarriageTest(e->courtship.suitor, e->courtship.courted);
       if (r == -0x405) {
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 2, 0);
@@ -1404,10 +1404,10 @@ void he_RunCourtship(HEEVENT *e) {
         break;
       }
       if (r == 1) {
-        e->pairRounds = (char)ai_CourtshipRounds(e->partner1, e->partner2);
-        e->pairRound++;
+        e->courtship.rounds = (char)ai_CourtshipRounds(e->courtship.suitor, e->courtship.courted);
+        e->courtship.round++;
       }
-      if (e->pairRound >= e->pairRounds) {
+      if (e->courtship.round >= e->courtship.rounds) {
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 2, 0);
         cm_SendExSetHE(1, e);
@@ -1418,17 +1418,17 @@ void he_RunCourtship(HEEVENT *e) {
 
         txt_Format(line, TXT_PA_WERBUNG_EVENT_WERBUNG);
         txt_Format(line + strlen(line), TXT_PA_WERBUNG_EVENT_WERBUNG + 1, b->id,
-                   TXT_QUARTAL, e->pairRounds - e->pairRound, TXT_QUARTAL);
+                   TXT_QUARTAL, e->courtship.rounds - e->courtship.round, TXT_QUARTAL);
         he_Notice(a->netId, a->netId, line, 0, 0x5f4, 0);
       } else if (a->kind == AICHAR_COMPUTER) {
-        e->pairRound += (char)util_Random(2) + 1;
+        e->courtship.round += (char)util_Random(2) + 1;
       } else if ((short)util_Random(4) == 0) {
-        e->pairRound++;
+        e->courtship.round++;
       }
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0x18, 0, 0);
       e->end.hour = 8;
-      e->pairDrawn = 1;
+      e->courtship.drawn = 1;
       he_DrawPairPicks(e, a, b);
       cm_SendExSetHE(0, e);
       return;
@@ -1523,7 +1523,7 @@ void he_RunCourtship(HEEVENT *e) {
           party.time.hour = 0xb;
         }
         e->end = party.time;
-        e->pairDone = 1;
+        e->courtship.done = 1;
         cm_SendExSetHE(4, e);
         cm_SendNewParty(&party);
         return;
@@ -2072,14 +2072,14 @@ void he_RunRaid(HEEVENT *e) {
   }
 }
 
-/* 0x546c40, a Ghidra miss (disassembled): the alloc handler of the fight event 0x45 between partner1 (a) and
-   partner2 (b), its run handler 0x546ef0 the end: the event is due from now, stage 2. Unless it is started (opts 2)
-   nothing more; with a or b gone, a already fighting (flags1c8 0x100) or b already fought (0x200) it ends in two
-   minutes. With +0xb4 set (id3) it runs a day and a player b hears the news 0x1e18 (code -4); else it runs four
-   days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), b's
+/* 0x546c40, a Ghidra miss (disassembled): the alloc handler of the fight event 0x45 between the blackmailer (a)
+   and the victim (b), its run handler 0x546ef0 the end: the event is due from now, stage 2. Unless it is started (opts
+   2) nothing more; with a or b gone, a already fighting (flags1c8 0x100) or b already fought (0x200) it ends in two
+   minutes. With +0xb4 set (interrogation) it runs a day and a player b hears the news 0x1e18 (code -4); else it runs
+   four days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), b's
    opinion of a rises by 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
    random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag (the
-   record's blackmailMarks) and cm_SendApDelta(a, code).
+   record's marks) and cm_SendApDelta(a, code).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place, its news notices; a human a counts the
    mission event, where the active copy counted its own player */
@@ -2093,8 +2093,8 @@ void he_AllocBlackmail(HEEVENT *e) {
 
   e->end = ai_Clock;
   e->stage = 2;
-  a = gm_FindChar(e->partner1);
-  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->blackmail.blackmailer);
+  b = gm_FindChar(e->blackmail.victim);
   if (a == 0 || (a->flags1c8 & AI_CHF_BLACKMAILER) != 0 || b == 0 ||
       (b->flags1c8 & AI_CHF_BLACKMAILED) != 0) {
     e->end = ai_Clock;
@@ -2102,7 +2102,7 @@ void he_AllocBlackmail(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  if (e->id3 != 0) {
+  if (e->blackmail.interrogation != 0) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.min = 0;
     if (AICHAR_IS_HUMAN(b->kind)) {
@@ -2138,7 +2138,7 @@ void he_AllocBlackmail(HEEVENT *e) {
   }
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILER, 0);
   cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILED, 0);
-  e->blackmailMarks = 1;
+  e->blackmail.marks = 1;
   cm_SendApDelta(a->netId, code);
 }
 /* the partners of the blackmail e lose their marks (flags1c8 0x100 / 0x200), if e set them and has not cleared them
@@ -2147,17 +2147,17 @@ void he_AllocBlackmail(HEEVENT *e) {
 static void he_ClearBlackmailMarks(HEEVENT *e) {
   AICHAR *a, *b;
 
-  if (e->blackmailMarks == 0)
+  if (e->blackmail.marks == 0)
     return;
-  e->blackmailMarks = 0;
-  a = gm_FindChar(e->partner1);
+  e->blackmail.marks = 0;
+  a = gm_FindChar(e->blackmail.blackmailer);
   if (a != 0)
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
-  b = gm_FindChar(e->partner2);
+  b = gm_FindChar(e->blackmail.victim);
   if (b != 0)
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
 }
-/* the running blackmail 0x45 whose blackmailer (partner1) is the character netId, 0 none. Fixes the original's bug:
+/* the running blackmail 0x45 whose blackmailer is the character netId, 0 none. Fixes the original's bug:
    its partner lookups (the AI's 0x4a9a47, 0x4a9ff2, 0x4aa167, 0x4aa484, the privileges panel's 0x5c878e) took the
    first record naming him, which may be one refused in the two minutes before it is freed, and so named the wrong
    partner while his blackmail ran */
@@ -2165,15 +2165,15 @@ HEEVENT *he_BlackmailOf(int netId) {
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_ERPRESSUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == netId && e->blackmailMarks != 0)
+    if (e->blackmail.blackmailer == netId && e->blackmail.marks != 0)
       return e;
   }
   return 0;
 }
 /* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocBlackmail): at stage 2
    (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200, he_ClearBlackmailMarks); with both
-   found the outcome id3 tells: 1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else b's opinion of a
-   drops by 0x68 and b hears 0x1d5d, a player a hears 0x1d5c; the event ends in two minutes. Stage -1 / -2 (left)
+   found the outcome interrogation tells: 1 / 2 a player victim (b) hears the news 0x1e19 / 0x1e20, else b's opinion of
+   a drops by 0x68 and b hears 0x1d5d, a player a hears 0x1d5c; the event ends in two minutes. Stage -1 / -2 (left)
    clears the flags (those the record still holds) and frees the event.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, its news
    notices */
@@ -2184,15 +2184,15 @@ void he_RunBlackmail(HEEVENT *e) {
   switch (e->stage) {
   case 2:
     he_ClearBlackmailMarks(e);
-    a = gm_FindChar(e->partner1);
-    b = gm_FindChar(e->partner2);
+    a = gm_FindChar(e->blackmail.blackmailer);
+    b = gm_FindChar(e->blackmail.victim);
     if (a != 0 && b != 0) {
-      if (e->id3 == 1) {
+      if (e->blackmail.interrogation == 1) {
         if (AICHAR_IS_HUMAN(b->kind)) {
           txt_Format(text, TXT_PA_STADTRAT_EINFLUSS_EVENT_OPFER + 1, a->id);
           he_Notice(b->netId, -1, text, 0, 0x5fb, (char *)0);
         }
-      } else if (e->id3 == 2) {
+      } else if (e->blackmail.interrogation == 2) {
         if (AICHAR_IS_HUMAN(b->kind)) {
           txt_Format(text, TXT_PA_KIRCHE_EINFLUSS_EVENT_OPFER + 1, a->id);
           he_Notice(b->netId, -1, text, 0, 0x5fb, (char *)0);
@@ -2243,7 +2243,7 @@ void he_DuelAccepted(HEEVENT *e, AICHAR *p2, AICHAR *p3) {
 
   cm_SendSetField(p2->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
   cm_SendSetField(p3->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
-  e->insultMarks = 1;
+  e->insult.marks = 1;
   if (AICHAR_IS_HUMAN(p2->kind)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, p3->id, &e->end,
                p3->id);
@@ -2264,19 +2264,19 @@ void he_DuelAccepted(HEEVENT *e, AICHAR *p2, AICHAR *p3) {
 static void he_ClearInsultMarks(HEEVENT *e) {
   AICHAR *a, *b;
 
-  if (e->insultMarks == 0)
+  if (e->insult.marks == 0)
     return;
-  e->insultMarks = 0;
-  a = gm_FindChar(e->partner1);
+  e->insult.marks = 0;
+  a = gm_FindChar(e->insult.insulter);
   if (a != 0)
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
-  b = gm_FindChar(e->partner2);
+  b = gm_FindChar(e->insult.insulted);
   if (b != 0)
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
 }
 
 /* 0x5472d0, a Ghidra miss (disassembled): the challenge of the insult event ("Special\Beleidigung") is declined
-   (the second choice, or no choice in time) by q, challenged by p (the characters partner1 / partner2 of the
+   (the second choice, or no choice in time) by q, challenged by p (the insulter / the insulted of the
    event ev it runs for): a player p hears the news 0x1d81 (0x1d68 + 1 for a q of sex 1) and both lose the flag
    0x400 (flags1c8, he_ClearInsultMarks); q's district (the district of its office, else a random 1 .. 3) loses
    9 + 8 * p's skill 4 + random(8) of its opinion of q (amt_ChangeDistrictOpinion, district 0 without an office),
@@ -2314,8 +2314,8 @@ void he_DuelDeclined(HEEVENT *ev, AICHAR *p, AICHAR *q) {
    sound "NeueMessage_s_01" (unless the game state is 2), the heading 0x1d6c, the challenger's special-amount row
    (ai_AmountRowStatus / ai_DrawAmountRow, its control clickable) and the challenge 0x1d6b */
 static void he_DuelChallengeWindow(HEEVENT *e) {
-  HEEVENT *insult = he_FindEvent(1, 1, e->challengeInsult);
-  AICHAR *p = insult != 0 ? gm_FindChar(insult->partner1) : 0;
+  HEEVENT *insult = he_FindEvent(1, 1, e->duelChallenge.insult);
+  AICHAR *p = insult != 0 ? gm_FindChar(insult->insult.insulter) : 0;
   LCAMOUNTROW row; /* p's special-amount row */
 
   if (p == 0)
@@ -2336,11 +2336,11 @@ static void he_DuelChallengeWindow(HEEVENT *e) {
     d2_Objs_ptr[row.ctl[0]].user = row.rec;
   }
   d2_SetForm(he_View(e)->slot->win, 3);
-  io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, insult->insultOccasion, p->id, insult->insultText, p->id);
+  io_PrintText(TXT_PA_BELEIDIGUNG_FRAGE_OPFER, insult->insult.occasion, p->id, insult->insult.text, p->id);
 }
 
 /* 0x547430, a Ghidra miss (disassembled): the run handler of the duel challenge event 0x46 (its alloc handler
-   0x547170): challengeInsult names the insult event 0x47, its partner1 the challenger p, partner2 the challenged q.
+   0x547170): insult names the insult event 0x47, its insulter the challenger p, its insulted the challenged q.
    With the stage -1 / -2 or the insult, p or q gone both events end (the slot released, the insult posted -1). Stage 0
    opens the event slot "Special\Beleidigung" (no slot: the event is freed), plays "NeueMessage_s_01" (unless the game
    state is 2), prints the news 0x1d6c, p's special-amount row (ai_AmountRowStatus / ai_DrawAmountRow, its control
@@ -2354,10 +2354,10 @@ void he_RunDuelChallenge(HEEVENT *e) {
   HEEVENT *insult;
   AICHAR *q = 0, *p = 0;
 
-  insult = he_FindEvent(1, 1, e->challengeInsult);
+  insult = he_FindEvent(1, 1, e->duelChallenge.insult);
   if (insult != 0) {
-    q = gm_FindChar(insult->partner2);
-    p = gm_FindChar(insult->partner1);
+    q = gm_FindChar(insult->insult.insulted);
+    p = gm_FindChar(insult->insult.insulter);
   }
   if (e->stage == -1 || e->stage == -2 || insult == 0 || q == 0 || p == 0) {
     if (insult != 0) {
@@ -2379,13 +2379,13 @@ void he_RunDuelChallenge(HEEVENT *e) {
   he_FreeEvent(e);
 }
 /* 0x547750, a Ghidra miss (disassembled): the alloc handler of the insult event 0x47 (its run handler 0x547ba0),
-   partner1 (a) insults partner2 (b): it is due the next day at 6:30 (no cm slot yet). Once started (opts 2): when
+   the insulter a insults b: it is due the next day at 6:30 (no cm slot yet). Once started (opts 2): when
    a or b is gone or already in a quarrel (flags1c8 0x400) it ends in two minutes, refused. Fixes the original's
    bugs: its quarrel test (0x5477e3) was reached only when a or b was gone (0x5477dd / 0x5477e1), so it read the gone
    one's flag and home (0x547802) through the null pointer, and two who quarrel already could be insulted again. a is
    accused of the crime 4 against b (at a's home, else b's). A player b gets the long message 0x46 (to b, the
    event's id in arg[0], its time six hours past zero) that starts the duel challenge (he_RunDuelChallenge) -> 1,
-   both in a quarrel (the record's insultMarks). Else b answers by
+   both in a quarrel (the record's marks). Else b answers by
    itself: with util_RandomF() + gm_Mix(b, a, 3) of 1 or more it challenges (both in a quarrel, a player a hears the
    duel intro news 0x1d83) -> 2; below, it declines as he_DuelDeclined does (a hears 0x1d81, b's district's opinion
    and a's opinion of b drop) and the event ends in two minutes.
@@ -2403,8 +2403,8 @@ void he_AllocInsult(HEEVENT *e) {
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 6;
   e->end.min = 0x1e;
-  a = gm_FindChar(e->partner1);
-  b = gm_FindChar(e->partner2);
+  a = gm_FindChar(e->insult.insulter);
+  b = gm_FindChar(e->insult.insulted);
   if (a == 0 || b == 0 || (a->flags1c8 & AI_CHF_QUARREL) != 0 || (b->flags1c8 & AI_CHF_QUARREL) != 0) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -2432,7 +2432,7 @@ void he_AllocInsult(HEEVENT *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
     e->end.min = 0x1e;
-    e->insultMarks = 1;
+    e->insult.marks = 1;
     cm_SendExSetHE(1, e);
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
@@ -2452,7 +2452,7 @@ void he_AllocInsult(HEEVENT *e) {
                  b->id);
       he_Notice(a->netId, a->netId, text, 0, 0x5fa, "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
     }
-    e->insultMarks = 1;
+    e->insult.marks = 1;
     cm_SendExSetHE(2, e);
     return;
   }
@@ -2483,8 +2483,8 @@ void he_AllocInsult(HEEVENT *e) {
   cm_SendExSetHE(-1, e);
 }
 /* 0x547ba0, a Ghidra miss (disassembled): the run handler of the insult event 0x47 (he_AllocInsult), once its cm
-   slot is answered: stage 2 (the insulted challenged) posts a fight party of kind 4 between partner1 (a) and
-   partner2 (b) half an hour from now (CMPARTY, held by the player's character, flags 0xa2); stages 2 and 1 (a
+   slot is answered: stage 2 (the insulted challenged) posts a fight party of kind 4 between the insulter (a)
+   and the insulted (b) half an hour from now (CMPARTY, held by the player's character, flags 0xa2); stages 2 and 1 (a
    player's challenge sent, he_RunDuelChallenge goes on) take the quarrel flag 0x400 (flags1c8) from both and end
    the event in two minutes; stage -1 / -2 (left) does the same when it was started and frees the event; all only
    once started (opts 2). The flags go only while the record holds them (he_ClearInsultMarks).
@@ -2495,8 +2495,8 @@ void he_RunInsult(HEEVENT *e) {
 
   switch (e->stage) {
   case 2:
-    a = gm_FindChar(e->partner1);
-    b = gm_FindChar(e->partner2);
+    a = gm_FindChar(e->insult.insulter);
+    b = gm_FindChar(e->insult.insulted);
     if (a != 0 && b != 0) {
       CMPARTY party;
 
@@ -2598,7 +2598,7 @@ void he_RunGeselle(HEEVENT *e) {
 /* 0x548110, the alloc / start handler of the insult news event 0x4b (its run handler he_RunIntimidate): an event
    not started yet (opts 4 clear) gets the end clock 0x18 units ahead; once it is due (opts 2) both partners are
    looked up, a gone one ends it with the clock copied (posted -1), and for a player partner (kind 6 / 7) the news
-   0x1d64 about partner1 goes to partner2's netId; the event is then posted (state 0).
+   0x1d64 about the intimidator goes to the victim's netId; the event is then posted (state 0).
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its posts in place, its news a notice */
 
@@ -2609,8 +2609,8 @@ void he_AllocIntimidate(HEEVENT *e) {
   he_View(e)->exSlot = -1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
-  b = gm_FindChar(e->partner2);
-  a = gm_FindChar(e->partner1);
+  b = gm_FindChar(e->intimidation.victim);
+  a = gm_FindChar(e->intimidation.intimidator);
   if (a == 0 || b == 0) {
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
@@ -5373,8 +5373,8 @@ void he_RunPopulation(HEEVENT *e) {
    ran it: its group and posts in place */
 void he_StartLover(HEEVENT *e) {
   HEEVENT *l = e;
-  AICHAR *lover = gm_FindChar(l->loverLover);
-  AICHAR *keeper = gm_FindChar(l->loverKeeper);
+  AICHAR *lover = gm_FindChar(l->lover.lover);
+  AICHAR *keeper = gm_FindChar(l->lover.keeper);
 
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
@@ -5390,9 +5390,9 @@ void he_StartLover(HEEVENT *e) {
   cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, HE_LOVER_FLAG, 0);
   cm_SendRelations(keeper->netId, lover->netId, 0x32, 1);
   cm_EndGroup("Alloc_Geliebte AI");
-  l->loverDays = 0;
-  l->loverPay = 2;
-  e->loverAffairYear = -1;
+  l->lover.days = 0;
+  l->lover.pay = 2;
+  e->lover.affairYear = -1;
   cm_SendExSetHE(HE_LOVER_STARTING, e);
 }
 /* 0x54e890, the run handler of the lover event ("Geliebte"): stage 2 waits for the posting (cm_GetSlotState: 1 goes
@@ -5410,8 +5410,8 @@ void he_RunLover(HEEVENT *e) {
   HEEVENT *l = e;
   AICHAR *lover, *keeper;
 
-  lover = gm_FindChar(l->loverLover);
-  keeper = gm_FindChar(l->loverKeeper);
+  lover = gm_FindChar(l->lover.lover);
+  keeper = gm_FindChar(l->lover.keeper);
   if (e->stage == -1) {
     he_FreeEvent(e);
     return;
@@ -5420,7 +5420,7 @@ void he_RunLover(HEEVENT *e) {
     if (lover != 0) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
       if (keeper != 0)
-        cm_SendRelations(keeper->netId, lover->netId, (-8 - l->loverDays) * 5,
+        cm_SendRelations(keeper->netId, lover->netId, (-8 - l->lover.days) * 5,
                          1);
     }
     he_FreeEvent(e);
@@ -5439,7 +5439,7 @@ void he_RunLover(HEEVENT *e) {
   if (keeper != 0 && keeper->lifeState != 0) {
     if (e->stage == HE_LOVER_ENDING) {
       cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
-      cm_SendRelations(keeper->netId, lover->netId, (-2 - l->loverDays) * 5,
+      cm_SendRelations(keeper->netId, lover->netId, (-2 - l->lover.days) * 5,
                        1);
       gm_AddTime(&e->end, 0, 2, 0);
       cm_SendExSetHE(-1, e);
@@ -5454,8 +5454,8 @@ void he_RunLover(HEEVENT *e) {
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE, lover->id);
     else
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE + 1, lover->id);
-    he_AddApEvent(e->charId, text, -l->loverPay, 0);
-    l->loverDays++;
+    he_AddApEvent(e->charId, text, -l->lover.pay, 0);
+    l->lover.days++;
     gm_AddTime(&e->end, 0x18, 0, 0);
     cm_SendExSetHE(HE_LOVER_RUNNING, e);
     return;

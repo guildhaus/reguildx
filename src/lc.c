@@ -5279,7 +5279,7 @@ void ai_FeastContact(AIBLD *bld, AIOBJ *room) {
    txt_Ptrs[TXT_MN_GELIEBTE_BTN_CANCEL] / [0x1a5d]). The window closes (sv_PopRequest) once she or her event is gone or on a right click.
    The first button asks (0x1a57, or 0x1a58 for a female player) and then sends the event with its end time now and
    the year stamped (cm_SendExSetHE 1) and waits for its slot. The second, enabled once a year (the event's
-   loverAffairYear against the year of ai_Clock), picks a character in the amount menu (mode 0x20400, the gypsy
+   lover.affairYear against the year of ai_Clock), picks a character in the amount menu (mode 0x20400, the gypsy
    filter, kind 6; title 0x1a5a), asks (0x1a5b) and, the player paying 2, sends the event with the year stamped
    (cm_SendExSetHE 3), takes the 2 off the player's money and lowers her opinion of the picked character by 0x21
    (player: the player's record). The port's: both buttons are player commands (pcmd.h pcmd_LoverEnd,
@@ -5335,7 +5335,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, HEEVENT *ev) {
       alive = 1;
     else
       alive = 0;
-    if (alive && ev->loverAffairYear < ai_Clock.year) /* once a year */
+    if (alive && ev->lover.affairYear < ai_Clock.year) /* once a year */
       d2_SetObjEnabled(affair, 1);
     else
       d2_SetObjEnabled(affair, 0);
@@ -5405,7 +5405,7 @@ void ai_MistressWindow(AIBLD *bld) {
   int take;
   int n;
   int i;
-  int charIds[4]; /* the mistresses' netIds (the events' partner2) */
+  int charIds[4]; /* the mistresses' netIds (the events' lover) */
   int ctl[4];     /* their buttons */
   int evIds[4];   /* their pair events */
   int enabled[4]; /* the event's stage is 0 */
@@ -5437,13 +5437,13 @@ void ai_MistressWindow(AIBLD *bld) {
     memset(charIds, 0xff, sizeof(charIds));
     memset(evIds, 0xff, sizeof(evIds));
     for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0 && n < 4; ev = he_NextEvent()) {
-      if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId) {
+      if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId) {
         evIds[n] = ev->id;
         if (ev->stage == 0)
           enabled[n] = 1;
         else
           enabled[n] = 0;
-        charIds[n] = ev->partner2;
+        charIds[n] = ev->lover.lover;
         n++;
       }
     }

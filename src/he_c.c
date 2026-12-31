@@ -236,29 +236,29 @@ void he_EndPersonEvents(AICHAR *p) {
   if (c == 0 || c->id == 0xffff)
     return;
   for (e = he_FindEvent(1, 0, HE_WERBUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == (int)c->netId) {
-      gm_FindChar(e->partner2);
+    if (e->courtship.suitor == (int)c->netId) {
+      gm_FindChar(e->courtship.courted);
       he_EndEventNow(e);
-    } else if (e->partner2 == (int)c->netId) {
-      gm_FindChar(e->partner1);
+    } else if (e->courtship.courted == (int)c->netId) {
+      gm_FindChar(e->courtship.suitor);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_GELIEBTE); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == (int)c->netId) {
-      gm_FindChar(e->partner2);
+    if (e->lover.keeper == (int)c->netId) {
+      gm_FindChar(e->lover.lover);
       he_EndEventNow(e);
-    } else if (e->partner2 == (int)c->netId) {
-      gm_FindChar(e->partner1);
+    } else if (e->lover.lover == (int)c->netId) {
+      gm_FindChar(e->lover.keeper);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_ERPRESSUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == (int)c->netId) {
-      gm_FindChar(e->partner2);
+    if (e->blackmail.blackmailer == (int)c->netId) {
+      gm_FindChar(e->blackmail.victim);
       he_EndEventNow(e);
-    } else if (e->partner2 == (int)c->netId) {
-      gm_FindChar(e->partner1);
+    } else if (e->blackmail.victim == (int)c->netId) {
+      gm_FindChar(e->blackmail.blackmailer);
       he_EndEventNow(e);
     }
   }
@@ -271,7 +271,7 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_BELEIDIGUNG); e != 0; e = he_NextEvent()) {
-    if (e->partner1 == (int)c->netId || e->partner2 == (int)c->netId)
+    if (e->insult.insulter == (int)c->netId || e->insult.insulted == (int)c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_BERUFSAUSBILDUNG); e != 0; e = he_NextEvent()) {
@@ -387,7 +387,7 @@ int he_NoProtectionEvent(AIBLD *p) {
   }
   return 1;
 }
-/* 0x553d10, 1 unless a quarrel event 0x2e is running between the characters a and b (its partner1 / partner2 are
+/* 0x553d10, 1 unless a quarrel event 0x2e is running between the characters a and b (its victim / threatener are
    their netIds), then 0 */
 
 int he_NoEvent2ePair(AICHAR *a, AICHAR *b) {
@@ -396,12 +396,12 @@ int he_NoEvent2ePair(AICHAR *a, AICHAR *b) {
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_DROHEN); e != 0; e = he_NextEvent()) {
-    if ((int)cb->netId == e->partner1 && e->partner2 == (int)ca->netId)
+    if ((int)cb->netId == e->threat.victim && e->threat.threatener == (int)ca->netId)
       return 0;
   }
   return 1;
 }
-/* 0x553d60, 1 unless an insult news event 0x4b is running from the character a to b (its partner1 / partner2 are
+/* 0x553d60, 1 unless an insult news event 0x4b is running from the character a to b (its intimidator / victim are
    their netIds), then 0 */
 
 int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
@@ -410,7 +410,7 @@ int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_FURCHT_EINFLOESSEN); e != 0; e = he_NextEvent()) {
-    if ((int)cb->netId == e->partner2 && (int)ca->netId == e->partner1)
+    if ((int)cb->netId == e->intimidation.victim && (int)ca->netId == e->intimidation.intimidator)
       return 0;
   }
   return 1;

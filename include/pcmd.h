@@ -150,9 +150,9 @@ int pcmd_EventAnswer(struct HEEVENT *ev, int stage, int answer);
 
 /* the courtship window's buttons (lcamt.c ai_CourtshipWindow): the gift 0 .. 2 of the issuer's courtship ev's round,
    or -1 the close button. On arrival every machine, while the round still waits for its gift (HE_COURTSHIP_ROUNDS,
-   pairDrawn), takes the gift's price from the issuer, counts its rounds (HE_COURTSHIP_GIFT_*; the gift that reaches
-   the rounds makes the courtship due HE_COURTSHIP_GIFT_MINUTES on) and closes the round; refused unless the issuer
-   courts in ev and has the price. The send slot, -1: none (also for another gift) */
+   courtship.drawn), takes the gift's price from the issuer, counts its rounds (HE_COURTSHIP_GIFT_*; the gift that
+   reaches the rounds makes the courtship due HE_COURTSHIP_GIFT_MINUTES on) and closes the round; refused unless the
+   issuer courts in ev and has the price. The send slot, -1: none (also for another gift) */
 int pcmd_CourtshipGift(struct HEEVENT *ev, int gift);
 /* the mistress window's buttons (lc.c ai_MistressAffairWindow) on the lover event ev the issuer keeps: its end (the
    stage HE_LOVER_ENDING, due now), and once a year the affair against her (the stage HE_LOVER_AFFAIR, for

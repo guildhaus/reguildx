@@ -297,7 +297,7 @@ int he_NoEvent9aFor(
         c); /* 0x56f360, 1 when no running type 0x9a event has both the building bldId and the netId of the character c */
 int he_NoEvent9bFor(
     struct AICHAR *
-        a); /* 0x56f3b0, 1 when no running domicile event 0x9b has the netId of the character a as its partner1 */
+        a); /* 0x56f3b0, 1 when no running domicile event 0x9b has the netId of the character a as its victim */
 void he_LabIncident(struct AICHAR *c, struct HEEVENT *ev, struct AIBLD *b,
                     int state); /* 0x56e070 */
 int he_SecretRoomAccuse(struct AICHAR *a, struct AICHAR *b,

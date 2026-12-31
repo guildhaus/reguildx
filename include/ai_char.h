@@ -86,8 +86,8 @@ typedef struct
                                         (ai_EvaluateProductionCategory2) */
 #define AI_CHF_MEDICUS 0x40        /* paid the medicus (ai_MedicusHandler, ord_MedicusOrder) */
 #define AI_CHF_EXPEL_USED 0x80     /* the office's worker expulsion used (ai_ExpelWorkerWindow) */
-#define AI_CHF_BLACKMAILER 0x100   /* runs a blackmail (he_AllocBlackmail, partner1) */
-#define AI_CHF_BLACKMAILED 0x200   /* is blackmailed (he_AllocBlackmail, partner2) */
+#define AI_CHF_BLACKMAILER 0x100   /* runs a blackmail (he_AllocBlackmail, its blackmailer) */
+#define AI_CHF_BLACKMAILED 0x200   /* is blackmailed (he_AllocBlackmail, its victim) */
 #define AI_CHF_QUARREL 0x400       /* in a quarrel: insulted / challenged to a duel (he_AllocInsult) */
 #define AI_CHF_SENT_HOME 0x800     /* sent home this evening (he_RunRoutine) */
 #define AI_CHF_SENT_TO_WORK 0x1000 /* sent to work this morning (he_RunRoutine; he_StepWalk holds one by clearing it) */

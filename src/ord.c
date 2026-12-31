@@ -97,8 +97,8 @@ int ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
            the r = 2 block) and puts m in ebx / c in edi */
         if (ev == 0)
           return 1;
-        if (ev->partner1 == (int)ai_Chars[ai_PlayerId].netId) {
-          p = gm_FindChar(ev->partner2);
+        if (ev->courtship.suitor == (int)ai_Chars[ai_PlayerId].netId) {
+          p = gm_FindChar(ev->courtship.courted);
           txt_Format(m->text, TXT_PA_WERBUNG_LISTE + 1, p->id);
           found = 1;
           break;

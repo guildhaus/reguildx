@@ -2839,11 +2839,11 @@ int ai_DecideUseDynastyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       if (p->relatives[0] != -1)
         return 0;
       for (j = he_FindEvent(1, 0, HE_WERBUNG); j != 0; j = he_NextEvent()) {
-        if (j->partner1 == (int)p->netId)
+        if (j->courtship.suitor == (int)p->netId)
           break;
       }
       if (j != 0) {
-        w = gm_FindChar(j->partner2);
+        w = gm_FindChar(j->courtship.courted);
         if (w == 0)
           return 0;
         recs[0].item = ob_GEDICHT;

@@ -766,10 +766,10 @@ int ai_OpenCharTooltip(AICHAR *ch) {
       io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 1, p->id);
     } else {
       for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-        if (ev->partner1 == (int)c->netId)
+        if (ev->courtship.suitor == (int)c->netId)
           break;
       }
-      if (ev != 0 && (p = gm_FindChar(ev->partner2)) != 0)
+      if (ev != 0 && (p = gm_FindChar(ev->courtship.courted)) != 0)
         io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 2, p->id);
       else
         io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 3);
@@ -854,10 +854,10 @@ void ai_CharInfoWindow(AICHAR *ch) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 1, p->id);
   } else {
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
-      if (ev->partner1 == (int)c->netId)
+      if (ev->courtship.suitor == (int)c->netId)
         break;
     }
-    if (ev != 0 && (p = gm_FindChar(ev->partner2)) != 0)
+    if (ev != 0 && (p = gm_FindChar(ev->courtship.courted)) != 0)
       io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 2, p->id);
     else
       io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 3);

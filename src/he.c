@@ -1063,6 +1063,36 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(alchemistStudy.id);
     HE_TAKE(alchemistStudy.start);
     break;
+  case HE_DROHEN:
+    HE_TAKE(threat.victim);
+    HE_TAKE(threat.threatener);
+    break;
+  case HE_FURCHT_EINFLOESSEN:
+    HE_TAKE(intimidation.intimidator);
+    HE_TAKE(intimidation.victim);
+    break;
+  case HE_WERBUNG:
+    HE_TAKE(courtship.suitor);
+    HE_TAKE(courtship.courted);
+    break;
+  case HE_ERPRESSUNG:
+    HE_TAKE(blackmail.blackmailer);
+    HE_TAKE(blackmail.victim);
+    HE_TAKE(blackmail.interrogation);
+    break;
+  case HE_BELEIDIGUNG_MSG:
+    HE_TAKE(duelChallenge.insult);
+    break;
+  case HE_BELEIDIGUNG:
+    ev->insult.insulter = msg->letter.from;
+    ev->insult.insulted = msg->letter.victim;
+    ev->insult.occasion = msg->letter.text1;
+    ev->insult.text = msg->letter.text2;
+    break;
+  case HE_GELIEBTE:
+    HE_TAKE(lover.keeper);
+    HE_TAKE(lover.lover);
+    break;
   case HE_ALCHIMIST_LABOR:
   case HE_HANSE_POLITIK:
   case HE_NACHTWAECHTER:
@@ -1934,8 +1964,8 @@ static void he_ShareLoadedChallenge(HEEVENT *e) {
 /* a network game's older blackmail 0x45, dropped: its partners' marks go with it, so that both may blackmail and be
    blackmailed again */
 static void he_DropLoadedBlackmail(const HEEVENT *e) {
-  AICHAR *a = gm_FindChar(e->partner1);
-  AICHAR *b = gm_FindChar(e->partner2);
+  AICHAR *a = gm_FindChar(e->blackmail.blackmailer);
+  AICHAR *b = gm_FindChar(e->blackmail.victim);
 
   if (a != 0)
     a->flags1c8 &= ~AI_CHF_BLACKMAILER;
@@ -2029,14 +2059,14 @@ static void he_ShareLoadedSecretRoom(HEEVENT *e) {
    older save's record did not note */
 static void he_ShareLoadedBlackmail(HEEVENT *e) {
   if (e->stage == 2)
-    e->blackmailMarks = 1;
+    e->blackmail.marks = 1;
 }
 
 /* a loaded insult 0x47 at its stage 1 or 2 holds its partners' quarrel marks (he_person.c he_ClearInsultMarks),
    which an older save's record did not note */
 static void he_ShareLoadedInsult(HEEVENT *e) {
   if (e->stage == 1 || e->stage == 2)
-    e->insultMarks = 1;
+    e->insult.marks = 1;
 }
 
 void he_ShareLoadedEvents(void) {

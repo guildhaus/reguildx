@@ -58,7 +58,7 @@ pub fn giftRounds(pick: u8, level: u8) i8 {
 pub fn apply(f: CourtshipGift, w: *const world.World, p: world.Player) ApplyError!Effect {
     const e = w.event(f.event) orelse return error.NoEvent;
     if (!e.isCourtship()) return error.NotCourtship;
-    if (e.partner1() != p.netId()) return error.NotCourting;
+    if (e.suitor() != p.netId()) return error.NotCourting;
     if (e.stage() != world.courtship_rounds or !e.pairDrawn()) return error.Stale;
     const holder = w.inventory(p.id()) orelse return error.NoInventory;
     const effect: Effect = .{
@@ -68,7 +68,7 @@ pub fn apply(f: CourtshipGift, w: *const world.World, p: world.Player) ApplyErro
         .money = .{ .before = w.money(holder), .after = w.money(holder) },
     };
     if (f.gift) |g| {
-        const partner = w.person(e.partner2()) orelse return error.NoPartner;
+        const partner = w.person(e.courted()) orelse return error.NoPartner;
         const price = world.Money.fromInt(e.pairPrice(g)) orelse return error.BadPrice;
         try w.moveMoney(holder, null, price);
         const round = e.pairRound() +% giftRounds(e.pairPick(g), partner.level());

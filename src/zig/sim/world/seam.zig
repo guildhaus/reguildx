@@ -625,9 +625,9 @@ pub const World = struct {
         var n: i32 = 0;
         for (w.events) |*e| {
             if (e.kind != c.HE_BELEIDIGUNG) continue;
-            if (cField(e, "partner1").* != me and cField(e, "partner2").* != me) continue;
+            if (e.kind_data.insult.insulter != me and e.kind_data.insult.insulted != me) continue;
             for (w.events) |*q| {
-                if (q.kind == c.HE_BELEIDIGUNG_MSG and cField(q, "challengeInsult").* == e.id) endNow(q, t);
+                if (q.kind == c.HE_BELEIDIGUNG_MSG and q.kind_data.duel_challenge.insult == e.id) endNow(q, t);
             }
             endNow(e, t);
             n += 1;

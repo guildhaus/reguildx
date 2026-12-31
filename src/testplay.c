@@ -504,8 +504,8 @@ static void tp_Court(const TPSTEP *st, const char *line) {
     return;
   }
   for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent())
-    if (ev->partner1 == (int)me->netId) {
-      netsum_Trace("testplayer: skipped \"%s\": the player courts %d", line, ev->partner2);
+    if (ev->courtship.suitor == (int)me->netId) {
+      netsum_Trace("testplayer: skipped \"%s\": the player courts %d", line, ev->courtship.courted);
       return;
     }
   ai_FindCandidateIds(me, &n, ids);
@@ -1486,8 +1486,8 @@ static HEEVENT *tp_OwnPairEvent(int kind, int stage) {
   HEEVENT *e, *first = 0;
 
   for (e = he_FindEvent(1, 0, kind); e != 0; e = he_NextEvent())
-    if (e->partner1 == (int)ai_Chars[ai_PlayerId].netId && (stage == -1 || e->stage == stage) &&
-        (first == 0 || e->id < first->id))
+    if ((kind == HE_WERBUNG ? e->courtship.suitor : e->lover.keeper) == (int)ai_Chars[ai_PlayerId].netId &&
+        (stage == -1 || e->stage == stage) && (first == 0 || e->id < first->id))
       first = e;
   return first;
 }

@@ -8,8 +8,6 @@
       struct {
         union {
           int cart; /* +0x00, the tail's first word, where the save reads it from (ls.c) */
-          int partner1; /* +0x00, of a pair event (kinds 0x41 / 0x6f / 0x45, he_EndPersonEvents) the first
-                           partner's netId */
           int ownerCh; /* +0x00, of an event 0x24 (and others: 0x26, 0x33, 0x6c) the netId of the character it is for
                           (ai_DecideChangeProfession skips a character that has one; the handlers find it with
                           gm_FindChar) */
@@ -17,11 +15,10 @@
         union {
           int salePrice; /* +0x04, of a building sale event 0x1b the asking price (ai_BuyBuildingWindow
                             shows it, the buyer's money must cover it) */
-          int partner2; /* +0x04, of a pair event the second partner's netId */
           int id2; /* +0x04, a second id: of the business check (kind 100) its building, as sv_SpeakPicked looks
                       it up */
         };
-        int id3; /* +0x08, a third word: of the blackmail event (he_AllocBlackmail) its variant 0 / 1 / 2 */
+        char padb4[4];
         int unkb8; /* +0x0c, a job-kind specific payload word: of a harvest job (0x28) the
                       plant it works (veg_FindPlantId, ai_SendJobOrders), else a counter / an
                       id / a news id (he.c per kind); no single role name */
@@ -84,35 +81,6 @@
         int inviteFrom; /* +0x10, where: 0 the feast table object of the building e->from (its owner
                            examines; lcdom.c's salon), 1 the feast event inviteFeast (its host examines) */
         int inviteFeast; /* +0x14, the id of that feast event (kind 0x37, he_FindEvent) */
-      };
-      struct
-      { /* +0x00, of the courtship event 0x41 (partner1 / partner2, of different sex; its
-           alloc handler 0x544630, run handler 0x544840, the picks drawn by 0x544550) */
-        char padpair[0xc];
-        signed char
-            pairRound; /* +0x0c, the rounds held, 0 at the start (the run handler counts it up) */
-        signed char
-            pairRounds; /* +0x0d, the rounds it takes (0x5c6620 of the two partners; the news 0x1cf4
-                           tells pairRounds - pairRound) */
-        unsigned char
-            pairDrawn; /* +0x0e, 1 once a round drew new picks (the run handler), 0 at the start */
-        unsigned char
-            pairDone; /* +0x0f, 1 once the partners are each other's relatives[0] and the party
-                         message is posted (the run handler), 0 at the start */
-        unsigned char pairPick
-            [3]; /* +0x10, three of twelve shuffled values from half the first partner's
-                    level (gm_CharLevel) on */
-        char padpairbf;
-        int pairPrice
-            [3]; /* +0x14, per pick (pick + 1) * the partners' worths (gm_GetWorth, each at
-                    least 32000) / 640 */
-      };
-      struct
-      { /* +0x00, of the blackmail event 0x45 (partner1 / partner2, id3; he_person.c he_AllocBlackmail) */
-        char padblackmail[0xc];
-        int blackmailMarks; /* +0x0c, the port's: 1 while the partners' marks (flags1c8 0x100 / 0x200) are this
-                               record's, set by its alloc: one refused because a partner was marked already
-                               leaves those of the other blackmail; 0 in its message */
       };
       struct
       { /* +0x00, of the patrol event 0x43 ("STREIFE_INIT"; alloc handler 0x545670, run
@@ -242,21 +210,6 @@
     char innPad12[2];
     int innState; /* +0x14, 1 after the start, counted down by the run handler 0x542100 */
   };
-  struct
-  { /* of the duel challenge 0x46 (HE_BELEIDIGUNG_MSG; he_RunDuelChallenge) and the insult 0x47 (HE_BELEIDIGUNG;
-       he_RunInsult): the challenge names its insult, the insult keeps the two texts of its letter */
-    int challengeInsult; /* +0x00, of the challenge 0x46: the id of its insult event (he_FindEvent(1, 1, id)) */
-    char insultPad04[4];
-    unsigned short
-        insultOccasion; /* +0x08, of the insult: its letter's first text (AIMSG.letter.text1, 0x1d6d + a roll),
-                           the first value of the challenge's news 0x1d6b */
-    unsigned short
-        insultText; /* +0x0a, of the insult: its letter's second text (AIMSG.letter.text2, 0x1d76 + a roll), the
-                       third value of that news */
-    int insultMarks; /* +0x0c, of the insult 0x47, the port's: 1 while its partners' quarrel marks (flags1c8 0x400)
-                        are this record's, set when it starts the quarrel: a declined or refused one leaves those of
-                        another quarrel; 0 in its message */
-  };
   struct { /* of the "RndGeselle" (a random journeyman) event (event 0x4a:
               its init 0x547ee0, run handler he_RunGeselle) */
     int geselleChrId; /* +0x00, the character the news goes to (gm_FindById's character) */
@@ -363,15 +316,6 @@
     float populationStep; /* +0x08, what each failed draw takes off chance */
     int populationNewcomer; /* +0x0c, the netId of the newcomer created, -1: none (the port's: the original kept
                                the creation's cm slot, which differs between the machines) */
-  };
-  struct { /* of the lover event 0x6f ("Geliebte"; its init he_StartLover,
-              run handler he_RunLover) */
-    int loverKeeper; /* +0x00, the netId of the character who keeps the lover (and pays) */
-    int loverLover; /* +0x04, the netId of the lover (flagged HE_LOVER_FLAG while it lasts) */
-    int loverDays; /* +0x08, the days paid, 0 at the start */
-    int loverPay;    /* +0x0c, what the keeper pays a day, 2 at the start */
-    int loverAffairYear; /* +0x10, the year of the last affair (ai_MistressAffairWindow: once a year), -1 at
-                            the start */
   };
   struct { /* of the "Dunkle Ecke" robbery event 0x74 (its init
               he_StartDarkCorner, run handler 0x54f160) */

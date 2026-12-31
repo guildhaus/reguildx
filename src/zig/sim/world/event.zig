@@ -165,11 +165,11 @@ pub const question_asking: i32 = c.HE_QUESTION_ASKING;
 /// an answered question's stage, plus the answer
 pub const question_answered: i32 = c.HE_QUESTION_ANSWERED;
 
-/// One of a courtship round's gifts (HEEVENT.pairPick / pairPrice), the courtship window's buttons.
+/// One of a courtship round's gifts (the_world.event.Courtship picks / prices), the courtship window's buttons.
 pub const PairGift = struct {
     index: u8,
 
-    pub const count = @typeInfo(CFieldType(c.HEEVENTTAIL, "pairPick")).array.len;
+    pub const count = @typeInfo(@FieldType(the_world.event.Courtship, "picks")).array.len;
 
     pub fn fromInt(v: i32) ?PairGift {
         if (v < 0 or v >= count) return null;
@@ -335,58 +335,56 @@ pub const Event = struct {
         return e.raw.kind == c.HE_GELIEBTE;
     }
 
-    /// a pair event's first partner (HEEVENT.partner1): the courting character
-    pub fn partner1(e: Event) NetId {
-        return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "partner1").*)));
+    pub fn suitor(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(e.raw.kind_data.courtship.suitor)));
     }
 
-    /// a pair event's second partner (HEEVENT.partner2): the courted character
-    pub fn partner2(e: Event) NetId {
-        return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "partner2").*)));
+    pub fn courted(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(e.raw.kind_data.courtship.courted)));
     }
 
     /// the character who keeps a lover and pays her
     pub fn loverKeeper(e: Event) NetId {
-        return @fromBackingInt(@as(u32, @bitCast(cField(e.raw, "loverKeeper").*)));
+        return @fromBackingInt(@as(u32, @bitCast(e.raw.kind_data.lover.keeper)));
     }
 
     /// a courtship's rounds held and the rounds it takes
     pub fn pairRound(e: Event) i8 {
-        return cField(e.raw, "pairRound").*;
+        return e.raw.kind_data.courtship.round;
     }
 
     pub fn pairRounds(e: Event) i8 {
-        return cField(e.raw, "pairRounds").*;
+        return e.raw.kind_data.courtship.rounds;
     }
 
     pub fn setPairRound(e: Event, v: i8) void {
-        cField(e.raw, "pairRound").* = v;
+        e.raw.kind_data.courtship.round = v;
     }
 
     /// whether a courtship's round drew its gifts and waits for one
     pub fn pairDrawn(e: Event) bool {
-        return cField(e.raw, "pairDrawn").* != 0;
+        return e.raw.kind_data.courtship.drawn != 0;
     }
 
     pub fn setPairDrawn(e: Event, v: bool) void {
-        cField(e.raw, "pairDrawn").* = @intFromBool(v);
+        e.raw.kind_data.courtship.drawn = @intFromBool(v);
     }
 
     pub fn pairPick(e: Event, g: PairGift) u8 {
-        return cField(e.raw, "pairPick")[g.index];
+        return e.raw.kind_data.courtship.picks[g.index];
     }
 
     pub fn pairPrice(e: Event, g: PairGift) i32 {
-        return cField(e.raw, "pairPrice")[g.index];
+        return e.raw.kind_data.courtship.prices[g.index];
     }
 
-    /// the year of a lover's last affair (HEEVENT.loverAffairYear), -1 none
+    /// the year of a lover's last affair, -1 none
     pub fn loverAffairYear(e: Event) i32 {
-        return cField(e.raw, "loverAffairYear").*;
+        return e.raw.kind_data.lover.affair_year;
     }
 
     pub fn setLoverAffairYear(e: Event, year: i32) void {
-        cField(e.raw, "loverAffairYear").* = year;
+        e.raw.kind_data.lover.affair_year = year;
     }
 
     pub fn setLoverStage(e: Event, v: LoverStage) void {

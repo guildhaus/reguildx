@@ -414,9 +414,9 @@ int ai_DecideSuitor(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)in;
   if (ai_Clock.year % 4 == p->netId % 4 && gm_FindChar(p->relatives[0]) == 0) {
     for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
-      if (r->partner2 == (int)p->netId)
+      if (r->courtship.courted == (int)p->netId)
         return 0;
-      if (r->partner1 == (int)p->netId)
+      if (r->courtship.suitor == (int)p->netId)
         return 0;
     }
     fl = p->sex != 0 ? SUITOR_FLAGS_SEX1 : SUITOR_FLAGS_SEX0;
@@ -709,7 +709,7 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
     j = he_BlackmailOf(p->netId);
     if (j != 0)
-      ctx.partner = gm_FindChar(j->partner2);
+      ctx.partner = gm_FindChar(j->blackmail.victim);
   }
   if (in->kind == 0) {
     n1 = 0;
@@ -840,7 +840,7 @@ int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
       j = he_BlackmailOf(p->netId);
       if (j == 0)
         return 0;
-      ctx.partner = gm_FindChar(j->partner2);
+      ctx.partner = gm_FindChar(j->blackmail.victim);
     }
     ctx.kind = in->arg;
     switch (in->ref) {
@@ -903,7 +903,7 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
     j = he_BlackmailOf(p->netId);
     if (j != 0)
-      ctx.partner = gm_FindChar(j->partner2);
+      ctx.partner = gm_FindChar(j->blackmail.victim);
   }
   if (in->kind == 0) {
     n1 = 0;
@@ -999,7 +999,7 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
       j = he_BlackmailOf(p->netId);
       if (j == 0)
         return 0;
-      ctx.partner = gm_FindChar(j->partner2);
+      ctx.partner = gm_FindChar(j->blackmail.victim);
     }
     ctx.kind = in->arg;
     switch (in->ref) {

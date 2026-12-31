@@ -219,8 +219,8 @@ pub const TestWorld = struct {
             .char_net_id = @as(i32, @bitCast(a)),
             .stage = stage,
         });
-        cField(&t.events[i], "partner1").* = @bitCast(a);
-        cField(&t.events[i], "partner2").* = @bitCast(b);
+        t.events[i].kind_data.insult.insulter = @bitCast(a);
+        t.events[i].kind_data.insult.insulted = @bitCast(b);
         if (challenge) {
             const kind = c.HE_BELEIDIGUNG_MSG;
             t.events[i + 1] = newEvent(.{
@@ -229,7 +229,7 @@ pub const TestWorld = struct {
                 .char_net_id = @as(i32, @bitCast(b)),
                 .stage = question_asking,
             });
-            cField(&t.events[i + 1], "challengeInsult").* = id;
+            t.events[i + 1].kind_data.duel_challenge.insult = id;
         }
         return .{ .raw = &t.events[i] };
     }
@@ -254,13 +254,13 @@ pub const TestWorld = struct {
             .stage = c.HE_COURTSHIP_ROUNDS,
         });
         const r = &t.events[i];
-        cField(r, "partner1").* = @bitCast(a);
-        cField(r, "partner2").* = @bitCast(b);
-        cField(r, "pairRound").* = held;
-        cField(r, "pairRounds").* = rounds;
-        cField(r, "pairDrawn").* = 1;
-        cField(r, "pairPick").* = picks;
-        cField(r, "pairPrice").* = prices;
+        r.kind_data.courtship.suitor = @bitCast(a);
+        r.kind_data.courtship.courted = @bitCast(b);
+        r.kind_data.courtship.round = held;
+        r.kind_data.courtship.rounds = rounds;
+        r.kind_data.courtship.drawn = 1;
+        r.kind_data.courtship.picks = picks;
+        r.kind_data.courtship.prices = prices;
         return .{ .raw = r };
     }
 
@@ -272,9 +272,9 @@ pub const TestWorld = struct {
             .char_net_id = @as(i32, @bitCast(a)),
             .stage = c.HE_LOVER_RUNNING,
         });
-        cField(&t.events[i], "loverKeeper").* = @bitCast(a);
-        cField(&t.events[i], "loverLover").* = @bitCast(b);
-        cField(&t.events[i], "loverAffairYear").* = -1;
+        t.events[i].kind_data.lover.keeper = @bitCast(a);
+        t.events[i].kind_data.lover.lover = @bitCast(b);
+        t.events[i].kind_data.lover.affair_year = -1;
         return .{ .raw = &t.events[i] };
     }
 
