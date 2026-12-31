@@ -444,24 +444,6 @@
     int gatheringPartySlot; /* +0x2c, the cm send slot of the fight party (cm_SendNewParty) */
     unsigned char gatheringDc; /* +0x30, 0 at the start (no reader known) */
   };
-  struct
-  { /* of the research event 0x95 (he_AllocRecipeResearch / he_RunRecipeResearch) */
-    int recipeAlchemist; /* +0x00, the netId of the researching character */
-    int recipeRecipe; /* +0x04, the recipe's id (the first word of ahm_RandomRecipe's record) */
-    int recipeLeft; /* +0x08, the research minutes left (ahm_ResearchMinutes at the start) */
-    int recipeTotal; /* +0x0c, the research minutes at the start */
-    AITIME
-    recipeWorked; /* +0x10, the clock the minutes worked are counted from */
-  };
-  struct
-  { /* of the alchemist's daily laboratory event 0x98 (he_AllocAlchemistDay /
-       he_RunAlchemistDay) */
-    int ahmDayBonus; /* +0x00, nonzero: the next run adds a bonus to the alchemist's contentment
-                    instead of the roll (0 at the start; he_LabIncident sets it to the mishap it ran) */
-    int ahmDayPayloadB0; /* +0x04, a kind-specific payload word the alloc clears to -1 (none); no handler of
-                        event 0x98 reads it, cm_SendExSetHE sends it in the event's data block */
-    int ahmDayPayloadB4; /* +0x08, the second such word, -1: none */
-  };
   struct {          /* of the auction event 0x67 (he_StartLeaseAuction /
                        he_RunLeaseAuction) */
     int auctionBld; /* +0x00, the id of the building auctioned */
@@ -474,20 +456,6 @@
     char titlePad01[3];
     int titleCh;   /* +0x04, the netId of the character who gets it */
     int titleSent; /* +0x08, 1 once the title was sent as the character's field 0xd, 0 at the start */
-  };
-  struct
-  { /* of the alchemist research event 0x96 (he_AllocResearchRecipe
-       and its run handler he_RunResearchRecipe) and the training event 0x97; ahm_ResearchState reads
-       Start / Amount, the event 0x95's words at +0x08 / +0x0c are recipeLeft / recipeTotal */
-    int ahmResearchChr; /* +0x00, the id of the character researching (gm_FindChar) */
-    int ahmResearchId; /* +0x04, the recipe / share researched (ahm_FindRecipe) */
-    float
-        ahmResearchProgress; /* +0x08, the progress of this round (ahm_ResearchProgress; the run handler adds it to the
-                                share) */
-    int ahmResearchAmount; /* +0x0c, the amount left (the run handler counts it down by the elapsed minutes) */
-    int ahmResearchStart; /* +0x10, the amount the research started with (the minutes the progress is measured in) */
-    AITIME
-    ahmResearchClock; /* +0x14, the clock the elapsed minutes are measured from (ai_Clock) */
   };
   struct { /* of the effect event 0x76 (he_StartEffectEvent / he_RunEffectEvent; the effect
               message 0x76's words 0x54 further) */

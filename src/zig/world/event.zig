@@ -129,6 +129,10 @@ pub const Event = extern struct {
             kinds.secret_room => "secret_room",
             kinds.secret_room_block => "secret_room_block",
             kinds.domicile => "domicile",
+            kinds.recipe_research => "recipe_research",
+            kinds.alchemist_study => "alchemist_study",
+            kinds.alchemist_training => "alchemist_study",
+            kinds.alchemist_day => "alchemist_day",
             kinds.history,
             kinds.gypsy_slowdown,
             kinds.petty_loss,
@@ -229,6 +233,10 @@ pub const kinds = struct {
     pub const grave_lease = 0x92;
     pub const graveyard_workers = 0x93;
     pub const graveyard_theft = 0x94;
+    pub const recipe_research = 0x95;
+    pub const alchemist_study = 0x96;
+    pub const alchemist_training = 0x97;
+    pub const alchemist_day = 0x98;
     pub const secret_room = 0x99;
     pub const secret_room_block = 0x9a;
     pub const domicile = 0x9b;
@@ -350,6 +358,9 @@ pub const KindData = extern union {
     secret_room: SecretRoom,
     secret_room_block: SecretRoomBlock,
     domicile: Domicile,
+    recipe_research: RecipeResearch,
+    alchemist_study: AlchemistStudy,
+    alchemist_day: AlchemistDay,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1272,4 +1283,41 @@ pub const Domicile = extern struct {
     victim: i32,
     /// the netId of the secret room's owner
     owner: i32,
+};
+
+/// an alchemist's research of a new recipe (he_recipe.c he_RunRecipeResearch)
+pub const RecipeResearch = extern struct {
+    /// the researching character's netId
+    alchemist: i32,
+    /// the recipe found
+    recipe: i32,
+    /// the research minutes left
+    left: i32,
+    /// the research minutes at the start
+    total: i32,
+    /// the clock the minutes worked are counted from
+    worked: Clock,
+};
+
+/// an alchemist's improving of a recipe (he_recipe.c he_RunResearchRecipe) or training of a talent
+/// (he_RunTrainShare)
+pub const AlchemistStudy = extern struct {
+    /// the character's netId
+    character: i32,
+    /// the recipe or the talent
+    id: i32,
+    /// the progress this study makes
+    progress: f32,
+    /// the minutes left
+    amount: i32,
+    /// the minutes it started with
+    start: i32,
+    /// the clock the elapsed minutes are measured from
+    clock: Clock,
+};
+
+/// an alchemist's day in the laboratory (he_recipe.c he_RunAlchemistDay)
+pub const AlchemistDay = extern struct {
+    /// nonzero: the next run adds a bonus to the alchemist's contentment instead of the roll
+    bonus: i32,
 };

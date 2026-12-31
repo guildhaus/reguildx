@@ -1053,6 +1053,17 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(domicile.victim);
     HE_TAKE(domicile.owner);
     break;
+  case HE_ALCHIMIST_NEUES_REZEPT:
+    HE_TAKE(recipeResearch.alchemist);
+    HE_TAKE(recipeResearch.total);
+    break;
+  case HE_ALCHIMIST_REZEPT_VERBESSERN:
+  case HE_ALCHIMIST_TRAINIEREN:
+    HE_TAKE(alchemistStudy.character);
+    HE_TAKE(alchemistStudy.id);
+    HE_TAKE(alchemistStudy.start);
+    break;
+  case HE_ALCHIMIST_LABOR:
   case HE_NACHTWAECHTER:
   case HE_TITEL_FRIST:
   case HE_TUTORIAL_HINWEIS:

@@ -242,15 +242,15 @@ void he_AllocRecipeResearch(HEEVENT *e) {
   AHMGRID *p;
   int v;
 
-  c = gm_FindChar(r->recipeAlchemist);
+  c = gm_FindChar(r->recipeResearch.alchemist);
   if (c != 0) {
     p = ahm_RandomRecipe(c);
     if (p != 0) {
-      r->recipeRecipe = p->rcp.id;
+      r->recipeResearch.recipe = p->rcp.id;
       v = ahm_ResearchMinutes(c, p);
-      r->recipeLeft = v;
-      r->recipeTotal = v;
-      r->recipeWorked = ai_Clock;
+      r->recipeResearch.left = v;
+      r->recipeResearch.total = v;
+      r->recipeResearch.worked = ai_Clock;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
@@ -285,7 +285,7 @@ void he_RunRecipeResearch(HEEVENT *e) {
   int season;
 
   season = gm_ClockSeason(&ai_Clock);
-  c = gm_FindChar(r->recipeAlchemist);
+  c = gm_FindChar(r->recipeResearch.alchemist);
   if (c == 0 || ahm_HasRecord(c) == 0)
     e->stage = -2;
   if (e->stage == -2 || e->stage == -1) {
@@ -298,28 +298,28 @@ void he_RunRecipeResearch(HEEVENT *e) {
       o = gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->charNetId);
       if (to != 0)
-        ai_DomizilMessage(to, c, o, r->recipeRecipe);
-      ahm_SendAddRecipe(c, r->recipeRecipe);
+        ai_DomizilMessage(to, c, o, r->recipeResearch.recipe);
+      ahm_SendAddRecipe(c, r->recipeResearch.recipe);
       sv_MoveToGroup(0, 0, c->id, 0);
       he_FreeEvent(e);
       return;
     }
     if (he_RoomBusy(c->workplace, 0x24b) != 0) {
-      r->recipeWorked = ai_Clock;
+      r->recipeResearch.worked = ai_Clock;
       gm_AddTime(&e->end, 0, 0xf, 0);
       return;
     }
     if (e->stage == 0) {
-      r->recipeLeft -= gm_MinutesBetween(&r->recipeWorked, &ai_Clock);
+      r->recipeResearch.left -= gm_MinutesBetween(&r->recipeResearch.worked, &ai_Clock);
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
-      r->recipeWorked = ai_Clock;
-      if (r->recipeLeft <= 0)
+      r->recipeResearch.worked = ai_Clock;
+      if (r->recipeResearch.left <= 0)
         e->stage = 1;
     }
     return;
   }
-  r->recipeWorked = ai_Clock;
+  r->recipeResearch.worked = ai_Clock;
   gm_AddTime(&e->end, 1, 0, 0);
 }
 
@@ -333,14 +333,14 @@ void he_AllocResearchRecipe(HEEVENT *e) {
   AICHAR *c;
   AHMGRID *p;
 
-  c = gm_FindChar(r->ahmResearchChr);
+  c = gm_FindChar(r->alchemistStudy.character);
   if (c != 0) {
-    p = ahm_FindRecipe(r->ahmResearchId);
+    p = ahm_FindRecipe(r->alchemistStudy.id);
     if (p != 0) {
-      r->ahmResearchProgress = ahm_ResearchProgress(c, p, &r->ahmResearchStart);
-      if (!(r->ahmResearchProgress <= 0.0f)) {
-        r->ahmResearchAmount = r->ahmResearchStart;
-        r->ahmResearchClock = ai_Clock;
+      r->alchemistStudy.progress = ahm_ResearchProgress(c, p, &r->alchemistStudy.start);
+      if (!(r->alchemistStudy.progress <= 0.0f)) {
+        r->alchemistStudy.amount = r->alchemistStudy.start;
+        r->alchemistStudy.clock = ai_Clock;
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
@@ -376,15 +376,15 @@ void he_RunResearchRecipe(HEEVENT *e) {
 
   season = gm_ClockSeason(&ai_Clock);
   p = 0;
-  c = gm_FindChar(r->ahmResearchChr);
+  c = gm_FindChar(r->alchemistStudy.character);
   if (c == 0 || ahm_HasRecord(c) == 0 ||
-      (p = ahm_OwnRecipeOf(c, r->ahmResearchId)) == 0)
+      (p = ahm_OwnRecipeOf(c, r->alchemistStudy.id)) == 0)
     e->stage = -2;
   if (e->stage != -2) {
     if (!((float)ai_Clock.hour >= gm_DayEndHours[season] ||
           (float)ai_Clock.hour < gm_DayStartHours[season])) {
       if (he_RoomBusy(c->workplace, 0x24b) != 0) {
-        r->ahmResearchClock = ai_Clock;
+        r->alchemistStudy.clock = ai_Clock;
         gm_AddTime(&e->end, 0, 0xf, 0);
         return;
       }
@@ -392,25 +392,25 @@ void he_RunResearchRecipe(HEEVENT *e) {
         o = gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER);
         to = gm_FindChar(e->charNetId);
         if (to != 0)
-          ai_DomizilMessageResearchKind(to, c, o, r->ahmResearchId);
-        ahm_SendSetRecipeProgress(c, r->ahmResearchId,
-                              r->ahmResearchProgress + p->progress);
+          ai_DomizilMessageResearchKind(to, c, o, r->alchemistStudy.id);
+        ahm_SendSetRecipeProgress(c, r->alchemistStudy.id,
+                              r->alchemistStudy.progress + p->progress);
         sv_MoveToGroup(0, 0, c->id, 0);
         he_FreeEvent(e);
         return;
       }
       if (e->stage == 0) {
-        r->ahmResearchAmount -=
-            gm_MinutesBetween(&r->ahmResearchClock, &ai_Clock);
+        r->alchemistStudy.amount -=
+            gm_MinutesBetween(&r->alchemistStudy.clock, &ai_Clock);
         e->end = ai_Clock;
         gm_AddTime(&e->end, 0, 5, 0);
-        r->ahmResearchClock = ai_Clock;
-        if (r->ahmResearchAmount <= 0)
+        r->alchemistStudy.clock = ai_Clock;
+        if (r->alchemistStudy.amount <= 0)
           e->stage = 1;
       }
       return;
     }
-    r->ahmResearchClock = ai_Clock;
+    r->alchemistStudy.clock = ai_Clock;
     gm_AddTime(&e->end, 1, 0, 0);
     return;
   }
@@ -428,13 +428,13 @@ void he_AllocTrainShare(HEEVENT *e) {
   HEEVENT *r = e;
   AICHAR *c;
 
-  c = gm_FindChar(r->ahmResearchChr);
+  c = gm_FindChar(r->alchemistStudy.character);
   if (c != 0) {
-    r->ahmResearchProgress =
-        ahm_TalentProgress(c, r->ahmResearchId, &r->ahmResearchStart);
-    if (!(r->ahmResearchProgress <= 0.0f)) {
-      r->ahmResearchAmount = r->ahmResearchStart;
-      r->ahmResearchClock = ai_Clock;
+    r->alchemistStudy.progress =
+        ahm_TalentProgress(c, r->alchemistStudy.id, &r->alchemistStudy.start);
+    if (!(r->alchemistStudy.progress <= 0.0f)) {
+      r->alchemistStudy.amount = r->alchemistStudy.start;
+      r->alchemistStudy.clock = ai_Clock;
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
@@ -464,9 +464,9 @@ void he_RunTrainShare(HEEVENT *e) {
 
   season = gm_ClockSeason(&ai_Clock);
   share = 0;
-  c = gm_FindChar(r->ahmResearchChr);
+  c = gm_FindChar(r->alchemistStudy.character);
   if (c == 0 || ahm_HasRecord(c) == 0 ||
-      (share = ahm_Talent(c, r->ahmResearchId)) <= 0.0f)
+      (share = ahm_Talent(c, r->alchemistStudy.id)) <= 0.0f)
     e->stage = -2;
   if (e->stage == -2 || e->stage == -1) {
     he_FreeEvent(e);
@@ -478,32 +478,32 @@ void he_RunTrainShare(HEEVENT *e) {
       o = gm_Query((void *)AI_BLD_OBJECTS(c->workplace), 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->charNetId);
       if (to != 0)
-        ai_DomizilMessageResearch(to, c, o, r->ahmResearchId);
-      ahm_SendSetTalent(c, r->ahmResearchId, share + r->ahmResearchProgress);
+        ai_DomizilMessageResearch(to, c, o, r->alchemistStudy.id);
+      ahm_SendSetTalent(c, r->alchemistStudy.id, share + r->alchemistStudy.progress);
       sv_MoveToGroup(0, 0, c->id, 0);
       he_FreeEvent(e);
       return;
     }
     if (he_RoomBusy(c->workplace, 0x24b) != 0) {
-      r->ahmResearchClock = ai_Clock;
+      r->alchemistStudy.clock = ai_Clock;
       gm_AddTime(&e->end, 0, 0xf, 0);
       return;
     }
     if (e->stage == 0) {
-      r->ahmResearchAmount -= gm_MinutesBetween(&r->ahmResearchClock, &ai_Clock);
+      r->alchemistStudy.amount -= gm_MinutesBetween(&r->alchemistStudy.clock, &ai_Clock);
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 5, 0);
-      r->ahmResearchClock = ai_Clock;
-      if (r->ahmResearchAmount <= 0)
+      r->alchemistStudy.clock = ai_Clock;
+      if (r->alchemistStudy.amount <= 0)
         e->stage = 1;
     }
     return;
   }
-  r->ahmResearchClock = ai_Clock;
+  r->alchemistStudy.clock = ai_Clock;
   gm_AddTime(&e->end, 1, 0, 0);
 }
 /* 0x56dd20, the alloc of the research event 0x98 (not while paused, flags +0x78 & 4): the clock +0x52 = now, the hour
-   set to a random 9 .. 16 (or 13 on the next day from 20 on), +0xac = 0, +0xb0 / +0xb4 = -1, and the handler
+   set to a random 9 .. 16 (or 13 on the next day from 20 on), alchemistDay.bonus = 0, and the handler
    scheduled (0x4c4c60) into +0x84.
    The port's: a shared kind (docs/events.md, the town's daily affairs), its draw the events' stream's */
 
@@ -519,9 +519,7 @@ void he_AllocAlchemistDay(HEEVENT *e) {
     h = util_Random(8);
     e->end.hour = h + 9;
   }
-  d->ahmDayBonus = 0;
-  d->ahmDayPayloadB0 = -1;
-  d->ahmDayPayloadB4 = -1;
+  d->alchemistDay.bonus = 0;
   cm_SendExSetHE(0, e);
 }
 /* 0x56ddc0, true when the room `kind` of the building b (0x24b the alchemist's laboratory, 0x256 the cannon
@@ -574,9 +572,9 @@ void he_RunAlchemistDay(HEEVENT *e) {
       util_Random((int)(gm_DayEndHours[season] - gm_DayStartHours[season])) +
       (int)gm_DayStartHours[season];
   e->end.min = util_Random(4) * 15;
-  if (d->ahmDayBonus != 0) {
+  if (d->alchemistDay.bonus != 0) {
     ahm_SendAddContentment(c, (util_RandomF() + 1.0f) * 0.25f);
-    d->ahmDayBonus = 0;
+    d->alchemistDay.bonus = 0;
     cm_SendExSetHE(0, e);
     return;
   }
@@ -620,7 +618,7 @@ void ai_DomizilMessageRecipe(struct AICHAR *to, struct AICHAR *c,
    +0x20 by 3 .. 6), 2 the building's condition drops by 4 .. 6 / 6 .. 8 / 8 .. 10 by the type's level 3 / 2 / other
    (only above condition 10), 3 the alchemist ages by 1 .. 3 years (he_SetLifeByAge; always possible), 4 a recipe of
    the alchemist record above 0.2 loses 0.05 .. 0.15 (not in research state 2); the owner gets the message of the
-   mishap; the mishap (0 none) goes to the event's +0xac (HEEVENT.ahmDayBonus) */
+   mishap; the mishap (0 none) goes to HEEVENT.alchemistDay.bonus */
 void he_LabIncident(AICHAR *c, HEEVENT *ev, AIBLD *b, int state) {
   HEEVENT *d = ev;
   AIBTYPE *bt;
@@ -714,6 +712,6 @@ void he_LabIncident(AICHAR *c, HEEVENT *ev, AIBLD *b, int state) {
     default:
       return;
     }
-    d->ahmDayBonus = mishap;
+    d->alchemistDay.bonus = mishap;
   }
 }
