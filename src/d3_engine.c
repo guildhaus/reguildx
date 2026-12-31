@@ -1693,29 +1693,28 @@ void d3_ReloadMeshes(unsigned int mask, int type,
   tex_ReloadAll(progress);
   d3_LightInvalidate(1);
 }
-/* 0x43e110, d3_ForEachObject callback (Ghidra missed it): switches the type 5 lights named "r..." to type 6
-   (on) and the type 6 ones back to type 5; the light is updated either way and a switched-off one gets
-   animTime = d3_Time, a switched-on one loses its light records. */
+/* 0x43e110, d3_ForEachObject callback (Ghidra missed it): updates a flickering light (type 6, the lights named
+   "r..."), one switched on with animTime = d3_Time. The original switched the type itself, 6 on and 5 off, which the
+   save writes: the port's keeps the scene's type and d3_RLightsSteady stops the flicker (d3_LightUpdate) */
 
 char d3_ToggleRLightCB(D3OBJECT *obj, void *ctx) {
   char on = (char)(uintptr_t)ctx;
 
-  if (on) {
-    if (obj->type == 5 && obj->name[0] == 'r') {
-      obj->type = 6;
+  if (obj->type == 6) {
+    if (on)
       obj->animTime = d3_Time;
-      d3_UpdateObject(obj, 0);
-    }
-  } else if (obj->type == 6) {
-    obj->type = 5;
     d3_UpdateObject(obj, 0); /* tl: no light records to drop (tl:0x433a85) */
   }
   return 1;
 }
-/* 0x43e180, switches all "r" lights on (on != 0) or off (d3_ToggleRLightCB per object) and relights the
+
+unsigned char d3_RLightsSteady;
+
+/* 0x43e180, switches all "r" lights' flicker on (on != 0) or off (d3_ToggleRLightCB per object) and relights the
    scene. */
 
 void d3_SetRLights(unsigned char on) {
+  d3_RLightsSteady = !on;
   d3_ForEachObject(d3_DefaultScene, 0, 6, d3_ToggleRLightCB,
                    (void *)(uintptr_t)on);
   d3_LightInvalidate(1);

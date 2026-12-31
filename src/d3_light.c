@@ -80,13 +80,14 @@ void d3_LightFlicker(D3OBJECT *obj) {
   f = (float)t / (float)iv;
   obj->light->level = (1.0f - f) * obj->flickerStart + f * obj->flickerEnd;
 }
-/* tl:0x4465e0, the per-frame light step: the flicker of the flickering lights (type 6) among the point lights */
+/* tl:0x4465e0, the per-frame light step: the flicker of the flickering lights (type 6) among the point lights,
+   none while the graphics details hold them steady (d3_RLightsSteady) */
 
 void d3_LightUpdate(void) {
   D3OBJECT *o;
 
   for (o = d3l_PointLights; o && d3l_NumLights < d3l_MaxLights; o = o->nextLight)
-    if (o->type == 6)
+    if (o->type == 6 && !d3_RLightsSteady)
       d3_LightFlicker(o);
 }
 /* tl:0x446620, rebuilds the terrain light map (on: the exe's, unread) */

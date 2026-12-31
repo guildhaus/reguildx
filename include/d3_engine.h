@@ -26,6 +26,9 @@ extern D3OBJECT d3engine_ObjEnd; /* 0xfc2700, list end marker */
 /* clang-format on */
 
 extern char d3_FogOn;             /* 0x6334a4 */
+/* the port's: 1 while the graphics details hold the "r" lights steady (d3_SetRLights), this machine's view; the
+   lights keep their type, which the save writes */
+extern unsigned char d3_RLightsSteady;
 extern float d3_ScaleXVal;           /* 0xfc5348, projection */
 extern float d3e_ScaleY;           /* 0xfc2944 */
 extern float d3_XCenter;          /* 0xfe75fc */
