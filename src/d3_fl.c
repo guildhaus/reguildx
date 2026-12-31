@@ -286,15 +286,78 @@ char d3fl_SameType(D3FLMAP *map, int x, int y, int n) {
     }
   return 1;
 }
+/* the diagonals of the quads at the shore (tl:0x436740's, d3fl_PrepareWater's in the exe) into div0, a map's level-0
+   divide map, when the map has water: a quad of its water type in its rows and columns but the last four */
+static void d3fl_ShoreDiagonals(D3FLMAP *map, unsigned char *div0) {
+  int i, j, x, y;
+  unsigned char q, found = 0;
+
+  if (map->watertype == 0xff)
+    return;
+  for (y = 0; y < map->size - 4 && !found; y++)
+    for (x = 0; x < map->size - 4; x++)
+      if (map->types[map->size * y + x] == map->watertype) {
+        found = 1;
+        break;
+      }
+  if (!found)
+    return;
+  for (j = 0; j < map->size; j++)
+    for (i = 0; i < map->size; i++) {
+      /* the water corners of the quad as bits: (i, j) 8, (i, j + 1) 4, (i + 1, j) 2, (i + 1, j + 1) 1 */
+      q = map->types[map->size * j + i] == map->watertype;
+      q = q * 2 | (map->types[((j + 1) & map->mask) * map->size + i] ==
+                      map->watertype);
+      q = q * 2 | (map->types[map->size * j + ((i + 1) & map->mask)] ==
+                      map->watertype);
+      q *= 2;
+      switch (q |
+              (unsigned char)(map->types[((j + 1) & map->mask) * map->size +
+                                         ((i + 1) & map->mask)] ==
+                              map->watertype)) {
+      case 2:
+      case 4:
+      case 6:
+      case 11:
+      case 13:
+        div0[map->size * j + i] &= 0x7f;
+        break;
+      case 1:
+      case 7:
+      case 8:
+      case 9:
+      case 14:
+        div0[map->size * j + i] |= 0x80;
+        break;
+      }
+    }
+}
+/* the port's: the map's water type ("WASSER"), once (d3fl_PrepareWater's lookup) */
+static void d3fl_FindWaterType(D3FLMAP *map) {
+  char buf[64];
+  int tx;
+
+  if (map->watertype == 0xff)
+    for (tx = 0; tx < 8; tx++) {
+      strcpy(buf, map->typenames[tx]);
+      strupr(buf);
+      if (strstr(buf, "WASSER")) {
+        map->watertype = tx;
+        break;
+      }
+    }
+}
+
 /* tl:0x434e90's first half, the divide maps: per map quad, which diagonal splits it (bit 7) and whether all its
-   corners have the same tile type (bit 6), the shore's diagonals (d3fl_PrepareWater) and, at level 0, the diagonal
+   corners have the same tile type (bit 6), the shore's diagonals (d3fl_ShoreDiagonals) and, at level 0, the diagonal
    between two tile types (the first loop of tl:0x435210). map_Pick takes a ground height of the simulation from
    them, so that a change of the types redivides them at once on every machine (rd_BuildRoad); the meshes follow in
    a frame (d3fl_MakeDivide).
    The level loop's divide store after d3fl_SameType (tl:0x43505a) takes the image's registers once the level-0
-   pass counts its columns with j (round 18; with x: the other order, 28 bytes) */
-
-void d3fl_Divide(D3FLMAP *map) {
+   pass counts its columns with j (round 18; with x: the other order, 28 bytes).
+   The port's: into out (a map's three levels), from the map's heights, types and water type alone, so that the cache
+   check (cachecheck.c) computes them beside the live ones */
+void d3fl_DivideInto(D3FLMAP *map, unsigned char *out[3]) {
   unsigned char step[3] = {1, 2, 4};
   unsigned int mask = map->mask;
   int size = map->size;
@@ -307,7 +370,7 @@ void d3fl_Divide(D3FLMAP *map) {
      loop's registers differ) */
   for (y = 0; y < n; y++) {
     for (j = 0; j < n; j++) {
-      map->divide[0][y * n + j] =
+      out[0][y * n + j] =
           ((abs(map->height[y * n + j] - map->height[((y + 1) & mask) * n + ((j + 1) & mask)]) <=
             abs(map->height[y * n + ((j + 1) & mask)] - map->height[((y + 1) & mask) * n + j]))
                << 1 |
@@ -325,7 +388,7 @@ void d3fl_Divide(D3FLMAP *map) {
         y1 = ((y * s + s) & mask) * size;
         x1 = (x * s + s) & mask;
         h = map->height;
-        map->divide[l][y * n + x] =
+        out[l][y * n + x] =
             ((abs(h[(y * size + x) * s] - h[y1 + x1]) <=
               abs(h[y * s * size + x1] - h[y1 + x * s]))
                  << 1 |
@@ -334,14 +397,20 @@ void d3fl_Divide(D3FLMAP *map) {
       }
     }
   }
-  d3fl_PrepareWater(map);
+  d3fl_ShoreDiagonals(map, out[0]);
   for (y = 0; y < map->size - 1; y++)
     for (x = 0; x < map->size - 1; x++) {
       if (map->types[y * map->size + x] != map->types[(y + 1) * map->size + x + 1])
-        map->divide[0][y * map->size + x] |= 0x80;
+        out[0][y * map->size + x] |= 0x80;
       else if (map->types[y * map->size + x + 1] != map->types[(y + 1) * map->size + x])
-        map->divide[0][y * map->size + x] &= 0x7f;
+        out[0][y * map->size + x] &= 0x7f;
     }
+}
+/* the map's divide maps (d3fl_DivideInto), then its water (d3fl_PrepareWater) */
+void d3fl_Divide(D3FLMAP *map) {
+  d3fl_FindWaterType(map);
+  d3fl_DivideInto(map, map->divide);
+  d3fl_PrepareWater(map);
 }
 /* tl:0x434e90, the divide maps (d3fl_Divide), the height range of each tile and the tiles' layers and meshes */
 
@@ -764,7 +833,7 @@ void d3fl_PrepareWater(D3FLMAP *map) {
   D3TEXFLAGS f;
   unsigned char seen[256];
   int oldn, i, j, x, y, k, x0, x1, y1, np, npoly, first, left, pos;
-  unsigned char found, in, instrip, v, h0, h1, q;
+  unsigned char found, in, instrip, v, h0, h1;
   int tx, ty;
 
   oldn = map->nregions;
@@ -851,36 +920,6 @@ void d3fl_PrepareWater(D3FLMAP *map) {
           d3fl_Ramp(&map->water[map->size * j], x0, map->size - 1, h0, h1);
         }
       }
-      /* diagonals of the quads at the shore */
-      for (j = 0; j < map->size; j++)
-        for (i = 0; i < map->size; i++) {
-          /* the water corners of the quad as bits: (i, j) 8, (i, j + 1) 4, (i + 1, j) 2, (i + 1, j + 1) 1 */
-          q = map->types[map->size * j + i] == map->watertype;
-          q = q * 2 | (map->types[((j + 1) & map->mask) * map->size + i] ==
-                          map->watertype);
-          q = q * 2 | (map->types[map->size * j + ((i + 1) & map->mask)] ==
-                          map->watertype);
-          q *= 2;
-          switch (q |
-                  (unsigned char)(map->types[((j + 1) & map->mask) * map->size +
-                                             ((i + 1) & map->mask)] ==
-                                  map->watertype)) {
-          case 2:
-          case 4:
-          case 6:
-          case 11:
-          case 13:
-            map->divide[0][map->size * j + i] &= 0x7f;
-            break;
-          case 1:
-          case 7:
-          case 8:
-          case 9:
-          case 14:
-            map->divide[0][map->size * j + i] |= 0x80;
-            break;
-          }
-        }
       /* regions: connected quads with water at all four corners */
       cmask = mem_Alloc(map->size * map->size, "d3_fl:Water(CalcRegions)");
       D3FL_FILL(cmask, 0xff, map->size * map->size);
