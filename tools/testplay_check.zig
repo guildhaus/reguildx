@@ -104,8 +104,8 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
     // the lines sent and not yet arrived, in their order; null a command the test player did not send
     var sent: std.ArrayList(?usize) = .empty;
     var arrived: usize = 0;
-    // the dialog's line whose waits run
-    var answering: ?usize = null;
+    // the dialogs' lines whose waits run: a frame command's dialog may still run when the next one starts
+    var answering: std.ArrayList(usize) = .empty;
     // the test player's line that the next line waits for the game screen
     var waiting: ?[]const u8 = null;
     var it = std.mem.splitScalar(u8, trace, '\n');
@@ -118,10 +118,13 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
                 continue;
             }
             if (std.mem.startsWith(u8, rest, answered_prefix)) {
-                const k = answering orelse continue;
-                const state = answerOf(rest[answered_prefix.len..], lines[k].formatted) orelse continue;
-                results[k] = .{ .got = if (std.mem.eql(u8, state, "done")) .issued else .{ .unanswered = line[at..] } };
-                answering = null;
+                for (answering.items, 0..) |k, i| {
+                    const state = answerOf(rest[answered_prefix.len..], lines[k].formatted) orelse continue;
+                    const done = std.mem.eql(u8, state, "done");
+                    results[k] = .{ .got = if (done) .issued else .{ .unanswered = line[at..] } };
+                    _ = answering.orderedRemove(i);
+                    break;
+                }
                 continue;
             }
             if (std.mem.startsWith(u8, rest, waits_prefix)) {
@@ -143,7 +146,7 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
             const cmd = testplay.commands[@intCast(lines[next].step.?.cmd - 1)];
             const got: Got = if (skipped) .{ .skipped = line[at..] } else if (cmd.frame) .pending else .issued;
             results[next] = .{ .got = got };
-            if (!skipped and cmd.frame) answering = next;
+            if (!skipped and cmd.frame) try answering.append(arena, next);
             // a line that issues no player command leaves the next issue to the machine's own (a watch's patrol
             // step after a BUILD)
             current = if (skipped or !cmd.player) null else next;
@@ -456,6 +459,29 @@ test "a dialog's line is issued once its waits ended with the answer done" {
     try testing.expectEqual(std.meta.Tag(Got).applied, std.meta.activeTag(m.results[5].got));
     const v = [_]Verdict{ .expected, .expected, .expected, .failed, .not_reached, .expected };
     for (v, lines, m.results) |want, l, r| try testing.expectEqual(want, verdict(l.expect, r.got));
+}
+
+test "a dialog's line that ends after the next dialog's started is still its own" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const script =
+        \\year 1 11:40 VISIT 50.1 75 expect issued
+        \\year 1 13:00 ALCHEMIST 0 expect issued
+    ;
+    const lines = try scriptLines(a, script);
+    const trace =
+        \\   27000 testplayer: net id 623
+        \\   43848 testplayer: "year 1 11:40 VISIT 50.1 75" (building 138 of 56, room 145)
+        \\   48385 testplayer: "year 1 13:00 ALCHEMIST 0" (building 1404, price 32480 of 13600692 money)
+        \\   48430 testplayer: answered "year 1 13:00 ALCHEMIST 0": done
+        \\   48447 testplayer: answered "year 1 11:40 VISIT 50.1 75": done
+        \\
+    ;
+    const m = try matchIssuer(a, lines, trace, null);
+    try testing.expectEqual(@as(?[]const u8, null), m.problem);
+    try testing.expectEqual(Got.issued, m.results[0].got);
+    try testing.expectEqual(Got.issued, m.results[1].got);
 }
 
 test "a wrong expectation fails" {
