@@ -8,8 +8,10 @@
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
-//! NETSUMDETAIL NETTRACE CACHECHECK, so that the game needs no clicks (the lobby, the pages of a day), every machine
-//! writes its checksum log (include/netsum.h) and checks its Derived caches each minute (include/cachecheck.h).
+//! NETSUMDETAIL NETTRACE CACHECHECK WORLDGUARD=1, so that the game needs no clicks (the lobby, the pages of a day),
+//! every machine writes its checksum log (include/netsum.h), checks its Derived caches each minute
+//! (include/cachecheck.h) and stops at a write to the World outside the simulation (include/worldguard.h; a
+//! WORLDGUARD= among the further arguments overrides it).
 //! Further arguments are passed to every game. MINIMIZED: the windows start minimised and do not take the focus, so
 //! that they do not cover the user's windows. NOSOUND: no audio device, so that a run does not depend on the PC's
 //! audio (and the copies do not play over each other).
@@ -611,7 +613,8 @@ fn startGame(
     const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, port, o)});
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{
-        exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NOSOUND", "NETSUMDETAIL", "NETTRACE", "CACHECHECK",
+        exe,          "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NOSOUND", "NETSUMDETAIL", "NETTRACE",
+        "CACHECHECK", "WORLDGUARD=1",
     });
     try argv.appendSlice(arena, &.{ ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));

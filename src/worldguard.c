@@ -16,7 +16,12 @@ char worldguard_Begin[1];
 char worldguard_End[1];
 #pragma clang section bss = ""
 
-static int wg_Mode;
+/* a debug build finds the writes with every run; a player's build has no cost */
+#ifdef NDEBUG
+static int wg_Mode = 0;
+#else
+static int wg_Mode = 1;
+#endif
 static int wg_Armed;
 static int wg_Depth;
 static char *wg_Lo;
@@ -230,7 +235,8 @@ void worldguard_Configure(const char *cmd) {
   const char *p;
   MEMORY_BASIC_INFORMATION mi;
 
-  if ((p = strstr(cmd, "WORLDGUARD=")) != 0)
+  /* the last one given: netsim's and netreplay's default comes before the user's arguments */
+  for (p = cmd; (p = strstr(p, "WORLDGUARD=")) != 0; p += strlen("WORLDGUARD="))
     wg_Mode = atoi(p + strlen("WORLDGUARD="));
   if (wg_Mode == 0)
     return;

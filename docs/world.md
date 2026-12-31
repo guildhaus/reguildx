@@ -234,8 +234,9 @@ of their building (netsum.c `ns_Yard`).
 The guarded section (include/worldguard.h, src/worldguard.c): world.h defines the World's globals for src/worldguard.c
 alone, in the section `.world` of the exe, which holds no bytes in the file (clang's bss pragma; a variable of a named
 section is initialised data else). A global whose start is not zero gets it first thing at the program's start
-(sim_c.zig `world_SetStarts`). With WORLDGUARD the section is read-only while a game runs, but inside the
-simulation's write points (worldguard.h), so that a write from elsewhere faults.
+(sim_c.zig `world_SetStarts`). With the guard on (a debug build, netsim, netreplay; WORLDGUARD=) the section is
+read-only while a game runs, but inside the simulation's write points (worldguard.h), so that a write from elsewhere
+faults.
 
 A pool is a table of such records sized by what the game can create, in place of the heap blocks that C's records named
 by pointers: its holder names a record by a reference, and a field of the record says whether it is in use (a yard's

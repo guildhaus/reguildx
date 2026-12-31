@@ -2,8 +2,10 @@
    (.world, world.h WORLD_STORAGE), which is read-only while a game runs outside the simulation's write points. A
    write there by anything else faults:
 
+     WORLDGUARD=0   off, a release build's default
      WORLDGUARD=1   the write is traced ("worldguard: write to <global>[<index>]+<offset> ...") and the fault goes on
-                    to the crash record (crash.h), whose dump has the writer's stack
+                    to the crash record (crash.h), whose dump has the writer's stack; a debug build's default, and
+                    netsim's and netreplay's
      WORLDGUARD=2   the log: each writing instruction is traced once with its global, function, source line and
                     callers, and the write is let through; the run goes on
 
@@ -23,7 +25,7 @@ typedef struct WORLDGUARDSYM {
 
 /* the World's starts that are not zero (src/zig/sim/sim_c.zig): first thing at the program's start */
 void world_SetStarts(void);
-/* reads WORLDGUARD=<mode> of the (upper-cased) command line and installs the handler */
+/* reads WORLDGUARD=<mode> of the (upper-cased) command line, the last one given, and installs the handler */
 void worldguard_Configure(const char *cmd);
 /* the game runs (main.c main_GameLoop's rounds): the guard closes outside the write points; and ends */
 void worldguard_Arm(void);
