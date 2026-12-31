@@ -382,7 +382,6 @@ void anm_UpdateCat(ANMREC *a) {
   int n;
   D3VECTOR4 pts[8];
   D3VECTOR4 *p;
-  CHACTION *act;
 
   if (a->obj->anim != 0)
     return;
@@ -402,8 +401,7 @@ void anm_UpdateCat(ANMREC *a) {
   if (n > 0) {
     for (p = pts; n != 0; n--, p++) {
       if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
-        act = ch_AddAction(a->obj, 0x2d, px, pz, 0);
-        strcpy(act->why, "anm_UpdateCat");
+        ch_AddAction(a->obj, 0x2d, px, pz, 0);
       }
     }
   }
@@ -419,7 +417,6 @@ void anm_UpdateSheep(ANMREC *a) {
   int n;
   D3VECTOR4 pts[8];
   D3VECTOR4 *p;
-  CHACTION *act;
 
   if (a->obj->anim != 0)
     return;
@@ -436,8 +433,7 @@ void anm_UpdateSheep(ANMREC *a) {
   if (n > 0) {
     for (p = pts; n != 0; n--, p++) {
       if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
-        act = ch_AddAction(a->obj, 0x2d, px, pz, 0);
-        strcpy(act->why, "anm_UpdateSheep");
+        ch_AddAction(a->obj, 0x2d, px, pz, 0);
       }
     }
   }

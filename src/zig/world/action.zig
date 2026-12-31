@@ -3,6 +3,7 @@
 //! drawing's own figures) take records of the same type from a pool of each machine's own, ch_PresQueue, which
 //! neither the save nor netsum reads.
 
+const std = @import("std");
 const Vector = @import("vector.zig").Vector;
 
 /// the World's pool
@@ -30,99 +31,184 @@ pub const Slot = enum(i32) {
     }
 };
 
+/// the action types (ch_ActDefinitionsTbl) whose data is a variant of KindData
+pub const types = struct {
+    pub const anim_once = 0x00;
+    pub const turn = 0x07;
+    pub const play = 0x17;
+    pub const walk = 0x2d;
+    pub const play_shown = 0x2e;
+    pub const sit_down = 0x2f;
+    pub const take_object = 0x31;
+    pub const drop_object = 0x32;
+    pub const move = 0x33;
+    pub const gate = 0x34;
+    pub const set_visible = 0x37;
+    pub const fade = 0x38;
+    pub const walk_to_dummy = 0x39;
+    pub const walk_cells = 0x3a;
+    pub const wait = 0x3b;
+};
+
+/// ch_ActionCallbacks (include/ch.h CH_CB_*) whose data is a variant of CallbackData
+pub const callbacks = struct {
+    pub const sound = 1;
+    pub const script = 2;
+    pub const script_int = 3;
+    pub const hit = 5;
+    pub const lay_bomb = 6;
+    pub const throw_bomb = 7;
+    pub const cheer = 8;
+    pub const pick_up = 9;
+    pub const duel_shot = 11;
+};
+
 pub const Action = extern struct {
     pub const c_name = "CHACTION";
-    pub const c_anonymous = .{ "data", "anim", "cue" };
+    pub const c_anonymous = .{ "kind_data", "callback_data" };
 
     /// its update is its type's (ch_ActDefinitionsTbl), the original's function pointer; 0 a free record
     in_use: u8,
-    pad01: [3]u8,
-    /// the frame callback (CH_CB_*), called when the animation reaches callback_frame
-    callback: u8,
-    pad05: [3]u8,
-    callback_frame: u8,
-    /// the index into ch_ActDefinitionsTbl; '-' (0x2d) a walk
+    /// the index into ch_ActDefinitionsTbl
     type: u8,
     /// the body's queue it is in, CH_LIST_*
     list: u8,
     /// a parked walk's scene changes queued before it (0x33, 0x34)
     moves: u8,
-    /// updates so far
-    count: i32,
+    /// CH_CB_*, called when the animation reaches callback_frame
+    callback: u8,
+    callback_frame: u8,
     /// set once the action's initial wait for a free slot is over (ch_ActStandUp); ch_ActAnim returns it while its
     /// animation runs
     started: u8,
+    stop: i8,
+    /// updates so far
+    count: i32,
     body: Body,
-    /// turn actions: the final angles
-    rot: Vector,
     prev_slot: Slot,
     next_slot: Slot,
     /// a presentation action's scene: it is dropped once the body left it
     pres_scene: i32,
-    data: Data,
-    u: Kind,
-    anim: Anim,
-    cue: Cue,
-    stop: i8,
+    anim: [0x88]c_char,
+    kind_data: KindData,
+    callback_data: CallbackData,
+
+    pub fn netsumVariant(a: *const Action, comptime field: []const u8) ?[]const u8 {
+        if (comptime std.mem.eql(u8, field, "callback_data")) return switch (a.callback) {
+            callbacks.sound => "sound",
+            callbacks.script, callbacks.script_int => "script",
+            callbacks.hit => "hit",
+            callbacks.lay_bomb => "pot",
+            callbacks.throw_bomb => "bomb",
+            callbacks.cheer => "cheer",
+            callbacks.pick_up => "pick_up",
+            callbacks.duel_shot => "shot",
+            else => null,
+        };
+        if (comptime !std.mem.eql(u8, field, "kind_data")) @compileError("Action has no union " ++ field);
+        return switch (a.type) {
+            types.anim_once => "anim_once",
+            types.turn => "turn",
+            types.play, types.play_shown => "play",
+            types.walk, types.walk_cells => "walk",
+            types.sit_down => "sit",
+            types.take_object, types.drop_object => "hand_object",
+            types.move => "move",
+            types.gate => "gate",
+            types.set_visible => "visibility",
+            types.fade => "fade",
+            types.walk_to_dummy => "walk_to_dummy",
+            types.wait => "wait",
+            else => null,
+        };
+    }
 };
 
-/// ch_InsertAction's varargs, and what some kinds keep past them
-pub const Data = extern union {
-    pub const c_anonymous = .{ "fade", "reason", "script" };
-
-    args: [0x30]i32,
-    fade: extern struct {
-        pad30f: [8]i32,
-        /// the time the fade (0x38) started
-        fstart: f32,
+/// A type's own data. The queuing (ch_InsertAction, ch_AddAction) copies its arguments into queued_args, which the
+/// variants' first fields take in their order.
+pub const KindData = extern union {
+    queued_args: [5]i32,
+    /// what ch_InsertAction queues for an undeclared type: its number
+    anim_once: extern struct {
+        type: i32,
     },
-    reason: extern struct {
-        pad30w: [0x10]i32,
-        /// the reason the action was queued (cm_ExChrGotoBuilding copies its message's G17GOTOMSG.reason: "Unfall",
-        /// "Pest", "RndGeselle")
-        why: [0x20]c_char,
-    },
-    script: extern struct {
-        pad30: [0x18]i32,
-        /// the script an animation-script action runs
-        script_name: [0x5f]c_char,
-    },
-};
-
-pub const Kind = extern union {
-    /// the animation
-    name: [0x88]c_char,
     turn: extern struct {
+        degrees: i32,
+        /// the angle is the world's about the z axis, not the body's own
+        absolute: i32,
+        /// the final angles
+        rot: Vector,
         started: i8,
     },
-    /// the scene change '3' (0x33): args[1] / args[2] name a building and its object, the load puts their scene
-    /// universe into args[0] and here
-    scene: extern struct {
-        pad0f0: [0x20]i32,
-        universe: i32,
+    play: extern struct {
+        /// -1 until stopped
+        times: i32,
+        /// 0 keeps the slot's
+        speed: f32,
     },
+    /// a walk to a cell (0x2d), or along cells the caller filled (0x3a)
     walk: Walk,
-    /// the gate and object actions (ch_UseGate, ch_ActTakingObject ..)
-    obj: extern struct {
+    sit: extern struct {
+        /// set by chc_SitDownAtOnce
+        at_once: i32,
+    },
+    /// the take (0x31) and the drop (0x32) of a hand's object
+    hand_object: extern struct {
+        /// the animation frame the hand takes or drops it at, 99999999 once it did
+        frame: i32,
+        /// ch_SetHandObject's hand: 1 the left, 2 the right
+        hand: i32,
+        /// the object's model
+        object: [0x40]c_char,
+    },
+    /// the move to another scene
+    move: extern struct {
+        scene: i32,
+        /// the body's group and script group there
+        group: i32,
+        script_group: i32,
+        /// pos holds the place
+        has_pos: i8,
+        pos: Vector,
+    },
+    /// a gate's use, which queues the move through it
+    gate: extern struct {
+        /// the gate's name
         name: [0x40]c_char,
-        /// the object's or the gate's name
-        name2: [0x40]c_char,
-        /// a gate: the target scene and group of the move it queues
         scene: i32,
         group: i32,
+        script_group: i32,
+    },
+    visibility: extern struct {
+        shown: i32,
+    },
+    fade: extern struct {
+        fade_in: i32,
+        start: f32,
+    },
+    walk_to_dummy: extern struct {
+        /// the scene whose dummies it picks from
+        scene: i32,
+    },
+    wait: extern struct {
+        /// milliseconds
+        length: i32,
+        /// d3_Time at its start
+        start: i32,
     },
 };
 
 pub const Walk = extern struct {
-    /// the cells of its path (CH_WALK_PATH)
+    /// the cell walked to, and its scene
+    x: i32,
+    z: i32,
+    scene: i32,
     path_len: i32,
-    pad0f4: i32,
     /// the next path cell
     cur: i32,
-    pad0fc: i32,
     /// the walk animation's frame of the last step sound
     lastframe: u8,
-    /// the walk animation started
+    retries: u8,
     started: i32,
     /// the turn still to do; < 0 left, > 0 right
     angle: f32,
@@ -130,49 +216,35 @@ pub const Walk = extern struct {
     dist: f32,
     /// the body to walk to, its ch_List index (-1 none), found by tname
     target: i32,
-    /// its name (CH_WALK_TARGET)
     tname: [0x10]c_char,
-    /// the world position of the last path cell
+    /// the angles it turns to
+    rot: Vector,
+    /// the world position of the next path cell
     end: Vector,
-    pad130: i32,
     /// the target's position when the path was made
     tpos: Vector,
-    pad140: i32,
     dest: Vector,
-    pad150: i32,
     /// ch_Time of the last failed path search, -1 none
     retry_at: i32,
-    retries: u8,
-    pad15c: i32,
     /// CH_WALK_*
     flags: i32,
 };
 
-pub const Anim = extern union {
-    /// a play action's (ch_ActPlay, 0x2e; the fight's hits too) animation speed, 0 keeps the slot's
-    speed: f32,
-    /// a gate (ch_UseGate): the scriptGroup of the move it queues
-    move_script_group: i32,
-};
-
-/// the data of the frame callbacks and of the moves
-pub const Cue = extern union {
-    /// animation-script actions (chc.c)
-    script_action: extern struct {
-        /// EVTSCRIPT.group of the script it runs
+/// The frame callback's own data (CH_CB_*). The fighters are named by netId (cm_FindFighter).
+pub const CallbackData = extern union {
+    sound: extern struct {
+        sample: [0x40]c_char,
+    },
+    /// an animation script's run (chc.c)
+    script: extern struct {
+        /// EVTSCRIPT.group
         group: i32,
         arg: i32,
-        pad184: [2]i32,
-        /// bit 0: set by chc_SitDownAtOnce
-        flags: i32,
+        name: [0x5f]c_char,
     },
-    /// move actions: where to place the body
-    move: extern struct {
-        has_pos: i8,
-        pos: Vector,
-    },
-    /// the fight's hit (cm_HitAction, queued on the hitter): the fighters by netId (cm_FindFighter), -1 none
+    /// a fight's hit, queued on the hitter
     hit: extern struct {
+        /// -1 none
         victim: i32,
         hitter: i32,
         /// 0 for a miss
@@ -180,39 +252,30 @@ pub const Cue = extern union {
         /// the netId of the hitter's side leader (the attacker's: the defenders' pain voices)
         side_id: i32,
     },
-    /// the pot thrown in a fight (cm_LayBombAction)
+    /// the pot laid in a fight
     pot: extern struct {
-        victim: i32,
         thrower: i32,
         /// the place aimed at
         x: i32,
         y: i32,
     },
-    /// the bomb thrown in a fight (cm_ThrowBombAction)
+    /// the bomb thrown in a fight
     bomb: extern struct {
         thrower: i32,
+        /// the place aimed at
         x: i32,
         y: i32,
-        side_id: i32,
     },
-    /// the duel's pistol shot (cm_DuelShotAction)
+    /// the duel's pistol shot
     shot: extern struct {
         /// 0 the left duellist (cm_DuelLeftPtr), 1 the right: he shoots at the other
         shooter_side: i32,
     },
-    /// a fighter's cheer (cm_CheerAction)
     cheer: extern struct {
         fighter: i32,
     },
-    /// the pick-up of a lying object (cm_PickUpAction); the object: CH_ACTION_OBJECT
+    /// the object: CH_ACTION_OBJECT
     pick_up: extern struct {
         fighter: i32,
     },
 };
-
-comptime {
-    const layout = @import("layout.zig");
-    if (layout.sizeOf(Action) != 0x194) @compileError("Action: not the save's 0x194 bytes");
-    if (layout.offsetOf(Action, "u") != 0xf0 or layout.offsetOf(Action, "cue") != 0x17c)
-        @compileError("Action: not the save's offsets");
-}

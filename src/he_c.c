@@ -1318,9 +1318,9 @@ void he_TransportStadtStadt(HEEVENT *ev) {
         ch = AI_OBJ_VIEW(tr)->sceneObj;
         walk = ch->actions;
         if (walk != 0 && walk->type == 0x2d) {
-            t->transport.lastPos[0] = walk->u.walk.tpos.x;
-            t->transport.lastPos[1] = walk->u.walk.tpos.y;
-            t->transport.lastPos[2] = walk->u.walk.tpos.z;
+            t->transport.lastPos[0] = walk->walk.tpos.x;
+            t->transport.lastPos[1] = walk->walk.tpos.y;
+            t->transport.lastPos[2] = walk->walk.tpos.z;
         }
         if (ch->actions == 0 && (he_CartAtLastPos(ch, t, 300.0f) != 0 || t->transport.rounds > 6)) {
             cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x40);
@@ -7930,7 +7930,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
       if (p->scene != 0) {
         ch_StopActions(p->scene);
         a = ch_AddAction(p->scene, 0x36, 1);
-        strcpy(a->u.name, "bewegung/zu_boden_sinken");
+        strcpy(a->anim, "bewegung/zu_boden_sinken");
       }
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 1, 0, 0);
@@ -8048,7 +8048,7 @@ void he_RunKillPlayer(HEEVENT *ev) {
       ch_StopActions(p->scene);
       a = ch_AddAction(p->scene, 0x36, 1);
       if (a != 0)
-        strcpy(a->u.name, "bewegung/zu_boden_sinken");
+        strcpy(a->anim, "bewegung/zu_boden_sinken");
     }
     ev->end = ai_Clock;
     gm_AddTime(&ev->end, 0, 0x1e, 0);

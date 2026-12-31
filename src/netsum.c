@@ -753,23 +753,22 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Int(r, "actStop", a->stop);
   }
   if (a != 0 && (a->type == 0x2d || a->type == 0x3a)) {
-    ns_Int(r, "w.pathLen", a->u.walk.pathLen);
+    ns_Int(r, "w.pathLen", a->walk.pathLen);
     path = CH_WALK_PATH(a);
-    ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->u.walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
-    ns_Int(r, "w.cur", a->u.walk.cur);
-    ns_Float(r, "w.endX", -1, a->u.walk.end.x);
-    ns_Float(r, "w.endY", -1, a->u.walk.end.y);
-    ns_Float(r, "w.endZ", -1, a->u.walk.end.z);
-    ns_Float(r, "w.dist", -1, a->u.walk.dist);
-    ns_Float(r, "w.angle", -1, a->u.walk.angle);
-    ns_Int(r, "w.started", a->u.walk.started);
-    ns_Int(r, "w.retries", a->u.walk.retries);
+    ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
+    ns_Int(r, "w.cur", a->walk.cur);
+    ns_Float(r, "w.endX", -1, a->walk.end.x);
+    ns_Float(r, "w.endY", -1, a->walk.end.y);
+    ns_Float(r, "w.endZ", -1, a->walk.end.z);
+    ns_Float(r, "w.dist", -1, a->walk.dist);
+    ns_Float(r, "w.angle", -1, a->walk.angle);
+    ns_Int(r, "w.started", a->walk.started);
+    ns_Int(r, "w.retries", a->walk.retries);
     /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200), not its time: ch_Time counts
        from each machine's start, and outside the turns (the day end) by each machine's frames */
-    k = a->u.walk.retryAt == -1 ? -1 : a->u.walk.retryAt + (a->type == 0x2d ? 225 : 200) - ch_Time;
+    k = a->walk.retryAt == -1 ? -1 : a->walk.retryAt + (a->type == 0x2d ? 225 : 200) - ch_Time;
     ns_Int(r, "w.retryWait", k < -1 ? 0 : k);
-    ns_Hex(r, "w.flags", (unsigned int)a->u.walk.flags);
-    ns_Float(r, "w.speed", -1, a->speed);
+    ns_Hex(r, "w.flags", (unsigned int)a->walk.flags);
   }
   if (s != 0 && s->data != 0) {
     ns_Str(r, "anim", s->data->name, 0x40);

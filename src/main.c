@@ -3434,7 +3434,6 @@ void main_EndRound(void) {
   AIBLD *b = 0;
   AIOBJ *obj;
   CHARACTER *fig;
-  CHACTION *act;
   int season;
   int win, r, k;
   AISHARED region;
@@ -3709,9 +3708,8 @@ void main_EndRound(void) {
         if (fig->scriptId != -1)
           evt_Stop(evt_FindById(fig->scriptId));
         ch_StopActions(ai_Chars[k].scene);
-        if (y != -1 &&
-            (act = ch_AddAction(ai_Chars[k].scene, 0x33, place, x, y)) != 0)
-          strcpy(act->why, "Beamed home");
+        if (y != -1)
+          ch_AddAction(ai_Chars[k].scene, 0x33, place, x, y);
       }
     }
     if ((ai_GameFlags & GAME_SINGLE) != 0 && ai_Chars[k].scene != 0 &&

@@ -201,7 +201,7 @@ int chc_PlayAnimation(CHARACTER **ch, char **name, int *n) {
 
 void chc_AniSoundCB(CHACTION *a) {
   CHARACTER *ch = ch_ActBody(a);
-  void *snd = sb_GetSample(0, a->u.obj.name2);
+  void *snd = sb_GetSample(0, a->sound.sample);
 
   if (snd) {
     if (d3_Terrain)
@@ -232,8 +232,8 @@ int chc_PlayAnimationSound(CHARACTER **ch, char **name, int *n, int *frame,
   }
   a = ch_AddActionCB(*ch, CH_CB_ANI_SOUND, *frame, 0x2e, *n);
   if (a) {
-    strcpy(a->u.name, *name);
-    strcpy(a->u.obj.name2, *sound);
+    strcpy(a->anim, *name);
+    strcpy(a->sound.sample, *sound);
   }
   if (evt_Cur->mode == 1)
     evt_Cur->waitfn = chc_PlayAnimationSound;
@@ -242,11 +242,11 @@ int chc_PlayAnimationSound(CHARACTER **ch, char **name, int *n, int *frame,
 /* 0x40c090, action callback: starts the script named in the action */
 
 void chc_AniScriptCB(CHACTION *a) {
-  EVTSCRIPT *sc = evt_Load(a->scriptName);
+  EVTSCRIPT *sc = evt_Load(a->script.name);
 
   if (sc) {
     evt_RunScript(sc);
-    sc->group = a->scriptAction.group;
+    sc->group = a->script.group;
   }
 }
 /* 0x40c0d0, PlayAnimationScript(ch, name, n, frame, script): queues the animation name n times and lets
@@ -275,9 +275,9 @@ int chc_PlayAnimationScript(CHARACTER **ch, char **name, int *n, int *frame,
                 "PlayCharacterAniScript(): script name too long");
       return 1;
     }
-    strncpy(a->u.name, *name, 0x3f);
-    strncpy(a->scriptName, *script, sizeof(a->scriptName));
-    a->scriptAction.group = evt_NoGroup;
+    strncpy(a->anim, *name, 0x3f);
+    strncpy(a->script.name, *script, sizeof(a->script.name));
+    a->script.group = evt_NoGroup;
   }
   if (evt_Cur->mode == 1)
     evt_Cur->waitfn = chc_PlayAnimationScript;
@@ -286,11 +286,11 @@ int chc_PlayAnimationScript(CHARACTER **ch, char **name, int *n, int *frame,
 /* 0x40c1d0, the same with an int argument for the script */
 
 void chc_AniScriptIntCB(CHACTION *a) {
-  EVTSCRIPT *sc = evt_Load(a->scriptName);
+  EVTSCRIPT *sc = evt_Load(a->script.name);
 
   if (sc) {
-    evt_RunScriptArgs(sc, 1, a->scriptAction.arg);
-    sc->group = a->scriptAction.group;
+    evt_RunScriptArgs(sc, 1, a->script.arg);
+    sc->group = a->script.group;
   }
 }
 /* 0x40c210, PlayAnimationScriptInt(ch, name, n, frame, script, arg): PlayAnimationScript with one int
@@ -318,10 +318,10 @@ int chc_PlayAnimationScriptInt(CHARACTER **ch, char **name, int *n, int *frame,
       err_Message("PlayCharacterAniScript(): script name too long");
       return 1;
     }
-    strncpy(a->u.name, *name, 0x3f);
-    strncpy(a->scriptName, *script, sizeof(a->scriptName));
-    a->scriptAction.group = evt_NoGroup;
-    a->scriptAction.arg = *arg;
+    strncpy(a->anim, *name, 0x3f);
+    strncpy(a->script.name, *script, sizeof(a->script.name));
+    a->script.group = evt_NoGroup;
+    a->script.arg = *arg;
   }
   if (evt_Cur->mode == 1)
     evt_Cur->waitfn = chc_PlayAnimationScriptInt;
@@ -413,11 +413,11 @@ int chc_TakeObjectScript(CHARACTER **ch, char **name, int *n, D3OBJECT **obj,
   }
   a = ch_AddActionCB(*ch, CH_CB_ANI_SCRIPT, *frame, 0x31, *n);
   if (a) {
-    strcpy(a->u.name, *name);
+    strcpy(a->anim, *name);
     if (*obj && (*obj)->material && (*obj)->material->surf[0].mesh)
-      strcpy(a->u.obj.name2, (*obj)->material->surf[0].mesh->name);
-    strcpy(a->scriptName, *script);
-    a->scriptAction.group = evt_NoGroup;
+      strcpy(a->handObject.object, (*obj)->material->surf[0].mesh->name);
+    strcpy(a->script.name, *script);
+    a->script.group = evt_NoGroup;
   }
   if (evt_Cur->mode == 1)
     evt_Cur->waitfn = chc_TakeObjectScript;
@@ -510,7 +510,7 @@ int chc_SitDownAtOnce(CHARACTER **ch, char **name) {
   }
   a = ch_SitDown(*ch, *name);
   if (a)
-    a->scriptAction.flags |= 1;
+    a->sit.atOnce |= 1;
   if (evt_Cur->mode == 1)
     evt_Cur->waitfn = chc_SitDownAtOnce;
   return 0;
@@ -641,7 +641,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
       }
       a = ch_List[i]->actions ? ch_List[i]->actions : ch_Display() ? ch_List[i]->pres : 0;
       if (a && a->type == '-' &&
-          d3_VecEqual(d3_WorldVec(&a->u.walk.tpos), &pos.v, (float)*dist)) {
+          d3_VecEqual(d3_WorldVec(&a->walk.tpos), &pos.v, (float)*dist)) {
         found = ch_List[i];
         break;
       }

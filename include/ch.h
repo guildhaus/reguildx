@@ -300,7 +300,7 @@ typedef void (*CHACTFUNC)(CHACTION *a);
 typedef void (*CHACTCB)(
     CHACTION *a); /* a frame callback (ch_ActionCallbacks) */
 
-/* CHACTION.u.walk.flags */
+/* CHACTION.walk.flags */
 #define CH_WALK_TARGET                                                         \
   0x08 /* u.walk.target / u.walk.tname: follow that character */
 #define CH_WALK_DEST                                                           \
@@ -312,7 +312,7 @@ typedef void (*CHACTCB)(
 
 typedef struct CHPATHPT {
   unsigned char x, z;
-} CHPATHPT;       /* a cell of a walk path (CHACTION.u.walk.path) */
+} CHPATHPT;       /* a cell of a walk path (CHACTION.walk.path) */
 /* CHACTION.callback: the frame callbacks (ch_AddActionCB), ch_ActionCallbacks */
 enum {
   CH_CB_NONE,
@@ -622,7 +622,6 @@ void ch_ActWalkCells(CHACTION *a);          /* 0x409bd0, action 0x3a */
 /* ---- 0x40a900..0x40b8a0 (worker ch6): walk-to helpers, fade/wait actions, open/close, action queue ---- */
 /* the TU ends at 0x40b580 (script builtins follow, src/game/evtc.c) */
 /* clang-format off */
-#define CHACT_FSTART(a) ((a)->fstart)                                /* 0x50, fade actions: start time */
 /* clang-format on */
 
 CHACTION *ch_WalkToObject(CHARACTER *ch, D3OBJECT *obj);       /* 0x40a900 */

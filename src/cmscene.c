@@ -2789,7 +2789,7 @@ int cm_DuelSinkDown(AICHAR *c, int dmg) {
     d3t_CreateBlood(ch->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
     ch_StopActions(ch->scene);
     o = ch_AddActionCB(ch->scene, CH_CB_SINK_DOWN, 0x12, 0x36, 1);
-    strcpy(o->u.name, "bewegung/zu_boden_sinken");
+    strcpy(o->anim, "bewegung/zu_boden_sinken");
     ch->scene->obj->kind = 0;
     cm_DuelOver = 1;
     return 1;
@@ -2888,7 +2888,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b) {
     act = ch_AddActionCB(a->scene, CH_CB_DUEL_SHOT, 6, 0x2e, 1);
     act->shot.shooterSide = s;
     cm_DuelShownShot[s] = turn;
-    strcpy(act->u.name, "kampf/schiessen_pistole");
+    strcpy(act->anim, "kampf/schiessen_pistole");
     break;
   case 3:
     d2_SetForm(cm_TextBox, 0);
@@ -3069,7 +3069,7 @@ void cm_RunDuel(CMPARTY *m) {
     act = ch_AddActionCB(ca.scene, CH_CB_DUEL_SHOT, 6, 0x2e, 1);
     act->shot.shooterSide = 0;
     cm_DuelShownShot[0] = cm_DuelShown->d.cheatShot[0];
-    strcpy(act->u.name, "kampf/schiessen_pistole");
+    strcpy(act->anim, "kampf/schiessen_pistole");
     hita = 1;
   }
   if (cm_DuelShown->d.cheat[1])
@@ -3086,7 +3086,7 @@ void cm_RunDuel(CMPARTY *m) {
     act = ch_AddActionCB(cb.scene, CH_CB_DUEL_SHOT, 6, 0x2e, 1);
     act->shot.shooterSide = 1;
     cm_DuelShownShot[1] = cm_DuelShown->d.cheatShot[1];
-    strcpy(act->u.name, "kampf/schiessen_pistole");
+    strcpy(act->anim, "kampf/schiessen_pistole");
     hitb = 1;
   }
   cm_WaitTicks(6);

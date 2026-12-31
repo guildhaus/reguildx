@@ -141,7 +141,8 @@ The rules:
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
   The actions (CHACTION x 2000) in src/zig/world/action.zig: a body by its `ch_List` index, its queue's neighbours by
-  their slots, its update by its type and its frame callback by index (`ch_ActionCallbacks`). Beside them by the
+  their slots, its update by its type and its frame callback by index (`ch_ActionCallbacks`); a type's data and a
+  callback's are named variants, and the save holds each type's fields (ls.c `LS_ACTION_FIELDS`). Beside them by the
   action's slot: a walk's path cells (`ch_WalkPaths`, Derived) and the scene object a turn or a pick-up names
   (`ch_ActionObjects`, View). `ch_PresQueue` (the same type x 2000): View, the presentation's actions.
 - the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the

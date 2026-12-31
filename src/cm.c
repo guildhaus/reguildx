@@ -4460,7 +4460,6 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
   char buf[0x80];
   CHARACTER *p;
   D3OBJECT *o;
-  CHACTION *r;
   int i = 0;
   AIOBJ *obj = 0;
   AIBLD *b = 0;
@@ -4497,9 +4496,7 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
     d3if_SelectScene(save, 1);
     if (o != 0) {
       ch_StandUp(p, "sitzend/aufstehen");
-      r = ch_WalkToObject(p, o);
-      if (r != 0)
-        strcpy(r->why, "cm_ExChrWalkToDummy");
+      ch_WalkToObject(p, o);
     }
   } else {
     o = 0;
@@ -4565,7 +4562,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     if (k != 0) {
       r = ch_AddAction(p, 0x33, k, x, v);
       if (r != 0)
-        strcpy(r->u.name, m->place.name);
+        strcpy(r->anim, m->place.name);
     } else if (AI_BLD_VIEW(b)->object != 0) {
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       if (r != 0) {
@@ -4576,7 +4573,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
           d3_PointToWorld(o, &o->pos, d3_WorldVec(&r->move.pos));
           r->move.hasPos = 1;
         } else
-          strcpy(r->u.name, m->place.name);
+          strcpy(r->anim, m->place.name);
         d3if_SelectScene(save, 1);
       }
     }
@@ -4712,16 +4709,13 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         d3_PointToWorld(o, &o->pos, &v.v);
         if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
           r = ch_AddAction(p, 0x2d, x, z, scene);
-          if (r != 0)
-            strcpy(r->why, m->go.reason);
         }
       }
       ch_AddAction(p, 0x38, 0);
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       ch_AddAction(p, 0x38, 1);
       if (r != 0) {
-        strcpy(r->why, m->go.reason);
-        strcpy(r->u.name, "dummy_TUER");
+        strcpy(r->anim, "dummy_TUER");
         if (cb != 0) {
           o = d3_FindObject(AI_BLD_VIEW(cb)->object, 0x100, 0, "dummy_TUER");
           if (o != 0)
@@ -4753,8 +4747,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           ch_StandUp(p, "sitzend/aufstehen");
           r = ch_UseGate(p, gate, "dummy_gate_ob_AUSSEN_RAUM", k, cb->id,
                          q2->objId);
-          if (r != 0)
-            strcpy(r->why, m->go.reason);
         }
       }
     }
@@ -4769,8 +4761,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         d3_PointToWorld(o, &o->pos, &v.v);
         if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
           r = ch_AddAction(p, 0x2d, x, z, k);
-          if (r != 0)
-            strcpy(r->why, m->go.reason);
         }
       }
       ch_AddAction(p, 0x38, 0);
@@ -4780,7 +4770,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         d3if_SelectScene(save, 1);
         return 1;
       }
-      strcpy(r->why, m->go.reason);
       if (AI_BLD_VIEW(cb)->object != 0) {
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         o = d3_FindObject(AI_BLD_VIEW(cb)->object, 0x100, 0, "dummy_TUER");
@@ -4817,8 +4806,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       d3_PointToWorld(o, &o->pos, &v.v);
       if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
         r = ch_AddAction(p, 0x2d, x, z, 0);
-        if (r != 0)
-          strcpy(r->why, m->go.reason);
       }
     }
     if (m->go.noObject == 0) {
@@ -4833,14 +4820,10 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           err_Message("cm_ExChrGotoBuilding(): invalid room-id (raum==NULL)");
         ch_AddAction(p, 0x38, 0);
         r = ch_AddAction(p, 0x33, i, to->id, m->go.objId);
-        if (r != 0)
-          strcpy(r->why, m->go.reason);
         ch_AddAction(p, 0x38, 1);
       } else
         err_Message("cm_ExChrGotoBuilding(): Could not find universe...");
       r = ch_AddAction(p, 0x39, i);
-      if (r != 0)
-        strcpy(r->why, m->go.reason);
     }
   } else {
     if (to->id != p->group) {
@@ -4853,8 +4836,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         d3_PointToWorld(o, &o->pos, &v.v);
         if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
           r = ch_AddAction(p, 0x2d, x, z, 0);
-          if (r != 0)
-            strcpy(r->why, m->go.reason);
         }
       }
     }
@@ -4868,8 +4849,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           ch_AddAction(p, 0x38, 0);
           r = ch_AddAction(p, 0x33, i, to->id, -1);
           if (r != 0) {
-            strcpy(r->why, m->go.reason);
-            strcpy(r->u.name, "dummy_TRANSPORTER");
+            strcpy(r->anim, "dummy_TRANSPORTER");
           }
           ch_AddAction(p, 0x38, 1);
         }
@@ -4881,8 +4861,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           ch_AddAction(p, 0x38, 0);
           r = ch_AddAction(p, 0x33, k, to->id, q->objId);
           if (r != 0) {
-            strcpy(r->why, m->go.reason);
-            strcpy(r->u.name, "dummy_TRANSPORTER_ENTRY");
+            strcpy(r->anim, "dummy_TRANSPORTER_ENTRY");
           }
           ch_AddAction(p, 0x38, 1);
           d3if_SelectScene(k, 1);
@@ -4895,8 +4874,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
             d3_PointToWorld(o, &o->pos, &v.v);
             if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
               r = ch_AddAction(p, 0x2d, x, z, k);
-              if (r != 0)
-                strcpy(r->why, m->go.reason);
             }
           }
         }
@@ -4906,8 +4883,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         sprintf(gate, "dummy_gate_ob_%s", gm_UpperName(g->name));
         if (cb != 0) {
           r = ch_UseGate(p, "dummy_EINGANG", gate, i, cb->id, q->objId);
-          if (r != 0)
-            strcpy(r->why, m->go.reason);
         }
       }
     }
@@ -5764,10 +5739,10 @@ int cm_ExObjCell(G17MSG *m, G17STAT *s) {
                      d3t_SceneIndex(p->scene));
     /* the port's: none for a walk in a building that this machine cannot show (ch.c ch_PresQueue) */
     if (r != 0) {
-      r->u.walk.flags |= 2; /* 0x2: the walk names its target (no reader names the bit) */
+      r->walk.flags |= 2; /* 0x2: the walk names its target (no reader names the bit) */
       if (q != 0) {
-        strcpy(r->u.walk.tname, m->objCell.name2);
-        r->u.walk.flags |= CH_WALK_TARGET;
+        strcpy(r->walk.tname, m->objCell.name2);
+        r->walk.flags |= CH_WALK_TARGET;
       }
     }
     s->state = CM_SLOT_DONE;
@@ -5795,9 +5770,9 @@ int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
     return 2;
   i = 0;
   if (CH_WALK_PATH(a) != 0) {
-    a->u.walk.pathLen = m->walkPath.to;
+    a->walk.pathLen = m->walkPath.to;
     idx = m->walkPath.from;
-    for (; i < 2 && idx < a->u.walk.pathLen; i++, idx++) {
+    for (; i < 2 && idx < a->walk.pathLen; i++, idx++) {
       CH_WALK_PATH(a)[idx].x = m->walkPath.cells[i * 2];
       CH_WALK_PATH(a)[idx].z = m->walkPath.cells[i * 2 + 1];
     }

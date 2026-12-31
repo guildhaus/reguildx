@@ -817,6 +817,83 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   return 1;
 }
 
+/* the port's: the fields of an action's type that the save holds, each by itself (X: LS_W or LS_R); the frame
+   callback is not written: the reader drops it, as the original did its pointer */
+#define LS_ACTION_FIELDS(X, a)                                                                                         \
+  switch ((a)->type) {                                                                                                 \
+  case 0x00:                                                                                                           \
+    X(&(a)->animOnce.type, 4)                                                                                          \
+    break;                                                                                                             \
+  case 0x07:                                                                                                           \
+    X(&(a)->turn.degrees, 4)                                                                                           \
+    X(&(a)->turn.absolute, 4)                                                                                          \
+    X(&(a)->turn.rot, 0xc)                                                                                             \
+    X(&(a)->turn.started, 1)                                                                                           \
+    break;                                                                                                             \
+  case 0x17:                                                                                                           \
+  case 0x2e:                                                                                                           \
+    X(&(a)->play.times, 4)                                                                                             \
+    X(&(a)->play.speed, 4)                                                                                             \
+    break;                                                                                                             \
+  case 0x2d:                                                                                                           \
+  case 0x3a:                                                                                                           \
+    X(&(a)->walk.x, 4)                                                                                                 \
+    X(&(a)->walk.z, 4)                                                                                                 \
+    X(&(a)->walk.scene, 4)                                                                                             \
+    X(&(a)->walk.pathLen, 4)                                                                                           \
+    X(&(a)->walk.cur, 4)                                                                                               \
+    X(&(a)->walk.lastframe, 1)                                                                                         \
+    X(&(a)->walk.retries, 1)                                                                                           \
+    X(&(a)->walk.started, 4)                                                                                           \
+    X(&(a)->walk.angle, 4)                                                                                             \
+    X(&(a)->walk.dist, 4)                                                                                              \
+    X(&(a)->walk.target, 4)                                                                                            \
+    X((a)->walk.tname, 0x10)                                                                                           \
+    X(&(a)->walk.rot, 0xc)                                                                                             \
+    X(&(a)->walk.end, 0xc)                                                                                             \
+    X(&(a)->walk.tpos, 0xc)                                                                                            \
+    X(&(a)->walk.dest, 0xc)                                                                                            \
+    X(&(a)->walk.retryAt, 4)                                                                                           \
+    X(&(a)->walk.flags, 4)                                                                                             \
+    break;                                                                                                             \
+  case 0x2f:                                                                                                           \
+    X(&(a)->sit.atOnce, 4)                                                                                             \
+    break;                                                                                                             \
+  case 0x31:                                                                                                           \
+  case 0x32:                                                                                                           \
+    X(&(a)->handObject.frame, 4)                                                                                       \
+    X(&(a)->handObject.hand, 4)                                                                                        \
+    X((a)->handObject.object, 0x40)                                                                                    \
+    break;                                                                                                             \
+  case 0x33:                                                                                                           \
+    X(&(a)->move.scene, 4)                                                                                             \
+    X(&(a)->move.group, 4)                                                                                             \
+    X(&(a)->move.scriptGroup, 4)                                                                                       \
+    X(&(a)->move.hasPos, 1)                                                                                            \
+    X(&(a)->move.pos, 0xc)                                                                                             \
+    break;                                                                                                             \
+  case 0x34:                                                                                                           \
+    X((a)->gate.name, 0x40)                                                                                            \
+    X(&(a)->gate.scene, 4)                                                                                             \
+    X(&(a)->gate.group, 4)                                                                                             \
+    X(&(a)->gate.scriptGroup, 4)                                                                                       \
+    break;                                                                                                             \
+  case 0x37:                                                                                                           \
+    X(&(a)->visibility.shown, 4)                                                                                       \
+    break;                                                                                                             \
+  case 0x38:                                                                                                           \
+    X(&(a)->fade.fadeIn, 4)                                                                                            \
+    X(&(a)->fade.start, 4)                                                                                             \
+    break;                                                                                                             \
+  case 0x39:                                                                                                           \
+    X(&(a)->walkToDummy.scene, 4)                                                                                      \
+    break;                                                                                                             \
+  case 0x3b:                                                                                                           \
+    X(&(a)->wait.length, 4)                                                                                            \
+    X(&(a)->wait.start, 4)                                                                                             \
+    break;                                                                                                             \
+  }
+
 /* the port's: clears what a saved action holds of this machine, which the reader or the action's next update sets
    again: a walk's path and target (its allocations), and the stamps of this machine's clock (ch_Time, d3_Time) that
    chwalk.c takes into an action: a walk's retry (both walk kinds), a fade's start and a wait's start */
@@ -824,20 +901,21 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   switch (rec->type) {
   case 0x2d:
   case 0x3a:
-    rec->u.walk.target = -1;
-    rec->u.walk.retryAt = -1;
+    rec->walk.target = -1;
+    rec->walk.retryAt = -1;
     break;
   case 0x38:
-    rec->fstart = 0.0f;
+    rec->fade.start = 0.0f;
     break;
   case 0x3b:
-    rec->args[1] = 0;
+    rec->wait.start = 0;
     break;
+  /* a scene universe: the order of this machine's loaded scenes; the reader takes it again */
   case '3':
+    rec->move.scene = 0;
+    break;
   case 0x39:
-    /* a scene universe: the order of this machine's loaded scenes; the reader takes it again */
-    rec->args[0] = 0;
-    rec->u.scene.universe = 0;
+    rec->walkToDummy.scene = 0;
     break;
   }
 }
@@ -912,9 +990,11 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         LS_W(&flag, 1)
         LS_W(&rec.count, 4)
         LS_W(&bodyIdx, 4)
-        LS_W(&rec.args[0], 0x20)
-        LS_W(&rec.args[8], 0x20)
-        LS_W(rec.u.name, 0xa0)
+        /* a free record, and one of type 0 (which the reader takes for free, as the original did), holds no more */
+        if (flag != 0) {
+          LS_W(rec.anim, sizeof(rec.anim))
+          LS_ACTION_FIELDS(LS_W, &rec)
+        }
         LS_W(&rec.stop, 1)
         LS_W(&prevIdx, 4)
         LS_W(&nextIdx, 4)
@@ -2606,9 +2686,10 @@ int ls_ReadSceneRecords(VFSFILE *f) {
     a->type = type;
     LS_R(&a->count, 4)
     LS_R(&bodyIdx[i], 4)
-    LS_R(&a->args[0], 0x20)
-    LS_R(&a->args[8], 0x20)
-    LS_R(&a->u, 0xa0)
+    if (type != 0) {
+      LS_R(a->anim, sizeof(a->anim))
+      LS_ACTION_FIELDS(LS_R, a)
+    }
     LS_R(&a->stop, 1)
     LS_R(&prevIdx[i], 4)
     LS_R(&nextIdx[i], 4)
@@ -2644,9 +2725,9 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         }
       }
       if (a->type == '3') {
-        bld = gm_BuildQuery(1, 1, a->args[1]);
+        bld = gm_BuildQuery(1, 1, a->move.group);
         if (bld != 0) {
-          part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, a->args[2]);
+          part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, a->move.scriptGroup);
           if (part != 0 && part->proto != ob_AUSSEN_RAUM)
             uni = init_ObjectSceneUniverse(part);
           else
@@ -2654,16 +2735,16 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         } else {
           uni = 0;
         }
-        a->u.scene.universe = a->args[0] = uni;
+        a->move.scene = uni;
       } else if (a->type == 0x39) {
         /* the port's: its scene is its '3''s before it (cm.c cm_ExChrGotoBuilding), else the one its body is in
            (cm_ExChrWalkToDummy), whose universe the writer cleared */
         for (w = ch_ActPrev(a); w != 0 && w->type != '3'; w = ch_ActPrev(w))
           ;
-        a->args[0] = w != 0 ? w->args[0] : d3t_SceneIndex(ch_ActBody(a)->scene);
+        a->walkToDummy.scene = w != 0 ? w->move.scene : d3t_SceneIndex(ch_ActBody(a)->scene);
       } else if (a->type == '-' || a->type == 0x3a) {
         /* the port's: the walk on cells too, whose path the writer cleared as well */
-        a->u.walk.retryAt = -1;
+        a->walk.retryAt = -1;
       }
     }
     /* the original tested the saved indices after the links took their place: only a record left unlinked still held
