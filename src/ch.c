@@ -3908,6 +3908,10 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
           return -2;
         return len;
       }
+      /* the port's: the marks written back here too. The original left them in the map until a later restore, and
+         the dirty rectangle is one for every map: an interior's search on the machine that shows it reset it, and
+         the town's marks stayed there alone */
+      ch_RestoreGround(h);
     }
   }
   return 0;
