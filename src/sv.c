@@ -581,7 +581,9 @@ void sv_SceneLoadProgress(int kind, int cur, int total) {
       d2_RemoveObj(sv_LoadSlider);
       sv_LoadSlider = -1;
       d2_CutsceneActive = 0;
-      d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 2);
+      /* the port's: removed when done (8); the original's fade (2) kept its slot of d2_FadingsArray, so that 32
+         scene loads filled the table and the next cutscene's fade (cm_ExecCutscene) was null */
+      d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 10);
       sv_SetPanelEnabled(1);
       sv_DisableVisibleWidgets(0);
       if (sv_PanelPic != -1)
