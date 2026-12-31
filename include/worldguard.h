@@ -31,6 +31,10 @@ void worldguard_Disarm(void);
 /* a write point's begin and end */
 void worldguard_Open(void);
 void worldguard_Close(void);
+/* a frame drawn inside a write point (sv.c sv_RunFrame: the game loop's steps wait in frames) closes it for the
+   frame's own code: the write points' depth before, which Resume puts back */
+int worldguard_Suspend(void);
+void worldguard_Resume(int depth);
 /* a new game minute (cm.c cm_ExTime): the guard's cost traced now and then */
 void worldguard_Minute(void);
 

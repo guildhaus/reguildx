@@ -7422,7 +7422,7 @@ extern int d2_HintAllowed; /* tl:0x628090, gfx.c */
 int sv_FrameNest;
 
 int sv_RunFrame(SVSCREEN cb, unsigned mask) {
-  int r, i, inSync, more;
+  int r, i, inSync, more, open;
   unsigned frame;
   AIBLD *c;
   CMPARTY *party;
@@ -7432,6 +7432,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   RNGSTREAM rng;
 
   sv_FrameNest++;
+  open = worldguard_Suspend();
   sv_FrameMask = mask;
   inSync = sv_InFrameSync;
   sv_InFrameSync = 1;
@@ -7790,6 +7791,7 @@ l2:
     ai_FrameWait--;
   /* the port's: a handler that waits in frames goes on in the simulation's modes after the frame's drawing */
   fpenv_Fix();
+  worldguard_Resume(open);
   sv_FrameNest--;
   return r;
 }

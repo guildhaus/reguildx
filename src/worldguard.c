@@ -62,6 +62,23 @@ void worldguard_Close(void) {
     wg_Protect(PAGE_READONLY);
 }
 
+int worldguard_Suspend(void) {
+  int depth = wg_Depth;
+
+  if (depth > 0) {
+    wg_Depth = 1;
+    worldguard_Close();
+  }
+  return depth;
+}
+
+void worldguard_Resume(int depth) {
+  if (depth > 0) {
+    worldguard_Open();
+    wg_Depth = depth;
+  }
+}
+
 void worldguard_Minute(void) {
   LARGE_INTEGER f;
   static unsigned minutes;

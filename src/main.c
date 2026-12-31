@@ -4954,8 +4954,11 @@ void main_GameLoop(int ctl) {
       ai_PlayerId = 0;
       ai_CurrentPlayer = 0;
       /* the port's: begun at the day end's message, unless the day ended without one (single player's advance) */
-      if (!main_RoundBegun)
+      if (!main_RoundBegun) {
+        worldguard_Open();
         main_RundenBeginn();
+        worldguard_Close();
+      }
       main_RoundBegun = 0;
     } else {
       for (i = 0; i < ai_PlayerId; i++) {
@@ -4976,7 +4979,9 @@ void main_GameLoop(int ctl) {
         iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
       }
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0) {
+        worldguard_Open();
         main_EndRound();
+        worldguard_Close();
       } else {
         init_AfterTownLoad();
         sv_RedrawScreen();
@@ -5071,7 +5076,9 @@ void main_GameLoop(int ctl) {
       /* the port's: the office elections are the day's turn's on every machine (main_DayElections) */
       if ((ai_GameFlags & GAME_NETWORK) != 0)
         sv_NetworkSyncWait(0x24087);
+      worldguard_Open();
       main_BeginPlayerRound();
+      worldguard_Close();
     }
     main_Round++;
   }
