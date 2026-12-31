@@ -1064,6 +1064,7 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
     HE_TAKE(alchemistStudy.start);
     break;
   case HE_ALCHIMIST_LABOR:
+  case HE_HANSE_POLITIK:
   case HE_NACHTWAECHTER:
   case HE_TITEL_FRIST:
   case HE_TUTORIAL_HINWEIS:

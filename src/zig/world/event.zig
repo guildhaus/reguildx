@@ -134,6 +134,7 @@ pub const Event = extern struct {
             kinds.alchemist_training => "alchemist_study",
             kinds.alchemist_day => "alchemist_day",
             kinds.history,
+            kinds.hanse_politics,
             kinds.gypsy_slowdown,
             kinds.petty_loss,
             kinds.event_good,
@@ -245,6 +246,7 @@ pub const kinds = struct {
     pub const gypsy_slowdown = 0x9f;
     pub const theater_play = 0xa0;
     pub const circus_show = 0xa1;
+    pub const hanse_politics = 0xa2;
     pub const petty_loss = 0xa3;
     pub const event_good = 0xa4;
     pub const town_patrol = 0xa6;
