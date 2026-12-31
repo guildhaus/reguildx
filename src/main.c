@@ -3700,7 +3700,7 @@ void main_EndRound(void) {
       ai_Chars[k].roundDeeds &= ~(AI_DEED_SENT_HOME | AI_DEED_SENT_TO_WORK);
       /* the port's: every master of an owned business (ai.c ai_MasterRuns), as it runs on every machine */
       if (ai_MasterRuns(&ai_Chars[k]))
-        ai_Chars[k].budget = ai_BuildingOf(ai_Chars[k].workplace)->budget;
+        ai_Chars[k].workSet.budget = ai_BuildingOf(ai_Chars[k].workplace)->budget;
     }
   }
   for (k = 0; k < 0x300; k++) {
@@ -4087,15 +4087,19 @@ void main_UpdateFigures(void) {
   }
 }
 
-/* 0x53a520, settles the round for the player pl: every building of pl loses its round sums and the 0x3800 flags; the kinds 4 / 0x10 / 0x13 (stores) age their objects (+0x37 by the
-   rank of the target building, message 0x2b / 0xe), the kind 5 clears its three records and pays the owner level * 16000 below a worth of 160000, the kinds 0xb .. 0xd (the town's) check the
-   master (cm_SendHire / flags1b4 bit 0), the kind 0x1d runs the graveyard; a building whose master is the town gets the 0x1b equipment message; buildings of an owner that is gone or
-   a spawned one or a worker go to the town (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingCondition -2 .. -4 with 69 percent). Then every building of pl
-   pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / treatment, lets the
-   unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
-   sv_PumpNet and Sleep(20) every 0x20 messages.
-   The port's: it runs for every character in the round's region on every machine (main_DayIncomes), so its
-   sends apply in place and its draws come from the region's stream, without the pauses */
+/* 0x53a520, settles the round for the player pl: every building of pl loses its round sums and the 0x3800 flags; the
+   kinds 4 / 0x10 / 0x13 (stores) age their objects (+0x37 by the rank of the target building, message 0x2b / 0xe), the
+   kind 5 clears its three records and pays the owner level * 16000 below a worth of 160000, the kinds 0xb .. 0xd (the
+   town's) check the master (cm_SendHire / workSet.flags bit 0), the kind 0x1d runs the graveyard; a building whose
+   master is the town gets the 0x1b equipment message; buildings of an owner that is gone or a spawned one or a worker
+   go to the town (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down
+   (gm_ChangeBuildingCondition -2 .. -4 with 69 percent). Then every building of pl pays its workers (gm_ListWorkers's
+   lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl
+   by wageRate / treatment, lets the unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the
+   skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
+   sv_PumpNet and Sleep(20) every 0x20 messages. The port's: it runs for every character in the round's region on every
+   machine (main_DayIncomes), so its sends apply in place and its draws come from the region's stream, without the
+   pauses */
 void main_SettleRound(unsigned short pl) {
   int sum[0x15]; /* gm_BuildingBalance's summary (0x15 ints) */
   int n;
@@ -4156,13 +4160,13 @@ void main_SettleRound(unsigned short pl) {
 
             if (m == 0) {
               cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BldProtos[c->type].jobs[0]);
-            } else if ((m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
+            } else if ((m->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0) {
               AIWORKSET ws;
 
               ws = m->workSet;
               ws.flags |= AI_WORK_ORDER_ACTIVE;
               cm_BeginFieldBlock(m, m->netId);
-              cm_AddFieldDelta(4, 1, (char *)&m->flags1b4 - cm_FieldObject,
+              cm_AddFieldDelta(4, 1, (char *)&m->workSet.flags - cm_FieldObject,
                                &ws);
               cm_SendFieldDeltas();
             }

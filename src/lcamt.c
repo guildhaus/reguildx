@@ -2999,7 +2999,7 @@ void ai_ShowSettingGoods(int win, AIPRODSLOT *slots, int *sliders, int *locks) {
    (AI_WORK_ORDER_ACTIVE .. AI_WORK_ORDER_UPGRADES) in the master's and the building's work settings (the port's: the
    player command pcmd_SetWorkOrder, sent when the flag changed, refused unless the issuer owns the building and it
    has a master; the original sent the master's whole flags as field deltas to both, the local AI's marks of
-   AICHAR.flags1b4 into the building's too). The exit writes the chosen budget into the building and adds the
+   AICHAR.workSet.flags into the building's too). The exit writes the chosen budget into the building and adds the
    difference to the master's budget (the port's: the player command pcmd_SetMasterBudget, sent when the counter
    changed, refused unless the issuer owns the building and it has a master; the original sent both as field
    blocks, the difference against this machine's budget). The port's: the goods weights, locks and factor change the

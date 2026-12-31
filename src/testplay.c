@@ -406,7 +406,7 @@ static void tp_Store(const TPSTEP *st, const char *line) {
     return;
   }
   master = gm_FindCharacterByMaster(b);
-  if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0) {
+  if (master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0) {
     netsum_Trace("testplayer: skipped \"%s\": the master of building %d runs it", line, b->id);
     return;
   }
@@ -544,7 +544,7 @@ static AICHAR *tp_Candidate(int k, int *n) {
 static int tp_MasterRuns(AIBLD *b) {
   AICHAR *master = gm_FindCharacterByMaster(b);
 
-  return master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0;
+  return master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0;
 }
 
 /* the building's k-th worker in the characters' order, 0: none */

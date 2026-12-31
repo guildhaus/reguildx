@@ -78,7 +78,8 @@ static AICHAR *vc_OwnCharacter(void) {
     for (i = 0; i < AI_MAX_CHARS; i++) {
       c = &ai_Chars[i];
       if (c->id == 0xffff || c->lifeState <= 0 || c->scene == 0 ||
-          (gm_PermissionBits(ai_PlayerId, 0, 0, c) & 0x800) == 0 || (c->staffKind == 0x1c && (c->flags1b4 & 1) != 0))
+          (gm_PermissionBits(ai_PlayerId, 0, 0, c) & 0x800) == 0 ||
+          (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0))
         continue;
       if (k == 0)
         n++;

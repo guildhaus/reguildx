@@ -5277,9 +5277,9 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   c->jobDays = 0;
   c->roundDeeds &= ~AI_DEED_HIRED;
   ai_ResetJob(c);
-  memcpy(&c->flags1b4, &b->workSet, sizeof(b->workSet));
+  c->workSet = b->workSet;
   if (m->hire.job != 0)
-    c->budget = b->budget;
+    c->workSet.budget = b->budget;
   cm_KeepValue(1, c);
   if (s != 0) {
     s->state = CM_SLOT_DONE;

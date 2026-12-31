@@ -2491,7 +2491,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
       per = gm_FindCharacterByMaster(b);
       if (per != 0) {
         per->staffKind = 0;
-        per->flags1b4 &= ~AI_WORK_ORDER_ACTIVE;
+        per->workSet.flags &= ~AI_WORK_ORDER_ACTIVE;
         if (p->kind == 5 || p->kind == 9)
           per->workplace = WORLD_REF_NONE;
       }

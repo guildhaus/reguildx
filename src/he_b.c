@@ -434,9 +434,9 @@ static void he_DropNewsOf(int from) {
 /* 0x569210, the run handler of the production event (he_AllocProduktion; "he_RunProduktion()"): without a character it
    frees itself (the debug text names the building). Stage 1 goes to 2 when no workers are left (rank1Count /
    rank2Count). A make message sent (slot) is waited for; once it failed (state 2) and a worker is on the event, the
-   master is not away (flags1b4 bit 1) and no shortage was reported yet, the owner of kind 6 / 7 gets the news why: the
-   store holds the good and has no room for it (0x1bb3, "_NACHRICHTEN_HS_04"), no room at all (0x1bb4, "_HS_05") or the
-   inputs were missing (0x1bb2, the shortage news of the building type, cm_TxStates_tbl kind 8); the smoke stops.
+   master is not away (workSet.flags bit 1) and no shortage was reported yet, the owner of kind 6 / 7 gets the news why:
+   the store holds the good and has no room for it (0x1bb3, "_NACHRICHTEN_HS_04"), no room at all (0x1bb4, "_HS_05") or
+   the inputs were missing (0x1bb2, the shortage news of the building type, cm_TxStates_tbl kind 8); the smoke stops.
    Without a pending message the work runs: the factor is 1 + 0.01 * the building's skill, plus the master's skill
    skills[1] / 1008 for an owner of kind 6 / 7, halved with flag 0x20 and the item 0x178; every 60 minutes the opinion
    the workers ids[] have of the owner changes by 2 - treatment, their mean factor (health, skill for the titles 0x1b /
@@ -499,7 +499,7 @@ void he_RunProduktion(HEEVENT *ev) {
           if (rec->job == he_EventRef(ev))
             worker = rec;
         }
-        if (worker != 0 && (master == 0 || (master->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) &&
+        if (worker != 0 && (master == 0 || (master->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0) &&
             p->production.lacking == 0) {
           gm_FindById(0, &store, 0, p->production.store);
           mainObj = gm_BuildingMainObject(bld);
@@ -546,7 +546,7 @@ void he_RunProduktion(HEEVENT *ev) {
               ai_Chars[bld->owner].kind == AICHAR_NETPLAYER) {
             news = 0x5f1;
             master = gm_FindCharacterByMaster(bld);
-            if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE))
+            if (master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE))
               news = 0x60d;
             if (name[0] != 0)
               he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, mainObj->objId, 0,
@@ -596,7 +596,7 @@ void he_RunProduktion(HEEVENT *ev) {
           if (worker->staffKind == 0x1b || worker->staffKind == 0x1c) {
             skill = gm_GetSkill(worker, 1);
             fv = (skill + 0.5) * fv;
-            if (worker->flags1b4 & 1)
+            if (worker->workSet.flags & 1)
               fv = 0.01f;
           }
           if (worker->standing & AI_STANDING_ALCHEMIST)
@@ -712,7 +712,7 @@ void he_RunProduktion(HEEVENT *ev) {
         AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       news = 0x5f1;
       master = gm_FindCharacterByMaster(bld);
-      if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE))
+      if (master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE))
         news = 0x60d;
       if (mainObj != 0)
         he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, mainObj->objId, 0, name);
@@ -1106,7 +1106,7 @@ void he_RunTrade(HEEVENT *ev) {
             cm_SendExSellObject(store->objId, cargo->objId, g->proto, put,
                                 ai_TownSlot, price);
             if (chr != 0)
-              chr->budget += price * put;
+              chr->workSet.budget += price * put;
             if ((have -= put) != 0)
               cm_SendExSellObject(-1, cargo->objId, g->proto, have, ai_TownSlot,
                                   (int)(gm_GoodsPrice(g->proto, ai_TownSlot) * 0.8));
@@ -1119,8 +1119,8 @@ void he_RunTrade(HEEVENT *ev) {
   } else {
     if (chr != 0 && ai_BuildingOf(chr->workplace) != 0) {
       left = gm_CharCurrency(&ai_Chars[ai_BuildingOf(chr->workplace)->owner], ai_TownSlot);
-      if (left >= chr->budget)
-        left = chr->budget;
+      if (left >= chr->workSet.budget)
+        left = chr->workSet.budget;
     }
     for (i = 0; i < slots; i++) {
       if (t->trade.buy[i] != 0 && t->trade.buyBuilding[i] == bld->id) {
@@ -1152,7 +1152,7 @@ void he_RunTrade(HEEVENT *ev) {
                     (&ai_ObjProtos[g->proto])->name);
           left -= price * n;
           if (chr != 0)
-            chr->budget -= price * n;
+            chr->workSet.budget -= price * n;
         }
         if (n == 0 && t->trade.tries != 0) {
           flags |= 1;

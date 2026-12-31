@@ -8457,7 +8457,7 @@ int ai_OpenMasterListPage(void) {
             d2_CreateWinText(0x40, count * 0x3e + 8, text, d2_LastWindow);
         d2_Objs_ptr[ai_MasterRows[count].nameText].w = 0xa0;
         d2_SetObjFont(ai_MasterRows[count].nameText, 0x54);
-        txt_Format(text, (intptr_t)"%T", master->budget);
+        txt_Format(text, (intptr_t)"%T", master->workSet.budget);
         ai_MasterRows[count].budgetText =
             d2_CreateWinText(0x180, count * 0x3e + 0x14, text, d2_LastWindow);
         ai_MasterRows[count].input = d2_WinOpenInput(

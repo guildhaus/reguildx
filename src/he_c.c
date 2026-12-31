@@ -525,7 +525,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
         if (ai_BldProtos[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
-          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
+          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0 &&
               s->objectUpgrade.notify != 0)
             tid = 0x60b;
         }
@@ -541,7 +541,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
         if (ai_BldProtos[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
-          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
+          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0 &&
               s->objectUpgrade.notify != 0)
             tid = 0x60b;
         }
@@ -656,7 +656,7 @@ void he_RunHireWorker(HEEVENT *e) {
         if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
           m = gm_FindCharacterByMaster(b);
           txt_Format(text, TXT_NEV_ARBEITER_PLUS, cost, p->id, b);
-          if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+          if (m != 0 && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
             he_NoticeQuickjump(ai_Chars[e->charId].netId, b->id, text, 0, 0x60c, b->id, c->workerHire.target, 0,
                                "_NACHRICHTEN_HS_00");
           else
@@ -1968,7 +1968,7 @@ void he_RunSlotOrder(HEEVENT *e) {
       if (b == 0)
         break;
       m = gm_FindCharacterByMaster(b);
-      if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+      if (m != 0 && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
         tid = 0x60b;
       q = gm_BuildingMainObject(b);
       txt_Format(text, TXT_NEV_LAGER_SLOT, b);
@@ -2032,7 +2032,7 @@ void he_RunStoreExtension(HEEVENT *e) {
         if (b == 0)
           break;
         m = gm_FindCharacterByMaster(b);
-        if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+        if (m != 0 && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
           tid = 0x60b;
         q = gm_BuildingMainObject(b);
         txt_Format(text, TXT_NEV_LAGER_KAPAZITAET, b);
@@ -2252,14 +2252,14 @@ void he_RunHerbGathering(HEEVENT *e) {
                      h->herbGathering.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           strcat(text, line);
           if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
-              (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
+              (m == 0 || (m->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0))
             he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, h->herbGathering.room, 0, 0);
           break;
         }
         txt_Format(text, TXT_MN_KRAEUTER_EVENT_GEFUNDEN_KEIN_PLATZ,
                    TXT_MN_KRAEUTER_INFOZEILE, b);
         if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
-            (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
+            (m == 0 || (m->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0))
           he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, h->herbGathering.room, 0, 0);
         break;
       }
@@ -2313,9 +2313,9 @@ void he_AllocAnimalHunt(HEEVENT *e) {
    the catch is due in 2 units + random 30. Stage 1, once due: with the event's building (HEEVENT.from; gone: cancelled)
    its object 0xdd (else its main object) is the quick jump and its store object 0x2a (none: cancelled) gets the catch,
    (5 + random 5) times 1 + the building's skill 0xb / 100, sold to the own player (cm_SendExSellObject); the news
-   0x1809 + 0x180a (0x1805, the building) goes to the event's character of kind 6 / 7 unless its master has flags1b4
-   bit 0. The original passes the quick jump backwards: -1 with the object, the object's objId without one (it
-   reads address 2). Then the stage is -1. Stages -2 / -1 release the hunters from the group and free the event */
+   0x1809 + 0x180a (0x1805, the building) goes to the event's character of kind 6 / 7 unless its master has
+   workSet.flags bit 0. The original passes the quick jump backwards: -1 with the object, the object's objId without one
+   (it reads address 2). Then the stage is -1. Stages -2 / -1 release the hunters from the group and free the event */
 void he_RunAnimalHunt(HEEVENT *e) {
   HEEVENT *h = e;
   AIBLD *b;
@@ -2362,7 +2362,7 @@ void he_RunAnimalHunt(HEEVENT *e) {
                  h->animalHunt.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcat(text, line);
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
-          (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0)) {
+          (m == 0 || (m->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0)) {
         if (q != 0) {
           he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
           e->stage = -1;
@@ -2486,7 +2486,7 @@ void he_RunStudy(HEEVENT *e) {
     if (b == 0 || c == 0)
       break;
     m = gm_FindCharacterByMaster(b);
-    if (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
+    if (m == 0 || (m->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0) {
       q = 0;
       bt = &ai_BldProtos[b->type];
       if (bt->kind == gt_DIEBESGILDE)
@@ -3563,7 +3563,7 @@ void he_RunRepair(HEEVENT *e) {
     }
     news = 0x5f6;
     m = gm_FindCharacterByMaster(b);
-    if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+    if (m != 0 && m->kind == AICHAR_FOREMAN && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
       news = 0x60b;
     txt_Format(text, TXT_MN_GEBAEUDE_RENOVIEREN_FB_FERTIG,
                TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14);
@@ -3656,7 +3656,7 @@ void he_RunUpgrade(HEEVENT *e) {
     b = gm_BuildQuery(1, 1, e->buildingUpgrade.building);
     if (b != 0) {
       m = gm_FindCharacterByMaster(b);
-      if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+      if (m != 0 && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
         news = 0x60b;
       me = &ai_Chars[e->charId];
       if (AICHAR_IS_HUMAN(me->kind)) {
@@ -3748,7 +3748,7 @@ void he_RunRoomUpgrade(HEEVENT *e) {
                    b, g->roomUpgrade.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         if (bt->kind != gt_GEFAENGNIS) {
           m = gm_FindCharacterByMaster(b);
-          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
             news = 0x60b;
         }
         he_NoticeQuickjump(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, news, b->id, o->objId, 0,
@@ -6087,7 +6087,7 @@ void he_RunRansom(HEEVENT *ev) {
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_ENTFUEHRT,
                &x->ransom.since);
     he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, 0);
-    if (payer == 0 || !(payer->flags1b4 & AI_WORK_ORDER_ACTIVE))
+    if (payer == 0 || !(payer->workSet.flags & AI_WORK_ORDER_ACTIVE))
       return;
     if (victim->heldRounds >= 4)
       share = 0.1f;
@@ -6762,7 +6762,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     }
     if (AICHAR_IS_HUMAN(master->kind)) {
       p = gm_FindCharacterByMaster(g);
-      if (spy != 0 && (p == 0 || (p->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0)) {
+      if (spy != 0 && (p == 0 || (p->workSet.flags & AI_WORK_ORDER_ACTIVE) == 0)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_SPIONAGE_EVENT_SPIELERVERSUCH_GELUNGEN,
                    spy->id, owner->id, b);

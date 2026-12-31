@@ -935,7 +935,7 @@ void he_AllocMasterWork(HEEVENT *e) {
 /* 0x571000, the run handler of a master's production job 0x8c (alloc he_Unk570ef0; ai.c's master step posts it
    for a graveyard 0x1d or a gypsy camp 0x1f): outside the working hours of the season (gm_DayStartHours ..
    gm_DayEndHours) a running job only waits 5 minutes. A job without its character ends at once. The four
-   workers (ids[]) are counted, the ones with the worker titles 0x1b / 0x1c at work (flags1b4 bit 0) count as
+   workers (ids[]) are counted, the ones with the worker titles 0x1b / 0x1c at work (workSet.flags bit 0) count as
    idle; none, no building (from) or no store in it (gm_Query kind 0x2a) end the job (stage -1). Stage 0 adds
    per busy worker (skill + 1) * the minutes since `since` / 60 to `made` (the skill: gm_BuildingSkill 0x12 at
    a graveyard, else 0x1e, less 0.5 in winter without the heating bit 0x2000), takes the minutes off `left` (at
@@ -982,7 +982,7 @@ void he_RunMasterWork(HEEVENT *e) {
     if (w != 0) {
       cnt++;
       busy++;
-      if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->flags1b4 & 1))
+      if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->workSet.flags & 1))
         busy--;
     }
   }
@@ -1052,7 +1052,7 @@ void he_RunMasterWork(HEEVENT *e) {
       }
       strcat(text, what);
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
-        if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE))
+        if (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE))
           he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, voice);
       }
     } else {
@@ -1067,7 +1067,7 @@ void he_RunMasterWork(HEEVENT *e) {
         strcpy(voice, "_NACHRICHTEN_FRIEDHOF_01");
       }
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
-        if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE))
+        if (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE))
           he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, voice);
       }
     }
@@ -1156,7 +1156,7 @@ void he_RunGraveCare(HEEVENT *e) {
   if (e->stage == 0) {
     minutes = gm_MinutesBetween(&g->graveCare.since, &ai_Clock);
     x = (float)(4 - entry->size) * minutes * 0.1f;
-    if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->flags1b4 & 1))
+    if ((w->staffKind == 0x1b || w->staffKind == 0x1c) && (w->workSet.flags & 1))
       x *= 0.25f;
     g->graveCare.done += x;
     e->end = ai_Clock;
@@ -1178,7 +1178,7 @@ void he_RunGraveCare(HEEVENT *e) {
       txt_Format(text, TXT_MN_GRABPFLEGE_EVENT_ENDE,
                  TXT_MN_GRABPFLEGE_UEBERSCHRIFT, w->id, bld);
       if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
-          (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)))
+          (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE)))
         he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_FRIEDHOF_02");
     }
   }
@@ -1331,7 +1331,7 @@ void he_RunGraveTraining(HEEVENT *e) {
     return;
   }
   master = gm_FindCharacterByMaster(bld);
-  if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
+  if (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE)) {
     obj = gm_Query(AI_BLD_OBJECTS(bld), 1, 1, t->graveTraining.object);
     if (obj == 0)
       obj = gm_GetGebaeudeHauptraum(bld);
@@ -1764,14 +1764,14 @@ void he_AllocGraveyardWorkers(HEEVENT *e) {
   e->workClock = e->end;
 }
 
-/* a graveyard worker's flags1b4 bit 0: lazing (sv.c poses him "faulenzen"), not at the job (he_RunMasterWork,
+/* a graveyard worker's workSet.flags bit 0: lazing (sv.c poses him "faulenzen"), not at the job (he_RunMasterWork,
    he_RunGraveCare count him idle); ai_EndCharExtra sets it */
 #define HE_GRAVE_WORKER_LAZY 1
 
 /* 0x572bf0, the run handler of the graveyard workers' event 0x93 (alloc 0x572b90, first due at 6:00), a four-stage
    cycle over every graveyard building (gm_BuildQuery (1, 5, 0x1d)): -2 / -1 free the event. Stage 0, for each owned
    graveyard: its workers (the characters whose bld is it) are tested against 0.75 + 0.0025 * the building's skill
-   0x15; one above it whose job is 4 / 0x8c / 0x8d and who is not player-led (flags1b4 bit 0) ends that job
+   0x15; one above it whose job is 4 / 0x8c / 0x8d and who is not player-led (workSet.flags bit 0) ends that job
    (ai_EndCharExtra (.., 1)); one below it and above 0.5, without a job, whose opinion of the owner beats
    -random(0x4a), gets the message 0x94 (to the event's character, from the building, arg[0] his netId). Stage 1, for
    each graveyard: its player-led workers of the job 0 / 4 / 0x8c / 0x8d other than the master
@@ -1814,7 +1814,7 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
             r = util_RandomF();
             if (r > chance) {
               ch = chars[i];
-              if (!(ch->flags1b4 & HE_GRAVE_WORKER_LAZY) &&
+              if (!(ch->workSet.flags & HE_GRAVE_WORKER_LAZY) &&
                   (ch->jobKind == HE_PRODUKTION || ch->jobKind == HE_MEISTER_PRODUKTION ||
                    ch->jobKind == HE_GRABPFLEGE))
                 ai_EndCharExtra(ch, 1);
@@ -1855,7 +1855,7 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
       gm_BuildingSkill(bld, 0x15, 1);
       for (i = 0; i < n; i++) {
         ch = chars[i];
-        if (!(ch->flags1b4 & HE_GRAVE_WORKER_LAZY))
+        if (!(ch->workSet.flags & HE_GRAVE_WORKER_LAZY))
           continue;
         if (ch->jobKind != HE_PRODUKTION && ch->jobKind != HE_MEISTER_PRODUKTION && ch->jobKind != HE_GRABPFLEGE &&
             ch->jobKind != 0)
@@ -1863,7 +1863,7 @@ void he_RunGraveyardWorkers(HEEVENT *e) {
         if (master != 0 && master == ch)
           continue;
         if (util_RandomF() > 0.75f ||
-            (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) && ch->scene != 0))
+            (master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE) && ch->scene != 0))
           ai_EndCharExtra(ch, 0);
       }
     }

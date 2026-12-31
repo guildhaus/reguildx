@@ -172,7 +172,7 @@ int sv_CheckActionPoints(AICHAR *o, int n) {
   }
   return 1;
 }
-/* 0x520fe0, checks the character that works for the master id: when its flags1b4 has AI_WORK_ORDER_ACTIVE
+/* 0x520fe0, checks the character that works for the master id: when its workSet.flags has AI_WORK_ORDER_ACTIVE
    (gm_FindCharacterByMaster, 0x50a810) a message box with the text 0x78 (the short id) in the pergament style; 1 when
    shown */
 
@@ -181,7 +181,7 @@ int sv_CheckCharacterFlag(AIBLD *id) {
   char buf[0x100];
 
   p = gm_FindCharacterByMaster(id);
-  if (p != 0 && (p->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0) {
+  if (p != 0 && (p->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0) {
     txt_Format(buf, TXT_FEEDBACK_MEISTER_SACHE, p->id);
     sv_MessageBox((intptr_t)buf, 0x100);
     return 1;
@@ -4485,7 +4485,7 @@ void sv_HoverPick(void) {
       if (ai_PickedChar != 0) {
         io_CharacterName(ai_PickedChar->id, 1, 4, d2_TitleCopyArr);
         if (ai_PickedChar->staffKind == 0x1c &&
-            (ai_PickedChar->flags1b4 & 1) != 0 &&
+            (ai_PickedChar->workSet.flags & 1) != 0 &&
             (sv_PanelPerms & 0x800) != 0 && d3_CurrentScene != 0) {
           txt_Format(d2_TitleCopyArr, TXT_NEV_GEHILFE_PRUEGEL,
                      ai_PickedChar->id);
@@ -4699,7 +4699,7 @@ void sv_HandleObjects(void) {
         perms = gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
         sv_ClearSelection();
         if ((perms & 0x800) != 0 && (ai_PickedChar->staffKind != 0x1c ||
-                                     (ai_PickedChar->flags1b4 & 1) == 0)) {
+                                     (ai_PickedChar->workSet.flags & 1) == 0)) {
           ai_Chars[ai_PickedChar->id].selected = 1;
           sv_SelectedChrPtr = ai_PickedChar;
           sv_PanelCartChar = (int)ai_Chars[ai_PickedChar->id].scene;
@@ -4892,14 +4892,14 @@ void sv_RunLocationScripts(AIBLD *a) {
     } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && c->scene->scriptId == -1) {
       if (c->professionTitle != 0)
         strcpy(name, "meister");
-      else if (c->staffKind == 0x1c && (c->flags1b4 & 1) != 0)
+      else if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0)
         strcpy(name, "faulenzen");
       else
         strcpy(name, "pause");
       ok = 1;
     }
   lstart:
-    if (c->staffKind == 0x1c && (c->flags1b4 & 1) != 0 && c->scene->scriptId == -1)
+    if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0 && c->scene->scriptId == -1)
       strcpy(name, "faulenzen");
     else if (!ok)
       goto lstop;
@@ -5244,7 +5244,7 @@ void sv_HandleSelectionMouse(void) {
     sv_ClearSelection();
 }
 /* 0x52c420, marks the carts (gm_Query kind 0x1d) of every building whose master works (a kind 1 character with a
-   building whose flags1b4 has AI_WORK_ORDER_ACTIVE): clears AIOBJ.cart.flags of each cart, then sets its bit 0
+   building whose workSet.flags has AI_WORK_ORDER_ACTIVE): clears AIOBJ.cart.flags of each cart, then sets its bit 0
    when such a character's building is the cart's (AICHAR.workplace id vs AIOBJ.cart.buildingId) */
 
 void sv_MarkMasterCarts(void) {
@@ -5255,7 +5255,7 @@ void sv_MarkMasterCarts(void) {
     cart->cart.flags = 0;
     for (ch = ai_Chars; ch < ai_Chars + 768; ch++) {
       if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ai_BuildingOf(ch->workplace) != 0 &&
-          ai_BuildingOf(ch->workplace)->id == cart->cart.buildingId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
+          ai_BuildingOf(ch->workplace)->id == cart->cart.buildingId && (ch->workSet.flags & AI_WORK_ORDER_ACTIVE) != 0)
         cart->cart.flags |= 1;
     }
   }

@@ -2284,6 +2284,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
     if (rec->fight.attackers[i] != -1) {
       r = cm_AddFighter(rec->fight.attackers[i], "dummy_OFFENSE_ENTRY");
       r->sideId = cm_SideId(cm_FightAttacker); /* in a fight: the side's leader */
+      r->workplace = WORLD_REF_NONE;
       if (r->scene != 0)
         d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 5, 1);
     }
@@ -2292,6 +2293,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
     if (rec->fight.defenders[i] != -1) {
       r = cm_AddFighter(rec->fight.defenders[i], "dummy_DEFENSE_ENTRY");
       r->sideId = cm_SideId(cm_FightDefender);
+      r->workplace = WORLD_REF_NONE;
       r->scene->walkSpeed *= 1.2;
       if (r->scene != 0)
         d3if_SelectTextureSet(r->scene->obj, r->scene->obj->info, 4, 1);

@@ -2105,9 +2105,9 @@ void ai_GraveyardSchlag(AIBLD *unused) {
 
   (void)unused;
   c = ai_PickedChar;
-  if (c != 0 && (c->flags1b4 & 1) != 0 && dm_L.lup != 0) {
+  if (c != 0 && (c->workSet.flags & 1) != 0 && dm_L.lup != 0) {
     ai_EndCharExtra(c, 1);
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1b4), sizeof(c->flags1b4), 0, 1);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, workSet.flags), sizeof(c->workSet.flags), 0, 1);
     c = ai_PickedChar;
     cm_SendRelations(ai_Chars[ai_PlayerId].netId, c->netId, -5, 0);
     script = sv_StartPoseScript(ai_PickedChar,
@@ -2825,7 +2825,7 @@ void ai_EndCharExtra(AICHAR *ch, int f) {
     if (script != 0)
       evt_Stop(script);
   }
-  c->flags1b4 ^= (c->flags1b4 ^ f) & 1; /* bit 0 = f's bit 0 */
+  c->workSet.flags ^= (c->workSet.flags ^ f) & 1; /* bit 0 = f's bit 0 */
 }
 /* 0x587c90, the graveyard idle-chatter tick (the argument is not used): at most every 0x1194 ms of d3_Time
    (ai_GraveChatterAt the last run), and unless gm_AllowAll only with a 10% chance; collects the scene characters

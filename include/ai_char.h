@@ -535,7 +535,10 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char prevAction; /* 0x131, the previous action */
   unsigned char action;     /* 0x132, the current action */
   char pad133;
-  char pad134[0x30]; /* 0x134, the original's two AIARG of the current action (ai_ChooseAction's now) */
+  unsigned int sideId; /* 0x134, of a fighter record (cm_FightersTbl): the leader of its side, cm_FightAttacker or
+                          cm_FightDefender (cm_SetupFightScene 0x4d0fa0), by cm_SideId; the original held the leader's
+                          pointer in place of the workplace's */
+  char pad138[0x2c]; /* 0x138, the rest of the original's two AIARG of the current action */
   unsigned char professionTitle; /* 0x164, the profession's title 0 .. 0x5e (TXT_BERUFE_MAENNLICH + it;
                                     gm_TitleGroup gives its group of six), 0 "Kein Meistergrad" */
   unsigned char staffKind; /* 0x165, the kind of a worker (TXT_PERSONAL_MAENNLICH + it), as AIBLDPROTO.journeymanKind /
@@ -550,12 +553,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char
       secondOffice; /* 0x169, the second office kind, the deputy one (amt.h AMTCHARVIEW.secondOffice) */
   char pad16a[2];
-  union {
-    AIBLD_REF workplace; /* 0x16c, the building the character works in or runs (its job's), WORLD_REF_NONE none */
-    unsigned int sideId; /* 0x16c, of a fighter record (cm_FightersTbl): the leader of its side, cm_FightAttacker or
-                            cm_FightDefender (cm_SetupFightScene 0x4d0fa0), by cm_SideId; the original held the
-                            pointer */
-  };
+  AIBLD_REF workplace; /* 0x16c, the building the character works in or runs (its job's), WORLD_REF_NONE none and a
+                          fighter record's */
   AIBLD_REF residence; /* 0x170, where the character lives (the desire WOHNUNG grows without it; the daily step's
                            skill 8, the residence's AP), WORLD_REF_NONE none */
   int jobDays; /* 0x174, the days served in the current job: 0 when hired (cm_ExHire), a job change
@@ -608,18 +607,9 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                      0x47e360), the character takes no office (amt.c), the player's room click
                      does not switch rooms (sv.c); reasoned (a jail term or the like) */
   char pad1b2[2];
-  union {
-    AIWORKSET
-    workSet; /* 0x1b4, the work settings the character took over from its building (AIBLD.workSet;
-                cm_ExHire copies the 16 bytes, main_SettleRound and the master letter window too) */
-    struct {
-      unsigned int flags1b4; /* 0x1b4, the order flags */
-      int budget;            /* 0x1b8, money */
-      unsigned short prod; /* 0x1bc, the item the workshop makes */
-      char pad1be[2];
-      int target; /* 0x1c0, a building id or -1 */
-    };
-  };
+  AIWORKSET workSet; /* 0x1b4, the work settings the character took over from its building (AIBLD.workSet;
+                        cm_ExHire copies them, main_SettleRound and the master letter window too); prod an item id,
+                        which fits 16 bits as the original's field */
   unsigned char
       formation; /* 0x1c4, the fighter's formation type 0 .. 5 (cm.c 0x4d3120 switches on it, 0x4d2e30 rates by it) */
   unsigned char

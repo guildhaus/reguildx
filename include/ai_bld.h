@@ -5,9 +5,9 @@
 #include "ai_types.h" /* world.h: AIBLD, AIWORKSET */
 struct D3OBJECT;
 #pragma pack(push, 1)
-/* the order flags of the work settings (AIWORKSET.flags, AICHAR.flags1b4) that the master letter's checkboxes set
+/* the order flags of the work settings (AIWORKSET.flags, AICHAR.workSet.flags) that the master letter's checkboxes set
    (lcamt.c ai_ShowWorkSettingsPage, the texts TXT_MN_MEISTERBRIEF_MENU_AKTIV .. _UPGRADES); the higher bits of
-   AICHAR.flags1b4 are the local AI's marks */
+   AICHAR.workSet.flags are the local AI's marks */
 #define AI_WORK_ORDER_ACTIVE 0x1   /* the master runs the building (ai.c ai_RunSharedMasters), not its owner */
 #define AI_WORK_ORDER_STAFF 0x2    /* hires the staff of a player's building (ai.c ai_UpdateStaff) */
 #define AI_WORK_ORDER_CARTS 0x4    /* buys the carts of a player's building (ai.c ai_MeisterCollectTrans) */

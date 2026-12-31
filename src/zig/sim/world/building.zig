@@ -397,21 +397,21 @@ pub const Master = struct {
     }
 
     pub fn workOrder(m: Master, o: WorkOrder) bool {
-        return cField(m.raw, "flags1b4").* & o.flag() != 0;
+        return cField(m.raw, "workSet.flags").* & o.flag() != 0;
     }
 
-    /// Only the flag: the other bits of AICHAR.flags1b4 are the marks of the master's AI.
+    /// Only the flag: the other bits of AICHAR.workSet.flags are the marks of the master's AI.
     pub fn setWorkOrder(m: Master, o: WorkOrder, on: bool) void {
-        setFlag(cField(m.raw, "flags1b4"), o.flag(), on);
+        setFlag(cField(m.raw, "workSet.flags"), o.flag(), on);
     }
 
     pub fn budget(m: Master) i32 {
-        return cField(m.raw, "budget").*;
+        return cField(m.raw, "workSet.budget").*;
     }
 
     /// Any change: the master's AI takes its spending off the budget unchecked (ai.c).
     pub fn addBudget(m: Master, by: i32) void {
-        cField(m.raw, "budget").* +%= by;
+        cField(m.raw, "workSet.budget").* +%= by;
     }
 };
 

@@ -630,12 +630,12 @@ pub const TestWorld = struct {
     }
 
     /// Record i as a hired master (AICHAR_FOREMAN, as he_c.c he_RunHireMaster hires) with a job at b, and with every
-    /// bit of AICHAR.flags1b4 set, so that a test sees which of them a write touched.
+    /// bit of AICHAR.workSet.flags set, so that a test sees which of them a write touched.
     pub fn addMaster(t: *TestWorld, i: u16, b: Building) Master {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .professionTitle = job_a };
         cField(&t.chars[i], "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
         const m: Master = .{ .raw = &t.chars[i] };
-        cField(m.raw, "flags1b4").* = std.math.maxInt(u32);
+        cField(m.raw, "workSet.flags").* = std.math.maxInt(u32);
         return m;
     }
 
@@ -653,7 +653,7 @@ pub const TestWorld = struct {
     }
 
     pub fn masterFlags(_: *const TestWorld, m: Master) u32 {
-        return cField(m.raw, "flags1b4").*;
+        return cField(m.raw, "workSet.flags").*;
     }
 
     /// All building and character records as bytes: equal before and after shows that nothing wrote any of them.

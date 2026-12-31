@@ -389,11 +389,11 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
   ns_Int(r, "job", c->job == WORLD_REF_FREED ? 0 : (int)ns_JobId(he_EventOf(c->job)));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
-  ns_Hex(r, "flags1b4", c->flags1b4);
+  ns_Hex(r, "flags1b4", c->workSet.flags);
   ns_Hex(r, "roundDeeds.staff", c->roundDeeds & NS_CHF_STAFF);
-  ns_Int(r, "budget", c->budget);
+  ns_Int(r, "budget", c->workSet.budget);
   ns_Int(r, "prod", c->workSet.prod);
-  ns_Int(r, "target", c->target);
+  ns_Int(r, "target", c->workSet.target);
   ns_Hex(r, "roundDeeds.master", c->roundDeeds & NS_CHF_MASTER);
   /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle
      workers by and sv_IsAtDoor reads: moved by message or an event's move in place, and an interior's walks and fades
