@@ -518,7 +518,7 @@ int ls_WriteBuildings(VFSFILE *f) {
     }
   }
   LS_W(&ai_NSites, 4)
-  ai_Bauplaetze = (G15BK *)realloc(ai_Bauplaetze, ai_NSites * 0x60);
+  /* the original resized the sites' block here to the size it has: a save leaves the World as it is */
   for (i = 0; i < ai_NSites; i++) {
     LS_W(ai_Bauplaetze[i].name, 0x40)
     LS_W(&ai_Bauplaetze[i].x0, 0x10)
