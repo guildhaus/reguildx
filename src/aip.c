@@ -827,41 +827,41 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
 /* 0x4a9fa0, check callback of the leisure actions: whether p may still do the action in (kind 0x10) with the
    targets of out (0x4f81c0 without flags 0x60) */
 
-int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
+int ai_CheckLeisureAction(AICHAR *p, const AILEAFORDER *o) {
   ORDMSG ctx;
   HEEVENT *j;
 
-  if (in->kind == 0x10) {
+  if (o->form == AI_FORM_ORDER) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
-    if ((p->standing & AI_STANDING_BLACKMAILER) != 0 && in->arg == 4) {
+    if ((p->standing & AI_STANDING_BLACKMAILER) != 0 && o->kind == 4) {
       j = he_BlackmailOf(p->netId);
       if (j == 0)
         return 0;
       ctx.partner = gm_FindChar(j->blackmail.victim);
     }
-    ctx.kind = in->arg;
-    switch (in->ref) {
+    ctx.kind = o->kind;
+    switch (o->order) {
     case 0x13:
     case 0x14:
-      ctx.law = out->ref;
-      ctx.value = out->arg;
+      ctx.law = o->target;
+      ctx.value = o->targetArg;
       break;
     case 0x1c:
-      ctx.target = out->ref;
-      ctx.law = out->arg;
+      ctx.target = o->target;
+      ctx.law = o->targetArg;
       break;
     case 0x27:
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     case 0x25:
     case 0x28:
     case 0x2a:
-      ctx.target = out->ref;
-      ctx.target2 = out->arg;
+      ctx.target = o->target;
+      ctx.target2 = o->targetArg;
       break;
     case 0x2b:
-      ctx.law = in->arg2;
+      ctx.law = o->law;
       break;
     case 0x1d:
     case 0x21:
@@ -875,12 +875,12 @@ int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
     case 0x32:
     case 0x35:
     case 0x37:
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     default:
       return 0;
     }
-    return (ord_DispatchOrder(in->ref, p, &ctx) & 0x60) == 0;
+    return (ord_DispatchOrder(o->order, p, &ctx) & 0x60) == 0;
   }
   return 0;
 }
@@ -984,48 +984,48 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
 /* 0x4aa430, check callback of the visit actions (0x4aa120): as 0x4a9fa0; prints the action name into a debug text
    that nobody reads */
 
-int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
+int ai_CheckVisitAction(AICHAR *p, const AILEAFORDER *o) {
   char name[64];
   ORDMSG ctx;
   char text[256];
   HEEVENT *j;
 
-  if (in->kind == 0x10) {
+  if (o->form == AI_FORM_ORDER) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
-    if ((p->standing & AI_STANDING_BLACKMAILER) != 0 && in->arg == 4) {
+    if ((p->standing & AI_STANDING_BLACKMAILER) != 0 && o->kind == 4) {
       j = he_BlackmailOf(p->netId);
       if (j == 0)
         return 0;
       ctx.partner = gm_FindChar(j->blackmail.victim);
     }
-    ctx.kind = in->arg;
-    switch (in->ref) {
+    ctx.kind = o->kind;
+    switch (o->order) {
     case 0:
       sprintf(name, "prva_WERBUNG");
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     case 3:
       sprintf(name, "prva_ANKLAGE_ERHEBEN");
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     case 4:
       sprintf(name, "prva_ERPRESSUNG");
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     case 7:
       sprintf(name, "prva_FURCHT_EINFLOESSEN");
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     case 8:
       sprintf(name, "prva_BELEIDIGUNG");
-      ctx.target = out->ref;
+      ctx.target = o->target;
       break;
     default:
       return 0;
     }
     sprintf(text, "NPC %s <%i> w\xe4hlt %s", p->first, p->id, name);
-    return (ord_DispatchOrder(in->ref, p, &ctx) & 0x60) == 0;
+    return (ord_DispatchOrder(o->order, p, &ctx) & 0x60) == 0;
   }
   return 0;
 }
@@ -1125,14 +1125,12 @@ int ai_DecideCharPair(AICHAR *p, AIARG *in, AIARG *m) {
    port's: every machine runs it in the character pass's region (the variant from its stream); the
    pamphlet (an event) applies in place */
 
-int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
+int aip_ExecPamphlet(AICHAR *p, const AILEAFCHAR *t) {
   AIMSG msg;
   AICHAR *o;
-
-  (void)in;
-  if (m->kind != 7)
+  if (t->form != AI_FORM_CHAR)
     return 0;
-  o = gm_FindChar(m->ref);
+  o = gm_FindChar(t->target);
   if (o == 0)
     return 0;
   gm_BuildQuery(1, 5, gt_MARKTPLATZ);
@@ -1155,14 +1153,12 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
    0x504e20). The port's: every machine runs it in the character pass's region (the chance from its
    stream); the group, the threat (an event) with its cost, applies in place whole */
 
-int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
+int aip_ExecDrohen(AICHAR *p, const AILEAFCHAR *t) {
   AIMSG msg;
   AICHAR *o;
-
-  (void)in;
-  if (m->kind != 7)
+  if (t->form != AI_FORM_CHAR)
     return 0;
-  o = gm_FindChar(m->ref);
+  o = gm_FindChar(t->target);
   if (o == 0)
     return 0;
   cm_BeginGroup("aip_ExecDrohen");
@@ -1186,17 +1182,15 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
    (message 0x2f). The port's: every machine runs it in the character pass's region; the group, the
    denunciation (an event) with its cost, applies in place whole */
 
-int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
+int aip_ExecAnschwaerzen(AICHAR *p, const AILEAFCHAR *t) {
   AIMSG msg;
-
-  (void)in;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&msg, 0, sizeof(msg));
-  msg.to = m->arg;
+  msg.to = t->second;
   msg.arg[1] = p->netId;
-  msg.arg[0] = m->ref;
-  msg.arg[2] = m->arg;
+  msg.arg[0] = t->target;
+  msg.arg[2] = t->second;
   msg.type = HE_ANSCHWAERZEN_MSG;
   msg.fromId = -1;
   msg.flags = 1;
@@ -1323,17 +1317,17 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
    a->ref (arg[1]) about b->ref (arg[2]); p pays 1 (gm_SendApDelta -1). The port's: the robbery (an
    event, flag 2) and the payment, no group with it in the original, are applied in place */
 
-int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
+int ai_ExecMessage74(AICHAR *p, const AILEAFDARK *dk) {
   AIMSG msg;
 
   AI_ZERO(&msg, sizeof(msg));
   msg.type = HE_DUNKLE_ECKE;
   msg.flags = 2;
   msg.to = p->netId;
-  msg.fromId = a->ref;
+  msg.fromId = dk->tavern;
   msg.time = ai_Clock;
-  msg.arg[1] = a->ref;
-  msg.arg[2] = b->ref;
+  msg.arg[1] = dk->tavern;
+  msg.arg[2] = dk->workroom;
   cm_SendLongMessage(&msg);
   gm_SendApDelta(p->netId, -1);
   return 1;
@@ -1413,14 +1407,14 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
    kind 300 object still holds it: the script message 'buy ' (shop, p, record, price), the proof executed, the
    price to the shop's owner */
 
-int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
+int ai_ExecBuyDunkleEcke(AICHAR *p, const AILEAFDARK *dk) {
   int rec[5];
   AIBLD *bld;
   AIOBJ *o;
   int *q;
   int i;
 
-  bld = gm_BuildQuery(1, 1, b->ref);
+  bld = gm_BuildQuery(1, 1, dk->shop);
   if (bld == 0)
     return 0;
   o = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
@@ -1432,7 +1426,7 @@ int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   i = 0;
   q = o->corner.evidence;
   do {
-    if (*q == a->ref)
+    if (*q == dk->evidence)
       break;
     i++;
     q++;
@@ -1442,12 +1436,12 @@ int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   rec[0] = 'buy ';
   rec[2] = bld->id;
   rec[1] = p->netId;
-  rec[3] = a->ref;
-  rec[4] = a->arg2;
+  rec[3] = dk->evidence;
+  rec[4] = dk->price;
   cm_BeginGroup("buy dunkle ecke");
   cm_SendScriptMessage(rec);
-  cm_SendProofExecuted(a->ref, p->netId);
-  cm_SendMoveGoodsUnchecked(ai_Chars[bld->owner].netId, p->netId, 0, a->arg2);
+  cm_SendProofExecuted(dk->evidence, p->netId);
+  cm_SendMoveGoodsUnchecked(ai_Chars[bld->owner].netId, p->netId, 0, dk->price);
   cm_EndGroup("buy dunkle ecke");
   return 1;
 }
@@ -1538,29 +1532,29 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
    loses standing with every helper by their relation (0x504e20), and 0x5a9470 starts the feud. The port's:
    every machine runs it in the character pass's region (aishared.h), so the news are he_Notice */
 
-int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
+int ai_ExecBlutrache(AICHAR *p, const AILEAF *v) {
   AICHAR *who[4];
   AICHAR *o;
   int cost, n, i, d;
 
-  cost = m->arg2;
-  if (m2 == 0 || p == 0)
+  cost = v->feud.ap;
+  if (p == 0)
     return 0;
-  o = gm_FindChar(m->ref);
+  o = gm_FindChar(v->feud.victim);
   if (o == 0)
     return 0;
-  who[0] = gm_FindChar(m->ref2);
+  who[0] = gm_FindChar(v->feud.helpers[0]);
   if (who[0] == 0)
     return 0;
   /* the port's: counts the helpers found, as the players' window (contacts2.c ai_BloodRevengeWindow); the original
      (0x4ab71d, 0x4ab73a, 0x4ab74f) counted a slot when gm_FindChar found none, so a feud with fewer than four
      helpers walked null records in gm_Mix and one with four reached the first only */
   n = 1;
-  if ((who[n] = gm_FindChar(m->arg)) != 0)
+  if ((who[n] = gm_FindChar(v->feud.helpers[1])) != 0)
     n++;
-  if ((who[n] = gm_FindChar(m2->ref2)) != 0)
+  if ((who[n] = gm_FindChar(v->feud.helpers[2])) != 0)
     n++;
-  if ((who[n] = gm_FindChar(m2->arg)) != 0)
+  if ((who[n] = gm_FindChar(v->feud.helpers[3])) != 0)
     n++;
   gm_SendApDelta(p->netId, -cost);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_BLOODFEUD_USED, 0);
@@ -1638,20 +1632,18 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
    out (message 0x9d: strength, victim). The port's: every machine runs it in the character pass's
    region (aishared.h); the curse's event applies in place */
 
-int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
+int ai_ExecVerfluchen(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
-
-  (void)s2;
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_CURSE_USED, 0);
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, -m->arg2);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, -v->curse.money);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.time = ai_Clock;
   msg.type = HE_ZIGEUNER_BESUCH;
   msg.fromId = -1;
   msg.flags = 2;
-  msg.arg[0] = m->ref2;
-  msg.arg[1] = m->ref;
+  msg.arg[0] = v->curse.strength;
+  msg.arg[1] = v->curse.victim;
   cm_SendLongMessage(&msg);
   return 0x45;
 }
@@ -1720,18 +1712,16 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
    (message 0xa0, length m->ref2). The port's: every machine runs it in the character pass's region
    (aishared.h); the play's event applies in place */
 
-int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
+int ai_ExecTheater(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
-
-  (void)s2;
-  gm_SendApDelta(p->netId, -m->arg2);
+  gm_SendApDelta(p->netId, -v->theater.ap);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
-  msg.fromId = m->ref;
+  msg.fromId = v->theater.bld;
   msg.type = HE_THEATERSTUECK;
   msg.time = ai_Clock;
   msg.flags = 2;
-  msg.arg[0] = m->ref2;
+  msg.arg[0] = v->theater.roll;
   cm_SendLongMessage(&msg);
   return 0x46;
 }
@@ -1780,16 +1770,14 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
    the players' window (contacts2.c ai_HomageWindow) and cm_ExRelations take them; the original (0x4abea8) passed
    the records' ids, which named other characters or none, unreached while its decide returned 0x45 */
 
-int ai_ExecEhrerbietung(AICHAR *p, AIARG *m, AIARG *s2) {
+int ai_ExecEhrerbietung(AICHAR *p, const AILEAF *v) {
   AICHAR *o;
-
-  (void)s2;
-  o = gm_FindChar(m->ref);
+  o = gm_FindChar(v->homage.target);
   if (o == 0)
     return 0;
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_HOMAGE_USED, 0);
-  gm_SendApDelta(p->netId, -m->arg2);
-  cm_SendRelations(p->netId, o->netId, m->arg2 * 5, 1);
+  gm_SendApDelta(p->netId, -v->homage.ap);
+  cm_SendRelations(p->netId, o->netId, v->homage.ap * 5, 1);
   return 0x47;
 }
 /* 0x4abed0, registers the actions 0x44 "Blutrache", 0x45 "Verfluchen", 0x46 "Theater" and 0x47 "Ehrerbietung" */

@@ -1412,36 +1412,32 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
 
 /* unlinked: the "DummyUnversehrtheit" execute callback returns 1; LINK folds it (/OPT:ICF) into ai_AlwaysTrue, 0x4a8c10,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_DummyHealthExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_DummyHealthExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 1;
 }
 
 /* unlinked: the "Wohnsitz upgraden (Credits)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_UpgradeResidenceExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0;
 }
 
 /* unlinked: the "Betrieb upgraden (Credits)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_UpgradeBusinessExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0;
 }
 
 /* unlinked: the "Buergermeister upgrade" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterBaseActions points */
-int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_MayorUpgradeExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0;
 }

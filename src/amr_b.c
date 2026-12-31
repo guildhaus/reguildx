@@ -72,10 +72,313 @@ extern const AIREC10 ai_TortureInstruments[7];
 void ai_RollStudyOffers(AICHAR *ch, AISTUDYOFFER *out);
 int am_RegisterMethod(AIACT *a, int ini);
 int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2);
-int ai_DummyHealthExec(AICHAR *p, AIARG *s1, AIARG *s2);
-int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2);
-int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2);
-int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
+int ai_DummyHealthExec(AICHAR *p, const AILEAF *v);
+int ai_UpgradeResidenceExec(AICHAR *p, const AILEAF *v);
+int ai_UpgradeBusinessExec(AICHAR *p, const AILEAF *v);
+int ai_MayorUpgradeExec(AICHAR *p, const AILEAF *v);
+
+/* a construction's upgrade of s2's building to s1's type, else a new building of s1's type on s2's site */
+static void ai_TakeBuildArgs(const AIARG *s1, const AIARG *s2, AILEAFBUILD *v) {
+  v->type = s1->ref;
+  if (s2->kind == 4) {
+    v->form = AI_BUILD_UPGRADE;
+    v->bld = s2->ref;
+  } else if (s1->kind == 5 && s2->kind == 0xc) {
+    v->form = AI_BUILD_NEW;
+    v->site = s2->site;
+  }
+}
+
+/* the leaf action's arguments, from the pair its decides filled: each execute's tests of the pair's kinds become its
+   variant's form, in the execute's order */
+static void ai_TakeLeafArgs(int action, const AIARG *s1, const AIARG *s2, AILEAF *v) {
+  memset(v, 0, sizeof(*v));
+  switch (action) {
+  case 0x04:
+  case 0x05:
+    v->skill.skill = s1->ref;
+    v->skill.price = s1->arg2;
+    break;
+  case 0x09:
+    if (s1->kind == 7 && s2->kind == 0x12)
+      v->bribe.form = AI_FORM_BRIBE;
+    v->bribe.target = s1->ref;
+    v->bribe.money = s2->arg;
+    v->bribe.points = s2->arg2;
+    break;
+  case 0x0a:
+    if (s1->kind == 10)
+      v->office.form = AI_FORM_OFFICE;
+    v->office.office = s1->ref;
+    break;
+  case 0x0b:
+    if ((s2->kind == 1 || s2->kind == 4 || s2->kind == 7) && s1->kind == 2)
+      v->goods.form = s1->arg2 == 0x39 ? AI_GOODS_TREASURY : AI_GOODS_BUY;
+    v->goods.toKind = s2->kind;
+    v->goods.to = s2->ref;
+    v->goods.item = s1->ref;
+    v->goods.count = s1->arg;
+    v->goods.treasury = s1->ref2;
+    break;
+  case 0x0c:
+  case 0x0e:
+    if (s1->kind == 2)
+      v->goods.form = AI_GOODS_BUY;
+    if (action == 0x0c)
+      v->goods.seller = s2->ref;
+    else {
+      v->goods.toKind = AI_GOODS_TO_BLD;
+      v->goods.to = s2->ref;
+    }
+    v->goods.item = s1->ref;
+    v->goods.count = s1->arg;
+    break;
+  case 0x0f:
+    v->repair.bld = s1->ref;
+    v->repair.points = s1->arg2;
+    v->repair.cost = s1->fvalue;
+    v->repair.payer = s2->ref;
+    break;
+  case 0x10:
+    if (s1->kind == 4)
+      v->buyBld.form = AI_FORM_BUYBLD;
+    v->buyBld.bld = s1->ref;
+    break;
+  case 0x13:
+    if (s1->kind == 4 && s2->kind == 8) {
+      v->build.form = AI_BUILD_OFFERED;
+      v->build.bld = s1->ref;
+      v->build.sale = s2->ref;
+      break;
+    }
+    ai_TakeBuildArgs(s1, s2, &v->build);
+    break;
+  case 0x11:
+  case 0x2e:
+  case 0x40:
+  case 0x43:
+    ai_TakeBuildArgs(s1, s2, &v->build);
+    break;
+  case 0x2f:
+    ai_TakeBuildArgs(s1, s2, &v->build);
+    v->build.slot = s1->arg2;
+    break;
+  case 0x34:
+    if (s1->kind == 5 && s2->kind == 0xc) {
+      v->build.form = AI_BUILD_NEW;
+      v->build.site = s2->site;
+    }
+    v->build.type = s1->ref;
+    v->build.job = s1->arg2;
+    break;
+  case 0x31:
+  case 0x3c:
+    if (s2->kind == 4 || s1->arg2 == 0)
+      v->build.form = AI_BUILD_UPGRADE;
+    v->build.type = s1->ref;
+    v->build.bld = s2->ref;
+    break;
+  case 0x39:
+    if (s1->kind == 1 && s2->kind == 0x12 && s2->arg > 0) {
+      v->build.form = AI_BUILD_CREDIT;
+      v->build.payer = s1->ref;
+      v->build.amount = s2->arg;
+    } else if (s1->kind == 4 && s2->kind == 1) {
+      v->build.form = AI_BUILD_UPGRADE;
+      v->build.type = s1->ref;
+      v->build.bld = s1->ref2;
+      v->build.payer = s2->ref;
+    }
+    break;
+  case 0x17:
+  case 0x18:
+  case 0x25:
+    if (s1->kind == (action == 0x17 ? 4 : 7))
+      v->deed.form = AI_FORM_DEED;
+    v->deed.target = s1->ref;
+    v->deed.cost = s1->arg2;
+    v->deed.weight = s1->fvalue;
+    break;
+  case 0x1b:
+  case 0x1c:
+  case 0x1d:
+  case 0x1e:
+  case 0x1f:
+  case 0x20:
+  case 0x21:
+  case 0x22:
+  case 0x23:
+  case 0x24:
+    v->use.form = AI_USE_ITEM;
+    v->use.item = s1->ref;
+    v->use.target = s2->ref;
+    v->use.targetArg = s2->arg;
+    v->use.parent = s2->arg2;
+    break;
+  case 0x48:
+    if (s1->kind == 2 && s1->arg2 == 1)
+      v->use.form = AI_USE_BUY;
+    else if (s1->kind == 2 && s1->arg2 == 2 && s2->kind == 4)
+      v->use.form = AI_USE_STORE;
+    else if (s1->kind == 1)
+      v->use.form = AI_USE_ITEM;
+    v->use.item = s1->ref;
+    v->use.target = s2->ref;
+    v->use.targetArg = s2->arg;
+    v->use.domizil = s2->ref2;
+    break;
+  case 0x26:
+    if (s1->kind == 4 && s2->kind == 0x12)
+      v->indulgence.form = AI_INDULGENCE_MONEY;
+    else if (s1->kind == 4 && s2->kind == 0xf)
+      v->indulgence.form = AI_INDULGENCE_AP;
+    v->indulgence.church = s1->ref;
+    v->indulgence.amount = s1->arg2;
+    v->indulgence.crimes = s1->fvalue;
+    break;
+  case 0x27:
+  case 0x2b:
+  case 0x2c:
+  case 0x2d:
+    if (s1->kind == 0x10)
+      v->order.form = AI_FORM_ORDER;
+    v->order.order = s1->ref;
+    v->order.kind = s1->arg;
+    v->order.law = s1->arg2;
+    v->order.target = s2->ref;
+    v->order.targetArg = s2->arg;
+    break;
+  case 0x28:
+  case 0x29:
+  case 0x2a:
+    if (s2->kind == 7)
+      v->character.form = AI_FORM_CHAR;
+    v->character.target = s2->ref;
+    v->character.second = s2->arg;
+    break;
+  case 0x32:
+    if (s1->kind == 4 && s2->kind == 1)
+      v->dark.form = AI_DARK_ROB;
+    else if (s1->kind == 0x13 && s2->kind == 4)
+      v->dark.form = AI_DARK_EVIDENCE;
+    else if (s1->kind == 0)
+      v->dark.form = AI_DARK_LOOK;
+    v->dark.tavern = s1->ref;
+    v->dark.workroom = s2->ref;
+    v->dark.evidence = s1->ref;
+    v->dark.price = s1->arg2;
+    v->dark.shop = s2->ref;
+    break;
+  case 0x33:
+    if (s1->kind == 4 && s2->kind == 0x14)
+      v->credit.form = AI_FORM_CREDIT;
+    v->credit.lender = s1->ref;
+    v->credit.own = s1->arg;
+    v->credit.amount = s2->ref;
+    v->credit.term = s2->arg;
+    v->credit.interest = s2->arg2;
+    break;
+  case 0x35:
+    v->table.op = s1->arg;
+    v->table.bld = s1->ref;
+    break;
+  case 0x36:
+    if (s1->kind == 0x15)
+      v->mayor.form = AI_FORM_MAYOR;
+    v->mayor.kind = 3;
+    v->mayor.a = s1->ref;
+    v->mayor.b = s1->arg2;
+    break;
+  case 0x37:
+    if (s1->kind == 4)
+      v->mayor.form = AI_FORM_MAYOR;
+    v->mayor.kind = 2;
+    v->mayor.a = s1->ref;
+    v->mayor.b = s1->arg2;
+    break;
+  case 0x38:
+    if (s1->kind == 7 || s1->kind == 0x16)
+      v->mayor.form = AI_FORM_MAYOR;
+    v->mayor.kind = s1->arg2;
+    v->mayor.a = s1->ref;
+    break;
+  case 0x3a:
+    if (s1->kind == 7 && s2->kind == 0x17)
+      v->child.form = AI_FORM_CHILD;
+    v->child.child = s1->ref;
+    v->child.subject = s2->ref;
+    v->child.price = s2->arg2;
+    break;
+  case 0x3b:
+    if (s1->kind == 7 && s2->kind == 0xe)
+      v->child.form = AI_FORM_CHILD;
+    v->child.child = s1->ref;
+    v->child.subject = s2->ref;
+    v->child.level = s2->arg2;
+    v->child.price = s1->arg2;
+    break;
+  case 0x3d:
+    v->graveyard.way = s1->arg2;
+    v->graveyard.yard = s1->ref2;
+    if (s1->arg2 == 1) {
+      v->graveyard.u.meeting.factor1 = s2->ref;
+      v->graveyard.u.meeting.factor2 = s2->arg;
+      v->graveyard.u.meeting.place = s2->ref2;
+    } else if (s1->arg2 == 3)
+      v->graveyard.u.pact.target = s2->ref;
+    else {
+      v->graveyard.u.haunt.victim = s2->ref;
+      v->graveyard.u.haunt.partner = s2->ref2;
+      v->graveyard.u.haunt.place = s2->arg;
+      v->graveyard.u.haunt.level = s2->arg2;
+    }
+    break;
+  case 0x3e:
+    v->grave.form = s1->arg2;
+    v->grave.yard = s1->ref2;
+    v->grave.size = s1->ref;
+    v->grave.price = s1->arg;
+    v->grave.current = s2->ref;
+    v->grave.entry = s2->arg2;
+    break;
+  case 0x41:
+    v->secret.way = s1->arg2;
+    v->secret.domizil = s1->ref2;
+    v->secret.partner = s2->ref2;
+    v->secret.ap = s1->arg;
+    v->secret.money = s2->arg;
+    v->secret.step = s2->arg2;
+    break;
+  case 0x42:
+    if (s1->kind == 4 && s2->kind == 4)
+      v->cannon.form = AI_FORM_CANNON;
+    v->cannon.own = s1->ref;
+    v->cannon.target = s2->ref;
+    break;
+  case 0x44:
+    v->feud.victim = s1->ref;
+    v->feud.helpers[0] = s1->ref2;
+    v->feud.helpers[1] = s1->arg;
+    v->feud.helpers[2] = s2->ref2;
+    v->feud.helpers[3] = s2->arg;
+    v->feud.ap = s1->arg2;
+    break;
+  case 0x45:
+    v->curse.victim = s1->ref;
+    v->curse.strength = s1->ref2;
+    v->curse.money = s1->arg2;
+    break;
+  case 0x46:
+    v->theater.bld = s1->ref;
+    v->theater.roll = s1->ref2;
+    v->theater.ap = s1->arg2;
+    break;
+  case 0x47:
+    v->homage.target = s1->ref;
+    v->homage.ap = s1->arg2;
+    break;
+  }
+}
 
 /* 0x495ce0, executes the current action of character i and applies its desire weights. The port's:
    ai_MasterUpdate calls it in the character pass's shared region on every machine, where its desire block and feud step
@@ -83,11 +386,13 @@ int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
 
 int ai_ExecuteAction(int i, AIARG *s1, AIARG *s2) {
   AICHAR *p = &ai_Chars[i];
+  AILEAF leaf;
   unsigned char msg;
   int k;
 
+  ai_TakeLeafArgs(p->action, s1, s2, &leaf);
   if (p->action != 0 && ai_Actions[p->action].exec != 0 &&
-      ai_Actions[p->action].exec(p, s1, s2) != 0) {
+      ai_Actions[p->action].exec(p, &leaf) != 0) {
     ai_CountAction(p->action); /* the port's counts (aishared.h) */
     ai_BeginDesireBlock(p);
     for (k = 0; k < 4; k++) {
@@ -168,10 +473,9 @@ int ai_DecideDummyRighteousness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x495fc0, execute of the dummy action "DummyRechtschaffenheit" (6): returns the action id 6, no other effect */
 
-int ai_ExecuteDummyRighteousness(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteDummyRighteousness(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 6;
 }
 /* 0x495fd0, decide of the dummy action "DummySicherheit" (7): with no sub-action running (a == 0)
@@ -187,10 +491,9 @@ int ai_DecideDummySafety(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x495ff0, execute of the dummy action "DummySicherheit" (7): returns the action id 7, no other effect */
 
-int ai_ExecuteDummySafety(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteDummySafety(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 7;
 }
 /* 0x496000, decide of the dummy action "DummyFortpflanzung" (8): with no sub-action running (a == 0)
@@ -206,10 +509,9 @@ int ai_DecideDummyProcreation(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x496020, execute of the dummy action "DummyFortpflanzung" (8): returns the action id 8, no other effect */
 
-int ai_ExecuteDummyProcreation(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteDummyProcreation(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 8;
 }
 /* 0x496030, decide of the dummy action "DummyUnversehrtheit" (1): with no sub-action running (a == 0)
@@ -236,10 +538,9 @@ int ai_DecideDummyJob(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x496070, execute of the dummy action "DummyBeruf" (2): returns the action id 2, no other effect */
 
-int ai_ExecuteDummyJob(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteDummyJob(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 2;
 }
 /* 0x496080, decide of the dummy action "DummyVergnuegen" (3): with no sub-action running (a == 0)
@@ -255,10 +556,9 @@ int ai_DecideDummyPleasure(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x4960a0, execute of the dummy action "DummyVergnuegen" (3): returns the action id 3, no other effect */
 
-int ai_ExecuteDummyPleasure(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteDummyPleasure(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 3;
 }
 /* 0x4960b0, decide of action 4: a random affordable skill below 252 to train (o1 kind 0xe, ref the skill, arg2 the price), else first the building it needs */
@@ -403,19 +703,17 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 /* 0x4965b0, execute of 0x4960b0. The port's: every machine runs it in the character pass's region
    (aishared.h), the payment and the training applied in place */
 
-int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteTrainSkill(AICHAR *p, const AILEAF *v) {
   AIMSG m;
-
-  (void)s2;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
-  cm_SendApDelta(p->netId, -s1->arg2);
+  cm_SendApDelta(p->netId, -v->skill.price);
   m.flags = 1;
   m.type = HE_TALENT_SPIELER;
   m.to = p->netId;
   m.fromId = -1;
-  m.training.talent = (unsigned char)s1->ref;
+  m.training.talent = (unsigned char)v->skill.skill;
   cm_SendLongMessage(&m);
   return 4;
 }
@@ -584,19 +882,17 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x496ab0, execute of 0x496610. The port's: as ai_ExecuteTrainSkill */
 
-int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteTrainJobSkill(AICHAR *p, const AILEAF *v) {
   AIMSG m;
-
-  (void)s2;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
-  cm_SendApDelta(p->netId, -s1->arg2);
+  cm_SendApDelta(p->netId, -v->skill.price);
   m.to = p->netId;
   m.fromId = p->netId;
   m.flags = 1;
   m.type = HE_TALENT_SPIELER;
-  m.training.talent = (unsigned char)s1->ref;
+  m.training.talent = (unsigned char)v->skill.skill;
   cm_SendLongMessage(&m);
   return 5;
 }
@@ -796,27 +1092,25 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    machine runs it in the character pass's region, the payment, relation and flag applied in place, the news a
    notice where the bribed player plays */
 
-int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBribe(AICHAR *p, const AILEAF *v) {
   char buf[0x400];
   AICHAR *c;
   float k;
 
-  if (s1->kind != 7)
+  if (v->bribe.form != AI_FORM_BRIBE)
     return 0;
-  if (s2->kind != 0x12)
-    return 0;
-  c = gm_FindChar(s1->ref);
+  c = gm_FindChar(v->bribe.target);
   if (!c)
     return 0;
-  cm_SendMoveGoods(c->netId, p->netId, ai_TownSlot, s2->arg);
+  cm_SendMoveGoods(c->netId, p->netId, ai_TownSlot, v->bribe.money);
   if (p->elections & AI_ELECT_OFFICE25)
     k = 6.0f;
   else
     k = 4.0f;
-  cm_SendRelations(p->netId, c->netId, (int)((s2->arg2 + 1) * k), 1);
+  cm_SendRelations(p->netId, c->netId, (int)((v->bribe.points + 1) * k), 1);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_BRIBED, 0);
   if (AICHAR_IS_HUMAN(c->kind)) {
-    txt_Format(buf, TXT_MN_BESTECHEN_MB_OPFER, p->id, s2->arg);
+    txt_Format(buf, TXT_MN_BESTECHEN_MB_OPFER, p->id, v->bribe.money);
     he_Notice(c->netId, -1, buf, 0, 0x5fb, "_NACHRICHTEN_HS_22");
   }
   return 9;
@@ -898,14 +1192,13 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x497630, execute callback of 0x497490's kind 10. The port's: every machine runs it in the character
    pass's region (aishared.h): the application's group is checked and applied in place */
 
-int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
-  (void)s2;
-  if (s1->kind != 10)
+int ai_ExecuteApplyForOffice(AICHAR *p, const AILEAF *v) {
+  if (v->office.form != AI_FORM_OFFICE)
     return 0;
   /* the port's: fixes the original's test of the result as nonzero (0x49764d: `neg eax; sbb eax, eax; and eax, 0xa`),
      which counted amt_ApplyForOffice's failure (-1: no open office, or applied already) as done and its slot 0 as
      not: the desire block of an application that was never sent */
-  return amt_ApplyForOffice(p, s1->ref) >= 0 ? 10 : 0;
+  return amt_ApplyForOffice(p, v->office.office) >= 0 ? 10 : 0;
 }
 /* 0x497660, decide of action 11: whether the good o1 (kind 2) can be made where o2 points (a store object, a building by its type's recipe list, or a character) and its owner can pay gm_GoodsPrice (11, else 0) */
 
@@ -1003,23 +1296,23 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    names at its price (action 0x39: pays the object s1->ref2 first). The port's: every machine runs it in
    the character pass's region, the payment and the purchase applied in place */
 
-int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteProduceGood(AICHAR *p, const AILEAF *v) {
   AIOBJ *o, *it;
   int id, price;
 
   (void)p;
-  if (s2->kind == 1) {
-    o = gm_FindObjectInst(s2->ref);
+  if (v->goods.toKind == AI_GOODS_TO_OBJ) {
+    o = gm_FindObjectInst(v->goods.to);
     if (!o)
       return 0;
     id = o->objId;
-  } else if (s2->kind == 4) {
-    AIBLD *bld = gm_FindBuildingById(s2->ref);
+  } else if (v->goods.toKind == AI_GOODS_TO_BLD) {
+    AIBLD *bld = gm_FindBuildingById(v->goods.to);
     if (!bld)
       return 0;
     id = bld->id;
-  } else if (s2->kind == 7) {
-    AICHAR *c = gm_FindChar(s2->ref);
+  } else if (v->goods.toKind == AI_GOODS_TO_CHAR) {
+    AICHAR *c = gm_FindChar(v->goods.to);
     if (!c)
       return 0;
     id = c->netId;
@@ -1027,19 +1320,19 @@ int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
     id = -1;
   if (id == -1)
     return 0;
-  if (s1->kind != 2)
+  if (v->goods.form == AI_FORM_NONE)
     return 0;
-  if (s1->arg2 == 0x39) {
-    price = (int)gm_GoodsPrice(s1->ref, ai_TownSlot);
-    gm_FindById(0, &it, 0, s1->ref2);
+  if (v->goods.form == AI_GOODS_TREASURY) {
+    price = (int)gm_GoodsPrice(v->goods.item, ai_TownSlot);
+    gm_FindById(0, &it, 0, v->goods.treasury);
     if (!it)
       return 0;
     cm_SendMoveGoods(-1, it->objId, ai_TownSlot, price);
-    cm_SendExSellObject(id, -1, s1->ref, s1->arg, ai_TownSlot, 0);
+    cm_SendExSellObject(id, -1, v->goods.item, v->goods.count, ai_TownSlot, 0);
     return 0x39;
   }
-  cm_SendExSellObject(id, -1, s1->ref, s1->arg, ai_TownSlot,
-                      (int)gm_GoodsPrice(s1->ref, ai_TownSlot));
+  cm_SendExSellObject(id, -1, v->goods.item, v->goods.count, ai_TownSlot,
+                      (int)gm_GoodsPrice(v->goods.item, ai_TownSlot));
   return 11;
 }
 /* 0x497af0, decide: sell a good (o1, kind 2) to a building (o2, kind 4) with room for it (action 14) */
@@ -1088,17 +1381,17 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 /* 0x497c80, execute of 0x497af0. The port's: every machine runs it in the character pass's region; the
    purchase is applied in place, its room made on every machine at the same point, so its objects' ids agree */
 
-int ai_ExecuteBuyRoom(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBuyRoom(AICHAR *p, const AILEAF *v) {
   AIBLD *bld;
 
   (void)p;
-  bld = gm_FindBuildingById(s2->ref);
+  bld = gm_FindBuildingById(v->goods.to);
   if (!bld)
     return 0;
-  if (s1->kind != 2)
+  if (v->goods.form == AI_FORM_NONE)
     return 0;
-  cm_SendExSellObject(bld->id, -1, s1->ref, s1->arg, ai_TownSlot,
-                      (int)gm_GoodsPrice(s1->ref, ai_TownSlot));
+  cm_SendExSellObject(bld->id, -1, v->goods.item, v->goods.count, ai_TownSlot,
+                      (int)gm_GoodsPrice(v->goods.item, ai_TownSlot));
   return 14;
 }
 /* 0x497cf0, decide: renovate the character's worst building (action 15) */
@@ -1163,7 +1456,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    machine (a payment applied in place and its event sent would lose the group's all-or-nothing), as main.c's round
    renovation does */
 
-int ai_ExecuteRepairBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteRepairBuilding(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
   AIPLAYERREC *fin;
 
@@ -1172,15 +1465,15 @@ int ai_ExecuteRepairBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   msg.to = p->netId;
   msg.fromId = -1;
   msg.flags = 1;
-  msg.arg[0] = s1->ref;
-  msg.arg[1] = s1->arg2;
+  msg.arg[0] = v->repair.bld;
+  msg.arg[1] = v->repair.points;
   cm_BeginGroup("renovieren");
-  cm_SendMoveGoods(-1, s2->ref, ai_TownSlot, (int)s1->fvalue);
+  cm_SendMoveGoods(-1, v->repair.payer, ai_TownSlot, (int)v->repair.cost);
   cm_SendLongMessage(&msg);
   cm_EndGroup("renovieren");
   fin = gm_PlayerRecord(p);
   if (fin)
-    fin->renovationSpent = (int)(fin->renovationSpent + s1->fvalue);
+    fin->renovationSpent = (int)(fin->renovationSpent + v->repair.cost);
   return 15;
 }
 /* 0x497fa0, decide of action 16: buy an offered building (event 0x1b, kinds 4..7 as its orders allow, o1 kind 0 or kind 5 naming the kind) when two thirds of the money cover the price (o1 kind 4, 16), else a credit for the difference (ai_DecideTakeCredit) when the price is low against the equipment value */
@@ -1320,19 +1613,17 @@ found:
 }
 /* 0x498470, execute of action 16 (ai_DecideBuyBuilding): buys the building s1->ref at the price of its offer (event 0x1b) through gm_SellBuilding, 16; 0 without an offer */
 
-int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBuyBuilding(AICHAR *p, const AILEAF *v) {
   HEEVENT *j;
-
-  (void)s2;
-  if (s1->kind != 4)
+  if (v->buyBld.form != AI_FORM_BUYBLD)
     return 0;
   for (j = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); j != 0; j = he_NextEvent()) {
-    if (j->buildingSale.building == s1->ref)
+    if (j->buildingSale.building == v->buyBld.bld)
       break;
   }
   if (j == 0)
     return 0;
-  gm_SellBuilding(s1->ref, p->netId, j->buildingSale.price, j, 1);
+  gm_SellBuilding(v->buyBld.bld, p->netId, j->buildingSale.price, j, 1);
   return 0x10;
 }
 /* 0x4984d0, decide callback: buy or upgrade the character's house (a building of kind 2) when it owns a building
@@ -1517,26 +1808,25 @@ found:
    every machine runs it in the character pass's region; the upgrade's group (its payment and its errand) and
    the construction apply in place */
 
-int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBuildResidence(AICHAR *p, const AILEAF *v) {
   AIMSG m;
 
-  if (s2->kind == 4) {
-    /* s2 is the house to upgrade (kind 4, its building id), s1 the new type */
+  if (v->build.form == AI_BUILD_UPGRADE) {
     memset(&m, 0, sizeof(m));
     m.type = HE_GEB_UPGRADEN;
     m.to = p->netId;
-    m.fromId = s2->ref;
+    m.fromId = v->build.bld;
     m.flags = 1;
     m.time = ai_Clock;
-    m.arg[0] = s2->ref;
+    m.arg[0] = v->build.bld;
     cm_BeginGroup("building_upgrade");
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot,
-                     (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                     (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
     cm_SendLongMessage(&m);
     cm_EndGroup("building_upgrade");
     return 0x11;
   }
-  return ai_ExecBuildBuilding(p, s1, s2) ? 0x11 : 0;
+  return ai_ExecBuildBuilding(p, &v->build) ? 0x11 : 0;
 }
 /* 0x498b80, decide callback of "Wohnsitz upgraden (Credits)" (0x12): when the character's house can make a
    good it does not hold yet (ai_FindGoodToMake), chooses the sub-action 0x15 for it (s1: the good, s2: the cart
@@ -1749,33 +2039,33 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    machine runs it in the character pass's region; the purchase's and the upgrade's groups, the construction and
    the flag AI_DEED_BUILT apply in place */
 
-int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBuildBusiness(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
   HEEVENT *j;
 
-  if (s1->kind == 4 && s2->kind == 8) {
-    j = he_FindEvent(1, 1, s2->ref);
+  if (v->build.form == AI_BUILD_OFFERED) {
+    j = he_FindEvent(1, 1, v->build.sale);
     if (!j)
       return 0;
-    gm_SellBuilding(s1->ref, p->netId, j->buildingSale.price, j, 1);
+    gm_SellBuilding(v->build.bld, p->netId, j->buildingSale.price, j, 1);
     return 0x13;
   }
-  if (s2->kind == 4) {
+  if (v->build.form == AI_BUILD_UPGRADE) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_GEB_UPGRADEN;
     msg.to = p->netId;
-    msg.fromId = s2->ref;
+    msg.fromId = v->build.bld;
     msg.flags = 1;
     msg.time = ai_Clock;
-    msg.arg[0] = s2->ref;
+    msg.arg[0] = v->build.bld;
     cm_BeginGroup("building_upgrade");
     cm_SendMoveGoods(-1, p->netId, ai_TownSlot,
-                     (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                     (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
     return 0x13;
   }
-  if (ai_ExecBuildBuilding(p, s1, s2)) {
+  if (ai_ExecBuildBuilding(p, &v->build)) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_BUILT, 0);
     return 0x13;
   }
@@ -1847,11 +2137,9 @@ int ai_DecideVisitMedicus(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x499580, execute of 0x499520 */
 
-int ai_ExecuteVisitMedicus(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteVisitMedicus(AICHAR *p, const AILEAF *v) {
   ORDMSG buf;
-
-  (void)s1;
-  (void)s2;
+  (void)v;
   memset(&buf, 0, sizeof(buf));
   buf.kind = 1;
   return ord_DispatchOrder(2, p, &buf) == 2 ? 0x16 : 0;
@@ -1977,14 +2265,12 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 /* 0x499a90, execute of 0x499660. The port's: every machine runs it in the character pass's region; the
    sabotage (an event) applies in place */
 
-int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteSabotage(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
   AIBLD *bl;
-
-  (void)s2;
-  if (s1->kind != 4)
+  if (v->deed.form != AI_FORM_DEED)
     return 0;
-  bl = gm_FindBuildingById(s1->ref);
+  bl = gm_FindBuildingById(v->deed.target);
   if (!bl)
     return 0;
   memset(&msg, 0, sizeof(msg));
@@ -1996,14 +2282,14 @@ int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
     msg.fromId = -1;
   msg.flags = 1;
   msg.arg[0] = bl->id;
-  msg.arg[9] = s1->arg2;
+  msg.arg[9] = v->deed.cost;
   cm_BeginGroup("sabotage");
   cm_SendLongMessage(&msg);
   cm_EndGroup("sabotage");
-  ai_Actions[0x17].w3[0].w = ai_Actions[0x17].w1[0].w * s1->fvalue;
-  ai_Actions[0x17].w3[1].w = ai_Actions[0x17].w1[1].w * s1->fvalue;
-  ai_Actions[0x17].w3[2].w = ai_Actions[0x17].w1[2].w * s1->fvalue;
-  ai_Actions[0x17].w3[3].w = ai_Actions[0x17].w1[3].w * s1->fvalue;
+  ai_Actions[0x17].w3[0].w = ai_Actions[0x17].w1[0].w * v->deed.weight;
+  ai_Actions[0x17].w3[1].w = ai_Actions[0x17].w1[1].w * v->deed.weight;
+  ai_Actions[0x17].w3[2].w = ai_Actions[0x17].w1[2].w * v->deed.weight;
+  ai_Actions[0x17].w3[3].w = ai_Actions[0x17].w1[3].w * v->deed.weight;
   return 0x17;
 }
 /* 0x499b80, evaluate: decision record 0x15, the default rating without it */
@@ -2123,14 +2409,12 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 /* 0x499f20, execute of 0x499c10. The port's: every machine runs it in the character pass's region (the
    object's draws from its stream); the beating (an event) applies in place */
 
-int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBeatUp(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
   AICHAR *c;
-
-  (void)s2;
-  if (s1->kind != 7)
+  if (v->deed.form != AI_FORM_DEED)
     return 0;
-  c = gm_FindChar(s1->ref);
+  c = gm_FindChar(v->deed.target);
   if (!c)
     return 0;
   memset(&msg, 0, sizeof(msg));
@@ -2141,13 +2425,13 @@ int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
   else
     msg.fromId = -1;
   msg.flags = 1;
-  msg.beatUp.cost = s1->arg2;
+  msg.beatUp.cost = v->deed.cost;
   msg.beatUp.ch = c->netId;
   msg.beatUp.obj = ord_RandomObjectId(c);
-  ai_Actions[0x18].w3[0].w = ai_Actions[0x18].w1[0].w * s1->fvalue;
-  ai_Actions[0x18].w3[1].w = ai_Actions[0x18].w1[1].w * s1->fvalue;
-  ai_Actions[0x18].w3[2].w = ai_Actions[0x18].w1[2].w * s1->fvalue;
-  ai_Actions[0x18].w3[3].w = ai_Actions[0x18].w1[3].w * s1->fvalue;
+  ai_Actions[0x18].w3[0].w = ai_Actions[0x18].w1[0].w * v->deed.weight;
+  ai_Actions[0x18].w3[1].w = ai_Actions[0x18].w1[1].w * v->deed.weight;
+  ai_Actions[0x18].w3[2].w = ai_Actions[0x18].w1[2].w * v->deed.weight;
+  ai_Actions[0x18].w3[3].w = ai_Actions[0x18].w1[3].w * v->deed.weight;
   cm_BeginGroup("pruegel");
   cm_SendLongMessage(&msg);
   cm_EndGroup("pruegel");
@@ -2184,16 +2468,14 @@ int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    every machine runs it in the character pass's region (aishared.h), the payment and the fields applied in
    place, the date drawn from the stream; the rank messages too */
 
-int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteCitizenship(AICHAR *p, const AILEAF *v) {
   AIMSG m;
+  (void)v;
   AIBLD *b;
   AIOBJ *o;
   AITIME t;
   int i, n;
   int rank;
-
-  (void)s1;
-  (void)s2;
   b = gm_BuildQuery(1, 5, gt_RATHAUS);
   rank = 2;
   if (b == 0)
@@ -2268,10 +2550,9 @@ refuse:
 }
 /* 0x49a380, execute callback 0x1a */
 
-int ai_ExecuteSaveAps(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteSaveAps(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0x1a;
 }
 /* 0x49a390, decide callback of "UseObject (Military)" (0x1b): for one of the character's buildings of the kinds in
@@ -2354,18 +2635,18 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49a5b0, execute callback 0x1b: uses the object s1->unk04 of the character's list */
 
-int ai_ExecuteUseMilitaryObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseMilitaryObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
-    u.target = s2->ref;
+    u.target = v->use.target;
     u.arg = -1;
     u.effect = 0;
     u.handled = 0;
@@ -2492,12 +2773,12 @@ int ai_DecideUseReputationObject(int a, AICHAR *p, int f, AIARG *o1,
 }
 /* 0x49aa80, execute callback 0x1c: uses the object s1->unk04 of the character's list */
 
-int ai_ExecuteUseReputationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseReputationObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2505,8 +2786,8 @@ int ai_ExecuteUseReputationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
     u.obj = o;
     u.effect = 0;
     u.handled = 0;
-    u.target = s2->ref;
-    u.arg = s2->arg;
+    u.target = v->use.target;
+    u.arg = v->use.targetArg;
     if (ai_UseGood(p, &u) == 1) {
       if (u.effect == 1) {
         ai_Actions[0x1c].w3[0].w = ai_Actions[0x1c].w1[0].w * g->weight;
@@ -2588,13 +2869,11 @@ int ai_DecideUseApsObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49ad80, execute callback 0x1d: uses the object s1->unk04 of the character's list */
 
-int ai_ExecuteUseApsObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseApsObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
-
-  (void)s2;
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2680,13 +2959,11 @@ int ai_DecideUseEducationObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49b050, execute callback 0x1e: uses the object s1->unk04 of the character's list */
 
-int ai_ExecuteUseEducationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseEducationObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
-
-  (void)s2;
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2771,13 +3048,11 @@ int ai_DecideUseHealthObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49b2b0, execute callback 0x1f: uses the object s1->unk04 of the character's list */
 
-int ai_ExecuteUseHealthObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseHealthObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
-
-  (void)s2;
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -2929,18 +3204,18 @@ int ai_DecideUseDynastyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    on the target s2->ref (ai_UseGood); when it took effect, the action's short-term weight w3[0] becomes w1[0]
    times the good's effect weight, when it backfired minus half of that; 0x20 when used, else 0 */
 
-int ai_ExecuteUseDynastyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseDynastyObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
-    u.target = s2->ref;
+    u.target = v->use.target;
     u.arg = -1;
     if (ai_UseGood(p, &u) == 1) {
       if (u.effect == 1) {
@@ -3104,19 +3379,19 @@ int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49bc50, execute callback 0x21: uses the object s1->unk04 of the character's list, scales four needs */
 
-int ai_ExecuteUseMeanObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseMeanObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
-    u.target = s2->ref;
-    u.arg = s2->arg;
+    u.target = v->use.target;
+    u.arg = v->use.targetArg;
     if (ai_UseGood(p, &u) == 1) {
       if (u.effect == 1) {
         ai_Actions[0x21].w3[0].w = ai_Actions[0x21].w1[0].w * g->weight;
@@ -3227,13 +3502,11 @@ int ai_DecideUseSafetyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49c000, execute callback 0x22: uses the object s1->unk04 of the character's list */
 
-int ai_ExecuteUseSafetyObject(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseSafetyObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
-
-  (void)s2;
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
@@ -3283,36 +3556,36 @@ int ai_DecideUsePerfume(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49c190, execute callback 0x23: uses the object, the desire weights of action s2->unk10 scale those of 0x23 */
 
-int ai_ExecuteUsePerfume(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUsePerfume(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
-    u.target = s2->ref;
-    u.arg = s2->arg;
+    u.target = v->use.target;
+    u.arg = v->use.targetArg;
     if (ai_UseGood(p, &u) == 1) {
       if (u.effect == 1) {
-        ai_Actions[0x23].w3[0].w = ai_Actions[s2->arg2].w1[0].w * g->weight;
-        ai_Actions[0x23].w3[1].w = ai_Actions[s2->arg2].w1[1].w * g->weight;
-        ai_Actions[0x23].w3[2].w = ai_Actions[s2->arg2].w1[2].w * g->weight;
-        ai_Actions[0x23].w3[3].w = ai_Actions[s2->arg2].w1[3].w * g->weight;
+        ai_Actions[0x23].w3[0].w = ai_Actions[v->use.parent].w1[0].w * g->weight;
+        ai_Actions[0x23].w3[1].w = ai_Actions[v->use.parent].w1[1].w * g->weight;
+        ai_Actions[0x23].w3[2].w = ai_Actions[v->use.parent].w1[2].w * g->weight;
+        ai_Actions[0x23].w3[3].w = ai_Actions[v->use.parent].w1[3].w * g->weight;
         return 0x23;
       }
       if (u.effect == -1) {
         ai_Actions[0x23].w3[0].w =
-            -(ai_Actions[s2->arg2].w1[0].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[0].w * g->weight * 0.5f);
         ai_Actions[0x23].w3[1].w =
-            -(ai_Actions[s2->arg2].w1[1].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[1].w * g->weight * 0.5f);
         ai_Actions[0x23].w3[2].w =
-            -(ai_Actions[s2->arg2].w1[2].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[2].w * g->weight * 0.5f);
         ai_Actions[0x23].w3[3].w =
-            -(ai_Actions[s2->arg2].w1[3].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[3].w * g->weight * 0.5f);
       }
       return 0x23;
     }
@@ -3347,36 +3620,36 @@ int ai_DecideUseTrank(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49c3e0, execute callback 0x24: uses the object, the desire weights of action s2->unk10 scale those of 0x24 */
 
-int ai_ExecuteUseTrank(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUseTrank(AICHAR *p, const AILEAF *v) {
   G8USE u;
   AIOBJ *o;
   G9DOMIZIL *g;
 
-  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
   if (o == 0)
     return 0;
   g = ai_FindUsableGood(o->proto);
   if (g != 0) {
     u.obj = o;
-    u.target = s2->ref;
-    u.arg = s2->arg;
+    u.target = v->use.target;
+    u.arg = v->use.targetArg;
     if (ai_UseGood(p, &u) == 1) {
       if (u.effect == 1) {
-        ai_Actions[0x24].w3[0].w = ai_Actions[s2->arg2].w1[0].w * g->weight;
-        ai_Actions[0x24].w3[1].w = ai_Actions[s2->arg2].w1[1].w * g->weight;
-        ai_Actions[0x24].w3[2].w = ai_Actions[s2->arg2].w1[2].w * g->weight;
-        ai_Actions[0x24].w3[3].w = ai_Actions[s2->arg2].w1[3].w * g->weight;
+        ai_Actions[0x24].w3[0].w = ai_Actions[v->use.parent].w1[0].w * g->weight;
+        ai_Actions[0x24].w3[1].w = ai_Actions[v->use.parent].w1[1].w * g->weight;
+        ai_Actions[0x24].w3[2].w = ai_Actions[v->use.parent].w1[2].w * g->weight;
+        ai_Actions[0x24].w3[3].w = ai_Actions[v->use.parent].w1[3].w * g->weight;
         return 0x24;
       }
       if (u.effect == -1) {
         ai_Actions[0x24].w3[0].w =
-            -(ai_Actions[s2->arg2].w1[0].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[0].w * g->weight * 0.5f);
         ai_Actions[0x24].w3[1].w =
-            -(ai_Actions[s2->arg2].w1[1].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[1].w * g->weight * 0.5f);
         ai_Actions[0x24].w3[2].w =
-            -(ai_Actions[s2->arg2].w1[2].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[2].w * g->weight * 0.5f);
         ai_Actions[0x24].w3[3].w =
-            -(ai_Actions[s2->arg2].w1[3].w * g->weight * 0.5f);
+            -(ai_Actions[v->use.parent].w1[3].w * g->weight * 0.5f);
       }
       return 0x24;
     }
@@ -3422,11 +3695,9 @@ int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x49c700, execute callback 0x25: sends the "spionage" message. The port's: every machine runs it in
    the character pass's region; the spying (an event) applies in place */
 
-int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteSpy(AICHAR *p, const AILEAF *v) {
   AIMSG m;
-
-  (void)s2;
-  if (s1->kind != 7)
+  if (v->deed.form != AI_FORM_DEED)
     return 0;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
@@ -3439,8 +3710,8 @@ int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.arg[0] = ai_BuildingOf(p->residence)->id;
   else
     m.arg[0] = -1;
-  m.arg[6] = s1->ref;
-  m.amount[2] = s1->arg2;
+  m.arg[6] = v->deed.target;
+  m.amount[2] = v->deed.cost;
   cm_BeginGroup("spionage");
   cm_SendLongMessage(&m);
   cm_EndGroup("spionage");
@@ -3477,11 +3748,11 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
 /* 0x49c880, execute callback 0x0c: the character buys the good s1->unk04 from s2->unk04 at its price. The port's:
    every machine runs it in the character pass's region, the purchase applied in place */
 
-int ai_ExecuteBuyMarketObject(AICHAR *p, AIARG *s1, AIARG *s2) {
-  if (s1->kind != 2)
+int ai_ExecuteBuyMarketObject(AICHAR *p, const AILEAF *v) {
+  if (v->goods.form == AI_FORM_NONE)
     return 0;
-  cm_SendExSellObject(p->netId, s2->ref, s1->ref, s1->arg, ai_TownSlot,
-                      (int)gm_GoodsPrice(s1->ref, ai_TownSlot));
+  cm_SendExSellObject(p->netId, v->goods.seller, v->goods.item, v->goods.count, ai_TownSlot,
+                      (int)gm_GoodsPrice(v->goods.item, ai_TownSlot));
   return 0xc;
 }
 /* 0x49c8e0, decide callback 0x26 "Ablass Kaufen": on its year / hour slot, a character guilty enough buys an
@@ -3554,35 +3825,35 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    (s2->kind 0xf) of the building s1->unk04. The port's: every machine runs it in the character pass's
    region, its payments and the crimes retired applied in place, its news notices where the told player plays */
 
-int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteBuyIndulgence(AICHAR *p, const AILEAF *v) {
   AIBLD *b;
   AIOBJ *o;
   int n, d;
 
-  if (s1->kind != 4)
+  if (v->indulgence.form == AI_FORM_NONE)
     return 0;
-  b = gm_BuildQuery(1, 1, s1->ref);
+  b = gm_BuildQuery(1, 1, v->indulgence.church);
   if (b == 0 || b->owner == 0xffff)
     return 0;
   o = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_KIRCHE_BEICHTSTUHLRAUM);
-  if (s2->kind == 0x12) {
-    n = s1->arg2;
+  if (v->indulgence.form == AI_INDULGENCE_MONEY) {
+    n = v->indulgence.amount;
     d = (int)((float)n / log10(n));
     cm_BeginFieldBlock(p, p->netId);
-    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, donated), &s1->arg2);
+    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, donated), &n);
     cm_SendFieldDeltas();
-    cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s1->arg2);
+    cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, v->indulgence.amount);
     cm_SendMoveGoodsUnchecked(ai_Chars[b->owner].netId, -1, ai_TownSlot, d);
-    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_NoticeEvidenceVoid);
-    ai_ShowIndulgenceNews(p, &ai_Chars[b->owner], b, d, s1->arg2, he_Notice);
-    ai_Actions[0x26].w3[0].w = ai_Actions[0x26].w1[0].w * s1->fvalue;
-    ai_Actions[0x26].w3[1].w = ai_Actions[0x26].w1[1].w * s1->fvalue;
-    ai_Actions[0x26].w3[2].w = ai_Actions[0x26].w1[2].w * s1->fvalue;
+    gv_RetireCrimesOf(p->netId, (int)v->indulgence.crimes, ai_NoticeEvidenceVoid);
+    ai_ShowIndulgenceNews(p, &ai_Chars[b->owner], b, d, v->indulgence.amount, he_Notice);
+    ai_Actions[0x26].w3[0].w = ai_Actions[0x26].w1[0].w * v->indulgence.crimes;
+    ai_Actions[0x26].w3[1].w = ai_Actions[0x26].w1[1].w * v->indulgence.crimes;
+    ai_Actions[0x26].w3[2].w = ai_Actions[0x26].w1[2].w * v->indulgence.crimes;
     return 0x26;
   }
-  if (s2->kind == 0xf && o != 0) {
-    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_NoticeEvidenceVoid);
-    gm_SendApDelta(p->netId, -s1->arg2);
+  if (v->indulgence.form == AI_INDULGENCE_AP && o != 0) {
+    gv_RetireCrimesOf(p->netId, (int)v->indulgence.crimes, ai_NoticeEvidenceVoid);
+    gm_SendApDelta(p->netId, -v->indulgence.amount);
     gm_SendApDelta(ai_Chars[b->owner].netId, 1);
     ai_ShowPaymentNews(p, &ai_Chars[b->owner], b, he_Notice);
     return 0x26;
@@ -3612,8 +3883,8 @@ int ai_DecideUseOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    (aishared.h); the privileges' computer branches (lcamt.c, trialwin.c) apply their payments, flags, relations,
    laws, office changes and events in place and tell by he_Notice */
 
-int ai_ExecuteUseOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
-  return ai_CheckLeisureAction(p, s1, s2) ? 0x27 : 0;
+int ai_ExecuteUseOffice(AICHAR *p, const AILEAF *v) {
+  return ai_CheckLeisureAction(p, &v->order) ? 0x27 : 0;
 }
 /* 0x49cdd0, eval callback 0x27: decision 0x13 decides the rating */
 
@@ -3702,8 +3973,8 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49d030, execute callback 0x28 */
 
-int ai_ExecuteThreaten(AICHAR *p, AIARG *s1, AIARG *s2) {
-  return aip_ExecDrohen(p, s1, s2) ? 0x28 : 0;
+int ai_ExecuteThreaten(AICHAR *p, const AILEAF *v) {
+  return aip_ExecDrohen(p, &v->character) ? 0x28 : 0;
 }
 /* 0x49d050, eval callback 0x28: decision 3 decides the rating; none while f is set */
 
@@ -3783,8 +4054,8 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49d280, execute callback 0x29: sets flag 0x100 of +0x1e8 */
 
-int ai_ExecutePamphlets(AICHAR *p, AIARG *s1, AIARG *s2) {
-  if (aip_ExecPamphlet(p, s1, s2) != 0) {
+int ai_ExecutePamphlets(AICHAR *p, const AILEAF *v) {
+  if (aip_ExecPamphlet(p, &v->character) != 0) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_PAMPHLETS, 0);
     return 0x29;
   }
@@ -3848,8 +4119,8 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49d460, execute callback 0x2a: sets flag 0x200 of +0x1e8 */
 
-int ai_ExecuteDenounce(AICHAR *p, AIARG *s1, AIARG *s2) {
-  if (aip_ExecAnschwaerzen(p, s1, s2) != 0) {
+int ai_ExecuteDenounce(AICHAR *p, const AILEAF *v) {
+  if (aip_ExecAnschwaerzen(p, &v->character) != 0) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_DENOUNCED, 0);
     return 0x2a;
   }
@@ -3895,8 +4166,8 @@ int ai_DecideInsult(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49d5e0, execute callback 0x2b */
 
-int ai_ExecuteInsult(AICHAR *p, AIARG *s1, AIARG *s2) {
-  return ai_CheckVisitAction(p, s1, s2) ? 0x2b : 0;
+int ai_ExecuteInsult(AICHAR *p, const AILEAF *v) {
+  return ai_CheckVisitAction(p, &v->order) ? 0x2b : 0;
 }
 /* 0x49d600, eval callback 0x2b: decision 0x16 decides the rating; none while f is set */
 
@@ -3938,8 +4209,8 @@ int ai_DecideBlackmail(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49d730, execute callback 0x2c */
 
-int ai_ExecuteBlackmail(AICHAR *p, AIARG *s1, AIARG *s2) {
-  return ai_CheckVisitAction(p, s1, s2) ? 0x2c : 0;
+int ai_ExecuteBlackmail(AICHAR *p, const AILEAF *v) {
+  return ai_CheckVisitAction(p, &v->order) ? 0x2c : 0;
 }
 /* 0x49d750, decide callback 0x2d: what 0x4aa120 finds */
 
@@ -3962,8 +4233,8 @@ int ai_DecideUsePrivileges(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49d7d0, execute callback 0x2d */
 
-int ai_ExecuteUsePrivileges(AICHAR *p, AIARG *s1, AIARG *s2) {
-  return ai_CheckVisitAction(p, s1, s2) ? 0x2d : 0;
+int ai_ExecuteUsePrivileges(AICHAR *p, const AILEAF *v) {
+  return ai_CheckVisitAction(p, &v->order) ? 0x2d : 0;
 }
 /* 0x49d7f0, eval callback 0x2e "Buergermeister" (only for the holder of office 0xf): rated on the current desire
    and three times higher when statistic 3 of ord_GetStatistics is above (the desire GEMEINHEIT's growth - 2) * 0.4 */
@@ -4119,7 +4390,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    in the character pass's region; either group (the treasury's payment with the upgrade errand or with the town's
    construction) applies in place whole */
 
-int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteMayor(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AIOBJ *c;
   int built;
@@ -4127,25 +4398,25 @@ int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_PlayerSeat(1);
   if (c == 0 || p->officeKind != AI_OFFICE_MAYOR)
     return 0;
-  if (s2->kind == 4) {
+  if (v->build.form == AI_BUILD_UPGRADE) {
     memset(&m, 0, sizeof(m));
     m.type = HE_GEB_UPGRADEN;
     m.to = p->netId;
-    m.fromId = s2->ref;
+    m.fromId = v->build.bld;
     m.flags = 1;
     m.time = ai_Clock;
-    m.arg[0] = s2->ref;
+    m.arg[0] = v->build.bld;
     cm_BeginGroup("upgr_arbeiter_unterk");
     cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
-                     (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                     (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
     cm_SendLongMessage(&m);
     cm_EndGroup("upgr_arbeiter_unterk");
     return 0x2e;
   }
   cm_BeginGroup("bau_arbeiter_unterk");
-  built = ai_ExecBuildBuilding(ai_TownChar, s1, s2);
+  built = ai_ExecBuildBuilding(ai_TownChar, &v->build);
   if (built != 0)
-    cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(s1->ref));
+    cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(v->build.type));
   cm_EndGroup("bau_arbeiter_unterk");
   return built != 0 ? 0x2e : 0;
 }
@@ -4291,7 +4562,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x49e230, execute callback 0x31: upgrades the town hall ("upgr_rathaus"), paid to 0x504a80(1). The port's:
    every machine runs it in the character pass's region, the group applied in place whole */
 
-int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteMayorTownHall(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AIOBJ *c;
 
@@ -4300,18 +4571,18 @@ int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0;
   if (p->officeKind != AI_OFFICE_MAYOR)
     return 0;
-  if (s2->kind != 4 && s1->arg2 != 0)
+  if (v->build.form != AI_BUILD_UPGRADE)
     return 0;
   memset(&m, 0, sizeof(m));
   m.type = HE_GEB_UPGRADEN;
   m.to = p->netId;
-  m.fromId = s2->ref;
+  m.fromId = v->build.bld;
   m.flags = 1;
   m.time = ai_Clock;
-  m.arg[0] = s2->ref;
+  m.arg[0] = v->build.bld;
   cm_BeginGroup("upgr_rathaus");
   cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
-                   (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                   (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
   cm_SendLongMessage(&m);
   cm_EndGroup("upgr_rathaus");
   return 0x31;
@@ -4415,7 +4686,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x49e680, execute callback 0x3c: upgrades ("upgr_kerker"), paid to 0x504a80(1). The port's: every
    machine runs it in the character pass's region, the group applied in place whole */
 
-int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteMayorPrison(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AIOBJ *c;
 
@@ -4424,18 +4695,18 @@ int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0;
   if (p->officeKind != AI_OFFICE_MAYOR)
     return 0;
-  if (s2->kind != 4 && s1->arg2 != 0)
+  if (v->build.form != AI_BUILD_UPGRADE)
     return 0;
   memset(&m, 0, sizeof(m));
   m.type = HE_GEB_UPGRADEN;
   m.to = p->netId;
-  m.fromId = s2->ref;
+  m.fromId = v->build.bld;
   m.flags = 1;
   m.time = ai_Clock;
-  m.arg[0] = s2->ref;
+  m.arg[0] = v->build.bld;
   cm_BeginGroup("upgr_kerker");
   cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
-                   (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                   (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
   cm_SendLongMessage(&m);
   cm_EndGroup("upgr_kerker");
   return 0x3c;
@@ -4549,7 +4820,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    every machine runs it in the character pass's region; either group (the treasury's payment with the upgrade
    errand or with the town's construction) applies in place whole */
 
-int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteMasterBuilder(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AIOBJ *c;
   int n, built;
@@ -4557,32 +4828,32 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_PlayerSeat(1);
   if (c == 0 || p->officeKind != AI_OFFICE_BUILDER)
     return 0;
-  if (s2->kind == 4) {
+  if (v->build.form == AI_BUILD_UPGRADE) {
     memset(&m, 0, sizeof(m));
     m.type = HE_GEB_UPGRADEN;
     m.to = p->netId;
-    m.fromId = s2->ref;
+    m.fromId = v->build.bld;
     m.flags = 1;
     m.time = ai_Clock;
-    m.arg[0] = s2->ref;
+    m.arg[0] = v->build.bld;
     cm_BeginGroup("upgr_brunnen");
     cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
-                     (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                     (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
     cm_SendLongMessage(&m);
     cm_EndGroup("upgr_brunnen");
-    n = s1->arg2;
+    n = v->build.slot;
     if (n > 0 && n < 4)
       ai_Actions[0x2f].w3[n].w = ai_Actions[0x2f].w1[0].w * 2.0f;
     return 0x2f;
   }
   cm_BeginGroup("bau_brunnen");
-  built = ai_ExecBuildBuilding(ai_TownChar, s1, s2);
+  built = ai_ExecBuildBuilding(ai_TownChar, &v->build);
   if (built != 0)
-    cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(s1->ref));
+    cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(v->build.type));
   cm_EndGroup("bau_brunnen");
   if (built == 0)
     return 0;
-  n = s1->arg2;
+  n = v->build.slot;
   if (n > 0 && n < 4)
     ai_Actions[0x2f].w3[n].w = ai_Actions[0x2f].w1[0].w * 2.0f;
   return 0x2f;
@@ -4653,15 +4924,15 @@ int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    corner (ai_ExecBuyDunkleEcke); s1 kind 0 only sets that bit. The port's: every machine runs it in
    the character pass's region, the flag and the purchase applied in place, the robbery's event from p's home */
 
-int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2) {
-  if (s1->kind == 4 && s2->kind == 1) {
-    if (ai_ExecMessage74(p, s1, s2) != 0)
+int ai_ExecuteDarkCorner(AICHAR *p, const AILEAF *v) {
+  if (v->dark.form == AI_DARK_ROB) {
+    if (ai_ExecMessage74(p, &v->dark) != 0)
       return 0x32;
-  } else if (s1->kind == 0x13 && s2->kind == 4) {
+  } else if (v->dark.form == AI_DARK_EVIDENCE) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DARK_CORNER, 0);
-    if (ai_ExecBuyDunkleEcke(p, s1, s2) != 0)
+    if (ai_ExecBuyDunkleEcke(p, &v->dark) != 0)
       return 0x32;
-  } else if (s1->kind == 0) {
+  } else if (v->dark.form == AI_DARK_LOOK) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DARK_CORNER, 0);
     return 0x32;
   }
@@ -4812,18 +5083,18 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    every machine runs it in the character pass's region; the group (the money, the credit event and the
    building's budget) applies in place whole */
 
-int ai_ExecuteTakeCredit(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteTakeCredit(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AIBLD *a;
   AIBLD *b;
-  int v;
+  int amount;
 
-  if (s1->kind != 4 || s2->kind != 0x14)
+  if (v->credit.form != AI_FORM_CREDIT)
     return 0;
-  gm_FindById(&a, 0, 0, s1->ref);
+  gm_FindById(&a, 0, 0, v->credit.lender);
   if (a == 0)
     return 0;
-  gm_FindById(&b, 0, 0, s1->arg);
+  gm_FindById(&b, 0, 0, v->credit.own);
   memset(&m, 0, sizeof(m));
   m.type = HE_KREDIT;
   m.to = ai_Chars[a->owner].netId;
@@ -4832,16 +5103,16 @@ int ai_ExecuteTakeCredit(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.flags = 0x12;
   m.credit.bld = a->id;
   m.credit.from = p->netId;
-  m.credit.amount = s2->ref;
-  m.credit.term = s2->arg;
-  m.credit.interest = s2->arg2;
-  v = s2->ref;
+  m.credit.amount = v->credit.amount;
+  m.credit.term = v->credit.term;
+  m.credit.interest = v->credit.interest;
+  amount = v->credit.amount;
   cm_BeginGroup("AI Kredit");
-  cm_SendMoveGoods(p->netId, a->id, ai_TownSlot, s2->ref);
+  cm_SendMoveGoods(p->netId, a->id, ai_TownSlot, v->credit.amount);
   cm_SendLongMessage(&m);
   if (b != 0) {
     cm_BeginFieldBlock(b, b->id);
-    cm_AddFieldValues(4, 1, (char *)&b->budget - cm_FieldObject, &v);
+    cm_AddFieldValues(4, 1, (char *)&b->budget - cm_FieldObject, &amount);
     cm_SendFieldDeltas();
   }
   cm_EndGroup("AI Kredit");
@@ -4947,10 +5218,10 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    money delta 8. The port's: every machine runs it in the character pass's region (aishared.h), the
    flag, the job, the money and the construction applied in place */
 
-int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2) {
-  if (ai_ExecBuildBuilding(p, s1, s2) != 0) {
+int ai_ExecuteChangeProfession(AICHAR *p, const AILEAF *v) {
+  if (ai_ExecBuildBuilding(p, &v->build) != 0) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_BUILT, 0);
-    cm_SendSetJob(p->netId, s1->arg2);
+    cm_SendSetJob(p->netId, v->build.job);
     gm_SendApDelta(p->netId, 8);
     return 0x34;
   }
@@ -5073,31 +5344,29 @@ noop:
    every machine runs it in the character pass's region, the group (the request and the flag) checked and applied in
    place; the request's news come from its handler on every machine (cm.c cm_ExTableRequest) */
 
-int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteStammtisch(AICHAR *p, const AILEAF *v) {
   G17TABLEMSG r;
-
-  (void)s2;
-  if (s1->arg == 'join') {
-    r.op = s1->arg;
+  if (v->table.op == 'join') {
+    r.op = v->table.op;
     r.charId = p->netId;
-    r.bldId = s1->ref;
+    r.bldId = v->table.bld;
     cm_BeginGroup("stammtisch join AI-Plr");
     cm_SendTableRequest(&r);
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_STAMMTISCH, 0);
     cm_EndGroup("stammtisch join AI-Plr");
     return 0x35;
   }
-  if (s1->arg == 'leav') {
-    r.op = s1->arg;
+  if (v->table.op == 'leav') {
+    r.op = v->table.op;
     r.charId = p->netId;
-    r.bldId = s1->ref;
+    r.bldId = v->table.bld;
     cm_BeginGroup("stammtisch leave AI-Plr");
     cm_SendTableRequest(&r);
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_STAMMTISCH, 0);
     cm_EndGroup("stammtisch leave AI-Plr");
     return 0x35;
   }
-  if (s1->arg == 'noop') {
+  if (v->table.op == 'noop') {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_STAMMTISCH, 0);
     return 0x35;
   }
@@ -5204,14 +5473,12 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x4a0040, execute callback 0x36: hands the request (3, s1->unk04, s1->unk10) of s1 (kind 0x15) to 0x4e9660. The
    port's: every machine runs it in the character pass's region (aishared.h), so in place */
 
-int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecutePriceManipulation(AICHAR *p, const AILEAF *v) {
   G8REQ r;
-
-  (void)s2;
-  if (s1->kind == 0x15) {
-    r.kind = 3;
-    r.a = s1->ref;
-    r.b = s1->arg2;
+  if (v->mayor.form == AI_FORM_MAYOR) {
+    r.kind = v->mayor.kind;
+    r.a = v->mayor.a;
+    r.b = v->mayor.b;
     amt_ExecutePriceMessage(p, &r, 1);
     return 0x36;
   }
@@ -5260,14 +5527,12 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x4a01f0, execute callback 0x37: hands the request (2, s1->unk04, s1->unk10) of s1 (kind 4) to 0x4e9a00. The
    port's: as ai_ExecutePriceManipulation */
 
-int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteGuildRiot(AICHAR *p, const AILEAF *v) {
   G8REQ r;
-
-  (void)s2;
-  if (s1->kind == 4) {
-    r.kind = 2;
-    r.a = s1->ref;
-    r.b = s1->arg2;
+  if (v->mayor.form == AI_FORM_MAYOR) {
+    r.kind = v->mayor.kind;
+    r.a = v->mayor.a;
+    r.b = v->mayor.b;
     amt_ExecuteShareMessage(p, &r, 1);
     return 0x37;
   }
@@ -5507,14 +5772,12 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x4a0940, execute callback 0x38: hands the request (s1->unk10, s1->unk04, 0) of s1 (kind 7 / 0x16) to
    0x4e9ce0. The port's: as ai_ExecutePriceManipulation */
 
-int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteGuildLevel3(AICHAR *p, const AILEAF *v) {
   G8REQ r;
-
-  (void)s2;
-  if (s1->kind != 7 && s1->kind != 0x16)
+  if (v->mayor.form != AI_FORM_MAYOR)
     return 0;
-  r.kind = s1->arg2;
-  r.a = s1->ref;
+  r.kind = v->mayor.kind;
+  r.a = v->mayor.a;
   r.b = 0;
   amt_ExecuteMayorPowerMessage(p, &r, 1);
   return 0x38;
@@ -5691,36 +5954,36 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    port's: every machine runs it in the character pass's region; the credit's payment is applied in
    place, the upgrade's group (the payment and the errand) whole */
 
-int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteUpgradeGuild(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AIOBJ *o;
   AIBLD *b;
 
-  if (s1->kind == 1 && s2->kind == 0x12 && s2->arg > 0) {
-    gm_FindById(0, &o, 0, s1->ref);
+  if (v->build.form == AI_BUILD_CREDIT) {
+    gm_FindById(0, &o, 0, v->build.payer);
     if (o == 0)
       return 0;
-    cm_SendMoveGoods(o->objId, p->netId, ai_TownSlot, s2->arg);
+    cm_SendMoveGoods(o->objId, p->netId, ai_TownSlot, v->build.amount);
     return 0x39;
   }
-  if (s1->kind != 4 || s2->kind != 1)
+  if (v->build.form != AI_BUILD_UPGRADE)
     return 0;
-  gm_FindById(&b, 0, 0, s1->ref2);
+  gm_FindById(&b, 0, 0, v->build.bld);
   if (b == 0)
     return 0;
-  gm_FindById(0, &o, 0, s2->ref);
+  gm_FindById(0, &o, 0, v->build.payer);
   if (o == 0)
     return 0;
   memset(&m, 0, sizeof(m));
   m.type = HE_GEB_UPGRADEN;
-  m.fromId = s1->ref2;
+  m.fromId = v->build.bld;
   m.to = p->netId;
   m.flags = 1;
   m.time = ai_Clock;
-  m.arg[0] = s1->ref2;
+  m.arg[0] = v->build.bld;
   cm_BeginGroup("upgr_ai_zunfthaus");
   cm_SendMoveGoods(-1, o->objId, ai_TownSlot,
-                   (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
+                   (int)(gm_BuildingKindValue(v->build.type) * 0.3f));
   cm_SendLongMessage(&m);
   cm_EndGroup("upgr_ai_zunfthaus");
   return 0x39;
@@ -5828,20 +6091,20 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    (kind 0x17) and the price s2->unk10. The port's: every machine runs it in the character pass's region
    (aishared.h); the apprenticeship applies in place */
 
-int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteApprenticeship(AICHAR *p, const AILEAF *v) {
   AIMSG m;
 
-  if (s1->kind == 7 && s2->kind == 0x17) {
+  if (v->child.form == AI_FORM_CHILD) {
     /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields
        (docs/simulation.md, the shared region: computed on every machine they would differ) */
     memset(&m, 0, sizeof(m));
-    m.to = s1->ref;
+    m.to = v->child.child;
     m.flags = 0x12;
     m.apprenticeship.parent = p->netId;
     m.type = HE_BERUFSAUSBILDUNG;
     m.fromId = -1;
-    m.apprenticeship.bldClass = (unsigned char)s2->ref;
-    m.apprenticeship.price = s2->arg2;
+    m.apprenticeship.bldClass = (unsigned char)v->child.subject;
+    m.apprenticeship.price = v->child.price;
     cm_SendLongMessage(&m);
     return 0x3a;
   }
@@ -5919,13 +6182,13 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    players' window (trialwin.c ai_UniversityWindow) sends it. The port's: every machine runs it in the
    character pass's region (aishared.h), the flag and the study applied in place */
 
-int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecuteStudy(AICHAR *p, const AILEAF *v) {
   AIMSG m;
   AICHAR *c;
 
-  if (s1->kind != 7 || s2->kind != 0xe)
+  if (v->child.form != AI_FORM_CHILD)
     return 0;
-  c = gm_FindChar(s1->ref);
+  c = gm_FindChar(v->child.child);
   if (c == 0)
     return 0;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
@@ -5935,10 +6198,10 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.type = HE_UNI;
   m.to = c->netId;
   m.study.parent = p->netId;
-  m.study.subject = (unsigned char)s2->ref;
+  m.study.subject = (unsigned char)v->child.subject;
   m.fromId = -1;
-  m.study.level = (unsigned char)s2->arg2;
-  m.study.price = s1->arg2;
+  m.study.level = (unsigned char)v->child.level;
+  m.study.price = v->child.price;
   cm_SendLongMessage(&m);
   cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_STUDY_OFFERED, 0);
   return 0x3b;

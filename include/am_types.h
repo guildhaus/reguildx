@@ -7,6 +7,7 @@
 
 struct AICHAR;
 struct AIARG;
+union AILEAF;
 struct AIOBJ;
 
 typedef struct
@@ -59,7 +60,7 @@ typedef struct AIACT { /* 0x94 bytes, an AI action (table at 0xf83ec0) */
               struct AIARG *o1, struct AIARG *o2); /* 0x24 */
   int (*decide)(int a, struct AICHAR *p, int f, struct AIARG *o1,
                 struct AIARG *o2);                                   /* 0x28 */
-  int (*exec)(struct AICHAR *p, struct AIARG *s1, struct AIARG *s2); /* 0x2c */
+  int (*exec)(struct AICHAR *p, const union AILEAF *v); /* 0x2c */
   AIACTW w1[4];                                                      /* 0x30 */
   AIACTW w3
       [4]; /* 0x50, a copy of w1 (the short-term needs; ai_Actions[0x48] uses w3[0]) */

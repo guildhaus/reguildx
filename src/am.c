@@ -153,26 +153,26 @@ ok:
    kind s1->ref for the upgrade with message 0x1e, else builds (ai_ExecBuildBuilding). The port's: every
    machine runs it in the character pass's region; the upgrade's group and the construction apply in place */
 
-int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
+int ai_ExecBuildDomizil(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
-  int v;
+  int value;
 
-  if (s2->kind == 4) {
+  if (v->build.form == AI_BUILD_UPGRADE) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_GEB_UPGRADEN;
     msg.to = p->netId;
-    msg.fromId = s2->ref;
+    msg.fromId = v->build.bld;
     msg.flags = 1;
     msg.time = ai_Clock;
-    msg.arg[0] = s2->ref;
+    msg.arg[0] = v->build.bld;
     cm_BeginGroup("building_upgrade");
-    v = gm_BuildingKindValue(s1->ref);
-    cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
+    value = gm_BuildingKindValue(v->build.type);
+    cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(value * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
     return 0x40;
   }
-  return ai_ExecBuildBuilding(p, s1, s2) ? 0x40 : 0;
+  return ai_ExecBuildBuilding(p, &v->build) ? 0x40 : 0;
 }
 /* 0x48e470, the decide of the AI method "UseSecretRoom" (0x41): a character of kind 3 takes no part; a
    master (its class 0x1e building found by p->id) without the cabinet object 0x266 wants one built
@@ -369,23 +369,23 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
    every machine runs it in the character pass's region (the building's walk from its stream), the
    payments and the secret room's event (flag 2) applied in place, no group with them in the original */
 
-int ai_ExecSecretRoom(AICHAR *p, AIARGX *s1, AIARGX *s2) {
-  switch (s1->arg2) {
+int ai_ExecSecretRoom(AICHAR *p, const AILEAF *v) {
+  switch (v->secret.way) {
   case 0:
-    return ai_ExecSecretRoom0(p, s1, s2) ? 0x41 : 0;
+    return ai_ExecSecretRoom0(p, &v->secret) ? 0x41 : 0;
   case 1:
-    return ai_ExecSecretRoom1(p, s1, s2) ? 0x41 : 0;
+    return ai_ExecSecretRoom1(p, &v->secret) ? 0x41 : 0;
   case 2:
-    return ai_ExecSecretRoom2(p, s1, s2) ? 0x41 : 0;
+    return ai_ExecSecretRoom2(p, &v->secret) ? 0x41 : 0;
   case 3:
-    return ai_ExecSecretRoom3(p, s1, s2) ? 0x41 : 0;
+    return ai_ExecSecretRoom3(p, &v->secret) ? 0x41 : 0;
   }
   return 0;
 }
 /* 0x48eb50, execute of "UseSecretRoom" (0x41), way 0: pays 16 and the amount of s2, message 0x99 to the partner of
    s2 */
 
-int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
+int ai_ExecSecretRoom0(AICHAR *p, const AILEAFSECRET *s) {
   union {
     struct {
       unsigned int lo, hi;
@@ -395,17 +395,15 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AIMSG msg;
   AICHAR *c;
   int v;
-
-  (void)s1;
-  c = gm_FindChar(s2->ref2);
+  c = gm_FindChar(s->partner);
   if (!c)
     return 0;
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s->money);
   gm_SendApDelta(p->netId, -16);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
-  msg.fromId = s2->ref2;
+  msg.fromId = s->partner;
   msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
@@ -430,7 +428,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
 /* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the amount of s1 in money, message 0x99 to the partner
    of s2 */
 
-int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
+int ai_ExecSecretRoom1(AICHAR *p, const AILEAFSECRET *s) {
   union {
     struct {
       unsigned int lo, hi;
@@ -441,21 +439,21 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AICHAR *c;
   int v;
 
-  c = gm_FindChar(s2->ref2);
+  c = gm_FindChar(s->partner);
   if (!c)
     return 0;
-  gm_SendApDelta(p->netId, -(int)s1->arg);
+  gm_SendApDelta(p->netId, -(int)s->ap);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
-  msg.fromId = s2->ref2;
+  msg.fromId = s->partner;
   msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
-  msg.arg[1] = s2->ref2;
+  msg.arg[1] = s->partner;
   msg.arg[3] = -1;
   msg.arg[4] = 1;
-  msg.arg[5] = s2->arg2;
+  msg.arg[5] = s->step;
   if (ai_BuildingOf(c->residence))
     msg.arg[0] = ai_BuildingOf(c->residence)->id;
   else if (ai_BuildingOf(c->workplace))
@@ -473,7 +471,7 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
 /* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the goods amount of s2 and the money of s1, message 0x99
    to the partner of s2 */
 
-int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
+int ai_ExecSecretRoom2(AICHAR *p, const AILEAFSECRET *s) {
   union {
     struct {
       unsigned int lo, hi;
@@ -484,22 +482,22 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AICHAR *c;
   int v;
 
-  c = gm_FindChar(s2->ref2);
+  c = gm_FindChar(s->partner);
   if (!c)
     return 0;
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
-  gm_SendApDelta(p->netId, -(int)s1->arg);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s->money);
+  gm_SendApDelta(p->netId, -(int)s->ap);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.type = HE_GEHEIMRAUM;
-  msg.fromId = s2->ref2;
+  msg.fromId = s->partner;
   msg.time = ai_Clock;
   msg.flags = 2;
   msg.arg[2] = c->netId;
-  msg.arg[1] = s2->ref2;
+  msg.arg[1] = s->partner;
   msg.arg[3] = -1;
   msg.arg[4] = 2;
-  msg.arg[5] = s2->arg2;
+  msg.arg[5] = s->step;
   if (ai_BuildingOf(c->residence))
     msg.arg[0] = ai_BuildingOf(c->residence)->id;
   else if (ai_BuildingOf(c->workplace))
@@ -516,7 +514,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
 }
 /* 0x48ef10, execute of "UseSecretRoom" (0x41), way 3: pays the goods amount of s2, message 0x99 to no character (ch -1), building by ai_PickActionBuilding */
 
-int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
+int ai_ExecSecretRoom3(AICHAR *p, const AILEAFSECRET *s) {
   union {
     struct {
       unsigned int lo, hi;
@@ -526,12 +524,12 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AIMSG msg;
   int v;
 
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s->money);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
-  msg.fromId = s1->ref2;
+  msg.fromId = s->domizil;
   msg.time = ai_Clock;
-  msg.arg[5] = s2->arg2;
+  msg.arg[5] = s->step;
   msg.type = HE_GEHEIMRAUM;
   msg.flags = 2;
   msg.arg[2] = -1;
@@ -609,15 +607,15 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
    The port's: every machine runs it in the character pass's region (the scatter from its stream), the
    payment and the accusation applied in place, the balls started in place (gv.c gv_FireShots) */
 
-int ai_ExecCannonTower(AICHAR *p, AIARGX *s1, AIARGX *s2) {
+int ai_ExecCannonTower(AICHAR *p, const AILEAF *v) {
   AIBLD *x, *y;
 
-  if (s1->kind != 4 || s2->kind != 4)
+  if (v->cannon.form != AI_FORM_CANNON)
     return 0;
-  gm_FindById(&x, 0, 0, s1->ref);
+  gm_FindById(&x, 0, 0, v->cannon.own);
   if (!x)
     return 0;
-  gm_FindById(&y, 0, 0, s2->ref);
+  gm_FindById(&y, 0, 0, v->cannon.target);
   if (!y)
     return 0;
   return ai_FireCannon(p, x) ? 0x42 : 0;
@@ -704,26 +702,26 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 /* 0x48f500, execute of action 0x43. The port's: every machine runs it in the character pass's region;
    the upgrade's group and the construction apply in place */
 
-int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecBuildSculpture(AICHAR *p, const AILEAF *v) {
   AIMSG msg;
-  int v;
+  int value;
 
-  if (s2->kind == 4) {
+  if (v->build.form == AI_BUILD_UPGRADE) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_GEB_UPGRADEN;
     msg.to = p->netId;
-    msg.fromId = s2->ref;
+    msg.fromId = v->build.bld;
     msg.flags = 1;
     msg.time = ai_Clock;
-    msg.arg[0] = s2->ref;
+    msg.arg[0] = v->build.bld;
     cm_BeginGroup("building_upgrade");
-    v = gm_BuildingKindValue(s1->ref);
-    cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
+    value = gm_BuildingKindValue(v->build.type);
+    cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(value * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
     return 0x43;
   }
-  return ai_ExecBuildBuilding(p, s1, s2) ? 0x43 : 0;
+  return ai_ExecBuildBuilding(p, &v->build) ? 0x43 : 0;
 }
 /* 0x48f600, decide of action 0x48 "UseAlchemistryItems": of the 15 alchemy items 0x2b8..0x2c6 the character holds, uses a random usable one (on a partner chain for the first six, on a building for the seventh), or wants a random missing one bought (year 20+, rank above 4, one year in eight) */
 
@@ -836,41 +834,41 @@ fail:
    effect, the action's short-term weight w3[0] becomes w1[0] times the good's effect weight (g[3], the
    Domizil record's +0xc), minus half when it backfired; 0x48 when sold, 0x1c (the mood change) when used, else 0 */
 
-int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecUseAlchemyItems(AICHAR *p, const AILEAF *v) {
   AIBLD *bl;
   AIOBJ *o, *q;
   G9DOMIZIL *g;
   G8USE u;
 
-  if (s1->kind == 2) {
-    if (s1->arg2 == 1) {
-      cm_SendExSellObject(p->netId, -1, s1->ref, 1, ai_TownSlot, 0);
+  if (v->use.form == AI_USE_BUY || v->use.form == AI_USE_STORE) {
+    if (v->use.form == AI_USE_BUY) {
+      cm_SendExSellObject(p->netId, -1, v->use.item, 1, ai_TownSlot, 0);
       cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_ALCHEMY_USED, 0);
       return 0x48;
     }
-    if (s1->arg2 == 2 && s2->kind == 4) {
-      bl = gm_BuildQuery(2, 1, s2->ref2, 5, gt_DOMIZIL);
+    if (v->use.form == AI_USE_STORE) {
+      bl = gm_BuildQuery(2, 1, v->use.domizil, 5, gt_DOMIZIL);
       if (bl) {
         o = gm_Query(AI_BLD_OBJECTS(bl), 2, 6, 0, ob_LAGERFLAECHE);
         if (o) {
-          q = gm_Query(AI_OBJ_LINKS(o)->list, 2, 6, 0, s1->ref);
+          q = gm_Query(AI_OBJ_LINKS(o)->list, 2, 6, 0, v->use.item);
           if (q && q->count > 1) {
-            cm_SendExSellObject(p->netId, o->objId, s1->ref, 1, ai_TownSlot,
+            cm_SendExSellObject(p->netId, o->objId, v->use.item, 1, ai_TownSlot,
                                 0);
             return 0x48;
           }
         }
       }
     }
-  } else if (s1->kind == 1) {
-    o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, s1->ref);
+  } else if (v->use.form == AI_USE_ITEM) {
+    o = gm_Query(AI_CHAR_OBJECTS(p), 1, 1, v->use.item);
     if (!o)
       return 0;
     g = ai_FindUsableGood(o->proto);
     if (g) {
       u.obj = o;
-      u.target = s2->ref;
-      u.arg = s2->arg;
+      u.target = v->use.target;
+      u.arg = v->use.targetArg;
       u.effect = 0;
       u.handled = 0;
       if (ai_UseGood(p, &u) == 1) {
@@ -954,10 +952,9 @@ int ai_SeanceDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* unlinked: the "Use Seance" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterGraveActions points */
-int ai_SeanceExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_SeanceExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0;
 }
 /* unlinked: the "Objekt kaufen (AP)" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040;
@@ -971,10 +968,9 @@ int ai_BuyObjectApDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0;
 }
 /* unlinked: the "Objekt kaufen (AP)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040 */
-int ai_BuyObjectApExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_BuyObjectApExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0;
 }
 /* unlinked: the "Betrieb upgraden (AP)" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040;
@@ -988,9 +984,8 @@ int ai_UpgradeBusinessApDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0;
 }
 /* unlinked: the "Betrieb upgraden (AP)" execute callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040 */
-int ai_UpgradeBusinessApExec(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_UpgradeBusinessApExec(AICHAR *p, const AILEAF *v) {
   (void)p;
-  (void)s1;
-  (void)s2;
+  (void)v;
   return 0;
 }

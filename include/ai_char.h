@@ -12,8 +12,9 @@ typedef struct AISITE {
   float rot[3];  /* ai_ObjectAngle: [1] the turn */
 } AISITE;
 
-/* what a decide callback fills for its execute callback (am.h): ai_ChooseAction hands the chosen action's two to
-   ai_ExecuteAction in the same call, so no record keeps them */
+/* what an eval and a decide callback fill (am.h), the request a decide sends down to the sub-actions
+   (ai_ChooseSubAction) included: ai_ChooseAction hands the chosen action's two to ai_ExecuteAction in the same call,
+   which takes the leaf's arguments from them (AILEAF), so no record keeps them */
 typedef struct AIARG {
   unsigned char kind;
   int ref;      /* what the kind refers to: a building id, an item, a character's netId (kind 7) */
@@ -25,6 +26,290 @@ typedef struct AIARG {
                    a weight factor, a count */
   AISITE site;  /* kind 0xc: the site to build on (the original's D3OBJECT * in ref) */
 } AIARG;
+
+/* The leaf actions' arguments for their execute callbacks (AIACT.exec), one variant per leaf (AICHAR.action), which
+   ai_ExecuteAction takes from the pair the decides filled (amr_b.c ai_TakeLeafArgs). Scratch, as the pair. Ids:
+   an object's objId, a building's id and a character's netId, which share one space (ai_Ids). A form 0 (AI_FORM_NONE)
+   is a pair the execute takes nothing from: it returns 0. */
+#define AI_FORM_NONE 0
+
+/* 0x04, 0x05: the skill trained */
+typedef struct AILEAFSKILL {
+  int skill;
+  int price; /* action points */
+} AILEAFSKILL;
+
+/* 0x0a: the office applied for */
+typedef struct AILEAFOFFICE {
+  unsigned char form; /* AI_FORM_OFFICE */
+  int office;         /* amt_ApplyForOffice's kind */
+} AILEAFOFFICE;
+#define AI_FORM_OFFICE 1
+
+/* 0x0b, 0x0c, 0x0e: a good bought from the market, at its price or (0x0b) paid by a treasury */
+typedef struct AILEAFGOODS {
+  unsigned char form;   /* AI_GOODS_* */
+  unsigned char toKind; /* 0x0b: what gets it, AI_GOODS_TO_* */
+  int to;               /* 0x0b, 0x0e: who gets it (0x0e: a building) */
+  int item;             /* the good's prototype */
+  unsigned int count;
+  int seller;   /* 0x0c: the market's */
+  int treasury; /* AI_GOODS_TREASURY: the object that pays */
+} AILEAFGOODS;
+#define AI_GOODS_BUY 1
+#define AI_GOODS_TREASURY 2
+#define AI_GOODS_TO_OBJ 1
+#define AI_GOODS_TO_BLD 4
+#define AI_GOODS_TO_CHAR 7
+
+/* 0x0f: a building's repair */
+typedef struct AILEAFREPAIR {
+  int bld;
+  int points;
+  float cost; /* money */
+  int payer;
+} AILEAFREPAIR;
+
+/* 0x10: a building on sale bought */
+typedef struct AILEAFBUYBLD {
+  unsigned char form; /* AI_FORM_BUYBLD */
+  int bld;
+} AILEAFBUYBLD;
+#define AI_FORM_BUYBLD 1
+
+/* 0x11, 0x13, 0x2e, 0x2f, 0x31, 0x34, 0x39, 0x3c, 0x40, 0x43: a building built, upgraded or bought on offer; 0x39 also
+   a guild hall's credit */
+typedef struct AILEAFBUILD {
+  unsigned char form; /* AI_BUILD_* */
+  int type;           /* the type built or upgraded to */
+  int bld;            /* upgraded or bought */
+  int sale;           /* AI_BUILD_OFFERED: the sale's event */
+  AISITE site;        /* AI_BUILD_NEW */
+  int payer;          /* 0x39: the object that pays (upgrade) or is paid out (credit) */
+  unsigned int amount; /* AI_BUILD_CREDIT: money */
+  int job;            /* 0x34: the job taken with the building */
+  int slot;           /* 0x2f: the weight raised once done */
+} AILEAFBUILD;
+#define AI_BUILD_UPGRADE 1
+#define AI_BUILD_NEW 2
+#define AI_BUILD_OFFERED 3
+#define AI_BUILD_CREDIT 4
+
+/* 0x17, 0x18, 0x25: a deed against a building (0x17) or a character */
+typedef struct AILEAFDEED {
+  unsigned char form; /* AI_FORM_DEED */
+  int target;
+  int cost;     /* money */
+  float weight; /* 0x17, 0x18: the factor of the action's weights */
+} AILEAFDEED;
+#define AI_FORM_DEED 1
+
+/* 0x09: a bribe */
+typedef struct AILEAFBRIBE {
+  unsigned char form; /* AI_FORM_BRIBE */
+  int target;
+  unsigned int money;
+  int points; /* the relation's, before the office's factor */
+} AILEAFBRIBE;
+#define AI_FORM_BRIBE 1
+
+/* 0x1b..0x24, 0x48: an item of the inventory used, or (0x48) one bought */
+typedef struct AILEAFUSE {
+  unsigned char form; /* 0x48: AI_USE_* */
+  int item;           /* the good's prototype */
+  int target;
+  unsigned int targetArg;
+  int parent;  /* 0x23, 0x24: the action whose weights the use takes */
+  int domizil; /* AI_USE_STORE: the residence whose store gets it */
+} AILEAFUSE;
+#define AI_USE_ITEM 1
+#define AI_USE_BUY 2
+#define AI_USE_STORE 3
+
+/* 0x26: an indulgence bought with money or action points */
+typedef struct AILEAFINDULGENCE {
+  unsigned char form; /* AI_INDULGENCE_* */
+  int church;
+  int amount;
+  float crimes; /* how many are forgiven; the factor of the action's weights */
+} AILEAFINDULGENCE;
+#define AI_INDULGENCE_MONEY 1
+#define AI_INDULGENCE_AP 2
+
+/* 0x27, 0x2b..0x2d: an order (ord_DispatchOrder) */
+typedef struct AILEAFORDER {
+  unsigned char form; /* AI_FORM_ORDER */
+  int order;
+  unsigned int kind; /* ORDMSG.kind, 3 or 4 */
+  int law;           /* order 0x2b */
+  int target;
+  unsigned int targetArg;
+} AILEAFORDER;
+#define AI_FORM_ORDER 1
+
+/* 0x28..0x2a: a deed against a character */
+typedef struct AILEAFCHAR {
+  unsigned char form; /* AI_FORM_CHAR */
+  int target;
+  unsigned int second; /* 0x2a: whom the denunciation goes to */
+} AILEAFCHAR;
+#define AI_FORM_CHAR 1
+
+/* 0x32: the dark corner */
+typedef struct AILEAFDARK {
+  unsigned char form; /* AI_DARK_* */
+  int tavern;         /* AI_DARK_ROB */
+  int workroom;       /* AI_DARK_ROB: an object */
+  int evidence;       /* AI_DARK_EVIDENCE */
+  int price;
+  int shop;
+} AILEAFDARK;
+#define AI_DARK_ROB 1
+#define AI_DARK_EVIDENCE 2
+#define AI_DARK_LOOK 3
+
+/* 0x33: a credit taken */
+typedef struct AILEAFCREDIT {
+  unsigned char form; /* AI_FORM_CREDIT */
+  int lender;         /* the bank */
+  unsigned int own;   /* the building whose budget gets it */
+  int amount;
+  unsigned int term;
+  int interest;
+} AILEAFCREDIT;
+#define AI_FORM_CREDIT 1
+
+/* 0x35: the regulars' table */
+typedef struct AILEAFTABLE {
+  unsigned int op; /* 'join', 'leav', 'noop' */
+  int bld;
+} AILEAFTABLE;
+
+/* 0x36..0x38: a mayor's request (G8REQ) */
+typedef struct AILEAFMAYOR {
+  unsigned char form; /* AI_FORM_MAYOR */
+  int kind;
+  int a;
+  int b;
+} AILEAFMAYOR;
+#define AI_FORM_MAYOR 1
+
+/* 0x3a, 0x3b: a child offered an apprenticeship or a study */
+typedef struct AILEAFCHILD {
+  unsigned char form; /* AI_FORM_CHILD */
+  int child;
+  int subject; /* 0x3a: the building class */
+  int level;   /* 0x3b */
+  int price;
+} AILEAFCHILD;
+#define AI_FORM_CHILD 1
+
+/* 0x3d: a graveyard owner's deed by its way 0..3 */
+typedef struct AILEAFGRAVEYARD {
+  int way;
+  int yard;
+  union {
+    struct {
+      int victim;
+      int partner;
+      unsigned int place; /* a building */
+      int level;
+    } haunt; /* ways 0, 2 */
+    struct {
+      int factor1;
+      unsigned int factor2;
+      int place;
+    } meeting; /* way 1 */
+    struct {
+      int target;
+    } pact; /* way 3 */
+  } u;
+} AILEAFGRAVEYARD;
+
+/* 0x3e: a grave reserved or moved */
+typedef struct AILEAFGRAVE {
+  int form; /* AI_GRAVE_* */
+  int yard;
+  int size;
+  unsigned int price;
+  int current;  /* AI_GRAVE_MOVE: the size held */
+  int entry;    /* AI_GRAVE_MOVE */
+} AILEAFGRAVE;
+#define AI_GRAVE_RESERVE 4
+#define AI_GRAVE_MOVE 5
+
+/* 0x41: the secret room used by its way 0..3 */
+typedef struct AILEAFSECRET {
+  int way;
+  int domizil;
+  int partner;
+  unsigned int ap;
+  unsigned int money;
+  int step;
+} AILEAFSECRET;
+
+/* 0x42: a cannon tower's shot */
+typedef struct AILEAFCANNON {
+  unsigned char form; /* AI_FORM_CANNON */
+  int own;
+  int target;
+} AILEAFCANNON;
+#define AI_FORM_CANNON 1
+
+/* 0x44: a blood feud with up to four helpers */
+typedef struct AILEAFFEUD {
+  int victim;
+  int helpers[4];
+  int ap;
+} AILEAFFEUD;
+
+/* 0x45: a curse */
+typedef struct AILEAFCURSE {
+  int victim;
+  int strength;
+  int money;
+} AILEAFCURSE;
+
+/* 0x46: a theater play */
+typedef struct AILEAFTHEATER {
+  int bld;
+  int roll;
+  int ap;
+} AILEAFTHEATER;
+
+/* 0x47: a homage */
+typedef struct AILEAFHOMAGE {
+  int target;
+  int ap;
+} AILEAFHOMAGE;
+
+typedef union AILEAF {
+  AILEAFSKILL skill;
+  AILEAFOFFICE office;
+  AILEAFGOODS goods;
+  AILEAFREPAIR repair;
+  AILEAFBUYBLD buyBld;
+  AILEAFBUILD build;
+  AILEAFDEED deed;
+  AILEAFBRIBE bribe;
+  AILEAFUSE use;
+  AILEAFINDULGENCE indulgence;
+  AILEAFORDER order;
+  AILEAFCHAR character;
+  AILEAFDARK dark;
+  AILEAFCREDIT credit;
+  AILEAFTABLE table;
+  AILEAFMAYOR mayor;
+  AILEAFCHILD child;
+  AILEAFGRAVEYARD graveyard;
+  AILEAFGRAVE grave;
+  AILEAFSECRET secret;
+  AILEAFCANNON cannon;
+  AILEAFFEUD feud;
+  AILEAFCURSE curse;
+  AILEAFTHEATER theater;
+  AILEAFHOMAGE homage;
+} AILEAF;
 
 /* the player records (gm_PlayerRecords) and how a dynasty head's AICHAR.familyId names its own: AI_PLAYER_RECORD set,
    the record's index in the bits AI_PLAYER_RECORD_SLOT (f3gmt.c gm_CreateCharacter, gm_PlayerRecord) */

@@ -648,22 +648,20 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
 /* 0x4a5320, amt_ExecGebaeudeBauen: builds the building type s1->unk04 (kind 5) on the site s2->site (kind 0xc):
    finds its model group "gb_<NAME>" (with a "_A" variant), message 0xd with the price, place and group path */
 
-int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
+int ai_ExecBuildBuilding(AICHAR *p, const AILEAFBUILD *req) {
   AIMSG m;
   char name[0x104];
   char path[0x104];
   char found[0x100];
   int alt, ok;
 
-  if (s1->kind != 5)
-    return 0;
-  if (s2->kind != 0xc)
+  if (req->form != AI_BUILD_NEW)
     return 0;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/simulation.md,
      the shared region: computed on every machine they would differ) */
   memset(&m, 0, sizeof(m));
   strcpy(name, "gb_");
-  strcat(name, ai_BldProtos[s1->ref].name);
+  strcat(name, ai_BldProtos[req->type].name);
   strupr(name + 2);
   ok = 0;
   alt = 0;
@@ -684,7 +682,7 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   }
   if (!ok) {
     sprintf(name, "amt_ExecGebaeudeBauen(): Keine Group f\xfcr %s gefunden",
-            ai_BldProtos[s1->ref].name);
+            ai_BldProtos[req->type].name);
     return 0;
   }
   m.to = p->netId;
@@ -693,10 +691,10 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.time = ai_Clock;
   m.build.owner = p->netId;
   m.flags = 2;
-  m.build.kind = s1->ref;
-  m.build.cost = gm_BuildingKindCost(p, s1->ref);
-  m.build.pos = s2->site.pos;
-  memcpy(m.build.rot, s2->site.rot, sizeof(m.build.rot));
+  m.build.kind = req->type;
+  m.build.cost = gm_BuildingKindCost(p, req->type);
+  m.build.pos = req->site.pos;
+  memcpy(m.build.rot, req->site.rot, sizeof(m.build.rot));
   cm_SendLongMessage(&m);
   return 1;
 }

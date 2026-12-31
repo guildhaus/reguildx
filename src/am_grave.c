@@ -130,21 +130,19 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
 }
 /* 0x4900c0, way 0 of the "Graveyard Owner" execute: sends message 0x88 (flags 2) from the building to the character with the way's AIARG (ref2, ref, arg2, arg) */
 
-int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
+int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
-
-  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_SPUK;
   msg.flags = 2;
   msg.to = p->netId;
   msg.fromId = b->id;
   msg.time = ai_Clock;
-  msg.arg[1] = o->ref2;
-  msg.arg[2] = o->ref;
-  msg.arg[3] = o->arg2;
-  msg.arg[0] = o->arg;
-  msg.ids[0] = o->ref;
+  msg.arg[1] = g->u.haunt.partner;
+  msg.arg[2] = g->u.haunt.victim;
+  msg.arg[3] = g->u.haunt.level;
+  msg.arg[0] = g->u.haunt.place;
+  msg.ids[0] = g->u.haunt.victim;
   cm_SendLongMessage(&msg);
   return 0x3d;
 }
@@ -186,19 +184,17 @@ done:
 }
 /* 0x4902b0, way 1 of the "Graveyard Owner" execute: sends message 0x90 (flags 2) from the building to the character with the way's AIARG (ref2, ref, arg) */
 
-int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
+int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
-
-  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TREFFEN;
   msg.flags = 2;
   msg.to = p->netId;
   msg.fromId = b->id;
   msg.time = ai_Clock;
-  msg.arg[1] = o->ref;
-  msg.arg[2] = o->arg;
-  msg.arg[0] = o->ref2;
+  msg.arg[1] = g->u.meeting.factor1;
+  msg.arg[2] = g->u.meeting.factor2;
+  msg.arg[0] = g->u.meeting.place;
   cm_SendLongMessage(&msg);
   return 0x3d;
 }
@@ -253,21 +249,19 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
 }
 /* 0x4904c0, way 2 of the "Graveyard Owner" execute: sends message 0x89 (flags 1) from the building to the character with the way's AIARG (ref2, ref, arg2, arg) */
 
-int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
+int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
-
-  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_HAUCH_DES_VERFALLS;
   msg.flags = 1;
   msg.to = p->netId;
   msg.fromId = b->id;
   msg.time = ai_Clock;
-  msg.arg[1] = o->ref2;
-  msg.arg[2] = o->ref;
-  msg.arg[3] = o->arg2;
-  msg.arg[0] = o->arg;
-  msg.ids[0] = o->ref;
+  msg.arg[1] = g->u.haunt.partner;
+  msg.arg[2] = g->u.haunt.victim;
+  msg.arg[3] = g->u.haunt.level;
+  msg.arg[0] = g->u.haunt.place;
+  msg.ids[0] = g->u.haunt.victim;
   cm_SendLongMessage(&msg);
   return 0x3d;
 }
@@ -291,18 +285,16 @@ int ai_DecideGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
 }
 /* 0x490600, way 3 of the "Graveyard Owner" execute: sends message 0x8a (flag 1) from the building to the character with the way's AIARG (ref) */
 
-int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
+int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
-
-  (void)unused;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PAKT_MIT_DEM_TOD;
   msg.flags = 1;
   msg.to = p->netId;
   msg.fromId = b->id;
   msg.time = ai_Clock;
-  msg.arg[0] = o->ref;
-  msg.ids[0] = o->ref;
+  msg.arg[0] = g->u.pact.target;
+  msg.ids[0] = g->u.pact.target;
   cm_SendLongMessage(&msg);
   return 0x3d;
 }
@@ -350,20 +342,20 @@ int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 /* 0x490830, the execute callback of "Graveyard Owner". The port's: every machine runs it in the
    character pass's region; each way's event applies in place */
 
-int ai_ExecGraveyardOwner(AICHAR *p, AIARG *s1, AIARG *s2) {
-  AIARG *a = s1;
+int ai_ExecGraveyardOwner(AICHAR *p, const AILEAF *v) {
+  AIBLD *b;
 
-  gm_FindById((AIBLD **)&s1, 0, 0, a->ref2);
-  if (s1 != 0) {
-    switch (a->arg2) {
+  gm_FindById(&b, 0, 0, v->graveyard.yard);
+  if (b != 0) {
+    switch (v->graveyard.way) {
     case 0:
-      return ai_ExecGraveyardOwner0(p, (AIBLD *)s1, a, s2);
+      return ai_ExecGraveyardOwner0(p, b, &v->graveyard);
     case 1:
-      return ai_ExecGraveyardOwner1(p, (AIBLD *)s1, a, s2);
+      return ai_ExecGraveyardOwner1(p, b, &v->graveyard);
     case 2:
-      return ai_ExecGraveyardOwner2(p, (AIBLD *)s1, a, s2);
+      return ai_ExecGraveyardOwner2(p, b, &v->graveyard);
     case 3:
-      return ai_ExecGraveyardOwner3(p, (AIBLD *)s1, a, s2);
+      return ai_ExecGraveyardOwner3(p, b, &v->graveyard);
     }
   }
   return 0;
@@ -453,17 +445,17 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
    the grave with its second entry (kind 5). The port's: every machine runs it in the character pass's
    region; the grave order or move applies in place */
 
-int ai_ExecHandleGrave(AICHAR *p, AIARG *s1, AIARG *s2) {
-  AIARG *a = s1;
+int ai_ExecHandleGrave(AICHAR *p, const AILEAF *v) {
+  AIBLD *b;
 
-  gm_FindById((AIBLD **)&s1, 0, 0, a->ref2);
-  if (s1 != 0) {
-    if (a->arg2 == 4) {
-      gv_OrderReserveGrave(p, (AIBLD *)s1, a->ref, 10, a->arg);
+  gm_FindById(&b, 0, 0, v->grave.yard);
+  if (b != 0) {
+    if (v->grave.form == AI_GRAVE_RESERVE) {
+      gv_OrderReserveGrave(p, b, v->grave.size, 10, v->grave.price);
       return 0x3e;
     }
-    if (a->arg2 == 5) {
-      gv_OrderMoveGrave(p, a->ref, (AIBLD *)s1, s2->ref, s2->arg2, a->arg);
+    if (v->grave.form == AI_GRAVE_MOVE) {
+      gv_OrderMoveGrave(p, v->grave.size, b, v->grave.current, v->grave.entry, v->grave.price);
       return 0x3e;
     }
   }

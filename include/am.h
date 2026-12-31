@@ -99,33 +99,32 @@ extern AIACT ai_Actions[]; /* 0xf83ec0, the registered actions */
 void ai_RollCharFlags(void); /* 0x495ee0 */
 int ai_DecideDummyRighteousness(int a, AICHAR *p, int b, AIARG *o1,
                                 AIARG *o2); /* 0x495fa0 */
-int ai_ExecuteDummyRighteousness(AICHAR *p, AIARG *s1,
-                                 AIARG *s2); /* 0x495fc0 */
+int ai_ExecuteDummyRighteousness(AICHAR *p, const AILEAF *v); /* 0x495fc0 */
 int ai_DecideDummySafety(int a, AICHAR *p, int b, AIARG *o1,
                          AIARG *o2);                        /* 0x495fd0 */
-int ai_ExecuteDummySafety(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x495ff0 */
+int ai_ExecuteDummySafety(AICHAR *p, const AILEAF *v); /* 0x495ff0 */
 int ai_DecideDummyProcreation(int a, AICHAR *p, int b, AIARG *o1,
                               AIARG *o2);                        /* 0x496000 */
-int ai_ExecuteDummyProcreation(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x496020 */
+int ai_ExecuteDummyProcreation(AICHAR *p, const AILEAF *v); /* 0x496020 */
 int ai_DecideDummyHealth(int a, AICHAR *p, int b, AIARG *o1,
                          AIARG *o2); /* 0x496030 */
 int ai_DecideDummyJob(int a, AICHAR *p, int b, AIARG *o1,
                       AIARG *o2);                        /* 0x496050 */
-int ai_ExecuteDummyJob(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x496070 */
+int ai_ExecuteDummyJob(AICHAR *p, const AILEAF *v); /* 0x496070 */
 int ai_DecideDummyPleasure(int a, AICHAR *p, int b, AIARG *o1,
                            AIARG *o2);                        /* 0x496080 */
-int ai_ExecuteDummyPleasure(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4960a0 */
+int ai_ExecuteDummyPleasure(AICHAR *p, const AILEAF *v); /* 0x4960a0 */
 int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1,
                         AIARG *o2);                        /* 0x4960b0 */
-int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4965b0 */
+int ai_ExecuteTrainSkill(AICHAR *p, const AILEAF *v); /* 0x4965b0 */
 int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1,
                            AIARG *o2);                        /* 0x496610 */
-int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x496ab0 */
+int ai_ExecuteTrainJobSkill(AICHAR *p, const AILEAF *v); /* 0x496ab0 */
 int ai_EvalTrialSeatLeastFond(float *a, float *b, int i, AICHAR *p, int f,
                               AIARG *o1, AIARG *o2); /* 0x496b10 */
 int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1,
                    AIARG *o2);                        /* 0x496e40 */
-int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4972d0 */
+int ai_ExecuteBribe(AICHAR *p, const AILEAF *v); /* 0x4972d0 */
 int ai_EvalApplyForOffice(float *a, float *b, int i, AICHAR *p, int f,
                           AIARG *o1, AIARG *o2); /* 0x4973f0 */
 
@@ -150,35 +149,35 @@ int gm_GetWorth(unsigned short id);                   /* 0x50a640 */
 
 int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1,
                          AIARG *o2);                        /* 0x497660 */
-int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4979d0 */
+int ai_ExecuteProduceGood(AICHAR *p, const AILEAF *v); /* 0x4979d0 */
 int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1,
                      AIARG *o2);                        /* 0x497af0 */
-int ai_ExecuteBuyRoom(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x497c80 */
+int ai_ExecuteBuyRoom(AICHAR *p, const AILEAF *v); /* 0x497c80 */
 int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1,
                             AIARG *o2);                        /* 0x497cf0 */
-int ai_ExecuteRepairBuilding(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x497ee0 */
+int ai_ExecuteRepairBuilding(AICHAR *p, const AILEAF *v); /* 0x497ee0 */
 int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1,
                          AIARG *o2); /* 0x497fa0 */
 int ai_DecideBuildResidence(int a, struct AICHAR *p, int f, struct AIARG *o1,
                             struct AIARG *o2); /* 0x4984d0 */
 int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1,
                            AIARG *o2);                        /* 0x498c70 */
-int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x499290 */
+int ai_ExecuteBuildBusiness(AICHAR *p, const AILEAF *v); /* 0x499290 */
 int ai_DecideUpgradeBusiness(int a, AICHAR *p, int b, AIARG *o1,
                              AIARG *o2); /* 0x499400 */
 int ai_DecideVisitMedicus(int a, AICHAR *p, int b, AIARG *o1,
                           AIARG *o2);                        /* 0x499520 */
-int ai_ExecuteVisitMedicus(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x499580 */
+int ai_ExecuteVisitMedicus(AICHAR *p, const AILEAF *v); /* 0x499580 */
 int ai_EvalSabotage(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                     AIARG *o2); /* 0x4995d0 */
 int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1,
                       AIARG *o2);                        /* 0x499660 */
-int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x499a90 */
+int ai_ExecuteSabotage(AICHAR *p, const AILEAF *v); /* 0x499a90 */
 int ai_EvalBeatUp(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                   AIARG *o2); /* 0x499b80 */
 int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1,
                     AIARG *o2);                        /* 0x499c10 */
-int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x499f20 */
+int ai_ExecuteBeatUp(AICHAR *p, const AILEAF *v); /* 0x499f20 */
 int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1,
                          AIARG *o2); /* 0x49a020 */
 
@@ -187,8 +186,7 @@ int ai_DecideTakeCredit(int a, struct AICHAR *p, int f, struct AIARG *o1,
 int ai_RepairCost(struct AIBLD *b, int k); /* 0x4a4e30 */
 int ai_CanBuildType(int a, struct AICHAR *p, int b, struct AIARG *s1,
                     struct AIARG *s2, int f); /* 0x4a5140 */
-int ai_ExecBuildBuilding(struct AICHAR *p, struct AIARG *s1,
-                         struct AIARG *s2);                    /* 0x4a5320 */
+int ai_ExecBuildBuilding(struct AICHAR *p, const AILEAFBUILD *req);                    /* 0x4a5320 */
 int ai_FindGoodToMake(int *item, int *obj, AIBLD *bld, int f); /* 0x4a5540 */
 void gm_SellBuilding(int a, int b, int c, struct HEEVENT *d,
                      int e);    /* 0x502fd0 */
@@ -237,10 +235,10 @@ typedef char ai_AssertAGDUEL[sizeof(AGDUEL) == 0x58 ? 1 : -1];
 
 extern AICHAR ai_DuelOpponent; /* 0x6f0478 */
 
-int ai_ExecGraveyardOwner(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x490830 */
+int ai_ExecGraveyardOwner(AICHAR *p, const AILEAF *v); /* 0x490830 */
 int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1,
                          AIARG *o2);                     /* 0x4908d0 */
-int ai_ExecHandleGrave(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x490b90 */
+int ai_ExecHandleGrave(AICHAR *p, const AILEAF *v); /* 0x490b90 */
 unsigned int ai_MakeDuelOpponent(unsigned int k);        /* 0x492fd0 */
 int ai_DuelStart(AICHAR *p, AGDUEL *d, int k);           /* 0x493200 */
 int ai_DuelAcceptAction(AGDUEL *d, AICHAR *c, int k);    /* 0x493390 */
@@ -278,21 +276,21 @@ void gm_SendApDelta(int a, int b); /* 0x50cc50 */
 int ai_FindMasterBuilding(AICHAR *p, int *out); /* 0x48e070 */
 int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1,
                           AIARGX *o2);                      /* 0x48e120 */
-int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2); /* 0x48e370 */
+int ai_ExecBuildDomizil(AICHAR *p, const AILEAF *v); /* 0x48e370 */
 int ai_DecideSecretRoom(int a, AICHAR *p, int b, AIARGX *o1,
                         AIARGX *o2);                         /* 0x48e470 */
 int ai_DecideSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2); /* 0x48e620 */
 int ai_DecideSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2); /* 0x48e730 */
 int ai_DecideSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2); /* 0x48e830 */
 int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2); /* 0x48e9f0 */
-int ai_ExecSecretRoom(AICHAR *p, AIARGX *s1, AIARGX *s2);    /* 0x48eab0 */
-int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2);   /* 0x48eb50 */
-int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2);   /* 0x48ec90 */
-int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2);   /* 0x48edc0 */
-int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2);   /* 0x48ef10 */
+int ai_ExecSecretRoom(AICHAR *p, const AILEAF *v);    /* 0x48eab0 */
+int ai_ExecSecretRoom0(AICHAR *p, const AILEAFSECRET *s);   /* 0x48eb50 */
+int ai_ExecSecretRoom1(AICHAR *p, const AILEAFSECRET *s);   /* 0x48ec90 */
+int ai_ExecSecretRoom2(AICHAR *p, const AILEAFSECRET *s);   /* 0x48edc0 */
+int ai_ExecSecretRoom3(AICHAR *p, const AILEAFSECRET *s);   /* 0x48ef10 */
 int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1,
                          AIARGX *o2);                      /* 0x48f010 */
-int ai_ExecCannonTower(AICHAR *p, AIARGX *s1, AIARGX *s2); /* 0x48f1e0 */
+int ai_ExecCannonTower(AICHAR *p, const AILEAF *v); /* 0x48f1e0 */
 
 extern unsigned short ai_PlayerId; /* 0x6f25b8 */
 #ifndef DATA_VIEWS_H
@@ -303,28 +301,24 @@ extern float ai_Unkf868b4; /* 0xf868b4 */
 int ai_FindOwnBuilding(AICHAR *p, AIBLD **out); /* 0x48f250 */
 int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1,
                             AIARG *o2);                     /* 0x48f2b0 */
-int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x48f500 */
+int ai_ExecBuildSculpture(AICHAR *p, const AILEAF *v); /* 0x48f500 */
 int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1,
                              AIARG *o2);                     /* 0x48f600 */
-int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x48f990 */
+int ai_ExecUseAlchemyItems(AICHAR *p, const AILEAF *v); /* 0x48f990 */
 int ai_RegisterBuildingActions(int a);                       /* 0x48fb70 */
 AICHAR *ai_PickRandomBuildingChar(AIBLD *b);                 /* 0x48feb0 */
 int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1,
                              AIARG *o2); /* 0x48ff50 */
-int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *unused,
-                           AIARG *o); /* 0x4900c0 */
+int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g); /* 0x4900c0 */
 int ai_DecideGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *o1,
                              AIARG *o2); /* 0x490170 */
-int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *unused,
-                           AIARG *o); /* 0x4902b0 */
+int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g); /* 0x4902b0 */
 int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1,
                              AIARG *o2); /* 0x490350 */
-int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *unused,
-                           AIARG *o); /* 0x4904c0 */
+int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g); /* 0x4904c0 */
 int ai_DecideGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *o1,
                              AIARG *o2); /* 0x490570 */
-int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *unused,
-                           AIARG *o); /* 0x490600 */
+int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g); /* 0x490600 */
 int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1,
                             AIARG *o2); /* 0x490690 */
 
@@ -397,9 +391,9 @@ int ai_ActionOnStack(int k); /* 0x4957a0 */
 /* ai_ExecuteAction: ai.h */ /* 0x495ce0 */
 int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1,
                             AIARG *o2);                        /* 0x497490 */
-int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x497630 */
+int ai_ExecuteApplyForOffice(AICHAR *p, const AILEAF *v); /* 0x497630 */
 int amt_ApplyForOffice(struct AICHAR *c, unsigned int kind);   /* 0x4e6180 */
-int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2);    /* 0x498470 */
+int ai_ExecuteBuyBuilding(AICHAR *p, const AILEAF *v);    /* 0x498470 */
 
 int ai_GetDesireByName(char *s);           /* 0x4a47c0, a desire name -> index */
 void ai_BeginDesireBlock(struct AICHAR *p);  /* 0x4c3e70 */
@@ -429,14 +423,14 @@ extern G6CURSOR *const
     ai_NearRingCursor;       /* 0x5ed1b0, points to ai_NearRingCursorState */
 extern int ai_NearRingCount; /* 0x6f070c, the number of entries */
 
-int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49ee20 */
+int ai_ExecuteDarkCorner(AICHAR *p, const AILEAF *v); /* 0x49ee20 */
 AICHAR *ai_PickRivalLeastFond(AICHAR *p);                 /* 0x4a0240 */
 G6RING *ai_NextNearRingEntry(void);                        /* 0x4a3a90 */
 int ai_PickColumnNotFond(AICHAR *p);                      /* 0x4a0410 */
 int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1,
                                AIARG *o2); /* 0x49fc90 */
 int amt_MayorBonusStep(struct AICHAR *c);  /* 0x4e94a0 */
-int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x498a80 */
+int ai_ExecuteBuildResidence(AICHAR *p, const AILEAF *v); /* 0x498a80 */
 int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1,
                               AIARG *o2); /* 0x498b80 */
 int amt_GetColumnOfficesOwned(int col, int max,
@@ -470,84 +464,82 @@ typedef struct
   int good2; /* 0x10 */
 } G8REQ;
 
-int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49a0a0 */
+int ai_ExecuteCitizenship(AICHAR *p, const AILEAF *v); /* 0x49a0a0 */
 int ai_DecideSaveAps(int a, AICHAR *p, int f, AIARG *o1,
                      AIARG *o2);                        /* 0x49a290 */
-int ai_ExecuteSaveAps(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49a380 */
+int ai_ExecuteSaveAps(AICHAR *p, const AILEAF *v); /* 0x49a380 */
 int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1,
                                AIARG *o2); /* 0x49a390 */
-int ai_ExecuteUseMilitaryObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49a5b0 */
+int ai_ExecuteUseMilitaryObject(AICHAR *p, const AILEAF *v); /* 0x49a5b0 */
 /* 0x5ba620 with an int id (the callers here zero-extend; unk_48e070.h: unsigned short) */
 int ai_DecideUseReputationObject(int a, AICHAR *p, int f, AIARG *o1,
                                  AIARG *o2); /* 0x49a690 */
-int ai_ExecuteUseReputationObject(AICHAR *p, AIARG *s1,
-                                  AIARG *s2); /* 0x49aa80 */
+int ai_ExecuteUseReputationObject(AICHAR *p, const AILEAF *v); /* 0x49aa80 */
 int ai_DecideUseApsObject(int a, AICHAR *p, int f, AIARG *o1,
                           AIARG *o2);                        /* 0x49ab60 */
-int ai_ExecuteUseApsObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49ad80 */
+int ai_ExecuteUseApsObject(AICHAR *p, const AILEAF *v); /* 0x49ad80 */
 int ai_DecideUseEducationObject(int a, AICHAR *p, int f, AIARG *o1,
                                 AIARG *o2); /* 0x49ae50 */
-int ai_ExecuteUseEducationObject(AICHAR *p, AIARG *s1,
-                                 AIARG *s2); /* 0x49b050 */
+int ai_ExecuteUseEducationObject(AICHAR *p, const AILEAF *v); /* 0x49b050 */
 int ai_DecideUseHealthObject(int a, AICHAR *p, int f, AIARG *o1,
                              AIARG *o2);                        /* 0x49b120 */
-int ai_ExecuteUseHealthObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49b2b0 */
+int ai_ExecuteUseHealthObject(AICHAR *p, const AILEAF *v); /* 0x49b2b0 */
 int ai_DecideUseDynastyObject(int a, AICHAR *p, int f, AIARG *o1,
                               AIARG *o2);                        /* 0x49b380 */
-int ai_ExecuteUseDynastyObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49b6f0 */
+int ai_ExecuteUseDynastyObject(AICHAR *p, const AILEAF *v); /* 0x49b6f0 */
 int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1,
                            AIARG *o2);                        /* 0x49b7c0 */
-int ai_ExecuteUseMeanObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49bc50 */
+int ai_ExecuteUseMeanObject(AICHAR *p, const AILEAF *v); /* 0x49bc50 */
 int ai_DecideUseSafetyObject(int a, AICHAR *p, int f, AIARG *o1,
                              AIARG *o2); /* 0x49bd90 */
 int ai_DecideUsePerfume(int a, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2); /* 0x49c170 */
 int ai_DecideUseTrank(int a, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2);                               /* 0x49c3c0 */
-int ai_ExecuteUseSafetyObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49c000 */
+int ai_ExecuteUseSafetyObject(AICHAR *p, const AILEAF *v); /* 0x49c000 */
 int ai_EvalUsePerfume(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2); /* 0x49c0d0 */
 int ai_EvalUseTrank(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                     AIARG *o2);                                  /* 0x49c320 */
 int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2); /* 0x49c570 */
-int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2);              /* 0x49c700 */
-int ai_ExecuteUsePerfume(AICHAR *p, AIARG *s1, AIARG *s2);       /* 0x49c190 */
-int ai_ExecuteUseTrank(AICHAR *p, AIARG *s1, AIARG *s2);         /* 0x49c3e0 */
+int ai_ExecuteSpy(AICHAR *p, const AILEAF *v);              /* 0x49c700 */
+int ai_ExecuteUsePerfume(AICHAR *p, const AILEAF *v);       /* 0x49c190 */
+int ai_ExecuteUseTrank(AICHAR *p, const AILEAF *v);         /* 0x49c3e0 */
 int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1,
                              AIARG *o);                         /* 0x49c790 */
-int ai_ExecuteBuyMarketObject(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49c880 */
+int ai_ExecuteBuyMarketObject(AICHAR *p, const AILEAF *v); /* 0x49c880 */
 int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1,
                            AIARG *o2);                        /* 0x49c8e0 */
-int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49cb60 */
+int ai_ExecuteBuyIndulgence(AICHAR *p, const AILEAF *v); /* 0x49cb60 */
 int ai_DecideUseOffice(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                        /* 0x49cd30 */
-int ai_ExecuteUseOffice(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49cdb0 */
+int ai_ExecuteUseOffice(AICHAR *p, const AILEAF *v); /* 0x49cdb0 */
 int ai_EvalThreaten(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                     AIARG *o2); /* 0x49cdd0 */
 int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2);                        /* 0x49ce50 */
-int ai_ExecuteThreaten(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d030 */
+int ai_ExecuteThreaten(AICHAR *p, const AILEAF *v); /* 0x49d030 */
 int ai_EvalPamphlets(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                      AIARG *o2); /* 0x49d050 */
 int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                        /* 0x49d0f0 */
-int ai_ExecutePamphlets(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d280 */
+int ai_ExecutePamphlets(AICHAR *p, const AILEAF *v); /* 0x49d280 */
 int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2);                        /* 0x49d2d0 */
-int ai_ExecuteDenounce(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d460 */
+int ai_ExecuteDenounce(AICHAR *p, const AILEAF *v); /* 0x49d460 */
 int ai_EvalInsult(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                   AIARG *o2); /* 0x49d4b0 */
 int ai_DecideInsult(int a, AICHAR *p, int f, AIARG *o1,
                     AIARG *o2);                        /* 0x49d550 */
-int ai_ExecuteInsult(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d5e0 */
+int ai_ExecuteInsult(AICHAR *p, const AILEAF *v); /* 0x49d5e0 */
 int ai_EvalBlackmail(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                      AIARG *o2); /* 0x49d600 */
 int ai_DecideBlackmail(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                        /* 0x49d6a0 */
-int ai_ExecuteBlackmail(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d730 */
+int ai_ExecuteBlackmail(AICHAR *p, const AILEAF *v); /* 0x49d730 */
 int ai_DecideUsePrivileges(int a, AICHAR *p, int f, AIARG *o1,
                            AIARG *o2);                        /* 0x49d750 */
-int ai_ExecuteUsePrivileges(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49d7d0 */
+int ai_ExecuteUsePrivileges(AICHAR *p, const AILEAF *v); /* 0x49d7d0 */
 struct ORDSTATS;
 float ord_GetStatistics(struct ORDSTATS *o); /* 0x4f9e00 */
 int ai_EvalCurrentDesire(float *a, float *b, int i, AICHAR *p, int f, struct AIARG *x,
@@ -557,18 +549,18 @@ int ai_EvalMayor(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1,
                    AIARG *o2);                        /* 0x49d8d0 */
 struct AIOBJ *gm_PlayerSeat(int p);                   /* 0x504a80 */
-int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49dc10 */
+int ai_ExecuteMayor(AICHAR *p, const AILEAF *v); /* 0x49dc10 */
 int ai_DecideMayorUpgrade(int a, AICHAR *p, int f, AIARG *o1,
                           AIARG *o2); /* 0x49dd90 */
 int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1,
                            AIARG *o2);                        /* 0x49def0 */
-int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49e230 */
+int ai_ExecuteMayorTownHall(AICHAR *p, const AILEAF *v); /* 0x49e230 */
 int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1,
                          AIARG *o2);                        /* 0x49e350 */
-int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49e680 */
+int ai_ExecuteMayorPrison(AICHAR *p, const AILEAF *v); /* 0x49e680 */
 int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1,
                            AIARG *o2);                        /* 0x49e7a0 */
-int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49ea90 */
+int ai_ExecuteMasterBuilder(AICHAR *p, const AILEAF *v); /* 0x49ea90 */
 int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2); /* 0x49ec10 */
 int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1,
@@ -577,73 +569,59 @@ extern const int ai_RandomStrides[16]; /* 0x5ed140, random steps */
 struct ORDCREDIT;
 int gm_GetCreditOffers(struct AIBLD *b, struct AICHAR *p, unsigned cnt,
                        struct ORDCREDIT *out); /* 0x50a250 */
-int ai_ExecuteTakeCredit(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49f370 */
+int ai_ExecuteTakeCredit(AICHAR *p, const AILEAF *v); /* 0x49f370 */
 int ai_EvalChangeProfession(float *a, float *b, int i, AICHAR *p, int f,
                             AIARG *o1, AIARG *o2); /* 0x49f4f0 */
 int gm_TitleNumber(int r, int n);                  /* 0x5043d0 */
 int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1,
                               AIARG *o2); /* 0x49f5c0 */
 void cm_SendSetJob(int charId, int job);      /* 0x4c59b0 */
-int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49f7f0 */
+int ai_ExecuteChangeProfession(AICHAR *p, const AILEAF *v); /* 0x49f7f0 */
 int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2);                               /* 0x49f850 */
-int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2);        /* 0x49fb80 */
+int ai_ExecuteStammtisch(AICHAR *p, const AILEAF *v);        /* 0x49fb80 */
 int amt_ExecutePriceMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */
-int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a0040 */
+int ai_ExecutePriceManipulation(AICHAR *p, const AILEAF *v); /* 0x4a0040 */
 int amt_CanUseMayorShare(struct AICHAR *c);                      /* 0x4e94e0 */
 int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                              /* 0x4a0090 */
 int amt_ExecuteShareMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
-int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2);       /* 0x4a01f0 */
+int ai_ExecuteGuildRiot(AICHAR *p, const AILEAF *v);       /* 0x4a01f0 */
 int ai_PickFriendlyColumn(AICHAR *p);                              /* 0x4a05e0 */
 int amt_CanUseMayorPower(struct AICHAR *c);                    /* 0x4e95a0 */
 int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1,
                          AIARG *o2); /* 0x4a0890 */
 int amt_ExecuteMayorPowerMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9ce0 */
-int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a0940 */
+int ai_ExecuteGuildLevel3(AICHAR *p, const AILEAF *v); /* 0x4a0940 */
 int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2); /* 0x4a0990 */
 int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1,
                           AIARG *o2);                        /* 0x4a0a70 */
-int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a0e60 */
+int ai_ExecuteUpgradeGuild(AICHAR *p, const AILEAF *v); /* 0x4a0e60 */
 int ai_EvalApprenticeship(float *a, float *b, int i, AICHAR *p, int f,
                           AIARG *o1, AIARG *o2); /* 0x4a1000 */
 int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1,
                             AIARG *o2);                        /* 0x4a1170 */
-int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a1360 */
+int ai_ExecuteApprenticeship(AICHAR *p, const AILEAF *v); /* 0x4a1360 */
 int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1,
                    AIARG *o2);                        /* 0x4a13e0 */
-int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a1640 */
+int ai_ExecuteStudy(AICHAR *p, const AILEAF *v); /* 0x4a1640 */
 int ai_SeanceDecide(
     int a, AICHAR *p, int f, AIARG *o1,
     AIARG *o2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
-int ai_SeanceExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
+int ai_SeanceExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
 int ai_BuyObjectApDecide(
     int a, AICHAR *p, int f, AIARG *o1,
     AIARG *o2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
-int ai_BuyObjectApExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
+int ai_BuyObjectApExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
 int ai_UpgradeBusinessApDecide(
     int a, AICHAR *p, int f, AIARG *o1,
     AIARG *o2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
-int ai_UpgradeBusinessApExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
-int ai_DummyHealthExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into ai_AlwaysTrue */
-int ai_UpgradeResidenceExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
-int ai_UpgradeBusinessExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
-int ai_MayorUpgradeExec(
-    AICHAR *p, AIARG *s1,
-    AIARG *s2); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
+int ai_UpgradeBusinessApExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
+int ai_DummyHealthExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into ai_AlwaysTrue */
+int ai_UpgradeResidenceExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
+int ai_UpgradeBusinessExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
+int ai_MayorUpgradeExec(AICHAR *p, const AILEAF *v); /* unlinked: LINK folds it (/OPT:ICF) into sv_ReturnZero */
 /* 0x4c4830 with an int c (unk_48e070.h: unsigned char) */
 
 /* ---- 0x4a3af0..0x4a7140 (was unk_4a3af0.h) ---- */
