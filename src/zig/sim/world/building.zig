@@ -685,3 +685,13 @@ test "building handle: master, name" {
     // the rest of the field cleared
     try std.testing.expectEqualSlices(u8, &@as([21]u8, @splat(0)), b.nameBytes()[11..]);
 }
+
+test "buildingType: null for a value that is no type" {
+    var t: TestWorld = .{};
+    const b = t.addBuilding(0, 420, null, 100, 2);
+    try std.testing.expectEqual(BuildingType.house, b.buildingType().?);
+    inline for (.{ c.gb_NULL, c.gb_MARKTFLECK + 1, 0xff }) |v| {
+        b.raw.type = v;
+        try std.testing.expectEqual(null, b.buildingType());
+    }
+}
